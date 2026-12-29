@@ -1,7 +1,9 @@
-import { overlay } from '../../skins/scans.ts';
-import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
-import { abs, attribute, cameraPosition, color, dFdx, dFdy, dot, faceDirection, float, floor, fract, max, mix, mx_worley_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionView, positionWorld, pow, sign, smoothstep, uv, vec2, vec3 } from 'three/tsl';
-import { LAKE } from '../../../levels/cocytus/plan.ts';
+import { overlay, readScan } from '../../skins/scans.ts';
+import { masonry as laid, rock as worn } from '../lust/matter.ts';
+import { DoubleSide, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { abs, attribute, cameraPosition, color, dFdx, dFdy, dot, faceDirection, float, max, mix, normalView, normalWorld, positionView, positionWorld, pow, sign, smoothstep, vec3 } from 'three/tsl';
+import { KEY, LAKE } from '../../../levels/cocytus/plan.ts';
 import { mx_noise_float } from '../../noise.ts';
 // TSL's published types do not follow long node chains, so nodes are loosely typed in this file only.
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -15,34 +17,60 @@ const make = (o: { color: N; rough: N; height?: N; k?: number; metal?: number; e
 /** Frost gathers on whatever faces up. */
 const frost = (amount: number): N => smoothstep(0.45, 0.95, (normalWorld as N).y.add(n(P, 0.9).mul(0.35))).mul(amount);
 
-const view: N = (cameraPosition as N).sub(P).normalize(), rim: N = pow(max(dot(normalWorld as N, view), 0).oneMinus(), 3);
-/** Fractures: the edges of large cells, bent by noise, drawn thin and only here and there. */
-const cells: N = (() => { const w = P.mul(vec3(0.34, 0.2, 0.34)).add(vec3(n(P, 0.7), n(P.add(9), 0.7), n(P.add(19), 0.7)).mul(0.22)); const f: N = mx_worley_noise_vec2(w); return f.y.sub(f.x); })();
-const beds: N = n(vec3(P.x.mul(0.12), P.y.mul(1.15).add(n(P, 0.25).mul(1.1)), P.z.mul(0.12)), 1), strata: N = beds.mul(0.7).add(n(P, 0.5).mul(0.5)), grit: N = n(P, 2.3).mul(0.5).add(n(P, 6).mul(0.25)), crack: N = mix(float(1), smoothstep(0.0, 0.035, cells), smoothstep(0.02, 0.35, n(P, 0.13).add(n(P, 0.5).mul(0.4))));
-export const rock = make({ color: mix(mix(color(0x23262c), color(0x5b5f66), strata.mul(0.5).add(0.5)), color(0xb9c6d2), frost(0.55)).mul(ao).mul(crack.mul(0.4).add(0.6)), rough: float(0.93), height: strata.mul(0.13).add(grit.mul(0.07)).add(crack.mul(0.06)) });
-const q: N = (uv() as N).add(vec2(n(P, 1.1), n(P.add(31), 1.1)).mul(0.07)), row = floor(q.y.div(0.62)), cell = vec2(fract(q.x.div(1.25).add(row.mul(0.5))), fract(q.y.div(0.62))), joint = smoothstep(0, 0.05, cell.x).mul(smoothstep(0, 0.05, cell.x.oneMinus())).mul(smoothstep(0, 0.1, cell.y)).mul(smoothstep(0, 0.1, cell.y.oneMinus())), stone: N = mx_noise_float(vec3(floor(q.x.div(1.25).add(row.mul(0.5))).mul(7.3), row.mul(3.1), 0.5));
-export const masonry = make({ color: mix(mix(color(0x454850), color(0x868a8c), stone.mul(0.5).add(0.45)), color(0xc6d2dc), frost(0.6)).mul(ao).mul(joint.mul(0.5).add(0.5)).mul(smoothstep(-0.7, 0.35, n(P, 0.45)).mul(0.4).add(0.6)), rough: float(0.88), height: joint.mul(0.07).add(stone.mul(0.05)).add(grit.mul(0.05)) });
-export const drift = make({ color: mix(color(0x9fb2c4), color(0xe4edf5), n(P, 0.7).mul(0.5).add(0.5)).mul(ao), rough: float(0.95), height: n(P, 1.2).mul(0.12) });
+const view: N = (cameraPosition as N).sub(P).normalize(), rim: N = pow((dot(normalWorld as N, view) as N).clamp(0, 1).oneMinus(), 3);
+const T = TSL as unknown as Record<keyof typeof TSL, N>, flat: N = T.normalWorldGeometry, planes = (v: N): N => { const k: N = v.abs().pow(4); return k.div(k.x.add(k.y).add(k.z).max(1e-4)); }, toView = (v: N): N => T.cameraViewMatrix.mul(T.vec4(v, 0)).xyz.normalize();
+/** Hard-blown snow, scanned: it lies wherever a face looks up, thickest out of the wind, and is thin where feet go. */
+const lying = (least: number, most: number, bare = 0, p = P, up = flat): N => smoothstep(least, most, up.y.sub(smoothstep(0.05, 0.5, n(p, 0.16).add(n(p, 0.7).mul(0.35))).mul(bare)).add(n(p, 0.55).mul(0.32)).add(n(p, 2.9).mul(0.12)));
+const blown = () => { const q = readScan('snow', P, planes(flat), n(P, 0.2).mul(0.5).add(0.5)), W: N = (flat.add(q.g.sub(flat.mul(dot(q.g, flat))).mul(1.5)) as N).normalize(); return { c: vec3(0.6, 0.655, 0.72).mul(T.luminance(q.c).sub(1).mul(1.6).add(1)).mul(n(P, 0.37).mul(0.16).add(0.92)), W, r: float(0.86) }; };
+/** Lays snow over a stone that has its own colour, relief and roughness. */
+const snowed = (stone: MeshStandardNodeMaterial, least: number, most: number, dim: number, bare: number) => {
+  const m = stone.clone() as MeshStandardNodeMaterial, s = blown(), k = lying(least, most, bare).toVar(); m.colorNode = mix((stone.colorNode as N).mul(vec3(0.86, 0.95, 1.08).mul(dim)), s.c, k); m.normalNode = (mix(stone.normalNode as N, toView(s.W), k) as N).normalize(); m.roughnessNode = mix(stone.roughnessNode as N, s.r, k); m.aoNode = stone.aoNode; return m;
+};
+export const rock = snowed(worn() as MeshStandardNodeMaterial, 0.62, 1.12, 0.8, 0.62), masonry = snowed(laid() as MeshStandardNodeMaterial, 0.66, 1.16, 0.8, 0.4);
+export const drift = (() => { const m = new MeshStandardNodeMaterial(), s = blown(); m.colorNode = s.c.mul(ao.mul(0.4).add(0.6)); m.normalNode = toView(s.W); m.roughnessNode = s.r; return m; })();
 
-const giantStrata: N = n(P.mul(vec3(0.35, 1.25, 0.35)), 1);
-/** Giants are the colour of the cliff they stand in: at a distance they must pass for towers (31.20). */
-export const giant = make({ color: mix(mix(color(0x2b2a2c), color(0x77706a), giantStrata.mul(0.45).add(0.5)), color(0xb7c4cf), frost(0.5)).mul(ao), rough: float(0.86), height: giantStrata.mul(0.1).add(grit.mul(0.09)), emissive: color(0x6f8ba3).mul(rim).mul(ao).mul(0.42) });
+/** Giants are the colour of the cliff they stand in: at a distance they must pass for towers (31.20). Skin and hair are read in their own measure, since they lean and reach, and the snow that lay on them goes with them. */
+const old = (hair: boolean) => {
+  const m = new MeshStandardNodeMaterial(), p: N = TSL.positionLocal, raw: N = TSL.normalLocal, w: N = raw.div(raw.length().max(0.05)).toVar(), by = planes(w).toVar(), slow = n(p, 0.21).mul(0.5).add(0.5).toVar(), k: N = (TSL.attribute('aSkin', 'vec2').x as N).clamp(0.02, 1).toVar(), turn = (v: N): N => { const o: N = T.modelViewMatrix.mul(T.vec4(v, 0)).xyz; return o.div(o.length().max(1e-3)); }; // the last hair's breadth of a lock points nowhere
+  const q = hair ? readScan('bark', p, by, slow, 2.2) : readScan('rock', p, by, slow, 4.6), d = hair ? q : readScan('masonry', p.yzx, by.yzx, slow.oneMinus(), 1.6), s = readScan('snow', p, by, slow), rel = hair ? q.g : q.g.mul(0.75).add(d.g.zxy.mul(0.6)), W = w.add(rel.sub(w.mul(dot(rel, w))));
+  const snow = lying(hair ? 0.35 : 0.5, hair ? 0.95 : 1.05, 0.35, p, w).mul(smoothstep(0.25, 0.7, k)).toVar(), lum = T.luminance(q.c), base = hair ? mix(vec3(0.1, 0.105, 0.115), vec3(0.4, 0.44, 0.48), smoothstep(-0.3, 0.7, n(p.mul(vec3(1, 0.25, 1)), 1.1))).mul(lum.mul(0.6).add(0.4)) : mix(vec3(0.115, 0.108, 0.108), vec3(0.24, 0.222, 0.21), slow.add(n(p, 0.6).mul(0.45)).clamp(0, 1)).mul(lum.mul(0.6).add(0.4)).mul(T.luminance(d.c).mul(0.5).add(0.5));
+  m.colorNode = mix(base, vec3(0.56, 0.62, 0.69).mul(T.luminance(s.c).mul(0.7).add(0.3)), snow).mul(k.mul(k).mul(0.88).add(0.12)); m.aoNode = k; m.normalNode = turn(mix(W, w.add(s.g.sub(w.mul(dot(s.g, w)))), snow)); m.roughnessNode = mix(hair ? float(0.55) : T.clamp(q.r.mul(0.75), 0.42, 0.9), float(0.86), snow);
+  m.emissiveNode = vec3(0.045, 0.062, 0.078).mul(rim).mul(k); return m;
+};
+export const giant = old(false), locks = old(true);
 export const iron = make({ color: mix(color(0x15161a), color(0x4a3a30), n(P, 1.6).mul(0.5).add(0.5)), rough: float(0.5), metal: 0.75, height: n(P, 5).mul(0.03) });
 export const horn = make({ color: mix(color(0x2a2119), color(0x8d7a5c), n(P.mul(vec3(1, 3, 1)), 0.8).mul(0.5).add(0.5)).mul(ao), rough: float(0.45), height: n(P.mul(vec3(1, 4, 1)), 1.4).mul(0.06) });
 
 // --- ice ---
-const veins = (p: N, s: number, w: number): N => smoothstep(w, 0, abs(mx_noise_float(p.mul(s)).add(mx_noise_float(p.mul(s * 2.7)).mul(0.35))));
-export const berg = make({ color: mix(mix(color(0x0d1c28), color(0x4f7488), n(P, 0.35).mul(0.5).add(0.45)), color(0xd3e3ee), max(frost(0.95), veins(P, 0.5, 0.012).mul(0.35))).mul(ao), rough: mix(float(0.36), float(0.8), frost(1)), height: n(P.mul(vec3(1, 0.4, 1)), 0.9).mul(0.2).add(n(P, 3.5).mul(0.02)), emissive: color(0x1d4256).mul(rim.mul(0.8).add(0.05)) });
-/** Looking into the lake: cracks are drawn at three depths and slide against each other as you walk. */
-const into = (d: number): N => { const v: N = view; return vec2(P.x, P.z).sub(v.xz.div(max(v.y, 0.12)).mul(d)); };
-/** Straight fractures between plates, with a hairline crazing inside them. */
-const sheet = (d: number, s: number, w: number): N => { const p = into(d), q: N = vec2(p.x, p.y).mul(s), wob = vec2(mx_noise_float(vec3(q.x.mul(3), q.y.mul(3), d)), mx_noise_float(vec3(q.x.mul(3), q.y.mul(3), d + 5))).mul(0.06), f: N = mx_worley_noise_vec2(q.add(wob)); return smoothstep(w, 0, f.y.sub(f.x)); };
-const snow: N = smoothstep(0.12, 0.5, n(P, 0.11).add(n(P, 0.6).mul(0.45)).add(n(P, 2.6).mul(0.12)));
-const cracks: N = max(sheet(0, 0.12, 0.014), max(sheet(0.35, 0.42, 0.022).mul(0.4).mul(smoothstep(-0.1, 0.4, n(P, 0.2))), sheet(1.3, 0.09, 0.05).mul(0.28))), bubbles: N = (() => { const p = into(0.7); return smoothstep(0.16, 0.02, mx_worley_noise_float(vec3(p.x, p.y, 0).mul(1.7))).mul(0.16); })();
-export const lake = (() => { const m = make({ color: mix(mix(color(0x0a1a26), color(0xa9c6d8), cracks.add(bubbles)), color(0xc4d2de), snow.mul(0.85)), rough: mix(float(0.17), float(0.9), snow), height: snow.mul(0.05).add(n(P, 0.8).mul(0.006)) }); m.transparent = true; m.opacityNode = max(max(snow.mul(0.96), cracks.mul(0.8)), mix(float(0.24), float(0.93), pow(max((view as N).y, 0).oneMinus(), 2.6))); m.depthWrite = false; return m; })();
+/**
+ * Ice, looked into. The scan of a frozen pond is read on the face, then again where the line of sight has gone on some way within, so that the breaks inside slide behind those on the skin.
+ * Old ice is nearly black; what light there is comes back blue-green from its depth and white from every crushed edge.
+ */
+const within = (o: { near: number; far: number; deep: [number, number] }) => {
+  const w = planes(flat).toVar(), slow = n(P, 0.17).mul(0.5).add(0.5).toVar(), sight: N = view.negate().mul(0.8).sub(flat.mul(0.7)).normalize(), at = (d: number, size: number) => T.luminance(readScan('ice', P.add(sight.mul(d)), w, slow, size).c);
+  const skin = readScan('ice', P, w, slow, o.near), a: N = T.luminance(skin.c).toVar(), b = at(o.deep[0], o.near * 1.7).toVar(), c = at(o.deep[1], o.far).toVar();
+  return { skin, a, b, c, glow: vec3(0.006, 0.013, 0.02).add(vec3(0.016, 0.042, 0.056).mul(b.mul(b).min(4))).add(vec3(0.006, 0.026, 0.038).mul(c.mul(c).min(4))) };
+};
+export const berg = (() => {
+  const m = new MeshStandardNodeMaterial(), i = within({ near: 2.6, far: 9, deep: [0.7, 3.2] }), s = blown(), k = lying(0.62, 1.08).toVar(), cloud = smoothstep(0.05, 0.6, n(P.mul(vec3(1, 0.35, 1)), 0.33).add(n(P, 1.3).mul(0.3))).toVar();
+  const crush = smoothstep(1.2, 2.6, i.a).mul(0.5).add(smoothstep(0.8, 1, ao.x).mul(0.12)).add(cloud.mul(0.2)), W = flat.add(i.skin.g.sub(flat.mul(dot(i.skin.g, flat))).mul(2.2)).add(vec3(n(P, 1.7), n(P.add(17), 1.7), n(P.add(31), 1.7)).mul(0.07)).normalize();
+  m.colorNode = mix(mix(i.glow, vec3(0.3, 0.37, 0.42), crush), s.c, k).mul(ao); m.normalNode = (mix(toView(W), toView(s.W), k) as N).normalize(); m.roughnessNode = mix(T.clamp(i.skin.r.mul(0.55).add(crush.mul(0.35)).add(0.1), 0.12, 0.8), s.r, k); m.aoNode = ao.x;
+  // Light that has come through from behind: strongest where one looks towards it, and in the thin of the edges.
+  m.emissiveNode = vec3(0.05, 0.13, 0.155).mul(pow(max(dot(view.negate(), vec3(KEY.x, KEY.y, KEY.z).normalize()), 0), 2.5)).mul(i.b.mul(0.6).add(0.4)).mul(ao).mul(k.oneMinus()).mul(0.9).add(vec3(0.02, 0.045, 0.06).mul(rim).mul(ao).mul(k.oneMinus()));
+  return m;
+})();
+/** The lake: black, and glass where the wind has swept it. Its breaks lie at three depths and slide against each other as you walk, and the dead are under them. */
+export const lake = (() => {
+  const m = new MeshPhysicalNodeMaterial(), v = view, at = (d: number): N => vec3(P.x, 0, P.z).sub(vec3(v.x, 0, v.z).div(max(v.y, 0.14)).mul(d)), up = vec3(0, 1, 0), slow = n(P, 0.05).mul(0.5).add(0.5).toVar(), read = (d: number, size: number) => readScan('ice', at(d), up, slow, size);
+  const top = read(0, 5.2), mid = T.luminance(read(0.5, 8.5).c).toVar(), low = T.luminance(read(2.2, 19).c).toVar(), a = T.luminance(top.c).toVar(), s = readScan('snow', P, up, slow, 2.1), swept: N = smoothstep(0.16, 0.44, n(P, 0.09).add(n(P.mul(vec3(1, 1, 0.45)), 0.5).mul(0.42)).add(n(P, 2.4).mul(0.12)).add(s.g.x.mul(0.25))).toVar();
+  const white = smoothstep(1.25, 3, a).mul(0.6).add(smoothstep(1.3, 3.2, mid).mul(0.22)).toVar(), body = vec3(0.005, 0.01, 0.015).add(vec3(0.009, 0.024, 0.032).mul(mid.mul(mid).min(5))).add(vec3(0.005, 0.018, 0.026).mul(low.mul(low).min(5)));
+  m.colorNode = mix(mix(body, vec3(0.34, 0.42, 0.48), white), vec3(0.56, 0.62, 0.69).mul(T.luminance(s.c).sub(1).mul(1.6).add(1)), swept.mul(0.9));
+  m.normalNode = toView((up as N).add(top.g.mul(1.3)).add(s.g.mul(swept).mul(1.3)).add(vec3(n(P, 0.8), 0, n(P.add(9), 0.8)).mul(0.012)).normalize()); m.roughnessNode = mix(T.clamp(top.r.mul(0.5).add(0.1).add(white.mul(0.3)), 0.13, 0.7), float(0.9), swept);
+  m.aoNode = mix(float(0.3), float(1), swept); m.specularIntensityNode = mix(float(0.42), float(1), swept); m.transparent = true; m.opacityNode = max(max(swept.mul(0.97), white.mul(0.9)), mix(float(0.3), float(0.96), pow(max(v.y, 0).oneMinus(), 2.4))); m.depthWrite = false; return m;
+})();
 /** Flesh turned to pale stone, sinking into blue-black with depth under the ice. */
 const sunk: N = smoothstep(LAKE + 0.02, LAKE - 2.3, P.y);
-export const shade = (() => { const base = mix(color(0x5d6c7a), color(0xb4bfc8), n(P, 5).mul(0.3).add(0.5)).mul(ao); const m = make({ color: mix(mix(base, color(0xe2ecf4), frost(0.4).mul(smoothstep(-0.2, 0.5, n(P, 7)))), color(0x06121b), sunk), rough: float(0.62), height: n(P, 9).mul(0.012).add(n(P, 26).mul(0.005)) }); m.emissiveNode = mix(color(0x000000), color(0x1b3a4c), sunk.mul(sunk.oneMinus()).mul(3.2)).mul(ao); return m; })();
+export const shade = (() => { const base = mix(color(0x4a5661), color(0x929ca5), n(P, 5).mul(0.3).add(0.5)).mul(ao); const m = make({ color: mix(mix(base, color(0xc2ccd4), frost(0.4).mul(smoothstep(-0.2, 0.5, n(P, 7)))), color(0x06121b), sunk), rough: float(0.62), height: n(P, 9).mul(0.012).add(n(P, 26).mul(0.005)) }); m.emissiveNode = mix(color(0x000000), color(0x1b3a4c), sunk.mul(sunk.oneMinus()).mul(3.2)).mul(ao); return m; })();
 export const abyss = (() => { const m = new MeshBasicNodeMaterial(); m.colorNode = mix(color(0x02060a), color(0x0b2230), n(P, 0.09).mul(0.5).add(0.4)); return m; })();
 export const visor = (() => { const m = make({ color: color(0xcfe4f2), rough: float(0.05), emissive: color(0x2f5b72).mul(rim) }); m.transparent = true; m.opacity = 0.45; m.side = DoubleSide; return m; })();
-overlay(rock, 'rock', { travels: true }); overlay(giant, 'rock', { travels: true, size: 5 }); overlay(masonry, 'masonry', { travels: true }); overlay(iron, 'iron', { travels: true });
+overlay(iron, 'iron', { travels: true });

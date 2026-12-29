@@ -14,6 +14,8 @@ export const CAUSE = { a: 262 };
 export const STOOP_PATH: [number, number, number][] = [[-1, 2.4, 105.8], [-12, 0.6, 103.4]];
 /** The prison of Famine, built far outside the well where only the camera goes. */
 export const MEW = v(900, 0, 0);
+/** Where the light comes from; the ice lets it through. */
+export const KEY = v(-0.62, 0.62, 0.48);
 const rad = Math.PI / 180;
 export const polar = (a: number, r: number, y = 0): V3 => v(-r * Math.sin(a * rad), y, r * Math.cos(a * rad));
 export const yawAt = (a: number) => -a * rad;

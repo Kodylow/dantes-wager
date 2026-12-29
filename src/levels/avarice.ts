@@ -3,9 +3,8 @@ import { at, Kit, level, zone } from './kit.ts';
 import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import { arc, BOWL, course, crosser, face, goArc, Path, polar, roller, shell } from './avarice/layout.ts';
 
-// NEEDS: iron-bound stone weight 3.6 m; broken masonry wall 9 x 9 m and its rubble; timber wedge with a post; gilt wheel with
-// eight seats, 32 m and 24 m across; coins and treasure in drifts; locked chests, 1 m and 4 m; pushing figures, naked, seen from
-// behind; robed clerics in broad hats and a tiara, bowed; a dam of three courses; wet black rock for a gorge.
+// Stone, wood, gold, chests and Plutus are scanned or modelled:
+// tools/places/avarice*.py builds them round the boxes below. After moving a still box, run them again (docs/PLACES.md).
 
 /** The fourth circle (7.1-108). Down the crag, past Plutus, into the bowl, up its inside between the two crowds,
  *  and over the far bank to the boiling spring. Every fall inside the bowl is a death, so nobody is ever stranded low. */
@@ -295,15 +294,19 @@ triggers.push({ id: 'secret', zone: zone(SECRET.x, 78, 64.4, 5, 4, 5), interact:
 // The bowl, the cliffs and the floor under them are drawn by props; these boxes keep only their collision.
 for (const s of k.solids) if (s.skin === 'none') { s.skin = 'rock'; s.hidden = true; }
 export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.solid === s.id) && !/^(seal|dam|coffer|chock)/.test(s.id)).map(s => ({ ...s }));
+// Those are drawn from scans, by src/render/props/avarice/place.ts.
+for (const s of k.solids) if (STONE.some(q => q.id === s.id)) s.hidden = true;
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
 k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
 k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.6, 28.5).x, 17, polar(36.6, 28.5).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 1.4, CLERKS.y, CLERKS.z - 3); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
 
+// Pyres that nobody can reach: in the hoard round the floor, and along the ledge under the rim. They light the stone, and are baked into it.
+for (let i = 0; i < 8; i++) { const q = polar(45, i * 45 + 14, -12), t = polar(78, 40 + i * 40, BOWL.terrace); k.prop('avarice-pyre', q.x, q.y, q.z, 0, 2); k.prop('avarice-pyre', t.x, t.y, t.z, 0, 1.6); }
 export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
 export default level(k, {
   id: 'avarice', rivals: NOW_AND_THEN, title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
-  mood: { sky: 0x3a2410, fog: 0x3a2410, fogDensity: 0.0062, key: 0xffe2b0, keyDir: at(0.55, 0.72, -0.42), ambient: 0x8f8372, accent: 0x7d4a1a, weather: 'ash' },
+  mood: { sky: 0x28303c, fog: 0x232a34, fogDensity: 0.0042, key: 0xb4ccff, sun: 5.2, keyDir: at(0.55, 0.72, -0.42), ambient: 0x4a5a72, accent: 0x94602f, weather: 'ash' },
   leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.4), to: at(9, 20, -191) }],
   enemies, triggers, strikes,
 });
