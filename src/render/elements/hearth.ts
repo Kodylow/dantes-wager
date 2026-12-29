@@ -50,7 +50,8 @@ export class Hearths {
     m.colorNode = this.burn(vSeed, vFire); m.name = 'el:running'; const q = drawn(g, m, 16); q.name = m.name; return q;
   }
   begin() { this.n = 0; }
-  put(h: Hearth) { if (this.n >= MAX || h.power <= 0.01) return; const i = this.n++; this.spot.setXYZW(i, h.x, h.y, h.z, h.size); this.form.setXYZW(i, h.seed, Math.min(1, h.power * 1.3), h.high ? 1 : 0, 0); }
+  /** As for stones (casts.ts). */ veto: ((x: number, y: number, z: number, r: number) => boolean) | null = null;
+  put(h: Hearth) { if (this.n >= MAX || h.power <= 0.01 || this.veto?.(h.x, h.y + h.size * 0.5, h.z, h.size * 0.4)) return; const i = this.n++; this.spot.setXYZW(i, h.x, h.y, h.z, h.size); this.form.setXYZW(i, h.seed, Math.min(1, h.power * 1.3), h.high ? 1 : 0, 0); }
   end(running: boolean) { for (let i = this.n; i < MAX; i++) this.spot.setW(i, 0); (this.meshes[0].geometry as unknown as { instanceCount: number }).instanceCount = Math.max(1, this.n); this.spot.needsUpdate = this.form.needsUpdate = true; this.meshes[0].visible = this.n > 0; this.meshes[1].visible = running; }
   step(dt: number, wind: Vector3) { this.wind.value.lerp(wind, 1 - Math.exp(-dt * 4)); this.head.value = (this.head.value + dt * RATE) % 36000; }
   /** Makes the film, if this renderer has none yet. Belongs behind the loading cover. */

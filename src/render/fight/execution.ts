@@ -54,6 +54,11 @@ export class Show {
     const [by, beside] = x.swing && n.t > x.swing.turns[0][0] - 0.3 ? [0.6, 0.55] : [1.5, 1.1];
     return p => men.some(m => Math.hypot(p.x - m.x, p.z - m.z) < by) || eyes.some(e => Math.hypot(p.x - e.x, p.z - e.z) < NEAR || men.some(m => { const dx = m.x - e.x, dz = m.z - e.z, l = Math.hypot(dx, dz) || 1, u = ((p.x - e.x) * dx + (p.z - e.z) * dz) / l, off = Math.abs((p.x - e.x) * dz - (p.z - e.z) * dx) / l; return u > -0.5 && u < l && off < beside; }));
   }
+  /** The same for what lies about: a heap of stones, a burning bowl. Says whether one so wide at `p` would crowd the shot. What the two have in hand is part of it. */
+  glass(sim: Sim): ((x: number, y: number, z: number, r: number) => boolean) | null {
+    const n = this.now, x = this.of(sim), s = x?.shots[n?.shot ?? -1]; if (!n || n.over || n.x !== x || !s) return null; const eyes = [...two(s.eye).map(e => n.bind.dir(e, new Vector3()).add(n.from)), ...n.eye ? [n.eye] : []], men = ['hero.Chest', 'foe.Chest'].map(b => n.bind.point(b, new Vector3()).clone());
+    return (px, py, pz, r) => !men.some(m => Math.hypot(px - m.x, py - m.y, pz - m.z) < 1.3) && eyes.some(e => Math.hypot(px - e.x, py - e.y, pz - e.z) < 1.3 + r || men.some(m => { const d = [m.x - e.x, m.y - e.y, m.z - e.z], l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, u = ((px - e.x) * d[0] + (py - e.y) * d[1] + (pz - e.z) * d[2]) / l2; return u > 0 && u < 0.9 && Math.hypot(e.x + d[0] * u - px, e.y + d[1] * u - py, e.z + d[2] * u - pz) < 0.45 + r; }));
+  }
   /** Foes are of several sizes, and a recording of two fits only one: it is brought to that size as the blow is caught, when nobody can see it. */
   private fit(n: Now) { const r = n.bind.foe.root; n.size ??= r.scale.x; r.scale.setScalar(n.size + (1 - n.size) * smooth(n.t / 0.3)); const r2 = n.bind.foe2?.root; if (r2) { n.size2 ??= r2.scale.x; r2.scale.setScalar(n.size2 + (1 - n.size2) * smooth(n.t / 0.3)); } }
   private aim(rail: Lens, n: Now, dt: number) {
