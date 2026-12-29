@@ -1,5 +1,5 @@
 # Long finishers
-Four to five and a half seconds, two bodies locked together, cut like a film, with one moment that makes somebody watching shout. Data in the sim, bodies in the renderer, one player for all of them.
+Three and a half to four seconds of the watcher's own time, two bodies locked together, one movement that never stops, with one moment that makes somebody watching shout. Data in the sim, bodies in the renderer, one player for all of them.
 
 ## To add one
 1. `src/sim/combat/executions/<id>.ts`: `export const <id> = make({ ... })`, and a line in `index.ts` there. The id is that name everywhere. Copy `scissors.ts`.
@@ -32,6 +32,23 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
 3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`, and a sound in `src/audio/sfx/execution.ts`.
 
 The clock is `sim.player.t`, in seconds of the clip, and the id is `sim.player.fin.id`. Slow motion changes how fast that clock runs (`pace(entry, t)`), never the clock's meaning.
+
+## The best way so far: one unbroken recording
+`lantern` is the model. Both bodies are one captured-style clip each from the first step to the last, so there is no join to see.
+1. Draw both in `tools/assets/finishers.py`: where each walks and turns, where the hands and the blade go, how high the hips are. Begin where a fight leaves them: Dante on guard, the foe on his knees (hips at 0.54).
+2. `motion.py` makes the bodies (about 50 s for three takes on a processor). Let Dante be the model's work whole. A dying man is not its strength: it lets him drop too soon, so his kneeling, bowing and falling are laid over it in the lock.
+3. The lock, a function in the same file: a hand on the hood, his hand on that wrist, the edge through the arm and the neck. It prints how far each was off; over 0.2 m, change the drawing and not the lock.
+   Then `wrists.sound()`: it keeps both wrists and forearms inside a man's limits (60 degrees to palm or back, 38 to the little finger, 20 to the thumb) for the whole clip. If the blade then does something dull, the stroke was drawn wrong: the forearm leads and the blade follows it round. Kody saw the old wrists at once (2026-12-29).
+4. `clips.py finish <takes> finish.glb`, `pack.sh`, into `public/assets/anim/`. Then the two rows, with `takes('<id>', [[0, 0], [dur, dur]])` and a `lens`.
+
+What the most admired finishers of other games have in common, and ours are held to:
+- Short. DOOM's makers found 30 to 60 frames right for a glory kill: longer, and the player feels removed from the fight. Ours are longer, so they must never stand still.
+- The blade is seen inside the body for a moment, then torn out (God of War). The stop is on contact and nowhere else.
+- One idea that can be told in a sentence, and one that only this hero would do.
+- The victim fights it: he claws, bows, is dragged. A man who waits to be killed is a dummy.
+- The first blow comes out of the fight and the last step goes back into it. No reset, no pose held for applause.
+- The body falls the way it was hit, and is still falling while he walks away from it.
+- What Dante says goes over the walk away. Never stretch a movement to fit a line.
 
 ## To film one
 Open the pictures and look at them; port, folder and size are options.
