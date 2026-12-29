@@ -68,10 +68,10 @@ def laurel(b, hull, front=None, nape=None, seed=3):
         for q in range(9):
             t = .0 + q * .104; p, z = ring(t, k), ring(t + .03, k); d = z - p; d /= np.linalg.norm(d); o = np.array([p[0] - at[0], p[1] - at[1], 0]); o /= np.linalg.norm(o); up = np.array([0, 0, 1.])
             for j, s in enumerate((1.7, -.55, .85)): a = d * (.72 + .1 * rs.normal()) + up * s * (.48 + .06 * rs.normal()) + o * (.10 + .10 * (j == 2)); leaf(p + o * (.002 + .004 * (j == 2)), a / np.linalg.norm(a), o, up, (.056 - .010 * (j == 2)) * (1 + .1 * rs.normal()), .0088)
-    me = bpy.data.meshes.new('laurel'); me.from_pydata([tuple(p) for p in V], [], F); uv = me.uv_layers.new(name='UVMap'); [setattr(uv.data[l.index], 'uv', U[l.vertex_index]) for l in me.loops]; [setattr(p, 'use_smooth', True) for p in me.polygons]; o = bpy.data.objects.new('laurel', me); bpy.context.scene.collection.objects.link(o)
+    me = bpy.data.meshes.new('laurel'); me.from_pydata([tuple(p) for p in V], [], F); uv = me.uv_layers.new(name='UVMap'); [setattr(uv.data[l.index], 'uv', U[l.vertex_index]) for l in me.loops]; [p.flip() for p in me.polygons if (p.center[0] - at[0]) * p.normal[0] + (p.center[1] - at[1]) * p.normal[1] < 0]; me.update(); [setattr(p, 'use_smooth', True) for p in me.polygons]; o = bpy.data.objects.new('laurel', me); bpy.context.scene.collection.objects.link(o)
     y, x = np.mgrid[0:TILE, 0:TILE] / TILE; rib = np.exp(-((x - .5) / .02) ** 2); vein = np.clip(np.sin((y * 9 + np.abs(x - .5) * 6) * 2 * np.pi) * 4 - 2.6, 0, 1) * .5; n = K.cloud(5, (60, 1), (16, .7), (4, .5)); edge = np.clip((np.abs(x - .5) - .30) / .1, 0, 1); shine = np.clip(edge * .7 + rib * .6 + (n > 1.1) * .4, 0, 1); rust = np.clip(n * .5 - .35, 0, .6)
-    c = np.array([.36, .235, .080]) * (1 + n[..., None] * .12) + shine[..., None] * np.array([.34, .24, .11]); c = c * (1 - rust[..., None]) + np.array([.055, .085, .055]) * rust[..., None]; nm = np.dstack([.5 + .25 * np.gradient(rib + vein * .4, axis=1) * 60, .5 + .2 * np.gradient(rib + vein * .4, axis=0) * 60, np.ones_like(x)])
-    b.add(o, b.tile(np.dstack([np.clip(c, 0, 1), np.ones_like(x)]).astype(np.float32), np.clip(.5 - shine * .2 + rust * .4, .2, 1).astype(np.float32), np.clip(.95 - rust, 0, 1).astype(np.float32), np.clip(nm, 0, 1).astype(np.float32)), tag='laurel'); b.parts[-1]['weigh'] = lambda p, names: np.eye(len(names), dtype=np.float32)[np.full(len(p), names.index('Head'))]
+    c = np.array([.42, .325, .155]) * (1 + n[..., None] * .12) + shine[..., None] * np.array([.30, .25, .14]); c = c * (1 - rust[..., None]) + np.array([.055, .085, .055]) * rust[..., None]; nm = np.dstack([.5 + .25 * np.gradient(rib + vein * .4, axis=1) * 60, .5 + .2 * np.gradient(rib + vein * .4, axis=0) * 60, np.ones_like(x)])
+    b.add(o, b.tile(np.dstack([np.clip(c, 0, 1), np.ones_like(x)]).astype(np.float32), np.clip(.5 - shine * .2 + rust * .4, .2, 1).astype(np.float32), np.clip(.62 - rust * .6, 0, 1).astype(np.float32), np.clip(nm, 0, 1).astype(np.float32)), tag='laurel'); b.parts[-1]['weigh'] = lambda p, names: np.eye(len(names), dtype=np.float32)[np.full(len(p), names.index('Head'))]
 
 def sword(x, y, size=1.):
     """The sign he wears: a long plain cross whose lower arm is the blade of a sword, its crossing inside nine rings. x to the side and y up from the crossing, in metres on the cloak; gives how much of it is there."""
@@ -79,7 +79,7 @@ def sword(x, y, size=1.):
     return np.maximum(inside(np.minimum(np.minimum(blade, guard), np.minimum(grip, knob))) * (1 - inside(rib)), rings * .8).astype(np.float32)
 def gilt(col, rough, metal, normal, sign, wear, relief=1.):
     """Lays the sign on a surface as worn gold."""
-    m = sign * np.clip(1.25 - wear, 0, 1); h = N.gaussian_filter(sign, 1.2); gx, gy = np.gradient(h, axis=1), np.gradient(h, axis=0); g = np.array([.50, .315, .115], np.float32); lift = np.stack([-gx, gy, gx * 0], -1) * 1.1 * relief; return col * (1 - m[..., None]) + g * m[..., None] * (1 - .35 * wear[..., None]).clip(.3, 1), rough * (1 - m) + .42 * m, metal * (1 - m) + .85 * m, np.clip(normal + lift, 0, 1), m
+    m = sign * np.clip(1.25 - wear, 0, 1); h = N.gaussian_filter(sign, 1.2); gx, gy = np.gradient(h, axis=1), np.gradient(h, axis=0); g = np.array([.50, .36, .16], np.float32); lift = np.stack([-gx, gy, gx * 0], -1) * 1.1 * relief; return col * (1 - m[..., None]) + g * m[..., None] * (1 - .35 * wear[..., None]).clip(.3, 1), rough * (1 - m) + .42 * m, metal * (1 - m) + .85 * m, np.clip(normal + lift, 0, 1), m
 NU, NV = K.NU, K.NV = 57, 40
 def cloak(b, hull, wool, top, long, tone=(1, 1, 1), wide=(.235, .335), pleats=7):
     """Heavy wool that hangs from the shoulders, under the edge of the hood, in deep pleats that run its whole length. (A draped cloth has sharper folds, but they lie across the joints and crease like card when it moves.) Its weave and its three tails come from a picture of a cloth hung flat."""
@@ -113,14 +113,19 @@ def void(b, J):
     if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
     for l in o.data.uv_layers[0].data: l.uv = (.74 + l.uv[0] % 1 * .02, .1)
     b.parts.append(dict(ob=o, tile=1, tag='void', weigh=lambda p, names: (lambda t, W: (W.__setitem__((slice(None), names.index('Head')), t), W.__setitem__((slice(None), names.index('Neck1')), 1 - t), W)[2])(np.clip((p[:, 2] - H[2] + .10) / .1, 0, 1), np.zeros((len(p), len(names)), np.float32))))
-def face(b, J, hv, files, at=(0, .004, .052), size=.92, kept=None):
+def face(b, J, hv, files, at=(0, -.006, .052), size=.82, kept=None):
     """His own head (head.py), set in the hood. at: where the middle between his ears comes, from the head's joint. The hood hides the back of it, so only what can be seen is kept."""
     H = np.array(J['Head']); w = D.BUST; low, col, got = D.grown(files[0], files[1], files[2], w, kept); ear = np.array(w['ear']); put = lambda p: (p - ear) * size + H + at
     v = D.get(low.data.vertices, 'co'); lo = v[:, 2].min(); low.data.vertices.foreach_set('co', put(v).astype(np.float32).ravel()); bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=mathutils.Vector(put(np.array([0, 0, lo + w['cut']]))), plane_no=mathutils.Vector((0, 0, -1)), clear_outer=True)
     foot = put(np.array([0, 0, lo + w['cut']]))[2]; bmesh.ops.triangulate(bm, faces=bm.faces)
     for q in bm.verts:   # shoulders of the bust are drawn in under the collar
         t = np.clip((H[2] - .015 - q.co.z) / .05, 0, 1); q.co.x *= 1 - t * (1 - min(1, .062 / max(abs(q.co.x), .062))); q.co.y = H[1] + .02 + (q.co.y - H[1] - .02) * (1 - t * (1 - min(1, .062 / max(abs(q.co.y - H[1] - .02), .062))))
-    bm.to_mesh(low.data); bm.free(); col, rough = D.skin(col, got); base = np.clip(col, 0, 1) * (.35 + .65 * got['ao'])[..., None]
+        if put(np.array([0, 0, w['collar']]))[2] > q.co.z: d = np.array([q.co.x, q.co.y - H[1] - .02]); d = d / (np.linalg.norm(d) + 1e-6) * .005; q.co.x += d[0]; q.co.y += d[1]
+    c = H + [0, .01, .06]; near = hv[(hv[:, 2] > H[2] - .02) & (np.linalg.norm(hv - c, axis=1) < .26)] - c; far = np.linalg.norm(near, axis=1); tree = cKDTree(near / far[:, None])
+    for q in bm.verts:   # the cap may nowhere come through the hood
+        d = np.array(q.co) - c; l = np.linalg.norm(d)
+        if d[2] > -.09 and l > .03: a, i = tree.query(d / l, 24, distance_upper_bound=.09); i = i[np.isfinite(a)]; m = far[i].min() - .011 if len(i) > 11 else 9; q.co = mathutils.Vector(c + d / l * min(l, max(m, .03)))
+    bm.to_mesh(low.data); bm.free(); col, rough, got['n'] = D.skin(col, got); base = np.clip(col, 0, 1) * (.35 + .65 * got['ao'])[..., None]
     b.add(low, b.tile(np.dstack([base, np.ones((TILE, TILE))]).astype(np.float32), rough.astype(np.float32), np.zeros((TILE, TILE), np.float32), got['n']), tag='head')
     def weigh(p, names): t = np.clip((p[:, 2] - H[2] + .055) / .06, 0, 1); W = np.zeros((len(p), len(names)), np.float32); W[:, names.index('Head')] = t; W[:, names.index('Neck1')] = 1 - t; return W
     b.parts[-1]['weigh'] = weigh
@@ -186,12 +191,16 @@ def dante(path, front, behind, wool, src, out, who='dante'):
     high = G.sealed(grew, .0026, .009); G.dressed(high, grew, .0026); G.ironed(high); low = G.thinned(grew, .0045, w['tris'], .46); bpy.data.objects.remove(grew); hv = np.empty(len(high.data.vertices) * 3, np.float32); high.data.vertices.foreach_get('co', hv); hv = hv.reshape(-1, 3); fe = np.empty(len(hv) * 4, np.float32); high.data.attributes['feel'].data.foreach_get('color', fe); iron = (hv[::4], fe[::4][::4])
     bm = bmesh.new(); bm.from_mesh(low.data)   # his grown hands go; the gloves come out from under the bracers
     for s, k in (('Left', 1), ('Right', -1)): h, e = np.array(J[s + 'Hand']), np.array(J[s + 'ForeArm']); d = (h - e) / np.linalg.norm(h - e); bmesh.ops.bisect_plane(bm, geom=[g for g in list(bm.verts) + list(bm.edges) + list(bm.faces) if (g.co.x if isinstance(g, bmesh.types.BMVert) else g.verts[0].co.x) * k > .3 and (g.co.z if isinstance(g, bmesh.types.BMVert) else g.verts[0].co.z) > .6], plane_co=mathutils.Vector(h + d * w['wrist']), plane_no=mathutils.Vector(d), clear_outer=True)
-    bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(low.data); bm.free(); G.charted(low)
+    bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(low.data); bm.free(); G.charted(low); c = np.array(J['Head']) + [0, .01, .06]
+    for q in low.data.vertices:   # the lining of the hood is drawn in a little, or it comes through where the wool is thin
+        d = np.array(q.co) - c; l = np.linalg.norm(d)
+        if d[2] > .02 and l < .24 and np.dot(d, q.normal) < -.3 * l: q.co = mathutils.Vector(c + d * (1 - .007 / l))
+    low.data.update()
     if os.environ.get('KEPT'): got = dict(np.load(kept))
     else: got = G.laid(high, low); got['ao'] = G.aired(low); np.savez(kept, **got)
     coat, feel, nr, ao, P, nw = (got[k] for k in ('coat', 'feel', 'n', 'ao', 'P', 'nw'))
     own = coat; coat = onto(coat, unlean(P, thin), nw, [View(front, v, a), View(behind, v, a, True)]); core = G.sealed(high, .01, 0); core.name = 'core'; bpy.data.objects.remove(high); low.data.materials.clear()
-    col, rough, metal, nr = G.worn(np.clip(coat, 0, 1), np.where(feel[..., 0] > .35, np.clip(feel[..., 1] * .8 + .16, .38, 1), np.clip(feel[..., 1] * .5 + .46, .64, 1)), feel[..., 0] * (feel[..., 0] > .35), nr, ao, P, .3, 0); col, brass = neutral(col, own, feel[..., 0]); g = col @ np.array([.3, .59, .11], np.float32); streak = g - N.gaussian_filter(g, 9); rough = np.clip(rough - np.where(feel[..., 0] > .35, .8, 1.2) * streak, .32, 1).astype(np.float32); metal = np.maximum(metal, brass * .95); rough = rough * (1 - brass) + np.clip(.34 - streak, .2, .6) * brass; col = col * (1 - brass[..., None]) + brass[..., None] * np.array([.78, .50, .20], np.float32) * np.clip(g / .30, .25, 1.25)[..., None]
+    col, rough, metal, nr = G.worn(np.clip(coat, 0, 1), np.where(feel[..., 0] > .35, np.clip(feel[..., 1] * .7 + .28, .50, 1), np.clip(feel[..., 1] * .5 + .46, .64, 1)), feel[..., 0] * (feel[..., 0] > .35), nr, ao, P, .3, 0); col, brass = neutral(col, own, feel[..., 0]); g = col @ np.array([.3, .59, .11], np.float32); streak = g - N.gaussian_filter(g, 9); rough = np.clip(rough - np.where(feel[..., 0] > .35, .8, 1.2) * streak, .46, 1).astype(np.float32); metal = np.maximum(metal, brass * .95); rough = rough * (1 - brass) + np.clip(.34 - streak, .2, .6) * brass; col = col * (1 - brass[..., None]) + brass[..., None] * np.array([.78, .50, .20], np.float32) * np.clip(g / .30, .25, 1.25)[..., None]
     red = np.clip(col[..., 0] / (col[..., 1] + .01) - 2.3, 0, 1)[..., None]; col = col * (1 - red + red * np.array([1.05, .42, .36], np.float32)); hole = w.get('dark')   # a face nobody sees
     if hole: d = np.clip(1 - np.linalg.norm((P - np.array(hole[0], np.float32)) / np.array(hole[1], np.float32), axis=-1), 0, 1); d = np.clip(d * 6, 0, 1); col *= (1 - d)[..., None]; rough = rough + (1 - rough) * d; metal = metal * (1 - d)
     on = np.clip((-nw[..., 1] - .35) / .2, 0, 1) * (np.abs(P[..., 0]) < .16); k = w.get('sign', (1.33, .40)); col, rough, metal, nr, sign = gilt(col, rough, metal, nr, sword(P[..., 0], P[..., 2] - k[0], k[1]) * on, np.clip(K.cloud(9, (50, 1), (14, .8), (4, .5)) * .35, 0, .9))
