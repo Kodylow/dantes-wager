@@ -34,7 +34,7 @@ export class Build extends Kit {
   /** A stone the thieves can move: true or false now, and the other after `steal`. Nothing to see but by sense. */
   stolen(x: number, top: number, z: number, real: boolean, w = 3, d = 3) {
     const id = `true:${x + this.dx}:${z}`; this.falseStone(x, top, z, w, d, true); if (real) this.solids.at(-1)!.off = true;
-    this.slab(x, top, z, w, d, Math.max(14, top - this.low), { id, hidden: true, off: !real, climb: true }); STOLEN.push([id, x + this.dx, top, z, w, d]);
+    this.slab(x, top, z, w, d, Math.max(14, top - this.low), { id, hidden: true, off: !real }); STOLEN.push([id, x + this.dx, top, z, w, d]);
   }
   /** Actions that make a stolen stone true or false. */
   steal(x: number, z: number, real: boolean) { return [{ do: 'switch', id: `true:${x + this.dx}:${z}`, on: real }, { do: 'switch', id: lieId(x + this.dx, z), on: !real }] as const; }
@@ -43,11 +43,11 @@ export class Build extends Kit {
   rest(id: string, x: number, y: number, z: number, text?: string, w = 24, d = 12) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...(text ? [{ do: 'objective', text } as const] : [])] }); }
   hint(id: string, x: number, y: number, z: number, text: string, w = 8, d = 8) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'hint', text }] }); }
   scene(id: string, x: number, y: number, z: number, w = 8, d = 8, o: Partial<Trigger> = {}) { this.triggers.push({ id: 't-' + id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'cutscene', id }], ...o }); }
-  /** Ditch bed, plus a climbable rib up each bank so nobody who survives a fall is trapped. */
-  bed(t: Ditch, ribs: [number, number] | null) {
+  /** Ditch bed, plus a climbable rib up the bank you came from, so that nobody who survives a fall is trapped and nobody walks under a set piece. The first ditch has one on the far side too. */
+  bed(t: Ditch, ribs: [number, number?] | null) {
     this.low = t.floor;
     this.slab((t.x0 + t.x1) / 2, t.floor, (t.za + t.zb) / 2, t.x1 - t.x0, t.za - t.zb, 3, { skin: 'earth' });
-    if (ribs) { this.slab(ribs[0], t.outer, t.za - 0.5, 4, 1, t.outer - t.floor, { climb: true }); this.slab(ribs[1], t.inner, t.zb + 0.5, 4, 1, t.inner - t.floor, { climb: true }); }
+    if (ribs) { this.slab(ribs[0], t.outer, t.za - 0.5, 4, 1, t.outer - t.floor, { climb: true }); if (ribs[1] !== undefined) this.slab(ribs[1], t.inner, t.zb + 0.5, 4, 1, t.inner - t.floor, { climb: true }); }
   }
   dike(n: number, z: number, x0: number, x1: number, cuts: [number, number][] = []) {
     let a = x0; for (const [c, w] of [...cuts].sort((p, q) => p[0] - q[0])) { this.slab((a + c - w / 2) / 2, dikeTop(n), z, c - w / 2 - a, 14, 26); a = c + w / 2; }
