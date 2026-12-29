@@ -17,6 +17,9 @@ function giant(): Object3D {
 }
 const smooth = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+/** He does not climb out, he comes: thrown up to the breast with the tomb's own fire, then the rest of him drawn up slowly and dead straight (10.35, 10.75). The beats in src/story/heresy.ts keep this time. */
+const burst = (u: number) => { const a = clamp((u - 0.14) / 0.3, 0, 1); return 0.72 * (1 - (1 - a) ** 3) + 0.28 * smooth(u, 0.36, 0.8); };
+
 const DOWN = -15;
 /** He rises in his scene, stands over the fight without moving, and goes down when he has finished speaking.
  *  The same hand stops and starts every flame in the circle. */
@@ -25,7 +28,7 @@ export function farinata(): Object3D {
   root.userData.tick = ((_time, dt, sim, scene) => {
     const now = scene?.id ?? sim.cutscene, seen = (id: string) => sim.seenScenes.has(id), gone = seen('heresy.cavalcante') && now !== 'heresy.cavalcante';
     // The rise belongs to the third shot of his scene, so skipping or slowing a shot can never leave him half out of the tomb.
-    if (now === 'heresy.farinata') up = !scene ? 0 : scene.shot < 2 ? 0 : scene.shot > 2 ? 1 : smooth(scene.u, 0.04, 0.94);
+    if (now === 'heresy.farinata') up = !scene ? 0 : scene.shot < 2 ? 0 : scene.shot > 2 ? 1 : burst(scene.u);
     else if (now === 'heresy.cavalcante') up = 1; else up += clamp((seen('heresy.farinata') && !gone ? 1 : 0) - up, -dt / 5, dt / 2);
     g.position.y = FARINATA.y + DOWN * (1 - up); g.visible = up > 0.01;
     const hush = !gone && (up > 0 || now === 'heresy.farinata') ? 1 : now === 'heresy.guido' ? 0.8 : 0, last = gone && sim.player.p.x < -112 && sim.player.p.x > -222;

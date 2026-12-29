@@ -1,6 +1,7 @@
 import type { Cast, Line, Scene, Shot } from '../../story/types.ts';
 import type { V3 } from '../../sim/types.ts';
 import { angDiff, clamp, lerp } from '../../sim/math.ts';
+import type { Beat } from './beats.ts';
 
 /** What a shot may ask of the camera crew. All of it is optional: a plain shot is already lit, paced and kept out of the rock. */
 export interface Film {
@@ -20,6 +21,8 @@ export interface Film {
   focus?: string | V3;
   /** Leave the framing exactly as written: no headroom, no stepping out of rock. */
   exact?: boolean;
+  /** What strikes, breaks and burns in this shot, and when (beats.ts). */
+  beats?: Beat[];
 }
 declare module '../../story/types.ts' { interface Shot { film?: Film } }
 
