@@ -78,7 +78,8 @@ export const T = {
   /** Seconds a foe reels from a cut and from a strong blow; after `max` cuts in one opening it springs away. */
   reel: { cut: 0.5, stagger: 0.85, max: 4 },
   /** How much further out those wait who do not press. */
-  ring: { back: 1.9 },
+/** Walking into a living foe: how near the two bodies come (share of its width), how much of the overlap it yields, and how fast it can be shoved. */ jostle: { close: 0.7, give: 0.75, pace: 5 },
+  ring: { back: 1.9, /** Those who wait are never still: metres in and out, radians from side to side. */ breathe: 0.35, sway: 0.24, /** One left alone goes round him: pace, then the quick step of one who stands wrong. */ lone: 0.87, swift: 4, /** Further round him than this he is behind him, before the lens. */ seen: 1.75 },
   /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
   shy: { odds: 0.8, at: 0.27, back: 2.2 },
   /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */

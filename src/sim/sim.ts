@@ -463,6 +463,14 @@ export class Sim {
     this.integrate();
   }
 
+  /** A living body is a body: whoever walks into one shoulders it aside, and is slowed by it. The great ones do not give way. */
+  private jostle(from: { x: number; z: number }) {
+    const P = this.player, most = Math.hypot(P.p.x - from.x, P.p.z - from.z); if (most < 1e-4) return;
+    for (const e of this.fight.live()) {
+      if (e.state === 'broken' || e.state === 'launch' || Math.abs(e.p.y - P.p.y) > 1) continue; const big = e.spawn.kind === 'brute', x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z), room = T.radius + T.enemy[e.spawn.kind].r * T.jostle.close, deep = room - d; if (deep <= 0 || d < 0.01) continue;
+      const give = big ? 0 : T.jostle.give, aside = Math.min(deep * give, T.jostle.pace * DT), went = aside > 0 && this.fight.nudge(e, x / d * aside, z / d * aside) === 'ok', back = Math.min(went ? deep - aside : deep, most); P.p.x -= x / d * back; P.p.z -= z / d * back;
+    }
+  }
   private integrate() {
     const P = this.player, grounded = P.state !== 'air', prevY = P.p.y;
     if (grounded) {
@@ -470,7 +478,7 @@ export class Sim {
       // Feet hold at a brink: wind on the ground hampers, but never carries anyone over a deadly edge.
       if (P.inWind) { const l = Math.hypot(w.x, w.z), g = this.world.ground(P.p.x + w.x / l * 0.5, P.p.z + w.z / l * 0.5, P.p.y + T.step, 0.05); if (!g || g.y < P.p.y - 5) w.x = w.z = 0; }
       const from = { ...P.p }; P.p.x += (P.vel.x + w.x * 0.12 + (flow?.x ?? 0)) * DT; P.p.z += (P.vel.z + w.z * 0.12 + (flow?.z ?? 0)) * DT;
-      this.world.push(P.p, T.radius, T.height, T.step);
+      if (P.state === 'ground') this.jostle(from); this.world.push(P.p, T.radius, T.height, T.step);
       // Pushed out on the far side of a wall: he never went through it.
       if (hdist(from, P.p) > 0.3 && this.world.ray({ ...from, y: from.y + 1.2 }, { ...P.p, y: from.y + 1.2 }) < 1) { P.p = from; P.vel.x = P.vel.z = 0; }
       const g = this.world.ground(P.p.x, P.p.z, P.p.y + T.step + 0.02);

@@ -129,6 +129,7 @@ export class Fight {
     else if (next) id = next;
     else if (P.state === 'dodge' || P.sinceDodge < 0.25) id = heavy ? arm('heavy', 'heavy') : arm('turn', 'turn');
     else if (sprint && Math.hypot(P.vel.x, P.vel.z) > 5.5) id = arm('dash', 'dash');
+    /* Turned aside, the blade comes back from the other side: the same strength, and never the same cut twice running. */ if (id === 'light1' && this.s.jarred && P.lastHit === 'light1') id = 'light2';
     this.play(id, e, dx, dz);
   }
   play(id: HeroMoveId, e: Enemy | null, dx = 0, dz = 0) {
@@ -526,16 +527,19 @@ export class Fight {
     if (e.t <= 0) { e.p.y = v.to.y; e.vault = null; this.regroup(e); }
   }
   /** Waiting for its turn: close in, then keep its place around the player. */
+  /** Each keeps time of his own. */ private pulse(e: Enemy) { let h = 0; for (let i = 0; i < e.id.length; i++) h = (h * 31 + e.id.charCodeAt(i)) % 628; return h / 100; }
   private stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
     const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.rival && s.rivals.stray(e, d, to, walk)) return; if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; } if (e.common && (d <= 32 || s.level.horde) || s.horde.yields(e)) { s.horde.stalk(e, d, to, sp, walk); return; }
     // A great swing is seen coming. A ready umbra steps out of it now and then; one that is open cannot.
     const A = P.act; if (e.spawn.kind === 'umbra' && A?.id === 'heavy' && A.foe === e.id && A.gather <= 0 && A.t >= T.shy.at && A.t < T.shy.at + DT && s.ease > T.pity.guard && s.rand() < T.shy.odds) { A.foe = null; this.drive(e, fwd(to + Math.PI), T.shy.back); return; }
-    if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hold = this.hold(e), hound = e.spawn.kind === 'hound';
+    if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hound = e.spawn.kind === 'hound', beat = this.pulse(e), hold = this.hold(e) + (e.eager ? 0 : T.ring.breathe * Math.sin(s.time * 0.83 + beat * 2));
     if (d > hold + 0.15) s.approach(e, d, to, d > hold + 1 ? sp : Math.min(sp, 2.6), walk);
     else {
-      e.state = 'circle'; const here = angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), alone = this.live().length < 2, off = alone ? 0 : angDiff(e.place, here), tight = d < hold - 0.7;
-      if (alone && s.rand() < DT * 0.35) e.side = -e.side; const way = Math.abs(off) > 0.15 ? off > 0 ? -1 : 1 : alone ? e.side : 0;
-      if (way || tight) walk(way ? to + way * (tight ? 2.3 : 1.57) : to + Math.PI, hound ? 4.4 : tight ? 2.8 : alone ? 1.3 : Math.abs(off) > 0.5 ? 3 : 1.8);
+      e.state = 'circle'; const here = angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), alone = this.live().length < 2, off = alone ? 0 : angDiff(e.place + T.ring.sway * Math.sin(s.time * 0.61 + beat), here), tight = d < hold - 0.7, stray = Math.abs(here) > T.ring.seen;
+      if (alone && s.rand() < DT * 0.35) e.side = -e.side;
+      // Nobody stands and waits: each walks after a place that is never still, along the arc and in and out together.
+      const arc = alone ? T.ring.lone * e.side : off * d, back = hold - d, far = Math.hypot(arc, back), cap = hound || tight || stray /* out from behind him, where the lens is */ ? T.ring.swift : Math.abs(off) > 0.5 ? 3 : 1.8;
+      if (far > 0.12) walk(to + (arc > 0 && !alone || alone && arc < 0 ? -1 : 1) * Math.atan2(Math.abs(arc), -back), Math.min(cap, far * 1.5));
     }
     for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.4 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2.4 * DT, (e.p.z - o.p.z) / q * 2.4 * DT); }
   }

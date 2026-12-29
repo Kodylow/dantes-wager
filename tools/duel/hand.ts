@@ -1,0 +1,51 @@
+/** The one fight, told by a hand that only presses what a player could. Shared by the film (tools/duel.mjs) and its rehearsal (tools/duel/rehearse.ts), so that what was rehearsed is what is filmed.
+ *  Beats: he walks in; the first runs at him and is parried and run through; two fall to the four cuts; one comes from behind and gets the turning cut and the heavy; the last is walked down and ended; one breath, and on. */
+import { NO_INPUT, type Input, type Level } from '../../src/sim/types.ts';
+import { actOf } from '../../src/sim/combat/fight.ts';
+import type { Enemy, Sim } from '../../src/sim/sim.ts';
+
+/** Where they wait, ahead of the way he comes in and to its right, in metres. */
+const PLACES: [string, number, number][] = [['first', 9, 0.4], ['left', 11, -3.6], ['right', 12, 3.4], ['last', 15.5, 0.6], ['behind', 5, -7.5]];
+export function staged(L: Level): Level {
+  const S = L.spawn, f = { x: -Math.sin(L.yaw), z: -Math.cos(L.yaw) };
+  return { ...L, enemies: PLACES.map(([id, d, r]) => ({ id, kind: 'umbra' as const, group: 'duel', yaw: L.yaw + Math.PI, p: { x: S.x + f.x * d - f.z * r, y: S.y, z: S.z + f.z * d + f.x * r } })), triggers: [], strikes: [], intro: undefined, opening: undefined, cutscene: undefined } as unknown as Level;
+}
+const alive = (e?: Enemy) => !!e && e.state !== 'dead';
+export class Hand {
+  beat = 'walk'; private since = 0; private quiet = 0; private left = 5; private rest = 0;
+  private s: Sim;
+  constructor(s: Sim) { this.s = s;
+    while (s.cutscene) s.endCutscene();
+    const hp: Record<string, number> = { first: 40, left: 30, right: 42, behind: 90, last: 90 }; for (const e of s.enemies) { e.common = false; e.hp = Math.min(e.hp, hp[e.id] ?? 40); e.state = e.id === 'behind' ? 'dormant' : 'idle'; }
+  }
+  private of(id: string) { return this.s.enemies.find(e => e.id === id); }
+  private go(beat: string) { this.beat = beat; this.since = 0; }
+  private danger(but?: string) {
+    const P = this.s.player; return this.s.enemies.some(o => { if (o.id === but || !o.act || o.state !== 'windup' && o.state !== 'strike') return false; const h = actOf(o)?.hits[o.act.n]; return !!h && h.from - o.act.t < 0.14 && h.from - o.act.t > 0 && Math.hypot(o.p.x - P.p.x, o.p.z - P.p.z) < h.reach + 1; });
+  }
+  think(look: number): Input {
+    const s = this.s, P = s.player, F = s.fight as unknown as { token: number; phrase: number; shatter(e: Enemy): void }, i: Input = { ...NO_INPUT, look }, dt = 1 / 60; this.since += dt; this.rest -= dt;
+    P.hp = Math.max(P.hp, 60); const n = s.enemies.filter(alive).length; if (n < this.left) { this.left = n; this.quiet = 0.45; } this.quiet -= dt;
+    const to = (e: Enemy) => { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z) || 1; return { x: x / d, z: z / d, d }; }, wake = (id: string) => { const e = this.of(id); if (e && e.state === 'idle') { e.state = 'chase'; e.seen = 1; } };
+    const walk = (x: number, z: number, k = 0.4) => { i.mx = x * k; i.mz = z * k; }, ahead = { x: -Math.sin(s.level.yaw), z: -Math.cos(s.level.yaw) };
+    const strike = (e: Enemy, heavy = false) => { const q = to(e); i.mx = q.x; i.mz = q.z; if (this.quiet > 0) { walk(q.x, q.z, 0.4); return; } if (q.d < 4.2 && this.rest <= 0) { if (heavy) i.heavy = true; else i.attack = true; this.rest = 0.12; } };
+    /* One at a time: whose turn it isn't keeps to the ring. */ F.phrase = 0; const turn = { parry: 'first', cuts: '', turn: 'behind', heavy: '', last: 'last' }[this.beat]; for (const e of s.enemies) { if (e.id !== turn) e.last = s.time + 20; }
+    if (this.beat !== 'walk' && this.danger(this.beat === 'turn' ? 'behind' : undefined)) { i.parry = true; return i; }
+    switch (this.beat) {
+      case 'walk': F.token = 0.5; walk(ahead.x, ahead.z); if (this.since > 1.2) wake('first'); if (this.since > 2) for (const id of ['left', 'right', 'last']) wake(id); if (this.since > 3) this.go('parry'); break;
+      case 'parry': { const e = this.of('first'); if (!alive(e)) { this.go('cuts'); break; } if (e!.act) this.rest = Math.max(this.rest, 0); else if (P.state !== 'attack') F.token = Math.min(F.token, 0.05); if (P.state !== 'parry' && (e!.state === 'stagger' || e!.state === 'broken') || this.since > 6) strike(e!); break; }
+      case 'cuts': { F.token = Math.max(F.token, 0.8); const e = [this.of('left'), this.of('right')].filter(alive).sort((a, b) => to(a!).d - to(b!).d)[0]; if (!e) { this.go('turn'); break; } strike(e); break; }
+      case 'turn': {
+        const e = this.of('behind'); if (!alive(e)) { this.go('last'); break; }
+        if (e!.state === 'dormant') { const b = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) }; e!.p = { x: P.p.x + b.x * 6.5 + b.z * 1.5, y: P.p.y, z: P.p.z + b.z * 6.5 - b.x * 1.5 }; e!.yaw = P.yaw; e!.state = 'chase'; e!.seen = 1; }
+        const q = to(e!); F.token = q.d > 3.6 ? 0.3 : Math.min(F.token, 0.05); if (e!.hp < 90) this.go('heavy'); else if (q.d < 3.4 && (e!.act || this.since > 4)) strike(e!); else if (this.since < 1.2) walk(ahead.x, ahead.z, 0.3); break;
+      }
+      /* A ready one steps out of the great blow; one whose own blow is spent, or that was turned aside, cannot. */
+      case 'heavy': { const e = this.of('behind'); if (!alive(e)) { this.go('last'); break; } const q = to(e!), open = e!.state === 'recover' && e!.t > 0.35 || e!.state === 'stagger' || e!.state === 'broken'; if (!e!.act) F.token = Math.min(F.token, 0.1); i.mx = q.x; i.mz = q.z; if (q.d < 1.6 && !open) i.mx = i.mz = 0; if (!P.act && open && q.d < 4 && this.rest <= 0) { i.heavy = true; this.rest = 0.12; } break; }
+      case 'last': { F.token = Math.max(F.token, 0.8); const e = this.of('last'); if (!alive(e)) { this.go('breath'); break; } wake('last'); const q = to(e!); if (P.state === 'finish') break; if (e!.hp < 90 && e!.state !== 'broken') F.shatter(e!); if (this.since < 3.2 && q.d > 2) walk(q.x, q.z, 0.4); else strike(e!); break; }
+      case 'breath': if (P.state !== 'finish' && this.since > 1.6) walk(ahead.x, ahead.z); break;
+    }
+    return i;
+  }
+  get over() { return this.beat === 'breath' && this.s.player.state !== 'finish' && this.since > 5; }
+}
