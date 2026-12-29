@@ -86,7 +86,7 @@ export class Game {
       // WebGPU takes eight lists for each point. With one thing that has more in it, the whole frame is thrown away. WebGL takes sixteen, so say it there too.
       const n = o.getVertexBuffers().length; if (n > 8) console.error(`WebGPU cannot draw ${o.object.name || o.object.type}: it has ${n} lists for each point, and eight is the most`);
       return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
-    still(); this.whole(); await this.drawn(); if (me === this.wanted) await this.settle(me, still);
+    still(); this.whole(); await this.drawn(); if (me === this.wanted) { this.hud.rehearse(true); try { await this.settle(me, still); } finally { this.hud.rehearse(false); } }
   }
   /** Milliseconds each frame took behind the cover, from asking for it to the card being done with it. */ readonly settled: number[] = [];
   /** Whether a slow machine starts with fewer pixels. Off for tools that weigh the whole picture. */ fits = true;
