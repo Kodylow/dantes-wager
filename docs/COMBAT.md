@@ -28,6 +28,8 @@ A clip is named `<who>/<id>` with the ids of `moves.ts`: `hero/light1`, `umbra/l
 
 Beyond the blows: `walk8`, `run8`, `start`, `stop`, `turn90`, `turn180`, `dodge4`, `roll`, `guard`, `guardHit`, `parryL`, `parryR`; `flinch`, `stagger` from four sides; `launch`, `fall`, `down`, `getup`, `broken`, `death` from four sides.
 
+A sword arm has limits, and every recorded blow is held to them: 60 degrees of bend at the wrist and what the forearm can turn, the edge towards the way the blade goes, the left hand on the hilt when it is a blow for two. `tools/assets/rewrist.py` solves packed clips again, `tools/swings.mjs --measure` says what the game really shows (wrist, edge, and how fast the point goes: a man's cut is 20 to 30 m/s, and much over 45 is a flick and not a blow), and without `--measure` it films them slowed. A blow is drawn back through all the time there is before it lands.
+
 ## The hand and the sentence
 Dante never makes fire. He takes up what is already there and turns it (`src/sim/combat/grasp.ts`). Hold `hand` to draw a thing in, let go to throw it, cut to send it off the blade (a strong blow splits it in three), parry to set it down between you; the parry is still a parry. It can be taken in the same gap as the next cut, so blade and hand are one chain. It takes, in this order: an arrow coming at him, a foe in the air, then whatever `sim.matter` says lies in reach. Held too long, it turns on him; anger makes that sooner.
 

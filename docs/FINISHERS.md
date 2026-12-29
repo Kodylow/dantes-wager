@@ -63,6 +63,7 @@ It runs in the arena through the real game, whether or not the sim offers it yet
 - At a glance, and at twice the speed, every shot says what the hands and the steel are doing. If a cloak or a back fills the lens, move the lens.
 - No cuts. One lens that moves with the blow, low rather than high. Kody saw the cuts, five to seven in six seconds, as choppy (2026-12-29).
 - No freezes either: a hold is 4 ticks on the kill and 2 elsewhere at most (`HOLD` in `types.ts`), whatever a beat's `ticks` say, and the picture eases into it.
+- `node tools/framed.mjs <id|all> --log` plays it in the open, by walls, in a corner and beside a pillar, and says when Dante or the other man is out of the picture. The player turns the lens and draws it back by itself to keep both in (`both` in `src/render/fight/execution.ts`), but a lens that is planned right needs none of that.
 - `node tools/execution.mjs <id> --smooth --log --fps 18` says where it still jerks: stops, cuts and joints that jump. Try 18 and 60 frames a second.
 - Keep to one side of the line between them. Cross it on a contact, if it buys something.
 - Steel is seen to go in, to stick for two or three frames, and to come out. What is cut off leaves on that very frame, along the cut. The shot never changes on the kill.
