@@ -1,9 +1,10 @@
 /** What a blade takes off a body, and the blood on what is left. A body is never rebuilt: its surface is thrown away beyond a plane laid through it at rest, and the part beyond that plane is drawn again as a thing of its own,
  *  from the same vertices, held in the pose the blow found it in. */
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, Bone, type MeshStandardMaterial, type Node, type Object3D, type Scene } from 'three/webgpu';
-import { attribute, float, frontFacing, max, min, mix, mx_noise_float, positionLocal, texture, uniform, uv, vec3 } from 'three/tsl';
+import { attribute, bool, float, frontFacing, max, min, mix, positionLocal, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import type { Lost, V3 } from '../../sim/types.ts';
 import { B } from './skel.ts';
+import { onlyIf, speck } from './speck.ts';
 
 export const PARTS: Lost[] = ['head', 'armL', 'armR', 'legL', 'legR', 'half'];
 /** Where a body of this make is cut, in metres at rest. `along`: which way the arms lie. `arm`: how far out along them. `axis`: how high they lie across that. */
@@ -35,26 +36,32 @@ export function bloodied(g: V, hero = false, from?: Bled) {
   const own = (): Bled => { const A = n3(x => x.lost), L = n3(x => [x.lost[3], x.lost[4], x.lost[5]]), C = n4(x => [x.cuts.neck, x.cuts.waist, x.cuts.leg, x.cuts.axis]), N = n3(x => [...x.cuts.along, x.cuts.arm]), W = uniform(new Vector4()).onObjectUpdate(({ object }, self) => { self.value.copy(of(object).wound); }), H = n3(x => [x.hot, x.soak, x.wet]); return { A, L, C, N, W, H } as unknown as Bled; }, { A, L, C, N, W, H } = from ?? own();
   const a = g.x.abs(), reach = min(a.mul(N.x).add(g.y.mul(N.y)).sub(N.z), float(0.3).sub(g.y.mul(N.x).sub(a.mul(N.y)).sub(C.w).abs()));
   const parts: [F, F][] = [[A.x, min(g.y.sub(C.x).add(g.x.mul(0.3)).add(g.z.mul(0.12)), C.x.div(TEE.neck).max(1).mul(0.2).sub(a))], [A.y, min(reach, g.x.negate())], [A.z, min(reach, g.x)], [L.x, min(C.z.sub(g.y).sub(g.x.mul(0.35)), g.x.negate())], [L.y, min(C.z.sub(g.y).add(g.x.mul(0.35)), g.x)], [L.z, max(g.y.sub(C.y).add(g.x.mul(0.32)), reach)]];
-  // The edge is torn by a finger's breadth, not ruled.
-  const tear = mx_noise_float(g.mul(38)).mul(0.012), all = (f: (flag: F, d: F) => F) => parts.map(([k, d]) => f(k, d)).reduce((x, y) => max(x, y)), here = all((k, d) => k.mul(d.add(tear.mul(k.abs())))).lessThanEqual(0.0005);
-  const lip = all((k, d) => k.abs().mul(ramp(0.028, 0.004, d.abs()))), near = all((k, d) => k.abs().mul(ramp(0.36, 0, d.abs()))), inner = all((k, d) => k.abs().mul(ramp(0.3, 0.2, d.abs())));
-  const blot = mx_noise_float(g.mul(vec3(13, 6, 13))).mul(0.6).add(mx_noise_float(g.mul(vec3(41, 17, 41))).mul(0.4)).mul(0.5).add(0.5), runs = mx_noise_float(g.mul(vec3(46, 3.2, 46))).mul(0.5).add(0.5);
-  const hurt = g.sub(W.xyz).mul(vec3(1, 0.8, 1)).length().div(W.w.max(0.001)), gash = ramp(1, 0.25, hurt.add(blot.sub(0.5).mul(0.9))).mul(W.w.greaterThan(0.001).select(1, 0)), below = ramp(0.42, 0.62, runs).mul(ramp(1.6, 0.3, g.x.sub(W.x).abs().add(g.z.sub(W.z).abs().mul(0.5)).div(W.w.max(0.001)))).mul(ramp(-0.75, 0, g.y.sub(W.y))).mul(ramp(0.02, -0.08, g.y.sub(W.y))).mul(W.w.greaterThan(0.001).select(1, 0));
-  const where = hero ? ramp(0.42, 0.66, a).mul(0.5).add(ramp(0.05, -0.12, g.z).mul(0.22)).add(ramp(1.62, 1.72, g.y).mul(0.12)).add(ramp(0.55, 0.15, g.y).mul(0.3)).add(0.12) : float(0.3);
-  const splash = ramp(0.02, 0.16, H.y.mul(where.add(0.5)).sub(blot.mul(0.95)).add(runs.sub(0.5).mul(0.16))), much = max(max(gash, below), max(ramp(0.3, 0.62, near.mul(0.95).add(blot.mul(0.5)).sub(0.22)).mul(near.greaterThan(0.001).select(1, 0)), splash)).clamp(0, 1).toVar(), wet = max(H.z, max(lip, gash)).toVar();
-  const cloth = mix(DRY, FRESH, wet).mul(blot.mul(0.7).add(0.65)), meat = mix(vec3(0.075, 0.004, 0.004), vec3(0.018, 0.0008, 0.001), ramp(0.35, 0.7, blot)), raw = max(lip, frontFacing.select(float(0), inner)).toVar();
-  // Cloth drinks it and stays dull. It shines only where it lies thick and has not dried: in clots, never over the whole of him.
-  const pool = mx_noise_float(g.mul(vec3(19, 11, 19)).add(7)).mul(0.65).add(mx_noise_float(g.mul(53)).mul(0.35)).mul(0.5).add(0.5), clot = ramp(hero ? 0.6 : 0.52, hero ? 0.7 : 0.66, pool).mul(ramp(0.55, 0.95, much)).mul(ramp(0.35, 0.9, wet)).max(gash.mul(hero ? 0 : 0.8)).toVar();
+  const all = (f: (flag: F, d: F) => F) => parts.map(([k, d]) => f(k, d)).reduce((x, y) => max(x, y)), short = A.abs().dot(vec3(1)).add(L.abs().dot(vec3(1))), torn = short.greaterThan(0), struck = W.w.greaterThan(0.001);
+  // The edge is torn by a finger's breadth, not ruled. A whole body, and one with no blood on it, are spared all of this.
+  const here = onlyIf(torn, bool(true) as unknown as Node<'bool'>, () => { const tear = speck(g.mul(38)).x.mul(0.012); return all((k, d) => k.mul(d.add(tear.mul(k.abs())))).lessThanEqual(0.0005) as unknown as Node<'bool'>; });
+  const hurt = () => g.sub(W.xyz).mul(vec3(1, 0.8, 1)).length().div(W.w.max(0.001));
+  /** How much blood, how thick, how much raw flesh; and in the last both how fresh (whole steps) and how blotched (what is left over). */
+  const paint = onlyIf(short.add(H.y.sub(0.05).max(0)).add(W.w).greaterThan(0.001) as unknown as Node<'bool'>, vec4(0, 0, 0, 0) as unknown as V4, () => {
+    const low = speck(g.mul(vec3(13, 6, 13))).toVar(), high = speck(g.mul(vec3(43, 18, 43))).toVar(), blot = low.x.mul(0.6).add(high.x.mul(0.4)).mul(0.5).add(0.5).toVar(), runs = speck(g.mul(vec3(46, 3.2, 46))).x.mul(0.5).add(0.5).toVar();
+    const lip = all((k, d) => k.abs().mul(ramp(0.028, 0.004, d.abs()))), near = all((k, d) => k.abs().mul(ramp(0.36, 0, d.abs()))).toVar(), inner = all((k, d) => k.abs().mul(ramp(0.3, 0.2, d.abs()))), on = struck.select(float(1), float(0));
+    const gash = ramp(1, 0.25, hurt().add(blot.sub(0.5).mul(0.9))).mul(on), below = ramp(0.42, 0.62, runs).mul(ramp(1.6, 0.3, g.x.sub(W.x).abs().add(g.z.sub(W.z).abs().mul(0.5)).div(W.w.max(0.001)))).mul(ramp(-0.75, 0, g.y.sub(W.y))).mul(ramp(0.02, -0.08, g.y.sub(W.y))).mul(on);
+    const where = hero ? ramp(0.42, 0.66, a).mul(0.5).add(ramp(0.05, -0.12, g.z).mul(0.22)).add(ramp(1.62, 1.72, g.y).mul(0.12)).add(ramp(0.55, 0.15, g.y).mul(0.3)).add(0.12) : float(0.3);
+    const splash = ramp(0.02, 0.16, H.y.mul(where.add(0.5)).sub(blot.mul(0.95)).add(runs.sub(0.5).mul(0.16))), much = max(max(gash, below), max(ramp(0.3, 0.62, near.mul(0.95).add(blot.mul(0.5)).sub(0.22)).mul(near.greaterThan(0.001).select(float(1), float(0))), splash)).clamp(0, 1).toVar(), wet = max(H.z, max(lip, gash)).clamp(0, 1).toVar();
+    // Cloth drinks it and stays dull. It shines only where it lies thick and has not dried: in clots, never over the whole of him.
+    const pool = low.y.mul(0.65).add(high.y.mul(0.35)).mul(0.5).add(0.5), clot = ramp(hero ? 0.6 : 0.52, hero ? 0.7 : 0.66, pool).mul(ramp(0.55, 0.95, much)).mul(ramp(0.35, 0.9, wet)).max(gash.mul(hero ? 0 : 0.8)), raw = max(lip, frontFacing.select(float(0), inner));
+    return vec4(much, clot, raw, wet.mul(63).floor().add(blot.clamp(0, 0.999))) as unknown as V4;
+  }).toVar() as unknown as V4;
+  const much = paint.x, clot = paint.y, raw = paint.z, wet = paint.w.floor().div(63), blot = paint.w.fract(), cloth = mix(DRY, FRESH, wet).mul(blot.mul(0.7).add(0.65)), meat = mix(vec3(0.075, 0.004, 0.004), vec3(0.018, 0.0008, 0.001), ramp(0.35, 0.7, blot));
   return {
     here, colour: (c: V): V => mix(mix(c, cloth, much.mul(hero ? clot.mul(0.25).add(0.62) : float(0.9))), meat, raw) as unknown as V, rough: (r: F): F => mix(mix(mix(r, max(r, float(0.88)), much), float(hero ? 0.36 : 0.32), clot), float(0.32), raw), metal: (k: F): F => k.mul(much.oneMinus()).mul(raw.oneMinus()),
-    /** Light at the wound and nowhere else. */ flash: vec3(1, 0.42, 0.24).mul(H.x).mul(ramp(1.3, 0.1, hurt)).mul(1.1),
+    /** Light at the wound and nowhere else. */ flash: vec3(1, 0.42, 0.24).mul(H.x).mul(ramp(1.3, 0.1, hurt())).mul(1.1),
   };
 }
 const steels = new Map<MeshStandardMaterial, MeshStandardNodeMaterial>();
 /** Lets a weapon carry blood. Its `userData.gore` says how much. */
 export function bloodyWeapon(o: Object3D) {
   o.traverse(q => { const w = q as Mesh; if (!w.isMesh) return; const src = w.material as MeshStandardMaterial; if ((src as unknown as { isNodeMaterial?: boolean }).isNodeMaterial) return; let m = steels.get(src);
-    if (!m) { m = new MeshStandardNodeMaterial(); m.side = src.side; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.envMapIntensity = src.envMapIntensity; const H = uniform(new Vector3()).onObjectUpdate(({ object }, self) => { const x = of(object); self.value.set(x.hot, x.soak, x.wet); }), p = positionLocal, n = mx_noise_float(p.mul(vec3(30, 30, 9))).mul(0.6).add(mx_noise_float(p.mul(70)).mul(0.4)).mul(0.5).add(0.5), k = ramp(0, 0.14, H.y.mul(1.05).sub(n)).toVar(), tone = src.map ? texture(src.map, uv()).rgb : vec3(1);
+    if (!m) { m = new MeshStandardNodeMaterial(); m.side = src.side; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.envMapIntensity = src.envMapIntensity; const H = uniform(new Vector3()).onObjectUpdate(({ object }, self) => { const x = of(object); self.value.set(x.hot, x.soak, x.wet); }), p = positionLocal, k = onlyIf(H.y.greaterThan(0.001) as unknown as Node<'bool'>, float(0) as unknown as F, () => { const n = speck(p.mul(vec3(30, 30, 9)) as unknown as V).x.mul(0.6).add(speck(p.mul(70) as unknown as V).y.mul(0.4)).mul(0.5).add(0.5); return ramp(0, 0.14, H.y.mul(1.05).sub(n) as unknown as F) as unknown as F; }).toVar(), tone = src.map ? texture(src.map, uv()).rgb : vec3(1);
       m.colorNode = mix(tone.mul(uniform(src.color)), mix(DRY, FRESH, H.z), k.mul(0.95)); m.roughnessNode = mix(src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness), mix(float(0.55), float(0.16), H.z), k); m.metalnessNode = (src.metalnessMap ? texture(src.metalnessMap, uv()).b.mul(src.metalness) : float(src.metalness)).mul(k.mul(0.9).oneMinus()); steels.set(src, m); }
     w.material = m; });
 }

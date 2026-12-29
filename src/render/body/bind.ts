@@ -10,7 +10,7 @@ interface Span { from: number; to: number; /** Seconds it takes to close and to 
 /** `frame` and `on` name `stage`, a bone as `foe.Neck1`, or `hero.blade`: the hilt, with -Z along the steel and up as near the stage's as that allows, for whoever is run through and goes where it goes. */
 export type Bind = Span & (
   /** A sword is led along a path; whoever holds it follows. `roll`: degrees about its own length. */
-  | { do: 'sword'; of: Who; frame: string; keys: Track; /** Degrees it lies over about its own length: 0 is edge up, 90 flat. Left out, it turns as it was held. */ roll?: number }
+  | { do: 'sword'; of: Who; frame: string; keys: Track; /** Degrees it lies over about its own length: 0 is flat, 90 edge up. Left out, it turns as it was held. */ roll?: number }
   /** A hand closes round something long: a hilt (`of`), or a limb, whose length runs along `axis` of its bone and which is `fat` metres thick at the skin. `flip`: the blade comes out by the little finger. */
   | { do: 'grip'; hand: Limb; of?: Who; on?: string; at?: P3; axis?: P3; fat?: number; flip?: boolean; slide?: number }
   /** The end of an arm or a leg goes to a place that may move. `pole`: the way the elbow or knee points, on the stage. `flat`: the sole or palm turns that way, on the stage. */

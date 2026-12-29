@@ -15,7 +15,7 @@ export const colossus = make({
     { from: 1.0, to: 1.58, on: 'stage', eye: [[-2.4, 0.6, -2.9], [-2.3, 0.8, -2.6]], look: [[0, 1.35, -1.6], [0, 1.65, -1.45]], fov: 48, shake: 0.5 },
     { from: 1.58, to: 2.02, on: 'stage', eye: [[-2.0, 1.5, -0.6], [-1.9, 1.5, -0.65]], look: [0, 1.6, -1.45], fov: 48, shake: 1 },
     // It looks at us, and claws for what is on its back.
-    { from: 2.02, to: 2.88, on: 'stage', eye: [[-1.5, 2.0, 0.75], [-1.15, 1.9, 0.35]], look: [[0, 1.65, -1.35], [0, 1.7, -1.4]], fov: [46, 42], shake: 0.3, blur: 0.25 },
+    { from: 2.02, to: 2.88, on: 'stage', eye: [[-1.5, 2.35, 0.3], [-1.2, 2.2, 0.0]], look: [[0, 1.6, -1.45], [0, 1.62, -1.5]], fov: [46, 42], shake: 0.3, blur: 0.25 },
     // Over its head, against the sky.
     { from: 2.88, to: 3.7, on: 'stage', eye: [[-3.1, 0.3, 0.1], [-2.9, 0.3, 0.2]], look: [[0, 1.75, -0.75], [0, 1.35, -0.6]], fov: [56, 52], shake: 0.6 },
     { from: 3.7, to: 5.1, on: 'stage', eye: [[-2.5, 0.4, 1.6], [-2.6, 0.45, 1.9]], look: [[0.1, 0.95, -0.7], [0.1, 0.85, -0.7]], fov: 46, shake: 0.6 },
