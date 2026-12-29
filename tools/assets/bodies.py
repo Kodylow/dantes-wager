@@ -11,21 +11,22 @@ def uvmask(ob, want):
     for p in ob.data.polygons:
         if all(want(vs[i].co) for i in p.vertices): d.polygon([(uv[l].uv[0] * TILE, (1 - uv[l].uv[1]) * TILE) for l in p.loop_indices], fill=255, outline=255)
     return np.asarray(I.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.5)), np.float32)[..., None] / 255
+NU, NV = 42, 54   # the cloak's weave
 def hero(src, out):
     """Dante: the Medieval Guard's leather and boots, without helmet or mask, under a crimson hood and cloak."""
     bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); G = Glb(f'{src}/ca548172.glb'); obs = [o for o in load(f'{src}/ca548172.glb') if o.type == 'MESH']; obs.sort(key=lambda o: o.name); S = 1.78 / 199.; M = mat(S, (0, 0, -.2476 * S))
     for o in obs: freeze(o, M)
-    red = (.15, .013, .012)
+    red = (.23, .017, .014)
     k = lambda i: G.maps(i, TILE)
     base, r, m, n = k(0); hands = uvmask(obs[0], lambda v: v.z < .935 and abs(v.x) > .3); face = uvmask(obs[0], lambda v: v.z > 1.43)
     glove = tint(base, (.075, .045, .032), .05); base[..., :3] = base[..., :3] * (1 - hands) + glove[..., :3] * hands; base[..., :3] *= 1 - face * .7; r = r * (1 - hands[..., 0]) + np.clip(r * 1.1, .45, .8) * hands[..., 0]; skin = b.tile(base, r, m, n)
     base, r, m, n = k(1); mail = b.tile(tint(base, red, .1), np.clip(r + .25, .55, 1), m * .1, n)
     arms = b.tile(*k(2)); mantle = b.tile(*k(3)); brig = b.tile(*k(5)); boots = b.tile(*k(6))
-    b.add(obs[0], skin, 13000, tag='skin'); b.add(obs[1], mail, 3000, tag='skirt'); b.add(obs[2], arms, 5000); b.add(obs[3], mantle, 7000); b.add(obs[5], brig, 11000); b.add(obs[6], brig, 4500); b.add(obs[7], boots, 7500)
+    b.add(obs[0], skin, 5500, tag='skin'); b.add(obs[1], mail, 1800, tag='skirt'); b.add(obs[2], arms, 2400); b.add(obs[3], mantle, 3200); b.add(obs[5], brig, 5000); b.add(obs[6], brig, 2200); b.add(obs[7], boots, 3400)
     # the mail coif hides behind the hood and the helmet stays in the ground
     bm = bmesh.new(); bm.from_mesh(obs[1].data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 1.42], context='VERTS'); bm.to_mesh(obs[1].data); bm.free()
     H = Glb(f'{src}/a76f2d5c.glb'); hs = [o for o in load(f'{src}/a76f2d5c.glb') if o.type == 'MESH']; hood = next(o for o in hs if o.name.startswith('set3')); W = [hood.matrix_world @ mathutils.Vector(c) for c in hood.bound_box]; lo = [min(p[i] for p in W) for i in range(3)]; hi = [max(p[i] for p in W) for i in range(3)]
-    s = .43 / (hi[2] - lo[2]); freeze(hood, mat((s * 1.08, s * 1.12, s), (-(lo[0] + hi[0]) / 2 * s * 1.08, .012 - (lo[1] + hi[1]) / 2 * s * 1.12, 1.385 - lo[2] * s))); base, r, m, n = H.maps(2, TILE); b.add(hood, b.tile(tint(base, red, .05, 1.15), np.clip(r, .7, 1), m * 0, n), tag='hood')
+    s = .43 / (hi[2] - lo[2]); freeze(hood, mat((s * 1.08, s * 1.12, s), (-(lo[0] + hi[0]) / 2 * s * 1.08, .012 - (lo[1] + hi[1]) / 2 * s * 1.12, 1.385 - lo[2] * s))); base, r, m, n = H.maps(2, TILE); b.add(hood, b.tile(tint(base, red, .05, .62), np.clip(r, .7, 1), m * 0, n), 2600, tag='hood')
     J = sides({'Hips': (0, .0, .945), 'Spine1': (0, .0, 1.0), 'Spine2': (0, .005, 1.085), 'Chest': (0, .01, 1.17), 'Neck1': (0, .035, 1.455), 'Neck2': (0, .02, 1.515), 'Head': (0, .005, 1.575),
         'LeftShoulder': (.025, -.01, 1.415), 'LeftArm': (.185, .03, 1.375), 'LeftForeArm': (.33, .035, 1.105), 'LeftHand': (.425, -.028, .9), 'LeftThumb1': (.415, -.07, .855), 'LeftThumb2': (.402, -.1, .815),
         'LeftIndex1': (.44, -.085, .815), 'LeftIndex2': (.437, -.097, .775), 'LeftMiddle1': (.443, -.063, .81), 'LeftMiddle2': (.438, -.075, .765), 'LeftRing1': (.441, -.04, .81), 'LeftRing2': (.435, -.048, .768), 'LeftPinky1': (.436, -.017, .815), 'LeftPinky2': (.43, -.022, .782),
@@ -34,7 +35,7 @@ def hero(src, out):
 
 def cape(b, src, red):
     """A cloak draped by a cloth simulation over the finished body, so its folds are real folds."""
-    nu, nv = 56, 72; me = bpy.data.meshes.new('cape'); co = []; 
+    nu, nv = NU, NV; me = bpy.data.meshes.new('cape'); co = []; 
     for j in range(nv):
         v = j / (nv - 1)
         for i in range(nu):
@@ -80,7 +81,7 @@ def finish(b, J, out, who, skin):
         if q['tag'] == 'skirt':  # cloth over the thighs follows both of them and the hips
             h = .45; w *= 1 - h; w[:, names.index('Hips')] += h
         if q['tag'] == 'cape':
-            nu, nv = 56, 72; w[:] = 0; grid = pts.reshape(nv, nu, 3)
+            nu, nv = NU, NV; w[:] = 0; grid = pts.reshape(nv, nu, 3)
             for c in range(cols):
                 for r in range(rowsn): extra[f'Cape{c}_{r}'] = (parent[f'Cape{c}_{r}'], tuple(grid[int(r / rowsn * (nv - 1)), int(round(c / (cols - 1) * (nu - 1)))]))
             i = np.arange(len(pts)); u = (i % nu) / (nu - 1) * (cols - 1); v = (i // nu) / (nv - 1) * rowsn - .5
@@ -90,7 +91,30 @@ def finish(b, J, out, who, skin):
         W.append(w)
     if not extra: names = list(NAMES); W = [w[:, :len(names)] for w in W]
     write(out, b, J, W, names, parent, extra, {'who': who})
-def umbra(src, out):
+def cloud(seed, *sizes):
+    rs = np.random.default_rng(seed); x = sum(soft(rs.random((TILE, TILE)), k) / soft(rs.random((TILE, TILE)), k).std() * w for k, w in sizes); return (x - x.mean()) / x.std()
+def bake(ob, value):
+    """One number per vertex, painted into the body's own texture space."""
+    from PIL import ImageDraw
+    I = Image.new('F', (TILE, TILE), 0.); d = ImageDraw.Draw(I); K = Image.new('L', (TILE, TILE)); e = ImageDraw.Draw(K); uv = ob.data.uv_layers[0].data
+    for p in ob.data.polygons: q = [(uv[l].uv[0] % 1.0001 * TILE, (1 - uv[l].uv[1] % 1.0001) * TILE) for l in p.loop_indices]; d.polygon(q, fill=float(np.mean([value[i] for i in p.vertices]))); e.polygon(q, fill=255)
+    a, k = np.asarray(I), np.asarray(K) / 255.; from scipy.ndimage import gaussian_filter as g; return g(a, 5) / np.maximum(g(k, 5), .05)
+def dead(o, M, base, r, m, seed, cloth=False):
+    """Ash lies on what faces up, mud climbs from below, steel has rusted, cloth has rotted from the hem."""
+    R = (M @ o.matrix_world).to_3x3().normalized(); up = bake(o, [max((R @ v.normal).normalized().z, 0) for v in o.data.vertices]); z = bake(o, [(M @ o.matrix_world @ v.co).z for v in o.data.vertices]); a, b = cloud(seed, (24, 1), (6, .7), (2, .5)), cloud(seed + 9, (40, 1), (9, .8), (2.5, .5)); steel = m[..., None]; c = base[..., :3]
+    wool = np.clip(c * 1.9 + .035, 0, 1) * np.array([1.05, .96, .86]); iron = c * np.array([1.15, 1.08, 1.0]) * 1.25; rust = np.clip((b - .35) * 1.4, 0, 1) * .85; iron = iron * (1 - rust[..., None]) + (np.array([.23, .105, .05]) * (1 + a[..., None] * .22)) * rust[..., None]; c = wool * (1 - steel) + iron * steel
+    ash = np.clip(up * 1.1 + a * .22 - .18, 0, 1) * .75; mud = np.clip((.62 - z) * 1.5 + b * .18, 0, 1) * .7; c = c * (1 - ash[..., None]) + np.array([.36, .345, .325]) * ash[..., None]; c = c * (1 - mud[..., None]) + np.array([.10, .082, .066]) * mud[..., None]
+    r = np.clip(np.maximum(r * (1 - m) + .42 * (1 - m), r * m * 1.15 + .06) + rust * m * .4 + ash * .4 + mud * .3, .3, .97); m = m * (1 - rust * .85) * (1 - ash * .9) * (1 - mud * .8); out = base.copy(); out[..., :3] = np.clip(c, 0, 1)
+    if cloth: lo = min((M @ o.matrix_world @ v.co).z for v in o.data.vertices); t = np.clip((z - lo) / .42, 0, 1); torn = cloud(seed + 3, (16, 1), (5, .6)); warp = cloud(seed + 4, (3, 1)); hole = torn + warp * .25 < -1.55 + (1 - t) ** 2 * 2.1; out[..., 3] = np.where(hole, 0, 1)
+    return out, r, m
+def head_of(b, src, M, helm, kind, names):
+    """Under the helmets there is no man."""
+    lo = helm.min(0); hi = helm.max(0); S = Glb(f'{src}/a1c936d7.glb'); obs = [o for o in load(f'{src}/a1c936d7.glb') if o.type == 'MESH']; bpy.context.view_layer.update(); [freeze(o, mat(1)) for o in obs]; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); o = obs[0]; v = np.array([x.co for x in o.data.vertices]); a, z = v.min(0), v.max(0); k = .262 / (z[2] - a[2]); c = (a + z) / 2; tilt = mathutils.Matrix.Rotation(-.12, 4, 'X')
+    freeze(o, mat(1, ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 - .012, hi[2] - .15)) @ tilt @ mat(k, tuple(-c * k))); base, r, m, n = S.maps(0, TILE); g = cloud(31, (20, 1), (5, .6)); up = np.clip(g * .3 + .55, 0, 1)[..., None]; grey = base[..., :3].mean(-1, keepdims=True); base[..., :3] = (grey * .7 + base[..., :3] * .3) ** 1.1 * (np.array([.86, .82, .76]) * up + np.array([.34, .28, .23]) * (1 - up)); b.add(o, b.tile(base, np.clip(r + .2, .5, .95), m * 0, n), 5000, tag='head')
+    if kind == 'hood':
+        H = Glb(f'{src}/a76f2d5c.glb'); hood = next(x for x in load(f'{src}/a76f2d5c.glb') if x.type == 'MESH' and x.name.startswith('set3')); W = np.array([hood.matrix_world @ mathutils.Vector(c) for c in hood.bound_box]); a, z = W.min(0), W.max(0); k = .41 / (z[2] - a[2]); freeze(hood, mat((k * 1.02, k * 1.06, k), (-(a[0] + z[0]) / 2 * k * 1.02 + (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 + .02 - (a[1] + z[1]) / 2 * k * 1.06, hi[2] + .025 - z[2] * k)))
+        base, r, m, n = H.maps(2, TILE); base = tint(base, (.115, .098, .08), .05, 1.2); g = cloud(17, (30, 1), (8, .7), (2, .4)); base[..., :3] *= 1 + g[..., None] * .16; b.add(hood, b.tile(np.clip(base, 0, 1), np.clip(r, .82, 1), m * 0, n), 2600, tag='hood')
+def umbra(src, out, kind='helm', seed=1):
     """The shade of a knight: Skeleton Lord on the shared skeleton, its own weights kept, its skirt still on joints of its own."""
     bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); G = Glb(f'{src}/a3f7b442.glb'); obs = load(f'{src}/a3f7b442.glb'); rig = next(o for o in obs if o.type == 'ARMATURE'); rig.data.pose_position = 'REST'; bpy.context.view_layer.update(); at = {x.name: rig.matrix_world @ x.head_local for x in rig.data.bones}
     ms = {o.data.name: o for o in obs if o.type == 'MESH'}; S = 1.86 / 183.; M = mat(S, (0, .035, 0)); find = lambda p: next(v for k, v in at.items() if k.startswith(p + '_')); D = lambda p: tuple(M @ find(p))
@@ -109,12 +133,15 @@ def umbra(src, out):
             names.append(n); extra[n] = ('Hips' if num == '1' else n[:-1] + str(int(num) - 2), tuple(M @ at[k])); parent[n] = extra[n][0]
     ms = {k: ms[next(n for n in ms if n.startswith(k))] for k in ('body_body', 'body_cloth', 'helm_helmet')}
     for key, t in (('body_body', 0), ('body_cloth', 1), ('helm_helmet', 2)):
-        o = ms[key]; base, r, m, n = G.maps(t, TILE)
-        if t == 1: base[..., :3] = base[..., :3] * [.75, .55, .5]
+        o = ms[key]; base, r, m, n = G.maps(t, TILE); base, r, m = dead(o, M, base, r, m, seed + t * 20, t == 1)
+        if t == 2 and kind != 'helm': head_of(b, src, M, np.array([M @ o.matrix_world @ v.co for v in o.data.vertices]), kind, names); break
         b.add(o, b.tile(base, r, m, n), tag=key); o.modifiers.clear(); freeze(o, M)
     W = []
     for q in b.parts:
-        w = np.zeros((len(q['ob'].data.vertices), len(names)), np.float32); g = {x.index: bone.get(x.name) for x in q['ob'].vertex_groups}
+        w = np.zeros((len(q['ob'].data.vertices), len(names)), np.float32)
+        if q['tag'] in ('head', 'hood'):
+            z = np.array([v.co.z for v in q['ob'].data.vertices]); h = np.ones(len(z)) if q['tag'] == 'head' else np.clip((z - J['Head'][2] + .06) / .1, 0, 1); w[:, names.index('Head')] = h; w[:, names.index('Chest')] = 1 - h; W.append(w); continue
+        g = {x.index: bone.get(x.name) for x in q['ob'].vertex_groups}
         for v in q['ob'].data.vertices:
             for x in v.groups:
                 if g.get(x.group) in names: w[v.index, names.index(g[x.group])] += x.weight
@@ -146,7 +173,7 @@ def brute(src, out):
         'LeftIndex1': (.552, .0, 1.075), 'LeftIndex2': (.537, .0, 1.01), 'LeftMiddle1': (.556, .045, 1.07), 'LeftMiddle2': (.54, .045, 1.0), 'LeftRing1': (.556, .087, 1.065), 'LeftRing2': (.54, .087, 1.0), 'LeftPinky1': (.553, .125, 1.06), 'LeftPinky2': (.54, .125, 1.005),
         'LeftLeg': (.17, .02, 1.22), 'LeftShin': (.28, .035, .64), 'LeftFoot': (.345, .08, .13), 'LeftToeBase': (.4, -.06, .04)})
     rs = np.random.default_rng(7); soot = sum(soft(rs.random((TILE, TILE)), s) * w for s, w in ((40, 6), (12, 2), (4, 1))); soot = np.clip((soot - soot.mean()) / soot.std() * .5 + .5, 0, 1)[..., None]
-    def grim(x): x = x.copy(); x[..., :3] = x[..., :3] ** 1.35 * (np.array([.5, .47, .45]) * (1 - soot) + np.array([.24, .19, .16]) * soot); return x
+    def grim(x): x = x.copy(); x[..., :3] = x[..., :3] ** 1.35 * (np.array([.74, .70, .67]) * (1 - soot) + np.array([.30, .23, .19]) * soot); return x
     base, r, m, n = G.maps(0, TILE); b.add(plate, b.tile(grim(base), np.clip(r + soot[..., 0] * .22 - .05, .22, 1), m, n), 15000, tag='plate'); base, r, m, n = G.maps(1, TILE); b.add(under, b.tile(grim(base) * [1.25, 1.1, 1.05, 1], r, m, n), 13000, tag='under')
     names = list(NAMES); parent = dict(PARENT); extra = {}
     for s, y in (('F', -.19), ('B', .195)):
@@ -174,4 +201,4 @@ def brute(src, out):
             else: g = w[k].mean(0) ** 3; w[k] = g / g.sum()
         W.append(w)
     write(out, b, J, W, names, parent, extra, {'who': 'brute'})
-if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'brute': brute}[sys.argv[1]](sys.argv[2], sys.argv[3])
+if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute}[sys.argv[1]](sys.argv[2], sys.argv[3])

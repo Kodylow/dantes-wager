@@ -1,7 +1,7 @@
 /** Two fighters in the court of Dis: how bodies, blows and cloth look in motion, before the game uses them. ?frame drives it by hand, for still.mjs and film.mjs. */
 import * as T from 'three/webgpu';
 import { Place } from '../../src/render/arena/place.ts';
-import { clipIds, makeRig, marksOf, prepare, type Rig } from '../../src/render/assets/index.ts';
+import { clipIds, makeRig, marksOf, prepare, UMBRAS, type BodyId, type Rig } from '../../src/render/assets/index.ts';
 if (location.pathname.startsWith('/tools/')) { const b = document.createElement('base'); b.href = '/'; document.head.prepend(b); }
 const q = new URLSearchParams(location.search), byHand = q.has('frame'), $ = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!, bar = $('#wait b'), say = (k: number) => { bar.style.width = `${Math.round(k * 100)}%`; };
 const r = new T.WebGPURenderer({ antialias: true, forceWebGL: byHand || q.has('gl') }); document.body.prepend(r.domElement); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.35; await r.init(); say(0.08);
@@ -15,7 +15,7 @@ const has = new Set(clipIds()), wind = new T.Vector3(0.5, 0.05, 0.4), lerp = T.M
 
 /** One fighter: a body that plays clips, walks where they take it, and turns to face the other. */
 class Fighter {
-  g: T.Group; rig: Rig; mix: T.AnimationMixer; act?: T.AnimationAction; id = ''; t = 0; len = 1; rate = 1; yaw = 0; home: string; hits: number[] = [];
+  g: T.Group; rig: Rig; mix: T.AnimationMixer; act?: T.AnimationAction; id = ''; t = 0; len = 1; rate = 1; yaw = 0; home: string; hits: number[] = []; gone = false;
   constructor(rig: Rig, x: number, home: string) { this.rig = rig; this.g = rig.root; this.g.position.set(x, 0, 1); this.mix = new T.AnimationMixer(rig.root); this.home = home; scene.add(this.g); }
   play(id: string, rate = 1, fade = 0.12) { if (!has.has(id)) id = this.home; const a = this.mix.clipAction(this.rig.clip(id)), m = marksOf(id)!; if (this.act === a) a.stop(); a.reset().setLoop(m.loop ? T.LoopRepeat : T.LoopOnce, m.loop ? Infinity : 1); a.clampWhenFinished = true; a.play(); if (this.act && this.act !== a) this.act.crossFadeTo(a, fade, false); else if (this.act === a) a.fadeIn(fade); this.act = a; this.id = id; this.t = 0; this.len = m.dur; this.rate = rate; this.hits = [...m.hit]; }
   private way(t: number) { const p = marksOf(this.id)!.root, f = Math.max(0, Math.min(p.length - 1, t * 30)), i = Math.floor(f), j = Math.min(p.length - 1, i + 1); return [lerp(p[i][0], p[j][0], f - i), lerp(p[i][1], p[j][1], f - i)]; }
@@ -23,10 +23,14 @@ class Fighter {
   step(dt: number, foe: Fighter) {
     const d = dt * this.rate, a = this.way(this.t); this.t += d; const b = this.way(this.t), s = Math.sin(this.yaw), c = Math.cos(this.yaw), x = b[0] - a[0], z = b[1] - a[1]; this.g.position.x += x * c + z * s; this.g.position.z += -x * s + z * c;
     const want = Math.atan2(this.g.position.x - foe.g.position.x, this.g.position.z - foe.g.position.z); let e = want - this.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); this.yaw += e * Math.min(1, dt * 7); this.g.rotation.y = this.yaw;
-    this.mix.update(d); this.rig.bone('Root').position.set(0, 0, 0); if (this.t > this.len - 0.18 && !marksOf(this.id)!.loop) this.play(this.home, 1, 0.3);
+    this.mix.update(d); this.rig.bone('Root').position.set(0, 0, 0); if (this.t > this.len - 0.18 && !marksOf(this.id)!.loop && !/death/.test(this.id)) this.play(this.home, 1, 0.3);
   }
 }
-const hero = new Fighter(makeRig('hero'), -1.2, has.has('hero/idle') ? 'hero/idle' : 'hero/light1'), foe = new Fighter(makeRig('umbra'), 1.2, has.has('umbra/idle') ? 'umbra/idle' : 'umbra/cut'); hero.rig.hold('Right', 'sword'); foe.rig.hold('Right', 'corpse-sword'); hero.yaw = -Math.PI / 2; foe.yaw = Math.PI / 2; hero.play(hero.home); foe.play(foe.home);
+const hero = new Fighter(makeRig('hero'), -1.2, 'hero/idle'); hero.rig.hold('Right', 'sword'); hero.yaw = -Math.PI / 2; hero.play(hero.home);
+const foes = (q.get('foe')?.split(',') as BodyId[] ?? UMBRAS).map(id => { const big = id === 'brute', f = new Fighter(makeRig(id), 1.2, big ? 'brute/idle' : 'umbra/idle'); f.rig.hold('Right', big ? 'axe' : 'corpse-sword'); f.yaw = Math.PI / 2; f.play(f.home); f.g.visible = false; return f; });
+let foe = foes[0], turnNo = 0; foe.g.visible = true;
+/** The next of the damned comes in from the dark. */
+const relieve = () => { foe.g.visible = false; foe = foes[++turnNo % foes.length]; dir.copy(hero.g.position).negate().add(V.set(0, 0, 1)).setY(0); if (dir.length() < 0.3) dir.set(1, 0, 0); foe.g.position.copy(hero.g.position).addScaledVector(dir.normalize(), 5); foe.yaw = Math.atan2(foe.g.position.x - hero.g.position.x, foe.g.position.z - hero.g.position.z); foe.g.visible = true; foe.rig.reset(); foe.play('umbra/walk0', 1.2, 0); };
 
 /** Sparks: a burst of short bright streaks that fall and die. */
 const N = 90, sm = new T.MeshBasicMaterial({ color: new T.Color(9, 3.6, 0.9), blending: T.AdditiveBlending, depthWrite: false }), sparks = new T.InstancedMesh(new T.BoxGeometry(0.006, 0.006, 1), sm, N), sp = Array.from({ length: N }, () => ({ p: new T.Vector3(0, -9, 0), v: new T.Vector3(), life: 0 })), M = new T.Matrix4(), Q4 = new T.Quaternion(), V = new T.Vector3(), Z = new T.Vector3(0, 0, 1), S = new T.Vector3(); sparks.frustumCulled = false; scene.add(sparks); let nextSpark = 0;
@@ -39,15 +43,15 @@ const F = 'umbra/', SCRIPT: Beat[] = [
   { by: 'hero', move: 'light1', answer: ['flinchL'], next: 0.24 }, { by: 'hero', move: 'light2', answer: ['flinchR'], next: 0.24 }, { by: 'hero', move: 'light3', answer: ['flinchF', 'flinchL'], next: 0.3 }, { by: 'hero', move: 'light4', answer: ['staggerF'], next: 1.5 },
   { by: 'foe', move: 'cut', answer: ['parryL'], early: 0.16, next: 0.35 }, { by: 'hero', move: 'riposte', answer: ['staggerF'], next: 1.3 },
   { by: 'foe', move: 'high', answer: ['dodgeR'], early: 0.34, next: 0.4 }, { by: 'hero', move: 'turn', answer: ['flinchL'], next: 0.3 }, { by: 'hero', move: 'wheel', answer: ['staggerR'], next: 1.4 },
-  { by: 'foe', move: 'pair', answer: ['parryR', 'parryL'], early: 0.16, next: 0.4 }, { by: 'hero', move: 'heavy', answer: ['deathB'], next: 3.2 },
+  { by: 'foe', move: 'pair', answer: ['parryR', 'parryL'], early: 0.16, next: 0.4 }, { by: 'hero', move: 'heavy', answer: ['deathB'], next: 3.4 },
 ];
 let beat = 0, wait = 1.2, stop = 0, shake = 0, live: { b: Beat; a: Fighter; d: Fighter; n: number; told: number } | null = null, asked: string | null = null, t = 0;
 const start = (b: Beat) => { const a = b.by === 'hero' ? hero : foe, d = b.by === 'hero' ? foe : hero; a.play(`${b.by === 'hero' ? 'hero' : 'umbra'}/${b.move}`, b.rate ?? (b.by === 'hero' ? 1.45 : 1.1), 0.1); live = { b, a, d, n: 0, told: 0 }; };
 const tip = new T.Vector3(), dir = new T.Vector3();
 const fight = (dt: number) => {
   // They keep the distance of a blade between them, whatever their feet did.
-  dir.copy(foe.g.position).sub(hero.g.position); const gap = dir.length(); dir.normalize(); const fix = (gap - 1.95) * Math.min(1, dt * (live ? 3.2 : 1.6)) * 0.5; hero.g.position.addScaledVector(dir, fix); foe.g.position.addScaledVector(dir, -fix); for (const f of [hero, foe]) f.g.position.addScaledVector(V.set(0, 0, 1).sub(f.g.position).setY(0), dt * 0.12);
-  if (!live) { if ((wait -= dt) > 0) return; if (asked) { start({ by: 'hero', move: asked, answer: Array(3).fill(/light4|heavy|rise|wheel|drive|dash|plunge|gathered/.test(asked) ? 'staggerF' : 'flinchF'), next: 1 }); asked = null; } else start(SCRIPT[beat++ % SCRIPT.length]); return; }
+  dir.copy(foe.g.position).sub(hero.g.position); const gap = dir.length(); dir.normalize(); const lies = /death/.test(foe.id), far = gap > 2.6 && !live && !lies, fix = lies ? 0 : far ? Math.min(gap - 1.95, dt * 1.6) : (gap - 1.95) * Math.min(1, dt * (live ? 3.2 : 1.6)) * 0.5; if (!far && /walk/.test(foe.id)) foe.play(foe.home, 1, 0.3); if (!far) hero.g.position.addScaledVector(dir, fix); foe.g.position.addScaledVector(dir, -fix); for (const f of [hero, foe]) f.g.position.addScaledVector(V.set(0, 0, 1).sub(f.g.position).setY(0), dt * 0.12);
+  if (!live) { if ((wait -= dt) > 0) return; if (asked) { start({ by: 'hero', move: asked, answer: Array(3).fill(/light4|heavy|rise|wheel|drive|dash|plunge|gathered/.test(asked) ? 'staggerF' : 'flinchF'), next: 1 }); asked = null; } else { if (/death|down/.test(foe.id) || foe.gone) { foe.gone = false; relieve(); wait = 2.6; return; } start(SCRIPT[beat++ % SCRIPT.length]); } return; }
   const { b, a, d } = live, hit = a.hits[live.n], who = b.by === 'hero' ? 'umbra' : 'hero', ans = b.answer[live.n], ahead = (hit - a.t) / a.rate;
   if (hit === undefined || a.id === a.home) { live = null; wait = b.next ?? 0.5; return; }
   if (b.by === 'foe' && ans && live.told === live.n && ahead <= (b.early ?? 0)) { d.play(`${who}/${ans}`, 1, 0.08); live.told++; }

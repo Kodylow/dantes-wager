@@ -62,6 +62,14 @@ const shame: Shot[] = [
   { dur: 6, from: v(ax + 2.2, ay + 1.9, az + 9), to: v(ax + 2.4, ay + 2.4, az + 11), look: v(ax + 2.4, ay + 1.2, az + 1.5), fov: 38, line: q(V, 30, 148, 148, 'For a base wish it is to wish to hear it.'), cast: [{ who: D, p: v(ax + 2.8, ay, az + 2.6), yaw: S + 0.9, pose: 'weep' }, { who: V, p: v(ax + 5, ay, az + 3.6), yaw: 0.9 }] },
 ];
 
+// The hard secret, under the false coins. He is seen only from behind, against the light of the well.
+const kx = -279, ky = ditch(10).floor - 9.5, kz = -405.4, seated: Shot['cast'] = [{ who: 'capocchio', p: v(kx, ky, kz), yaw: S - 0.3, pose: 'weep' }, { who: D, p: v(kx + 1.6, ky, kz - 2.6), yaw: S - 0.5 }];
+const capocchio: Shot[] = [
+  { dur: 6, from: v(kx - 3.4, ky + 1.5, kz - 4.4), to: v(kx - 2.6, ky + 1.4, kz - 4), look: v(kx + 0.6, ky + 1, kz - 0.6), fov: 40, line: q('capocchio', 29, 133, 135, 'make sharp thine eye tow’rds me, so that my face well answer thee'), cast: seated },
+  { dur: 7, from: v(kx + 1.2, ky + 1.7, kz + 1.6), to: v(kx + 0.9, ky + 1.8, kz + 1.9), look: v(kx - 0.2, ky + 0.8, kz - 4), fov: 38, line: q('capocchio', 29, 136, 137, 'And thou shalt see I am Capocchio’s shade, who metals falsified by alchemy;'), cast: seated },
+  { dur: 6.5, from: v(kx - 2.4, ky + 0.9, kz - 5), to: v(kx - 2.8, ky + 1.2, kz - 5.4), look: v(kx + 0.7, ky + 1.1, kz - 0.6), fov: 38, line: { who: N, text: 'You let a false thing take you, and it brought you to a man who admits what he is.', ours: true }, cast: seated },
+];
+
 /** One rebuke, four ways in: it remembers what the player told Francesca (lust-francesca), or that nobody asked. */
 const echo: Shot = { dur: 6, from: v(px + 2.6, py + 1.9, pz + 3.4), to: v(px + 2, py + 1.8, pz + 2.6), look: v(px + 0.9, py + 1.2, pz + 0.6), fov: 32, line: q(D, 5, 116, 117, 'Thine agonies, Francesca, sad and compassionate to weeping make me.'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }] };
 const pities: Scene[] = ([['', 'Will you weep for them?'], ['-same', 'You told Francesca you would have done as they did. And here?'], ['-weep', 'You told Francesca that no one should weep like this. Will you weep for these?'], ['-more', 'You asked Francesca to go on. Would you hear all of these out too?']] as const).map(([id, prompt]) => ({
@@ -78,6 +86,7 @@ export const descent: Scene[] = [
   { id: 'malebolge-malacoda', canto: 'XXI', teach: { point: 'The best lie is mostly true. The sixth arch is broken, just as Malacoda says; there is no other whole one, and that he leaves out.', source: 'Inferno 21.106-126, exposed at 23.133-141' }, shots: malacoda },
   { id: 'malebolge-rim', canto: 'XXIII', teach: { point: 'Reason has argued and commanded until now. Here it simply loves: Virgil carries Dante as a mother carries her child out of a fire.', source: 'Inferno 23.37-57' }, shots: rim },
   { id: 'malebolge-friars', canto: 'XXIII', teach: { point: 'Hypocrisy is gold outside and lead within. It takes a hypocrite to explain to Virgil that devils lie.', source: 'Inferno 23.58-67, 23.139-144' }, shots: friars },
+  { id: 'malebolge-capocchio', canto: 'XXIX', teach: { point: 'The alchemist copied nature well enough to deceive. He asks to be looked at closely, which is the one thing a counterfeit cannot survive.', source: 'Inferno 29.133-139' }, shots: capocchio },
   { id: 'malebolge-guido', canto: 'XXVII', teach: { point: 'Guido tells the truth only because he thinks it can never cost him anything.', source: 'Inferno 27.61-66' }, shots: guido },
   { id: 'malebolge-shame', canto: 'XXX', teach: { point: 'Watching the wicked insult each other is a pleasure too, and a low one. Virgil is angrier here than anywhere.', source: 'Inferno 30.130-148. "Angrier than anywhere" is our reading' }, shots: shame },
 ];

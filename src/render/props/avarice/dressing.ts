@@ -65,9 +65,9 @@ export function litter(rand: Rand): Object3D {
   const im = new InstancedMesh(join([put(new CylinderGeometry(0.075, 0.075, 0.016, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.075, 6), 0, 0.008, 0, 0, -Math.PI / 2)]), GOLD(), coins.length); coins.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im);
   const wood = mat('chest', () => new MeshStandardNodeMaterial({ color: 0x3a2616, roughness: 0.9 })); root.add(solid(join([...chests, ...wreck]), wood), solid(join(bands), skin('iron')), solid(join(stacks), GOLD()));
   // The hub, and the rim of the wheel nobody on the floor can see they are standing in.
-  const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(facet(new CylinderGeometry(1.5, 1.9, 0.5, 16)), 0, 5.2, 0)]; root.add(solid(join(wheel), GOLD()));
+  const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(facet(new CylinderGeometry(1.5, 1.9, 0.1, 16)), 0, 5, 0)]; root.add(solid(join(wheel), GOLD()));
   // Weights that have already fallen, wedged where they stopped.
-  const rocks: BufferGeometry[] = []; for (const [x, y, z, r] of [[-13, 41, 126, 6], [15, 40, 140, 5], [-15, 55, 170, 6], [17, 60, 178, 4], [-22, -9, 22, 5], [21, 71, -132, 6], [-17, 57, -146, 6], [17, 21, -178, 6], [-15, 22, -186, 5]] as const) rocks.push(put(boulder(r, 4, x + z), x, y, z)); root.add(solid(join(rocks), skin('rock')));
+  const rocks: BufferGeometry[] = []; for (const [x, y, z, r] of [[-13, 41, 126, 6], [15, 40, 140, 5], [-15, 55, 170, 6], [17, 60, 178, 4], [-22, -9, 22, 5], [21, 71, -132, 6], [-17, 57, -146, 6], [17, 12, -178, 6], [-15, 11, -186, 5]] as const) rocks.push(put(boulder(r, 4, x + z), x, y, z)); root.add(solid(join(rocks), skin('rock')));
   return root;
 }
 /** "A fount that boils, and pours itself along a gully" (7.101-102). The water is darker than perse. */
@@ -87,4 +87,20 @@ export function shade(): Object3D {
   const cloak = facet(warp(new CylinderGeometry(0.2, 0.62, 1.5, 22, 14, true), p => { const y = p.y / 1.5 + 0.5, a = Math.atan2(p.z, p.x), k = 1 + (0.1 * Math.sin(a * 6 + y * 2) + 0.05 * Math.sin(a * 11)) * (1 - y) + (y > 0.7 ? 0.28 * Math.sin((y - 0.7) / 0.3 * Math.PI) : 0); p.x *= k * 1.12; p.z *= k; p.z += y * y * 0.16; p.y += 0.75; }));
   const hood = facet(warp(new SphereGeometry(0.25, 16, 14), p => { p.y *= 1.18; if (p.z > 0.05) p.z = 0.05 + (p.z - 0.05) * 0.35; }));
   return solid(join([cloak, put(hood, 0, 1.62, 0.2, 0, 0.35)]), PALE());
+}
+/** Popes and cardinals (7.46-48): three worn cloaks, each under what is left of a tall or a broad hat. */
+export function clerks(): Object3D {
+  // Bent forward under the weight of the office, shoulders rounded, faces gone into the cowl.
+  const g: BufferGeometry[] = []; [[-0.1, -1.5, 0.25], [0.25, 0, -0.1], [-0.05, 1.45, -0.3]].forEach(([x, z, turn], i) => {
+    const bow = (y: number) => -0.34 * Math.max(0, y - 0.45) ** 1.6 * 2.4;
+    const cloak = facet(warp(new CylinderGeometry(0.16, 0.58, 1.62, 40, 18, true), p => {
+      const y = p.y / 1.62 + 0.5, a = Math.atan2(p.z, p.x), fold = 0.17 * Math.sin(a * 7 + Math.sin(y * 3 + i) * 0.9) + 0.09 * Math.sin(a * 13 - y * 2), k = 1 + fold * (1.1 - y) + (y > 0.62 ? 0.55 * Math.sin((y - 0.62) / 0.38 * Math.PI) : 0) + noise(p.x * 3 + i, p.y * 3, p.z * 3) * 0.07;
+      p.x = p.x * k * 0.95 + bow(y); p.z *= k * 1.12; p.y += 0.81;
+    }));
+    const cowl = facet(warp(new SphereGeometry(0.23, 18, 14), p => { if (p.x < -0.08) p.x = -0.08 + (p.x + 0.08) * 0.2; p.y *= 1.2; p.x += noise(p.y * 6, p.z * 6, i) * 0.02; })), hat = i === 1
+      ? [put(warp(new CylinderGeometry(0.05, 0.25, 0.56, 14, 5, true), p => { p.x *= 0.45 + 0.4 * (0.5 - p.y / 0.56); p.x += Math.max(0, p.y) * 0.35; }), 0, 0.42, 0), put(new CylinderGeometry(0.26, 0.26, 0.07, 14), 0, 0.17, 0)]
+      : [put(warp(new CylinderGeometry(0.47, 0.5, 0.035, 26, 1), p => { const r = Math.hypot(p.x, p.z); p.y -= r * r * (0.35 + 0.25 * noise(p.x * 3, i, p.z * 3)); }), 0, 0.24, 0), put(new CylinderGeometry(0.17, 0.23, 0.14, 14), 0, 0.27, 0)];
+    g.push(put(cloak, x, 0, z, turn)); for (const o of [cowl, ...hat]) g.push(put(put(o, -0.3, 1.62, 0, 0, 0, 0.42), x - 0.1, 0.04, z, turn));
+  });
+  return solid(join(g), PALE());
 }

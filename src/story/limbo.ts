@@ -1,6 +1,6 @@
 import { at } from '../levels/kit.ts';
-import { APART, BALCONY, DAIS, EMPTY, H, LAST, pol, SEAT, STAIR } from '../levels/limbo/castle.ts';
-import { ORPHEUS } from '../levels/limbo/descent.ts';
+import { APART, BALCONY, DAIS, DOWN, EMPTY, H, LAST, pol, SEAT, STAIR } from '../levels/limbo/castle.ts';
+import { ORPHEUS, STONE } from '../levels/limbo/descent.ts';
 import type { Cast, Scene } from './types.ts';
 
 const V = 'Virgil', D = 'Dante';
@@ -102,6 +102,11 @@ const scenes: Scene[] = [
       { dur: 7, from: pol(APART.a, APART.r + 10, 7, APART.y + 3), to: pol(APART.a, APART.r + 9, 5, APART.y + 2.4), look: pol(APART.a, APART.r + 1, 0, APART.y + 1), fov: 40, line: { who: D, text: 'And saw alone, apart, the Saladin.', ref: [4, 129, 129] } },
       { dur: 8, from: pol(APART.a, APART.r - 1.4, 2.6, APART.y + 1.7), to: pol(APART.a, APART.r - 2, 3.4, APART.y + 2.2), look: pol(APART.a, APART.r + 12, -6, APART.y - 1), fov: 46 },
     ],
+  },
+  {
+    id: 'limbo.small', canto: '4.145-146',
+    teach: { point: 'Everything reason can light, seen from outside: one fire on one hill, and dark all round it.', source: 'Inferno 4.68-69, 4.145-151' },
+    shots: [{ dur: 8, from: pol(DOWN, STONE.r + 3.4, 1.5, STONE.y + 1.2), to: pol(DOWN, STONE.r + 4.6, 1.9, STONE.y + 1.6), look: pol(DOWN, 90, -3, STONE.y + 8), lookTo: pol(DOWN, 90, -3, STONE.y + 13), fov: 56, line: { who: D, text: 'I cannot all of them pourtray in full, Because so drives me onward the long theme,', ref: [4, 145, 146] }, cast: [{ who: 'dante', p: pol(DOWN, STONE.r, -0.5, STONE.y), yaw: DOWN * Math.PI / 180 }] }],
   },
   {
     id: 'limbo.orpheus', canto: '4.139-141',
