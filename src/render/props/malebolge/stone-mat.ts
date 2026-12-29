@@ -27,9 +27,10 @@ function doom(m: MeshStandardNodeMaterial, colour: any) {
 const made = new Map<string, MeshStandardNodeMaterial>();
 /** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
 /** `lie`: the same stone, not there. */
-export function stoneMaterial(lie = false) {
-  const key = lie ? 'plain' : 'stone', old = made.get(key); if (old) return old;
-  const m = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0.05, flatShading: true, transparent: lie }), aux: any = attribute('aux', 'vec4');
+/** `laid`: dressed blocks, whose joints and faces come from the scan. */
+export function stoneMaterial(lie = false, laid = false) {
+  const key = lie ? 'plain' : laid ? 'laid' : 'stone', old = made.get(key); if (old) return old;
+  const m = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0.05, flatShading: lie, transparent: lie }), aux: any = attribute('aux', 'vec4');
   const stone: any = Fn(() => {
     const p: any = positionWorld, n: any = normalWorldGeometry, wear = aux.x, climb = aux.y, course = aux.z, deep = aux.w;
     const up = smoothstep(0.6, 0.9, n.y), wide = mx_noise_float(p.mul(0.23)).mul(0.5).add(0.5), fine = mx_noise_float(p.mul(2.7)).mul(0.5).add(0.5);
@@ -38,20 +39,19 @@ export function stoneMaterial(lie = false) {
     const bed = p.y.add(p.x.mul(0.05)).add(wide.mul(1.1)), beds = mix(0.72, 1.18, hash(floor(bed.mul(1.6)).add(400)));
     const side = up.oneMinus(), raw = max(course, climb).oneMinus();
     c.mulAssign(mix(1, beds, side.mul(raw)));
-    c.mulAssign(ink(abs(fract(bed.mul(1.6)).sub(0.5)).sub(0.5).abs().div(1.6), float(0.02)).mul(side).mul(raw).mul(0.7).oneMinus());
+    c.mulAssign(ink(abs(fract(bed.mul(1.6)).sub(0.5)).sub(0.5).abs().div(1.6), float(0.02)).mul(side).mul(raw).mul(0.3).oneMinus());
     // Coursed blocks on walls, slabs underfoot.
     const u = select(abs(n.x).greaterThan(abs(n.z)), p.z, p.x), row = floor(p.y.div(0.62)), bu = u.div(1.25).add(hash(row.add(900)).mul(0.9)), wob = fine.mul(0.03);
     const jr = min(fract(p.y.div(0.62)), fract(p.y.div(0.62)).oneMinus()).mul(0.62).add(wob), jc = min(fract(bu), fract(bu).oneMinus()).mul(1.25).add(wob), joint = ink(min(jr, jc), float(0.04));
     const tone = mix(0.72, 1.22, hash(row.mul(37).add(floor(bu)).add(5000)));
-    c.mulAssign(mix(1, tone.mul(joint.mul(0.8).oneMinus()), side.mul(max(course, climb))));
-    // Fracture: the seams between broken cells, angular as real breaks are. Each plate takes the light a little differently.
-    const q = p.add(vec3(wide.mul(0.9), 0, fine.mul(0.25))), w1: any = mx_worley_noise_vec2(q.mul(vec3(0.42, 0.3, 0.42))), w2: any = mx_worley_noise_vec2(q.mul(vec3(1.5, 0.9, 1.5)).add(31)), rubbed = smoothstep(0.4, 0.62, wide);
-    c.mulAssign(ink(w1.y.sub(w1.x).mul(1.1), smoothstep(0.3, 0.75, fine).mul(0.03).add(0.003)).mul(0.85).oneMinus());
-    c.mulAssign(ink(w2.y.sub(w2.x).mul(0.35), wide.mul(0.016).add(0.002)).mul(rubbed).mul(raw).mul(0.6).oneMinus());
-    c.mulAssign(mix(1, mix(0.5, 1.35, smoothstep(0.1, 0.8, w1.x.oneMinus())), up)); c.mulAssign(mix(1, mix(0.8, 1.16, step(0.42, w2.x)), up.mul(rubbed)));
+    if (!laid) c.mulAssign(mix(1, tone.mul(joint.mul(0.45).oneMinus()), side.mul(max(course, climb))));
+    // Rain has run down it from the lip, for longer than there has been anyone to see.
+    else { const h = 0.86, r2 = floor(p.y.div(h)), b2 = u.div(1.9).add(hash(r2.add(700)).mul(0.9)), fy = fract(p.y.div(h)), fx = fract(b2), j2 = min(min(fy, fy.oneMinus()).mul(h), min(fx, fx.oneMinus()).mul(1.9)).add(fine.mul(0.05)).sub(0.02), block = mix(0.8, 1.16, hash(r2.mul(53).add(floor(b2)).add(9000)));
+      c.mulAssign(mix(1, block.mul(smoothstep(0.05, 0.005, j2).mul(0.62).oneMinus()), side)); const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
+    // The scan brings the cracks; what is left to do is to break up its evenness underfoot.
+    c.mulAssign(mix(1, mix(0.8, 1.16, smoothstep(0.3, 0.7, wide)), up));
     // Worn pale lips, and paler still where hands have climbed.
     c.assign(mix(c, vec3(0.42, 0.40, 0.37).mul(mix(0.6, 1.15, fine)), wear.mul(wear).mul(0.55)));
-    c.assign(mix(c, c.mul(vec3(1.5, 1.34, 1.12)), climb.mul(side)));
     // The ditches swallow light.
     c.mulAssign(mix(1, 0.42, smoothstep(2, 20, deep)));
     return c;
@@ -64,7 +64,7 @@ export function stoneMaterial(lie = false) {
     return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
-  overlay(m, 'rock', { deep: 0.6, strong: 0.6 }); if (lie) { doom(m, stone); m.emissiveNode = null; }
+  if (laid) overlay(m, 'masonry', { deep: 1.15, strong: 0.95, size: 2.4 }); else overlay(m, 'rock', { deep: 1, strong: 0.9, size: 4.2 }); if (lie) { doom(m, stone); m.emissiveNode = null; }
   made.set(key, m); return m;
 }
 
