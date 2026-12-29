@@ -82,7 +82,7 @@ describe('camera across the gym', () => {
 const yard = (foes: ['umbra' | 'brute' | 'hound', number, number][], w = 9): Sim => {
   const k = new Kit(); k.slab(0, 0, 0, 40, 40, 1); for (const [x, z, a, b] of [[0, -w, 2 * w, 1], [0, w, 2 * w, 1], [-w, 0, 1, 2 * w], [w, 0, 1, 2 * w]]) k.slab(x, 5, z, a, b, 5); k.slab(-4, 5, -3, 1.2, 1.2, 5); k.slab(4.5, 5, 3, 1.2, 1.2, 5);
   foes.forEach(([kind, x, z], i) => k.enemy(`e${i}`, kind, x, 0, z, 'g', { dormant: true })); k.go('fight', 0, 0, 0);
-  return new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] }));
+  const s = new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] })); for (const [kind] of foes) s.known.slay(kind); /* ordinary fights: the first of each sort is staged */ return s;
 };
 /** Share of a foe's silhouette, hood to knee, hidden from the lens by the hero. Both are upright shapes as wide as a cloaked body is. */
 function covered(cam: PerspectiveCamera, hero: V3, e: Enemy): number {
