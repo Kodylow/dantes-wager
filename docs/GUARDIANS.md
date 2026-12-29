@@ -63,16 +63,18 @@ Cues: `awake` `rise` `roar` `step` `snuffle` `lead` `rear` `lock` `bite` `stone`
 ### The Minotaur
 *"He bit himself, / Even as one whom anger racks within" (12.14–15).*
 
-He stands before the passage. He is a mirror of the ire meter: he feeds on calm. Your blows do not hurt him; they **satisfy** him, and raise your own ire. What maddens him is a player who will not fight: name the Duke of Athens to him (*interact*, from a distance), turn his horns with a parry, step aside from a sweep. When his fury is full he bites himself, lowers his head and charges in a straight line. Let the line end at a **bar**, a stone slab across the passage: it shatters and he reels. When the last bar is down, make him charge once more, and while he staggers "like a bull that has received the mortal blow" (12.22–24), **run to the passage**. Go while he is steady and he is there before you.
+He stands before the passage. He is a mirror of the ire meter: he feeds on calm. Your blows do not hurt him; they **satisfy** him, and raise your own ire. What maddens him is a player who will not fight: name the Duke of Athens to him (*interact*, from a distance), turn his horns with a parry, step aside from a sweep. When his fury is full he bites himself, lowers his head and charges in a straight line. Let the line end at a **bar**, a stone slab across the passage: it shatters and he reels. When the last bar is down, make him charge once more, and while he staggers "like a bull that has received the mortal blow" (12.22–24), **run to the passage**. Go while he is steady and he is there before you. Each slab changes him: after the first he feints and chains his charges, after the second he hurls stones and stamps a wave through the ground that must be jumped, and after the last he plants himself in the gap.
 
 | Needs | |
 |---|---|
 | `arena` | Flat, 30 × 30 m, with solid walls at least 3 m high or a drop at its edges |
-| `bars` | 3 slabs, each about 5 w × 4 h × 0.8 d, on the edges of the arena, facing in. The last must be the one across the passage |
+| `bars` | 3 slabs, each about 5 w × 4 h × 0.8 d, on the edges of the arena, facing in. The last must be the one across the passage, and is best thicker, about 1.5 m. It splits but does not fall while others stand. He draws them all |
 | `passage` | A zone just beyond the last bar, 5 m wide |
 | After | A steep way down: the landslide is the level's, and starts on `.won` |
 
-Flags: `.bar1`, `.bar2`, `.bar3` (one per bar), `.won`.
+Flags: `.bar1`, `.bar2`, `.bar3` (one per bar, in the order they fall), `.won`.
+
+Cues: `awake` `bite` `paw` `charge` `feint` `step` `lower` `gore` `parried` `draw` `sweep` `whiff` `rear` `stamp` `tear` `hurl` `stone` `shove` `throw` `named` `bellow` `laugh` `calmed` `trample` `skid` `wall` `crack` `shatter` `split` `stagger` `steady` `wroth` `plant` `won`.
 
 ### The Malebranche
 *"Let them gnash on" (21.133). "We have them now behind us" (23.23).*
