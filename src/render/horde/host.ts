@@ -51,7 +51,7 @@ export class Host {
     const rough = src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness); m.roughnessNode = mix(mix(rough, float(0.34), wet.mul(0.75)), float(0.16), frost.mul(0.7));
     // The red eye in the sculpture gives light.
     const eye = smoothstep(0.25, 0.5, base.r.sub(base.g.max(base.b).mul(2.2))), ember = smoothstep(0.55, 0.8, grain(rest.mul(18).add(vec3(0, time.mul(0.4), 0))));
-    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w.max(0)))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.16)))/* The night sky on whatever is turned up and away: soft, or they are drawn in white lines. */.add(vec3(0.034, 0.043, 0.066).mul(rim.mul(rim)).mul(normalWorld.y.mul(0.65).add(0.35).max(0)));
+    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w.max(0)))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.42, 0.22).mul(rim.mul(rim)).mul(state.x.mul(0.045)))/* The night sky on whatever is turned up and away: soft, or they are drawn in white lines. */.add(vec3(0.034, 0.043, 0.066).mul(rim.mul(rim)).mul(normalWorld.y.mul(0.65).add(0.35).max(0)));
     // Whoever stands between the eye and Dante is seen through.
     if (veil) m.maskNode = interleavedGradientNoise(screenCoordinate.xy).greaterThan(state.w.negate().max(0));
     this.mesh = new Mesh(g, m); this.mesh.name = name; this.mesh.castShadow = shade || !/near|veil|far|arms/.test(name); this.mesh.receiveShadow = !shade; /* The living throw the shadow of a plain one. */ if (shade) m.colorWrite = m.depthWrite = false; this.mesh.frustumCulled = false; this.mesh.visible = false;
