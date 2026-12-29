@@ -1,8 +1,8 @@
 /** tools/assets/crowd.html?n=60&t=1.2 : many of the damned, one draw call. For looking at, and for timing. */
 import * as T from 'three/webgpu';
-import { prepare, clipIds } from '../../src/render/assets/index.ts';
+import { bring, clipIds } from '../../src/render/assets/index.ts';
 import { Crowd, type Soul } from '../../src/render/assets/crowd.ts';
-const q = new URLSearchParams(location.search), n = +(q.get('n') ?? 60), r = new T.WebGPURenderer({ antialias: true, forceWebGL: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.toneMapping = T.AgXToneMapping; document.body.append(r.domElement); await r.init(); await prepare();
+const q = new URLSearchParams(location.search), n = +(q.get('n') ?? 60), r = new T.WebGPURenderer({ antialias: true, forceWebGL: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.toneMapping = T.AgXToneMapping; document.body.append(r.domElement); await r.init(); await bring(['shade', 'shade-far']);
 const scene = new T.Scene(); scene.background = new T.Color(0x1a1210); scene.fog = new T.Fog(0x1a1210, 8, 60); const cam = new T.PerspectiveCamera(45, innerWidth / innerHeight, .1, 200), sun = new T.DirectionalLight(0xffc890, 5); sun.position.set(-8, 9, -10); sun.castShadow = true; sun.shadow.normalBias = .03; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25 }); scene.add(sun, new T.HemisphereLight(0x8899bb, 0x442211, 1.2)); const back = new T.DirectionalLight(0xff5522, 3); back.position.set(6, 3, 12); scene.add(back);
 const ground = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshStandardMaterial({ color: 0x4a3b30, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const clips = q.get('clips')?.split(',') ?? clipIds().filter(c => c.startsWith('shade/')), rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return s - Math.floor(s); };

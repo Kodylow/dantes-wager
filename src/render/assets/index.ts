@@ -8,7 +8,11 @@ import { loadScans } from '../skins/scans.ts';
 import { Springs } from './springs.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
-export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute' | 'shade' | 'shade-far' | 'centaur';
+export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
+/** Bodies that are not fighters. They load only for the levels in CAST that have them. */
+export type CreatureId = 'shade' | 'shade-far' | 'centaur';
+/** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
+export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'] };
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe';
@@ -26,28 +30,30 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId | null> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe', shade: null, 'shade-far': null, centaur: null }, SETS = ['hero', 'umbra', 'brute', 'shade', 'centaur'];
-let busy: Promise<void> | undefined;
+const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'umbra', 'brute'];
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
 export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
-  const jobs = [bodies, loadScans, ...(level?.place === 'arena' ? [fetchPlace] : [])], done = jobs.map(() => 0);
+  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, ...(level?.place === 'arena' ? [fetchPlace] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
-function bodies(progress: (share: number) => void): Promise<void> {
-  if (busy) return busy.then(() => progress(1));
-  return busy = (async () => {
-    const ids = Object.keys(BODIES) as BodyId[], files = [...ids.map(b => `body/${b}.glb`), ...[...new Set(Object.values(BODIES))].filter(w => w).map(w => `weapon/${w}.glb`)]; let n = 0; const all = files.length + SETS.length, step = () => progress(++n / all);
-    const quiet = (p: string, w: Promise<unknown>) => w.catch(e => console.warn('asset', p, e)).finally(step);
-    await Promise.all([...files.map(f => quiet(f, load(f))), ...SETS.map(s => quiet(s, (async () => { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); })()))]);
-  })();
+const under = new Map<string, Promise<void>>();
+/** One file, fetched once however many ask. */
+const once = (p: string, how: () => Promise<unknown>): Promise<void> => { let w = under.get(p); if (!w) under.set(p, w = how().then(() => {}, e => { console.warn('asset', p, e); })); return w; };
+async function clipSet(s: string): Promise<void> { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); }
+const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(`body/${b}.glb`, () => load(`body/${b}.glb`))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x)))];
+/** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
+export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, [], [...new Set(ids.map(i => i.replace(/-far$/, '')))])); };
+async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {
+  const cast = CAST[level?.id ?? ''] ?? [], all = work([...Object.keys(BODIES), ...cast], [...new Set(Object.values(BODIES))], [...SETS, ...new Set(cast.map(i => i.replace(/-far$/, '')))]); let n = 0;
+  await Promise.all(all.map(w => w.then(() => progress(++n / all.length))));
 }
-export const ready = (b: BodyId) => got.has(`body/${b}.glb`) && clips.size > 0;
+export const ready = (b: BodyId | CreatureId) => got.has(`body/${b}.glb`) && clips.size > 0;
 export const clipIds = () => [...clips.keys()];
 export const marksOf = (id: string) => marks.get(id);
-export function makeRig(id: BodyId): Rig {
+export function makeRig(id: BodyId | CreatureId): Rig {
   const src = got.get(`body/${id}.glb`); if (!src) throw new Error(`body ${id} is not loaded: await prepare() first`);
   const root = new Group(); root.name = `body-${id}`; root.add(clone(src.scene)); const bones = new Map<string, Object3D>(); root.traverse(o => { if (o.name) bones.set(o.name, o); });
   const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, springs = new Springs(root);

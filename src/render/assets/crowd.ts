@@ -1,6 +1,6 @@
 import { AnimationMixer, DataTexture, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, type MeshStandardMaterial, type SkinnedMesh } from 'three/webgpu';
 import { Fn, attribute, cos, dot, floor, fract, int, ivec2, mix, normalLocal, positionGeometry, normalGeometry, sin, textureLoad, uniform, varying, vec3, vec4, float } from 'three/tsl';
-import { makeRig, marksOf, type BodyId } from './index.ts';
+import { makeRig, marksOf, type BodyId, type CreatureId } from './index.ts';
 
 /** One of many. `at`: seconds into the clip to begin; left out, everyone gets their own moment. `rate`: 1 is as recorded. `dark`: 0 to 1, how much of their light is gone. */
 export interface Soul { x: number; y: number; z: number; clip: string; yaw?: number; size?: number; at?: number; rate?: number; dark?: number }
@@ -8,7 +8,7 @@ const FPS = 15;
 interface Film { tex: DataTexture; row: Map<string, [number, number]> }
 const films = new Map<string, Film>();
 /** Every joint of every moment of the clips, in one picture the vertex shader reads. */
-function film(body: BodyId, clips: string[]): Film {
+function film(body: BodyId | CreatureId, clips: string[]): Film {
   const key = `${body}|${clips.join()}`, had = films.get(key); if (had) return had;
   const rig = makeRig(body); let skin!: SkinnedMesh; rig.root.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) skin = o as SkinnedMesh; });
   const sk = skin.skeleton, w = sk.bones.length * 3, row = new Map<string, [number, number]>(); let h = 0;
@@ -28,7 +28,7 @@ function film(body: BodyId, clips: string[]): Film {
 export class Crowd {
   readonly souls: Soul[]; readonly mesh: Mesh; private time = uniform(0); private place: InstancedBufferAttribute; private act: InstancedBufferAttribute; private look: InstancedBufferAttribute; private film: Film;
   /** `clips`: name every clip you will ever ask of `move`. */
-  constructor(souls: Soul[], o: { body?: BodyId; clips?: string[] } = {}) {
+  constructor(souls: Soul[], o: { body?: BodyId | CreatureId; clips?: string[] } = {}) {
     this.souls = souls; const body = o.body ?? 'shade-far', n = souls.length; this.film = film(body, [...new Set([...souls.map(s => s.clip), ...o.clips ?? []])].sort());
     let src!: SkinnedMesh; makeRig(body).root.traverse(x => { if ((x as SkinnedMesh).isSkinnedMesh) src = x as SkinnedMesh; });
     const g = new InstancedBufferGeometry(); g.instanceCount = n; g.setIndex(src.geometry.index); for (const [k, v] of Object.entries(src.geometry.attributes)) g.setAttribute(k, v as never);
