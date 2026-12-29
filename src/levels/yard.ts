@@ -1,5 +1,6 @@
 import type { Action, Trigger } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
+import { World } from '../sim/world.ts';
 import arena, { court } from './arena.ts';
 /**
  * The training yard: the Court of Dis, where every move is learned on men who hit back. One step at a time; each goes on once he has DONE it, not when he has read it. Then all of it at once.
@@ -22,7 +23,8 @@ export const STEPS: readonly Step[] = [
   { id: 'all', goal: 'Now all of it', say: 'Choose your four in the pause page. They do not hold back.', did: 'kill', times: 30, foes: 'mixed' },
 ];
 const ring = (n: number, r: number, i: number): [number, number] => { const a = i / n * Math.PI * 2 + 0.3; return [Math.sin(a) * r, Math.cos(a) * r - 0.5]; };
-const put = (g: string, i: number, n: number, r: number, rank: 'elite' | 'common') => { const [x, z] = ring(n, r, i); k.enemy(`${g}${i}`, 'umbra', x, 0, z, g, { dormant: true, rank }); };
+/** On a ring, or as far in as the stones about the court make him stand. */ const court1 = new World(k.solids);
+const put = (g: string, i: number, n: number, r: number, rank: 'elite' | 'common') => { let [x, z] = ring(n, r, i); for (let q = r; q > 4 && court1.blocked(x, 0.35, z, 0.45, 1.2); [x, z] = ring(n, q -= 0.4, i)); k.enemy(`${g}${i}`, 'umbra', x, 0, z, g, { dormant: true, rank }); };
 for (let i = 0; i < 4; i++) put('pair', i, 4, 8, 'elite');
 for (let i = 0; i < 5; i++) put('three', i, 5, 6, 'elite');
 for (let i = 0; i < 14; i++) put('crowd', i, 14, 8.6, 'common');
