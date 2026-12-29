@@ -57,7 +57,7 @@ export class Game {
   private cue() { const shot = this.scene!.s.shots[this.scene!.i]; for (const g of this.cast.values()) g.root.visible = false; for (const a of shot.cast ?? []) { let g = this.cast.get(a.who); if (!g) { g = makeFigure(a.who); this.cast.set(a.who, g); this.stage.scene.add(g.root); } g.root.visible = true; } this.hud.subtitle(shot.line ?? null); if (shot.line) this.audio.line(shot.line.who, shot.line.text); }
   // --- test hooks ---
   /** Let the bot play, unrendered, until it reaches route point `n`. */
-  ff(n: number) { const s = this.sim; this.bot = new Bot(s); while (this.bot.i < n && s.tick < 60 * 900) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.prev.copy(s.player.p as Vector3); this.rail.snap(s.player.p, s.player.yaw); }
+  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 900) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.prev.copy(s.player.p as Vector3); this.rail.snap(s.player.p, s.player.yaw); }
   showShot(id: string, i: number) { this.sim.cutscene = id; this.scene = { s: SCENES[id], i, t: SCENES[id].shots[i].dur / 2, choosing: false }; this.cue(); }
   info() { const i = this.r.info; return { level: this.id, state: this.sim.player.state, p: this.sim.player.p, hp: this.sim.player.hp, objective: this.sim.objective, calls: i.render.drawCalls, tris: i.render.triangles, tick: this.sim.tick }; }
 }
