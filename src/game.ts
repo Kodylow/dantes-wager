@@ -58,7 +58,8 @@ export class Game {
   /** Gets every shader of the level built before play. A card builds each one the first time it is seen: ten to forty seconds for a whole level,
    *  which would otherwise freeze the first moments of play, and be a hitch at each new enemy. */
   private async warm() {
-    const me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); /* What tumbles and what shatters has to be there to be drawn. */ await this.legion?.coming; if (me !== this.wanted) return;
+    const me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50));
+    await this.legion?.coming; if (me !== this.wanted) return; // what tumbles and what shatters has to be there to be drawn
     // A plain frame, which places everything, then one of the whole level. The first time round they only ask for the level's shaders, all at once,
     // so that the browser can build several side by side; what is not ready is not drawn. Effects that paint their own textures are built as they come.
     const scene = this.stage.scene, still = () => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } };
