@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Input, Level } from '../types.ts';
+import type { Input, Level, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
+import { angDiff, yawOf } from '../math.ts';
 import { ARENAS } from './arenas.ts';
 import { GuardedSim } from './index.ts';
 import type { Nimrod, Phase } from './nimrod.ts';
 import { K, RIDES } from './nimrod.ts';
-import { elbowOf, FLAGS, HANDS, KEPT, N, RAMP, shoulderOf, STRIDE, wristOf } from './nimrod/plan.ts';
+import { elbowOf, FLAGS, HANDS, KEPT, N, RAMP, shoulderOf, STRIDE, toppled, wristOf } from './nimrod/plan.ts';
 import { GuardianBot, trial } from './trial.ts';
 
 const L = ARENAS.nimrod, of = (s: GuardedSim) => s.guardians.all[0] as Nimrod;
@@ -61,4 +62,33 @@ describe('Nimrod', () => {
   it('lets nobody wait him out on the far bank', () => { const { s, g } = until(g => g.phase === 'heaven'); for (let k = 0; k < 60 * 40 && !s.deaths; k++) { if (s.player.p.z < 53) s.player.p = { x: 3.8, y: 0, z: 54 }; s.step(NO_INPUT); expect(g.shafts.every(q => !q.down || q.p.z <= 47)).toBe(true); } expect(s.deaths).toBeGreaterThan(0); });
   it('never lets the picture go grey with him in it', () => { let dull = 0; until((g, s) => { if (g.phase !== 'sleep' && !g.won && s.band === 'sullen') dull++; return g.won; }); expect(dull).toBeLessThan(3); });
   it('asks for a button in every ride', () => { for (const r of Object.values(RIDES)) expect(r.some(b => b.ask)).toBe(true); });
+  it('is one take: no cut, no leap and no spin of the lens, and nobody moved farther in a tick than he could go', () => {
+    const far = (a: V3, b: V3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); for (const [seed, who] of [[1, undefined], [2, undefined], [3, undefined], [4, { skill: 0.45, aggression: 0.6 }]] as const) {
+      const s = new GuardedSim(L, seed), b = new GuardianBot(s, who, seed), g = of(s); let was: { eye: V3; at: V3; d: V3 } | null = null, shots = 0, handed = 0;
+      while (!s.done && s.time < 500) {
+        s.step(b.think()); if (s.events.some(e => e.t === 'respawn') || s.player.state === 'dead') { was = null; continue; } const c = s.guardians.camera?.shot, d = { ...g.mine(s.player.p) }, at = `${seed} ${s.time.toFixed(2)} ${g.phase} ${g.ride?.id ?? g.act?.mark ?? ''}${g.ride?.step ?? ''}`; if (g.ride) { expect(c, at).toBeDefined(); expect(c!.rider, at).toBe(true); } if (!c) { was = null; handed++; continue; } shots++; expect(c.cut, at).toBe(0);
+        if (was) { expect(far(was.eye, c.eye) - far(was.d, d), at).toBeLessThan(1.5); const turn = angDiff(yawOf(c.at.x - c.eye.x, c.at.z - c.eye.z), yawOf(was.at.x - was.eye.x, was.at.z - was.eye.z)); expect(Math.abs(turn), at).toBeLessThan(0.16); expect(far(was.d, d), at).toBeLessThan(0.66); } was = { eye: { ...c.eye }, at: { ...c.at }, d };
+      }
+      expect(shots).toBeGreaterThan(1800); expect(handed).toBeGreaterThan(1000);
+    }
+  }, 60000);
+  it('lets nobody stand still on him, also while a button is asked for', () => {
+    for (const id of ['flay', 'pierce', 'pendent', 'strap', 'ruin'] as const) for (let step = 0; step < RIDES[id].length; step++) {
+      const { s, g } = until(g => g.ride?.id === id && g.ride.step === step), P: V3[] = [{ ...s.player.p }]; for (let k = 0; k < 24 && g.ride?.id === id && g.ride.step === step; k++) { s.step(NO_INPUT); P.push({ ...s.player.p }); }
+      const way = P.slice(1).reduce((n, a, i) => n + Math.hypot(a.x - P[i].x, a.y - P[i].y, a.z - P[i].z), 0); expect(P.length, `${id}${step}`).toBeGreaterThan(20); expect(way, `${id}${step}`).toBeGreaterThan(0.18);
+    }
+  }, 60000);
+  it('dies in one movement of 12 to 20 seconds, from the breaking of the tower to the ring in Dante\u2019s hand', () => {
+    for (const seed of [1, 2, 3]) {
+      const { s, g, b } = until(g => g.ride?.id === 'pendent', seed), t0 = s.time, seen: string[] = []; let ring = 0, rides = 0; expect(g.topple).toBe(0); expect(g.trophy).toBe(false);
+      while (!g.won && s.time - t0 < 30) { s.step(b.think()); if (g.ride) rides++; for (const e of s.guardians.events) if (/^(pendent|strap|ruin)-(?!heave|mount)|^(ring|raft|won)$/.test(e.what)) seen.push(e.what); if (g.trophy && !ring) { ring = s.time - t0; expect(g.won).toBe(false); expect(g.mine(s.player.p).y).toBeGreaterThan(12); } }
+      const all = s.time - t0; expect(g.won).toBe(true); expect(all).toBeGreaterThan(12); expect(all).toBeLessThan(20); expect(rides / 60, 'nothing between the rides').toBeGreaterThan(all - 0.1); expect(all - ring).toBeGreaterThan(3); expect(g.trophy).toBe(true); expect(s.fired.has('nimrod.won')).toBe(true);
+      expect(seen.join(' ')).toMatch(/^pendent-break pendent-slide pendent-leap strap-cut strap-cut strap-part strap-parts ruin-swing ruin-turn ruin-breath ruin-burst ring ruin-fall raft ruin-rest( won)?$/);
+    }
+  });
+  it('goes on falling with whoever will not leap, cut or haul, and makes him pay for it', () => {
+    const { s, g } = until(g => g.ride?.id === 'pendent' && g.ride.step === 2); let hp = s.player.hp; run(s, K.answer + 0.2); expect(s.player.hp).toBeLessThan(hp); expect(g.ride?.go).toBe(true); run(s, 1.8); expect(g.ride?.id).toBe('strap'); hp = s.player.hp; run(s, K.answer + 0.2); expect(s.player.hp).toBeLessThan(hp);
+    for (let k = 0; k < 60 * 30 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBe(1); run(s, 3); expect(g.phase).toBe('horn'); expect(g.topple).toBe(-1); expect(g.trophy).toBe(false); expect(g.ride).toBeNull();
+  });
+  it('throws the tower over as one stone, away from him', () => { const a = { x: 20, y: 33, z: 14 }, b = { x: -20, y: 24, z: 9 }, d = (p: V3, q: V3) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), w = d(a, b); for (const t of [0.5, 2, 3, 4]) expect(d(toppled(a, t), toppled(b, t))).toBeCloseTo(w, 6); expect(toppled(a, 0)).toEqual(a); expect(toppled(a, 3).y).toBeLessThan(a.y); expect(Math.hypot(toppled(a, 3).x, toppled(a, 3).z)).toBeGreaterThan(Math.hypot(a.x, a.z)); });
 });

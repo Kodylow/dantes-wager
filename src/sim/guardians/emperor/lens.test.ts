@@ -26,7 +26,7 @@ describe('the lens on Lucifer', () => {
         expect(Math.max(now, before), by).toBeGreaterThan(2); if (now > 2) expect(len(from(a), from(b)), by).toBeLessThan(0.5);
         else if (len(from(a), from(b)) > 0.5) { expect(before, by).toBeGreaterThan(5); if (b.ride || b.phase === 'wound' || b.phase === 'descent') seen.push(b.step); }
       }
-      if (!deaths) { whole++; expect(seen).toEqual(['descent', 'turn3']); }
+      if (!deaths) { whole++; expect(seen).toEqual(['descent']); }
     }
     expect(whole).toBeGreaterThan(0);
   });

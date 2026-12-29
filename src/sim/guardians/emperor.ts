@@ -4,6 +4,7 @@ import { clamp, DT, hdist, lerp, v } from '../math.ts';
 import { Being } from './base.ts';
 import type { Carry, EmperorSpec, Host } from './types.ts';
 import { lens } from './emperor/lens.ts';
+import { add, Ball, G, Shaft, turned, unit } from './emperor/sphere.ts';
 import { box, E, FLOES, PLATES, ROAD, rowOf, SHELVES, SHOULDER, type Face } from './emperor/plan.ts';
 
 /** Seconds, metres. He has no health: nothing here counts what Dante has done to him. */
@@ -29,7 +30,7 @@ export const K = {
 /** Half the breadth and length of his hand as it lies on the ice, and how far its middle is before the palm. */
 const PALM = { x: 7.4, z: 11.5, on: 5.5 };
 export const FACES: Face[] = ['pale', 'red', 'black'];
-export type Phase = 'sleep' | 'mill' | 'gales' | 'eyes' | 'beast' | 'wound' | 'descent' | 'won';
+export type Phase = 'sleep' | 'mill' | 'gales' | 'eyes' | 'beast' | 'wound' | 'descent' | 'sphere' | 'rise' | 'won';
 export type ActKind = 'slam' | 'sweep' | 'wings' | 'spit' | 'stars' | 'claw' | 'shake' | 'pluck';
 export interface Act { kind: ActKind; t: number; at: V3; from: V3; hit: boolean; stuck: boolean; n: number; /** Where the wings stand: x of each wall. */ x: number[]; more: number }
 export type RideId = 'bone' | 'lift' | 'jaws' | 'turn';
@@ -45,7 +46,7 @@ export const RIDES: Record<RideId, Beat[]> = {
     { dur: 1.6, ask: 'jump', cue: 'wing', hint: '{jump} On to the wing' }, { dur: 1.3, ask: 'parry', fuse: 1.2, cue: 'wing-hold', hint: '{parry} Hold fast, it beats' }, { dur: 1.2, ask: 'jump', cue: 'wing-leap', hint: '{jump} Now' },
     { dur: 0.6, ask: 'dodge', fuse: 0.95, cue: 'brutus-snap', hint: '{dodge} Listen for it' }, { dur: 0.6, ask: 'dodge', fuse: 0.75, cue: 'brutus-again' }, { dur: 1.1, ask: 'attack', n: 3, cue: 'brutus-tongue', hint: '{attack} {attack} {attack} Cut your way past' },
     { dur: 0.7, ask: 'dodge', fuse: 0.95, cue: 'judas-claw', hint: '{dodge} The claws that rake him' }, { dur: 1.4, ask: 'interact', n: 4, cue: 'judas-climb', hint: '{interact} {interact} {interact} Up the chin' }, { dur: 0.7, ask: 'dodge', fuse: 0.8, cue: 'judas-again' }, { dur: 2.8, cue: 'eye' }, { dur: 1.2, cue: 'crest' }],
-  turn: [{ dur: 0.9, cue: 'seize' }, { dur: 5, ask: 'interact', n: 8, cue: 'roll', hint: '{interact} {interact} {interact} Turn round, with all your strength' }, { dur: 2.6, cue: 'silence' }, /** Out, and he looks back: two legs stand in the air (34.88-90), and the stars. */ { dur: 6.5, cue: 'legs' }],
+  turn: [{ dur: 0.9, cue: 'seize' }, { dur: 5, ask: 'interact', n: 8, cue: 'roll', hint: '{interact} {interact} {interact} Turn round, with all your strength' }, /** The centre gives way: he is torn out of the hair and falls to it, and so does the lake, from every side. Here the ride lets him go; it takes him up again when he has come through. */ { dur: 3.6, cue: 'gather' }, /** Out, and he looks back: two legs stand in the air (34.88-90), and the stars. */ { dur: 6.5, cue: 'legs' }],
 };
 const mixV = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 /** The order of his blows on the court, before and after the hand has healed. A figure: how many more follow at once. */
@@ -67,9 +68,10 @@ export class Emperor extends Being<EmperorSpec> {
   /** His hand frozen to the lake by his own wings: 0 to 1. */ fast = 0; private rage = -1; /** Seconds the ice adds to how long the hand lies there. */ private held = 0; /** Where the edge of the hand throws a man it lands on. */ private shove: V3 | null = null; /** Metres he has still to rise on the brow. */ private rising = 0;
   /** Light in the scar, 0 to 1; frost up the arm that strikes it. */ light = 0.35; frost = 0; blows = 0; peace = 0;
   /** The descent: height on his side, steering, speed; the lid of new ice above. */ drop = { y: E.flank.top as number, x: 0, vy: 0, lid: E.flank.top + 26, held: false, struck: 0, /** Seconds since his hand reached for him; -1 before. */ snatch: -1 }; roll = 0;
+  /** The little sphere: 0 to 1 how far it has packed together (`gather`), the ball while he is on it, the way up when it has burst. */ gather = 0; ball = new Ball(); shaft: Shaft | null = null; private brow = 0; private perch: V3 | null = null;
   healed = false; private cuts = 0; private inWindow = 0; private n = 0; private lull = 2; private gales = 0; private clock = 0; private stage = 0; private best = 0; /** Seconds left in which he tears at his other arm and does nothing else. */ private strain = 0; private row = 0; private told = new Set<string>(); private say = -1; private step = 0; private safe = v(0, 0, E.floe.from + 4);
   constructor(s: EmperorSpec) { super(s); this.solids = this.build(); }
-  get carry(): Carry | null { const R = this.ride; if (!R) return this.phase === 'descent' ? { id: this.drop.held ? 'descent-hold' : 'descent-fall', t: this.pt, dur: 99, waits: false } : null; const B = RIDES[R.id][R.step] ?? RIDES[R.id].at(-1)!; return { id: `${R.id}-${B.cue}`, t: R.go ? R.t : R.wait, dur: R.go ? B.dur : B.fuse ?? B.dur, waits: !R.go }; }
+  get carry(): Carry | null { const R = this.ride; if (R?.id === 'turn' && R.step === 2) return null; if (!R) return this.phase === 'descent' ? { id: this.drop.held ? 'descent-hold' : 'descent-fall', t: this.pt, dur: 99, waits: false } : null; const B = RIDES[R.id][R.step] ?? RIDES[R.id].at(-1)!; return { id: `${R.id}-${B.cue}`, t: R.go ? R.t : R.wait, dur: R.go ? B.dur : B.fuse ?? B.dur, waits: !R.go }; }
 
   // --- frames ----
   world(q: V3): V3 { const { p, yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw); return v(p.x + q.x * c + q.z * s, p.y + q.y, p.z - q.x * s + q.z * c); }
@@ -89,6 +91,8 @@ export class Emperor extends Being<EmperorSpec> {
     this.embers.forEach((e, i) => e.up === 0 && out.push(this.solid(`ember${i}`, v(e.p.x, 1.1, e.p.z), 1.3, 1.6, 1.3, i)));
     if (p === 'beast') { for (const s of ROAD) out.push(this.solid(`road${s.i}`, v(s.p.x, s.p.y - 3, s.p.z), 4.6, 3, s.run / 2 + 0.35, s.yaw)); out.push(this.solid('shoulder', v(SHOULDER.x, SHOULDER.y - 3, SHOULDER.z), 11, 3, 11)); }
     if (p === 'wound') out.push(this.solid('brow', v(E.brow.c.x, E.brow.c.y + this.heave - 2, E.brow.c.z), E.brow.r, 2, E.brow.r));
+    if (p === 'descent') out.push(this.solid('brow', v(E.brow.c.x, E.brow.c.y + this.brow - 2, E.brow.c.z), E.brow.r, 2, E.brow.r));
+    if (p === 'sphere') out.push(this.solid('orb', v(G.at.x, this.ball.floor - 2, G.at.z), 600, 2, 600)); if (p === 'rise' && this.perch) out.push(this.solid('perch', v(this.perch.x, this.perch.y - 1.7, this.perch.z), 1, 0.5, 1));
     if (p === 'won') out.push(this.solid('below', v(E.flank.x, E.hip - 8, 40), 40, 2, 40));
     return out;
   }
@@ -122,6 +126,8 @@ export class Emperor extends Being<EmperorSpec> {
       case 'beast': this.beast(h, inp); break;
       case 'wound': this.wound(h, inp); break;
       case 'descent': this.descend(h, inp); break;
+      case 'sphere': this.onBall(h); break;
+      case 'rise': this.rising_(h, inp); break;
     }
     this.elements(h); this.camera = lens(this, h.player.p);
   }
@@ -133,11 +139,11 @@ export class Emperor extends Being<EmperorSpec> {
     if (id === 'cassius-wedge') return R.go ? 0.47 : 0.41 + 0.01 * R.n; return ({ 'cassius-free': 0.6, 'brutus-tongue': 0.55, 'judas-claw': 0.6, 'judas-climb': 0.35 } as Record<string, number>)[id] ?? 0.75;
   }
   private pose(h: Host) {
-    const P = this.mine(h.player.p), k = (r: number) => 1 - Math.exp(-DT * r), blind = this.phase === 'mill' || this.phase === 'gales'; const look = blind ? v(0, 30, 300) : P; this.gaze.x += (look.x - this.gaze.x) * k(4); this.gaze.y += (look.y - this.gaze.y) * k(4); this.gaze.z += (look.z - this.gaze.z) * k(4);
-    const rise = this.phase === 'gales' ? 3 * this.spread : this.phase === 'eyes' ? 6 : this.phase === 'beast' ? 12 : this.phase === 'wound' ? this.heave : this.phase === 'descent' ? 30 - 34 * Math.min(1, this.pt / 14) : this.phase === 'won' ? -6 : 0; if (this.phase !== 'wound') this.heave += (rise - this.heave) * k(1.4);
+    const P = this.mine(h.player.p), k = (r: number) => 1 - Math.exp(-DT * r), blind = this.phase === 'mill' || this.phase === 'gales'; const look = blind ? v(0, 30, 300) : /* He stands round the little sphere from Dante, and only the picture knows where: before him and a little below. */ this.phase === 'sphere' || this.phase === 'rise' ? v(0, 66, 84) : P; this.gaze.x += (look.x - this.gaze.x) * k(4); this.gaze.y += (look.y - this.gaze.y) * k(4); this.gaze.z += (look.z - this.gaze.z) * k(4);
+    const rise = this.phase === 'gales' ? 3 * this.spread : this.phase === 'eyes' ? 6 : this.phase === 'beast' ? 12 : this.phase === 'wound' ? this.heave : this.phase === 'descent' ? 30 - 34 * Math.min(1, this.pt / 14) : this.phase === 'won' || this.phase === 'sphere' || this.phase === 'rise' ? -6 : 0; if (this.phase !== 'wound') this.heave += (rise - this.heave) * k(1.4);
     const chew = (o: number) => 0.12 + 0.12 * Math.max(0, Math.sin(this.pt * 2.2 + o)), B = this.carry?.id ?? ''; for (const f of FACES) { const open = this.wind > 0 && this.faces.includes(f) ? 0.8 : this.phase === 'wound' && this.act ? 0.9 : this.ride?.id === 'jaws' && this.mouth(f, B) !== null ? this.mouth(f, B)! : chew(FACES.indexOf(f) * 2); this.jaw[f] += (open - this.jaw[f]) * k(7); }
     this.hand.bare = Math.max(0, this.hand.bare - (B === 'bone-heal' || !this.ride ? DT / 2.2 : 0));
-    if (!this.act && !this.ride && this.phase !== 'gales' && this.phase !== 'mill') { const q = this.phase === 'eyes' ? v(34 + 3 * Math.sin(this.pt), 12 + 2 * Math.sin(this.pt * 0.8), 118) : this.phase === 'beast' ? v(10, 74, 60) : v(30, 80, 44); this.reach(q, 2.4, 0.3); }
+    if (!this.act && !this.ride && this.phase !== 'gales' && this.phase !== 'mill' && this.phase !== 'sphere' && this.phase !== 'rise') { const q = this.phase === 'eyes' ? v(34 + 3 * Math.sin(this.pt), 12 + 2 * Math.sin(this.pt * 0.8), 118) : this.phase === 'beast' ? v(10, 74, 60) : v(30, 80, 44); this.reach(q, 2.4, 0.3); }
   }
   private reach(q: V3, rate: number, curl: number) { const k = 1 - Math.exp(-DT * rate), H = this.hand; H.p.x += (q.x - H.p.x) * k; H.p.y += (q.y - H.p.y) * k; H.p.z += (q.z - H.p.z) * k; H.curl += (curl - H.curl) * k; H.yaw += (clamp((H.p.x - E.free.x) / Math.max(20, H.p.z - 40), -1.2, 1.2) - H.yaw) * k; }
 
@@ -275,7 +281,7 @@ export class Emperor extends Being<EmperorSpec> {
     this.peace += DT; if (this.peace > 1.5) this.frost = Math.max(0, this.frost - B.thaw * DT);
     if (this.blows < B.least) { this.peace = Math.min(this.peace, 1.9); /* He thaws while he waits, or the frost would shut him out of the last blows. */ if (this.pt > 5) this.once(h, 'light', 'There is light in the scar. {attack} Strike'); } else if (this.peace > 2) this.once(h, 'peace', 'Let go. Wait out his wings');
     const a = this.act; if (!a) { if ((this.lull -= DT) < 0) { this.begin('pluck', v(P.x, top, P.z)); h.cue('pluck-tell', this.world(v(P.x, top, P.z))); } } else { a.t += DT; const up = a.t < B.tell - 0.16; this.reach(v(a.at.x, top + (up ? 11 : 0.8), a.at.z), up ? 7 : 34, up ? 0.1 : 0.9); if (!a.hit && a.t > B.tell) { a.hit = true; h.cue('pluck', this.world(a.at)); if (hdist(P, a.at) < B.r && !h.untouchable) h.hurt(B.dmg, this.world(a.at)); } if (a.t > B.tell + 0.5) { this.act = null; this.lull = B.slap - this.blows * 0.15; } }
-    if (this.peace > B.peace) { h.flag(`${this.spec.id}.disarmed`); h.cue('let-go', this.world(c)); this.wind = this.spread = this.dark = 0; this.drop = { y: E.flank.top, x: 0, vy: 0, lid: E.flank.top + K.fall.lead, held: false, struck: 0, snatch: -1 }; this.clock = 0; this.beat = 'still'; this.go(h, 'descent'); h.say('objective', 'Down. Between the hair and the ice'); }
+    if (this.peace > B.peace) { h.flag(`${this.spec.id}.disarmed`); h.cue('let-go', this.world(c)); this.brow = this.heave; this.wind = this.spread = this.dark = 0; this.drop = { y: E.flank.top, x: 0, vy: 0, lid: E.flank.top + K.fall.lead, held: false, struck: 0, snatch: -1 }; this.clock = 0; this.beat = 'still'; this.go(h, 'descent'); h.say('objective', 'Down. Between the hair and the ice'); }
   }
   private pushOnBrow(h: Host, inp: Input, P: V3) { if (this.wind <= 0) return; const k = 5.5 * this.wind * (inp.parry ? 0.12 : 1) * DT, d = this.dir(0, 1); if (P.z > E.brow.c.z + E.brow.r + 1) return; h.player.p.x += d.x * k; h.player.p.z += d.z * k; this.once(h, 'brow', '{parry} Hold fast when the wings beat'); }
 
@@ -297,6 +303,31 @@ export class Emperor extends Being<EmperorSpec> {
     if (D.y <= E.hip) { D.y = E.hip; this.wind = 0; this.start(h, 'turn'); return; } const p = this.flank(D.y, D.x); h.seat(this.world(p), Math.PI / 2 + this.spec.yaw);
   }
 
+  // --- "Thou hast thy feet upon the little sphere" (34.116) ----
+  /** He is held by nothing, and goes where the rules take him, in the air. */
+  /** The Turning (34.79). Which way is down for him goes over in half a second, by his own right side, and always the same way round: 0 is upright, PI head down, 2 PI upright again. */
+  private heel = 0; private faced = 0;
+  private turnTo(h: Host, headDown: boolean) { const P = h.player; if (this.heel === 0) this.faced = P.yaw; const to = headDown ? Math.PI : this.heel > 0 ? Math.PI * 2 : 0; this.heel = Math.min(to, this.heel + Math.PI * DT / 0.5); if (this.heel >= Math.PI * 2 - 1e-9) this.heel = 0; const s = Math.sin(this.heel); P.down = v(-Math.sin(this.faced) * s, -Math.cos(this.heel), -Math.cos(this.faced) * s); }
+  private float(h: Host, q: V3, vel: V3) { const X = h.player; if (X.state === 'dead') return; if (X.state !== 'air' || X.move) { h.release(); if (X.state !== 'air') h.fling(0, 0, 0); } X.p = this.world(q); X.vel = { ...vel }; X.air.ready = true; X.air.leap = false; }
+  /** A way over the ground of the world, in the frame of the fight. */ private level_(x: number, z: number) { const o = this.mine(v(this.spec.p.x + x, 0, this.spec.p.z + z)); return { x: o.x, z: o.z }; }
+  private onBall(h: Host) {
+    const X = h.player, B = this.ball, P = this.mine(X.p), at0 = this.mine(v(this.spec.p.x + X.vel.x, 0, this.spec.p.z + X.vel.z)); if (P.y < G.floor - 9) { h.kill(); return; } this.spread = 0.3;
+    if (this.pt < 0.1) { this.once(h, 'orb', 'His hand is coming round it. Do not stand still'); } if (B.waves.length) this.once(h, 'wave', '{jump} Leap the ice that runs'); if (B.act?.kind === 'sweep') this.once(h, 'orb-sweep', '{dodge} Under it, against it'); if (B.blows === 1 && B.t > 4) this.once(h, 'bait', 'He is breaking it himself. Let him strike where it is broken');
+    const split = B.tick(h, P, at0, (w, p, k) => h.cue(w, this.world(p), k)); const s = this.solids.find(s => s.id.endsWith('.orb')), q = this.world(v(G.at.x, B.floor - 2, G.at.z)); if (s) { const y = X.p.y, low = q.y < s.c.y - 0.3; h.move(s, q); /* Over an edge, or when what he stood on is torn away, he falls; the ground does not take him down with it. */ if (low) X.p.y = y; /* And who comes down on a slope is on it, never in it. */ const top = this.world(v(0, B.floor, 0)).y; if (X.p.y < top && X.state !== 'dead') X.p.y = top; }
+    // Everything heavy draws to the middle of it, and he too.
+    if (X.state !== 'dead') X.down = unit(add(this.world(B.c), X.p, -1)); this.hand.p = B.world(B.hand.p); this.hand.curl = B.hand.curl; { const f = turned(B.q, B.hand.fore); this.hand.yaw = Math.atan2(f.x, f.z); }
+    const D = B.wounds; for (const w of D) if (w.deep > 0.1 && B.arc(w.n) < G.bowl.r && X.state === 'ground') { const k = G.bowl.drag * w.deep * DT; X.p.x -= X.vel.x * k; X.p.z -= X.vel.z * k; break; }
+    if (split && h.player.hp > 0) { this.perch = this.mine(X.p); this.up(h); }
+  }
+  /** It bursts, and past the centre down is up. */
+  private up(h: Host) { const P = this.mine(h.player.p), a = this.ball.side; this.shaft = new Shaft(P, this.out(), a); this.perch = P; this.go(h, 'rise'); h.cue('orb-bursts', h.player.p); h.say('objective', 'Up, to the stars'); }
+  private rising_(h: Host, inp: Input) {
+    const S = this.shaft!, X = h.player; if (this.pt > 1 && this.pt < 1.1) this.once(h, 'rise', 'Down is up. Steer between the ice'); const done = S.tick(h, this.level_(inp.mx, inp.mz), (w, p, k) => h.cue(w, p, k)); if (X.state === 'dead') return;
+    // Past the centre he falls towards the stars; then the new earth has him, and he comes out of it with his head up (34.103-111).
+    this.turnTo(h, S.t > 0.7 && S.t < 6.9); const d = this.dir(S.vx, S.vz); /* His true speed through the air of the shaft: up. */ this.float(h, S.at, v(d.x, S.v, d.z)); this.hand.p = { ...S.at, y: S.at.y - S.gap - 9 }; this.hand.curl = S.curl;
+    if (done) { this.heel = 0; X.down = v(0, -1, 0); h.cue('turn-silence', X.p); this.ride = { id: 'turn', step: 3, t: 0, go: true, wait: 0, n: 0, from: S.at, answered: false }; this.say = -1; }
+  }
+
   // --- on him ----
   private start(h: Host, id: RideId) { this.ride = { id, step: 0, t: 0, go: true, wait: 0, n: 0, from: this.mine(h.player.p), answered: false }; this.say = -1; this.act = null; h.cue(`${id}-mount`, h.player.p); h.flag(`${this.spec.id}.${id}`); this.renew(h); }
   /** Where Dante is on him. */
@@ -308,7 +339,8 @@ export class Emperor extends Being<EmperorSpec> {
       const cas = v(-11, 78, 9), wing = v(-6, 74 + 9 * Math.sin(this.pt * 2.1), -30), bru = v(12, 78, 8), jud = v(2, 73, 17), eye = v(3, 88, 16), top = v(E.brow.c.x, E.brow.c.y + 0.05, E.brow.c.z + 3), s = R.step;
       const path: [V3, V3, number][] = [[R.from, cas, 14], [cas, v(-13, 80, 8), 1], [v(-13, 80, 8), cas, 0], [cas, v(-14, 82, 4), 1], [v(-14, 82, 4), wing, 8], [wing, wing, 0], [wing, bru, 9], [bru, v(14, 80, 7), 1], [v(14, 80, 7), bru, 1], [bru, v(9, 76, 13), 0], [v(9, 76, 13), jud, 2], [jud, v(3, 80, 17.5), 0], [v(3, 80, 17.5), v(4, 81, 17), 1], [v(4, 81, 17), eye, 0], [eye, top, 3]], [a, b, up] = path[s], p = hop(a, b, up), out = Math.sin(u * Math.PI); /* Round the head and not through it; and clear of lip and brow on the way up. */ if (s === 6) { p.x += 12 * out; p.z -= 5 * out; } else if (s === 11 || s === 13) p.z += 2.5 * out; else if (s === 14) p.z += 4 * out; return { p, yaw: Math.atan2(b.x === a.x && b.z === a.z ? 0 : -(E.heads.x - b.x) * -1, 1) };
     }
-    if (R.step === 3) return { p: this.out(), yaw: 0 }; this.roll = R.step === 0 ? 0 : R.step === 1 ? (R.go ? lerp(0.75, 1, smooth(u)) : 0.75 * R.n / 8) : 1; return { p: v(E.flank.x, E.hip, E.flank.z + lerp(this.drop.x, 0, this.roll)), yaw: Math.PI / 2 };
+    if (R.step === 3) return { p: this.out(), yaw: 0 }; this.roll = R.step === 0 ? 0 : R.step === 1 ? (R.go ? lerp(0.75, 1, smooth(u)) : 0.75 * R.n / 8) : 1; if (R.step === 2) { this.gather = u; const k = smooth(u); return { p: v(lerp(E.flank.x, G.at.x, k), lerp(E.hip, G.floor + 0.4, u) + 5 * Math.sin(u * Math.PI), G.at.z), yaw: Math.PI / 2 }; }
+    return { p: v(E.flank.x, E.hip, E.flank.z + lerp(this.drop.x, 0, this.roll)), yaw: Math.PI / 2 };
   }
   /** Where he comes out, under other stars. */
   private out() { return v(E.flank.x, E.hip - 5.95, E.flank.z + 24); }
@@ -321,12 +353,15 @@ export class Emperor extends Being<EmperorSpec> {
       else if (h.pressed(B.ask!)) { R.n++; R.wait = Math.min(R.wait, 0.4); if (R.n >= (B.n ?? 1)) { R.go = true; this.strikeBeat(h, B); } else h.cue(`${R.id}-heave`, h.player.p, R.n / B.n!); }
       else if (R.wait > K.answer) { h.cue('shaken', h.player.p); h.hurt(K.slip, null); R.wait = 0; R.n = Math.max(0, R.n - 2); if (h.player.hp <= 0 || h.player.state === 'dead') return; }
     } else R.t += DT;
-    const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) { /* The new beat at the old clock would throw him, the hand and the lens far off for one tick. */ R.go = !L[R.step].ask; R.t = R.wait = R.n = 0; return; } this.ride = null; const id = R.id;
+    const s = this.saddle(); if (R.id === 'turn' && R.step === 2) { const w = this.mine(h.player.p); if (R.t <= DT * 1.5) { this.heel = Math.PI; this.faced = h.player.yaw; } this.turnTo(h, R.t < 1.3); this.float(h, s.p, this.dir((s.p.x - w.x) / DT * 0.2, 0)); h.player.vel.y = -9; } else h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return;
+    if (R.id === 'turn' && R.step === 2) { this.ride = null; this.toBall(h); return; }
+    if (++R.step < L.length) { /* The new beat at the old clock would throw him, the hand and the lens far off for one tick. */ R.go = !L[R.step].ask; R.t = R.wait = R.n = 0; return; } this.ride = null; const id = R.id;
     if (id === 'bone') { this.healed = true; this.fast = 0; this.rage = -1; this.wind = 0; this.hand.bare = 0; this.cuts = 0; this.n = 0; this.stage = 0; h.release(); this.lull = 1.2; h.say('objective', 'Nothing you do hurts him'); h.flag(`${this.spec.id}.healed`); this.renew(h); }
     else if (id === 'lift') { h.release(); this.clasp = null; this.best = 0; this.n = 0; this.embers = []; this.go(h, 'beast'); this.onRoad(h, 1); h.say('objective', 'Along his arm, to the shoulder'); }
     else if (id === 'jaws') { h.release(); this.heave = 0; this.crest(h); h.say('objective', 'The light he had'); }
     else { h.release(); this.win(); h.place(this.world(this.out()), this.spec.yaw); }
   }
+  private toBall(h: Host) { this.gather = 1; this.ball = new Ball(); this.ball.begin(this.mine(h.player.p), true); this.heel = 0; h.player.down = v(0, -1, 0); this.go(h, 'sphere'); h.say('objective', 'Stay on your feet'); }
   private strikeBeat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.ask === 'attack') h.addIre(10); }
   private onRoad(h: Host, i: number) { const s = ROAD[i]; h.place(this.world(v(s.p.x, s.p.y + 0.05, s.p.z)), s.yaw + this.spec.yaw); }
   private crest(h: Host) { this.blows = 0; this.frost = 0; this.peace = 0; this.light = 0.35; this.heave = this.rising = 0; this.clock = 0; this.beat = 'still'; this.go(h, 'wound'); h.place(this.world(v(E.brow.c.x, E.brow.c.y + 0.05, E.brow.c.z + 4.4)), this.spec.yaw); }
@@ -337,7 +372,15 @@ export class Emperor extends Being<EmperorSpec> {
     if (this.phase === 'eyes') { this.stage = Math.min(this.stage, 2); this.strain = 0; this.cuts = Math.min(this.cuts, K.open - 1); this.safe = v(0, 0, 160); this.renew(h); h.place(this.world(v(0, 0.05, 160)), this.spec.yaw); return; }
     if (this.phase === 'beast') { this.renew(h); this.onRoad(h, this.best >= ROAD.length - 6 ? ROAD.length - 4 : this.best > 23 ? 23 : 1); return; }
     if (this.phase === 'wound') { this.crest(h); return; }
-    if (this.phase === 'descent') { const D = this.drop, from = [...SHELVES].reverse().find((s, i) => i > 0 && D.y < s.y - 14 && SHELVES.indexOf(s) % 3 === 2), y = from ? from.y - 4 : E.flank.top; this.drop = { y, x: 0, vy: 0, lid: y + K.fall.lead, held: false, struck: 1.2, snatch: y < K.fall.snatch.at ? 9 : -1 }; this.renew(h); }
+    if (this.phase === 'descent') { const D = this.drop, from = [...SHELVES].reverse().find((s, i) => i > 0 && D.y < s.y - 14 && SHELVES.indexOf(s) % 3 === 2), y = from ? from.y - 4 : E.flank.top; this.drop = { y, x: 0, vy: 0, lid: y + K.fall.lead, held: false, struck: 1.2, snatch: y < K.fall.snatch.at ? 9 : -1 }; this.renew(h); return; }
+    if (this.phase === 'sphere') { this.gather = 1; const az = this.ball.az; this.ball = new Ball(); this.ball.az = az; const q = v(G.at.x, G.floor + 0.05, G.at.z); this.ball.begin(q, true); this.renew(h); h.place(this.world(q)); return; }
+    if (this.phase === 'rise') { const q = this.perch ?? v(G.at.x, G.floor, G.at.z), a = this.ball.side; this.gather = 1; this.ball.cracks = 1; this.heel = 0; this.shaft = new Shaft(q, this.out(), a); this.renew(h); h.place(this.world(q)); }
+  }
+  /** Every heave but the first can be taken up on another day, from its beginning. */
+  override keep(): object | null { const p = this.phase; return this.won ? { won: true } : p === 'sleep' || p === 'mill' || p === 'gales' ? {} : { phase: p === 'won' ? 'rise' : p, healed: this.healed, heave: p === 'wound' ? 0 : this.brow }; }
+  override restore(h: Host, was: Record<string, unknown>) {
+    super.restore(h, was); if (this.won) { this.phase = 'won'; this.pt = 99; this.roll = this.gather = 1; this.renew(h); return; } const p = was.phase as Phase; if (!['eyes', 'beast', 'wound', 'descent', 'sphere', 'rise'].includes(p)) return;
+    this.phase = p; this.to(p); this.healed = was.healed === true; this.gales = 3; this.brow = typeof was.heave === 'number' && Number.isFinite(was.heave) ? was.heave : 0; if (p !== 'eyes' && p !== 'beast' && p !== 'wound') h.flag(`${this.spec.id}.disarmed`); if (p === 'rise') this.perch = this.mine(h.checkpoint); this.reset(h);
   }
   override prompt(h: Host) {
     const P = this.mine(h.player.p), R = this.ride; if (R) { const B = RIDES[R.id][R.step]; return B.ask === 'interact' && !R.go ? { bone: 'Hold', lift: 'Force his fingers', jaws: 'Heave', turn: 'Turn round' }[R.id] : null; }
@@ -374,6 +417,7 @@ export class Emperor extends Being<EmperorSpec> {
       if (a && !a.hit && a.t > K.brow.tell - 0.4 + late && hdist(P, a.at) < K.brow.r + 0.8) { const o = v(c.x - (a.at.x - c.x) * 1.4 + (P.x > c.x ? -3 : 3), 0, c.z + (P.z > c.z ? -2.5 : 2.5)); run(o); inp.dodge = a.t > K.brow.tell - 0.22 + late * 0.4 && n % 4 < 2; return inp; }
       const stop = K.brow.least + (skill > 0.7 ? 0 : 1), d = hdist(P, c); if (this.blows < stop && this.frost < 0.8) { if (d > 2.1) return run(c, false); run(c, false); inp.mx *= 0.25; inp.mz *= 0.25; inp.attack = beat; return inp; } return d > 3.6 ? run(c, false) : inp;
     }
+    if (this.phase === 'sphere') { const i = this.ball.advise(P, skill, n), d = this.dir(i.mx, i.mz); i.mx = d.x; i.mz = d.z; return i; } if (this.phase === 'rise') { const i = this.shaft!.advise(skill, n), d = this.dir(i.mx, i.mz); i.mx = d.x; i.mz = d.z; return i; }
     if (this.phase === 'descent') { const D = this.drop, s = SHELVES.find(s => s.y < D.y - 0.5), o = (s?.open ?? 0) * 3.6, dx = o - D.x, far = s ? D.y - s.y : 99, q = this.dir(0, clamp(dx, -1, 1)); inp.mx = q.x; inp.mz = q.z; inp.parry = this.beat === 'opening' && this.clock > K.fall.still + K.fall.open - 0.35 + late * 0.6 || this.wind > 0 || Math.abs(dx) > 2 && far < 5 + skill * 3 && D.lid > D.y + 6; if (D.snatch > K.fall.snatch.tell - 0.5 + late && D.snatch < K.fall.snatch.tell + 0.1) inp.parry = false; return inp; }
     return inp;
   }
@@ -382,5 +426,5 @@ export class Emperor extends Being<EmperorSpec> {
     const id = (p: V3) => clamp(Math.floor(p.x / E.court.w + 3), 0, 5) + 6 * clamp(Math.floor((p.z - E.court.z0) / E.court.d), 0, 5), from = id(P), to = id(q), gone = (n: number) => this.plates.get(PLATES[n].id)!.k > 1; if (from === to) return q; const back = new Map([[to, to]]), line = [to];
     while (line.length) { const n = line.shift()!; if (n === from) { const next = back.get(n)!; return next === to ? q : PLATES[next].p; } for (const [d, ok] of [[1, n % 6 < 5], [-1, n % 6 > 0], [6, n < 30], [-6, n > 5]] as const) if (ok && !back.has(n + d) && !gone(n + d)) { back.set(n + d, n); line.push(n + d); } } return q;
   }
-  override hash() { return [this.pt, this.phase.length, this.heave, this.hand.p.x, this.hand.p.y, this.gales, this.cuts, this.frost, this.drop.y, this.ride?.step ?? -1, this.rime]; }
+  override hash() { return [this.pt, this.phase.length, this.heave, this.hand.p.x, this.hand.p.y, this.gales, this.cuts, this.frost, this.drop.y, this.ride?.step ?? -1, this.rime, this.ball.cracks, this.ball.up.x, this.ball.up.z, this.shaft?.x ?? 0]; }
 }

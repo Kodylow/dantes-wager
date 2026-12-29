@@ -453,6 +453,14 @@ EMPEROR_CUTS['turn-legs'] = { m: M([
 const ROOTED: Beat = { FL: [-0.28, 0.08, -0.34], FR: [0.27, 0.08, 0.22], fp: [0, 0.25], fy: [0.3, -0.5], splay: [0.45, 0.5] };
 const FROZEN: Beat = { ...ROOTED, y: 0.7, z: 0.02, pr: [-0.36, 0, 0], ch: [-0.34, 0, 0], hd: [0.3, 0, 0], R: [0.03, 1.12, -0.5], b: [0, -0.96, -0.2], two: 1, curl: [1, 1] };
 EMPEROR_CUTS['brow-hold'] = { m: M([[0, FROZEN], [0.3, { ...FROZEN, y: 0.62, pr: [-0.44, 0.1, 0.05], ch: [-0.44, 0.1, 0] }], [0.62, { ...FROZEN, y: 0.78, z: 0.14, pr: [-0.1, -0.1, -0.05], ch: [-0.14, -0.1, 0], hd: [-0.1, 0.1, 0], R: [0.03, 1.2, -0.48] }], [0.95, { ...FROZEN, y: 0.76, z: 0.16, pr: [-0.1, 0.12, 0.05], ch: [-0.1, 0.1, 0], hd: [0, -0.1, 0], R: [0.03, 1.2, -0.48] }], [1.3, { ...FROZEN, y: 0.66 }], [1.7, FROZEN]]), loop: 1.7, sway: 0.03, strain: [0.35, 1.05, 0.02] };
+// Down into the scar with both hands, from the right and from the left; then he hangs on it and hauls it home.
+for (const [n, w] of [[0, 1], [1, -1]] as const) EMPEROR_CUTS[`brow-strike@${n}`] = { m: M([
+  [0, { ...ROOTED, y: 0.78, pr: [-0.2, -0.1 * w, 0], ch: [-0.1, -0.14 * w, 0], hd: [0.2, 0.1 * w, 0], R: [0.1 * w, 1.42, -0.36], b: [0, -0.92, -0.3], two: 1, curl: [1, 1] }],
+  [0.06, { ...ROOTED, y: 0.92, z: 0.06, pr: [0.06, -0.22 * w, 0], ch: [0.24, -0.26 * w, -0.08 * w], hd: [-0.3, 0.3 * w, 0], R: [0.12 * w, 1.92, -0.16], b: [0, -0.9, -0.42], two: 1, curl: [1, 1], fp: [0, 0.5] }],
+  [0.12, { ...FROZEN, y: 0.76, z: -0.1, pr: [-0.66, 0.1 * w, 0], ch: [-0.46, 0.16 * w, 0], R: [0.03, 1.12, -0.54] }],
+  [0.2, { ...FROZEN, y: 0.72, z: -0.06, pr: [-0.72, 0.14 * w, 0.06 * w], ch: [-0.5, 0.2 * w, 0], R: [0.03, 1.02, -0.5] }],
+  [0.38, { ...FROZEN, y: 0.76, z: 0.1, pr: [-0.26, 0.05 * w, 0], ch: [-0.24, 0.08 * w, 0], R: [0.03, 1.12, -0.46] }],
+  [0.6, { ...FROZEN, y: 0.8, z: 0.08, pr: [-0.2, 0, 0], ch: [-0.16, 0, 0], R: [0.06, 1.3, -0.42] }]]), sway: 0, stick: 0.12 };
 /** Three seconds, from the last of his pulling to his empty hands. */
 const SPENT: Beat = { ...ROOTED, y: 0.58, pr: [-0.6, 0, 0], ch: [-0.5, 0, 0], hd: [-0.3, 0, 0], R: [0.03, 1.2, -0.42], b: [0, -0.97, -0.16], two: 1, curl: [1, 1] };
 EMPEROR_CUTS['brow-peace'] = { m: M([

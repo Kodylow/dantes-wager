@@ -91,7 +91,7 @@ export class Court {
     else if (e.what === 'flag-falls') { sp.burst(p.x, -1, p.z, { n: 60, up: 3, out: 3, size: 0.6, hot: 0.8, r: 4.6 }); sp.puff(p.x, 0, p.z, 9, 4.5, 6); } else sp.burst(p.x, 0.1, p.z, { n: 22, up: 3.5, out: 2, size: 0.2, hot: 0.5, r: 4 });
   }
   update(g: Nimrod, dt: number) {
-    this.rim.visible = g.phase !== 'babel' && g.phase !== 'horn' || g.ruin > 0.6; this.piers.visible = g.phase !== 'babel' && g.phase !== 'horn';
+    this.rim.visible = g.tower < 0.3 || g.ruin > 0.6; this.piers.visible = g.tower < 0.3;
     for (let i = 0; i < FLAGS.length; i++) {
       const f = g.flags.get(FLAGS[i].id)!, s = this.st[i], k = 1 - Math.exp(-dt * 26); if (f.k === 1 && this.was[i] === 0) s.w = 1; if (f.k >= 2 && this.was[i] < 2) s.w = 1.3; this.was[i] = f.k;
       s.x += ((f.k ? 1 : 0) - s.x) * k; s.y += ((f.k === 2 ? 1 - f.t / 0.9 * 0.75 : f.k === 3 ? 1 : 0) - s.y) * k; s.z = f.k === 3 ? Math.max(0, s.z) + dt : -1; s.w = f.k === 2 ? 1 : Math.max(f.k === 1 ? 0.1 : 0, s.w - dt * 0.45);

@@ -1,4 +1,4 @@
-import { A } from '../../../sim/guardians/asterion/plan.ts';
+import { A, PASSAGE } from '../../../sim/guardians/asterion/plan.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { slip, T, type Q } from './place-stuff.ts';
 const { abs, float, floor, max, mix, mx_worley_noise_float, select, sin, smoothstep, uniform, vec2, vec3 } = T, SL = A.slide;
@@ -17,5 +17,9 @@ export const bed = (v: Q, z: Q): Q => {
   const F = z.sub(front).add(lead(v)), up = smoothstep(0, 34, F).mul(smoothstep(-0.2, 1.7, slip)), crest = mx_noise_float(vec3(v.mul(0.06), 1, z.add(run).mul(0.05))).mul(7).add(30);
   return vec3(w.x.add(v), mix(w.y.add(prof), w.y.add(crest), up.mul(smoothstep(125, 80, a))).add(still).add(live).add(chop).add(crags), z);
 };
+/** How far the fire under the mountain is open, 0 to 1. */ export const heat = uniform(0) as Q;
+/** Where the fire stands between the islands, `v` metres to one side; at the foot of the slope it is the river, and lies level. */
+const RIVER = PASSAGE.p.y - 13; export const fire = (v: Q, z: Q): Q => { const y = way(z).y.sub(17).sub(RIVER), k = y.mul(0.25); return max(y, 0).add(T.exp(abs(k).negate())).add(RIVER).add(mx_noise_float(vec3(v.mul(0.07), z.add(run).mul(0.07), 4)).mul(1.6)); };
+/** Its light on what is near it. */ export const glow = (p: Q, v: Q): Q => { const q = smoothstep(16, 0, p.y.sub(fire(v, p.z))); return q.mul(q).mul(heat); };
 /** Shade of the wave upon what lies before it: the evening is behind it, and its towers reach out over the slabs ahead of him. */
 export const dusk = (p: Q) => { const x = p.x.add(p.z.mul(0.16)), tower = sin(floor(x.div(5.5)).mul(12.9)).mul(43.7).fract().abs(), tooth = sin(floor(x.div(1.7)).mul(7.7)).mul(91.3).fract().abs(), reach = tower.mul(30).add(tooth.mul(6)).add(15); return smoothstep(-0.6, 1.2, p.z.sub(front.sub(reach))).mul(smoothstep(0.4, 2, slip)); };

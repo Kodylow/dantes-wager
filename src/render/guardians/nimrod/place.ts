@@ -15,7 +15,7 @@ export function nimrodPlace(g: Nimrod, sim: Sim): NimrodPart {
   const root = new Group(), spray = new Spray(), court = new Court(), tower = new Tower(), shafts = new Shafts(), ruin = new Ruin(), walls = new Walls(g, sim); let time = 0; root.add(court.root, walls.root, tower.root, shafts.root, ruin.root, spray.root);
   return {
     root,
-    update(_s, dt) { time += dt; now.value = time; spray.update(time); court.update(g, dt); tower.update(g, dt, spray); shafts.update(g, dt); ruin.update(g); kiln.value = (g.phase === 'babel' || g.phase === 'horn' ? g.tower : 0) * (1 - g.ruin); },
+    update(s, dt) { time += dt; now.value = time; spray.update(time); court.update(g, dt); tower.update(g, dt, spray, g.mine(s.player.p)); shafts.update(g, dt); ruin.update(g); kiln.value = g.tower * (1 - g.ruin); },
     event(e) { court.event(e, g, spray); tower.event(e, spray); shafts.event(e, g, spray); },
   };
 }

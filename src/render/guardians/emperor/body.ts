@@ -5,6 +5,7 @@ import type { Sim } from '../../../sim/sim.ts';
 import type { EmperorPart } from '../emperor.ts';
 import { Flank } from './body-flank.ts';
 import { Pain } from './body-pain.ts';
+import { grown, wear } from './body-grown.ts';
 import { Arm, Hand } from './body-hand.ts';
 import { Heads } from './body-head.ts';
 import { cl, hide, mesh, mixn, near, part, piece, sm, told, UP, V } from './body-kit.ts';
@@ -16,7 +17,7 @@ export class Body implements EmperorPart {
   readonly root = new Group(); /** The carvings have come. */ readonly ready: Promise<unknown>; private g: Emperor; private heads = new Heads(); private wings = new Wings(); private arm = new Arm(); private hand = new Hand(true, 'hand'); private laid = new Laid(); private flank = new Flank(); readonly pain = new Pain(); private trunk: Mesh | null = null; private lift = 0; private turn = new Quaternion(); private at = V(64, -12, 84); private curl = 0.6; private heal = 0; private thick = 0.0046; /** How far the free hand is held off his other arm. */ private over = 0;
   constructor(g: Emperor) {
     this.g = g; this.root.name = 'emperor-body'; this.root.add(this.heads.root, this.heads.shelf, this.wings.mesh, this.arm.mesh, this.hand.root, this.laid.root, this.flank.root); const stone = hide({ baked: true });
-    this.ready = Promise.all([this.heads.ready, piece('him').then(([him]) => { const p = part(him, q => q.x > 47 && (q.z > 14 || q.x > 52) ? 'free' : q.z > 150 && q.x < 0 ? 'hand' : q.x < -42 && q.z > 8 || q.z > 30 && q.x < 0 ? 'arm' : q.y > 49 && Math.hypot(q.x, q.z) < 24 || q.y > 39.5 && Math.abs(q.x) < 14.5 && q.z > 5 ? 'post' : 'trunk'); this.trunk = mesh(necked(p.trunk), stone, 'trunk'); this.root.add(this.trunk); this.laid.give(p.arm, p.hand); })]);
+    this.ready = Promise.all([grown(), this.heads.ready, piece('him').then(([him]) => { const p = part(him, q => q.x > 47 && (q.z > 14 || q.x > 52) ? 'free' : q.z > 150 && q.x < 0 ? 'hand' : q.x < -42 && q.z > 8 || q.z > 30 && q.x < 0 ? 'arm' : q.y > 49 && Math.hypot(q.x, q.z) < 24 || q.y > 39.5 && Math.abs(q.x) < 14.5 && q.z > 5 ? 'post' : 'trunk'); this.trunk = mesh(necked(p.trunk), stone, 'trunk'); this.root.add(this.trunk); this.laid.give(p.arm, p.hand); })]).then(([G]) => wear({ heads: this.heads, hand: this.hand, laid: this.laid, trunk: this.trunk, flank: this.flank }, G));
   }
   update(sim: Sim, dt: number) {
     const g = this.g, R = g.ride, p = g.phase; told.time.value += dt; this.breathe(g, dt); this.pain.update(g, dt); this.heads.hurt = this.wings.hurt = this.pain;

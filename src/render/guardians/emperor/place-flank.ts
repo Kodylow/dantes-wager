@@ -1,8 +1,9 @@
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, SphereGeometry, Vector3 } from 'three/webgpu';
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, type MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, Vector3 } from 'three/webgpu';
 import { rng } from '../../../sim/math.ts';
 import { E, SHELVES } from '../../../sim/guardians/emperor/plan.ts';
 import { cells } from '../asterion/place-stuff.ts';
 import { lid } from './place-rim.ts';
+import { mouth } from './place-sphere.ts';
 import { BONE, FLESH, HAIR, IRON, ice, Mason, mx_noise_float, now, put, rock, sheet, T, trunk, turn, V, wob, type Q } from './place-stuff.ts';
 const { attribute, float, length, mix, normalize, sin, smoothstep, uniform, vec3 } = T, F = E.flank, Y0 = 62, Y1 = E.hip - 1.5, X1 = vec3(1, 0, 0) as Q;
 
@@ -64,8 +65,10 @@ function stars() {
 
 /** Dante's height on the way down, and where he is across it. */
 export const depth = uniform(500) as Q, across = uniform(0) as Q;
+/** Where Dante comes up the earth stands open, till it has shut behind him. */
+const open = (o: Mesh) => { const m = o.material as MeshStandardNodeMaterial, w = T.varyingProperty('vec3', 'vWl'), l = length(w.xz.sub(mouth.xy)).add(mx_noise_float(w.mul(0.7)).mul(0.9)); m.opacityNode = T.select(l.lessThan(mouth.z), float(0), float(1)); m.alphaTest = 0.5; return o; };
 export class Flank {
-  root = new Group(); /** The way down. */ way = new Group(); /** What is under it. */ under = new Group(); private sky = new Group(); private pin: Mesh;
+  root = new Group(); /** The way down. */ way = new Group(); /** What is under it. */ under = new Group(); private sky = new Group(); private pin: Mesh; private earth: Mesh; private high = 0;
   constructor() {
     const p = attribute('position', 'vec3'), pc = attribute('aPc', 'vec4'), mt = attribute('aMt', 'vec3'), sunk = (y: Q, most: number) => smoothstep(2, -46, y.sub(depth)).mul(most); // it grows dark below him, and he falls into it
     // Behind him it shuts: the wall comes in from every side to where the new ice is, first in ribs, then altogether.
@@ -76,7 +79,8 @@ export class Flank {
     const S = new Mason(743); for (let y = 30; y > -80; y -= 13) for (let i = 0; i < 20; i++) { const g = (q: number) => V(F.x + 5 + Math.cos(q / 20 * Math.PI * 2) * 15, y, F.z + Math.sin(q / 20 * Math.PI * 2) * 12.5); S.tri(V(F.x + 5, y, F.z), g(i + 1), g(i), 0); } S.end(0.5); const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), w = T.varying(p), n = mx_noise_float(vec3(w.x.mul(0.13).add(now.mul(0.12)), w.y, w.z.mul(0.13))).add(mx_noise_float(vec3(w.x.mul(0.4), w.y.add(now.mul(0.1)), w.z.mul(0.4).sub(now.mul(0.2)))).mul(0.4)); m.colorNode = mix(vec3(0.06, 0.095, 0.13), vec3(0.006, 0.014, 0.034), smoothstep(-8, -50, w.y.sub(depth))); m.opacityNode = smoothstep(-0.5, 0.7, n).mul(0.5).mul(smoothstep(-9, -27, w.y.sub(depth))).mul(smoothstep(F.x - 1, F.x + 6, w.x.add(n.mul(2)))).mul(smoothstep(1, 0.55, length(vec3(w.x.sub(F.x + 5).div(15), 0, w.z.sub(F.z).div(12.5))))); m.name = 'emperor:mist'; const o = put(S.geometry(), m, false, false); o.renderOrder = 2;
     const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending }), l = length(T.uv().sub(0.5)).mul(2); k.colorNode = vec3(0.55, 0.75, 1).mul(smoothstep(0.1, 0.02, l).mul(5).add(smoothstep(1, 0, l).pow(5).mul(0.55))); k.fog = false; k.name = 'emperor:point'; const pin = new Mesh(new PlaneGeometry(26, 26).rotateX(-Math.PI / 2), k); this.pin = pin; pin.renderOrder = 5; pin.frustumCulled = false; { // Where the lens does not reach down to it, it stands at the foot of the picture, so that he always has it below him.
       const c = T.cameraProjectionMatrix.mul(T.modelViewMatrix).mul(T.vec4(0, 0, 0, 1)).toVar(), w1 = c.w.max(1), big = T.modelWorldMatrix[0].x.mul(13).div(w1.max(14)); k.vertexNode = T.vec4(c.x.div(w1).add(T.uv().x.sub(0.5).mul(2).mul(big).mul(T.cameraProjectionMatrix[0].x)), c.y.div(w1).max(-0.86).add(T.uv().y.sub(0.5).mul(2).mul(big).mul(T.cameraProjectionMatrix[1].y)), 0, 1); } this.way.add(o, pin);
-    this.sky.add(night(), stars()); this.under.add(put(below(), ice(() => ({ pos: p, seed: float(0.8) }), { name: 'below', stone: 1000 }), false), this.sky); this.root.add(this.way, this.under);
+    this.sky.add(night(), stars()); this.under.add(this.earth = open(put(below(), ice(() => ({ pos: p, seed: float(0.8) }), { name: 'below', stone: 1000 }), false)), this.sky); this.root.add(this.way, this.under);
   }
-  update(x: number, y: number, z: number, drop: { y: number; x: number }) { depth.value = drop.y; /* Its light reaches up the shaft to a little below him, and it grows as he comes to it. */ const foot = E.hip - 4; const at = Math.max(foot, drop.y - 12); this.pin.position.set(Math.max(F.x - 0.8, trunk(at).a + 1), at, F.z); this.pin.scale.setScalar(0.11 + 0.5 * Math.min(1, Math.max(0, (F.top - drop.y) / (F.top - foot))) ** 2); across.value = F.z + drop.x; this.sky.position.set(x, y, z); }
+  update(x: number, y: number, z: number, drop: { y: number; x: number }) { depth.value = drop.y; /* Its light reaches up the shaft to a little below him, and it grows as he comes to it. */ const foot = E.hip - 4; const at = Math.max(foot, drop.y - 12); this.pin.position.set(Math.max(F.x - 0.8, trunk(at).a + 1), at, F.z); this.pin.scale.setScalar(0.11 + 0.5 * Math.min(1, Math.max(0, (F.top - drop.y) / (F.top - foot))) ** 2); across.value = F.z + drop.x; this.sky.position.set(x, y - this.high, z); }
+  /** The new earth, so many metres higher than it lies: from within the shaft it comes down to him. */ lend(high: number, seen: boolean) { this.high = high; this.under.position.y = high; this.earth.visible = seen; }
 }

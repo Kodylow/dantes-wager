@@ -4,6 +4,7 @@ import type { CameraHint } from '../types.ts';
 import type { Emperor } from '../emperor.ts';
 import { K, RIDES } from '../emperor.ts';
 import { E, FLOES, ROAD } from './plan.ts';
+import { add, back, dot, R as RISE, type Ball, G as GROUND, turned as spun } from './sphere.ts';
 
 /** The camera of this fight is one operator with one heavy camera. Every tick the beat gives him a mark to go to, and he goes there by springs: he never cuts from one mark to the next, he swings, falls in and pulls out round Dante.
  *  On the lake and on the raised arm the play camera has the picture; it is taken over from where that stands, and led back to there before it is given up. */
@@ -16,9 +17,10 @@ export const turned = (g: Emperor) => { const R = g.ride; return R?.id !== 'turn
 interface Mark { az: number; el: number; far: number; look: V3; fov: number; roll?: number; /** Seconds of lag: the weight of the swing, and of the look. */ time: number; turn?: number; /** Which way round, when it is more than half: 1 through growing angles. */ way?: 1 | -1 }
 interface Spring { x: number; v: number }
 /** Where the operator is. */
-interface Rig { live: boolean; at: V3; take: number; /** Metres he was moved in the last tick, when that was more than anyone can go. */ moved: number; az: Spring; el: Spring; far: Spring; lx: Spring; ly: Spring; lz: Spring; ax: Spring; ay: Spring; az2: Spring; fov: Spring; roll: Spring; /** Seconds since the last ride let go of him. */ rest: number; /** Seconds it still keeps the picture on the court. */ hold: number; /** Where Dante was a tick ago, and how far the wings were open; seconds left of their opening. */ was: V3; spread: number; wings: number; /** The look aside at one of the fallen as it gets up: how far round from the face it has turned, degrees; which one, to which side, how long yet; seconds until there may be another. */ turn: number; see: string; side: 1 | -1; left: number; calm: number; seen: Set<string>; /** Whether it has to know early where the hand will fall, and the side by which it got out from under it. */ early: boolean; out: number | null; /** How far it has stepped aside from one of the fallen that comes up at his back, degrees. */ shy: number; high: number; /** Which of the ways round what stands in its way it has taken. */ way: number }
+interface Rig { live: boolean; at: V3; take: number; /** Metres he was moved in the last tick, when that was more than anyone can go. */ moved: number; az: Spring; el: Spring; far: Spring; lx: Spring; ly: Spring; lz: Spring; ax: Spring; ay: Spring; az2: Spring; fov: Spring; roll: Spring; /** Seconds since the last ride let go of him. */ rest: number; /** Seconds it still keeps the picture on the court. */ hold: number; /** Where Dante was a tick ago, and how far the wings were open; seconds left of their opening. */ was: V3; spread: number; wings: number; /** The look aside at one of the fallen as it gets up: how far round from the face it has turned, degrees; which one, to which side, how long yet; seconds until there may be another. */ turn: number; see: string; side: 1 | -1; left: number; calm: number; seen: Set<string>; /** Whether it has to know early where the hand will fall, and the side by which it got out from under it. */ early: boolean; out: number | null; /** How far it has stepped aside from one of the fallen that comes up at his back, degrees. */ shy: number; high: number; /** Which of the ways round what stands in its way it has taken. */ way: number; /** How far it has given way. */ give: Spring; /** On the little sphere: how far it stands aside so that the hand does not hide him, degrees. */ veer: { az: number; el: number }; /** And how far something has pushed it. */ push: V3 }
+const SLAB = GROUND.slab;
 const spring = (x = 0): Spring => ({ x, v: 0 }), go = (s: Spring, goal: number, time: number) => { const w = 2 / Math.max(0.02, time), e = Math.exp(-w * DT), d = s.x - goal, k = (s.v + w * d) * DT; s.v = (s.v - w * k) * e; s.x = goal + (d + k) * e; return s.x; };
-const rigs = new WeakMap<Emperor, Rig>(), fresh = (): Rig => ({ live: false, at: v(), take: 0, moved: 0, az: spring(), el: spring(), far: spring(), lx: spring(), ly: spring(), lz: spring(), ax: spring(), ay: spring(), az2: spring(), fov: spring(60), roll: spring(), rest: 9, hold: 0, was: v(), spread: 0, wings: 0, turn: 0, see: '', side: 1, left: 0, calm: 0, seen: new Set(), early: false, out: null, shy: 0, high: 0, way: 0 });
+const rigs = new WeakMap<Emperor, Rig>(), fresh = (): Rig => ({ live: false, at: v(), take: 0, moved: 0, az: spring(), el: spring(), far: spring(), lx: spring(), ly: spring(), lz: spring(), ax: spring(), ay: spring(), az2: spring(), fov: spring(60), roll: spring(), rest: 9, hold: 0, was: v(), spread: 0, wings: 0, turn: 0, see: '', side: 1, left: 0, calm: 0, seen: new Set(), early: false, out: null, shy: 0, high: 0, way: 0, give: spring(), veer: { az: 0, el: 0 }, push: v() });
 /** From a place and what is looked at to a mark. */
 const about = (d: V3, eye: V3, look: V3, fov: number, time: number): Mark => { const x = eye.x - d.x, y = eye.y - d.y - HUB, z = eye.z - d.z, h = Math.hypot(x, z); return { az: Math.atan2(x, z) * 180 / Math.PI, el: Math.atan2(y, h) * 180 / Math.PI, far: Math.hypot(h, y), look: v(look.x - d.x, look.y - d.y - HUB, look.z - d.z), fov, time }; };
 /** Where the play camera stands when it has settled on what a hint asks. */
@@ -29,6 +31,37 @@ const play = (d: V3, h: { look: V3; dist: number; height?: number; fov?: number 
 /** How far behind it may trail, bent so that it never comes to a stop against its limit. */
 const slack = (x: number, most: number) => x * most / (most + Math.abs(x));
 
+/** How the hand lies, in the ball's frame. */ interface Held { p: V3; back: V3; fore: V3; curl: number }
+/** Metres from a place to a limb that runs from `a` to `b` and is so thick at either end. */
+const limb = (e: V3, a: V3, b: V3, ra: number, rb: number) => { const d = add(b, a, -1), u = clamp(dot(add(e, a, -1), d) / (dot(d, d) || 1), 0, 1), q = add(e, add(a, d, u), -1); return Math.hypot(q.x, q.y, q.z) - lerp(ra, rb, u); };
+/** His arm as it is drawn: from the wrist to the elbow, which hangs under, and on to where it goes behind the horizon. In the ball's frame. */
+interface Bones { w: V3; e: V3; s: V3 }
+function bones(B: Ball, H: Held): Bones {
+  const s = B.side, w = add(H.p, H.fore, -11), S = back(B.q, v(s.x * 72 + s.z * 34, 4, s.z * 72 - s.x * 34)), d = add(w, S, -1), L = Math.sqrt(dot(d, d)) || 1, l = Math.max(58, L * 0.54), pole = back(B.q, v(0.8, -0.9, 0.25)), p = add(pole, d, -dot(pole, d) / (L * L)), n = Math.sqrt(dot(p, p)) || 1;
+  return { w, s: S, e: add(add(S, d, 0.5), p, Math.sqrt(Math.max(0, l * l - L * L / 4)) / n) };
+}
+/** Metres from a place to his hand, and to the arm behind it when that is asked for. */
+function grip(H: Held, e: V3, arm: Bones | null = null): number {
+  const q = add(e, H.p, -1), y = dot(q, H.back), z = dot(q, H.fore), x = Math.sqrt(Math.max(0, dot(q, q) - y * y - z * z)), a = Math.abs(x) - 7.4, b = /* shut, it is as high as it is broad */ H.curl > 0.6 ? Math.abs(y - 0.6) - 4.8 : Math.abs(y + 1) - 3.2, c = Math.max(z - (H.curl > 0.6 ? 10 : 16), -12 - z), m = Math.max(a, b, c), d = m > 0 ? Math.hypot(Math.max(0, a), Math.max(0, b), Math.max(0, c)) : m;
+  return arm ? Math.min(d, limb(e, arm.w, arm.e, 4.5, 9.5), limb(e, arm.e, arm.s, 9.5, 14)) : d;
+}
+/** Metres of air on the little sphere between the lens and the hand or the nearest slab that is on its way, or what lies there; under 0 inside of it. */
+export function room(B: Ball, eye: V3): number {
+  const e = back(B.q, add(eye, B.c, -1)); let m = grip(B.hand, e, bones(B, B.hand)); for (const l of B.bulk()) m = Math.min(m, limb(e, l.a, l.b, l.r, l.r)); for (const s of B.slabs) if (s.t < s.due) { const p = add({ x: s.n.x * B.r, y: s.n.y * B.r, z: s.n.z * B.r }, s.from, (s.due - s.t) * SLAB.v), d = add(e, p, -1); m = Math.min(m, Math.hypot(d.x, d.y, d.z) - SLAB.r * s.size); } return m;
+}
+/** Metres his hand keeps clear of the line from the lens to Dante's breast, now or where it is about to lie; under 0 when it stands before him. */
+export function sight(B: Ball, eye: V3, d: V3, H: Held = B.hand): number {
+  const a = back(B.q, add(eye, B.c, -1)), b = back(B.q, add(v(d.x, d.y + 1, d.z), B.c, -1)), arm = bones(B, H); let m = 99; for (let i = 0; i <= 10; i++) { const u = i / 10 * 0.93, at = add(a, add(b, a, -1), u); let l = grip(H, at, arm); for (const q of B.bulk()) l = Math.min(l, limb(at, q.a, q.b, q.r, q.r) + 0.6); m = Math.min(m, l + /* near him it may be close, or no blow could be seen fall */ 2.2 * u * u); } return m;
+}
+/** The nearest way of standing from which Dante is not hidden by the hand: so many degrees aside, and so high. */
+function roundHand(B: Ball, d: V3, m: Mark, was: { az: number; el: number }): { az: number; el: number } {
+  const k = B.act, H = B.hand, fist: Held | null = k?.kind === 'slam' && k.locked ? { p: add(add({ x: k.n.x * B.r, y: k.n.y * B.r, z: k.n.z * B.r }, k.n, 2.4), k.f, -2.2), back: k.n, fore: k.f, curl: 0.9 } : null; let best = 1e9, out = was;
+  // He will not be under it when it lands: it is looked at as from where he will have run to, just outside it.
+  if (fist && !k!.hit) { const h = back(B.q, add(v(d.x, d.y, d.z), B.c, -1)), o = add(h, fist.p, -1), l = add(o, fist.back, -dot(o, fist.back)), n = Math.hypot(l.x, l.y, l.z), t = back(B.q, B.going), w = add(t, fist.back, -dot(t, fist.back)), m = Math.hypot(w.x, w.y, w.z), q = m > 1 ? add({ x: 0, y: 0, z: 0 }, w, 1 / m) : add({ x: 0, y: 0, z: 0 }, l, 1 / (n || 1)); if (n < 10) fist.p = add(fist.p, q, -(10 - Math.max(0, dot(l, q)))); }
+  for (const da of [0, -25, 25, -50, 50, -80, 80, -115, 115]) for (const up of [0, 16, 32, 46]) {
+    const az = rad(m.az + da), el = rad(Math.min(72, m.el + up)), eye = v(d.x + Math.sin(az) * Math.cos(el) * m.far, d.y + HUB + Math.sin(el) * m.far, d.z + Math.cos(az) * Math.cos(el) * m.far), free = fist ? Math.min(sight(B, eye, d, fist), k!.hit ? 9 : sight(B, eye, d, H) + 2) : sight(B, eye, d, H), e = back(B.q, add(eye, B.c, -1)), air = Math.min(grip(H, e), fist ? grip(fist, e) : 9), cost = Math.max(0, 2.6 - free) * 3 + Math.max(0, 4 - air) * 1.5 + Math.abs(da) * 0.012 + up * 0.012 + Math.abs(da - was.az) * 0.014 + Math.abs(up - was.el) * 0.01; if (cost < best) { best = cost; out = { az: da, el: up }; }
+  } return out;
+}
 /** One tick of the operator's work. */
 function carry(g: Emperor, r: Rig, d: V3, m: Mark, from: Mark | null): CameraHint {
   const put = (q: Mark) => { r.az = spring(q.az); r.el = spring(q.el); r.far = spring(q.far); r.lx = spring(q.look.x); r.ly = spring(q.look.y); r.lz = spring(q.look.z); r.fov = spring(q.fov); r.roll = spring(q.roll ?? 0); r.ax = spring(d.x); r.ay = spring(d.y); r.az2 = spring(d.z); };
@@ -43,7 +76,14 @@ function carry(g: Emperor, r: Rig, d: V3, m: Mark, from: Mark | null): CameraHin
   const ex = go(r.ax, d.x, 0.3) - d.x, ey = go(r.ay, d.y, 0.3) - d.y, ez = go(r.az2, d.z, 0.3) - d.z, e = Math.hypot(ex, ey, ez), k = e > 1e-6 ? slack(e, 0.3 * far) / e : 0, w = e > 1e-6 ? slack(e, 0.07 * far) / e : 0;
   const c = v(d.x, d.y + HUB, d.z), eye = v(c.x + Math.sin(az) * Math.cos(el) * far + ex * k, c.y + Math.sin(el) * far + ey * k, c.z + Math.cos(az) * Math.cos(el) * far + ez * k), at = v(c.x + look.x + ex * w, c.y + look.y + ey * w, c.z + look.z + ez * w);
   if (g.phase === 'eyes') eye.y = Math.max(eye.y, 0.7);
-  return { shot: { eye: g.world(eye), at: g.world(at), fov: go(r.fov, m.fov, 0.35), cut: r.take + 1, rider: !!g.ride || g.phase === 'descent', roll: go(r.roll, m.roll ?? 0, 0.25) } };
+  // His fist and what falls are as solid to the lens as to Dante: it gives way to them, backwards and up.
+  const give = go(r.give, g.phase === 'sphere' ? Math.max(0, 3.4 - room(g.ball, eye)) : 0, 0.1); if (give > 1e-3) { const o = off(eye, -c.x, -c.y, -c.z), l = Math.hypot(o.x, o.y, o.z) || 1; eye.x += o.x / l * give * 0.8; eye.y += (o.y / l * 0.8 + 0.7) * give; eye.z += o.z / l * give * 0.8; }
+  // And what is quicker than his giving way pushes him: by the shortest way out of it, and no further than its skin.
+  const o = r.push; o.x *= 0.9; o.y *= 0.9; o.z *= 0.9; const e0 = { ...eye }; eye.x += o.x; eye.y += o.y; eye.z += o.z; // it begins from where it was pushed last, so that it stays on one side of a thing
+  if (g.phase === 'sphere') for (let i = 0; i < 5; i++) { const f = room(g.ball, eye); if (f > 1) break; const e = 0.05, x = room(g.ball, off(eye, e, 0, 0)) - f, y = room(g.ball, off(eye, 0, e, 0)) - f, z = room(g.ball, off(eye, 0, 0, e)) - f, l = Math.hypot(x, y, z); if (l < 1e-6) break; const k = (1 - f) / l; eye.x += x * k; eye.y += y * k; eye.z += z * k; } { // In more than one tick, when there is still air to do it in.
+    const h = off(eye, -e0.x - o.x, -e0.y - o.y, -e0.z - o.z), l = Math.hypot(h.x, h.y, h.z); if (l > 0.45) { const q = off(e0, o.x + h.x / l * 0.45, o.y + h.y / l * 0.45, o.z + h.z / l * 0.45); if (room(g.ball, q) > 0.5) { eye.x = q.x; eye.y = q.y; eye.z = q.z; } } }
+  o.x = eye.x - e0.x; o.y = eye.y - e0.y; o.z = eye.z - e0.z;
+  return { shot: { eye: g.world(eye), at: g.world(at), fov: go(r.fov, m.fov, 0.35), cut: r.take + 1, rider: !!g.ride && !(g.ride.id === 'turn' && g.ride.step === 2) || g.phase === 'descent', roll: go(r.roll, m.roll ?? 0, 0.25) } };
 }
 
 /** The mark of the beat: on his body every one of them, in play only where the play camera has no room. */
@@ -101,14 +141,35 @@ function mark(g: Emperor, d: V3): Mark | null {
       if (s === 13) return M(lerp(56, 40, S(u / 2.6)), lerp(6, -2, S(u / 2.4)), lerp(5, 6.4, S(u / 2.4)), v(0.4, 0.5, 0), 56, 0.6);
       return M(lerp(30, 2, S(u / 1)), lerp(4, 12, S(u)), 6.6, to(0, 0.2), 62, 0.36);
     }
+    // The centre gives way. All of it comes from every side; he goes over once with the world, and is upright when there is ground again. Out until the whole ball is in the picture under him, and in again to his shoulder.
+    if (R.id === 'turn' && s === 2) { const out = S(u / 1.2) * (1 - S((u - 1.75) / 1.1)); return M(lerp(50, -58, S((u - 0.1) / 3.1)), lerp(14, 26, out), lerp(4.6, 23, out), v(0, lerp(-0.6, -9, out), 0), lerp(58, 74, out), 0.45, { roll: lerp(Math.PI, 2 * Math.PI, S(u / 2.6)) }); }
     if (s === 3) {
       // He is out, under the stars. First only him, as he turns round to it. Then up and back, until what he sees is over him: "and I beheld him upward hold his legs" (34.90). There it stands still; and then away from that, up, to the four stars.
-      const up = S((u - 0.8) / 1.1), see = S((u - 1.25) / 1.2), sky = S((u - (RIDES.turn[3]?.dur ?? 5) + 1.05) / 1.5);
-      return M(lerp(-12, 22, up), lerp(7, 4, up), lerp(3.4, 7.6, up), mix(mix(v(0, 0.2, 0), v(-7.8, 8.4, -6.4), see), v(6, 14, -9.6), sky), lerp(50, 80, up), 0.45);
+      const up = S((u - 0.8) / 1.1), see = S((u - 1.6) / 1.2), sky = S((u - (RIDES.turn[3]?.dur ?? 5) + 1.05) / 1.5);
+      return M(lerp(168, 22, S((u - 0.3) / 2.2)), lerp(7, 4, up), lerp(3.4, 6.9, up), mix(mix(v(0, 0.2, 0), v(-7.8, 8.4, -6.4), see), v(6, 14, -9.6), sky), lerp(50, 80, up), 0.45, { roll: 2 * Math.PI, way: -1 });
     }
     // Where the thigh turns on the haunch (34.76-81): from his hands in the hair back until the hip and the ground and the sky are all in it, and then all of it goes over, once, about him. He comes out of it upright, and what was under him is overhead.
     const k = turned(g), wide = Math.sin(Math.PI * k) ** 0.7, out = s === 2 ? S(u / 2.4) : 0;
     return M(lerp(58, 50, wide), lerp(lerp(-4, -13, wide), 14, out), lerp(lerp(3.7, 7.6, wide), 4.2, out), v(0, lerp(lerp(-0.2, -0.6, k), -1.55, out), 0), lerp(lerp(56, 70, wide), 56, out), 0.4, { roll: Math.PI * k });
+  }
+  if (g.phase === 'sphere') {
+    // Always on the far side of Dante from the hand, so that both are in it, with the edge of the world between them. His own up is the picture's, whichever way the stars go.
+    const B = g.ball, k = B.act, side = B.side, az = B.az * 180 / Math.PI + 180, roll = 2 * Math.PI, ahead = (n: number, y: number) => v(side.x * n, y, side.z * n);
+    const plain = (): Mark => { if (k?.kind === 'slam') {
+      // It hangs over him: down to the ice and up at it. Once it is seen where it falls, back out from under it.
+      const n = spun(B.q, k.n), l = dot(add(n, v(0, 1, 0), -1), side) * B.r, near = S((4.5 - l) / 9) * (k.locked ? 1 : 0.7); return M(az, lerp(k.locked ? 17 : 9, 30, near), lerp(9.4, 13.5, near), ahead(lerp(3.6, 2.4, near), k.hit ? 0.8 : lerp(3.4, 1.6, near)), lerp(74, 70, near), k.hit ? 0.5 : 0.36, { roll });
+    }
+    if (k?.kind === 'rake') return M(az, 23, 9.8, ahead(4, 0.7), 70, 0.42, { roll }); if (k?.kind === 'sweep') return M(az - k.side * 14, 26, 11.5, ahead(3, 0.9), 70, 0.42, { roll });
+    return M(az, 15, 8.6, ahead(3.6, 1.7), 68, 0.55, { roll });
+    }, m = plain(), r = rigs.get(g);
+    // First all of it, from outside and to one side: the little world, him on the top of it, and who comes round it. Nothing falls until the lens is back at his shoulder.
+    const whole = 1 - S((B.t - 0.75) / 1.25); if (whole > 0) { m.az = lerp(m.az, az - 62, whole); m.el = lerp(m.el, 17, whole); m.far = lerp(m.far, 36, whole); m.look = mix(m.look, ahead(9, -4), whole); m.fov = lerp(m.fov, 64, whole); m.time = lerp(m.time, 0.42, whole); return m; }
+    if (r) { r.veer = roundHand(B, d, m, r.veer); m.az += r.veer.az; m.el = Math.min(72, m.el + r.veer.el); } return m;
+  }
+  if (g.phase === 'rise' && g.shaft) {
+    // First down past him at the hand and what is left of the ball; then round below him, and there is the one round hole; and out through that beside him.
+    const H = g.shaft, f = H.face, az = Math.atan2(-f.x, -f.z) * 180 / Math.PI, down = S((H.t - 0.1) / 0.8), under = H.under, out = S((H.t - RISE.over + 1) / 1.2), grab = H.grab >= 0 ? S(H.grab / 0.6) * (1 - S((H.grab - 1.3) / 0.5)) : 0;
+    return M(out > 0 ? lerp(az, az + angDiff(rad(168), rad(az)) * 180 / Math.PI, out) : az, lerp(lerp(lerp(18, lerp(44, 56, grab), down), -52, under), 7, out), lerp(lerp(lerp(8.6, lerp(8, 9.4, grab), down), 7.2, under), 3.6, out), v(0, lerp(lerp(lerp(0, lerp(-2, -4.4, grab), down), 3, under), 0.2, out), 0), lerp(lerp(70, 74, under), 50, out), 0.42, { roll: 2 * Math.PI });
   }
   if (g.phase === 'gales') {
     const over = shelter(g, d); // While the slab before him goes up it would push the boom in on to his neck: for that moment the lens stands by itself, as far off as it was.

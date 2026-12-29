@@ -4,7 +4,7 @@ import { burnt, CORE, Mason, now, put, T, turn } from './place-stuff.ts';
 import { mx_noise_float } from '../../noise.ts';
 const { attribute, color, cos, float, Fn, max, mix, modelViewMatrix, normalize, positionGeometry, sin, smoothstep, uv, varyingProperty, vec2, vec3, vec4 } = T;
 export interface Burst { n: number; /** Metres a second, upward and outward. */ up: number; out: number; size: number; hot?: number; /** Radius they start in. */ r?: number; /** A way they are all thrown. */ x?: number; y?: number; z?: number }
-const BITS = 900, DUST = 130;
+const BITS = 2600, DUST = 260;
 /** Broken brick and dust. A burst writes a few numbers once; after that the graphics card flies every piece from its hour of birth. */
 export class Spray {
   root = new Group(); private a: Float32Array; private b: Float32Array; private da: Float32Array; private db: Float32Array; private at = 0; private dat = 0; private A: InstancedBufferAttribute; private B: InstancedBufferAttribute; private C: InstancedBufferAttribute; private D: InstancedBufferAttribute; private r = rng(99); private last = -99; private bits: Mesh; private dust: Mesh; private t = 0;

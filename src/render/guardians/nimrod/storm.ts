@@ -122,6 +122,18 @@ class Storm implements NimrodPart {
       case 'pierce-roar': this.quake(1.4, p, 1); this.shock.hit(p, 0.6, 0.4); this.flames(p, 26, 2, 13, 2, 0.9, 0, 1, 0, 0.4); break;
       case 'strap-cut': case 'strap-part': this.gash(p, e.what === 'strap-part' ? 1.2 : 0.6); break;
       case 'strap-parts': this.quake(1, p, -1); this.grit(p, 30, 9, 0.24, -1e4, PITCH, 0, 0.4, 0); break;
+      // Its back is broken: fire out of the crack all round him, and the whole crown jumps under Dante.
+      case 'pendent-break': {
+        this.quake(2.6, this.hero, 0.6); this.shock.hit(p, 0.9, 0.45); const R = this.bits.rand; for (let i = 0; i < 22; i++) { const a = R() * TAU, d = this.turned(Math.sin(a), Math.cos(a)); this.at.x = g.spec.p.x + d.x * 31; this.at.y = g.spec.p.y + 13 + R() * 4; this.at.z = g.spec.p.z + d.z * 31; this.flames(this.at, 5, 2.4, 13, 2.6, 0.9, d.x * 0.8, 0.4, d.z * 0.8, 0.5); this.sparks(this.at, 16, 26, 0.14, 1.7, d.x * 0.7, 0.4, d.z * 0.7, 0.7, -1e4); this.grit(this.at, 9, 17, 1.4, -1e4, BRICK, d.x * 0.7, 0.4, d.z * 0.7, 0.6); }
+        this.at.x = g.spec.p.x; this.at.y = g.spec.p.y + 14; this.at.z = g.spec.p.z; this.light(this.at, 26000, 6); break;
+      }
+      case 'pendent-slide': this.quake(1.2, this.hero, 0.3); this.grit(p, 40, 12, 0.5, -1e4, BRICK, 0, 0.6, 0, 1); break;
+      case 'pendent-leap': this.grit(p, 60, 13, 0.7, -1e4, BRICK, 0, -0.1, 0, 0.9); this.billow(p, 12, 1.8, 3, 1.4, 1.2, 0.6); this.quake(1.4, p, -0.4); break;
+      case 'pierce-fling': this.quake(1.6, p, 0.6); this.shock.hit(p, 0.6, 0.3); this.sparks(p, 60, 20, 0.08, 1, 0, 0.6, 0, 0.8, -1e4); break;
+      case 'pierce-lift': this.quake(1.8, p, 1); this.grit(p, 60, 13, 0.6, -1e4, BRICK, 0, 0.9, 0, 0.8); this.billow(p, 14, 2.6, 4, 1.8, 1.8, 0.6); this.ring(p, 26, 1.6, 12, 1.6, 1.4, 0.6, y - 1.8); break;
+      case 'ring': this.sparks(p, 90, 22, 0.06, 1, 0, 0.5, 0, 0.9, -1e4); this.star(p, 5, 0.14, 1.1); break;
+      case 'raft': this.quake(2.4, p, -0.6); this.shock.hit(p, 0.7, 0.35); this.grit(p, 130, 20, 0.9, y - 1.4, BRICK, 0, 0.6, 0.2, 1); this.sparks(p, 90, 22, 0.1, 1.3, 0, 0.4, 0, 1, y - 1.4); this.ring(p, 40, 2, 16, 1.8, 1.7, 0.7, y - 1.4); this.billow(p, 18, 3, 4, 1.8, 2.2, 0.6); break;
+      case 'slipped': this.gash(p, 0.4); break;
       case 'ruin-turn': this.quake(0.6, p, 1); this.sparks(p, 40, 8, 0.05, 0.8, 0, 0.2, 0, 1, -1e4); break;
     }
   }
@@ -146,7 +158,7 @@ class Storm implements NimrodPart {
     this.gust = Math.max(0, this.gust - dt); let blow = this.gust > 0 ? Math.min(1, this.gust * 1.2) : 0, floor = base; const top = RAMP[RAMP.length - 1].p.y + base;
     if (a?.kind === 'gale') blow = a.t < K.gale.breathe ? -0.42 * smooth(a.t / 0.6) : a.t < K.gale.breathe + K.gale.blow ? 1 : 0;
     if (g.phase === 'horn' && !ride) { floor = top; blow = g.hornState === 'breathe' ? -0.42 * smooth(g.hornT / 0.6) : g.hornState === 'blow' ? 1 : 0; }
-    if (ride?.id === 'ruin') { floor = ride.step < 3 ? P.y - 3 : base; blow = ride.step === 2 ? -0.35 - 0.75 * clamp(ride.t / 1.5, 0, 1) : ride.step === 3 && ride.t > 0.36 ? 1.2 * clamp(1.6 - ride.t, 0, 1) : 0; }
+    if (ride?.id === 'ruin') { floor = ride.step < 3 ? P.y - 3 : base; blow = ride.step === 2 ? -0.35 - 0.75 * clamp(ride.t, 0, 1) : ride.step === 3 && ride.t > 0.36 ? 1.2 * clamp(1.6 - ride.t, 0, 1) : 0; }
     let lee = 0; if (blow > 0.3) { const m = this.onChest(N.mouth.x, N.mouth.y, N.mouth.z, this.a), e = this.b; e.x = P.x; e.y = P.y + 1; e.z = P.z; m.x = lerp(e.x, m.x, 0.25); m.y = lerp(e.y, m.y, 0.25); m.z = lerp(e.z, m.z, 0.25); this.sheltered = sim.world.ray(e, m) < 1 ? 1 : 0; lee = ride ? 0 : this.sheltered ? 2.6 : sim.player.state === 'guard' || sim.player.state === 'parry' ? 1 : 0.45; }
     const w = this.wind(), sx = w.x, sz = w.z; this.gale.update(dt, blow, sx, sz, floor, P, lee); let hum = Math.max(0, blow) * (this.sheltered && !ride ? 0.45 : 0.8);
     if (blow > 0.5) { const n = this.due(0, 46, dt), R = this.bits.rand; for (let i = 0; i < n; i++) { const s = (R() - 0.5) * 34, b = -16 - R() * 10; this.bit(KIND.smoke, P.x + sx * b + sz * s, floor + 0.3 + R() * 1.2, P.z + sz * b - sx * s, sx * (30 + R() * 16), 0.5 + R() * 1.5, sz * (30 + R() * 16), 1 + R() * 0.7, 0.7 + R(), 3 + R() * 2.4, this.dust, 0.4, 0, 0.5, 0.9, floor); } }
@@ -155,11 +167,14 @@ class Storm implements NimrodPart {
     // Blood keeps falling as long as his arrows stand.
     let wet = 0; if (g.phase === 'heaven') { for (const s of g.shafts) { if (s.down) wet = Math.max(wet, 0.55 + 0.45 * (1 - s.blood)); else if (s.t > s.land - 1.4) { wet = 1; this.falls(s, dt); } } if (!g.shafts.length) wet = 0.12; } this.blood.update(dt, wet, base);
 
-    if (g.phase === 'babel') {
+    if (g.tower > 0 && g.phase !== 'won' && !g.ruin && g.topple < 0) {
       // It breaks up out of the well, all the way round him, and Dante is on it.
-      if (g.tower < 1) { hum = Math.max(hum, 0.95 - g.tower * 0.4); const n = this.due(1, 80, dt), R = this.bits.rand, h = lerp(-2, N.tower.y1, g.tower); for (let i = 0; i < n; i++) { const t = R() * TAU, r = N.tower.r + (R() - 0.3) * 8, d = this.turned(Math.sin(t), Math.cos(t)), x = g.spec.p.x + d.x * r, z = g.spec.p.z + d.z * r, up = R(); if (i % 3) this.bit(KIND.smoke, x, base + up * h, z, d.x * (3 + R() * 7), 3 + R() * 9, d.z * (3 + R() * 7), 1.6 + R() * 1.6, 1.6 + R() * 1.4, 5 + R() * 4, this.dust, 0.62, -2, 1, 0.6); else this.bit(KIND.chip, x, base + h, z, d.x * (4 + R() * 9), 6 + R() * 12, d.z * (4 + R() * 9), 2.4, 0.3 + R() * 0.8, 0.3, BRICK, 1, -20, 0.1, 0); } }
+      if (g.tower < 1) { hum = Math.max(hum, 0.95 - g.tower * 0.4); const n = this.due(1, 120, dt), R = this.bits.rand, h = lerp(-6, N.tower.y1, g.tower); for (let i = 0; i < n; i++) { const t = R() * TAU, r = N.tower.r + (R() - 0.3) * 8, d = this.turned(Math.sin(t), Math.cos(t)), x = g.spec.p.x + d.x * r, z = g.spec.p.z + d.z * r, up = R(); if (i % 3) this.bit(KIND.smoke, x, base + up * h, z, d.x * (3 + R() * 7), 3 + R() * 9, d.z * (3 + R() * 7), 1.6 + R() * 1.6, 1.6 + R() * 1.4, 5 + R() * 4, this.dust, 0.62, -2, 1, 0.6); else this.bit(KIND.chip, x, base + h, z, d.x * (4 + R() * 9), 6 + R() * 12, d.z * (4 + R() * 9), 2.4, 0.3 + R() * 0.8, 0.3, BRICK, 1, -20, 0.1, 0); } }
       else hum = Math.max(hum, 0.16);
     }
+    if (g.topple >= 0 && g.topple < 7) hum = Math.max(hum, 0.95 * (1 - g.topple / 9));
+    // The road he slides on is stone, and there is steel on it.
+    if (ride?.id === 'pendent') { const n = this.due(3, ride.step === 1 || ride.step === 2 && !ride.go ? 130 : 30, dt); this.a.x = P.x; this.a.y = P.y + 0.15; this.a.z = P.z; if (n) { this.sparks(this.a, n, 11, 0.05, 0.6, Math.sin(sim.player.yaw) * 0.8, 0.5, Math.cos(sim.player.yaw) * 0.8, 0.4, -1e4); if (this.bits.rand() < 0.5) this.billow(this.a, 1, 0.5, 2, 0.8, 0.8, 0.4); } const R = this.bits.rand; for (let i = this.due(2, 26, dt); i > 0; i--) { const a = R() * TAU, q = 5 + R() * 13; this.bit(KIND.chip, P.x + Math.sin(a) * q, P.y + 6 + R() * 9, P.z + Math.cos(a) * q, (R() - 0.5) * 6, -3 - R() * 5, (R() - 0.5) * 6, 2.2, 0.35 + R() * R() * 1.6, 0.4, BRICK, 1, -16, 0.05, 0); } }
     if (ride) { hum = Math.max(hum, ride.id === 'pierce' && ride.step === 4 ? 0.8 : ride.id === 'ruin' ? (ride.step === 2 ? 0.45 + ride.t * 0.3 : ride.step === 3 ? 0.9 : ride.step === 4 ? 0.65 * (1 - ride.t / 3.4) : 0) : 0.2); }
     if (g.phase === 'rise') hum = Math.max(hum, 0.5 * smooth(g.pt / 3) * (1 - smooth((g.pt - 5) / 1)));
     QUAKE.hum = g.won ? 0 : clamp(hum, 0, 1);
@@ -179,7 +194,7 @@ class Storm implements NimrodPart {
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
   }
   /** For the body: what it is doing on him, and the slope it stands on. */
-  private carried(sim: Sim) { SADDLE.now = sim.guardians.carry; const R = this.g.ride; SADDLE.step = R?.step ?? 0; SADDLE.n = R && !R.go ? R.n : 0; SADDLE.of = R ? RIDES[R.id][R.step]?.n ?? 1 : 1; const due = sim.time - this.g['ducked']; SADDLE.duck = R && R.swat !== null && due < 0.8 ? due : -1; let k = 0; if (R && (R.id === 'flay' || R.id === 'pierce')) { const F = this.g.frame, w = wristOf(F[R.hand]), e = R.id === 'flay' || R.t < 0.75 ? elbowOf(F, R.hand) : shoulderOf(F, R.hand), f = R.id === 'pierce' && R.t >= 0.75 ? elbowOf(F, R.hand) : w; if (R.id === 'flay' ? R.step < 4 : R.step === 2) k = (e.y - f.y) / Math.max(2, Math.hypot(e.x - f.x, e.z - f.z)); } SADDLE.slope += (k - SADDLE.slope) * 0.2; }
+  private lit = false; private carried(sim: Sim) { SADDLE.now = sim.guardians.carry; /* A dark man on dark clay: the ice has his edges. */ const cold = this.g.ride ? this.g.topple >= 0 ? 1 : 0.6 : 0; if (cold || this.lit) SADDLE.rim += (cold - SADDLE.rim) * 0.12; this.lit = SADDLE.rim > 0.01; const R = this.g.ride; SADDLE.step = R?.step ?? 0; SADDLE.n = R && !R.go ? R.n : 0; SADDLE.of = R ? RIDES[R.id][R.step]?.n ?? 1 : 1; const due = sim.time - this.g['ducked']; SADDLE.duck = R && R.swat !== null && due < 0.8 ? due : -1; let k = 0; if (R && (R.id === 'flay' || R.id === 'pierce')) { const F = this.g.frame, w = wristOf(F[R.hand]), e = R.id === 'flay' || R.t < 0.75 ? elbowOf(F, R.hand) : shoulderOf(F, R.hand), f = R.id === 'pierce' && R.t >= 0.75 ? elbowOf(F, R.hand) : w; if (R.id === 'flay' ? R.step < 4 : R.step === 2) k = (e.y - f.y) / Math.max(2, Math.hypot(e.x - f.x, e.z - f.z)); } SADDLE.slope += (k - SADDLE.slope) * 0.2; }
   /** An arrow on its way down, and what comes down with it. */
   private falls(s: { p: V3; t: number; land: number }, dt: number) { const p = this.put(s.p, this.a), h = Math.max(0, s.land - s.t) * 46, n = this.due(2, 70, dt), R = this.bits.rand; for (let i = 0; i < n; i++) this.bit(KIND.smoke, p.x + (R() - 0.5) * 2, p.y + h + R() * 9, p.z + (R() - 0.5) * 2, (R() - 0.5) * 3, -22 - R() * 16, (R() - 0.5) * 3, 0.7 + R() * 0.5, 0.2 + R() * 0.3, 0.8 + R() * 0.6, GORE, 0.85, -12, 0.2, 0.2, p.y); }
 
