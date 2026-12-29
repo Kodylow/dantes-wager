@@ -18,7 +18,7 @@ import { foeMoves } from '../combat/moves.ts';
 /** The elements that are loose matter in the world (`sim/elements/matter.ts`). Wind, light and dark are not: they stay casts. */
 const LOOSE: Partial<Record<Element, 'fire' | 'water' | 'ice' | 'earth'>> = { fire: 'fire', water: 'water', ice: 'ice', earth: 'earth' };
 /** What a foe itself is made of or throws. */
-const own = (e: Enemy): Element | undefined => e.spawn.guise ? GUISES[e.spawn.guise].element : e.spawn.kind === 'ember' ? 'fire' : e.spawn.kind === 'cherub' ? 'dark' : undefined;
+const own = (e: Enemy): Element | undefined => e.rival?.element ?? (e.spawn.guise ? GUISES[e.spawn.guise].element : e.spawn.kind === 'ember' ? 'fire' : e.spawn.kind === 'cherub' ? 'dark' : undefined);
 const SPEED = { fire: 19, water: 16, ice: 22, earth: 15 } as const;
 /** An empty hand passes through the air. It hurts nobody: what it moves does. */
 const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 1.4, to: 3.4, len: 5 }, dmg: 0, poise: 6, react: 'turned', push: 1.6, charge: 0.2, meets: { fire: 'back', dark: 'back', ice: 'back', earth: 'back' } };
@@ -29,6 +29,7 @@ export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponI
 const worn = new Map<string, Record<string, CastMove>>();
 /** The moves of this foe: its kind's, and the one its circle lends it. */
 export function movesOf(e: Enemy): Record<string, CastMove> {
+  if (e.rival) return e.rival.moves;
   const g = e.spawn.guise, M = foeMoves(e.spawn.kind) as Record<string, CastMove>; if (e.spawn.kind !== 'umbra') return M;
   let m = worn.get(g ?? ''); if (!m) worn.set(g ?? '', m = { ...M, turn: TURN, ...g && { [g]: GUISES[g].move } }); return m;
 }
@@ -71,7 +72,7 @@ export class Rites implements Keeper {
   ail(target: string, dmg: number, kind: Status) { if (target === 'hero') this.sear(dmg, '', kind === 'burning' ? 'fire' : 'ice'); else { const e = this.foe(target); if (e && e.state !== 'held') this.s.fight.wear(e, dmg, 0); } }
   holds(by: string) { const e = this.foe(by); return e?.act && movesOf(e)[e.act.id]?.casts?.some(c => c.cast.shape.kind === 'beam') ? { p: e.p, aim: this.s.player.p } : null; }
   nature(target: string, element: Element) {
-    if (target === 'hero') return 1; const e = this.foe(target); if (!e) return 1; const g = e.spawn.guise && GUISES[e.spawn.guise].takes[element]; return g ?? foeOf(e.spawn.kind)?.takes[element] ?? (e.spawn.kind === 'brute' && element === 'earth' ? 0.5 : 1);
+    if (target === 'hero') return 1; const e = this.foe(target); if (!e) return 1; const g = e.spawn.guise && GUISES[e.spawn.guise].takes[element]; return e.rival?.takes[element] ?? g ?? foeOf(e.spawn.kind)?.takes[element] ?? (e.spawn.kind === 'brute' && element === 'earth' ? 0.5 : 1);
   }
   // --- the sentence: each sin has its answer -------------------------------------
   private said = new Map<string, { n: number; t: number }>();
