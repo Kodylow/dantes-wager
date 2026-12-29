@@ -82,7 +82,7 @@ export class Flight {
   }
   private board(air: Air, spot: Spot) {
     const P = this.sim.player, F = air.frame(spot.s, P.yaw), c = air.point(spot.s), m = this.mid(), dot = (a: V3, b: V3) => a.x * b.x + a.y * b.y + a.z * b.z, off = v(m.x - c.x, m.y - c.y, m.z - c.z);
-    this.air = air; this.s = spot.s; this.side = dot(off, F.r); this.up = dot(off, F.u); this.along = dot(P.vel, F.t); this.vSide = clamp(dot(P.vel, F.r), -T.fly.lean, T.fly.lean); this.vUp = clamp(dot(P.vel, F.u), -T.fly.lean, T.fly.lean);
+    this.air = air; this.s = spot.s; this.side = dot(off, F.r); this.up = dot(off, F.u); this.along = dot(P.vel, F.t); this.vSide = clamp(dot(P.vel, F.r) * T.fly.carry, -T.fly.lean, T.fly.lean); this.vUp = clamp(dot(P.vel, F.u) * T.fly.carry, -T.fly.lean, T.fly.lean);
     this.slack = Math.max(0, Math.hypot(this.side, this.up) - air.radius) + 0.05; P.stream = air.st.id;
   }
   private leave(vel: V3, aimed = false) { const P = this.sim.player; this.left = this.air!.st.id; this.rest = T.fly.rest; this.air = null; this.burst = 0; this.sim.drop(vel, aimed); P.stream = null; P.lean = 0; }

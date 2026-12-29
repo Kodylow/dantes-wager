@@ -1,0 +1,59 @@
+{
+ "sources": [
+  {
+   "title": "Monastery Stone Floor (paving)",
+   "author": "Amal Kumar",
+   "url": "https://polyhaven.com/a/monastery_stone_floor",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Burned Ground 01 (ash and dirt)",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/burned_ground_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Cracked Concrete (dressed stone)",
+   "author": "Dimitrios Savva",
+   "url": "https://polyhaven.com/a/cracked_concrete",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Modular Fort 01 (walls and towers)",
+   "author": "Rico Cilliers",
+   "url": "https://polyhaven.com/a/modular_fort_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rock Moss Set 01 (rubble)",
+   "author": "Kless Gyzen",
+   "url": "https://polyhaven.com/a/rock_moss_set_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Namaqualand Cliff 02 (rock of the breach)",
+   "author": "Dario Barresi, Rico Cilliers",
+   "url": "https://polyhaven.com/a/namaqualand_cliff_02",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Gothic Statue (the chained queen)",
+   "author": "Benny Weimer",
+   "url": "https://polyhaven.com/a/gothic_statue",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rust Coarse 01 (iron)",
+   "author": "Dimitrios Savva, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rust_coarse_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Large Iron Gate (gate)",
+   "author": "Josh Dean",
+   "url": "https://polyhaven.com/a/large_iron_gate",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+}
