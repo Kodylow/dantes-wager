@@ -66,6 +66,9 @@ export class Rivals {
   get here(): Enemy | null { return this.places.find(e => e.rival && !e.rival.friend && e.state !== 'dead' && e.state !== 'dormant') ?? null; }
   private tell(e: { id: string; p: V3 }, r: Rival, phase: RivalPhase, why?: Why, move?: string) { this.s.emit({ t: 'rival', p: { ...e.p }, phase, rival: r.id, target: e.id, words: why && say(r, why), move }); }
 
+  /** The first of all is the one in the poem, so that one must lose his head: from the third death on, a level cut goes through the neck until it has happened. */
+  get neck() { return !!this.s.level.rivals && this.kills > 1 && this.s.time >= this.next && !this.list.some(r => r.kind === 'umbra'); }
+
   // --- how one is made ----------------------------------------------------------
   /** Dante has just killed someone. Called for every death there is, so it asks the cheap questions first. */
   fell(e: Enemy, move: Blow) {

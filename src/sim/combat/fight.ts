@@ -69,7 +69,7 @@ export class Fight {
   private tear(): Lost[] { const r = this.s.rand(), q = this.s.rand(); return r > 0.97 ? [] : q < 0.42 ? ['half'] : q < 0.62 ? ['head'] : q < 0.8 ? ['armR', 'head'] : q < 0.9 ? ['armR'] : ['legL']; }
   /** What this blow takes off a body: whatever lies in the way of the steel. It comes in on one side at one height and leaves on the other at another (`lineOf`), and every man stands a little otherwise. A light cut may stop in the trunk; a strong one, or a long streak, goes through. */
   private sever(way: Hit['way'], side: Side, strong: boolean, line: readonly [number, number] = lineOf(null, 0, way)): Lost[] {
-    const r = this.s.rand(), q = this.s.rand(); if (way === 'thrust') return [];
+    const r = this.s.rand(), q = this.s.rand(); if (way === 'thrust') return []; if (way !== 'down' && way !== 'up' && this.s.rivals.neck) return ['head'];
     // Cut from his right to his left it meets first the arm that hangs there: the left one of a man who faces him.
     const right = way === 'right' || way !== 'left' && q < 0.5, near: 'L' | 'R' = right === (side !== 'back') ? 'R' : 'L', arm: Lost = `arm${near}`, sway = (r - 0.5) * 0.52, through = strong || q < 0.35 + this.s.player.streak.tier * 0.2;
     if (way === 'down') return r < 0.3 ? through ? [arm, 'head'] : ['head'] : r < 0.85 ? through && r > 0.6 ? [arm, `leg${near}`] : [arm] : through ? ['half'] : [arm];
