@@ -4,7 +4,7 @@ import { World } from '../src/sim/world.ts';
 import { DT, hdist, rng, v } from '../src/sim/math.ts';
 import { heroMove, HERO, type HeroMove } from '../src/sim/combat/moves.ts';
 import type { Solid, V3 } from '../src/sim/types.ts';
-import { Arsenal, ARMS, C, FLAKE, FOES, G, Grace, GUISES, POWERS, S, Sent, SENT, WEAPONS, type Cast, type CastMove, type Keeper, type PowerId, type Target } from '../src/sim/arsenal/index.ts';
+import { Arsenal, ARMS, C, FLAKE, FOES, G, GIVES, Grace, GUISES, POWERS, S, Sent, SENT, WEAPONS, type Cast, type CastMove, type Keeper, type PowerId, type Target } from '../src/sim/arsenal/index.ts';
 
 const slab = (id: string, x: number, y: number, z: number, hx: number, hy: number, hz: number): Solid => ({ id, c: v(x, y, z), h: v(hx, hy, hz), yaw: 0 });
 /** A bare floor and bodies that only record what reaches them. */
@@ -125,4 +125,24 @@ describe('the one sent', () => {
     for (let i = 0; i < 60 * 60 && s.phase !== 'gone'; i++) cues.push(...s.tick(i < 600)); expect(cues).toEqual(['seen', 'bow', 'rod', 'open', 'gone']); expect(s.p.x).toBeCloseTo(10);
     const t = new Sent({ id: 't', path: [v(), v(5, 0, 0)] }); t.begin(); const c2: string[] = []; for (let i = 0; i < 3600; i++) c2.push(...t.tick(true)); expect(c2).toEqual(['seen', 'gone']);
   });
+});
+
+describe('taking up what is there', () => {
+  const lamp = { id: 'well', p: v(0, 0, -4), r: 0.5, mass: 2, back: 3 };
+  const place = (element: 'fire' | 'water' | 'ice' | 'earth' | 'wind' | 'light', bodies: { id: string; p: V3 }[] = []) => { const f = field(bodies); return { ...f, a: new Arsenal((f.a as unknown as { k: Keeper }).k, [{ ...lamp, element }]) }; };
+  it('finds nothing where there is nothing: he makes none of it', () => { const f = field(); expect(f.a.reach(v(), 0)).toBeNull(); expect(f.a.take(v(), 0)).toBeNull(); });
+  it('empties a source, which fills again in time', () => {
+    const { a } = place('fire'); expect(a.take(v(), 0)?.element).toBe('fire'); expect(a.take(v(), 0)).toMatchObject({ mass: 1, heat: 1 }); expect(a.take(v(), 0)).toBeNull();
+    for (let i = 0; i < 3.1 / DT; i++) a.step(); expect(a.take(v(), 0)).not.toBeNull();
+  });
+  it('does not reach behind him, or through a wall', () => { const { a, world } = place('water'); expect(a.reach(v(), Math.PI)).toBeNull(); world.add(slab('w', 0, 1, -2, 3, 2, 0.2)); expect(a.reach(v(), 0)).toBeNull(); });
+  it('catches what is flying at him before anything that lies still, and sends it home', () => {
+    const { a, hits } = place('water', [{ id: 'foe', p: v(0, 0, -9) }]); a.foe(bolt, 'brand', 'foe', v(0, 0, -6), Math.PI, v()); for (let i = 0; i < 12; i++) a.step();
+    const r = a.reach(v(), 0)!; expect(r).toMatchObject({ element: 'fire', flying: true }); const h = a.take(v(), 0)!; expect(a.live.length).toBe(0); a.give(h, 'throw', 'hero', v(), 0, v(0, 0, -9)); for (let i = 0; i < 60; i++) a.step();
+    expect(hits.some(x => x.id === 'foe' && x.by === 'hero')).toBe(true); expect(hits.some(x => x.id === 'hero')).toBe(false);
+  });
+  it('takes a fire off the ground, and the ground is that much cooler', () => { const f = field(); f.a.foe(FLAKE, 'fire', 'foe', v(0, 0, -3), 0, v()); expect(f.a.take(v(), 0)?.element).toBe('fire'); expect(f.a.live.length).toBe(0); });
+  it('water set down puts out a fire', () => { const f = field(); f.a.foe({ ...FLAKE, joins: undefined }, 'fire', 'foe', v(0, 0, -1.6), 0, v()); f.a.give({ element: 'water', mass: 2, heat: 0 }, 'set', 'hero', v(), 0); f.run(0.1); expect(f.a.live.map(o => o.cast.element)).toEqual(['water']); });
+  it('stone set down stands as a wall; more stone, a wider one', () => { const f = field(), one = f.a.give({ element: 'earth', mass: 1, heat: 0 }, 'set', 'hero', v(), 0), w = one.r; f.run(0.4); expect(f.world.ray(v(0, 1, 0), v(0, 1, -5))).toBeLessThan(1); f.a.reset(); expect(f.a.give({ element: 'earth', mass: 3, heat: 0 }, 'set', 'hero', v(), 0).r).toBeGreaterThan(w); });
+  it('every element can be thrown, swept and set down, and more of it is never weaker', () => { for (const [e, g] of Object.entries(GIVES)) for (const [how, f] of Object.entries(g)) { const a = f(1), b = f(3); expect(a.element, `${e}/${how}`).toBe(e); expect(b.dmg + b.poise + b.charge).toBeGreaterThanOrEqual(a.dmg + a.poise + a.charge); } });
 });

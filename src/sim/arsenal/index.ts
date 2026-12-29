@@ -8,6 +8,8 @@ import { Grace, type Answer } from './grace.ts';
 import { POWERS } from './powers.ts';
 import { FLAKE, FOES } from './foes.ts';
 import { DT } from '../math.ts';
+import { Taking, type Give, type Held, type Well } from './take.ts';
+export { Taking, GIVES, H, type Give, type Held, type Reach, type Well, type WellState } from './take.ts';
 export * from './types.ts';
 export { Casts, C, type Target } from './casts.ts';
 export { Afflicted, S } from './status.ts';
@@ -34,9 +36,12 @@ export class Arsenal {
   casts: Casts; grace = new Grace(); ails = new Map<string, Afflicted>(); private events: (CastEvent | StatusEvent)[] = []; private k: Keeper;
   /** Seconds the blade still burns. */
   lit = 0; imbued: PowerId | null = null;
-  constructor(k: Keeper) {
+  /** What the place holds that can be turned. */
+  taking: Taking;
+  constructor(k: Keeper, wells: readonly Well[] = []) {
     this.k = k;
     this.casts = new Casts({ world: k.world, rand: k.rand, targets: () => k.targets(), emit: e => { this.events.push(e); }, struck: (q, o, c, dir, beat) => { if (k.struck(q.id, c, o.by, dir, beat, o.power)) this.cling(q.id, c.element, c.charge); } });
+    this.taking = new Taking(this.casts, k.world, wells);
   }
   get live(): readonly Out[] { return this.casts.live; }
   of(id: string): Afflicted { let a = this.ails.get(id); if (!a) { a = new Afflicted((kind, on) => { const q = this.k.targets().find(x => x.id === id); this.events.push({ t: 'status', target: id, kind, on, p: { ...(q?.p ?? { x: 0, y: 0, z: 0 }) } }); }); this.ails.set(id, a); } return a; }
@@ -51,6 +56,10 @@ export class Arsenal {
   /** What the hero's next blow carries besides steel. */
   get edge() { return this.lit > 0 && this.imbued ? POWERS[this.imbued].imbue! : null; }
   foe(cast: Cast, name: string, by: string, p: V3, yaw: number, aim: V3) { this.casts.let(cast, name, by, p, yaw, aim); }
+  /** The hand (combat/grasp.ts): what could be taken from here, one measure of it, and letting it go. */
+  reach(p: V3, yaw: number, far?: number) { return this.taking.reach(p, yaw, far); }
+  take(p: V3, yaw: number, far?: number, only?: Held['element']) { return this.taking.take(p, yaw, far, only); }
+  give(h: Held, how: Give, by: string, p: V3, yaw: number, aim?: V3 | null) { return this.taking.give(h, how, by, p, yaw, aim); }
   /** Speed share, and whether it may begin anything. */
   slow(id: string) { return this.ails.get(id)?.slow ?? 1; }
   held(id: string) { return this.ails.get(id)?.has('frozen') ?? false; }
@@ -65,10 +74,10 @@ export class Arsenal {
   /** Once a tick, after the bodies have moved. */
   step() {
     if (this.lit > 0 && (this.lit -= DT) <= 0) this.imbued = null;
-    this.casts.tick(by => this.k.holds(by));
+    this.taking.tick(); this.casts.tick(by => this.k.holds(by));
     for (const [id, a] of [...this.ails]) { if (a.has('burning')) this.k.ail(id, (id === 'hero' ? S.burn.hero : S.burn.foe) * (id === 'hero' ? 1 : this.k.nature(id, 'fire')) * DT, 'burning'); a.tick(); }
   }
   /** Back to a checkpoint. Grace is kept: it was a gift. */
-  reset() { this.casts.clear(); for (const a of this.ails.values()) a.clear(); this.ails.clear(); this.lit = 0; this.imbued = null; this.events = []; }
+  reset() { this.casts.clear(); this.taking.reset(); for (const a of this.ails.values()) a.clear(); this.ails.clear(); this.lit = 0; this.imbued = null; this.events = []; }
 }
 export const foeOf = (id: string): Foe | undefined => (FOES as Record<string, Foe>)[id];

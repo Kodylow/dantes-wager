@@ -53,6 +53,8 @@ export class Casts {
     for (const o of [...this.live]) if (o.cast.shape.kind === 'field' && o.r <= (o.cast.douse ?? 0) && hdist(o.p, p) < o.r + r && Math.abs(o.p.y - p.y) < 0.6) { this.quell(o, 'earth'); k++; }
     return k;
   }
+  /** A hand takes up a measure of it. A small one is taken whole; a large one shrinks. */
+  lift(id: number) { const o = this.live.find(q => q.id === id); if (!o) return; if (o.cast.shape.kind === 'field' && o.r > 1.2) { o.r *= C.shrink; return; } if (this.drop(o)) this.tell('taken', o); }
   /** A blow lands on a raised wall. */
   batter(solid: string, poise: number) { const o = this.live.find(q => q.solid === solid); if (o && (o.hold! -= poise) <= 0) { this.tell('break', o); this.drop(o); } }
   /** The one who let it go has died or been stopped: what needs a hand on it ends. */
@@ -60,7 +62,7 @@ export class Casts {
   clear() { for (const o of [...this.live]) this.drop(o); }
   /** Water, light or a holy step undoes all that is foul within `r`. */
   hush(p: V3, r: number, what: readonly Element[], by: Element) { for (const o of [...this.live]) if (what.includes(o.cast.element) && hdist(o.p, p) < r) this.quell(o, by); }
-  private tell(t: 'let' | 'end' | 'break' | 'join' | 'turned', o: Out) { this.host.emit({ t, p: { ...o.p }, id: o.id, element: o.cast.element }); }
+  private tell(t: 'let' | 'end' | 'break' | 'join' | 'turned' | 'taken', o: Out) { this.host.emit({ t, p: { ...o.p }, id: o.id, element: o.cast.element }); }
   private floor(p: V3): V3 { const g = this.host.world.ground(p.x, p.z, p.y + C.climb); return g ? v(p.x, g.y, p.z) : p; }
   private drop(o: Out) { const i = this.live.indexOf(o); if (i < 0) return false; this.live.splice(i, 1); this.met.delete(o.id); if (o.solid) this.host.world.remove(o.solid); return true; }
   private end(o: Out, bare = false) { if (!this.drop(o)) return; this.tell('end', o); if (o.cast.leaves && !bare && o.cast.shape.kind !== 'rain') this.let(o.cast.leaves, o.power, o.by, o.p, o.yaw); }

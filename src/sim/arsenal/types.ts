@@ -59,5 +59,5 @@ export type FoeId = 'ember' | 'scourger' | 'cherub';
 
 /** For effects and sound. `turned`: sent back at whoever threw it. */
 export type CastEvent = { p: V3; id: number; element: Element } & (
-  | { t: 'let' | 'end' | 'break' | 'join' | 'turned' } | { t: 'quell'; by: Element } | { t: 'spot'; r: number });
+  | { t: 'let' | 'end' | 'break' | 'join' | 'turned' | 'taken' } | { t: 'quell'; by: Element } | { t: 'spot'; r: number });
 export type StatusEvent = { t: 'status'; target: string; kind: Status; on: boolean; p: V3 };
