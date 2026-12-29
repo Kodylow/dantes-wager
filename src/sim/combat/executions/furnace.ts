@@ -1,7 +1,7 @@
 import { make } from './types.ts';
 /** He holds it up by the throat, throws it down, nails its hand to the floor, and pours the fire of his own hand into the hood. He has turned his back before it bursts. */
 export const furnace = make({
-  dur: 4.6, kill: 4.1, gap: 1, end: [0.16, 0.27, 180], on: ['umbra'], room: 2.6, when: ['fire'],
+  dur: 4.6, kill: 4.1, gap: 1, end: [0.16, 0.27, 180], on: ['umbra'], room: 2.6,
   verdict: { says: ['furnace.1'], blow: 4 },
   beats: [
     { at: 0, kind: 'start', ticks: 0 }, { at: 0.3, kind: 'catch', ticks: 5, on: 'foe.Neck1' }, { at: 0.5, kind: 'lift', ticks: 0, slow: [0.6, 0.2], on: 'foe.Hips' }, { at: 1.38, kind: 'slam', ticks: 7, slow: [0.5, 0.1], on: 'foe.Chest' },
