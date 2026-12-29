@@ -177,14 +177,14 @@ west.seg(3, 5, 41);
 const c2 = west.seg(4, 22, 40, { d: 13 });                                                        // second strongroom
 arc(k, 51.1, c2.mid, 41, 21, 0.8, 1, { skin: 'masonry' });
 foe('vault', 'brute', polar(57, c2.mid + 5, 40), c2.mid * D - Math.PI / 2, { dormant: true });
-checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' });
+checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' }, { do: 'objective', text: 'Bring down the keeper. The last weight waits on him' });
 // The rule turned over: no hold on this wall, and the weight that has been trying to kill you is the only step up.
 {                                                                                                 // it stops a stride short, so nobody is pinned
   const a0 = c2.a1 - 14 / 57 / D, a1 = c2.a1 - 3.9 / 57 / D, p = polar(59.6, a0), path = course(59.6, a0, a1);
   goArc(k, 'run', 54, c2.mid - 1, 40);
   k.ride(k.mover(k.slab(p.x, 45.4, p.z, 4.6, 4.6, 5.4, { yaw: a1 * D, skin: 'iron', climb: true }), path, { speed: 2.2, pause: 3, off: true, id: 'step' }), path.length - 1, 0.3);
 }
-triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'step', on: true }, { do: 'hint', text: 'There is no hold on that wall. Use what they are pushing' }] });
+triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'step', on: true }, { do: 'objective', text: 'Ride the weight and climb the last wall' }, { do: 'hint', text: 'There is no hold on that wall. Use what they are pushing' }] });
 { const m = west.a + 2.5 / 57 / D; arc(k, 57, m, 48, 5.2, 13, 3.6, { climb: true, skin: 'marble' }); arc(k, 57, m, 44.4, 5, 13, 60.4, { skin: 'marble' }); goArc(k, 'climb', 57, m, 48); west.a += 5 / 57 / D; }
 
 // --- 7. Along the top, over the gate. Quiet, and the way up to the secret. -----------------------------------------
