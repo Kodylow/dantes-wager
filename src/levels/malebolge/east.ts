@@ -98,11 +98,28 @@ export function east(k: Build) {
   k.step(-22, -12.4, -142.6, 4, 4); k.slab(-20, -12, -151, 12, 9, 14); k.go('run', -16.4, -12, -148);
   k.slab(-20, -3, -147.6, 5, 0.6, 9, { skin: 'marble' }); k.tower(-20, -12, -149.2, 5, 2.6, 9);                     // smooth to those who come, a ladder to those who turn
   k.go('run', -16, -12, -153.4); k.go('run', -20, -12, -153.4); k.go('climb', -20, -3, -149);
-  k.step(-13, -3.4, -151); k.step(-10, -4.4, -157); k.step(-12, -8.6, -162.4, 3, 3);
   k.scene('malebolge-pity', -20, -12, -150, 16, 14, { chose: { scene: 'lust-francesca', option: null } });
   for (const option of ['same', 'weep', 'more']) k.scene('malebolge-pity-' + option, -20, -12, -150, 16, 14, { chose: { scene: 'lust-francesca', option } });
   k.falseStone(-20, -12.4, -160.6, 3.4, 3.4);
-  k.dx = 0; k.dike(4, dikeZ(4), -58, 58, [[19, 24]]);
+  // "Backward it behoved them to advance" (20.14). Every road here ends in the air. The way on comes up out of the mist behind you.
+  k.dx = 0; k.low = 0;
+  k.slab(17.4, -3.4, -151.6, 3.2, 3.2, 1.6, { skin: 'masonry' }); k.go('run', 17.4, -3.4, -151.6); k.slab(11, -3, -155.6, 3, 3, 29); k.go('run', 11, -3, -155.6);
+  k.slab(2.6, -3.2, -153, 7, 6, 29, { skin: 'masonry' }); k.go('run', 2.6, -3.2, -153);
+  k.sleeper(9.4, -1.8, -146.8); k.sleeper(16, -0.4, -144.6); k.sleeper(22.6, 0.4, -143.4);
+  k.rise('back1', at(2, -3.2, -153), 5, 6, {}, [{ do: 'checkpoint' }, { do: 'hint', text: 'It ends in the air. Look behind you.' }]); k.wait(2.6, -3.2, -152, 'back1-up');
+  k.go('run', 9.4, -1.8, -146.8); k.go('run', 16, -0.4, -144.6); k.go('run', 22.6, 0.4, -143.4);
+  k.slab(31, 0.6, -146, 8, 7, 1.8, { skin: 'masonry' }); k.go('run', 31, 0.6, -146);
+  k.sleeper(25, 1.6, -152); k.sleeper(18.4, 2.4, -157.4); k.sleeper(11.6, 1.4, -161);
+  k.rise('back2', at(31.4, 0.6, -146), 5.6, 6, {}, [{ do: 'checkpoint' }]); k.wait(31, 0.6, -146.6, 'back2-up');
+  k.go('run', 25, 1.6, -152); k.go('run', 18.4, 2.4, -157.4); k.go('run', 11.6, 1.4, -161);
+  // The last dead end is a stage, and what comes out of the mist behind you there is not a stone.
+  k.slab(1.4, 0.4, -161, 11, 9, 32, { skin: 'masonry', climb: true }); k.wall(-3.9, 0.4, -161, 0.5, 9, 1.1); k.wall(-0.6, 0.4, -156.8, 6, 0.5, 1.1); k.go('run', 2, 0.4, -161);
+  k.foe('seer1', 'umbra', 5.2, 0.4, -163, 'seers', { dormant: true, yaw: Math.PI / 2 }); k.foe('seer2', 'umbra', 5.2, 0.4, -159, 'seers', { dormant: true, yaw: Math.PI / 2 });
+  k.triggers.push({ id: 'seers', zone: zone(-0.4, 2, -161, 4, 4, 9), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'seers' }] }); k.go('run', -0.6, 0.4, -161); k.go('fight', 0.6, 0.4, -161);
+  k.sleeper(10.6, -2.4, -165.4); k.sleeper(17.4, -5.4, -165); k.sleeper(24, -8.6, -165.4); k.sleeper(30.4, -11.8, -165.2);
+  k.rise('back3', at(1.4, 0.4, -161), 11, 9, { cleared: 'seers', after: 'seers' }); k.wait(3, 0.4, -161.6, 'back3-up');
+  k.go('run', 10.6, -2.4, -165.4); k.go('run', 17.4, -5.4, -165); k.go('run', 24, -8.6, -165.4); k.go('run', 30.4, -11.8, -165.2);
+  k.dike(4, dikeZ(4), -58, 58, [[19, 24]]);
   k.go('run', 33, -16, -172); k.street(4, 32, -1, 'p', 'way');
 
   k.rest('cp1', 0, dikeTop(1), dikeZ(1), 'Go down from ditch to ditch, toward the well', 116);

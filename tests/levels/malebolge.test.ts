@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
 import { dikeTop, dikeZ, DITCHES, lieId, LIES, STOLEN } from '../../src/levels/malebolge/layout.ts';
 import { FONT_BROKEN, FONTS, VENEDICO } from '../../src/levels/malebolge/east.ts';
-import { CLEFT } from '../../src/levels/malebolge/west.ts';
+import { CLEFT, CLOSED } from '../../src/levels/malebolge/west.ts';
 import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
@@ -82,6 +82,13 @@ describe('malebolge', () => {
     for (const o of [[], [0, 1], [0, 2], [1, 2]]) expect(run(o, 150).ok, `only ${o.join()}`).toBe(false);
   }, 60_000);
   it('quotes the poem at the fonts', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['19']; for (const [n, i] of [[1, 53], [2, 69], [3, 80]]) expect(words(l[i - 1])).toContain(words(FONTS[n])); expect(words(l.slice(18, 20).join(' '))).toContain(words(FONT_BROKEN)); });
+  it('quotes the divided when they rise again', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(); expect(words((poem as unknown as Record<string, string[]>)['28'][40])).toContain(words(CLOSED)); });
+  it('opens the way over the diviners only behind whoever has reached the dead end', () => {
+    const s = new Sim(malebolge, 1), up = (id: string) => malebolge.triggers.find(t => t.id === id)!.actions.filter(a => a.do === 'switch').length; for (const id of ['back1', 'back2', 'back3']) expect(up(id)).toBeGreaterThanOrEqual(3);
+    expect(s.movers.filter(m => m.mover.id.startsWith('sleep')).every(m => !m.on)).toBe(true);
+    // Without the stones that rise, no dead end is within a leap of the next.
+    const ends = [[2.6, -153], [31, -146], [1.4, -161]]; for (let i = 1; i < 3; i++) expect(Math.hypot(ends[i][0] - ends[i - 1][0], ends[i][1] - ends[i - 1][1])).toBeGreaterThan(20);
+  });
   it('hides Capocchio under a false coin, with a way back up', () => {
     const w = DITCHES[9].floor; expect(LIES.some(([x, y, z]) => x === -280 && y === w + 6 && z === -417)).toBe(true);
     expect(walk(go([-280, w, -417], [-285.5, w - 5, -414.5], [-279, w - 9.5, -406.5], [-276, w - 9.5, -409.6], [-276, w - 9.5, -413], [-272.6, w - 9.5, -413.6], [-272.6, w, -411.3, 'climb'], [-283, w, -410.2], [-288.5, w, -408]))).toMatchObject({ ok: true });
