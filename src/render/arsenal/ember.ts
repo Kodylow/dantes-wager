@@ -49,6 +49,7 @@ export function kindle(body: Object3D, seed = 0): Burning {
   if (old.normalMap) { m.normalMap = old.normalMap; m.normalScale.copy(old.normalScale); }
   const strength = pow(t, float(1.6)).mul(mix(float(6), float(11), heat));
   m.emissiveNode = glow(t).mul(strength).add(glow(edge.mul(0.8)).mul(edge).mul(5)); m.emissive = new Color(0xffffff);
+  const skinOf = mesh, gone = uniform(0).onObjectUpdate(() => (skinOf.userData.look as { dissolve?: number } | undefined)?.dissolve ?? 0), ashes = mx_noise_float(q.mul(9)).mul(0.5).add(mx_noise_float(q.mul(27)).mul(0.2)).add(0.5).clamp(0.02, 0.98); m.maskNode = ashes.sub(gone.mul(1.05)).greaterThan(0);
   mesh.material = m;
   return {
     get heat() { return heat.value; }, set heat(v) { heat.value = v; }, get quench() { return wet.value; }, set quench(v) { wet.value = v; },
