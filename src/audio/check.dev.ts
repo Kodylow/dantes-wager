@@ -8,7 +8,7 @@ import type { Scene } from '../story/types.ts';
 import { Audio } from './audio.ts';
 import { Bank } from './sfx/bank.ts';
 import { FINISH, type FinishId } from '../sim/combat/moves.ts';
-import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, spring, stir, told, type Contact, type Layer, type Who } from './sfx/blows.ts';
+import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, roar, severed, spring, step, stir, told, twofold, type Contact, type Layer, type Who } from './sfx/blows.ts';
 import { answered, beset, meet, shatter, touch } from './sfx/hand.ts';
 import { Mixer } from './sfx/mixer.ts';
 import { measure, wav } from './score/check.dev.ts';
@@ -27,7 +27,7 @@ export async function play(id: string, from: number, sec: number, o: { solo?: st
   let shot = -1, t = 0; const frame = 1 / 30;
   for (let u = 0; u < sec - 0.05; u += frame) void c.suspend(u).then(() => {
     now = u; if (sim.cutscene) { const s = SCENES[sim.cutscene]; if (!s) sim.endCutscene(); else { if (shot < 0) { shot = 0; t = 0; log.push({ t: now, what: 'SCENE ' + s.id }); if (s.shots[0].line) a.line(s.shots[0].line.who, s.shots[0].line.text); } t += frame; if (t >= s.shots[shot].dur) { t = 0; shot++; if (shot >= s.shots.length) { shot = -1; sim.endCutscene(); log.push({ t: now, what: 'SCENE ENDS' }); } else { const l = s.shots[shot].line; if (l) a.line(l.who, l.text); } } } }
-    else for (let i = 0; i < 2 && !sim.cutscene; i++) { for (const e of sim.step(turner.think())) a.event(e); for (const e of sim.guardians.events) a.guardian(e); }
+    else for (let i = 0; i < 2 && !sim.cutscene; i++) { for (const e of sim.step(turner.think())) { if (e.t === 'kill') log.push({ t: now, what: `KILL ${e.move} ${(e.lost ?? []).join('+')}` }); a.event(e); } for (const e of sim.guardians.events) a.guardian(e); }
     a.listen(sim.player.yaw); a.update(sim, frame);
   }).catch(e => console.error(String(e?.stack ?? e))).then(() => c.resume());
   const b = await c.startRendering(); return { b, log };
@@ -50,6 +50,7 @@ const R = Math.random;
 export const ODD: Record<string, () => Layer[]> = {
   ...Object.fromEntries((['fire', 'water', 'ice', 'earth', 'wind'] as const).flatMap(k => (['take', 'keep', 'throw', 'land', 'burst'] as const).map(d => [`${k} ${d}`, () => touch(k, d, d === 'burst' ? 3 : 1.5, R)]))),
   'water on fire': () => meet('water', 'fire', 2, R), 'water on ice': () => meet('water', 'ice', 2, R), 'fire on ice': () => meet('fire', 'ice', 2, R), frozen: () => beset('frozen', true, R), shatter: () => shatter(R), answered: () => answered(0, R), 'whip crack': () => air('hero', 12, 0.2, R, 'cord'), leap: () => spring('umbra', true, R), stir: () => stir('umbra', R),
+  half: () => severed(['half'], R), head: () => severed(['head'], R), roar: () => roar(R), twofold: () => twofold(R), 'step 1': () => step(1, R), 'step 3': () => step(3, R),
   'scourger cry': () => cry('scourger', 'strike', 1, R), 'cherub cry': () => cry('cherub', 'strike', 1, R),
   parry: () => parried(false, R), 'parry brute': () => parried(true, R), opened: () => opened('umbra', R), 'opened brute': () => opened('brute', R), guardbreak: () => guardbreak(R), quake: () => quake(0.85, R), 'into a wall': () => crash('umbra', 'wall', 8, R), floor: () => crash('umbra', 'ground', 7, R), 'floor brute': () => crash('brute', 'ground', 9, R), ...Object.fromEntries((['hero', 'umbra', 'brute', 'hound'] as Who[]).flatMap(w => (['strike', 'pain', 'die', 'fall'] as const).map(x => [`${w} ${x}`, () => cry(w, x, 1, R)]))) };
 export async function tell(names: string[], each: number) {

@@ -73,8 +73,8 @@ export class HandSound {
     const p = e.p, { mix } = this;
     switch (e.t) {
       case 'matter': this.matter(e.m); return true;
-      case 'grasp': this.put(touch(e.element, 'take', e.size, R), { p: e.size > 1 ? undefined : p, db: e.size > 1 ? -4 : 0 }); if (e.element === 'arrow') mix.clear(8, 0.18); return true;
-      case 'cast': if (e.how === 'set') this.put(touch(e.element, 'land', e.size, R)); else if (e.how === 'burst') { mix.clear(10, 0.3); this.put(touch(e.element, 'burst', 3, R)); } else { this.when.set('cast', mix.ctx.currentTime); this.put(touch(e.element, 'throw', e.size, R)); if (e.size > 1 || e.element === 'foe') this.put(cry('hero', 'strike', e.size / 3, R), { bus: 'sfx' }); } return true;
+      case 'grasp': this.put(touch(e.element, 'take', e.size, R), { p: e.size > 1 ? undefined : p, db: e.size > 1 ? -4 : 0 }); if (e.element === 'arrow') mix.clear(8, 0.18); if (e.element === 'foe') this.choke(s, 1, 0.08); return true;
+      case 'cast': if (e.how === 'set') this.put(touch(e.element, 'land', e.size, R)); else if (e.how === 'burst') { mix.clear(10, 0.3); this.put(touch(e.element, 'burst', 3, R)); } else { this.when.set('cast', mix.ctx.currentTime); this.put(touch(e.element, 'throw', e.size, R)); if (e.size > 1 || e.element === 'foe') this.put(cry('hero', 'strike', e.size / 3, R), { bus: 'sfx' }); if (e.element === 'foe') this.put(cry('umbra', 'fall', 1, R, 0.05), { db: -5 }); } return true;
       case 'let': if (this.few('let' + e.element, 0.09)) this.put(touch(e.element, 'throw', 2, R), { p }); return true;
       case 'end': if (this.few('end' + e.element, 0.12)) this.put(touch(e.element, 'land', 0.6, R), { p, db: -6 }); return true;
       case 'break': this.put(touch(e.element, 'burst', 3, R), { p }); return true;
@@ -96,6 +96,8 @@ export class HandSound {
     }
     return false;
   }
+  /** A man held by the throat has little voice left, and uses it. */
+  private choke(s: Sim, w: number, at: number) { const o = s.enemies.find(x => x.id === s.player.hand?.foe); if (o) this.put(cry(o.spawn.kind, 'pain', w, R, at).map(l => ({ ...l, rate: (l.rate ?? 1) * 0.92, dull: 1500, slide: 0.86 }))); }
   private matter(m: MatterEvent) {
     const p = m.p, say = (kind: Stuff, deed: Deed, n: number) => this.put(touch(kind, deed, n, R), { p });
     switch (m.t) {
@@ -117,6 +119,6 @@ export class HandSound {
   update(s: Sim) {
     const H = s.player.hand, t = this.mix.ctx.currentTime; if (H !== this.had) { this.had = H; this.hot = false; this.pulse = t + 0.35; } if (!H || H.phase !== 'hold') return;
     if (H.heat > 0.72 && !this.hot) { this.hot = true; if (H.element !== 'arrow') this.put(H.element === 'foe' ? [{ n: 't_leather', db: -5, rate: 0.7 }] : [{ n: 't_steam', db: -5, rate: 1.25 }, { n: 'b_deep', db: -9 }], { bus: 'sfx' }); }
-    if (t < this.pulse || H.element === 'arrow' || H.element === 'foe') return; this.pulse = t + 0.62 - 0.32 * H.heat; this.put(touch(H.element, 'keep', H.size, R), { bus: 'sfx', db: 7 * H.heat, rate: 1 + 0.2 * H.heat });
+    if (t < this.pulse || H.element === 'arrow' || H.element === 'foe' && t < this.pulse + 0.4) return; if (H.element === 'foe') { this.pulse = t + 0.5 + R() * 0.4; this.choke(s, 0.4, 0); return; } this.pulse = t + 0.62 - 0.32 * H.heat; this.put(touch(H.element, 'keep', H.size, R), { bus: 'sfx', db: 7 * H.heat, rate: 1 + 0.2 * H.heat });
   }
 }
