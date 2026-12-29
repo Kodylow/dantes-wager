@@ -6,7 +6,7 @@ import type { Lost, V3 } from '../../sim/types.ts';
 import { angDiff, clamp, hdist } from '../../sim/math.ts';
 import { makeRig, marksOf, ready, type BodyId } from '../assets/index.ts';
 import { paceOf } from '../assets/crowd.ts';
-import { BY_FIRE } from '../arena/place.ts';
+import { BY_FIRE, UNSEEN } from '../arena/place.ts';
 import { Actor } from '../body/actor.ts';
 import { CAST } from '../body/cast.ts';
 import { FoeReader } from '../body/cue.ts';
@@ -35,7 +35,7 @@ export class Legion {
     this.scene = scene; this.sim = sim; const close = ready('fiend') ? 'fiend' : 'fiend-far', a = skinOf(close), b = skinOf('fiend-far'), F = this.F = film('fiend-far', c => WANT.test(c)), rig = makeRig('fiend-far'), w = rig.hold('Right', 'cleaver')!, find = (q: Object3D) => { let m!: Mesh; q.traverse(o => { if ((o as Mesh).isMesh) m = o as Mesh; }); return m; }, steel = find(w);
     rig.root.updateMatrixWorld(true); const inHand = (m: Mesh) => { rig.root.updateMatrixWorld(true); return new Matrix4().copy(rig.bone('RightHand').matrixWorld).invert().multiply(m.matrixWorld); }, at = inHand(steel), blade = find(rig.hold('Right', 'corpse-sword')!), held2 = { bone: 'RightHand', at: inHand(blade) }, wide = F.wide; this.down = new Float32Array(wide * LITTER * 2 * 4); this.bones = sheet(this.down, wide, LITTER * 2); for (let i = LITTER - 1; i >= 0; i--) this.free.push(i);
     const M = (o: Mesh | SkinnedMesh) => o.material as MeshStandardMaterial, held = { bone: 'RightHand', at }; this.near = new Host(a.geometry, M(a), F, F.tex, NEAR + 4, 'horde-near'); this.shade = new Host(b.geometry, M(b), F, F.tex, NEAR + 4, 'horde-shade', null, true); this.far = new Host(b.geometry, M(b), F, F.tex, 160, 'horde-far'); this.arms = new Host(steel.geometry, M(steel), F, F.tex, 160, 'horde-arms', held);
-    this.dead = new Host(b.geometry, M(b), F, this.bones, LITTER * 3, 'horde-dead'); this.deadArms = new Host(steel.geometry, M(steel), F, this.bones, LITTER, 'horde-dead-arms', held); this.swords = new Host(blade.geometry, M(blade), F, F.tex, 80, 'horde-arms-2', held2); this.deadSwords = new Host(blade.geometry, M(blade), F, this.bones, LITTER, 'horde-dead-arms-2', held2); this.gore = new Gore(scene, sim.world); this.rest = F.binds.map(b => new Vector3().setFromMatrixPosition(b)); this.shade.mesh.layers.enable(BY_FIRE); this.box.name = 'horde'; for (const h of this.hosts()) this.box.add(h.mesh); scene.add(this.box); this.coming = this.tumble().catch(e => { console.error('the dead will not tumble', e); });
+    this.dead = new Host(b.geometry, M(b), F, this.bones, LITTER * 3, 'horde-dead'); this.deadArms = new Host(steel.geometry, M(steel), F, this.bones, LITTER, 'horde-dead-arms', held); this.swords = new Host(blade.geometry, M(blade), F, F.tex, 80, 'horde-arms-2', held2); this.deadSwords = new Host(blade.geometry, M(blade), F, this.bones, LITTER, 'horde-dead-arms-2', held2); this.gore = new Gore(scene, sim.world); this.rest = F.binds.map(b => new Vector3().setFromMatrixPosition(b)); this.shade.mesh.layers.set(UNSEEN); this.shade.mesh.layers.enable(BY_FIRE); this.box.name = 'horde'; for (const h of this.hosts()) this.box.add(h.mesh); scene.add(this.box); this.coming = this.tumble().catch(e => { console.error('the dead will not tumble', e); });
   }
   private hosts() { return [this.near, this.shade, this.far, this.arms, this.swords, this.dead, this.deadArms, this.deadSwords]; }
   /** Two in five carry a sword from some old field, and one in ten nothing but its claws. */

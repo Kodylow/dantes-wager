@@ -6,7 +6,8 @@ import type { V3 } from '../../sim/types.ts';
 import type { World } from '../../sim/world.ts';
 import { ramp } from '../fx/env.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { attribute, cameraPosition, cross, float, mix, mx_noise_float, normalize, positionGeometry, select, step, transformNormalToView, uniform, uv, varying, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
+import { grain } from './grain.ts';
+type N = any; const lump = (p: N): N => (grain(p) as N).mul(2).sub(1); const { attribute, cameraPosition, cross, float, mix, normalize, positionGeometry, select, step, transformNormalToView, uniform, uv, varying, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 const DROPS = 1400, MARKS = 260, G = 14;
 /** pool: grows under what lies there. splat: thrown against a surface, long in the way it came. smear: something was dragged. */
@@ -34,9 +35,9 @@ export class Gore {
     const m = new MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), f = attribute('gForm', 'vec4'), age = (this.now as N).sub(at.w), old = varying(age), form = varying(f), n = go.xyz, q = positionGeometry;
     const flat = step(0.7, n.y), a = select(flat.greaterThan(0.5), vec3(go.w.cos(), 0, go.w.sin()), normalize(cross(vec3(0, 1, 0), n).add(vec3(0.0001)))), b = cross(n, a), here = step(0, age), grow = select(f.w.lessThan(0.5), float(1).sub(age.max(0).mul(-0.55).exp()).mul(0.8).add(0.2), float(1));
     m.positionNode = at.xyz.add(n.mul(f.z.mul(0.006).add(0.006))).add(a.mul(q.x.mul(f.x).mul(grow)).add(b.mul(q.y.mul(f.y).mul(grow))).mul(here));
-    const w = uv().sub(0.5).mul(2), size = vec2(form.x, form.y), s = w.mul(size), seed = form.z.mul(37), slow = mx_noise_float(vec3(s.mul(1.9), seed)), fine = mx_noise_float(vec3(s.mul(vec2(6, 9)), seed.add(5))), r = w.length();
+    const w = uv().sub(0.5).mul(2), size = vec2(form.x, form.y), s = w.mul(size), seed = form.z.mul(37), slow = lump(vec3(s.mul(1.9), seed)), fine = lump(vec3(s.mul(vec2(6, 9)), seed.add(5))), r = w.length();
     // A pool is one body with a soft shore. A splat has a heart near where it struck and flecks flung on ahead. A smear is streaks along the way.
-    const pool = float(0.72).add(slow.mul(0.42)).add(fine.mul(0.05)).sub(r), k = w.x.add(0.45), heart = float(0.5).add(slow.mul(0.4)).add(fine.mul(0.16)).sub(vec2(k.mul(1.15), w.y.mul(1.7)).length()), fleck = mx_noise_float(vec3(s.x.mul(5), s.y.mul(13), seed.add(9))).sub(r.mul(0.42)).sub(0.12).mul(step(-0.6, w.x)).mul(0.7), drag = mx_noise_float(vec3(s.x.mul(0.8), s.y.mul(16), seed.add(2))).mul(0.55).add(0.3).sub(w.y.abs().mul(0.75)).sub(w.x.abs().pow(3).mul(0.6));
+    const pool = float(0.72).add(slow.mul(0.42)).add(fine.mul(0.05)).sub(r), k = w.x.add(0.45), heart = float(0.5).add(slow.mul(0.4)).add(fine.mul(0.16)).sub(vec2(k.mul(1.15), w.y.mul(1.7)).length()), fleck = lump(vec3(s.x.mul(5), s.y.mul(13), seed.add(9))).sub(r.mul(0.42)).sub(0.12).mul(step(-0.6, w.x)).mul(0.7), drag = lump(vec3(s.x.mul(0.8), s.y.mul(16), seed.add(2))).mul(0.55).add(0.3).sub(w.y.abs().mul(0.75)).sub(w.x.abs().pow(3).mul(0.6));
     const deep = select(form.w.lessThan(0.5), pool, select(form.w.lessThan(1.5), heart.max(fleck), drag)).toVar(), dry = old.div(26).clamp(0, 1), thick = ramp(0, 0.35, deep);
     m.opacityNode = ramp(0, 0.05, deep).mul(mix(0.72, 0.96, thick)).mul(select(form.w.greaterThan(1.5), 0.75, 1)); m.colorNode = mix(mix(vec3(0.17, 0.008, 0.006), vec3(0.06, 0.003, 0.003), thick), vec3(0.03, 0.004, 0.004), dry.mul(0.8)); m.roughnessNode = mix(float(0.12), float(0.5), dry).add(float(1).sub(thick).mul(0.2)); m.metalness = 0;
     m.normalNode = transformNormalToView(normalize(varying(n).add(vec3(slow, 0, fine).mul(0.05)))); return m;

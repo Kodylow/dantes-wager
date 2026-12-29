@@ -17,11 +17,11 @@ export const HORDE = {
   /** From what speed a flying body breaks what it flies into. One of the many does not live through it. */ crash: 4,
 } as const;
 /** What one of them has in it. */
-interface Mind { heart: number; fear: number; rout: number; pace: number; hand: number; look: number; leapt: boolean; /** What it runs from, if not from him. */ from?: V3 | null }
+interface Mind { heart: number; fear: number; rout: number; pace: number; hand: number; look: number; leapt: boolean; /** Seconds it has been out of the place. */ out: number; /** What it runs from, if not from him. */ from?: V3 | null }
 /** A place they come from: over a wall, up out of a pit. `from`: where one is first seen; `to`: where it lands. `wide`: metres to each side, along `along`. */
 export interface Mouth { from: V3; to: V3; wide: number; along: { x: number; z: number } }
 /** A level fought by a horde. They wake as others die: `start` at first, one more for every `grow` killed, never more than `most`. `beats`: groups that come once so many are dead. */
-export interface HordeSpec { group: string; start: number; most: number; grow: number; mouths: Mouth[]; beats?: { at: number; group: string }[]; /** What stands there to be broken. */ things?: Prop[] }
+export interface HordeSpec { group: string; start: number; most: number; grow: number; mouths: Mouth[]; beats?: { at: number; group: string }[]; /** Half the width and depth of the place, about the origin. Whoever ends up outside comes in again. */ within?: { x: number; z: number }; /** What stands there to be broken. */ things?: Prop[] }
 export type PropKind = 'rack' | 'barrel' | 'cart' | 'cage' | 'urn' | 'slab' | 'stake' | 'barricade';
 /** Something that stands until a body goes through it. Nobody is stopped by it, but the many go round it while it stands. `y` is the ground, but for a cage: there it is the hook its chain hangs from. */
 export interface Prop { kind: PropKind; x: number; y: number; z: number; yaw: number; size?: number }
@@ -35,7 +35,7 @@ export class Horde {
   /** How many of the many are awake, and how many are running from him. */ awake = 0; routed = 0; /** How many are within five metres of him. */ close = 0; dead = 0;
   constructor(s: Sim) { this.s = s; this.things = (s.level.horde?.things ?? []).map(o => ({ o, whole: true })); }
   reset() { this.minds.clear(); this.wait = 2.5; this.rest = 1; this.pour = 0; this.wave.t = 0; this.called.clear(); this.met = false; }
-  mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false }); } return m; }
+  mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false, out: 0 }); } return m; }
   /** Running for its life: it takes no turn. */
   flees(e: Enemy) { return e.common && (this.minds.get(e.id)?.rout ?? 0) > 0; }
   /** It has seen something it will not forget, and has not got over it yet. */
@@ -51,7 +51,7 @@ export class Horde {
   tick() {
     const s = this.s, P = s.player, H = HORDE, spec = s.level.horde; for (const c of this.cells.values()) c.length = 0; this.awake = this.routed = this.close = 0;
     for (const e of s.enemies) { if (!LIVE(e) || e.state === 'held') continue; const k = this.key(e.p.x, e.p.z), c = this.cells.get(k); if (c) c.push(e); else this.cells.set(k, [e]); if (e.common) { this.awake++; if (hdist(e.p, P.p) < 5) this.close++; if (this.flees(e)) this.routed++; } }
-    if (this.things.length) this.trample(); if (spec) this.fill(spec); if (!this.awake || P.state === 'dead') return;
+    if (this.things.length) this.trample(); if (spec) { this.fill(spec); if (spec.within) this.strays(spec.within, spec); } if (!this.awake || P.state === 'dead') return;
     if (this.wave.t > 0) this.wave.t -= DT; else if ((this.wait -= DT) <= 0 && this.awake > 5) { // Whichever side is thickest comes on.
       let best = 0, n = -1; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.75; let c = s.rand() * 3; for (const e of s.enemies) if (e.common && LIVE(e) && hdist(e.p, P.p) < 10 && Math.abs(angDiff(this.at(e), a)) < H.wide) c++; if (c > n) { n = c; best = a; } }
       this.wave = { a: best, t: H.lasts }; this.wait = H.every[0] + s.rand() * H.every[1]; s.emit({ t: 'surge', p: { x: P.p.x + fwd(s.gaze + best).x * 4, y: P.p.y, z: P.p.z + fwd(s.gaze + best).z * 4 }, n: Math.round(n) });
@@ -70,8 +70,16 @@ export class Horde {
       this.met = true; let n = 0; for (const e of s.enemies) if (e.spawn.group === o.group && e.state === 'dormant' && n < o.start) { n++; e.state = 'chase'; e.t = 0; e.seen = 1; } return;
     }
     for (let i = 0; i < 3; i++) { this.mouth = (this.mouth + 1 + Math.floor(s.rand() * 2)) % o.mouths.length; const q = o.mouths[this.mouth]!.to; /* Most come where he can see them come. */ if (Math.abs(angDiff(yawOf(q.x - s.player.p.x, q.z - s.player.p.z), s.gaze)) < 0.9 || s.rand() < 0.35) break; }
-    const m = o.mouths[this.mouth]!, w = (s.rand() * 2 - 1) * m.wide, e = left, from = { x: m.from.x + m.along.x * w, y: m.from.y, z: m.from.z + m.along.z * w }, k = w + (s.rand() - 0.5) * 2, to = { x: m.to.x + m.along.x * k, y: m.to.y, z: m.to.z + m.along.z * k };
-    e.p = { ...from }; e.yaw = yawOf(to.x - from.x, to.z - from.z); e.seen = 1; this.leap(e, to, 0.7 + Math.max(0, from.y - to.y) * 0.05, 0.62 + Math.abs(from.y - to.y) * 0.055); this.pour = here < o.most * 0.7 ? 0.02 + s.rand() * 0.06 : 0.08 + s.rand() * 0.12;
+    this.enter(left, o); this.pour = here < o.most * 0.7 ? 0.02 + s.rand() * 0.06 : 0.08 + s.rand() * 0.12;
+  }
+  /** Over the wall at the mouth whose turn it is. */
+  private enter(e: Enemy, o: HordeSpec) {
+    const s = this.s, m = o.mouths[this.mouth]!, w = (s.rand() * 2 - 1) * m.wide, from = { x: m.from.x + m.along.x * w, y: m.from.y, z: m.from.z + m.along.z * w }, k = w + (s.rand() - 0.5) * 2, to = { x: m.to.x + m.along.x * k, y: m.to.y, z: m.to.z + m.along.z * k };
+    e.p = { ...from }; e.yaw = yawOf(to.x - from.x, to.z - from.z); e.seen = 1; this.leap(e, to, 0.7 + Math.max(0, from.y - to.y) * 0.05, 0.62 + Math.abs(from.y - to.y) * 0.055); 
+  }
+  /** Thrown or carried out over the wall, it would be out of his reach for good. */
+  private strays(W: { x: number; z: number }, o: HordeSpec) {
+    for (const e of this.s.enemies) { if (!e.common || !LIVE(e) || e.state === 'vault' || e.state === 'held') continue; const M = this.mind(e); if (Math.abs(e.p.x) < W.x && Math.abs(e.p.z) < W.z) { M.out = 0; continue; } if ((M.out += DT) > 2) { M.out = 0; e.act = null; this.enter(e, o); } }
   }
   private leap(e: Enemy, to: V3, arc: number, secs: number) { e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to, arc, secs }; e.push.x = e.push.z = 0; this.s.emit({ t: 'pounce', p: { ...e.p }, by: e.id, to: { ...to }, secs }); }
   /** One tick of a leap through the air. True once it has landed. */

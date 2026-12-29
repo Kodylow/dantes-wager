@@ -1,8 +1,9 @@
 /** Many fighting bodies in one draw call. Each has two moments of recorded motion laid over one another, may have lost limbs, and may be on fire, frozen or wet with blood. */
 import { DataTexture, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, Float32BufferAttribute, type BufferGeometry, type MeshStandardMaterial } from 'three/webgpu';
-import { Fn, If, attribute, cos, dot, float, floor, fract, instanceIndex, int, interleavedGradientNoise, screenCoordinate, ivec2, mix, mx_noise_float, normalGeometry, normalLocal, normalView, normalWorld, positionGeometry, positionViewDirection, select, sin, smoothstep, texture, textureLoad, time, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, If, attribute, cos, dot, float, floor, fract, instanceIndex, int, interleavedGradientNoise, screenCoordinate, ivec2, mix, normalGeometry, normalLocal, normalView, normalWorld, positionGeometry, positionViewDirection, select, sin, smoothstep, texture, textureLoad, time, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
 import type { Lost } from '../../sim/types.ts';
 import { sheet, type Film } from './film.ts';
+import { grain } from './grain.ts';
 
 /** The parts a body can come apart into. 0 is the hips and whatever is left. */
 export const PARTS = ['hips', 'head', 'armL', 'armR', 'legL', 'legR', 'chest'] as const;
@@ -42,12 +43,12 @@ export class Host {
       normalLocal.assign(turn(vec3(dot(r0, q), dot(r1, q), dot(r2, q))).normalize()); return turn(vec3(dot(r0, p), dot(r1, p), dot(r2, p))).mul(s0.w).add(s0.xyz);
     })();
     // --- the surface: hide, blood, cinders, ice ---
-    const base = src.map ? texture(src.map, uv()).rgb : vec3(0.3), n1 = mx_noise_float(rest.mul(11).add(seed.mul(17))).mul(0.5).add(0.5), n2 = mx_noise_float(rest.mul(34).add(seed.mul(5))).mul(0.5).add(0.5), cut = smoothstep(0.02, 0.25, gore), wet = smoothstep(float(1.02).sub(look), float(1.12).sub(look), n1.mul(0.75).add(n2.mul(0.35))).max(cut), char = state.y, frost = state.z, rim = float(1).sub(normalView.dot(positionViewDirection).abs());
+    const base = src.map ? texture(src.map, uv()).rgb : vec3(0.3), n1 = grain(rest.mul(11).add(seed.mul(17))), n2 = grain(rest.mul(34).add(seed.mul(5))), cut = smoothstep(0.02, 0.25, gore), wet = smoothstep(float(1.02).sub(look), float(1.12).sub(look), n1.mul(0.75).add(n2.mul(0.35))).max(cut), char = state.y, frost = state.z, rim = float(1).sub(normalView.dot(positionViewDirection).abs());
     const kind = fract(seed.mul(7.3)), tint = mix(mix(vec3(1.05, 0.9, 0.82), vec3(0.55, 0.54, 0.62), smoothstep(0.2, 0.45, kind)), mix(vec3(1.5, 1.32, 1.16), vec3(1.15, 0.5, 0.36), smoothstep(0.78, 0.9, kind)), smoothstep(0.55, 0.7, kind)).mul(mix(float(0.7), float(1.2), fract(seed.mul(3.1)))), /* Ash and bone: his cloak is the one red thing in the crowd, and the blood he spills. */ ash = base.dot(vec3(0.3, 0.55, 0.15)), hide = mix(base, vec3(ash), 0.72).mul(mix(tint, vec3(tint.dot(vec3(0.34, 0.33, 0.33))), 0.6)).mul(vec3(0.86, 0.95, 1.02)), blood = mix(vec3(0.055, 0.002, 0.002), vec3(0.15, 0.008, 0.006), n2);
     m.colorNode = mix(mix(mix(hide, blood, wet.mul(0.92)), vec3(0.018, 0.014, 0.012), char.mul(0.9)), mix(vec3(0.36, 0.55, 0.7), vec3(0.85, 0.94, 1), n2), frost.mul(0.8));
     const rough = src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness); m.roughnessNode = mix(mix(rough, float(0.34), wet.mul(0.75)), float(0.16), frost.mul(0.7));
     // The red eye in the sculpture gives light.
-    const eye = smoothstep(0.25, 0.5, base.r.sub(base.g.max(base.b).mul(2.2))), ember = smoothstep(0.55, 0.8, mx_noise_float(rest.mul(18).add(vec3(0, time.mul(0.4), 0))).mul(0.5).add(0.5));
+    const eye = smoothstep(0.25, 0.5, base.r.sub(base.g.max(base.b).mul(2.2))), ember = smoothstep(0.55, 0.8, grain(rest.mul(18).add(vec3(0, time.mul(0.4), 0))));
     m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w.max(0)))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.16)))/* The night sky on whatever is turned up and away: soft, or they are drawn in white lines. */.add(vec3(0.034, 0.043, 0.066).mul(rim.mul(rim)).mul(normalWorld.y.mul(0.65).add(0.35).max(0)));
     // Whoever stands between the eye and Dante is seen through.
     if (!shade) m.maskNode = interleavedGradientNoise(screenCoordinate.xy).greaterThan(state.w.negate().max(0));
