@@ -30,12 +30,14 @@ const weather = (kind: 'rain' | 'hail' | 'snow', n: number, r: () => number) => 
   g.setAttribute('position', new BufferAttribute(new Float32Array(n * 12), 3)); g.setAttribute('seed', new BufferAttribute(seed, 3)); g.setAttribute('side', new BufferAttribute(side, 2)); g.setIndex(idx); const o = new Mesh(g, M.drops(kind)); o.frustumCulled = false; o.renderOrder = 9; return o;
 };
 
+/** The granary's walls are seen from inside, all at once: larger stones keep that view within budget. */
+const barn = (z: number) => z < -252 && z > -279;
 function world(): Group {
   const g = new Group(), y = new Yard(), r = rng(6), N = G.nave, solids = level.solids, F0 = N.z + 30;
   for (const s of solids) {
     const look = s.id.split(':')[0], z = s.c.z, top = s.c.y + s.h.y, big = s.h.x > 12 || s.h.z > 12 || s.h.y > 9;
     if (look === 'rock') crag(y.in(M.rock, z), s);
-    else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { course: 0.75, long: 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : { course: 0.42, long: 0.95 });
+    else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { course: barn(z) ? 1.15 : 0.75, long: barn(z) ? 2.5 : 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : barn(z) ? { course: 0.7, long: 1.5 } : { course: 0.42, long: 0.95 });
     else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { course: 0.8, long: 1.8 } : { course: 0.6, long: 1.1 });
     else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.36, long: 0.62, holds: true, ruin: 0.04 }); }
     else if (look === 'table') { table(y.in(M.marble, z), y.in(M.cloth, z), s, r); leavings(s, r, y.in(M.iron, z), y.in(M.bone, z)); }
@@ -50,7 +52,7 @@ function world(): Group {
   // The larder: hooks from beams nobody can reach.
   for (const z of [-150, -160, -172, -184, -194]) { const b = y.in(M.wood, z); b.box([-5, 21, z], 15, 0.35, 0.4, 0, 0.8); for (let i = 0; i < 6; i++) hook(y.in(M.iron, z), -17 + i * 4.8 + r() * 2, 20.7, z, 3 + r() * 5.5, r); }
   // Tallow lamps in iron cages, each hung where a climb begins.
-  for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [8.8, 11, G.granary.z + 2.4], [-0.4, 2.4, N.z - 26.9]] as const) {
+  for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [-4.3, 10.9, -254.7], [-0.4, 2.4, N.z - 26.9]] as const) {
     const i = y.in(M.iron, z); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; i.tube([[x + Math.cos(a) * 0.2, h - 0.3, z + Math.sin(a) * 0.2], [x + Math.cos(a) * 0.24, h, z + Math.sin(a) * 0.24], [x, h + 0.42, z]], () => 0.018, 4); } i.lathe([x, h - 0.34, z], [0, 1, 0], [[0, 0], [0.24, 0], [0.24, 0.05], [0, 0.05]], 10); i.tube([[x, h + 0.4, z], [x, h + 1.5, z]], () => 0.02, 4); i.box([x, h + 1.52, z], 0.5, 0.04, 0.04);
     const f = new Mesh(new SphereGeometry(0.1, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(x, h - 0.08, z); g.add(f); const l = new PointLight(0xffa54f, 8, 13, 1.9); l.position.copy(f.position); g.add(l);
   }

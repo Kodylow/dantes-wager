@@ -4,7 +4,7 @@ import { SCENES } from '../../story/index.ts';
 import { SUMMIT } from '../../levels/lust/plan.ts';
 import { minos, tail } from './lust/minos.ts';
 import { book, funnel, halo, hall, seen as cut, spires, words } from './lust/place.ts';
-import { bodies, flow, gust, gusts, idle, queue, rain, river } from './lust/shades.ts';
+import { bodies, flow, flung, gust, gusts, idle, queue, rain, river } from './lust/shades.ts';
 import { gaze, restless } from './lust/watch.ts';
 import { winds } from './lust/wind.ts';
 import { stair, stone } from './lust/stone.ts';
@@ -28,7 +28,7 @@ const storm: Tick = (time, dt, sim, scene) => {
 };
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
 const props: PropSet = {
-  'lust-stone': r => { seen.length = 0; return stone(r); }, 'lust-hall': r => { const h = hall(r); within(h.getObjectByName('inner')!, 99, -204); return h; }, 'lust-spires': spires, 'lust-stair': stair, 'lust-gaze': () => within(gaze(), 99, -204), 'lust-restless': () => within(restless(), 99, -204), 'lust-tail': () => within(tail(), 99, -204), 'lust-minos': () => within(minos(), 99, -204), 'lust-queue': r => within(queue(r), 99, -181), 'lust-gusts': r => within(gusts(r), -176, -999), 'lust-winds': r => within(winds(r), -204, -999), 'lust-book': () => { const g = book(); g.add(words()); return g; }, 'lust-halo': () => { const g = halo(); light = g.children[0] as PointLight; return g; },
+  'lust-stone': r => { seen.length = 0; return stone(r); }, 'lust-hall': r => { const h = hall(r); within(h.getObjectByName('inner')!, 99, -204); return h; }, 'lust-spires': spires, 'lust-stair': stair, 'lust-gaze': () => within(gaze(), 99, -204), 'lust-restless': () => within(restless(), 99, -204), 'lust-tail': () => within(tail(), 99, -204), 'lust-minos': () => within(minos(), 99, -204), 'lust-queue': r => within(queue(r), 99, -181), 'lust-gusts': r => within(gusts(r), -176, -999), 'lust-flung': () => within(flung(), 99, -204), 'lust-winds': r => within(winds(r), -204, -999), 'lust-book': () => { const g = book(); g.add(words()); return g; }, 'lust-halo': () => { const g = halo(); light = g.children[0] as PointLight; return g; },
   'lust-funnel': () => { const g = new Group(); g.add(funnel()); g.userData.tick = storm; return g; }, 'lust-rain': r => within(rain(r), -280, -999), 'lust-river': r => within(river(r), -176, -999),
 };
 export default props;

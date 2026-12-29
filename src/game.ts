@@ -1,7 +1,7 @@
 import { Vector3, WebGPURenderer } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { DT } from './sim/math.ts';
-import { LEVELS } from './levels/index.ts';
+import { LEVELS, ORDER } from './levels/index.ts';
 import { SCENES } from './story/index.ts';
 import { loadPoem } from './story/verse.ts';
 import type { Scene as Story } from './story/types.ts';
@@ -40,16 +40,15 @@ export class Game {
   private opening = false;
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-<<<<<<< HEAD
-    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.stage.renderer = this.r; this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
-=======
-    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
-    this.stage.renderer = this.r;
->>>>>>> origin/claude/project-thread-8aej93
+    this.id = l.id; this.sim = new Sim(l, seed, recall());
+    this.stage = new Stage(l); this.stage.renderer = this.r;
+    this.fx = new Fx(this.stage.scene, this.sim, this.r);
+    this.post = new Post(this.r, this.stage.scene, this.rail.cam);
+    this.audio.level(l.id);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.was.clear(); this.yaw = l.yaw; this.bot = null; this.acc = 0;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
-    this.rail.snap(this.sim.player.p, l.yaw); this.prev.copy(this.sim.player.p as Vector3); try { if (l.id !== 'gym') localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
+    this.rail.snap(this.sim.player.p, l.yaw); this.prev.copy(this.sim.player.p as Vector3); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
   /** Where every body stood a tick ago, so screens faster than the sim see them glide and not step. */
   private was = new Map<string, { x: number; y: number; z: number; yaw: number }>();

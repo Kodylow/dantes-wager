@@ -17,6 +17,11 @@ export const G = {
   /** The larder's upper floor, where the carver waits. */
   larder: v(-4, 8, -173),
   granary: v(0, 0, -266),
+  /** Inside it: the round the millstone goes, the silo with its four levels of grain, and the three gates that let the grain in. */
+  mill: { x: -9, z: -266.5, r: 4.6 },
+  silo: { x: 8.2, z: -263.9, levels: [8, 13, 18, 24.6], gates: [v(7.2, 13, -273.4), v(17.4, 18, -261.5), v(-1.8, 24.6, -259.7)] },
+  /** The top of it, over the nave. */
+  crown: v(0, 25, -271),
   /** Cerberus's basilica: centre of the floor. */
   nave: v(0, -6, -309),
   /** Where Cerberus lies asleep, along the nave from its centre. */

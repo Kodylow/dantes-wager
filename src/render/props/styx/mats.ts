@@ -1,9 +1,10 @@
 import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
 import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fractal_noise_float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { overlay } from '../../skins/scans.ts';
 
 /** Shared dials turned by the story. */
 export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
-const SEA = 150;
+const SEA = 150, WEST = 90;
 
 /** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
 function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1, bump = 1) {
@@ -15,7 +16,7 @@ function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1
   m.normalNode = normalView.add(mx_noise_vec3(p.mul(scale * 1.7)).mul(0.3 * bump)).add(mx_noise_vec3(p.mul(scale * 5.3)).mul(0.26 * bump)).normalize();
   return m;
 }
-export const stoneMat = matter(0.94, 0.62, 1.9), woodMat = matter(0.88, 0.6, 2.4), ironMat = matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
+export const stoneMat = overlay(matter(0.94, 0.62, 1.9), 'masonry'), woodMat = overlay(matter(0.88, 0.6, 2.4), 'wood'), ironMat = overlay(matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), 'iron'), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
 
 /** Iron with the fire eternal behind it (8.73–75). Close to, it shows only through the joints of the plates; far off the
  *  joints are finer than a pixel, so the light passes to the plates themselves and the walls glow "vermilion". */
@@ -30,7 +31,7 @@ export const cityMat = matter(0.62, 0.35, 1.2, 0.35, 1, 0.4); cityMat.fog = fals
   cityMat.emissiveNode = mix(color(0x140304), color(0xd8380f), heat.pow(1.5)).mul(vertexColor().rgb.x.mul(9).add(0.2)).mul(mix(float(0.12), float(0.85), far));
 }
 
-const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 3.2], [14, 37.5, -208, 0xff9a4a, 3.2], [-84, 20, -322 - SEA, 0xff3a12, 5], [-45, 14, -268 - SEA, 0xff3a12, 2.2], [40, 30, -320 - SEA, 0xff3a12, 3], [-150, 34, -320 - SEA, 0xff3a12, 3], [-20, 34, -320 - SEA, 0xff3a12, 2.4]];
+const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 3.2], [14, 37.5, -208, 0xff9a4a, 3.2], [-84 - WEST, 20, -322 - SEA, 0xff3a12, 5], [-45, 14, -268 - SEA, 0xff3a12, 2.2], [40, 30, -320 - SEA, 0xff3a12, 3], [-110, 34, -320 - SEA, 0xff3a12, 3], [-20, 34, -320 - SEA, 0xff3a12, 2.4]];
 /** Black water. The long broken reflections are what sells the distance. */
 export const waterMat = new MeshBasicNodeMaterial({ side: DoubleSide });
 {
@@ -53,7 +54,7 @@ export const waterMat = new MeshBasicNodeMaterial({ side: DoubleSide });
 export const mistMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
 {
   const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.045).add(time.mul(0.02)), p.y, p.z.mul(0.06).add(time.mul(0.03))), 4, 2.1, 0.55, 1), near = p.sub(cameraPosition).length(), clear = smoothstep(2, 16, p.xz.sub(dial.lamp.xz).length());
-  mistMat.colorNode = mix(color(0x2c2935), color(0x5a3b34), smoothstep(-250, -430, p.z)); mistMat.opacityNode = smoothstep(-0.05, 0.55, n).mul(0.34).mul(smoothstep(3, 14, near)).mul(mix(float(1), clear, dial.lampOn)).mul(smoothstep(390, 260, p.sub(vec3(0, 0, -190)).length()));
+  mistMat.colorNode = mix(color(0x2c2935), color(0x5a3b34), smoothstep(-250, -430, p.z)); mistMat.opacityNode = smoothstep(-0.05, 0.55, n).mul(0.34).mul(smoothstep(3, 14, near)).mul(mix(float(1), clear, dial.lampOn)).mul(smoothstep(390, 260, p.sub(vec3(-25, 0, -190)).length()));
 }
 /** Water torn by the hull. It lies where it was torn, and the hull runs on through it. */
 export const wakeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });

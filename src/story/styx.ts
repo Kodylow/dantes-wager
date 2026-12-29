@@ -1,6 +1,6 @@
 import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
 import type { V3 } from '../sim/types.ts';
-import { MID, SEA } from '../levels/styx.ts';
+import { MID, SEA, WEST as SHIFT } from '../levels/styx.ts';
 
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const say = (who: string, canto: number, a: number, b: number, text: string): Line => ({ who, text, ref: [canto, a, b] });
@@ -8,7 +8,7 @@ const on = (who: string, x: number, y: number, z: number, yaw: number, pose: Pos
 /** Yaw that faces along (dx, dz). */
 const face = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 /** The same shots further down the lake, for scenes that happen where the boat stops and on the far shore. */
-const down = (m: number, shots: Shot[]): Shot[] => { const q = (p: V3) => v(p.x, p.y, p.z - m); return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo), cast: s.cast?.map(c => ({ ...c, p: q(c.p), to: c.to && q(c.to) })) })); };
+const down = (m: number, shots: Shot[], w = 0): Shot[] => { const q = (p: V3) => v(p.x - w, p.y, p.z - m); return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo), cast: s.cast?.map(c => ({ ...c, p: q(c.p), to: c.to && q(c.to) })) })); };
 const WEST = face(-1, 0), SOUTH = face(0, 1), NORTH = 0;
 
 /** Things that move inside a shot but are not people (the boat, the gate, the crowd on the wall, the one who walks on
@@ -94,8 +94,8 @@ const scenes: Scene[] = [
   { id: 'styx.argenti', canto: '8.31–59', teach: { point: 'Virgil has checked Dante for pity, and here he embraces him for anger. There is an anger that sees evil and calls it so.', source: `Inferno 8.31–60. That anger is a good and wrath its excess: ${WRATH}` }, shots: down(MID, argenti) },
   { id: 'styx.hymn', canto: '7.125–129', teach: { point: 'Whoever swallows grief for a lifetime ends with no words left for it.', source: 'Inferno 7.121–126' }, shots: hymn },
   { id: 'styx.kings', canto: '8.49–51', teach: { point: 'Rank does not come down here. Only what a man was.', source: 'Inferno 8.46–51' }, shots: kings },
-  { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: down(SEA, refused) },
-  { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies) },
-  { id: 'styx.messenger', canto: '9.58–105', teach: { point: 'Nobody fights for the gate. Grace comes from outside, on foot, thinking of something else, and there is no resistance.', source: `Inferno 9.64–106; ${HERESY}` }, shots: down(SEA, messenger) },
+  { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: down(SEA, refused, SHIFT) },
+  { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies, SHIFT) },
+  { id: 'styx.messenger', canto: '9.58–105', teach: { point: 'Nobody fights for the gate. Grace comes from outside, on foot, thinking of something else, and there is no resistance.', source: `Inferno 9.64–106; ${HERESY}` }, shots: down(SEA, messenger, SHIFT) },
 ];
 export default scenes;

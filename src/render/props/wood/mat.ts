@@ -1,3 +1,4 @@
+import { overlay } from '../../skins/scans.ts';
 import { BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import { abs, attribute, cameraPosition, color, cross, dFdx, dFdy, dot, exp, float, fract, max, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3 } from 'three/tsl';
 
@@ -15,9 +16,9 @@ const make = (h: F, k: number, stain: F, rough: number, flat = false) => { const
 
 const pw = positionWorld as unknown as Node<'vec3'>;
 const barkN = mx_noise_float(pw.mul(vec3(5.5, 0.9, 5.5))) as unknown as F, stoneN = mx_fractal_noise_float(pw.mul(vec3(1.3, 2.4, 1.3)), 4) as unknown as F, earthN = mx_fractal_noise_float(pw.mul(3.1), 4) as unknown as F;
-export const bark = make(barkN.mul(0.06), 1, barkN.mul(0.5).add(0.95), 0.95);
-export const stone = make(stoneN.mul(0.07), 1, stoneN.mul(0.3).add(1), 0.9);
-export const earth = make(earthN.mul(0.05), 1, earthN.mul(0.45).add(0.95), 1);
+export const bark = overlay(make(barkN.mul(0.06), 1, barkN.mul(0.5).add(0.95), 0.95), 'bark');
+export const stone = overlay(make(stoneN.mul(0.07), 1, stoneN.mul(0.3).add(1), 0.9), 'rock');
+export const earth = overlay(make(earthN.mul(0.05), 1, earthN.mul(0.45).add(0.95), 1), 'earth');
 export const leaf = (() => { const m = new MeshStandardNodeMaterial({ roughness: 0.9, side: DoubleSide }); m.colorNode = vc; return m; })();
 /** Crowns of the great trees: broad rags eaten into leaves, so that no edge is ever straight. */
 export const foliage = (() => { const m = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide }), n = mx_noise_float(pw.mul(5.2)) as unknown as F, f = mx_noise_float(pw.mul(13)) as unknown as F; m.colorNode = vc.mul(f.mul(0.6).add(1)); m.opacityNode = step(0.02, n.add(f.mul(0.55))); m.alphaTest = 0.5; return m; })();
