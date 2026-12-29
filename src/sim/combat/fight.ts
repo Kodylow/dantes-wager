@@ -79,7 +79,7 @@ export class Fight {
       o.lost = this.sever(h.way, side, strong); o.blow = { x: f.x, z: f.z, force: Math.max(1.4, h.push * 1.3) * (o.lost.length ? 1 : 1.7) /* whole, but thrown: every kill is plainly one thing or the other */, way: h.way }; P.still = Math.max(P.still, Math.min(9, h.stop + 2)); o.still = h.stop; if (P.act) P.act.free = Math.min(P.act.free, Math.max(P.act.t, h.to) + T.flow.free);
       this.slay(o, move, dmg, react, f, Math.max(1.4, h.push * 1.3)); return T.ire.clean;
     }
-    P.still = Math.max(P.still, h.stop); o.still = h.stop + 2; s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: strong, move, n: P.act!.n, dmg, react, side, way: h.way, stop: h.stop });
+    P.still = Math.max(P.still, h.stop); o.still = h.stop + 2; s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: strong, move, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
     this.fell(o, react, f, h.push); o.taken = 0; if (o.state === 'stagger') o.t = T.common.reel; return T.ire.clean;
   }
   /** At the third step a strong blow breaks the ground, and the many go down round it. */
@@ -101,6 +101,7 @@ export class Fight {
   }
   /** Begin whatever this press means here: a finisher, a riposte, the next of the chain, or a first cut. */
   begin(heavy: boolean, dx: number, dz: number, sprint: boolean) {
+    this.s.warrior.press(heavy);
     const P = this.s.player, was = P.state === 'attack' && P.act ? heroMove(P.act.id) : null, flow = this.many() > 0, S = P.streak, e = this.target(dx, dz, flow ? T.flow.range + T.streak.range[S.tier] : T.lunge + (sprint ? 1.6 : 0), flow), d = e ? hdist(e.p, P.p) : 0;
     if (P.hand?.element === 'foe' && P.hand.phase === 'hold') { const h = this.foe(P.hand.foe); if (h?.common && !heavy) { P.hand = null; h.state = 'stagger'; h.t = 1; this.finish(h, 'throat'); return; } }
     if (e && this.finishable(e) && d < T.finish.range) { if (this.s.rivals.denies(e)) return; this.finish(e); return; }
@@ -143,6 +144,7 @@ export class Fight {
     }
     v = Math.min(v, T.flow.top); P.vel.x = f.x * v; P.vel.z = f.z * v; if (v > 0) this.s.brink(f);
     const h = m.hits[A.n];
+    if (h && (m as ArmsMove).lets && A.t >= h.from && !A.met) s.warrior.let(A.id);
     if (h && A.t >= h.from) {
       if (A.n === 0) s.grasp.release(); if (h.poise >= T.guard.breaks) s.rites.smash(P.p, P.yaw);
       if (!P.attackHit && P.streak.tier > 2 && h.poise >= T.guard.breaks) this.quake(P.p); P.attackHit = true; let ire = -1; const far = h.reach + T.streak.reach[P.streak.tier];
@@ -157,6 +159,8 @@ export class Fight {
     // Feet are given back early to whoever wants to walk away.
     if (A.t >= m.dur || (dx || dz) && A.t >= m.light + T.leave) { P.act = null; s.set('ground'); }
   }
+  /** Something that left his hand meets a foe: the same rules as a blow, and the same end. */
+  strike(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }) { return o.common ? this.reap(o, h, move, f) : this.land(o, h, move, f); }
   /** One hit of the hero's meets one foe. Returns the ire it stirs: little into an opening, much for flailing at a guard. */
   private land(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }): number {
     const s = this.s, P = s.player, kind = o.spawn.kind, band = s.level.ire ? s.band : 'calm', am = actOf(o), side = sideOf(P.p, o.p, o.yaw), mighty = h.poise >= T.guard.breaks;
@@ -181,7 +185,7 @@ export class Fight {
     this.pain(o, react, side, h.way);
     P.still = h.stop; o.still = h.stop + (atLeast(react, 'stagger') ? 2 : 0);
     if (o.hp <= 0) { this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
-    s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act!.n, dmg, react, side, way: h.way, stop: h.stop });
+    s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
     if (turned) { // The blade jars, the chain breaks, and it will not stand for much more of this.
       s.jarred = true; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
     }
