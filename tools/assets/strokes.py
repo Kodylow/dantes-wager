@@ -75,25 +75,26 @@ for a, b in (('run45', 'run0'), ('run315', 'run0'), ('run135', 'run180'), ('run2
 def stand(**k): return dict(sec=5, hit=[], go=(0, 5, 0), text='loco-walkF', keys=[(0, *G), (5, *G)], free=(0, 9), loop=True, **k)
 S.update({'hero/idle': stand(hold=G, lean=10), 'umbra/idle': stand(hold=U, lean=16), 'brute/idle': stand(hold=B, fore=.42), 'cherub/idle': stand(hold=EASY)})
 # The damned: empty hands. What nobody recorded is said in a sentence.
-def soul(sec, say, high=.93, go=0, **k): return dict(sec=sec, hit=[], go=(0, sec, (0, go * sec)), steady=bool(go), say=say, keys=[(0, *G), (sec, *G)], free=(-1, 99), loop=k.pop('loop', True), empty=True, hips=high if isinstance(high, list) else [(0, high), (sec, high)], **k)
+def soul(sec, say, go=0, **k): return dict(sec=sec, hit=[], go=(0, sec, (0, go * sec)), steady=bool(go), say=say, keys=[(0, *G), (sec, *G)], free=(-1, 99), loop=k.pop('loop', True), empty=True, told=True, **k)
 for w in ('walk', 'old', 'blind', 'drag', 'bent', 'monk', 'drunk', 'gaze', 'plod', 'limp', 'clutch', 'surrender'): S[f'shade/{w}'] = gait(2, 'loco-walkF', 0, 1, empty=True)
 for w in ('run', 'flee', 'shun'): S[f'shade/{w}'] = gait(2, 'loco-walkF', 0, 3, empty=True)
 for w in ('idle', 'stoop', 'sway', 'grope', 'dazed', 'watch', 'folded', 'pilgrim'): S[f'shade/{w}'] = stand(empty=True)
 S.update({
  'shade/sunk': soul(6, 'a person stands in deep water up to the chest, arms spread out on the surface, slowly looking around'),
  'shade/drown': soul(6, 'a drowning person treads water with the head tipped back, both hands reaching up out of the water'),
- 'shade/seat': soul(6, 'a person sits on the ground with knees drawn up, hunched forward, slowly brushing their arms and the ground with their hands', .13),
- 'shade/prop': soul(6, 'a person lies on their back on the ground, propped up on one elbow, still and defiant', .13),
- 'shade/crawl': soul(5, 'a person crawls slowly forward on hands and knees', .47, .3),
- 'shade/plead': soul(6, 'a person kneels on both knees and lifts both arms to the sky, begging for mercy', .5),
- 'shade/kneel': soul(6, 'a person kneels on both knees with the head bowed, sobbing', .48),
+ 'shade/seat': soul(6, 'a person sits on the ground with knees drawn up, hunched forward, slowly brushing their arms and the ground with their hands'),
+ 'shade/prop': soul(6, 'a person lies on their back on the ground, propped up on one elbow, still and defiant'),
+ 'shade/crawl': soul(5, 'a person crawls slowly forward on hands and knees', .3),
+ 'shade/plead': soul(6, 'a person kneels on both knees and lifts both arms to the sky, begging for mercy'),
+ 'shade/kneel': soul(6, 'a person kneels on both knees with the head bowed, sobbing'),
  'shade/weep': soul(6, 'a person stands with the head bowed and the face buried in both hands, weeping'),
- 'shade/push': soul(5, 'a person leans far forward and pushes a huge heavy boulder with both hands, step by step', .78, .35),
- 'shade/writhe': soul(6, 'a person lies on their back on the ground, twisting and writhing in pain', .13),
- 'shade/lie': soul(6, 'a person lies face down in the mud, slowly lifts the head and lets it fall again', .12),
+ 'shade/push': soul(5, 'a person leans far forward and pushes a huge heavy boulder with both hands, step by step', .35),
+ 'shade/writhe': soul(6, 'a person lies on their back on the ground, twisting and writhing in pain'),
+ 'shade/lie': soul(6, 'a person lies face down in the mud, slowly lifts the head and lets it fall again'),
  'shade/reach': soul(6, 'a person stands reaching up with both arms, crying for help'),
- 'shade/back': soul(4, 'a person jogs forward while looking back over the left shoulder', .9, 2.6),
- 'shade/trip': soul(4, 'a running person trips, falls flat on the ground and scrambles to get up again', [(0, .9), (4, .9)], loop=False),
+ 'shade/back': soul(4, 'a person jogs forward while looking back over the left shoulder', 2.6),
+ 'shade/trip': soul(4, 'a running person trips, falls flat on the ground and scrambles to get up again', loop=False),
+ 'centaur/beard': soul(6, 'a person stands still, slowly raises the right hand to the chin and strokes the beard, thinking, then lowers it'), 'centaur/draw': soul(5, 'an archer stands with the left arm stretched out holding a bow and the right hand drawing the string back to the cheek, aiming'), 'centaur/loose': soul(2.4, 'an archer draws a bow quickly, releases the arrow and lowers the bow', loop=False),
  'shade/fall': soul(5, 'a person falls slowly through the air, arms and legs trailing, turning over'),
 })
 def arsenal():

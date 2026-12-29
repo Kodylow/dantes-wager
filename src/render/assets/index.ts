@@ -8,7 +8,7 @@ import { loadScans } from '../skins/scans.ts';
 import { Springs } from './springs.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
-export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute' | 'shade' | 'shade-far';
+export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute' | 'shade' | 'shade-far' | 'centaur';
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe';
@@ -26,7 +26,7 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId | null> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe', shade: null, 'shade-far': null }, SETS = ['hero', 'umbra', 'brute', 'shade'];
+const BODIES: Record<BodyId, WeaponId | null> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe', shade: null, 'shade-far': null, centaur: null }, SETS = ['hero', 'umbra', 'brute', 'shade', 'centaur'];
 let busy: Promise<void> | undefined;
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
