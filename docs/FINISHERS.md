@@ -89,3 +89,5 @@ It runs in the arena through the real game, whether or not the sim offers it yet
 - With reduced motion the player drops the shortest cuts, the shake, the roll and the soft focus by itself.
 
 Two effects reach past their own beat. `pour` lights the foe from within (`look.fire` in `skin.ts`): it runs from the throat to the belly in 0.75 s, and lasts until the `burst`. A kill beat's `way` is a throw as well as a direction: length 1 is a common blow, and `furnace` throws half a body with 2.6.
+
+A grown body whose head hangs before its breast needs its own cut (`HUNCH` in `src/render/body/sever.ts`) and its points tied along the same plane: `node tools/assets/nod.mjs <body.glb> <gltf-transform folder>`, once, on a freshly packed body. Without it horns stay hanging in the air, and a raised arm hauls up the flank.
