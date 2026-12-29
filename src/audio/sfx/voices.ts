@@ -12,6 +12,8 @@ const CAST: [RegExp, Colour][] = [
   [/bertran|bornio/, C(103.8, e, o, 0.5, 0.7, 0.8)], [/ugolino/, C(87.3, m, u, 0.8, 0.6, 1.2)], [/dis|lucifer|satan|emperor/, C(36.7, u, m, 0.9, 0.5, 1.3)], [/chorus|souls|shades|crowd/, C(138.6, a, u, 0.6, 0.7, 1.5, { beat: 0.9, oct: true })],
 ];
 const unknown = (who: string): Colour => { const h = hash(who); return C(82 * 2 ** ((h % 12) / 12), [a, o, e][h % 3], [u, m][(h >> 4) & 1], 0.6, 0.45, 0.6); };
+/** How much of the place is in a speaker's voice. */
+export const wetOf = (who: string) => (CAST.find(([r]) => r.test(who.toLowerCase()))?.[1] ?? unknown(who)).wet;
 /** Lines by one speaker move among these steps, like slow chant. */
 const STEPS = [0, 0, 2, 3, -2, 5];
 const near = (f: number, final: number) => { const m = 69 + 12 * Math.log2(f / 440); let best = Infinity, at = m; for (let o = -3; o < 5; o++) for (const x of [0, 5, 7, 10]) { const y = final + 12 * o + x, d = Math.abs(y - m); if (d < best) { best = d; at = y; } } return 440 * 2 ** ((at - 69) / 12); };
