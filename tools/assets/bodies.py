@@ -120,4 +120,58 @@ def umbra(src, out):
                 if g.get(x.group) in names: w[v.index, names.index(g[x.group])] += x.weight
         lost = w.sum(1) < .01; print(q['tag'], 'unweighted', int(lost.sum())); w[lost, names.index('Hips')] = 1; W.append(w)
     write(out, b, J, W, names, parent, extra, {'who': 'umbra'})
-if __name__ == '__main__': {'hero': hero, 'umbra': umbra}[sys.argv[1]](sys.argv[2], sys.argv[3])
+def islands(ob):
+    """Which loose piece each vertex belongs to, seams ignored."""
+    v = np.array([x.co for x in ob.data.vertices]); _, same = np.unique(np.round(v / .0006).astype(np.int64), axis=0, return_inverse=True); up = np.arange(same.max() + 1); same = same.reshape(-1)
+    def root(i):
+        while up[i] != i: up[i] = up[up[i]]; i = up[i]
+        return i
+    for e in ob.data.edges: a, b = root(same[e.vertices[0]]), root(same[e.vertices[1]]); up[a] = b
+    return v, np.array([root(i) for i in same])
+def mirror(ob, keep):
+    """Keeps the character's right half and mirrors it, but leaves whole the pieces `keep` accepts (lowest corner, highest corner)."""
+    v, lab = islands(ob); whole = {l for l in np.unique(lab) if keep(v[lab == l].min(0), v[lab == l].max(0))}; bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table(); mark = [x for x in bm.verts if lab[x.index] not in whole]
+    f = {q for x in mark for q in x.link_faces}; e = {q for x in mark for q in x.link_edges}; bmesh.ops.bisect_plane(bm, geom=list(mark) + list(e) + list(f), plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_outer=True, dist=1e-5); bm.to_mesh(ob.data); bm.free()
+    v, lab = islands(ob); m = bmesh.new(); m.from_mesh(ob.data); m.verts.ensure_lookup_table(); gone = [x for x in m.verts if keep(v[lab == lab[x.index]].min(0), v[lab == lab[x.index]].max(0))] if whole else []; bmesh.ops.delete(m, geom=gone, context='VERTS'); half = bpy.data.meshes.new('half'); m.to_mesh(half); m.free(); half.materials.append(ob.data.materials[0]); half.transform(mathutils.Matrix.Diagonal((-1, 1, 1, 1))); half.flip_normals()
+    o = bpy.data.objects.new('half', half); bpy.context.scene.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.join()
+def brute(src, out):
+    """The great knight of the wall: Bulky Knight, unposed. Its left arm was modelled bent round the axe, so the right side is mirrored; each plate is bound stiff, as steel is."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); G = Glb(f'{src}/002a90cb.glb'); obs = {o.name.split('_LP_')[-1]: o for o in load(f'{src}/002a90cb.glb') if o.type == 'MESH' and not o.name.startswith('pasted') and 'Axe' not in o.name}; plate, under = obs['lambert8_0'], obs['lambert9_0']
+    lo = min((o.matrix_world @ v.co).z for o in obs.values() for v in o.data.vertices); hi = max((o.matrix_world @ v.co).z for o in obs.values() for v in o.data.vertices); S = 2.45 / (hi - lo)
+    for o in obs.values(): freeze(o, mat(S, (-.0012 * S, -.0013 * S, -lo * S)))
+    centre = lambda a, z: a[0] < -.03 and z[0] > .03 and z[0] - a[0] < .66 and z[2] - a[2] < 1.2
+    mirror(plate, centre); mirror(under, centre)
+    J = sides({'Hips': (0, .02, 1.28), 'Spine1': (0, .02, 1.38), 'Spine2': (0, .02, 1.5), 'Chest': (0, .02, 1.64), 'Neck1': (0, .03, 2.07), 'Neck2': (0, .015, 2.13), 'Head': (0, .0, 2.19),
+        'LeftShoulder': (.07, .02, 2.03), 'LeftArm': (.36, .03, 1.98), 'LeftForeArm': (.445, .115, 1.62), 'LeftHand': (.515, .075, 1.24), 'LeftThumb1': (.5, .0, 1.175), 'LeftThumb2': (.49, -.02, 1.11),
+        'LeftIndex1': (.552, .0, 1.075), 'LeftIndex2': (.537, .0, 1.01), 'LeftMiddle1': (.556, .045, 1.07), 'LeftMiddle2': (.54, .045, 1.0), 'LeftRing1': (.556, .087, 1.065), 'LeftRing2': (.54, .087, 1.0), 'LeftPinky1': (.553, .125, 1.06), 'LeftPinky2': (.54, .125, 1.005),
+        'LeftLeg': (.17, .02, 1.22), 'LeftShin': (.28, .035, .64), 'LeftFoot': (.345, .08, .13), 'LeftToeBase': (.4, -.06, .04)})
+    rs = np.random.default_rng(7); soot = sum(soft(rs.random((TILE, TILE)), s) * w for s, w in ((40, 6), (12, 2), (4, 1))); soot = np.clip((soot - soot.mean()) / soot.std() * .5 + .5, 0, 1)[..., None]
+    def grim(x): x = x.copy(); x[..., :3] = x[..., :3] ** 1.35 * (np.array([.5, .47, .45]) * (1 - soot) + np.array([.24, .19, .16]) * soot); return x
+    base, r, m, n = G.maps(0, TILE); b.add(plate, b.tile(grim(base), np.clip(r + soot[..., 0] * .22 - .05, .22, 1), m, n), 15000, tag='plate'); base, r, m, n = G.maps(1, TILE); b.add(under, b.tile(grim(base) * [1.25, 1.1, 1.05, 1], r, m, n), 13000, tag='under')
+    names = list(NAMES); parent = dict(PARENT); extra = {}
+    for s, y in (('F', -.19), ('B', .195)):
+        for i, z in enumerate((1.27, 1.03, .78)): q = f'Skirt{s}_{i}'; names.append(q); parent[q] = 'Hips' if i == 0 else f'Skirt{s}_{i - 1}'; extra[q] = (parent[q], (0, y, z))
+    rig = armature(J); low = under.copy(); low.data = under.data.copy(); bpy.context.scene.collection.objects.link(low); v, lab = islands(low); cloth = np.array([(lambda a, z: z[2] - a[2] > .6 and z[0] - a[0] < .45)(v[lab == l].min(0), v[lab == l].max(0)) for l in lab]); bm = bmesh.new(); bm.from_mesh(low.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.where(cloth)[0]], context='VERTS'); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); bm.to_mesh(low.data); bm.free(); heat(low, rig)
+    bw = weights(low, low.data, names); print('unweighted', int((bw.sum(1) < .01).sum()), 'of', len(bw)); bv = np.array([x.co for x in low.data.vertices]); ok = bw.sum(1) > .01; bv, bw = bv[ok], bw[ok]; W = []; at = names.index
+    for q in b.parts:
+        v, lab = islands(q['ob']); w = nearest(bv, None, bw, v, 10, .02)
+        for l in np.unique(lab):
+            k = lab == l; a, z = v[k].min(0), v[k].max(0); c = (a + z) / 2; side = 'Left' if c[0] > 0 else 'Right'
+            def stiff(**d): w[k] = 0; [w.__setitem__((k, at(n)), x) for n, x in d.items()]
+            if q['tag'] == 'under':
+                if z[2] - a[2] > .6 and z[0] - a[0] < .45:   # the two hanging cloths
+                    s = 'F' if c[1] < 0 else 'B'; w[k] = 0; t = np.clip((1.24 - v[k][:, 2]) / .27, 0, 2.6); stay = np.clip(1 - t / .5, 0, 1); i = np.where(k)[0]
+                    for j in range(3): w[i, at(f'Skirt{s}_{j}')] = np.clip(1 - np.abs(np.clip(t - .5, 0, 2) - j), 0, 1) * (1 - stay)
+                    w[i, at('Hips')] = stay
+                continue
+            if a[2] > 2.04 and z[2] > 2.245 and abs(c[0]) < .3: stiff(Head=1)
+            elif abs(c[0]) < .1 and a[2] > 1.3: stiff(Chest=.7, Spine2=.3) if z[2] < 2 or a[2] < 1.6 else stiff(Chest=1)
+            elif a[2] > 1.9 and abs(c[0]) < .34: stiff(**{'Chest': .35, side + 'Shoulder': .35, side + 'Arm': .3})
+            elif a[2] > 1.65 and abs(c[0]) > .34: stiff(**{side + 'Arm': 1})
+            elif a[2] > 1.4 and abs(c[0]) < .3: stiff(Chest=1)
+            elif abs(c[0]) < .12: stiff(Hips=1)
+            elif a[2] > .6 and z[2] < 1.36 and z[2] - a[2] > .3: stiff(**{'Hips': .4, side + 'Leg': .6})
+            else: g = w[k].mean(0) ** 3; w[k] = g / g.sum()
+        W.append(w)
+    write(out, b, J, W, names, parent, extra, {'who': 'brute'})
+if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'brute': brute}[sys.argv[1]](sys.argv[2], sys.argv[3])
