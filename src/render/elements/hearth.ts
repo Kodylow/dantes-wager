@@ -8,24 +8,27 @@ import { chance, ramp, Step } from './gpu.ts';
 import { sceneDistance } from './screen.ts';
 const { attribute, cameraPosition, float, floor, Fn, fract, instanceIndex, mix, mod, normalize, positionGeometry, positionWorld, select, texture, uniform, uv, varying, vec2, vec3 } = tsl;
 
-const COLS = 8, ROWS = 8, CW = 96, CH = 160, FRAMES = COLS * ROWS, MAX = 320, LATTICE = 60, STEP = 1;
+const COLS = 12, ROWS = 12, CW = 96, CH = 160, FRAMES = COLS * ROWS, /** Pictures over which the end of the film melts into its beginning. */ FADE = 20, LOOP = FRAMES - FADE, /** Steps before the first picture, while the fire takes hold. */ LEAD = 40, RATE = 30, MAX = 320, LATTICE = 60, STEP = 1;
 export interface Hearth { x: number; y: number; z: number; /** Width of its bed, metres. */ size: number; /** 0 to 1. */ power: number; seed: number; /** Clings to something above the ground, so its foot is torn, not flat. */ high?: boolean }
 
+/** The film, made once for each renderer, and those already shot. */
+const reels = new WeakMap<WebGPURenderer, RenderTarget>(), filmed = new WeakSet<RenderTarget>();
+
 /**
- * Many fires for the price of one. A single small fire is simulated without end and filmed into the last two seconds of its own life; every
- * other fire is that film, each a different moment behind, turned and scaled. Nothing loops, because the film never repeats.
+ * Many fires for the price of a picture. One small fire is simulated and filmed behind the loading cover, some four seconds of it, its end melted
+ * into its beginning. Every fire is that film, each from a moment of its own, at a pace of its own, turned and scaled. In a fight none is worked out.
  */
 export class Hearths {
-  readonly meshes: Mesh[]; private fluid = new Fluid(COARSE, 8); private film = new RenderTarget(CW * COLS, CH * ROWS, { depthBuffer: false, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); private shot: Step; private head = uniform(0); private clock = uniform(0); private owed = 0; private frame = 0; private odd = false;
+  readonly meshes: Mesh[]; private film: RenderTarget; private head = uniform(0);
   private spot = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4); private form = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4); private n = 0; private wind = uniform(new Vector3());
-  constructor() {
-    const f = this.fluid; f.size.value.set(2.2, 3.6, 2.2); f.unrest.value = 1.15; f.lift.value = 11; f.soot.value = 0.35; [[0, 0, 0.42], [0.3, 0.12, 0.28], [-0.32, -0.08, 0.28], [0.04, -0.3, 0.24]].forEach(([x, z, r], i) => { f.sources[i].set(x, 0.07, z, r); f.power[i].set(1.05, 0.9, 0, 0); });
-    const go = march(f, 26); this.shot = new Step('film', Fn(() => { const p = uv(); return go(vec3(p.x.sub(0.5).mul(f.size.x), p.y.mul(f.size.y), 1.1), vec3(0.0001, 0.0001, -1), float(0), float(2.2), float(0.5), this.clock); })());
+  constructor(r: WebGPURenderer) {
+    let film = reels.get(r); if (!film) reels.set(r, film = new RenderTarget(CW * COLS, CH * ROWS, { depthBuffer: false, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false })); this.film = film;
     this.meshes = [this.placed(), this.running()];
   }
-  private frameAt(p: N, back: N): N {
-    const at = mod(this.head.sub(1).sub(back).add(FRAMES * 4), FRAMES).toVar(), a = floor(at).toVar(), q = p.clamp(vec2(1 / CW, 1.5 / CH), vec2(1 - 1 / CW, 1 - 1.5 / CH)), cell = (i: N) => texture(this.film.texture, vec2(mod(i, COLS), floor(i.add(0.01).div(COLS))).add(q).div(vec2(COLS, ROWS)));
-    return mix(cell(a), cell(mod(a.add(1), FRAMES)), fract(at));
+  /** The fire's picture at a place in the loop. Two pictures are read: one and the next, or, where the ends meet, one from each end. */
+  private frameAt(p: N, at: N): N {
+    const u = mod(at, LOOP).toVar(), a = floor(u), n = floor(u.add(0.5)), meet = u.lessThan(FADE), q = p.clamp(vec2(1 / CW, 1.5 / CH), vec2(1 - 1 / CW, 1 - 1.5 / CH)), cell = (i: N) => texture(this.film.texture, vec2(mod(i, COLS), floor(i.add(0.01).div(COLS))).add(q).div(vec2(COLS, ROWS)));
+    return mix(cell(select(meet, n.add(LOOP).min(FRAMES - 1), a)), cell(select(meet, n, a.add(1))), select(meet, u.div(FADE), fract(u)));
   }
   /** A flame that always faces the eye about its own upright, leaning on the wind. */
   private board(at: N, size: N, seed: N) {
@@ -33,7 +36,7 @@ export class Hearths {
     return at.add(side.mul(p.x.mul(size).mul(flip).mul(1.9))).add(vec3(0, tall.mul(size).mul(3).sub(size.mul(0.12)), 0)).add(sway);
   }
   private burn(seed: N, power: N, high: N = float(0)): N {
-    const e = tsl.length(positionWorld.sub(cameraPosition)), c = this.frameAt(uv(), fract(seed.mul(3.77)).mul(FRAMES - 6)).toVar(), soft = ramp(0, 0.35, sceneDistance(cameraPosition).sub(e)).mul(0.75).add(0.25), foot = ramp(0, mix(float(0.05), float(0.34), high), uv().y), near = ramp(0.35, 1.4, e); return c.mul(power).mul(soft).mul(foot).mul(near);
+    const e = tsl.length(positionWorld.sub(cameraPosition)), c = this.frameAt(uv(), this.head.mul(fract(seed.mul(5.13)).mul(0.24).add(0.88)).add(fract(seed.mul(3.77)).mul(LOOP))).toVar(), soft = ramp(0, 0.35, sceneDistance(cameraPosition).sub(e)).mul(0.75).add(0.25), foot = ramp(0, mix(float(0.05), float(0.34), high), uv().y), near = ramp(0.35, 1.4, e); return c.mul(power).mul(soft).mul(foot).mul(near);
   }
   private placed() {
     const g = strip(), m = glaze(), s = attribute('hSpot', 'vec4'), f = attribute('hForm', 'vec4'); this.spot.setUsage(DynamicDrawUsage); this.form.setUsage(DynamicDrawUsage); g.setAttribute('hSpot', this.spot); g.setAttribute('hForm', this.form); g.instanceCount = MAX;
@@ -47,13 +50,14 @@ export class Hearths {
     m.colorNode = this.burn(vSeed, vFire); m.name = 'el:running'; const q = drawn(g, m, 16); q.name = m.name; return q;
   }
   begin() { this.n = 0; }
-  /** Whether anything burns, so the film must run. */ get busy() { return this.n > 0; }
   put(h: Hearth) { if (this.n >= MAX || h.power <= 0.01) return; const i = this.n++; this.spot.setXYZW(i, h.x, h.y, h.z, h.size); this.form.setXYZW(i, h.seed, Math.min(1, h.power * 1.3), h.high ? 1 : 0, 0); }
   end(running: boolean) { for (let i = this.n; i < MAX; i++) this.spot.setW(i, 0); (this.meshes[0].geometry as unknown as { instanceCount: number }).instanceCount = Math.max(1, this.n); this.spot.needsUpdate = this.form.needsUpdate = true; this.meshes[0].visible = this.n > 0; this.meshes[1].visible = running; }
-  /** One step of the fire each sixtieth and one picture each thirtieth. Runs fast at first, to have a film to show. */
-  step(r: WebGPURenderer, dt: number, wind: Vector3) {
-    this.wind.value.lerp(wind, 1 - Math.exp(-dt * 4)); this.owed = Math.min(this.owed + dt, 0.034); let n = 0; while (this.owed >= 1 / 60) { this.owed -= 1 / 60; n++; } if (this.frame < FRAMES) n = Math.max(n, 2);
-    for (let i = 0; i < n; i++) { this.clock.value = (this.clock.value + 1 / 60) % 1000; this.fluid.step(r, 1 / 60); if (this.odd = !this.odd) continue; const k = this.frame++ % FRAMES; this.shot.patch(r, this.film, k % COLS * CW, Math.floor(k / COLS) * CH, CW, CH); this.head.value = this.frame % FRAMES; }
+  step(dt: number, wind: Vector3) { this.wind.value.lerp(wind, 1 - Math.exp(-dt * 4)); this.head.value = (this.head.value + dt * RATE) % 36000; }
+  /** Makes the film, if this renderer has none yet. Belongs behind the loading cover. */
+  shoot(r: WebGPURenderer) {
+    if (filmed.has(this.film)) return; filmed.add(this.film); const f = new Fluid(COARSE, 8), clock = uniform(0);
+    f.size.value.set(2.2, 3.6, 2.2); f.unrest.value = 1.15; f.lift.value = 11; f.soot.value = 0.35; [[0, 0, 0.42], [0.3, 0.12, 0.28], [-0.32, -0.08, 0.28], [0.04, -0.3, 0.24]].forEach(([x, z, w], i) => { f.sources[i].set(x, 0.07, z, w); f.power[i].set(1.05, 0.9, 0, 0); });
+    const go = march(f, 26), shot = new Step('film', Fn(() => { const p = uv(); return go(vec3(p.x.sub(0.5).mul(f.size.x), p.y.mul(f.size.y), 1.1), vec3(0.0001, 0.0001, -1), float(0), float(2.2), float(0.5), clock); })());
+    for (let i = -LEAD; i < FRAMES; i++) { clock.value += 1 / RATE; f.step(r, 1 / RATE); if (i >= 0) shot.patch(r, this.film, i % COLS * CW, Math.floor(i / COLS) * CH, CW, CH); } f.dispose(); shot.dispose();
   }
-  dispose() { this.fluid.dispose(); this.film.dispose(); this.shot.dispose(); }
 }
