@@ -99,6 +99,10 @@ export class Fight {
       case 'burst': { // Red mist that hangs a moment, and lumps of him that do not.
         const at = { x: p.x, y: p.y + 1.1, z: p.z }, S = this.spray; S.puff(at, UP, 9, 2.6, 1.6, 0.4, 0.7, 0.5, p.y, [0.12, 0.007, 0.006]); for (let i = 0; i < 4; i++) { const a = i * 1.571 + p.x * 5; S.chips(at, { x: Math.cos(a), y: 0.9, z: Math.sin(a) }, 9, 4.5, 0.8, p.y, 0.06, [0.13, 0.012, 0.01]); } break;
       }
+      case 'topple': { // The foot cracks and lets its dust go; then it lies, and the floor jumps along all of it.
+        const S = this.spray, f = e.f, at = (l: number, y = 0) => ({ x: p.x + f.x * l, y: p.y + y, z: p.z + f.z * l }); if (!e.down) { S.skirt(this.low(p), UP, 14, 2.4, 0.5, 1, 0.45, p.y, 0.3); S.chips(at(0, 0.5), UP, 16, 4, 0.9, p.y, 0.05); break; }
+        for (let l = 0.6; l < e.long; l += 1.1) { S.skirt(this.low(at(l)), UP, 12, 5.5, 0.6, 1.2, 0.55, p.y, 0.4); for (const w of [-1, 1]) S.puff({ x: at(l).x + f.z * w * 0.6, y: p.y + 0.25, z: at(l).z - f.x * w * 0.6 }, { x: f.z * w, y: 0.5, z: -f.x * w }, 7, 4.2, 0.8, 1, 1.7, 0.85, p.y, [0.36, 0.31, 0.26], 0.35); S.chips(at(l, 0.3), UP, 9, 6, 0.9, p.y, 0.07); } this.crack(this.low(at(e.long * 0.55)), 2.6, 11); this.wave(this.low(at(e.long * 0.6)), 6); break;
+      }
       case 'spill': { // The whole bowl goes over them: a sheet of flame the way he flew, and coals that skip along the floor.
         const S = this.spray, R = S.debris.rand, f = e.f; this.flash({ x: p.x + f.x, y: p.y + 1, z: p.z + f.z }, HOT, 70, 0.55); S.flare({ x: p.x + f.x * 0.6, y: p.y + 0.6, z: p.z + f.z * 0.6 }, 1.5, 0.2, EMBER, 1);
         for (let i = 0; i < 110; i++) { const a = (R() - 0.5) * 1.5, c = Math.cos(a), s = Math.sin(a), v = 3 + R() * 8; S.mote('fire', p.x, p.y + 0.3 + R() * 0.3, p.z, (f.x * c - f.z * s) * v, 0.6 + R() * 3, (f.z * c + f.x * s) * v, 0.7, i % 3 ? 3.4 : 1.8, p.y - 0.8); } break;
