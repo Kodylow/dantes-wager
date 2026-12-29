@@ -1,6 +1,6 @@
 /** Plays a long finisher on the screen: the lens, the cuts, the slowing, what flies and what bleeds, and the hands that hold. Any row of `sim/combat/executions.ts` will do, so the end of a great foe is one more row there and one more set of keys.
  *  Reads the sim, writes nothing in it. Three calls a frame, in this order: `rate` before the sim is stepped, `film` when the bodies have been posed, `play` with the other effects. */
-import { type Color, Object3D, Quaternion, Vector3, type PerspectiveCamera, type Scene } from 'three/webgpu';
+import { type Color, type Mesh, Object3D, Quaternion, Sphere, Vector3, type PerspectiveCamera, type Scene } from 'three/webgpu';
 import { executionOf, pace, type Beat, type Execution, type ExecutionId, type P3, type Shot } from '../../sim/combat/executions.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { V3 } from '../../sim/types.ts';
@@ -10,15 +10,22 @@ import type { Carnage } from './carnage.ts';
 import type { Globe } from './globe.ts';
 import type { Plume } from './plume.ts';
 import type { Vise } from './vise.ts';
+import type { Coin } from './coin.ts';
 import type { Shock } from './shock.ts';
 import type { RGB, Spray } from './spray.ts';
 
 /** What the fight's effects lend it. */
-export interface Tools { scene: Scene; spray: Spray; gore: Carnage; shock: Shock; crack(p: V3, size: number, life: number): void; /** Ground gone to mud, at this height, struck so hard. */ mire(p: V3, y: number, k: number): void; wave(p: V3, size: number): void; /** A wing in his fist. */ plume: Plume; vise: Vise; globe: Globe; flash(p: V3, c: RGB, power: number, secs: number): void }
+export interface Tools { scene: Scene; spray: Spray; gore: Carnage; shock: Shock; crack(p: V3, size: number, life: number): void; /** Ground gone to mud, at this height, struck so hard. */ mire(p: V3, y: number, k: number): void; wave(p: V3, size: number): void; /** A wing in his fist. */ plume: Plume; vise: Vise; globe: Globe; coin: Coin; flash(p: V3, c: RGB, power: number, secs: number): void }
 /** What it needs of the camera. */
-interface Lens { cam: PerspectiveCamera; fade: number; opts: { reducedMotion: boolean; shake: number }; film(eye: V3, look: V3, fov: number, t: number, seed: number, tilt?: number, hand?: number): void; snap(p: V3, yaw: number, close?: boolean): void }
-interface Now { edge?: { h: V3; t: V3 }; /** The how manieth this is. */ nth: number; id: ExecutionId; x: Execution; foe: Enemy; bind: Binder; t: number; fired: number; shot: number; from: Vector3; jolt: number; clock: number; over: boolean; after: number; lit: number; size?: number; size2?: number; eye?: Vector3; /** What of the foe can be lit from within. */ skins?: { fire?: number }[]; foe2: Enemy | null }
+interface Lens { cam: PerspectiveCamera; fade: number; opts: { reducedMotion: boolean; shake: number }; film(eye: V3, look: V3, fov: number, t: number, seed: number, tilt?: number, hand?: number): void; snap(p: V3, yaw: number, close?: boolean): void; glide(from: { p: Vector3; q: Quaternion; fov: number }, secs: number): void }
+interface Now { edge?: { h: V3; t: V3 }; /** The how manieth this is. */ nth: number; id: ExecutionId; x: Execution; foe: Enemy; bind: Binder; t: number; fired: number; shot: number; from: Vector3; jolt: number; clock: number; over: boolean; after: number; lit: number; /** The lens as it is shown, how fast each part of that goes, and what is left of its way to where it should be. */ seen: number[] | null; speed: number[]; off: number[]; gone: number[]; since: number; span: number; bias: number; free: number; goal?: Vector3; /** How far round it has gone to be clear of stone: where to, and where it is. */ side?: { to: number; a: number }; /** How far the lens has been drawn back and turned, across and up, to keep both in the picture. */ keep?: number[]; /** Who was left out once stays out. */ outs: Set<string>; size?: number; size2?: number; eye?: Vector3; /** What of the foe can be lit from within. */ skins?: { fire?: number }[]; foe2: Enemy | null }
 /** No nearer the lens than this stands anybody who has no part in it. */ const NEAR = 2.6;
+/** What a lens is made of: the point looked at, then the way round it, how far off and how high the eye is, the field of view, the lean and the soft focus. */
+const LX = 0, AZ = 3, OUT = 4, HIGH = 5, FOV = 6, ROLL = 7, BLUR = 8, PARTS = 9, Z = () => new Array<number>(PARTS).fill(0);
+/** From one shot to the next the lens never goes further round the two than this, in radians: a cut to their other side became a quarter turn. */ const ROUND = 1.15;
+/** It is on its way so long before a shot begins, in seconds of the finisher. */ const LEAD = 0.12;
+/** Seconds in which it comes home. */ const HOME = 0.75;
+const wrap = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, two = (e: P3 | readonly [P3, P3]): [P3, P3] => typeof e[0] === 'number' ? [e as P3, e as P3] : e as [P3, P3], BONE: RGB = [0.5, 0.45, 0.36], STEEL: RGB = [2.4, 1.5, 0.62], EMBER: RGB = [2.5, 0.8, 0.2], BOLT: RGB = [1.7, 2.1, 2.9], FROST: RGB = [0.62, 0.78, 0.9], RIME: RGB = [0.9, 1.6, 2.2], MUD: RGB = [0.045, 0.031, 0.02], UP: V3 = { x: 0, y: 1, z: 0 };
 export class Show {
   private count = 0;
@@ -38,38 +45,79 @@ export class Show {
   private begin(sim: Sim, x: Execution) {
     const X = sim.player.fin!, foe = sim.enemies.find(e => e.id === X.foe), P = sim.player.p; if (!foe || !this.tools) return; const b = this.find(foe.p.x, foe.p.y, foe.p.z), h = this.find(P.x, P.y, P.z, b); if (!b || !h) return;
     const e2 = X.also ? sim.enemies.find(e => e.id === X.also) ?? null : null, b2 = e2 && x.second ? this.find(e2.p.x, e2.p.y, e2.p.z, b, h) : null, bind = new Binder(h, b, X.to, sim.player.yaw, b2); bind.keep = (who, part, k) => { const o = who === 'foe2' ? e2 : foe; return !!o && !!this.tools?.gore.keep(o.id, part, k); };
-    this.now = { nth: ++this.count, id: X.id as unknown as ExecutionId, x, foe, foe2: e2, bind, t: 0, fired: 0, shot: -1, from: new Vector3(), jolt: 0, clock: 0, over: false, after: 0, lit: 0 }; this.tools.gore.adopt(foe.id, b);
+    this.now = { nth: ++this.count, id: X.id as unknown as ExecutionId, x, foe, foe2: e2, bind, t: 0, fired: 0, shot: -1, from: new Vector3(), jolt: 0, clock: 0, over: false, after: 0, lit: 0, seen: null, speed: Z(), off: Z(), gone: Z(), since: 0, span: 0.5, bias: 0, free: 1, outs: new Set() }; this.tools.gore.adopt(foe.id, b);
+    /* A recording may walk a body metres away from its own root, and it lies there afterwards: it must not be left out of the picture because the root is out of it. */ for (const r of [h, b, b2]) r?.traverse(o => { const m = o as Mesh & { boundingSphere?: Sphere }; if (m.isMesh) m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 10); });
   }
   /** Joins the bodies, then points the camera. True while the picture is ours. */
   film(rail: Lens, sim: Sim, dt: number, sub = 0): boolean {
     const x = this.of(sim), N = this.now; for (const l of this.left) l.bind.rest(); if (x && (!N || N.over || N.x !== x || N.foe.id !== sim.player.fin!.foe)) this.begin(sim, x); const n = this.now; if (!n) return false;
-    if (!x) { if (!n.over) { n.over = true; this.focus = null; n.bind.foe.root.userData.pinion = undefined; if (CUTS[n.id].taken) this.tools?.gore.swallow(n.foe.id); /* A cut: he is set down where the recording left him, and nothing is to be seen moving there. */ rail.snap(sim.player.p, sim.player.yaw, true); if (this.tools?.gore.release(n.foe.id)) { /* One of the many: his body was lent. */ for (const l of n.skins ?? []) l.fire = 0; } else this.left.push(n); if (this.left.length > 4) this.left.shift(); this.now = null; } return false; }
-    n.t = sim.player.t + (sim.hitstop > 0 ? 0 : sub); n.clock += dt; if (CUTS[n.id].takes && n.foe.spawn.kind !== 'brute' && n.foe.spawn.kind !== 'cherub') this.fit(n); n.bind.run(CUTS[n.id].binds, n.t); const W = CUTS[n.id].wings; if (W) this.tools?.plume.hold(W, n.t, n.bind.foe.root, s => n.bind.point(`hero.${s === 'L' ? 'Left' : 'Right'}Grip`, new Vector3()), n.bind.turn(new Quaternion())); const V = CUTS[n.id].vise; if (V) this.tools?.vise.hold(V, n.t, n.bind.point('stage', new Vector3()), n.bind.turn(new Quaternion()), n.foe.p.y); const O = CUTS[n.id].globe; if (O) this.tools?.globe.hold(O, n.t, n.bind.point('hero.LeftHand', new Vector3()), n.bind.point('foe.Chest', new Vector3()), n.bind.point('foe.Head', new Vector3()), n.foe.p.y); const B = CUTS[n.id].brand; if (B) this.brand(n, B); const F = CUTS[n.id].frost; if (F) { let i = 0; while (i < F.length - 2 && n.t > F[i + 1][0]) i++; const [a, b] = [F[i], F[i + 1]], u = Math.min(1, Math.max(0, (n.t - a[0]) / (b[0] - a[0] || 1))); this.tools?.gore.rime(n.foe.id, a[1] + (b[1] - a[1]) * u); } /* No light stays in the eyes of a head that is off. */ if (n.t >= n.x.kill && n.foe.spawn.kind !== 'brute') { const g = n.bind.foe.root.userData.glow as Color | undefined; g?.setScalar(0); } this.aim(rail, n, dt); return true;
+    if (!x) { if (!n.over) { n.over = true; this.focus = null; n.bind.foe.root.userData.pinion = undefined; if (CUTS[n.id].taken) this.tools?.gore.swallow(n.foe.id); const C = rail.cam, w = C.getWorldDirection(this.a); /* The play camera takes over from this side of him, so that the way home is short. */ if (rail.opts.reducedMotion || !n.seen) rail.snap(sim.player.p, sim.player.yaw, true); else { const from = { p: C.position.clone(), q: C.quaternion.clone(), fov: C.fov }; rail.snap(sim.player.p, Math.atan2(-w.x, -w.z), true); rail.glide(from, HOME); } if (this.tools?.gore.release(n.foe.id)) { /* One of the many: his body was lent. */ for (const l of n.skins ?? []) l.fire = 0; } else this.left.push(n); if (this.left.length > 4) this.left.shift(); this.now = null; } return false; }
+    n.t = sim.player.t + sub; n.clock += dt; if (CUTS[n.id].takes && n.foe.spawn.kind !== 'brute' && n.foe.spawn.kind !== 'cherub') this.fit(n); n.bind.run(CUTS[n.id].binds, n.t); const W = CUTS[n.id].wings; if (W) this.tools?.plume.hold(W, n.t, n.bind.foe.root, s => n.bind.point(`hero.${s === 'L' ? 'Left' : 'Right'}Grip`, new Vector3()), n.bind.turn(new Quaternion())); const V = CUTS[n.id].vise; if (V) this.tools?.vise.hold(V, n.t, n.bind.point('stage', new Vector3()), n.bind.turn(new Quaternion()), n.foe.p.y); const O = CUTS[n.id].globe; if (O) this.tools?.globe.hold(O, n.t, n.bind.point('hero.LeftHand', new Vector3()), n.bind.point('foe.Chest', new Vector3()), n.bind.point('foe.Head', new Vector3()), n.foe.p.y); const C = CUTS[n.id].coin; if (C) this.tools?.coin.hold(C, n.t, n.bind.point('hero.LeftGrip', new Vector3()), n.bind.point('stage', new Vector3()), n.bind.turn(new Quaternion()), n.foe.p.y); const B = CUTS[n.id].brand; if (B) this.brand(n, B); const F = CUTS[n.id].frost; if (F) { let i = 0; while (i < F.length - 2 && n.t > F[i + 1][0]) i++; const [a, b] = [F[i], F[i + 1]], u = Math.min(1, Math.max(0, (n.t - a[0]) / (b[0] - a[0] || 1))); this.tools?.gore.rime(n.foe.id, a[1] + (b[1] - a[1]) * u); } /* No light stays in the eyes of a head that is off. */ if (n.t >= n.x.kill && n.foe.spawn.kind !== 'brute') { const g = n.bind.foe.root.userData.glow as Color | undefined; g?.setScalar(0); } this.aim(rail, n, dt); return true;
   }
-  /** Which shot of which finisher this is: a number of its own for each. */
-  get shot() { const n = this.now; return n && !n.over ? n.nth * 100 + n.shot : -1; }
-  /** In a crowd there is always somebody before the lens. Says who must not be drawn: whoever stands by it, between it and the two, or on top of them, over the whole of the shot, so that nobody comes and goes within one. Where a man is swung through them they are what there is to see: only those straight before the two are left out. */
+  /** Which finisher this is, a number of its own for each; where it is cut, which shot of it. */
+  get shot() { const n = this.now; return n && !n.over ? n.nth * 100 + (n.seen ? 0 : n.shot) : -1; }
+  /** One who was once left out does not come back while it lasts: the lens moves, and he would flicker. */
+  away(id: string, now: boolean) { const o = this.now?.outs; if (now) o?.add(id); return now || !!o?.has(id); }
+  /** In a crowd there is always somebody before the lens. Says who must not be drawn: whoever stands by it, between it and the two, or on top of them, where it is now and where it is going. Where a man is swung through them they are what there is to see: only those straight before the two are left out. */
   crowd(sim: Sim): ((p: V3) => boolean) | null {
-    const x = this.of(sim), n = this.now; if (!x || !n || n.over || n.x !== x || !x.shots.length) return null; const s = x.shots[n.shot]; if (!s) return null; const from = n.from, at = (e: P3) => n.bind.dir(e, new Vector3()).add(from), P = sim.player.fin!.to, F = n.foe.p, men = [P, F, n.bind.point('hero.Chest', new Vector3()).clone(), n.bind.point('foe.Chest', new Vector3()).clone()], eyes = [...two(s.eye).map(at), ...n.eye ? [n.eye] : []];
+    const x = this.of(sim), n = this.now; if (!x || !n || n.over || n.x !== x) return null; const P = sim.player.fin!.to, F = n.foe.p, men = [P, F, n.bind.point('hero.Chest', new Vector3()).clone(), n.bind.point('foe.Chest', new Vector3()).clone()], eyes = this.eyes(n);
     const [by, beside] = x.swing && n.t > x.swing.turns[0][0] - 0.3 ? [0.6, 0.55] : [1.5, 1.1];
     return p => men.some(m => Math.hypot(p.x - m.x, p.z - m.z) < by) || eyes.some(e => Math.hypot(p.x - e.x, p.z - e.z) < NEAR || men.some(m => { const dx = m.x - e.x, dz = m.z - e.z, l = Math.hypot(dx, dz) || 1, u = ((p.x - e.x) * dx + (p.z - e.z) * dz) / l, off = Math.abs((p.x - e.x) * dz - (p.z - e.z) * dx) / l; return u > -0.5 && u < l && off < beside; }));
   }
   /** The same for what lies about: a heap of stones, a burning bowl. Says whether one so wide at `p` would crowd the shot. What the two have in hand is part of it. */
   glass(sim: Sim): ((x: number, y: number, z: number, r: number) => boolean) | null {
-    const n = this.now, x = this.of(sim), s = x?.shots[n?.shot ?? -1]; if (!n || n.over || n.x !== x || !s) return null; const eyes = [...two(s.eye).map(e => n.bind.dir(e, new Vector3()).add(n.from)), ...n.eye ? [n.eye] : []], men = ['hero.Chest', 'foe.Chest'].map(b => n.bind.point(b, new Vector3()).clone());
+    const n = this.now, x = this.of(sim); if (!n || n.over || n.x !== x) return null; const eyes = this.eyes(n), men = ['hero.Chest', 'foe.Chest'].map(b => n.bind.point(b, new Vector3()).clone());
     return (px, py, pz, r) => !men.some(m => Math.hypot(px - m.x, py - m.y, pz - m.z) < 1.3) && eyes.some(e => Math.hypot(px - e.x, py - e.y, pz - e.z) < 1.3 + r || men.some(m => { const d = [m.x - e.x, m.y - e.y, m.z - e.z], l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, u = ((px - e.x) * d[0] + (py - e.y) * d[1] + (pz - e.z) * d[2]) / l2; return u > 0 && u < 0.9 && Math.hypot(e.x + d[0] * u - px, e.y + d[1] * u - py, e.z + d[2] * u - pz) < 0.45 + r; }));
   }
   /** Foes are of several sizes, and a recording of two fits only one: it is brought to that size as the blow is caught, when nobody can see it. */
   private fit(n: Now) { const r = n.bind.foe.root; n.size ??= r.scale.x; r.scale.setScalar(n.size + (1 - n.size) * smooth(n.t / 0.3)); const r2 = n.bind.foe2?.root; if (r2) { n.size2 ??= r2.scale.x; r2.scale.setScalar(n.size2 + (1 - n.size2) * smooth(n.t / 0.3)); } }
+  private eyes(n: Now) { return [...n.eye ? [n.eye] : [], ...n.goal ? [n.goal] : []]; }
+  /** Where the lens should be at this moment, put down in `out`. True when that is another place than a moment ago: a new shot. */
+  private wish(n: Now, calm: boolean, out: number[]): boolean {
+    const L = n.x.lens; let eye: P3, look: P3, fov: number, roll = 0, blur = 0, fresh = n.shot < 0, i = 0;
+    if (L) {
+      const K = L.keys, m = K.length - 1; while (i < m - 1 && n.t > K[i + 1][0]) i++; const a = K[i], b = K[Math.min(m, i + 1)], h = b[0] - a[0] || 1, u = Math.min(1, Math.max(0, (n.t - a[0]) / h)), u2 = u * u, u3 = u2 * u, val = (k: typeof a, c: number) => c < 3 ? k[1][c] : c < 6 ? k[2][c - 3] : k[3], slope = (j: number, c: number) => j <= 0 || j >= m ? 0 : (val(K[j + 1], c) - val(K[j - 1], c)) / (K[j + 1][0] - K[j - 1][0]);
+      const q = [0, 1, 2, 3, 4, 5, 6].map(c => (2 * u3 - 3 * u2 + 1) * val(a, c) + (u3 - 2 * u2 + u) * h * slope(i, c) + (3 * u2 - 2 * u3) * val(b, c) + (u3 - u2) * h * slope(Math.min(m, i + 1), c)); eye = [q[0], q[1], q[2]]; look = [q[3], q[4], q[5]]; fov = q[6]; blur = L.blur ?? 0; n.shot = 0;
+      const p = n.bind.point(L.on, this.a); if (fresh) n.from.copy(p); else n.from.lerp(p, 0.35);
+    } else {
+      const S = n.x.shots, t = n.t + (calm ? 0 : LEAD); while (i < S.length - 1 && t >= S[i + 1].from) i++;
+      // For those whom cuts make ill there are fewer, and between them the lens is still.
+      if (calm && n.shot >= 0 && i !== n.shot && S[i].to - S[i].from < 0.42 && i < S.length - 1) i = n.shot; const s: Shot = S[i]; fresh = i !== n.shot; if (fresh || s.ride) n.bind.point(s.on, n.from); n.shot = i;
+      const u = calm ? 0.7 : smooth((n.t - s.from) / (s.to - s.from)), mix = ([a, b]: [P3, P3]): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; eye = mix(two(s.eye)); look = mix(two(s.look)); fov = typeof s.fov === 'number' ? s.fov : s.fov[0] + (s.fov[1] - s.fov[0]) * u; roll = s.roll ?? 0; blur = s.blur ?? 0;
+    }
+    const e = n.bind.dir(eye, this.a).add(n.from), x = e.x, y = e.y, z = e.z, l = n.bind.dir(look, this.a).add(n.from); out[LX] = l.x; out[LX + 1] = l.y; out[LX + 2] = l.z; out[AZ] = Math.atan2(x - l.x, z - l.z); out[OUT] = Math.hypot(x - l.x, z - l.z); out[HIGH] = y - l.y; out[FOV] = fov; out[ROLL] = roll; out[BLUR] = blur; return fresh;
+  }
+  /** One lens for the whole of it. When it is wanted elsewhere it does not cut: what lies between dies away, and it keeps the speed it had. It begins where the play camera is. */
   private aim(rail: Lens, n: Now, dt: number) {
-    const calm = rail.opts.reducedMotion, S = n.x.shots; let i = 0; while (i < S.length - 1 && n.t >= S[i + 1].from) i++; if (!S.length) return;
-    // For those whom cuts make ill there are fewer, and between them the lens is still.
-    if (calm && n.shot >= 0 && i !== n.shot && S[i].to - S[i].from < 0.42 && i < S.length - 1) i = n.shot; const s: Shot = S[i], cut = i !== n.shot; if (cut || s.ride) n.bind.point(s.on, n.from); n.shot = i; if (cut) n.jolt = Math.max(n.jolt, 0.25);
-    const u = calm ? 0.7 : smooth((n.t - s.from) / (s.to - s.from)), [e0, e1] = two(s.eye), [l0, l1] = two(s.look), mix = (a: P3, b: P3): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u], eye = n.bind.dir(mix(e0, e1), this.a).add(n.from).clone(), look = n.bind.dir(mix(l0, l1), this.b).add(n.from).clone();
-    // Never in the stone: it comes in along its own line until it is clear.
-    const k = this.clear(look, eye); if (k < 1) eye.lerp(look, 1 - k); const f = typeof s.fov === 'number' ? s.fov : s.fov[0] + (s.fov[1] - s.fov[0]) * u; rail.fade = 0; rail.film(eye, look, f, n.clock, i * 1.7, 0, calm ? 0 : 0.6);
-    if (!calm) { const a = (0.12 * (s.shake ?? 0) * 0.02 + n.jolt * n.jolt * 0.05) * rail.opts.shake, t = n.clock * 31, c = rail.cam; c.rotateX((Math.sin(t) + Math.sin(t * 1.73 + 1)) * a * 0.5); c.rotateY((Math.sin(t * 1.21 + 2) + Math.sin(t * 0.83)) * a * 0.5); c.rotateZ((s.roll ?? 0) + Math.sin(t * 0.91 + 4) * a * 0.6); } n.jolt = Math.max(0, n.jolt - dt * 4.5);
-    n.eye = eye; this.focus = s.blur && !calm ? { dist: eye.distanceTo(look), amount: s.blur } : null;
+    const calm = rail.opts.reducedMotion, w = Z(), fresh = this.wish(n, calm, w), s = n.x.lens ?? n.x.shots[n.shot]; let v = w;
+    if (!calm) {
+      const first = !n.seen, was = n.seen ??= this.here(rail, n), cap = n.x.lens ? Math.PI : first ? 1.5 : ROUND; if (fresh) { const round = wrap(w[AZ] - was[AZ]); n.bias = Math.max(-cap, Math.min(cap, round)) - round; } w[AZ] += n.bias;
+      if (fresh) { const S = n.x.shots[n.shot], long = S ? S.to - S.from : 0.7; /* The further round, the longer it takes: a lens that races is as bad as one that cuts. */ n.span = Math.max(first ? 0.55 : Math.min(0.9, Math.max(0.5, long)), 0.4 + 0.32 * Math.abs(wrap(was[AZ] - w[AZ]))); n.since = 0; n.off = was.map((x, i) => i === AZ ? wrap(x - w[i]) : x - w[i]); n.gone = n.speed.slice(); } n.since += dt;
+      const k = 4.8 / n.span, e = Math.exp(-k * n.since); v = w.map((x, i) => x + (n.off[i] + (n.gone[i] + n.off[i] * k) * n.since) * e); if (dt > 0) n.speed = v.map((x, i) => Math.max(-9, Math.min(9, (i === AZ ? wrap(x - was[i]) : x - was[i]) / dt))); v[AZ] = wrap(v[AZ]); n.seen = v;
+    } else if (fresh) n.jolt = Math.max(n.jolt, 0.25);
+    const put = (q: number[]) => new Vector3(q[LX] + Math.sin(q[AZ]) * q[OUT], q[LX + 1] + q[HIGH], q[LX + 2] + Math.cos(q[AZ]) * q[OUT]), eye = put(v), look = new Vector3(v[LX], v[LX + 1], v[LX + 2]); n.goal = put(w);
+    // Never in the stone: it comes in along its own line until it is clear, at once, and goes out again slowly.
+    if (!calm) { this.round(n, eye, look, dt); this.both(n, eye, look, v[FOV], rail.cam.aspect, dt); }
+    const k = this.clear(look, eye); n.free = k < n.free ? k : Math.min(k, n.free + dt * 1.2); if (n.free < 1) eye.lerp(look, 1 - n.free); rail.fade = 0; rail.film(eye, look, v[FOV], n.clock, n.nth * 1.7, 0, calm ? 0 : 0.6);
+    if (!calm) { const a = (0.12 * (s?.shake ?? 0) * 0.02 + n.jolt * n.jolt * 0.05) * rail.opts.shake, t = n.clock * 31, c = rail.cam; c.rotateX((Math.sin(t) + Math.sin(t * 1.73 + 1)) * a * 0.5); c.rotateY((Math.sin(t * 1.21 + 2) + Math.sin(t * 0.83)) * a * 0.5); c.rotateZ(v[ROLL] + Math.sin(t * 0.91 + 4) * a * 0.6); } n.jolt = Math.max(0, n.jolt - dt * 4.5);
+    n.eye = eye; this.focus = v[BLUR] > 0.02 && !calm ? { dist: eye.distanceTo(look), amount: v[BLUR] } : null;
+  }
+  /** With stone where the lens should stand it goes round the two to the nearest side that is open, and stays there: pressed against a wall it would see a shoulder and nothing else. */
+  private round(n: Now, eye: Vector3, look: Vector3, dt: number) {
+    const d = eye.clone().sub(look), at = (a: number) => this.b.set(d.x * Math.cos(a) + d.z * Math.sin(a), d.y, d.z * Math.cos(a) - d.x * Math.sin(a)).add(look), S = n.side ??= { to: 0, a: 0 };
+    if (this.clear(look, at(S.to)) < 0.8) { let best = S.to, top = this.clear(look, at(S.to)) + 0.1; for (const a of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) { const k = this.clear(look, at(a)) - Math.abs(a - S.to) * 0.08; if (k > top) { top = k; best = a; } } S.to = best; }
+    S.a += (S.to - S.a) * (1 - Math.exp(-dt * 7)); if (Math.abs(S.a) > 1e-3) eye.copy(at(S.a));
+  }
+  /** Whatever a finisher asks of the lens, he who kills and he who is killed stay in the picture: it turns to them as far as it must, and draws back where they are too far apart. */
+  private both(n: Now, eye: Vector3, look: Vector3, fov: number, aspect: number, dt: number) {
+    const H = n.bind.point('hero.Chest', new Vector3()), F = n.bind.point('foe.Chest', new Vector3()), men = H.distanceTo(F) < 7 && F.y > n.bind.stage.p.y - 0.05 ? [H, F] : [H], f = look.clone().sub(eye), far = Math.max(0.6, f.length()); f.normalize(); const r = f.clone().cross(this.a.set(0, 1, 0)); if (r.lengthSq() < 1e-4) return; r.normalize(); const u = r.clone().cross(f), ty = Math.tan(fov * Math.PI / 360) * 0.7, tx = ty * aspect; let back = 0, sx = 0, sy = 0;
+    const span = (b: number) => { const q = men.map(m => { const d = m.clone().sub(eye).addScaledVector(f, b), z = Math.max(0.35, d.dot(f)); return [d.dot(r) / z, d.dot(u) / z, d.dot(f)]; }); return { x0: Math.min(...q.map(k => k[0])), x1: Math.max(...q.map(k => k[0])), y0: Math.min(...q.map(k => k[1])), y1: Math.max(...q.map(k => k[1])), z: Math.min(...q.map(k => k[2])) }; };
+    let s = span(0); while (back < 3.5 && (back < 0.2 || this.clear(eye, this.b.copy(eye).addScaledVector(f, -back - 0.3)) >= 1) && (s.z < 0.7 || s.x1 - s.x0 > 2 * tx || s.y1 - s.y0 > 2 * ty)) s = span(back += 0.05); const by = (lo: number, hi: number, t: number) => hi - lo > 2 * t ? (hi + lo) / 2 : hi > t ? hi - t : lo < -t ? lo + t : 0; sx = by(s.x0, s.x1, tx); sy = by(s.y0, s.y1, ty);
+    const K = n.keep ??= [0, 0, 0], want = [back, sx, sy]; for (let i = 0; i < 3; i++) K[i] += (want[i] - K[i]) * (1 - Math.exp(-dt * (Math.abs(want[i]) > Math.abs(K[i]) ? 14 : 4))); eye.addScaledVector(f, -K[0]); look.addScaledVector(r, K[1] * (far + K[0])).addScaledVector(u, K[2] * (far + K[0]));
+  }
+  /** The play camera as it stands, said in the same way: what it looks at is where its line passes the two. */
+  private here(rail: Lens, n: Now): number[] {
+    const c = rail.cam, d = c.getWorldDirection(new Vector3()), m = n.bind.point('foe.Chest', new Vector3()).sub(c.position), l = d.clone().multiplyScalar(Math.max(1.4, m.dot(d))).add(c.position), e = c.position, o = Z(); o[LX] = l.x; o[LX + 1] = l.y; o[LX + 2] = l.z; o[AZ] = Math.atan2(e.x - l.x, e.z - l.z); o[OUT] = Math.hypot(e.x - l.x, e.z - l.z); o[HIGH] = e.y - l.y; o[FOV] = c.fov; return o;
   }
   private clear(a: Vector3, b: Vector3) { const w = this.world; if (!w) return 1; const k = w.ray(a, b); return k < 1 ? Math.max(0.2, k - 0.12) : 1; } private world: { ray(a: V3, b: V3): number } | null = null;
   /** What the beats throw about. Call after the bodies are joined. */
@@ -145,6 +193,7 @@ S.flames({ x: c.x, y: c.y + 0.1, z: c.z }, 7, 0.2, 2.5 + 5 * u, 0.34 * (0.5 + u)
         blood.sheet(top, UP, side, 6.5, 0.1, y); blood.sheet(f, way, UP, 6.5, 0.1, y); blood.spray(top, UP, 34, 7, 0.4, y, 1.7, 0.4); blood.spray(f, way, 34, 7, 0.4, y, 1.6, 0.4); for (const h of [0.5, 0.9, 1.3, 1.7]) blood.gush({ x: f.x, y: y + h, z: f.z }, dir([0, 0.3, 1]), 1.5, y); blood.pool({ x: f.x, y: y + 0.05, z: f.z }, 1.2, 3.5);
         S.chips(top, UP, 40, 5.5, 1.1, y, 0.05); S.puff(top, UP, 16, 3.6, 0.9, 0.5, 0.9, 0.4, y); S.skirt(g, UP, 22, 4.4, 0.7, 1.2, 0.5, y); shock.hit(p, 1, 0.3); jolt(1.8); break; }
       case 'gale': S.skirt(g, UP, 18, 4.2, 0.5, 1.1, 0.5, y); for (let i = 0; i < 5; i++) { const a = i * 1.257 + n.t * 3, q = { x: g.x + Math.cos(a) * 0.7, y: y + 0.2 + i * 0.28, z: g.z + Math.sin(a) * 0.7 }; S.puff(q, { x: -Math.sin(a) * 0.9, y: 0.6, z: Math.cos(a) * 0.9 }, 5, 3.4, 0.35, 0.26, 0.7, 0.3, y); } S.chips(g, UP, 12, 3.6, 0.8, y, 0.03); shock.hit(p, 0.4, 0.24); jolt(0.5); break;
+      case 'ring': break; // a coin on stone: heard, and seen for itself
       case 'toss': S.puff(p, way, 4, 2, 0.6, 0.2, 0.4, 0.2, y); break;
       case 'burst': /* It goes all ways at once. */ G.sever(n.foe, ['head'], dir2([0.9, 0.5, -0.9], 5)); G.sever(n.foe, ['armL'], dir2([-0.8, 0.5, 0.7], 4)); flash({ x: p.x, y: p.y + 0.9, z: p.z }, [1, 0.5, 0.16], 80, 0.6); S.flare({ x: p.x, y: p.y + 0.5, z: p.z }, 5, 0.28, EMBER, 1.6); S.ash(p, UP, 26, 7, 0.9, 1.6, 1, y); for (const d of [[0.5, 1, 0.2], [-0.5, 1, 0], [0, 1, -0.6]] as const) blood.gush(p, dir(d), 1.6, y); S.coals(p, 46, 0.4, 0.8, 1.5, EMBER, 4); S.sparks(p, UP, 60, 11, 1.1, 0.8, EMBER, y); crack(g, 2.6, 14); S.skirt(g, UP, 34, 6.5, 0.7, 1.1, 0.5, y, 0.4); S.puff(p, UP, 12, 3.4, 1, 0.5, 1.3, 0.5, y); S.chips(p, UP, 34, 9, 1, y, 0.05, BONE); shock.hit(p, 1, 0.34); blood.spray(p, UP, 30, 7, 1, y, 1.5, 0.4); jolt(1); break;
     }

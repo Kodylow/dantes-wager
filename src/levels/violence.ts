@@ -6,7 +6,7 @@ import type { Mood, Mover, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import type { Mouth, Prop, PropKind } from '../sim/horde/horde.ts';
-import { BANK, FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
+import { BANK, CENTAURS, FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
 import { HERE, stands } from './springs.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
@@ -15,8 +15,8 @@ const k = new Kit();
 /** What each solid is made of, for the dressing. */
 export const MATTER = new Map<string, string>();
 const FOOT: Record<string, string> = { masonry: 'masonry', margin: 'masonry', marble: 'marble', earth: 'earth', loam: 'earth', sand: 'sand', trunk: 'bark', thicket: 'bark', hedge: 'bark' };
-type Extra = { climb?: boolean; yaw?: number };
-const rock = (m: string, x: number, top: number, z: number, w: number, d: number, h: number, o: Extra = {}) => { const s = k.slab(x, top, z, w, d, h, { ...o, skin: FOOT[m] ?? 'rock' }); s.hidden = true; MATTER.set(s.id, m); return s; };
+type Extra = { climb?: boolean; yaw?: number; round?: boolean };
+const rock = (m: string, x: number, top: number, z: number, w: number, d: number, h: number, o: Extra = {}) => { const s = k.slab(x, top, z, w, d, h, { climb: o.climb, yaw: o.yaw, skin: FOOT[m] ?? 'rock' }); s.hidden = true; if (o.round) s.round = true; MATTER.set(s.id, m); return s; };
 
 // --- I. The ruin (12.1-45) ---------------------------------------------------
 rock('rock', 0, 0, 0, 14, 16, 22);
@@ -51,9 +51,11 @@ export const SLIDE = { end: z };
 rock('earth', 0, Y.bank, (z + 3 - 200) / 2, 64, Math.abs(z + 3 + 200), 24);
 rock('rock', 20, Y.bank + 2.4, -183, 14, 7, 5); rock('rock', -26, Y.bank + 2, -181, 9, 8, 4); rock('rock', 6, Y.bank + 1.1, -186, 5, 1, 2);
 k.go('run', -2, Y.bank, -181); k.wait(0, Y.bank, -185, 'bankClear', 12); k.go('interact', P.chiron.x + 2.5, Y.bank, P.chiron.z);
+// A horse and a man's breast above it: nobody runs or falls through them.
+CENTAURS.forEach((c, i) => { k.slab(c.x, c.y + 1.9, c.z, 1.1, 2.6, 1.9, { id: `centaur${i}`, yaw: c.yaw, skin: 'none', hidden: true }); });
 rock('void', 0, -64, -246, 140, 92, 2);                                                      // the bed: far enough down that the blood keeps what it takes
-KINGS.forEach(([x, kz, r, top], i) => { rock('king', x, top, kz, r * 2, r * 2, top + 64, { climb: i === 2 }); if (i < 3) k.go(i === 2 ? 'climb' : 'run', x, top, kz); if (i !== 2) return;
-  rock('king', -1.5, -41.8, -235.5, 7, 5, 22); k.go('run', -1.5, -41.8, -235.5);             // the drowned king's shoulder
+KINGS.forEach(([x, kz, r, top], i) => { rock('king', x, top, kz, r * 2, r * 2, top + 64, { climb: i === 2, round: true }); if (i < 3) k.go(i === 2 ? 'climb' : 'run', x, top, kz); if (i !== 2) return;
+  rock('king', -1.5, -41.8, -235.5, 7, 5, 22, { round: true }); k.go('run', -1.5, -41.8, -235.5);             // the drowned king's shoulder
   rock('masonry', 4, -46, -251.5, 28, 25, 18); rock('masonry', -4, -42.4, -249, 3, 5, 5, { climb: true }); rock('masonry', 11, -43, -254, 5, 3, 4, { climb: true }); rock('masonry', 4, -45, -258, 5, 0.8, 1.4);
   k.go('fight', 4, -46, -251); k.go('climb', -4, -42.4, -249); });
 // While they fight on the bank the blood heaves over the nearest crown, so that nobody leaves by the river.
@@ -150,7 +152,7 @@ export default level(k, {
   springs: HERE.violence,
   id: 'violence', rivals: NOW_AND_THEN, title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
-  turners: true, horde: { group: 'risen', start: BANK.start, most: BANK.most, grow: BANK.grow, after: 'bankWave', until: 'violence.chiron', ebb: 'bankClear', climb: true, endless: true, water: Y.blood, within: { x: 31, z: 15.8, c: { x: 0, z: -184 } },
+  turners: true, horde: { group: 'risen', start: BANK.start, most: BANK.most, grow: BANK.grow, after: 'bankWave', until: 'violence.chiron', ebb: 'bankClear', climb: true, endless: true, water: Y.blood, liquid: 'blood', within: { x: 31, z: 15.8, c: { x: 0, z: -184 } },
     // Those "who dealt in bloodshed and in pillaging" (12.105) are the great ones among them.
     beats: [{ at: BANK.first, group: 'tyrant' }, { at: BANK.second, group: 'tyrants', after: 'tyrant' }], mouths: [brink(-27.5, 2.5), brink(-6, 4), brink(5, 5), brink(17, 5)],
     things: [T('stake', -6, -194), T('stake', 9.5, -194.2), T('barricade', 0.5, -192.6, 0.1), T('barricade', -12, -186, 0.7), T('rack', -17, -179, 0.6), T('barrel', -14, -174), T('barrel', -14.8, -174.8, 1), T('cart', 4.6, -176.5, 0.5)] },
@@ -163,6 +165,7 @@ export default level(k, {
     fire('fire0', 0.95, 0.95, 1.8, -428, -400), fire('fire', 0.95, 0.95, 1.8, -551, -482), fire('fire2', 2.3, 1.15, 2.4, -551, -482),
   ],
   enemies: [
+    /* Rinier Pazzo (12.136-137), who made upon the highways so much war, still watches a road. */ { id: 'pazzo', name: 'pazzi', ebbs: true, kind: 'umbra', p: at(-4, Y.bank, -176.5), yaw: 0, group: 'road' },
     ...RISEN, { id: 'tyrant1', kind: 'brute', p: at(4, Y.bank, -196), yaw: Math.PI, group: 'tyrant', dormant: true }, { id: 'tyrant2', kind: 'brute', p: at(-7, Y.bank, -196), yaw: Math.PI, group: 'tyrants', dormant: true }, { id: 'tyrant3', kind: 'brute', p: at(17, Y.bank, -196), yaw: Math.PI, group: 'tyrants', dormant: true },
     { id: 'i1', kind: 'umbra', p: at(2, -46, -254), yaw: Math.PI, group: 'isle' }, { id: 'i3', kind: 'umbra', p: at(6, -46, -260), yaw: Math.PI, group: 'isle2', dormant: true }, { id: 'i4', kind: 'archer', p: at(-4, -42.4, -249), yaw: Math.PI, group: 'isle2', dormant: true, rank: 'common' },
     { id: 's2', kind: 'umbra', p: at(17, Y.dike, -459), yaw: 1.6, group: 'pier' }, { id: 's3', kind: 'hound', p: at(20, Y.dike, -470), yaw: 1.6, group: 'pier2', dormant: true }, { id: 's4', kind: 'hound', p: at(19, Y.dike, -455), yaw: 1.6, group: 'pier2', dormant: true },
@@ -173,7 +176,7 @@ export default level(k, {
     { id: 'brow', zone: zone(0, Y.brow + 1, -44, 34, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.minotaur' }, { do: 'objective', text: 'Run to the passage' }] },
     { id: 'passage', zone: zone(5, 2, -71, 12, 14, 7), after: 'minotaur.won', actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
     { id: 'slide2', zone: zone(0, -21, -108, 60, 12, 14), actions: [{ do: 'checkpoint' }] },
-    { id: 'foot', zone: zone(0, Y.bank + 5, -172, 64, 12, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: false }, { do: 'strikes', id: 'arrows', on: true }, { do: 'objective', text: 'Get off the open slope. The archers have seen you' }] },
+    { id: 'foot', zone: zone(0, Y.bank + 5, -172, 64, 12, 12), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'strikes', id: 'stones', on: false }, { do: 'strikes', id: 'arrows', on: true }, { do: 'objective', text: 'Get off the open slope. The archers have seen you' }, { do: 'hint', text: 'Rinier Pazzo made the highways a war, and he watches a road still. He has not heard you' }] },
     { id: 'bankWave', zone: zone(0, Y.bank + 1, -186, 64, 4, 16), actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'strikes', id: 'shafts', on: true }, { do: 'strikes', id: 'hunt', on: true }, { do: 'checkpoint' }, { do: 'objective', text: 'They are climbing out of the blood. Throw them back' }, { do: 'hint', text: 'The centaurs shoot whatever leaves the blood. Draw them under the arrows, and step aside' }] },
     { id: 'bank2', slain: 30, after: 'bankWave', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'What goes back into the blood stays there, and the great ones bleed under the arrows too' }] },
     { id: 'bank3', cleared: 'tyrant', after: 'bank2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'Hold {hand} by the fallen rock to lift it. Thrown stone brings down what is heavy' }] },

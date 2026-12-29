@@ -39,6 +39,8 @@ function dress(m: MeshStandardNodeMaterial, L: Look, c: Texture, n: Texture, liv
   let base = texture(c, p).rgb.mul(vec3(...L.tint)), slope = nr.xy.mul(2).sub(1).mul(L.bump), rough = nr.z;
   // The same scan nine times larger, and one shifted copy that takes over in patches, so that no two stretches of wall agree.
   const patch = smoothstep(-0.06, 0.06, mx_fractal_noise_float(w.mul(0.13).add(31), 2)); base = mix(base, texture(c, p.add(vec3(0.37, 0.5, 0).xy)).rgb.mul(vec3(...L.tint)), patch.mul(0.85)); base = base.mul(luminance(texture(c, p.mul(0.11).add(0.23)).rgb).div(L.mean ?? 0.1).mul(0.75).add(0.3).clamp(0.45, 1.5));
+  // The scanned faces were red sandstone. They take the colour of the cliff they are set in, and soot lies on their ledges.
+  if (L === LOOKS.scan) base = mix(base, luminance(base).mul(vec3(1.04, 0.98, 0.95)), 0.8).mul(mix(1, 0.4, smoothstep(0.35, 0.8, up)));
   // Slow change over tens of metres breaks the tile. Water has run down the walls in streaks, and left them darker and shining.
   const slow = mx_fractal_noise_float(w.mul(vec3(0.075, 0.11, 0.075)), 3).toVar(); base = base.mul(slow.mul(0.75).add(0.95)).mul(mix(vec3(1.06, 1, 0.92), vec3(0.9, 1, 1.08), smoothstep(-0.3, 0.3, slow)));
   if (L.wet) {
@@ -55,6 +57,7 @@ function dress(m: MeshStandardNodeMaterial, L: Look, c: Texture, n: Texture, liv
   const off = length(cross(w.sub(me), key)), far = smoothstep(26, 33, off), baked = B.g.mul(B.g); m.receivedShadowNode = T.Fn(([s]: N[]) => mix(s, baked, far)); m.needsUpdate = true;
 }
 
+const on2 = (t: Texture, p: N) => [p.zy, p.xz, p.xy].map(q => texture(t, q));
 /** Scanned stone, wood or iron for things that move or are made in code: laid on from three sides, lit by the scene's own lights. */
 const made = new Map<string, MeshStandardNodeMaterial>();
 /** `folds`: the shape carries how open each point is, as vertex colour. */
@@ -63,6 +66,12 @@ export function scanned(kind: 'cliff' | 'block' | 'pale' | 'timber' | 'iron' | '
   waiting.push(maps(kind).then(([c, n]) => {
     const p = positionGeometry.div(L.scale * size), g = normalGeometry, k0 = g.abs().pow(5), k = k0.div(k0.x.add(k0.y).add(k0.z)).toVar(), on = (t: Texture) => [p.zy, p.xz, p.xy].map(q => texture(t, q)), C = on(c), S = on(n), t = (q: N) => q.xy.mul(2).sub(1).mul(L.bump);
     m.colorNode = C[0].rgb.mul(k.x).add(C[1].rgb.mul(k.y)).add(C[2].rgb.mul(k.z)).mul(vec3(...L.tint)).mul(vec3(...tint)).mul(kind === 'gold' ? vec3(1.35, 1.2, 0.95) : vec3(0.72, 0.8, 0.84)); m.roughnessNode = S[0].z.mul(k.x).add(S[1].z.mul(k.y)).add(S[2].z.mul(k.z)).mul(kind === 'gold' ? 0.8 : 1).clamp(0.08, 1); m.metalnessNode = float(L.metal ?? 0);
+    // The same scan three times larger breaks the repeat. The scan of iron is of painted plate: its paint is read as bare dark metal, rubbed bright here and there, and rust blooms over it in patches.
+    if (kind !== 'gold' && kind !== 'hide') {
+      const wide = on2(c, p.mul(0.29).add(0.37)), W = luminance(wide[0].rgb.mul(k.x).add(wide[1].rgb.mul(k.y)).add(wide[2].rgb.mul(k.z))).div(L.mean ?? 0.16).toVar();
+      if (kind === 'iron') { const raw = C[0].rgb.mul(k.x).add(C[1].rgb.mul(k.y)).add(C[2].rgb.mul(k.z)).toVar(), red = smoothstep(0.35, 0.8, raw.r.sub(raw.b).div(raw.r.add(0.01))).mul(smoothstep(1.5, 0.55, W)).toVar(); m.colorNode = mix(vec3(0.05, 0.052, 0.06).mul(W.mul(0.5).add(0.6)), raw.mul(vec3(0.62, 0.5, 0.46)), red).mul(vec3(...tint)); m.metalnessNode = mix(0.85, 0.05, red); m.roughnessNode = mix((m.roughnessNode as N).mul(0.62).add(0.12), 0.92, red).clamp(0.2, 1); }
+      else m.colorNode = m.colorNode!.mul(W.mul(0.6).add(0.4).clamp(0.5, 1.4));
+    }
     const a = t(S[0]), b = t(S[1]), d = t(S[2]); m.normalNode = transformNormalToView(g.add(vec3(0, a.y, a.x).mul(k.x)).add(vec3(b.x, 0, b.y).mul(k.y)).add(vec3(d.x, d.y, 0).mul(k.z)).normalize()); if (folds) { const o = attribute('color', 'vec4').r.max(0.03); m.aoNode = o; m.colorNode = m.colorNode!.mul(mix(0.25, 1, o)); }
     m.needsUpdate = true;
   }).catch(e => console.error('A scan could not be loaded', kind, e))); return m;

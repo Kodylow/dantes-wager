@@ -28,6 +28,8 @@ A clip is named `<who>/<id>` with the ids of `moves.ts`: `hero/light1`, `umbra/l
 
 Beyond the blows: `walk8`, `run8`, `start`, `stop`, `turn90`, `turn180`, `dodge4`, `roll`, `guard`, `guardHit`, `parryL`, `parryR`; `flinch`, `stagger` from four sides; `launch`, `fall`, `down`, `getup`, `broken`, `death` from four sides.
 
+A sword arm has limits, and every recorded blow is held to them: 60 degrees of bend at the wrist and what the forearm can turn, the edge towards the way the blade goes, the left hand on the hilt when it is a blow for two. `tools/assets/rewrist.py` solves packed clips again, `tools/swings.mjs --measure` says what the game really shows (wrist, edge, and how fast the point goes: a man's cut is 20 to 30 m/s, and much over 45 is a flick and not a blow), and without `--measure` it films them slowed. A blow is drawn back through all the time there is before it lands.
+
 ## The hand and the sentence
 Dante never makes fire. He takes up what is already there and turns it (`src/sim/combat/grasp.ts`). Hold `hand` to draw a thing in, let go to throw it, cut to send it off the blade (a strong blow splits it in three), parry to set it down between you; the parry is still a parry. It can be taken in the same gap as the next cut, so blade and hand are one chain. It takes, in this order: an arrow coming at him, a foe in the air, then whatever `sim.matter` says lies in reach. Held too long, it turns on him; anger makes that sooner.
 
@@ -44,3 +46,12 @@ A foe is one of the many (`common`: one to three blows) or stands out (`common: 
 - **Long finishers** (`executions/`, docs/FINISHERS.md). The last of a fight gets one, unless there was one within 45 s. Among the many they crown a streak: tier 1 or more, 10 to 14 s apart. A row says what it needs: a wall, a drop, a back, a man on the ground, a second foe. The sim moves the foe up to 0.8 m so that it fits. He can break off half a second after the man is dead. Meanwhile the many stand off at `HORDE.floor` and watch.
 - **The throat.** Held, a man is a shield; let go, he is a missile, and takes down whoever he meets.
 - Who owns what: the crowd's steering, fear and surges are in `src/sim/horde`; what a blow does to one of them is in `combat/fight.ts`.
+
+## Up there
+A rising cut (`rise`) that meets somebody, with the button still held or a jump, takes Dante up with him (`src/sim/combat/sky.ts`; `player.sky`). All numbers are in `T.sky` and `T.crash`.
+- **Light, light, light**: two cuts hold them both up; the third goes all round and sends everybody off. After it, or with the stick toward another man in the air, the next cut leaps to him, up to `T.sky.leaps` times.
+- **Heavy**: he drives his man into the ground, follows him down, and the crater throws whoever stands round it.
+- Dodge and parry always end a cut up there. One that meets gives him his dash back.
+- `airborne(e)` says whom he can fight in the air; flying foes are added there. Each weapon has its own four moves, in `SKYSETS`.
+
+**Cut where the steel passes.** `LINES` in moves.ts gives the height at which each blow enters and leaves a man; `sever` in fight.ts takes off what lies on that line, the nearest arm first. A clip whose path changes needs its line measured again. Stone and blasts tear instead (`tear`). A blow's `fling` throws the many upward, so one swing opens a way through them.

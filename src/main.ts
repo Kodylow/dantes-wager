@@ -3,8 +3,14 @@ import { Game } from './game.ts';
 import { Gauge, WAYS, written } from './gauge.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
 import { OPTION_RANGE } from './ui/input.ts';
+import { Coach } from './teach/coach.ts';
 import { Menus, type Group, type Host, type Row } from './ui/menus.ts';
 import { roll } from './ui/rivals.ts';
+import { Moment } from './notes/moment.ts';
+import { newId, Post, type Note, type Pictures, type Shelf, type Store } from './notes/post.ts';
+import { attic } from './notes/attic.ts';
+import { NotePad } from './ui/note.ts';
+import { codeName } from './ui/input.ts';
 import { readSave, writeSave } from './save.ts';
 import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
@@ -17,10 +23,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () 
 
 /** Put the saved choices into effect. Safe at any time, and needed again after a level loads, because the image is rebuilt with it. */
 function show() {
-  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
+  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.chart.mode = prefs.map; hud.chart.turns = prefs.turns; hud.coach.on = prefs.hints; hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
   // The image keeps its heartbeat still when the system asks for it; carry the in-game switch across too.
   const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still();
 }
+hud.coach = new Coach(test ? [] : prefs.known, () => { if (!test) { prefs.known = [...hud.coach.known]; savePrefs(prefs); } });
 let reaching = !test && !q.has('level'); const load = g.load.bind(g);
 g.load = async (id, seed, kept) => { await load(id, seed, kept); if (reaching) { const n = ORDER.indexOf(id); if (n > prefs.reached) { prefs.reached = n; savePrefs(prefs); } } show(); };
 
@@ -35,12 +42,16 @@ function settings(): Group[] {
       { kind: 'toggle', label: 'Invert up and down', get: () => o.invertY, set: v => c({ invertY: v }) } as Row, { kind: 'toggle', label: 'Invert left and right', get: () => o.invertX, set: v => c({ invertX: v }) } as Row,
       { kind: 'toggle', label: 'Tap to sprint', note: 'Tap once and keep running until you stop.', get: () => o.toggleSprint, set: v => c({ toggleSprint: v }) } as Row] : [])) },
     { name: 'Help', rows: on(
+      { kind: 'pick', label: 'Small map', options: [['way', 'With the way'], ['map', 'Without it'], ['off', 'Off']], get: () => prefs.map, set: v => set({ map: v as Prefs['map'] }) },
+      { kind: 'toggle', label: 'Small map turns with you', get: () => prefs.turns, set: v => set({ turns: v }) },
+      { kind: 'toggle', label: 'Hints', note: 'How to do a thing, and how to get on when you are held up.', get: () => prefs.hints, set: v => set({ hints: v }) },
       { kind: 'pick', label: 'How hard blows land', options: [['0.5', 'Gently'], ['1', 'As made'], ['1.4', 'Harder']], get: () => String(prefs.hurt), set: v => set({ hurt: +v }) },
       { kind: 'pick', label: 'Speed of a fight', options: [['0.7', 'Slow'], ['0.85', 'A little slower'], ['1', 'Full']], get: () => String(prefs.pace), set: v => set({ pace: +v }) },
       { kind: 'pick', label: 'Help with aiming a throw', options: [['0', 'Off'], ['1', 'Some'], ['1.8', 'More']], get: () => String(prefs.aim), set: v => set({ aim: +v }) }) },
     { name: 'Words', rows: on(
       { kind: 'pick', label: 'Subtitle size', options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']], get: () => prefs.text, set: v => set({ text: v as Prefs['text'] }) },
       { kind: 'toggle', label: 'Dark plate behind subtitles', get: () => prefs.plate, set: v => set({ plate: v }) },
+      { kind: 'toggle', label: 'What a scene was about', note: 'A line after each scene. It never comes in a fight.', get: () => prefs.glosses, set: v => set({ glosses: v }) },
       { kind: 'pick', label: 'Health, ire and objective', options: [['fade', 'When needed'], ['always', 'Always']], get: () => prefs.hud, set: v => set({ hud: v as Prefs['hud'] }) }) },
     { name: 'Picture', rows: on(
       typeof post?.setQuality === 'function' && { kind: 'pick', label: 'Quality', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], get: () => g.post.quality, set: v => { g.post.setQuality(v as 'low'); g.resize(); show(); } },
@@ -50,10 +61,17 @@ function settings(): Group[] {
       !!cam && !!rail && { kind: 'toggle', label: 'Camera follows you', get: () => g.rail.opts.autoAlign, set: v => cam({ autoAlign: v }) }) },
   ];
 }
+/** Notes made while playing. The preview page's own host keeps them; anywhere else the player saves them to a file. Not where a tool is at work, unless it asks with `?notes`. */
+const noting = !test || q.has('notes'), taker = noting ? new Moment(g) : null;
+/** B, or the next one along if the player has given B a use of its own. */
+const noteKey = () => ['KeyB', 'KeyN', 'KeyH', 'KeyY'].find(c => !Object.values(g.ctl.bindings).some(l => l.includes(c))) ?? '';
 const host: Host = {
   cantos: () => [...ORDER, ...(preview ? ['slaughter', 'arena-nimrod', 'arena-asterion', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
-  resume: () => play(), gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
+  shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
+  note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
+  resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
+  map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id),
 };
@@ -66,10 +84,35 @@ let gauge: Gauge | null = null, whence = 'wood';
 const behind = (words: string, work: () => Promise<void>) => { menus.close(); hud.halted = true; hud.cover(true, words); setTimeout(async () => { await work(); hud.cover(false); }, 60); };
 function measure() {
   whence = g.sim.level.id; g.audio.start();
-  behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`]), written(v)); }); });
+  behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`] as [string, string, string]).concat([['How smoothly he moves', `${(100 - v.flow.still * 100).toFixed(0)}%`, `${v.flow.leaps.toFixed(0)} leaps a minute, ${(v.flow.late * 100).toFixed(1)}% of frames late`]]), written(v)); }); });
 }
 const menus = new Menus(ui, host, hud.nav); menus.onCover = open => { if (open) { g.save(); gauge?.stop(); gauge = null; g.paused = true; hud.halted = true; } };
 
+const { post, pad } = taker ? notes(taker) : { post: null, pad: null };
+function notes(taker: Moment) {
+  const claude = (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude, use = async <T>(name: string) => { try { return (await claude?.use(name) ?? null) as T | null; } catch { return null; } }, build = import.meta.env.VITE_BUILD ?? 'dev';
+  const post = new Post(use<Store>('db'), use<Shelf>('assets'), attic()); let back: (() => void) | null = null, moment: unknown, pictures: Promise<Pictures> = Promise.resolve({});
+  const pad = new NotePad(ui, hud.nav, {
+    open: () => {
+      if (gauge || g.opening || !g.sim) { pad.tell(gauge ? 'Notes can be made when the speed test is over.' : 'The level is still opening. Press again in a moment.'); return false; } const was = { paused: g.paused, halted: hud.halted }; g.paused = hud.halted = true; // stopped first, or letting go of the mouse would open the pause page
+      moment = taker.taken(menus.page); pictures = taker.pictures().catch(() => ({})); if (document.pointerLockElement) document.exitPointerLock(); g.ctl.release();
+      back = () => { if (was.paused) hud.halted = was.halted; else play(); }; return true;
+    },
+    close: () => { back?.(); back = null; },
+    send: (tag, words) => { const at = new Date(), n: Note = { id: newId(at), at: at.toISOString(), tag, words, build, moment, pictures: {} }, had = post.sent; pad.tell('Noted.'); void pictures.then(p => post.add(n, p)).then(async () => {
+      if (post.sent > had) pad.tell(post.sent === 1 ? 'Noted and sent.' : `Noted and sent. ${post.sent} so far.`); else pad.tell(await post.sends() ? `Noted, but not sent yet. ${post.waiting.length} kept here.` : post.kept ? `Noted. ${post.waiting.length} kept in this browser. Save them to a file from the pause page.` : `Noted, but this browser will lose it. Save it to a file from the pause page before you close.`, true);
+    }); },
+  });
+  addEventListener('keydown', e => { if (e.code !== noteKey() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || pad.up || hud.nav.idle || (e.target as HTMLElement | null)?.closest?.('input[type=text],textarea')) return; e.preventDefault(); pad.open(); }, true);
+  // Says that the way is open, before anybody has written a thing.
+  void use<Store>('db').then(async db => { await db?.doc(`visits/${newId()}`).set({ at: new Date().toISOString(), build, browser: navigator.userAgent }); }).catch(() => {});
+  return { post, pad };
+}
+/** Hands the notes that wait to the browser as one file to save. */
+async function saveNotes() {
+  const f = await post?.file(); if (!f) return; const a = document.createElement('a'), url = a.href = URL.createObjectURL(f.blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  pad?.tell(`${f.ids.length === 1 ? 'One note' : `${f.ids.length} notes`} in ${f.name}, among your downloads.${f.left ? ` ${f.left} more for another file: choose it again.` : ''}`, true);
+}
 /** Take the mouse, unless a choice on the screen needs it. */
 function grab() {
   if (hud.choosing || document.pointerLockElement) return; g.ctl.lock(); if (g.ctl.device !== 'keyboard' || test) return;
@@ -80,10 +123,14 @@ function grab() {
 function play(take = true) { menus.close(); g.ctl.release?.(); g.ctl.lookX = g.ctl.lookY = 0; g.ctl.skip = false; hud.halted = false; g.paused = false; g.audio.start(); if (take) grab(); }
 function pause() { if (g.paused || menus.page) return; if (document.pointerLockElement) document.exitPointerLock(); menus.pause(); }
 g.onEnd = () => { if (g.saves) writeSave({ level: 'wood', kept: null }); g.paused = true; hud.halted = true; if (!test) set({ finished: true }); if (document.pointerLockElement) document.exitPointerLock(); hud.cover(true); setTimeout(() => { menus.end(); hud.cover(false); }, still() ? 100 : 1400); };
-g.ctl.onPause = pause; hud.onBack = pause;
+if (!test) g.onWritten = (level, was, next) => { reaching = true; const n = ORDER.indexOf(next); if (n > prefs.reached) set({ reached: n }); if (document.pointerLockElement) document.exitPointerLock(); menus.written(level, was, next); };
+/** The great map, from the middle of play. The key that opened it closes it. */
+function map() { if (g.paused || menus.page || g.sim.cutscene || g.sim.player.state === 'dead') return; if (document.pointerLockElement) document.exitPointerLock(); menus.map(); }
+addEventListener('keydown', e => { if (menus.page === 'map' && !e.repeat && !hud.nav.idle && !pad?.up && g.ctl.bindings.map.includes(e.code)) { e.preventDefault(); menus.back(); } }, true);
+hud.chart.root.addEventListener('click', map); g.ctl.onMap = map; g.ctl.onPause = pause; hud.onBack = pause;
 
 g.warms = !test || q.has('warm'); g.fits = !test || q.has('fits');
-if (test) { hud.cover(false); await g.init(); await g.load(q.get('level') ?? 'wood'); Object.assign(window, { __g: g, __ui: { menus, hud, prefs, set } }); g.paused = false; }
+if (test) { hud.cover(false); await g.init(); await g.load(q.get('level') ?? 'wood'); Object.assign(window, { __g: g, __ui: { menus, hud, prefs, set, post, pad, taker } }); g.paused = false; }
 else {
   if (q.has('open')) Object.assign(window, { __g: g }); // tools/journey.mjs plays the real page, menus and saves and all
   let held = false; // a refused request also reports a change, and must not pause
@@ -98,6 +145,6 @@ else {
     await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => g.save()); }
     // Saves from before there was a list of cantos.
     if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(start); await upon(start in LEVELS ? start : 'wood'); menus.title(); hud.cover(false); let last = performance.now(), start9 = false;
-    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else { if (!g.paused && !g.stage?.loading && g.pace.frame(t - last)) g.resize(); g.frame((t - last) / 1000); } last = t; });
+    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else { if (!g.paused && !g.stage?.loading && g.pace.frame(t - last)) g.resize(); g.frame((t - last) / 1000); taker?.frame(t - last); } last = t; });
   } catch (e) { console.error(e); hud.cover(true, 'This browser could not open the way down. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on.'); }
 }

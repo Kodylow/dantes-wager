@@ -6,7 +6,7 @@ import { offscreen, ramp, Step } from './gpu.ts';
 const { Fn, length, texture, uniform, uv, vec2, vec4 } = tsl;
 /** Something that bends the light behind it. `lift`: how many times taller than wide it stands. */
 export interface Shimmer { p: Vector3; size: number; power: number; lift: number }
-const MOST = 8, W = 192, H = 108;
+const MAX = 0.012, MOST = 8, W = 192, H = 108;
 
 /** Hot air over fires, and the front of a gust, as a small picture of how far each part of the screen is pushed aside. */
 export class Haze {
@@ -16,7 +16,7 @@ export class Haze {
     this.step = new Step('haze', Fn(() => {
       const p = vec2(uv().x.mul(this.aspect), uv().y.oneMinus()).toVar(), out = vec2(0).toVar();
       this.at.forEach((a, i) => { const d = vec2(p.x.sub(a.x), p.y.sub(a.y).div(this.lift[i])).div(a.z.max(0.0001)), k = ramp(1, 0.1, length(d)).mul(a.w), q = p.div(a.z.max(0.02)); out.addAssign(texture(noiseTexture(), vec2(q.x.mul(0.21).add(i * 0.37), q.y.mul(0.12).add(clock.mul(0.23)))).rg.add(texture(noiseTexture(), vec2(q.x.mul(0.5), q.y.mul(0.3).add(clock.mul(0.41)))).gb).sub(1).mul(k)); });
-      return vec4(out.x.div(this.aspect), out.y, 0, 1);
+      /* However near the front is, a point of the picture is pushed aside by no more than a hundredth or so of its height. More than that tears it into blocks. */ const l = length(out).max(1e-5), kept = out.mul(l.div(MAX).tanh().mul(MAX).div(l)); return vec4(kept.x.div(this.aspect), kept.y, 0, 1);
     })());
   }
   /** Returns null when nothing in view is hot. `clear`: can the eye see there? */

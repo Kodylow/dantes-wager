@@ -35,7 +35,7 @@ export function west(k: Build) {
   k.go('run', -314, dikeTop(6), -262);
 
   // --- 7. Thieves: down into the dark, and what you stood on is taken. ---
-  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way'); k.enemies.at(-1)!.guise = 'gilded';
+  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way'); k.enemies.at(-1)!.guise = 'gilded'; k.enemies.at(-1)!.name = 'miser';
   k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-293]);
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
@@ -91,25 +91,29 @@ export function west(k: Build) {
   // The mad flight. His ship comes up out of the flames, and he sails her once more. She stops for whoever climbs aboard, and the way he told it is the way she goes:
   // three times round, lower at every turn, and then the prow goes down. Whoever is not off her by then goes too.
   const V = 4.8, dock = at(-282, r + 10, -333), path = [at(0, -24, 0), at(0, 0, 0)], stops: number[] = [1], to = (x: number, y: number, z: number) => path.push(at(x - dock.x, y, z - dock.z));
-  to(-275, -0.5, -329); to(-266, -1, -328); stops.push(path.length - 1);
-  const turn = (n: number, r0: number) => { for (let i = 1; i <= 16; i++) { const a = Math.PI + i * Math.PI / 8; to(-253 + Math.cos(a) * r0, -1.4 - (n + i / 16) * 1.6, -328 + Math.sin(a) * r0); } };
-  to(-258.6, -1.4, -328); turn(0, 5.6); stops.push(path.length - 1); turn(1, 5.6); turn(2, 5.6); to(-250, -10.5, -335); to(-246, -12.3, -338.2); stops.push(path.length - 1); to(-243, -13.5, -338); to(-241, -32, -336);
+  to(-275, -0.5, -331); to(-266, -1, -330.4); stops.push(path.length - 1);
+  const turn = (n: number, r0: number) => { for (let i = 1; i <= 16; i++) { const a = Math.PI + i * Math.PI / 8; to(-253 + Math.cos(a) * r0, -1.4 - (n + i / 16) * 1.6, -330.4 + Math.sin(a) * r0); } };
+  to(-258.6, -1.4, -330.4); turn(0, 5.6); stops.push(path.length - 1); turn(1, 5.6); turn(2, 5.6); to(-250, -10.5, -336); to(-246, -12.3, -338.2); stops.push(path.length - 1); to(-243, -13.5, -338); to(-241, -32, -336);
   const ship = k.mover(k.slab(dock.x, dock.y, dock.z, SHIP.long, SHIP.wide, 1, { id: SHIP.id }), path, { id: 'mad-flight', mode: 'once', speed: V, off: true, ease: false });
   const legs = path.slice(1).map((p, i) => Math.hypot(p.x - path[i].x, p.y - path[i].y, p.z - path[i].z) / V), secs = (i: number) => legs.slice(i ? stops[i - 1] : 0, stops[i]).reduce((n, t) => n + t, 0);
   const deck = (i: number, x = 0, z = 0) => at(dock.x + path[stops[i]].x + x, dock.y + path[stops[i]].y, dock.z + path[stops[i]].z + z), sail = { do: 'switch', id: 'mad-flight', on: true } as const, moor = { do: 'switch', id: 'mad-flight', on: false } as const;
   const crew = (id: string, kind: 'umbra' | 'hound', i: number, x: number, z: number) => { const p = deck(i, x, z); k.foe(id, kind, p.x, p.y, p.z, `crew${i}`, { dormant: true, yaw: x > 0 ? Math.PI / 2 : -Math.PI / 2 }); };
   crew('crew1a', 'umbra', 1, 5, 0.6); crew('crew1b', 'umbra', 1, -5, -0.6); crew('crew2a', 'hound', 2, 5.2, -1); crew('crew2b', 'hound', 2, -5.2, 1); crew('crew2c', 'umbra', 2, 5.6, 1.4);
-  // She sails only with him on her boards, so that nobody is left behind and no checkpoint is taken in the air beside her.
-  const on = (i: number) => { const p = deck(i); return zone(p.x, p.y + 0.6, p.z, 14, 1.6, 7); };
+  // She sails only with him well inside her rails, and half a second after his checkpoint: so nobody is left behind, and nobody wakes from a death with the deck sliding out from under him.
+  const on = (i: number) => { const p = deck(i); return zone(p.x, p.y + 0.6, p.z, 11, 1.6, 4.6); };
+  // Archers on the far bank have the range of her as she turns, and show where the bank is.
+  k.foe('bank1', 'archer', -259, dikeTop(8), -346.2, 'bank', { dormant: true, yaw: Math.PI }); k.foe('bank2', 'archer', -240, dikeTop(8), -346.2, 'bank', { dormant: true, yaw: Math.PI });
+  k.view(zone(-296, r + 13.4, -338.6, 5, 3.4, 7.4), at(dock.x + 1, dock.y + 1.5, dock.z), 'mad');
   const sea = { ...zone(-292, r - 13, -329, 132, 12, 30) };
   k.triggers.push({ id: 'mad', after: 'malebolge-ulysses', delay: 0.4, actions: [sail, { do: 'objective', text: 'Go aboard his ship' }] }, { id: 'moored', after: 'mad', delay: secs(0), actions: [moor] },
-    { id: 'aboard', zone: zone(dock.x, dock.y + 1, dock.z, 11, 3, 6), after: 'moored', actions: [{ do: 'checkpoint' }, { do: 'heal' }, sail, { do: 'objective', text: 'Sail with him' }] },
+    { id: 'on-deck', zone: on(0), after: 'moored', actions: [{ do: 'checkpoint' }, { do: 'heal' }] }, { id: 'aboard', zone: on(0), after: 'on-deck', delay: 0.5, actions: [sail, { do: 'objective', text: 'Sail with him' }] },
     { id: 'berth1', after: 'aboard', delay: secs(1), actions: [moor, { do: 'objective', text: 'His crew still want the oars' }, { do: 'spawn', group: 'crew1' }] },
-    { id: 'won1', cleared: 'crew1', after: 'berth1', delay: 0.8, actions: [{ do: 'heal' }] }, { id: 'cast1', zone: on(1), after: 'won1', actions: [{ do: 'checkpoint' }, sail, { do: 'hint', text: WHIRL }] },
+    { id: 'won1', cleared: 'crew1', after: 'berth1', delay: 0.8, actions: [{ do: 'heal' }] }, { id: 'held1', zone: on(1), after: 'won1', actions: [{ do: 'checkpoint' }] }, { id: 'cast1', zone: on(1), after: 'held1', delay: 0.5, actions: [sail, { do: 'hint', text: WHIRL }] },
     { id: 'berth2', after: 'cast1', delay: secs(2), actions: [moor, { do: 'spawn', group: 'crew2' }] },
-    { id: 'won2', cleared: 'crew2', after: 'berth2', delay: 0.8, actions: [{ do: 'heal' }] }, { id: 'cast2', zone: on(2), after: 'won2', actions: [{ do: 'checkpoint' }, sail, { do: 'objective', text: 'Leap for the bank when she comes to it' }] },
+    { id: 'won2', cleared: 'crew2', after: 'berth2', delay: 0.8, actions: [{ do: 'heal' }] }, { id: 'held2', zone: on(2), after: 'won2', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'bank' }] }, { id: 'cast2', zone: on(2), after: 'held2', delay: 0.5, actions: [sail, { do: 'objective', text: 'Leap for the bank when she comes to it' }] },
     { id: 'berth3', after: 'cast2', delay: secs(3), actions: [moor] }, { id: 'founders', after: 'berth3', delay: 4, actions: [sail, { do: 'hint', text: DROWNED }] },
-    { id: 'sea', zone: sea, after: 'aboard', actions: [{ do: 'hurt', damage: 999 }] }, { id: 'sea2', zone: sea, after: 'sea', delay: 0.5, actions: [{ do: 'hurt', damage: 999 }] });
+    // Once she has sailed the valley burns: under her, along the bank he came from, and at the prow. There is no way on from there, so nobody may be left standing on it.
+    ...[sea, zone(-292, r - 3, -316.6, 132, 32, 4.6), zone(-296, r + 13.4, -338.6, 5, 3.4, 7.4)].flatMap((z, i) => [0, 1].map(n => ({ id: `sea${i}${n}`, zone: z, after: n ? `sea${i}0` : 'aboard', delay: n ? 0.5 : undefined, actions: [{ do: 'hurt', damage: 999 } as const] }))));
   k.wait(-296, r + 12, -337, 'moored', 2); k.ride(ship, stops[3], 1);
   k.go('run', -246, dikeTop(8), -348); k.go('run', -264, dikeTop(8), -351);
   // False counsel: a flame that gives bad directions, politely.
@@ -161,7 +165,7 @@ export function west(k: Build) {
   const p = ditch(10), w = p.floor; // Its floor has fallen through in the middle, and the well shows below.
   k.bed({ ...p, x0: -249 }, null); k.slab(-256, w, -411.5, 14, 19, 3, { skin: 'earth' }); k.bed({ ...p, x1: -291 }, null); k.slab(-277, w, -406.5, 28, 9, 3, { skin: 'earth' }); k.spans.push({ c: at((p.x0 + p.x1) / 2, w - 1.5, (p.za + p.zb) / 2), h: at((p.x1 - p.x0) / 2, 1.5, 15) }); k.wall(-262.6, w, -416, 0.7, 10, 1.2); k.wall(-256, w, -420.6, 14, 0.7, 1.2); k.wall(-291.4, w, -421.5, 0.7, 21, 1.2); k.dx = SHIFT[10];
   k.slab(-294, p.outer, p.za - 0.5, 4, 1, 20, { climb: true });
-  k.slab(-279 - k.dx, w + 25, -414, 22, 0.7, 25, { skin: 'marble' });                                                           // a fair wall, so that nobody leaps onto the coins from above
+  for (const [x, wd, t] of [[-288, 4, 24.6], [-283.6, 4.8, 26.4], [-278.7, 5, 25.1], [-273.6, 5.2, 27], [-269.5, 3, 25.4]]) k.slab(x - k.dx, w + t, -414, wd, 0.9, t, { skin: 'masonry' });   // the stump of a wall, so that nobody leaps onto the coins from above
   k.go('run', -306, dikeTop(9), -399);
   k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.falseStone(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-294.5, -51, -410.5, 4, 4, 8, 'marble');
   k.go('run', -288, w, -415);
@@ -202,7 +206,7 @@ export function west(k: Build) {
   k.go('run', -297, dikeTop(10), -456); k.go('run', -300, dikeTop(10) - 0.4, -462); k.go('gust', -300, dikeTop(10) - 0.6, -478.5); k.go('gust', -304, dikeTop(10) - 1, -493.5); k.go('gust', -300, dikeTop(10) - 1.4, -509); k.go('interact', -300, dikeTop(10) - 1.4, -512);
 
   k.rest('cp7b', -266, ditch(7).floor, -286, undefined, 14, 12);
-  k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Climb out of the seventh ditch', 132);
+  k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Put down the thief', 132);
   k.rest('cp8', -300, dikeTop(8), dikeZ(8), 'Cross the ninth ditch', 132); k.rest('cp9', -300, dikeTop(9), dikeZ(9), 'The last ditch', 132); k.rest('cp10', -300, dikeTop(10), -438, 'Find the way down to the well', 120, 8);
   k.hint('h-ten', -324, dikeTop(9), -395, 'Here the honest-looking stone is the false coin. Trust nothing for its looks.', 14, 10);
 }

@@ -19,6 +19,11 @@ Needs `pip install bpy numpy pillow scipy` (Blender as a Python module). Put the
 3. `clips.py` puts both hands exactly on the hilt, spares the wrists, lifts the head, and writes the clip and its marks (`hit`, `plant`, `travel`, `root`).
 4. Look: `look.mjs out.png "body=..&weapon=/assets/weapon/sword.glb&clips=/assets/anim/hero.glb&clip=hero/heavy&from=.3&to=1.2&n=8"`.
 
+**Better, and now the way to do it: several blows as one movement (`combo.py`).** With the blade drawn for every frame the body only follows the hand, and each cut starts and stops by itself. `combo.py` asks for much less: a sentence, the hand and blade at each hit, the wound pose before each hit, and the guard at both ends. Hips, feet, shoulders and the left arm are the model's own.
+- `make` a couple of dozen takes, `score` them (how surely each cut goes through what stands before him, and the right way), `wrists` holds the best to a man's limits, `score` again because that can weaken a cut, then `clip`.
+- One clip, `hero/combo`, holds all four cuts. `src/render/body/blows.ts` cuts it at the branch points with `cuts()`, and `flow: true` lets it run through them at an even pace, so that each recovery is the next wind-up. Every contact stays at the tick `moves.ts` gives it.
+- Look at it with `node tools/swings.mjs combo --slow 3`, and measure it with `--measure`: no wrist past 60 degrees, the point between 20 and 45 m/s.
+
 Walking, falling and being hit need no path: a sentence is enough. **Write it as a sentence: "A person falls to both knees."** With no capital or no full stop the model ignores it and the body just stands there.
 
 Walks and idles are recorded people instead: `stride.py` cuts loops from 100STYLE. The runs in it are too slow for a charge; those use a generated run.
@@ -59,3 +64,8 @@ The cutscene cast can wear a sculpted body too: give its entry in `src/render/bo
 
 Crowds who only wait (Limbo) are `throng.py`: six poses, a robe and a hooded mantle dropped on each by a cloth simulation, baked to three thicknesses with no skeleton. `throng(who, {...})` in `src/render/assets/throng.ts` draws hundreds in at most twenty draw calls, chooses by distance and leaves out whoever is behind the camera.
 Crowds who move are `Crowd` in `src/render/assets/crowd.ts`, or `filmed()` in the same file where the graphics card works out the places (the 7,000 of the Gate). A clip may be named `a+b`: the legs of `a` under the arms and head of `b`. The shade comes in four thicknesses: `shade` (11,400 triangles), `shade-far` (1,900), `shade-mid` (530, from `shade-far` by `gltf-transform weld` and `simplify --ratio .27 --error .1`) and `shade-dot` (68, no texture, by `speck.mjs`).
+
+## How Dante gets about
+Running, turning, stopping, leaping, vaulting, climbing and dodging are not clips played one after another. `moves.py` asks Kimodo (Apache-2.0; what it makes is ours) for hundreds of takes along drawn paths: `python3 tools/assets/moves.py list`, then `make`, on a graphics card. `moveset.json` names the ones chosen, with the seconds that belong to the sim's own move; `python3 tools/assets/moveset.py <takes dir>` packs them into `anim/move.bin`. In the game `src/render/body/moves.ts` finds the moment most like how he stands and where he is going, `mover.ts` carries him from one to the next with his feet where they are, and `skin.ts` holds his feet to the ground (`tread`) and his hands to the stone (`clutch`). The sim is only read.
+- A path over 14 m makes Kimodo lose the ground: keep to 12. For vaults and leaps fix only the start and the end (`loose`), make 20 seeds, and pick by eye: fewer than half leave the ground. Holding the hips to a height bends him double.
+- `node tools/moves.mjs run,parkour,climb,jump,fight,roll --measure --leaps` says how far planted feet slide and names every joint that snaps in one frame. Without `--measure` it films them.

@@ -24,7 +24,7 @@ const P = Math.PI, T = (kind: PropKind, x: number, z: number, yaw = 0, size = 1)
 ];
 const z1 = { x: 0, z: 1 }, x1 = { x: 1, z: 0 };
 export default level(k, {
-  id: 'slaughter', place: 'arena', title: 'The Slaughter', canto: 'Cantos VIII–IX', spawn: at(0, 0, 8.5), yaw: 0, foes: 'common', mood: arena.mood, rivals: { first: 14, back: 24, most: 4 }, turners: true, /* When it is thickest, in at the iron gate and up through the midst of them to the steps. */ sent: { id: 'sent', dead: 200, path: [at(0, 0, 14), at(0.8, 0, 7), at(-0.6, 0, 0), at(0, 0, -5.4), at(0, 0, -6)], rod: { at: 19.3, secs: 3.4 } },
+  id: 'slaughter', place: 'arena', title: 'The Slaughter', canto: 'Cantos VIII–IX', spawn: at(0, 0, 8.5), yaw: 0, foes: 'common', mood: arena.mood, rivals: { first: 14, back: 24, most: 4 }, turners: true, gifts: { weapons: ['blade', 'spear', 'chain'], forms: { blade: 3, spear: 3, chain: 3 } }, /* When it is thickest, in at the iron gate and up through the midst of them to the steps. */ sent: { id: 'sent', dead: 200, path: [at(0, 0, 14), at(0.8, 0, 7), at(-0.6, 0, 0), at(0, 0, -5.4), at(0, 0, -6)], rod: { at: 19.3, secs: 3.4 } },
   // The four bowls burn for whoever takes the fire first, and the fallen tower gives stone.
   springs: [...BOWLS.map(([x, y, z], i) => ({ id: `bowl${i}`, kind: 'fire' as const, p: at(x, y - 0.3, z) })), { id: 'fallen-stone', kind: 'earth', p: at(-10.6, 0.4, -7.4), full: 5 }],
   horde: { group: 'horde', start: FIRST, most: 64, grow: 0.8, things, within: { x: 14.6, z: 15 }, beats: [{ at: 40, group: 'first-giant' }, { at: 90, group: 'captain' }, { at: 150, group: 'giants' }, { at: 240, group: 'drivers' }], mouths: [

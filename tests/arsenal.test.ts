@@ -33,7 +33,7 @@ describe('content', () => {
   it('no other weapon kills faster than the blade: each is better at one thing only', () => {
     const rate = (chain: { hits: readonly { dmg: number }[]; light: number }[]) => chain.reduce((s, m) => s + m.hits.reduce((a, h) => a + h.dmg, 0), 0) / chain.reduce((s, m) => s + m.light, 0);
     const blade = rate([heroMove('light1'), heroMove('light2'), heroMove('light3'), heroMove('light4')]);
-    expect(rate([ARMS.lash1, ARMS.lash2])).toBeLessThan(blade * 0.6); expect(rate([ARMS.pierce1, ARMS.pierce2])).toBeLessThan(blade * 1.02);
+    expect(rate([ARMS.ring1, ARMS.ring2, ARMS.ring3])).toBeLessThan(blade * 0.6); expect(rate([ARMS.pierce1, ARMS.pierce2])).toBeLessThan(blade * 1.02);
   });
   it('every foe warns for at least half a second, commits before it strikes, and is open after', () => {
     for (const f of [...Object.values(FOES), ...Object.values(GUISES).map(g => ({ id: g.id, moves: { cast: g.move } as Record<string, CastMove> }))]) for (const [id, m] of Object.entries(f.moves)) {

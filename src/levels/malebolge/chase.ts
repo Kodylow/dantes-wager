@@ -62,7 +62,7 @@ export function chase(k: Build) {
     { id: 'cpA', zone: zone(-172, y + 6.5, z + 4, 14, 4, 6), after: 'malebranche.betrayed', actions: [{ do: 'checkpoint' }] },
     { id: 'cpB', zone: zone(-252, y + 5.5, z, 7, 4, 5), after: 'malebranche.betrayed', actions: [{ do: 'checkpoint' }] },
     { id: 'edge', after: 'malebranche.bank', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let him take you' }] },
-    { id: 'safe', after: 'malebranche.won', actions: [{ do: 'cutscene', id: 'malebolge-rim' }] },
+    { id: 'safe', after: 'malebranche.won', actions: [{ do: 'cutscene', id: 'malebolge-rim' }, { do: 'checkpoint' }] },
     { id: 'safe2', after: 'malebolge-rim', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Walk with the gilded people' }] },
   );
 }
