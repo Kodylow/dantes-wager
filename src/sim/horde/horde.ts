@@ -30,6 +30,8 @@ export interface Prop { kind: PropKind; x: number; y: number; z: number; yaw: nu
 /** Half its length, how thick it is to each side, and how tall. A cage hangs over their heads. */
 const PROP: Record<PropKind, { l: number; r: number; h: number } | null> = { rack: { l: 0.95, r: 0.4, h: 1.7 }, barrel: { l: 0, r: 0.38, h: 1 }, cart: { l: 0.6, r: 0.7, h: 1.2 }, cage: null, urn: { l: 0, r: 0.35, h: 0.9 }, slab: { l: 0.6, r: 0.42, h: 0.5 }, stake: { l: 0, r: 0.2, h: 1.7 }, barricade: { l: 0.95, r: 0.5, h: 1.3 } };
 
+/** How much faster than for a barrel a body must fly to go through it. */
+const STOUT: Partial<Record<Prop['kind'], number>> = { slab: 6, cart: 3.6, barricade: 1.5, rack: 1.3 };
 export class Horde {
   private s: Sim; private minds = new Map<string, Mind>(); private cells = new Map<number, Enemy[]>(); private wait = 2.5; private rest = 1; private pour = 0; private mouth = 0; private called = new Set<string>(); private met = false;
   /** The surge now running: its bearing from him, and seconds left. */ wave: { a: number; t: number } = { a: 0, t: 0 };
@@ -140,12 +142,12 @@ export class Horde {
   private trample() {
     const s = this.s, P = s.player, sp = Math.hypot(P.vel.x, P.vel.z); this.things.forEach((t, i) => { if (!t.whole) return; const at = (p: V3) => this.off(t.o, p)?.d ?? 99;
       if (sp > 1.5 && at(P.p) < 0.4) { this.smash(i, P.p, { x: P.vel.x * 1.15, y: 1, z: P.vel.z * 1.15 }); return; }
-      for (const d of s.rites.dooms.live) if (!d.over && hdist(d.kind === 'earth' || d.kind === 'ice' ? d.at : { x: d.from.x - Math.sin(d.yaw) * d.r, y: 0, z: d.from.z - Math.cos(d.yaw) * d.r }, t.o) < 1.9 && (d.phase > 0 || d.kind !== 'earth' && d.kind !== 'ice')) { const f = fwd(d.yaw), k = d.kind === 'wind' ? 13 : 8; this.smash(i, t.o, { x: f.x * k, y: d.kind === 'earth' ? 6 : 3, z: f.z * k }); return; }
+      for (const d of s.rites.dooms.live) if (!d.over && !(d.kind === 'wind' && (STOUT[t.o.kind] ?? 1) > 3) /* stone and a laden cart stand in any wind */ && hdist(d.kind === 'earth' || d.kind === 'ice' ? d.at : { x: d.from.x - Math.sin(d.yaw) * d.r, y: 0, z: d.from.z - Math.cos(d.yaw) * d.r }, t.o) < 1.9 && (d.phase > 0 || d.kind !== 'earth' && d.kind !== 'ice')) { const f = fwd(d.yaw), k = d.kind === 'wind' ? 13 : 8; this.smash(i, t.o, { x: f.x * k, y: d.kind === 'earth' ? 6 : 3, z: f.z * k }); return; }
       for (const e of s.enemies) if (!e.common && LIVE(e) && e.state !== 'vault' && at(e.p) < T.enemy[e.spawn.kind].r) { const f = fwd(e.yaw); this.smash(i, e.p, { x: f.x * 5, y: 1.5, z: f.z * 5 }); return; } });
   }
   /** A body that flies at `sp` goes through whatever is in its way. True if it struck something. */
   crash(e: Enemy, sp: number): boolean {
-    if (sp < HORDE.crash) return false; for (let i = 0; i < this.things.length; i++) { const t = this.things[i]!; if (!t.whole || (this.off(t.o, e.p)?.d ?? 99) > 0.4) continue; this.smash(i, e.p, { x: e.push.x * 0.9, y: 1.2, z: e.push.z * 0.9 }); e.push.x *= 0.75; e.push.z *= 0.75; return true; } return false;
+    if (sp < HORDE.crash) return false; for (let i = 0; i < this.things.length; i++) { const t = this.things[i]!; if (!t.whole || sp < HORDE.crash * (STOUT[t.o.kind] ?? 1) || (this.off(t.o, e.p)?.d ?? 99) > 0.4) continue; this.smash(i, e.p, { x: e.push.x * 0.9, y: 1.2, z: e.push.z * 0.9 }); e.push.x *= 0.75; e.push.z *= 0.75; return true; } return false;
   }
 
   // --- the heart --------------------------------------------------------------

@@ -29,7 +29,7 @@ export class Fight {
   private put(ls: Layer[], o: PlayOpt = {}, must = false) {
     const t = this.mix.ctx.currentTime; this.lately = this.lately.filter(x => x > t - 0.1 && x < t + 3); const n = this.lately.filter(x => x < t + 0.05).length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2);
     // No tenth of a second, now or still to come, is given more than can be told apart. The loudest are seated first, and for a death there is always room.
-    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 13) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
+    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; let at = t + (l.at ?? 0); if (must && !i) while (at < t + 0.6 && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 18) l.at = (at += 0.04) - t; /* Forty who die in one instant are heard to fall one after another. */ if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 13) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
   }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }, !!c.kill); }
