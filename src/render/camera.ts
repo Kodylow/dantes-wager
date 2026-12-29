@@ -426,7 +426,7 @@ export class Rail {
     // Whatever has thrown the lens or the hero about, he cannot leave the picture: near its edge the aim is brought to him, however close he is.
     if (Math.abs(roll) >= 0.2) return; const e = this.cam.position, r = this.cam.rotation, dx = p.x - e.x, dy = p.y + 1.1 - e.y, dz = p.z - e.z, flat = Math.hypot(dx, dz), up = this.cam.fov * Math.PI / 360, wide = Math.atan(Math.tan(up) * this.cam.aspect), past = (a: number, m: number) => Math.sign(a) * Math.max(0, Math.abs(a) - m);
     // Straight above him there is no way to turn, only to look down, past the upright if need be.
-    r.y += past(angDiff(Math.atan2(-dx, -dz), r.y), wide * 0.8) * Math.max(smooth((flat - 0.08) / 0.25), 1 - smooth(Math.abs(dy) / 0.5)); const ahead = -dx * Math.sin(r.y) - dz * Math.cos(r.y); r.x += past(Math.atan2(dy, ahead) - r.x, up * 0.84);
+    r.y += past(angDiff(Math.atan2(-dx, -dz), r.y), wide * 0.8) * Math.max(smooth((flat - 0.08) / 0.25), 1 - smooth(Math.abs(dy) / 0.5)); const ahead = -dx * Math.sin(r.y) - dz * Math.cos(r.y); /* Among many he bends and kneels to his work, so his chest is held higher off the bottom edge. */ const low = Math.atan2(dy, ahead) - r.x; r.x += past(low, up * (low < 0 ? lerp(0.84, 0.56, smooth(this.mass.x * 1.6)) : 0.84));
   }
   /** Direction of an undirected kick: away from the nearest attacker when hurt, otherwise the way the player strikes. */
   private blow(sim: Sim, p: V3): V3 {

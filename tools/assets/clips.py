@@ -72,8 +72,8 @@ def spans(on):
         if v and s is None: s = i
         if not v and s is not None: r.append([round(s / 30, 3), round((i - 1) / 30, 3)]); s = None
     return r
-OWN = {'scissors': 'umbra', 'furnace': 'umbra', 'colossus': 'brute'}   # who dies in each finisher; its half goes in that body's file
-def whose(i): a = i.split('/'); return ('umbra' if a[0] == 'fiend' else a[0]) if a[0] != 'finish' else 'hero' if a[2] == 'hero' else OWN[a[1]]
+OWN = {'scissors': 'umbra', 'furnace': 'umbra', 'colossus': 'brute'}   # who dies in each finisher; its half goes in that body's file. A finisher not named here goes whole, both halves, into anim/finish.glb
+def whose(i): a = i.split('/'); return ('umbra' if a[0] == 'fiend' else a[0]) if a[0] != 'finish' else 'finish' if a[1] not in OWN else 'hero' if a[2] == 'hero' else OWN[a[1]]
 if __name__ == '__main__':
     if sys.argv[1] in {i.split('/')[0] for i in BLOWS}:   # python3 clips.py hero <takes dir> out.glb : every blow and stride of one fighter, each from the take chosen in takes.json
         best = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'takes.json'))); L = [dict(id=i, take=f"{i.replace('/', '-')}_{best.get(i, 0)}", **({'grip': ['Right', 'Left']} if i.startswith('finish/') and i.endswith('hero') else {})) for i in BLOWS if whose(i) == sys.argv[1]]
