@@ -42,7 +42,7 @@ class Rig implements GuardianRig {
       const sh = V(AT.arm, s), el = V(AT.fore, s), wr = V(AT.hand, s), arm = B.copy(el).sub(sh).cross(C.copy(wr).sub(el)).clone(); this.rest['arm' + n] = frame(A.copy(el).sub(sh), arm, new Quaternion()); this.rest['fore' + n] = frame(A.copy(wr).sub(el), arm, new Quaternion());
       for (const [k, a, b] of [['thigh', AT.thigh, AT.shin], ['shin', AT.shin, AT.cannon], ['cannon', AT.cannon, AT.hoof]] as const) this.rest[k + n] = frame(A.copy(V(b, s)).sub(V(a, s)), X1, new Quaternion());
     }
-    const rock = rockMaterial(); this.slabs = g.slabs.map((s, i) => new SlabRig(s, i + 1, rock, i === g.slabs.length - 1)); this.debris = new Debris(rock); this.wave = new Wave(g, rock); this.rocks = [rockMesh(rock, 4, 0.62), rockMesh(rock, 11, 0.55)];
+    const rock = rockMaterial(); this.slabs = g.slabs.map((s, i) => new SlabRig(s, i + 1, rock, i === g.slabs.length - 1)); this.debris = new Debris(rock); this.wave = new Wave(g, rock, this.debris); this.rocks = [rockMesh(rock, 4, 0.62), rockMesh(rock, 11, 0.55)];
     this.root.add(this.him, this.debris.root, this.wave.mesh, ...this.rocks, ...this.slabs.map(s => s.mesh)); if (sim.level.id === 'arena-minotaur') this.root.add(brokenMountain(sim.level, rock));
     this.snap(sim);
   }

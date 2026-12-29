@@ -39,6 +39,15 @@ describe('the Minotaur', () => {
     }
   });
   it('is not won by standing still', () => { const r = trial(arena, 1, EXPERT, 200, s => s.fired.has('enter') ? NO_INPUT : { ...NO_INPUT, mz: -1 }); expect(r.ok).toBe(false); expect(r.deaths).toBeGreaterThan(0); });
+  it('leaves nowhere to live: not at his back, and not running rings round him', () => {
+    const steer = (s: GuardedSim, x: number, z: number): Input => { const P = s.player.p, d = Math.hypot(x - P.x, z - P.z) || 1; return { ...NO_INPUT, mx: d > 0.4 ? (x - P.x) / d : 0, mz: d > 0.4 ? (z - P.z) / d : 0, sprint: d > 2 }; };
+    const back = (s: GuardedSim) => { const g = me(s); return steer(s, g.p.x + Math.sin(g.yaw) * 1.8, g.p.z + Math.cos(g.yaw) * 1.8); }, ring = (s: GuardedSim) => { const a = s.time * 0.75; return steer(s, Math.cos(a) * 11, Math.sin(a) * 11); };
+    for (const [f, least] of [[back, 10], [ring, 5]] as const) for (const n of [1, 2]) { const r = trial(arena, n, EXPERT, 120, s => s.fired.has('enter') ? f(s) : { ...NO_INPUT, mz: -1 }); expect(r.ok).toBe(false); expect(r.hurts).toBeGreaterThanOrEqual(least); }
+  });
+  it('explains himself again to whoever goes on striking, and to whoever baits him into bare rock', () => {
+    const heard: string[] = []; trial(arena, 1, EXPERT, 180, s => chase(s, { attack: s.tick % 20 < 2 }), s => { for (const e of s.events) if (e.t === 'hint' && e.text) heard.push(e.text); }); expect(heard.filter(t => t.startsWith('Blows please him')).length).toBeGreaterThan(1);
+    const { s, g, put, run } = fight({ x: 9, y: 0, z: 9 }); let told = ''; for (let i = 0; i < 2; i++) { put('charge', { x: 9, y: 0, z: -5 }, 2.6); g.dir = { x: 0, y: 0, z: -1 }; run(1.5, () => { for (const e of s.events) if (e.t === 'hint') told = e.text; return {}; }, () => g.state !== 'charge'); s.step(NO_INPUT); } for (const e of s.events) if (e.t === 'hint') told = e.text; expect(g.broken).toBe(0); expect(told || s.hint).toContain('charges straight');
+  });
   it('spares anyone one mistake', () => { const { s, put, run } = fight({ x: 0, y: 0, z: 2 }); put('bite', { x: 0, y: 0, z: -9 }, 0.5); let low = 100; run(4, () => { low = Math.min(low, s.player.hp); return {}; }); expect(low).toBeLessThan(70); expect(low).toBeGreaterThan(35); });
   it('keeps what was won when the player dies, and can still be beaten', () => {
     let killed = false; const r = trial(arena, 2, EXPERT, 600, undefined, s => { if (!killed && me(s).broken === 2) { killed = true; s.guardians.kill(); } });

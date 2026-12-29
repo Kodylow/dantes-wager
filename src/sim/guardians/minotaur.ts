@@ -20,6 +20,7 @@ const M = {
   pleased: 1.5, bite: 1.5, back: { v: 6.5, room: 10 }, first: 2.2, paw: 0.95, lock: 0.34, charge: { v: 17, from: 7, acc: 34, half: 1.3, max: 2.6, hurt: 42 }, feint: 4.4, feintOdds: 0.5,
   skid: 0.75, dazed: 1.35, cracked: 1.7, plant: 2.2, reel: 3.6, wroth: { open: 5, wall: 6.6, mercy: 2 }, steadied: 1.7,
   gap: [1.25, 0.95, 0.75, 0.9],
+  /** Patience, once he may act and cannot reach: seconds with the player at his back, and seconds of being led about. Then he breaks the ground, or throws where they are going. */ patience: { back: 1.4, led: 6 }, /** Blows in vain before he is explained again. */ vain: 10,
 } as const;
 export type MinotaurState = 'rest' | 'stalk' | 'gore' | 'turned' | 'sweep' | 'stamp' | 'hurl' | 'bellow' | 'bite' | 'paw' | 'charge' | 'skid' | 'dazed' | 'reel' | 'plant' | 'guard' | 'gallop' | 'shove' | 'won';
 export interface Slab { p: V3; yaw: number; w: number; h: number; d: number; broken: boolean; /** 0 whole to 2 split through. Only the great slab passes through 1. */ cracks: number; /** Seconds since it was last struck, and along which line. */ hit: number; dir: V3 }
@@ -36,7 +37,7 @@ export class Minotaur extends Being<MinotaurSpec> {
   readonly post: V3; readonly inward: V3;
   private bars: Solid[]; private body: Solid; private gate: Solid; private land: World | null = null;
   private told = new Set<string>(); private gap = 1; private last = ''; private names = 0; private nameWait = 0; private sinceSwing = 9; private feint = 0; private chain = 0;
-  private struckYou = false; private near = false; private wrong = 0; private pleased = false; private mercy = 0; private ringHit = false; private stride = 0; private beat = 0; private opened = false; private away = 0;
+  private struckYou = false; private near = false; private wrong = 0; private pleased = false; private mercy = 0; private ringHit = false; private stride = 0; private beat = 0; private opened = false; private away = 0; private led = 0; private back = 0; private vain = 0; /** This stone goes where the runner will be, along the curve they run. */ private sure = false; private course = 0; private bend = 0;
 
   constructor(spec: MinotaurSpec) {
     super(spec); this.p = { ...spec.p }; this.yaw = spec.yaw; this.look = { ...spec.p, y: spec.p.y + 1.6 };
@@ -79,7 +80,7 @@ export class Minotaur extends Being<MinotaurSpec> {
     return false;
   }
   private face(p: V3, rate: number) { this.yaw = turn(this.yaw, yawOf(p.x - this.p.x, p.z - this.p.z), rate * DT); }
-  private act(s: MinotaurState, dur: number, h?: Host) { this.to(s); this.dur = dur; if (h) this.roll = h.rand(); this.beat = 0; }
+  private act(s: MinotaurState, dur: number, h?: Host) { this.to(s); this.sure = false; if (s !== 'stalk' && s !== 'bellow') this.led = this.back = 0; this.dur = dur; if (h) this.roll = h.rand(); this.beat = 0; }
   private settle(h: Host) { const n = this.open ? 3 : this.broken; this.gap = M.gap[n] * (0.8 + h.rand() * 0.5) + (this.pleased ? M.pleased : 0); this.pleased = false; if (this.open) this.act(hdist(this.p, this.post) > 2.5 ? 'gallop' : 'guard', 0); else this.act('stalk', 0); }
   private once(h: Host, key: string, text: string) { if (this.told.has(key)) return; this.told.add(key); h.say('hint', text); }
   private anger(d: number) { this.fury = clamp(this.fury + d, 0, 1); }
@@ -94,6 +95,7 @@ export class Minotaur extends Being<MinotaurSpec> {
     this.look = this.state === 'reel' || this.state === 'won' ? { x: this.p.x + Math.sin(h.time * 1.7) * 4, y: this.p.y + 1, z: this.p.z + Math.cos(h.time * 1.1) * 4 } : { x: P.p.x, y: P.p.y + 1.5, z: P.p.z };
     if (this.won) { this.stagger(h, 0.7); this.place(h); return; }
     if (P.state === 'attack') this.sinceSwing = 0;
+    if (Math.hypot(P.vel.x, P.vel.z) > 2) { const c = yawOf(P.vel.x, P.vel.z); this.bend += (clamp(angDiff(c, this.course) / DT, -2, 2) - this.bend) * 3 * DT; this.course = c; } else this.bend = 0;
     if (h.blow) { if (hdist(h.blow.p, this.p) < M.struckR && P.p.y < this.p.y + 3) this.struck(h, h.blow.heavy); else if (d < 9) h.addIre(M.ire.flail); }
     if (d < 11 && this.sinceSwing > 2.5 && this.steady) this.anger(M.fury.calmNear * DT);
     if (h.pressed('interact') && this.canName(h)) this.named(h);
@@ -119,7 +121,9 @@ export class Minotaur extends Being<MinotaurSpec> {
         this.face(P.p, t < M.hurl.tell ? 3 : 0.5);
         if (!this.beat && t > 0.3) { this.beat = 1; h.cue('tear', this.p); }
         if (this.beat === 1 && t >= M.hurl.tell) {
-          this.beat = 2; const f = fwd(this.yaw), to = { x: P.p.x + P.vel.x * M.hurl.lead, y: P.p.y, z: P.p.z + P.vel.z * M.hurl.lead }, g = h.world.ground(to.x, to.z, P.p.y + 0.6); if (g) to.y = g.y;
+          this.beat = 2; const f = fwd(this.yaw), to = { ...P.p }, lead = this.sure ? M.hurl.fly : M.hurl.lead, w = this.sure ? this.bend : 0;
+          for (let i = 0, n = 12; i < n; i++) { const a = w * lead * (i + 0.5) / n, c = Math.cos(a), s = Math.sin(a); to.x += (P.vel.x * c + P.vel.z * s) * lead / n; to.z += (P.vel.z * c - P.vel.x * s) * lead / n; }
+          const g = h.world.ground(to.x, to.z, P.p.y + 0.6); if (g) to.y = g.y;
           this.stones.push({ from: { x: this.p.x + f.x * 1.3, y: this.p.y + 4.4, z: this.p.z + f.z * 1.3 }, to, t: 0, dur: M.hurl.fly }); this.near = hdist(P.p, to) < M.hurl.r + 2.5; h.strike(to, M.hurl.r, M.hurl.fly, M.hurl.hurt); h.cue('hurl', this.p);
         }
         if (t >= this.dur) this.settle(h); break;
@@ -162,10 +166,15 @@ export class Minotaur extends Being<MinotaurSpec> {
     if (this.away > 2.5 && this.gap <= 0 && d < 30) { this.away = 1; return this.act('hurl', M.hurl.tell + M.hurl.rest, h); }
     const facing = Math.abs(angDiff(yawOf(P.x - this.p.x, P.z - this.p.z), this.yaw));
     if (d > 2.7) { const f = fwd(this.yaw), sp = (d > 11 ? M.trot : M.walk + this.fury) * clamp(1.4 - facing, 0.15, 1); this.go(h, f.x * sp * DT, f.z * sp * DT); }
-    if (this.gap > 0 || high) return;
+    if (this.gap > 0 || high || far) { this.back = 0; return; }
     if (d < 4.1 && facing < 0.6) return this.close(h);
-    if (this.broken >= 2) { if (d > 8) this.act('hurl', M.hurl.tell + M.hurl.rest, h); else if (d > 4.6 && h.rand() < 0.02) this.act('stamp', M.stamp.tell + M.stamp.rest, h); }
+    // Nobody may live at his back, or be followed round the ring for ever.
+    this.led += DT; this.back = d < 4.1 ? this.back + DT : 0;
+    if (this.back > M.patience.back) return this.stamp(h);
+    if (this.led > M.patience.led) { this.act('hurl', M.hurl.tell + M.hurl.rest, h); this.sure = true; return; }
+    if (this.broken >= 2) { if (d > 8) this.act('hurl', M.hurl.tell + M.hurl.rest, h); else if (d > 4.6 && h.rand() < 0.02) this.stamp(h); }
   }
+  private stamp(h: Host) { this.act('stamp', M.stamp.tell + M.stamp.rest, h); h.cue('rear', this.p); }
   /** Something at arm's length: horns to be turned, or an arm to step out from. Never the same three times. */
   private close(h: Host) {
     const heads = h.rand() < 0.55, same = this.last.length >= 2 ? this.last[0] : ''; const gore = same === 'g' ? false : same === 's' ? true : heads; const c = gore ? 'g' : 's'; this.last = this.last.endsWith(c) ? this.last + c : c;
@@ -221,7 +230,7 @@ export class Minotaur extends Being<MinotaurSpec> {
   }
   /** Speed now, for the charge: he gathers himself in the first strides. */
   private speedNow() { return Math.min(M.charge.v, M.charge.from + this.t * M.charge.acc); }
-  private missed(_h: Host) { if (!this.struckYou) this.fury = M.fury.missed; }
+  private missed(h: Host) { if (this.struckYou) return; this.fury = M.fury.missed; if (++this.wrong >= 2 && !this.broken) this.once(h, 'line', 'He charges straight. Stand with a stone slab behind you.'); }
   private meets(i: number, front: number): boolean {
     const b = this.slabs[i], c = Math.cos(b.yaw), s = Math.sin(b.yaw), D = this.dir, rx = this.p.x - b.p.x, rz = this.p.z - b.p.z, lx = rx * c - rz * s, lz = rx * s + rz * c, dx = D.x * c - D.z * s, dz = D.x * s + D.z * c;
     const face = b.d / 2 * Math.sign(lz || 1); if (dz * lz >= 0) return false; const k = (face - lz) / dz; return k >= -0.5 && k <= front + 0.15 && Math.abs(lx + dx * k) < b.w / 2 + 0.35;
@@ -229,7 +238,7 @@ export class Minotaur extends Being<MinotaurSpec> {
   private smash(h: Host, i: number) {
     const s = this.slabs[i], great = i === this.slabs.length - 1; s.hit = 0; s.dir = { ...this.dir }; const at = { x: this.p.x + this.dir.x * M.front, y: this.p.y + 1.5, z: this.p.z + this.dir.z * M.front };
     // The great slab is twice as thick. It splits only when the others no longer hold up the rock with it.
-    if (great && this.broken < this.slabs.length - 1) { s.cracks = Math.max(1, s.cracks); this.fury = M.fury.missed; h.cue('crack', at, 0.7); return this.act('dazed', M.cracked, h); }
+    if (great && this.broken < this.slabs.length - 1) { s.cracks = Math.max(1, s.cracks); this.fury = M.fury.missed; h.cue('crack', at, 0.7); this.once(h, 'great', 'This slab holds while the others stand. Bring him to those first.'); return this.act('dazed', M.cracked, h); }
     s.broken = true; s.cracks = 2; this.land = null; this.solids = this.solids.filter(q => q !== this.bars[i]); h.rebuild(); this.chain = 0; this.names = 0; this.fury = M.fury.broke;
     h.flag(`${this.spec.id}.bar${this.broken}`); h.cue('shatter', at, 1);
     if (this.open) { this.fury = M.fury.fresh; h.say('objective', 'Draw him out of the passage'); return this.act('plant', M.plant, h); }
@@ -240,7 +249,6 @@ export class Minotaur extends Being<MinotaurSpec> {
   private spent(h: Host, _wall: boolean) {
     if (this.struckYou) return this.settle(h);
     if (this.open) return this.beside12(h, M.wroth.open);
-    if (++this.wrong === 2 && !this.broken) this.once(h, 'line', 'He charges straight. Stand with a stone slab behind you.');
     if (this.chain > 0) this.again(h); else this.settle(h);
   }
   /** "Who cannot walk, but staggers here and there" (12.24). */
@@ -258,7 +266,7 @@ export class Minotaur extends Being<MinotaurSpec> {
     const high = P.y > this.p.y + 1.3; if (this.fury >= 1 && !high && inZone(P, { c: this.spec.arena.c, h: { x: this.spec.arena.h.x + 1, y: 50, z: this.spec.arena.h.z + 1 } })) return this.enrage(h);
     if (d < M.shove.near && this.gap < 0.6) return this.act('shove', M.shove.tell + M.shove.rest, h);
     if (this.gap > 0) return; if (d < 4.2 && !high) return this.close(h);
-    if (d < 9 && !high && h.rand() < 0.45) { this.act('stamp', M.stamp.tell + M.stamp.rest, h); h.cue('rear', this.p); } else if (d < 34) this.act('hurl', M.hurl.tell + M.hurl.rest, h);
+    if (d < 9 && !high && h.rand() < 0.45) this.stamp(h); else if (d < 34) this.act('hurl', M.hurl.tell + M.hurl.rest, h);
   }
   private toPost(h: Host, sp: number, ghost: boolean) {
     const d = hdist(this.p, this.post); if (d < 0.05) { if (this.state === 'plant') this.face(h.player.p, 2); return; } const k = Math.min(d, sp * DT) / d, x = (this.post.x - this.p.x) * k, z = (this.post.z - this.p.z) * k; if (this.state === 'gallop' && d > 3) this.face(this.post, 9); else this.face(h.player.p, 5);
@@ -273,7 +281,7 @@ export class Minotaur extends Being<MinotaurSpec> {
   private canName(h: Host) { const P = h.player, d = hdist(P.p, this.p); return this.steady && this.nameWait <= 0 && this.fury < 1 && d >= M.nameFar && d <= M.nameMax && P.state === 'ground' && Math.abs(P.p.y - this.p.y) < 1.3; }
   private named(h: Host) { this.anger(M.fury.name[Math.min(this.names, 2)]); this.names++; this.nameWait = M.nameGap; this.act('bellow', M.bellow, h); h.cue('named', h.player.p); h.cue('bellow', this.p, this.fury); }
   private struck(h: Host, heavy: boolean) {
-    this.anger(-(heavy ? M.fury.heavy : M.fury.struck)); this.laugh = 0.9; h.addIre(M.ire.struck); h.cue('laugh', this.p, 1 - this.fury); this.once(h, 'blows', 'Blows please him. Keep your temper, and he will lose his.');
+    this.anger(-(heavy ? M.fury.heavy : M.fury.struck)); this.laugh = 0.9; h.addIre(M.ire.struck); h.cue('laugh', this.p, 1 - this.fury); if (++this.vain > M.vain) { this.vain = 0; this.told.delete('blows'); } this.once(h, 'blows', 'Blows please him. Keep your temper, and he will lose his.');
     if (this.state === 'reel') this.dur -= M.steadied;
   }
   override prompt(h: Host) { return this.canName(h) ? 'Name the Duke of Athens' : null; }

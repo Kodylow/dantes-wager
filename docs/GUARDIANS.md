@@ -6,7 +6,7 @@ Five beings met as the poem meets them. None has a health bar. Each is won by **
 |---|---|---|---|---|
 | Cerberus | gluttony | does nothing | Fill all three throats with earth, as Virgil does (6.25–27) | 4–6 min |
 | The Minotaur | violence | calms him, and angers you | Keep your head until he loses his; then "Run to the passage" (12.26) | 3–4 min |
-| The Malebranche | malebolge | breaks the truce early | Walk among them without fear, run, then let yourself be carried (23.37–51) | 4–5 min |
+| The Malebranche | malebolge | breaks the truce early | Walk among them without fear, run, then let yourself be carried (23.37–51) | about 1 min without a mistake |
 | Geryon | violence, into malebolge | impossible | Hold on; trust the tail and not the face (17.1–27, 79–136) | about 90 s |
 | Lucifer | dis | meaningless | Hold fast in the wind, and at the centre turn round (34.70–81) | the whole level |
 
@@ -86,12 +86,16 @@ Ten, by name (21.118–123). Three movements:
 
 | Needs | |
 |---|---|
-| `path` | Points on the ground, 6 to 14 m apart, joined by ground the bot can already run: gaps to 5 m, vaults, hops up to 1.1 m. No climbs. 40 to 60 m before `betray`, 150 to 260 m after |
+| `path` | Points on the ground, 6 to 14 m apart, joined by ground the bot can already run: gaps to 5 m, vaults, hops up to 1.1 m. No climbs. 40 to 60 m before `betray`, 150 to 350 m after. A clean runner covers 7 m a second, so length is time |
 | Width | 5 m or more before `betray`, 3 m or more after. Pitch or a drop on one side |
 | `ledge` | At the end of `path`, 6 × 6 m, with a drop beyond of 15 to 35 m |
-| `foot` | The floor of the next ditch, 10 to 30 m out from the ledge, with nothing between |
+| `foot` | The floor of the next ditch, 10 to 30 m out from the ledge, with nothing between but sloping rock below the line |
 
-Checkpoint: put one on a trigger with `after: '<id>.betrayed'`. If the player dies in the chase it starts again from the respawn, with a head start. Flags: `.betrayed`, `.grappled` (two fell in), `.bank`, `.won` (at `foot`).
+Checkpoints: put one on a trigger with `after: '<id>.betrayed'` and another with `after: '<id>.bank'`. If the player dies in the chase it starts again from the respawn, with a head start. Flags: `.betrayed`, `.grappled` (two fell in), `.bank`, `.won` (at `foot`).
+
+Falling into the pitch costs 35 health: Graffiacane hooks you out and throws you onward (22.34–36). Do not kill the player for it with `killY` or a trigger.
+
+Cues: `awake` `form` `halt` `march` `gnash` `jab` `jeer` `growl` `signal` `horn` `turn` `hunt` `breath` `squeeze` `crescendo` `hoof` `wingbeat` `overhead` `drop` `slam` `bar` `leapt` `ducked` `hook` `hooked` `pinch` `flash` `clash` `snatch` `caught` `miss` `grapple` `splash` `hoist` `thrown` `bank` `still` `stab` `taken` `slide` `balk` `foot` `won`.
 
 ### Geryon
 *"The face was as the face of a just man" (17.10). "His tail was wholly quivering in the void" (17.25).*
@@ -139,7 +143,7 @@ Nothing in `src/sim/sim.ts` has to change for these to run: `GuardedSim` in `src
 1. **sim.ts**: a field `guardians = new Guardians(this, seed)`; last thing in `step`, on every path out, `this.guardians.tick(inp)`; first thing in `prompt()`, `this.guardians.prompt() ??`. Add `guardians.hash()` to `hash()`.
 2. **bot.ts**: at the top of `think()`, `const g = s.guardians.advise(this.pr.skill, this.n); if (g) return g;` Also, when a guardian is won, move `i` to the nearest route point still ahead, as `GuardianBot` in `trial.ts` does, because he may have carried the player far.
 3. **game.ts**: `new GuardianRigs(scene, sim)` on load, `.update(sim, dt)` each frame, `.dispose()`, all from `src/render/guardians/index.ts`. After each sim step, pass every `sim.guardians.events` entry to `rigs.event`, to effects and to sound.
-4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. Ignore `look` when the point is behind the player, or the camera tips at the ground.
+4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. Cast `dist` against the world like any other camera distance: it does not know about walls. Ignore `look` when the point is behind the player, or the camera tips at the ground.
 
 When moving solids arrive in `World`, only `Guardians.move` and `rebuild` need to change. `Host` in `types.ts` is everything a guardian may touch.
 
