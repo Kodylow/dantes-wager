@@ -1,9 +1,9 @@
-import { Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeometry, type BufferGeometry, type Material } from 'three/webgpu';
+import { BufferAttribute, Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeometry, type BufferGeometry, type Material } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import type { Form } from '../../../levels/wood/build.ts';
 import { WOOD } from '../../../levels/wood.ts';
 import { bole, crag, fallen, fbm, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
-import { bark, earth, leaf, pit, shaft, stone, water } from './mat.ts';
+import { bark, earth, foliage, leaf, pit, shaft, stone, water } from './mat.ts';
 
 const LOOK: Partial<Record<Form, Look>> = {
   ground: { base: 0x2c241c, high: 0x4a3b28, soft: 0.2, rough: 0.5, cell: 1.5, top: 0x2a231c, topHigh: 0x40362a, topRough: 0.09 },
@@ -32,7 +32,7 @@ export class Land {
     const drop = new Set(WOOD.falls.map(f => f.id));
     for (const { s, form } of WOOD.forms) {
       const { x, z } = s.c, k = LOOK[form];
-      if (k) { hewn(this.at(form === 'ground' ? earth : stone, x, z), s, k, form === 'ground' ? 8 : 34); if (form === 'bank' || form === 'rock') this.crest(s); }
+      if (k) { hewn(this.at(form === 'ground' ? earth : stone, x, z), s, k, form === 'ground' ? 8 : 34); if (form === 'bank' || form === 'rock') this.crest(s); if (s.climb) this.holds(s); }
       else if (form === 'trunk') { bole(this.at(bark, x, z), s, this.r, !!s.climb, s.c.y - s.h.y < 5 || s.c.x < 90); if (s.climb) this.crown(s); }
       else if (form === 'giant') { bole(this.at(bark, x, z), s, this.r, false); this.live.push(s); }
       else if (form === 'stump') bole(this.at(bark, x, z), s, this.r, true);
@@ -85,14 +85,15 @@ export class Land {
     const kinds = [0, 1].map(k => { const m = new Mesher(), r = this.r, H = 26 + k * 5, pts: P3[] = []; let x = 0, z = 0; for (let i = 0; i <= 8; i++) { pts.push([x, H * i / 8 - 2.5, z]); x += (r() - 0.5) * 1.5; z += (r() - 0.5) * 1.5; } m.tube(pts, t => (1.25 - k * 0.15) * (1 - t * 0.78) + Math.max(0, 0.16 - t) * 6, 9, 0x2a241f);
       for (let i = 0; i < 6; i++) { const j = 2 + Math.floor(r() * 6.9), g = i * 2.4 + r(); limb(m, pts[j], unit([Math.cos(g), 0.35, Math.sin(g)]), 10 - j * 0.6, 0.42 - j * 0.03, r, 1, 0x241f1b, 3); } return m.build(); });
     // Foliage as torn dark rags: enough to close the roof of the wood.
-    const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 150; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.62 + r() * 1, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
+    const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 150; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.9 + r() * 1.3, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
     const spots = new Map<string, [number, number, number, number, number, number][]>(), r = this.r;
     for (let z = -640; z < 170; z += 8.5) for (let x = -120; x < 170; x += 8.5) {
-      const px = x + (r() - 0.5) * 7, pz = z + (r() - 0.5) * 7, { d } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (high && r() < 0.75 || pz < -538) continue;
+      const px = x + (r() - 0.5) * 7, pz = z + (r() - 0.5) * 7, { d, y: py } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (d < 13 && py > y + 5) continue; // no crown across a high path
+      if (high && r() < 0.75 || pz < -538) continue;
       const k = `${Math.round(px / 72)}:${Math.round(pz / 72)}`; let l = spots.get(k); if (!l) spots.set(k, l = []); l.push([px, y, pz, 0.7 + r() * 0.6, r() * 6.28, Math.floor(r() * 2)]);
     }
     for (const s of this.live) { const k = `${Math.round(s.c.x / 72)}:${Math.round(s.c.z / 72)}`, l = spots.get(k) ?? []; spots.set(k, l); l.push([s.c.x, s.c.y - s.h.y + 2.5, s.c.z, 1.32, r() * 6.28, 0]); }
-    const o = new Object3D(); for (const l of spots.values()) { const inst = (g: BufferGeometry, mat: Material, q: typeof l, cast: boolean) => { if (!q.length) return; const m = new InstancedMesh(g, mat, q.length); q.forEach((t, i) => { o.position.set(t[0], t[1], t[2]); o.rotation.set((t[3] - 1) * 0.12, t[4], (t[4] - 3) * 0.03); o.scale.setScalar(t[3]); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); this.add(m, cast); }; for (let k = 0; k < 2; k++) inst(kinds[k], bark, l.filter(t => t[5] === k), false); inst(rag, leaf, l, false); }
+    const o = new Object3D(); for (const l of spots.values()) { const inst = (g: BufferGeometry, mat: Material, q: typeof l, cast: boolean) => { if (!q.length) return; const m = new InstancedMesh(g, mat, q.length); q.forEach((t, i) => { o.position.set(t[0], t[1], t[2]); o.rotation.set((t[3] - 1) * 0.12, t[4], (t[4] - 3) * 0.03); o.scale.setScalar(t[3]); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); this.add(m, cast); }; for (let k = 0; k < 2; k++) inst(kinds[k], bark, l.filter(t => t[5] === k), false); inst(rag, foliage, l, false); }
   }
   /** Great roots and boulders strewn over the open floor, too low to matter underfoot. */
   private roots() {
@@ -112,8 +113,13 @@ export class Land {
     for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI, w = 0.9 + this.r() * 0.7; crag(s, Math.cos(a) * 5.6, -9 + Math.sin(a) ** 0.7 * 9.2 - 0.4, 116.2 - this.r() * 0.5, w, 1.8 + this.r() * 1.6, LOOK.rock!); }
     for (let i = 0; i < 9; i++) { const x = (this.r() - 0.5) * 7; limb(this.at(bark, 0, 116), [x, 0.6 + this.r(), 115.8], unit([(this.r() - 0.5) * 0.6, -1, -0.15]), 2.5 + this.r() * 3, 0.13, this.r, 1, 0x2b231d); }
   }
+  /** Pale worn ledges, so that a face that can be climbed says so. */
+  private holds(s: Solid) {
+    const at = this.local(s), m = this.at(stone, s.c.x, s.c.z), top = s.c.y + s.h.y, r = this.r, H = Math.min(2 * s.h.y, 16); for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const half = nz ? s.h.x : s.h.z, n = Math.min(110, half * 2 * H / 3.4); for (let i = 0; i < n; i++) { const u = (r() * 2 - 1) * half * 0.94, y = top - 0.5 - r() * (H - 0.8), l = 0.25 + r() * 0.75, q = (e: number, dy: number): P3 => { const w = (nz ? s.h.z : s.h.x) + 0.02, t = u + e * l; return at(nz ? t : nx * w, y + dy, nz ? nz * w : t); }; m.tube([q(-1, 0), q(-0.3, 0.05), q(0.4, -0.02), q(1, 0.04)], t => 0.03 + 0.1 * Math.sin(t * 3.1416), 5, 0xb3a386, 0.75 + r() * 0.4); } }
+  }
   /** Morning falling through the few gaps it finds. */
   private shafts() {
-    const m = shaft; for (const [x, y, z, s] of [[-7, 0, 6, 1], [9, 0, -33, 1.2], [-8, 0, -58, 1], [6, -2, -112, 1.4], [-10, 6, -186, 1.6], [70, -8, -214, 1], [98, -8, -240, 1.2], [10, 18, -432, 1.5], [0, 64, -520, 2], [12, 64, -500, 1.8]]) { for (let i = 0; i < 3; i++) { const g = new PlaneGeometry(2.4 * s, 26 * s); g.translate(0, 11 * s, 0); g.rotateY(i * 1.05 + 0.3); g.rotateX(-0.5); g.translate(x + i * 0.9, y, z); const o = new Mesh(g, m); g.computeBoundingSphere(); this.add(o, false); o.receiveShadow = false; } }
+    const m = new Mesher(), uvs: number[] = []; for (const [x, y, z, s] of [[-7, 0, 6, 1], [9, 0, -33, 1.2], [-8, 0, -58, 1], [6, -2, -112, 1.4], [-10, 6, -186, 1.6], [70, -8, -214, 1], [98, -8, -240, 1.2], [10, 18, -432, 1.5], [0, 64, -520, 2], [12, 64, -500, 1.8]]) { for (let i = 0; i < 3; i++) { const g = new PlaneGeometry(2.4 * s, 26 * s).translate(0, 11 * s, 0).rotateY(i * 1.05 + 0.3).rotateX(-0.5).translate(x + i * 0.9, y, z), p = g.attributes.position.array, o = m.pos.length / 3; m.pos.push(...p); m.col.push(...new Array(12).fill(1)); uvs.push(...g.attributes.uv.array); m.idx.push(...[...g.index!.array].map(q => q + o)); } }
+    const g = m.build(); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); const o = new Mesh(g, shaft); o.frustumCulled = false; this.root.add(o);
   }
 }

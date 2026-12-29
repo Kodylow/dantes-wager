@@ -108,6 +108,7 @@ k.go('fight', 10, 41, -461);
 k.put('rock', 4, 52, -474, 46, 14.2, 40); k.tree(20, 41, 52.3, -465.2, 3.4); k.go('climb', 20, 52.3, -465.2); k.go('run', 18, 52, -471);
 k.go('run', 6, 52, -477);
 k.put('cliff', 4, 64, -506, 48, 50, 50, { climb: true }); k.go('climb', 6, 64, -484); // the shoulder, z -481 .. -531
+k.put('bank', -18.6, 70, -506, 4, 50, 12);                               // shuts the shoulder off from the way down
 k.put('stone', -9, 68, -500, 3.4, 3.4, 6, { climb: true, yaw: 0.3 }); k.put('stone', 18, 67.2, -506, 3, 4, 5, { climb: true, yaw: -0.5 }); k.put('stone', 7, 65.1, -516, 6, 1, 2, { yaw: 0.2 });
 for (const [i, x] of [-4, 4, 12].entries()) umbra(`g${i + 1}`, 'g', x, 64, -506 - (i % 2) * 3, 3.1);
 umbra('h1', 'h', -6, 64, -524, 3.1, { dormant: true }); brute('h3', 'h', 4, 64, -526, 3.1, { dormant: true });
@@ -117,9 +118,11 @@ k.put('rock', 4, 76, -583, 30, 14, 20);
 k.go('run', 4, 64, -529); k.go('run', 4, 72, -567);
 
 // --- VI. The flight. Down is home: every metre climbed is lost --------------------------------
-k.go('run', 4, 64, -528, 1.2); k.go('run', -17, 64, -519, 1.2);
+// It leaves from the crest itself, so nobody can start down before she has come.
 const W = 14;
-k.run(-25, 60.5, -517.5, -41, 57, -490, W); k.go('run', -26.5, 60.3, -515, 2.3); k.go('run', -40.5, 57, -491, 2.3);
+k.go('run', 0, 72, -568, 2);
+k.run(-9.5, 68.6, -567, -30, 63, -535, W); k.go('run', -12, 68.2, -563.5, 2.3); k.go('run', -28.6, 63.3, -537, 2.3);
+k.run(-33, 59.4, -529.5, -41, 57, -490, W); k.go('run', -33.8, 59.2, -526, 2.3); k.go('run', -40.5, 57, -491, 2.3);
 k.run(-43, 53, -485, -51, 47.5, -445, W); k.go('run', -43.6, 52.8, -482, 2.3); k.go('run', -50.6, 47.5, -447, 2.3);
 k.log(-50.8, -447.5, -53.8, -424, 47.7, 3, 34, 'fall1'); k.go('run', -51.3, 47.7, -443.5, 1.2); k.go('run', -53.4, 47.7, -427, 1.2);
 k.run(-54, 47.5, -427, -52, 42, -385, W); k.root(-53.5, 45.8, -412, 13); k.root(-52.8, 43.6, -397, 13); k.go('run', -54, 46.5, -419, 2.3); k.go('run', -53, 44.4, -404, 2.3); k.go('run', -52.1, 42, -386.5, 2.3);
@@ -172,7 +175,7 @@ cp('cp-wall', -4, 41, -459, 10, 6); cp('cp-wall2', 17, 52, -472, 12, 8);
 cp('cp-shoulder', 6, 64, -487, 40, 10);
 triggers.push({ id: 'hunger', cleared: 'g', actions: [{ do: 'spawn', group: 'h' }, { do: 'hint', text: 'After food it is hungrier than before.' }] });
 triggers.push({ id: 'ascent', cleared: 'h', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The short ascent' }] });
-triggers.push({ id: 'wolf', zone: zone(4, 73.5, -568, 14, 5, 12), actions: [{ do: 'cutscene', id: 'wood.wolf' }] });
+triggers.push({ id: 'wolf', zone: zone(4, 72.6, -565, 16, 8, 24), actions: [{ do: 'cutscene', id: 'wood.wolf' }] });
 // NEEDS: chase. A real pursuer replaces the falling wood as the thing that catches whoever stops.
 triggers.push({ id: 'wolf-after', after: 'wood.wolf', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'Down. Back. Do not stop.' }] });
 cp('cp-f1', -54, 46, -420, 12, 8, 'wood.wolf'); cp('cp-f2', -62, 29.5, -320, 12, 8, 'wood.wolf'); cp('cp-f3', -48.5, 18, -235, 12, 8, 'wood.wolf'); cp('cp-f4', -50, 12.5, -168, 12, 8, 'wood.wolf'); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
@@ -189,7 +192,7 @@ k.prop('wood.world', 0, 0, 0);
 export const WOOD = { forms: k.forms, falls: k.falls, ramps: k.ramps };
 export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
-  mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffe0bd, keyDir: at(0.25, 0.5, -0.83), ambient: 0x5a7080, accent: 0x2a2018, weather: 'none' },
+  mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffe0bd, keyDir: at(0.25, 0.5, -0.83), ambient: 0x5a7080, accent: 0x63503c, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) }],
   winds: [
     { zone: zone(86, 16, -371, 22, 24, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },

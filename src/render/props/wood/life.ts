@@ -21,7 +21,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [() => true, { fog: 0x141c1e, d: 0.0155, dawn: 0.22, sun: 1.7, fill: 2.6 }],
 ];
 /** Middle of the flight's floor, for the wolf to shadow. */
-const LANE: P3[] = [[-24, 60.5, -519], [-41, 57, -490], [-51, 47.5, -445], [-54, 47.5, -426], [-52, 42, -385], [-60, 32, -340], [-62, 29, -310], [-62, 29, -293], [-51, 23, -250], [-46, 15, -205], [-46.5, 13.6, -182], [-57, 10, -140], [-62, 6.4, -100], [-61, 6.4, -80], [-55, 5.6, -40], [-46, 5.2, 0]];
+const LANE: P3[] = [[-9.5, 68.6, -567], [-30, 63, -535], [-33, 59.4, -529], [-41, 57, -490], [-51, 47.5, -445], [-54, 47.5, -426], [-52, 42, -385], [-60, 32, -340], [-62, 29, -310], [-62, 29, -293], [-51, 23, -250], [-46, 15, -205], [-46.5, 13.6, -182], [-57, 10, -140], [-62, 6.4, -100], [-61, 6.4, -80], [-55, 5.6, -40], [-46, 5.2, 0]];
 const LEN = LANE.slice(1).reduce((a, p, i) => [...a, a[i] + Math.hypot(p[0] - LANE[i][0], p[2] - LANE[i][2])], [0]);
 const along = (s: number) => { let i = 0; while (i < LEN.length - 2 && LEN[i + 1] < s) i++; const u = Math.max(0, Math.min(1, (s - LEN[i]) / (LEN[i + 1] - LEN[i]))), a = LANE[i], b = LANE[i + 1], l = LEN[i + 1] - LEN[i]; return { p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u] as P3, dx: (b[0] - a[0]) / l, dz: (b[2] - a[2]) / l, up: Math.max(a[1], b[1]) + 3.8 }; };
 const progress = (x: number, z: number) => { let best = Infinity, s = 0; for (let i = 0; i < LANE.length - 1; i++) { const a = LANE[i], b = LANE[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - a[0] - dx * u, z - a[2] - dz * u); if (d < best) { best = d; s = LEN[i] + (LEN[i + 1] - LEN[i]) * u; } } return s; };
@@ -80,7 +80,7 @@ export class Life {
     }
     if (!s.fled) { r.visible = false; r.position.set(4, 76, -588); this.sheS = -20; return; }
     if (s.met || s.on('virgil')) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
-    const down = f.x < -19 && f.y < 63.5, p = down ? progress(f.x, f.z) : -30;
+    const down = f.x < -6, p = down ? progress(f.x, f.z) : -30;
     if (!down) { const to = Math.min(-534, -578 + Math.max(0, f.z + 566) * 0.9); r.position.set(4, 0, damp(r.position.z > -520 || r.position.z < -590 ? -578 : r.position.z, to, 2.5, dt)); const z = r.position.z; r.position.y = z < -576 ? 76 : z < -562 ? 72 : 64 + 8 * Math.max(0, (-531 - z) / 31); r.rotation.y = Math.PI; W.update('run', dt, t, 1.6); this.sheS = -10; return; }
     const lead = p + 30 + Math.sin(t * 0.6) * 9; if (Math.abs(lead - this.sheS) > 45) this.sheS = lead; const was = this.sheS; this.sheS = damp(this.sheS, Math.min(lead, LEN[LEN.length - 1] + 6), 2, dt); this.side = Math.floor(this.sheS / 95) % 2 ? 1 : -1; this.sideV = damp(this.sideV, this.side, 2.6, dt);
     const a = along(this.sheS), off = this.sideV * 9.2, x = a.p[0] + a.dz * off, z = a.p[2] - a.dx * off, y = a.up + (1 - this.sideV ** 2) * 3.4, move = Math.max(0.5, (this.sheS - was) / Math.max(dt, 1e-3)); r.position.x = x; r.position.z = z; r.position.y = Math.abs(r.position.y - y) > 15 ? y : damp(r.position.y, y, 6, dt);
@@ -88,7 +88,7 @@ export class Life {
   }
   /** Trees stand until the flight reaches them, then come down in front of the player. */
   private fall(f: { x: number; y: number; z: number }, dt: number, fled: boolean, jump: boolean) {
-    for (const q of this.topples) { const d = Math.hypot(f.x - q.x, f.z - q.z); q.o.visible = Math.hypot(this.cam.x - q.x, this.cam.z - q.z) < 170; if (!fled) q.t = 0; else if (jump && d < q.near) q.t = q.dur; else if (d < q.near || q.t > 0) q.t = Math.min(q.dur + 0.5, q.t + dt);
+    for (const q of this.topples) { const d = Math.hypot(f.x - q.x, f.z - q.z); q.o.visible = fled && Math.hypot(this.cam.x - q.x, this.cam.z - q.z) < 120; if (!fled) q.t = 0; else if (jump && d < q.near) q.t = q.dur; else if (d < q.near || q.t > 0) q.t = Math.min(q.dur + 0.5, q.t + dt);
       const u = Math.min(1, q.t / q.dur), e = u ** 2.6, b = q.t > q.dur ? Math.sin((q.t - q.dur) * 26) * Math.exp(-(q.t - q.dur) * 9) * 0.03 : 0; q.pivot.rotation.x = q.from * (1 - e) + Math.max(0, b); }
   }
   /** Virgil goes ahead, and waits. "Then he moved on, and I behind him followed." (1.136) */

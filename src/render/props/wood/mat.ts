@@ -19,6 +19,8 @@ export const bark = make(barkN.mul(0.06), 1, barkN.mul(0.5).add(0.95), 0.95);
 export const stone = make(stoneN.mul(0.12), 1, stoneN.mul(0.55).add(0.95), 0.9);
 export const earth = make(earthN.mul(0.05), 1, earthN.mul(0.45).add(0.95), 1);
 export const leaf = (() => { const m = new MeshStandardNodeMaterial({ roughness: 0.9, side: DoubleSide }); m.colorNode = vc; return m; })();
+/** Crowns of the great trees: broad rags eaten into leaves, so that no edge is ever straight. */
+export const foliage = (() => { const m = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide }), n = mx_noise_float(pw.mul(5.2)) as unknown as F, f = mx_noise_float(pw.mul(13)) as unknown as F; m.colorNode = vc.mul(f.mul(0.6).add(1)); m.opacityNode = step(0.02, n.add(f.mul(0.55))); m.alphaTest = 0.5; return m; })();
 /** Still black water with the sky's last light in it. */
 export const water = (() => { const m = new MeshStandardNodeMaterial({ roughness: 0.28, metalness: 0 }), n = mx_noise_float(vec3(pw.x.mul(0.7), pw.z.mul(0.7), time.mul(0.15))) as unknown as F; m.colorNode = color(0x030506); m.normalNode = relief(n.mul(0.04), 1); return m; })();
 
