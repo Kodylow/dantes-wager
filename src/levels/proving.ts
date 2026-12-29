@@ -15,7 +15,7 @@ k.go('fight', 0, 0, 1); k.go('fight', 0, 0, 0); k.go('fight', 0, 0, 1); k.go('fi
 k.enemy('a1', 'umbra', -3, 0, -4, 'fire'); k.enemy('a2', 'umbra', 3, 0, -4.6, 'fire');
 k.enemy('b1', 'ember', 0, 0, -5, 'water', { dormant: true }); k.enemy('b2', 'umbra', -6, 0, -4, 'water', { dormant: true }); k.enemy('b3', 'archer', 0, 1.2, -9.6, 'water', { dormant: true });
 k.enemy('c1', 'umbra', -4, 0, -5, 'ice', { dormant: true, guise: 'drenched' }); k.enemy('c2', 'umbra', 3, 0, -5.5, 'ice', { dormant: true, guise: 'drenched' }); k.enemy('c3', 'umbra', 9, 0, 3, 'ice', { dormant: true });
-k.enemy('d1', 'scourger', 0, 0, -6, 'all', { dormant: true }); k.enemy('d2', 'ember', -8, 0, -2, 'all', { dormant: true }); k.enemy('d3', 'umbra', 7, 0, 4, 'all', { dormant: true, guise: 'gilded' });
+k.enemy('d1', 'scourger', 0, 0, -6, 'all', { dormant: true }); k.enemy('d2', 'ember', -8, 0, 0.4, 'all', { dormant: true }); k.enemy('d3', 'umbra', 7, 0, 4, 'all', { dormant: true, guise: 'gilded' });
 
 export default level(k, {
   id: 'proving', place: 'arena', title: 'The Proving Ground', canto: 'The Court of Dis', spawn: at(0, 0, 10), yaw: 0, ire: true,
