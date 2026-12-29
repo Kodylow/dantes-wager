@@ -1,9 +1,11 @@
 import { Color, DirectionalLight, DoubleSide, Euler, FogExp2, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type Camera, type PerspectiveCamera, type Scene, TubeGeometry, CatmullRomCurve3 } from 'three/webgpu';
 import type { OnScreen as Now, PropSet, Tick } from './types.ts';
+import { Geryon } from '../../sim/guardians/geryon.ts';
+import { geryonRig } from '../guardians/geryon.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { P, Y } from '../../levels/violence/places.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
-import { capaneus, centaurs, Crowd, geryon, harpyGeo, kings, usurerGeo, woundGeo } from './violence/beasts.ts';
+import { capaneus, centaurs, Crowd, harpyGeo, kings, usurerGeo, woundGeo } from './violence/beasts.ts';
 import { bark, blood, bubble, fall, flame, flat, hide, MATTER, snowMat, vapour } from './violence/mats.ts';
 import { curtain, land, rubble } from './violence/land.ts';
 import { thorn, wood } from './violence/trees.ts';
@@ -41,6 +43,11 @@ const air = () => {
 /** Something that exists only while the film is running past it, or while `play` says so. `move` is told the shot and how far through it we are. */
 const BACK = 1.9;
 const actor = (body: Object3D, on: (n: Now, o: Object3D, time: number) => boolean, play?: (sim: Sim, o: Object3D, time: number, dt: number) => boolean) => { const o = new Group(); o.add(body); body.visible = false; o.userData.tick = ((time, dt, sim, n) => { body.visible = n ? on(n, body, time) : !sim.cutscene && !!play?.(sim, body, time, dt); }) as Tick; return o; };
+/** The guardian's own body, held as he lies on the brink, for the scenes to move about. The same beast in the film and in the hand. */
+const likeness = () => {
+  const g = new Geryon({ kind: 'geryon', id: 'likeness', mount: { c: V(0, 0, 0), h: V(1, 1, 1) }, p: V(0, 0, 0), yaw: 0, centre: V(28, -100, 0), radius: 28, turns: 4.5, land: V(28, -100, 8) }), clock = { time: 0 } as Sim, rig = geryonRig(g, clock), body = new Group(); rig.root.children.slice(3).forEach(c => c.removeFromParent());
+  body.add(rig.root); return { body, live: (t: number, ridden: boolean) => { rig.root.position.set(0, 0.6, ridden ? -1.85 : 1.9); (clock as { time: number }).time = t; rig.update(clock, 1 / 60); } };
+};
 const cards = (hex: number, key: string, k: number, list: [number, number, number, number, number, number][]) => { const m = new InstancedMesh(new PlaneGeometry(1, 1), vapour(hex, key, k), list.length), q = new Quaternion(); list.forEach(([x, y, z, w, h, r], i) => m.setMatrixAt(i, new Matrix4().compose(V(x, y + h / 2, z), q.setFromEuler(new Euler(0, r, 0)), V(w, h, 1)))); m.computeBoundingSphere(); m.renderOrder = 2; return m; };
 const plane = (w: number, d: number, x: number, y: number, z: number, m: ReturnType<typeof blood>) => { const g = new PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); const o = new Mesh(g, m); o.position.set(x, y, z); o.receiveShadow = true; return o; };
 
@@ -105,8 +112,8 @@ const props: PropSet = {
   /** The cord, gathered up and coiled, going down into the deep (16.111-114). */
   'violence.cord': () => { const g = new Group(), pts = Array.from({ length: 90 }, (_, i) => { const a = i / 89 * 17, r = 0.2 + 0.05 * Math.sin(a * 0.7); return V(Math.cos(a) * r, i * 0.0025 + Math.sin(a * 2.3) * 0.035, Math.sin(a) * r); }); pts.push(V(-0.02, 0.1, -0.42), V(0.1, -0.05, -0.62)); g.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 260, 0.026, 6), flat(0xc9b48a, 'cord', 0.35)));
     return actor(g, (n, o, t) => { if (n.id !== 'violence.cord' || n.shot !== 2) return false; const d = n.u * n.u * 46; o.position.set(P.cord.x, Y.verge + 1.6 - d, -573.5 - n.u * 3.5); o.scale.setScalar(2); o.rotation.set(0.7 + t * 1.2, t * 2, 0); return true; }); },
-  'violence.geryon': () => { const m = geryon(), o = actor(m, (n, o) => {
-      const s = FILM[n.id][n.shot].geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); return true;
+  'violence.geryon': () => { const { body: m, live } = likeness(), o = actor(m, (n, o, t) => {
+      const s = FILM[n.id][n.shot].geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); live(t, n.id === 'violence.mount' || n.id === 'violence.flight'); return true;
     });
     // In play he is the guardian's own rig. He is not to be seen before he is called (16.121-136), nor twice while a scene shows him.
     const film = o.userData.tick as Tick; o.userData.tick = ((time, dt, sim, n) => { film(time, dt, sim, n); let top: Object3D = o; while (top.parent) top = top.parent; const rig = top.children.find(q => q.name === 'guardian:geryon'); if (rig) rig.visible = !n && sim.seenScenes.has('violence.cord'); }) as Tick; return o; },

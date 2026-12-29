@@ -11,7 +11,7 @@ const say = (who: string, text: string, c: number, a: number, b = a): Line => ({
 const cast = (who: string, p: V3, yaw: number, pose: Pose = 'stand', to?: V3): Cast => ({ who, p, yaw, pose, to });
 const off = (p: V3, x: number, y: number, z: number) => v(p.x + x, p.y + y, p.z + z);
 /** Dante in front and Virgil midway, "so that the tail may have no power" (17.83-84). */
-const riders = (g: Beast): Cast[] => { const seat = (p: V3, z: number) => v(p.x + Math.sin(g.yaw) * z, p.y + 0.62, p.z + Math.cos(g.yaw) * z); return ([['dante', -0.1], ['virgil', 0.75]] as const).map(([w, z]) => cast(w, seat(g.p, z), g.yaw, 'sit', g.to && seat(g.to, z))); };
+const riders = (g: Beast): Cast[] => { const seat = (p: V3, z: number) => v(p.x + Math.sin(g.yaw) * z, p.y + 0.62, p.z + Math.cos(g.yaw) * z); return ([['dante', -0.1], ['virgil', 1.3]] as const).map(([w, z]) => cast(w, seat(g.p, z), g.yaw, 'sit', g.to && seat(g.to, z))); };
 const ridden = (s: Omit<FilmShot, 'cast'> & { geryon: Beast }): FilmShot => ({ ...s, cast: riders(s.geryon) });
 
 const B = Y.brow, K = Y.bank, V = Y.verge;
@@ -90,10 +90,10 @@ export const SCENES: Record<string, FilmShot[]> = {
     { dur: 7.5, from: v(16.5, V + 1.2, -571.4), to: v(18, V + 2, -571.2), look: v(27, V - 2.4, -578), lookTo: v(27, V + 0.7, -576), fov: 44, line: say('virgil', 'Behold the monster with the pointed tail, Who cleaves the hills, and breaketh walls and weapons, Behold him who infecteth all the world.', 17, 1, 3), cast: [cast('dante', dVerge, 0), cast('virgil', vVerge, 0, 'point')], geryon: { p: v(27.2, V - 3.4, -577.5), to: SHORE, yaw: Math.PI, pitch: 0.2, ease: true } },
     { dur: 6, from: v(29.2, V + 1.9, -567), to: v(28.7, V + 1.8, -567.6), look: v(27.2, V + 1, -571.6), fov: 32, line: say('dante', 'The face was as the face of a just man, Its semblance outwardly was so benign,', 17, 10, 11), geryon: { p: SHORE, yaw: Math.PI } },
     { dur: 7, from: v(30.4, V + 2.2, -569.4), to: v(34, V + 2.9, -574.5), look: v(27, V + 1, -572.4), lookTo: v(27, V - 0.4, -581), fov: 40, line: say('dante', 'And of a serpent all the trunk beside.', 17, 12), geryon: { p: SHORE, yaw: Math.PI } },
-    { dur: 7.5, from: v(34, V + 4, -592), to: v(32.4, V + 4.6, -593.4), look: v(27, V + 1.6, -588), fov: 42, line: say('dante', 'His tail was wholly quivering in the void, Contorting upwards the envenomed fork, That in the guise of scorpion armed its point.', 17, 25, 27), geryon: { p: SHORE, yaw: Math.PI } },
+    { dur: 7.5, from: v(33, V + 1.5, -604), to: v(31, V + 1, -605.4), look: v(22.6, V - 2.4, -595.5), fov: 42, line: say('dante', 'His tail was wholly quivering in the void, Contorting upwards the envenomed fork, That in the guise of scorpion armed its point.', 17, 25, 27), geryon: { p: SHORE, yaw: Math.PI } },
   ],
   'violence.mount': [
-    ridden({ dur: 6.5, from: off(moor, 4.2, 2.6, 5.8), to: off(moor, 3.6, 2.4, 5), look: off(moor, 0, 1.3, -0.4), fov: 40, line: say('virgil', 'Mount thou in front, for I will be midway, So that the tail may have no power to harm thee.', 17, 83, 84), geryon: { p: moor, yaw: Math.PI } }),
+    ridden({ dur: 6.5, from: off(moor, 8.6, 3, 7.4), to: off(moor, 7.6, 2.8, 7), look: off(moor, 0, 1.2, 1.8), fov: 44, line: say('virgil', 'Mount thou in front, for I will be midway, So that the tail may have no power to harm thee.', 17, 83, 84), geryon: { p: moor, yaw: Math.PI } }),
   ],
   'violence.flight': [
     ridden({ dur: 7.5, from: off(moor, -9, 1.2, -1), to: off(moor, -11, 0.4, -3), look: off(moor, 0, 0.8, -1), lookTo: off(moor, -0.5, 0.4, -9), fov: 44, line: say('virgil', 'Now, Geryon, bestir thyself; The circles large, and the descent be little; Think of the novel burden which thou hast.', 17, 97, 99), geryon: { p: moor, to: off(moor, -0.6, -1, -10), yaw: Math.PI, ease: false } }),
