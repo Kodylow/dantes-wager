@@ -78,7 +78,7 @@ let gauge: Gauge | null = null, whence = 'wood';
 const behind = (words: string, work: () => Promise<void>) => { menus.close(); hud.halted = true; hud.cover(true, words); setTimeout(async () => { await work(); hud.cover(false); }, 60); };
 function measure() {
   whence = g.sim.level.id; g.audio.start();
-  behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`]), written(v)); }); });
+  behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`] as [string, string, string]).concat([['How smoothly he moves', `${(100 - v.flow.still * 100).toFixed(0)}%`, `${v.flow.leaps.toFixed(0)} leaps a minute, ${(v.flow.late * 100).toFixed(1)}% of frames late`]]), written(v)); }); });
 }
 const menus = new Menus(ui, host, hud.nav); menus.onCover = open => { if (open) { g.save(); gauge?.stop(); gauge = null; g.paused = true; hud.halted = true; } };
 
