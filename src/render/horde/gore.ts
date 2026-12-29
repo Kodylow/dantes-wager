@@ -18,7 +18,7 @@ function many(n: number, d: Float32Array, names: string[]) {
   const sets = names.map((k, i) => { const a = new InstancedBufferAttribute(d.subarray(i * n * 4, (i + 1) * n * 4), 4); a.setUsage(DynamicDrawUsage); g.setAttribute(k, a); return a; }); return { g, sets };
 }
 export class Gore {
-  private scene: Scene; private world: World; private now = uniform(0) as { value: number }; private r = rng(77); private d = new Float32Array(DROPS * 12); private m = new Float32Array(MARKS * 12); private di = 0; private mi = 0; private drops; private marks; private meshes: Mesh[];
+  private scene: Scene; private world: World; private now = uniform(0) as { value: number }; private r = rng(77); private d = new Float32Array(DROPS * 12); private m = new Float32Array(MARKS * 12); private di = 0; private mi = 0; private drops; private marks; readonly meshes: Mesh[];
   constructor(scene: Scene, world: World) {
     this.scene = scene; this.world = world; for (let i = 0; i < DROPS; i++) this.d[i * 4 + 3] = -1e4; for (let i = 0; i < MARKS; i++) this.m[i * 4 + 3] = 1e9; this.drops = many(DROPS, this.d, ['gAt', 'gGo', 'gForm']); this.marks = many(MARKS, this.m, ['gAt', 'gGo', 'gForm']);
     this.meshes = [new Mesh(this.drops.g, this.wet()), new Mesh(this.marks.g, this.stain())]; this.meshes.forEach((q, i) => { q.name = i ? 'horde-stains' : 'horde-drops'; q.frustumCulled = false; q.renderOrder = i ? 5 : 6; q.receiveShadow = true; scene.add(q); });
