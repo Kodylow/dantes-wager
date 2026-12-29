@@ -1,29 +1,19 @@
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector2, Vector3, type Camera, type Node, type Object3D } from 'three/webgpu';
+import { AdditiveBlending, BackSide, BufferGeometry, Color, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector2, Vector3, type Node, type Object3D } from 'three/webgpu';
 import { abs, cameraPosition, ceil, cos, dFdx, dFdy, cross, dot, exp2, float, fract, fwidth, length, log2, max, mix, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import type { Tick } from '../types.ts';
 import type { Scene } from '../../../story/types.ts';
 
-/* A stage has to know which shot is on, but props only receive the time. The camera tells it: a shot's camera lies exactly on
- * its own from-to line, so its place on that line gives both the shot and how far through it we are. Skipping stays in step. */
-let eye: Camera | null = null;
+/** Where a stage is in its scene: shot, progress 0 to 1, seconds, and the camera in stage space. */
 export interface Now { i: number; u: number; t: number; cam: Vector3 }
-export function nowIn(s: Scene): Now | null {
-  if (!eye) return null; const c = eye.position; let best: Now | null = null, bd = 0.4;
-  s.shots.forEach((q, i) => {
-    const b = q.to ?? q.from, dx = b.x - q.from.x, dy = b.y - q.from.y, dz = b.z - q.from.z, l2 = dx * dx + dy * dy + dz * dz || 1;
-    const e = Math.min(1, Math.max(0, ((c.x - q.from.x) * dx + (c.y - q.from.y) * dy + (c.z - q.from.z) * dz) / l2));
-    const d = Math.hypot(c.x - q.from.x - dx * e, c.y - q.from.y - dy * e, c.z - q.from.z - dz * e);
-    if (d < bd) { bd = d; const u = 0.5 - Math.sin(Math.asin(1 - 2 * e) / 3); best = { i, u, t: u * q.dur, cam: c }; }   // undoes the rail's smoothstep
-  });
-  return best;
-}
-/** A stage: hidden, and free, unless one of its shots is on. */
+/** A stage: hidden, and free, unless its scene is on. */
 export function stage(scene: Scene, run: (n: Now, time: number) => void): { root: Group; g: Group } {
-  const root = new Group(), g = new Group(); g.visible = false;
-  const tri = new BufferGeometry(); tri.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
-  const spy = new Mesh(tri, new MeshBasicNodeMaterial()); spy.frustumCulled = false; spy.onBeforeRender = (_r, _s, cam) => { if ((cam as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) eye = cam; };
-  root.add(spy, g); const at = new Vector3();
-  root.userData.tick = (time: number) => { if (eye) spy.visible = false; const n = nowIn(scene); g.visible = !!n; if (n) { root.getWorldPosition(at); run({ ...n, cam: n.cam.clone().sub(at) }, time % 3600); } };
-  return { root, g };
+  const root = new Group(), g = new Group(), at = new Vector3(), cam = new Vector3(); g.visible = false; root.add(g);
+  const tick: Tick = (time, _dt, _sim, on) => {
+    g.visible = on?.id === scene.id; if (!on || !g.visible) return;
+    const q = scene.shots[on.shot], u = on.u, e = u * u * (3 - 2 * u), b = q.to ?? q.from; root.getWorldPosition(at);
+    cam.set(q.from.x + (b.x - q.from.x) * e, q.from.y + (b.y - q.from.y) * e, q.from.z + (b.z - q.from.z) * e).sub(at); run({ i: on.shot, u, t: u * q.dur, cam }, time % 3600);
+  };
+  root.userData.tick = tick; return { root, g };
 }
 
 type N = Node<'float'>; type N3 = Node<'vec3'>;

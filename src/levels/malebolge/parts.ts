@@ -12,11 +12,11 @@ export class Build extends Kit {
   override prop(kind: string, x: number, y: number, z: number, yaw = 0, s = 1) { super.prop(kind, x + this.dx, y, z, yaw, s); }
   enemies: EnemySpawn[] = []; triggers: Trigger[] = []; leaps: Leap[] = []; strikes: Strikes[] = [];
   /** A block on the critical path: build it and walk onto it. */
-  step(x: number, top: number, z: number, w = 3, d = 3, h = 14, mode: RouteMode = 'run') { this.slab(x, top, z, w, d, h); this.go(mode, x, top, z); }
+  step(x: number, top: number, z: number, w = 3, d = 3, h = 14, skin = 'rock', mode: RouteMode = 'run') { this.slab(x, top, z, w, d, h, { skin }); this.go(mode, x, top, z); }
   /** A tower on the critical path, climbed to its top. */
   up(x: number, top: number, z: number, w: number, d: number, h: number, skin = 'masonry') { this.slab(x, top, z, w, d, h, { climb: true, skin }); this.go('climb', x, top, z); }
-  /** A ledge that is not there. */
-  lie(x: number, top: number, z: number, w = 3, d = 3) { LIES.push([x + this.dx, top, z, w, d]); this.prop('malebolge:lie', x, top, z); }
+  /** A ledge that is not there. Fair until the tenth ditch, where the plain ones lie. */
+  lie(x: number, top: number, z: number, w = 3, d = 3, plain = false) { LIES.push([x + this.dx, top, z, w, d]); this.prop(plain ? 'malebolge:lie-plain' : 'malebolge:lie', x, top, z); }
   foe(id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, o: { dormant?: boolean; patrol?: V3[]; yaw?: number } = {}) { this.enemies.push({ id, kind, p: at(x + this.dx, y, z), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(q => at(q.x + this.dx, q.y, q.z)) }); }
   /** Checkpoint across the full width of a dike, with the next objective. */
   rest(id: string, x: number, y: number, z: number, text?: string, w = 24, d = 12) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...(text ? [{ do: 'objective', text } as const] : [])] }); }

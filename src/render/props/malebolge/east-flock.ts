@@ -1,6 +1,7 @@
 import { AdditiveBlending, Group, InstancedMesh, MeshBasicNodeMaterial, Matrix4, PlaneGeometry, type Object3D } from 'three/webgpu';
 import { color, float, smoothstep, uv } from 'three/tsl';
-import type { Sim, Strike } from '../../../sim/sim.ts';
+import type { Strike } from '../../../sim/sim.ts';
+import type { Tick } from '../types.ts';
 import { MALEBRANCHE as GUARD } from '../../../levels/malebolge/chase.ts';
 import { dikeTop, dikeZ, ditch, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { Demons, STAND, type DemonPose } from './malebranche.ts';
@@ -11,7 +12,10 @@ const TOP = dikeTop(5), MID = dikeZ(5), BRIDGE = -6, D = ditch(5), RIM = ditch(6
 const ALI = 0, CALC = 1, CODA = 10, SCAR = 11, N = 12;
 interface Goal { x: number; y: number; z: number; air: number; yaw?: number; face?: { x: number; z: number }; quick?: number; arm?: number; lean?: number; hide?: boolean }
 interface Fly { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; air: number; roll: number; ph: number; arm: number; lean: number; stride: number; hit: number; strike: Strike | null }
-type Phase = 'lurk' | 'parade' | 'escort' | 'sport' | 'hunt' | 'halt' | 'rim' | 'circle';
+type Phase = 'lurk' | 'parade' | 'escort' | 'sport' | 'hunt' | 'halt' | 'rim';
+/** Lengths of the shots these entrances were timed to. If a shot is recut, its action stretches with it. */
+const CUES: Record<string, number[]> = { 'malebolge-malacoda': [5, 5.5, 5, 7, 6, 6, 4.5], 'malebolge-sport': [5, 5, 5, 4], 'malebolge-slide': [3.6, 5.4, 6, 6.5] };
+const cue = (id: string, shot: number, u: number) => { const c = CUES[id]; return c.slice(0, shot).reduce((a, b) => a + b, 0) + u * (c[shot] ?? 4); };
 const turnTo = (a: number, b: number, k: number) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; };
 const heading = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), ease = (u: number) => u * u * (3 - 2 * u);
@@ -68,19 +72,17 @@ export function flock(): Object3D {
     return { x, y: TOP + (Math.abs(x - EDGE) < 3 ? 0.4 : 0), z: RIM + 0.7, air: 0.25, yaw: Math.sin(t * 0.4 + i) * 0.25, arm: -0.7 - 0.4 * Math.sin(t * 0.9 + i * 1.3), lean: -0.35 };
   };
 
-  root.userData.tick = (time: number, dt: number, sim?: Sim) => {
-    dt = Math.min(dt, 0.05); let next: Phase = 'circle';
-    if (sim) {
-      const saw = (id: string) => sim.seenScenes.has(id), cut = sim.cutscene;
-      next = cut === 'malebolge-malacoda' ? 'parade' : cut === 'malebolge-sport' ? 'sport' : cut === 'malebolge-slide' ? 'halt' : saw('malebolge-slide') ? 'rim' : saw('malebolge-sport') ? 'hunt' : saw('malebolge-malacoda') ? 'escort' : 'lurk';
-      const P = sim.player; if (P.vel.x < -2) dirX += (-1 - dirX) * dt * 2; else if (P.vel.x > 2) dirX += (1 - dirX) * dt * 2; heroX = P.p.x; heroZ = P.p.z;
-      // Once the guardian wakes he brings his own ten; this company keeps only the scenes.
-      const g = (sim as unknown as { guardians?: { spec: { kind: string }; state: string }[] }).guardians;
-      root.visible = !((next === 'escort' || next === 'hunt') && g?.some(b => b.spec.kind === GUARD.kind)) && (!!cut || Math.abs(P.p.z - MID) < 80);
-      if (!root.visible) { phase = next; return; }
-    }
-    const jump = next !== phase; if (jump) { clock = 0; phase = next; } clock += dt;
-    const strikes = sim && next === 'hunt' ? sim.strikes : [];
+  const tick: Tick = (time, dt, sim, scene) => {
+    dt = Math.min(dt, 0.05);
+    const saw = (id: string) => sim.seenScenes.has(id), cut = scene && CUES[scene.id] ? scene : null, P = sim.player;
+    const next: Phase = cut ? (cut.id === 'malebolge-malacoda' ? 'parade' : cut.id === 'malebolge-sport' ? 'sport' : 'halt') : saw('malebolge-slide') ? 'rim' : saw('malebolge-sport') ? 'hunt' : saw('malebolge-malacoda') ? 'escort' : 'lurk';
+    if (P.vel.x < -2) dirX += (-1 - dirX) * dt * 2; else if (P.vel.x > 2) dirX += (1 - dirX) * dt * 2; heroX = P.p.x; heroZ = P.p.z;
+    // Once the guardian wakes he brings his own ten; this company keeps only the scenes.
+    const g = (sim as unknown as { guardians?: { spec: { kind: string } }[] }).guardians;
+    root.visible = !!cut || !((next === 'escort' || next === 'hunt') && g?.some(b => b.spec.kind === GUARD.kind)) && Math.abs(P.p.z - MID) < 80;
+    if (!root.visible) { phase = null; return; }
+    let jump = next !== phase; const was = clock; phase = next; clock = cut ? cue(cut.id, cut.shot, cut.u) : 0; if (cut && Math.abs(clock - was) > 0.6) jump = true;
+    const strikes = next === 'hunt' ? sim.strikes : [];
     for (const s of strikes) if (!seenStrikes.has(s)) {               // the nearest free hunter takes the blow
       seenStrikes.add(s); let b = -1, bd = Infinity; f.forEach((q, i) => { if (i < 2 || q.strike || q.hit > 0) return; const d = Math.hypot(q.x - s.p.x, q.y - s.p.y - 4, q.z - s.p.z); if (d < bd) { bd = d; b = i; } }); if (b >= 0) f[b].strike = s;
     }
@@ -88,10 +90,9 @@ export function flock(): Object3D {
       const q = f[i]; let g: Goal;
       switch (next) {
         case 'lurk': g = lurk(i); break; case 'parade': g = parade(i); break; case 'escort': g = escort(i, time); break; case 'sport': g = sport(i); break;
-        case 'hunt': g = i < 2 ? { ...rim(i, time), hide: false } : hunt(i, sim!.time, sim!.player.p.x, sim!.player.p.y, sim!.player.p.z); break;
+        case 'hunt': g = i < 2 ? { ...rim(i, time), hide: false } : hunt(i, sim.time, sim.player.p.x, sim.player.p.y, sim.player.p.z); break;
         case 'halt': g = clock < 3.4 && i > 1 ? { ...rim(i, time), y: TOP + 2.5 + hash(i) * 4, z: RIM + 4 + (3.4 - clock) * 3.2 + hash(i, 4) * 3, x: EDGE - 4 + (i - 2) * 1.9 + (3.4 - clock) * 1.5, air: 1, arm: -0.9, lean: 0 } : rim(i, time); break;
-        case 'rim': g = rim(i, time); break;
-        default: g = hunt(i + 2, time, -170 + Math.sin(time * 0.05) * 90, TOP + 6, MID + 6);
+        default: g = rim(i, time);
       }
       if (q.strike) {
         const s = q.strike, u = Math.min(1, s.t / s.dur), side = q.z < s.p.z ? -1 : 1, drop = u * u * u;
@@ -101,9 +102,9 @@ export function flock(): Object3D {
       const far = Math.hypot(g.x - q.x, g.y - q.y, g.z - q.z), snap = jump && (next !== 'hunt' || far > 45) && !(next === 'escort' && far < 20), k = snap ? 1 : 1 - Math.exp(-dt * (g.quick ?? 3.2));
       const ox = q.x, oy = q.y, oz = q.z; q.x += (g.x - q.x) * k; q.y += (g.y - q.y) * k; q.z += (g.z - q.z) * k;
       if (snap || dt <= 0) { q.vx = q.vy = q.vz = 0; q.air = g.air; } else { const m = 1 - Math.exp(-dt * 8); q.vx += ((q.x - ox) / dt - q.vx) * m; q.vy += ((q.y - oy) / dt - q.vy) * m; q.vz += ((q.z - oz) / dt - q.vz) * m; }
-      const sp = Math.hypot(q.vx, q.vz), want = g.yaw ?? (g.face && (sp < 2.2 || g.air > 0.5) ? heading(g.face.x - q.x, g.face.z - q.z) : sp > 0.4 ? heading(q.vx, q.vz) : q.yaw), was = q.yaw;
+      const sp = Math.hypot(q.vx, q.vz), want = g.yaw ?? (g.face && (sp < 2.2 || g.air > 0.5) ? heading(g.face.x - q.x, g.face.z - q.z) : sp > 0.4 ? heading(q.vx, q.vz) : q.yaw), old = q.yaw;
       q.yaw = snap ? want : turnTo(q.yaw, want, 1 - Math.exp(-dt * 7)); q.air += (g.air - q.air) * (1 - Math.exp(-dt * 6)); q.arm += ((g.arm ?? 0) - q.arm) * (snap ? 1 : 1 - Math.exp(-dt * 16)); q.lean += ((g.lean ?? 0) - q.lean) * (snap ? 1 : 1 - Math.exp(-dt * 6));
-      const bank = dt > 0 ? clamp(Math.atan2(Math.sin(q.yaw - was), Math.cos(q.yaw - was)) / dt * 0.35, -0.9, 0.9) : 0; q.roll += (bank * q.air - q.roll) * (1 - Math.exp(-dt * 5));
+      const bank = dt > 0 ? clamp(Math.atan2(Math.sin(q.yaw - old), Math.cos(q.yaw - old)) / dt * 0.35, -0.9, 0.9) : 0; q.roll += (bank * q.air - q.roll) * (1 - Math.exp(-dt * 5));
       q.ph += dt * (q.air > 0.5 ? 8.5 + clamp(q.vy, -4, 5) * 0.9 : 1.6); q.stride += sp * dt * 2.3;
       const fly = q.air, fast = clamp(sp / 9, 0, 1), beat = Math.sin(q.ph), walk = Math.sin(q.stride) * clamp(sp / 2, 0, 1) * (1 - fly) * 0.55, br = Math.sin(time * 1.4 + i * 2.1);
       pose.x = q.x; pose.y = g.hide && next === 'rim' ? -200 : q.y - beat * 0.18 * fly; pose.z = q.z; pose.yaw = q.yaw; pose.roll = q.roll; pose.pitch = -fly * (0.18 + 0.8 * fast) * (q.strike || q.hit > 0 ? 0.35 : 1) + q.lean;
@@ -115,5 +116,5 @@ export function flock(): Object3D {
     for (let i = 0; i < 6; i++) { const s = strikes[i]; if (s) { const u = s.t / s.dur, z = s.r * (1.7 - 0.7 * u); M.makeScale(z, 1, z).setPosition(s.p.x, s.p.y + 0.07, s.p.z); } else M.makeScale(0, 0, 0); marks.setMatrixAt(i, M); }
     marks.instanceMatrix.needsUpdate = true;
   };
-  return root;
+  root.userData.tick = tick; return root;
 }

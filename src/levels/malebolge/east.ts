@@ -54,7 +54,8 @@ export function east(k: Build) {
   k.slab(-20, -3, -147.6, 5, 0.6, 9, { skin: 'marble' }); k.tower(-20, -12, -149.2, 5, 2.6, 9);                     // smooth to those who come, a ladder to those who turn
   k.go('run', -16, -12, -153.4); k.go('run', -20, -12, -153.4); k.go('climb', -20, -3, -149);
   k.step(-13, -3.4, -151); k.step(-10, -4.4, -157); k.step(-12, -8.6, -162.4, 3, 3);
-  k.scene('malebolge-pity', -17, -12, -148, 6, 5);
+  k.scene('malebolge-pity', -17, -12, -148, 6, 5, { chose: { scene: 'lust-francesca', option: null } });
+  for (const option of ['same', 'weep', 'more']) k.scene('malebolge-pity-' + option, -17, -12, -148, 6, 5, { chose: { scene: 'lust-francesca', option } });
   k.lie(-20, -12.4, -160.6, 3.4, 3.4);
   k.dx = 0; k.dike(4, dikeZ(4), -58, 58);
   k.go('run', 33, -16, -172); k.street(4, 32, -1, 'aw', 'way');

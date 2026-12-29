@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
-import type { PropSet } from '../types.ts';
+import type { PropSet, Tick } from '../types.ts';
 import { STONES } from '../../../levels/malebolge/dress-stone.ts';
 import { DIKE, DITCH, FILTH_Y, FIRST, LIES, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
@@ -77,10 +77,10 @@ function shard(o: Soup, v: number[][], faces: number[][], wear: number[], deep: 
 function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: boolean) {
   const top = s.c.y + s.h.y, clear = (x: number, z: number, m: number) => !near.some(q => q !== s && q.c.y + q.h.y > top - 6 && q.c.y - q.h.y < top + 1 && inside(q, x, q.c.y, z, m));
   for (const e of [-1, 1]) for (let x = s.c.x - s.h.x + 1.5, i = 0; x < s.c.x + s.h.x - 3; i++) {
-    const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 2.4 + a * 5, z = s.c.z + e * s.h.z, m = x + w * (0.3 + b * 0.4), out = 0.5 + c * 1.7, d = 0.35 + b * 1.3, foot = d + 5 + a * 9;
-    if (clear(m, z + e * out, 1.3) && c > 0.18) shard(o, [[x, top - d - a, z - e * 0.4], [m, top - d, z - e * 0.4], [x + w, top - d - c * 1.4, z - e * 0.4], [x + w * 0.25, top - d - 1.8 - a, z + e * out], [x + w * 0.8, top - d - 2.4 - b, z + e * out * 0.8], [x + w * 0.1, top - foot, z - e * 0.5], [x + w * 0.9, top - foot * 0.8, z - e * 0.5]], [[0, 1, 3], [1, 4, 3], [1, 2, 4], [0, 3, 5], [2, 6, 4], [3, 4, 6, 5]], [1, 1, 1, 0.7, 0.7, 0, 0], 1.5);
+    const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 2 + a * a * 11, z = s.c.z + e * s.h.z, m = x + w * (0.12 + b * 0.76), out = (0.4 + c * 1.5) * Math.min(1.15, 0.5 + w / 9), d = 0.3 + (c > 0.55 ? b * 7 : b * 1.1), foot = d + 3 + a * 10 + b * 4;
+    if (clear(m, z + e * out, 1.3) && c > 0.18) shard(o, [[x, top - d - a * 3, z - e * 0.4], [m, top - d, z - e * 0.4], [x + w, top - d - c * 3.2, z - e * 0.4], [x + w * (0.1 + b * 0.35), top - d - 2.2 - a * 2.5, z + e * out], [x + w * (0.6 + a * 0.35), top - d - 3 - b * 2.5, z + e * out * 0.8], [x + w * 0.1, top - foot, z - e * 0.5], [x + w * 0.9, top - foot * 0.8, z - e * 0.5]], [[0, 1, 3], [1, 4, 3], [1, 2, 4], [0, 3, 5], [2, 6, 4], [3, 4, 6, 5]], [1, 1, 1, 0.7, 0.7, 0, 0], 1.5);
     if (!far && a > 0.35) { const l = 0.9 + b * 2.6, h = 0.09 + c * 0.13, z1 = z - e * (0.1 + c * 0.12), z2 = z - e * (0.6 + a * 0.6), x1 = x + b * 0.8; if (clear(x1 + l / 2, z, 0.8)) shard(fine, [[x1, top - 0.1, z1], [x1 + l, top - 0.1, z1], [x1 + l * 0.94, top - 0.1, z2], [x1 + 0.15, top - 0.1, z2], [x1 + 0.12, top + h, z1 - e * 0.05], [x1 + l * 0.9, top + h * 0.75, z1 - e * 0.05], [x1 + l * 0.86, top + h * 0.8, z2 + e * 0.07], [x1 + 0.25, top + h * 0.9, z2 + e * 0.07]], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [0, 0, 0, 0, 0.9, 0.9, 0.6, 0.6], 0); }
-    x += w * (0.7 + c * 0.9);
+    x += w * (0.45 + c * 1.3);
   }
 }
 /** Near: everything, with shadows. Far: the coarse cut. Beyond the fog: nothing. */
@@ -91,7 +91,7 @@ function chunk(near: BufferGeometry, far: BufferGeometry) {
 export const stone: PropSet = {
   'malebolge:stone': () => {
     const g = new Group(), chunks = new Map<string, [Solid, number][]>();
-    STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 23) / 92)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
+    STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 70) / 140)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
     for (const l of chunks.values()) { const o = new Soup(), f = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); carve(o, o, s, i, by); carve(f, f, s, i, by, true); } g.add(chunk(o.build(), f.build())); }
     if (LIES.length) g.add(lies());     return g;
   },
@@ -122,6 +122,6 @@ function lies() {
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('mid', new BufferAttribute(new Float32Array(mid), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(ix);
   const m = new Mesh(g, lieMaterial());                                                                               // it casts no shadow, which is the other tell
-  m.userData.tick = (_t: number, dt: number, sim?: { player: { p: { x: number; y: number; z: number } }; sensing?: boolean }) => { if (!sim) return; DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6); };
+  m.userData.tick = ((_t, dt, sim) => { if (!sim) return; DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6); }) satisfies Tick;
   return m;
 }

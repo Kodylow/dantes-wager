@@ -70,12 +70,19 @@ const shame: Shot[] = [
   { dur: 6, from: v(ax + 8, ay + 1.8, az + 7), to: v(ax + 9, ay + 2.2, az + 8), look: v(ax + 4, ay + 1.3, az + 3), fov: 38, line: q(V, 30, 148, 148, 'For a base wish it is to wish to hear it.'), cast: [{ who: D, p: v(ax + 2.8, ay, az + 2.6), yaw: S + 0.9, pose: 'weep' }, { who: V, p: v(ax + 5, ay, az + 3.6), yaw: 0.9 }] },
 ];
 
+/** One rebuke, four ways in: it remembers what the player told Francesca (lust-francesca), or that nobody asked. */
+const echo: Shot = { dur: 6, from: v(px + 2.6, py + 1.9, pz + 3.4), to: v(px + 2, py + 1.8, pz + 2.6), look: v(px + 0.9, py + 1.2, pz + 0.6), fov: 32, line: q(D, 5, 116, 117, 'Thine agonies, Francesca, sad and compassionate to weeping make me.'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }] };
+const pities: Scene[] = ([['', 'Will you weep for them?'], ['-same', 'You told Francesca you would have done as they did. And here?'], ['-weep', 'You told Francesca that no one should weep like this. Will you weep for these?'], ['-more', 'You asked Francesca to go on. Would you hear all of these out too?']] as const).map(([id, prompt]) => ({
+  id: 'malebolge-pity' + id, canto: 'XX', shots: id ? [pity[0], echo, ...pity.slice(1)] : pity,
+  teach: { point: 'Virgil rebukes the tears that earlier circles drew from Dante. Pity for the damned can set the will against justice, and here it is refused.', source: 'Inferno 20.25-30; 5.116-117. Reading of the arc from pity to sight: docs/research/ascend-sin-essays.md, on Francesca' },
+  choice: { prompt, options: [
+    { id: 'lift', text: 'Lift up your head', ire: 45, note: 'You look at what you had been weeping over, and you see it plainly.' },
+    { id: 'weep', text: 'Weep still', ire: 10, note: 'He does not ask again. He waits until you have finished.' } ] },
+}));
+
 export const descent: Scene[] = [
   { id: 'malebolge-arrival', canto: 'XVIII', teach: { point: 'Fraud has a whole city built for it: ten ditches, each for a different way of using a mind against another.', source: 'Inferno 18.1-18; 11.52-60' }, shots: arrival },
-  { id: 'malebolge-pity', canto: 'XX', teach: { point: 'Virgil rebukes the tears that earlier circles drew from Dante. Pity for the damned can set the will against justice, and here it is refused.', source: 'Inferno 20.25-30. Reading of the arc from pity to sight: docs/research/ascend-sin-essays.md, on Francesca' }, shots: pity,
-    choice: { prompt: 'You wept for Francesca. Will you weep here?', options: [
-      { id: 'lift', text: 'Lift up your head', ire: 45, note: 'You look at what you had been weeping over, and you see it plainly.' },
-      { id: 'weep', text: 'Weep still', ire: 10, note: 'He does not ask again. He waits until you have finished.' } ] } },
+  ...pities,
   { id: 'malebolge-malacoda', canto: 'XXI', teach: { point: 'The best lie is mostly true. The sixth arch is broken, just as Malacoda says; there is no other whole one, and that he leaves out.', source: 'Inferno 21.106-126, exposed at 23.133-141' }, shots: malacoda },
   { id: 'malebolge-sport', canto: 'XXII–XXIII', teach: { point: 'The deceivers are deceived: the trickster outwits them and they turn on each other, and then on you.', source: 'Inferno 22.133-144; 23.13-24' }, shots: sport },
   { id: 'malebolge-slide', canto: 'XXIII', teach: { point: 'Reason has argued and commanded until now. Here it simply loves: Virgil carries Dante as a mother carries her child out of a fire.', source: 'Inferno 23.37-57' }, shots: slide },

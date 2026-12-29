@@ -67,14 +67,14 @@ export function west(k: Build) {
   // --- 10. Falsifiers: everything has a counterfeit, and now the plain one is the lie. ---
   const p = ditch(10), w = p.floor; k.dx = SHIFT[10]; k.bed({ ...p, x0: p.x0 - k.dx, x1: p.x1 - k.dx }, [-284, -338]);
   k.go('run', -306, dikeTop(9), -399);
-  k.step(-306, -41, -405.5, 4, 4, 18); k.step(-300, -46, -409, 4, 4, 14); k.step(-305, -51, -413.5, 4, 4, 8);
+  k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.lie(-312, -41, -406.5, 4, 4, true); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-305, -51, -413.5, 4, 4, 8, 'marble');
   k.go('run', -300, w, -419);
   for (const [x, z] of [[-318, -414], [-290, -424], [-322, -424], [-286, -411]]) k.slab(x, w + 1.2, z, 4, 3, 2, { skin: 'earth' });
   k.foe('false1', 'umbra', -288, w, -417, 'falsifiers'); k.foe('false2', 'umbra', -282, w, -421, 'falsifiers');
   k.triggers.push({ id: 'listen', zone: zone(-283 + k.dx, w + 1.5, -412, 7, 4, 7), interact: 'Stay and hear them quarrel', actions: [{ do: 'cutscene', id: 'malebolge-shame' }] });
   k.go('fight', -290, w, -417); k.go('run', -276, w, -420);
-  k.up(-276, w + 6, -427, 6, 5, 8, 'rock'); k.step(-283, w + 6.6, -428, 4, 4, 8); k.up(-289, w + 13, -429, 5, 4, 15, 'rock'); k.up(-289, dikeTop(10), -431.6, 5, 1, 18);
-  k.lie(-296, w + 6.4, -428, 4, 4); k.lie(-302, w + 10, -429, 4, 4);
+  k.up(-276, w + 6, -427, 6, 5, 8, 'marble'); k.step(-283, w + 6.6, -428, 4, 4, 8, 'marble'); k.up(-289, w + 13, -429, 5, 4, 15, 'marble'); k.up(-289, dikeTop(10), -431.6, 5, 1, 18);
+  k.lie(-296, w + 6.4, -428, 4, 4, true); k.lie(-302, w + 10, -429, 4, 4, true);
 
   k.dx = 0;
   // --- The brink. "Less than night, and less than day" (31.10). ---
@@ -90,5 +90,5 @@ export function west(k: Build) {
 
   k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Climb above the valley of flames', 132);
   k.rest('cp8', -300, dikeTop(8), dikeZ(8), 'Cross the ninth ditch', 132); k.rest('cp9', -300, dikeTop(9), dikeZ(9), 'The last ditch', 132); k.rest('cp10', -300, dikeTop(10), -438, 'Find the way down to the well', 120, 8);
-  k.hint('h-ten', -270, w, -418, 'Here the counterfeits are plain and dull. Trust nothing for its looks.', 14, 10);
+  k.hint('h-ten', -270, w, -418, 'Here the honest-looking stone is the false coin. Trust nothing for its looks.', 14, 10);
 }

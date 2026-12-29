@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, InstancedMesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, TubeGeometry, Vector3, type Node } from 'three/webgpu';
-import { abs, atan, dot, float, length, max, mix, normalize, positionLocal, positionWorld, sin, smoothstep, uniform, varying, vec3 } from 'three/tsl';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, InstancedMesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, TubeGeometry, Vector3, type Node } from 'three/webgpu';
+import { abs, atan, dot, exp, float, length, max, mix, normalize, positionGeometry, positionLocal, positionWorld, sin, smoothstep, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { voices } from '../../../story/malebolge/voices.ts';
 import { cloaked, dome, ease, engraved, flatNormal, hash, ink, mesh, noise, num, rgb, stage, uv3, warp } from './sets-kit.ts';
@@ -43,6 +43,9 @@ export function thievesSet() {
   const RG = 150, RD = 14, pos = new Float32Array((RG + 1) * (RD + 1) * 3), ix: number[] = []; for (let i = 0; i < RG; i++) for (let j = 0; j < RD; j++) { const a = i * (RD + 1) + j, b = a + RD + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); }
   const sg = new BufferGeometry(); sg.setAttribute('position', new BufferAttribute(pos, 3)); sg.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length), 3)); sg.setIndex(ix); const hide = wax(0x5f6f62, true), snake = mesh(sg, hide, 0, 0, 0, walk); snake.frustumCulled = false;
   const feet = new InstancedMesh(join(limb([[0, 0, 0], [0.16, 0.05, 0], [0.24, -0.1, -0.05]], 0.05, 0.025), limb([[0.24, -0.1, -0.05], [0.3, -0.12, -0.14]], 0.02, 0.006), limb([[0.24, -0.1, -0.05], [0.34, -0.12, -0.06]], 0.02, 0.006), limb([[0.24, -0.1, -0.05], [0.31, -0.12, 0.03]], 0.02, 0.006)), engraved({ sun, sunK: 0.6, base: 0.05, paper: 0x5f6f62 }), 6); feet.frustumCulled = false; walk.add(feet);
+  // The last light, low behind the columns, that he walks away into.
+  const dusk = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false }), dr = length(positionGeometry.xy.mul(vec2(0.8, 1.25)));
+  dusk.colorNode = ink(exp(dr.mul(-2.6)).mul(1.15).mul(smoothstep(1, 0.55, dr)) as unknown as N, positionWorld.y as unknown as N, undefined, 0xff9a50, 0x000000).mul(smoothstep(1, 0.6, dr)); const glow = mesh(new PlaneGeometry(2, 2), dusk, 0.8, 2.2, -11.5, g); glow.scale.set(9, 6, 1);
   const c = new Vector3(), q = new Vector3(), T = new Vector3(), B = new Vector3(), M = new Vector3(), up = new Vector3(0, 1, 0), o = new Object3D();
   const thick = (s: number) => { const t = 1 - s; return s < 0.045 ? 0.075 + 0.075 * Math.sin(s / 0.045 * Math.PI / 2) : s < 0.09 ? 0.15 - (s - 0.045) / 0.045 * 0.045 : 0.105 + 0.035 * Math.sin(Math.min(1, s * 1.6) * Math.PI) - 0.1 * (1 - Math.min(1, t * 3)); };
   function serpent(head: number, squeeze: number) {
@@ -60,7 +63,7 @@ export function thievesSet() {
     serpent(head + (i === 2 || i === 3 ? Math.sin(time * 1.7) * 0.04 : 0), i >= 2 ? 1 : 0); snake.visible = i > 0; feet.visible = i > 0 && i < 5;
     melt.value = i < 3 ? 0 : i === 3 ? 0.62 * ease(0.1, 1, n.u) : i === 4 ? 0.62 + 0.3 * n.u : i === 5 ? 0.92 + 0.08 * n.u : 1; feet.scale.setScalar(1); if (i === 4) feet.visible = n.u < 0.5;
     burn.value = i < 3 ? -1 : i === 3 ? -0.6 + 0.6 * n.u : i === 4 ? 0 + 1.5 * n.u : i === 5 ? 1.5 + 0.7 * n.u : 2.6;
-    const s = i === 6 ? n.u : 0; walk.position.set(s * 1.2, i === 6 ? Math.abs(Math.sin(time * 1.6)) * 0.05 : 0, -s * 4.2); walk.rotation.set(0, -s * 0.28, i === 6 ? Math.sin(time * 1.6) * 0.07 : i === 2 || i === 3 ? Math.sin(time * 2.1) * 0.03 : 0);
+    const s = i === 6 ? n.u : 0; walk.position.set(s * 0.35, i === 6 ? Math.abs(Math.sin(time * 1.6)) * 0.05 : 0, -s * 2.4); glow.visible = i === 6; if (i === 6) { root.getWorldPosition(ember.value); ember.value.x += walk.position.x + 1.1; ember.value.y += 2.1; ember.value.z += walk.position.z - 1.5; emberK.value = 1.7; }; walk.rotation.set(0, i === 6 ? -0.15 + Math.sin(time * 1.6) * 0.06 : 0, i === 6 ? Math.sin(time * 1.6) * 0.085 : i === 2 || i === 3 ? Math.sin(time * 2.1) * 0.03 : 0);
     a1.rotation.y = 2.22 + Math.sin(time * 0.7) * 0.05; a1.rotation.x = i >= 5 ? 0.08 : 0; a2.rotation.x = i >= 1 ? 0.1 : 0;
     for (let k = 0; k < 14; k++) { const a = k * 0.45 + time * 0.03, r = 12.4 + hash(k) * 3; o.position.set(Math.cos(a) * r, 0.1 + Math.max(0, r - 13) * 0.5, Math.sin(a) * r); o.rotation.set(0, -a, 0); o.scale.setScalar(1); o.updateMatrix(); crowd.setMatrixAt(k, o.matrix); } crowd.instanceMatrix.needsUpdate = true;
   }

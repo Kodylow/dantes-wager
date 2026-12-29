@@ -2,7 +2,8 @@ import { CatmullRomCurve3, CylinderGeometry, Group, IcosahedronGeometry, Mesh, M
 import * as TSL from 'three/tsl';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { A, B, clock, cloak, crowd, flameLook, geo, join, lick, matte, num, once, pool, poolLook, shade, spin, spunNormal, teardrop, tint, vapour, type N } from './west-kit.ts';
-const { atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
+import type { Tick } from '../types.ts';
+const { uniform, atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
 
 /** Gold that dazzles without a sky to reflect: a painted glint that slides as they walk. */
 const giltGlow = (): N => { const v = cameraPosition.sub(positionWorld).normalize(), n = normalWorld, rim = n.dot(v).oneMinus().clamp(0, 1).pow(3), glint = n.dot(vec3(-0.4, 0.62, 0.67).add(v.mul(0.6)).normalize()).clamp(0, 1).pow(26); return vec3(1, 0.62, 0.17).mul(smoothstep(0.1, 0.3, attribute('color', 'vec3').x)).mul(glint.mul(1.8).add(rim.mul(0.14)).add(0.015)); };
@@ -92,9 +93,13 @@ export function fireflies(rand: () => number): Object3D {
   g.add(crowd(teardrop(0.42, 2.1, 7), once('fly', () => { const k = new MeshBasicNodeMaterial(), h = geo.y.div(2); flameLook(k, h, A.w); k.positionNode = lick(geo, h, A.w, num(0.2)).mul(B.x).add(path()); return k; }), a, b, [0, 1, 0], 118));
   const pools = crowd(new PlaneGeometry(5, 5).rotateX(-Math.PI / 2), once('fly-pool', () => { const src = poolLook(0xff6a1c, 0.3), k = src.clone(); k.colorNode = src.colorNode; k.opacityNode = src.opacityNode; k.positionNode = geo.mul(sin(clock.mul(5).add(A.w)).mul(0.08).add(1)).add(path()).add(vec3(0, 0.06, 0)); return k; }), a, b, [0, 1, 0], 118); pools.renderOrder = 1; g.add(pools); return g;
 }
-const tongue = (ph: number, r: number, h: number, lean: number, hot = 1): Mesh => { const m = new Mesh(teardrop(r, h, 28), once(`tongue${ph}|${r}|${h}|${lean}|${hot}`, () => { const k = new MeshBasicNodeMaterial(), u = geo.y.div(h); flameLook(k, u, num(ph), hot); k.positionNode = lick(geo, u, num(ph), num(r * 0.55)).add(vec3(u.mul(u).mul(lean), 0, 0)); return k; })); m.renderOrder = 3; return m; };
+const tongue = (ph: number, r: number, h: number, lean: number, hot = 1, wave?: N): Mesh => { const make = () => { const k = new MeshBasicNodeMaterial(), u = geo.y.div(h); flameLook(k, u, num(ph), hot); const p = lick(geo, u, num(ph), wave ? wave.mul(r) : num(r * 0.55)); k.positionNode = p.add(vec3(u.mul(u).mul(lean), 0, 0)); return k; }; const m = new Mesh(teardrop(r, h, 28), wave ? make() : once(`tongue${ph}|${r}|${h}|${lean}|${hot}`, make)); m.renderOrder = 3; return m; };
+/** How hard a speaking flame waves in each shot of its scene; `rest` at any other time. Nothing here depends on play. */
+const speaks = (o: Object3D, wave: N, id: string, rest: number, shots: number[]) => { o.userData.tick = ((_t, dt, _s, scene) => { const to = scene?.id === id ? shots[scene.shot] ?? rest : rest; wave.value += (to - wave.value) * Math.min(1, dt * 4); }) satisfies Tick; };
 /** One flame with a soul in it: bright core, dim mantle, light at its foot. */
 export function flame(): Object3D { const g = new Group(), p = pool(0xff7a24, 6, 0.55); p.position.y = 0.06; g.add(tongue(1, 0.42, 2.3, 0.1), tongue(2.2, 0.2, 1.4, 0, 1.4), p); return g; }
+/** Guido's flame. It says it would stand still if it thought we could carry word back, and does; then it talks (27.58-66). */
+export function lonely(): Object3D { const g = new Group(), w = uniform(0.35) as N, p = pool(0xff7a24, 6, 0.55); p.position.y = 0.06; g.add(tongue(1, 0.42, 2.5, 0.05, 1, w), tongue(2.2, 0.2, 1.5, 0, 1.4, w), p); speaks(g, w, 'malebolge-guido', 0.35, [0.02, 1.7, 0.35]); return g; }
 /** Ulysses and Diomed: "so cleft / At top" (26.52-53). The greater horn stands over the lesser. */
 export function horned(): Object3D {
   const g = new Group(), big = tongue(3, 0.62, 4.6, -0.75, 1.1), small = tongue(5.1, 0.5, 3.1, 0.85), p = pool(0xff7a24, 11, 0.55); big.position.x = -0.22; small.position.x = 0.26; p.position.y = 0.06; g.add(big, small, tongue(7, 0.4, 1.7, 0, 1.5), p); return g;

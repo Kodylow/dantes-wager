@@ -8,7 +8,7 @@ const KEY = uniform(new Vector3(-0.55, 0.7, 0.35).normalize());
 const ink: any = Fn(([d, w]: any) => { const f = fwidth(d).mul(1.2).add(0.0005); return smoothstep(w.add(f), w.sub(f), d).mul(smoothstep(0.35, 0.08, f.div(w.mul(4)).mul(0.35))); });
 
 /** What each ditch throws on its own walls: colour, strength, and the height above the bed where it starts. There are no real lights here. */
-const THROW: [number, number, number][] = [[0x5a6a86, 0.5, 0], [0x8c8a1e, 1.5, 4], [0xb8501c, 0.8, 0], [0x3f7f96, 0.65, 0], [0xff4a12, 2.6, 4], [0xb08a3a, 0.55, 0], [0x3f7a48, 0.6, 0], [0xff8a2a, 1.3, 0], [0x9c2222, 1.0, 0], [0xa39a4e, 0.7, 0]];
+const THROW: [number, number, number][] = [[0x5a6a86, 0.5, 0], [0x76701c, 0.95, 4], [0xb8501c, 0.8, 0], [0x3f7f96, 0.65, 0], [0xe8541a, 1.25, 4], [0xb08a3a, 0.55, 0], [0x3f7a48, 0.6, 0], [0xff8a2a, 1.3, 0], [0x9c2222, 1.0, 0], [0xa39a4e, 0.7, 0]];
 const throws = uniformArray(THROW.map(([c, k]) => { const q = new Color(c); return new Vector4(q.r * k, q.g * k, q.b * k, 0); })), beds = uniformArray(THROW.map(([, , h], i) => dikeTop(i) - DEPTH + h));
 let rock: MeshStandardNodeMaterial | null = null;
 /** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
@@ -52,7 +52,7 @@ export function stoneMaterial() {
   m.emissiveNode = Fn(() => {
     const p: any = positionWorld, n: any = normalWorldGeometry, t: any = float(FIRST + 1.5).sub(p.z), i: any = clamp(floor(t.div(DITCH + DIKE)), 0, 9).toInt();
     const inn = step(0, t).mul(step(t.sub(floor(t.div(DITCH + DIKE)).mul(DITCH + DIKE)), DITCH + 3)).mul(step(p.z, FIRST + 1.5)).mul(smoothstep(-470, -380, p.x)).mul(smoothstep(170, 80, p.x)), up: any = p.y.sub((beds as any).element(i));
-    const waver = mx_noise_float(vec3(p.x.mul(0.12), time.mul(0.35), p.z.mul(0.12))).mul(0.35).add(0.85), reach = up.max(0).div(5.5).negate().exp().mul(step(-2.5, up));
+    const waver = mx_noise_float(vec3(p.x.mul(0.12), time.mul(0.35), p.z.mul(0.12))).mul(0.35).add(0.85), reach = up.max(0).div(4.6).negate().exp().mul(step(-2.5, up));
     return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);

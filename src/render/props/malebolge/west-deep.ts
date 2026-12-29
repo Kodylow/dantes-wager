@@ -1,7 +1,7 @@
 import { AdditiveBlending, BackSide, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, type Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
-const { atan, cameraPosition, float, floor, fract, mix, mx_noise_float, positionLocal, positionWorld, select, sin, smoothstep, uv, vec2, vec3 } = TSL as N;
+const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
 // --- Ditch 9: rust, and everything in two -----------------------------------
@@ -59,10 +59,16 @@ export function sick(rand: () => number): Object3D {
   once('sick', SICK).forEach((b, k) => { const n = 46, m = new InstancedMesh(b, matte(), n); for (let i = 0; i < n; i++) { const [x, y, z, r] = heaps[(i + k * 3) % heaps.length], a = rand() * 6.283, d = Math.sqrt(rand()) * r, up = Math.max(0, 1 - d / r) * 0.75 * (r > 2 ? 1.5 : 1); q.setFromEuler(e.set((rand() - 0.5) * 0.5, rand() * 6.283, (rand() - 0.5) * 0.7)); m.setMatrixAt(i, M.compose(new Vector3(x + Math.cos(a) * d, y + up * rand() * 1.4, z + Math.sin(a) * d), q, one)); } m.castShadow = true; m.computeBoundingSphere(); g.add(m); });
   return g;
 }
+const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.6 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.72, 0.34)).mul(smoothstep(1.7, 0, geo.y)).mul(0.5); return k; });
+/** Sinon of Troy, propped on one arm, who "from acute fever" smokes "like unto a wet hand in winter" (30.92-99). */
+export function sinon(): Object3D {
+  const g = new Group(); g.add(solid(join([shade({ hip: [0, 0.2, 0.1], chest: [0.08, 0.6, 0.34], neck: [0.1, 0.8, 0.36], head: [0.14, 0.97, 0.3], arms: [[[-0.14, 0.7, 0.32], [-0.4, 0.42, 0.42], [-0.44, 0.05, 0.5]], [[0.28, 0.68, 0.3], [0.44, 0.62, -0.04], [0.42, 0.9, -0.3]]], legs: [[[-0.1, 0.18, 0], [-0.24, 0.42, -0.4], [-0.22, 0.06, -0.74]], [[0.1, 0.18, 0], [0.26, 0.14, -0.48], [0.22, 0.07, -0.94]]] }, 0x8b8a78, 8), tint(new SphereGeometry(0.16, 9, 7).scale(1, 1, 1.1).translate(0.14, 1, 0.36), 0x24201d)]), coinLit()));
+  const reek = new Mesh(new LatheGeometry([[0.34, 0], [0.42, 0.4], [0.5, 1], [0.66, 1.8], [0.9, 2.8]].map(([r, y]) => new Vector2(r, y)), 20, 0), once('reek', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), h = geo.y.div(2.8), n = mx_noise_float(vec3(geo.x.mul(2.4), geo.y.mul(1.3).sub(clock.mul(0.55)), geo.z.mul(2.4))); k.positionNode = lick(geo, h, num(4), num(0.3)); k.colorNode = vec3(0.34, 0.35, 0.31); k.opacityNode = n.mul(0.6).add(0.35).clamp(0, 1).mul(smoothstep(1, 0.25, h)).mul(smoothstep(0, 0.15, h)).mul(normalView.z.abs()).mul(0.55); return k; })); reek.position.set(0.05, 0.35, 0.15); reek.renderOrder = 3; g.add(reek); return g;
+}
 /** Master Adam, "made in fashion of a lute" (30.49-54): seated, unable to stir, head fallen back into shadow. */
 export function adam(): Object3D {
-  const b = shade({ hip: [0, 0.3, 0.1], chest: [0, 0.92, 0.26], neck: [0, 1.12, 0.3], head: [0.02, 1.3, 0.36], belly: 0.68, arms: [[[-0.24, 0.98, 0.22], [-0.62, 0.72, 0], [-0.52, 0.72, -0.36]], [[0.24, 0.98, 0.22], [0.66, 0.6, 0.06], [0.84, 0.2, -0.16]]], legs: [[[-0.16, 0.22, 0], [-0.44, 0.22, -0.56], [-0.5, 0.07, -1]], [[0.16, 0.22, 0], [0.4, 0.26, -0.58], [0.38, 0.07, -1.04]]] }, 0x9a8a63, 8);
-  const cap = tint(new SphereGeometry(0.17, 10, 8).scale(1, 1.1, 1.1).translate(0.02, 1.35, 0.4), 0x2a241f), rock = tint(new SphereGeometry(0.9, 8, 6).scale(1.2, 0.9, 0.7).translate(0, 0.42, 0.95), 0x3a3732); return solid(join([b, cap, rock]));
+  const b = shade({ hip: [0, 0.3, 0.1], chest: [0, 0.92, 0.26], neck: [0, 1.12, 0.3], head: [0.02, 1.3, 0.36], belly: 0.56, arms: [[[-0.24, 0.98, 0.22], [-0.62, 0.72, 0], [-0.52, 0.72, -0.36]], [[0.24, 0.98, 0.22], [0.66, 0.6, 0.06], [0.84, 0.2, -0.16]]], legs: [[[-0.16, 0.22, 0], [-0.44, 0.22, -0.56], [-0.5, 0.07, -1]], [[0.16, 0.22, 0], [0.4, 0.26, -0.58], [0.38, 0.07, -1.04]]] }, 0x9a8a63, 8);
+  const cap = tint(new SphereGeometry(0.17, 10, 8).scale(1, 1.1, 1.1).translate(0.02, 1.35, 0.4), 0x2a241f), rock = join([box(1.7, 1.1, 0.7, 0.1, 0.42, 1, 0x3a3732, [0.22, 0.2, 0.08]), box(0.9, 0.7, 0.8, -0.8, 0.22, 0.85, 0x322f2b, [0.1, -0.5, 0.2])]); return solid(join([b, cap, rock]), coinLit());
 }
 /** Florins with "three carats of impurity" (30.90). Bright, and worth nothing. */
 export function coins(rand: () => number): Object3D {

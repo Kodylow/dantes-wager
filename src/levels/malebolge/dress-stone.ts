@@ -18,6 +18,6 @@ function closeEnds(k: Build) {
 export function dressStone(k: Build) {
   closeEnds(k);
   STONES.length = 0;
-  for (const s of k.solids) { if (s.skin === 'none') continue; STONES.push({ ...s }); s.skin = 'none'; }  // NEEDS: Solid.hidden, so footsteps keep their skin
+  for (const s of k.solids) { if (s.hidden || s.skin === 'none') continue; STONES.push({ ...s }); s.hidden = true; }
   k.prop('malebolge:stone', 0, 0, 0); k.prop('malebolge:vista', 0, 0, 0); k.prop('malebolge:sinks', 0, 0, 0);
 }
