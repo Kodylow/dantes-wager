@@ -16,7 +16,7 @@ import { SHOW } from './fight/execution.ts';
 const C = {
   near: 0.06, pad: 0.18, pivotPad: 0.24, pitch: -0.2, minPitch: -1.35, maxPitch: 0.75,
   /** Critically damped smoothing times: the lag, in seconds, behind something moving steadily. */
-  follow: 0.09, rise: 0.12, riseAir: 0.2, riseDive: 0.08, frame: 0.38, pullIn: 0.055, easeOut: 0.42,
+  follow: 0.09, rise: 0.12, riseAir: 0.2, /** Taken up by a storm, faster than legs can throw him: the view goes up with him. */ riseHurled: 0.06, riseDive: 0.08, frame: 0.38, pullIn: 0.055, easeOut: 0.42,
   lead: 0.17, leadMax: 1.4, height: 1.5, head: 1.45,
   run: { dist: 4.3, side: 0.46, up: 0 }, climb: { dist: 6.3, side: 0.12, up: 0.6 }, dive: { dist: 3.5, side: 0, up: 0.35 }, fly: { dist: 6.6, side: 0, up: 0.5 },
   /** Close, low and over the right shoulder. It draws back only for foes who press, and never so far that the fight looks like a board game. */
@@ -270,7 +270,7 @@ export class Rail {
     const lx = S(this.leadX, own * go * clamp(P.vel.x * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease), lz = S(this.leadZ, own * go * clamp(P.vel.z * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease);
     const fk = fw ? pair ? 0.5 / fw : Math.min(0.4, C.focus / (Math.hypot(fx, fz) / fw + 1e-6)) / fw : 0, ox = S(this.focX, fx * fk, 0.45), oz = S(this.focZ, fz * fk, 0.45);
  /* A rush across the floor may outrun the lens by so much and no more. */ const tail = fighting && !pair && !this.fresh ? lerp(6, C.crowd.tail, crowd) : 99;
-    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : st === 'ground' && !calm ? C.stroll : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
+    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? lerp(C.riseAir, C.riseHurled, smooth((P.vel.y - 8.2) / 2.5)) : C.rise, st === 'air' && P.vel.y > 8.2 ? 0.08 : 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : st === 'ground' && !calm ? C.stroll : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
     const lift = hold * S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
     const press = -0.75 * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That
