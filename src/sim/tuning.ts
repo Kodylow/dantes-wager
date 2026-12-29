@@ -37,7 +37,7 @@ export const T = {
   /** A jump pressed this long before a following gust waits for it. */
   gather: 0.4,
   /** Metres kept between bodies when a blow carries the hero in; seconds after a chain could go on until walking may break it off; when a dodge may turn into a cut. */
-  stand: 1, leave: 0.1, dodgeCut: 0.24,
+  stand: 0.7, /** He goes this much further in than the reaches in moves.ts were set for, so each blow ends where it did and does not go deeper into the crowd. */ nearer: 0.3, leave: 0.1, dodgeCut: 0.24,
   /** A held heavy waits at `at`, is gathered after `full` more seconds, and goes of itself after `max`. */
   gather2: { at: 0.24, full: 0.5, max: 1.3 },
   /** Holding the parry blocks. `chip`: share of a blow that comes through. `most`: guard, worn by each blow's poise. */
@@ -49,7 +49,7 @@ export const T = {
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35, /** Seconds after the death from which he may break off a long one. */ leave: 0.5 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14, /** A man this near to where a plunge lands breaks his fall. */ under: 2.2,
   /** The fight in the air. `high`: metres he goes up with the foe he has thrown, if he asks within `after` seconds of the cut. `pop`: each cut lifts them both a little, and for `hang` seconds both fall at `g`. `leap`: metres to the next one, at `fast` metres a second, at most `leaps` times. `down`: the speed at which he sends one into the ground. */
-  sky: { high: 2.7, apart: 2.6, after: 0.2, pop: 1.5, hang: 0.42, g: 5, gap: 1.35, leap: 6.5, leaps: 4, fast: 19, down: 25 },
+  sky: { high: 2.7, apart: 2.6, after: 0.2, pop: 1.5, hang: 0.42, g: 5, gap: 1.05, leap: 6.5, leaps: 4, fast: 19, down: 25 },
   /** One driven into the ground from above: whoever stands within `r` is thrown, the many upward at `up`. */
   crash: { r: 3.6, dmg: 40, many: 16, great: 14, poise: 50, push: 4.5, up: 7 },
   /** How far down a foe on the hunt will step. */
@@ -68,7 +68,7 @@ export const T = {
   hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
   hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
   /** Ticks the world holds still for. */
-  stop: { last: 14, parry: 7, evade: 3, hurt: 4 },
+  stop: { last: 8, parry: 7, evade: 3, hurt: 4 },
   /** Metres a foe is driven back off its guard, and how fast any push dies away. */
   push: { block: 0.25, fade: 9 },
   /** Damage by band, and what a wrathful player suffers. */
