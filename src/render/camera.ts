@@ -211,7 +211,7 @@ export class Rail {
     this.lastState = st; this.fallV = st === 'air' ? Math.max(0, -P.vel.y) : 0; this.last.set(p.x, p.y, p.z);
 
     const many = fighting ? sim.fight.many(C.threatR) : 0, crowd = S(this.mass, clamp((many - 1) / (C.crowd.full - 1), 0, 1), 0.55); let mx = 0, mz = 0;
-    if (quick && !this.push.x) this.leanTo = -this.leanTo; const push = S(this.push, quick && !calm ? 1 : 0, quick ? 0.1 : 0.24), bank = S(this.bank, quick && !calm ? this.leanTo * C.push.roll : 0, quick ? 0.11 : 0.26); if (!quick && push < 0.05) this.push.x = 0;
+    if (quick && !this.push.x) this.leanTo = -this.leanTo; const push = S(this.push, calm ? 0 : quick ? 1 : st === 'ask' ? 0.8 : 0, quick ? 0.1 : 0.24), bank = S(this.bank, quick && !calm ? this.leanTo * C.push.roll : 0, quick ? 0.11 : 0.26); if (!quick && push < 0.05) this.push.x = 0;
 
     // Who must stay in the picture: everyone awake and close, most of all whoever is about to strike.
     this.alarm = 0; let fx = 0, fz = 0, fw = 0, need = 0, swing = 0, swingW = 0;
