@@ -91,6 +91,9 @@ def finish(b, J, out, who, skin, hull=0, fists=False, shell=None, mend=None):
     rig = armature(J); body = next(q for q in b.parts if q['tag'] == skin)['ob']; low = (shell or body).copy(); low.data = (shell or body).data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low)
     if hull and not (shell and shell.name == 'core'): d = low.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 2600 / len(low.data.polygons)); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = hull; settle(low); low.vertex_groups.clear()
     bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); bm.to_mesh(low.data); bm.free(); heat(low, rig)
+    for v in (.016, .02, .025) if shell and shell.name == 'core' else ():   # the bones do not always take: a coarser shell then
+        if (weights(low, low.data, list(NAMES)).sum(1) > .01).any(): break
+        print('coarser shell', v); bpy.data.objects.remove(low); low = shell.copy(); low.data = shell.data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = v; settle(low); low.vertex_groups.clear(); heat(low, rig)
     names = list(NAMES); parent = dict(PARENT); extra = {}; bw = weights(low, low.data, names); print('unweighted', int((bw.sum(1) < .01).sum()), 'of', len(bw)); bv = np.array([v.co for v in low.data.vertices]); ok = bw.sum(1) > .01; bv, bw = bv[ok], bw[ok]
     if fists:
         for i, n in enumerate(names):

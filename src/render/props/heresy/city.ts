@@ -4,7 +4,7 @@ import { rng } from '../../../sim/math.ts';
 import { FIRE_Y, LOOK, MOVING, PLAN, SIGHT } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
 import { Bag, block, boulder, cliff } from './geo.ts';
-import { EMBER, MATTER, RIM, SEEN, TRAVEL, U, VOID } from './matter.ts';
+import { EMBER, FUSED, GHOST, GLOW, MATTER, RIM, SEEN, TRAVEL, U, VOID } from './matter.ts';
 
 type Box = { x: number; z: number; w: number; d: number; top: number; h: number };
 const boxOf = (s: Solid): Box => ({ x: s.c.x, z: s.c.z, w: s.h.x * 2, d: s.h.z * 2, top: s.c.y + s.h.y, h: s.h.y * 2 });
@@ -79,8 +79,7 @@ export function lids(): Object3D {
     if (b.h < 3) { // a lid adrift: it hangs in the air on its own fire
       const t = b.top + up; bag.add(MATTER.slab, block(b.w, 0.5, b.d, 0.1), b.x, t - 0.25, b.z); bag.add(EMBER, block(b.w - 0.8, 0.3, b.d - 0.8, 0.02), b.x, t - 0.6, b.z, 0, false); bag.add(MATTER.tomb, block(b.w - 0.5, 0.5, b.d - 0.5, 0.15), b.x, t - 0.95, b.z); rim(bag, { ...b, top: t });
     } else tomb(bag, { ...b, top: b.top + up }, rng(i * 97 + 3));
-    bag.into(o);
-    o.traverse(q => { if (q instanceof Mesh) { q.material = TRAVEL.get(q.material) ?? q.material; } }); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
+    bag.fuse(o, TRAVEL, GHOST); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
   });
   g.userData.tick = ((_time, _dt, sim) => { for (const { id, o, c, up } of parts) { const m = sim.movers.find(q => q.id === id); if (m) { o.position.set(m.c.x - c.x, m.c.y - c.y - up, m.c.z - c.z); o.visible = m.c.y - c.y > 0.2 || up < 5; } } }) satisfies Tick;
   return g;
@@ -90,9 +89,9 @@ export function sight(): Object3D {
   const g = new Group(), pick = (sound: boolean) => {
     const spots = SIGHT.filter(q => q.sound === sound), bag = new Bag(), w = 4.4; tomb(bag, { x: 0, z: 0, w, d: w, top: 0, h: 17 }, rng(5));
     bag.add(EMBER, block(1.5, 0.03, 1.5, 0.01), 0, 0.07, 0, Math.PI / 4, false); // a lozenge of light on top, to be read from the seer's stone
-    const part = bag.into(new Group()); return part.children.map(c => {
-      const m = c as Mesh, mat = m.material === EMBER || m.material === RIM ? sound ? SEEN : VOID : m.material, q = new InstancedMesh(m.geometry, mat as Material, spots.length);
-      q.castShadow = m.castShadow && mat === MATTER.slab; q.receiveShadow = true;
+    const part = bag.fuse(new Group(), FUSED, GHOST); return part.children.map(c => {
+      const m = c as Mesh, mat = m.material === GLOW ? sound ? SEEN : VOID : m.material, q = new InstancedMesh(m.geometry, mat as Material, spots.length);
+      q.castShadow = m.castShadow; q.receiveShadow = m.receiveShadow; q.layers.mask = m.layers.mask;
       spots.forEach((s, i) => q.setMatrixAt(i, new Matrix4().setPosition(s.x, s.top, s.z))); q.computeBoundingSphere(); g.add(q); return { q, spots }; // they only sink a little from here, so these bounds hold
     });
   };
@@ -130,7 +129,7 @@ export function city(): Object3D {
     bag.add(MATTER.crag, boulder(3 + r() * 4.5, i, 3), -238 + Math.cos(a) * q * 0.95, -9 + r() * 5, -279 + Math.sin(a) * q); }
   // Lamp-stones down the crag: each stands on the next step and shows over the edge of the one before.
   for (const [x, y, z] of [[-255.5, -3, -286.5], [-263.5, -6.5, -272.5], [-272, -9.5, -284.8]]) { bag.add(MATTER.slab, block(0.9, 6.4, 0.9, 0.14), x, y + 3.2, z); bag.add(EMBER, block(0.94, 1.3, 0.4, 0.03), x, y + 5.4, z, 0, false); bag.add(EMBER, block(0.4, 1.3, 0.94, 0.03), x, y + 5.4, z, 0, false); bag.add(MATTER.slab, block(1.3, 0.3, 1.3, 0.08), x, y + 6.5, z); }
-  bag.into(g); return g;
+  bag.fuse(g, FUSED, GHOST); return g;
 }
 function great(bag: Bag, b: Box) {
   const T = MATTER.slab, y0 = b.top - b.h; bag.add(T, block(b.w + 1.6, 0.4, b.d + 1.2, 0.1), b.x, y0 + 0.2, b.z);

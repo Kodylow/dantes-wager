@@ -306,6 +306,8 @@ export class Minotaur extends Being<MinotaurSpec> {
     h.move(this.body, { x: this.p.x, y: ghost || inside ? -5000 : this.p.y + M.tall / 2, z: this.p.z }, this.yaw);
     const g = this.slabs[this.slabs.length - 1].p; h.move(this.gate, { x: g.x, y: holding ? g.y + M.tall / 2 : -5000, z: g.z });
   }
+  /** Beaten: every slab is down, and he goes on tearing at himself where he stands. */
+  override restore(h: Host, was: Record<string, unknown>) { if (!was.won) return; for (const s of this.slabs) { s.broken = true; s.cracks = 2; } this.land = null; this.opened = true; this.solids = this.solids.filter(q => !this.bars.includes(q)); this.p = { ...this.spec.arena.c, y: this.spec.p.y }; this.win(); this.place(h); }
   reset(h: Host) {
     this.p = this.open ? { ...this.post } : { ...this.spec.p }; this.yaw = this.open ? yawOf(this.inward.x, this.inward.z) : this.spec.yaw; this.fury = M.fury.fresh; this.stones = []; this.ring = null; this.names = 0; this.nameWait = 1.5; this.laugh = 0; this.low = 0; this.chain = 0; this.feint = 0; this.struckYou = false; this.away = 0; this.last = '';
     this.act(this.open ? 'guard' : 'stalk', 0); this.gap = 2; this.place(h);

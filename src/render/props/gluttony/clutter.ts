@@ -1,4 +1,6 @@
 import type { Solid } from '../../../sim/types.ts';
+import { Object3D } from 'three/webgpu';
+import type { FireMark } from '../../elements/index.ts';
 import { add, fbm, Soup, type P3 } from './mesh.ts';
 type Rand = () => number;
 const arc = (n: number, f: (t: number) => P3) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
@@ -44,3 +46,6 @@ export function heap(out: Soup, x: number, y: number, z: number, rad: number, h:
   const N = 26, M = 8, at = (i: number, j: number): P3 => { const a = i / N * 6.283, t = j / M, q = rad * t * (0.85 + 0.3 * fbm(Math.cos(a) * 2 + x, Math.sin(a) * 2, z)); return [x + Math.cos(a) * q, y - 0.05 + h * Math.pow(Math.cos(Math.min(1, t) * 1.5707), 1.3) * (0.75 + 0.5 * fbm(q * 2 + x, a * 2, 5)), z + Math.sin(a) * q]; };
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) out.quad(at(i + 1, j), at(i, j), at(i, j + 1), at(i + 1, j + 1), 0.7 + 0.5 * fbm(i, j, x));
 }
+
+/** A tongue of burning tallow: the same filmed fire as every other in the game, no larger than a hand. The lamps beside it are ours. */
+export const wick = (x: number, y: number, z: number): Object3D => { const o = new Object3D(); o.position.set(x, y, z); o.userData.fire = { size: 0.34, power: 0.85, unlit: true } satisfies FireMark; return o; };
