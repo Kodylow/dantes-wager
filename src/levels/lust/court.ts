@@ -4,6 +4,7 @@ import { BANDS, COILS, coilY, MINOS, PILLAR, PLATES, TIP_PATH, type Plan } from 
 export function court(p: Plan) {
   const { k, enemies, triggers } = p;
   k.slab(0, -34, -94, 14, 12, 12); p.check('cp-court', 0, -34, -93, 10, 8, [{ do: 'cutscene', id: 'lust-minos' }, { do: 'objective', text: 'Cross above the judgement, unseen' }]);
+  const eye = at(MINOS.x, MINOS.y + 36.2, MINOS.z + 9.5);
   // He looks the other way along the gallery from the way you go, so no runner keeps ahead of him.
   // Before his face. Shadow to shadow along a broken gallery while his eyes sweep it; or drop to the ledge below, out of his sight and into the watch's.
   const B = -37, bz = -122;
@@ -15,7 +16,7 @@ export function court(p: Plan) {
   lee.forEach((x, i) => {
     k.slab(x, B + 4.2, bz - 1.3, 3.4, 0.9, 4.6, { id: `stele${i}`, skin: 'masonry' });
     if (i) k.go('run', x, B, bz + 0.5, 1);
-    if (i < 4) { const a = x + 2.1, b = lee[i + 1] - 2.1; k.jet(zone((a + b) / 2, B + 1.6, bz, b - a, 5, 4.4), { id: `gaze${i}`, rest: 2.9, warn: 1, on: 1.6, phase: i * 1.15, dps: 120 }); }
+    if (i < 4) { const a = x + 2.1, b = lee[i + 1] - 2.1; k.gaze(zone((a + b) / 2, B + 1.6, bz, b - a, 5, 4.4), eye, { id: `gaze${i}`, rest: 2.9, warn: 1, on: 1.6, phase: i * 1.15, dps: 120 }); }
   });
   p.check('cp-gallery', -17.5, B, -112, 5, 5, [{ do: 'hint', text: 'Do not let him see you. Cross behind his glance, from stone to stone' }]);
   // The slow road: under the lip of the gallery, where the watch walks.
@@ -38,7 +39,7 @@ export function court(p: Plan) {
   }
   // `yaw` above turns the box's long side along the coil.
   // The leaps on the slack tail are on the side that faces him.
-  for (const [i, y] of [[0, coilY(10)], [1, coilY(22)]] as const) k.jet(zone(PILLAR.x - 7.6, y + 0.9, PILLAR.z + (i ? 2.6 : 0.6), 5, 3.6, 7), { id: `gaze-coil${i}`, rest: 2.6, warn: 1, on: 1.9, phase: i * 2, dps: 120 });
+  for (const [i, y] of [[0, coilY(10)], [1, coilY(22)]] as const) k.gaze(zone(PILLAR.x - 7.6, y + 0.9, PILLAR.z + (i ? 2.6 : 0.6), 5, 3.6, 7), eye, { id: `gaze-coil${i}`, rest: 2.6, warn: 1, on: 1.9, phase: i * 2, dps: 120 });
   k.slab(PILLAR.x, -21.5, PILLAR.z, 11.6, 11.6, 1, { id: 'capital', skin: 'masonry' }); k.go('run', PILLAR.x, -21.5, PILLAR.z, 1.5); p.check('cp-capital', PILLAR.x, -21.5, PILLAR.z, 6, 6);
   // The end of his tail is loose, and restless. It carries whoever stands on it out past his face, to the arm that sends them down.
   const M = MINOS, tip = k.mover(k.slab(10, -21.8, -138.6, 3.8, 3.8, 1.2, { id: 'tail-tip', skin: 'flesh' }), TIP_PATH, { id: 'tail-ride', speed: 6.5, pause: 0.7, off: true });
@@ -49,11 +50,11 @@ export function court(p: Plan) {
   // Up the judge's own arm, under his eye: wait on the first band while he looks, and run when he blinks.
   BANDS.forEach(([x, y, z, d], i) => { k.slab(M.x + x, M.y + y, M.z + z, 4.2, d, 1.6, { id: `band${i}`, skin: 'masonry' }); k.go('run', M.x + x, M.y + y, M.z + z, 1.2); });
   p.check('cp-arm', M.x + BANDS[0][0], M.y + BANDS[0][1], M.z + BANDS[0][2], 4, 4, [{ do: 'hint', text: 'Wait until he blinks' }]);
-  k.jet(zone(M.x + BANDS[1][0], M.y + BANDS[1][1] + 1.4, M.z + BANDS[1][2], 5, 4.6, 4.4), { id: 'gaze-arm', rest: 2.6, warn: 1, on: 1.8, phase: 1, dps: 120 });
+  k.gaze(zone(M.x + BANDS[1][0], M.y + BANDS[1][1] + 1.4, M.z + BANDS[1][2], 5, 4.6, 4.4), eye, { id: 'gaze-arm', rest: 2.6, warn: 1, on: 1.8, phase: 1, dps: 120 });
   k.slab(M.x - 12.8, M.y + 33.4, M.z + 3.4, 4.4, 4, 9, { id: 'pauldron', climb: true, skin: 'masonry' }); k.go('climb', M.x - 12.8, M.y + 33.4, M.z + 3.4);
   // Over the judge himself: the plates of his mantle. He feels something there.
   PLATES.forEach(([x, y, z], i) => { k.slab(M.x + x, M.y + y, M.z + z, 5.4, 5.4, 2.4, { id: `plate${i}`, skin: 'masonry' }); k.go('run', M.x + x, M.y + y, M.z + z, 1.3); });
-  [1, 3].forEach((n, i) => { const [x, y, z] = PLATES[n]; k.jet(zone(M.x + x, M.y + y + 1.2, M.z + z, 3.6, 3.4, 5.6), { id: `lash${i}`, rest: 2.7, warn: 1.2, on: 0.4, phase: 4.2 - i * 2.2, dps: 110 }); });
+  [1, 3].forEach((n, i) => { const [x, y, z] = PLATES[n]; k.gaze(zone(M.x + x, M.y + y + 1.2, M.z + z, 3.6, 3.4, 5.6), undefined, { id: `lash${i}`, rest: 2.7, warn: 1.2, on: 0.4, phase: 4.2 - i * 2.2, dps: 110 }); });
   p.check('cp-shoulder1', M.x + PLATES[0][0], M.y + PLATES[0][1], M.z + PLATES[0][2], 3, 4, [{ do: 'hint', text: 'His tail comes down where he feels you. Behind the neck he cannot reach' }]);
   k.slab(-10, -28.4, -174, 16, 8, 1.6, { id: 'behind', skin: 'masonry' }); k.slab(-5.4, -28.4, -167.2, 6.6, 6.6, 2.2, { id: 'behind-step', skin: 'masonry' }); k.go('run', -5.4, -28.4, -167); k.go('run', -7, -28.4, -172); p.check('cp-behind', -5.4, -28.4, -167, 5, 5);
   enemies.push({ id: 'watch2', kind: 'umbra', p: at(-14, -28.4, -174), yaw: -Math.PI / 2, group: 'watch2', patrol: [at(-12.5, -28.4, -174.5), at(-16.4, -28.4, -174.5)] });

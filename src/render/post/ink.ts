@@ -1,5 +1,7 @@
 import { tsl, type N } from './nodes.ts';
-const { abs, ceil, dFdx, dFdy, dot, exp2, float, length, log2, max, mix, mod, round, sin, smoothstep, vec2, vec3 } = tsl;
+const { abs, ceil, dFdx, dFdy, dot, exp2, float, length, log2, max, mix, mod, round, sin, smoothstep, uniform, vec2, vec3 } = tsl;
+/** Strength of all engraving, on stone and in the sky. Off since 29 December: side by side it hid the form of cloth, stone and sky. `post.ink` brings it back for a scene that wants it. */
+export const engraved = uniform(0) as N;
 /**
  * Engraved lines, fixed to the world. Each set is the surface cut by a stack of parallel oblique planes, so lines follow form
  * the way a burin does, need no UVs or normals, and never swim when the camera moves.

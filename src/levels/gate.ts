@@ -4,12 +4,18 @@ import { at, Kit, level, zone } from './kit.ts';
 
 /** Canto III. Forward is -Z. Three places: the cliff-high Gate, the ring road of the neutrals, Charon's barge.
  *  Every solid is hidden and drawn, merged, by `render/props/gate.ts`; the look is the first part of its id. */
+/** NEEDS, in models and materials, when the arena is proved: running dead (naked, wasp-stung, 3 bodies, 2 ages, run and stumble clips);
+ *  the waiting dead (cloaked and bare, huddled, weeping); three neutral angels, backs only, wings folded; the great refusal, seated, back only;
+ *  iron net or lattice 3.6 x 9 m with chains; ship's chain by the metre; aqueduct pier 6.6 m, broken voussoirs, fallen arch; rock pinnacle; wet clay road trodden by feet;
+ *  the Gate's stone, carved jambs; the barge: ribs, planking, mast, yard, oar 9 m, lantern; Charon: cloak, hands, oar, eyes of coal; hornet and wasp swarms; ragged blank banner. */
+import { BARGE, barge } from './gate/barge.ts';
+import { gyre } from './gate/gyre.ts';
 type Look = 'ward' | 'rock' | 'masonry' | 'iron' | 'road' | 'bone' | 'hull' | 'gate';
 const UNDERFOOT: Partial<Record<Look, string>> = { road: 'earth', hull: 'bark', bone: 'masonry', gate: 'masonry' };
 const k = new Kit(); let n = 0;
 /** Solid by its extents, which is how neighbouring pieces are easiest to keep in reach of each other. */
-const box = (look: Look, x0: number, x1: number, z0: number, z1: number, top: number, h: number, climb = false) =>
-  k.slab((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, z1 - z0, h, { skin: UNDERFOOT[look] ?? look, hidden: true, climb, id: `${look}.${n++}` });
+const box = (look: Look, x0: number, x1: number, z0: number, z1: number, top: number, h: number, climb = false, yaw = 0) =>
+  k.slab((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, z1 - z0, h, { skin: UNDERFOOT[look] ?? look, hidden: true, climb, yaw, id: `${look}.${n++}` });
 
 /** Shared with the set dressing, so what is seen and what is stood on cannot drift apart. */
 export const PLAN = {
@@ -18,12 +24,12 @@ export const PLAN = {
   /** The two straights of the ring the neutrals run. `gaps` are leapt by the crowd, `pits` are run through. */
   lanes: [
     { z0: -122, z1: -102, dir: 1, gaps: [[22, 30], [52, 61]], pits: [[-75, -40], [104, 134]] },
-    { z0: -192, z1: -172, dir: -1, gaps: [[35, 44], [-32.5, -24], [-59.5, -50], [-84, -74], [-101, -92]], pits: [[-154, -124], [90, 122]] },
+    { z0: -192, z1: -172, dir: -1, gaps: [[35, 44], [-32.5, -24], [-59.5, -50], [-84, -74], [-101, -92], [-133, -124]], pits: [[90, 122]] },
   ],
   /** A narrow side road for those who cannot keep up. Its current runs -X; the player goes +X, from the lee of one stone to the next. */
   stragglers: { x0: -124, x1: -8, z0: -227, z1: -214, y: -41, lee: 2.4, stones: [[-99, -219], [-84, -222.5], [-69, -218.5], [-53, -222], [-37, -219], [-23, -222.5]] },
   bend: 150, bank: { x0: -170, x1: 40, z0: -302, z1: -256, y: -44 },
-  boat: { x: -60, z0: -372, z1: -328, half: 13, deck: -50, castle: -39 },
+  boat: BARGE,
   refusal: at(-50.5, -10, -137),
 } as const;
 
@@ -52,7 +58,7 @@ for (const s of [-1, 1]) { box('gate', s * 9.5 - 2.5, s * 9.5 + 2.5, -6, 2, 80, 
 k.go('run', 0, 60, -2); k.go('leap', 0, -46, -80, 3);
 
 // --- 3. The ring road ------------------------------------------------------------------------------------------------
-const R = PLAN.road;
+const R = PLAN.road, S = PLAN.stragglers;
 box('rock', -13, 13, -94, -70, -46, 18); k.go('run', 0, -46, -90);
 box('rock', -7, 7, -101.5, -93, -48, 16); k.go('run', 2, -48, -98); k.go('run', 6, R, -109);
 box('road', -40, 22, -122, -102, R, 5); box('bone', 12, 12.6, -118, -106, R + 1, 1.2); k.go('run', 18, R, -112);
@@ -83,8 +89,9 @@ box('road', -24, 35, -192, -172, R, 5); k.go('gust', 30, R, -182); box('bone', 8
 box('road', -50, -32.5, -192, -172, R, 5); k.go('gust', -37, R, -182); k.go('run', -46, R, -182);
 box('road', -74, -59.5, -192, -172, R, 5); box('bone', -68.6, -68, -187, -177, R + 1, 1.2); k.go('gust', -64, R, -182); k.go('run', -72, R, -183);
 box('road', -92, -84, -192, -172, R, 5); k.go('gust', -88, R, -183);
-box('road', -124, -101, -192, -172, R, 5); k.go('gust', -106, R, -184); k.go('run', -110, R, -188);
-box('rock', -122, -102, -210, -192, -40, 24, true); k.go('climb', -111, -40, -194);
+box('road', -124, -101, -192, -172, R, 5); k.go('gust', -106, R, -184); k.go('run', -118, R, -182);
+box('road', -152, -133, -192, -172, R, 5); k.go('gust', -137, R, -182);
+const W = gyre(k, box); k.go('leap', S.x0 + 8, S.y, -219.5, 3);
 
 // The secret: a hard climb out of the arena to the one who made the great refusal. The route does not go here.
 box('rock', -25.5, -17.5, -142, -134, -30, 34, true); box('rock', -34, -31.5, -139.2, -136.8, -29.5, 34);
@@ -95,8 +102,7 @@ export const SECRET: RoutePoint[] = [
 ];
 
 // --- 4. The stragglers' road: the rule turned over. The way on is upstream, and only stillness, behind a stone, is safe ---
-const S = PLAN.stragglers;
-box('road', S.x0, S.x1, S.z0, S.z1, S.y, 21); k.go('run', -112, S.y, -216.5);
+box('road', S.x0, S.x1, S.z0, S.z1, S.y, 21); k.go('run', -110, S.y, -217.5);
 for (let i = 0; i < 5; i++) box('rock', -102 + i * 17.6, -85 + i * 17.6, -214.4 - (i % 2) * 0.5, -212, S.y + 3.8 + (i * 7 % 5) * 0.5, 9); // a broken bank on the ring side, so that nobody is swept back into the pit
 for (const [i, [x, z]] of S.stones.entries()) { box('rock', x, x + 1.8, z - S.lee, z + S.lee, S.y + 3.6, 4.4); const side = i % 2 ? 1 : -1; k.go('run', x - 1.6, S.y, z); k.go('run', x + 0.9, S.y, z + side * (S.lee + 1.5), 1.4); }
 
@@ -109,23 +115,8 @@ box('masonry', -67, -53, -304, -286, -20, 13, true); k.go('climb', -60, -20, -28
 k.go('run', -60, -20, -297); k.go('leap', -60, -50, -334, 3);
 
 // --- 6. The crossing ---------------------------------------------------------------------------------------------------
-// The barge stands still in the sim and the dressing moves river, rocks and shore past it, so that fights, zones and strikes hold still. Its yard is a real mover.
-const H = PLAN.boat;
-box('hull', H.x - H.half, H.x + H.half, H.z0, H.z1, H.deck, 6);
-// The bulwark: chains lashed from rib to rib, drawn by the barge. Too high to vault, so a step back in the fight is not a death.
-for (const s of [-1, 1]) box('ward', H.x + s * (H.half + 0.3) - 0.3, H.x + s * (H.half + 0.3) + 0.3, H.z0, H.z1 + 0.6, H.deck + 4.4, 5);
-box('ward', H.x - H.half, H.x + H.half, H.z1, H.z1 + 0.6, H.deck + 4.4, 5);
-for (const s of [-1, 1]) { box('ward', H.x + s * (H.half - 0.3) - 0.3, H.x + s * (H.half - 0.3) + 0.3, -384, -372, H.castle + 4.4, 4.4); box('ward', H.x + s * 8.75 - 4.25, H.x + s * 8.75 + 4.25, -372.5, -372, H.castle + 4.4, 4.4); }
-box('ward', H.x - H.half, H.x + H.half, -384.6, -384, H.castle + 4.4, 4.4);
-box('hull', H.x - 6, H.x + 4, -344, -343.4, -49, 1); box('hull', H.x - 12, H.x - 4, -365, -364.4, -49, 1);
-k.go('fight', -60, -50, -340); k.go('fight', -62, -50, -350); k.go('run', -66, -50, -347);
-box('hull', -69.5, -66.5, -353, -350, -42, 8.5, true); k.go('climb', -68, -42, -351.5);
-// A loose yard swings from mast to mast as the barge heaves. Board it, and be carried across.
-k.ride(k.mover(box('hull', -65, -61.4, -353.8, -350, -41.6, 0.8), [at(0, 0, 0), at(8.4, 0, 0)], { id: 'yard', speed: 1.9, pause: 2.2 }), 1);
-box('hull', -51.4, -48.4, -353.4, -350.4, -34, 16.5, true); k.go('climb', -50, -34, -351.9);
-box('hull', -56, -52, -361, -357.6, -35, 0.8); k.go('run', -54, -35, -359.6);
-box('hull', -60.5, -56.5, -368, -364.6, -36.6, 0.8); k.go('run', -58.5, -36.6, -366.4);
-box('hull', H.x - H.half, H.x + H.half, -384, -372, H.castle, 17); k.go('run', -58, H.castle, -374.6); k.go('fight', -60, H.castle, -378); k.go('interact', -60, H.castle, -378);
+const C = barge(k, box);
+export const YARDS = C.yards;
 
 k.prop('gate.world', 0, 0, 0);
 const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.62, 0.62, 0.48), sun: 3.6, ambient: 0x3d4952, accent: 0x1d1512, weather: 'ash' };
@@ -140,33 +131,34 @@ S.stones.forEach(([x, z], i) => {
 });
 { const a = { x0: S.stones[S.stones.length - 1][0], x1: S.x1 - 9, z0: S.z0, z1: S.z1 }; open.push(a); exposed.push(a); }
 
-k.river(zone(32, R + 1, -112, 144, 3, 18), at(0.4, 0, 0), { slow: 1 }); k.river(zone(-17, R + 1, -182, 214, 3, 18), at(-0.4, 0, 0), { slow: 1 });
+k.river(zone(32, R + 1, -112, 144, 3, 18), at(0.4, 0, 0), { slow: 1 }); k.river(zone(-30, R + 1, -182, 240, 3, 18), at(-0.4, 0, 0), { slow: 1 });
 
 export default level(k, {
   id: 'gate', title: 'The Gate and Acheron', canto: 'Canto III', mood: LIVID, spawn: at(0, 0, 160), yaw: 0, killY: -58,
-  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 4.6), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 4.8), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }],
+  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 4.6), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 4.8), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }, ...W.leaps],
   // Stops short of the climbable walls, so the flow never drags on a climb.
-  winds: [flow(-40, 104, -121, -103, 1), flow(-124, 90, -191, -173, -1), ...exposed.map(e => flow(e.x0, e.x1, e.z0, e.z1, -1, S.y))],
+  winds: [...W.winds, ...C.winds, flow(-40, 104, -121, -103, 1), flow(-150, 90, -191, -173, -1), ...exposed.map(e => flow(e.x0, e.x1, e.z0, e.z1, -1, S.y))],
   // The gadflies and hornets of 3.66: they land where you will be if you do not keep moving. The oar of 3.111 does the same.
   strikes: [
+    ...W.strikes,
     // Radius over warning: wide enough to catch whoever only drifts, or fights the flow; whoever runs with it is long gone.
     { id: 'hornets', every: 2.4, warn: 0.95, radius: 2.6, damage: 10, zone: zone(32, R + 1, -112, 144, 5, 20) },
     // None over the two short hops at the end: a sting in mid-leap is a death nobody earned.
     { id: 'hornets2', every: 2, warn: 0.95, radius: 2.6, damage: 12, zone: zone(9, R + 1, -182, 162, 5, 20) },
     ...open.map((e, i) => ({ id: `lee${i}`, every: 1.5, warn: 0.95, radius: 2.6, damage: 12, zone: zone((e.x0 + e.x1) / 2, S.y + 1, (e.z0 + e.z1) / 2, e.x1 - e.x0, 5, e.z1 - e.z0) })),
-    { id: 'oar', every: 5, warn: 1.4, radius: 3.4, damage: 16, zone: zone(H.x, H.deck + 1, -350, 26, 4, 44) },
+    ...C.strikes,
   ],
   enemies: [
+    ...W.enemies,
     { id: 'a1', kind: 'umbra', p: at(88, -42, -134), yaw: 0, group: 'first' },
     { id: 'a2', kind: 'umbra', p: at(84, -42, -137), yaw: 3, group: 'pair', dormant: true },
     { id: 'm1', kind: 'umbra', p: at(9, -44, -142), yaw: 1.5, group: 'watch', patrol: [at(9, -44, -141), at(7, -44, -151)] }, { id: 'm2', kind: 'umbra', p: at(-8, -44, -150), yaw: 1.5, group: 'hall', dormant: true }, { id: 'm3', kind: 'umbra', p: at(-4, -44, -134), yaw: 1.5, group: 'hall', dormant: true },
     { id: 'm4', kind: 'brute', p: at(-9, -44, -136), yaw: -1, group: 'hall2', dormant: true },
     { id: 't1', kind: 'umbra', p: at(50, -34, -163), yaw: 0, group: 'tower' },
-    { id: 'c1', kind: 'umbra', p: at(-66, -50, -350), yaw: 3.1, group: 'crew1', dormant: true }, { id: 'c2', kind: 'umbra', p: at(-54, -50, -350), yaw: 3.1, group: 'crew1', dormant: true },
-    { id: 'c3', kind: 'umbra', p: at(-70, -50, -362), yaw: 3.1, group: 'crew2', dormant: true },
-    { id: 'c7', kind: 'brute', p: at(-60, H.castle, -379.6), yaw: 3.1, group: 'crew3', dormant: true },
+    ...C.enemies,
   ],
   triggers: [
+    ...W.triggers,
     { id: 'start', actions: [{ do: 'objective', text: 'Follow the broken road to the Gate' }, { do: 'hint', text: 'Hold sprint. Run at an edge and you will leap it' }] },
     { id: 'half', zone: zone(0, 10, 81, 12, 4, 12), actions: [{ do: 'checkpoint' }] },
     { id: 'plaza', zone: zone(0, 1, 30, 52, 4, 22), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.inscription' }, { do: 'objective', text: 'Climb the Gate' }, { do: 'hint', text: 'There is no floor beyond the doors. The way in is over the words' }] },
@@ -188,18 +180,11 @@ export default level(k, {
     { id: 'refusal', zone: zone(-51, -9, -137, 6, 4, 7), interact: 'Look', actions: [{ do: 'cutscene', id: 'gate.refusal' }, { do: 'checkpoint' }] },
     { id: 'ride', zone: zone(67, R + 1, -182, 46, 4, 20), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hornets2', on: true }] },
     { id: 'ride2', zone: zone(-67, R + 1, -182, 14, 4, 20), actions: [{ do: 'checkpoint' }] },
-    { id: 'out', zone: zone(-112, -39, -201, 20, 4, 18), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go against the stragglers, east to the river' }] },
-    { id: 'against', zone: zone(-116, S.y + 1, -220.5, 16, 4, 13), actions: [{ do: 'checkpoint' }, ...open.map((_, i) => ({ do: 'strikes' as const, id: `lee${i}`, on: true })), { do: 'hint', text: 'Against them, only stillness saves you. Rest in the lee of the stones' }] },
+      { id: 'against', zone: zone(-116, S.y + 1, -220.5, 16, 4, 13), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go against the stragglers, east to the river' }, ...open.map((_, i) => ({ do: 'strikes' as const, id: `lee${i}`, on: true })), { do: 'hint', text: 'Against them, only stillness saves you. Rest in the lee of the stones' }] },
     { id: 'against2', zone: zone(-71, S.y + 1, -218.5, 4, 4, 5), actions: [{ do: 'checkpoint' }] },
     { id: 'through', zone: zone(-13, S.y + 1, -220.5, 9, 4, 13), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the river' }] },
     { id: 'shore', zone: zone(-24, B.y + 1, -262, 40, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb the margin and look for the ferry' }] },
     { id: 'margin', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
-    { id: 'aboard', zone: zone(H.x, H.deck + 1, -335, 26, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew1' }, { do: 'objective', text: 'Hold the deck' }] },
-    { id: 'crew2', cleared: 'crew1', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'crew2' }, { do: 'strikes', id: 'oar', on: true }, { do: 'hint', text: 'He beats with his oar whoever lags behind. Keep moving' }] },
-    { id: 'crew3', cleared: 'crew2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the mast to the ferryman' }] },
-    { id: 'yards', after: 'crew3', zone: zone(-58.5, -35.6, -366.3, 4.4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
-    { id: 'crew4', zone: zone(H.x, H.castle + 1, -377, 24, 3, 9), actions: [{ do: 'spawn', group: 'crew3' }, { do: 'objective', text: 'Beat down his deckhand. He will not hear you while it stands' }] },
-    { id: 'up', cleared: 'crew3', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Answer the ferryman' }, { do: 'hint', text: 'He cannot be beaten. He can be answered' }] },
-    { id: 'answer', zone: zone(H.x, H.castle + 1, -378, 14, 4, 10), cleared: 'crew3', interact: 'Answer him', actions: [{ do: 'strikes', id: 'oar', on: false }, { do: 'cutscene', id: 'gate.swoon' }, { do: 'next', level: 'limbo' }] },
+    ...C.triggers,
   ],
 });

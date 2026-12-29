@@ -12,6 +12,7 @@ import violence from './violence.ts';
 import malebolge from './malebolge.ts';
 import cocytus from './cocytus.ts';
 import dis from './dis.ts';
+import arena from './arena.ts';
 /** Play order. */
 export const ORDER = ['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'heresy', 'violence', 'malebolge', 'cocytus', 'dis'];
-export const LEVELS: Record<string, Level> = { gym, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis };
+export const LEVELS: Record<string, Level> = { gym, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis, arena };
