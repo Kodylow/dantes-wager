@@ -12,7 +12,7 @@ const scenes: Scene[] = [
     shots: [
       { dur: 5.5, from: v(2.2, 35.3, 119.5), to: v(1.2, 35.3, 116.5), look: v(0, 43, 88), fov: 50, line: { who: 'Plutus', text: 'Pape Satan, Pape Satan, Aleppe!', ref: [7, 1, 1] }, cast: [dante(-1.4, 34, 109, 0), virgil(1, 34, 108, 0)] },
       { dur: 3.5, from: v(-13, 37, 101), to: v(-11, 40, 102), look: v(0, 44, 89), lookTo: v(0, 47, 90), fov: 46 },
-      { dur: 7, from: v(3.8, 36.4, 106.6), to: v(3.2, 36.2, 107.4), look: v(-0.6, 35.4, 111.5), fov: 40, line: { who: 'Virgil', text: 'Let not thy fear Harm thee; for any power that he may have Shall not prevent thy going down this crag.', ref: [7, 4, 6] }, cast: [dante(-0.4, 34, 111, Math.PI + 0.4), virgil(0.9, 34, 110.2, 2.2, 'reach')] },
+      { dur: 7, from: v(3.4, 36.3, 116), to: v(2.9, 36.1, 115), look: v(-0.9, 36.9, 100), fov: 50, line: { who: 'Virgil', text: 'Let not thy fear Harm thee; for any power that he may have Shall not prevent thy going down this crag.', ref: [7, 4, 6] }, cast: [dante(-0.5, 34, 111, -0.7), virgil(1, 34, 110.4, 1.9, 'reach')] },
     ],
   },
   {
@@ -21,7 +21,8 @@ const scenes: Scene[] = [
     shots: [
       { dur: 6.5, from: v(14.6, 46.6, 95), to: v(13.6, 46.3, 94.6), look: v(3, 46.5, 90), fov: 48, line: { who: 'Virgil', text: 'Be silent, thou accursed wolf; Consume within thyself with thine own rage.', ref: [7, 8, 9] }, cast: [virgil(9, 44, 91.3, 1.5, 'point'), dante(11.2, 44, 91.2, 1.4)] },
       { dur: 6, from: v(-9, 42, 104), to: v(-5, 44, 102), look: v(1, 46, 90), fov: 44, line: { who: 'Virgil', text: 'Thus is it willed on high, where Michael wrought Vengeance upon the proud adultery.', ref: [7, 11, 12] }, cast: [virgil(9, 44, 91.3, 1.5, 'point'), dante(11.2, 44, 91.2, 1.4)] },
-      { dur: 9, from: v(-3, 36.2, 119), to: v(-3, 37.5, 116), look: v(0, 45, 88), lookTo: v(0, 37, 90), fov: 52, line: { who: 'Dante', text: 'Even as the sails inflated by the wind Involved together fall when snaps the mast, So fell the cruel monster to the earth.', ref: [7, 13, 15] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
+      { dur: 6, from: v(-3, 36.2, 119), to: v(-3, 36.8, 117.5), look: v(0, 46, 88), fov: 54, line: { who: 'Dante', text: 'Even as the sails inflated by the wind Involved together fall when snaps the mast,', ref: [7, 13, 14] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
+      { dur: 6.5, from: v(-3, 36.8, 117.5), to: v(-3, 37.8, 113), look: v(0, 45, 88), lookTo: v(0, 37, 90), fov: 52, line: { who: 'Dante', text: 'So fell the cruel monster to the earth.', ref: [7, 15, 15] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
     ],
   },
   {
@@ -29,17 +30,17 @@ const scenes: Scene[] = [
     teach: { point: 'So many, and all of them busy, and nothing is ever moved from where it was.', source: 'Inferno 7.22-35' },
     shots: [
       { dur: 7.5, from: v(2.6, 47.6, 67.5), to: v(1.6, 47.2, 65.6), look: v(0, 14, 0), lookTo: v(0, 2, 0), fov: 62, line: { who: 'Dante', text: 'Justice of God, ah! who heaps up so many New toils and sufferings as I beheld?', ref: [7, 19, 20] }, cast: [dante(-0.9, 44, 61.7, 0), virgil(0.7, 44, 62, 0.15)] },
-      { dur: 7.5, from: v(-26, 20, 24), to: v(-34, 5, 14), look: v(-30, -8, 0), lookTo: v(-38, -14, -1), fov: 58, line: { who: 'Dante', text: 'As doth the billow there upon Charybdis, That breaks itself on that which it encounters, So here the folk must dance their roundelay.', ref: [7, 22, 24] } },
-      { dur: 7, from: v(18.5, -11, -32.5), to: v(18, -12.4, -32.2), look: v(34, -12.5, -17), fov: 52, line: { who: 'Dante', text: 'On one side and the other, with great howls, Rolling weights forward by main force of chest.', ref: [7, 26, 27] } },
+      { dur: 7.5, from: v(-20, 15, 27), to: v(-33.5, 1.5, 17), look: v(-34, -10, 8), lookTo: v(-38.5, -13, 3), fov: 56, line: { who: 'Dante', text: 'So here the folk must dance their roundelay.', ref: [7, 24, 24] } },
+      { dur: 7, from: v(-36.6, -11.6, 3.4), to: v(-36.6, -11.6, -2), look: v(-37.8, -13.6, -6.5), lookTo: v(-36.4, -13.6, -12), fov: 62, line: { who: 'Dante', text: 'On one side and the other, with great howls, Rolling weights forward by main force of chest.', ref: [7, 26, 27] } },
     ],
   },
   {
     id: 'avarice-clash', canto: '7.28-30',
     teach: { point: 'Keeping and wasting look like opposites. They are one mistake seen from two sides, and here they meet head on.', source: 'Inferno 7.28-48; ' + HARM },
     shots: [
-      { dur: 3.6, from: v(-8, 60, -59), to: v(-7, 59, -60), look: v(17, 48, -79), fov: 58, line: { who: 'The squanderers', text: 'Why keepest?', ref: [7, 30, 30] }, cast: [dante(0, 54, -68, 0)] },
-      { dur: 3.6, from: v(8, 60, -59), to: v(7, 59, -60), look: v(-17, 48, -79), fov: 58, line: { who: 'The hoarders', text: 'Why squanderest thou?', ref: [7, 30, 30] }, cast: [dante(0, 54, -68, 0)] },
-      { dur: 6, from: v(0, 60, -52), to: v(0, 78, -44), look: v(0, 52, -74), fov: 60, line: { who: 'Dante', text: 'And why doth our transgression waste us so?', ref: [7, 21, 21] }, cast: [dante(0, 54, -68, 0)] },
+      { dur: 4, from: v(-5, 60.5, -61), to: v(-3, 60, -62), look: v(17, 45, -80), fov: 62, line: { who: 'The squanderers', text: 'Why keepest?', ref: [7, 30, 30] }, cast: [dante(-0.6, 54, -67.5, -0.7)] },
+      { dur: 4, from: v(5, 60.5, -61), to: v(3, 60, -62), look: v(-17, 45, -80), fov: 62, line: { who: 'The hoarders', text: 'Why squanderest thou?', ref: [7, 30, 30] }, cast: [dante(0.6, 54, -67.5, 0.7)] },
+      { dur: 7, from: v(0, 62, -48), to: v(0, 74, -40), look: v(0, 50, -78), fov: 62, line: { who: 'Dante', text: 'They clashed together, and then at that point Each one turned backward, rolling retrograde', ref: [7, 28, 29] }, cast: [dante(0, 54, -68, 0, 'kneel')] },
     ],
   },
   {
@@ -47,11 +48,13 @@ const scenes: Scene[] = [
     teach: { point: 'Goods are lent, and they move on. The bowl you climbed is a wheel, and only from outside it can you see that it turns.', source: 'Inferno 7.61-96. The bowl drawn as a wheel is our own staging.' },
     shots: [
       { dur: 6, from: v(4.5, 78.2, -92.5), to: v(3.8, 78, -92), look: v(-1, 76.8, -86), fov: 44, line: { who: 'Dante', text: 'My Master, now declare to me What people these are', ref: [7, 37, 38] }, cast: [dante(-0.6, 76, -87.2, Math.PI), virgil(1.2, 76, -87.4, Math.PI)] },
-      { dur: 8, from: v(-22, 70, -80), to: v(-28, 66, -76), look: v(-50, 40, -62), fov: 54, line: { who: 'Virgil', text: 'All of them were asquint In intellect in the first life, so much That there with measure they no spending made.', ref: [7, 40, 42] } },
-      { dur: 8.5, from: v(5, 77.4, -84.5), to: v(4, 77.5, -84), look: v(-0.6, 77, -88.5), fov: 36, line: { who: 'Virgil', text: 'For all the gold that is beneath the moon, Or ever has been, of these weary souls Could never make a single one repose.', ref: [7, 64, 66] }, cast: [dante(-0.9, 76, -88.2, -1.2), virgil(0.9, 76, -88.6, 1.9, 'reach')] },
+      { dur: 7, from: v(-44.2, 40.4, -53.6), to: v(-46, 39.6, -52.4), look: v(-50.7, 37.8, -62.6), fov: 58, line: { who: 'Virgil', text: 'All of them were asquint In intellect in the first life', ref: [7, 40, 41] } },
+      { dur: 5.5, from: v(5, 77.4, -84.5), to: v(4.6, 77.5, -84.2), look: v(-0.6, 77, -88.5), fov: 36, line: { who: 'Virgil', text: 'For all the gold that is beneath the moon, Or ever has been,', ref: [7, 64, 65] }, cast: [dante(-0.9, 76, -88.2, -1.2), virgil(0.9, 76, -88.6, 1.9, 'reach')] },
+      { dur: 5.5, from: v(4.6, 77.5, -84.2), to: v(4, 77.5, -84), look: v(-0.6, 77, -88.5), fov: 36, line: { who: 'Virgil', text: 'of these weary souls Could never make a single one repose.', ref: [7, 65, 66] }, cast: [dante(-0.9, 76, -88.2, -1.2, 'weep'), virgil(0.9, 76, -88.6, 1.9)] },
       { dur: 6.5, from: v(1.2, 78.4, -93), to: v(1, 78.6, -92), look: v(0, 74, -80), fov: 48, line: { who: 'Dante', text: 'What is this Fortune which thou speakest of, That has the world’s goods so within its clutches?', ref: [7, 68, 69] }, cast: [dante(-0.6, 76, -87.2, Math.PI), virgil(1.2, 76, -87.4, Math.PI)] },
-      { dur: 8.5, from: v(0, 84, -82), to: v(0, 104, -56), look: v(0, 0, -16), lookTo: v(0, 0, -6), fov: 56, line: { who: 'Virgil', text: 'Ordained a general ministress and guide, That she might change at times the empty treasures From race to race, from one blood to another,', ref: [7, 78, 80] } },
-      { dur: 10, from: v(0, 104, -56), to: v(0, 132, -8), look: v(0, 0, -6), lookTo: v(0, 0, 0), fov: 56, line: { who: 'Virgil', text: 'But she is blissful, and she hears it not; Among the other primal creatures gladsome She turns her sphere, and blissful she rejoices.', ref: [7, 94, 96] } },
+      { dur: 7.5, from: v(0, 84, -82), to: v(0, 104, -56), look: v(0, 0, -16), lookTo: v(0, 0, -6), fov: 56, line: { who: 'Virgil', text: 'she might change at times the empty treasures From race to race, from one blood to another,', ref: [7, 79, 80] } },
+      { dur: 5.5, from: v(0, 104, -56), to: v(0, 122, -26), look: v(0, 0, -6), lookTo: v(0, 0, -2), fov: 56, line: { who: 'Virgil', text: 'But she is blissful, and she hears it not;', ref: [7, 94, 94] } },
+      { dur: 6.5, from: v(0, 122, -26), to: v(0, 132, -8), look: v(0, 0, -2), lookTo: v(0, 0, 0), fov: 56, line: { who: 'Virgil', text: 'She turns her sphere, and blissful she rejoices.', ref: [7, 96, 96] } },
       { dur: 4.5, from: v(2.5, 77.6, -98), to: v(2.5, 77.6, -99), look: v(-1, 77.2, -90), fov: 42, line: { who: 'Virgil', text: 'Let us descend now unto greater woe', ref: [7, 97, 97] }, cast: [dante(-1, 76, -89.5, 0), virgil(0.9, 76, -91, 0)] },
     ],
   },

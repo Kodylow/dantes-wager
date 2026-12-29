@@ -1,6 +1,7 @@
 import { CircleGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { positionLocal, sin, time, vec3 } from 'three/tsl';
 import { STONE } from '../../../levels/avarice.ts';
+import type { Tick } from '../types.ts';
 import { skin } from '../../materials.ts';
 import { boulder, box, facet, fbm, GOLD, join, mat, noise, PALE, put, warp, type Rand } from './geo.ts';
 
@@ -11,7 +12,16 @@ export function gate(rand: Rand): Object3D {
   for (const s of [-1, 1]) for (let y = 0, i = 0; y < 20; y += 2.5, i++) { const inner = 12.8 - Math.max(0, y - 13) * 0.42; course(s * (inner + 2.4), y, 4.8, 2.5, 6); course(s * (inner + 8.2), y, 6.6, 2.5, 5.2); }
   for (let y = 20, i = 0; y < 38; y += 3, i++) for (let x = -20 + (i % 2) * 2.5; x < 21; x += 5) course(x, y, 5, 3, 5.4 - i * 0.25);
   for (let i = 0; i < 15; i++) teeth.push(put(new ConeGeometry(0.42, 3.4 + Math.abs(i - 7) * 0.22, 5), (i - 7) * 1.3, 18.4, 1.2, 0, Math.PI));
+  // Iron either side of the hoard: the only way on is over his head.
+  for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) teeth.push(put(box(0.28, 9, 0.28), s * (7.4 + i * 1.05), 4.5, 5.6)); for (const y of [1.2, 4.6, 8.2]) teeth.push(put(box(6.6, 0.3, 0.34), s * 10, y, 5.6)); }
   const o = new Group(); o.add(solid(join(g), skin('masonry')), solid(join(teeth), skin('iron'))); return o;
+}
+/** A fire on an iron stem, seen from right across the bowl: this way. */
+export function beacon(): Object3D {
+  const root = new Group(), iron = [put(new CylinderGeometry(0.06, 0.1, 2.6, 6), 0, 1.3, 0), put(new CylinderGeometry(0.5, 0.22, 0.45, 9, 1, true), 0, 2.7, 0), ...[0, 1, 2].map(i => put(box(0.7, 0.08, 0.1), Math.cos(i * 2.1) * 0.3, 0.05, Math.sin(i * 2.1) * 0.3, -i * 2.1))];
+  root.add(solid(join(iron), skin('iron'))); const m = mat('flame', () => new MeshBasicNodeMaterial({ color: 0xffc061 }) as unknown as MeshStandardNodeMaterial), fire = new Mesh(join([put(new ConeGeometry(0.34, 1.3, 7), 0, 3.3, 0), put(new ConeGeometry(0.2, 0.9, 6), 0.2, 3.1, 0.1, 0, 0, -0.2)]), m); root.add(fire);
+  const lamp = new PointLight(0xffb060, 160, 42, 1.5); lamp.position.y = 3.6; root.add(lamp); root.position.set(0, 0, 0);
+  const tick: Tick = t => { const k = 1 + 0.12 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 15.7); fire.scale.set(1, k, 1); fire.position.y = 3.3 * (1 - k); lamp.intensity = 160 * k; }; root.userData.tick = tick; return root;
 }
 /** Where the dive ends: a crater of coin. */
 export function heap(rand: Rand): Object3D {
@@ -42,7 +52,7 @@ export function litter(rand: Rand): Object3D {
   // The hub, and the rim of the wheel nobody on the floor can see they are standing in.
   const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2), put(facet(new CylinderGeometry(1.5, 1.9, 0.5, 16)), 0, 5.2, 0)]; root.add(solid(join(wheel), GOLD()));
   // Weights that have already fallen, wedged where they stopped.
-  const rocks: BufferGeometry[] = []; for (const [x, y, z, r] of [[-13, 41, 126, 6], [15, 40, 140, 5], [-15, 55, 170, 6], [13, 60, 178, 4], [-22, -9, 22, 5], [16, 71, -128, 6], [-13, 57, -146, 6], [14, 23, -170, 6], [-15, 22, -186, 5]] as const) rocks.push(put(boulder(r, 4, x + z), x, y, z)); root.add(solid(join(rocks), skin('rock')));
+  const rocks: BufferGeometry[] = []; for (const [x, y, z, r] of [[-13, 41, 126, 6], [15, 40, 140, 5], [-15, 55, 170, 6], [17, 60, 178, 4], [-22, -9, 22, 5], [21, 71, -132, 6], [-17, 57, -146, 6], [17, 21, -178, 6], [-15, 22, -186, 5]] as const) rocks.push(put(boulder(r, 4, x + z), x, y, z)); root.add(solid(join(rocks), skin('rock')));
   return root;
 }
 /** "A fount that boils, and pours itself along a gully" (7.101-102). The water is darker than perse. */
@@ -51,7 +61,7 @@ export function spring(rand: Rand): Object3D {
   const pool = put(new CircleGeometry(3, 40), -3.2, 0.32, 3.2, 0, -Math.PI / 2), fall: BufferGeometry[] = []; let y = 0.2, z = 0.4; for (let i = 0; i < 9; i++) { const h = 3 + rand() * 4, l = 5 + rand() * 3; fall.push(put(box(2.6, h, 0.5), -8 + noise(i, 0, 0), y - h / 2, z), put(box(2.8, 0.4, l), -8 + noise(i, 0, 0), y - h, z - l / 2)); y -= h; z -= l; }
   const kerb: BufferGeometry[] = []; for (let i = 0; i < 17; i++) { const a = i / 17 * 6.28; kerb.push(put(boulder(0.55 + rand() * 0.3, 1, i), -3.2 + Math.cos(a) * 3.2, 0.12, 3.2 + Math.sin(a) * 3.2)); }
   root.add(solid(join([pool, ...fall]), w), solid(join(kerb), skin('rock')));
-  const sea = solid(put(new CircleGeometry(60, 48), 0, -53.15, -84, 0, -Math.PI / 2), w); root.add(sea);
+  const sea = solid(put(new CircleGeometry(220, 64), 0, -53.15, -238, 0, -Math.PI / 2), w); root.add(sea);
   const cold = new PointLight(0x9a8cc8, 170, 90, 1.5); cold.position.set(2, 9, -14); root.add(cold);
   // Steam, as soft shells that swell and thin.
   const puffs = Array.from({ length: 9 }, (_, i) => { const m = new MeshBasicNodeMaterial({ color: 0x4a4048, transparent: true, opacity: 0.1, depthWrite: false }), o = new Mesh(new SphereGeometry(1, 12, 8), m); root.add(o); return { o, m, k: i / 9 }; });

@@ -1,5 +1,5 @@
 import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PointLight, SphereGeometry, type BufferGeometry, type Object3D } from 'three/webgpu';
-import type { Sim } from '../../../sim/sim.ts';
+import type { Tick } from '../types.ts';
 import { box, CLOTH, facet, fbm, GOLD, join, mat, noise, put, warp, type Rand } from './geo.ts';
 
 const HIDE = () => mat('hide', () => new MeshStandardNodeMaterial({ color: 0x3a2a1e, roughness: 0.8, metalness: 0.1 }));
@@ -28,7 +28,6 @@ export function plutus(rand: Rand): Object3D {
   const hoard = add(new Group(), join([put(facet(warp(new SphereGeometry(8, 46, 18, 0, Math.PI * 2, 0, Math.PI / 2), p => { p.multiplyScalar(1 + 0.16 * fbm(p.x * 0.3, p.y * 0.3, p.z * 0.3) + 0.03 * noise(p.x * 3, p.y * 3, p.z * 3)); })), 0, -0.2, 0.6, 0, 0, 0, 1.05, 0.33, 0.95), ...Array.from({ length: 130 }, () => { const a = rand() * 6.28, r = 3 + rand() * 6; return put(new CylinderGeometry(0.28, 0.28, 0.07, 9), Math.cos(a) * r, 0.3 + Math.max(0, 2.4 * (1 - r / 9)), Math.sin(a) * r * 0.9 + 0.6, 0, rand() * 3, rand() * 3); })]), GOLD());
   body.add(head, ...arms); root.add(body, mast, sail, hoard);
   const lamp = new PointLight(0xffa23c, 300, 40, 1.6); lamp.position.set(0, 6, 13); root.add(lamp);
-  let f = 0, on = 0;
   const pose = (time: number, u: number, talk: number) => {
     const breath = Math.sin(time * 0.9) * 0.025, sag = u * u * (3 - 2 * u);
     body.scale.set(1 + breath + sag * 0.28, (1 + breath) * (1 - sag * 0.66), 1 + breath + sag * 0.35); body.position.set(0, sag * 0.9, sag * 3.2); body.rotation.z = Math.sin(Math.min(1, u * 1.4) * Math.PI) * 0.13;
@@ -38,9 +37,10 @@ export function plutus(rand: Rand): Object3D {
     const snap = Math.min(1, u * 1.8); mast.rotation.set(snap * snap * -0.2, 0, snap * snap * 1.46); glow.color.setHex(0xffb43c).multiplyScalar(Math.max(0, 1.6 - u * 2.4));
     const p = cloth.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = rest[i * 3], y = rest[i * 3 + 1], v = (y + 8) / 16, torn = v < 0.3 ? noise(x * 0.9, 3, 0) * 3 : 0, fill = Math.sin(v * Math.PI) * Math.cos(x / 20 * Math.PI) * 4.2 * (1 - sag), fl = Math.sin(time * 1.7 + x * 0.35 + y * 0.5) * 0.25 * (1 - sag * 0.8); p.setXYZ(i, x * (1 - sag * 0.2) - sag * 4 * v, (y + torn) * (1 - sag) + sag * (-6.6 + 3.6 * Math.exp(-((x * x + (y - 1) ** 2) / 42)) + 0.9 * noise(x * 0.45, y * 0.45, 2) - Math.max(0, y - 2) * 0.35), -fill + fl + sag * (y * 0.95 + 5)); } p.needsUpdate = true; cloth.computeVertexNormals();
   };
-  root.userData.tick = (time: number, dt: number, sim?: Sim) => {
-    if (sim?.cutscene === 'avarice-plutus-falls') { on += dt; if (on > 13.2) f = Math.min(1, f + dt / 3.4); } else if (sim?.seenScenes.has('avarice-plutus-falls')) f = 1;
-    pose(time, f, sim?.cutscene === 'avarice-plutus' ? 1 : sim && !sim.cutscene && f === 0 && sim.inCombat ? 0.5 : 0);
+  const tick: Tick = (time, _dt, sim, scene) => {
+    const falling = scene?.id === 'avarice-plutus-falls', f = falling ? (scene.shot === 2 ? scene.u * 0.12 : scene.shot === 3 ? Math.min(1, 0.12 + scene.u * 1.5) : 0) : sim.seenScenes.has('avarice-plutus-falls') ? 1 : 0;
+    pose(time, f, scene?.id === 'avarice-plutus' && scene.shot === 0 ? 1 : falling && scene.shot === 0 ? 0.35 : !scene && f === 0 && sim.inCombat ? 0.5 : 0);
   };
+  root.userData.tick = tick;
   pose(0, 0, 0); return root;
 }
