@@ -133,7 +133,7 @@ k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); k.cold(low, [],
 const out = polar(275, 1), gust = polar(284, 33);
 const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x7590a8, accent: 0x141d26, weather: 'snow', sun: 4.3 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
-for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
+for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'wind', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
@@ -191,7 +191,7 @@ export default level(k, {
     { id: 'bocca', zone: spot(bocca, 2.6), actions: [{ do: 'cutscene', id: 'cocytus-bocca' }] },
     { id: 'ugolino', zone: spot(hole, 13), after: 'quiet', actions: [{ do: 'cutscene', id: 'cocytus-ugolino' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on' }] },
     ...falls, ...sworn, ...beat,
-    { id: 'alberigo', zone: spot(polar(266, 32, L), 24), after: 'over', actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go to the place the wind comes from' }] },
+    { id: 'alberigo', zone: spot(polar(266, 32, L), 24), after: 'over', actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Walk into the wind' }] },
     { id: 'unkept', after: 'cocytus-alberigo', actions: [{ do: 'cutscene', id: 'cocytus-unkept' }] },
     { id: 'exit', zone: near(262, 17, L, 9), after: 'cocytus-unkept', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
   ],

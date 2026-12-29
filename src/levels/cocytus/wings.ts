@@ -31,7 +31,7 @@ export function wings(k: Ring): Trigger[] {
   for (const [a, r] of [[228, 28.6], [240, 23.6], [251, 20.6]]) go(a, r, 1); k.to('interact', 262, 17, L);
   k.spoke(206, 9, 52); for (const a of [212, 228, 244]) k.arc(a, 15.4, L + 3, 4.6, 1.2, { m: 'ice', h: 4 }); const aboard = polar(SAILS[0].from[0], SAILS[0].from[1]);
   return [
-    { id: 'wings', after: 'cocytus-unkept', zone: near(277.4, 38.4, 0, 4.4), actions: [{ do: 'switch', id: 'blast', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go to the place the wind comes from' }, { do: 'hint', text: 'Nothing stands in front of those wings but ice. Stay behind it, and let it carry you.' }] },
+    { id: 'wings', after: 'cocytus-unkept', zone: near(277.4, 38.4, 0, 4.4), actions: [{ do: 'switch', id: 'blast', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Walk into the wind' }, { do: 'hint', text: 'Nothing stands in front of those wings but ice. Stay behind it, and let it carry you.' }] },
     { id: 'aboard', zone: { c: { x: aboard.x, y: L + 1.2, z: aboard.z }, h: { x: 1.3, y: 0.95, z: 1.6 } }, after: 'wings', delay: 0.3, actions: [{ do: 'switch', id: 'sled0', on: true }, { do: 'switch', id: 'sledsail0', on: true }, { do: 'hint', text: 'The wind has the sail. Hold on.' }] },
     { id: 'between', zone: near(219.7, 34.4, 0, 4), after: 'wings', actions: [{ do: 'checkpoint' }] },
     { id: 'under', zone: near(251, 20.6, 0, 3.4), after: 'wings', actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Between two beats. Now.' }] },
