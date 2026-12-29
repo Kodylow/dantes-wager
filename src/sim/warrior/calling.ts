@@ -7,7 +7,7 @@ import { heroMove } from '../combat/moves.ts';
 import { POWERS } from '../arsenal/powers.ts';
 import { DT, fwd, hdist, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
-import { ANSWER, BAR, DEEP, DRAG, MILL, NINE, SPECIALS, TEN, type SpecialId } from './specials.ts';
+import { ANSWER, BACK, BAR, DEEP, DRAG, MILL, NINE, SPECIALS, TEN, type SpecialId } from './specials.ts';
 
 export type Slots = (SpecialId | null)[];
 export type SpecialPhase = 'call' | 'refused' | /** It lands: now. */ 'open' | 'answer' | /** Too soon: this one is spoilt. */ 'early' | /** The moment had gone. */ 'late' | 'over';
@@ -20,7 +20,7 @@ const STROKES: readonly HeroMoveId[] = ['turn', 'light1', 'light2'];
 
 export class Calling {
   slots: Slots = [null, null, null, null]; going: Going | null = null; /** Prayers he has been given. */ readonly prayers = new Set<PowerId>();
-  /** How many times he has answered in time since he came in, for whoever teaches it. */ answered = 0;
+  /** How many times he has answered in time since he came in, for whoever teaches it. */ answered = 0; /** The one he answered last: twice running pays nothing. */ last: SpecialId | null = null; /** What the last answer paid. */ gave = 0;
   private s: Sim; private wants: Slots = []; private was = 0; private judged = false; private judge0 = false; private had: WeaponId | null = null; private seen: Set<SpecialId> | null = null; private ate = 0; /** One whose moment has just gone: its key means nothing for a little longer, or a late press would pay for another. */ private lag: { id: SpecialId; t: number } | null = null;
   constructor(s: Sim) { this.s = s; for (const p of s.level.gifts?.powers ?? []) this.prayers.add(p); this.fill(); this.seen = new Set(this.own); }
   // --- what he has, and what he carries ----------------------------------------
@@ -37,7 +37,7 @@ export class Calling {
   /** He is given a prayer. */
   grant(id: PowerId) { this.prayers.add(id); }
   /** Back from the dead. */
-  reset(prayers: readonly PowerId[]) { this.going = this.lag = null; this.had = null; this.ate = 0; this.prayers.clear(); for (const p of prayers) this.prayers.add(p); this.fill(); this.seen = new Set(this.own); }
+  reset(prayers: readonly PowerId[]) { this.going = this.lag = this.last = null; this.had = null; this.ate = 0; this.prayers.clear(); for (const p of prayers) this.prayers.add(p); this.fill(); this.seen = new Set(this.own); }
   price(id: SpecialId) { return SPECIALS[id].bars * BAR; }
   able(id: SpecialId) { return this.s.arsenal.grace.have >= this.price(id) || id === 'wrath' && this.s.player.wrath > 0; }
   /** Nothing can touch him on his way through the star. */
@@ -74,7 +74,7 @@ export class Calling {
   private open() { const G = this.going!; if (G.open >= 0) return; G.open = 0; if (G.spoilt) return; if (G.pressed > ANSWER.early) { this.spoil(); return; } this.say('open', G.id); if (G.pressed >= 0) this.answer(); }
   private spoil() { const G = this.going!; G.spoilt = true; this.say('early', G.id); }
   private answer() {
-    const s = this.s, P = s.player, G = this.going!, S = SPECIALS[G.id]; G.answered = true; this.answered++; if (!G.paid) { G.paid = true; s.arsenal.grace.have = Math.min(100, s.arsenal.grace.have + BAR); } P.still = Math.max(P.still, ANSWER.still); this.say('answer', G.id);
+    const s = this.s, P = s.player, G = this.going!, S = SPECIALS[G.id]; G.answered = true; this.answered++; if (!G.paid) { G.paid = true; this.gave = this.last === G.id ? 0 : BACK; s.arsenal.grace.have = Math.min(100, s.arsenal.grace.have + this.gave); this.last = G.id; } P.still = Math.max(P.still, ANSWER.still); this.say('answer', G.id);
     if (G.id === 'nine') return; if (G.id === 'cast') s.warrior.home(); const C = s.warrior.chain, e = G.id === 'hook' ? s.fight.foe(C.foe) : null, f = fwd(P.yaw), wall = G.id === 'bulwark' ? s.arsenal.live.find(o => o.hero && o.power === 'bulwark') : null, at = wall ? { x: wall.p.x + f.x * 0.6, y: P.p.y, z: wall.p.z + f.z * 0.6 } /* from its far side: it would stop at the wall */ : S.at === 'foe' ? G.id === 'cast' ? s.warrior.spear.p : e?.p ?? P.p : P.p; this.burst(S, at);
   }
   private burst(S: (typeof SPECIALS)[SpecialId], at: V3) { const P = this.s.player; this.s.arsenal.casts.let(S.gives, `answer:${S.id}`, 'hero', { x: at.x, y: Math.min(at.y, P.p.y + 0.5), z: at.z }, P.yaw); }

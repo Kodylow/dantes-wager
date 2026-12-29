@@ -100,6 +100,9 @@ export class Fight {
       case 'hurt': this.hurt(p, e.by, e.way, e.stop ?? 4); break;
       case 'evade': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.1, z: -v.z / l }; for (const y of [0.5, 1, 1.5]) this.spray.slash({ x: p.x, y: p.y + y, z: p.z }, d, 1.7, 0.02, 0.2, COLD, 0.7); this.spray.puff(this.low(p), d, 8, 3, 0.5, 0.45, 0.6, 0.35, p.y); break; }
       case 'dash': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.04, z: -v.z / l }, side = { x: -d.z, z: d.x }; for (const [y, w] of [[0.35, 0.2], [0.8, -0.25], [1.2, 0.22], [1.55, -0.1]]) this.spray.slash({ x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }, d, 1.7, 0.011, 0.16, PALE, 0.28); this.spray.puff({ x: p.x, y: p.y + 0.5, z: p.z }, d, 10, 4, 0.5, 0.45, 0.45, 0.3, p.y); break; }
+      case 'special': {
+        const at = { x: p.x, y: p.y + 1.3, z: p.z }; if (e.phase === 'open') { this.flash(at, PALE, 16, 0.12); break; } if (e.phase !== 'answer') break;
+        this.wave(this.low(p), 4.2); this.shock.hit(at, 0.6, 0.22); this.flash(at, HOT, 48, 0.32); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; this.spray.slash({ x: p.x + Math.cos(a) * 0.9, y: p.y + 0.12, z: p.z + Math.sin(a) * 0.9 }, { x: Math.cos(a), y: 0.04, z: Math.sin(a) }, 2.2, 0.02, 0.26, HOT, 0.8); } this.spray.coals(at, 14, 0.5, 2.4, 0.8, EMBER, 1.8); break; }
       case 'last': { this.wave(this.low(p), 3.2); this.shock.hit({ x: p.x, y: p.y + 1.1, z: p.z }, 0.5, 0.24); this.flash({ x: p.x, y: p.y + 1.4, z: p.z }, HOT, 30, 0.45); this.spray.coals({ x: p.x, y: p.y + 1, z: p.z }, 16, 0.4, 1.6, 0.9, EMBER, 1.6); break; }
       case 'dodge': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1; this.scrape(p, v.x / l, v.z / l, 1.3, 0.4); this.spray.puff(this.low(p), { x: -v.x / l, y: 0.25, z: -v.z / l }, 9, 3.4, 0.5, 0.45, 0.7, 0.4, p.y); break; }
     }

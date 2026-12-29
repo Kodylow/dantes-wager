@@ -15,7 +15,7 @@ export const STEPS: readonly Step[] = [
   { id: 'through', goal: 'Go through a red blow', say: 'Red cannot be turned. {dodge} at the last instant and time gives way.', did: ['evade', 'dodge'], times: 2, foes: 'giant' },
   { id: 'end', goal: 'End two of them', say: 'Break his poise, and {attack} once he stands open.', did: 'finish', times: 2, foes: 'pair' },
   { id: 'call', goal: 'Call a special', say: '{ask1}, {ask2}, {ask3}, {ask4}. Each costs a bar of grace. Here it comes back by itself.', did: 'special:call', times: 3, foes: 'crowd' },
-  { id: 'answer', goal: 'Answer it three times', say: 'The same key again, at the instant it lands. That is the second blow, and it pays the bar back.', did: 'special:answer', times: 3, foes: 'crowd' },
+  { id: 'answer', goal: 'Answer it three times', say: 'The same key again, at the instant it lands. That is the second blow, and it pays half the bar back, unless it is the one you answered last.', did: 'special:answer', times: 3, foes: 'crowd' },
   { id: 'cast', goal: 'Throw the spear and call it home', say: '{arm} until you hold it. {parry} held, {attack}. The same again brings it back through them.', did: 'spear:called', times: 2, foes: 'far' },
   { id: 'hook', goal: 'Hook two of them', say: '{arm} to the chain. {parry} held, {attack}. He comes to you.', did: 'hooked', times: 2, foes: 'far' },
   { id: 'judge', goal: 'Call down the wrath of God', say: '{judge}. And again, as it falls.', did: 'doom', times: 1, foes: 'crowd' },

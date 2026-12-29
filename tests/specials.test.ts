@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import poem from '../content/poem/longfellow.json';
 import { crowdOf, type Foe } from './specials.kit.ts';
-import { ANSWER, BAR, SPECIALS, TEN, type SpecialId } from '../src/sim/warrior/specials.ts';
+import { ANSWER, BACK, BAR, SPECIALS, TEN, type SpecialId } from '../src/sim/warrior/specials.ts';
 import { NEEDS } from '../src/sim/warrior/calling.ts';
 import { DOOM } from '../src/sim/arsenal/doom.ts';
 import { POWERS } from '../src/sim/arsenal/powers.ts';
@@ -19,10 +19,14 @@ describe('the ten', () => {
   it('are nine and one', () => { expect(TEN.length).toBe(10); expect(TEN.at(-1)).toBe('wrath'); });
   it.each(TEN)('%s quotes its line exactly and says what is ours', id => { const { ref, line, ours } = SPECIALS[id].source, [c, l] = ref.split('.').map(Number); expect(line).toBe(lines[c!]![l! - 1]); expect(ours.length).toBeGreaterThan(8); });
   it('cost whole bars', () => { for (const id of TEN) expect(SPECIALS[id].bars * BAR).toBe(id === 'wrath' ? DOOM.cost : id in POWERS ? POWERS[id as 'fire'].cost : BAR); });
-  it.each(TEN)('%s lands, and answered in time does more and gives a bar back', id => {
+  it.each(TEN)('%s lands, and answered in time does more', id => {
     const foes: Foe[] = id === 'cast' ? [['a', 0, -4], ['b', 0.1, -6, 'elite'], ['c', 0, -9]] : id === 'hook' ? [['a', 0, -7, 'elite'], ['b', 1.2, -7.4], ['c', -1.4, -7.5]] : id === 'bulwark' ? [['a', 0, -5], ['b', 1.5, -7, 'elite'], ['c', -1.5, -9, 'elite']] : ring(7, 2.6, id === 'mill' ? 'elite' : undefined);
     const once = with2(id, foes, null), twice = with2(id, foes, 3); expect(once.said(id, 'answer')).toBe(false); expect(twice.said(id, 'answer')).toBe(true);
     expect(twice.harm()).toBeGreaterThan(once.harm()); expect(twice.powers.has(`answer:${id}`)).toBe(id !== 'nine');
+  });
+  it('an answer pays half a bar, and nothing for the same one twice running', () => {
+    const f = crowdOf(ring(6, 2.6, 'elite'), ['rise', 'mill']), C = f.s.calling, one = (k: number) => { f.s.arsenal.grace.have = 50; f.run(1, { ask: k }); for (let i = 0; i < 200 && !((C.going?.open ?? -1) >= 0); i++) f.run(1); const had = f.s.arsenal.grace.have; f.run(1, { ask: k }); expect(C.last).toBe(C.slots[k - 1]); const got = C.gave; expect(f.s.arsenal.grace.have - had).toBeGreaterThanOrEqual(got); f.run(120); return got; };
+    expect([one(1), one(1), one(2), one(1)]).toEqual([BACK, 0, BACK, BACK]);
   });
   it('a press too soon spoils it, and so does one too late', () => {
     const f = crowdOf(ring(5), ['rise']); f.run(1, { ask: 1 }); f.run(3); f.run(1, { ask: 1 }); f.run(3); f.run(1, { ask: 1 }); f.run(60); expect(f.said('rise', 'early')).toBe(true); expect(f.said('rise', 'answer')).toBe(false); expect(f.calls('rise')).toBe(1);

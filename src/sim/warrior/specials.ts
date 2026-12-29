@@ -1,6 +1,6 @@
 import type { Cast, PowerId, Source, WeaponId } from '../arsenal/types.ts';
 
-/** What he can put on his four keys. Each does one thing nothing else does, and each hides a second: the same key again, at the moment it lands. That is the ANSWER. It gives the grace back. Too soon, and it is lost. */
+/** What he can put on his four keys. Each does one thing nothing else does, and each hides a second: the same key again, at the moment it lands. That is the ANSWER. It gives half the bar back, unless he answers the same one twice running. Too soon, and it is lost. */
 export type ArmId = 'rise' | 'nine' | 'cast' | 'hook' | 'mill';
 export type SpecialId = PowerId | ArmId | 'wrath';
 export interface Special {
@@ -10,6 +10,7 @@ export interface Special {
   source: Source;
 }
 /** A bar of grace. */ export const BAR = 25;
+/** What an answer in time gives back. Nothing if it is the one he answered last: he has to know more than one. */ export const BACK = 12.5;
 /** Seconds: how long after the moment a press still answers it, and how long before it already does. The second half of the skill is not to hurry. */
 export const ANSWER = { late: 0.17, early: 0.07, /** For so long after that its key does nothing. */ after: 0.4, /** Whoever sees his answer land is stopped for as many ticks. */ still: 5 } as const;
 /** The star of nine: how far one stroke may be from the last, seconds between them at most, and what each adds to the cut. */

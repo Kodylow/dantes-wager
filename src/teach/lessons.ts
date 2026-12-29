@@ -57,13 +57,15 @@ export class Lessons {
     const n = this.n; if (e.t === 'swing') n.cuts++; else if (e.t === 'arm') n.cuts = 0; else if (e.t === 'parry') n.parried = 0; else if (e.t === 'hit') n.turned = e.blocked ? n.turned + 1 : 0;
     for (const l of LESSONS) if (!this.known.has(this.key(l)) && l.did(e, s)) { const k = (this.did.get(l.id) ?? 0) + 1; this.did.set(l.id, k); if (this.now === l) this.drop(TEACH.soon); if (k >= l.times) { this.known.add(this.key(l)); this.learned(); } }
   }
+  private wants(q: Lesson, s: Sim) { return !this.known.has(this.key(q)) && !(this.only && !this.only.includes(q.id)) && (!!this.only || (this.offered.get(q.id) ?? 0) < TEACH.offers) && q.when(s, this.n); }
   private drop(rest: number) { this.now = null; this.rest = rest; this.up = 0; this.gone = 0; }
   /** Once a frame, in real seconds. `free`: nothing else is being said to him. */
   update(s: Sim, free: boolean, dt: number): string {
     const n = this.n, P = s.player; n.parried += dt; if (s.inCombat) n.fought += dt; this.rest -= dt; this.haste -= dt; if (!this.on || !free || P.state === 'dead' || s.cutscene || P.state === 'finish') { if (this.now) this.drop(TEACH.soon); return ''; }
-    const l = this.now; if (l) { this.up += dt; const still = l.when(s, n); if (still) this.kept = said(l, s); this.gone = still ? 0 : this.gone + dt; if (this.up > TEACH.up || this.gone > 0.35) this.drop(TEACH.rest); return this.now ? this.kept : ''; }
+    // A word that keeps nobody waiting gives way to one whose moment is now.
+    const l = this.now; if (l && !(l.slow === 1 && LESSONS.some(q => q.slow < 1 && this.wants(q, s)))) { this.up += dt; const still = l.when(s, n); if (still) this.kept = said(l, s); this.gone = still ? 0 : this.gone + dt; if (this.up > TEACH.up || this.gone > 0.35) this.drop(l.slow === 1 ? TEACH.soon : TEACH.rest); return this.now ? this.kept : ''; }
     for (const q of LESSONS) {
-      if (this.known.has(this.key(q)) || this.only && !this.only.includes(q.id) || q.id !== 'answer' && this.rest > 0 || (this.offered.get(q.id) ?? 0) >= TEACH.offers && !this.only || !q.when(s, n)) continue;
+      if (l && q.slow === 1 || q.id !== 'answer' && this.rest > 0 || !this.wants(q, s)) continue;
       this.now = q; this.up = this.gone = 0; this.offered.set(q.id, (this.offered.get(q.id) ?? 0) + 1); return this.kept = said(q, s);
     }
     return '';
