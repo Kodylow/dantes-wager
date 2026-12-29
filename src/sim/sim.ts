@@ -627,7 +627,9 @@ export class Sim {
           if (e.spawn.kind === 'archer') { this.aim(e, d, to, walk); break; }
           if (!this.siegeGroups.has(e.spawn.group) && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; break; }
           const hound = e.spawn.kind === 'hound', hold = this.hold(e) + (e.wary > 0 ? T.wary.room : 0); e.wary -= DT;
-          if (e.wary > T.wary.secs - T.wary.back && d < hold - 0.4) { e.state = 'circle'; walk(to + Math.PI, T.wary.speed); }
+          if (e.wary > T.wary.secs - T.wary.back && d < hold - 0.4) { // Never blind over an edge.
+            e.state = 'circle'; const f = fwd(to), g = this.world.ground(e.p.x - f.x * 0.9, e.p.z - f.z * 0.9, e.p.y + T.step, 0.05); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, T.wary.speed);
+          }
           else if (d > hold) this.approach(e, d, to, K.speed, walk);
           else { e.state = 'circle'; const side = this.flank(e, to), tight = d < hold - 0.8; walk(to + side * (tight ? 2.47 : 1.57), hound ? 4.2 : tight ? 2.4 : 1.6); }
           for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.3 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2 * DT, (e.p.z - o.p.z) / q * 2 * DT); }
@@ -796,7 +798,7 @@ export class Sim {
       if (next > s.every) { this.strikeOn.set(s.id, 0); const p = { x: P.p.x + P.vel.x * 0.5, y: P.p.y, z: P.p.z + P.vel.z * 0.5 }; this.strikes.push({ p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn }); }
       else this.strikeOn.set(s.id, next + DT);
     }
-    for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg, s.p); } }
+    for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); } }
     this.strikes = this.strikes.filter(s => s.t < s.dur);
     const g = this.level.winds.some(w => this.blowing(w) && inZone(P.p, w.zone)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }

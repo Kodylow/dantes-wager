@@ -48,3 +48,7 @@ it('a sprint carries over a gap that the feet span, and still stops at a wide dr
     s.player.p.z = -1.5; for (let n = 0; n < 40; n++) s.step({ ...NO_INPUT, mz: -1, sprint: true }); expect(s.player.p.z < -2.5, `gap ${gap}`).toBe(crosses); expect(s.player.p.y).toBeGreaterThan(-0.5);
   }
 });
+it('falling fire eases after repeated deaths, as blows do', () => {
+  const burnt = (struggle: number) => { const { s } = walled('umbra', 0); s.enemies[0].state = 'dormant'; s.struggle = struggle; s.player.hp = 100; s.strikes.push({ p: { ...s.player.p }, r: 2, t: 0, dur: 0.02, dmg: 40 } as never); for (let n = 0; n < 4; n++) s.step(NO_INPUT); return 100 - s.player.hp; };
+  expect(burnt(0)).toBeCloseTo(40, 5); expect(burnt(9)).toBeCloseTo(40 * T.pity.least, 5);
+});
