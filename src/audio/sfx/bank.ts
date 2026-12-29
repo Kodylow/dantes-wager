@@ -3,8 +3,12 @@ import { FOLEY, type Recipe } from './foley.ts';
 import { COMBAT } from './combat.ts';
 import { WORLD } from './world.ts';
 import { BEASTS } from './beasts.ts';
+import { WEIGHTS } from './blows.ts';
+import INDEX from '../takes/index.json' with { type: 'json' };
 
-export const RECIPES: Record<string, Recipe> = { ...FOLEY, ...COMBAT, ...WORLD, ...BEASTS };
+export const RECIPES: Record<string, Recipe> = { ...FOLEY, ...COMBAT, ...WORLD, ...BEASTS, ...WEIGHTS };
+/** Where each recorded take lies in public/assets/sound/takes.flac: [start, length] in seconds. */
+export const CUTS = INDEX as unknown as Record<string, [number, number][]>;
 export type LoopName = 'pink' | 'brown' | 'white' | 'crackle' | 'rain' | 'boil' | 'grind' | 'pant';
 /** Loop bodies: seconds, loudness, and one channel of sound. Left and right are drawn separately, which is what makes them wide. */
 const LOOPS: Record<LoopName, { dur: number; db: number; make: (c: Clip) => void }> = {
@@ -39,6 +43,15 @@ export class Bank {
     if (!ahead || typeof Worker === 'undefined') return;
     try { this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = (e: MessageEvent<Drawn>) => { this.keep(e.data.key, e.data.ch); }; this.worker.onerror = () => { this.worker = null; for (const k of [...this.waiting.keys()]) this.now(k); }; } catch { this.worker = null; }
   }
+  /** True once the recordings are in. Until then, or if they cannot be fetched, blows fall back on drawn sounds. */
+  recorded = false; private fetching = false;
+  async record(ctx: BaseAudioContext, url = new URL('assets/sound/takes.flac', document.baseURI).href) {
+    if (this.recorded || this.fetching) return; this.fetching = true;
+    try {
+      const r = await fetch(url); if (!r.ok) throw new Error(`${r.status}`); const b = await ctx.decodeAudioData(await r.arrayBuffer()), sr = b.sampleRate, x = b.getChannelData(0);
+      for (const [name, cuts] of Object.entries(CUTS)) cuts.forEach(([at, dur], k) => { const o = new AudioBuffer({ numberOfChannels: 1, length: Math.ceil(dur * sr), sampleRate: sr }), i = Math.round(at * sr); o.copyToChannel(x.slice(i, i + o.length), 0); this.got.set(`clip:${name}#${k}`, o); }); this.recorded = true;
+    } catch (e) { console.warn('no recorded sounds', e); } this.fetching = false;
+  }
   private keep(key: string, ch: Buf[]): AudioBuffer { let b = this.got.get(key); if (!b) { b = new AudioBuffer({ numberOfChannels: ch.length, length: ch[0].length, sampleRate: RATE }); ch.forEach((x, i) => b!.copyToChannel(x, i)); this.got.set(key, b); } const w = this.waiting.get(key); this.waiting.delete(key); w?.forEach(f => f(b!)); return b; }
   private ask(key: string) { if (!this.worker || this.got.has(key) || this.asked.has(key)) return; this.asked.add(key); this.worker.postMessage(key); }
   now(key: string): AudioBuffer { return this.got.get(key) ?? this.keep(key, render(key)); }
@@ -46,7 +59,7 @@ export class Bank {
   later(key: string, f: (b: AudioBuffer) => void) { const b = this.got.get(key); if (b) return f(b); if (!this.worker) return f(this.now(key)); const w = this.waiting.get(key); if (w) w.push(f); else this.waiting.set(key, [f]); this.ask(key); }
   /** A take of a clip, never the same one twice running. With `idle`, gives null rather than draw it now. */
   get(name: string, idle = false): AudioBuffer | null {
-    const n = RECIPES[name]?.takes ?? 1, l = this.last.get(name); let k = n > 1 ? Math.floor(this.rnd() * (l === undefined ? n : n - 1)) : 0; if (n > 1 && l !== undefined && k >= l) k++;
+    if (CUTS[name] && !this.recorded) return null; const n = CUTS[name]?.length ?? RECIPES[name]?.takes ?? 1, l = this.last.get(name); let k = n > 1 ? Math.floor(this.rnd() * (l === undefined ? n : n - 1)) : 0; if (n > 1 && l !== undefined && k >= l) k++;
     const key = `clip:${name}#${k}`; if (idle && this.worker && !this.got.has(key)) { this.ask(key); return null; } this.last.set(name, k); return this.now(key);
   }
   /** Draw these in the background, in this order. */

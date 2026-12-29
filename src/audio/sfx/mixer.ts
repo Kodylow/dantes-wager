@@ -1,14 +1,15 @@
 import type { V3 } from '../../sim/types.ts';
 import type { Bank, Space } from './bank.ts';
+import type { Layer } from './blows.ts';
 import { db } from './dsp.ts';
 
-export type Bus = 'foley' | 'sfx' | 'amb' | 'music' | 'voice';
+export type Bus = 'foley' | 'sfx' | 'blow' | 'amb' | 'music' | 'voice';
 export interface PlayOpt { p?: V3; db?: number; rate?: number; wet?: number; bus?: Bus; at?: number; /** Metres at which a sound is at its full level. */ ref?: number; /** Low-pass, for things heard through stone. */ dull?: number; pan?: number }
-const BASE: Record<Bus, number> = { foley: 0, sfx: 0, amb: 0, music: -3, voice: 0 };
+const BASE: Record<Bus, number> = { foley: 0, sfx: 0, blow: 0, amb: 0, music: -3, voice: 0 };
 /** dB each bus gives up while someone is speaking. Music gives least: a scene's score is already written around its lines. */
-const TALK: Record<Bus, number> = { foley: -9, sfx: -8, amb: -7, music: -2.5, voice: 0 };
+const TALK: Record<Bus, number> = { foley: -9, sfx: -8, blow: -8, amb: -7, music: -2.5, voice: 0 };
 /** dB given up for an instant so a parry or a death owns the moment. */
-const STUN: Record<Bus, number> = { foley: -7, sfx: -3, amb: -10, music: -6, voice: 0 };
+const STUN: Record<Bus, number> = { foley: -7, sfx: -3, blow: 0, amb: -10, music: -6, voice: 0 };
 
 /** Azimuth and distance of a point for a listener facing `yaw` (0 faces -Z). */
 export function bearing(l: V3, yaw: number, p: V3) { const dx = p.x - l.x, dz = p.z - l.z, flat = Math.hypot(dx, dz), d = Math.hypot(flat, p.y - l.y), k = flat < 1e-6 ? 0 : 1 / flat; return { d, right: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) * k * Math.min(1, flat / 2), front: (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) * k }; }
@@ -38,16 +39,21 @@ export class Mixer {
     for (const o of this.rooms) { o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.25); setTimeout(() => { this.send.disconnect(o.c); o.c.disconnect(); o.g.disconnect(); }, 2500); } this.rooms = [{ c, g }];
   }
   stun(sec: number) { this.stunT = Math.max(this.stunT, sec); }
+  /** Everything but the blows steps back by `db` for `sec`: a heavy blow is alone for the instant the bodies hold still. */
+  clear(db: number, sec: number) { const until = this.ctx.currentTime + sec; if (db >= this.gap.db || this.ctx.currentTime > this.gap.until) this.gap = { db, until: Math.max(until, this.gap.until) }; }
+  private gap = { db: 0, until: -1 };
+  /** Many layers as one sound. */
+  blow(ls: Layer[], o: PlayOpt = {}) { const t = o.at ?? this.ctx.currentTime; for (const l of ls) this.play(l.n, { bus: 'blow', ...o, db: l.db + (o.db ?? 0), rate: (l.rate ?? 1) * (o.rate ?? 1), at: t + (l.at ?? 0), wet: (l.wet ?? 1) * (o.wet ?? 1), dull: Math.min(l.dull ?? 20000, o.dull ?? 20000) }); }
   update(dt: number) {
-    this.stunT = Math.max(0, this.stunT - dt); const t = this.ctx.currentTime;
+    this.stunT = Math.max(0, this.stunT - dt); const t = this.ctx.currentTime, alone = t < this.gap.until;
     for (const b of Object.keys(BASE) as Bus[]) {
-      const want = BASE[b] + (this.talk ? TALK[b] : 0) + (this.stunT > 0 ? STUN[b] : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' ? -6 : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
-      const down = want < (this.cur[b] ?? 0); this.cur[b] = want; const tau = down ? this.stunT > 0 ? 0.012 : 0.09 : 0.35; for (const g of [this.bus[b], this.wetBus[b]]) g.gain.setTargetAtTime(db(want), t, tau);
+      const want = BASE[b] + (this.talk ? TALK[b] : 0) + (this.stunT > 0 ? STUN[b] : 0) - (alone && b !== 'blow' ? this.gap.db : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' && b !== 'blow' ? -6 : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
+      const down = want < (this.cur[b] ?? 0); this.cur[b] = want; const tau = down ? alone ? 0.004 : this.stunT > 0 ? 0.012 : 0.09 : t - this.gap.until < 0.1 ? 0.09 : 0.35; for (const g of [this.bus[b], this.wetBus[b]]) g.gain.setTargetAtTime(db(want), t, tau);
     }
   }
   /** One-shot. With `p` it is placed in the world: panned, thinned by distance, duller behind you or behind stone, and wetter far off. */
   play(name: string, o: PlayOpt = {}): number {
-    if (this.live > 48) return 0;
+    if (this.live > 72) return 0;
     let g = db(o.db ?? 0), pan = o.pan ?? 0, cut = o.dull ?? 20000, wet = this.wet * (o.wet ?? 1);
     if (o.p) {
       const b = bearing(this.ear, this.yaw, o.p), f = falloff(b.d, o.ref ?? 5); if (g * f < 0.0008) return 0;
