@@ -89,8 +89,8 @@ export class Show {
   private aim(rail: Lens, n: Now, dt: number) {
     const calm = rail.opts.reducedMotion, w = Z(), fresh = this.wish(n, calm, w), s = n.x.lens ?? n.x.shots[n.shot]; let v = w;
     if (!calm) {
-      const first = !n.seen, was = n.seen ??= this.here(rail, n), cap = first || n.x.lens ? Math.PI : ROUND; if (fresh) { const round = wrap(w[AZ] - was[AZ]); n.bias = Math.max(-cap, Math.min(cap, round)) - round; } w[AZ] += n.bias;
-      if (fresh) { const S = n.x.shots[n.shot], long = S ? S.to - S.from : 0.7; n.span = first ? 0.55 : Math.min(0.9, Math.max(0.5, long)); n.since = 0; n.off = was.map((x, i) => i === AZ ? wrap(x - w[i]) : x - w[i]); n.gone = n.speed.slice(); } n.since += dt;
+      const first = !n.seen, was = n.seen ??= this.here(rail, n), cap = n.x.lens ? Math.PI : first ? 1.5 : ROUND; if (fresh) { const round = wrap(w[AZ] - was[AZ]); n.bias = Math.max(-cap, Math.min(cap, round)) - round; } w[AZ] += n.bias;
+      if (fresh) { const S = n.x.shots[n.shot], long = S ? S.to - S.from : 0.7; /* The further round, the longer it takes: a lens that races is as bad as one that cuts. */ n.span = Math.max(first ? 0.55 : Math.min(0.9, Math.max(0.5, long)), 0.4 + 0.32 * Math.abs(wrap(was[AZ] - w[AZ]))); n.since = 0; n.off = was.map((x, i) => i === AZ ? wrap(x - w[i]) : x - w[i]); n.gone = n.speed.slice(); } n.since += dt;
       const k = 4.8 / n.span, e = Math.exp(-k * n.since); v = w.map((x, i) => x + (n.off[i] + (n.gone[i] + n.off[i] * k) * n.since) * e); if (dt > 0) n.speed = v.map((x, i) => Math.max(-9, Math.min(9, (i === AZ ? wrap(x - was[i]) : x - was[i]) / dt))); v[AZ] = wrap(v[AZ]); n.seen = v;
     } else if (fresh) n.jolt = Math.max(n.jolt, 0.25);
     const put = (q: number[]) => new Vector3(q[LX] + Math.sin(q[AZ]) * q[OUT], q[LX + 1] + q[HIGH], q[LX + 2] + Math.cos(q[AZ]) * q[OUT]), eye = put(v), look = new Vector3(v[LX], v[LX + 1], v[LX + 2]); n.goal = put(w);

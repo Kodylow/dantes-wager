@@ -379,11 +379,12 @@ export class Fight {
     this.start(best, id);
   }
   private floor(e: Enemy) { return this.s.world.ground(e.p.x, e.p.z, e.p.y + T.step, 0.12)?.y ?? -Infinity; }
-  /** Moves a foe sideways. Feet hold at an edge unless it has been hurled. 'wall': stopped by stone. */
+  /** Moves a foe sideways. Feet hold at an edge unless it has been hurled, and the whole foot stays on: no heel over the drop. 'wall': stopped by stone. */
   nudge(e: Enemy, x: number, z: number, over = false): 'ok' | 'wall' | 'edge' {
     const s = this.s, n = { ...e.p, x: e.p.x + x, z: e.p.z + z }, r = T.enemy[e.spawn.kind].r, wx = n.x, wz = n.z; s.world.push(n, r, 1.8, T.step); const hit = Math.hypot(n.x - wx, n.z - wz) > Math.hypot(x, z) * 0.6;
     const g = s.world.ground(n.x, n.z, n.y + T.step + 0.02, 0.01), air = e.state === 'launch' || e.state === 'fall' || e.state === 'dead' && e.hurled === 2;
-    if (g && g.y > e.p.y - (e.state === 'chase' ? T.stepDown : 0.6)) { e.p.x = n.x; e.p.z = n.z; if (!air) e.p.y = Math.max(g.y, e.p.y - 0.14); return hit ? 'wall' : 'ok'; }
+    const low = e.p.y - (e.state === 'chase' ? T.stepDown : 0.6), l = Math.hypot(x, z), foot = over || air || l < 1e-6 || (s.world.ground(n.x + x / l * T.foot, n.z + z / l * T.foot, n.y + T.step + 0.02, 0.01)?.y ?? -Infinity) > low;
+    if (g && g.y > low && foot) { e.p.x = n.x; e.p.z = n.z; if (!air) e.p.y = Math.max(g.y, e.p.y - 0.14); return hit ? 'wall' : 'ok'; }
     if (over || air) { e.p.x = n.x; e.p.z = n.z; return 'ok'; } return 'edge';
   }
   /** Knocked back: into the dark, against stone, or into its friends. */
