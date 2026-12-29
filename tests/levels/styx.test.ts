@@ -9,8 +9,9 @@ import type { Level, RouteMode, RoutePoint } from '../../src/sim/types.ts';
 const go = (mode: RouteMode, x: number, y: number, z: number): RoutePoint => ({ mode, p: at(x, y, z) });
 
 describe('styx', () => {
-  it('is finished on 20 of 20 seeds, by a good player and a poor one', () => {
-    for (let s = 1; s <= 20; s++) for (const p of [EXPERT, NOVICE]) { const r = play(new Sim(styx, s), p, s); expect(r.ok, JSON.stringify(r)).toBe(true); }
+  // Twenty seeds of each, five to a test, so that a slow machine does not run out of time.
+  for (const [who, p] of [['good', EXPERT], ['poor', NOVICE]] as const) for (const from of [1, 6, 11, 16]) it(`is finished by a ${who} player on seeds ${from} to ${from + 4}`, () => {
+    for (let s = from; s < from + 5; s++) { const r = play(new Sim(styx, s), p, s); expect(r.ok, JSON.stringify(r)).toBe(true); }
   }, 60000);
 
   it('plays every scene on the road, in the order of the poem', () => {
@@ -108,5 +109,12 @@ describe('styx', () => {
     while (!s.fired.has('kindle') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
     const before = s.deaths; for (let i = 0; i < 60 * 8 && s.deaths === before; i++) s.step(idle); expect(s.cause).toBe('caught'); for (let i = 0; i < 200; i++) s.step(idle); expect(s.fired.has('kindle')).toBe(false);
     while (!s.fired.has('burn') && s.time < 900) s.step(b.think()); expect(s.deaths).toBe(before + 1);
+  });
+
+  it('keeps the fire road and the court before the gate apart, and holds the causeway shut until the yard is won', () => {
+    const top = (s: typeof styx.solids[number]) => s.c.y + s.h.y, court = styx.solids.find(s => s.id.startsWith('iron') && s.h.x === 18 && s.h.z === 17)!, burn = styx.chases.find(c => c.id === 'burn')!;
+    const gap = (s: typeof court) => Math.hypot(Math.max(0, Math.abs(s.c.x - court.c.x) - s.h.x - court.h.x), Math.max(0, Math.abs(s.c.z - court.c.z) - s.h.z - court.h.z));
+    const pads = styx.solids.filter(s => s.id.startsWith('iron') && top(s) < 2.9 && top(s) > 0.8 && s.c.x < burn.path[0].x && s.c.x > court.c.x - 8); expect(pads.length).toBeGreaterThan(9); for (const p of pads) expect(gap(p), p.id).toBeGreaterThan(8);
+    const s = new Sim(styx, 1), b = new Bot(s); expect(s.isOn('bars:way')).toBe(true); while (!s.fired.has('gate') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); if (!s.fired.has('yard2')) expect(s.isOn('bars:way')).toBe(true); } expect(s.fired.has('yard2')).toBe(true);
   });
 });
