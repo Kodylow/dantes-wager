@@ -94,7 +94,7 @@ def write(out, parts, J, mats, imgs):
     for name, m in zip(mats, mats.values()):
         ps = [p for p in parts if p['to'] == name]
         if not ps: continue
-        off = np.cumsum([0] + [len(p['v']) for p in ps]); v = np.concatenate([p['v'] for p in ps]); W = np.concatenate([p['w'] for p in ps]); j = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, j, 1); w /= w.sum(1, keepdims=True); f = np.concatenate([p['f'] + a for p, a in zip(ps, off)]); tris += len(f)
+        off = np.cumsum([0] + [len(p['v']) for p in ps]); v = np.concatenate([p['v'] for p in ps]); W = np.concatenate([p['w'] for p in ps]); W = np.pad(W, ((0, 0), (0, max(0, 4 - W.shape[1])))); j = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, j, 1); w /= w.sum(1, keepdims=True); j = np.where(w > 0, j, 0); f = np.concatenate([p['f'] + a for p, a in zip(ps, off)]); tris += len(f)
         at = {'POSITION': o.acc(v.astype('f4'), 'VEC3', 34962, True), 'NORMAL': o.acc(np.concatenate([p['n'] for p in ps]).astype('f4'), 'VEC3', 34962), 'TEXCOORD_0': o.acc(np.concatenate([p['uv'] for p in ps]).astype('f4'), 'VEC2', 34962), 'JOINTS_0': o.acc(j.astype('u1'), 'VEC4', 34962), 'WEIGHTS_0': o.acc(w.astype('f4'), 'VEC4', 34962)}
         if 'c' in ps[0]: at['COLOR_0'] = o.acc(np.concatenate([p['c'] for p in ps]).astype('f4'), 'VEC3', 34962)
         o.g['meshes'].append({'name': name, 'primitives': [{'attributes': at, 'indices': o.acc(f.reshape(-1).astype('u4'), 'SCALAR', 34963), 'material': list(mats).index(name)}]}); o.g['nodes'].append({'name': name, 'mesh': len(o.g['meshes']) - 1, 'skin': 0}); root.append(len(o.g['nodes']) - 1)
