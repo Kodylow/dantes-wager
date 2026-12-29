@@ -80,7 +80,7 @@ export class Post {
       c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air));
       // Shafts are the key light seen on the air itself, brightest looking towards it.
       if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.5).add(0.1)))); }
-      if (s.mist) { const veil = this.mist.at(eye, ray, dist, u.level, s.mist).toVar(); c.assign(mix(c, this.mist.colour(g.haze, g.beam, ray, g.sun), veil)); }
+      if (s.mist) { const veil = this.mist.at(eye, ray, dist, s.mist).mul(body.mul(0.55).oneMinus()).toVar(); c.assign(mix(c, this.mist.colour(g.haze, g.beam, ray, g.sun), veil)); }
       c.addAssign(glow.rgb);
       // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
       const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(held).mul(0.4).clamp(-0.7, 1.2).toVar();
@@ -116,7 +116,7 @@ export class Post {
     const { u, feel: f, bodies: b } = this, P = sim.player; if (this.mood !== sim.level.mood) { this.grade.set(this.mood = sim.level.mood); this.mist.set(this.mood); } this.mist.clock.value += dt;
     f.update(sim, dt); for (const k of ['sullen', 'righteous', 'wrath', 'hurt', 'low', 'dead', 'pulse'] as const) u[k].value = f[k];
     // Haze follows the traveller's height slowly, so a jump does not pump the depths.
-    this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye;
+    this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye; this.mist.follow(P.p.y, P.state !== 'air' && P.state !== 'fly' && P.state !== 'dive', dt);
     this.time += dt; u.seed.value = Math.floor(this.time * 24) % 97 * 7919; // grain at 24 fps, like film
     for (const v of b) v.w = 0;
     if (!sim.cutscene && !this.figures) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8)); }

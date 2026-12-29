@@ -19,4 +19,16 @@ Needs `pip install bpy numpy pillow scipy` (Blender as a Python module). Put the
 3. `clips.py` puts both hands exactly on the hilt, spares the wrists, lifts the head, and writes the clip and its marks (`hit`, `plant`, `travel`, `root`).
 4. Look: `look.mjs out.png "body=..&weapon=/assets/weapon/sword.glb&clips=/assets/anim/hero.glb&clip=hero/heavy&from=.3&to=1.2&n=8"`.
 
-Walking, falling and being hit need no path: a sentence is enough.
+Walking, falling and being hit need no path: a sentence is enough. **Write it as a sentence: "A person falls to both knees."** With no capital or no full stop the model ignores it and the body just stands there.
+
+Walks and idles are recorded people instead: `stride.py` cuts loops from 100STYLE. The runs in it are too slow for a charge; those use a generated run.
+
+## Two bodies at once
+A finisher is two clips on one clock, `finish/<id>/hero` and `finish/<id>/foe`, begun face to face at the gap given in `pairs.py`.
+1. Draw both in `strokes.py`. `path` is where each walks, `off` the left hand, `hips` how high he stands.
+2. Make takes of each with `motion.py`. They will be close to the plan but not to each other.
+3. `SEED=10 python3 tools/assets/pairs.py <takes> scissors` locks them (take 1 of the hero, 0 of the foe): hands close on wrists, steel goes where flesh is, he kneels, he topples. It writes take 7, which `clips.py` must not settle again.
+4. Look at both together: `look.mjs out.png "body=..&foe=/assets/body/umbra.glb&clip=finish/scissors/hero&fclip=finish/scissors/foe&root=1&.."`. `took=1.05` moves the foe's blade to the hero's left hand at that second.
+
+## Giants
+`minotaur.py` makes a body in several meshes. The second UV set is (wound / 16, how deep), so one number opens a wound: hide skin where depth is over 1 minus how far it is open; what lies beneath is already there. `holds.py` lists places to climb. `PAGE=giant node tools/assets/look.mjs out.png "stand=1&scale=4.4&open=.6"` shows one at his true size.

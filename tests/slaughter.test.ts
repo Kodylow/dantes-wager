@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { fwd, hdist } from '../src/sim/math.ts';
+import { executionOf } from '../src/sim/combat/executions.ts';
 import { Bot, EXPERT, NOVICE, type Profile } from '../src/bot/bot.ts';
 import { LEVELS } from '../src/levels/index.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -36,4 +38,10 @@ describe('wading in', () => {
     const o = s.enemies[1]; o.state = 'chase'; o.p = { x: 0, y: 0, z: -1 }; const log = ticks(s, 90, { look: 0 }); expect(e.state).toBe('dead'); expect(log.some(x => x.t === 'slam' && x.on === 'foe' && x.target === o.id)).toBe(true); expect(o.state).toBe('dead');
   });
   it('builds a streak, and loses it by standing still', () => { const { s, log } = wade(EXPERT, 2, 14); expect(log.some(e => e.t === 'streak' && e.tier >= 2)).toBe(true); s.enemies.forEach(e => { if (e.state !== 'dead') e.state = 'dormant'; }); const out = ticks(s, Math.ceil(T.streak.hold * 60) + 60); expect(s.player.streak.n).toBe(0); expect(out.some(e => e.t === 'streak' && e.n === 0)).toBe(true); });
+  it('ends the last of a fight with a long finisher, leaves him where it took him, and lets him break off once the man is dead', () => {
+    for (const early of [false, true]) {
+      const s = beside(1), e = s.enemies[0]; e.common = false; e.hp = T.enemy.umbra.hp; e.p = { x: 0, y: 0, z: 1.4 }; s.fight.shatter(e); ticks(s, 2, { attack: true }); expect(executionOf(s.player.fin!.id)).not.toBeNull(); const L = executionOf(s.player.fin!.id)!, to = s.player.fin!.to, f = fwd(s.player.yaw);
+      let n = 0; while (s.player.state === 'finish' && n++ < 600) ticks(s, 1, { dodge: early && n % 2 === 0 }); expect(e.state).toBe('dead'); expect(e.lost).toEqual(L.beats.find(b => b.at === L.kill)!.lost ?? []); if (early) expect(n / 60).toBeLessThan(L.dur); else expect(hdist(s.player.p, { x: to.x - f.z * L.end[0] - f.x * L.end[1], y: 0, z: to.z + f.x * L.end[0] - f.z * L.end[1] })).toBeLessThan(0.2);
+    }
+  });
 });

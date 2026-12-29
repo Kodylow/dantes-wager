@@ -32,7 +32,7 @@ export interface Player {
   /** 0 to 1. See T.cold for where each verb goes. */
   cold: number;
   /** The blow in progress, the finisher in progress, and the wound being suffered (state `hurt`). */
-  act: HeroAct | null; fin: { id: FinishId; foe: string; from: V3; to: V3; killed: boolean; stop: number; at: V3; rate: number; also: string | null } | null; pain: Pain | null;
+  act: HeroAct | null; fin: { id: FinishId; foe: string; from: V3; to: V3; killed: boolean; stop: number; at: V3; rate: number; also: string | null; /** Who is moved over the first step, and where to, so that the place fits. */ slid?: { id: string; from: V3; to: V3 }[] } | null; pain: Pain | null;
   /** Id of the foe the player has fixed on. */
   lock: string | null;
   /** What is left of the guard, ticks this body holds still at contact, and seconds for which a foe just evaded lies open to a riposte. */
@@ -348,7 +348,7 @@ export class Sim {
       case 'dive': return this.diving();
       case 'climb': return this.climbing(inp, dx, dz);
       case 'fly': return this.flight.step(inp, dx, dz, b => this.take(b));
-      case 'finish': this.fight.finishing(); if (!this.fight.freed || (P.state as PlayerState) !== 'finish') return; if (!this.buf.attack && !this.buf.heavy && !this.buf.dodge) return; P.fin = null; this.set('ground'); break;
+      case 'finish': this.fight.finishing(); if (!this.fight.freed || (P.state as PlayerState) !== 'finish') return; if (!this.buf.attack && !this.buf.heavy && !this.buf.dodge) return; this.fight.leave(); this.set('ground'); break;
       case 'ask': this.rites.asking(); break;
       case 'dodge': if (P.t >= T.dodgeDur) this.set('ground'); P.sinceDodge = 0; break;
       case 'parry': if (inp.parry && P.t >= this.parryWindow + 0.05) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('guard'); } else if (P.t >= T.parryDur) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('ground'); } break;
@@ -635,10 +635,11 @@ export class Sim {
   aim(e: Enemy, d: number, to: number, walk: (yaw: number, sp: number) => unknown) {
     const P = this.player, K = T.enemy.archer, dy = Math.abs(e.p.y - P.p.y);
     if (!this.siegeGroups.has(e.spawn.group) && (d > 36 || dy > 16)) { e.state = 'idle'; e.seen = 0; return; }
+    if (P.state === 'finish') this.shot = Math.max(this.shot, 1.2); // no arrow meets him as he turns from the dead: he could not have seen it
     const clear = d < K.reach + 2 && this.world.ray({ ...e.p, y: e.p.y + 1.4 }, { ...P.p, y: P.p.y + 1.1 }) >= 1;
     const seen = this.shot < -T.rhythm.behind || Math.abs(angDiff(to + Math.PI, this.gaze)) < T.rhythm.view;
     e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && seen && !blade) { this.fight.start(e, kick ? 'kick' : 'shot'); this.shot = 1.4 + this.rand() * 0.8; }
-    else if (d > K.reach || !clear) walk(e.yaw, K.speed); else if (d < 6) { const b = fwd(to + Math.PI), g = this.world.ground(e.p.x + b.x * 0.6, e.p.z + b.z * 0.6, e.p.y + T.step, 0.1); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, 2.4); } // gives ground, but not off its own ledge
+    else if (d > K.reach || !clear) this.approach(e, d, to, K.speed, walk); /* round whatever is in the way */ else if (d < 6) { const b = fwd(to + Math.PI), g = this.world.ground(e.p.x + b.x * 0.6, e.p.z + b.z * 0.6, e.p.y + T.step, 0.1); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, 2.4); } // gives ground, but not off its own ledge
   }
   loose(e: Enemy) {
     const P = this.player, p = { ...e.p, y: e.p.y + 1.4 }, k = hdist(e.p, P.p) / T.arrow.speed * 0.5, moving = P.state === 'climb' ? v() : P.vel;
@@ -712,7 +713,7 @@ export class Sim {
   private settle() {
     const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
     if (this.hazards.some(h => this.isOn(h.id) && exposed(P.p, h.hazard))) return;
-    const under = this.world.ground(P.p.x, P.p.z, P.p.y + 0.5); if (!under || under.y < P.p.y - 1) return; // half over an edge: wait for a whole step in
+    const under = this.world.ground(P.p.x, P.p.z, P.p.y + 0.5); if (!under || under.y < P.p.y - 0.6) return; // on the last few centimetres of an edge he would wake over the drop
     this.cpWanted = false; this.struggle = Math.max(0, this.struggle - 1); this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.at('checkpoint');
   }
 

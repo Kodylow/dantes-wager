@@ -1,9 +1,9 @@
 """python3 tools/assets/minotaur.py <sources dir> <out.glb>
 The Minotaur, "the infamy of Crete" (Inferno 12.12): a bull as far as the shoulders, the rest a man (Diodorus 4.77). From a sculpture by Gabor Kis-Juhasz, CC BY 4.0, stripped of its armour.
 Modelled 1.7 m at the hump. Meshes: skin, flesh (what lies under the wounds), hornL, hornR (a broken stub waits under each), loin, hair. TEXCOORD_1 = (wound / 16, how deep in it): 1 his own bite in the left forearm (tooth marks first, then meat, then bone), 2 the hump, 3 the right shoulder, 4 the left cheek, 5 the right ribs."""
-from nimrod import *
+from sculpt import *
 import struct
-S = 1 / 42; EYE = (.078, -.264, 1.567)
+S = 1 / 42; EYE = (.076, -.270, 1.569)
 J = {'Hips': (0, .06, .80), 'Spine1': (0, .075, .90), 'Spine2': (0, .09, 1.02), 'Chest': (0, .10, 1.15), 'Neck1': (0, .08, 1.42), 'Neck2': (0, -.02, 1.50), 'Head': (0, -.10, 1.56), 'LeftShoulder': (.06, .07, 1.36), 'LeftArm': (.30, .07, 1.30), 'LeftForeArm': (.475, .07, .99), 'LeftHand': (.66, -.06, .765), 'LeftLeg': (.125, .05, .74), 'LeftShin': (.135, .02, .43), 'LeftFoot': (.145, .07, .11), 'LeftToeBase': (.165, -.12, .04)}
 TIP = {'Index': ((.758, -.212, .668), (.705, -.29, .512)), 'Middle': ((.768, -.17, .655), (.715, -.235, .49)), 'Ring': ((.768, -.125, .645), (.722, -.178, .482)), 'Pinky': ((.76, -.08, .64), (.735, -.115, .51))}
 for f_, (a_, b_) in TIP.items():
@@ -52,13 +52,13 @@ def pelt(high, low, seed=3, head=False):
     scar = np.zeros(P.shape[:2]); r = np.random.default_rng(seed + 20)
     for _ in range(26):
         p0 = V(r.uniform(-.6, .6), r.uniform(-.2, .25), r.uniform(.3, 1.35)); d0 = unit(r.standard_normal(3)); nn = unit(np.cross(d0, r.standard_normal(3))); L = r.uniform(.05, .16); q = P - p0; t = q @ d0; s_ = q @ nn + .012 * np.sin(t / L * 4); scar = np.maximum(scar, np.exp(-(s_ / .0035) ** 2) * np.clip((L - np.abs(t)) / .02, 0, 1) * np.clip((.13 - np.linalg.norm(q, axis=-1)) / .02, 0, 1))
-    col = col * (1 - scar[..., None] * .5) + V(.56, .37, .30) * scar[..., None] * .5; H = c * .06 + grain(P, seed + 9, (.0035, 1), (.009, 1)) * .06 + scar * .8 + vein * .35; rgh = .50 + .1 * hollow - np.clip(k, 0, 2) * .05 + c * .03
+    col = col * (1 - scar[..., None] * .5) + V(.56, .37, .30) * scar[..., None] * .5; H = c * .06 + grain(P, seed + 9, (.0035, 1), (.009, 1)) * .06 + scar * .8 + vein * .35; rgh = .60 + .1 * hollow - np.clip(k, 0, 2) * .05 + c * .03
     dirt = np.clip(hollow * 1.2 + a * .14 + np.clip(.45 - z, 0, 1) * 1.1 + b * .1 - .2, 0, .9)[..., None]; col = col * (1 - dirt) + V(.07, .048, .035) * dirt; rgh = rgh + dirt[..., 0] * .3
     # the bull: hair on hair
     h1, h2 = coat(P, (0, -.8, -.6) if head else (0, .25, -1)); g = np.ones(P.shape[:2]) if head else smooth01((hide(P) + h2 * .022 + h1 * .012) / .055 + .5); bare = smooth01((-.355 - y) / .02 + b * .15) * (z < 1.52) if head else 0 * x; g = g * (1 - bare * .9)
-    fur = V(.052, .030, .020) * (1 + h2[..., None] * .35 + h1[..., None] * .32) + V(.13, .075, .04) * np.clip(h2 * .4 + h1 * .3 - .35, 0, 1)[..., None]; fur = fur * (1 - np.clip(hollow, 0, .8))[..., None]; g3 = g[..., None]; col = col * (1 - g3) + np.clip(fur, .004, 1) * g3; rgh = rgh * (1 - g) + (.62 + h1 * .06) * g; H = H * (1 - g) + (h1 * .55 + h2 * .5) * g
+    fur = V(.052, .030, .020) * (1 + h2[..., None] * .35 + h1[..., None] * .32) + V(.13, .075, .04) * np.clip(h2 * .4 + h1 * .3 - .35, 0, 1)[..., None]; fur = fur * (1 - np.clip(hollow, 0, .8))[..., None]; g3 = g[..., None]; col = col * (1 - g3) + np.clip(fur, .004, 1) * g3; rgh = rgh * (1 - g) + (.80 + h1 * .06) * g; H = H * (1 - g) + (h1 * .55 + h2 * .5) * g
     if head:
-        nose = V(.10, .058, .05) * (1 + c[..., None] * .2); b3 = bare[..., None]; col = col * (1 - b3) + nose * b3; rgh = rgh * (1 - bare) + .30 * bare; eye = smooth01((.0135 - np.sqrt((np.abs(x) - EYE[0]) ** 2 + (y - EYE[1]) ** 2 + (z - EYE[2]) ** 2)) / .003); col = col * (1 - eye[..., None]) + V(.45, .10, .01) * eye[..., None]; rgh = rgh * (1 - eye) + .08 * eye
+        nose = V(.10, .058, .05) * (1 + c[..., None] * .2); b3 = bare[..., None]; col = col * (1 - b3) + nose * b3; rgh = rgh * (1 - bare) + .30 * bare; eye = smooth01((.0155 - np.sqrt((np.abs(x) - EYE[0]) ** 2 + (y - EYE[1]) ** 2 + (z - EYE[2]) ** 2)) / .003); col = col * (1 - eye[..., None]) + V(.45, .10, .01) * eye[..., None]; rgh = rgh * (1 - eye) + .08 * eye
     # what he has done today
     splat = np.clip(grain(P, seed + 30, (.05, 1), (.018, .9), (.006, .6)) * .7 - .55, 0, 1); hands = np.clip((.80 - z) / .12, 0, 1) * (np.abs(x) > .5); mouth = np.exp(-(((y + .37) / .09) ** 2 + ((z - 1.40) / .07) ** 2 + (x / .10) ** 2)); chest = np.exp(-((x / .12) ** 2 + ((z - 1.22) / .16) ** 2)) * (y < 0); blood = np.clip(splat * .5 + (hands * .9 + mouth * 1.1 + chest * .7) * np.clip(.6 + b * .5, 0, 1) - .2, 0, .95); b3 = blood[..., None]; col = col * (1 - b3) + V(.115, .008, .006) * (1 + c[..., None] * .2) * b3; rgh = rgh * (1 - blood) + (.28 + .15 * np.clip(b, 0, 1)) * blood
     return np.dstack([np.clip(col, 0, 1), np.ones((TILE, TILE))]).astype(np.float32), np.clip(rgh, .07, 1).astype(np.float32), np.zeros((TILE, TILE), np.float32), rough(n, H, .5)
@@ -67,10 +67,16 @@ CORNER = -.235
 def part_lips(o):
     """Cuts the mouth open along the lips and remembers which side of the cut each edge belongs to."""
     b = bmesh.new(); b.from_mesh(o.data); no = unit(V(0, -.43, 1)); f = [x for x in b.faces if min(v.co.y for v in x.verts) < CORNER and abs(x.calc_center_median().z - LIP(x.calc_center_median().y)) < .05]; g = list({v for x in f for v in x.verts} | {e for x in f for e in x.edges}) + f; c = bmesh.ops.bisect_plane(b, geom=g, plane_co=(0, -.345, 1.398), plane_no=no, dist=1e-6)['geom_cut']
-    e = [x for x in c if isinstance(x, bmesh.types.BMEdge) and max(v.co.y for v in x.verts) < CORNER]; bmesh.ops.split_edges(b, edges=e); bmesh.ops.triangulate(b, faces=b.faces[:]); y = b.verts.layers.float.new('lower')
+    e = [x for x in c if isinstance(x, bmesh.types.BMEdge) and max(v.co.y for v in x.verts) < CORNER]; bmesh.ops.split_edges(b, edges=e); bmesh.ops.triangulate(b, faces=b.faces[:]); y = b.verts.layers.float.new('lower'); inn = b.verts.layers.float.new('inner')
     for v in b.verts:
         m = [x.calc_center_median() for x in v.link_faces]; v[y] = float(len(m) > 0 and np.mean([q.z - LIP(q.y) for q in m]) < 0)
-    b.to_mesh(o.data); b.free(); a = np.empty(len(o.data.vertices), np.float32); o.data.attributes['lower'].data.foreach_get('value', a); return a
+    # the inside of each lip runs in and back, so that no gap shows at the corner
+    rim = [x for x in b.edges if x.is_boundary and max(v.co.y for v in x.verts) < CORNER + .004 and all(abs(v.co.z - LIP(v.co.y)) < .0015 for v in x.verts)]; print('lips', len(rim))
+    for step, dz in ((.80, .010), (.45, .012)):
+        g = bmesh.ops.extrude_edge_only(b, edges=rim)['geom']; vs = [v for v in g if isinstance(v, bmesh.types.BMVert)]; rim = [x for x in g if isinstance(x, bmesh.types.BMEdge)]
+        for v in vs:
+            low = np.mean([w[y] for x in v.link_edges for w in x.verts if w is not v]) > .5; v[y] = float(low); v[inn] = 1.; v.co.x *= step; v.co.y += .008; v.co.z += -dz if low else dz
+    bmesh.ops.triangulate(b, faces=b.faces[:]); b.to_mesh(o.data); b.free(); a = np.empty(len(o.data.vertices), np.float32); o.data.attributes['lower'].data.foreach_get('value', a); return a
 def kinds(o, k):
     """Which thing each spot of the texture belongs to: whole numbers, no blending, spread a little past the seams."""
     from PIL import ImageDraw; from scipy.ndimage import distance_transform_edt as near; I = Image.new('L', (TILE, TILE), 255); d = ImageDraw.Draw(I); uv = o.data.uv_layers[0].data
@@ -86,7 +92,7 @@ def fangs(up):
     """Not a bull's teeth. He eats men."""
     r = np.random.default_rng(3 + up); co, F = [], []
     for sd in (-1, 1):
-        for i, a in enumerate(np.linspace(.12, 1, 8)): x, y = sd * .030 * np.sin(min(a * 2.6, np.pi / 2)), -.338 + .085 * max(a - .3, 0) / .7 + .004 * (a < .3); h = (.013 if i != 2 else .021) * r.uniform(.8, 1.1); c = len(co); z = LIP(y) + up * .0075; co += [(x + .0042 * np.cos(t), y + .0046 * np.sin(t), z) for t in np.arange(7) / 7 * 2 * np.pi] + [(x * .97, y + .002, z - up * h)]; F += [(c + k, c + (k + 1) % 7, c + 7) if up < 0 else (c + (k + 1) % 7, c + k, c + 7) for k in range(7)]
+        for i, a in enumerate(np.linspace(.12, 1, 8)): x, y = sd * .030 * np.sin(min(a * 2.6, np.pi / 2)), -.338 + .085 * max(a - .3, 0) / .7 + .004 * (a < .3); h = (.021 if i != 2 else .036) * r.uniform(.8, 1.1); c = len(co); z = LIP(y) + up * .006; co += [(x + .0042 * np.cos(t), y + .0046 * np.sin(t), z) for t in np.arange(7) / 7 * 2 * np.pi] + [(x * .97, y + .002, z - up * h)]; F += [(c + k, c + (k + 1) % 7, c + 7) if up < 0 else (c + (k + 1) % 7, c + k, c + 7) for k in range(7)]
     return mesh('fangs', co, F)
 def horn_of(o, side):
     """The horn whole, and the stub that stays when it goes."""
@@ -95,10 +101,10 @@ def horn_of(o, side):
     vs = {v for x in f for v in x.verts}
     q = np.array([v.co[:] for v in vs]); j = ragged(q * 1.2, 9) * .012 + ragged(q * 3, 10) * .004
     for v, d in zip(vs, j): v.co = V(*v.co) + go * (d - .004)
-    b.to_mesh(st.data); b.free(); c = root + go * np.clip((pts(st) - root) @ go, 0, 1)[:, None]; put(st, c + (pts(st) - c) * .975); return o, st
+    b.to_mesh(st.data); b.free(); put(st, pts(st) - normals(st) * .009); return o, st
 def locks(body, n=1500, seed=4):
     """Hair that stands off the hide: down the ridge of the hump, between the horns, under the throat. Ribbons, each with a lock painted on it."""
-    r = np.random.default_rng(seed); P, N = pts(body), normals(body); w = mane_at(P) * 1.; crown = np.exp(-((P[:, 0] / .07) ** 2 + ((P[:, 1] + .16) / .06) ** 2 + ((P[:, 2] - 1.70) / .04) ** 2)) * 1.4; throat = np.exp(-((P[:, 0] / .05) ** 2 + ((P[:, 1] + .20) / .10) ** 2 + ((P[:, 2] - 1.36) / .06) ** 2)) * (P[:, 1] < 0) * (P[:, 1] > -.29) * (P[:, 2] < 1.40); w = w + crown + throat; pick = r.choice(len(P), n, p=w / w.sum()); co, uv, F, root = [], [], [], []; m = 4
+    r = np.random.default_rng(seed); P, N = pts(body), normals(body); w = mane_at(P) * 1.; crown = np.exp(-((P[:, 0] / .07) ** 2 + ((P[:, 1] + .16) / .06) ** 2 + ((P[:, 2] - 1.70) / .04) ** 2)) * 1.4; throat = np.exp(-((P[:, 0] / .05) ** 2 + ((P[:, 1] + .20) / .10) ** 2 + ((P[:, 2] - 1.36) / .06) ** 2)) * (P[:, 1] < 0) * (P[:, 1] > -.20) * (P[:, 2] < 1.40); w = w + crown + throat; pick = r.choice(len(P), n, p=w / w.sum()); co, uv, F, root = [], [], [], []; m = 4
     for i in pick:
         p, nn = P[i], unit(N[i]); fall = V(0, .15, -1) if p[1] > -.05 else V(0, -.75, -.25) if p[2] > 1.6 else V(0, .1, -1); t = unit(fall - nn * (fall @ nn) + r.standard_normal(3) * .3); L = r.uniform(.045, .10) * (1.25 if throat[i] > .3 else 1); side = unit(np.cross(nn, t)); wd = r.uniform(.0045, .009); u0 = r.integers(8) / 8; q = p - nn * .003; d = unit(t + nn * r.uniform(.25, .7)); a = len(co)
         for j in range(m): v = j / (m - 1); co += [q - side * wd * (1 - .3 * v), q + side * wd * (1 - .3 * v)]; uv += [(u0 + .004, 1 - v * .97 - .015), (u0 + .121, 1 - v * .97 - .015)]; root += [i, i]; d = unit(d + t * .18 + V(0, 0, -.16)); q = q + d * L / (m - 1)
@@ -126,7 +132,7 @@ def make(src, out):
         return w
     def skull(P, lower=None):
         """Bone, not flesh: nothing in the head bends, except at the neck and the jaw."""
-        n = smooth01((-.10 - P[:, 1]) / .07 + .5) * smooth01((P[:, 2] - 1.42 + np.clip(-.24 - P[:, 1], 0, .1) * 1.2) / .07 + .5); w = flesh(P, 16) * (1 - n)[:, None]; w[:, at('Head')] += n; soft_ = .004 + np.clip((P[:, 1] - CORNER) / .13, 0, 1) * .10; j = smooth01((LIP(P[:, 1]) - P[:, 2]) / soft_ + .5); j = j if lower is None else np.where(P[:, 1] < CORNER, lower, j); j = j * smooth01((-.13 - P[:, 1]) / .10) * smooth01((P[:, 2] - 1.29) / .05); w *= (1 - j)[:, None]; w[:, at('Jaw')] += j; return w
+        n = smooth01((-.10 - P[:, 1]) / .07 + .5) * smooth01((P[:, 2] - 1.42 + np.clip(-.24 - P[:, 1], 0, .1) * 1.2) / .07 + .5); w = flesh(P, 16) * (1 - n)[:, None]; w[:, at('Head')] += n; soft_ = .004 + np.clip((P[:, 1] - CORNER) / .13, 0, 1) * .10; j = smooth01((LIP(P[:, 1]) - P[:, 2]) / soft_ + .5); j = j if lower is None else np.where(P[:, 1] < CORNER + .012, lower, j); j = j * smooth01((-.13 - P[:, 1]) / .10) * smooth01((P[:, 2] - 1.29) / .05); w *= (1 - j)[:, None]; w[:, at('Jaw')] += j; return w
     def rigid(P, n): w = np.zeros((len(P), len(names)), np.float32); w[:, at(n)] = 1; return w
     W = []
     def part(o, tile, m, w, uv1=None): o.data.materials.clear(); b.add(o, tile); b.parts[-1].update(mesh=m, uv1=np.zeros((len(o.data.vertices), 2)) if uv1 is None else uv1); W.append(w)
@@ -137,7 +143,9 @@ def make(src, out):
     hair, roots = locks(join([copy(body), copy(head_)], 'both'), int(os.environ.get('LOCKS', 4200)))
     fine = lambda p: np.clip(.45 + .55 * np.clip((np.abs(p[:, 0]) - .5) / .1, 0, 1) + .3 * (p[:, 2] > 1.2) - .3 * (p[:, 2] < .6), .1, 1)
     for hi, n, h in ((body, 46000, False), (head_, 16000, True)):
-        lo = copy(hi); thin(lo, n, None if h else fine); lips = part_lips(lo) if h else None; unwrap(lo); t = b.tile(*pelt(hi, lo, 3 + h * 40, h)); p = pts(lo); w, d = gashes(p, h); part(lo, t, 'skin', skull(p, lips), np.stack([w / 16, d], 1)); hi.hide_render = True
+        lo = copy(hi); thin(lo, n, None if h else fine); lips = part_lips(lo) if h else None; unwrap(lo); maps = list(pelt(hi, lo, 3 + h * 40, h))
+        if h: a = np.empty(len(lo.data.vertices), np.float32); lo.data.attributes['inner'].data.foreach_get('value', a); m = kinds(lo, [max(a[i] for i in q.vertices) > .5 for q in lo.data.polygons]) > .5; maps[0][m, :3] = V(.16, .022, .02); maps[1][m] = .3; maps[3][m] = V(.5, .5, 1)
+        t = b.tile(*maps); p = pts(lo); w, d = gashes(p, h); part(lo, t, 'skin', skull(p, lips), np.stack([w / 16, d], 1)); hi.hide_render = True
     # horns, stubs, the lining of the mouth, belt and cloth on one tile, the meat on another
     (hl, sl), (hr, sr) = horn_of(hl, 1), horn_of(hr, -1); roof, floor_ = ball((0, -.258, LIP(-.258) + .001), (.034, .080, .022), 1, True), join([ball((0, -.258, LIP(-.258) - .001), (.034, .080, .020), -1, True), ball((0, -.283, LIP(-.283) - .007), (.017, .046, .006))], 'floor')
     obs = [(hl, 'hornL', 3000), (hr, 'hornR', 3000), (sl, 'skin', 1600), (sr, 'skin', 1600), (roof, 'skin', 600), (floor_, 'skin', 1100), (fangs(1), 'skin', 400), (fangs(-1), 'skin', 400), (belt, 'loin', 5000), (front, 'loin', 2600), (back, 'loin', 2600)]; hi = join([copy(o) for o, *_ in obs], 'prophigh'); [thin(o, min(n, size(o))) for o, _, n in obs]; cnt = np.cumsum([len(o.data.polygons) for o, *_ in obs]); low = join([o for o, *_ in obs], 'props'); unwrap(low); q = np.searchsorted(cnt, np.arange(cnt[-1]), 'right')
