@@ -19,6 +19,8 @@ export interface Film {
   side?: 'left' | 'right';
   /** Who, or what point, is sharp. By default the speaker if in the picture, otherwise what the camera looks at. */
   focus?: string | V3;
+  /** How soft what is not in focus gets: 1 is usual, 0 leaves everything sharp. */
+  soft?: number;
   /** Leave the framing exactly as written: no headroom, no stepping out of rock. */
   exact?: boolean;
   /** What strikes, breaks and burns in this shot, and when (beats.ts). */

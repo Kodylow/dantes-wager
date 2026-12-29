@@ -1,6 +1,9 @@
 import type { OnScreen } from '../types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import { DT } from '../../../sim/math.ts';
+import { SCENES } from '../../../story/index.ts';
+import { BLAST } from '../../../story/styx.ts';
+import { shotLength } from '../../cine/film.ts';
 
 /** Where the story stands: the shot on screen and the scenes already over. */
 export class Cue {
@@ -9,6 +12,13 @@ export class Cue {
   get id() { return this.now?.id ?? ''; }
   get shot() { return this.now?.shot ?? -1; }
   get u() { return this.now?.u ?? 0; }
+  /** How long the shot on screen lasts, and how many seconds of it are gone. */
+  get length() { const s = SCENES[this.id]?.shots[this.shot]; return s ? shotLength(s) : 1; }
+  get secs() { return this.u * this.length; }
+  /** Metres from the tip of the rod that the light has run through the iron, before the gate goes. */
+  get crack() { return this.id !== 'styx.opened' ? 0 : this.shot === BLAST.shot - 1 ? Math.max(0, this.secs - this.length * 0.7) * 0.9 : this.shot === BLAST.shot ? 1.2 + 15 * ease(this.secs, 0, BLAST.at) ** 1.6 : 0; }
+  /** Seconds since the gate of Dis went; below nought before that, 99 long after. The shot from inside sees the same moment again, slower. */
+  get blast() { if (this.id !== 'styx.opened') return this.seen('styx.opened') ? 99 : -1; const n = this.shot - BLAST.shot; return n < 0 ? -1 : n === 0 ? this.secs - BLAST.at : n === 1 ? this.secs - 0.25 : n === 2 ? 0.12 + this.secs * 0.55 : n === 3 ? 6 + this.secs : n === 4 ? 12 + this.secs : 99; }
   /** Roughly how far down the lake the eye is. A scene can be far from where Dante stands. */
   get z() { const s: Record<string, number> = { 'styx.fen': -50, 'styx.sullen': -115, 'styx.phlegyas': -230, 'styx.argenti': -286, 'styx.kings': -98, 'styx.hymn': -158 }; return s[this.id] ?? (this.id ? -410 : this.sim?.player.p.z ?? 0); }
   /** How far the one sent from Heaven has walked up to the gate, from 0 to 1. The walls empty before him. */ get sent() { return this.sim?.rites.sent?.share ?? 0; }
