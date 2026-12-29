@@ -126,7 +126,7 @@ export function east(k: Build) {
   k.rest('cp1', 0, dikeTop(1), dikeZ(1), 'Go down from ditch to ditch, toward the well', 116);
   k.rest('cp2', 0, dikeTop(2), dikeZ(2), undefined, 116); k.rest('cp3b', -10, c.floor, -107, 'Break three fonts, in any order', 16, 14);
   k.rest('cp3', 0, dikeTop(3), dikeZ(3), 'Cross the valley of the diviners', 116); k.rest('cp4', 0, dikeTop(4), dikeZ(4), 'Cross the black ditch', 116);
-  k.hint('h-lie', 36, -4, -46, 'Some of this stone is not there. Hold Q: sense shows what is so.');
+  k.hint('h-lie', 36, -4, -46, 'Some of this stone is not there. Hold {sense}: sight shows what is so.');
   k.hint('h-font', -10, -8, -90, 'Leap for the font');
   k.hint('h-broke', -10, fl, -107, FONT_BROKEN, 12, 12);
   k.hint('h-back', 24, -12, -152, 'Nothing lies ahead. Look behind you.', 12, 6);

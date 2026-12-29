@@ -55,7 +55,7 @@ export class HeroReader {
 export interface Bout { id: FinishId; foe: string; t: number }
 /** A foe's cue. Wounds run on a clock of their own that stops while the body is held at contact. */
 export class FoeReader {
-  private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private act = ''; private how = ''; private tip: Side = 'front'; /** It lies on its face. */ private face = false;
+  private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private act = ''; private how = ''; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false;
   /** Whether a wound came this very frame. */ hit = false; /** Changes hand with every wound, for bodies struck from the front. */ flip = false;
   read(e: Enemy, dt: number, bout: Bout | null): Cue | null {
     const who = bodyOf(e), st = e.state, still = e.still > 0; if (!still) { this.in += dt; this.since += dt; } this.hit = false;
@@ -78,7 +78,7 @@ export class FoeReader {
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);
       case 'broken': return cue(`${who}/broken`, this.in, this.in + e.t);
       // A light cut into a reeling body jars it, and then it goes on reeling the way it was sent.
-      case 'stagger': if (this.in > 0.15 && this.since < 0.3 && e.pain?.react === 'flinch') return cue(`${who}/flinch/${side}`, this.since, 0.3); return cue(`${who}/stagger/${this.tip}`, this.in, this.in + e.t);
+      case 'stagger': if (!this.adds && this.in > 0.15 && this.since < 0.3 && e.pain?.react === 'flinch') return cue(`${who}/flinch/${side}`, this.since, 0.3); return cue(`${who}/stagger/${this.tip}`, this.in, this.in + e.t);
       case 'recover': return e.landed && !e.pain ? cue(`${who}/getup${this.face ? '/face' : ''}`, T.rise - e.t, T.rise) : cue(`${who}/flinch/${side}`, this.in, this.span);
     }
     if (this.since < 0.3 && who !== 'brute' && e.pain?.react === 'turned') return cue(`${who}/block`, this.since, 0.3);

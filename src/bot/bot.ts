@@ -1,8 +1,8 @@
-import { actOf, helpless, impact } from '../sim/combat/fight.ts';
+import { actOf, LIVE, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
-import { DT, exposed, hdist, inZone, rng } from '../sim/math.ts';
+import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { ward } from './casts.ts';
 
@@ -184,6 +184,17 @@ export class Bot {
     for (let k = 1; k < d; k++) { const g = this.sim.world.ground(P.x + (e.p.x - P.x) * k / d, P.z + (e.p.z - P.z) * k / d, y + 1.3); if (!g || g.y < y - 1.3) return false; y = g.y; }
     return true;
   }
+  /** Wading in: the nearest that is on its feet, a strong blow now and then, and a body to throw when they stand thick. */
+  private wade(inp: Input, foes: Enemy[]) {
+    const s = this.sim, P = s.player, wise = this.pr.skill >= 0.8, away = (e: Enemy) => hdist(e.p, P.p), few = foes.filter(e => e.common && e.state !== 'held'), tgt = few.filter(e => e.state !== 'launch' && e.state !== 'down').sort((a, b) => away(a) - away(b))[0] ?? few[0] ?? foes[0]; if (!tgt) return;
+    const d = away(tgt) || 1; inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 5; inp.look = yawOf(inp.mx, inp.mz);
+    const throng = few.filter(e => away(e) < 5).length, H = P.hand;
+    if (H?.element === 'foe') { inp.hand = H.phase !== 'hold' || H.t < 0.45; if (H.phase === 'hold' && H.t > 0.25 && Math.floor(s.time) % 2) { inp.hand = true; inp.attack = this.n % 2 === 0; } return; }
+    if (wise && throng > 2 && d < 2 && P.state !== 'finish' && Math.floor(s.time * 0.5) % 4 === 0) { inp.hand = this.n % 24 < 18; if (inp.hand) return; }
+    if (d > s.player.streak.tier * 0.8 + 7) return; if (!wise && this.r() > 0.35) return;
+    const strong = wise ? throng > 3 && Math.floor(s.time * 1.3) % 3 === 0 || P.streak.tier > 0 && Math.floor(s.time * 1.1) % 3 === 1 : Math.floor(s.time) % 4 === 0;
+    if (strong) inp.heavy = this.n % 3 === 0; else inp.attack = this.n % 2 === 0;
+  }
   private fight(inp: Input) {
     const s = this.sim, P = s.player, wise = this.pr.skill >= 0.8, away = (e: Enemy) => hdist(e.p, P.p), tap = this.n % 2 === 0; if (P.state === 'finish') return;
     const live = s.enemies.filter(e => !ASLEEP.includes(e.state)).sort((a, b) => away(a) - away(b)), foes = live.filter(e => (e.state === 'launch' || Math.abs(e.p.y - P.p.y) < 2.5) && e.state !== 'fall' && this.reachable(e));
@@ -192,6 +203,8 @@ export class Bot {
     const reach = (e: Enemy) => { const m = actOf(e)!, h = m.hits[e.act!.n]; return h.reach + T.radius + 0.4 + Math.max(0, m.go.to - e.act!.t > 0 ? m.go.m + m.warp : 0); };
     const threat = live.filter(e => e.act && impact(e) < Infinity && !e.struck && away(e) < reach(e)).sort((a, b) => due(a) - due(b))[0], soon = threat ? due(threat) : 9;
     const seen = threat && this.will(`${threat.id} ${threat.act!.id} ${threat.act!.n} ${Math.round((s.time - threat.act!.t) * 4)}`), red = threat && actOf(threat)!.tell === 'red';
+    // Among the many he does not wait for anybody: he goes from one to the next, and steps out only for what is red.
+    if (s.enemies.some(e => e.common && LIVE(e) && away(e) < 9) && !(seen && red && soon < 0.4)) { this.wade(inp, foes); return; }
     // A blow far enough off leaves time for one more cut into an opening; only the practised take it.
     if (seen && (soon < 0.45 || !wise && soon < 0.8)) {
       if (red || !s.can('parry') || P.wrath > 0) { if (soon < 0.15) { const d = away(threat) || 1; inp.mx = -(threat.p.z - P.p.z) / d; inp.mz = (threat.p.x - P.p.x) / d; inp.dodge = tap; } }

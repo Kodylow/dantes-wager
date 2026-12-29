@@ -6,7 +6,7 @@ const kind = (id: FoeId) => { const f = FOES[id], first = Object.values(f.moves)
 export const T = {
   radius: 0.35, height: 1.8, step: 0.45, gravity: 22,
   walk: 4.6, sprint: 7.6, accel: 60, airAccel: 12, turn: 14,
-  jumpV: 7.6, coyote: 0.12, buffer: 0.16,
+  jumpV: 7.6, coyote: 0.12, buffer: 0.16, /** A cut pressed during another waits this long for its turn. */ queue: 0.34,
   leapMin: 1.8, leapMax: 7.4, leapCone: 0.6, leapUp: 1.1, leapDown: 8,
   vaultMax: 1.25, mantleMax: 2.6, wallrunMax: 3.5,
   climbUp: 2.9, climbSide: 2.3, climbDown: 3.2, grabReach: 0.7, regrab: 0.35,
@@ -75,6 +75,16 @@ export const T = {
     hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
     ember: kind('ember'), scourger: kind('scourger'), cherub: kind('cherub'),
   },
+  /** The crowd. `hp`: a common body's health, by kind; it never guards, and any blow interrupts it. `dmg`: share of an elite's blow. `strong`: how much more a strong blow does to one. `reel`: seconds it staggers from a cut. */
+  common: { hp: { umbra: 36, hound: 22, archer: 20 } as Partial<Record<string, number>>, dmg: 0.42, strong: 1.6, reel: 0.75, shot: 0.5, /** How many may strike at once, by how many are there, and seconds between. */ press: [1, 1, 2, 2, 3, 3, 4], lull: 0.3, vary: 0.35, apart: 0.14, ring: 2.5 },
+  /** From body to body. `range`: how far a press reaches for the next. `warp`: further a blow travels to it. `dash`: beyond this the approach is a rush. `free`: seconds after a killing contact when the next press may cut in. */
+  flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07 },
+  /** Kills without a pause. `tiers`: kills for each step. `hold`: seconds allowed between them. `bite`: damage by step. `reach`: metres added. `heal`: health for a kill. `wave`: radius of the shock off a strong blow at the third step. */
+  streak: { tiers: [5, 12, 25], hold: 5.5, bite: [1, 1.3, 1.6, 2.2], reach: [0, 0.15, 0.4, 0.7], heal: [0, 1, 2.5, 4], range: [0, 0.5, 1.5, 2.5], wave: 3.6, awe: 5.5 },
+  /** Finishers on common bodies: how much faster, how soon after the kill the next press may cut in, and how near another must stand to die on the same blade. */
+  quick: { rate: 1.9, free: 0.06, range: 4, also: 2.3 },
+  /** A body in the hand: seconds before it slips, blows it stops, and what it does to whoever it is thrown at. */
+  shield: { reach: 2.1, secs: 8, dmg: 40, bowl: 1 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },
