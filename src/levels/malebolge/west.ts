@@ -40,8 +40,9 @@ export function west(k: Build) {
   k.step(-302, r + 0.6, -317, 4, 4, 20); k.up(-302, r + 8, -323, 5, 4, 28);
   k.step(-309, r + 8.4, -323.5, 3, 3, 28); k.step(-313, r + 7, -329, 3, 3, 27);
   k.up(-306, r + 13, -331, 6, 5, 33); k.step(-299, r + 12.4, -332, 4, 4, 1.4);
-  k.slab(-296, r + 12, -339.5, 4, 8, 1.6); k.go('run', -296, r + 12, -341);                                          // the prow
+  k.slab(-296, r + 12, -339.5, 4, 8, 1.6); k.go('run', -296, r + 12, -340.5, 3);                                          // the prow
   k.leaps.push({ zone: zone(-296, r + 13.5, -341.5, 5, 4, 5), to: at(-296, dikeTop(8), -351) }); k.go('leap', -296, dikeTop(8), -351);
+  k.slab(-296, r + 6.4, -345.6, 5, 3, 1.4); k.slab(-296, r + 1, -348.6, 5, 3, 1.4);                                      // for whoever would rather climb down
   k.scene('malebolge-ulysses', -296, r + 12, -339, 5, 7);
   // False counsel: a flame that gives bad directions, politely.
   k.slab(-330, r - 1, -319, 3, 3, 18); k.slab(-333, r - 5, -325, 7, 7, 14); k.falseStone(-330, r - 1.4, -331.5);
