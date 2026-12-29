@@ -30,7 +30,7 @@ export interface Enemy {
   /** Umbra: cuts it will still turn aside before it answers. */
   guard: number;
   /** Blows taken in the present opening, when it last attacked, which way it circles, and how fast it is being driven back. */
-  taken: number; last: number; side: number; push: { x: number; z: number };
+  taken: number; /** Seconds it will still hang back after being cut. */ wary: number; /** Going round something: -1 or 1 by which hand, 0 when the way is open; and how long it has been held up. */ skirt: number; balk: number; last: number; side: number; push: { x: number; z: number };
 }
 /** A shot in flight. `returned` after being parried. */
 export interface Arrow { id: number; p: V3; vel: V3; from: V3; shooter: string; dmg: number; t: number; returned: boolean }
@@ -114,7 +114,7 @@ export class Sim {
     return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, sinceHurt: 99, inWind: false, on: null, surface: null, sink: 0, cold: 0 };
   }
   private freshEnemy(s: EnemySpawn): Enemy {
-    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, taken: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
+    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, taken: 0, wary: 0, skirt: 0, balk: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
   }
   private emit(e: SimEvent) { this.events.push(e); }
   private at(t: SimpleEvent) { this.emit({ t, p: { ...this.player.p } }); }
@@ -301,7 +301,9 @@ export class Sim {
       else if (this.take('jump')) { this.jump(dx, dz, inp.sprint); }
       else if (inp.sprint && P.sink <= T.mire.held && (dx || dz)) {
         const g = this.world.ground(P.p.x + dx * 0.55, P.p.z + dz * 0.55, P.p.y + T.step, 0.05);
-        if (!g || g.y < P.p.y - 1.3) { if (!this.assist(dx, dz) && !ice && (!g || g.y < P.p.y - 5)) { P.vel.x = P.vel.z = 0; } }
+        if (!g || g.y < P.p.y - 1.3) { // A gap that the feet span, such as the one round a lift, is run across.
+          const far = this.world.ground(P.p.x + dx * 1.15, P.p.z + dz * 1.15, P.p.y + T.step, 0.05), over = !!far && far.y > P.p.y - T.step;
+          if (!this.assist(dx, dz) && !ice && !over && (!g || g.y < P.p.y - 5)) { P.vel.x = P.vel.z = 0; } }
       }
     } else if (P.state === 'air') {
       if (!P.assisted) {
@@ -567,6 +569,16 @@ export class Sim {
     if (this.level.ire) { if (P.wrath > 0) { P.wrath -= DT; if (P.wrath <= 0) { P.wrath = 0; P.ire = 10; } } else P.ire = clamp(P.ire - (P.ire > T.ire.high ? 2 : 1) * T.ire.idle * DT * (this.inCombat ? 0.5 : 1), this.inCombat ? 0 : 16, 100); }
     if (P.state !== 'dead' && P.sinceHurt > T.regenDelay && !this.inCombat && P.hp < T.hp) P.hp = Math.min(T.hp, P.hp + T.regen * DT);
   }
+  /** Straight at the player, or round whatever is in the way: along it by one hand, and by the other if that is no good. */
+  private approach(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => void) {
+    const x = e.p.x, z = e.p.z, f = fwd(to); walk(to + e.skirt * 1.5, sp); const mx = e.p.x - x, mz = e.p.z - z, got = (e.skirt ? Math.hypot(mx, mz) : mx * f.x + mz * f.z) / (sp * DT);
+    e.balk = got < 0.3 ? e.balk + DT : 0;
+    if (e.balk > 0.2) { e.balk = 0; e.skirt = e.skirt ? -e.skirt : e.side; }
+    else if (e.skirt) {
+      const r = T.enemy[e.spawn.kind].r + 0.1, l = Math.min(d, 3), free = (o: number) => { const a = { x: e.p.x + f.z * o, y: e.p.y + T.step + 0.05, z: e.p.z - f.x * o }; return this.world.ray(a, { x: a.x + f.x * l, y: a.y, z: a.z + f.z * l }) >= 1; };
+      if (free(r) && free(-r)) e.skirt = 0;
+    }
+  }
   /** Where a melee fighter waits for its turn. */
   private hold(e: Enemy) { return e.spawn.kind === 'hound' ? T.hound.hold : T.enemy[e.spawn.kind].reach + 1.7; }
   private begin(e: Enemy) {
@@ -580,7 +592,7 @@ export class Sim {
     const melee = this.enemies.filter(e => e.spawn.kind !== 'archer'), busy = melee.filter(e => e.state === 'windup' || e.state === 'strike').length; if (busy > (this.phrase > 0 ? 1 : 0)) return;
     let best: Enemy | null = null, bs = Infinity;
     for (const e of melee) {
-      const d = hdist(e.p, P.p); if (e.state !== 'chase' && e.state !== 'circle' || Math.abs(e.p.y - P.p.y) >= 1.5 || d >= this.hold(e) + 0.6) continue;
+      const d = hdist(e.p, P.p); if (e.wary > 0 || e.state !== 'chase' && e.state !== 'circle' || Math.abs(e.p.y - P.p.y) >= 1.5 || d >= this.hold(e) + 0.6) continue;
       if (Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), this.gaze)) > R.view && this.token > -R.behind) continue;
       const s = d * 0.3 - Math.min(8, this.time - e.last); if (s < bs) { bs = s; best = e; }
     }
@@ -614,8 +626,11 @@ export class Sim {
           e.yaw = turn(e.yaw, to, 5.5 * DT);
           if (e.spawn.kind === 'archer') { this.aim(e, d, to, walk); break; }
           if (!this.siegeGroups.has(e.spawn.group) && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; break; }
-          const hound = e.spawn.kind === 'hound', hold = this.hold(e);
-          if (d > hold) walk(to, K.speed);
+          const hound = e.spawn.kind === 'hound', hold = this.hold(e) + (e.wary > 0 ? T.wary.room : 0); e.wary -= DT;
+          if (e.wary > T.wary.secs - T.wary.back && d < hold - 0.4) { // Never blind over an edge.
+            e.state = 'circle'; const f = fwd(to), g = this.world.ground(e.p.x - f.x * 0.9, e.p.z - f.z * 0.9, e.p.y + T.step, 0.05); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, T.wary.speed);
+          }
+          else if (d > hold) this.approach(e, d, to, K.speed, walk);
           else { e.state = 'circle'; const side = this.flank(e, to), tight = d < hold - 0.8; walk(to + side * (tight ? 2.47 : 1.57), hound ? 4.2 : tight ? 2.4 : 1.6); }
           for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.3 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2 * DT, (e.p.z - o.p.z) / q * 2 * DT); }
           break;
@@ -633,10 +648,15 @@ export class Sim {
         case 'recover':
           // Hurt past half, a brute follows the first blow with a second before it rests.
           if (e.spawn.kind === 'brute' && e.hp <= T.brute.rage && !e.struck && e.t < K.recover - T.brute.again && d < K.reach + 2.5 && same) { this.begin(e); e.struck = true; break; }
-          if (e.t <= 0) { e.state = 'chase'; e.taken = 0; e.guard = T.guard.hits; if (e.spawn.kind === 'brute') e.struck = false; } break;
-        case 'stagger': if (e.t <= 0) { e.state = 'chase'; e.taken = 0; e.guard = T.guard.hits; } break;
+          if (e.t <= 0) { this.regroup(e); if (e.spawn.kind === 'brute') e.struck = false; } break;
+        case 'stagger': if (e.t <= 0) this.regroup(e); break;
       }
     }
+  }
+  /** An opening is over. An umbra that was cut in it breaks off for a while if another is there to cover it; the last one fights on, and a siege never lets up. */
+  private regroup(e: Enemy) {
+    const covered = e.spawn.kind === 'umbra' && !this.siegeGroups.has(e.spawn.group) && this.live().some(o => o !== e && o.spawn.kind === 'umbra' && o.state !== 'idle' && o.wary <= 0 && hdist(o.p, e.p) < 12);
+    e.state = 'chase'; e.wary = covered && e.taken > 0 ? T.wary.secs : 0; e.taken = 0; e.guard = T.guard.hits;
   }
   /** A brute does not look where its hammer falls. Stand so that it falls on someone else. */
   private trample(b: Enemy, reach: number) {
@@ -778,7 +798,7 @@ export class Sim {
       if (next > s.every) { this.strikeOn.set(s.id, 0); const p = { x: P.p.x + P.vel.x * 0.5, y: P.p.y, z: P.p.z + P.vel.z * 0.5 }; this.strikes.push({ p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn }); }
       else this.strikeOn.set(s.id, next + DT);
     }
-    for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg, s.p); } }
+    for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); } }
     this.strikes = this.strikes.filter(s => s.t < s.dur);
     const g = this.level.winds.some(w => this.blowing(w) && inZone(P.p, w.zone)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }

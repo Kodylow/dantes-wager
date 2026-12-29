@@ -2,12 +2,14 @@ import poem from '../../content/poem/longfellow.json';
 import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
 import { dikeTop, dikeZ, DITCHES, lieId, LIES } from '../../src/levels/malebolge/layout.ts';
+import { VENEDICO } from '../../src/levels/malebolge/east.ts';
+import { CLEFT } from '../../src/levels/malebolge/west.ts';
 import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
 import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
-import type { Level, RoutePoint } from '../../src/sim/types.ts';
-import { at, zone } from '../../src/levels/kit.ts';
+import type { Level, RoutePoint, V3 } from '../../src/sim/types.ts';
+import { at, SAFE, zone } from '../../src/levels/kit.ts';
 
 const world = new World(malebolge.solids);
 /** The same place, entered at `spawn` and left at the end of `route`, with nobody in it. */
@@ -50,6 +52,15 @@ describe('malebolge', () => {
   it('quotes the poem when two of the Ten go into the pitch', () => {
     const lines = (poem as unknown as Record<string, string[]>)['22'].slice(139, 141).join(' ');
     expect(lines.replace(/[^\w ]/g, '').toLowerCase()).toContain(GRAPPLED.replace(/[^\w ]/g, '').toLowerCase());
+  });
+  it('quotes Venedico', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(); expect(words((poem as unknown as Record<string, string[]>)['18'][51])).toContain(words(VENEDICO)); });
+  it('carries whoever goes with the files, both ways, faster than they can run', () => {
+    const lane = (from: V3, to: V3) => { const e = { ...malebolge, spawn: from, route: [{ p: to, mode: 'run' as const }], enemies: [], strikes: [], guardians: [], triggers: [{ id: 'there', zone: zone(to.x, to.y + 1, to.z, 3, 3, 9), actions: [{ do: 'next' as const, level: 'end' }] }] }; return play(new Sim(e, 1), EXPERT, 1, 90).time; };
+    const y = DITCHES[0].floor; for (const [a, b, z] of [[-10, 24, -14.5], [28, -30, -28]]) expect(lane(at(a, y, z), at(b, y, z))).toBeLessThan(lane(at(b, y, z), at(a, y, z)) * 0.55);
+  });
+  it('parts the ninth floor by less than a leap, over a footing that catches', () => {
+    expect(CLEFT * 2).toBeLessThan(SAFE.gap); const s = new Sim(malebolge, 1), halves = ['floor-1', 'floor1'].map(id => malebolge.solids.find(q => q.id === id)!), seam = (halves[0].c.x + halves[1].c.x) / 2, top = halves[0].c.y + halves[0].h.y;
+    const low = world.ground(seam, halves[0].c.z, top - halves[0].h.y * 2 - 0.05); expect(top - low!.y).toBeLessThan(SAFE.drop); expect(halves.every(q => q.climb)).toBe(true); expect(s.movers.filter(m => m.solid.startsWith('floor')).every(m => !m.on)).toBe(true);
   });
   it('wakes the Malebranche at the truce and leaves them behind at the rim', () => {
     const s = new Sim(malebolge, 1), r = play(s, EXPERT, 1); expect(r.ok).toBe(true);
