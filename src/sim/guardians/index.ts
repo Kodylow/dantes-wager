@@ -122,6 +122,8 @@ export class Guardians implements Host {
       const c = Math.cos(s.yaw), n = Math.sin(s.yaw), dx = P.p.x - s.c.x, dz = P.p.z - s.c.z, x = dx * c - dz * n, z = dx * n + dz * c; if (Math.abs(x) > s.h.x + 0.15 || Math.abs(z) > s.h.z + 0.15 || s.c.y + s.h.y < P.p.y + up || s.c.y - s.h.y > P.p.y + up + 1) continue;
       for (const [a, b] of [[s.h.x + 0.5, z], [-s.h.x - 0.5, z], [x, s.h.z + 0.5], [x, -s.h.z - 0.5]]) { const q = v(s.c.x + a * c + b * n, P.p.y, s.c.z - a * n + b * c), d = hdist(q, P.p), y = this.world.ground(q.x, q.z, P.p.y + 0.5)?.y; if (d < far && y !== undefined && y > P.p.y - 1 && !this.world.blocked(q.x, P.p.y + up, q.z, 0.35, 1)) { best = q; far = d; } }
     }
+    // Pressed between the arm and the stone: the nearest open floor, at once.
+    if (!best) for (let r = 0.5; r < 6; r += 0.5) for (let i = 0; i < 16; i++) { const x = P.p.x + Math.cos(i * Math.PI / 8) * r, z = P.p.z + Math.sin(i * Math.PI / 8) * r, y = this.world.ground(x, z, P.p.y + 0.5)?.y; if (y !== undefined && y > P.p.y - 1 && !this.world.blocked(x, P.p.y + up, z, 0.35, 1)) { P.p.x = x; P.p.z = z; return; } }
     if (!best) return; const k = Math.min(1, 14 * DT / (far || 1)); P.p.x += (best.x - P.p.x) * k; P.p.z += (best.z - P.p.z) * k;
   }
   tick(inp: Input) {
