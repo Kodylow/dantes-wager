@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Human Base Meshes 1.4.1: Body Male - Realistic, Body Female - Realistic",
+   "author": "Dan Ulrich, for Blender Studio",
+   "url": "https://www.blender.org/download/demo-files/#assets",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Posed, simplified and shaded by tools/places/lust.py. The shrouds and the hair are ours."
+}
