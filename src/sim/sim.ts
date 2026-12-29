@@ -60,6 +60,8 @@ export interface Enemy {
   rank: number; /** Where it wants to stand, as an angle from where the player looks. */ place: number; trod: string[]; /** Called to strike but out of reach: it steps in. */ eager: boolean;
   /** Going round something: -1 or 1 by which hand, 0 when the way is open; and how long it has been held up. */
   skirt: number; balk: number;
+  /** Leaping up or down a ledge after him: where from, where to, and since when. `eye`: how long it has had that ledge before it. */
+  vault: { from: V3; to: V3 } | null; eye: number;
   /** Blows taken in the present opening, when it last attacked, which way it circles, and how fast it is being driven back. */
   taken: number; last: number; side: number; push: { x: number; z: number };
 }
@@ -160,7 +162,7 @@ export class Sim {
     return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
   }
   private freshEnemy(s: EnemySpawn): Enemy {
-    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, mercy: 0, spared: false, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
+    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, mercy: 0, spared: false, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, vault: null, eye: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
   }
   emit(e: SimEvent) { this.events.push(e); }
   at(t: SimpleEvent) { this.emit({ t, p: { ...this.player.p } }); }

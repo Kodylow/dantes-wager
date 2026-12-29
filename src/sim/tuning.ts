@@ -37,6 +37,8 @@ export const T = {
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** How far down a foe on the hunt will step. */
   stepDown: 1.3,
+  /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
+  vault: { up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },
