@@ -36,6 +36,11 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'jaw': return [...L(add => { add('t_bone', 3, { rate: 0.7 }); add('t_rip', 1, { at: 0.03, rate: 0.7 }); add('t_wet', -2, { at: 0.08, rate: 0.7 }); }), ...pain(1)];
       case 'pour': return [...L(add => { add('t_wet', -4, { rate: 0.6 }); add('t_steam', -7); }), ...touch('fire', 'throw', 1.5, rnd)];
       case 'rise': return touch('fire', 'take', 2, rnd);
+      // Water going to stone inside a man: a hiss, and small cracks that run on.
+      case 'freeze': return [...touch('ice', 'take', 2, rnd), ...L(add => { add('t_steam', -11, { rate: 0.6 }); add('t_snap', -12, { at: 0.05, rate: 1.7 }); add('t_snap', -15, { at: 0.19, rate: 2 }); add('t_bone', -13, { at: 0.31, rate: 1.8 }); add('b_sub', -8, { rate: 0.8 }); })];
+      case 'shatter': return [...touch('ice', 'burst', 3, rnd), ...L(add => { add('t_punch', 1, { rate: 0.7 }); add('t_snap', 0, { rate: 0.7 }); add('t_rubble', -4, { at: 0.05, rate: 1.4 }); add('t_rattle', -9, { at: 0.16, rate: 1.5 }); })];
+      case 'raise': return L(add => { add('t_leather', -8, { rate: 0.7 }); add('t_wet', -9, { at: 0.12, rate: 0.6 }); add('b_low', -9, { rate: 0.8 }); });
+      case 'toss': return L(add => { add('t_swish', -8, { rate: 0.6 }); add('t_leather', -9); add('t_flesh', -10, { at: 0.42, rate: 0.7 }); });
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];
     }
   };
