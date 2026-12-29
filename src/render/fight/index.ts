@@ -5,6 +5,7 @@ import { FINISH, heroMove, type FinishId, type Hit, type HeroMoveId, type Way } 
 import type { Element } from '../../sim/combat/elements.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import { T } from '../../sim/tuning.ts';
+import { heroNow } from '../body/flow.ts';
 import type { SimEvent, V3 } from '../../sim/types.ts';
 import type { Env } from '../fx/env.ts';
 import type { Particles } from '../fx/particles.ts';
@@ -111,6 +112,7 @@ export class Fight {
   update(sim: Sim, dt: number, real = dt) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin(); this.touch.begin();
     if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); if (this.armed) this.touch.blade('hero', this.mine, dt, !!P.act || !!P.fin); for (const r of this.touch.rang) this.flash(r, HOT, 10 + 22 * r.k, 0.12); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); }
+    { const a = P.act, f = a && sim.enemies.find(q => q.id === (a.struck[0] ?? a.foe)); this.gore.blade(this.armed && a && !P.fin ? this.mine : null, f ? f.p : null); }
     this.gore.blood.near = SHOW.on; SHOW.play(sim);
     this.gore.update(sim, dt, dt > 0 ? Math.max(dt, Math.min(0.05, real) * (SHOW.on ? 0.8 : 0.5)) : 0);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
@@ -123,7 +125,7 @@ export class Fight {
     // Each step of the streak changes the steel itself: the edge catches first, then runs red, then glows as iron does.
     this.tier = sim.player.streak.tier; this.rose *= Math.exp(-dt * 2.4); if (this.tier && this.armed) { const h = STEP[this.tier - 1], q = 0.92 + 0.08 * Math.sin(sim.time * 7), up = 1 + this.rose * 1.6; this.shine.gleam(this.mine, this.bow, h.k * q * up, 1.2, false, h.edge); }
     const P = sim.player, A = P.act, held = P.still > 0 || sim.hitstop > 0; if (!A) { this.full = 0; return; } const m = heroMove(A.id), band = sim.level.ire ? sim.band : 'calm';
-    /* The chain is its own trail, and what is thrown leaves none in the hand. */ if (sim.warrior.armed !== 'chain') m.hits.forEach((h, n) => h.reach > 0 && this.trails.follow(A, n, { hit: h, t: A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : this.tier ? STEP[this.tier - 1].trail : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.5 : 0.8) + w * 0.6 + this.tier * 0.08, 0.09 + w * 0.025 + this.tier * 0.014, LEAN[A.id] ?? 0, 1, w > 0.4 ? w : 0, this.hold.carried(sim)); }));
+    /* The chain is its own trail, and what is thrown leaves none in the hand. */ if (sim.warrior.armed !== 'chain') m.hits.forEach((h, n) => h.reach > 0 && this.trails.follow(A, n, { hit: h, t: heroNow(P).act?.t ?? A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : this.tier ? STEP[this.tier - 1].trail : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.5 : 0.8) + w * 0.6 + this.tier * 0.08, 0.09 + w * 0.025 + this.tier * 0.014, LEAN[A.id] ?? 0, 1, w > 0.4 ? w : 0, this.hold.carried(sim)); }));
     // A held heavy draws light in along the blade, and rings once when it is full.
     if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, this.bow, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }
     const h = m.hits[m.hits.length - 1], f = this.look();

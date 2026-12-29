@@ -1,7 +1,7 @@
 import type { Act, Take } from './takes.ts';
 
 /** Seconds of `hero/combo` at which each cut passes through what it cuts, and between them the moments at which the follow-through of one has become the wind-up of the next. */
-const L1 = 0.77, L2 = 1.3, L3 = 1.88, L4 = 2.2, L5 = 3.07, B1 = 1.04, B2 = 1.59, B4 = 2.5;
+const L1 = 1.0, L2 = 1.51, L3 = 2.1, L4 = 2.47, L5 = 3.29, B1 = 1.27, B2 = 1.85, B4 = 2.75;
 const cuts = (map: [number, number][], span: number): Take => ({ at: 0, clip: 'hero/combo', map, flow: true, span });
 
 /** What his own blows need that no recording has: the hips that go down into a cut and the shoulders that go on round after it, so that each leaves him wound for the next. The clips are the plain ones and keep their contacts.
@@ -18,7 +18,7 @@ export const BLOW_ACTS: Record<string, Act> = {
   'hero/light1': { takes: [cuts([[0, L1 - 0.3], [0.15, L1], [0.3, B1], [0.62, B1 + 0.1]], 0.13)] },
   'hero/light2': { takes: [cuts([[0, B1], [0.14, L2], [0.29, B2], [0.62, B2 + 0.1]], 0.1)] },
   'hero/light3': { takes: [cuts([[0, B2], [0.13, L3], [0.3, L4], [0.46, B4], [0.7, B4 + 0.08]], 0.1)] },
-  'hero/light4': { takes: [cuts([[0, B4], [0.31, L5], [0.62, L5 + 0.5], [0.95, L5 + 0.85]], 0.1)] },
+  'hero/light4': { takes: [cuts([[0, B4], [0.31, L5], [0.62, L5 + 0.5], [0.95, L5 + 0.85]], 0.1)], go: [[0, 0], [0.2, 7], [0.4, 7], [0.95, 0]] },
   // In the air the arms and the trunk cut as they do on the ground; the legs, with nothing under them, scissor against each cut, tuck for the round one and are thrown back before the one that goes down.
   'hero/sky1': { takes: [{ at: 0, clip: 'hero/combo', map: [[0, L1 - 0.26], [0.11, L1], [0.24, B1], [0.42, B1 + 0.06]], flow: true, span: 0.09, loose: true, legs: [[0, -0.1, -0.62, -0.28, 0.12, -0.72, 0.3], [0.11, -0.12, -0.78, 0.18, 0.12, -0.5, -0.3], [0.3, -0.1, -0.8, 0.3, 0.12, -0.55, -0.2], [0.42, -0.1, -0.78, 0.26, 0.12, -0.6, -0.1]] }], go: [[0, 0, 0, 0, 0, -6, -6], [0.11, 0, 0, 0, 0, -14, 8], [0.3, 0, 0, 0, 0, -8, 10], [0.42, 0]] },
   'hero/sky2': { takes: [{ at: 0, clip: 'hero/combo', map: [[0, B1], [0.11, L2], [0.24, B2], [0.42, B2 + 0.06]], flow: true, span: 0.07, loose: true, legs: [[0, -0.1, -0.8, 0.3, 0.12, -0.55, -0.2], [0.11, -0.12, -0.5, -0.32, 0.12, -0.78, 0.2], [0.3, -0.12, -0.52, -0.2, 0.12, -0.82, 0.3], [0.42, -0.12, -0.6, -0.1, 0.12, -0.78, 0.24]] }], go: [[0, 0, 0, 0, 0, -8, 8], [0.11, 0, 0, 0, 0, -14, -10], [0.3, 0, 0, 0, 0, -6, -10], [0.42, 0]] },

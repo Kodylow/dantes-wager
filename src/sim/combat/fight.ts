@@ -158,8 +158,10 @@ export class Fight {
     if (A.t <= last.from && e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), (A.t < first ? 22 : 9) * DT);
     const f = fwd(P.yaw); let v = 0;
     if (A.t >= m.go.from && A.t < m.go.to) {
-      const span = m.go.to - m.go.from, left = Math.max(DT, m.go.to - A.t), gap = e ? hdist(e.p, P.p) - T.enemy[e.spawn.kind].r - T.stand : 0;
-      v = e ? clamp(gap / left, m.warp ? -1.5 : 0, (m.go.m + m.warp + (e.common ? T.flow.warp + (A.id === 'dash' ? T.flow.rush : 0) : 0)) / span) : m.go.m / span;
+      // He gathers speed and spends it: a rush that is there at once, and gone at once, throws his hips about. He has arrived by the time the steel is to bite.
+      const from = m.go.from, to = Math.max(from + 4 * DT, Math.min(m.go.to, A.t < first ? first : m.go.to)), span = m.go.to - from, u0 = clamp((A.t - DT - from) / (to - from), 0, 1), u1 = clamp((A.t - from) / (to - from), 0, 1), run = (u: number) => u * u * (3 - 2 * u), share = u0 >= 1 ? 1 : (run(u1) - run(u0)) / (1 - run(u0)), gap = e ? hdist(e.p, P.p) - T.enemy[e.spawn.kind].r - T.stand : 0;
+      v = e ? clamp(gap * share / DT, m.warp ? -1.5 : 0, 1.6 * (m.go.m + m.warp + (e.common ? T.flow.warp + (A.id === 'dash' ? T.flow.rush : 0) : 0)) / span) : m.go.m * (run(u1) - run(u0)) / DT;
+      const was = P.vel.x * f.x + P.vel.z * f.z; if (u1 < 0.5) v = Math.max(v, Math.min(was - 1.4, e ? Math.max(0, gap) / DT : Infinity)); // One who comes running does not stop to begin.
     }
     v = Math.min(v, T.flow.top); P.vel.x = f.x * v; P.vel.z = f.z * v; if (v > 0) this.s.brink(f);
     const h = m.hits[A.n];

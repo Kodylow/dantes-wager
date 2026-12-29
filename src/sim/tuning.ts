@@ -35,7 +35,7 @@ export const T = {
   /** A jump pressed this long before a following gust waits for it. */
   gather: 0.4,
   /** Metres kept between bodies when a blow carries the hero in; seconds after a chain could go on until walking may break it off; when a dodge may turn into a cut. */
-  stand: 1, leave: 0.1, dodgeCut: 0.24,
+  stand: 0.7, leave: 0.1, dodgeCut: 0.24,
   /** A held heavy waits at `at`, is gathered after `full` more seconds, and goes of itself after `max`. */
   gather2: { at: 0.24, full: 0.5, max: 1.3 },
   /** Holding the parry blocks. `chip`: share of a blow that comes through. `most`: guard, worn by each blow's poise. */
@@ -66,7 +66,7 @@ export const T = {
   hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
   hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
   /** Ticks the world holds still for. */
-  stop: { last: 14, parry: 7, evade: 3, hurt: 4 },
+  stop: { last: 8, parry: 7, evade: 3, hurt: 4 },
   /** Metres a foe is driven back off its guard, and how fast any push dies away. */
   push: { block: 0.25, fade: 9 },
   /** Damage by band, and what a wrathful player suffers. */
