@@ -68,7 +68,7 @@ function world(): Group {
   // The dead. Thin in the hall, where the tables stand on them; then nothing else.
   const lie: Lying[][] = []; const put = (x: number, h: number, z: number, s = 1) => { const k = Math.floor(z / 40); (lie[-k] ??= []).push({ x, y: h + 0.05 - r() * 0.05, z, yaw: r() * 6.283, s: s * (0.92 + r() * 0.2), roll: (r() - 0.5) * 0.5, pose: Math.floor(r() * 4) }); };
   for (let i = 0; i < 210; i++) { const z = -52 - r() * 225, x = (r() * 2 - 1) * 30; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }
-  for (let i = 0; i < 350; i++) { const z = G.shades.near - 3 - r() * (G.shades.near - G.shades.far - 6), x = (r() + r() - 1) * 30; if (Math.hypot(x - G.ciacco.x, z - G.ciacco.z) > 2.2) put(x, G.shades.y, z); }
+  for (let i = 0; i < 300; i++) { const z = G.shades.near - 3 - r() * (G.shades.near - G.shades.far - 6), x = (r() + r() - 1) * 30; if (Math.hypot(x - G.ciacco.x, z - G.ciacco.z) > 2.2) put(x, G.shades.y, z); }
   lie.forEach((l, i) => near(g, -i * 40 + 20, 105, ...dead(l)));
   // Filth, standing and falling.
   const F = G.field, S = G.shades; sheet(g, M.mire(-0.9), 0, 0.02, (F.near + F.far) / 2 - 3, F.half * 2, F.near - F.far - 6, 0.09); sheet(g, M.mire(0.25), 0, S.y + 0.02, (S.near + S.far) / 2, S.half * 2, S.near - S.far, 0.1); sheet(g, M.mire(5), 0, -30, G.torrent - 64, 44, 130, 2.5, 2);

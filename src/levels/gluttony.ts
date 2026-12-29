@@ -158,7 +158,7 @@ export default level(k, {
     shadow('a1', -1, 9.4, -232.5, 'aqueduct'),
     shadow('g1', 8.8, 8, g.z + 4, 'granary', [[8.8, 8, g.z + 6], [8.8, 8, g.z - 7]]),
     shadow('t1', -4, -5, T0 - 62, 'sluice'), shadow('t2', 4, -5, T0 - 62, 'sluice'), shadow('t3', 0, -5, T0 - 67, 'sluice'),
-    { id: 'b1', kind: 'brute', p: at(0, -9, G.lip.z + 7), yaw: Math.PI, group: 'lip' }, shadow('b2', -6, -9, G.lip.z + 9, 'lip'), shadow('b3', 6, -9, G.lip.z + 9, 'lip'),
+    { id: 'b1', kind: 'brute', p: at(0, -9, G.lip.z + 7), yaw: Math.PI, group: 'lip' }, shadow('b2', -6, -9, G.lip.z + 9, 'lip'),
   ],
   triggers: [
     { id: 'wake', actions: [{ do: 'cutscene', id: 'gluttony-wake' }, { do: 'objective', text: 'Go down into the rain' }] },
