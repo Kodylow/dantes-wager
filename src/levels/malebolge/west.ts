@@ -9,6 +9,8 @@ export const CLEFT = 2.7;
 export const CLOSED = '“By reason that our wounds are closed again”';
 /** 27.122-123. */
 export const LOGICIAN = '“Peradventure thou didst not think that I was a logician!”';
+/** 24.103-105. */
+export const ASHES = '“The ashes drew together, and of themselves into himself they instantly returned.”';
 /** Ditches 6 to 10, near x = -300, and the brink of the well. */
 export function west(k: Build) {
   // --- 6. Hypocrites: quiet, slow, golden. No fight here. ---
@@ -57,7 +59,21 @@ export function west(k: Build) {
   // --- 8. Evil counsellors: a valley of flames under broken spires. The city at its tallest. ---
   const e = ditch(8), r = dikeTop(7); k.bed(e, [-294]); const spire = (x: number, top: number, z: number, s: number) => { k.slab(x, top, z, s, s, top - e.floor); k.go('run', x, top, z); };
   // A spar of the ruined town still swings across it. Ride it under two archers.
-  k.go('run', -318, r, -309); k.go('run', -340, r, -309); spire(-340, r + 0.8, -317.5, 4); k.up(-341, r + 6.5, -324.8, 5, 6, 7);
+  // Vanni Fucci has followed out of the seventh. Cut down he burns to ash, and the ash stands up: before you, behind you, and at last with a serpent at his side (24.100-105).
+  const thief = (n: number, x: number, z: number, yaw: number) => k.foe(`fucci${n}`, 'umbra', x, r, z, `fucci${n}`, { dormant: true, yaw });
+  thief(1, -316, -307, Math.PI / 2); thief(2, -305, -304, -Math.PI / 2); thief(3, -318, -310, Math.PI / 2); k.foe('fucci3b', 'hound', -318, r, -303, 'fucci3', { dormant: true, yaw: Math.PI / 2 });
+  k.triggers.push({ id: 'fucci', zone: zone(-309, r + 1.5, -307, 7, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Put down the thief' }, { do: 'spawn', group: 'fucci1' }] },
+    { id: 'ash1', cleared: 'fucci1', after: 'fucci', delay: 1.6, actions: [{ do: 'heal' }, { do: 'hint', text: ASHES }, { do: 'spawn', group: 'fucci2' }] },
+    { id: 'ash2', cleared: 'fucci2', after: 'ash1', delay: 1.6, actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fucci3' }] },
+    { id: 'ash3', cleared: 'fucci3', after: 'ash2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Three flames know the way. Two of them lie' }] });
+  k.go('run', -310, r, -307); k.wait(-310, r, -307, 'ash1', 3); k.go('fight', -307, r, -305); k.wait(-309, r, -306, 'ash2', 3); k.go('fight', -315, r, -307); k.wait(-315, r, -307, 'ash3', 3);
+  // Three flames, one question. Sense puts out the two false prompts; the true one brings up the step to the tower. The road is not there until it has been asked.
+  k.go('run', -330, r, -307); k.go('interact', -337, r, -311.4, 1.2);
+  k.mover(k.slab(-340, r + 0.8, -317.5, 4, 4, 3, { skin: 'masonry', id: 'told-step' }), [at(0, -16, 0), at(0, 0, 0)], { id: 'told-up', mode: 'once', speed: 10, off: true });
+  k.foe('liar1', 'hound', -350, r, -303, 'liars', { dormant: true }); k.foe('liar2', 'hound', -351, r, -311, 'liars', { dormant: true });
+  k.triggers.push({ id: 'told', zone: zone(-337, r + 1.5, -311.4, 4, 4, 4), after: 'ash3', interact: 'Ask the flame the way', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'told-up', on: true }, { do: 'objective', text: 'Climb above the valley of flames' }] }, { id: 'told-rose', after: 'told', delay: 1.9, actions: [] },
+    { id: 'liars', zone: zone(-347, r + 1.5, -308, 6, 4, 6), after: 'ash3', interact: 'Ask the flame the way', lie: true, actions: [{ do: 'hint', text: '“Wait here. Someone is coming for you.”' }, { do: 'spawn', group: 'liars' }] });
+  k.wait(-339, r, -311.6, 'told-rose', 2); k.go('run', -340, r + 0.8, -317.5); k.up(-341, r + 6.5, -324.8, 5, 6, 7); k.slab(-341, r - 0.5, -324.8, 4.6, 5.6, 19.5);
   k.rest('cp7a', -341, r + 6.5, -324, 'Cross over the flames', 5, 5);
   const spar = k.mover(k.slab(-336, r + 6.4, -323.5, 3.8, 3.8, 0.9, { skin: 'masonry' }), [at(0, 0, 0), at(22.4, 0, 0)], { speed: 3.2, pause: 1.6 });
   k.foe('spire1', 'archer', -327, r + 9, -338, 'spires'); k.slab(-327, r + 9, -338, 4, 4, 29, { skin: 'masonry' });
@@ -156,7 +172,7 @@ export function west(k: Build) {
   k.go('run', -297, dikeTop(10), -456); k.go('run', -300, dikeTop(10) - 0.4, -462); k.go('gust', -300, dikeTop(10) - 0.6, -478.5); k.go('gust', -304, dikeTop(10) - 1, -493.5); k.go('gust', -300, dikeTop(10) - 1.4, -509); k.go('interact', -300, dikeTop(10) - 1.4, -512);
 
   k.rest('cp7b', -266, ditch(7).floor, -286, undefined, 14, 12);
-  k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Climb above the valley of flames', 132);
+  k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Climb out of the seventh ditch', 132);
   k.rest('cp8', -300, dikeTop(8), dikeZ(8), 'Cross the ninth ditch', 132); k.rest('cp9', -300, dikeTop(9), dikeZ(9), 'The last ditch', 132); k.rest('cp10', -300, dikeTop(10), -438, 'Find the way down to the well', 120, 8);
   k.hint('h-ten', -324, dikeTop(9), -395, 'Here the honest-looking stone is the false coin. Trust nothing for its looks.', 14, 10);
 }

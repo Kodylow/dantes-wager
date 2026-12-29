@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
 import { dikeTop, dikeZ, DITCHES, lieId, LIES, STOLEN } from '../../src/levels/malebolge/layout.ts';
 import { ALESSIO, FONT_BROKEN, FONTS, REEKS, VENEDICO } from '../../src/levels/malebolge/east.ts';
-import { CLEFT, CLOSED, LOGICIAN } from '../../src/levels/malebolge/west.ts';
+import { ASHES, CLEFT, CLOSED, LOGICIAN } from '../../src/levels/malebolge/west.ts';
 import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
@@ -83,6 +83,14 @@ describe('malebolge', () => {
     for (const o of [[], [0, 1], [0, 2], [1, 2]]) expect(run(o, 150).ok, `only ${o.join()}`).toBe(false);
   }, 60_000);
   it('quotes the poem at the fonts', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['19']; for (const [n, i] of [[1, 53], [2, 69], [3, 80]]) expect(words(l[i - 1])).toContain(words(FONTS[n])); expect(words(l.slice(18, 20).join(' '))).toContain(words(FONT_BROKEN)); });
+  it('brings the thief back from his ashes three times, in the words of the poem', () => {
+    const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['24']; expect(words(l.slice(102, 105).join(' '))).toContain(words(ASHES));
+    for (const [a, b] of [['ash1', 'fucci2'], ['ash2', 'fucci3']]) expect(malebolge.triggers.find(t => t.id === a)!.actions).toContainEqual({ do: 'spawn', group: b });
+  });
+  it('shows no road over the eighth ditch until the honest flame is asked, and sense tells which it is', () => {
+    const near = malebolge.triggers.filter(t => t.interact === 'Ask the flame the way'); expect(near.map(t => [t.id, !!t.lie]).sort()).toEqual([['counsel', true], ['liars', true], ['told', false]]);
+    expect(malebolge.movers.find(m => m.id === 'told-up')).toMatchObject({ off: true, solid: 'told-step' });
+  });
   it('quotes the divided when they rise again', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(); expect(words((poem as unknown as Record<string, string[]>)['28'][40])).toContain(words(CLOSED)); });
   it('quotes the poem on the arch, and the cherub', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), p = poem as unknown as Record<string, string[]>; expect(words(p['18'][107])).toContain(words(REEKS)); expect(words(p['18'][124])).toContain(words(ALESSIO)); expect(words(p['27'].slice(121, 123).join(' '))).toContain(words(LOGICIAN)); });
   it('kills whoever stands and waits in the breath of the second ditch, and spares whoever climbs', () => {
