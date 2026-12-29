@@ -1,8 +1,9 @@
 import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardNodeMaterial, Uint16BufferAttribute, Vector3, type Bone, type SkinnedMesh } from 'three/webgpu';
-import { attribute, cameraViewMatrix, color, float, floor, fract, fwidth, mix, mx_noise_float, mx_noise_vec3, normalView, positionGeometry, positionView, sin, smoothstep, step, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, color, float, floor, fract, fwidth, mix, normalView, positionGeometry, positionView, sin, smoothstep, step, vec2, vec3, vec4 } from 'three/tsl';
 import { G } from '../../../sim/guardians/geryon.ts';
 import { rng } from '../../../sim/math.ts';
 import { noise3, sculpt, type Blob, type BoneDef } from '../sculpt.ts';
+import { mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 /** Spine bones, evenly spaced from the end of the neck to the tail's root of the sting. */
 export const STEP = 0.9, SPINE = Math.round((G.neck + G.trunk + G.tail) / STEP) + 1, zAt = (i: number) => -G.neck + i * STEP;

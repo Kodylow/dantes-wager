@@ -1,8 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SphereGeometry, Vector3 } from 'three/webgpu';
-import { mix, mx_noise_float, normalView, mx_noise_vec3, positionGeometry, float, color } from 'three/tsl';
+import { mix, normalView, positionGeometry, float, color } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../../sim/math.ts';
 import { noise3, sculpt, type Blob, type BoneDef, type Sculpt } from '../sculpt.ts';
+import { mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 type P3 = [number, number, number];
 /** Rest pose: upright, 3.4 m at the shoulder, facing -Z. `L` is his left, at -X. */

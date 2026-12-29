@@ -17,6 +17,7 @@ import { QUICK_CUTS } from './quickcuts.ts';
 import { AWE_CUTS } from './deaths.ts';
 import { GRAPPLE_CUTS } from './grapple.ts';
 import { GUARD, HERO_CUTS, READY } from './herocuts.ts';
+import { PRAY_CUTS } from './prayers.ts';
 import type { Motion } from './motion.ts';
 import { RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
@@ -101,7 +102,7 @@ export class Actor {
     // Pulled up out of a sprint, he slides to it.
     if (hero) { if (sp > 6.2 && z < 0) this.dash = 0.2; else this.dash = Math.max(0, this.dash - dt); if (this.dash > 0 && sp < 2.4) { this.brake = 0.5; this.dash = 0; } this.brake = sp > 2.6 ? 0 : Math.max(0, this.brake - dt); if (this.brake > 0) return clip('hero/stop', 0.5 - this.brake, 0.5); }
     const slow = who === 'umbra' ? [0.75, 1.1] : [0.3, 0.45]; this.going = sp > slow[this.going ? 0 : 1]; const weak = hero && (this.sink > 0.1 || this.cold > 0.05), fast = Math.min(1, sp / 7);
-    Object.assign(g, { who, x, z, arms: who === 'umbra' || weak ? 1 : 0, roll: clamp(-this.lx * 0.22 + this.tr * fast * 0.075, -0.32, 0.32), pitch: clamp(this.lz * 0.26, -0.26, 0.26), gaze: this.gaze * 0.9, drop: who === 'umbra' ? 0.05 : 0, stand: null });
+    Object.assign(g, { who, x, z, arms: who === 'umbra' ? 1 - ease((sp - 2.6) / 1.2) * ease((0.9 - Math.abs(a)) / 0.4) : weak ? 1 : 0, roll: clamp(-this.lx * 0.22 + this.tr * fast * 0.075, -0.32, 0.32), pitch: clamp(this.lz * 0.26, -0.26, 0.26), gaze: this.gaze * 0.9, drop: who === 'umbra' ? 0.05 : 0, stand: null });
     if (this.going) { this.gait = g; return null; } if (weak || still || hero && this.fight <= 0 || who === 'umbra' && st === 'foe' && !this.asleep) return null; g.stand = `${who}/idle`; g.roll = g.pitch = 0; g.arms = 0; if (S.has(g.stand)) this.gait = g; return null;
   }
   private gait: Gait | null = null; private steps: Gait = { who: 'hero', x: 0, z: 0, arms: 0, roll: 0, pitch: 0, gaze: 0, drop: 0, stand: null }; private going = false; private asleep = false; private brake = 0; private dash = 0; private cold = 0;
@@ -219,7 +220,7 @@ export class Actor {
   // --- Dante --------------------------------------------------------------------
   player(p: Player, dt: number) {
     const L = this.last, o = this.o, w = this.w, was = L.st, st = p.state, fresh = this.fresh, H = HERO, at = this.root.position;
-    H.on = true; H.x = at.x; H.y = at.y; H.z = at.z; H.thrust = p.move?.kind === 'takedown' ? Math.max(0, p.move.dur * 0.82 - p.t) : 0; const foe = H.next; H.next = H.foe; H.foe = foe; H.next.d = Infinity; if (DUEL.grip.news > 0) DUEL.grip.news--; this.follow(p.climb?.s ?? p.on); this.sink += ((p.sink || 0) * 1.4 - this.sink) * clamp(dt * 8); this.aboard = st === 'move' && !!SADDLE.now && (p.move?.dur ?? 0) > 1e8; this.begin(dt, st); DUEL.bout = p.fin ? { id: p.fin.id, foe: p.fin.foe, t: p.t } : null; const now = this.fresh, had = this.cue; let cue = this.hero.read(p, dt, DUEL.clash); if (cue && st === 'ground' && cue.id !== 'hero/hurl' && Math.hypot(p.vel.x, p.vel.z) > 1.5) cue = null; this.cue = cue; this.clock(dt, p.still > 0); this.cold = p.cold || 0; this.idle = cue ? null : this.roam('hero', st, dt, p.t, !!p.lock); if (cue) this.gait = null; this.hand(); this.deep = this.shiver = false; const enter = now || was !== st || p.t < L.t - 1e-4 || (p.move?.kind ?? '') !== L.kind;
+    H.on = true; H.x = at.x; H.y = at.y; H.z = at.z; H.thrust = p.move?.kind === 'takedown' ? Math.max(0, p.move.dur * 0.82 - p.t) : 0; const foe = H.next; H.next = H.foe; H.foe = foe; H.next.d = Infinity; if (DUEL.grip.news > 0) DUEL.grip.news--; this.follow(p.climb?.s ?? p.on); this.sink += ((p.sink || 0) * 1.4 - this.sink) * clamp(dt * 8); this.aboard = st === 'move' && !!SADDLE.now && (p.move?.dur ?? 0) > 1e8; this.begin(dt, st); DUEL.bout = p.fin ? { id: p.fin.id, foe: p.fin.foe, t: p.t, also: p.fin.also } : null; const now = this.fresh, had = this.cue; let cue = this.hero.read(p, dt, DUEL.clash); if (cue && st === 'ground' && cue.id !== 'hero/hurl' && Math.hypot(p.vel.x, p.vel.z) > 1.5) cue = null; this.cue = cue; this.clock(dt, p.still > 0); this.cold = p.cold || 0; this.idle = cue ? null : this.roam('hero', st, dt, p.t, !!p.lock); if (cue) this.gait = null; this.hand(); this.deep = this.shiver = false; const enter = now || was !== st || p.t < L.t - 1e-4 || (p.move?.kind ?? '') !== L.kind;
     this.fight = Math.max(0, this.fight - dt * (p.state === 'ground' && Math.hypot(p.vel.x, p.vel.z) > 6 ? 3 : 1)); this.over = Math.max(0, this.over - dt); if (p.hand?.element === 'foe' || st === 'attack' || st === 'parry' || st === 'guard' || st === 'finish' || cue) this.fight = 3.5; if (st === 'climb' || st === 'dive' || st === 'dead' || st === 'move' && p.move?.kind !== 'takedown') this.fight = 0;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), lvx = p.vel.x * c - p.vel.z * s, lvz = p.vel.x * s + p.vel.z * c, hsp = Math.hypot(lvx, lvz), moving = st === 'move' || st === 'dive' || st === 'climb'; this.vel(moving ? 0 : p.vel.x, moving ? 0 : p.vel.z, dt);
     if (enter) {
@@ -235,7 +236,7 @@ export class Actor {
     this.drawn += ((this.fight > 0 || p.move?.kind === 'takedown' ? 1 : 0) - this.drawn) * clamp(dt * (this.fight > 0 || p.move ? 30 : 9)); if (fresh) this.drawn = this.fight > 0 ? 1 : 0;
     const seat = this.aboard && SADDLE.now ? this.mount(SADDLE.now, dt) : null; if (seat) { this.fight = 3.5; this.drawn = 1; }
     let floor = w.y, grounded = true; const u = p.move ? clamp(p.t / p.move.dur) : 0;
-    const m = cue && (HERO_CUTS[cue.id] ?? FINISH_CUTS[cue.id] ?? QUICK_CUTS[cue.id] ?? GRAPPLE_CUTS[cue.id]);
+    const m = cue && (HERO_CUTS[cue.id] ?? FINISH_CUTS[cue.id] ?? QUICK_CUTS[cue.id] ?? GRAPPLE_CUTS[cue.id] ?? PRAY_CUTS[cue.id]);
     if (seat) { this.saddle(o, seat, SADDLE.now!, dt); grounded = !!seat.foot; floor = seat.foot ? w.y : -1e6; }
     else if (cue && m) {
       const wait = cue.id === 'hero/guard'; if (cue.id === 'hero/hang') floor = -1e6; grounded = this.play(m, cue, dt, READY, wait); if (wait) this.breathe(o, 0.8); if (st === 'hurt' && cue.dur > 1 && cue.t > 0.8) this.furl = 0.2;

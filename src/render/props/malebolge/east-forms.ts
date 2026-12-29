@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
-import { attribute, bumpMap, color, float, mx_noise_float, normalView, positionGeometry, positionViewDirection, vec3 } from 'three/tsl';
+import { attribute, bumpMap, color, float, normalView, positionGeometry, positionViewDirection, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mx_noise_float } from '../../noise.ts';
 
 /** Modelling helpers for figures: lofted limbs, vertex colour, and a `glow` attribute for eyes and embers. */
 export type P3 = [number, number, number];

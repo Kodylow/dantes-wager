@@ -1,6 +1,7 @@
 import { overlay } from '../../skins/scans.ts';
 import { BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, attribute, cameraPosition, color, cross, dFdx, dFdy, dot, exp, float, fract, max, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, color, cross, dFdx, dFdy, dot, exp, float, fract, max, mix, normalize, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 
 /** Look of the region the player is in; world.ts eases these. */
 export const U = { dawn: uniform(0.2), dusk: uniform(0) };

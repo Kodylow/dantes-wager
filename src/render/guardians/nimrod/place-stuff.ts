@@ -3,10 +3,11 @@ import * as TSL from 'three/tsl';
 import { rng } from '../../../sim/math.ts';
 import { loadScans, readScan } from '../../skins/scans.ts';
 import { relief } from './place-relief.ts';
+import { mx_noise_float } from '../../noise.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Q = any; export const T = TSL as unknown as Record<keyof typeof TSL, Q>;
-const { abs, attribute, cross, dot, float, floor, Fn, fract, fwidth, length, max, min, mix, mx_noise_float, normalize, pow, select, sin, smoothstep, texture, transformNormalToView, uniform, varyingProperty, vec2, vec3, vec4 } = T;
+const { abs, attribute, cross, dot, float, floor, Fn, fract, fwidth, length, max, min, mix, normalize, pow, select, sin, smoothstep, texture, transformNormalToView, uniform, varyingProperty, vec2, vec3, vec4 } = T;
 
 /** What a face is made of. */
 export const BRICK = 0, STONE = 1, CORE = 2, FIRE = 3, RELIEF = 4, WOOD = 5, BRONZE = 6, NICHE = 7, FLAG = 8, /** Brick under blue glaze, with the beasts of the Ishtar gate walking on it in rows. */ GLAZE = 9, ICE = 10, /** Brick dried in the sun and never fired. */ MUD = 11;

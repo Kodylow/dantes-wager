@@ -238,14 +238,15 @@ export class Wreck {
 
   /** His own arms and legs pass through his own trunk; everyone else's do not. */
   private hooks = { filterContactPair: (a: number, b: number): number | null => this.owner.get(a) === this.owner.get(b) ? null : 1, filterIntersectionPair: () => false };
+  /** Milliseconds a frame after which the dead fall a little slower rather than the game. Catching up with a late frame made the next one later. */ patience = Infinity;
   update(dt: number): void {
     this.knocks.length = 0; this.left += Math.min(dt, 0.1); let n = 0;
-    while (this.left >= H) { this.left -= H; if (++n > 3) { this.left = 0; break; } this.tick(); }
+    const began = performance.now(); while (this.left >= H) { this.left -= H; if (++n > 3 || n > 1 && performance.now() - began > this.patience) { this.left = 0; break; } this.tick(); }
   }
   /** Bodies and pieces that are being worked out now. */
   get awake(): number { let n = 0; this.every(h => { if (!h.held) n++; }); return n; }
   private tick(): void {
-    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60); if (t <= 100 && t % 4 === 0) this.muscle(h, h.age); } this.world.numSolverIterations = live > 24 ? 2 : live > 10 ? 4 : 6;
+    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60); if (t <= 100 && t % 4 === 0) this.muscle(h, h.age); } this.world.numSolverIterations = live > 24 ? 2 : live > 10 ? 4 : live > 4 ? 6 : 10;
     if (!live && !this.bits.some(b => b && !b.held)) { this.world.step(); return; }
     this.world.step(this.events, this.hooks as never);
     this.events.drainCollisionEvents((a, b, on) => { if (on) this.meet(a, b); });

@@ -35,6 +35,10 @@ describe('men who come back', () => {
   it('are the same each time', () => { const run = () => { const { s } = wade(3, 32); return JSON.stringify(s.rivals.list) + s.hash(); }; expect(run()).toBe(run()); });
 });
 
+describe('in the story', () => {
+  it('come now and then: never two in a minute, and never on top of a player who is struggling', () => { for (const id of ['avarice', 'violence'] as const) for (const [who, seed] of [[EXPERT, 1], [NOVICE, 2]] as const) { const s = new Sim(LEVELS[id]!, seed, {}, [man('head')]), b = new Bot(s, who, seed); let gone = -99, came = 0; while (s.time < 300 && !s.done) { if (s.cutscene) { s.endCutscene(); continue; } const was = !!s.rivals.here; for (const e of s.step(b.think())) if (e.t === 'rival' && e.phase === 'enter') { came++; expect(s.time - gone).toBeGreaterThan(55); expect(s.ease).toBe(1); } if (was && !s.rivals.here) gone = s.time; } expect(came).toBeGreaterThan(0); } });
+});
+
 describe('the rule: one man’s record is changed only by what he and Dante did', () => {
   it('leaves every other record as it was, whatever happens to one', () => {
     const watch = (seed: number) => { const s = new Sim(LEVELS.slaughter, seed), b = new Bot(s, seed % 2 ? NOVICE : EXPERT, seed); let changes = 0; while (s.time < 100 && !s.done) { while (s.cutscene) s.endCutscene(); const was = new Map(s.rivals.list.map(r => [r.id, JSON.stringify(r)])), then = s.rivals.here?.rival?.r.id, ev = s.step(b.think()).filter(e => e.t === 'rival').map(e => e.rival); for (const r of s.rivals.list) if (was.has(r.id) && was.get(r.id) !== JSON.stringify(r)) { changes++; const now = s.rivals.here?.rival?.r.id; expect(ev.includes(r.id) || now === r.id || then === r.id).toBe(true); } } return changes; };

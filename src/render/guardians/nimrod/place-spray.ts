@@ -1,7 +1,8 @@
 import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Sphere, Vector3 } from 'three/webgpu';
 import { rng } from '../../../sim/math.ts';
 import { burnt, CORE, Mason, now, put, T, turn } from './place-stuff.ts';
-const { attribute, color, cos, float, Fn, max, mix, modelViewMatrix, mx_noise_float, normalize, positionGeometry, sin, smoothstep, uv, varyingProperty, vec2, vec3, vec4 } = T;
+import { mx_noise_float } from '../../noise.ts';
+const { attribute, color, cos, float, Fn, max, mix, modelViewMatrix, normalize, positionGeometry, sin, smoothstep, uv, varyingProperty, vec2, vec3, vec4 } = T;
 export interface Burst { n: number; /** Metres a second, upward and outward. */ up: number; out: number; size: number; hot?: number; /** Radius they start in. */ r?: number; /** A way they are all thrown. */ x?: number; y?: number; z?: number }
 const BITS = 900, DUST = 130;
 /** Broken brick and dust. A burst writes a few numbers once; after that the graphics card flies every piece from its hour of birth. */

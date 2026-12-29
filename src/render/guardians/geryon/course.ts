@@ -1,8 +1,9 @@
 import { AdditiveBlending, BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PointLight, Quaternion, Vector3 } from 'three/webgpu';
-import { attribute, color, float, instancedDynamicBufferAttribute, mix, mx_noise_float, mx_noise_vec3, normalView, positionGeometry, positionView, positionWorld, smoothstep, time, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, color, float, instancedDynamicBufferAttribute, mix, normalView, positionGeometry, positionView, positionWorld, smoothstep, time, uv, vec2, vec3 } from 'three/tsl';
 import { G, WAY, type Geryon, type Limb, type Obstacle, type Way } from '../../../sim/guardians/geryon.ts';
 import { clamp, fwd, rng } from '../../../sim/math.ts';
 import { noise3 } from '../sculpt.ts';
+import { mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 const M = new Matrix4(), Q = new Quaternion(), P = new Vector3(), S = new Vector3();
 /** Everything he brings to the shaft: stone, water, fire, the dust that tells you how fast you fall, and the shadow of his tail. */

@@ -1,9 +1,10 @@
 import { DoubleSide, MeshStandardNodeMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three/webgpu';
-import { attribute, cameraPosition, color, float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionWorld, screenCoordinate, interleavedGradientNoise, positionViewDirection, smoothstep, step, uniform, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, color, float, normalView, normalWorld, positionGeometry, positionWorld, screenCoordinate, interleavedGradientNoise, positionViewDirection, smoothstep, step, uniform, vec3 } from 'three/tsl';
 import type { Devil, DevilAct } from '../../../sim/guardians/malebranche.ts';
 import { angDiff, clamp, lerp, rng } from '../../../sim/math.ts';
 import { devil, LR, sides, tip, type Make } from './clay.ts';
 import { Puppet } from './puppet.ts';
+import { mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 /** Per-object numbers for the one shared hide: `heat` when sense shows malice, `edge` when a blow is coming. */
 const per = (k: string) => (uniform(0) as unknown as { onObjectUpdate(f: (a: { object: { userData: Record<string, number> } }) => number): ReturnType<typeof float> }).onObjectUpdate(({ object }) => object.userData[k] ?? 0);

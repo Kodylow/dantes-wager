@@ -1,8 +1,9 @@
 /** The hide of a man who has come back: the sculptor's own, with what he died of in it and a line of fire where each older wound has closed. */
 import { Color, DoubleSide, MeshStandardNodeMaterial, Vector3, Vector4, type MeshStandardMaterial, type Node, type Object3D } from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3 } from 'three/tsl';
+import { attribute, float, mix, normalView, positionLocal, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3 } from 'three/tsl';
 import type { Brand } from '../../sim/rivals/record.ts';
 import type { SkinLook } from '../body/skin.ts';
+import { mx_noise_float } from '../noise.ts';
 
 /** Hung on every mesh of his as `userData.hide`. */
 export interface Hide { /** Which scars burn: head, left arm, right arm, leg. */ scars: Vector4; half: number; /** Metres this mesh is drawn away from where its bones put it. */ off: Vector3; eyes: number; fire: number; ice: number; wet: number; stone: number; air: number }

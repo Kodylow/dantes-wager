@@ -1,12 +1,13 @@
 import poem from '../../../../content/poem/longfellow.json' with { type: 'json' };
 import { AdditiveBlending, BackSide, CanvasTexture, PointLight, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector2, type Object3D } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { atan, color, cos, float, fract, mix, mx_noise_float, positionWorld, sin, smoothstep, step, texture, uniform, uv, vec3 } from 'three/tsl';
+import { atan, color, cos, float, fract, mix, positionWorld, sin, smoothstep, step, texture, uniform, uv, vec3 } from 'three/tsl';
 import { AXIS, SUMMIT } from '../../../levels/lust/plan.ts';
 import { masonry, rock } from './matter.ts';
 import { carve, small } from './stone.ts';
 import { fbm, tint } from './sculpt.ts';
 import { flow } from './shades.ts';
+import { mx_noise_float } from '../../noise.ts';
 type R = () => number;
 const crag = (c: [number, number, number], h: [number, number, number], rough: number, yaw = 0) => carve(small('w', c, h, yaw), { cell: 3, rough, taper: -0.08, down: 0, tint: 0xa9a1b6, bevel: 0.6 });
 /** The hall of Minos: two walls that leave the frame, engaged columns, a floor worn by the queue, and the face it shows the storm. */

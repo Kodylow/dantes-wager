@@ -14,6 +14,8 @@ const { attribute, cameraPosition, clamp, color, dot, float, lights, luminance, 
 
 /** Only what is on this layer throws a shadow from the two great fires. Each fire draws it six times over, so it is for the court itself, Dante and whoever stands near him: never for the many, the dead or the wreckage. */
 export const BY_FIRE = 3;
+/** What only throws a shadow. The sun's shadow sees this layer and the eye does not: drawn unseen across the whole screen, it cost a third of a frame. */
+export const UNSEEN = 4;
 const DIR = 'assets/places/arena/', COLD = 1, FIRE = 0.5;
 /** Fires in metres: x, y of the bowl's mouth, z, size, strength. Must agree with FIRES in tools/places/arena.py. */
 const FIRES = [[-4.9, 1.2, -9.9, 1.15, 1], [4.9, 1.2, -9.9, 1.15, 1], [-12.6, 0, 9.5, 0.95, 0.5], [11.6, 0, 12.2, 0.95, 0.5]] as const;
@@ -55,12 +57,12 @@ export class Place {
   }
   private async load(sun: DirectionalLight, spare: Light[]) {
     const F = await fetchPlace(); if (!F.scene) throw new Error('no geometry'); if (this.dead) return;
-    const near: Light[] = [sun, ...this.lamps, ...spare], beyond: Light[] = [sun], /* No fire of the court reaches past its walls. */ mats = new Map<string, MeshStandardNodeMaterial>(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; this.bin.push(ghost);
+    const near: Light[] = [sun, ...this.lamps, ...spare], beyond: Light[] = [sun], /* No fire of the court reaches past its walls. */ mats = new Map<string, MeshStandardNodeMaterial>(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; sun.shadow.camera.layers.enable(UNSEEN); this.bin.push(ghost);
     F.scene.updateMatrixWorld(true);
     F.scene.traverse(o => {
       const m = o as Mesh; if (!m.isMesh) return; const name = m.userData.skin ??= (m.material as Material).name, far = m.name.startsWith('far') || m.parent?.name === 'far', L = LOOKS[name] ?? LOOKS.stone;
       this.bin.push(m.geometry); m.castShadow = false; m.receiveShadow = !far;
-      if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.receiveShadow = false; m.material = ghost; m.layers.enable(BY_FIRE); return; }
+      if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.receiveShadow = false; m.material = ghost; m.layers.set(UNSEEN); m.layers.enable(BY_FIRE); return; }
       const lit = L.atlas && !far && m.geometry.getAttribute('uv1') ? L.atlas : undefined, id = `${far ? 'far:' : ''}${name}:${lit ?? 'v'}`;
       let mat = mats.get(id); if (!mat) { mats.set(id, mat = new MeshStandardNodeMaterial()); mat.name = `arena:${id}`; this.bin.push(mat); this.dress(mat, L, lit, far ? beyond : near, F.tex); } m.material = mat;
       // Every piece has its middle at the court's, so three.js cannot tell near from far and would shade much that is then covered. Figures first, then what stands in front of what.
