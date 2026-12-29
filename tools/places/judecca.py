@@ -160,7 +160,7 @@ def head():
         keep(name, vv, nn, ff, np.stack([sky, sun, .5 + cavity(g, out, vv) * .9, w], 1))
 
 def limbs():
-    """Pieces of him that move, for the fight (docs/LUCIFER.md). Each lies in the level's axes as it rests there, but the free arm, which is built up along +Y from its elbow. Joints are in LIMBS, src/render/props/dis/limbs.ts."""
+    """Pieces of him that move, for the fight (docs/LUCIFER.md). Each lies in the level's axes as it rests there, but the free arm, which is built up along +Y from its elbow. The fight has its own now; hand() is made from the free arm."""
     def done(name, g, d, tris, drop=None):
         v, f = g.skin(d.astype('f4'), 1500)
         if drop: m = v[f].mean(1); f = f[~drop(m)]; u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3)
@@ -366,7 +366,7 @@ def flesh(name, g, d, tris, drop=None, whole=1500):
     if len(f) > tris: v, f = thin(v, f, tris)
     n = normals(v, f); sky, _ = rays(v, n, f, 24, 13., .3); keep(name, v, n, f, np.stack([sky, np.ones(len(v)), .5 + cavity(g, d, v) * .9, np.ones(len(v))], 1))
 def hand():
-    """His free hand, that has broken out of the ice and claws at the air. Put together from the pieces limbs() carves for the fight, so run that first. The knuckles are those of src/render/props/dis/limbs.ts."""
+    """His free hand, that has broken out of the ice and claws at the air. Put together from the pieces limbs() carves for the fight, so run that first."""
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{OUT}/limbs.glb'); bpy.context.view_layer.update(); src = {}
     for o in bpy.context.scene.objects:
         if o.type == 'MESH' and o.name.startswith('free-'):
