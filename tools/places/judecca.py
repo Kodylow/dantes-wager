@@ -1,7 +1,7 @@
 """Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
 Not called dis.py, because Python has a module of that name.
 
-Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead> ..."""
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs> ..."""
 import bpy, sys, json, math, os
 import numpy as np
 from mathutils import Vector
@@ -84,12 +84,8 @@ def export(name):
 def cavity(g, F, v, r=1.6): return g.at(gaussian_filter(F, r / g.cell) - F, v)   # above 0 in hollows
 
 # ---- him
-def him():
-    g = Grid((-80, -3, -40), (104, 74, 190), 0.62); x, y, z = g.x, g.y, g.z
-    v, n, _ = scan('ae140200'); s = 59.0; v = (v - [2.56, 0, 0]) * [s, s, s * 1.02]; mid = (v[:, 2].max() + v[:, 2].min()) / 2; v = v - [0, 2.16 * s - 40.5, mid + 3]; cut = np.abs(v[:, 0]) < 78; body = field_of(g, v[cut & (v[:, 1] > -8)], n[cut & (v[:, 1] > -8)]); body = np.maximum(body, np.abs(x) - 69 - 0.12 * y)
-    core = np.sqrt((x / 36) ** 2 + ((z + 6) / 13) ** 2); d = smin(body, np.maximum((core - 1) * 13, y - 26), 7)
-    d = smin(d, limb(x, y, z, (0, 34, -7), (0, 66, 2), 15, 13), 9)
-    for k in (-1, 1): d = smin(d, limb(x, y, z, (k * 7, 42, 11), (k * 11, 68, 5), 3.6, 3.4), 2.4); d = smin(d, limb(x, y, z, (k * 34, 40, -8), (k * 6, 60, -8), 7, 8), 7)   # cords of the neck
+def laid(g):
+    x, y, z = g.x, g.y, g.z
     # The arm that is climbed: its crest is ground, so flesh is laid along both sides of the line the collision follows and planed off above it.
     arm = L['arm']; P = [np.array(a[:3]) for a in arm]; W = [a[3] for a in arm]; e = np.full(g.shape, 60., 'f4'); crest = np.zeros(g.shape, 'f4'); best = np.full(g.shape, 1e9, 'f4')
     for (a, r0), (b, r1) in zip(zip(P, W), zip(P[1:], W[1:])):
@@ -100,11 +96,21 @@ def him():
     for a, b, r0, r1 in [((-19, 1.6, 162), (-22.5, 1.5, 178), 3.1, 2.4), ((-27.5, 2.2, 166), (-27.5, 2.1, 182), 3.1, 2.4), ((-34.8, 2, 166), (-33.2, 1.9, 181), 3.1, 2.3), ((-42.5, 1.6, 162), (-37.6, 1.5, 177), 3, 2.2)]:
         top = r0 + a[1] - 1.6; e = smin(e, np.maximum(limb(x, y, z, a, b, r0, r1), y - (3.0 if a[1] < 1.9 else 3.6 if a[1] > 2.1 else 3.4) - 0.04), 1.4)
         tip = np.array(b); e = smin(e, limb(x, y, z, tip + [0, -.2, 1], tip + [0, -2.4, 6.5], 1.7, .35), .8)
-    d = smin(d, e, 5)
+    return e, best, side
+def rolls(g, d):
+    x, y, z = g.x, g.y, g.z
     # Rolls of hide across the arm, which are steps to whoever climbs it.
     for b in L['solids']:
         if b['m'] != 'fell' or b['c'][1] < 0: continue
         c, h = b['c'], b['h']; cs, sn = math.cos(b['yaw']), math.sin(b['yaw']); p, w = x - c[0], z - c[2]; lx, lz = p * cs - w * sn, p * sn + w * cs; k = min(.45, min(h) * .5); wob = .35 * fbm(x, y, z, .35, 3); q = np.sqrt(np.maximum(np.abs(lx) - h[0] + k + wob, 0) ** 2 + np.maximum(np.abs(y - c[1]) - h[1] + k, 0) ** 2 + np.maximum(np.abs(lz) - h[2] + k + wob, 0) ** 2) - k; d = smin(d, q, .9)
+    return d
+def him():
+    g = Grid((-80, -3, -40), (104, 74, 190), 0.62); x, y, z = g.x, g.y, g.z
+    v, n, _ = scan('ae140200'); s = 59.0; v = (v - [2.56, 0, 0]) * [s, s, s * 1.02]; mid = (v[:, 2].max() + v[:, 2].min()) / 2; v = v - [0, 2.16 * s - 40.5, mid + 3]; cut = np.abs(v[:, 0]) < 78; body = field_of(g, v[cut & (v[:, 1] > -8)], n[cut & (v[:, 1] > -8)]); body = np.maximum(body, np.abs(x) - 69 - 0.12 * y)
+    core = np.sqrt((x / 36) ** 2 + ((z + 6) / 13) ** 2); d = smin(body, np.maximum((core - 1) * 13, y - 26), 7)
+    d = smin(d, limb(x, y, z, (0, 34, -7), (0, 66, 2), 15, 13), 9)
+    for k in (-1, 1): d = smin(d, limb(x, y, z, (k * 7, 42, 11), (k * 11, 68, 5), 3.6, 3.4), 2.4); d = smin(d, limb(x, y, z, (k * 34, 40, -8), (k * 6, 60, -8), 7, 8), 7)   # cords of the neck
+    e, best, side = laid(g); d = smin(d, e, 5); d = rolls(g, d)
     # The other arm goes down through the ice at the elbow, and its hand has broken out again.
     o = limb(x, y, z, (52, 30, 2), (84, 9, 30), 14.5, 11.5); o = smin(o, limb(x, y, z, (58, 32, 10), (80, 14, 34), 7, 6), 2.5); o = smin(o, limb(x, y, z, (62, 24, -6), (86, 8, 20), 9, 7), 2.5); o = smin(o, limb(x, y, z, (84, 9, 30), (80, -10, 62), 11.5, 9), 5); d = smin(d, o, 6)
     vh, nh, _ = scan('0d04d12d'); lo, hi = np.percentile(vh, [1, 99], axis=0); k = 46 / (hi[1] - lo[1]); c, q = math.cos(2.5), math.sin(2.5); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]]); vh = ((vh - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * k) @ R.T + [64, -13, 90]; nh = nh @ R.T; d = np.minimum(d, field_of(g, vh, nh, 6.0))
@@ -152,6 +158,43 @@ def head():
         for face, (U, D) in zip(FACES, bite):   # each point goes with the face it looks out of
             lx, ly, lz = local(vv[:, 0], vv[:, 1], vv[:, 2], face); a = np.abs(np.arctan2(lx, lz + 6)); ax = np.abs(lx); corner = np.maximum(ax - 6.1, 0) + np.maximum(5.5 - lz, 0) * .8; soft = .1 + corner * 1.1; j = smooth(LIP + soft * .6, LIP - soft * 1.2, ly) * smooth(-6, 5, lz) * smooth(13.5, 8, ax) * smooth(-30, -22, ly); u, d = g.at(U, vv), g.at(D, vv); j = np.where(np.minimum(u, d) < .3, d < u, j); w = np.where(a < far, j, w); far = np.minimum(far, a)
         keep(name, vv, nn, ff, np.stack([sky, sun, .5 + cavity(g, out, vv) * .9, w], 1))
+
+def limbs():
+    """Pieces of him that move, for the fight (docs/LUCIFER.md). Each lies in the level's axes as it rests there, but the free arm, which is built up along +Y from its elbow. Joints are in LIMBS, src/render/props/dis/limbs.ts."""
+    def done(name, g, d, tris, drop=None):
+        v, f = g.skin(d.astype('f4'), 1500)
+        if drop: m = v[f].mean(1); f = f[~drop(m)]; u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3)
+        v, f = thin(v, f, tris); finish(name, g, d, v, f, normals(v, f))
+    worn = lambda x, y, z: .6 * fbm(x, y, z, .16, 4) + 1.0 * np.maximum(0, fbm(x, y, z, (.09, .05, .09), 4, True) - .35)
+    # The arm he is climbed by, whole all round, parted at wrist and elbow. Each end is a ball that turns in the next piece.
+    g = Grid((-86, -14, -16), (-10, 54, 194), .6); x, y, z = g.x, g.y, g.z; e, best, side = laid(g); e = rolls(g, e); e = e + worn(x, y, z) * side; W, E = np.array([-34, 9, 146.]), np.array([-62, 17, 66.]); S = np.array([-50, 40, 8.]); fw = (W - E) / np.linalg.norm(W - E); up = (E - S) / np.linalg.norm(E - S); past = lambda p, n: (x - p[0]) * n[0] + (y - p[1]) * n[1] + (z - p[2]) * n[2]
+    wrist = lambda r: ball(x, y, z, W - [0, r + .4, 0], (r, r, r)); elbow = lambda r: ball(x, y, z, E - [0, r + .5, 0], (r, r, r))
+    done('laid-hand', g, smin(smax(e, -past(W, fw), .4), wrist(7.2), 1.5), 26000); done('laid-forearm', g, smin(smax(smax(e, past(W, fw), .4), -past(E, fw), .4), smin(wrist(7.6), elbow(11.5), 1), 1.5), 34000)
+    done('laid-upper', g, smin(smax(e, past(E, up), .4), elbow(12), 1.5), 34000)
+    # The free arm: 74 m from elbow to wrist. Long muscles, with cords running down into the wrist.
+    g = Grid((-19, -14, -19), (19, 84, 19), .42); x, y, z = g.x, g.y, g.z; d = limb(x, y, z, (0, 0, 0), (0, 74, 0), 9.6, 5.6)
+    for a, b, r0, r1 in [((5, 2, -3), (3, 44, -2), 7, 3.2), ((-6, 2, 0), (-3.5, 48, 1), 6.6, 3), ((0, 4, 6), (1, 46, 3.4), 6.4, 2.6), ((-3, 0, -6), (-1.5, 40, -3.4), 6, 2.6)]: d = smin(d, limb(x, y, z, a, b, r0, r1), 1.6)
+    for a, b in [((-2.6, 40, 4.6), (-1.6, 78, 4.4)), ((1.4, 38, 5), (1.0, 78, 4.7)), ((3.4, 42, -3.6), (2.6, 78, -3.6)), ((-1, 42, -4.8), (0, 78, -4.4)), ((-4.6, 44, -1), (-5, 76, -1))]: d = smin(d, limb(x, y, z, a, b, 1.5, 1.1), 1.0)
+    d = smin(d, ball(x, y, z, (0, 0, 0), (12.5, 12.5, 12.5)), 4); d = smin(d, ball(x, y, z, (0, 0, -9), (6, 7, 6)), 3); d = smax(d, y - 78, 3); d = smin(d, ball(x, y, z, (0, 74, 0), (6.6, 6.2, 5.6)), 2)
+    d = d + 1.1 * fbm(x, y, z, (.17, .03, .17), 3, True) + .7 * worn(x, y, z) - .3 - .35 * np.maximum(0, fbm(x + 4 * noise(x, y, z, .07), y * .35, z, .3, 2, True) - .55) * 2; done('free-forearm', g, d, 34000)
+    # His left hand, open: the palm looks along +Z, the thumb is at -X. Origin at the wrist.
+    g = Grid((-14, -8, -9), (13, 21, 9), .26); x, y, z = g.x, g.y, g.z; K = [(-4.9, 14.2, -.3, 2.05), (-1.6, 15.2, -.6, 2.15), (1.8, 14.6, -.4, 2.0), (4.9, 13.0, .2, 1.75)]; d = ball(x, y, z, (0, 0, 0), (6.4, 6, 5.3))
+    for i, (kx, ky, kz, r) in enumerate(K):
+        d = smin(d, limb(x, y, z, (kx * .55, 1, 0), (kx, ky, kz), 3.1, r * 1.05), 1.5); d = smin(d, limb(x, y, z, (kx * .5, 2, -3.4), (kx, ky - .6, kz - r * .85), .75, .6), .7); d = smin(d, ball(x, y, z, (kx, ky, kz - r * .55), (r * .85, r * .9, r * .8)), .7)
+    d = smin(d, limb(x, y, z, (-3, 2, 1.6), (-7.2, 6.8, 1.6), 3.6, 2.5), 1.6); d = smin(d, limb(x, y, z, (4.6, 2, 2), (5.2, 10, 1.8), 2.6, 1.7), 1.4); d = smax(d, -ball(x, y, z, (.4, 7.5, 5.4), (4.2, 5, 3.1)), 1.8)
+    crease = .4 * np.exp(-((z * 0 + y - 10.8 + .06 * x * x - .1 * x) / .3) ** 2) + .4 * np.exp(-((y - 8.6 - .35 * x) / .3) ** 2) + .4 * np.exp(-((np.hypot(x + 7, y - 3.5) - 6.4) / .3) ** 2); d = d + crease * (z > 0) * (np.hypot(x, y - 8) < 8); d = d + .35 * worn(x * 1.6, y * 1.6, z * 1.6) + .12 * fbm(x, y, z, 1.1, 3); done('free-palm', g, d, 26000)
+    def finger(name, r, l0, l1, seed):   # two joints, the second bent a little in itself; a claw at the end
+        q = np.random.default_rng(seed).random(4); g = Grid((-4, -3.4, -4.4), (4, max(l0, l1) + 6, 4.6), .2); x, y, z = g.x, g.y, g.z; skin = lambda d: d + .22 * worn(x * 2 + seed * 9, y * 2, z * 2) + .1 * fbm(x + seed, y, z, 1.4, 3)
+        a = smin(limb(x, y, z, (0, 0, 0), (0, l0, 0), r, r * .86), ball(x, y, z, (0, l0, -.15), (r * 1.02, r * 1.05, r * 1.02)), .6); a = smin(a, ball(x, y, z, (0, l0 * .45, r * .45), (r * .85, l0 * .34, r * .75)), .7); a = a + .16 * np.exp(-((np.mod(y - l0 + 1.2, 1.2) - .6) / .16) ** 2) * (np.abs(y - l0) < 1.6) * (z < 0); done(name + 'a', g, skin(a), 7000)
+        m = l1 * .5; b = smin(limb(x, y, z, (0, 0, 0), (0, m, .1), r * .86, r * .78), limb(x, y, z, (0, m, .1), (0, l1, .9), r * .78, r * .6), .3); b = smin(b, ball(x, y, z, (0, m, -.1), (r * .9, r * .8, r * .88)), .5); b = smin(b, ball(x, y, z, (0, l1 * .8, r * .5), (r * .6, l1 * .16, r * .5)), .6)
+        b = smin(b, limb(x, y, z, (0, l1 - .6, -.1), (.25 * (q[0] - .5), l1 + 1.7 + q[1], .3), r * .52, r * .36), .3); b = smin(b, limb(x, y, z, (.25 * (q[0] - .5), l1 + 1.7 + q[1], .3), (.4 * (q[0] - .5), l1 + 3.4 + 1.2 * q[1], 1.5), r * .36, .1), .2); done(name + 'b', g, skin(b), 8000)
+    for i, (r, l0, l1) in enumerate([(2.2, 7.4, 7.2), (2.0, 8.4, 9.4), (2.1, 9.4, 10.4), (1.95, 8.8, 9.6), (1.65, 6.8, 7.4)]): finger(f'free-{i}', r, l0, l1, i + 1)
+    # Breast, belly and flank, from the collar to the haunch, for when he is lifted out of the ice.
+    g = Grid((-74, -98, -44), (74, 74, 44), .74); x, y, z = g.x, g.y, g.z; v, n, _ = scan('ae140200'); s = 59.; v = (v - [2.56, 0, 0]) * [s, s, s * 1.02]; mid = (v[:, 2].max() + v[:, 2].min()) / 2; v = v - [0, 2.16 * s - 40.5, mid + 3]; ok = np.abs(v[:, 0]) < np.where(v[:, 1] > 6, 78, 56); body = field_of(g, v[ok], n[ok]); T = np.array(L['trunk']); A, B = np.interp(y, T[:, 0], T[:, 1]), np.interp(y, T[:, 0], T[:, 2])
+    body = np.maximum(body, np.abs(x) - (A + 1.5 + (62 + .12 * y - A - 1.5) * smooth(-14, 26, y))); se = ((np.abs(x) / A) ** 3.6 + (np.abs(z) / B) ** 3.6) ** (1 / 3.6); core = (se - 1) * np.minimum(A, B); side = smooth(.62, .92, np.abs(x) / A); d = smin(body, core + 1.2 + 6 * (1 - side) + 3 * smooth(30, 50, y), 5); lim = core - 1.5 * (1 + fbm(x, y, z, (.06, .03, .06), 3)) - 16 * (1 - side) - 40 * smooth(-10, 12, y); d = smax(d, lim, 3)   # the way down lies along the level's own trunk
+    d = smin(d, limb(x, y, z, (0, 34, -7), (0, 66, 2), 15, 13), 9)
+    for k in (-1, 1): d = smin(d, limb(x, y, z, (k * 7, 42, 11), (k * 11, 68, 5), 3.6, 3.4), 2.4); d = smin(d, limb(x, y, z, (k * 34, 40, -8), (k * 6, 60, -8), 7, 8), 7); d = smin(d, ball(x, y, z, (k * 50, 28, 0), (15, 14, 15)), 6)
+    d = d + worn(x, y, z) + .8 * fbm(x, y, z, (.12, .025, .12), 3, True) * smooth(10, -10, y); d = np.maximum(d, np.maximum(y - 71, -95.5 - y)); done('torso', g, d, 120000)
 
 # ---- the ice
 def boxes(): return [s for s in L['solids'] if s['m'] == 'ice' and s['c'][1] + s['h'][1] > 0.9 and not (246 < s['c'][2] < 263.4 and s['c'][1] - s['h'][1] < -3 and abs(s['c'][0]) < 39) and not (s['h'][0] > 40 and s['c'][1] + s['h'][1] < .1)]

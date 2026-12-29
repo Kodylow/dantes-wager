@@ -1,10 +1,10 @@
 /** The Emperor (34.28-57): trunk, arms, three faces joined at the crest, six wings of a bat, and the legs that hang the other way. */
-import { BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3, type Material } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3, type Material } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import DIS from '../../../levels/dis.ts';
 import { CENTRE, section, trunk } from '../../../levels/dis/shape.ts';
 import { ball, fbm, join, limb, noise, ridge, sheet, skinOf, smin, type Field } from './geo.ts';
-import { FACES, hideStuff, webStuff } from './carved.ts';
+import { FACES, hideStuff, webStuff, type Wrist } from './carved.ts';
 import { matter } from './matter.ts';
 
 export const mesh = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = shadow; return o; };
@@ -57,14 +57,23 @@ function wing() {
   const bones = [bone(O, E, 4.6, 3, 1), bone(E, W, 3, 2.1, 1), ...tips.slice(0, 4).map((t, i) => bone(W, t, 1.5 - i * 0.12, 0.3, 5)), bone(W, new Vector3(57, 50, -4), 1.6, 0.2)];
   const web: BufferGeometry[] = [];
   for (let i = 0; i < 4; i++) { const a = tips[i], b = tips[i + 1]; web.push(sheet(26, 34, (u, v) => { const from = i === 3 ? (u < 0.5 ? W.clone().lerp(E, u * 2) : E.clone().lerp(O, u * 2 - 1)) : W, tip = a.clone().lerp(b, u), cup = Math.sin(u * Math.PI), p = from.clone().lerp(tip, v * (1 - 0.2 * cup)); p.y += Math.sin(v * Math.PI) * 5 * (1 - u * (i === 3 ? 1 : 0)) * (1 - cup * 0.5); p.z -= cup * Math.sin(v * Math.PI * 0.9) * 7; p.z += noise(p.x * 0.1, p.y * 0.1, i) * 1.4 + Math.sin(u * 40 + noise(p.x * 0.05, p.y * 0.05, i) * 5) * 0.35 * cup * v; const torn = Math.max(0, noise(p.x * 0.16, p.y * 0.16, i + 9) - 0.25) * v ** 6 * 16; p.lerp(from, torn / 60); return [p.x, p.y, p.z]; })); }
-  return { bones: join(bones), web: fused(web) };
+  // How far each point goes with the wrist: the fingers and the skin between them wholly, the last sail less and less towards the body.
+  const B = join(bones), n = B.attributes.position.count, inner = 2 * n / bones.length, w = new Float32Array(n).fill(1, inner); B.setAttribute('bend', new BufferAttribute(w, 1));
+  web.forEach((g, i) => { const p = g.attributes.position.count, q = new Float32Array(p).fill(1); if (i === 3) for (let j = 0; j < p; j++) { const u = 1 - (j % 27) / 26, v = Math.floor(j / 27) / 34, far = Math.min(1, v * 3); q[j] = u ** 1.5 * (far + (1 - far) * u ** 8); } g.setAttribute('bend', new BufferAttribute(q, 1)); });
+  return { bones: B, web: fused(web) };
 }
 const ease = (u: number) => u * u * (3 - 2 * u);
+export interface Wing { /** Right or left of him: 1 is +X. */ side: 1 | -1; /** 0 the highest pair. */ row: number; /** The joint at his shoulder. Zero lies straight out along +X. */ arm: Group; wrist: Wrist; tilt: number; back: number }
+/** His six wings, folded by nobody: whoever has them turns `arm` and sets `wrist`. */
+export function wingSet(): { root: Group; all: Wing[] } {
+  const root = new Group(), all: Wing[] = [], { bones, web } = wing(), skin = hideStuff({ dry: true, wing: true }), web2 = webStuff(), roots = [[20, 52, -13, 0.32, 0.55], [32, 40, -15, 0.02, 0.4], [34, 22, -14, -0.34, 0.5]];
+  roots.forEach(([x, y, z, tilt, back], row) => { for (const side of [1, -1] as const) { const w = new Group(); w.scale.set(side, 1, 1); w.position.set(side * x, y, z); const arm = new Group(), wrist = { lag: 0, fold: 0 }; for (const o of [mesh(bones, skin), mesh(web, web2)]) { o.userData.wrist = wrist; o.frustumCulled = false; arm.add(o); } w.add(arm); root.add(w); all.push({ side, row, arm, wrist, tilt, back }); } });
+  return { root, all };
+}
 function wings(ticks: Tick[]) {
-  const g = new Group(), { bones, web } = wing(), skin = hideStuff(null, true), web2 = webStuff();
-  const roots = [[20, 52, -13, 0.32, 0.55], [32, 40, -15, 0.02, 0.4], [34, 22, -14, -0.34, 0.5]];
-  roots.forEach(([x, y, z, tilt, back], i) => { for (const s of [1, -1]) { const w = new Group(); w.scale.set(s, 1, 1); w.position.set(s * x, y, z); const arm = new Group(); arm.add(mesh(bones, skin), mesh(web, web2)); w.add(arm); g.add(w); let k = 0; ticks.push((t, dt, spread) => { k += (spread - k) * (1 - Math.exp(-dt * (6 - i * 1.6))); arm.rotation.set(0, back + 0.75 - k * 1.05, tilt + 0.5 - k * 0.42 + Math.sin(t * 0.3 + i) * 0.015); }); } });
-  return g;
+  const { root, all } = wingSet();
+  for (const { row: i, arm, wrist, tilt, back } of all) { let k = 0; ticks.push((t, dt, spread) => { const go = (spread - k) * (1 - Math.exp(-dt * (6 - i * 1.6))); k += go; const lag = Math.max(-0.5, Math.min(0.5, go / Math.max(dt, 1e-3) * 0.3)); wrist.lag += (lag - wrist.lag) * (1 - Math.exp(-dt * 5)); arm.rotation.set(0, back + 0.75 - k * 1.05, tilt + 0.5 - k * 0.42 + Math.sin(t * 0.3 + i) * 0.015); }); }
+  return root;
 }
 
 /** Trunk below the ice, and legs that hang below the centre until the world turns and they stand. */

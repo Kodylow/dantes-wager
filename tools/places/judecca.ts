@@ -11,5 +11,7 @@ writeFileSync(process.argv[2], JSON.stringify({
   arm: ARM.map(({ p, w }) => [p.x, p.y, p.z, w]),
   /** The wall of ice round him, from the crust down to the hollow and out along its roof, as the level draws it before it is broken. */
   pit: Array.from({ length: 60 }, (_, i) => { const v = i / 59, k = v < 0.45 ? 0 : (v - 0.45) / 0.55, y = v < 0.45 ? 0.1 - 42.1 * v / 0.45 : CENTRE + 42 * Math.cos(k * Math.PI / 2), { a, b } = trunk(Math.max(y, -46)), pad = 9 + 4.8 * Math.min(1, v * 6); return A.map(t => { const s = section(a + pad, b + pad, t), q = s + (118 - s) * Math.sin(k * Math.PI / 2) ** 0.8; return [Math.cos(t) * q, y, Math.sin(t) * q]; }); }),
+  /** Height, half width, half depth, from the haunch to the collar. */
+  trunk: Array.from({ length: 75 }, (_, i) => { const y = -98 + i * 2, { a, b } = trunk(y); return [y, a, b]; }),
   girth: Array.from({ length: 13 }, (_, i) => { const y = -6 + i * 5, { a, b } = trunk(y); return { y, r: A.map(t => section(a, b, t)) }; }),
 }));
