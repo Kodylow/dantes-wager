@@ -20,7 +20,7 @@ const KINDS: Record<string, Kind> = {
   styx: { bank: 0x2a2530, scan: 'earth', stone: 0x4a4450, high: 0.45 },
   dis: { bank: 0xb4c8d6, scan: 'sand', stone: 0x55565c, },
   heresy: { /* His bed is a fire, not a floor. */ clear: [[-10, -299, 9.5, 4.5]], bank: 0x4a3a34, scan: 'sand', stone: 0x5c4c46 },
-  violence: { /* The brook of blood across the sand. */ clear: [[-16, -484, 2.8, 92]], bank: 0x86503f, scan: 'earth', stone: 0x6a4234 },
+  violence: { /* River, wood and sand are places with a ground of their own (props/violence); and the brook where it runs on to the pit. */ clear: [[0, -359, 140, 194], [-16, -484, 2.8, 92]], bank: 0x86503f, scan: 'earth', stone: 0x6a4234 },
   malebolge: { bare: ['s19'], bank: 0x54483f, scan: 'earth', stone: 0x62605c },
   cocytus: { bank: 0xc2d4e0, scan: 'sand', stone: 0x5b6c7c, stones: 0.8 },
 };
