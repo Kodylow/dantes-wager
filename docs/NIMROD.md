@@ -29,3 +29,10 @@ Events (`GuardianEvent.what`) are every `h.cue(...)` in the rules, plus `<ride>-
 ## Seeing it
 - `node tools/film.mjs arena-nimrod --secs 12 --from 60 --w 640 --port 54xx --out shots/<you>/x.mp4` films the bot through the real game.
 - `node src/render/guardians/preview/shot.mjs nimrod --port 53xx --out shots/<you> 'slam=g.act?.mark==="stuck"' 'tower=g.phase==="babel"&&g.pt>4@60,40,90>0,20,0,55'` photographs any moment, from the play camera or a fixed one (world coordinates; in the arena they equal his frame).
+
+## Added after a critic tried to break it
+- He uses every blow in a fixed order (`HUNT`), and one opening gives at most `K.window` cuts, so an arm takes two openings.
+- On the body he fights back: before the second tear and the second cut his other hand comes (`ride.swat`, `carry.id` ends in `-duck`): dodge. Tears take several presses (`ride.n`); each press opens the wound a little further.
+- The first time his palm is pinned he rips it free (cue `ripped`) and answers with volleys of up to five shafts. The second time Dante goes up the arrow. A slam on a shaft somebody stands on shatters it.
+- On the ramp three punches stay in the wall (`WALLS`, `act.mark === 'wall'`): cut through the brick fist (`g.fist`, 0 to 1, cue `fist-bursts`) while it props the tower and the fall slows. His labourers come down the ramp (`PEOPLE`). The collapse is never more than eight stones behind.
+- On the crown the near stone (`g.merlons[0]`) breaks in the first blast and the far one in the third; after six rounds the crown goes. Dying there gives back the crown.

@@ -10,6 +10,7 @@ k.slab(0, 16, 77, 76, 8, 50);
 for (const [x, z] of [[-13, 33.5], [12, 31.5]]) k.slab(x, 4.2, z, 3, 2, 4.2, { skin: 'masonry' }); // stumps of wall: the only shelter from the horn
 for (let i = 0; i < 8; i++) foe(`h${i}`, -17.5 + i * 5, 50.4 + (i % 2) * 2, 'gang');
 for (let i = 0; i < 6; i++) foe(`r${i}`, -12.5 + i * 5, 50.4 + (i % 2) * 2, 'gang2');
+for (let i = 0; i < 10; i++) foe(`t${i}`, -22 + i * 5, 58, 'nimrod-people'); // they wait for the tower
 k.go('run', 0, 0, 52); k.go('run', 0, 0, 48); k.go('run', 0, 0, 49, 3); k.go('run', 0, 0, 66, 3);
 export default level(k, {
   id: 'arena-nimrod', title: 'Nimrod', canto: 'Canto XXXI', killY: -40, spawn: at(0, 0, 66), yaw: 0,
