@@ -32,5 +32,3 @@ export const tombR = (y: number) => { const u = clamp((y - TOMB.foot) / (TOMB.li
 
 /** True when the player stands in the southern hemisphere, where up is the other way. Between x = ±9 at the centre itself, only the story can tell. */
 export const beyond = (p: V3) => p.x > 60 || p.y < -4 && p.x > 9;
-/** Three winds from three pairs of wings (34.51): one beat each in turn. */
-export const BEAT = { period: 7.5, on: 1.3, phases: [0, 5, 2.5] };

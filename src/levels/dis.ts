@@ -1,6 +1,7 @@
-import type { Mood, Trigger, V3, Wind } from '../sim/types.ts';
+import type { Mood, Trigger, V3 } from '../sim/types.ts';
+import type { GuardianSpec } from '../sim/guardians/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
-import { ARM, armAt, BEAT, CENTRE, HAUNCH_Z, TOMB, tombR, trunk } from './dis/shape.ts';
+import { ARM, armAt, CENTRE, HAUNCH_Z, TOMB, tombR, trunk } from './dis/shape.ts';
 
 /** Canto 34. No enemies: Lucifer is the ground. He is crossed, climbed down, and at his hip down becomes up.
  *
@@ -16,20 +17,24 @@ const triggers: Trigger[] = [];
 const save = (id: string, x: number, y: number, z: number, w: number, h: number, d: number, hint?: string, objective?: string) => triggers.push({ id, zone: zone(x, y, z, w, h, d), actions: [{ do: 'checkpoint' }, ...(hint ? [{ do: 'hint' as const, text: hint }] : []), ...(objective ? [{ do: 'objective' as const, text: objective }] : [])] });
 const scene = (id: string, x: number, y: number, z: number, w: number, h: number, d: number, objective?: string) => triggers.push({ id: `t-${id}`, zone: zone(x, y, z, w, h, d), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id }, ...(objective ? [{ do: 'objective' as const, text: objective }] : [])] });
 
+/** A fin of ice to stand behind: "I drew myself behind / My Guide, because there was no other shelter" (34.8-9). The route waits in its lee. */
+const fin = (x: number, y: number, z: number, w = 5, h = 3.1, wait = true) => { put('a', 'ice', x, y + h, z, w, 1.3, h + 1, { climb: true, yaw: ((n % 5) - 2) * 0.05 }); if (wait) k.go('run', x + (n % 2 ? 0.6 : -0.6), y, z + 2.2); };
+
 // ---- 1. The mill in the fog: a plain of ice, and the wind that comes in threes ------------------------------------------
 // NEEDS: verbs taken by triggers. Attack, parry and the great leap should leave the player one by one across this plain.
 triggers.push({ id: 'begin', actions: [{ do: 'cutscene', id: 'dis-mill' }, { do: 'objective', text: 'Go toward the thing that turns in the fog' }] });
 const plain = (z0: number, z1: number) => put('a', 'ice', 0, 0, (z0 + z1) / 2, 84, Math.abs(z1 - z0), 26);
-plain(352, 300); put('a', 'ice', 0, 1, 322, 26, 0.9, 1); k.go('run', 0, 0, 328); k.go('run', 0, 0, 316);
+plain(352, 300); put('a', 'ice', 0, 1, 330, 22, 0.9, 1); k.go('run', 0, 0, 333.5); k.go('run', 0, 0, 326); fin(3, 0, 318); k.go('run', -2, 0, 316);
 put('a', 'ice', -17, 3.4, 312, 9, 5, 5, { climb: true, yaw: 0.4 }); put('a', 'ice', 19, 5, 318, 8, 7, 7, { climb: true, yaw: -0.3 });
 triggers.push({ id: 'teach', zone: zone(0, 1, 308, 84, 6, 10), actions: [{ do: 'hint', text: 'His wings make the wind. Leap between the beats.' }] });
-k.go('run', 0, 0, 302.5);
-plain(295.6, 262); k.go('run', 0, 0, 292);                                                   // first crevasse: 4.4 m, in the lull
+fin(-4, 0, 305); k.go('run', 0, 0, 302.5);
+plain(295.6, 262); k.go('run', 0, 0, 292); fin(3, 0, 289.4); k.go('run', 0, 0, 287.4);                                                   // first crevasse: 4.4 m, in the lull
 put('a', 'ice', 0, 2.1, 283, 34, 4, 4); k.go('run', 0, 2.1, 283); k.go('run', -4, 0, 276);   // a pressure ridge to mantle
-put('a', 'ice', -4, 1, 270, 12, 0.9, 1.2, { yaw: 0.1 }); put('a', 'ice', 15, 4, 272, 9, 6, 6, { climb: true, yaw: 0.6 }); k.go('run', -3, 0, 264.6);
-plain(257.2, 240); save('cp-floes', 0, 1, 252, 84, 6, 8); k.go('run', -2, 0, 253); k.go('run', -5, 0, 242.5);
+put('a', 'ice', -4, 1, 270, 12, 0.9, 1.2, { yaw: 0.1 }); put('a', 'ice', 15, 4, 272, 9, 6, 6, { climb: true, yaw: 0.6 }); fin(-7, 0, 265); k.go('run', -3.4, 0, 264);
+plain(257.2, 240); save('cp-floes', 0, 1, 252, 84, 6, 8); fin(-1, 0, 250.6); k.go('run', -5, 0, 249); fin(-9, 0, 243); k.go('run', -5.6, 0, 242);
 for (const [x, y, z, w, d] of [[-7, 0.5, 232.6, 6, 6], [-1, -0.6, 223.4, 6, 5.4], [6, 0.7, 214.4, 6, 5.6]]) { put('a', 'ice', x, y, z, w, d, 24, { climb: true }); k.go('run', x, y, z); }
-plain(207.4, 37); k.go('run', 5, 0, 204.5);
+put('a', 'ice', 1, 2.4, 221.6, 1.8, 1.2, 4, { climb: true });
+plain(207.4, 37); k.go('run', 5, 0, 204.5); fin(4, 0, 202.6);
 put('a', 'void', 0, -22, 252, 84, 100, 3);   // the crevasses have a floor, and it is not kind
 for (const x of [-45, 45]) put('a', 'ice', x, 9, 196, 7, 320, 12); put('a', 'ice', 0, 9, 355, 90, 6, 12);   // pressure ridges shut in the plain
 // The crest, where the fog opens.
@@ -46,16 +51,17 @@ for (const [x, z, y, yaw] of [[-21, 171, 3, 0.2], [-27.5, 175, 3.6, 0], [-34, 17
 k.go('run', -27, 3.6, 174);
 const strip = (u0: number, u1: number, wide = 0.86) => { const a = armAt(u0), b = armAt(u1), dx = b.p.x - a.p.x, dz = b.p.z - a.p.z; put('a', 'hide', (a.p.x + b.p.x) / 2, Math.max(a.p.y, b.p.y), (a.p.z + b.p.z) / 2, (a.w + b.w) * wide, Math.hypot(dx, dz) + 0.35, 14, { yaw: Math.atan2(dx, dz), climb: true }); };
 /** Length-true walk down the arm, leaving `rents`: places where the flesh has split and the wind blows through. */
-const rents: [number, number][] = [[0.2, 0.235], [0.335, 0.375]];
+export const rents: [number, number][] = [[0.2, 0.235], [0.335, 0.375]];
 let total = 0; const acc = [0]; for (let i = 1; i <= 400; i++) { const a = armAt((i - 1) / 400).p, b = armAt(i / 400).p; total += Math.hypot(a.x - b.x, a.z - b.z); acc.push(total); }
 export const armU = (f: number) => { const L = f * total; let i = 0; while (i < 399 && acc[i + 1] < L) i++; return (i + (L - acc[i]) / Math.max(1e-6, acc[i + 1] - acc[i])) / 400; };
 for (let f = 0; f < 0.9999;) { const u = armU(f), rise = Math.abs(armAt(Math.min(1, u + 0.02)).p.y - armAt(u).p.y) / Math.max(0.5, hyp(armAt(u).p, armAt(Math.min(1, u + 0.02)).p)); const step = Math.min(3, 0.36 / Math.max(0.05, rise)) / total, g = Math.min(1, f + step); if (!rents.some(([a, b]) => g > a && f < b)) strip(u, armU(g)); f = g; }
 function hyp(a: V3, b: V3) { return Math.hypot(a.x - b.x, a.z - b.z); }
 const arm = (mode: 'run' | 'climb', f: number, r?: number) => { const p = armAt(armU(f)).p; k.go(mode, p.x, p.y, p.z, r ?? 1.6); };
 { const h = ARM[0].p; k.go('climb', h.x, h.y, h.z - 2); }
-for (const f of [0.12, 0.185, 0.25, 0.32, 0.4, 0.46, 0.5, 0.57, 0.66, 0.74, 0.82, 0.9, 0.96]) arm('run', f);
-/** Matted fell and frost across the arm: things to vault without breaking stride. */
-for (const f of [0.15, 0.285, 0.44]) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01); put('a', 'fell', a.p.x, a.p.y + 1.1, a.p.z, a.w * 1.5, 0.9, 1.6, { yaw: Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) }); }
+for (const f of [0.115, 0.15, 0.187, 0.25, 0.272, 0.325, 0.4, 0.427, 0.5, 0.547, 0.62, 0.667, 0.74, 0.787, 0.85, 0.887, 0.96]) arm('run', f);
+const LEE = [0.13, 0.285, 0.44, 0.56, 0.68, 0.8, 0.9];
+/** Matted fell and frost across the arm: things to vault without breaking stride, or to crouch behind when the wings open. */
+for (const f of LEE) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01); put('a', 'fell', a.p.x, a.p.y + 1.15, a.p.z, a.w * 1.5, 0.9, 1.6, { yaw: Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) }); }
 { const a = armAt(armU(0.05)).p, b = armAt(armU(0.6)).p; save('cp-hand', a.x, a.y + 1, a.z, 14, 5, 10, 'He does not know you are here. He only labours.'); save('cp-elbow', b.x, b.y + 1, b.z, 20, 6, 8); }
 put('a', 'hide', -50, 40, 4, 27, 20, 14, { climb: true }); k.go('run', -50, 40, 7);
 scene('dis-mouths', -50, 42, 5, 26, 6, 12, 'Leap when the wings stand open');
@@ -82,8 +88,8 @@ for (const [x, y] of [[-28, -79.4], [-21.2, -80.6], [-14, -81.6]]) on(tuft('fron
 const FACE = CENTRE + 0.5;
 put('c', 'fell', 0, FACE, HAUNCH_Z + 1, 12, 7.4, 1, { climb: true }); k.go('run', -3, FACE, HAUNCH_Z + 2);
 save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, for by such stairs as these / Must we perforce depart from so much evil.” (34.82–84)', 'There is no further down');
-triggers.push({ id: 't-dis-turn', zone: zone(0, FACE + 1, HAUNCH_Z + 1, 6, 5, 9), interact: 'Turn round', actions: [{ do: 'cutscene', id: 'dis-turn' }] }); k.go('interact', 0, FACE, HAUNCH_Z + 2);
-triggers.push({ id: 'turned', after: 'dis-turn', actions: [{ do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb' }] });
+const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
+triggers.push({ id: 'turned', after: 'lucifer.turned', actions: [{ do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb' }] });
 
 // ---- 5. Up the thigh, through "the opening of a rock" (34.85) ------------------------------------------------------------
 for (const [x, y] of [[9.6, 0.7], [16.6, 1.2], [23.6, 0.8]]) { twin('c', 'fell', x, FACE + y, HAUNCH_Z + 1.5, 4.6, 6, 2.4, { climb: true }); k.go('run', x, FACE + y, HAUNCH_Z + 1.8); }
@@ -125,10 +131,14 @@ k.go('climb', TX - 0.5, LIP, TZ - HOLE - 1.4, 1.4); save('cp-shore', TX, LIP + 1
 triggers.push({ id: 't-dis-stars', zone: zone(TX + 38, LIP + 1, TZ - 2, 8, 5, 26), actions: [{ do: 'cutscene', id: 'dis-stars' }] }, { id: 'exit', after: 'dis-stars', actions: [{ do: 'next', level: 'end' }] });
 
 const mood: Mood = { sky: 0x0a0f16, fog: 0x16212c, fogDensity: 0.0062, key: 0xa9c4dc, keyDir: at(0.35, 0.8, -0.5), ambient: 0x3a4a5c, accent: 0x141c26, weather: 'snow' };
-/** Wing-wind over the plain, over the arm and round the shoulder, each on its own beat. */
-const winds: Wind[] = [zone(0, 8, 262, 84, 60, 130), zone(-48, 18, 112, 50, 60, 125), zone(-50, 44, 14, 60, 30, 60)].map((z, i) => ({ zone: z, dir: at(0, 0, 1), strength: 11, period: BEAT.period, on: BEAT.on, phase: BEAT.phases[i] }));
+/** His rule, from docs/GUARDIANS.md: one clock, three winds, and the turn. The body is drawn by src/render/props/dis. Past the centre there is no wind at all. */
+const S = Math.SQRT1_2;
+const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },
+  gusts: [{ zone: zone(0, 6, 262, 84, 14, 146), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
+  turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0 }, end: SHELF };
 
+k.prop('dis.world', 0, 0, 0);
 export default level(k, {
   id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, 344), yaw: 0, ire: false, killY: CENTRE - 56,
-  winds, triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-48.6, -14, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
+  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-48.6, -14, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
 });
