@@ -60,7 +60,7 @@ export class Fight {
       case 'hit': case 'kill': {
         const o = this.foe(e.target), dies = e.t === 'kill', mv = e.move; if (!o) break;
         if (mv === 'finish' && SHOW.owns(S, o.id)) { if (dies) this.gore.fall(o, SHOW.way(S), 1, o.lost); break; }
-        if (dies) { const way = (e.t === 'kill' ? e.way : undefined) ?? 'thrust'; this.gore.fall(o, mv === 'finish' || mv === 'slam' || mv === 'cast' ? this.away(o) : along(way, P.yaw), mv === 'finish' ? 1 : 0.6, mv === 'ledge' ? [] : o.lost); }
+        if (dies && !this.theirs(o)) { const way = (e.t === 'kill' ? e.way : undefined) ?? 'thrust'; this.gore.fall(o, mv === 'finish' || mv === 'slam' || mv === 'cast' ? this.away(o) : along(way, P.yaw), mv === 'finish' ? 1 : 0.6, mv === 'ledge' ? [] : o.lost); }
         if (mv === 'slam') { if (dies) this.unmake(o, this.away(o), 0.6); break; } // the slam itself has been drawn
         if (mv === 'finish') { this.finisher(o, dies); break; }
         if (mv === 'ledge') { if (!(p.y < S.level.killY + 2)) this.unmake(o, UP, 0.5); break; }
@@ -80,7 +80,7 @@ export class Fight {
         this.steel(at, { x: a.x - f.x * 0.2, y: a.y * 0.6 + 0.35, z: a.z - f.z * 0.2 }, 1, p.y); this.spray.sparks(at, { x: -a.x + f.x * 0.6, y: 0.5, z: -a.z + f.z * 0.6 }, 18, 9, 0.5, 0.5, PALE, p.y); this.flash(at, HOT, 34, 0.16); this.scrape(P.p, -f.x, -f.z, 0.9, 0.5); break; }
       case 'clash': { const o = this.foe(e.by), at = this.between(o, 1.25), a = along(e.way, o?.yaw ?? P.yaw + Math.PI), h = o && this.landing(o), w = h ? weight(h.stop, h.push) : 0.4; this.steel(at, { x: a.x, y: a.y * 0.5 + 0.3, z: a.z }, 0.35 + w * 0.5, p.y); const f = this.look(); this.scrape(P.p, -f.x, -f.z, 1, 0.45); this.spray.puff(this.low(P.p), { x: -f.x, y: 0.15, z: -f.z }, 6, 2.6, 0.5, 0.45, 0.7, 0.32, p.y); break; }
       case 'guardbreak': { const f = this.look(), at = this.between(undefined, 1.25), back = { x: -f.x, y: 0.45, z: -f.z }; this.steel(at, back, 1, p.y); this.spray.sparks(at, { x: 0, y: 1, z: 0 }, 26, 10, 1.4, 0.7, PALE, p.y); this.flash(at, COLD, 50, 0.22); this.scrape(P.p, back.x, back.z, 1.6, 0.6); this.spray.puff(this.low(P.p), back, 12, 4, 0.6, 0.6, 0.9, 0.42, p.y); break; }
-      case 'broken': { const o = this.foe(e.target), s = o ? this.size(o) : 1, at = { x: p.x, y: p.y + 1.25 * s, z: p.z }; this.gore.burst(at, UP, 0.5, p.y); this.spray.sparks(at, UP, 24, 8, 3, 0.45, STEEL, p.y); this.spray.skirt(this.low(p), UP, 16, 4.2, 0.55, 0.9, 0.4, p.y); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.45); break; }
+      case 'broken': { const o = this.foe(e.target), s = o ? this.size(o) : 1, at = { x: p.x, y: p.y + 1.25 * s, z: p.z }; this.spill(o, at, UP, 0.5, p.y); this.spray.sparks(at, UP, 24, 8, 3, 0.45, STEEL, p.y); this.spray.skirt(this.low(p), UP, 16, 4.2, 0.55, 0.9, 0.4, p.y); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.45); break; }
       case 'roar': this.roar(p); break;
       case 'respawn': this.gore.risen(); break;
       case 'streak': if (e.tier > this.tier) this.rose = 1; this.tier = e.tier; break;
@@ -163,7 +163,7 @@ export class Fight {
   /** Steel on steel: a sheaf of sparks along the blow, a white-hot point, and light on both bodies. */
   private steel(p: V3, d: V3, k: number, floor: number) { const S = this.spray; S.sparks(p, d, Math.round(16 + 44 * k), 8 + 8 * k, 0.55, 0.42, STEEL, floor); S.sparks(p, d, Math.round(6 + 14 * k), 3.5, 1.6, 0.7, STEEL, floor); S.slash(p, d, 0.7 + k * 0.9, 0.05 + 0.04 * k, 0.07, PALE, 1.8); S.flare(p, 0.7 + 0.8 * k, 0.07 + 0.03 * k, HOT, 2); S.puff(p, d, 2 + Math.round(k * 3), 2, 0.7, 0.28, 0.5, 0.16, floor); this.flash(p, HOT, 12 + 26 * k, 0.09 + k * 0.05); }
   /** A blade through a body: blood along the cut, and no light. A blow that kills opens far more than one that wounds. */
-  private shade(o: Enemy, p: V3, d: V3, k: number, dies = false, way: Way = 'thrust') { this.gore.wound(o, p, d, k, way, dies); this.spray.puff(p, d, dies ? 5 + Math.round(k * 4) : 2, dies ? 3.4 + k * 2 : 2, 0.6, dies ? 0.34 : 0.2, 0.42, dies ? 0.34 : 0.22, o.p.y, MIST); }
+  private shade(o: Enemy, p: V3, d: V3, k: number, dies = false, way: Way = 'thrust') { if (this.theirs(o)) { this.gore.splashed(o, k, dies); return; } this.gore.wound(o, p, d, k, way, dies); this.spray.puff(p, d, dies ? 5 + Math.round(k * 4) : 2, dies ? 3.4 + k * 2 : 2, 0.6, dies ? 0.34 : 0.2, 0.42, dies ? 0.34 : 0.22, o.p.y, MIST); }
   /** A brute's hide: horn and dust, and no light. Turned aside, it rings a little. */
   private hide(p: V3, d: V3, k: number, floor: number, turned: boolean) { const S = this.spray, back = { x: -d.x * 0.5, y: 0.55, z: -d.z * 0.5 }; S.chips(p, turned ? back : d, Math.round(8 + 20 * k), 3.5 + 3.5 * k, 0.8, floor, 0.055, [0.075, 0.062, 0.055]); S.puff(p, turned ? back : d, 4 + Math.round(6 * k), 2.2 + 2 * k, 0.8, 0.38 + 0.2 * k, 0.6, 0.45, floor); if (turned) S.sparks(p, back, Math.round(5 + 8 * k), 6, 0.6, 0.28, STEEL, floor, 1.1); else this.gore.burst(p, d, 0.2 + k * 0.4, floor); }
   private hurt(p: V3, by: string | undefined, way: Way | undefined, stop: number) {
@@ -172,20 +172,24 @@ export class Fight {
   }
   /** Each stop of a finisher is a harder contact than the last; the one that kills is the whole effect. */
   private finisher(o: Enemy, dies: boolean) {
-    const P = this.sim.player, X = P.fin, f = this.look(), s = this.size(o), at = { x: o.p.x - f.x * 0.2, y: o.p.y + (X?.id === 'ground' ? 0.45 : 1.25 * s), z: o.p.z - f.z * 0.2 }; if (dies && this.foes.get(o.id)?.knelt) { this.struckDown(o, f, s); return; } if (dies) { this.shade(o, at, X?.id === 'ground' ? { x: f.x * 0.4, y: 1, z: f.z * 0.4 } : { x: f.x, y: 0.3, z: f.z }, 1, true, 'round'); this.gore.burst(at, UP, 0.9, o.p.y); if (o.spawn.kind === 'brute') this.shock.hit(at, 0.7); return; }
+    const P = this.sim.player, X = P.fin, f = this.look(), s = this.size(o), at = { x: o.p.x - f.x * 0.2, y: o.p.y + (X?.id === 'ground' ? 0.45 : 1.25 * s), z: o.p.z - f.z * 0.2 }; if (dies && this.foes.get(o.id)?.knelt) { this.struckDown(o, f, s); return; } if (dies) { this.shade(o, at, X?.id === 'ground' ? { x: f.x * 0.4, y: 1, z: f.z * 0.4 } : { x: f.x, y: 0.3, z: f.z }, 1, true, 'round'); this.spill(o, at, UP, 0.9, o.p.y); if (o.spawn.kind === 'brute') this.shock.hit(at, 0.7); return; }
     const F = FINISH[(X?.id ?? 'front1') as FinishId], last = !X || X.stop >= F.stops.length, d = last ? { x: f.x, y: 0.25, z: f.z } : along((X!.stop % 2 ? 'left' : 'right'), P.yaw); this.shade(o, at, d, last ? 1 : 0.65, last); if (X?.id === 'wall') this.slam(o.id, o.p, 'wall', last ? 16 : 10);
     if (o.spawn.kind === 'brute') this.shock.hit(at, last ? 0.9 : 0.3);
   }
+  /** One of the many, where a level has a horde: `horde/` draws him, tears him and bleeds him, and only what lands on Dante is ours. */
+  private theirs(o: Enemy | undefined) { return !!o && !!this.sim.level.horde && o.common && o.spawn.kind === 'umbra'; }
+  /** Blood with no blade in it, from this one. */
+  private spill(o: Enemy | undefined, p: V3, n: V3, k: number, floor: number) { if (!this.theirs(o)) this.gore.burst(p, n, k, floor); }
   /** One that dies with no blade in it: thrown, burnt or fallen. */
-  private unmake(o: Enemy, d: V3, k: number) { const s = this.size(o); this.gore.burst({ x: o.p.x, y: o.p.y + 1.1 * s, z: o.p.z }, { x: d.x, y: d.y + 0.2, z: d.z }, Math.min(1, k), o.p.y); }
+  private unmake(o: Enemy, d: V3, k: number) { const s = this.size(o); this.spill(o, { x: o.p.x, y: o.p.y + 1.1 * s, z: o.p.z }, { x: d.x, y: d.y + 0.2, z: d.z }, Math.min(1, k), o.p.y); }
   /** The shock that knocks the many down: the floor is broken outward from under him. */
   private roar(p: V3) { const g = this.low(p); this.gore.roar(p, T.streak.wave); this.crack(g, 4.6, 16); this.wave(g, T.streak.wave * 2.3); this.spray.skirt(g, UP, 26, 12, 0.6, 0.8, 0.34, p.y, 0.9); this.spray.chips(g, UP, 40, 9, 1, p.y, 0.1); this.shock.hit({ x: p.x, y: p.y + 0.8, z: p.z }, 1, 0.34); }
   private slam(id: string, p: V3, on: 'wall' | 'foe' | 'floor', speed: number) {
     const o = this.foe(id), s = o ? this.size(o) : 1, k = Math.min(1, speed / 18), S = this.spray;
-    if (on === 'floor') { const g = this.low(p); S.skirt(g, UP, Math.round(14 + 14 * k), 3 + 4 * k, 0.6 * s, 1, 0.46, p.y, 0.35 * s); S.chips(g, UP, Math.round(6 + 14 * k), 3 + 4 * k, 0.8, p.y, 0.06); if (k > 0.35) this.crack(g, 1.1 + k * 1.2, 9); else this.scrape(p, 1, 0, 1.4, 0.8); this.gore.burst({ x: p.x, y: p.y + 0.35, z: p.z }, UP, 0.25 + k * 0.4, p.y); return; }
-    const chest = { x: p.x, y: p.y + 1.1 * s, z: p.z }; if (on === 'foe') { S.puff(chest, UP, 6, 3, 2, 0.5, 0.7, 0.36, p.y); this.gore.burst(chest, UP, 0.3 + k * 0.5, p.y); return; }
+    if (on === 'floor') { const g = this.low(p); S.skirt(g, UP, Math.round(14 + 14 * k), 3 + 4 * k, 0.6 * s, 1, 0.46, p.y, 0.35 * s); S.chips(g, UP, Math.round(6 + 14 * k), 3 + 4 * k, 0.8, p.y, 0.06); if (k > 0.35) this.crack(g, 1.1 + k * 1.2, 9); else this.scrape(p, 1, 0, 1.4, 0.8); this.spill(o, { x: p.x, y: p.y + 0.35, z: p.z }, UP, 0.25 + k * 0.4, p.y); return; }
+    const chest = { x: p.x, y: p.y + 1.1 * s, z: p.z }; if (on === 'foe') { S.puff(chest, UP, 6, 3, 2, 0.5, 0.7, 0.36, p.y); this.spill(o, chest, UP, 0.3 + k * 0.5, p.y); return; }
     const w = this.wall(chest); if (!w) { S.puff(chest, UP, 12, 3.5, 2, 0.6, 0.9, 0.45, p.y); return; } const { at, n } = w, up = { x: n.x, y: 0.5, z: n.z };
-    S.skirt(at, n, Math.round(18 + 18 * k), 4.5 + 4 * k, 0.65, 1.2, 0.5, p.y, 0.3); S.chips(at, up, Math.round(16 + 22 * k), 4 + 4.5 * k, 0.8, p.y, 0.09); S.puff(at, n, 7, 3.5 + 3 * k, 0.7, 0.7, 0.8, 0.3, p.y); this.gore.blood.wall(at, n, 0.9 + k * 0.8); this.gore.burst(chest, n, 0.4 + k * 0.6, p.y);
+    S.skirt(at, n, Math.round(18 + 18 * k), 4.5 + 4 * k, 0.65, 1.2, 0.5, p.y, 0.3); S.chips(at, up, Math.round(16 + 22 * k), 4 + 4.5 * k, 0.8, p.y, 0.09); S.puff(at, n, 7, 3.5 + 3 * k, 0.7, 0.7, 0.8, 0.3, p.y); if (!this.theirs(o)) this.gore.blood.wall(at, n, 0.9 + k * 0.8); this.spill(o, chest, n, 0.4 + k * 0.6, p.y);
     // Dust shaken loose from above comes down after.
     S.puff({ x: at.x + n.x * 0.2, y: at.y + 1.6, z: at.z + n.z * 0.2 }, { x: 0, y: -1, z: 0 }, 7, 1.6, 0.4, 0.5, 1.6, 0.3, p.y, undefined, 0.45); this.scuffs.put(MARK.crack, at, 0, 1, 0, n.x, n.y, n.z, 1.5 + k * 1.3, 1.5 + k * 1.3, 14); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.3 + 0.25 * k);
   }
@@ -204,7 +208,7 @@ export class Fight {
   }
   /** One who might have been spared. The heaviest thing in the game to look at. */
   private struckDown(o: Enemy, f: V3, s: number) {
-    const S = this.spray, y = o.p.y, at = { x: o.p.x, y: y + 0.95 * s, z: o.p.z }, g = this.low(o.p); this.shade(o, at, { x: f.x * 0.8, y: 0.45, z: f.z * 0.8 }, 1, true, 'down'); this.gore.burst(at, UP, 1, y); this.crack(g, 3.2, 14); S.skirt(g, UP, 22, 6, 0.8, 1.1, 0.46, y, 0.4); S.chips(g, UP, 18, 6, 0.9, y, 0.08); this.shock.hit(at, 1, 0.32);
+    const S = this.spray, y = o.p.y, at = { x: o.p.x, y: y + 0.95 * s, z: o.p.z }, g = this.low(o.p); this.shade(o, at, { x: f.x * 0.8, y: 0.45, z: f.z * 0.8 }, 1, true, 'down'); this.spill(o, at, UP, 1, y); this.crack(g, 3.2, 14); S.skirt(g, UP, 22, 6, 0.8, 1.1, 0.46, y, 0.4); S.chips(g, UP, 18, 6, 0.9, y, 0.08); this.shock.hit(at, 1, 0.32);
   }
   /** The one lamp: a contact takes it for a tenth of a second, then it goes back to what he holds, or to the light over the one he spared. */
   private lit(quiet: boolean) {

@@ -19,6 +19,8 @@ import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
 import type { DoomKind, DoomPhase } from './sim/arsenal/index.ts';
 import { BY_FIRE } from './render/arena/place.ts';
+import { SUB } from './render/body/sub.ts';
+import { SHOW } from './render/fight/execution.ts';
 import { Legion } from './render/horde/legion.ts';
 import { RivalRigs } from './render/rivals/index.ts';
 import { recall as remembered, type Rival } from './sim/rivals/record.ts';
@@ -27,6 +29,7 @@ import { NAMES } from './sim/rivals/words.ts';
 import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
+import { Judge, VERDICTS } from './story/verdicts.ts';
 import { Hud } from './ui/hud.ts';
 import { Controls } from './ui/input.ts';
 import { Bot } from './bot/bot.ts';
@@ -50,7 +53,7 @@ class Slow {
 const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.28, 0.34] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.22, 0.34] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
-  r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
+  r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace();
@@ -110,7 +113,7 @@ export class Game {
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
     const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
-    const slow = this.rail.savour(e, s); if (slow) this.slow.begin(...slow);
+    const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow);
     if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
     else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
     else if (e.t === 'rival') this.man(e.phase, e.p);
@@ -129,9 +132,10 @@ export class Game {
     if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
-        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; run = dt * this.slow.rate(dt, s.hitstop > 0); this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
+        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; run = dt * this.slow.rate(dt, s.hitstop > 0) * SHOW.rate(s); this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
-        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.mark(); const free = s.hitstop <= 0; for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
+        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
+          if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once
           if (inp && free) inp.swap = this.ctl.swap = 0; // one flick, one tick; the sim is deaf while the world holds still
           for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
       }
@@ -139,7 +143,7 @@ export class Game {
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
     this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
-    const held = this.paused || !s.cutscene && s.hitstop > 0; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    const held = this.paused || !s.cutscene && s.hitstop > 0; SUB.t = held ? 0 : this.acc; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen);
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
@@ -153,11 +157,13 @@ export class Game {
     this.fx.still = this.rail.opts.reducedMotion;
     this.fx.update(s, run);
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
-    this.audio.update(s, dt);
+    if (!this.paused) this.speak(dt); this.audio.update(s, dt);
     this.hud.update(s, dt);
-    film.dress(this.post);
+    film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.classList.toggle('killing', SHOW.on);
     this.steady.during(() => this.post.render(s, dt));
   }
+  /** Dante's words over the foe he is ending, heard and read. */
+  private speak(dt: number) { const id = this.judge.update(this.sim, dt); if (id) this.audio.verdict(id); if (this.judge.now === this.saying) return; this.saying = this.judge.now; if (this.saying) this.hud.verdict(VERDICTS[this.saying]); else { this.audio.verdict(null); if (!this.sim.cutscene) this.hud.verdict(null); } }
   onEnd() { this.paused = true; }
   private play(dt: number) {
     const id = this.sim.cutscene!, s = SCENES[id]; if (!s) { console.warn('missing scene', id); this.sim.endCutscene(); return; }
