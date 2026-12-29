@@ -3,7 +3,7 @@
  *  Writes <out>/<level>/*.jpg, <out>/sheet-<level>.jpg and <out>/pictures-<level>.json. Problems go in the json; the report judges them. */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { LEVELS } from '../../src/levels/index.ts'; import { SCENES } from '../../src/story/index.ts';
-import { flag, levelsFrom, whole } from './args.ts'; import { openGame, playTo } from './page.mjs';
+import { flag, levelsFrom, whole } from './args.ts'; import { openGame, photograph, playTo } from './page.mjs';
 const ids = levelsFrom(process.argv[2]), out = flag('out', 'shots/lab'), most = whole('points', 12);
 const game = await openGame({ port: whole('port', 5400), width: whole('w', 640) }), { page, errors } = game, ctx = await game.browser.newContext({ viewport: { width: 1320, height: 800 } }), desk = await ctx.newPage();
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -12,7 +12,7 @@ const measure = async jpg => desk.evaluate(async b => { const i = new Image(); i
 for (const id of ids) {
   const l = LEVELS[id], t0 = Date.now(), views = [], cells = []; errors.length = 0; rmSync(`${out}/${id}`, { recursive: true, force: true }); mkdirSync(`${out}/${id}`, { recursive: true });
   const keep = async (v, label) => {
-    const jpg = await page.screenshot({ type: 'jpeg', quality: 80 }), file = `${id}/${v.name}.jpg`; writeFileSync(`${out}/${file}`, jpg);
+    const jpg = await photograph(page), file = `${id}/${v.name}.jpg`; writeFileSync(`${out}/${file}`, jpg);
     Object.assign(v, { file }, await measure(jpg)); views.push(v); cells.push(`<figure><img src="data:image/jpeg;base64,${jpg.toString('base64')}"><figcaption class="${v.calls > 300 || v.tris > 1.2e6 ? 'over' : ''}">${esc(label)} · ${v.calls} calls · ${(v.tris / 1e6).toFixed(2)}M</figcaption></figure>`);
   };
   /** Plays on to a route point, photographing each cutscene where and when it starts. */
@@ -26,7 +26,7 @@ for (const id of ids) {
       const r = await page.evaluate(playTo, [i, true]); if (!r.scene) return r.ok; const s = r.scene;
       if (!shown.has(s)) await shoot(s);
       // End it as Game does, without the player's click on a choice.
-      await page.evaluate(() => { const g = window.__g; g.hud.subtitle(null); for (const c of g.cast.values()) c.root.visible = false; g.scene = null; g.sim.endCutscene(); });
+      await page.evaluate(() => { const g = window.__g; g.director.stop(); g.hud.subtitle(null); g.sim.endCutscene(); });
     }
   };
   try {
@@ -34,12 +34,13 @@ for (const id of ids) {
       const n = l.route.length, at = n <= most ? [...Array(n).keys()] : [...new Set(Array.from({ length: most }, (_, k) => Math.round(k * (n - 1) / (most - 1))))];
       for (const i of at) {
         if (!await visit(i)) { for (const j of at.filter(x => x >= i)) views.push({ name: `point-${j}`, point: j, calls: 0, tris: 0, reached: false }); break; }
-        const w = l.route[i], look = turn => page.evaluate(async ([w, turn]) => {
-          const g = window.__g, p = g.sim.player.p, dx = w.p.x - p.x, dz = w.p.z - p.z, on = Math.hypot(dx, dz) > 0.5 ? Math.atan2(-dx, -dz) : g.sim.player.yaw; g.paused = true; g.rail.snap(p, on + turn);
-          for (let k = 0; k < 3; k++) { g.frame(0.1); await new Promise(requestAnimationFrame); } const { calls, tris } = g.info(); return { calls, tris };
-        }, [w, turn]);
-        for (const [k, dir] of ['back', 'left', 'right'].entries()) views.push({ name: `point-${i}-${dir}`, point: i, reached: true, ...await look([Math.PI, Math.PI / 2, -Math.PI / 2][k]) });
-        await keep({ name: `point-${i}`, point: i, reached: true, ...await look(0) }, `${i} ${w.mode}`); await page.evaluate(() => { window.__g.paused = false; });
+        const w = l.route[i], look = (turn, frames, sharp) => page.evaluate(async ([w, turn, frames, sharp]) => {
+          const g = window.__g, p = g.sim.player.p, dx = w.p.x - p.x, dz = w.p.z - p.z, on = Math.hypot(dx, dz) > 0.5 ? Math.atan2(-dx, -dz) : g.sim.player.yaw; g.paused = true; g.rail.snap(p, on + turn); g.r.setPixelRatio(sharp);
+          for (let k = 0; k < frames; k++) { g.frame(0.1); await new Promise(requestAnimationFrame); } const { calls, tris } = g.info(); return { calls, tris };
+        }, [w, turn, frames, sharp]);
+        // Three of the four are only counted, not kept, so they are drawn small.
+        for (const [k, dir] of ['back', 'left', 'right'].entries()) views.push({ name: `point-${i}-${dir}`, point: i, reached: true, ...await look([Math.PI, Math.PI / 2, -Math.PI / 2][k], 3, 0.25) });
+        await keep({ name: `point-${i}`, point: i, reached: true, ...await look(0, 3, 1) }, `${i} ${w.mode}`); await page.evaluate(() => { window.__g.paused = false; });
       }
       await visit(1e9); // scenes on the way out
       for (const s of new Set(l.triggers.flatMap(t => t.actions).filter(a => a.do === 'cutscene').map(a => a.id))) if (!shown.has(s)) await shoot(s, ' (off the route)');

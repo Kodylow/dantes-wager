@@ -1,10 +1,10 @@
 /** node tools/shot.mjs <level> [--at 0,3,7] [--scene id:shot,...] [--w 960] [--port 5300] [--out shots] [--webgpu]
  *  Bot-plays to each route index, in ascending order, and photographs it. Any console error, or a point the bot cannot reach, fails the run.
  *  Pick your own --port when working in parallel. For every route point in one sheet, use tools/lab/pictures.mjs. */
-import { mkdirSync } from 'node:fs'; import { openGame, playTo } from './lab/page.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs'; import { openGame, photograph, playTo } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, level = a[0] ?? 'gym', out = opt('out', 'shots'); mkdirSync(out, { recursive: true });
 const { page: p, errors: errs, load, close } = await openGame({ port: +opt('port', 5300), width: +opt('w', 960), webgpu: a.includes('--webgpu') });
-const snap = async (name, fn, arg) => { const t = Date.now(), i = await p.evaluate(fn, arg); await p.screenshot({ path: `${out}/${name}.png` }); console.log(name, JSON.stringify(i), `${Date.now() - t}ms`); };
+const snap = async (name, fn, arg) => { const t = Date.now(), i = await p.evaluate(fn, arg); writeFileSync(`${out}/${name}.png`, await photograph(p, 'png')); console.log(name, JSON.stringify(i), `${Date.now() - t}ms`); };
 try {
   if (await load(level)) {
     const scenes = opt('scene', '');
