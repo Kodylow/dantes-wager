@@ -36,7 +36,6 @@ box('masonry', -26, 26, 4, 40, 0, 14); k.go('run', 0, 0, 34);
 for (const s of [-1, 1]) { box('masonry', s * 13 - 1.6, s * 13 + 1.6, 27, 30.2, 7, 8, true); box('rock', s > 0 ? 26 : -96, s > 0 ? 96 : -26, -16, 9, 74, 138); }
 
 // --- 2. The Gate -----------------------------------------------------------------------------------------------------
-const G = PLAN.gate;
 box('gate', -26, -8, -8, 4, 34, 96); box('gate', 8, 26, -8, 4, 34, 96);
 box('masonry', -20, -13.5, 4, 9, 12, 14, true); k.go('climb', -17, 12, 6.8);          // left buttress
 box('masonry', -13.5, -9, 6, 9, 22, 14, true); k.go('climb', -11.5, 22, 7.5);          // its upper stage
@@ -110,7 +109,8 @@ box('hull', -63.4, -58.4, -358.4, -355.4, -41, 0.8); k.go('run', -61, -41, -357)
 box('hull', -59, -55, -366, -363, -40, 0.8); k.go('run', -57, -40, -364.5);
 box('hull', H.x - H.half, H.x + H.half, -384, -372, H.castle, 17); k.go('run', -58, H.castle, -375); k.go('interact', -60, H.castle, -378);
 
-const LIVID: Mood = { sky: 0x090b0f, fog: 0x141a20, fogDensity: 0.0072, key: 0xc9d6dc, keyDir: v(-0.45, 0.7, 0.55), ambient: 0x3a4650, accent: 0x5a1c12, weather: 'ash' };
+k.prop('gate.world', 0, 0, 0);
+const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.62, 0.62, 0.48), ambient: 0x4b5963, accent: 0x1d1512, weather: 'ash' };
 const flow = (x0: number, x1: number, z0: number, z1: number, dir: number): Wind =>
   ({ zone: zone((x0 + x1) / 2, R + 4, (z0 + z1) / 2, x1 - x0, 10, z1 - z0), dir: v(dir, 0, 0), strength: 18, period: 1, on: 1, phase: 0 });
 

@@ -1,0 +1,95 @@
+import { BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, TetrahedronGeometry, Vector3 } from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { PLAN } from '../../../levels/gate.ts';
+import { wretch } from './bodies.ts';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type N = any;
+const { abs, attribute, cos, float, fract, length, max, min, mix, mx_noise_float, normalize, positionGeometry, normalGeometry, select, sin, smoothstep, step, transformNormalToView, uniform, varying, vec3 } = TSL as unknown as Record<string, N>;
+
+/** The ring: lane 1 runs +X, a bend, lane 2 runs -X, a bend. */
+const [A, B] = PLAN.lanes, X = PLAN.bend, ZA = (A.z0 + A.z1) / 2, ZB = (B.z0 + B.z1) / 2, RAD = (ZA - ZB) / 2, ZM = (ZA + ZB) / 2, ARC = Math.PI * RAD;
+export const RING = 4 * X + 2 * ARC, SPEED = 8.2;
+const TROUGH = 11.2;
+/** Same path in JS, for the banner and anything else that must run with them. */
+export function ring(s: number, off: number, out = new Vector3()): number {
+  s = ((s % RING) + RING) % RING; let yaw: number;
+  if (s < 2 * X) { out.set(-X + s, 0, ZA + off); yaw = -Math.PI / 2; }
+  else if (s < 2 * X + ARC) { const a = (s - 2 * X) / RAD; out.set(X + Math.sin(a) * (RAD + off), 0, ZM + Math.cos(a) * (RAD + off)); yaw = -Math.PI / 2 - a; }
+  else if (s < 4 * X + ARC) { out.set(X - (s - 2 * X - ARC), 0, ZB - off); yaw = Math.PI / 2; }
+  else { const a = (s - 4 * X - ARC) / RAD; out.set(-X - Math.sin(a) * (RAD + off), 0, ZM - Math.cos(a) * (RAD + off)); yaw = Math.PI / 2 - a; }
+  const l = out.z > ZM ? A : B; let y = PLAN.road;
+  if (Math.abs(out.x) < X) { for (const [a, b] of l.gaps) if (out.x > a && out.x < b) { const u = (out.x - a) / (b - a); y += 5.6 * u * (1 - u); } for (const [a, b] of l.pits) if (out.x > a && out.x < b) { const u = (out.x - a) / (b - a); y -= TROUGH * Math.min(1, u * 4) * Math.min(1, (1 - u) * 4); } }
+  out.y = y; return yaw;
+}
+const pathNode = (s0: N, off: N): { p: N; yaw: N } => {
+  const s: N = s0.add(2 * RING).mod(RING), a1 = s.sub(2 * X).div(RAD), a2 = s.sub(4 * X + ARC).div(RAD), r = off.add(RAD);
+  const p1 = vec3(s.sub(X), 0, off.add(ZA)), p2 = vec3(sin(a1).mul(r).add(X), 0, cos(a1).mul(r).add(ZM)), p3 = vec3(float(X).sub(s.sub(2 * X + ARC)), 0, float(ZB).sub(off)), p4 = vec3(sin(a2).mul(r).negate().sub(X), 0, float(ZM).sub(cos(a2).mul(r)));
+  const i1 = s.lessThan(2 * X), i2 = s.lessThan(2 * X + ARC), i3 = s.lessThan(4 * X + ARC), H = Math.PI / 2;
+  const p: N = select(i1, p1, select(i2, p2, select(i3, p3, p4))), yaw: N = select(i1, float(-H), select(i2, a1.negate().sub(H), select(i3, float(H), float(H).sub(a2))));
+  let y: N = float(PLAN.road); const straight: N = step(abs(p.x), X);
+  for (const [l, on] of [[A, step(ZM, p.z)], [B, step(p.z, ZM)]] as [typeof A | typeof B, N][]) {
+    for (const [a, b] of l.gaps) { const u: N = p.x.sub(a).div(b - a).clamp(0, 1); y = y.add(u.mul(u.oneMinus()).mul(5.6).mul(on).mul(straight)); }
+    for (const [a, b] of l.pits) { const u: N = p.x.sub(a).div(b - a).clamp(0, 1); y = y.sub(min(1, u.mul(4)).mul(min(1, u.oneMinus().mul(4))).mul(TROUGH).mul(on).mul(straight)); }
+  }
+  return { p: vec3(p.x, y, p.z), yaw };
+};
+const rotY = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
+const rotX = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c))); };
+
+export const U = { run: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
+/** The dead make way for a living body, and for the eye behind it. */
+const part = (p: N): N => { let q = p; for (const [c, r] of [[U.hero, 1.7], [U.eye, 1.5]] as [N, number][]) { const d: N = q.xz.sub(c.xz), l = max(length(d), 0.01), k = max(0, float(r).sub(l)).mul(step(abs(q.y.sub(c.y)), 3)); q = q.add(vec3(d.x.div(l).mul(k), 0, d.y.div(l).mul(k))); } return q; };
+const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<string, Float32Array> = {}) => {
+  const g = new InstancedBufferGeometry(); for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.getAttribute(k)); if (src.index) g.setIndex(src.index);
+  g.setAttribute('seed', new InstancedBufferAttribute(data, 4)); for (const k in more) g.setAttribute(k, new InstancedBufferAttribute(more[k], 4)); g.instanceCount = n; return g;
+};
+const flesh = (seed: N): N => { const p = positionGeometry as N, blood: N = smoothstep(0.25, 0.75, sin(p.y.mul(13).add(seed.w.mul(60)).add(p.x.mul(19))).mul(0.5).add(0.5)).mul(smoothstep(0.7, 1.6, p.y)).mul(step(0.35, fract(seed.w.mul(7.7)))); const grime: N = mx_noise_float(vec3(p.x.mul(7), p.y.mul(5), p.z.mul(7)).add(seed.w.mul(50))).mul(0.5).add(0.5), sc: N = mix(vec3(0.17, 0.165, 0.155), vec3(0.075, 0.066, 0.058), fract(seed.w.mul(13.3))); return mix(sc.mul(grime.mul(0.9).add(0.35)), vec3(0.075, 0.006, 0.004), blood.mul(grime.add(0.25)).clamp(0, 1).mul(0.85)).mul(attribute('ao', 'float') as N).mul(smoothstep(-0.1, 0.9, p.y).mul(0.8).add(0.2)); };
+
+/** Thousands, in two draw calls: the whole run is a function of place in line and time, so the CPU only chooses who is worth drawing, and how finely. */
+export function runners(n: number, rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
+  const d = new Float32Array(n * 4), near = 520, a = runner(wretch(), near), b = runner(wretch(true), n), p = new Vector3();
+  for (let i = 0; i < n; i++) { const u = rand(); d.set([-(RING * 0.035 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
+  const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
+  return { o: [a, b], tick: (eye, dir) => {
+    let i1 = 0, i2 = 0; for (let i = 0; i < n; i++) {
+      ring(d[i * 4] + (U.run.value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42) continue;
+      if (l < 34 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
+    }
+    ga.instanceCount = i1; gb.instanceCount = i2; a.visible = i1 > 0; b.visible = i2 > 0; A4.needsUpdate = B4.needsUpdate = true;
+  } };
+}
+function runner(body: BufferGeometry, n: number): Mesh {
+  const g = inst(body, n, new Float32Array(n * 4)), seed: N = attribute('seed', 'vec4'), limb: N = attribute('limb', 'float');
+  const s: N = seed.x.add(U.run).add(sin(U.time.mul(seed.z.mul(0.5).add(0.3)).add(seed.w.mul(40))).mul(1.6)), { p, yaw } = pathNode(s, seed.y.clamp(-9.3, 9.3));
+  const ph: N = U.time.mul(seed.z.mul(2.2).add(9.2)).add(seed.w.mul(40)), sw: N = sin(ph);
+  const isL = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isA = limb.greaterThan(2.5), side: N = select(limb.equal(1).or(limb.equal(4)), float(1), float(-1));
+  const pivot: N = select(isL, float(0.9), select(isA, float(1.38), float(0))), ang: N = select(isL, sw.mul(side).mul(0.95), select(isA, sw.mul(side).mul(0.8).add(seed.z.greaterThan(0.72).select(float(1.9), float(0.45))), float(0)));
+  const turn = (v: N): N => rotX(v, ang), lean: N = seed.z.mul(-0.2).sub(0.24), sc: N = seed.w.mul(0.16).add(0.92);
+  // Shin folds behind on the back-swing.
+  const g0: N = positionGeometry, fold: N = select(isL, max(0, float(0.46).sub(g0.y)).mul(max(0, cos(ph).mul(side)).mul(1.1)), float(0)), v0 = vec3(g0.x, g0.y.sub(pivot).add(fold.mul(0.5)), g0.z.add(fold));
+  let v: N = turn(v0); v = v.add(vec3(0, pivot, 0)); v = rotX(v, lean).mul(sc); v = v.add(vec3(0, abs(cos(ph)).mul(0.09), 0));
+  const y2: N = yaw.add(sin(U.time.add(seed.w.mul(30))).mul(0.14)), m = new MeshStandardNodeMaterial({ roughness: 0.75 });
+  m.positionNode = rotY(v, y2).add(part(p)); m.normalNode = normalize(varying(transformNormalToView(rotY(rotX(turn(normalGeometry), lean), y2)) as N)) as N; m.colorNode = flesh(seed) as N;
+  const o = new Mesh(g, m); o.frustumCulled = false; return o;
+}
+/** Those who wait: huddled, swaying, some throwing themselves down "one by one". `spots`: x, y, z, yaw; jump < 0 stays. */
+export function waiting(spots: [number, number, number, number, number][], rand: () => number): Mesh {
+  const n = spots.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4); spots.forEach((s, i) => { a.set([s[3], s[4], rand(), rand()], i * 4); b.set([s[0], s[1], s[2], rand()], i * 4); });
+  const g = inst(wretch(), n, a, { spot: b }), seed: N = attribute('seed', 'vec4'), spot: N = attribute('spot', 'vec4'), limb: N = attribute('limb', 'float'), jump: N = step(0, seed.y);
+  const cyc: N = fract(U.time.mul(0.075).add(seed.y)), t: N = max(0, cyc.sub(0.72)).mul(13.3).mul(jump), fly: N = min(1, t.mul(4));
+  const isL = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isA = limb.greaterThan(2.5), sway: N = sin(U.time.mul(seed.z.mul(0.8).add(0.5)).add(seed.w.mul(40)));
+  const pivot: N = select(isL, float(0.9), select(isA, float(1.38), float(0))), ang: N = select(isL, sway.mul(0.05).add(fly.mul(0.5)), select(isA, seed.z.mul(2.2).add(sway.mul(0.12)).add(fly.mul(1.2)), float(0)));
+  const stoop: N = seed.w.mul(-0.38).add(sway.mul(0.05)).sub(fly.mul(0.6)), turn = (v: N): N => rotX(v, ang), g0: N = positionGeometry, low: N = smoothstep(0.7, 1, g0.y);
+  let v: N = turn(vec3(g0.x, g0.y.sub(pivot), g0.z)).add(vec3(0, pivot, 0)); v = v.sub(vec3(0, 0.9, 0)); v = mix(v, rotX(v, stoop), low).add(vec3(0, 0.9, 0)); v = v.mul(seed.w.mul(0.18).add(0.9));
+  const p = vec3(spot.x, spot.y.add(t.mul(3.2)).sub(t.mul(t).mul(5.2)), spot.z.sub(t.mul(4.6))), m = new MeshStandardNodeMaterial({ roughness: 0.75 });
+  m.positionNode = rotY(v, seed.x).add(part(p)); m.normalNode = normalize(varying(transformNormalToView(rotY(turn(normalGeometry), seed.x)) as N)) as N; m.colorNode = flesh(seed) as N;
+  const o = new Mesh(g, m); o.frustumCulled = false; return o;
+}
+/** Gadflies and hornets: specks that hang about the running heads. */
+export function hornets(n: number, rand: () => number): Mesh {
+  const d = new Float32Array(n * 4); for (let i = 0; i < n; i++) d.set([-rand() * RING, (rand() - 0.5) * 19, rand(), rand()], i * 4);
+  const g = inst(new TetrahedronGeometry(0.035), n, d), seed: N = attribute('seed', 'vec4'), { p } = pathNode(seed.x.add(U.run.mul(0.93)), seed.y), t: N = U.time.mul(seed.z.mul(3).add(3)).add(seed.w.mul(90));
+  const m = new MeshStandardNodeMaterial({ color: 0x0c0a06, roughness: 0.3 }); m.emissiveNode = vec3(0.5, 0.26, 0.05).mul(step(0.6, seed.w)).mul(0.5) as N;
+  m.positionNode = (positionGeometry as N).mul(vec3(1, 1, 2.2)).add(p).add(vec3(sin(t).mul(0.9).add(sin(t.mul(2.7)).mul(0.3)), sin(t.mul(1.7)).mul(0.5).add(seed.z.mul(1.6)).add(1.2), cos(t.mul(1.3)).mul(0.9))) as N;
+  const o = new Mesh(g, m); o.frustumCulled = false; return o;
+}
