@@ -29,6 +29,8 @@ export function spires(r: R): Group {
   for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2 + r() * 0.1, d = 74 + r() * 26, [x, z] = polar(a, d); if (z > -204 && Math.abs(x - X) < 30 || Math.hypot(x - 41, z + 201) < 14 || x < -62 && Math.abs(z + 296) < 16) continue; out.push(fang(x, z, -90, -44 + r() * 52, 3 + r() * 4, 7 + r() * 12, i)); }
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + 0.2, [x, z] = polar(a, 29 + r() * 3); if (x < X - 14 && z > Z - 24 && z < Z + 20 || x > X + 14 && Math.abs(z - Z) < 16) continue; out.push(fang(x, z, -90, -24 + r() * 14, 3 + r() * 2, 5, i + 60)); }
   for (const [sx, sz, h] of [[1, 1, 9], [-1, -1, 21], [1, -1, 15]]) out.push(fang(X + sx * 20.2, Z + sz * 20.2, -88, h, 4.2, 6, sx * 3 + sz + 90));
+  // The last ledges: a throat of leaning stone, down toward the rain.
+  for (const [x, z, t, d, b] of [[-70, -286, -30, 2.4, 6], [-88, -286, -36, 2, 5], [-72, -307, -34, 2.6, 5], [-92, -309, -28, 3, 9], [-99, -291, -31, 2.4, 8], [-104, -311, -34, 2.2, 6], [-116, -293, -26, 3, 11], [-114, -312, -30, 3, 10]] as const) { const s = z > -298 ? -1 : 1; out.push(fang(x, z, -90, t, d, b, x, [0.25, s * 0.97])); }
   // A broken crown about the summit: ribs that lean in over the one still place.
   for (const [x, z, h, b, tx, tz] of [[-8.4, -10.4, 12, 5, 0.6, 0.8], [-4.6, -11, 14.5, 6.5, 0.2, 1], [0.6, -10.8, 11, 5, -0.1, 1], [4.3, -10.2, 13, 6, -0.6, 0.8], [-8.4, 10.2, 7, 3, 0.7, -0.7], [-4, 10.6, 4.4, 1.6, 0.2, -1], [1.6, 10.4, 8, 3.4, -0.2, -1]]) crown.push(fang(S.x + x, S.z + z * 0.8, S.y - 1.4, S.y + h, 0.95, b, x + z, [tx, tz]));
   crown.push(carve(small('root', [S.x - 2.5, S.y - 7.6, S.z], [6.3, 6, 8.6], 0), { cell: 0.9, rough: 1, taper: 0.62, down: 0, tint: 0xc9c1d4, bevel: 0.2 }));

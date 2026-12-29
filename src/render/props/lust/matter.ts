@@ -6,7 +6,7 @@ const once = <M extends Material>(k: string, f: () => M): M => { let m = cache.g
 export const rim = (hex: number, k: number, pow = 3) => color(hex).mul(float(1).sub(normalView.dot(positionViewDirection).clamp(0, 1)).pow(pow).mul(k));
 
 /** Engraver's line: courses of fine cuts that follow the form. They fade before they can shimmer. */
-const cuts = (bend: Node<'float'>, per = 7) => { const q = positionWorld.y.mul(per).add(positionWorld.x.add(positionWorld.z).mul(per * 0.22)).add(bend.mul(3.2)), w = fwidth(q), l = abs(fract(q).sub(0.5)).mul(2); return mix(float(1), smoothstep(0.1, 0.5, l), float(0.42).mul(float(1).sub(smoothstep(0.45, 0.75, abs(normalWorldGeometry.y)))).mul(float(1).sub(smoothstep(0.18, 0.55, w)))); };
+const cuts = (bend: Node<'float'>, per = 7) => { const q = positionWorld.y.mul(per).add(positionWorld.x.add(positionWorld.z).mul(per * 0.22)).add(bend.mul(3.2)), w = fwidth(q), l = abs(fract(q).sub(0.5)).mul(2); return mix(float(1), smoothstep(0.1, 0.5, l), float(0.3).mul(float(1).sub(smoothstep(0.45, 0.75, abs(normalWorldGeometry.y)))).mul(float(1).sub(smoothstep(0.18, 0.55, w)))); };
 /** Living rock: strata, broken grain, pale dust where feet can stand. Vertex colour carries the tint. */
 export const rock = (cut = true) => once('rock' + cut, () => {
   const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.94 }), p = positionWorld;
@@ -21,7 +21,7 @@ export const masonry = () => once('masonry', () => {
   const f = vec2(fract(bx), fract(q.y.div(0.92))), joint = smoothstep(0, 0.035, f.x).mul(smoothstep(1, 0.965, f.x)).mul(smoothstep(0, 0.07, f.y)).mul(smoothstep(1, 0.93, f.y));
   const per = fract(floor(bx).mul(12.9898).add(row.mul(78.233)).sin().mul(43758.5453)), worn = mx_noise_float(p.mul(0.9)), grain = mx_noise_float(p.mul(3.1)).add(mx_noise_float(p.mul(8.7)).mul(0.5)), stain = mx_noise_float(vec3(p.x.mul(0.7), p.y.mul(0.16), p.z.mul(0.7)));
   const jt = mix(joint, float(1), smoothstep(-0.05, 0.45, worn)), h = jt.mul(0.6).add(grain.mul(0.25)).add(per.mul(0.25)), top = smoothstep(0.75, 0.97, normalWorldGeometry.y);
-  m.colorNode = vec3(0.34, 0.325, 0.35).mul(per.mul(0.38).add(0.66)).mul(jt.mul(0.62).add(0.38)).mul(stain.mul(0.5).add(0.9)).mul(grain.mul(0.22).add(1)).mul(cuts(worn, 6)).mul(mix(float(1), float(1.45), top));
+  m.colorNode = vec3(0.34, 0.325, 0.35).mul(per.mul(0.38).add(0.66)).mul(jt.mul(0.62).add(0.38)).mul(stain.mul(0.5).add(0.9)).mul(grain.mul(0.22).add(1)).mul(mix(float(1), float(1.45), top));
   m.normalNode = bumpMap(h, float(1.7)); m.emissiveNode = rim(0x6b6590, 0.04); return m;
 });
 /** Wind-scoured rock no hand can hold: dark, wet, vertical flutes. */

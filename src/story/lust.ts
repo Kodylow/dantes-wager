@@ -40,7 +40,8 @@ const onSpire: Cast[] = [{ who: 'dante', p: out(0.6, 0, 0.5), yaw: faceOut }, { 
 const semiramis: Scene = {
   id: 'lust-semiramis', canto: 'Canto V', teach: { point: 'She did not master her desire. She rewrote the law until it was no longer a fault.', source: 'Inferno 5.52–60' },
   shots: [
-    { dur: 6.5, from: out(-1, 3, 6.5), to: out(-0.8, 2.9, 5.8), look: out(2, 2.2, -6), fov: 48, cast: [...onSpire, empressAt], line: say('virgil', 52, 54, 'The first of those, of whom intelligence Thou fain wouldst have, The empress was of many languages.') },
+    { dur: 6.5, from: out(-1, 3, 6.5), to: out(-0.8, 2.9, 5.8), look: out(2, 2.2, -6), fov: 48, cast: [...onSpire, empressAt], line: say('virgil', 52, 53, 'The first of those, of whom intelligence Thou fain wouldst have,') },
+    { dur: 4.5, from: out(0.4, 1.5, 3.2), to: out(0.5, 1.6, 2.6), look: out(3.4, 3.2, -7.2), fov: 38, cast: [...onSpire, empressAt], line: say('virgil', 54, 54, 'The empress was of many languages.') },
     { dur: 8, from: out(1.4, 1.7, -2.4), to: out(1.7, 1.9, -3), look: out(3.5, 3.6, -7.3), fov: 42, cast: [empressAt], line: say('virgil', 55, 57, 'To sensual vices she was so abandoned, That lustful she made licit in her law, To remove the blame to which she had been led.') },
     { dur: 5.5, from: out(-4, 4, 8), to: out(-5, 5, 9.5), look: out(2, 1.8, -5), fov: 50, cast: [...onSpire, { ...empressAt, p: out(4, 3, -7.6), to: out(14, 8, -26) }], line: say('virgil', 58, 58, 'She is Semiramis, of whom we read') },
   ],

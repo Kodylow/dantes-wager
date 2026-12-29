@@ -98,17 +98,23 @@ export function gusts(r: R): Group {
 }
 /** Rags tied to the standing stones. They hang in the lull, stir a second before the gust, and stream when it blows. */
 function rags(r: R): Mesh {
-  const base = new PlaneGeometry(1, 1, 3, 14).translate(0, -0.5, 0), A: number[] = [], B: number[] = [], C: number[] = []; let n = 0;
+  const base = new PlaneGeometry(1, 1, 2, 18).translate(0, -0.5, 0), A: number[] = [], B: number[] = [], C: number[] = []; let n = 0;
   for (const s of level.solids) if (s.id.startsWith('menhir')) {
     const w = level.winds.filter(q => Math.abs(q.dir.y) < 0.5 && q.period !== 4).sort((p, q) => Math.hypot(p.zone.c.x - s.c.x, p.zone.c.z - s.c.z) - Math.hypot(q.zone.c.x - s.c.x, q.zone.c.z - s.c.z))[0];
-    for (let i = 0; i < 5; i++) { const yaw = r() * 6.28; A.push(s.c.x + Math.sin(yaw) * 0.45, s.c.y + s.h.y - 0.25 - i * 0.16, s.c.z + Math.cos(yaw) * 0.45, w.phase); B.push(Math.atan2(w.dir.x, w.dir.z), w.on, w.period, 1.5 + r() * 1.3); C.push(yaw, 0.12 + r() * 0.2, r() * 6, 0); n++; }
+    for (let i = 0; i < 8; i++) { const yaw = r() * 6.28; A.push(s.c.x + Math.sin(yaw) * 0.45, s.c.y + s.h.y - 0.25 - i * 0.11, s.c.z + Math.cos(yaw) * 0.45, w.phase); B.push(Math.atan2(w.dir.x, w.dir.z), w.on, w.period, 1.6 + r() * 1.9); C.push(yaw, 0.03 + r() * 0.07, r() * 6, 0); n++; }
   }
   const g = new InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.getAttribute('position') as BufferAttribute); g.setAttribute('normal', base.getAttribute('normal') as BufferAttribute); g.setAttribute('uv', base.getAttribute('uv') as BufferAttribute);
   for (const [k, d] of [['aA', A], ['aB', B], ['aC', C]] as const) g.setAttribute(k, new InstancedBufferAttribute(new Float32Array(d), 4)); g.instanceCount = n;
   const a = attribute<'vec4'>('aA', 'vec4'), b = attribute<'vec4'>('aB', 'vec4'), c = attribute<'vec4'>('aC', 'vec4'), t = mod(gust.add(a.w).add(LEAD), b.z), l = positionLocal.y.negate(), x = positionLocal.x.mul(float(1).sub(l.mul(0.6)));
   const warn = smoothstep(0, 0.5, t).mul(0.42), full = smoothstep(LEAD - 0.12, LEAD + 0.12, t), out = float(1).sub(smoothstep(b.y.add(LEAD), b.y.add(LEAD + 0.6), t)), k = warn.add(full.mul(0.58)).mul(out);
   const dir = vec3(sin(b.x), 0, cos(b.x)), side = vec3(cos(b.x), 0, sin(b.x).negate()), along = mix(vec3(0, -1, 0), dir.add(vec3(0, -0.12, 0)), k).normalize(), flap = sin(l.mul(7).sub(gust.mul(17)).add(c.z)).mul(l).mul(k.mul(0.26).add(0.02));
-  const m = new MeshStandardNodeMaterial({ color: 0xd8d0dc, roughness: 1, side: DoubleSide }); m.emissiveNode = color(0x6a6078).mul(0.35);
+  const m = new MeshStandardNodeMaterial({ color: 0xa39ba8, roughness: 1, side: DoubleSide }); m.emissiveNode = color(0x6a6078).mul(0.35);
   m.positionNode = vec4(a.xyz.add(along.mul(l).mul(b.w)).add(side.mul(flap)).add(mix(vec3(sin(c.x.add(1.57)), 0, cos(c.x.add(1.57))), vec3(0, 1, 0), k).mul(x.mul(c.y).mul(2))), 1).xyz;
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
+}
+/** Beyond the storm's edge the third circle begins: the first of the endless rain, over the last ledges. */
+export function rain(r: R): Mesh {
+  const A: number[] = [], B: number[] = []; for (let i = 0; i < 900; i++) { A.push(-84 - r() * 44, -58, -302 + (r() - 0.5) * 34, r() * 40); B.push(0, 0.1 + r() * 0.12, 0.35 + r() * 0.4, 0); }
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }); m.colorNode = color(0x6d7088).mul(smoothstep(1.5, 9, positionWorld.distance(cameraPosition)).mul(0.3));
+  return flock(new BoxGeometry(0.02, 0.02, 3), { aA: A, aB: B }, m, at => { const a = at('aA'), b = at('aB'), d = mod(a.w.add(idle.mul(19)), 40); return { p: vec3(a.x.add(d.mul(b.y)), a.y.add(40).sub(d), a.z), f: vec3(b.y, -1, 0), roll: float(0), size: b.z.mul(1.4) }; });
 }

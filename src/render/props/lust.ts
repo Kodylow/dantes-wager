@@ -4,7 +4,7 @@ import { SCENES } from '../../story/index.ts';
 import { SUMMIT } from '../../levels/lust/plan.ts';
 import { minos, tail } from './lust/minos.ts';
 import { book, funnel, hall, spires } from './lust/place.ts';
-import { bodies, flow, gust, gusts, idle, queue, river } from './lust/shades.ts';
+import { bodies, flow, gust, gusts, idle, queue, rain, river } from './lust/shades.ts';
 import { stone } from './lust/stone.ts';
 
 /** How hard the storm turns. It stops, wholly, from the moment Dante stands on the summit until he falls. */
@@ -25,6 +25,6 @@ const storm: Tick = (time, dt, sim, scene) => {
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
 const props: PropSet = {
   'lust-stone': r => { seen.length = 0; return stone(r); }, 'lust-hall': r => { const h = hall(r); within(h.getObjectByName('inner')!, 99, -214); return h; }, 'lust-spires': spires, 'lust-tail': () => within(tail(), 99, -214), 'lust-minos': () => within(minos(), 99, -214), 'lust-queue': r => within(queue(r), 99, -181), 'lust-gusts': r => within(gusts(r), -176, -999), 'lust-book': book,
-  'lust-funnel': () => { const g = new Group(); g.add(funnel()); g.userData.tick = storm; return g; }, 'lust-river': r => within(river(r), -176, -999),
+  'lust-funnel': () => { const g = new Group(); g.add(funnel()); g.userData.tick = storm; return g; }, 'lust-rain': r => within(rain(r), -280, -999), 'lust-river': r => within(river(r), -176, -999),
 };
 export default props;

@@ -19,7 +19,7 @@ function dressOf(s: Solid): Dress {
 }
 /** One stone: a gridded box, weathered. Rock ledges run down into the abyss as crags, narrow at the waist and wide at the root. */
 function carve(s: Solid, d: Dress): BufferGeometry {
-  const { x: hx, y: hy, z: hz } = s.h, H = hy * 2 + d.down, pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], cos = Math.cos(s.yaw), sin = Math.sin(s.yaw); C.setHex(d.tint);
+  const { x: hx, y: hy, z: hz } = s.h, H = hy * 2 + d.down, pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), sink = (Math.abs(Math.round(s.c.x * 13 + s.h.x * 71 + s.c.z * 29)) % 7) * 0.005; C.setHex(d.tint);
   const put = (lx: number, t: number, lz: number, u: number, w: number, nx: number, nz: number) => {
     const depth = t * H, y0 = s.c.y + hy - depth, e = Math.max(Math.abs(lx) / hx, Math.abs(lz) / hz), wx = s.c.x + lx * cos + lz * sin, wz = s.c.z - lx * sin + lz * cos;
     // Waist below the ledge, root at the bottom.
@@ -27,7 +27,7 @@ function carve(s: Solid, d: Dress): BufferGeometry {
     let x = lx * waist, z = lz * waist, y = y0; const bite = (q: number) => d.rough > 0.15 ? Math.min(0.2, Math.max(0, 0.09 + noise(wx * 0.9 + q, 3, wz * 0.9) * 0.2)) : d.bevel * 0.4, near = Math.min(1, depth / 2.5), n = fbm(wx * 0.33, y0 * 0.24, wz * 0.33), f = fbm(wx * 1.1, y0 * 0.8, wz * 1.1, 2);
     if (nx || nz) { const amp = d.rough * (0.35 + near * (d.down > 6 ? 2.2 : 0.65)), k = (n * 1.3 + f * 0.6) * amp - d.rough * 0.25 * (1 - near) - (depth < 0.05 ? bite(0) : 0); x += nx * (near < 1 ? Math.min(0.03, k) : k); z += nz * (near < 1 ? Math.min(0.03, k) : k); }
     else if (t < 0.5) { if (e > 0.985) { x -= Math.sign(lx) * bite(0) * +(Math.abs(lx) / hx > 0.985); z -= Math.sign(lz) * bite(0) * +(Math.abs(lz) / hz > 0.985); } y += Math.min(0, f * 0.07); }
-    pos.push(s.c.x + x * cos + z * sin, y, s.c.z - x * sin + z * cos); uv.push(u, w); const g = 1 + n * 0.35; col.push(C.r * g, C.g * g, C.b * g);
+    pos.push(s.c.x + x * cos + z * sin, y - sink, s.c.z - x * sin + z * cos); uv.push(u, w); const g = 1 + n * 0.35, k = +!(nx || nz) * 0.75; for (const q of [C.r, C.g, C.b]) col.push((q + (0.62 - q) * k) * g);
   };
   const face = (U: number, W: number, fn: (a: number, b: number) => void) => { const nu = Math.max(1, Math.min(48, Math.ceil(U / d.cell))), nw = Math.max(1, Math.min(48, Math.ceil(W / (d.down > 6 ? d.cell * 1.8 : d.cell)))), o = pos.length / 3; for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) fn(i / nu, j / nw); for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i; idx.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); } };
   for (const q of [1, -1]) {
