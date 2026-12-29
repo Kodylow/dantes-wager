@@ -48,9 +48,9 @@ def laurel(b, hull, front=None, nape=None, seed=3):
     """Two boughs of old gilded bronze laid on the hood, that meet over the brow and part at the nape: nine leaves a side and nine berries, for the nine circles."""
     rs = np.random.default_rng(seed); V, F, U = [], [], []; brow = hull[(np.abs(hull[:, 0]) < .012) & (hull[:, 2] > 1.58)]; mid = np.median(brow[:, 1]); brow = brow[brow[:, 1] < mid - .03]; front = brow[:, 2].min() + .026; nape = front - .085; near = hull[(hull[:, 2] > nape - .04) & (hull[:, 2] < front + .05)]; at = np.array([0, (near[:, 1].min() + near[:, 1].max()) / 2, front])
     high = lambda t: front + (nape - front) * t ** .8
-    def far(a, z): d = np.array([np.sin(a), -np.cos(a)]); q = near[np.abs(near[:, 2] - z) < .014]; q = q[:, :2] - at[:2]; s = q @ d; s = s[np.abs(q @ [d[1], -d[0]]) < .016]; return s.max() if len(s) else np.nan
+    def far(a, z): d = np.array([np.sin(a), -np.cos(a)]); q = near[np.abs(near[:, 2] - z) < .006]; q = q[:, :2] - at[:2]; s = q @ d; s = s[np.abs(q @ [d[1], -d[0]]) < .016]; return s.max() if len(s) else np.nan
     ts = np.linspace(0, 1, 48); reach = {}
-    for k in (1, -1): g = np.array([far(k * np.pi * (.012 + .93 * t), high(t)) for t in ts]); ok = np.isfinite(g); reach[k] = N.gaussian_filter1d(np.interp(ts, ts[ok], g[ok]), 1.5) + .005
+    for k in (1, -1): g = np.array([far(k * np.pi * (.012 + .93 * t), high(t)) for t in ts]); ok = np.isfinite(g); reach[k] = N.gaussian_filter1d(np.interp(ts, ts[ok], g[ok]), 1.5) + .003
     def ring(t, k): t = min(max(t, 0), 1); a = np.pi * (.012 + .93 * t); r = np.interp(t, ts, reach[k]); return np.array([at[0] + k * np.sin(a) * r, at[1] - np.cos(a) * r, high(t)])
     def leaf(p, along, out, up, l, w):
         """A blade folded along its rib and bent back at the tip."""
@@ -113,14 +113,14 @@ def void(b, J):
     if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
     for l in o.data.uv_layers[0].data: l.uv = (.74 + l.uv[0] % 1 * .02, .1)
     b.parts.append(dict(ob=o, tile=1, tag='void', weigh=lambda p, names: (lambda t, W: (W.__setitem__((slice(None), names.index('Head')), t), W.__setitem__((slice(None), names.index('Neck1')), 1 - t), W)[2])(np.clip((p[:, 2] - H[2] + .10) / .1, 0, 1), np.zeros((len(p), len(names)), np.float32))))
-def face(b, J, hv, files, at=(0, -.006, .052), size=.82, kept=None):
+def face(b, J, hv, files, at=(0, -.020, .050), size=.82, kept=None):
     """His own head (head.py), set in the hood. at: where the middle between his ears comes, from the head's joint. The hood hides the back of it, so only what can be seen is kept."""
     H = np.array(J['Head']); w = D.BUST; low, col, got = D.grown(files[0], files[1], files[2], w, kept); ear = np.array(w['ear']); put = lambda p: (p - ear) * size + H + at
     v = D.get(low.data.vertices, 'co'); lo = v[:, 2].min(); low.data.vertices.foreach_set('co', put(v).astype(np.float32).ravel()); bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=mathutils.Vector(put(np.array([0, 0, lo + w['cut']]))), plane_no=mathutils.Vector((0, 0, -1)), clear_outer=True)
     foot = put(np.array([0, 0, lo + w['cut']]))[2]; bmesh.ops.triangulate(bm, faces=bm.faces)
     for q in bm.verts:   # shoulders of the bust are drawn in under the collar
-        t = np.clip((H[2] - .015 - q.co.z) / .05, 0, 1); q.co.x *= 1 - t * (1 - min(1, .062 / max(abs(q.co.x), .062))); q.co.y = H[1] + .02 + (q.co.y - H[1] - .02) * (1 - t * (1 - min(1, .062 / max(abs(q.co.y - H[1] - .02), .062))))
-        if put(np.array([0, 0, w['collar']]))[2] > q.co.z: d = np.array([q.co.x, q.co.y - H[1] - .02]); d = d / (np.linalg.norm(d) + 1e-6) * .005; q.co.x += d[0]; q.co.y += d[1]
+        own = (np.array(q.co) - H - at) / size + ear; chin = np.clip((-.066 - own[1]) / .02, 0, 1) * np.clip((own[2] - .080) / .012, 0, 1); t = np.clip((H[2] - .015 - q.co.z) / .05, 0, 1) * (1 - chin); q.co.x *= 1 - t * (1 - min(1, .062 / max(abs(q.co.x), .062))); q.co.y = H[1] + .02 + (q.co.y - H[1] - .02) * (1 - t * (1 - min(1, .062 / max(abs(q.co.y - H[1] - .02), .062))))
+        if D.collar(own[1]) > own[2]: d = np.array([q.co.x, q.co.y - H[1] - .02]); d = d / (np.linalg.norm(d) + 1e-6) * .005; q.co.x += d[0]; q.co.y += d[1]
     c = H + [0, .01, .06]; near = hv[(hv[:, 2] > H[2] - .02) & (np.linalg.norm(hv - c, axis=1) < .26)] - c; far = np.linalg.norm(near, axis=1); tree = cKDTree(near / far[:, None])
     for q in bm.verts:   # the cap may nowhere come through the hood
         d = np.array(q.co) - c; l = np.linalg.norm(d)
@@ -129,6 +129,9 @@ def face(b, J, hv, files, at=(0, -.006, .052), size=.82, kept=None):
     b.add(low, b.tile(np.dstack([base, np.ones((TILE, TILE))]).astype(np.float32), rough.astype(np.float32), np.zeros((TILE, TILE), np.float32), got['n']), tag='head')
     def weigh(p, names): t = np.clip((p[:, 2] - H[2] + .055) / .06, 0, 1); W = np.zeros((len(p), len(names)), np.float32); W[:, names.index('Head')] = t; W[:, names.index('Neck1')] = 1 - t; return W
     b.parts[-1]['weigh'] = weigh
+def opened(p, J):
+    """The mouth of the hood drawn back, so that his cheek, the linen cap and his profile are seen."""
+    p = np.array(p, np.float64); H = np.array(J['Head']); ease = lambda t: (lambda t: t * t * (3 - 2 * t))(np.clip(t, 0, 1)); y, z = p[:, 1] - H[1], p[:, 2] - H[2]; w = ease((.03 - y) / .10) * ease((z + .13) / .09) * (np.abs(p[:, 0]) < .19) * (z < .3); p[:, 1] += w * (.058 - .034 * ease((z - .07) / .08)); return p
 def under(b, J, r=(.080, .060, .046, .036)):
     """Plain dark hose inside the grown clothes. Where a coat tail lifts off a thigh the figure has nothing behind it; this is what is seen there."""
     V, F, who = [], [], []; n = 12
@@ -198,6 +201,7 @@ def dante(path, front, behind, wool, src, out, who='dante'):
     low.data.update()
     if os.environ.get('KEPT'): got = dict(np.load(kept))
     else: got = G.laid(high, low); got['ao'] = G.aired(low); np.savez(kept, **got)
+    lv = D.get(low.data.vertices, 'co'); low.data.vertices.foreach_set('co', opened(lv, J).astype(np.float32).ravel()); low.data.update(); hv = opened(hv, J).astype(np.float32)
     coat, feel, nr, ao, P, nw = (got[k] for k in ('coat', 'feel', 'n', 'ao', 'P', 'nw'))
     own = coat; coat = onto(coat, unlean(P, thin), nw, [View(front, v, a), View(behind, v, a, True)]); core = G.sealed(high, .01, 0); core.name = 'core'; bpy.data.objects.remove(high); low.data.materials.clear()
     col, rough, metal, nr = G.worn(np.clip(coat, 0, 1), np.where(feel[..., 0] > .35, np.clip(feel[..., 1] * .7 + .28, .50, 1), np.clip(feel[..., 1] * .5 + .46, .64, 1)), feel[..., 0] * (feel[..., 0] > .35), nr, ao, P, .3, 0); col, brass = neutral(col, own, feel[..., 0]); g = col @ np.array([.3, .59, .11], np.float32); streak = g - N.gaussian_filter(g, 9); rough = np.clip(rough - np.where(feel[..., 0] > .35, .8, 1.2) * streak, .46, 1).astype(np.float32); metal = np.maximum(metal, brass * .95); rough = rough * (1 - brass) + np.clip(.34 - streak, .2, .6) * brass; col = col * (1 - brass[..., None]) + brass[..., None] * np.array([.78, .50, .20], np.float32) * np.clip(g / .30, .25, 1.25)[..., None]

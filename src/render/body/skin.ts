@@ -26,7 +26,7 @@ import { mapped, takeAt, wayAt, type Act, type Take } from './takes.ts';
 import type { Way } from '../../sim/combat/moves.ts';
 import { clockOf, mixOf, PARTS, type Cycle, type Gait } from './gait.ts';
 import type { Frame } from './cloth.ts';
-import { ankle, roll, wrist } from './man.ts';
+import { ankle, roll, wrist, QUICK } from './man.ts';
 import { Mover, type Trip } from './mover.ts';
 import { VEIL, veiled, type Look } from './material.ts';
 import { B, limbQuat, P, side, type Pose, type Skel } from './skel.ts';
@@ -69,6 +69,8 @@ export function named(id: string, nth = 0, has: (c: string) => boolean = c => ma
   // A clip of dying is called by the way the body falls. The one to the left was spoilt in the recording and goes through the floor: `mirrored` turns the other round.
   if (what === 'death' && s) return who === 'brute' && (s === 'F' || s === 'B') ? own('deathF') : of(`umbra/death${s === 'F' ? nth % 3 ? 'B' : 'F' : s === 'B' ? 'F' : 'L'}`); if (id === `${who}/down/front`) return of('umbra/down'); if (what === 'getup' && !side || what === 'launch' || what === 'broken') return of(`umbra/${what}`); return null;
 }
+/** Recordings for a cutscene, of men who kneel, sit or lie: they rest on whatever part of them is lowest, and the sword stays at the hip. */
+const RESTS = /^shade\//, SLUNG: Record<string, readonly [number, number, number]> = { 'shade/lie': [-0.1, -0.99, -0.02], 'shade/kneel': [-0.12, -0.42, 0.9], 'shade/seat': [-0.2, -0.2, 0.96] };
 const LIES = [['Head', 0.11], ['Chest', 0.13], ['Spine1', 0.12], ['Hips', 0.12], ['LeftShin', 0.06], ['RightShin', 0.06], ['LeftArm', 0.07], ['RightArm', 0.07]] as const;
 const TAU = Math.PI * 2, RAD = Math.PI / 180, REEL = /\/(flinch|stagger)\//, EUL = new Euler();
 // --- when -----------------------------------------------------------------------
@@ -175,11 +177,14 @@ export class Skin {
     // How a hand closes is taken from one that is holding a sword.
     const any = clipIds().find(c => c === (id === 'hero' ? 'hero/light1' : id === 'brute' ? 'brute/idle' : 'umbra/cut')); if (any) { this.sample(any, marksOf(any)!.hit[0] ?? 0); FINGERS.forEach(f => SIDES.forEach(s => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`); if (i !== undefined) this.fist[i].copy(this.q[i]); }))); SIDES.forEach((s, h) => FINGERS.forEach(f => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`), o = this.n.get(`Right${f}${j}`); if (i !== undefined && o !== undefined && !h) { const q = this.fist[o]; this.fist[i].set(q.x, -q.y, -q.z, q.w); } }))); }
     const sh = k.b.sheath; if (sh) {
-      a1.set(...sh.d).normalize(); a2.copy(a1).negate(); a3.copy(UP).cross(a2).normalize(); this.sheathQ.setFromRotationMatrix(m4.makeBasis(a3, new Vector3().crossVectors(a2, a3), a2));
+      this.slung = this.sling(sh.d);
       leather ??= new MeshStandardNodeMaterial({ color: 0x1a0f0a, roughness: 0.55 }); const g = new BoxGeometry(0.058, 0.02, 0.74, 1, 1, 6), pos = g.getAttribute('position'); for (let i = 0; i < pos.count; i++) { const t = clamp(0.5 - pos.getZ(i) / 0.74), f = 1 - 0.45 * t * t; pos.setX(i, pos.getX(i) * f); pos.setY(i, pos.getY(i) * f); } g.computeVertexNormals();
-      const s = new Mesh(g, leather), h = rig.bone('Hips'); s.castShadow = true; s.quaternion.copy(this.sheathQ); s.position.set(...sh.p).sub(k.bindP[B.pelvis]).addScaledVector(a1, 0.42); h.add(s);
+      const s = new Mesh(g, leather), h = rig.bone('Hips'); s.castShadow = true; h.add(s); this.scabbard = { o: s, at: new Vector3(...sh.p).sub(k.bindP[B.pelvis]), d: sh.d }; this.sling(sh.d);
     }
   }
+  private scabbard: { o: Object3D; at: Vector3; d: readonly number[] } | null = null; private slung = '';
+  /** Which way the scabbard hangs from the hip. It swings to lie along a man who lies down, and back behind one who kneels, or it would stand in the air or in the ground. */
+  private sling(d: readonly number[]) { const s = this.scabbard; a1.set(d[0], d[1], d[2]).normalize(); a2.copy(a1).negate(); a3.copy(UP).cross(a2).normalize(); this.sheathQ.setFromRotationMatrix(m4.makeBasis(a3, new Vector3().crossVectors(a2, a3), a2)); if (s) { s.o.quaternion.copy(this.sheathQ); s.o.position.copy(s.at).addScaledVector(a1, 0.42); } return d.join(); }
   get swing() { return { bone: this.blade as Object3D, base: SWORD[this.id]?.base ?? 0, tip: SWORD[this.id]?.tip ?? 0 }; }
   has(id: string) { return this.find(id) !== null; }
   private names = new Map<string, string | null>();
@@ -254,6 +259,38 @@ export class Skin {
   private travel(t: Trip, w: Frame, dt: number, live: number, armed: number, begins: boolean): boolean {
     const m = this.mover!; if (begins) { m.begin(t); this.ready = t.kit === 'g' ? 1 : 0; } m.step(t, dt); this.ready += ((t.kit === 'g' ? t.st === 'dodge' ? 0.5 : t.st === 'ground' ? 0.92 : 0 : 0) - this.ready) * (1 - Math.exp(-dt * 9)); const cut = begins || m.span > 0; if (cut && live > 0 && !this.first) { this.lay(m.take, m.at - live * 30 * m.rate, m, w, armed); this.blend.before(this.q, this.hips); } this.lay(m.take, m.at, m, w, armed); return cut;
   }
+  private drew: Quaternion[] = []; private quick: number[] | null = null; private held6: [number, Quaternion][] = [];
+  /** After everything has had its say, no joint of his is drawn turning faster than a man's can, whatever asked for it: it takes the short way there in the next few pictures. Busy with a blow he may go as fast as a man at all can; otherwise at less than half that. */
+  private temper(live: number, blow: boolean, cold: boolean) {
+    const Q = this.shown; this.held6.length = 0; this.quick ??= this.parts.map(p => { const n = p.o.name; return /Hand$/.test(n) ? QUICK.wrist : n.endsWith('ForeArm') ? QUICK.elbow : n.endsWith('Shoulder') ? QUICK.back : n.endsWith('Arm') ? QUICK.arm : n.endsWith('Leg') ? QUICK.thigh : n.endsWith('Shin') ? QUICK.knee : /Foot$|Toe/.test(n) ? QUICK.foot : /Spine|Chest/.test(n) ? QUICK.back : /Neck|Head/.test(n) ? QUICK.neck : 0; });
+    if (!cold && this.drew.length && live > 0) Q.forEach((q, i) => { const n = this.parts[i].o.name, m = this.quick![i] * RAD * live * (blow || !/Arm|Hand|Neck|Head|Spine|Chest/.test(n) ? 0.96 : 0.42); if (!m) return; const a = this.drew[i].angleTo(q); if (a <= m) return; this.held6.push([i, q.clone()]); q.slerpQuaternions(this.drew[i], q1.copy(q), m / a); this.parts[i].o.quaternion.copy(q); });
+    Q.forEach((q, i) => { if (this.drew[i]) this.drew[i].copy(q); else this.drew.push(q.clone()); });
+  }
+  // --- small things he does with the sword ---
+  private rite = 0; private hang = 0; private whip = 9; private arms6: { j: number; q: Quaternion }[] | null = null;
+  /** Throws the blood off the blade. False while his hands are still busy with the last blow. */ flick(): boolean { if (this.idler < 0.55 || this.playing !== 'go' || this.whip < 0.8) return false; this.whip = 0; return true; }
+  /** On top of whatever carries him: the flick of the blade, and at prayer both hands on the sword, stood before him on its point like a cross. Returns how far the sword is out of its place and into theirs. */
+  private hands(k: Skel, live: number, hips: Vector3): number {
+    const kneels = this.playing === 'go' && this.mover?.take.kind === 'kneel'; this.rite = clamp(this.rite + (kneels ? live : -live * 2.6), 0, 1.7); this.whip += live; const Q = this.shown, i = (n: string) => this.n.get(n)!; const T = this.mover?.take, low = this.playing === 'go' && T && T.set === 'a' && !/dodge|roll/.test(T.kind) ? 1 - this.ready : 0; this.hang += (low - this.hang) * (1 - Math.exp(-live * 8)); if (this.hang < 0.01) this.hang = 0; if (this.rite <= 0 && this.whip > 0.7 && !this.hang) return 0;
+    this.arms6 = SIDES.flatMap(s => ['Shoulder', 'Arm', 'ForeArm', 'Hand', ...FINGERS.flatMap(f => [f + 1, f + 2])].flatMap(b => { const j = this.n.get(s + b); return j === undefined ? [] : [{ j, q: Q[j].clone() }]; })); this.fk(Q, hips);
+    // The sword hangs from a loose hand, its point ahead of him and near the ground, whatever the take did with an empty one.
+    if (this.hang > 0) { const h = i('RightHand'), f = i('RightForeArm'), q = this.gq[h].clone(), d = new Vector3(0, 0, -1).applyQuaternion(q2.copy(q).multiply(this.grip[1].q)), to = new Vector3(0.16, -0.78, -0.6).normalize(); q.premultiply(q1.setFromUnitVectors(d, to).slerp(q2.identity(), 1 - 0.9 * this.hang)); this.set(h, q, Q); const e = Q[h].toArray() as [number, number, number, number]; Q[h].fromArray(wrist(roll(Q[f].toArray() as [number, number, number, number], e, 1), 1, false)); this.fk(Q, hips); }
+    if (this.whip <= 0.7 && this.playing === 'go') {
+      // Across him and up, then out and down in a tenth of a second, and it hangs again.
+      const u = this.whip, back = ease(u / 0.2) * (1 - ease((u - 0.2) / 0.1)), out = ease((u - 0.2) / 0.1) * (1 - ease((u - 0.34) / 0.36)), h = i('RightHand'), at = this.gp[h].clone().add(new Vector3(-0.16 * back + 0.14 * out, 0.2 * back + 0.05 * out, -0.16 * back - 0.05 * out)); this.limb(i('RightArm'), i('RightForeArm'), h, at, new Vector3(0.5, -0.8, 0.3), k); this.fk(Q, hips); const q = this.gq[h].clone().premultiply(q1.setFromAxisAngle(FWD, -0.55 * back + 0.5 * out)); this.set(h, q, Q); const e = Q[h].toArray() as [number, number, number, number]; Q[h].fromArray(wrist(e, 1, false)); this.fk(Q, hips);
+    }
+    if (this.rite <= 0) return 0;
+    const t = this.rite, up = ease((t - 0.3) / 0.75), sh = k.b.sheath; if (sh) { a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[i('Hips')]).add(this.gp[i('Hips')]); q2.copy(this.gq[i('Hips')]).multiply(this.sheathQ); this.cross.p.copy(a1); this.cross.q.copy(q2); }
+    const S = SWORD[this.id], chest = this.gp[i('Chest')]; a2.set(chest.x * 0.6, S.tip + 0.02, chest.z - 0.4); this.cross.p.lerp(a2, up); this.cross.p.z -= 0.16 * Math.sin(Math.PI * up); this.cross.p.y += 0.1 * Math.sin(Math.PI * up); this.cross.q.slerp(q2.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2), up);
+    SIDES.forEach((s, h) => {
+      const on = h ? ease(t / 0.3) : ease((t - 0.75) / 0.5); if (on <= 0) return; const hand = i(s + 'Hand'), fore = i(s + 'ForeArm'), g = this.grip[h], from = this.gp[hand].clone(), hold = this.cross.p.clone().add(new Vector3(0, 0, h ? 0.02 : 0.11).applyQuaternion(this.cross.q)), own = this.gq[hand].clone(); let best = -9, turn = new Quaternion(), at = from;
+      // Round the grip as a wrist likes it, thumbs to the pommel.
+      for (let n = 0; n < 24; n++) { const q = this.cross.q.clone().multiply(new Quaternion().setFromAxisAngle(FWD, n / 24 * Math.PI * 2)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)).multiply(g.q.clone().invert()), p = hold.clone().sub(g.p.clone().applyQuaternion(q)), el = this.gp[i(s + 'Arm')].clone().add(new Vector3(side(h) * 0.12, -0.26, 0.02)), d = new Vector3(side(h), 0, 0).applyQuaternion(q).dot(p.clone().sub(el).normalize()); if (d > best) { best = d; turn = q; at = p; } }
+      this.limb(i(s + 'Arm'), fore, hand, from.lerp(at, on), new Vector3(side(h) * 0.6, -0.8, 0.2), k); this.fk(Q, hips); this.set(hand, own.slerp(turn, on), Q); const e = Q[hand].toArray() as [number, number, number, number]; Q[hand].fromArray(wrist(roll(Q[fore].toArray() as [number, number, number, number], e, side(h)), side(h), true)); FINGERS.forEach(f => [1, 2].forEach(m => { const x = this.n.get(`${s}${f}${m}`); if (x !== undefined) Q[x].slerp(this.fist[x], on); })); this.fk(Q, hips);
+    });
+    return ease(t / 0.3);
+  }
+  private cross = { p: new Vector3(), q: new Quaternion() };
   /** Brings the end of a limb to a place and leaves the rest as the take has it: nothing at all moves when it is there already, and it never comes quite straight, or a knee would snap in the frame it bends again. The end keeps its own turn. */
   private limb(a: number, b: number, c: number, at: Vector3, bend: Vector3, k: Skel) {
     const Q = this.shown, root = this.gp[a].clone(), knee = this.gp[b].clone(), tip = this.gp[c].clone(), up = knee.distanceTo(root), low = tip.distanceTo(knee), long = up + low, give = long * 0.05, free = long - give, turn = this.gq[c].clone(), short = (p: Vector3) => { const d = p.distanceTo(root); return d > free ? long - give * Math.exp(-(d - free) / give) : d; };
@@ -456,7 +493,7 @@ export class Skin {
       // One already reeling is caught part of the way through the next one.
       const at = (ago: number) => tk ? mapped(tk, cue!.t - ago, m) ?? when({ ...c!, t: Math.max(0, c!.t - ago) }, tk.hit ? { ...m, hit: [tk.hit[1]] } : m, on) : when(ago ? { ...c!, t: Math.max(0, c!.t - ago) } : c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0), lay = (t: number, ago: number) => { this.sample(on, Math.min(m.dur, t)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', t, 0.4); if (this.mirror) this.flip(); if (tk?.whole) { this.along(m, t, w.s); if (tk.fallen !== undefined && cue!.t > tk.fallen) this.sink(clamp((cue!.t - tk.fallen) * 8)); } if (on === 'hero/behind') this.about(w, cue!.t - ago); if (act) this.carry(act, cue!.t - ago); };
       if (begins && live > 0 && !this.first && c!.t > live * 0.5) { lay(at(live), live); this.blend.before(this.q, this.hips); }
-      this.when = at(0); lay(this.when, 0); if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.legs) this.dangle(tk.legs, cue!.t, k); else if (tk?.loose) this.spare(k); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!tk?.loose && !tk?.whole) {
+      this.when = at(0); lay(this.when, 0); const rests = RESTS.test(on); if (rests) { this.bed(); this.sink(1); } else if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.legs) this.dangle(tk.legs, cue!.t, k); else if (tk?.loose) this.spare(k); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!rests && !tk?.loose && !tk?.whole) {
         if (begins) for (const l of this.land) l.d = 0; const rem = c!.hits.length ? Math.max(0, c!.hits[0] + (cue!.id === 'hero/dash' ? 0.035 : 0) - c!.t) : 0; let to: { x: number; z: number; first: boolean }[] | null = null;
         if (dt > 0 && rem > 0.01 && rem < 0.13 && !this.land.some(l => l.d > 0) && !/death|down|launch|getup/.test(on)) {
           const vx = (w.x - this.px) / dt, vz = (w.z - this.pz) / dt, sp = Math.hypot(vx, vz); if (sp > 2.5 && sp < 40) { lay(at(-rem), -rem); this.fk(this.q, this.hips); to = SIDES.map(n => { const p = this.gp[this.n.get(`${n}Foot`)!]; return { x: p.x, z: p.z, first: false }; }); const far = to.map(p => (p.x * w.cos + p.z * w.sin) * vx + (-p.x * w.sin + p.z * w.cos) * vz); to[far[0] >= far[1] ? 0 : 1].first = true; lay(this.when, 0); }
@@ -474,9 +511,11 @@ export class Skin {
     const jar = this.wounds.step(live, dt <= 0), bare = this.bare; let hy = 0, hz = 0; if (blows && this.id !== 'brute') { const u = c!.t / Math.max(0.05, c!.hits[0]), q = this.heft ? 1 : 0.45; hy = -0.055 * q * Math.sin(Math.PI * Math.min(1, u)); hz = u < 1 ? q * (0.075 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - 0.06 * u * u * u) : -0.06 * q * Math.max(0, 1 - (c!.t - c!.hits[0]) / 0.3); }
     const hip = this.parts[this.n.get('Hips')!].o, moved = !!jar || hy !== 0 || hz !== 0 || now === 'go'; if (moved) { while (bare.length < this.shown.length) bare.push(new Quaternion()); this.shown.forEach((q, i) => bare[i].copy(q)); this.bareHips.copy(this.hipsShown); if (now === 'go') { this.tread(trip!, gait ?? STILL, w, dt, k); this.clutch(trip!, w, dt, k); } else this.lock.forEach(l => { l.on = false; l.dx = l.dz = l.up = 0; }); if (jar || hy || hz) this.jarred(jar, hy, hz, k); this.shown.forEach((q, i) => this.parts[i].o.quaternion.copy(q)); }
     hip.position.copy(this.hipsShown); if (shiver) hip.position.x += shiver; if (left) { const keep = this.under; LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) keep[i].copy(this.shown[j]); }); this.reach(left, k); LEFT.forEach(n => { const j = this.n.get(n); if (j !== undefined) this.parts[j].o.quaternion.copy(this.shown[j]); }); }
+    const held = this.id === 'hero' ? this.hands(k, live, hip.position) : 0; if (this.arms6) for (const a of this.arms6) this.parts[a.j].o.quaternion.copy(this.shown[a.j]); if (this.id === 'hero') this.temper(live, !!cue, cold);
+    if (this.scabbard) { const d = SLUNG[on] ?? this.scabbard.d, n = d.join(); if (n !== this.slung) this.slung = this.sling(d); }
     // The sword is in the hand, or on its way to the hip.
     this.fk(this.shown, hip.position); const rh = this.n.get('RightHand')!, g = this.grip[1]; this.blade.position.copy(g.p).applyQuaternion(this.gq[rh]).add(this.gp[rh]); this.blade.quaternion.copy(this.gq[rh]).multiply(g.q);
-    const sh = k.b.sheath, d = on ? 1 : o[P.drawn]; if (sh && d < 0.999) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); }
+    const sh = k.b.sheath, d = on && !RESTS.test(on) ? 1 : o[P.drawn]; if (sh && d < 0.999) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); } if (held > 0) { this.blade.position.lerp(this.cross.p, held); this.blade.quaternion.slerp(this.cross.q, held); } for (const [j, q] of this.held6) this.shown[j].copy(q); if (this.arms6) { for (const a of this.arms6) this.shown[a.j].copy(a.q); this.arms6 = null; }
     // Cloth lives in a world that goes part of the way with the body, or a cloak would be left behind by a sprint and then crack like a whip.
     const top = this.model.parent?.parent, at = top?.position; if (cold || Math.hypot(w.x - this.wx, w.z - this.wz) > 2) this.cx = this.cz = 0; else { this.cx += (w.x - this.wx) * 0.78; this.cz += (w.z - this.wz) * 0.78; } this.wx = w.x; this.wz = w.z;
     // The pose under the arm is what the next blend starts from.

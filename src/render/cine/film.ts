@@ -65,7 +65,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Top of the head and its middle, above the feet; null for a figure with no head to speak of. */
 export function headOf(c: Cast): number | null {
   const h = HEAD[c.who.toLowerCase()] ?? 1.62; if (!h) return null;
-  switch (c.pose) { case 'kneel': case 'weep': return h * 0.62; case 'sit': return h * 0.7; case 'fallen': case 'frozen': return null; default: return h; }
+  switch (c.pose) { case 'kneel': return h * 0.7; case 'weep': return h * (same(c.who, 'dante') ? 0.92 : 0.62); case 'sit': return h * 0.7; case 'fallen': case 'wake': case 'frozen': return null; default: return h; }
 }
 export const placeOf = (c: Cast, u: number): V3 => c.to ? mixV(c.p, c.to, u) : c.p;
 export const speaker = (s: Shot, l: Line | undefined = s.line) => l ? s.cast?.find(c => same(c.who, l.who)) : undefined;
