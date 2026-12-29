@@ -6,6 +6,11 @@ def played(m, take, fps=FPS):
     """The take at the game's clock: every joint's turn, the path, the hips."""
     rot, root, hips, feet = convert(take, grip=('Right', 'Left')); n = len(root); w = np.array(m.warp); t = np.arange(int(w[-1, 0] * fps) + 1) / fps; at = np.clip(I(w[:, 0], w[:, 1])(t), 0, (n - 1) / 30); f = np.arange(n) / 30
     r = {j: Slerp(f, Q.from_matrix(x))(at).as_matrix() for j, x in rot.items()}; c = lambda x: np.stack([np.interp(at, f, x[:, k]) for k in range(x.shape[1])], 1); from scipy.interpolate import CubicSpline; c = lambda x: CubicSpline(f, x)(at); return t, at, right(r), c(root), c(hips)
+def weighed(m, take, b, fps=FPS):
+    """The same with the weight of the chain in him, and the chain as it then swings."""
+    from weight import bear; t, at, r, root, hips = played(m, take, fps); P, R = stance(b, r, root, hips)
+    if not m.head: return t, at, r, root, hips, P, R, *with_chain(m, b, t, at, P, R)
+    C, _ = with_chain(m, b, t, at, P, R); r, root, hips, w = bear(b, r, root, hips, C, t); r = right(r); P, R = stance(b, r, root, hips); return t, at, r, root, hips, P, R, *with_chain(m, b, t, at, P, R)
 def stance(b, r, root, hips): 
     L = [b.fk({j: x[i] for j, x in r.items()}, root[i], hips[i]) for i in range(len(root))]; return np.array([x[0] for x in L]), np.array([x[1] for x in L])
 def with_chain(m, b, t, at, P, R):
@@ -31,12 +36,20 @@ def forge(p):
     for k in range(n):
         U = U - T[k] * (U @ T[k]); U /= np.linalg.norm(U) + 1e-9; W = np.cross(T[k], U); B = np.stack([U, W, T[k]], 1) if k % 2 else np.stack([W, -U, T[k]], 1); V[k] = x[k] + RV @ B.T
     return V.reshape(-1, 3)
+def sword():
+    """About his own: the point is -Z, the edge X."""
+    v, f = [], []
+    for w, th, a, z in ((.026, .005, .06, -.86), (.10, .012, .035, .06), (.014, .014, .06, .20)): k = len(v); v += [(x * w, y * th, q) for q in (a, z) for x, y in ((-1, 0), (0, 1), (1, 0), (0, -1))]; f += [(k + i, k + (i + 1) % 4, k + 4 + (i + 1) % 4, k + 4 + i) for i in range(4)] + [(k, k + 1, k + 2, k + 3), (k + 4, k + 5, k + 6, k + 7)]
+    return np.array(v), f
 if __name__ == '__main__':
     a = sys.argv[1:]; o = lambda k, d: a[a.index('--' + k) + 1] if '--' + k in a else d; x, _, y = a[0].partition(':'); m = importlib.import_module(x).CLIPS[y]; W, H = int(o('w', 250)), int(o('h', 200)); reset(W, H); b = Body(ROOT + '/public/assets/body/hero.glb'); me = dress(b); floor()
-    t, at, r, root, hips = played(m, a[1]); P, R = stance(b, r, root, hips); C, wish = with_chain(m, b, t, at, P, R); end = C[:, -1]; print('end at contacts, off the wish by', [round(float(np.linalg.norm(end[int(s * FPS)] - wish[int(s * FPS)])), 2) for s in m.hits], 'fastest', round(float(np.linalg.norm(np.diff(end, axis=0), axis=1).max() * FPS)), 'm/s')
-    it = material('iron', (.10, .095, .09), .4, .9); ch = mesh('chain', np.tile(RV, (MOST, 1)), np.concatenate([RF + k * len(RV) for k in range(MOST)]), it); wv, wf = weight(); ball = mesh('ball', wv, wf, it, smooth=False)
+    t, at, r, root, hips, P, R, C, wish = weighed(m, a[1], b); end = C[:, -1]; print('end at contacts, off the wish by', [round(float(np.linalg.norm(end[int(s * FPS)] - wish[int(s * FPS)])), 2) for s in m.hits], 'fastest', round(float(np.linalg.norm(np.diff(end, axis=0), axis=1).max() * FPS)), 'm/s')
+    it = material('iron', (.10, .095, .09), .4, .9); steel = hasattr(m, 'grips'); sv, sf = sword(); blade = mesh('sword', sv, sf, material('steel', (.75, .77, .8), .3, .9), smooth=False) if steel else None; ch = None if steel else mesh('chain', np.tile(RV, (MOST, 1)), np.concatenate([RF + k * len(RV) for k in range(MOST)]), it); wv, wf = weight(); ball = None if steel else mesh('ball', wv, wf, it, smooth=False)
     i0, i1 = int(float(o('from', 0)) * FPS), min(len(t) - 1, int(float(o('to', 99)) * FPS)); V = [float(x) for x in o('views', '35').split(',')]; film = '--film' in a; tmp = f'/tmp/act{os.getpid()}'
-    def put(i): move(me, b.skin(P[i], R[i])); move(ch, forge(C[i])); move(ball, wv + C[i, -1])
+    def put(i):
+        move(me, b.skin(P[i], R[i])); h = b.at['RightHand']
+        if steel: move(blade, P[i, h] + (b.grip + sv @ b.steel.T) @ R[i, h].T); return
+        move(ch, forge(C[i])); move(ball, wv + C[i, -1])
     def eye(i, az, d=None): z = np.radians(az); c = P[i, b.at['Hips']] * [1, .35, 1] + [0, .75, 0]; d = d or float(o('far', 7)); lens(c + np.array([np.sin(z) * d, d * .22, -np.cos(z) * d]), c, float(o('fov', 40)))
     if film:
         for v in V:
