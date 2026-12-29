@@ -85,7 +85,7 @@ export function wrapped(name: string, o: { metal?: number; tint?: RGB; repeat?: 
   waiting.push(maps(name).then(([c, n]) => {
     const p = uv().mul(o.repeat ?? 1), a = texture(n, p), s = a.xy.mul(2).sub(1).mul(1.2); m.colorNode = texture(c, p).rgb.mul(vec3(...(o.tint ?? [1, 1, 1]))); m.roughnessNode = a.z.clamp(0.1, 1); m.metalnessNode = float(o.metal ?? 0); m.normalNode = normalMap(vec3(s, sqrt(float(1).sub(dot(s, s).min(0.95)))).mul(0.5).add(0.5));
     // Rot has opened holes in it, and frayed the hem.
-    if (o.torn) { const h = mx_fractal_noise_float(vec3(uv().mul(vec3(9, 5, 0).xy), 2), 4), hem = smoothstep(0.34, 0, uv().y); m.opacityNode = smoothstep(0.02, 0.06, float(0.36).sub(h).sub(hem.mul(0.55))); m.alphaTest = 0.5; m.colorNode = m.colorNode!.mul(mix(0.45, 1.1, smoothstep(-0.3, 0.4, h.negate()))); }
+    if (o.torn) { const h = mx_fractal_noise_float(vec3(uv().mul(vec3(8, 4.5, 0).xy), 2), 4, 2, 0.36), hem = smoothstep(0.34, 0, uv().y); m.opacityNode = smoothstep(0.02, 0.06, float(0.32).sub(h).sub(hem.mul(0.55))); m.alphaTest = 0.5; m.colorNode = m.colorNode!.mul(mix(0.45, 1.1, smoothstep(-0.3, 0.4, h.negate()))); }
     m.needsUpdate = true;
   }).catch(e => console.error('A scan could not be loaded', name, e))); return m;
 }

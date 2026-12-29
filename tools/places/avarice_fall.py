@@ -1,6 +1,7 @@
 """Lets Plutus fall (Inferno 7.13-15): the hide sinks as real cloth once nothing fills it, his head drags it down, the yard drops and the sail
 comes down over him. Bakes the motion of a coarse skin that the game hangs the detailed one on.
 Run: python3 -I tools/places/avarice_fall.py <plutus-raw.glb> <out.bin> [frame.png ...]. Units are metres, y up, he faces +z.
+The solver never falls the same way twice, so look at each run and keep the one that reads best.
 File: u32 count of header bytes, header as JSON, then for each key the points of each skin as three i16 in units of 1/1000 m."""
 import sys, math, json, struct
 import numpy as np
@@ -117,7 +118,7 @@ for f, v in ((1, 5), (10, 60), (30, 420), (52, 300), (66, 0)): w.field.strength 
 sc.gravity = (0, -1.5, -9.81)
 
 # --- run it ---
-import time; T = time.time(); keys = []
+import time; T = time.time(); every = []
 def points(o):
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); a = np.empty(len(m.vertices) * 3); m.vertices.foreach_get('co', a); e.to_mesh_clear(); return a.reshape(-1, 3)
 def picture(path):
@@ -133,12 +134,16 @@ def picture(path):
     sc.render.engine = 'CYCLES'; sc.cycles.samples = 12; sc.cycles.use_denoising = True; sc.render.resolution_x = 640; sc.render.resolution_y = 400; sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 for f in range(1, LAST + 2):
     sc.frame_set(f)
-    if (f - 1) % EVERY == 0: keys.append((points(hide), points(sail)))
+    every.append((points(hide), points(sail)))
     for s in SHOTS:
         if int(s.rsplit('-', 1)[1].split('.')[0]) == f: picture(s)
+# The solver lets the empty arms creep to rest over three seconds, which looks alive. That last stretch is played nearly three times as fast, so they drop and lie still.
+DOWN, REST = 2.9, 3.95; film = lambda t: t if t <= DOWN else DOWN + (LAST / FPS - DOWN) * (lambda u: u * (REST - DOWN) / (LAST / FPS - DOWN) * (1 - u) ** 2 + u * u * (3 - 2 * u))(min(1, (t - DOWN) / (REST - DOWN)))
+def frame(t): u = film(t) * FPS; k = min(LAST - 1, int(u)); return tuple(a * (1 - u + k) + b * (u - k) for a, b in zip(every[k], every[k + 1]))
+times = [i * EVERY / FPS for i in range(math.ceil(REST * FPS / EVERY) + 1)]; keys = [frame(t) for t in times]
 print('ran', round(time.time() - T), 's; lowest', keys[-1][0][:, 2].min(), 'highest', keys[-1][0][:, 2].max(), 'widest', np.abs(keys[-1][0]).max(0), 'moving', np.abs(keys[-1][0] - keys[-2][0]).max())
 game = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1); quat = lambda q: [round(v, 5) for v in (q.x, q.y, q.z, q.w)]
-rigid = {n: [[*(round(v, 4) for v in t(i * EVERY / FPS)[0]), *quat(t(i * EVERY / FPS)[1])] for i in range(len(keys))] for n, t in (('head', HEAD), ('yard', YARD), ('mast', MAST))}
+rigid = {n: [[*(round(v, 4) for v in t(film(i))[0]), *quat(t(film(i))[1])] for i in times] for n, t in (('head', HEAD), ('yard', YARD), ('mast', MAST))}
 faces = [list(map(int, t)) for t in tris]
 head = json.dumps(dict(step=EVERY / FPS, keys=len(keys), hide=len(P0), sail=[W, H], islands=counts, faces=sum(faces, []), rigid=rigid), separators=(',', ':')).encode(); head += b' ' * (-(len(head) + 4) % 4)
 with open(OUT, 'wb') as f:
