@@ -2,6 +2,8 @@ import type { Solid } from '../../sim/types.ts';
 import type { Build } from './parts.ts';
 /** Every playable solid as authored. The level draws its own merged stone from this list, so the originals are left invisible. */
 export const STONES: Solid[] = [];
+/** Lies dressed as plain dull stone, as `x,z`: from the tenth ditch, where the fair stone is the true one. */
+export const PLAIN = new Set<string>();
 /** Crags shut the open end of every dike and bed: too high to climb, and set just outside the ground they close. */
 function closeEnds(k: Build) {
   const deep = 5, r = (i: number) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1; let n = 0;
@@ -17,7 +19,7 @@ function closeEnds(k: Build) {
 }
 export function dressStone(k: Build) {
   closeEnds(k);
-  STONES.length = 0;
+  STONES.length = 0; PLAIN.clear(); for (const p of k.props) if (p.kind === 'malebolge:lie-plain') PLAIN.add(`${p.p.x},${p.p.z}`);
   for (const s of k.solids) { if (s.hidden || s.skin === 'none') continue; STONES.push({ ...s }); s.hidden = true; }
   k.prop('malebolge:stone', 0, 0, 0); k.prop('malebolge:vista', 0, 0, 0); k.prop('malebolge:sinks', 0, 0, 0);
 }

@@ -7,8 +7,8 @@ import { hide, join, loft, many, mirror, tag } from './east-forms.ts';
 
 /** The people of the first five ditches. Shrouded, seen from above, never made a spectacle of. */
 type Rand = () => number;
-const PALE = 0x8d857b, MUCK = 0x4a4028, TAR = 0x14100e, SHADE = 0x0b0909;
-const cloth = () => hide('cloth', 0.92, 0xb8c4d0, 0.22), slick = () => hide('slick', 0.28, 0xffa060, 0.3);
+const PALE = 0xb9b0a4, MUCK = 0x6e6038, TAR = 0x14100e, SHADE = 0x0b0909;
+const cloth = () => hide('cloth', 0.92, 0xb8c4d0, 0.4), slick = () => hide('slick', 0.28, 0xffa060, 0.3);
 const dummy = new Object3D();
 /** `place` poses `dummy` for instance i. It is called for every instance on every frame. */
 function crowd(g: BufferGeometry, m: MeshStandardNodeMaterial, n: number, place: (i: number, t: number) => void, reach = 4, shadow = false): InstancedMesh {
@@ -22,9 +22,9 @@ const pairOf = (g: BufferGeometry) => [g, mirror(g)];
 const scourged = () => join([robe(PALE), hollow(), ...pairOf(loft([[0.2, 1.36, 0, 0.075], [0.4, 1.52, -0.12, 0.06], [0.3, 1.82, -0.24, 0.045], [0.16, 1.98, -0.2, 0.035], [0.1, 2.05, -0.16, 0.01]], PALE, { seg: 6, rough: 0.12 }))]);
 /** Head turned round upon the shoulders (20.11-15): the hood looks one way, breast and hands the other. */
 const diviner = () => join([
-  loft([[0, 0, 0, 0.33, 0.29], [0.02, 0.12, 0, 0.29, 0.25], [0, 0.62, 0.02, 0.22, 0.19], [0, 1.05, 0, 0.21, 0.16], [0, 1.34, -0.03, 0.27, 0.17], [0, 1.47, 0, 0.12, 0.11], [0, 1.6, 0.1, 0.15, 0.16], [0, 1.76, 0.08, 0.13, 0.15], [0, 1.88, -0.03, 0.03, 0.04]], 0x7e8088, { seg: 10, rough: 0.1 }), hollow(-1),
+  loft([[0, 0, 0, 0.33, 0.29], [0.02, 0.12, 0, 0.29, 0.25], [0, 0.62, 0.02, 0.22, 0.19], [0, 1.05, 0, 0.21, 0.16], [0, 1.34, -0.03, 0.27, 0.17], [0, 1.47, 0, 0.12, 0.11], [0, 1.6, 0.1, 0.15, 0.16], [0, 1.76, 0.08, 0.13, 0.15], [0, 1.88, -0.03, 0.03, 0.04]], 0x9ea2ac, { seg: 10, rough: 0.1 }), hollow(-1),
   loft([[0, 1.54, 0.24, 0.05], [0, 1.36, 0.25, 0.075, 0.04], [0, 1.0, 0.24, 0.06, 0.03], [0.02, 0.66, 0.24, 0.01]], 0xa8a8a4, { seg: 6, rough: 0.2 }),
-  ...pairOf(loft([[0.24, 1.34, -0.02, 0.07], [0.3, 1.06, -0.1, 0.06], [0.16, 0.98, -0.28, 0.05], [0.02, 1.04, -0.32, 0.03]], 0x7e8088, { seg: 6 }))]);
+  ...pairOf(loft([[0.24, 1.34, -0.02, 0.07], [0.3, 1.06, -0.1, 0.06], [0.16, 0.98, -0.28, 0.05], [0.02, 1.04, -0.32, 0.03]], 0x9ea2ac, { seg: 6 }))]);
 const mired = (arm: boolean) => join([robe(MUCK, 0.5), hollow(), ...(arm ? [loft([[0.2, 1.36, 0, 0.08], [0.42, 1.5, -0.2, 0.06], [0.46, 1.86, -0.4, 0.05], [0.44, 2.1, -0.44, 0.045, 0.02], [0.44, 2.22, -0.42, 0.01]], MUCK, { seg: 6 })] : pairOf(loft([[0.2, 1.36, 0, 0.08], [0.36, 1.2, -0.3, 0.06], [0.14, 1.5, -0.34, 0.05], [0.06, 1.66, -0.3, 0.02]], MUCK, { seg: 6 })))]);
 const frog = () => join([loft([[0, -0.4, 0.1, 0.24, 0.18], [0, 0, 0.04, 0.2, 0.15], [0, 0.16, -0.08, 0.13, 0.15], [0, 0.3, -0.08, 0.1, 0.12], [0, 0.38, 0, 0.02]], TAR, { seg: 9, rough: 0.12 }), ...pairOf(loft([[0.2, -0.2, -0.1, 0.06], [0.3, 0.06, -0.3, 0.05], [0.24, 0.04, -0.5, 0.045, 0.02], [0.2, -0.1, -0.62, 0.01]], TAR, { seg: 5 }))]);
 const dolphin = () => loft([[0, -0.75, -0.75, 0.1], [0, -0.1, -0.6, 0.22, 0.18], [0, 0.26, -0.2, 0.27, 0.19], [0, 0.3, 0.2, 0.24, 0.17], [0, -0.05, 0.6, 0.2, 0.15], [0, -0.8, 0.8, 0.12]], TAR, { seg: 9, rough: 0.09, sub: 3 });
@@ -58,11 +58,11 @@ export function simonists(rand: Rand): Object3D {
   const clear = (x: number, z: number) => { if (Math.hypot(x - leap.x, z - leap.z) < 4.6) return false; for (let i = 0; i < road.length; i++) { const a = road[Math.max(0, i - 1)], b = road[i], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, u = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / l / l)); if (Math.hypot(x - a.x - (b.x - a.x) * u, z - a.z - (b.z - a.z) * u) < 2.6) return false; } return !level.solids.some(s => s.c.y + s.h.y > d.floor + 0.3 && Math.abs(x - s.c.x) < s.h.x + 1.3 && Math.abs(z - s.c.z) < s.h.z + 1.3); };
   const spots = rims.map(s => ({ x: s.c.x, y: s.c.y + s.h.y, z: s.c.z })); for (let gx = d.x0 + 5; gx < d.x1 - 4; gx += 4.1) for (let gz = d.zb + 3; gz < d.za - 2; gz += 4.1) { const x = gx + rand() * 1.2, z = gz + rand() * 1.2; if (spots.length < 72 && clear(x, z)) spots.push({ x, y: d.floor, z }); }
   const phase = spots.map(() => ({ a: rand() * 6.3, p: rand() * 9, k: 0.8 + rand() * 0.6 }));
-  const lip = tag(new LatheGeometry([[0.52, -0.02], [0.54, 0.16], [0.62, 0.22], [0.78, 0.19], [0.86, 0.06], [0.98, -0.02]].map(([a, b]) => new Vector2(a, b)), 22), 0x5a5652), hole = tag(new CircleGeometry(0.54, 20).rotateX(-Math.PI / 2).translate(0, 0.05, 0), 0x050303);
+  const lip = tag(new LatheGeometry([[0.52, -0.02], [0.54, 0.16], [0.62, 0.22], [0.78, 0.19], [0.86, 0.06], [0.98, -0.02]].map(([a, b]) => new Vector2(a, b)), 22), 0x8f887c), hole = tag(new CircleGeometry(0.54, 20).rotateX(-Math.PI / 2).translate(0, 0.05, 0), 0x050303);
   root.add(crowd(join([lip, hole]), cloth(), spots.length, i => { const q = spots[i]; dummy.position.set(q.x, q.y, q.z); dummy.rotation.y = phase[i].a; }, 1));
-  const shin = (x: number, l: number) => [loft([[x, -0.1, 0.02, 0.085], [x, 0.24, 0.05, 0.09, 0.1], [x, 0.52 + l, 0, 0.05], [x, 0.66 + l, -0.02, 0.055, 0.05], [x, 0.72 + l, 0.06, 0.03]], 0x9a8474, { seg: 8, rough: 0.08 }), loft([[x, 0.68 + l, 0.08, 0.03], [x, 0.69 + l, 0, 0.045, 0.05], [x, 0.7 + l, -0.14, 0.055, 0.035], [x, 0.69 + l, -0.24, 0.05, 0.02], [x, 0.68 + l, -0.29, 0.01]], 0x9a8474, { seg: 7 })];
+  const shin = (x: number, l: number) => [loft([[x, -0.1, 0.02, 0.085], [x, 0.24, 0.05, 0.09, 0.1], [x, 0.52 + l, 0, 0.05], [x, 0.66 + l, -0.02, 0.055, 0.05], [x, 0.72 + l, 0.06, 0.03]], 0xc4a690, { seg: 8, rough: 0.08 }), loft([[x, 0.68 + l, 0.08, 0.03], [x, 0.69 + l, 0, 0.045, 0.05], [x, 0.7 + l, -0.14, 0.055, 0.035], [x, 0.69 + l, -0.24, 0.05, 0.02], [x, 0.68 + l, -0.29, 0.01]], 0xc4a690, { seg: 7 })];
   const kick = (i: number, t: number) => { const q = spots[i], f = phase[i], w = Math.sin(t * 5.2 * f.k + f.p) * Math.sin(t * 1.7 + f.p); dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(w * 0.16, f.a, Math.cos(t * 4.4 * f.k + f.p) * 0.11); };
-  root.add(crowd(join([...shin(0.13, 0), ...shin(-0.13, 0.07)]), hide('cloth', 0.92, 0xb8c4d0, 0.22), spots.length, kick, 1));
+  root.add(crowd(join([...shin(0.13, 0), ...shin(-0.13, 0.07)]), hide('cloth', 0.92, 0xb8c4d0, 0.4), spots.length, kick, 1));
   const tongue = (x: number, y: number, z: number, h: number) => loft([[x, y, z, 0.05, 0.13], [x, y + h * 0.3, z, 0.075, 0.15], [x + 0.02, y + h * 0.7, z + 0.02, 0.035, 0.07], [x, y + h, z + 0.05, 0.004]], 0xffffff, { seg: 7, sub: 3 }).translate(0, 0, 0);
   const fire = join([tongue(0.13, 0, -0.08, 0.55), tongue(-0.13, 0.07, -0.08, 0.5)]), flames = crowd(fire, flameMaterial() as unknown as MeshStandardNodeMaterial, spots.length, (i, t) => { kick(i, t); dummy.translateY(0.69); dummy.scale.y = 1 + 0.25 * Math.sin(t * 9 + phase[i].p); }, 1); flames.receiveShadow = false; root.add(flames);
   // "One of which, not many years ago, I broke for some one, who was drowning in it" (19.19-20). Broad, chipped, and full.

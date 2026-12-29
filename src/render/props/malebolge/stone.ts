@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
-import { STONES } from '../../../levels/malebolge/dress-stone.ts';
-import { DIKE, DITCH, FILTH_Y, FIRST, LIES, PITCH_Y } from '../../../levels/malebolge/layout.ts';
+import { PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
+import { DIKE, DITCH, ditch, FILTH_Y, FIRST, LIES, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 import { DANTE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
 import { bend, vista } from './stone-vista.ts';
@@ -17,6 +17,8 @@ function lines(h: number, cell: number, far = false) {
 }
 const inside = (s: Solid, x: number, y: number, z: number, m = 0) => { if (Math.abs(y - s.c.y) > s.h.y + m) return false; const dx = x - s.c.x, dz = z - s.c.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw); return Math.abs(dx * c - dz * n) <= s.h.x + m && Math.abs(dx * n + dz * c) <= s.h.z + m; };
 
+/** In the last ditch the rule turns over: the fair stone is the solid one. */
+const fair = (s: Solid) => s.skin === 'marble' && s.c.z < ditch(10).za;
 /** One solid. `far` gives the same rock in a tenth of the triangles, without holds or rubble. */
 function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = false) {
   const { x: hx, y: hy, z: hz } = s.h, H = hy * 2, top = s.c.y + hy, bot = s.c.y - hy, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), small = Math.min(hx, hz);
@@ -40,6 +42,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     if (d > 1 && d < H - 0.5 && !climb && ex !== ez) { const j = (hash(Math.round(bx * 9), Math.round(d * 9), Math.round(bz * 9)) - 0.5) * cell * 0.75; if (ez) lx += j; else lz += j; y += (hash(Math.round(bz * 9), Math.round(d * 9), Math.round(bx * 9)) - 0.5) * Math.min(1.5, d * 0.45); }
     lx *= k; lz *= k; return o.vert(s.c.x + lx * cos + lz * sin, y, s.c.z - lx * sin + lz * cos, tint, wear, climb, course, Math.max(0, d - 1) * (skin === 'earth' ? 0 : 1));
   };
+  if (!fair(s)) {
   o.grid(gx.length - 1, gz.length - 1, (i, j) => put(gx[i], 0, gz[j], Math.max(smooth(0.6, 0, hx - Math.abs(gx[i])), smooth(0.6, 0, hz - Math.abs(gz[j]))) * 0.8), true);
   const dn = [...gy]; if (keel) for (const t of [0.25, 0.55, 1]) dn.push(H + keel * t); const nv = dn.length - 1, wear = (d: number) => smooth(0.45, 0, d);
   if (skin !== 'earth') {
@@ -47,6 +50,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     if (H < 12) o.grid(1, 1, (i, j) => put(i ? hx : -hx, dn[nv], j ? hz : -hz, 0));
   }
   const free = (x: number, y: number, z: number) => !near.some(q => q !== s && inside(q, x, y, z, -0.02));
+  }
   if (H > 20 && small > 5 && !climb && skin === 'rock' && hx > 5) crumble(o, fine, s, id, near, far);
   if (far) return;
   // Holds: worn, pale, in staggered rows, wherever a hand can go.
@@ -59,7 +63,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     for (const [a, b, e, g] of [[0, 1, 2, 3], [3, 2, 6, 7], [7, 6, 5, 4], [1, 5, 6, 2], [0, 3, 7, 4]]) f ? fine.quad(p[a], p[b], p[e], p[g]) : fine.quad(p[a], p[g], p[e], p[b]);
   }
   // Rubble. True stone sheds; the lies do not.
-  if (small > 0.5) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 500 : 420, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
+  if (small > 0.5 && !fair(s)) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 500 : 420, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
     const a = hash(i, id, 11), b = hash(i, id, 12), e = hash(i, id, 13); let lx = (a * 2 - 1) * (hx - 0.12), lz = (b * 2 - 1) * (hz - 0.12); if (i % 3) { if (hash(i, id, 14) * (hx + hz) < hz) lx = Math.sign(lx) * (hx - 0.12 - e * e * 0.7); else lz = Math.sign(lz) * (hz - 0.12 - e * e * 0.7); }
     const x = s.c.x + lx * cos + lz * sin, z = s.c.z - lx * sin + lz * cos; if (!free(x, top + 0.08, z)) continue;
     const rim = i % 3 && small > 5 ? 0.2 : 0.11, r = 0.04 + e * e * (skin === 'earth' ? 0.3 : rim), h = r * (0.5 + a * 0.6), v = (t: number, q: number, y: number) => fine.vert(x + Math.cos(t + a * 6) * r * q, top + y, z + Math.sin(t + a * 6) * r * q, tint, 0.35, 0, 0, 0);
@@ -96,7 +100,7 @@ export const stone: PropSet = {
     if (LIES.length) g.add(lies());     return g;
   },
   // The stone prop draws every lie from the shared list; the marker itself has no shape.
-  'malebolge:lie': () => new Group(),
+  'malebolge:lie': () => new Group(), 'malebolge:lie-plain': () => new Group(),
   'malebolge:vista': () => { const g = new Group(); for (const o of vista(STONES)) if (o.n) g.add(mesh(o.build(), false)); return g; },
   'malebolge:sinks': () => {
     const g = new Group();
@@ -110,10 +114,18 @@ function strip(n: number, y: number) {
   for (let x = -700; x <= 400; x += 20, i++) { const b = bend(x); o.push(x, y, z + 1 - b, x, y, z - DITCH - 1 - b); if (i) { const k = i * 2; ix.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(o), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(o.map((_, k) => k % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); return g;
 }
-function lies() {
+const watch: Tick = (_t, dt, sim) => { DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6); };
+/** False stone cut exactly like the true, chips and rubble and all. */
+function plain(list: number[][]) {
+  const o = new Soup(), mid: number[] = [];
+  list.forEach(([x, top, z, w, d], i) => { carve(o, o, { id: 'lie', c: { x, y: top - 7, z }, h: { x: w / 2, y: 7, z: d / 2 }, yaw: 0, skin: 'rock' }, 700 + i, []); while (mid.length < o.pos.length) mid.push(x, top, z); });
+  const g = o.build(); g.setAttribute('mid', new BufferAttribute(new Float32Array(mid), 3)); const m = new Mesh(g, stoneMaterial(true)); m.receiveShadow = true; m.userData.tick = watch; return m;
+}
+/** Chamfered, seamless, symmetrical blocks: [x, top, z, width, depth, height]. */
+function even(list: number[][]) {
   const pos: number[] = [], mid: number[] = [], nor: number[] = [], ix: number[] = [];
-  for (const [x, top, z, w, d] of LIES) {
-    const a = w / 2, b = d / 2, c = 0.12, ring = [[a - c, 0, b - c], [a, c, b], [a, 1.5, b], [a * 0.72, 2.3, b * 0.72]] as const;    // chamfered and symmetrical: no true stone here is
+  for (const [x, top, z, w, d, h0] of list) {
+    const a = w / 2, b = d / 2, c = 0.12, ring = [[a - c, 0, b - c], [a, c, b], [a, h0 * 0.65, b], h0 < 4 ? [a * 0.72, h0, b * 0.72] : [a, h0, b]] as const;
     const face = (v: number[][], n: number[]) => { const k = pos.length / 3; for (const q of v) { pos.push(x + q[0], top - q[1], z + q[2]); mid.push(x, top, z); nor.push(...n); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const [t, , , u] = ring; face([[-t[0], 0, t[2]], [t[0], 0, t[2]], [t[0], 0, -t[2]], [-t[0], 0, -t[2]]], [0, 1, 0]); face([[-u[0], u[1], -u[2]], [u[0], u[1], -u[2]], [u[0], u[1], u[2]], [-u[0], u[1], u[2]]], [0, -1, 0]);
     for (let r = 0; r < 3; r++) { const p = ring[r], q = ring[r + 1], ny = r === 0 ? 0.7 : r === 1 ? 0 : -0.5, h = r === 1 ? 1 : 0.75;
@@ -121,7 +133,5 @@ function lies() {
       face([[q[0], q[1], q[2]], [q[0], q[1], -q[2]], [p[0], p[1], -p[2]], [p[0], p[1], p[2]]], [h, ny, 0]); face([[-q[0], q[1], -q[2]], [-q[0], q[1], q[2]], [-p[0], p[1], p[2]], [-p[0], p[1], -p[2]]], [-h, ny, 0]); }
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('mid', new BufferAttribute(new Float32Array(mid), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(ix);
-  const m = new Mesh(g, lieMaterial());                                                                               // it casts no shadow, which is the other tell
-  m.userData.tick = ((_t, dt, sim) => { if (!sim) return; DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6); }) satisfies Tick;
-  return m;
+  return g;
 }

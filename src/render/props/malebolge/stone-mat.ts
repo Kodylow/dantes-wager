@@ -10,11 +10,15 @@ const ink: any = Fn(([d, w]: any) => { const f = fwidth(d).mul(1.2).add(0.0005);
 /** What each ditch throws on its own walls: colour, strength, and the height above the bed where it starts. There are no real lights here. */
 const THROW: [number, number, number][] = [[0x5a6a86, 0.5, 0], [0x76701c, 0.95, 4], [0xb8501c, 0.8, 0], [0x3f7f96, 0.65, 0], [0xe8541a, 1.25, 4], [0xb08a3a, 0.55, 0], [0x3f7a48, 0.6, 0], [0xff8a2a, 1.3, 0], [0x9c2222, 1.0, 0], [0xa39a4e, 0.7, 0]];
 const throws = uniformArray(THROW.map(([c, k]) => { const q = new Color(c); return new Vector4(q.r * k, q.g * k, q.b * k, 0); })), beds = uniformArray(THROW.map(([, , h], i) => dikeTop(i) - DEPTH + h));
-let rock: MeshStandardNodeMaterial | null = null;
+export const DANTE = uniform(new Vector3(0, -999, 0)), SENSE = uniform(0);
+/** How present a false stone is to someone standing where the player stands. Sense strips it bare. */
+const present = (near: any) => smoothstep(2.6, 4.6, near).mul(SENSE.oneMinus());
+const made = new Map<string, MeshStandardNodeMaterial>();
 /** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
-export function stoneMaterial() {
-  if (rock) return rock;
-  const m = rock = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0.05, flatShading: true }), aux: any = attribute('aux', 'vec4');
+/** `lie`: the same stone, not there. */
+export function stoneMaterial(lie = false) {
+  const key = lie ? 'plain' : 'stone', old = made.get(key); if (old) return old;
+  const m = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0.05, flatShading: true, transparent: lie }), aux: any = attribute('aux', 'vec4');
   const stone: any = Fn(() => {
     const p: any = positionWorld, n: any = normalWorldGeometry, wear = aux.x, climb = aux.y, course = aux.z, deep = aux.w;
     const up = smoothstep(0.6, 0.9, n.y), wide = mx_noise_float(p.mul(0.23)).mul(0.5).add(0.5), fine = mx_noise_float(p.mul(2.7)).mul(0.5).add(0.5);
@@ -56,18 +60,20 @@ export function stoneMaterial() {
     return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
-  return m;
+  if (lie) { const mid: any = attribute('mid', 'vec3'); m.opacityNode = present(length(mid.xz.sub((DANTE as any).xz)).add(abs(mid.y.sub((DANTE as any).y)).mul(0.3))); }
+  made.set(key, m); return m;
 }
 
-export const DANTE = uniform(new Vector3(0, -999, 0)), SENSE = uniform(0);
 /** Stone that is not there: pale, seamless, perfectly ruled. Close up, its hatching slides; at arm's length it is gone. */
-export function lieMaterial() {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.45, transparent: true }), mid: any = attribute('mid', 'vec3');
+/** `real`: the same fair stone where, in the tenth ditch, it can be stood on. */
+export function lieMaterial(real = false) {
+  const key = real ? 'fair' : 'lie', old = made.get(key); if (old) return old;
+  const m = new MeshStandardNodeMaterial({ roughness: 0.45, transparent: !real }), mid: any = attribute('mid', 'vec3');
   const p: any = positionWorld, n: any = normalWorldGeometry, near = distance(mid, DANTE), side = smoothstep(0.6, 0.9, n.y).oneMinus();
-  const slide = smoothstep(11, 5, near), rule = abs(fract(p.y.add(p.x.add(p.z).mul(0.5)).mul(5).add(time.mul(slide).mul(0.35))).sub(0.5)).div(5);
+  const slide: any = real ? float(0) : smoothstep(11, 5, near), rule = abs(fract(p.y.add(p.x.add(p.z).mul(0.5)).mul(5).add(time.mul(slide).mul(0.35))).sub(0.5)).div(5);
   m.colorNode = mix(vec3(0.235, 0.228, 0.212), vec3(0.42, 0.35, 0.2), smoothstep(0.45, 1, sin(p.x.mul(1.9).add(p.z).add(time.mul(0.45))).mul(slide)).mul(0.7)).mul(ink(rule, float(0.011)).mul(side.mul(0.55).add(0.25)).oneMinus());
-  m.opacityNode = smoothstep(2.6, 4.6, near).mul(SENSE.oneMinus()).mul(sin(time.mul(9)).mul(0.08).mul(slide).oneMinus());
-  return m;
+  if (!real) m.opacityNode = present(near).mul(sin(time.mul(9)).mul(0.08).mul(slide).oneMinus());
+  made.set(key, m); return m;
 }
 
 /** A slow boiling skin. Bubbles swell, dome and burst (21.19-21). `size` in metres, `rate` in bubbles per second per cell. */
