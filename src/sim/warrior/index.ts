@@ -33,7 +33,7 @@ export class Warrior {
   /** He wins a weapon, or a further step with one he has. */
   win(weapon: WeaponId, form: number) { if (this.forms[weapon] >= form) return; const first = !this.forms[weapon]; this.forms[weapon] = form; const P = this.s.player; if (first) { P.weapon = weapon; } this.s.emit({ t: 'won', p: { ...P.p }, weapon, form }); }
   /** Back from the dead, or into a scene: everything is in its place. */
-  reset() { this.canto.clear(); this.spear.phase = 'hand'; this.spear.in = null; this.chain.phase = 'rest'; this.chain.foe = null; this.going = null; if (!this.forms[this.s.player.weapon]) this.s.player.weapon = 'blade'; }
+  reset() { this.canto.clear(); this.spear.phase = 'hand'; this.spear.in = null; this.chain.phase = 'rest'; this.chain.foe = null; this.going = null; this.nailed = this.hauling = false; if (!this.forms[this.s.player.weapon]) this.s.player.weapon = 'blade'; }
 
   // --- presses ---------------------------------------------------------------
   /** Which button this blow came from, for the sound of its line. */
@@ -103,9 +103,17 @@ export class Warrior {
     const end = { x: P.p.x + f.x * d, y, z: P.p.z + f.z * d }; if (!s.clear(end)) return false; P.act = null; P.pain = null; P.yaw = yawOf(f.x, f.z); P.move = { kind: 'pursue', from: { ...P.p }, to: end, dur: Math.max(least, d / F.follow), arc: Math.min(1.1, d * 0.09), on: s.world.ground(end.x, end.z, y + 0.1, 0.05)?.s ?? null }; s.set('move'); s.at('pursue'); return true;
   }
 
+  /** Up in the air the hook takes the next one, and they are drawn together; then it lets go. */
+  haul(e: Enemy) { const C = this.chain; this.hauling = true; Object.assign(C, { phase: 'taut', t: 0, foe: e.id, draws: true, p: { x: e.p.x, y: e.p.y + 1.1, z: e.p.z } }); this.s.emit({ t: 'hooked', p: { ...C.p }, target: e.id, draws: false }); this.sing('chain:far'); }
+  private hauling = false;
+  /** Driven through him from above: it goes down with him and stands there, and Dante comes down to it. */
+  nail(e: Enemy) { const S = this.spear; if (S.phase !== 'hand') return; Object.assign(S, { phase: 'stuck', p: { x: e.p.x, y: e.p.y + 1.15, z: e.p.z }, dir: { x: 0, y: -1, z: 0 }, far: 0, t: 0, in: e.id, met: [e.id], wounded: 1 }); this.nailed = true; this.say('stuck'); }
+  private nailed = false;
+
   // --- once a tick -------------------------------------------------------------
   step() {
     const s = this.s, P = s.player, S = this.spear; if (P.state === 'dead') { this.reset(); return; }
+    if (this.nailed && P.state !== 'air') { this.nailed = false; if (S.phase === 'stuck') { if (hdist(S.p, P.p) < 3.5) { S.phase = 'hand'; S.in = null; this.say('caught'); } else this.recall(); } }
     this.fly(); this.cast(); this.listen(); for (const v of P.state === 'finish' || P.state === 'move' ? [] : this.canto.tick(DT)) this.verse(v);
     if (this.going && P.state !== 'move') { const w = this.going; this.going = null; if (P.state === 'ground') { if (w === 'spear') { S.phase = 'hand'; S.in = null; this.say('caught'); } else { this.chain.phase = 'home'; this.chain.t = 0; } this.voice = w === 'spear' ? 'spear:strong' : 'chain:far'; s.fight.play('plunge', null); } }
   }
@@ -131,6 +139,7 @@ export class Warrior {
   private cast() {
     const s = this.s, C = this.chain, P = s.player; if (C.phase === 'rest') return; C.t += DT;
     if (C.phase === 'home') { if (C.t > F.chain.gather) { C.phase = 'rest'; C.foe = null; } return; }
+    if (this.hauling && (C.phase !== 'taut' || !P.sky || P.sky.go === null)) { this.hauling = false; if (C.phase === 'taut') { C.phase = 'home'; C.t = 0; return; } }
     if (C.phase === 'taut') { const e = s.enemies.find(q => q.id === C.foe); if (e) C.p = { x: e.p.x, y: e.p.y + 1.1, z: e.p.z }; if (!e || C.t > (C.draws ? 1.2 : F.chain.hold) || !C.draws && hdist(e.p, P.p) < 1.7) { if (e && !C.draws && this.arts.has('serpent') && e.state !== 'dead') s.fight.smite(e, { dmg: F.chain.dmg, poise: F.chain.poise, react: 'down', push: 0 }, this.toward(e.p)); C.phase = 'home'; C.t = 0; } return; }
     const was = { ...C.p }, v = F.chain.v * DT; C.p = { x: C.p.x + C.dir.x * v, y: C.p.y + C.dir.y * v, z: C.p.z + C.dir.z * v }; C.far += v; const e = this.met(was, C.p, F.chain.r, [])[0];
     if (!e) { if (C.far > this.throw || s.world.ray(was, C.p) < 1) { C.phase = 'home'; C.t = 0; } return; }
