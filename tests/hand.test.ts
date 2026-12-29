@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arena } from '../tools/combat.ts';
 import { Sim, type Enemy } from '../src/sim/sim.ts';
-import type { Lifted, Matter } from '../src/sim/combat/grasp.ts';
+import type { Lifted, Source } from '../src/sim/combat/grasp.ts';
 import { T } from '../src/sim/tuning.ts';
 import { NO_INPUT, type EnemyKind, type Input, type SimEvent } from '../src/sim/types.ts';
 
@@ -9,7 +9,7 @@ const turnIn = (s: Sim, secs: number) => { s.fight.token = secs; s.fight.phrase 
 const face = (kind: EnemyKind, d = 1.6, state: Enemy['state'] = 'chase', t = 0) => { const s = new Sim(arena([kind])); for (let i = 0; i < 40; i++) s.step(NO_INPUT); const e = s.enemies[0]; Object.assign(s.player, { yaw: 0, ire: 20 }); Object.assign(e, { p: { x: s.player.p.x, y: 0, z: s.player.p.z - d }, yaw: Math.PI, state, t, landed: false, guard: T.guard.hits, last: 99 }); turnIn(s, 5); return { s, e }; };
 const run = (s: Sim, ticks: number, i: Partial<Input> = {}) => { const out: SimEvent[] = []; for (let n = 0; n < ticks; n++) out.push(...s.step({ ...NO_INPUT, look: 0, ...i })); return out; };
 /** A brazier of fire that never runs out, and a list of what was done with it. */
-const brazier = (s: Sim) => { const out: { held: Lifted; how: string; yaw: number }[] = []; const m: Matter = { reach: () => ({ element: 'fire', p: { x: 2, y: 1, z: 0 }, mass: 3, from: 'b', flying: false }), take: () => ({ element: 'fire', mass: 1, heat: 1 }), give: (held, how, _by, _p, yaw) => out.push({ held, how, yaw }) }; s.matter = m; return out; };
+const brazier = (s: Sim) => { const out: { held: Lifted; how: string; yaw: number }[] = []; const m: Source = { reach: () => ({ element: 'fire', p: { x: 2, y: 1, z: 0 }, mass: 3, from: 'b', flying: false }), take: () => ({ element: 'fire', mass: 1, heat: 1 }), give: (held, how, _by, _p, yaw) => out.push({ held, how, yaw }), fan: () => {} }; s.source = m; return out; };
 const quiet = (s: Sim) => { s.fight.token = 99; };
 
 describe('the hand', () => {

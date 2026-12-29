@@ -1,6 +1,8 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
 import type { Element } from './combat/elements.ts';
 import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/moves.ts';
+import type { MatterEvent, Spring } from './elements/matter.ts';
+import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
 import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
 import type { Answer } from './arsenal/grace.ts';
@@ -130,6 +132,8 @@ export interface Level {
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
+  /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
+  /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
   /** Elements that are there to be turned, and what he has been given by now. */
   wells?: Well[]; gifts?: Gifts;
@@ -145,10 +149,10 @@ export interface Input {
   heavy?: boolean;
   /** Fix on a foe, or let go. `swap`: move to the next foe on the left (-1) or right (1), for one tick. */
   lock?: boolean; swap?: number;
-  /** The hand. Hold it to take up fire, stone, water, an arrow or a foe in the air; let go to throw it. */
-  hand?: boolean;
   /** Ask for the first, second, third or fourth thing given him. `arm`: take up the next weapon. */
   ask?: number; arm?: boolean;
+  /** The hand. Hold it to take up fire, stone, water, an arrow or a foe in the air; let go to throw it. */
+  hand?: boolean;
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
@@ -176,6 +180,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React }
   | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
+  | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
   | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean }

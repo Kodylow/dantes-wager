@@ -9,10 +9,12 @@ import { heroMove } from './moves.ts';
 export type Stuff = Exclude<Element, 'dark'>;
 export interface Lifted { element: Stuff; mass: number; heat: number }
 /** What the powers know: what lies within reach, lifting one measure of it, and letting it go. `throw` flies at `aim`, `sweep` leaves the blade, `set` stands before him. */
-export interface Matter {
+export interface Source {
   reach(p: V3, yaw: number, far?: number): { element: Stuff; p: V3; mass: number; from: string; flying: boolean } | null;
   take(p: V3, yaw: number, far?: number, only?: Stuff): Lifted | null;
   give(held: Lifted, how: 'throw' | 'sweep' | 'set', by: string, p: V3, yaw: number, aim?: V3 | null): unknown;
+  /** The hand passes empty: only the air moves. */
+  fan(p: V3, yaw: number): void;
 }
 /** What is in the hand. `size` 1 to 3. `heat` 0 to 1: how near it is to turning on him. `t`: seconds in this phase. `from`: where it was taken, so that it can be seen to come. */
 export interface Hand { element: Stuff | 'arrow' | 'foe'; size: number; heat: number; t: number; phase: 'take' | 'hold' | 'throw' | 'set'; from: V3; foe: string | null; /** Going out on the blow now begun. */ carried: boolean; shot: Arrow | null; warm: number }
@@ -35,7 +37,7 @@ export class Grasp {
     H.heat = Math.min(1, H.heat + DT / (H.element === 'foe' ? C.foe : C.burns) * (P.wrath > 0 ? 2.2 : 1)); if (s.level.ire && P.wrath <= 0 && H.element !== 'foe') P.ire = Math.min(99, P.ire + C.ire * H.size * DT);
     if (H.heat >= 1) { this.turnOn(H); return; }
     if (H.carried) return; if (!on) { this.throw(H); return; }
-    if ((this.more -= DT) <= 0 && H.size < 3 && H.element !== 'arrow' && H.element !== 'foe') { this.more = C.more; if (s.matter?.take(P.p, P.yaw, undefined, H.element)) { H.size++; H.heat *= 0.5; s.emit({ t: 'grasp', p: { ...P.p }, element: H.element, size: H.size }); } }
+    if ((this.more -= DT) <= 0 && H.size < 3 && H.element !== 'arrow' && H.element !== 'foe') { this.more = C.more; if (s.source.take(P.p, P.yaw, undefined, H.element)) { H.size++; H.heat *= 0.5; s.emit({ t: 'grasp', p: { ...P.p }, element: H.element, size: H.size }); } }
   }
   /** Take the best thing there is: what is coming at him first, then a foe in the air, then what lies about. */
   private reach() {
@@ -44,7 +46,7 @@ export class Grasp {
     if (shot) { s.arrows = s.arrows.filter(a => a !== shot); s.hitstop = T.stop.evade; P.yaw = yawOf(shot.from.x - P.p.x, shot.from.z - P.p.z); this.hold('arrow', shot.p, { shot }); s.fight.answer(s.enemies.find(e => e.id === shot.shooter), 'catch'); return; }
     const up = s.fight.live().filter(e => e.state === 'launch' && before(e.p, C.body)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
     if (up) { up.act = null; up.state = 'held'; up.push.x = up.push.z = 0; up.hurled = 0; P.yaw = yawOf(up.p.x - P.p.x, up.p.z - P.p.z); this.hold('foe', up.p, { foe: up.id }); return; }
-    const m = s.matter, r = m?.reach(P.p, s.gaze); if (!r) return; const got = m!.take(P.p, s.gaze); if (!got) return;
+    const m = s.source, r = m.reach(P.p, s.gaze), got = r && m.take(P.p, s.gaze); if (!r || !got) { m.fan(P.p, s.gaze); return; }
     P.yaw = yawOf(r.p.x - P.p.x, r.p.z - P.p.z); if (r.flying) s.hitstop = T.stop.evade; this.hold(got.element, r.p, { warm: got.heat, size: got.mass });
   }
   private hold(element: Hand['element'], from: V3, o: Partial<Hand> = {}) {
@@ -67,7 +69,7 @@ export class Grasp {
   private away(H: Hand, phase: Hand['phase'], how: 'throw' | 'sweep' | 'set' | 'burst') { H.phase = phase; H.t = 0; H.carried = false; this.s.emit({ t: 'cast', p: { ...this.s.player.p }, element: H.element, size: H.size, how }); }
   throw(H: Hand) {
     const s = this.s, P = s.player, e = this.aim(), yaw = e ? yawOf(e.p.x - P.p.x, e.p.z - P.p.z) : s.gaze; P.yaw = yaw;
-    if (H.element === 'arrow') this.loose(H, e, yaw); else if (H.element === 'foe') this.fling(H, yaw); else s.matter?.give({ element: H.element, mass: H.size, heat: H.warm }, 'throw', 'hero', P.p, yaw, e?.p);
+    if (H.element === 'arrow') this.loose(H, e, yaw); else if (H.element === 'foe') this.fling(H, yaw); else s.source.give({ element: H.element, mass: H.size, heat: H.warm }, 'throw', 'hero', P.p, yaw, e?.p);
     this.away(H, 'throw', 'throw');
   }
   private loose(H: Hand, e: Enemy | null, yaw: number) {
@@ -83,13 +85,13 @@ export class Grasp {
   release() {
     const s = this.s, P = s.player, H = P.hand; if (!H?.carried) return;
     if (H.element === 'arrow' || H.element === 'foe') { this.throw(H); return; }
-    const m = P.act ? heroMove(P.act.id) : null, great = !!m && m.hits.some(h => h.poise >= T.guard.breaks), at = (a: number, mass: number) => s.matter?.give({ element: H.element as Stuff, mass, heat: H.warm }, 'sweep', 'hero', P.p, P.yaw + a);
-    if (great) for (const a of [-0.45, 0, 0.45]) at(a, H.size); else at(0, H.size); this.away(H, 'throw', 'sweep');
+    const m = P.act ? heroMove(P.act.id) : null, great = !!m && m.hits.some(h => h.poise >= T.guard.breaks), at = (a: number, mass: number) => s.source.give({ element: H.element as Stuff, mass, heat: H.warm }, 'sweep', 'hero', P.p, P.yaw + a);
+    if (great) for (const a of [-0.45, 0, 0.45]) at(a, H.size / 3 * T.hand.split); else at(0, H.size); this.away(H, 'throw', 'sweep');
   }
   /** Parrying: he puts it down between them. */
   set() {
     const s = this.s, P = s.player, H = P.hand; if (!H || H.phase === 'throw' || H.phase === 'set') return;
-    if (H.element === 'foe') { const e = this.victim(H); if (e) { e.state = 'launch'; e.vy = 0; e.lifted = 99; e.t = 9; } } else if (H.element !== 'arrow') s.matter?.give({ element: H.element, mass: H.size, heat: H.warm }, 'set', 'hero', P.p, P.yaw);
+    if (H.element === 'foe') { const e = this.victim(H); if (e) { e.state = 'launch'; e.vy = 0; e.lifted = 99; e.t = 9; } } else if (H.element !== 'arrow') s.source.give({ element: H.element, mass: H.size, heat: H.warm }, 'set', 'hero', P.p, P.yaw);
     this.away(H, 'set', 'set');
   }
   /** Held too long. */

@@ -48,7 +48,8 @@ export class Game {
   private opening = false;
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
+    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim, this.r); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
+    this.stage.renderer = this.r;
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
@@ -68,7 +69,7 @@ export class Game {
   frame(dt: number) {
     if (this.opening || !this.sim) return;
     dt = Math.min(dt, 0.1); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
-    if (!this.paused) {
+    if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
         this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; run = dt * this.slow.rate(dt, s.hitstop > 0); this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';

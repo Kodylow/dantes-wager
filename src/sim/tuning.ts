@@ -41,7 +41,7 @@ export const T = {
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },
   /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
-  hand: { take: 0.18, more: 0.55, after: 0.28, burns: 6, foe: 1.6, ire: 2.2, burst: 9, far: 18, arrow: 6, body: 4.2, hurl: 7.5, toss: 3.2, pace: 0.8 },
+  hand: { take: 0.18, more: 0.55, after: 0.28, burns: 6, foe: 1.6, ire: 2.2, burst: 9, far: 18, arrow: 6, body: 4.2, hurl: 7.5, toss: 3.2, pace: 0.8, /** A strong blow sends three, and together they are this much more than what was held. */ split: 1.35 },
   /** A foe broken with less than `weak` of its health left kneels, for `secs`. Naming its sin takes `spare` seconds beside it. */
   kneel: { weak: 0.4, secs: 6, spare: 1, range: 2.4 },
   hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
@@ -73,6 +73,8 @@ export const T = {
     hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
     ember: kind('ember'), scourger: kind('scourger'), cherub: kind('cherub'),
   },
+  /** What loose elements do to a body, for one unit of mass. `reel`: share of a stagger. `push`: metres a second. `hero`: share the hero takes. `linger`: share of each touch of a fire that lies on the ground. */
+  matter: { dmg: { fire: 26, water: 0, ice: 24, earth: 38, steam: 0 }, reel: { fire: 0.7, water: 0.9, ice: 0.6, earth: 1.2, steam: 0 }, push: { fire: 6, water: 24, ice: 9, earth: 20, steam: 0 }, hero: 0.45, linger: 0.3 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },
@@ -81,7 +83,7 @@ export const T = {
   /** Below this headroom under something closing on you, you are crushed. */
   crush: 1.1,
   /** Riding a stream of air. `reach`: how far beyond its edge a press on the ground takes hold. `lean`: speed across it. `sticky`: how much nearer another stream must be to take you. `head`: cosine beyond which stone is met head on. */
-  fly: { radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
+  fly: { /** Share of the speed across a stream that is kept on entering it. */ carry: 0.4, radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
   /** A press this long after a gust has died still counts as made on it. */
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
