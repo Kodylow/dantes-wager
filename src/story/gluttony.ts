@@ -5,7 +5,7 @@ import type { Cast, Scene } from './types.ts';
 
 const by = (o: V3, x: number, y: number, z: number) => v(o.x + x, o.y + y, o.z + z);
 const who = (name: string, p: V3, yaw: number, pose: Cast['pose'] = 'stand', to?: V3): Cast => ({ who: name, p, yaw, pose, to });
-const W = G.wake, T = G.hall.high, C = G.ciacco, N = G.nave, K = G.granary, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z), S = G.clinging;
+const W = G.wake, T = G.hall.high, C = G.ciacco, N = G.nave, K = G.crown, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z), S = G.clinging;
 const Pi = Math.PI, preview = 'https://www.theascent.io/p/the-spiritual-harm-of-gluttony (free preview)';
 /** Dante and Virgil stand to one side of Ciacco, seen from behind; he faces them. */
 const danteC = who('dante', by(C, -2.6, 0, 1.6), -1.02), virgilC = who('virgil', by(C, -3.6, 0, 2.7), -1), sits = who('ciacco', C, 1.02 + Pi / 2, 'sit');
@@ -38,7 +38,7 @@ const scenes: Scene[] = [
   { id: 'gluttony-cerberus', canto: 'Inferno 6.13–17',
     teach: { point: 'The guardian is the lesson. Three mouths and one belly: a rational soul fallen into the bestial.', source: preview },
     shots: [
-      { dur: 6.5, from: v(1.3, 27.6, K.z + 2.5), to: v(1, 27.2, K.z + 0.6), look: v(0, 17, K.z - 34), fov: 54, line: { who: 'Dante', text: 'Cerberus, monster cruel and uncouth,\nWith his three gullets like a dog is barking', ref: [6, 13, 14] }, cast: [who('dante', v(0, 25, K.z - 2.6), 0), who('virgil', v(-1.6, 25, K.z - 2), -0.2)] },
+      { dur: 6.5, from: v(3, 27.6, K.z + 2.5), to: v(2.7, 27.2, K.z + 0.6), look: v(1, 17, K.z - 34), fov: 54, line: { who: 'Dante', text: 'Cerberus, monster cruel and uncouth,\nWith his three gullets like a dog is barking', ref: [6, 13, 14] }, cast: [who('dante', v(1.7, 25, K.z - 2.9), 0), who('virgil', v(3.5, 25, K.z - 2.6), 0.2)] },
       { dur: 6.5, from: v(-5, 4, N.z + 24), to: v(-3.4, 0, N.z + 12), look: by(N, 0, 1, -6), fov: 42, line: { who: 'Dante', text: 'Red eyes he has, and unctuous beard and black,\nAnd belly large, and armed with claws his hands', ref: [6, 16, 17] } },
     ] },
   { id: 'gluttony-earth', canto: 'Inferno 6.22–27',

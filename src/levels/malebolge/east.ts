@@ -4,6 +4,10 @@ import type { Build } from './parts.ts';
 
 /** 18.52, checked against the poem in tests/levels/malebolge.test.ts. */
 export const VENEDICO = '“Unwillingly I tell it.”';
+/** 19.19-20: why Dante knows how. */
+export const FONT_BROKEN = '“And one of which, not many years ago, I broke for some one, who was drowning in it”';
+/** What is heard from under each broken font: 19.53, 19.69, 19.80. */
+export const FONTS: Record<number, string> = { 1: '“Dost thou stand there already, Boniface?”', 2: '“Know that I vested was with the great mantle”', 3: '“And here have been in this way upside down”' };
 /** Arrival and ditches 1 to 4, near x = 0. */
 export function east(k: Build) {
   // --- Arrival: Geryon shakes them down at the foot of the wall (18.19-21) ---
@@ -53,16 +57,38 @@ export function east(k: Build) {
   k.go('run', 30, -8, -84); k.street(2, 28, -1, 'hw', 'way');
 
   // --- 3. Simonists: down among the burning feet. ---
-  const c = ditch(3); k.bed(c, [-16, -26]);
+  const c = ditch(3), fl = c.floor; k.bed(c, null); k.slab(-16, c.outer, c.za - 0.5, 4, 1, 20, { climb: true });
   k.go('run', -10, -8, -88);
   k.slab(-10, -7.6, -96, 2.4, 5, 20.4, { climb: true }); k.go('run', -10, -7.6, -97);
-  k.leaps.push({ zone: zone(-10, -6, -97, 4, 4, 5), to: at(-10, c.floor, -107) }); k.go('leap', -10, c.floor, -107);
-  for (const [x, z] of [[-20, -103], [-3, -112], [-16, -114], [4, -104], [10, -115], [-30, -112]]) k.slab(x, c.floor + 0.9, z, 2.6, 2.6, 1.4, { skin: 'marble' });    // font rims
-  k.foe('simony1', 'umbra', -18, c.floor, -110, 'simony'); k.foe('simony2', 'umbra', -30, c.floor, -106, 'simony2', { dormant: true });  k.triggers.push({ id: 'simony2', cleared: 'simony', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'simony2' }] });
-  k.go('fight', -22, c.floor, -109);
-  // Fire from the round holes, on a rhythm. It stands beside the way, never across a fight.
-  for (const [i, x, z] of [[1, -3, -112], [2, 4, -104], [3, -36, -108], [4, -30, -118]]) k.jet(zone(x, c.floor + 2.5, z, 2.4, 5, 2.4), { rest: 1.8, warn: 0.9, on: 1.1, phase: i * 0.9, id: `soles${i}` });
-  k.up(-26, c.floor + 8, -121.5, 6, 3, 8, 'rock'); k.up(-26, -12, -123.5, 6, 1, 16);
+  k.leaps.push({ zone: zone(-10, -6, -97, 4, 4, 5), to: at(-10, fl, -107) }); k.go('leap', -10, fl, -107);
+  for (const [x, z] of [[-20, -103], [-3, -112], [-16, -112], [-52, -98], [24, -118]]) k.slab(x, fl + 0.9, z, 2.6, 2.6, 1.4, { skin: 'marble' });    // font rims
+  k.jet(zone(-3, fl + 2.5, -112, 2.4, 5, 2.4), { rest: 1.8, warn: 0.9, on: 1.1, phase: 0.9, id: 'soles1' });
+  // An open field, solved in any order. Three fonts, each held in its own way: by a guard, by burning oil, by height.
+  // To break one stops its fire and lifts one of three stones on the far side. The way out is all three.
+  const broke = (n: number, x: number, y: number, z: number, text: string, o: { cleared?: string } = {}, quench: string[] = []) => {
+    k.triggers.push({ id: `font${n}`, zone: zone(x, y + 1.5, z, 4, 4, 4), interact: 'Break the font', ...o, actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text }, { do: 'switch', id: `stone${n}`, on: true }, ...quench.map(id => ({ do: 'switch', id, on: false } as const))] }); k.go('interact', x, y, z, 1.2);
+  };
+  // The guarded font: a fight on a stone table, with an archer over it.
+  k.slab(8.5, fl + 2.6, -112, 12.4, 13, 2.6, { climb: true, skin: 'masonry' }); k.slab(8.5, fl + 7, -121.4, 4, 3, 7, { climb: true, skin: 'masonry' });
+  k.foe('simony1', 'umbra', 6.5, fl + 2.6, -115, 'simony'); k.foe('simony2', 'umbra', 12.5, fl + 2.6, -115, 'simony2', { dormant: true }); k.triggers.push({ id: 'simony2', cleared: 'simony', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'simony2' }] }); k.foe('simony3', 'archer', 8.5, fl + 7, -121.4, 'simony');
+  k.go('run', 0.4, fl, -109.5); k.go('climb', 4.1, fl + 2.6, -110); k.go('fight', 8.5, fl + 2.6, -113); k.go('climb', 8.5, fl + 7, -121); k.go('fight', 8.5, fl + 2.6, -114);
+  broke(1, 8.5, fl + 2.6, -112, FONTS[1], { cleared: 'simony2' });
+  // The drowned font: "the flame of unctuous things" (19.28) lies on the floor. Two stones sink almost into it and come up.
+  k.slab(29.2, fl + 0.9, -110, 1.6, 2.8, 1.4); k.slab(31, fl + 1.8, -110, 2, 2.8, 2.2); k.go('run', 29, fl + 0.9, -110); k.go('run', 30.8, fl + 1.8, -110); k.sand(zone(46, fl + 0.4, -110, 24, 1.2, 25), { id: 'oil', dps: 22 });
+  const l1 = k.lift(35.6, fl + 1.3, -110, 3.4, 3.4, 2, { h: 1.6, speed: 1.5, pause: 1.3, climb: true }), l2 = k.lift(47, fl + 1.3, -110, 3.4, 3.4, 2.2, { h: 1.6, speed: 1.5, pause: 1.3, phase: 0.5, climb: true });
+  k.ride(l1, 1); k.slab(41.2, fl + 2.4, -106.5, 2.8, 2.8, 2.4); k.go('run', 41.2, fl + 2.4, -106.5); k.ride(l2, 1);
+  k.slab(54, fl + 2.6, -112, 6.4, 6.4, 2.6); broke(2, 54, fl + 2.6, -112, FONTS[2], {}, ['oil']);
+  // The high font: up a stair of fire, and off the top by a leap.
+  k.go('run', 24, fl, -100); k.go('run', -18, fl, -99.5); k.go('run', -36, fl, -104);
+  k.up(-41, fl + 5.5, -104, 5, 5, 5.5, 'masonry'); k.slab(-47.4, fl + 7, -110, 3.8, 4.2, 7, { climb: true, skin: 'marble' }); k.go('run', -47, fl + 7, -109.6);
+  k.jet(zone(-45.6, fl + 10, -113.4, 7, 8, 1.8), { rest: 2.2, warn: 0.9, on: 1.1, id: 'soles3' });
+  k.up(-43, fl + 13, -117, 5.4, 5, 13); broke(3, -43, fl + 13, -117.6, FONTS[3], {}, ['soles3']);
+  k.slab(-39.2, fl + 13, -115.4, 2.4, 1.4, 0.8); k.leaps.push({ zone: zone(-39, fl + 14.5, -115.4, 3, 4, 2.4), to: at(-33.5, fl, -110) }); k.go('run', -39.2, fl + 13, -115.4); k.go('leap', -33.5, fl, -110);
+  // The stones they lift, and the wall that cannot be reached without them.
+  for (const [n, x, hh] of [[1, -20, 2.3], [2, -24.6, 4.6], [3, -29.2, 6.9]]) k.mover(k.slab(x, fl - 0.12, -120, 4.4, 5.6, hh + 0.4, { skin: 'masonry', id: `rise${n}` }), [at(0, 0, 0), at(0, hh + 0.12, 0)], { id: `stone${n}`, mode: 'once', speed: 1.4, off: true });
+  k.triggers.push({ id: 'fonts', after: ['font1', 'font2', 'font3'], actions: [{ do: 'objective', text: 'Climb out by the stones you raised' }] });
+  k.go('run', -14, fl, -118); k.go('run', -20, fl + 2.3, -120); k.go('run', -24.6, fl + 4.6, -120); k.go('run', -29.2, fl + 6.9, -120);
+  k.up(-29.2, -12, -123.5, 6, 1, 8.8);
   k.dike(3, dikeZ(3), -58, 58);
   k.go('run', -26, -12, -129); k.parapet(3, -9, 10); k.street(3, -26, 1, 'bw', 'way');
 
@@ -80,9 +106,10 @@ export function east(k: Build) {
   k.go('run', 33, -16, -172); k.street(4, 32, -1, 'p', 'way');
 
   k.rest('cp1', 0, dikeTop(1), dikeZ(1), 'Go down from ditch to ditch, toward the well', 116);
-  k.rest('cp2', 0, dikeTop(2), dikeZ(2), undefined, 116); k.rest('cp3b', -10, c.floor, -107, 'Climb out of the third ditch', 16, 14);
+  k.rest('cp2', 0, dikeTop(2), dikeZ(2), undefined, 116); k.rest('cp3b', -10, c.floor, -107, 'Break three fonts, in any order', 16, 14);
   k.rest('cp3', 0, dikeTop(3), dikeZ(3), 'Cross the valley of the diviners', 116); k.rest('cp4', 0, dikeTop(4), dikeZ(4), 'Cross the black ditch', 116);
   k.hint('h-lie', 36, -4, -46, 'Some of this stone is not there. Hold Q: sense shows what is so.');
   k.hint('h-font', -10, -8, -90, 'Leap for the font');
+  k.hint('h-broke', -10, fl, -107, FONT_BROKEN, 12, 12);
   k.hint('h-back', 24, -12, -152, 'Nothing lies ahead. Look behind you.', 12, 6);
 }

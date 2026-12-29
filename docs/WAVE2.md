@@ -57,3 +57,13 @@ Work on what will survive: **layout, routes, encounters, pacing, set pieces, sce
 - **malebolge**: ten ditches, ten looks, ten ideas. List them in the PR and be honest about which two are weakest; rebuild those. Lies that grow cleverer as the player learns to sense them.
 - **cocytus**: walking among the giants, one of them climbed. The cold taking verbs one by one needs a puzzle solved without each. Ptolomea and its false promise as play, not only a scene. Antenora's two brutes are never met: give them a place on the road.
 - **dis**: one new idea between the hip and the stars, about up and down: gravity that is still settling, or finding the way in the dark by the sound of the little stream (34.129–132). A quieter, longer approach across the ice, with the wind as the only clock.
+
+## The picture pass (every level, now)
+The mark is `?level=arena`. Method: `docs/PLACES.md`. Each level thread builds its own still stone, wood or ice from its own boxes: `tools/places/<id>.py`, `public/assets/places/<id>/` with a `credit.json`, loaded from `src/render/props/<id>/`. Do not touch `materials.ts` or `stage.ts`. A prop holds the level back with a promise in `userData.ready`.
+
+1. Pick the three widest views on the route, and photograph them before you start. They are what you are judged by, at 1280 wide, beside the court.
+2. Do one of the three to the end before you touch the others.
+3. At most 12 MB for the level and 300 draw calls, 1.2M triangles a view. Load scans the court or the shared skins already have; never copy one.
+4. One cold light, one warm. Baked bounce. Contact between things and floor. Nothing flat for more than 5 m, nothing faceted, nothing that repeats where the eye rests.
+5. The sim's boxes do not move. What is drawn as solid is solid, and what can be climbed must still read as climbable at a glance.
+6. An outside critic compares the picture with the court and with a shipped game, not with how it looked before.
