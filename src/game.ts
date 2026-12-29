@@ -1,6 +1,6 @@
 import { Pace } from './render/pace.ts';
 import { readQuality } from './render/post/quality.ts';
-import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type InstancedMesh, type LOD, type Mesh, type Object3D } from 'three/webgpu';
+import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type InstancedMesh, type Light, type LOD, type Mesh, type Object3D, type PointLight } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
@@ -93,12 +93,16 @@ export class Game {
    *  So it is given the opening view here, one frame at a time, while the fires burn and nobody moves. A slow machine gets in all the same after a few seconds. */
   private async settle(me: number, still: (dt?: number) => void) {
     const took = this.settled, end = performance.now() + SETTLE.most; took.length = 0; let good = 0;
-    while (good < SETTLE.run && performance.now() < end) {
+    const frame = async (all: boolean) => {
       // A page that is not being looked at is given no frames.
-      await new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); if (me !== this.wanted) return;
-      const t = performance.now(); still(1 / 60); if (took.length % 4 === 1) this.whole(); await this.drawn(); if (me !== this.wanted) return; const ms = performance.now() - t; if (took.push(ms) % 4 !== 2) good = ms < SETTLE.fine ? good + 1 : 0;
+      await new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); if (me !== this.wanted) return 0;
+      const t = performance.now(); still(1 / 60); if (all) this.whole(); await this.drawn(); return performance.now() - t;
+    };
+    while (good < SETTLE.run && performance.now() < end) { const all = took.length % 4 === 1, ms = await frame(all); if (me !== this.wanted) return; took.push(ms); if (!all) good = ms < SETTLE.fine ? good + 1 : 0; }
+    const last = took.filter((_, i) => i % 4 !== 1).slice(-SETTLE.run).sort((a, b) => a - b); if (this.fits && last.length && this.pace.open(last[last.length >> 1]!)) {
+      // Every picture the effects draw into is made anew at the new size. That is a stop too, so it is had here.
+      this.resize(); for (let i = 0; i < 4 && me === this.wanted; i++) await frame(i === 1);
     }
-    const last = took.filter((_, i) => i % 4 !== 1).slice(-SETTLE.run).sort((a, b) => a - b); if (this.fits && last.length && this.pace.open(last[last.length >> 1]!)) this.resize();
   }
   /** Waits until the card has done all it was asked. */
   private async drawn() {
@@ -112,9 +116,10 @@ export class Game {
     // What there is none of yet, an effect or the dead, is drawn as one. Otherwise only its shader is made, and many cards put off the last of that work until something is drawn with it: a second's stop at the first death.
     const undo: (() => void)[] = [], put = <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) => { const was = o[k]; if (was !== v) { o[k] = v; undo.push(() => { o[k] = was; }); } };
     const visit = (o: Object3D, seen: boolean) => {
-      if ((o as LOD).isLOD) put(o as LOD, 'autoUpdate', false); const many = o as InstancedMesh, q = (o as Mesh).geometry as InstancedBufferGeometry | undefined;
+      if ((o as LOD).isLOD) put(o as LOD, 'autoUpdate', false); const lamp = (o as Light).isLight ? (o as PointLight).shadow : undefined; if (lamp && !lamp.autoUpdate) lamp.needsUpdate = true; const many = o as InstancedMesh, q = (o as Mesh).geometry as InstancedBufferGeometry | undefined;
       if (many.isInstancedMesh && many.count === 0 && many.instanceMatrix.count > 0) put(many, 'count', 1); if (q?.isInstancedBufferGeometry && (q.instanceCount === 0 || q.instanceCount === Infinity)) put(q, 'instanceCount', 1); if (q?.drawRange.count === 0) put(q.drawRange, 'count', 3);
       seen &&= o.visible; put(o, 'visible', (o as { isLight?: boolean }).isLight ? seen : true); put(o, 'frustumCulled', false); for (const c of o.children) visit(c, seen);
+    // A lamp that draws its shadows only when told is told to now. Else the crowd's shadow by firelight has its shader built in the first moment of the fight.
     }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
