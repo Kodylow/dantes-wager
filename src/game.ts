@@ -1,4 +1,4 @@
-import { Vector3, WebGPURenderer, type LOD, type Object3D } from 'three/webgpu';
+import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type LOD, type Mesh, type Object3D } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { DT } from './sim/math.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
@@ -47,10 +47,11 @@ export class Game {
     const s = this.sim, scene = this.stage.scene, me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); if (me !== this.wanted) return;
     // One plain frame first, which places everything. Lights must stay as they are: how many shine is part of every shader.
     const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; }
-    const kept: [Object3D, boolean, boolean][] = [], lods: LOD[] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); if ((o as LOD).isLOD && (o as LOD).autoUpdate) { lods.push(o as LOD); (o as LOD).autoUpdate = false; } seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
+    // An effect not used yet has no count of its own, which WebGPU will not draw.
+    const kept: [Object3D, boolean, boolean][] = [], lods: LOD[] = [], endless: InstancedBufferGeometry[] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); if ((o as LOD).isLOD && (o as LOD).autoUpdate) { lods.push(o as LOD); (o as LOD).autoUpdate = false; } const q = (o as Mesh).geometry as InstancedBufferGeometry | undefined; if (q?.instanceCount === Infinity) { endless.push(q); q.instanceCount = 1; } seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
-    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } for (const o of lods) o.autoUpdate = true; }
+    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } for (const o of lods) o.autoUpdate = true; for (const q of endless) q.instanceCount = Infinity; }
     const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone();
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }

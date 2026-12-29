@@ -4,9 +4,6 @@ name: Graphics card
 on:
   pull_request:
     types: [labeled]
-  push:
-    branches: [claude/project-thread-pghlyj]
-    paths: [tools/gpu/**, .github/workflows/card.yml]
   workflow_dispatch:
     inputs:
       levels: { description: "Level names with commas, or all", default: all }
