@@ -38,7 +38,10 @@ export class Soup {
     sheet((u, v) => at(lo.x + u * S.x, hi.y, hi.z - v * S.z), nx, nz); if (bottom) sheet((u, v) => at(lo.x + u * S.x, lo.y, lo.z + v * S.z), nx, nz);
   }
   get empty() { return !this.pos.length; }
-  geometry(): BufferGeometry { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new Float32BufferAttribute(this.col, 3)); g.computeVertexNormals(); return g; }
+  /** `smooth` rounds the shading across shared corners: cloth and flesh, not stone. */
+  geometry(smooth = false): BufferGeometry { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new Float32BufferAttribute(this.col, 3)); g.computeVertexNormals();
+    if (smooth) { const n = g.getAttribute('normal'), P = this.pos, m = new Map<string, Vector3>(), key = (i: number) => `${Math.round(P[i * 3] * 2e3)},${Math.round(P[i * 3 + 1] * 2e3)},${Math.round(P[i * 3 + 2] * 2e3)}`; for (let i = 0; i < n.count; i++) { const k = key(i), v = m.get(k) ?? new Vector3(); v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); m.set(k, v); } for (const v of m.values()) v.normalize(); for (let i = 0; i < n.count; i++) { const v = m.get(key(i))!; if (v.lengthSq() > 0.5) n.setXYZ(i, v.x, v.y, v.z); } }
+    return g; }
 }
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 export const ID = new Matrix4();

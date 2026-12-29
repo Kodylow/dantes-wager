@@ -41,7 +41,7 @@ export function dis(r: () => number, cue: Cue): Group {
     d.iron.bar(V(-s * 4.5, 6.4, 0.35), V(-s * 4.5, 8.9, 0.35), 0.1, 0.1, 0x77727b, 1, 6);
     const l = new Group(); l.add(...meshes(d, true, cityMat)); l.position.set(X + s * 4.98, 3, -324.6); g.add(l); return l;
   });
-  const mouth = new PointLight(0xff5a22, 0, 60, 1.5); mouth.position.set(X, 9, -325.5); g.add(mouth);
+  const mouth = new PointLight(0xff5a22, 0, 70, 1.4); mouth.position.set(X, 10, -331); g.add(mouth);
   const brow = new PointLight(0xff4a1c, 300, 46, 1.6); brow.position.set(X, 25, -317); g.add(brow);
   // More than a thousand (8.82).
   const host = many(fallen(), hostMat, Array.from({ length: 1040 }, (_, i): [number, number, number, number, number] => i < 200 ? [X + (r() < 0.5 ? -1 : 1) * (6 + r() * 23), 21.8, FACE + 0.4 + r() * 1.3, Math.PI + (r() - 0.5) * 0.7, 1.05 + r() * 0.4] : i < 460 ? [X - 43 + r() * 86, 32.2, FACE + 0.3 + r() * 1.1, Math.PI + (r() - 0.5) * 0.7, 1.1 + r() * 0.5] : [X - 70 + r() * 140, 48.4, FACE - 0.2 - r() * 3, Math.PI + (r() - 0.5) * 0.7, 1.4 + r() * 0.7])); g.add(host);
@@ -54,7 +54,7 @@ export function dis(r: () => number, cue: Cue): Group {
     dial.gate.value = Math.max(0.3 * (1 - ease(shut, 0.15, 0.6)), open * 1.45); leaves[0].rotation.y = dial.gate.value; leaves[1].rotation.y = -dial.gate.value;
     mouth.intensity = 900 * Math.max(open, 0.35 * (1 - ease(shut, 0.15, 0.6))); beyond.visible = dial.gate.value > 0.004;
     dial.crowd.value = 1 - gone; host.visible = gone < 1; const k = up * (1 - gone);
-    three.forEach((f, i) => { f.visible = k > 0.01; f.position.y = 21.9 - (1 - k) * 6 + Math.sin(t * 1.7 + i * 2) * 0.1; f.rotation.z = Math.sin(t * 1.3 + i) * 0.05; }); fires.forEach((f, i) => { f.visible = k > 0.01; f.scale.setScalar(5 * k * (1 + Math.sin(t * 6 + i) * 0.05) + 0.001); }); brow.intensity = 220 + 900 * k;
+    three.forEach((f, i) => { f.visible = k > 0.01; f.position.y = 21.9 - (1 - k) * 6 + Math.sin(t * 1.7 + i * 2) * 0.1; f.rotation.z = Math.sin(t * 1.3 + i) * 0.05; }); fires.forEach((f, i) => { f.visible = k > 0.01; const z = k * (1 + Math.sin(t * 6 + i) * 0.05) + 0.001; f.scale.set(3.4 * z, 5 * z, 3.4 * z); }); brow.intensity = 170 + 430 * k;
   };
   return g;
 }

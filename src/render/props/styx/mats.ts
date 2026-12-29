@@ -1,26 +1,26 @@
-import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
 import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fractal_noise_float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
 
 /** Shared dials turned by the story. */
 export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0) };
 
 /** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
-function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1) {
+function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1, bump = 1) {
   const m = new MeshStandardNodeMaterial({ roughness: rough, metalness: metal, vertexColors: true }), p = positionWorld;
   const n = mx_fractal_noise_float(p.mul(scale), 4, 2.4, 0.6, 1), wet = smoothstep(1.3, -0.1, p.y.add(n.mul(0.8))).mul(smoothstep(-2.5, -0.5, p.y)).mul(damp);
   const streak = mx_noise_float(vec3(p.x.mul(2.4), p.y.mul(0.22), p.z.mul(2.4))).add(mx_noise_float(vec3(p.x.mul(0.8), p.y.mul(7), p.z.mul(0.8))).mul(0.6));
   m.colorNode = vertexColor().rgb.mul(n.mul(grain).add(0.95).max(0.12)).mul(streak.mul(0.35).add(0.92)).mul(mix(float(1), float(0.4), wet));
-  m.roughnessNode = mix(float(rough).add(n.mul(0.12)), float(0.22), wet);
-  m.normalNode = normalView.add(mx_noise_vec3(p.mul(scale * 1.7)).mul(0.3)).add(mx_noise_vec3(p.mul(scale * 5.3)).mul(0.26)).normalize();
+  m.roughnessNode = mix(float(rough).add(n.mul(0.12)), float(0.46), wet);
+  m.normalNode = normalView.add(mx_noise_vec3(p.mul(scale * 1.7)).mul(0.3 * bump)).add(mx_noise_vec3(p.mul(scale * 5.3)).mul(0.26 * bump)).normalize();
   return m;
 }
-export const stoneMat = matter(0.94, 0.62, 1.9), woodMat = matter(0.88, 0.6, 2.4), ironMat = matter(0.48, 0.8, 1.3, 0.45), bodyMat = matter(0.55, 0.7, 4, 0, 0);
+export const stoneMat = matter(0.94, 0.62, 1.9), woodMat = matter(0.88, 0.6, 2.4), ironMat = matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
 
 /** Iron with the fire eternal behind it (8.73–75). Close to, it shows only through the joints of the plates; far off the
  *  joints are finer than a pixel, so the light passes to the plates themselves and the walls glow "vermilion". */
 export const hotMat = new MeshBasicNodeMaterial({ fog: false });
 /** The city's own plate. It ignores the fog, because the poem sees it from the far side of the marsh. */
-export const cityMat = matter(0.55, 0.55, 0.8, 0.5); cityMat.fog = false;
+export const cityMat = matter(0.62, 0.35, 1.2, 0.35, 1, 0.4); cityMat.fog = false;
 {
   const p = positionWorld, n = mx_fractal_noise_float(p.mul(0.35).add(vec3(0, time.mul(-0.12), 0)), 2, 2, 0.5, 1).mul(0.5).add(0.6), far = smoothstep(25, 130, p.sub(cameraPosition).length());
   hotMat.colorNode = mix(color(0x4a0802), color(0xff5a1c), n.clamp(0, 1)).mul(n.mul(1.5).add(0.25)).mul(far.mul(-0.88).add(1));
@@ -61,13 +61,13 @@ export const wakeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite
   wakeMat.colorNode = color(0x8f8b96); wakeMat.opacityNode = smoothstep(0.18, 0.7, n).mul(smoothstep(17, 4.5, side)).mul(uv().y.mul(3).clamp(0, 1)).mul(uv().y.oneMinus().mul(3).clamp(0, 1)).mul(0.55);
 }
 /** Boiling water in the gully. */
-export const spillMat = new MeshStandardNodeMaterial({ roughness: 0.25, side: DoubleSide });
+export const spillMat = new MeshStandardNodeMaterial({ roughness: 0.62, side: DoubleSide });
 { const u = uv(), n = mx_fractal_noise_float(vec3(u.x.mul(75).sub(time.mul(2.6)), u.y.mul(16), time.mul(0.4)), 4, 2.3, 0.62, 1); spillMat.colorNode = mix(color(0x08070c), color(0x5c5966), smoothstep(0.12, 0.75, n)); spillMat.normalNode = normalView.add(mx_noise_vec3(vec3(u.x.mul(150).sub(time.mul(5)), u.y.mul(20), time)).mul(0.5)).normalize(); }
 
 export const flameMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false });
 {
   const y = positionGeometry.y, k = y.mul(y), t = time.mul(3.2).add(positionWorld.x.mul(0.7)); flameMat.positionNode = positionLocal.add(vec3(mx_noise_float(vec3(t, y.mul(1.6).sub(t), 1)).mul(k).mul(0.42), 0, mx_noise_float(vec3(4, y.mul(1.6).sub(t), t)).mul(k).mul(0.42)));
-  flameMat.colorNode = mix(color(0xffd28a), color(0xff3a08), smoothstep(0.1, 1.1, y)).mul(mx_noise_float(vec3(t, y.mul(3).sub(t.mul(1.4)), 5)).mul(0.6).add(1.1)); flameMat.opacityNode = smoothstep(1.55, 0.2, y).mul(0.8);
+  flameMat.colorNode = mix(color(0xffa648), color(0xe02a04), smoothstep(0, 0.9, y)).mul(mx_noise_float(vec3(t, y.mul(3).sub(t.mul(1.4)), 5)).mul(0.5).add(0.72)); flameMat.opacityNode = smoothstep(1.55, 0.2, y).mul(0.8);
 }
 /** The glow of the city on the reek above it. */
 export const hazeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
@@ -86,10 +86,10 @@ export function shades(reach: number, speed: number) {
 export const hostMat = new MeshBasicNodeMaterial({ vertexColors: true, fog: false });
 { const h = hash(instanceIndex), t = time.mul(h.add(0.6)).add(h.mul(40)); hostMat.positionNode = positionLocal.add(vec3(sin(t).mul(positionGeometry.y).mul(0.07), dial.crowd.sub(1).mul(4).mul(h.add(0.7)).add(max(sin(t.mul(1.7)), 0).mul(0.18)), 0)); hostMat.colorNode = vertexColor().rgb; }
 /** The one light in Hell that is not fire. */
-export const graceMat = new MeshStandardNodeMaterial({ color: 0xe9e2d2, roughness: 0.8, fog: false });
-graceMat.emissiveNode = color(0xfff0d2).mul(pow(normalWorld.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus(), 1.6).mul(1.1).add(0.34));
-export const haloMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
-{ const d = uv().sub(0.5).length().mul(2); haloMat.colorNode = color(0xffe6bd); haloMat.opacityNode = pow(d.oneMinus().clamp(0, 1), 2.6).mul(0.42); }
+export const graceMat = new MeshBasicNodeMaterial({ fog: false });
+{ const side = normalWorld.dot(vec3(-0.45, 0.75, 0.48)).mul(0.5).add(0.5), rim = pow(normalWorld.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus(), 2.2); graceMat.colorNode = mix(color(0x4d4538), color(0xe8dcc4), side.mul(side)).add(color(0xfff0d2).mul(rim).mul(0.55)); }
+export const haloMat = new SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
+{ const d = uv().sub(0.5).length().mul(2); haloMat.colorNode = color(0xffe6bd); haloMat.opacityNode = pow(d.oneMinus().clamp(0, 1), 3).mul(0.2); }
 export const ringMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
 { const d = uv().sub(0.5).length().mul(2), w = sin(d.mul(26).sub(time.mul(5))); ringMat.colorNode = color(0xfff0d4); ringMat.opacityNode = smoothstep(0.55, 1, w).mul(pow(d.oneMinus().clamp(0, 1), 1.5)).mul(0.7); }
 /** Snakes for hair. */

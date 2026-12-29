@@ -5,11 +5,13 @@ import { at, Kit, level, zone } from './kit.ts';
 /** The Styx (7.100 to 9.106). Ire is the level: rage above the water, sullenness beneath it, and at the gate of Dis
  *  an enemy no anger can beat. Water stands at y = 0. The road runs towards -Z.
  *
- *  Every solid is drawn by `src/render/props/styx/world.ts` from the kind in its id ("stone:12"), so its skin is 'none'. */
+ *  Every solid is drawn by `src/render/props/styx/world.ts` from the kind in its id ("stone:12"), so it is hidden here. */
 export type Kind = 'rock' | 'mud' | 'stone' | 'wood' | 'iron' | 'wall' | 'boat' | 'door';
+/** Underfoot, for the sound of steps. */
+const SKIN: Record<Kind, string> = { rock: 'rock', mud: 'earth', stone: 'masonry', wood: 'bark', iron: 'iron', wall: 'iron', boat: 'bark', door: 'iron' };
 const k = new Kit(); let n = 0;
 /** Block described by its top, as in Kit.slab. */
-const put = (kind: Kind, x: number, top: number, z: number, w: number, d: number, h: number, climb = false) => k.slab(x, top, z, w, d, h, { id: `${kind}:${n++}`, skin: 'none', climb });
+const put = (kind: Kind, x: number, top: number, z: number, w: number, d: number, h: number, climb = false) => k.slab(x, top, z, w, d, h, { id: `${kind}:${n++}`, skin: SKIN[kind], hidden: true, climb });
 const enemies: EnemySpawn[] = [];
 const foe = (group: string, x: number, y: number, z: number, o: { kind?: EnemyKind; yaw?: number; dormant?: boolean; patrol?: [number, number][] } = {}) =>
   enemies.push({ id: `${group}${enemies.length}`, kind: o.kind ?? 'umbra', p: v(x, y, z), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(([a, b]) => v(a, y, b)) });

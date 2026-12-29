@@ -4,6 +4,7 @@ import { ID, noise, Soup, V } from './build.ts';
 import { bodyMat, flameMat, mistMat, murkMat, shades, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
 import { shade } from './bodies.ts';
 import { rock } from './world.ts';
+import type { Cue } from './cue.ts';
 
 type Rand = () => number;
 /** Distance in plan from the nearest solid that stands out of the water. */
@@ -11,9 +12,9 @@ const clearOf = (x: number, z: number) => { let d = 99; for (const s of level.so
 const still = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = shadow; return o; };
 export function many(g: BufferGeometry, m: Material, at: [number, number, number, number, number][], shadow = false) { const o = new InstancedMesh(g, m, at.length), d = new Object3D(); at.forEach(([x, y, z, yaw, s], i) => { d.position.set(x, y, z); d.rotation.y = yaw; d.scale.setScalar(s); d.updateMatrix(); o.setMatrixAt(i, d.matrix); }); o.castShadow = shadow; o.receiveShadow = true; o.computeBoundingSphere(); if (o.boundingSphere) o.boundingSphere.radius += 3; return o; }
 
-export function flame(h: number): Mesh { const p = []; for (let i = 0; i <= 14; i++) { const t = i / 14; p.push(new Vector2((0.62 + 0.38 * Math.sin(Math.min(1, t * 3) * Math.PI * 0.5)) * (1 - t) ** 0.85 * 0.46, t * 1.5)); } const m = new Mesh(new LatheGeometry(p, 12), flameMat); m.scale.setScalar(h / 1.5); m.renderOrder = 3; return m; }
+export function flame(h: number): Mesh { const p = []; for (let i = 0; i <= 14; i++) { const t = i / 14; p.push(new Vector2((0.62 + 0.38 * Math.sin(Math.min(1, t * 3) * Math.PI * 0.5)) * (1 - t) ** 0.85 * 0.46, t * 1.5)); } const m = new Mesh(new LatheGeometry(p, 12), flameMat); m.scale.set(h * 0.42, h / 1.5, h * 0.42); m.renderOrder = 3; return m; }
 
-export function marsh(r: Rand): Group {
+export function marsh(r: Rand, cue: Cue): Group {
   const g = new Group();
   const water = new Mesh(new PlaneGeometry(900, 900, 1, 1).rotateX(-Math.PI / 2), waterMat); water.position.set(0, 0, -160); water.receiveShadow = true; g.add(water);
   for (const y of [0.7, 1.7]) { const m = new Mesh(new PlaneGeometry(620, 520).rotateX(-Math.PI / 2), mistMat); m.position.set(0, y, -165); m.renderOrder = 2; g.add(m); }
@@ -28,7 +29,7 @@ export function marsh(r: Rand): Group {
   const path = new CatmullRomCurve3([V(-7.6, 47, 63), V(-7.8, 42.2, 56), V(-7.4, 41.4, 42), V(-6.6, 33, 35), V(-1, 31, 27), V(1.2, 30, 19), V(-1.6, 24, 13), V(-3.4, 22, 6), V(-4.4, 9, -2), V(-4.8, 0.4, -10), V(-5, 0.1, -20)]);
   const spill = still(new TubeGeometry(path, 90, 1.5, 9), spillMat); spill.scale.y = 1; g.add(spill);
 
-  const gully = new PointLight(0xb8b4d8, 1500, 75, 1.5); gully.position.set(6, 58, 26); g.add(gully);
+  const gully = new PointLight(0xb8b4d8, 620, 75, 1.5); gully.position.set(6, 58, 26); g.add(gully);
 
   // Reeds, stakes and drowned rigging along the road, so the water has a scale.
   const reeds = new Soup(), junk = new Soup();
@@ -41,14 +42,14 @@ export function marsh(r: Rand): Group {
     junk.bar(at(-L / 2, 0.2, 0), at(L / 2 + 2, 3.4, 0), 0.34, 0.16, 0x5f4d40, 0.8, 6);
     for (const l of [-L * 0.2, L * 0.16]) { const h = L * (0.5 + r() * 0.35), b = at(l, 0, 0), t = at(l + (r() - 0.5) * 3, h, 0), y1 = b.clone().lerp(t, 0.78), a = at(l, h * 0.78, -L * 0.2), e = at(l, h * 0.72, L * 0.2); junk.bar(b, t, 0.26, 0.1, 0x6d5a4b, 0.8, 6); a.x += y1.x - b.x; junk.bar(a, e, 0.1, 0.1, 0x6d5a4b, 0.8, 5); for (let k = 0; k < 6; k++) { const u = k / 6, v0 = a.clone().lerp(e, u), v1 = a.clone().lerp(e, u + 0.15), dr = V((r() - 0.5) * 1.4, -h * (0.15 + r() * 0.35), (r() - 0.5) * 1.4), p = v0.clone().add(dr); junk.tri(v0, v1, p, 0x8d7f70, 0.5); junk.tri(p, v1, v0, 0x8d7f70, 0.5); } junk.bar(t, at(l + L * 0.3, 0.6, L * 0.13), 0.02, 0.02, 0x8d7f70, 0.6, 3); junk.bar(t, at(l + L * 0.3, 0.6, -L * 0.13), 0.02, 0.02, 0x8d7f70, 0.6, 3); }
   };
-  for (const [x, z, a, L, q] of [[-24, -74, 0.7, 26, 0.2], [66, -92, -0.5, 30, -0.25], [72, -128, 0.9, 24, 0.3], [-20, -132, 2.2, 34, -0.2], [118, -140, 0.3, 30, 0.2], [70, -212, 1.2, 32, -0.3], [-42, -178, 0.2, 28, 0.25], [-60, -226, 1.4, 30, 0.2], [48, -240, 0.6, 26, -0.2], [104, -205, 2, 28, 0.2], [8, -122, 1.1, 18, 0.35]]) wreck(x, z, a, L, q);
+  for (const [x, z, a, L, q] of [[-24, -74, 0.7, 26, 0.2], [90, -74, -0.5, 30, -0.25], [108, -112, 0.9, 24, 0.3], [-20, -132, 2.2, 34, -0.2], [118, -140, 0.3, 30, 0.2], [70, -212, 1.2, 32, -0.3], [-42, -178, 0.2, 28, 0.25], [-60, -226, 1.4, 30, 0.2], [48, -240, 0.6, 26, -0.2], [104, -205, 2, 28, 0.2], [8, -122, 1.1, 18, 0.35]]) wreck(x, z, a, L, q);
   // Masts and a broken stern over the hulls we do walk on.
   for (const [x, y, z, h, dx, dz] of [[27, 1.7, -58, 15, -2, 1], [53, 1.7, -155, 12, 2, 0], [92, 4.5, -174, 19, -2, -1.5], [104.6, 4.5, -163, 14, 2.6, 1], [60, 4.6, -187.4, 13, -2, -1]]) { const a = V(x, y - 1, z), t = V(x + dx, y + h, z + dz); junk.bar(a, t, 0.24, 0.09, 0x6d5a4b, 0.85, 7); junk.bar(a.clone().lerp(t, 0.72).add(V(-3, 0.3, 0)), a.clone().lerp(t, 0.72).add(V(3, -0.4, 0)), 0.09, 0.07, 0x6d5a4b, 0.8, 5); junk.bar(t, V(x + 4, y, z + 2.4), 0.02, 0.02, 0x8d7f70, 0.7, 3); }
   g.add(still(junk.geometry(), woodMat));
 
   // Wrath above the water: knots of them, each tearing the next (7.112–114).
   const wild: [number, number, number, number, number][][] = [[], [], []];
-  const knot = (x: number, z: number, n: number, R: number) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * R, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (clearOf(px, pz) < 1.1) continue; wild[i % 3 === 2 ? 1 : i % 3].push([px, -0.12 - r() * 0.5, pz, Math.atan2(px - x, pz - z) + (r() - 0.5) * 1.6, 0.95 + r() * 0.25]); } };
+  const knot = (x: number, z: number, n: number, R: number) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * R, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (clearOf(px, pz) < 1.1 || Math.hypot(px - 60, pz + 113) < 30) continue; wild[i % 3 === 2 ? 1 : i % 3].push([px, -0.12 - r() * 0.5, pz, Math.atan2(px - x, pz - z) + (r() - 0.5) * 1.6, 0.95 + r() * 0.25]); } };
   knot(-13, -62, 26, 4.4); knot(-8, -220, 24, 3.6);
   for (let i = 0; i < 70; i++) { const x = -60 + r() * 180, z = -34 - r() * 240, d = clearOf(x, z); if (d > 3.5 && d < 26) knot(x, z, 4 + Math.floor(r() * 5), 1.8 + r()); }
   wild.forEach((w, k) => { if (w.length) g.add(many(shade(k === 2 ? 3 : k), shades(0.2, 1.5), w)); });
@@ -57,7 +58,7 @@ export function marsh(r: Rand): Group {
   const under: [number, number, number, number, number][] = []; for (let i = 0; i < 150; i++) { const x = 50 + r() * 26, z = -100 - r() * 26; if (Math.hypot(x - 53, z + 101) < 3.4 || Math.hypot(x - 59.4, z + 105.5) < 1.5) continue; under.push([x, -9 - r() * 0.45, z, r() * 6.28, 1 + r() * 0.2]); }
   under.push([61, -8.7, -108.6, 2.6, 1.2], [62.9, -8.8, -110.4, 1.9, 1.2], [59.6, -8.8, -111, 3.4, 1.15]);
   g.add(many(shade(2), shades(0.035, 0.35), under)); const bed = new Soup(); rock(bed, [40, -11, -138], [88, -8.6, -88], 1.6, 2, 0x5c524d); g.add(still(bed.geometry(), stoneMat));
-  const murk = new Mesh(new CylinderGeometry(30, 30, 12, 24, 1, true), murkMat); murk.position.set(60, -6.05, -113); g.add(murk);
+  const murk = new Mesh(new CylinderGeometry(30, 30, 12, 24, 1, true), murkMat); murk.position.set(60, -6.05, -113); g.add(murk); murk.userData.tick = () => { murk.visible = cue.id === 'styx.sullen' && (cue.shot === 1 || cue.shot === 2); };
   const lamp = new PointLight(0xa9c0ae, 420, 34, 1.7); lamp.position.set(66, -1.2, -116); g.add(lamp);
   const inHold = new PointLight(0x93b2a4, 26, 9, 1.4); inHold.position.set(30, -2.4, -121); g.add(inHold);
   // The bubbles they make (7.119).

@@ -74,8 +74,9 @@ export function iron(b: Bank, s: Solid, r: () => number) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
       const x = -w + (2 * i + 1) * px, y = bot + (2 * j + 1) * py, gap = tall ? 0.03 + r() * 0.05 : 0.012, o = r() * 0.05; b.iron.box(m, x, y, -0.05 + o, px - gap, py - gap, 0.055, col, 0.5 + r() * 0.45, (r() - 0.5) * 0.02);
       for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (y > -1) b.iron.box(m, x + a * (px - 0.18), y + c * (py - 0.18), 0.03 + o, 0.045, 0.045, 0.035, 0x7b7780, 0.9);
-      if (s.climb && y > -0.5) for (const c of [-0.5, 0.45]) if (r() < 0.75) b.iron.box(m, x + (r() - 0.5) * px * 0.6, y + c * py, 0.13, 0.3, 0.035, 0.05, pale, 1);
     }
+    // Iron staples, one above another, wherever a face can be climbed.
+    if (s.climb) for (let i = 0; i < nx; i++) for (let y = Math.max(bot, 0) + 0.3; y < top - 0.5; y += 0.46) { const x = -w + (2 * i + 1) * px; if (r() < 0.05) continue; b.iron.box(m, x, y, 0.17, 0.27, 0.03, 0.03, pale, 0.9, (r() - 0.5) * 0.08); for (const q of [-0.25, 0.25]) b.iron.box(m, x + q, y, 0.08, 0.025, 0.03, 0.09, 0x7b7780, 0.8); }
     if (tall) for (let i = 0; i <= Math.round(w / 0.8); i++) { const x = -w + w * 2 * i / Math.round(w / 0.8); b.iron.box(m, x, top - 0.34, 0.12, 0.07, 0.3, 0.1, col, 0.75); }
   }
   const nx = Math.max(1, Math.round(s.h.x * 2 / 1.9)), nz = Math.max(1, Math.round(s.h.z * 2 / 1.9)), wx = s.h.x / nx, wz = s.h.z / nz;
