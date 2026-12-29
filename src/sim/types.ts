@@ -108,7 +108,7 @@ export interface Strikes {
   what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
-export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
+export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** Who he was, if one finisher is kept for him (`named`). */ name?: string; /** Not one of the many, but he goes back with them when they do (`horde.ebb`). */ ebbs?: true; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
 export type Rank = 'common' | 'elite';
 /** What a killing blow took off a body. 'half': cut through at the waist. */
 export type Lost = 'head' | 'armL' | 'armR' | 'legL' | 'legR' | 'half';

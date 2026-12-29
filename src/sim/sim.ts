@@ -19,6 +19,7 @@ import { POWERS } from './arsenal/powers.ts';
 import { DOOM, type DoomKind } from './arsenal/doom.ts';
 import type { Aloft } from './combat/sky.ts';
 import { Grasp, type Hand, type Source } from './combat/grasp.ts';
+import { executionOf } from './combat/executions/index.ts';
 import { heroMove, quickOf, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
 import { Flight } from './flight.ts';
 import { Rites } from './arsenal/keeper.ts';
@@ -410,7 +411,7 @@ export class Sim {
     }
     if ((P.state as PlayerState) === 'ground' || (P.state as PlayerState) === 'guard' || P.state === 'dodge' && P.t >= T.dodgeCut || P.state === 'ask' && P.ask!.t >= asking(P.ask!.id).light || P.state === 'attack' && cut || this.fight.freed) {
       const late = this.fight.freed ? 0 : this.jarred && cut ? cut.dur - DT * 1.5 : 0, at = this.fight.freed ? 99 : P.act?.t ?? 0, heavy = this.buf.heavy > 0 && (!cut || at >= Math.max(cut.heavy, late)), light = !heavy && this.buf.attack > 0 && (!cut || at >= Math.max(cut.light, late));
-      if ((heavy || light) && this.warrior.soon) { const b = heavy ? 'heavy' : 'attack'; this.buf[b] = Math.max(this.buf[b], 2 * DT); } else if (heavy || light) { this.buf.heavy = this.buf.attack = 0; const sneak = P.state === 'ground' ? this.takedown() : null; if (sneak) this.pounce(sneak); else if ((P.state === 'guard' || inp.parry && !!cut?.lets) && this.warrior.far(heavy, dx, dz)) return; else this.fight.begin(heavy, dx, dz, inp.sprint); if ((P.state as PlayerState) === 'move') return; }
+      if ((heavy || light) && this.warrior.soon) { const b = heavy ? 'heavy' : 'attack'; this.buf[b] = Math.max(this.buf[b], 2 * DT); } else if (heavy || light) { this.buf.heavy = this.buf.attack = 0; const sneak = P.state === 'ground' ? this.takedown() : null; if (sneak) { if (this.fight.quietly(sneak)) return; this.pounce(sneak); } else if ((P.state === 'guard' || inp.parry && !!cut?.lets) && this.warrior.far(heavy, dx, dz)) return; else this.fight.begin(heavy, dx, dz, inp.sprint); if ((P.state as PlayerState) === 'move') return; }
     }
     if (P.state === 'ground') {
       const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * (P.hand ? T.hand.pace : 1) * (1 - Math.min(0.5, (this.matter.current(P.p)?.deep ?? 0) * 0.7)) * (this.matter.mud(P.p) ? MATTER.mud.hero : 1) * this.rites.arsenal.slow('hero');
@@ -829,6 +830,7 @@ export class Sim {
   private prey(): V3 | null { const many = this.enemies.filter(e => e.common && e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'vault' && hdist(e.p, this.player.p) > 3.2); if (!many.length) return null; const e = many[Math.floor(this.rand() * many.length)]!; return { ...e.p }; }
   private dangers() {
     const P = this.player;
+    if (P.fin && P.state === 'finish' && executionOf(P.fin.id)) { this.strikes = []; return; } // Nothing falls on him while he ends a man: he cannot step aside.
     for (const s of this.level.strikes) {
       const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone)) continue;
       if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : { x: P.p.x + P.vel.x * 0.5, y: P.p.y, z: P.p.z + P.vel.z * 0.5 }; if (!p) continue; this.strikes.push({ p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn }); }
