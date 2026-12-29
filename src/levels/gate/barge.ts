@@ -29,7 +29,8 @@ export function barge(k: Kit, box: Box) {
   ward(H.x - H.half, H.x + H.half, -384.6, -384, H.castle + 4.4, 4.4);
   hull(H.x - 6, H.x + 4, -344, -343.4, -49, 1); hull(H.x - 12, H.x - 4, -365, -364.4, -49, 1);
   hull(-69.5, -66.5, -353, -350, H.mast, 8.8, true); hull(-72.7, -69.7, -347, -344, -46, 4.4); // fore mast, and a crate to come down by
-  hull(-51.4, -48.4, -353.4, -350.4, -34, 16.5, true); hull(-56, -52, -361, -357.6, -35, 0.8); hull(-60.5, -56.5, -368, -364.6, -36.6, 0.8);
+  // The after mast is bare to twice a man's reach, or it would be climbed from the deck, past the yards and the wind.
+  hull(-51.3, -48.5, -353.3, -350.5, -43, 7.5); hull(-51.4, -48.4, -353.4, -350.4, -34, 9, true); hull(-56, -52, -361, -357.6, -35, 0.8); hull(-60.5, -56.5, -368, -364.6, -36.6, 0.8);
   hull(-64.3, -61, -372, -368.4, -44.4, 6); // down from the castle, never up
   // Once the lantern is lit a ladder comes down: whoever falls from the last fight has no wind there to climb back by.
   const ladder = hull(-57.8, -55.6, -372, -371.4, H.castle, 11, true), Ladder = k.solids.find(s => s.id === ladder.solid)!; Ladder.off = true;
@@ -57,17 +58,19 @@ export function barge(k: Kit, box: Box) {
     { id: 'c6', kind: 'brute', p: at(-60, -50, -342 + D1), yaw: 0, group: 'board2', dormant: true },
     { id: 'c7', kind: 'brute', p: at(-60, -39, -379.6 + D2), yaw: 3.1, group: 'crew3', dormant: true },
   ];
-  const t = H.legs.map(l => l / H.speed + 0.05), W = B.tower, E = B.pillar, mid = (B.z0 + B.z1) / 2, onDeck = (d: number) => zone(H.x, H.deck + 1, -350 + d, 26, 5, 44);
+  const t = H.legs.map(l => l / H.speed + 0.05), W = B.tower, E = B.pillar, mid = (B.z0 + B.z1) / 2, onDeck = (d: number) => zone(H.x, H.deck + 1, -350 + d, 26, 5, 44), planks = (d: number) => zone(H.x, H.deck, -350 + d, 26, 0.3, 44);
   const triggers: Trigger[] = [
     { id: 'aboard', zone: zone(H.x, H.deck + 1, -335, 26, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew1' }, { do: 'objective', text: 'Hold the deck' }] },
-    { id: 'cast', zone: onDeck(0), cleared: 'crew1', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'crew2' }, ...sail(true), { do: 'objective', text: 'Hold the deck while he rows' }] },
-    { id: 'fouled', after: 'cast', delay: t[0], actions: [...sail(false), { do: 'switch', id: Lashed.id, on: false }, { do: 'switch', id: loose.id, on: true }, { do: 'strikes', id: 'oar', on: true }, { do: 'checkpoint' }, { do: 'objective', text: 'Free the barge: two chains, one on each pier' }, { do: 'hint', text: 'He beats with his oar whoever lags behind. Get off the deck: the masts lead to the piers' }] },
+    { id: 'cast', zone: onDeck(0), cleared: 'crew1', actions: [{ do: 'heal' }, { do: 'spawn', group: 'crew2' }, ...sail(true), { do: 'objective', text: 'Hold the deck while he rows' }] },
+    { id: 'fouled', after: 'cast', delay: t[0], actions: [...sail(false), { do: 'switch', id: Lashed.id, on: false }, { do: 'switch', id: loose.id, on: true }, { do: 'strikes', id: 'oar', on: true }, { do: 'objective', text: 'Free the barge: two chains, one on each pier' }, { do: 'hint', text: 'He beats with his oar whoever lags behind. Get off the deck: the masts lead to the piers' }] },
+    // Set down only with both feet on the planks: whoever wakes at a masthead has a long fall in front of them.
+    { id: 'cast2', after: 'cast', zone: zone(H.x, H.deck, -400, 26, 0.3, 150), actions: [{ do: 'checkpoint' }] }, { id: 'fouled2', after: 'fouled', zone: planks(D1), actions: [{ do: 'checkpoint' }] }, { id: 'dark2', after: 'dark', zone: planks(D2), actions: [{ do: 'checkpoint' }] },
     { id: 'chainW', zone: zone((W[0] + W[1]) / 2, W[2] + 1, mid, 8, 4, 9), interact: 'Loose the chain', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'board1' }, { do: 'hint', text: 'They are boarding. Clear the deck' }] },
     { id: 'chainE', zone: zone((E[0] + E[1]) / 2, E[2] + 1, mid, 6, 4, 6), interact: 'Loose the chain', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'board2' }, { do: 'hint', text: 'Something heavy has come aboard' }] },
     { id: 'held', cleared: 'board1', actions: [{ do: 'checkpoint' }, { do: 'heal' }] }, { id: 'held2', cleared: 'board2', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
     // Both boardings beaten, and the player aboard: it never leaves without them.
     { id: 'free', after: ['held', 'held2'], zone: onDeck(D1), actions: [{ do: 'strikes', id: 'oar', on: false }, { do: 'switch', id: loose.id, on: false }, { do: 'switch', id: Stub.id, on: true }, ...sail(true), { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Cross the river' }] },
-    { id: 'dark', after: 'free', delay: t[1], actions: [...sail(false), { do: 'checkpoint' }, { do: 'objective', text: 'He will not row blind. Light the lantern on the after mast' }, { do: 'hint', text: 'The yard is gone, and what is left is too far to leap. Wait for the wind' }] },
+    { id: 'dark', after: 'free', delay: t[1], actions: [...sail(false), { do: 'objective', text: 'He will not row blind. Light the lantern on the after mast' }, { do: 'hint', text: 'The yard is gone, and what is left is too far to leap. Wait for the wind' }] },
     { id: 'lantern', after: 'dark', zone: zone(-49.9, -33, -351.9 + D2, 4, 4, 4), interact: 'Light the lantern', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: Ladder.id, on: true }, { do: 'objective', text: 'Go along the yards to the ferryman' }] },
     { id: 'crew4', after: 'lantern', zone: zone(H.x, H.castle + 1, -377 + D2, 24, 3, 9), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew3' }, ...sail(true), { do: 'objective', text: 'Beat down his deckhand. He will not hear you while it stands' }] },
     { id: 'midriver', after: 'crew4', delay: t[2], actions: [...sail(false)] },

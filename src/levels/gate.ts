@@ -8,6 +8,7 @@ import { at, Kit, level, zone } from './kit.ts';
  *  the waiting dead (cloaked and bare, huddled, weeping); three neutral angels, backs only, wings folded; the great refusal, seated, back only;
  *  iron net or lattice 3.6 x 9 m with chains; ship's chain by the metre; aqueduct pier 6.6 m, broken voussoirs, fallen arch; rock pinnacle; wet clay road trodden by feet;
  *  the Gate's stone, carved jambs; the barge: ribs, planking, mast, yard, oar 9 m, lantern; Charon: cloak, hands, oar, eyes of coal; hornet and wasp swarms; ragged blank banner. */
+import { shore } from './gate/shore.ts';
 import { BARGE, barge } from './gate/barge.ts';
 import { gyre } from './gate/gyre.ts';
 type Look = 'ward' | 'rock' | 'masonry' | 'iron' | 'road' | 'bone' | 'hull' | 'gate';
@@ -109,7 +110,9 @@ for (const [i, [x, z]] of S.stones.entries()) { box('rock', x, x + 1.8, z - S.le
 // --- 5. The dismal shore: nothing hunts you here -----------------------------------------------------------------------
 box('rock', -26, -6, -250, -231, -42.5, 20); k.go('run', -16, -42.5, -246);
 const B = PLAN.bank; box('rock', B.x0, B.x1, B.z0, B.z1, B.y, 18); k.go('run', -22, B.y, -262);
-box('bone', -36, -35.4, -274, -258, B.y + 1, 1.2); k.go('run', -44, B.y, -268); k.go('run', -60, B.y, -266);
+box('bone', -36, -35.4, -274, -258, B.y + 1, 1.2); k.go('run', -44, B.y, -268); k.go('run', -80, B.y, -266);
+const Y = shore(k, box, B.z0, B.y); k.go('run', -80, B.y, -268); k.go('run', -60, B.y, -266);
+export const LAMPS = [Y.lamps.west, Y.lamps.north, Y.lamps.heart], BARS = Y.bars;
 box('rock', -72, -48, -294, -274, -32, 14, true); k.go('climb', -60, -32, -276); k.go('run', -60, -32, -281);
 box('masonry', -67, -53, -304, -286, -20, 13, true); k.go('climb', -60, -20, -288);
 k.go('run', -60, -20, -297); k.go('leap', -60, -50, -334, 3);
@@ -135,7 +138,7 @@ k.river(zone(32, R + 1, -112, 144, 3, 18), at(0.4, 0, 0), { slow: 1 }); k.river(
 
 export default level(k, {
   id: 'gate', title: 'The Gate and Acheron', canto: 'Canto III', mood: LIVID, spawn: at(0, 0, 160), yaw: 0, killY: -58,
-  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 4.6), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 4.8), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }, ...W.leaps],
+  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 4.6), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 4.8), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }, ...W.leaps, ...Y.leaps],
   // Stops short of the climbable walls, so the flow never drags on a climb.
   winds: [...W.winds, ...C.winds, flow(-40, 104, -121, -103, 1), flow(-150, 90, -191, -173, -1), ...exposed.map(e => flow(e.x0, e.x1, e.z0, e.z1, -1, S.y))],
   // The gadflies and hornets of 3.66: they land where you will be if you do not keep moving. The oar of 3.111 does the same.
@@ -155,7 +158,7 @@ export default level(k, {
     { id: 'm1', kind: 'umbra', p: at(9, -44, -142), yaw: 1.5, group: 'watch', patrol: [at(9, -44, -141), at(7, -44, -151)] }, { id: 'm2', kind: 'umbra', p: at(-8, -44, -150), yaw: 1.5, group: 'hall', dormant: true }, { id: 'm3', kind: 'umbra', p: at(-4, -44, -134), yaw: 1.5, group: 'hall', dormant: true },
     { id: 'm4', kind: 'brute', p: at(-9, -44, -136), yaw: -1, group: 'hall2', dormant: true },
     { id: 't1', kind: 'umbra', p: at(50, -34, -163), yaw: 0, group: 'tower' },
-    ...C.enemies,
+    ...C.enemies, ...Y.enemies,
   ],
   triggers: [
     ...W.triggers,
@@ -183,8 +186,8 @@ export default level(k, {
       { id: 'against', zone: zone(-116, S.y + 1, -220.5, 16, 4, 13), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go against the stragglers, east to the river' }, ...open.map((_, i) => ({ do: 'strikes' as const, id: `lee${i}`, on: true })), { do: 'hint', text: 'Against them, only stillness saves you. Rest in the lee of the stones' }] },
     { id: 'against2', zone: zone(-71, S.y + 1, -218.5, 4, 4, 5), actions: [{ do: 'checkpoint' }] },
     { id: 'through', zone: zone(-13, S.y + 1, -220.5, 9, 4, 13), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the river' }] },
-    { id: 'shore', zone: zone(-24, B.y + 1, -262, 40, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb the margin and look for the ferry' }] },
+    { id: 'shore', zone: zone(-24, B.y + 1, -262, 40, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He comes at signals. Light the three lamps in the bay to the west' }] },
     { id: 'margin', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
-    ...C.triggers,
+    ...Y.triggers, ...C.triggers,
   ],
 });
