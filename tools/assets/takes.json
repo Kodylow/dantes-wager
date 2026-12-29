@@ -72,5 +72,7 @@
 "finish/furnace/hero": 7,
 "finish/furnace/foe": 7,
 "finish/colossus/hero": 7,
-"finish/colossus/foe": 7
+"finish/colossus/foe": 7,
+"fiend/leap": 1,
+"fiend/claw": 1
 }
