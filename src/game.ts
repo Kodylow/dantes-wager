@@ -28,6 +28,7 @@ import { SUB, trail } from './render/body/sub.ts';
 import { foeNow, heroNow, NOW } from './render/body/flow.ts';
 import { SHOW } from './render/fight/execution.ts';
 import { Legion } from './render/horde/legion.ts';
+import { Dolls, FALLEN } from './render/body/doll.ts';
 import { RivalRigs } from './render/rivals/index.ts';
 import { recall as remembered, type Rival } from './sim/rivals/record.ts';
 import type { RivalPhase } from './sim/rivals/rivals.ts';
@@ -156,10 +157,10 @@ export class Game {
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
   save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
   private build(l: Level, seed: number, kept: unknown = null) {
-    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
+    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); FALLEN.now?.dispose(); FALLEN.now = null; this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
     this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.help = this.want; this.book.open(l.id); this.book.hold(this.sim.warrior.arms); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready || this.book.apt; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
-    this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
+    if (!this.sim.level.horde) FALLEN.now = new Dolls(this.sim); this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
     this.audio.level(l.id);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
@@ -217,7 +218,7 @@ export class Game {
     const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
     const held = this.paused || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
-    foretell(s.fight.omen);
+    foretell(s.fight.omen); FALLEN.now?.update(this.paused ? 0 : run);
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
