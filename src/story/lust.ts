@@ -22,6 +22,16 @@ const minos: Scene = {
   ],
 };
 
+// The slow road, under the lip of the gallery: near enough to the queue to hear it.
+const under: Cast[] = [{ who: 'dante', p: V(6, -41.6, -114.6), yaw: 3 }];
+const judged: Scene = {
+  id: 'lust-judged', canto: 'Canto V', teach: { point: 'Nobody accuses them. Each soul says the whole of it aloud, and that is the trial.', source: 'Inferno 5.7–15' },
+  shots: [
+    { dur: 7, from: V(9.4, -39, -111), to: V(8.6, -39.2, -111.6), look: V(1, -46, -112), lookTo: V(-6, -54, -108), fov: 50, cast: under, line: say('dante', 7, 8, 'I say, that when the spirit evil-born Cometh before him, wholly it confesses;') },
+    { dur: 6.5, from: V(-4, -56.4, -100), to: V(-7, -56.6, -104), look: V(M.x, -52, -140), lookTo: V(M.x, -44, M.z), fov: 56, line: say('dante', 15, 15, 'They speak, and hear, and then are downward hurled.') },
+  ],
+};
+
 const porch: Cast[] = [{ who: 'dante', p: V(-3.2, -23.4, -212.4), yaw: 0 }, { who: 'virgil', p: V(-5, -23.4, -211.6), yaw: -0.15 }];
 const T = V(AXIS.x, 2, AXIS.z);
 const storm: Scene = {
@@ -98,5 +108,5 @@ const settle = (c: Scene): Scene => ({ ...c, shots: c.shots.map(q => {
   if (!q.line) return q; const low = (l: V3, f: V3) => ({ ...l, y: l.y - 0.17 * Math.tan((q.fov ?? 42) * Math.PI / 360) * Math.hypot(l.x - f.x, l.y - f.y, l.z - f.z) });
   return { ...q, look: low(q.look, q.from), lookTo: low(q.lookTo ?? q.look, q.to ?? q.from) };
 }) });
-const scenes: Scene[] = [minos, storm, semiramis, francesca, book].map(settle);
+const scenes: Scene[] = [minos, judged, storm, semiramis, francesca, book].map(settle);
 export default scenes;

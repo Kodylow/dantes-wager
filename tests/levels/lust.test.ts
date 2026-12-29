@@ -68,7 +68,14 @@ describe('lust', () => {
   });
   it('sends the tail back for whoever falls from it', () => {
     const tip = lust.solids.find(q => q.id === 'tail-tip')!, sim = new Sim({ ...lust, spawn: { x: tip.c.x, y: tip.c.y + tip.h.y, z: tip.c.z }, enemies: [], triggers: lust.triggers.filter(t => t.id === 'tail-wakes') }, 1);
-    for (let i = 0; i < 60 * 5; i++) sim.step(NO_INPUT); expect(sim.player.p.z).toBeGreaterThan(-140); for (let i = 0; i < 60 * 3; i++) sim.step({ ...NO_INPUT, mz: 1 }); for (let i = 0; i < 60 * 30 && !sim.deaths; i++) sim.step(NO_INPUT); expect(sim.deaths).toBe(1);
+    for (let i = 0; i < 60 * 5; i++) sim.step(NO_INPUT); expect(sim.player.p.z).toBeGreaterThan(-140); for (let i = 0; i < 60 * 3; i++) sim.step({ ...NO_INPUT, mz: -1 }); for (let i = 0; i < 60 * 30 && !sim.deaths; i++) sim.step(NO_INPUT); expect(sim.deaths).toBe(1);
     for (let i = 0; i < 180; i++) sim.step(NO_INPUT); expect(sim.isOn('tail-ride') || Math.abs(sim.movers[0].c.z - tip.c.z) < 1).toBe(true);
+  });
+  it('has no short way from the tail to his shoulders', () => {
+    const past = (id?: string) => !!id && /^(plate|behind|band|pauldron)/.test(id), from = lust.solids.filter(q => /^(capital|tail2\d|tail3\d|tail-tip)$/.test(q.id));
+    for (const q of from) for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, sim = new Sim({ ...lust, spawn: { x: q.c.x, y: q.c.y + q.h.y, z: q.c.z }, enemies: [], hazards: [], triggers: [] }, 1); for (let i = 0; i < 200 && !sim.deaths; i++) { sim.step({ ...NO_INPUT, mx: Math.sin(r), mz: Math.cos(r), sprint: true, jump: i % 40 === 39 }); expect(past(sim.player.on?.id), `${q.id} ${a}`).toBe(false); } }
+  });
+  it('does not let a runner through under his eye', () => {
+    let clean = 0; const n = 28; for (let k = 0; k < n; k++) { const sim = new Sim({ ...lust, spawn: { x: -21.5, y: -37, z: -121.4 }, enemies: [], triggers: [] }, 1); for (let i = 0; i < k * 12; i++) sim.step(NO_INPUT); for (let i = 0; i < 480 && sim.player.p.x < 17; i++) sim.step({ ...NO_INPUT, mx: 1, sprint: true }); if (sim.player.p.x >= 17 && !sim.deaths && sim.player.hp > 90) clean++; } expect(clean / n).toBeLessThan(0.2);
   });
 });
