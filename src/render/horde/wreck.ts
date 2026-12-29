@@ -143,7 +143,7 @@ export class Wreck {
     const wl = len(w), most = 18; if (wl > most) w = { x: w.x / wl * most, y: w.y / wl * most, z: w.z / wl * most };
     const out = PARTS.map((_, k) => ({ v: add(add(v, cross(w, sub(at(k), mid))), extra[k]!), w: { ...w } }));
     const send = (ks: number[], e: V3, turn: V3) => { for (const k of ks) { out[k]!.v = add(add(out[k]!.v, e), cross(turn, sub(at(k), at(ks[0]!)))); out[k]!.w = add(out[k]!.w, turn); } }, wild = (m: number): V3 => ({ x: this.rand() * m, y: this.rand() * m, z: this.rand() * m });
-    if (lost.has('half')) { send(TOP, add({ x: d.x * F * 0.25, y: 2.4 + F * 0.12, z: d.z * F * 0.25 }, R, b?.way === 'left' ? -1.2 : 1.2), add(wild(2), over, 3)); for (const k of [0, 7, 8, 9, 10]) { const o = out[k]!; o.v = add(f.vel, sub(o.v, f.vel), 0.22); o.w = add({ x: 0, y: 0, z: 0 }, o.w, 0.2); } }
+    if (lost.has('half')) { send(TOP, add({ x: -d.x * F * 0.12, y: 0.5 + F * 0.05, z: -d.z * F * 0.12 }, R, b?.way === 'left' ? -0.6 : 0.6), add(wild(1.5), over, 2)); for (const k of [0, 7, 8, 9, 10]) { const o = out[k]!; o.v = add(f.vel, sub(o.v, f.vel), 0.22); o.w = add({ x: 0, y: 0, z: 0 }, o.w, 0.2); } }
     for (const [limb, ks] of [['head', [2]], ['armL', [3, 4]], ['armR', [5, 6]], ['legL', [7, 8]], ['legR', [9, 10]]] as [Lost, number[]][]) if (lost.has(limb)) { const away = sub(at(ks[ks.length - 1]!), mid), l = Math.max(len(away), 0.1), k = 2.2 + F * 0.16; send(ks, { x: away.x / l * k + d.x * F * 0.3, y: 3 + F * 0.22, z: away.z / l * k + d.z * F * 0.3 }, wild(limb === 'head' ? 11 : 14)); }
     return out;
   }
@@ -155,14 +155,16 @@ export class Wreck {
 
   /** A loose piece. It stays until `clear`. */
   loose(o: Piece): number {
-    const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.p.x, o.p.y, o.p.z).setRotation(o.q).setLinvel(o.v.x, o.v.y, o.v.z).setAngvel(o.w).setLinearDamping(0.1).setAngularDamping(0.8).setCanSleep(false).setSoftCcdPrediction(0.2)), h = o.h, D = RAPIER.ColliderDesc;
+    const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.p.x, o.p.y, o.p.z).setRotation(o.q).setLinvel(o.v.x, o.v.y, o.v.z).setAngvel(o.w).setLinearDamping(0.1).setAngularDamping(0.8).setCanSleep(false)), h = o.h, D = RAPIER.ColliderDesc;
     const shape = o.shape === 'box' ? D.cuboid(h.x, h.y, h.z) : o.shape === 'ball' ? D.ball(h.x) : o.shape === 'rod' ? D.capsule(Math.max(h.y - h.x, 0.01), h.x) : D.cylinder(h.y, h.x);
     // For its first moment it does not see its neighbours: they stood edge to edge.
-    const c = this.world.createCollider(shape.setDensity(o.dense ?? 0.6).setFriction(0.7).setRestitution(0.18).setCollisionGroups(meets(BIT, WORLD | BODY)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), b), now = new Float64Array([o.p.x, o.p.y, o.p.z, o.q.x, o.q.y, o.q.z, o.q.w]);
+    const c = this.world.createCollider(shape.setDensity(o.dense ?? 0.6).setFriction(0.7).setRestitution(0.18).setCollisionGroups(meets(BIT, WORLD | TRUNK)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), b), now = new Float64Array([o.p.x, o.p.y, o.p.z, o.q.x, o.q.y, o.q.z, o.q.w]);
     const heap: Heap = { handle: -1, bodies: [b], cols: [c], now, was: now.slice(), held: false, age: 0, quiet: 0, calm: 0, c: o.p, r: len(h), bump: 0, fresh: true }; this.owner.set(c.handle, heap); const i = this.free.pop() ?? this.bits.length; this.bits[i] = heap; return i;
   }
   /** Place and turn of a loose piece, seven numbers. False when it lies still and nothing has changed. */
   where(id: number, out: Float64Array): boolean { const h = this.bits[id]; if (!h) return false; this.blend(h, out); const moved = !h.held || h.fresh; h.fresh = false; return moved; }
+  /** How fast a loose piece goes. */
+  fallOf(id: number): V3 { const v = this.bits[id]?.bodies[0]?.linvel(); return v ? { x: v.x, y: v.y, z: v.z } : { x: 0, y: 0, z: 0 }; }
   clear(id: number): void { const h = this.bits[id]; if (h) { this.gone(h); this.bits[id] = null; this.free.push(id); } }
   /** Every body in the air or on the move: where its middle is and how fast it goes. */
   moving(f: (c: V3, v: V3, handle: number) => void): void { for (const h of this.dolls) if (h && !h.held) for (const k of [0, 1, 2, 8, 10]) { const b = h.bodies[k]!, v = b.linvel(); f({ x: h.now[k * 7]!, y: h.now[k * 7 + 1]!, z: h.now[k * 7 + 2]! }, v, h.handle); } }
@@ -248,7 +250,7 @@ export class Wreck {
     let top = 0; const n = h.now, w = h.was; w.set(n);
     for (let k = 0; k < h.bodies.length; k++) { const b = h.bodies[k]!, i = k * 7, t = b.translation(tmpV), q = b.rotation(tmpQ); n[i] = t.x; n[i + 1] = t.y; n[i + 2] = t.z; n[i + 3] = q.x; n[i + 4] = q.y; n[i + 5] = q.z; n[i + 6] = q.w; const v = Math.hypot(t.x - w[i]!, t.y - w[i + 1]!, t.z - w[i + 2]!) / H, dot = Math.abs(q.x * w[i + 3]! + q.y * w[i + 4]! + q.z * w[i + 5]! + q.w * w[i + 6]!), r = 2 * Math.acos(Math.min(1, dot)) / H; top = Math.max(top, v, r * 0.12); }
     if (!Number.isFinite(n[0]!)) { n.set(w); this.hold(h); return; }
-    if (!h.doll && h.age > 0.22 && h.age < 0.22 + H * 1.5) for (const c of h.cols) c.setCollisionGroups(meets(BIT, WORLD | BODY | BIT));
+    if (!h.doll && h.age > 0.22 && h.age < 0.22 + H * 1.5) for (const c of h.cols) c.setCollisionGroups(meets(BIT, WORLD | TRUNK | BIT));
     // The longer he has lain almost still, the thicker the air: heaps settle instead of simmering.
     h.quiet = top < 0.3 ? h.quiet + H : 0; const was = h.calm; if (top < 1.6 && h.age > 0.5) h.calm += H; else if (top > 3) h.calm = 0; const step = (x: number) => x > 1.4 ? 3 : x > 0.7 ? 2 : x > 0.25 ? 1 : 0;
     if (step(was) !== step(h.calm)) for (const b of h.bodies) { const s = step(h.calm); b.setLinearDamping([0.05, 1.2, 4, 9][s]!); b.setAngularDamping([1.2, 4, 9, 16][s]!); }
