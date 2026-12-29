@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "The stones of Malebolge: crags, piers, ledges, walls, kerbs, boulders, fonts and the shore of the pitch",
+   "author": "Inferno",
+   "url": "tools/places/figure.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into figures with TRELLIS.2 (MIT), then thinned by figure.py, which keeps their detail as colour and relief, and packed with gltf-transform."
+}

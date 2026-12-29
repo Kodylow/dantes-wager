@@ -294,6 +294,12 @@ describe('a crowd', () => {
     });
     expect(between).toBeGreaterThan(0); expect(bare).toBe(0); expect(lost / frames).toBeLessThan(0.005); expect(feet.sort((a, b) => a - b)[feet.length >> 1]).toBeLessThan(-0.5);
   });
+  it('never puts the lens into the fire over a bowl', () => {
+    let worst = 9; for (const q of LEVELS.slaughter.springs!) if (q.kind === 'fire' && q.p) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1.8, 2.6]) {
+      const s = new Sim(LEVELS.slaughter, 1), r = new Rail(), f = q.p, p = new Vector3(f.x - Math.sin(a) * d, 0, f.z - Math.cos(a) * d); while (s.cutscene) s.endCutscene(); const g = s.world.ground(p.x, p.z, 3, 0.3); if (!g || s.world.blocked(p.x, g.y + 0.05, p.z, 0.4, 1.7) || Math.abs(p.x) > 14 || Math.abs(p.z) > 14) continue; p.y = g.y; s.player.p = { x: p.x, y: p.y, z: p.z };
+      r.snap(s.player.p, a); for (let i = 0; i < 40; i++) r.follow(s, p, DT); const c = r.cam.position; if (c.y > f.y && c.y < f.y + 2.4) worst = Math.min(worst, Math.max(Math.abs(c.x - f.x), Math.abs(c.z - f.z)));
+    } expect(worst).toBeGreaterThan(0.8); expect(worst).toBeLessThan(9);
+  });
   it('does not fade the hero, nor anyone beyond him', () => {
     const s = new Sim(LEVELS.slaughter, 1), r = new Rail(); r.snap(s.player.p, 0); const p = s.player.p; for (let i = 0; i < 60; i++) r.follow(s, new Vector3(p.x, p.y, p.z), DT); const c = r.cam.position, k = 1.5;
     expect(r.veil(p.x, p.z)).toBe(0); expect(r.veil(p.x + (p.x - c.x) * k, p.z + (p.z - c.z) * k)).toBe(0); expect(r.veil((p.x + c.x) / 2, (p.z + c.z) / 2)).toBeGreaterThan(0.9);

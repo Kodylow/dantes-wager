@@ -1,4 +1,5 @@
-import { LEAP } from '../../../story/wood.ts';
+import { Lawn } from './lawn.ts';
+import { DANCE, LEAP } from '../../../story/wood.ts';
 import { AmbientLight, Color, CubeCamera, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
 import { TRUST, WOOD } from '../../../levels/wood.ts';
@@ -17,6 +18,8 @@ const LION_H = 1.5;
 /** The light of each region. The first whose test passes wins. */
 interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number; /** Mist that lies: how thick, and from what height. */ low?: number; floor?: number; /** Colour of the key light. */ key?: number }
 const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }) => boolean, Air][] = [
+  // Limbo, where she came down: no wind, no hour, and one grey.
+  [(_x, y) => y < -200, { fog: 0x26292b, d: 0.03, dawn: 0, sun: 0.35, fill: 1.5, low: 0, floor: -330, key: 0xb9c4cc }],
   [(_x, _y, _z, s) => s.met, { fog: 0x2a2224, d: 0.011, dawn: 0.05, sun: 0.7, fill: 2.6, dusk: 1, low: 0.04, floor: -9, key: 0xb8a8c0 }],
   [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x3d3338, d: 0.0075, dawn: 0.12, sun: 1.7, fill: 2.6, dusk: 1.5, low: 0.02, floor: 4, key: 0xd8b8b0 }],
   [(_x, y, z) => y > 60 && z < -481, { fog: 0x8d9298, d: 0.0032, dawn: 1, sun: 4.4, fill: 2.2, low: 0.01, floor: 60, key: 0xffe2b8 }],
@@ -38,6 +41,8 @@ export class Life {
   private renderer: WebGPURenderer | null = null; private cube = new CubeCamera(0.3, 400, mirror); private shown = false; private fwd = new Vector3(0, 0, -1); private look = new Vector3();
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private fill: HemisphereLight | AmbientLight | null = null;
   private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
+  private lawn: Lawn;
+  /** The branch that stops a man walking in his sleep. */ private bar!: Mesh;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
@@ -49,7 +54,8 @@ export class Life {
     for (const [w, h, a] of [[7, 7, 0], [1.1, 26, 0], [26, 1.1, 0], [0.8, 13, 0.785], [0.8, 13, -0.785]]) { const o = new Mesh(new PlaneGeometry(w, h).rotateZ(a), flare); this.star.add(o); }
     { const m = new Mesher(); m.surf(20, 14, (u, v) => { const a = u * 6.2832, b = (v - 0.5) * 3.1416, x = Math.cos(b) * Math.cos(a), y = Math.sin(b), z = -Math.cos(b) * Math.sin(a), r = 1.35 + fbm(x * 1.7, y * 1.7, z * 1.7) * 0.5; return [x * r, y * r, z * r]; }, (_u, _v, p) => [0x8d8170, 0.75 + noise(p[0] * 3, p[1] * 3, p[2] * 3) * 0.25], true); const g = m.build(); for (const i of [0, 1]) for (const n of [0, 1]) { const o = new Mesh(g, stone); o.castShadow = o.receiveShadow = true; this.root.add(o); this.boulders.set(`shed-${i}${n}`, o); } }
     this.grey.root.scale.setScalar(2.1); this.grey.root.position.set(111, 26, -401.4); this.grey.root.rotation.y = Math.PI; this.grey.root.traverse(o => { const m = o as Mesh; if (m.isMesh) { m.material = stone; m.castShadow = true; } }); for (let i = 0; i < 40; i++) this.grey.update('sit', 0.1, 0);
-    this.root.add(this.grey.root, this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
+    { const m = new Mesher(); m.tube([[2.3, -0.2, 13.7], [2.15, 0.9, 13.75], [2.2, 1.9, 13.7], [1.95, 3.1, 13.55]], t => 0.085 - t * 0.05, 7, 0x2c251f); m.tube([[2.17, 1.45, 13.74], [1.5, 1.5, 13.86], [0.7, 1.33, 14.02], [0, 1.3, 14.0], [-0.7, 1.42, 13.9]], t => 0.042 - t * 0.03, 6, 0x2c251f); for (const [p, d] of [[[0.9, 1.4, 13.98], [-0.4, 0.8, -0.5]], [[-0.1, 1.31, 14], [-0.6, -0.5, -0.4]], [[2.2, 2, 13.7], [0.6, 0.9, 0.1]], [[2, 2.7, 13.6], [-0.8, 0.6, 0.1]]] as [P3, P3][]) limb(m, p, d, 0.8, 0.02, rand, 1, 0x2c251f, 4); this.bar = new Mesh(m.build(), bark); this.bar.castShadow = true; this.root.add(this.bar); }
+    this.lawn = new Lawn(rand); this.root.add(this.lawn.root, this.grey.root, this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
     for (const f of WOOD.falls) { const o = land.falling.get(f.id)!, s = WOOD.forms.find(q => q.s.id === f.id)!.s; this.hinge(o, s.yaw, s.h.z, s.h.y, f.near, s.c.x - Math.sin(s.yaw) * s.h.z, s.c.z - Math.cos(s.yaw) * s.h.z, 1.45, false); }
     // Trees that come down across the banks overhead as the player runs beneath.
     const m = new Mesher(), pts: P3[] = []; for (let i = 0; i <= 8; i++) pts.push([noise(i, 0, 3) * 0.5, noise(i, 5, 3) * 0.3, 15 - i * 4]); m.tube(pts, t => 1.1 - t * 0.65, 10, 0x3b3128); for (let i = 0; i < 8; i++) limb(m, pts[4 + i % 5], [rand() - 0.5, rand() - 0.3, -0.5], 6, 0.3, rand, 2, 0x2c251f, 4); for (let i = 0; i < 9; i++) limb(m, [0, 0, 14.6], [rand() - 0.5, rand() - 0.5, 0.7], 3, 0.28, rand, 1, 0x3a2f26, 4);
@@ -60,11 +66,12 @@ export class Life {
     const p = new Group(), at = o.position.clone(); p.position.set(at.x + Math.sin(yaw) * half, at.y - down, at.z + Math.cos(yaw) * half); p.rotation.order = 'YXZ'; p.rotation.y = yaw; this.root.add(p); o.position.set(0, down, -half); o.rotation.set(0, 0, 0); p.add(o); this.topples.push({ o, pivot: p, near, x, z, t: dur, dur, from: 1.35, decor });
   }
   tick(time: number, dt: number, sim: Sim, scene: OnScreen | null) {
+    this.lawn.tick(time, dt, scene, this.cam);
     this.reflect(); this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
-    const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil'), met = seen('virgil') || on('refusal') || !!sim.cutscene?.startsWith('wood.answer');
+    const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil') || on('road'), met = seen('virgil') || on('refusal') || on('errand') || on('ladies') || !!sim.cutscene?.startsWith('wood.answer');
     this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.setScalar(big); this.mount.position.set(this.cam.x, this.cam.y - 58 * big, this.cam.z - 430); this.mount.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
-    const dusk = on('answer'); this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
+    const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
     this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met, foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
   }
@@ -90,6 +97,7 @@ export class Life {
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) this.sun ??= o; if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) { this.sun.intensity = damp(this.sun.intensity, a.sun * 2.5, k, dt); this.sun.color.lerp(this.col.setHex(a.key ?? 0xcfdde8), e); KEY.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); LIT.value.set(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(this.sun.intensity * 0.3); } if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 1.55, k, dt);
   }
   private beasts(t: number, dt: number, f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, sim: Sim) {
+    this.bar.visible = s.on('waking') && (this.shot?.shot ?? 0) < 3;
     // The leopard: "never moved she from before my face" (1.34). On the ledges she keeps level with you, springs, and then walks the last log herself.
     const L = this.leo, at0 = L.root.position, walk = sim.movers.find(m => m.id === 'leopard-walk')!, hunting = s.seen('leopard') && !s.on('leopard') && f.x > 9 && f.z < -176 && f.y > 8; L.root.visible = f.z > -262 && f.x < 60 && !s.fled;
     if (hunting) {
@@ -100,8 +108,8 @@ export class Life {
       else { const d = home.clone().sub(at0), far = d.length(); at0.addScaledVector(d, Math.min(1, dt * (far > 12 ? 5 : 3))); if (Math.abs(d.x) > 0.8) { yaw = d.x > 0 ? -Math.PI / 2 : Math.PI / 2; gait = 'prowl'; pace = 1.4; } }
       L.root.rotation.y += Math.atan2(Math.sin(yaw - L.root.rotation.y), Math.cos(yaw - L.root.rotation.y)) * (1 - Math.exp(-dt * 8)); L.update(gait, dt, t, pace); this.leoX = 7;
     } else {
-      this.spring = null; const want = Math.max(-7.5, Math.min(7.5, s.on('leopard') ? Math.sin(t * 0.45) * 4 : f.x)), v = Math.max(-1, Math.min(1, (want - this.leoX) * 1.2)) * 3.4; if (Math.abs(want - this.leoX) > 0.15) this.leoX += v * dt;
-      const held = s.on('leopard') && this.shot?.shot === 1; if (held) this.leoX = 1.4; const go = !held && Math.abs(v) > 0.7, yaw = go ? (v > 0 ? -Math.PI / 2 - 0.25 : Math.PI / 2 + 0.25) : held ? Math.PI + 0.95 : Math.PI; L.root.rotation.y = damp(L.root.rotation.y < 0 && yaw === Math.PI ? L.root.rotation.y + 2 * Math.PI : L.root.rotation.y, yaw, 5, dt); at0.set(this.leoX, 17.5, -210.6); L.update(go ? 'prowl' : 'crouch', dt, t, Math.abs(v) / 2.3, go ? (v > 0 ? 0.9 : -0.9) : 0);
+      this.spring = null; const want = Math.max(-7.5, Math.min(7.5, s.on('leopard') ? (this.shot?.shot === 3 ? DANCE(this.shot.u) * 1.25 : 1.4) : f.x)), v = Math.max(-1, Math.min(1, (want - this.leoX) * 1.2)) * 3.4; if (Math.abs(want - this.leoX) > 0.15) this.leoX += v * dt;
+      const held = s.on('leopard') && this.shot?.shot !== 3; if (held) this.leoX = 1.4; const go = !held && Math.abs(v) > 0.7, yaw = go ? (v > 0 ? -Math.PI / 2 - 0.25 : Math.PI / 2 + 0.25) : held ? Math.PI + 0.95 : Math.PI; L.root.rotation.y = damp(L.root.rotation.y < 0 && yaw === Math.PI ? L.root.rotation.y + 2 * Math.PI : L.root.rotation.y, yaw, 5, dt); at0.set(this.leoX, 17.5, -210.6); L.update(go ? 'prowl' : 'crouch', dt, t, Math.abs(v) / 2.3, go ? (v > 0 ? 0.9 : -0.9) : 0);
     }
     // The lion: his breath is the wind in the ravine (1.48), so he roars exactly when it blows. He is wherever his last charge has him.
     const N = this.leon, at = N.root.position; N.root.visible = f.z < -330 && f.x > 0 && !s.fled; const blow = sim.level.winds.some(w => sim.blowing(w));
@@ -118,13 +126,15 @@ export class Life {
   private hunt(t: number, dt: number, sim: Sim, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, f: { x: number; z: number }) {
     const W = this.she, r = W.root; r.visible = true; this.gap = 99; r.scale.setScalar(6);
     if (s.on('wolf')) { // First the light alone; then she tops the rise behind it.
-      const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = q < 1 ? -600 : q < 2 ? -596 + ease(q - 1) * 12 : q < 3 ? -584 + (q - 2) : -573; r.visible = q >= 1; r.rotation.set(0, Math.PI, 0);
+      const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = q < 1 ? -600 : q < 2 ? -596 + ease(q - 1) * 12 : q < 3 ? -584 + (q - 2) : q < 4 ? -573 : q < 5 ? -573 + 1.9 * ease((q - 4.14) / 0.4) : q < 6 ? -571.1 : -571.1 + 5.6 * (ease((q - 6.1) / 0.4) * 0.5 + ease((q - 6.55) / 0.4) * 0.5); r.visible = q >= 1; r.rotation.set(0, Math.PI, 0);
       // The fourth shot is hers. She gathers, runs the length of the shelf, leaves it over his head and lands a yard from him (the beats in src/story/wood.ts keep this time).
       if (q >= 3 && q < 4) { const u = q - 3, [go, off, land] = LEAP, run = Math.max(0, Math.min(1, (u - go) / (off - go))), air = Math.max(0, Math.min(1, (u - off) / (land - off))), lift = 0.9 * 4 * air * (1 - air); r.position.set(4, 76 - 4 * air ** 2 + lift, -586 + 9.6 * run ** 1.6 + 3.4 * air); W.update(u < go ? 'crouch' : u < off ? 'run' : u < land ? 'spring' : u < land + 0.08 ? 'crouch' : 'roar', dt, t, u < off ? 1.9 : 0); return; }
-      r.position.set(4, q >= 4 ? 72 : 76 - Math.max(0, -588 - z) * 0.75, z); W.update(q < 2.6 ? 'prowl' : 'crouch', dt, t, 0.3); return;
+      r.position.set(4, q >= 4 ? 72 : 76 - Math.max(0, -588 - z) * 0.75, z); W.update(q < 2.6 || q > 6.05 || q > 4.14 && q < 4.56 ? 'prowl' : 'crouch', dt, t, 0.3); return;
     }
     if (s.on('ahead')) { const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = -239 - q * 6.5, w = (-236 - z) / 18; r.scale.setScalar(4.6); r.position.set(-49.3 - 4.2 * w, Math.min(25.5, 21.8 + 3.6 * w), z); r.rotation.y = 0.23; W.update('prowl', dt, t, 0.5); return; }
-    if (s.met || s.on('virgil')) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
+    if (s.on('virgil') || s.on('road')) { // She stops where the light of him begins, comes one step when he smiles, and will not meet Virgil's eye.
+      const n = (this.shot?.shot ?? 0) + (s.on('road') ? 10 : 0), u = this.shot?.u ?? 0, k = n < 1 ? u : 1, step = n < 8 ? 0 : n > 8 ? 1 : ease((u - 0.3) / 0.4), x = n < 1 ? -30 + 12 * k : -18 + 4 * step, z = 16.5 - 0.5 * step; r.visible = n < 14; r.scale.setScalar(3.6); r.position.set(x, 0, z); r.rotation.y = Math.atan2(-(-2 - x), -(14 - z)); W.update(n < 1 ? 'run' : n === 8 ? 'prowl' : n > 11 ? 'crouch' : 'stand', dt, t, n < 1 ? 1.6 : n === 8 ? 0.4 : 0, n > 10 ? -0.4 : -0.15); return; }
+    if (s.met) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
     const c = sim.chases.find(q => q.on);
     if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
