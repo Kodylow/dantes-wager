@@ -171,7 +171,7 @@ export class Fight {
     for (const e of s.enemies) if (e.mercy && e !== near && e.state !== 'dead') e.mercy = Math.max(0, e.mercy - DT * 2);
     if (!near) return; P.vel.x = P.vel.z = 0; P.yaw = turn(P.yaw, yawOf(near.p.x - P.p.x, near.p.z - P.p.z), 10 * DT); near.t = Math.max(near.t, 0.5);
     if ((near.mercy += DT / T.kneel.spare) < 1) return; near.mercy = 1; near.spared = true; near.act = null; near.state = 'dead'; near.t = 0; near.hp = 0; near.push.x = near.push.z = 0; if (P.lock === near.id) P.lock = this.relock(near)?.id ?? null;
-    s.emit({ t: 'spare', p: { ...near.p }, target: near.id }); if (s.level.ire && P.wrath <= 0) P.ire += (T.ire.parry - P.ire) * 0.7;
+    s.rites.gain('spare'); s.emit({ t: 'spare', p: { ...near.p }, target: near.id }); if (s.level.ire && P.wrath <= 0) P.ire += (T.ire.parry - P.ire) * 0.7;
   }
   /** Each sin has its answer. `virtue`, once the powers have set it, says whether this was it; the right one opens the foe at a stroke. */
   virtue: ((e: Enemy, how: Answer) => boolean) | null = null;

@@ -4,8 +4,9 @@ import type { Layer } from './blows.ts';
 import { db } from './dsp.ts';
 
 export type Bus = 'foley' | 'sfx' | 'blow' | 'amb' | 'music' | 'voice';
-export interface PlayOpt { p?: V3; db?: number; rate?: number; wet?: number; bus?: Bus; at?: number; /** Metres at which a sound is at its full level. */ ref?: number; /** Low-pass, for things heard through stone. */ dull?: number; pan?: number }
-const BASE: Record<Bus, number> = { foley: 0, sfx: 0, blow: 0, amb: 0, music: -3, voice: 0 };
+export interface PlayOpt { p?: V3; db?: number; rate?: number; wet?: number; bus?: Bus; at?: number; /** Metres at which a sound is at its full level. */ ref?: number; /** Low-pass, for things heard through stone. */ dull?: number; pan?: number; /** Pitch at the end against pitch at the start. */ slide?: number; /** Takes hold of what was started, so that `drop` can end it early. */ grip?: Grip }
+export type Grip = AudioParam[];
+const BASE: Record<Bus, number> = { foley: 0, sfx: 0, blow: -2, amb: 0, music: -3, voice: 0 };
 /** dB each bus gives up while someone is speaking. Music gives least: a scene's score is already written around its lines. */
 const TALK: Record<Bus, number> = { foley: -9, sfx: -8, blow: -8, amb: -7, music: -2.5, voice: 0 };
 /** dB given up for an instant so a parry or a death owns the moment. */
@@ -43,7 +44,9 @@ export class Mixer {
   clear(db: number, sec: number) { const until = this.ctx.currentTime + sec; if (db >= this.gap.db || this.ctx.currentTime > this.gap.until) this.gap = { db, until: Math.max(until, this.gap.until) }; }
   private gap = { db: 0, until: -1 };
   /** Many layers as one sound. */
-  blow(ls: Layer[], o: PlayOpt = {}) { const t = o.at ?? this.ctx.currentTime; for (const l of ls) this.play(l.n, { bus: 'blow', ...o, db: l.db + (o.db ?? 0), rate: (l.rate ?? 1) * (o.rate ?? 1), at: t + (l.at ?? 0), wet: (l.wet ?? 1) * (o.wet ?? 1), dull: Math.min(l.dull ?? 20000, o.dull ?? 20000) }); }
+  blow(ls: Layer[], o: PlayOpt = {}) { const t = o.at ?? this.ctx.currentTime; for (const l of ls) this.play(l.n, { bus: 'blow', ...o, db: l.db + (o.db ?? 0), rate: (l.rate ?? 1) * (o.rate ?? 1), at: t + (l.at ?? 0), wet: (l.wet ?? 1) * (o.wet ?? 1), dull: Math.min(l.dull ?? 20000, o.dull ?? 20000), slide: l.slide }); }
+  /** Let go of sounds that are under way or still to come: a swing cut off before it lands. */
+  drop(g: Grip, sec = 0.05) { for (const p of g) p.setTargetAtTime(0, this.ctx.currentTime, sec / 3); g.length = 0; }
   update(dt: number) {
     this.stunT = Math.max(0, this.stunT - dt); const t = this.ctx.currentTime, alone = t < this.gap.until;
     for (const b of Object.keys(BASE) as Bus[]) {
@@ -59,7 +62,7 @@ export class Mixer {
       const b = bearing(this.ear, this.yaw, o.p), f = falloff(b.d, o.ref ?? 5); if (g * f < 0.0008) return 0;
       g *= f; pan = b.right * 0.85; cut = Math.min(cut, 20000 * Math.exp(-b.d / 38)) * (b.front < 0 && b.d > 1.5 ? 1 + 0.45 * b.front : 1); wet *= Math.min(3, 1 / Math.sqrt(f)); if (b.d > 3 && b.d < 45 && this.blocked?.(o.p)) { cut = Math.min(cut, 1100); g *= 0.6; }
     }
-    const body = this.bank.get(name, o.bus === 'amb'); if (!body) return 0; const c = this.ctx, t = Math.max(c.currentTime, o.at ?? 0), s = c.createBufferSource(), a = c.createGain(), all: AudioNode[] = [s, a]; s.buffer = body; s.playbackRate.value = o.rate ?? 1; a.gain.value = g; let tail: AudioNode = s;
+    const body = this.bank.get(name, o.bus === 'amb'); if (!body) return 0; const c = this.ctx, t = Math.max(c.currentTime, o.at ?? 0), s = c.createBufferSource(), a = c.createGain(), all: AudioNode[] = [s, a]; s.buffer = body; s.playbackRate.value = o.rate ?? 1; a.gain.value = g; o.grip?.push(a.gain); if (o.slide) { s.playbackRate.setValueAtTime(o.rate ?? 1, t); s.playbackRate.linearRampToValueAtTime((o.rate ?? 1) * o.slide, t + body.duration / (o.rate ?? 1)); } let tail: AudioNode = s;
     if (cut < 16000) { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(180, cut); lp.Q.value = 0.3; tail = tail.connect(lp); all.push(lp); } tail = tail.connect(a);
     if (Math.abs(pan) > 0.01) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); tail = tail.connect(p); all.push(p); }
     tail.connect(this.bus[o.bus ?? 'sfx']); if (wet > 0.005) { const w = c.createGain(); w.gain.value = wet; tail.connect(w).connect(this.wetBus[o.bus ?? 'sfx']); all.push(w); }
