@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Prop, PropKind } from '../../sim/horde/horde.ts';
 import type { V3 } from '../../sim/types.ts';
 import { readScan, type Scanned } from '../skins/scans.ts';
-import type { Piece, Wreck } from './wreck.ts';
+import type { Piece, Tumbler } from './limp.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const { attribute, color, float, max, mix, positionLocal, select, smoothstep, texture, uv, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>, TBN = (TSL as unknown as { TBNViewMatrix: N }).TBNViewMatrix;
 
@@ -203,8 +203,8 @@ export class Scenery {
   static load(): Promise<void> { return asked ??= pour(); }
   /** What burst since the last `update`. */
   readonly bursts: Burst[] = [];
-  private things: Thing[] = []; readonly meshes = new Map<Mould, InstancedMesh>(); private chips: { thing: Thing; list: Chip[] }[] = []; private live = new Set<Chunk>(); private flying: Chip[] = []; private scene: Scene; private wreck: Wreck; private seven = new Float64Array(7); private r = rng(99); private pending: Burst[] = [];
-  constructor(scene: Scene, wreck: Wreck, places: Place[]) {
+  private things: Thing[] = []; readonly meshes = new Map<Mould, InstancedMesh>(); private chips: { thing: Thing; list: Chip[] }[] = []; private live = new Set<Chunk>(); private flying: Chip[] = []; private scene: Scene; private wreck: Tumbler; private seven = new Float64Array(7); private r = rng(99); private pending: Burst[] = [];
+  constructor(scene: Scene, wreck: Tumbler, places: Place[]) {
     if (!casts) throw new Error('scenery: await Scenery.load() first'); this.scene = scene; this.wreck = wreck; const rows = new Map<Mould, Bit[]>(), give = (b: Bit) => { const l = rows.get(b.mould) ?? []; rows.set(b.mould, l); b.row = l.length; l.push(b); };
     places.forEach((place, i) => {
       const { chunks, box, tough } = build(place.kind, i * 131 + 7), s = place.size ?? 1, m = M(place.x, place.y, place.z, 0, place.yaw, 0, s, s, s);

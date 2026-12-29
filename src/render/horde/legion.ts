@@ -17,7 +17,7 @@ import { named, when } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
 import { SHOW } from '../fight/execution.ts';
 import type { Burst, Scenery } from './scenery.ts';
-import type { Knock, Wreck } from './wreck.ts';
+import type { Knock, Tumbler } from './limp.ts';
 import { film, read, rows, sheet, skinOf, type Film } from './film.ts';
 import { Gore } from './gore.ts';
 import { Host, PARTS, shards, type Look, type Shard } from './host.ts';
@@ -36,9 +36,12 @@ class One { /** The shot of a finisher he is left out of. */ out = -2;
   constructor(e: Enemy) { this.e = e; this.seed = hash(e.id); this.size = 0.9 + 0.3 * hash(e.id + 'h') ** 1.5; this.phase = hash(e.id + 'p'); this.hp = e.hp; }
 }
 export class Legion {
-  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private veil: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private swords: Host; private deadSwords: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Wreck | null = null; private scenery: Scenery | null = null; private smashed = 0; private gore: Gore; /** Where the bones are in the resting pose. */ private rest: Vector3[]; private over = false; private lit: ReturnType<typeof lights> | null = null; private pushed = new Set<number>(); private actors: Actor[] = []; private box = new Group();
+  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private veil: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private swords: Host; private deadSwords: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Tumbler | null = null; private scenery: Scenery | null = null; private smashed = 0; private gore: Gore; /** Where the bones are in the resting pose. */ private rest: Vector3[]; private over = false; private lit: ReturnType<typeof lights> | null = null; private pushed = new Set<number>(); private actors: Actor[] = []; private box = new Group();
   static fits(sim: Sim) { return !!sim.level.horde && ready('fiend-far'); }
-  constructor(scene: Scene, sim: Sim) {
+  private aside: boolean;
+  /** `aside`: a processor core is to spare for the falling dead. In WebGL the browser keeps one busy with the drawing, and on a machine with three the worker made the slow frames slower. */
+  constructor(scene: Scene, sim: Sim, aside = true) {
+    this.aside = aside;
     this.scene = scene; this.sim = sim; const close = ready('fiend') ? 'fiend' : 'fiend-far', a = skinOf(close), b = skinOf('fiend-far'), F = this.F = film('fiend-far', c => WANT.test(c)), rig = makeRig('fiend-far'), w = rig.hold('Right', 'cleaver')!, find = (q: Object3D) => { let m!: Mesh; q.traverse(o => { if ((o as Mesh).isMesh) m = o as Mesh; }); return m; }, steel = find(w);
     rig.root.updateMatrixWorld(true); const inHand = (m: Mesh) => { rig.root.updateMatrixWorld(true); return new Matrix4().copy(rig.bone('RightHand').matrixWorld).invert().multiply(m.matrixWorld); }, at = inHand(steel), blade = find(rig.hold('Right', 'corpse-sword')!), held2 = { bone: 'RightHand', at: inHand(blade) }, wide = F.wide; this.down = new Float32Array(wide * LITTER * 2 * 4); this.bones = sheet(this.down, wide, LITTER * 2); for (let i = LITTER - 1; i >= 0; i--) this.free.push(i);
     const M = (o: Mesh | SkinnedMesh) => o.material as MeshStandardMaterial, held = { bone: 'RightHand', at }; this.near = new Host(a.geometry, M(a), F, F.tex, NEAR + 4, 'horde-near'); this.veil = new Host(a.geometry, M(a), F, F.tex, VEIL, 'horde-veil', null, false, true); this.shade = new Host(b.geometry, M(b), F, F.tex, 168, 'horde-shade', null, true); this.far = new Host(b.geometry, M(b), F, F.tex, 160, 'horde-far'); this.arms = new Host(steel.geometry, M(steel), F, F.tex, 160, 'horde-arms', held);
@@ -68,7 +71,10 @@ export class Legion {
     const [near, far, dead, shade] = L; for (const [h, l] of [[ready('fiend') ? this.near : null, near], [ready('fiend') ? this.veil : null, near], [this.far, far], [this.dead, dead], [this.shade, shade]] as const) if (h && l) h.mesh.geometry.setIndex(new BufferAttribute(l, 1));
   }
   /** What tumbles the dead is a megabyte of its own and comes a moment later. Until then they fall as statues do. */
-  private async tumble() { await this.thin().catch((e: unknown) => console.warn('horde: the simpler bodies could not be fetched', e)); const m = await import('./wreck.ts'); await m.Wreck.load(); if (this.over) return; const F = { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }; await m.Wreck.warm(F, () => this.over); if (this.over) return; const w = this.wreck = new m.Wreck(this.sim.level.solids, F, { most: 48 }); w.patience = 3;
+  private async tumble() { await this.thin().catch((e: unknown) => console.warn('horde: the simpler bodies could not be fetched', e)); const F = { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, solids = this.sim.level.solids, most = 48;
+    // Beside the game where that is allowed. `?here` keeps them in it, for tools that step many frames without drawing breath: a letter is only read between two of them.
+    let w: Tumbler | null = !this.aside || new URLSearchParams(globalThis.location?.search).has('here') ? null : await (await import('./afar.ts')).Afar.open(solids, F, most); if (!w) { const m = await import('./wreck.ts'); await m.Wreck.load(); await m.Wreck.warm(F, () => this.over); const k = new m.Wreck(solids, F, { most }); k.patience = 3; w = k; }
+    if (this.over) { w.dispose(); return; } this.wreck = w;
     const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) { this.scenery = new q.Scenery(this.scene, this.wreck!, things); if (this.lit) for (const m of this.scenery.meshes.values()) { const k = m.material as MeshStandardNodeMaterial; k.lightsNode = this.lit; k.needsUpdate = true; } } }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */
   rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; const o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => { o.e = q; o.dt = dt; o.live = true; }, pose: () => {} }; }
