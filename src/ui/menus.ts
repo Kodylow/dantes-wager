@@ -95,7 +95,7 @@ export class Menus {
   }
   private light(n: HTMLElement, i: number) { for (const t of n.querySelectorAll('.tier')) t.classList.toggle('on', +(t as SVGElement).dataset.i! === i); }
   private creditsPage(n: HTMLElement) {
-    n.append(this.sheet('Credits', h('div', { class: 'credits', tabindex: '0' }, h('p', {}, THANKS[0]), h('p', {}, THANKS[1]), h('h2', {}, 'Made with the work of'),
+    n.append(this.sheet('Credits', h('div', { class: 'makers', tabindex: '0' }, h('p', {}, THANKS[0]), h('p', {}, THANKS[1]), h('h2', {}, 'Made with the work of'),
       ...CREDITS.map(c => h('p', {}, h('span', { class: 'who' }, c.author), `${c.title}. ${c.licence.replace(/^(CC-BY|CC0)-/, '$1 ')}`, h('span', { class: 'from' }, c.source.replace(/^https?:\/\//, ''))))), h('nav', { class: 'foot' }, this.item('Back', () => this.back(), '', true))));
   }
   private endPage(n: HTMLElement) {
