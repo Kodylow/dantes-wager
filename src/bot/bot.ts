@@ -203,6 +203,8 @@ export class Bot {
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
     // Out of reach on a ledge above: climb up to it rather than swing at the stone.
     if (tgt.state !== 'launch' && tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
+    // Under the ledge he stands on: go on over the edge and drop to it.
+    if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }
     if (tgt.state === 'broken' || tgt.state === 'kneel') { if (d < T.finish.range) inp.attack = tap; return; }
     // A brute is worth hitting only while it rests or after its charge.
     if (wise && !open(tgt) && tgt.spawn.kind === 'brute' && d < 5) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }

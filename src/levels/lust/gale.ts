@@ -29,12 +29,12 @@ export const STREAMS: { id: string; path: V3[]; radius: number; speed: number; l
   { id: 'fall', off: true, path: [gale(253, 38.2, 21.2), gale(246, 38.2, 20.2), gale(237, 36, 17.6), gale(228, 33.6, ringY(228) + 0.4)], radius: 2.6, speed: 12 },
   { id: 'heart', off: true, path: [gale(96, 18, 29), gale(74, 18, 31), gale(46, 18.6, 33.4), gale(14, 18, 36.5), gale(340, 18, 40), gale(310, 17, 42), gale(326, 9, 41.5)], land: at(-8.4, 24, -280.4), radius: 2.6, speed: 12 },
 ];
-/** Teeth of rock standing in the wind: steer. Angle, offset across, and which height they reach. */
+/** Teeth of rock standing in the wind: steer. Worn through, so none bears a man's weight and nobody is left stranded on one. Angle, offset across, and which height they reach. */
 export const TEETH: [deg: number, r: number, top: number][] = [[140, 34.6, 21], [68, 31.4, 24], [30, 34.6, 25], [330, 31.4, 24], [283, 34.4, 22], [212, 35.8, 20], [146, 30.2, 31], [6, 21.6, 41], [22, 22.6, 40]];
 export function storm(p: Plan) {
   const { k, triggers, enemies } = p, rad = Math.PI / 180, go = (mode: RouteMode, v: V3, r?: number) => k.go(mode, v.x, v.y, v.z, r), low = (v: V3) => at(v.x, v.y - 0.9, v.z);
   for (const { path, ...o } of STREAMS) k.stream(path, o);
-  TEETH.forEach(([deg, r, top], i) => { const c = gale(deg, r); k.slab(c.x, top, c.z, 1.7, 1.7, top + 60, { id: `tooth${i}`, yaw: deg * rad }); });
+  TEETH.forEach(([deg, r, top], i) => { const c = gale(deg, r); k.lie(c.x, top, c.z, 1.7, 1.7, top + 60, { id: `tooth${i}`, yaw: deg * rad, delay: 0.9, back: 5 }); });
   const { dido, cleopatra, helen, achilles } = ISLES;
   for (const s of Object.values(ISLES)) { const c = on(s, s.d / 2); k.slab(c.x, s.y, c.z, s.w, s.d, 7, { id: `isle-${s.id}`, yaw: s.deg * rad }); }
   const block = (s: Isle, id: string, out: number, side: number, w: number, d: number, h: number, o = {}) => { const c = on(s, out, side); return k.slab(c.x, s.y + h, c.z, w, d, h, { id, yaw: s.deg * rad, skin: 'masonry', ...o }); };
