@@ -98,16 +98,16 @@ function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: 
     x += w * (0.45 + c * 1.3);
   }
 }
-/** Near: everything, with shadows. Far: the coarse cut. Beyond the fog: nothing. */
-function chunk(near: BufferGeometry, far: BufferGeometry) {
-  const { center: c, radius: r } = near.boundingSphere!, l = new LOD(); l.position.copy(c);
-  for (const [m, d] of [[mesh(near), 0], [mesh(far, false), r + 12]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
+/** Near: everything. Holds and rubble are too small to throw a shadow worth its price. Far: the coarse cut, which throws the shadow of a middle distance. Beyond the fog: nothing. */
+function chunk(near: BufferGeometry, small: BufferGeometry, far: BufferGeometry) {
+  const { center: c, radius: r } = near.boundingSphere!, l = new LOD(), all = new Group(); l.position.copy(c); all.add(mesh(near)); if (small.index!.count) all.add(mesh(small, false));
+  for (const [m, d] of [[all, 0], [mesh(far), r + 10], [mesh(far, false), r + 40]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
 export const stone: PropSet = {
   'malebolge:stone': () => {
     const g = new Group(), chunks = new Map<string, [Solid, number][]>();
-    STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 70) / 140)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
-    for (const l of chunks.values()) { const o = new Soup(), f = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); carve(o, o, s, i, by); carve(f, f, s, i, by, true); } g.add(chunk(o.build(), f.build())); }
+    STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 24) / 48)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
+    for (const l of chunks.values()) { const o = new Soup(), small = new Soup(), f = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); carve(o, small, s, i, by); carve(f, f, s, i, by, true); } g.add(chunk(o.build(), small.build(), f.build())); }
     for (const west of [false, true]) { const o = new Soup(); for (const c of CLIFFS) if (c.x < -200 === west) cliff(o, c); if (o.n) g.add(mesh(o.build())); }
     const lies = LIES.filter(l => !PLAIN.has(`${l[0]},${l[2]}`)), dull = LIES.filter(l => PLAIN.has(`${l[0]},${l[2]}`)), sure = STONES.filter(fair);
     if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3]), true), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell

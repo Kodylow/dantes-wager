@@ -182,9 +182,10 @@ export function oil(): Object3D {
 
 /** The breath of the second ditch, "that with the eyes and nostrils wages war" (18.108), round the last pier of the arch. Its top is where it starts to hurt. */
 export function reek(): Object3D {
-  const g = new Group(), low = FILTH_Y + 1.5; let y = low;
-  for (const [dy, hex, w, d] of [[0.1, 0xa39a48, 40, 0.5], [-0.9, 0x8a8236, 44, 0.7], [-2.2, 0x6a6428, 47, 0.85], [-4, 0x4c481c, 50, 0.95], [-7, 0x343213, 52, 1]]) { const m = vapour('reek' + dy, hex, w, w * 0.7, d, { scale: 0.16, speed: 0.3 }); m.position.y = dy; g.add(m); }
-  g.position.y = y; g.userData.tick = (_t: number, dt: number, sim: { isOn(id: string): boolean; player: { p: { z: number } } }) => {
+  const g = new Group(), low = FILTH_Y + 1.5; let y = low, was = 0;
+  for (const [dy, hex, w, d] of [[0.3, 0x6e6a40, 40, 0.45], [-0.6, 0x55502c, 44, 0.65], [-1.7, 0x3c391d, 47, 0.85], [-3.2, 0x282612, 50, 0.95], [-6, 0x1b190b, 52, 1]]) { const m = vapour('reek' + dy, hex, w, w * 0.7, d, { scale: 0.26, speed: 0.4 }); m.position.y = dy; g.add(m); }
+  g.position.y = y; g.userData.tick = (_t: number, _dt: number, sim: { time: number; isOn(id: string): boolean; player: { p: { z: number } } }) => {
+    const dt = Math.max(0, sim.time - was); was = sim.time;
     const n = REEK.findLastIndex((_, i) => sim.isOn('reek' + i)), to = n < 0 ? low : REEK[n]; y += Math.sign(to - y) * Math.min(Math.abs(to - y), dt * (to < y ? 30 : n < 1 ? 6 : 1.6)); g.position.y = y; g.visible = Math.abs(sim.player.p.z + 65) < 60;
   }; return g;
 }
