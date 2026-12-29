@@ -29,7 +29,8 @@ const LOOKS: Record<string, Look> = {
   gothic_statue: { map: 'queen', scale: 1, bump: 1.2 }, iron: { map: 'iron', scale: 1.2, tint: [0.45, 0.4, 0.4], metal: 0.75 }, large_iron_gate: { map: 'gate', scale: 1, metal: 0.7 },
 };
 
-interface Fetched { scene: Group | null; /** Shorter lists of triangles for the stones that only throw shadows (tools/horde/thin.mjs). */ shade: Uint16Array[]; tex: (n: string) => Texture; all: Texture[] }
+interface Fetched { scene: Group | null; /** Shorter lists of triangles for the stones that only throw shadows (tools/horde/thin.mjs). */ shade: Uint16Array[]; /** The same for the scanned stones, by name. */ thin: Map<string, Uint32Array>; tex: (n: string) => Texture; all: Texture[] }
+/** In the order tools/horde/thin.mjs writes them: a mesh, and the material that tells its parts apart. */ const THIN = ['cliff:drone_rock_02', 'iron:iron', 'queen:gothic_statue', 'rubble:rock_moss_set_01', 'stone:stone', 'floor:floor', 'walls:modular_fort_01_trim_1'];
 let fetched: Promise<Fetched> | null = null;
 const SRGB = ['floor', 'ash', 'stone', 'wall', 'trim', 'rubble', 'cliff', 'queen', 'iron', 'gate'], BAKED = ['floor', 'walls', 'stone'];
 /** Fetches the court once, behind the loading screen. One picture that cannot be had is replaced by plain grey; nothing waits longer than a minute. */
@@ -39,9 +40,10 @@ export function fetchPlace(progress: (share: number) => void = () => {}): Promis
     const step = () => progress(++done / jobs.length), blank = (v: number[]) => { const t = new DataTexture(new Uint8Array([...v, 255]), 1, 1); t.needsUpdate = true; return t; };
     const get = (n: string, srgb: boolean, wrap: boolean, spare: number[]) => jobs.push(late(tl.loadAsync(`${DIR}${n}.webp`)).then(t => { t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; if (wrap) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; } got.set(n, t); }, e => { console.error(`${n} could not be fetched`, e); got.set(n, blank(spare)); }).then(step));
     const shade: Uint16Array[] = []; jobs.push(late(fetch(`${DIR}shade.bin`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(b => { const d = new Uint16Array(b); for (let o = 0; o < d.length;) { const n = d[o] + d[o + 1] * 65536; shade.push(d.slice(o + 2, o + 2 + n)); o += 2 + n; } }, e => console.error('the simpler shadows could not be fetched', e)).then(step));
+    const thin = new Map<string, Uint32Array>(); jobs.push(late(fetch(`${DIR}thin.bin`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(async b => { await MeshoptDecoder.ready; for (let o = 0, k = 0; o < b.byteLength; k++) { const [n, size] = new Uint32Array(b, o, 2) as unknown as [number, number], to = new Uint32Array(n); MeshoptDecoder.decodeGltfBuffer(new Uint8Array(to.buffer), n, 4, new Uint8Array(b, o + 8, size), 'TRIANGLES'); thin.set(THIN[k]!, to); o += 8 + Math.ceil(size / 4) * 4; } }, e => console.error('the thinner stones could not be fetched', e)).then(step));
     jobs.push(late(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}arena.glb`)).then(g => { scene = g.scene; }, e => console.error('the court could not be fetched', e)).then(step));
     for (const n of SRGB) { get(`${n}-c`, true, true, [110, 105, 105]); get(`${n}-n`, false, true, [128, 128, 217]); } for (const n of BAKED) { get(`${n}-lm`, false, false, [60, 60, 70]); get(`${n}-fire`, false, false, [60, 60, 60]); }
-    await Promise.all(jobs); if (!scene) fetched = null; return { scene, shade, tex: (n: string) => got.get(n)!, all: [...got.values()] };
+    await Promise.all(jobs); if (!scene) fetched = null; return { scene, shade, thin, tex: (n: string) => got.get(n)!, all: [...got.values()] };
   })();
 }
 export class Place {
@@ -65,6 +67,7 @@ export class Place {
       const m = o as Mesh; if (!m.isMesh) return; const name = m.userData.skin ??= (m.material as Material).name, far = m.name.startsWith('far') || m.parent?.name === 'far', L = LOOKS[name] ?? LOOKS.stone;
       this.bin.push(m.geometry); m.castShadow = false; m.receiveShadow = !far;
       if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.userData.still = true; m.receiveShadow = false; m.material = ghost; m.layers.set(UNSEEN); m.layers.enable(BY_FIRE); const l = F.shade[m.name.endsWith('_2') ? 1 : 0]; if (l) m.geometry.setIndex(new BufferAttribute(l, 1)); return; }
+      const few = F.thin.get(`${m.name.replace(/[._]?\d+$/, '')}:${name}`) ?? F.thin.get(`${m.parent?.name}:${name}`); if (few && m.geometry.index!.count > few.length) m.geometry.setIndex(new BufferAttribute(few, 1));
       const lit = L.atlas && !far && m.geometry.getAttribute('uv1') ? L.atlas : undefined, id = `${far ? 'far:' : ''}${name}:${lit ?? 'v'}`;
       let mat = mats.get(id); if (!mat) { mats.set(id, mat = new MeshStandardNodeMaterial()); mat.name = `arena:${id}`; this.bin.push(mat); this.dress(mat, L, lit, far ? beyond : near, F.tex); } m.material = mat;
       // Every piece has its middle at the court's, so three.js cannot tell near from far and would shade much that is then covered. Figures first, then what stands in front of what.
