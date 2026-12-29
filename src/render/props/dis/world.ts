@@ -1,11 +1,11 @@
 /** The visible world of Dis. Everything hangs from one hub at the centre of the earth, and the hub makes the half turn. */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
-import { color, float, mix, mx_noise_float, normalize, positionLocal, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
+import { cameraPosition, color, float, mix, mx_noise_float, normalize, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import type { Solid, V3 } from '../../../sim/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { Tick as StageTick } from '../types.ts';
 import { makeFigure } from '../../characters.ts';
-import DIS, { armU, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.ts';
+import DIS, { armU, MILL, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.ts';
 import { armAt, beyond, CENTRE, CHASM, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
 import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
@@ -113,6 +113,10 @@ function tomb(m: Matter) {
   // The stream: it "winds about and slightly falls", down the wall, from the rim to the pool.
   const fall = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 }); { const f = mx_noise_float(vec3(uv().x.mul(9), uv().y.mul(70).add(time.mul(2.6)), 0)).mul(0.5).add(0.5); fall.colorNode = mix(color(0x24343d), color(0xaec6cf), f); fall.opacityNode = f.mul(0.55).mul(sin(uv().x.mul(3.1416))); }
   const a = -0.55, stream = sheet(3, 90, (u, v) => { const y = lip - 3 - v * (lip - foot - 0.5), t = a + 0.16 * Math.sin(y * 0.13) + (u - 0.5) * 0.09, q = tombR(y) - 0.9 + 0.4 * Math.sin(y * 0.4); return [X + Math.cos(t) * q, y, Z + Math.sin(t) * q]; }); { const uvs: number[] = []; for (let j = 0; j <= 90; j++) for (let i = 0; i <= 3; i++) uvs.push(i / 3, 1 - j / 90); stream.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); } const water = new Mesh(stream, fall); water.name = 'stream'; g.add(water);
+  // Where it leaps clear of the wall and drives the mill, and the pale light that stands in the shaft with it.
+  const leap = new Group(); for (const turn of [0, 1.05, 2.1]) { const h = lip - 6 - foot + 3, p = new PlaneGeometry(1.5, h, 1, 1).rotateY(turn).translate(MILL.x, foot - 3 + h / 2, MILL.z), q = new Mesh(p, fall); q.renderOrder = 5; leap.add(q); } water.add(leap);
+  const mist = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending }); { const n = mx_noise_float(vec3(uv().x.mul(12), uv().y.mul(3).sub(time.mul(0.05)), time.mul(0.04))).mul(0.5).add(0.6); mist.colorNode = color(0x9fb8d8); mist.opacityNode = smoothstep(0, 0.9, uv().y).mul(n).mul(normalize(cameraPosition.sub(positionWorld)).dot(normalWorld).abs().pow(1.8)).mul(0.13); }
+  const beam = new Mesh(new CylinderGeometry(8, 13, 88, 24, 1, true).translate(X, lip - 47, Z), mist); beam.renderOrder = 6; water.add(beam);
   return g;
 }
 /** The shore of the southern hemisphere before dawn: the sea, the mountain, and "the beauteous things that Heaven doth bear". */

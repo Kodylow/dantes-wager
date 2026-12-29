@@ -196,13 +196,23 @@ put('b', 'rock', 82.6, FLOOR + 3, 48, 6, 9, 10, { climb: true }); k.go('run', 82
 put('b', 'rock', 97, FLOOR, 48, 16, 14, 8); k.go('run', 95, FLOOR, 48); save('cp-tomb', 95, FLOOR + 1, 48, 10, 5, 13, '“We mounted up, he first and I the second” (34.136)', 'Climb to the round light');
 
 // ---- 7. The tomb: the long dark climb, "without care of having any rest" (34.135) ----------------------------------------
+/** Where the water comes down on the mill, and the height of its axle. */
+export const MILL = { x: 0, z: 0, y: 0 };
 /** A stair cut by water. Each entry is the rise to the next stone; over 1.1 m it is a wall climbed on the run. */
 const RISE = [0.6, 0.8, 5.5, 0.5, 1, 0.6, 6.5, 0.8, 0, 2.3, 0.8, 7, 0.6, 1, 0.4, 6, 2.2, 0.9, 0.5, 7.5, 0.8, 1, 2.2, 0.5, 7, 0.9, 0.6, 2.4, 6.5, 0.7, 1, 6.5, 0.8, 2.3, 6, 0.9, 7, 0.8, 5.5, 2.2, 0.6, 4.4];
 { let a = Math.PI, y = FLOOR, i = 0; const put2 = (y: number, a: number, w: number, h: number) => { const r = tombR(y) - 3.4; put('b', 'rock', TOMB.x + Math.cos(a) * r, y, TOMB.z + Math.sin(a) * r, 6.4, w, h, { climb: true, yaw: -a }); return { x: TOMB.x + Math.cos(a) * (r - 0.4), z: TOMB.z + Math.sin(a) * (r - 0.4) }; };
   // The shaft itself, in rings that close with it. The doorway from the tunnel is left open.
   for (let y0 = FLOOR - 4; y0 < TOMB.lip - 7;) { const h = y0 < 30 ? 12 : 3.5, r0 = Math.max(...[0, 1, 2, 3, 4].map(q => tombR(y0 + h * q / 4))) + 3; for (let i = 0; i < 16; i++) { const b = (i + 0.5) / 16 * Math.PI * 2; if (y0 < FLOOR + 12 && Math.abs(b - Math.PI) < 0.45) continue; put('b', 'void', TOMB.x + Math.cos(b) * r0, y0 + h, TOMB.z + Math.sin(b) * r0, 4, r0 * 0.42, h, { yaw: -b }); } y0 += h; }
   put2(y, a, 7, 8); put('b', 'void', TOMB.x, FLOOR - 3, TOMB.z, 56, 56, 6);   // the pool a fall ends in
-  for (const dy of RISE) { if (y + dy > TOMB.lip - 2) break; const r = tombR(y + dy) - 3.8, wall = dy > 1.1, gap = wall ? 0.3 : 3.1 + (i % 3) * 0.7, w = 4.6; a += (w + gap) / r; y += dy; const p = put2(y, a, w, wall ? dy + 2.5 : 2.6 + (i % 2)); k.go(wall ? 'climb' : 'run', p.x, y, p.z, 1.3);
+  /** The little stream's own mill. The first one in this canto turns for ever and carries nobody (34.6); this one lifts whoever stands on it. */
+  const mill = () => {
+    const ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux, yc = y + 10.4, R = 8, H = 14, r = tombR(y), out = 9.4, beam = (dx: number, dz: number, top: number, from: number, to: number) => { put('b', 'rock', TOMB.x + dx * (from + to) / 2, top, TOMB.z + dz * (from + to) / 2, to - from, 4, 2.4, { climb: true, yaw: -Math.atan2(dz, dx) }); };
+    beam(ux, uz, y, out, r - 4); k.go('run', TOMB.x + ux * (r - 6), y, TOMB.z + uz * (r - 6)); k.go('run', TOMB.x + ux * (out + 1.4), y, TOMB.z + uz * (out + 1.4)); Object.assign(MILL, { x: TOMB.x - ux * R, z: TOMB.z - uz * R, y: yc }); save('cp-mill', TOMB.x + ux * 14, y + 1, TOMB.z + uz * 14, 6, 4, 6, 'The stream turns the stones.', 'Ride the stones that the water turns');
+    const path = Array.from({ length: 8 }, (_, i) => { const q = i / 8 * Math.PI * 2, d = R * Math.sin(q); return at(ux * d, H - H * Math.cos(q), uz * d); }), quarter = [0, 1].reduce((t, i) => t + Math.hypot(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y, path[i + 1].z - path[i].z) / 3.4 + 1.1, 0);
+    const cars = [0, 1, 2, 3].map(i => k.mover(put('b', 'rock', TOMB.x, yc - H, TOMB.z, 4.2, 4.2, 1.6, { yaw: -a }), path, { mode: 'loop', speed: 3.4, pause: 1.1, ease: true, phase: i * quarter }));
+    k.ride(cars[0], 1, 1.4); k.ride(cars[0], 4, 1.2); y = yc + H; a += Math.PI / 2; const r2 = tombR(y); beam(vx, vz, y, 3.4, r2 - 4); k.go('run', TOMB.x + vx * 5.4, y, TOMB.z + vz * 5.4); k.go('run', TOMB.x + vx * (r2 - 6), y, TOMB.z + vz * (r2 - 6)); put2(y, a, 4.6, 5); save('cp-milled', TOMB.x + vx * 10, y + 1, TOMB.z + vz * 10, 6, 4, 6, undefined, 'Climb to the round light');
+  };
+  for (const dy of RISE) { if (i === 11) { mill(); i++; continue; } if (y + dy > TOMB.lip - 11) break; const r = tombR(y + dy) - 3.8, wall = dy > 1.1, gap = wall ? 0.3 : 3.1 + (i % 3) * 0.7, w = 4.6; a += (w + gap) / r; y += dy; const p = put2(y, a, w, wall ? dy + 2.5 : 2.6 + (i % 2)); k.go(wall ? 'climb' : 'run', p.x, y, p.z, 1.3);
     if (i % 6 === 5) save(`cp-tomb-${i}`, p.x, y + 1, p.z, 6, 4, 6); i++; }
 }
 // The last wall, up through "a round aperture" (34.137), onto the shore of the other hemisphere.
