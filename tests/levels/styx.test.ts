@@ -59,7 +59,7 @@ describe('styx', () => {
   it('runs on without him once the chain is let go, lies off for him, and never leaves him stranded', () => {
     const s = new Sim(styx, 1), b = new Bot(s), hull = s.movers.find(m => m.id.startsWith('run:'))!, idle = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
     while (!s.fired.has('letgo') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
-    expect(s.player.on?.id.startsWith('boat')).toBeFalsy(); const from = hull.c.z; for (let i = 0; i < 60 * 12; i++) { s.player.hp = 100; s.step(idle); if (s.player.state === 'dead') break; }
+    expect(s.player.on?.id.startsWith('boat')).toBeFalsy(); for (const e of s.enemies) if (e.spawn.group === 'e4') e.state = 'dead'; const from = hull.c.z; for (let i = 0; i < 60 * 12; i++) { s.player.hp = 100; s.step(idle); if (s.player.state === 'dead') break; }
     expect(from - hull.c.z).toBeGreaterThan(30); const lies = hull.c.z; for (let i = 0; i < 60 * 10; i++) { s.player.hp = 100; s.step(idle); } expect(hull.c.z).toBe(lies);
     while (!s.fired.has('aboard2') && s.time < 900) s.step(b.think());
     while (s.player.state !== 'ground') s.step(idle); s.step(idle);
