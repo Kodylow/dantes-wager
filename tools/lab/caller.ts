@@ -13,6 +13,6 @@ export class Caller {
     const s = this.s, C = s.calling, G = C.going, i = this.bot.think(), P = s.player, key = (id: SpecialId) => id === 'wrath' ? { judge: true } : { ask: C.slots.indexOf(id) + 1 }; i.judge = false; this.rest--; if (this.down) { this.down = false; return i; }
     if (G && G !== this.on) this.turn++; this.on = G; if (G) { this.rest = 40; if (G.open >= 0.03 && !G.answered && !G.spoilt) { this.log.push(`${s.time.toFixed(1)}:${G.id}!`); this.down = true; return { ...i, ...key(G.id) }; } return i; }
     const id = this.set[this.turn % this.set.length]!, reach = id === 'cast' ? 12 : id === 'hook' || id === 'wrath' ? 8 : 4.5, near = s.fight.live().filter(e => hdist(e.p, P.p) < reach).length;
-    if (this.rest <= 0 && near >= 3 && C.able(id) && (SPECIALS[id].weapon ? s.can('attack') : P.state === 'ground')) { this.down = true; return { ...i, ...key(id), attack: false, heavy: false }; } return i;
+    if (this.rest <= 0 && near >= 3 && C.able(id) && (SPECIALS[id].weapon ? s.can('attack') : P.state === 'ground')) { this.down = true; this.rest = 24; return { ...i, ...key(id), attack: false, heavy: false }; } return i;
   }
 }

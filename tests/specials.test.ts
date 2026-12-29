@@ -28,6 +28,7 @@ describe('the ten', () => {
     const f = crowdOf(ring(6, 2.6, 'elite'), ['rise', 'mill']), C = f.s.calling, one = (k: number) => { f.s.arsenal.grace.have = 50; f.run(1, { ask: k }); for (let i = 0; i < 200 && !((C.going?.open ?? -1) >= 0); i++) f.run(1); const had = f.s.arsenal.grace.have; f.run(1, { ask: k }); expect(C.last).toBe(C.slots[k - 1]); const got = C.gave; expect(f.s.arsenal.grace.have - had).toBeGreaterThanOrEqual(got); f.run(120); return got; };
     expect([one(1), one(1), one(2), one(1)]).toEqual([BACK, 0, BACK, BACK]);
   });
+  it.each(['rise', 'mill'] as const)('%s is not broken off by whoever goes on striking', id => { const f = crowdOf(ring(6, 2.6, 'elite'), [id]); f.run(1, { ask: 1 }); for (let i = 0; i < 90; i++) f.run(1, { attack: i % 8 < 2, heavy: i % 8 > 5 }); expect(f.said(id, 'open')).toBe(true); });
   it('a press too soon spoils it, and so does one too late', () => {
     const f = crowdOf(ring(5), ['rise']); f.run(1, { ask: 1 }); f.run(3); f.run(1, { ask: 1 }); f.run(3); f.run(1, { ask: 1 }); f.run(60); expect(f.said('rise', 'early')).toBe(true); expect(f.said('rise', 'answer')).toBe(false); expect(f.calls('rise')).toBe(1);
     const g = crowdOf(ring(5), ['mill']); g.run(1, { ask: 1 }); g.run(10); g.run(1, { ask: 1 }); g.run(110); expect(g.said('mill', 'early')).toBe(true); expect(g.said('mill', 'answer')).toBe(false);

@@ -257,7 +257,7 @@ export class Sim {
     }
     if (this.cutscene || this.done) return this.events;
     if (this.hitstop > 0) { this.hitstop--; if (this.player.still > 0) this.player.still--; for (const e of this.enemies) if (e.still > 0) e.still--; return this.events; } // the two holds run together, not one after the other
-    this.time += DT; this.clock += DT; const mine = this.calling.mine; this.asked = this.calling.hear(inp.ask ?? 0, !!inp.judge); if (mine) this.buf.judge = 0;
+    this.time += DT; this.clock += DT; const mine = this.calling.mine; this.asked = this.calling.hear(inp.ask ?? 0, !!inp.judge); if (mine) this.buf.judge = 0; /* a blow asked for too early does not break off a special: it follows it */ const busy = this.calling.going; if (busy && busy.open < 0 && (busy.id === 'rise' || busy.id === 'mill')) this.buf.attack = this.buf.heavy = 0;
     const P = this.player;
     const frozen = P.still > 0; if (frozen) P.still--; else P.t += DT; P.sinceHurt += DT; P.sinceGuard += DT; P.sinceDodge += DT; P.edge -= DT; if (P.pain) P.pain.t += DT; this.regrab -= DT; this.coyote -= DT; this.fight.token -= DT; this.shot -= DT; this.bruised -= DT; this.mercy -= DT; this.stale -= DT; this.sure -= DT; this.gaze = Number.isFinite(inp.look) ? inp.look! : P.yaw;
     if (P.state === 'dead') { if (P.t > T.again.wait || P.t > T.again.press && (['jump', 'attack', 'dodge', 'interact'] as const).some(b => this.buf[b] > 0)) this.respawn(); return this.events; }
