@@ -1,13 +1,12 @@
-import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, Vector3, type Mesh, type Scene } from 'three/webgpu';
+import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, type Mesh, type Scene } from 'three/webgpu';
 import { attribute, cameraPosition, float, Fn, max, mix, dFdx, dFdy, normalize, normalGeometry, positionGeometry, positionWorld, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { readScan } from './skins/scans.ts';
-import { split } from './split.ts';
 import { ENGRAVE, engraved, lines } from './post/ink.ts';
 import type { Level } from '../sim/types.ts';
 import { rng } from '../sim/math.ts';
 import { camRight, drawn, Env, glaze, noise, ramp, strip } from './fx/env.ts';
 
-const SEG = 288, ROWS = 96, FOLLOW = 0.93, WALKERS = 1500;
+const SEG = 240, ROWS = 84, FOLLOW = 0.93, WALKERS = 1500;
 /** Levels above ground, under a real sky. */ const OPEN = new Set(['wood']);
 /** Levels too deep, or too still, for processions on the terraces. */ const EMPTY = new Set(['gym', 'cocytus', 'dis']);
 /** Profile of the pit, bottom to top: radius and height. Hell is a funnel cut in steps, closed above by the vault of the earth. */
@@ -30,14 +29,8 @@ export class Sky {
     // A level that hides them finds them by `common`: their order has changed once and may again.
     for (const m of this.meshes) m.userData.common = true;
     for (const m of this.meshes) if (!(m.material as MeshBasicNodeMaterial).transparent) m.renderOrder = 50;
-    this.lots(this.meshes[0]);
   }
-  /** The cliffs in lumps, each left out when the camera looks elsewhere. Their shader carries them along with the eye, so where they stand has to be told before each picture. */
-  private lots(m: Mesh) {
-    const parts = split(m, 5500, 60), at = parts.map(q => q.geometry.boundingSphere!.center.clone()), eye = new Vector3(); if (!parts.length) return; for (const q of parts) q.frustumCulled = true;
-    this.scene.onBeforeRender = (_r, _s, c) => { if (!(c as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) return; eye.setFromMatrixPosition(c.matrixWorld).multiplyScalar(FOLLOW); parts.forEach((q, i) => q.geometry.boundingSphere!.center.copy(at[i]).add(eye)); };
-  }
-  dispose() { this.scene.onBeforeRender = () => {}; for (const q of this.meshes[0].children) (q as Mesh).geometry.dispose(); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
+  dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
 
   private cliffs(rand: () => number, open: boolean) {
     const pos: number[] = [], ao: number[] = [], ix: number[] = [], P = 64, cell = Float32Array.from({ length: P * P }, rand);
@@ -59,7 +52,7 @@ export class Sky {
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + SEG + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
     // Free-standing stacks: the middle distance that gives the far wall its size.
     if (!open) for (let n = 0; n < 34; n++) {
-      const a = (n + rand() * 0.8) / 34 * Math.PI * 2, R = 225 + rand() * 110, foot = -215, top = -60 + rand() ** 2 * 230, wide = 10 + rand() * 20, bx = Math.sin(a) * R, bz = Math.cos(a) * R, lx = (rand() - 0.5) * 30, lz = (rand() - 0.5) * 30, S = 18, H = 26, base = pos.length / 3, s0 = rand() * 50;
+      const a = (n + rand() * 0.8) / 34 * Math.PI * 2, R = 225 + rand() * 110, foot = -215, top = -60 + rand() ** 2 * 230, wide = 10 + rand() * 20, bx = Math.sin(a) * R, bz = Math.cos(a) * R, lx = (rand() - 0.5) * 30, lz = (rand() - 0.5) * 30, S = 14, H = 18, base = pos.length / 3, s0 = rand() * 50;
       for (let j = 0; j <= H; j++) for (let i = 0; i <= S; i++) {
         const v = j / H, q = (i % S) / S * Math.PI * 2, cx = Math.cos(q), cz = Math.sin(q), flute = ridge(cx * 2.6 + s0, cz * 2.6 + v * 1.4), jag = vn(cx * 1.3 + s0, cz * 1.3 + v * 5), step = Math.floor(v * 5 + vn(cx + s0, cz + 7) * 1.5) / 5;
         // Straight sheer sides that lose a bite at every step, and a crown of several broken teeth.

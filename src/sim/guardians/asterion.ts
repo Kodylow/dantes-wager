@@ -12,7 +12,7 @@ export const K = {
   cow: { creak: 1.1, roll: 1.7, speed: 10.5, half: 1.9, dmg: 16, burst: 0.62, shards: 5.5 },
   run: { speed: 14, acc: 60, gallop: 12.5, turn: 5 },
   /** He holds the line of a charge until `lock` metres away, then nothing turns him. */
-  charge: { tell: 0.8, half: 1.95, dmg: 28, lock: 6.5, bend: 1.5, most: 2.6, over: 2.5 },
+  charge: { tell: 0.8, half: 1.95, dmg: 28, lock: 6.5, bend: 1.5, most: 2.6, over: 2.5, blind: 3 },
   /** Dante on his horns: how long, how he is thrown, and what the stones he goes through do to him. */
   horned: { hold: 0.85, vx: 13, vy: 5.5, wall: 5, flight: 0.9 },
   /** Panting after a charge, by movement; stunned by a pier; held fast in one. */
@@ -72,7 +72,7 @@ export class Asterion extends Being<AsterionSpec> {
   /** Slabs of the slide that have gone, counted from the court; how far Dante has come down it, 0 to 1; how far the mountain has him. */ fallen = -1; slide = 0; taken = 0; /** Where he is on it, in slabs, and how far to one side. */ down = 0; lane = 0;
   /** For the ear: where he is in the world, 0 to 1 how loud, what is heard, and whether stone stands between. */ heard: { p: V3; loud: number; what: 'breath' | 'hooves' | 'bellow' | 'none'; hidden: boolean } = { p: v(), loud: 0, what: 'none', hidden: false };
   /** Blows taken in this movement, and by the horn while it is stuck. */ wear = 0; horn = 0; /** 0 to 3: which stagger he has been beaten to. */ stage = 0;
-  private lull = 0.6; private n = 0; private glance = 0; private again = 0; private flung = 0; private stride = 0; private told = new Set<string>(); private sayRide = -1; private was = v(); private vel = v(); private rock = 0; /** Which side of the way the last stone was let fall on. */ private aim = 0; private surge = 0; private best = 0; private off = false; private soulT = 0; private raised = 0; /** Times he has met a pier and Dante has made nothing of it. */ private balked = 0; /** Seconds since Dante last did him any harm. */ private spared = 0; /** Leaps he has made on the slide. */ private bounds = 0; /** Radians round from behind Dante that the lens stands while they fight with fists: where the piers and the cliff leave it room. */ swing = 0.4; /** Ways he has gone through the Labyrinth: every other one is where Dante can see it. */ private ways = 0;
+  private lull = 0.6; private n = 0; private glance = 0; private again = 0; private flung = 0; private stride = 0; private told = new Set<string>(); private sayRide = -1; private was = v(); private vel = v(); private rock = 0; /** Which side of the way the last stone was let fall on. */ private aim = 0; private surge = 0; private best = 0; private off = false; private soulT = 0; private raised = 0; /** Times he has met a pier and Dante has made nothing of it. */ private balked = 0; /** Runs with the horn still on that met no stone. After a few, the blood is in his eyes and he runs at the stone itself. */ private wild = 0; /** Seconds since Dante last did him any harm. */ private spared = 0; /** Leaps he has made on the slide. */ private bounds = 0; /** Radians round from behind Dante that the lens stands while they fight with fists: where the piers and the cliff leave it room. */ swing = 0.4; /** Ways he has gone through the Labyrinth: every other one is where Dante can see it. */ private ways = 0;
   private body: Solid;
   constructor(s: AsterionSpec) { super(s); this.body = box(`${s.id}.body`, v(0, -500, 0), A.size.half, BODY, A.size.long); this.body.skin = 'none'; this.solids = this.build(); }
 
@@ -117,7 +117,7 @@ export class Asterion extends Being<AsterionSpec> {
     this.listen(h, P); this.place(h); this.camera = lens(this, h.player.p); void inp;
   }
   private go(h: Host, p: Phase) {
-    this.phase = p; this.to(p); this.pt = 0; this.act = null; this.lull = 0.4; this.wear = this.glance = this.spared = this.again = this.horn = this.stage = this.balked = 0; this.stance = p === 'fists' ? 'two' : 'four';
+    this.phase = p; this.to(p); this.pt = 0; this.act = null; this.lull = 0.4; this.wear = this.glance = this.spared = this.again = this.horn = this.stage = this.balked = this.wild = 0; this.stance = p === 'fists' ? 'two' : 'four';
     if (p === 'maze') { for (const w of WALLS) if (w.of === 'ruin') this.shatter(h, w, w.p, v(0, 0, 1)); this.people(h); this.raised = 0; this.soulT = -1; }
     if (p === 'horns') for (const w of WALLS) if (w.of === 'maze' && !this.walls.get(w.id)!.broken) this.shatter(h, w, w.p, this.away(this.p, w.p));
     if (p === 'horns') for (const s of this.souls) if (s.dead < 0) this.slay(h, s, 3); // the walls come down on whoever is left
@@ -282,12 +282,12 @@ export class Asterion extends Being<AsterionSpec> {
 
   // --- the charge ----
   private charging(h: Host, P: V3, a: Act) {
-    const C = K.charge, d = hdist(P, this.p);
+    const C = K.charge, d = hdist(P, this.p), blind = this.phase === 'horns' && this.hornR && this.wild >= C.blind ? PIERS.filter(p => this.piers.get(p.id)!.up >= 0.5 && hdist(p.p, this.p) > A.size.front + 1).sort((p, q) => hdist(p.p, P) - hdist(q.p, P))[0]?.p : undefined;
     if (a.mark === 'horned') { this.horned(h, a); return; }
-    if (a.t < C.tell) { const s = Math.max(0, d - A.size.front) / K.run.speed, q = v(P.x + this.vel.x * s, 0, P.z + this.vel.z * s); this.face(q, a.t < 0.2 ? 12 : 7); a.to = q; if (a.t > 0.3 && a.t - DT <= 0.3) this.warn(h); return; }
+    if (a.t < C.tell) { const s = Math.max(0, d - A.size.front) / K.run.speed, q = blind ?? v(P.x + this.vel.x * s, 0, P.z + this.vel.z * s); this.face(q, a.t < 0.2 ? 12 : 7); a.to = q; if (a.t > 0.3 && a.t - DT <= 0.3) this.warn(h); return; }
     if (!a.hit) { a.hit = true; this.speed = K.run.speed * 0.5; this.play('charge'); h.cue('charge', this.world(this.p)); }
     this.speed = Math.min(K.run.speed, this.speed + K.run.acc * DT); const f = fwd(this.yaw), x = P.x - this.p.x, z = P.z - this.p.z, lz = x * f.x + z * f.z, lx = x * -f.z + z * f.x;
-    if (a.far === 0) { if (lz < C.lock) a.far = 0.001; else { const s = (lz - A.size.front) / K.run.speed; this.face(v(P.x + this.vel.x * s, 0, P.z + this.vel.z * s), C.bend); } }
+    if (blind) { a.far = Math.max(a.far, 0.001); this.face(blind, C.bend * 2); } else if (a.far === 0) { if (lz < C.lock) a.far = 0.001; else { const s = (lz - A.size.front) / K.run.speed; this.face(v(P.x + this.vel.x * s, 0, P.z + this.vel.z * s), C.bend); } }
     const edge = this.move(this.speed); if (a.far > 0) a.far += this.speed * DT; this.trample(h);
     const pier = PIERS.find(p => { const s = this.piers.get(p.id)!; if (s.up < 0.5) return false; const px = p.p.x - this.p.x, pz = p.p.z - this.p.z, l = px * f.x + pz * f.z, w = Math.abs(px * -f.z + pz * f.x); return w < 1.9 && l > 0 && l < A.size.front + A.pier.half; });
     if (pier) { this.meets(h, pier.id, pier.p); return; }
@@ -296,9 +296,9 @@ export class Asterion extends Being<AsterionSpec> {
     if (Math.abs(lx) < C.half && lz > -1.5 && lz < A.size.front + (edge ? 2.2 : 0) && P.y < 3.5 && !h.untouchable && h.player.state !== 'dead') {
       const hp = h.player.hp; h.hurt(C.dmg, this.world(this.p)); if (h.player.hp < hp) { h.cue('gored', h.player.p); if (h.player.hp > 0) { a.mark = 'horned'; a.t = 0; this.hint(h, 'horned', '{attack} Wrench free'); } else this.skid(a, lx, 'hit'); return; }
     }
-    if (edge || lz < -C.over || a.t > C.tell + C.most) this.skid(a, lx);
+    if (edge || lz < -C.over && !blind || a.t > C.tell + C.most) this.skid(a, lx);
   }
-  private skid(a: Act, lx: number, got: Act['got'] = null) { this.begin('skid', { tugs: a.tugs, far: lx > 0 ? -1 : 1, got }, 'skid'); }
+  private skid(a: Act, lx: number, got: Act['got'] = null) { if (this.phase === 'horns' && this.hornR && got !== 'hit') this.wild++; this.begin('skid', { tugs: a.tugs, far: lx > 0 ? -1 : 1, got }, 'skid'); }
   /** On the horns, through whatever is in the way, and then thrown through more of it. */
   private horned(h: Host, a: Act) {
     const f = fwd(this.yaw), O = K.horned; this.speed = K.run.speed; const edge = this.move(this.speed); this.trample(h); if (this.breaks(h)) h.wear(O.wall);
@@ -314,7 +314,7 @@ export class Asterion extends Being<AsterionSpec> {
   private warn(h: Host) { const f = fwd(this.yaw); for (let k = 3; k < 24; k++) { const q = v(this.p.x + f.x * k, 0, this.p.z + f.z * k), w = this.wallAt(q, 0.3); if (w) { h.cue('burst-tell', this.world(v(q.x, 2, q.z))); } if (hdist(q, this.p) > hdist(this.act!.to, this.p)) return; } }
   /** Stone that does not give. */
   private meets(h: Host, id: string, at: V3) {
-    const o = this.away(this.p, at); this.p.x = clamp(at.x - o.x * (A.size.front + 0.35), -A.court.keep, A.court.keep); this.p.z = clamp(at.z - o.z * (A.size.front + 0.35), -A.court.keep, A.court.keep); this.yaw = yawOf(o.x, o.z); this.speed = 0; const s = this.piers.get(id)!; s.cracks = Math.min(3, s.cracks + 1); this.balked++; h.cue('pier', this.world(at), s.cracks);
+    const o = this.away(this.p, at); this.p.x = clamp(at.x - o.x * (A.size.front + 0.35), -A.court.keep, A.court.keep); this.p.z = clamp(at.z - o.z * (A.size.front + 0.35), -A.court.keep, A.court.keep); this.yaw = yawOf(o.x, o.z); this.speed = 0; const s = this.piers.get(id)!; s.cracks = Math.min(3, s.cracks + 1); this.balked++; this.wild = 0; h.cue('pier', this.world(at), s.cracks);
     if (this.phase === 'horns' && this.hornR) { this.begin('stuck', { dur: K.stuck }, 'stuck'); h.cue('stuck', this.world(this.head)); this.hint(h, 'stuck', 'His horn is fast in the stone. Cut it'); } else if (this.phase === 'horns') this.open('stagger2', K.reel).far = 1; else this.open('stagger2', K.dazed + 0.6);
   }
   private wallAt(q: V3, pad: number): Wall | null { for (const w of WALLS) { const s = this.walls.get(w.id)!; if (s.up < 0.3 || s.broken) continue; const c = Math.cos(w.yaw), n = Math.sin(w.yaw), x = q.x - w.p.x, z = q.z - w.p.z; if (Math.abs(x * c - z * n) < w.w / 2 + pad && Math.abs(x * n + z * c) < w.d / 2 + pad) return w; } return null; }

@@ -92,7 +92,7 @@ export function sight(): Object3D {
     bag.add(EMBER, block(1.5, 0.03, 1.5, 0.01), 0, 0.07, 0, Math.PI / 4, false); // a lozenge of light on top, to be read from the seer's stone
     const part = bag.into(new Group()); return part.children.map(c => {
       const m = c as Mesh, mat = m.material === EMBER || m.material === RIM ? sound ? SEEN : VOID : m.material, q = new InstancedMesh(m.geometry, mat as Material, spots.length);
-      q.castShadow = m.castShadow; q.receiveShadow = true;
+      q.castShadow = m.castShadow && mat === MATTER.slab; q.receiveShadow = true;
       spots.forEach((s, i) => q.setMatrixAt(i, new Matrix4().setPosition(s.x, s.top, s.z))); q.computeBoundingSphere(); g.add(q); return { q, spots }; // they only sink a little from here, so these bounds hold
     });
   };

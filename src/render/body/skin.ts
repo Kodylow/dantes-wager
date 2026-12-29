@@ -3,6 +3,7 @@
  *
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
+import { SADDLE } from './ridecuts.ts';
 import { BoxGeometry, type BufferGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
 import { attribute, float, frontFacing, materialMetalness, normalGeometry, materialRoughness, mix, normalView, output, positionView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { onlyIf, speck } from './speck.ts';
@@ -248,7 +249,7 @@ export class Skin {
     const b = k.bones, r = this.q, put = (n: string, q: Quaternion) => { const i = this.n.get(n)!, u = this.parts[i].up; this.gp[i].copy(this.parts[i].rest).applyQuaternion(this.gq[u]).add(this.gp[u]); this.set(i, q, r); return i; }, pel = b[B.pelvis].quaternion, spi = b[B.spine].quaternion, che = b[B.chest].quaternion, hd = b[B.head].quaternion, sc = this.len.leg, U = this.unit;
     for (const q of r) q.identity(); this.gq[0].identity(); this.gp[0].set(0, 0, 0);
     // The hip joints stand as high over the ankles, for the length of these legs, as ours do.
-    const hi = this.n.get('Hips')!, lk = this.parts[this.n.get('LeftLeg')!].rest, rk = this.parts[this.n.get('RightLeg')!].rest; a1.copy(b[B.thigh[0]].position).add(b[B.thigh[1]].position).multiplyScalar(0.5); a1.y = this.len.ankle + (a1.y - k.ankle) * sc; a1.x *= U; a1.z *= U; if (a1.y < 0.17) a1.y = 0.17;
+    const hi = this.n.get('Hips')!, lk = this.parts[this.n.get('LeftLeg')!].rest, rk = this.parts[this.n.get('RightLeg')!].rest; a1.copy(b[B.thigh[0]].position).add(b[B.thigh[1]].position).multiplyScalar(0.5); a1.y = this.len.ankle + (a1.y - k.ankle) * sc; a1.x *= U; a1.z *= U; if (a1.y < 0.17 && !SADDLE.aside.y) a1.y = 0.17; /* On a giant there is no ground under his seat to lie on. */
     a2.copy(lk).add(rk).multiplyScalar(0.5).applyQuaternion(pel); this.hips.copy(a1).sub(a2); this.gp[hi].copy(this.hips); this.set(hi, pel, r);
     put('Spine1', q1.copy(pel).slerp(spi, 0.65)); put('Spine2', q1.copy(spi).slerp(che, 0.5)); put('Chest', che); put('Neck1', q1.copy(che).slerp(hd, 0.3)); put('Neck2', q1.copy(che).slerp(hd, 0.65)); put('Head', hd);
     const drawn = o[P.drawn], two = o[P.two] * drawn, bl = a3.set(o[30], o[31], o[32]).normalize().clone();
