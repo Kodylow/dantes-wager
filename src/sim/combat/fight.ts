@@ -6,6 +6,7 @@ import { T } from '../tuning.ts';
 import { movesOf } from '../arsenal/keeper.ts';
 import { HORDE } from '../horde/horde.ts';
 import { FOES } from '../arsenal/foes.ts';
+import { sinOf } from '../arsenal/sins.ts';
 import { foeOf } from '../arsenal/index.ts';
 import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
 import { executionOf, pick } from './executions.ts';
@@ -269,16 +270,16 @@ export class Fight {
     const long = as || e.common || e.state === 'kneel' && !P.streak.n /* one who yields in a duel gets one blow; in a slaughter no such luck */ ? null : this.long(e, wall, ledge, back); const id: FinishId = as ?? long ?? (e.spawn.kind === 'brute' ? 'great' : e.spawn.kind === 'hound' ? 'ground' : e.common && (e.state === 'down' || !ledge && !wall) ? quick(this.trick++, { back, down: e.state === 'down', far: !!behind, beside: !!beside && hdist(beside.p, e.p) < 1.7, past: !!spotOf(-0.8) && !!spotOf(-1.6) }) : e.state === 'down' ? 'ground' : ledge ? 'ledge' : wall ? 'wall' : back ? 'back' : this.trick++ % 2 ? 'front2' : 'front1'), F = FINISH[id], rate = e.common && !quickOf(id) ? T.quick.rate : 1;
     const also = id === 'skewer' ? behind : id === 'whirl' || rate > 1 ? beside : undefined, spot = spotOf(F.gap + (e.spawn.kind === 'brute' && !long ? 0.2 : 0)); if (long) { this.recent.push(long); this.longAt = s.time; }
     if (e.common) this.plain = -1 - (also ? 1 : 0); P.act = null; P.fin = { id, foe: e.id, from: { ...P.p }, to: spot ?? { ...P.p }, killed: false, stop: 0, at: { ...P.p }, rate, also: also?.id ?? null }; P.yaw = yawOf(f.x, f.z); P.vel.x = P.vel.y = P.vel.z = 0; P.lock = P.lock && e.id;
-    e.act = null; e.state = 'held'; e.t = F.dur; e.push.x = e.push.z = 0; e.still = 0; if (long && executionOf(long)!.when?.includes('behind')) e.yaw = P.yaw; else if (id !== 'back' && id !== 'throat' && id !== 'ground' && id !== 'pin') e.yaw = P.yaw + Math.PI;
-    if (long) this.stage(long, e, f); s.set('finish'); s.emit({ t: 'finish', p: { ...e.p }, target: e.id, id, rate, also: P.fin!.also ?? undefined });
+    e.act = null; e.state = 'held'; e.t = F.dur; e.push.x = e.push.z = 0; e.still = 0; if (executionOf(id)?.when?.includes('behind')) e.yaw = P.yaw; else if (id !== 'back' && id !== 'throat' && id !== 'ground' && id !== 'pin') e.yaw = P.yaw + Math.PI;
+    this.stage(id, e, f); s.set('finish'); s.emit({ t: 'finish', p: { ...e.p }, target: e.id, id, rate, also: P.fin!.also ?? undefined });
   }
   /** The long ones he has given of late, and when the last was. */ private recent: string[] = []; private longAt = -99;
   /** Whether this death is worth four seconds, and which. */
   private long(e: Enemy, wall: boolean, ledge: boolean, back: boolean) {
     const s = this.s, P = s.player, clear = (r: number) => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = e.p.x + Math.sin(a) * r, z = e.p.z + Math.cos(a) * r, g = s.world.ground(x, z, e.p.y + T.step, 0.05); if (!g || Math.abs(g.y - e.p.y) > 0.3 || !s.clear({ x, y: g.y, z })) return false; } return true; };
     let room = 0; for (const r of [1.4, 2.2, 2.6, 3, 3.4, 4]) if (clear(r)) room = r; else break;
-    const near = this.live().filter(o => o !== e && o.state !== 'idle' && hdist(o.p, e.p) < 14), has = new Set<When>(); if (wall) has.add('wall'); if (ledge) has.add('ledge'); if (back) has.add('behind'); if (e.state === 'down') has.add('lying'); if (!near.length) has.add('last'); if (near.some(o => hdist(o.p, e.p) < 2.4)) has.add('pair'); if (P.hand?.element === 'fire') has.add('fire'); const f = fwd(yawOf(e.p.x - P.p.x, e.p.z - P.p.z)), at = this.behind(e, f);
-    return pick({ kind: e.spawn.kind, common: !!e.common, room, tier: P.streak.tier, has, wall: at.wall, edge: at.edge, others: near.length, recent: this.recent, since: s.time - this.longAt, chance: () => s.rand() });
+    const near = this.live().filter(o => o !== e && o.state !== 'idle' && hdist(o.p, e.p) < 14), has = new Set<When>(); if (wall) has.add('wall'); if (ledge) has.add('ledge'); if (back) has.add('behind'); if (e.state === 'down') has.add('lying'); if (!near.length) has.add('last'); if (near.some(o => hdist(o.p, e.p) < 2.4)) has.add('pair'); const held = P.hand?.element; if (held === 'fire' || held === 'ice' || held === 'earth' || held === 'water' || held === 'wind') has.add(held); const f = fwd(yawOf(e.p.x - P.p.x, e.p.z - P.p.z)), at = this.behind(e, f);
+    return pick({ kind: e.spawn.kind, sin: sinOf(e.spawn)?.id, common: !!e.common, room, tier: P.streak.tier, has, wall: at.wall, edge: at.edge, others: near.length, recent: this.recent, since: s.time - this.longAt, chance: () => s.rand() });
   }
   /** Metres to the stone and to the drop behind a foe, up to 3. */
   private behind(e: Enemy, f: { x: number; z: number }) {

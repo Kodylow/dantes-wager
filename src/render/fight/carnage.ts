@@ -3,7 +3,7 @@ import type { Way } from '../../sim/combat/moves.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { Lost, V3 } from '../../sim/types.ts';
 import { Corpses, LYING } from '../body/corpses.ts';
-import { gore, PARTS, Severed, SLOPE, type Gore } from '../body/sever.ts';
+import { gore, PARTS, Severed, SLOPE, type Gore, type Kept } from '../body/sever.ts';
 import { B } from '../body/skel.ts';
 import type { Env } from '../fx/env.ts';
 import { Blood, STAIN } from './blood.ts';
@@ -35,7 +35,7 @@ export class Carnage {
   private meet(id: string, p: V3, yaw: number): Worn | null {
     let best: Object3D | null = null, d = 0.05; for (const o of this.scene.children) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } }
     if (!best) return null; let mesh: SkinnedMesh | null = null, most = 0; (best as Object3D).traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh && m.userData.look && m.geometry.getAttribute('grain')) { const n = m.geometry.getAttribute('position').count; if (n > most) { most = n; mesh = m; } } }); if (!mesh) return null;
-    const m = mesh as SkinnedMesh, g = (m.userData.gore ??= gore(SLOPE)) as Gore, w: Worn = { root: best, mesh: m, gore: g, blade: ((best as Object3D).userData.blade as { bone: Object3D } | undefined)?.bone ?? null }; if (id !== 'hero') { const k = this.sim.enemies.find(e => e.id === id)?.spawn.kind; if (k === 'umbra' || k === 'archer') { this.severed.ready(m, w.blade); this.dead.ready(m, w.blade); } } return w;
+    const m = mesh as SkinnedMesh, g = (m.userData.gore ??= gore(SLOPE)) as Gore, w: Worn = { root: best, mesh: m, gore: g, blade: ((best as Object3D).userData.blade as { bone: Object3D } | undefined)?.bone ?? null }; if (id !== 'hero') { const k = this.sim.enemies.find(e => e.id === id)?.spawn.kind; if (k === 'umbra' || k === 'archer' || k === 'brute') this.severed.ready(m, w.blade); if (k === 'umbra' || k === 'archer') this.dead.ready(m, w.blade); } return w;
   }
   private seek() {
     this.sought++; const P = this.sim.player; if (!this.me) { this.me = this.meet('hero', P.p, P.yaw); if (this.me?.blade) { const g = this.edge = gore(this.me.gore.cuts); this.me.blade.traverse(o => { if ((o as Mesh).isMesh) o.userData.gore = g; }); } }
@@ -58,6 +58,12 @@ export class Carnage {
     const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); w.gore.soak = Math.max(w.gore.soak, 0.42); }
   }
   /** Taken off one who still lives, in the middle of a long finisher. */
+  /** Whoever has hold of what came off this one. */
+  keep(id: string, part: Lost, k: Kept) { const w = this.worn.get(id); return !!w && this.severed.keep(w.mesh, part, k); }
+  /** What is frozen through does not bleed. */
+  private iced(w: Worn) { return ((w.mesh.userData.look as { frost?: number } | undefined)?.frost ?? 0) > 0.5; }
+  /** Ice on a body: how far it has crept. */
+  rime(id: string, k: number) { const l = this.worn.get(id)?.mesh.userData.look as { frost?: number } | undefined; if (l) l.frost = k; }
   sever(o: Enemy, lost: readonly Lost[], push: V3) { this.due.push({ e: o, lost: [...lost], push }); }
   /** Thrown against stone or a friend. */
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
@@ -71,13 +77,14 @@ export class Carnage {
     // The low cut that takes the leg comes before the one that kills.
     const F = sim.player.fin; if (F && (F.id as string) === 'reap' && F.stop >= 1 && this.legged !== F) { this.legged = F; const e = sim.enemies.find(q => q.id === F.foe); if (e) { const y = sim.player.yaw; this.due.push({ e, lost: ['legL'], push: { x: -Math.cos(y) * 3, y: 0.6, z: Math.sin(y) * 3 } }); } }
     for (const c of this.due) {
-      const w = this.worn.get(c.e.id); if (!w) continue; for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade)) { this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, part === 'half' ? 0.36 : 0.22, c.e.p.y); if (part === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); }
+      const w = this.worn.get(c.e.id); if (!w) continue; const ice = this.iced(w); for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade)) { if (ice) continue; this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, part === 'half' ? 0.36 : 0.22, c.e.p.y); if (part === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); }
     } this.due.length = 0;
     const p = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
     for (const o of this.opened) { o.t += dt; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
     for (const c of this.corpses) {
-      c.t += dt; if (c.e.state !== 'dead') { c.done = true; c.sink = 99; this.gone.delete(c.e.id); this.severed.mend(c.w.mesh, c.w.blade); c.w.gore.soak = 0; c.w.gore.wound.w = 0; continue; }
+      c.t += dt; if (c.e.state !== 'dead') { c.done = true; c.sink = 99; this.gone.delete(c.e.id); this.severed.mend(c.w.mesh, c.w.blade); this.rime(c.e.id, 0); c.w.gore.soak = 0; c.w.gore.wound.w = 0; continue; }
       const m = Math.hypot(c.e.p.x - c.x, c.e.p.z - c.z); if (m > 0.55 && m < 3 && c.e.hurled !== 2) { const f = this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z); if (f !== null && c.e.p.y - f < 0.2) S.stain(STAIN.smear, { x: (c.x + c.e.p.x) / 2, y: f, z: (c.z + c.e.p.z) / 2 }, (c.e.p.x - c.x) / m, 0, (c.e.p.z - c.z) / m, 0, 1, 0, m * 1.5, 0.5); c.x = c.e.p.x; c.z = c.e.p.z; } else if (m >= 3) { c.x = c.e.p.x; c.z = c.e.p.z; }
+      if (c.t > 0.75 && !c.done && this.iced(c.w)) c.done = true;
       if (c.t > 0.75 && !c.done && (c.t > 3 || c.e.p.y - (this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z) ?? -1e3) < 0.25)) { c.done = true; const cut = c.w.gore.lost.findIndex(x => x === 1), b = c.w.mesh.skeleton.bones; if (cut < 0 || !this.severed.stump(c.w.mesh, cut, p, d)) { v.setFromMatrixPosition((b.find(q => q.name === 'Chest') ?? b[B.chest] ?? b[0]).matrixWorld); p.x = v.x; p.y = v.y; p.z = v.z; } S.pool({ x: p.x + d.x * 0.15, y: p.y, z: p.z + d.z * 0.15 }, cut >= 0 ? 1.5 + S.rand() * 0.6 : 1.15 + S.rand() * 0.4, 2.6); }
       if (c.sink < 0) this.settle(sim, c, dt);
     } this.lie(dt);

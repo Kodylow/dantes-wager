@@ -59,7 +59,7 @@ export class Fight {
       case 'cast': { const el = e.element === 'arrow' || e.element === 'foe' ? 'wind' : e.element, at = this.hold.cast(S, el, e.size, e.how, this.armed ? this.mine : null, P.p.y), c = HUE[el], m = Math.max(...c); if (el === 'fire' || el === 'light' || el === 'ice') this.flash(at, [c[0] / m, c[1] / m, c[2] / m], (e.how === 'burst' ? 40 : 20) + 6 * e.size, 0.16); break; }
       case 'hit': case 'kill': {
         const o = this.foe(e.target), dies = e.t === 'kill', mv = e.move; if (!o) break;
-        if (mv === 'finish' && SHOW.owns(S, o.id)) { if (dies) this.gore.fall(o, SHOW.way(S), 1, o.lost); break; }
+        if (mv === 'finish' && SHOW.owns(S, o.id)) { if (dies) this.gore.fall(o, SHOW.way(S, o.id), 1, o.lost); break; }
         if (dies) { const way = (e.t === 'kill' ? e.way : undefined) ?? 'thrust'; this.gore.fall(o, mv === 'finish' || mv === 'slam' || mv === 'cast' ? this.away(o) : along(way, P.yaw), mv === 'finish' ? 1 : 0.6, mv === 'ledge' ? [] : o.lost); }
         if (mv === 'slam') { if (dies) this.unmake(o, this.away(o), 0.6); break; } // the slam itself has been drawn
         if (mv === 'finish') { this.finisher(o, dies); break; }
