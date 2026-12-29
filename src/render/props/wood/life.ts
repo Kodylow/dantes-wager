@@ -11,19 +11,19 @@ const ease = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3
 /** The light of each region. The first whose test passes wins. */
 interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number }
 const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }) => boolean, Air][] = [
-  [(_x, _y, _z, s) => s.met, { fog: 0x1d1613, d: 0.019, dawn: 0.05, sun: 0.35, fill: 2.17, dusk: 1 }],
-  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x16171a, d: 0.013, dawn: 0.1, sun: 0.8, fill: 2.17 }],
-  [(_x, y, z) => y > 60 && z < -481, { fog: 0xb98a56, d: 0.005, dawn: 1, sun: 4.2, fill: 2.17 }],
-  [(_x, _y, z) => z < -406, { fog: 0x5a4a3e, d: 0.0075, dawn: 0.8, sun: 3, fill: 2.17 }],
-  [(x, y) => x > 52 && y > 8, { fog: 0x3d3a38, d: 0.011, dawn: 0.5, sun: 2.2, fill: 2.17 }],
-  [x => x > 52, { fog: 0x0e1718, d: 0.021, dawn: 0.16, sun: 1.2, fill: 2.17 }],
-  [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x6d563f, d: 0.0085, dawn: 0.8, sun: 3.2, fill: 2.17 }],
-  [() => true, { fog: 0x141c1e, d: 0.0155, dawn: 0.22, sun: 1.7, fill: 2.32 }],
+  [(_x, _y, _z, s) => s.met, { fog: 0x1d1613, d: 0.019, dawn: 0.05, sun: 0.35, fill: 2.9, dusk: 1 }],
+  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x2c2326, d: 0.0115, dawn: 0.1, sun: 1.1, fill: 3.2, dusk: 1.5 }],
+  [(_x, y, z) => y > 60 && z < -481, { fog: 0xb98a56, d: 0.005, dawn: 1, sun: 4.2, fill: 2.9 }],
+  [(_x, _y, z) => z < -406, { fog: 0x5a4a3e, d: 0.0075, dawn: 0.8, sun: 3, fill: 2.9 }],
+  [(x, y) => x > 52 && y > 8, { fog: 0x3d3a38, d: 0.011, dawn: 0.5, sun: 2.2, fill: 2.9 }],
+  [x => x > 52, { fog: 0x0e1718, d: 0.021, dawn: 0.16, sun: 1.2, fill: 2.9 }],
+  [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x6d563f, d: 0.0085, dawn: 0.8, sun: 3.2, fill: 2.9 }],
+  [() => true, { fog: 0x141c1e, d: 0.0155, dawn: 0.22, sun: 1.7, fill: 2.6 }],
 ];
 /** Middle of the flight's floor, for the wolf to shadow. */
 const LANE: P3[] = [[-24, 60.5, -519], [-41, 57, -490], [-51, 47.5, -445], [-54, 47.5, -426], [-52, 42, -385], [-60, 32, -340], [-62, 29, -310], [-62, 29, -293], [-51, 23, -250], [-46, 15, -205], [-46.5, 13.6, -182], [-57, 10, -140], [-62, 6.4, -100], [-61, 6.4, -80], [-55, 5.6, -40], [-46, 5.2, 0]];
 const LEN = LANE.slice(1).reduce((a, p, i) => [...a, a[i] + Math.hypot(p[0] - LANE[i][0], p[2] - LANE[i][2])], [0]);
-const along = (s: number) => { let i = 0; while (i < LEN.length - 2 && LEN[i + 1] < s) i++; const u = Math.max(0, Math.min(1, (s - LEN[i]) / (LEN[i + 1] - LEN[i]))), a = LANE[i], b = LANE[i + 1], l = LEN[i + 1] - LEN[i]; return { p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u] as P3, dx: (b[0] - a[0]) / l, dz: (b[2] - a[2]) / l, up: Math.max(a[1], b[1]) + 7 }; };
+const along = (s: number) => { let i = 0; while (i < LEN.length - 2 && LEN[i + 1] < s) i++; const u = Math.max(0, Math.min(1, (s - LEN[i]) / (LEN[i + 1] - LEN[i]))), a = LANE[i], b = LANE[i + 1], l = LEN[i + 1] - LEN[i]; return { p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u] as P3, dx: (b[0] - a[0]) / l, dz: (b[2] - a[2]) / l, up: Math.max(a[1], b[1]) + 3.8 }; };
 const progress = (x: number, z: number) => { let best = Infinity, s = 0; for (let i = 0; i < LANE.length - 1; i++) { const a = LANE[i], b = LANE[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - a[0] - dx * u, z - a[2] - dz * u); if (d < best) { best = d; s = LEN[i] + (LEN[i + 1] - LEN[i]) * u; } } return s; };
 
 interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number; t: number; dur: number; from: number; decor: boolean }
@@ -60,7 +60,7 @@ export class Life {
     this.air(f, { fled, met }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
-    const a = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9; U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(175, 2 / a.d));
+    const a = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9; U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, 1.62 / a.d));
     if (!this.scene) return; const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) this.sun ??= o; if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) this.sun.intensity = damp(this.sun.intensity, a.sun, k, dt); if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill, k, dt);
   }
@@ -82,9 +82,9 @@ export class Life {
     if (s.met || s.on('virgil')) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
     const down = f.x < -19 && f.y < 63.5, p = down ? progress(f.x, f.z) : -30;
     if (!down) { const to = Math.min(-534, -578 + Math.max(0, f.z + 566) * 0.9); r.position.set(4, 0, damp(r.position.z > -520 || r.position.z < -590 ? -578 : r.position.z, to, 2.5, dt)); const z = r.position.z; r.position.y = z < -576 ? 76 : z < -562 ? 72 : 64 + 8 * Math.max(0, (-531 - z) / 31); r.rotation.y = Math.PI; W.update('run', dt, t, 1.6); this.sheS = -10; return; }
-    const lead = p + 9 + Math.sin(t * 0.55) * 5; if (Math.abs(lead - this.sheS) > 45) this.sheS = lead; const was = this.sheS; this.sheS = damp(this.sheS, Math.min(lead, LEN[LEN.length - 1] + 6), 2, dt); this.side = Math.floor(this.sheS / 95) % 2 ? 1 : -1; this.sideV = damp(this.sideV, this.side, 2.6, dt);
+    const lead = p + 30 + Math.sin(t * 0.6) * 9; if (Math.abs(lead - this.sheS) > 45) this.sheS = lead; const was = this.sheS; this.sheS = damp(this.sheS, Math.min(lead, LEN[LEN.length - 1] + 6), 2, dt); this.side = Math.floor(this.sheS / 95) % 2 ? 1 : -1; this.sideV = damp(this.sideV, this.side, 2.6, dt);
     const a = along(this.sheS), off = this.sideV * 9.2, x = a.p[0] + a.dz * off, z = a.p[2] - a.dx * off, y = a.up + (1 - this.sideV ** 2) * 3.4, move = Math.max(0.5, (this.sheS - was) / Math.max(dt, 1e-3)); r.position.x = x; r.position.z = z; r.position.y = Math.abs(r.position.y - y) > 15 ? y : damp(r.position.y, y, 6, dt);
-    r.rotation.y = Math.atan2(-a.dx, -a.dz) + (this.side - this.sideV) * -0.45; W.update('run', dt, t, move / 6, -Math.sign(this.sideV) * -0.7);
+    r.rotation.y = Math.atan2(-a.dx, -a.dz) + (this.side - this.sideV) * -0.45; W.update('run', dt, t, move / 6, Math.sign(this.sideV) * 2.3);
   }
   /** Trees stand until the flight reaches them, then come down in front of the player. */
   private fall(f: { x: number; y: number; z: number }, dt: number, fled: boolean, jump: boolean) {

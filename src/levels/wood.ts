@@ -93,11 +93,12 @@ k.put('rock', 86, 27, -443, 40, 14, 24);                                // the l
 k.put('stone', 77, 23.4, -426, 3, 3, 5, { climb: true, yaw: 0.2 }); k.put('stone', 95, 23, -414, 3.4, 2.4, 5, { climb: true, yaw: -0.3 }); k.put('stone', 90, 21.1, -430, 5, 1, 2, { yaw: 0.5 });
 umbra('e1', 'e', 94, 20, -430, 3.1, { dormant: true }); umbra('e2', 'e', 80, 20, -432, 3.1, { dormant: true });
 k.go('run', 84, 20, -417); k.go('run', 71.5, 20, -418);
-k.put('rock', 57.5, 19.4, -418, 7, 6, 26); k.go('gust', 57.5, 19.4, -418);
-k.put('rock', 41.5, 18.8, -419, 7, 6, 26); k.go('gust', 41.5, 18.8, -419);
+k.put('cliff', 48.5, 13, -418.5, 45, 12, 20, { climb: true });          // the sill below: a missed leap costs a climb, not a life
+k.put('rock', 57.5, 19.4, -418, 7, 6, 26, { climb: true }); k.go('gust', 57.5, 19.4, -418);
+k.put('rock', 41.5, 18.8, -419, 7, 6, 26, { climb: true }); k.go('gust', 41.5, 18.8, -419);
 
 // --- V. The third attempt: the great wall ------------------------------------------------------
-k.put('slope', 10, 18, -430, 38, 30, 14);                               // x -9 .. 29, z -415 .. -445
+k.put('cliff', 10, 18, -430, 38, 30, 14, { climb: true });                               // x -9 .. 29, z -415 .. -445
 k.go('gust', 26, 18, -421, 1.6); k.go('run', 16, 18, -432);
 k.put('cliff', 10, 30, -450, 40, 10.2, 26, { climb: true }); k.go('climb', 16, 30, -447.5);
 k.go('run', 0, 30, -449);
@@ -109,7 +110,7 @@ k.go('run', 6, 52, -477);
 k.put('cliff', 4, 64, -506, 48, 50, 50, { climb: true }); k.go('climb', 6, 64, -484); // the shoulder, z -481 .. -531
 k.put('stone', -9, 68, -500, 3.4, 3.4, 6, { climb: true, yaw: 0.3 }); k.put('stone', 18, 67.2, -506, 3, 4, 5, { climb: true, yaw: -0.5 }); k.put('stone', 7, 65.1, -516, 6, 1, 2, { yaw: 0.2 });
 for (const [i, x] of [-4, 4, 12].entries()) umbra(`g${i + 1}`, 'g', x, 64, -506 - (i % 2) * 3, 3.1);
-umbra('h1', 'h', -6, 64, -524, 3.1, { dormant: true }); umbra('h2', 'h', 14, 64, -524, 3.1, { dormant: true }); brute('h3', 'h', 4, 64, -526, 3.1, { dormant: true });
+umbra('h1', 'h', -6, 64, -524, 3.1, { dormant: true }); brute('h3', 'h', 4, 64, -526, 3.1, { dormant: true });
 k.go('fight', 4, 64, -505); k.go('fight', 4, 64, -522);
 k.slope(4, 64, -530.6, 4, 72, -562, 9); k.put('slope', 4, 72, -569, 14, 14.4, 8); // the short ascent
 k.put('rock', 4, 76, -583, 30, 14, 20);

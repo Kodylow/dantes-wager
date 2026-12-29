@@ -28,8 +28,8 @@ export class WoodKit extends Kit {
   /** One stretch of the flight: a sloped floor between two banks that cannot be climbed. */
   run(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, w: number) {
     this.slope(x0, y0, z0, x1, y1, z1, w);
-    const yaw = Math.atan2(x1 - x0, z1 - z0), len = Math.hypot(x1 - x0, z1 - z0) - 4, px = Math.cos(yaw), pz = -Math.sin(yaw), top = Math.max(y0, y1) + 7;
-    for (const s of [-1, 1]) this.put('bank', (x0 + x1) / 2 + px * s * (w / 2 + 1.5), top, (z0 + z1) / 2 + pz * s * (w / 2 + 1.5), 4, len, 13, { yaw });
+    const yaw = Math.atan2(x1 - x0, z1 - z0), len = Math.hypot(x1 - x0, z1 - z0) - 4, px = Math.cos(yaw), pz = -Math.sin(yaw), top = Math.max(y0, y1) + 3.8;
+    for (const s of [-1, 1]) this.put('bank', (x0 + x1) / 2 + px * s * (w / 2 + 1.5), top, (z0 + z1) / 2 + pz * s * (w / 2 + 1.5), 4, len, 11, { yaw });
   }
   /** Log from a to b, its top level at y. */
   log(x0: number, z0: number, x1: number, z1: number, y: number, w = 2.4, near = 0, id?: string) {

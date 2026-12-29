@@ -82,17 +82,17 @@ export class Land {
   }
   /** Two hundred years of oaks, seen as mass: three shapes, instanced by place. */
   private trees() {
-    const kinds = [0, 1, 2].map(k => { const m = new Mesher(), r = this.r, H = 26 + k * 5, pts: P3[] = []; let x = 0, z = 0; for (let i = 0; i <= 8; i++) { pts.push([x, H * i / 8 - 2.5, z]); x += (r() - 0.5) * 1.5; z += (r() - 0.5) * 1.5; } m.tube(pts, t => (1.25 - k * 0.15) * (1 - t * 0.78) + Math.max(0, 0.16 - t) * 6, 9, 0x2a241f);
-      for (let i = 0; i < 8; i++) { const j = 2 + Math.floor(r() * 6.9), g = i * 2.4 + r(); limb(m, pts[j], unit([Math.cos(g), 0.35, Math.sin(g)]), 10 - j * 0.6, 0.42 - j * 0.03, r, 1, 0x241f1b, 3); } return m.build(); });
+    const kinds = [0, 1].map(k => { const m = new Mesher(), r = this.r, H = 26 + k * 5, pts: P3[] = []; let x = 0, z = 0; for (let i = 0; i <= 8; i++) { pts.push([x, H * i / 8 - 2.5, z]); x += (r() - 0.5) * 1.5; z += (r() - 0.5) * 1.5; } m.tube(pts, t => (1.25 - k * 0.15) * (1 - t * 0.78) + Math.max(0, 0.16 - t) * 6, 9, 0x2a241f);
+      for (let i = 0; i < 6; i++) { const j = 2 + Math.floor(r() * 6.9), g = i * 2.4 + r(); limb(m, pts[j], unit([Math.cos(g), 0.35, Math.sin(g)]), 10 - j * 0.6, 0.42 - j * 0.03, r, 1, 0x241f1b, 3); } return m.build(); });
     // Foliage as torn dark rags: enough to close the roof of the wood.
-    const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 210; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.5 + r() * 0.9, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
+    const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 150; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.62 + r() * 1, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
     const spots = new Map<string, [number, number, number, number, number, number][]>(), r = this.r;
     for (let z = -640; z < 170; z += 8.5) for (let x = -120; x < 170; x += 8.5) {
       const px = x + (r() - 0.5) * 7, pz = z + (r() - 0.5) * 7, { d } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (high && r() < 0.75 || pz < -538) continue;
-      const k = `${Math.round(px / 60)}:${Math.round(pz / 60)}`; let l = spots.get(k); if (!l) spots.set(k, l = []); l.push([px, y, pz, 0.7 + r() * 0.6, r() * 6.28, Math.floor(r() * 3)]);
+      const k = `${Math.round(px / 72)}:${Math.round(pz / 72)}`; let l = spots.get(k); if (!l) spots.set(k, l = []); l.push([px, y, pz, 0.7 + r() * 0.6, r() * 6.28, Math.floor(r() * 2)]);
     }
-    for (const s of this.live) { const k = `${Math.round(s.c.x / 60)}:${Math.round(s.c.z / 60)}`, l = spots.get(k) ?? []; spots.set(k, l); l.push([s.c.x, s.c.y - s.h.y + 2.5, s.c.z, 1.32, r() * 6.28, 0]); }
-    const o = new Object3D(); for (const l of spots.values()) { const inst = (g: BufferGeometry, mat: Material, q: typeof l, cast: boolean) => { if (!q.length) return; const m = new InstancedMesh(g, mat, q.length); q.forEach((t, i) => { o.position.set(t[0], t[1], t[2]); o.rotation.set((t[3] - 1) * 0.12, t[4], (t[4] - 3) * 0.03); o.scale.setScalar(t[3]); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); this.add(m, cast); }; for (let k = 0; k < 3; k++) inst(kinds[k], bark, l.filter(t => t[5] === k), false); inst(rag, leaf, l, false); }
+    for (const s of this.live) { const k = `${Math.round(s.c.x / 72)}:${Math.round(s.c.z / 72)}`, l = spots.get(k) ?? []; spots.set(k, l); l.push([s.c.x, s.c.y - s.h.y + 2.5, s.c.z, 1.32, r() * 6.28, 0]); }
+    const o = new Object3D(); for (const l of spots.values()) { const inst = (g: BufferGeometry, mat: Material, q: typeof l, cast: boolean) => { if (!q.length) return; const m = new InstancedMesh(g, mat, q.length); q.forEach((t, i) => { o.position.set(t[0], t[1], t[2]); o.rotation.set((t[3] - 1) * 0.12, t[4], (t[4] - 3) * 0.03); o.scale.setScalar(t[3]); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); this.add(m, cast); }; for (let k = 0; k < 2; k++) inst(kinds[k], bark, l.filter(t => t[5] === k), false); inst(rag, leaf, l, false); }
   }
   /** Great roots and boulders strewn over the open floor, too low to matter underfoot. */
   private roots() {
@@ -107,9 +107,9 @@ export class Land {
   }
   /** The mouth of the deep and savage way: leaning stones round a dark with no back wall. */
   private mouth() {
-    const m = new Mesher(), o = m.vert([0, -5, 116.7], 0), n = 24; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, e = 1 + noise(i, 3, 3) * 0.08; m.vert([Math.cos(a) * 4 * e, -9 + Math.sin(a) ** 0.7 * 8.6 * e, 116.7], 0); if (i) m.idx.push(o, o + i, o + i + 1); }
+    const m = new Mesher(), o = m.vert([0, -9, 116.7], 0), n = 24; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, e = 1 + noise(i, 3, 3) * 0.08; m.vert([Math.cos(a) * 4 * e, -9 + Math.sin(a) ** 0.7 * 8.6 * e, 116.7], 0); if (i) m.idx.push(o, o + i, o + i + 1); }
     const hole = new Mesh(m.build(), pit), s = this.at(stone, 0, 116); this.add(hole, false); hole.receiveShadow = false;
-    for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI, w = 0.9 + this.r() * 0.7; crag(s, Math.cos(a) * 4.9, -9 + Math.sin(a) ** 0.7 * 8.4 - 0.6, 116.2 - this.r() * 0.5, w, 1.8 + this.r() * 1.6, LOOK.rock!); }
+    for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI, w = 0.9 + this.r() * 0.7; crag(s, Math.cos(a) * 5.6, -9 + Math.sin(a) ** 0.7 * 9.2 - 0.4, 116.2 - this.r() * 0.5, w, 1.8 + this.r() * 1.6, LOOK.rock!); }
     for (let i = 0; i < 9; i++) { const x = (this.r() - 0.5) * 7; limb(this.at(bark, 0, 116), [x, 0.6 + this.r(), 115.8], unit([(this.r() - 0.5) * 0.6, -1, -0.15]), 2.5 + this.r() * 3, 0.13, this.r, 1, 0x2b231d); }
   }
   /** Morning falling through the few gaps it finds. */
