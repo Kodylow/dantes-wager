@@ -18,7 +18,7 @@ import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
 import type { DoomKind, DoomPhase } from './sim/arsenal/index.ts';
-import './render/lamps.ts';
+import { LAMPS } from './render/lamps.ts';
 import { dozing, shorten } from './render/walk.ts';
 import { BY_FIRE } from './render/arena/place.ts';
 import { SUB } from './render/body/sub.ts';
@@ -127,7 +127,7 @@ export class Game {
     }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
-    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const f of undo.reverse()) f(); }
+    try { LAMPS.all = true; this.steady.during(() => this.post.render(s, 0)); } finally { LAMPS.all = false; for (const f of undo.reverse()) f(); }
   }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }

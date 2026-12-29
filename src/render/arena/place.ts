@@ -51,7 +51,7 @@ export class Place {
   constructor(scene: Scene, sun: DirectionalLight, spare: Light[] = []) {
     this.scene = scene; scene.add(this.root); this.env = new CubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true }); this.cube = new CubeCamera(0.3, 200, this.env); this.cube.position.set(0, 2.6, 1);
     FIRES.forEach(([x, y, z, s, e], i) => {
-      const l = new PointLight(WARM, 72 * e, 26, 2); l.position.set(x, y + 1.75 * s, z); if (i < 2) { l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(512, 512); l.shadow.camera.layers.set(BY_FIRE); l.shadow.camera.near = 0.35; l.shadow.camera.far = 26; l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.radius = 3; } this.lamps.push(l); this.root.add(l);
+      const l = new PointLight(WARM, 72 * e, 26, 2); l.position.set(x, y + 1.75 * s, z); if (i < 2) { l.castShadow = true; l.userData.calm = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(512, 512); l.shadow.camera.layers.set(BY_FIRE); l.shadow.camera.near = 0.35; l.shadow.camera.far = 26; l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.radius = 3; } this.lamps.push(l); this.root.add(l);
     });
     this.flames(); this.ready = this.load(sun, spare).catch(e => { console.error('The court could not be loaded; its boxes stand in', e); }).then(() => { this.loading = false; });
     // The stone keeps its own list of lights, so these fall on figures alone: they part a dark foe from a dark wall, whichever way the eye looks.
@@ -64,7 +64,7 @@ export class Place {
     F.scene.traverse(o => {
       const m = o as Mesh; if (!m.isMesh) return; const name = m.userData.skin ??= (m.material as Material).name, far = m.name.startsWith('far') || m.parent?.name === 'far', L = LOOKS[name] ?? LOOKS.stone;
       this.bin.push(m.geometry); m.castShadow = false; m.receiveShadow = !far;
-      if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.receiveShadow = false; m.material = ghost; m.layers.set(UNSEEN); m.layers.enable(BY_FIRE); const l = F.shade[m.name.endsWith('_2') ? 1 : 0]; if (l) m.geometry.setIndex(new BufferAttribute(l, 1)); return; }
+      if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.userData.still = true; m.receiveShadow = false; m.material = ghost; m.layers.set(UNSEEN); m.layers.enable(BY_FIRE); const l = F.shade[m.name.endsWith('_2') ? 1 : 0]; if (l) m.geometry.setIndex(new BufferAttribute(l, 1)); return; }
       const lit = L.atlas && !far && m.geometry.getAttribute('uv1') ? L.atlas : undefined, id = `${far ? 'far:' : ''}${name}:${lit ?? 'v'}`;
       let mat = mats.get(id); if (!mat) { mats.set(id, mat = new MeshStandardNodeMaterial()); mat.name = `arena:${id}`; this.bin.push(mat); this.dress(mat, L, lit, far ? beyond : near, F.tex); } m.material = mat;
       // Every piece has its middle at the court's, so three.js cannot tell near from far and would shade much that is then covered. Figures first, then what stands in front of what.
