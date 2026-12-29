@@ -4,7 +4,7 @@ import { at, Kit, level, zone } from './kit.ts';
 
 /** Canto III. Forward is -Z. Three places: the cliff-high Gate, the ring road of the neutrals, Charon's barge.
  *  Every solid is hidden and drawn, merged, by `render/props/gate.ts`; the look is the first part of its id. */
-type Look = 'rock' | 'masonry' | 'iron' | 'road' | 'bone' | 'hull' | 'gate';
+type Look = 'ward' | 'rock' | 'masonry' | 'iron' | 'road' | 'bone' | 'hull' | 'gate';
 const UNDERFOOT: Partial<Record<Look, string>> = { road: 'earth', hull: 'bark', bone: 'masonry', gate: 'masonry' };
 const k = new Kit(); let n = 0;
 /** Solid by its extents, which is how neighbouring pieces are easiest to keep in reach of each other. */
@@ -21,7 +21,7 @@ export const PLAN = {
     { z0: -192, z1: -172, dir: -1, gaps: [[35, 44], [-32.5, -24], [-59.5, -50], [-84, -74], [-101, -92]], pits: [[-154, -124], [90, 122]] },
   ],
   /** A narrow side road for those who cannot keep up. Its current runs -X; the player goes +X, from the lee of one stone to the next. */
-  stragglers: { x0: -124, x1: -8, z0: -227, z1: -214, y: -41, lee: 2.4, stones: [[-99, -219], [-84, -222.5], [-69, -218.5], [-53, -222], [-37, -219]] },
+  stragglers: { x0: -124, x1: -8, z0: -227, z1: -214, y: -41, lee: 2.4, stones: [[-99, -219], [-84, -222.5], [-69, -218.5], [-53, -222], [-37, -219], [-23, -222.5]] },
   bend: 150, bank: { x0: -170, x1: 40, z0: -302, z1: -256, y: -44 },
   boat: { x: -60, z0: -372, z1: -328, half: 13, deck: -50, castle: -39 },
   refusal: at(-50.5, -10, -137),
@@ -96,7 +96,6 @@ export const SECRET: RoutePoint[] = [
 const S = PLAN.stragglers;
 box('road', S.x0, S.x1, S.z0, S.z1, S.y, 21); k.go('run', -112, S.y, -216.5);
 for (const [i, [x, z]] of S.stones.entries()) { box('rock', x, x + 1.8, z - S.lee, z + S.lee, S.y + 3.6, 4.4); const side = i % 2 ? 1 : -1; k.go('run', x - 1.6, S.y, z); k.go('run', x + 0.9, S.y, z + side * (S.lee + 1.5), 1.4); }
-k.go('run', -17, S.y, -223.5);
 
 // --- 5. The dismal shore: nothing hunts you here -----------------------------------------------------------------------
 box('rock', -26, -6, -250, -231, -42.5, 20); k.go('run', -16, -42.5, -246);
@@ -110,6 +109,11 @@ k.go('run', -60, -20, -297); k.go('leap', -60, -50, -334, 3);
 // NEEDS: moving solids. The barge stands still in the sim; the dressing moves river, rocks and shore past it.
 const H = PLAN.boat;
 box('hull', H.x - H.half, H.x + H.half, H.z0, H.z1, H.deck, 6);
+// The bulwark: chains lashed from rib to rib, drawn by the barge. Too high to vault, so a step back in the fight is not a death.
+for (const s of [-1, 1]) box('ward', H.x + s * (H.half + 0.3) - 0.3, H.x + s * (H.half + 0.3) + 0.3, H.z0, H.z1 + 0.6, H.deck + 4.4, 5);
+box('ward', H.x - H.half, H.x + H.half, H.z1, H.z1 + 0.6, H.deck + 4.4, 5);
+for (const s of [-1, 1]) { box('ward', H.x + s * (H.half - 0.3) - 0.3, H.x + s * (H.half - 0.3) + 0.3, -384, -372, H.castle + 4.4, 4.4); box('ward', H.x + s * 8.75 - 4.25, H.x + s * 8.75 + 4.25, -372.5, -372, H.castle + 4.4, 4.4); }
+box('ward', H.x - H.half, H.x + H.half, -384.6, -384, H.castle + 4.4, 4.4);
 box('hull', H.x - 6, H.x + 4, -344, -343.4, -49, 1); box('hull', H.x - 12, H.x - 4, -365, -364.4, -49, 1);
 k.go('fight', -60, -50, -340); k.go('fight', -62, -50, -350); k.go('run', -66, -50, -347);
 box('hull', -69.5, -66.5, -353, -350, -42, 8.5, true); k.go('climb', -68, -42, -351.5);
@@ -118,7 +122,7 @@ box('hull', -57, -54, -353.6, -350, -41, 0.8); k.go('run', -55.4, -41, -351.8);
 box('hull', -51.4, -48.4, -353.4, -350.4, -34, 16.5, true); k.go('climb', -50, -34, -351.9);
 box('hull', -56, -52, -361, -357.6, -35, 0.8); k.go('run', -54, -35, -359.6);
 box('hull', -60.5, -56.5, -368, -364.6, -36.6, 0.8); k.go('run', -58.5, -36.6, -366.4);
-box('hull', H.x - H.half, H.x + H.half, -384, -372, H.castle, 17); k.go('run', -58, H.castle, -375); k.go('interact', -60, H.castle, -378);
+box('hull', H.x - H.half, H.x + H.half, -384, -372, H.castle, 17); k.go('run', -58, H.castle, -374.6); k.go('fight', -60, H.castle, -378); k.go('interact', -60, H.castle, -378);
 
 k.prop('gate.world', 0, 0, 0);
 const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.62, 0.62, 0.48), sun: 3.6, ambient: 0x3d4952, accent: 0x1d1512, weather: 'ash' };
@@ -156,7 +160,7 @@ export default level(k, {
     { id: 'c1', kind: 'umbra', p: at(-66, -50, -350), yaw: 3.1, group: 'crew1', dormant: true }, { id: 'c2', kind: 'umbra', p: at(-54, -50, -350), yaw: 3.1, group: 'crew1', dormant: true },
     { id: 'c3', kind: 'umbra', p: at(-70, -50, -362), yaw: 3.1, group: 'crew2', dormant: true }, { id: 'c4', kind: 'umbra', p: at(-50, -50, -362), yaw: 3.1, group: 'crew2', dormant: true },
     { id: 'c6', kind: 'umbra', p: at(-60, -50, -368), yaw: 3.1, group: 'crew2', dormant: true },
-    { id: 'c7', kind: 'brute', p: at(-67, -50, -360), yaw: 3.1, group: 'crew3', dormant: true }, { id: 'c8', kind: 'umbra', p: at(-62, -50, -342), yaw: 1.5, group: 'crew3', dormant: true },
+    { id: 'c7', kind: 'brute', p: at(-62.6, H.castle, -379.4), yaw: 0, group: 'crew3' }, { id: 'c8', kind: 'umbra', p: at(-57.2, H.castle, -379.2), yaw: 0, group: 'crew3' },
   ],
   triggers: [
     { id: 'start', actions: [{ do: 'objective', text: 'Follow the broken road to the Gate' }, { do: 'hint', text: 'Hold sprint. Run at an edge and you will leap it' }] },
@@ -188,8 +192,9 @@ export default level(k, {
     { id: 'margin', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
     { id: 'aboard', zone: zone(H.x, H.deck + 1, -335, 26, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew1' }, { do: 'objective', text: 'Hold the deck' }] },
     { id: 'crew2', cleared: 'crew1', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew2' }, { do: 'strikes', id: 'oar', on: true }, { do: 'hint', text: 'He beats with his oar whoever lags behind. Keep moving' }] },
-    { id: 'crew3', cleared: 'crew2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'crew3' }] },
-    { id: 'up', cleared: 'crew3', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the mast to the ferryman' }, { do: 'hint', text: 'He cannot be beaten. He can be answered' }] },
+    { id: 'crew3', cleared: 'crew2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the mast to the ferryman' }] },
+    { id: 'yards', after: 'crew3', zone: zone(-58.5, -35.6, -366.3, 4.4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Clear his deck. He will not hear you while they stand' }] },
+    { id: 'up', cleared: 'crew3', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Answer the ferryman' }, { do: 'hint', text: 'He cannot be beaten. He can be answered' }] },
     { id: 'answer', zone: zone(H.x, H.castle + 1, -378, 14, 4, 10), cleared: 'crew3', interact: 'Answer him', actions: [{ do: 'strikes', id: 'oar', on: false }, { do: 'cutscene', id: 'gate.swoon' }, { do: 'next', level: 'limbo' }] },
   ],
 });

@@ -39,6 +39,10 @@ export function barge(rand: () => number): Group {
     hull.push(tube(Array.from({ length: 23 }, (_, i) => { const u = i / 22, e = Math.abs(u * 2 - 1) ** 3; return [H.x + s * (H.half * (1 - e * 0.35) + 0.4), H.deck + 0.6 + e * 2.6, z0 - u * len, 0.24] as [number, number, number, number]; }), 6));
     for (let i = 0; i < 12; i++) { const z = H.z1 - 1.5 - i * 4.2, h = 3.4 + rand() * 2.6 + (i > 9 ? 3 : 0), x = H.x + s * (H.half + 0.5); hull.push(tube([[x - s * 0.4, H.deck - 5, z, 0.3], [x + s * 0.7, H.deck - 1, z, 0.36], [x + s * 0.9, H.deck + 1.4, z, 0.3], [x + s * 0.4, H.deck + h * 0.75, z + 0.2, 0.22], [x - s * 0.9, H.deck + h, z + 0.5 * rand(), 0.07]], 7)); }
   }
+  // The bulwark the sim's 'ward' solids stand for.
+  const lash = (ax: number, az: number, bx: number, bz: number) => { for (const y of [1.35, 2.2, 3.05]) iron.push(...chain(new Vector3(ax, H.deck + y, az), new Vector3(bx, H.deck + y - 0.12, bz), 0.13)); };
+  for (const s of [-1, 1]) { for (let i = 0; i < 10; i++) lash(H.x + s * (H.half + 0.8), H.z1 - 1.5 - i * 4.2, H.x + s * (H.half + 0.8), H.z1 - 5.7 - i * 4.2); lash(H.x + s * (H.half + 0.8), H.z1 - 1.5, H.x + s * 7, H.z1 + 0.5); lash(H.x + s * 7, H.z1 + 0.5, H.x, H.z1 + 0.5); hull.push(tube([[H.x + s * 7, H.deck - 1, H.z1 + 0.5, 0.26], [H.x + s * 7, H.deck + 3.6, H.z1 + 0.5, 0.14]], 6)); }
+  hull.push(tube([[H.x, H.deck - 1, H.z1 + 0.5, 0.26], [H.x, H.deck + 3.8, H.z1 + 0.5, 0.14]], 6));
   // Stem post, curling back over the ferryman; chains from it to the ribs.
   hull.push(tube([[H.x, -57, -388, 1.5], [H.x, -48, -393, 1.3], [H.x, -36, -396, 1.0], [H.x, -26, -394, 0.75], [H.x, -20, -389, 0.5], [H.x, -19, -385, 0.3], [H.x, -21, -383, 0.12]], 9));
   hull.push(tube([[H.x, -57, -326, 1.2], [H.x, -50, -323.5, 1.0], [H.x, -48.6, -322.6, 0.7], [H.x, -47.6, -323.6, 0.3]], 9));

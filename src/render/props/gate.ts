@@ -16,6 +16,7 @@ const H = PLAN.boat, smooth = (x: number, a: number, b: number) => { const t = M
 function masonry(rand: () => number): { shore: Group; boat: Group } {
   const shore = new Group(), boat = new Group(), bins = new Map<string, BufferGeometry[]>();
   for (const s of gate.solids) {
+    if (s.id.startsWith('ward')) continue;
     const look = s.id.split('.')[0], hull = look === 'hull', big = look === 'rock' && s.h.x > 30, k = hull ? 'boat' : s.c.z > 40 ? 'a' : s.c.z > -20 ? 'b' : s.c.z < -195 ? 'e' : s.c.x > 38 ? 'c' : 'd';
     const add = (n: string, g: BufferGeometry) => { const q = `${k}|${n}`; if (!bins.has(q)) bins.set(q, []); bins.get(q)!.push(g); };
     add(look, stone(s, look, { drop: k === 'a' && s.h.y * 2 > 7 ? 48 : k === 'b' && look === 'masonry' && s.h.x > 20 && s.h.z > 5 ? 48 : 0, inward: big && s.c.z > -20 ? 9 : 0 }));
@@ -49,7 +50,7 @@ const world = (rand: () => number): Object3D => {
   const crew = waiting(seats, rand), old = ferryman(), rocks = drift(rand), sea = water(); ferry.add(boat, barge(rand), ...crew.o, old.g); root.add(sea, rocks.o);
   // He who made the great refusal: seated, back turned, unnamed.
   { const c = hooded({ bow: 1.5, seed: 21, arms: false }); c.scale(1.45, 1.3, 1.6); const s = new Mesh(c, matter('bone')); s.castShadow = true; s.position.set(-53, -10.02, -138); s.rotation.y = 1.1; plain.add(s); }
-  const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const back = new PointLight(0xff5a30, 2400, 150, 1.5); back.position.set(0, 46, -40); above.add(back); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
+  const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const back = new PointLight(0xff5a30, 1500, 90, 1.5); back.position.set(0, 50, -44); above.add(back); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
 
   // Wasps settling where the player will be if they do not move: one swarm for each strike the sim has called.
   const sting = new MeshStandardNodeMaterial({ color: 0x1a1206, emissive: 0x8a4a10, emissiveIntensity: 0.9 }), swarm = Array.from({ length: 3 }, () => { const m = new Mesh(merge(Array.from({ length: 260 }, () => { const t = new TetrahedronGeometry(0.009 + rand() * 0.009), a = rand() * 6.28, r = 2.3 * Math.sqrt(rand()); t.scale(0.7, 0.7, 2.2); t.rotateY(a); t.translate(Math.cos(a) * r, rand() * 0.9, Math.sin(a) * r); return finish(t); })), sting); m.visible = false; m.frustumCulled = false; root.add(m); return m; });
