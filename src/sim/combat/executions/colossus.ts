@@ -2,7 +2,6 @@ import { make } from './types.ts';
 /** He goes under the giant's axe and through its knee, up its back, and in at the neck; it cannot reach him. He goes over its head and takes the blade with him, and the head comes too. */
 export const colossus = make({
   dur: 5.1, kill: 3.42, gap: 1.2, end: [-0.05, -0.11, 180], on: ['brute'], room: 3,
-  verdict: { says: ['colossus.1'], blow: 3 },
   beats: [
     { at: 0, kind: 'start', ticks: 0 }, { at: 0.42, kind: 'slice', ticks: 6, slow: [0.45, 0.12], on: 'foe.RightShin', way: [-0.8, 0.5, 0.3] }, { at: 0.85, kind: 'knee', ticks: 4, on: 'foe.RightShin' }, { at: 1.18, kind: 'climb', ticks: 0, on: 'hero.RightFoot' },
     { at: 1.6, kind: 'pierce', ticks: 9, slow: [0.45, 0.14], on: 'foe.Neck1' }, { at: 2.2, kind: 'wrench', ticks: 0, on: 'foe.Neck1', slow: [0.5, 0.4] }, { at: 2.65, kind: 'wrench', ticks: 0, on: 'foe.Neck1' },

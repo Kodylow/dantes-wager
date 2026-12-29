@@ -42,7 +42,7 @@ export class Legion {
   /** Two in five carry a sword from some old field, and one in ten nothing but its claws. */
   private armed(o: One, dead: boolean): Host | null { const k = o.seed * 5.77 % 1; return k < 0.1 ? null : k < 0.5 ? dead ? this.deadSwords : this.swords : dead ? this.deadArms : this.arms; }
   /** How far a body has to be seen through because it stands between the eye and Dante. */
-  private through(p: V3, eye: V3): number { const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; return u < 0 || u > l - 0.5 ? 0 : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
+  private through(p: V3, eye: V3): number { const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; const show = this.sim.horde.awed; /* Nobody stands before a long finisher. */ return u < 0 || u > l - (show ? -0.6 : 0.5) ? 0 : show ? clamp((1.7 - off) / 0.4, 0, 1) : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
   /** Settled once the dead can tumble. */ readonly coming: Promise<void>;
   /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
   /** What stood about and burst in the last frame, for dust and noise. */ get bursts(): readonly Burst[] { return this.scenery?.bursts ?? []; }
