@@ -6,7 +6,7 @@ type Rand = () => number;
 /** Lowest height worth drawing at this z: what lies under the mire is never seen. */
 export const floorAt = (z: number) => z > G.field.near ? -2 : z > G.nave.z + 31 ? -0.1 : z > G.shades.near ? G.nave.y - 0.1 : z > G.shades.far ? G.shades.y - 0.1 : -Infinity;
 interface Frame { o: P3; u: P3; v: P3; n: P3; w: number }
-const sides = (s: Solid): Frame[] => {
+export const sides = (s: Solid): Frame[] => {
   const c = Math.cos(s.yaw), k = Math.sin(s.yaw), X: P3 = [c, 0, -k], Z: P3 = [k, 0, c], neg = (a: P3): P3 => [-a[0], -a[1], -a[2]], m: P3 = [s.c.x, 0, s.c.z], up: P3 = [0, 1, 0];
   return [{ o: add(m, Z, s.h.z), u: X, v: up, n: Z, w: s.h.x }, { o: add(m, Z, -s.h.z), u: neg(X), v: up, n: neg(Z), w: s.h.x }, { o: add(m, X, s.h.x), u: neg(Z), v: up, n: X, w: s.h.z }, { o: add(m, X, -s.h.x), u: Z, v: up, n: neg(X), w: s.h.z }];
 };
@@ -54,18 +54,9 @@ export function crag(out: Soup, s: Solid) {
 }
 
 /** A banquet table: one long slab on a stepped plinth, its cloth rotted to a fringe. */
-export function table(stone: Soup, linen: Soup, s: Solid, r: Rand) {
+export function table(stone: Soup, s: Solid, r: Rand) {
   const top = topOf(s), slab = { ...s, c: { ...s.c, y: top - 0.17 }, h: { ...s.h, y: 0.17 } }; build(stone, slab, r, { course: 0.4, long: 2.3, ruin: 0 });
   const low: Solid = { ...s, c: { ...s.c, y: s.c.y - 0.17 }, h: { x: s.h.x - 0.45, y: s.h.y - 0.17, z: s.h.z - 0.6 } }; build(stone, low, r, { course: 0.45, long: 1.1, top: false });
-  // The cloth: one long fall of it at a time, gathered at its ends, its hem rotted away in tongues, in places down to the mud.
-  for (const f of sides(s)) { if (f.w < 1) continue; const seed = s.c.x * 3 + s.c.z + f.n[0] * 7, H = 6, dx = 0.1, inch = (q: number) => Math.max(0, Math.min(1, q));
-    for (let a = -f.w + r() * 0.5; a < f.w - 1;) { const b = Math.min(f.w - 0.04, a + 1.8 + r() * 3.4), n = Math.ceil((b - a) / dx), deep = 0.55 + r() * 0.75;
-      const wave = (u: number, t: number) => Math.sin(u * 8 + noise(u * 0.8, seed, 0) * 9 + t * 0.5) * 0.75 + Math.sin(u * 17 + noise(u * 1.6, seed, 4) * 7) * 0.25;
-      const at = (i: number, j: number): P3 => { const u = a + (b - a) * inch(i / n), t = j / H, e = Math.min(1, Math.min(u - a, b - u) / 0.55 + 0.12), torn = 0.3 + 1.05 * noise(u * 2.4, seed, 2) ** 1.4 + 0.35 * noise(u * 6, seed, 5) + 0.16 * noise(u * 23, seed, 8), len = Math.min(top - floorAt(s.c.z), deep * Math.sqrt(e) * torn), turn = Math.min(1, t * 5), out = 0.045 + 0.05 * Math.sin(turn * 1.57) + (0.05 * t + 0.095 * wave(u, t) * Math.min(1, t * 1.6 + 0.12)); return add(add(add(f.o, f.u, u + 0.03 * wave(u + 0.2, t) * t), [0, 1, 0], top + 0.035 - 0.03 * turn - len * t), f.n, Math.max(0.09, out + 0.03)); };
-      const soft = (i: number, j: number): P3 => { const p = at(Math.max(0, i - 1), j), q = at(Math.min(n, i + 1), j), c = at(i, Math.max(0, j - 1)), d = at(i, Math.min(H, j + 1)), v = q.map((x, k) => x - p[k]), w = c.map((x, k) => x - d[k]), m: P3 = [v[1] * w[2] - v[2] * w[1], v[2] * w[0] - v[0] * w[2], v[0] * w[1] - v[1] * w[0]], l = Math.hypot(...m) || 1; return [m[0] / l, m[1] / l, m[2] / l]; };
-      const shade = (i: number, j: number) => 0.92 + 0.42 * wave(a + (b - a) * i / n, j / H) * Math.min(1, 0.3 + j / H);
-      for (let i = 0; i < n; i++) for (let j = 0; j < H; j++) linen.smooth([at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)], [soft(i, j + 1), soft(i + 1, j + 1), soft(i + 1, j), soft(i, j)], shade(i + 0.5, j + 0.5));
-      a = b + (r() < 0.4 ? 0.2 : 0.8 + r() * 1.8); } }
 }
 /** What keeps a long wall from being one flat sheet: shallow piers on a plinth, two string courses, and hangings rotted between them. `n` is the way it faces. */
 export function dress(stone: Soup, linen: Soup, s: Solid, n: P3, bot: number, r: Rand, o: { bay: number; hang: number }) {

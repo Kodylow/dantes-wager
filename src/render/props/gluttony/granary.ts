@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, SphereGeometry, type Material, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type Object3D } from 'three/webgpu';
+import { wick } from './clutter.ts';
 import level from '../../../levels/gluttony.ts';
 import { G } from '../../../levels/gluttony/plan.ts';
 import type { Tick } from '../types.ts';
@@ -40,7 +41,7 @@ export function granary(r: R): { o: Object3D; tick: Tick } {
   { const iron = new Soup(), lime = new Soup(); S.gates.forEach((p, i) => { const n: P3 = i === 0 ? [0, 0, 1] : i === 1 ? [-1, 0, 0] : [1, 0, 0], u: P3 = [n[2], 0, -n[0]], c: P3 = i === 0 ? [p.x, p.y + 1.35, -276.3] : i === 1 ? [19.2, p.y + 1.35, p.z] : [-3.15, p.y + 1.35, p.z];
       const at = (a: number, q: number, k: number): P3 => [c[0] + u[0] * Math.cos(a) * q + n[0] * k, c[1] + Math.sin(a) * q, c[2] + u[2] * Math.cos(a) * q + n[2] * k];
       iron.tube(Array.from({ length: 25 }, (_, j) => at(j / 24 * 6.283, 0.62, 0.3)), () => 0.055, 6, 1, false); for (let j = 0; j < 6; j++) iron.tube([at(0, 0, 0.3), at(j / 6 * 6.283, 0.62, 0.3)], () => 0.035, 5); iron.tube([at(0, 0, -0.1), at(0, 0, 0.4)], () => 0.09, 7);
-      lime.box([c[0] - n[0] * 0.02, c[1] + 0.1, c[2] - n[2] * 0.02], n[0] ? 0.05 : 1.2, 1.25, n[2] ? 0.05 : 1.2, 0, 1.1); const f = new Mesh(new SphereGeometry(0.11, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(...at(0.6, 1.3, 0.2)); g.add(f); }); g.add(mesh(iron, M.iron()), mesh(lime, M.pale(), false)); }
+      lime.box([c[0] - n[0] * 0.02, c[1] + 0.1, c[2] - n[2] * 0.02], n[0] ? 0.05 : 1.2, 1.25, n[2] ? 0.05 : 1.2, 0, 1.1); { const q = at(0.6, 1.3, 0.2); g.add(wick(q[0], q[1] - 0.14, q[2])); } }); g.add(mesh(iron, M.iron()), mesh(lime, M.pale(), false)); }
   // The bars across the crown, on the side the leap is.
   const bars = new Group(); { const s = new Soup(), b = box('crown-bars'); for (let i = 0; i < 17; i++) { const x = -b.h.x + 0.25 + i * 0.556; s.tube([[x, -b.h.y - 0.05, 0], [x, -b.h.y + 0.4, 0], [x + (r() - 0.5) * 0.05, 0, 0], [x, b.h.y, 0]], t => t < 0.05 ? 0.01 : 0.055, 6); } for (let j = 0; j < 5; j++) s.box([0, -b.h.y + 0.6 + j * 0.85, 0.05], b.h.x, 0.05, 0.035); bars.add(mesh(s, M.iron())); bars.position.set(b.c.x, b.c.y, b.c.z); g.add(bars); }
   // The roof: trusses that held, boards that did not. Two holes: one over the silo, a smaller over the stone.

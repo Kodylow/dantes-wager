@@ -115,7 +115,7 @@ export const pour = () => once('pour', () => {
 export const shaft = () => once('shaft', () => { const m = new MeshBasicNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }); const t = attribute('tint', 'float'), face = normalWorld.dot(normalize(cameraPosition.sub(positionWorld))).abs(); m.colorNode = color(0xd8c79a); m.fog = false;
   m.opacityNode = t.mul(0.16).mul(smoothstep(0.02, 0.8, face)).mul(mx_noise_float(vec3(positionWorld.x.mul(0.5).add(time.mul(0.05)), positionWorld.y.mul(0.12), positionWorld.z.mul(0.5))).mul(0.5).add(0.75)); return m; });
 /** Cold light through a break in the storm, standing on the high table. */
-export const break_ = () => once('break', () => { const m = shaft().clone() as MeshBasicNodeMaterial; m.colorNode = color(0x9dbcc6); m.opacityNode = (shaft() as MeshBasicNodeMaterial).opacityNode!; return m; });
+export const break_ = () => once('break', () => { const m = shaft().clone() as MeshBasicNodeMaterial; m.colorNode = color(0x9dbcc6); const f: N = normalWorld.dot(normalize(cameraPosition.sub(positionWorld))).abs(), y: N = positionWorld.y; m.opacityNode = attribute('tint', 'float').mul(0.13).mul(smoothstep(0.12, 1, f).pow(1.6)).mul(smoothstep(25, 12, y)).mul(smoothstep(0.4, 3.2, y).mul(0.6).add(0.4)).mul(mx_noise_float(vec3(positionWorld.x.mul(0.9).add(time.mul(0.05)), y.mul(0.1), positionWorld.z.mul(0.9))).mul(0.7).add(0.7)); return m; });
 /** Meal hanging in the air of the granary: slow, and turning in the light. */
 export const motes = (lo: [number, number, number], size: [number, number, number]) => once('motes', () => {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), seed = attribute('seed', 'vec3'), side = attribute('side', 'vec2'), t = time.mul(0.012);
@@ -132,6 +132,17 @@ export const feast = () => once('feast', () => {
   const lie = hailed(T.smoothstep(0.55, 0.95, up).mul(ao).mul(0.62)), bn: N = T.vec3(b.xy.mul(2).sub(1).mul(T.vec2(1.3, 1.3)), 1).normalize();
   const flesh: N = T.mix(c, T.vec3(T.luminance(c)).mul(T.vec3(0.36, 0.25, 0.13)), rot.mul(0.88)), base: N = T.mix(flesh, T.vec3(0.3, 0.34, 0.27).mul(f.mul(0.4).add(0.8)), mould.mul(0.8)).mul(T.mix(0.75, 0.5, brass));
   m.colorNode = T.mix(base, lie.colour, lie.cover).mul(ao.mul(0.8).add(0.2)); m.normalNode = T.normalMap(bn.mul(0.5).add(0.5)); m.roughnessNode = T.mix(T.mix(b.z.mul(0.7), 0.42, rot), 0.95, mould).clamp(0.2, 1); m.metalnessNode = brass.mul(0.8).mul(lie.cover.oneMinus()); return m;
+});
+/** The linen that still hangs from the tables: sodden, drawn dark at the hem by the mud, spotted with what was spilt. Weave and folds are real; `ao` is baked in the vertices. */
+export const linen = () => once('linen', () => {
+  const m = new MeshStandardNodeMaterial({ side: DoubleSide }), W: N = positionWorld, u: N = T.uv(), b: N = T.texture(shot('gluttony/linen-n', false), u), ao: N = T.attribute('color', 'vec4').r, weave: N = T.texture(shot('gluttony/linen-c', true), u).rgb.dot(T.vec3(0.3, 0.5, 0.2)).div(0.16).clamp(0.45, 1.7);
+  const a: N = mx_noise_float(W.mul(1.1)), f: N = mx_noise_float(W.mul(5.3)), spilt: N = T.smoothstep(0.12, 0.42, a.add(f.mul(0.4))), hem: N = T.smoothstep(1.25, 0.15, W.y.add(f.mul(0.35))).mul(T.step(-0.5, W.y)), wet: N = T.smoothstep(-0.5, 0.35, a.mul(0.7).add(f.mul(0.5)).add(hem));
+  m.colorNode = T.mix(T.mix(T.vec3(0.155, 0.134, 0.096), T.vec3(0.042, 0.011, 0.01), spilt.mul(0.8)), T.vec3(0.03, 0.026, 0.017), hem.mul(0.85)).mul(weave).mul(wet.mul(0.4).oneMinus()).mul(ao.mul(ao).mul(0.85).add(0.15));
+  m.normalNode = T.normalMap(T.vec3(b.xy.mul(2).sub(1).mul(1.2), 1).normalize().mul(0.5).add(0.5)); m.roughnessNode = T.mix(0.88, 0.42, wet); m.metalnessNode = float(0);
+  // The hem has rotted off in tongues, its ends have frayed to threads, and there are holes. Torn here and not in the mesh, so that no two hang alike.
+  const o: N = T.float(T.instanceIndex).mul(3.71).add(7), p: N = u.mul(0.5), n = (k: number, z: number): N => mx_noise_float(T.vec3(p.x.mul(k).add(o), z, o)), down: N = p.y.sub(0.55), ends: N = T.attribute('color', 'vec4').g.add(n(9, 5).mul(0.05)), thread: N = n(110, 9).mul(0.035);
+  const keep: N = n(1.3, 1).mul(0.75).add(n(4.2, 2).mul(0.28)).add(n(17, 3).mul(0.09)).add(thread).add(0.72).mul(T.smoothstep(-0.05, 0.42, ends).mul(0.75).add(0.25)), hole: N = mx_noise_float(T.vec3(p.mul(4.6), o)).add(mx_noise_float(T.vec3(p.mul(23), o)).mul(0.16));
+  const whole: N = down.lessThan(keep).and(hole.lessThan(0.47)).and(ends.greaterThan(thread.add(0.035))); m.maskNode = whole; m.maskShadowNode = whole; return m;
 });
 export const cask = () => once('cask', () => { const m = new MeshStandardNodeMaterial(), u: N = T.uv(), b: N = T.texture(shot('gluttony/barrel-n', false), u), ao: N = T.attribute('color', 'vec4').r; m.colorNode = T.texture(shot('gluttony/barrel-c', true), u).rgb.mul(0.85).mul(ao.mul(0.8).add(0.2)); m.normalNode = T.normalMap(T.vec3(b.xy.mul(2).sub(1).mul(1.6), 1).normalize().mul(0.5).add(0.5)); m.roughnessNode = b.z.mul(0.62); return m; });
 /** What the ground under the hall knows of what stands on it: x, how near the closest foot is (1 touching, 0 at 2.5 m); y, how high the ground itself is, over 8 m. */

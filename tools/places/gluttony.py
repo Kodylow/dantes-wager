@@ -22,14 +22,14 @@ for i, n in enumerate(CELLS):
         x, y = i % 4 * C, i // 4 * C; sheet.paste(im.resize((C, C)), (x, y)); sheet.paste(im, (x + PAD, y + PAD))
 a.save(f'{OUT}/feast-c.webp', quality=84, method=5); b.save(f'{OUT}/feast-n.webp', quality=86, method=5)
 def pair(out, src, size, qc=84, qn=86): tex(src, '_diff').resize((size, size), Image.LANCZOS).save(f'{OUT}/{out}-c.webp', quality=qc, method=5); packed(src, size).save(f'{OUT}/{out}-n.webp', quality=qn, method=5)
-pair('barrel', 'wine_barrel_01', 1024); pair('wood', 'old_planks_02', 1024)
+pair('barrel', 'wine_barrel_01', 1024); pair('wood', 'old_planks_02', 1024); pair('linen', 'rough_linen', 1024)
 # Mud keeps its height in the alpha of its colour.
 # The stone the hall is made of: coursed blocks for its great walls, bare rock for single stones, strata for the living cliff.
 for k, src, px in (('blocks', 'medieval_blocks_05', 1536), ('face', 'rock_face_03', 1024), ('strata', 'cliff_side', 1024)): tex(src, '_diff').resize((px, px), Image.LANCZOS).save(f'{OUT}/{k}-c.webp', quality=84, method=5); packed(src, px).save(f'{OUT}/{k}-n.webp', quality=84, method=5)
 c = tex('brown_mud_03', '_diff').resize((1536, 1536), Image.LANCZOS); h = tex('brown_mud_03', '_disp').convert('L').resize((1536, 1536), Image.LANCZOS); q = np.asarray(h).astype('f'); lo, hi = np.percentile(q, (.5, 99.5)); h = Image.fromarray(np.clip((q - lo) / (hi - lo) * 255, 0, 255).astype('u1')); c.putalpha(h)
 c.save(f'{OUT}/mud-c.webp', quality=84, alpha_quality=90, method=5); packed('brown_mud_03', 1536).save(f'{OUT}/mud-n.webp', quality=86, method=5)
 
-MAT = {k: bpy.data.materials.new(k) for k in ('feast', 'barrel')}
+MAT = {k: bpy.data.materials.new(k) for k in ('feast', 'barrel', 'linen')}
 def load(i):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=glob.glob(f'{SRC}/{i}/*.gltf')[0]); r = {}
     for o in list(set(bpy.data.objects) - before):
@@ -87,13 +87,40 @@ P = {
 obs = [join(k, v) for k, v in P.items()]
 for o in obs[:]: q = bpy.data.objects.new(o.name + '-far', named(thin(o.data, 620), 'feast')); q.data.name = q.name; col.objects.link(q); obs.append(q)
 o = join('cask', [((named(m.copy(), 'barrel'), 1), 0, 0, 0, 0, 0) for m in LIB['wine_barrel_01'].values()]); o.data = thin(o.data, 2600); o.data.shade_smooth(); obs.append(o); v = np.array([x.co for x in o.data.vertices]); o.data.transform(Matrix.Translation((0, 0, -(v[:, 2].min() + v[:, 2].max()) / 2)))
+# Table linen. Each fall is a gathered sheet let down over the edge of a slab and left to find its own folds. The hem is torn away where it is drawn (`linen` in matter.ts),
+# differently for each: green in the vertices is how far a point is from the sheet's two ends, a metre being all of it.
+# The edge of the table runs along y, its top is z = 0, and outward is +x. One unit of the picture is half a metre.
+def box(name, lo, hi):
+    m = bpy.data.meshes.new(name); (a, b, c), (x, y, z) = lo, hi; m.from_pydata([(a, b, c), (x, b, c), (x, y, c), (a, y, c), (a, b, z), (x, b, z), (x, y, z), (a, y, z)], [], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]); o = bpy.data.objects.new(name, m); col.objects.link(o); o.modifiers.new('c', 'COLLISION'); o.collision.thickness_outer = .02; o.collision.cloth_friction = 18; return o
+GATHER = 1.7
+def fall(name, wide, drop, seed):
+    rr = np.random.default_rng(seed); step = .035; back = .55; nx, ny = round((back + drop) / step), round(wide * GATHER / step); slabs = [box('slab', (-3, -4, -.42), (.07, 4, 0)), box('foot', (-3, -4, -3), (-.36, 4, -.42))]
+    ph = rr.uniform(0, 6.3, 4); ys = np.linspace(-.5, .5, ny + 1); vs = []
+    for i in range(nx + 1):
+        for j in range(ny + 1): y = ys[j]; w = math.sin(y * wide * 13 + ph[0] + 1.6 * math.sin(y * wide * 2.3 + ph[1])) * .6 + math.sin(y * wide * 29 + ph[2]) * .3; vs.append((-back + i * step, y * wide, .13 + .1 * w))
+    m = bpy.data.meshes.new(name); m.from_pydata(vs, [], [(i * (ny + 1) + j, (i + 1) * (ny + 1) + j, (i + 1) * (ny + 1) + j + 1, i * (ny + 1) + j + 1) for i in range(nx) for j in range(ny)])
+    uv = m.uv_layers.new(name='UVMap'); L = wide * GATHER
+    for l in m.loops: v = l.vertex_index; uv.data[l.index].uv = ((v % (ny + 1)) / ny * L * 2, (v // (ny + 1)) * step * 2)
+    o = bpy.data.objects.new(name, m); col.objects.link(o); pin = o.vertex_groups.new(name='pin'); pin.add([j for j in range((ny + 1) * 3)], 1, 'REPLACE')
+    c = o.modifiers.new('cloth', 'CLOTH'); q = c.settings; q.quality = 9; q.mass = .5; q.tension_stiffness = q.compression_stiffness = 22; q.shear_stiffness = 8; q.bending_stiffness = .12; q.air_damping = 1.5; q.vertex_group_mass = 'pin'; k = c.collision_settings; k.distance_min = .012; k.use_self_collision = True; k.self_distance_min = .012; k.collision_quality = 4
+    c.point_cache.frame_end = 110
+    for t in range(1, 111): sc.frame_set(t)
+    dg = bpy.context.evaluated_depsgraph_get(); e = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg); bpy.data.objects.remove(o); [bpy.data.objects.remove(b) for b in slabs]; sc.frame_set(1)
+    return e
+for name, wide, drop, seed in (('cloth-a', 1.7, 1.15, 3), ('cloth-b', 2.6, 1.45, 11), ('cloth-c', 3.4, .95, 27)):
+    e = fall(name, wide, drop, seed); print(name, len(e.polygons) * 2, flush=True)
+    for k, n in (('', 3000), ('-far', 460)): q = bpy.data.objects.new(name + k, named(thin(e.copy(), n), 'linen')); q.data.name = q.name; col.objects.link(q); obs.append(q)
 # How much sky each point sees, kept in the vertices: this is what makes a heap a heap.
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.world = bpy.data.worlds.new('w')
 g = bpy.data.meshes.new('ground'); g.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); ground = bpy.data.objects.new('ground', g); col.objects.link(ground)
 for o in obs:
     for q in obs: q.hide_render = q is not o
-    ground.hide_render = o.name == 'cask'; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-    sc.world.light_settings.distance = 1.2
+    ground.hide_render = o.name == 'cask' or o.name.startswith('cloth'); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    sc.world.light_settings.distance = .35 if o.name.startswith('cloth') else 1.2
     [o.data.color_attributes.remove(x) for x in o.data.color_attributes[:]]; at = o.data.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = at; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); print(o.name, len(o.data.loop_triangles) or len(o.data.polygons), flush=True)
+for o in obs:
+    if not o.name.startswith('cloth'): continue
+    m = o.data; L = max(l.uv[0] for l in m.uv_layers[0].data) / 2; c = m.color_attributes['Color']
+    for l in m.loops: q = c.data[l.vertex_index].color; u = m.uv_layers[0].data[l.index].uv[0] / 2; c.data[l.vertex_index].color = (q[0], min(1, max(0, min(u, L - u))), q[2], 1)
 bpy.data.objects.remove(ground); [setattr(q, 'hide_render', False) for q in obs]; bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/raw.glb', use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_materials='EXPORT', export_yup=True, export_apply=False)

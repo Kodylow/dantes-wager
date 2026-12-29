@@ -1,7 +1,7 @@
 import { clock } from '../elements/ground.ts';
 import { field, liquidAt, surfaceAt } from '../elements/field.ts';
 import { scans } from './gluttony/scans.ts';
-import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, Object3D, PlaneGeometry, PointLight, SphereGeometry, type Material } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, Object3D, PlaneGeometry, PointLight, type Material } from 'three/webgpu';
 import level from '../../levels/gluttony.ts';
 import { G } from '../../levels/gluttony/plan.ts';
 import { rng } from '../../sim/math.ts';
@@ -9,7 +9,7 @@ import type { PropSet, Tick } from './types.ts';
 import type { FireMark } from '../elements/index.ts';
 import { hail } from './gluttony/hail.ts';
 import { hall } from './gluttony/hall.ts';
-import { carcass, heap, hook, jar, leavings, root, rubble } from './gluttony/clutter.ts';
+import { carcass, heap, hook, jar, leavings, root, rubble, wick } from './gluttony/clutter.ts';
 import { dead, type Lying } from './gluttony/dead.ts';
 import { build, crag, dress, floorAt, table, timber } from './gluttony/masonry.ts';
 import * as M from './gluttony/matter.ts';
@@ -45,7 +45,7 @@ function world(): Group {
     else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { face, course: barn(z) ? 1.15 : 0.75, long: barn(z) ? 2.5 : 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : barn(z) ? { face, course: 0.7, long: 1.5 } : { face, course: 0.5, long: 1.1 });
     else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { face, course: 0.8, long: 1.8 } : { face, course: 0.6, long: 1.2 });
     else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.52, long: 0.95, holds: true, ruin: 0.04 }); if (z > G.shades.near && s.c.y - s.h.y < 1) rubble(y.in(M.pale, z), s.c.x, Math.max(-0.05, s.c.y - s.h.y - 0.05), z, Math.min(8, Math.max(s.h.x, s.h.z) * 2 + 1.4), 9, r); }
-    else if (look === 'table') { table(y.in(M.marble, z), y.in(M.cloth, z), s, r); if (z < G.field.far) leavings(s, r, y.in(M.iron, z), y.in(M.bone, z)); }
+    else if (look === 'table') { table(y.in(M.marble, z), s, r); if (z < G.field.far) leavings(s, r, y.in(M.iron, z), y.in(M.bone, z)); }
     else if (look === 'timber') timber(y.in(M.wood, z), s, r);
     if (look === 'wall' && !big && top - floorAt(z) < 14 && z > G.shades.near) rubble(y.in(M.masonry, z), s.c.x, floorAt(z), z, Math.max(s.h.x, s.h.z) * 2 + 2, 5, r);
     if (z < G.torrent - 4 && look === 'table') { const p: P3[] = Array.from({ length: 9 }, (_, i) => [s.c.x + (noise(i, z, 0) - 0.5) * 1.4, s.c.y - s.h.y - i * 4.5, z + (noise(i, z, 9) - 0.5) * 1.4]); y.in(M.rock, z).tube(p, t => 1.2 + t * 2.6, 9); }
@@ -62,7 +62,7 @@ function world(): Group {
   // Tallow lamps in iron cages, each hung where a climb begins.
   for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [-4.3, 10.9, -254.7], [-0.4, 2.4, N.z - 26.9]] as const) {
     const i = y.in(M.iron, z); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; i.tube([[x + Math.cos(a) * 0.2, h - 0.3, z + Math.sin(a) * 0.2], [x + Math.cos(a) * 0.24, h, z + Math.sin(a) * 0.24], [x, h + 0.42, z]], () => 0.018, 4); } i.lathe([x, h - 0.34, z], [0, 1, 0], [[0, 0], [0.24, 0], [0.24, 0.05], [0, 0.05]], 10); i.tube([[x, h + 0.4, z], [x, h + 1.5, z]], () => 0.02, 4); i.box([x, h + 1.52, z], 0.5, 0.04, 0.04);
-    const f = new Mesh(new SphereGeometry(0.1, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(x, h - 0.08, z); g.add(f); const l = new PointLight(0xffa54f, 8, 13, 1.9); l.position.copy(f.position); g.add(l);
+    g.add(wick(x, h - 0.24, z)); const l = new PointLight(0xffa54f, 8, 13, 1.9); l.position.set(x, h - 0.08, z); g.add(l);
   }
   // The basilica above the height the player can reach: broken walls, lancets, the stubs of ribs.
   { const w = y.in(M.masonry, N.z), c = y.in(M.marble, N.z), wall = (x: number, z: number, onX: boolean, i: number, skip = false) => { if (skip) return; const lo = onX ? 6 : 9.5, h = lo - 3 + 9 * Math.pow(noise(i * 0.55, x > 0 ? 3 : 8, onX ? 2 : 6), 1.2); for (const [o, k, a, b] of [[-1.55, 0.95, lo, 6 + h], [1.55, 0.95, lo, Math.max(lo + 0.4, 6 + h * (0.6 + r() * 0.4))], [0, 0.6, lo, lo + 0.9]]) build(w, { id: 'w', c: { x: x + (onX ? o : 0), y: (a + b) / 2, z: z + (onX ? 0 : o) }, h: { x: onX ? k : 0.8, y: (b - a) / 2, z: onX ? 0.8 : k }, yaw: 0 }, r, { course: 0.7, long: 1.4, ruin: 0.08 }); };
