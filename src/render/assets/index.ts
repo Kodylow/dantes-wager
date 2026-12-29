@@ -14,7 +14,7 @@ export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-fa
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
 export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'] };
 /** Whose clips a creature moves with, where it is not its own name. */
-const MOVES: Partial<Record<CreatureId, string>> = { 'shade-far': 'shade', fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.map(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe' | 'cleaver';
