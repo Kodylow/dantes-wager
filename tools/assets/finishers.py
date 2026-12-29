@@ -20,12 +20,12 @@ S = {
  'finish/onward/foe': dict(sec=3.0, hit=[], go=(0, 1, 0), text='pair-onward-foe', say='A person kneeling on both knees throws up both arms in front of the face, is knocked over backward and lies on the back kicking, then goes limp.', free=(.3, 99), lean=99,
   path=[(0, 0, 0), (.6, 0, .02), (3.0, 0, -.1)], hips=[(0, .54), (.6, .54), (.95, .14), (3.0, .13)], keys=[(0, *U), (.3, (.30, 1.30, .35), (.2, .9, .2)), (3.0, *U)]),
  # lifted: in under his guard to the hilt and never stops running, the man folded over the blade; then up over his head with him, and down
- 'finish/lifted/hero': dict(sec=3.4, hit=[.42, 1.94], go=(0, 1, 0), text='pair-lifted-hero', say='A strong man charges forward pushing a heavy weight in front of him with both hands, heaves it up over his head, slams it down on the ground in front of him, then steps back and stands.', lean=45, two=(.25, 2.5),
-  path=[(0, 0, 0), (.2, 0, .22), (.42, 0, .78), (.7, 0, 1.62), (1.0, 0, 2.55), (1.26, 0, 3.15), (1.5, 0, 3.42), (1.72, 0, 3.55), (1.94, 0, 3.78), (2.3, 0, 3.80), (2.7, .1, 3.5), (3.4, .15, 3.35)],
-  hips=[(0, .93), (.2, .76), (.42, .74), (.7, .80), (1.0, .82), (1.26, .70), (1.5, .90), (1.70, .98), (1.94, .58), (2.25, .60), (2.6, .86), (3.4, .93)],
-  keys=[(0, *G), (.2, (.36, .86, -.10), (.0, .12, .99)), (.42, (.12, .98, .46), (0, .22, .97)), (.7, (.10, 1.02, .46), (0, .26, .96)), (1.0, (.10, 1.02, .45), (0, .30, .95)), (1.26, (.10, .92, .46), (0, .50, .86)), (1.48, (.08, 1.62, .36), (0, .90, .42)), (1.68, (.06, 1.92, .12), (0, .99, .05)), (1.82, (.06, 1.62, .52), (0, .25, .97)), (1.94, (.08, .78, .62), (0, -.96, .26)), (2.2, (.08, .76, .60), (0, -.96, .26)), (2.42, (.14, 1.30, .34), (0, -.80, .60)), (2.62, (.50, 1.05, .10), (.75, -.1, .6)), (2.85, (.62, .92, .08), (.6, -.65, .45)), (3.4, *G)]),
- 'finish/lifted/foe': dict(sec=3.4, hit=[], go=(0, 1, 0), text='pair-lifted-foe', say='A person kneeling is hit hard in the stomach, folds over it, is lifted up in the air with arms and legs hanging, and is thrown down on the ground, dead.', free=(.3, 99), lean=99,
-  path=[(0, 0, 0), (3.4, 0, 0)], hips=[(0, .54), (.4, .6), (1.3, .9), (1.94, .14), (3.4, .13)], keys=[(0, *U), (.3, (.42, 1.25, .25), (.2, .9, .2)), (3.4, *U)]),
+ 'finish/lifted/hero': dict(sec=3.6, hit=[.42, 1.94], go=(0, 1, 0), text='pair-lifted-hero', say='A strong man charges forward pushing a heavy weight in front of him with both hands, heaves it up over his head, slams it down on the ground in front of him, then steps past it to the right and walks on.', lean=45, two=(.25, 2.3),
+  path=[(0, 0, 0), (.2, 0, .22), (.42, 0, .78), (.7, 0, 1.62), (1.0, 0, 2.55), (1.26, 0, 3.15), (1.5, 0, 3.42), (1.72, 0, 3.55), (1.94, 0, 3.78), (2.22, .02, 3.78), (2.45, .32, 3.92), (2.7, .66, 4.35), (3.05, .78, 5.1), (3.6, .78, 6.05)],
+  hips=[(0, .93), (.2, .76), (.42, .74), (.7, .80), (1.0, .82), (1.26, .70), (1.5, .90), (1.70, .98), (1.94, .58), (2.18, .60), (2.45, .84), (2.7, .92), (3.6, .93)],
+  keys=[(0, *G), (.2, (.36, .86, -.10), (.0, .12, .99)), (.42, (.12, .98, .46), (0, .22, .97)), (.7, (.10, 1.02, .46), (0, .26, .96)), (1.0, (.10, 1.02, .45), (0, .30, .95)), (1.26, (.10, .92, .46), (0, .50, .86)), (1.48, (.08, 1.62, .36), (0, .90, .42)), (1.68, (.06, 1.92, .12), (0, .99, .05)), (1.82, (.06, 1.62, .52), (0, .25, .97)), (1.94, (.08, .78, .62), (0, -.96, .26)), (2.14, (.08, .76, .60), (0, -.96, .26)), (2.32, (.16, 1.30, .36), (0, -.80, .60)), (2.5, (.52, 1.10, .10), (.75, -.1, .6)), (2.75, (.62, .92, .08), (.6, -.65, .45)), (3.6, *G)]),
+ 'finish/lifted/foe': dict(sec=3.6, hit=[], go=(0, 1, 0), text='pair-lifted-foe', say='A person kneeling is hit hard in the stomach, folds over it, is lifted up in the air with arms and legs hanging, and is thrown down on the ground, dead.', free=(.3, 99), lean=99,
+  path=[(0, 0, 0), (3.6, 0, 0)], hips=[(0, .54), (.4, .6), (1.3, .9), (1.94, .14), (3.6, .13)], keys=[(0, *U), (.3, (.42, 1.25, .25), (.2, .9, .2)), (3.6, *U)]),
   # pazzi: the long quiet one, for a man of that name. Three steps like a thought; the hand over the mouth and the sword in beside the spine; he is not dropped but let down, across a knee; the eyes are closed; the prayer; and he is laid by
  'finish/pazzi/hero': dict(sec=6.2, hit=[.72], go=(0, 1, 0), text='pair-pazzi-hero', say='A person sneaks forward crouching, grabs someone from behind, slowly kneels down on one knee lowering a heavy body in the left arm, bows the head and rests a hand on the body, then stands up and walks forward.', lean=45,
   path=[(0, 0, 0), (.25, 0, .34), (.5, 0, .82), (.72, 0, 1.06), (1.1, 0, 1.02), (1.5, 0, .92), (2.0, .02, .82), (2.6, .02, .80), (4.4, .02, .80), (4.9, .04, .86), (5.3, .25, 1.15), (5.7, .5, 1.75), (6.2, .55, 2.3)],
@@ -44,6 +44,23 @@ S = {
   path=[(0, 0, 0), (.6, 0, -.04), (1.0, 0, .02), (3.4, 0, .15)], hips=[(0, .54), (.42, .54), (.62, .36), (.9, .42), (1.4, .60), (1.6, .54), (2.0, .34), (2.3, .14), (3.4, .12)], keys=[(0, *U), (.3, (.40, 1.0, .30), (.1, .5, .85)), (3.4, *U)]),
  'finish/shears/foe2': dict(sec=3.4, hit=[], go=(0, 1, 0), text='pair-shears-foe2', say='A person runs forward raising a sword over the head, is struck down from above, drops hard on both knees, sways, and falls over on the side, dead.', free=(.80, 99), lean=80,
   path=[(0, 0, -.9), (.3, 0, -.62), (.6, 0, -.25), (.88, 0, 0), (1.2, 0, -.06), (3.4, 0, -.1)], hips=[(0, .92), (.5, .90), (.93, .90), (1.08, .74), (1.24, .50), (1.7, .46), (2.0, .3), (2.25, .14), (3.4, .13)], keys=[(0, *U), (.4, (.42, 1.3, .15), (.3, .85, .2)), (.7, (.34, 1.78, .02), (.1, .75, -.6)), (.88, (.32, 1.72, .22), (0, .9, .2)), (3.4, *U)]),
+ # seat: he sets the sword down like a chair and sits the man on it. Hilt on the stones, point up, a hand in the collar, and backward and down; then the man is rocked up off the blade and let fall behind him
+ 'finish/seat/hero': dict(sec=3.2, hit=[.84], go=(0, 1, 0), text='pair-seat-hero', say='A person sneaks forward crouching, reaches up to grab something high in front with the left hand, drops down onto one knee pulling it down hard to the ground, holds it there, then stands up and walks forward.', lean=50,
+  path=[(0, 0, 0), (.25, 0, .30), (.5, 0, .60), (.84, -.04, .56), (1.4, -.04, .54), (1.75, .0, .46), (2.05, .22, .62), (2.5, .62, 1.35), (3.2, .66, 2.5)],
+  hips=[(0, .90), (.25, .74), (.48, .72), (.84, .46), (1.4, .46), (1.75, .72), (2.1, .92), (3.2, .93)],
+  keys=[(0, *G), (.25, (.36, .78, .10), (.1, .1, .98)), (.45, (.26, .42, .40), (0, .75, .65)), (.58, (.22, .20, .50), (0, .97, .20)), (1.38, (.22, .20, .50), (0, .96, .26)), (1.72, (.24, .60, .42), (0, .30, .95)), (1.92, (.36, .82, -.10), (.05, .15, .98)), (2.15, (.60, .98, .05), (.75, -.2, .5)), (2.5, (.50, .95, .10), (.5, -.5, .7)), (3.2, *G)],
+  off=[(0, (-.30, 1.02, .28), (-.2, .3, .9)), (.3, (-.20, 1.25, .45), (-.1, .4, .9)), (.5, (-.04, 1.46, .66), (.2, .2, .9)), (.84, (-.04, .72, .52), (.2, -.2, .9)), (1.38, (-.04, .62, .50), (.2, -.2, .9)), (1.72, (-.08, .98, .56), (.1, .3, .9)), (1.95, (-.28, .95, .45), (-.1, .1, .9)), (2.4, (-.34, .92, .20), (-.3, -.1, .9)), (3.2, (-.30, 1.02, .28), (-.2, .3, .9))]),
+ 'finish/seat/foe': dict(sec=3.2, hit=[], go=(0, 1, 0), text='pair-seat-foe', say='A person stands still looking around, is suddenly pulled over backward and falls down on his back, arms thrown up.', free=(.45, 99), lean=99,
+  path=[(0, 0, 0), (.5, 0, 0), (3.2, 0, .1)], hips=[(0, .92), (.5, .92), (.9, .3), (3.2, .13)], keys=[(0, *U), (.5, *U), (3.2, *U)]),
+ # coin: a coin over the man's shoulder. It rings on the stones; he stoops for it; and the sword comes down on a neck held out to it
+ 'finish/coin/hero': dict(sec=3.4, hit=[1.86], go=(0, 1, 0), text='pair-coin-hero', say='A person flicks a small object high forward with the left hand, walks forward calmly, raises a sword high over the head with both hands, chops it straight down in front of him, then turns and walks on.', lean=45, two=(1.3, 2.05),
+  path=[(0, 0, 0), (.4, 0, .06), (.7, -.08, .36), (1.0, -.30, .95), (1.3, -.62, 1.58), (1.6, -.88, 2.12), (1.86, -.90, 2.36), (2.15, -.88, 2.44), (2.5, -.80, 2.95), (2.9, -.74, 3.65), (3.4, -.72, 4.3)],
+  yaw=[(0, 0), (.6, .1), (1.0, 0), (1.35, -.6), (1.62, -1.08), (1.86, -1.17), (2.1, -1.1), (2.5, -.25), (2.8, 0), (3.4, 0)],
+  hips=[(0, .93), (1.3, .93), (1.65, .95), (1.86, .80), (2.1, .82), (2.4, .92), (3.4, .93)],
+  keys=[(0, *G), (.4, (.40, .90, .08), (.25, -.5, .8)), (1.0, (.42, .90, .08), (.3, -.45, .8)), (1.35, (.28, 1.30, .22), (.1, .9, .35)), (1.62, (.10, 1.96, .06), (0, .5, -.85)), (1.77, (.06, 1.72, .44), (0, .75, .65)), (1.86, (.04, .98, .60), (0, -.08, .99)), (1.98, (.04, .60, .50), (0, -.55, .82)), (2.2, (.20, .72, .40), (.25, -.55, .78)), (2.55, (.46, .92, .12), (.4, -.5, .75)), (3.4, *G)],
+  off=[(0, (-.30, 1.02, .28), (-.2, .3, .9)), (.14, (-.24, .92, .36), (0, .2, .95)), (.28, (-.20, 1.46, .56), (0, .7, .7)), (.5, (-.30, 1.15, .36), (-.1, .3, .9)), (1.0, (-.32, .95, .15), (-.2, -.1, .9)), (1.3, (.1, 1.25, .3), (.3, .3, .8)), (2.1, (.0, .62, .4), (.3, .1, .8)), (2.5, (-.32, .92, .18), (-.3, -.1, .9)), (3.4, (-.30, 1.02, .28), (-.2, .3, .9))]),
+ 'finish/coin/foe': dict(sec=3.4, hit=[], go=(0, 1, 0), text='pair-coin-foe', say='A person stands, hears something and looks down at the ground ahead, takes a step and bends far down to pick up a small thing off the floor with the left hand.', free=(.5, 99), lean=99,
+  path=[(0, 0, 0), (.7, 0, 0), (1.2, 0, -.12), (3.4, 0, -.15)], hips=[(0, .92), (.8, .92), (1.35, .72), (1.86, .66), (3.4, .66)], keys=[(0, *U), (.8, *U), (3.4, *U)], off=[(0, (-.3, .9, .15), (0, -.6, .7)), (.85, (-.3, .9, .2), (0, -.6, .7)), (1.4, (-.12, .16, .60), (0, -.8, .5)), (3.4, (-.12, .10, .62), (0, -.8, .5))]),
 }
 def near(p, a, d):
     """How far point p is off the line from a along d, and how far along it."""
@@ -66,6 +83,12 @@ def lantern(h, f, t):
     # the edge goes through: his arm in passing, his neck on the way back
     arm = f.pos[:, P.SH['R']] * .35 + f.pos[:, P.EL['R']] * .65; d, u = near(arm, h.grip('R'), h.blade('R')); print('arm off by', d[F(.36)].round(2), 'along', u[F(.36)].round(2)); f.shift('R', -np.repeat(d[F(.36)][None], f.n, 0) , P.during(t, .30, .40, .16))
     neck = f.pos[:, P.NECK] * .55 + f.pos[:, P.HEAD_] * .45; through(h, neck, P.during(t, 1.08, 1.17, .14), 'neck', [.36, 1.12], held, i=F(1.12))
+def bend(m, deg, share=((1, .35), (2, .35), (3, .30))):
+    """Bows him from the loins by so many degrees (or straightens him, below 0), arms and head going along."""
+    import numpy as np, pairs as P
+    ax = P.unit(m.rot[:, P.CHEST][:, :, 0] * [1, 0, 1]); low = set(range(67, 77))
+    for j, w in share:
+        o = [i for i in range(j, 77) if i not in low]; M = P.Q.from_rotvec(np.radians(deg * w)[:, None] * ax).as_matrix(); c = m.pos[:, j].copy(); m.pos[:, o] = c[:, None] + np.einsum('tij,tkj->tki', M, m.pos[:, o] - c[:, None]); m.rot[:, o] = M[:, None] @ m.rot[:, o]
 def twin(m):
     import pairs as P
     o = P.Man.__new__(P.Man); o.__dict__.update(m.__dict__); o.pos, o.rot = m.pos.copy(), m.rot.copy(); return o
@@ -112,7 +135,7 @@ def spitted(t):
     return of
 def lifted(h, f, t):
     import numpy as np, pairs as P, wrists
-    F = lambda x: int(round(x * 30)); r = P.rise; up = np.array([0, 1., 0]); on = r(t, .34, .46); two = P.during(t, .28, 2.44, .14); wrists.sound(h.pos, h.rot, [.42, 1.94]); hilt(h, two); wrists.say(h.pos, h.rot, 'end ')
+    F = lambda x: int(round(x * 30)); r = P.rise; up = np.array([0, 1., 0]); on = r(t, .34, .46); two = P.during(t, .28, 2.28, .14); wrists.sound(h.pos, h.rot, [.42, 1.94]); hilt(h, two); wrists.say(h.pos, h.rot, 'end ')
     f.kneel(f.off, t, (.03, .3), 99, 99, 100); f.pose(f.off, on, spitted(t), hip=.86); b, g = h.blade('R'), h.grip('R'); belly = lambda: f.pos[:, 1] * .7 + f.pos[:, 2] * .3
     pitch = np.arctan2(b[:, 1], np.linalg.norm(b[:, [0, 2]], axis=1) * np.sign(b[:, 2])); pitch = np.unwrap(pitch); print('pitch', np.degrees(pitch[[F(.5), F(1.6), F(1.82), F(1.94)]]).round()); a = -pitch * on * (t < 5); M = P.Q.from_rotvec(np.outer(a, [1., 0, 0])).as_matrix(); c = belly()[:, None].copy(); f.pos = c + np.einsum('tij,tkj->tki', M, f.pos - c); f.rot = M[:, None] @ f.rot
     deep = .30 + .34 * r(t, 1.80, 1.94); f.move((g + b * deep[:, None] - belly()) * on[:, None]); low = f.pos[:, :, 1].min(1); f.move(np.outer(np.maximum(0, .03 - low), up))
@@ -147,7 +170,7 @@ def carried(t, stab, down, laid, flat):
         z = np.zeros(len(t)); arch = P.during(t, stab, stab + .35, .1); sag = P.rise(t, stab + .3, down); lie = P.rise(t, laid, flat); trunk = -12 * arch - 60 * sag - 28 * lie; late = P.rise(t, down - .5, down + .25)
         if a == 'Hips': return P.turn(trunk + 10 * arch, 0, 0)
         if a in ('Spine1', 'Spine2', 'Chest'): return P.turn(trunk - {'Spine1': 4, 'Spine2': 10, 'Chest': 16}[a] * arch + {'Spine1': 0, 'Spine2': 4, 'Chest': 8}[a] * sag * (1 - lie), 0, 0)
-        if a.startswith('Neck') or a in ('Head', 'HeadEnd', 'Jaw', 'LeftEye', 'RightEye'): return P.turn(trunk - 26 * arch - 8 * sag * (1 - lie), -14 * late, 0)
+        if a.startswith('Neck') or a in ('Head', 'HeadEnd', 'Jaw', 'LeftEye', 'RightEye'): return P.turn(trunk - 26 * arch - 14 * sag * (1 - late) + 24 * late * (1 - lie), 22 * late, 0)
         if nm == 'Leg': return P.turn(8 * arch - 52 * np.sin(np.pi * np.clip(sag, 0, 1) * .5) - (36 if sd < 0 else 62) * late, 0, -sd * (6 + 9 * late))
         if nm == 'Shin': return P.turn(14 * arch + 62 * sag * (1 - late) - (84 if sd < 0 else 62) * late, 0, -sd * (4 + 8 * late))
         if nm == 'Foot' or nm.startswith('Toe'): return P.turn(24 * arch + 30 * sag * (1 - late) - 62 * late, sd * 30 * late)
@@ -158,15 +181,58 @@ def carried(t, stab, down, laid, flat):
 def pazzi(h, f, t):
     import numpy as np, pairs as P, wrists
     F = lambda x: int(round(x * 30)); r = P.rise; up = np.array([0, 1., 0]); ahead(f); stab, down, laid, flat = .72, 2.25, 4.45, 4.95
-    f.pose(f.off, r(t, .62, .78), carried(t, stab, down, laid, flat), hip=.94 - .40 * r(t, 1.05, 1.75) - .41 * r(t, 1.55, down)); wrists.sound(h.pos, h.rot, [stab], np.where((t > 2.15) & (t < 4.8), 99., .1) * 1.0)
+    f.pose(f.off, r(t, .62, .78), carried(t, stab, down, laid, flat), hip=.90 - .36 * r(t, 1.05, 1.75) - .41 * r(t, 1.55, down)); wrists.sound(h.pos, h.rot, [stab], np.where((t > 2.15) & (t < 4.8), 99., .1) * 1.0)
     # beside the spine and out under the ribs; from then on he hangs on that arm
     heart = lambda: f.pos[:, P.CHEST] * .75 + f.pos[:, 2] * .25 + np.array([-.05, 0, 0]); through(h, heart(), P.during(t, .66, 1.10, .12), 'heart', [stab], None, .75, F(.78), .36)
     knee = h.pos[:, P.ROOT] * [1, 0, 1]; fw = P.unit(h.rot[:, P.ROOT][:, :, 2] * [1, 0, 1]); want = knee + fw * .60 + np.array([.10, 0, 0]); neck = lambda: f.pos[:, P.NECK]; w = r(t, 1.05, down); f.move(((want - neck()) * [1, 0, 1]) * w[:, None])
     trunk = [i for i in range(77) if not P.SOMA[i].startswith(('LeftHand', 'RightHand', 'LeftFore', 'RightFore'))]; low = f.pos[:, trunk, 1].min(1); f.move(np.outer(np.maximum(0, .05 - low), up))
     for s_ in 'LR': y = f.pos[:, P.HA[s_], 1]; f.shift(s_, np.outer(np.maximum(0, .06 - y), up), P.during(t, 1.6, 99, .3))
+    bend(h, -26 * r(t, 1.7, 2.3) * (1 - r(t, 4.7, 5.2)) - 14 * r(t, 4.9, 5.4))
     mouth = f.pos[:, P.HEAD_] + f.rot[:, P.HEAD_][:, :, 2] * .13 + f.rot[:, P.HEAD_][:, :, 1] * .02; nape = neck() - f.rot[:, P.CHEST][:, :, 2] * .09; k = r(t, 1.2, 1.75)[:, None]; g = mouth * (1 - k) + nape * k; print('mouth', h.shift('L', g - h.grip('L'), P.during(t, .58, laid + .25, .18)))
     # the palm goes down over the face and comes to rest on the breast
     face = f.pos[:, P.HEAD_] + f.rot[:, P.HEAD_][:, :, 2] * .15; brow = face + f.rot[:, P.HEAD_][:, :, 1] * .12; chin = face - f.rot[:, P.HEAD_][:, :, 1] * .07; breast = f.pos[:, P.CHEST] + f.rot[:, P.CHEST][:, :, 2] * .19
     a, b = r(t, 2.62, 2.95)[:, None], r(t, 3.0, 3.35)[:, None]; g = (brow * (1 - a) + chin * a) * (1 - b) + breast * b + up * .05 * (1 - r(t, 2.45, 2.62))[:, None]; R = np.repeat(P.hand(np.array([1., 0, 0]), np.array([0, -.35, .94]), 'R')[None], h.n, 0); w = P.during(t, 2.55, 4.35, .3); print('palm', P.reach(h.pos, h.rot, 'R', g - np.einsum('tij,j->ti', R, P.grip('R')), R, w))
     wrists.sound(h.pos, h.rot, [stab], np.where((t > .6) & (t < 4.6), .03, .1)); i = F(2.15); print('planted', (h.grip('R')[i] * [-1, 1, -1]).round(3), (h.blade('R')[i] * [-1, 1, -1]).round(3), 'taken', (h.grip('R')[F(4.8)] * [-1, 1, -1]).round(3)); f.pos -= [0, 0, f.gap]
-PAIRS = {'lantern': (lantern, 1.6, 1, 1), 'onward': (onward, 2.2, 1, 1), 'lifted': (lifted, 1.3, 1, 1), 'shears': (shears, 1.5, 1, 1), 'pazzi': (pazzi, 1.6, 1, 1)}
+def slung(t, pull, stuck, rock, off, flat):
+    """Hauled over backward by the collar on to the point: he sits on it, jerks, claws at what has come out of his breast; is rocked up off it, and drops back."""
+    import numpy as np, pairs as P
+    def of(a, sd, nm):
+        z = np.zeros(len(t)); back = P.rise(t, pull, stuck + .04); hit = P.during(t, stuck, stuck + .22, .08); live = P.during(t, stuck, rock - .05, .12); up = P.rise(t, rock, off - .04) * (1 - P.rise(t, off, flat)); lie = P.rise(t, off, flat); k = np.sin(t * 15 + (0 if sd < 0 else 2.5)) * live
+        trunk = -60 * back + 40 * up - 27 * lie
+        if a == 'Hips': return P.turn(trunk + 8 * back * (1 - lie))
+        if a in ('Spine1', 'Spine2', 'Chest'): return P.turn(trunk - {'Spine1': 2, 'Spine2': 8, 'Chest': 14}[a] * hit + {'Spine1': 2, 'Spine2': 8, 'Chest': 14}[a] * up + np.sin(t * 21) * 2 * live)
+        if a.startswith('Neck') or a in ('Head', 'HeadEnd', 'Jaw', 'LeftEye', 'RightEye'): return P.turn(trunk - 24 * hit + 34 * live + 30 * up, 20 * lie)
+        if nm == 'Leg': return P.turn(-108 * back + 14 * k + (24 if sd < 0 else 6) * lie, 0, -sd * (8 + 10 * back))
+        if nm == 'Shin': return P.turn(-30 * back + 26 * k - (54 if sd < 0 else 26) * lie, 0, -sd * (4 + 10 * back))
+        if nm == 'Foot' or nm.startswith('Toe'): return P.turn(-20 * back - 34 * lie)
+        if nm == 'Shoulder': return P.turn(trunk * .8)
+        if a.startswith(('Left', 'Right')): fling = P.during(t, pull + .06, stuck + .06, .14); return P.turn(-74 * fling - 20 * back - 58 * lie, 0, sd * (20 * fling + (64 if nm == 'Arm' else 74) * (1 - fling) - 26 * lie))
+        return P.turn(z)
+    return of
+def seat(h, f, t):
+    import numpy as np, pairs as P, wrists
+    F = lambda x: int(round(x * 30)); r = P.rise; up = np.array([0, 1., 0]); ahead(f); pull, stuck, rock, off, flat = .50, .84, 1.42, 1.80, 2.18
+    f.pose(f.off, r(t, .44, .60), slung(t, pull, stuck, rock, off, flat), hip=.92 - .68 * r(t, .54, .90) + .10 * r(t, rock, off) - .21 * r(t, off, flat)); wrists.sound(h.pos, h.rot, [stuck])
+    # he keeps clear of the man he brings down: upright, and off to one side of him; only his sword hand stays where it was
+    g0, R0 = h.grip('R').copy(), h.rot[:, P.HA['R']].copy(); w = P.during(t, .72, 1.62, .22); bend(h, -34 * w - 24 * r(t, 1.7, 2.1) - 12 * r(t, 2.1, 2.5)); h.lean(np.array([-.24, 0, -.14]), w); h.shift('R', g0 - h.grip('R'), w, R0)
+    heart = f.pos[:, P.CHEST] * .8 + f.pos[:, 2] * .2; d, u = near(heart, h.grip('R'), h.blade('R')); print('heart off', d[F(stuck)].round(2), 'along', u[F(stuck)].round(2), 'then', u[F(1.3)].round(2), u[F(1.72)].round(2)); f.move(-d * [1, 0, 1] * (r(t, pull, stuck) * 1.0)[:, None] * (t < 1.78)[:, None] - np.outer((t >= 1.78) * 1., d[F(1.78) - 1] * [1, 0, 1]))
+    trunk = [i for i in range(77) if not P.SOMA[i].startswith(('LeftHand', 'RightHand', 'LeftFore', 'RightFore'))]; low = f.pos[:, trunk, 1].min(1); f.move(np.outer(np.maximum(0, .05 - low), up))
+    nape = f.pos[:, P.NECK] - f.rot[:, P.CHEST][:, :, 2] * .10; w = P.during(t, .46, 1.78, .12); print('collar', h.shift('L', nape - h.grip('L'), w))
+    # he takes hold of what has come out of him
+    b, g = h.blade('R'), h.grip('R'); d, u = near(f.pos[:, P.CHEST], g, b)
+    for s_, k in (('L', .20), ('R', .30)): f.shift(s_, g + b * (u + k) - f.grip(s_), P.during(t, 1.02, 1.44, .12))
+    for s_ in 'LR': y = f.pos[:, P.HA[s_], 1]; f.shift(s_, np.outer(np.maximum(0, .06 - y), up), P.during(t, 1.7, 99, .3))
+    wrists.sound(h.pos, h.rot, [stuck]); wrists.say(h.pos, h.rot, 'end '); f.pos -= [0, 0, f.gap]
+def emptied(m, t, k, over, side, away):
+    """Bent low when the head goes: nothing holds him, so he goes on over his own toes, still folded, on to his knees and breast, and then rolls on his side. `over`, `side`: when each begins and ends. No part of him ever rises."""
+    import numpy as np, pairs as P
+    from scipy.spatial.transform import Rotation as Q
+    m.rot[k:], m.pos[k:] = m.rot[k], m.pos[k]; fw = P.unit(m.rot[k:k + 1, 0][:, :, 2] * [1, 0, 1])[0]; right = np.cross([0, 1., 0], fw); body = [i for i in range(77) if not P.SOMA[i].startswith(('LeftHand', 'RightHand'))]
+    toes = m.pos[k, [P.AT['LeftToeBase'], P.AT['RightToeBase']]].mean(0) * [1, 0, 1]; a, b = np.clip((t - over[0]) / (over[1] - over[0]), 0, 1) ** 2 * 62, np.clip((t - side[0]) / (side[1] - side[0]), 0, 1) ** 1.6 * 74
+    R = (Q.from_rotvec(np.outer(np.radians(b) * away, fw)) * Q.from_rotvec(np.outer(np.radians(a), right))).as_matrix(); m.pos[k:] = (np.einsum('tij,tkj->tki', R, m.pos - toes) + toes)[k:]; m.rot[k:] = (R[:, None] @ m.rot)[k:]
+    low = m.pos[k:, body, 1].min(1); m.pos[k:, :, 1] += (np.maximum(0, .05 - low) - np.maximum(0, low - .05) * np.clip((t[k:] - over[0]) / .3, 0, 1))[:, None]
+def coin(h, f, t):
+    import numpy as np, pairs as P, wrists
+    F = lambda x: int(round(x * 30)); r = P.rise; up = np.array([0, 1., 0]); ahead(f); two = P.during(t, 1.3, 2.05, .14); wrists.sound(h.pos, h.rot, [1.86])
+    emptied(f, t, F(1.88), (1.88, 2.24), (2.2, 2.62), 1); [f.shift(s_, np.outer(np.maximum(0, .06 - f.pos[:, P.HA[s_], 1]), up), r(t, 1.9, 2.0)) for s_ in 'LR']; print('top of him', f.pos[F(1.8)::3, P.CHEST, 1].round(2), 'hips', f.pos[F(1.8)::3, 0, 1].round(2)); neck = f.pos[:, P.NECK] * .5 + f.pos[:, P.HEAD_] * .5; print('neck at', neck[F(1.86)].round(2), 'hand', f.grip('L')[F(1.7)].round(2)); through(h, neck, P.during(t, 1.80, 1.92, .16), 'neck', [1.86], None, .8, F(1.86), .4); hilt(h, two); wrists.say(h.pos, h.rot, 'end '); f.pos -= [0, 0, f.gap]
+PAIRS = {'lantern': (lantern, 1.6, 1, 1), 'onward': (onward, 2.2, 1, 1), 'lifted': (lifted, 1.3, 1, 1), 'shears': (shears, 1.5, 1, 1), 'pazzi': (pazzi, 1.6, 1, 1), 'seat': (seat, 1.6, 1, 1), 'coin': (coin, 2.2, 1, 1)}

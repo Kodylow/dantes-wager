@@ -7,13 +7,15 @@ import { movesOf } from '../arsenal/keeper.ts';
 import { HORDE } from '../horde/horde.ts';
 import { formOf, SHOTS } from '../rivals/forms.ts';
 import { RIVAL } from '../rivals/rivals.ts';
+import { flying } from '../breeds/breeds.ts';
 import { FOES } from '../arsenal/foes.ts';
 import { sinOf } from '../arsenal/sins.ts';
 import { foeOf } from '../arsenal/index.ts';
 import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
 import { executionOf, eyes, pick } from './executions.ts';
 import type { Thrown, When } from './executions/types.ts';
-import { FINISH, heroMove, quick, quickOf, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
+import { Sky } from './sky.ts';
+import { FINISH, heroMove, lineOf, quick, quickOf, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
 
 /** A blow in progress. `n`: which of its hits comes next. `struck`: whom that hit has already met. */
 export interface HeroAct { /** Begun from a press he made some time ago: until the blade is live, a parry or a dodge takes it back. */ late: boolean; /** When the next press may cut in because this blow has killed. */ free: number; id: HeroMoveId; t: number; n: number; struck: string[]; foe: string | null; /** Seconds a held heavy has gathered; negative once let go. */ gather: number; met: boolean; /** The move that last met a foe before this one. */ prev?: string | null }
@@ -38,11 +40,11 @@ export const impact = (e: Enemy): number => { const m = actOf(e), h = m?.hits[e.
 /** A number from 0 to 1, the same for the same foe at the same tick. */
 const lot = (tick: number, id: string) => { let h = Math.imul(tick + 1, 0x9e3779b1); for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x85ebca6b); h ^= h >>> 15; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 export class Fight {
-  private s: Sim;
+  private s: Sim; readonly sky: Sky;
   /** Seconds until another foe may begin, and how many more of this phrase follow at once. */
   token = 0; phrase = 0;
   private trick = 0;
-  constructor(s: Sim) { this.s = s; }
+  constructor(s: Sim) { this.s = s; this.sky = new Sky(s); }
   reset() { this.token = this.phrase = 0; }
 
   // --- the slaughter ----------------------------------------------------------
@@ -64,24 +66,32 @@ export class Fight {
   }
   /** Those who saw it give ground. */
   private awe(p: V3, r: number, but?: string) { this.s.horde.dread(p, HORDE.fear.awe, r + 3); for (const o of this.live()) if (o.common && o.id !== but && !helpless(o) && o.state !== 'idle' && hdist(o.p, p) < r) { this.cease(o); o.state = 'recover'; o.t = 0.7 + this.s.rand() * 0.5; o.landed = false; this.drive(o, fwd(yawOf(o.p.x - p.x, o.p.z - p.z)), 1.2); } }
-  /** What this blow takes off. A strong one, or a long streak, takes more. */
-  private sever(way: Hit['way'], side: Side, strong: boolean): Lost[] {
-    const r = this.s.rand(), k = this.s.player.streak.tier * 0.08 + (strong ? 0.25 : 0); if (way === 'thrust' || r > 0.72 + k) return []; const q = this.s.rand(), arm: Lost = way === 'left' ? 'armR' : 'armL';
-    if (strong && q < 0.3 + k * 0.5) return ['half']; if (way === 'down') return [q < 0.75 ? arm : 'head']; if (way === 'up') return [q < 0.4 ? 'head' : arm];
-    return q < 0.55 ? ['head'] : q < 0.8 && side !== 'back' ? [arm, 'head'] : q < 0.9 ? [arm] : ['legL'];
+  /** What is torn off one who meets stone, or a force no body stands. */
+  private tear(): Lost[] { const r = this.s.rand(), q = this.s.rand(); return r > 0.97 ? [] : q < 0.42 ? ['half'] : q < 0.62 ? ['head'] : q < 0.8 ? ['armR', 'head'] : q < 0.9 ? ['armR'] : ['legL']; }
+  /** What this blow takes off a body: whatever lies in the way of the steel. It comes in on one side at one height and leaves on the other at another (`lineOf`), and every man stands a little otherwise. A light cut may stop in the trunk; a strong one, or a long streak, goes through. */
+  private sever(way: Hit['way'], side: Side, strong: boolean, line: readonly [number, number] = lineOf(null, 0, way)): Lost[] {
+    const r = this.s.rand(), q = this.s.rand(); if (way === 'thrust') return []; if (way !== 'down' && way !== 'up' && this.s.rivals.neck) return ['head'];
+    // Cut from his right to his left it meets first the arm that hangs there: the left one of a man who faces him.
+    const right = way === 'right' || way !== 'left' && q < 0.5, near: 'L' | 'R' = right === (side !== 'back') ? 'R' : 'L', arm: Lost = `arm${near}`, sway = (r - 0.5) * 0.52, through = strong || q < 0.35 + this.s.player.streak.tier * 0.2;
+    if (way === 'down') return r < 0.3 ? through ? [arm, 'head'] : ['head'] : r < 0.85 ? through && r > 0.6 ? [arm, `leg${near}`] : [arm] : through ? ['half'] : [arm];
+    const enter = line[0] + sway, mid = (line[0] + line[1]) / 2 + sway, out: Lost[] = []; if (enter > 0.95 && enter < 1.42) out.push(arm);
+    if (mid > 1.4 && mid < 1.72) out.push('head'); else if (mid > 0.85 && mid <= 1.4) { if (through) out.push('half'); } else if (mid <= 0.85) out.push(...(through ? ['legL', 'legR'] as const : [`leg${near}`] as const));
+    if (!out.length) out.push(mid > 1.4 ? 'head' : arm); return out;
   }
   /** A blow meets one of the many. Nothing it does stops the blade. */
   private reap(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }): number {
     const s = this.s, P = s.player, S = P.streak, side = sideOf(P.p, o.p, o.yaw), strong = atLeast(h.react, 'stagger'), band = s.level.ire ? s.band : 'calm';
-    const dmg = Math.min(o.hp, h.dmg * Math.max(1, T.band[band]) * T.streak.bite[S.tier] * (strong ? T.common.strong : 1)); P.lastHit = move; o.hp -= dmg; o.seen = 1; o.calm = 0; o.poise = 1;
+    const dmg = Math.min(o.hp, h.dmg * Math.max(1, T.band[band]) * T.streak.bite[S.tier] * (strong ? T.common.strong : 1), h.react === 'launch' && h.way !== 'round' && (h.way === 'up' || o.state === 'launch') ? Math.max(0, o.hp - 1) /* he lives until he is cut out of the air or comes down */ : Infinity); P.lastHit = move; o.hp -= dmg; o.seen = 1; o.calm = 0; o.poise = 1;
     const react: React = strong ? atLeast(h.react, 'launch') ? h.react : 'down' : 'stagger'; this.pain(o, react, side, h.way);
     if (o.hp <= 0) {
-      o.lost = this.sever(h.way, side, strong); o.blow = { x: f.x, z: f.z, force: Math.max(1.4, h.push * 1.3) * (o.lost.length ? 1 : 1.7) /* whole, but thrown: every kill is plainly one thing or the other */, way: h.way }; P.still = Math.max(P.still, Math.min(9, h.stop + 2)); o.still = h.stop; if (P.act) P.act.free = Math.min(P.act.free, Math.max(P.act.t, h.to) + T.flow.free);
-      this.slay(o, move, dmg, react, f, Math.max(1.4, h.push * 1.3)); return T.ire.clean;
+      o.lost = this.sever(h.way, side, strong, lineOf(move, P.act?.n ?? 0, h.way)); o.blow = { x: f.x, z: f.z, force: Math.max(1.4, h.push * 1.3) * (o.lost.length ? 1 : 1.7) /* whole, but thrown: every kill is plainly one thing or the other */, way: h.way }; P.still = Math.max(P.still, Math.min(9, h.stop + 2)); o.still = h.stop; if (P.act) P.act.free = Math.min(P.act.free, Math.max(P.act.t, h.to) + T.flow.free);
+      this.slay(o, move, dmg, react, f, Math.max(1.4, h.push * 1.3)); if (h.fling) { o.vy = h.fling * (o.lost.length ? 0.6 : 1); o.hurled = 2; } return T.ire.clean;
     }
     P.still = Math.max(P.still, h.stop); o.still = h.stop + 2; s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: strong, move, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
-    this.fell(o, react, f, h.push); o.taken = 0; if (o.state === 'stagger') o.t = T.common.reel; return T.ire.clean;
+    this.fell(o, react, f, h.push); o.taken = 0; if (h.fling && strong) this.hurl(o, f, h.push, h.fling); if (o.state === 'stagger') o.t = T.common.reel; return T.ire.clean;
   }
+  /** He leaves the ground and flies, and those he comes down among go over with him. Coming down kills him if there is little left in him. */
+  private hurl(o: Enemy, f: { x: number; z: number }, push: number, up: number) { this.cease(o); o.state = 'launch'; o.t = 9; o.vy = up; o.lifted = 1; o.trod = []; this.drive(o, f, push * 1.3 + 1.2); o.hurled = 1; }
   /** At the third step a strong blow breaks the ground, and the many go down round it. */
   private quake(p: V3) { const s = this.s; s.emit({ t: 'roar', p: { ...p } }); for (const o of this.live()) { const d = hdist(o.p, p); if (!o.common || o.state === 'held' || d > T.streak.wave || Math.abs(o.p.y - p.y) > 1.5 || s.player.act?.struck.includes(o.id)) continue; const f = fwd(yawOf(o.p.x - p.x, o.p.z - p.z)); this.smite(o, { dmg: 16, poise: 50, react: 'down', push: 3.2 }, f); } }
 
@@ -123,8 +133,18 @@ export class Fight {
     P.act = { late: this.s.stalePress, free: Infinity, id, t: 0, n: 0, struck: [], foe: e?.id ?? null, gather: 0, met: false, prev: P.lastHit }; P.ask = null; if (id === 'plunge') this.s.arsenal.casts.stamp(P.p, 1.2); P.combo = m.hits.some(h => atLeast(h.react, 'stagger')) ? 2 : P.combo === 0 ? 1 : 0; P.attackHit = false;
     if (!e && (dx || dz)) P.yaw = yawOf(dx, dz); this.s.set('attack'); this.s.grasp.carry(); this.s.emit({ t: 'swing', p: { ...P.p }, move: id });
   }
+  /** A blow in the air: he stays there. */
+  aloftBlow(id: HeroMoveId, e: Enemy) { const P = this.s.player; this.s.jarred = false; P.edge = 0; P.act = { late: false, free: Infinity, id, t: 0, n: 0, struck: [], foe: e.id, gather: 0, met: false, prev: P.lastHit }; P.combo = heroMove(id).hits[0].way === 'round' || id === 'smash' ? 2 : P.combo === 0 ? 1 : 0; P.attackHit = false; this.s.emit({ t: 'swing', p: { ...P.p }, move: id }); }
+  /** The blade is through the air: whom it meets up there. */
+  cut(h: Hit) {
+    const s = this.s, P = s.player, A = P.act!, f = fwd(P.yaw); P.attackHit = true;
+    for (const o of this.live()) {
+      const d = hdist(o.p, P.p); if (A.struck.includes(o.id) || o.state === 'held' || d > h.reach + T.enemy[o.spawn.kind].r || Math.abs(o.p.y - P.p.y) > 1.7 || d > 0.8 && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), P.yaw)) > h.arc) continue;
+      A.struck.push(o.id); A.met = true; const g = h.way === 'round' && d > 0.1 ? { x: (o.p.x - P.p.x) / d, z: (o.p.z - P.p.z) / d } : f, ire = o.common ? this.reap(o, h, A.id, g) : this.land(o, h, A.id, g); if (s.level.ire && s.inCombat) s.addIre(ire);
+    }
+  }
   /** One tick of the hero's blow. */
-  swing(dx: number, dz: number, holding: boolean) {
+  swing(dx: number, dz: number, holding: boolean, jump = false, striking = false) {
     const s = this.s, P = s.player, A = P.act; if (!A) { s.set('ground'); return; }
     // A held heavy waits at the top of its swing and gathers.
     if (A.id === 'heavy' && A.gather >= 0) {
@@ -134,7 +154,7 @@ export class Fight {
         A.gather = -1;
       }
     }
-    A.t += DT; P.t = A.t;
+    if (s.warrior.hold(striking)) return; A.t += DT; P.t = A.t;
     const m = heroMove(A.id), e = this.foe(A.foe), first = m.hits[0].from, last = m.hits[m.hits.length - 1];
     if (A.t <= last.from && e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), (A.t < first ? 22 : 9) * DT);
     const f = fwd(P.yaw); let v = 0;
@@ -156,6 +176,7 @@ export class Fight {
       if (ire >= 0 && s.level.ire && s.inCombat) s.addIre(ire);
       if (A.t >= h.to) { A.n++; A.struck = []; if (!m.hits[A.n] && !A.met && s.level.ire && s.inCombat) s.addIre(T.ire.whiff); }
     }
+    if (this.sky.rises(holding, jump)) return;
     // Feet are given back early to whoever wants to walk away.
     if (A.t >= m.dur || (dx || dz) && A.t >= m.light + T.leave) { P.act = null; s.set('ground'); }
   }
@@ -184,7 +205,7 @@ export class Fight {
     if (!turned) s.rivals.bitten(o, move); if (!turned) { const x = s.rites.bit(o, move, (heroMove(move) as ArmsMove).wound, h.react); if (x) { const more = Math.min(o.hp, x.dmg); o.hp -= more; o.poise -= x.poise; if (o.poise <= 0 && o.state !== 'broken' && o.state !== 'kneel') react = 'broken'; } }
     this.pain(o, react, side, h.way);
     P.still = h.stop; o.still = h.stop + (atLeast(react, 'stagger') ? 2 : 0);
-    if (o.hp <= 0) { this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
+    if (o.hp <= 0) { if (kind === 'umbra' && !o.rival) o.lost = this.sever(h.way, side, atLeast(h.react, 'stagger'), lineOf(move, P.act?.n ?? 0, h.way)); this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
     s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
     if (turned) { // The blade jars, the chain breaks, and it will not stand for much more of this.
       s.jarred = true; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
@@ -197,7 +218,7 @@ export class Fight {
   private fell(o: Enemy, react: React, f: { x: number; z: number }, push: number) {
     if (push < 0) push = -Math.min(-push, Math.max(0, hdist(o.p, this.s.player.p) - T.stand - 0.5)); this.cease(o); o.taken++;
     if (o.taken > T.reel.max && (react === 'flinch' || react === 'stagger')) this.slip(o, f); // It will not be cut for ever.
-    else if (react === 'launch') { o.state = 'launch'; o.t = 9; o.vy = o.lifted ? T.lift.again : T.lift.v; o.lifted++; this.drive(o, f, o.lifted > 1 ? 0.15 : push); }
+    else if (react === 'launch') { o.state = 'launch'; o.t = 9; o.vy = o.lifted ? T.lift.again : T.lift.v; o.lifted++; this.drive(o, f, o.lifted > 1 && push < 2 ? 0.15 : push); }
     else if (react === 'down') { if (o.state !== 'down') { o.state = o.p.y > this.floor(o) + 0.2 ? 'launch' : 'down'; o.lifted = 99; o.t = T.down; } this.drive(o, f, push); }
     else if (react === 'stagger') { if (o.state !== 'stagger' || o.t < T.reel.stagger) { o.state = 'stagger'; o.t = T.reel.stagger; } this.drive(o, f, push); }
     else { if (o.state !== 'stagger') { o.state = 'recover'; o.t = T.reel.cut; o.landed = false; } this.drive(o, f, push); }
@@ -220,7 +241,7 @@ export class Fight {
   /** Something greater than a blow takes it off its feet: nothing stands against that. Its speed over the ground is the sender's to keep up. */
   toss(o: Enemy, h: { dmg: number; poise: number; push: number; /** Whether it is torn as it dies. */ tears?: boolean; force?: number }, f: { x: number; z: number }, up: number) {
     const dmg = Math.min(o.hp, h.dmg); this.cease(o); o.hp -= dmg; o.poise = Math.max(1, o.poise - h.poise); o.seen = 1; o.calm = 0; o.taken = 0; this.pain(o, 'launch', sideOf({ x: o.p.x - f.x, y: 0, z: o.p.z - f.z }, o.p, o.yaw), 'thrust');
-    if (o.hp <= 0) { if (h.tears) { o.lost = this.sever('left', 'front', true); if (!o.lost.length) o.lost = [this.s.rand() < 0.5 ? 'armL' : 'legR']; } o.blow = { x: f.x, z: f.z, force: h.force ?? 2, way: 'left' }; this.slay(o, 'cast', dmg, 'launch', f, h.push); o.vy = up; o.hurled = 2; return; }
+    if (o.hp <= 0) { if (h.tears) { o.lost = this.tear(); if (!o.lost.length) o.lost = [this.s.rand() < 0.5 ? 'armL' : 'legR']; } o.blow = { x: f.x, z: f.z, force: h.force ?? 2, way: 'left' }; this.slay(o, 'cast', dmg, 'launch', f, h.push); o.vy = up; o.hurled = 2; return; }
     this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'cast', dmg, react: 'launch' }); o.state = 'launch'; o.t = 9; o.vy = up; o.lifted = 99; o.mercy = 0; this.drive(o, f, h.push); o.hurled = 1;
   }
   /** Steady harm, such as fire that clings. It does not stagger. */
@@ -251,11 +272,11 @@ export class Fight {
     const g = fwd(this.s.gaze), dot = f.x * g.x + f.z * g.z, k = dot > 0 && m > 0 ? 0.35 : 0, x = f.x * (1 - k) + g.x * k, z = f.z * (1 - k) + g.z * k, l = Math.hypot(x, z) || 1; o.push.x = x / l * m * T.push.fade; o.push.z = z / l * m * T.push.fade; o.hurled = m >= 3 ? 1 : 0;
   }
   slay(e: Enemy, move: Blow, dmg: number, react: React = 'stagger', f?: { x: number; z: number }, push = 0.6) {
-    const s = this.s, P = s.player; this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
+    const s = this.s, P = s.player, flew = Math.hypot(e.push.x, e.push.z); this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
     if (!e.blow) e.blow = { x: f?.x ?? 0, z: f?.z ?? 0, force: push, way: 'thrust' }; const his = !this.shot && (move !== 'ledge' || e.thrown || e.last > -9 && e.hp <= 0 && hdist(e.p, P.p) < 14); if (his) this.tally(); e.thrown = false;
     s.rivals.fell(e, move); if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
     if (!this.shot) s.rites.gain(e.common ? 'common' : move === 'finish' ? 'finish' : 'kill');
-    if (move !== 'takedown' && !s.inCombat && !(P.fin && executionOf(P.fin.id)) /* a long one has its own */) s.hitstop = T.stop.last; s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: his ? P.streak.n : 0 }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
+    if (move !== 'takedown' && !s.inCombat && !(P.fin && executionOf(P.fin.id)) /* a long one has its own */) s.hitstop = T.stop.last; e.alight = move === 'burn' || (s.arsenal.ails.get(e.id)?.has('burning') ?? false); s.horde.rend(e, move, react, flew); s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: his ? P.streak.n : 0 }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
   }
 
   // --- lock ----------------------------------------------------------------
@@ -276,6 +297,10 @@ export class Fight {
   /** No wall between two places on one floor. */
   private open(a: V3, b: V3) { return this.s.world.ray({ ...a, y: a.y + 1 }, { ...b, y: a.y + 1 }) >= 1; }
   finishable(e: Enemy) { return e.state === 'broken' || e.state === 'kneel' || e.state === 'down' && e.hp < (e.rival?.full ?? T.enemy[e.spawn.kind].hp) * T.finish.weak && e.spawn.kind !== 'brute'; }
+  /** One who does not know he is there: taken without a sound, if there is a way to do it here. */
+  quietly(e: Enemy): boolean {
+    const P = this.s.player; if (sideOf(P.p, e.p, e.yaw) !== 'back' || Math.abs(e.p.y - P.p.y) > 0.3 || !this.open(P.p, e.p)) return false; const id = this.long(e, false, false, true); if (!id || !executionOf(id)!.when?.includes('unaware')) return false; this.finish(e, id); this.recent.push(id); this.longAt = this.s.time; return true;
+  }
   private finish(e: Enemy, as?: FinishId) {
     const s = this.s, P = s.player, d = hdist(e.p, P.p) || 1, f = { x: (e.p.x - P.p.x) / d, z: (e.p.z - P.p.z) / d }, chest = { ...e.p, y: e.p.y + 1 };
     const wall = s.world.ray(chest, { x: chest.x + f.x * 1.5, y: chest.y, z: chest.z + f.z * 1.5 }) < 1, over = s.world.ground(e.p.x + f.x * 2, e.p.z + f.z * 2, e.p.y + 0.5, 0.05), ledge = !wall && (!over || over.y < e.p.y - 3);
@@ -293,8 +318,8 @@ export class Fight {
   private long(e: Enemy, wall: boolean, ledge: boolean, back: boolean) {
     const s = this.s, P = s.player, clear = (r: number) => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = e.p.x + Math.sin(a) * r, z = e.p.z + Math.cos(a) * r, g = s.world.ground(x, z, e.p.y + T.step, 0.05); if (!g || Math.abs(g.y - e.p.y) > 0.3 || !s.clear({ x, y: g.y, z })) return false; } return true; };
     let room = 0; for (const r of [1.4, 2.2, 2.6, 3, 3.4, 4]) if (clear(r)) room = r; else break;
-    const near = this.live().filter(o => o !== e && o.state !== 'idle' && hdist(o.p, e.p) < 14), has = new Set<When>(); if (wall) has.add('wall'); if (ledge) has.add('ledge'); if (back) has.add('behind'); if (e.state === 'down') has.add('lying'); if (!near.length) has.add('last'); if (near.some(o => hdist(o.p, e.p) < 2.4)) has.add('pair'); if (near.filter(o => hdist(o.p, e.p) < 5).length >= 3) has.add('crowd'); const held = P.hand?.element; if (held === 'fire' || held === 'ice' || held === 'earth' || held === 'water' || held === 'wind') has.add(held); const f = fwd(yawOf(e.p.x - P.p.x, e.p.z - P.p.z)), at = this.behind(e, f);
-    let nth = 0; /* each draw is a new one: the lot that says yes must not also say which */ return pick({ kind: e.spawn.kind, sin: sinOf(e.spawn)?.id, common: !!e.common, room, tier: P.streak.tier, has, wall: at.wall, edge: at.edge, others: near.length, recent: this.recent, since: s.time - this.longAt, chance: () => lot(s.tick + 7919 * nth++, e.id) }); /* its own lot, not the fight's: or each new finisher in the table would change what every foe does after it */
+    const near = this.live().filter(o => o !== e && o.state !== 'idle' && hdist(o.p, e.p) < 14), has = new Set<When>(); if (wall) has.add('wall'); if (ledge) has.add('ledge'); if (back) has.add('behind'); if (e.state === 'down') has.add('lying'); if (e.state === 'idle') has.add('unaware'); if (!near.length) has.add('last'); if (near.some(o => hdist(o.p, e.p) < 2.4)) has.add('pair'); if (near.filter(o => hdist(o.p, e.p) < 5).length >= 3) has.add('crowd'); const held = P.hand?.element; if (held === 'fire' || held === 'ice' || held === 'earth' || held === 'water' || held === 'wind') has.add(held); const f = fwd(yawOf(e.p.x - P.p.x, e.p.z - P.p.z)), at = this.behind(e, f);
+    let nth = 0; /* each draw is a new one: the lot that says yes must not also say which */ return pick({ kind: e.spawn.kind, name: e.spawn.name, sin: sinOf(e.spawn)?.id, common: !!e.common, room, tier: P.streak.tier, has, wall: at.wall, edge: at.edge, others: near.length, recent: this.recent, since: s.time - this.longAt, chance: () => lot(s.tick + 7919 * nth++, e.id) }); /* its own lot, not the fight's: or each new finisher in the table would change what every foe does after it */
   }
   /** Metres to the stone and to the drop behind a foe, up to 3. */
   private behind(e: Enemy, f: { x: number; z: number }) {
@@ -368,7 +393,7 @@ export class Fight {
   /** Who strikes next, and in how many seconds. Known only just before it begins. */
   omen: { id: string; in: number } | null = null;
   private direct() {
-    const s = this.s, P = s.player, R = T.rhythm, melee = s.enemies.filter(e => e.spawn.kind !== 'archer' && LIVE(e) && e.state !== 'idle');
+    const s = this.s, P = s.player, R = T.rhythm, melee = s.enemies.filter(e => e.spawn.kind !== 'archer' && LIVE(e) && e.state !== 'idle' && !flying(e));
     // Ranks: who is in front stays in front, unless someone has come clearly nearer.
     const key = (e: Enemy) => hdist(e.p, P.p) + Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze)) * 0.8 - (e.rank < 2 ? 1.5 : 0) + (helpless(e) ? 6 : 0) + (e.act ? -9 : 0); melee.map(e => [key(e), e] as const).sort((a, b) => a[0] - b[0]).forEach(([, e], i) => { e.rank = i; });
     // Places are handed out by the side each already stands on, so that nobody has to cross in front of anybody.
@@ -401,7 +426,7 @@ export class Fight {
     const s0 = this.s, sp = Math.hypot(e.push.x, e.push.z); if (!sp) return;
     const was = this.nudge(e, e.push.x * DT, e.push.z * DT, e.hurled > 0, T.foot), hard = sp > T.slam.speed && e.state !== 'dead';
     if (was === 'wall' && hard) { e.push.x = e.push.z = 0; this.bash(e, e.common ? 99 : T.slam.dmg, T.slam.poise, sp); return; }
-    if (s0.horde.crash(e, sp) && e.common && e.state !== 'dead') { this.bash(e, 99, T.slam.poise, sp, { x: e.push.x / sp, z: e.push.z / sp }); return; }
+    if (s0.horde.spit(e, sp)) return; if (s0.horde.crash(e, sp) && e.common && e.state !== 'dead') { this.bash(e, 99, T.slam.poise, sp, { x: e.push.x / sp, z: e.push.z / sp }); return; }
     if (e.common && !e.thrown && (e.state === 'dead' || e.state === 'launch' || e.state === 'down')) s0.horde.bowl(e, sp);
     if (e.thrown) { // A body thrown through a crowd takes the crowd with it.
       for (const o of this.live()) if (o !== e && o.state !== 'held' && !e.trod.includes(o.id) && Math.abs(o.p.y - e.p.y) < 1.8 && hdist(o.p, e.p) < T.enemy[o.spawn.kind].r + 0.75) { e.trod.push(o.id); const f = { x: e.push.x / sp, z: e.push.z / sp }; o.pain = null; if (o.common) { o.blow = { x: f.x, z: f.z, force: 4, way: 'thrust' }; s0.emit({ t: 'slam', p: { ...o.p }, target: o.id, on: 'foe', speed: sp }); this.smite(o, { dmg: e.trod.length < 3 ? T.shield.dmg : 14, poise: 50, react: 'down', push: 3.5 }, f); } else { this.bash(o, T.shield.dmg, T.slam.poise, sp, f); e.push.x *= 0.2; e.push.z *= 0.2; } }
@@ -412,20 +437,30 @@ export class Fight {
   /** Struck by stone or by a body. */
   private bash(o: Enemy, dmg: number, poise: number, speed: number, f?: { x: number; z: number }) {
     const s = this.s; dmg = Math.min(o.hp, dmg * (o.spawn.kind === 'brute' ? T.brute.hide : 1)); o.hp -= dmg; o.poise -= poise; o.calm = 0; this.pain(o, 'stagger', 'back', 'thrust'); s.emit({ t: 'slam', p: { ...o.p }, target: o.id, on: f ? 'foe' : 'wall', speed });
-    if (o.hp <= 0) { /* Stone, at that speed, takes something off. */ if (o.common) { o.lost = this.sever('left', 'front', true); if (!f) f = fwd(yawOf(-o.push.x, -o.push.z) + 0.01); } this.slay(o, 'slam', dmg, 'stagger', f); return; } s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'slam', dmg, react: o.poise <= 0 ? 'broken' : 'stagger' });
+    if (o.hp <= 0) { /* Stone, at that speed, takes something off. */ if (o.common) { o.lost = this.tear(); if (!f) f = fwd(yawOf(-o.push.x, -o.push.z) + 0.01); } this.slay(o, 'slam', dmg, 'stagger', f); return; } s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'slam', dmg, react: o.poise <= 0 ? 'broken' : 'stagger' });
     if (o.poise <= 0) this.shatter(o); else if (o.spawn.kind !== 'brute' && !helpless(o)) { this.cease(o); o.state = 'stagger'; o.t = T.reel.stagger; } if (f && o.spawn.kind !== 'brute') this.drive(o, f, 0.8);
   }
+  /** Driven into the ground from above. The ground answers, and whoever stands about is thrown. */
+  private crater(e: Enemy) {
+    const s = this.s, C = T.crash; e.crash = false; s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'floor', speed: T.sky.down }); s.hitstop = Math.max(s.hitstop, 5);
+    for (const o of this.live()) {
+      const d = hdist(o.p, e.p); if (o === e || o.state === 'held' || o.state === 'idle' || o.state === 'launch' || d > C.r || Math.abs(o.p.y - e.p.y) > 1.5) continue; const f = d > 0.1 ? { x: (o.p.x - e.p.x) / d, z: (o.p.z - e.p.z) / d } : fwd(o.yaw), k = 1 - d / C.r * 0.45;
+      if (o.common) { this.toss(o, { dmg: Math.min(C.many, o.hp - 1), poise: C.poise, push: C.push * k }, f, C.up * k); o.lifted = 1; } else this.smite(o, { dmg: C.great, poise: C.poise * 0.5, react: 'stagger', push: 1.6 }, f);
+    }
+    const dmg = Math.min(e.hp, e.common ? 999 : C.dmg); e.hp -= dmg; if (e.hp <= 0) { const f = fwd(s.player.yaw); e.lost = e.common ? this.sever('down', 'front', true) : []; e.blow = { x: f.x, z: f.z, force: 0.6, way: 'down' }; this.slay(e, 'smash', dmg, 'down', f, 0.6); }
+  }
   private aloft(e: Enemy) {
-    const s = this.s; e.vy -= T.lift.g * DT; e.p.y += e.vy * DT; const g = s.world.ground(e.p.x, e.p.z, e.p.y - e.vy * DT + 0.1, 0.05);
+    this.s.breeds.lift(e); if (flying(e)) return;
+    const s = this.s; if (e.float > 0) e.float -= DT; e.vy -= (e.float > 0 ? T.sky.g : T.lift.g) * DT; e.p.y += e.vy * DT; const g = s.world.ground(e.p.x, e.p.z, e.p.y - e.vy * DT + 0.1, 0.05);
     if (e.state !== 'dead' && (e.p.y < s.level.killY || e.from - e.p.y > T.slam.abyss && e.state === 'fall')) { this.slay(e, 'ledge', e.hp, 'down'); e.hurled = 2; return; }
-    if (!g || e.p.y > g.y || e.vy > 0) return; const speed = -e.vy; const fell = e.state === 'fall' ? e.from - g.y : 0; e.p.y = g.y; e.vy = 0; if (e.state === 'dead') { if (Math.hypot(e.push.x, e.push.z) < 1) e.hurled = 0; return; } e.lifted = 0; e.state = 'down'; e.t = T.down; if (e.thrown) { e.trod = []; s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'floor', speed: 12 }); this.slay(e, 'slam', e.hp, 'down', fwd(yawOf(e.push.x, e.push.z)), 1); return; }
-    const dmg = Math.min(e.hp, Math.max(0, fell - 1) * T.slam.fall); e.hp -= dmg; s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'floor', speed }); if (e.hp <= 0) this.slay(e, 'ledge', dmg, 'down');
+    if (!g || e.p.y > g.y || e.vy > 0) return; const speed = -e.vy; const fell = e.state === 'fall' ? e.from - g.y : 0; e.p.y = g.y; e.vy = 0; if (e.state === 'dead') { if (Math.hypot(e.push.x, e.push.z) < 1) e.hurled = 0; return; } e.lifted = 0; e.float = 0; e.state = 'down'; e.t = T.down; if (e.crash) { this.crater(e); return; } if (e.thrown) { e.trod = []; s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'floor', speed: 12 }); this.slay(e, 'slam', e.hp, 'down', fwd(yawOf(e.push.x, e.push.z)), 1); return; }
+    const dmg = e.common && e.hp <= T.common.weak ? e.hp : Math.min(e.hp, Math.max(0, fell - 1) * T.slam.fall); e.hp -= dmg; s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'floor', speed }); if (e.hp <= 0) this.slay(e, 'ledge', dmg, 'down');
   }
   /** One tick for every foe. */
   foes() {
-    const s = this.s, P = s.player; s.horde.tick(); this.direct();
+    const s = this.s, P = s.player; s.horde.tick(); this.direct(); s.breeds.direct();
     for (const e of s.enemies) {
-      if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; }
+      if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; } if (s.breeds.tick(e)) continue;
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue; if (e.rival?.friend) { s.rivals.friend(e); continue; }
       const K = T.enemy[e.spawn.kind], d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); e.calm += DT; if (e.calm > T.poise.rest && e.state !== 'broken') { const most = e.rival?.stance ?? K.poise; e.poise = Math.min(most, e.poise + T.poise.back * most * DT); }
       if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle' && e.state !== 'vault') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
@@ -486,7 +521,7 @@ export class Fight {
   }
   /** Waiting for its turn: close in, then keep its place around the player. */
   private stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
-    const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.rival && s.rivals.stray(e, d, to, walk)) return; if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; } if (e.common && (d <= 32 || s.level.horde)) { s.horde.stalk(e, d, to, sp, walk); return; }
+    const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.rival && s.rivals.stray(e, d, to, walk)) return; if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; } if (e.common && (d <= 32 || s.level.horde) || s.horde.yields(e)) { s.horde.stalk(e, d, to, sp, walk); return; }
     // A great swing is seen coming. A ready umbra steps out of it now and then; one that is open cannot.
     const A = P.act; if (e.spawn.kind === 'umbra' && A?.id === 'heavy' && A.foe === e.id && A.gather <= 0 && A.t >= T.shy.at && A.t < T.shy.at + DT && s.ease > T.pity.guard && s.rand() < T.shy.odds) { A.foe = null; this.drive(e, fwd(to + Math.PI), T.shy.back); return; }
     if (!s.sieged(e) && !s.horde.leads(e) && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hold = this.hold(e), hound = e.spawn.kind === 'hound';
@@ -517,7 +552,7 @@ export class Fight {
     if (A.t >= m.dur) { e.act = null; this.regroup(e); }
   }
   /** One hit of a foe's meets the hero, or does not. */
-  private blow(e: Enemy, h: Hit, m: CastMove) {
+  blow(e: Enemy, h: Hit, m: CastMove) {
     const s = this.s, P = s.player, low = e.spawn.kind === 'hound' ? T.hound.low : 1.5, away = Math.abs(angDiff(yawOf(P.p.x - e.p.x, P.p.z - e.p.z), e.yaw)), d = hdist(e.p, P.p);
     if (P.state === 'finish' || Math.abs(e.p.y - P.p.y) >= low || d > h.reach + T.hurtR || d > 0.7 && away > h.arc) return;
     // A wide sweep goes under anyone who has left the ground.

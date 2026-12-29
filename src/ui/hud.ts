@@ -24,6 +24,9 @@ import { Gloss } from './teach.ts';
 import { Guide, momentOf } from '../teach/guide.ts';
 import { SCENES } from '../story/index.ts';
 import { ArmsUi } from './arms.ts';
+import { Chart } from './chart.ts';
+import { Way } from '../teach/way.ts';
+import { Coach } from '../teach/coach.ts';
 const el = (cls: string, p: HTMLElement, attrs: Record<string, string> = {}) => { const d = h('div', { class: cls, ...attrs }); p.append(d); return d; };
 const DEATH: Record<DeathCause, [string, string]> = {
   '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Hold sprint to leap far. If you fall short, dodge in the air.'], blow: ['Struck down', 'Parry as the pale ring closes, or hold to guard. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
@@ -55,10 +58,11 @@ export class Hud {
   private flame = new Flame(); private cues = new Cues(); private status; private life; /** The one blow in a fight that will not kill him: lit while he has it. */ private last: HTMLElement; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = []; private toll; private count: HTMLElement; private blood: HTMLElement; private vein: HTMLElement; private shade: HTMLElement; private flash: HTMLElement; private drip: HTMLElement; private word: HTMLElement; private lesson; private taught = { seize: 0, use: 0 }; private near = ''; private won = 0;
   private named = new Set<string>(); private rivals = new RivalUi(); /** Lines of the poem as he writes them. */ readonly ink = new Ink();
   /** What there is to learn, said when it is quiet. */ readonly guide = new Guide(SCENES); private gloss = new Gloss();
+  /** The map, where he is on the way, and help with both. */ readonly chart = new Chart(); way: Way | null = null; coach = new Coach(); /** The last thing the level told him. Holding the sight brings it back. */ private recall = ''; private looked = 0;
   private t = { word: 0, sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
-    this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root, this.gloss.root);
+    this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.chart.star, this.cues.root, this.gloss.root, this.chart.root);
     this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="ghost" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.last = art('last', LOZENGE); this.life.append(this.last); this.status.append(this.life); this.gifts = el('gifts', this.status); this.grace = art('grace', '<svg viewBox="0 0 220 5" preserveAspectRatio="none"><path class="bed" d="M2 2.500H218"/><path class="run" d="M2 2.500H218"/></svg>'); this.state = el('state', this.status);
     this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held, this.rivals.root, this.ink.root, this.arms.root, this.arms.card); this.sin = el('sin', root, { role: 'status' }); this.lesson = el('lesson', root);
     this.count = h('span', { class: 'cut' }); this.blood = h('b', {}); this.word = h('p', {}); this.toll = el('toll', root, { 'aria-hidden': 'true' }); this.shade = h('span', { class: 'shade' }); this.flash = h('span', { class: 'flash' }); this.vein = h('span', { class: 'blood' }, this.blood); this.drip = h('i', { class: 'drip' }); this.toll.append(h('div', { class: 'num' }, this.shade, this.count, this.vein, this.flash), this.drip, this.word);
@@ -72,10 +76,11 @@ export class Hud {
 
   event(e: SimEvent) {
     this.arms.event(e);
-    this.rivals.event(e, this.sim);
+    this.rivals.event(e, this.sim); if (this.sim) this.coach.event(e, this.sim);
     switch (e.t) {
-      case 'hint': this.tell(e.text); break;
-      case 'objective': this.t.obj = HOLD.objective; break;
+      case 'hint': this.recall = e.text; this.tell(e.text); break;
+      case 'objective': this.t.obj = HOLD.objective; this.recall = ''; this.chart.show(); break;
+      case 'switch': case 'crumble': this.chart.redraw(); break;
       case 'parry': this.flame.tug(); break;
       case 'last': this.again(this.last, 'burst'); this.tell('Grace holds you up. It will not do so twice in this fight.', 3.4); break;
       case 'guardbreak': this.ward.classList.remove('burst'); void this.ward.offsetWidth; this.ward.classList.add('burst'); break;
@@ -90,7 +95,7 @@ export class Hud {
       case 'unheard': if (this.doom) { this.doom.classList.remove('refused'); void this.doom.offsetWidth; this.doom.classList.add('refused'); } this.t.idle = HOLD.idle; break;
       case 'arm': this.tell(WEAPONS[e.weapon].name, 1.6); break;
       case 'verb': this.tell(LOST[e.verb][e.on ? 1 : 0], 5); break;
-      case 'respawn': this.t.obj = HOLD.objective; break;
+      case 'respawn': this.t.obj = HOLD.objective; this.chart.redraw(); break;
     }
   }
   /** Show a hint. `{jump}`, `{sprint}` and the other action names become the key or button in use. */
@@ -127,13 +132,17 @@ export class Hud {
   progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
-    if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
+    if (s !== this.sim) { this.sim = s; this.way = new Way(s.level); this.coach.begin(); this.recall = ''; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
     if (this.wantCard && !scene && s.tick > 3) { this.wantCard = false; this.title(s); t.card = HOLD.card; } if (fight && P.state === 'attack') t.card = Math.min(t.card, 0.3); /* the fight has begun */ this.on(this.card, t.card > 0 && !dead);
     if (s.objective !== this.objective) { this.objective = s.objective; this.text(this.objText, s.objective); if (s.objective) this.say.textContent = `Objective: ${s.objective}`; t.obj = HOLD.objective + Math.max(0, t.card); }
     this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead); this.on(this.saved, t.saved > 0);
+
+    // Where he is, where the way goes, and what he has not found out for himself. Looking for it brings back the last thing he was told.
+    const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
+    if (run && this.cards) { const say = this.coach.update(s, way, t.hint <= 0 && t.card <= 0 && !this.lesson.classList.contains('on') && !this.guide.now && !this.wantCard, run); if (say && ![...say.matchAll(/\{(\w+)\}/g)].some(m => !this.label(m[1] as ControlAction))) this.tell(say, 6.5); /* nothing is bound to it on this device */ }
 
     // What you may do here. A lie seen through is struck out.
     const p = dead || scene ? null : s.prompt(), lie = p || dead || scene ? null : s.falsePrompt(), key = p ? `${this.label('interact')}|${p.interact}` : lie ? `lie|${lie.interact}` : '';
