@@ -9,8 +9,8 @@ const horns = (c: Ctx, t: number, d: number, degs: number[], v: number, x: { pan
 
 export const BATTLES: Record<string, Score> = {
   // "She brought upon me so much heaviness" (1.52). Downhill at a gallop: the motif stops for breath nowhere, and its last note is always the next one's first.
-  wolf: { mode: 'aeolian', tonic: 50, bpm: 164, bar: 6, durs: [3, 3, 3, 3, 3, 3, 6], gap: 0, palette: [0, -2, 2, -1], wet: 0.35, trim: -2, kit: 'war', brass: 1, trem: 0.5, herald: 'brass', drum: 'D.dD.dD.dDtd', drive: [0, 0, 7, 0, 0, 4, 0, 0, 5, 4, 2, 1], bed: 0.5,
-    song: c => { sing(c, 'strings', 0.55, { deg: 7, legato: 0.9, att: 0.07, pan: -0.3 }); if (c.n % 2) horns(c, 18, 6, [0, fifth(c.s.mode, 0)], 0.6, { swell: true }); } },
+  wolf: { mode: 'aeolian', tonic: 50, bpm: 164, bar: 6, durs: [3, 3, 3, 3, 3, 3, 6], gap: 0, palette: [0, -2, 2, -1], wet: 0.35, trim: -1.4, kit: 'war', brass: 1, trem: 0.5, herald: 'brass', drum: 'D.dD.dD.dDtd', drive: [0, 0, 7, 0, 0, 4, 0, 0, 5, 4, 2, 1], bed: 0.75,
+    song: c => { sing(c, 'strings', 0.44, { deg: 7, legato: 0.96, att: 0.16, pan: -0.3 }); if (c.n % 2) horns(c, 18, 6, [0, fifth(c.s.mode, 0)], 0.6, { swell: true }); } },
   // The banner "which whirling round, ran on so rapidly" (3.53), and the thousands after it. A cry passed from side to side over a drum that cannot rest.
   banner: { mode: 'phrygian', tonic: 49, bpm: 138, bar: 4, durs: [4, 2, 2, 4, 2, 2, 4], gap: 4, palette: [0, 1, -1, 2], wet: 0.4, trim: -1, kit: 'war', brass: 0.7, trem: 0.4, drum: 'D.dtD.dt', drive: [0, 0, 4, 0, 0, 1, 0, 4], bed: 0.5,
     song: c => { for (let k = 0; k < 3; k++) for (const [t, g, p] of [[0, 7, -0.6], [2, 8, 0.6], [4, 7, 0], [6, 5, -0.2]]) c.add({ t: k * 8 + t, d: 1.7, deg: g + c.d, v: 0.5 + 0.1 * k, i: k === 1 ? 'choir_o' : 'choir_a', att: 0.06, rel: 0.5, pan: p, bend: g === 5 ? -1 : 0 }); } },
