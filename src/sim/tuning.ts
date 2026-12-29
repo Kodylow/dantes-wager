@@ -83,7 +83,7 @@ export const T = {
   /** Below this headroom under something closing on you, you are crushed. */
   crush: 1.1,
   /** Riding a stream of air. `reach`: how far beyond its edge a press on the ground takes hold. `lean`: speed across it. `sticky`: how much nearer another stream must be to take you. `head`: cosine beyond which stone is met head on. */
-  fly: { /** Share of the speed across a stream that is kept on entering it. */ carry: 0.4, radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
+  fly: { /** Share of the speed across a stream that is kept on entering it. */ carry: 0.4, radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, /** Seconds of leaning on the edge before it lets go. */ shove: 0.4, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
   /** A press this long after a gust has died still counts as made on it. */
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,

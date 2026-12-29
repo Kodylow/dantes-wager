@@ -13,9 +13,9 @@ const scenes: Scene[] = [
     id: 'dis-mill', canto: 'Canto XXXIV',
     teach: { point: 'The hymn of the Cross is turned inside out: here the banners of the king of Hell go forth, and nothing marches.', source: 'Inferno 34.1-15. The hymn is the Vexilla Regis; the reading is ours.' },
     shots: [
-      { dur: 6, from: at(3, 0.7, 349), to: at(1.5, 1.5, 347), look: at(-1, 5, 300), lookTo: at(0, 14, 200), fov: 44, cast: [dante(0.6, 0, 343, 0), virgil(-1.6, 0, 340.4, 0, 'point')], line: say('Virgil', '“Vexilla Regis prodeunt Inferni” towards us; therefore look in front of thee', 1, 2) },
-      { dur: 7, from: at(-14, 6, 330), to: at(-11, 9, 316), look: at(0, 40, 0), lookTo: at(0, 56, 0), fov: 34, line: say('Dante', 'Appears far off a mill the wind is turning, methought that such a building then I saw', 6, 7) },
-      { dur: 6.5, from: at(4, 5.2, 338), to: at(1.2, 4.4, 334.5), look: at(0, -2, 333), lookTo: at(-0.6, -2, 330), fov: 46, line: say('Dante', 'There where the shades were wholly covered up, and glimmered through like unto straws in glass.', 11, 12) },
+      { dur: 6, from: at(3, 0.7, 389), to: at(1.5, 1.5, 387), look: at(-1, 5, 340), lookTo: at(0, 14, 200), fov: 44, cast: [dante(0.6, 0, 383, 0), virgil(-1.6, 0, 380.4, 0, 'point')], line: say('Virgil', '“Vexilla Regis prodeunt Inferni” towards us; therefore look in front of thee', 1, 2) },
+      { dur: 7, from: at(-14, 6, 370), to: at(-11, 9, 356), look: at(0, 40, 0), lookTo: at(0, 56, 0), fov: 34, line: say('Dante', 'Appears far off a mill the wind is turning, methought that such a building then I saw', 6, 7) },
+      { dur: 6.5, from: at(4, 5.2, 378), to: at(1.2, 4.4, 374.5), look: at(0, -2, 373), lookTo: at(-0.6, -2, 370), fov: 46, line: say('Dante', 'There where the shades were wholly covered up, and glimmered through like unto straws in glass.', 11, 12) },
     ],
   },
   {
@@ -38,6 +38,14 @@ const scenes: Scene[] = [
     ],
   },
   {
+    id: 'dis-hand', canto: 'Canto XXXIV',
+    teach: { point: 'Judecca is named for Judas: here lie those who betrayed the ones who had done them good.', source: 'Inferno 34.10-15, 117. The free hand is ours.' },
+    shots: [
+      { dur: 5.5, from: at(-34.6, -8.4, 260), to: at(-35.4, -8.8, 259), look: at(-36.2, -10.2, 251), fov: 46, cast: [dante(-35.6, -11, 254.6, 0.1)], line: say('Dante', 'Now was I, and with fear in verse I put it, there where the shades were wholly covered up', 10, 11) },
+      { dur: 6.5, from: at(-34.7, -10.2, 253.4), to: at(-35.1, -10.3, 252.6), look: at(-36.7, -10.75, 250.6), fov: 30, line: { who: 'Dante', text: 'One of them had kept a hand out of the ice. It was open. I did not ask who had let it go.', ours: true } },
+    ],
+  },
+  {
     id: 'dis-mouths', canto: 'Canto XXXIV',
     teach: { point: 'He weeps, and he is busy, and he does not notice you. The great rebel is a machine that freezes itself: his own wings make the ice that holds him.', source: `Inferno 34.46-57; ${NARNIA}` },
     shots: [
@@ -47,6 +55,15 @@ const scenes: Scene[] = [
       { dur: 6, from: at(56, 74, 34), to: at(60, 76, 26), look: at(12, 80, 3), fov: 30, line: say('Virgil', 'See how he writhes himself, and speaks no word.', 66) },
       { dur: 5, from: at(-54, 72, 38), to: at(-60, 74, 30), look: at(-12, 80, 3), fov: 30, line: say('Virgil', 'And the other, who so stalwart seems, is Cassius.', 67) },
       { dur: 6, from: at(-44.5, 41.8, 10.5), to: at(-46, 41.8, 11.4), look: at(-52, 41.4, 6), lookTo: at(-56, 40, 8), fov: 44, cast: [virgil(-52.6, 40, 6.6, 1.8), dante(-50, 40, 7.6, 1.6)], line: say('Virgil', 'But night is reascending, and ’tis time that we depart, for we have seen the whole.', 68, 69) },
+    ],
+  },
+  {
+    id: 'dis-fall', canto: 'Canto XXXIV',
+    teach: { point: 'Hell is the wound he made. He fell on this side, and the land fled from him: the rock that recoiled stands above as the mountain of Purgatory.', source: 'Inferno 34.121-126.' },
+    shots: [
+      { dur: 5.5, from: at(24, -66.9, 92), to: at(23.4, -66.7, 90.6), look: at(27, -67.2, 82), lookTo: at(28, -66.4, 78), fov: 50, cast: [virgil(27.6, -68.4, 84, 0.2, 'point'), dante(25.8, -68.4, 86, -0.1)], line: say('Virgil', 'Upon this side he fell down out of heaven', 121) },
+      { dur: 7, from: at(56, -60, 96), to: at(60, -56, 92), look: at(24, -66, 52), lookTo: at(20, -60, 44), fov: 56, line: say('Virgil', 'And all the land, that whilom here emerged, for fear of him made of the sea a veil', 122, 123) },
+      { dur: 5.5, from: at(29.6, -66.6, 89.6), to: at(29, -66.5, 90), look: at(26.6, -67.2, 84.6), fov: 44, cast: [virgil(27.4, -68.4, 84, 0.2), dante(25.6, -68.4, 85.4, -0.4)], line: say('Virgil', 'Left the place vacant here, and back recoiled.', 126) },
     ],
   },
   {

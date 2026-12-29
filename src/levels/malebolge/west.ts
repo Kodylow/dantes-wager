@@ -48,9 +48,13 @@ export function west(k: Build) {
 
   // --- 8. Evil counsellors: a valley of flames under broken spires. The city at its tallest. ---
   const e = ditch(8), r = dikeTop(7); k.bed(e, [-294, -336]);
-  k.go('run', -302, r, -309);
-  k.step(-302, r + 0.6, -317, 4, 4, 20); k.up(-302, r + 8, -323, 5, 4, 28);
-  k.step(-309, r + 8.4, -323.5, 3, 3, 28); k.step(-313, r + 7, -329, 3, 3, 27);
+  // A spar of the ruined town still swings across it. Ride it under two archers.
+  k.go('run', -318, r, -309); k.go('run', -340, r, -309); k.step(-340, r + 0.8, -317.5, 4, 4, 21); k.up(-341, r + 6.5, -324, 5, 4.4, 27);
+  k.rest('cp7a', -341, r + 6.5, -324, 'Cross over the flames', 5, 5);
+  const spar = k.mover(k.slab(-336, r + 6.4, -323.5, 3.8, 3.8, 0.9, { skin: 'masonry' }), [at(0, 0, 0), at(22.4, 0, 0)], { speed: 3.2, pause: 1.6 });
+  k.foe('spire1', 'archer', -327, r + 9, -338, 'spires'); k.slab(-327, r + 9, -338, 4, 4, 29, { climb: true, skin: 'masonry' });
+  k.foe('spire2', 'archer', -319, r + 5, -314.5, 'spires'); k.slab(-319, r + 5, -314.5, 3.4, 3.4, 26, { climb: true, skin: 'masonry' });
+  k.ride(spar, 1); k.step(-309, r + 8.4, -323.5, 3, 3, 28); k.step(-313, r + 7, -329, 3, 3, 27);
   k.up(-306, r + 13, -331, 6, 5, 33); k.step(-299, r + 12.4, -332, 4, 4, 1.4);
   k.slab(-296, r + 12, -339.5, 4, 8, 1.6); k.go('run', -296, r + 12, -340.5, 3);                                          // the prow
   k.leaps.push({ zone: zone(-296, r + 13.5, -341.5, 5, 4, 5), to: at(-296, dikeTop(8), -351) }); k.go('leap', -296, dikeTop(8), -351);
@@ -89,7 +93,7 @@ export function west(k: Build) {
 
   // --- 10. Falsifiers: everything has a counterfeit, and now the plain one is the lie. ---
   const p = ditch(10), w = p.floor; // Its floor has fallen through in the middle, and the well shows below.
-  k.bed({ ...p, x0: -263 }, null); k.bed({ ...p, x1: -291 }, null); k.slab(-277, w, -406.5, 28, 9, 3, { skin: 'earth' }); k.spans.push({ c: at((p.x0 + p.x1) / 2, w - 1.5, (p.za + p.zb) / 2), h: at((p.x1 - p.x0) / 2, 1.5, 15) }); k.dx = SHIFT[10];
+  k.bed({ ...p, x0: -263 }, null); k.bed({ ...p, x1: -291 }, null); k.slab(-277, w, -406.5, 28, 9, 3, { skin: 'earth' }); k.spans.push({ c: at((p.x0 + p.x1) / 2, w - 1.5, (p.za + p.zb) / 2), h: at((p.x1 - p.x0) / 2, 1.5, 15) }); k.wall(-262.6, w, -421.5, 0.7, 21, 1.2); k.wall(-291.4, w, -421.5, 0.7, 21, 1.2); k.dx = SHIFT[10];
   k.slab(-294, p.outer, p.za - 0.5, 4, 1, 20, { climb: true }); k.slab(-338, p.inner, p.zb + 0.5, 4, 1, 16, { climb: true });
   k.go('run', -306, dikeTop(9), -399);
   k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.falseStone(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-294.5, -51, -410.5, 4, 4, 8, 'marble');
@@ -97,8 +101,9 @@ export function west(k: Build) {
   for (const [x, z] of [[-324, -414], [-289, -425], [-326, -424], [-280, -411]]) k.slab(x, w + 1.2, z, 4, 3, 2, { skin: 'earth' });
   k.foe('false1', 'umbra', -288, w, -417, 'falsifiers'); k.foe('false2', 'umbra', -282, w, -421, 'falsifiers');
   k.triggers.push({ id: 'listen', zone: zone(-283 + k.dx, w + 1.5, -412, 7, 4, 7), interact: 'Stay and hear them quarrel', lie: true, actions: [{ do: 'cutscene', id: 'malebolge-shame' }] });
+  k.foe('false3', 'archer', -276, w + 6, -427.5, 'falsifiers');
   k.go('fight', -290, w, -417); k.go('run', -276, w, -420);
-  k.up(-276, w + 6, -427, 6, 5, 8, 'marble'); 
+  k.up(-276, w + 6, -427, 6, 5, 8, 'marble'); k.go('fight', -276, w + 6, -427); 
   // Master Adam's coin: a road struck from bad gold, and no other road. Every piece is false, sense says so, and you must run on it all the same.
   k.dx = 0; const coin = (x: number, z: number) => { k.falseStone(x, w + 6, z, 4, 4, false, 0.8); k.go('run', x, w + 6, z, 1.6); };
   k.hint('h-coin', -246, w + 6, -427, 'All of it is false, and there is no other way. Each piece holds for one breath. Run.');
@@ -106,6 +111,10 @@ export function west(k: Build) {
   k.slab(-267.5, w + 6, -426, 5, 6, 34, { climb: true, skin: 'marble' }); k.go('run', -267.5, w + 6, -426);
   for (const [x, z] of [[-272, -425], [-276, -425], [-276, -421], [-276, -417], [-280, -417], [-284, -417], [-284, -421], [-284, -425], [-288, -425]]) coin(x, z);
   k.rest('cp10a', -246, w + 6, -427, 'Run on what is false', 6, 5); k.rest('cp10b', -267.5, w + 6, -426, undefined, 5, 6);
+  // The hard secret: a stone under the coins, reached only by standing still on a false one and letting it take you.
+  k.slab(-280, w, -417, 5, 5, 2, { skin: 'marble' }); k.slab(-285.5, w - 5, -414.5, 3, 3, 2); k.slab(-279, w - 9.5, -406.5, 11, 8, 2);
+  k.slab(-274, w - 9.5, -412.9, 6, 4.8, 2); k.slab(-272.6, w, -411.3, 3, 0.8, 9.6, { climb: true });                                                            // and the way back up
+  k.triggers.push({ id: 'ape', zone: zone(-279, w - 8, -405.5, 6, 4, 5), interact: 'Turn the face to the light', actions: [{ do: 'cutscene', id: 'malebolge-capocchio' }] });
   k.up(-292.5, w + 7, -426, 5, 6, 9, 'marble'); k.up(-292.5, w + 13, -430, 5, 2, 15, 'marble'); k.up(-292.5, dikeTop(10), -431.6, 5, 1, 18);
 
   // --- The brink. "Less than night, and less than day" (31.10). ---
