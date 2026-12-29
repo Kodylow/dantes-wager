@@ -63,6 +63,7 @@ export const T = {
   /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
   shy: { odds: 0.8, at: 0.27, back: 2.2 },
   /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */
+  /** A jet that burns foes too: seconds between two bites, what each does, and how much of a burn it leaves. */ bake: { every: 0.36, dmg: 15, /** On the great ones, before their hide. */ great: 60, poise: 18, charge: 0.35 },
   brute: { hide: 0.35, bystander: 40, dash: 110, dazed: 2.4 },
   archer: { loose: 0.95 },
   lunge: 4.4, takedownRange: 2.3,
