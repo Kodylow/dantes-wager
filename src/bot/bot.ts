@@ -43,6 +43,8 @@ export class Bot {
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     if (!hunted && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
     if (!wp) return;
+    // A fight can end on the very thing the way goes on by, already under way: nobody would leap off it to walk back to where the fight began.
+    if (P.state === 'ground' && P.on && wp.mode !== 'ride') for (let j = this.i + 1; j <= this.i + 3; j++) { const w = s.level.route[j]; if (w?.mode === 'ride' && w.on === P.on.id && s.movers.some(m => m.solid === w.on && m.on && hdist(P.p, wp.p) > 8)) { this.i = j - 1; this.advance(); return this.hold(inp); } }
     if (wp.mode === 'ride') return this.ride(inp, wp.on!, wp.p, wp.r ?? 1);
     const dx = wp.p.x - P.p.x, dz = wp.p.z - P.p.z, d = Math.hypot(dx, dz), dy = wp.p.y - P.p.y, next = s.level.route[this.i + 1];
     if (d < (wp.r ?? 0.9) && Math.abs(dy) < 0.8 && P.state === 'ground') {

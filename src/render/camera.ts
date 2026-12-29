@@ -22,7 +22,7 @@ const C = {
   fight: { dist: 3.55, side: 0.8, up: -0.04 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
   /** While something is in the hand: nearer, further out over the shoulder, a longer lens. */ aim: { dist: -0.5, side: 0.25, fov: -3 },
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
-  crowd: { full: 6, dist: 2.8, up: 1.9, side: 0.25, fov: 12, pitch: -0.1, tilt: -0.03, least: 3.45, rush: 0.085, turn: 0.7 },
+  crowd: { full: 6, dist: 2.8, up: 1.45, side: 0.25, fov: 12, pitch: -0.1, tilt: -0.23, least: 3.45, rush: 0.085, turn: 0.7 },
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
   fightMax: 5.3, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
