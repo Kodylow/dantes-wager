@@ -13,6 +13,7 @@ import { found } from './found.ts';
 import { furnace } from './furnace.ts';
 import { gale } from './gale.ts';
 import { goliath } from './goliath.ts';
+import { gullet } from './gullet.ts';
 import { lantern } from './lantern.ts';
 import { lifted } from './lifted.ts';
 import { nailed } from './nailed.ts';
@@ -21,7 +22,7 @@ import { planted } from './planted.ts';
 import { scissors } from './scissors.ts';
 import { sheaf } from './sheaf.ts';
 
-export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted };
+export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet };
 const all = Object.entries(CUTS) as [ExecutionId, Cut][];
 /** By the names the bodies ask for. */
 export const EXECUTION_CUTS: Record<string, Motion> = Object.fromEntries(all.flatMap(([id, c]) => [[`finish/${id}/hero`, c.hero ?? STAND.hero], [`finish/${id}/foe`, c.foe ?? STAND.foe], [`finish/${id}/foe2`, c.foe2 ?? STAND.foe]]));
