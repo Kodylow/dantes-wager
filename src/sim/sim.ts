@@ -107,6 +107,7 @@ export class Sim {
   cutscene: string | null = null;
   fired = new Set<string>(); seenScenes = new Set<string>();
   events: SimEvent[] = [];
+  /** What happened between two ticks, as a scene ended. The next tick tells it with its own, or nobody would ever hear of it: a set won by a scene, or the way out. */ private late: SimEvent[] = [];
   /** Sense is held (and has not been taken away): false things are to be drawn as false. */
   sensing = false;
   movers: MoverState[] = []; hazards: HazardState[] = []; sieges: SiegeState[] = []; chases: ChaseState[] = []; arrows: Arrow[] = [];
@@ -238,7 +239,7 @@ export class Sim {
   endCutscene() { const id = this.cutscene; if (!id) return; this.seenScenes.add(id); this.viewed.add(id); this.cutscene = null; this.hitstop = 0; /* a blow held still when the scene began is not taken up again after it */
     // A checkpoint saved as the scene began must remember it as seen, or nothing that waits on it could happen after a death.
     if (this.snap.fired.has(this.scenedBy)) this.snap.seen.add(id);
-    this.triggers(); }
+    const n = this.events.length; this.triggers(); this.late.push(...this.events.slice(n)); }
 
   /** What share of a blow lands, after deaths at this checkpoint. */
   /** What the player has asked for in the settings: the share of each wound that is felt, and how wide his hand looks for something to throw at. It is no part of a save. */
@@ -249,7 +250,7 @@ export class Sim {
   /** Advance exactly one 1/60 s tick. Returns the events it produced. */
   step(inp: Input): SimEvent[] { this.advance(inp); this.guardians.tick(inp); if (!this.cutscene && !this.done) this.boons.tick(); return this.events; }
   private advance(inp: Input): SimEvent[] {
-    this.events = []; this.tick++; this.sensing = inp.sense && !this.cutscene && this.player.state !== 'dead' && this.can('sense');
+    this.events = this.late; this.late = []; this.tick++; this.sensing = inp.sense && !this.cutscene && this.player.state !== 'dead' && this.can('sense');
     for (const b of BTNS) {
       const on = !!inp[b]; if (on && !this.held[b] && (b === 'attack' || b === 'heavy')) this.pressed = this.time; if (on && !this.held[b]) this.buf[b] = (b === 'attack' || b === 'heavy' || b === 'hand' || b === 'arm' || b === 'armBack') && this.player.act ? T.queue : T.buffer; else if (this.hitstop <= 0 && this.player.still <= 0) this.buf[b] = Math.max(0, this.buf[b] - DT);
       this.held[b] = on;
@@ -748,6 +749,8 @@ export class Sim {
     return true;
   }
   kill(cause: DeathCause) { const P = this.player; if (P.state === 'dead') return; P.hp = 0; P.stream = null; P.lean = 0; this.flight.reset(); P.climb = null; P.move = null; P.dive = null; P.act = null; P.ask = null; P.fin = null; P.lock = null; P.on = null; P.vel = v(); this.cause = cause; this.set('dead'); this.deaths++; this.struggle++; this.at('death'); }
+  /** The player asks for his last checkpoint: from a corner with no way out, or a fight begun badly. It is a death that nobody counts. The next tick wakes him there. */
+  giveUp() { if (this.cutscene || this.done || this.player.state === 'dead') return; const n = this.events.length, { deaths, struggle } = this; this.kill('fall'); this.events.length = n; this.deaths = deaths; this.struggle = struggle; this.player.t = T.again.wait + 1; }
   /** Death undoes everything since the checkpoint, except enemy groups wiped out and cutscenes watched. */
   private respawn() {
     const s = this.snap; this.cpWanted = false; this.clock = s.clock;

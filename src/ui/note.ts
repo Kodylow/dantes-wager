@@ -16,12 +16,10 @@ export class NotePad {
     const send = () => { this.shut(); this.desk.send(tag, words.value.trim()); };
     // A number before any word picks the kind, and Enter sends. Keys pressed here never reach the game: see Nav.
     words.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); send(); } else { const t = words.value ? undefined : TAGS[+(e.data ?? 0) - 1]; if (t && e.data?.length === 1) { e.preventDefault(); pick(t); } } });
-    this.root = h('section', { class: 'note', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tell us about this' }, h('div', { class: 'tags' }, ...picks), words, h('p', { class: 'foot' }, h('button', { type: 'button', class: 'send', click: send }, h('kbd', {}, 'Enter'), 'Send and play on'), h('button', { type: 'button', click: () => this.shut(true) }, h('kbd', {}, 'Esc'), 'Never mind')));
+    this.root = h('section', { class: 'note', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tell us about this' }, h('div', { class: 'tags' }, ...picks), words, h('p', { class: 'foot' }, h('button', { type: 'button', class: 'send', click: send }, h('kbd', {}, 'Enter'), 'Note it and play on'), h('button', { type: 'button', click: () => this.shut(true) }, h('kbd', {}, 'Esc'), 'Never mind')));
     this.ui.append(this.root); this.leave = this.nav.enter(this.root, { back: () => this.shut(true), focus: words, guard: 0 });
   }
   private shut(quiet = false) { if (!this.root) return; this.leave(); this.root.remove(); this.root = null; this.desk.close(); if (quiet) this.toast.classList.remove('on'); }
-  /** One line at the top of the screen. With `copy`, a button that puts those words on the clipboard. */
-  tell(text: string, copy?: () => string) {
-    clearTimeout(this.timer); const b = copy && h('button', { type: 'button', click: () => { (navigator.clipboard?.writeText(copy()) ?? Promise.reject()).then(() => { b!.textContent = 'Copied'; }, () => { b!.textContent = 'Could not copy'; }); } }, 'Copy them'); this.toast.replaceChildren(text, ...(b ? [b] : [])); this.toast.classList.add('on'); this.timer = setTimeout(() => this.toast.classList.remove('on'), copy ? 9000 : 2600);
-  }
+  /** One line on the screen. `long`: there is something in it to read. */
+  tell(text: string, long = false) { clearTimeout(this.timer); this.toast.textContent = text; this.toast.classList.add('on'); this.timer = setTimeout(() => this.toast.classList.remove('on'), long ? 6500 : 2600); }
 }
