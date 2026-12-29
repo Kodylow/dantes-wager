@@ -11,14 +11,14 @@ export function face(u: number, y: number, seed: number, k: number) {
 }
 /** Where the rock ends against the sky: broken towers with gaps between them, never a smooth hill. */
 export function sky(u: number, seed: number, k: number) {
-  const U = u / k + noise(u / k / 5, seed, 4) * 4, t = U / 13, i = Math.floor(t), f = t - i, tower = (hash(i, seed, 3) * 13 + 3) * smooth(0, 0.1 + hash(i, seed, 6) * 0.2, f) * smooth(1, 0.8, f), q = Math.floor(U / 3.1 + hash(i, seed, 8));
+  const U = u / k + noise(u / k / 19, seed, 4) * 26, t = U / 13, i = Math.floor(t), f = t - i, tower = (hash(i, seed, 3) * 13 + 3) * smooth(0, 0.1 + hash(i, seed, 6) * 0.2, f) * smooth(1, 0.8, f), q = Math.floor(U / 3.1 + hash(i, seed, 8));
   return (tower + hash(q, seed, 7) * 3.6 + noise(U / 1.3, seed, 8) * 1.6 + ridge(U / 31, seed, 2) * 7) * k;
 }
 /** The cliffs that shut the sides of each strip, as one leaning, ledged, ragged wall that falls away behind into the far rings. */
 export function cliff(o: Soup, c: Cliff) {
   const z0 = c.floor[0].z0, z1 = c.floor[c.floor.length - 1].z1, nu = Math.round((z0 - z1) / 1.5), rows = 40, back = 5, seed = Math.round(c.x) + c.e * 7;
   /** Ground under the wall: a dike shoulders out of the cliff where it meets it. */
-  const under = (z: number) => { let y = 1e9, m = 0; for (const f of c.floor) if (z <= f.z0 + 0.01 && z >= f.z1 - 0.01) y = Math.min(y, f.y); for (const f of c.floor) if (z < f.z0 + 2.5 && z > f.z1 - 2.5 && f.y < 1e8) m = Math.max(m, f.y > y ? f.y : -1e9); return { y, near: m }; };
+  const under = (z: number) => { let y = 1e9, m = -1e9; for (const f of c.floor) if (z <= f.z0 + 0.01 && z >= f.z1 - 0.01) y = Math.min(y, f.y); for (const f of c.floor) if (z < f.z0 + 2.5 && z > f.z1 - 2.5 && f.y < 1e8) m = Math.max(m, f.y > y ? f.y : -1e9); return { y, near: m }; };
   o.grid(nu, rows + back, (i, j) => {
     const end = i === 0 || i === nu, z = z0 + (z1 - z0) * i / nu, g = under(z), foot = Math.max(g.y, g.near), low = Math.min(g.y, g.near > -1e8 ? g.near - 20 : g.y) - 4;
     const top = crest(z - 8) + 4 + sky(z, seed, 1), v = Math.min(1, j / rows), y = low + (top - low) * v, h = Math.max(0, y - foot - 0.6);

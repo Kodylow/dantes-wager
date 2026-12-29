@@ -101,7 +101,7 @@ function chunk(near: Cut, far: Cut) {
   const c = box.getCenter(new Vector3()), r = box.getSize(new Vector3()).length() / 2; l.position.copy(c);
   const set = (gs: BufferGeometry[], cast: boolean) => { const all = new Group(); gs.forEach((q, i) => { if (q.index!.count) all.add(mesh(q, cast, i === 1)); }); return all; };
   const all = set(g, true), f = far.map(q => q.build());
-  for (const [m, d] of [[all, 0], [set(f, true), r + 10], [mesh(f.length > 1 && f.every(q => q.index!.count) ? mergeGeometries(f)! : f.find(q => q.index!.count) ?? f[0], false), r + 40]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
+  for (const [m, d] of [[all, 0], [set(f, true), r + 4], [mesh(f.length > 1 && f.every(q => q.index!.count) ? mergeGeometries(f)! : f.find(q => q.index!.count) ?? f[0], false), r + 34]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
 /** Living rock, and laid blocks. */
 type Cut = [Soup, Soup]; const cut = (): Cut => [new Soup(), new Soup()];
