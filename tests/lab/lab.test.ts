@@ -5,6 +5,7 @@ import type { Level } from '../../src/sim/types.ts';
 import { KINDS } from '../../tools/lab/players.ts';
 import { observe, type Run } from '../../tools/lab/observe.ts';
 import { problems, spots, standIn, type Pictures } from '../../tools/lab/problems.ts';
+import { facts, pace, quiet } from '../../tools/lab/pace.ts';
 import { wiring } from '../../tools/lab/wiring.ts';
 import { arena as ring, FIGHTS } from '../../tools/combat.ts';
 import { affected } from '../../tools/lab/affected.ts';
@@ -70,6 +71,31 @@ describe('what bots walk past', () => {
   it('the sprinter leaves an optional fight alone and returns for a gate', () => {
     const foes = (z: number) => [{ id: 'e', kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: 'g' }], free = observe(field({ enemies: foes(-14), triggers: [exit(-36)] }), 'sprinter', 1), held = observe(field({ enemies: foes(-14), triggers: [exit(-36, { cleared: 'g' })] }), 'sprinter', 1);
     expect(free.ok && free.kills === 0).toBe(true); expect(held.ok, held.why).toBe(true); expect(held.kills).toBe(1);
+  });
+});
+describe('where there is nowhere to run', () => {
+  const boat = () => { const k = new Kit(); k.slab(0, 0, 0, 6, 10, 1); k.slab(0, 0, -60, 6, 10, 1); k.slab(0, 0, -11, 6, 10, 1); return k; };
+  it('the sprinter fights aboard a boat that waits for the fight', () => {
+    const k = boat(), id = k.solids.at(-1)!.id; k.mover(k.solids.at(-1)!, [at(0, 0, 0), at(0, 0, -38)], { id: 'm', mode: 'once', speed: 5, off: true }); k.go('run', 0, 0, -3); k.route.push({ p: at(0, 0, -49), mode: 'ride', on: id }); k.go('run', 0, 0, -60);
+    const r = observe(build(k, { enemies: [{ id: 'e', kind: 'umbra', p: at(0, 0, -13), yaw: Math.PI, group: 'g' }], triggers: [{ id: 'go', cleared: 'g', actions: [{ do: 'switch', id: 'm', on: true }] }, exit(-61)] }), 'sprinter', 1, 240);
+    expect(r.ok, r.why).toBe(true); expect(r.kills).toBe(1);
+  });
+  it('and where it is told to hold a place', () => {
+    const k = new Kit(); k.slab(0, 0, 0, 20, 40, 1); k.route.push({ p: at(0, 0, -5), mode: 'wait', until: 'won' }); k.go('run', 0, 0, -16);
+    const r = observe(build(k, { enemies: [{ id: 'e', kind: 'umbra', p: at(0, 0, -9), yaw: Math.PI, group: 'g' }], triggers: [{ id: 'won', cleared: 'g', actions: [] }, exit(-17, { after: 'won' })] }), 'sprinter', 1, 240);
+    expect(r.ok, r.why).toBe(true); expect(r.kills).toBe(1);
+  });
+});
+describe('pacing', () => {
+  it('adds up to the whole run, and names the longest stretch with nothing new', () => {
+    const k = new Kit(); k.slab(0, 0, -50, 10, 120, 1); for (const z of [-20, -50, -80, -100]) k.go('run', 0, 0, z);
+    const l = build(k, { triggers: [{ id: 'a', zone: zone(0, 1, -20, 9, 4, 2), actions: [{ do: 'objective', text: 'Walk on' }] }, { id: 'b', zone: zone(0, 1, -30, 9, 4, 2), actions: [{ do: 'hint', text: 'Far to go' }] }, { id: 'shrine', zone: zone(40, 1, -30, 1, 1, 1), actions: [{ do: 'cutscene', id: 'nowhere' }] }, exit(-100)] });
+    const runs = [observe(l, 'expert', 1), observe(l, 'novice', 1)], p = pace(l, runs), q = quiet(runs[0]);
+    expect(p.beats.map(b => b.name)).toEqual(['before any objective', 'Walk on']); expect(p.beats.reduce((n, b) => n + b.secs.expert, 0)).toBeCloseTo(p.time.expert, 0);
+    expect(q.from).toBe('hint "Far to go"'); expect(q.to).toBe('the end'); expect(p.secrets).toEqual(['shrine']); expect(facts(p).join(' ')).toContain('No expert or novice died');
+  });
+  it('a guardian that yields is something new, and is getting further', () => {
+    const l = Object.values(LEVELS).find(x => x.guardians?.length)!, r = observe(l, 'expert', 1), id = l.guardians![0].id; expect(r.news.some(n => n.what === `${id}.won`)).toBe(true); expect(new Set(r.news.map(n => n.what)).size).toBe(r.news.length);
   });
 });
 describe('pictures', () => {

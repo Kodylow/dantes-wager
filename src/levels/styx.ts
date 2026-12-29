@@ -6,9 +6,9 @@ import { at, Kit, level, zone } from './kit.ts';
  *  an enemy no anger can beat. Water stands at y = 0. The road runs towards -Z.
  *
  *  Every solid is drawn by `src/render/props/styx/world.ts` from the kind in its id ("stone:12"), so it is hidden here. */
-export type Kind = 'rock' | 'mud' | 'stone' | 'wood' | 'iron' | 'wall' | 'boat' | 'door' | 'ghost' | 'bars';
+export type Kind = 'rock' | 'mud' | 'stone' | 'wood' | 'iron' | 'wall' | 'boat' | 'door' | 'ghost' | 'bars' | 'hulk' | 'rise';
 /** Underfoot, for the sound of steps. */
-const SKIN: Record<Kind, string> = { rock: 'rock', mud: 'earth', stone: 'masonry', wood: 'bark', iron: 'iron', wall: 'iron', boat: 'bark', door: 'iron', ghost: 'masonry', bars: 'iron' };
+const SKIN: Record<Kind, string> = { rock: 'rock', mud: 'earth', stone: 'masonry', wood: 'bark', iron: 'iron', wall: 'iron', boat: 'bark', door: 'iron', ghost: 'masonry', bars: 'iron', hulk: 'bark', rise: 'masonry' };
 /** The far shore was laid out against the tower, then moved this many metres down the lake so that the boat has water to cross.
  *  Everything past the boat is written in the old numbers and shifted by `down`. The dressing and the story shift by it too. */
 export const SEA = 110;
@@ -25,7 +25,7 @@ const foe = (group: string, x: number, y: number, z: number, o: { kind?: EnemyKi
 /** Places the story and the dressing need to agree on. */
 export const PLACE = {
   brow: v(4, 38, -8), landing: v(4, 0.6, -30), hold: v(30, -5.2, -119), crown: v(12, 34, -206), boat: v(12, 1.2, -236),
-  quay: v(12, 1, -260 - SEA), gate: v(-84, 3, -322 - SEA), virgil: v(-92, 3, -262 - SEA), throne: v(-5, 27, -99), wallZ: -322 - SEA,
+  quay: v(12, 1, -260 - SEA), gate: v(-84, 3, -322 - SEA), virgil: v(-92, 3, -262 - SEA), throne: v(-5, 27, -99), bow: v(121.5, 4.4, -157.5), wallZ: -322 - SEA,
 } as const;
 
 // --- 1. The gully of the boiling fount (7.100–108): high, no enemies, straight down ------------------------------
@@ -77,24 +77,44 @@ foe('c', 29, 0.8, -155);
 foe('c2', 31, 0.8, -158, { kind: 'brute', dormant: true });
 go('run', 30, 0.8, -147); go('fight', 30, 0.8, -153);
 
-// --- 4b. The graveyard of wrecks: "a great arc 'twixt the dry bank and the swamp" (7.128). High road on the masts ----
+// --- 4b. The fleet: "a great arc 'twixt the dry bank and the swamp" (7.128). One open harbour, solved in any order -------
+// Three chains hold the road to the tower under water. Each hangs on a different fight: wading, on a ship going down, on a mast.
+// High road: over the spars, quick and dry. Low road: through the mire, slow, and out of the archer's line behind the hatches.
 put('wood', 51, 1.7, -152, 10, 8, 5); go('run', 51, 1.7, -152);
-put('wood', 60, 12, -153, 2.4, 2.4, 17, true); go('climb', 60, 12, -153);
-put('wood', 69, 11.6, -154, 10, 1.4, 0.9); go('run', 66, 11.6, -154); go('run', 72, 11.6, -154);
-put('wood', 79.5, 12.4, -156, 3, 3, 17); go('run', 79.5, 12.4, -156);
-put('stone', 86, 9, -162, 4, 4, 14); go('run', 86, 9, -162);
-put('wood', 98, 4.5, -168, 16, 14, 9); go('run', 94, 4.5, -166);
-put('wood', 101, 5.4, -165, 4, 0.8, 0.9); put('wood', 104, 7.5, -171, 3, 4, 3, true);
-foe('g', 100, 4.5, -167, { yaw: Math.PI / 2 }); foe('g0', 104, 7.5, -171, { yaw: Math.PI / 2, kind: 'archer' });
-foe('g2', 102, 4.5, -167, { dormant: true }); foe('g2', 97, 4.5, -173, { dormant: true });
-go('fight', 98, 4.5, -168);
-put('wood', 98, 11, -178, 12, 6, 15, true); go('climb', 98, 11, -178);
-put('wood', 84.5, 10.4, -179, 9, 1.4, 0.9); go('run', 87, 10.4, -179); go('run', 81.5, 10.4, -179);
-put('stone', 75, 9, -181, 3, 3, 14); go('run', 75, 9, -181);
-put('wood', 64, 4.6, -184, 12, 9, 9);
-foe('h', 66, 4.6, -182, { patrol: [[67, -182], [60, -186]] }); foe('h', 60, 4.6, -184, { yaw: Math.PI / 2 });
-go('run', 67, 4.6, -183); go('fight', 63, 4.6, -184);
-for (const [x, y, z] of [[53, 2.8, -183], [45, 1.9, -181], [37, 1.6, -182], [30.5, 1.4, -181]]) { put('stone', x, y, z, 4, 4, 6); go('run', x, y, z); }
+put('wood', 60, 12, -153, 2.4, 2.4, 17, true); put('wood', 69, 11.6, -154, 10, 1.4, 0.9); put('wood', 79.5, 12.4, -156, 3, 3, 17); put('stone', 86, 9, -162, 4, 4, 14, true);   // the spars
+put('wood', 60.5, 0.5, -160.5, 5, 5, 3); go('run', 60.5, 0.5, -160.5);
+// I. The drowned deck: waist deep. Whoever stands still to fight goes under; the hatches are dry, and small.
+const DEEP = -0.8; put('wood', 77, DEEP, -170, 22, 14, 3); for (const [x, z] of [[74.5, -166.8], [80.5, -173.6]]) { put('wood', x, -0.36, z, 4.6, 4.6, 0.6); put('wood', x, 0.08, z, 3, 3, 0.6); }
+for (const z of [-163.2, -176.8]) put('wood', 77, 0.25, z, 22, 0.4, 2); for (const x of [66.2, 87.8]) put('wood', x, 0.25, -170, 0.4, 13.2, 2);   // her bulwarks stand out of the water, so the edge can be seen
+put('wood', 68.5, 3.4, -174, 5, 6, 7, true); put('wood', 86.8, 3.8, -169, 2.4, 2.4, 7, true);                                // her forecastle, with the first chain, and the stump of a mast to leap from
+foe('ua', 68, 3.4, -174, { yaw: -Math.PI / 2, kind: 'archer' });
+for (const [x, z] of [[79, -169], [77, -173]]) foe('u', x, DEEP, z, { yaw: Math.PI / 2, dormant: true });
+foe('u2', 84.5, DEEP, -165.5, { yaw: Math.PI / 2, dormant: true, kind: 'brute' });
+k.mire(zone(86, -1.7, -172.5, 46, 2.9, 25), { id: 'marsh' });
+go('run', 69, DEEP, -166); go('fight', 78, DEEP, -170.5); go('climb', 69.5, 3.4, -174); go('interact', 68, 3.4, -174); go('run', 76, DEEP, -171); go('climb', 86.8, 3.8, -169);
+// II. The ship that goes down. Her deck is cut into strakes, each sinking its own distance in the same time, so she lists as she settles.
+/** Seconds she takes to settle, and how far the deck has gone at `z` by then: she goes down by the head. */
+export const LIST = { secs: 26, x: 99, z: -168, w: 16, d: 14, top: 4.5, drop: (z: number) => 6.1 - 2.6 * (-161.78 - z) / 12.44 } as const;
+const list = (s: ReturnType<typeof put>, z: number) => k.mover(s, [at(0, 0, 0), at(0, -LIST.drop(z), 0)], { id: `list:${s.id}`, mode: 'once', speed: LIST.drop(z) / LIST.secs, ease: false, off: true });
+const strakes = Array.from({ length: 9 }, (_, i) => { const z = -161 - (i + 0.5) * LIST.d / 9; return list(put('hulk', LIST.x, LIST.top, z, LIST.w, LIST.d / 9, 1), z); });
+strakes.push(list(put('hulk', 104, 6.9, -171, 3, 4, 2.4), -171), list(put('hulk', 97.4, 12, -167, 0.5, 0.5, 7.4), -167));    // the block the archer stands on, and her mast
+put('wood', 98, 8, -179, 12, 8, 13, true);                                 // her sterncastle has already found the bottom
+foe('g', 100, 4.5, -167, { yaw: Math.PI / 2 }); foe('g0', 104, 6.9, -171, { yaw: Math.PI / 2, kind: 'archer' });
+foe('g2', 102.2, 4.5, -164, { dormant: true }); foe('g2', 99.8, 4.5, -173, { dormant: true });
+const LATE = 17; for (const x of [94, 101]) foe('g3', x, LIST.top - LIST.drop(-161.78) * LATE / LIST.secs, -161.9, { dormant: true });   // over her bow, once it is near enough to the water
+k.ride(strakes[6], 1); go('climb', 98, 8, -176.5); go('interact', 98, 8, -179);
+// III. The mast: three metres of footing over open water. No side to step to, so the parry is all there is.
+put('wood', 81, 7.6, -180, 18.4, 3, 0.9); put('wood', 64, 6.6, -184, 12, 9, 11, true);
+foe('m', 80, 7.6, -180, { yaw: -Math.PI / 2 });
+for (const x of [73.2, 88.8]) foe('m2', x, 7.6, -180, { dormant: true, yaw: x > 80 ? Math.PI / 2 : -Math.PI / 2 });         // then from both ends
+go('run', 93, 8, -180); go('fight', 81, 7.6, -180); go('climb', 69, 6.6, -181); go('interact', 62, 6.6, -185);
+/** Where each chain is made fast, and the stone of the road it holds down. */
+export const CHAINS = [{ id: 'chain1', post: v(67.4, 3.4, -174), stone: v(45, 1.9, -181) }, { id: 'chain2', post: v(98, 8, -181), stone: v(37, 1.6, -182) }, { id: 'chain3', post: v(60.6, 6.6, -186), stone: v(53, 2.8, -183) }] as const;
+// Another secret: out along the broken stumps to the east, the bow of a ship that is only a bow, and one who sings in it.
+for (const [x, y, z] of [[109, 6.8, -177], [114.6, 6.2, -171.5], [118.6, 6.8, -165]]) put('wood', x, y, z, 1.9, 1.9, 11);
+put('wood', 121.5, 4.4, -157.5, 5, 6, 8);
+const raised = CHAINS.map(({ stone: q }) => k.mover(put('rise', q.x, q.y, q.z, 4, 4, 6), [at(0, -q.y - 1.6, 0), at(0, 0, 0)], { mode: 'once', speed: 1.4, off: true }));
+put('stone', 30.5, 1.4, -181, 4, 4, 6); for (const [x, y, z] of [[53, 2.8, -183], [45, 1.9, -181], [37, 1.6, -182], [30.5, 1.4, -181]]) go('run', x, y, z);
 
 // --- 5. The tower of the two flames (8.1–6) ------------------------------------------------------------------------
 put('mud', 12, 1.2, -181.5, 26, 7, 5); go('run', 12, 1.2, -181);
@@ -167,7 +187,7 @@ go('run', -84.5, 3, -274); go('run', -86, 3, -282); go('run', -86, 3, -291); go(
 down = 0;
 
 // Things drawn by the dressing that ought to stop a body: masts and the drowned king's throne.
-for (const [x, y, z] of [[27, 1.7, -58], [53, 1.7, -155], [92, 4.5, -174], [104.6, 4.5, -163], [60, 4.6, -187.4]]) put('ghost', x, y + 5, z, 0.45, 0.45, 5.4);
+for (const [x, y, z] of [[27, 1.7, -58], [53, 1.7, -155], [60, 6.6, -187.4]]) put('ghost', x, y + 5, z, 0.45, 0.45, 5.4);
 put('ghost', -6, 30.8, -100.2, 1.6, 0.9, 3.8);
 
 // --- dressing ------------------------------------------------------------------------------------------------------
@@ -185,7 +205,7 @@ export default level(k, {
   ],
   strikes: [
     // Aimed where a straight run will be: swerve or burn.
-    { id: 'wallfire', every: 1.3, warn: 0.62, radius: 2.1, damage: 22, zone: far(-84, 6, -301, 40, 12, 41) },
+    { id: 'wallfire', every: 1.3, warn: 0.62, radius: 2.1, damage: 16, zone: far(-84, 6, -301, 40, 12, 41) },
     // Nobody sits out the siege on a pillar.
     { id: 'spite', every: 1.4, warn: 0.9, radius: 2.4, damage: 18, zone: far(-84, 8.4, -305, 40, 6.2, 36) },
   ],
@@ -204,10 +224,21 @@ export default level(k, {
     { id: 'stern', zone: zone(30, 5, -136, 14, 4, 6), actions: [save, { do: 'heal' }, goal('Reach the tower of two flames')] },
     { id: 'c2', cleared: 'c', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'c2' }, say('The great ones cannot be parried. Slip aside, then answer.')] },
     { id: 'c3', cleared: 'c2', actions: [save, { do: 'heal' }] },
-    { id: 'mast', zone: zone(79.5, 13, -156, 3, 3, 3), actions: [save, say('The mire has whole fleets under it.')] },
-    { id: 'g2', cleared: 'g', actions: [{ do: 'spawn', group: 'g2' }] },
-    { id: 'g3', cleared: 'g2', actions: [save, { do: 'heal' }] },
-    { id: 'h2', cleared: 'h', actions: [save] },
+    { id: 'fleet', zone: zone(51, 3, -152, 10, 4, 8), actions: [save, goal('Three chains hold the road to the tower under water. Cut them'), say('High along the spars, or low through the mire. Take them in any order.')] },
+    { id: 'wade', zone: zone(77, 0, -170, 22, 2.4, 14), actions: [save, { do: 'spawn', group: 'u' }, say('Keep your feet moving. What stands still here is kept.')] },
+    { id: 'wade2', cleared: 'u', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'u2' }] },
+    { id: 'wade3', cleared: 'u2', actions: [save, { do: 'heal' }] },
+    { id: 'hulk', zone: zone(99, 6, -168, 16, 4, 14), actions: [save] },
+    { id: 'list', cleared: 'g', actions: [save, { do: 'spawn', group: 'g2' }, ...strakes.map(m => ({ do: 'switch' as const, id: m.id, on: true })), say('She is going down. Keep to the stern.')] },
+    { id: 'list2', after: 'list', delay: LATE, actions: [{ do: 'spawn', group: 'g3' }] },
+    { id: 'list3', cleared: 'g3', actions: [{ do: 'heal' }] },
+    { id: 'mast', zone: zone(91, 9, -180, 5, 4, 3), actions: [save, say('No room to step aside. Turn the blow or take it.')] },
+    { id: 'mast2', cleared: 'm', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'm2' }] },
+    { id: 'mast3', cleared: 'm2', actions: [save, { do: 'heal' }] },
+    { id: 'hymn', zone: zone(121.5, 5.4, -157.5, 5, 3, 6), actions: [save, { do: 'cutscene', id: 'styx.hymn' }, { do: 'heal' }] },
+    { id: 'chain1', zone: zone(68.5, 4.4, -174, 5, 3, 6), cleared: 'u2', interact: 'Cut the chain', actions: [save, { do: 'switch', id: raised[0].id, on: true }] },
+    { id: 'chain2', zone: zone(98, 9, -179, 12, 3, 8), cleared: 'g3', interact: 'Cut the chain', actions: [save, { do: 'switch', id: raised[1].id, on: true }, say('East, someone is singing. Or trying to.')] },
+    { id: 'chain3', zone: zone(63, 7.6, -185, 9, 3, 7), cleared: 'm2', interact: 'Cut the chain', actions: [save, { do: 'switch', id: raised[2].id, on: true }] },
     { id: 'tower', zone: zone(12, 3, -181.5, 26, 4, 7), actions: [save, goal('Climb to the two flames')] },
     { id: 'terrace', cleared: 'd', actions: [save] },
     { id: 'pier', zone: zone(22.5, 28, -205, 6, 4, 6), actions: [save] },
