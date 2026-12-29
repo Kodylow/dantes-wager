@@ -12,7 +12,7 @@ import { APART, BALCONY, COMPANIES, DAIS, DOWN, MARK, SEAT, H, k, ORBIT, ORGAN, 
 const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x7089ad, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
 
 const cp = (id: string, z: Trigger['zone'], objective?: string, hint?: string): Trigger => ({ id, zone: z, actions: [{ do: 'checkpoint' }, ...(objective ? [{ do: 'objective' as const, text: objective }] : []), ...(hint ? [{ do: 'hint' as const, text: hint }] : [])] });
-for (const kind of ['castle', 'souls', 'fire', 'meadow', 'stream', 'sigh', 'air']) k.prop(`limbo.${kind}`, 0, 0, 0);
+for (const kind of ['castle', 'souls', 'fire', 'meadow', 'stream', 'sigh', 'air', 'shades']) k.prop(`limbo.${kind}`, 0, 0, 0);
 const wind = pol(ORGAN.a, 0, 1), mid = pol(ORGAN.a, ORGAN.r, -3.5, H[5] + 12.5);
 
 const SEEN = { heroes: 'You have seen the heroes. A stone is set toward the lookout.', others: 'You have seen the queens and the old king. A stone is set.', makers: 'You have seen the measurers and the healers. A stone is set.', family: 'You have seen the family of those who know. A stone is set.' };

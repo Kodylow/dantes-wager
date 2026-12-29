@@ -1,9 +1,10 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
 import { Group, Matrix4, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import { float, length, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, vertexColor, vec3, vec4 } from 'three/tsl';
-import { DOWN, H, LIP, THICK, looks, ORBIT, ORGAN, stands, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
+import { float, length, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, uniform, vertexColor, vec3, vec4 } from 'three/tsl';
+import { DOWN, H, LIP, THICK, looks, ORBIT, inMeadow, ORGAN, stands, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 import { open } from './view.ts';
+import { movable, summit } from './place.ts';
 import type { Tick } from '../types.ts';
 
 const STONE = rgb(0x8d8478), PALE = rgb(0xc9bda6), DARK = rgb(0x4b4a50), MORTAR = rgb(0x24242a), BRONZE = rgb(0x7d5c34), BARK = rgb(0x5d5048), ASH = rgb(0x3b3a3e), ROCK = rgb(0x54525a), GROUND = rgb(0x3f3f46), LAMP: RGB = [1, 0.62, 0.26];
@@ -23,6 +24,9 @@ const lampMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, rough
 /** The Sun: dull at the limb and mottled, a lamp that is only a lamp. */
 const sunMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, roughness: 1 }), n = mx_noise_float(positionLocal.mul(1.3).add(vec3(0, time.mul(0.12), 0))).mul(0.5).add(0.5), f = normalView.dot(positionViewDirection).clamp(0, 1); m.emissiveNode = mix(vec3(0.42, 0.09, 0.015), vec3(1.7, 0.85, 0.24), f.mul(f).mul(mix(float(0.45), float(1.1), n))); return m; };
 
+/** Those of the summit's stones that move, or come and go. */
+const MOVES = ['raised', 'heaven', 'pan', 'false', 'ray'];
+
 /** Blind arches in each wall segment: how many, by ring. The first wall is left blank for the letters. */
 const ARCHES = [0, 0, 2, 1, 4, 5, 3, 1];
 
@@ -32,11 +36,17 @@ export function castle(rand: Rand) {
   const G = PORTALS.filter(p => p[0] !== 3);
   /** Bearing at which each wall is actually crossed. */
   const GATES: number[] = [0, 0, 0, 135, 0, 0, 0, 0]; for (const [n, a, r, t] of G) GATES[n] = a + Math.atan2(t, r) * 180 / Math.PI;
+  // What is far below the summit is kept apart, so that it need not be drawn for someone standing in the meadow.
+  const rings = new Mass(); let upper = { back: new Mass(), face: new Mass(), round: new Mass() }; const scanned = new Map<string, Look>(); let outside = false;
   for (const l of looks) {
+    if (inMeadow(l) && l.style !== 'wall') { if (l.s.id && MOVES.includes(l.style)) { scanned.set(l.s.id, l); turning.push({ id: l.s.id, ...l.s.c, flat: new Mass(), lamp: new Mass(), round: new Mass() }); } continue; }
+    if (l.ring === 7 && l.style === 'terrace') continue; const up = l.ring >= 6 && l.style !== 'terrace' || l.ring === 7; if (up !== outside) { const q = { back, face, round }; ({ back, face, round } = upper); upper = q; outside = up; }
     if (l.style !== 'bead' && l.style !== 'false' && !['ray', 'heaven', 'pan', 'raised', 'dark', 'bench', 'voice', 'lid', 'last', 'cap'].includes(l.style) && (l.style !== 'planet' || l.s.id === 'planet0')) { draw(l); continue; }
     // What moves, falls or appears: each is a small mesh of its own.
     const kept = [back, face, bronze, lamp, round] as const, flat = new Mass(); back = face = bronze = flat; lamp = new Mass(); round = new Mass(); draw(l); turning.push({ id: l.s.id, ...l.s.c, flat, lamp, round }); [back, face, bronze, lamp, round] = kept;
   }
+
+  if (outside) { const q = { back, face, round }; ({ back, face, round } = upper); upper = q; }
 
   function draw({ s, style, ring }: Look) {
     const { x: hx, y: hy, z: hz } = s.h, top = hy, W = hx * 2, D = hz * 2;
@@ -49,7 +59,7 @@ export function castle(rand: Rand) {
     const lip = (c: RGB, out = 0.14, h = 0.16) => { face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - h, 0, hx + out, h, hz + out, c, 'Y'); };
     switch (style) {
       case 'wall': {
-        core(); if (!ring) return; const a = s.yaw * 180 / Math.PI, gate = near(ring, a), n = ARCHES[ring], foot = -hy + 0.5, crest = top - 1.7, c = shade(STONE, 0.86 + ring * 0.05);
+        if (ring === 7) { back.at(s.c.x, s.c.y, s.c.z, s.yaw); back.box(0, -0.4, hz - 0.12, hx, hy - 0.4, 0.1, MORTAR, 'z'); } else core(); if (!ring) return; const a = s.yaw * 180 / Math.PI, gate = near(ring, a), n = ARCHES[ring], foot = -hy + 0.5, crest = top - 1.7, c = shade(STONE, 0.86 + ring * 0.05);
         const pitch = W / Math.max(1, n), aw = Math.min(pitch * 0.32, 3.4), spring = Math.min(crest - aw - 1.6, foot + (crest - foot) * 0.62), arch = (x: number) => { const i = Math.floor((x + hx) / pitch); return x + hx - (i + 0.5) * pitch; };
         const inside = (x: number, y: number) => { if (!n) return false; const u = Math.abs(arch(x)); return u < aw && (y < spring || Math.hypot(u, y - spring) < aw); };
         sides(w => {
@@ -62,8 +72,8 @@ export function castle(rand: Rand) {
           face.box(0, crest + 0.12, 0.2, w / 2, 0.14, 0.22, shade(PALE, 0.62), 'z');
           for (let x = -w / 2 + 0.6; x < w / 2; x += 1.25) face.box(x, crest + 0.6, 0.28, 0.2, 0.36, 0.3, shade(c, 0.75), 'z');
           face.box(0, crest + 1.3, 0.34, w / 2, 0.36, 0.36, shade(c, 0.95), 'z');
-          if (!gate) for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 2.3) face.box(x, top + 0.52, 0.42, 0.72, 0.56, 0.26, shade(c, 0.85 + rand() * 0.3), 'y');
-        }, [0]);
+          if (!gate && ring < 7) for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 2.3) face.box(x, top + 0.52, 0.42, 0.72, 0.56, 0.26, shade(c, 0.85 + rand() * 0.3), 'y');
+        }, [0]); if (ring === 7) break;
         sides(w => { face.ashlar(-w / 2 + 0.3, w / 2 - 0.3, Math.max(-hy, top - LIP), top - 0.3, 0, 4.4, 2, rand, shade(c, 1.05)); }, [2]);
         paving(shade(c, 0.9), 2); break;
       }
@@ -212,7 +222,7 @@ export function castle(rand: Rand) {
     for (let j = 0; j < N; j++) { const v = (q: number, r: number, z: number) => [Math.cos(q) * r, h + 0.2 + Math.sin(q) * r, z], a = Math.PI * (j + 0.03) / N, b = Math.PI * (j + 0.97) / N, r0 = w - 0.45, r1 = w + (j === 5 ? 1.1 : 0.7), k = shade(PALE, 0.8 + rand() * 0.25); for (const z of [0.7, -0.7]) { const f = [v(b, r0, z), v(a, r0, z), v(a, r1, z), v(b, r1, z)]; if (z > 0) face.quad(f[0], f[1], f[2], f[3], k); else face.quad(f[3], f[2], f[1], f[0], k); } face.quad(v(a, r1, -0.7), v(b, r1, -0.7), v(b, r1, 0.7), v(a, r1, 0.7), k); face.quad(v(b, r0, -0.7), v(a, r0, -0.7), v(a, r0, 0.7), v(b, r0, 0.7), shade(k, 0.7)); }
     lamp.at(p.x, p.y, p.z, yaw); for (let i = 0; i < n; i++) { const q = Math.PI * (n === 1 ? 0.5 : 0.16 + 0.68 * i / (n - 1)), r = w + 1.35; for (const z of [0]) lamp.lathe(-Math.cos(q) * r, z, [[0, h + Math.sin(q) * r - 0.05], [0.15, h + Math.sin(q) * r + 0.15], [0.12, h + Math.sin(q) * r + 0.4], [0, h + Math.sin(q) * r + 0.75]], 7, LAMP); }
   };
-  for (const [n, a, r, t] of G) portal(n, pol(a, r, t, wallTop(n)), rad(a));
+  for (const [n, a, r, t] of G) if (n !== 7) portal(n, pol(a, r, t, wallTop(n)), rad(a));
   portal(3, pol(ROSTRA.a, R[3] - 1.6, ROSTRA.t - 1.8, wallTop(3)), rad(ROSTRA.a), 5); // the third gate is one you dive through
 
   // ---------------------------------------------------------------- crown: the spheres, and one ring that was made for stars and has none
@@ -220,7 +230,7 @@ export function castle(rand: Rand) {
     const pts: number[][] = []; const a0 = ORBIT[0].a, a1 = ORBIT[6].a, y0 = ORBIT[0].y, y1 = ORBIT[6].y; for (let j = 0; j <= 140; j++) { const u = j / 140, p = pol(a0 + (a1 + 5 - a0) * u, 41.2, 0, y0 + (y1 - y0) * u - 2.6); pts.push([p.x, p.y, p.z]); }
     // The Sun's own track, under it: you can see where it will take you before you step on.
     const sun: number[][] = []; for (let j = 0; j <= 40; j++) { const u = j / 40, p = pol(ORBIT[3].a + SUN.arc * u, ORBIT[3].r, 0, ORBIT[3].y - 4.6 + SUN.rise * u); sun.push([p.x, p.y, p.z]); } bronze.at(0, 0, 0).tube(sun, 0.16, 0.16, 6, shade(BRONZE, 1.3)); bronze.at(0, 0, 0).tube(pts, 0.28, 0.28, 7, shade(BRONZE, 0.9)); { const e = pts.at(-1)!, w = pol(a1 + 5, R[7] - 0.5, 0, e[1] - 1.5); bronze.tube([e, [w.x, w.y, w.z]], 0.3, 0.42, 7, shade(BRONZE, 0.9)); }
-    for (const [tilt, turn, r, w] of [[1.22, 0.4, 47, 0.42], [0.72, 2.1, 49.5, 0.42], [1.5, 1.2, 52, 0.62]]) { const q: number[][] = []; for (let j = 0; j <= 128; j++) { const u = j / 128 * Math.PI * 2, x = Math.cos(u) * r, y = Math.sin(u) * r * Math.sin(tilt), z = Math.sin(u) * r * Math.cos(tilt); q.push([x * Math.cos(turn) - z * Math.sin(turn), H[7] + 6 + y, x * Math.sin(turn) + z * Math.cos(turn)]); } bronze.at(0, 0, 0).tube(q, w, w, 7, BRONZE); if (w > 0.5) for (let j = 0; j < 128; j += 4) { const p = q[j]; bronze.at(p[0], p[1], p[2], turn); bronze.lathe(0, 0, [[0.05, -0.95], [0.95, 0], [0.05, 0.95]], 6, shade(BRONZE, 0.55)); } }
+    for (const [tilt, turn, r, w] of [[1.22, 0.4, 47, 0.42], [0.72, 2.1, 49.5, 0.42], [1.5, 1.2, 52, 0.62]]) { const q: number[][] = []; for (let j = 0; j <= 128; j++) { const u = j / 128 * Math.PI * 2, x = Math.cos(u) * r, y = Math.sin(u) * r * Math.sin(tilt), z = Math.sin(u) * r * Math.cos(tilt); q.push([x * Math.cos(turn) - z * Math.sin(turn), H[7] + 6 + y, x * Math.sin(turn) + z * Math.cos(turn)]); } rings.at(0, 0, 0).tube(q, w, w, 7, BRONZE); if (w > 0.5) for (let j = 0; j < 128; j += 4) { const p = q[j]; rings.at(p[0], p[1], p[2], turn); rings.lathe(0, 0, [[0.05, -0.95], [0.95, 0], [0.05, 0.95]], 6, shade(BRONZE, 0.55)); } }
   }
   // The rods of the abacus, from wall to wall.
   for (const b of BEADS) for (const t of [-1.1, 1.1]) { const p = (q: number) => { const e = pol(b.a, q, t, b.y - 0.9); return [e.x, e.y, e.z]; }; bronze.at(0, 0, 0).tube([p(R[5] - 0.3), p(76), p(R[4] - THICK + 0.3)], 0.13, 0.13, 7, shade(BRONZE, 1.1)); }
@@ -235,8 +245,8 @@ export function castle(rand: Rand) {
   // The black stair: a plain square mouth, no arch, no lamp.
   { const { x, z0, w } = STAIR; back.at(x, 0, z0); back.box(0, -2, 0.04, w / 2, 2, 0.05, [0, 0, 0]); face.at(x, 0, z0); for (const q of [-1, 1]) { face.box(q * (w / 2 + 0.45), 0.35, 5.8, 0.45, 0.35, 6.2, shade(DARK, 0.9), 'y'); face.box(q * (w / 2 - 0.35), -2.2, 0.3, 0.4, 1.8, 0.35, shade(DARK, 1.2)); } face.box(0, 0.35, -0.45, w / 2 + 0.9, 0.35, 0.45, shade(DARK, 0.9), 'y'); face.box(0, -0.3, 0.3, w / 2, 0.3, 0.38, shade(DARK, 1.2)); }
 
-  const g = new Group(), stone = stoneMat(), add = (m: Mass, mat: MeshStandardNodeMaterial, cast: boolean, smooth = false) => { const o = new Mesh(m.build(smooth), mat); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; g.add(o); };
-  add(back, stone, true); add(face, stone, false); add(bronze, bronzeMat(), true, true); add(round, stone, true, true); add(lamp, lampMat(), false, true);
+  const g = new Group(), stone = stoneMat(), add = (m: Mass, mat: MeshStandardNodeMaterial, cast: boolean, smooth = false) => { const o = new Mesh(m.build(smooth), mat); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; g.add(o); return o; };
+  const below = [add(back, stone, true), add(face, stone, false), add(round, stone, true, true)]; add(upper.back, stone, true); add(upper.face, stone, false); add(upper.round, stone, true, true); add(bronze, bronzeMat(), true, true); add(lamp, lampMat(), false, true);
   const own = stoneMat(positionLocal), glow = sunMat(), parts = turning.map(t => {
     const o = new Group(); for (const [m, mat, smooth] of [[t.flat, own, false], [t.round, own, true], [t.lamp, glow, true]] as const) if (m.triangles) { const q = new Mesh(m.build(smooth), mat); q.castShadow = mat === own; q.receiveShadow = true; o.add(q); }
     // A line grows from the point that draws it: stretched about that end, along its own length.
@@ -244,8 +254,13 @@ export function castle(rand: Rand) {
     if (ray) { o.matrixAutoUpdate = false; into = new Matrix4().makeRotationY(a!).setPosition(ray.from.x, ray.from.y, ray.from.z); out = into.clone().invert(); }
     g.add(o); return { ...t, o, into, out, grown: 0 };
   });
+  // From below, the great rings are what tells you there is a heaven up there. Under them, by the fire, they would only be bars across the dark.
+  const lit = uniform(1), ringMat = bronzeMat(); ringMat.outputNode = vec4(output.rgb.mul(lit), output.a); add(rings, ringMat, false, true);
+  // The summit is scanned; its moving parts hang on the same frames as every other thing that moves.
+  const top = summit(); g.add(top); g.userData.ready = top.userData.ready = (top.userData.ready as Promise<void>).then(() => { for (const [id, l] of scanned) { const m = movable.get(id), p = parts.find(q => q.id === id); if (!m || !p) continue; m.position.set(l.s.c.x, l.s.c.y, l.s.c.z); p.o.add(m); } });
   // The part of a tick since the last one, recovered from the clocks, so a planet and whoever rides it move as one.
-  let last = 0, part = 0; const scale = new Matrix4(), tick: Tick = (now, dt, sim) => {
+  let last = 0, part = 0; const scale = new Matrix4(), tick: Tick = (now, dt, sim, scene) => {
+    const P = sim.player.p, d = Math.hypot(P.x, P.z), here = d < 27 && P.y > H[7] - 1 && P.y < H[7] + 11 && !scene; for (const o of below) o.visible = !here; lit.value = scene ? 1 : P.y < H[7] - 1 ? 1 : Math.min(1, Math.max(0, (d - 24) / 16)); top.visible = P.y > 40 && d < 75 || !!scene;
     const gone = sim.time - last; last = sim.time; part = Math.max(0, Math.min(1, part + (dt - gone) * 60)); if (gone < 0) part = 0;
     for (const p of parts) { const m = sim.movers.find(q => q.solid === p.id); p.o.visible = !sim.hidden.has(p.id); if (p.into) { p.grown = p.o.visible ? Math.min(1, p.grown + dt * 2.6) : 0; p.o.matrix.copy(p.into).multiply(scale.makeScale(1, 1, 1 - (1 - p.grown) ** 3 || 0.001)).multiply(p.out!); p.o.matrixWorldNeedsUpdate = true; continue; } const shake = sim.crumbling.get(p.id); if (shake !== undefined) p.o.position.set(Math.sin(now * 71) * 0.05 * shake, -0.05 * shake, Math.sin(now * 61) * 0.05 * shake); else if (!m) p.o.position.set(0, 0, 0); else p.o.position.set(m.prev.x + (m.c.x - m.prev.x) * part - p.x, m.prev.y + (m.c.y - m.prev.y) * part - p.y, m.prev.z + (m.c.z - m.prev.z) * part - p.z); }
   };
