@@ -44,7 +44,7 @@ export class Trails {
     for (let i = 1; i <= SUB; i++) { const w = i / SUB, t = r.lastT + dt * w, q = through(h, t); if (q < 0 || q > 1) continue; const p = { x: r.lastP.x + (s.p.x - r.lastP.x) * w, y: r.lastP.y + (s.p.y - r.lastP.y) * w, z: r.lastP.z + (s.p.z - r.lastP.z) * w }; this.row(r, 1, bladeAt(h, q, r.paint.lean, r.paint.size, p, s.yaw, tmp), C - dt * (1 - w), env(t)); }
     r.lastT = s.t; Object.assign(r.lastP, s.p); r.lastYaw = s.yaw;
     // The data draws the swing only for a hand whose blade has not stirred by the time it should bite.
-    if (r.use < 0) { if (r.path > 0.25) r.use = 0; else if (s.t >= h.from - 0.02) r.use = 1; }
+    if (r.use < 0) { if (r.path > 0.25) r.use = 0; else if (s.t >= h.from - 0.02 && !(s.edge && r.seen < 4) /* one that follows close on another has only just begun to be watched */) r.use = 1; }
     if (s.t >= h.to + TAIL * (r.use ? 1 : 1.6)) r.done = true;
   }
   /** Lays one stretch from `b` to `c`, coming from `a` and going on to `d`. Without `d` it carries on as it was turning. */

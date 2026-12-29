@@ -16,7 +16,7 @@ export function sky(u: number, seed: number, k: number) {
 }
 /** The cliffs that shut the sides of each strip, as one leaning, ledged, ragged wall that falls away behind into the far rings. */
 export function cliff(o: Soup, c: Cliff) {
-  const z0 = c.floor[0].z0, z1 = c.floor[c.floor.length - 1].z1, nu = Math.round((z0 - z1) / 1.5), rows = 40, back = 5, seed = Math.round(c.x) + c.e * 7;
+  const z0 = c.floor[0].z0, z1 = c.floor[c.floor.length - 1].z1, nu = Math.round((z0 - z1) / 3), rows = 18, back = 5, seed = Math.round(c.x) + c.e * 7;
   /** Ground under the wall: a dike shoulders out of the cliff where it meets it. */
   const under = (z: number) => { let y = 1e9, m = -1e9; for (const f of c.floor) if (z <= f.z0 + 0.01 && z >= f.z1 - 0.01) y = Math.min(y, f.y); for (const f of c.floor) if (z < f.z0 + 2.5 && z > f.z1 - 2.5 && f.y < 1e8) m = Math.max(m, f.y > y ? f.y : -1e9); return { y, near: m }; };
   o.grid(nu, rows + back, (i, j) => {
