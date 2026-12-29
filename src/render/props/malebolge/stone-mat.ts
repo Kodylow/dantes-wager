@@ -44,10 +44,10 @@ export function stoneMaterial(lie = false, laid = false) {
     const u = select(abs(n.x).greaterThan(abs(n.z)), p.z, p.x), row = floor(p.y.div(0.62)), bu = u.div(1.25).add(hash(row.add(900)).mul(0.9)), wob = fine.mul(0.03);
     const jr = min(fract(p.y.div(0.62)), fract(p.y.div(0.62)).oneMinus()).mul(0.62).add(wob), jc = min(fract(bu), fract(bu).oneMinus()).mul(1.25).add(wob), joint = ink(min(jr, jc), float(0.04));
     const tone = mix(0.72, 1.22, hash(row.mul(37).add(floor(bu)).add(5000)));
-    if (!laid) c.mulAssign(mix(1, tone.mul(joint.mul(0.45).oneMinus()), side.mul(max(course, climb))));
+    if (!laid) c.mulAssign(mix(1, tone.mul(joint.mul(0.45).oneMinus()), side.mul(course).mul(climb.oneMinus())));
     // Rain has run down it from the lip, for longer than there has been anyone to see.
     else { const h = 0.86, r2 = floor(p.y.div(h)), b2 = u.div(1.9).add(hash(r2.add(700)).mul(0.9)), fy = fract(p.y.div(h)), fx = fract(b2), j2 = min(min(fy, fy.oneMinus()).mul(h), min(fx, fx.oneMinus()).mul(1.9)).add(fine.mul(0.05)).sub(0.02), block = mix(0.8, 1.16, hash(r2.mul(53).add(floor(b2)).add(9000)));
-      c.mulAssign(mix(1, block.mul(smoothstep(0.05, 0.005, j2).mul(0.62).oneMinus()), side)); const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
+      c.mulAssign(mix(1, block.mul(smoothstep(0.05, 0.005, j2).mul(0.62).oneMinus()), side.mul(climb.oneMinus()))); const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
     // The scan brings the cracks; what is left to do is to break up its evenness underfoot.
     c.mulAssign(mix(1, mix(0.8, 1.16, smoothstep(0.3, 0.7, wide)), up));
     // Worn pale lips, and paler still where hands have climbed.

@@ -7,6 +7,7 @@ import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, STOLEN, PITCH_Y } from
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 import { DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
 import { cliff } from './stone-cliff.ts';
+import { CORE, courses } from './stone-climb.ts';
 import { bend, vista } from './stone-vista.ts';
 
 /** Iron, not brown: "wholly of stone and of an iron colour" (18.2). */
@@ -24,7 +25,7 @@ const fair = (s: Solid) => s.skin === 'marble' && s.c.z < ditch(10).za;
 /** One solid. `far` gives the same rock in a tenth of the triangles, without holds or rubble. */
 function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = false) {
   const { x: hx, y: hy, z: hz } = s.h, H = hy * 2, top = s.c.y + hy, bot = s.c.y - hy, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), small = Math.min(hx, hz);
-  const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb ? 1 : 0, course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
+  const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb && !far ? 1 : 0, course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
   const held = near.some(q => q !== s && Math.abs(q.c.y + q.h.y - bot) < 0.7 && inside(q, s.c.x, q.c.y, s.c.z, 0.3)), keel = H < 4 && !held && small >= 1 && skin !== 'earth' ? Math.min(3, small * 1.1) : 0;
   const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.3 : 0.95, gx = lines(hx, cell, far), gz = lines(hz, cell, far);
   const gy: number[] = [0]; for (let d = far ? 0.5 : 0.13, st = far ? 3 : 0.24; d < H; d += st, st = Math.min(st * 1.6, far ? 7 : small > 20 ? 4 : small > 6 ? 2.8 : 2.2)) gy.push(d); if (H - gy[gy.length - 1] < 0.1) gy.pop(); gy.push(H);
@@ -32,7 +33,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
   const inset = (x: number, d: number, z: number) => {
     const y = top - d, lip = smooth(0.5, 0, d), chip = Math.max(0, noise(x * 1.7, y * 0.8 + 9, z * 1.7) - 0.42) * 0.62, bed = Math.floor((y + noise(x * 0.3, 0, z * 0.3) * 1.1) * 1.6);
     const jut = (hash(bed, H < 6 ? 0 : id, 5) - 0.55) * 0.34 + (noise(x * 0.8, y * 0.7, z * 0.8) - 0.5) * 0.3, big = climb || H < 6 ? 0 : smooth(2.2, 9, d) * Math.pow(noise(x * 0.21, y * 0.09, z * 0.21), 1.5) * Math.min(2.6, small * 0.42);
-    return clamp((lip * (0.02 + chip) + (1 - lip) * jut) * rough, -0.2, 0.32) + big;
+    return clamp((lip * (0.02 + chip) + (1 - lip) * jut) * rough, -0.2, 0.32) + big + (climb && d > 0.01 ? CORE : 0);
   };
   const put = (lx: number, d: number, lz: number, wear: number) => {
     const bx = s.c.x + lx * cos + lz * sin, bz = s.c.z - lx * sin + lz * cos; let y = top - d, k = 1;
@@ -55,15 +56,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
   }
   if (H > 20 && small > 5 && !climb && skin === 'rock' && hx > 5) crumble(o, fine, s, id, near, far);
   if (far) return;
-  // Holds: worn, pale, in staggered rows, wherever a hand can go.
-  if (climb) for (const [ax, az, half, depth] of [[1, 0, hz, hx], [-1, 0, hz, hx], [0, 1, hx, hz], [0, -1, hx, hz]]) for (let r = 0, y = 0.55; y < Math.min(H, 24) - 0.2; y += 0.62, r++) for (let u = -half + 0.35 + (r % 2) * 0.42; u < half - 0.2; u += 1) {
-    const r0 = hash(r, Math.round(u * 50), id * 7 + ax * 3 + az), v = u + (r0 - 0.5) * 0.3; if (r0 < 0.3) continue;
-    const out = depth + 0.02, lx = ax ? ax * out : v, lz = az ? az * out : v, wx = s.c.x + lx * cos + lz * sin, wz = s.c.z - lx * sin + lz * cos, wy = top - y; if (!free(wx + (ax * cos + az * sin) * 0.3, wy, wz + (-ax * sin + az * cos) * 0.3)) continue;
-    const r1 = hash(r, id, Math.round(u * 9)), w = 0.13 + r1 * 0.2, t = 0.07 + r0 * 0.05, dp = 0.13 + r1 * 0.09, c = tint.map(q => q * 1.25);
-    const q = (a: number, b: number, e: number) => { const X = ax ? ax * (depth + e) : v + a, Z = az ? az * (depth + e) : v + a; return [s.c.x + X * cos + Z * sin, wy + b, s.c.z - X * sin + Z * cos] as const; };
-    const p = [q(-w, t, -0.15), q(w, t, -0.15), q(w * 0.93, t * 0.8, dp * 0.8), q(-w * 0.9, t * 0.86, dp * 0.74), q(-w, -t * 1.6, -0.15), q(w, -t * 1.6, -0.15), q(w * 0.88, -t * 1.1, dp), q(-w * 0.92, -t * 1.2, dp * 0.97)], f = ax > 0 || az < 0;
-    for (const face of [[0, 1, 2, 3], [3, 2, 6, 7], [7, 6, 5, 4], [1, 5, 6, 2], [0, 3, 7, 4]]) { const [a, b, e, g] = face.map(n => fine.vert(p[n][0], p[n][1], p[n][2], c, 0.35, 0, 1, Math.min(5, y))); f ? fine.quad(a, b, e, g) : fine.quad(a, g, e, b); }
-  }
+  if (climb) courses(o, s, id, tint, free);
   // Rubble. True stone sheds; the lies do not.
   if (small > 0.5 && !fair(s)) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 260 : 260, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
     const a = hash(i, id, 11), b = hash(i, id, 12), e = hash(i, id, 13); let lx = (a * 2 - 1) * (hx - 0.12), lz = (b * 2 - 1) * (hz - 0.12); if (i % 3) { if (hash(i, id, 14) * (hx + hz) < hz) lx = Math.sign(lx) * (hx - 0.12 - e * e * 0.7); else lz = Math.sign(lz) * (hz - 0.12 - e * e * 0.7); }
