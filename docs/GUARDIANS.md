@@ -158,6 +158,7 @@ Every `Sim` has `sim.guardians`; the bot, the picture and every tool know them, 
 
 - **Events.** After each sim step, `sim.guardians.events` goes to `GuardianRigs.event`, to effects and to sound.
 - **Camera.** `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. While `sim.guardians.riding` is true, the camera's yaw must follow the player's. Cast `dist` against the world like any other camera distance: it does not know about walls. Ignore `look` when the point is behind the player, or the camera tips at the ground.
+- **Hiding one.** Each guardian's picture is an object in the scene named `guardian:<kind>`. A level that stages him itself in a cutscene may turn its `visible` off and on; nothing here turns it back on.
 - **Mercy.** From the third death blows hurt less, so a guardian must not be winnable by standing still and being hit. The tests try that.
 
 `Host` in `src/sim/guardians/types.ts` is everything a guardian may touch.
