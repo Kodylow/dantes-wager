@@ -50,6 +50,13 @@ What the most admired finishers of other games have in common, and ours are held
 - The body falls the way it was hit, and is still falling while he walks away from it.
 - What Dante says goes over the walk away. Never stretch a movement to fit a line.
 
+## Silent kills and named men
+- `when: ['behind', 'unaware']` is offered only where a blow would have been a silent kill, with clear floor about the foe (`Fight.quietly`). No line, no lowering of the body, no closing of eyes: those belong to one man.
+- `named: 'pazzi'` in the row and `name: 'pazzi'` on an enemy in a level keep a finisher for that man, and he always gets it. `miser` is a kind of man: the souls of Avarice stoop for a coin.
+- Nothing from outside strikes while a long finisher runs, so a silent kill is not broken by arrows.
+- A cut whose `way` points down lets the head drop where it is instead of flying up.
+- A new recorded clip needs its two or three lines in `tools/assets/takes.json`, or the raw take is packed.
+
 ## To film one
 Open the pictures and look at them; port, folder and size are options.
 - `node tools/execution.mjs <id> --at 0.3,0.7,1.5`: moments through its own camera, on one sheet.

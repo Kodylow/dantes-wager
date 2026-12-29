@@ -1,3 +1,4 @@
+import { LEAP } from '../../../story/wood.ts';
 import { AmbientLight, Color, CubeCamera, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
 import { TRUST, WOOD } from '../../../levels/wood.ts';
@@ -117,7 +118,10 @@ export class Life {
   private hunt(t: number, dt: number, sim: Sim, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, f: { x: number; z: number }) {
     const W = this.she, r = W.root; r.visible = true; this.gap = 99; r.scale.setScalar(6);
     if (s.on('wolf')) { // First the light alone; then she tops the rise behind it.
-      const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = q < 1 ? -600 : q < 2 ? -596 + ease(q - 1) * 12 : q < 3 ? -584 + (q - 2) : q < 4 ? -583 + (q - 3) * 3.5 : -579.5, moving = q < 2.6 || q > 3 && q < 4; r.visible = q >= 1; r.position.set(4, 76 - Math.max(0, -588 - z) * 0.75, z); r.rotation.y = Math.PI; W.update(moving ? 'prowl' : 'crouch', dt, t, 0.3); return;
+      const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = q < 1 ? -600 : q < 2 ? -596 + ease(q - 1) * 12 : q < 3 ? -584 + (q - 2) : -573; r.visible = q >= 1; r.rotation.set(0, Math.PI, 0);
+      // The fourth shot is hers. She gathers, runs the length of the shelf, leaves it over his head and lands a yard from him (the beats in src/story/wood.ts keep this time).
+      if (q >= 3 && q < 4) { const u = q - 3, [go, off, land] = LEAP, run = Math.max(0, Math.min(1, (u - go) / (off - go))), air = Math.max(0, Math.min(1, (u - off) / (land - off))), lift = 0.9 * 4 * air * (1 - air); r.position.set(4, 76 - 4 * air ** 2 + lift, -586 + 9.6 * run ** 1.6 + 3.4 * air); W.update(u < go ? 'crouch' : u < off ? 'run' : u < land ? 'spring' : u < land + 0.08 ? 'crouch' : 'roar', dt, t, u < off ? 1.9 : 0); return; }
+      r.position.set(4, q >= 4 ? 72 : 76 - Math.max(0, -588 - z) * 0.75, z); W.update(q < 2.6 ? 'prowl' : 'crouch', dt, t, 0.3); return;
     }
     if (s.on('ahead')) { const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = -239 - q * 6.5, w = (-236 - z) / 18; r.scale.setScalar(4.6); r.position.set(-49.3 - 4.2 * w, Math.min(25.5, 21.8 + 3.6 * w), z); r.rotation.y = 0.23; W.update('prowl', dt, t, 0.5); return; }
     if (s.met || s.on('virgil')) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }

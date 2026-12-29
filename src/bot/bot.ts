@@ -1,3 +1,4 @@
+import { flying } from '../sim/breeds/breeds.ts';
 import { actOf, LIVE, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
@@ -42,15 +43,26 @@ export class Bot {
   }
   /** Stand still on purpose: not being stuck, up to a limit. */
   private hold(inp: Input, limit = 60) { inp.mx = inp.mz = 0; inp.sprint = inp.jump = false; this.waited += DT; if (this.waited < limit) this.stuck = 0; else this.stuck += DT; }
+  /** Holds he has turned aside to, and those that led nowhere. */
+  private holds: { id: string; p: V3; by: number } | null = null; private tried = '';
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
     if (this.wing(inp)) return;
-    const s = this.sim, P = s.player, wp = s.level.route[this.i], hunted = s.chases.some(c => c.on);
+    const s = this.sim, P = s.player; let wp = s.level.route[this.i]; const hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     // What he was waiting for has come, and there is no end to those about him: out through them, also when he has woken further back.
     for (let j = this.i; j < this.i + 6; j++) { const w = s.level.route[j]; if (w?.mode === 'wait' && s.fired.has(w.until!) && s.level.route[j + 1]?.past) { this.i = j; this.advance(); return this.hold(inp); } }
-    if (!hunted && !wp?.past && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
+    if (!hunted && !wp?.past && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && (flying(e) || Math.abs(e.p.y - P.p.y) < 2.5) && (flying(e) || this.reachable(e)))) return this.fight(inp);
     if (!wp) return;
+    // Thrown down a storey, with his way overhead: he looks about him for holds that lead up, the nearest first, and does not try the same ones twice running.
+    if (this.stuck > 3 && !this.holds && P.state === 'ground' && wp.p.y - P.p.y > 4) {
+      const up = s.level.solids.filter(h => h.climb && !s.hidden.has(h.id) && h.id !== this.tried && h.c.y + h.h.y - P.p.y > 2.6 && h.c.y + h.h.y < wp.p.y + 1 && h.c.y - h.h.y < P.p.y + 0.6 && hdist(h.c, P.p) < 16 && hdist(h.c, wp.p) < 24).sort((a, b) => hdist(a.c, P.p) - hdist(b.c, P.p))[0];
+      if (up) { this.holds = { id: up.id, p: { x: up.c.x, y: up.c.y + up.h.y, z: up.c.z }, by: s.time + 12 }; this.best = Infinity; this.stuck = 0; }
+    }
+    if (this.holds) {
+      const h = this.holds; if (P.state === 'dead' || s.time > h.by || P.state === 'ground' && P.p.y > h.p.y - 0.8) { this.tried = P.p.y > h.p.y - 0.8 ? '' : h.id; this.holds = null; this.best = Infinity; this.stuck = 0; }
+      else wp = { p: h.p, mode: 'climb', r: 0.01 };
+    }
     // A rolling weight has carried him back along its lane: he takes it up again from the nearest place on his way, not straight up the middle.
     if (s.events.some(e => e.t === 'knock') && this.weights.some(m => m.on && hdist(m.c, P.p) < 6)) this.swept = this.n; if (this.swept && this.n - this.swept > 75 && P.state === 'ground') { this.swept = 0; let k = this.i; for (let j = Math.max(0, this.i - 6); j <= this.i; j++) if (hdist(s.level.route[j].p, P.p) < hdist(s.level.route[k].p, P.p) && Math.abs(s.level.route[j].p.y - P.p.y) < 1) k = j; if (k !== this.i) { this.i = k; this.best = Infinity; this.stuck = 0; return; } }
     // A fight can end on the very thing the way goes on by, already under way: nobody would leap off it to walk back to where the fight began.
@@ -227,14 +239,16 @@ export class Bot {
   }
   private fight(inp: Input) {
     const s = this.sim, P = s.player, wise = this.pr.skill >= 0.8, away = (e: Enemy) => hdist(e.p, P.p), tap = this.n % 2 === 0; if (P.state === 'finish') return;
-    const live = s.enemies.filter(e => !ASLEEP.includes(e.state)).sort((a, b) => away(a) - away(b)), foes = live.filter(e => (e.state === 'launch' || Math.abs(e.p.y - P.p.y) < 2.5) && e.state !== 'fall' && this.reachable(e));
+    const live = s.enemies.filter(e => !ASLEEP.includes(e.state)).sort((a, b) => away(a) - away(b)), foes = live.filter(e => (e.state === 'launch' || flying(e) && e.p.y - P.p.y < 1.4 || Math.abs(e.p.y - P.p.y) < 2.5) && e.state !== 'fall' && this.reachable(e));
     // A lunge or a charge is a threat from further off, and lands when it arrives.
     const due = (e: Enemy) => { const m = actOf(e)!, h = m.hits[e.act!.n]; return m.warp ? impact(e) : Math.max(impact(e), m.go.from - e.act!.t + Math.max(0, away(e) - h.reach - 0.35) / (m.go.m / Math.max(0.01, m.go.to - m.go.from) || 1)); };
-    const reach = (e: Enemy) => { const m = actOf(e)!, h = m.hits[e.act!.n]; return h.reach + T.radius + 0.4 + Math.max(0, m.go.to - e.act!.t > 0 ? m.go.m + m.warp : 0); };
+    const reach = (e: Enemy) => { if (flying(e)) return 14; const m = actOf(e)!, h = m.hits[e.act!.n]; return h.reach + T.radius + 0.4 + Math.max(0, m.go.to - e.act!.t > 0 ? m.go.m + m.warp : 0); };
     const threat = live.filter(e => e.act && impact(e) < Infinity && !e.struck && away(e) < reach(e)).sort((a, b) => due(a) - due(b))[0], soon = threat ? due(threat) : 9;
     const seen = threat && this.will(`${threat.id} ${threat.act!.id} ${threat.act!.n} ${Math.round((s.time - threat.act!.t) * 4)}`), red = threat && actOf(threat)!.tell === 'red';
     // Among the many he does not wait for anybody: he goes from one to the next, and steps out only for what is red.
-    if (s.enemies.some(e => e.common && LIVE(e) && away(e) < 9) && !(seen && red && soon < 0.4)) { this.wade(inp, foes); return; }
+    // One that comes down on him out of the air: the practised strike it as it passes, the rest put up a blade, or do not see it.
+    if (threat && flying(threat) && !red) { if (seen && soon < (wise ? 0.16 : 0.13)) { if (wise && this.n % 7 < 2 && P.state !== 'parry') inp.attack = tap; else inp.parry = tap; return; } if (seen && soon < 0.35) return; }
+    if (s.enemies.some(e => e.common && LIVE(e) && !flying(e) && away(e) < 9) && !(seen && red && soon < 0.4)) { this.wade(inp, foes); return; }
     // A blow far enough off leaves time for one more cut into an opening; only the practised take it.
     if (seen && (soon < 0.45 || !wise && soon < 0.8)) {
       if (red || !s.can('parry') || P.wrath > 0) { if (soon < 0.15) { const d = away(threat) || 1; inp.mx = -(threat.p.z - P.p.z) / d; inp.mz = (threat.p.x - P.p.x) / d; inp.dodge = tap; } }

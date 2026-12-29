@@ -75,6 +75,7 @@ export class Way {
   /** What to tell a man who does not get on: how the next piece of the way is taken. Ours, not Dante's. `{jump}` and the like become the key in use. */
   tip(s: Sim): string {
     const w = this.level.route[this.i], p = s.player.p; if (!w) return ''; const up = w.p.y - p.y, d = hdist(w.p, p);
+    if (w.dash && d > 3 && d < 14) return 'Too wide for a leap alone. Leap from the edge, and in the air press {dodge}.';
     switch (w.mode) {
       case 'interact': return d < 7 ? 'Something here answers to your hand. Go up to it and press {interact}.' : 'Something ahead waits for your hand. Follow the marks on the map to the star.';
       case 'leap': return d < 9 ? 'The way is down. Stand at the edge and press {jump}: what lies below will catch you.' : 'The way is a long leap down. Follow the marks on the map to the edge.';
@@ -88,7 +89,6 @@ export class Way {
     }
     if (d < 14 && up > 2.4) return 'The way is up. Hold {sprint} and run at the wall: your hands will find the rest.';
     if (d < 14 && up < -4) return 'The way is down. Look over the edge for a ledge to drop to.';
-    if (d > 3 && d < 18 && w.dash) return 'Too wide for one leap. Hold {sprint}, jump at the edge, and press {dodge} in the air to be thrown the rest of the way.';
     if (d > 3 && d < 14 && !this.floor(s, p, w.p)) return 'That gap can be leapt. Hold {sprint}, run straight at the edge, and do not stop.';
     if (d < 14 && up > 0.5) return 'The way goes up. Run at the ledge, or press {jump} beneath it.';
     return 'Follow the marks on the map. Hold {sense}, and a star shows where they lead.';

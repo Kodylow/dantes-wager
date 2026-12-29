@@ -38,10 +38,11 @@ export function flock(): Object3D {
     return { x: BRIDGE + (i - 8.5) * 2.7, y: TOP - 4.2 - (i % 2) * 2.1, z: D.zb + 0.75, air: 0.15, yaw: 0, lean: 0.12 };
   };
   const parade = (i: number): Goal => {
-    const t = clock, up = clamp((t - 4.4 - i * 0.12) / 1.6, 0, 1), face = { x: BRIDGE, z: MID + 4.6 };
-    if (i === CODA) return { x: BRIDGE - 0.2, y: TOP, z: MID - 0.6 - 1.2 * (1 - up), air: 1 - up, face, arm: t > 14 ? 0.5 : 0 };
+    const t = clock, up = clamp((t - 5.25 - (i * 5 % 12) * 0.13) / 1.05, 0, 1), /* All the irons at once, and stopped a hand from him (21.70-72). */ go = clamp((t - 8.35) / 0.28, 0, 1) * clamp((11.4 - t) / 0.8, 0, 1), face = { x: BRIDGE, z: MID + 4.6 };
+    if (i === CODA) return { x: BRIDGE - 0.2, y: TOP, z: MID - 0.6 - 1.2 * (1 - up) + go * 0.9, air: 1 - up, face, arm: t > 14 ? 0.5 : go * -1.25, lean: go * 0.3, quick: go ? 16 : undefined };
     const k = i > CODA ? 9.6 : i, g: Goal = { x: BRIDGE - 8.2 + k * 1.72, y: TOP, z: MID - 1.5 - (k % 2) * 1.6 - Math.abs(k - 4.8) * 0.05, air: 0, face, arm: -0.75 * clamp(1 - (t - 14) / 2, 0, 1) - 0.15 * hash(i) };
-    if (up < 1) { g.y = TOP - 5 * (1 - ease(up)) + Math.sin(up * Math.PI) * 2.6; g.z -= 3 * (1 - up); g.air = 1 - up * up; g.quick = 9; }
+    if (up < 1) { g.y = TOP - 5 * (1 - ease(up)) + Math.sin(up * Math.PI) * (4.6 + 2.4 * hash(i, 3)); g.z -= 3 * (1 - up); g.air = 1 - up * up; g.quick = 14; }
+    if (go) { const d = Math.hypot(face.x - g.x, face.z - g.z) || 1; g.x += (face.x - g.x) / d * Math.max(0, d - 4.6) * go * 0.45; g.z += (face.z - g.z) / d * 1.5 * go; g.arm = (g.arm ?? 0) + (-1.3 - (g.arm ?? 0)) * go; g.lean = 0.35 * go; g.quick = 16; }
     if (t > 33 && i < 6) { g.x = BRIDGE - 15 - i * 3.6 - (t - 33) * 1.5; g.z = MID + (i % 2 ? 2.4 : -2.4); g.face = undefined; g.yaw = Math.PI / 2; g.arm = 0; g.quick = 20; }
     return g;
   };

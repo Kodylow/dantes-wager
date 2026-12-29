@@ -14,6 +14,7 @@ import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
 import { M as MATTER, type MatterEvent } from '../elements/matter.ts';
 import { angDiff, clamp, DT, fwd, hdist, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
+import { BREED_MOVES } from '../breeds/moves.ts';
 import { foeMoves } from '../combat/moves.ts';
 
 /** The elements that are loose matter in the world (`sim/elements/matter.ts`). Wind, light and dark are not: they stay casts. */
@@ -31,8 +32,8 @@ const worn = new Map<string, Record<string, CastMove>>();
 /** The moves of this foe: its kind's, and the one its circle lends it. */
 export function movesOf(e: Enemy): Record<string, CastMove> {
   if (e.rival) return e.rival.moves;
-  const g = e.spawn.guise, M = foeMoves(e.spawn.kind) as Record<string, CastMove>; if (e.spawn.kind !== 'umbra') return M;
-  let m = worn.get(g ?? ''); if (!m) worn.set(g ?? '', m = { ...M, turn: TURN, ...g && { [g]: GUISES[g].move } }); return m;
+  const g = e.spawn.guise, b = e.spawn.breed, M = foeMoves(e.spawn.kind) as Record<string, CastMove>; if (e.spawn.kind !== 'umbra' && !b) return M;
+  const key = `${e.spawn.kind} ${g} ${b}`; let m = worn.get(key); if (!m) worn.set(key, m = e.spawn.kind !== 'umbra' ? { ...M, ...BREED_MOVES[b!] } : { ...b && BREED_MOVES[b], ...M, turn: TURN, ...g && { [g]: GUISES[g].move } }); return m;
 }
 /** The arsenal, joined to the fight: who can be reached, what reaching them does, and what a body in this state may still do. The sim calls it; it changes health and reactions only through the fight's own doors. */
 export class Rites implements Keeper {
