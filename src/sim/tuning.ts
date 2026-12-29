@@ -1,3 +1,7 @@
+import { FOES } from './arsenal/foes.ts';
+import type { FoeId } from './arsenal/types.ts';
+/** The demons keep their numbers with their moves. */
+const kind = (id: FoeId) => { const f = FOES[id], first = Object.values(f.moves)[0]; return { hp: f.hp, poise: f.poise, r: f.r, speed: f.speed, reach: first.hits[0]?.reach ?? 14, dmg: first.hits[0]?.dmg ?? 9, windup: first.track, recover: first.dur - first.open, unblockable: false, sight: 18 }; };
 /** Every gameplay number lives here, in metres and seconds. Tune feel here and nowhere else. */
 export const T = {
   radius: 0.35, height: 1.8, step: 0.45, gravity: 22,
@@ -67,6 +71,7 @@ export const T = {
     brute: { hp: 300, poise: 230, r: 0.65, speed: 3.1, reach: 2.9, dmg: 26, windup: 0.95, recover: 1.1, unblockable: true, sight: 15 },
     archer: { hp: 44, poise: 40, r: 0.4, speed: 3, reach: 18, dmg: 16, windup: 0.95, recover: 1.5, unblockable: false, sight: 26 },
     hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
+    ember: kind('ember'), scourger: kind('scourger'), cherub: kind('cherub'),
   },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },

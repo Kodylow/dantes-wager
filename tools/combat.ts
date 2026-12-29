@@ -15,6 +15,9 @@ export const FIGHTS: Record<string, EnemyKind[]> = {
   '2 hounds': ['hound', 'hound'], '3 hounds': ['hound', 'hound', 'hound'],
   'archer, 2 umbrae': ['archer', 'umbra', 'umbra'], 'archer, umbra, 2 hounds': ['archer', 'umbra', 'hound', 'hound'],
 };
+/** The demons of the arsenal, fought with the blade alone. Reported beside the standard fights and held to the first target; the other targets are about the standard ones. */
+export const DEMONS: Record<string, EnemyKind[]> = { 'ember': ['ember'], '2 embers': ['ember', 'ember'], 'ember, umbra': ['ember', 'umbra'], 'scourger': ['scourger'], 'scourger, umbra': ['scourger', 'umbra'], 'cherub': ['cherub'] };
+const ALL = { ...FIGHTS, ...DEMONS };
 /** Adept: reads three blows in four. After passive come three that look for exploits. */
 export const PLAYERS = ['expert', 'adept', 'novice', 'masher', 'passive', 'parry spam', 'roll spam', 'circler'] as const;
 export type Who = (typeof PLAYERS)[number];
@@ -55,7 +58,7 @@ const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1), me
 export function summary(b: Bout[]): Row {
   const won = b.filter(x => x.won); return { win: won.length / b.length, time: median((won.length ? won : b).map(x => x.time)), hp: mean(won.map(x => x.hp)), parries: mean(b.map(x => x.parries)), evades: mean(b.map(x => x.evades)), wraths: mean(b.map(x => x.wraths)), blocked: b.reduce((n, x) => n + x.blocked, 0) / (b.reduce((n, x) => n + x.swings, 0) || 1), unseen: b.reduce((n, x) => n + x.unseen, 0) / (b.reduce((n, x) => n + x.blows, 0) || 1), bites: won.reduce((n, x) => n + x.bites, 0) / (won.reduce((n, x) => n + x.felled, 0) || 1), dealt: share(b.map(x => x.dealt)), taken: share(b.map(x => x.taken)), band: share(b.map(x => x.band)) };
 }
-if (!isMainThread && workerData?.job === 'bouts') parentPort!.on('message', ([name, who, from, to]: [string, Who, number, number]) => { const b: Bout[] = []; for (let s = from; s <= to; s++) b.push(bout(FIGHTS[name], who, s)); parentPort!.postMessage(b); });
+if (!isMainThread && workerData?.job === 'bouts') parentPort!.on('message', ([name, who, from, to]: [string, Who, number, number]) => { const b: Bout[] = []; for (let s = from; s <= to; s++) b.push(bout(ALL[name], who, s)); parentPort!.postMessage(b); });
 /** Every pairing over seeds 1 to `seeds`, spread over the processor's cores. The result does not depend on how many there are. */
 async function fightAll(names: string[], seeds: number) {
   const jobs = names.flatMap(n => PLAYERS.flatMap(w => { const o: [string, Who, number, number][] = []; for (let s = 1; s <= seeds; s += 25) o.push([n, w, s, Math.min(seeds, s + 24)]); return o; })), out: Bout[][] = []; let next = 0;
@@ -67,10 +70,10 @@ async function fightAll(names: string[], seeds: number) {
 }
 if (isMainThread && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const seeds = +(process.argv[2] ?? 100), only = process.argv[3], pc = (x: number) => `${Math.round(x * 100)}%`, list = (r: Record<string, number>) => Object.entries(r).filter(e => e[1] > 0.005).sort((a, b) => b[1] - a[1]).map(([k, x]) => `${k} ${pc(x)}`).join(', ') || '-';
-  const names = Object.keys(FIGHTS).filter(n => !only || only === n), fought = await fightAll(names, seeds), all = new Map<Who, Bout[]>(PLAYERS.map(w => [w, []])), cell = new Map<string, Row>();
+  const names = Object.keys(ALL).filter(n => !only || only === n), fought = await fightAll(names, seeds), all = new Map<Who, Bout[]>(PLAYERS.map(w => [w, []])), cell = new Map<string, Row>();
   for (const name of names) {
     console.log(`\n${name}\n  player      win  median s  hp left  parries  evades  wraths  blocked  from behind  blows/umbra`);
-    for (const w of PLAYERS) { const b = fought.get(`${name}/${w}`)!; all.get(w)!.push(...b); const r = summary(b); cell.set(`${name}/${w}`, r); console.log(`  ${w.padEnd(10)}${pc(r.win).padStart(5)}${r.time.toFixed(1).padStart(10)}${r.hp.toFixed(0).padStart(9)}${r.parries.toFixed(1).padStart(9)}${r.evades.toFixed(1).padStart(8)}${r.wraths.toFixed(1).padStart(8)}${pc(r.blocked).padStart(9)}${pc(r.unseen).padStart(13)}${(r.bites ? r.bites.toFixed(1) : '-').padStart(13)}`); }
+    for (const w of PLAYERS) { const b = fought.get(`${name}/${w}`)!; if (name in FIGHTS) all.get(w)!.push(...b); const r = summary(b); cell.set(`${name}/${w}`, r); console.log(`  ${w.padEnd(10)}${pc(r.win).padStart(5)}${r.time.toFixed(1).padStart(10)}${r.hp.toFixed(0).padStart(9)}${r.parries.toFixed(1).padStart(9)}${r.evades.toFixed(1).padStart(8)}${r.wraths.toFixed(1).padStart(8)}${pc(r.blocked).padStart(9)}${pc(r.unseen).padStart(13)}${(r.bites ? r.bites.toFixed(1) : '-').padStart(13)}`); }
   }
   console.log('\nAll fights together');
   const sum = new Map(PLAYERS.map(w => [w, summary(all.get(w)!)])); for (const [w, r] of sum) console.log(`  ${w}: wins ${pc(r.win)}\n    deals ${list(r.dealt)}\n    takes ${list(r.taken)}\n    ire   ${list(r.band)}`);

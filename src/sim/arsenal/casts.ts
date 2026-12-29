@@ -8,7 +8,7 @@ export interface Target { id: string; hero: boolean; p: V3; r: number; h: number
 export interface Host {
   world: World; rand: () => number; targets(): readonly Target[];
   /** Something reached a body. `dir`: the way it was going, unit length, flat. `beat`: one beat of a thing that lasts, so it does not stagger by itself. */
-  struck(target: Target, by: Out, cast: Cast, dir: V3, beat: boolean): void;
+  struck(target: Target, by: Out, cast: Cast, dir: V3, beat: boolean): void | 'home';
   emit(e: CastEvent): void;
 }
 export const C = {
@@ -53,6 +53,8 @@ export class Casts {
     for (const o of [...this.live]) if (o.cast.shape.kind === 'field' && o.r <= (o.cast.douse ?? 0) && hdist(o.p, p) < o.r + r && Math.abs(o.p.y - p.y) < 0.6) { this.quell(o, 'earth'); k++; }
     return k;
   }
+  /** A hand takes up a measure of it. A small one is taken whole; a large one shrinks. */
+  lift(id: number) { const o = this.live.find(q => q.id === id); if (!o) return; if (o.cast.shape.kind === 'field' && o.r > 1.2) { o.r *= C.shrink; return; } if (this.drop(o)) this.tell('taken', o); }
   /** A blow lands on a raised wall. */
   batter(solid: string, poise: number) { const o = this.live.find(q => q.solid === solid); if (o && (o.hold! -= poise) <= 0) { this.tell('break', o); this.drop(o); } }
   /** The one who let it go has died or been stopped: what needs a hand on it ends. */
@@ -60,7 +62,7 @@ export class Casts {
   clear() { for (const o of [...this.live]) this.drop(o); }
   /** Water, light or a holy step undoes all that is foul within `r`. */
   hush(p: V3, r: number, what: readonly Element[], by: Element) { for (const o of [...this.live]) if (what.includes(o.cast.element) && hdist(o.p, p) < r) this.quell(o, by); }
-  private tell(t: 'let' | 'end' | 'break' | 'join' | 'turned', o: Out) { this.host.emit({ t, p: { ...o.p }, id: o.id, element: o.cast.element }); }
+  private tell(t: 'let' | 'end' | 'break' | 'join' | 'turned' | 'taken', o: Out) { this.host.emit({ t, p: { ...o.p }, id: o.id, element: o.cast.element }); }
   private floor(p: V3): V3 { const g = this.host.world.ground(p.x, p.z, p.y + C.climb); return g ? v(p.x, g.y, p.z) : p; }
   private drop(o: Out) { const i = this.live.indexOf(o); if (i < 0) return false; this.live.splice(i, 1); this.met.delete(o.id); if (o.solid) this.host.world.remove(o.solid); return true; }
   private end(o: Out, bare = false) { if (!this.drop(o)) return; this.tell('end', o); if (o.cast.leaves && !bare && o.cast.shape.kind !== 'rain') this.let(o.cast.leaves, o.power, o.by, o.p, o.yaw); }
@@ -77,7 +79,7 @@ export class Casts {
         if (s.home) { const q = this.foes(o).sort((a, b) => hdist(a.p, o.p) - hdist(b.p, o.p))[0]; if (q) o.yaw = turn(o.yaw, yawOf(q.p.x - o.p.x, q.p.z - o.p.z), s.home * DT); }
         const g = fwd(o.yaw), to = v(o.p.x + g.x * s.speed * DT, o.p.y, o.p.z + g.z * s.speed * DT), u = W.ray(o.p, to, 0.05);
         o.p = v(o.p.x + (to.x - o.p.x) * u, o.p.y, o.p.z + (to.z - o.p.z) * u);
-        for (const q of this.foes(o)) if (!q.safe && hdist(q.p, o.p) < q.r + s.r && o.p.y > q.p.y - s.r && o.p.y < q.p.y + q.h + s.r) { this.touch(q, o, g); return this.end(o); }
+        for (const q of this.foes(o)) if (!q.safe && hdist(q.p, o.p) < q.r + s.r && o.p.y > q.p.y - s.r && o.p.y < q.p.y + q.h + s.r) return this.end(o, this.touch(q, o, g) === 'home');
         if (u < 1 || o.t >= s.life) this.end(o); break;
       }
       case 'wave': {
@@ -143,7 +145,8 @@ export class Casts {
       this.touch(q, o, d); if (was.has('fire')) this.host.struck(q, o, CARRIED, v(d.x, 0, d.z), true);
     }
   }
-  private touch(q: Target, o: Out, d: { x: number; z: number }) { this.met.get(o.id)?.add(q.id); o.met.push(q.id); this.host.struck(q, o, o.cast, v(d.x, 0, d.z), false); }
+  /** 'home' if it was turned back: then it leaves nothing where it was met. */
+  private touch(q: Target, o: Out, d: { x: number; z: number }) { this.met.get(o.id)?.add(q.id); o.met.push(q.id); return this.host.struck(q, o, o.cast, v(d.x, 0, d.z), false); }
   /** Fires left alone find each other. */
   private join() {
     const fs = this.live.filter(o => o.cast.shape.kind === 'field' && o.cast.joins && o.t >= C.settle);

@@ -4,6 +4,11 @@ import { ARMS, FOES } from '../../../sim/arsenal/index.ts';
 import type { Hit } from '../../../sim/combat/moves.ts';
 import { CORD, Lash, SCOURGE } from '../lash.ts';
 import { spear } from '../spear.ts';
+import { kindle } from '../ember.ts';
+import { AnimationMixer, Group, PointLight } from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Crack } from '../strand.ts';
 const r = new WebGPURenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: true, forceWebGL: true }); r.shadowMap.enabled = true; r.shadowMap.type = PCFSoftShadowMap; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 1.3; await r.init();
 const crack = (h: Hit): Crack => ({ way: h.way, at: (h.from + h.to) / 2, reach: h.reach, pulls: h.push < 0 && h.way !== 'round' });
@@ -28,6 +33,17 @@ Object.assign(window, {
       await still(() => r.render(s, cam)); x.drawImage(r.domElement, (k % cols) * W, Math.floor(k / cols) * H); x.fillStyle = '#fff'; x.font = '13px sans-serif'; x.fillText(`${name} ${t.toFixed(2)}${t >= c.hit.from && t <= c.hit.to ? '  HIT' : ''}`, (k % cols) * W + 6, Math.floor(k / cols) * H + 16); k++;
     }
     return out.toDataURL('image/jpeg', 0.9);
+  },
+  /** Ember, from the tools thread's umbra: banked, drawing breath, letting go, and being put out. */
+  __ember: async (W = 1600, H = 760, near = false) => {
+    const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [b, a] = await Promise.all([L.loadAsync('/assets/body/umbra.glb'), L.loadAsync('/assets/anim/umbra.glb')]), s = world(); s.background = new Color(0x0c0d10); s.traverse(o => { if (o instanceof DirectionalLight) o.intensity = 1.1; if (o instanceof HemisphereLight) o.intensity = 0.5; });
+    const looks: [number, number, number, number][] = near ? [[0.15, 0, 0.3, 0.35]] : [[0, 0, 0, 0.5], [0.45, 0, 1.0, 0.2], [1, 0, 1.42, 0.1], [0.1, 0.5, 2.6, -0.4], [0, 1, 2.9, 2.6]];
+    looks.forEach(([heat, quench, t, yaw], i) => {
+      const o = clone(b.scene) as Group, turn = new Group(), hip = o.getObjectByName('Hips')!, rest = hip.position.y; turn.add(o); turn.position.x = (i - (looks.length - 1) / 2) * 1.75; turn.rotation.y = Math.PI + yaw; o.traverse(c => { c.castShadow = c.receiveShadow = true; c.frustumCulled = false; }); s.add(turn);
+      const mix = new AnimationMixer(o); mix.clipAction(a.animations.find(c => c.name === 'umbra/high')!).play(); mix.setTime(t); hip.position.multiplyScalar(rest); o.getObjectByName('Root')!.position.set(0, 0, 0);
+      const e = kindle(o, i); e.heat = heat; e.quench = quench; e.update(1.3); const l = new PointLight(0xff6a20, 1.6 * (0.4 + heat) * (1 - quench), 6); l.position.set(0, 0.35, 0.9); turn.add(l); l.position.applyAxisAngle(new Vector3(0, 1, 0), Math.PI);
+    });
+    const cam = new PerspectiveCamera(near ? 24 : 28, W / H, 0.05, 60); cam.position.set(near ? 0.5 : 0, near ? 1.5 : 1.5, near ? 2.9 : 9.6); cam.lookAt(0, near ? 1.35 : 0.95, 0); r.setPixelRatio(1); r.setSize(W, H, false); await r.compileAsync(s, cam); await still(() => r.render(s, cam)); return r.domElement.toDataURL('image/jpeg', 0.92);
   },
   __still: async (what: string, W = 1280, H = 720) => {
     const s = world(), cam = new PerspectiveCamera(30, W / H, 0.02, 60); r.setPixelRatio(1); r.setSize(W, H, false);

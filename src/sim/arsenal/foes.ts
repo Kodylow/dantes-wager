@@ -12,17 +12,17 @@ const plumes: Cast = { element: 'dark', shape: { kind: 'ring', r: 4.6, secs: 0.4
 
 export const FOES: Record<FoeId, Foe> = {
   ember: {
-    id: 'ember', name: 'Ember', hp: 95, poise: 60, r: 0.4, speed: 4.2, keep: 7, trait: 'embers', takes: { fire: 0, water: 2, wind: 1.4, ice: 1.5 },
+    id: 'ember', name: 'Ember', hp: 150, poise: 80, r: 0.4, speed: 4.2, keep: 7, trait: 'embers', takes: { fire: 0, water: 2, wind: 1.4, ice: 1.5 },
     moves: {
       brand: { tell: 'white', near: 4.5, far: 14, dur: 1.9, hits: [], casts: [{ at: 0.8, cast: brand }], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 0.68, open: 1, weight: 3 },
       flakes: { tell: 'red', near: 3, far: 14, dur: 2.8, hits: [], casts: [{ at: 0.7, cast: flakes }], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 0.6, open: 0.9, weight: 1.4 },
-      shake: { tell: 'white', near: 0, far: 3, dur: 1.5, hits: [hit(0.56, 0.64, 'round', 10, 18, 'flinch', 1, 4, 1.9, 1.3)], element: 'fire', charge: 0.35, go: { from: 0.36, to: 0.6, m: 0.9 }, warp: 1, track: 0.48, open: 0.76, weight: 2 },
+      shake: { tell: 'white', near: 0, far: 3.4, dur: 1.3, hits: [hit(0.52, 0.62, 'round', 14, 22, 'flinch', 1.4, 4, 2, 1.6)], element: 'fire', charge: 0.35, go: { from: 0.32, to: 0.54, m: 1.1 }, warp: 1.4, track: 0.46, open: 0.74, weight: 3 },
     },
     source: { ref: '14.36', line: 'Better extinguished was while it was single;', ours: 'A shadow of Dante’s own that has taken the fire. The burning souls themselves are never fought.' },
     asks: 'Its fires are small and easy to tread out. Leave two and they become one that is not. Him, or the fire?', levels: ['heresy', 'violence'],
   },
   scourger: {
-    id: 'scourger', name: 'Scourger', hp: 170, poise: 90, r: 0.5, speed: 3.8, keep: 4.6, takes: { fire: 0.5, dark: 0, light: 1.5 },
+    id: 'scourger', name: 'Scourger', hp: 250, poise: 170, r: 0.5, speed: 3.8, keep: 4.6, guards: ['butt', 'butt'], takes: { fire: 0.5, dark: 0, light: 1.5 },
     moves: {
       crack: { tell: 'white', near: 2.6, far: 5.6, dur: 1.9, hits: [hit(0.84, 0.92, 'left', 15, 24, 'flinch', 0.8, 5, 4.9, 0.45)], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 0.66, open: 1, weight: 3 },
       twice: { tell: 'white', near: 2.6, far: 5.2, dur: 2.5, hits: [hit(0.7, 0.78, 'right', 12, 20, 'flinch', 0.4, 4, 4.7, 0.6), hit(1.4, 1.48, 'left', 15, 26, 'stagger', 1, 5, 4.7, 0.6)], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 1.24, open: 1.62, weight: 2 },
@@ -35,7 +35,7 @@ export const FOES: Record<FoeId, Foe> = {
     asks: 'At the end of the lash it is deadly, and inside it is nearly helpless. Will you go through to get there?', levels: ['malebolge', 'gate'],
   },
   cherub: {
-    id: 'cherub', name: 'Black Cherub', hp: 260, poise: 140, r: 0.5, speed: 4.6, keep: 5, trait: 'logician', takes: { dark: 0, light: 2, fire: 0.6, ice: 0.6, earth: 0.5 },
+    id: 'cherub', name: 'Black Cherub', hp: 320, poise: 190, guards: ['premise', 'syllogism'], r: 0.5, speed: 4.6, keep: 5, trait: 'logician', takes: { dark: 0, light: 2, fire: 0.6, ice: 0.6, earth: 0.5 },
     moves: {
       premise: { tell: 'white', near: 0, far: 4, dur: 1.5, hits: [hit(0.62, 0.7, 'left', 16, 24, 'flinch', 1, 5, 2.4, 0.9)], go: { from: 0.4, to: 0.64, m: 1.4 }, warp: 1.8, track: 0.54, open: 0.86, weight: 2.4 },
       /** Two that agree and one that does not: the third is late. */

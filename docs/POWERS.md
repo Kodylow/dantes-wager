@@ -61,7 +61,7 @@ Met once, at Dis, where the styx level already stages him. `Sent` is the rule fo
 - The light is white-gold and has no flicker, smoke or spark.
 
 ## Next, in this order
-1. **Umbrae of each circle.** One body, one borrowed element each: the wind in lust, soaking cold in gluttony, weight in avarice, mire in styx, frost in cocytus. This gives most breadth for least work.
+1. **Umbrae of each circle** are written as data in `guises.ts` and wait for the combat to use them. Same body and blows, one borrowed cast, a new answer to the elements: windborne in lust (moves you), drenched in gluttony (puts your fire out), gilded in avarice (only poise gets in), mired in styx (holds your feet for the others), frost in cocytus (two touches and you are ice, unless you carry the fire).
 2. **The uncommitted** (3.37–42), angels who "were for self". In a fight they stand aside, then join whoever is winning. Hold your own and they strike your enemies; falter and they turn on you.
 3. **The book of Michael Scott**, who "of magical illusions knew the game" (20.117). In the fourth ditch it lies there to be taken. It shows every blow before it comes, costs no grace, and works in wrath. While he carries it, no prayer is answered, and he must fight as the diviners walk: the camera sees only what is behind. It can be put down at any time.
 4. **The thief** (25): takes the shape, the weapon and the last power of whoever it bites, and must be beaten with what is left.

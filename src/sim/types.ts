@@ -2,6 +2,11 @@
 import type { Element } from './combat/elements.ts';
 import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/moves.ts';
 import type { Stream } from './flight.ts';
+import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
+import type { Answer } from './arsenal/grace.ts';
+import type { GuiseId } from './arsenal/guises.ts';
+import type { Well } from './arsenal/take.ts';
+import type { Gifts } from './arsenal/keeper.ts';
 export type { Stream };
 export interface V3 { x: number; y: number; z: number }
 
@@ -87,8 +92,8 @@ export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light. */
   what?: 'fire' | 'weight'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
 
-export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound';
-export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[] }
+export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
+export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId }
 
 export type Action =
   | { do: 'cutscene'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
@@ -126,6 +131,8 @@ export interface Level {
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
+  /** Elements that are there to be turned, and what he has been given by now. */
+  wells?: Well[]; gifts?: Gifts;
 }
 
 /** Player intent for one tick. Move is in world space, so replays do not depend on the camera. Buttons are held state. */
@@ -140,18 +147,22 @@ export interface Input {
   lock?: boolean; swap?: number;
   /** The hand. Hold it to take up fire, stone, water, an arrow or a foe in the air; let go to throw it. */
   hand?: boolean;
+  /** Ask for the first, second, third or fourth thing given him. `arm`: take up the next weapon. */
+  ask?: number; arm?: boolean;
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
-export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'finish' | 'hurt' | 'dead';
+export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'ask' | 'finish' | 'hurt' | 'dead';
 export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
 export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
-export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge';
-export type SimEvent = { p: V3 } & (
+export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
+export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (
+  /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
+  | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
   /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */
   | { t: SimpleEvent; by?: string; dmg?: number; move?: string; n?: number; tell?: Tell; way?: Way; react?: React; side?: Side; stop?: number }
   /** Turned by the hero's guard; the guard gives way; a foe loses its poise; a finisher begins; a body meets stone or another body. */
