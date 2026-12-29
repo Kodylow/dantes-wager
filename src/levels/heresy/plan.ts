@@ -16,6 +16,10 @@ export const MOVING = new Set<string>();
 const ride = (x: number, top: number, z: number, w: number, d: number, to: V3 | V3[], o: Partial<Mover>, h = top - FIRE_Y + 1): Mover => { const s = put('lid', x, top, z, w, d, h); MOVING.add(s.id); return k.mover(s, [at(0, 0, 0), ...[to].flat()], o); };
 /** Fire across a lid. The strip where a leap lands stays cold, so watching is safe and dawdling further in is not. */
 const burn = (x: number, top: number, z: number, w: number, d: number, rest: number, warn: number, on: number, phase: number) => k.jet(zone(x, top + 1.7, z, w, 3.6, d), { rest, warn, on, phase, dps: 80 });
+/** The tune: four beats to the bar, and every timed lid of the circle keeps it. At a sprint you cross one lid of the first run to a beat. */
+export const BEAT = 1.2, BAR = 4 * BEAT;
+/** Fire on a lid from `beat` for `long` beats of every bar, with cold stone left all round it. */
+const note = (x: number, top: number, z: number, w: number, d: number, beat: number, long = 1) => { const on = long * BEAT, warn = 0.8, at = BAR - on - beat * BEAT; burn(x, top, z, w, d, BAR - warn - on, warn, on, ((at % BAR) + BAR) % BAR); };
 /** A tomb standing in the fire with its lid as the walkable top. */
 const lid = (x: number, top: number, z: number, w: number, d: number, o: O = {}) => put('lid', x, top, z, w, d, top - FIRE_Y + 1, o);
 const winds: Wind[] = [];
@@ -54,11 +58,16 @@ k.go('run', -18.6, 20, -160); k.go('run', -7, 20, -161);
 // 4. The lids: the city's roof, over open fire. Now the breath is the only way, and it has a rhythm:
 // a tomb burns, goes out, and then breathes. Leave on the dying fire and you arrive with the wind behind you.
 lid(-6, 18.5, -171, 5, 7); k.go('run', -6, 18.5, -171);
-lid(-2, 17, -182, 6, 6); burn(-2, 17, -182.8, 6, 4.4, 3, 0.8, 1.2, 2.3); k.go('run', -2, 17, -182);
-lid(-2, 16, -199, 9, 10); breath(-2, 20, -190, 10, 18, 0, -1, 5, 2.2, 1.5); k.go('gust', -2, 16, -197);
-k.ride(ride(8, 17, -205, 5, 5, at(0, -3, 0), { speed: 2, pause: 1 }), 0);
-lid(9, 17.8, -216, 5, 6); burn(9, 17.8, -216.7, 5, 4.6, 2.7, 0.7, 1.1, 0.9); k.go('run', 9, 17.8, -216);
-lid(-11.5, 17, -217, 17, 14); breath(1.5, 21, -217, 15, 12, -1, 0, 4.5, 1.8); k.go('gust', -5, 17, -217); k.go('fight', -10, 17, -217); k.go('run', -10, 17, -221.5);
+lid(-2, 17, -182, 6, 6); note(-2, 17, -182.8, 6, 4.4, 1); k.go('run', -2, 17, -182);
+lid(-2, 16, -199, 9, 10); breath(-2, 20, -190, 10, 18, 0, -1, BAR, 2.2, BAR - 2.8 * BEAT); k.go('gust', -2, 16, -197); k.go('run', -1, 16, -198);
+// The run: fire goes down the row at the pace of a sprint. Set off as the first lid dies and it clears the way in front of you.
+for (let i = 0; i < 6; i++) { const x = 9.4 + i * 8.6, z = -198 + [0, 1.4, 0, -1.6, -2.4, -1][i], top = 16.3 + i * 0.45; lid(x, top, z, 5, 5.6); note(x + 0.3, top, z, 3.2, 5.6, i); k.go('run', x, top, z); }
+// The loft: the top of the row, and somebody to share it with.
+put('tomb', 66, 19.5, -205, 14, 20, 34); k.go('run', 62, 19.5, -200); k.go('fight', 66, 19.5, -204); k.go('run', 61, 19.5, -206);
+// The answer: two rows that burn by turns. Cross from the one about to speak to the one that has just finished.
+[[50.6, -206], [43.6, -214], [36.6, -206], [29.6, -214], [22.6, -206], [15.8, -213.5]].forEach(([x, z], i) => { const top = 19 - i * 0.2; lid(x, top, z, 5.4, 5.4); if (i !== 4) note(x, top, z, 3.8, 3.8, i % 2 * 2, 1.7); k.go('run', x, top, z); });
+lid(8, 17.8, -217, 5, 6); note(8, 17.8, -217, 3, 6, 1); k.go('run', 8, 17.8, -217);
+lid(-11.5, 17, -217, 17, 14); breath(1.5, 21, -217, 15, 12, -1, 0, BAR, 1.9, BAR - 2.8 * BEAT); k.go('gust', -5, 17, -217); k.go('fight', -10, 17, -217); k.go('run', -10, 17, -221.5);
 put('stack', -10, 29, -230, 6, 5, 43, { climb: true }); k.go('climb', -10, 29, -230);
 put('lid', -10, 29, -240, 2.2, 15, 1.4); k.go('run', -10, 29, -240.6); k.go('leap', -10, 2, -262);
 
@@ -136,18 +145,20 @@ put('tomb', -118, 10, -283, 12, 9, 24, { climb: true });
 
 // 7. The portal of the future closes (10.106-108): the tombs draw breath *in*. Leap in the lull, not on the wind.
 // The first inward breath, like the first outward one, is learned over a pit that only bruises.
-put('ash', -126.75, 1.4, -283, 7, 12, 14); put('tomb', -133.5, 9, -283, 8, 6, 23, { climb: true }); breath(-127, 13, -283, 9, 9, 1, 0, 3.2, 1.2); k.go('run', -133.5, 9, -283);
-lid(-146, 8, -286, 7, 5); k.go('run', -146, 8, -286);
-lid(-159, 6.5, -283, 8, 6); breath(-152, 11, -285, 9, 9, 1, 0, 3, 1.3, 1); k.go('run', -159, 6.5, -283);
-lid(-173, 5, -279, 10, 6); k.go('run', -172, 5, -279);
-lid(-187.6, 3.5, -279, 8, 6); breath(-180.5, 8, -279, 9.5, 9, 1, 0, 2.8, 1.3, 2); k.go('run', -187.6, 3.5, -279);
+put('ash', -126.75, 1.4, -283, 7, 12, 14); put('tomb', -132, 9, -283, 5, 6, 23, { climb: true }); breath(-127, 13, -283, 9, 9, 1, 0, 3.2, 1.2); k.go('run', -132, 9, -283);
+// The run again, and this time something is behind you: fire ahead at your own pace, the dark after you, and one cold place between them.
+// One breath behind the first fire gives the upbeat: whoever crosses on it lands in the cold place.
+breath(-138, 13, -283, 12, 9, -1, 0, BAR, 1.3, BAR - 0.6 * BEAT);
+[[-145.2, 8.6, -283], [-153.1, 7.9, -284.4], [-161, 7.2, -283.4], [-168.9, 6.2, -281.2]].forEach(([x, top, z], i) => { lid(x, top, z, 5, 5.6); note(x - 0.3, top, z, 3.2, 5.6, i); k.go(i ? 'run' : 'gust', x, top, z); });
+lid(-176, 5, -279, 5, 6); k.go('run', -176, 5, -279);
+lid(-187.6, 3.5, -279, 8, 6); breath(-180.5, 8, -279, 9.5, 9, 1, 0, BAR, 1.2, BAR - 2); k.go('run', -187.6, 3.5, -279);
 lid(-204.5, 2, -279, 21, 5); k.go('run', -196.5, 2, -279);
 put('grave', -200, 3, -279, 0.8, 5, 1); k.go('run', -203.5, 2, -279); put('grave', -207, 3.1, -279, 1.2, 5, 1.1); k.go('run', -211, 2, -279);
 // The last breath is the great lids falling shut behind you: one gust, outward again.
 breath(-218, 6, -279, 15, 12, -1, 0, 4.4, 2.2); k.go('gust', -227, 1, -279);
 
 // "When the portal of the future shall be closed" (10.108): the dark that comes along behind, putting out the tombs.
-k.chase('portal', [at(-120, 10, -283), at(-133.5, 9, -283), at(-146, 8, -286), at(-159, 6.5, -283), at(-173, 5, -279), at(-212, 2, -279)], { kind: 'wall', speed: 6, lead: 11, width: 40 });
+k.chase('portal', [at(-120, 10, -283), at(-132, 9, -283), at(-145.2, 8.6, -283), at(-153.1, 7.9, -284.4), at(-161, 7.2, -283.4), at(-168.9, 6.2, -281.2), at(-176, 5, -279), at(-212, 2, -279)], { kind: 'wall', speed: 6, lead: 10, width: 40 });
 
 // 8. "Upon the margin of a lofty bank which great rocks broken in a circle made" (11.1-2).
 put('crag', -236, 1, -279, 23, 28, 18, { climb: true });

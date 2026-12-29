@@ -42,12 +42,21 @@ describe('the burning tombs', () => {
     for (let i = 0; i < 600 && !t.deaths; i++) t.step(NO_INPUT); expect(t.deaths).toBe(1); expect(t.cause).toBe('caught');
   }, 30000);
   it('burns, goes out, then breathes: each breath begins as the fire before it dies', () => {
-    for (const [x, z] of [[-2, -182], [9, -216]]) {
+    for (const [x, z] of [[-2, -182], [8, -217]]) {
       const s = new Sim(heresy, 1), h = s.hazards.find(q => Math.abs(q.hazard.zone.c.x - x) < 1 && Math.abs(q.hazard.zone.c.z - z) < 1.5)!, w = heresy.winds.find(q => q.zone.c.y > 15 && Math.hypot(q.zone.c.x - x, q.zone.c.z - z) < 9)!;
       s.endCutscene(); let was = h.phase, burning = 0, both = 0; const waits: number[] = []; let out = -1;
       for (let i = 0; i < 1200; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); if (h.phase === 'on') { burning++; if (s.blowing(w)) both++; } if (was === 'on' && h.phase !== 'on') out = s.time; if (out >= 0 && s.blowing(w)) { waits.push(s.time - out); out = -1; } was = h.phase; }
       expect(burning).toBeGreaterThan(100); expect(both).toBe(0); expect(waits.length).toBeGreaterThan(2); for (const q of waits) { expect(q).toBeGreaterThan(0.6); expect(q).toBeLessThan(1.2); }
     }
+  });
+  it('plays in time: run in behind the fire and it never touches you, run in on it and it does', () => {
+    const R = heresy.route.filter(w => w.p.x > 5 && w.p.x < 62.5 && w.p.z > -204 && w.p.z < -195), left: number[] = [];
+    for (let q = 0; q < 16; q++) {
+      const s = new Sim(heresy, 1); s.step(NO_INPUT); s.endCutscene(); s.enemies = []; s.player.p = at(-1, 16, -198); for (let i = 0; i < q * 18; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
+      let low = 100; for (let i = 0, k = 0; i < 900 && k < R.length && !s.deaths; i++) { const w = R[k].p, x = w.x - s.player.p.x, z = w.z - s.player.p.z, l = Math.hypot(x, z); if (l < 1.2 && s.player.state === 'ground') { k++; continue; } s.step({ ...NO_INPUT, mx: x / l, mz: z / l, sprint: true }); low = Math.min(low, s.player.hp); }
+      left.push(s.deaths ? 0 : low);
+    }
+    expect(left.filter(h => h === 100).length, left.join(' ')).toBeGreaterThanOrEqual(8); expect(left.filter(h => h === 0).length, left.join(' ')).toBeGreaterThanOrEqual(2);
   });
   const named = ['frederick', 'cardinal', 'nameless'];
   it('needs all three stones: with one unread there is no road out of the field', () => {

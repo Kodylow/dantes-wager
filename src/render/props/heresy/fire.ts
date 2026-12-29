@@ -34,6 +34,17 @@ export function fire(): Object3D {
   flame.colorNode = mix(vec3(0.9, 0.1, 0.01), vec3(1.7, 0.75, 0.18), f.mul(float(1).sub(c.y))).mul(f).mul(haze).mul(0.85).mul(alive(h0.x)); flame.fog = false;
   const fl = new Mesh(quads(spots.length, 9, i => spots[i]), flame); fl.frustumCulled = false; g.add(fl);
 
+  // The tombs that burn by turns: a wall of flame as tall as two men, gathering low through the warning. One draw for all of them, told apart by their place in the bar.
+  const jets = PLAN.hazards.filter(q => q.kind === 'jet'), each = 34, pf = glow(), clock = uniform(0), T = attribute<'vec4'>('tune', 'vec4'), pc = corner(), ps = seed(), ph = home();
+  const beat = fract(clock.add(T.x).div(T.y)).mul(T.y), lit = smoothstep(T.z.sub(0.8), T.z.sub(0.3), beat).mul(0.2).add(smoothstep(T.z.sub(0.06), T.z.add(0.14), beat).mul(0.8)).mul(smoothstep(T.y, T.y.sub(0.16), beat)).add(smoothstep(0.55, 0, beat).mul(0.26));
+  const high = ps.x.mul(2.6).add(2.6).mul(lit.mul(0.8).add(0.2)).mul(T.w), back = cameraPosition.sub(ph), aside = cross(vec3(0, 1, 0), back).normalize();
+  pf.positionNode = ph.add(aside.mul(pc.x.sub(0.5).mul(ps.y.mul(0.8).add(1.5)))).add(vec3(0, pc.y.mul(high).sub(0.1), 0));
+  const curl = mx_noise_float(vec3(pc.x.mul(2.4).add(ps.y.mul(40)), pc.y.mul(2).sub(t.mul(ps.z.mul(1.2).add(2.4))), t.mul(0.5).add(ps.w.mul(20)))), torso = abs(pc.x.sub(0.5).add(curl.mul(0.4).mul(pc.y.add(0.12)))).mul(2), brim = float(0.95).sub(pc.y.mul(0.85)), pb = smoothstep(brim, brim.sub(0.6), torso).mul(smoothstep(0, 0.08, pc.y)).mul(smoothstep(1, 0.55, pc.y));
+  pf.colorNode = mix(vec3(0.85, 0.08, 0.008), vec3(1.5, 0.62, 0.13), pb.mul(float(1.15).sub(pc.y))).mul(pb).mul(lit).mul(0.8).mul(smoothstep(1.5, 5, cameraPosition.distance(ph))).mul(smoothstep(150, 70, cameraPosition.distance(ph))).mul(alive(ph.x)); pf.fog = false;
+  const wall = quads(jets.length * each, 33, (i, q) => { const z = jets[Math.floor(i / each)].zone; return [z.c.x + (q() - 0.5) * z.h.x * 1.9, z.c.y - z.h.y, z.c.z + (q() - 0.5) * z.h.z * 1.9]; }), tune = new Float32Array(jets.length * each * 16);
+  jets.forEach((h, i) => { const all = h.rest + h.warn + h.on; for (let q = 0; q < each * 4; q++) tune.set([h.phase, all, h.rest + h.warn, Math.min(1, h.zone.h.y / 1.8)], (i * each * 4 + q) * 4); });
+  wall.setAttribute('tune', new BufferAttribute(tune, 4)); const wm = new Mesh(wall, pf); wm.frustumCulled = false; g.add(wm); g.userData.tick = ((_time, _dt, sim) => { clock.value = sim.clock; }) satisfies Tick;
+
   // Embers wrap round the camera, so a few hundred fill the whole circle. When the clock stops they hang in the air.
   const spark = glow(), q = seed(), k = corner(), box = vec3(46, 26, 46), drift = vec3(sin(t.mul(0.5).add(q.w.mul(9))).mul(0.06), t.mul(q.w.mul(0.05).add(0.03)), t.mul(0.012)), e = fract(q.xyz.add(drift).sub(cameraPosition.div(box))).sub(0.5).mul(box).add(cameraPosition), look = cameraPosition.sub(e).normalize(), rx = cross(vec3(0, 1, 0), look).normalize(), ry = cross(look, rx), size = q.w.mul(0.035).add(0.018);
   spark.positionNode = e.add(rx.mul(k.x.sub(0.5).mul(size))).add(ry.mul(k.y.sub(0.5).mul(size)));
@@ -95,7 +106,7 @@ export function breath(): Object3D {
       for (const e of [-1, 1]) lid.add(T, block(5.5, 0.4, 3, 0.1).applyMatrix4(new Matrix4().makeRotationX(e * 0.72)), 0, 1.02, (2 + e * 1.06) * side); lid.add(T, block(5.7, 0.5, 0.5, 0.12), 0, 2.02, 2 * side); for (const e of [-1, 1]) lid.add(T, block(0.3, 1.5, 1.7, 0.08), e * 2.4, 0.75, 2 * side); lid.into(hinge); hinge.position.z = -2 * side; tombG.add(hinge); hinge.userData.side = side; tombG.traverse(o => { o.castShadow = false; }); lids.push(hinge); g.add(tombG);
     }
     let open = 0; ticks.push((_time, dt, sim) => {
-      const b = breathAt(w, sim.time), still = U.still.value; on.value = b.blow * (1 - still); air.visible = on.value > 0.01; run.value += dt * (0.25 + b.blow * 1.6);
+      const b = breathAt(w, sim.clock), still = U.still.value; on.value = b.blow * (1 - still); air.visible = on.value > 0.01; run.value += dt * (0.25 + b.blow * 1.6);
       // Outward: lids strain up during the warning and stand open while it blows. Inward: they hang open, then slam as the air is drawn in.
       const want = inward ? (b.blowing ? 0.02 : 0.7 - b.soon * 0.25) : b.blowing ? 0.95 : b.soon * 0.3 + Math.sin(b.soon * 40) * 0.02 * b.soon; open += (want - open) * (1 - Math.exp(-dt * (b.blowing ? 16 : 5)));
       for (const h of lids) h.rotation.x = -open * h.userData.side;
