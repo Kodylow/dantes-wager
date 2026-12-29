@@ -11,7 +11,7 @@ export function stage(scene: Scene, run: (n: Now, time: number) => void): { root
   const tick: Tick = (time, _dt, _sim, on) => {
     const live = on?.id === scene.id;
     // A stage brings its own sky. The level's pit walls ride with the camera, so while a stage is up they are taken down.
-    if (live && !g.visible) { let top: Object3D = root; while (top.parent) top = top.parent; hidden = top.children.filter(c => c.visible && !c.frustumCulled && c.renderOrder <= -6); for (const c of hidden) c.visible = false; }
+    if (live && !g.visible) { let top: Object3D = root; while (top.parent) top = top.parent; hidden = top.children.filter(c => c.visible && !c.frustumCulled && (c.renderOrder <= -6 || c.userData.common)); for (const c of hidden) c.visible = false; }
     if (!live && g.visible) { for (const c of hidden) c.visible = true; hidden = []; }
     g.visible = live; if (!on || !live) return;
     const q = scene.shots[on.shot], u = on.u, e = u * u * (3 - 2 * u), b = q.to ?? q.from; root.getWorldPosition(at);
