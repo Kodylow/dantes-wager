@@ -11,7 +11,8 @@ const scenes: Scene[] = [
   scene('brunetto', 'XV', 'You may love and thank a teacher, and still see where he is.', 'Inferno 15.22-124. Reading: ours.'),
   scene('capaneus', 'XIV', 'His own rage is his punishment; the fire only falls on it.', 'Inferno 14.51-72. Reading: ours. Compare Ascend on sin as its own punishment, docs/research/ascend-sin-essays.md.'),
   scene('cord', 'XVI–XVII', 'Fraud comes when it is called, and it comes with an honest face.', 'Inferno 16.106-17.27. Reading: ours. Ascend on fraud lying lower than force: https://www.theascent.io/p/the-spiritual-harm-of-lying-podcast'),
-  scene('flight', 'XVII', 'To go lower they must trust themselves to the very thing that deceives, with reason between them and its sting.', 'Inferno 17.79-126. Reading: ours.'),
+  scene('mount', 'XVII', 'Reason does not make the way down safe. It sits between you and the sting.', 'Inferno 17.79-99. Reading: ours.'),
+  scene('flight', 'XVII', 'To go lower they must trust themselves to the very thing that deceives, with reason between them and its sting.', 'Inferno 17.100-126. Reading: ours.'),
   scene('landed', 'XVII', 'It carries you only to the bottom, and is gone.', 'Inferno 17.133-136. Reading: ours.'),
 ];
 export default scenes;

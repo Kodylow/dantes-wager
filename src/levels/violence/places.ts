@@ -25,7 +25,9 @@ const FRAME: [x: number, z: number, s: number][] = [
   [9.5, -332.4, 1.5], [21, -336, 1.1], [-3, -338, 0.9], [-19, -341, 1.2], [6, -348, 1.1], [15, -350, 1.3], [-1, -353.5, 1], [-22, -355, 1.1], [4, -361, 1.2], [18, -365, 1],
   [-22, -369, 1.2], [-3, -371, 1], [10, -375, 1.3], [-14, -380, 1.1], [20, -381, 1],
 ];
+/** Thorn hedges across the wood, each with one way through: x, z, width. The first leads past Pier, the second to where the chase breaks out. */
+export const HEDGES: [x: number, z: number, w: number][] = [[-11.5, -334.6, 30], [18.8, -334.6, 14.6], [-20.2, -352.6, 12], [11, -352.6, 30]];
 /** The way through the wood. */
-export const WAY: [x: number, z: number][] = [[0, -290], [0, -297], [-12, -313], [-6, -322], [5, -328], [8.5, -329], [0, -343], [-9, -350], [-5, -357.5], [-7.5, -367.5], [-18.5, -365], [-11.6, -359.8], [0, -391]];
+export const WAY: [x: number, z: number][] = [[0, -290], [0, -297], [-12, -313], [-6, -322], [5, -328], [6.6, -331], [6, -337], [0, -343], [-9, -350], [-5, -357.5], [-7.5, -367.5], [-18.5, -365], [-11.6, -359.8], [0, -391]];
 const fromWay = (x: number, z: number) => Math.min(...WAY.slice(1).map(([bx, bz], i) => { const [ax, az] = WAY[i], dx = bx - ax, dz = bz - az, u = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - ax - dx * u, z - az - dz * u); }));
-export const TRUNKS = (() => { const t = [...FRAME], r = rng(13); for (let i = 0; i < 900 && t.length < 66; i++) { const x = r() * 50 - 25, z = -296 - r() * 92; if (fromWay(x, z) > 3 && t.every(o => Math.hypot(o[0] - x, o[1] - z) > 4.6) && Math.abs(z + 343) > 4) t.push([x, z, 0.8 + r() * 0.5]); } return t; })();
+export const TRUNKS = (() => { const t = [...FRAME], r = rng(13); for (let i = 0; i < 900 && t.length < 66; i++) { const x = r() * 50 - 25, z = -296 - r() * 92; if (fromWay(x, z) > 3 && HEDGES.every(h => Math.abs(h[1] - z) > 2.2) && t.every(o => Math.hypot(o[0] - x, o[1] - z) > 4.6) && Math.abs(z + 343) > 4) t.push([x, z, 0.8 + r() * 0.5]); } return t; })();
