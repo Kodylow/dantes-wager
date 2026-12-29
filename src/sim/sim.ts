@@ -71,7 +71,7 @@ export class Sim {
   choices: Record<string, string>;
   /** Beasts won by the right act. See docs/GUARDIANS.md. */
   guardians: Guardians;
-  /** Deaths since the last checkpoint. From the third on, blows hurt less: the player is learning, not failing. */
+  /** Recent deaths; each checkpoint reached forgives one. From the second on, blows hurt less and cuts bite deeper, and in the end guards stop turning them: the player is learning, not failing. */
   struggle = 0;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
@@ -522,10 +522,10 @@ export class Sim {
   private land(o: Enemy, base: number, f: { x: number; z: number }): number {
     const P = this.player, kind = o.spawn.kind, band = this.level.ire ? this.band : 'calm', heavy = P.combo === 2, reeling = o.state === 'stagger', was = o.state;
     const open = reeling || was === 'idle' || (was === 'recover' || was === 'strike' && kind !== 'hound') && !o.landed, flank = Math.abs(angDiff(yawOf(P.p.x - o.p.x, P.p.z - o.p.z), o.yaw)) > T.guard.arc && !o.landed;
-    const breaks = heavy && (band === 'righteous' || band === 'wrath'), free = !open && !flank && !breaks, turned = kind === 'umbra' && free && was !== 'windup', set = (kind === 'umbra' || kind === 'hound') && free && (was === 'windup' || was === 'strike');
+    const breaks = heavy && (band === 'righteous' || band === 'wrath'), free = !open && !flank && !breaks && this.ease > T.pity.guard, turned = kind === 'umbra' && free && was !== 'windup', set = (kind === 'umbra' || kind === 'hound') && free && (was === 'windup' || was === 'strike');
     const drive = (m: number) => { o.push.x = f.x * m * T.push.fade; o.push.z = f.z * m * T.push.fade; };
     if (kind === 'hound' && free && !set) { this.jarred = true; drive(T.guard.slip); if (--o.guard <= 0) this.begin(o); return T.ire.whiff; }
-    const dmg = Math.min(o.hp, (reeling ? T.riposte[kind] : base) * T.band[band] * (turned ? T.guard.chip : set ? T.guard.armour : kind === 'brute' && !open ? T.brute.hide : 1)), move: Blow = reeling ? 'riposte' : (['cut', 'cross', 'finisher'] as const)[P.combo];
+    const dmg = Math.min(o.hp, (reeling ? T.riposte[kind] : base) * T.band[band] / Math.sqrt(this.ease) * (turned ? T.guard.chip : set ? T.guard.armour : kind === 'brute' && !open ? T.brute.hide : 1)), move: Blow = reeling ? 'riposte' : (['cut', 'cross', 'finisher'] as const)[P.combo];
     o.hp -= dmg; o.seen = 1; if (o.hp <= 0) { this.slay(o, T.stop.kill, move, dmg); return T.ire.clean; }
     this.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: heavy || reeling, blocked: turned, move, dmg }); this.hitstop = turned ? T.stop.block : reeling ? T.stop.riposte : heavy ? T.stop.finisher : T.stop.cut;
     // A turned blade jars the arm: the next cut comes later and starts the chain again.
@@ -708,7 +708,7 @@ export class Sim {
   private settle() {
     const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
     if (this.hazards.some(h => this.isOn(h.id) && inZone(P.p, h.hazard.zone))) return;
-    this.cpWanted = false; this.struggle = 0; this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.at('checkpoint');
+    this.cpWanted = false; this.struggle = Math.max(0, this.struggle - 1); this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.at('checkpoint');
   }
 
   // --- level logic ----------------------------------------------------------
