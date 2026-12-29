@@ -34,6 +34,10 @@ export class Patch {
   ignite(p: V3, r: number, now: number) { if (this.near(p)) this.within(p, r, i => { if (this.lit[i] > now && this.wet[i] < 0.5) { if (this.lit[i] === NEVER) this.front.push(i); this.lit[i] = now; } }); }
   /** Puts out what burns there and leaves the ground too wet to catch until it dries. */
   douse(p: V3, r: number, now: number) { if (this.near(p)) this.within(p, r, i => { this.wet[i] = 1; if (this.lit[i] !== NEVER && now - this.lit[i] < this.burns) this.lit[i] = this.lit[i] > now ? NEVER : now - this.burns; }); }
+  /** Cells whose middle is within `r`, with where they are. */
+  cells(p: V3, r: number) { const out: { i: number; x: number; z: number }[] = []; this.within(p, r, i => out.push({ i, x: this.x0 + (i % this.w + 0.5) * CELL, z: this.z0 + (Math.floor(i / this.w) + 0.5) * CELL })); return out; }
+  /** Sets alight the cells ahead of this one, one after another, as fast as a gust carries flame. */
+  catchLater(x: number, z: number, d: { x: number; z: number }, far: number, now: number) { for (let s = CELL; s <= far; s += CELL) { const i = this.index(x + d.x * s, z + d.z * s), at = now + s / 9; if (i < 0 || this.wet[i] >= 0.5 || this.lit[i] <= at) continue; if (this.lit[i] === NEVER) this.front.push(i); this.lit[i] = at; } }
   burning(i: number, now: number) { const a = now - this.lit[i]; return i >= 0 && a >= 0 && a < this.burns; }
   get alight() { return this.front.length > 0; }
   step(now: number, wind: V3, dt: number) {
@@ -64,6 +68,14 @@ export class Ground {
   spark(id: string) { const q = this.patches.find(p => p.t.id === id); if (q) q.ignite(q.t.spark ?? q.t.zone.c, 0.6, this.now); return !!q; }
   ignite(p: V3, r = 0.5) { for (const q of this.patches) q.ignite(p, r, this.now); }
   douse(p: V3, r = 0.5) { for (const q of this.patches) q.douse(p, r, this.now); }
+  /** A gust along `d` (unit) from `p`: whatever burns before it throws its flame on ahead, up to `far` metres. */
+  fan(p: V3, d: { x: number; z: number }, len: number, far: number) {
+    for (const q of this.patches) if (q.alight && q.near(p)) for (const a of q.cells(p, len)) { const dx = a.x - p.x, dz = a.z - p.z, l = Math.hypot(dx, dz) || 1; if (q.burning(a.i, this.now) && (dx * d.x + dz * d.z) / l > 0.7) q.catchLater(a.x, a.z, d, far, this.now); }
+  }
+  /** The nearest thing burning on the ground within `r`. */
+  nearest(p: V3, r: number): V3 | null {
+    let best: V3 | null = null, bd = Infinity; for (const q of this.patches) if (q.near(p)) for (const a of q.cells(p, r)) if (q.burning(a.i, this.now)) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = { x: a.x, y: q.y, z: a.z }; } } return best;
+  }
   /** Damage a second to feet at `p`: 0 where nothing burns. */
   heat(p: V3) { let h = 0; for (const q of this.patches) if (q.alight || this.now > 0) { if (q.near(p) && q.burning(q.index(p.x, p.z), this.now)) h = Math.max(h, q.dps); } return h; }
   step(dt: number, windAt: (p: V3) => V3) { if (!this.patches.length) return; this.now += dt; this.beat += dt; if (this.beat < 0.1) return; for (const q of this.patches) q.step(this.now, windAt(q.t.zone.c), this.beat); this.beat = 0; }
