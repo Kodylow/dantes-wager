@@ -39,7 +39,7 @@ export class Guardians implements Host {
     if (this.all.length) this.rebuild();
   }
   // --- Host -----------------------------------------------------------------
-  get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; }
+  get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; } get checkpoint() { return this.sim.checkpoint; }
   rand() { return this.r(); }
   pressed(b: Btn) { return this.down[b]; }
   get parrying() { const P = this.player; return P.state === 'parry' && P.t <= (this.sim.level.ire && this.sim.band === 'righteous' ? T.parryWinRight : T.parryWin); }

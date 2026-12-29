@@ -121,11 +121,13 @@ He never looks at you. The `dis` level builds all of him: body, collision and lo
 | `clock` | Seconds of `still`, `opening` (the warning: 1.5 s or more) and `wind` |
 | `gusts` | Zones with `dir` (unit vector) and `strength` in m/s. 11 carries off a sprinter |
 | `turn` | `zone` at the hip, reachable on the wall; `to`, the feet's place against the second wall, 0.42 m out from its face; `yaw`, facing that wall |
+| `turn.world` | Optional. The level rolls the visible world itself, following `rolled`. The camera stays level and the player stays where they stood; `to` and `yaw` are not used |
+| `turn.seconds`, `turn.dist` | Optional. Length of the roll, 3.6 if left out, and a camera distance to draw back to at its height |
 | `end` | Zone on solid ground where he is behind you |
 
-**Making the turn seamless.** The camera rolls about its own view axis, so build the second place as the first one turned half over about the horizontal line running into the wall at the hip. Then the picture before the change and the picture after it are the same picture.
+**Making the turn seamless** (without `turn.world`). The camera rolls about its own view axis, so build the second place as the first one turned half over about the horizontal line running into the wall at the hip. Then the picture before the change and the picture after it are the same picture.
 
-For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back below the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `turned`, `torn`. Flags: `.turned`, `.won`.
+For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back to a checkpoint from before the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `turned`, `torn`. Flags: `.turned`, `.won`.
 
 ## For the integration thread
 Nothing in `src/sim/sim.ts` has to change for these to run: `GuardedSim` in `src/sim/guardians/index.ts` is `Sim` with the guardians joined on. Use it in place of `Sim`, or make the join yourself:
