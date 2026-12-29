@@ -12,6 +12,8 @@ export const G = {
   granary: v(0, 0, -266),
   /** Cerberus's basilica: centre of the floor. */
   nave: v(0, -6, -309),
+  /** Where Cerberus lies asleep, along the nave from its centre. */
+  beast: -7,
   /** Mounds of earth, and pillar stubs at least 8 m apart, as offsets from the nave's centre. */
   earth: [[-8, 19], [8, 19], [0, -25], [-14, -23], [14, -23]],
   stubs: [[0, 13], [-10, 6], [10, 4], [-10, -9], [10, -14]],

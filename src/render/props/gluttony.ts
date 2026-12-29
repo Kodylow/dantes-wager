@@ -8,7 +8,7 @@ import { carcass, heap, hook, jar, leavings, root, rubble } from './gluttony/clu
 import { dead, type Lying } from './gluttony/dead.ts';
 import { build, crag, floorAt, table, timber } from './gluttony/masonry.ts';
 import * as M from './gluttony/matter.ts';
-import { limb, melt, noise, skinOf, Soup, type P3 } from './gluttony/mesh.ts';
+import { noise, Soup, type P3 } from './gluttony/mesh.ts';
 
 const CHUNK = 50, SEEN = 150;
 /** Past SEEN metres the rain has hidden everything, so nothing there is drawn. */
@@ -37,7 +37,6 @@ function world(): Group {
     else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { course: 0.8, long: 1.8 } : { course: 0.6, long: 1.1 });
     else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.36, long: 0.62, holds: true, ruin: 0.04 }); }
     else if (look === 'table') { table(y.in(M.marble, z), y.in(M.cloth, z), s, r); leavings(s, r, y.in(M.iron, z), y.in(M.bone, z)); }
-    else if (look === 'rib') build(y.in(M.marble, z), s, r, { course: 0.36, long: 0.8, ruin: 0 });
     else if (look === 'timber') timber(y.in(M.wood, z), s, r);
     if (look === 'wall' && !big && top - floorAt(z) < 14 && z > G.shades.near) rubble(y.in(M.masonry, z), s.c.x, floorAt(z), z, Math.max(s.h.x, s.h.z) * 2 + 2, 5, r);
     if (z < G.torrent - 4 && look === 'table') { const p: P3[] = Array.from({ length: 9 }, (_, i) => [s.c.x + (noise(i, z, 0) - 0.5) * 1.4, s.c.y - s.h.y - i * 4.5, z + (noise(i, z, 9) - 0.5) * 1.4]); y.in(M.rock, z).tube(p, t => 1.2 + t * 2.6, 9); }
@@ -49,7 +48,7 @@ function world(): Group {
   // The larder: hooks from beams nobody can reach.
   for (const z of [-150, -160, -172, -184, -194]) { const b = y.in(M.wood, z); b.box([-5, 21, z], 15, 0.35, 0.4, 0, 0.8); for (let i = 0; i < 6; i++) hook(y.in(M.iron, z), -17 + i * 4.8 + r() * 2, 20.7, z, 3 + r() * 5.5, r); }
   // Tallow lamps in iron cages, each hung where a climb begins.
-  for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [8.8, 11, G.granary.z + 2.4], [-8.4, 7.2, N.z - 5.4]] as const) {
+  for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [8.8, 11, G.granary.z + 2.4], [-0.4, 2.4, N.z - 26.9]] as const) {
     const i = y.in(M.iron, z); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; i.tube([[x + Math.cos(a) * 0.2, h - 0.3, z + Math.sin(a) * 0.2], [x + Math.cos(a) * 0.24, h, z + Math.sin(a) * 0.24], [x, h + 0.42, z]], () => 0.018, 4); } i.lathe([x, h - 0.34, z], [0, 1, 0], [[0, 0], [0.24, 0], [0.24, 0.05], [0, 0.05]], 10); i.tube([[x, h + 0.4, z], [x, h + 1.5, z]], () => 0.02, 4); i.box([x, h + 1.52, z], 0.5, 0.04, 0.04);
     const f = new Mesh(new SphereGeometry(0.1, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(x, h - 0.08, z); g.add(f); const l = new PointLight(0xffa54f, 26, 13, 1.9); l.position.copy(f.position); g.add(l);
   }
@@ -59,12 +58,7 @@ function world(): Group {
     for (let i = 0; i < 11; i++) wall(-25 + i * 5, N.z - 29, true, i, i > 2 && i < 7);
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const z = N.z - 25 + i * 10, x = s * 25.6, h = 13 + 6 * r(); c.tube([[x, N.y, z], [x, N.y + 0.5, z], [x, N.y + 0.51, z], [x, N.y + h, z]], t => t < 0.4 ? 0.95 : 0.7, 12); const reach = 0.35 + r() * 0.4; c.tube(Array.from({ length: 12 }, (_, k) => { const a = k / 11 * reach * 1.57; return [x - s * (1 - Math.cos(a)) * 20, N.y + h + Math.sin(a) * 11, z] as P3; }), () => 0.42, 7); }
     for (const [x, z] of G.stubs) { c.lathe([N.x + x, -2.02, N.z + z], [0, 1, 0], [[1.15, 0], [1.05, 0.5], [0.75, 0.9]], 14, 0.9); c.tube([[N.x + x, -1.2, N.z + z], [N.x + x + 0.1, 0.6 + 2.5 * noise(x, 1, z), N.z + z]], () => 0.72, 14); }
-    for (const [x, z] of G.earth) heap(y.in(M.rock, N.z), x, N.y, N.z + z, 2.1, 1); rubble(w, -14, N.y, N.z - 20, 14, 40, r); rubble(w, 15, N.y, N.z + 22, 12, 36, r); }
-  // Until the guardian comes: a hill of wet hide, breathing.
-  if (solids.some(s => s.id.startsWith('hide'))) {
-    const h = solids.filter(s => s.id.startsWith('hide')), hull = (p: P3) => { let d = 1e9; for (const s of h) { const q = [Math.abs(p[0] - s.c.x) - s.h.x + 1.2, Math.abs(p[1] - s.c.y) - s.h.y + 1.2, Math.abs(p[2] - s.c.z) - s.h.z + 1.2]; d = melt(d, Math.hypot(...q.map(v => Math.max(v, 0))) + Math.min(0, Math.max(...q)) - 1.25, 1.4); } for (const x of [-4.4, 0, 4.4]) d = melt(d, limb(p, [x * 0.5, N.y + 3.5, N.z - 3], [x * 1.35, N.y + 1.2, N.z + 5 - Math.abs(x) * 0.4], 1.5, 1.05), 1.2); return d + (noise(p[0] * 1.1, p[1] * 2.6, p[2] * 1.1) - 0.5) * 0.35; };
-    const o = new Mesh(skinOf(hull, [-9, N.y - 0.3, N.z - 23], [9, 4.6, N.z + 8], 0.36), M.pelt()); o.castShadow = o.receiveShadow = true; g.add(o);
-  }
+    rubble(w, -14, N.y, N.z - 20, 14, 40, r); rubble(w, 15, N.y, N.z + 22, 12, 36, r); }
   // The dead. Thin in the hall, where the tables stand on them; then nothing else.
   const lie: Lying[][] = []; const put = (x: number, h: number, z: number, s = 1) => { const k = Math.floor(z / 40); (lie[-k] ??= []).push({ x, y: h + 0.05 - r() * 0.05, z, yaw: r() * 6.283, s: s * (0.92 + r() * 0.2), roll: (r() - 0.5) * 0.5, pose: Math.floor(r() * 4) }); };
   for (let i = 0; i < 210; i++) { const z = -52 - r() * 225, x = (r() * 2 - 1) * 30; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }

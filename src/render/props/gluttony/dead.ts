@@ -23,5 +23,5 @@ export interface Lying { x: number; y: number; z: number; yaw: number; s: number
 export function dead(list: Lying[]): InstancedMesh[] {
   forms ??= POSES.map(j => skinOf(body(j), [-0.62, -0.18, -0.82], [0.66, 0.55, 1.32], 0.07));
   const m = new Matrix4(), q = new Quaternion(), r = new Quaternion(), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
-  return forms.map((g, k) => { const own = list.filter(b => b.pose === k), mesh = new InstancedMesh(g, flesh(), Math.max(1, own.length)); own.forEach((b, i) => mesh.setMatrixAt(i, m.compose(new Vector3(b.x, b.y, b.z), q.setFromAxisAngle(Y, b.yaw).multiply(r.setFromAxisAngle(Z, b.roll)), new Vector3(b.s, b.s, b.s)))); mesh.count = own.length; mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); return mesh; }).filter(x => x.count > 0);
+  return forms.map((g, k) => { const own = list.filter(b => b.pose === k), mesh = new InstancedMesh(g, flesh(), Math.max(1, own.length)); own.forEach((b, i) => mesh.setMatrixAt(i, m.compose(new Vector3(b.x, b.y, b.z), q.setFromAxisAngle(Y, b.yaw).multiply(r.setFromAxisAngle(Z, b.roll)), new Vector3(b.s, b.s, b.s)))); mesh.count = own.length; mesh.receiveShadow = true; mesh.computeBoundingSphere(); return mesh; }).filter(x => x.count > 0);
 }

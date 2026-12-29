@@ -22,6 +22,14 @@ describe('gluttony', () => {
   it('gives Cerberus the ground docs/GUARDIANS.md asks for', () => {
     G.stubs.forEach(([x, z], i) => G.stubs.forEach(([a, b], j) => { if (i !== j) expect(Math.hypot(x - a, z - b)).toBeGreaterThanOrEqual(8); }));
     expect(G.stubs.length).toBeGreaterThanOrEqual(4); expect(G.earth.length).toBeGreaterThanOrEqual(4);
-    for (const [x, z] of G.earth) expect(Math.hypot(x, z + 7)).toBeGreaterThanOrEqual(10);
+    for (const [x, z] of G.earth) expect(Math.hypot(x, z - G.beast)).toBeGreaterThanOrEqual(10);
+    const a = gluttony.guardians![0]; if (a.kind !== 'cerberus') throw new Error('no dog');
+    for (const s of gluttony.solids) if (Math.abs(s.c.x - a.p.x) + s.h.x < 26 && Math.abs(s.c.z - G.nave.z) + s.h.z < 26) expect(s.c.y - s.h.y, s.id).toBeLessThan(a.p.y);
+    for (const e of gluttony.enemies) expect(Math.hypot(e.p.x - a.p.x, e.p.z - a.p.z), e.id).toBeGreaterThan(30);
+  });
+  it('is not over until all three throats are quiet, and offers whoever leaves early no rest beyond', () => {
+    const s = new Sim({ ...gluttony, spawn: { x: 0, y: 1, z: G.shades.near - 4 } }); for (let i = 0; i < 60; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
+    expect(s.fired.has('shades')).toBe(false); expect(s.fired.has('cerberus.won')).toBe(false);
+    const won = new Sim(gluttony, 1); play(won, EXPERT, 1); expect(won.fired.has('cerberus.won') && won.fired.has('shades') && won.fired.has('over')).toBe(true);
   });
 });
