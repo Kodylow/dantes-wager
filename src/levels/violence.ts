@@ -8,6 +8,7 @@ import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import type { Mouth, Prop, PropKind } from '../sim/horde/horde.ts';
 import { BANK, CENTAURS, FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
 import { IDA } from '../story/violence/crete.ts';
+import { edge } from './violence/brink.ts';
 import { HERE, stands } from './springs.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
@@ -122,9 +123,9 @@ for (let i = 0; i < 6.5; i += 0.5) { const a = Math.PI + i * Math.PI / 2; k.go('
 rock('butte', 36, -39, -446, 6, 6, 9, { climb: true }); rock('butte', 44, P.capaneus.y, -456, 12, 9, 20, { climb: true }); rock('body', 43.6, P.capaneus.y + 1.2, -458.6, 9.4, 1.8, 1.2);
 
 // --- V. The verge and the pit (16.91-17.136) -----------------------------------
-rock('marble', 0, Y.verge, -562, 70, 20, 112); k.go('run', 8, Y.verge, -555); k.go('run', P.cord.x, Y.verge, P.cord.z);
+rock('marble', 0, Y.verge, -562, 70, 20, 112); k.go('run', -2, Y.verge, -556); const BRINK = edge(k); k.go('fight', -10, Y.verge, -561); k.go('run', P.cord.x, Y.verge, P.cord.z);
 // "Now go and see their state ... till thou returnest I will speak with him" (17.38-42). He goes alone, along the very edge, among those who sit there; the last of the fire is blown over them in gusts.
-[[9.3, 0], [14, 1.7]].forEach(([x, phase], i) => k.jet(zone(x, Y.verge + 1, -565.5, 3, 3, 13), { id: `gleed${i}`, rest: 2.4, warn: 0.9, on: 1, phase, dps: 45 }));
+[[9.3, 0], [14, 1.7]].forEach(([x, phase], i) => k.jet(zone(x, Y.verge + 1, -565.5, 3, 3, 13), { id: `gleed${i}`, off: true, rest: 2.4, warn: 0.9, on: 1, phase, dps: 45 }));
 for (const x of PURSES) k.go('interact', x, Y.verge, -567.4); k.go('run', 24, Y.verge, -564);
 rock('marble', 48, Y.sand + 6.5, -553.4, 26, 2.4, 14); rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); rock('marble', 40, Y.ledge, -592, 6, 16, 4); k.go('run', 40, Y.ledge, -588); k.go('run', 40, Y.ledge, -596.5); k.go('run', P.land.x, Y.floor, P.land.z, 2);
 // The spur reaches 14 m into the pit, so that he lies on his circle of 28 m. All else within 42 m of P.well is empty air for his flight.
@@ -170,6 +171,7 @@ export default level(k, {
     ...RISEN, { id: 'tyrant1', kind: 'brute', p: at(4, Y.bank, -196), yaw: Math.PI, group: 'tyrant', dormant: true }, { id: 'tyrant2', kind: 'brute', p: at(-7, Y.bank, -196), yaw: Math.PI, group: 'tyrants', dormant: true }, { id: 'tyrant3', kind: 'brute', p: at(17, Y.bank, -196), yaw: Math.PI, group: 'tyrants', dormant: true },
     { id: 'i1', kind: 'umbra', p: at(2, -46, -254), yaw: Math.PI, group: 'isle' }, { id: 'i3', kind: 'umbra', p: at(6, -46, -260), yaw: Math.PI, group: 'isle2', dormant: true }, { id: 'i4', kind: 'archer', p: at(-4, -42.4, -249), yaw: Math.PI, group: 'isle2', dormant: true, rank: 'common' },
     { id: 's2', kind: 'umbra', p: at(17, Y.dike, -459), yaw: 1.6, group: 'pier' }, { id: 's3', kind: 'hound', p: at(20, Y.dike, -470), yaw: 1.6, group: 'pier2', dormant: true }, { id: 's4', kind: 'hound', p: at(19, Y.dike, -455), yaw: 1.6, group: 'pier2', dormant: true },
+    ...BRINK.enemies,
   ],
   triggers: [
     { id: 'start', actions: [{ do: 'objective', text: 'Go down by the broken cliff' }] },
@@ -214,8 +216,9 @@ export default level(k, {
     // The wheel may be joined at any quarter: four chains, each a lap and a quarter from where it began.
     ...TREAD.flatMap((_, from) => [0, 1, 2, 3, 4, 5].map(i => { const q = TREAD[(from + i) % 4]; return { id: `tread${from}.${i}`, zone: zone(q.x, Y.sand + 1, q.z, 5, 4, 5), after: i ? `tread${from}.${i - 1}` : 'ring', actions: i === 5 ? [{ do: 'cutscene' as const, id: 'violence.wheel' }, { do: 'heal' as const }, { do: 'objective' as const, text: 'Run for the edge of the plain' }] : [] }; })),
     { id: 'capaneus', zone: zone(44, P.capaneus.y + 1, -456, 12, 3, 9), actions: [{ do: 'cutscene', id: 'violence.capaneus' }, { do: 'heal' }] },
-    { id: 'verge', zone: zone(0, Y.verge + 1, -558, 70, 4, 11), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: false }, { do: 'strikes', id: 'fire2', on: false }, { do: 'objective', text: 'Follow the edge to the right' }] },
-    { id: 'cord', zone: zone(28, Y.verge + 1, -562, 14, 4, 20), actions: [{ do: 'cutscene', id: 'violence.cord' }, { do: 'checkpoint' }, { do: 'objective', text: 'Virgil will speak with the beast. Go alone to those who sit at the edge' }] },
+    { id: 'verge', zone: zone(0, Y.verge + 1, -558, 70, 4, 11), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: false }, { do: 'strikes', id: 'fire2', on: false }, { do: 'objective', text: 'Something has followed you out of the wood. Hold the edge' }] },
+    ...BRINK.triggers,
+    { id: 'cord', zone: zone(28, Y.verge + 1, -562, 14, 4, 20), after: 'harpies-out', actions: [{ do: 'cutscene', id: 'violence.cord' }, { do: 'checkpoint' }, { do: 'objective', text: 'Virgil will speak with the beast. Go alone to those who sit at the edge' }] },
     ...PURSES.map((x, i) => ({ id: `purse${i}`, zone: zone(x, Y.verge + 1, -567.6, 3.4, 3, 3.6), after: 'cord', interact: 'Look at the purse', actions: i === 2 ? [{ do: 'cutscene' as const, id: 'violence.usurers' }, { do: 'checkpoint' as const }, { do: 'objective' as const, text: 'Go back, and down to the beast' }] : [{ do: 'hint' as const, text: ['A yellow purse, and on it a blue lion', 'A purse red as blood, and on it a goose whiter than butter'][i] }] })),
     { id: 'mount', zone: zone(40, Y.ledge + 1, -578, 10, 4, 14), after: 'purse2', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.mount' }, { do: 'objective', text: 'Mount him where he lies' }] },
     { id: 'flight', after: 'geryon.mounted', actions: [{ do: 'cutscene', id: 'violence.flight' }, { do: 'objective', text: 'Hold on. Trust the tail and not the face' }] },

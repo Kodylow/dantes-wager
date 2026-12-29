@@ -47,7 +47,7 @@ export class Bot {
   private holds: { id: string; p: V3; by: number } | null = null; private tried = '';
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
-    if (this.wing(inp)) return;
+    if (this.sim.breeds.talons.load) return this.hung(inp); if (this.wing(inp)) return;
     if (this.sim.player.state === 'air') { const n = this.sim.enemies.find(e => e.wing?.up && e.wing.mode === 'nest' && LIVE(e)); if (n && this.sim.player.p.y > n.p.y - 4) return this.rise(inp, n.p); }
     const s = this.sim, P = s.player; let wp = s.level.route[this.i]; const hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
@@ -208,6 +208,8 @@ export class Bot {
     const side = cl(ox * f.r.x + oy * f.r.y + oz * f.r.z) - F.side, up = cl(ox * f.u.x + oy * f.u.y + oz * f.u.z) - F.up, now = a.frame(F.s, P.yaw), h = Math.hypot(now.t.x, now.t.z), gx = fork ? Math.sign(side) : Math.max(-1, Math.min(1, (side - F.vSide * 0.25) / 1.2)), gy = Math.max(-1, Math.min(1, (up - F.vUp * 0.25) / 1.2));
     const hx = h > 0.05 ? now.t.x / h : -Math.sin(P.yaw), hz = h > 0.05 ? now.t.z / h : -Math.cos(P.yaw); inp.mx = now.r.x * gx + hx * gy; inp.mz = now.r.z * gx + hz * gy; return true;
   }
+  /** In a Harpy's claws. Whoever has the wit cuts at her, and lets her come down where she took him; whoever has not is let fall where she nests. */
+  private hung(inp: Input) { const L = this.sim.breeds.talons.load!; this.stuck = 0; if (!L.broken && L.t > 0.5 && this.will(`hung${L.id}${Math.round(this.sim.time - L.t)}`)) inp.attack = this.n % 8 < 2; }
   private sway(inp: Input) { inp.mx = this.n % 90 < 45 ? 1 : -1; this.waited += DT; if (this.waited < 300) this.stuck = 0; }
   /** Parry an arrow about to land, whatever else is going on. */
   private ward(inp: Input) {
