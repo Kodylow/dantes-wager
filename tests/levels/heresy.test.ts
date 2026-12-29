@@ -6,7 +6,7 @@ import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
 import { at } from '../../src/levels/kit.ts';
 
 const run = (l: Level, seed: number, limit = 420) => play(new Sim(l, seed), EXPERT, seed, limit);
-const outward = heresy.winds.filter(w => !(w.dir.x > 0)), inward = heresy.winds.filter(w => w.dir.x > 0);
+const outward = heresy.winds.filter(w => w.strength <= 12), inward = heresy.winds.filter(w => w.strength > 12);
 
 describe('the burning tombs', () => {
   it('is finished by the bot on 20 seeds', () => { for (let s = 1; s <= 20; s++) { const r = run(heresy, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 60000);
@@ -49,4 +49,22 @@ describe('the burning tombs', () => {
       expect(burning).toBeGreaterThan(100); expect(both).toBe(0); expect(waits.length).toBeGreaterThan(2); for (const q of waits) { expect(q).toBeGreaterThan(0.6); expect(q).toBeLessThan(1.2); }
     }
   });
+  const named = ['frederick', 'cardinal', 'nameless'];
+  it('needs all three stones: with one unread there is no road out of the field', () => {
+    for (const id of named) { const triggers = heresy.triggers.map(t => t.id === id ? { ...t, actions: t.actions.filter(a => !(a.do === 'switch' && a.id === 'lid-' + id)) } : t), r = run({ ...heresy, triggers }, 1, 500); expect(r.ok, id).toBe(false); expect(r.why).not.toBe('finished'); }
+  }, 60000);
+  it('lets the stones be read in any order', () => {
+    // The route visits them one after another; swap whole visits and it still ends.
+    const R = heresy.route, at0 = (f: (w: RoutePoint) => boolean) => R.findIndex(f), a = at0(w => w.p.x === -74 && w.p.z === -248), b = at0(w => w.p.x === -59 && w.mode === 'climb'), c = at0(w => w.p.x === -92 && w.p.z === -262), d = at0(w => w.p.x === -74 && w.p.z === -276);
+    expect(a > 0 && b > a && c > b && d > c).toBe(true); const [F, N, C] = [R.slice(a, b), R.slice(b, c), R.slice(c, d)], hub: RoutePoint = { p: at(-74, 3, -262), mode: 'run' };
+    for (const order of [[N, F, C], [C, N, F], [N, C, F]]) { const r = run({ ...heresy, route: [...R.slice(0, a), ...order.flatMap(v => [hub, ...v]), hub, ...R.slice(d)] }, 2, 600); expect(r.ok, JSON.stringify(r)).toBe(true); }
+  }, 60000);
+  it('drops whoever trusts a dark lid, and sense is no help there', () => {
+    const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.fired.has('sight') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } expect(s.fired.has('sight')).toBe(true);
+    s.step({ ...NO_INPUT, sense: true }); expect(s.sensing).toBe(false); const was = s.deaths; s.player.p = at(-45, 3.2, -234); for (let i = 0; i < 180 && s.deaths === was; i++) s.step(NO_INPUT); expect(s.deaths).toBe(was + 1);
+  }, 30000);
+  it('hides the first of them where only the far sight shows the way', () => {
+    const i = heresy.route.findIndex(w => w.p.x === -36.5 && w.p.z === -208.5), side: RoutePoint[] = [{ p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-27, 3.8, -197), mode: 'interact' }, { p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-36.5, 3.5, -208.5), mode: 'run' }];
+    const sim = new Sim({ ...heresy, route: [...heresy.route.slice(0, i + 1), ...side, ...heresy.route.slice(i + 1)] }, 1), r = play(sim, EXPERT, 1, 500); expect(r.ok, JSON.stringify(r)).toBe(true); expect(sim.seenScenes.has('heresy.epicurus')).toBe(true);
+  }, 30000);
 });

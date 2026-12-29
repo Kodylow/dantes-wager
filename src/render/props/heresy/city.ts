@@ -2,10 +2,10 @@ import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, type Buffer
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
-import { FIRE_Y, LOOK, MOVING, PLAN } from '../../../levels/heresy/plan.ts';
+import { FIRE_Y, LOOK, MOVING, PLAN, SIGHT } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
 import { Bag, block, boulder, cliff } from './geo.ts';
-import { EMBER, MATTER, RIM, TRAVEL, VOID } from './matter.ts';
+import { EMBER, MATTER, RIM, SEEN, TRAVEL, U, VOID } from './matter.ts';
 
 type Box = { x: number; z: number; w: number; d: number; top: number; h: number };
 const boxOf = (s: Solid): Box => ({ x: s.c.x, z: s.c.z, w: s.h.x * 2, d: s.h.z * 2, top: s.c.y + s.h.y, h: s.h.y * 2 });
@@ -78,10 +78,32 @@ function house(bag: Bag, b: Box, r: () => number) {
 export function lids(): Object3D {
   const g = new Group(), parts = PLAN.movers.map((m, i) => {
     const s = PLAN.solids.find(q => q.id === m.solid)!, up = Math.max(...m.path.map(p => p.y)), b = boxOf(s), o = new Group(), bag = new Bag();
-    tomb(bag, { ...b, top: b.top + up }, rng(i * 97 + 3)); bag.into(o);
+    if (b.h < 3) { // a lid adrift: it hangs in the air on its own fire
+      const t = b.top + up; bag.add(MATTER.slab, block(b.w, 0.5, b.d, 0.1), b.x, t - 0.25, b.z); bag.add(EMBER, block(b.w - 0.8, 0.3, b.d - 0.8, 0.02), b.x, t - 0.6, b.z, 0, false); bag.add(MATTER.tomb, block(b.w - 0.5, 0.5, b.d - 0.5, 0.15), b.x, t - 0.95, b.z); rim(bag, { ...b, top: t });
+    } else tomb(bag, { ...b, top: b.top + up }, rng(i * 97 + 3));
+    bag.into(o);
     o.traverse(q => { if (q instanceof Mesh) { q.material = TRAVEL.get(q.material) ?? q.material; q.frustumCulled = false; } }); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
   });
   g.userData.tick = ((_time, _dt, sim) => { for (const { id, o, c, up } of parts) { const m = sim.movers.find(q => q.id === id); if (m) { o.position.set(m.c.x - c.x, m.c.y - c.y - up, m.c.z - c.z); o.visible = m.c.y - c.y > 0.2 || up < 5; } } }) satisfies Tick;
+  return g;
+}
+/** The blind field: twenty lids cut from one pattern, so that nothing but the far fire tells the true from the false. */
+export function sight(): Object3D {
+  const g = new Group(), pick = (sound: boolean) => {
+    const spots = SIGHT.filter(q => q.sound === sound), bag = new Bag(), w = 4.4; tomb(bag, { x: 0, z: 0, w, d: w, top: 0, h: 17 }, rng(5));
+    bag.add(EMBER, block(1.5, 0.03, 1.5, 0.01), 0, 0.07, 0, Math.PI / 4, false); // a lozenge of light on top, to be read from the seer's stone
+    const part = bag.into(new Group()); return part.children.map(c => {
+      const m = c as Mesh, mat = m.material === EMBER || m.material === RIM ? sound ? SEEN : VOID : m.material, q = new InstancedMesh(m.geometry, mat as Material, spots.length);
+      q.castShadow = m.castShadow; q.receiveShadow = true; q.frustumCulled = false; g.add(q); return { q, spots };
+    });
+  };
+  const sets = [...pick(true), ...pick(false)], M = new Matrix4(); let was = '';
+  g.userData.tick = ((time, dt, sim) => {
+    const see = sim.fired.has('sight') || sim.fired.has('nameless') ? 1 : 0, wake = sim.fired.has('nameless') ? 1 : 0;
+    U.seer.value += (see - U.seer.value) * (1 - Math.exp(-dt * 1.5)); U.awake.value += (wake - U.awake.value) * (1 - Math.exp(-dt * 1.5));
+    const now = SIGHT.map(q => sim.hidden.has(q.id) ? 'x' : sim.crumbling.has(q.id) ? 'c' : '.').join(''); if (now === was && !now.includes('c')) return; was = now;
+    for (const { q, spots } of sets) { spots.forEach((s, i) => { const c = sim.crumbling.get(s.id) ?? 0, k = sim.hidden.has(s.id) ? 0 : 1; q.setMatrixAt(i, M.makeScale(k, k, k).setPosition(s.x + Math.sin(time * 71) * 0.05 * c, s.top - c * 0.12, s.z + Math.sin(time * 61) * 0.05 * c)); }); q.instanceMatrix.needsUpdate = true; }
+  }) satisfies Tick;
   return g;
 }
 /** Every solid of the level, drawn once, as the city it stands for. */

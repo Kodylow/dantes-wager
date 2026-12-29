@@ -93,5 +93,21 @@ const order: Scene = {
   ],
 };
 
-const scenes: Scene[] = [plain, farinata, cavalcante, guido, order];
+// --- the field: the stones he named, in whatever order they are found --------
+const stone = (id: string, point: string, source: string, shots: Scene['shots']): Scene => ({ id: 'heresy.' + id, canto: 'Canto X', teach: { point, source }, shots });
+const frederick = stone('frederick', 'The most powerful man of his century has a line of verse and a lid. Rank is what Farinata still counts, so rank is what he names.', 'Inferno 10.119. Frederick II, Emperor, died 1250. The climb to his tomb is our addition.', [
+  { dur: 6, from: v(-68.6, 30.6, -245.4), to: v(-69.4, 30.2, -245), look: v(-74, 28, -238), fov: 44, cast: [cast('dante', -74, 27, -240.4, -74, -237), cast('virgil', -76.4, 27, -241, -74, -237)], line: { who: 'Farinata', text: 'Within here is the second Frederick,', ref: [10, 119, 119] } },
+]);
+const cardinal = stone('cardinal', 'A prince of the Church lies here beside an emperor who fought it. The two parties of the age end in one fire.', 'Inferno 10.120. Early commentators take him to be Ottaviano degli Ubaldini, a cardinal of the Ghibelline party.', [
+  { dur: 6, from: v(-137.4, -1.6, -254), to: v(-137.9, -1.8, -254.4), look: v(-143.4, -3.2, -258.4), fov: 46, cast: [cast('dante', -141.4, -4.4, -258, -145, -258), cast('virgil', -140.4, -4.4, -260.4, -145, -258)], line: { who: 'Farinata', text: 'And the Cardinal,', ref: [10, 120, 120] } },
+]);
+const nameless = stone('nameless', 'He will name an emperor and a cardinal. The others are not worth his breath, and he does not see what that says about him.', 'Inferno 10.118–120', [
+  { dur: 6, from: v(-42.6, 6.2, -190.6), to: v(-43, 5.8, -190.2), look: v(-47, 4.4, -183.6), fov: 46, cast: [cast('dante', -47, 3.6, -186.4, -47, -183, 'kneel')], line: { who: 'Farinata', text: 'and of the rest I speak not.', ref: [10, 120, 120] } },
+  { dur: 5, from: v(-47, 5.6, -181), to: v(-47, 9, -180), look: v(-52, 4, -215), fov: 56, cast: [cast('dante', -47, 3.6, -186.4, -47, -220)] },
+]);
+const epicurus = stone('epicurus', 'The heresy that matters here is to live as if the soul did not go on. A life measured by itself can see nothing beyond its own few years.', 'Inferno 10.13–15, with Dcn. Harrison Garlick and Dr. Jason Baxter on Canto 10 in Ascend: The Great Books Podcast, theascent.io. Finding his tomb is our addition.', [
+  { dur: 7, from: v(-30.6, 6.4, -201), to: v(-30.2, 6, -200.6), look: v(-25, 4.6, -196.8), fov: 46, cast: [cast('dante', -27.4, 3.8, -196.8, -24, -197, 'sit')], line: { who: 'Virgil', text: 'Who with the body mortal make the soul;', ref: [10, 15, 15] } },
+]);
+
+const scenes: Scene[] = [plain, farinata, cavalcante, frederick, cardinal, nameless, epicurus, guido, order];
 export default scenes;

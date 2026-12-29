@@ -3,7 +3,7 @@ import { abs, cameraPosition, cross, dFdx, dFdy, dot, float, floor, Fn, fract, m
 import { FIRE_Y } from '../../../levels/heresy/plan.ts';
 
 /** One clock for every fire in the circle, so that all of it can stop at once when Farinata rises. */
-export const U = { fire: uniform(0), still: uniform(0), blind: uniform(0), flare: uniform(0), shut: uniform(1e4) };
+export const U = { fire: uniform(0), still: uniform(0), blind: uniform(0), flare: uniform(0), shut: uniform(1e4), seer: uniform(0), awake: uniform(0) };
 /** "All dead will be our knowledge" (10.106-107): fire east of the closing portal is out, and gutters just ahead of it. */
 export const alive = (x: Node<'float'>) => smoothstep(U.shut.add(1), U.shut.sub(13), x).mul(0.97).add(0.03);
 
@@ -59,5 +59,8 @@ export const EMBER = new MeshBasicNodeMaterial();
 /** The inlaid line round every lid. On the blind road it burns far away and dies as you come near (10.100-104). */
 export const RIM = new MeshBasicNodeMaterial();
 { const past = smoothstep(-32, -36, positionWorld.x).mul(U.blind); RIM.colorNode = rgb(0xff5a14).mul(mx_noise_float(positionWorld.mul(1.9)).mul(0.9).add(0.6).clamp(0.05, 1)).mul(mix(float(0.7), smoothstep(7, 24, far()).mul(2.4).add(0.015), past)).mul(alive(positionWorld.x)); }
+/** The fire in a true lid of the blind field: seen from far off, lost as you come near (10.100-104), until the last stone is read. */
+export const SEEN = new MeshBasicNodeMaterial();
+{ const n = mx_noise_float(positionWorld.mul(1.1).sub(vec3(0, U.fire.mul(1.6), 0))).mul(0.5).add(0.5); SEEN.colorNode = mix(rgb(0xe03204), rgb(0xffb040), n).mul(n.mul(1.6).add(0.9)).mul(smoothstep(11, 17, far()).max(U.awake)).mul(U.seer).add(vec3(0.004, 0.003, 0.004)); }
 export const VOID = new MeshBasicNodeMaterial({ color: 0x020102 });
 export const glow = () => new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
