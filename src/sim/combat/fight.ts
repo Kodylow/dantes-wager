@@ -43,7 +43,7 @@ const lot = (tick: number, id: string) => { let h = Math.imul(tick + 1, 0x9e3779
 export class Fight {
   private s: Sim; readonly sky: Sky;
   /** Seconds until another foe may begin, and how many more of this phrase follow at once. */
-  token = 0; phrase = 0; /** When a blow of his was last turned aside. */ private turnedAt = -9;
+  token = 0; phrase = 0;
   private trick = 0;
   constructor(s: Sim) { this.s = s; this.sky = new Sky(s); }
   reset() { this.token = this.phrase = 0; }
@@ -78,7 +78,7 @@ export class Fight {
     const right = way === 'right' || way !== 'left' && q < 0.5, near: 'L' | 'R' = right === (side !== 'back') ? 'R' : 'L', arm: Lost = `arm${near}`, sway = (r - 0.5) * 0.52, through = strong || q < 0.35 + this.s.player.streak.tier * 0.2;
     if (way === 'down') return r < 0.3 ? through ? [arm, 'head'] : ['head'] : r < 0.85 ? through && r > 0.6 ? [arm, `leg${near}`] : [arm] : through ? ['half'] : [arm];
     const enter = line[0] + sway, mid = (line[0] + line[1]) / 2 + sway, out: Lost[] = []; if (enter > 0.95 && enter < 1.42) out.push(arm);
-    if (mid > 1.4 && mid < 1.72) out.push('head'); else if (mid > 0.85 && mid <= 1.4) { if (through) out.push('half'); } else if (mid <= 0.85) out.push(...(through ? ['legL', 'legR'] as const : [`leg${near}`] as const));
+    if (mid > 1.4 && mid < 1.72) out.push('head'); else if (mid > 0.85 && mid <= 1.4) { if (through) { /* clean in two: the arm goes with the half it hangs from */ out.length = 0; out.push('half'); } } else if (mid <= 0.85) out.push(...(through ? ['legL', 'legR'] as const : [`leg${near}`] as const));
     if (!out.length) out.push(mid > 1.4 ? 'head' : arm); return out;
   }
   /** A blow meets one of the many. Nothing it does stops the blade. */
@@ -129,7 +129,6 @@ export class Fight {
     else if (next) id = next;
     else if (P.state === 'dodge' || P.sinceDodge < 0.25) id = heavy ? arm('heavy', 'heavy') : arm('turn', 'turn');
     else if (sprint && Math.hypot(P.vel.x, P.vel.z) > 5.5) id = arm('dash', 'dash');
-    /* Turned aside, the blade comes back from the other side: the same strength, and never the same cut twice running. */ if (id === 'light1' && this.s.jarred && P.lastHit === 'light1' && this.s.time - this.turnedAt < T.flow.again) id = 'light2';
     this.play(id, e, dx, dz);
   }
   play(id: HeroMoveId, e: Enemy | null, dx = 0, dz = 0) {
@@ -216,7 +215,7 @@ export class Fight {
     if (o.hp <= 0) { if (kind === 'umbra' && !o.rival) o.lost = this.sever(h.way, side, atLeast(h.react, 'stagger'), lineOf(move, P.act?.n ?? 0, h.way)); this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
     s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
     if (turned) { // The blade jars, the chain breaks, and it will not stand for much more of this.
-      s.jarred = true; this.turnedAt = s.time; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
+      s.jarred = true; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
     }
     if (react === 'broken') { if (o.state !== 'broken' && o.state !== 'kneel') this.shatter(o); else this.drive(o, f, 0.2); return T.ire.clean; }
     if (react === 'turned') { if (o.state === 'idle') { o.state = 'chase'; o.t = 0; } return open ? T.ire.clean : T.ire.swing; }
@@ -533,15 +532,15 @@ export class Fight {
     const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.rival && s.rivals.stray(e, d, to, walk)) return; if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; } if (e.common && (d <= 32 || s.level.horde) || s.horde.yields(e)) { s.horde.stalk(e, d, to, sp, walk); return; }
     // A great swing is seen coming. A ready umbra steps out of it now and then; one that is open cannot.
     const A = P.act; if (e.spawn.kind === 'umbra' && A?.id === 'heavy' && A.foe === e.id && A.gather <= 0 && A.t >= T.shy.at && A.t < T.shy.at + DT && s.ease > T.pity.guard && s.rand() < T.shy.odds) { A.foe = null; this.drive(e, fwd(to + Math.PI), T.shy.back); return; }
-    if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hound = e.spawn.kind === 'hound', beat = this.pulse(e), hold = this.hold(e) + (e.eager ? 0 : T.ring.breathe * Math.sin(s.time * 0.83 + beat * 2));
+    if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hound = e.spawn.kind === 'hound', beat = this.pulse(e), /* while the wrath of God comes down they stop and stare */ calm = s.rites.dooms.busy ? 0 : 1, hold = this.hold(e) + (e.eager ? 0 : calm * T.ring.breathe * Math.sin(s.time * 0.83 + beat * 2));
     // A drop between them: no ring to keep. It comes to the edge nearest him, and over it when it can.
     if (P.state !== 'air' && Math.abs(P.p.y - e.p.y) > 1.5) { if (d > 0.6) s.approach(e, d, to, sp, walk); }
     else if (d > hold + 0.15) s.approach(e, d, to, d > hold + 1 ? sp : Math.min(sp, 2.6), walk);
     else {
-      e.state = 'circle'; const here = angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), alone = this.live().length < 2, off = alone ? 0 : angDiff(e.place + T.ring.sway * Math.sin(s.time * 0.61 + beat), here), tight = d < hold - 0.7, stray = Math.abs(here) > T.ring.seen;
+      e.state = 'circle'; const here = angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), alone = this.live().length < 2, off = alone ? 0 : angDiff(e.place + calm * T.ring.sway * Math.sin(s.time * 0.61 + beat), here), tight = d < hold - 0.7, stray = Math.abs(here) > T.ring.seen;
       if (alone && s.rand() < DT * 0.35) e.side = -e.side;
-      // Nobody stands and waits: each walks after a place that is never still, along the arc and in and out together.
-      const arc = alone ? T.ring.lone * e.side : off * d, back = hold - d, far = Math.hypot(arc, back), cap = hound || tight || stray /* out from behind him, where the lens is */ ? T.ring.swift : Math.abs(off) > 0.5 ? 3 : 1.8;
+      // Nobody stands and waits: each walks after a place that is never still, along the arc, and in and out.
+      const arc = alone ? T.ring.lone * e.side : off * d, back = tight ? hold - d : 0, far = Math.hypot(arc, back), cap = hound || stray /* out from behind him, where the lens is */ ? T.ring.swift : tight ? 2.8 : Math.abs(off) > 0.5 ? 3 : 1.8;
       if (far > 0.12) walk(to + (arc > 0 && !alone || alone && arc < 0 ? -1 : 1) * Math.atan2(Math.abs(arc), -back), Math.min(cap, far * 1.5));
     }
     for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.4 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2.4 * DT, (e.p.z - o.p.z) / q * 2.4 * DT); }
