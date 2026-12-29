@@ -21,6 +21,7 @@ import { film, read, rows, sheet, skinOf, type Film } from './film.ts';
 import { Gore } from './gore.ts';
 import { Host, shards, type Look, type Shard } from './host.ts';
 
+/** Most bodies that can be in his hands at once. */ const FIGURES = 3;
 const NEAR = 15, NEAR_M = 9, LITTER = 110, WANT = /^(umbra|fiend)\//, hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 /** Procedural motions that have no recording, and the nearest that has one. */
 const STAND_IN: [RegExp, string, number?][] = [[/\/(held|kneel|spared)$/, 'broken'], [/\/down\//, 'down'], [/\/land$/, 'down', 0.45], [/\/fall$/, 'launch'], [/\/getup/, 'getup'], [/\/block$/, 'flinchF'], [/death\/(thrown|air|lying|asleep)/, 'deathB']];
@@ -40,7 +41,7 @@ export class Legion {
     this.dead = new Host(b.geometry, M(b), F, this.bones, LITTER * 3, 'horde-dead'); this.deadArms = new Host(steel.geometry, M(steel), F, this.bones, LITTER, 'horde-dead-arms', held); this.swords = new Host(blade.geometry, M(blade), F, F.tex, 80, 'horde-arms-2', held2); this.deadSwords = new Host(blade.geometry, M(blade), F, this.bones, LITTER, 'horde-dead-arms-2', held2); this.gore = new Gore(scene, sim.world); this.rest = F.binds.map(b => new Vector3().setFromMatrixPosition(b)); this.shade.mesh.layers.set(UNSEEN); this.shade.mesh.layers.enable(BY_FIRE); this.box.name = 'horde'; for (const h of this.hosts()) this.box.add(h.mesh);
     // The far, the fallen, their steel and their blood are lit by the sky and the two great fires alone. Every further lamp costs each of their pixels, and is not seen there.
     const few: Light[] = []; scene.traverse(o => { const l = o as Light; if (l.isLight && ((l as { isDirectionalLight?: boolean }).isDirectionalLight || l.castShadow)) few.push(l); }); if (few.length) { const lit = this.lit = lights(few); for (const h of this.hosts()) if (h !== this.near && h !== this.veil && h !== this.shade) (h.mesh.material as MeshStandardNodeMaterial).lightsNode = lit; for (const m of this.gore.meshes) (m.material as MeshStandardNodeMaterial).lightsNode = lit; }
-    scene.add(this.box); this.coming = this.tumble().catch(e => { console.error('the dead will not tumble', e); });
+    scene.add(this.box); if (ready('fiend')) while (this.actors.length < FIGURES) this.spare(); this.coming = this.tumble().catch(e => { console.error('the dead will not tumble', e); });
   }
   /** Well out of the picture, to the side or behind. The eye is taken to look at him. */
   private unseen(x: number, z: number, eye: V3): boolean { const P = this.sim.player.p, fx = P.x - eye.x, fz = P.z - eye.z, f = Math.hypot(fx, fz), dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return f > 1 && d > 5 && (dx * fx + dz * fz) / (d * f) < 0.2; }
@@ -105,9 +106,11 @@ export class Legion {
     const F = this.F, inv = new Matrix4(), b = new Matrix4(); if (o.wreck < 0) for (let i = 0; i < F.names.length; i++) { b.fromArray(bones, i * 16); inv.fromArray(F.inverses, i * 16); rows(b.multiply(inv), this.down, (o.row * F.wide + i * 3) * 4); }
   }
   private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; this.all.delete(o.e.id); }
+  /** Made while the level loads, and hidden: one made when he first takes hold of somebody has its shaders built in the middle of the blow. */
+  private spare() { const a = new Actor({ ...CAST.umbra(), skin: 'fiend' as BodyId, scale: 1 }, 0); this.actors.push(a); a.root.visible = false; a.root.traverse(q => q.layers.enable(BY_FIRE)); this.scene.add(a.root); return a; }
   /** A full figure for a body in his hands. */
   private figure(o: One) {
-    if (!o.actor) { let a = this.actors.find(q => !q.root.visible); if (!a) { if (this.actors.length > 2) return; a = new Actor({ ...CAST.umbra(), skin: 'fiend' as BodyId, scale: 1 }, 0); this.actors.push(a); a.root.traverse(q => q.layers.enable(BY_FIRE)); this.scene.add(a.root); } o.actor = a; a.root.visible = true; }
+    if (!o.actor) { let a = this.actors.find(q => !q.root.visible); if (!a) { if (this.actors.length >= FIGURES) return; a = this.spare(); } o.actor = a; a.root.visible = true; }
     const a = o.actor; a.root.position.copy(o.root.position); a.root.rotation.y = o.root.rotation.y; a.enemy(o.e, o.dt);
   }
   private gone(o: One) { if (o.actor) { o.actor.root.visible = false; o.actor = null; } }
