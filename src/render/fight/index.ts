@@ -192,6 +192,8 @@ export class Fight {
   }
   /** The one lamp: a contact takes it for a tenth of a second, then it goes back to what he holds, or to the light over the one he spared. */
   private lit(quiet: boolean) {
+    // Never within a metre and a half of his back: so near, a lamp paints the whole of him one flat colour.
+    const c = this.sim.player.p, lx = this.spot.x - c.x, lz = this.spot.z - c.z, ld = Math.hypot(lx, lz); if (ld < 1.5) { const y = this.sim.player.yaw, f = ld > 0.05 ? { x: lx / ld, z: lz / ld } : { x: -Math.sin(y), z: -Math.cos(y) }; this.spot.x = c.x + f.x * 1.5; this.spot.z = c.z + f.z * 1.5; }
     const h = this.hold.lamp, g = this.gone[this.gone.length - 1]; let power = this.glow; if (power < 0.05) power = 0; else this.lamp.position.copy(this.spot), this.lamp.color.copy(this.tone); if (quiet) { this.lamp.intensity = power; return; }
     if (h.power > power) { power = h.power; this.lamp.position.set(h.p.x, h.p.y, h.p.z); this.lamp.color.setRGB(h.c[0], h.c[1], h.c[2]).multiplyScalar(1 / Math.max(h.c[0], h.c[1], h.c[2])); }
     if (g) { const k = 24 * Math.max(0, 1 - g.t / REST); if (k > power) { power = k; this.lamp.position.set(g.p.x, g.p.y + 2.7, g.p.z); this.lamp.color.setRGB(PEACE[0], PEACE[1], PEACE[2]); } } this.lamp.intensity = power;

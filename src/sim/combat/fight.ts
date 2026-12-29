@@ -226,7 +226,9 @@ export class Fight {
 
   // --- the foes --------------------------------------------------------------
   /** Where a melee fighter waits: those who press stand close in front, the rest in a wider ring. */
-  private hold(e: Enemy) { const k = e.spawn.kind; return (k in FOES ? FOES[k as FoeId].keep : k === 'hound' ? T.hound.hold : k === 'brute' ? 3.6 : 3.2) + (e.rank > 1 ? T.ring.back : 0) - (e.eager ? 1.1 : 0); }
+  private hold(e: Enemy) { const k = e.spawn.kind; return (k in FOES ? FOES[k as FoeId].keep : k === 'hound' ? T.hound.hold : k === 'brute' ? 3.6 : 3.2) + (e.rank > 1 ? T.ring.back : 0) - (e.eager ? 1.1 : 0) + Math.max(-0.6, this.heart(e) * 1.6); }
+  /** What he holds in his hand: 1 it shrinks from it, -1 it is drawn to it. */
+  private heart(e: Enemy) { const m = this.s.player.hand ? this.s.rites.minds(e) : null; return m === 'fears' ? 1 : m === 'wants' ? -1 : 0; }
   /** Blows this foe could begin from here. The one it used last comes up less. */
   private pick(e: Enemy, d: number): string | null {
     const M = movesOf(e), P = this.s.player, r0 = T.enemy[e.spawn.kind].r, q = fwd(e.yaw), clear = [-r0, r0].every(o => this.s.world.ray({ x: e.p.x + q.z * o, y: e.p.y + T.step + 0.05, z: e.p.z - q.x * o }, { x: P.p.x + q.z * o, y: P.p.y + T.step + 0.05, z: P.p.z - q.x * o }) >= 1), ids = Object.keys(M).filter(k => M[k].weight > 0 && d >= M[k].near && d <= M[k].far && (clear || M[k].near < 3)), w = (k: string) => M[k].weight * (k === e.lastMove ? 0.3 : 1) * (M[k].tell === 'red' && this.s.ease < 1 ? 0.5 : 1); let r = this.s.rand() * ids.reduce((n, k) => n + w(k), 0);
@@ -240,6 +242,8 @@ export class Fight {
     const lands = m.hits[m.hits.length - 1]?.to ?? m.casts?.[m.casts.length - 1]?.at ?? 0.8; this.token = this.phrase > 0 ? R.beat : (lands + R.lull + s.rand() * R.vary) * (s.player.wrath > 0 ? R.wrath : 1);
   }
   /** Gives the turn to one fighter: the one that has waited longest among those the player can see. No more than two press at once, and no two blows land together. */
+  /** Who strikes next, and in how many seconds. Known only just before it begins. */
+  omen: { id: string; in: number } | null = null;
   private direct() {
     const s = this.s, P = s.player, R = T.rhythm, melee = s.enemies.filter(e => e.spawn.kind !== 'archer' && LIVE(e) && e.state !== 'idle');
     // Ranks: who is in front stays in front, unless someone has come clearly nearer.
@@ -248,15 +252,15 @@ export class Fight {
     const here = (e: Enemy) => angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), near = melee.filter(e => e.rank < 2).sort((a, b) => here(a) - here(b)), far = melee.filter(e => e.rank > 1).sort((a, b) => here(a) - here(b)), half = Math.ceil(far.length / 2);
     if (near.length > 1) { near[0].place = -0.55; near[1].place = 0.55; } else if (near[0]) near[0].place = clamp(here(near[0]), -0.5, 0.5);
     far.forEach((e, i) => { e.place = i < half ? -1.55 - (half - 1 - i) * 0.5 : 1.55 + (i - half) * 0.5; }); if (far.length === 1 && here(far[0]) > 0) far[0].place = 1.55;
-    if (P.state === 'finish' || P.state === 'dead') return; if (this.token > 0) return; if (this.token < -1) this.phrase = 0;
+    const was = this.omen; this.omen = null; if (P.state === 'finish' || P.state === 'dead') return; if (this.token > R.omen) return; if (this.token < -1) this.phrase = 0;
     const busy = melee.filter(e => e.act && impact(e) < Infinity); if (busy.length > (this.phrase > 0 ? 1 : 0)) return;
     let best: Enemy | null = null, bs = Infinity;
     for (const e of melee) {
       const d = hdist(e.p, P.p); if (e.state !== 'chase' && e.state !== 'circle' || !s.rites.able(e) || Math.abs(e.p.y - P.p.y) >= 1.5 || d > this.hold(e) + (e.spawn.kind === 'brute' ? 7 : 1.6)) continue;
       if (Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze)) > R.view && this.token > -R.behind) continue;
-      const k = d * 0.3 - Math.min(8, s.time - e.last) + (e.rank > 1 ? 4 : 0); if (k < bs) { bs = k; best = e; }
+      const k = d * 0.3 - Math.min(8, s.time - e.last) + (e.rank > 1 ? 4 : 0) - (was?.id === e.id ? 3 : 0) + this.heart(e) * 3; if (k < bs) { bs = k; best = e; }
     }
-    if (!best) return; const id = this.pick(best, hdist(best.p, P.p)); if (!id) { best.eager = true; return; }
+    if (!best) return; if (this.token > 0) { this.omen = { id: best.id, in: this.token }; return; } const id = this.pick(best, hdist(best.p, P.p)); if (!id) { best.eager = true; return; }
     const lands = movesOf(best)[id].hits.map(h => h.from); if (busy.some(o => { const m = actOf(o)!; return m.hits.slice(o.act!.n).some(h => lands.some(l => Math.abs(h.from - o.act!.t - l) < R.apart)); })) return;
     this.start(best, id);
   }
