@@ -97,6 +97,13 @@ export class Fight {
       case 'roar': this.roar(p); break;
       case 'respawn': this.gore.risen(); this.touch.forget(); break;
       case 'streak': if (e.tier > this.tier) this.rose = 1; this.tier = e.tier; break;
+      case 'burst': { // Red mist that hangs a moment, and lumps of him that do not.
+        const at = { x: p.x, y: p.y + 1.1, z: p.z }, S = this.spray; S.puff(at, UP, 9, 2.6, 1.6, 0.4, 0.7, 0.5, p.y, [0.12, 0.007, 0.006]); for (let i = 0; i < 4; i++) { const a = i * 1.571 + p.x * 5; S.chips(at, { x: Math.cos(a), y: 0.9, z: Math.sin(a) }, 9, 4.5, 0.8, p.y, 0.06, [0.13, 0.012, 0.01]); } break;
+      }
+      case 'spill': { // The whole bowl goes over them: a sheet of flame the way he flew, and coals that skip along the floor.
+        const S = this.spray, R = S.debris.rand, f = e.f; this.flash({ x: p.x + f.x, y: p.y + 1, z: p.z + f.z }, HOT, 70, 0.55); S.flare({ x: p.x + f.x * 0.6, y: p.y + 0.6, z: p.z + f.z * 0.6 }, 1.5, 0.2, EMBER, 1);
+        for (let i = 0; i < 110; i++) { const a = (R() - 0.5) * 1.5, c = Math.cos(a), s = Math.sin(a), v = 3 + R() * 8; S.mote('fire', p.x, p.y + 0.3 + R() * 0.3, p.z, (f.x * c - f.z * s) * v, 0.6 + R() * 3, (f.z * c + f.x * s) * v, 0.7, i % 3 ? 3.4 : 1.8, p.y - 0.8); } break;
+      }
       case 'slam': this.slam(e.target, p, e.on, e.speed); break;
       case 'finish': this.spray.puff(this.low(P.p), this.look(), 5, 2, 0.6, 0.4, 0.6, 0.3, P.p.y); break;
       case 'hurt': this.hurt(p, e.by, e.way, e.stop ?? 4); break;

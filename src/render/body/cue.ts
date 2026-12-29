@@ -14,6 +14,8 @@ import type { PowerId } from '../../sim/arsenal/types.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
 import { RIVAL } from '../../sim/rivals/rivals.ts';
+import { BREED } from '../../sim/breeds/moves.ts';
+import { air } from './breeds.ts';
 import { bodyOf, clipOf, HERO_LIKE } from '../arsenal/standin.ts';
 import { FINISH, heroMove, type FinishId, type React, type Side, type Way } from '../../sim/combat/moves.ts';
 import { executionOf } from '../../sim/combat/executions.ts';
@@ -74,7 +76,7 @@ export interface Bout { id: FinishId; foe: string; t: number; /** Another who di
 export class FoeReader {
   private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private act = ''; private how = ''; private shy = 0; private tossed = false; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false;
   /** Whether a wound came this very frame. */ hit = false; /** Changes hand with every wound, for bodies struck from the front. */ flip = false;
-  private two = false;
+  private two = false; /** Seconds on the wind. */ private air = 0;
   read(e: Enemy, dt: number, bout: Bout | null): Cue | null {
     const who = bodyOf(e), st = e.state, still = e.still > 0; if (!still) { this.in += dt; this.since += dt; } this.hit = false;
     if (e.pain && e.pain !== this.pain) { this.hit = true; this.since = 0; this.flip = !this.flip; } this.pain = e.pain;
@@ -85,6 +87,7 @@ export class FoeReader {
     if (st === 'held') return cue(e.common && this.adds && who === 'umbra' ? 'umbra/clasped' : `${who}/held`, this.in, 1);
     if (st === 'launch' && this.adds && who === 'umbra' && !(e.thrown || e.hurled === 1 && !e.crash) && (e.pain?.react === 'launch') && this.since < 3) { const w = e.crash ? 'down' : e.pain.way; return cue(`air/${w === 'left' || w === 'right' || w === 'down' ? w : 'up'}`, this.since * (0.8 + (e.id.charCodeAt(e.id.length - 1) % 5) * 0.12) /* no two alike */, 1); }
     if (st === 'launch' && (e.thrown || e.hurled === 1) && this.adds && who === 'umbra') { this.tossed = true; return cue(`fly/${e.id.charCodeAt(e.id.length - 1) & 1}`, this.in, 1); } if (st !== 'dead') this.tossed = false;
+    this.air += dt; const fly = this.adds && who === 'umbra' && st !== 'dead' ? air(e, this.air) : null; if (fly) return cue(fly.id, fly.t, fly.dur);
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
     if (st === 'dead') {
@@ -100,7 +103,7 @@ export class FoeReader {
       if (B.head && !e.act && (st === 'chase' || st === 'circle')) return cue(`${who}/grope`, this.in, 1);
       if (B.cut === 'head' && !B.head && st === 'recover' && B.firm > RIVAL.blind.firm - 0.56) return cue(`${who}/lift`, RIVAL.blind.firm - B.firm, 0.6);
     }
-    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id, who)}`, e.act.t, m.dur, who === 'archer' && SHOTS[e.act.id] ? [...new Set(SHOTS[e.act.id].map(q => q.at))] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
+    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id, who)}`, e.act.t, m.dur, who === 'archer' && SHOTS[e.act.id] ? [...new Set(SHOTS[e.act.id].map(q => q.at))] : m.casts ? m.casts.map(c => c.at) : e.act.id === 'heave' ? [BREED.hurler.loose] : begins(m)); }
     switch (st) {
       case 'launch': case 'fall': return cue(`${who}/${st}`, this.in, 1);
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);

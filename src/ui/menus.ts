@@ -5,9 +5,10 @@ import type { Nav } from './nav.ts';
 import { corner, LOZENGE, pit, rule, wordmark } from './ornament.ts';
 import { stars } from './stars.ts';
 import { cite, EPIGRAPH, LAST } from './verses.ts';
+import { SETS } from '../sim/warrior/sets.ts';
 import { question } from './teach.ts';
 import { canto } from '../teach/cantos.ts';
-import { asked, bookPage, ladiesPage, writtenPage, type Shelf } from './book.ts';
+import { asked, bookPage, ladiesPage, artsPage, setsPage, writtenPage, type Shelf } from './book.ts';
 import { pool } from '../sim/book/deeds.ts';
 
 /** One line of the settings page. The page that owns the systems supplies these, so a missing system simply has no line. */
@@ -23,11 +24,12 @@ export interface Noting { key: string; open(): void; /** Kept in the browser, an
 export interface Host {
   cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; /** The men who remember him, written out, or null where there are none. */ rivals(): HTMLElement | null; binder: Binder | null;
   /** The book he writes, and what it buys. */ shelf: Shelf;
-  resume(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong. What could not be sent waits in the browser, to be saved to a file. */ note?: Noting | null;
+  resume(): void; /** Wakes him at the last checkpoint. */ giveUp(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong. What could not be sent waits in the browser, to be saved to a file. */ note?: Noting | null;
+  /** The ground covered so far, drawn `lift` metres above or below where he stands, to fit. Null before there is any. */ map(lift: number, w: number, h: number): HTMLElement | null; /** The key that opens it. */ mapKey(): string;
   /** The canto the story stands in, if another one is open now, and the way back to it. */ story(): string | null; follow(): void;
 }
 const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
-type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals' | 'speed' | 'written' | 'book' | 'ladies' | 'asks';
+type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals' | 'speed' | 'written' | 'book' | 'ladies' | 'asks' | 'sets' | 'arts' | 'map';
 
 /** Every full-screen page: title, pause, settings, controls, choice of canto, and the end. */
 export class Menus {
@@ -41,14 +43,16 @@ export class Menus {
   speed(machine: string, rows: [string, string, string][], words: string) { this.trail = []; this.told = { machine, rows, words }; this.show('speed'); }
   private told = { machine: '', rows: [] as [string, string, string][], words: '' };
   pause() { this.trail = []; this.show('pause'); }
+  /** Straight from play, and straight back to it. */ map() { this.trail = []; this.lift = 0; this.show('map'); }
+  private lift = 0;
   /** The end of a canto. `next`: where the road goes on. The first press goes there. */
   written(level: string, was: Record<string, number>, next: string) { this.trail = []; this.canto = { level, was, next }; this.show('written'); }
   private canto = { level: '', was: {} as Record<string, number>, next: '' };
   end() { this.trail = []; this.ended = false; this.show('end'); }
-  open(p: 'settings' | 'controls' | 'cantos' | 'credits' | 'rivals' | 'book' | 'ladies') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
+  open(p: 'settings' | 'controls' | 'cantos' | 'credits' | 'rivals' | 'book' | 'ladies' | 'sets' | 'arts' | 'map') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
   close() { this.clear(); this.page = null; this.trail = []; this.ui.classList.remove('covered'); this.onCover(false); }
-  back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page === 'pause') this.host.resume(); }
-  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n), speed: n => this.speedPage(n), written: n => this.writtenPage(n), asks: n => this.asksPage(n),
+  back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page === 'pause' || this.page === 'map') this.host.resume(); }
+  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n), speed: n => this.speedPage(n), written: n => this.writtenPage(n), asks: n => this.asksPage(n), map: n => this.mapPage(n), arts: n => { n.append(this.sheet('Techniques', ...artsPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); }, sets: n => { n.append(this.sheet('What he wears', ...setsPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); },
     book: n => { n.append(this.sheet('The book', ...bookPage(this.host.shelf, this.page === 'book' && this.canto.level && this.trail.at(-1)?.page === 'written' ? this.canto.level : this.host.here(), (l, a) => this.item(l, a), l => this.asks(l), h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); },
     ladies: n => { n.append(this.sheet('The three Ladies', ...ladiesPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); n.querySelector('.boon.next:not([aria-disabled])')?.setAttribute('data-first', ''); }, rivals: n => { n.append(this.sheet('Those who remember you', this.host.rivals(), h('nav', { class: 'foot' }, this.item('Back', () => this.back(), '', true)))); } };
   private clear() { this.stop?.(); this.stop = null; this.leave?.(); this.leave = null; this.node?.remove(); this.node = null; }
@@ -70,7 +74,7 @@ export class Menus {
     const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here, tale = H.cantos().find(c => c.id === H.story());
     n.append(art('pit', pit()), h('div', { class: 'front' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Inferno' }, art('', wordmark())), h('p', { class: 'after' }, 'after the poem of Dante Alighieri'), h('nav', {},
       going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
-      tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.sure('Begin again', 'Begin from the dark wood?', () => H.begin('wood')) : null, ...this.bookItems(), this.item('Settings', () => this.open('settings')), this.item('Test the speed', () => H.gauge(), 'Forty seconds'), ...this.noting(), this.item('Credits', () => this.open('credits')))));
+      tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.sure('Begin again', 'Begin from the dark wood?', () => H.begin('wood')) : null, ...this.bookItems(), this.setsItem(), this.item('Settings', () => this.open('settings')), this.item('Test the speed', () => H.gauge(), 'Fifty seconds'), ...this.noting(), this.item('Credits', () => this.open('credits')))));
     this.light(n, H.cantos().find(c => c.id === H.here())?.tier ?? -1);
   }
   /** What the cantos of a level ask, one after another. He can leave whenever he likes, and what is left stays in the book. */
@@ -79,10 +83,11 @@ export class Menus {
   private asksPage(n: HTMLElement) {
     const S = this.host.shelf, c = this.asking[0]!; n.append(this.sheet('What it asks', question(canto(c)!, right => { S.tried.add(c); if (right) S.learned(c); }, () => { this.asking.shift(); if (this.asking.length) this.show('asks'); else this.back(); }, this.asking.length < 2), h('nav', { class: 'foot' }, this.item('Leave it for now', () => this.back()))));
   }
-  private bookItems() { const b = this.host.shelf.book; return b.written || b.bought.length ? [this.item('The book', () => this.open('book'), `${b.written.toLocaleString('en')} lines`), this.item('The three Ladies', () => this.open('ladies'), b.ready ? 'A gift is waiting' : '')] : []; }
+  private bookItems() { const b = this.host.shelf.book; return b.written || b.bought.length ? [this.item('The book', () => this.open('book'), `${b.written.toLocaleString('en')} lines`), this.item('The three Ladies', () => this.open('ladies'), b.ready && b.offers.length ? 'A gift is waiting' : ''), this.item('Techniques', () => this.open('arts'), `${b.learned.length} of 9`)] : []; }
+  private setsItem() { const n = this.host.shelf.book.sets.length; return this.item('Armour', () => this.open('sets'), `${n} of ${SETS.length}`); }
   private writtenPage(n: HTMLElement) {
     const { level, was, next } = this.canto, S = this.host.shelf;
-    n.append(this.sheet('The canto is written', ...writtenPage(S, level, was, h('nav', { class: 'foot' }, this.item('Descend', () => this.host.begin(next), S.title(next), true), asked(S, level).length ? this.item('What it asks', () => this.asks(level), 'Answers are worth lines') : null, this.item('The three Ladies', () => this.open('ladies'), S.book.ready ? 'A gift is waiting' : ''), this.item('Read it', () => this.open('book')), S.book.whole(level) ? null : this.item('Go through it again', () => this.host.begin(level))))));
+    n.append(this.sheet('The canto is written', ...writtenPage(S, level, was, h('nav', { class: 'foot' }, this.item('Descend', () => this.host.begin(next), S.title(next), true), asked(S, level).length ? this.item('What it asks', () => this.asks(level), 'Answers are worth lines') : null, this.item('The three Ladies', () => this.open('ladies'), S.book.ready && S.book.offers.length ? 'A gift is waiting' : ''), this.item('Techniques', () => this.open('arts'), `${S.book.learned.length} of 9`), this.item('Read it', () => this.open('book')), S.book.whole(level) ? null : this.item('Go through it again', () => this.host.begin(level))))));
   }
   private speedPage(n: HTMLElement) {
     const t = this.told, copy = this.item('Copy the figures', () => { const say = (s: string) => { copy.querySelector('.word')!.textContent = s; }; (navigator.clipboard?.writeText(t.words) ?? Promise.reject()).then(() => say('Copied'), () => { getSelection()?.selectAllChildren(all); say('Selected. Copy them with your keyboard'); }); }), all = h('div', { class: 'speeds' }, h('p', { class: 'where' }, t.machine), ...t.rows.map(r => h('div', { class: 'row' }, h('span', { class: 'name' }, r[0]), h('span', { class: 'field' }, h('b', {}, r[1]), h('small', {}, r[2])))));
@@ -90,8 +95,14 @@ export class Menus {
   }
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective();
-    const again = this.sure('Restart this canto', 'Lose this canto’s progress?', () => H.begin(H.here()));
-    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), ...this.bookItems(), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), again, this.item('Leave to the title', () => this.title()))));
+    const fire = this.sure('Back to the last checkpoint', 'Lose what you did since?', () => H.giveUp()), again = this.sure('Restart this canto', 'Lose this canto’s progress?', () => H.begin(H.here()));
+    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), this.item('The map', () => { this.lift = 0; this.open('map'); }, H.mapKey() ? `Or press ${H.mapKey()}` : ''), ...this.bookItems(), this.setsItem(), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), fire, again, this.item('Leave to the title', () => this.title()))));
+  }
+  /** What he has walked, floor by floor. */
+  private mapPage(n: HTMLElement) {
+    const H = this.host, c = H.cantos().find(x => x.id === H.here()), field = h('div', { class: 'field-map' }), where = h('p', { class: 'where', role: 'status' }), draw = () => { const m = H.map(this.lift, Math.min(1060, innerWidth - 90), Math.min(innerHeight * 0.62, 640)); field.replaceChildren(m ?? h('p', {}, 'You have not gone anywhere yet.')); where.textContent = this.lift ? `${Math.abs(this.lift)} metres ${this.lift > 0 ? 'above' : 'below'} you` : 'The floor you stand on'; };
+    const step = (d: number) => () => { this.lift = Math.max(-90, Math.min(90, this.lift + d)); draw(); }, key = (cls: string, words: string, svg = '') => h('span', {}, svg ? art('aim', svg) : h('i', { class: cls }), words); draw(); const star = key('', 'What is next', LOZENGE); star.style.cssText = 'display:flex;align-items:center;gap:.4em;'; (star.firstElementChild as HTMLElement).style.color = '#f3c969';
+    n.append(this.sheet(c?.title ?? 'The map', where, field, h('div', { class: 'key' }, key('floor', 'Ground'), key('hand', 'A wall you can climb'), key('road', 'The way on'), star), h('nav', { class: 'foot' }, this.item('Higher', step(6)), this.item('Lower', step(-6)), this.item('Back', () => this.back(), '', true))));
   }
   private settingsPage(n: HTMLElement) {
     const wrap = h('div', { class: 'groups' }); let k = 0;

@@ -11,6 +11,8 @@ export const T = {
   hop: { cut: 4.2, least: 0.07, fall: 1.5, floor: 1 },
   /** A dash in the air, once until his feet or his hands find something. `safe`: seconds for which nothing touches him. `after`: speed kept. */
   dash: { v: 14, secs: 0.16, safe: 0.15, after: 3, from: 0.06 },
+  /** Height. `leap`: how hard the second leap in the air throws him up. `near`: this close above a floor a press waits for the floor. `lost`: falling faster than this, nothing helps. On a wall within `reach` he runs `along` it for `time` seconds, rising at first by `lift`, or straight up from `up` for `climb` seconds; a jump throws him `off` it (or, from a run up, `kick`) and `rise` up. `spring`: a leap up a wall he climbs. */
+  soar: { leap: 8.4, lost: 17, reach: 1, along: 7.4, time: 0.95, lift: 2.6, up: 7.6, climb: 0.5, off: 6.6, kick: 6.6, rise: 7.8, /** `hitch`: what that was before he learned to. */ hitch: 6.5, /** So long after a leap off a wall he can't steer. */ free: 0.72, spring: 9 },
   /** Seconds after the last hit of a cut that landed before a dodge or a parry may cut in: long enough to see it land. */ landed: 0.05,
   /** Half his breadth where a blow or an arrow is concerned: what brushes the cloak has missed. */
   hurtR: 0.3, arrowR: 0.35, /** What a proper foe's blow does now, as a share of what its move says: the slimmer mark and the last chance are paid for here. */ elite: 1.12,
@@ -106,7 +108,7 @@ export const T = {
   /** The open hand: how far, how wide (cosine), and seconds before it can be done again. */
   rebuke: { far: 7.5, cone: 0.55, rest: 4, dmg: 10, push: 6.5, lift: 5.5 },
   /** What he sends from him. `guard`: seconds the guard must have been held, so that no riposte is ever taken for a throw. `cone`: cosine of how far off his look he may mean. `high`: where it leaves the hand. The chain's reach is eleven, as many metres as the ninth ditch has miles across (30.86); the spear's twice that, as the eighth has round (29.9). */
-  far: { guard: 0.12, high: 1.35, cone: 0.86, follow: 48, hand: 1.6, spear: { v: 34, back: 38, far: 22, dip: 17, fall: 1.6, r: 0.34, dmg: 40, home: 26, poise: 38, heal: 3, leash: 34 }, chain: { v: 44, far: 11, r: 0.42, dmg: 9, poise: 40, hold: 0.55, gather: 0.35, /** How near one blow of it comes to setting a man alight. */ fire: 0.5 } },
+  far: { /** A throw held back. `at`: the point of the move he waits in. `most`: how long, in the game's own seconds. `slow`: how fast the world goes meanwhile. `full`: held this long, `dmg` times the harm. */ aim: { at: 0.2, most: 0.7, slow: 0.22, full: 0.08, dmg: 1.5 }, guard: 0.12, high: 1.35, cone: 0.86, follow: 48, hand: 1.6, spear: { v: 34, back: 38, far: 22, dip: 17, fall: 1.6, r: 0.34, dmg: 40, home: 26, poise: 38, heal: 3, leash: 34 }, chain: { v: 44, far: 11, r: 0.42, dmg: 9, poise: 40, hold: 0.55, gather: 0.35, /** How near one blow of it comes to setting a man alight. */ fire: 0.5 } },
   /** The measure of his blows. `hold`: seconds a line waits for its rhyme. `r`: how far each of the three triangles reaches; `whole`: the circle about them. `dmg`, `end`: for each different sound in it. */
   canto: { hold: 4, r: [3, 4, 5], whole: 9, dmg: 6, end: 9, poise: 14, heal: 9 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },

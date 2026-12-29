@@ -51,6 +51,16 @@ describe('the chain', () => {
   it('takes him to a giant instead', () => { const f = field([['a', 'brute', 0, -9]]); f.take('chain'); guard(f); f.run(110); expect(f.s.player.p.z).toBeLessThan(-4); expect(f.heard.some(e => e.t === 'hooked' && e.draws)).toBe(true); expect(f.s.warrior.chain.phase).toBe('rest'); });
   it('goes round in three widening circles', () => { const r = heroMove('mill' as HeroMoveId).hits.map(h => h.reach); expect(r).toHaveLength(3); expect(r[0]).toBeLessThan(r[1]!); expect(r[1]).toBeLessThan(r[2]!); });
 });
+describe('a throw held back', () => {
+  const men: Foe[] = [['a', 'umbra', 0, -5], ['b', 'umbra', 0.2, -8, 'elite'], ['c', 'umbra', 0, -12], ['d', 'umbra', 6, -6]];
+  it('waits, and says whom it will meet, until the button is let go', () => {
+    const f = field(men); f.take('spear'); f.run(30, { parry: true }); f.run(25, { parry: true, attack: true }); expect(f.s.warrior.aiming).toBe(true); expect(f.s.warrior.marks).toEqual(['a', 'b']); expect(f.s.warrior.spear.phase).toBe('hand');
+    f.run(12, { parry: true }); expect(f.s.warrior.aiming).toBe(false); expect(f.s.warrior.spear.phase).not.toBe('hand');
+  });
+  it('goes where he looks', () => { const f = field(men); f.take('spear'); f.run(30, { parry: true }); f.run(20, { parry: true, attack: true }); f.run(12, { parry: true, attack: true, look: -Math.PI / 4 }); expect(f.s.warrior.marks).toEqual(['d']); f.run(40, { parry: true }); expect(f.foe('d').state).toBe('dead'); expect(f.foe('a').state).not.toBe('dead'); });
+  it('does not wait for ever, and wounds more than a quick one', () => { const go = (n: number) => { const f = field([['b', 'umbra', 0, -8, 'elite']]), hp = f.foe('b').hp; f.take('spear'); f.run(30, { parry: true }); f.run(n, { parry: true, attack: true }); f.run(100 - n, { parry: true }); return hp - f.foe('b').hp; }; expect(go(2)).toBeGreaterThan(0); expect(go(99)).toBeGreaterThan(go(2) * 1.3); });
+  it('works for the hook', () => { const f = field([['a', 'umbra', 0, -9]]); f.take('chain'); f.run(30, { parry: true }); f.run(25, { parry: true, attack: true }); expect(f.s.warrior.marks).toEqual(['a']); f.run(20, { parry: true }); expect(f.heard.some(e => e.t === 'hooked')).toBe(true); });
+});
 describe('winning them', () => {
   it('begins with the sword alone, and each is his from the moment it is won', () => { const f = field([], {}); expect(f.s.warrior.arms).toEqual(['blade']); f.run(3, { arm: true }); expect(f.s.player.weapon).toBe('blade'); f.s.warrior.win('spear', 1); expect(f.s.warrior.arms).toEqual(['blade', 'spear']); expect(f.s.player.weapon).toBe('spear'); });
   it('drawing another in a fight is a blow with it', () => { const f = field([['a', 'umbra', 0, -2, 'elite']]); f.run(1, { arm: true }); expect(f.s.player.weapon).toBe('spear'); expect(f.s.player.act?.id).toBe('haft'); f.run(40); expect(f.heard.some(e => e.t === 'hit' && e.move === 'haft')).toBe(true); });

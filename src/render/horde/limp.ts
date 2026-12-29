@@ -8,6 +8,7 @@ export interface Fall {
   /** World matrix, 16 numbers, column-major, of each bone at the moment of death, in skeleton order. */
   bones: Float32Array; vel: V3; blow: Blow | null; lost: Lost[];
   /** 1 is a man. Also read from the matrices, so it only sets his weight. */ size: number;
+  /** What he hangs on, in the world: his chest is held there until `unpin`. */ pin?: V3 | null;
 }
 export interface Frame { names: string[]; parents: number[]; /** 16 per bone. */ inverses: Float32Array }
 /** Something struck something hard. `speed`: metres a second into the surface. `handle`: whose body, or -1 for rubble. `on`: what it met. */
@@ -106,7 +107,7 @@ export const within = (now: M, k: number, p: V3): V3 => { const i = k * 7; retur
 /** Whoever works the bodies out: `Wreck` here and now, or `Afar` beside the game and a frame late. */
 export interface Tumbler {
   /** Hard contacts of the last `update`. */ readonly knocks: Knock[]; /** Where he is and how he moves, as last told. */ readonly him: { p: V3; v: V3 }; /** Bodies and pieces on the move. */ readonly awake: number;
-  fall(f: Fall): number; pose(handle: number, out: Float32Array, at: number): void; has(handle: number): boolean; asleep(handle: number): boolean; drop(handle: number): void; slow(handle: number, k: number): void; moving(f: (c: V3, v: V3, handle: number) => void): void;
+  fall(f: Fall): number; pose(handle: number, out: Float32Array, at: number): void; has(handle: number): boolean; asleep(handle: number): boolean; drop(handle: number): void; unpin(handle: number): void; slow(handle: number, k: number): void; moving(f: (c: V3, v: V3, handle: number) => void): void;
   loose(o: Piece): number; where(id: number, out: Float64Array): boolean; fallOf(id: number): V3; clear(id: number): void;
   hero(p: V3, vel: V3): void; shove(p: V3, r: number, v: V3, lift?: number): void; mover(id: string, c: V3, yaw: number): void; stand(id: string, c: V3, h: V3, yaw: number): void; unstand(id: string): void; update(dt: number): void; dispose(): void;
 }
