@@ -55,10 +55,14 @@ The three come in a fixed order while they are taught, two at a time in phase IV
 
 ## The rules as they stand (`src/sim/guardians/emperor.ts`, `?level=arena-emperor`)
 Everything is in his own frame, which in the arena is the world. What the picture reads:
-- `phase`: sleep, mill (4.5 s, he is a mill in the fog), gales, eyes, beast, wound, descent, won. `heave`: metres he has lifted himself out of the ice. `gaze`, `jaw.{pale,red,black}`, `spread` and `wind` (0 to 1), `faces` (which of them blow now), `beat`.
+- `phase`: sleep, mill (he is a mill in the fog), gales, eyes, beast, wound, descent, won. `heave`: metres he has lifted himself out of the ice. `gaze`, `jaw.{pale,red,black}`, `spread` and `wind` (0 to 1), `faces` (which of them blow now), `beat`.
 - `floes` (`FLOES` in the plan): `up` 0 to 1 is a plate standing 3.1 m high to shelter behind, `sunk` 0 to 1 one that goes under in the black wind. `dark` 0 to 1 is the light that is gone; then only the floes that bear may shine. `rime` and `stiff`: ice on Dante.
 - `plates` (`PLATES`): 0 whole, 1 cracked, 2 going, 3 gone. `embers`: stars that fell and lie burning. `act`: slam, sweep, wings (`act.x` where each wing stands as a wall, `act.hit` once it is down), spit, stars, claw, shake, pluck.
 - `hand`: the free hand's palm, `yaw`, `curl`, and `bare` (cut to the bone, 0 to 1; it heals by itself).
 - `ROAD`, `SHOULDER`: the raised arm as Dante runs it. `E.brow`: the ledge at the scar, which goes up with `heave`; `light`, `frost`, `blows`, `peace`.
 - `drop`: the descent (`y`, `x` across his side, `lid` the ice closing above, `held`). `flank(y, x)` gives the place. `SHELVES`: ice that juts out and the side it leaves open. `roll` 0 to 1: the turn at the hip.
 - `ride`: `RIDES` lists every staged beat (bone, lift, jaws, turn). Events are the `h.cue(...)` names and `<ride>-<beat>`.
+- **The crossing (second pass).** He is met 90 m from the court. Each gale is two gusts with a lull: after the first, the ice Dante stood behind gives way (`floe-breaks`) and he runs to the next row. After one wind from each face there is a hush of 5 s, and that is the time to cross.
+- **His strength is his prison.** At five cuts he beats his wings to tear the hand loose (`rage-open`, `gale-red`), and his own wind freezes it to the lake: `fast`, 0 to 1 (`hand-frozen`). Only then can it be cut to the bone.
+- **The fallen** (`embers`: `p` now, `o` where it struck, `up`, `yaw`): they lie, rise on their knees and drag themselves to Dante, and cling (`clasp`, `angel-clasps`, `angel-heave`, `angel-breaks`). His sweep crushes them (`angel-crushed`); a slam on one burns his hand (`hand-burns`) and brings the last attempt nearer. The player learns to be bait.
+- **The end.** The ride `turn` has a last beat, `legs`: phase is `won`, Dante is out on the other side and looks back at two legs in the air (34.88-90), then the stars.

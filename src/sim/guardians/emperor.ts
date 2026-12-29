@@ -8,12 +8,17 @@ import { box, E, FLOES, PLATES, ROAD, rowOf, SHELVES, SHOULDER, type Face } from
 
 /** Seconds, metres. He has no health: nothing here counts what Dante has done to him. */
 export const K = {
-  mill: 6, beat: { still: 3, open: 1.7, blow: 2.9 },
+  mill: 3.6, /** Each gale is two gusts with a lull between: the ice he stood behind gives way in it, and he must run to the next. */ beat: { still: 1.2, /** After one wind from each face he is silent this long, and that is the time to cross. */ hush: 5, open: 1.35, blow: 4.3, gust: 1.3 },
   /** The gales: metres a second, what holding fast leaves of it, and what each wind does. */
-  gale: { push: 9.5, brace: 0.3, lee: 6.5, rime: 1.9, crack: 5, ire: 34, bite: 7, dark: 1.2, thrown: 16 },
+  gale: { push: 9.5, brace: 0.3, lee: 6.5, rime: 1.15, crack: 5, ire: 34, bite: 7, dark: 1.2, thrown: 16 },
   slam: { aim: 1.05, fall: 0.2, stuck: 3, up: 0.8, r: 5.4, dmg: 40 }, sweep: { set: 1.1, go: 1.8, back: 0.7, high: 2.6, dmg: 32 },
   wings: { tell: 1.35, stand: 3.4, half: 2.6, dmg: 34 }, spit: { every: 0.55, r: 2.6, n: 5, dur: 1, dmg: 26 }, stars: { r: 3.4, n: 7, every: 0.42, dur: 1.45, dmg: 30, waves: 3 },
-  open: 8, window: 5, lull: 0.55, linger: 4.5,
+  /** Cut deep enough, he beats his wings to tear himself loose, and his own wind freezes the hand to the lake (34.52): cuts before it, seconds to open and to blow, what it pushes. */
+  rage: { cuts: 5, open: 0.9, blow: 1.3, push: 8 },
+  /** Those who fell with him get up and drag themselves to the one living man: seconds they lie, seconds to rise, speed, reach; what their hold costs a second, presses to break it, and how long it lasts. */
+  fallen: { lie: 2.4, rise: 0.9, go: 2.2, reach: 1.35, wear: 5, press: 4, hold: 3.2, rest: 3, hp: 2 },
+  /** What he must have tried, once the hand is whole, before the other arm begins to tear loose. */ torn: 6,
+  open: 8, window: 4, lull: 0.55, linger: 4.5,
   road: { every: 2.5, claw: 1.05, r: 3, dmg: 26, shake: 1, hold: 1.1, back: 7, ahead: 5, /** Steps before the shoulder from which he can leap to the faces, on the heave of the arm. */ up: 13 },
   answer: 2, slip: 12, bite: { t: 1.1, dmg: 28 },
   /** On the brow: frost for a blow, seconds of peace that end it, metres he rises for each blow. */
@@ -40,11 +45,11 @@ export const RIDES: Record<RideId, Beat[]> = {
     { dur: 1.6, ask: 'jump', cue: 'wing', hint: '{jump} On to the wing' }, { dur: 1.3, ask: 'parry', fuse: 1.2, cue: 'wing-hold', hint: '{parry} Hold fast, it beats' }, { dur: 1.2, ask: 'jump', cue: 'wing-leap', hint: '{jump} Now' },
     { dur: 0.6, ask: 'dodge', fuse: 0.95, cue: 'brutus-snap', hint: '{dodge} Listen for it' }, { dur: 0.6, ask: 'dodge', fuse: 0.75, cue: 'brutus-again' }, { dur: 1.1, ask: 'attack', n: 3, cue: 'brutus-tongue', hint: '{attack} {attack} {attack} Cut your way past' },
     { dur: 0.7, ask: 'dodge', fuse: 0.95, cue: 'judas-claw', hint: '{dodge} The claws that rake him' }, { dur: 1.4, ask: 'interact', n: 4, cue: 'judas-climb', hint: '{interact} {interact} {interact} Up the chin' }, { dur: 0.7, ask: 'dodge', fuse: 0.8, cue: 'judas-again' }, { dur: 2.8, cue: 'eye' }, { dur: 1.2, cue: 'crest' }],
-  turn: [{ dur: 0.9, cue: 'seize' }, { dur: 5, ask: 'interact', n: 8, cue: 'roll', hint: '{interact} {interact} {interact} Turn round, with all your strength' }, { dur: 3, cue: 'silence' }],
+  turn: [{ dur: 0.9, cue: 'seize' }, { dur: 5, ask: 'interact', n: 8, cue: 'roll', hint: '{interact} {interact} {interact} Turn round, with all your strength' }, { dur: 2.6, cue: 'silence' }, /** Out, and he looks back: two legs stand in the air (34.88-90), and the stars. */ { dur: 5, cue: 'legs' }],
 };
 const mixV = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 /** The order of his blows on the court, before and after the hand has healed. A figure: how many more follow at once. */
-const HUNT = { first: ['slam', 'wings', 'sweep', 'slam1', 'spit'], second: ['stars', 'sweep1', 'slam1', 'wings', 'stars', 'slam2', 'spit', 'sweep1'] };
+const HUNT = { first: ['slam', 'wings', 'sweep', 'slam1', 'spit'], second: ['stars', 'slam1', 'sweep1', 'stars', 'slam2', 'wings', 'spit', 'sweep1'] };
 const at = (p: V3) => ROAD.reduce((b, s) => { const d = Math.hypot(p.x - s.p.x, p.z - s.p.z) + Math.abs(p.y - s.p.y) * 0.6; return d < b.d ? { d, i: s.i } : b; }, { d: 7, i: -1 }).i;
 
 /** Lucifer, who cannot be killed. Five times he says "I will" (Isaiah 14:13-14) and heaves himself out of the ice, and each time the wind of his own wings freezes him back in (34.52). */
@@ -57,7 +62,9 @@ export class Emperor extends Being<EmperorSpec> {
   act: Act | null = null; ride: { id: RideId; step: number; t: number; go: boolean; wait: number; n: number; from: V3; answered: boolean } | null = null;
   /** Rime on Dante, 0 to 1: at 1 he cannot move. */ rime = 0; stiff = false; /** Light that is left, 1 to 0. */ dark = 0;
   floes = new Map(FLOES.map(f => [f.id, { up: 0, sunk: 0, /** What it does in this gale. */ will: 0 as -1 | 0 | 1 }])); plates = new Map(PLATES.map(p => [p.id, { k: 0 as 0 | 1 | 2 | 3, t: 0 }]));
-  /** Stars that fell and lie burning in the court. */ embers: { id: string; p: V3; t: number }[] = []; private lit = 0;
+  /** Stars that fell and lie burning in the court. */ embers: { id: string; /** Where it is now, and where it struck. */ p: V3; o: V3; t: number; /** 0 lying, 1 risen on its knees. */ up: number; yaw: number; age: number; hp: number }[] = []; private lit = 0;
+  /** The fallen one that has hold of Dante. */ clasp: { id: string; t: number; n: number } | null = null; private spared = 0;
+  /** His hand frozen to the lake by his own wings: 0 to 1. */ fast = 0; private rage = -1;
   /** Light in the scar, 0 to 1; frost up the arm that strikes it. */ light = 0.35; frost = 0; blows = 0; peace = 0;
   /** The descent: height on his side, steering, speed; the lid of new ice above. */ drop = { y: E.flank.top as number, x: 0, vy: 0, lid: E.flank.top + 26, held: false, struck: 0, /** Seconds since his hand reached for him; -1 before. */ snatch: -1 }; roll = 0;
   healed = false; private cuts = 0; private inWindow = 0; private n = 0; private lull = 2; private gales = 0; private clock = 0; private stage = 0; private best = 0; /** Seconds left in which he tears at his other arm and does nothing else. */ private strain = 0; private row = 0; private told = new Set<string>(); private say = -1; private step = 0; private safe = v(0, 0, E.floe.from + 4);
@@ -79,20 +86,20 @@ export class Emperor extends Being<EmperorSpec> {
     if (p === 'sleep' || p === 'mill' || p === 'gales' || p === 'eyes') { for (const q of PLATES) if (this.plates.get(q.id)!.k < 3) out.push(this.solid(q.id, v(q.p.x, -E.floe.thick / 2, q.p.z), E.court.w / 2, E.floe.thick / 2, E.court.d / 2)); out.push(this.solid('laid', v(E.laid.x - 3, 1.2, E.laid.z - 10), 6, 1.2, 9, 0, true)); }
     if (this.act?.kind === 'wings' && this.act.hit) this.act.x.forEach((x, i) => out.push(this.solid(`wing${i}`, v(x, 7, (E.court.z0 + E.court.z1) / 2), 0.7, 8, 37)));
     if (this.act?.stuck) out.push(this.solid('hand', { ...this.palm(), y: 1.4 }, PALM.x, 1.7, PALM.z, this.hand.yaw)); if (this.act?.stuck) { /* The wrist goes back from it towards the root of the arm: nobody stands inside it. */ const x = E.free.x - this.hand.p.x, z = E.free.z - this.hand.p.z, l = Math.hypot(x, z) || 1; out.push(this.solid('wrist', v(this.hand.p.x + x / l * 9.5, 2.4, this.hand.p.z + z / l * 9.5), 3.2, 2.8, 6.5, Math.atan2(-x, -z))); }
-    this.embers.forEach((e, i) => out.push(this.solid(`ember${i}`, v(e.p.x, 1.1, e.p.z), 1.3, 1.6, 1.3, i)));
+    this.embers.forEach((e, i) => e.up === 0 && out.push(this.solid(`ember${i}`, v(e.p.x, 1.1, e.p.z), 1.3, 1.6, 1.3, i)));
     if (p === 'beast') { for (const s of ROAD) out.push(this.solid(`road${s.i}`, v(s.p.x, s.p.y - 3, s.p.z), 4.6, 3, s.run / 2 + 0.35, s.yaw)); out.push(this.solid('shoulder', v(SHOULDER.x, SHOULDER.y - 3, SHOULDER.z), 11, 3, 11)); }
     if (p === 'wound') out.push(this.solid('brow', v(E.brow.c.x, E.brow.c.y + this.heave - 2, E.brow.c.z), E.brow.r, 2, E.brow.r));
     if (p === 'won') out.push(this.solid('below', v(E.flank.x, E.hip - 8, 40), 40, 2, 40));
     return out;
   }
   /** What Dante can take in his hand here: the ice of the lake while the wings blow, and the fire of the stars that lie in the court. Offered afresh whenever it is not there, so a death takes nothing away. */
-  private readonly taken = new Set<string>(); private readonly mark = { id: 'emperor.hand', p: v(), r: 5, h: 6 };
+  private readonly taken = new Map<string, V3>(); private readonly mark = { id: 'emperor.hand', p: v(), r: 5, h: 6 };
   private elements(h: Host) {
     const M = h.matter, lake = `${this.spec.id}.lake`, sea = this.phase === 'mill' || this.phase === 'gales', fire = this.phase === 'eyes';
     if (!sea) M.withdraw(lake); else if (!M.left(lake)) { const c = this.world(v(0, -0.3, (E.court.z0 + E.floe.from) / 2)); M.offer({ id: lake, kind: 'ice', full: 6, unseen: true, zone: { c, h: v(42, 0.5, (E.floe.from - E.court.z0) / 2) } }); }
     if (this.phase === 'gales' && this.wind > 0) M.blow({ c: this.world(v(0, 5, 200)), h: v(60, 20, 130) }, this.dir(0, 1), 16 * this.wind);
-    for (const id of this.taken) if (!fire || !this.embers.some(e => e.id === id)) { M.withdraw(id); this.taken.delete(id); }
-    for (const e of this.embers) if (!this.taken.has(e.id)) { this.taken.add(e.id); M.offer({ id: e.id, kind: 'fire', full: 1.5, once: true, unseen: true, p: this.world(e.p) }); if (this.healed) this.once(h, 'fire', 'What fell is still burning. {hand} Take it, and throw it at his hand'); } else if (M.left(e.id) < 0.06) e.t = 0;
+    for (const id of this.taken.keys()) if (!fire || !this.embers.some(e => e.id === id)) { M.withdraw(id); this.taken.delete(id); }
+    for (const e of this.embers) if (this.taken.has(e.id)) Object.assign(this.taken.get(e.id)!, this.world(e.p)); for (const e of this.embers) if (!this.taken.has(e.id)) { const p = this.world(e.p); this.taken.set(e.id, p); M.offer({ id: e.id, kind: 'fire', full: 1.5, once: true, unseen: true, p }); if (this.healed) this.once(h, 'fire', 'What fell is still burning. {hand} Take it, and throw it at his hand'); } else if (M.left(e.id) < 0.06) e.t = 0;
     // Steel he heals at once. The fire of a star that fell with him he does not: he snatches the hand away and tears at the other arm the sooner.
     if (fire && this.healed) { this.mark.p = this.world(v(this.hand.p.x, this.hand.p.y - 2, this.hand.p.z)); if (!M.targets.includes(this.mark)) M.targets.push(this.mark); const hit = M.struck.find(q => q.target === this.mark.id && q.kind === 'fire'); if (hit) { this.stage += 2; h.cue('hand-burns', hit.p, hit.mass); h.addIre(12); if (this.act?.kind === 'slam' || this.act?.kind === 'sweep') { this.act = null; this.lull = 1.6; this.renew(h); } } }
     else if (M.targets.includes(this.mark)) M.targets.splice(M.targets.indexOf(this.mark), 1);
@@ -138,11 +145,14 @@ export class Emperor extends Being<EmperorSpec> {
   /** Is Dante behind something that stands, his own ice as well? The wind comes from him, along +Z. */
   private lee(h: Host) { const p = h.player.p, a = v(p.x, p.y + 1, p.z), d = this.dir(0, -1); return h.world.ray(a, v(a.x + d.x * K.gale.lee, a.y, a.z + d.z * K.gale.lee)) < 1; }
   /** One stroke of the wings: calm, opening, and the blow. True on the tick a blow has ended. */
-  private flap(h: Host, still: number, open: number, blow: number): boolean {
+  private flap(h: Host, still: number, open: number, blow: number, gust = 0): boolean {
     const was = this.beat; this.clock += DT; const c = this.clock; this.beat = c < still ? 'still' : c < still + open ? 'opening' : 'blow'; const w = c - still - open;
-    this.spread = this.beat === 'still' ? 0.12 + 0.06 * Math.sin(this.pt) : this.beat === 'opening' ? smooth((c - still) / open) : 0.6 + 0.4 * Math.cos(w / blow * Math.PI * 4); this.wind = this.beat === 'blow' ? clamp(Math.min(w / 0.35, (blow - w) / 0.4), 0, 1) : 0;
+    this.spread = this.beat === 'still' ? 0.12 + 0.06 * Math.sin(this.pt) : this.beat === 'opening' ? smooth((c - still) / open) : 0.6 + 0.4 * Math.cos(w / blow * Math.PI * 4); const puff = (a: number, b: number) => clamp(Math.min((w - a) / 0.3, (b - w) / 0.3), 0, 1); this.wind = this.beat !== 'blow' ? 0 : gust ? Math.max(puff(0, gust), puff(blow - gust, blow)) : clamp(Math.min(w / 0.35, (blow - w) / 0.4), 0, 1);
+    if (gust && this.beat === 'blow' && w >= gust && w - DT < gust) this.give(h); if (gust && this.beat === 'blow' && w >= blow - gust && w - DT < blow - gust) h.cue(`gale-${this.faces[0]}`, this.world(E.heads), this.faces.length);
     if (this.beat !== was && this.beat !== 'still') h.cue(this.beat === 'opening' ? 'wings-open' : `gale-${this.faces[0]}`, this.world(E.heads), this.faces.length); if (c < still + open + blow) return false; this.clock = 0; this.wind = 0; this.beat = 'still'; h.cue('gale-ends', h.player.p); return true;
   }
+  /** The first gust has broken the ice he stood behind. The next row still stands. */
+  private give(h: Host) { const rows = new Set(FLOES.filter(f => this.floes.get(f.id)!.will > 0).map(f => f.row)), first = Math.min(...rows); if (rows.size < 2) return; for (const f of FLOES) { const s = this.floes.get(f.id)!; if (s.will > 0 && f.row === first) { s.will = 0; h.cue('floe-breaks', this.world(v(f.p.x, 1.5, f.p.z))); } } this.once(h, 'next', 'It is breaking. Run to the next before he beats again'); }
   /** What each face's wind does to a man who stands in it. */
   private blown(h: Host, inp: Input, push: number) {
     const G = K.gale, P = h.player, on = this.wind > 0 && !this.lee(h) && P.state !== 'dead', hold = inp.parry ? G.brace : 1, has = (f: Face) => this.wind > 0 && this.faces.includes(f);
@@ -157,31 +167,31 @@ export class Emperor extends Being<EmperorSpec> {
   }
   /** The ice answers each beat: floes ride up in rows, to stand behind; and in the black wind some go under. */
   private split(h: Host) {
-    const row = clamp(rowOf(this.mine(h.player.p).z), 0, E.floe.rows - 1), black = this.faces.includes('black'); for (const f of FLOES) { const s = this.floes.get(f.id)!, odd = (f.i + f.row + this.gales) % 2 === 0; s.will = (f.row === row + 1 || f.row === row + 3) && odd ? 1 : black && f.row >= row - 2 && f.row <= row + 3 && !odd && f.row !== row ? -1 : 0; if (s.will) h.cue(s.will > 0 ? 'floe-rises' : 'floe-sinks', this.world(f.p)); }
+    const row = clamp(rowOf(this.mine(h.player.p).z), 0, E.floe.rows - 1), black = this.faces.includes('black'); for (const f of FLOES) { const s = this.floes.get(f.id)!, odd = (f.i + f.row + this.gales) % 2 === 0; s.will = (f.row === row + 1 || f.row === row + 2) && odd ? 1 : black && f.row >= row - 2 && f.row <= row + 3 && !odd && f.row !== row ? -1 : 0; if (s.will) h.cue(s.will > 0 ? 'floe-rises' : 'floe-sinks', this.world(f.p)); }
   }
   private ice(h: Host) {
-    for (const f of FLOES) { const s = this.floes.get(f.id)!, up = s.will > 0 && this.beat !== 'still' ? 1 : 0, sunk = s.will < 0 && this.beat === 'blow' ? 1 : 0, u = clamp(s.up + clamp(up - s.up, -DT / 0.9, DT / 0.8), 0, 1), d = clamp(s.sunk + clamp(sunk - s.sunk, -DT / 0.8, DT / 0.7), 0, 1); if (u === s.up && d === s.sunk) continue; s.up = u; s.sunk = d; const o = this.solids.find(q => q.id === `${this.spec.id}.${f.id}`); if (o) h.move(o, this.world(v(f.p.x, smooth(u) * E.floe.lift - smooth(d) * 9 - E.floe.thick / 2, f.p.z))); }
+    for (const f of FLOES) { const s = this.floes.get(f.id)!, up = s.will > 0 && this.beat !== 'still' ? 1 : 0, sunk = s.will < 0 && this.beat === 'blow' ? 1 : 0, u = clamp(s.up + clamp(up - s.up, this.beat === 'blow' ? -DT / 0.3 : -DT / 0.9, DT / 0.8), 0, 1), d = clamp(s.sunk + clamp(sunk - s.sunk, -DT / 0.8, DT / 0.7), 0, 1); if (u === s.up && d === s.sunk) continue; s.up = u; s.sunk = d; const o = this.solids.find(q => q.id === `${this.spec.id}.${f.id}`); if (o) h.move(o, this.world(v(f.p.x, smooth(u) * E.floe.lift - smooth(d) * 9 - E.floe.thick / 2, f.p.z))); }
   }
   /** Through the ice: he is out again, colder, where it last bore him. */
   private under(h: Host) { const P = this.mine(h.player.p); if (P.y > -3.2) { if (h.player.state === 'ground' && P.y > -0.5 && P.y < 1) { const f = FLOES.find(f => Math.abs(f.p.x - P.x) < 6 && Math.abs(f.p.z - P.z) < 5); if (!f || this.floes.get(f.id)!.will >= 0) this.safe = f ? v(f.p.x, 0, f.p.z) : v(P.x, 0, P.z); } return; } this.stiff = false; h.cue('under', h.player.p); this.rime = 0.5; this.setDown(h, this.safe, K.gale.thrown); }
   private blowing(h: Host, inp: Input) {
-    const P = this.mine(h.player.p), was = this.beat; const done = this.flap(h, K.beat.still, K.beat.open, K.beat.blow); if (was === 'still' && this.beat === 'opening') { this.split(h); if (this.gales === 0) h.say('hint', 'He opens his wings. Get behind the ice that rises'); else if (this.faces[0] === 'red') this.once(h, 'red', 'The red face hates. Do not strike. {parry} Hold fast'); else if (this.faces[0] === 'black') this.once(h, 'black', 'The black face knows nothing. Trust only the ice that shines'); if (this.gales === 1) this.once(h, 'own', 'Or make your own. Hold {hand} to lift ice from the lake, set it down with {parry}, and stand behind it'); }
+    const P = this.mine(h.player.p), was = this.beat; const done = this.flap(h, this.gales < 3 ? K.beat.still : K.beat.hush, K.beat.open, K.beat.blow, K.beat.gust); if (was === 'still' && this.beat === 'opening') { this.split(h); if (this.gales === 0) h.say('hint', 'He opens his wings. Get behind the ice that rises'); else if (this.faces[0] === 'red') this.once(h, 'red', 'The red face hates. Do not strike. {parry} Hold fast'); else if (this.faces[0] === 'black') this.once(h, 'black', 'The black face knows nothing. Trust only the ice that shines'); if (this.gales === 1) this.once(h, 'own', 'Or make your own. Hold {hand} to lift ice from the lake, set it down with {parry}, and stand behind it'); }
     if (done) { for (const b of [...h.matter.blocks]) h.matter.crush(b.id, this.spec.id, this.spec.yaw); this.gales++; this.faces = [FACES[this.gales % 3]]; }
     this.ice(h); this.blown(h, inp, K.gale.push); this.under(h); this.row = Math.max(this.row, rowOf(P.z));
-    if (P.z < E.court.z1 - 8 && this.gales >= 3 && this.beat === 'still' && !this.stiff) { this.wind = this.spread = this.dark = this.rime = 0; for (const s of this.floes.values()) { s.will = 0; s.up = s.sunk = 0; } this.go(h, 'eyes'); h.say('objective', 'He has seen you'); }
+    if (P.z < E.court.z1 + 14 && this.gales >= 3 && this.beat === 'still' && !this.stiff) { this.wind = this.spread = this.dark = this.rime = 0; for (const s of this.floes.values()) { s.will = 0; s.up = s.sunk = 0; } this.go(h, 'eyes'); h.say('objective', 'He has seen you'); }
   }
 
   // --- II. "I will exalt my throne above the stars of God": he notices ----
   private eyes(h: Host, inp: Input) {
     this.spread += ((this.act?.kind === 'wings' ? 1 : 0.35) - this.spread) * (1 - Math.exp(-DT * 3)); this.under(h); this.rime = Math.max(0, this.rime - DT * 0.4); this.dark *= 0.97; const P = this.mine(h.player.p); if (P.z > E.court.z1 + 6) { const d = this.dir(0, -1); h.player.p.x += d.x * 6 * DT; h.player.p.z += d.z * 6 * DT; }
     for (const q of PLATES) { const s = this.plates.get(q.id)!; if (s.k !== 2) continue; s.t += DT; if (s.t > 1.1) { s.k = 3; h.cue('plate-falls', this.world(q.p)); this.renew(h); } }
-    const e = this.embers.length; this.embers = this.embers.filter(x => (x.t -= DT) > 0); if (e !== this.embers.length) this.renew(h);
-    if (this.healed && this.stage >= 4 && !this.act) { if (this.strain <= 0) { this.strain = 10; h.cue('strain', this.world(E.laid)); } if ((this.strain -= DT) <= 0) { this.stage = 3; this.lull = 0.2; } this.lull = Math.max(this.lull, 0.05 + 2 * DT); this.once(h, 'laid', 'His other arm is breaking loose. Get on it'); if (hdist(P, v(E.laid.x - 3, 0, E.laid.z - 10)) < 10.5 && h.pressed('interact')) { this.start(h, 'lift'); return; } }
+    this.fallen(h, P); const e = this.embers.length; this.embers = this.embers.filter(x => (x.t -= DT) > 0); if (e !== this.embers.length) this.renew(h);
+    if (this.healed && this.stage >= K.torn && !this.act) { if (this.strain <= 0) { this.strain = 10; h.cue('strain', this.world(E.laid)); } if ((this.strain -= DT) <= 0) { this.stage = K.torn - 1; this.lull = 0.2; } this.lull = Math.max(this.lull, 0.05 + 2 * DT); this.once(h, 'laid', 'His other arm is breaking loose. Get on it'); if (hdist(P, v(E.laid.x - 3, 0, E.laid.z - 10)) < 10.5 && h.pressed('interact')) { this.start(h, 'lift'); return; } }
     if (this.act) { this.acting(h, inp, P); return; }
     if ((this.lull -= DT) > 0) return; const L = this.healed ? HUNT.second : HUNT.first, w = L[this.n++ % L.length]; if (this.healed) this.stage++; this.deal(h, w.replace(/\d/, '') as ActKind, +(w.match(/\d/)?.[0] ?? 0), P);
   }
   private deal(h: Host, kind: ActKind, more: number, P: V3) {
-    const q = v(clamp(P.x, -34, 36), 0, clamp(P.z, E.court.z0 + 4, E.court.z1 - 4)), a = this.begin(kind, q, more); h.cue(`${kind}-tell`, this.world(kind === 'wings' || kind === 'stars' ? E.heads : q));
+    const q = v(clamp(P.x, -34, 36), 0, clamp(P.z, E.court.z0 + 4, E.court.z1 + 5)), a = this.begin(kind, q, more); h.cue(`${kind}-tell`, this.world(kind === 'wings' || kind === 'stars' ? E.heads : q));
     if (kind === 'wings') { const o = this.n % 2 ? 0 : 7; a.x = [-28, -14, 0, 14, 28].map(x => x + o).filter(x => Math.abs(x) < 40); this.once(h, 'wings', 'His wings come down as walls. Stand between them'); }
     if (kind === 'spit') this.once(h, 'spit', 'What is left of Judas. Keep moving'); if (kind === 'stars') this.once(h, 'stars', 'The roof of Hell is falling');
   }
@@ -190,16 +200,17 @@ export class Emperor extends Being<EmperorSpec> {
     const a = this.act!; a.t += DT; const X = h.untouchable, end = (rest: number = K.lull) => { this.act = null; this.lull = rest; this.renew(h); };
     switch (a.kind) {
       case 'slam': {
-        const S = K.slam; if (a.t < S.aim) { if (a.t < S.aim - 0.4) /* Not on to his own other hand, that lies in the ice at the left. */ a.at = v(clamp(P.x, P.z > 122 ? -14 : -30, 36), 0, clamp(P.z, E.court.z0 + 4, E.court.z1 - 4)); this.reach(v(a.at.x, 17, a.at.z), 7, 0.9); return; }
-        if (!a.hit) { this.reach(v(a.at.x, 0.6, a.at.z), 34, 0.9); if (a.t < S.aim + S.fall) return; a.hit = true; h.cue('slam', this.world(a.at)); h.crush(this.world(a.at), S.r); this.crack(h, a.at); if (hdist(P, a.at) < S.r && P.y < 3 && !X) h.hurt(S.dmg, this.world(a.at)); if (a.more > 0) { a.more--; a.hit = false; a.t = 0.25; h.cue('slam-tell', this.world(P)); return; } a.stuck = !this.healed || a.n === 0; this.inWindow = 0; { const F = this.fromHand(P); if (a.stuck && F.d < 0.4 && P.y < 3) { const o = this.world(F.out(PALM.x + 0.5)); h.player.p.x = o.x; h.player.p.z = o.z; } } this.renew(h); if (!this.healed) this.once(h, 'hand', 'Cut his hand open'); return; }
+        const S = K.slam; if (a.t < S.aim) { if (a.t < S.aim - 0.4) /* Not on to his own other hand, that lies in the ice at the left. */ a.at = v(clamp(P.x, P.z > 122 ? -14 : -30, 36), 0, clamp(P.z, E.court.z0 + 4, E.court.z1 + 5)); this.reach(v(a.at.x, 17, a.at.z), 7, 0.9); return; }
+        if (!a.hit) { this.reach(v(a.at.x, 0.6, a.at.z), 34, 0.9); if (a.t < S.aim + S.fall) return; a.hit = true; h.cue('slam', this.world(a.at)); h.crush(this.world(a.at), S.r); this.crack(h, a.at); const lit = this.embers.filter(e => hdist(e.p, a.at) < S.r); if (lit.length) { for (const e of lit) this.quench(h, e, 'angel-crushed'); this.stage += 2; h.cue('hand-burns', this.world(this.hand.p), 1); h.addIre(12); if (hdist(P, a.at) < S.r && P.y < 3 && !X) h.hurt(S.dmg, this.world(a.at)); this.once(h, 'lure', 'He burns himself on those who fell with him. Let him strike where they are'); end(1.6); return; } if (hdist(P, a.at) < S.r && P.y < 3 && !X) h.hurt(S.dmg, this.world(a.at)); if (a.more > 0) { a.more--; a.hit = false; a.t = 0.25; h.cue('slam-tell', this.world(P)); return; } a.stuck = !this.healed || a.n === 0; this.inWindow = 0; { const F = this.fromHand(P); if (a.stuck && F.d < 0.4 && P.y < 3) { const o = this.world(F.out(PALM.x + 0.5)); h.player.p.x = o.x; h.player.p.z = o.z; } } this.renew(h); if (!this.healed) this.once(h, 'hand', 'Cut his hand open'); return; }
         this.reach(v(a.at.x, 0.6, a.at.z), 20, 0.8);
-        if (a.stuck && h.blow && this.fromHand(this.mine(h.blow.p)).d < 2.4) { const k = Math.min(h.blow.heavy ? 2 : 1, K.window - this.inWindow); if (k > 0) { this.inWindow += k; this.cuts += k; h.cue('cut', h.blow.p, this.cuts / K.open); a.t = Math.min(a.t, S.aim + S.fall + S.stuck - 0.5); if (this.healed) this.once(h, 'vain', 'The cut is ice before it can bleed'); else if (this.cuts >= K.open) { h.cue('opened', this.world(this.hand.p)); h.say('hint', '{interact} Get on his hand'); a.t = S.aim + S.fall + S.stuck - K.linger; } } }
+        if (a.stuck && h.blow && this.fromHand(this.mine(h.blow.p)).d < 2.4) { const k = Math.min(h.blow.heavy ? 2 : 1, this.fast >= 1 || this.healed ? 9 : Math.min(K.window - this.inWindow, K.open - 1 - this.cuts)); if (k > 0) { this.inWindow += k; this.cuts += k; h.cue('cut', h.blow.p, this.cuts / K.open); a.t = Math.min(a.t, S.aim + S.fall + S.stuck - 0.5); if (this.healed) this.once(h, 'vain', 'The cut is ice before it can bleed'); else if (this.cuts >= K.open) { h.cue('opened', this.world(this.hand.p)); h.say('hint', '{interact} Get on his hand'); a.t = S.aim + S.fall + S.stuck - K.linger; } } }
+        if (a.stuck && !this.healed && this.cuts >= K.rage.cuts) this.tears(h, inp, a, S.aim + S.fall + S.stuck);
         if (a.stuck && !this.healed && this.cuts >= K.open && this.fromHand(P).d < 2.6 && P.y < 5 && h.pressed('interact')) { this.start(h, 'bone'); return; }
         if (a.stuck && this.healed && a.t > S.aim + S.fall + 1.3 || a.t > S.aim + S.fall + S.stuck) end(); return;
       }
       case 'sweep': {
-        const S = K.sweep, z = a.at.z, dir = a.n % 2 ? 1 : -1, x0 = -dir * 46; if (a.t < S.set) { a.at.z = lerp(a.at.z, clamp(P.z, E.court.z0 + 5, E.court.z1 - 5), a.t < S.set - 0.4 ? 0.1 : 0); this.reach(v(x0, 2, a.at.z), 6, 0.1); return; }
-        const u = (a.t - S.set) / S.go; if (u < 1) { this.hand.p = v(lerp(x0, -x0, u), 1.8, z); if (!a.hit && Math.abs(P.x - this.hand.p.x) < 4.4 && Math.abs(P.z - z) < 9 && P.y < S.high && !X) { a.hit = true; h.hurt(S.dmg, this.world(this.hand.p)); } if (this.embers.length) { const n = this.embers.length; this.embers = this.embers.filter(e => Math.abs(e.p.x - this.hand.p.x) > 3 || Math.abs(e.p.z - z) > 8); if (n !== this.embers.length) { this.renew(h); h.cue('ember-swept', this.world(this.hand.p)); } } return; }
+        const S = K.sweep, z = a.at.z, dir = a.n % 2 ? 1 : -1, x0 = -dir * 46; if (a.t < S.set) { a.at.z = lerp(a.at.z, clamp(P.z, E.court.z0 + 5, E.court.z1 + 4), a.t < S.set - 0.4 ? 0.1 : 0); this.reach(v(x0, 2, a.at.z), 6, 0.1); return; }
+        const u = (a.t - S.set) / S.go; if (u < 1) { this.hand.p = v(lerp(x0, -x0, u), 1.8, z); if (!a.hit && Math.abs(P.x - this.hand.p.x) < 4.4 && Math.abs(P.z - z) < 9 && P.y < S.high && !X) { a.hit = true; h.hurt(S.dmg, this.world(this.hand.p)); } if (this.embers.length) { const n = this.embers.length; this.embers = this.embers.filter(e => Math.abs(e.p.x - this.hand.p.x) > 3 || Math.abs(e.p.z - z) > 8 || (e.up > 0 && h.cue('angel-crushed', this.world(e.p)), false)); if (n !== this.embers.length) { this.renew(h); h.cue('ember-swept', this.world(this.hand.p)); } } return; }
         if (a.more > 0) { a.more--; a.n++; a.hit = false; a.t = S.set - 0.75; h.cue('sweep-tell', this.world(this.hand.p)); return; } if (a.t > S.set + S.go + S.back) end(); return;
       }
       case 'wings': {
@@ -210,10 +221,32 @@ export class Emperor extends Being<EmperorSpec> {
       case 'spit': { const S = K.spit, n = Math.floor((a.t - 0.7) / S.every); if (n >= a.n && n < S.n && a.t > 0.7) { a.n = n + 1; h.cue('spit', this.world(E.heads)); const s = this.mine(v(h.player.p.x + h.player.vel.x * 0.5, 0, h.player.p.z + h.player.vel.z * 0.5)); h.strike(this.world(v(clamp(s.x, -41, 41), 0, clamp(s.z, 101, 173))), S.r, S.dur, S.dmg); } if (a.t > 0.7 + S.n * S.every + S.dur) end(); return; }
       case 'stars': {
         const S = K.stars, n = Math.floor((a.t - 1) / S.every); if (n >= a.n && n < S.n && a.t > 1) { a.n = n + 1; const q = n % 3 === 0 ? v(P.x, 0, P.z) : v(P.x + (h.rand() - 0.5) * 26, 0, P.z + (h.rand() - 0.5) * 22); q.x = clamp(q.x, -40, 40); q.z = clamp(q.z, 102, 172); h.cue('star', this.world(q), n); h.strike(this.world(q), S.r, S.dur, S.dmg); a.x.push(q.x, q.z, a.t + S.dur); }
-        for (let i = 0; i < a.x.length; i += 3) if (a.x[i + 2] > 0 && a.t >= a.x[i + 2]) { a.x[i + 2] = -1; const q = v(a.x[i], 0, a.x[i + 1]); h.cue('star-lands', this.world(q)); this.crack(h, q); if (hdist(q, P) > 3 && this.embers.length < 6) { this.embers.push({ id: `${this.spec.id}.star${this.lit++ % 40}`, p: q, t: 14 }); this.renew(h); } } if (a.t > 1 + S.n * S.every + S.dur + 0.2) end(0.9); return;
+        for (let i = 0; i < a.x.length; i += 3) if (a.x[i + 2] > 0 && a.t >= a.x[i + 2]) { a.x[i + 2] = -1; const q = v(a.x[i], 0, a.x[i + 1]); h.cue('star-lands', this.world(q)); this.crack(h, q); if (hdist(q, P) > 3 && this.embers.length < 6) { this.embers.push({ id: `${this.spec.id}.star${this.lit++ % 40}`, p: q, o: { ...q }, t: 14, up: 0, yaw: this.lit * 2.4, age: 0, hp: K.fallen.hp }); this.renew(h); } } if (a.t > 1 + S.n * S.every + S.dur + 0.2) end(0.9); return;
       }
       default: void inp; end();
     }
+  }
+
+  /** He beats his wings to get the hand free, and that is what holds it. */
+  private tears(h: Host, inp: Input, a: Act, until: number) {
+    const G = K.rage; if (this.fast >= 1) return; if (this.rage < 0) { this.rage = 0; h.cue('rage-open', this.world(E.heads)); this.once(h, 'rage', 'He beats his wings to tear it loose. {parry} Hold fast'); } this.rage += DT; a.t = Math.min(a.t, until - 0.6);
+    this.spread = smooth(this.rage / G.open); const w = this.rage - G.open; if (w < 0) return; if (w - DT < 0) { this.faces = ['red']; h.cue('gale-red', this.world(E.heads), 1); }
+    this.wind = clamp(Math.min(w / 0.25, (G.blow - w) / 0.3), 0, 1); this.fast = clamp(w / G.blow, 0.01, 0.99); const P = h.player; if (P.state !== 'dead' && !this.lee(h)) { const d = this.dir(0, 1), k = G.push * this.wind * (inp.parry ? K.gale.brace : 1) * DT; P.p.x += d.x * k; P.p.z += d.z * k; h.world.push(P.p, 0.35, 1.8, 0.45); }
+    if (w >= G.blow) { this.fast = 1; this.wind = 0; a.t = until - 9; h.cue('hand-frozen', this.world(this.hand.p)); this.once(h, 'fast', 'His own wind has frozen his hand to the lake. Now cut'); }
+  }
+  /** One of the fallen is gone. */
+  private quench(h: Host, e: Emperor['embers'][number], cue: string) { e.t = 0; h.cue(cue, this.world(e.p)); if (this.clasp?.id === e.id) { this.clasp = null; this.spared = K.fallen.rest; h.release(0, 3, 0); } }
+  /** They want what he has, a way out, and all they can do is hold him. */
+  private fallen(h: Host, P: V3) {
+    const F = K.fallen, X = h.player; this.spared = Math.max(0, this.spared - DT); let rose = false;
+    for (const e of this.embers) {
+      e.age += DT; if (e.age < F.lie || e.t <= 0) continue; if (e.up === 0) { rose = true; h.cue('angel-rises', this.world(e.p)); this.once(h, 'fallen', 'Those who fell with him. They cling to what lives'); } e.up = Math.min(1, e.up + DT / F.rise);
+      if (h.blow && this.clasp?.id !== e.id && hdist(this.mine(h.blow.p), e.p) < 1.9) { e.hp -= h.blow.heavy ? 2 : 1; h.cue('angel-cut', h.blow.p); if (e.hp <= 0) { this.quench(h, e, 'angel-breaks'); h.addIre(6); continue; } }
+      if (this.clasp?.id === e.id) continue; const d = hdist(P, e.p); if (d > 0.01) e.yaw = Math.atan2(P.x - e.p.x, P.z - e.p.z); if (e.up < 1 || X.state === 'dead') continue;
+      if (d > F.reach) { const k = Math.min(F.go * DT, d - F.reach + 0.05); e.p.x += (P.x - e.p.x) / d * k; e.p.z += (P.z - e.p.z) / d * k; } else if (!this.clasp && this.spared <= 0 && P.y < 1 && X.state === 'ground' && !h.untouchable && !this.act?.stuck && this.act?.kind !== 'stars') { this.clasp = { id: e.id, t: 0, n: 0 }; h.cue('angel-clasps', X.p); this.once(h, 'clasp', '{attack} {attack} {attack} Tear loose'); }
+    }
+    const C = this.clasp, e = C && this.embers.find(e => e.id === C.id); if (C && !e) { this.clasp = null; this.spared = K.fallen.rest; h.release(); } if (C && e) { C.t += DT; e.t = Math.max(e.t, 0.5); h.seat(X.p, X.yaw); h.wear(F.wear * DT); if (h.pressed('attack') || h.pressed('dodge') || h.pressed('interact')) { C.n++; h.cue('angel-heave', X.p, C.n / F.press); } if (C.n >= F.press || C.t > F.hold || X.state === 'dead') this.quench(h, e, 'angel-breaks'); }
+    if (rose) this.renew(h);
   }
 
   // --- III. "I will sit also upon the mount of the congregation": up the beast ----
@@ -272,11 +305,13 @@ export class Emperor extends Being<EmperorSpec> {
       const cas = v(-11, 78, 9), wing = v(-6, 74 + 9 * Math.sin(this.pt * 2.1), -30), bru = v(12, 78, 8), jud = v(2, 73, 17), eye = v(3, 88, 16), top = v(E.brow.c.x, E.brow.c.y + 0.05, E.brow.c.z + 3), s = R.step;
       const path: [V3, V3, number][] = [[R.from, cas, 14], [cas, v(-13, 80, 8), 1], [v(-13, 80, 8), cas, 0], [cas, v(-14, 82, 4), 1], [v(-14, 82, 4), wing, 8], [wing, wing, 0], [wing, bru, 9], [bru, v(14, 80, 7), 1], [v(14, 80, 7), bru, 1], [bru, v(9, 76, 13), 0], [v(9, 76, 13), jud, 2], [jud, v(3, 80, 17.5), 0], [v(3, 80, 17.5), v(4, 81, 17), 1], [v(4, 81, 17), eye, 0], [eye, top, 3]], [a, b, up] = path[s]; return { p: hop(a, b, up), yaw: Math.atan2(b.x === a.x && b.z === a.z ? 0 : -(E.heads.x - b.x) * -1, 1) };
     }
-    this.roll = R.step === 0 ? 0 : R.step === 1 ? (R.go ? lerp(0.75, 1, smooth(u)) : 0.75 * R.n / 8) : 1; return { p: v(E.flank.x, E.hip, E.flank.z + lerp(this.drop.x, 0, this.roll)), yaw: Math.PI / 2 };
+    if (R.step === 3) return { p: this.out(), yaw: 0 }; this.roll = R.step === 0 ? 0 : R.step === 1 ? (R.go ? lerp(0.75, 1, smooth(u)) : 0.75 * R.n / 8) : 1; return { p: v(E.flank.x, E.hip, E.flank.z + lerp(this.drop.x, 0, this.roll)), yaw: Math.PI / 2 };
   }
+  /** Where he comes out, under other stars. */
+  private out() { return v(E.flank.x, E.hip - 5.95, E.flank.z + 24); }
   private riding(h: Host, inp: Input) {
     const R = this.ride!, L = RIDES[R.id], B = L[R.step]; void inp;
-    if (this.say !== R.step) { this.say = R.step; R.go = !B.ask; R.t = R.wait = R.n = 0; R.answered = false; if (B.hint) h.say('hint', B.hint); if (B.fuse) h.cue(`${B.cue}-tell`, h.player.p, B.fuse); if (R.go) this.strikeBeat(h, B); }
+    if (this.say !== R.step) { this.say = R.step; if (R.id === 'turn' && R.step === 3) { this.roll = 1; this.phase = 'won'; this.pt = 0; this.renew(h); h.say('objective', 'He does not know where you went'); } R.go = !B.ask; R.t = R.wait = R.n = 0; R.answered = false; if (B.hint) h.say('hint', B.hint); if (B.fuse) h.cue(`${B.cue}-tell`, h.player.p, B.fuse); if (R.go) this.strikeBeat(h, B); }
     if (!R.go) {
       R.wait += DT;
       if (B.fuse) { if (h.pressed(B.ask!) && R.wait > B.fuse - 0.65) R.answered = true; if (R.wait >= B.fuse) { if (R.answered) { R.go = true; h.addIre(6); this.strikeBeat(h, B); } else { h.cue('bitten', h.player.p); h.hurt(K.bite.dmg, null); R.wait = -0.35; if (h.player.hp <= 0 || h.player.state === 'dead') return; } } }
@@ -284,17 +319,17 @@ export class Emperor extends Being<EmperorSpec> {
       else if (R.wait > K.answer) { h.cue('shaken', h.player.p); h.hurt(K.slip, null); R.wait = 0; R.n = Math.max(0, R.n - 2); if (h.player.hp <= 0 || h.player.state === 'dead') return; }
     } else R.t += DT;
     const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) return; this.ride = null; const id = R.id;
-    if (id === 'bone') { this.healed = true; this.hand.bare = 0; this.cuts = 0; this.n = 0; this.stage = 0; h.release(); this.lull = 1.2; h.say('objective', 'Nothing you do hurts him'); h.flag(`${this.spec.id}.healed`); this.renew(h); }
-    else if (id === 'lift') { h.release(); this.best = 0; this.n = 0; this.embers = []; this.go(h, 'beast'); this.onRoad(h, 1); h.say('objective', 'Along his arm, to the shoulder'); }
+    if (id === 'bone') { this.healed = true; this.fast = 0; this.rage = -1; this.wind = 0; this.hand.bare = 0; this.cuts = 0; this.n = 0; this.stage = 0; h.release(); this.lull = 1.2; h.say('objective', 'Nothing you do hurts him'); h.flag(`${this.spec.id}.healed`); this.renew(h); }
+    else if (id === 'lift') { h.release(); this.clasp = null; this.best = 0; this.n = 0; this.embers = []; this.go(h, 'beast'); this.onRoad(h, 1); h.say('objective', 'Along his arm, to the shoulder'); }
     else if (id === 'jaws') { h.release(); this.heave = 0; this.crest(h); h.say('objective', 'The light he had'); }
-    else { h.release(); this.roll = 1; this.phase = 'won'; this.pt = 0; this.win(); this.renew(h); h.place(this.world(v(E.flank.x, E.hip - 5.95, E.flank.z + 24)), this.spec.yaw); h.say('objective', 'He does not know where you went'); }
+    else { h.release(); this.win(); h.place(this.world(this.out()), this.spec.yaw); }
   }
   private strikeBeat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.ask === 'attack') h.addIre(10); }
   private onRoad(h: Host, i: number) { const s = ROAD[i]; h.place(this.world(v(s.p.x, s.p.y + 0.05, s.p.z)), s.yaw + this.spec.yaw); }
   private crest(h: Host) { this.blows = 0; this.frost = 0; this.peace = 0; this.light = 0.35; this.heave = 0; this.clock = 0; this.beat = 'still'; this.go(h, 'wound'); h.place(this.world(v(E.brow.c.x, E.brow.c.y + 0.05, E.brow.c.z + 4.4)), this.spec.yaw); }
 
   reset(h: Host) {
-    this.ride = null; this.act = null; this.lull = 1.6; this.pt = 0; this.stiff = false; this.rime = this.dark = this.wind = 0; this.clock = 0; this.beat = 'still'; this.embers = []; this.told.clear(); this.say = -1; for (const s of this.floes.values()) s.up = s.sunk = s.will = 0; for (const s of this.plates.values()) if (s.k > 1) s.k = 1;
+    this.ride = null; this.act = null; this.lull = 1.6; this.pt = 0; this.stiff = false; this.rime = this.dark = this.wind = 0; this.clock = 0; this.beat = 'still'; this.embers = []; this.clasp = null; this.spared = 0; this.fast = 0; this.rage = -1; this.told.clear(); this.say = -1; for (const s of this.floes.values()) s.up = s.sunk = s.will = 0; for (const s of this.plates.values()) if (s.k > 1) s.k = 1;
     if (this.phase === 'mill' || this.phase === 'gales') { this.phase = 'gales'; this.faces = [FACES[this.gales % 3]]; this.renew(h); const f = FLOES.filter(f => f.row === clamp(this.row - 1, 0, E.floe.rows - 1))[2]; this.safe = { ...f.p }; h.place(this.world(v(f.p.x, 0.05, f.p.z)), this.spec.yaw); return; }
     if (this.phase === 'eyes') { this.stage = Math.min(this.stage, 2); this.strain = 0; this.cuts = Math.min(this.cuts, K.open - 1); this.safe = v(0, 0, 160); this.renew(h); h.place(this.world(v(0, 0.05, 160)), this.spec.yaw); return; }
     if (this.phase === 'beast') { this.renew(h); this.onRoad(h, this.best >= ROAD.length - 6 ? ROAD.length - 4 : this.best > 23 ? 23 : 1); return; }
@@ -303,7 +338,7 @@ export class Emperor extends Being<EmperorSpec> {
   }
   override prompt(h: Host) {
     const P = this.mine(h.player.p), R = this.ride; if (R) { const B = RIDES[R.id][R.step]; return B.ask === 'interact' && !R.go ? { bone: 'Hold', lift: 'Force his fingers', jaws: 'Heave', turn: 'Turn round' }[R.id] : null; }
-    if (this.phase === 'eyes' && this.act?.stuck && !this.healed && this.cuts >= K.open && this.fromHand(P).d < 2.6) return 'Get on his hand'; if (this.phase === 'eyes' && this.healed && this.stage >= 4 && !this.act && hdist(P, v(E.laid.x - 3, 0, E.laid.z - 10)) < 10.5) return 'Get on his arm'; return this.phase === 'beast' && at(P) >= ROAD.length - 1 - K.road.up ? 'Up, to the faces' : null;
+    if (this.phase === 'eyes' && this.act?.stuck && !this.healed && this.cuts >= K.open && this.fromHand(P).d < 2.6) return 'Get on his hand'; if (this.phase === 'eyes' && this.healed && this.stage >= K.torn && !this.act && hdist(P, v(E.laid.x - 3, 0, E.laid.z - 10)) < 10.5) return 'Get on his arm'; return this.phase === 'beast' && at(P) >= ROAD.length - 1 - K.road.up ? 'Up, to the faces' : null;
   }
 
   // --- how to live through him ----
@@ -311,19 +346,21 @@ export class Emperor extends Being<EmperorSpec> {
     if (this.won) return null; const inp: Input = { ...NO_INPUT }, P = this.mine(h.player.p), a = this.act, beat = n % 14 < 3, late = (1 - skill) * 0.55, run = (q: V3, sprint = true) => { const d = this.dir(q.x - P.x, q.z - P.z), l = Math.hypot(d.x, d.z) || 1; inp.mx = d.x / l; inp.mz = d.z / l; inp.sprint = sprint; return inp; };
     if (this.stiff) { inp.attack = n % (skill > 0.7 ? 10 : 18) < 3; return inp; }
     if (this.ride) { const R = this.ride, B = RIDES[R.id][R.step]; if (!B.ask || R.go) return inp; if (B.fuse) { inp[B.ask] = R.wait > B.fuse - 0.45 + late * 0.75 && n % 6 < 3; return inp; } if (R.wait > 0.12 + late) inp[B.ask] = n % (skill > 0.7 ? 10 : 16) < 3; return inp; }
-    if (this.phase === 'sleep' || this.phase === 'mill') return this.phase === 'sleep' || P.z > 281 ? run(v(P.x, 0, P.z - 6), false) : inp;
+    if (this.phase === 'sleep' || this.phase === 'mill') return this.phase === 'sleep' || P.z > 249 ? run(v(P.x, 0, P.z - 6), false) : inp;
     if (this.phase === 'gales') {
       const c = this.beat === 'still' ? K.beat.still - this.clock : 0;
-      if (this.beat !== 'still') { const up = FLOES.filter(f => this.floes.get(f.id)!.will > 0 && f.p.z < P.z + 2).map(f => v(clamp(P.x, f.p.x - 5, f.p.x + 5), 0, f.p.z + E.floe.d / 2 + 1.4)).sort((x, y) => hdist(x, P) - hdist(y, P))[0]; if (this.beat === 'blow' && this.lee(h) && late < 0.4) return inp; if (up && hdist(up, P) > 0.8) { run(up, hdist(up, P) > 3); if (this.beat === 'blow' && hdist(up, P) > 5) inp.parry = true; return inp; } inp.parry = this.beat === 'blow'; return inp; }
+      if (this.beat !== 'still') { const up = FLOES.filter(f => this.floes.get(f.id)!.will > 0 && f.p.z < P.z + 2).map(f => v(clamp(P.x, f.p.x - 5, f.p.x + 5), 0, f.p.z + E.floe.d / 2 + 1.4)).sort((x, y) => hdist(x, P) - hdist(y, P))[0]; if (this.beat === 'blow' && this.lee(h) && late < 0.4) return inp; if (up && hdist(up, P) > 0.8) { run(up, hdist(up, P) > 3); if (this.wind > 0.15 && hdist(up, P) > 4) inp.parry = true; return inp; } inp.parry = this.beat === 'blow'; return inp; }
       void c; const goal = v(clamp(P.x, -30, 30), 0, Math.max(P.z - 8, E.court.z1 - 12)); if (hdist(goal, P) < 1) return inp; run(goal); const g = h.world.blocked(h.player.p.x + inp.mx * 1.2, h.player.p.y + 0.6, h.player.p.z + inp.mz * 1.2, 0.3, 1); if (g) inp.jump = n % 20 < 3; return inp;
     }
     if (this.phase === 'eyes') {
+      if (this.clasp) { inp.attack = n % (skill > 0.7 ? 8 : 14) < 3; return inp; }
       const home = v(0, 0, 140), kept = (q: V3) => PLATES.some(p => (p.kept || this.plates.get(p.id)!.k < 2) && Math.abs(p.p.x - q.x) < 7 && Math.abs(p.p.z - q.z) < 6.1), away = (from: V3, r = 9) => { let b = home, s = -99; for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6, q = v(P.x + Math.cos(t) * r, 0, P.z + Math.sin(t) * r); if (Math.abs(q.x) > 36 || q.z < 104 || q.z > 170 || !kept(q)) continue; const k = Math.min(12, hdist(q, from)) - hdist(q, home) * 0.12; if (k > s) { s = k; b = q; } } return b; };
       if (a?.kind === 'slam') { if (a.stuck) { if (this.healed) return this.fromHand(P).d < 3 ? run(away(this.hand.p)) : inp; const d = this.fromHand(P).d; if (this.cuts >= K.open) { run(this.hand.p, d > 3); inp.interact = d < 2.2 && n % 20 < 3; return inp; } if (d > 1.4) return run(this.over(P, this.hand.p)); run(this.hand.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; } if (!a.hit && a.t > K.slam.aim - 0.34 + late) { run(away(a.at)); inp.dodge = a.t > K.slam.aim + late * 0.3 && n % 4 < 2; } return inp; }
       if (a?.kind === 'sweep') { const s = a.n % 2 ? 1 : -1, d = (P.x - this.hand.p.x) * s; if (a.t > K.sweep.set && d > 0 && d < 13 - late * 9) { inp.dodge = n % 6 < 3; const q = this.dir(-s, 0); inp.mx = q.x; inp.mz = q.z; } return inp; }
       if (a?.kind === 'wings' && !a.hit) { const x = a.x.map((x, i) => (x + (a.x[i + 1] ?? x + 14)) / 2).concat(a.x[0] - 7).filter(x => Math.abs(x) < 38).sort((x, y) => Math.abs(x - P.x) - Math.abs(y - P.x))[0]; return a.t > late * 1.6 && Math.abs(x - P.x) > 1 ? run(v(x, 0, P.z)) : inp; }
-      if (a && (a.kind === 'wings' || a.kind === 'spit' || a.kind === 'stars')) { const on = a.kind === 'wings' ? v(P.x, 0, P.z + (Math.floor(this.pt / 2.2) % 2 ? 8 : -8)) : away(v(P.x - h.player.vel.x, 0, P.z - h.player.vel.z)); if (skill < 0.7 && this.pt % 5 < 1) return inp; if (a.kind === 'wings') { on.z = P.z > 160 ? P.z - 8 : P.z < 110 ? P.z + 8 : on.z; } return run(on); }
-      if (this.healed && this.stage >= 4) { const q = v(E.laid.x - 3, 0, E.laid.z - 10); if (hdist(q, P) < 9.5) { inp.interact = n % 20 < 3; return inp; } return run(this.over(P, q)); } return hdist(P, home) > 9 ? run(this.over(P, home)) : inp;
+      if (a && (a.kind === 'wings' || a.kind === 'spit' || a.kind === 'stars')) { const on = a.kind === 'wings' ? v(P.x, 0, P.z + (Math.floor(this.pt / 2.2) % 2 ? 8 : -8)) : a.kind === 'stars' ? (t => v(Math.cos(t) * 17, 0, 137 + Math.sin(t) * 17))(Math.atan2(P.z - 137, P.x) + 0.7) : away(v(P.x - h.player.vel.x, 0, P.z - h.player.vel.z)); if (a.kind === 'stars') return run(this.over(P, on)); if (skill < 0.7 && this.pt % 5 < 1) return inp; if (a.kind === 'wings') { on.z = P.z > 160 ? P.z - 8 : P.z < 110 ? P.z + 8 : on.z; } return run(on); }
+      const near = this.embers.filter(e => e.up > 0 && hdist(e.p, P) < 4.5).sort((x, y) => hdist(x.p, P) - hdist(y.p, P))[0]; if (near && a?.kind !== 'stars') { run(near.p, false); if (hdist(near.p, P) < 2.2) { inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; } return inp; }
+      if (this.healed && this.stage >= K.torn) { const q = v(E.laid.x - 3, 0, E.laid.z - 10); if (hdist(q, P) < 9.5) { inp.interact = n % 20 < 3; return inp; } return run(this.over(P, q)); } return hdist(P, home) > 9 ? run(this.over(P, home)) : inp;
     }
     if (this.phase === 'beast') {
       const i = Math.max(0, at(P)), last = ROAD.length - 1; if (i >= last - K.road.up) { inp.interact = n % 20 < 3; return hdist(P, SHOULDER) > 5 ? Object.assign(run(SHOULDER, false), { interact: inp.interact }) : inp; }
