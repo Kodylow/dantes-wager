@@ -46,6 +46,7 @@ export const T = {
   parryPoise: 42, edge: 0.9,
   /** Poise comes back this long after the last blow, at this share a second. */
   poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
+  first: { /** How near the first of its sort must be to be held for its own end. */ reach: 3, /** How long, after it, nobody comes at him: he did not choose to be so long about it. */ hush: 1.5 },
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35, /** Seconds after the death from which he may break off a long one. */ leave: 0.5 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** The fight in the air. `high`: metres he goes up with the foe he has thrown, if he asks within `after` seconds of the cut. `pop`: each cut lifts them both a little, and for `hang` seconds both fall at `g`. `leap`: metres to the next one, at `fast` metres a second, at most `leaps` times. `down`: the speed at which he sends one into the ground. */
@@ -66,7 +67,7 @@ export const T = {
   /** A foe broken with less than `weak` of its health left kneels, for `secs`. Naming its sin takes `spare` seconds beside it. */
   kneel: { weak: 0.4, secs: 6, spare: 1, range: 2.4 },
   hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
-  hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
+  hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35, /** A blow that costs him so much gives him so long: whoever else is there may not land the next one before he can answer it. */ grave: { dmg: 40, mercy: 0.8 },
   /** Ticks the world holds still for. */
   stop: { last: 8, parry: 7, evade: 3, hurt: 4 },
   /** Metres a foe is driven back off its guard, and how fast any push dies away. */
