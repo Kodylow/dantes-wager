@@ -107,7 +107,7 @@ export class Rail {
   opts: CameraOptions;
   /** 0 to 1: how much the player's body should fade because the camera is pressed up against it. */
   fade = 0;
-  private probe = new Probe(); private fresh = true; private idle = 9; private time = 0;
+  private probe = new Probe(); private near = 9; private fresh = true; private idle = 9; private time = 0;
   private x = new Spring(); private y = new Spring(); private z = new Spring(); private leadX = new Spring(); private leadZ = new Spring(); private focX = new Spring(); private focZ = new Spring();
   private want = new Spring(C.run.dist); private side = new Spring(C.run.side); private up = new Spring(); private lift = new Spring(); private tilt = new Spring(); private fov = new Spring(62); private len = new Spring(C.run.dist); private reach = new Spring(1); private rise = new Spring(C.rise);
   /** 1 just after the body stops or changes grip abruptly, easing to 0: the follow loosens so the jolt is absorbed. */
@@ -201,7 +201,9 @@ export class Rail {
     }
 
     // Boom: ease in ahead of trouble, ease out slowly, and never pass a surface whatever the spring says.
-    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, want, C.pad), easy = Math.min(hard, foresee(at, d, want, C.pad + 0.03, C.soft)), soft = lerp(easy, hard, grip);
+    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, want, C.pad), easy = Math.min(hard, foresee(at, d, want, C.pad + 0.03, C.soft)), free = lerp(easy, hard, grip);
+    // A stone rolling past close behind may take the last of the room at any moment. Then the lens goes right to the eyes and is slow to trust an opening.
+    const tight = this.near = this.fresh || this.near > 1.5 ? free : Math.min(free, this.near + 12 * dt), soft = tight < 0.6 ? tight * smooth(tight / 0.6) : tight;
     // Nobody walks during a roll, so there is nothing to be swept into and the boom may use all the room there is.
     // The goal is never more than a stride away, which caps how sharply the pull can start.
     S(this.len, Math.max(soft, this.fresh ? 0 : this.len.x - 1.25), soft < this.len.x ? C.pullIn : C.easeOut); this.len.limit(0.02, hard); const l = this.len.x;

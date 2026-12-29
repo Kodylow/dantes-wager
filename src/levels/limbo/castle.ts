@@ -1,0 +1,294 @@
+/**
+ * The noble castle: seven rings on a hill, seven gates, each gate one of the seven liberal arts
+ * (an old reading of 4.106-111) and each art a different way of moving.
+ * Everything here is laid out in polar form: `a` is the bearing in degrees (0 = south, +Z; growing = +X side first),
+ * `r` metres from the centre, `t` metres sideways along the ring, `y` height of the top surface.
+ */
+import { at, Kit } from '../kit.ts';
+import type { RouteMode, Solid, V3, Zone } from '../../sim/types.ts';
+
+export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'stair' | 'relic' | 'spur' | 'line' | 'true' | 'false' | 'stump' | 'bead' | 'solid' | 'step' | 'unseen';
+export interface Look { s: Solid; style: Style; ring: number }
+
+/** Outer radius of each wall, and the height of the court inside it. Index 0 is the ground outside. */
+export const R = [0, 150, 128, 106, 86, 66, 46, 28];
+export const H = [0, 8, 17, 26, 36, 46, 57, 70];
+/** Walls stand this far above the court they enclose: a drop you can take at a sprint. */
+export const LIP = 4.8, THICK = 3, SIDES = 24;
+export const ARTS = ['', 'Grammar', 'Logic', 'Rhetoric', 'Arithmetic', 'Geometry', 'Music', 'Astronomy'];
+const rad = (d: number) => d * Math.PI / 180;
+/** World position from polar. */
+export const pol = (a: number, r: number, t = 0, y = 0): V3 => { const s = Math.sin(rad(a)), c = Math.cos(rad(a)); return at(s * r + c * t, y, c * r - s * t); };
+export const wallTop = (i: number) => H[i] + LIP;
+
+export const k = new Kit();
+export const looks: Look[] = [];
+let ring = 0;
+type Opt = { climb?: boolean; id?: string; yaw?: number; off?: boolean };
+/** What it sounds like underfoot. The level draws its own stone, so every solid is hidden. */
+const SKIN: Partial<Record<Style, string>> = { ground: 'earth', verge: 'rock', apart: 'rock', tree: 'bark', dead: 'bark', prow: 'bark', letter: 'marble', prism: 'marble', number: 'marble', planet: 'iron', stone: 'iron', pipe: 'iron' };
+/** Block whose top is `y`, `w` along the ring by `d` across it, reaching down `h`. */
+export function block(style: Style, a: number, r: number, t: number, y: number, w: number, d: number, h: number, o: Opt = {}): Solid {
+  const p = pol(a, r, t, y), s = k.slab(p.x, y, p.z, w, d, h, { climb: o.climb, id: o.id, off: o.off, yaw: rad(a) + (o.yaw ?? 0), skin: SKIN[style] ?? 'masonry' });
+  s.hidden = true; looks.push({ s, style, ring }); return s;
+}
+const go = (mode: RouteMode, a: number, r: number, t: number, y: number, rr?: number) => { const p = pol(a, r, t, y); k.go(mode, p.x, y, p.z, rr); };
+export const zoneAt = (a: number, r: number, t: number, y: number, w: number, h: number): Zone => ({ c: pol(a, r, t, y + h / 2 - 0.3), h: at(w / 2, h / 2, w / 2) });
+
+// ---------------------------------------------------------------- the hill, its courts and its walls
+/** The black stair down lies outside the castle, beside the way in. */
+export const STAIR = { x: -24, z0: 183, z1: 194.6, w: 6 };
+{
+  const g = (x0: number, x1: number, z0: number, z1: number) => { const s = k.slab((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, z1 - z0, 6, { skin: 'earth' }); s.hidden = true; looks.push({ s, style: 'ground', ring: 0 }); };
+  const { x, z0, z1, w } = STAIR;
+  g(-230, 230, -230, z0); g(-230, x - w / 2, z0, z1); g(x + w / 2, 230, z0, z1); g(-230, 230, z1, 330);
+  const land = k.slab(x, -4, z0 + 2.8, w, 5.6, 2, { skin: 'rock' }); land.hidden = true; looks.push({ s: land, style: 'stair', ring: 0 });
+  for (let i = 0; i < 10; i++) { const s = k.slab(x, -3.6 + i * 0.4, z0 + 5.9 + i * 0.6, w, 0.6, 2, { skin: 'rock' }); s.hidden = true; looks.push({ s, style: 'stair', ring: 0 }); }
+}
+for (ring = 1; ring <= 7; ring++) {
+  const q = R[ring] - THICK / 2, step = 360 / SIDES, tan = Math.tan(rad(step / 2)), rise = H[ring] - H[ring - 1];
+  for (let j = 0; j < SIDES / 2; j++) block('terrace', j * step, 0, 0, H[ring], 2 * q * tan, 2 * q, rise + 0.5);
+  for (let j = 0; j < SIDES; j++) block('wall', j * step, q, 0, wallTop(ring), 2 * R[ring] * tan, THICK, rise + LIP + 0.5);
+}
+
+// ---------------------------------------------------------------- the verge: down out of the thunder
+ring = 0;
+block('verge', 0, 300, 0, 12, 60, 40, 14); go('run', 0, 282, 0, 12);
+block('verge', 0, 274, 3, 9.4, 7, 5, 11); go('run', 0, 274, 3, 9.4);
+block('verge', 0, 266.5, -2, 6.6, 6, 5, 8); go('run', 0, 266.5, -2, 6.6);
+block('verge', 0, 258.5, 3, 3.6, 7, 5, 5); go('run', 0, 258.5, 3, 3.6);
+go('run', 0, 248, 0, 0);
+// Through the forest of ghosts: only a few fallen drums to go over.
+block('low', 0, 232, 1, 0.9, 9, 0.9, 0.9); go('run', 0, 226, 0, 0);
+block('low', 0, 214, -2, 1, 10, 0.9, 1); go('run', 0, 208, 0, 0);
+go('run', 0, 190, 0, 0); go('run', 0, 176, 0, 0);
+
+// ---------------------------------------------------------------- I. Grammar: climb and run the letters themselves
+const G = [0, 0, 60, 135, 210, 285, 345, 390];
+/** Letter strokes: [left, right, bottom, top] in metres from the letter's left edge. */
+const GLYPH: Record<string, [number, number, number, number][]> = {
+  L: [[0, 2, 0, 8.6], [2, 3.9, 0, 2.6]],
+  I: [[0, 2.2, 0, 7.6]],
+  T: [[0, 6, 6.6, 8.6], [2, 4, 0, 6.6]],
+  t: [[0, 6, 5.8, 7.8], [2, 4, 0, 5.8]],
+  E: [[0, 2, 0, 9.2], [2, 5.6, 7.4, 9.2], [2, 5, 3.8, 5.4], [2, 5.6, 0, 1.5]],
+  R: [[0, 2, 0, 10], [2, 4.9, 8.4, 10], [4, 5.7, 5.9, 8.8], [2, 4.9, 4.5, 6.1], [2.9, 4.6, 2.3, 4.5], [4, 6.2, 0, 2.4]],
+  A: [[0, 1.8, 0, 5], [0.9, 2.6, 5, 8.6], [1.9, 4.5, 8.4, 10.5], [3.8, 5.5, 5, 8.6], [4.6, 6.4, 0, 5], [1.8, 4.6, 3.1, 4.7]],
+};
+/** [glyph, left edge t]. Together: LITTERA, "a letter". */
+/** Where the abacus of the fourth court is strung. */
+export const BEADS: { a: number; r: number; y: number }[] = [];
+export const LETTERS: [string, number][] = [['L', -29], ['I', -21.6], ['T', -15.6], ['t', -6], ['E', 4], ['R', 13], ['A', 20.4]];
+ring = 1;
+block('wall', 0, 148.25, 0, wallTop(1), 66, 3.5, wallTop(1));
+for (const [g, x] of LETTERS) for (const [l, r, b, t] of GLYPH[g]) block('letter', 0, 151.6, x + (l + r) / 2, t, r - l, 3.2, t - b, { climb: t > 1.6 });
+go('run', 0, 157, -28, 0); go('climb', 0, 151.6, -28, 8.6);
+go('run', 0, 151.6, -20.5, 7.6); go('run', 0, 151.6, -14.6, 8.6); go('run', 0, 151.6, -10.6, 8.6); go('run', 0, 151.6, -5, 7.8); go('run', 0, 151.6, -1, 7.8);
+go('run', 0, 151.6, 5, 9.2); go('run', 0, 151.6, 8.6, 9.2); go('run', 0, 151.6, 14, 10); go('run', 0, 151.6, 17, 10); go('run', 0, 151.6, 23.6, 10.5);
+go('run', 0, 148.2, 23.6, wallTop(1));
+
+/** A wall across a court from ring to ring, as high as the outer wall: the only way on is up what stands before it. Its tower closes the wall walk too. */
+export const SPURS: [number, number][] = [];
+const spur = (i: number, a: number) => {
+  SPURS.push([i, a]);
+  const r0 = R[i + 1] - 0.5, r1 = R[i] - THICK + 0.4; block('spur', a, (r0 + r1) / 2, 0, wallTop(i), 2.4, r1 - r0, LIP + 0.5); block('spur', a, R[i] - THICK / 2, 0, wallTop(i) + 5.4, 2.6, THICK + 1.6, 5.4);
+};
+/** Up onto something `up` metres above court i, and over the spur beyond it. */
+const over = (i: number, a: number, r: number) => { go('run', a, r, 0, wallTop(i), 2); go('run', a + 300 / r, r, 0, H[i]); };
+const gap = (r: number, m: number) => m / r / Math.PI * 180;
+{
+  // Lines of writing, each a little higher on the page, with the spaces between the words left open
+  const r = 139; let a = 21; go('run', 14, r, 0, H[1]);
+  for (const [up, w, d] of [[1.1, 6, 1.8], [1.9, 9, 1.6], [2.7, 4, 1.6], [3.4, 11, 1.5], [3.9, 5, 1.8]]) { a += gap(r, w / 2); block('line', a, r, 0, H[1] + up, w, d, up); go('run', a - gap(r, w / 2 - 1), r, 0, H[1] + up); go('run', a + gap(r, w / 2 - 1), r, 0, H[1] + up); a += gap(r, w / 2 + 3.6); }
+  spur(1, a + 0.4); over(1, a + 0.4, r); spur(1, 300);
+}
+
+// ---------------------------------------------------------------- II. Logic: the tree that divides by two. One limb bears; one is cut
+ring = 2;
+{
+  const a = G[2], b = H[1], r = 138;
+  go('run', a, 144, 0, b);
+  block('tree', a, r, 0, b + 5, 3, 3, 5, { climb: true }); go('climb', a, r, 0, b + 5);
+  block('tree', a, r, 7, b + 8.4, 2.8, 2.8, 6.6, { climb: true }); block('dead', a, r, -7, b + 8, 2.8, 2.8, 4.2);
+  go('climb', a, r, 7, b + 8.4);
+  block('tree', a, r - 5.4, 0.4, b + 11.6, 2.8, 2.8, 6.6, { climb: true }); block('dead', a, r - 1, 14, b + 11.4, 2.8, 2.8, 4.2);
+  go('climb', a, r - 5.4, 0.4, b + 11.6);
+  block('tree', a, r - 5.6, -6.8, wallTop(2) + 0.3, 2.8, 2.8, 6.6, { climb: true }); block('dead', a, r - 5.2, 7.6, b + 14.6, 2.6, 2.6, 3);
+  go('climb', a, r - 5.6, -6.8, wallTop(2) + 0.3);
+  go('run', a, R[2] - 1.5, -6.8, wallTop(2));
+}
+{
+  // Propositions, in pairs: the true one stands on its ground, the false one on a pillar that has been cut through. Its stump will not take you on.
+  const r = 117; let a = 78, y = H[2] + 2.3; go('run', 70, r, 0, H[2]);
+  block('plinth', a, r, 0, y, 5, 5, 2.3); go('run', a, r, 0, y);
+  [1, -1, -1, 1].forEach((side, i) => {
+    a += gap(r, i ? 6.3 : 7.2); y += i === 3 ? 0.4 : 0.7; const w = 3.2;
+    block('true', a, r + side * 2.3, 0, y, w, w, y - H[2]);
+    const lie = block('false', a, r - side * 2.3, 0, y, w, w, 0.9, { id: `false${i}` }); lie.lie = { delay: 0.55, back: 5 }; block('stump', a, r - side * 2.3, 0, y - 1.7, w * 0.8, w * 0.8, y - 1.7 - H[2]);
+    go('run', a, r + side * 2.3, 0, y);
+  });
+  a += gap(r, 6.4); spur(2, a); over(2, a, r); spur(2, 10);
+}
+
+// ---------------------------------------------------------------- III. Rhetoric: ships' beaks from the speakers' platform, then a leap on trust
+ring = 3;
+export const ROSTRA = { a: G[3], r: 112.5, t: 14, y: H[2] + 23 };
+{
+  const a = G[3], b = H[2], r = 109;
+  go('run', a, r + 6, -23, b);
+  block('plinth', a, r, -23, b + 9, 4, 5, 9, { climb: true }); go('climb', a, r, -23, b + 9);
+  for (const [t, up] of [[-14.6, 8.7], [-6, 9.6], [3.2, 8.6]] as const) { block('prow', a, r + 0.5, t, b + up, 3.4, 6.4, 1.6); go('run', a, r + 1.6, t, b + up); }
+  block('rostral', a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 4.4, 4.4, 23, { climb: true }); go('climb', a, ROSTRA.r, ROSTRA.t, ROSTRA.y);
+  go('leap', a, 94, ROSTRA.t - 4, H[3], 2);
+}
+{
+  // The benches of an assembly, empty: four tiers, taken at a run.
+  const r = 95, a = 160; go('run', 145, r, 0, H[3]);
+  for (let i = 0; i < 4; i++) { const t = -12.2 + i * 3; block('step', a, r, t, H[3] + 1.1 * (i + 1), 3, 10, 1.1 * (i + 1)); go('run', a, r, t, H[3] + 1.1 * (i + 1)); }
+  spur(3, a); over(3, a, r); spur(3, 100); go('run', 186, 97.5, 0, H[3]); go('run', 194, 97, 0, H[3]);
+}
+
+// ---------------------------------------------------------------- IV. Arithmetic: gaps of two, three, four, five, six; then back again
+ring = 4;
+{
+  const a = G[4], b = H[3], w = 2.4; let t = -16.5, y = b + 4;
+  go('run', a, 98, t - 5, b);
+  for (let n = 1; n <= 6; n++) { block('number', a, 97.5, t, y, w, w, y - b, { climb: n === 1 }); go(n === 1 ? 'climb' : 'run', a, 97.5, t, y); t += w + n + 1; y += 0.85; }
+  t -= w + 7;
+  y += 0.1; block('number', a, 91, t, y, w, w, y - b); go('run', a, 91, t, y);
+  for (let n = 6; n >= 2; n--) { t -= w + n; y += n > 3 ? 0.85 : 1; block('number', a, 91, t, y, w, w, y - b); go('run', a, 91, t, y); }
+  go('run', a, R[4] - 1.5, t, wallTop(4));
+}
+{
+  // An abacus: three beads that never stop being counted across.
+  const r = 76; let a = 221, y = H[4] + 3.2; go('run', 212, r, 0, H[4]);
+  block('plinth', a - gap(r, 4), r, 0, y - 1.5, 3, 4, 1.7); go('run', a - gap(r, 4), r, 0, y - 1.5);
+  block('plinth', a, r, 0, y, 5, 4, 3.2); go('run', a, r, 0, y);
+  for (let i = 0; i < 3; i++) {
+    a += gap(r, 7.6); y += 0.4; const s = block('bead', a, r, 0, y, 4, 6.4, 1.2, { id: `bead${i}` }), c = pol(a, r), p = (q: number) => { const e = pol(a, r + q); return at(e.x - c.x, 0, e.z - c.z); };
+    BEADS.push({ a, r, y }); k.ride(k.mover(s, i % 2 ? [p(-2), p(2)] : [p(2), p(-2)], { id: `count${i}`, speed: 0.7 + i * 0.1, pause: 0.5 }), i === 1 ? 0 : 1, 2.2);
+  }
+  a += gap(r, 6.6); spur(4, a); over(4, a, r); spur(4, 160);
+}
+
+// ---------------------------------------------------------------- V. Geometry: five pillars, visited in the order that draws a star
+ring = 5;
+export const STAR = { a: G[5], r: 75, rho: 4.4 };
+{
+  const { a, r, rho } = STAR, b = H[4], tops = [9, 10, 11, 12, 13], P = [0, 1, 2, 3, 4].map(i => { const q = rad(90 + 72 * ((i * 2) % 5) - 36); return { t: Math.cos(q) * rho, r: r + Math.sin(q) * rho }; });
+  go('run', a, r + 6.5, -7, b);
+  P.forEach((p, i) => {
+    const q = i ? P[i - 1] : { t: -7, r: r + 6.5 }, yaw = Math.atan2(q.t - p.t, q.r - p.r);
+    block('prism', a, p.r, p.t, b + tops[i], 2.6, 2.6, tops[i], { climb: i === 0, yaw }); go(i ? 'run' : 'climb', a, p.r, p.t, b + tops[i]);
+  });
+  go('run', a, R[5] - 1.5, P[4].t, wallTop(5));
+}
+{
+  // The first of the solids, cut to be climbed: a pyramid of four courses, halved.
+  const r = 56.5, a = 306; go('run', 293, r, 0, H[5]);
+  for (let i = 0; i < 4; i++) { const w = 9.4 - i * 1.7; block('solid', a, r, 4.7 - w / 2, H[5] + 1 + i, w, 9.4 - i * 2, 1 + i); }
+  for (let i = 0; i < 4; i++) go('run', a + gap(r, i === 3 ? 3 : i * 1.7 - 3.8), r, 0, H[5] + 1 + i);
+  const b = a + gap(r, 6.6); spur(5, b); over(5, b, r); spur(5, 240);
+}
+
+// ---------------------------------------------------------------- VI. Music: the pipes, and the sighs that sound them
+ring = 6;
+export const ORGAN = { a: G[6], r: 51.5, t: [-20.6, -9.2, 2.2, 13.6], y: [8.6, 9.3, 10, 10.7].map(u => H[5] + u) };
+{
+  const { a, r, t, y } = ORGAN, b = H[5];
+  go('run', a, r + 5, t[0] - 0.5, b);
+  t.forEach((q, i) => { block('pipe', a, r, q, y[i], 3, 3, y[i] - b, { climb: i === 0 }); go(i ? 'gust' : 'climb', a, r, q, y[i]); });
+  block('pipe', a, r - 2, 21.4, wallTop(6) + 0.2, 3.2, 3.2, wallTop(6) + 0.2 - b, { climb: true }); go('climb', a, r - 2, 21.4, wallTop(6) + 0.2);
+  go('run', a + 26, R[6] - 1.5, 0, wallTop(6)); go('run', a + 32, R[6] - 1.5, 0, wallTop(6));
+}
+go('run', 375, 37, 0, H[6]);
+
+// ---------------------------------------------------------------- VII. Astronomy: seven planets round the last wall, and no stars above them
+ring = 7;
+export const PLANETS = ['Moon', 'Mercury', 'Venus', 'Sun', 'Mars', 'Jupiter', 'Saturn'];
+/** Where each planet starts. They keep to a schedule: small circles upon the great circle, as Dante's astronomers had it. */
+export const ORBIT: { name: string; a: number; r: number; y: number; size: number }[] = [];
+/** Radius of the small circles, and the arc of the great one along which the Sun carries whoever stands on it. */
+export const EPICYCLE = 1.2, SUN = { arc: 46, rise: 3, speed: 3.6 };
+{
+  let a = 392, y = H[6] + 4;
+  go('run', 382, 36, 0, H[6]);
+  PLANETS.forEach((name, i) => {
+    const size = [3.4, 3, 3.4, 5, 3.4, 4.6, 4.2][i], r = i % 2 ? 37 : 35, up = i === 4 || i === 6 ? 3 : 0; y += up;
+    const s = block('planet', a, r, 0, y, size, size, i === 0 ? 4 : up ? 4.4 : 1.6, { climb: i === 0 || !!up, id: `planet${i}` });
+    ORBIT.push({ name, a, r, y, size });
+    const c = pol(a, r, 0, 0), N = 12, turn = (a1: number, dy: number, from: number, n = N): V3[] => Array.from({ length: n }, (_, j) => { const q = rad(from + 360 * j / N), p = pol(a1, r + Math.cos(q) * EPICYCLE - EPICYCLE, Math.sin(q) * EPICYCLE); return at(p.x - c.x, dy, p.z - c.z); });
+    if (i === 3) {
+      // The fourth heaven, where he will meet Thomas and Solomon, is the only one here that takes you anywhere.
+      const n = 23, arc = Array.from({ length: n - 1 }, (_, j) => { const u = (j + 1) / n, p = pol(a + SUN.arc * u, r); return at(p.x - c.x, SUN.rise * u, p.z - c.z); });
+      const path = [...turn(a, 0, 0), at(0, 0, 0), ...arc, ...turn(a + SUN.arc, SUN.rise, 0, N + 1)], m = k.mover(s, path, { id: 'sun', speed: SUN.speed, ease: false });
+      a += SUN.arc + 1.6; y += SUN.rise; k.ride(m, path.length - 1, 1.2);
+    } else {
+      if (!i) go('climb', a, r, 0, y);
+      // Mars and Saturn have to be climbed, so they only go forward and back again along the way you come, as the outer planets seem to.
+      else if (up) { k.mover(s, [-0.9, 0.9].map(q => { const p = pol(a, r, q); return at(p.x - c.x, 0, p.z - c.z); }), { id: `turn${i}`, speed: 0.6, pause: 0.6, phase: i * 1.7 }); go('climb', a, r, 0, y, 1.8); }
+      else k.ride(k.mover(s, turn(a, 0, 0), { id: `turn${i}`, mode: 'loop', speed: 0.9 + i * 0.05, phase: i * 1.7 }), 2, 1.5);
+    }
+    if (i < 6) for (let n = 1; n <= 2; n++) { a += n === 1 ? 10.4 : 9.4; y += 0.5; const q = r + (n === 1 ? 1.4 : -0.6); block('stone', a, q, 0, y, 2.4, 2.4, 1.1); go('run', a, q, 0, y); }
+    a += i === 2 ? 12.6 : 10.6; y += i < 6 && i !== 3 && i !== 5 ? 0.5 : 0;
+  });
+}
+export const LAST = ORBIT[6];
+/** Arch over each crossing: [wall, bearing, radius, metres along]. */
+export const PORTALS: [number, number, number, number][] = [];
+/** Height of the great pipe `u` of the way along the row: the length of each is a note. */
+export const pipe = (u: number) => 9 + 19 * Math.pow(Math.abs(u - 0.5) * 2, 1.6);
+go('run', LAST.a, R[7] - 1.5, 0, wallTop(7));
+
+// ---------------------------------------------------------------- what each art left standing in its court, along the outer wall
+{
+  const from = [0, 14, 74, 150, 224, 296], to = [0, 46, 121, 196, 271, 316], SIZE = [[1, 1, 1], [1.7, 0.6, 2.7], [0.7, 0.7, 3.4], [4.2, 1.7, 0.9], [1.5, 1.5, 3], [1.7, 1.7, 1.3]];
+  for (ring = 1; ring <= 5; ring++) {
+    const [w, d, h] = SIZE[ring], r = R[ring] - THICK - 1.7, step = [0, 5, 5.5, 6.5, 7, 9][ring]; let n = 0;
+    for (let a = from[ring] - 360 + (to[ring] - from[ring]) + 26; a < to[ring]; a += step, n++) {
+      const near = (g: number, m: number) => Math.abs(((a - g) % 360 + 540) % 360 - 180) < m;
+      if (near(G[ring], 24) || near(G[ring + 1], 24) || SPURS.some(([i, q]) => i === ring && near(q, 4)) || (ring === 3 && near(176, 19)) || (ring === 1 && near(12, 14))) continue;
+      const up = ring === 4 ? 0.8 + (n % 5) * 0.9 : h; block('relic', a, r, 0, H[ring] + up, w, d, up, { id: `relic${ring}-${n}` });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the meadow, and the balcony that looks back
+go('run', LAST.a, 22, 0, H[7]); go('run', LAST.a, 11, 0, H[7], 1.4);
+go('run', 90, 11, 0, H[7], 1.6); go('run', 0, 19, 0, H[7]);
+for (let i = 0; i < 6; i++) block('step', 0, 20.3 + i * 0.6 + (i === 5 ? 0.5 : 0), 0, H[7] + (i + 1) * 0.4, 5, i === 5 ? 1.6 : 0.6, (i + 1) * 0.4);
+go('run', 0, 23.4, 0, H[7] + 2.4);
+/** It is not there until you have seen what the castle is: otherwise the wall walk leads past the light and out. */
+export const BALCONY = { r: 32, y: wallTop(7) };
+block('balcony', 0, BALCONY.r, 0, BALCONY.y, 5, 8, 1.4, { id: 'balcony', off: true }); go('run', 0, 27, 0, BALCONY.y);
+/** Over all seven walls, into the stream you crossed to come in. */
+export const FALL = pol(0, 166, 0, 0);
+go('leap', 0, 166, 0, 0, 2);
+go('run', 0, 198, 0, 0); go('run', 0, 198, STAIR.x, 0); go('interact', 0, 185.6, STAIR.x, -4);
+
+// ---------------------------------------------------------------- the secret: one soul "alone, apart" (4.129), off the critical path
+ring = 3;
+export const APART = { a: 176, r: 95.5, y: H[3] + 28 };
+/** The bench of those who were led out: nobody sits near it. */
+export const EMPTY = { a: 214, r: 19 };
+/** Extra route for the test that proves the secret can be reached. */
+export const secret = new Kit();
+{
+  const { a, r } = APART, b = H[3], add = (mode: RouteMode, t: number, dr: number, y: number) => { const p = pol(a, r + dr, t, y); secret.go(mode, p.x, y, p.z); };
+  add('run', -21, 3, b);
+  block('apart', a, r, -17, b + 9, 2.4, 2.4, 9, { climb: true }); add('climb', -17, 0, b + 9);
+  block('apart', a, r, -8.4, b + 9.6, 2.2, 2.2, 1.6); add('run', -8.4, 0, b + 9.6);
+  block('apart', a, r + 5, -1, b + 15, 2.2, 2.2, 6.4, { climb: true }); add('climb', -1, 5, b + 15);
+  block('apart', a, r - 3, 3.2, b + 15.6, 2.2, 2.2, 1.6); add('run', 3.2, -3, b + 15.6);
+  block('apart', a, r - 3, 11.6, b + 21.6, 2.2, 2.2, 7, { climb: true }); add('climb', 11.6, -3, b + 21.6);
+  block('apart', a, r + 5, 9, b + 22.2, 2, 2, 1.4); add('run', 9, 5, b + 22.2);
+  block('apart', a, r + 1, 0, APART.y, 4.6, 4.6, 7, { climb: true, id: 'apart' }); add('climb', 0, 1, APART.y);
+}
+
+// ---------------------------------------------------------------- the arches over the gates, and the great pipes: you cannot walk through them
+{
+  const last = (st: Style, g: number) => { const c = looks.filter(l => l.style === st).at(-1)!.s.c; return c.x * Math.cos(rad(g)) - c.z * Math.sin(rad(g)); };
+  PORTALS.push([1, 0, R[1] - 2.1, 23], [2, 60, R[2] - 1.6, -6.8], [4, 210, R[4] - 1.6, last('number', 210)], [5, 285, R[5] - 1.6, last('prism', 285)], [6, 345, R[6] - 1.6, 20], [7, LAST.a, R[7] - 1.6, 0], [3, ROSTRA.a, R[3] - 1.6, ROSTRA.t - 1.8]);
+  for (const [n, a, r, t] of PORTALS) for (const q of [-1, 1]) { ring = n; block('unseen', a, r, t + q * (n === 3 ? 5 : 3.1), wallTop(n) + 4.4, 1, 1.6, 4.4); }
+  ring = 5; for (let i = 0; i < 26; i++) { const u = i / 25; block('unseen', ORGAN.a - 24 + u * 50, 61.2, 0, H[5] + pipe(u), 1.3, 1.3, pipe(u)); }
+}

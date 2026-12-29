@@ -80,7 +80,7 @@ export class Sim {
   private buf: Record<Btn, number> = { jump: 0, attack: 0, parry: 0, dodge: 0, interact: 0 };
   private coyote = 0; private regrab = 0; private lastWall: Solid | null = null; private stepDist = 0; private token = 0; private phrase = 0; private gaze = 0; private mercy = 0; private stale = 0; private tired = false; private jarred = false;
   private cp: { p: V3; yaw: number }; private strikeOn = new Map<string, number>(); private gusting = false;
-  private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true; private scenedBy = '';
+  private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true; /** Speed of the deck last jumped from: steering in the air is against it, not the shore. */ private deck = v(); private scenedBy = '';
   private fallen = new Map<string, number>(); private solidIds = new Set<string>(); private siegeGroups: Set<string>; private bruised = 0; private burnBeat = 0; private shot = 0; private shots = 0;
 
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}) {
@@ -308,7 +308,7 @@ export class Sim {
     } else if (P.state === 'air') {
       if (!P.assisted) {
         const w = this.windAt(P.p), sp = inp.sprint ? T.sprint : T.walk;
-        if (dx || dz) { P.vel.x = approach(P.vel.x, dx * sp, T.airAccel * DT); P.vel.z = approach(P.vel.z, dz * sp, T.airAccel * DT); }
+        if (dx || dz) { P.vel.x = approach(P.vel.x, dx * sp + this.deck.x, T.airAccel * DT); P.vel.z = approach(P.vel.z, dz * sp + this.deck.z, T.airAccel * DT); }
         P.vel.x += w.x * DT; P.vel.z += w.z * DT; P.vel.y += w.y * DT;
       }
       if (this.coyote > 0 && this.take('jump')) this.jump(dx, dz, inp.sprint);
@@ -346,7 +346,7 @@ export class Sim {
     }
     P.p.y += P.vel.y * DT; const g = this.world.ground(P.p.x, P.p.z, prevY + 0.1);
     if (g && P.p.y <= g.y) {
-      const speed = -P.vel.y; P.p.y = g.y; P.vel.y = 0; P.assisted = false; P.on = g.s; this.set('ground'); this.emit({ t: 'land', p: { ...P.p }, speed });
+      const speed = -P.vel.y; P.p.y = g.y; P.vel.y = 0; P.assisted = false; P.on = g.s; this.deck = v(); const m = this.moverOf(g.s.id); if (m?.on) { P.vel.x -= m.vel.x; P.vel.z -= m.vel.z; } this.set('ground'); this.emit({ t: 'land', p: { ...P.p }, speed });
       if (speed > T.deathFall) this.kill('fall'); else if (speed > T.hurtFall) this.hurt(Math.round((speed - T.hurtFall) * 8), null, 'fall');
     }
   }
@@ -360,6 +360,7 @@ export class Sim {
     const m = P.on && P.state === 'ground' ? this.moverOf(P.on.id) : undefined;
     P.vel.y = T.jumpV; P.assisted = false; this.coyote = 0;
     if (dx || dz) { const s = (sprint ? T.sprint : T.walk) * (1 - P.cold * T.cold.slow); P.vel.x = dx * s; P.vel.z = dz * s; }
+    this.deck = m?.on ? v(m.vel.x, 0, m.vel.z) : v();
     if (m?.on) { P.vel.x += m.vel.x; P.vel.y += Math.max(0, m.vel.y); P.vel.z += m.vel.z; }
     this.set('air'); this.at('jump');
   }
@@ -725,7 +726,7 @@ export class Sim {
     this.fired = new Set(s.fired); this.seenScenes = new Set(s.seen); this.armed = new Map(s.armed); this.strikeOn = new Map(s.strikes); this.woken = new Set(s.woken); this.taken = new Set(s.taken); this.objective = s.objective;
     this.fallen.clear(); this.crumbling.clear(); this.off = new Set(s.off); for (const id of this.solidIds) this.present(id, this.isOn(id));
     this.movers.forEach((m, i) => { [m.clock, m.travel] = s.movers[i]; m.on = this.isOn(m.id); m.c = this.tracks.get(m.solid)!.track.at(m.clock); m.prev = { ...m.c }; m.vel = v(); this.world.place(m.solid, m.c); });
-    this.player = this.freshPlayer(); this.strikes = []; this.arrows = []; this.regrab = this.token = this.shot = this.bruised = this.phrase = this.mercy = this.stale = 0; for (const b of BTNS) this.buf[b] = 0;
+    this.player = this.freshPlayer(); this.deck = v(); this.strikes = []; this.arrows = []; this.regrab = this.token = this.shot = this.bruised = this.phrase = this.mercy = this.stale = 0; for (const b of BTNS) this.buf[b] = 0;
     // Groups already cleared stay cleared; everyone else resets.
     this.enemies = this.enemies.map(e => {
       if (this.groupCleared(e.spawn.group)) return e;

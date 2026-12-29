@@ -1,4 +1,9 @@
 import type { PropSet } from './types.ts';
-/** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
-const props: PropSet = {};
+import { giants } from './cocytus/giants.ts';
+import { cause, heaven } from './cocytus/cause.ts';
+import { famine } from './cocytus/famine.ts';
+import { souls } from './cocytus/souls.ts';
+import { terrain } from './cocytus/terrain.ts';
+/** Set dressing for Cocytus. Each prop stands at the world origin and places itself from `levels/cocytus/plan.ts`. */
+const props: PropSet = { 'cocytus:terrain': terrain, 'cocytus:giants': giants, 'cocytus:souls': souls, 'cocytus:famine': famine, 'cocytus:cause': cause, 'cocytus:heaven': heaven };
 export default props;
