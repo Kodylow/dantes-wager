@@ -21,6 +21,11 @@ describe('ground', () => {
     for (const s of [box('hang', 0, 6, 0, 3, 1, 3), box('step', 0, 0, 0, 3, 0.2, 3)]) expect(lay(level(floor, s), still, much).every(c => !c.bank.ix.length)).toBe(true);
     expect(lay(level(floor, box('door', 0, 2, 0, 3, 2, 0.5)), new Set(['door']), much).every(c => !c.bank.ix.length)).toBe(true);
   });
+  it('keeps off mire, off what burns whoever is in it, and off places named bare', () => {
+    const wall = box('wall', 0, 2, 0, 4, 2, 1), zone = { c: { x: 0, y: 0, z: 5 }, h: { x: 20, y: 1, z: 5 } }, dirty = (l: Level, clear = []) => lay(l, still, much, () => true, clear).some(c => c.stones.some(s => s.y < 1 && s.z > 1 && s.z < 9));
+    expect(dirty(level(floor, wall))).toBe(true); expect(dirty({ ...level(floor, wall), surfaces: [{ id: 'm', kind: 'mire', zone }] })).toBe(false);
+    expect(dirty({ ...level(floor, wall), hazards: [{ id: 'b', kind: 'sand', zone, ground: false, warn: 0, on: 1, rest: 0, phase: 0, dps: 9 }] })).toBe(false); expect(dirty(level(floor, wall), [[0, 5, 20, 5]] as never)).toBe(false);
+  });
   it('lies the same every time, and puts no stone inside a wall', () => {
     const l = level(floor, box('wall', 0, 2, 0, 4, 2, 2)), a = lay(l, still, much); expect(lay(l, still, much)).toEqual(a);
     for (const c of a) for (const s of c.stones) if (s.y < 1) expect(Math.abs(s.x) < 4 && Math.abs(s.z) < 2).toBe(false);
