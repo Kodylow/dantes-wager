@@ -1,3 +1,5 @@
+import { Pace } from './render/pace.ts';
+import { readQuality } from './render/post/quality.ts';
 import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type LOD, type Mesh, type Object3D } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
@@ -20,6 +22,10 @@ import { BY_FIRE } from './render/arena/place.ts';
 import { SUB } from './render/body/sub.ts';
 import { SHOW } from './render/fight/execution.ts';
 import { Legion } from './render/horde/legion.ts';
+import { RivalRigs } from './render/rivals/index.ts';
+import { recall as remembered, type Rival } from './sim/rivals/record.ts';
+import type { RivalPhase } from './sim/rivals/rivals.ts';
+import { NAMES } from './sim/rivals/words.ts';
 import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
@@ -30,6 +36,10 @@ import { Bot } from './bot/bot.ts';
 
 /** What the player has answered in earlier circles, by scene. */
 const recall = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem('inferno.choices') ?? '{}'); } catch { return {}; } };
+/** The men who remember him from other days. */
+const rivals = (): Rival[] => { try { return remembered(JSON.parse(localStorage.getItem('inferno.rivals') ?? '[]'), NAMES.length); } catch { return []; } };
+/** How time drops for each thing they do. */
+const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
 /** Slow motion, made only by feeding the sim less time than has passed. It waits out hitstop, which is counted in ticks and would otherwise last for ever. */
 class Slow {
   private t = 9; private hold = 0; private depth = 1; private out = 0.35;
@@ -44,10 +54,11 @@ const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { 
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
-  private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
+  private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
+  /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace();
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
-  resize() { this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
+  resize() { this.r.setPixelRatio(this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, this.post?.quality ?? readQuality())); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
   async load(id: string, seed = 1) {
@@ -83,15 +94,15 @@ export class Game {
     try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } for (const o of lods) o.autoUpdate = true; for (const q of endless) q.instanceCount = Infinity; }
   }
   private build(l: Level, seed: number) {
-    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall());
+    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
+    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals());
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r);
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
     this.audio.level(l.id);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
     this.legion = Legion.fits(this.sim) ? new Legion(this.stage.scene, this.sim) : null;
-    for (const e of this.sim.enemies) { const g = this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
+    this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     for (const g of [this.me, ...this.foes.values()]) g.root.traverse(o => o.layers.enable(BY_FIRE));
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
@@ -105,13 +116,19 @@ export class Game {
     const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow);
     if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
     else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
+    else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
+  }
+  /** One of the men who come back has done something. */
+  private man(what: RivalPhase, p: V3) {
+    const k = MEN[what]; if (k) this.slow.begin(k[0], k[1]); if (what === 'stand') { const e: SimEvent = { t: 'slam', p, target: '', on: 'floor', speed: 26 }; this.fx.event(e); this.audio.event(e); this.ctl.rumble(this.rail.feel(e, this.sim) * this.rail.opts.shake); } if (what === 'stand' || what === 'deny') this.audio.event({ t: 'surge', p, n: 9 });
+    if (what !== 'enter' && what !== 'stand' && what !== 'foresee') try { localStorage.setItem('inferno.rivals', JSON.stringify(this.sim.rivals.list)); } catch { /* private mode */ }
   }
   /** One display frame. */
   frame(dt: number) {
     if (this.opening || !this.sim) return;
-    dt = Math.min(dt, 0.1); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
+    dt = Math.min(dt, 0.067); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
     if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
@@ -132,7 +149,7 @@ export class Game {
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
       g.enemy?.(e, held || e.still > 0 ? 0 : run); }
-    this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); }
+    this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } if (this.legion && !this.paused) for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k);
     if (!s.cutscene) this.rail.follow(s, p, dt); this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen);
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p);

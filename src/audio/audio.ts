@@ -83,6 +83,9 @@ export class Audio {
   }
 
   /** Something that stood about a fight has burst. */
+  /** A dead weight meets stone. Only the hardest few in a moment are heard. */
+  thud(k: V3 & { speed: number }) { const q = this.k; if (!q || k.speed < 4 || q.ctx.currentTime - this.thudded < 0.07) return; this.thudded = q.ctx.currentTime; q.mix.play('knock', { p: { x: k.x, y: k.y, z: k.z }, ref: 5, rate: 0.55 + Math.random() * 0.15, db: Math.min(2, k.speed * 0.5 - 7), wet: 0.8 }); }
+  private thudded = 0;
   smash(b: V3 & { kind: string; speed: number }) { const m = this.k?.mix; if (!m) return; const stone = b.kind === 'slab' || b.kind === 'urn', big = b.kind === 'cart' || b.kind === 'rack' || b.kind === 'slab', p = { x: b.x, y: b.y, z: b.z }; m.play(stone ? 'crumble' : 'knock', { p, ref: 7, rate: (big ? 0.8 : 1.15) * (0.92 + Math.random() * 0.16), db: Math.min(3, b.speed * 0.3 - 2), wet: 1.2 }); m.play('collapse', { p, ref: 6, rate: big ? 1.5 : 2.1, db: big ? -5 : -10 }); if (b.kind === 'rack' || b.kind === 'cage') m.play('clang', { p, ref: 6, rate: 0.8 + Math.random() * 0.3, db: -4 }); }
 
   private answer(e: SimEvent, s: Sim, { mix, beds, music, fight }: Rack) {
@@ -112,6 +115,8 @@ export class Audio {
       case 'parry': { this.streak = s.time - this.lastParry < 7 ? Math.min(this.streak + 1, CLIMB.length - 1) : 0; this.lastParry = s.time; mix.play('parry', { bus: 'sfx', rate: CLIMB[this.streak] * this.key, wet: 1.6, db: -this.streak * 0.4 }); mix.stun(0.4); break; }
       case 'hurt': me('hurt', { bus: 'sfx' }); break;
       case 'wrath': me('wrath', { bus: 'sfx', rate: 1, wet: 1.5 }); mix.stun(0.5); break;
+      // "The clangour of a sound with terror fraught" (9.65), like a wind; then hardly anything, for he makes no noise.
+      case 'sent': { const far = (n: string, db: number, rate: number) => mix.play(n, { bus: 'sfx', db, rate, wet: 2 }); if (e.cue === 'clangour') { mix.stun(1.2); far('gust', 10, 0.45); far('thunder', 3, 0.7); far('horn', -2, 0.5); } if (e.cue === 'seen') far('verb_on', 0, 0.5); if (e.cue === 'rod') { far('checkpoint', 4, 0.5); far('gust', 2, 1.3); } if (e.cue === 'open') far('collapse', -4, 1.2); if (e.cue === 'gone') far('verb_off', -2, 0.5); break; }
       case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
       case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;
       case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;

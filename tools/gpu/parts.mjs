@@ -1,5 +1,5 @@
 /** node tools/gpu/parts.mjs <level> [--points 0,5,15] [--api webgpu] [--channel chrome] [--port 5520] [--out shots/gpu] [--software]
- *  What each part of the picture costs on a real graphics card: holds the game still at some points of the route, leaves one part out at a time, and times the frame without it.
+ *  What each part of the picture costs on a real graphics card: stops at some points of the route, leaves one part out at a time, and times the frame without it: first with the game held still, then with the bot playing on.
  *  Every part is timed beside the whole picture, turn about, so a card that warms up or a browser that wanders cannot be mistaken for a saving. Writes <out>/parts.json and <out>/parts.md. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import { createServer } from 'vite';
 import { LEVELS } from '../../src/levels/index.ts'; import { flag, has, levelsFrom, whole } from '../lab/args.ts'; import { playTo } from '../lab/page.mjs';
@@ -12,12 +12,12 @@ await page.addInitScript(() => localStorage.setItem('inferno.quality', 'high'));
 await page.waitForFunction(() => window.__g && !window.__g.stage.loading && !window.__g.opening);
 
 /** In the page. */
-const weigh = async brief => {
+const weigh = async ([brief, moving]) => {
   const g = window.__g, gpu = g.r.backend.device, gl = gpu ? null : document.getElementById('view').getContext('webgl2'), px = new Uint8Array(4), e = g.fx.elements, scene = g.stage.scene, { field } = await import('/src/render/elements/field.ts');
   const done = () => { if (gpu) return gpu.queue.onSubmittedWorkDone(); const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was); return Promise.resolve(); };
-  g.paused = true; const batch = async () => { const a = performance.now(), F = brief ? 1 : 6; let cpu = 0; for (let k = 0; k < F; k++) { g.r._nodes.nodeFrame.update(); const c = performance.now(); g.frame(1 / 60); cpu += performance.now() - c; } await done(); return [(performance.now() - a) / F, cpu / F]; };
+  g.paused = !moving; const batch = async () => { if (moving) { while (g.sim.cutscene) g.sim.endCutscene(); g.sim.player.hp = 100; } const a = performance.now(), F = brief ? 1 : 6; let cpu = 0; for (let k = 0; k < F; k++) { g.r._nodes.nodeFrame.update(); const c = performance.now(); g.frame(1 / 60); cpu += performance.now() - c; } await done(); return [(performance.now() - a) / F, cpu / F]; };
   /** Each part: how to leave it out, handing back how to put it in again. */
-  const parts = new Map(), swap = (o, k, v) => { const own = Object.hasOwn(o, k), was = o[k]; o[k] = v; return () => { if (own) o[k] = was; else delete o[k]; }; }, none = () => {};
+  const parts = new Map([['nothing (how far the timing wanders)', () => () => {}]]), swap = (o, k, v) => { const own = Object.hasOwn(o, k), was = o[k]; o[k] = v; return () => { if (own) o[k] = was; else delete o[k]; }; }, none = () => {};
   if (e) {
     if (!field.steps) throw Error('the ground field is not where this tool expects it');
     parts.set('work: ground field', () => { const back = field.steps.map(s => swap(s, 'into', none)); return () => back.forEach(f => f()); });
@@ -26,7 +26,8 @@ const weigh = async brief => {
   }
   parts.set('work: shadows', () => swap(g.stage.sun.shadow, 'autoUpdate', false));
   // Whatever is in the scene, by the name of its thing or its stuff. Hidden through its layers, for many parts set `visible` themselves each frame.
-  const groups = new Map(); scene.traverseVisible(o => { if (!o.isMesh && !o.isPoints && !o.isLine) return; const m = Array.isArray(o.material) ? o.material[0] : o.material, k = (o.name || m.name || o.parent?.name || o.type).replace(/[\d.]+$/, ''); (groups.get(k) ?? groups.set(k, []).get(k)).push(o); });
+  // In play, the clear and glowing things count even while they are off: a blow turns them on.
+  const groups = new Map(), seen = new Set(); scene.traverseVisible(o => seen.add(o)); scene.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!seen.has(o) && !(moving && m.transparent)) return; const k = (o.name || m.name || o.parent?.name)?.replace(/[\d.]+$/, '') || `${o.type}, drawn at ${o.renderOrder}`; (groups.get(k) ?? groups.set(k, []).get(k)).push(o); });
   for (const [k, l] of groups) parts.set(`draw: ${k}`, () => { const was = l.map(o => o.layers.mask); l.forEach(o => { o.layers.mask = 0; }); return () => l.forEach((o, i) => { o.layers.mask = was[i]; }); });
   const mid = l => [...l].sort((a, b) => a - b)[l.length >> 1], rounds = brief ? 1 : 5, rows = []; for (let k = 0; k < (brief ? 1 : 4); k++) await batch();
   const whole = []; for (const [name, leave] of parts) {
@@ -35,7 +36,7 @@ const weigh = async brief => {
   }
   return { frame: +mid(whole.map(x => x[0])).toFixed(2), cpu: +mid(whole.map(x => x[1])).toFixed(2), rows: rows.sort((a, b) => b.saves - a.saves) };
 };
-const said = []; for (const i of at) { if (!(await page.evaluate(playTo, [i, false])).ok) { errors.push(`the bot could not reach point ${i}`); break; } const r = await page.evaluate(weigh, software); said.push({ point: i, ...r }); console.log(`${id} ${i}: ${r.frame} ms a frame, ${r.cpu} of it CPU\n${r.rows.slice(0, 16).map(x => `  ${String(x.saves).padStart(6)}  ${String(x.cpu).padStart(6)}  ${x.name}`).join('\n')}`); }
+const said = []; for (const i of at) { if (!(await page.evaluate(playTo, [i, false])).ok) { errors.push(`the bot could not reach point ${i}`); break; } for (const moving of [false, true]) { const r = await page.evaluate(weigh, [software, moving]); said.push({ point: i, moving, ...r }); console.log(`${id} ${i}, ${moving ? 'in play' : 'held still'}: ${r.frame} ms a frame, ${r.cpu} of it CPU\n${r.rows.slice(0, 16).map(x => `  ${String(x.saves).padStart(6)}  ${String(x.cpu).padStart(6)}  ${x.name}`).join('\n')}`); } }
 mkdirSync(out, { recursive: true }); writeFileSync(`${out}/parts.json`, JSON.stringify({ level: id, api, points: said, errors }, null, 1));
-writeFileSync(`${out}/parts.md`, `# What each part costs: ${id}, ${api}\n${software ? 'Drawn in software: these numbers say nothing about the game.' : 'Milliseconds a frame saved by leaving the part out, on the card and on the processor.'}\n${said.map(p => `\n**Point ${p.point}: ${p.frame} ms a frame, ${p.cpu} ms CPU**\n\n| Part | Saves | CPU |\n| --- | --- | --- |\n${p.rows.slice(0, 20).map(x => `| ${x.name} | ${x.saves} | ${x.cpu} |`).join('\n')}\n`).join('')}`);
+writeFileSync(`${out}/parts.md`, `# What each part costs: ${id}, ${api}\n${software ? 'Drawn in software: these numbers say nothing about the game.' : 'Milliseconds a frame saved by leaving the part out, on the card and on the processor.'}\n${said.map(p => `\n**Point ${p.point}, ${p.moving ? 'in play' : 'held still'}: ${p.frame} ms a frame, ${p.cpu} ms CPU**\n\n| Part | Saves | CPU |\n| --- | --- | --- |\n${p.rows.filter((x, i) => i < 20 || x.name.startsWith('nothing')).map(x => `| ${x.name} | ${x.saves} | ${x.cpu} |`).join('\n')}\n`).join('')}`);
 for (const e of errors) console.log(`  ! ${e}`); if (errors.length) process.exitCode = 1; await browser.close(); await srv.close();

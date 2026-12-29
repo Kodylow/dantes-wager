@@ -33,7 +33,9 @@ def thin(o, tris, weigh=None):
         m.vertex_group = 'w'; m.vertex_group_factor = 3; m.invert_vertex_group = os.environ.get('INV', '1') == '1'
     settle(o); o.vertex_groups.clear(); [setattr(p, 'use_smooth', True) for p in o.data.polygons]; return o
 def join(obs, name):
-    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); obs[0].name = name; return obs[0]
+    # one at a time: Blender joins a whole selection in the order the things were made, not the order given
+    for o in obs[1:]: bpy.ops.object.select_all(action='DESELECT'); obs[0].select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join()
+    obs[0].name = name; return obs[0]
 def split(o, mask):
     """Two objects out of one, face by face."""
     c = copy(o); 

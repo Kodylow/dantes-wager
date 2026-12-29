@@ -9,8 +9,8 @@ import { crystal, type CastArt, type Hands } from './casts.ts';
 import { clock } from './ground.ts';
 import { chance, ramp } from './gpu.ts';
 import type { Shimmer } from './haze.ts';
-import { sceneDistance } from './screen.ts';
-const { attribute, cameraPosition, cameraViewMatrix, dot, float, Fn, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, uv, varying, vec2, vec3, vec4, viewportSharedTexture } = tsl;
+import { sceneAt, sceneDistance } from './screen.ts';
+const { attribute, cameraPosition, cameraViewMatrix, dot, float, Fn, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, uv, varying, vec2, vec3, vec4 } = tsl;
 
 const DROPS = 260, PUFFS = 72, FLOES = 14, gold = 2.39996, UP = new Vector3(0, 1, 0);
 
@@ -29,7 +29,7 @@ export class Water {
     const nrm = varying(Fn(() => { const t = normalize(dir.cross(vec3(0.31, 0.9, 0.2))), b = dir.cross(t), e = 0.09, o = place(dir), x = place(normalize(dir.add(t.mul(e)))), y = place(normalize(dir.add(b.mul(e)))); return normalize(x.sub(o).cross(y.sub(o))); })()), milk = varying(B.w), size = varying(A.w);
     m.colorNode = Fn(() => {
       const eye = normalize(cameraPosition.sub(positionWorld)), n0 = normalize(nrm), n = n0.mul(dot(n0, eye).sign()).toVar(), v = cameraViewMatrix.mul(vec4(n, 0)).xyz, c = dot(n, eye).max(0), f = c.oneMinus().pow(3.6).mul(0.62).add(0.025), /* How far the picture shifts depends on how big the lump stands on the screen, or a small one mirrors half the room. */ wide = size.div(positionWorld.distance(cameraPosition).max(0.3)).mul(1.5).clamp(0, 0.2), thick = ramp(0, 0.35, size.mul(c));
-      const behind = viewportSharedTexture(screenUV.sub(v.xy.mul(vec2(1, -1)).mul(wide).mul(c.oneMinus().mul(1.1).add(0.25)))).rgb, r = n.mul(dot(n, eye).mul(2)).sub(eye), sky = mix(vec3(0.02, 0.03, 0.05), vec3(0.2, 0.28, 0.4), ramp(-0.2, 0.9, r.y)), hot = dot(r, normalize(vec3(-0.45, 0.7, -0.4))).max(0).pow(60).mul(5), foam = milk.mul(texture(noiseTexture(), positionWorld.xz.add(positionWorld.y).mul(1.7)).r.mul(0.7).add(0.2));
+      const behind = sceneAt(screenUV.sub(v.xy.mul(vec2(1, -1)).mul(wide).mul(c.oneMinus().mul(1.1).add(0.25)))), r = n.mul(dot(n, eye).mul(2)).sub(eye), sky = mix(vec3(0.02, 0.03, 0.05), vec3(0.2, 0.28, 0.4), ramp(-0.2, 0.9, r.y)), hot = dot(r, normalize(vec3(-0.45, 0.7, -0.4))).max(0).pow(60).mul(5), foam = milk.mul(texture(noiseTexture(), positionWorld.xz.add(positionWorld.y).mul(1.7)).r.mul(0.7).add(0.2));
       return vec4(mix(behind.mul(mix(vec3(0.94, 0.98, 0.99), vec3(0.62, 0.88, 0.92), thick)).add(vec3(0.004, 0.016, 0.02).mul(thick)), sky, f).add(hot.mul(0.7)).add(vec3(0.55, 0.65, 0.72).mul(foam).mul(0.6)), 1);
     })(); m.transparent = true; m.depthWrite = true; this.mesh = new Mesh(this.g, m); this.mesh.name = m.name; this.mesh.frustumCulled = false; this.mesh.renderOrder = 17; this.mesh.visible = false;
   }
