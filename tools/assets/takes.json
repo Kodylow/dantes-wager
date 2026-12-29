@@ -70,5 +70,7 @@
 "finish/scissors/hero": 7,
 "finish/scissors/foe": 7,
 "finish/furnace/hero": 7,
-"finish/furnace/foe": 7
+"finish/furnace/foe": 7,
+"finish/colossus/hero": 7,
+"finish/colossus/foe": 7
 }
