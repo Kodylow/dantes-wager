@@ -53,7 +53,7 @@ export class Hound {
   }
   private seen = true; private body: SkinnedMesh;
   enemy(e: Enemy, dt: number) {
-    const far = away(this.root.position); this.inner.visible = this.seen = this.root.visible && near(far, this.seen); if (!this.seen) { this.fresh = true; return; } this.body.castShadow = far < FAR.shadow;
+    const far = away(this.root.position); this.inner.visible = this.seen = this.root.visible && near(far, this.seen); if (!this.seen) { this.fresh = true; return; } (this.pelt ? this.body.children.find(o => o.name === 'stand-in') ?? this.body : this.body).castShadow = far < FAR.shadow;
     if (e.state !== 'idle' && e.state !== 'dead' && far < HERO.next.d) { HERO.next.x = e.p.x; HERO.next.z = e.p.z; HERO.next.d = far; }
     this.clock += dt; const st = e.state, hung = st === 'held' && DUEL.bout?.foe !== e.id, mercy = e.mercy ?? 0, { leap, peer } = scale(e); if (st === 'kneel' && mercy > this.named) DUEL.plea = { x: e.p.x, z: e.p.z, k: mercy, news: 6 }; this.named = mercy; const up = st === 'launch' || st === 'fall' || st === 'dead' && e.hurled === 2; this.motion(e.still > 0 ? 0 : dt); const cue = this.cue.read(e, dt, DUEL.bout), w = new Float32Array(NC), S = e.pain?.side === 'left' ? 1 : e.pain?.side === 'right' ? -1 : this.cue.flip ? 1 : -1; let glow = 0xff7a1e, pow = 1, edge = 0, rate = 14; w[CH.tail] = 0.1;
     const t = cue ? cue.t : 0, hit = this.cue.hit && !this.fresh; this.shiver = !!cue?.struck || e.still > 0 && this.cue.since < 0.03; if (hit) { this.kick += S * 9; this.dip += 1.6; }

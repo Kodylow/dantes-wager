@@ -12,6 +12,7 @@ import { breeze, clock, tread } from './ground.ts';
 import { offscreen } from './gpu.ts';
 import { Haze, type Shimmer } from './haze.ts';
 import { Hearths } from './hearth.ts';
+import { SHOW } from '../fight/execution.ts';
 import { MatterArt } from './matter.ts';
 import { Embers, Spindrift } from './motes.ts';
 export { grass, icesheet, pool, scorch, snowfield, type Rect } from './ground.ts';
@@ -72,10 +73,10 @@ export class Elements {
   shatter(p: V3, h = 1.8) { this.art.shatter(p, h, this.hands.floor(p.x, p.z, p.y)); }
   /** Before the picture is drawn. */
   update(sim: Sim, dt: number) {
-    const P = sim.player, p = P.p; this.time += dt; clock.value = this.time % 1000; const w = sim.windAt(p); this.wind.lerp(new Vector3(w.x + 1.1, 0, w.z + 0.35), 1 - Math.exp(-dt * 2.5)); breeze.value.set(this.wind.x, this.wind.z); tread.value.set(p.x, p.y, p.z);
+    this.art.rocks.veto = this.art.ice.veto = this.hearths.veto = SHOW.glass(sim); const P = sim.player, p = P.p; this.time += dt; clock.value = this.time % 1000; const w = sim.windAt(p); this.wind.lerp(new Vector3(w.x + 1.1, 0, w.z + 0.35), 1 - Math.exp(-dt * 2.5)); breeze.value.set(this.wind.x, this.wind.z); tread.value.set(p.x, p.y, p.z);
     if (sim.cutscene === null && dt > 0) this.wade(sim, dt); if (dt > 0) for (const r of this.rapids) r.update(dt, p);
     for (const o of this.turf) { const t = o.userData.thin as { n: number; x: number; z: number; r: number }, far = Math.max(0, Math.hypot(p.x - t.x, p.z - t.z) - t.r); (o.geometry as InstancedBufferGeometry).instanceCount = Math.ceil(t.n * Math.min(1, Math.max(0.3, 1.25 - far / 40))); }
-    this.fires.length = 0; this.hearths.begin(); for (const m of this.marks) if (m.f.spring) { const w = sim.matter.wells.find(q => q.s.id === m.f.spring); if (w) { m.f.power = w.lit ? Math.min(1, 0.45 + 0.55 * w.m / (w.s.full ?? 3)) : 0; this.loose.shown.add(w.s.id); } } const near = this.marks.map(m => ({ m, d: m.at.distanceToSquared(tread.value) })).filter(x => x.d < 75 * 75 && x.m.f.power > 0).sort((a, b) => a.d - b.d);
+    this.fires.length = 0; this.hearths.begin(); for (const m of this.marks) if (m.f.spring) { const w = sim.matter.wells.find(q => q.s.id === m.f.spring); if (w) { m.f.power = w.lit ? Math.min(1, 0.45 + 0.55 * w.m / (w.s.full ?? 3)) * /* a bowl that holds little burns low */ Math.min(1, (w.s.full ?? 5) / 5) : 0; this.loose.shown.add(w.s.id); } } const near = this.marks.map(m => ({ m, d: m.at.distanceToSquared(tread.value) })).filter(x => x.d < 75 * 75 && x.m.f.power > 0).sort((a, b) => a.d - b.d);
     const star = this.blaze ? near.find(x => x.m.f.great && x.d < 32 * 32)?.m ?? null : null; if (this.blaze) this.kindle(star, sim, dt);
     for (const { m } of near) { if (m !== star) for (let i = 0, n = m.f.great ? 4 : 1, z = n > 1 ? 0.24 * m.f.size : 0; i < n; i++) this.hearths.put({ x: m.at.x + Math.cos(i * 2.1 + m.seed) * z * (i ? 1 : 0), y: m.at.y, z: m.at.z + Math.sin(i * 2.1 + m.seed) * z * (i ? 1 : 0), size: m.f.size * (1 - i * 0.13), power: m.f.power, seed: m.seed + i * 0.31 }); this.fires.push({ own: m.f.unlit, p: m.at.clone().add(new Vector3(0, m.f.size * 0.9, 0)), colour: HOT, power: m.f.power * m.f.size ** 1.5 * 34, radius: 14 + m.f.size * 8, flicker: m.seed }); }
     const live = this.show ?? (sim as { casts?: Shown[] }).casts ?? (sim as { arsenal?: { live: readonly Shown[] } }).arsenal?.live ?? this.none, ids = new Set<number>(); view.from(this.eye); this.art.begin(); for (const o of live) { ids.add(o.id); this.art.cast(o, this.hands, dt); }
