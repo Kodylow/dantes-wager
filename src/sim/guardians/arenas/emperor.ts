@@ -2,8 +2,8 @@ import { ASHEN, at, Kit, level, zone } from '../../../levels/kit.ts';
 /** Proving ground for Lucifer at full size, on the measures of the Dis level. He brings the lake himself: floes, court, arm and brow. */
 const k = new Kit();
 k.slab(0, 0, 333, 84, 30, 20, { skin: 'ice' }); // the shore Dante comes in by
-for (const s of [-1, 1]) k.slab(s * 46, 14, 222, 8, 252, 40, { skin: 'ice' });
-k.slab(0, 14, 352, 100, 8, 40, { skin: 'ice' }); k.slab(0, 14, 95, 100, 10, 40, { skin: 'ice' });
+for (const s of [-1, 1]) k.slab(s * 46, 14, 222, 8, 252, 40, { skin: 'ice', hidden: true });
+k.slab(0, 14, 352, 100, 8, 40, { skin: 'ice', hidden: true }); k.slab(0, 14, 95, 100, 10, 40, { skin: 'ice', hidden: true });
 k.go('run', 0, 0, 340); k.go('run', 0, 0, 322); k.go('run', 0, 0, 324, 3);
 export default level(k, {
   id: 'arena-emperor', title: 'Lucifer', canto: 'Canto XXXIV', mood: { ...ASHEN, key: 0xb8d4ff, ambient: 0x2a3444, accent: 0x223344 }, spawn: at(0, 0, 342), yaw: 0, killY: -160,

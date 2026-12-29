@@ -1,5 +1,45 @@
-import { Group } from 'three/webgpu';
+/** The body of Lucifer (34.28-57), joined from its parts. Each part is a mesh and its pivot behind one small class, so that a better carving can take its place: heads (body-head), free arm and hand (body-hand), the arm that is laid and rises (body-laid), wings (body-wings), flank and legs (body-flank). */
+import { Group, Quaternion, Vector3, type FogExp2, type Mesh, type Object3D, type Scene } from 'three/webgpu';
 import type { Emperor } from '../../../sim/guardians/emperor.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { EmperorPart } from '../emperor.ts';
-export function emperorBody(_g: Emperor, _sim: Sim): EmperorPart { return { root: new Group(), update() {} }; }
+import { Flank } from './body-flank.ts';
+import { Arm, Hand } from './body-hand.ts';
+import { Heads } from './body-head.ts';
+import { cl, hide, mesh, mixn, near, part, piece, sm, told, UP, V } from './body-kit.ts';
+import { Laid } from './body-laid.ts';
+import { Wings } from './body-wings.ts';
+
+export class Body implements EmperorPart {
+  readonly root = new Group(); /** The carvings have come. */ readonly ready: Promise<unknown>; private g: Emperor; private heads = new Heads(); private wings = new Wings(); private arm = new Arm(); private hand = new Hand(true, 'hand'); private laid = new Laid(); private flank = new Flank(); private trunk: Mesh | null = null; private lift = 0; private turn = new Quaternion(); private at = V(64, -12, 84); private curl = 0.6; private heal = 0; private thick = 0.0046;
+  constructor(g: Emperor) {
+    this.g = g; this.root.name = 'emperor-body'; this.root.add(this.heads.root, this.heads.shelf, this.wings.mesh, this.arm.mesh, this.hand.root, this.laid.root, this.flank.root); const stone = hide({ baked: true });
+    this.ready = Promise.all([this.heads.ready, piece('him').then(([him]) => { const p = part(him, q => q.x > 47 && (q.z > 14 || q.x > 52) ? 'free' : q.z > 150 && q.x < 0 ? 'hand' : q.x < -42 && q.z > 8 || q.z > 30 && q.x < -30 ? 'arm' : 'trunk'); this.trunk = mesh(p.trunk, stone, 'trunk'); this.root.add(this.trunk); this.laid.give(p.arm, p.hand); })]);
+  }
+  update(sim: Sim, dt: number) {
+    const g = this.g, R = g.ride, p = g.phase; told.time.value += dt; this.breathe(g, dt);
+    // The rules put the shoulder of the raised arm at 46 and the faces at 84, whatever he has heaved; the picture keeps to that.
+    const jaws = R?.id === 'jaws', want = p === 'beast' || R?.id === 'lift' ? (jaws ? 0 : 5.95) : g.heave; this.lift = p === 'wound' ? want : this.lift + (want - this.lift) * (dt > 0 ? near(dt, 2.2) : 1); const lift = this.lift, low = p === 'descent', won = p === 'won';
+    this.heads.root.visible = this.wings.mesh.visible = !won && !(low && g.pt > 1.2); if (this.trunk) { this.trunk.visible = !won && !low; this.trunk.position.y = lift; } this.laid.root.visible = this.arm.mesh.visible = this.hand.root.visible = !won && !low; if (low || won) this.heads.shelf.visible = false; this.flank.update(g, dt, lift); if (won) return;
+    if (this.heads.root.visible) { this.heads.update(g, sim, dt, jaws || p === 'wound' ? (p === 'wound' ? g.heave : 0) : lift); this.wings.update(g, sim, dt, lift); } if (low) { this.heads.shelf.visible = false; return; } this.laid.update(g, dt, lift); this.reach(g, dt, lift);
+  }
+  /** First a shape in the fog, then with every gale more of a body, and once he looks at Dante there is nothing between them. */
+  private breathe(g: Emperor, dt: number) {
+    let o: Object3D = this.root; while (o.parent) o = o.parent; const f = (o as Scene).fog as FogExp2 | null; if (f) told.air.value.copy(f.color); const want = g.phase === 'sleep' || g.phase === 'mill' ? 0.0046 : g.phase === 'gales' ? mixn(0.0046, 0.0037, cl(g.pt / 40)) : g.phase === 'won' ? 0.004 : 0.0029; this.thick += (want - this.thick) * (dt > 0 ? near(dt, 0.7) : 1); told.thick.value = this.thick;
+  }
+  /** The free hand where the rules have it. The point they give is the middle of the palm; he strikes with it flat, and holds it up to look at. */
+  private reach(g: Emperor, dt: number, lift: number) {
+    const H = g.hand, a = g.act, R = g.ride, bone = R?.id === 'bone', seen = g.phase !== 'mill' && g.phase !== 'gales' && g.phase !== 'sleep'; this.arm.mesh.visible = this.hand.root.visible = seen; if (!seen) return;
+    const at = this.at.set(H.p.x, H.p.y, H.p.z), low = sm((11 - H.p.y) / 9) * (g.phase === 'eyes' ? 1 : 0), up = V(0, 1, 0), fore = V(Math.sin(H.yaw), 0, Math.cos(H.yaw));
+    // Raised, the fingers hang from it; about to fall, it leans back. On his other arm and on the brow it comes down like a bird's foot.
+    let tilt = (1 - low) * 0.35; if (a?.kind === 'sweep') tilt = -0.05; if (bone && R!.step >= 4 && R!.step < 7) tilt = -0.12; else if (bone) tilt = 0; if (g.phase === 'beast' || g.phase === 'wound') { fore.set(-0.75, 0, g.phase === 'wound' ? -0.25 : 0.35).normalize(); tilt = a ? 0.25 : 0.5; } const side = V().crossVectors(up, fore).normalize(); this.turn.setFromAxisAngle(side, tilt); fore.applyQuaternion(this.turn); up.applyQuaternion(this.turn);
+    if (a?.kind === 'sweep') { const k = Math.sign(a.n % 2 ? 1 : -1) * 0.95; up.applyAxisAngle(fore, k * 0.75 * (a.t > 0.6 ? 1 : a.t / 0.6)); }
+    const X = V().crossVectors(up, fore).normalize(), q = new Quaternion(); q.setFromUnitVectors(V(0, 0, 1), fore); const y0 = V(0, 1, 0).applyQuaternion(q), s = Math.atan2(V().crossVectors(y0, up).dot(fore), y0.dot(up)); void X; q.premultiply(new Quaternion().setFromAxisAngle(fore, s)); this.turn.copy(q);
+    if (g.phase === 'beast' || g.phase === 'wound') at.addScaledVector(fore, -8).y += 3; const agony = bone && !g.carry?.waits ? Math.sin(told.time.value * 21) * 0.04 : 0; this.curl += (cl(H.curl) - this.curl) * near(dt, 14);
+    const heal = bone && R!.step === 6 ? sm(R!.t / 1.7) : bone && R!.step === 7 ? 1 - sm(R!.t / 1) * 0.0 : 0; this.heal += (heal - this.heal) * near(dt, heal ? 14 : 0.35); if (R?.id === 'lift' || g.phase !== 'eyes') this.heal = 0; this.hand.heal.value = this.heal < 0.01 ? 0 : this.heal; this.hand.bare.value = bone && R!.step === 6 ? 1 - sm((R!.t - 0.6) / 1.4) : H.bare; this.hand.pose(at, this.turn, this.curl + agony, dt, a?.kind === 'sweep' || bone ? 0.9 : 0.4); void UP;
+    this.arm.update(V(50, 33 + lift, 3), this.hand.wrist, dt, g.phase === 'eyes');
+  }
+  dispose() { this.root.traverse(o => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose()); } }); }
+}
+export function emperorBody(g: Emperor, _sim: Sim): Body { return new Body(g); }
+void Vector3;
