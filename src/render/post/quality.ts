@@ -9,11 +9,13 @@ export interface PostSettings {
   /** Lit edge along the near side of silhouettes, so ledges part from the dark behind them. */
   contour: boolean;
   bloomScale: number;
+  /** Steps through the air for shafts of light, per quarter-resolution pixel. 0 turns them off. */
+  shafts: number;
 }
 export const SETTINGS: Record<Quality, PostSettings> = {
-  low: { scale: 0.8, ao: 0, cross: false, contour: true, bloomScale: 0.25 },
-  medium: { scale: 1, ao: 8, cross: true, contour: true, bloomScale: 0.4 },
-  high: { scale: 1, ao: 16, cross: true, contour: true, bloomScale: 0.5 },
+  low: { scale: 0.8, ao: 0, cross: false, contour: true, bloomScale: 0.25, shafts: 0 },
+  medium: { scale: 1, ao: 8, cross: true, contour: true, bloomScale: 0.4, shafts: 12 },
+  high: { scale: 1, ao: 16, cross: true, contour: true, bloomScale: 0.5, shafts: 20 },
 };
 const KEY = 'inferno.quality', known = (q: string | null): q is Quality => q === 'low' || q === 'medium' || q === 'high';
 /** `?quality=` wins, then the saved choice, then medium. Safe without a DOM. */

@@ -122,3 +122,10 @@ tick(object, (time, dt) => void)   sphere(x, y, z, r)
 Materials, all shared: `mat(name)`, `tinted(name, colour)` (0x808080 is neutral), `cloth(colour)` (two-sided, windy), `lit(colour, power = 2)` (self-lit).
 Names: `rock masonry ice iron earth marble bark flesh sand` (the level skins), `statuary` (marble without cracks across the drapery), `wood pale-wood bone rope snow frosted gilt void silhouette flame ember window`. `sway` moves cloth, rope, wood, pale-wood and iron only.
 Moving parts: give the node `userData.tick`, or `userData.live = true` if you drive it yourself, and `bake` leaves it alone.
+
+## Light, ink and sky: what your level gets for free
+- **The picture is metered.** Every frame is brought part of the way towards one printing depth (`METER` in `post.ts`), so a very dark or very bright mood comes back towards the middle. Do not raise `mood.sun` to rescue a dark level; look at it first. `?post=off` shows the raw render.
+- **Ink follows local tone.** One set of lines carries every shade, and a second crosses it only where the shade is deep compared with what is around it. Flat, evenly lit surfaces therefore look empty: give the eye a shadow, a crack or a broken edge.
+- **The key light comes through broken smoke** (`stage/gobo.ts`), in pools about 20 m across, and stands in the air as shafts where solids cut it. Anything with `castShadow` near the player shapes the shafts: arches, trunks and gratings are worth placing between `keyDir` and the route. Shafts reach 58 m, and are thicker with more `fogDensity`.
+- **The pit wall is everywhere** except the Dark Wood, which has hills and a dawn. Files of tiny souls walk its terraces, except in Cocytus and Dis. If you build your own cliffs, leave a gap so it shows: it gives the level its size.
+- **Scenes** may set `post.figures` (feet and radius, six at most) to keep world-fixed ink off bodies, and `post.focus = { dist, amount }` for depth of field. Set both back to null afterwards.
