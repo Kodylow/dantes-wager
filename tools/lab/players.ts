@@ -69,7 +69,8 @@ class Wanderer implements Player {
   think(): Input {
     const s = this.sim, P = s.player; this.t += DT;
     if (this.bot.i > this.far) { this.far = this.bot.i; this.retries = 0; }
-    if (s.inCombat || P.state === 'dead') { if (this.mode !== 'route') this.back(); return this.bot.think(); }
+    const wp = s.level.route[this.bot.i], aboard = wp?.mode === 'ride' && P.on?.id === wp.on; // nobody wanders off a boat under way
+    if (s.inCombat || aboard || P.state === 'dead') { if (this.mode !== 'route') this.back(); return this.bot.think(); }
     if (this.mode === 'route') {
       if (this.bot.stuck > 5 && P.state === 'ground' && this.retries < 6) { this.retries++; this.back(this.retries); }
       if (this.t > this.until && P.state === 'ground' && this.retries < 6) {
