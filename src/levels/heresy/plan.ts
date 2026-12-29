@@ -117,10 +117,10 @@ breath(-101, 12, -254, 13, 14, 1, 0, 4.8, 2, 0, 12); k.go('gust', -92, 3, -255);
 k.go('run', -74, 3, -276); k.go('run', -79, 3, -285);
 const raise = (id: string, x: number, top: number, z: number, w: number, d: number) => ride(x, -14, z, w, d, at(0, top + 14, 0), { id, mode: 'once', speed: 8, off: true }, 17);
 k.ride(raise('lid-frederick', -88, 3.8, -287, 6, 5), 1);
-k.ride(raise('lid-nameless', -98.5, 4.6, -283, 5, 5), 1);
+k.ride(raise('lid-nameless', -97.5, 4.6, -283, 7, 5), 1);
 put('stack', -109, 14, -283, 6, 8, 28, { climb: true }); k.go('climb', -109, 14, -283);
 // "With more than a thousand here I lie" (10.118): up the tower of the sects, across on the last kind breath, and down.
-k.ride(raise('lid-cardinal', -111, 13.2, -295.5, 7, 6), 1);
+k.ride(raise('lid-cardinal', -111, 13.2, -293.5, 7, 8), 1);
 put('stack', -111, 26, -305.5, 6, 5, 40, { climb: true }); k.go('climb', -111, 26, -305.5);
 put('lid', -119.5, 25.4, -306, 7, 2.4, 1.4); k.go('run', -121, 25.4, -306);
 lid(-138.5, 24.6, -306, 13, 13); breath(-127, 29, -306, 13, 12, -1, 0, 4.6, 2); k.go('gust', -134.5, 24.6, -306); k.go('fight', -138.5, 24.6, -306);
