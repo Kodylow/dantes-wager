@@ -144,6 +144,7 @@ export interface View { id: string; zone: Zone; at: V3; after?: string }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
   spawn: V3; yaw: number; killY: number; ire: boolean;
+  /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Only where nothing breaks if he gets 5 m up. */ soar?: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
@@ -179,7 +180,7 @@ export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last';
+export type SimpleEvent = 'step' | 'jump' | 'soar' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent

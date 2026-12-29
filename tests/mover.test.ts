@@ -6,7 +6,7 @@ import { T } from '../src/sim/tuning.ts';
 
 let s: Search;
 beforeAll(() => { const b = readFileSync('public/assets/anim/move.bin'); s = new Search(open(JSON.parse(readFileSync('public/assets/anim/move.json', 'utf8')), b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, 0.948)); });
-const trip = (): Trip => ({ st: 'ground', t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, kit: 'u', held: false, u: 0, kind: '', fell: 0, dash: false, edge: null });
+const trip = (): Trip => ({ st: 'ground', t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, kit: 'u', held: false, u: 0, kind: '', fell: 0, dash: false, soar: '', side: 0, edge: null });
 /** The ground as the sim has it: up to speed at once, and turning as fast as it lets him. */
 function go(m: Mover, t: Trip, sec: number, vx: number, vz: number, see: () => void = () => {}) {
   const a = T.accel / 60, step = (v: number, to: number) => v + Math.max(-a, Math.min(a, to - v)); for (let i = 0; i < sec * 60; i++) { t.vx = step(t.vx, vx); t.vz = step(t.vz, vz); t.x += t.vx / 60; t.z += t.vz / 60; if (vx || vz) { const w = Math.atan2(-vx, -vz) - t.yaw, d = Math.atan2(Math.sin(w), Math.cos(w)); t.yaw += Math.max(-T.turn / 60, Math.min(T.turn / 60, d)); } t.t += 1 / 60; m.step(t, 1 / 60); see(); }
@@ -23,8 +23,8 @@ describe('getting about', () => {
   test('he does not flit from take to take', () => { const m = new Mover(s), t = trip(); let n = 0; go(m, t, 1, 0, -T.sprint); go(m, t, 3, 0, -T.sprint, () => { if (m.span) n++; }); expect(n).toBeLessThan(12); });
   // At the end of his tether, half a metre from the sim, he has to be pulled in; there the foot lock in skin.ts takes a step for him.
   test('a foot that bears weight when he goes over to another take stays where it is', () => {
-    const m = new Mover(s), t = trip(), toe = (f: number, h: number) => { const o = f * 6 + h * 3, S = Math.sin(m.yaw), C = Math.cos(m.yaw), q = s.book.toes; return [m.x + q[o] * C + q[o + 2] * S, m.z - q[o] * S + q[o + 2] * C]; }; let was = [toe(m.f, 0), toe(m.f, 1)], on = 0, seen = 0;
-    const see = () => { const now = [toe(m.f, 0), toe(m.f, 1)], to = s.book.feet[m.f]; if (m.span) { const both = on & to; if (both && Math.hypot(m.x - t.x, m.z - t.z) < 0.499) { const h = both & 1 ? 0 : 1; expect(Math.hypot(now[h][0] - was[h][0], now[h][1] - was[h][1])).toBeLessThan(0.03); seen++; } } was = now; on = to; }; go(m, t, 1.5, 0, -T.walk, see); go(m, t, 1, T.walk, 0, see); go(m, t, 1, 0, 0, see); expect(seen).toBeGreaterThan(0);
+    const m = new Mover(s), t = trip(); let was = [m.toe(0), m.toe(1)], on = 0, seen = 0;
+    const see = () => { const now = [m.toe(0), m.toe(1)], to = s.book.feet[m.f]; if (m.span) { const both = on & to; if (both && Math.hypot(m.x - t.x, m.z - t.z) < 0.499) { const h = both & 1 ? 0 : 1; expect(Math.hypot(now[h][0] - was[h][0], now[h][1] - was[h][1])).toBeLessThan(0.03); seen++; } } was = now; on = to; }; go(m, t, 1.5, 0, -T.walk, see); go(m, t, 1, T.walk, 0, see); go(m, t, 1, 0, 0, see); expect(seen).toBeGreaterThan(0);
   });
   test('a dodge goes the way it is asked, and a vault is laid from end to end', () => {
     for (const [x, z, k] of [[1, 0, 'dodge-right'], [-1, 0, 'dodge-left'], [0, 1, 'dodge-back'], [0, -1, 'dodge-ahead']] as const) { const m = new Mover(s), t = trip(); t.kit = 'g'; t.held = true; go(m, t, 0.3, 0, 0); t.st = 'dodge'; t.t = 0; t.vx = x * 10; t.vz = z * 10; m.step(t, 1 / 60); expect(m.take.kind).toBe(k); }

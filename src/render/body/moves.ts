@@ -2,7 +2,7 @@
  *  Made by tools/assets/moveset.py. No three.js here, so that a test can read it. */
 export type Kit = 'u' | 'a' | 'g';
 /** One take. `set`: empty hands, a sword in the right hand, or on guard. `free`: the seconds in which the search may come into it. The other marks belong to moves with a beginning and an end: `from` and `to` is the part the sim's own move is laid along. */
-export interface Take { id: string; kind: string; set: Kit; at: number; n: number; free?: [number, number]; from?: number; to?: number; way?: number; /** When a dodge has him back on his feet. */ out?: number; /** From when to when, of the move, his left, right or both hands are on what he goes over. */ grip?: [number, number, 'l' | 'r' | 'b'] }
+export interface Take { id: string; kind: string; set: Kit; at: number; n: number; free?: [number, number]; from?: number; to?: number; way?: number; /** Whole strides at one pace, joined end to start: the pictures in one round. */ loop?: number; /** When a dodge has him back on his feet. */ out?: number; /** From when to when, of the move, his left, right or both hands are on what he goes over. */ grip?: [number, number, 'l' | 'r' | 'b'] }
 export interface Book { joints: string[]; frames: number; clips: Take[]; /** Six to a picture: the drawn path's x, z and heading, then the hips off it in its own frame. */ path: Float32Array; toes: Float32Array; turn: Int16Array; /** What bears weight: 1 and 2 the feet, and on a wall 4 and 8 the hands. */ feet: Uint8Array }
 /** How many numbers a moment is compared by: each toe and how fast it goes, how fast the hips go, and where the path is and which way he faces a third of a second on, two thirds, and one. */
 export const WIDTH = 27;

@@ -4,9 +4,10 @@
 import { ask, wrap, type Kit, type Search, type Take } from './moves.ts';
 
 export interface Trip {
-  st: 'ground' | 'dodge' | 'air' | 'move' | 'climb'; /** Seconds in this state. */ t: number;
+  st: 'ground' | 'dodge' | 'air' | 'move' | 'climb' | 'wall'; /** Seconds in this state. */ t: number;
   /** Where the sim has him, and which way he faces. */ x: number; y: number; z: number; yaw: number; vx: number; vy: number; vz: number;
   kit: Kit; /** He faces a foe and does not turn with his steps. */ held: boolean; /** 0 to 1 through a move with an end, and what it is. */ u: number; kind: string; /** How fast he came down. */ fell: number; /** The air is dashed through. */ dash: boolean;
+  /** What threw him up when it wasn't the ground, and, on a wall, which side of him it is: 1 right, -1 left, 0 ahead. */ soar: '' | 'leap' | 'kick'; side: number;
   /** The lip he goes over, or where the wall he is on lies and how high it goes: a point on it and the way into it. */ edge: { x: number; y: number; z: number; fx: number; fz: number } | null;
 }
 /** Off the ground he is drawn in to where the sim has him by the time he lands. */
@@ -14,18 +15,20 @@ const FAR = 0.5, NEAR = 0.24, DODGE = 0.42;
 export class Mover {
   readonly s: Search; /** The take on show and how far into it, in pictures. */ take: Take; at = 0; /** Where the drawn path is in the world, and its heading. */ x = 0; z = 0; yaw = 0;
   /** Set for one frame when another moment was gone over to: seconds to pass over in, 0 for none. */ span = 0; /** What was on show. */ was: { take: Take; at: number } | null = null;
-  /** Pictures a second. */ rate = 1; live = false; private since = 0; private hold = 0; private st = ''; private kind = ''; private vx = 0; private vz = 0; private spin = 0; private face = 0; private want = new Float32Array(12); private a: [number, number, number] = [0, 0, 0]; private b: [number, number, number] = [0, 0, 0]; private used = new Map<string, number>(); private n = 0; private vy0 = 7.6; private px = 0; private py = 0; private pz = 0; private low = 0; private still = 0;
+  /** Pictures a second. */ rate = 1; live = false; private since = 0; private hold = 0; private st = ''; private kind = ''; private vx = 0; private vz = 0; private spin = 0; private face = 0; private want = new Float32Array(12); private a: [number, number, number] = [0, 0, 0]; private b: [number, number, number] = [0, 0, 0]; private used = new Map<string, number>(); private n = 0; private vy0 = 7.6; private px = 0; private py = 0; private pz = 0; private low = 0; private was0 = 0; private dashed = false; private still = 0;
   constructor(s: Search) { this.s = s; this.take = s.book.clips.find(c => c.kind === 'idle') ?? s.book.clips[0]; }
   /** The picture on show. */
   get f() { return this.take.at + Math.min(this.take.n - 1, Math.max(0, Math.round(this.at))); }
   /** After a teleport, or when something else had his body. `facing` and place are the sim's. */
   begin(t: Trip) { this.live = false; this.x = t.x; this.z = t.z; this.yaw = t.yaw; this.st = ''; }
   private toes(f: number, x: number, z: number, yaw: number, foot: number): [number, number] { const T = this.s.book.toes, o = f * 6 + foot * 3, s = Math.sin(yaw), c = Math.cos(yaw); return [x + T[o] * c + T[o + 2] * s, z - T[o] * s + T[o + 2] * c]; }
+  /** Where a foot's toes are in the world now, between two pictures as he is: at a sprint half a picture is ten centimetres of ground. */
+  toe(foot: number): [number, number] { const T = this.s.book.toes, i = Math.max(0, Math.min(this.take.n - 1, this.at)), a = Math.floor(i), b = Math.min(this.take.n - 1, a + 1), u = i - a, o = (this.take.at + a) * 6 + foot * 3, q = (this.take.at + b) * 6 + foot * 3, lx = T[o] + (T[q] - T[o]) * u, lz = T[o + 2] + (T[q + 2] - T[o + 2]) * u, s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [this.x + lx * c + lz * s, this.z - lx * s + lz * c]; }
   private hipsAt(f: number, x: number, z: number, yaw: number): [number, number] { const P = this.s.book.path, o = f * 6, s = Math.sin(yaw), c = Math.cos(yaw); return [x + P[o + 3] * c + P[o + 5] * s, z - P[o + 3] * s + P[o + 5] * c]; }
   /** Goes over to another moment. What bears weight stays where it is in the world; with both feet in the air, the hips do. */
   private go(f: number, span: number, near = true) {
-    const had = this.f, live = this.live; this.was = { take: this.take, at: this.at }; this.take = this.s.book.clips[this.s.of[f]]; this.at = f - this.take.at; this.span = span; this.since = 0; if (!near || !live) return;
-    const on = this.s.book.feet[f], old = this.s.book.feet[had] & on, foot = old & 1 ? 0 : old & 2 ? 1 : on & 1 ? 0 : on & 2 ? 1 : -1, was = foot < 0 ? this.hipsAt(had, this.x, this.z, this.yaw) : this.toes(had, this.x, this.z, this.yaw, foot), now = foot < 0 ? this.hipsAt(f, this.x, this.z, this.yaw) : this.toes(f, this.x, this.z, this.yaw, foot); this.x += was[0] - now[0]; this.z += was[1] - now[1];
+    const had = this.f, live = this.live, stood = [this.toe(0), this.toe(1)]; this.was = { take: this.take, at: this.at }; this.take = this.s.book.clips[this.s.of[f]]; this.at = f - this.take.at; this.span = span; this.since = 0; if (!near || !live) return;
+    const on = this.s.book.feet[f], old = this.s.book.feet[had] & on, foot = old & 1 ? 0 : old & 2 ? 1 : on & 1 ? 0 : on & 2 ? 1 : -1, was = foot < 0 ? this.hipsAt(had, this.x, this.z, this.yaw) : stood[foot], now = foot < 0 ? this.hipsAt(f, this.x, this.z, this.yaw) : this.toes(f, this.x, this.z, this.yaw, foot); this.x += was[0] - now[0]; this.z += was[1] - now[1];
   }
   /** The takes of these kinds whose first moment is most like him now, one after another in turn. */
   private choose(kinds: readonly string[], kit: Kit | null, from: (c: Take) => number): number {
@@ -34,7 +37,7 @@ export class Mover {
   }
   /** Runs the take on, and the path under him with it. */
   private run(dt: number, rate: number) {
-    const i = this.at, j = i + dt * 30 * rate, s = this.s; s.way(this.take, 0, this.a); this.path(i, this.a); this.path(j, this.b); const dx = this.b[0] - this.a[0], dz = this.b[1] - this.a[1], d = this.yaw - this.a[2], c = Math.cos(d), q = Math.sin(d); this.x += dx * c + dz * q; this.z += -dx * q + dz * c; this.yaw = wrap(this.yaw + this.b[2] - this.a[2]); this.at = Math.min(j, this.take.n - 1);
+    const i = this.at, j = i + dt * 30 * rate, s = this.s; s.way(this.take, 0, this.a); this.path(i, this.a); this.path(j, this.b); const dx = this.b[0] - this.a[0], dz = this.b[1] - this.a[1], d = this.yaw - this.a[2], c = Math.cos(d), q = Math.sin(d); this.x += dx * c + dz * q; this.z += -dx * q + dz * c; this.yaw = wrap(this.yaw + this.b[2] - this.a[2]); this.at = Math.min(j, this.take.n - 1); const o = this.take.loop; if (o && this.at > this.take.n - 12) this.at -= o * Math.floor((this.at - 6) / o);
   }
   private path(i: number, o: [number, number, number]) { const k = Math.floor(i), u = i - k; this.s.way(this.take, k, o); if (u > 0) { const x = o[0], z = o[1], y = o[2]; this.s.way(this.take, k + 1, o); o[0] = x + (o[0] - x) * u; o[1] = z + (o[1] - z) * u; o[2] = y + (o[2] - y) * u; } return o; }
   /** Draws him in to where the sim has him: `k` of the way a second, and never further off than `max`. */
@@ -43,14 +46,15 @@ export class Mover {
     if (t.st === 'ground') { const on = this.s.book.feet[this.f]; k *= on ? 0.4 : 2; turn *= on ? 0.6 : 1.5; } let dx = t.x - this.x, dz = t.z - this.z; const e = 1 - Math.exp(-dt * k); this.x += dx * e; this.z += dz * e; dx = this.x - t.x; dz = this.z - t.z; const l = Math.hypot(dx, dz); if (l > max) { this.x = t.x + dx * max / l; this.z = t.z + dz * max / l; } this.yaw = wrap(this.yaw + wrap(t.yaw - this.yaw) * (1 - Math.exp(-dt * turn))); const o = wrap(this.yaw - t.yaw), most = t.held ? 0.35 : 1.1; if (Math.abs(o) > most) this.yaw = wrap(t.yaw + Math.sign(o) * most);
   }
   step(t: Trip, dt: number) {
-    this.span = 0; this.was = null; if (!this.live) { this.x = t.x; this.z = t.z; this.yaw = t.yaw; } const enters = t.st !== this.st || t.st === 'move' && t.kind !== this.kind || t.t < 1e-3 + dt && t.st === 'dodge' && this.hold <= 0, from = this.st, turned = dt > 0 ? wrap(t.yaw - this.face) / dt : 0; this.st = t.st; this.kind = t.kind; this.face = t.yaw; if (dt > 0) this.spin += (Math.max(-6, Math.min(6, turned)) - this.spin) * Math.min(1, dt * 12); this.since += dt; this.hold -= dt; let sudden = false;
+    this.span = 0; this.was = null; if (!this.live) { this.x = t.x; this.z = t.z; this.yaw = t.yaw; } const enters = t.st !== this.st || t.st === 'move' && t.kind !== this.kind || t.t < 1e-3 + dt && t.st === 'dodge' && this.hold <= 0 || t.st === 'air' && !!t.soar && t.t < this.was0 - 0.02 /* thrown up again */, from = this.st, turned = dt > 0 ? wrap(t.yaw - this.face) / dt : 0; this.st = t.st; this.kind = t.kind; this.face = t.yaw; if (dt > 0) this.spin += (Math.max(-6, Math.min(6, turned)) - this.spin) * Math.min(1, dt * 12); this.since += dt; this.hold -= dt; this.was0 = t.t; let sudden = false;
     { const d = Math.hypot(t.vx - this.vx, t.vz - this.vz); if (d > 1.1) sudden = true; }
     switch (t.st) {
       case 'move': {
         const kinds = t.kind === 'mantle' || t.kind === 'wallrun' ? ['mantle'] : t.kind === 'hop' ? ['step-up'] : ['vault']; if (enters || !this.live) { const f = this.choose(kinds, null, c => c.from!); if (f >= 0) this.go(f, 0.12, false); }
-        const c = this.take; if (c.to !== undefined && kinds.includes(c.kind)) this.at = (c.from! + (c.to - c.from!) * t.u) * 30; this.draw(t, dt, 14, 16, FAR); this.hold = 0.12; break;
+        const c = this.take; if (c.to !== undefined && kinds.includes(c.kind)) this.at = (c.from! + (c.to - c.from!) * t.u) * 30; this.draw(t, dt, 14, 16, FAR); this.hold = c.kind === 'mantle' ? 0.26 : 0.12; if (c.kind === 'mantle') this.rate = 1.3; break;
       }
       case 'climb': this.climb(t, dt, enters); break;
+      case 'wall': if (t.side) this.ground(t, dt, enters ? 'wall' : '', false); else this.climb(t, dt, enters, 'wall-up'); break;
       case 'air': this.air(t, dt, enters, from); break;
       case 'dodge': if (enters || !this.live) this.dodge(t); this.run(dt, this.rate); this.draw(t, dt, 9, 14, FAR); break;
       case 'ground': this.ground(t, dt, enters ? from : '', sudden); break;
@@ -63,15 +67,15 @@ export class Mover {
   }
   private air(t: Trip, dt: number, enters: boolean, from: string) {
     const sp = Math.hypot(t.vx, t.vz); this.draw(t, dt, 12, 14, FAR);
-    if (enters || !this.live) { this.vy0 = Math.max(4, t.vy); this.low = 0; const f = this.choose(sp > 2.6 ? sp > 6 ? ['leap', 'leap-far'] : ['leap'] : ['jump'], null, c => t.vy > 2 ? c.from! : (c.from! + c.to!) / 2); if (f >= 0) this.go(f, from === 'climb' || from === 'move' ? 0.2 : 0.12, false); }
-    const c = this.take; if (c.to === undefined) return; let u = Math.max(0, Math.min(1, (this.vy0 - t.vy) / (2 * this.vy0))); if (t.dash) u = Math.min(u, 0.5);
+    const dash = t.dash && !this.dashed; this.dashed = t.dash; if (enters || dash || !this.live) { this.vy0 = Math.max(4, t.vy); this.low = 0; const f = dash ? this.choose(['air-dash'], null, c => c.from!) : t.soar && enters ? this.choose(t.soar === 'kick' ? ['wall-kick', 'flip'] : ['flip'], null, c => c.from!) : this.choose(sp > 2.6 ? sp > 6 ? ['leap', 'leap-far'] : ['leap'] : ['jump'], null, c => t.vy > 2 ? c.from! : (c.from! + c.to!) / 2); if (f >= 0) this.go(f, from === 'climb' || from === 'move' ? 0.2 : t.soar ? 0.09 : 0.12, false); }
+    const c = this.take; if (c.to === undefined) return; let u = Math.max(0, Math.min(1, (this.vy0 - t.vy) / (2 * this.vy0))); if (t.dash) u = Math.min(u, 0.5); const over = /flip|kick/.test(c.kind), end = over ? 0.95 : 0.86; /* Head over heels, he is the right way up again well before he meets anything. */ if (over) { if (u > 0.68) { const f = this.choose(sp > 6 ? ['leap', 'leap-far'] : ['jump'], null, c => c.from! + (c.to! - c.from!) * u); if (f >= 0) { this.go(f, 0.2, false); return; } } u = Math.min(1, u / 0.72); }
     // Going down further than he came up: he hangs just short of landing, and treads the air.
-    if (u > 0.86) { this.low += dt; u = 0.86 + 0.05 * Math.sin(Math.min(1.2, this.low) * 2.2); } const aim = (c.from! + (c.to - c.from!) * u) * 30; this.at += Math.max(-1.2, Math.min(2.4, aim - this.at)); this.hold = 0;
+    if (u > end) { this.low += dt; u = end + (1 - end) * 0.36 * Math.sin(Math.min(1.2, this.low) * 2.2); } const aim = (c.from! + (c.to - c.from!) * u) * 30; this.at += Math.max(-0.8, Math.min(1.1, (aim - this.at) * 0.45)); this.hold = 0;
   }
-  private climb(t: Trip, dt: number, enters: boolean) {
-    const s = Math.sin(t.yaw), c = Math.cos(t.yaw), dx = t.x - this.px, dz = t.z - this.pz, side = enters ? 0 : dx * c - dz * s, up = enters ? 0 : t.y - this.py, want = Math.abs(side) > Math.abs(up) * 1.2 && Math.abs(side) > 1e-4 ? side > 0 ? 'climb-right' : 'climb-left' : 'climb-up';
-    const move = Math.abs(side) + Math.abs(up) > 1e-4; if (enters || !this.live || move && want !== this.take.kind && this.since > 0.15) { const f = this.choose([want], null, c => c.from!); if (f >= 0) this.go(f, 0.18, false); }
-    this.draw(t, dt, 16, 16, FAR); const k = this.take, way = k.way ?? 1; if (!move || dt <= 0) return; let d = (k.kind === 'climb-up' ? up : Math.abs(side)) / way * 30; /* No man's arms go that fast: past twice the pace he throws himself further with each reach (Skin.clutch). */ if (Math.abs(d) > 1.1) d = Math.sign(d) * 1.1; const a = k.from! * 30, b = k.to! * 30; let i = this.at + d;
+  private climb(t: Trip, dt: number, enters: boolean, only = '') {
+    const s = Math.sin(t.yaw), c = Math.cos(t.yaw), dx = t.x - this.px, dz = t.z - this.pz, side = enters ? 0 : dx * c - dz * s, up = enters ? 0 : t.y - this.py, want = Math.abs(side) > Math.abs(up) * 1.2 && Math.abs(side) > 1e-4 ? side > 0 ? 'climb-right' : 'climb-left' : 'climb-up', kind = only || want;
+    const move = Math.abs(side) + Math.abs(up) > 1e-4; if (enters || !this.live || move && kind !== this.take.kind && this.since > 0.15) { const f = this.choose([kind], null, c => c.from!); if (f >= 0) this.go(f, 0.18, false); }
+    this.draw(t, dt, 16, 16, FAR); const k = this.take, way = k.way ?? 1; if (!move || dt <= 0) return; let d = (k.kind === 'climb-up' || only ? up : Math.abs(side)) / way * 30; /* No man's arms go that fast: past twice the pace he throws himself further with each reach (Skin.clutch). */ if (Math.abs(d) > 1.1) d = Math.sign(d) * (only ? 1.5 : 1.1); const a = k.from! * 30, b = k.to! * 30; let i = this.at + d;
     // Round the loop: the cut hides in the blend.
     if (i > b) { const q = i - b; this.go(this.take.at + Math.round(a), 0.14, false); i = a + q; } else if (i < a) { const q = a - i; this.go(this.take.at + Math.round(b), 0.14, false); i = b - q; } this.at = i;
   }
@@ -80,7 +84,7 @@ export class Mover {
     if (!this.live) { const g = this.seek(t, true); this.go(g.f, 0.2, false); }
     else if (from === 'air') {
       // Down: into a run where he has the speed for one, or on to bent knees.
-      const f = sp > 2.6 ? (T.kind === 'leap' || T.kind === 'leap-far') && t.fell < 10 ? T.at + Math.round(T.to! * 30) : this.choose(['leap', 'leap-far'], null, c => c.to!) : t.fell > 5.5 ? this.choose(['land'], null, c => c.to!) : T.kind === 'jump' ? T.at + Math.round(T.to! * 30) : this.choose(['jump'], null, c => c.to!);
+      const f = sp > 2.6 ? /leap|flip|kick|dash/.test(T.kind) && t.fell < 10 ? T.at + Math.round(T.to! * 30) : this.choose(['leap', 'leap-far'], null, c => c.to!) : t.fell > 5.5 ? this.choose(['land'], null, c => c.to!) : /jump|flip|kick/.test(T.kind) ? T.at + Math.round(T.to! * 30) : this.choose(['jump'], null, c => c.to!);
       if (f >= 0) this.go(f, 0.07); this.hold = sp > 2.6 ? 0.1 : 0.22; this.rate = sp > 2.6 ? 1.15 : 1.25;
     }
     const c = this.take, done = this.at >= c.n - 8;
@@ -92,7 +96,7 @@ export class Mover {
   private tick = 0; private beat(dt: number) { this.tick += dt; if (this.tick < 0.1) return false; this.tick = 0; return true; }
   private seek(t: Trip, must: boolean) {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), sp = Math.hypot(t.vx, t.vz), k = sp > 6.3 ? 6.3 / sp : 1, vx = t.vx * k, vz = t.vz * k, ex = (t.x - this.x) * 0.6, ez = (t.z - this.z) * 0.6, w = sp > 0.5 && !t.held ? this.spin * 0.8 : 0;
-    ask(ex * c - ez * s, ex * s + ez * c, vx * c - vz * s, vx * s + vz * c, wrap(t.yaw - this.yaw), w, this.want); const idle = sp < 0.1, clips = this.s.book.clips, of = this.s.of;
-    return this.s.best(t.kit, this.f, this.want, must ? -1e6 : idle ? 3 : 2.5, f => { const q = clips[of[f]].kind; return idle ? q === 'idle' || q === 'guard-idle' ? -2 : q.startsWith('stop') ? -4 : 3 : 0; });
+    ask(ex * c - ez * s, ex * s + ez * c, vx * c - vz * s, vx * s + vz * c, wrap(t.yaw - this.yaw), w, this.want); const idle = sp < 0.1, even = sp > 1 && Math.abs(this.spin) < 0.4 && Math.abs(wrap(t.yaw - this.yaw)) < 0.12 && Math.hypot(ex, ez) < 0.25 /* straight on at one pace: the takes that go round and round are for that */, clips = this.s.book.clips, of = this.s.of;
+    return this.s.best(t.kit, this.f, this.want, must ? -1e6 : idle ? 3 : even && this.take.loop ? 9.5 : 2.5, f => { if (this.take.loop && clips[of[f]] === this.take) return 50; const q = clips[of[f]].kind; return idle ? q === 'idle' || q === 'guard-idle' ? -2 : q.startsWith('stop') ? -4 : 3 : even && clips[of[f]].loop ? -7 : 0; });
   }
 }

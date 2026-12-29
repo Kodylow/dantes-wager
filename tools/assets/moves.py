@@ -51,6 +51,21 @@ X = {
  'slide': act(['A person sprinting slides along the ground on one leg and gets up running.'], way=[(2.1, 5.6, 0)], start=5.6, rise=[(.8, .6), (.95, .42), (1.25, .4), (1.4, .55)]),
  'guard-idle': act(['A swordsman stands in a fighting stance with a sword held in both hands, breathing and shifting weight.', 'A knight stands ready with a longsword in guard, weight on the balls of the feet.'], way=[(6, 0, 0)], face=0, seeds=4), 'idle': act(['A person stands relaxed and looks around, shifting weight.', 'A confident warrior stands still with the shoulders back.'], way=[(6, 0, 0)], face=0, seeds=4),
 }
+X.update({
+ # Up: the second leap, walls run along and up, and what he throws himself into.
+ 'flip': act(['A person jumps and does a tucked front flip in the air and lands on both feet.', 'A person running does a high front somersault and lands running.', 'A person jumps with a twisting spin in the air, arms pulled in, and lands on both feet.', 'A martial artist does an aerial cartwheel without hands and lands in a fighting stance.', 'A person jumps up and pushes off the air again, knees drawn up high, then reaches forward.'], way=[(2.4, 2.4, 0)], start=2.4, loose=True, seeds=24),
+ 'wall-run': act(['A person does a parkour wall run, running along a wall on the {s} side with several steps, one hand on the wall, then jumps off.', 'A person runs sideways along a vertical wall on the {s} and leaps off it.'], way=[(2.4, 4.4, 0)], start=4.4, loose=True, sides=True, seeds=24),
+ 'wall-up': act(['A person runs straight up a wall with three quick steps and grabs the top edge with both hands.', 'A person runs at a high wall, kicks up it with one foot and reaches for the top.'], way=[(2.2, 1.6, 0)], start=1.6, loose=True, seeds=24),
+ 'wall-kick': act(['A person kicks off a wall with one foot, turns around in the air and leaps away.', 'A person hanging on a wall pushes off with both legs and jumps backward, turning in the air.'], way=[(2.2, 1.6, 0)], start=1.6, loose=True, seeds=24),
+ 'climb-leap': act(['A climber hanging on a rock wall swings and leaps straight up to grab a higher hold with both hands.', 'A person hanging from a ledge pulls hard and jumps up to catch the next ledge above.'], way=[(2.4, 0, 0)], face=0, loose=True, seeds=16),
+ 'air-dash': act(['A person dives forward through the air, body stretched out flat, and lands in a roll.', 'A person launches forward in the air with one leg ahead, like a flying kick, and lands running.'], way=[(2.2, 4.4, 0)], start=4.4, loose=True, seeds=20),
+ 'fall': act(['A person falls through the air for a long time with arms and legs moving for balance.', 'A person drops from a great height, arms spread, looking down.'], way=[(3, 0, 0)], face=0, loose=True, seeds=10),
+ 'pursue': act(['A warrior leaps high and far through the air and comes down stabbing a spear into the ground with both hands.', 'A warrior dives forward through the air at great speed, lands on one knee and drives a weapon into the ground.', 'A person flies forward with one arm reaching out ahead, lands in a crouch and grabs a spear from the ground.'], way=[(2.6, 3.6, 0)], start=3.6, loose=True, seeds=24),
+ 'hurl': act(['A warrior throws a spear overhand with great force, stepping forward.', 'A javelin thrower throws a spear with the right hand from a standing start.'], way=[(2.4, .3, 0)], face=0, loose=True, seeds=20),
+ 'recall': act(['A warrior holds out an open right hand and catches a spear flying to it, the arm pulled back by its weight.'], way=[(2, 0, 0)], face=0, loose=True, seeds=16),
+ 'hook': act(['A warrior casts a heavy chain forward with the right hand and then hauls it back hard with both hands, leaning back.'], way=[(3, 0, 0)], face=0, loose=True, seeds=20),
+ 'chain': act(['A warrior swings a long heavy chain in a wide circle around the body, turning with it.', 'A warrior whirls a chain overhead and lashes it down to the ground in front.', 'A warrior sweeps a long chain low across the ground from right to left, spinning around.', 'A warrior spins a chain in fast figure eights on both sides of the body.'], way=[(3, 0, 0)], face=0, loose=True, seeds=16),
+})
 smooth = lambda u: u * u * (3 - 2 * u)
 def path(m, sign=1):
     """Where he is, 30 times a second, and which way he faces: x to the left and z ahead, as Kimodo has it; angles turn to the left."""

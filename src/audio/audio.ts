@@ -104,6 +104,7 @@ export class Audio {
     switch (e.t) {
       case 'step': { const run = Math.min(1, Math.max(0, (sp - 2) / 5.6)); me('step_' + this.under(s), { db: -7 + run * 8, rate: r * (1.04 - run * 0.06), pan: (this.clothAt++ % 2 ? 1 : -1) * 0.07 }); if (run > 0.6) me('cloth', { db: run * 3 }); break; }
       case 'jump': me('jump'); break;
+      case 'soar': me('leap', { db: 1, rate: 1.12 }); break;
       case 'leap': me('leap'); break;
       case 'dive': me('leap', { db: 4, rate: 0.8 }); mix.stun(0.5); break;
       case 'vault': me('vault'); break;
