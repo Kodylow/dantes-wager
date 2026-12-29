@@ -17,6 +17,10 @@ interface Open { mesh: SkinnedMesh; part: number; t: number; next: number; last:
 interface Corpse { e: Enemy; w: Worn; t: number; done: boolean; x: number; z: number; /** How long the body has not stirred, and where its head was. */ calm: number; head: V3; /** Seconds it has been going into the ground, or -1. */ sink: number }
 /** Bones that show whether a body still moves. */
 const QUIET = 0.22, SINK = 2.2;
+/** The drawn body that stands at `p` and looks along `yaw`, if there is one that nobody wears yet. Men who are to come later wait on the very spot where Dante begins, so where it stands alone does not say whose it is. */
+export function bodyAt(all: readonly Object3D[], p: V3, yaw: number, taken: (o: Object3D) => boolean): Object3D | null {
+  let best: Object3D | null = null, d = 0.05; for (const o of all) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02 || taken(o)) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } } return best;
+}
 /** Everything red. Reads the sim, moves nothing in it. */
 export class Carnage {
   blood: Blood; severed: Severed; quake: Quake; private sim: Sim; private scene: Scene; private worn = new Map<string, Worn | null>(); private me: Worn | null = null; private edge: Gore | null = null; private opened: Open[] = []; private corpses: Corpse[] = []; private due: { e: Enemy; lost: Lost[]; push: V3 }[] = [];
@@ -33,8 +37,7 @@ export class Carnage {
   // --- who is who ---------------------------------------------------------------
   /** As the level opens everyone stands exactly where the sim has them, which is how the drawn bodies are told apart. */
   private meet(id: string, p: V3, yaw: number): Worn | null {
-    let best: Object3D | null = null, d = 0.05; for (const o of this.scene.children) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } }
-    return best && this.wear(id, best);
+    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && (o === this.me?.root || [...this.worn.values()].some(w => w?.root === o))); return best && this.wear(id, best);
   }
   private lent = new Set<string>();
   private wear(id: string, best: Object3D): Worn | null {
