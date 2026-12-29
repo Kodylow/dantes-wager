@@ -298,12 +298,12 @@ def shade(src, out, tris=9000):
     finish(b, J, out.replace('.glb', '-far.glb'), 'shade', 'skin')
 def weave(src, rgb, seed, k=4):
     im = lambda n: np.tile(np.asarray(Image.open(f'{src}/linen_{n}.jpg').convert('RGB').resize((TILE // k,) * 2, Image.LANCZOS), np.float32) / 255, (k, k, 1)); f = TILE / 1024; n = cloud(seed, (50 * f, 1), (14 * f, .6)); col = tint(np.concatenate([im('diff'), np.ones((TILE, TILE, 1), np.float32)], -1), rgb, .05); col[..., :3] *= 1 + n[..., None] * .05; return np.clip(col, 0, 1), np.full((TILE, TILE), .88, np.float32), np.zeros((TILE, TILE), np.float32), im('nor_gl')
-def drop(ob, hull, pin, frames=45, shrink=-.05, bend=.3, keep=.006):
+def drop(ob, hull, pin, frames=45, shrink=-.05, bend=.3, keep=.006, itself=True):
     """Lets cloth fall on a body and keeps where it lay."""
     sc = bpy.context.scene; g = ob.vertex_groups.new(name='pin')
     for i, w in enumerate(pin): g.add([i], float(w), 'REPLACE')
     if not any(m.type == 'COLLISION' for m in hull.modifiers): hull.modifiers.new('c', 'COLLISION'); hull.collision.thickness_outer = keep
-    c = ob.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 6; s.mass = .3; s.tension_stiffness = 20; s.compression_stiffness = 20; s.shear_stiffness = 6; s.bending_stiffness = bend; s.vertex_group_mass = 'pin'; s.shrink_min = shrink; q = c.collision_settings; q.collision_quality = 3; q.distance_min = keep; q.use_self_collision = True; q.self_distance_min = .004; c.point_cache.frame_end = frames + 5
+    c = ob.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 6; s.mass = .3; s.tension_stiffness = 20; s.compression_stiffness = 20; s.shear_stiffness = 6; s.bending_stiffness = bend; s.vertex_group_mass = 'pin'; s.shrink_min = shrink; q = c.collision_settings; q.collision_quality = 3; q.distance_min = keep; q.use_self_collision = itself; q.self_distance_min = .004; c.point_cache.frame_end = frames + 5
     for f in range(1, frames): sc.frame_set(f)
     dg = bpy.context.evaluated_depsgraph_get(); d = bpy.data.objects.new(ob.name + '-lies', bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)); sc.collection.objects.link(d); bpy.data.objects.remove(ob); [setattr(p, 'use_smooth', True) for p in d.data.polygons]; sc.frame_set(1); return d
 def cut(ob, gone):

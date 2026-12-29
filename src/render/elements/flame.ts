@@ -17,10 +17,12 @@ export const march = (f: Fluid, steps: number, tint: N = vec3(1), air: N = vec3(
     const n = texture(noiseTexture(), vec2(w.x.add(w.z.mul(0.73)).mul(0.33), w.y.mul(0.17).sub(clock.mul(0.42)))).toVar(), m = texture(noiseTexture(), vec2(w.z.sub(w.x.mul(0.61)).mul(0.71), w.y.mul(0.31).sub(clock.mul(0.71)))).toVar();
     const p = f.box(w).toVar(), rag = vec3(n.r.sub(0.5), m.g.sub(0.5).mul(0.6), n.g.sub(0.5)).mul(ramp(0, 0.25, p.y).mul(0.1).add(0.02)), s = f.gasAt(p.add(rag)).toVar();
     const h = s.x.sub(m.r.sub(0.3).max(0).mul(0.5).mul(ramp(1.25, 0.3, s.x))).max(0).toVar(), soot = s.y.mul(n.g.mul(1.1).add(0.35)).toVar();
-    // Flame is thin: it glows and hides little. Soot hides, and is lit from the fire under it.
-    const under = f.gasAt(p.sub(vec3(0, 0.12, 0))).x, near = f.gasAt(p.sub(vec3(0, 0.3, 0))).x, dens = h.mul(1.5).add(soot.mul(2.6)).toVar(), a = exp(dens.mul(len).negate()).oneMinus().toVar();
-    const lit = glow(h).mul(ramp(0.03, 0.2, h)).mul(h.mul(1.5)).add(soot.mul(2.6).mul(air.add(vec3(0.9, 0.24, 0.05).mul(under.mul(0.55).add(near.mul(0.35))))));
-    light.addAssign(lit.div(max(dens, 0.001)).mul(a).mul(clear)); clear.mulAssign(a.oneMinus());
+    // Flame is thin: it glows and hides little. Soot hides, and is lit from the fire under it. Clear air is passed over, and clean flame does not look for that light.
+    const dens = h.mul(1.5).add(soot.mul(2.6)).toVar();
+    If(dens.greaterThan(0.004), () => {
+    const a = exp(dens.mul(len).negate()).oneMinus().toVar(), below = float(0).toVar(); If(soot.greaterThan(0.004), () => { below.assign(f.gasAt(p.sub(vec3(0, 0.12, 0))).x.mul(0.55).add(f.gasAt(p.sub(vec3(0, 0.3, 0))).x.mul(0.35))); });
+    const lit = glow(h).mul(ramp(0.03, 0.2, h)).mul(h.mul(1.5)).add(soot.mul(2.6).mul(air.add(vec3(0.9, 0.24, 0.05).mul(below))));
+    light.addAssign(lit.div(max(dens, 0.001)).mul(a).mul(clear)); clear.mulAssign(a.oneMinus()); });
   });
   return vec4(light.mul(tint), clear.oneMinus());
 });

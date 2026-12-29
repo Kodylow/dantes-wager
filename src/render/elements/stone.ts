@@ -7,9 +7,9 @@ import { ramp } from './gpu.ts';
 const { abs, cross, dot, float, max, mix, normalGeometry, normalView, normalWorld, positionGeometry, positionView, texture, vec3 } = tsl;
 
 export const STONES = 4;
-/** A stone as it breaks: many flat faces, each split off along a plane, their edges worn a little, some long and some squat. One metre high, standing on its foot. */
-export function broken(seed: number): BufferGeometry {
-  const r = rng(900 + seed * 37), ball = new IcosahedronGeometry(1, 5), p = ball.getAttribute('position'), out = new Float32Array(p.count * 3), nor = new Float32Array(p.count * 3), planes: number[][] = [];
+/** A stone as it breaks: many flat faces, each split off along a plane, their edges worn a little, some long and some squat. One metre high, standing on its foot. `detail` is how finely it is cut: 5 takes 720 triangles, 2 takes 180, 1 takes 80. */
+export function broken(seed: number, detail = 5): BufferGeometry {
+  const r = rng(900 + seed * 37), ball = new IcosahedronGeometry(1, detail), p = ball.getAttribute('position'), out = new Float32Array(p.count * 3), nor = new Float32Array(p.count * 3), planes: number[][] = [];
   const long = [1, 1.35, 0.85, 1.15][seed % 4], cuts = 13 + seed * 2;
   // Spread evenly and then jostled, so that no side is left round.
   for (let i = 0; i < cuts; i++) { const y = 1 - 2 * (i + 0.5) / cuts, a = i * 2.39996 + r() * 1.1, h = Math.sqrt(1 - y * y), v = [Math.cos(a) * h + (r() - 0.5) * 0.5, y + (r() - 0.5) * 0.5, Math.sin(a) * h + (r() - 0.5) * 0.5], l = Math.hypot(...v); planes.push([v[0] / l, v[1] / l, v[2] / l, 0.36 + r() * 0.2]); }

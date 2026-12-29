@@ -12,7 +12,10 @@ import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake,
 import { answered, beset, doom, meet, shatter, touch } from './sfx/hand.ts';
 import { ASTERION, asterion } from './sfx/asterion.ts';
 import { NIMROD, nimrod } from './sfx/nimrod.ts';
-import { Mixer } from './sfx/mixer.ts';
+import { Mixer, type PlayOpt } from './sfx/mixer.ts';
+import { RIVALS } from './sfx/rivals.ts';
+import { seeded } from './sfx/dsp.ts';
+import type { Rival } from '../sim/rivals/record.ts';
 import { EXECUTIONS, pace, type ExecutionId } from '../sim/combat/executions.ts';
 import { Judge } from '../story/verdicts.ts';
 import { measure, wav } from './score/check.dev.ts';
@@ -76,4 +79,16 @@ export async function execute(id: ExecutionId, sec: number, pre = 0.4, say = '')
     const l = j.update(sim, DT); if (l) { log.push({ t: +now.toFixed(3), what: 'SAYS ' + l }); a.verdict(l); } a.listen(P.yaw); a.update(sim, DT);
   }).catch(e => console.error(String(e?.stack ?? e))).then(() => c.resume()); const b = await c.startRendering(); X.verdict = own; return { b, log };
 }
-Object.assign(window, { P: { execute, REEL, reel, ODD, tell, play, measure, wav } });
+/** A fight of the bot's in the slaughter with one who has come back, at the seconds he does what only he does. `part` gives his own voice alone, or everything but, so that the one can be weighed against the other. A hound and an archer are lent to the place, which has none. */
+export async function back(kind: Rival['kind'], cut: Rival['cut'], sec: number, o: { part?: 'his' | 'rest'; skip?: number } = {}) {
+  const chance = Math.random, rnd = seeded(5); Math.random = rnd; try {
+    const r: Rival = { id: 'rival0', kind, name: 0, seed: 7, state: 'abroad', cut, brand: null, deaths: 1, wins: 0, met: 1, past: {}, last: 'light1', deeds: [{ at: 'slaughter', what: 'slew', cut, brand: null }], said: [] } as unknown as Rival, there = LEVELS.slaughter, sim = new Sim({ ...there, enemies: [...there.enemies, ...(['hound', 'archer'] as const).map(k => ({ ...there.enemies[0], id: 'lent-' + k, kind: k, dormant: true }))] }, 1, {}, [r]), bot = new Bot(sim), log: Heard[] = [];
+    let n = 0; while ((sim.cutscene || !sim.enemies.some(e => e.rival?.r === sim.rivals.list[0])) && n++ < 60 * 90) if (sim.cutscene) sim.endCutscene(); else sim.step(bot.think()); for (let i = 0; i < 60 * (o.skip ?? 0); i++) sim.step(bot.think());
+    const c = new OfflineAudioContext(2, sec * SR, SR), a = new Audio(); a.level(sim.level.id); a.start(c as unknown as AudioContext); const k = a as unknown as { k: { music: { ready: Promise<void> }; mix: { play(n: string, o?: PlayOpt): number; bus: Record<string, GainNode>; wetBus: Record<string, GainNode> } }; bank: { record(c: BaseAudioContext): Promise<void> } }; a.update(sim, 1 / 60); await k.k.music.ready; await k.bank.record(c); await new Promise(q => setTimeout(q, 4000));
+    const was = k.k.mix.play.bind(k.k.mix), mix = k.k.mix; let now = 0; mix.play = (name, x) => { if (name in RIVALS) log.push({ t: +(now + Math.max(0, (x?.at ?? c.currentTime) - c.currentTime)).toFixed(2), what: name }); return was(name, o.part && name in RIVALS === (o.part === 'rest') ? { ...x, db: -200 } : x); };
+    if (o.part === 'his') for (const b of ['music', 'amb', 'foley', 'voice']) { mix.bus[b].disconnect(); mix.wetBus[b].disconnect(); }
+    let acts = ''; for (let u = 0; u < sec - 0.05; u += 1 / 30) void c.suspend(u).then(() => { now = u; for (let i = 0; i < 2; i++) { sim.player.hp = Math.max(sim.player.hp, 60); for (const e of sim.step(bot.think())) { if (e.t === 'rival') log.push({ t: +now.toFixed(2), what: 'HE ' + e.phase }); a.event(e); } const e = sim.enemies.find(x => x.rival), w = e?.act?.id ?? ''; if (w !== acts) { acts = w; if (w) log.push({ t: +now.toFixed(2), what: 'DOES ' + w }); } } a.listen(sim.player.yaw); a.update(sim, 1 / 30); }).catch(e => console.error(String(e?.stack ?? e))).then(() => c.resume());
+    return { b: await c.startRendering(), log };
+  } finally { Math.random = chance; }
+}
+Object.assign(window, { P: { back, execute, REEL, reel, ODD, tell, play, measure, wav } });
