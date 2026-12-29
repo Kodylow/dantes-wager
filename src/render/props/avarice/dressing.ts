@@ -1,6 +1,7 @@
 import { CircleGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { positionLocal, sin, time, vec3 } from 'three/tsl';
 import { DEEP, STONE } from '../../../levels/avarice.ts';
+import { lots } from '../../split.ts';
 import type { Tick } from '../types.ts';
 import { skin } from '../../materials.ts';
 import { boulder, box, facet, fbm, GOLD, join, mat, noise, PALE, put, strip, warp, type Rand } from './geo.ts';
@@ -62,7 +63,8 @@ export function litter(rand: Rand): Object3D {
       else for (let j = 0; j < 3; j++) wreck.push(put(box(0.09, 0.05, 0.8 + rand()), x + (rand() - 0.5) * 1.4, y + 0.06, z + (rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 0.3));
     }
   }
-  const im = new InstancedMesh(join([put(new CylinderGeometry(0.075, 0.075, 0.016, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.075, 6), 0, 0.008, 0, 0, -Math.PI / 2)]), GOLD(), coins.length); coins.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im);
+  const coin = join([put(new CylinderGeometry(0.075, 0.075, 0.016, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.075, 6), 0, 0.008, 0, 0, -Math.PI / 2)]);
+  for (const lot of lots(coins, 3)) { const im = new InstancedMesh(coin, GOLD(), lot.length); lot.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im); }
   const wood = mat('chest', () => new MeshStandardNodeMaterial({ color: 0x3a2616, roughness: 0.9 })); root.add(solid(join([...chests, ...wreck]), wood), solid(join(bands), skin('iron')), solid(join(stacks), GOLD()));
   // The hub, and the rim of the wheel nobody on the floor can see they are standing in.
   const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(facet(new CylinderGeometry(1.5, 1.9, 0.1, 16)), 0, 5, 0)]; root.add(solid(join(wheel), GOLD()));
