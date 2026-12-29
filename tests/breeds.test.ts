@@ -48,6 +48,18 @@ describe('the Clasped', () => {
   it('come down to him by themselves if he stays below', () => { const s = crown(two.map(e => ({ ...e, nests: [{ x: AXIS.x + 9.2, y: 14.5, z: AXIS.z - 8.6 }] })), 2, 2), log = run(s, BREED.clasped.stay + 14, () => ({}), q => { q.player.hp = 100; }); expect(log.some(e => e.t === 'windup' && e.move === 'whirl')).toBe(true); });
   it('leave one alone on the ground when the other dies', () => { const s = crown(two); run(s, 3); s.fight.slay(s.enemies[0]!, 'light1', 99); run(s, 20, () => ({}), q => { q.player.hp = 100; }); expect(flying(s.enemies[1]!)).toBe(false); expect(s.enemies[1]!.p.y).toBeCloseTo(4, 0); });
 });
+describe('the Claws', () => {
+  const claws = (n: number) => Array.from({ length: n }, (_, i) => foe(`k${i}`, { breed: 'claw' })), pincer = (s: Sim) => s.enemies.find(e => e.act?.id === 'pincer');
+  it('come one at a time with the hook, and now and then two at once from two sides', () => {
+    const s = crown(claws(4)); let two = 0, wide = 9; const log = run(s, 30, () => ({}), q => { q.player.hp = 100; const n = q.enemies.filter(e => e.act?.id === 'pincer'); if (n.length === 2 && n[0]!.act!.t < 0.05) { two++; const [a, b] = n.map(e => Math.atan2(e.p.x - q.player.p.x, e.p.z - q.player.p.z)); let d = Math.abs(a! - b!); if (d > Math.PI) d = 2 * Math.PI - d; wide = Math.min(wide, d); } expect(q.enemies.filter(e => e.act?.id === 'gaff').length).toBeLessThan(2); });
+    expect(two).toBeGreaterThan(1); expect(wide).toBeGreaterThan(1.5); expect(log.some(e => e.t === 'windup' && e.move === 'gaff' && e.tell === 'white')).toBe(true); expect(log.some(e => e.t === 'windup' && e.move === 'pincer' && e.tell === 'red')).toBe(true); expect(log.some(e => e.t === 'hurt')).toBe(true);
+  });
+  it('grapple with each other when he is not there, and fall', () => {
+    const s = crown(claws(2)); let fell = false; const log = run(s, 40, q => ({ mz: 1, dodge: (pincer(q)?.act?.t ?? 0) > 0.98 && (pincer(q)?.act?.t ?? 9) < 1.06 }), (q, ev) => { q.player.hp = 100; q.player.p = { x: AXIS.x + 2, y: q.player.p.y, z: Math.min(q.player.p.z, AXIS.z + 4) }; if (ev.some(e => e.t === 'wing' && e.as === 'grappled')) { fell ||= q.enemies.every(e => !flying(e)); for (const e of q.enemies) expect(e.hp).toBeLessThan(T.enemy.umbra.hp); } });
+    expect(log.some(e => e.t === 'wing' && e.as === 'grappled')).toBe(true); expect(fell).toBe(true);
+  });
+  it('do not grapple when they have him', () => { const s = crown(claws(2)); const log = run(s, 30, () => ({}), q => { q.player.hp = 100; }); expect(log.some(e => e.t === 'windup' && e.move === 'pincer')).toBe(true); expect(log.some(e => e.t === 'wing' && e.as === 'grappled')).toBe(false); });
+});
 describe('the Hurler', () => {
   const both = [foe('big', { kind: 'brute', breed: 'hurler' }), ...carried(3)];
   it('takes one out of the wind and throws it, and the thrown one can be parried', () => {
