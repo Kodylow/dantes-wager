@@ -6,7 +6,8 @@ for (const s of [-1, 1]) k.slab(s * 46, 14, 222, 8, 252, 40, { skin: 'ice', hidd
 k.slab(0, 14, 352, 100, 8, 40, { skin: 'ice', hidden: true }); k.slab(0, 14, 95, 100, 10, 40, { skin: 'ice', hidden: true });
 // He begins far out on the ice, three gales from the court.
 k.slab(0, 0, 287, 12, 17, 3, { skin: 'ice', hidden: true }); // the ice that bears him before the lake breaks
-k.go('run', 0, 0, 292); k.go('run', 0, 0, 280); k.go('run', 0, 0, 280.5, 3);
+k.slab(34, -90, 60, 6, 1, 6, { skin: 'ice', hidden: true }); // where he stands when he has turned round and come out
+k.go('run', 0, 0, 292.5); k.go('run', 0, 0, 290); k.go('run', 34, -90, 60, 3); // the way out is through him
 export default level(k, {
   id: 'arena-emperor', title: 'Lucifer', canto: 'Canto XXXIV', mood: { ...ASHEN, key: 0xb8d4ff, ambient: 0x2a3444, accent: 0x223344 }, spawn: at(0, 0, 294), yaw: 0, killY: -160,
   guardians: [{ kind: 'emperor', id: 'emperor', wake: 'mill', p: at(0, 0, 0), yaw: 0 }],

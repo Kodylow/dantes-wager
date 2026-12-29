@@ -14,17 +14,17 @@ type N = any; const { attribute, cross, float, Fn, normalize, positionGeometry, 
 interface Hour { fog: [number, number, number, number]; key: number; sun: number; dir: [number, number, number]; fill: number; much: number; rim: number; edge: number; lamp: number; glow: number; gold: number; /** The light stands right behind his head, wherever Dante is: how far below or over it, as a share of its height. */ behind?: number; /** How far the air itself lights up towards the light, 0 to 1: it must not drown him. */ beam: number }
 /** He is always between Dante and the light, so that he wins as a shape; the faces are lit from before them only when Dante is among them. */
 const HOURS: Record<string, Hour> = {
-  still: { beam: 0.12, behind: 0.85, fog: [0.05, 0.068, 0.088, 0.0042], key: 0xa9c4de, sun: 1.4, dir: [-0.42, 0.42, -0.8], fill: 0x3d4c5e, much: 0.95, rim: 0xcfe2f4, edge: 2, lamp: 0xbcd4ee, glow: 1, gold: 0 },
+  still: { beam: 0.12, behind: 0.85, fog: [0.05, 0.068, 0.088, 0.0042], key: 0xa9c4de, sun: 0.5, dir: [-0.42, 0.42, -0.8], fill: 0x3d4c5e, much: 0.95, rim: 0xcfe2f4, edge: 2, lamp: 0xbcd4ee, glow: 1, gold: 0 },
   pale: { beam: 0.3, fog: [0.36, 0.36, 0.34, 0.0082], key: 0xf4eedd, sun: 1.5, dir: [-0.2, 0.85, -0.5], fill: 0x8f9088, much: 1.35, rim: 0xffffff, edge: 1.2, lamp: 0xff9d7c, glow: 0.9, gold: 0 },
   red: { beam: 0.75, behind: 0.8, fog: [0.07, 0.014, 0.009, 0.0056], key: 0xff4a1c, sun: 2.5, dir: [0.35, 0.36, -0.86], fill: 0x4a2024, much: 0.95, rim: 0xff8a5a, edge: 2.4, lamp: 0xff9a78, glow: 1, gold: 0 },
   black: { beam: 0.08, behind: 1, fog: [0.0012, 0.0026, 0.003, 0.012], key: 0x2c4046, sun: 0.1, dir: [-0.3, 0.6, -0.74], fill: 0x081013, much: 0.4, rim: 0x86f0e2, edge: 1.1, lamp: 0x7fe6da, glow: 1.3, gold: 0 },
-  eyes: { beam: 0.1, behind: 0.95, fog: [0.03, 0.043, 0.06, 0.0036], key: 0xb4cdec, sun: 1.5, dir: [-0.5, 0.44, -0.74], fill: 0x36475e, much: 0.95, rim: 0xd4e6ff, edge: 1.5, lamp: 0xffb494, glow: 1, gold: 0 },
+  eyes: { beam: 0.1, behind: 0.95, fog: [0.03, 0.043, 0.06, 0.0036], key: 0xb4cdec, sun: 1, dir: [-0.5, 0.44, -0.74], fill: 0x36475e, much: 0.95, rim: 0xd4e6ff, edge: 1.5, lamp: 0xffb494, glow: 1, gold: 0 },
   stars: { beam: 0.35, fog: [0.078, 0.033, 0.02, 0.0034], key: 0xff9a5a, sun: 2.1, dir: [-0.32, 0.72, -0.6], fill: 0x3a3440, much: 0.95, rim: 0xffb27a, edge: 1.9, lamp: 0x9cc4ff, glow: 1.2, gold: 0 },
   beast: { beam: 0.25, fog: [0.05, 0.0095, 0.008, 0.0034], key: 0xd4e0f4, sun: 2, dir: [-0.72, 0.5, 0.3], fill: 0x46465a, much: 0.85, rim: 0xff6a44, edge: 2.2, lamp: 0xffa184, glow: 1, gold: 0 },
   jaws: { beam: 0.12, fog: [0.045, 0.01, 0.009, 0.0042], key: 0xd4def0, sun: 2.7, dir: [-0.5, 0.5, 0.68], fill: 0x453c48, much: 0.85, rim: 0xffd0b0, edge: 2.6, lamp: 0xffb698, glow: 2.4, gold: 0 },
-  wound: { beam: 0.15, fog: [0.035, 0.034, 0.04, 0.0036], key: 0x9db4dc, sun: 1.05, dir: [-0.6, 0.6, -0.5], fill: 0x2c3444, much: 0.75, rim: 0xa8c8ff, edge: 2, lamp: 0xffb070, glow: 1.5, gold: 0.6 },
+  wound: { beam: 0.15, fog: [0.035, 0.034, 0.04, 0.0036], key: 0x9db4dc, sun: 1.05, dir: [-0.6, 0.6, -0.5], fill: 0x2c3444, much: 0.75, rim: 0xc0d8ff, edge: 4.2, lamp: 0xffb070, glow: 2.6, gold: 0.6 },
   descent: { beam: 0.35, fog: [0.008, 0.02, 0.036, 0.011], key: 0x8cc4ff, sun: 2, dir: [0.55, 0.62, 0.5], fill: 0x1f3a5c, much: 1, rim: 0xa4e0ff, edge: 3, lamp: 0xffb084, glow: 3.2, gold: 0 },
-  turn: { beam: 0.2, fog: [0.012, 0.028, 0.052, 0.006], key: 0xa4ccff, sun: 1, dir: [0.3, 0.8, 0.5], fill: 0x2a4468, much: 1.05, rim: 0xc4e6ff, edge: 0.9, lamp: 0xffb084, glow: 1.3, gold: 0 },
+  turn: { beam: 0.2, fog: [0.012, 0.028, 0.052, 0.006], key: 0xa4ccff, sun: 1, dir: [0.3, 0.8, 0.5], fill: 0x2a4468, much: 1.05, rim: 0xc4e6ff, edge: 2.4, lamp: 0xffb084, glow: 3.4, gold: 0 },
   won: { beam: 0.12, fog: [0.02, 0.045, 0.088, 0.0016], key: 0xb8d2ff, sun: 2.2, dir: [-0.5, 0.5, 0.6], fill: 0x31486c, much: 1.05, rim: 0xe4f0ff, edge: 1.8, lamp: 0xffd0a8, glow: 0.8, gold: 0 },
 };
 export function hourOf(g: Emperor): string {
@@ -32,7 +32,7 @@ export function hourOf(g: Emperor): string {
   if (g.phase === 'beast') return g.ride?.id === 'jaws' ? 'jaws' : 'beast'; if (g.ride?.id === 'turn') return 'turn'; return g.phase === 'wound' || g.phase === 'descent' || g.phase === 'won' ? g.phase : 'still';
 }
 /** How long the wide of the lift lasts: the lens cuts to the palm then. */
-const R_WIDE = RIDES.lift[1].dur - 1.35;
+const R_WIDE = RIDES.lift[1].dur - 1.15;
 const sm = (u: number) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); }, COLOURS = ['key', 'fill', 'rim', 'lamp'] as const, SUMS = ['sun', 'much', 'edge', 'glow', 'gold', 'beam'] as const, GOLD = 0xffb648, FIRE = 0xff7a2a;
 /** The lamps are the stage's own and two made with the level; only their colours, strength and places move. */
 export class Hours {
@@ -63,8 +63,8 @@ export class Hours {
     for (const [i, q] of (['r', 'g', 'b'] as const).entries()) this.pale[i] = c.key[q] * n.sun * 0.16 + c.fill[q] * n.much * 0.9 + fog[q] * 0.5;
     if (this.sun) { const s = this.sun, d = dir, r = this.r.set(0, 1, 0).cross(d).normalize(), u = this.u.crossVectors(d, r), a = this.at.set(p.x, p.y, p.z), tx = 72 / 3072, x = a.dot(r), y = a.dot(u); a.addScaledVector(r, Math.round(x / tx) * tx - x).addScaledVector(u, Math.round(y / tx) * tx - y); s.target.position.copy(a); s.position.copy(a).addScaledVector(d, 62); s.color.copy(c.key); s.intensity = n.sun; if (this.aimed.distanceToSquared(d) > 1e-5) { this.aimed.copy(d); aimGobo(d, 0.4); } }
     // Behind him from wherever he is looked at, high and to one side: an edge of light down one shoulder and along the cloak, always.
-    const x = p.x - eye.x, z = p.z - eye.z, l = Math.hypot(x, z), a = l > 1.5 ? 1 / l : 0, fx = a ? x * a : -1, fz = a ? z * a : 0; if (this.rim) { this.rim.position.set(fx - fz * 0.75, 0.62, fz + fx * 0.75); this.rim.color.copy(c.rim); this.rim.intensity = n.edge; }
-    this.lamp.color.copy(c.lamp); { /* Seen from far off he is carried by his light, or nobody knows that he is there. */ const R = g.ride, far = R?.id === 'lift' && R.step === 1 && R.t < R_WIDE ? 1 + 5 * sm((R.t - 0.4) / 1) : 1; this.lamp.intensity = 13 * n.glow * far * far; this.lamp.distance = 11 * far ** 0.5; } /* With him, not with his seat. */ const A = SADDLE.at; this.lamp.position.set(p.x + A.x - fx * 1.3 + fz * 1.7, p.y + A.y + 2.7, p.z + A.z - fz * 1.3 - fx * 1.7);
+    const x = p.x - eye.x, z = p.z - eye.z, l = Math.hypot(x, z), a = l > 1.5 ? 1 / l : 0, fx = a ? x * a : -1, fz = a ? z * a : 0; if (this.rim) { /* On the ice it stands higher, or it lies there as a white road beside him. */ this.rim.position.set(fx - fz * 0.75, g.phase === 'gales' || g.phase === 'mill' || g.phase === 'eyes' && !g.ride ? 1.5 : 0.62, fz + fx * 0.75); this.rim.color.copy(c.rim); this.rim.intensity = n.edge; }
+    this.lamp.color.copy(c.lamp); { /* Seen from far off he is carried by his light, or nobody knows that he is there. */ const R = g.ride, far = R?.id === 'lift' && R.step === 1 && R.t < R_WIDE ? 1 + 5 * sm((R.t - 0.4) / 1) : 1; this.lamp.intensity = 13 * n.glow * far * far; this.lamp.distance = 11 * far ** 0.5; } /* With him, not with his seat. */ const A = SADDLE.at, hair = id === 'turn' || id === 'descent', b = hair ? 3.6 : 1.3, y = hair ? 1.4 : 2.7, q = hair ? 0.4 : 1.7; this.lamp.position.set(p.x + A.x - fx * b + fz * q, p.y + A.y + y, p.z + A.z - fz * b - fx * q);
     // The light he had is kept back. Once, when he first looks, a hairline of it shows; and when Dante has climbed to it, it breaks open.
     if (g.phase === 'eyes') this.seen += dt; const e = this.seen, flare = g.phase === 'eyes' && e > 0.9 && e < 5 ? sm((e - 0.9) / 0.18) * Math.exp(-Math.max(0, e - 1.15) * 1.5) * 0.7 : 0, crest = g.ride?.id === 'jaws' && g.ride.step === 14, burst = crest ? sm(g.ride!.t / 0.22) * (2.4 - 1.5 * sm((g.ride!.t - 0.4) / 0.8)) : 0; if (crest) n.gold = HOURS.wound.gold;
     // One warm lamp: the scar, or the nearest thing that falls burning.

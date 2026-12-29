@@ -9,19 +9,20 @@ import { Shock } from '../../fight/shock.ts';
 import { Env } from '../../fx/env.ts';
 import type { EmperorPart } from '../emperor.ts';
 import { Bits, type RGB } from '../asterion/storm-bits.ts';
-import { Ripples, Slabs } from './storm-hits.ts';
+import { Cage, Ripples, Slabs } from './storm-hits.ts';
 import { Hours } from './storm-light.ts';
 import { Seat } from './storm-seat.ts';
+import { SADDLE } from '../../body/ridecuts.ts';
 import { Winds } from './storm-wind.ts';
 
 const EMBER: RGB = [3, 1.05, 0.25], GOLD: RGB = [2.6, 1.6, 0.55];
 /** The air of Cocytus: three winds, the light of every hour, and what his hands do to the ice. Reads the sim and never writes to it. */
 class Storm implements EmperorPart {
-  readonly root = new Group(); private free = new Group(); private g: Emperor; private hours: Hours; private winds: Winds; private slabs = new Slabs(); private rings = new Ripples(); private shock = new Shock(); private b: Bits; private env: Env; private seat: Seat;
-  private eye = new Vector3(0, 3, 330); private hero: V3 = { x: 0, y: 0, z: 0 }; private snow: [number, number, number] = [0.4, 0.45, 0.5]; private hum = 0; private spark = 0; private owed = 0;
+  readonly root = new Group(); private free = new Group(); private g: Emperor; private hours: Hours; private winds: Winds; private slabs = new Slabs(); private rings = new Ripples(); private shock = new Shock(); private cage = new Cage(); private b: Bits; private env: Env; private seat: Seat;
+  private eye = new Vector3(0, 3, 330); private hero: V3 = { x: 0, y: 0, z: 0 }; private snow: [number, number, number] = [0.4, 0.45, 0.5]; private hum = 0; private spark = 0; private owed = 0; private held = -1;
   constructor(g: Emperor, sim: Sim) {
     this.g = g; this.seat = new Seat(g, this.root); this.env = new Env(sim.level.mood); this.hours = new Hours(sim.level.mood); this.b = new Bits(this.env, this.snow); const seen: Mesh['onBeforeRender'] = (_r, _s, cam) => { this.eye.setFromMatrixPosition(cam.matrixWorld); }; this.b.bits.mesh.onBeforeRender = seen; this.winds = new Winds(seen); this.hours.root.children[0].onBeforeRender = seen;
-    this.root.add(this.hours.root, this.winds.root, this.slabs.mesh, this.rings.mesh, this.free); this.free.add(this.hours.free, this.b.bits.mesh, this.shock.mesh);
+    this.root.add(this.hours.root, this.winds.root, this.slabs.mesh, this.cage.mesh, this.rings.mesh, this.free); this.free.add(this.hours.free, this.b.bits.mesh, this.shock.mesh);
     const { p, yaw } = g.spec; this.free.rotation.y = -yaw; this.free.position.set(-(p.x * Math.cos(yaw) - p.z * Math.sin(yaw)), -p.y, -(p.x * Math.sin(yaw) + p.z * Math.cos(yaw)));
   }
   private quake(k: number, p: V3, reach = 26, y = -1) { const l = Math.hypot(p.x - this.hero.x, p.y - this.hero.y, p.z - this.hero.z), f = 1 / (1 + (l / reach) ** 2); if (k * f > 0.03) QUAKE.kicks.push({ k: k * f, dir: { x: (this.hero.x - p.x) / (l + 1) * 0.6, y, z: (this.hero.z - p.z) / (l + 1) * 0.6 } }); }
@@ -45,6 +46,7 @@ class Storm implements EmperorPart {
       case 'shelf': b.grit(p, 40, 9, 0.28, y - 30, this.snow, 0, 0.6, 0, 1); b.billow(p, 12, 2, 3, 0.9, 1, 0.5); this.quake(1.2, p); break;
       case 'shelf-passed': b.billow({ x: p.x, y: y - 1, z: p.z }, 5, 3, 5, 0.6, 0.6, 0.3); this.quake(0.2, p); break;
       case 'bone-stab': case 'bone-through': case 'cut': b.grit(p, 14, 6, 0.12, y - 1.5, this.snow); break;
+      case 'hand-burns': { const k = Math.min(1.6, 0.7 + (e.k ?? 1) * 0.3); b.star({ x: p.x, y, z: p.z }, 9, 0.4 * k, 2.2, 0, EMBER); b.sparks(p, 70, 17 * k, 0.1, 1.2, 0, 0.6, 0, 1, y - 9, 0, EMBER); b.billow(p, 14, 3, 7, 1.4, 1.8, 0.5, y - 3); b.grit(p, 30, 10, 0.24, y - 8, this.snow); this.quake(1.3, p, 40); this.shock.hit(p, 0.5); break; }
       case 'lift-rise': this.quake(1.6, p); this.slabs.throw(E.laid.x, 0, E.laid.z - 6, 20, 9, 12, 1.7, R); for (let i = 0; i < 6; i++) b.billow(g.world({ x: E.laid.x + (i % 2 ? 9 : -9), y: 1, z: 150 + i * 5 }), 5, 4, 8, 2, 2.6, 0.55, 0); break;
       case 'jaws-cassius-wedge': case 'bitten': this.quake(0.8, p); break;
           }
@@ -53,6 +55,8 @@ class Storm implements EmperorPart {
     const g = this.g, P = sim.player, H = this.hero, E0 = this.env; H.x = P.p.x; H.y = P.p.y; H.z = P.p.z; E0.clock.value += dt; E0.sim.value = sim.time; E0.beat.value = sim.clock; E0.eye.value.copy(this.eye); this.seat.update(sim, dt);
     const look = g.mine(this.eye), me = g.mine(H); this.spark = Math.max(0, this.spark - dt * 2.6); this.hours.update(g, dt, this.eye, H, look, this.spark); const a = this.hours.pale; for (let i = 0; i < 3; i++) this.snow[i] = a[i] * 0.55;
     this.winds.update(g, dt, me, look, a); this.slabs.update(dt, look); this.rings.update(dt, look, g.phase === 'eyes' && g.embers.length > 0); this.shock.update(dt, H); this.b.bits.flush();
+    // The ice shuts on him with the wound, to the waist; and he comes out of it.
+    { const R = g.ride, A = SADDLE.aside, u = R?.id === 'bone' && R.step === 6 ? R.t : -1; this.cage.update(u >= 0.06 && u < 0.84 ? Math.min(1, (u - 0.06) / 0.2) : 0, me.x + A.x, me.y + (A.y ?? 0), me.z + A.z); if (u >= 0.84 && this.held < 0.84 && this.held >= 0) { const q = { x: H.x, y: H.y + 0.7, z: H.z }; this.slabs.throw(me.x, me.y + 0.5, me.z, 12, 0.7, 5.5, 0.3, this.b.R); this.b.grit(q, 46, 8, 0.15, H.y - 6, this.snow); this.b.billow(q, 8, 0.7, 2.6, 0.6, 0.9, 0.4, H.y); this.quake(0.9, q); } this.held = u; }
     // The ground hums under what is coming, and never in the last quiet.
     const hum = g.phase === 'won' || g.ride?.id === 'turn' ? 0 : g.phase === 'gales' ? g.beat === 'opening' ? 0.12 : g.wind * 0.2 : g.ride?.id === 'lift' && g.ride.step === 1 ? 0.3 : g.wind * 0.14; this.hum += (hum - this.hum) * Math.min(1, dt * 6); QUAKE.hum = this.hum < 0.004 ? 0 : this.hum;
     // Gold motes that go up from the scar.

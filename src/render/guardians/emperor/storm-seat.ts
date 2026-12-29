@@ -70,7 +70,7 @@ export class Seat {
     else if (g.phase === 'descent' || R?.id === 'turn') { aim.set(me.x - (R ? 1.5 : 0.5), me.y, me.z); k = 1; }
     // The wing's bone is thicker than his seat on it.
     const over = R?.id !== 'jaws' ? 0 : R.step === 4 ? sm((u - 0.7) / 0.6) : R.step === 5 ? 1 : R.step === 6 ? 1 - sm(u / 0.5) : 0;
-    if (k > 0) { const dx = (aim.x - me.x) * k, dy = (aim.y - me.y) * k, dz = (aim.z - me.z) * k, y = P.yaw - g.spec.yaw, s = Math.sin(y), q = Math.cos(y); A.x = dx * q - dz * s; A.y = dy; A.z = dx * s + dz * q; } A.y = (A.y ?? 0) + 1.85 * over; if (R?.id === 'lift' && R.step > 1) S.bare = true; void B;
+    if (k > 0) { const dx = (aim.x - me.x) * k, dy = (aim.y - me.y) * k, dz = (aim.z - me.z) * k, y = P.yaw - g.spec.yaw, s = Math.sin(y), q = Math.cos(y); A.x = dx * q - dz * s; A.y = dy; A.z = dx * s + dz * q; } /* From the lip to the wing he goes round the hair and not through it. */ if (id === 'jaws-wing' && !c.waits) { const o = -13 * Math.sin(Math.PI * Math.min(1, u / 1.35)), y = P.yaw - g.spec.yaw; A.x += o * Math.cos(y); A.z += o * Math.sin(y); } A.y = (A.y ?? 0) + 1.85 * over; if (R?.id === 'lift' && R.step > 1) S.bare = true; void B;
   }
   private rungs: Key[] = [[0, 0, 0, 0, 0, 1], [0.4, 0, 0, 0, 0, 1]];
   /** Hands on teeth, and the point of the sword in one. */
