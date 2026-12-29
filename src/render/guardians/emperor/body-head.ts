@@ -1,4 +1,5 @@
 /** The heads: one turning piece, three jaws, six eyes that weep, and the three men in his teeth (34.37-67). Carved round (0, 84, 5), as the Dis level has them. */
+import { GASH } from './body-gash.ts';
 import type { Pain } from './body-pain.ts';
 import { DoubleSide, Group, MeshStandardNodeMaterial, Quaternion, Vector3, Vector4, type BufferGeometry, type Mesh } from 'three/webgpu';
 import { K, RIDES, type Emperor } from '../../../sim/guardians/emperor.ts';
@@ -56,6 +57,7 @@ export class Heads {
       over: ({ c, rough, glow, p }) => {
         const m = this.maw(p), h = this.hueOf(p), on = (blow.element(0) as N).x.mul(h.x).add((blow.element(1) as N).x.mul(h.y)), n = fog(p.xy.mul(0.13).add(told.time.mul(vec2(0, 0.35)))).r, flesh = mix(vec3(0.05, 0.012, 0.012), vec3(0.016, 0.012, 0.016), h.z).mul(fog(p.xz.mul(0.4)).g.mul(0.9).add(0.4));
         const wept = this.wept(p); c.assign(mix(c, c.mul(0.35).add(vec3(0.01, 0.02, 0.024)), wept)); rough.assign(mix(rough, float(0.13), wept)); c.assign(mix(c, flesh, m)); rough.assign(mix(rough, float(0.2), m)); glow.addAssign(mix(vec3(2.6, 0.32, 0.05), vec3(1.5, 1.15, 0.42), h.y).mul(m.pow(3)).mul(on).mul(n.mul(0.5))); c.mulAssign((blow.element(2) as N).x.mul(h.z).mul(0.85).oneMinus());
+        GASH.face.over({ c, rough, glow, p }, float(1), vec3(0.05, 0.008, 0.008), vec3(1.9, 0.35, 0.08));
         const in_ = tsl.frontFacing.select(0, 1); c.assign(mix(c, mix(vec3(0.006, 0.002, 0.002), vec3(0.02, 0.006, 0.005), fog(p.xy.mul(0.07).add(p.zz.mul(0.05))).r), in_)); rough.assign(mix(rough, float(0.75), in_)); glow.mulAssign(float(in_).oneMinus());
         // Sealed, the place on his brow is a burnt hollow that gives no light back.
         const burnt = ramp(12, 6, length(p.sub(vec3(0, 20, 13)))).mul((this.cut as N).oneMinus()).mul(h.x); c.mulAssign(burnt.mul(0.86).oneMinus()); rough.assign(mix(rough, float(0.95), burnt));

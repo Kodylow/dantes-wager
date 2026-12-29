@@ -1,12 +1,14 @@
 /** Where Dante truly is on Lucifer, tick by tick. The rules give him a seat; the picture has teeth that come together, a finger that closes and hair that hangs a yard off, and he stands on those and holds them. Writes SADDLE for his body to read (`render/body/emperorcuts.ts`). */
 import { Quaternion, Vector3, type BufferAttribute, type Mesh, type Object3D } from 'three/webgpu';
 import { K, RIDES, type Emperor } from '../../../sim/guardians/emperor.ts';
+import { E } from '../../../sim/guardians/emperor/plan.ts';
 import { turned } from '../../../sim/guardians/emperor/lens.ts';
 import type { Carry } from '../../../sim/guardians/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import { RIDE_CUTS, SADDLE } from '../../body/ridecuts.ts';
 import { FACES } from '../../props/dis/carved.ts';
 import { HINGE, inn, out } from './body-face.ts';
+import { GASH } from './body-gash.ts';
 import { backOf } from './body-hand.ts';
 
 const sm = (u: number) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); }, mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -27,7 +29,7 @@ const AT: Record<string, { i: number; keys: Key[] }> = {
   'jaws-brutus-again': { i: BLACK, keys: [[0, MINE, UP, 12.5, 0, 1]] },
   'jaws-brutus-tongue': { i: BLACK, keys: [[0, 0.4, -11.0, 8.8, 1, 1], [0.24, 0.4, -11.0, 8.8, 1, 1], [0.6, 0.9, LOW, 11.0, 1, 1], [1.1, 0.9, LOW, 13, 1, 0]] },
   'jaws-judas-claw': { i: RED, keys: [[0, 5.4, -8.6, 0.55, 2, 1], [0.06, 5.4, -8.6, 0.6, 2, 1], [0.34, 3.4, -7.6, 14.5, 0, 1], [0.56, MINE, LOW, 11.2, 1, 1]] },
-  'jaws-judas-climb': { i: RED, keys: [[0, MINE, -5.9, 12.35, 0, 1], [1.05, 2.6, -2.3, 0.6, 2, 1]] },
+  'jaws-judas-climb': { i: RED, keys: [[0, MINE, -5.9, 12.35, 0, 1], [0.34, 2.0, -5.0, 2.6, 2, 1], [0.72, 2.6, -3.2, 2.2, 2, 1], [1.05, 2.6, -2.3, 0.6, 2, 1]] },
   'jaws-judas-again': { i: RED, keys: [[0, 2.6, -2.4, 0.6, 2, 1]] },
   'jaws-eye': { i: RED, keys: [[0, 2.6, -2.3, 0.6, 2, 1], [0.35, 2.7, -0.4, 1.7, 2, 1], [0.72, 3.0, 2.0, 4.4, 2, 1], [1.05, 3.4, 4.0, 4.8, 2, 1], [1.4, 3.5, 4.75, 0.6, 2, 1], [2, 3.5, 4.75, 0.6, 2, 1]] },
   'jaws-crest': { i: RED, keys: [[0, 3.5, 4.75, 0.6, 2, 1], [0.1, 3.5, 4.9, 0.7, 2, 1], [0.6, 3, 6.6, 1, 2, 0]] },
@@ -53,7 +55,7 @@ export class Seat {
   private on(i: number, x: number, y: number, z: number, jaw: number) {
     if (x === MINE) { x = this.mine[i]; if (jaw === 1 && y === LOW && this.rows) { const q = this.point(i, true, x); if (q.y) { y = q.y - 0.05; if (z > 9.5) z += q.z - 11.2; } } }
     const h = this.head!, D = h.userData as { jaws?: { x: number }[]; front?: (x: number, y: number) => number }; if (jaw > 1) { z += D.front ? D.front(x, y) : 11; jaw = 0; }
-    const p = out(i, this.p.set(x, y, z)); if (jaw && D.jaws) { const c = out(i, this.c.copy(HINGE)), ax = out(i, this.x.set(1, 0, 0), true); p.sub(c).applyQuaternion(this.q.setFromAxisAngle(ax, D.jaws[i].x * jaw)).add(c); }
+    const p = out(i, this.p.set(x, y, z)); this.rest.copy(p); if (jaw && D.jaws) { const c = out(i, this.c.copy(HINGE)), ax = out(i, this.x.set(1, 0, 0), true); p.sub(c).applyQuaternion(this.q.setFromAxisAngle(ax, D.jaws[i].x * jaw)).add(c); }
     return p.applyQuaternion(h.quaternion).add(h.position);
   }
   private feet(i: number, K: Key[], t: number) { let n = 0; while (n < K.length - 2 && t > K[n + 1][0]) n++; const a = K[n], b = K[Math.min(n + 1, K.length - 1)], u = b === a ? 0 : sm((t - a[0]) / (b[0] - a[0])); const A = this.a.copy(this.on(i, a[1], a[2], a[3], a[4])); this.f.copy(A).lerp(this.on(i, b[1], b[2], b[3], b[4]), u); return mix(a[5], b[5], u); }
@@ -75,15 +77,15 @@ export class Seat {
   private had = [new Vector3(), new Vector3(), new Vector3()]; private kept = false;
   private settle(sim: Sim, dt: number, at: { x: number; y: number; z: number }, face: number) {
     const g = this.g, R = g.ride, c = g.carry ?? this.bound(sim, dt), S = SADDLE, A = S.aside, G = S.grab, P = sim.player; if (!this.head) this.find(); if (!this.rows) this.teeth(); S.step = R?.step ?? 0; S.n = 0; S.of = 1; S.duck = -1; S.slope = 0; G.l = G.r = 0; A.x = A.z = A.y = 0; S.now = c; S.ground = null; S.steel.k = 0; S.free = c === this.own && this.own.id.startsWith('brow'); S.let = this.gave && g.phase === 'wound'; S.bare = g.phase === 'descent' || g.phase === 'won' || R?.id === 'turn'; S.rim += ((R?.id === 'jaws' && R.step > 8 && R.step < 14 ? 1 : R?.id === 'jaws' ? 0.25 : 0) - S.rim) * (1 - Math.exp(-dt * 4)); if (!c) { this.step = ''; return; }
-    if (c === this.own) { if (this.pinned) { const Z = this.pinned; Z.k = o0(c) < 1.72 ? 1 : 0; Z.x = this.spot.x; Z.y = P.p.y - 0.12; Z.z = this.spot.z; } this.step = ''; return; }
+    if (c === this.own) { if (this.own.id.startsWith('brow-strike')) this.strike(sim); else if (this.pinned) { const Z = this.pinned; Z.k = o0(c) < 1.72 ? 1 : 0; Z.x = this.spot.x; Z.y = P.p.y - 0.12; Z.z = this.spot.z; } this.step = ''; return; }
     // Every press is a clip of its own, played from the moment of it.
     /* In the tick that a beat begins its clock may still be the last one's. */ const id = c.id, late = id !== this.step && c.t > 0.1, n = R && !R.go ? R.n : 0; if (id !== this.step) { this.step = id; this.n = 0; this.since = 9; } if (n !== this.n) { this.since = n > this.n ? 0 : 9; this.n = n; } else this.since += dt; const o = this.carry; o.id = id; o.t = late ? 0 : c.t; o.dur = c.dur; o.waits = c.waits;
     if (c.waits && RIDE_CUTS[`${id}@${n}`]) { const m = RIDE_CUTS[o.id = `${id}@${n}`].m; o.waits = false; o.dur = m.dur; o.t = n ? this.since : late ? 0 : c.t; } S.now = o; const B = R ? RIDES[R.id][R.step] : null, u = R?.go && !late ? R.t : 0;
     // The turn follows his strength and not the clock: each heave carries him on, and he sinks back a little from it.
     if (id === 'turn-roll') { this.roll += (turned(g) - this.roll) * (1 - Math.exp(-dt * 9)); o.dur = 1; o.waits = false; o.t = Math.min(1, this.roll + (c.waits ? 0.035 * Math.exp(-this.since * 2.4) + 0.007 * Math.sin(this.since * 6) : 0)); } else if (id !== 'turn-silence') this.roll = 0;
-    const me = g.mine(at), aim = this.f; let k = 0;
+    const me = g.mine(at), aim = this.f; let k = 0; this.yaw = face - g.spec.yaw; this.dt = dt; if (R?.id === 'bone' ? R.step === 0 : g.hand.bare < 0.01 && R?.id !== 'jaws') GASH.hand.clear(); if (R?.id === 'jaws' && R.step === 0) GASH.face.clear();
     if (R?.id === 'jaws' && this.head) {
-      const T = AT[id]; if (T) { let K = T.keys, t = u; if (id === 'jaws-judas-climb' && !R.go) { K = this.rungs; const from = RUNGS[Math.max(0, Math.min(3, n - 1))], to = RUNGS[Math.min(3, n)]; for (let i = 0; i < 6; i++) { K[0][i] = from[i]; K[1][i] = to[i]; } K[1][0] = 0.46; t = Math.max(0, this.since - 0.12); } else if (id === 'jaws-judas-climb') { K[0][2] = -6.9; } k = this.feet(T.i, K, t); this.yaw = face - g.spec.yaw; this.nailed(id, u, R.go, n); this.hold(id, T.i, u, c, n); }
+      const T = AT[id]; if (T) { let K = T.keys, t = u; if (id === 'jaws-judas-climb' && !R.go) { K = this.rungs; const from = RUNGS[Math.max(0, Math.min(3, n - 1))], to = RUNGS[Math.min(3, n)]; for (let i = 0; i < 6; i++) { K[0][i] = from[i]; K[1][i] = to[i]; } K[1][0] = 0.46; t = Math.max(0, this.since - 0.12); } else if (id === 'jaws-judas-climb') { K[0][2] = -6.9; } k = this.feet(T.i, K, t); this.nailed(id, u, R.go, n); this.hold(id, T.i, u, c, n); }
     } else if (R?.id === 'lift') { k = this.lift(id, me, u, c, n, dt); }
     else if (R?.id === 'bone' && this.free) { const F = (this.free.userData.now as { p: Vector3; q: Quaternion }[])[1], open = g.hand.bare; this.palm.p.copy(F.p); this.palm.q.copy(F.q); this.palm.bare += (open - this.palm.bare) * (1 - Math.exp(-dt * 9)); aim.set(0, 2, 0).applyQuaternion(F.q).add(F.p); aim.x = mix(aim.x, me.x, 0.5); aim.z = mix(aim.z, me.z, 0.5); aim.y = this.back(aim.x, aim.z, aim.y); k = R.step === 0 ? sm((u - 0.3) / 0.25) : R.step === 7 ? 1 - sm(u / 0.25) : 1; if (k > 0.98) S.ground = this.ground; this.steel(R.step, R.go, n, u); /* The last sheet he has by its edge, and goes back with it. */ if (R.step === 2 && R.go && u > 0.02 && u < 0.5) { const q = this.palm, h = 0.87 * (0.34 * sm((u - 0.06) / 0.1) + 0.3 * sm((u - 0.18) / 0.1) + 0.36 * sm((u - 0.3) / 0.12)), p = this.p.set(0.36, 1.86 + h, 0.42).applyQuaternion(q.q).add(q.p); this.grab('l', p, sm(u / 0.06) * (1 - sm((u - 0.42) / 0.08)), 0.35); } }
     else if (g.phase === 'descent' || R?.id === 'turn') { aim.set(me.x - (R ? 1.5 : 0.5), me.y, me.z); k = 1; }
@@ -98,11 +100,19 @@ export class Seat {
   private bound(sim: Sim, dt: number): Carry | null {
     const g = this.g, P = sim.player, o = this.own, C = g.clasp;
     if (C) { if (o.id.startsWith('clasp') && C.n === this.heaves) o.t += dt; else { o.t = 0; this.heaves = C.n; } o.id = `clasp@${Math.min(3, C.n)}`; o.dur = RIDE_CUTS[o.id]?.m.dur ?? 1; return o; }
+    // Every blow at the scar goes down into it, both hands on the hilt. The rules land it at a moment of their own, and his arms are brought there by then.
+    if (g.phase === 'wound' && P.state === 'attack') { const q = g.mine(P.p); if (Math.hypot(q.x - E.brow.c.x, q.z - E.brow.c.z) < 3.4) { /* his arms are heavy, and three ticks behind what is asked of them */ const hit = P.combo === 2 ? 0.265 : 0.11; if (P.t < this.struck || !o.id.startsWith('brow-strike')) { this.thrust = (this.thrust + 1) % 2; this.home = false; } this.struck = P.t; this.pinned = null; this.idle = 0; this.set = false; o.id = `brow-strike@${this.thrust}`; o.dur = RIDE_CUTS[o.id].m.dur; o.waits = false; o.t = P.t < hit ? P.t / hit * 0.12 : 0.12 + P.t - hit; return o; } }
     // The last blow has gone in to the hilt and will not come out. Wings or no wings he holds on to it; and then he does not.
     if (g.phase !== 'wound' || g.peace < 0.05) this.gave = false; const still = P.state === 'guard' || P.state === 'parry' || P.state === 'ground' && Math.hypot(P.vel.x, P.vel.z) < 0.6;
     if (g.phase === 'wound' && g.blows >= LEAST && still && (!this.gave || o.id === 'brow-peace')) {
       this.idle += dt; if (this.idle > 0.1) { const b = o.id === 'brow-peace' || g.peace > 2.6 ? 'brow-peace' : 'brow-hold'; if (o.id !== b) { o.t = b === 'brow-peace' ? Math.max(0, g.peace - 3.2) : 0; o.id = b; } else o.t += dt; o.dur = b === 'brow-peace' ? 3 : 1e6; if (b === 'brow-peace' && o.t > 1.7) this.gave = true; if (!this.set) { this.set = true; this.spot.set(P.p.x - Math.sin(P.yaw) * 0.6, P.p.y, P.p.z - Math.cos(P.yaw) * 0.6); } this.pinned = SADDLE.steel; return o; }
     } else { this.idle = 0; this.set = false; } this.pinned = null; o.id = ''; return null;
+  }
+  private struck = 0; private thrust = 0; private home = false;
+  /** In at arm's length, and hauled home to him while the light comes out behind it. */
+  private strike(sim: Sim) {
+    const P = sim.player, t = this.own.t, Z = SADDLE.steel, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), side = this.thrust ? 0.16 : -0.1; if (t < 0.075) return;
+    if (!this.home) { this.home = true; this.spot.set(P.p.x + fx * 0.85 - fz * side, 0, P.p.z + fz * 0.85 + fx * side); } const run = 0.42 * sm((t - 0.13) / 0.2); Z.k = 1; Z.x = this.spot.x - fx * run; Z.z = this.spot.z - fz * run; Z.y = P.p.y + mix(0.12, -0.42, sm((t - 0.09) / 0.05));
   }
   private gave = false; private set = false; private spot = new Vector3(); private pinned: typeof SADDLE.steel | null = null;
   private rungs: Key[] = [[0, 0, 0, 0, 0, 1], [0.4, 0, 0, 0, 0, 1]];
@@ -118,14 +128,14 @@ export class Seat {
   private nailed(id: string, u: number, go: boolean, n: number) {
     const s = this.since, on = (t: number, a: number, b: number) => sm((t - a + 0.05) / 0.03) * (1 - sm((t - b) / 0.06)); let k = 0;
     if (id === 'jaws-judas-climb') { // He hangs on the last nail while he draws it for the next.
-      const m = go ? 4 : n; if (m === 0) { this.grab('l', this.on(RED, this.mine[RED] - 0.2, -8.5, 12.05, 0), 1, 0.3); return; } k = go ? on(u, 0.09, 0.42) : on(s, 0.085, 1e9); const y = RUNGS[Math.max(0, Math.min(3, m - 1))][2]; this.nail(this.on(RED, (m === 4 ? 1.6 : this.mine[RED]) + (m % 2 ? 0.35 : -0.1), (y === LOW ? -10.4 : y) + 2.25 / FACES[RED].s, -0.5, 2), k);
+      const m = go ? 4 : n; if (m === 0) { this.grab('l', this.on(RED, this.mine[RED] - 0.2, -8.5, 12.05, 0), 1, 0.3); return; } k = go ? on(u, 0.09, 0.42) : on(s, 0.085, 1e9); /* In a hand's breadth high of where it will hold, and his weight drags it down through the hide. */ const w = go ? u : s, slip = 0.42 * (1 - sm((w - 0.1) / 0.3)), y = RUNGS[Math.max(0, Math.min(3, m - 1))][2]; const N = this.on(RED, (m === 4 ? 1.6 : this.mine[RED]) + (m % 2 ? 0.35 : -0.1), (y === LOW ? -10.4 : y) + 2.25 / FACES[RED].s + slip, mix(0.12, -0.5, sm((w - 0.06) / 0.06)), 2); if (k > 0.6 && w > 0.085 && w < 1) GASH.face.run(m - 1, this.rest, this.dt); this.nail(N, k);
       if (go) { if (u > 0.36 && u < 0.76) this.grab('l', this.on(RED, 1.7, -2.6, 0.05, 2), 1, 0.4); if (u > 0.72) this.grab('r', this.on(RED, 2.75, -0.75, 0.05, 2), 1, 0.4); }
     } else if (id === 'jaws-judas-again') { if (!go || u < 0.1 || u > 0.5) this.grab('l', this.on(RED, 2.45, -0.6, 0.05, 2), 1, 0.3);
     } else if (id === 'jaws-brutus-tongue') {
       k = go ? on(u, 0.09, 0.56) : n === 1 ? on(s, 0.085, 0.24) : n === 2 ? on(s, 0.085, 0.16) : 0; const y = this.yaw + (n === 2 && !go ? 0.5 : go && u > 0.24 ? Math.PI * sm((u - 0.24) / 0.14) : 0), p = this.a.copy(this.f); p.x -= Math.sin(y) * 0.62; p.z -= Math.cos(y) * 0.62; p.y -= 0.42; this.nail(p, k);
     } else if (id === 'jaws-eye' && go) { const p = this.on(RED, 4.75, 6.6, -1.35, 2); this.nail(p, on(u, 1.55, 2.14)); if (u < 0.3) this.grab('l', this.on(RED, 2.5, -0.4, 0.1, 2), 1, 0.4); else if (u > 0.36 && u < 0.62) this.grab('l', this.on(RED, 2.9, 3.6, 4.0, 2), 1, 0.4); if (u > 0.16 && u < 0.42) this.grab('r', this.on(RED, 2.9, 1.7, 1.7, 2), 1, 0.4); else if (u > 0.56 && u < 0.9) this.grab('r', this.on(RED, 3.5, 5.7, 4.2, 2), 1, 0.4); if (u > 0.9) this.grab('l', this.on(RED, 2.9, 7.2, mix(4, 0.05, sm((u - 1.05) / 0.35)), 2), sm((u - 0.9) / 0.12), 0.45); }
   }
-  private yaw = 0; private d = new Vector3();
+  private yaw = 0; private d = new Vector3(); /** The last place asked for, as it was carved. */ private rest = new Vector3(); private dt = 0;
   private nail(p: Vector3, k: number) { if (k <= 0) return; const w = this.g.world(this.d.copy(p).add(this.drift)), Z = SADDLE.steel; Z.k = k; Z.x = w.x; Z.y = w.y; Z.z = w.z; }
   /** Under the claw of the longest finger, on the slope of the palm. */
   private lift(id: string, me: { x: number; y: number; z: number }, u: number, c: Carry, n: number, dt: number) {
@@ -136,9 +146,19 @@ export class Seat {
   }
   /** Where the sword stands in the hand, and when: a stab, and it stays there for a lever till the third sheet gives; then twice more, to the bone. (x, z of the palm; how deep) */
   private steel(step: number, go: boolean, n: number, u: number) {
-    const s = this.since, on = (t: number, a: number, b: number) => sm((t - a + 0.05) / 0.03) * (1 - sm((t - b) / 0.06)); let k = 0, x = 0.2, z = 0.42, deep = 0.5;
-    if (step === 1) k = go ? sm((u - 0.035) / 0.03) : 0; else if (step === 2) { k = go ? 1 - sm((u - 0.1) / 0.08) : 1; if (n === 1 && !go) deep = 0.38; } else if (step === 3 && !go) { if (n === 1) k = on(s, 0.085, 0.95); else if (n === 3) { k = on(s, 0.085, 1.1); x = 0.3; z = 0.34; deep = 0.62; } } else if (step === 5 && go) { k = on(u, 0.1, 0.5); deep = 0.7; }
-    if (k <= 0) return; const { p, q, bare } = this.palm, l = this.s.set(x, backOf(x, z, bare) - deep, z).applyQuaternion(q).add(p), w = this.g.world(l.add(this.drift)), Z = SADDLE.steel; Z.k = k; Z.x = w.x; Z.y = w.y; Z.z = w.z;
+    const s = this.since, on = (t: number, a: number, b: number) => sm((t - a + 0.05) / 0.03) * (1 - sm((t - b) / 0.06)), { p, q, bare } = this.palm; let k = 0, x = 0.2, z = 0.42, deep = 0.5, /** which cut */ c = -1, /** along it, 0 to 1 */ run = 1, long = 0, side = 0, /** since the point touched */ in_ = 1, /** and till it is out */ out_ = 1;
+    if (step === 1) { if (go) { k = sm((u - 0.035) / 0.03); in_ = u - 0.085; run = sm((u - 0.12) / 0.42); long = 0.72; c = 0; } }
+    else if (step === 2) { // It stands in him for a lever: over to one side, over to the other, and the slit goes with it.
+      k = go ? 1 - sm((u - 0.14) / 0.08) : 1; c = 0; side = go ? 0.34 : n === 1 ? -0.3 * sm((s - 0.06) / 0.22) : n === 2 ? mix(-0.3, 0.34, sm((s - 0.06) / 0.24)) : 0; if (go) out_ = 0.16 - u;
+    } else if (step === 3 && !go) {
+      if (n === 1) { k = on(s, 0.085, 0.8); in_ = s - 0.085; run = sm((s - 0.13) / 0.42); long = 0.7; c = 1; out_ = 0.82 - s; }
+      else if (n === 3) { k = on(s, 0.085, 0.95); in_ = s - 0.085; run = sm((s - 0.24) / 0.4); long = 0.6; x = 0.3; z = 0.34; deep = 0.62; c = 2; out_ = 0.97 - s; }
+    } else if (step === 5 && go) { k = on(u, 0.1, 0.5); deep = 0.75; in_ = u - 0.1; run = sm((u - 0.15) / 0.3); long = 0.45; c = 3; out_ = 0.52 - u; }
+    if (k <= 0) return;
+    // Along the line from him to it: it goes in at the far end, and he hauls it home to him.
+    const y = this.yaw, m = this.s.set(-Math.sin(y), 0, -Math.cos(y)).applyQuaternion(this.q.copy(q).invert()), al = Math.hypot(m.x, m.z) || 1, dx = m.x / al, dz = m.z / al; x += dx * long * (1 - run) - dz * side; z += dz * long * (1 - run) + dx * side;
+    const top = backOf(x, z, bare); deep = mix(-0.12, deep, sm(in_ / 0.05)) ; if (out_ < 0.14) deep = mix(-0.2, deep, sm(out_ / 0.14));
+    const l = this.s.set(x, top, z); if (deep > 0 && k > 0.5 && c >= 0) GASH.hand.run(c, l, this.dt); l.y -= deep; l.applyQuaternion(q).add(p); const w = this.g.world(l.add(this.drift)), Z = SADDLE.steel; Z.k = k; Z.x = w.x; Z.y = w.y; Z.z = w.z;
   }
   private gone = new Vector3(); private palm = { p: new Vector3(), q: new Quaternion(), bare: 0 }; private s = new Vector3();
   /** How high the back of his hand is under a place, in the fight's own measures. */
