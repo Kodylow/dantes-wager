@@ -325,7 +325,7 @@ export default level(k, {
     { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'f2' }, say('The great one does not look where his hammer falls. Stand so that it falls on the other.')] },
     { id: 'yard2', cleared: 'f2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'bars:way', on: false }, say('The iron is up. Go on to the gate.')] },
     { id: 'gate', zone: gate(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },
-    { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, { do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Hold before the gate')] },
+    { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, { do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Hold before the gate'), say('Fire stands at the four corners. Hold {hand} beside it to take it up, and let go to throw it.')] },
     { id: 'siege2', cleared: 'w1', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'w2' }] },
     { id: 'siege3', cleared: 'w2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'thousand', on: true }, goal('They do not end. Stand')] },
     { id: 'siege4', after: 'siege3', delay: 16, actions: [save, { do: 'heal' }] },
