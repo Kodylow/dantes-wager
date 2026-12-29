@@ -41,7 +41,7 @@ Merge the integration branch, then read `docs/MECHANICS.md` (what a level can us
 - **Answers carry over.** `sim.choices[sceneId]` is the option picked in a scene, kept between levels and visits. `chose: { scene, option }` on a trigger opens it only for that answer; `option: null` means never asked. Always give the never-asked player a way through: the bot is one.
 - **Checkpoints land.** One reached in mid-air, on a wall, on a false floor or in fire is saved where the player next stands safely.
 - **Guardians are in the sim.** `guardians: [...]` on a level is enough: sim, bot, picture and every tool know them.
-- **Mercy.** From the third death at one checkpoint, blows hurt less. Do not tune a fight around it.
+- **Mercy.** From the second death on, blows hurt less and cuts bite deeper; each checkpoint reached takes one step back. It is a net, not a plan: do not tune a fight around it.
 - **Why the player died** is `sim.cause`.
 
 Prefix every scene id with its level (`lust-francesca`): two scenes with one id silently become one, and the lab reports it as broken.
