@@ -24,7 +24,15 @@ export interface LuciferSpec extends Base {
   clock: { still: number; opening: number; wind: number };
   gusts: { zone: Zone; /** Unit vector the wind blows toward. */ dir: V3; /** Metres per second it drives whoever stands in the open. */ strength: number }[];
   /** At the hip, where down becomes up: inside `zone` the player turns round and comes out at `to`. */
-  turn: { zone: Zone; to: V3; yaw: number };
+  turn: {
+    zone: Zone; to: V3; yaw: number;
+    /** The level rolls the visible world itself, by `rolled`: the camera stays level, and the player stays where they stood (`to` and `yaw` are not used). */
+    world?: true;
+    /** Length of the roll. Default 3.6. */
+    seconds?: number;
+    /** Camera distance to ask for at the height of the roll. */
+    dist?: number;
+  };
   /** Reaching this after the turn ends it. */
   end: Zone;
 }
@@ -41,6 +49,8 @@ export interface GuardianEvent { id: string; kind: GuardianKind; what: string; p
 /** All that a guardian may do to the world. Everything goes through here, so the sim can change underneath. */
 export interface Host {
   readonly level: Level; readonly world: World; readonly player: Player; readonly time: number;
+  /** Where the player will respawn. A new object each time a checkpoint is taken. */
+  readonly checkpoint: V3;
   /** Seeded, so every run replays exactly. */
   rand(): number;
   /** True only on the tick the button goes down. */
