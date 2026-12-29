@@ -11,6 +11,7 @@ import type { Enemy, Player } from '../../sim/sim.ts';
 import { POWERS } from '../../sim/arsenal/powers.ts';
 import type { PowerId } from '../../sim/arsenal/types.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
+import { SHOTS } from '../../sim/rivals/forms.ts';
 import { bodyOf, clipOf, HERO_LIKE } from '../arsenal/standin.ts';
 import { FINISH, heroMove, type FinishId, type React, type Side, type Way } from '../../sim/combat/moves.ts';
 import { executionOf } from '../../sim/combat/executions.ts';
@@ -91,7 +92,7 @@ export class FoeReader {
       return cue(`${who}/death/${this.how}`, e.t, 3);
     }
     this.fin = null; this.how = '';
-    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id)}`, e.act.t, m.dur, who === 'archer' && e.act.id === 'shot' ? [T.archer.loose] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
+    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id, who)}`, e.act.t, m.dur, who === 'archer' && SHOTS[e.act.id] ? [SHOTS[e.act.id][0].at] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
     switch (st) {
       case 'launch': case 'fall': return cue(`${who}/${st}`, this.in, 1);
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);

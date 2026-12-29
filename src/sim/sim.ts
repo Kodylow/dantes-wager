@@ -12,6 +12,7 @@ import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fi
 import { Horde } from './horde/horde.ts';
 import { Rivals, type Body as RivalBody } from './rivals/rivals.ts';
 import type { Rival } from './rivals/record.ts';
+import { SHOTS } from './rivals/forms.ts';
 import { POWERS } from './arsenal/powers.ts';
 import { DOOM, type DoomKind } from './arsenal/doom.ts';
 import { Grasp, type Hand, type Source } from './combat/grasp.ts';
@@ -643,13 +644,13 @@ export class Sim {
     if (P.state === 'finish') this.shot = Math.max(this.shot, 1.2); // no arrow meets him as he turns from the dead: he could not have seen it
     const clear = d < K.reach + 2 && this.world.ray({ ...e.p, y: e.p.y + 1.4 }, { ...P.p, y: P.p.y + 1.1 }) >= 1;
     const seen = this.shot < -T.rhythm.behind || Math.abs(angDiff(to + Math.PI, this.gaze)) < T.rhythm.view;
-    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && seen && !blade) { this.fight.start(e, kick ? 'kick' : 'shot'); this.shot = 1.4 + this.rand() * 0.8; }
+    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && seen && !blade) { this.fight.start(e, kick ? 'kick' : e.rival ? Object.keys(e.rival.moves).find(k => k in SHOTS)! : 'shot'); const L = SHOTS[e.act!.id]; this.shot = 1.4 + this.rand() * 0.8 + (L ? L[L.length - 1]!.at - L[0]!.at : 0); }
     else if (d > K.reach || !clear) this.approach(e, d, to, K.speed, walk); /* round whatever is in the way */ else if (d < 6) { const b = fwd(to + Math.PI), g = this.world.ground(e.p.x + b.x * 0.6, e.p.z + b.z * 0.6, e.p.y + T.step, 0.1); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, 2.4); } // gives ground, but not off its own ledge
   }
-  loose(e: Enemy) {
+  loose(e: Enemy, off = 0) {
     const P = this.player, p = { ...e.p, y: e.p.y + 1.4 }, k = hdist(e.p, P.p) / T.arrow.speed * 0.5, moving = P.state === 'climb' ? v() : P.vel;
     const x = P.p.x + moving.x * k - p.x, y = P.p.y + 1.1 - p.y, z = P.p.z + moving.z * k - p.z, l = Math.hypot(x, y, z) || 1, s = T.arrow.speed / l;
-    this.arrows.push({ id: this.shots++, p, vel: v(x * s, y * s, z * s), from: { ...e.p }, shooter: e.id, dmg: T.enemy.archer.dmg, t: 0, returned: false }); this.emit({ t: 'shoot', p: { ...p } });
+    this.arrows.push({ id: this.shots++, p, vel: v((x * Math.cos(off) - z * Math.sin(off)) * s, y * s, (x * Math.sin(off) + z * Math.cos(off)) * s), from: { ...e.p }, shooter: e.id, dmg: T.enemy.archer.dmg, t: 0, returned: false }); this.emit({ t: 'shoot', p: { ...p } });
   }
   private shafts() {
     const P = this.player; if (!this.arrows.length) return;
@@ -658,7 +659,7 @@ export class Sim {
       if (a.t > T.arrow.life || this.world.ray(a.p, to) < 1) return false;
       const near = (q: V3) => { const ex = to.x - a.p.x, ez = to.z - a.p.z, u = clamp(((q.x - a.p.x) * ex + (q.z - a.p.z) * ez) / (ex * ex + ez * ez || 1), 0, 1), y = a.p.y + (to.y - a.p.y) * u; return Math.hypot(a.p.x + ex * u - q.x, a.p.z + ez * u - q.z) < T.arrow.r && y > q.y - 0.1 && y < q.y + T.height; };
       if (a.returned) {
-        const e = this.fight.live().find(o => near(o.p)); a.p = to; if (!e) return true;
+        const e = this.fight.live().find(o => near(o.p)); a.p = to; if (!e) return true; if (this.rivals.catches(e)) { const x = P.p.x - to.x, y = P.p.y + 1.1 - to.y, z = P.p.z - to.z, k = T.arrow.speed / (Math.hypot(x, y, z) || 1); a.returned = false; a.t = 0; a.vel = v(x * k, y * k, z * k); a.from = { ...e.p }; a.shooter = e.id; return true; }
         const dmg = Math.min(e.hp, T.arrow.returned); e.hp -= dmg; e.seen = 1; if (e.hp <= 0) this.fight.slay(e, 'arrow', dmg); else { this.emit({ t: 'hit', p: { ...e.p }, target: e.id, heavy: true, move: 'arrow', dmg }); e.act = null; e.state = 'stagger'; e.t = T.stagger; } return false;
       }
       const hit = near(P.p); a.p = to; if (!hit || P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'finish' || P.state === 'ask' && P.ask?.id === 'wrath' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo) return true;
@@ -668,7 +669,7 @@ export class Sim {
       }
       if (P.state === 'guard' && Math.abs(angDiff(yawOf(a.from.x - P.p.x, a.from.z - P.p.z), P.yaw)) < T.block.arc) { P.guard -= 12; P.sinceGuard = 0; this.bruise(a.dmg * T.block.chip, a.shooter); this.emit({ t: 'clash', p: { ...P.p }, by: a.shooter, way: 'thrust' }); return false; }
       if (Math.abs(angDiff(yawOf(a.from.x - P.p.x, a.from.z - P.p.z), P.yaw)) < T.block.arc && this.grasp.shield(a.dmg)) return false;
-      this.hurt(a.dmg * (this.enemies.find(o => o.id === a.shooter)?.common ? T.common.shot : 1), a.from, 'blow', a.shooter); return false;
+      this.hurt(a.dmg * (this.enemies.find(o => o.id === a.shooter)?.common ? T.common.shot : 1), a.from, 'blow', a.shooter); const o = this.enemies.find(o => o.id === a.shooter), L = o?.act && SHOTS[o.act.id]; if (o?.rival && L) o.act!.n = L.length; /* one mistake costs one arrow: he is reeling, and could not answer the rest */ return false;
     });
   }
   get parryWindow() { return this.tired ? T.parryStale : this.level.ire && this.band === 'righteous' ? T.parryWinRight : T.parryWin; }
