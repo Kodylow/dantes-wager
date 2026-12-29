@@ -8,7 +8,7 @@ interface Data { buffer: ArrayBufferLike; byteOffset: number; byteLength: number
 /** three.js sends a buffer marked as changing often with every picture, changed or not: a heap of the dead is four megabytes. Whoever writes to one says so with `needsUpdate`, so an old version is known by its number. */
 export function thrift(r: WebGPURenderer) {
   const A = (r as unknown as { _attributes: { get(a: unknown): { version?: number }; update(a: BufferAttribute | InterleavedBuffer, type: number): void } })._attributes, update = A.update;
-  A.update = function (a, type) { if (a.usage === DynamicDrawUsage && A.get(a).version === a.version) return; update.call(this, a, type); };
+  A.update = function (a, type) { if (!(globalThis as any).__old && a.usage === DynamicDrawUsage && A.get(a).version === a.version) return; update.call(this, a, type); };
 }
 /** Gathers the writes made on a device's queue. Their order among themselves, and against the work handed over between them, stays as it was. */
 export function gather(device: GPUDevice) {
@@ -20,7 +20,7 @@ export function gather(device: GPUDevice) {
   const known = (b: GPUBuffer, at: number, n: number) => { const old = sent.get(b); if (old?.length !== n) { sent.set(b, words.slice(at, at + n)); return false; } let i = 0; while (i < n && old[i] === words[at + i]) i++; if (i === n) return true; old.set(words.subarray(at, at + n)); return false; };
   Q.writeBuffer = ((b: GPUBuffer, to: number, data: Data | ArrayBuffer, from = 0, size?: number) => {
     const one = (data as Data).BYTES_PER_ELEMENT ?? 1, skip = from * one, n = size === undefined ? data.byteLength - skip : size * one; if (!n) return;
-    if (n > BIG || n % 4 || to % 4) { post(); sent.delete(b); write(b, to, data as ArrayBuffer, from, size); return; }
+    if (n > BIG || n % 4 || to % 4 || (globalThis as any).__old) { post(); sent.delete(b); write(b, to, data as ArrayBuffer, from, size); return; }
     if (used + n > PARCEL) post();
     const view = data as Data; bytes.set(new Uint8Array((view.buffer ?? data) as ArrayBuffer, (view.byteOffset ?? 0) + skip, n), used);
     if (to === 0 && n >= SMALL && !(b.usage & GPUBufferUsage.STORAGE)) { if (known(b, used / 4, n / 4)) return; } else sent.delete(b);
