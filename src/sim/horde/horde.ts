@@ -10,6 +10,7 @@ export const HORDE = {
   /** Seconds after a long finisher before they dare to close in again. */ awe: 1.1,
   /** Metres between two bodies pressed together, and how far apart they would like to be. */ body: 0.62, room: 1.05,
   /** How far they stand off from a long finisher. */ floor: 3.7,
+  /** Seconds before he swings a man that they come in on him. */ dare: 0.8,
   /** How close the front stands, and how much closer in a surge. */ front: 2.15, surge: 0.95,
   /** Running speed as a share of the kind's own; in a surge; in flight. */ run: 1.25, rush: 1.5, flee: 1.3, /** With fewer than this about him, the rest come at the run. */ thick: 12,
   /** Seconds between surges, how long one lasts, and how wide it is to each side (radians). */ every: [3.2, 3], lasts: 1.5, wide: 0.8,
@@ -99,6 +100,8 @@ export class Horde {
   private hush = -9;
   /** How close this one wants to stand. */
   hold(e: Enemy) {
+    // While he is bent over the one he means to swing, they come in on him. That is their mistake.
+    const X = this.s.player.fin, L = X && executionOf(X.id); if (X && L?.swing && !X.killed && this.s.player.t > L.swing.turns[0][0] - HORDE.dare) return HORDE.front + (e.rank > 9 ? 0.8 : 0) + (e.rank > 18 ? 0.8 : 0);
     if (this.awed) return HORDE.floor + (e.rank > 9 ? 0.9 : 0) + (e.rank > 20 ? 0.9 : 0); const H = HORDE, k = e.spawn.kind === 'hound' ? 0.5 : 0, w = this.wave; if (w.t > 0 && e.rank < 16 && Math.abs(angDiff(this.at(e), w.a)) < H.wide) return H.front - H.surge + 0.5 + k;
     return H.front + k + (e.rank > 5 ? 0.9 : 0) + (e.rank > 14 ? 0.8 : 0) - (e.eager ? 0.8 : 0);
   }

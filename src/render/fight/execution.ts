@@ -121,6 +121,7 @@ S.flames({ x: c.x, y: c.y + 0.1, z: c.z }, 7, 0.2, 2.5 + 5 * u, 0.34 * (0.5 + u)
       case 'claw': this.tools!.mire(g, y, 0.35); S.chips(g, UP, 16, 3, 0.5, y, 0.035, MUD); jolt(0.25); break;
       // The floor comes up. It is thrown wide of them, on both sides.
       case 'quake': for (const s of [-1, 1]) { const q = this.at(n, 'stage'), d = dir([s * 0.85, 0, -2.3]), l = Math.hypot(0.85, 2.3), f = { x: q.x + d.x * l, y: y + 0.05, z: q.z + d.z * l }; crack(f, 1.7, 14); S.skirt(f, UP, 22, 4.4, 0.6, 1.3, 0.55, y); S.chips(f, UP, 34, 6.5, 0.7, y, 0.075); S.chips(f, UP, 24, 4, 0.9, y, 0.04); S.puff(f, UP, 14, 3.4, 0.7, 0.6, 1.1, 0.4, y); } crack(g, 1.2, 10); S.skirt(g, UP, 12, 3.4, 0.4, 0.9, 0.4, y); shock.hit(p, 0.7, 0.3); jolt(1.5); break;
+      case 'swing': S.skirt(g, UP, 12, 3.2, 0.5, 0.7, 0.3, y); blood.spray(p, UP, 10, 3.5, 0.9, y, 1.1, 0.3); jolt(0.35); break;
       case 'splash': S.puff(p, way, 6, 2.4, 0.8, 0.25, 0.4, 0.2, y, [0.6, 0.7, 0.75], 0.2); shock.hit(p, 0.35, 0.18); jolt(0.6); break;
       case 'drown': jolt(0.2); break;
       case 'spill': S.skirt(g, UP, 10, 2.4, 0.4, 0.5, 0.25, y); blood.pool(g, 1.3, 1.2); for (let i = 0; i < 6; i++) { const u = i * 1.047; blood.spray({ x: p.x + Math.cos(u) * 0.2, y: p.y - 0.05, z: p.z + Math.sin(u) * 0.2 }, { x: Math.cos(u) * 0.5, y: -0.6, z: Math.sin(u) * 0.5 }, 12, 2.6, 0.5, y, 1.5, 0.4); } blood.sheet(p, { x: 0, y: -1, z: 0 }, { x: 1, y: 0, z: 0 }, 2.6, 0.5, y); jolt(0.6); break;
