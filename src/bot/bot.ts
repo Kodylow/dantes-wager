@@ -5,7 +5,7 @@ import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
 import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
-import { ward, wrath } from './casts.ts';
+import { pupil, ward, wrath } from './casts.ts';
 
 /** skill 1 parries on time; lower skill reacts late or not at all. */
 export interface Profile { skill: number; aggression: number }
@@ -37,7 +37,7 @@ export class Bot {
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
     if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
     const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
-    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3);
+    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
     inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
     return inp;
   }
@@ -48,6 +48,7 @@ export class Bot {
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
     if (this.wing(inp)) return;
+    if (this.sim.player.state === 'air') { const n = this.sim.enemies.find(e => e.wing?.up && e.wing.mode === 'nest' && LIVE(e)); if (n && this.sim.player.p.y > n.p.y - 4) return this.rise(inp, n.p); }
     const s = this.sim, P = s.player; let wp = s.level.route[this.i]; const hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     // What he was waiting for has come, and there is no end to those about him: out through them, also when he has woken further back.
@@ -79,6 +80,8 @@ export class Bot {
         if ([...s.armed.keys()].length) return this.hold(inp);
       } else { this.advance(); return; }
     }
+    // He asked from on top of a stone that lies there: it is done, and there is nothing to climb down for.
+    if (wp.mode === 'interact' && d < (wp.r ?? 0.9) && dy < 0 && dy > -2 && P.state === 'ground' && s.level.triggers.some(t => t.interact && s.fired.has(t.id) && t.zone && inZone(P.p, t.zone)) && !s.level.triggers.some(t => t.interact && !t.lie && !s.fired.has(t.id) && t.zone && hdist(t.zone.c, wp.p) < 4)) { this.advance(); return; }
     const m = d + Math.abs(dy); if (m < this.best - 0.05) { this.best = m; this.stuck = 0; } else this.stuck += DT;
     inp.mx = d > 0.05 ? dx / d : 0; inp.mz = d > 0.05 ? dz / d : 0;
     if (P.state === 'climb') {
@@ -235,6 +238,12 @@ export class Bot {
     const strong = wise ? throng > 3 && Math.floor(s.time * 1.3) % 3 === 0 || P.streak.tier > 0 && Math.floor(s.time * 1.1) % 3 === 1 : Math.floor(s.time) % 4 === 0;
     if (strong) inp.heavy = this.n % 3 === 0; else inp.attack = this.n % 2 === 0;
   }
+  /** Up to a floor that no hand reaches: he stands in the nearest wind that rises beside it, and leans out of it when he is high enough. */
+  private rise(inp: Input, to: V3) {
+    const s = this.sim, P = s.player, go = (x: number, z: number, near: number) => { const dx = x - P.p.x, dz = z - P.p.z, d = Math.hypot(dx, dz); if (d > near) { inp.mx = dx / d; inp.mz = dz / d; } else inp.mx = inp.mz = 0; inp.sprint = d > 4; };
+    if (P.p.y > to.y - 1.4) return go(to.x, to.z, 1);
+    const w = s.level.winds.filter(q => q.id && s.isOn(q.id) && q.dir.y > 0.5 && q.zone.c.y + q.zone.h.y > to.y - 3).sort((a, b) => hdist(a.zone.c, to) - hdist(b.zone.c, to))[0]; if (w) { go(w.zone.c.x, w.zone.c.z, 0.4); if (P.state === 'ground' && inZone(P.p, w.zone) && s.blowing(w) && (s.clock + w.phase) % w.period < w.on * 0.4) inp.jump = this.n % 8 < 6; } this.stuck = 0;
+  }
   private fight(inp: Input) {
     const s = this.sim, P = s.player, wise = this.pr.skill >= 0.8, away = (e: Enemy) => hdist(e.p, P.p), tap = this.n % 2 === 0; if (P.state === 'finish') return;
     const live = s.enemies.filter(e => !ASLEEP.includes(e.state)).sort((a, b) => away(a) - away(b)), foes = live.filter(e => (e.state === 'launch' || flying(e) && e.p.y - P.p.y < 1.4 || Math.abs(e.p.y - P.p.y) < 2.5) && e.state !== 'fall' && this.reachable(e));
@@ -253,6 +262,8 @@ export class Bot {
       else if (soon < 0.13) inp.parry = tap;
       if (P.sink > 0.4 && soon > 0.3) this.sway(inp); return;
     }
+    // Those who mend far over his head are not left to it: up after them on the wind.
+    const nest = live.find(e => e.wing?.up && e.wing.mode === 'nest'); if (nest && (nest.p.y - P.p.y > 2.2 || P.state === 'air') && !foes.some(e => !flying(e) && away(e) < 5 && helpless(e))) { this.rise(inp, nest.p); return; }
     const open = (e: Enemy) => helpless(e) || e.state === 'recover' && !e.landed && e.t > 0.15 || !!e.act && e.act.t >= actOf(e)!.open;
     const tgt = foes.find(e => (e.state === 'broken' || e.state === 'kneel') && away(e) < 6) ?? foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;

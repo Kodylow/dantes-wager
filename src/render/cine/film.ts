@@ -1,4 +1,4 @@
-import type { Cast, Line, Scene, Shot } from '../../story/types.ts';
+import type { Cast, Line, Pose, Scene, Shot } from '../../story/types.ts';
 import type { V3 } from '../../sim/types.ts';
 import { angDiff, clamp, lerp } from '../../sim/math.ts';
 import type { Beat } from './beats.ts';
@@ -11,6 +11,8 @@ export interface Film {
   cut?: 'cut' | 'dip';
   /** Hand-held sway: 0 a tripod, 1 the usual breath, 2 to 3 fear. */
   hand?: number;
+  /** The picture lies over on its side, or stands on its head: radians at the start and at the end of the shot. Left level for those who asked for less motion. */
+  roll?: [number, number];
   /** `line` keeps the camera on the straight line between `from` and `to`. By default a move round one subject follows an arc. */
   path?: 'arc' | 'line';
   /** Strength of the lights that touch only the figures. 1 is usual, 0 leaves them to the place. */
@@ -19,6 +21,10 @@ export interface Film {
   side?: 'left' | 'right';
   /** Who, or what point, is sharp. By default the speaker if in the picture, otherwise what the camera looks at. */
   focus?: string | V3;
+  /** How soft what is not in focus gets: 1 is usual, 0 leaves everything sharp. */
+  soft?: number;
+  /** The picture comes up out of black between these two moments of the shot, 0 to 1. Until then there is only the sound. */
+  black?: [number, number];
   /** Leave the framing exactly as written: no headroom, no stepping out of rock. */
   exact?: boolean;
   /** What strikes, breaks and burns in this shot, and when (beats.ts). */
@@ -65,9 +71,20 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Top of the head and its middle, above the feet; null for a figure with no head to speak of. */
 export function headOf(c: Cast): number | null {
   const h = HEAD[c.who.toLowerCase()] ?? 1.62; if (!h) return null;
-  switch (c.pose) { case 'kneel': case 'weep': return h * 0.62; case 'sit': return h * 0.7; case 'fallen': case 'frozen': return null; default: return h; }
+  switch (c.pose) { case 'kneel': return h * 0.7; case 'weep': return h * (same(c.who, 'dante') ? 0.92 : 0.62); case 'sit': return h * 0.7; case 'fallen': case 'wake': case 'frozen': return null; default: return h; }
 }
-export const placeOf = (c: Cast, u: number): V3 => c.to ? mixV(c.p, c.to, u) : c.p;
+/** Gets going, goes, and stops: a man does not start at full pace. */
+const pace = (u: number, soft: number) => { u = clamp(u, 0, 1); const v = 1 / (1 - soft); return u < soft ? v * u * u / (2 * soft) : u > 1 - soft ? 1 - v * (1 - u) * (1 - u) / (2 * soft) : v * (u - soft / 2); };
+export const placeOf = (c: Cast, u: number): V3 => { let p = c.to ? mixV(c.p, c.to, u) : c.p; for (const a of c.then ?? []) if (a.to && u > a.at) p = mixV(p, a.to, pace((u - a.at) / ((a.by ?? 1) - a.at), 0.18)); return p; };
+export const walks = (c: Cast) => !!c.to || !!c.then?.some(a => a.to);
+/** What he is doing at `u`. */
+export function doing(c: Cast, u: number) {
+  let pose: Pose = c.pose ?? 'stand', yaw = c.yaw, eyes: string | V3 | null | undefined = c.eyes, hand: V3 | null | undefined = c.hand;
+  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
+  return { pose, yaw, eyes, hand };
+}
+/** The point somebody looks at: another's eyes, or the place itself. */
+export function sight(s: Shot, eyes: string | V3 | null | undefined, u: number): V3 | null { if (!eyes) return null; if (typeof eyes !== 'string') return eyes; const c = s.cast?.find(q => same(q.who, eyes)); if (!c) return null; const p = placeOf(c, u); return { x: p.x, y: p.y + (headOf({ ...c, pose: doing(c, u).pose }) ?? 0.5), z: p.z }; }
 export const speaker = (s: Shot, l: Line | undefined = s.line) => l ? s.cast?.find(c => same(c.who, l.who)) : undefined;
 
 /** Position of a point in the picture, -1 to 1 each way, and its distance ahead. */

@@ -8,6 +8,9 @@
 - **In and out.** Play closes to black and the scene opens. If Dante ends the scene where the player stands, the camera walks back to the shoulder with no cut.
 - **Questions.** The last shot goes on creeping in until the player answers.
 
+## Words
+`line.text` is Longfellow, word for word, with its `ref`. `line.plain` is what the player reads: short enough to be understood at the speed of speech, made by us from the Italian. A line without one fails `src/story/plain.test.ts`.
+
 ## Asking for more
 `film` on a shot, all optional (`film.ts` has the details):
 
@@ -15,6 +18,7 @@
 |---|---|
 | `cut: 'dip'` | Through black, for a change of time or place. `'cut'` forces a straight cut |
 | `hand` | 0 a tripod, 1 the usual breath, 2 to 3 fear |
+| `roll` | `[from, to]` in radians: the picture lies over. `Math.PI` stands it on its head |
 | `key`, `rim` | Strength of the two lights. 0 leaves the figures to the place |
 | `side` | Which side of the picture the key comes from |
 | `path: 'line'` | Straight from `from` to `to`, however far round |
@@ -38,8 +42,19 @@ A shot's `beats` (`beats.ts`) each happen once, `at` so far through the shot. Th
 
 A great moment wants one long take, one blow that everything answers to, and slow motion once. Fire in front of a figure hides it: let the tall flames die and keep low ones.
 
+## Acting
+A scene lives on who looks at whom, and when. All of it is in the shot's `cast` (`src/story/types.ts`):
+- `eyes`: a name in the same shot, or a point. The head goes, then the neck, then the shoulders. `hand`: a point the left hand is put to: a shoulder, a sleeve, a rock.
+- `then: [{ at, by, to, yaw, pose, eyes, hand }]`: what he does during the shot, each from `at` (0 to 1). `to` with `by` walks him there with real steps. `eyes: null` or `hand: null` lets go.
+- Poses for two people: `offer` holds out the forearm, `level` puts the point of the sword to somebody, `sink` lets it fall, `beg` kneels with the face lifted, `hands` looks at his own two hands, `crawl`.
+- Two of one kind need a number: `shade#1`, `shade#2`.
+- `film.black: [from, to]`: the picture comes up out of the dark between those moments, and until then there is only sound.
+- `plain`: our own plain English, which the screen shows; `text` stays Longfellow, word for word.
+- A shot without a line is worth as much as one with. Give a look two seconds, a hand three.
+
 ## Looking
 - `node src/render/cine/play.mjs heresy.farinata --from 2.1 --secs 10` films a scene as the player sees it. Use this for anything that moves. Photographs restart the scene every time, which makes cloth look as if it shivers.
+- With `--out film.mp4` it makes a film, and `node src/render/cine/sound.mjs film.mp4` gives that its sound. The two bars are cut off. `--dry` writes only what is heard, in seconds, so a sound can be tried without drawing.
 - `node src/render/cine/review.ts <level>` reads every shot against the solids: feet off the ground, speakers behind walls, faces too close, jump cuts. Each line is a thing to look at, not a verdict.
 - `node src/render/cine/sheet.mjs <level> [--scene id] [--u 0.1,0.5,0.9]` photographs every shot on contact sheets, with the player and the level as they are when the scene happens.
 

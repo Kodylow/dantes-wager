@@ -2,6 +2,7 @@ import { CylinderGeometry, InstancedMesh, LatheGeometry, Matrix4, TorusGeometry,
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { braziers, HERE, RIM, type Furnished } from '../../levels/springs.ts';
 import { skin } from '../materials.ts';
+import { Copies, has, stood } from './pieces.ts';
 import type { PropSet } from './types.ts';
 
 /** A wide iron bowl on three splayed legs, tied by a ring. Its fire is drawn by the elements, which also let it burn low or die. */
@@ -12,5 +13,7 @@ function brazier(): BufferGeometry {
   return mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g))!;
 }
 export default Object.fromEntries((Object.keys(HERE) as Furnished[]).filter(id => braziers(id).length).map(id => [`braziers:${id}`, () => {
-  const all = braziers(id), m = new InstancedMesh(brazier(), skin('iron'), all.length); all.forEach((s, i) => m.setMatrixAt(i, new Matrix4().makeRotationY(i * 1.3).setPosition(s.p!.x, s.p!.y, s.p!.z))); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); return m;
+  const all = braziers(id); // Where a level brings a basket grown for it, that stands under the fire.
+  if (id === 'lust' && has('brazier')) return new Copies('brazier', all.map((s, i) => stood('brazier', [s.p!.x, s.p!.y - RIM, s.p!.z], [1.05, RIM + 0.32, 1.05], i * 1.3)), { tint: [0.7, 0.7, 0.75] }, 14);
+  const m = new InstancedMesh(brazier(), skin('iron'), all.length); all.forEach((s, i) => m.setMatrixAt(i, new Matrix4().makeRotationY(i * 1.3).setPosition(s.p!.x, s.p!.y, s.p!.z))); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); return m;
 }])) as PropSet;

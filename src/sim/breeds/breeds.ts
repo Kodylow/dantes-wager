@@ -8,33 +8,36 @@ import { BREED, BREED_MOVES } from './moves.ts';
 
 /** A foe with a breed. `up`: the wind has it, and nothing that walks applies to it. */
 export interface Wing {
-  up: boolean; /** come: in from the storm. ride: round him. dive: through him. grip: in the giant's hand. seek: back to the other of the two. */ mode: 'come' | 'ride' | 'dive' | 'grip' | 'seek'; /** Seconds in this mode. */ t: number;
+  up: boolean; /** come: in from the storm. ride: round him. dive: through him. grip: in the giant's hand. seek: back to the other of the two. nest: the two, up on a stone, mending. */ mode: 'come' | 'ride' | 'dive' | 'grip' | 'seek' | 'nest'; /** How many of their stones they have used. */ nests: number; /** Seconds in this mode. */ t: number;
   /** Where it rides: angle about him, metres out, metres up; which way round. */ a: number; r: number; h: number; way: number;
   v: V3; from: V3; to: V3; out: V3; /** The other of the two, whoever holds it, or whom it holds. */ mate: string | null; /** Seconds: on foot, until its next turn. */ foot: number; next: number;
 }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k, ORDINARY = new Set(['chase', 'circle', 'windup', 'strike', 'recover', 'vault', 'idle']);
 export const flying = (e: Enemy) => !!e.wing?.up;
 export class Breeds {
-  private s: Sim; private wait = 1.4;
+  private s: Sim; private wait = 1.4; private both = 4;
   constructor(s: Sim) { this.s = s; }
   /** What a foe begins with. */
   static born(breed: string | undefined, id: string): Wing | null {
-    if (!breed) return null; let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const k = (n: number) => (h >>> n & 255) / 255, C = BREED.carried;
-    return { up: breed !== 'hurler', mode: 'come', t: 0, a: k(0) * Math.PI * 2, r: mix(C.r[0], C.r[1], k(8)), h: mix(C.h[0], C.h[1], k(16)), way: 1, v: { x: 0, y: 0, z: 0 }, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, out: { x: 0, y: 0, z: 0 }, mate: null, foot: k(4), next: breed === 'hurler' ? 0.8 : 1.6 + k(12) * 1.5 };
+    if (!breed) return null; let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const k = (n: number) => (h >>> n & 255) / 255, C = breed === 'claw' ? BREED.claw : BREED.carried;
+    return { up: breed !== 'hurler', mode: 'come', nests: 0, t: 0, a: k(0) * Math.PI * 2, r: mix(C.r[0], C.r[1], k(8)), h: mix(C.h[0], C.h[1], k(16)), way: 1, v: { x: 0, y: 0, z: 0 }, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, out: { x: 0, y: 0, z: 0 }, mate: null, foot: k(4), next: breed === 'hurler' ? 0.8 : 1.6 + k(12) * 1.5 };
   }
-  private riders(id = 'carried') { return this.s.enemies.filter(e => e.wing?.up && e.spawn.breed === id && e.state !== 'dead' && e.state !== 'dormant'); }
+  private riders(id?: string) { return this.s.enemies.filter(e => e.wing?.up && (id ? e.spawn.breed === id : e.spawn.breed === 'carried' || e.spawn.breed === 'claw') && e.state !== 'dead' && e.state !== 'dormant'); }
   private get him() { return this.s.player.state !== 'dead' && this.s.player.state !== 'finish' && this.s.player.state !== 'fly'; }
 
   /** Once a tick, before the foes: whose turn it is to come down. */
   direct() {
-    const s = this.s, P = s.player, up = this.riders(); if (!up.length) { this.wait = Math.max(this.wait, 0.6); return; } if (!this.him || (this.wait -= DT) > 0) return;
+    const s = this.s, P = s.player, up = this.riders(); this.both -= DT; if (!up.length) { this.wait = Math.max(this.wait, 0.6); return; } if (!this.him || (this.wait -= DT) > 0) return;
     if (up.some(e => e.act)) return; const G = BREED.carried.gap;
     // Nothing on the ground may land in the same breath.
     if (s.enemies.some(e => e.act && !e.wing?.up && Math.abs(impact(e) - 0.96) < 0.4)) return;
     const ready = up.filter(e => e.wing!.mode === 'ride' && hdist(e.p, P.p) < BREED.carried.far && this.clear(e));
     const seen = (e: Enemy) => Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze)); ready.sort((a, b) => a.last - b.last + (seen(a) - seen(b)) * 1.5); const e = ready[0]; if (!e) return;
     if (seen(e) > 1.5 && this.wait > -1.2) return; // from behind only if nobody in front will
-    this.begin(e, 'swoop'); this.wait = (1.1 + G[Math.min(G.length - 1, up.length - 1)] * (0.85 + s.rand() * 0.4)) / s.ease; s.fight.token = Math.max(s.fight.token, 0.9);
+    // Two of the Claws, from two sides.
+    const claw = e.spawn.breed === 'claw', q = claw && this.both <= 0 ? ready.find(o => o !== e && o.spawn.breed === 'claw' && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), yawOf(e.p.x - P.p.x, e.p.z - P.p.z))) > BREED.claw.apart) : undefined;
+    if (q) { this.both = BREED.claw.every[0] + s.rand() * (BREED.claw.every[1] - BREED.claw.every[0]); for (const [o, m] of [[e, q], [q, e]] as const) { this.begin(o, 'pincer'); o.wing!.mate = m.id; } this.wait = 3.2 / s.ease; s.fight.token = Math.max(s.fight.token, 1.6); return; }
+    this.begin(e, claw ? 'gaff' : 'swoop'); this.wait = (1.1 + G[Math.min(G.length - 1, up.length - 1)] * (0.85 + s.rand() * 0.4)) / s.ease; s.fight.token = Math.max(s.fight.token, 0.9);
   }
   private clear(e: Enemy) { const P = this.s.player.p; return this.s.world.ray({ x: e.p.x, y: e.p.y + 0.9, z: e.p.z }, { x: P.x, y: P.y + 1.2, z: P.z }) >= 1; }
   private begin(e: Enemy, id: string) { const w = e.wing!; this.s.fight.start(e, id); w.mode = 'dive'; w.t = 0; w.from = { ...e.p }; w.to = { ...this.s.player.p }; }
@@ -66,7 +69,7 @@ export class Breeds {
   }
   /** On its feet it fights as any shade does, until the wind takes it up again. */
   private afoot(e: Enemy, w: Wing): boolean {
-    const s = this.s, C = BREED.carried, pair = e.spawn.breed === 'clasped', mate = pair ? this.mate(e) : null, low = !(pair && mate) && s.player.p.y - e.p.y > 2.5; if (e.state !== 'launch' && e.state !== 'down') w.foot += DT * (low ? 6 : 1); if (e.act || e.state !== 'chase' && e.state !== 'circle' || s.arsenal.held(e.id)) return false; if (pair && !mate && !low) return false;
+    const s = this.s, C = e.spawn.breed === 'claw' ? { ...BREED.carried, foot: BREED.claw.foot } : BREED.carried, pair = e.spawn.breed === 'clasped', mate = pair ? this.mate(e) : null, low = !(pair && mate) && s.player.p.y - e.p.y > 2.5; if (e.state !== 'launch' && e.state !== 'down') w.foot += DT * (low ? 6 : 1); if (e.act || e.state !== 'chase' && e.state !== 'circle' || s.arsenal.held(e.id)) return false; if (pair && !mate && !low) return false;
     if (w.foot < (pair ? BREED.clasped.foot : mix(C.foot[0], C.foot[1], e.side > 0 ? 0.2 : 0.8))) return false;
     if (pair && mate) { const q = mate; if (q.act || q.state !== 'chase' && q.state !== 'circle' && !q.wing!.up) return false; }
     w.up = true; w.mode = pair && mate ? 'seek' : 'ride'; w.t = 0; w.next = 2; w.v = { x: 0, y: C.lift, z: 0 }; w.a = yawOf(e.p.x - s.player.p.x, e.p.z - s.player.p.z); s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'up' }); return true;
@@ -84,7 +87,7 @@ export class Breeds {
     const g = s.world.ground(n.x, n.z, Math.max(e.p.y, n.y) + 0.5, 0.2); e.p.y = g && n.y < g.y ? g.y : n.y; return Math.hypot(n.x - wx, n.z - wz) > 0.05;
   }
   private ride(e: Enemy, w: Wing) {
-    const s = this.s, C = BREED.carried, P = s.player.p;
+    const s = this.s, C = e.spawn.breed === 'claw' ? { ...BREED.carried, v: BREED.claw.v } : BREED.carried, P = s.player.p;
     if (w.mode === 'come') { if (w.t <= DT * 1.5) { const f = fwd(w.a); e.p = { x: P.x + f.x * 34, y: P.y + 13, z: P.z + f.z * 34 }; } if (hdist(e.p, P) < 13) w.mode = 'ride'; }
     // They keep apart: whoever is close behind another hangs back.
     let k = 1; for (const o of this.riders()) if (o !== e && o.wing!.mode !== 'dive') { const q = angDiff(o.wing!.a, w.a); if (Math.abs(q) < 0.7) k += (q > 0 ? -1 : 1) * (q === 0 && o.id < e.id ? -1 : 1) * 0.35; }
@@ -94,7 +97,7 @@ export class Breeds {
   /** Through him: the hanging, the fall, and the way out. The giant's throw is the same without the hanging. */
   private dive(e: Enemy, w: Wing) {
     const s = this.s, P = s.player, A = e.act; if (!A) { w.mode = 'ride'; w.t = 0; return; }
-    const thrown = A.id === 'missile', m = BREED_MOVES.carried[A.id]!, h = m.hits[0]!, warn = thrown ? 0 : BREED.carried.warn, meet = (h.from + h.to) / 2; A.t += DT;
+    const thrown = A.id === 'missile', claw = e.spawn.breed === 'claw', m = BREED_MOVES[claw ? 'claw' : 'carried'][A.id]!, h = m.hits[0]!, warn = thrown ? 0 : claw ? BREED.claw.warn : BREED.carried.warn, meet = (h.from + h.to) / 2; A.t += DT;
     if (A.t < warn) { // it stalls against the wind and looks at him
       const k = Math.exp(-DT * 5); w.v.x *= k; w.v.y = w.v.y * k + 2.2 * DT; w.v.z *= k; this.go(e, w.v.x * DT, w.v.y * DT, w.v.z * DT); w.from = { ...e.p }; e.yaw = turn(e.yaw, yawOf(P.p.x - e.p.x, P.p.z - e.p.z), 9 * DT); e.state = 'windup'; e.t = h.from - A.t; return;
     }
@@ -107,8 +110,19 @@ export class Breeds {
       const u = (A.t - meet) / (m.dur - meet), sp = thrown ? 13 : 15; w.v = { x: w.out.x * sp, y: thrown ? -5 : 13 * u, z: w.out.z * sp }; const was = e.p.y;
       if (this.go(e, w.v.x * DT, w.v.y * DT, w.v.z * DT)) { this.crash(e, w); return; } if (thrown && e.p.y >= was - 0.01) { this.crash(e, w, true); return; }
     }
+    if (A.id === 'pincer' && A.t >= h.to && A.t - DT < h.to && this.grapple(e, w)) return;
     if (A.t < h.from) { e.state = 'windup'; e.t = h.from - A.t; } else if (A.t < h.to) { e.state = 'strike'; e.t = h.to - A.t; if (!e.struck) s.fight.blow(e, h, m); if (e.act !== A) return; } else { A.n = 1; e.state = 'recover'; e.t = m.dur - A.t; }
     if (A.t >= m.dur) { e.act = null; e.state = 'chase'; w.mode = 'ride'; w.t = 0; w.a = yawOf(e.p.x - P.p.x, e.p.z - P.p.z); if (thrown) this.crash(e, w, true); }
+  }
+  /** Both came for him and he was not there: they have hold of each other, and go down together, with whatever lies under them. */
+  private grapple(e: Enemy, w: Wing): boolean {
+    const s = this.s, C = BREED.claw, q = w.mate ? this.foe(w.mate) : null; w.mate = null; if (!q || e.landed || q.landed || q.act?.id !== 'pincer' || Math.hypot(e.p.x - q.p.x, e.p.y - q.p.y, e.p.z - q.p.z) > 3) return false;
+    const mid = { x: (e.p.x + q.p.x) / 2, y: Math.max(e.p.y, q.p.y) + 0.6, z: (e.p.z + q.p.z) / 2 }, away = e.wing!.out; s.emit({ t: 'slam', p: { ...mid }, target: e.id, on: 'foe', speed: 16 }); s.emit({ t: 'wing', p: { ...mid }, by: e.id, as: 'grappled' });
+    for (const [o, side] of [[e, 1], [q, -1]] as const) {
+      const v = o.wing!; v.up = false; v.foot = -C.stun; v.mate = null; v.v = { x: 0, y: 0, z: 0 }; o.act = null; o.struck = false; o.poise = 0; o.hp -= Math.min(o.hp, C.dmg); if (o.hp <= 0) { s.fight.slay(o, 'ledge', C.dmg, 'launch', away, 3); o.hurled = 2; o.vy = 5; continue; }
+      o.p = { x: mid.x + away.z * 0.35 * side, y: mid.y, z: mid.z - away.x * 0.35 * side }; o.state = 'launch'; o.t = 9; o.vy = 5; o.lifted = 1; o.hurled = 1; o.push = { x: away.x * 3.4, z: away.z * 3.4 };
+    }
+    return true;
   }
   /** Into stone, or along the ground: whoever makes him miss is given him. */
   private crash(e: Enemy, w: Wing, floor = false) {
@@ -122,7 +136,7 @@ export class Breeds {
     if (A?.id !== 'heave') {
       if (q?.wing?.mode === 'grip') q.wing.mode = 'ride'; w.mate = null; if (A || e.state !== 'chase' && e.state !== 'circle' || w.next > 0 || !this.him) return false;
       const d = hdist(e.p, P.p), high = P.p.y - e.p.y > 2; if (d > C.far || d < C.near && !high || s.enemies.some(o => o !== e && o.act && impact(o) < 1.4)) return false;
-      const o = this.riders().filter(o => o.wing!.mode === 'ride' && Math.hypot(o.p.x - e.p.x, o.p.y - e.p.y, o.p.z - e.p.z) < C.reach).sort((a, b) => hdist(a.p, e.p) - hdist(b.p, e.p))[0]; if (!o) return false;
+      const o = this.riders('carried').filter(o => o.wing!.mode === 'ride' && Math.hypot(o.p.x - e.p.x, o.p.y - e.p.y, o.p.z - e.p.z) < C.reach).sort((a, b) => hdist(a.p, e.p) - hdist(b.p, e.p))[0]; if (!o) return false;
       s.fight.start(e, 'heave'); w.mate = o.id; w.next = C.every[0] + s.rand() * (C.every[1] - C.every[0]); o.wing!.mode = 'grip'; o.wing!.t = 0; o.wing!.from = { ...o.p }; o.wing!.mate = e.id; this.wait = Math.max(this.wait, 2.6); s.fight.token = Math.max(s.fight.token, 2); return true;
     }
     const m = BREED_MOVES.hurler.heave!; A.t += DT; e.speed = 0; if (A.t < m.track) e.yaw = turn(e.yaw, yawOf(P.p.x - e.p.x, P.p.z - e.p.z), 5 * DT);
@@ -148,12 +162,17 @@ export class Breeds {
     if (!v.up && w.mode !== 'seek') { this.alone(e, w); if (!w.up) s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'parted' }); return; }
     if (w.mode === 'seek') { // both go up to where they can meet, and are open to him on the way
       const to = { x: (e.p.x + q.p.x) / 2, y: Math.max(P.p.y, Math.min(e.p.y, q.p.y)) + C.meet, z: (e.p.z + q.p.z) / 2 }; if (w.t > 8 && !v.up) { this.alone(e, w); return; } if (!v.up) { this.steer(e, w, { ...e.p, y: P.p.y + C.meet }, 3, 12); return; }
-      this.steer(e, w, to, 5, 16); if (Math.hypot(e.p.x - q.p.x, e.p.y - q.p.y, e.p.z - q.p.z) < 1.5) for (const o of [e, q]) { o.wing!.mode = 'ride'; o.wing!.t = 0; o.wing!.next = 2; o.hp = Math.min(T.enemy.umbra.hp, o.hp + T.enemy.umbra.hp * C.whole); if (o === e) s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'whole' }); } return;
+      this.steer(e, w, to, 5, 16); if (Math.hypot(e.p.x - q.p.x, e.p.y - q.p.y, e.p.z - q.p.z) < 1.5) { const n = Math.max(w.nests, v.nests), up = e.spawn.nests?.[n] ?? q.spawn.nests?.[n]; if (up) s.tell('They mend on the stone above. Jump where the wind rises'); for (const o of [e, q]) { o.wing!.mode = up ? 'nest' : 'ride'; o.wing!.nests = n; o.wing!.t = 0; o.wing!.next = 2; o.hp = Math.min(T.enemy.umbra.hp, o.hp + T.enemy.umbra.hp * C.whole); if (o === e) s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'whole' }); } } return;
     }
-    const leads = e.id < q.id; if (w.mode !== 'dive') e.hp = Math.min(T.enemy.umbra.hp, e.hp + C.heal * DT); if (!leads) return; // the one leads, and sets both in their places
+    const leads = e.id < q.id; if (w.mode !== 'dive') e.hp = Math.min(T.enemy.umbra.hp, e.hp + C.heal * (w.mode === 'nest' ? C.brood : 1) * DT); if (!leads) return; // the one leads, and sets both in their places
     const mid = { x: (e.p.x + q.p.x) / 2, y: (e.p.y + q.p.y) / 2, z: (e.p.z + q.p.z) / 2 }; if (w.mode === 'come' && w.t <= DT * 1.5) { const f = fwd(w.a); mid.x = P.p.x + f.x * 30; mid.y = P.p.y + 10; mid.z = P.p.z + f.z * 30; }
     const ghost = { ...e, p: mid, yaw: e.yaw } as Enemy; let fast = 1;
-    if (w.mode === 'come' || w.mode === 'ride') {
+    // They do not begin with him: they settle where he has to come to them.
+    if (w.mode === 'come' && w.nests === 0 && w.t > 0.8 && (e.spawn.nests ?? q.spawn.nests)) { w.mode = 'nest'; w.t = 0; s.tell('They mend each other, out of reach. Jump where the wind rises, and go up after them'); }
+    if (w.mode === 'nest') { // out of his reach, until he comes to them
+      const n = e.spawn.nests?.[w.nests] ?? q.spawn.nests?.[w.nests]; fast = 0.6; if (n) this.steer(ghost, w, { x: n.x, y: n.y + C.hover, z: n.z }, 11, 30);
+      if (!n || w.t > C.stay || P.state !== 'air' && Math.abs(P.p.y - n.y) < 1 && hdist(P.p, n) < C.found) { w.mode = 'ride'; w.t = 0; w.next = 1.1; w.nests++; w.a = yawOf(mid.x - P.p.x, mid.z - P.p.z); }
+    } else if (w.mode === 'come' || w.mode === 'ride') {
       if (w.mode === 'come' && hdist(mid, P.p) < 9) { w.mode = 'ride'; w.t = 0; } w.a += 0.8 * DT; const f = fwd(w.a); this.steer(ghost, w, { x: P.p.x + f.x * C.r, y: P.p.y + C.h + Math.sin(s.time * 1.7) * 0.4, z: P.p.z + f.z * C.r }, w.mode === 'come' ? 18 : C.v, 26);
       w.next -= DT; if (w.mode === 'ride' && w.next <= 0 && this.him && !s.enemies.some(o => o.act && o !== e && impact(o) < 1.6) && s.world.ray({ ...mid, y: mid.y + 1 }, { ...P.p, y: P.p.y + 1.2 }) >= 1) { w.next = C.every[0] + s.rand() * (C.every[1] - C.every[0]); this.begin(e, 'whirl'); w.from = { ...mid }; this.wait = Math.max(this.wait, 2.2); s.fight.token = Math.max(s.fight.token, 1.8); }
     } else if (e.act) {

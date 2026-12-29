@@ -1,15 +1,16 @@
-import { DataTexture, HalfFloatType, NoToneMapping, RenderPipeline, RGBAFormat, Vector4, type Texture, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { DataTexture, HalfFloatType, NoToneMapping, RenderPipeline, RGBAFormat, Vector3, Vector4, Matrix4, type Texture, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Sim } from '../sim/sim.ts';
 import type { Mood } from '../sim/types.ts';
 import { enlarged, small, smoothed } from './post/air.ts';
-import { occlusion } from './post/ao.ts';
+import { contact, occlusion } from './post/ao.ts';
 import { Feel } from './post/feel.ts';
 import { Grade, luma, MOOD } from './post/grade.ts';
-import { blurAt, coc } from './post/lens.ts';
+import { blurAt, coc, swept } from './post/lens.ts';
 import { Eye, makeMeter, Shafts } from './post/light.ts';
 import { ENGRAVE, engrave, engraved, hatchPage } from './post/ink.ts';
 import { Mist } from './post/mist.ts';
+import { without } from './without.ts';
 import { abs, pass, texture, uniform } from 'three/tsl';
 import { tsl, type N } from './post/nodes.ts';
 import { readQuality, saveQuality, SETTINGS, type Quality } from './post/quality.ts';
@@ -36,7 +37,10 @@ export class Post {
   /** Depth of the scene as a node, for effects drawn after it. Changes when the quality does. */
   depth: N = null;
   private shafts: Shafts | null = null; private pupil: Eye | null = null; private renderer: WebGPURenderer; private scene: Scene; private cam: PerspectiveCamera; private q: Quality; private time = 0; private eye: number | null = null;
-  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: engraved, seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
+  /** Off for whoever has asked for less motion. */
+  sweep = true;
+  private past = uniform(new Matrix4()) as N; private seen = new Matrix4(); private stood = new WeakMap<object, Vector3>(); private strides = Array.from({ length: BODIES }, () => new Vector4()); private from = new Vector3(); private faced = new Vector3();
+  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: engraved, seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), shutter: uniform(0), near: uniform(26), far: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
   constructor(r: WebGPURenderer, scene: Scene, cam: Camera, quality: Quality = readQuality()) {
     this.renderer = r; this.scene = scene; this.cam = cam as PerspectiveCamera; this.q = quality; r.toneMapping = NoToneMapping; // the curve is ours, below
     let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; const p = new URLSearchParams(location.search).get('post'); this.split = p === 'off' ? 1 : p === 'split' ? 0.5 : 0; } catch { /* no DOM */ }
@@ -48,29 +52,39 @@ export class Post {
   get quality() { return this.q; }
   /** Rebuilds the pipeline and remembers the choice. */
   setQuality(q: Quality) { saveQuality(q); if (q === this.q) return; this.q = q; this.free(); this.build(); this.rp.needsUpdate = true; }
+  /** Builds the picture again, after parts of it were left out or let back in (without.ts). */
+  redo() { this.free(); this.build(); this.rp.needsUpdate = true; }
   private build() {
     const s = SETTINGS[this.q], { u, grade: g, cam } = this, sp = pass(this.scene, cam); sp.setResolutionScale(s.scale); this.parts.push(sp);
     const colour = sp.getTextureNode('output') as N, depth = this.depth = sp.getTextureNode('depth') as N;
-    const inv = uniform(cam.projectionMatrixInverse), world = uniform(cam.matrixWorld) as N, projY = uniform(1).onRenderUpdate(() => cam.projectionMatrix.elements[5]) as N, far = uniform(1).onRenderUpdate(() => cam.far) as N, aspect = screenSize.x.div(screenSize.y) as N;
+    const inv = uniform(cam.projectionMatrixInverse), world = uniform(cam.matrixWorld) as N, proj = uniform(cam.projectionMatrix) as N, projY = uniform(1).onRenderUpdate(() => cam.projectionMatrix.elements[5]) as N, far = uniform(1).onRenderUpdate(() => cam.far) as N, aspect = screenSize.x.div(screenSize.y) as N;
     const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate(), eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N;
     // A mirror glint of the moon on wet stone is thousands of times brighter than white: uncapped, one such point washed out the whole screen.
-    const glow = bloom((colour as N).min(16), 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
+    const glow = bloom(vec4(colour.rgb.max(0).min(16), 1), 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
     // Half-size pixels lie on the corners between depth's own. Read one of the four, always the same one, or flat ground seen aslant comes out in bands.
     const grid = vec2(tsl.textureSize(depth) as N), still = (p: N): N => viewAt(tsl.floor(p.mul(grid).add(0.25)).add(0.5).div(grid));
     // Occlusion (r) and mist (b) are slow to change across a surface, so both are worked out at half size, side by side.
     const thin = s.ao || s.mist ? small(p => {
       const c = still(p).toVar(), d = world.mul(vec4(c, 1)).xyz.sub(eyeAt).toVar();
-      return vec4(s.ao ? occlusion(s.ao, p, c, still, far, projY, aspect, float(1.1)) : 1, c.z.negate(), s.mist ? this.mist.at(eyeAt, tsl.normalize(d), length(d).toVar(), s.mist) : 0, 1);
+      const shade = s.ao ? occlusion(s.ao, p, c, still, far, projY, aspect, float(1.1)).toVar() : float(1);
+      if (s.contact && !without('contact')) shade.mulAssign(mix(1, contact(s.contact, c, normalize(vec4(g.sun, 0).mul(world).xyz), q => still(q).z.negate(), q => { const h = proj.mul(vec4(q, 1)).toVar(); return h.xy.div(h.w).mul(vec2(0.5, -0.5)).add(0.5); }), 0.7));
+      return vec4(shade, c.z.negate(), s.mist ? this.mist.at(eyeAt, tsl.normalize(d), length(d).toVar(), s.mist) : 0, 1);
     }, 0.5) : null, veils = thin && smoothed(thin, 0.5, 40); if (thin) this.parts.push(thin, veils);
     const meter = makeMeter(colour), pupil = this.pupil = new Eye(meter.whole), held = pupil.level; this.parts.push(...meter.parts, pupil);
     const shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, still, world, eyeAt) : null; if (shafts) this.parts.push(shafts);
-    const bodies = uniformArray(this.bodies, 'vec4') as N;
+    const bodies = uniformArray(this.bodies, 'vec4') as N, strides = uniformArray(this.strides, 'vec4') as N;
     this.rp.outputNode = Fn(() => {
       const p = screenUV.add(this.bend.sample(screenUV).xy).clamp(0.0005, 0.9995).toVar(), px = vec2(1).div(screenSize), raw = colour.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
       const w = (world.mul(vec4(v, 1))).xyz.toVar(), eye = (world.mul(vec4(0, 0, 0, 1))).xyz, ray = normalize(w.sub(eye)).toVar(), solid = (float(1).sub(smoothstep(far.mul(0.6), far.mul(0.9), dist))).toVar();
-      const body = float(0).toVar();
-      for (let i = 0; i < BODIES; i++) { const b = bodies.element(i), d = w.sub(b.xyz); body.assign(max(body, (float(1).sub(smoothstep(b.w.mul(0.85), b.w, length(d.xz)))).mul(smoothstep(0.03, 0.1, d.y)).mul(float(1).sub(smoothstep(b.w.mul(2.9), b.w.mul(3.1), d.y))).mul(b.w.greaterThan(0).select(1, 0)))); }
-      const c = raw.rgb.max(0).toVar(), soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(colour, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect)); const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
+      const body = float(0).toVar(), gone = vec3(0).toVar();
+      for (let i = 0; i < BODIES; i++) { const b = bodies.element(i), d = w.sub(b.xyz); const on = (float(1).sub(smoothstep(b.w.mul(0.85), b.w, length(d.xz)))).mul(smoothstep(0.03, 0.1, d.y)).mul(float(1).sub(smoothstep(b.w.mul(2.9), b.w.mul(3.1), d.y))).mul(b.w.greaterThan(0).select(1, 0)).toVar(); if (s.lens) gone.assign(on.greaterThan(body).select(strides.element(i).xyz, gone)); body.assign(max(body, on)); }
+      const c = raw.rgb.max(0).toVar(), soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(colour, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect));
+      if (s.lens && !(without('blur') && without('depth'))) {
+        // Where this point stood a moment ago: the world as the camera saw it then, a body carried along with its own stride.
+        const was = this.past.mul(vec4(w.sub(gone), 1)).toVar(), run = p.sub(was.xy.div(was.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5)).mul(u.shutter).mul(solid).toVar(), long = length(run.mul(vec2(aspect, 1))).max(1e-5);
+        c.assign(swept(colour, c, p, run.mul(min(1, float(0.02).div(long))), smoothstep(u.near, u.near.mul(3).add(12), dist).mul(u.far), z, zAt, aspect));
+      }
+      const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
       // Occlusion touches only what is dim: flame and sky keep their light.
       const over = veils ? enlarged(veils, p, z, 40) : null;
       if (s.ao) c.mulAssign(mix(1, mix(over.x, 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(crisp).mul(0.85)));
@@ -126,7 +140,12 @@ export class Post {
     this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye; this.mist.follow(P.p.y, P.state !== 'air' && P.state !== 'fly' && P.state !== 'dive', dt);
     this.time += dt; u.seed.value = Math.floor(this.time * 24) % 97 * 7919; // grain at 24 fps, like film
     for (const v of b) v.w = 0;
-    if (!sim.cutscene && !this.figures) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8)); }
+    // The shutter: the world as it was seen a frame ago, and how far each body has walked since. A cut is not a movement.
+    const cam = this.cam; cam.updateMatrixWorld(); const E = cam.matrixWorld.elements, here = new Vector3(E[12], E[13], E[14]), ahead = new Vector3(-E[8]!, -E[9]!, -E[10]!), cut = here.distanceTo(this.from) > 1.6 || ahead.dot(this.faced) < 0.9;
+    this.past.value.copy(cut ? this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) : this.seen); this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.from.copy(here); this.faced.copy(ahead); u.shutter.value = this.sweep && !without('blur') && !cut ? 0.22 : 0;
+    const stride = (i: number, o: object, p: { x: number; y: number; z: number }) => { const was = this.stood.get(o), v = this.strides[i]!; if (was) { v.set(p.x - was.x, p.y - was.y, p.z - was.z, 0); if (v.length() > 1.2) v.set(0, 0, 0, 0); was.set(p.x, p.y, p.z); } else { v.set(0, 0, 0, 0); this.stood.set(o, new Vector3(p.x, p.y, p.z)); } };
+    for (const v of this.strides) v.set(0, 0, 0, 0); u.far.value = sim.cutscene || without('depth') ? 0 : 1;
+    if (!sim.cutscene && !this.figures) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => { b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8); stride(i + 1, e, e.p); }); stride(0, P, P.p); }
     const F = this.focus; u.focus.value = F ? Math.min(1, Math.max(0, F.amount)) : 0; if (F) u.sharp.value = Math.max(0.1, F.dist);
     if (this.figures) this.figures.slice(0, BODIES).forEach((q, i) => b[i].set(q.x, q.y, q.z, q.r)); this.shafts?.update();
     this.pupil?.look(this.cam, dt); this.rp.render(); this.pupil?.adapt(this.renderer);

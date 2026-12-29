@@ -67,11 +67,12 @@ def carry(names, rot, path, guard=False, steady=False):
     if not guard:
         lift = [np.arctan2(-by(legs[S], [0, -1., 0])[:, 2], np.maximum(.2, -by(legs[S], [0, -1., 0])[:, 1])) * D for S in ('Left', 'Right')]; swing = np.clip(smooth(lift[0] - lift[1], 1) / (26 + 26 * np.clip(v / 6, 0, 1)), -1, 1)
         H = mul(about([0, 1., 0], -swing * fast * np.interp(v, [1, 4, 7], [4., 8.5, 10.])), H)
-    nod, _, _ = upright(chest); slow = smooth(nod, 12); top = 18 + np.clip(push * 2.4, -4, 24); lean = np.where(slow > top, top + (slow - top) * (.12 if steady else .3), slow); want = lean + (nod - slow) * (1 - .8 * fast); C = mul(about([1., 0, 0], -(want - nod)), chest)
+    nod, _, _ = upright(chest); slow = smooth(nod, 12); top = np.interp(v, [1.5, 4.6, 7.6], [5, 10, 16]) + np.clip(push * 2.4, -4, 22); lean = np.where(slow > top, top + (slow - top) * (.12 if steady else .25), slow); lean = lean + np.maximum(0, 1 - lean) * fast; # He goes upright, chest open, as one who is not afraid of what he goes to.
+    want = lean + (nod - slow) * (1 - .8 * fast); C = mul(about([1., 0, 0], -(want - nod)), chest)
     # Whatever the chest has to turn against the hips is shared among the joints of the back.
     by_ = mul(C, inv(chest)); base = mul(H, inv(T[0])); up = [T[0], T[1], T[2], T[3]]; new = [H] + [None] * 3
     for i, k in ((1, 1 / 3), (2, 2 / 3), (3, 1.)): new[i] = mul(share(mul(by_, inv(base)), k), mul(base, up[i]))
-    hn, ht, hs = upright(head); q = 1 - .8 * fast; calm = lambda x, k: smooth(x, 10) * k + (x - smooth(x, 10)) * q; un = np.unwrap(ht / D) * D; level = calm(hn, 1); level = ease(level, (-16., 16.), 10) * fast + level * (1 - fast)
+    hn, ht, hs = upright(head); q = 1 - .8 * fast; calm = lambda x, k: smooth(x, 10) * k + (x - smooth(x, 10)) * q; un = np.unwrap(ht / D) * D; level = calm(hn, 1); level = ease(level, (-6., 12.), 6) * fast + level * (1 - fast)
     still = mul(about([0, 1., 0], calm(un, 1)), mul(about([1., 0, 0], -level), about([0, 0, 1.], -calm(hs, .8)))); mix = np.where((still * head).sum(1, keepdims=True) < 0, -still, still); mix = head * (1 - fast[:, None] * .9) + mix * fast[:, None] * .9; mix /= np.linalg.norm(mix, axis=1, keepdims=True)
     to = mul(mix, inv(mul(new[3], mul(inv(chest), head)))); neck = [None] * 3; ride = mul(new[3], inv(chest))
     for i, k in ((0, .3), (1, .6), (2, 1.)): neck[i] = mul(share(to, k), mul(ride, T[4 + i]))
@@ -86,6 +87,15 @@ def limb(rot, J, at, S, to):
     up, low = size(b - a), size(c - b); d = np.clip(size(to - a), .1, np.maximum(size(c - a), (up + low) * .985)); u, w = unit(c - a), unit(to - a); side = b - a; side = side - (side * u).sum(1, keepdims=True) * u; side = unit(by(onto(u, w), side + by(mul(H, T), [0, 0, -1.]) * .004)); side = unit(side - (side * w).sum(1, keepdims=True) * w)
     m = (up**2 - low**2 + d**2) / (2 * d); k = a + w * m + side * np.sqrt(np.maximum(up**2 - m**2, 0)); e = a + w * d; t = mul(H, T); s = mul(t, K); f = mul(s, F); r = onto(unit(b - a), unit(k - a)); t2 = mul(r, t); s2 = mul(mul(onto(unit(by(r, c - b)), unit(e - k)), r), s)
     rot[:, J[S + 'Leg']], rot[:, J[S + 'Shin']], rot[:, J[S + 'Foot']] = mul(inv(H), t2), mul(inv(t2), s2), mul(inv(s2), f)
+def taller(names, rot, at, want):
+    """Kimodo's fighters sink to the ground. This one doesn't: his hips are brought most of the way up to `want` (metres), as far as both legs reach with the feet left where they are. Gives back how far, picture by picture."""
+    J = {n: i for i, n in enumerate(names)}; y = at['Hips'][:, 1]; dh = np.maximum(0, want - y) * .75; size = lambda v: np.linalg.norm(v, axis=1)
+    for S in ('Left', 'Right'):
+        a, b, c = at[S + 'Leg'], at[S + 'Shin'], at[S + 'Foot']; r = .975 * (size(b - a) + size(c - b)); side = (a - c)[:, [0, 2]]; dh = np.minimum(dh, np.sqrt(np.maximum(0, r * r - (side ** 2).sum(1))) - (a - c)[:, 1])
+    dh = np.maximum(0, dh); dh = smooth(np.array([dh[max(0, i - 4):i + 5].min() for i in range(len(dh))]), 4)
+    up = {k: v + dh[:, None] * [0, 1, 0] for k, v in at.items()}
+    for S in ('Left', 'Right'): limb(rot, J, up, S, at[S + 'Foot'])
+    return dh
 def plant(names, rot, path, on, world):
     """A foot that bears weight does not move over the ground: the leg gives, and hands the difference back while it swings through, where the hips drive it. path: x, z (metres) and heading; world(rot): where every joint is, in the path's frame."""
     J = {n: i for i, n in enumerate(names)}; at = world(rot); s, c = np.sin(path[:, 2]), np.cos(path[:, 2]); n = len(rot)

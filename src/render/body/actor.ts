@@ -12,6 +12,7 @@ import { bodyMaterial, look, type Look } from './material.ts';
 import { away, DUEL, FAR, HERO, near, scale, type Spot } from './scene.ts';
 import { B, P, side, Skel, type Build, type Pose } from './skel.ts';
 import { executionOf } from '../../sim/combat/executions/index.ts';
+import type { V3 } from '../../sim/types.ts';
 import { bend, FoeReader, HeroReader, type Cue } from './cue.ts';
 import { BOW, BRU, FOE_CUTS, HEFT, PROWL, UMB } from './foecuts.ts';
 import { EXECUTION_CUTS } from './executions/index.ts';
@@ -25,7 +26,7 @@ import type { Motion } from './motion.ts';
 import { RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
-import { ready, type BodyId } from '../assets/index.ts';
+import { marksOf, ready, type BodyId } from '../assets/index.ts';
 import { Skin, type Reach } from './skin.ts';
 import { ampOf } from './wound.ts';
 import type { Side } from '../../sim/combat/moves.ts';
@@ -35,7 +36,7 @@ import { Wait } from './wait.ts';
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
-  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
+  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; /** What it carries besides, drawn here and kept when a sculpted body takes its place. */ gear?: (g: Geo) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
   stand?: Key; /** Used instead of `stand` whenever the scene asks for these. */ poses?: Partial<Record<PoseName, Key>>;
   /** Metres the body hovers (wind-borne souls) or sinks (souls set in tombs, mire or ice). */ lift?: number;
   wind?: T3; breath?: number; hunch?: number; feet?: boolean; lod?: number;
@@ -70,14 +71,25 @@ const SCENE: Record<PoseName, Key> = {
   point: { ch: [0, 0.2, 0], hd: [0, -0.1, 0], R: [0.24, 1.5, -0.62], L: [-0.24, 0.98, -0.1], curl: [0.35, 0.08], sw: [0, 0.1] },
   reach: { pr: [-0.12, 0, 0], ch: [-0.22, 0, 0], hd: [0.35, 0, 0], L: [-0.2, 1.52, -0.52], R: [0.17, 1.62, -0.54], curl: [0.05, 0.05], sw: [0.1, 0.1] },
   fallen: { y: 0.15, pr: [1.45, 0, 0.08], ch: [0.05, 0, 0.1], hd: [0, 0.9, 0.1], L: [-0.62, 1.5, 0.02], R: [0.34, 1.02, 0.06], FL: [-0.18, 0.09, -0.78], FR: [0.2, 0.09, -0.62], fp: [-0.9, -0.6], fy: [0.5, -0.7], splay: [0.3, 1.1], curl: [0.3, 0.45] },
+  wake: { ...PRONE, y: 0.2 },
   sit: { y: 0.5, ch: [-0.18, 0, 0], hd: [-0.1, 0, 0], FL: [-0.14, 0.08, -0.4], FR: [0.14, 0.08, -0.36], L: [-0.17, 1.02, -0.36], R: [0.17, 1.02, -0.36], sw: [0.2, 0.2], splay: [0.3, 0.3] },
   embrace: { pr: [-0.05, 0, 0], ch: [-0.1, 0, 0], hd: [-0.2, 0.35, 0.15], L: [-0.08, 1.42, -0.42], R: [0.1, 1.22, -0.42], sw: [0.3, 0.3], curl: [0.25, 0.25] },
+  beg: { ...KNEEL, y: 0.52, pr: [0.02, 0, 0], ch: [0.06, 0, 0], hd: [0.28, 0, 0], L: [-0.24, 1.02, -0.4], R: [0.24, 1.0, -0.4], curl: [0.2, 0.2], sw: [0.1, 0.1] },
+  hands: { ch: [-0.12, 0, 0], hd: [-0.5, 0, 0], L: [-0.15, 1.18, -0.38], R: [0.15, 1.18, -0.38], curl: [0.25, 0.25], sw: [0.25, 0.25] },
+  crawl: { y: 0.46, z: 0.1, pr: [-1.15, 0, 0.04], ch: [-0.1, 0.06, 0], hd: [0.75, 0, 0], L: [-0.24, 0.1, -0.62], R: [0.24, 0.08, -0.5], FL: [-0.13, 0.1, 0.62], FR: [0.13, 0.1, 0.56], fp: [1.35, 1.35], splay: [0.2, 0.2], curl: [0.1, 0.1] },
+  offer: { ch: [-0.05, 0.12, 0], hd: [-0.05, 0, 0], L: [-0.25, 0.95, -0.06], R: [0.2, 1.2, -0.46], curl: [0.2, 0.12], sw: [0, 0.05] },
+  level: { pr: [-0.04, 0.2, 0], ch: [-0.06, 0.15, 0], hd: [0, -0.2, 0], L: [-0.3, 1.1, -0.1], R: [0.2, 1.3, -0.46], b: [-0.12, 0.02, -1], drawn: 1, curl: [0.3, 1], sw: [0.1, 0.1] },
+  sink: { ch: [-0.2, 0.05, 0], hd: [-0.2, 0, 0], L: [-0.24, 0.95, -0.1], R: [0.3, 0.92, -0.14], b: [0.15, -0.75, -0.65], drawn: 1, curl: [0.2, 0.9], sw: [0.05, 0.05] },
   frozen: { y: 0.9, pr: [-0.06, 0, 0], ch: [-0.28, 0, 0], hd: [-0.35, 0.15, 0.1], L: [0.1, 1.28, -0.2], R: [-0.08, 1.2, -0.22], sw: [0.25, 0.25], curl: [0.7, 0.7] },
 };
+/** The same stances as real people took them, for the bodies that can wear a recording: the clip, and the second of it that he shows, by how long he has been in it. */
+export const TAKEN: Partial<Record<PoseName, [string, (since: number) => number]>> = { kneel: ['shade/kneel', t => t], weep: ['shade/weep', t => t], fallen: ['shade/lie', t => 4.8 + Math.sin(t * 1.3) * 0.35], wake: ['shade/lie', t => t < 2.6 ? t * 0.77 : 2 + Math.sin((t - 2.6) * 1.1) * 0.05], sit: ['shade/seat', t => t] };
 /** How fast the body gives up the pose it was in, by what it is going to. Wounds and parries snap; a chain flows. */
 /** Which way a blow on each side drives the one it lands on, in his own frame. */
 const FROM: Record<Side, [number, number]> = { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] };
 const HALF = (id: string) => /flinch|stagger|Hit|down|launch|land/.test(id) ? 0.011 : /parry/.test(id) ? 0.02 : /finish|quick|guard|hang/.test(id) ? 0.05 : 0.03;
+/** How quickly he makes up what a rush left behind: most behind after a twentieth of a second, there in a sixth. */
+const HEAVE = 22;
 export class Actor {
   root: Object3D = new Group(); k: Skel; def: Def; look: Look; caps: Caps; cloth: Cloth[]; body: SkinnedMesh; time = 0;
   private inner = new Group(); private w: Frame = { x: 0, y: 0, z: 0, sin: 0, cos: 1, s: 1 }; private o = new Float32Array(P.N); private o2 = new Float32Array(P.N); private inert = new Inertia(); private feet = new Stepper();
@@ -88,7 +100,8 @@ export class Actor {
   /** The sculpted body, if it wears one. */ skin: Skin | null = null; /** Seconds that go on while a body is held at contact, and how long it has been held: the game's own clock stops for it. */ private live = 0; private buzz = 0; private then = 0; private heading = '';
   constructor(d: Def, nth = 0) {
     this.root.userData.dozes = true; this.def = d; const k = this.k = new Skel(d.build), s = this.w.s = d.scale ?? 1; this.look = look(d.glow ?? 0);
-    if (d.skin && ready(d.skin)) { const q = this.skin = new Skin(d.skin, k, this.look, d.brute ? s : 1, nth); this.foe.adds = true; this.body = q.mesh; this.inner.add(...k.bones, q.model); this.root.add(this.inner); /* The great one's body is made at its own size. */ this.root.scale.setScalar(this.rs = d.brute ? 1 : s); this.root.userData.glow = this.look.glow; this.root.userData.blade = q.swing; this.caps = new Caps([]); this.cloth = []; return; }
+    if (d.skin && ready(d.skin)) { const q = this.skin = new Skin(d.skin, k, this.look, d.brute ? s : 1, nth); this.foe.adds = true; this.body = q.mesh; this.inner.add(...k.bones, q.model); this.root.add(this.inner); /* The great one's body is made at its own size. */ this.root.scale.setScalar(this.rs = d.brute ? 1 : s); this.root.userData.glow = this.look.glow; this.root.userData.blade = q.swing; this.caps = new Caps([]); this.cloth = [];
+      if (d.gear) { const key = `${d.id}|gear`; let g = geos.get(key); if (!g) { const b = new Geo(k); d.gear(b); geos.set(key, g = b.build()); } const m = new SkinnedMesh(g, bodyMaterial()); m.bind(k.skeleton, m.matrixWorld.identity()); m.castShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 3); this.inner.add(m); } return; }
     let g = geos.get(d.id); if (!g) { const b = new Geo(k); b.lod = d.lod ?? 1; d.sculpt(b, k); g = b.build(); geos.set(d.id, g); }
     const m = this.body = new SkinnedMesh(g, bodyMaterial()); m.bind(k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 3);
     this.inner.add(...k.bones, m); this.root.add(this.inner); this.root.scale.setScalar(this.rs = s); this.root.userData.glow = this.look.glow;
@@ -113,7 +126,18 @@ export class Actor {
   /** What recorded motion is to carry him through, when that is what carries him. Up to the neck in mire, frozen or on a giant's back it isn't. */
   private onward(p: Player, st: string): Trip | null {
     const S = this.skin, w = this.w; if (!S?.goes || this.aboard || SADDLE.now || this.sink > 0.1 || this.cold > 0.05 || st === 'move' && (!p.move || p.move.kind === 'takedown') || st === 'climb' && !p.climb || !(st === 'ground' || st === 'dodge' || st === 'air' || st === 'move' || st === 'climb')) return null;
-    const sp = Math.hypot(p.vel.x, p.vel.z), held = !!p.lock, armed = this.fight > 0 && st !== 'climb' && st !== 'move'; const W = st === 'air' ? p.air.wall : null; return Object.assign(this.way, { st: W ? 'wall' : st, soar: st === 'air' ? p.air.soar : '', side: W ? Math.sign(-W.nx * -W.az + -W.nz * W.ax) : 0, t: p.t, x: w.x, y: w.y, z: w.z, yaw: Math.atan2(w.sin, w.cos), vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, held: held && sp < 5, kit: !armed ? 'u' : held && sp < 5 || sp < 0.3 ? 'g' : 'a', u: p.move ? clamp(p.t / p.move.dur) : 0, kind: st === 'move' ? p.move!.kind : '', fell: st === 'air' ? 0 : this.last.st === 'air' ? -this.last.vy : this.way.fell, dash: p.air.dash > 0, edge: this.edge(p, st) });
+    const sp = Math.hypot(p.vel.x, p.vel.z), held = !!p.lock, armed = this.fight > 0 && st !== 'climb' && st !== 'move'; const W = st === 'air' ? p.air.wall : null; return Object.assign(this.way, { st: W ? 'wall' : st, soar: st === 'air' ? p.air.soar : '', side: W ? Math.sign(-W.nx * -W.az + -W.nz * W.ax) : 0, t: p.t, x: w.x, y: w.y, z: w.z, yaw: Math.atan2(w.sin, w.cos), vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, held: held && sp < 5, kit: this.kit(p, armed, held, sp), u: p.move ? clamp(p.t / p.move.dur) : 0, kind: st === 'move' ? p.move!.kind : '', fell: st === 'air' ? 0 : this.last.st === 'air' ? -this.last.vy : this.way.fell, dash: p.air.dash > 0, edge: this.edge(p, st), kneel: this.kneels(p, st) });
+  }
+  /** A place to pray in has been reached; he kneels there if he is let. */ pray() { this.vow = 20; }
+  /** One of them has died by his hand: walking on, he throws the blood off the blade. */ slew() { this.wet = 3; }
+  private vow = 0; private wet = 0; private calm = 0;
+  private kneels(p: Player, st: string): boolean {
+    this.vow -= this.dt; this.wet -= this.dt; const still = st === 'ground' && Math.hypot(p.vel.x, p.vel.z) < 0.1 && this.fight <= 0 && !p.lock && !p.hand; this.calm = still ? this.calm + this.dt : 0; const down = this.way.kneel; if (HERO.foe.d < 14) { this.vow = 0; return false; } if (down && !still) { this.vow = 0; return false; } return still && (down || this.vow > 0 && this.calm > 0.9);
+  }
+  /** How he holds himself. The sword comes up only for a foe within reach of it; otherwise it hangs at his side, and he goes at them walking or running tall, not stepping round them. */
+  private kit(p: Player, armed: boolean, held: boolean, sp: number): Trip['kit'] {
+    if (!armed) return 'u'; const near = HERO.foe.d < (this.way.kit === 'g' ? 5 : 4); if (sp < 0.3) return near ? 'g' : 'a'; if (!held || sp >= 5) return 'a';
+    const w = this.w, ahead = (-p.vel.x * w.sin - p.vel.z * w.cos) / sp; return ahead > (this.way.kit === 'a' ? 0.75 : 0.85) ? 'a' : 'g';
   }
   private edge(p: Player, st: string): Trip['edge'] {
     const W = st === 'air' ? p.air.wall : null; if (W) return { x: this.w.x - W.nx * 0.42, y: W.s.c.y + W.s.h.y, z: this.w.z - W.nz * 0.42, fx: -W.nx, fz: -W.nz }; if (st === 'climb') { const c = p.climb!; return { x: this.w.x - c.nx * 0.42, y: c.s.c.y + c.s.h.y, z: this.w.z - c.nz * 0.42, fx: -c.nx, fz: -c.nz }; } if (st !== 'move' || !p.move) return null;
@@ -123,7 +147,7 @@ export class Actor {
   private gait: Gait | null = null; private steps: Gait = { who: 'hero', x: 0, z: 0, arms: 0, roll: 0, pitch: 0, gaze: 0, drop: 0, stand: null }; private going = false; private asleep = false; private brake = 0; private dash = 0; private cold = 0;
   private wear(floor: number) {
     const S = this.skin!, buzz = this.shiver && this.buzz < 0.25 ? (Math.floor(this.buzz * 120) & 1 ? 1 : -1) * 0.012 : 0; if (S.flash > 0) S.flash = Math.max(0, S.flash - this.live * 9); if (this.fresh) S.reset(); const wd = this.def.wind; this.wind.set(0.5 + this.gx + (wd?.[0] ?? 0), 0, 0.25 + this.gz + (wd?.[2] ?? 0));
-    S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : this.bear, this.gait, this.trip); this.skip ^= 1;
+    if (this.wet > 0 && this.trip?.st === 'ground' && this.trip.kit === 'a' && S.flick()) this.wet = 0; S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : this.bear, this.gait, this.trip); this.skip ^= 1;
   }
   private idle: Cue | null = null; private dt = 0; private named = 0; private over1 = 0;
   /** If the clip on show is about to end, the feet go on from where it had them. */
@@ -150,9 +174,16 @@ export class Actor {
       if (st === 'climb') { const h = Math.hypot(dx, dz), q = 7 * dt + 0.04; if (h > q) { this.ox -= dx * (1 - q / h); this.oz -= dz * (1 - q / h); } }
       if ((st === 'ground' || st === 'attack' || st === 'foe') && Math.abs(dy) < 0.7) this.oy -= dy - this.ride;
     }
-    const e = Math.exp(-dt * 13); this.yo *= Math.exp(-dt * 16); this.ox *= e; this.oy *= e; this.oz *= e; const w = this.w, a = yaw + this.yo; const X = this.ox + this.hx, Y = this.oy + this.hy - this.sink, Z = this.oz + this.hz; w.x = p.x + X; w.y = p.y + Y; w.z = p.z + Z; w.sin = Math.sin(a); w.cos = Math.cos(a);
+    const e = Math.exp(-dt * 13); this.yo *= Math.exp(-dt * 16); this.ox *= e; this.oy *= e; this.oz *= e; this.heave(dx, dz, dt, st); const w = this.w, a = yaw + this.yo; const X = this.ox + this.hx + this.mx, Y = this.oy + this.hy - this.sink, Z = this.oz + this.hz + this.mz; w.x = p.x + X; w.y = p.y + Y; w.z = p.z + Z; w.sin = Math.sin(a); w.cos = Math.cos(a);
     const s = this.rs, sy = Math.sin(yaw), cy = Math.cos(yaw); this.inner.rotation.y = this.yo; this.inner.position.set((X * cy - Z * sy) / s, Y / s, (X * sy + Z * cy) / s);
     L.x = p.x; L.y = p.y; L.z = p.z; L.yaw = yaw; this.time += dt; return { dx, dy, dz };
+  }
+  private mx = 0; private mz = 0; private mvx = 0; private mvz = 0; private owx = 0; private owz = 0;
+  /** The game throws him at a man at eighteen metres a second from one tick to the next. No body does that: he gives up the speed he had in a few hundredths, a hand's breadth behind where the game has him, and is there again before the steel is. Stopped, he goes on by a little less. */
+  private heave(dx: number, dz: number, dt: number, st: string) {
+    if (this.fresh || this.def.skin !== 'hero') { this.mx = this.mz = this.mvx = this.mvz = this.owx = this.owz = 0; return; } if (dt <= 0) return; const vx = dx / dt, vz = dz / dt, gx = vx - this.owx, gz = vz - this.owz, g = Math.hypot(gx, gz); this.owx = vx; this.owz = vz;
+    if (st === 'attack' && g > 2.5 && g < 40) { const q = gx * vx + gz * vz > 0 ? 1 : 0.4; this.mvx -= gx * q; this.mvz -= gz * q; }
+    const W = HEAVE, e = Math.exp(-W * dt), ax = this.mvx + W * this.mx, az = this.mvz + W * this.mz; this.mx = (this.mx + ax * dt) * e; this.mz = (this.mz + az * dt) * e; this.mvx = (this.mvx - W * ax * dt) * e; this.mvz = (this.mvz - W * az * dt) * e; const m = Math.hypot(this.mx, this.mz); if (m > 0.36) { this.mx *= 0.36 / m; this.mz *= 0.36 / m; }
   }
   private ride = 0; private hx = 0; private hy = 0; private hz = 0; private wait: Wait | null = null; private trot = false; private pace = 0;
   /** A foe in the hand hangs by the throat, or by the belt if it is too tall for that, at the end of the hero's arm, wherever between them the sim keeps it. */
@@ -535,16 +566,24 @@ export class Actor {
     this.finish(dt, leap || wind ? -1e6 : up ? this.high : this.w.y, grounded); if (hug) this.clasp(dt); else if (hung) this.hang(true, dt); this.hp = e.hp; L.st = st; L.t = e.t;
   }
 
+  /** What he looks at, and where he puts his left hand. */
+  private heed(how: { eyes?: V3 | null; hand?: V3 | null } | undefined, dt: number, now: boolean) {
+    const S = this.skin; if (!S) return; const f = this.tmp, e = how?.eyes, h = how?.hand, A = this.arm; if (e) { this.toLocal(e.x, e.y, e.z, f, 0); S.look2 = [f[0], f[1], f[2]]; } else S.look2 = null; if (now) S.heed = 0;
+    if (h) { this.toLocal(h.x, h.y, h.z, f, 0); A.x = f[0]; A.y = f[1]; A.z = f[2]; const low = f[1] < 1; A.palm = low ? 'ahead' : 'down'; A.curl = low ? 0.75 : 0.12; A.twist = -0.1; A.lean = -0.05; A.want = 1; A.id = ''; } else A.want = 0; A.w = now ? A.want : A.w + (A.want - A.w) * (1 - Math.exp(-dt * 5)); if (A.w < 0.002) A.w = 0;
+  }
   // --- cutscenes ----------------------------------------------------------------------
-  pose(p: PoseName, time: number) {
-    const L = this.last, d = this.def; let dt = time - L.time; if (dt < 0 || dt > 0.5) { dt = 0; this.fresh = this.fresh || dt < 0; } L.time = time; this.live = dt; this.buzz = 0; this.shiver = false; this.cue = this.idle = null; const { dx, dz } = this.begin(dt, 'ground'), now = this.fresh, o = this.o, ch = L.st !== p;
-    if (dt > 0) this.vel(dx / dt, dz / dt, dt); if (ch) this.inert.cut(0.18); const key = d.poses?.[p] ?? (p === 'stand' ? d.stand : undefined) ?? SCENE[p], still = p === 'stand' || p === 'point' || p === 'reach' || p === 'embrace';
+  private since = 0;
+  pose(p: PoseName, time: number, how?: { eyes?: V3 | null; hand?: V3 | null }) {
+    const L = this.last, d = this.def; let dt = time - L.time; if (dt < 0 || dt > 0.5) { dt = 0; this.fresh = this.fresh || dt < 0; } L.time = time; this.live = dt; this.buzz = 0; this.shiver = false; this.cue = this.idle = this.gait = null; const { dx, dz } = this.begin(dt, 'ground'), now = this.fresh, o = this.o, ch = L.st !== p;
+    if (dt > 0) this.vel(dx / dt, dz / dt, dt); if (ch) this.inert.cut(0.18); const key = d.poses?.[p] ?? (p === 'stand' ? d.stand : undefined) ?? SCENE[p], still = p === 'offer' || p === 'level' || p === 'sink' || p === 'stand' || p === 'point' || p === 'reach' || p === 'embrace';
     if (now || ch && still) { if (now) { const f = key; this.feet.place(this.w, { l: f.FL ? [f.FL[0], f.FL[2], f.fy?.[0] ?? 0.1] : [-0.1, 0.03, 0.14], r: f.FR ? [f.FR[0], f.FR[2], f.fy?.[1] ?? -0.1] : [0.11, -0.05, -0.18] }); } else this.feet.grab(this.o2, this.w, this.w.y); }
     write(o, key); let ground = still;
     if (d.lift && d.lift > 0) { ground = false; if (still) { o.set([-0.05, 0.16, 0.16], 18); o.set([0.06, 0.1, 0.06], 21); o[24] = 1.1; o[25] = 1.2; } o[1] += Math.sin(time * 1.1) * 0.03; o[5] += Math.sin(time * 0.8) * 0.05; }
     else if (still && d.feet !== false) { const st: Stance = { l: [-0.1, 0.03, 0.14], r: [0.11, -0.05, -0.18] }; const g = this.stride(o, dt, st, 0, d.hunch ?? 0); if (g.go) { if (d.stand?.drawn) o.set(d.stand.R ?? REST.R, 15); this.weight(o); } }
-    if (p !== 'frozen' && p !== 'fallen') this.breathe(o, d.breath ?? 1); if (p === 'weep') { const s = Math.max(0, Math.sin(time * 2.1)) * Math.sin(time * 13); o[6] += s * 0.03; o[9] += s * 0.04; } if (p === 'fallen') o[6] += Math.sin(time * 1.1) * 0.012;
-    if (key.drawn || d.stand?.drawn) o[P.drawn] = p === 'fallen' ? 0.999 : 1; if (d.build?.sheath) this.drawn = key.drawn ?? 0; attach(this.k, o); this.finish(dt, this.w.y, ground); L.st = p;
+    if (p !== 'frozen' && p !== 'fallen' && p !== 'wake') this.breathe(o, d.breath ?? 1); if (p === 'weep') { const s = Math.max(0, Math.sin(time * 2.1)) * Math.sin(time * 13); o[6] += s * 0.03; o[9] += s * 0.04; } if (p === 'fallen') o[6] += Math.sin(time * 1.1) * 0.012;
+    if (key.drawn || d.stand?.drawn) o[P.drawn] = p === 'fallen' ? 0.999 : 1; if (d.build?.sheath) this.drawn = key.drawn ?? 0; attach(this.k, o); const c = TAKEN[p], m = c && marksOf(c[0]); if (c && m && d.skin === 'hero' && this.skin?.has(c[0])) { if (ch || now) this.since = time; this.cue = { id: c[0], t: c[1](time - this.since) % m.dur, dur: m.dur, hits: [], still: false, struck: false, fresh: ch }; ground = false; }
+    this.heed(how, dt, now); if (this.skin && still && !(d.lift && d.lift > 0) && this.skin.has('hero/walk0')) { this.idle = this.roam('hero', 'ground', dt, 0, false, true); this.hand(); }
+    this.finish(dt, this.w.y, ground); L.st = p;
   }
 }
 const r3 = (x: number) => Math.sin(Math.PI * (x % 1));

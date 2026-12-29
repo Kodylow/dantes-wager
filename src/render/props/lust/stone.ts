@@ -6,6 +6,7 @@ import type { Solid } from '../../../sim/types.ts';
 import level from '../../../levels/lust.ts';
 import { ashlar, core, crag, headers, Near } from './mason.ts';
 import { fbm, sculpt, tint } from './sculpt.ts';
+import { figures, grown, stacks, under as torn } from './pieces.ts';
 import { masonry, rock, slick } from './matter.ts';
 const FLOOR = -84, ROCK = 0xd6dae4, WALL = 0xd2d3d8, HOLD = 0xf2ebdf;
 const small = (id: string, c: [number, number, number], h: [number, number, number], yaw: number): Solid => ({ id, c: { x: c[0], y: c[1], z: c[2] }, h: { x: h[0], y: h[1], z: h[2] }, yaw });
@@ -38,7 +39,7 @@ function rubble(s: Solid, r: () => number): BufferGeometry[] {
 /** What hangs under a stone in the storm: broken masses torn off with it, and pieces still leaving. */
 function roots(s: Solid, r: () => number): BufferGeometry[] {
   const out: BufferGeometry[] = [], bot = s.c.y - s.h.y, C = Math.cos(s.yaw), S = Math.sin(s.yaw);
-  for (let i = 0; i < 16; i++) { const a = r() * 6.28, far = i > 8, k = far ? 0.25 + r() * r() * 0.8 : 0.9 + r() * 1.3, q = far ? 0.8 + r() * 0.55 : r() * 0.35, lx = Math.sin(a) * s.h.x * q, lz = Math.cos(a) * s.h.z * q, h = far ? k : k * (1 + r() * 1.6); out.push(crag(small('root', [s.c.x + lx * C + lz * S, far ? bot + r() * 5 - 3 : bot - h * 0.4 + 1, s.c.z - lx * S + lz * C], [k, h, k], r() * 6), { cell: far ? 0.42 : 0.62, rough: k * 0.4, taper: 0.8, down: 0, tint: 0xa8aebb })); }
+  for (let i = 0; i < 16; i++) { const a = r() * 6.28, far = i > 8, k = far ? 0.25 + r() * r() * 0.8 : 0.9 + r() * 1.3, q = far ? 0.8 + r() * 0.55 : r() * 0.35, lx = Math.sin(a) * s.h.x * q, lz = Math.cos(a) * s.h.z * q, h = far ? k : k * (1 + r() * 1.6); out.push(crag(small('root', [s.c.x + lx * C + lz * S, /* never up through the floor he fights on */ Math.min(far ? bot + r() * 5 - 3 : bot - h * 0.4 + 1, s.c.y + s.h.y - h - k * 0.4 - 0.3), s.c.z - lx * S + lz * C], [k, h, k], r() * 6), { cell: far ? 0.42 : 0.62, rough: k * 0.4, taper: 0.8, down: 0, tint: 0xa8aebb })); }
   return out;
 }
 /** Draws only a shadow. */
@@ -57,15 +58,16 @@ export function stone(r: () => number): Group {
   for (const s of level.solids) {
     const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4' || s.id.startsWith('risen') || s.id.startsWith('ruin') || s.id.startsWith('tooth')) continue;
     const kind = s.climb || skin === 'masonry' ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock(), k = at(s) + kind; let b = bins.get(k); if (!b) bins.set(k, b = { m, near: [], far: [], shade: [], z: (Math.floor(s.c.z / SIDE) + 1) * SIDE });
+    if (grown(s)) { b.shade.push(s.id.startsWith('menhir') ? menhir(s) : shadow(s, FLOOR)); continue; }
     const f = draw(s, true); b.near.push(draw(s)); b.far.push(f); b.shade.push(kind === 'm' ? core(s) : s.id.startsWith('menhir') ? f : shadow(s, FLOOR));
     if (s.climb) bit(s, 'm', masonry(), [headers(s, HOLD, s.id.length * 77 + Math.round(s.c.z * 9))]);
     if (s.id.startsWith('isle-') || s.id.startsWith('float')) bit(s, 'r', rock(), roots(s, r));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) bit(s, 'r', rock(), rubble(s, r));
   }
-  for (const b of bins.values()) { const mesh = (q: BufferGeometry[]) => { const o = new Mesh(mergeGeometries(q), b.m); o.receiveShadow = true; return o; }, cast = new Mesh(mergeGeometries(b.shade.map(q => { q = q.clone(); for (const n of ['normal', 'uv', 'color']) q.deleteAttribute(n); return q; })), ghost); cast.castShadow = true; cast.layers.set(UNSEEN); g.add(new Near(mesh(b.near), mesh(b.far), 32, b.z < -235), cast); }
+  for (const b of bins.values()) { const mesh = (q: BufferGeometry[]) => { const o = new Mesh(mergeGeometries(q), b.m); o.receiveShadow = true; return o; }, cast = new Mesh(mergeGeometries(b.shade.map(q => { q = q.clone(); for (const n of ['normal', 'uv', 'color']) q.deleteAttribute(n); return q; })), ghost); cast.castShadow = true; cast.layers.set(UNSEEN); g.add(cast); if (b.near.length) g.add(new Near(mesh(b.near), mesh(b.far), 32, b.z < -235)); }
   // Holds and rubble are too small to be worth drawing into the shadow map, or from afar.
   for (const b of bits.values()) { const o = new Mesh(mergeGeometries(b.g), b.m); o.receiveShadow = true; g.add(o); b.g.forEach(q => q.dispose()); }
-  return g;
+  g.add(figures()); return g;
 }
 /** The stairs that come up out of the tower: one on the crown when the brute falls, and three on the setback for whoever is thrown there. */
 export function stair(): Group {
@@ -76,6 +78,12 @@ export function stair(): Group {
 }
 /** The teeth: each gives way under whoever stands on it, sinks, and is thrust up again. */
 export function teeth(): Group {
+  const names = level.solids.filter(q => q.id.startsWith('tooth')), T = stacks(names);
+  if (T) { // Where each is: sunk, or how far it shakes.
+    const y = names.map(() => 0); names.forEach((_, i) => T.put(i, 0, 0)); let still = false;
+    const tick: Tick = (t, dt, sim) => { let moved = false; names.forEach((s, i) => { const c = sim.crumbling.get(s.id) ?? 0, to = sim.hidden.has(s.id) ? Math.max(-90, y[i]! - dt * 34) : Math.min(0, y[i]! + dt * 26); if (to !== y[i] || c || !still) { y[i] = to; T.put(i, Math.sin(t * 71) * 0.05 * c, to); moved ||= c > 0 || to !== 0; } }); if (moved || !still) T.done(); still = !moved; };
+    T.root.userData.tick = tick; return T.root;
+  }
   const root = new Group(), all = level.solids.filter(q => q.id.startsWith('tooth')).map(s => {
     const cap = crag(small('cap', [s.c.x, s.c.y + s.h.y + 1.8, s.c.z], [0.2, 1.95, 0.2], s.yaw), { cell: 0.3, rough: 0.14, taper: -3.2, down: 0, tint: 0xb7bdca }), o = new Mesh(mergeGeometries([draw(s), cap]), rock(true)); o.castShadow = o.receiveShadow = true; root.add(o); return { id: s.id, o };
   });
@@ -86,7 +94,7 @@ export function ruin(r: () => number): Group {
   const g = new Group(), parts = level.solids.filter(q => q.id.startsWith('ruin')), floor = parts.find(q => q.id === 'ruin')!, home = { ...floor.c };
   const add = (geo: BufferGeometry[], m: Material, shade: boolean) => { const o = new Mesh(mergeGeometries(geo), m); o.castShadow = shade; o.receiveShadow = true; g.add(o); };
   add(parts.map(s => draw(s)), masonry(true), true); // Its floor is thin: whatever hangs from it is let down until none of it stands through.
-  const under = home.y + floor.h.y - 0.5, hung = roots(floor, r); for (const q of hung) { q.computeBoundingBox(); q.translate(0, Math.min(0, under - q.boundingBox!.max.y), 0); }
+  const under = home.y + floor.h.y - 0.5, deep = torn(floor), hung = deep ? [] : roots(floor, r); if (deep) g.add(deep); for (const q of hung) { q.computeBoundingBox(); q.translate(0, Math.min(0, under - q.boundingBox!.max.y), 0); }
   add([...hung, ...rubble(floor, r)], rock(true), false);
   // The same blend between ticks as the man who stands on it, or he would tremble against the stone.
   const DT = 1 / 60; let last = 0, acc = 0;

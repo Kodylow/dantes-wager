@@ -31,3 +31,6 @@ export const BEACONS: [number, number, number, number][] = [[-22.3, 13.3, -80.6,
 
 /** The ship of Ulysses, that can be sailed on over the eighth ditch: the id of her deck, and its size in metres. She lies along x, bow to the east. */
 export const SHIP = { id: 'mad-ship', long: 15, wide: 7.8 };
+
+/** The hooks that bar the bridge over the pitch while the Claws are about: the id of the solid. */
+export const GAFFS = 'gaffs';

@@ -11,7 +11,6 @@ const face = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 /** The same shots further down the lake, for scenes that happen where the boat stops and on the far shore. */
 const down = (m: number, shots: Shot[], w = 0): Shot[] => { const q = (p: V3) => v(p.x - w, p.y, p.z - m); return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo), film: s.film?.beats ? { ...s.film, beats: s.film.beats.map(b => carried(b, -w, -m)) } : s.film, cast: s.cast?.map(c => ({ ...c, p: q(c.p), to: c.to && q(c.to) })) })); };
 /** The gate of Dis: when it begins to go, and when both leaves strike the wall behind them. */
-export const TAP = 0.52, WIDE = 0.66;
 const WEST = face(-1, 0), SOUTH = face(0, 1), NORTH = 0;
 
 /** Things that move inside a shot but are not people (the boat, the gate, the crowd on the wall, the one who walks on
@@ -28,7 +27,7 @@ const sullen: Shot[] = [
   { dur: 8, from: v(27, -2.6, -110.5), to: v(28, -3.1, -112.5), look: v(30.4, -4.2, -121), fov: 44, cast: hold, line: say('virgil', 7, 118, 119, 'Beneath the water people are who sigh And make this water bubble at the surface,') },
   { dur: 9, from: v(53, -7, -101), to: v(54.6, -7.2, -103), look: v(63, -9, -112), fov: 46, line: say('the sullen', 7, 121, 122, 'We sullen were In the sweet air, which by the sun is gladdened,') },
   { dur: 9, from: v(59.2, -8, -104.8), to: v(59.6, -7.9, -105.6), look: v(61, -8.4, -109), lookTo: v(61.2, -7.5, -109), fov: 46, line: say('the sullen', 7, 123, 124, 'Bearing within ourselves the sluggish reek; Now we are sullen in this sable mire.') },
-  { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 36, cast: [on('dante', 29.3, -5.2, -119.5, NORTH, 'kneel'), hold[1]], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
+  { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 42, cast: [...hold], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
 ];
 
 const crown = [on('dante', 11.2, 34, -213.6, NORTH), on('virgil', 12.9, 34, -212.6, NORTH)];
@@ -75,28 +74,56 @@ const furies: Shot[] = [
 ];
 
 const pair = [on('dante', -91.2, 3, -261, SOUTH), on('virgil', -91.3, 3, -261.8, SOUTH, 'embrace')];
-const bowed = [on('dante', -92.4, 3, -265.6, face(1, 0.4), 'kneel'), on('virgil', -93, 3, -267.6, face(1, 0.4))];
+const GATE = v(-84, 9, -322), ASH = 0xffe9c0;
 const messenger: Shot[] = [
-  { dur: 7, from: v(-94.4, 5.2, -265.4), to: v(-93.8, 5, -264.8), look: v(-91.2, 4.1, -260.6), fov: 38, cast: pair, line: say('dante', 9, 58, 59, 'he turned me round Himself, and trusted not unto my hands') },
-  { dur: 9, from: v(-101, 5.6, -293), to: v(-102.5, 5, -289.5), look: v(-122, 2, -215), fov: 40, line: say('dante', 9, 64, 65, 'And now there came across the turbid waves The clangour of a sound with terror fraught,') },
-  { dur: 7, from: v(-88.2, 5.2, -266), to: v(-88.6, 5, -265.2), look: v(-99, 2.8, -246), fov: 42, cast: [on('dante', -92, 3, -260.4, face(-0.7, 1)), on('virgil', -90.6, 3, -260.8, face(-0.7, 1), 'point')], line: say('virgil', 9, 73, 74, 'Direct the nerve Of vision now along that ancient foam,') },
-  { dur: 11, from: v(-133, 1.4, -262), to: v(-130, 1.6, -264), look: v(-117, 1.4, -236), lookTo: v(-112, 1.6, -252), fov: 40, line: say('dante', 9, 79, 79, 'More than a thousand ruined souls I saw,') },
-  { dur: 8, from: v(-110.6, 0.42, -262.8), to: v(-110.2, 0.44, -264.2), look: v(-108.5, 0.2, -259.6), lookTo: v(-107.5, 0.2, -262), fov: 32, line: say('dante', 9, 80, 81, 'one who on foot Was passing o’er the Styx with soles unwet.') },
-  { dur: 7, from: v(-94.4, 5, -260), to: v(-94, 4.9, -260.6), look: v(-87, 2.8, -271), fov: 48, cast: bowed, line: say('dante', 9, 86, 87, 'he made sign That I should quiet stand, and bow before him.') },
-];
-const DOOR = v(-84, 9, -322);
-const opened: Shot[] = [
-  // He walks up, and the wall is still. One tap. Nothing. Then sixteen metres of iron go like a curtain (props/styx/dis.ts swings them from TAP to WIDE).
-  { dur: 11.5, from: v(-83.2, 4.2, -297), to: v(-83.7, 4.4, -303), look: v(-84, 6, -322), lookTo: v(-84, 7.4, -322), fov: 60, line: say('dante', 9, 89, 90, 'He reached the gate, and with a little rod He opened it, for there was no resistance.'), film: { path: 'line', hand: 0.7, focus: DOOR, beats: [
-    { at: 0.42, sound: { name: 'clang', p: DOOR, db: -8, rate: 1.7 } },
-    { at: TAP - 0.01, slow: [0.3, 0.8], sound: { name: 'g_inhale', p: DOOR, db: 2, rate: 0.6 } },
-    { at: TAP + 0.02, shake: 1.6, secs: 1.4, burst: [{ p: v(-84, 3.2, -324), what: 'dust', size: 11, n: 34, wide: 9, deep: 1 }, { p: v(-84, 10, -327), what: 'embers', size: 18, n: 260, wide: 9, deep: 3 }, { p: v(-84, 19, -323.5), what: 'dust', size: 6, n: 18, wide: 10, deep: 0.6 }], rubble: { p: v(-84, 19, -323), n: 46, size: 0.6, speed: 3, wide: 10, deep: 0.6, dir: v(0, 0.2, 1), floor: 3 }, sound: [{ name: 'thunder', p: DOOR, db: 3 }, { name: 'creak', p: DOOR, db: 4, rate: 0.6 }] },
-    { at: WIDE - 0.01, shake: 2.4, secs: 2, burst: [{ p: v(-88.4, 9, -328), what: 'sparks', size: 12, n: 90, wide: 0.6, deep: 5 }, { p: v(-79.6, 9, -328), what: 'sparks', size: 12, n: 90, wide: 0.6, deep: 5 }, { p: v(-84, 3.2, -323), what: 'smoke', size: 10, n: 18, wide: 8, deep: 2 }], rubble: { p: v(-84, 18.6, -323), n: 40, size: 0.9, speed: 4, wide: 10, deep: 0.6, dir: v(0, 0.2, 1), floor: 3 }, sound: [{ name: 'g_slam', p: DOOR, db: 6 }, { name: 'g_steel', p: DOOR, db: 6, rate: 0.4 }, { name: 'boulder', p: DOOR, db: 2, after: 0.1 }] },
+  { dur: 6, from: v(-94.4, 5.2, -265.4), to: v(-93.8, 5, -264.8), look: v(-91.2, 4.1, -260.6), fov: 38, cast: pair, line: say('dante', 9, 58, 59, 'he turned me round Himself, and trusted not unto my hands'), film: { beats: [{ at: 0.62, shake: 0.7, secs: 2.6, sound: [{ name: 'thunder', p: v(-122, 2, -190), db: -4, rate: 0.6 }] }] } },
+  // The noise of him comes first, and both shores shake. A long way off there is one light that is not fire.
+  { dur: 8.5, from: v(-101, 4.4, -286), to: v(-103.5, 3.2, -276), look: v(-123.4, 4.5, -212), fov: 25, line: say('dante', 9, 64, 66, 'And now there came across the turbid waves The clangour of a sound with terror fraught, Because of which both of the margins trembled;'), film: { path: 'line', hand: 1.8, beats: [
+    { at: 0, shake: 1.1, secs: 5, sound: [{ name: 'thunder', p: v(-122, 2, -205), db: 2, rate: 0.5 }, { name: 'g_inhale', p: v(-122, 2, -205), db: 2, rate: 0.5 }] },
+    { at: 0.16, burst: [{ p: v(-116, 0.2, -236), what: 'spray', size: 5, n: 60, wide: 34, deep: 5, up: true }] },
+    { at: 0.36, shake: 1.5, secs: 4, burst: [{ p: v(-113, 0.2, -250), what: 'spray', size: 6, n: 70, wide: 34, deep: 5, up: true }, { p: v(-112, 1, -252), what: 'dust', size: 12, n: 18, wide: 30, deep: 6 }], sound: { name: 'thunder', p: v(-113, 2, -250), db: 2, rate: 0.7 } },
+    { at: 0.56, burst: [{ p: v(-108, 0.2, -266), what: 'spray', size: 7, n: 80, wide: 30, deep: 4, up: true }], sound: { name: 'thunder', p: v(-108, 2, -266), db: 4, rate: 0.8 } },
   ] } },
-  { dur: 7, from: v(-87.6, 4, -314), to: v(-87.2, 4.1, -314.6), look: v(-83.2, 4.6, -322), fov: 44, line: say('the messenger', 9, 97, 97, 'What helpeth it to butt against the fates?') },
-  { dur: 7, from: v(-87.6, 5.6, -258), to: v(-87.2, 5.4, -260), look: v(-84.6, 4.4, -300), fov: 36, cast: [on('dante', -85.6, 3, -266, NORTH, 'stand', v(-85, 3, -270)), on('virgil', -83.9, 3, -266.6, NORTH, 'stand', v(-83.4, 3, -270.6))], line: say('dante', 9, 104, 105, 'And we our feet directed tow’rds the city, After those holy words all confident.') },
+  // Everything in the marsh runs, and runs at us; and one man walks.
+  { dur: 10, from: v(-110.6, 1.15, -262), to: v(-109.4, 1.3, -260.5), look: v(-119, 1.3, -236), lookTo: v(-114.6, 1.4, -246), fov: 32, line: say('dante', 9, 79, 81, 'More than a thousand ruined souls I saw, Thus fleeing from before one who on foot Was passing o’er the Styx with soles unwet.'), film: { path: 'line', hand: 1.2, focus: v(-116, 1.8, -242) } },
+  { dur: 6, from: v(-112.4, 0.5, -261.6), to: v(-110.3, 0.55, -266), look: v(-110.6, 0.25, -257.4), lookTo: v(-107.7, 0.25, -263.4), fov: 34, film: { path: 'line', hand: 0.5 } },
+  // On the bridge the fallen come at him. He does not see them. He minds the smell.
+  { dur: 11.4, from: v(-84.1, 3.9, -267.6), to: v(-84.0, 3.85, -283.6), look: v(-84.8, 4.15, -260.4), lookTo: v(-84.8, 4.15, -276.4), fov: 48, line: say('dante', 9, 82, 84, 'From off his face he fanned that unctuous air, Waving his left hand oft in front of him, And only with that anguish seemed he weary.'), film: { path: 'line', hand: 0.8, exact: true, focus: v(-84.9, 4.8, -268), beats: [
+    { at: 0.13, slow: [0.45, 0.8] }, { at: 0.47, slow: [0.22, 1.5], sound: { name: 'g_inhale', p: v(-86, 4, -270), db: -2, rate: 0.7 } }, { at: 0.8, slow: [0.35, 0.9] },
+  ] } },
+  { dur: 6.6, from: v(-93.6, 4.4, -261.9), to: v(-93.8, 4.35, -262), look: v(-90.9, 3.75, -269), fov: 40, cast: [on('dante', -92.2, 3, -265.6, face(1, 0.55), 'kneel'), on('virgil', -95, 3, -268.4, face(1, -0.2))], line: say('dante', 9, 88, 88, 'Ah! how disdainful he appeared to me!'), film: { hand: 0.6, soft: 0.25, focus: 'dante' } },
 ];
-
+/** Where he stands before the gate, and where the tip of the rod comes to rest. */
+export const DOORSTEP = v(-84, 3, -322.35), TOUCH = v(-84, 4.64, -324.4);
+/** The shot in which the gate goes, and how many seconds into it. */
+export const BLAST = { shot: 2, at: 2.1 };
+const opened: Shot[] = [
+  { dur: 10.6, from: v(-80.6, 3.7, -299.5), to: v(-82.7, 3.8, -308), look: v(-84.6, 6.2, -322), lookTo: v(-84.4, 7.4, -324), fov: 60, line: say('dante', 9, 85, 85, 'Well I perceived one sent from Heaven was he,'), film: { path: 'line', hand: 0.7, exact: true, beats: [{ at: 0.02, sound: { name: 'g_inhale', p: GATE, db: -4, rate: 0.5 } }] } },
+  // The tip of the rod comes to rest on the iron. Then nothing at all, for as long as it takes to think that nothing will happen.
+  { dur: 6.2, from: v(-82.1, 4.95, -322.3), to: v(-82.5, 4.9, -322.6), look: v(-83.9, 4.45, -323.7), lookTo: v(-83.95, 4.5, -324), fov: 46, line: say('dante', 9, 89, 90, 'He reached the gate, and with a little rod He opened it, for there was no resistance.'), film: { path: 'line', hand: 0.25, exact: true, focus: TOUCH, beats: [{ at: 0.64, sound: { name: 'clang', p: TOUCH, db: -16, rate: 2.1 } }, { at: 0.655, glow: { p: v(-84, 4.64, -324), colour: 0xffe6b0, power: 40, radius: 6, secs: 1.8 } }] } },
+  { dur: 9.6, from: v(-83.6, 3.35, -314.6), to: v(-83, 3.8, -302.5), look: v(-84, 5.0, -322), lookTo: v(-84, 7.2, -322), fov: 64, film: { path: 'line', hand: 0.6, exact: true, focus: v(-84, 6, -321), beats: [
+    { at: 0.01, sound: { name: 'g_inhale', p: GATE, db: 2, rate: 0.55 } },
+    { at: BLAST.at / 9.6, shake: 3, secs: 3.4, slow: [0.13, 2.1], glow: [{ p: v(-84, 9, -323), colour: 0xfff0d0, power: 1500, radius: 90, secs: 1.1 }, { p: v(-84, 8, -329), colour: 0xffb060, power: 1200, radius: 60, secs: 3.5 }],
+      burst: [{ p: v(-84, 9, -324), what: 'flash', size: 16, n: 3 }, { p: v(-84, 10, -324), what: 'embers', size: 26, n: 420, wide: 9, deep: 2, tint: ASH }, { p: v(-84, 8, -324), what: 'sparks', size: 18, n: 160, wide: 8, deep: 1 }],
+      sound: [{ name: 'g_slam', p: GATE, db: 9, rate: 0.7 }, { name: 'thunder', p: GATE, db: 8, rate: 0.8 }, { name: 'g_steel', p: GATE, db: 5, rate: 0.35 }, { name: 'boulder', p: GATE, db: 5, after: 0.5 }] },
+    { at: 0.24, fire: [{ p: v(-90.5, 3, -319.5), size: 0.9, n: 9, wide: 3, deep: 1.4, secs: 60 }, { p: v(-77.2, 3, -318.6), size: 1.1, n: 10, wide: 3, deep: 1.6, secs: 60 }, { p: v(-88.6, 3, -315), size: 0.5, n: 5, wide: 1.4, deep: 1, secs: 50 }, { p: v(-79.3, 3, -313.6), size: 0.5, n: 5, wide: 1.4, deep: 1, secs: 50 }], burst: [{ p: v(-90, 5, -321), what: 'smoke', size: 11, n: 20, wide: 5, deep: 3 }, { p: v(-78, 5, -321), what: 'smoke', size: 11, n: 20, wide: 5, deep: 3 }, { p: v(-84, 4, -323), what: 'dust', size: 13, n: 40, wide: 12, deep: 2 }, { p: v(-84, 23, -321), what: 'embers', size: 20, n: 260, wide: 50, deep: 2, tint: ASH }, { p: v(-84, 33, -321), what: 'embers', size: 20, n: 200, wide: 80, deep: 2, tint: ASH }] },
+    { at: 0.44, shake: 1.4, secs: 2.4, burst: { p: v(-84, 3.4, -316), what: 'dust', size: 9, n: 26, wide: 26, deep: 9 }, sound: [{ name: 'boulder', p: GATE, db: 6 }, { name: 'g_steel', p: v(-88, 3, -316), db: 0, rate: 0.6, after: 0.3 }, { name: 'clang', p: v(-80, 3, -314), db: 2, rate: 0.5, after: 0.7 }] },
+    { at: 0.69, sound: [{ name: 'clang', p: v(-89, 3, -312), db: -4, rate: 0.7 }, { name: 'clang', p: v(-78, 3, -311), db: -8, rate: 0.9, after: 0.6 }] },
+  ] } },
+  // From across the moat, the same moment: it goes out through the whole length of the wall, and everyone who stood on it is light and then is not.
+  { dur: 4.8, from: v(-93, 6.5, -262), to: v(-92.4, 7.5, -264.5), look: v(-82, 17, -322), lookTo: v(-83, 20, -322), fov: 68, film: { path: 'line', hand: 1, exact: true, soft: 0, beats: [
+    { at: 0.045, shake: 2.2, secs: 4, slow: [0.45, 1.6], glow: { p: v(-84, 12, -318), colour: 0xfff0d0, power: 3000, radius: 160, secs: 1.8 }, burst: [{ p: v(-84, 9, -323), what: 'embers', size: 26, n: 260, wide: 10, deep: 2, tint: ASH }, { p: v(-84, 5, -320), what: 'dust', size: 14, n: 24, wide: 14, deep: 3 }], sound: [{ name: 'thunder', p: GATE, db: 8, rate: 0.6 }, { name: 'g_slam', p: GATE, db: 6, rate: 0.5 }] },
+    { at: 0.2, burst: [{ p: v(-60, 33, -320), what: 'embers', size: 20, n: 160, wide: 60, deep: 2, tint: ASH }, { p: v(-108, 33, -320), what: 'embers', size: 20, n: 160, wide: 60, deep: 2, tint: ASH }] }, { at: 0.42, shake: 0.9, secs: 3, sound: { name: 'boulder', p: GATE, db: 6, rate: 0.7 } },
+  ] } },
+  // The same moment from within: all of it goes round him, and his hand has not moved.
+  { dur: 7, from: v(-82.7, 4.0, -331.6), to: v(-83, 4.2, -330.4), look: v(-84, 5.2, -322), fov: 58, film: { path: 'line', hand: 0.9, exact: true, focus: v(-84, 5.4, -322.4), beats: [{ at: 0, shake: 1.6, secs: 2.5, glow: { p: v(-84, 7, -317), colour: 0xfff0d0, power: 500, radius: 60, secs: 2.6 }, burst: [{ p: v(-84, 5, -326), what: 'embers', size: 10, n: 160, wide: 8, deep: 5, tint: ASH }], sound: [{ name: 'boulder', p: GATE, db: 2 }, { name: 'thunder', p: GATE, db: 0, rate: 0.5 }] }] } },
+  // It is quite still before he speaks, and he does not raise his voice.
+  { dur: 7, from: v(-85.7, 3.7, -328.4), to: v(-85.3, 3.8, -327.6), look: v(-83.9, 4.6, -322.3), fov: 44, line: say('the messenger', 9, 91, 91, 'O banished out of Heaven, people despised!'), film: { hand: 0.3, exact: true, focus: v(-84, 5.4, -322.4), beats: [{ at: 0.05, burst: { p: v(-84, 12, -318), what: 'embers', size: 14, n: 120, wide: 24, deep: 10, tint: 0xb9ad9a } }] } },
+  { dur: 15.6, from: v(-84.5, 3.9, -312.6), to: v(-84.35, 4.1, -315), look: v(-84, 5.6, -323), fov: 52, line: say('the messenger', 9, 93, 96, 'Whence is this arrogance within you couched? Wherefore recalcitrate against that will, From which the end can never be cut off, And which has many times increased your pain?'), film: { path: 'line', hand: 0.3, exact: true, soft: 0.4, focus: v(-84, 5.4, -322.4) } },
+  // And he goes, past the two of them, with other things to see to.
+  { dur: 7, from: v(-87.9, 4.6, -300.2), to: v(-88, 4.6, -300), look: v(-86.4, 4.45, -307), fov: 42, cast: [on('dante', -87.6, 3, -302.7, face(1, 0.5)), on('virgil', -90.2, 3, -305.4, face(1, -0.4))], line: say('dante', 9, 100, 101, 'Then he returned along the miry road, And spake no word to us,'), film: { hand: 0.6, soft: 0.25, focus: 'dante' } },
+  { dur: 7, from: v(-87.6, 5.2, -290), to: v(-86.9, 5, -293), look: v(-84.4, 7, -320), fov: 46, cast: [on('dante', -85.4, 3, -299, NORTH, 'stand', v(-84.9, 3, -305)), on('virgil', -83.6, 3, -299.8, NORTH, 'stand', v(-83.2, 3, -305.8))], line: say('dante', 9, 104, 105, 'And we our feet directed tow’rds the city, After those holy words all confident.') },
+];
 const WRATH = 'Ascend, "The Spiritual Harm of Wrath" (public preview): https://www.theascent.io/p/the-spiritual-harm-of-wrath';
 const HERESY = 'Ascend, "The Spiritual Harm of Heresy" (public preview): https://www.theascent.io/p/the-spiritual-harm-of-heresy';
 const scenes: Scene[] = [
@@ -108,7 +135,7 @@ const scenes: Scene[] = [
   { id: 'styx.kings', canto: '8.49–51', teach: { point: 'Rank does not come down here. Only what a man was.', source: 'Inferno 8.46–51' }, shots: kings },
   { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: down(SEA, refused, SHIFT) },
   { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies, SHIFT) },
-  { id: 'styx.messenger', canto: '9.58–87', teach: { point: 'Nobody fights for the gate. Grace comes from outside, on foot, thinking of something else, and there is no resistance.', source: `Inferno 9.64–87; ${HERESY}` }, shots: down(SEA, messenger, SHIFT) },
-  { id: 'styx.opened', canto: '9.89–105', teach: { point: 'He never looks at Dante. The errand was the gate, and it was never in doubt.', source: 'Inferno 9.89–105' }, shots: down(SEA, opened, SHIFT) },
+  { id: 'styx.messenger', canto: '9.58–87', teach: { point: 'He is not fighting them. Evil is a lack, as the dark is a lack of light, and no candle has to fight the dark.', source: `Inferno 9.64–88; ${HERESY}` }, shots: down(SEA, messenger, SHIFT) },
+  { id: 'styx.opened', canto: '9.89–105', teach: { point: 'Reason could not open this gate, and Virgil had tried. Grace does it with one touch, and does not stay to be thanked.', source: `Inferno 8.115–120 and 9.89–105; ${HERESY}` }, shots: down(SEA, opened, SHIFT) },
 ];
 export default scenes;

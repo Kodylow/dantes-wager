@@ -1,6 +1,7 @@
 import { Color, PointLight, Vector3, type Mesh, type Scene } from 'three/webgpu';
 import { actOf } from '../../sim/combat/fight.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
+import { lands, TAIL_END } from '../arsenal/led.ts';
 import { FINISH, heroMove, type FinishId, type Hit, type HeroMoveId, type Way } from '../../sim/combat/moves.ts';
 import type { Element } from '../../sim/combat/elements.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
@@ -26,6 +27,8 @@ import { MARK, Scuffs } from './scuffs.ts';
 import { Shock } from './shock.ts';
 import { EMBER, HUE, MATTER, PALE, Spray, STEEL, type RGB } from './spray.ts';
 import { Openings, Tells } from './tells.ts';
+import { LAMP } from './lamp.ts';
+import { meetLight } from '../elements/meet.ts';
 import { Touch } from './touch.ts';
 import { Trails, type Paint } from './trails.ts';
 
@@ -42,7 +45,7 @@ const MIST: RGB = [0.05, 0.003, 0.003];
 const PEACE: RGB = [1, 0.8, 0.52], ASHES: RGB = [0.5, 0.46, 0.4], REST = 2.6;
 /** Every effect of a fight. Reads the sim's state and events, never writes. Ten draws at most, all pooled and warmed as the level loads. */
 export class Fight {
-  meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private spot = new Vector3(); private tone = new Color(); private glow = 0; private fade = 1; private warm = 3;
+  meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private spot = new Vector3(); private tone = new Color(); private glow = 0; private fade = 1; private warm = 3; /** The light stands where steel met stone, close as that may be. */ private close = false;
   private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private bog = new Bog(); private plume: Plume; private vise: Vise; private globe: Globe; private coin: Coin; private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private next = ''; private rose = 0; readonly touch: Touch;
   private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private bow: V3 = { x: 0, y: 0, z: 0 }; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; /** Steel shows as much as there is light to show it by. */ private day = 1; private slid = 0;
   constructor(scene: Scene, env: Env, sim: Sim, bits: Particles, dust: RGB) {
@@ -56,7 +59,7 @@ export class Fight {
   set matter(m: Matter) { this.hold.matter = m; }
   /** Whether this dead man's own body is no longer to be drawn: he lies among the rest, or has gone into the ground. */
   buried(id: string) { return this.gore.buried(id); }
-  dispose(scene: Scene) { this.plume.drop(); this.vise.drop(); this.globe.drop(); this.coin.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
+  dispose(scene: Scene) { LAMP.glow.value.setRGB(0, 0, 0); this.plume.drop(); this.vise.drop(); this.globe.drop(); this.coin.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
 
   /** The dead and the wreckage, where they struck the floor and how far they slid. */
   fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { let n = 0; for (const k of knocks) if (k.speed > 2.6 && n++ < 8) this.touch.knock(k); for (const d of drags) this.touch.drag(d, d.dx, d.dz); }
@@ -99,6 +102,10 @@ export class Fight {
       case 'burst': { // Red mist that hangs a moment, and lumps of him that do not.
         const at = { x: p.x, y: p.y + 1.1, z: p.z }, S = this.spray; S.puff(at, UP, 9, 2.6, 1.6, 0.4, 0.7, 0.5, p.y, [0.12, 0.007, 0.006]); for (let i = 0; i < 4; i++) { const a = i * 1.571 + p.x * 5; S.chips(at, { x: Math.cos(a), y: 0.9, z: Math.sin(a) }, 9, 4.5, 0.8, p.y, 0.06, [0.13, 0.012, 0.01]); } break;
       }
+      case 'topple': { // The foot cracks and lets its dust go; then it lies, and the floor jumps along all of it.
+        const S = this.spray, f = e.f, at = (l: number, y = 0) => ({ x: p.x + f.x * l, y: p.y + y, z: p.z + f.z * l }); if (!e.down) { S.skirt(this.low(p), UP, 14, 2.4, 0.5, 1, 0.45, p.y, 0.3); S.chips(at(0, 0.5), UP, 16, 4, 0.9, p.y, 0.05); break; }
+        for (let l = 0.6; l < e.long; l += 1.1) { S.skirt(this.low(at(l)), UP, 12, 5.5, 0.6, 1.2, 0.55, p.y, 0.4); for (const w of [-1, 1]) S.puff({ x: at(l).x + f.z * w * 0.6, y: p.y + 0.25, z: at(l).z - f.x * w * 0.6 }, { x: f.z * w, y: 0.5, z: -f.x * w }, 7, 4.2, 0.8, 1, 1.7, 0.85, p.y, [0.36, 0.31, 0.26], 0.35); S.chips(at(l, 0.3), UP, 9, 6, 0.9, p.y, 0.07); } this.crack(this.low(at(e.long * 0.55)), 2.6, 11); this.wave(this.low(at(e.long * 0.6)), 6); break;
+      }
       case 'spill': { // The whole bowl goes over them: a sheet of flame the way he flew, and coals that skip along the floor.
         const S = this.spray, R = S.debris.rand, f = e.f; this.flash({ x: p.x + f.x, y: p.y + 1, z: p.z + f.z }, HOT, 70, 0.55); S.flare({ x: p.x + f.x * 0.6, y: p.y + 0.6, z: p.z + f.z * 0.6 }, 1.5, 0.2, EMBER, 1);
         for (let i = 0; i < 110; i++) { const a = (R() - 0.5) * 1.5, c = Math.cos(a), s = Math.sin(a), v = 3 + R() * 8; S.mote('fire', p.x, p.y + 0.3 + R() * 0.3, p.z, (f.x * c - f.z * s) * v, 0.6 + R() * 3, (f.z * c + f.x * s) * v, 0.7, i % 3 ? 3.4 : 1.8, p.y - 0.8); } break;
@@ -108,6 +115,9 @@ export class Fight {
       case 'hurt': this.hurt(p, e.by, e.way, e.stop ?? 4); break;
       case 'evade': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.1, z: -v.z / l }; for (const y of [0.5, 1, 1.5]) this.spray.slash({ x: p.x, y: p.y + y, z: p.z }, d, 1.7, 0.02, 0.2, COLD, 0.7); this.spray.puff(this.low(p), d, 8, 3, 0.5, 0.45, 0.6, 0.35, p.y); break; }
       case 'dash': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.04, z: -v.z / l }, side = { x: -d.z, z: d.x }; for (const [y, w] of [[0.35, 0.2], [0.8, -0.25], [1.2, 0.22], [1.55, -0.1]]) this.spray.slash({ x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }, d, 1.7, 0.011, 0.16, PALE, 0.28); this.spray.puff({ x: p.x, y: p.y + 0.5, z: p.z }, d, 10, 4, 0.5, 0.45, 0.45, 0.3, p.y); break; }
+      case 'special': {
+        const at = { x: p.x, y: p.y + 1.3, z: p.z }; if (e.phase === 'open') { this.flash(at, PALE, 16, 0.12); break; } if (e.phase !== 'answer') break;
+        this.wave(this.low(p), 4.2); this.shock.hit(at, 0.6, 0.22); this.flash(at, HOT, 48, 0.32); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; this.spray.slash({ x: p.x + Math.cos(a) * 0.9, y: p.y + 0.12, z: p.z + Math.sin(a) * 0.9 }, { x: Math.cos(a), y: 0.04, z: Math.sin(a) }, 2.2, 0.02, 0.26, HOT, 0.8); } this.spray.coals(at, 14, 0.5, 2.4, 0.8, EMBER, 1.8); break; }
       case 'last': { this.wave(this.low(p), 3.2); this.shock.hit({ x: p.x, y: p.y + 1.1, z: p.z }, 0.5, 0.24); this.flash({ x: p.x, y: p.y + 1.4, z: p.z }, HOT, 30, 0.45); this.spray.coals({ x: p.x, y: p.y + 1, z: p.z }, 16, 0.4, 1.6, 0.9, EMBER, 1.6); break; }
       case 'dodge': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1; this.scrape(p, v.x / l, v.z / l, 1.3, 0.4); this.spray.puff(this.low(p), { x: -v.x / l, y: 0.25, z: -v.z / l }, 9, 3.4, 0.5, 0.45, 0.7, 0.4, p.y); break; }
     }
@@ -117,7 +127,7 @@ export class Fight {
   /** `real`: how long the frame is to the one who looks. Blood in the air never slows as far as the bodies do. */
   update(sim: Sim, dt: number, real = dt) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin(); this.touch.begin();
-    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); if (this.armed) this.touch.blade('hero', this.mine, dt, !!P.act || !!P.fin); for (const r of this.touch.rang) this.flash(r, HOT, 10 + 22 * r.k, 0.12); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); }
+    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); if (this.armed) this.touch.blade('hero', this.mine, dt, !!P.act || !!P.fin); /* The chain's end rings on whatever it meets, and scores the floor when he drags it. */ if (TAIL_END.on) this.touch.blade('chain', TAIL_END.tip, dt, true); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); /* The sparks light the stone from a hand's breadth off it. */ for (const r of this.touch.rang) this.flash({ x: r.x + r.on.x * 0.3, y: r.y + r.on.y * 0.3 + 0.05, z: r.z + r.on.z * 0.3 }, HOT, 3 + 5 * r.k, 0.13, true); }
     this.gore.blood.near = SHOW.on; SHOW.play(sim);
     this.gore.update(sim, dt, dt > 0 ? Math.max(dt, Math.min(0.05, real) * (SHOW.on ? 0.8 : 0.5)) : 0);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
@@ -130,13 +140,13 @@ export class Fight {
     // Each step of the streak changes the steel itself: the edge catches first, then runs red, then glows as iron does.
     this.tier = sim.player.streak.tier; this.rose *= Math.exp(-dt * 2.4); if (this.tier && this.armed) { const h = STEP[this.tier - 1], q = 0.92 + 0.08 * Math.sin(sim.time * 7), up = 1 + this.rose * 1.6; this.shine.gleam(this.mine, this.bow, h.k * q * up, 1.2, false, h.edge); }
     const P = sim.player, A = P.act, held = P.still > 0 || sim.hitstop > 0; if (!A) { this.full = 0; return; } const m = heroMove(A.id), band = sim.level.ire ? sim.band : 'calm';
-    /* The chain is its own trail, and what is thrown leaves none in the hand. */ if (sim.warrior.armed !== 'chain') m.hits.forEach((h, n) => h.reach > 0 && this.trails.follow(A, n, { hit: h, t: A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : this.tier ? STEP[this.tier - 1].trail : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.5 : 0.8) + w * 0.6 + this.tier * 0.08, 0.09 + w * 0.025 + this.tier * 0.014, LEAN[A.id] ?? 0, 1, w > 0.4 ? w : 0, this.hold.carried(sim)); }));
+    /* The chain is its own trail (any ribbon behind it reads as a rope), and what is thrown leaves none in the hand. */ if (sim.warrior.armed !== 'chain') m.hits.forEach((h, n) => h.reach > 0 && this.trails.follow(A, n, { hit: h, t: A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : this.tier ? STEP[this.tier - 1].trail : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.5 : 0.8) + w * 0.6 + this.tier * 0.08, 0.09 + w * 0.025 + this.tier * 0.014, LEAN[A.id] ?? 0, 1, w > 0.4 ? w : 0, this.hold.carried(sim)); }));
     // A held heavy draws light in along the blade, and rings once when it is full.
     if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, this.bow, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }
-    const h = m.hits[m.hits.length - 1], f = this.look();
+    const h = m.hits.find(h => h.way === 'down') ?? m.hits[m.hits.length - 1], f = this.look(), far = lands(A.id, h.reach) ?? 1.75;
     if (A.id === 'plunge' && this.plunged !== A) { this.plunged = A; const g = this.low(P.p); this.crack(g, 2.7, 9); this.spray.skirt(g, UP, 28, 7.5, 0.7, 1.1, 0.5, P.p.y, 0.4); this.spray.chips(g, UP, 22, 7, 0.9, P.p.y, 0.09); this.wave(g, 5); }
     // A great downward blow goes on into the ground.
-    if (h.way === 'down' && A.id !== 'plunge' && A.t >= h.to && this.struck !== A) { this.struck = A; const w = weight(h.stop, h.push), g = this.ground({ x: P.p.x + f.x * 1.75, y: P.p.y, z: P.p.z + f.z * 1.75 }); if (g) { this.crack(g, 0.7 + w * 1.5, 8); this.spray.skirt(g, UP, 6 + Math.round(w * 14), 2 + w * 4, 0.35 + w * 0.3, 0.8, 0.4, g.y); this.spray.chips(g, { x: f.x * 0.5, y: 1, z: f.z * 0.5 }, 5 + Math.round(w * 14), 3.5 + w * 4, 0.6, g.y, 0.06); this.spray.sparks(g, { x: f.x, y: 0.7, z: f.z }, 6 + Math.round(w * 12), 7, 0.5, 0.4, STEEL, g.y); } }
+    if (h.way === 'down' && A.id !== 'plunge' && A.t >= h.to && this.struck !== A) { this.struck = A; const w = weight(h.stop, h.push), g = this.ground({ x: P.p.x + f.x * far, y: P.p.y, z: P.p.z + f.z * far }); if (g) { this.crack(g, 0.7 + w * 1.5, 8); this.spray.skirt(g, UP, 6 + Math.round(w * 14), 2 + w * 4, 0.35 + w * 0.3, 0.8, 0.4, g.y); this.spray.chips(g, { x: f.x * 0.5, y: 1, z: f.z * 0.5 }, 5 + Math.round(w * 14), 3.5 + w * 4, 0.6, g.y, 0.06); this.spray.sparks(g, { x: f.x, y: 0.7, z: f.z }, 6 + Math.round(w * 12), 7, 0.5, 0.4, STEEL, g.y); } }
     // Feet dragged by the travel of a blow.
     const sp = Math.hypot(P.vel.x, P.vel.z); this.slid = sp > 5 && !held ? this.slid + sp * dt : 0; if (this.slid > 0.9) { this.slid = 0; this.spray.puff(this.low(P.p), { x: -P.vel.x / sp, y: 0.2, z: -P.vel.z / sp }, 3, 1.6, 0.6, 0.4, 0.7, 0.3, P.p.y); }
   }
@@ -237,15 +247,18 @@ export class Fight {
   /** The one lamp: a contact takes it for a tenth of a second, then it goes back to what he holds, or to the light over the one he spared. */
   private lit(quiet: boolean) {
     // Never within a metre and a half of his back: so near, a lamp paints the whole of him one flat colour.
-    const c = this.sim.player.p, lx = this.spot.x - c.x, lz = this.spot.z - c.z, ld = Math.hypot(lx, lz); if (ld < 1.5) { const y = this.sim.player.yaw, f = ld > 0.05 ? { x: lx / ld, z: lz / ld } : { x: -Math.sin(y), z: -Math.cos(y) }; this.spot.x = c.x + f.x * 1.5; this.spot.z = c.z + f.z * 1.5; }
-    const h = this.hold.lamp, g = this.gone[this.gone.length - 1]; let power = this.glow; if (power < 0.05) power = 0; else this.lamp.position.copy(this.spot), this.lamp.color.copy(this.tone); if (quiet) { this.lamp.intensity = power; return; }
+    const c = this.sim.player.p, lx = this.spot.x - c.x, lz = this.spot.z - c.z, ld = Math.hypot(lx, lz); if (ld < 1.5 && !this.close) { const y = this.sim.player.yaw, f = ld > 0.05 ? { x: lx / ld, z: lz / ld } : { x: -Math.sin(y), z: -Math.cos(y) }; this.spot.x = c.x + f.x * 1.5; this.spot.z = c.z + f.z * 1.5; }
+    const h = this.hold.lamp, g = this.gone[this.gone.length - 1]; let power = this.glow; if (power < 0.05) power = 0; else this.lamp.position.copy(this.spot), this.lamp.color.copy(this.tone); if (quiet) { this.kindle(power); return; }
     if (h.power > power) { power = h.power; this.lamp.position.set(h.p.x, h.p.y, h.p.z); this.lamp.color.setRGB(h.c[0], h.c[1], h.c[2]).multiplyScalar(1 / Math.max(h.c[0], h.c[1], h.c[2])); }
-    if (g) { const k = 24 * Math.max(0, 1 - g.t / REST); if (k > power) { power = k; this.lamp.position.set(g.p.x, g.p.y + 2.7, g.p.z); this.lamp.color.setRGB(PEACE[0], PEACE[1], PEACE[2]); } } this.lamp.intensity = power;
+    if (g) { const k = 24 * Math.max(0, 1 - g.t / REST); if (k > power) { power = k; this.lamp.position.set(g.p.x, g.p.y + 2.7, g.p.z); this.lamp.color.setRGB(PEACE[0], PEACE[1], PEACE[2]); } }
+    const w = this.sim.rites.dooms.meets.live.length ? meetLight(this.sim.rites.dooms.meets.live) : null; if (w && w.power > power) { power = w.power; this.lamp.position.set(w.p.x, w.p.y, w.p.z); this.lamp.color.setRGB(w.c[0], w.c[1], w.c[2]); } this.kindle(power);
   }
+  /** The lamp for figures, and the same light for the stone. */
+  private kindle(power: number) { this.lamp.intensity = power; LAMP.at.value.copy(this.lamp.position); LAMP.glow.value.copy(this.lamp.color).multiplyScalar(power); }
 
   // --- where things are ------------------------------------------------------
   private paint(c: RGB, gain: number, life: number, lean: number, size: number, air = 0, on: Element | null = null): Paint { const q = on && on !== 'dark' ? HUE[on] : c; return { r: q[0], g: q[1], b: q[2], gain: gain * (on && on !== 'earth' && on !== 'dark' ? 1 : this.day), life, lean, size, kind: on ? MATTER[on] : 0, air: this.shock.still ? 0 : air }; }
-  private flash(p: V3, c: RGB, power: number, secs: number) { if (power < this.glow) return; this.spot.set(p.x, p.y, p.z); this.tone.setRGB(c[0], c[1], c[2]); this.glow = power; this.fade = 2.2 / secs; }
+  private flash(p: V3, c: RGB, power: number, secs: number, close = false) { if (power < this.glow) return; this.close = close; this.spot.set(p.x, p.y, p.z); this.tone.setRGB(c[0], c[1], c[2]); this.glow = power; this.fade = 2.2 / secs; }
   private foe(id: string) { return this.sim.enemies.find(e => e.id === id); }
   private size(e: Enemy) { return e.spawn.kind === 'brute' ? 1.42 : e.spawn.kind === 'hound' ? 0.62 : 1; }
   private facing(e: Enemy) { return { x: -Math.sin(e.yaw), z: -Math.cos(e.yaw) }; }
