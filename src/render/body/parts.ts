@@ -71,6 +71,8 @@ export function hood(g: Geo, col: number, o: { peak?: number; big?: number; tail
   // Rolled hem so the edge has thickness.
   const e: Node[] = []; for (let i = 0; i <= 16; i++) { const p = new Vector3(); f(0.975, 0)(i / 16, 0, p); e.push({ b: B.head, p: [p.x, p.y, p.z], r: 0.0075 }); } if (!o.fray) g.paint(col, 0.85).tube(e, { seg: 6 });
   if (o.face !== false) g.paint(0x020202, 1).ball(B.head, [0, 0.085, -0.012], [0.074, 0.115, 0.082], 14);
+  // The cloth gathers to a knot at the back; without one the sheet would end in a hole.
+  if (!o.tail) g.paint(col, 0.9).ball(B.head, [0, 0.04, 0.15 * bg], [0.034 * bg, 0.042 * bg, 0.026], 10);
   if (o.tail) g.paint(col, 0.9).tube([{ b: B.head, p: [0, 0.12, 0.125], r: [0.055, 0.05] }, { b: B.head, p: [0, 0.07, 0.185], r: [0.034, 0.03] }, { b: B.neck, p: [0, 0.03, 0.2], r: [0.024, 0.021] }, { b: B.chest, p: [0.075, 0.17, 0.2], r: 0.019 }, { b: B.chest, p: [0.125, 0.15 - o.tail, 0.2], r: 0.013 }], { seg: 8, sub: 3, mod: (a, t) => 1 + 0.12 * Math.sin(t * 40 + a) });
 }
 /** Short shoulder cape that joins hood to cloak. */
