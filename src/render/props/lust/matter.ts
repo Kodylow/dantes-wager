@@ -1,39 +1,41 @@
-import { overlay } from '../../skins/scans.ts';
-import { DoubleSide, MeshStandardNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { abs, bumpMap, fwidth, float, fract, mix, normalWorldGeometry, positionWorld, smoothstep, uv, vec3, vec2, vertexColor, floor, color, normalView, positionViewDirection } from 'three/tsl';
+import { readScan } from '../../skins/scans.ts';
+import * as TSL from 'three/tsl';
+import { DoubleSide, MeshStandardNodeMaterial, type Material } from 'three/webgpu';
+import { color, float, normalView, positionViewDirection, vec3 } from 'three/tsl';
 import { mx_noise_float } from '../../noise.ts';
 const cache = new Map<string, Material>();
 const once = <M extends Material>(k: string, f: () => M): M => { let m = cache.get(k); if (!m) cache.set(k, m = f()); return m as M; };
 /** A cold edge where a surface turns away: it lifts figures and ledges off the dark, as Doré's gravers did with white line. */
 export const rim = (hex: number, k: number, pow = 3) => color(hex).mul(float(1).sub(normalView.dot(positionViewDirection).clamp(0, 1)).pow(pow).mul(k));
 
-/** Engraver's line: courses of fine cuts that follow the form. They fade before they can shimmer. */
-const cuts = (bend: Node<'float'>, per = 7) => { const q = positionWorld.y.mul(per).add(positionWorld.x.add(positionWorld.z).mul(per * 0.22)).add(bend.mul(3.2)), w = fwidth(q), l = abs(fract(q).sub(0.5)).mul(2); return mix(float(1), smoothstep(0.1, 0.5, l), float(0.3).mul(float(1).sub(smoothstep(0.45, 0.75, abs(normalWorldGeometry.y)))).mul(float(1).sub(smoothstep(0.18, 0.55, w)))); };
-/** Living rock: strata, broken grain, pale dust where feet can stand. Vertex colour carries the tint. */
-export const rock = (cut = true) => once('rock' + cut, () => {
-  const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.94 }), p = positionWorld;
-  const big = mx_noise_float(p.mul(0.35)), fine = mx_noise_float(p.mul(vec3(2.1, 5.2, 2.1))), grit = mx_noise_float(p.mul(7.3)), strata = mx_noise_float(vec3(p.x.mul(0.12), p.y.mul(1.7).add(big.mul(1.2)), p.z.mul(0.12)));
-  const h = strata.mul(0.6).add(fine.mul(0.4)).add(big.mul(0.4)).add(grit.mul(0.16)), top = smoothstep(0.75, 0.97, normalWorldGeometry.y);
-  m.colorNode = mix(vec3(0.075, 0.07, 0.085), vec3(0.4, 0.38, 0.415), h.mul(0.62).add(0.42).clamp(0, 1).pow(1.25)).mul(mix(float(1), float(1.3), top)).mul(cut ? cuts(big) : float(1));
-  m.normalNode = bumpMap(h, float(2.4)); m.emissiveNode = rim(0x6b6590, 0.05); return overlay(m, 'rock');
+// TSL's published types do not follow long chains; see post/nodes.ts.
+type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>;
+const toView = (v: A) => T.cameraViewMatrix.mul(T.vec4(v, 0)).xyz, planes = (n: A) => { const k = n.abs().pow(4); return k.div(k.x.add(k.y).add(k.z).max(1e-4)); };
+/** `travels`: for what moves (it never turns), the scan goes with it. Storm-cut rock: a scanned face at two sizes, wet and dark where water runs down it, scoured pale where feet stand. `uv.y` is how open the place is. */
+export const rock = (travels = false) => once('rock' + travels, () => {
+  const m = new MeshStandardNodeMaterial({ vertexColors: true }), p = travels ? T.positionLocal : T.positionWorld, n = T.normalWorldGeometry, w = planes(n), slow = mx_noise_float(p.mul(0.17)).mul(0.5).add(0.5) as A, q = readScan('rock', p, w, slow, 4.6), d = readScan('rock', p.yzx.mul(1.03).add(3.7), w.yzx, slow.oneMinus(), 1.05), open = T.uv().y;
+  const run = T.smoothstep(0.02, 0.38, mx_noise_float(p.mul(vec3(0.8, 0.06, 0.8)))).mul(T.smoothstep(0.7, 0.35, n.y)), lum = T.luminance(q.c), top = T.smoothstep(0.72, 0.95, n.y), rel = q.g.add(d.g.zxy.mul(0.4)), W = n.add(rel.sub(n.mul(rel.dot(n))).mul(1.25)).normalize();
+  const c = vec3(0.17, 0.174, 0.182).mul(T.mix(q.c, vec3(lum), 0.55)).mul(T.luminance(d.c).mul(0.55).add(0.45)).mul(slow.mul(0.5).add(0.72)).mul(T.mix(1, 0.4, run)).mul(T.mix(1, 1.5, top));
+  m.colorNode = c.mul(open.mul(0.75).add(0.25)); m.aoNode = open; m.normalNode = toView(W).normalize(); m.roughnessNode = T.clamp(q.r.mul(T.mix(T.mix(0.86, 1.05, top), 0.5, run)).sub(lum.sub(1).mul(0.12)), T.mix(0.3, 0.72, top), 1); return m;
 });
-/** Dressed stone. uv is in metres on every face, so courses keep their size. */
-export const masonry = () => once('masonry', () => {
-  const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.88 }), q = uv(), p = positionWorld, row = floor(q.y.div(0.92)), bx = q.x.div(2.05).add(row.mul(0.5)).add(fract(row.mul(0.37)).mul(0.6));
-  const f = vec2(fract(bx), fract(q.y.div(0.92))), joint = smoothstep(0, 0.035, f.x).mul(smoothstep(1, 0.965, f.x)).mul(smoothstep(0, 0.07, f.y)).mul(smoothstep(1, 0.93, f.y));
-  const per = fract(floor(bx).mul(12.9898).add(row.mul(78.233)).sin().mul(43758.5453)), worn = mx_noise_float(p.mul(0.9)), grain = mx_noise_float(p.mul(3.1)).add(mx_noise_float(p.mul(8.7)).mul(0.5)), stain = mx_noise_float(vec3(p.x.mul(0.7), p.y.mul(0.16), p.z.mul(0.7)));
-  const jt = mix(joint, float(1), smoothstep(-0.05, 0.45, worn)), h = jt.mul(0.6).add(grain.mul(0.25)).add(per.mul(0.25)), top = smoothstep(0.75, 0.97, normalWorldGeometry.y);
-  m.colorNode = vec3(0.34, 0.325, 0.35).mul(per.mul(0.38).add(0.66)).mul(jt.mul(0.62).add(0.38)).mul(stain.mul(0.5).add(0.9)).mul(grain.mul(0.22).add(1)).mul(mix(float(1), float(1.45), top));
-  m.normalNode = bumpMap(h, float(1.7)); /* Climbable stone keeps a little light of its own, so a way up is never lost in shadow. */ const warm = vertexColor().r.sub(vertexColor().b).mul(9).clamp(0, 1); m.emissiveNode = rim(0x6b6590, 0.04).add(m.colorNode!.mul(warm).mul(vec3(1, 0.9, 0.8)).mul(0.13)); return overlay(m, 'masonry');
+/** Dressed stone, block by block: `uv.x` moves each block to a place of its own in the scan. */
+export const masonry = (travels = false) => once('masonry' + travels, () => {
+  const m = new MeshStandardNodeMaterial({ vertexColors: true }), id = T.uv().x, open = T.uv().y, pw = travels ? T.positionLocal : T.positionWorld, p = pw.add(vec3(id.mul(7.31), id.mul(3.77), id.mul(5.19))), n = T.normalWorldGeometry, w = planes(n), slow = mx_noise_float(pw.mul(0.23)).mul(0.5).add(0.5) as A;
+  const q = readScan('masonry', p, w, slow, 2.6), d = readScan('rock', p, w, slow.oneMinus(), 1.3), run = T.smoothstep(0.05, 0.42, mx_noise_float(pw.mul(vec3(1.1, 0.07, 1.1)))).mul(T.smoothstep(0.7, 0.35, n.y)), lum = T.luminance(q.c), top = T.smoothstep(0.75, 0.97, n.y);
+  const rel = q.g.add(d.g.mul(0.55)), W = n.add(rel.sub(n.mul(rel.dot(n))).mul(1.1)).normalize(); // The hand of the mason still shows on the sheltered faces; the open ones are scoured back to bone.
+  m.colorNode = vec3(0.235, 0.235, 0.24).mul(T.mix(q.c, vec3(lum), 0.45)).mul(T.luminance(d.c).mul(0.35).add(0.65)).mul(T.mix(1, 0.46, run)).mul(slow.mul(0.35).add(0.82)).mul(T.mix(1, 1.3, top)).mul(open.mul(0.85).add(0.15));
+  m.aoNode = open; m.normalNode = toView(W).normalize(); m.roughnessNode = T.clamp(q.r.mul(T.mix(0.92, 0.55, run)), 0.35, 1); return m;
 });
-/** Wind-scoured rock no hand can hold: dark, wet, vertical flutes. */
+/** Wind-scoured rock no hand can hold: black, wet, fluted from top to bottom. */
 export const slick = () => once('slick', () => {
-  const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 }), p = positionWorld, fl = mx_noise_float(vec3(p.x.mul(1.6), p.y.mul(0.05), p.z.mul(1.6)));
-  m.colorNode = vec3(0.07, 0.065, 0.1).mul(fl.mul(0.5).add(1)).mul(mix(float(1), float(3), smoothstep(0.75, 0.97, normalWorldGeometry.y))); m.normalNode = bumpMap(fl, float(2.2)); return overlay(m, 'rock');
+  const m = new MeshStandardNodeMaterial({ vertexColors: true }), p = T.positionWorld, n = T.normalWorldGeometry, w = planes(n), slow = mx_noise_float(p.mul(0.2)).mul(0.5).add(0.5) as A, q = readScan('rock', p.mul(vec3(1.4, 0.22, 1.4)), w, slow, 3), top = T.smoothstep(0.75, 0.97, n.y), W = n.add(q.g.sub(n.mul(q.g.dot(n))).mul(1.3)).normalize();
+  m.colorNode = vec3(0.1, 0.106, 0.122).mul(T.luminance(q.c)).mul(T.mix(1, 2.6, top)).mul(T.uv().y); m.normalNode = toView(W).normalize(); m.roughnessNode = T.clamp(q.r.mul(0.42), 0.16, 0.6); return m;
 });
-/** Hide of Minos: grey, creased, old. */
-export const hide = () => once('hide', () => {
-  const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.72 }), p = positionWorld, a = mx_noise_float(p.mul(vec3(0.5, 1.5, 0.5))), b = mx_noise_float(p.mul(3.3));
-  m.colorNode = mix(vec3(0.085, 0.07, 0.085), vec3(0.25, 0.205, 0.225), a.mul(0.6).add(b.mul(0.25)).add(0.45).clamp(0, 1)).mul(cuts(a, 5)); m.normalNode = bumpMap(a.add(b.mul(0.45)), float(2.4)); m.emissiveNode = rim(0x7d74a0, 0.1, 2.5); return m;
+/** `rest`: for what writhes; the scan keeps to the place each point has when it lies still. Hide of Minos: grey, creased, old, scarred by the same wind; veins of darker blood under it. */
+export const hide = (rest = false) => once('hide' + rest, () => {
+  const m = new MeshStandardNodeMaterial({ vertexColors: true }), p = rest ? T.attribute('aRest', 'vec3') : T.positionWorld, n = T.normalWorldGeometry, w = planes(rest ? T.attribute('aWay', 'vec3') : n), slow = mx_noise_float(p.mul(0.21)).mul(0.5).add(0.5) as A, q = readScan('rock', p, w, slow, 5.4), d = readScan('masonry', p.yzx, w.yzx, slow.oneMinus(), 1.7), k = T.attribute('aSkin', 'vec2').x, lum = T.luminance(q.c);
+  const vein = T.smoothstep(0.82, 1, mx_noise_float(p.mul(vec3(0.55, 0.3, 0.55)).add(slow)).abs().oneMinus()), blotch = mx_noise_float(p.mul(0.6)), rel = q.g.mul(0.6).add(d.g.zxy.mul(0.5)), W = n.add(rel.sub(n.mul(rel.dot(n))).mul(0.8)).normalize(), top = T.smoothstep(0.3, 1, n.y);
+  m.colorNode = T.mix(vec3(0.2, 0.158, 0.145), vec3(0.3, 0.27, 0.255), slow.add(blotch.mul(0.5)).clamp(0, 1)).mul(T.mix(1, lum, 0.55)).mul(T.luminance(d.c).mul(0.5).add(0.5)).mul(T.mix(vec3(1), vec3(0.62, 0.55, 0.66), vein.mul(0.6))).mul(top.mul(0.2).add(0.9)).mul(k.mul(k).mul(0.88).add(0.12)); m.aoNode = k;
+  m.normalNode = toView(W).normalize(); m.roughnessNode = T.clamp(q.r.mul(0.7), 0.38, 0.9); return m;
 });
 export const cloth = () => once('cloth', () => new MeshStandardNodeMaterial({ color: 0x8c8496, roughness: 1, side: DoubleSide }));

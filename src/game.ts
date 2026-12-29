@@ -160,6 +160,8 @@ export class Game {
       g.enemy?.(e, held || e.still > 0 ? 0 : run); }
     this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling);
     if (!s.cutscene) this.rail.follow(s, p, dt); this.legion?.draw(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) { for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k); }
+    // A man who waits further off than this is a dozen pixels high, yet would be drawn whole, twice, through every wall between.
+    if (!s.cutscene) for (const e of s.enemies) if (e.state === 'idle') { const g = this.foes.get(e.id)!; if (g.root.position.distanceToSquared(this.rail.cam.position) > 130 * 130) g.root.visible = false; }
     const stands = s.cutscene ? null : SHOW.crowd(s); if (stands) for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (!e.common && g.root.visible && !SHOW.owns(s, e.id) && e.state !== 'held' && (e.state !== 'dead' || e.t < 2) && stands(e.p)) g.root.visible = false; } // whoever would stand before the lens of a long finisher
     this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen);

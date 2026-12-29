@@ -3,6 +3,7 @@ import { attribute, cameraPosition, color, cos, cross, float, mix, mod, normalLo
 import level from '../../../levels/lust.ts';
 import { MINOS } from '../../../levels/lust/plan.ts';
 import { limb, sculpt, smin } from './sculpt.ts';
+import { mx_noise_float } from '../../noise.ts';
 import type { Tick } from '../types.ts';
 import { rim } from './matter.ts';
 import { carried, load, type Soul } from './souls.ts';
@@ -33,7 +34,7 @@ function shade(kind: number, cell: number, fat = 0): BufferGeometry {
 function waiting(cell: number): BufferGeometry {
   return sculpt((x, y, z) => { let d = limb(x, y, z, [0, 0.1, 0], [0, 1.25, 0], 0.27, 0.17); d = smin(d, limb(x, y, z, [-0.17, 1.3, 0], [0.17, 1.3, 0], 0.08), 0.1); d = smin(d, limb(x, y, z, [0, 1.4, 0], [0, 1.56, -0.1], 0.07, 0.115), 0.05); for (const s of [-1, 1]) d = smin(d, limb(x, y, z, [s * 0.2, 1.28, 0], [s * 0.1, 0.95, -0.24], 0.06, 0.05), 0.06); return d - 0.02; }, [-0.5, -0.05, -0.55], [0.5, 1.85, 0.45], cell);
 }
-const ghost = (glow = 0.5) => { const m = new MeshStandardNodeMaterial({ color: 0xb0a9b8, roughness: 0.9 }); m.emissiveNode = rim(0x8f88b8, glow * 0.22, 2.2); return m; };
+const ghost = (glow = 0.5) => { const m = new MeshStandardNodeMaterial({ color: 0x86838a, roughness: 0.9 }); m.emissiveNode = rim(0x8c96b4, glow * 0.12, 2.2); return m; };
 /** The judged, on their way down: each follows the mover that strikes the player, head first and turning, with a shadow on whatever lies below. */
 export function flung(): Group {
   const g = new Group(), m = ghost(1.1), movers = level.movers.filter(q => q.solid.startsWith('flung')).map((q, i) => { const o = new Mesh(shade(i % 3, 0.13, 0.02), m); o.scale.setScalar(1.25); g.add(o); return { id: q.solid, o }; });
@@ -66,9 +67,9 @@ export function river(r: R): Group {
 }
 /** Before Minos: thousands, waiting, moving up one place at a time. */
 export function queue(r: R): Group {
-  const g = new Group(), A: number[] = [], B: number[] = [], n = 1700, L = 62;
+  const g = new Group(), A: number[] = [], B: number[] = [], n = 1400, L = 62;
   for (let i = 0; i < n; i++) { const w = 5 + 12 * r(), x = (r() + r() - 1) * w; A.push(MINOS.x + x, MINOS.y, -88 + 4, r() * L); B.push(r() * 6.28, 1.05 + r() * 0.35, x, 0); }
-  g.add(flock(waiting(0.19), { aA: A, aB: B }, ghost(0.55), at => { const a = at('aA'), b = at('aB'), d = mod(a.w.add(idle.mul(0.42)), L), sway = sin(idle.mul(1.1).add(b.x)).mul(0.07), pinch = float(1).sub(smoothstep(35, 60, d).mul(0.6)); return { p: vec3(float(MINOS.x).add(b.z.mul(pinch)).add(sway), a.y, float(-80).sub(d)), f: vec3(sin(b.x.mul(5)).mul(0.25), 0, -1).negate(), roll: sway, size: b.y }; }));
+  g.add(flock(waiting(0.21), { aA: A, aB: B }, ghost(0.55), at => { const a = at('aA'), b = at('aB'), d = mod(a.w.add(idle.mul(0.42)), L), sway = sin(idle.mul(1.1).add(b.x)).mul(0.07), pinch = float(1).sub(smoothstep(35, 60, d).mul(0.6)); return { p: vec3(float(MINOS.x).add(b.z.mul(pinch)).add(sway), a.y, float(-80).sub(d)), f: vec3(sin(b.x.mul(5)).mul(0.25), 0, -1).negate(), roll: sway, size: b.y }; }));
   return g;
 }
 /** Everything that tells the player when to leap: shades and streaks that come ahead of the wind, and rags on the standing stones. */
@@ -98,7 +99,9 @@ function rags(r: R): Mesh {
   const a = attribute<'vec4'>('aA', 'vec4'), b = attribute<'vec4'>('aB', 'vec4'), c = attribute<'vec4'>('aC', 'vec4'), t = mod(gust.add(a.w).add(LEAD), b.z), l = positionLocal.y.negate(), x = positionLocal.x.mul(float(1).sub(l.mul(0.6)));
   const warn = smoothstep(0, 0.5, t).mul(0.42), full = smoothstep(LEAD - 0.12, LEAD + 0.12, t), out = float(1).sub(smoothstep(b.y.add(LEAD), b.y.add(LEAD + 0.6), t)), k = warn.add(full.mul(0.58)).mul(out);
   const dir = vec3(sin(b.x), 0, cos(b.x)), side = vec3(cos(b.x), 0, sin(b.x).negate()), along = mix(vec3(0, -1, 0), dir.add(vec3(0, -0.12, 0)), k).normalize(), flap = sin(l.mul(7).sub(gust.mul(17)).add(c.z)).mul(l).mul(k.mul(0.26).add(0.02));
-  const m = new MeshStandardNodeMaterial({ color: 0xa39ba8, roughness: 1, side: DoubleSide }); m.emissiveNode = color(0x6a6078).mul(0.35);
+  const m = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide }), weave = mx_noise_float(vec3(positionLocal.x.mul(5), l.mul(6), c.z)), fray = mx_noise_float(vec3(positionLocal.x.mul(7), l.mul(2.5), c.z.add(4))); m.colorNode = color(0x57535a).mul(weave.mul(0.5).add(0.9)).mul(float(1).sub(l.mul(0.45)));
+  // Torn: it frays along both edges, and the more the further it hangs.
+  m.opacityNode = step(positionLocal.x.abs().mul(2), fray.mul(1.1).add(1.05).sub(l.mul(0.75))); m.alphaTest = 0.5;
   m.positionNode = vec4(a.xyz.add(along.mul(l).mul(b.w)).add(side.mul(flap)).add(mix(vec3(sin(c.x.add(1.57)), 0, cos(c.x.add(1.57))), vec3(0, 1, 0), k).mul(x.mul(c.y).mul(2))), 1).xyz;
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
 }

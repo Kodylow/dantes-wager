@@ -10,7 +10,7 @@ import { rim } from './lust/rim.ts';
 import { tower } from './lust/tower.ts';
 import { silence } from './lust/silence.ts';
 /** One light: a cold, bruised violet from far off. "A place mute of all light" (5.28). */
-const STORM: Mood = { sky: 0x0b0911, fog: 0x231f31, fogDensity: 0.0085, key: 0xd6cdf6, keyDir: at(-0.55, 0.62, 0.45), ambient: 0x4a4862, accent: 0x262034, weather: 'storm', sun: 3 };
+const STORM: Mood = { sky: 0x07080d, fog: 0x10151f, fogDensity: 0.008, key: 0xdbe6ff, keyDir: at(-0.62, 0.5, 0.45), ambient: 0x46505f, accent: 0x5a3020, weather: 'storm', sun: 5.2 };
 const p = new Plan(); stair(p); court(p); tower(p, rim(p)); silence(p);
 // The level draws its own merged stone, in src/render/props/lust/stone.ts.
 for (const s of p.k.solids) s.hidden = true;

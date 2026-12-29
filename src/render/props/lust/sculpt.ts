@@ -49,3 +49,11 @@ export function tint(g: BufferGeometry, hex: number, vary = 0): BufferGeometry {
   for (let i = 0; i < p.count; i++) { const k = 1 + vary * fbm(p.getX(i) * 0.4, p.getY(i) * 0.4, p.getZ(i) * 0.4) * 2; a[i * 3] = c.r * k; a[i * 3 + 1] = c.g * k; a[i * 3 + 2] = c.b * k; }
   g.setAttribute('color', new BufferAttribute(a, 3)); if (!g.getAttribute('uv')) g.setAttribute('uv', new BufferAttribute(new Float32Array(p.count * 2), 2)); return g;
 }
+/** The same body with far fewer faces: every point in one cell of a grid becomes one point, let in by `inset` along its normal. */
+export function coarse(g: BufferGeometry, cell: number, inset = 0): BufferGeometry {
+  const P = g.getAttribute('position'), N = g.getAttribute('normal'), K = g.getAttribute('aSkin'), ix = g.index!, ids = new Map<string, number>(), to: number[] = [], sum: number[][] = [], out: number[] = [], f = (v: number) => Math.floor(v / cell);
+  for (let i = 0; i < P.count; i++) { const k = `${f(P.getX(i))},${f(P.getY(i))},${f(P.getZ(i))}`; let n = ids.get(k); if (n === undefined) { ids.set(k, n = sum.length); sum.push([0, 0, 0, 0, 0, 0, 0, K ? K.getX(i) : 1, K ? K.getY(i) : 0]); } to.push(n); const s = sum[n]; s[0] += P.getX(i); s[1] += P.getY(i); s[2] += P.getZ(i); s[3] += N.getX(i); s[4] += N.getY(i); s[5] += N.getZ(i); s[6]++; }
+  for (let i = 0; i < ix.count; i += 3) { const a = to[ix.getX(i)], b = to[ix.getX(i + 1)], c = to[ix.getX(i + 2)]; if (a !== b && b !== c && c !== a) out.push(a, b, c); }
+  const pos: number[] = [], skin: number[] = []; for (const s of sum) { const l = Math.hypot(s[3], s[4], s[5]) || 1; for (let a = 0; a < 3; a++) pos.push(s[a] / s[6] - s[3 + a] / l * inset); skin.push(s[7], s[8]); }
+  const o = new BufferGeometry(); o.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); o.setAttribute('aSkin', new BufferAttribute(new Float32Array(skin), 2)); o.setIndex(out); o.computeVertexNormals(); return o;
+}
