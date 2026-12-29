@@ -1,6 +1,7 @@
 import { Group, InstancedMesh, Matrix4, Mesh, PointLight, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, MeshBasicNodeMaterial, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { cameraPosition, instanceIndex, positionLocal, positionWorld, sin, time, uniform, vec3 } from 'three/tsl';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { lots } from '../../split.ts';
 import type { Tick } from '../types.ts';
 import { JOUST } from '../../../levels/avarice.ts';
 import { BOWL } from '../../../levels/avarice/layout.ts';
@@ -30,7 +31,9 @@ class Crowd {
     // Souls stand behind their weight, that is, further from the front.
     this.w.forEach(w => { const n = Math.round(w.size * w.size * 1.9 + w.size * 7 + 4); for (let j = 0; j < n; j++) { const back = w.off + (w.size * 0.95 + 0.2 + Math.floor(j / Math.max(2, w.size * 2.1)) * 0.75 + rand() * 0.3) / r / D, rr = r + w.dr + (rand() - 0.5) * w.size * 2, a = -back * D * side, s = 0.94 + rand() * 0.16;
       q.setFromAxisAngle(up, a + (side > 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.3); poses.push(m.compose(new Vector3(rr * Math.sin(a), 0, rr * Math.cos(a)), q, new Vector3(s, s, s)).clone()); } });
-    const men = new InstancedMesh(pusher(0.75), side > 0 ? flesh('spender', 0x6b4231) : flesh('miser', 0x9a9183), poses.length); poses.forEach((p, i) => men.setMatrixAt(i, p)); men.castShadow = false; men.frustumCulled = false; this.men = new Group(); this.men.add(men);
+    // In four companies, so that those out of view cost nothing. Their bounds leave room for the swaying.
+    const man = pusher(0.75), skinOf = side > 0 ? flesh('spender', 0x6b4231) : flesh('miser', 0x9a9183); this.men = new Group();
+    for (const lot of lots(poses, 2)) { const men = new InstancedMesh(man, skinOf, lot.length); lot.forEach((p, i) => men.setMatrixAt(i, p)); men.computeBoundingSphere(); men.boundingSphere!.radius += 0.5; this.men.add(men); }
     this.root.add(this.stones, this.men); this.root.position.y = y;
   }
   /** Put the front of the crowd at `front` degrees, 0 south to 180 north on its own side. */
