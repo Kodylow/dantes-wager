@@ -39,7 +39,7 @@ export function thievesSet() {
     const base = ink(lum, line, undefined, skin), brown = ink(lum.mul(0.85) as unknown as N, line, undefined, 0x8a5a34), edge = smoothstep(0.25, 0, abs(front.sub(0.5)));
     m.colorNode = mix(base, brown, front).add(vec3(...rgb(0xff5a18)).mul(edge).mul(0.4)).add(ink(max(dot(n, d.div(dl)), 0).mul(emberK).div(dl.mul(dl).mul(0.1).add(1)) as unknown as N, line, undefined, 0xff8a3c, 0)); return m;
   };
-  mesh(man(0.55), wax(0xe6dfcf, false), 0, 0, 0, walk);
+  mesh(man(0.55), wax(0x6e5a4b, false), 0, 0, 0, walk);
   const RG = 150, RD = 14, pos = new Float32Array((RG + 1) * (RD + 1) * 3), ix: number[] = []; for (let i = 0; i < RG; i++) for (let j = 0; j < RD; j++) { const a = i * (RD + 1) + j, b = a + RD + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); }
   const sg = new BufferGeometry(); sg.setAttribute('position', new BufferAttribute(pos, 3)); sg.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length), 3)); sg.setIndex(ix); const hide = wax(0x5f6f62, true), snake = mesh(sg, hide, 0, 0, 0, walk); snake.frustumCulled = false;
   const feet = new InstancedMesh(join(limb([[0, 0, 0], [0.16, 0.05, 0], [0.24, -0.1, -0.05]], 0.05, 0.025), limb([[0.24, -0.1, -0.05], [0.3, -0.12, -0.14]], 0.02, 0.006), limb([[0.24, -0.1, -0.05], [0.34, -0.12, -0.06]], 0.02, 0.006), limb([[0.24, -0.1, -0.05], [0.31, -0.12, 0.03]], 0.02, 0.006)), engraved({ sun, sunK: 0.6, base: 0.05, paper: 0x5f6f62 }), 6); feet.frustumCulled = false; walk.add(feet);
@@ -54,7 +54,7 @@ export function thievesSet() {
     for (let i = 0; i < 6; i++) { const pair = Math.floor(i / 2), side = i % 2 ? 1 : -1, d = head - LEN * (0.14 + pair * 0.24); road(d, c); road(d + 0.05, q); o.position.copy(c); o.lookAt(q); o.rotateY(Math.PI); o.scale.set(side * 1.25, 1.25, 1.25); o.updateMatrix(); feet.setMatrixAt(i, o.matrix); } feet.instanceMatrix.needsUpdate = true;
   }
   // The other two, who only watch.
-  const pale = engraved({ sun, sunK: 0.7, base: 0.08, lamp: ember, lampK: emberK, lampR: 2, paper: 0xc9c5b8 }), a1 = mesh(man(0.1), pale, 3.2, 0, -2.5, g), a2 = mesh(man(0.8), pale, 2.3, 0, 2.9, g); a1.rotation.y = 2.22; a2.rotation.y = 0.7;
+  const pale = engraved({ sun, sunK: 0.5, base: 0.03, lamp: ember, lampK: emberK, lampR: 2, paper: 0x4c423a }), a1 = mesh(man(0.1), pale, 3.2, 0, -2.5, g), a2 = mesh(man(0.8), pale, 2.3, 0, 2.9, g); a1.rotation.y = 2.22; a2.rotation.y = 0.7;
   const crowd = new InstancedMesh(cloaked(1.6, { hunch: 0.16 }), engraved({ sun, sunK: 0.5, base: 0.03, paper: 0x8a8f92, fadeFrom: 6, fadeTo: 30 }), 14); crowd.frustumCulled = false; g.add(crowd);
 
   function run(n: { i: number; u: number }, time: number) {

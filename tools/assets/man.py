@@ -67,11 +67,12 @@ def carry(names, rot, path, guard=False, steady=False):
     if not guard:
         lift = [np.arctan2(-by(legs[S], [0, -1., 0])[:, 2], np.maximum(.2, -by(legs[S], [0, -1., 0])[:, 1])) * D for S in ('Left', 'Right')]; swing = np.clip(smooth(lift[0] - lift[1], 1) / (26 + 26 * np.clip(v / 6, 0, 1)), -1, 1)
         H = mul(about([0, 1., 0], -swing * fast * np.interp(v, [1, 4, 7], [4., 8.5, 10.])), H)
-    nod, _, _ = upright(chest); slow = smooth(nod, 12); top = 18 + np.clip(push * 2.4, -4, 24); lean = np.where(slow > top, top + (slow - top) * (.12 if steady else .3), slow); want = lean + (nod - slow) * (1 - .8 * fast); C = mul(about([1., 0, 0], -(want - nod)), chest)
+    nod, _, _ = upright(chest); slow = smooth(nod, 12); top = np.interp(v, [1.5, 4.6, 7.6], [5, 10, 16]) + np.clip(push * 2.4, -4, 22); lean = np.where(slow > top, top + (slow - top) * (.12 if steady else .25), slow); lean = lean + np.maximum(0, 1 - lean) * fast; # He goes upright, chest open, as one who is not afraid of what he goes to.
+    want = lean + (nod - slow) * (1 - .8 * fast); C = mul(about([1., 0, 0], -(want - nod)), chest)
     # Whatever the chest has to turn against the hips is shared among the joints of the back.
     by_ = mul(C, inv(chest)); base = mul(H, inv(T[0])); up = [T[0], T[1], T[2], T[3]]; new = [H] + [None] * 3
     for i, k in ((1, 1 / 3), (2, 2 / 3), (3, 1.)): new[i] = mul(share(mul(by_, inv(base)), k), mul(base, up[i]))
-    hn, ht, hs = upright(head); q = 1 - .8 * fast; calm = lambda x, k: smooth(x, 10) * k + (x - smooth(x, 10)) * q; un = np.unwrap(ht / D) * D; level = calm(hn, 1); level = ease(level, (-16., 16.), 10) * fast + level * (1 - fast)
+    hn, ht, hs = upright(head); q = 1 - .8 * fast; calm = lambda x, k: smooth(x, 10) * k + (x - smooth(x, 10)) * q; un = np.unwrap(ht / D) * D; level = calm(hn, 1); level = ease(level, (-6., 12.), 6) * fast + level * (1 - fast)
     still = mul(about([0, 1., 0], calm(un, 1)), mul(about([1., 0, 0], -level), about([0, 0, 1.], -calm(hs, .8)))); mix = np.where((still * head).sum(1, keepdims=True) < 0, -still, still); mix = head * (1 - fast[:, None] * .9) + mix * fast[:, None] * .9; mix /= np.linalg.norm(mix, axis=1, keepdims=True)
     to = mul(mix, inv(mul(new[3], mul(inv(chest), head)))); neck = [None] * 3; ride = mul(new[3], inv(chest))
     for i, k in ((0, .3), (1, .6), (2, 1.)): neck[i] = mul(share(to, k), mul(ride, T[4 + i]))
