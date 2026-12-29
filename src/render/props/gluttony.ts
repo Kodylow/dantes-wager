@@ -11,7 +11,7 @@ import { hail } from './gluttony/hail.ts';
 import { hall } from './gluttony/hall.ts';
 import { carcass, heap, hook, jar, leavings, root, rubble, wick } from './gluttony/clutter.ts';
 import { dead, type Lying } from './gluttony/dead.ts';
-import { build, crag, dress, floorAt, table, timber } from './gluttony/masonry.ts';
+import { build, crag, dress, floorAt, table, timber, cluster } from './gluttony/masonry.ts';
 import * as M from './gluttony/matter.ts';
 import { noise, Soup, type P3 } from './gluttony/mesh.ts';
 
@@ -41,7 +41,7 @@ function world(): Group {
   const g = new Group(), y = new Yard(), r = rng(6), N = G.nave, solids = level.solids, F0 = N.z + 30;
   for (const s of solids) {
     const look = s.id.split(':')[0], z = s.c.z, top = s.c.y + s.h.y, big = s.h.x > 12 || s.h.z > 12 || s.h.y > 9;
-    const face = y.in(M.coursed, z); if (look === 'rock') crag(y.in(M.rock, z), s);
+    const face = y.in(M.coursed, z); if (z < F0 && z > G.shades.near && look === 'wall' && s.h.x === 1.2 && s.h.z === 1.2) continue; if (look === 'rock') crag(y.in(M.rock, z), s);
     else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { face, course: barn(z) ? 1.15 : 0.75, long: barn(z) ? 2.5 : 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : barn(z) ? { face, course: 0.7, long: 1.5 } : { face, course: 0.5, long: 1.1 });
     else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { face, course: 0.8, long: 1.8 } : { face, course: 0.6, long: 1.2 });
     else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.52, long: 0.95, holds: true, ruin: 0.04 }); if (z > G.shades.near && s.c.y - s.h.y < 1) rubble(y.in(M.pale, z), s.c.x, Math.max(-0.05, s.c.y - s.h.y - 0.05), z, Math.min(8, Math.max(s.h.x, s.h.z) * 2 + 1.4), 9, r); }
@@ -65,11 +65,16 @@ function world(): Group {
     g.add(wick(x, h - 0.24, z)); const l = new PointLight(0xffa54f, 8, 13, 1.9); l.position.set(x, h - 0.08, z); g.add(l);
   }
   // The basilica above the height the player can reach: broken walls, lancets, the stubs of ribs.
-  { const w = y.in(M.masonry, N.z), c = y.in(M.marble, N.z), wall = (x: number, z: number, onX: boolean, i: number, skip = false) => { if (skip) return; const lo = onX ? 6 : 9.5, h = lo - 3 + 9 * Math.pow(noise(i * 0.55, x > 0 ? 3 : 8, onX ? 2 : 6), 1.2); for (const [o, k, a, b] of [[-1.55, 0.95, lo, 6 + h], [1.55, 0.95, lo, Math.max(lo + 0.4, 6 + h * (0.6 + r() * 0.4))], [0, 0.6, lo, lo + 0.9]]) build(w, { id: 'w', c: { x: x + (onX ? o : 0), y: (a + b) / 2, z: z + (onX ? 0 : o) }, h: { x: onX ? k : 0.8, y: (b - a) / 2, z: onX ? 0.8 : k }, yaw: 0 }, r, { course: 0.7, long: 1.4, ruin: 0.08 }); };
+  { const w = y.in(M.masonry, N.z), c = y.in(M.marble, N.z), wall = (x: number, z: number, onX: boolean, i: number, skip = false) => { if (skip) return; const lo = onX ? 6 : 9.5, A = x > 0 ? 3 : 8, B = onX ? 2 : 6, top = (o: number) => { const t = i + o / 5; return lo + 0.6 + 11.5 * Math.pow(noise(t * 0.42 + 0.3, A, B), 1.15) + 2.4 * (noise(t * 3.1, A, B + 9) - 0.5); }, part = (o: number, k: number, a: number, b: number) => { if (b > a + 0.15) build(w, { id: 'w', c: { x: x + (onX ? o : 0), y: (a + b) / 2, z: z + (onX ? 0 : o) }, h: { x: onX ? k : 0.8, y: (b - a) / 2, z: onX ? 0.8 : k }, yaw: 0 }, r, { course: 0.7, long: 1.4, ruin: 0.08 }); };
+      for (const o of [-2.05, -1.05, 1.05, 2.05]) part(o, Math.abs(o) > 2 ? 0.45 : 0.55, lo, top(o)); part(0, 0.5, lo, lo + 0.9);
+      // Where both sides still stand high enough, the lancet between them keeps its pointed head.
+      const head = Math.min(top(-1.05), top(1.05)) - 0.3; if (head < lo + 5) return; const crown = head - 0.9, at = (o: number, y: number, d: number): P3 => onX ? [x + o, y, z + d] : [x + d, y, z + o], arc = (q: number) => [0.5 * Math.cos(q * 1.5708) ** 0.75, crown - 1.5 + 1.5 * Math.sin(q * 1.5708)] as const; part(0, 0.5, crown, head + (top(0) > head + 1 ? 0.6 : 0));
+      for (const d of [-0.74, 0.74]) for (const s of [-1, 1]) for (let q = 0; q < 6; q++) { const [u, p] = arc(q / 6), [v, e] = arc((q + 1) / 6), k = [at(s * u, p, d), at(s * v, e, d), at(s * 0.5, e, d), at(s * 0.5, p, d)] as const; if ((s * d > 0) === onX) w.quad(k[3], k[2], k[1], k[0], 0.9); else w.quad(k[0], k[1], k[2], k[3], 0.9); }
+      for (const s of [-1, 1]) for (let q = 0; q < 6; q++) { const [u, p] = arc(q / 6), [v, e] = arc((q + 1) / 6), k = [at(s * u, p, -0.74), at(s * v, e, -0.74), at(s * v, e, 0.74), at(s * u, p, 0.74)] as const; if ((s > 0) === onX) w.quad(k[0], k[1], k[2], k[3], 0.7); else w.quad(k[3], k[2], k[1], k[0], 0.7); } };
     for (let i = 0; i < 12; i++) for (const s of [-1, 1]) wall(s * 27.5, N.z - 27.5 + i * 5, false, i);
     for (let i = 0; i < 11; i++) wall(-25 + i * 5, N.z - 29, true, i, i > 2 && i < 7);
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const z = N.z - 25 + i * 10, x = s * 25.6, h = 13 + 6 * r(); c.tube([[x, N.y, z], [x, N.y + 0.5, z], [x, N.y + 0.51, z], [x, N.y + h, z]], t => t < 0.4 ? 0.95 : 0.7, 12); const reach = 0.35 + r() * 0.4; c.tube(Array.from({ length: 12 }, (_, k) => { const a = k / 11 * reach * 1.57; return [x - s * (1 - Math.cos(a)) * 20, N.y + h + Math.sin(a) * 11, z] as P3; }), () => 0.42, 7); }
-    for (const [x, z] of G.stubs) { c.lathe([N.x + x, -2.02, N.z + z], [0, 1, 0], [[1.15, 0], [1.05, 0.5], [0.75, 0.9]], 14, 0.9); c.tube([[N.x + x, -1.2, N.z + z], [N.x + x + 0.1, 0.6 + 2.5 * noise(x, 1, z), N.z + z]], () => 0.72, 14); }
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const z = N.z - 25 + i * 10, x = s * 25.6, h = 13 + 6 * r(); cluster(c, x, N.y, z, h - 0.5, h + 0.5, 0.8, 32, 1.5, i + s * 20); const reach = 0.35 + r() * 0.4; c.tube(Array.from({ length: 12 }, (_, k) => { const a = k / 11 * reach * 1.57; return [x - s * (1 - Math.cos(a)) * 20, N.y + h + Math.sin(a) * 11, z] as P3; }), () => 0.42, 7); }
+    G.stubs.forEach(([x, z], i) => { const low = 4.1 + 2.6 * noise(x, 1, z); cluster(c, N.x + x, N.y, N.z + z, low, low + 2.6, 1, 64, 0.72, i * 3 + 1); rubble(w, N.x + x, N.y, N.z + z, 3.6, 7, r); });
     rubble(w, -14, N.y, N.z - 20, 14, 40, r); rubble(w, 15, N.y, N.z + 22, 12, 36, r); }
   // The grate, drawn where the sim has it.
   const gate = level.solids.find(q => q.id === 'grate')!, bars = new Soup(), lift = new Group();

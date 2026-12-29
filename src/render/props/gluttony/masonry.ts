@@ -73,3 +73,21 @@ export function timber(out: Soup, s: Solid, r: Rand) {
   for (let i = 0; i < n; i++) { const o = (2 * i + 1 - n) * w, t = 0.8 + r() * 0.4, e = r() * 0.3, y = topOf(s) - s.h.y; out.box([s.c.x + (alongZ ? o : 0), y, s.c.z + (alongZ ? 0 : o)], alongZ ? w - 0.015 : s.h.x + e, s.h.y, alongZ ? s.h.z + e : w - 0.015, s.yaw, t); }
   for (let i = 0; i < 3; i++) { const u = (r() - 0.5) * 1.6; out.box([s.c.x + (alongZ ? 0 : u * s.h.x), s.c.y, s.c.z + (alongZ ? u * s.h.z : 0)], (alongZ ? s.h.x : 0.07) + 0.02, s.h.y + 0.012, (alongZ ? 0.07 : s.h.z) + 0.02, s.yaw, 0.35); }
 }
+
+/** How far a clustered pier reaches at an angle: a square core, a shaft on each face, a thin one at each corner. Unit half-width 1.2. */
+const bunch = (a: number) => { const c = Math.cos(a), s = Math.sin(a), x = Math.abs(c), z = Math.abs(s), hit = (u: number, v: number, q: number) => { const p = u * x + v * z, k = q * q - (u * u + v * v - p * p); return k > 0 ? p + Math.sqrt(k) : 0; }; return Math.max(0.83 / Math.max(x, z), hit(0.76, 0, 0.44), hit(0, 0.76, 0.44), hit(0.82, 0.82, 0.25)); };
+/** A clustered pier in courses, on a moulded base, broken off by a slanting crack between `low` and `high`. */
+export function cluster(out: Soup, x: number, y: number, z: number, low: number, high: number, k: number, sides: number, step: number, seed: number) {
+  const lean = noise(seed, 3, 7) * 6.28, cos = Array.from({ length: sides + 1 }, (_, i) => Math.cos(i / sides * 6.28318)), sin = Array.from({ length: sides + 1 }, (_, i) => Math.sin(i / sides * 6.28318)), R = Array.from({ length: sides + 1 }, (_, i) => bunch(i / sides * 6.28318) * k);
+  const crack = (px: number, pz: number) => low + (high - low) * Math.max(0, Math.min(1, 0.5 + (px * Math.cos(lean) + pz * Math.sin(lean)) / (2.6 * k) + (noise(px * 2.4 + seed, 2, pz * 2.4) - 0.5) * 0.7));
+  const at = (i: number, grow: number, h: number): P3 => { const r = R[i] + grow, px = cos[i] * r, pz = sin[i] * r; return [x + px, y + Math.min(h, crack(px, pz)), z + pz]; };
+  const side = (i: number): P3 => { const a = (i + sides - 1) % sides, b = (i + 1) % sides, dx = cos[b] * R[b] - cos[a] * R[a], dz = sin[b] * R[b] - sin[a] * R[a], l = Math.hypot(dx, dz) || 1; return [dz / l, 0, -dx / l]; }, N = Array.from({ length: sides + 1 }, (_, i) => side(i % sides));
+  const band = (g0: number, h0: number, g1: number, h1: number, tint: number) => { const l = Math.hypot(h1 - h0, g1 - g0) || 1, up = (g0 - g1) / l, flat = (h1 - h0) / l, n = (i: number): P3 => [N[i][0] * flat, up, N[i][2] * flat]; if (h0 > high) return; for (let i = 0; i < sides; i++) out.smooth([at(i + 1, g0, h0), at(i, g0, h0), at(i, g1, h1), at(i + 1, g1, h1)], [n(i + 1), n(i), n(i), n(i + 1)], tint); };
+  // The base: a square slab, then two rolls with a hollow between them.
+  const b = 0.3 * k; out.box([x, y + b / 2, z], 1.3 * k, b / 2, 1.3 * k, 0, 0.8);
+  const roll: [number, number][] = [[0.13, 0], [0.19, 0.07], [0.19, 0.15], [0.12, 0.22], [0.05, 0.26], [0.04, 0.36], [0.09, 0.42], [0.09, 0.49], [0, 0.55]]; roll.slice(1).forEach(([g, h], i) => band(roll[i][0] * k, b + roll[i][1] * k, g * k, b + h * k, 0.86));
+  for (let h = b + 0.55 * k, i = 0; h < high; i++) { const t = step * (0.8 + noise(i, seed, 1) * 0.4), g = (noise(i, seed, 5) - 0.5) * 0.05 * k, c = 0.72 + noise(i, seed, 9) * 0.42; band(g - 0.035, h, g, h + 0.05, c * 0.6); band(g, h + 0.05, g, h + t - 0.05, c); band(g, h + t - 0.05, g - 0.035, h + t, c * 0.8); h += t; }
+  // Where it broke: raw stone, rising and falling.
+  const M = 4, in_ = (i: number, j: number): P3 => { const q = j / M, px = cos[i] * R[i] * q, pz = sin[i] * R[i] * q; return [x + px, y + crack(px, pz), z + pz]; };
+  for (let i = 0; i < sides; i += 2) for (let j = 0; j < M; j++) { const e = Math.min(sides, i + 2); if (j) out.quad(in_(i, j), in_(e, j), in_(e, j + 1), in_(i, j + 1), 1.15); else out.tri(in_(0, 0), in_(e, 1), in_(i, 1), 1.15); }
+}
