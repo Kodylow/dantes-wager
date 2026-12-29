@@ -56,7 +56,7 @@ function dress(m: MeshStandardNodeMaterial, L: Look, c: Texture, n: Texture, liv
 /** Scanned stone, wood or iron for things that move or are made in code: laid on from three sides, lit by the scene's own lights. */
 const made = new Map<string, MeshStandardNodeMaterial>();
 /** `folds`: the shape carries how open each point is, as vertex colour. */
-export function scanned(kind: 'cliff' | 'block' | 'pale' | 'timber' | 'iron' | 'gold' | 'hide', size = 1, tint: RGB = [1, 1, 1], folds = false): MeshStandardNodeMaterial {
+export function scanned(kind: 'cliff' | 'block' | 'pale' | 'timber' | 'iron' | 'gold' | 'hide' | 'cloth', size = 1, tint: RGB = [1, 1, 1], folds = false): MeshStandardNodeMaterial {
   const id = `${kind}:${size}:${tint}:${folds}`, had = made.get(id); if (had) return had; const m = new MeshStandardNodeMaterial(), L = LOOKS[kind]; m.name = `avarice:${id}`; made.set(id, m);
   waiting.push(maps(kind).then(([c, n]) => {
     const p = positionGeometry.div(L.scale * size), g = normalGeometry, k0 = g.abs().pow(5), k = k0.div(k0.x.add(k0.y).add(k0.z)).toVar(), on = (t: Texture) => [p.zy, p.xz, p.xy].map(q => texture(t, q)), C = on(c), S = on(n), t = (q: N) => q.xy.mul(2).sub(1).mul(L.bump);
@@ -77,6 +77,11 @@ export function wrapped(name: string, o: { metal?: number; tint?: RGB; repeat?: 
     if (o.torn) { const h = mx_fractal_noise_float(vec3(uv().mul(vec3(9, 5, 0).xy), 2), 4), hem = smoothstep(0.34, 0, uv().y); m.opacityNode = smoothstep(0.02, 0.06, float(0.36).sub(h).sub(hem.mul(0.55))); m.alphaTest = 0.5; m.colorNode = m.colorNode!.mul(mix(0.45, 1.1, smoothstep(-0.3, 0.4, h.negate()))); }
     m.needsUpdate = true;
   }).catch(e => console.error('A scan could not be loaded', name, e))); return m;
+}
+/** Skin or cloth of the souls: one plain colour each, darker where the body folds. They stand by the hundred, so nothing more. */
+export function soul(key: string, colour: number, position?: N): MeshStandardNodeMaterial {
+  const id = `soul:${key}`, had = made.get(id); if (had) return had; const m = new MeshStandardNodeMaterial({ roughness: 0.62 }), o = attribute('color', 'vec4').r; made.set(id, m);
+  m.colorNode = T.color(colour).mul(mix(0.18, 1, o.mul(o))).mul(mx_fractal_noise_float(positionGeometry.mul(4), 2).mul(0.35).add(0.95)); m.aoNode = o; if (position) m.positionNode = position; return m;
 }
 /** The shapes in a model file, by name. A shape of several materials comes back in as many pieces, named by material. */
 const files = new Map<string, Promise<Map<string, { look: string; geometry: BufferGeometry }[]>>>();

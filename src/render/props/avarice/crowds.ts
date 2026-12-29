@@ -1,22 +1,21 @@
 import { Group, InstancedMesh, Matrix4, Mesh, PointLight, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, MeshBasicNodeMaterial, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { cameraPosition, instanceIndex, positionLocal, positionWorld, sin, time, uniform, vec3 } from 'three/tsl';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Tick } from '../types.ts';
 import { JOUST } from '../../../levels/avarice.ts';
 import { BOWL } from '../../../levels/avarice/layout.ts';
-import { scanned } from './place.ts';
-import { boulder, join, box, put, pusher, mat, type Rand } from './geo.ts';
+import { scanned, shapes, soul } from './place.ts';
+import { boulder, join, box, put, type Rand } from './geo.ts';
 
 const D = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** Both colours of soul: the hoarders are tonsured and pale, the squanderers rust-dark (7.39, 7.57). */
-const flesh = (key: string, color: number) => mat(key, () => { const m = new MeshStandardNodeMaterial({ color, roughness: 1 }); const ph = instanceIndex.toFloat().mul(2.399); m.positionNode = positionLocal.add(vec3(sin(time.mul(3.1).add(ph)).mul(0.09).mul(positionLocal.y), sin(time.mul(6.2).add(ph)).mul(0.03), 0)); return m; });
+const ph = instanceIndex.toFloat().mul(2.399), heave = positionLocal.add(vec3(sin(time.mul(3.1).add(ph)).mul(0.05).mul(positionLocal.y), sin(time.mul(6.2).add(ph)).mul(0.02), 0));
 
 interface Weight { off: number; dr: number; size: number; spin: number }
 /** Where the front weights touch the heap that every meeting has left in the north. */
 const CLASH = 168.6;
 /** One crowd: weights strung along an arc, each with souls packed behind it. Positions are set by one angle, the front of the crowd. */
 class Crowd {
-  root = new Group(); private stones: InstancedMesh; private hoops: InstancedMesh; private men: Group; private w: Weight[] = [];
+  root = new Group(); private stones: InstancedMesh; private hoops: InstancedMesh; private men: Group; readonly ready: Promise<void>; private w: Weight[] = [];
   private r: number; private side: 1 | -1;
   /** `side` 1 is the east crowd, which rolls north with rising angle; -1 mirrors it. */
   constructor(rand: Rand, r: number, y: number, side: 1 | -1, size: number, span: number, count: number, width: number) {
@@ -30,7 +29,8 @@ class Crowd {
     // Souls stand behind their weight, that is, further from the front.
     this.w.forEach(w => { const n = Math.round(w.size * w.size * 1.9 + w.size * 7 + 4); for (let j = 0; j < n; j++) { const back = w.off + (w.size * 0.95 + 0.2 + Math.floor(j / Math.max(2, w.size * 2.1)) * 0.75 + rand() * 0.3) / r / D, rr = r + w.dr + (rand() - 0.5) * w.size * 2, a = -back * D * side, s = 0.94 + rand() * 0.16;
       q.setFromAxisAngle(up, a + (side > 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.3); poses.push(m.compose(new Vector3(rr * Math.sin(a), 0, rr * Math.cos(a)), q, new Vector3(s, s, s)).clone()); } });
-    const men = new InstancedMesh(pusher(0.75), side > 0 ? flesh('spender', 0x6b4231) : flesh('miser', 0x9a9183), poses.length); poses.forEach((p, i) => men.setMatrixAt(i, p)); men.castShadow = false; men.frustumCulled = false; this.men = new Group(); this.men.add(men);
+    // Two strides, dealt out by turns, or a crowd marches in step.
+    this.men = new Group(); this.ready = shapes('souls').then(all => { for (const n of [0, 1]) for (const { geometry } of all.get(`far${n}`) ?? []) { const mine = poses.filter((_, i) => i % 2 === n), men = new InstancedMesh(geometry.clone(), side > 0 ? soul('spender', 0x7a4a34, heave) : soul('miser', 0x9c9489, heave), mine.length); mine.forEach((p, i) => men.setMatrixAt(i, p)); men.receiveShadow = true; men.computeBoundingSphere(); this.men.add(men); } });
     this.root.add(this.stones, this.men); this.root.position.y = y;
   }
   /** Put the front of the crowd at `front` degrees, 0 south to 180 north on its own side. */
@@ -45,7 +45,7 @@ export function dance(t: number, period: number, near: number, far: number) { co
 
 export function crowds(rand: Rand): Object3D {
   const root = new Group(), low = [1, -1].map(s => new Crowd(rand, 38.5, BOWL.moat, s as 1 | -1, 3, 77, 7, 5)), high = [1, -1].map(s => new Crowd(rand, 80.5, BOWL.terrace, s as 1 | -1, 8, 80, 4, 1.6));
-  for (const c of [...low, ...high]) root.add(c.root);
+  for (const c of [...low, ...high]) root.add(c.root); root.userData.ready = Promise.all([...low, ...high].map(c => c.ready));
   // The lurid circle (7.31): light with no fire under it.
   const heat = uniform(1), g = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); g.colorNode = vec3(0.95, 0.47, 0.1).mul(heat); g.opacityNode = positionWorld.sub(cameraPosition).length().mul(0.0022).clamp(0.03, 0.16);
   const ring = new Mesh(new RingGeometry(31.5, 62, 96), g); ring.rotation.x = -Math.PI / 2; ring.position.y = BOWL.moat + 0.6; root.add(ring);

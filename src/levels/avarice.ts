@@ -2,9 +2,8 @@ import type { EnemyKind, EnemySpawn, RoutePoint, Strikes, Trigger, V3, Zone } fr
 import { at, Kit, level, zone } from './kit.ts';
 import { arc, BOWL, course, crosser, face, goArc, Path, polar, roller, shell } from './avarice/layout.ts';
 
-// NEEDS: iron-bound stone weight 3.6 m; broken masonry wall 9 x 9 m and its rubble; timber wedge with a post; gilt wheel with
-// eight seats, 32 m and 24 m across; coins and treasure in drifts; locked chests, 1 m and 4 m; pushing figures, naked, seen from
-// behind; robed clerics in broad hats and a tiara, bowed; a dam of three courses; wet black rock for a gorge.
+// NEEDS: pushing figures, naked, seen from behind; robed clerics in broad hats and a tiara, bowed. Stone, wood, gold, chests and Plutus are done:
+// tools/places/avarice*.py builds them round the boxes below. After moving a still box, run them again (docs/PLACES.md).
 
 /** The fourth circle (7.1-108). Down the crag, past Plutus, into the bowl, up its inside between the two crowds,
  *  and over the far bank to the boiling spring. Every fall inside the bowl is a death, so nobody is ever stranded low. */

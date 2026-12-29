@@ -12,6 +12,19 @@ What made the difference, most first: baked bounce light; wet stone that mirrors
 
 Every source has its line in `public/assets/CREDITS.json`.
 
+## A whole level (`avarice`), and what it taught
+`tools/places/avarice.py` builds 300 m of level from the level's own boxes: `node tools/places/avarice-level.ts > level.json`, then `render`, then `bake`. The full bake takes three minutes on four processor cores, so bake often.
+- **Do not place scans by hand; dress the boxes.** Every still box gets a chipped shell, set stones, holds and copings by its `skin`, inside 8 cm of the box. UVs are in metres, so one tiled scan fits any size. Then mark those boxes `hidden`, and the shared renderer stops drawing them.
+- **Bake into vertices, four numbers each:** cold light after its first strike, where the first strike lands, how blue the cold is, and all firelight. No light maps, no second UV set. 7 MB for 490k triangles, packed.
+- **The sun's shadow reaches 36 m.** Past 26 to 33 m the material fades from the live shadow to the baked one with `receivedShadowNode`. Without it everything far away stands in full sun.
+- **Hand the material its lights** (`lightsNode`): the sun, and the lamps that hang from the scene itself. Lamps carried by props are already in the bake; counted twice they turn everything orange.
+- **Break the tile three ways:** the same scan nine times larger as a slow tint, a shifted copy in patches, and streaks where water ran down, darker and more polished. This costs three more samples and is worth more than another scan.
+- **Check which way faces point.** A box built inside out looks right in Blender and bakes black.
+- **Cut what surrounds the player into four**, by index and with its own bounds, or a ring-shaped mesh is always drawn whole.
+- **Small things in patches of 26 m** (`scatter` in `props/avarice/geo.ts`): coins vanish beyond 46 m, chests cast shadows only within 32 m. 17,000 coins cost nothing where nobody stands.
+- **Moving solids** keep their shared shape but can take your stone: find the meshes named `solids:<skin>` once the scene stands and give them a three-sided material (`scanned`).
+- **A creature can be modelled in code:** `tools/places/avarice_plutus.py` blends rounded shapes into one skin, adds folds, hair, teeth and claws, and bakes how open each fold is. 25 seconds a try.
+
 ## Hooks for effects
 - `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world.
 - `post.warp`: a half-float texture of screen offsets, for heat and shock.
