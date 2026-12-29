@@ -510,10 +510,12 @@ export class Fight {
     const s = this.s, P = s.player; if (e.spawn.kind === 'archer' || d > this.hold(e) + 0.15 || Math.abs(e.p.y - P.p.y) > 1.5) return false; if (e.skirt) return true; if ((s.tick + e.id.length * 3 + e.id.charCodeAt(e.id.length - 1)) % 10) return false;
     if (s.world.ray({ x: e.p.x, y: e.p.y + 1.1, z: e.p.z }, { x: P.p.x, y: P.p.y + 1.1, z: P.p.z }) < 1) e.skirt = e.side || 1; return !!e.skirt;
   }
+  /** It walks to and fro along an edge, with nothing to tread on between itself and him. */
+  private brim(e: Enemy, to: number) { const f = fwd(to); return [0.8, 1.4, 2].some(l => { const g = this.s.world.ground(e.p.x + f.x * l, e.p.z + f.z * l, e.p.y + 0.5, 0.05); return !g || g.y < e.p.y - T.vault.down; }); }
   /** The ground between them is gone. It leaps the gap; if nothing is near enough to leap to, it goes into the dark. */
   private stranded(e: Enemy, d: number, to: number) {
-    if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.common && this.s.level.horde || e.state !== 'chase' || e.speed > 0.2 || d < 5 || e.act) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
-    const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; if ((e.marooned += DT) < V.maroon) return;
+    if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.common && this.s.level.horde || e.state !== 'chase' || d < 5 || e.act || e.speed > 0.2 && !this.brim(e, to)) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
+    const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; e.marooned += DT; if (e.speed > 0.2) e.marooned = Math.min(e.marooned, V.maroon * 2); if (e.marooned < V.maroon) return;
     for (const turned of [0, 0.4, -0.4, 0.8, -0.8]) { const f = fwd(to + turned); for (let l = 2; l <= Math.min(d - 1, V.gap); l += 0.5) {
       const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
       if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; e.marooned = 0; const secs = V.secs + l * 0.06; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: n, secs }; e.yaw = to + turned; return;
