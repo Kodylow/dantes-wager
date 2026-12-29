@@ -7,6 +7,7 @@ import { at, Kit, level, zone } from './kit.ts';
 import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import type { Mouth, Prop, PropKind } from '../sim/horde/horde.ts';
 import { BANK, CENTAURS, FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
+import { IDA } from '../story/violence/crete.ts';
 import { HERE, stands } from './springs.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
@@ -135,7 +136,7 @@ export const LEAF_PILES = LEAVES();
 
 const DRESS = ['air', 'land', 'rubble', 'walls', 'river', 'boiled', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires', 'shaft', 'wheel', 'guy', 'horn', 'purses'];
 for (const d of DRESS) k.prop(`violence.${d}`, 0, 0, 0);
-k.prop('violence.nessus', 0, 0, 0);
+k.prop('violence.nessus', 0, 0, 0); k.prop('violence.crete', IDA.x, IDA.y, IDA.z);
 k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6);
 [...LEAF_PILES, [P.bush.x + 0.4, P.bush.z + 0.6]].forEach(([x, lz], i) => k.prop(`violence.leaves${i}`, x, Y.bank, lz));
 k.prop('violence.wound', TRUNKS[9][0] - 0.35, Y.bank + 1.62, TRUNKS[9][1] + 0.25, -0.5);
@@ -198,6 +199,7 @@ export default level(k, {
     { id: 'hounds', zone: zone(P.chase.x, Y.bank + 1, P.chase.z - 1, 11, 6, 5), actions: [{ do: 'cutscene', id: 'violence.hounds' }, { do: 'checkpoint' }, { do: 'objective', text: 'Gather up the scattered leaves' }] },
     ...LEAF_PILES.map(([x, lz], i) => ({ id: `leaf${i}`, zone: zone(x, Y.bank + 1, lz, 3.4, 4, 3.4), after: 'hounds', interact: 'Gather the leaves', actions: [{ do: 'hint' as const, text: ['More lie along the way the chase went', 'More lie along the way the chase went', 'The torn bush is close. Give them back'][i] }] })),
     { id: 'leaves', zone: zone(P.bush.x + 1, Y.bank + 1, P.bush.z + 1, 4, 4, 4), after: 'leaf2', interact: 'Give them back', actions: [{ do: 'cutscene', id: 'violence.leaves' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out at the confine' }] },
+    { id: 'crete', zone: zone(P.brook, Y.dike + 1.5, -408, 14, 5, 6), after: 'confine', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.crete' }] },
     { id: 'confine', zone: zone(0, -40, -396, 66, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'sprint', on: true }, { do: 'strikes', id: 'fire0', on: true }, { do: 'strikes', id: 'fire', on: true }, { do: 'strikes', id: 'fire2', on: true }, { do: 'objective', text: 'Follow the stone margins of the stream' }, { do: 'hint', text: 'Stone is safe. On the sand, never stop running' }] },
     { id: 'dike1', zone: zone(0, Y.sand + 3, -424, 120, 7, 9), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Open both sluices to drown the fire that bars the plain. The way on follows the stream' }, { do: 'hint', text: 'When it all falls, be under a rock. When the rock kindles, run' }] },
     { id: 'sluiceW', zone: zone(P.sluiceW.x, Y.dike + 1, P.sluiceW.z, 7, 3, 6), interact: 'Open the sluice', actions: [{ do: 'switch', id: 'wall0', on: false }, { do: 'checkpoint' }, { do: 'hint', text: 'The stream runs, and the nearer fire goes out' }] },

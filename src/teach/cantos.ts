@@ -163,7 +163,7 @@ export const CANTOS: Canto[] = [
       ['The one after Hell: the mountain, and all that is above it.', '“’Tis not enough from these to have departed.” To get away from evil is only the start.'],
       ['The rest of the ten ditches.', 'Those go down. He is talking about up.'],
       ['The stair back to the wood.', 'There is no way back, and he would not want it now.']) },
-  { n: 25, level: 'malebolge', from: 't-thieves', title: 'What is mine and what is me', argument: 'Snakes and thieves run together, change places and change back, until nobody can say whose body it is.',
+  { n: 25, level: 'malebolge', from: 't-canto25', title: 'What is mine and what is me', argument: 'Snakes and thieves run together, change places and change back, until nobody can say whose body it is.',
     ascend: { ep: 5, at: '2:07:24', say: 'A thief rubs out the line between mine and yours. Here even his body can be taken, and mixed with another’s.' },
     ask: ask('Why should a thief lose his own shape?', [25, 67, 69], 1,
       ['Because snakes are sly, as thieves are.', 'A fair picture, but it would only explain the snakes.'],

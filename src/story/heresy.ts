@@ -82,6 +82,7 @@ const cavalcante: Scene = {
     { dur: 7, from: v(-18, 14.6, -289.6), to: v(-17, 15, -289.8), look: v(-10, 16.2, -299), fov: 42, line: { who: 'Farinata', text: 'We see, like those who have imperfect sight,', ref: [10, 100, 100] } },
     { dur: 9, from: v(-26, 9, -276), to: v(-30, 11, -272), look: v(-10, 8, -298), fov: 50, cast: [near, behind], line: { who: 'Farinata', text: 'wholly dead Will be our knowledge from the moment when The portal of the future shall be closed.', ref: [10, 106, 108] } },
     { dur: 6, from: v(-21.4, 3.3, -278.6), to: v(-21.8, 3.3, -278.8), look: v(-24.6, 3.2, -282.8), fov: 48, cast: [cast('dante', -23.4, 2, -283.2, -40, -282), cast('virgil', -25.6, 2, -282, -23.4, -283.2)], line: { who: 'Virgil', text: 'Let memory preserve what thou hast heard Against thyself,', ref: [10, 127, 128] } },
+    { dur: 8, from: v(-27.6, 3.1, -279.6), to: v(-27.2, 3.2, -280.2), look: v(-24.4, 3.4, -282.8), fov: 40, cast: [cast('dante', -23.4, 2, -283.2, -25.6, -282), cast('virgil', -25.6, 2, -282, -23.4, -283.2, 'point')], line: { who: 'Virgil', text: 'When thou shalt be before the radiance sweet Of her whose beauteous eyes all things behold, From her thou’lt know the journey of thy life.', ref: [10, 130, 132] } },
   ],
 };
 

@@ -26,7 +26,7 @@ export const makeEnemy = (k: EnemyKind, id?: string, soul = false): Rig => { if 
   const devils = soul || id && SINNERS.test(id) ? [] : DEVILS.filter(b => ready(b)); if (devils.length) return new Actor({ ...CAST.umbra(), skin: devils[n % devils.length] as BodyId, scale: 1.06 }, n);
   // Three heads on three builds: a hood, a skull, a cowl.
   const skin = UMBRAS[(n + Math.floor(n / 3)) % UMBRAS.length]; return new Actor(ready(skin) ? { ...d, skin } : d, n); };
-const ODD: Record<string, () => Rig> = { geryon, vigna, ulysses, hound: () => new Hound() };
+const ODD: Record<string, () => Rig> = { cherub: () => makeEnemy('cherub', 'cherub'), geryon, vigna, ulysses, hound: () => new Hound() };
 const ALIAS: Record<string, string> = { pier: 'vigna', 'pier della vigna': 'vigna', 'filippo argenti': 'argenti', satan: 'lucifer', dis: 'lucifer', angel: 'messenger', diomed: 'ulysses', player: 'dante' };
 /** Everyone the cutscenes can call for. */
 export const FIGURES = [...Object.keys(CAST).filter(k => k !== 'player'), ...Object.keys(ODD)];

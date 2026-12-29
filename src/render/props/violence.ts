@@ -6,6 +6,7 @@ import { geryonRig } from '../guardians/geryon.ts';
 import type { Sim } from '../../sim/sim.ts';
 
 import { CENTAURS, P, RING, Y } from '../../levels/violence/places.ts';
+import { crete } from './violence/crete.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
 import { Dogs, Pack, harpyGeo, woundGeo } from './violence/beasts.ts';
 import { look, Many, paceOf, type Soul } from './violence/souls.ts';
@@ -62,7 +63,7 @@ const leaves = (i: number) => (rand: () => number) =>{ const o = new Group(), co
 /** A scanned place asks where the picture is taken from. */
 const seen = (o: Object3D) => { const tick = o.userData.tick as (t: number, dt: number, sim: Sim, eye: Vector3, look: Object3D | null) => void; o.userData.tick = ((t, dt, sim) => tick(t, dt, sim, eye, cam)) as Tick; return o; };
 const props: PropSet = {
-  'violence.air': air,
+  'violence.air': air, 'violence.crete': crete,
   'violence.land': () => land(),
   'violence.rubble': rand => rubble(rand),
   /** The walls of the seventh circle, and the great shaft at its middle. */
