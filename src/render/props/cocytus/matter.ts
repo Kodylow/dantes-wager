@@ -1,3 +1,4 @@
+import { overlay } from '../../skins/scans.ts';
 import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import { abs, attribute, cameraPosition, color, dFdx, dFdy, dot, faceDirection, float, floor, fract, max, mix, mx_noise_float, mx_worley_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionView, positionWorld, pow, sign, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { LAKE } from '../../../levels/cocytus/plan.ts';
@@ -43,3 +44,4 @@ const sunk: N = smoothstep(LAKE + 0.02, LAKE - 2.3, P.y);
 export const shade = (() => { const base = mix(color(0x5d6c7a), color(0xb4bfc8), n(P, 5).mul(0.3).add(0.5)).mul(ao); const m = make({ color: mix(mix(base, color(0xe2ecf4), frost(0.4).mul(smoothstep(-0.2, 0.5, n(P, 7)))), color(0x06121b), sunk), rough: float(0.62), height: n(P, 9).mul(0.012).add(n(P, 26).mul(0.005)) }); m.emissiveNode = mix(color(0x000000), color(0x1b3a4c), sunk.mul(sunk.oneMinus()).mul(3.2)).mul(ao); return m; })();
 export const abyss = (() => { const m = new MeshBasicNodeMaterial(); m.colorNode = mix(color(0x02060a), color(0x0b2230), n(P, 0.09).mul(0.5).add(0.4)); return m; })();
 export const visor = (() => { const m = make({ color: color(0xcfe4f2), rough: float(0.05), emissive: color(0x2f5b72).mul(rim) }); m.transparent = true; m.opacity = 0.45; m.side = DoubleSide; return m; })();
+overlay(rock, 'rock', { travels: true }); overlay(giant, 'rock', { travels: true, size: 5 }); overlay(masonry, 'masonry', { travels: true }); overlay(iron, 'iron', { travels: true });

@@ -1,4 +1,5 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
+import { overlay } from '../../skins/scans.ts';
 import { Group, Matrix4, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import { float, length, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, vertexColor, vec3, vec4 } from 'three/tsl';
 import { DOWN, H, LIP, THICK, looks, ORBIT, ORGAN, stands, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
@@ -15,7 +16,7 @@ export const stoneMat = (at: typeof positionWorld = positionWorld) => {
   // The plain gives out: past the reach of the light there is no ground to see.
   const far = float(1).sub(smoothstep(mix(float(205), float(162), open), mix(float(330), float(226), open), length(positionWorld.xz)));
   m.colorNode = vertexColor().rgb.mul(far).mul(mix(float(0.55), float(1.15), n)).mul(mix(float(0.78), float(1.12), f)).mul(mix(float(0.7), float(1.05), smoothstep(0.25, 0.6, g)));
-  m.outputNode = vec4(output.rgb.mul(mix(float(1), far, open)), output.a); return m;
+  m.outputNode = vec4(output.rgb.mul(mix(float(1), far, open)), output.a); return overlay(m, 'masonry');
 };
 const bronzeMat = () => { const m = new MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.55 }); m.colorNode = vertexColor().rgb.mul(mx_noise_float(positionWorld.mul(1.7)).mul(0.35).add(0.9)); return m; };
 const lampMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, roughness: 1 }); m.emissiveNode = vertexColor().rgb.mul(3.2); return m; };

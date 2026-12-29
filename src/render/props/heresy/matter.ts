@@ -1,5 +1,6 @@
 import { AdditiveBlending, Color, Vector3, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import { abs, cameraPosition, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, mx_noise_float, normalView, normalWorld, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { overlay } from '../../skins/scans.ts';
 import { FIRE_Y } from '../../../levels/heresy/plan.ts';
 
 /** One clock for every fire in the circle, so that all of it can stop at once when Farinata rises. */
@@ -35,7 +36,7 @@ export function stone(o: StoneSpec, travels = false): MeshStandardNodeMaterial {
   const vein = smoothstep(0.045, 0, abs(mx_noise_float(p.mul(vec3(0.9, 0.55, 0.9)).add(grain.mul(0.5))))).mul(smoothstep(0.35, 0.7, mx_noise_float(p.mul(0.37).add(31)).mul(0.5).add(0.5))), low = smoothstep(FIRE_Y + 11, FIRE_Y - 1, p.y), pulse = sin(U.fire.mul(1.3).add(broad.mul(9))).mul(0.25).add(0.75);
   const hot = low.mul(low).mul(o.heat ?? 1).mul(float(0.16).add(broad.mul(0.2)).add(vein.mul(1.3))).add(vein.mul(o.cracks ?? 0)).mul(pulse).mul(float(1).sub(U.still.mul(0.55)));
   m.emissiveNode = mix(rgb(0xd01c04), rgb(0xff7a1c), vein).mul(hot);
-  return m;
+  return overlay(m, o.metal ? 'iron' : o.course > 50 ? 'rock' : 'masonry', { travels });
 }
 export const MATTER = {
   tomb: stone({ pale: 0x8d7c6e, dark: 0x352c2b, course: 0.62, brick: 1.5 }),
