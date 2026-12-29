@@ -54,13 +54,14 @@ export class Game {
    *  which would otherwise freeze the first moments of play, and be a hitch at each new enemy. */
   private async warm() {
     const me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); if (me !== this.wanted) return;
-    // First only ask for them, all at once, so that the browser can build several side by side. Whatever is not ready is not drawn.
+    // A plain frame, which places everything, then one of the whole level. The first time round they only ask for the level's shaders, all at once,
+    // so that the browser can build several side by side; what is not ready is not drawn. Effects that paint their own textures are built as they come.
+    const scene = this.stage.scene, still = () => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } };
     if (this.abreast) {
-      const pipes = (this.r as unknown as { _pipelines: { getForRender(o: unknown, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
-      pipes.getForRender = function (o, p) { return plain.call(this, o, p ?? asked); }; try { this.whole(); } finally { pipes.getForRender = plain; } performance.mark('asked'); await Promise.all(asked); performance.mark('answered'); if (me !== this.wanted) return;
+      const pipes = (this.r as unknown as { _pipelines: { getForRender(o: { scene: unknown }, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
+      pipes.getForRender = function (o, p) { return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } performance.mark('asked'); await Promise.all(asked); performance.mark('answered'); if (me !== this.wanted) return;
     }
-    // Then a plain frame, which places everything, and one more of the whole level for what only shows once it is placed.
-    const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } this.whole(); performance.mark('drawn');
+    still(); this.whole(); performance.mark('drawn');
     const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone();
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
