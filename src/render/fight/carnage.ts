@@ -19,7 +19,7 @@ interface Corpse { e: Enemy; w: Worn; t: number; done: boolean; x: number; z: nu
 const QUIET = 0.22, SINK = 2.2;
 /** The drawn body that stands at `p` and looks along `yaw`, if there is one that nobody wears yet. Men who are to come later wait on the very spot where Dante begins, so where it stands alone does not say whose it is. */
 export function bodyAt(all: readonly Object3D[], p: V3, yaw: number, taken: (o: Object3D) => boolean): Object3D | null {
-  let best: Object3D | null = null, d = 0.05; for (const o of all) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02 || taken(o)) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } } return best;
+  let best: Object3D | null = null, d = 0.05; for (const o of all) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d || taken(o)) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } } return best;
 }
 /** Everything red. Reads the sim, moves nothing in it. */
 export class Carnage {
@@ -36,8 +36,8 @@ export class Carnage {
 
   // --- who is who ---------------------------------------------------------------
   /** As the level opens everyone stands exactly where the sim has them, which is how the drawn bodies are told apart. */
-  private meet(id: string, p: V3, yaw: number): Worn | null {
-    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && (o === this.me?.root || [...this.worn.values()].some(w => w?.root === o))); return best && this.wear(id, best);
+  private meet(id: string, p: V3, yaw: number, taken: Set<Object3D>): Worn | null {
+    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && taken.has(o)), w = best && this.wear(id, best); if (w) taken.add(w.root); return w;
   }
   private lent = new Set<string>();
   private wear(id: string, best: Object3D): Worn | null {
@@ -45,8 +45,8 @@ export class Carnage {
     const m = mesh as SkinnedMesh, g = (m.userData.gore ??= gore(SLOPE)) as Gore, w: Worn = { root: best, mesh: m, gore: g, blade: ((best as Object3D).userData.blade as { bone: Object3D } | undefined)?.bone ?? null }; if (id !== 'hero') { const k = this.sim.enemies.find(e => e.id === id)?.spawn.kind; if (k === 'umbra' || k === 'archer') { this.severed.ready(m, w.blade); if (!this.lent.has(id)) this.dead.ready(m, w.blade); } else if (k === 'brute') this.severed.ready(m, null, ['head']); } return w;
   }
   private seek() {
-    this.sought++; const P = this.sim.player; if (!this.me) { this.me = this.meet('hero', P.p, P.yaw); if (this.me?.blade) { const g = this.edge = gore(this.me.gore.cuts); this.me.blade.traverse(o => { if ((o as Mesh).isMesh) o.userData.gore = g; }); } }
-    for (const e of this.sim.enemies) if (!this.worn.get(e.id)) { const w = this.meet(e.id, e.p, e.yaw); if (w || this.sought > 20) this.worn.set(e.id, w); }
+    this.sought++; const P = this.sim.player, taken = new Set<Object3D>(); if (this.me) taken.add(this.me.root); for (const w of this.worn.values()) if (w) taken.add(w.root); if (!this.me) { this.me = this.meet('hero', P.p, P.yaw, taken); if (this.me?.blade) { const g = this.edge = gore(this.me.gore.cuts); this.me.blade.traverse(o => { if ((o as Mesh).isMesh) o.userData.gore = g; }); } }
+    for (const e of this.sim.enemies) if (!this.worn.get(e.id)) { const w = this.meet(e.id, e.p, e.yaw, taken); if (w || this.sought > 20) this.worn.set(e.id, w); }
   }
 
   // --- what a blade does ----------------------------------------------------------

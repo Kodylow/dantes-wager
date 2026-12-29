@@ -298,17 +298,17 @@ def shade(src, out, tris=9000):
     finish(b, J, out.replace('.glb', '-far.glb'), 'shade', 'skin')
 def weave(src, rgb, seed, k=4):
     im = lambda n: np.tile(np.asarray(Image.open(f'{src}/linen_{n}.jpg').convert('RGB').resize((TILE // k,) * 2, Image.LANCZOS), np.float32) / 255, (k, k, 1)); f = TILE / 1024; n = cloud(seed, (50 * f, 1), (14 * f, .6)); col = tint(np.concatenate([im('diff'), np.ones((TILE, TILE, 1), np.float32)], -1), rgb, .05); col[..., :3] *= 1 + n[..., None] * .05; return np.clip(col, 0, 1), np.full((TILE, TILE), .88, np.float32), np.zeros((TILE, TILE), np.float32), im('nor_gl')
-def drop(ob, hull, pin, frames=45, shrink=-.05, bend=.3, keep=.006):
+def drop(ob, hull, pin, frames=45, shrink=-.05, bend=.3, keep=.006, itself=True):
     """Lets cloth fall on a body and keeps where it lay."""
     sc = bpy.context.scene; g = ob.vertex_groups.new(name='pin')
     for i, w in enumerate(pin): g.add([i], float(w), 'REPLACE')
     if not any(m.type == 'COLLISION' for m in hull.modifiers): hull.modifiers.new('c', 'COLLISION'); hull.collision.thickness_outer = keep
-    c = ob.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 6; s.mass = .3; s.tension_stiffness = 20; s.compression_stiffness = 20; s.shear_stiffness = 6; s.bending_stiffness = bend; s.vertex_group_mass = 'pin'; s.shrink_min = shrink; q = c.collision_settings; q.collision_quality = 3; q.distance_min = keep; q.use_self_collision = True; q.self_distance_min = .004; c.point_cache.frame_end = frames + 5
+    c = ob.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 6; s.mass = .3; s.tension_stiffness = 20; s.compression_stiffness = 20; s.shear_stiffness = 6; s.bending_stiffness = bend; s.vertex_group_mass = 'pin'; s.shrink_min = shrink; q = c.collision_settings; q.collision_quality = 3; q.distance_min = keep; q.use_self_collision = itself; q.self_distance_min = .004; c.point_cache.frame_end = frames + 5
     for f in range(1, frames): sc.frame_set(f)
     dg = bpy.context.evaluated_depsgraph_get(); d = bpy.data.objects.new(ob.name + '-lies', bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)); sc.collection.objects.link(d); bpy.data.objects.remove(ob); [setattr(p, 'use_smooth', True) for p in d.data.polygons]; sc.frame_set(1); return d
 def cut(ob, gone):
     bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if gone(v.co)], context='VERTS'); bm.to_mesh(ob.data); bm.free()
-def tunic(b, src, body, rgb):
+def tunic(b, src, body, rgb, wool, hem):
     """A long tunic, belted: the skirt hangs in pleats from under a fold of the upper half, which is wide enough to fall in folds itself."""
     sc = bpy.context.scene; hull = body.copy(); hull.data = body.data.copy(); hull.modifiers.clear(); sc.collection.objects.link(hull); r = hull.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = .018; settle(hull); tile = b.tile(*weave(src, rgb, 21))
     v = np.array([x.co for x in body.data.vertices]); w = v[(abs(v[:, 0]) < .27)]; nu, nv, top, long = 120, 40, 1.0, .945; at = w[(abs(w[:, 2] - top) < .03) & (abs(w[:, 0]) < .2)]; mid = (at[:, 1].min() + at[:, 1].max()) / 2; A = np.arange(nu) / (nu - 1) * 2 * np.pi; R = np.zeros(nu); co = []; ang, rad = np.arctan2(w[:, 0], mid - w[:, 1]), np.hypot(w[:, 0], w[:, 1] - mid)
@@ -323,7 +323,7 @@ def tunic(b, src, body, rgb):
     a, h = np.array(MAN['LeftArm']), np.array(MAN['LeftForeArm']); d = (h - a) / np.linalg.norm(h - a); arm = lambda c: (np.array([abs(c.x), c.y, c.z]) - a) @ d / np.linalg.norm(h - a)
     cut(up, lambda c: c.z < .93 or c.z > 1.50 or (abs(c.x) > .19 and arm(c) > 1.02) or (abs(c.x) < .10 and c.z > 1.478)); m = up.modifiers.new('s', 'SMOOTH'); m.iterations = 14; m.factor = .6; settle(up)
     pin = [1. if v.co.z > 1.43 else 0. for v in up.data.vertices]; up = drop(up, hull, pin, 36, -.07, .5); m = up.modifiers.new('s', 'SMOOTH'); m.iterations = 3; settle(up)
-    swag(b, src, up, (.56, .52, .44), (.20, .022, .030)); collar(b, tile)
+    swag(b, src, up, wool, hem); collar(b, tile)
     for v in up.data.vertices: c = v.co; k = np.clip((1.40 - c.z) / .22, 0, 1) * (abs(c.x) < .24); v.co = c + v.normal * float(k * .0085 * np.sin(np.arctan2(c.x, -c.y) * 27 + 2 * np.sin(c.z * 9) + 1.5 * np.sin(c.x * 31)))
     [setattr(p, 'use_smooth', True) for p in up.data.polygons]; unwrap(up); bpy.data.objects.remove(hull); b.add(skirt, tile, 5600, tag='skirt'); b.add(up, tile, 4500, tag='rag')
 def collar(b, tile, nu=72, nv=14):
@@ -359,24 +359,44 @@ def laurel(b, at, n=46):
     me = bpy.data.meshes.new('laurel'); me.from_pydata(v, [], f); uv = me.uv_layers.new(); ob = bpy.data.objects.new('laurel', me); bpy.context.scene.collection.objects.link(ob); c = np.array([[.5, 0], [.1, .3], [.9, .3], [.1, .6], [.9, .6], [.5, 1], [.5, .45]])
     for l in me.loops: uv.data[l.index].uv = tuple(c[l.vertex_index % 7] * .9 + .05)
     x = np.linspace(-1, 1, TILE)[None]; y = np.linspace(0, 1, TILE)[:, None]; rib = np.exp(-(x / .06) ** 2) + .35 * (np.abs(np.sin((y * 9 + np.abs(x) * 1.6) * pi)) > .96); g = cloud(9, (60, 1), (12, .5))[..., None]; col = np.concatenate([np.clip((np.array([.21, .22, .075]) * (1 + g * .18) + np.array([.24, .19, .07]) * rib[..., None]), 0, 1), np.ones((TILE, TILE, 1))], -1).astype(np.float32); flat = np.tile(np.array([.5, .5, 1], np.float32), (TILE, TILE, 1)); b.add(ob, b.tile(col, np.full((TILE, TILE), .42, np.float32), np.full((TILE, TILE), .25, np.float32), flat), tag='hood')
-def virgil(src, out):
+# Triangles: a pair of brackets with one number means that the scan is in crumbs and is sewn up and painted anew.
+# Each poet: the scan of his head, metres to its unit, its turn, how far below the crown (in its units) his neck is, the mantle, its border, the tunic, triangles in the three largest pieces.
+POETS = {
+    'virgil': ('63a44fbc', .240 / 21.3, -.62, (23.5, 26), (.56, .52, .44), (.20, .022, .030), (.50, .465, .40), (4600, 2800, 900)),
+    'homer': ('864781a9', .0112, 0, (25, 26.4), (.29, .325, .37), (.38, .30, .15), (.47, .45, .40), (3200, 3200, 1200)),
+    'horace': ('9c148f09', .125, 0, (1.95, 2.2), (.41, .30, .185), (.17, .09, .04), (.52, .48, .40), (6500,)),
+    'ovid': ('6a08e517', .0258, .42, (9.9, 11.2), (.27, .125, .14), (.38, .30, .15), (.46, .42, .36), (7000,)),
+    'lucan': ('a2dca1bd', .0285, 0, (8.8, 9.8), (.245, .275, .20), (.36, .30, .16), (.52, .49, .43), (6500,))}
+def poet(who): return lambda src, out: virgil(src, out, who)
+def virgil(src, out, who='virgil'):
     """Reason: a man of living marble, in the tunic and mantle of a Roman, with the laurel. The body is the bare man's; the head was carved in the first century."""
-    bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); high = man(src); low = high.copy(); low.data = high.data.copy(); low.name = 'low'; bpy.context.scene.collection.objects.link(low); m = low.modifiers.new('d', 'DECIMATE'); m.ratio = 14000 / len(low.data.polygons); settle(low); [setattr(p, 'use_smooth', True) for p in low.data.polygons]; unwrap(low)
+    scan, s, face, (n0, n1), wool, hem, linen, tris = POETS[who]; bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); high = man(src); low = high.copy(); low.data = high.data.copy(); low.name = 'low'; bpy.context.scene.collection.objects.link(low); m = low.modifiers.new('d', 'DECIMATE'); m.ratio = 14000 / len(low.data.polygons); settle(low); [setattr(p, 'use_smooth', True) for p in low.data.polygons]; unwrap(low)
     n = bake_from(high, low, TILE, 'NORMAL'); ao = bake_from(high, low, TILE, 'AO', .03)[..., 0]; P = bake_from(high, low, TILE, 'POS') - 4; bpy.data.objects.remove(high); low.data.materials.clear(); a, c = grain(P, 3, (.11, 1), (.03, .5)), grain(P, 8, (.012, 1), (.004, .7)); vein = np.exp(-(grain(P, 5, (.09, 1), (.02, .3)) / .035) ** 2)[..., None]; stone = np.array([.60, .555, .49])
     col = stone * (1 + a[..., None] * .05 + c[..., None] * .02) * (1 - vein * .16); foul = np.clip((1 - ao) * 1.2 - .1, 0, .8)[..., None]; col = col * (1 - foul) + np.array([.22, .17, .12]) * foul; full = low.copy(); full.data = low.data.copy(); skin = b.tile(np.concatenate([np.clip(col, 0, 1), np.ones((TILE, TILE, 1))], -1).astype(np.float32), np.clip(.46 + foul[..., 0] * .4 + c * .03, .3, .95).astype(np.float32), np.zeros((TILE, TILE), np.float32), n.astype(np.float32)); J = sides(dict(MAN))
-    hs = [o for o in load(f'{src}/63a44fbc.glb') if o.type == 'MESH']; G = Glb(f'{src}/63a44fbc.glb'); bpy.context.view_layer.update(); [freeze(o, mat(1)) for o in hs]; v = np.concatenate([np.array([x.co for x in o.data.vertices]) for o in hs]); top = v[:, 2].max(); s = .240 / 21.3; k = v[(v[:, 2] > top - 26) & (v[:, 2] < top - 23.5)]; mid = (k.min(0) + k.max(0)) / 2
-    turned = mathutils.Matrix.Rotation(float(os.environ.get('FACE', -.62)), 4, 'Z'); M = mat(1, (0, .022, 1.815)) @ mat(s) @ turned @ mat(1, (-mid[0], -mid[1], -top)); [freeze(o, M) for o in hs]
-    for o in hs: cut(o, lambda c: c.z < 1.46 or c.z < 1.54 and c.x ** 2 + (c.y - .02) ** 2 > .088 ** 2)
+    hs = [o for o in load(f'{src}/{scan}.glb') if o.type == 'MESH']; G = Glb(f'{src}/{scan}.glb'); bpy.context.view_layer.update(); [freeze(o, mat(1)) for o in hs]; v = np.concatenate([np.array([x.co for x in o.data.vertices]) for o in hs]); top = v[:, 2].max(); k = v[(v[:, 2] > top - n1) & (v[:, 2] < top - n0)]; mid = (k.min(0) + k.max(0)) / 2
+    turned = mathutils.Matrix.Rotation(float(os.environ.get('FACE', face)), 4, 'Z'); M = mat(1, (0, .022, 1.815)) @ mat(s) @ turned @ mat(1, (-mid[0], -mid[1], -top)); [freeze(o, M) for o in hs]
+    for o in hs: cut(o, lambda c: c.z < 1.46 or c.z < (1.60 if who == 'ovid' and c.y > .01 else 1.54) and c.x ** 2 + (c.y - .02) ** 2 > (.075 if who == 'ovid' and c.y > .01 else .088) ** 2)
     hs = [o for o in hs if len(o.data.polygons)]; pts = np.concatenate([np.array([x.co for x in o.data.vertices]) for o in hs])
+    if len(tris) == 1:
+        bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in hs]; bpy.context.view_layer.objects.active = hs[0]; len(hs) > 1 and bpy.ops.object.join(); high = hs[0]; bm = bmesh.new(); bm.from_mesh(high.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-5); bm.to_mesh(high.data); bm.free(); [setattr(p, 'use_smooth', True) for p in high.data.polygons]
+        t = high.data.materials[0].node_tree   # some scans come without a lit surface
+        if not any(x.type == 'BSDF_PRINCIPLED' for x in t.nodes): im = next(x.image for x in t.nodes if x.type == 'TEX_IMAGE'); m = bpy.data.materials.new('lit'); m.use_nodes = True; x = m.node_tree.nodes.new('ShaderNodeTexImage'); x.image = im; m.node_tree.links.new(x.outputs[0], next(y for y in m.node_tree.nodes if y.type == 'BSDF_PRINCIPLED').inputs['Base Color']); high.data.materials.clear(); high.data.materials.append(m)
+        o = high.copy(); o.data = high.data.copy(); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = tris[0] / len(o.data.polygons); settle(o); [setattr(p, 'use_smooth', True) for p in o.data.polygons]; unwrap(o)
+        n, base = bake_from(high, o, TILE, 'RELIEF', .012), np.clip(bake_from(high, o, TILE, 'COAT', .012), 0, 1) ** (1 / 2.2); bpy.data.objects.remove(high); o.data.materials.clear(); l = base.mean(-1, keepdims=True); med = np.median(l[l > .08]); col = np.concatenate([np.clip((l * .75 + base * .25) / med * stone, 0, 1), np.ones((TILE, TILE, 1))], -1).astype(np.float32); b.add(o, b.tile(col, np.full((TILE, TILE), .44, np.float32), np.zeros((TILE, TILE), np.float32), n.astype(np.float32)), tag='hood'); hs = []
     for i, o in enumerate(hs):
         for q in o.data.materials: print('head mat', q.name if q else None, len(o.data.polygons))
-        base, r, m, nm = G.maps(int(os.environ.get('HM', '0,1,2').split(',')[i]), TILE); l = base[..., :3].mean(-1, keepdims=True); med = np.median(l[l > .08]); base[..., :3] = np.clip((l * .75 + base[..., :3] * .25) / med * stone, 0, 1); b.add(o, b.tile(base, np.full((TILE, TILE), .44, np.float32), m * 0, nm if nm is not None else np.tile(np.array([.5, .5, 1], np.float32), (TILE, TILE, 1))), [4600, 2800, 900][i], tag='hood')
+        base, r, m, nm = G.maps(next(k for k, q in enumerate(G.g['materials']) if o.data.materials[0].name.split('.0')[0] == q.get('name')) if who != 'virgil' else i, TILE); l = base[..., :3].mean(-1, keepdims=True); med = np.median(l[l > .08]); base[..., :3] = np.clip((l * .75 + base[..., :3] * .25) / med * stone, 0, 1); b.add(o, b.tile(base, np.full((TILE, TILE), .44, np.float32), m * 0, nm if nm is not None else np.tile(np.array([.5, .5, 1], np.float32), (TILE, TILE, 1))), (*tris, 600, 600, 600)[i], tag='hood')
     ring = np.linspace(-np.pi, np.pi, 73); c0 = np.array([0, pts[pts[:, 2] > 1.70][:, 1].mean()]); rise = lambda a: 1.748 + .010 * np.cos(a)
     def far(a): d = np.array([np.sin(a), -np.cos(a)]); q = pts[abs(pts[:, 2] - rise(a)) < .02][:, :2] - c0; return np.percentile((q @ d)[(np.abs(q @ np.array([-d[1], d[0]])) < .025) & (q @ d > .04)], 85)
     R = np.array([far(a) for a in ring[:-1]]); R = np.convolve(np.r_[R[-4:], R, R[:4]], np.ones(7) / 7, 'same')[4:-4]; R = np.r_[R, R[0]]
     def at(a): a = (a + np.pi) % (2 * np.pi) - np.pi; d = np.array([np.sin(a), -np.cos(a)]); return np.array([*(c0 + d * np.interp(a, ring, R)), rise(a)]), np.array([*d, 0.])
-    laurel(b, at); tunic(b, src, full, (.50, .465, .40)); arm = lambda c: abs(c.x) > .2 and np.dot(np.array([abs(c.x), c.y, c.z]) - MAN['LeftArm'], np.array(MAN['LeftForeArm']) - MAN['LeftArm']) > .082
-    b.add(low, skin, tag='skin'); cape(b, src, (.56, .52, .44), 1.36, (.20, .022, .030)); cut(low, lambda c: c.z > 1.50 or (c.z > .24 and not arm(c) and not (c.z > 1.45 and c.x ** 2 + (c.y - .03) ** 2 < .10 ** 2))); bpy.context.scene.collection.objects.link(full); finish(b, J, out, 'virgil', 'skin', shell=full)
+    laurel(b, at); tunic(b, src, full, linen, wool, hem); arm = lambda c: abs(c.x) > .2 and np.dot(np.array([abs(c.x), c.y, c.z]) - MAN['LeftArm'], np.array(MAN['LeftForeArm']) - MAN['LeftArm']) > .082
+    b.add(low, skin, tag='skin'); cape(b, src, wool, 1.36, hem); own = who in ('virgil', 'horace')   # their scans have necks
+    for v in low.data.vertices:
+        if not own and v.co.z > 1.47: k = 1 - .13 * min(1, (v.co.z - 1.47) / .05); v.co.x *= k; v.co.y = .035 + (v.co.y - .035) * k
+    cut(low, lambda c: c.z > (1.50 if own else 1.61) or (c.z > .24 and not arm(c) and not (c.z > 1.45 and c.x ** 2 + (c.y - .03) ** 2 < .10 ** 2))); bpy.context.scene.collection.objects.link(full); n = [sum(len(p.vertices) - 2 for p in q['ob'].data.polygons) for q in b.parts]; print('tris', [(q['ob'].name, k) for q, k in zip(b.parts, n)])
+    if who != 'virgil': thinner(b, *[k if q['ob'].name in ('laurel', 'cloak') else k * (.62 if q['tag'] == 'hood' else .42) for q, k in zip(b.parts, n)])   # four of them stand together
+    finish(b, J, out, who, 'skin', shell=full)
 def thinner(b, *n):
     """The same body and the same textures, thinned for a crowd."""
     for q, k in zip(b.parts, n): m = q['ob'].modifiers.new('far', 'DECIMATE'); m.ratio = min(1, k / sum(len(p.vertices) - 2 for p in q['ob'].data.polygons)); settle(q['ob'])
@@ -496,4 +516,4 @@ def tail(b, n=90, seed=5):
         for j in range(4): W[:, names.index(f'SkirtT_{j}')] = np.clip(1 - np.abs(np.clip(s, 0, 3) - j), 0, 1)
         r = np.clip(1 - al_ / .1, 0, 1); W *= (1 - r)[:, None]; W[:, names.index('Rump')] += r; return W
     b.parts[-1]['w'] = w
-if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute, 'fiend': fiend, 'virgil': virgil, 'scourger': scourger, 'shade': shade, 'centaur': centaur}[sys.argv[1]](sys.argv[2], sys.argv[3])
+if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute, 'fiend': fiend, **{k: poet(k) for k in POETS}, 'scourger': scourger, 'shade': shade, 'centaur': centaur}[sys.argv[1]](sys.argv[2], sys.argv[3])
