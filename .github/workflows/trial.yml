@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   live:
     name: ${{ matrix.kind }} ${{ matrix.n }}
-    strategy: { fail-fast: false, matrix: { n: [1], kind: [plain, nohud, flow, idle, still] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4], kind: [turns] } }
     runs-on: macos-15
     timeout-minutes: 10
     steps:
@@ -14,5 +14,4 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install chromium
-      - run: node tools/gpu/live.mjs slaughter --seconds 8 --kind ${{ matrix.kind }}
-      - run: node tools/gpu/live.mjs slaughter --seconds 8 --kind ${{ matrix.kind }}
+      - run: node tools/gpu/live.mjs slaughter --seconds 108 --kind turns
