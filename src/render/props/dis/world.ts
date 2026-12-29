@@ -64,14 +64,14 @@ function lake(r: Rand, m: Matter) {
 /** The rift: the lake cut open, and those who stand in its walls. "Glimmered through like unto straws in glass" (34.12). */
 function rift(r: Rand, m: Matter, fold: [number, number, number][]) {
   const g = new Group(), souls: BufferGeometry[] = [], ice: BufferGeometry[] = [], poses = [0, 1, 2, 3].map(k => soul(...fold[k], 0.09));
-  const row: [number, number, number][] = [[-9.4, 249.2, 2], [1.2, 249.4, 1], [2.6, 257.4, 0], [-5.4, 260.2, 0], [12.2, 249.3, 3], [16.4, 258.6, 1], [23.4, 249.2, 0], [-22.6, 248.6, 0],[-16.4, 260.4, 2], [-8.6, 260.6, 1], [5.4, 248.4, 0], [4.6, 260.4, 3], [13.4, 260.6, 2], [15.4, 248.3, 1], [25.6, 260.2, 0], [-26.6, 248.4, 3], [-16.8, 248.3, 1]];
+  const row: [number, number, number][] = [[-9.4, 249.2, 2], [1.2, 249.4, 1], [2.6, 257.4, 0], [-5.4, 260.2, 0], [12.2, 249.3, 3], [16.4, 258.6, 1], [23.4, 249.2, 0], [-22.6, 248.6, 0],[-16.4, 260.4, 2], [-8.6, 260.6, 1], [5.4, 248.4, 0], [4.6, 260.4, 3], [13.4, 260.6, 2], [15.4, 248.3, 1], [-26.6, 248.4, 3], [-16.8, 248.3, 1]];
   for (const [x, z, k] of row) { const s = 1.5 + r() * 0.5, y = RIFT + 0.5 + r() * 1.6, flip = k === 3 || r() < 0.3, o = poses[k].clone().scale(s, s, s); if (flip) o.rotateX(Math.PI).translate(0, 1.9 * s, 0); o.rotateY(z < 254 ? r() * 0.8 - 0.4 : Math.PI + r() * 0.8 - 0.4).translate(x, y, z); souls.push(o); ice.push(sheet(16, 12, (u, v) => { const a = u * 6.283, q = 1 + 0.25 * noise(Math.cos(a) * 2 + x, v * 5, Math.sin(a) * 2), w = (2.3 - 0.9 * v) * q; return [x + Math.cos(a) * w, RIFT - 0.3 + v * 8.6, z - Math.sin(a) * w * 0.8]; }, { closed: true, flat: true })); }
   // The one in the secret place, and the hand it kept free.
   const kept = soul(1.15, 0.1, 0.1, 0.05).clone().scale(1.35, 1.35, 1.35).rotateZ(-0.35).rotateY(0.4).translate(-37.1, RIFT - 2.2, 250.6); souls.push(kept);
   for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r(), q = 0.55 + r() * 0.5; ice.push(plate(-36.4 + Math.cos(a) * q, RIFT - 0.15, 250.7 + Math.sin(a) * q, 0.5 + r() * 0.5, 0.18 + r() * 0.3, 0.12, r)); }
   g.add(mesh(join(souls), m.shade)); const pane = new Mesh(join(ice), m.glass); pane.renderOrder = 3; g.add(pane);
   // Splinters along both lips, so that it is seen from far off as a wound and not a line.
-  const lip: BufferGeometry[] = []; for (let i = 0; i < 110; i++) { const x = (r() - 0.5) * 82, far = i % 2, z = far ? 247 : 262; if (far ? Math.abs(x - 33) < 7 : Math.abs(x + 20) < 8) continue; const s = 0.6 + r() ** 2 * 1.5; lip.push(plate(x, -0.6 + r() * 0.2, z + (far ? -0.2 : 0.2), s * 1.7, s, 0.5, r)); }
+  const lip: BufferGeometry[] = []; for (let i = 0; i < 110; i++) { const x = (r() - 0.5) * 82, far = i % 2, z = far ? 247 : 262; if (far ? Math.abs(x - 21) < 7 : Math.abs(x + 20) < 8) continue; const s = 0.6 + r() ** 2 * 1.5; lip.push(plate(x, -0.6 + r() * 0.2, z + (far ? -0.2 : 0.2), s * 1.7, s, 0.5, r)); }
   for (let i = 0; i < 90; i++) { const far = i % 2, l = 0.8 + r() ** 2 * 3.6, c = shard(0, 0, 0, 0.3 + l * 0.12, l, r); c.rotateX(Math.PI); c.translate((r() - 0.5) * 78, -0.2 - r() * 1.2, far ? 247.5 : 261.5); lip.push(c); }
   g.add(mesh(join(lip), m.ice)); return g;
 }
@@ -134,7 +134,7 @@ function shore(m: Matter, r: Rand) {
 
 /** Virgil, always a little ahead, seen from behind. He is there until you reach him. */
 function guide() {
-  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [29, RIFT + 4.4, 249, -1.2], [30, 0, 245.8, 0.6], [-9, 0, 241.4, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
+  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [34, RIFT, 257, -1], [29, RIFT + 7.6, 249.6, 0.8], [17, 0, 243.6, 0.8], [-9, 0, 241.4, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
   return at.map(([x, y, z, yaw]) => { const f = makeFigure('virgil'), o = f.root; f.pose('stand', 0); o.position.set(x, y, z); o.rotation.y = yaw; return o; });
 }
 

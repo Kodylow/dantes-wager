@@ -31,8 +31,8 @@ describe('dis', () => {
     const r = trial({ ...dis, route: [...dis.route.slice(0, rim), ...over, ...dis.route.slice(knee)] }, 1); expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it('lets the turned wind carry a leap over the wide gap, and nothing else', () => {
-    const p = (mode: 'run' | 'climb', x: number, y: number, z: number, r = 1.2) => ({ mode, p: { x, y, z }, r }), top = dis.route.findIndex(q => q.p.x === 33.6 && q.p.z === 246); expect(top).toBeGreaterThan(0);
-    const route = [...dis.route.slice(0, top + 1), p('climb', 29, 5, 243.4, 0.8), p('run', 29, 5, 240.6, 0.5)];
+    const p = (mode: 'run' | 'climb', x: number, y: number, z: number, r = 1.2) => ({ mode, p: { x, y, z }, r }), top = dis.route.findIndex(q => q.p.x === 21.4 && q.p.z === 247.4); expect(top).toBeGreaterThan(0);
+    const route = [...dis.route.slice(0, top + 1), p('run', 24.6, 0, 242.4), p('climb', 31, 5, 243.4, 0.8), p('run', 31, 5, 240.6, 0.5)];
     const leap = (windy: boolean) => { let bot: Bot | null = null, gone = false, end = ''; trial({ ...dis, route }, 1, EXPERT, 200, (s): Input => {
       bot ??= new Bot(s, EXPERT, 1); const L = s.guardians.all[0] as unknown as { wind: number; phase: string; untilWind: number }, P = s.player, on = { ...NO_INPUT, mz: -1, sprint: true };
       if (gone) { if (!end && (s.deaths || P.state === 'ground' && P.p.z < 235)) end = s.deaths ? 'fell' : `stands ${P.p.y}`; return end ? { ...NO_INPUT } : on; }

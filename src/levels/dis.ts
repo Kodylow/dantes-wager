@@ -28,7 +28,7 @@ const fin = (x: number, y: number, z: number, w = 5, h = 3.1, wait = true) => { 
 // The sword does not come with him: there is nothing here to strike.
 triggers.push({ id: 'begin', actions: [{ do: 'verb', verb: 'attack', on: false }, { do: 'cutscene', id: 'dis-mill' }, { do: 'objective', text: 'Go toward the thing that turns in the fog' }] });
 /** The near shore of the lake, the floor of the rift, and the wall that turns the wind. */
-export const SHORE = 392, RIFT = -13, WALL = { x: 28, z: 205, top: 9 };
+export const SHORE = 392, RIFT = -11, WALL = { x: 30, z: 205, top: 9 };
 const plain = (z0: number, z1: number) => put('a', 'ice', 0, 0, (z0 + z1) / 2, 84, Math.abs(z1 - z0), 26);
 /** "Then, on account of the wind, I drew myself / Behind my Guide, because there was no other shelter" (34.8-9). On the bare ice the only lee is his. He goes on to the next post when the last is passed. */
 export const POSTS: { id: string; x: number; z: number }[] = [];
@@ -44,20 +44,23 @@ put('a', 'ice', -4, 1, 270, 12, 0.9, 1.2, { yaw: 0.1 }); put('a', 'ice', 15, 4, 
 // The rift: too wide to leap, so the way is down into it, out of the wind and in among them. The one quiet place on the lake.
 put('a', 'ice', 0, RIFT, 254.5, 84, 15, 9); for (const x of [-40.5, 40.5]) put('a', 'ice', x, 0.4, 254.5, 4, 15, 16);
 for (const [x, y, z, w, d] of [[-20, -4.4, 259.4, 6, 5], [-26.6, -8.8, 257.6, 5, 5]]) { put('a', 'ice', x, y, z, w, d, 12); k.go('run', x, y, z); }
-save('cp-rift', -21, RIFT + 1, 254.5, 6, 5, 15); k.go('run', -21.4, RIFT, 253);
+save('cp-rift', -21, RIFT + 1, 254.5, 6, 5, 15, undefined, 'Find the way up, on the far side'); k.go('run', -21.4, RIFT, 253);
 for (const [x, z, h] of [[-13, 257, 7], [-2, 251.6, 8], [20, 257, 7]]) put('a', 'ice', x, RIFT + h, z, 2.6, 10.4, h + 1);   // curtains of ice, by turns from either wall
 k.go('run', -13, RIFT, 249.4); k.go('run', -7.4, RIFT, 254); k.go('run', -2, RIFT, 259.4);
 put('a', 'ice', 9, RIFT + 4.6, 254.5, 3, 15, 6, { climb: true }); k.go('climb', 9, RIFT + 4.6, 254.6); k.go('run', 14, RIFT, 253);   // one that shuts the rift from wall to wall
-k.go('run', 20, RIFT, 249.4);
-put('a', 'ice', 28, RIFT + 4.4, 251, 7, 7, 6, { climb: true }); k.go('climb', 27, RIFT + 4.4, 251.4); put('a', 'ice', 35, RIFT + 9, 251, 6, 7, 11, { climb: true }); k.go('climb', 34.6, RIFT + 9, 251); put('a', 'ice', 33, -0.2, 247.4, 9, 2.6, 13, { climb: true }); k.go('climb', 33.6, 0, 246);
+k.go('run', 20, RIFT, 249.4); k.go('run', 22.9, RIFT, 254); k.go('run', 29, RIFT, 258.6);
+put('a', 'ice', 35, RIFT + 4.4, 251, 7, 7, 6, { climb: true }); k.go('climb', 35, RIFT + 4.4, 252); put('a', 'ice', 28, RIFT + 7.6, 251, 6, 7, 10, { climb: true }); k.go('climb', 28, RIFT + 7.6, 251); put('a', 'ice', 20.6, -0.2, 247.8, 9, 3.4, 3.6, { climb: true }); k.go('climb', 21.4, -0.2, 247.4);
+put('a', 'void', 0, -0.02, 261.6, 84, 0.8, 11.5, { climb: true });   // whoever turns back can climb out the way he came
 // Secret: behind the last curtain at the shut end, one of them kept a hand free.
-put('a', 'ice', -31.4, RIFT + 5.4, 254.5, 2.4, 15, 7, { climb: true }); scene('dis-hand', -36, RIFT + 1, 254.5, 5, 4, 14);
+put('a', 'ice', -31.4, RIFT + 5.4, 254.5, 2.4, 15, 7, { climb: true }); triggers.push({ id: 'brink', zone: zone(0, 1, 264.5, 84, 5, 5), actions: [{ do: 'objective', text: 'Go down into the rift, out of the wind' }] }); scene('dis-hand', -36, RIFT + 1, 254.5, 5, 4, 14);
 
-plain(247, 240); save('cp-floes', 10, 1, 243.5, 64, 6, 6); fin(-2, 0, 243); k.go('run', -5, 0, 241.6);
+plain(247, 240); save('cp-floes', 0, 1, 242.6, 50, 6, 5, undefined, 'Go toward the thing that turns in the fog'); fin(21, 0, 243.4, 6); k.go('run', 15, 0, 243);
+for (const [x, w, h] of [[8, 14, 1.5], [-6, 13, 1.7], [-20, 14, 1.4], [-34, 13, 1.8]]) put('a', 'ice', x, h, 246.5, w, 0.9, h + 1);   // rubble along the brink, or his wind would sweep everyone back down
+fin(-2, 0, 243); k.go('run', -5, 0, 241.6);
 // The bold road: behind the great wall his wind turns back on itself. What drove you off now carries you on, over a gap no leap can cross.
-put('a', 'ice', 29, 5, 242.4, 9, 5, 7, { climb: true }); put('a', 'ice', 29, 7.4, 245.5, 9, 1.2, 9, { climb: true }); put('a', 'ice', WALL.x, 0, WALL.z + 13.5, 13, 10, 24, { climb: true }); put('a', 'ice', WALL.x, WALL.top, WALL.z, 14, 7, 34, { climb: true });
+put('a', 'ice', 31, 5, 242.4, 9, 5, 7, { climb: true }); put('a', 'ice', 31, 7.4, 245.5, 9, 1.2, 9, { climb: true }); put('a', 'ice', WALL.x, 0, WALL.z + 13.5, 13, 10, 24, { climb: true }); put('a', 'ice', WALL.x, WALL.top, WALL.z, 14, 7, 34, { climb: true });
 put('a', 'ice', 27, 10, 193.4, 5, 5.6, 14, { climb: true });
-triggers.push({ id: 'eddy', zone: zone(29, 6.5, 242.4, 9, 4, 5), actions: [{ do: 'hint', text: 'Behind the wall his wind turns back. Leap as it rises.' }] });
+triggers.push({ id: 'eddy', zone: zone(31, 6.5, 242.4, 9, 4, 5), actions: [{ do: 'hint', text: 'Behind the wall his wind turns back. Leap as it rises.' }] });
 for (const [x, y, z, w, d] of [[-7, 0.5, 232.6, 6, 6], [-1, -0.6, 223.4, 6, 5.4], [6, 0.7, 214.4, 6, 5.6]]) { put('a', 'ice', x, y, z, w, d, 24, { climb: true }); k.go('run', x, y, z); }
 put('a', 'ice', 1, 2.4, 221.6, 1.8, 1.2, 4, { climb: true });
 plain(207.4, 37); k.go('run', 5, 0, 206); fin(4, 0, 203.4); k.go('run', 7.6, 0, 203);
@@ -108,7 +111,7 @@ k.go('run', -57, 40, 9);
 { const s = tuft('left', 10, -14, 9, 6, 4); on(s, 1.4, 'leap'); save('cp-fell', s.c.x, -13, 10, 9, 5, 9, 'Down, from fell to fell.', 'Go down between the hair and the ice'); }
 /** A ledge that rides his breath: down, a rest, up, a rest. The bot boards it and waits for it to settle. */
 const breath = (q: Solid, rise: number, phase: number) => { k.ride(k.mover(q, [at(0, 0, 0), at(0, -rise, 0)], { speed: 0.9, pause: 1.3, phase }), 0, 1.3); };
-const corner = (y: number) => put('a', 'fell', -37, y, 26, 7, 7, 3.2, { climb: true }), shelfOfIce = (x: number, y: number, z: number, w = 5, d = 5) => put('a', 'ice', x, y, z, w, d, 4, { climb: true });
+const corner = (y: number) => put('a', 'fell', -37, y, 26, 7, 7, 3.2, { climb: true }), shelfOfIce = (x: number, y: number, z: number, w = 5, d = 5) => put('a', 'ice', x, y, z, w, d, 2.8, { climb: true });
 // Round the corner of him, across the front, and back beneath the way he came.
 on(tuft('left', 17.4, -14.9, 4.6)); on(corner(-15.8)); on(tuft('front', -28, -16.4, 5)); breath(tuft('front', -20.4, -17.6, 5), 1.5, 0); on(shelfOfIce(-13.4, -17.9, 35.4, 4.6, 4)); on(tuft('front', -9.4, -18.8, 5, 4, 1.4));
 save('cp-breast', -9.4, -17.8, 28, 7, 5, 9, 'The hair lifts and settles. He is breathing.');
@@ -197,7 +200,7 @@ const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9
 /** His rule, from docs/GUARDIANS.md: one clock, three winds, and the turn. The body is drawn by src/render/props/dis. Past the centre there is no wind at all. */
 const S = Math.SQRT1_2;
 const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },
-  gusts: [{ zone: zone(WALL.x + 1, 3, 226.8, 17, 20, 36.6), dir: at(0, 0, -1), strength: 13 }, { zone: zone(0, 6, 291, 84, 14, 204), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
+  gusts: [{ zone: zone(WALL.x, 3, 226.8, 17, 20, 36.6), dir: at(0, 0, -1), strength: 13 }, { zone: zone(0, 6, 291, 84, 14, 204), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
   turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, hold: true, seconds: 7.5, dist: 52 }, end: SHELF };
 
 // Each side of the turn has its own ground: what he climbed down goes, and the cave comes.

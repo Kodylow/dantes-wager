@@ -41,8 +41,8 @@ const scenes: Scene[] = [
     id: 'dis-hand', canto: 'Canto XXXIV',
     teach: { point: 'Judecca is named for Judas: here lie those who betrayed the ones who had done them good.', source: 'Inferno 34.10-15, 117. The free hand is ours.' },
     shots: [
-      { dur: 5.5, from: at(-34.6, -10.4, 260), to: at(-35.4, -10.8, 259), look: at(-36.2, -12.2, 251), fov: 46, cast: [dante(-35.6, -13, 254.6, 0.1)], line: say('Dante', 'Now was I, and with fear in verse I put it, there where the shades were wholly covered up', 10, 11) },
-      { dur: 6.5, from: at(-34.7, -12.2, 253.4), to: at(-35.1, -12.3, 252.6), look: at(-36.7, -12.75, 250.6), fov: 30, line: { who: 'Dante', text: 'One of them had kept a hand out of the ice. It was open. I did not ask who had let it go.', ours: true } },
+      { dur: 5.5, from: at(-34.6, -8.4, 260), to: at(-35.4, -8.8, 259), look: at(-36.2, -10.2, 251), fov: 46, cast: [dante(-35.6, -11, 254.6, 0.1)], line: say('Dante', 'Now was I, and with fear in verse I put it, there where the shades were wholly covered up', 10, 11) },
+      { dur: 6.5, from: at(-34.7, -10.2, 253.4), to: at(-35.1, -10.3, 252.6), look: at(-36.7, -10.75, 250.6), fov: 30, line: { who: 'Dante', text: 'One of them had kept a hand out of the ice. It was open. I did not ask who had let it go.', ours: true } },
     ],
   },
   {
