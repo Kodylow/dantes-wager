@@ -16,7 +16,7 @@ const got: Led = { p: new Float32Array(0), n: 0 };
 
 /** Where every point of the chain is now, about the man's own feet and facing as he does, in metres; or null, when it hangs free. */
 export function ledBy(P: Player): Led | null {
-  const A = P.act; if (!A || !data || P.state !== 'attack') return null; const act = BLOW_ACTS[`hero/${A.id}`]; if (!act) return null; const m = heroMove(A.id);
+  const A = P.act; if (!A || !data || P.state !== 'attack' && !(P.state === 'air' && P.sky)) return null; const act = BLOW_ACTS[`hero/${A.id}`]; if (!act) return null; const m = heroMove(A.id);
   // Past the moment at which the next blow might have begun, nothing more is asked of it.
   if (A.t > m.light + 0.03) return null; const k = act.takes[takeAt(act, A.t)]!, L = k.clip ? lines[k.clip] : undefined, M = k.clip ? marksOf(k.clip) : undefined; if (!L || !M) return null;
   const t = mapped(k, A.t, M); if (t === null) return null; const f = Math.max(0, Math.min(L.frames - 1.001, t * L.fps)), i = Math.floor(f), u = f - i, w = L.points * 3, a = L.at / 2 + i * w, b = a + w;

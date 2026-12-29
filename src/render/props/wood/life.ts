@@ -8,7 +8,7 @@ import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
-import { AIRY, airNode, KEY, LIT, mirror } from './kit.ts';
+import { AIRY, airNode, KEY, LIT, loadKit, mirror } from './kit.ts';
 import type { Land } from './land.ts';
 import type { OnScreen } from '../types.ts';
 
@@ -27,7 +27,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [(x, y) => x > 52 && y > 8, { fog: 0x46525a, d: 0.007, dawn: 0.55, sun: 3, fill: 2.2, low: 0.05, floor: -8 }],
   [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
   [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x55636c, d: 0.0055, dawn: 0.8, sun: 3.8, fill: 2, low: 0.03, floor: 4, key: 0xffe8cc }],
-  [() => true, { fog: 0x3b505b, d: 0.0075, dawn: 0.55, sun: 3.6, fill: 2, low: 0.03 }],
+  [() => true, { fog: 0x33454e, d: 0.0055, dawn: 0.55, sun: 3.2, fill: 1.7, low: 0.02 }],
 ];
 /** Middle of the flight's floor, where the trees come down. */
 const LANE: P3[] = WOOD.lane.slice(2, -1).map(p => [p.x, p.y, p.z]);
@@ -48,7 +48,7 @@ export class Life {
   constructor(land: Land, rand: () => number) {
     this.land = land;
     this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
-    this.mount = new Mesh(mountain(), hill); this.mount.frustumCulled = false; this.mount.renderOrder = -9;
+    this.mount = new Mesh(undefined, hill); this.mount.frustumCulled = false; void loadKit().then(k => { const g = k.shapes.get('mountain'); if (g) this.mount.geometry = g; }); this.mount.renderOrder = -9;
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
     for (const [w, h, a] of [[7, 7, 0], [1.1, 26, 0], [26, 1.1, 0], [0.8, 13, 0.785], [0.8, 13, -0.785]]) { const o = new Mesh(new PlaneGeometry(w, h).rotateZ(a), flare); this.star.add(o); }
@@ -69,7 +69,7 @@ export class Life {
     this.lawn.tick(time, dt, scene, this.cam);
     this.reflect(); this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
     const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil') || on('road'), met = seen('virgil') || on('refusal') || on('errand') || on('ladies') || !!sim.cutscene?.startsWith('wood.answer');
-    this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.setScalar(big); this.mount.position.set(this.cam.x, this.cam.y - 58 * big, this.cam.z - 430); this.mount.visible = !met;
+    this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.set(big * 0.9, big * 0.62, big * 0.9); this.mount.position.set(this.cam.x + 14, this.cam.y - 42 * big, this.cam.z - 470); this.mount.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
@@ -157,15 +157,3 @@ export class Life {
 /** Where Virgil walks: down the slope, then from one sound bough to the next. */
 const WALK: [number, number, number][] = [[42.4, 0, 0], [78, 0, -5.4], ...TRUST.map(([z, y, c]) => [z, c * 3.9, y] as [number, number, number]), [98.5, 0, -8.8], [101, 0, -9]];
 function tread(z: number): [number, number] { if (z <= 42.4) return [Math.sin(z * 0.08) * 1.2, 0]; let i = 0; while (i < WALK.length - 2 && WALK[i + 1]![0] < z) i++; const a = WALK[i]!, b = WALK[i + 1]!, u = Math.min(1, (z - a[0]) / (b[0] - a[0])); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u + (z > 78 && z < 98 ? Math.sin(u * Math.PI) * 0.3 : 0)]; }
-/** Far shoulders in the light, foot in the dark. Built once, never approached. */
-function mountain() {
-  const m = new Mesher(), H = 250, fold = (x: number, y: number, z: number) => { let a = 0, k = 1, f = 1, w = 1; for (let i = 0; i < 5; i++) { const n = (1 - Math.abs(noise(x * f, y + i * 7, z * f))) ** 2 * w; a += n * k; w = Math.min(1, n * 1.6); k *= 0.52; f *= 2.07; } return a; };
-  const ridge = (x: number, z: number) => {
-    const wx = x + noise(x * 0.011, 1, z * 0.011) * 34, wz = z + noise(x * 0.011, 5, z * 0.011) * 34, r = Math.hypot(wx * 0.78, wz * 1.1) / 330, s = Math.max(0, 1 - r); // one great shoulder, folded by water
-    return H * (s ** 1.45 * 0.72 + 0.12 * s) + (fold(wx * 0.0085, 4, wz * 0.0085) - 0.75) * 74 * Math.min(1, s * 1.7) * (0.35 + r) + fold(wx * 0.034, 9, wz * 0.034) * 11 * s;
-  };
-  m.surf(124, 58, (u, v) => { const x = (u * 2 - 1) * 400, z = (1 - v * 2) * 200 - 60; return [x, ridge(x, z) - 34, z]; }, (_u, _v, p) => {
-    const e = 2, dx = ridge(p[0] + e, p[2]) - ridge(p[0] - e, p[2]), dz = ridge(p[0], p[2] + e) - ridge(p[0], p[2] - e), l = Math.hypot(dx, 2 * e, dz), lit = Math.max(0, (dx * 0.55 + 2 * e * 0.5 - dz * 0.5) / l), h = Math.max(0, Math.min(1, (p[1] - 25) / 110)), steep = 1 - 2 * e / l, stony = Math.max(0, Math.min(1, steep * 2.2 + fbm(p[0] * 0.05, 1, p[2] * 0.05) * 0.5 - 0.35));
-    return [new Color(0x4a4a56).lerp(new Color(0x6c6a5c), h * 0.5).lerp(new Color(0xffd9a0).lerp(new Color(0xc9b06a), 1 - stony), ease(h * 1.25) * Math.min(1, lit * 1.35)).getHex(), 0.8 + 0.3 * stony];
-  }); return m.build();
-}

@@ -294,6 +294,12 @@ describe('a crowd', () => {
     });
     expect(between).toBeGreaterThan(0); expect(bare).toBe(0); expect(lost / frames).toBeLessThan(0.005); expect(feet.sort((a, b) => a - b)[feet.length >> 1]).toBeLessThan(-0.5);
   });
+  it('never looks out of a pier that stands, or through it', () => {
+    let worst = 9, seen = 0; const o = new Sim(LEVELS.slaughter, 1).horde.piers; expect(o.length).toBe(4); for (const q of o) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1, 2, 3]) {
+      const s = new Sim(LEVELS.slaughter, 1), r = new Rail(), p = new Vector3(q.c.x - Math.sin(a) * d, 0, q.c.z - Math.cos(a) * d); while (s.cutscene) s.endCutscene(); if (s.world.blocked(p.x, 0.05, p.z, 0.4, 1.7)) continue; s.player.p = { x: p.x, y: 0, z: p.z };
+      r.snap(s.player.p, a); for (let i = 0; i < 40; i++) r.follow(s, p, DT); const c = r.cam.position; for (let k = 0; k <= 20; k++) { const x = c.x + (p.x - c.x) * k / 20 - q.c.x, z = c.z + (p.z - c.z) * k / 20 - q.c.z; worst = Math.min(worst, Math.hypot(x, z)); } seen++;
+    } expect(seen).toBeGreaterThan(80); expect(worst).toBeGreaterThan(0.4);
+  });
   it('never puts the lens into the fire over a bowl', () => {
     let worst = 9; for (const q of LEVELS.slaughter.springs!) if (q.kind === 'fire' && q.p) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1.8, 2.6]) {
       const s = new Sim(LEVELS.slaughter, 1), r = new Rail(), f = q.p, p = new Vector3(f.x - Math.sin(a) * d, 0, f.z - Math.cos(a) * d); while (s.cutscene) s.endCutscene(); const g = s.world.ground(p.x, p.z, 3, 0.3); if (!g || s.world.blocked(p.x, g.y + 0.05, p.z, 0.4, 1.7) || Math.abs(p.x) > 14 || Math.abs(p.z) > 14) continue; p.y = g.y; s.player.p = { x: p.x, y: p.y, z: p.z };
