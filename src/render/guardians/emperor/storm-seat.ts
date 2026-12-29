@@ -83,7 +83,7 @@ export class Seat {
   /** Under the claw of the longest finger, on the slope of the palm. */
   private lift(id: string, me: { x: number; y: number; z: number }, u: number, c: Carry, n: number, dt: number) {
     if (id !== 'lift-pry' && !(id === 'lift-rise' && u > 2.6) && id !== 'lift-leap') return 0; const now = this.hand?.userData.now as { p: Vector3; q: Quaternion }[] | undefined; if (!now) return 0; const P = now[1], last = now[2 + 4 + 3], way = this.p.set(0, 0, 1).applyQuaternion(last.q), up = this.x.set(0, -1, 0).applyQuaternion(P.q), tip = this.a.copy(last.p).addScaledVector(way, 2).addScaledVector(up, -0.75), l = this.c.copy(tip).sub(P.p), high = l.dot(up); void n; void dt;
-    this.f.copy(tip).addScaledVector(up, 1.95 - high); if (id === 'lift-leap') { if (c.waits) this.gone.copy(this.f); this.f.copy(this.gone); } SADDLE.slope = up.z / up.y; this.finger = tip.y - this.f.y; void me;
+    this.f.copy(tip).addScaledVector(up, 1.95 - high); /* The finger goes up out of his hands and he stays where he was. */ if (id === 'lift-leap' || id === 'lift-pry' && !c.waits && u > 0.3) this.f.copy(this.gone); else this.gone.copy(this.f); SADDLE.slope = up.z / up.y; this.finger = tip.y - this.f.y; void me;
     if (id === 'lift-pry' && u < 0.36) { const w = tip, k = this.finger < 2.6 ? 1 : 0; w.x -= 0.3; this.grab('l', w, k, 0.3); w.x += 0.6; this.grab('r', w, k, 0.3); }
     return id === 'lift-rise' ? sm((u - 2.6) / 0.9) : id === 'lift-leap' ? 1 - sm(u / 0.5) : 1;
   }

@@ -24,7 +24,7 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
     if (R.id === 'lift') {
       const dur = RIDES.lift[1].dur, feet = off(d, -1.9, 0.75, 4.6), out = S((R.t - 0.1) / 1.7), wide = R.step === 1 && R.t < dur - 1.35;
       // Straight back off the ends of the fingers first, then round and up: never through the arm.
-      if (R.step === 0 || wide) { const k = R.step ? out : 0, a = mix(feet, off(E.laid, 14, 16, 34), S(k * 2)), eye = mix(a, v(34, 60, 146), S(k * 2 - 1) * 0.5 + 0.5 * k * k); return shot(eye, mix(mix(off(d, 0, 1, 0), face, 0.035), v(-7, 72, 26), k), lerp(58, 46, k), 3, k < 0.3); }
+      if (R.step === 0 || wide) { const k = R.step ? out : 0, a = mix(feet, off(E.laid, 18, 13, 5), S(k * 2)), eye = mix(a, v(30, 52, 142), S(k * 2 - 1) * 0.5 + 0.5 * k * k); return shot(eye, mix(mix(off(d, 0, 1, 0), face, 0.035), mix(v(-7, 72, 26), d, 0.5), k), lerp(58, 50, k), 3, k < 0.3); }
       return shot(off(d, -3.4, 1.1, 6.2), mix(off(d, 0, 1, 0), face, R.step === 1 ? 0.22 : 0.3), 58, 31, true);
     }
     if (R.id === 'jaws') {
@@ -59,7 +59,7 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
       // The hand is down: over the back of it to Dante, wherever he has got to, and beyond him the face. To the side the arm does not come from.
 if (a?.kind === 'slam' && a.hit) {
         // Off to the side that neither arm comes from, and higher than the hand is thick; the fingers point at the shore, so never straight before them.
-        const h = g.hand.p, left = h.x > -4, m = mix(h, d, 0.45), x = left ? -0.93 : 0.72, z = left ? 0.36 : 0.7, r = 14.5 + 0.35 * Math.max(0, hdist(h, d) - 6); return shot(v(m.x + x * r, 7.6, m.z + z * r), mix(v(m.x, 4.4, m.z), v(0, 60, 14), 0.1), 74, 8);
+        const h = g.hand.p, left = h.x > -4, m = mix(h, d, 0.45), x = left ? -0.93 : 0.72, z = left ? 0.36 : 0.7, r = 14.5 + 0.35 * Math.max(0, hdist(h, d) - 6); return shot(v(m.x + x * r, 8.4, m.z + z * r), mix(v(m.x, 1, m.z), v(0, 60, 14), 0.075), 78, 8);
       }
       // Under the hand as it comes: the lens goes to the ice and looks up at it.
       if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3 : lerp(0.4, 0.1, k), fov: lerp(76, 88, k) }; }
