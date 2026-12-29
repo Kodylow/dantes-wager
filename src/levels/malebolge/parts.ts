@@ -1,7 +1,7 @@
 import { Kit } from '../kit.ts';
 import { at, zone } from '../kit.ts';
 import type { EnemyKind, Leap, RouteMode, Strikes, Trigger, V3 } from '../../sim/types.ts';
-import { dikeTop, FIRST, lieId, LIES, type Ditch } from './layout.ts';
+import { dikeTop, FIRST, lieId, LIES, STOLEN, type Ditch } from './layout.ts';
 
 /** Everything one stretch of the level adds to. */
 export class Build extends Kit {
@@ -10,6 +10,8 @@ export class Build extends Kit {
   override slab(x: number, top: number, z: number, w: number, d: number, h: number, o: Parameters<Kit['slab']>[6] = {}) { return super.slab(x + this.dx, top, z, w, d, h, o); }
   override go(mode: RouteMode, x: number, y: number, z: number, r?: number) { super.go(mode, x + this.dx, y, z, r); }
   override prop(kind: string, x: number, y: number, z: number, yaw = 0, s = 1) { super.prop(kind, x + this.dx, y, z, yaw, s); }
+  /** Full extent of beds built in pieces, so that the cliffs still close their ends. */
+  spans: { c: V3; h: V3 }[] = [];
   triggers: Trigger[] = []; leaps: Leap[] = []; strikes: Strikes[] = [];
   /** A block on the critical path: build it and walk onto it. */
   step(x: number, top: number, z: number, w = 3, d = 3, h = 14, skin = 'rock', mode: RouteMode = 'run') { const deep = h > 3; this.slab(x, top, z, w, d, deep ? Math.max(h, top - this.low) : h, { skin, climb: deep }); this.go(mode, x, top, z); }
@@ -18,9 +20,16 @@ export class Build extends Kit {
   /** A tower on the critical path, climbed to its top. */
   up(x: number, top: number, z: number, w: number, d: number, h: number, skin = 'masonry') { this.slab(x, top, z, w, d, h, { climb: true, skin }); this.go('climb', x, top, z); }
   /** A ledge that lies: it bears you for a breath and is gone. Fair until the tenth ditch, where the plain ones lie. The level draws it itself. */
-  falseStone(x: number, top: number, z: number, w = 3, d = 3, plain = false) {
-    LIES.push([x + this.dx, top, z, w, d]); this.lie(x, top, z, w, d, 1.2, { id: lieId(x + this.dx, z), skin: plain ? 'rock' : 'marble', hidden: true, delay: 0.6 }); this.prop(plain ? 'malebolge:lie-plain' : 'malebolge:lie', x, top, z);
+  falseStone(x: number, top: number, z: number, w = 3, d = 3, plain = false, delay = 0.6) {
+    LIES.push([x + this.dx, top, z, w, d]); this.lie(x, top, z, w, d, 1.2, { id: lieId(x + this.dx, z), skin: plain ? 'rock' : 'marble', hidden: true, delay }); this.prop(plain ? 'malebolge:lie-plain' : 'malebolge:lie', x, top, z);
   }
+  /** A stone the thieves can move: true or false now, and the other after `steal`. Nothing to see but by sense. */
+  stolen(x: number, top: number, z: number, real: boolean, w = 3, d = 3) {
+    const id = `true:${x + this.dx}:${z}`; this.falseStone(x, top, z, w, d, true); if (real) this.solids.at(-1)!.off = true;
+    this.slab(x, top, z, w, d, Math.max(14, top - this.low), { id, hidden: true, off: !real, climb: true }); STOLEN.push([id, x + this.dx, top, z, w, d]);
+  }
+  /** Actions that make a stolen stone true or false. */
+  steal(x: number, z: number, real: boolean) { return [{ do: 'switch', id: `true:${x + this.dx}:${z}`, on: real }, { do: 'switch', id: lieId(x + this.dx, z), on: !real }] as const; }
   foe(id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, o: { dormant?: boolean; patrol?: V3[]; yaw?: number } = {}) { this.enemies.push({ id, kind, p: at(x + this.dx, y, z), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(q => at(q.x + this.dx, q.y, q.z)) }); }
   /** Checkpoint across the full width of a dike, with the next objective. */
   rest(id: string, x: number, y: number, z: number, text?: string, w = 24, d = 12) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...(text ? [{ do: 'objective', text } as const] : [])] }); }

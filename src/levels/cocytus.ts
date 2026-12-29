@@ -1,7 +1,9 @@
+// NEEDS: clear ice wall 13 m, ice block 4 to 7 m with a climbable face, standing ice shard 10 m, iron lock wheel in ice, frozen shade in 3 poses, sleeping giant 45 m, fire vent.
 import type { Action, EnemyKind, EnemySpawn, Mood, V3, Zone } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
+import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
 import { sleepers } from './cocytus/sleepers.ts';
-import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, HOLE, LAKE, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
+import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
 /** Upright box zone centred on a ring point. */
@@ -80,56 +82,57 @@ k.arc(SET_DOWN.a, SET_DOWN.r, L + 0.36, 9, 9, { m: 'drift', h: 0.4 }); // the sn
 k.ride(hand, 3, 1.4); k.to('run', 111.5, 90, L);
 for (const g of [NIMROD, EPHIALTES, ANTAEUS]) k.arc(g.a, g.r, L + 7, 13, 10, { h: 9 });
 // The foot of the near side, unbroken even where the margin above has fallen: nothing on the ice leads out of the world.
-k.spoke(36, 77.5, 112); k.spoke(76, 77.5, 112, 9); for (let a = 41; a < 112; a += 7) k.arc(a, 113.4, L + 7, 15, 5, { h: 14 });
+k.spoke(36, 77.5, 112); k.spoke(76, 77.5, 112); for (let a = 41; a < 112; a += 7) k.arc(a, 113.4, L + 7, 15, 5, { h: 14 });
 // The rim's far side: only its foot is ever reached.
 for (let a = 112; a < 356; a += 8) k.arc(a, 118, a % 24 ? 0 : 3, 18, 16);
 
 // ---- 7. Caina: look how thou steppest (32.19) -----------------------------------------------------------------------
 const sheet = [k.box(0, L, 0, 118, 118, 6, { m: 'unseen' })]; for (let a = 0; a < 360; a += 12) sheet.push(k.arc(a, 83, L, 24, 58, { m: 'unseen', h: 6 }));
 for (const s of sheet) s.skin = 'ice';
-k.ridge(-92, 168, 79); k.spoke(184, 77, 112, 9);
+k.ridge(-12, 168, 79); k.spoke(184, 77, 112);
 export const heads: { a: number; r: number }[] = [];
 const head = (a: number, r: number) => { heads.push({ a, r }); k.arc(a, r, L + 0.8, 0.55, 0.55, { m: 'unseen', h: 1 }); };
 for (const [a, r] of [[112, 87], [113.4, 95], [115, 89.5], [116.2, 97.5], [117.2, 86], [118, 94], [119.6, 89], [120.4, 99], [121.4, 94.6], [122.6, 86.4], [123.4, 91], [124.6, 97]]) head(a, r);
 k.to('run', 114.4, 92.4, L); k.to('run', 118.8, 91.4, L); k.to('run', 124.6, 93.6, L);
 k.arc(129, 95.5, L + 4.6, 7, 31, { m: 'ice', climb: true, h: 6 }); k.to('climb', 128.4, 93, L + 4.6); k.to('run', 130.4, 92, L + 4.6);
+const rolling = lane(k);
 // The spire: up through the frozen fall, to see the whole of the lake and what stands in the middle of it.
-k.arc(134.2, 91, L + 4.2, 3.4, 4, { m: 'ice', climb: true, h: 6 }); k.to('run', 134.2, 91, L + 4.2);
-k.arc(138.6, 93.4, L + 11, 5, 6, { m: 'ice', climb: true, h: 13 }); k.to('climb', 138.2, 92.6, L + 11);
-k.arc(141.9, 88.6, L + 10.2, 3, 3.4, { m: 'ice', climb: true, h: 12 }); k.to('run', 141.9, 88.6, L + 10.2);
-k.arc(145.6, 91.4, L + 18.5, 5, 6, { m: 'ice', climb: true, h: 20 }); k.to('climb', 145.2, 90.8, L + 18.5); k.to('run', 145.9, 89.8, L + 18.5);
+k.arc(154, 105, L + 5, 6, 6, { m: 'ice', climb: true, h: 6 }); k.to('climb', 153.4, 104, L + 5);
+k.arc(149.4, 99.4, L + 11.4, 5, 5, { m: 'ice', climb: true, h: 13 }); k.to('climb', 149.6, 99.6, L + 11.4);
+k.arc(138.6, 93.4, L + 11, 5, 6, { m: 'ice', h: 13 }); k.arc(141.9, 88.6, L + 10.2, 3, 3.4, { m: 'ice', h: 12 });
+k.arc(145.6, 91.4, L + 18.5, 5, 6, { m: 'ice', climb: true, h: 20 }); k.to('climb', 145.8, 92.4, L + 18.5); k.to('run', 145.9, 89.8, L + 18.5);
 const drift3 = polar(152, 88, L + 0.4); k.arc(152, 88, L + 0.4, 6, 6, { m: 'drift', h: 0.4 }); k.go('leap', drift3.x, L + 0.4, drift3.z);
-for (const [a, r] of [[134, 98], [135.4, 85.6], [136.4, 98.6], [138.6, 102], [139.4, 85], [142.4, 97.6], [147, 100]]) head(a, r);
-k.arc(154, 105, L + 5, 6, 6, { m: 'ice', climb: true, h: 6 }); k.arc(166.5, 98, L + 3, 5, 4, { m: 'ice', climb: true, h: 4 });
-foe('c1', 'umbra', polar(158, 90, L), yawAt(158) - 1.57, 'mirror', { dormant: true }); foe('c2', 'umbra', polar(160, 97, L), yawAt(158) - 1.57, 'mirror1', { dormant: true });  foe('c4', 'umbra', polar(164, 93, L), yawAt(164) - 1.57, 'mirror2', { dormant: true }); foe('c5', 'umbra', polar(163, 86, L), yawAt(150) + 1.57, 'mirror2', { dormant: true });
+for (const [a, r] of [[135.4, 85.6], [136.4, 96.6], [139.4, 85], [142.4, 97.6]]) head(a, r);
+k.arc(166.5, 98, L + 3, 5, 4, { m: 'ice', climb: true, h: 4 });
+foe('c1', 'umbra', polar(158, 90, L), yawAt(158) - 1.57, 'mirror', { dormant: true }); foe('c2', 'umbra', polar(160, 97, L), yawAt(158) - 1.57, 'mirror1', { dormant: true });
 k.to('fight', 156, 94, L); k.to('run', 170, 90, L); k.to('run', 175, 79, L);
 
 // ---- 8. Antenora: no hand to raise ----------------------------------------------------------------------------------
-k.spoke(162, 52, 80, 9); k.ridge(181, 264, 79); k.ridge(162, 251, 52.5); k.spoke(266, 52, 80, 9);
+k.spoke(136, 50, 80); k.ridge(181, 292.4, 79); k.ridge(299.6, 350, 79); k.ridge(292.4, 299.6, 86.5); k.spoke(291.8, 78, 88); k.spoke(300.2, 78, 88); k.ridge(162, 346, 52.5); k.spoke(357, 49.5, 80);
 k.to('run', 178.5, 69, L);
 k.arc(186, 66, L + 5.6, 6, 9, { m: 'ice', climb: true, h: 7 }); k.to('climb', 186, 66, L + 5.6);
-for (const [a, r, y] of [[193.6, 68, 5.2], [200.4, 64.6, 5.8], [207.4, 67.4, 5]]) { k.arc(a, r, L + y, 3.6, 4, { m: 'ice', climb: true, h: y + 1 }); k.to('run', a, r, L + y); }
-k.arc(215, 68, L + 5.6, 5, 5, { m: 'ice', climb: true, h: 7 }); k.to('run', 215, 68, L + 5.6);
-k.arc(222.6, 65, L + 5, 3.6, 4, { m: 'ice', climb: true, h: 6 }); k.to('run', 222.6, 65, L + 5);
-k.arc(231, 66, L + 5.4, 5, 26, { m: 'ice', climb: true, h: 7 }); k.to('run', 231, 66, L + 5.4);
-foe('d1', 'brute', polar(196, 60, L), 0, 'antenora', { patrol: [polar(192, 60, L), polar(208, 60, L)] }); foe('d2', 'brute', polar(210, 74, L), 0, 'antenora', { patrol: [polar(222, 73.5, L), polar(196, 74, L)] }); foe('d3', 'umbra', polar(204, 71.5, L), 0, 'antenora', { patrol: [polar(203, 60, L), polar(204, 73, L)] });
+for (const [a, r, y] of [[193.6, 68, 5.2], [200.4, 64.6, 5.8], [207.4, 67.4, 5], [222.6, 65, 5]]) k.arc(a, r, L + y, 3.6, 4, { m: 'ice', climb: true, h: y + 1 });
+k.arc(215, 68, L + 5.6, 5, 5, { m: 'ice', climb: true, h: 7 }); k.arc(230, 66, L + 5.4, 5, 16, { m: 'ice', climb: true, h: 7 });
+const yoke = yard(k, foe);
+k.to('run', 193.6, 68, L + 5.2); k.to('interact', LOCKS[0].a, LOCKS[0].r + 1, L); k.to('climb', 200.4, 64.6, L + 5.8); k.to('run', 207.4, 67.4, L + 5); k.to('run', 215, 68, L + 5.6); k.to('interact', LOCKS[1].a, LOCKS[1].r - 1, L); k.to('climb', 222.6, 65, L + 5); k.to('run', 230, 66, L + 5.4);
 for (const [a, r] of [[190, 73], [198, 57], [202, 76], [206, 58], [211, 62.5], [217, 74.6], [219, 58.5], [225, 71], [226, 60], [237, 58], [238.6, 73], [249, 74], [252, 60.5]]) head(a, r);
 k.to('run', 235.4, 66, L);
-k.to('run', HOLE.a - 2.6, HOLE.r, L); k.to('run', 252, 66, L); k.to('run', 257, 54, L);
+k.to('run', HOLE.a - 2.6, HOLE.r, L); k.to('run', 252, 66, L); const falls = bridges(k);
 
 // ---- 9. Ptolomea: the open plain -------------------------------------------------------------------------------------
-k.ridge(263, 520, 52.5, 9);
-for (const [a, r] of [[247, 44], [292, 41], [300, 27], [238, 30], [316, 38]]) k.arc(a, r, L + 3.4, 5, 1.6, { m: 'ice', h: 5 });
-k.to('run', 260, 47, L); k.to('run', ALBERIGO.a - 4, ALBERIGO.r, L); k.to('run', 266, 23, L); k.to('interact', 262, 17, L);
+k.ridge(357, 522, 52.5);
+const sworn = oaths(k);
+for (const [a, r] of [[247, 44], [238, 30], [276, 45]]) k.arc(a, r, L + 3.4, 5, 1.6, { m: 'ice', h: 5 });
+k.to('run', ALBERIGO.a - 4, ALBERIGO.r, L); k.to('run', 266, 23, L); k.to('interact', 262, 17, L);
 k.part(CAUSE.a, -10, 10, -8, 9.5, L - 2, L + 40); for (const s of [-1, 1]) k.part(CAUSE.a, s * 15 - 5, s * 15 + 5, -4.5, 5, L - 2, L + 14);
 
 // The cold lies in the bottom of the well like water: it takes the sprint in Caina and the sword arm in Antenora, and anywhere high enough gives them back.
 const low = zone(0, L + 0.8, 0, 236, 3.6, 236);
-k.cold(low, [], { id: 'caina', secs: 34, max: 0.5, off: true }); k.cold(low, [], { id: 'antenora', secs: 40, max: 0.79, off: true });
+k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); k.cold(low, [], { id: 'antenora', secs: 50, max: 0.79, off: true });
 const out = polar(275, 1), gust = polar(262, 24);
 const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x7590a8, accent: 0x141d26, weather: 'snow', sun: 4.3 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
-for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
+for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
@@ -175,18 +178,18 @@ export default level(k, {
     { id: 'chill', after: 'down', delay: 9, actions: [{ do: 'hint', text: 'The cold lies on the lake. Climb out of it to feel your legs again.' }] },
     { id: 'brothers', zone: spot(bros, 7), interact: 'Look closer', actions: [{ do: 'cutscene', id: 'cocytus-brothers' }] },
     { id: 'shelf', zone: near(129, 93, L + 4.6, 10, 5), actions: [{ do: 'checkpoint' }] },
-    { id: 'spire', zone: near(138.6, 93.4, L + 11, 6, 4), actions: [{ do: 'checkpoint' }] },
+    { id: 'spire', zone: near(149.4, 99.4, L + 11.4, 6, 4), actions: [{ do: 'checkpoint' }] },
+    ...rolling,
     { id: 'summit', zone: near(145.6, 91.4, L + 18.5, 6, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A thousand faces, made purple with cold.' }] },
     { id: 'mirror', zone: near(156, 94, L, 17), actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'mirror' }, { do: 'hint', text: 'Your own shapes come up out of the ice.' }] },
     { id: 'mirror1', cleared: 'mirror', actions: [{ do: 'heal' }, { do: 'spawn', group: 'mirror1' }] },
-    { id: 'mirror2', cleared: 'mirror1', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'mirror2' }] },
-    { id: 'numb', zone: near(175, 79, L, 14), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'caina', on: false }, { do: 'switch', id: 'antenora', on: true }, { do: 'objective', text: 'Keep above them' }, { do: 'hint', text: 'Deeper, the cold takes your sword arm too. Stay off the lake.' }] },
-    { id: 'high', zone: near(186, 66, L + 5.6, 7, 5), actions: [{ do: 'checkpoint' }] },
-    { id: 'mid', zone: near(215, 68, L + 5.6, 5, 5), actions: [{ do: 'checkpoint' }] },
+    { id: 'mirrored', cleared: 'mirror1', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
+    { id: 'numb', zone: near(173, 73, L, 20), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'caina', on: false }, { do: 'switch', id: 'antenora', on: true }, { do: 'objective', text: 'Break the two locks the brutes keep' }, { do: 'hint', text: 'Deeper, the cold takes your sword arm too.' }] },
+    ...yoke,
     { id: 'bocca', zone: spot(bocca, 2.6), actions: [{ do: 'cutscene', id: 'cocytus-bocca' }] },
-    { id: 'ugolino', zone: spot(hole, 27), actions: [{ do: 'cutscene', id: 'cocytus-ugolino' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on' }] },
-    { id: 'plain', zone: near(259, 50, L, 12), after: 'ugolino', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Someone is crying out on the ice' }, { do: 'verb', verb: 'assist', on: false }, { do: 'hint', text: 'Nothing here to climb. Wait out the wind behind the ice.' }] },
-    { id: 'alberigo', zone: spot(polar(266, 32, L), 35), actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Walk into the wind' }] },
+    { id: 'ugolino', zone: spot(hole, 13), after: 'quiet', actions: [{ do: 'cutscene', id: 'cocytus-ugolino' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on' }] },
+    ...falls, ...sworn,
+    { id: 'alberigo', zone: spot(polar(266, 32, L), 24), after: 'over', actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Walk into the wind' }] },
     { id: 'unkept', after: 'cocytus-alberigo', actions: [{ do: 'cutscene', id: 'cocytus-unkept' }] },
     { id: 'exit', zone: near(262, 17, L, 9), after: 'cocytus-unkept', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
   ],

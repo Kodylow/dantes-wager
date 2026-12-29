@@ -9,7 +9,7 @@ const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
   const bad: string[] = [], say = (s: string) => bad.push(`${l.id}: ${s}`), at = (p: V3) => `(${p.x}, ${p.y}, ${p.z})`;
-  const things = [...l.solids, ...l.movers, ...l.hazards, ...l.surfaces, ...l.colds, ...l.sieges, ...l.chases, ...(l.tinder ?? [])], ids = new Set<string>();
+  const things = [...l.solids, ...l.movers, ...l.hazards, ...l.surfaces, ...l.colds, ...l.sieges, ...l.chases, ...l.gravities ?? [], ...l.streams ?? [], ...l.tinder ?? []], ids = new Set<string>();
   for (const o of [...things, ...l.triggers]) { if (ids.has(o.id)) say(`id "${o.id}" is used twice`); ids.add(o.id); }
   const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
   const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
@@ -28,12 +28,14 @@ export function lint(l: Level): string[] {
   for (const h of l.hazards) { if (!zoneOk(h.zone)) say(`hazard "${h.id}" has a bad zone`); if (!(h.on > 0) || h.phase < 0) say(`hazard "${h.id}" needs on above 0 and phase of 0 or more`); if (h.rest > 0 && h.warn < 0.4) say(`hazard "${h.id}" warns for under 0.4 s`); }
   for (const s of l.surfaces) if (!zoneOk(s.zone)) say(`surface "${s.id}" has a bad zone`);
   for (const c of l.colds) { if (!zoneOk(c.zone) || !(c.secs > 0)) say(`cold "${c.id}" has a bad zone or secs`); if (!c.warm.length && (c.max ?? 1) >= 0.8) say(`cold "${c.id}" takes the leap and offers nowhere warm: give it a warm zone or max below 0.8`); }
+  for (const z of l.gravities ?? []) if (!zoneOk(z.zone) || !(z.g >= 0.25 && z.g <= 1)) say(`gravity "${z.id}" needs a zone, and g from 0.25 to 1`);
+  for (const s of l.streams ?? []) if (s.path.length < 2 || !((s.radius ?? 3) > 0.5) || !((s.speed ?? 11) > 0)) say(`stream "${s.id}" needs two path points, a radius and a speed`);
   for (const s of l.sieges) { const g = l.enemies.filter(e => e.group === s.group); if (!g.length || g.some(e => !e.dormant)) say(`siege "${s.id}" needs a group of dormant enemies`); }
   for (const c of l.chases) if (c.path.length < 2 || !(c.speed > 0)) say(`chase "${c.id}" needs two path points and a speed`);
   for (const s of [...l.sieges, ...l.chases]) if (!acts.some(({ a }) => a.do === 'switch' && a.id === s.id && a.on)) say(`nothing switches on "${s.id}"`);
 
   for (const t of l.triggers) {
-    if (t.after && !ends.has(t.after)) say(`trigger "${t.id}" waits for unknown "${t.after}"`);
+    for (const a of [t.after ?? []].flat()) if (!ends.has(a)) say(`trigger "${t.id}" waits for unknown "${a}"`);
     if (t.cleared && !groups.has(t.cleared)) say(`trigger "${t.id}" waits for unknown group "${t.cleared}"`); if (t.cleared && sieged.has(t.cleared)) say(`trigger "${t.id}": a siege group is never cleared, use after`);
     if (t.lie && !t.interact) say(`trigger "${t.id}" is a lie but has no prompt`);
   }
@@ -55,7 +57,8 @@ export function lint(l: Level): string[] {
   l.route.forEach((r, i) => {
     if (r.mode === 'ride' && !moved.has(r.on ?? '')) say(`route ${i} rides "${r.on}", which does not move`);
     if (r.mode === 'wait' && !ends.has(r.until ?? '')) say(`route ${i} waits for unknown "${r.until}"`);
-    if (r.mode !== 'ride' && !stands(r.p, 0.8)) say(`route ${i} (${r.mode}) ${at(r.p)} is not on ground: use the height of the floor`);
+    if (r.mode === 'fly' && !l.streams?.length) say(`route ${i} flies, but there is no stream`);
+    if (r.mode !== 'ride' && r.mode !== 'fly' && !stands(r.p, 0.8)) say(`route ${i} (${r.mode}) ${at(r.p)} is not on ground: use the height of the floor`);
   });
   return bad;
 }

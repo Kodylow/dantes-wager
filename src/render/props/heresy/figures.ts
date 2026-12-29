@@ -59,7 +59,7 @@ export function farinata(): Object3D {
 /** Hooded stone mourners, the only witnesses here. "No one keepeth guard" (10.9). */
 export function mourners(): Object3D {
   const bag = new Bag(), at: [number, number, number, number, number][] = [
-    [-19.6, 20, -135, Math.PI, 1.25], [7.6, 20, -135, Math.PI, 1.25], [-6, 20, -135, Math.PI, 1.5], [-21.4, 4, -298.4, 0.25, 1.3], [1.4, 4, -298.4, -0.25, 1.3], [-74, -9, -304, 0, 4.2], [-109, -9, -262, Math.PI, 4.6], [-30, -11, -226, 1.4, 5.5], [24, -11, -232, -1.3, 5.5], [-171, -11, -304, 0, 5], [-203, -11, -256, Math.PI, 5.4], [-139, -11, -258, Math.PI, 4.4], [-52, -11, -256, Math.PI, 4.6], [-32, -11, -96, 1.5, 4.4],
+    [-19.6, 20, -135, Math.PI, 1.25], [7.6, 20, -135, Math.PI, 1.25], [-6, 20, -135, Math.PI, 1.5], [-21.4, 4, -298.4, 0.25, 1.3], [1.4, 4, -298.4, -0.25, 1.3], [-74, -9, -304, 0, 4.2], [-118, -11, -228, Math.PI, 4.6], [-60.6, 9, -245.2, 0.5, 0.55], [-30, -11, -226, 1.4, 5.5], [24, -11, -232, -1.3, 5.5], [-171, -11, -304, 0, 5], [-203, -11, -256, Math.PI, 5.4], [-162, -11, -250, Math.PI, 4.4], [-20, -11, -178, Math.PI, 4.6], [-32, -11, -96, 1.5, 4.4],
   ];
   at.forEach(([x, y, z, ry, s], i) => {
     const fold = drape(18 + i % 5, 0.11, i * 3.1), body = loft([{ y: 0, rx: 1.35, rz: 1.25, z: -0.1 }, { y: 0.5, rx: 1.15, rz: 1.1 }, { y: 1.8, rx: 0.95, rz: 0.85, z: -0.05 }, { y: 2.9, rx: 0.98, rz: 0.72, z: 0, sq: 2.4 }, { y: 3.4, rx: 0.8, rz: 0.62, z: 0.08, sq: 2.3 }, { y: 3.75, rx: 0.48, rz: 0.5, z: 0.18 }, { y: 4.2, rx: 0.46, rz: 0.56, z: 0.34 }, { y: 4.65, rx: 0.43, rz: 0.55, z: 0.36 }, { y: 4.95, rx: 0.27, rz: 0.36, z: 0.3 }, { y: 5.05, rx: 0.05, rz: 0.08, z: 0.2 }], 52, 6, fold);
@@ -73,16 +73,20 @@ export function mourners(): Object3D {
 }
 
 /** Letters are cut with code: a canvas drawn at load, laid on the stone as dark incisions with a hot edge. */
-function inscription(lines: string[], w: number, h: number, size: number): Mesh {
+function inscription(lines: string[], w: number, h: number, size: number, lit = false): Mesh {
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const x = c.getContext('2d')!; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${size}px Georgia, 'Times New Roman', serif`;
-  lines.forEach((l, i) => { const y = c.height * (i + 0.5) / lines.length; x.fillStyle = 'rgba(255,190,130,.4)'; x.fillText(l, 514, y + 3); x.fillStyle = 'rgba(10,4,3,.95)'; x.fillText(l, 512, y); });
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return new Mesh(new PlaneGeometry(w, h), new MeshStandardNodeMaterial({ map: t, transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+  lines.forEach((l, i) => { const y = c.height * (i + 0.5) / lines.length; x.fillStyle = 'rgba(255,190,130,.4)'; x.fillText(l, 514, y + 3); x.fillStyle = lit ? '#ffb060' : 'rgba(10,4,3,.95)'; x.fillText(l, 512, y); });
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return new Mesh(new PlaneGeometry(w, h), new MeshStandardNodeMaterial({ map: t, ...(lit ? { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.3 } : {}), transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
 }
 /** The two inscriptions, in Dante's own Italian: 10.14 over the house of Epicurus, 11.8-9 on the tomb of Anastasius. */
 export function words(): Object3D {
   const g = new Group(), a = inscription(['CON EPICURO', 'TUTTI SUOI SEGUACI'], 4.6, 1.5, 78); a.position.set(-6, 10.7, -133.62); g.add(a);
   const b = inscription(['ANASTASIO PAPA GUARDO', 'LO QUAL TRASSE FOTIN', 'DE LA VIA DRITTA'], 4.6, 1.7, 72); b.position.set(ANASTASIUS.x, 2.5, -271.86); b.rotation.y = Math.PI; g.add(b);
-  const bag = new Bag(), T = MATTER.slab; bag.add(T, block(5.6, 2.2, 0.4, 0.08), -6, 10.7, -133.86); bag.add(T, block(5.2, 2.1, 0.3, 0.06), ANASTASIUS.x, 2.5, -271.68); bag.into(g); return g;
+  // The field's stones. The names are Farinata's (10.119-120); the last is left as he left it.
+  const c = inscription(['FRIDERICVS', 'SECVNDVS'], 2.9, 1.3, 150, true); c.position.set(-74, 28.4, -237.67); c.rotation.y = Math.PI; g.add(c);
+  const d = inscription(['CARDINALIS'], 3.6, 0.9, 150, true); d.position.set(-142.86, -3.6, -258); d.rotation.y = Math.PI / 2; g.add(d);
+  const e = inscription(['EPICVRVS'], 3.6, 0.9, 150, true); e.position.set(-25.22, 4.55, -197); e.rotation.y = -Math.PI / 2; g.add(e);
+  const bag = new Bag(), T = MATTER.slab; bag.add(T, block(0.3, 1, 4, 0.05), -143.02, -3.6, -258); bag.add(T, block(5.6, 2.2, 0.4, 0.08), -6, 10.7, -133.86); bag.add(T, block(5.2, 2.1, 0.3, 0.06), ANASTASIUS.x, 2.5, -271.68); bag.into(g); return g;
 }
 /** Past the bank, the three circles still to come: blood, thorn-dark ash, and ice at the bottom, where the light is wrong. */
 export function abyss(): Object3D {

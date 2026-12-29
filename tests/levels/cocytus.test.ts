@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cocytus from '../../src/levels/cocytus.ts';
-import { ALBERIGO, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, polar, SLEEPER, yawAt } from '../../src/levels/cocytus/plan.ts';
+import { ALBERIGO, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, OATHS, polar, SLEEPER, yawAt } from '../../src/levels/cocytus/plan.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
 import { type Level, NO_INPUT, type RoutePoint, type V3 } from '../../src/sim/types.ts';
@@ -39,5 +39,33 @@ describe('cocytus', () => {
     const q = (x: number, r: number) => local(SLEEPER.a, x, r), way = { p: q(-29.5, 119), mode: 'run' as const }, sheets = [0, 1, 2].map(i => `sheet${i}`);
     for (let open = 0; open < 8; open++) { const s = from(q(-29.5, 140), yawAt(SLEEPER.a), [way]); sheets.forEach((id, i) => { if (open >> i & 1) s.level.solids = s.level.solids.filter(x => x.id !== id); }); const again = from(q(-29.5, 140), yawAt(SLEEPER.a), [way], { solids: s.level.solids }); expect(reach(again, 20) < 1.6, `${open}`).toBe(open === 7); }
     expect(cocytus.triggers.filter(t => t.actions.some(a => a.do === 'switch' && sheets.includes(a.id) && !a.on)).every(t => t.interact && !t.after)).toBe(true);
+  });
+  it('lets nobody past the locks, the walls or the voices without what opens them', () => {
+    // Each barrier in turn, with everything else in the level as it is: walk, sprint and jump at it.
+    for (const [a0, r0, a1, r1, id, y] of [[231, 66, 241, 66, 'yoke0', 0], [231, 66, 241, 66, 'yoke1', 0], [274, 65.5, 285, 65.5, 'fall0-lid', 6], [285, 65.5, 296, 65.5, 'fall1-lid', 6], [296, 65.5, 307, 65.5, 'fall2-lid', 6], [340, 38, 332, 38, 'gate1', 0], [317, 28, 308, 28, 'gate2', 0]] as const) {
+      const to = polar(a1, r1), p = polar(a0, r0, LAKE + y), s = from(p, 0, [{ p: { ...to, y: LAKE + y }, mode: 'run' }], { solids: cocytus.solids.filter(q => id === 'yoke0' ? q.id !== 'yoke1' : id === 'yoke1' ? q.id !== 'yoke0' : true) });
+      const l = Math.hypot(to.x - p.x, to.z - p.z), n = { x: (to.x - p.x) / l, z: (to.z - p.z) / l }; let far = 0;
+      for (let t = 0; t < 900; t++) { s.step({ ...NO_INPUT, mx: n.x, mz: n.z, sprint: t % 300 < 200, jump: t % 40 < 2 }); far = Math.max(far, (s.player.p.x - p.x) * n.x + (s.player.p.z - p.z) * n.z); }
+      expect(far, id).toBeLessThan(l * 0.75);
+    }
+  });
+  it('fells a brute in one blow from the ice above him', () => {
+    const p = polar(200.4, 62.9, LAKE + 5.8), d = polar(200.4, 60.8, LAKE), s = from(p, yawAt(200.4), [], { enemies: [{ id: 'd1', kind: 'brute', p: d, yaw: yawAt(200.4), group: 'antenora' }] });
+    for (let t = 0; t < 120; t++) s.step({ ...NO_INPUT, attack: t === 20 }); expect(s.enemies[0].hp).toBeLessThanOrEqual(0);
+  });
+  it('has honest voices open the ice and false ones only hurt', () => {
+    for (const o of OATHS) { const t = cocytus.triggers.find(q => q.id === o.id)!; expect(!!t.lie).toBe(!o.door); expect(t.actions.some(a => a.do === 'switch' && a.id === o.door)).toBe(!!o.door); }
+  });
+  it('holds a player who climbs and jumps at every wall of the lake, from every block', () => {
+    // Where each stretch may be left only by what opens it: ring angle and radius, with the locks shut, the shards standing and no great leap.
+    for (const [a, r, y, ok] of [[230, 66, 5.4, [134, 235, 52, 79.5]], [215, 68, 5.6, [134, 235, 52, 79.5]], [274, 65.5, 6, [235, 280.5, 52, 79.5]], [285, 65.5, 6, [279, 291.5, 52, 79.5]], [296, 65.5, 6, [290, 302.5, 52, 88]], [296, 81.5, 6, [290, 302.5, 52, 88]], [129, 95, 4.6, [70, 184, 78, 113]], [145.6, 92, 18.5, [70, 235, 52, 113]]] as const) for (let n = 0; n < 24; n++) {
+      const s = from(polar(a, r, LAKE + y), 0, []); s.taken.add('assist'); let d = n / 24 * Math.PI * 2, q = n * 7919 + 13;
+      for (let t = 0; t < 420; t++) { if (t % 80 === 79) { q = q * 16807 % 2147483647; d += (q % 100 - 50) / 40; } s.step({ ...NO_INPUT, mx: Math.sin(d), mz: Math.cos(d), sprint: true, jump: t % 24 < 2 }); }
+      const p = s.player.p, pa = (Math.atan2(-p.x, p.z) * 180 / Math.PI + 360) % 360, pr = Math.hypot(p.x, p.z); expect(pa > ok[0] && pa < ok[1] && pr > ok[2] && pr < ok[3], `${a},${r} dir ${n} got to ${pa.toFixed(0)},${pr.toFixed(0)}`).toBe(true);
+    }
+  });
+  it('has a fast road for the bold: from the spire over the wall and into Antenora', () => {
+    const s = from(polar(145.9, 89.8, LAKE + 18.5), 0, [], { triggers: cocytus.triggers.filter(t => t.id === 'numb') }), aim = (a: number, r: number, jump: boolean) => { const g = polar(a, r), p = s.player.p, l = Math.hypot(g.x - p.x, g.z - p.z) || 1; s.step({ ...NO_INPUT, mx: (g.x - p.x) / l, mz: (g.z - p.z) / l, sprint: true, jump }); };
+    s.taken.add('assist'); for (let t = 0; t < 180; t++) aim(150, 68, t % 24 < 2); for (let t = 0; t < 900 && !s.fired.has('numb'); t++) aim(174, 68, false); expect(s.player.hp).toBeGreaterThan(0); expect(s.fired.has('numb')).toBe(true);
   });
 });
