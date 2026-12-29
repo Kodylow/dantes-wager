@@ -80,6 +80,8 @@ export const TAKEN: Partial<Record<PoseName, [string, (since: number) => number]
 /** Which way a blow on each side drives the one it lands on, in his own frame. */
 const FROM: Record<Side, [number, number]> = { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] };
 const HALF = (id: string) => /flinch|stagger|Hit|down|launch|land/.test(id) ? 0.011 : /parry/.test(id) ? 0.02 : /finish|quick|guard|hang/.test(id) ? 0.05 : 0.03;
+/** How quickly he makes up what a rush left behind: most behind after a twentieth of a second, there in a sixth. */
+const HEAVE = 22;
 export class Actor {
   root: Object3D = new Group(); k: Skel; def: Def; look: Look; caps: Caps; cloth: Cloth[]; body: SkinnedMesh; time = 0;
   private inner = new Group(); private w: Frame = { x: 0, y: 0, z: 0, sin: 0, cos: 1, s: 1 }; private o = new Float32Array(P.N); private o2 = new Float32Array(P.N); private inert = new Inertia(); private feet = new Stepper();
@@ -158,9 +160,16 @@ export class Actor {
       if (st === 'climb') { const h = Math.hypot(dx, dz), q = 7 * dt + 0.04; if (h > q) { this.ox -= dx * (1 - q / h); this.oz -= dz * (1 - q / h); } }
       if ((st === 'ground' || st === 'attack' || st === 'foe') && Math.abs(dy) < 0.7) this.oy -= dy - this.ride;
     }
-    const e = Math.exp(-dt * 13); this.yo *= Math.exp(-dt * 16); this.ox *= e; this.oy *= e; this.oz *= e; const w = this.w, a = yaw + this.yo; const X = this.ox + this.hx, Y = this.oy + this.hy - this.sink, Z = this.oz + this.hz; w.x = p.x + X; w.y = p.y + Y; w.z = p.z + Z; w.sin = Math.sin(a); w.cos = Math.cos(a);
+    const e = Math.exp(-dt * 13); this.yo *= Math.exp(-dt * 16); this.ox *= e; this.oy *= e; this.oz *= e; this.heave(dx, dz, dt, st); const w = this.w, a = yaw + this.yo; const X = this.ox + this.hx + this.mx, Y = this.oy + this.hy - this.sink, Z = this.oz + this.hz + this.mz; w.x = p.x + X; w.y = p.y + Y; w.z = p.z + Z; w.sin = Math.sin(a); w.cos = Math.cos(a);
     const s = this.rs, sy = Math.sin(yaw), cy = Math.cos(yaw); this.inner.rotation.y = this.yo; this.inner.position.set((X * cy - Z * sy) / s, Y / s, (X * sy + Z * cy) / s);
     L.x = p.x; L.y = p.y; L.z = p.z; L.yaw = yaw; this.time += dt; return { dx, dy, dz };
+  }
+  private mx = 0; private mz = 0; private mvx = 0; private mvz = 0; private owx = 0; private owz = 0;
+  /** The game throws him at a man at eighteen metres a second from one tick to the next. No body does that: he gives up the speed he had in a few hundredths, a hand's breadth behind where the game has him, and is there again before the steel is. Stopped, he goes on by a little less. */
+  private heave(dx: number, dz: number, dt: number, st: string) {
+    if (this.fresh || this.def.skin !== 'hero') { this.mx = this.mz = this.mvx = this.mvz = this.owx = this.owz = 0; return; } if (dt <= 0) return; const vx = dx / dt, vz = dz / dt, gx = vx - this.owx, gz = vz - this.owz, g = Math.hypot(gx, gz); this.owx = vx; this.owz = vz;
+    if (st === 'attack' && g > 2.5 && g < 40) { const q = gx * vx + gz * vz > 0 ? 1 : 0.4; this.mvx -= gx * q; this.mvz -= gz * q; }
+    const W = HEAVE, e = Math.exp(-W * dt), ax = this.mvx + W * this.mx, az = this.mvz + W * this.mz; this.mx = (this.mx + ax * dt) * e; this.mz = (this.mz + az * dt) * e; this.mvx = (this.mvx - W * ax * dt) * e; this.mvz = (this.mvz - W * az * dt) * e; const m = Math.hypot(this.mx, this.mz); if (m > 0.36) { this.mx *= 0.36 / m; this.mz *= 0.36 / m; }
   }
   private ride = 0; private hx = 0; private hy = 0; private hz = 0; private wait: Wait | null = null; private trot = false; private pace = 0;
   /** A foe in the hand hangs by the throat, or by the belt if it is too tall for that, at the end of the hero's arm, wherever between them the sim keeps it. */

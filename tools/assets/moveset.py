@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from canon import NAMES, PARENT, FINGERS
 from clips import AT, HIP, Y, quat
 import moves
-from man import carry, keep, by, inv, mul, plant, share
+from man import carry, taller, keep, by, inv, mul, plant, share
 JOINTS = [n for n in NAMES[1:] if not any(f in n for f in FINGERS)]
 PICK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'moveset.json')))   # [{kind, takes: [seeds], set, free, from, to, law, ...}], in seconds of the take
 def turn(a): c, s, o, i = np.cos(a), np.sin(a), np.zeros(len(a)), np.ones(len(a)); return np.stack([np.stack([c, o, s], 1), np.stack([o, i, o], 1), np.stack([-s, o, c], 1)], 1)
@@ -42,8 +42,6 @@ def take(path, j, how, flip=False):
     for n in JOINTS: q = PARENT[n]; rot.append(quat(U @ R[n] if q == 'Root' else np.swapaxes(R[q], 1, 2) @ R[n]))
     # Inside a man's limits; then the toes go where the mended legs have them.
     rot = np.stack(rot, 1); hips_ = off * HIP; off3 = {}; mended = rot.copy(); way = np.stack([root[:, 0], root[:, 2], yaw], 1); foot_ = how.get('law') is None
-    if not how.get('law') and 'dodge' not in path_ and 'roll' not in path_: carry(JOINTS, mended, way, how['set'] == 'g', bool(how.get('loop')))
-    keep(JOINTS, mended, on)
     def world(r):
         at, turned = {'Hips': hips_}, {'Hips': r[:, 0]}
         for m in JOINTS[1:]:
@@ -52,6 +50,9 @@ def take(path, j, how, flip=False):
             at[m] = at[q] + by(turned[q], off3[m]); turned[m] = mul(turned[q], r[:, JOINTS.index(m)])
         return at
     world(rot)
+    if how.get('tall'): dh = taller(JOINTS, mended, world(mended), how['tall']); hips_ = hips_ + dh[:, None] * [0, 1, 0]; off = off + dh[:, None] * [0, 1 / HIP, 0]
+    if not how.get('law') and 'dodge' not in path_ and 'roll' not in path_: carry(JOINTS, mended, way, how['set'] == 'g', bool(how.get('loop')))
+    keep(JOINTS, mended, on)
     if foot_: plant(JOINTS, mended, way, on, world); keep(JOINTS, mended, on)
     keep(JOINTS, mended, on, True); at = world(mended); toes = np.concatenate([at[s + 'ToeBase'] for s in ('Left', 'Right')], 1) / HIP; rot = mended
     if flip: rot = rot[:, SWAP] * [1, -1, -1, 1]; off = off * [-1, 1, 1]; toes = toes[:, [3, 4, 5, 0, 1, 2]] * [-1, 1, 1, -1, 1, 1]; on = (on >> 1 & 5) | (on & 5) << 1; path = path * [-1, 1, -1]
