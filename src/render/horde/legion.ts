@@ -63,6 +63,7 @@ export class Legion {
   }
   private through(p: V3, eye: V3): number { if (this.sim.horde.awed && this.sim.player.fin) return this.before(p, eye); const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; return u < 0 || u > l - 0.5 ? 0 : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
   /** Settled once the dead can tumble. */ readonly coming: Promise<void>;
+  /** How far each sliding body came since it was last told, in this frame. */ readonly drags: (V3 & { dx: number; dz: number })[] = [];
   /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
   /** What stood about and burst in the last frame, for dust and noise. */ get bursts(): readonly Burst[] { return this.scenery?.bursts ?? []; }
   /** Shorter lists of triangles over the same corners (tools/horde/thin.mjs): for those close by, those further off, the fallen, and what only throws a shadow. */
@@ -125,7 +126,7 @@ export class Legion {
   /** What a fallen body leaves behind it: what spurts from the stump, a smear where it slides, a pool where it stops. */
   private leak(o: One, dt: number) {
     if (o.bleed > 0) { o.bleed -= dt; const beat = Math.max(0, Math.sin(o.lying * 15 + o.seed * 6)), n = Math.round(beat * 9 * Math.min(1, dt * 60) * Math.min(1, o.bleed + 0.3)); if (n) for (const l of o.e.lost) { const [a, b] = STUMP[l]!; this.bone(o, a, this.at); this.bone(o, b, this.hip); const u = this.at.clone().sub(this.hip).normalize(); this.gore.gush(this.at, { x: u.x * 3.6, y: u.y * 3.6 + 0.8, z: u.z * 3.6 }, n, 0.7, 0.9); } }
-    this.bone(o, 'Hips', this.hip); const x = this.hip.x - o.sx, z = this.hip.z - o.sz, far = Math.hypot(x, z), still = o.wreck < 0 || this.wreck!.asleep(o.wreck); if (o.lying > 0.15 && far > 0.55) { if (far < 1.4) this.gore.smear(this.hip, x, z, far * 1.5); o.sx = this.hip.x; o.sz = this.hip.z; }
+    this.bone(o, 'Hips', this.hip); const x = this.hip.x - o.sx, z = this.hip.z - o.sz, far = Math.hypot(x, z), still = o.wreck < 0 || this.wreck!.asleep(o.wreck); if (o.lying > 0.15 && far > 0.55) { if (far < 1.4) { this.gore.smear(this.hip, x, z, far * 1.5); this.drags.push({ x: this.hip.x, y: this.hip.y, z: this.hip.z, dx: x, dz: z }); } o.sx = this.hip.x; o.sz = this.hip.z; }
     if (!o.pooled && (still || o.lying > 2.2)) { o.pooled = true; this.bone(o, 'Chest', this.at); this.gore.pool(this.at, o.e.lost.length ? 1.9 : 1.2); }
   }
   /** Down it goes: from here on it is a thing. */
@@ -163,7 +164,7 @@ export class Legion {
   /** Once the lens has its place for this frame, and not before: who is drawn hangs on where it stands. */
   draw(dt: number, eye: V3, hidden = false) {
     const s = this.sim, H = this.hosts(), live = this.live; for (const h of H) h.begin(); for (const q of live) q[0] = hdist(q[1].root.position, eye);
-    this.solid.length = 0; const shot = SHOW.shot, bars = hidden ? null : SHOW.crowd(s); live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye) || bars?.(o.root.position)) return; const k = bars ? 0 : d < 1.3 ? 0.82 : this.through(o.root.position, eye); L.gone = -k; if (k > 0.3 && this.veil.n >= VEIL) return; if (k > 0.02 && this.veil.n < VEIL) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); this.shade.put(L); this.solid.push({ ...xyz(o.root.position), h: 1.75 }); });
+    this.solid.length = this.drags.length = 0; const shot = SHOW.shot, bars = hidden ? null : SHOW.crowd(s); live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye) || bars?.(o.root.position)) return; const k = bars ? 0 : d < 1.3 ? 0.82 : this.through(o.root.position, eye); L.gone = -k; if (k > 0.3 && this.veil.n >= VEIL) return; if (k > 0.02 && this.veil.n < VEIL) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); this.shade.put(L); this.solid.push({ ...xyz(o.root.position), h: 1.75 }); });
     if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); } this.scenery.lens.copy(eye as Vector3); this.scenery.update(dt); } }
     if ((this.settled -= dt) < 0) { this.settled = 0.5; this.bury(); }
     let moved = false; for (const o of this.laid) {
