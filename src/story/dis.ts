@@ -13,9 +13,9 @@ const scenes: Scene[] = [
     id: 'dis-mill', canto: 'Canto XXXIV',
     teach: { point: 'The hymn of the Cross is turned inside out: here the banners of the king of Hell go forth, and nothing marches.', source: 'Inferno 34.1-15. The hymn is the Vexilla Regis; the reading is ours.' },
     shots: [
-      { dur: 6, from: at(3, 0.7, 349), to: at(1.5, 1.5, 347), look: at(-1, 5, 300), lookTo: at(0, 14, 200), fov: 44, cast: [dante(0.6, 0, 343, 0), virgil(-1.6, 0, 340.4, 0, 'point')], line: say('Virgil', '“Vexilla Regis prodeunt Inferni” towards us; therefore look in front of thee', 1, 2) },
-      { dur: 7, from: at(-14, 6, 330), to: at(-11, 9, 316), look: at(0, 40, 0), lookTo: at(0, 56, 0), fov: 34, line: say('Dante', 'Appears far off a mill the wind is turning, methought that such a building then I saw', 6, 7) },
-      { dur: 6.5, from: at(4, 5.2, 338), to: at(1.2, 4.4, 334.5), look: at(0, -2, 333), lookTo: at(-0.6, -2, 330), fov: 46, line: say('Dante', 'There where the shades were wholly covered up, and glimmered through like unto straws in glass.', 11, 12) },
+      { dur: 6, from: at(3, 0.7, 389), to: at(1.5, 1.5, 387), look: at(-1, 5, 340), lookTo: at(0, 14, 200), fov: 44, cast: [dante(0.6, 0, 383, 0), virgil(-1.6, 0, 380.4, 0, 'point')], line: say('Virgil', '“Vexilla Regis prodeunt Inferni” towards us; therefore look in front of thee', 1, 2) },
+      { dur: 7, from: at(-14, 6, 370), to: at(-11, 9, 356), look: at(0, 40, 0), lookTo: at(0, 56, 0), fov: 34, line: say('Dante', 'Appears far off a mill the wind is turning, methought that such a building then I saw', 6, 7) },
+      { dur: 6.5, from: at(4, 5.2, 378), to: at(1.2, 4.4, 374.5), look: at(0, -2, 373), lookTo: at(-0.6, -2, 370), fov: 46, line: say('Dante', 'There where the shades were wholly covered up, and glimmered through like unto straws in glass.', 11, 12) },
     ],
   },
   {
@@ -35,6 +35,14 @@ const scenes: Scene[] = [
       { dur: 6, from: at(39, 31.2, 161.5), to: at(36.5, 30.6, 161), look: at(34, 29.2, 168), fov: 42, line: say('Dante', 'Some prone are lying, others stand erect, this with the head, and that one with the soles', 13, 14) },
       { dur: 5.5, from: at(35.6, 29.6, 162.4), to: at(34.6, 29.8, 163), look: at(34, 29.6, 168), fov: 36, line: say('Dante', 'Another, bow-like, face to feet inverts.', 15) },
       { dur: 6, from: at(37, 33, 178), to: at(38.6, 35, 181), look: at(24, 30, 120), lookTo: at(0, 48, 0), fov: 50, cast: [dante(34, 30, 173.6, 0.4)], line: { who: 'Dante', text: 'No one here told me a name. I did not ask.', ours: true } },
+    ],
+  },
+  {
+    id: 'dis-hand', canto: 'Canto XXXIV',
+    teach: { point: 'Judecca is named for Judas: here lie those who betrayed the ones who had done them good.', source: 'Inferno 34.10-15, 117. The free hand is ours.' },
+    shots: [
+      { dur: 5.5, from: at(-34.6, -10.4, 260), to: at(-35.4, -10.8, 259), look: at(-36.2, -12.2, 251), fov: 46, cast: [dante(-35.6, -13, 254.6, 0.1)], line: say('Dante', 'Now was I, and with fear in verse I put it, there where the shades were wholly covered up', 10, 11) },
+      { dur: 6.5, from: at(-34.7, -12.2, 253.4), to: at(-35.1, -12.3, 252.6), look: at(-36.7, -12.75, 250.6), fov: 30, line: { who: 'Dante', text: 'One of them had kept a hand out of the ice. It was open. I did not ask who had let it go.', ours: true } },
     ],
   },
   {
