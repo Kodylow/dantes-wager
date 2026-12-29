@@ -2,7 +2,8 @@ import type { Sim } from '../../sim/sim.ts';
 import type { Element, Status } from '../../sim/combat/elements.ts';
 import type { MatterEvent } from '../../sim/elements/matter.ts';
 import type { SimEvent } from '../../sim/types.ts';
-import { cry, layers, type Layer } from './blows.ts';
+import type { DoomKind, DoomPhase } from '../../sim/arsenal/doom.ts';
+import { cry, layers, roar, type Layer } from './blows.ts';
 import type { Mixer, PlayOpt } from './mixer.ts';
 
 const R = Math.random;
@@ -60,12 +61,25 @@ export const shatter = (rnd: () => number): Layer[] => layers(rnd, put => { put(
 /** Its sin is met. Each answer strikes the same bell; the last one opens it. */
 export const answered = (left: number, rnd: () => number): Layer[] => layers(rnd, put => { put('t_ring', left ? -9 : -3, { rate: left ? 0.75 : 0.5, wet: 2 }); if (!left) { put('t_great', -6, { rate: 0.5, wet: 2 }); put('b_deep', -4); } });
 
+/** What he asked for, and did not make: the wrath itself. Each is one long thing that goes out from him, so its parts are laid along the time it takes, and the end of it is the heaviest. Null when the phase makes no sound. */
+export function doom(kind: DoomKind, phase: DoomPhase, rnd: () => number): Layer[] | null {
+  if (phase === 'end') return null; const go = phase === 'let', call = go ? layers(rnd, put => { put('b_sub', -2); put('t_ring', -8, { rate: 0.42, wet: 2.4 }); }) : [];
+  /** The same thing again and again, further off each time. */
+  const along = (put: (n: string, db: number, o?: Partial<Layer>) => void, n: string, db: number, rate: number, at: number[]) => at.forEach((t, i) => put(n, db - i * 1.5, { at: t, rate: rate * (1 - i * 0.05), dull: 9000 / (1 + i), wet: 1 + i * 0.3 }));
+  return [...call, ...layers(rnd, put => {
+    if (kind === 'wind') { put('gust', 6, { rate: 0.75 }); put('gust', 3, { at: 0.12, rate: 1.15 }); put('t_swish', 2, { rate: 0.26 }); put('thunder', 0, { at: 0.05, rate: 1.1 }); along(put, 't_rocks', -6, 0.8, [0.2, 0.45, 0.75]); }
+    if (kind === 'fire') { put('t_blaze', 4, { rate: 0.72 }); along(put, 't_blaze', 1, 0.95, [0.3, 0.7, 1.1]); along(put, 't_fire', -2, 0.8, [0.1, 0.5, 0.95, 1.4]); put('b_vast', -2, { at: 0.05 }); }
+    if (kind === 'water') { if (go) { put('t_water', 2, { rate: 0.5 }); along(put, 't_water', 1, 0.62, [0.18, 0.42, 0.7, 1, 1.35]); along(put, 'b_vast', -3, 0.8, [0.1, 0.8]); } else { put('t_water', 4, { rate: 0.55 }); put('t_water', 1, { at: 0.06, rate: 0.85 }); put('b_sub', -1); put('t_punch', -2, { rate: 0.5 }); put('t_water', -4, { at: 0.4, rate: 0.7 }); } }
+    if (kind === 'earth' && go) { put('t_rubble', 3, { rate: 0.7 }); put('t_rocks', 0, { rate: 0.6 }); put('b_vast', 1); along(put, 't_rubble', -2, 0.85, [0.35, 0.7]); }
+    if (kind === 'ice') { if (go) { put('t_freeze', 3, { rate: 0.62 }); put('t_ice', -4, { at: 0.25, rate: 0.7 }); put('t_ice', -5, { at: 0.48, rate: 0.9 }); } else if (phase === 'fall') { put('t_swish', 2, { rate: 0.34 }); put('gust', -4, { rate: 1.3 }); } else put('b_sub', -3); }
+  }), ...(kind === 'earth' && phase === 'fall' ? roar(rnd) : []), ...(kind === 'ice' && phase === 'burst' ? shatter(rnd) : [])];
+}
 /** The elements, the hand that turns them, the things he asks for, and mercy. Reads events and the hand; answers what fight.ts does not. */
 export class HandSound {
   private mix: Mixer; private pulse = 0; private when = new Map<string, number>(); private hot = false; private had: object | null = null;
-  constructor(mix: Mixer) { this.mix = mix; }
+  private put: (ls: Layer[], o?: PlayOpt) => void;
+  constructor(mix: Mixer, put: (ls: Layer[], o?: PlayOpt) => void) { this.mix = mix; this.put = put; }
   reset() { this.when.clear(); this.pulse = 0; this.hot = false; this.had = null; }
-  private put(ls: Layer[], o: PlayOpt = {}) { this.mix.blow(ls, { ref: 6, ...o }); }
   /** Nine splinters landing are three sounds, not nine. */
   private few(key: string, gap: number) { const t = this.mix.ctx.currentTime; if (t - (this.when.get(key) ?? -9) < gap) return false; this.when.set(key, t); return true; }
 
@@ -84,6 +98,7 @@ export class HandSound {
       case 'quell': if (this.few('quell', 0.12)) this.put(meet(e.element, e.by, 1.2, R), { p }); return true;
       case 'spot': if (this.few('spot', 0.1)) mix.play('warn', { p, ref: 8, db: -6, rate: 1 }); return true;
       case 'status': if (this.few(`${e.kind}${e.on}${e.target}`, 0.6)) this.put(beset(e.kind, e.on, R), { p, db: e.target === 'hero' ? 0 : -3 }); return true;
+      case 'doom': { const l = doom(e.kind, e.phase, R); if (l) { mix.clear(16, e.phase === 'let' ? 0.7 : 0.4); this.put(l, e.phase === 'let' ? {} : { p, ref: 14 }); if (e.phase === 'let') this.put(cry('hero', 'strike', 1, R)); } return true; }
       case 'shatter': mix.clear(12, 0.35); this.put(shatter(R), { p }); return true;
       case 'answered': this.put(answered(e.left, R), { p }); return true;
       case 'healed': mix.play('release', { bus: 'sfx', db: -8, rate: 1.5 }); return true;

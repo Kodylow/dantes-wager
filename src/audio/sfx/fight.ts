@@ -22,9 +22,11 @@ export class Fight {
   private mix: Mixer; private foes = new Map<string, Seen>(); private act: HeroAct | null = null; private n = -1; private gathering = false; private grip: Grip = []; private fin: { id: FinishId; foe: string; cues: Cue[]; stops: Layer[][]; i: number; stop: number; rate: number } | null = null; private time = 0; private last = 0; private hand: HandSound; private omen: string | null = null;
   /** The pace of the killing: when each of the last few fell, and when each kind of sound was last let through. */
   private felled: number[] = []; private let = new Map<string, number>(); private gore: Grip = [];
-  constructor(mix: Mixer) { this.mix = mix; this.hand = new HandSound(mix); }
+  constructor(mix: Mixer) { this.mix = mix; this.hand = new HandSound(mix, (ls, o) => this.put(ls, o)); }
   reset() { this.hand.reset(); this.omen = null; this.felled = []; this.let.clear(); this.gore = []; this.foes.clear(); this.act = null; this.n = -1; this.fin = null; this.grip.length = 0; }
-  private put(ls: Layer[], o: PlayOpt = {}) { this.mix.blow(ls, { ref: 6, ...o }); }
+  private lately: number[] = [];
+  /** When a wave throws a whole crowd down in one instant, the ear gets the first of it whole and only the heart of the rest: more than this at once is not louder, it is only noise. */
+  private put(ls: Layer[], o: PlayOpt = {}) { const t = this.time; this.lately = this.lately.filter(x => x <= t && t - x < 0.1); const n = this.lately.length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2); for (const l of ls) if (l.db + (o.db ?? 0) > -12 && (l.at ?? 0) < 0.1) this.lately.push(t); this.mix.blow(ls, { ref: 6, ...o }); }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }); }
   /** A voice, unless this one has only just used it. */
@@ -43,7 +45,7 @@ export class Fight {
     const less = busy > 1 ? -1.5 : 0; if (two) { if (this.few('two', 0.3)) { this.mix.clear(14, 0.22); this.put(twofold(R), { p: e.p }); } this.put(thin(severed(lost, R), 3), { p: e.p, db: -2, grip: this.gore }); }
     else {
       const c: Contact = { arm: e.move === 'cast' ? 'thrown' : armOf(s.player.act?.id), by: e.move === 'arrow' ? 'archer' : e.move === 'brute' ? 'brute' : 'hero', on: o.spawn.kind, react: 'stagger', dmg: Math.max(24, Math.min(44, e.dmg ?? 24)), stop: Math.max(s.hitstop, s.player.still) / 60 }, q = room(c); this.mix.clear(q.db + 2, Math.min(0.16, q.sec));
-      const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
+      const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [{ n: 't_snap', db: -3, rate: 0.8 + R() * 0.1 }, { n: 't_bone', db: -4, rate: 0.85 }, { n: 't_wet', db: -7, at: 0.03 }] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
     }
     // No head, no voice. The rest take turns.
     if (!lost.includes('head')) { if (this.few('die', 0.7)) this.voice(o, 'die', 1, 0.06); else if (R() < 0.5 && this.few('ache', 0.4)) this.put(cry(o.spawn.kind, 'pain', 0.5, R, 0.03), { p: e.p }); }

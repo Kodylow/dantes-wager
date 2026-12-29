@@ -9,7 +9,7 @@ import { Audio } from './audio.ts';
 import { Bank } from './sfx/bank.ts';
 import { FINISH, type FinishId } from '../sim/combat/moves.ts';
 import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, roar, severed, spring, step, stir, told, twofold, type Contact, type Layer, type Who } from './sfx/blows.ts';
-import { answered, beset, meet, shatter, touch } from './sfx/hand.ts';
+import { answered, beset, doom, meet, shatter, touch } from './sfx/hand.ts';
 import { Mixer } from './sfx/mixer.ts';
 import { measure, wav } from './score/check.dev.ts';
 
@@ -50,6 +50,7 @@ const R = Math.random;
 export const ODD: Record<string, () => Layer[]> = {
   ...Object.fromEntries((['fire', 'water', 'ice', 'earth', 'wind'] as const).flatMap(k => (['take', 'keep', 'throw', 'land', 'burst'] as const).map(d => [`${k} ${d}`, () => touch(k, d, d === 'burst' ? 3 : 1.5, R)]))),
   'water on fire': () => meet('water', 'fire', 2, R), 'water on ice': () => meet('water', 'ice', 2, R), 'fire on ice': () => meet('fire', 'ice', 2, R), frozen: () => beset('frozen', true, R), shatter: () => shatter(R), answered: () => answered(0, R), 'whip crack': () => air('hero', 12, 0.2, R, 'cord'), leap: () => spring('umbra', true, R), stir: () => stir('umbra', R),
+  ...Object.fromEntries((['wind', 'fire', 'water', 'earth', 'ice'] as const).map(k => [`doom ${k}`, () => [...doom(k, 'let', R)!, ...(k === 'wind' || k === 'fire' ? [] : doom(k, k === 'earth' ? 'fall' : 'burst', R)!.map(l => ({ ...l, at: (l.at ?? 0) + 1.6 })))]])),
   half: () => severed(['half'], R), head: () => severed(['head'], R), roar: () => roar(R), twofold: () => twofold(R), 'step 1': () => step(1, R), 'step 3': () => step(3, R),
   'scourger cry': () => cry('scourger', 'strike', 1, R), 'cherub cry': () => cry('cherub', 'strike', 1, R),
   parry: () => parried(false, R), 'parry brute': () => parried(true, R), opened: () => opened('umbra', R), 'opened brute': () => opened('brute', R), guardbreak: () => guardbreak(R), quake: () => quake(0.85, R), 'into a wall': () => crash('umbra', 'wall', 8, R), floor: () => crash('umbra', 'ground', 7, R), 'floor brute': () => crash('brute', 'ground', 9, R), ...Object.fromEntries((['hero', 'umbra', 'brute', 'hound'] as Who[]).flatMap(w => (['strike', 'pain', 'die', 'fall'] as const).map(x => [`${w} ${x}`, () => cry(w, x, 1, R)]))) };

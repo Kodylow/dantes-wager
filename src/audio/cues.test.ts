@@ -14,7 +14,7 @@ import { FINISH, HERO, type FinishId } from '../sim/combat/moves.ts';
 import { Sim } from '../sim/sim.ts';
 import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, type Layer, type React, type Who } from './sfx/blows.ts';
 import { Fight } from './sfx/fight.ts';
-import { answered, beset, meet, shatter, touch, type Deed, type Stuff } from './sfx/hand.ts';
+import { answered, beset, doom, meet, shatter, touch, type Deed, type Stuff } from './sfx/hand.ts';
 import { Turner } from '../bot/turner.ts';
 import { roar, severed, spring, step, stir, thin, twofold } from './sfx/blows.ts';
 import type { Mixer, PlayOpt } from './sfx/mixer.ts';
@@ -61,7 +61,7 @@ describe('blows', () => {
     // What he holds must stay under what he does with it.
     for (const k of ['fire', 'water', 'ice', 'earth'] as const) for (const d of ['take', 'throw', 'burst'] as const) expect(sum(touch(k, 'keep', 3, half)) + 7, k + d).toBeLessThan(sum(touch(k, d, 3, half)) + 3);
     for (const [a, b] of [['water', 'fire'], ['fire', 'ice'], ['ice', 'water'], ['earth', 'fire'], ['wind', 'fire']]) { known(meet(a, b, 1, half)); expect(meet(a, b, 1, half).map(l => l.n)).toEqual(meet(b, a, 1, half).map(l => l.n)); expect(meet(a, b, 1, half).length).toBeGreaterThan(0); }
-    for (const k of ['burning', 'chilled', 'frozen', 'soaked', 'bound', 'dazzled', 'dread', 'wound'] as const) known([...beset(k, true, half), ...beset(k, false, half)]); known([...shatter(half), ...answered(0, half), ...answered(1, half)]); for (const k of kinds) known([...spring(k, true, half), ...spring(k, false, half), ...stir(k, half), ...air(k, 20, 0.2, half, 'cord')]);
+    for (const k of ['burning', 'chilled', 'frozen', 'soaked', 'bound', 'dazzled', 'dread', 'wound'] as const) known([...beset(k, true, half), ...beset(k, false, half)]); for (const k of ['wind', 'fire', 'water', 'earth', 'ice'] as const) { const l = doom(k, 'let', half)!; known(l); expect(sum(l), k).toBeGreaterThan(sum(touch(k, 'throw', 3, half))); for (const p of ['fall', 'burst'] as const) known(doom(k, p, half)!); expect(doom(k, 'end', half)).toBeNull(); } known([...shatter(half), ...answered(0, half), ...answered(1, half)]); for (const k of kinds) known([...spring(k, true, half), ...spring(k, false, half), ...stir(k, half), ...air(k, 20, 0.2, half, 'cord')]);
   });
   it('hears the proving ground through: the hand, what it throws, and no steel in it', () => {
     const got: Record<string, number> = {}, heard = new Set<string>(); let steel = 0;
