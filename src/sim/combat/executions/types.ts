@@ -11,7 +11,7 @@ export interface Beat {
   at: number; kind: BeatKind; /** Sim ticks for which both are held. */ ticks: number;
   /** Share of full speed, and for how many of the game's own seconds from here. */ slow?: readonly [number, number];
   /** What the second foe loses, if this is when it dies. */ lost2?: readonly Lost[];
-  /** What is taken off at this moment. The sim gives the body these when `at` is `kill`. */ lost?: readonly Lost[];
+  /** What is taken off at this moment. The sim gives the body these when `at` is `kill`; before that they come off a man who still lives. */ lost?: readonly Lost[];
   /** Where it happens: a bone of one of them, or the point of a sword. */ on?: string;
   /** Which way the blood goes, on the stage. */ way?: P3;
 }

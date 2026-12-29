@@ -57,6 +57,8 @@ export class Carnage {
   fall(o: Enemy, d: V3, k: number, lost: readonly Lost[]) {
     const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); w.gore.soak = Math.max(w.gore.soak, 0.42); }
   }
+  /** Taken off one who still lives, in the middle of a long finisher. */
+  sever(o: Enemy, lost: readonly Lost[], push: V3) { this.due.push({ e: o, lost: [...lost], push }); }
   /** Thrown against stone or a friend. */
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
   roar(p: V3, r: number) { this.quake.hit(p, r, (x, z) => this.floor(x, p.y + 0.3, z)); }
