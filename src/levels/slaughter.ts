@@ -27,7 +27,7 @@ export default level(k, {
     { from: at(9.8, 8.5, -14.8), to: at(9.6, 0, -10.2), wide: 1.8, along: x1 }, { from: at(-8.6, 8.5, -14.8), to: at(-8.6, 0, -10), wide: 1.2, along: x1 }, { from: at(14.8, 8.5, 8), to: at(11.4, 0, 8), wide: 2, along: z1 },
   ] },
   triggers: [
-    { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Wade in' }] },
+    { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Wade in' }, { do: 'hint', text: 'Hold {hand} beside a man to take him by the throat' }] },
     { id: 'again', zone: zone(0, 1, 0, 20, 4, 20), cleared: 'horde', interact: 'Fight again', actions: [{ do: 'next', level: 'slaughter' }] },
   ],
 });

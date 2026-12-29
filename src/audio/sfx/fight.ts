@@ -42,7 +42,7 @@ export class Fight {
       case 'hit': {
         const o = foe(e.target), on = kind(e.target); if (e.move === 'finish') { const X = this.fin; if (X) { const F = FINISH[X.id], ls = X.stops[X.stop++]; if (ls) { mix.clear(X.stop === F.stops.length ? 16 : 11, s.hitstop / 60 + (X.stop === F.stops.length ? 0.4 : 0.12)); this.put(ls, { p: e.p }); } } return true; }
         // What was thrown has said how it broke; this is only the body under it.
-        if (e.move === 'cast') { if ((e.dmg ?? 0) >= 6) this.put(contact({ by: 'hero', on, react: e.react ?? 'flinch', dmg: e.dmg ?? 14, arm: 'thrown' }, R), { p: e.p, db: -4 }); }
+        if (e.move === 'cast') { if ((e.dmg ?? 0) >= 6 && e.react !== 'turned') this.put(contact({ by: 'hero', on, react: e.react ?? 'flinch', dmg: e.dmg ?? 14, arm: 'thrown' }, R), { p: e.p, db: -4 }); }
         else if (e.move !== 'slam') { const by: Who = e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', h = by === 'hero' && P.act ? heroMove(P.act.id).hits[e.n ?? 0] : null; this.land({ by, on, react: e.react ?? (e.blocked ? 'turned' : e.heavy ? 'stagger' : 'flinch'), arm: by === 'hero' ? armOf(P.act?.id) : undefined, dmg: Math.max(e.dmg ?? 14, (h?.dmg ?? 0) * 0.8), stop: (e.stop ?? s.hitstop) / 60 }, e.p); }
         if (o && e.react !== 'turned') { const w = e.move === 'slam' ? 0.8 : force(e.dmg ?? 14); if (e.heavy || R() < 0.5) this.voice(o, 'pain', w, 0.05); } return true;
       }
