@@ -1,0 +1,105 @@
+import { ACTION_NAMES, ACTIONS, codeName, type ControlAction } from './input.ts';
+import { art, h } from './dom.ts';
+import type { Nav } from './nav.ts';
+import { corner, LOZENGE, pit, rule, wordmark } from './ornament.ts';
+import { stars } from './stars.ts';
+import { cite, EPIGRAPH, LAST } from './verses.ts';
+
+/** One line of the settings page. The page that owns the systems supplies these, so a missing system simply has no line. */
+export type Row = { label: string; note?: string } & (
+  | { kind: 'range'; min: number; max: number; step: number; get(): number; set(v: number): void; show(v: number): string }
+  | { kind: 'toggle'; get(): boolean; set(v: boolean): void }
+  | { kind: 'pick'; options: [string, string][]; get(): string; set(v: string): void });
+export interface Group { name: string; rows: Row[] }
+export interface Binder { codes(a: ControlAction): string[]; listen(): Promise<string | null>; bind(a: ControlAction, code: string, replace?: string): void; unbind(a: ControlAction, code: string): void; reset(): void }
+export interface Canto { id: string; title: string; canto: string; open: boolean }
+/** What the menus may ask of the game. */
+export interface Host {
+  cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; binder: Binder | null;
+  resume(): void; begin(id: string): void;
+}
+type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'end';
+
+/** Every full-screen page: title, pause, settings, controls, choice of canto, and the end. */
+export class Menus {
+  page: Page | null = null; private ui: HTMLElement; private host: Host; private nav: Nav; private trail: { page: Page; focus: string }[] = []; private leave: (() => void) | null = null; private node: HTMLElement | null = null; private stop: (() => void) | null = null; private ended = false;
+  /** Called with true when a page covers the game and false when the last one closes. */
+  onCover: (open: boolean) => void = () => {};
+  constructor(ui: HTMLElement, host: Host, nav: Nav) { this.ui = ui; this.host = host; this.nav = nav; }
+
+  title() { this.trail = []; this.show('title'); }
+  pause() { this.trail = []; this.show('pause'); }
+  end() { this.trail = []; this.ended = false; this.show('end'); }
+  open(p: 'settings' | 'controls' | 'cantos') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
+  close() { this.clear(); this.page = null; this.trail = []; this.ui.classList.remove('covered'); this.onCover(false); }
+  back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page === 'pause') this.host.resume(); }
+  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), end: n => this.endPage(n) };
+  private clear() { this.stop?.(); this.stop = null; this.leave?.(); this.leave = null; this.node?.remove(); this.node = null; }
+
+  private show(p: Page, focus = '') {
+    this.clear(); this.page = p; const n = this.node = h('div', { class: `menu ${p}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'menu-name' }); this.build[p](n); this.ui.append(n); this.ui.classList.add('covered'); this.onCover(true);
+    const at = focus ? n.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`) : n.querySelector<HTMLElement>('[data-first]'); this.leave = this.nav.enter(n, { back: p === 'title' || p === 'end' ? undefined : () => this.back(), guard: p === 'pause' ? 350 : 150, focus: at }); at?.scrollIntoView({ block: 'nearest' });
+  }
+  private item(label: string, act: () => void, note = '', first = false) { return h('button', { type: 'button', class: 'item', 'data-key': label, 'data-first': first, click: act }, art('mark', LOZENGE), h('span', { class: 'word' }, label), note ? h('span', { class: 'aside' }, note) : null); }
+  private sheet(name: string, ...kids: (HTMLElement | null)[]) { return h('section', { class: 'sheet' }, ...[0, 1, 2, 3].map(i => art(`corner c${i}`, corner())), h('h1', { id: 'menu-name' }, name), art('rule', rule()), ...kids); }
+
+  private titlePage(n: HTMLElement) {
+    const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here;
+    n.append(art('pit', pit()), h('div', { class: 'front' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Inferno' }, art('', wordmark())), h('p', { class: 'after' }, 'after the poem of Dante Alighieri'), h('nav', {},
+      going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
+      H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.item('Begin again', () => H.begin('wood')) : null, this.item('Settings', () => this.open('settings')))));
+    this.light(n, H.cantos().findIndex(c => c.id === H.here()));
+  }
+  private pausePage(n: HTMLElement) {
+    const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective(); let sure = false;
+    const again = this.item('Restart this canto', () => { if (sure) return H.begin(H.here()); sure = true; again.querySelector('.word')!.textContent = 'Lose this canto’s progress?'; again.classList.add('sure'); again.addEventListener('blur', () => { sure = false; again.classList.remove('sure'); again.querySelector('.word')!.textContent = 'Restart this canto'; }, { once: true }); });
+    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), again, this.item('Leave to the title', () => this.title()))));
+  }
+  private settingsPage(n: HTMLElement) {
+    const wrap = h('div', { class: 'groups' }); let k = 0;
+    for (const g of this.host.settings()) if (g.rows.length) wrap.append(h('fieldset', {}, h('legend', {}, g.name), ...g.rows.map(r => this.row(r, `set${k++}`))));
+    n.append(this.sheet('Settings', wrap, h('nav', { class: 'foot' }, this.host.binder ? this.item('Keys and buttons', () => this.open('controls')) : null, this.item('Back', () => this.back())))); n.querySelector('input')?.setAttribute('data-first', '');
+  }
+  private row(r: Row, id: string): HTMLElement {
+    const note = r.note ? h('small', { id: `${id}n` }, r.note) : null, by = note ? `${id}n` : null;
+    if (r.kind === 'toggle') { const i = h('input', { type: 'checkbox', role: 'switch', id, 'aria-describedby': by, 'data-key': id, change: () => r.set(i.checked) }); i.checked = r.get(); return h('label', { class: 'row', for: id }, h('span', { class: 'name' }, r.label, note), h('span', { class: 'field' }, i)); }
+    if (r.kind === 'range') {
+      const out = h('output', { for: id }), i = h('input', { type: 'range', id, min: r.min, max: r.max, step: r.step, 'aria-describedby': by, 'data-key': id, input: () => { r.set(+i.value); draw(); } }), draw = () => { const v = +i.value; out.textContent = r.show(v); i.setAttribute('aria-valuetext', r.show(v)); i.style.setProperty('--at', `${(v - r.min) / (r.max - r.min) * 100}%`); };
+      i.value = String(r.get()); draw(); return h('div', { class: 'row' }, h('label', { class: 'name', for: id }, r.label, note), h('span', { class: 'field' }, i, out));
+    }
+    const now = r.get(), set = h('span', { class: 'field picks' }); for (const [v, label] of r.options) { const i = h('input', { type: 'radio', name: id, value: v, 'data-key': v === now ? id : null, change: () => r.set(v) }); i.checked = v === now; set.append(h('label', {}, i, h('span', {}, label))); }
+    return h('div', { class: 'row', role: 'radiogroup', 'aria-labelledby': `${id}l`, 'aria-describedby': by }, h('span', { class: 'name', id: `${id}l` }, r.label, note), set);
+  }
+  private controlsPage(n: HTMLElement) {
+    const B = this.host.binder!, table = h('div', { class: 'binds' }), help = h('p', { class: 'help', role: 'status' }), HELP = 'Choose one to change it. Delete removes it.'; help.textContent = HELP;
+    const draw = (focus = '') => {
+      table.replaceChildren(h('div', { class: 'row head', 'aria-hidden': 'true' }, h('span', {}, ''), h('span', {}, 'Keyboard and mouse'), h('span', {}, 'Gamepad')), ...ACTIONS.map(a => h('div', { class: 'row', role: 'group', 'aria-label': ACTION_NAMES[a] }, h('span', { class: 'name' }, ACTION_NAMES[a]), ...[false, true].map(pad => h('span', { class: 'keys' }, ...B.codes(a).filter(c => c.startsWith('Pad') === pad).map(c => this.keycap(a, c, codeName(c), ask, drop)), this.keycap(a, pad ? '+pad' : '+', '+', ask, drop))))));
+      if (focus) table.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`)?.focus();
+    };
+    const ask = async (a: ControlAction, code: string, b: HTMLElement) => {
+      if (this.nav.idle) return; const pad = code.startsWith('Pad') || code === '+pad'; this.nav.idle = true; b.classList.add('wait'); b.textContent = '…'; help.textContent = `${ACTION_NAMES[a]}: press a ${pad ? 'gamepad button' : 'key or mouse button'}. Escape cancels.`;
+      const got = await B.listen(); if (got) B.bind(a, got, code.startsWith('+') ? undefined : code); help.textContent = got ? `${ACTION_NAMES[a]} is now ${codeName(got)}.` : HELP; if (n.isConnected) draw(`${a}:${got && B.codes(a).includes(got) ? got : code}`); setTimeout(() => { this.nav.idle = false; }, 60);
+    };
+    const drop = (a: ControlAction, code: string) => { if (code.startsWith('+')) return; if (B.codes(a).length < 2) { help.textContent = `${ACTION_NAMES[a]} needs at least one key.`; return; } B.unbind(a, code); help.textContent = `Removed ${codeName(code)} from ${ACTION_NAMES[a]}.`; draw(`${a}:${code.startsWith('Pad') ? '+pad' : '+'}`); };
+    draw(); n.append(this.sheet('Keys and buttons', help, table, h('nav', { class: 'foot' }, this.item('Restore the defaults', () => { B.reset(); draw(); help.textContent = 'Controls and their settings are back to the defaults.'; }), this.item('Back', () => this.back())))); table.querySelector('button')?.setAttribute('data-first', '');
+  }
+  private keycap(a: ControlAction, code: string, text: string, ask: (a: ControlAction, c: string, b: HTMLElement) => void, drop: (a: ControlAction, c: string) => void) {
+    const plus = code.startsWith('+'), b = h('button', { type: 'button', class: plus ? 'cap plus' : 'cap', 'data-key': `${a}:${code}`, 'aria-label': plus ? `Add a ${code === '+pad' ? 'gamepad button' : 'key'} for ${ACTION_NAMES[a]}` : `${text}. Change it`, click: () => ask(a, code, b), keyup: e => { const k = (e as KeyboardEvent).code; if (k === 'Delete' || k === 'Backspace') drop(a, code); } }, text); return b;
+  }
+  private cantosPage(n: HTMLElement) {
+    const l = this.host.cantos(), verse = h('p', { class: 'verse' }), ref = h('p', { class: 'ref' }), look = (i: number) => { this.light(n, i); const v = l[i].open ? EPIGRAPH[l[i].id] : undefined; verse.textContent = v?.text ?? ''; ref.textContent = v ? cite(v.ref) : ''; };
+    const list = h('ol', { class: 'list' }, ...l.map((c, i) => h('li', {}, h('button', { type: 'button', class: 'item', 'aria-disabled': c.open ? null : 'true', 'data-key': c.id, 'data-first': c.id === this.host.here(), focus: () => look(i), click: () => { if (c.open) this.host.begin(c.id); } }, art('mark', LOZENGE), h('span', { class: 'roman' }, c.canto.replace(/^Cantos? /, '')), h('span', { class: 'word' }, c.open ? c.title : 'Not yet reached')))));
+    n.append(h('div', { class: 'spread' }, this.sheet('Choose a canto', list, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))), h('div', { class: 'chart' }, art('pit', pit()), verse, ref))); look(Math.max(0, l.findIndex(c => c.id === this.host.here())));
+  }
+  private light(n: HTMLElement, i: number) { for (const t of n.querySelectorAll('.tier')) t.classList.toggle('on', +(t as SVGElement).dataset.i! === i); }
+  private endPage(n: HTMLElement) {
+    const sky = h('canvas', { 'aria-hidden': 'true' }), lines = LAST.text.split('\n'), H = this.host; let timer = 0;
+    const foot = h('div', { class: 'close' }, h('p', { class: 'ref' }, cite(LAST.ref)), h('div', { class: 'thanks' }, h('p', {}, 'After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.'), h('p', {}, 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.')), h('nav', {}, this.item('Return to the title', () => this.title(), '', true), this.item('Choose a canto', () => this.open('cantos'))));
+    n.append(h('div', { class: 'aperture' }, sky), h('div', { class: 'words' }, h('h1', { id: 'menu-name', class: 'unseen' }, 'The end'), ...lines.map((t, i) => h('p', { class: i === lines.length - 1 ? 'last' : '', style: `--n:${i}` }, t)), foot));
+    // Any key or button brings the words at once; nobody is made to wait. The press that does so chooses nothing.
+    const t0 = performance.now(); let done = false;
+    const all = () => { if (done || !n.isConnected) return; done = this.ended = true; n.classList.add('all'); this.leave?.(); setTimeout(() => { if (this.node === n) this.leave = this.nav.enter(n, { guard: 400 }); }, 40); }, press = () => { if (performance.now() - t0 > 700) all(); };
+    timer = window.setTimeout(all, this.ended || H.still() ? 60 : 27000); n.addEventListener('pointerdown', press); n.addEventListener('padpress', press); addEventListener('keydown', press, true); const halt = stars(sky, H.still());
+    this.stop = () => { clearTimeout(timer); removeEventListener('keydown', press, true); halt(); };
+  }
+}

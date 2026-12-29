@@ -16,13 +16,15 @@ for (const id of ids) {
     Object.assign(v, { file }, await measure(jpg)); views.push(v); cells.push(`<figure><img src="data:image/jpeg;base64,${jpg.toString('base64')}"><figcaption class="${v.calls > 300 || v.tris > 1.2e6 ? 'over' : ''}">${esc(label)} · ${v.calls} calls · ${(v.tris / 1e6).toFixed(2)}M</figcaption></figure>`);
   };
   /** Plays on to a route point, photographing each cutscene where and when it starts. */
-  const shown = new Set(), visit = async i => {
+  const shown = new Set();
+  const shoot = async (s, note = '') => {
+    shown.add(s); const n = SCENES[s]?.shots.length ?? 0; if (!n) errors.push(`cutscene ${s} is missing or has no shots`);
+    for (let k = 0; k < n; k++) await keep({ name: `${s}-${k}`.replace(/[^\w-]/g, '_'), reached: true, ...await page.evaluate(async ([s, k]) => { const g = window.__g; g.paused = false; g.showShot(s, k); for (let q = 0; q < 2; q++) { g.frame(1 / 60); await new Promise(requestAnimationFrame); } const { calls, tris } = g.info(); return { calls, tris }; }, [s, k]) }, `${s} ${k}${note}`);
+  };
+  const visit = async i => {
     for (;;) {
       const r = await page.evaluate(playTo, [i, true]); if (!r.scene) return r.ok; const s = r.scene;
-      if (!shown.has(s)) {
-        shown.add(s); const n = SCENES[s]?.shots.length ?? 0; if (!n) errors.push(`cutscene ${s} is missing or has no shots`);
-        for (let k = 0; k < n; k++) await keep({ name: `${s}-${k}`.replace(/[^\w-]/g, '_'), reached: true, ...await page.evaluate(async ([s, k]) => { const g = window.__g; g.paused = false; g.showShot(s, k); for (let q = 0; q < 2; q++) { g.frame(1 / 60); await new Promise(requestAnimationFrame); } const { calls, tris } = g.info(); return { calls, tris }; }, [s, k]) }, `${s} ${k}`);
-      }
+      if (!shown.has(s)) await shoot(s);
       // End it as Game does, without the player's click on a choice.
       await page.evaluate(() => { const g = window.__g; g.hud.subtitle(null); for (const c of g.cast.values()) c.root.visible = false; g.scene = null; g.sim.endCutscene(); });
     }
@@ -40,7 +42,7 @@ for (const id of ids) {
         await keep({ name: `point-${i}`, point: i, reached: true, ...await look(0) }, `${i} ${w.mode}`); await page.evaluate(() => { window.__g.paused = false; });
       }
       await visit(1e9); // scenes on the way out
-      for (const id of new Set(l.triggers.flatMap(t => t.actions).filter(a => a.do === 'cutscene').map(a => a.id))) if (!shown.has(id)) views.push({ name: `cutscene ${id}`, calls: 0, tris: 0, reached: false });
+      for (const s of new Set(l.triggers.flatMap(t => t.actions).filter(a => a.do === 'cutscene').map(a => a.id))) if (!shown.has(s)) await shoot(s, ' (off the route)');
     }
   } catch (e) { errors.push(String(e)); }
   const sheet = cells.length ? `sheet-${id}.jpg` : undefined;

@@ -1,9 +1,7 @@
-import type { Input, Level, Solid, SimEvent, Trigger, V3 } from '../types.ts';
+import type { Input, Level, Solid, Trigger, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
-import { Sim } from '../sim.ts';
-import { World } from '../world.ts';
+import type { Sim } from '../sim.ts';
 import { angDiff, DT, hdist, rng, v } from '../math.ts';
-import { T } from '../tuning.ts';
 import type { Guardian, GuardianEvent, GuardianSpec, Host } from './types.ts';
 import { Cerberus } from './cerberus.ts';
 import { Minotaur } from './minotaur.ts';
@@ -21,8 +19,6 @@ function make(s: GuardianSpec): Guardian {
     case 'lucifer': return new Lucifer(s);
   }
 }
-/** The parts of Sim that are private today. The integration thread may make them public and drop this. */
-interface Inner { hurt(d: number, from: V3 | null): void; kill(): void; addIre(d: number): void }
 const BTNS = ['jump', 'attack', 'parry', 'dodge', 'interact'] as const;
 type Btn = (typeof BTNS)[number];
 interface Falling { p: V3; t: number; r: number; dmg: number }
@@ -33,7 +29,7 @@ export class Guardians implements Host {
   private sim: Sim; private awake = new Set<Guardian>(); private r: () => number; private cur: Guardian | null = null;
   private held: Record<Btn, boolean> = { jump: false, attack: false, parry: false, dodge: false, interact: false };
   private down: Record<Btn, boolean> = { ...this.held };
-  private last = -1; private stale = false; private seated = false; private hitWas = false; private falling: Falling[] = [];
+  private last = -1; private bodies = new Set<string>(); private flags = new Set<string>(); private seated = false; private hitWas = false; private falling: Falling[] = [];
   constructor(sim: Sim, seed = 1) {
     this.sim = sim; this.r = rng(seed * 7919 + 101); this.all = (sim.level.guardians ?? []).map(make);
     if (this.all.length) this.rebuild();
@@ -42,15 +38,15 @@ export class Guardians implements Host {
   get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; } get checkpoint() { return this.sim.checkpoint; }
   rand() { return this.r(); }
   pressed(b: Btn) { return this.down[b]; }
-  get parrying() { const P = this.player; return P.state === 'parry' && P.t <= (this.sim.level.ire && this.sim.band === 'righteous' ? T.parryWinRight : T.parryWin); }
-  private get inner() { return this.sim as unknown as Inner; }
+  get parrying() { const P = this.player; return P.state === 'parry' && P.t <= this.sim.parryWindow; }
   hurt(dmg: number, from: V3 | null) {
+    dmg *= this.sim.ease;
     const P = this.player; if (P.state === 'dead') return;
-    if (!this.seated) return this.inner.hurt(dmg, from);
+    if (!this.seated) { this.sim.hurt(dmg, from); return; }
     // A rider cannot dodge or be knocked back, and the sim spares anyone in a scripted move, so this is done by hand.
     P.hp -= dmg; P.sinceHurt = 0; this.sim.events.push({ t: 'hurt', p: { ...P.p } }); if (P.hp <= 0) this.kill();
   }
-  kill() { this.seated = false; this.player.move = null; this.inner.kill(); }
+  kill() { this.seated = false; this.player.move = null; this.sim.kill('blow'); }
   fling(vx: number, vy: number, vz: number) {
     const P = this.player; if (P.state === 'dead') return; this.seated = false;
     P.climb = null; P.move = null; P.assisted = false; P.vel = { x: vx, y: vy, z: vz }; P.state = 'air'; P.t = 0; P.p.y += 0.05;
@@ -58,7 +54,7 @@ export class Guardians implements Host {
   seat(p: V3, yaw: number) {
     const P = this.player; if (P.state === 'dead') return;
     if (!this.seated) { P.climb = null; P.dive = null; P.state = 'move'; P.t = 0; }
-    this.seated = true; P.p = { ...p }; P.yaw = yaw; P.vel = v(); P.move = { kind: 'hop', from: { ...p }, to: { ...p }, dur: 1e9, arc: 0 };
+    this.seated = true; P.p = { ...p }; P.yaw = yaw; P.vel = v(); P.move = { kind: 'hop', from: { ...p }, to: { ...p }, dur: 1e9, arc: 0, on: null };
   }
   get riding() { return this.seated; }
   release(vx = 0, vy = 0, vz = 0) { if (this.seated) this.fling(vx, vy, vz); }
@@ -75,15 +71,17 @@ export class Guardians implements Host {
       go(P.p); if (P.move) { go(P.move.from); go(P.move.to); } P.yaw += d;
       if (P.climb) { const { nx, nz } = P.climb; P.climb.nx = nx * cos + nz * sin; P.climb.nz = -nx * sin + nz * cos; }
     }
-    s.c = { ...c }; s.yaw = yaw; this.stale = true;
+    s.c = { ...c }; s.yaw = yaw; if (this.bodies.has(s.id)) this.world.place(s.id, s.c, yaw);
   }
-  rebuild() { this.sim.world = new World([...this.sim.level.solids, ...this.all.flatMap(g => g.solids)]); this.stale = false; }
+  /** Put every guardian's body in the world as it is now. */
+  rebuild() { for (const id of this.bodies) this.world.remove(id); this.bodies.clear(); for (const s of this.all.flatMap(g => g.solids)) { this.world.add(s); this.bodies.add(s.id); } }
   strike(p: V3, r: number, dur: number, dmg: number) { this.falling.push({ p: { ...p }, t: dur, r, dmg }); this.sim.events.push({ t: 'warn', p: { ...p }, r, dur }); }
-  flag(name: string) { this.sim.fired.add(name); }
+  /** What was won from a guardian outlasts death, though the triggers that follow from it fire again. */
+  flag(name: string) { this.flags.add(name); this.sim.fired.add(name); }
   has(name: string) { return this.sim.fired.has(name) || this.sim.seenScenes.has(name); }
   say(e: 'hint' | 'objective', text: string) { if (e === 'hint') this.sim.hint = text; else this.sim.objective = text; this.sim.events.push({ t: e, p: { ...this.player.p }, text }); }
   cue(what: string, p: V3, k?: number) { const s = this.cur!.spec; this.events.push({ id: s.id, kind: s.kind, what, p: { ...p }, k }); }
-  addIre(d: number) { if (this.sim.level.ire) this.inner.addIre(d); }
+  addIre(d: number) { if (this.sim.level.ire) this.sim.addIre(d); }
 
   // --- running --------------------------------------------------------------
   private sense() {
@@ -96,13 +94,18 @@ export class Guardians implements Host {
     const q = P.move && P.move.kind !== 'takedown' ? P.move.to : P.p, g = P.climb || P.state === 'air' || P.state === 'dive' ? null : this.world.ground(q.x, q.z, q.y + 0.12);
     this.support = P.climb?.s ?? (g && g.y > q.y - 0.12 ? g.s : null);
   }
+  /** The sim has just gone back to its checkpoint. One roused since then sleeps again; the rest is remembered. */
+  private recall() {
+    for (const g of this.all) { const s = g.spec; if (this.awake.has(g) && !g.won && s.wake && !this.has(s.wake)) { this.cur = g; g.reset(this); this.awake.delete(g); this.flags.delete(`${s.id}.awake`); } }
+    for (const f of this.flags) this.sim.fired.add(f);
+  }
   tick(inp: Input) {
     this.events = []; if (!this.all.length) return;
     // Presses during hit-stop or a scene still count as held, so they do not fire late.
     const moved = this.sim.time !== this.last; this.last = this.sim.time;
     for (const b of BTNS) { this.down[b] = inp[b] && !this.held[b]; this.held[b] = inp[b]; }
     if (!moved) return;
-    if (this.sim.events.some(e => e.t === 'respawn')) { this.seated = false; this.falling = []; this.hitWas = false; for (const g of this.all) if (this.awake.has(g) && !g.won) { this.cur = g; g.reset(this); } this.rebuild(); }
+    if (this.sim.events.some(e => e.t === 'respawn')) { this.seated = false; this.falling = []; this.hitWas = false; this.recall(); for (const g of this.all) if (this.awake.has(g) && !g.won) { this.cur = g; g.reset(this); } this.rebuild(); }
     if (this.player.state === 'dead' || this.sim.done || this.sim.cutscene) return;
     this.sense();
     for (const g of this.all) {
@@ -113,7 +116,6 @@ export class Guardians implements Host {
     }
     for (const f of this.falling) { f.t -= DT; if (f.t <= 0) { this.sim.events.push({ t: 'strike', p: f.p, r: f.r }); const P = this.player; if (hdist(f.p, P.p) < f.r && Math.abs(P.p.y - f.p.y) < 2.5) this.hurt(f.dmg, f.p); } }
     this.falling = this.falling.filter(f => f.t > 0);
-    if (this.stale) this.rebuild();
   }
   /** The guardian being faced now, if any. */
   get active(): Guardian | null { return this.all.find(g => this.awake.has(g) && !g.won) ?? null; }
@@ -123,11 +125,5 @@ export class Guardians implements Host {
   hash() { return this.all.flatMap(g => [g.t, +g.won, ...g.hash()]); }
 }
 
-/** A Sim with its guardians joined on. Stands in for `Sim` until the integration thread adds the three calls to sim.ts. */
-export class GuardedSim extends Sim {
-  guardians: Guardians;
-  constructor(level: Level, seed = 1) { super(level, seed); this.guardians = new Guardians(this, seed); }
-  override step(inp: Input): SimEvent[] { super.step(inp); this.guardians.tick(inp); return this.events; }
-  override prompt(): Trigger | null { return this.guardians.prompt() ?? super.prompt(); }
-  override hash() { let h = parseInt(super.hash(), 16); for (const c of this.guardians.hash().map(x => x.toFixed(6)).join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(16); }
-}
+/** Every Sim has its guardians now; the old name still works. */
+export { Sim as GuardedSim } from '../sim.ts';
