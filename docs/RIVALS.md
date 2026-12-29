@@ -57,7 +57,7 @@ Real doubts, for a lawyer before anything commercial:
 ## Weak points
 - Scourgers, embers and cherubs do not come back.
 - A hound is not seen to lose its head or leg when it falls: ordinary hounds cannot be cut through. The words say you cut its throat, or lamed it.
-- Their blows borrow the nearest clips. The weapon and pose are theirs, the footwork is not.
-- They have no voices.
+- Fiends still borrow the nearest clips for their own blows. Giants, archers and hounds have theirs: `tools/assets/rivals.py` draws them (`sh tools/assets/rivals.sh` makes both files), and `blow` in `src/render/rivals/index.ts` poses the hound.
+- Their voices are made by the sound thread, in `src/audio`.
 - The arena with its whole horde draws about 2.4 M triangles, twice the budget. One of these men is 20 k of them.
 
