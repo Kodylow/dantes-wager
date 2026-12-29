@@ -107,7 +107,7 @@ export class Actor {
   private gait: Gait | null = null; private steps: Gait = { who: 'hero', x: 0, z: 0, arms: 0, roll: 0, pitch: 0, gaze: 0, drop: 0, stand: null }; private going = false; private asleep = false; private brake = 0; private dash = 0; private cold = 0;
   private wear(floor: number) {
     const S = this.skin!, buzz = this.shiver && this.buzz < 0.25 ? (Math.floor(this.buzz * 120) & 1 ? 1 : -1) * 0.012 : 0; if (S.flash > 0) S.flash = Math.max(0, S.flash - this.live * 9); if (this.fresh) S.reset(); const wd = this.def.wind; this.wind.set(0.5 + this.gx + (wd?.[0] ?? 0), 0, 0.25 + this.gz + (wd?.[2] ?? 0));
-    S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : null, this.gait); this.skip ^= 1;
+    S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : this.bear, this.gait); this.skip ^= 1;
   }
   private idle: Cue | null = null; private dt = 0; private named = 0; private over1 = 0;
   /** If the clip on show is about to end, the feet go on from where it had them. */
@@ -268,11 +268,16 @@ export class Actor {
     const a = this.root.position, key = `${c.id}|${c.dur}`; if (this.beat === '') { this.again = 0; this.seatAt.copy(a); this.sx = this.sz = 0; }
     if (dt > 0) { const k = 1 - Math.exp(-dt * 7); this.sx += (clamp((a.x - this.seatAt.x) / dt, -20, 20) - this.sx) * k; this.sz += (clamp((a.z - this.seatAt.z) / dt, -20, 20) - this.sz) * k; } this.seatAt.copy(a);
     const waited = this.waited; this.waited = c.waits; if (key !== this.beat || c.waits && !waited && c.id !== 'held') { this.again = key === this.beat ? this.again + 1 : 0; this.beat = key; this.inert.cut(0.09); }
-    return RIDE_CUTS[this.again % 2 ? c.id + '2' : c.id] ?? RIDE_CUTS[c.id] ?? null;
+    // Each press before the last is a wrench of its own.
+    if (c.waits && SADDLE.n > this.tugs) { this.tug = 0; this.inert.cut(0.05); } this.tugs = c.waits ? SADDLE.n : 0; const w = this.tug; this.tug += dt; if (w < 0.36 && this.tug >= 0.36) this.inert.cut(0.12);
+    if (c.id.endsWith('-duck')) { const d = SADDLE.duck >= 0; if (d !== this.ducking) this.inert.cut(0.05); this.ducking = d; return RIDE_CUTS[d ? c.id + '2' : c.id] ?? null; } this.ducking = false;
+    return RIDE_CUTS[c.id === 'strap-cut' ? SADDLE.step === 2 !== (c.waits && SADDLE.n % 2 === 1 && this.tug >= 0.36 || !c.waits) ? c.id + '2' : c.id : this.again % 2 ? c.id + '2' : c.id] ?? RIDE_CUTS[c.id] ?? null;
   }
-  private waited = false;
+  private waited = false; private tug = 9; private tugs = 0; private ducking = false;
   private saddle(o: Pose, a: Act, c: Carry, dt: number) {
-    const t = a.loop ? c.t % a.loop : c.waits ? 0 : Math.min(c.t * a.m.dur / Math.max(0.05, c.dur), a.m.dur), T = this.time; a.m.sample(t, o, this.k); this.deep = a.m.deep; this.loose = true;
+    const T = this.time, g = this.tug, far = SADDLE.n / SADDLE.of, pull = c.waits && SADDLE.n > 0 ? clamp(g / 0.09) * (1 - 0.72 * ease(clamp((g - 0.2) / 0.3))) * (0.55 + 0.6 * far) : 0;
+    const t = this.ducking ? Math.min(SADDLE.duck, a.m.dur) : a.loop ? c.t % a.loop : c.waits ? a.slash && SADDLE.n > 0 && g < 0.36 ? 0.06 + g : (a.heave ?? 0) * pull : Math.min(c.t * a.m.dur / Math.max(0.05, c.dur), a.m.dur); a.m.sample(t, o, this.k); this.deep = a.m.deep; this.loose = true;
+    if (pull > 0 && !a.slash) { const n = (Math.sin(T * 61) + Math.sin(T * 47)) * 0.02 * pull; o[2] += 0.14 * pull; o[1] -= 0.05 * pull; o[3] += 0.2 * pull; o[6] += 0.24 * pull; o[8] += (SADDLE.n % 2 ? 0.2 : -0.2) * pull + n * 2; o[4] += (SADDLE.n % 2 ? 0.16 : -0.16) * pull; o[16] += n; o[13] += n; }
     if (a.run) {
       // Flat out, on the same stride as over any ground; the climb is in the lean.
       const w = this.w; this.vx = -w.sin * a.run; this.vz = -w.cos * a.run; if (this.skin) { Object.assign(this.steps, { who: 'hero', x: 0, z: -a.run, arms: 0, roll: Math.sin(T * 5) * 0.08, pitch: -0.1 - 0.3 * clamp(SADDLE.slope, 0, 0.9), gaze: 0, drop: 0.03, stand: null }); this.gait = this.steps; }
@@ -306,6 +311,7 @@ export class Actor {
     else { A.want = 0; A.rate = A.palm === 'down' && A.id === 'hero/name' ? 5 : 11; }
     A.w += (A.want - A.w) * (1 - Math.exp(-this.live * A.rate)); if (A.w < 0.002) A.w = 0; if (this.skin || !A.w) return; const o = this.o, k = A.w; o[7] += A.twist * k; o[6] += A.lean * k; o[10] -= A.twist * k; o[P.two] *= 1 - k; o[12] = mix(o[12], A.x, k); o[13] = mix(o[13], A.y, k); o[14] = mix(o[14], A.z, k); o[P.curl[0]] = mix(o[P.curl[0]], A.curl, k);
   }
+  /** What a foe does with its left arm, whatever the rest of it is doing. Set from outside. */ bear: Reach | null = null;
   private phase = ''; private arm: Reach = { w: 0, want: 0, rate: 10, x: 0, y: 0, z: 0, palm: 'up', curl: 0, twist: 0, lean: 0, id: '', t: 0 }; private tmp = new Float32Array(3);
   private air(o: Pose, p: Player, hsp: number) {
     const vy = p.vel.y, long = ease((hsp - 2) / 4), up = ease((vy + 4.5) / 10), fall = ease((-vy - 11) / 8), fl = Math.sin(this.time * 13), left = this.feet.phase < 0.5, sg = left ? 1 : -1; write(o, REST);

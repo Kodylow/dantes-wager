@@ -47,6 +47,6 @@ export class Shafts {
       const s = this.slots[i], q = s.of, k = i * 4; if (q) { const left = q.down ? 0 : Math.max(0.0001, q.land - q.t); if (q.down) s.fell = Math.max(0, s.fell) + dt; this.a[k] = q.p.x; this.a[k + 1] = q.p.z; this.a[k + 2] = q.yaw; this.a[k + 3] = q.lean * (q.down ? 0.28 : 0.28); this.b[k] = left; this.b[k + 1] = q.down ? q.blood : 0.35; this.b[k + 2] = -1; this.b[k + 3] = left < 1.25 ? 1 : 0; this.c[k] = Math.max(0, s.fell); any = true; }
       else if (s.broke >= 0 && s.broke < 3.2) { s.broke += dt; this.b[k] = 0; this.b[k + 2] = s.broke; any = true; } else this.b[k + 3] = 0;
     }
-    this.root.visible = any; this.stems.castShadow = g.shafts.length > 0; if (any) for (const q of this.at) q.needsUpdate = true;
+    this.root.visible = any; this.stems.castShadow = g.shafts.length > 0 && g.phase !== 'babel' && g.phase !== 'horn'; if (any) for (const q of this.at) q.needsUpdate = true;
   }
 }
