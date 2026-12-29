@@ -48,6 +48,7 @@ describe('dis', () => {
   it('gives his weight back a step at a time after the turn, by the stones or by the thigh', () => {
     const s = new GuardedSim(dis, 1), at = (y: number) => { s.player.p.x = 30; s.player.p.y = y; s.player.p.z = 40; return s.gravity; }; expect(at(-80)).toBe(1);
     for (const g of dis.gravities!) (s as unknown as { off: Set<string> }).off.delete(g.id); const felt = [-80, -70, -60, -52, -44].map(at); expect(felt[0]).toBeLessThan(0.4); expect(felt[4]).toBe(1); for (let i = 1; i < felt.length; i++) expect(felt[i]).toBeGreaterThan(felt[i - 1]);
+    const far = dis.route.findIndex(q => q.p.x === 24 && q.p.z === 72), out = trial({ ...dis, route: [...dis.route.slice(0, far + 1), { mode: 'run', p: { x: 27, y: -68.4, z: 85 }, r: 1.5 }, ...dis.route.slice(far + 1)] }, 1); expect(far).toBeGreaterThan(0); expect(out.ok, JSON.stringify(out)).toBe(true);
     const F = CENTRE + 0.5, Z = 29, p = (mode: 'run' | 'climb', x: number, y: number, z: number) => ({ mode, p: { x, y, z }, r: 1.2 }), a = dis.route.findIndex(q => q.p.x === 30.4), b = dis.route.findIndex((q, i) => i > a && q.p.x === 30 && q.p.z === Z - 0.2); expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a);
     const r = trial({ ...dis, route: [...dis.route.slice(0, a), p('run', 30.4, F + 1.6, Z + 2.6), p('climb', 30.4, F + 10, Z - 0.2), p('run', 23.4, F + 10.6, Z), p('climb', 17, F + 20, Z - 0.2), p('run', 23.6, F + 20.8, Z), ...dis.route.slice(b)] }, 1); expect(r.ok, JSON.stringify(r)).toBe(true);
   });

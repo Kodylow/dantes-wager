@@ -75,7 +75,7 @@ for (const x of [-48.9, 48.9]) put('a', 'void', x, 8.9, 216, 1, 360, 10, { climb
 put('a', 'ice', -25.4, 9, 195.5, 33, 6, 11); put('a', 'ice', 18, 8, 199, 10.4, 4, 10); put('a', 'ice', 39.6, 8, 203.4, 5.4, 5, 10);
 put('a', 'ice', 2, 5.5, 196, 22, 8, 7, { climb: true }); k.go('climb', 4, 5.5, 197.5);
 put('a', 'ice', -4, 12, 188.5, 26, 7, 14, { climb: true }); k.go('climb', 0, 12, 189); k.go('run', -6, 12, 188);
-scene('dis-behold', 0, 9, 188.5, 84, 20, 7.4, 'Climb his arm. It is the only road');
+scene('dis-behold', 0, 11, 188.5, 104, 25, 7.4, 'Climb his arm. It is the only road');
 // Secret: the spire of straws. Three hard leaps and two climbs to the souls no one names.
 put('a', 'ice', 15.4, 12.6, 187, 4, 4, 14, { climb: true }); put('a', 'ice', 23.6, 13.4, 184, 3.4, 3.4, 15, { climb: true }); put('a', 'ice', 31, 21, 180, 5, 5, 23, { climb: true }); put('a', 'ice', 34, 30, 172.5, 7, 7, 32, { climb: true });
 triggers.push({ id: 't-dis-straws', zone: zone(34, 31, 172.5, 8, 4, 8), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'dis-straws' }] });
@@ -144,7 +144,7 @@ const thigh = (x: number, top: number, h: number, w = 5) => { twin('c', 'fell', 
 twin('c', 'fell', 30.4, FACE + 1.6, HAUNCH_Z + 1.4, 5, 6.4, 3, { climb: true });
 thigh(30.4, FACE + 10, 9);
 thigh(23.4, FACE + 10.6, 3); twin('c', 'fell', 17, FACE + 11.2, HAUNCH_Z + 1, 4.6, 6.4, 3, { climb: true });
-thigh(17, FACE + 20, 9.4);
+thigh(17, FACE + 20, 9.4); save('cp-hands', 17, FACE + 21, HAUNCH_Z, 5, 4, 5);
 thigh(23.6, FACE + 20.8, 3); twin('c', 'fell', 30, FACE + 21.4, HAUNCH_Z + 1, 4.8, 6.4, 3, { climb: true });
 thigh(30, FACE + 31, 10);
 /** Weight. "The point to which things heavy draw from every side" (34.110-111): there is almost none at the centre, and it comes back with every metre climbed.
@@ -156,12 +156,14 @@ const hung = (x: number, y: number, z: number, w = 6, d = 6, h = 3.4) => { const
 k.go('run', 30.4, FACE + 1.6, HAUNCH_Z + 3);
 on(hung(38.4, -79.6, 42)); { const q = hung(33.4, -76.2, 51.8, 6.4, 6.4); breath(q, 2.7, 0); } on(hung(20.4, -74.4, 59)); save('cp-hung', 20.4, -73.4, 59, 6, 5, 6, 'Weight is coming back.');
 on(hung(24, -72.6, 72)); on(hung(37, -70.6, 73, 5, 5)); { const q = hung(42.4, -67.8, 65.8, 5.4, 5.4); breath(q, 2.2, 1.2); } on(hung(46.4, -66.2, 52, 5, 5));
+// Off the road, a long leap out: what the stones are, and what they fled from. Only those who trust the lightness hear it.
+hung(27, -68.4, 85, 7, 6); triggers.push({ id: 't-dis-fall', zone: zone(27, -67.4, 85, 7, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'dis-fall' }] });
 { hung(43, -57.4, 41, 6, 5, 12); k.go('climb', 43, -57.4, 41); save('cp-thigh', 43, -56.4, 41, 6, 4, 5); }
 on(hung(40, -56.4, 32.4, 4.6, 4.6)); k.go('climb', 30, FACE + 31, HAUNCH_Z - 0.2);
 // The rock closes round the thigh. Leap away from him, for the first time, onto stone.
 const FLOOR = TOMB.foot;
 put('b', 'rock', 30, FLOOR, 41, 22, 11, 12, { climb: true }); k.go('climb', 30, FLOOR, 38.5); k.go('run', 31, FLOOR, 43);
-scene('dis-legs', 31, FLOOR + 1, 42, 22, 5, 8, 'Follow the sound of water'); triggers.at(-1)!.after = 'turned';
+scene('dis-legs', 28, FLOOR + 1, 51.2, 60, 7, 30, 'Follow the sound of water'); triggers.at(-1)!.after = 'turned';
 
 // The whole floor of the cave is ground, with the hole he comes up through left open, and its walls are walls.
 // None of it exists until the world has turned: before that, this height is where he descends between the hair and the ice.

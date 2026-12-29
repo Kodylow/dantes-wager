@@ -231,7 +231,7 @@ export function world(rand: Rand): Object3D {
 /** Slow to start, as a great wheel is, with one catch halfway where he labours. */
 const heave = (u: number) => { const e = u * u * u * (u * (u * 6 - 15) + 10); return Math.max(0, Math.min(1, e + 0.022 * Math.sin(u * Math.PI * 4) * u * (1 - u) * 4)); };
 /** Where the player stands when each scene plays, so a scene is lit and staged right however it is reached. */
-const STAND: Record<string, V3> = { 'dis-mill': { x: 0, y: 0, z: SHORE - 8 }, 'dis-hand': { x: -36, y: RIFT, z: 254 }, 'dis-behold': { x: 0, y: 12, z: 190 }, 'dis-straws': { x: 34, y: 30, z: 172 }, 'dis-mouths': { x: -50, y: 40, z: 5 }, 'dis-legs': { x: 31, y: TOMB.foot, z: 43 }, 'dis-stars': { x: TOMB.x + 38, y: TOMB.lip, z: TOMB.z - 2 } };
+const STAND: Record<string, V3> = { 'dis-mill': { x: 0, y: 0, z: SHORE - 8 }, 'dis-hand': { x: -36, y: RIFT, z: 254 }, 'dis-behold': { x: 0, y: 12, z: 190 }, 'dis-straws': { x: 34, y: 30, z: 172 }, 'dis-mouths': { x: -50, y: 40, z: 5 }, 'dis-fall': { x: 26, y: -68.4, z: 86 }, 'dis-legs': { x: 31, y: TOMB.foot, z: 43 }, 'dis-stars': { x: TOMB.x + 38, y: TOMB.lip, z: TOMB.z - 2 } };
 /** Among the hanging stones he is on the next one up. */
 const among = (p: V3) => p.x > 5 && p.x < 60 && p.y < -47;
 const passed = (p: V3, g: Vector3) => among(p) ? g.y < p.y + 0.6 || g.y > p.y + 14 || g.x > 52 : p.x > 60 ? g.x < p.x - 6 : p.y < -4 ? g.y > p.y + 6 : g.z > p.z + 2 && p.y > -4;

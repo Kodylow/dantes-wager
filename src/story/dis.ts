@@ -58,6 +58,15 @@ const scenes: Scene[] = [
     ],
   },
   {
+    id: 'dis-fall', canto: 'Canto XXXIV',
+    teach: { point: 'Hell is the wound he made. He fell on this side, and the land fled from him: the rock that recoiled stands above as the mountain of Purgatory.', source: 'Inferno 34.121-126.' },
+    shots: [
+      { dur: 5.5, from: at(24, -66.9, 92), to: at(23.4, -66.7, 90.6), look: at(27, -67.2, 82), lookTo: at(28, -66.4, 78), fov: 50, cast: [virgil(27.6, -68.4, 84, 0.2, 'point'), dante(25.8, -68.4, 86, -0.1)], line: say('Virgil', 'Upon this side he fell down out of heaven', 121) },
+      { dur: 7, from: at(56, -60, 96), to: at(60, -56, 92), look: at(24, -66, 52), lookTo: at(20, -60, 44), fov: 56, line: say('Virgil', 'And all the land, that whilom here emerged, for fear of him made of the sea a veil', 122, 123) },
+      { dur: 5.5, from: at(29.6, -66.6, 89.6), to: at(29, -66.5, 90), look: at(26.6, -67.2, 84.6), fov: 44, cast: [virgil(27.4, -68.4, 84, 0.2), dante(25.6, -68.4, 85.4, -0.4)], line: say('Virgil', 'Left the place vacant here, and back recoiled.', 126) },
+    ],
+  },
+  {
     id: 'dis-legs', canto: 'Canto XXXIV',
     teach: { point: 'Nothing about him has changed. Only where you stand has changed, and from here the lord of the world is a pair of legs in a hole.', source: 'Inferno 34.88-120; the second sentence is our reading.' },
     shots: [
