@@ -2,7 +2,7 @@
  *  A body that Dante has in his hands is a full figure until it is done with. */
 import { Group, Matrix4, Object3D, Quaternion, Vector3, type Mesh, type MeshStandardMaterial, type Scene, type SkinnedMesh } from 'three/webgpu';
 import type { Enemy, Sim } from '../../sim/sim.ts';
-import type { Lost, V3 } from '../../sim/types.ts';
+import type { V3 } from '../../sim/types.ts';
 import { angDiff, clamp, hdist } from '../../sim/math.ts';
 import { makeRig, marksOf, ready, type BodyId } from '../assets/index.ts';
 import { paceOf } from '../assets/crowd.ts';
@@ -12,15 +12,10 @@ import { FoeReader } from '../body/cue.ts';
 import { DUEL } from '../body/scene.ts';
 import { named, when } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
+import type { Knock, Wreck } from './wreck.ts';
 import { film, read, rows, sheet, skinOf, type Film } from './film.ts';
 import { Host, shards, type Look, type Shard } from './host.ts';
 
-/** What tumbles the dead. */
-export interface Tumbler {
-  fall(f: { bones: Float32Array; vel: V3; blow: Enemy['blow']; lost: Lost[]; size: number }): number;
-  pose(handle: number, out: Float32Array, at: number): void; asleep(handle: number): boolean; drop(handle: number): void;
-  hero(p: V3, vel: V3): void; shove(p: V3, r: number, v: V3, lift?: number): void; update(dt: number): void; dispose(): void;
-}
 const NEAR = 15, NEAR_M = 9, LITTER = 110, WANT = /^(umbra|fiend)\//, hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 /** Procedural motions that have no recording, and the nearest that has one. */
 const STAND_IN: [RegExp, string, number?][] = [[/\/(held|kneel|spared)$/, 'broken'], [/\/down\//, 'down'], [/\/land$/, 'down', 0.45], [/\/fall$/, 'launch'], [/\/getup/, 'getup'], [/\/block$/, 'flinchF'], [/death\/(thrown|air|lying|asleep)/, 'deathB']];
@@ -29,16 +24,18 @@ class One {
   constructor(e: Enemy) { this.e = e; this.seed = hash(e.id); this.size = 0.95 + 0.17 * hash(e.id + 'h'); this.phase = hash(e.id + 'p'); this.hp = e.hp; }
 }
 export class Legion {
-  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Tumbler | null = null; private actors: Actor[] = []; private box = new Group();
+  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Wreck | null = null; private over = false; private pushed = new Set<number>(); private actors: Actor[] = []; private box = new Group();
   static fits(sim: Sim) { return !!sim.level.horde && ready('fiend-far'); }
   constructor(scene: Scene, sim: Sim) {
     this.scene = scene; this.sim = sim; const close = ready('fiend') ? 'fiend' : 'fiend-far', a = skinOf(close), b = skinOf('fiend-far'), F = this.F = film('fiend-far', c => WANT.test(c)), rig = makeRig('fiend-far'), w = rig.hold('Right', 'cleaver')!; let steel!: Mesh; w.traverse(o => { if ((o as Mesh).isMesh) steel = o as Mesh; });
     rig.root.updateMatrixWorld(true); const at = new Matrix4().copy(rig.bone('RightHand').matrixWorld).invert().multiply(steel.matrixWorld), wide = F.wide; this.down = new Float32Array(wide * LITTER * 2 * 4); this.bones = sheet(this.down, wide, LITTER * 2); for (let i = LITTER - 1; i >= 0; i--) this.free.push(i);
     const M = (o: Mesh | SkinnedMesh) => o.material as MeshStandardMaterial, held = { bone: 'RightHand', at }; this.near = new Host(a.geometry, M(a), F, F.tex, NEAR + 4, 'horde-near'); this.shade = new Host(b.geometry, M(b), F, F.tex, NEAR + 4, 'horde-shade', null, true); this.far = new Host(b.geometry, M(b), F, F.tex, 160, 'horde-far'); this.arms = new Host(steel.geometry, M(steel), F, F.tex, 160, 'horde-arms', held);
-    this.dead = new Host(b.geometry, M(b), F, this.bones, LITTER * 3, 'horde-dead'); this.deadArms = new Host(steel.geometry, M(steel), F, this.bones, LITTER, 'horde-dead-arms', held); this.box.name = 'horde'; for (const h of [this.near, this.shade, this.far, this.arms, this.dead, this.deadArms]) this.box.add(h.mesh); scene.add(this.box);
+    this.dead = new Host(b.geometry, M(b), F, this.bones, LITTER * 3, 'horde-dead'); this.deadArms = new Host(steel.geometry, M(steel), F, this.bones, LITTER, 'horde-dead-arms', held); this.box.name = 'horde'; for (const h of [this.near, this.shade, this.far, this.arms, this.dead, this.deadArms]) this.box.add(h.mesh); scene.add(this.box); this.coming = this.tumble().catch(e => { console.error('the dead will not tumble', e); });
   }
-  /** Bodies fall by the clips until this has come. */
-  tumble(w: Tumbler) { this.wreck = w; }
+  /** Settled once the dead can tumble. */ readonly coming: Promise<void>;
+  /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
+  /** What tumbles the dead is a megabyte of its own and comes a moment later. Until then they fall as statues do. */
+  private async tumble() { const m = await import('./wreck.ts'); await m.Wreck.load(); if (!this.over) this.wreck = new m.Wreck(this.sim.level.solids, { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, { most: 48 }); }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */
   rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; const o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => { o.e = q; o.dt = dt; o.live = true; }, pose: () => {} }; }
 
@@ -66,7 +63,7 @@ export class Legion {
   /** Down it goes: from here on it is a thing. */
   private drop(o: One) {
     const e = o.e; if (!this.free.length) { let k = this.laid.findIndex(l => l.wreck < 0 || this.wreck!.asleep(l.wreck)); if (k < 0) k = 0; this.lift(this.laid.splice(k, 1)[0]!); } o.row = this.free.pop()!; this.laid.push(o); const bones = this.stand(o);
-    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, blow: e.blow, lost: e.lost, size: o.size }); }
+    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, blow: e.blow && { ...e.blow, force: clamp(2 + e.blow.force * 2, 3, 13) }, lost: e.lost, size: o.size }); }
     const F = this.F, inv = new Matrix4(), b = new Matrix4(); if (o.wreck < 0) for (let i = 0; i < F.names.length; i++) { b.fromArray(bones, i * 16); inv.fromArray(F.inverses, i * 16); rows(b.multiply(inv), this.down, (o.row * F.wide + i * 3) * 4); }
   }
   private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; this.all.delete(o.e.id); }
@@ -86,7 +83,7 @@ export class Legion {
       if (e.state === 'dead') { if (o.live || o.shown) { o.wet = 0.38 + 0.16 * o.seed; this.drop(o); this.gone(o); } continue; } this.gone(o); if (o.live) this.act(o); o.shown = true; live.push([hdist(o.root.position, eye), o]); o.live = false;
     }
     live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; h.put(L); if (h === this.near) this.shade.put(L); this.arms.put(L); });
-    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.wreck.update(dt); }
+    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); }
     let moved = false; for (const o of this.laid) {
       if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; const L = this.look(o, shards(o.e.lost)[0]!); L.x = L.y = L.z = L.yaw = L.mix = 0; L.size = 1; L.a = L.b = o.row; L.gone = Math.min(1, o.lying);
       for (const q of shards(o.e.lost)) { L.shard = q; this.dead.put(L); } if (!o.e.lost.includes('armR')) { L.shard = shards(o.e.lost)[0]!; this.deadArms.put(L); }
@@ -95,7 +92,11 @@ export class Legion {
   }
   private L: Look = { x: 0, y: 0, z: 0, size: 1, yaw: 0, a: 0, b: 0, mix: 0, shard: { mask: 0, piece: -1 }, wet: 0, seed: 0, flash: 0, char: 0, frost: 0, gone: 0 };
   private look(o: One, shard: Shard): Look { const L = this.L, p = o.root.position, a = this.sim.arsenal.ails.get(o.e.id); L.x = p.x; L.y = p.y; L.z = p.z; L.size = o.size; L.yaw = o.root.rotation.y; L.a = o.now; L.b = o.was; L.mix = o.over > 0 ? o.fade / o.over : 0; L.mix = L.mix * L.mix * (3 - 2 * L.mix); L.shard = shard; L.wet = o.wet; L.seed = o.seed; L.flash = o.flash; if (a?.has('burning')) o.tilt = Math.min(1, o.tilt + 0.02); L.char = o.tilt; L.frost = a?.has('frozen') ? 1 : 0; L.gone = 0; return L; }
-  /** Something great goes through them: the dead are thrown with the living. */
-  shove(p: V3, r: number, v: V3, up = 0) { this.wreck?.shove(p, r, v, up); }
-  dispose() { this.scene.remove(this.box); for (const h of [this.near, this.shade, this.far, this.arms, this.dead, this.deadArms]) h.dispose(); for (const a of this.actors) this.scene.remove(a.root); this.wreck?.dispose(); this.bones.dispose(); }
+  /** When something great goes through them, the dead are thrown with the living. */
+  private great(dt: number) {
+    const W = this.wreck!; for (const d of this.sim.rites.dooms.live) { const x = -Math.sin(d.yaw), z = -Math.cos(d.yaw);
+      if (d.kind === 'earth' || d.kind === 'ice') { const n = d.id * 8 + d.phase; if (d.phase > 0 && !this.pushed.has(n)) { this.pushed.add(n); W.shove(d.at, d.kind === 'earth' ? 8.5 : 5.5, { x: 0, y: 0, z: 0 }, d.kind === 'earth' ? 7 : 5); } continue; }
+      if (d.over) continue; const v = d.kind === 'wind' ? 16 : d.kind === 'water' ? 11 : 6, k = Math.min(1, dt * 5); for (const side of d.kind === 'wind' ? [-0.6, 0, 0.6] : [-0.4, 0, 0.4]) W.shove({ x: d.from.x + (x + z * side) * d.r, y: d.from.y + 0.4, z: d.from.z + (z - x * side) * d.r }, 3.2, { x: x * v * k, y: 0, z: z * v * k }, (d.kind === 'wind' ? 6 : 3) * k); }
+  }
+  dispose() { this.over = true; this.scene.remove(this.box); for (const h of [this.near, this.shade, this.far, this.arms, this.dead, this.deadArms]) h.dispose(); for (const a of this.actors) this.scene.remove(a.root); this.wreck?.dispose(); this.bones.dispose(); }
 }
