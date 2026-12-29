@@ -15,7 +15,7 @@ import type { Rival } from './rivals/record.ts';
 import { POWERS } from './arsenal/powers.ts';
 import { DOOM, type DoomKind } from './arsenal/doom.ts';
 import { Grasp, type Hand, type Source } from './combat/grasp.ts';
-import { heroMove, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
+import { heroMove, quickOf, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
 import { Flight } from './flight.ts';
 import { Rites } from './arsenal/keeper.ts';
 import type { PowerId, WeaponId } from './arsenal/types.ts';
@@ -351,7 +351,7 @@ export class Sim {
       case 'dive': return this.diving();
       case 'climb': return this.climbing(inp, dx, dz);
       case 'fly': return this.flight.step(inp, dx, dz, b => this.take(b));
-      case 'finish': this.fight.finishing(); if (!this.fight.freed || (P.state as PlayerState) !== 'finish') return; if (!this.buf.attack && !this.buf.heavy && !this.buf.dodge) return; this.fight.leave(); this.set('ground'); break;
+      case 'finish': this.fight.finishing(); if (!this.fight.freed || (P.state as PlayerState) !== 'finish') return; if (!this.buf.attack && !this.buf.heavy && !this.buf.dodge && !((inp.mx || inp.mz) && quickOf(P.fin!.id))) return; this.fight.leave(); this.set('ground'); break;
       case 'ask': this.rites.asking(); break;
       case 'dodge': if (P.t >= T.dodgeDur) this.set('ground'); P.sinceDodge = 0; break;
       case 'parry': if (inp.parry && P.t >= this.parryWindow + 0.05) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('guard'); } else if (P.t >= T.parryDur) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('ground'); } break;
@@ -413,8 +413,10 @@ export class Sim {
       const w = this.windAt(P.p), f = this.surfaceAt(P.p), run = this.matter.current(P.p), flow = f?.kind === 'river' ? f.flow : run ? { x: run.x * Math.min(0.6, run.deep), z: run.z * Math.min(0.6, run.deep) } : undefined; P.inWind = !!(w.x || w.z);
       // Feet hold at a brink: wind on the ground hampers, but never carries anyone over a deadly edge.
       if (P.inWind) { const l = Math.hypot(w.x, w.z), g = this.world.ground(P.p.x + w.x / l * 0.5, P.p.z + w.z / l * 0.5, P.p.y + T.step, 0.05); if (!g || g.y < P.p.y - 5) w.x = w.z = 0; }
-      P.p.x += (P.vel.x + w.x * 0.12 + (flow?.x ?? 0)) * DT; P.p.z += (P.vel.z + w.z * 0.12 + (flow?.z ?? 0)) * DT;
+      const from = { ...P.p }; P.p.x += (P.vel.x + w.x * 0.12 + (flow?.x ?? 0)) * DT; P.p.z += (P.vel.z + w.z * 0.12 + (flow?.z ?? 0)) * DT;
       this.world.push(P.p, T.radius, T.height, T.step);
+      // Pushed out on the far side of a wall: he never went through it.
+      if (hdist(from, P.p) > 0.3 && this.world.ray({ ...from, y: from.y + 1.2 }, { ...P.p, y: from.y + 1.2 }) < 1) { P.p = from; P.vel.x = P.vel.z = 0; }
       const g = this.world.ground(P.p.x, P.p.z, P.p.y + T.step + 0.02);
       if (g && g.y >= P.p.y - T.step - 0.05) {
         P.p.y = g.y; P.vel.y = 0; P.on = g.s;
