@@ -77,7 +77,7 @@ box('masonry', 56, 63.5, -164, -155, -16, 48, true); k.go('climb', 58, -16, -159
 box('masonry', 67, 70, -155, -152, -15.5, 1.5); k.go('run', 68.5, -15.5, -153.5);
 box('masonry', 74, 77.5, -157, -153.5, -15, 1.5); k.go('run', 76, -15, -156);
 box('masonry', 70, 80, -169, -160, -4, 60, true); k.go('climb', 76, -4, -162); k.go('leap', 72, R, -182, 3);
-// The current is a steady wind, not a `river`: it must carry a leap as well as a step.
+// The current is two things: a steady wind, which carries a leap, and a `river` of bodies, which carries off whoever stands, over any edge.
 box('road', 44, 90, -192, -172, R, 5); k.go('run', 49, R, -182);
 box('road', -24, 35, -192, -172, R, 5); k.go('gust', 30, R, -182); box('bone', 8, 8.6, -188, -176, R + 1, 1.2); k.go('run', -20, R, -182);
 box('road', -50, -32.5, -192, -172, R, 5); k.go('gust', -37, R, -182); k.go('run', -46, R, -182);
@@ -97,6 +97,7 @@ export const SECRET: RoutePoint[] = [
 // --- 4. The stragglers' road: the rule turned over. The way on is upstream, and only stillness, behind a stone, is safe ---
 const S = PLAN.stragglers;
 box('road', S.x0, S.x1, S.z0, S.z1, S.y, 21); k.go('run', -112, S.y, -216.5);
+for (let i = 0; i < 5; i++) box('rock', -102 + i * 17.6, -85 + i * 17.6, -214.4 - (i % 2) * 0.5, -212, S.y + 3.8 + (i * 7 % 5) * 0.5, 9); // a broken bank on the ring side, so that nobody is swept back into the pit
 for (const [i, [x, z]] of S.stones.entries()) { box('rock', x, x + 1.8, z - S.lee, z + S.lee, S.y + 3.6, 4.4); const side = i % 2 ? 1 : -1; k.go('run', x - 1.6, S.y, z); k.go('run', x + 0.9, S.y, z + side * (S.lee + 1.5), 1.4); }
 
 // --- 5. The dismal shore: nothing hunts you here -----------------------------------------------------------------------
@@ -138,6 +139,8 @@ S.stones.forEach(([x, z], i) => {
   exposed.push(a, { x0: x - LEE, x1: x, z0: S.z0, z1: z - S.lee }, { x0: x - LEE, x1: x, z0: z + S.lee, z1: S.z1 });
 });
 { const a = { x0: S.stones[S.stones.length - 1][0], x1: S.x1 - 9, z0: S.z0, z1: S.z1 }; open.push(a); exposed.push(a); }
+
+k.river(zone(32, R + 1, -112, 144, 3, 18), at(0.4, 0, 0), { slow: 1 }); k.river(zone(-17, R + 1, -182, 214, 3, 18), at(-0.4, 0, 0), { slow: 1 });
 
 export default level(k, {
   id: 'gate', title: 'The Gate and Acheron', canto: 'Canto III', mood: LIVID, spawn: at(0, 0, 160), yaw: 0, killY: -58,
@@ -181,7 +184,7 @@ export default level(k, {
     { id: 'hall3', cleared: 'hall2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the tower in the pit' }] },
     { id: 'east', zone: zone(29, -42, -158.5, 17, 4, 8), actions: [{ do: 'objective', text: 'Climb the tower in the pit' }] },
     { id: 'tower', cleared: 'tower', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
-    { id: 'top', zone: zone(75, -3, -164, 10, 3, 9), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Dive into the running, and ride the ring west' }, { do: 'hint', text: 'These gaps are too wide to leap alone. Leap with the current' }] },
+    { id: 'top', zone: zone(75, -3, -164, 10, 3, 9), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Dive into the running, and ride the ring west' }, { do: 'hint', text: 'These gaps are too wide to leap alone. Run with them and press jump at the edge' }] },
     { id: 'refusal', zone: zone(-51, -9, -137, 6, 4, 7), interact: 'Look', actions: [{ do: 'cutscene', id: 'gate.refusal' }, { do: 'checkpoint' }] },
     { id: 'ride', zone: zone(67, R + 1, -182, 46, 4, 20), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hornets2', on: true }] },
     { id: 'ride2', zone: zone(-67, R + 1, -182, 14, 4, 20), actions: [{ do: 'checkpoint' }] },

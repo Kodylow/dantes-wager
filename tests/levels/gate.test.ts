@@ -17,9 +17,9 @@ describe('gate', () => {
   it('carves the poem, word for word', () => expect(INSCRIPTION).toEqual((poem as Record<string, string[]>)['3'].slice(0, 9).map(l => l.replace(/[“”]/g, ''))));
   // The rule of the circle: every break in the road needs the current. One at a time, so an easy gap cannot hide behind a hard one.
   describe.each(PLAN.lanes.flatMap(l => l.gaps.map(g => [l.dir, g[0], g[1], (l.z0 + l.z1) / 2] as const)))('gap, direction %i, %f to %f', (dir, a, b, z) => {
-    const near = dir > 0 ? a : b, far = dir > 0 ? b : a, end: RoutePoint = { p: at(far + dir * 2.5, PLAN.road, z), mode: 'run' }, l = stretch([near - dir * 6, PLAN.road, z], -dir * Math.PI / 2, [end], end);
+    const near = dir > 0 ? a : b, far = dir > 0 ? b : a, end: RoutePoint = { p: at(far + dir * 2.5, PLAN.road, z), mode: 'gust' }, l = stretch([near - dir * 6, PLAN.road, z], -dir * Math.PI / 2, [end], end);
     it('opens with the current', () => expect(play(new Sim(l), EXPERT, 1, 30)).toMatchObject({ ok: true, deaths: 0 }));
-    it('is shut without it', () => expect(play(new Sim({ ...l, winds: [] }), EXPERT, 1, 30).ok).toBe(false));
+    it('is shut without it', () => expect(play(new Sim({ ...l, winds: [], route: [{ ...end, mode: 'run' }] }), EXPERT, 1, 30).ok).toBe(false));
   });
   it('carries off whoever stands still in the road', () => { const s = new Sim(stretch([14, PLAN.road, -110], 0, [], { p: at(0, 900, 0), mode: 'run' })); while (!s.deaths && s.time < 40) s.step(NO_INPUT); expect(s.deaths).toBe(1); });
   it('lets the wasps find whoever only drifts, on both straights, and not whoever runs', () => {
