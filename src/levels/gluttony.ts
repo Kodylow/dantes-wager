@@ -68,7 +68,7 @@ put('stone', -26.6, 0.44, -78, 17.6, 17, 2);
 // The end wall, the blocks, and a walk along the far side for whoever gets over.
 put('wall', 0, 12.6, -103, F.half * 2, 2.4, 14); put('wall', 0, 6.6, -105.2, F.half * 2, 2, 8);
 put('stone', -9.6, 1.4, -99.6, 3, 3.4, 2.4); run(-9.6, 1.4, -99.6);
-H.blocks.forEach(([x, y], i) => { k.mover(k.slab(x, y + 11, -100.3, 4, 2.8, 3, { id: `block-${i}`, skin: 'bark', hidden: true }), [at(0, 0, 0), at(0, -11, 0)], { id: `block-drop-${i}`, mode: 'once', speed: 4, off: true }); k.go('run', x, y, -100.3); });
+H.blocks.forEach(([x, y], i) => { const m = k.mover(k.slab(x, y + 11, -100.3, 4, 2.8, 3, { id: `block-${i}`, skin: 'bark', hidden: true, climb: true }), [at(0, 0, 0), at(0, -11, 0)], { id: `block-drop-${i}`, mode: 'once', speed: 4, off: true }); k.route.push({ p: at(x, y, -100.3), mode: 'ride', on: m.solid, r: 1.6 }); });
 run(4, 12.6, -103); run(-6, 6.6, -105.2);
 // Beside the high table: the pan that only a full belly sinks, and the spout to stand under.
 k.mover(k.slab(H.pan.x, H.pan.y, H.pan.z, 3, 3, 0.7, { id: 'pan', skin: 'iron', hidden: true }), [at(0, 0, 0), at(0, -0.7, 0)], { id: 'pan-sink', mode: 'once', speed: 0.6, off: true });
@@ -79,7 +79,13 @@ put('stone', G.yard.x, G.yard.y, G.yard.z - 1, 28, 26, 3); put('stone', G.yard.x
 put('timber', -6, 5.2, -108.6, 0.9, 7.4, 0.6); run(-6, 5.2, -110.5);
 put('wall', -13, 1.5, -119, 6, 0.7, 1); put('wall', 1, 1.5, -121, 6, 0.7, 1); put('wall', -9, 1.5, -133, 6, 0.7, 1);
 put('stone', -16, 4.6, -128, 5, 6, 4.4); put('stone', 4, 4.6, -132, 5, 6, 4.4);        // ovens
-k.go('fight', -6, 0.5, -125); run(-6, 0.5, -136);
+put('stone', -11, 2.4, -129.6, 3, 3, 2.4);
+k.go('fight', -6, 0.5, -125);
+// The damper: open it and the kitchen wakes. The ovens spit across the yard, and the draught turns the meat-rail in the larder.
+run(-11, 2.4, -129.6); run(-15, 4.6, -128.6); k.go('interact', G.damper.x, G.damper.y, G.damper.z);
+k.jet(zone(-6, 1.9, -131, 14.6, 2.8, 2.2), { id: 'oven-a', off: true, rest: 2.2, warn: 0.9, on: 1.1 });
+k.jet(zone(-6, 1.9, -136.2, 14.6, 2.8, 2.2), { id: 'oven-b', off: true, rest: 2.2, warn: 0.9, on: 1.1, phase: 2 });
+run(-6, 0.5, -127.5); run(-6, 0.5, -133.6); run(-6, 0.5, -138.6);
 // The great chimney: the hard way up, to two who shelter one another.
 { const c = G.chimney;
   put('stone', 12.5, 1.6, -124, 5, 5, 3); put('stone', 19, 2.6, -121, 3.4, 3.4, 5);
@@ -92,10 +98,15 @@ k.go('fight', -6, 0.5, -125); run(-6, 0.5, -136);
 const L = G.larder;
 const beam = (x: number, y: number, z: number, w: number, d: number) => { put('timber', x, y, z, w, d, 0.7); if (d > w) { run(x, y, z + d / 2 - 1); run(x, y, z - d / 2 + 1); } else run(x, y, z); };
 pier(-6, 0, -141, 3.6, 3, 8); k.go('climb', -6, 8, -141);
-beam(-6, 8.6, -148, 1.1, 7); beam(-9.5, 9.5, -155.4, 9, 1.1); beam(-12, 10.4, -162, 1.1, 7);
-pier(-14.2, 0, -161, 2.4, 3, 10.4);                                                       // back up, for whoever falls
-put('wall', L.x, L.y, L.z, 20, 12, 1.6); put('wall', L.x, L.y - 1.6, L.z, 3, 3, 7);
-for (const [x, z, w, d] of [[L.x - 9.7, L.z, 0.6, 12], [L.x + 9.7, L.z, 0.6, 12], [L.x + 3, L.z + 5.7, 13, 0.6], [L.x + 4, L.z - 5.7, 11, 0.6]] as const) put('wall', x, L.y + 0.9, z, w, d, 1);
+beam(-6, 9.1, -146.5, 1.6, 6); put('timber', -9.6, 10.1, -149.4, 2.8, 3, 0.7); run(-9.6, 10.1, -149.6);
+// The meat-rail: six carcasses on hooks, going round for ever once the draught turns them. It passes over the carver's back. Stay on and it
+// carries you past him, to the far pier: fall on him, face him, or let him work.
+{ const path = [at(0, 0, 0), at(0, 0, -21), at(10, 0, -21), at(10, 0, 0)], T = 62 / 3.2;
+  const hooks = Array.from({ length: 6 }, (_, i) => k.mover(k.slab(-9.6, 10.8, -153.6, 2.6, 2.6, 0.6, { id: `hook-${i}`, skin: 'iron', hidden: true }), path, { id: `rail-${i}`, mode: 'loop', speed: 3.2, phase: i * T / 6, off: true }));
+  k.route.push({ p: at(-9.6, 10.8, -165), mode: 'ride', on: hooks[0].solid, r: 1.4 }); }
+pier(-4, 0, L.z + 6.9, 3.4, 1.8, 8); pier(-13.6, 0, -156, 2.4, 3, 9.6);                                                       // back up, for whoever falls
+put('wall', L.x, L.y, L.z, 20, 12, 1.6); put('wall', L.x, L.y - 1.6, L.z, 3, 3, 7); put('stone', L.x + 6, L.y + 1.2, L.z + 3.4, 5, 3, 1.4); put('timber', L.x - 6.4, L.y + 0.9, L.z + 1.6, 2.4, 1.6, 1);   // the block he works at
+for (const [x, z, w, d] of [[L.x - 9.7, L.z, 0.6, 12], [L.x + 9.7, L.z, 0.6, 12], [L.x + 3, L.z + 5.7, 13, 0.6], [L.x + 4, L.z - 5.7, 11, 0.6]] as const) put('wall', x, L.y + 0.4, z, w, d, 1);
 k.go('fight', L.x, L.y, L.z + 1);
 pier(-8.5, 0, -181.5, 3.4, 2.6, 14.6); k.go('climb', -8.5, 14.6, -181.5);   // clear of the floor above, so it can be climbed from the filth too
 beam(-8.5, 14.6, -188.5, 1.1, 7); beam(-6.6, 13.8, -198, 1.1, 6);
@@ -103,10 +114,11 @@ for (const [x, z, h] of [[-19, -160, 17], [-19, -182, 13], [9, -166, 19], [9, -1
 
 put('wall', 0, 8, -202.2, F.half * 2, 1.6, 9);                                           // the larder's far wall: the filth is no short cut
 
-// 4b. The broken aqueduct: hail in earnest, a cross-wind, and no floor worth falling to.
-const aq: [number, number, number, number][] = [[-5, 9, -207, 7], [-5, 9.4, -219.5, 8], [-1, 9.4, -231.5, 7], [1.5, 9, -243, 16]];
-for (const [x, y, z, d] of aq) { put('wall', x, y, z, 3.4, d, 2.2); put('wall', x, y - 2.2, z, 2.2, 2.6, y); run(x, y, z); }
-pier(4.2, 0, -243, 2, 3.4, 9);                                                             // back up, for whoever is shot off it
+// 4b. The broken aqueduct, and the dam behind it. The circle's whole weight of filth comes down it after you: the rule that waited now hunts.
+const aq: [number, number, number, number, number][] = [[-5, 9, -207, 3.4, 7], [-5, 9.4, -217, 3.4, 5], [-12.5, 9.4, -222, 5, 3.4], [-20.5, 9, -226, 4, 4], [-21, 8.6, -234.5, 3.4, 5.4], [-13, 9, -239, 5, 3.4], [-4.5, 9.4, -237, 4.6, 3.4], [4, 9, -233.5, 4.4, 3.4], [12.4, 8.6, -236, 4.6, 4], [14.5, 8.2, -245, 3.4, 5.4], [9.5, 8, -251.6, 4.6, 3.4]];
+for (const [x, y, z, w, d] of aq) { put('wall', x, y, z, w, d, 2); put('wall', x, y - 2, z, 2.2, 2.2, y); run(x, y, z); }
+k.chase('flood', [at(-6.6, 11, -196), ...aq.map(([x, y, z]) => at(x, y, z)), at(8.8, 8, G.granary.z + 8.4), at(9.1, 8, G.granary.z), at(6.6, 16, G.granary.z)], { kind: 'wall', speed: 5, lead: 11, slack: 8, width: 14 });
+pier(-1.6, 0, -243, 2.4, 3.4, 9.2);                                                        // back up, for whoever falls once it has passed
 
 // 5. The granary: three tiers wound round by their ledges, 25 m of it, and then nothing but air.
 const g = G.granary;
@@ -154,7 +166,7 @@ k.go('leap', 0, G.descent.y, G.descent.z);
 put('stone', 0, G.descent.y, G.descent.z - 1, 30, 44, 5); put('rock', 0, -12, G.descent.z + 23, 48, 4, 40); for (const s of [-1, 1]) put('rock', s * 21, -16, G.descent.z - 1, 12, 44, 36); k.go('interact', 0, G.descent.y, G.descent.z - 15);
 
 const z0 = (a: number, b: number) => ({ z: (a + b) / 2, d: Math.abs(a - b) });
-const mire = z0(-45, F.far), hail = z0(-203, g.z + 9), r1 = z0(S.far + 3, T0 - 50), r2 = z0(T0 - 69, T0 - 98);
+const mire = z0(-45, F.far), r1 = z0(S.far + 3, T0 - 50), r2 = z0(T0 - 69, T0 - 98);
 const foe = (id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, dormant = false) => ({ id, kind, p: at(x, y, z), yaw: Math.PI, group, dormant });
 const shadow = (id: string, x: number, y: number, z: number, group: string, patrol?: [number, number, number][], dormant = false) =>
   ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw: Math.PI, group, dormant, patrol: patrol?.map(p => at(...p)) });
@@ -164,14 +176,12 @@ k.mire(zone(0, S.y, (S.near + S.far) / 2, S.half * 2, 0.8, S.near - S.far), { id
 export default level(k, {
   id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
   winds: [
-    { zone: zone(0, 11, g.z + 40, 14, 6, 44), dir: at(1, 0, 0), strength: 7, period: 5, on: 1.8, phase: 0 },
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
     { zone: zone(0, -4, r2.z, 40, 24, r2.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
   ],
   leaps: [{ zone: zone(0, 26, g.z - 2.8, 9, 3, 6), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
   strikes: [
     { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(1.9, 6, -77.5, 35.2, 26, 51) },
-    { id: 'hail1', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(0, 6, hail.z, F.half * 2, 26, hail.d) },
     { id: 'hail2', every: 5, warn: 1.1, radius: 2, damage: 14, zone: zone(0, -6, G.lip.z + 40, 24, 16, 100) },
   ],
   enemies: [
@@ -179,7 +189,7 @@ export default level(k, {
     foe('h1', 'hound', 33.4, 2.6, -95, 'race', true),
     foe('y3', 'hound', -14, 0.5, -136, 'yard2', true),
     { id: 'l1', kind: 'brute', p: at(-11.8, L.y, -167.5), yaw: 0, group: 'larder' },
-    foe('a1', 'archer', 1.5, 9, -249, 'aqueduct'),
+    foe('a1', 'archer', 5.4, 16, g.z + 5, 'tier'),
     shadow('t1', -4, -5, T0 - 62, 'sluice'), foe('t2', 'hound', 4, -5, T0 - 62, 'sluice'),
     { id: 'b1', kind: 'brute', p: at(-1.6, -9, T0 - 100.7), yaw: 0, group: 'lip' },
   ],
@@ -196,15 +206,16 @@ export default level(k, {
     ...(['race', 'rings', 'wheel'] as const).map((id, i): Trigger => ({ id: `lever-${id}`, zone: zone(H.levers[id].x, H.levers[id].y + 1, H.levers[id].z, 3.4, 2.6, 3.4), interact: 'Loose the chain', actions: [{ do: 'switch', id: `block-drop-${i}`, on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'Somewhere at the end of the hall, a block comes down.' }] })),
     { id: 'table', zone: zone(H.high.x, H.high.y + 1, H.high.z, 3.4, 2.4, 6), interact: 'Look at what is laid', actions: [{ do: 'cutscene', id: 'gluttony-table' }] },
     { id: 'ate', after: 'gluttony-table', chose: { scene: 'gluttony-table', option: 'eat' }, actions: [{ do: 'heal' }, { do: 'switch', id: 'glut', on: true }, { do: 'verb', verb: 'sprint', on: false }, { do: 'hint', text: 'It weighs. The iron pan behind the table would sink under you now.' }] },
-    { id: 'pan', after: 'ate', zone: zone(H.pan.x, H.pan.y + 1, H.pan.z, 3, 2.4, 3), actions: [{ do: 'switch', id: 'pan-sink', on: true }, { do: 'switch', id: 'block-drop-1', on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'The pan goes down, and a block with it. Wash, or you will not run again.' }] },
+    { id: 'weigh', after: 'ate', zone: zone(H.pan.x, H.pan.y + 1, H.pan.z, 3, 2.4, 3), actions: [{ do: 'switch', id: 'pan-sink', on: true }, { do: 'switch', id: 'block-drop-1', on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'The pan goes down, and a block with it. Wash, or you will not run again.' }] },
     { id: 'spout', after: 'ate', zone: zone(H.spout.x, H.spout.y + 1, H.spout.z, 2.8, 2.6, 2.8), interact: 'Stand under the spout', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'hint', text: 'You can run. But what you ate is in you, and the mire knows it.' }] },
     { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }] },
-    { id: 'yard-done', cleared: 'yard2', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Cross the larder by its rafters' }] },
+    { id: 'yard-done', cleared: 'yard2', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Open the damper on the great oven' }, { do: 'hint', text: 'The hooks in the larder hang still. They were driven by the draught.' }] },
+    { id: 'damper', zone: zone(G.damper.x, G.damper.y + 1, G.damper.z, 4, 2.6, 4), interact: 'Open the damper', actions: [{ do: 'switch', id: 'oven-a', on: true }, { do: 'switch', id: 'oven-b', on: true }, ...[0, 1, 2, 3, 4, 5].map(i => ({ do: 'switch' as const, id: `rail-${i}`, on: true })), { do: 'checkpoint' }, { do: 'hint', text: 'The ovens wake, one and then the other. Cross behind the flame.' }, { do: 'objective', text: 'Ride the hooks through the larder' }] },
     { id: 'secret', zone: zone(G.chimney.x, 27, G.chimney.z, 6, 3, 6), actions: [{ do: 'cutscene', id: 'gluttony-shelter' }] },
-    { id: 'larder', zone: zone(-6, 9, -141, 4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The carver never looks up from his block. From the last rafter you could drop on his back.' }] },
+    { id: 'larder', zone: zone(-6, 9, -141, 4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The hooks pass over the carver, who never looks up. Fall on him, or stay on and let him work.' }] },
     { id: 'larder-done', cleared: 'larder', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
-    { id: 'aqueduct', zone: zone(-5, 10, g.z + 59, 6, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail1', on: true }, { do: 'objective', text: 'Along the broken aqueduct, to the granary' }] },
-    { id: 'granary', zone: zone(0, 9, g.z + 8.5, 20, 3, 3), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail1', on: false }, { do: 'objective', text: 'Climb. Something below is barking' }] },
+    { id: 'aqueduct', zone: zone(-5, 10, -207.4, 6, 3, 6.2), actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'flood', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'The dam has gone. It is coming down the aqueduct behind you.' }] },
+    { id: 'granary', after: 'flood', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb. Something below is barking' }, { do: 'hint', text: 'The filth breaks on the granary, and sinks back.' }] },
     { id: 'crown', zone: zone(0, 26, g.z - 1, 9, 3, 11), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-cerberus' }, { do: 'objective', text: 'Leap' }] },
     { id: 'nave', zone: zone(0, -4.5, c.z - 4.5, W * 2, 4, D * 2 - 9), actions: [{ do: 'switch', id: 'glut', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-earth' }] },
     { id: 'earth', after: 'cerberus.awake', delay: 4, actions: [{ do: 'hint', text: 'Heaps of earth lie about the floor. Fill your fists, and throw it down a throat when he has bitten and missed.' }] },

@@ -62,3 +62,6 @@ export const drops = (kind: 'rain' | 'hail' | 'snow') => once('w' + kind, () => 
 });
 /** Embers under ash. They breathe. */
 export const ember = () => once('ember', () => { const m = new MeshStandardNodeMaterial({ roughness: 0.95, color: 0x14100d }), e = smoothstep(0.05, 0.55, n1(1.4).add(n1(5).mul(0.5)).add(sin(time.mul(0.8).add(positionWorld.x)).mul(0.08))); m.emissiveNode = mix(color(0xb02c06), color(0xffa23a), e).mul(e).mul(2.6).add(color(0x2a0803).mul(0.6)); return m; });
+/** The dam's burst: black filth standing up, streaked where it falls, white only along the lip. `h` is metres below the crest. */
+export const flood = () => once('flood', () => { const m = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.28 }), p = positionLocal, s = mx_noise_float(vec3(p.x.mul(0.9), p.y.mul(0.22).add(time.mul(2.6)), 1)).add(mx_noise_float(vec3(p.x.mul(3.4), p.y.mul(0.7).add(time.mul(4.5)), 5)).mul(0.5)), lip = smoothstep(1.2, 5.6, p.y.add(s.mul(2.4)));
+  m.colorNode = mix(mix(color(0x070805), color(0x2b2a19), smoothstep(-0.2, 0.7, s)), color(0x8b9488), lip.mul(smoothstep(-0.1, 0.5, s)).mul(0.9)); return m; });
