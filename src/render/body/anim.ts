@@ -66,7 +66,8 @@ export class Stepper {
     if (go) { if (!this.moving) { this.phase = this.far(w, vx, vz) ? d - 0.5 : d; this.phase += this.phase < 0 ? 1 : 0; } this.phase = (this.phase + f * dt) % 1; } this.moving = go;
     for (let i = 0; i < 2; i++) {
       const F = this.f[i], t = i ? st.r : st.l, ph = (this.phase + i * 0.5) % 1; let tx = t[0] * w.s, tz = t[1] * w.s, ty = t[2]; if (go) { tx *= mix(0.8, 0.45, run); tz = 0; ty *= 0.3; }
-      let wx = w.x + tx * w.cos + tz * w.sin, wz = w.z - tx * w.sin + tz * w.cos; const lead = go ? d / (2 * f) : 0;
+      let wx = w.x + tx * w.cos + tz * w.sin, wz = w.z - tx * w.sin + tz * w.cos; // A runner lands nearly under the hips and pushes off far behind them; a walker is even.
+      const lead = go ? d / f * mix(0.5, 0.34, run) : 0;
       if (F.s >= 1) {
         const dx = F.x - wx, dz = F.z - wz, dist = Math.hypot(dx, dz) / w.s;
         if (go) { if (ph > d || dist > 0.72 && dx * vx + dz * vz < 0) this.lift(F, f / Math.max(0.14, 1 - Math.max(ph, d)), mix(0.07, 0.3, run)); }

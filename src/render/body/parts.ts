@@ -71,7 +71,9 @@ export function hood(g: Geo, col: number, o: { peak?: number; big?: number; tail
   // Rolled hem so the edge has thickness.
   const e: Node[] = []; for (let i = 0; i <= 16; i++) { const p = new Vector3(); f(0.975, 0)(i / 16, 0, p); e.push({ b: B.head, p: [p.x, p.y, p.z], r: 0.0075 }); } if (!o.fray) g.paint(col, 0.85).tube(e, { seg: 6 });
   if (o.face !== false) g.paint(0x020202, 1).ball(B.head, [0, 0.085, -0.012], [0.074, 0.115, 0.082], 14);
-  if (o.tail) g.paint(col, 0.9).tube([{ b: B.head, p: [0, 0.12, 0.125], r: [0.055, 0.05] }, { b: B.head, p: [0, 0.07, 0.185], r: [0.034, 0.03] }, { b: B.neck, p: [0, 0.03, 0.2], r: [0.024, 0.021] }, { b: B.chest, p: [0.02, 0.15, 0.225], r: 0.019 }, { b: B.chest, p: [0.03, 0.15 - o.tail, 0.235], r: 0.013 }], { seg: 8, sub: 3, mod: (a, t) => 1 + 0.12 * Math.sin(t * 40 + a) });
+  // The cloth gathers to a knot at the back; without one the sheet would end in a hole.
+  if (!o.tail) g.paint(col, 0.9).ball(B.head, [0, 0.04, 0.15 * bg], [0.034 * bg, 0.042 * bg, 0.026], 10);
+  if (o.tail) g.paint(col, 0.9).tube([{ b: B.head, p: [0, 0.12, 0.125], r: [0.055, 0.05] }, { b: B.head, p: [0, 0.07, 0.185], r: [0.034, 0.03] }, { b: B.neck, p: [0, 0.03, 0.2], r: [0.024, 0.021] }, { b: B.chest, p: [0.075, 0.17, 0.2], r: 0.019 }, { b: B.chest, p: [0.125, 0.15 - o.tail, 0.2], r: 0.013 }], { seg: 8, sub: 3, mod: (a, t) => 1 + 0.12 * Math.sin(t * 40 + a) });
 }
 /** Short shoulder cape that joins hood to cloak. */
 export function mantle(g: Geo, col: number, o: { len?: number; trim?: number; wide?: number; fray?: number; collar?: number } = {}) {
@@ -104,6 +106,11 @@ export function beard(g: Geo, col: number, len: number, o: { wide?: number; n?: 
 export function laurel(g: Geo, col: number, r = 1, rough = 0.5, metal = 0.2) {
   g.paint(col, rough, metal); for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, t = Math.floor(i / 2) / 16, a = s * (0.12 + t * 2.75), up = i % 4 < 2 ? 0.02 : -0.008, X = Math.sin(a) * 0.088 * r, Z = -Math.cos(a) * 0.108 * r, y = 0.16 + 0.018 * (1 - t), dx = Math.cos(a) * -s * 0.042, dz = Math.sin(a) * -s * 0.042; g.tube([{ b: B.head, p: [X, y, Z - 0.008], r: 0.002 }, { b: B.head, p: [X + dx * 0.5 + Math.sin(a) * 0.012, y + up * 0.6 + 0.004, Z - 0.008 + dz * 0.5 - Math.cos(a) * 0.012], r: [0.0035, 0.011] }, { b: B.head, p: [X + dx, y + up + 0.006, Z - 0.008 + dz], r: 0.001 }], { seg: 5, sub: 2, ref: [Math.sin(a), 0, -Math.cos(a)] }); }
 }
+/** Gold-thread wreath between the shoulder blades: the laurel he hoped to take home (Par. 25.7-9). */
+export function wreath(g: Geo, col: number, r = 0.062, y = 0.1, z = 0.192) {
+  g.paint(col, 0.34, 0.8); const P = (a: number, q: number): V => { const x = Math.sin(a) * q; return [x, y - Math.cos(a) * q, z - x * x * 1.6 - (y - 0.1 - Math.cos(a) * q) * 0.16]; };
+  for (const s of [-1, 1]) { g.tube(Array.from({ length: 12 }, (_, i) => ({ b: B.chest, p: P(s * (0.1 + i * 0.24), r), r: 0.0032 })), { seg: 5 }); for (let i = 0; i < 16; i++) { const a = s * (0.2 + Math.floor(i / 2) * 0.33), o = i % 2 ? 1 : -1; g.tube([{ b: B.chest, p: P(a, r), r: 0.001 }, { b: B.chest, p: P(a + s * 0.17, r + o * 0.011), r: [0.007, 0.003] }, { b: B.chest, p: P(a + s * 0.36, r + o * 0.019), r: 0.0008 }], { seg: 5, sub: 2 }); } }
+}
 export function horn(g: Geo, b: number, p: V[], r: number, col: number, seg = 10) { g.paint(col, 0.42).tube(p.map((q, i) => ({ b, p: q, r: r * (1 - i / (p.length - 1)) ** 0.8 + 0.002 })), { seg, sub: 5, mod: (_a, t) => 1 + 0.07 * Math.sin(t * 75) * (1 - t) }); }
 export function crown(g: Geo, col: number, r = 1, spikes = 8, h = 0.07) { g.paint(col, 0.35, 0.85).sheet(spikes * 4, 3, (u, v, p) => { const a = u * TAU, k = Math.abs(((u * spikes) % 1) - 0.5) * 2; p.set(Math.sin(a) * 0.092 * r * (1 + v * 0.1), 0.165 + v * (0.03 + h * k * k), -0.004 + Math.cos(a) * 0.112 * r * (1 + v * 0.1)); }, [B.head, 1], { b: B.head, wrap: true }); }
 
@@ -130,12 +137,12 @@ export function wing(g: Geo, inner: number, outer: number, s: number, L: number,
 }
 
 // --- cloth ---------------------------------------------------------------------------
-export interface Dye { col: number; hem?: number; trim?: number; fray?: number; rough?: number; glow?: number }
-const dye = (d: Dye, edges: boolean) => (u: number, v: number, c: Color) => { c.set(d.col); if (d.hem !== undefined) c.lerp(new Color(d.hem), smooth(0.25, 1, v)); const e = v > 0.955 || edges && (u < 0.03 || u > 0.97); if (d.trim !== undefined && e) { c.set(d.trim); return { rough: 0.45, metal: 0.55, fray: 0 }; } return { rough: d.rough ?? 0.92, fray: (d.fray ?? 0) * smooth(0.85 - 0.5 * Math.min(1, d.fray ?? 0), 1, v) + (edges ? (d.fray ?? 0) * 0.4 * smooth(0.8, 1, Math.abs(u - 0.5) * 2) * v : 0), glow: d.glow }; };
+export interface Dye { col: number; hem?: number; trim?: number; /** Trim on the long sides only, so the hem can stay ragged. */ side?: number; fray?: number; rough?: number; glow?: number }
+const dye = (d: Dye, edges: boolean) => (u: number, v: number, c: Color) => { c.set(d.col); if (d.hem !== undefined) c.lerp(new Color(d.hem), smooth(0.25, 1, v)); const e = v > 0.955 || edges && (u < 0.03 || u > 0.97); if (d.trim !== undefined && e) { c.set(d.trim); return { rough: 0.45, metal: 0.55, fray: 0 }; } if (d.side !== undefined && edges && (u < 0.02 || u > 0.98)) { c.set(d.side); return { rough: 0.45, metal: 0.55, fray: (d.fray ?? 0) * smooth(0.85, 1, v) }; } return { rough: d.rough ?? 0.92, fray: (d.fray ?? 0) * smooth(0.85 - 0.5 * Math.min(1, d.fray ?? 0), 1, v) + (edges ? (d.fray ?? 0) * 0.4 * smooth(0.8, 1, Math.abs(u - 0.5) * 2) * v : 0), glow: d.glow }; };
 /** Cloak from the shoulders. */
 export function cape(k: Skel, d: Dye, o: { len?: number; arc?: number; flare?: number; cols?: number; rows?: number; y?: number; drag?: number; wide?: number; shift?: number } = {}): ClothSpec {
   const arc = o.arc ?? 1.75, w = (o.wide ?? 1) * (1 + ((k.b.shoulder ?? 1) - 1) * 0.9), top = k.bindP[B.chest].y + (o.y ?? 0.14), L = o.len ?? 1.08, sh = o.shift ?? 0, P = (u: number): V => { const a = (u * 2 - 1) * arc + sh; return [Math.sin(a) * 0.212 * w, top - 0.02 * Math.abs(Math.sin(a)), 0.02 + Math.cos(a) * 0.135]; };
-  return { cols: o.cols ?? 15, rows: o.rows ?? 12, drag: o.drag ?? 2.1, pin: u => { const p = P(u); return [Math.abs(p[0]) > 0.17 * w ? B.clav[p[0] > 0 ? 1 : 0] : B.chest, p]; }, rest: (u, v) => { const p = P(u), a = (u * 2 - 1) * arc + sh, f = (o.flare ?? 0.36) * v + 0.035 * Math.sin(u * 44) * smooth(0, 0.3, v); return [p[0] + Math.sin(a) * f, p[1] - v * L, p[2] + Math.cos(a) * f * 0.75 + 0.03 * v]; }, paint: dye(d, true) };
+  return { cols: o.cols ?? 15, rows: o.rows ?? 12, drag: o.drag ?? 2.1, behind: true, pin: u => { const p = P(u); return [Math.abs(p[0]) > 0.17 * w ? B.clav[p[0] > 0 ? 1 : 0] : B.chest, p]; }, rest: (u, v) => { const p = P(u), a = (u * 2 - 1) * arc + sh, f = (o.flare ?? 0.36) * v + 0.035 * Math.sin(u * 44) * smooth(0, 0.3, v); return [p[0] + Math.sin(a) * f, p[1] - v * L, p[2] + Math.cos(a) * f * 0.75 + 0.03 * v]; }, paint: dye(d, true) };
 }
 /** Skirt, gown or shroud: a closed tube. `y0`,`y1` are bind heights; radii at the top and hem. */
 export function gown(k: Skel, d: Dye, o: { y0?: number; y1?: number; r0?: number; r1?: number; cols?: number; rows?: number; drag?: number; b?: number; ox?: number; pleat?: number } = {}): ClothSpec {
