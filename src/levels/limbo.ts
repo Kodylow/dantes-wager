@@ -1,6 +1,6 @@
 import { at, level, zone } from './kit.ts';
 import type { Mood, Trigger } from '../sim/types.ts';
-import { BREATH, FALL, LIDS, NIGHT, ORPHEUS, PERCH, SCALE } from './limbo/descent.ts';
+import { BREATH, CAPS, FALL, LIDS, NIGHT, ORPHEUS, PERCH, SCALE, STONE } from './limbo/descent.ts';
 import { APART, BALCONY, COMPANIES, DAIS, DOWN, MARK, SEAT, H, k, ORBIT, ORGAN, POINTS, pol, R, RAYS, ROSTRA, STAIR, STAR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
 
 /**
@@ -25,7 +25,9 @@ export default level(k, {
     { zone: zoneAt(ORPHEUS.a, ORPHEUS.r, 0, ORPHEUS.y, 5, 4), to: pol(DOWN, R[5] - 1.5, 0, wallTop(5)) },
     { zone: zoneAt(0, BALCONY.r + 2.5, 0, BALCONY.y, 8, 4), to: pol(SCALE.a, SCALE.r, 0, SCALE.y) },
     { zone: zoneAt(ROSTRA.a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 6, 4), to: pol(ROSTRA.a, 94, ROSTRA.t - 4, H[3]) },
-    { zone: zoneAt(DOWN, R[1] - 1, 0, wallTop(1), 6, 4), to: FALL },
+    { zone: zoneAt(DOWN, STONE.r, 0, STONE.y, 5, 4), to: FALL },
+    // Anywhere along the last wall on this side will do: a leap from it always finds the stream.
+    ...Array.from({ length: 16 }, (_, i) => 314 + i * 2).map(a => ({ zone: zoneAt(a, R[1], 0, wallTop(1), 6, 4), to: pol(a, 166) })),
     { zone: zoneAt(APART.a, APART.r + 1, 0, APART.y, 5, 4), to: pol(APART.a, 95, 21, H[3]) },
   ],
   triggers: [
@@ -51,21 +53,22 @@ export default level(k, {
     cp('c6', zoneAt(376, 37, 0, H[6], 10, 4), 'The seventh gate: Astronomy'),
     ...[0, 2, 3, 5].map(i => cp(`planet-${i}`, zoneAt(ORBIT[i].a, ORBIT[i].r, 0, ORBIT[i].y, 5, 3))),
     cp('g7', zoneAt(LAST.a, R[7] - 1.5, 0, wallTop(7), 4, 3), 'Go in to the light'),
-    { id: 'summit', zone: zoneAt(LAST.a, 11, 0, H[7], 9, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.summit' }, { do: 'objective', text: 'Four companies of the great, in any order' }, { do: 'hint', text: 'A small heaven turns about the fire, past every one of them. Or climb to each from the grass.' }] },
+    { id: 'summit', zone: { c: at(0, H[7] + 3.7, 0), h: at(24, 4, 24) }, actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.summit' }, { do: 'objective', text: 'Four companies of the great, in any order' }, { do: 'hint', text: 'A small heaven turns about the fire, past every one of them. Or climb to each from the grass.' }] },
     { id: 'mark', zone: zoneAt(MARK.a, MARK.r, 0, SEAT.y, 2.4, 2.4), actions: [{ do: 'switch', id: 'ray5', on: true }] },
     // To have seen them lifts you (4.120): each company sets one stone of the lookout, so it needs all four and no order.
     ...COMPANIES.map(c => ({ id: c, after: 'limbo.summit', zone: zoneAt(DAIS[c], SEAT.r, 0, SEAT.y, c === 'family' ? 6.4 : 4.6, 3), actions: [{ do: 'checkpoint' as const }, { do: 'cutscene' as const, id: `limbo.${c}` }, { do: 'switch' as const, id: `stone-${c}`, on: true }, { do: 'hint' as const, text: SEEN[c] }] })),
-    { id: 'lofty', after: 'limbo.summit', zone: zoneAt(0, 27, 0, BALCONY.y, 5, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.lofty' }, { do: 'objective', text: 'The way on is not here. Leave the light' }] },
+    { id: 'lofty', after: 'limbo.summit', zone: zoneAt(0, 27, 0, BALCONY.y, 5, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.lofty' }, ...CAPS.map(id => ({ do: 'switch' as const, id, on: true })), { do: 'objective', text: 'The way on is not here. Leave the light' }] },
     { id: 'edge', after: 'limbo.lofty', zone: zoneAt(0, BALCONY.r + 1, 0, BALCONY.y, 9, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Seven walls down, on the side no gate opens on. Jump.' }] },
-    cp('d6', zoneAt(SCALE.a, SCALE.r, 0, SCALE.y, 5, 4), 'Down, away from the light', 'The scale runs downward. So do you.'),
-    cp('d5', zoneAt(DOWN, R[5] - 1.5, 0, wallTop(5), 6, 4), undefined, 'Here the sighs are at your back.'),
-    cp('d5b', zoneAt(DOWN, PERCH.r, 0, PERCH.y, 3, 3)),
-    cp('d4', zoneAt(DOWN, R[4] - 1.5, 0, wallTop(4), 6, 4), undefined, 'The floor out there is false. That is why you want it.'),
-    cp('d4b', zoneAt(DOWN, LIDS[1].r, 0, LIDS[1].to, 4, 3)),
-    cp('d3', zoneAt(DOWN, R[3] - 1.5, 0, wallTop(3), 6, 4), undefined, 'One heaven more, and it only sinks. Or climb down.'),
-    cp('d2', zoneAt(DOWN, R[2] - 1.5, 0, wallTop(2), 6, 4), undefined, 'The line will not wait for you. Run.'),
-    cp('d1', zoneAt(DOWN, R[1] - 1.5, 0, wallTop(1), 6, 4), undefined, 'Look back once. Then jump.'),
-    { id: 'fallen', after: 'edge', zone: { c: { ...FALL, y: 1 }, h: at(8, 3, 8) }, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The unlit stair, between two bare posts by the road in' }] },
+    { ...cp('d6', zoneAt(SCALE.a, SCALE.r, 0, SCALE.y, 5, 4), 'Down, away from the light', 'The scale runs downward. So do you.'), after: 'edge' },
+    { ...cp('d5', zoneAt(DOWN, R[5] - 1.5, 0, wallTop(5), 6, 4), undefined, 'Here the sighs are at your back.'), after: 'edge' },
+    { ...cp('d5b', zoneAt(DOWN, PERCH.r, 0, PERCH.y, 3, 3)), after: 'edge' },
+    { ...cp('d4', zoneAt(DOWN, R[4] - 1.5, 0, wallTop(4), 6, 4), undefined, 'The floor out there is false. That is why you want it.'), after: 'edge' },
+    { ...cp('d4b', zoneAt(DOWN, LIDS[1].r, 0, LIDS[1].to, 4, 3)), after: 'edge' },
+    { ...cp('d3', zoneAt(DOWN, R[3] - 1.5, 0, wallTop(3), 6, 4), undefined, 'One heaven more, and it only sinks. Or climb down.'), after: 'edge' },
+    { ...cp('d2', zoneAt(DOWN, R[2] - 1.5, 0, wallTop(2), 6, 4), undefined, 'The line will not wait for you. Run.'), after: 'edge' },
+    { ...cp('d1', zoneAt(DOWN, R[1] - 1.5, 0, wallTop(1), 6, 4), undefined, 'Climb the stone. Look back once. Then jump.'), after: 'edge' },
+    { id: 'look', after: 'edge', zone: zoneAt(DOWN, STONE.r, 0, STONE.y, 3, 3), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.small' }] },
+    { id: 'fallen', after: 'edge', zone: zone(0, 1, 50, 460, 5, 560), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The unlit stair, between two bare posts by the road in' }] },
     { id: 'saladin', zone: zoneAt(APART.a, APART.r + 1, 0, APART.y, 6, 4), interact: 'Sit a while', actions: [{ do: 'cutscene', id: 'limbo.apart' }, { do: 'hint', text: 'Jump, and let go.' }] },
     { id: 'orpheus', zone: zoneAt(ORPHEUS.a, ORPHEUS.r, 0, ORPHEUS.y, 5, 4), interact: 'Sit with him', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.orpheus' }, { do: 'hint', text: 'Do not look back. Jump.' }] },
     { id: 'leave', after: 'fallen', zone: zone(STAIR.x, -3, 187, 6, 4, 8), actions: [{ do: 'cutscene', id: 'limbo.leave' }] },

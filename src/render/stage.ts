@@ -206,7 +206,7 @@ export class Stage {
     // Accent rim from behind the key, low, unshadowed: separates silhouettes from the dark.
     const rim = new DirectionalLight(m.accent, 0.55); rim.position.set(-m.keyDir.x, 0.12, -m.keyDir.z); this.scene.add(rim);
     const g = new Group(); const live = movingIds(l); if (l.place === 'arena') this.place = new Place(this.scene, this.sun); else g.add(buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) })); g.add(this.moving.root);
-    l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); }); });
+    l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } }); });
     this.scene.add(g);
   }
   private dir = new Vector3(); private right = new Vector3(); private upv = new Vector3(); private at = new Vector3();
@@ -221,7 +221,8 @@ export class Stage {
     const d = (f: (typeof F)[number]) => Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z) - f.radius, near = F.length > 4 ? [...F].sort((a, b) => d(a) - d(b)) : F;
     this.lamps.forEach((l, i) => { const f = near[i]; l.intensity = f ? f.power : 0; if (f) { l.position.set(f.p.x, f.p.y, f.p.z); l.color.set(f.colour); l.distance = f.radius; } });
   }
-  /** True until everything stands. Nothing should move before then. */ get loading() { return !!this.place?.loading; }
+  /** True until everything stands. Nothing should move before then. */ get loading() { return this.awaited > 0 || !!this.place?.loading; }
+  /** Props still fetching their files: any object in a prop may carry the promise as `userData.ready`. */ private awaited = 0;
   /** Needed only by places that photograph their own reflections. */ renderer: WebGPURenderer | undefined;
   dispose() { this.place?.dispose(); this.scene.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose(); }); this.env.dispose(); this.sun.dispose(); }
 }
