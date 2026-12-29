@@ -13,7 +13,7 @@ export function lint(l: Level): string[] {
   for (const o of [...things, ...l.triggers]) { if (ids.has(o.id)) say(`id "${o.id}" is used twice`); ids.add(o.id); }
   const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
   const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
-  const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene') ends.add(a.id);
+  const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene') ends.add(a.id); if (l.sent) ends.add(l.sent.id);
   for (const g of l.guardians ?? []) for (const f of ['awake', 'won', ...GUARDIAN_FLAGS[g.kind], ...(g.kind === 'geryon' ? Array.from({ length: Math.floor(g.turns) }, (_, i) => `circle${i + 1}`) : [])]) ends.add(`${g.id}.${f}`);
   const sieged = new Set(l.sieges.map(s => s.group)), ok = (...n: number[]) => n.every(Number.isFinite), zoneOk = (z: Zone) => ok(z.c.x, z.c.y, z.c.z) && z.h.x > 0 && z.h.y > 0 && z.h.z > 0;
 
