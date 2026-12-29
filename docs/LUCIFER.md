@@ -52,3 +52,13 @@ The three come in a fixed order while they are taught, two at a time in phase IV
 4. Six wings of two joints each, driven one by one.
 5. The brow scar as a place Dante can stand on, about 4 m wide.
 6. The trunk able to rise 0 to 30 m through the ice, with the hair of the flank down to the hip.
+
+## The rules as they stand (`src/sim/guardians/emperor.ts`, `?level=arena-emperor`)
+Everything is in his own frame, which in the arena is the world. What the picture reads:
+- `phase`: sleep, mill (4.5 s, he is a mill in the fog), gales, eyes, beast, wound, descent, won. `heave`: metres he has lifted himself out of the ice. `gaze`, `jaw.{pale,red,black}`, `spread` and `wind` (0 to 1), `faces` (which of them blow now), `beat`.
+- `floes` (`FLOES` in the plan): `up` 0 to 1 is a plate standing 3.1 m high to shelter behind, `sunk` 0 to 1 one that goes under in the black wind. `dark` 0 to 1 is the light that is gone; then only the floes that bear may shine. `rime` and `stiff`: ice on Dante.
+- `plates` (`PLATES`): 0 whole, 1 cracked, 2 going, 3 gone. `embers`: stars that fell and lie burning. `act`: slam, sweep, wings (`act.x` where each wing stands as a wall, `act.hit` once it is down), spit, stars, claw, shake, pluck.
+- `hand`: the free hand's palm, `yaw`, `curl`, and `bare` (cut to the bone, 0 to 1; it heals by itself).
+- `ROAD`, `SHOULDER`: the raised arm as Dante runs it. `E.brow`: the ledge at the scar, which goes up with `heave`; `light`, `frost`, `blows`, `peace`.
+- `drop`: the descent (`y`, `x` across his side, `lid` the ice closing above, `held`). `flank(y, x)` gives the place. `SHELVES`: ice that juts out and the side it leaves open. `roll` 0 to 1: the turn at the hip.
+- `ride`: `RIDES` lists every staged beat (bone, lift, jaws, turn). Events are the `h.cue(...)` names and `<ride>-<beat>`.
