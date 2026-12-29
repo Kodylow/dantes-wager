@@ -75,7 +75,7 @@ const props: PropSet = {
   },
   /** Those who stand in it, to the brow, the throat, the chest: deeper by what they did (12.103-125). */
   'violence.boiled': rand => {
-    const o = new Group(), c = new Crowd(70, false, 0.35, 1.35); c.root.position.y = 0; const at: [number, number, number, number][] = []; for (let i = 0; i < 70; i++) { const z = -203 - rand() * 87, u = (-203 - z) / 87; let x = (rand() - 0.5) * 74; if (Math.abs(x + 6) < 6) x += 12; at.push([x, z, Y.blood - 1.72 + u * 0.75, rand() * 6.28]); }
+    const o = new Group(), c = new Crowd(58, false, 0.35, 1.35); c.root.position.y = 0; const at: [number, number, number, number][] = []; for (let i = 0; i < 58; i++) { const z = -203 - rand() * 87, u = (-203 - z) / 87; let x = (rand() - 0.5) * 74; if (Math.abs(x + 6) < 6) x += 12; at.push([x, z, Y.blood - 1.72 + u * 0.75, rand() * 6.28]); }
     o.add(c.root); o.userData.tick = ((t: number) => { if (eye.z < -300 || eye.z > -120) { c.root.visible = false; return; } c.root.visible = true; at.forEach(([x, z, y, r], i) => c.set(i, x + Math.sin(t * 0.3 + i) * 0.4, y + Math.sin(t * 0.9 + i * 2.1) * 0.09, z, r + Math.sin(t * 0.4 + i) * 0.4, t * 0.12 + i * 0.3, 0.5)); c.flush(); }) as Tick; return o;
   },
   'violence.kings': () => { const o = kings(); o.userData.tick = (() => { for (const m of o.children) m.visible = eye.z > -325; }) as Tick; return o; },
