@@ -143,7 +143,7 @@ export function world(rand: Rand): Object3D {
   const lamp = new PointLight(0xffffff, 0, 34, 1.6); root.add(lamp);
   const fill = new PointLight(0xb4cddd, 0, 260, 1); root.add(fill);
   const P = new Vector3(), last = new Vector3(1e9, 0, 0), tint = new Color(), fog = new Color(), ticks: Tick[] = him.ticks; let turn = 0, sun: DirectionalLight | null = null, hemi: HemisphereLight | null = null, scene: Scene | null = null;
-  const cur = { ...AIR.lake }; let wasShown = false;
+  const cur = { ...AIR.lake }; let hell: Object3D[] = [], snow: Object3D[] = []; let wasShown = false;
   // One tick for the whole set.
   const probe = new Group(); const tick: StageTick = (time, dt, sim, shown) => {
     if (!scene) { let o: Object3D = root; while (o.parent) o = o.parent; scene = o as Scene; scene.traverse(q => { const l = q as DirectionalLight & HemisphereLight; if (l.isDirectionalLight && !sun) sun = l; if (l.isHemisphereLight && !hemi) hemi = l; }); }
@@ -156,6 +156,9 @@ export function world(rand: Rand): Object3D {
     hub.rotation.z = Math.PI * turn; for (const { g } of veil) { g.visible = turn < 0.95 && P.y < -60 && P.x < 60; g.scale.z = Math.max(0.03, 1 - turn * 1.05); }
     const c = time % 9.4, spread = (shown ? undefined : rule?.spread) ?? (c < 5.2 ? 0 : c < 7.2 ? (c - 5.2) / 2 : (9.4 - c) / 2.2 * (0.55 + 0.45 * Math.cos((c - 7.2) * 8.5)));
     for (const t of ticks) t(time, dt, spread);
+    // Hell's own cliffs, smoke and snow belong to the lake. Under the ice there is nothing to see them by, and past the centre there is no Hell.
+    if (!hell.length || !hell[0].parent) { const own = (...at: number[]) => scene!.children.filter(q => !q.frustumCulled && at.includes(q.renderOrder)); hell = own(-10, -8, -6); snow = own(12, 13, 14); }
+    for (const q of hell) q.visible = P.y > -6 && P.x < 60; for (const q of snow) q.visible = turn < 0.5 && P.x < 60;
     pt.chips.rotation.y = time * 0.006;
     // Draw only the half of the world that can be seen.
     const low = P.y < -3 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8; pt.ice.visible = !inCave; farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
