@@ -69,7 +69,7 @@ const near = hit ? 0 : S((13 - (i - g.fallen)) / 5) * S((g.pt - K.fall.from) / 0
       const [dist, height, fov, ahead, inner, up] = leg === 0 ? [3.7, 0.25, 66, 10, 0.82, 1.6] : leg === 1 ? [4.3, 0.45, 70, 6, 0.56, 0.6] : [3.9, -0.45, 72, 9, 0.8, 5], n = RAMP[Math.min(RAMP.length - 1, i + ahead)];
       return { dist: lerp(dist + (hit ? 1.6 : 0), 5.4, near), height: lerp(height + (hit ? 0.5 : 0), 1.3, near), fov: lerp(fov + (hit ? 6 : 0), 78, near), look: g.world(mix(v(n.p.x * inner, n.p.y + up, n.p.z * inner), v(m.p.x * in1, m.p.y + 0.5, m.p.z * in1), near)) };
     }
-    case 'horn': { const b = g.hornState === 'blow' ? 1 : 0, s = g.hornState === 'slap' ? 1 : 0; /* Eye to eye, from low behind Dante. */ return { dist: 6.4 + b * 0.6 + s * 1.6, height: 0.5 + s * 1.2, fov: 70 + b * 10 + s * 6, look: g.world(v(face.x, face.y + 1 + s * 5, face.z)) }; }
+    case 'horn': { const b = g.hornState === 'blow' ? 1 : 0, s = g.hornState === 'slap' ? 1 : 0, c = b || g.hornState === 'breathe' ? 2.6 : 0; /* Eye to eye, from low behind Dante; over the stone while he shelters. */ return { dist: 6.4 + b * 0.6 + s * 1.6, height: 0.5 + s * 1.2 + c, fov: 70 + b * 10 + s * 6, look: g.world(v(face.x, face.y + 1 + s * 5, face.z)) }; }
   }
   return null;
 }

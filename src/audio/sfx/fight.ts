@@ -86,6 +86,7 @@ export class Fight {
         if (e.move === 'ledge' && o && o.p.y < s.player.p.y - 8) { this.put([{ n: 't_fall', db: -2, rate: 0.7, dull: 900 }, { n: 'b_low', db: -5 }], { p: e.p, ref: 9 }, true); return true; } // Its voice has gone on ahead of it. This is the floor, a long way down.
         if (o?.common) { this.reap(e, o, s); return true; }
         if (e.move === 'burn') this.put(touch('fire', 'land', 2, R), { p: e.p }, true); else if (e.move !== 'slam' && e.move !== 'ledge') { this.land({ arm: e.move === 'cast' ? 'thrown' : armOf(P.act?.id), by: e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', on: kind(e.target), react: 'down', dmg: Math.max(26, e.dmg ?? 0), kill: true, stop: Math.max(s.hitstop, P.still) / 60 }, e.p); }
+        if (e.move === 'slam') this.put(thin(severed(e.lost ?? [], R), 4), { p: e.p }, true); // The wall was heard as he struck it. This is what gave way in him.
         if (o) this.voice(o, 'die', 1, 0.07); mix.play('kill', { p: e.p, ref: 6, db: -11, rate: 0.85 + R() * 0.08, wet: 1.5 }); return true;
       }
       case 'hurt': { if (!e.by) return false; const dmg = e.dmg ?? 12, o = foe(e.by); this.land({ arm: o && o.spawn.kind !== 'archer' && !this.blow(o) ? 'thrown' : armOf(o?.act?.id), by: kind(e.by), on: 'hero', react: e.react ?? (dmg > 20 ? 'stagger' : 'flinch'), dmg, stop: (e.stop ?? s.hitstop) / 60 }, undefined); if (P.hp > 0 && (dmg > 14 || R() < 0.5)) this.put(cry('hero', 'pain', force(dmg), R, 0.05)); mix.play('hurt', { bus: 'sfx', db: -11 }); return true; }

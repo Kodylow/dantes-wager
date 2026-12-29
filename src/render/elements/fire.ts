@@ -1,7 +1,7 @@
 import { BackSide, BoxGeometry, Mesh, type WebGPURenderer } from 'three/webgpu';
 import { glaze } from '../fx/env.ts';
 import { tsl, type N } from '../post/nodes.ts';
-import { COARSE, FINE, Fluid } from './fluid.ts';
+import { BEAT, COARSE, FINE, Fluid, LONG } from './fluid.ts';
 import { crosses, march } from './flame.ts';
 import { sceneDistance } from './screen.ts';
 const { cameraPosition, float, Fn, If, interleavedGradientNoise, min, normalize, positionWorld, screenCoordinate, uniform, vec3, vec4 } = tsl;
@@ -19,7 +19,8 @@ export class Blaze {
     })();
     const q = this.mesh = new Mesh(g, m); q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.renderOrder = 18; q.matrixAutoUpdate = false;
   }
-  step(r: WebGPURenderer, dt: number, max = 2) { this.clock.value = (this.clock.value + dt) % 1000; this.owed = Math.min(this.owed + dt, max / 60 + 0.001); while (this.owed >= 1 / 60) { this.owed -= 1 / 60; this.fluid.step(r, 1 / 60); } }
+  /** One longer step each thirtieth of a second, never two in one frame: a slow frame must not make the next one slower. */
+  step(r: WebGPURenderer, dt: number) { this.clock.value = (this.clock.value + dt) % 1000; this.owed += dt; if (this.owed < BEAT) return; this.fluid.step(r, Math.min(this.owed, LONG)); this.owed = 0; }
   dispose() { this.fluid.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as { dispose(): void }).dispose(); }
 }
 void float; export type { N };

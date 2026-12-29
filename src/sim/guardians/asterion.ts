@@ -101,7 +101,7 @@ export class Asterion extends Being<AsterionSpec> {
 
   // --- a tick ----
   tick(h: Host, inp: Input) {
-    this.pt += DT; const P = this.mine(h.player.p); this.vel = v((P.x - this.was.x) / DT, 0, (P.z - this.was.z) / DT); if (Math.hypot(this.vel.x, this.vel.z) > 14) this.vel = v(); this.was = P;
+    this.pt += DT; h.rouse(); const P = this.mine(h.player.p); this.vel = v((P.x - this.was.x) / DT, 0, (P.z - this.was.z) / DT); if (Math.hypot(this.vel.x, this.vel.z) > 14) this.vel = v(); this.was = P;
     const C = CLIPS[this.clip.id]; this.clip.t += DT * this.clip.rate; if ('loop' in C) this.clip.t %= C.dur; else this.clip.t = Math.min(this.clip.t, C.dur);
     for (const w of this.walls.values()) if (w.broken) w.broken.t += DT;
     if (this.phase === 'sleep') { this.go(h, 'cow'); this.begin('roll'); h.cue('creak', this.world(this.cow.p)); h.say('objective', 'Something moves inside it'); }

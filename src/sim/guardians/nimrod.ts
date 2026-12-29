@@ -119,7 +119,7 @@ export class Nimrod extends Being<NimrodSpec> {
 
   // --- a tick ----
   tick(h: Host, inp: Input) {
-    this.pt += DT; this.lands(h); this.flagsFall(h);
+    this.pt += DT; h.rouse(); this.lands(h); this.flagsFall(h);
     if (this.phase === 'sleep') { this.go(h, 'rise'); h.cue('rise', this.world(v(0, 0, 12))); h.say('objective', 'These are not towers, but giants'); }
     if (this.ride) this.riding(h);
     else switch (this.phase) {

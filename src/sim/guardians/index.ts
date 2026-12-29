@@ -2,6 +2,7 @@ import type { Input, Level, Solid, Trigger, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import type { Sim } from '../sim.ts';
 import { angDiff, DT, hdist, rng, v, yawOf } from '../math.ts';
+import { T } from '../tuning.ts';
 import type { Guardian, GuardianEvent, GuardianSpec, Host } from './types.ts';
 import { Cerberus } from './cerberus.ts';
 import { Minotaur } from './minotaur.ts';
@@ -92,6 +93,7 @@ export class Guardians implements Host {
   has(name: string) { return this.sim.fired.has(name) || this.sim.seenScenes.has(name); }
   say(e: 'hint' | 'objective', text: string) { if (e === 'hint') this.sim.hint = text; else this.sim.objective = text; this.sim.events.push({ t: e, p: { ...this.player.p }, text }); }
   cue(what: string, p: V3, k?: number) { const s = this.cur!.spec; this.events.push({ id: s.id, kind: s.kind, what, p: { ...p }, k }); }
+  rouse() { const P = this.player; if (this.sim.level.ire && P.wrath <= 0) P.ire = Math.max(P.ire, T.ire.sullen + 1); }
   addIre(d: number) { if (this.sim.level.ire) this.sim.addIre(d); }
 
   // --- running --------------------------------------------------------------
