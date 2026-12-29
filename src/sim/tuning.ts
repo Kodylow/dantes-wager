@@ -13,8 +13,8 @@ export const T = {
   parryRest: 0.4, parryStale: 0.07,
   /** `cancel`: next cut. `guard`: parry or dodge, as soon as the cut has landed. */
   attack: [{ dur: 0.44, hit: 0.15, dmg: 14, cancel: 0.25, guard: 0.16 }, { dur: 0.44, hit: 0.15, dmg: 16, cancel: 0.25, guard: 0.16 }, { dur: 0.66, hit: 0.26, dmg: 30, cancel: 0.46, guard: 0.38 }],
-  /** After this many deaths at one checkpoint, each further one takes `per` off every enemy blow, down to `least`. */
-  pity: { after: 2, per: 0.12, least: 0.4 },
+  /** After this many deaths, each further one takes `per` off every enemy blow, down to `least`. Once no more than `guard` of a blow lands, foes no longer turn cuts aside. Each checkpoint reached forgives one death. */
+  pity: { after: 1, per: 0.18, least: 0.25, guard: 0.65 },
   hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
   /** Ticks the world holds still for. */
   stop: { block: 2, cut: 4, finisher: 7, riposte: 8, kill: 8, last: 14, parry: 7, evade: 3, hurt: 4 },
