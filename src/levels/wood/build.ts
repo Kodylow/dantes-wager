@@ -2,14 +2,14 @@ import type { Mover, Solid, V3 } from '../../sim/types.ts';
 import { Kit } from '../kit.ts';
 
 /** What a solid looks like. The level draws its own matter; see src/render/props/wood. */
-export type Form = 'ground' | 'slope' | 'water' | 'floor' | 'rock' | 'cliff' | 'bank' | 'stone' | 'trunk' | 'stump' | 'log' | 'root' | 'thicket' | 'giant' | 'bough' | 'hidden';
+export type Form = 'ground' | 'slope' | 'water' | 'floor' | 'rock' | 'cliff' | 'bank' | 'stone' | 'trunk' | 'stump' | 'log' | 'root' | 'thicket' | 'giant' | 'bough' | 'snag' | 'twisted' | 'boulder' | 'hidden';
 /** A slope is stepped underfoot and drawn as one natural incline. */
 export interface Ramp { a: [number, number, number]; b: [number, number, number]; w: number; h: number; form: Form }
 /** A log that is upright until the player comes within `near` metres, then topples into its solid's place. */
 export interface Falls { id: string; near: number }
 
 /** What each form sounds like underfoot. */
-const SKIN: Partial<Record<Form, string>> = { ground: 'earth', slope: 'earth', hidden: 'earth', trunk: 'bark', stump: 'bark', log: 'bark', root: 'bark', thicket: 'bark', giant: 'bark', bough: 'bark' };
+const SKIN: Partial<Record<Form, string>> = { ground: 'earth', slope: 'earth', hidden: 'earth', trunk: 'bark', stump: 'bark', log: 'bark', root: 'bark', thicket: 'bark', giant: 'bark', snag: 'bark', twisted: 'bark', bough: 'bark' };
 
 export class WoodKit extends Kit {
   forms: { s: Solid; form: Form }[] = []; falls: Falls[] = []; ramps: Ramp[] = [];
@@ -18,6 +18,10 @@ export class WoodKit extends Kit {
   }
   /** Climbable standing tree with a broken, flat crown. */
   tree(x: number, base: number, top: number, z: number, w: number, d = w) { return this.put('trunk', x, top, z, w, d, top - base, { climb: true }); }
+  /** Dead things that stand about, and mossed stones: sculpted figures, so the box only says where a body stops. `s`: their size against the usual. */
+  snag(x: number, base: number, z: number, s = 1) { return this.put('snag', x, base + 3.6 * s, z, 2.3 * s, 2.3 * s, 4 * s); }
+  twisted(x: number, base: number, z: number, s = 1) { return this.put('twisted', x, base + 9 * s, z, 2.8 * s, 2.8 * s, 10 * s); }
+  boulder(x: number, base: number, z: number, s = 1) { return this.put('boulder', x, base + 0.85 * s, z, 1.9 * s, 1.7 * s, 1.4 * s); }
   /** Living giant: far too tall and sheer to climb. */
   giant(x: number, base: number, z: number, w = 3.4) { return this.put('giant', x, base + 34, z, w, w, 36); }
   /** Terraced ground from a to b, in rises the player walks over. */
