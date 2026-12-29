@@ -178,6 +178,7 @@ cp('cp-f1', -54, 46, -420, 12, 8, 'wood.wolf'); cp('cp-f2', -62, 29.5, -320, 12,
 triggers.push({ id: 'virgil', zone: zone(-10, 1.5, 13, 34, 4, 26), after: 'wood.wolf', actions: [{ do: 'strikes', id: 'fall', on: false }, { do: 'cutscene', id: 'wood.virgil' }] });
 triggers.push({ id: 'virgil-after', after: 'wood.virgil', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Follow him' }] });
 triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
+for (const a of ['afraid', 'unworthy']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
 triggers.push({ id: 'answer', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
 triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }] });
 triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'next', level: 'gate' }] });

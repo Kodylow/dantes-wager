@@ -45,9 +45,11 @@ export const sky = (() => {
   m.colorNode = mix(c.add(star.mul(1.4)).add(ash), mist, smoothstep(0.07, -0.03, d.y)); return m;
 })();
 /** The Mount Delectable: its foot in shadow, its shoulders dressed in the light. Vertex colour carries the light. */
-export const hill = (() => { const m = new MeshBasicNodeMaterial({ fog: false, side: DoubleSide }); m.colorNode = vc.mul(mix(float(0.3), float(1), U.dawn)); return m; })();
+export const hill = (() => { const m = new MeshBasicNodeMaterial({ fog: false, side: DoubleSide }); m.colorNode = vc.mul(mix(float(0.62), float(1), U.dawn)); return m; })();
 /** A star's cross of light. */
 export const flare = (() => { const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: 2 }), q = uv().sub(0.5).mul(2); m.colorNode = color(0xfff2dc); m.opacityNode = pow(smoothstep(1, 0, q.length()), 2.2); return m; })();
+/** Dark that light does not enter, with one coal far down it. */
+export const pit = (() => { const m = new MeshBasicNodeMaterial({ side: DoubleSide, fog: false }), p = positionLocal.sub(vec3(0, -8, 116.7)) as unknown as Node<'vec3'>; m.colorNode = (color(0x5a1408) as unknown as Node<'vec3'>).mul(exp(p.mul(vec3(0.7, 1.1, 1)).length().mul(-1)).mul(0.5)); return m; })();
 /** Slanted light in air. Additive, soft at every edge. */
 export const shaft = (() => {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: 2 }), q = uv(), dust = mx_noise_float(pw.mul(0.35).add(vec3(0, time.mul(-0.12), 0))) as unknown as F;

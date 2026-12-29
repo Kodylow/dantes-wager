@@ -35,7 +35,7 @@ const wolf: Shot[] = [
   { dur: 5, from: v(5.8, 73.6, -558.5), to: v(5.4, 73.4, -561), look: v(3, 82, -600), fov: 48, cast: [at('dante', 4, 72, -566, N, 'reach')], line: say(D, 1, 38, 38, 'And up the sun was mounting with those stars') },
   { dur: 7.5, from: v(7.6, 72.9, -561.5), to: v(7, 72.8, -562.6), look: v(3.4, 77.5, -580), lookTo: v(3.8, 78.5, -580), fov: 46, cast: [at('dante', 4, 72, -567, N)], line: say(D, 1, 49, 50, 'And a she-wolf, that with all hungerings\nSeemed to be laden in her meagreness,') },
   { dur: 5, from: v(11, 78, -573), to: v(9.6, 78.6, -572.6), look: v(4, 80, -583), fov: 42, line: say(D, 1, 51, 51, 'And many folk has caused to live forlorn!') },
-  { dur: 6, from: v(-13, 74.6, -556), to: v(-11.5, 74.4, -555), look: v(4, 76.6, -574), fov: 44, cast: [at('dante', 4, 72, -568, N, 'stand', v(4, 72, -565.5))], line: say(D, 1, 52, 53, 'She brought upon me so much heaviness,\nWith the affright that from her aspect came,') },
+  { dur: 6, from: v(-9, 73.4, -556), to: v(-8, 73.2, -555.5), look: v(4, 76.8, -574), fov: 44, cast: [at('dante', 4, 72, -568, N, 'stand', v(4, 72, -565.5))], line: say(D, 1, 52, 53, 'She brought upon me so much heaviness,\nWith the affright that from her aspect came,') },
   { dur: 5, from: v(7.5, 84, -592), to: v(7, 83.4, -590.5), look: v(4, 73, -566), fov: 46, cast: [at('dante', 4, 72, -565.5, N, 'kneel')], line: say(D, 1, 54, 54, 'That I the hope relinquished of the height.') },
 ];
 const him = at('virgil', 0, 0, 14, W), low = at('dante', -6.5, 0, 14, E, 'kneel'), up = at('dante', -4, 0, 14, E);
@@ -62,6 +62,9 @@ const refusal: Shot[] = [
   { dur: 5, from: v(-1.6, gy(67.5) + 1.2, 67.5), look: v(0.8, gy(71) + 1.7, 71), fov: 38, cast: [sage(71, N)], line: say(V, 2, 45, 45, 'Thy soul attainted is with cowardice,') },
   { dur: 5, from: v(2.2, gy(72.6) + 2, 72.6), look: v(-0.4, gy(65) + 1, 65), fov: 40, cast: [son(65, N), sage(71, N, 'reach')], line: say(V, 2, 121, 121, 'What is it, then? Why, why dost thou delay?') },
 ];
+// Virgil meets the answer the player gave, in words from the same speech.
+const toFear: Shot[] = [{ dur: 6.5, from: v(-2, gy(66.6) + 1.5, 66.6), to: v(-1.6, gy(66.8) + 1.5, 66.8), look: v(0.8, gy(70) + 1.6, 70), fov: 38, cast: [sage(70, N, 'reach')], line: say(V, 2, 88, 89, 'Of those things only should one be afraid\nWhich have the power of doing others harm;') }];
+const toShame: Shot[] = [{ dur: 6.5, from: v(-2, gy(66.6) + 1.5, 66.6), to: v(-1.6, gy(66.8) + 1.5, 66.8), look: v(0.8, gy(70) + 1.6, 70), fov: 38, cast: [sage(70, N)], line: say(V, 2, 47, 48, 'It turns him back from honoured enterprise,\nAs false sight doth a beast, when he is shy.') }];
 const answer: Shot[] = [
   { dur: 7, from: v(-2.2, gy(66.2) + 1.6, 66.2), look: v(0.7, gy(70) + 1.6, 70), fov: 40, cast: [son(67, S, 'kneel'), sage(70, N)], line: say(V, 2, 50, 51, 'I’ll tell thee why I came, and what I heard\nAt the first moment when I grieved for thee.') },
   { dur: 5.5, from: v(0.2, gy(64) + 1.4, 64), look: v(0, 4, 82), lookTo: v(0, 24, 100), fov: 44, cast: [son(67, S, 'kneel'), sage(70, S)], line: say(V, 2, 53, 53, 'And a fair, saintly Lady called to me') },
@@ -83,6 +86,8 @@ const scenes: Scene[] = [
   { id: 'wood.virgil', canto: '1', teach: { point: 'Help comes at the bottom, not the top, and it points the other way. The way up is down.', source: `${POEM} 1.61–136` }, shots: virgil },
   { id: 'wood.refusal', canto: '2', teach: { point: 'He agrees, and then thinks better of it. Fear can sound exactly like humility.', source: `${POEM} 2.31–48` }, shots: refusal,
     choice: { prompt: 'What holds you?', options: [{ id: 'unworthy', text: 'I am not worthy of it.', ire: 18, note: 'He called it humility.' }, { id: 'afraid', text: 'I am afraid.', ire: 30, note: 'He called it by its name.' }, { id: 'sent', text: 'Who sent you to me?', ire: 24, note: 'He asked who cared.' }] } },
+  { id: 'wood.answer-afraid', canto: '2', teach: { point: 'Fear named is already smaller. Beatrice said this first, and Virgil passes it on.', source: `${POEM} 2.88–90` }, shots: toFear },
+  { id: 'wood.answer-unworthy', canto: '2', teach: { point: 'Shying from a good thing is not modesty.', source: `${POEM} 2.45–48` }, shots: toShame },
   { id: 'wood.answer', canto: '2', teach: { point: 'What moves him is not a better argument. It is learning that he is loved.', source: `${POEM} 2.49–142` }, shots: answer },
 ];
 export default scenes;

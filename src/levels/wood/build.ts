@@ -1,17 +1,20 @@
 import type { Solid } from '../../sim/types.ts';
 import { Kit } from '../kit.ts';
 
-/** What a solid looks like. The level draws its own matter (`skin: 'none'`); see src/render/props/wood. */
+/** What a solid looks like. The level draws its own matter; see src/render/props/wood. */
 export type Form = 'ground' | 'slope' | 'water' | 'floor' | 'rock' | 'cliff' | 'bank' | 'stone' | 'trunk' | 'stump' | 'log' | 'root' | 'thicket' | 'giant' | 'hidden';
 /** A slope is stepped underfoot and drawn as one natural incline. */
 export interface Ramp { a: [number, number, number]; b: [number, number, number]; w: number; h: number; form: Form }
 /** A log that is upright until the player comes within `near` metres, then topples into its solid's place. */
 export interface Falls { id: string; near: number }
 
+/** What each form sounds like underfoot. */
+const SKIN: Partial<Record<Form, string>> = { ground: 'earth', slope: 'earth', hidden: 'earth', trunk: 'bark', stump: 'bark', log: 'bark', root: 'bark', thicket: 'bark', giant: 'bark' };
+
 export class WoodKit extends Kit {
   forms: { s: Solid; form: Form }[] = []; falls: Falls[] = []; ramps: Ramp[] = [];
   put(form: Form, x: number, top: number, z: number, w: number, d: number, h: number, o: { climb?: boolean; yaw?: number; id?: string } = {}): Solid {
-    const s = this.slab(x, top, z, w, d, h, { ...o, skin: 'none' }); this.forms.push({ s, form }); return s;
+    const s = this.slab(x, top, z, w, d, h, { ...o, skin: SKIN[form] ?? 'rock', hidden: true }); this.forms.push({ s, form }); return s;
   }
   /** Climbable standing tree with a broken, flat crown. */
   tree(x: number, base: number, top: number, z: number, w: number, d = w) { return this.put('trunk', x, top, z, w, d, top - base, { climb: true }); }

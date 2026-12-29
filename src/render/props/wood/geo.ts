@@ -76,6 +76,11 @@ export function incline(m: Mesher, r: { a: P3; b: P3; w: number; h: number }, k:
   for (const e of [0, 1]) m.surf(nu, 6, (u, v) => { const s = (0.5 - u) * r.w, d = e * L, y = line(d) - 0.1 - v * r.h, p = at(s, y, d); return at(s, y, d + (e ? 1 : -1) * (fbm(p[0] * 0.7, y, p[2] * 0.7) * k.rough - k.rough * 0.4)); }, (_u, v, p) => { const n = fbm(p[0] * 0.5, p[1], p[2] * 0.5); return [n > 0.1 ? k.high : k.base, (0.7 + 0.5 * n) * (1 - v * 0.5)]; });
   for (const e of [-1, 1]) m.surf(nv, 5, (u, v) => { const d = u * L, y = line(d) - 0.1 - v * r.h, p = at(e * r.w / 2, y, d); return at(e * (r.w / 2 + fbm(p[0] * 0.6, y, p[2] * 0.6) * k.rough * 0.6), y, d); }, (_u, v, p) => { const n = fbm(p[0] * 0.5, p[1], p[2] * 0.5); return [n > 0.1 ? k.high : k.base, (0.7 + 0.5 * n) * (1 - v * 0.5)]; });
 }
+/** Standing crag: a spur of broken strata, narrowing and leaning. */
+export function crag(m: Mesher, x: number, y: number, z: number, w: number, h: number, k: Look) {
+  const lx = noise(x, 0, z) * 0.35 * h, lz = noise(x, 9, z) * 0.3 * h;
+  m.surf(11, 9, (u, v) => { const a = -u * 6.2832, c = Math.cos(a), s = Math.sin(a), sq = 1 / Math.max(Math.abs(c), Math.abs(s)) ** 0.6, t = v ** 1.3, r = w * sq * (1 - t * 0.55 - (v === 1 ? 0.45 : 0)) * (0.8 + 0.42 * noise(c * 1.7 + x, v * 5, s * 1.7 + z)) * (1 + 0.12 * Math.sin(v * 17)); return [x + c * r + lx * t, y - 0.8 + (h + 0.8) * Math.min(1, v * 1.05) + noise(c * 2 + x, 4, s * 2) * 0.25 * v, z + s * r * 0.8 + lz * t]; }, (_u, v, p) => { const n = fbm(p[0], p[1] * 2, p[2]); return [n > 0.1 ? k.high : k.base, (0.75 + 0.5 * n) * (0.7 + 0.4 * v)]; }, true);
+}
 /** Standing giant: fluted bark on the solid's own faces, roots flaring at the foot, a splintered flat crown. */
 export function bole(m: Mesher, s: Solid, rand: () => number, climb: boolean, roots = true) {
   const at = place(s), top = s.c.y + s.h.y, h = 2 * s.h.y, bot = top - h, o = outline(s.h.x, s.h.z, Math.min(s.h.x, s.h.z) * 0.62), per = 4 * (s.h.x + s.h.z), nu = Math.max(20, Math.round(per / 0.42)), nv = Math.max(4, Math.round(h / 0.9)), ph = rand() * 9, base = climb ? 0x66574a : 0x2c2723, high = climb ? 0x8d7b66 : 0x463d35;
@@ -90,9 +95,9 @@ export function bole(m: Mesher, s: Solid, rand: () => number, climb: boolean, ro
 export function fallen(m: Mesher, s: Solid, rand: () => number, local = false) {
   const at = local ? ((x: number, y: number, z: number): P3 => [x, y - s.c.y, z]) : place(s), W = s.h.x, H = s.h.y, L = s.h.z, nu = 18, nv = Math.max(6, Math.round(2 * L / 0.8)), ph = rand() * 9;
   m.surf(nu, nv, (u, v) => {
-    const g = -u * 6.2832 + 1.5708, c = Math.cos(g), n = Math.sin(g), q = 0.72, x = Math.sign(c) * Math.abs(c) ** q * W, y = Math.sign(n) * Math.abs(n) ** q * H, z = (v * 2 - 1) * L, e = n > 0.8 ? 0 : (Math.abs(Math.sin(u * 19 + z * 0.15 + ph)) - 0.7) * 0.18;
+    const g = u * 6.2832 + 1.5708, c = Math.cos(g), n = Math.sin(g), q = 0.72, x = Math.sign(c) * Math.abs(c) ** q * W, y = Math.sign(n) * Math.abs(n) ** q * H, z = (v * 2 - 1) * L, e = n > 0.8 ? 0 : (Math.abs(Math.sin(u * 19 + z * 0.15 + ph)) - 0.7) * 0.18;
     return at(x + c * e, s.c.y + Math.min(H, y + n * e) + (n > 0.8 ? noise(x * 2, 2, z) * 0.03 : 0), z);
-  }, (u, v, p) => { const n = fbm(p[0] * 1.2, p[1], p[2] * 1.2), g = Math.abs(Math.sin(u * 19 + (v * 2 - 1) * L * 0.15 + ph)); return [Math.sin(-u * 6.2832 + 1.5708) > 0.55 && n > -0.1 ? 0x3c4229 : 0x54453a, (0.55 + 0.6 * g) * (0.85 + 0.4 * n)]; }, true);
+  }, (u, v, p) => { const n = fbm(p[0] * 1.2, p[1], p[2] * 1.2), g = Math.abs(Math.sin(u * 19 + (v * 2 - 1) * L * 0.15 + ph)); return [Math.sin(u * 6.2832 + 1.5708) > 0.55 && n > -0.1 ? 0x3c4229 : 0x54453a, (0.55 + 0.6 * g) * (0.85 + 0.4 * n)]; }, true);
   for (const e of [-1, 1]) { const o = m.vert(at(0, s.c.y, e * L), 0x8a7356, 0.9), ring: number[] = []; for (let i = 0; i < 12; i++) { const g = i / 12 * 6.2832; ring.push(m.vert(at(Math.cos(g) * W * 0.95, s.c.y + Math.sin(g) * H * 0.95, e * (L - 0.05 + 0.12 * (i % 2))), 0x3a2e24)); } for (let i = 0; i < 12; i++) { const a = ring[i], b = ring[(i + 1) % 12]; e > 0 ? m.idx.push(o, a, b) : m.idx.push(o, b, a); } }
   for (let i = 0; i < L / 1.6; i++) { const z = (rand() * 2 - 1) * L * 0.9, sd = rand() < 0.5 ? -1 : 1, l = 0.8 + rand() * 2.2, y = s.c.y + H * (rand() * 0.8 - 0.6); m.tube([at(sd * W * 0.8, y, z), at(sd * (W + l * 0.5), y - 0.1 + rand() * 0.3, z + l * 0.3), at(sd * (W + l), y - rand() * 0.8, z + l * 0.9)], t => 0.2 * (1 - t) + 0.02, 5, 0x3a2f26); }
 }

@@ -2,8 +2,8 @@ import { Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeometry, type Buffer
 import type { Solid } from '../../../sim/types.ts';
 import type { Form } from '../../../levels/wood/build.ts';
 import { WOOD } from '../../../levels/wood.ts';
-import { bole, fallen, fbm, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
-import { bark, earth, leaf, shaft, stone, water } from './mat.ts';
+import { bole, crag, fallen, fbm, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
+import { bark, earth, leaf, pit, shaft, stone, water } from './mat.ts';
 
 const LOOK: Partial<Record<Form, Look>> = {
   ground: { base: 0x2c241c, high: 0x4a3b28, soft: 0.2, rough: 0.5, cell: 1.5, top: 0x2a231c, topHigh: 0x40362a, topRough: 0.09 },
@@ -22,7 +22,7 @@ export class Land {
   root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>();
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number }>();
   private r: () => number; private live: Solid[] = [];
-  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.roots(); this.shafts(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth); this.trees(); this.floor(); }
+  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.roots(); this.shafts(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth); this.trees(); this.floor(); }
   private at(mat: Material, x: number, z: number) { const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius }); this.root.add(o); }
   /** Hide what the fog hides. */
@@ -63,7 +63,7 @@ export class Land {
   /** Roots spilling over the lip of a bank. */
   private crest(s: Solid) {
     // Broken skyline, so that no wall of rock ends in a ruled line.
-    if (s.h.x > 5 && s.c.y + s.h.y > 15) { const q = this.local(s), n = Math.round((s.h.x + s.h.z) / 1.6); for (let i = 0; i < n; i++) { const back = s.c.z < -550 || s.c.z < -436 && s.c.x > 60, x = (this.r() * 2 - 1) * s.h.x, w = 1 + this.r() * 2.6; if (back && Math.abs(x) < 6 || s.c.z > -215 && s.c.z < -213 || s.c.y + s.h.y < 20 && s.c.z > -230) continue; const c = q(x, 0, s.h.z * (0.75 - this.r() * 1.6)), h = 0.7 + this.r() ** 2 * 3.4, y = s.c.y + s.h.y; if (this.play.some(o => o !== s && o.c.y + o.h.y > y - 1 && Math.abs(o.c.x - c[0]) < o.h.x + 2 && Math.abs(o.c.z - c[2]) < o.h.z + 2) || y === 41 || y === 52) continue; hewn(this.at(stone, c[0], c[2]), { id: '', c: { x: c[0], y: y + h / 2 - 0.5, z: c[2] }, h: { x: w / 2, y: h / 2 + 0.5, z: w * 0.4 }, yaw: this.r() * 3 }, { ...LOOK.rock!, cell: 0.8, soft: 0.9 }); } }
+    if (s.h.x > 5 && s.c.y + s.h.y > 15) { const q = this.local(s), n = Math.round((s.h.x + s.h.z) / 1.6); for (let i = 0; i < n; i++) { const back = s.c.z < -550 || s.c.z < -436 && s.c.x > 60, x = (this.r() * 2 - 1) * s.h.x, w = 1 + this.r() * 2.6; if (back && Math.abs(x) < 6 || s.c.z > -215 && s.c.z < -213 || s.c.y + s.h.y < 20 && s.c.z > -230) continue; const c = q(x, 0, s.h.z * (0.75 - this.r() * 1.6)), h = 0.7 + this.r() ** 2 * 3.4, y = s.c.y + s.h.y; if (this.play.some(o => o !== s && o.c.y + o.h.y > y - 1 && Math.abs(o.c.x - c[0]) < o.h.x + 2 && Math.abs(o.c.z - c[2]) < o.h.z + 2) || y === 41 || y === 52) continue; crag(this.at(stone, c[0], c[2]), c[0], y, c[2], w * 0.6, h, LOOK.rock!); } }
     const at = this.local(s), m = this.at(bark, s.c.x, s.c.z), top = s.c.y + s.h.y, r = this.r; for (let i = 0; i < s.h.z / 2.2; i++) for (const e of [-1, 1]) { const z = (r() * 2 - 1) * s.h.z * 0.95, l = 1.5 + r() * 4, pts: P3[] = [at(e * s.h.x * 0.5, top + 0.2, z)]; for (let j = 0; j < 5; j++) pts.push(at(e * (s.h.x + 0.05 + r() * 0.12), top - l * j / 4, z + (r() - 0.5) * 1.6)); m.tube(pts, t => 0.2 * (1 - t * 0.85), 5, 0x322921); } }
 
   // --- the land beyond the path ---------------------------------------------------------------
@@ -88,7 +88,7 @@ export class Land {
     const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 210; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.5 + r() * 0.9, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
     const spots = new Map<string, [number, number, number, number, number, number][]>(), r = this.r;
     for (let z = -640; z < 170; z += 8.5) for (let x = -120; x < 170; x += 8.5) {
-      const px = x + (r() - 0.5) * 7, pz = z + (r() - 0.5) * 7, { d } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (high && r() < 0.75 || pz < -560) continue;
+      const px = x + (r() - 0.5) * 7, pz = z + (r() - 0.5) * 7, { d } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (high && r() < 0.75 || pz < -538) continue;
       const k = `${Math.round(px / 60)}:${Math.round(pz / 60)}`; let l = spots.get(k); if (!l) spots.set(k, l = []); l.push([px, y, pz, 0.7 + r() * 0.6, r() * 6.28, Math.floor(r() * 3)]);
     }
     for (const s of this.live) { const k = `${Math.round(s.c.x / 60)}:${Math.round(s.c.z / 60)}`, l = spots.get(k) ?? []; spots.set(k, l); l.push([s.c.x, s.c.y - s.h.y + 2.5, s.c.z, 1.32, r() * 6.28, 0]); }
@@ -104,6 +104,13 @@ export class Land {
     const g = m.build(), o = new Object3D(), cells = new Map<string, P3[]>();
     for (const { s, form } of WOOD.forms) { if (form !== 'ground') continue; const at = this.local(s), n = Math.ceil(s.h.x * s.h.z * 0.3); for (let i = 0; i < n; i++) { const p = at((r() * 2 - 1) * Math.max(0, s.h.x - 1.4), s.c.y + s.h.y, (r() * 2 - 1) * Math.max(0, s.h.z - 1.4)), k = `${Math.round(p[0] / 60)}:${Math.round(p[2] / 60)}`; let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); } }
     for (const l of cells.values()) { const q = new InstancedMesh(g, leaf, l.length), c = new Color(); l.forEach((p, i) => { o.position.set(...p); o.rotation.set(0, r() * 6.28, 0); o.scale.setScalar(0.8 + r() * 0.5); o.updateMatrix(); q.setMatrixAt(i, o.matrix); q.setColorAt(i, c.setScalar(0.6 + r() * 0.7)); }); this.add(q, false); }
+  }
+  /** The mouth of the deep and savage way: leaning stones round a dark with no back wall. */
+  private mouth() {
+    const m = new Mesher(), o = m.vert([0, -5, 116.7], 0), n = 24; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, e = 1 + noise(i, 3, 3) * 0.08; m.vert([Math.cos(a) * 4 * e, -9 + Math.sin(a) ** 0.7 * 8.6 * e, 116.7], 0); if (i) m.idx.push(o, o + i, o + i + 1); }
+    const hole = new Mesh(m.build(), pit), s = this.at(stone, 0, 116); this.add(hole, false); hole.receiveShadow = false;
+    for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI, w = 0.9 + this.r() * 0.7; crag(s, Math.cos(a) * 4.9, -9 + Math.sin(a) ** 0.7 * 8.4 - 0.6, 116.2 - this.r() * 0.5, w, 1.8 + this.r() * 1.6, LOOK.rock!); }
+    for (let i = 0; i < 9; i++) { const x = (this.r() - 0.5) * 7; limb(this.at(bark, 0, 116), [x, 0.6 + this.r(), 115.8], unit([(this.r() - 0.5) * 0.6, -1, -0.15]), 2.5 + this.r() * 3, 0.13, this.r, 1, 0x2b231d); }
   }
   /** Morning falling through the few gaps it finds. */
   private shafts() {
