@@ -41,6 +41,8 @@ export function granary(r: R): { o: Object3D; tick: Tick } {
       const at = (a: number, q: number, k: number): P3 => [c[0] + u[0] * Math.cos(a) * q + n[0] * k, c[1] + Math.sin(a) * q, c[2] + u[2] * Math.cos(a) * q + n[2] * k];
       iron.tube(Array.from({ length: 25 }, (_, j) => at(j / 24 * 6.283, 0.62, 0.3)), () => 0.055, 6, 1, false); for (let j = 0; j < 6; j++) iron.tube([at(0, 0, 0.3), at(j / 6 * 6.283, 0.62, 0.3)], () => 0.035, 5); iron.tube([at(0, 0, -0.1), at(0, 0, 0.4)], () => 0.09, 7);
       lime.box([c[0] - n[0] * 0.02, c[1] + 0.1, c[2] - n[2] * 0.02], n[0] ? 0.05 : 1.2, 1.25, n[2] ? 0.05 : 1.2, 0, 1.1); const f = new Mesh(new SphereGeometry(0.11, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(...at(0.6, 1.3, 0.2)); g.add(f); }); g.add(mesh(iron, M.iron()), mesh(lime, M.pale(), false)); }
+  // The bars across the crown, on the side the leap is.
+  const bars = new Group(); { const s = new Soup(), b = box('crown-bars'); for (let i = 0; i < 17; i++) { const x = -b.h.x + 0.25 + i * 0.556; s.tube([[x, -b.h.y - 0.05, 0], [x, -b.h.y + 0.4, 0], [x + (r() - 0.5) * 0.05, 0, 0], [x, b.h.y, 0]], t => t < 0.05 ? 0.01 : 0.055, 6); } for (let j = 0; j < 5; j++) s.box([0, -b.h.y + 0.6 + j * 0.85, 0.05], b.h.x, 0.05, 0.035); bars.add(mesh(s, M.iron())); bars.position.set(b.c.x, b.c.y, b.c.z); g.add(bars); }
   // The roof: trusses that held, boards that did not. Two holes: one over the silo, a smaller over the stone.
   { const w = new Soup(); for (let z = -257; z > -270; z -= 4) { w.box([1.2, 30, z], 18.4, 0.3, 0.24, 0, 1); w.tube([[-17, 30, z], [1.2, 37, z], [19.6, 30, z]], () => 0.2, 5); for (const x of [-10, -4, 6.4, 12.4]) w.tube([[x, 30.2, z], [x, 37 - Math.abs(x - 1.2) * 0.385, z]], () => 0.13, 5); }
     const open = (x: number, z: number) => Math.hypot((x - 8.5) / 6.4, (z + 263.5) / 4.6) < 0.82 + noise(x * 0.9, 4, z * 0.9) * 0.45 || Math.hypot(x + 6.5, z + 262) < 2 + noise(x, 2, z) * 1.6;
@@ -56,6 +58,7 @@ export function granary(r: R): { o: Object3D; tick: Tick } {
     g.visible = !sim || sim.player.p.z < -196 && sim.player.p.z > -345 || !!sim.cutscene; if (!g.visible) return;
     const st = sim?.movers.find(m => m.solid === 'millstone'), c = st?.c ?? box('millstone').c, a = Math.atan2(c.x - W.x, c.z - W.z);
     sweep.position.set(c.x, c.y - 0.02, c.z); sweep.rotation.y = a - Math.PI / 2; roll.rotation.x = (st?.travel ?? 0) / 1.48;
+    const lift = sim?.movers.find(m => m.solid === 'crown-bars'); if (lift) bars.position.y = lift.c.y;
     let y: number = S.levels[0]; for (const i of [1, 2, 3]) { const m = sim?.movers.find(q => q.solid === `grain-${i}`); const up = !!sim && sim.isOn(`grain-${i}`), now = m ? m.c.y + box(`grain-${i}`).h.y : 0; if (up) y = Math.max(y, now); const flows = up && now < S.levels[i] - 0.02, f = falls[i - 1]; f.o.visible = f.h.visible = flows; if (flows) { const q = CHUTES[i - 1]; f.o.scale.set(1, q[1] - 0.2 - now, 1); f.h.position.set(q[0], now, q[2]); f.h.scale.y = 1 + Math.sin(t * 9) * 0.04; } }
     drift.position.set(S.x, y, S.z);
   };

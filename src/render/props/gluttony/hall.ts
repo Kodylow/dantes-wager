@@ -1,4 +1,4 @@
-import { Color, FogExp2, Group, Mesh, PointLight, SphereGeometry, type Material, type Object3D, type Scene } from 'three/webgpu';
+import { Box3, Color, FogExp2, Group, Mesh, PointLight, SphereGeometry, type Material, type Object3D, type Scene } from 'three/webgpu';
 import level from '../../../levels/gluttony.ts';
 import { G } from '../../../levels/gluttony/plan.ts';
 import type { Tick } from '../types.ts';
@@ -73,10 +73,12 @@ export function hall(r: R): { o: Object3D; tick: Tick } {
   const lamp = (hex: number, power: number, reach: number, x: number, y: number, z: number) => { const l = new PointLight(hex, power, reach, 1.5); l.position.set(x, y, z); g.add(l); return l; };
   const fire = lamp(0xff7a2c, 210, 34, -31.5, 4.5, W.z - 1), cellar = lamp(0xff8a55, 46, 30, 27.5, 6.6, -76), board = lamp(0xffb765, 26, 16, H.high.x, H.high.y + 2.2, H.high.z);
 
+  // What is far behind or ahead is not drawn: the air is too thick to see it.
+  const spans = g.children.filter(o => !(o as PointLight).isLight && o !== wave && o !== ladder).map(o => { const b = new Box3().setFromObject(o); return { o, near: b.max.z, far: b.min.z }; });
   const barn = granary(r); g.add(barn.o);
   let last = 0; const goal = new Color(), a = new Color(), warm = new Color(0x6b3a1c), wine = new Color(0x3d161b); let scene: Scene | null = null;
   const tick: Tick = (t, dt, sim, on) => {
-    barn.tick(t, dt, sim, on);
+    barn.tick(t, dt, sim, on); if (sim) { const z = sim.cutscene ? null : sim.player.p.z; for (const { o, near, far } of spans) o.visible = z === null || z < near + 125 && z > far - 125; }
     for (const { id, o } of follow) { const m = sim?.movers.find(q => q.solid === id); if (m) o.position.set(m.c.x, m.c.y, m.c.z); }
     const seat = sim?.movers.find(q => q.solid === 'spit-0'); if (seat) spin.rotation.z = Math.atan2(seat.c.y - W.y, seat.c.x - W.x);
     for (const c of casks) c.rotation.x = c.parent!.position.z / 1.04;

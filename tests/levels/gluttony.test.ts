@@ -48,6 +48,12 @@ describe('gluttony', () => {
   it('lets nobody out of the mill but by the window', () => {
     for (const from of [[-15, 8, -275], [-3, 8, -275], [-9, 8.7, -266.5], [-1.8, 12.5, -266]] as const) for (const [x, z] of [[-3, -285], [-10, -285], [-25, -266], [2, -285]]) { const s = placed(from[0], from[1], from[2]); const p = force(s, [[x, z]], 14, 0); expect(p.z, `${from} ${x}`).toBeGreaterThan(-276.6); expect(p.x).toBeGreaterThan(-16); }
   });
+  it('keeps the leap from the crown behind the hounds, and gives no way down to the mill or over the roof', () => {
+    const run = (x: number, z: number, y = 25, sx = 2, sz = -271.6) => { const s = new Sim({ ...gluttony, spawn: { x: sx, y, z: sz }, enemies: [], strikes: [], triggers: [], guardians: [] }); return force(s, [[x, z]], 12, 0); };
+    for (const x of [-4, -2, 0, 2, 4]) { const p = run(x, -285, 25, x); expect(p.z, `${x}`).toBeGreaterThan(-273.4); expect(p.y).toBeGreaterThan(24.9); }
+    for (const [x, z] of [[-10, -272], [-3, -262], [-10, -260], [12, -274], [-9, -266]]) { const p = run(x, z, 25, -2); expect(p.y, `${x},${z}`).toBeGreaterThan(7.9); expect(p.x > -4.5 && p.y < 28, `${x},${z}`).toBe(true); }
+  });
+  it('has no way off the porch round the outside of the granary', () => { for (const x of [-24, 24]) for (let n = 0; n < 12; n++) { const s = placed(Math.sign(x) * 8, 8, -254.4), p = force(s, [[Math.sign(x) * (12.4 + n * 0.05), -254.4], [x, -256 - n * 0.2], [x, -270]], 12, 1); expect(p.z, `${x} ${n}`).toBeGreaterThan(-257.6); } });
   it('lifts whoever waits at a gate or stands on the grain, and swallows whoever stops there', () => {
     const s = new Sim({ ...gluttony, spawn: { x: 8, y: 8, z: -264 }, enemies: [], strikes: [], triggers: [] }), act = (id: string) => (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id, on: true });
     for (const i of [1, 2, 3]) { act(`grain-${i}`); act(`grain-${i}-rise`); act(`sift-${i}`); for (let t = 0; t < 280; t++) s.step({ ...NO_INPUT, mx: t % 40 < 20 ? 1 : -1 }); expect(s.player.state).not.toBe('dead'); expect(Math.abs(s.player.p.y - G.silo.levels[i])).toBeLessThan(0.3); }
