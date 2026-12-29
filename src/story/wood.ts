@@ -8,10 +8,10 @@ const E = -Math.PI / 2, W = Math.PI / 2, S = Math.PI, N = 0;                 // 
 const D = 'Dante', V = 'Virgil';
 
 const waking: Shot[] = [
-  { dur: 9, from: v(4, 19, 29), to: v(2.5, 8, 22), look: v(0, 0, 14), fov: 46, cast: [at('dante', 0, 0.05, 14, 0.5, 'fallen')], line: say(D, 1, 1, 2, 'Midway upon the journey of our life\nI found myself within a forest dark,') },
-  { dur: 5, from: v(2.8, 0.45, 16.4), to: v(2.3, 0.5, 16.6), look: v(0, 0.5, 13.6), fov: 38, cast: [at('dante', 0, 0.05, 14, 0.5, 'fallen')], line: say(D, 1, 3, 3, 'For the straightforward pathway had been lost.') },
-  { dur: 7, from: v(-3.2, 0.9, 18), to: v(-2.2, 1.1, 17.4), look: v(1.5, 2, 6), lookTo: v(2, 6, -6), fov: 50, cast: [at('dante', 0, 0, 13.4, N, 'kneel')], line: say(D, 1, 5, 6, 'What was this forest savage, rough, and stern,\nWhich in the very thought renews the fear.') },
-  { dur: 7.5, from: v(0.9, 1.9, 17.5), to: v(1.4, 6.5, 20), look: v(0, 2, 0), lookTo: v(0, 15, -60), fov: 48, cast: [at('dante', 0, 0, 13.4, N)], line: say(D, 1, 16, 17, 'Upward I looked, and I beheld its shoulders,\nVested already with that planet’s rays') },
+  { dur: 9, from: v(3, 15, 22), to: v(1.6, 4.2, 16.6), look: v(0, -0.6, 13.6), fov: 44, cast: [at('dante', 0, 0.05, 14, 0.5, 'fallen')], line: say(D, 1, 1, 2, 'Midway upon the journey of our life\nI found myself within a forest dark,') },
+  { dur: 5, from: v(-3.1, 0.75, 12.7), to: v(-2.7, 0.62, 12.3), look: v(-0.15, 0.12, 13.6), fov: 40, cast: [at('dante', 0, 0.05, 14, 0.5, 'wake')], line: say(D, 1, 3, 3, 'For the straightforward pathway had been lost.') },
+  { dur: 7, from: v(-3.6, 0.55, 10.6), to: v(-2.9, 0.5, 11), look: v(0.1, 0.62, 13.4), fov: 38, cast: [at('dante', 0, 0, 13.4, 0.5, 'kneel')], line: say(D, 1, 5, 6, 'What was this forest savage, rough, and stern,\nWhich in the very thought renews the fear.') },
+  { dur: 7.5, from: v(1.3, 0.7, 15.6), to: v(1.7, 0.5, 16.6), look: v(-0.4, 2.6, 0), lookTo: v(0, 6.4, -14), fov: 50, cast: [at('dante', 0, 0, 13.4, N)], line: say(D, 1, 16, 17, 'Upward I looked, and I beheld its shoulders,\nVested already with that planet’s rays') },
   { dur: 5, from: v(0, 7, 6), to: v(0, 7.5, 2), look: v(0, 38, -110), fov: 34, line: say(D, 1, 18, 18, 'Which leadeth others right by every road.') },
 ];
 const leopard: Shot[] = [
@@ -44,7 +44,7 @@ const wolf: Shot[] = [
   { dur: 5, from: v(5.8, 73.6, -558.5), to: v(5.4, 73.4, -561), look: v(3, 82, -600), fov: 48, cast: [at('dante', 4, 72, -566, N, 'reach')], line: say(D, 1, 38, 38, 'And up the sun was mounting with those stars') },
   { dur: 7.5, from: v(7.6, 72.9, -561.5), to: v(7, 72.8, -562.6), look: v(3.4, 77.5, -580), lookTo: v(3.8, 78.5, -580), fov: 46, cast: [at('dante', 4, 72, -567, N)], line: say(D, 1, 49, 50, 'And a she-wolf, that with all hungerings\nSeemed to be laden in her meagreness,') },
   { dur: 5, from: v(11, 78, -573), to: v(9.6, 78.6, -572.6), look: v(4, 80, -583), fov: 42, line: say(D, 1, 51, 51, 'And many folk has caused to live forlorn!') },
-  { dur: 6.5, from: v(6.4, 72.7, -561), to: v(6, 72.5, -561.8), look: v(4, 78.4, -580), lookTo: v(4, 75, -573), fov: 68, cast: [at('dante', 4, 72, -568, N, 'stand', v(3.6, 72, -565.5))], line: say(D, 1, 52, 53, 'She brought upon me so much heaviness,\nWith the affright that from her aspect came,'), film: { path: 'line', hand: 2.2, exact: true, focus: SHE, beats: [
+  { dur: 6.5, from: v(9, 72.6, -557), to: v(7.6, 72.5, -558.6), look: v(4, 79.5, -577), lookTo: v(4, 76.6, -574), fov: 64, cast: [at('dante', 4, 72, -568, N, 'stand', v(3.6, 72, -565.5))], line: say(D, 1, 52, 53, 'She brought upon me so much heaviness,\nWith the affright that from her aspect came,'), film: { path: 'line', hand: 2.2, exact: true, focus: SHE, beats: [
     { at: 0.06, sound: { name: 'g_growl', p: SHE, db: 4 } }, { at: LEAP[0], shake: 0.4, secs: 1.2, sound: { name: 'g_snarl', p: SHE, db: 5 } },
     { at: LEAP[0] + 0.1, shake: 0.5, secs: 0.7, sound: { name: 'g_step', p: SHE, db: 4 } }, { at: LEAP[0] + 0.17, shake: 0.6, secs: 0.7, sound: { name: 'g_step', p: SHE, db: 6 } },
     { at: LEAP[1], slow: [0.22, 0.9], burst: { p: v(4, 76, -576.5), what: 'dust', size: 5, n: 18, wide: 4, deep: 1 }, rubble: { p: v(4, 76, -575), n: 26, size: 0.5, speed: 4, wide: 5, deep: 0.6, dir: v(0, 0.4, 1), floor: 72 }, sound: { name: 'gust', p: SHE, db: 4 } },

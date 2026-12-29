@@ -60,7 +60,7 @@ export class Post {
     const inv = uniform(cam.projectionMatrixInverse), world = uniform(cam.matrixWorld) as N, proj = uniform(cam.projectionMatrix) as N, projY = uniform(1).onRenderUpdate(() => cam.projectionMatrix.elements[5]) as N, far = uniform(1).onRenderUpdate(() => cam.far) as N, aspect = screenSize.x.div(screenSize.y) as N;
     const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate(), eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N;
     // A mirror glint of the moon on wet stone is thousands of times brighter than white: uncapped, one such point washed out the whole screen.
-    const glow = bloom((colour as N).min(16), 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
+    const glow = bloom(vec4(colour.rgb.max(0).min(16), 1), 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
     // Half-size pixels lie on the corners between depth's own. Read one of the four, always the same one, or flat ground seen aslant comes out in bands.
     const grid = vec2(tsl.textureSize(depth) as N), still = (p: N): N => viewAt(tsl.floor(p.mul(grid).add(0.25)).add(0.5).div(grid));
     // Occlusion (r) and mist (b) are slow to change across a surface, so both are worked out at half size, side by side.

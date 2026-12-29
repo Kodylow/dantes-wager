@@ -3,6 +3,7 @@ import { Game } from './game.ts';
 import { Gauge, WAYS, written } from './gauge.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
 import { OPTION_RANGE } from './ui/input.ts';
+import { Lessons } from './teach/lessons.ts';
 import { Coach } from './teach/coach.ts';
 import { Menus, type Group, type Host, type Row } from './ui/menus.ts';
 import { roll } from './ui/rivals.ts';
@@ -23,13 +24,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () 
 
 /** Put the saved choices into effect. Safe at any time, and needed again after a level loads, because the image is rebuilt with it. */
 function show() {
-  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.chart.mode = prefs.map; hud.chart.turns = prefs.turns; hud.coach.on = prefs.hints; hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
+  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.chart.mode = prefs.map; hud.chart.turns = prefs.turns; hud.coach.on = prefs.hints; hud.lessons.on = prefs.hints || g.id === 'yard'; if (g.sim) g.sim.calling.wear(prefs.slots); hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
   // The image keeps its heartbeat still when the system asks for it; carry the in-game switch across too.
   const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still(); if (g.post) g.post.sweep = !still();
 }
 hud.coach = new Coach(test ? [] : prefs.known, () => { if (!test) { prefs.known = [...hud.coach.known]; savePrefs(prefs); } });
+const learned = () => { if (!test) { prefs.known = [...hud.coach.known]; savePrefs(prefs); } };
+/** The yard teaches everything again, whatever he knows. What he does there is known everywhere. */
+const teach = () => { const yard = g.id === 'yard', all = hud.coach.known; const l: Lessons = new Lessons(yard ? new Set() : all, () => { if (yard) for (const k of l.known) all.add(k); learned(); }); hud.lessons = l; };
 let reaching = !test && !q.has('level'); const load = g.load.bind(g);
-g.load = async (id, seed, kept) => { await load(id, seed, kept); if (reaching) { const n = ORDER.indexOf(id); if (n > prefs.reached) { prefs.reached = n; savePrefs(prefs); } } show(); };
+g.load = async (id, seed, kept) => { await load(id, seed, kept); teach(); if (reaching) { const n = ORDER.indexOf(id); if (n > prefs.reached) { prefs.reached = n; savePrefs(prefs); } } show(); };
 
 const percent = (v: number) => `${Math.round(v * 100)}%`, times = (v: number) => `${v.toFixed(1)}×`;
 /** Only systems that offer a setting get a line for it. */
@@ -44,7 +48,7 @@ function settings(): Group[] {
     { name: 'Help', rows: on(
       { kind: 'pick', label: 'Small map', options: [['way', 'With the way'], ['map', 'Without it'], ['off', 'Off']], get: () => prefs.map, set: v => set({ map: v as Prefs['map'] }) },
       { kind: 'toggle', label: 'Small map turns with you', get: () => prefs.turns, set: v => set({ turns: v }) },
-      { kind: 'toggle', label: 'Hints', note: 'How to do a thing, and how to get on when you are held up.', get: () => prefs.hints, set: v => set({ hints: v }) },
+      { kind: 'toggle', label: 'Hints', note: 'How to do a thing, at the moment it can be done, and how to get on when you are held up.', get: () => prefs.hints, set: v => set({ hints: v }) },
       { kind: 'pick', label: 'How hard blows land', options: [['0.5', 'Gently'], ['1', 'As made'], ['1.4', 'Harder']], get: () => String(prefs.hurt), set: v => set({ hurt: +v }) },
       { kind: 'pick', label: 'Speed of a fight', options: [['0.7', 'Slow'], ['0.85', 'A little slower'], ['1', 'Full']], get: () => String(prefs.pace), set: v => set({ pace: +v }) },
       { kind: 'pick', label: 'Help with aiming a throw', options: [['0', 'Off'], ['1', 'Some'], ['1.8', 'More']], get: () => String(prefs.aim), set: v => set({ aim: +v }) }) },
@@ -66,14 +70,15 @@ const noting = !test || q.has('notes'), taker = noting ? new Moment(g) : null;
 /** B, or the next one along if the player has given B a use of its own. */
 const noteKey = () => ['KeyB', 'KeyN', 'KeyH', 'KeyY'].find(c => !Object.values(g.ctl.bindings).some(l => l.includes(c))) ?? '';
 const host: Host = {
-  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'arena-nimrod', 'arena-asterion', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
+  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'arena-nimrod', 'arena-asterion', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
   resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
   map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
-  begin: id => begin(id),
+  begin: id => begin(id), yard: () => begin('yard'),
+  quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
 };
 /** The page is painted black before the work of building a level holds up the browser. */
 function begin(id: string, kept: unknown = null) { reaching = !test; g.saves = !test; menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, kept); hud.cover(false); play(false); }, 60); }

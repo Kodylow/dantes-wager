@@ -17,8 +17,8 @@ const scenes: Scene[] = [
   { id: 'gluttony-wake', canto: 'Inferno 6.1–12',
     teach: { point: 'Pity felled him at the end of the last circle. He wakes already in the next: he did not walk here, he was carried.', source: 'Inferno 5.139–142 and 6.1–6' },
     shots: [
-      { dur: 6.5, from: by(W, 3.4, 0.5, -4.5), to: by(W, 2.8, 0.7, -4), look: by(W, 0, 0.4, 0), fov: 36, line: { who: 'Dante', text: 'At the return of consciousness, that closed\nBefore the pity of those two relations', ref: [6, 1, 2] }, cast: [who('dante', W, 0.4, 'fallen'), who('virgil', by(W, -1.6, 0, 2), -0.6)] },
-      { dur: 6, from: by(W, 1.2, 1.9, 3.4), to: by(W, 1, 1.9, 2.6), look: by(W, 0, 1.2, -8), fov: 46, line: { who: 'Dante', text: 'New torments I behold, and new tormented\nAround me, whichsoever way I move', ref: [6, 4, 5] }, cast: [who('dante', by(W, 0, 0, -1), 0, 'kneel'), who('virgil', by(W, -1.7, 0, -1.6), -0.3)] },
+      { dur: 6.5, from: by(W, 3.4, 0.5, -4.5), to: by(W, 2.8, 0.7, -4), look: by(W, 0, 0.4, 0), fov: 36, line: { who: 'Dante', text: 'At the return of consciousness, that closed\nBefore the pity of those two relations', ref: [6, 1, 2] }, cast: [who('dante', W, 0.4, 'wake'), who('virgil', by(W, -1.6, 0, 2), -0.6)] },
+      { dur: 6, from: by(W, 1.2, 1.9, 3.4), to: by(W, 1, 1.9, 2.6), look: by(W, 0, 1.2, -8), fov: 46, line: { who: 'Dante', text: 'New torments I behold, and new tormented\nAround me, whichsoever way I move', ref: [6, 4, 5] }, cast: [who('dante', by(W, 0, 0, -1), 0), who('virgil', by(W, -1.7, 0, -1.6), -0.3)] },
       { dur: 8, from: v(2, 15.5, -8), to: v(0, 13, -20), look: v(0, 0, -72), lookTo: v(0, 1, -90), fov: 52, line: { who: 'Dante', text: 'In the third circle am I of the rain\nEternal, maledict, and cold, and heavy', ref: [6, 7, 8] } },
       { dur: 7, from: v(-7.5, 2.6, -62), to: v(-7.5, 2.4, -70), look: v(0, 1, -84), lookTo: v(0, 1.4, -96), fov: 44, line: { who: 'Dante', text: 'Huge hail, and water sombre-hued, and snow,\nAthwart the tenebrous air pour down amain', ref: [6, 10, 11] } },
     ] },

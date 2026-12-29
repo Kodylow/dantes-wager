@@ -154,7 +154,7 @@ export class Fight {
         A.gather = -1;
       }
     }
-    if (s.warrior.hold(striking)) return; A.t += DT; P.t = A.t;
+    if (s.warrior.hold(striking || s.calling.held)) return; A.t += DT; P.t = A.t;
     const m = heroMove(A.id), e = this.foe(A.foe), first = m.hits[0].from, last = m.hits[m.hits.length - 1];
     if (A.t <= last.from && e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), (A.t < first ? 22 : 9) * DT);
     const f = fwd(P.yaw); let v = 0;
