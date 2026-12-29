@@ -379,7 +379,7 @@ export class Asterion extends Being<AsterionSpec> {
     if (R.id === 'bout' && B.cue === 'mortal' && R.go && R.t >= K.entry && R.t - DT < K.entry) h.cue('bout-entry', this.world(this.head));
     if (R.id === 'taken') this.swallowed(h);
     const s = this.saddle(); if (R.id === 'bout' && !this.gate && s.p.z < -A.court.half + 0.6) { this.gate = true; h.cue('gate', this.world(v(s.p.x, 2, -A.court.half - 1))); this.renew(h); } h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.go && R.t < B.dur || !R.go) return;
-    if (++R.step < L.length) return; const id = R.id; this.ride = null;
+    if (++R.step < L.length) { /* The new beat at the old clock would throw him, the hand and the lens far off for one tick. */ R.go = !L[R.step].ask; R.t = R.wait = 0; return; } const id = R.id; this.ride = null;
     if (id === 'neck') { this.bare = true; h.release(); h.cue('unarmed', h.player.p); this.rage(h); }
     else if (id === 'bout') { h.release(); this.go(h, 'slide'); h.place(this.world(v(STEPS[0].p.x, 0.05, STEPS[0].p.z)), this.spec.yaw); h.say('objective', 'Run to the passage'); }
     else { h.release(); h.place(this.world(v(PASSAGE.p.x, PASSAGE.p.y + 0.05, PASSAGE.p.z - 1.5))); this.taken = 1; this.off = true; this.phase = 'won'; this.pt = 0; this.win(); this.renew(h); h.say('objective', 'Go down while he is in his fury'); }

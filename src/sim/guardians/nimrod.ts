@@ -329,7 +329,7 @@ export class Nimrod extends Being<NimrodSpec> {
     } else R.t += DT;
     if (R.id === 'ruin' && R.step >= 3) this.ruin = Math.min(1, this.ruin + DT / 5);
     const s = this.saddle(h); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return;
-    if (++R.step < L.length) return; const id = R.id, hand = R.hand; this.ride = null;
+    if (++R.step < L.length) { /* The new beat at the old clock would throw him, the hand and the lens far off for one tick. */ R.go = !L[R.step].ask; R.t = R.wait = R.n = 0; return; } const id = R.id, hand = R.hand; this.ride = null;
     if (id === 'flay') { if (hand === 'R') { this.severed = true; this.wounds.wristR = 1; h.cue('severed', this.world(this.frame.R.p)); } h.release(); h.flag(`${this.spec.id}.flayed${hand}`); h.cue('flayed', h.player.p); this.lull = 1.6; if (this.wounds.foreL2 >= 1 && this.severed) { this.go(h, 'heaven'); h.say('objective', 'He makes war on heaven'); } }
     else if (id === 'pierce') { h.crush(this.world(v(0, 0, 30)), 40); h.release(); this.go(h, 'babel'); this.shafts = []; this.best = 0; this.fallen = -8; this.cycle = 0; this.gone = 0; this.renew(h); this.stand(h, 3); h.say('objective', 'Up. Before the tower comes down'); }
     else if (id === 'strap') { this.start(h, 'ruin', 'R'); h.cue('strap-parts', h.player.p); }

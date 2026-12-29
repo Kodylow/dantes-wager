@@ -321,7 +321,7 @@ export class Emperor extends Being<EmperorSpec> {
       else if (h.pressed(B.ask!)) { R.n++; R.wait = Math.min(R.wait, 0.4); if (R.n >= (B.n ?? 1)) { R.go = true; this.strikeBeat(h, B); } else h.cue(`${R.id}-heave`, h.player.p, R.n / B.n!); }
       else if (R.wait > K.answer) { h.cue('shaken', h.player.p); h.hurt(K.slip, null); R.wait = 0; R.n = Math.max(0, R.n - 2); if (h.player.hp <= 0 || h.player.state === 'dead') return; }
     } else R.t += DT;
-    const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) return; this.ride = null; const id = R.id;
+    const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) { /* The new beat at the old clock would throw him, the hand and the lens far off for one tick. */ R.go = !L[R.step].ask; R.t = R.wait = R.n = 0; return; } this.ride = null; const id = R.id;
     if (id === 'bone') { this.healed = true; this.fast = 0; this.rage = -1; this.wind = 0; this.hand.bare = 0; this.cuts = 0; this.n = 0; this.stage = 0; h.release(); this.lull = 1.2; h.say('objective', 'Nothing you do hurts him'); h.flag(`${this.spec.id}.healed`); this.renew(h); }
     else if (id === 'lift') { h.release(); this.clasp = null; this.best = 0; this.n = 0; this.embers = []; this.go(h, 'beast'); this.onRoad(h, 1); h.say('objective', 'Along his arm, to the shoulder'); }
     else if (id === 'jaws') { h.release(); this.heave = 0; this.crest(h); h.say('objective', 'The light he had'); }
