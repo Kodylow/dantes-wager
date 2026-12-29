@@ -28,7 +28,7 @@ export type Bind = Span & (
   /** A sword sits in somebody's hand as it would in his own; the hand is not moved. */
   | { do: 'carry'; of: Who; by: Limb }
   /** What was cut off somebody hangs from a hand (`by`), its middle `off` from there on the stage, and is turned so: degrees about up, across and ahead, from facing down the stage; the last three are metres added to `off`, for what slides. Let go, it flies at `v` metres a second. */
-  | { do: 'trophy'; who: Who; part: Lost; by: string; off?: P3; turn?: Track; v?: P3 }
+  | { do: 'trophy'; who: Who; part: Lost; by: string; off?: P3; turn?: Track; v?: P3; /** The turns are from how it stood when it was cut, whatever body it was on. */ own?: boolean }
   /** What was led is left where it last was, in the world. */
   | { do: 'leave'; of: Who }
 );
@@ -56,7 +56,7 @@ export class Doll {
 /** The sword of each as it is now: grip and way. */
 interface Steel { p: Vector3; d: Vector3; q: Quaternion; led: boolean }
 export class Binder {
-  hero: Doll; foe: Doll; foe2: Doll | null; private all: Who[]; private kept = new Map<Bind, Kept>(); /** Lays hold of a piece of a body. */ keep: ((who: Who, part: Lost, k: Kept) => boolean) | null = null; private stage = { p: new Vector3(), q: new Quaternion() }; private steel: Record<Who, Steel>; private left = new Set<Who>(); private open = new Map<Object3D, Quaternion>();
+  hero: Doll; foe: Doll; foe2: Doll | null; private all: Who[]; private kept = new Map<Bind, Kept>(); /** Lays hold of a piece of a body. */ keep: ((who: Who, part: Lost, k: Kept) => boolean) | null = null; private stage = { p: new Vector3(), q: new Quaternion() }; private steel: Record<Who, Steel>; private was = new Map<Bind, Quaternion>(); private left = new Set<Who>(); private open = new Map<Object3D, Quaternion>();
   /** By how many metres anything missed what it was to reach, by its place in the list: what the keys have to put right. */ miss: number[] = [];
   constructor(hero: Object3D, foe: Object3D, at: { x: number; y: number; z: number }, yaw: number, foe2: Object3D | null = null) { this.hero = new Doll(hero); this.foe = new Doll(foe); this.foe2 = foe2 && new Doll(foe2); this.all = foe2 ? ['hero', 'foe', 'foe2'] : ['hero', 'foe']; this.stage.p.set(at.x, at.y, at.z); this.stage.q.setFromAxisAngle(v1.set(0, 1, 0), yaw); const s = (): Steel => ({ p: new Vector3(), d: new Vector3(0, 0, -1), q: new Quaternion(), led: false }); this.steel = { hero: s(), foe: s(), foe2: s() }; }
   doll(w: Who) { return w === 'hero' ? this.hero : w === 'foe' ? this.foe : this.foe2 ?? this.foe; }
@@ -64,6 +64,8 @@ export class Binder {
   frame(f: string, p: Vector3, q: Quaternion) { if (f === 'stage') { p.copy(this.stage.p); q.copy(this.stage.q); return; } const [w, b] = f.split('.'), d = this.doll(w as Who); if (b === 'blade') { const s = this.steel[w as Who]; p.copy(s.p); q.setFromUnitVectors(AHEAD, v3.copy(s.d).applyQuaternion(q2.copy(this.stage.q).invert())).premultiply(this.stage.q); return; } if (b === 'tip' || b === 'hilt') { const s = this.steel[w as Who]; p.copy(s.p); if (b === 'tip') p.addScaledVector(s.d, d.tip * d.s); q.copy(this.stage.q); return; } d.rot(b, q); d.pos(b, p); }
   /** Where a point on the stage is in the world. */
   world(a: P3, out: Vector3) { return out.set(a[0], a[1], a[2]).applyQuaternion(this.stage.q).add(this.stage.p); }
+  /** Which way the stage faces. */
+  turn(out: Quaternion) { return out.copy(this.stage.q); }
   dir(a: P3, out: Vector3) { return out.set(a[0], a[1], a[2]).applyQuaternion(this.stage.q); }
   /** Two bones brought to a point. Returns by how much they fell short. */
   private limb(d: Doll, a: string, b: string, c: string, to: Vector3, pole: Vector3 | null, w: number): number {
@@ -104,7 +106,7 @@ export class Binder {
         case 'hang': { const d = this.doll(b.who), h = d.bone('Hips')!, hp = d.pos('Hips', new Vector3()), hq = d.rot('Hips', new Quaternion()); this.frame(b.on, p, q); const me = new Vector3(...(b.at ?? [0, 0, 0]) as [number, number, number]).applyQuaternion(q).add(p); this.frame(b.by, p, q); const it = new Vector3(...(b.off ?? [0, 0, 0]) as [number, number, number]).applyQuaternion(q).add(p); hp.addScaledVector(it.sub(me), w); d.put(h, hp, hq); if (!this.steel[b.who].led) this.natural(b.who); break; }
         case 'close': { const [who, side] = b.hand.split('.') as [Who, 'L' | 'R']; this.curl(this.doll(who), SIDE[side], b.k ?? 0.8, w); break; }
         case 'carry': { const s = this.steel[b.of], [who, side] = b.by.split('.') as [Who, 'L' | 'R'], d = this.doll(who); this.left.delete(b.of); d.rot(`${SIDE[side]}Grip`, q); d.pos(`${SIDE[side]}Grip`, p); s.p.lerp(p, w); s.q.slerp(q, w); s.d.set(0, 0, -1).applyQuaternion(s.q); s.led = true; break; }
-        case 'trophy': { let k = this.kept.get(b); this.frame(b.by, p, q); const o = this.dir(b.off ?? [0, 0, 0], a); if (!k) { k = { p: new Vector3(), q: new Quaternion(), w: 0, v: new Vector3(), free: false }; if (!this.keep?.(b.who, b.part, k)) return; this.kept.set(b, k); } along(b.turn ?? [[0, 0, 0, 0, 0, 0, 0]], t, n); const R = Math.PI / 180; k.p.copy(p).add(o).add(this.dir([n[3], n[4], n[5]], v2)); k.q.copy(this.stage.q).multiply(q1.setFromAxisAngle(v1.set(0, 1, 0), n[0] * R)).multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), n[1] * R)).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), n[2] * R)); k.w = w; break; }
+        case 'trophy': { let k = this.kept.get(b); this.frame(b.by, p, q); const o = this.dir(b.off ?? [0, 0, 0], a); if (!k) { k = { p: new Vector3(), q: new Quaternion(), w: 0, v: new Vector3(), free: false }; if (!this.keep?.(b.who, b.part, k)) return; this.kept.set(b, k); if (b.own) this.was.set(b, this.doll(b.who).rot('Head', new Quaternion())); } along(b.turn ?? [[0, 0, 0, 0, 0, 0, 0]], t, n); const R = Math.PI / 180; k.p.copy(p).add(o).add(this.dir([n[3], n[4], n[5]], v2)); k.q.copy(this.stage.q).multiply(q1.setFromAxisAngle(v1.set(0, 1, 0), n[0] * R)).multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), n[1] * R)).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), n[2] * R)); const was = this.was.get(b); if (was) k.q.multiply(q1.copy(this.stage.q).invert()).multiply(was); k.w = w; break; }
         case 'leave': { this.left.add(b.of); this.steel[b.of].led = true; break; }
       }
     });

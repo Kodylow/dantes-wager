@@ -12,6 +12,7 @@ import { POWERS } from '../../sim/arsenal/powers.ts';
 import type { PowerId } from '../../sim/arsenal/types.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
+import { RIVAL } from '../../sim/rivals/rivals.ts';
 import { bodyOf, clipOf, HERO_LIKE } from '../arsenal/standin.ts';
 import { FINISH, heroMove, type FinishId, type React, type Side, type Way } from '../../sim/combat/moves.ts';
 import { executionOf } from '../../sim/combat/executions.ts';
@@ -92,7 +93,13 @@ export class FoeReader {
       return cue(`${who}/death/${this.how}`, e.t, 3);
     }
     this.fin = null; this.how = '';
-    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id, who)}`, e.act.t, m.dur, who === 'archer' && SHOTS[e.act.id] ? [SHOTS[e.act.id][0].at] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
+    const B = e.rival; if (B && who !== 'hound') {
+      // Out of the air with the arrow that killed him; on his hands and feet after his own head; and up again with it.
+      if (B.snatch > 0 && !(e.act && SHOTS[e.act.id]?.[e.act.n])) return cue(`${who}/catch`, RIVAL.snatch - B.snatch, RIVAL.snatch);
+      if (B.head && !e.act && (st === 'chase' || st === 'circle')) return cue(`${who}/grope`, this.in, 1);
+      if (B.cut === 'head' && !B.head && st === 'recover' && B.firm > RIVAL.blind.firm - 0.56) return cue(`${who}/lift`, RIVAL.blind.firm - B.firm, 0.6);
+    }
+    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id, who)}`, e.act.t, m.dur, who === 'archer' && SHOTS[e.act.id] ? [...new Set(SHOTS[e.act.id].map(q => q.at))] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
     switch (st) {
       case 'launch': case 'fall': return cue(`${who}/${st}`, this.in, 1);
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);
