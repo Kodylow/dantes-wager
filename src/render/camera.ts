@@ -189,7 +189,7 @@ export class Rail {
     // Boom: ease in ahead of trouble, ease out slowly, and never pass a surface whatever the spring says.
     const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, want, C.pad), soft = Math.min(hard, foresee(at, d, want, C.pad + 0.03, C.soft));
     // The goal is never more than a stride away, which caps how sharply the pull can start.
-    S(this.len, Math.max(soft, this.fresh ? 0 : this.len.x - 1.4), soft < this.len.x ? C.pullIn : C.easeOut); this.len.limit(0.02, hard); const l = this.len.x;
+    S(this.len, Math.max(soft, this.fresh ? 0 : this.len.x - 1.25), soft < this.len.x ? C.pullIn : C.easeOut); this.len.limit(0.02, hard); const l = this.len.x;
     // Pinned with nobody steering: look for the more open side and swing that way.
     const pinned = smooth((2.4 - l) / 1.4) * smooth((this.idle - 0.35) / 0.4);
     if (pinned > 0 && this.opts.autoAlign) { const room = (o: number) => this.probe.hard(at, { x: Math.sin(this.yaw + o) * cp, y: d.y, z: Math.cos(this.yaw + o) * cp }, 3, C.pad), a = room(0.7), b = room(-0.7); if (Math.abs(a - b) > 0.25) this.side0 = a > b ? 1 : -1; S(this.avoid, this.side0 * 0.9 * pinned, 0.15); } else S(this.avoid, 0, 0.25);
