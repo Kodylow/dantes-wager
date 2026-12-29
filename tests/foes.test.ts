@@ -18,7 +18,9 @@ describe('a foe on its way', () => {
   it('goes round a wall that stands squarely between, whichever kind it is', () => { for (const k of ['umbra', 'brute', 'hound'] as const) for (const x of [0, 2, -2]) { const { s, e } = walled(k, 4.5, x); expect(hurry(s, e, 14, 3.8), `${k} from ${x}`).toBeLessThan(14); } });
   it('is not slowed when nothing is in the way', () => { const { s, e } = walled('umbra', 0); expect(hurry(s, e, 5, 3.8)).toBeLessThan(2); });
 });
+it('a foe goes round a wall too low to hide behind but too high to step over', () => { for (const top of [0.6, 0.8]) { const k = new Kit(); k.slab(0, 0, 0, 60, 60, 1); k.slab(0, top, -5, 6, 1, top); k.enemy('e', 'umbra', 0, 0, -10, 'g'); const w = new Sim(level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [] })); for (let n = 0; n < 30; n++) w.step(NO_INPUT); Object.assign(w.enemies[0], { state: 'chase', seen: 1 }); expect(hurry(w, w.enemies[0], 14, 3.8), `top ${top}`).toBeLessThan(14); } });
 describe('a beaten umbra', () => {
+  it('does not hang back while the only one covering it does too', () => { const { s, e } = walled('umbra', 0, 0, false, 1), o = s.enemies[1]; o.wary = 5; Object.assign(e, { p: { x: 0, y: 0, z: -1.8 }, state: 'stagger', t: 0.02, taken: 2 }); for (let n = 0; n < 5; n++) s.step(NO_INPUT); expect(e.wary).toBeLessThanOrEqual(0); });
   const beaten = (siege = false, others = 1) => { const w = walled('umbra', 0, 0, siege, others); Object.assign(w.e, { p: { x: 0, y: 0, z: -1.8 }, state: 'stagger', t: 0.02, taken: 2 }); return w; };
   it('gives a few steps of ground and takes no turn for a while', () => {
     const { s, e } = beaten(); let far = 0, began = Infinity; for (let n = 0; n < 60 * 14 && began === Infinity; n++) { s.player.hp = 100; s.step(NO_INPUT); far = Math.max(far, hdist(e.p, s.player.p)); if (e.state === 'windup') began = n / 60; }

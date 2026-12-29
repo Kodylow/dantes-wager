@@ -1,0 +1,33 @@
+{
+  "packs": {
+    "towel": { "title": "40 wet towel club/pound/hit/attack sounds", "author": "qubodup", "page": "https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds", "file": "https://opengameart.org/sites/default/files/wet_towel_on_body.7z" },
+    "floor": { "title": "12 wet towel hitting/falling/punching floor sounds", "author": "qubodup", "page": "https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds", "file": "https://opengameart.org/sites/default/files/wet_towel_on_floor.7z" },
+    "punch": { "title": "37 hits/punches", "author": "Independent.nu", "page": "https://opengameart.org/content/37-hitspunches", "file": "https://opengameart.org/sites/default/files/independent_nu_ljudbank-hits_and_punches.7z" },
+    "splat": { "title": "8 wet squish, slurp impacts", "author": "Independent.nu", "page": "https://opengameart.org/content/8-wet-squish-slurp-impacts", "file": "https://opengameart.org/sites/default/files/independent_nu_ljudbank-wet_squish_slurp_impacts.7z" },
+    "wood": { "title": "35 wooden cracks/hits/destructions", "author": "Independent.nu", "page": "https://opengameart.org/content/35-wooden-crackshitsdestructions", "file": "https://opengameart.org/sites/default/files/independent_nu_ljudbank-wood_crack_hit_destruction.7z" },
+    "pumpkin": { "title": "Break pumpkin", "author": "TinyWorlds", "page": "https://opengameart.org/content/break-pumpkin", "file": "https://opengameart.org/sites/default/files/pumpkin_break_01_0.ogg https://opengameart.org/sites/default/files/pumpkin_break_02.ogg" },
+    "iron": { "title": "33 metal clang sounds (cast iron pans)", "author": "bart", "page": "https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans", "file": "https://opengameart.org/sites/default/files/cast_iron_clangs.7z" },
+    "blade": { "title": "Fantasy weapons and apparel SFX library", "author": "Vehicle (Jan Schupke)", "page": "https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library", "file": "https://opengameart.org/sites/default/files/weapons-apparel.zip" },
+    "break": { "title": "75 CC0 breaking, falling, hit SFX", "author": "rubberduck", "page": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx", "file": "https://opengameart.org/sites/default/files/sfx_breaking_and_falling.zip" },
+    "swish": { "title": "Swishes sound pack", "author": "artisticdude", "page": "https://opengameart.org/content/swishes-sound-pack", "file": "https://opengameart.org/sites/default/files/swishes.zip" },
+    "shield": { "title": "10 impact/shield blocks", "author": "StarNinjas", "page": "https://opengameart.org/content/10-impactshield-blocks", "file": "https://opengameart.org/sites/default/files/impact_-_starninjas.zip" }
+  },
+  "takes": {
+    "t_flesh": { "hold": 0.3, "from": ["towel:12", "towel:14", "towel:19", "towel:22", "towel:33", "towel:37", "towel:38", "towel:40"] },
+    "t_meat": { "hold": 0.34, "from": ["towel:04", "towel:26", "towel:27", "towel:32", "towel:34", "towel:39"] },
+    "t_fall": { "hold": 0.42, "from": ["floor:03", "floor:05", "floor:07", "floor:08", "floor:10", "floor:04"] },
+    "t_punch": { "hold": 0.4, "from": ["punch:hit10", "punch:hit12", "punch:hit15", "punch:hit17", "punch:hit23", "punch:hit25", "punch:hit32"] },
+    "t_bone": { "hold": 0.24, "from": ["pumpkin:break_02", "pumpkin:break_01", "wood:crack01", "wood:crack04", "break:bfh1_breaking_02", "break:bfh1_hit_04"] },
+    "t_wet": { "hold": 0.5, "from": ["splat:01", "splat:02", "splat:03", "splat:06"] },
+    "t_steel": { "hold": 0.4, "from": ["blade:clash-13", "blade:clash-14", "blade:clash-15", "blade:clash-16", "blade:clash-30", "blade:clash-31", "blade:clash-34", "blade:clash-37"] },
+    "t_ring": { "hold": 1.5, "from": ["blade:clash-05", "blade:clash-07", "blade:clash-09", "blade:clash-17", "blade:thermos-hit-01"] },
+    "t_iron": { "hold": 0.6, "from": ["iron:#8.", "iron:#13.", "iron:#16.", "iron:#17.", "iron:#28.", "iron:#29."] },
+    "t_great": { "hold": 1.4, "from": ["iron:#2.", "iron:#33.", "iron:#22.", "iron:#27."] },
+    "t_scrape": { "hold": 0.55, "from": ["blade:thermos-scrape-01", "blade:thermos-scrape-03", "blade:thermos-scrape-04", "blade:thermos-scrape-05"] },
+    "t_rattle": { "hold": 0.45, "from": ["break:bfh1_metal_falling_02", "break:bfh1_metal_falling_01", "blade:belt-buckle-03", "blade:belt-buckle-05"] },
+    "t_leather": { "hold": 0.4, "from": ["blade:sheath-squeeze-02", "blade:sheath-squeeze-05", "blade:sheath-squeeze-07", "blade:sheath-squeeze-01"] },
+    "t_swish": { "hold": 0.2, "whole": true, "from": ["swish:-1.", "swish:-7.", "swish:-9.", "swish:-10.", "swish:-12.", "swish:-13."] },
+    "t_stone": { "hold": 0.6, "from": ["break:bfh1_rock_falling_01", "break:bfh1_rock_falling_02", "break:bfh1_rock_falling_09", "wood:impactwood12", "wood:impactwood13", "wood:impactwood10"] },
+    "t_block": { "hold": 0.25, "from": ["shield:.1.", "shield:.4.", "shield:.6.", "shield:.8.", "shield:.9."] }
+  }
+}

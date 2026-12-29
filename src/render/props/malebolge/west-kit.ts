@@ -1,6 +1,8 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, LatheGeometry, LOD, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Sphere, SphereGeometry, Vector2, Vector3, Object3D } from 'three/webgpu';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, LOD, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Sphere, SphereGeometry, Vector2, Vector3, Object3D } from 'three/webgpu';
 import { attribute, cameraPosition, cos, mx_noise_float, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, normalView, time, transformNormalToView, uv, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import level from '../../../levels/malebolge.ts';
+import type { Tick } from '../types.ts';
 
 /** TSL's own types are too narrow for swizzled arithmetic, so shader nodes are loose in these files. */
 export type N = any;
@@ -93,4 +95,13 @@ export const within = (far: number, make: (rand: () => number) => Object3D, near
   const o = make(rand), l = new LOD(), quiet = (q: Object3D) => { q.traverse(m => { m.castShadow = false; }); return q; };
   if (near) { l.addLevel(o, 0); l.addLevel(quiet(o.clone()), near); } else l.addLevel(quiet(o), 0);
   l.addLevel(new Object3D(), far); return l;
+};
+
+/** Rides whichever half of the ninth floor it stands on, as the floor comes apart. */
+export const cloven = (make: (r: () => number) => Object3D) => (r: () => number): Object3D => {
+  const root = new Group(), o = make(r), own = o.userData.tick as Tick | undefined; root.add(o); let side = '', yaw = 0;
+  root.userData.tick = ((time, dt, sim, scene) => {
+    if (!side) { const p = root.parent; let q: Object3D | null = root; while (q && !q.position.x) q = q.parent; if (!q || !p) return; side = q.position.x < level.solids.find(s => s.id === 'floor1')!.c.x - 8 ? 'floor-1' : 'floor1'; yaw = q.rotation.y; o.userData.s = q.scale.x; }
+    const m = sim.movers.find(m => m.solid === side), home = level.solids.find(s => s.id === side)!.c.x, d = ((m?.c.x ?? home) - home) / (o.userData.s as number); o.position.set(d * Math.cos(yaw), 0, d * Math.sin(yaw)); own?.(time, dt, sim, scene);
+  }) as Tick; return root;
 };
