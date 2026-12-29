@@ -38,11 +38,11 @@ export function tower(p: Plan, end: V3) {
   k.go('fight', X + 4, 4, Z + 2); k.go('fight', X, 4, Z + 2);
   // The keep stands on the north-west corner of the crown.
   const KX = X - 8, KZ = Z - 8; k.slab(KX, 24, KZ, 10, 10, 20, { id: 'keep', skin: 'ice' });
-  k.slab(KX + 5.6, 12, KZ + 4, 1.8, 4.2, 8, { id: 'rungs4', climb: true, ...m }); k.slab(KX + 6.7, 12, KZ - 1.6, 4, 7, 1.4, { id: 'pulpit', ...m });
-  for (const z of [1.1, 6.9]) k.slab(KX + 6.8, 9.4, KZ + z, 3.8, 0.8, 5.4, { id: `jamb${z}`, ...m });
+  k.slab(KX + 5.6, 12, KZ + 3.4, 1.8, 3.2, 8, { id: 'rungs4', climb: true, ...m }); k.slab(KX + 6.7, 12, KZ - 1.6, 4, 7, 1.4, { id: 'pulpit', ...m });
+  for (const z of [1.3, 4.9]) k.slab(KX + 6.4, 9.4, KZ + z, 3, 0.8, 5.4, { id: `jamb${z}`, ...m });
   // Black ice shuts the only way up until the brute falls.
-  k.slab(KX + 6.3, 13, KZ + 4, 3.2, 5.4, 9, { id: 'seal', skin: 'ice' });
-  k.go('run', KX + 12, 4, KZ + 7); k.go('run', KX + 10, 4, KZ + 4); k.go('climb', KX + 5.6, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'hint', text: 'Let it lift you. Lean toward the ledge' }]);
+  k.slab(KX + 6.2, 13, KZ + 3.1, 3.2, 3.5, 9, { id: 'seal', skin: 'ice' });
+  k.go('run', KX + 11, 4, KZ + 4); k.go('climb', KX + 5.6, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'hint', text: 'Let it lift you. Lean toward the ledge' }]);
   winds.push({ zone: zone(KX + 7.5, 17, KZ - 1.6, 5.2, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 1 });
   k.go('run', KX + 3.4, 24, KZ - 0.6, 1.2); p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7);
   // Out from the keep on the gust to a broken limb of it, up on a second throw, and back on a third wind, higher.

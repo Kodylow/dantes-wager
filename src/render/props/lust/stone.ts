@@ -15,7 +15,7 @@ function dressOf(s: Solid): Dress {
   if (s.id.startsWith('menhir')) return { cell: 0.35, rough: 0.16, taper: -0.12, down: 0, tint: 0xe6dfee, bevel: 0.16 };
   if (s.climb) return { cell: 0.9, rough: 0.05, taper: 0, down: thin ? 0 : 0, tint: 0xf3e4d2, bevel: 0.08 };
   if (skin === 'ice') return { cell: 0.8, rough: 0.12, taper: 0, down: s.id === 'keep' ? 0 : bot - FLOOR, tint: 0xffffff, bevel: 0.1 };
-  if (col) return { cell: 0.9, rough: 0.09, taper: thin ? 0.1 : 0, down: 0, tint: 0xcfc8d6, bevel: 0.12 };
+  if (col) return { cell: 1.1, rough: 0.09, taper: thin ? 0.1 : 0, down: 0, tint: 0xcfc8d6, bevel: 0.12 };
   return { cell: 0.95, rough: thin ? 0.2 : 0.55, taper: 0.34, down: thin ? 0 : bot - FLOOR, tint: 0xd2cade, bevel: 0.22 };
 }
 /** One stone: a gridded box, weathered. Rock ledges run down into the abyss as crags, narrow at the waist and wide at the root. */
@@ -30,7 +30,7 @@ function carve(s: Solid, d: Dress): BufferGeometry {
     else if (t < 0.5) { if (e > 0.985) { x -= Math.sign(lx) * bite(0) * +(Math.abs(lx) / hx > 0.985); z -= Math.sign(lz) * bite(0) * +(Math.abs(lz) / hz > 0.985); } y += Math.min(0, f * 0.07); }
     pos.push(s.c.x + x * cos + z * sin, y - sink, s.c.z - x * sin + z * cos); uv.push(u, w); const g = 1 + n * 0.35, k = +!(nx || nz) * 0.75; for (const q of [C.r, C.g, C.b]) col.push((q + (0.62 - q) * k) * g);
   };
-  const face = (U: number, W: number, fn: (a: number, b: number) => void) => { const nu = Math.max(1, Math.min(48, Math.ceil(U / d.cell))), nw = Math.max(1, Math.min(48, Math.ceil(W / (d.down > 6 ? d.cell * 1.8 : d.cell)))), o = pos.length / 3; for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) fn(i / nu, j / nw); for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i; idx.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); } };
+  const face = (U: number, W: number, fn: (a: number, b: number) => void) => { const nu = Math.max(1, Math.min(48, Math.ceil(U / d.cell))), nw = Math.max(1, Math.min(48, Math.ceil(W / (d.down > 6 ? d.cell * 2.6 : d.cell)))), o = pos.length / 3; for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) fn(i / nu, j / nw); for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i; idx.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); } };
   for (const q of [1, -1]) {
     face(2 * hx, H, (a, b) => put(q * (a * 2 - 1) * hx, b, q * hz, a * 2 * hx, s.c.y + hy - b * H, 0, q));
     face(2 * hz, H, (a, b) => put(q * hx, b, -q * (a * 2 - 1) * hz, a * 2 * hz, s.c.y + hy - b * H, q, 0));
@@ -70,10 +70,11 @@ export function stone(r: () => number): Group {
   const add = (s: Solid, key: string, m: Material, geo: BufferGeometry[]) => { const at = `${s.c.z > -78 ? 0 : s.c.z > -200 ? 1 : s.c.x < -60 ? 5 : Math.hypot(s.c.x + 4, s.c.z + 272) < 24 ? 2 : s.c.x > -4 ? 3 : 4}${key}`; let b = bins.get(at); if (!b) bins.set(at, b = { m, g: [] }); b.g.push(...geo); };
   for (const s of level.solids) {
     const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'seal') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
-    add(s, kind, m, [s.id.startsWith('menhir') ? menhir(s) : carve(s, dressOf(s))]); if (s.climb) add(s, 'm', masonry(), holds(s, rng(s.id.length * 77 + Math.round(s.c.z * 9))));
-    if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) add(s, 'r', rock(), rubble(s, r));
+    add(s, kind, m, [s.id.startsWith('menhir') ? menhir(s) : carve(s, dressOf(s))]); if (s.climb) add(s, 'mx', masonry(), holds(s, rng(s.id.length * 77 + Math.round(s.c.z * 9))));
+    if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) add(s, 'rx', rock(), rubble(s, r));
   }
-  for (const b of bins.values()) { const o = new Mesh(mergeGeometries(b.g), b.m); o.castShadow = o.receiveShadow = true; g.add(o); b.g.forEach(q => q.dispose()); }
+  // Holds and rubble are too small to be worth drawing again into the shadow map.
+  for (const [key, b] of bins) { const o = new Mesh(mergeGeometries(b.g), b.m); o.receiveShadow = true; o.castShadow = !key.endsWith('x'); g.add(o); b.g.forEach(q => q.dispose()); }
   return g;
 }
 /** The ice over the way up. When the brute falls it goes down into the crown. */

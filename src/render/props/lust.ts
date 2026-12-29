@@ -18,7 +18,7 @@ const storm: Tick = (time, dt, sim, scene) => {
   idle.value = time; gust.value = scene ? time : sim.time;
   const P = sim.player.p, z = scene ? SET[scene.id] ?? -216 : P.z, high = scene ? scene.id !== 'lust-storm' && scene.id !== 'lust-semiramis' : P.y > 14;
   for (const q of seen) q.o.visible = z < q.near && z > q.far; const near = z < -206; bodies.low.forEach((o, i) => o.visible = !high && (i > 2 || near)); bodies.high.forEach((o, i) => o.visible = high || i > 2 && !near);
-  const talk = scene?.id === 'lust-francesca' || scene?.id === 'lust-book'; if (talk && (scene.id === 'lust-book' || scene.shot > 2)) bodies.high.slice(0, 3).forEach(o => o.visible = false); if (light) light.intensity = talk ? 24 : 0;
+  const talk = scene?.id === 'lust-francesca' || scene?.id === 'lust-book'; if (talk && (scene.id === 'lust-book' || scene.shot > 2)) bodies.high.slice(0, 3).forEach(o => o.visible = false); if (light) light.intensity = talk ? 9 : 0;
   cut.value += ((!scene && sim.sensing && sim.seenScenes.has('lust-book') ? 1 : 0) - cut.value) * (1 - Math.exp(-dt * 2.4));
   const calm = !!scene && CALM.includes(scene.id), last = scene?.id === 'lust-book' && scene.shot === SCENES['lust-book'].shots.length - 1, fell = sim.seenScenes.has('lust-book');
   const up = P.y > SUMMIT.y - 1.5 && Math.hypot(P.x - SUMMIT.x, P.z - SUMMIT.z) < 14, want = last ? 2.6 : calm || up && !fell ? 0 : fell ? 1.6 : 1;

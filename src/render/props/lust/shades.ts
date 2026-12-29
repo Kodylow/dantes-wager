@@ -31,7 +31,7 @@ function shade(kind: number, cell: number, fat = 0): BufferGeometry {
 /** The same body at a distance: a few tapered limbs, sixty triangles, for the thousands far off. */
 function distant(): BufferGeometry {
   const seg = (a: P, b: P, ra: number, rb: number, n: number) => { const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); return new CylinderGeometry(rb, ra, l, n, 1, true).translate(0, l / 2, 0).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize())).translate(...a); };
-  const g = mergeGeometries([seg([0, 0, 0], [0, 0.04, 0.5], 0.12, 0.2, 5), seg([0, 0.04, 0.5], [0, 0.06, 0.62], 0.2, 0.05, 5), new OctahedronGeometry(0.13).translate(0, 0.06, 0.72), seg([0, 0, 0.05], [-0.05, 0.1, -1.2], 0.16, 0.01, 5), seg([0.19, 0.03, 0.46], [0.42, 0.2, 0.9], 0.065, 0.03, 4), seg([-0.19, 0.03, 0.46], [-0.5, 0.1, 0.05], 0.065, 0.03, 4), seg([0.09, 0, 0], [0.2, -0.12, -0.85], 0.1, 0.03, 4), seg([-0.09, 0, 0], [-0.22, 0.1, -0.7], 0.1, 0.03, 4)].map(q => q.index ? q.toNonIndexed() : q));
+  const g = mergeGeometries([seg([0, 0, 0], [0, 0.04, 0.5], 0.12, 0.2, 4), seg([0, 0.04, 0.5], [0, 0.06, 0.62], 0.2, 0.05, 4), new OctahedronGeometry(0.13).translate(0, 0.06, 0.72), seg([0, 0, 0.05], [-0.05, 0.1, -1.2], 0.16, 0.01, 3), seg([0.19, 0.03, 0.46], [0.42, 0.2, 0.9], 0.065, 0.03, 3), seg([-0.19, 0.03, 0.46], [-0.5, 0.1, 0.05], 0.065, 0.03, 3), seg([0.09, 0, 0], [0.2, -0.12, -0.85], 0.1, 0.03, 3), seg([-0.09, 0, 0], [-0.22, 0.1, -0.7], 0.1, 0.03, 3)].map(q => q.index ? q.toNonIndexed() : q));
   return mergeVertices(g);
 }
 /** Upright, for the queue. */
@@ -56,7 +56,7 @@ export function river(r: R): Group {
   // radius, height, thickness across, thickness up, how many, clumps, tilt, speed, which part of the climb passes close to it
   const bands: [number, number, number, number, number, number, number, number, 'low' | 'high' | ''][] = [
     [31, 14, 3.4, 3.2, 170, 5, 3, 1.15, 'low'], [47, 2, 5, 3.5, 230, 6, 5, 1, 'low'], [31, 55, 6, 3, 300, 4, 6, 0.95, 'high'], [52, -44, 7, 5, 420, 5, 5, 0.9, ''],
-    [74, 16, 8, 6, 900, 7, 10, 0.72, ''], [88, 48, 10, 9, 940, 6, 14, 0.6, ''], [80, -38, 9, 8, 800, 6, 8, 0.66, ''], [66, 84, 14, 8, 900, 5, 12, 0.55, ''], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
+    [74, 16, 8, 6, 760, 7, 10, 0.72, ''], [88, 48, 10, 9, 780, 6, 14, 0.6, ''], [80, -38, 9, 8, 640, 6, 8, 0.66, ''], [66, 84, 14, 8, 700, 5, 12, 0.55, ''], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
   ];
   bands.forEach(([R0, y, w, h, n, clumps, tilt, sp, close], b) => { for (let i = 0; i < n; i++) {
     const line = b === bands.length - 1, a = line ? i / n * 3.4 : (Math.floor(r() * clumps) / clumps) * Math.PI * 2 + (r() + r() * r() * 1.4) * 1.1 / clumps * 6, gx = (r() + r() + r() - 1.5) / 1.5, gy = (r() + r() + r() - 1.5) / 1.5;
@@ -71,7 +71,7 @@ export function river(r: R): Group {
   };
   // Full bodies where the player passes close; the same souls as far figures from elsewhere.
   bodies.low = []; bodies.high = []; const near = ghost(), dim = ghost(0.7), one = (q: { a: number[]; b: number[] }, base: BufferGeometry, m: MeshStandardNodeMaterial) => { const o = flock(base, { aA: q.a, aB: q.b }, m, place); g.add(o); return o; }, thin = distant();
-  for (let k = 0; k < 3; k++) { const base = shade(k, 0.095, 0.014); bodies.low.push(one(low[k], base, near)); bodies.high.push(one(high[k], base, near)); }
+  for (let k = 0; k < 3; k++) { const base = shade(k, 0.118, 0.018); bodies.low.push(one(low[k], base, near)); bodies.high.push(one(high[k], base, near)); }
   bodies.high.push(one(lowFar, thin, dim)); bodies.low.push(one(highFar, thin, dim)); one(far, thin, dim); return g;
 }
 /** Before Minos: thousands, waiting, moving up one place at a time. */
@@ -92,7 +92,7 @@ export function gusts(r: R): Group {
   }
   // u runs from -BACK to +BACK metres along the wind. A body crosses the gap's near edge just as the wind arrives.
   const place = (at: (k: string) => Node<'vec4'>) => { const a = at('aA'), b = at('aB'), t = mod(gust.add(a.w).add(LEAD), b.z), u = t.mul(SPEED).sub(BACK), h = vec3(sin(b.x), 0, cos(b.x)), dir = mix(h, vec3(0, 1, 0), b.y), on = step(u, BACK).mul(smoothstep(-BACK, -BACK + 5, u)).mul(smoothstep(BACK, BACK - 7, u)); return { p: vec3(a.x, a.y, a.z).add(dir.mul(u.mul(mix(float(1), float(0.45), b.y)))), f: dir.add(vec3(0, sin(a.x.mul(3)).mul(0.2), 0.001)), roll: a.x.mul(3).add(u.mul(0.05)), size: b.w.mul(on) }; };
-  g.add(flock(shade(2, 0.115, 0.018), S, ghost(0.9), place));
+  g.add(flock(shade(2, 0.14, 0.024), S, ghost(0.9), place));
   const sm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }); sm.colorNode = color(0x8d84c4).mul(smoothstep(3, 14, positionWorld.distance(cameraPosition)).mul(0.22));
   const streak = new BoxGeometry(0.012, 0.012, 3.4); g.add(flock(streak, W, sm, place)); g.add(rags(r)); return g;
 }

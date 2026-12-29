@@ -52,4 +52,9 @@ describe('lust', () => {
     expect(play(new Sim(stretch(from, up, open), 1), EXPERT, 1, 40).ok, 'open').toBe(true);
     expect(lust.triggers.find(t => t.cleared === 'brute')!.actions).toContainEqual({ do: 'switch', id: 'seal', on: false });
   });
+  it('takes whoever lingers after the fall, and never drags back whoever has gone', () => {
+    const gone = lust.leaps[lust.leaps.length - 1].to, begin = () => { const s = new Sim({ ...lust, spawn: { ...SUMMIT }, enemies: [], triggers: lust.triggers.filter(t => t.id !== 'francesca').map(t => t.id === 'book' ? { ...t, after: undefined } : t) }, 1); for (let i = 0; i < 60; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); } return s; };
+    const s = begin(); expect(s.player.p.y).toBeCloseTo(SUMMIT.y); for (let i = 0; i < 60 * 30; i++) s.step(NO_INPUT); expect(Math.hypot(s.player.p.x - gone.x, s.player.p.z - gone.z)).toBeLessThan(1); expect(s.deaths).toBe(0);
+    const q = begin(); let dives = 0; for (let i = 0; i < 60 * 40; i++) { const up = q.player.p.y > 40; for (const e of q.step(up ? { ...NO_INPUT, mx: -1, jump: i % 20 === 0 && q.player.p.x < SUMMIT.x - 6 } : NO_INPUT)) if (e.t === 'dive') dives++; } expect(dives).toBe(1);
+  });
 });
