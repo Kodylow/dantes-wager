@@ -109,7 +109,7 @@ function grains(): DataTexture {
 }
 /** Dante alone gets this: grain on his leather and a weave in his wool, which fade by themselves as he goes further off. Which is which is read from how rough each is. */
 function close(src: MeshStandardMaterial) {
-  const p = uv(), orm = texture(src.roughnessMap!, p), n = texture(src.normalMap!, p), t = texture(grains(), p.mul(vec2(2, 1)).mul(26)), fine = t.sub(0.5).mul(2), wool = smoothstep(0.68, 0.82, orm.g), soft = float(1).sub(smoothstep(0.2, 0.6, orm.b)), lean = mix(fine.xy.mul(0.55), fine.zw.mul(0.5), wool).mul(soft);
+  const p = uv(), orm = texture(src.roughnessMap!, p), n = texture(src.normalMap!, p), t = texture(grains(), p.mul(vec2(2, 1)).mul(26)), fine = t.sub(0.5).mul(2), wool = smoothstep(0.68, 0.82, orm.g), soft = float(1).sub(smoothstep(0.2, 0.6, orm.b)).mul(/* The lower left quarter of the texture is his face, and skin has its own grain. */ p.x.lessThan(0.5).and(p.y.greaterThan(0.5)).select(float(0), float(1))), lean = mix(fine.xy.mul(0.55), fine.zw.mul(0.5), wool).mul(soft);
   return { normal: normalMap(vec3(n.xy.add(lean.mul(0.5)), n.z)), rough: materialRoughness.add(lean.length().mul(0.16)).clamp(0.2, 1) };
 }
 /** 1 on the outside of him, almost nothing on his lining: the back of any cloth, and whatever within the hood faces inward or is not the hood's own red. No lamp may show it: they shine through cloth, and lit it reads as a pale mask. */
@@ -138,9 +138,9 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): Mes
   m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = near && !old ? light.add(signLight().mul(float(1).sub(texture(src.roughnessMap!, uv()).r))) : light; m.envMapIntensity = src.envMapIntensity; mats.set(key, m); return m;
 }
 /** Only the torn hem of Dante's cloak has holes in it. All the rest of him is drawn with no test for holes: a card that must first ask whether a point is there at all cannot throw away the shirt behind the cloak, and works out every layer of him. */
-const TORN = { pilgrim: [0.74, 1, 0.86], suit: [0.5, 0.75, 0.7] };
+const TORN = { pilgrim: [0.74, 1, 0.86], hawk: [0.5, 0.75, 0.85] };
 function parted(g: BufferGeometry) {
-  if (g.groups.length || !g.index) return; const t = g.getAttribute('uv'), ix = g.index, solid: number[] = [], torn: number[] = [], [lo, hi, top] = TORN[wearing() === 'pilgrim' ? 'pilgrim' : 'suit'], holed = (i: number) => t.getX(i) > lo && t.getX(i) < hi && t.getY(i) > top;
+  if (g.groups.length || !g.index) return; const t = g.getAttribute('uv'), ix = g.index, solid: number[] = [], torn: number[] = [], [lo, hi, top] = TORN[wearing()], holed = (i: number) => t.getX(i) > lo && t.getX(i) < hi && t.getY(i) > top;
   for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); (holed(a) || holed(b) || holed(c) ? torn : solid).push(a, b, c); }
   g.setIndex([...solid, ...torn]); g.addGroup(0, solid.length, 0); if (torn.length) g.addGroup(solid.length, torn.length, 1);
 }
