@@ -52,7 +52,7 @@ export class Fx {
       case 'wrath': this.flare(p.x, p.y + 1.1, p.z, KIND.ring, 5, 0.45, this.fire, 1.4); this.flare(p.x, p.y + 1.1, p.z, KIND.flare, 3.6, 0.35, this.fire, 1.2); this.sparks(p.x, p.y + 1, p.z, 46, 8, this.fire, 0.8); this.puffs(p, 14, 5, 0.9, 0.4); break;
       case 'checkpoint': this.rings.grace(this.sim.checkpoint); this.motes(p, 40, GRACE, 2.6); break;
       case 'alert': this.flare(p.x, p.y + 2.15, p.z, KIND.flare, 0.9, 0.4, this.fire, 1.1); break;
-      case 'strike': this.erupt(p, e.r); break;
+      case 'strike': if (e.what === 'weight') { this.puffs(p, 26, e.r * 2.4, 1.5, 0.6); this.chips(p, 22, 6); } else this.erupt(p, e.r); break;
       case 'shoot': this.flare(p.x, p.y, p.z, KIND.flare, 1, 0.18, this.fire, 1.2); break;
       case 'burn': this.sparks(p.x, p.y + 0.5, p.z, 8, 3, this.fire, 0.5); this.burst(p, 0.5, 3, INK, 0.8, 0.5, 0.8); break;
       case 'knock': this.puffs(p, 12, 4, 0.7, 0.45); this.chips(p, 8, 4); break;

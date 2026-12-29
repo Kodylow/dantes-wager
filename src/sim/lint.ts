@@ -58,7 +58,7 @@ export function lint(l: Level): string[] {
     if (r.mode === 'ride' && !moved.has(r.on ?? '')) say(`route ${i} rides "${r.on}", which does not move`);
     if (r.mode === 'wait' && !ends.has(r.until ?? '')) say(`route ${i} waits for unknown "${r.until}"`);
     if (r.mode === 'fly' && !l.streams?.length) say(`route ${i} flies, but there is no stream`);
-    if (r.mode !== 'ride' && r.mode !== 'fly' && !stands(r.p, 0.8)) say(`route ${i} (${r.mode}) ${at(r.p)} is not on ground: use the height of the floor`);
+    if (r.mode !== 'ride' && r.mode !== 'fly' && !stands(r.p, 0.8) && !aboard(r.p)) say(`route ${i} (${r.mode}) ${at(r.p)} is not on ground: use the height of the floor`);
   });
   return bad;
 }

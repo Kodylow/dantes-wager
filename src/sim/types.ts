@@ -82,7 +82,9 @@ export interface Wind { zone: Zone; dir: V3; strength: number; period: number; o
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
 export interface Leap { zone: Zone; to: V3 }
 /** Repeating ground strikes aimed at the player while enabled. */
-export interface Strikes { id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
+export interface Strikes {
+  /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light. */
+  what?: 'fire' | 'weight'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound';
 export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[] }
@@ -148,7 +150,7 @@ export type SimEvent = { p: V3 } & (
   | { t: SimpleEvent; by?: string; dmg?: number } | { t: 'land'; speed: number }
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; dmg?: number } | { t: 'kill'; target: string; move?: Blow; dmg?: number }
-  | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number }
+  | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
   | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean }
