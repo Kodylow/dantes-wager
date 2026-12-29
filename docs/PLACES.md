@@ -12,7 +12,14 @@ What made the difference, most first: baked bounce light; wet stone that mirrors
 
 Every source has its line in `public/assets/CREDITS.json`.
 
+## Scanned skins for every level
+Nine scans in `public/assets/skins` (rock, masonry, earth, sand, bark, marble, iron, wood, cloth), 6.3 MB in all, load once behind the loading screen. `skin()` in `materials.ts` already uses them. A material of your own takes one line from `src/render/skins/scans.ts`:
+
+`overlay(material, 'masonry', { size, deep, strong, travels })`
+
+It keeps your colours and lays the scan's light and dark, relief and roughness over them. `size` is metres a tile, `deep` how much of the colour, `strong` how much relief, `travels: true` for a mesh that moves or is instanced (it reads object space). `tools/places/skins.py` makes the files.
+
 ## Hooks for effects
-- `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world.
+- `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world (two in the arena, which has four of its own).
 - `post.warp`: a half-float texture of screen offsets, for heat and shock.
 - `post.depth`: the scene's depth node.

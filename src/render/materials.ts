@@ -1,6 +1,7 @@
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, RepeatWrapping, RGBAFormat, type Material, type Node } from 'three/webgpu';
 import { attribute, cos, dFdx, dFdy, cross, dot, float, floor, fract, fwidth, max, min, mix, normalize, normalLocal, positionLocal, select, sin, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, vec4, abs } from 'three/tsl';
 import { rng } from '../sim/math.ts';
+import { readScan, SCANNED, type Scanned } from './skins/scans.ts';
 
 /*
  * One material per skin. All detail comes from two small tileable relief maps baked on the CPU at first use and read triplanar at
@@ -10,18 +11,18 @@ type F = Node<'float'>; type V = Node<'vec3'>; type V4 = Node<'vec4'>;
 interface Look {
   dark: number; base: number; light: number; rough: number; tex: 'stone' | 'fibre';
   /** Texture periods in metres: broad forms, then surface grain. */
-  macro: number; fine: number; bump: number; crack: number; strata: number; metal?: number; wet?: number; vein?: number; ripple?: number; rust?: number; glassy?: number;
+  macro: number; fine: number; bump: number; crack: number; strata: number; metal?: number; wet?: number; vein?: number; /** How deep the scanned relief reads. */ deep?: number; ripple?: number; rust?: number; glassy?: number;
 }
 const LOOKS: Record<string, Look> = {
-  rock: { dark: 0x171316, base: 0x453d3f, light: 0x9a8f88, rough: 0.92, tex: 'stone', macro: 6.5, fine: 1.7, bump: 1.15, crack: 0.8, strata: 0.75, wet: 0.45 },
-  masonry: { dark: 0x211a18, base: 0x5a4e48, light: 0xc2b29e, rough: 0.88, tex: 'stone', macro: 4.7, fine: 1.3, bump: 0.8, crack: 0.5, strata: 0.15, wet: 0.35 },
+  rock: { deep: 1.5, dark: 0x171316, base: 0x453d3f, light: 0x9a8f88, rough: 0.92, tex: 'stone', macro: 6.5, fine: 1.7, bump: 1.15, crack: 0.8, strata: 0.75, wet: 0.45 },
+  masonry: { deep: 1.2, dark: 0x211a18, base: 0x5a4e48, light: 0xc2b29e, rough: 0.88, tex: 'stone', macro: 4.7, fine: 1.3, bump: 0.8, crack: 0.5, strata: 0.15, wet: 0.35 },
   ice: { dark: 0x0c2433, base: 0x5d8ca3, light: 0xd3e8ef, rough: 0.3, tex: 'stone', macro: 8, fine: 2.3, bump: 0.55, crack: 0.3, strata: 0.25, glassy: 1 },
-  iron: { dark: 0x0c0b0d, base: 0x47444b, light: 0x9a9498, rough: 0.5, tex: 'stone', macro: 5, fine: 0.9, bump: 0.5, crack: 0.1, strata: 0, metal: 0.45, rust: 0.8, wet: 0.2 },
-  earth: { dark: 0x130d0a, base: 0x443327, light: 0x776050, rough: 1, tex: 'stone', macro: 5.3, fine: 1.1, bump: 1.35, crack: 0.65, strata: 0.35, wet: 0.7 },
-  marble: { dark: 0x3b3431, base: 0xb3a798, light: 0xe6ddcf, rough: 0.42, tex: 'stone', macro: 9, fine: 3.1, bump: 0.35, crack: 0.45, strata: 0, vein: 0.55 },
-  bark: { dark: 0x0d0908, base: 0x3a2d26, light: 0x83705e, rough: 1, tex: 'fibre', macro: 3.1, fine: 1.1, bump: 1.6, crack: 0.7, strata: 0, wet: 0.3 },
+  iron: { deep: 1, dark: 0x0c0b0d, base: 0x47444b, light: 0x9a9498, rough: 0.5, tex: 'stone', macro: 5, fine: 0.9, bump: 0.5, crack: 0.1, strata: 0, metal: 0.45, rust: 0.8, wet: 0.2 },
+  earth: { deep: 1.4, dark: 0x130d0a, base: 0x443327, light: 0x776050, rough: 1, tex: 'stone', macro: 5.3, fine: 1.1, bump: 1.35, crack: 0.65, strata: 0.35, wet: 0.7 },
+  marble: { deep: 0.7, dark: 0x3b3431, base: 0xb3a798, light: 0xe6ddcf, rough: 0.42, tex: 'stone', macro: 9, fine: 3.1, bump: 0.35, crack: 0.45, strata: 0, vein: 0.55 },
+  bark: { deep: 1.5, dark: 0x0d0908, base: 0x3a2d26, light: 0x83705e, rough: 1, tex: 'fibre', macro: 3.1, fine: 1.1, bump: 1.6, crack: 0.7, strata: 0, wet: 0.3 },
   flesh: { dark: 0x230d0d, base: 0x74493f, light: 0xb58470, rough: 0.55, tex: 'fibre', macro: 6.1, fine: 1.9, bump: 0.9, crack: 0.45, strata: 0, wet: 0.8 },
-  sand: { dark: 0x38241a, base: 0x86643f, light: 0xc39b69, rough: 1, tex: 'stone', macro: 9, fine: 0.9, bump: 0.45, crack: 0, strata: 0.3, ripple: 1 },
+  sand: { deep: 1.1, dark: 0x38241a, base: 0x86643f, light: 0xc39b69, rough: 1, tex: 'stone', macro: 9, fine: 0.9, bump: 0.45, crack: 0, strata: 0.3, ripple: 1 },
 };
 
 // ---- relief maps ----
@@ -96,6 +97,11 @@ function build(name: string, climb: boolean, solid: boolean): Material {
   // Broad light-to-dark sweep of the surface, then its own grain.
   let col = mix(rgb(L.dark), rgb(L.base), smoothstep(0.12, 0.55, h.add(slow.sub(0.5).mul(0.9)))) as V;
   col = mix(col, rgb(L.light), smoothstep(0.55, 0.95, h.add(slow.sub(0.5).mul(0.35))).mul(0.55)) as V;
+  // The scan gives what noise cannot: the way real stone breaks, stains and catches light. The palette above keeps the hue each level was tuned to.
+  if ((SCANNED as readonly string[]).includes(name)) {
+    const q = readScan(name as Scanned, P, w, slow) as { c: V; g: V; r: F }, lum = dot(q.c, vec3(0.3, 0.59, 0.11)); col = mix(rgb(L.dark), rgb(L.base), 0.72).mul(mix(q.c, vec3(lum), 0.45)).mul(slow.mul(0.7).add(0.85)) as V;
+    g = q.g.mul((L.deep ?? 1) / L.bump).add(A.g.mul(0.35)) as V; rough = mix(float(L.rough), q.r, 0.7) as F; h = mix(h, lum.mul(0.5).clamp(0, 1), 0.6).toVar() as F; crack = crack.mul(0.35).toVar() as F;
+  }
   if (L.strata) { // Beds: the same relief stretched flat, so layers wander, thicken and pinch out.
     const s = texture(M, vec2(P.x.add(P.z).mul(0.021), P.y.mul(0.16).add(slow.mul(0.12)))) as unknown as V4, k = side.mul(L.strata);
     col = col.mul(mix(float(1), s.x.mul(1.5).add(0.3), k)) as V; g = g.add(vec3(0, s.z.sub(0.5).mul(2.4), 0).mul(k)) as V;
