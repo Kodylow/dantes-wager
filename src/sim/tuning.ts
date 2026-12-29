@@ -82,7 +82,7 @@ export const T = {
   /** Kills without a pause. `tiers`: kills for each step. `hold`: seconds allowed between them. `bite`: damage by step. `reach`: metres added. `heal`: health for a kill. `wave`: radius of the shock off a strong blow at the third step. */
   streak: { tiers: [5, 12, 25], hold: 5.5, bite: [1, 1.3, 1.6, 2.2], reach: [0, 0.15, 0.4, 0.7], heal: [0, 1, 2.5, 4], range: [0, 0.5, 1.5, 2.5], wave: 3.6, awe: 5.5 },
   /** Finishers on common bodies: how much faster, how soon after the kill the next press may cut in, and how near another must stand to die on the same blade. */
-  quick: { rate: 1.9, free: 0.06, range: 4, also: 2.3 },
+  quick: { rate: 1.9, free: 0.06, range: 4, also: 2.3, run: 1.4, /** By tier: after so many other kills the next cut at one of the many takes him apart, whatever it was going to be. */ every: [4, 3, 2, 1] },
   /** A body in the hand: seconds before it slips, blows it stops, and what it does to whoever it is thrown at. */
   shield: { reach: 2.1, secs: 8, dmg: 40, bowl: 1 },
   /** The open hand: how far, how wide (cosine), and seconds before it can be done again. */
