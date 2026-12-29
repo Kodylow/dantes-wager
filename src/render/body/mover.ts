@@ -46,7 +46,7 @@ export class Mover {
     if (t.st === 'ground') { const on = this.s.book.feet[this.f]; k *= on ? 0.4 : 2; turn *= on ? 0.6 : 1.5; } let dx = t.x - this.x, dz = t.z - this.z; const e = 1 - Math.exp(-dt * k); this.x += dx * e; this.z += dz * e; dx = this.x - t.x; dz = this.z - t.z; const l = Math.hypot(dx, dz); if (l > max) { this.x = t.x + dx * max / l; this.z = t.z + dz * max / l; } this.yaw = wrap(this.yaw + wrap(t.yaw - this.yaw) * (1 - Math.exp(-dt * turn))); const o = wrap(this.yaw - t.yaw), most = t.held ? 0.35 : 1.1; if (Math.abs(o) > most) this.yaw = wrap(t.yaw + Math.sign(o) * most);
   }
   step(t: Trip, dt: number) {
-    this.span = 0; this.was = null; if (!this.live) { this.x = t.x; this.z = t.z; this.yaw = t.yaw; } const enters = t.st !== this.st || t.st === 'move' && t.kind !== this.kind || t.t < 1e-3 + dt && t.st === 'dodge' && this.hold <= 0 || t.st === 'air' && !!t.soar && t.t < this.was0 - 0.02 /* thrown up again */, from = this.st, turned = dt > 0 ? wrap(t.yaw - this.face) / dt : 0; this.st = t.st; this.kind = t.kind; this.face = t.yaw; if (dt > 0) this.spin += (Math.max(-6, Math.min(6, turned)) - this.spin) * Math.min(1, dt * 12); this.since += dt; this.hold -= dt; this.was0 = t.t; let sudden = false;
+    this.span = 0; this.was = null; if (!this.live) { this.x = t.x; this.z = t.z; this.yaw = t.yaw; } const enters = t.st !== this.st || t.st === 'move' && t.kind !== this.kind || t.t < 1e-3 + dt && t.st === 'dodge' && this.hold <= 0 || t.st === 'air' && !!t.soar && t.t < this.was0 - 0.02 /* thrown up again */, from = this.st, turned = dt > 0 ? wrap(t.yaw - this.face) / dt : 0; this.st = t.st; this.kind = t.kind; this.face = t.yaw; if (dt > 0) this.spin += (Math.max(-6, Math.min(6, turned)) - this.spin) * Math.min(1, dt * 12); this.since += dt; this.slipped += dt; this.hold -= dt; this.was0 = t.t; let sudden = false;
     { const d = Math.hypot(t.vx - this.vx, t.vz - this.vz); if (d > 1.1) sudden = true; }
     switch (t.st) {
       case 'move': {
@@ -61,9 +61,11 @@ export class Mover {
     }
     this.px = t.x; this.py = t.y; this.pz = t.z; this.vx = t.vx; this.vz = t.vz; this.live = true;
   }
+  private slipped = 9;
+  /** In a fight one long step takes him out of the way, on his feet and facing them. Only when he must go again at once, or with no sword in his hand, does he go over his shoulder. */
   private dodge(t: Trip) {
-    const s = Math.sin(t.yaw), c = Math.cos(t.yaw), x = t.vx * c - t.vz * s, z = t.vx * s + t.vz * c, a = Math.atan2(x, -z), kinds = !t.held ? ['roll'] : Math.abs(a) < 0.7 ? ['dodge-ahead'] : Math.abs(a) > 2.4 ? ['dodge-back'] : a > 0 ? ['dodge-right'] : ['dodge-left'];
-    const f = this.choose(kinds, null, c => c.from!); if (f < 0) return; this.go(f, 0.13, false); this.x = t.x; this.z = t.z; this.rate = (this.take.to! - this.take.from!) / DODGE; this.hold = this.take.out ? (this.take.out - this.take.from!) / this.rate : DODGE + 0.06;
+    const s = Math.sin(t.yaw), c = Math.cos(t.yaw), x = t.vx * c - t.vz * s, z = t.vx * s + t.vz * c, a = Math.atan2(x, -z), tumbles = !t.held && (t.kit === 'u' || this.slipped < 0.6), kinds = tumbles ? ['roll'] : Math.abs(a) < 0.7 ? ['dodge-ahead'] : Math.abs(a) > 2.4 ? ['dodge-back'] : a > 0 ? ['dodge-right'] : ['dodge-left'];
+    const f = this.choose(kinds, null, c => c.from!); this.slipped = tumbles ? 9 : 0; if (f < 0) return; this.go(f, 0.13, false); this.x = t.x; this.z = t.z; this.rate = (this.take.to! - this.take.from!) / DODGE; this.hold = this.take.out ? (this.take.out - this.take.from!) / this.rate : DODGE + 0.06;
   }
   private air(t: Trip, dt: number, enters: boolean, from: string) {
     const sp = Math.hypot(t.vx, t.vz); this.draw(t, dt, 12, 14, FAR);
@@ -99,13 +101,15 @@ export class Mover {
   }
   /** Metres a second of a steady take. */ private paces = new Map<Take, number>();
   private pace(c: Take): number { let v = this.paces.get(c); if (v === undefined) { const n = c.loop ?? c.n - 1; this.s.way(c, 0, this.a); this.s.way(c, n, this.b); v = Math.max(0.1, Math.hypot(this.b[0] - this.a[0], this.b[1] - this.a[1]) / n * 30); this.paces.set(c, v); } return v; }
+  /** Metres a second over the ground at every picture, over the third of a second that follows. */ private goes_: Float32Array | null = null;
+  private goes() { if (!this.goes_) { const B = this.s.book, o = this.goes_ = new Float32Array(this.s.of.length); for (const c of B.clips) for (let i = 0; i < c.n; i++) { const a = Math.max(0, Math.min(i + 2, c.n - 4)), b = Math.min(c.n - 1, i + 12); this.s.way(c, a, this.a); this.s.way(c, b, this.b); o[c.at + i] = Math.hypot(this.b[0] - this.a[0], this.b[1] - this.a[1]) * 30 / Math.max(1, b - a); } } return this.goes_; }
   private tick = 0; private beat(dt: number) { this.tick += dt; if (this.tick < 0.1) return false; this.tick = 0; return true; }
   private seek(t: Trip, must: boolean) {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), sp = Math.hypot(t.vx, t.vz), k = sp > 6.3 ? 6.3 / sp : 1, vx = t.vx * k, vz = t.vz * k, ex = (t.x - this.x) * 0.6, ez = (t.z - this.z) * 0.6, w = sp > 0.5 && !t.held ? this.spin * 0.8 : 0;
-    ask(ex * c - ez * s, ex * s + ez * c, vx * c - vz * s, vx * s + vz * c, wrap(t.yaw - this.yaw), w, this.want); const idle = sp < 0.1, T = this.take, goes = !!T.loop || !/idle|stop|land|kneel/.test(T.kind) /* he was on his way until now */, even = sp > 1 && Math.abs(this.spin) < 0.4 && Math.abs(wrap(t.yaw - this.yaw)) < 0.12 && Math.hypot(ex, ez) < 0.25 /* straight on at one pace: the takes that go round and round are for that */, clips = this.s.book.clips, of = this.s.of;
+    ask(ex * c - ez * s, ex * s + ez * c, vx * c - vz * s, vx * s + vz * c, wrap(t.yaw - this.yaw), w, this.want); const idle = sp < 0.1, T = this.take, goes = !!T.loop || !/idle|stop|land|kneel/.test(T.kind) /* he was on his way until now */, even = sp > 1 && Math.abs(this.spin) < 0.4 && Math.abs(wrap(t.yaw - this.yaw)) < 0.12 && Math.hypot(ex, ez) < 0.25 /* straight on at one pace: the takes that go round and round are for that */, clips = this.s.book.clips, of = this.s.of, path = this.s.book.path, go = this.goes(), poor = (f: number) => Math.max(0, 0.88 - path[f * 6 + 4]) * 34 /* he would rather not stoop */ + (sp > 1 ? Math.min(6, Math.max(0, sp / Math.max(0.5, go[f]) - 1.3) * 10) : 0) /* nor take steps too short for the ground he covers: his feet would slide */;
     const near = (c: Take) => { const r = sp / this.pace(c); return r > 0.72 && r < 1.35; };
     // He stops on the steps of a stop, sword up already if need be, and only then stands: at his full height, on one leg, for as long as nothing is asked of him.
     const rest = idle && T.kind !== 'kneel' && !goes && this.still > 0.9 && !T.kind.endsWith('idle'), kit = idle && t.kit === 'g' && !rest && !T.kind.endsWith('idle') ? 'a' : t.kit;
-    return this.s.best(kit, this.f, this.want, must || idle && !!T.loop ? -1e6 : rest ? -12 : idle ? 3 : even && T.loop && near(T) ? 9.5 : 2.5, f => { if (this.take.loop && clips[of[f]] === this.take) return 50; const q = clips[of[f]].kind; return idle ? q === 'idle' || q === 'guard-idle' ? goes ? 3 : f - clips[of[f]].at < 45 ? -6 : 3 /* there is a long breath left in it */ : q.startsWith('stop') && goes ? -4 : 3 : even && clips[of[f]].loop && near(clips[of[f]]) ? -7 : 0; });
+    return this.s.best(kit, this.f, this.want, (must || idle && !!T.loop ? -1e6 : rest ? -12 : idle ? 3 : even && T.loop && near(T) ? 9.5 : 2.5) - poor(this.f), f => { if (this.take.loop && clips[of[f]] === this.take) return 50; const q = clips[of[f]].kind; return poor(f) + (idle ? q === 'idle' || q === 'guard-idle' ? goes ? 3 : f - clips[of[f]].at < 45 ? -6 : 3 /* there is a long breath left in it */ : q.startsWith('stop') && goes ? -4 : 3 : even && clips[of[f]].loop && near(clips[of[f]]) ? -7 : 0); });
   }
 }

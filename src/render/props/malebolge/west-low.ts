@@ -4,11 +4,15 @@ import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { A, B, clock, cloak, crowd, flameLook, geo, join, lick, matte, num, once, pool, poolLook, shade, spin, spunNormal, teardrop, tint, vapour, type N } from './west-kit.ts';
 import type { Tick } from '../types.ts';
 import { mourner } from '../../assets/throng.ts';
+import { mx_noise_float } from '../../noise.ts';
 const { Fn, normalGeometry, normalLocal, texture, uniform, uv, atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
 
 /** Gold that dazzles without a sky to reflect: a painted glint that slides as they walk. */
-const giltGlow = (): N => { const v = cameraPosition.sub(positionWorld).normalize(), n = normalWorld, rim = n.dot(v).oneMinus().clamp(0, 1).pow(3), glint = n.dot(vec3(-0.4, 0.62, 0.67).add(v.mul(0.6)).normalize()).clamp(0, 1).pow(26); return vec3(1, 0.62, 0.17).mul(smoothstep(0.1, 0.3, attribute('color', 'vec3').x)).mul(glint.mul(1.3).add(rim.mul(0.14)).add(0.015)); };
-const gilt = () => { const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.45 }), w = mourner('bowed'); if (w) { m.side = 2; m.normalMap = w.paint.normalMap; m.colorNode = mix(vec3(0.012, 0.01, 0.01), vec3(0.95, 0.42, 0.045).mul(texture(w.paint.map!, uv()).rgb.mul(1.9)), attribute('color', 'vec3').x); } m.emissiveNode = giltGlow(); return m; };
+const giltGlow = (): N => { const v = cameraPosition.sub(positionWorld).normalize(), n = normalWorld, rim = n.dot(v).oneMinus().clamp(0, 1).pow(3), glint = n.dot(vec3(-0.4, 0.62, 0.67).add(v.mul(0.6)).normalize()).clamp(0, 1).pow(26); return vec3(1, 0.62, 0.17).mul(smoothstep(0.1, 0.3, attribute('color', 'vec3').x)).mul(glint.mul(0.75).add(rim.mul(0.03)).add(0.006)).mul(leaf()); };
+/** How much of the gold leaf is still there, 0 to 1. "Without, they gilded are so that it dazzles; But inwardly all leaden" (23.64-65): it has flaked from the hem, and in blisters everywhere, and the lead shows. */
+const leaf = (): N => { const p = geo, big = mx_noise_float(p.mul(3.1)), fine = mx_noise_float(p.mul(17)), thin = mx_noise_float(vec3(p.x.mul(9), p.y.mul(1.6), p.z.mul(9))); return smoothstep(-0.2, 0.06, big.add(fine.mul(0.42)).add(thin.mul(0.35)).add(smoothstep(0.05, 0.95, p.y).mul(0.52)).sub(0.24)); };
+const gilt = () => { const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.45 }), w = mourner('bowed'); if (w) { const on = leaf(), dull = mx_noise_float(geo.mul(6)).mul(0.5).add(0.5), mud = smoothstep(0.34, 0.02, geo.y.add(mx_noise_float(geo.mul(8)).mul(0.16))); m.side = 2; m.normalMap = w.paint.normalMap; const cloth = texture(w.paint.map!, uv()).rgb.mul(1.9), gold = mix(vec3(0.42, 0.19, 0.035), vec3(0.86, 0.47, 0.11), dull), lead = mix(vec3(0.12, 0.126, 0.14), vec3(0.26, 0.268, 0.285), dull);
+  m.colorNode = mix(vec3(0.012, 0.01, 0.01), mix(mix(lead, gold, on).mul(cloth), vec3(0.03, 0.024, 0.018), mud.mul(0.85)), attribute('color', 'vec3').x); m.roughnessNode = mix(mix(0.62, 0.78, dull), mix(0.24, 0.5, dull), on).max(mud.mul(0.95)); m.metalnessNode = mix(0.35, 0.6, on).mul(mud.oneMinus()); } m.emissiveNode = giltGlow(); return m; };
 /** Ditch 6. The slow round of the hypocrites. Origin: middle of the round, on the floor. A = [phase, lane, gait, height]. */
 export function procession(rand: () => number): Object3D {
   const L = 44, R = 8.2, H = Math.PI * R, per = 2 * L + 2 * H, count = 44, a: number[][] = [];

@@ -50,6 +50,17 @@ The star is drawn on the ground about him and in the corner of the screen, where
 ## Holding a throw back
 Guard and strike, and keep strike held: with the arm drawn back he waits, the world goes at a fifth of its speed, and the weapon's line lies on the floor with a ring round everyone it will meet. He turns with the lens. Let go and it flies; a spear held back wounds half as much again. It lasts about three real seconds (`T.far.aim`). A quick press throws at once, exactly as before.
 
+## Off the ground
+The frame is the combat thread's (docs/COMBAT.md, "Up there"); the rows are in `SKYSETS`, the numbers in `arsenal/weapons.ts`. Each weapon goes up by its own blow, held, and fights up there by its own figure.
+| | Sword | Spear | Chain |
+|---|---|---|---|
+| Goes up by | `rise`: light, strong | `vault`: light, light, strong | `heave`: light, strong, strong, after the noose has brought them |
+| Light | three cuts | `skewer1` holds him; `skewer2` goes through him and whoever is behind | `airring1`, `airring2` hold all of them; `airring3` throws them out |
+| Strong | `smash` | `pin`: the spear goes down with him and stands there; it is in Dante's hand again when he lands | `aircrash`: whoever it catches goes down |
+| To the next man | he leaps | he leaps | the hook takes him, up to 9 m off, and they meet half way; it speaks `chain:far` |
+
+Blows in the air rhyme like those on the ground. The clips are the sword's (standin.ts) until their own are made: the spear's by the combat thread, the chain's by the thread that animates in Blender.
+
 ## Who he is
 Heaven sent him down, he knows it, and Hell is in his way. He stands upright with the blade loose, goes toward them, and never looks back at the dead. His sign is a cross whose lower arm is a sword, on his cloak and over his heart; `src/render/warrior/aura.ts` heats it with his streak and darkens it when he is hurt.
 

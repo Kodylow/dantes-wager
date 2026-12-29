@@ -152,7 +152,7 @@ export class Rail {
   /** Whom he is up in the air with, how far the view has gone over to that, and from which side it looks. */ private soaring: string | null = null; private aloft = new Spring(); private beside: number | null = null;
   private close = 0; private dwelt = -9; /** The second foe on the blade of this finisher. */ private other = ''; private skirt = new Spring(); private fold = new Spring(1); private round = 0; private jolt = 0; private avoid = new Spring(); private side0 = 1; private yawV = 0; private pitchV = 0; private last = new Vector3(); private lastState = ''; private fallV = 0; private heading = 0;
   /** What the guardian being faced asks of the picture, and how far the view has given itself up to a roll. */
-  private grip = new Spring(); private wideFov = new Spring(); private high = new Spring();
+  private grip = new Spring(); private wideFov = new Spring(); private high = new Spring(); /** A tower of fire is walking in view: the lens opens and lifts to hold the whole of it. */ private tower = new Spring();
   private trauma = 0; private kicks: { k: number; dir: V3 | null }[] = []; private punch = { x: new Bounce(), y: new Bounce(), r: new Bounce(), dip: new Bounce(), zoom: new Bounce() };
   constructor() {
     let raw: unknown = null, reduced = false;
@@ -199,6 +199,7 @@ export class Rail {
       }
       // The wrath of God is felt wherever it falls.
       case 'doom': { const f = fwd(e.yaw), k = e.phase === 'let' ? 0.75 : e.phase === 'fall' ? 1 : e.phase === 'burst' ? 0.95 : 0; if (k) this.kick(k, e.kind === 'earth' ? { x: 0, y: e.phase === 'let' ? 1 : -1, z: 0 } : { x: f.x, y: -0.25, z: f.z }); return k; }
+      case 'meet': return go(e.kind === 'whirl' ? e.phase === 'let' ? 0.7 : e.phase === 'end' ? 0.6 : 0.1 : e.phase === 'strike' ? e.n === 1 ? 1 : 0.22 : 0, null);
       case 'broken': return go(0.25, null);
       case 'roar': if (!this.opts.reducedMotion) this.punch.zoom.hit(150); return go(0.75, { x: 0, y: 1, z: 0 });
       case 'strike': return go(e.what === 'shaft' ? 0.08 : 0.35, { x: 0, y: -1, z: 0 });
@@ -266,7 +267,8 @@ export class Rail {
     // In a dive the view tips over the edge, holds on the drop, then lifts to meet the ground.
     const tilt = S(this.tilt, (calm ? 0.4 : 1) * (diving ? -0.95 * smooth(u / 0.3) * (1 - 0.6 * smooth((u - 0.75) / 0.25)) : -0.4 * smooth((this.fallV - 8) / 12)), diving ? 0.2 : 0.32);
     const fall = diving ? smooth(u / 0.5) : 0, base = this.opts.fov, open = calm ? 0 : pair ? C.fovDuel : diving ? C.fovDive * (0.25 + 0.75 * fall) : Math.max(own * C.fovRun * smooth((sp - 4.4) / 3.2), C.fovFall * smooth((this.fallV - 7) / 12)) + (fighting || mark ? C.fovFight + crowd * C.crowd.fov : 0);
-    const fov = S(this.fov, base + open, diving ? 0.25 : 0.34) + held * C.aim.fov + push * C.push.fov + S(this.wideFov, hint?.fov !== undefined ? hint.fov - base : 0, C.frame);
+    const T = sim.rites.dooms.meets.live.find(m => !m.over && (m.kind === 'bolt' || m.t < m.life - 0.3)), tower = S(this.tower, T && !diving ? smooth((Math.cos(Math.atan2(p.x - T.p.x, p.z - T.p.z) - this.yaw) - 0.2) / 0.5) : 0, 0.45);
+    const fov = tower * 7 + S(this.fov, base + open, diving ? 0.25 : 0.34) + held * C.aim.fov + push * C.push.fov + S(this.wideFov, hint?.fov !== undefined ? hint.fov - base : 0, C.frame);
 
     // Pivot: a point by the shoulder that trails the body a little and leads its motion.
     // Nobody leads into a wall: the lead gives way as one comes up, before the pivot would have to be pulled out of it.
@@ -330,7 +332,7 @@ export class Rail {
     this.cam.position.set(at.x + d.x * l, at.y + d.y * l, at.z + d.z * l); if (grip < 0.01 && want < 9) this.absorb(at, dt); else this.was.length = 0;
     this.fade = smooth((1.25 - Math.hypot(this.cam.position.x - p.x, this.cam.position.y - p.y - C.head, this.cam.position.z - p.z)) / 0.75);
     // Squeezed up against the player the lens rides over the shoulder: it never aims so high that the body leaves the picture.
-    const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * Math.max(smooth((2.2 - l) / 0.6), hint?.look && hint.dist !== undefined && !climbing && !diving ? 1 : 0) * hold + (C.crowd.tilt + C.crowd.down * pack) * smooth(crowd * 1.6) * smooth((l - 1.4) / 1.6) * hold;
+    const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * Math.max(smooth((2.2 - l) / 0.6), hint?.look && hint.dist !== undefined && !climbing && !diving ? 1 : 0) * hold + (C.crowd.tilt + C.crowd.down * pack) * smooth(crowd * 1.6) * smooth((l - 1.4) / 1.6) * hold + tower * 0.13 * smooth((l - 1.4) / 1.6);
     this.shakeAndAim(sim, p, aim + weight.nod, dt, fov, fall, (calm ? 0 : hint?.roll ?? 0) + bank * hold + weight.lean); this.cornered(hint, p, at, l, dt); this.arrive(p, dt); this.staged(sim, p, hint?.shot ?? null, real); this.placed.copy(this.cam.position);
     this.fresh = false;
   }

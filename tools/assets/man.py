@@ -87,6 +87,15 @@ def limb(rot, J, at, S, to):
     up, low = size(b - a), size(c - b); d = np.clip(size(to - a), .1, np.maximum(size(c - a), (up + low) * .985)); u, w = unit(c - a), unit(to - a); side = b - a; side = side - (side * u).sum(1, keepdims=True) * u; side = unit(by(onto(u, w), side + by(mul(H, T), [0, 0, -1.]) * .004)); side = unit(side - (side * w).sum(1, keepdims=True) * w)
     m = (up**2 - low**2 + d**2) / (2 * d); k = a + w * m + side * np.sqrt(np.maximum(up**2 - m**2, 0)); e = a + w * d; t = mul(H, T); s = mul(t, K); f = mul(s, F); r = onto(unit(b - a), unit(k - a)); t2 = mul(r, t); s2 = mul(mul(onto(unit(by(r, c - b)), unit(e - k)), r), s)
     rot[:, J[S + 'Leg']], rot[:, J[S + 'Shin']], rot[:, J[S + 'Foot']] = mul(inv(H), t2), mul(inv(t2), s2), mul(inv(s2), f)
+def taller(names, rot, at, want):
+    """Kimodo's fighters sink to the ground. This one doesn't: his hips are brought most of the way up to `want` (metres), as far as both legs reach with the feet left where they are. Gives back how far, picture by picture."""
+    J = {n: i for i, n in enumerate(names)}; y = at['Hips'][:, 1]; dh = np.maximum(0, want - y) * .75; size = lambda v: np.linalg.norm(v, axis=1)
+    for S in ('Left', 'Right'):
+        a, b, c = at[S + 'Leg'], at[S + 'Shin'], at[S + 'Foot']; r = .975 * (size(b - a) + size(c - b)); side = (a - c)[:, [0, 2]]; dh = np.minimum(dh, np.sqrt(np.maximum(0, r * r - (side ** 2).sum(1))) - (a - c)[:, 1])
+    dh = np.maximum(0, dh); dh = smooth(np.array([dh[max(0, i - 4):i + 5].min() for i in range(len(dh))]), 4)
+    up = {k: v + dh[:, None] * [0, 1, 0] for k, v in at.items()}
+    for S in ('Left', 'Right'): limb(rot, J, up, S, at[S + 'Foot'])
+    return dh
 def plant(names, rot, path, on, world):
     """A foot that bears weight does not move over the ground: the leg gives, and hands the difference back while it swings through, where the hips drive it. path: x, z (metres) and heading; world(rot): where every joint is, in the path's frame."""
     J = {n: i for i, n in enumerate(names)}; at = world(rot); s, c = np.sin(path[:, 2]), np.cos(path[:, 2]); n = len(rot)
