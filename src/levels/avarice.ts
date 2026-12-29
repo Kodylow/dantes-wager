@@ -86,20 +86,20 @@ const runs = { rim: 8, hub: 7 }, rimPath = course(29.6, 95, 39), hubPath = [at(0
 { const e = polar(28.6, 36), o = polar(29.6, 95); rimPath.push(at(e.x - o.x, 0, e.z - o.z)); }
 free('ram-rim', 29.6, 95, rimPath, runs.rim); free('ram-hub', 9.4, 48, hubPath, runs.hub);
 const long = (p: V3[]) => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.z - p[i].z), 0);
-for (const [id, z, seal, secs] of [['ram-rim', around(29.6, 104, 0, 5), 'seal-a', long(rimPath) / runs.rim], ['ram-hub', zone(polar(3.4, 48).x, 6, polar(3.4, 48).z, 5, 3, 5), 'seal-b', long(hubPath) / runs.hub]] as const) triggers.push(
+for (const [id, z, seal, secs, wall] of [['ram-rim', around(29.6, 104, 0, 5), 'seal-a', long(rimPath) / runs.rim, 'iron'], ['ram-hub', zone(polar(3.4, 48).x, 6, polar(3.4, 48).z, 5, 3, 5), 'seal-b', long(hubPath) / runs.hub, 'marble']] as const) triggers.push(
   { id: `wedge-${id}`, zone: z, interact: 'Knock out the wedge', actions: [{ do: 'switch', id, on: true }] },
-  { id: `burst-${id}`, after: `wedge-${id}`, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: seal, on: false }, { do: 'checkpoint' }] });
-triggers.push({ id: 'walled', zone: around(29, 32, 0, 11), actions: [{ do: 'hint', text: 'Walled up twice over. Something on this floor is heavier than it' }] });
+  { id: `burst-${id}`, after: `wedge-${id}`, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: seal, on: false }, { do: 'checkpoint' }, { do: 'hint', text: `The ${wall} wall is down` }] });
+triggers.push({ id: 'walled', zone: zone(17, 1.5, -14, 34, 3, 38), actions: [{ do: 'hint', text: 'The tower is walled up twice over. Two weights here stand wedged' }] });
 for (const [r, a] of [[12, -14], [11, 10]]) foe('spent', 'umbra', polar(r, a), Math.PI, { dormant: true });
 foe('watch', 'umbra', polar(14, 172), 0.6, { patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6);
 foe('gleaner', 'hound', polar(28, 88), 2.5); foe('gleaner', 'hound', polar(14, 84), 1);
-checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Break into the lit tower in the east' });
+checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Break into the tower under the high flame' });
 k.go('fight', -3, 0, 14); goArc(k, 'run', 15, 327, 0);
 triggers.push({ id: 'lap', zone: around(15, 327, 0, 9), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A weight goes out, strikes, and comes back. Stand off its road' }] });
 for (const a of [305, 260, 215]) goArc(k, 'run', 27, a, 0);
 goArc(k, 'fight', 28, 184, 0); checkpoint(around(28, 184, 0, 9)); goArc(k, 'run', 28, 135, 0); goArc(k, 'fight', 25, 100, 0); goArc(k, 'interact', 29.6, 104, 0); goArc(k, 'run', 14, 100, 0); goArc(k, 'climb', 3.5, 90, 5); goArc(k, 'interact', 3.4, 48, 5); k.wait(polar(3.4, 48).x, 5, polar(3.4, 48).z, 'burst-ram-hub'); goArc(k, 'run', 14, 46, 0); goArc(k, 'run', 27, 42, 0); goArc(k, 'run', 30, 33, 0);
 // Up the east side, over the moat where the lowest crowds roll.
-arc(k, 34.5, 32, 6.5, 6, 5, 22, { climb: true, skin: 'masonry' }); goArc(k, 'climb', 34.5, 32, 6.5);
+arc(k, 34.5, 32, 6.5, 6, 5, 22, { climb: true, skin: 'masonry' }); goArc(k, 'climb', 34.5, 32, 6.5); arc(k, 36.6, 28.5, 17, 0.9, 0.9, 10.5, { skin: 'masonry' }); // the mast, to be seen over the tall spoke
 arc(k, 37.5, 42, 7, 4, 4, 23); goArc(k, 'run', 37.5, 42, 7);
 face(k, 43.5, 48, 15, 6, 5, 9); goArc(k, 'climb', 43.5, 48, 15);
 
@@ -142,7 +142,7 @@ const sh = t2.a1 - 6;
 face(k, 57.5, sh, 22, 6, 5, 9); goArc(k, 'climb', 57.5, sh, 22);
 // While the crowd presses, the foot of the shaft is walled up by what they have piled against it. They drag it aside when they turn.
 { const p = polar(57.5, sh); k.mover(k.slab(p.x, 26.5, p.z, 8, 7.4, 11, { yaw: sh * D, skin: 'iron' }), course(57.5, sh, sh - 11), { mode: 'once', speed: 4, off: true, id: 'jam' }); }
-arc(k, 48, t2.a1 - 0.5, 21.8, 0.8, 17.4, 4.8, { skin: 'masonry' });                              // and no way round it
+arc(k, 50.5, t2.a1 - 0.5, 21.8, 0.8, 22.4, 4.8, { skin: 'masonry' });                              // and no way round it
 face(k, 57.5, sh + 9, 28, 6, 5, 9); goArc(k, 'climb', 57.5, sh + 9, 28);
 face(k, 57.5, sh + 18, 34, 6, 5, 9, 'marble'); goArc(k, 'climb', 57.5, sh + 18, 34);
 const west = new Path(k, BOWL.ring[1], sh + 21); west.skin = 'marble';
@@ -163,7 +163,7 @@ foe('deep', 'umbra', polar(54, pit.a0 + 12, 27), pit.mid * D - Math.PI / 2, { do
 export const DEEP = { r: 60.4, a0: pit.a0 + 2.5, a1: pit.a1 - 2, y: 27 };
 for (let i = 0; i < 5; i++) { const q = polar(DEEP.r, DEEP.a0 + (DEEP.a1 - DEEP.a0) * (i + 0.5) / 5, 27.6); k.mire(zone(q.x, q.y, q.z, 4.6, 3, 4.6), { slow: 0.5, sink: 0 }); }
 goArc(k, 'fight', 57, pit.a1 - 3, 27); west.seg(0, 4, 39, { climb: true, d: 13, mode: 'climb' });
-triggers.push({ id: 'deep', zone: zone(inPit.x, 27, inPit.z, 10, 2, 10), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'deep' }, { do: 'hint', text: 'Their gold drags at your knees. Fight on the bare stone' }, { do: 'objective', text: 'Climb out of the deep vault' }] });
+triggers.push({ id: 'deep', zone: zone(polar(57, pit.mid).x, 28, polar(57, pit.mid).z, 26, 2.4, 26), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'deep' }, { do: 'hint', text: 'Their gold drags at your knees. Fight on the bare stone' }, { do: 'objective', text: 'Climb out of the deep vault' }] });
 checkpoint(around(57, west.a - 2, 39, 6), { do: 'objective', text: 'Break through the hoarders’ vaults' });
 // Two locked chests hauled in and out across the road, never together.
 for (const [i, y] of [[0, 39.6], [1, 40.2]] as const) {
@@ -180,10 +180,10 @@ checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group
 {                                                                                                 // it stops a stride short, so nobody is pinned
   const a0 = c2.a1 - 14 / 57 / D, a1 = c2.a1 - 3.9 / 57 / D, p = polar(59.6, a0), path = course(59.6, a0, a1);
   goArc(k, 'run', 54, c2.mid - 1, 40);
-  k.ride(k.mover(k.slab(p.x, 44.8, p.z, 4.6, 4.6, 4.8, { yaw: a1 * D, skin: 'iron', climb: true }), path, { speed: 2.2, pause: 3, off: true, id: 'step' }), path.length - 1, 0.3);
+  k.ride(k.mover(k.slab(p.x, 45.4, p.z, 4.6, 4.6, 5.4, { yaw: a1 * D, skin: 'iron', climb: true }), path, { speed: 2.2, pause: 3, off: true, id: 'step' }), path.length - 1, 0.3);
 }
 triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'step', on: true }, { do: 'hint', text: 'There is no hold on that wall. Use what they are pushing' }] });
-{ const m = west.a + 2.5 / 57 / D; arc(k, 57, m, 48, 5.2, 13, 4.4, { climb: true, skin: 'marble' }); arc(k, 57, m, 43.6, 5, 13, 59.6, { skin: 'marble' }); goArc(k, 'climb', 57, m, 48); west.a += 5 / 57 / D; }
+{ const m = west.a + 2.5 / 57 / D; arc(k, 57, m, 48, 5.2, 13, 3.6, { climb: true, skin: 'marble' }); arc(k, 57, m, 44.4, 5, 13, 60.4, { skin: 'marble' }); goArc(k, 'climb', 57, m, 48); west.a += 5 / 57 / D; }
 
 // --- 7. Along the top, over the gate. Quiet, and the way up to the secret. -----------------------------------------
 const j = west.a + 3;
@@ -235,7 +235,7 @@ const turning = (W: typeof WHEEL, id: string) => {
 const cars = turning(WHEEL, 'seat'); turning(HIGH, 'high');
 // From the top of the first wheel a second can be reached, and at the top of that, those who had most to answer for (7.46-48).
 export const CLERKS = at(17, 73.6, -170); k.slab(CLERKS.x, CLERKS.y, CLERKS.z, 3.8, 7, 1.6);
-triggers.push({ id: 'clerks', zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z, 3.8, 4, 6), interact: 'Look under the hats', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-clerks' }] });
+triggers.push({ id: 'clerks', zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z, 3.8, 4, 6), interact: 'Look under the hats', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-clerks' }] }, { id: 'clerks-dive', after: 'avarice-clerks', actions: [{ do: 'hint', text: 'Leap from the lit end, and trust the shore' }] });
 k.ride(cars[0], 5, 1.6);
 for (const x of [-20.5, 20.5]) k.slab(x, 100, -202, 3, 192, 100, { skin: 'none' });
 const SHORE = at(0, 20, -190); k.slab(0, 20, -213, 40, 57.4, 6, { skin: 'earth' }); k.go('run', SHORE.x, SHORE.y, SHORE.z);
@@ -244,14 +244,14 @@ export const DAM = -236.6;
 for (const s of [-1, 1]) { k.slab(s * 12.2, 38, DAM - 2, 15.4, 6, 20, { skin: 'masonry' }); k.slab(s * 12.2, 38, DAM - 23, 15.4, 36, 40); }
 [4.6, 8.2, 12].forEach((h, i) => k.slab(0, 20 + h, DAM - i * 1.4, 9.4, 1.2, h, { skin: ['masonry', 'iron', 'marble'][i], id: `dam${i}` }));
 const TO = DAM + 2.4, loose = (id: string, x: number, floor: number, z: number, path: V3[], speed: number) => { k.mover(k.slab(x, floor + 3.6, z, 3.3, 3.3, 3.6, { skin: 'weight', hidden: true, id: `${id}-stone` }), path, { id, mode: 'once', speed, off: true, ease: false, hit: { damage: 45, knock: 10 } }); return path.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - path[i].x, q.y - path[i].y, q.z - path[i].z), 0) / speed; };
-const strike = (id: string, after: string, secs: number, wall: string) => triggers.push({ id: `burst-${id}`, after, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: wall, on: false }, { do: 'checkpoint' }] });
+const strike = (id: string, after: string, secs: number, wall: 'dam0' | 'dam1' | 'dam2') => triggers.push({ id: `burst-${id}`, after, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: wall, on: false }, { do: 'checkpoint' }, { do: 'hint', text: `The ${{ dam0: 'low', dam1: 'middle', dam2: 'high' }[wall]} course of the dam is down` }] });
 const wedgeAt = (id: string, z: Zone) => triggers.push({ id: `wedge-${id}`, zone: z, interact: 'Knock out the wedge', actions: [{ do: 'switch', id, on: true }] });
 // One is held by those who will not let it go.
 strike('ram-east', 'wedge-ram-east', loose('ram-east', 13, 20, -214, [at(0, 0, 0), at(-13, 0, TO + 214)], 9), 'dam0'); wedgeAt('ram-east', zone(14, 21.5, -210.4, 5, 3, 4));
-foe('east', 'umbra', at(13, 20, -207), Math.PI, { dormant: true }); foe('east', 'umbra', at(9, 20, -211), Math.PI, { dormant: true });
+foe('east', 'brute', at(13, 20, -208), Math.PI, { dormant: true });
 triggers.push({ id: 'east', zone: zone(12.5, 21.5, -203, 13, 4, 16), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'east' }] });
 // One is on the height, and has to be dropped.
-k.tower(-13, 20, -202, 5, 5, 5); k.tower(-13, 20, -209, 6, 9, 11); foe('height', 'archer', at(-13, 31, -207), Math.PI);
+k.tower(-13, 20, -202, 5, 5, 5); k.tower(-13, 20, -209, 6, 9, 11); foe('height', 'archer', at(-10.7, 31, -209), Math.PI);
 strike('ram-high', 'wedge-ram-high', loose('ram-high', -13, 31, -211.5, [at(0, 0, 0), at(0, 0, -5), at(0, -11, -6.5), at(13, -11, TO + 211.5)], 9), 'dam2'); wedgeAt('ram-high', zone(-13, 32.5, -207, 6, 3, 4));
 // One is out of reach altogether. But there is another, locked in a vault behind it.
 for (const s of [-1, 1]) k.slab(s * 5.5, 24.5, -202.7, 1, 12.6, 4.5, { climb: true, skin: 'marble' });
@@ -275,7 +275,8 @@ for (let i = 0; i < 5; i++) k.slab(0, 18.6 - i * 1.4, -244.5 - i * 6, 9.6, 6.2, 
 k.go('run', 0, 20, -228); k.go('run', 0, 18.6, -244.5); k.go('run', 0, 15.8, -256.5); k.go('interact', 0, 13, -268);
 triggers.push(
   { id: 'wheel', zone: zone(0, 47.8, -150, 9, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the wheel carry you down' }] },
-  { id: 'shore', zone: zone(0, 21, -192, 40, 5, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The spring is dammed. Loose the three weights' }, { do: 'hint', text: 'One is guarded, one is high, one is locked away. Take them as you like' }] },
+  { id: 'sight', zone: zone(0, 33, -184, 9, 8, 8), actions: [{ do: 'hint', text: 'The spring is dammed. One weight is guarded, one is high, one is locked away' }] },
+  { id: 'shore', zone: zone(0, 21, -192, 40, 5, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Loose the three weights, and follow the water' }] },
   { id: 'clear', zone: zone(0, 20.5, -245, 9, 5, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Follow the dark water' }] },
   { id: 'exit', zone: zone(0, 14.5, -268, 9.6, 5, 5), after: 'avarice-fortune', interact: 'Go down to the marsh', actions: [{ do: 'next', level: 'styx' }] },
 );
@@ -295,7 +296,7 @@ export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.sol
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
 k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
-k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.2, 29).x, 6.5, polar(36.2, 29).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 0.6, CLERKS.y, CLERKS.z + 2.9); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
+k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.6, 28.5).x, 17, polar(36.6, 28.5).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 1.4, CLERKS.y, CLERKS.z - 3); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
 
 export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
 export default level(k, {
