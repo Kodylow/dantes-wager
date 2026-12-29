@@ -32,7 +32,7 @@ export interface HordeSpec { group: string; start: number; most: number; grow: n
   /** For a place where the one sent from Heaven walks: after this trigger so many of those who are left stand within it, and fight nobody. As he comes they go over its edges into the water, "even as the frogs before the hostile serpent" (9.76). */ host?: { after: string; many: number }; /** What stands there to be broken. */ things?: Prop[];
   /** Nobody stands there when it opens: even the first come in at the mouths. */ climb?: boolean;
   /** From this trigger nobody more comes, and whoever is left runs to the nearest mouth and goes back out by it. */ ebb?: string;
-  /** Height of the water, or the blood, about the place. Whoever falls through it is seen to go in, and does not come out again. */ water?: number }
+  /** Height of the water, or the blood, about the place. Whoever falls through it is seen to go in, and does not come out again. */ water?: number; /** What it is, for how it splashes. Water if unset. */ liquid?: 'blood' }
 export type PropKind = 'rack' | 'barrel' | 'cart' | 'cage' | 'urn' | 'slab' | 'stake' | 'barricade';
 /** Something that stands until a body goes through it. Nobody is stopped by it, but the many go round it while it stands. `y` is the ground, but for a cage: there it is the hook its chain hangs from. */
 export interface Prop { kind: PropKind; x: number; y: number; z: number; yaw: number; size?: number }

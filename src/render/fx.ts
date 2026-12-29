@@ -49,7 +49,7 @@ export class Fx {
       case 'grab': { const f = fwd(P.yaw); this.grit(p.x + f.x * 0.45, p.y + 1.6, p.z + f.z * 0.45); break; }
       case 'dive': this.puffs(p, 8, 2, 0.6, 0.35); break;
       case 'splash': this.splash(p); break;
-      case 'plunge': this.splash({ x: p.x, y: this.sim.level.horde?.water ?? 0, z: p.z }); break;
+      case 'plunge': if (this.sim.level.horde?.liquid !== 'blood') /* there the many do it themselves: horde/gore.ts */ this.splash({ x: p.x, y: this.sim.level.horde?.water ?? 0, z: p.z }); break;
       case 'death': this.burst(p, 0.9, 22, INK, 2.4, 1.1, 1.8); this.motes(p, 26, this.fire, 1.6); break;
       case 'respawn': this.motes(p, 24, GRACE, 1.4); break;
       case 'wrath': this.flare(p.x, p.y + 1.1, p.z, KIND.flare, 2.6, 0.22, this.fire, 1.2); this.sparks(p.x, p.y + 1, p.z, 46, 8, this.fire, 0.8); this.kindle(p, 26); this.puffs(p, 14, 5, 0.9, 0.4); break;

@@ -30,6 +30,11 @@ describe('the wrath of God', () => {
   it('the ground lifts them, holds them, and drops them all at once', () => {
     const s = crowd('earth'); run(s, 3, { judge: true }); run(s, 70); expect(s.enemies.filter(e => e.p.y > 1.4).length).toBeGreaterThan(14); const ev = run(s, 30); expect(ev.some(e => e.t === 'doom' && e.phase === 'fall')).toBe(true);
   });
+  it('the ground throws them once: every one rises, turns and falls under one weight, and nobody hangs', () => {
+    const s = crowd('earth'), y = s.enemies.map(() => [] as number[]); run(s, 3, { judge: true }); run(s, 110, {}, () => { const d = s.rites.dooms.live[0]; if (d && !d.over && d.phase < 2 && d.t > 0.5) s.enemies.forEach((e, i) => { if (e.state === 'launch') y[i].push(e.p.y); }); });
+    let n = 0; for (const h of y) for (let i = 2; i < h.length; i++) { const g = (h[i] - 2 * h[i - 1] + h[i - 2]) * 3600; expect(g).toBeLessThan(-8); expect(g).toBeGreaterThan(-40); n++; } expect(n).toBeGreaterThan(200);
+  });
+  it('the ground throws up the stones that lie on it too', () => { const s = crowd('earth', 5), p = s.player.p; s.matter.spawn('earth', 1.5, v(p.x + 3, 0.1, p.z - 6)); run(s, 40); const b = s.matter.bodies.find(q => q.kind === 'earth')!; expect(b.at).toBe('lying'); let top = 0; run(s, 3, { judge: true }); run(s, 60, {}, () => { top = Math.max(top, b.p.y); }); expect(top).toBeGreaterThan(0.8); run(s, 80); expect(b.at).toBe('lying'); });
   it('nothing goes through stone', () => { const s = crowd('wind', 5); s.world.add({ id: 'screen', c: v(0, 2, s.player.p.z - 1.6), h: v(8, 2, 0.2), yaw: 0, skin: 'rock' } as never); const hp = s.enemies.map(e => e.hp); run(s, 3, { judge: true }); run(s, 60); expect(s.enemies.map(e => e.hp)).toEqual(hp); });
   it('costs grace, is not heard without it, and there is enough for one at the start', () => {
     const s = crowd('wind', 2); expect(s.arsenal.grace.have).toBe(DOOM.start); run(s, 3, { judge: true }); expect(s.arsenal.grace.have).toBe(DOOM.start - DOOM.cost); run(s, 200); s.arsenal.grace.have = 0; expect(run(s, 4, { judge: true }).some(e => e.t === 'unheard')).toBe(true); expect(s.player.state).not.toBe('ask');

@@ -162,6 +162,8 @@ export class Matter {
   }
   private sear(q: Mark, what: string, body: number, mass: number, by: string | null) { const k = `${what}:${q.id}`; if ((this.touched.get(k) ?? 0) > this.now) return; this.touched.set(k, this.now + M.beat); this.tell({ t: 'hit', target: q.id, kind: 'fire', mass, speed: 0, dir: v(), by, lingers: true, body, p: { ...q.p } }); }
   private tell(e: MatterEvent) { this.events.push(e); }
+  /** The floor under them is thrown up: stones and blocks at rest within `r` of `p` go with it. */
+  toss(p: V3, r: number, up: number, by: string) { for (const b of this.bodies) if (b.at === 'lying' && (b.kind === 'earth' || b.kind === 'ice' && !b.flat) && hdist(b.p, p) < r && Math.abs(b.p.y - p.y) < 1) { if (b.solid) { this.host.world.remove(b.solid); b.solid = undefined; } b.at = 'loose'; b.t = 0; b.by = by; b.p.y += 0.05; b.v = v(0, up / Math.max(1, b.m * 0.8), 0); } }
   private drop(b: Body) { const i = this.bodies.indexOf(b); if (i >= 0) this.bodies.splice(i, 1); if (b.solid) { this.host.world.remove(b.solid); b.solid = undefined; } }
   private mouth(s: Spring, p: V3, f: { x: number; z: number }, reach: number): V3 { if (s.p) return s.p; const z = s.zone!, d = Math.min(reach, 1.6); return v(clamp(p.x + f.x * d, z.c.x - z.h.x, z.c.x + z.h.x), z.c.y + z.h.y, clamp(p.z + f.z * d, z.c.z - z.h.z, z.c.z + z.h.z)); }
   private pool(p: V3): V3 | null { for (const w of this.wells) if (w.s.kind === 'water' && w.s.zone) { const z = w.s.zone; if (Math.abs(p.x - z.c.x) < z.h.x && Math.abs(p.z - z.c.z) < z.h.z && p.y <= z.c.y + z.h.y + 0.05 && p.y > z.c.y - z.h.y - 0.6) return v(p.x, z.c.y + z.h.y, p.z); } const w = this.water(p); return w && w.deep > F.wades && p.y <= w.y + 0.05 ? v(p.x, w.y, p.z) : null; }
@@ -180,7 +182,7 @@ export class Matter {
     for (const q of this.host.marks()) { if (q.id === b.by || q.safe) continue; const d = Math.hypot(to.x - q.p.x, to.z - q.p.z); if (d < q.r + r && to.y > q.p.y - r && to.y < q.p.y + q.h + r) { const l = Math.hypot(b.v.x, b.v.z) || 1; this.tell({ t: 'hit', target: q.id, kind: b.kind, mass: b.m, speed: sp, dir: v(b.v.x / l, 0, b.v.z / l), by: b.by, lingers: false, body: b.id, p: { ...to } }); b.p = to; this.touched.set(`${b.id}:${q.id}`, this.now + 1); this.burst(b, q.p.y, true); return; } }
     for (const o of this.wells) if (o.s.p && o.s.kind === 'fire' && Math.hypot(to.x - o.s.p.x, to.y - o.s.p.y - 0.4, to.z - o.s.p.z) < 0.9 + r && b.by !== `spring:${o.s.id}`) { if (b.kind === 'fire' && !o.lit) { o.lit = true; o.m = Math.min(3, o.m + b.m + 0.5); this.tell({ t: 'kindled', id: o.s.id, p: { ...o.s.p } }); this.drop(b); return; } if ((b.kind === 'water' || b.kind === 'ice' || b.kind === 'earth') && o.lit) { o.lit = false; o.m = 0; this.tell({ t: 'quenched', id: o.s.id, p: { ...o.s.p } }); if (b.kind !== 'earth') { this.steam(b.m, v(o.s.p.x, o.s.p.y + 0.6, o.s.p.z)); this.tell({ t: 'react', a: 'water', b: 'fire', size: b.m, p: { ...o.s.p } }); this.drop(b); return; } } }
     const wet = b.v.y < 0 ? this.pool(to) : null; if (wet) { this.sink(b, wet); return; }
-    const g = W.ground(to.x, to.z, b.p.y + 0.3, 0.05); if (g && to.y <= g.y + r * 0.5) { b.p = v(to.x, g.y, to.z); this.burst(b, g.y, false); return; }
+    const g = W.ground(to.x, to.z, b.p.y + 0.3, 0.05); if (g && b.v.y <= 0 && to.y <= g.y + r * 0.5) { b.p = v(to.x, g.y, to.z); this.burst(b, g.y, false); return; }
     if (W.ray(b.p, to) < 1) { const y = W.ground(b.p.x, b.p.z, b.p.y, 0.05)?.y ?? b.p.y; this.burst(b, y, false); return; }
     b.p = to; if (to.y < -80 || b.t > 8 || b.m < M.least * 0.5) this.drop(b);
   }
@@ -188,7 +190,7 @@ export class Matter {
   private burst(b: Body, y: number, body: boolean) {
     const sp = Math.hypot(b.v.x, b.v.y, b.v.z); this.tell({ t: 'burst', kind: b.kind, mass: b.m, p: { ...b.p }, v: { ...b.v } });
     if (b.kind === 'ice' && sp > M.breaks) { if (b.m > M.shard * 1.5) this.shatter(b, b.by); else this.drop(b); return; }
-    if (b.kind === 'earth' && body) { b.v = v(-b.v.x * 0.15, 2, -b.v.z * 0.15); b.by = null; return; } this.land(b, y);
+    if (b.kind === 'earth' && body) { /* off him, to whichever side it struck: straight up, it would come down on him again */ const q = this.host.marks().find(q => Math.hypot(b.p.x - q.p.x, b.p.z - q.p.z) < q.r + girth(b.m) + 0.05), x = q ? b.p.x - q.p.x : 0, z = q ? b.p.z - q.p.z : 0, l = Math.hypot(x, z), f = l > 0.02 ? { x: x / l, z: z / l } : fwd(b.yaw); b.v = v(f.x * 1.6 - b.v.x * 0.1, 2, f.z * 1.6 - b.v.z * 0.1); b.by = null; return; } this.land(b, y);
   }
   private land(b: Body, y: number) {
     if (b.m < M.least && b.kind !== 'fire') { this.drop(b); return; } const wet = this.pool(v(b.p.x, y, b.p.z)); if (wet) { this.sink(b, wet); return; }
@@ -204,7 +206,7 @@ export class Matter {
   }
   /** Large pieces can be stood on and hidden behind. */
   private stand(b: Body) {
-    if (b.m < 0.5) return; const r = spread(b), flat = b.flat, h = flat ? 0.12 : b.kind === 'earth' ? r * 0.95 : r; b.solid = `matter-${b.id}`;
+    if (b.m < 0.5) return; const r = spread(b); /* Not on the feet of whoever it struck: it rolls off him. */ if (!b.flat) for (const q of this.host.marks()) { const x = b.p.x - q.p.x, z = b.p.z - q.p.z, d = Math.hypot(x, z), room = r * 1.25 + q.r; if (d >= room || Math.abs(q.p.y - b.p.y) > 1.2) continue; const f = d > 0.05 ? { x: x / d, z: z / d } : fwd(b.yaw), to = v(q.p.x + f.x * room, b.p.y, q.p.z + f.z * room), g = this.host.world.ground(to.x, to.z, b.p.y + 0.3, 0.05); if (g && Math.abs(g.y - b.p.y) < 0.3) { b.p.x = to.x; b.p.z = to.z; } } const flat = b.flat, h = flat ? 0.12 : b.kind === 'earth' ? r * 0.95 : r; b.solid = `matter-${b.id}`;
     const s: Solid = { id: b.solid, c: v(b.p.x, flat ? b.p.y - h : b.p.y + h, b.p.z), h: v(r * 0.9, h, r * 0.9), yaw: flat ? 0 : b.yaw, skin: 'raised', hidden: true }; this.host.world.add(s);
   }
   private shatter(b: Body, by: string | null, yaw?: number) {

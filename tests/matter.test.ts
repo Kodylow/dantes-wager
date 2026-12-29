@@ -48,3 +48,7 @@ it('replays exactly, and stays within its limit', () => {
   const go = () => { const q = place({ springs: [{ ...brazier, hurls: { every: 0.5, mass: 1, speed: 12, reach: 30 } }] }); for (let i = 0; i < 1200; i++) { if (i % 7 === 0) q.m.spawn((['fire', 'water', 'ice', 'earth'] as const)[i % 4], 1, v((i * 37 % 100) / 10 - 5, 2, (i * 53 % 100) / 10 - 5)); if (i % 90 === 0) q.m.gust(v(0, 0, 5), i, 1, null); q.m.step(v(2, 0, 4)); q.m.drain(); expect(q.m.bodies.length).toBeLessThanOrEqual(M.limit + 9); } return JSON.stringify(q.m.bodies); };
   expect(go()).toBe(go());
 });
+
+describe('a stone and whoever it strikes', () => {
+  it('comes to rest beside him, never in him', () => { const him: Mark = { id: 'hero', p: v(0, 0, 0), r: 0.35, h: 1.8 } as Mark, q = place({ marks: [him] }); q.m.spawn('earth', 2, v(0.05, 1.2, 0.05), v(0, -3, 0), 'x'); q.run(2); const b = q.of('earth')[0]!; expect(b.at).toBe('lying'); const s = q.world; expect(s.blocked(0, 0.05, 0, 0.3, 1.6)).toBeFalsy(); expect(Math.hypot(b.p.x, b.p.z)).toBeGreaterThan(0.6); });
+});

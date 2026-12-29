@@ -8,6 +8,7 @@ const { page, errors, load, close } = await openGame({ port: +opt('port', 5461),
 if (await load(level)) {
   await page.evaluate(async ([from, who, seed]) => {
     const g = window.__g, { Bot, EXPERT, NOVICE } = await import('/src/bot/bot.ts'), s = g.sim; g.paused = true; const bot = new Bot(s, who === 'novice' ? NOVICE : EXPERT, seed); g.bot = bot;
+    await g.legion?.coming; // until then the dead cannot fall, and stand where they were killed
     while (s.time < from || s.cutscene) { if (s.cutscene) s.endCutscene(); else s.step(bot.think()); }
   }, [+opt('from', 0), opt('who', 'expert'), +opt('seed', 1)]);
   const start = await page.evaluate(dry => { const g = window.__g; if (dry) g.post.render = () => {}; return g.sim.tick; }, dry);
