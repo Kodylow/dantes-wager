@@ -17,7 +17,7 @@ const STORY: Record<string, Passage[]> = {
   styx: [{ from: 'aboard', until: 'quay', score: 'phlegyas', floor: 0.65 }, { from: 'styx.refused', until: 'styx.furies', score: 'siege', floor: 0.75 }, { from: 'styx.furies', until: 'eyes', score: 'furies', floor: 0.95 }, { from: 'eyes', air: 0.1 }],
   heresy: [{ from: 'court', until: 'heresy.farinata', air: 0.3 }, { from: 'heresy.farinata', until: 'stand', score: 'pride', floor: 0.55 }, { from: 'closing', until: 'bank', floor: 0.8 }],
   violence: [{ from: 'violence.minotaur', until: 'foot', score: 'minotaur', floor: 0.8 }, { from: 'violence.pier', until: 'confine', air: 0.7 }, { from: 'violence.cord', until: 'violence.mount', air: 0.4 }, { from: 'violence.mount', until: 'violence.landed', score: 'geryon', floor: 0.35 }],
-  malebolge: [{ from: 'malebolge-malacoda', until: 'malebolge-sport', score: 'escort', floor: 0.3 }, { from: 'malebolge-sport', until: 'malebolge-slide', score: 'malebranche', floor: 0.92 }],
+  malebolge: [{ from: 'malebolge-malacoda', until: 'hunt', score: 'escort', floor: 0.3 }, { from: 'hunt', until: 'malebolge-rim', score: 'malebranche', floor: 0.92 }],
   cocytus: [{ from: 'cocytus-nimrod', until: 'cocytus-antaeus', score: 'giants', floor: 0.4 }, { from: 'cocytus-ugolino', air: 0.5 }],
 };
 /** A guardian brings his music wherever he is put. Least intensity, awake. */
