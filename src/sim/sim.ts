@@ -827,10 +827,18 @@ export class Sim {
       if (caught) { this.emit({ t: 'chase', p: { ...c.p }, id: c.id, phase: 'caught' }); this.kill('caught'); return; }
     }
   }
+  /** Stone that comes up where he stands sets him down beside it, on the nearest free footing of the same height: pushed out of it he could end inside the wall behind. */
+  private aside(id: string) {
+    const P = this.player, p = P.p; if (P.climb?.s.id === id || this.world.depth(id, p, T.radius, T.height, T.step) <= 0) return;
+    for (let l = 0.1; l <= 4; l += 0.1) for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8, x = p.x + Math.sin(a) * l, z = p.z + Math.cos(a) * l, g = this.world.ground(x, z, p.y + T.step); if (!g || Math.abs(g.y - p.y) > T.step && this.grounded) continue;
+      const y = this.grounded ? g.y : p.y; if (this.world.depth(id, { x, y, z }, T.radius, T.height, 0) > 0 || this.world.blocked(x, y + 0.1, z, T.radius, T.height - 0.1)) continue; p.x = x; p.y = y; p.z = z; return;
+    }
+  }
   private hunt(c: ChaseState) { c.u = c.path.near(this.player.p); c.s = c.u - c.chase.lead; c.p = c.path.at(c.s); c.yaw = c.path.yaw(c.s); }
   private flip(id: string, on: boolean) {
     if (this.isOn(id) === on) return; if (on) this.off.delete(id); else this.off.add(id); this.emit({ t: 'switch', p: { ...this.player.p }, id, on });
-    if (this.solidIds.has(id)) { this.fallen.delete(id); this.crumbling.delete(id); this.present(id, on); if (!on && this.player.climb?.s.id === id) this.letGo(); }
+    if (this.solidIds.has(id)) { this.fallen.delete(id); this.crumbling.delete(id); this.present(id, on); if (on) this.aside(id); if (!on && this.player.climb?.s.id === id) this.letGo(); }
     for (const m of this.movers) if (m.id === id) m.on = on;
     if (on) this.ground.spark(id);
     for (const x of this.sieges) if (x.id === id) { x.on = on; if (on) { x.t = x.wave = 0; x.next = 0; this.emit({ t: 'siege', p: { ...this.player.p }, id, phase: 'start' }); } else for (const e of this.enemies) if (e.spawn.group === x.siege.group && e.state !== 'dead') e.state = 'dormant'; }
