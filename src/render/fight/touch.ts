@@ -6,7 +6,7 @@ import type { Edge } from './path.ts';
 import { MARK, type Scuffs } from './scuffs.ts';
 import { STEEL, type RGB, type Spray } from './spray.ts';
 
-const UP: V3 = { x: 0, y: 1, z: 0 }, ASH: RGB = [0.1, 0.094, 0.09], WATER: RGB = [0.2, 0.22, 0.25], /** Steel torn off by stone. */ SHED: RGB = [2.6, 1.75, 0.85];
+const UP: V3 = { x: 0, y: 1, z: 0 }, ASH: RGB = [0.1, 0.094, 0.09], WATER: RGB = [0.2, 0.22, 0.25], SNOW: RGB = [0.5, 0.57, 0.68], MUD: RGB = [0.055, 0.045, 0.03], /** Steel torn off by stone. */ SHED: RGB = [2.6, 1.75, 0.85];
 /** Where a blade was, and where it last touched. */
 interface Was { e: Edge; at: V3 | null; on: V3; t: number; owed: number; struck: number }
 /** Metres a second below which steel rests on stone and does not strike it. */
@@ -36,7 +36,7 @@ export class Touch {
         const dx = hit.p.x - last.x, dy = hit.p.y - last.y, dz = hit.p.z - last.z, l = Math.hypot(dx, dy, dz); if (l < 0.04) continue;
         const d = { x: dx / l, y: dy / l, z: dz / l }; this.score(last, hit.p, d, l, hit.on); w.owed += l * 26; const m = Math.min(8, Math.floor(w.owed)); w.owed -= m;
         if (m && this.bare(hit.p, hit.on)) this.spray.sparks(hit.p, { x: d.x + hit.on.x * 0.5, y: d.y + hit.on.y * 0.5, z: d.z + hit.on.z * 0.5 }, m, 5 + hard * 6, 0.35, 0.42, SHED, this.under(hit.p, hit.on));
-        else if (m) this.spray.puff(hit.p, { x: d.x, y: 0.5, z: d.z }, Math.min(3, m), 1.6 + hard * 2, 0.5, 0.35, 0.8, 0.3, hit.p.y, ASH);
+        else if (m) this.spray.puff(hit.p, { x: d.x, y: 0.5, z: d.z }, Math.min(3, m), 1.6 + hard * 2, 0.5, 0.35, 0.8, 0.3, hit.p.y, field.lies(hit.p.x, hit.p.z)?.of === 'snow' ? SNOW : ASH);
       }
       w.at = hit.p; w.on = hit.on; w.t = now;
     }
@@ -75,8 +75,10 @@ export class Touch {
   private throwUp(p: V3, k: number, d: V3) {
     const g = field.lies(p.x, p.z); if (!g || this.spent > 60) return; const S = this.spray, at = { x: p.x, y: p.y + 0.06, z: p.z };
     if (g.water > 0.35) { const n = Math.round(10 * k); this.spent += n; for (let i = 0; i < n; i++) { const a = i / n * 6.283; S.puff({ x: p.x + Math.cos(a) * 0.2 * k, y: p.y + 0.05, z: p.z + Math.sin(a) * 0.2 * k }, { x: Math.cos(a) * 0.5 + d.x * 0.4, y: 1.1, z: Math.sin(a) * 0.5 + d.z * 0.4 }, 1, 2.4 + 1.6 * k, 0.25, 0.06, 0.42, 0.5, p.y, WATER, 0.05); } return; }
-    if (g.ash < 0.12) return; const n = Math.round((4 + 9 * k) * Math.min(1, g.ash * 1.4)); this.spent += n;
-    for (let i = 0; i < n; i++) { const a = i * 2.4 + p.x * 7; S.puff(at, { x: Math.cos(a) * 0.8 + d.x * 0.7, y: 0.35 + (i % 3) * 0.3, z: Math.sin(a) * 0.8 + d.z * 0.7 }, 1, 1.2 + 2 * k, 0.3, 0.3 + 0.3 * k, 1 + 0.5 * k, 0.26, p.y, ASH, 0.15 * k); }
+    if (g.ash < 0.12) return;
+    if (g.of === 'mud') { /* Heavy: clots of it, thrown up and straight down again. */ const m = Math.round(3 + 9 * k); this.spent += m; for (let i = 0; i < m; i++) { const a = i * 2.4 + p.x * 7; S.puff({ x: p.x + Math.cos(a) * 0.18 * k, y: p.y + 0.05, z: p.z + Math.sin(a) * 0.18 * k }, { x: Math.cos(a) * 0.6 + d.x * 0.6, y: 0.9 + (i % 3) * 0.35, z: Math.sin(a) * 0.6 + d.z * 0.6 }, 1, 1.8 + 1.9 * k, 0.2, 0.05 + 0.05 * k, 0.5, 0.8, p.y, MUD, 0.04); } return; }
+    const snow = g.of === 'snow', n = Math.round((4 + 9 * k) * Math.min(1, g.ash * 1.4)); this.spent += n;
+    for (let i = 0; i < n; i++) { const a = i * 2.4 + p.x * 7; S.puff(at, { x: Math.cos(a) * 0.8 + d.x * 0.7, y: 0.35 + (i % 3) * 0.3, z: Math.sin(a) * 0.8 + d.z * 0.7 }, 1, 1.2 + 2 * k, 0.3, 0.3 + 0.3 * k, 1 + 0.5 * k, snow ? 0.42 : 0.26, p.y, snow ? SNOW : ASH, 0.15 * k); }
   }
   /** The dead, and what is broken, striking the floor. */
   knock(k: Knock) {
@@ -94,6 +96,8 @@ export class Touch {
   }
   /** The floor is broken by something great: a hollow of splinters, and cracks that run out of it as far as it was hard. */
   shatter(p: V3, size: number) {
+    // Under snow or filth there is no stone to break: it is blown out to a pit with a rim, and furrows run from it.
+    const of = field.lies(p.x, p.z)?.of; if (of === 'snow' || of === 'mud') { field.stamp({ x: p.x, z: p.z, r: size * 0.42, press: 1, ripple: -0.35, mark: 0.15 }); for (let i = 0; i < 6; i++) { const a = p.x * 9.1 + i * 1.047, l = size * 0.55, sx = Math.sin(a), sz = Math.cos(a); field.stamp({ x: p.x + sx * l, z: p.z + sz * l, r: 0.16 + size * 0.03, long: 2.6, yaw: a, press: 0.7 }); this.throwUp({ x: p.x + sx * size * 0.3, y: p.y, z: p.z + sz * size * 0.3 }, 0.8 + size * 0.2, { x: sx, y: 0.6, z: sz }); } return; }
     const hard = Math.min(1, 0.35 + size * 0.17), r = size * 0.3; field.stamp({ x: p.x, z: p.z, r, crack: hard, press: 0.6, ripple: -0.2 }); const n = 3 + Math.min(4, Math.round(size)), a0 = p.x * 9.1 + p.z * 5.3;
     for (let i = 0; i < n; i++) { const a = a0 + (i + 0.35 * Math.sin(i * 7.3 + a0)) * 6.283 / n, long = size * (0.34 + 0.2 * Math.sin(i * 4.1 + a0)), sx = Math.sin(a), sz = Math.cos(a); field.stamp({ x: p.x + sx * (r * 0.6 + long / 2), z: p.z + sz * (r * 0.6 + long / 2), r: 0.18 + size * 0.03, long: long / 2 / (0.18 + size * 0.03) + 1, yaw: a, crack: hard * 0.75 }); }
   }

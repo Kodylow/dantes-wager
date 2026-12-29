@@ -33,6 +33,7 @@ type Ailing = { status?: Partial<Record<Status, Ail>> };
 const LAMPS = 4, HOT = 0xff7a2c;
 
 /** The elements as the player meets them. Reads the sim, never writes it. */
+const BARE = { ash: 0, water: 0 } as const;
 export class Elements {
   readonly fires: Fire[] = []; private scene: Scene; private r: WebGPURenderer; private hearths: Hearths; private art = new CastArt(); private loose = new MatterArt(this.art); private dooms: DoomArt; private none: Shown[] = [];
   /** The camera that will take the picture. */ eye: PerspectiveCamera | null = null;
@@ -42,9 +43,10 @@ export class Elements {
     this.scene = scene; this.r = r; this.hearths = new Hearths(r);
     /* The floor itself, and not a thrown stone that lies on it: that may be gone the next moment, and what lay on it would hang. */ const bare = (x: number, z: number, y: number) => { let top = y + 1.2; for (let n = 0; n < 6; n++) { const g = sim.world.ground(x, z, top, 0.05); if (!g) return null; if (!g.s.id.startsWith('matter-')) return g.y; top = g.s.c.y - g.s.h.y + 0.05; } return null; };
     this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: clearOf(sim, new Vector3(p.x, p.y, p.z)), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => bare(x, z, y) ?? y, under: bare };
-    const q = readQuality(); this.blaze = q === 'low' ? null : new Blaze(q === 'high'); const beds: [number, number, number, number][] = []; scene.updateMatrixWorld(true);
-    scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) beds.push(o.userData.bed); if (o.userData.thin) this.turf.push(o as Mesh); });
+    const q = readQuality(); this.blaze = q === 'low' ? null : new Blaze(q === 'high'); const beds: [number, number, number, number][] = [], mires = new Set<unknown>(); scene.updateMatrixWorld(true);
+    scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) { beds.push(o.userData.bed); if (o.userData.mire) mires.add(o.userData.bed); } if (o.userData.thin) this.turf.push(o as Mesh); });
     const w = sim.level.mood.weather, snow = beds.length > 0; this.ashen = sim.level.place === 'arena'; /* The court's ash is kept as a second snow: it is pressed and blown off in the same way, burns away in great heat, and sifts down again over some minutes. */ if (this.ashen) field.reset({ snow: 1, snowing: 0.004, steep: 0.4 }); else field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
+    /* Where nothing else has said so, whatever comes down there comes down in snow, or in filth. */ if (beds.length && !this.ashen) field.lie = (x, z) => { const b = beds.find(q => Math.abs(x - q[0]) < q[2] && Math.abs(z - q[1]) < q[3]); return b ? { ash: 1, water: 0, of: mires.has(b) ? 'mud' : 'snow' } : BARE; };
     if (snow || w === 'snow') { this.spindrift = new Spindrift(); scene.add(this.spindrift.mesh); }
     this.dooms = new DoomArt(this.art, p => sim.world.ground(p.x, p.z, p.y + 0.6, 0.05)?.s.skin ?? 'rock', sim.player.p); scene.add(...this.dooms.objects);
     this.rapids = sim.matter.courses.map(c => new Rapids(c)); for (const r of this.rapids) scene.add(r.mesh);
