@@ -5,6 +5,8 @@ import { KINDS } from './players.ts';
 import type { Mark, Run } from './observe.ts';
 
 export const BUDGET = { calls: 300, tris: 1_200_000 };
+/** A level nobody has built yet: finishing it proves nothing. */
+export const standIn = (l: Level) => l.route.length < 5;
 export interface View { name: string; point?: number; yaw?: number; calls: number; tris: number; file?: string; mean?: number; spread?: number; reached: boolean }
 export interface Pictures { level: string; views: View[]; errors: string[]; sheet?: string }
 export interface Problem { level: string; severity: 'broken' | 'look'; text: string; repro?: string }
@@ -27,7 +29,6 @@ export function problems(level: Level, runs: Run[], pics?: Pictures): Problem[] 
   const id = level.id, out: Problem[] = [], add = (severity: Problem['severity'], text: string, r?: Run | { kind: string; seed: number }) => out.push({ level: id, severity, text, repro: r && repro({ level: id, kind: r.kind, seed: r.seed }) });
   const faults = new Map<string, Run[]>(); for (const r of runs) for (const f of r.faults) faults.set(f.why, [...faults.get(f.why) ?? [], r]);
   for (const [why, rs] of faults) add('broken', `${why}, in ${rs.length} run${rs.length > 1 ? 's' : ''}, first at ${xyz(rs[0].faults.find(f => f.why === why)!.p)}`, rs[0]);
-  if (level.route.length < 5) add('look', `still a stand-in: only ${level.route.length} route points, so nothing below says much yet`);
   for (const kind of KINDS) {
     const mine = runs.filter(r => r.kind === kind), bad = mine.filter(r => !r.ok); if (!bad.length) continue;
     const by = spots(bad, r => [{ p: r.end, time: r.time, point: r.reached, why: r.why }]);

@@ -4,7 +4,7 @@ import { at, ASHEN, Kit, level, zone } from '../../src/levels/kit.ts';
 import type { Level } from '../../src/sim/types.ts';
 import { KINDS } from '../../tools/lab/players.ts';
 import { observe, type Run } from '../../tools/lab/observe.ts';
-import { problems, spots, type Pictures } from '../../tools/lab/problems.ts';
+import { problems, spots, standIn, type Pictures } from '../../tools/lab/problems.ts';
 import { affected } from '../../tools/lab/affected.ts';
 
 const exit = (z: number, more = {}) => ({ id: 'x', zone: zone(0, 1, z, 4, 4, 4), actions: [{ do: 'next' as const, level: 'end' }], ...more });
@@ -34,6 +34,7 @@ describe('pictures', () => {
   it('a view on the budget passes and one over it is named', () => { expect(report({ calls: 300 })).toBe(''); expect(report({ calls: 301 })).toContain('point-1 with 301'); expect(report({ tris: 1_300_000 })).toContain('1.30M'); });
   it('blank pictures, missed points and page errors are reported', () => { expect(report({ spread: 0.5 })).toContain('almost blank'); expect(report({ reached: false })).toContain('no picture'); expect(report({}, ['TypeError'])).toContain('broken: the page reported: TypeError'); });
 });
+it('a placeholder is not counted as a proven level', () => { expect(standIn(gap())).toBe(true); expect(standIn(LEVELS.gym)).toBe(false); });
 it('nearby marks form one spot and distant ones do not', () => {
   const r = { ...observe(LEVELS.gym, 'expert', 1), deaths: [at(0, 0, 0), at(1, 0, 1), at(50, 0, 0)].map(p => ({ p, time: 0, point: 0, why: 'w' })) };
   expect(spots([r], x => x.deaths).map(s => s.n)).toEqual([2, 1]);

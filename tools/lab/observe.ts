@@ -16,6 +16,8 @@ const rd = (x: number) => Math.round(x * 100) / 100, pos = (p: V3): V3 => ({ x: 
 
 /** `at` is where the player last stood, which is where a level can be fixed; a fall ends somewhere useless. */
 function deathCause(sim: Sim, events: SimEvent[]): string {
+  // The sim is about to name causes itself; until it does, work it out from what happened this tick.
+  for (const e of events) if (e.t === 'death' && 'cause' in e && e.cause) return `killed by ${String(e.cause)}`;
   const P = sim.player.p; if (P.y < sim.level.killY) return 'fell out of the world';
   for (const e of events) { if (e.t === 'land' && e.speed > T.hurtFall) return 'landed too hard'; if (e.t === 'strike' && hdist(e.p, P) < e.r) return 'ground strike'; }
   const foe = sim.enemies.filter(e => e.state === 'strike').sort((a, b) => hdist(a.p, P) - hdist(b.p, P))[0];
