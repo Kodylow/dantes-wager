@@ -17,6 +17,8 @@ export const flying = (e: Enemy) => !!e.wing?.up;
 export class Breeds {
   private s: Sim; private wait = 1.4; private both = 4;
   constructor(s: Sim) { this.s = s; }
+  /** Nothing comes down on him, and the giant throws nothing, for so long. */
+  hush(t: number) { this.wait = Math.max(this.wait, t); for (const e of this.s.enemies) if (e.wing && e.spawn.breed === 'hurler') e.wing.next = Math.max(e.wing.next, t); }
   /** What a foe begins with. */
   static born(breed: string | undefined, id: string): Wing | null {
     if (!breed) return null; let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const k = (n: number) => (h >>> n & 255) / 255, C = breed === 'claw' ? BREED.claw : BREED.carried;

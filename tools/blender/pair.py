@@ -1,4 +1,4 @@
-"""python3 tools/blender/pair.py out.jpg <hero: keys module or take.npz> <foe: the same> --foe brute --gap 1.9 [--n 12] [--view 90,150] [--at 0.5,1.0] [--from 0]
+"""python3 tools/blender/pair.py out.jpg <hero: keys module or take.npz> <foe: the same> --foe brute --gap 1.9 [--n 12] [--view 90,150] [--at 0.5,1.0] [--from 0] [--mid 1.0: how far before him the picture is centred]
 Two bodies in one room, Dante at the start of his way and the foe `gap` metres before him, facing him: key poses or takes, to be judged as one performance. The sword is drawn in Dante's hand.
 Key modules are looked at only at their own seconds, and only where both have some pose near by; between keys the nearest is shown."""
 import sys, os, importlib, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,6 +19,6 @@ def main(a):
             if w == 0: h = B[0].at['RightHand']; move(sw, P[h] + (G[h] @ (B[0].grip + (turn @ base.T).T).T).T)
             else: v = v * [-1, 1, -1] - [0, 0, gap]
             move(O[w], v)
-        for j, az in enumerate(V): q = np.radians(az); c = np.array([0, 1.15, -gap * .55]); lens(c + np.array([np.sin(q) * 5.2, .5, -np.cos(q) * 5.2]), c, 40); shoot(tmp); p = (n % C * W, (n // C + j * rows) * H); I.paste(Image.open(tmp), p); D.text((p[0] + 4, p[1] + 4), f'{t:.2f}', fill='white')
+        for j, az in enumerate(V): q = np.radians(az); c = np.array([0, 1.15, -float(o.get('mid', gap * .55))]); lens(c + np.array([np.sin(q) * 5.2, .5, -np.cos(q) * 5.2]), c, 40); shoot(tmp); p = (n % C * W, (n // C + j * rows) * H); I.paste(Image.open(tmp), p); D.text((p[0] + 4, p[1] + 4), f'{t:.2f}', fill='white')
     I.save(f[0], quality=88)
 main(sys.argv[1:])

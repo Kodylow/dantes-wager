@@ -53,6 +53,8 @@ export class Bot {
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     // What he was waiting for has come, and there is no end to those about him: out through them, also when he has woken further back.
     for (let j = this.i; j < this.i + 6; j++) { const w = s.level.route[j]; if (w?.mode === 'wait' && s.fired.has(w.until!) && s.level.route[j + 1]?.past) { this.i = j; this.advance(); return this.hold(inp); } }
+    // He has come down from the leap, if into the middle of them: that is behind him, and after the fight he does not go back to where he landed.
+    if (wp?.mode === 'leap' && P.state === 'ground' && hdist(wp.p, P.p) < (wp.r ?? 0.9) && Math.abs(wp.p.y - P.p.y) < 0.8) { this.advance(); wp = s.level.route[this.i]; }
     if (!hunted && !wp?.past && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && (flying(e) || Math.abs(e.p.y - P.p.y) < 2.5) && (flying(e) || this.reachable(e)))) return this.fight(inp);
     if (!wp) return;
     // Thrown down a storey, with his way overhead: he looks about him for holds that lead up, the nearest first, and does not try the same ones twice running.
