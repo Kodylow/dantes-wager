@@ -24,7 +24,7 @@ describe('menu movement', () => {
 });
 describe('saved choices', () => {
   it('survives rubbish', () => { for (const s of [null, '', '{', '[]', '7', '{"volume":"loud","text":9,"reached":1e9}']) { const p = parsePrefs(s); expect(p.volume).toBe(0.8); expect(p.text).toBe('m'); expect(p.reached).toBeLessThan(ORDER.length); } });
-  it('keeps what was chosen', () => expect(parsePrefs(JSON.stringify({ volume: 0, text: 'xl', plate: true, hud: 'always', hurt: 0.5, pace: 0.85, aim: 0, reached: 4, finished: true }))).toEqual({ volume: 0, text: 'xl', plate: true, hud: 'always', hurt: 0.5, pace: 0.85, aim: 0, reached: 4, finished: true }));
+  it('keeps what was chosen', () => expect(parsePrefs(JSON.stringify({ volume: 0, text: 'xl', plate: true, glosses: false, hud: 'always', hurt: 0.5, pace: 0.85, aim: 0, reached: 4, finished: true }))).toEqual({ volume: 0, text: 'xl', plate: true, glosses: false, hud: 'always', hurt: 0.5, pace: 0.85, aim: 0, reached: 4, finished: true }));
 });
 describe('the flame', () => {
   it('rises with ire', () => { const y = [0, T.ire.sullen, T.ire.low, T.ire.parry, T.ire.high, 100].map(tipAt); expect([...y].sort((a, b) => b - a)).toEqual(y); });

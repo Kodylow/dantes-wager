@@ -22,7 +22,8 @@ import { LAMPS } from './render/lamps.ts';
 import { mail } from './render/mail.ts';
 import { dozing, shorten } from './render/walk.ts';
 import { BY_FIRE } from './render/arena/place.ts';
-import { SUB } from './render/body/sub.ts';
+import { SUB, trail } from './render/body/sub.ts';
+import { foeNow, heroNow, NOW } from './render/body/flow.ts';
 import { SHOW } from './render/fight/execution.ts';
 import { Legion } from './render/horde/legion.ts';
 import { RivalRigs } from './render/rivals/index.ts';
@@ -33,6 +34,10 @@ import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.t
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
 import { Judge, VERDICTS } from './story/verdicts.ts';
+import { Book, type Won } from './sim/book/book.ts';
+import type { Look } from './sim/book/count.ts';
+import { CANTOS } from './sim/book/deeds.ts';
+import { standing } from './ui/book.ts';
 import { Hud } from './ui/hud.ts';
 import { Controls } from './ui/input.ts';
 import { Bot } from './bot/bot.ts';
@@ -48,24 +53,37 @@ const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'n
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
 /** The picture flows when `run` frames in a row took under `fine` milliseconds each. The cover lifts after `most` in any case. */
 const SETTLE = { run: 10, fine: 40, most: 5000 };
+/** Real seconds of ordinary time between two of the slow moments that a crowd brings on often. */
+const REST = 6;
 /** Slow motion, made only by feeding the sim less time than has passed. It waits out hitstop, which is counted in ticks and would otherwise last for ever. */
 class Slow {
-  private t = 9; private hold = 0; private depth = 1; private out = 0.35;
-  /** `depth`: share of normal speed at the bottom. A lesser one never cuts a greater one short. */
-  begin(depth: number, hold: number) { if (this.t < this.hold && depth > this.depth) return; this.depth = depth; this.hold = hold; this.t = 0; }
+  private t = 9; private hold = 0; private depth = 1; private out = 0.35; private real = 9;
+  /** `depth`: share of normal speed at the bottom. A lesser one never cuts a greater one short. `often`: what brings it on may happen many times a minute. It waits until time has run freely for a while: each is a treat, but in a crowd they came every two or three seconds, and a world that is for ever braking looks as if the computer could not keep up. */
+  begin(depth: number, hold: number, often = false) { if (often && this.real < REST) return; if (this.t < this.hold && depth > this.depth) return; this.depth = depth; this.hold = hold; this.t = 0; }
   stop() { this.t = 9; }
   /** Share of normal speed for a frame of `dt` real seconds. */
-  rate(dt: number, frozen: boolean) { if (frozen) return 1; this.t += dt; const u = this.t < this.hold ? clamp(this.t / 0.05, 0, 1) : 1 - clamp((this.t - this.hold) / this.out, 0, 1); return lerp(1, this.depth, u * u * (3 - 2 * u)); }
+  rate(dt: number, frozen: boolean) { this.real = this.t < this.hold + this.out ? 0 : this.real + dt; if (frozen) return 1; this.t += dt; const u = this.t < this.hold ? clamp(this.t / 0.05, 0, 1) : 1 - clamp((this.t - this.hold) / this.out, 0, 1); return lerp(1, this.depth, u * u * (3 - 2 * u)); }
 }
-/** How deep and how long time drops as the wrath of God falls: long enough to see bodies hang in the air. */
-const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.28, 0.34] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.22, 0.34] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
+/** How deep and how long time drops as the wrath of God falls: enough to see it, and not so much that what was thrown seems to hang. */
+const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.42, 0.24] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.42, 0.2] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
+/** The book he writes, as it was left. */
+const BOOK = 'inferno.book', shelved = (): string | null => { try { return localStorage.getItem(BOOK); } catch { return null; } };
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
-  private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
+  private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); shorten(this.r); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
+  /** What he has written of the poem, and what it bought him. */ readonly book: Book = new Book(shelved(), () => { this.blot = true; }); private blot = false; private dried = 0;
+  /** What each deed of this canto had written when he came in. */ private stood: Record<string, number> = {}; private offered = false;
+  /** Given by the page: shows what the canto came to, and goes on from there. Without it the next level opens at once. */ onWritten: ((level: string, was: Record<string, number>, next: string) => void) | null = null;
+  /** Cantos whose question has had its one try since he last came into a level. */ readonly tried = new Set<number>();
+  private look: Look = (g => ({ get time() { return g.sim.time; }, common: id => !!g.sim.enemies.find(e => e.id === id)?.common, back: id => !!g.sim.enemies.find(e => e.id === id)?.rival }))(this);
+  /** Puts on what he has chosen to wear. */ dress() { this.sim?.boons.wear(this.book.worn); }
+  /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
+  /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
+  shelve(dt = 9) { this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace();
-  async init() { void loadPoem(); await this.r.init(); mail(this.r); this.resize(); addEventListener('resize', () => this.resize()); }
+  async init() { void loadPoem(); await this.r.init(); mail(this.r); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.shelve()); }
   resize() { this.r.setPixelRatio(this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, this.post?.quality ?? readQuality())); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
@@ -74,7 +92,7 @@ export class Game {
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
     if (me === this.wanted) { this.build(l, seed, kept); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
-  private opening = false;
+  /** A level is being fetched or readied: nothing is drawn. */ opening = false;
   /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
   warms = true;
   /** Gets every shader of the level built before play. A card builds each one the first time it is seen: ten to forty seconds for a whole level,
@@ -136,7 +154,7 @@ export class Game {
   save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
   private build(l: Level, seed: number, kept: unknown = null) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.help = this.want;
+    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.help = this.want; this.book.open(l.id); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
@@ -146,7 +164,7 @@ export class Game {
     this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id, !!e.spawn.guise); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     for (const g of [this.me, ...this.foes.values()]) g.root.traverse(o => o.layers.enable(BY_FIRE));
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
-    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
+    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.passed) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
     this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && ORDER.includes(l.id)) writeSave({ level: l.id, kept: null });
   }
   /** Remember where everyone stands, before a tick moves them. */
@@ -156,14 +174,14 @@ export class Game {
   private want = { hurt: 1, aim: 1, pace: 1 }; private calm = 1;
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
-    const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
-    const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow);
-    if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
-    else if (e.t === 'evade') this.slow.begin(0.3, 0.26); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
+    const s = this.sim; this.fx.event(e); if (e.t === 'plunge') this.legion?.plunge(e.p, e.by); this.arms.event(e); this.audio.event(e); this.hud.event(e); this.wrote(this.book.read(e, this.look)); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
+    const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow, s.inCombat);
+    if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1], true); }
+    else if (e.t === 'verse' && e.r) { this.slow.begin(...(e.kind === 'canto' ? [0.22, 0.55] : [0.4, 0.1 + e.n * 0.01]) as [number, number], e.kind !== 'canto'); this.ctl.rumble(this.rail.opts.shake * (e.kind === 'canto' ? 1 : 0.5)); } else if (e.t === 'evade') this.slow.begin(0.3, 0.26, true); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'checkpoint') this.owed = true;
-    else if (e.t === 'next') { const n = e.level; if (this.saves && ORDER.includes(n)) writeSave({ level: n, kept: null }); queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
+    else if (e.t === 'next') { const n = e.level; if (this.saves && ORDER.includes(n)) writeSave({ level: n, kept: null }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (this.onWritten && s.level.id in CANTOS) this.onWritten(s.level.id, this.stood, n); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
   }
   /** One of the men who come back has done something. */
   private man(what: RivalPhase, p: V3) {
@@ -189,18 +207,20 @@ export class Game {
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
     const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
-    const held = this.paused || !s.cutscene && s.hitstop > 0; SUB.t = held ? 0 : this.acc; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    const held = this.paused || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen);
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
-      g.enemy?.(e, held || e.still > 0 ? 0 : run); }
+      g.enemy?.(foeNow(e), held || e.still > 0 ? 0 : run); }
     this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling);
     if (!s.cutscene) this.rail.follow(s, p, dt); this.legion?.draw(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) { for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k); this.fx.fell(this.legion.knocks, this.legion.drags); }
     // A man who waits further off than this is a dozen pixels high, yet would be drawn whole, twice, through every wall between.
     if (!s.cutscene) for (const e of s.enemies) if (e.state === 'idle') { const g = this.foes.get(e.id)!; if (g.root.position.distanceToSquared(this.rail.cam.position) > 130 * 130) g.root.visible = false; }
-    const stands = s.cutscene ? null : SHOW.crowd(s); if (stands) for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (!e.common && g.root.visible && !SHOW.owns(s, e.id) && e.state !== 'held' && (e.state !== 'dead' || e.t < 2) && stands(e.p)) g.root.visible = false; } // whoever would stand before the lens of a long finisher
+    const stands = s.cutscene ? null : SHOW.crowd(s); if (stands) for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (!e.common && g.root.visible && !SHOW.owns(s, e.id) && e.state !== 'held' && (e.state !== 'dead' || e.t < 2) && SHOW.away(e.id, stands(e.p))) g.root.visible = false; } // whoever would stand before the lens of a long finisher
     else if (s.level.horde && !s.cutscene) { const c = this.rail.cam.position, dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; for (const e of s.enemies) { if (e.common || e.state === 'held' || s.player.lock === e.id) continue; const x = e.p.x - c.x, z = e.p.z - c.z, u = (x * dx + z * dz) / l; if (u > -0.6 && u < Math.min(2.4, l - 0.7) && Math.abs(x * dz - z * dx) / l < 0.9) this.foes.get(e.id)!.root.visible = false; } } // and a great one with his back to it
+    // Whoever is seen through is seen through with all he carries: an axe left hanging in the air is worse than none.
+    if (!s.cutscene) for (const e of s.enemies) { const w = (this.foes.get(e.id)?.root.userData.blade as { bone: Object3D } | undefined)?.bone; if (w) { const off = e.state !== 'dead' && !stands && this.rail.veil(e.p.x, e.p.z) > 0.35; for (const o of w.children) if (off && o.visible) { o.visible = false; o.userData.veiled = true; } else if (!off && o.userData.veiled) { o.visible = true; o.userData.veiled = false; } } }
     this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen);
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p);
@@ -209,16 +229,18 @@ export class Game {
     this.fx.update(s, run, dt); for (const r of this.fx.rang) this.audio.scrape(r);
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
     if (!this.paused) this.speak(dt); this.audio.update(s, dt);
-    this.hud.update(s, dt);
+    this.hud.update(s, dt); this.hud.ink.update(this.paused ? 0 : dt, s.inCombat || !!s.guardians.active, !!s.cutscene); this.shelve(dt);
+    if (!this.offered && this.book.ready && !s.inCombat && !s.cutscene && !this.paused) { this.offered = true; this.hud.tell('You have written enough for a gift. The three Ladies are in the pause menu.', 6); }
     film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.classList.toggle('killing', SHOW.on);
     this.steady.during(() => this.post.render(s, dt));
   }
   /** Dante's words over the foe he is ending, heard and read. */
   private speak(dt: number) { const id = this.judge.update(this.sim, dt); if (id) this.audio.verdict(id); if (this.judge.now === this.saying) return; this.saying = this.judge.now; if (this.saying) this.hud.verdict(VERDICTS[this.saying]); else { this.audio.verdict(null); if (!this.sim.cutscene) this.hud.verdict(null); } }
   onEnd() { this.paused = true; }
+  /** He passed over some of this scene. */ private passed = false;
   private play(dt: number) {
     const id = this.sim.cutscene!, s = SCENES[id]; if (!s) { console.warn('missing scene', id); this.sim.endCutscene(); return; }
-    if (this.director.scene !== s) this.ctl.skip = false; const skip = this.ctl.skip; this.ctl.skip = false; this.director.play(s, dt, skip);
+    if (this.director.scene !== s) this.ctl.skip = this.passed = false; const skip = this.ctl.skip; if (skip) this.passed = true; this.ctl.skip = false; this.director.play(s, dt, skip);
   }
   private ask(s: Story) {
     document.exitPointerLock();

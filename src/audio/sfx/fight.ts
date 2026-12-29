@@ -16,7 +16,7 @@ const LEAD = 0.2;
 const FALLS: Record<string, [number, number][]> = { down: [[0.27, 6]], broken: [[0.32, 2.5]], front: [[0.42, 2.5], [0.94, 5]], back: [[0.28, 6]], left: [[0.46, 2.5], [0.82, 5]], right: [[0.46, 2.5], [0.82, 5]], thrown: [[0.25, 6], [0.66, 4]] };
 interface Seen { state: string; hurled: number; t: number; falls: [number, number][]; act: FoeAct | null; n: number; hit: number; cried: number; grip: Grip; /** Which of its throws are done. */ cast: number }
 /** What a move is struck with, when it is not a blade. */
-const armOf = (id = ''): Arm | undefined => /^(lash|haul|sling|crack|twice|reel)/.test(id) ? 'cord' : /^(pierce|pelian)/.test(id) ? 'spear' : undefined;
+const armOf = (id = ''): Arm | undefined => /^(ring|peel|noose|mill|hook|crack|twice|reel)/.test(id) ? 'cord' : /^(pierce|pelian|hurl|recall)/.test(id) ? 'spear' : undefined;
 
 /** What a fight sounds like, from what the sim says and does. Used once the recordings are in; until then audio.ts plays the drawn sounds.
  *  Contact comes from events, on the frame. What leads up to a blow and what follows it is read off the sim's own clocks, so that a held blow, a stop or slow motion never pulls sound and picture apart. */

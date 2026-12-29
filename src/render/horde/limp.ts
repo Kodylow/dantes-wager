@@ -11,7 +11,7 @@ export interface Fall {
 }
 export interface Frame { names: string[]; parents: number[]; /** 16 per bone. */ inverses: Float32Array }
 /** Something struck something hard. `speed`: metres a second into the surface. `handle`: whose body, or -1 for rubble. `on`: what it met. */
-export interface Knock extends V3 { speed: number; handle: number; on: 'world' | 'body' | 'rubble' }
+export interface Knock extends V3 { speed: number; handle: number; on: 'world' | 'body' | 'rubble' | /** He, or it, went into the water. */ 'water' }
 /** A loose piece of scenery, for scenery.ts. */
 export interface Piece { p: V3; q: { x: number; y: number; z: number; w: number }; v: V3; w: V3; shape: 'box' | 'rod' | 'disc' | 'ball'; /** Half sizes; a rod and a disc stand along y. */ h: V3; dense?: number }
 

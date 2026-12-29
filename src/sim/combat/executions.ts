@@ -4,8 +4,9 @@ import { EXECUTIONS, type ExecutionId } from './executions/index.ts';
 import type { Execution, When } from './executions/types.ts';
 import type { SinId } from '../arsenal/sins.ts';
 import type { FoeKind } from './moves.ts';
+export { eyes } from './executions/types.ts';
 export { EXECUTIONS, executionOf, LONG, type ExecutionId } from './executions/index.ts';
-export type { Beat, BeatKind, Execution, P3, Shot, Verdict, When } from './executions/types.ts';
+export type { Beat, BeatKind, Execution, Lens, P3, Shot, Verdict, When } from './executions/types.ts';
 
 /** What the moment offers. `recent`: the long ones before, the latest last. `chance`: the sim's own seeded number. */
 export interface Moment { kind: FoeKind; /** One of the many: worth so long only as the reward of a streak, and not often. */ common: boolean; /** Metres of clear floor about the foe. */ room: number; /** 0 to 3. */ tier: number; has: ReadonlySet<When>; /** Foes still standing near, this one not counted. */ others: number; recent: readonly string[]; /** What it is guilty of. */ sin?: SinId; /** Metres to the stone, and to the drop, behind the foe, if there are any. */ wall?: number; edge?: number; /** Seconds since the last one. */ since: number; chance: () => number }
@@ -20,7 +21,8 @@ export function pick(m: Moment, list: readonly [string, Execution][] = LIST): Ex
   const want = m.common ? 0.4 + m.tier * 0.15 : m.others === 0 ? m.since > 45 ? 1 : 0.25 : m.since < 15 ? 0 : Math.min(0.85, 0.3 + m.tier * 0.15 + (m.kind === 'brute' ? 0.3 : 0) - Math.min(0.2, m.others * 0.04)); if (m.chance() >= want) return null;
   const weight = ([id, e]: readonly [string, Execution]) => (1 + 2 * (e.when?.length ?? 0) + (e.sin ? 3 : 0)) * (m.recent.slice(-5).includes(id) ? 0.15 : 1); let r = m.chance() * from.reduce((n, e) => n + weight(e), 0); for (const e of from) if ((r -= weight(e)) < 0) return e[0] as ExecutionId; return from[from.length - 1][0] as ExecutionId;
 }
-/** Share of full speed at second `t` of an execution. In over a fiftieth of a second, out at once: a kill snaps. */
+/** Share of full speed at second `t` of an execution. It eases in and out: a clock that steps is seen as a picture that sticks. */
+const INTO = 0.05, OUT = 0.12, soft = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 export function pace(e: Execution, t: number): number {
-  let r = 1; for (const b of e.beats) if (b.slow && t >= b.at && t < b.at + b.slow[1]) { const into = Math.min(1, (t - b.at) / 0.02 + 0.25), out = Math.min(1, (b.at + b.slow[1] - t) / 0.02 + 0.25); r = Math.min(r, 1 - (1 - b.slow[0]) * Math.min(into, out)); } return r;
+  let r = 1; for (const b of e.beats) if (b.slow && t > b.at && t < b.at + b.slow[1] + OUT) r = Math.min(r, 1 - (1 - b.slow[0]) * Math.min(soft((t - b.at) / INTO), soft((b.at + b.slow[1] + OUT - t) / OUT))); return r;
 }

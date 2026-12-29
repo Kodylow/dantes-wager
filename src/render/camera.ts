@@ -23,7 +23,7 @@ const C = {
   fight: { dist: 3.55, side: 0.8, up: -0.04 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
   /** While something is in the hand: nearer, further out over the shoulder, a longer lens. */ aim: { dist: -0.5, side: 0.25, fov: -3 },
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
-  crowd: { full: 6, dist: 1.4, up: 1, side: 0.3, fov: 6, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 0.9, turn: 0.7 },
+  crowd: { full: 6, dist: 1.4, up: 1, side: 0.3, fov: 6, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 0.9, turn: 0.7, /** With three or more standing before him the lens goes up by this much, and looks down on them by this much. */ over: 0.6, down: -0.11 },
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
   fightMax: 5.3, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
@@ -145,7 +145,7 @@ export class Rail {
   private lean = new Heave(); private nod = new Heave(); private trail = new Spring(); private went2 = { x: 0, z: 0 }; private pull = { x: new Spring(), z: new Spring() };
   private probe = new Probe(); private near = 9; private fresh = true; private idle = 9; private time = 0;
   private x = new Spring(); private y = new Spring(); private z = new Spring(); private leadX = new Spring(); private leadZ = new Spring(); private focX = new Spring(); private focZ = new Spring();
-  private loose = new Spring(); private cut = new Spring(); private give = [new Spring(), new Spring(), new Spring()]; private was: V3[] = []; private wasDt = 0; /** The foe the view is fixed on, or the pair in a finisher. */ private held = false; private duel: { yaw: number } | null = null; private taking = new Spring(); private mass = new Spring(); private push = new Spring(); private bank = new Spring(); private rush = new Spring(); private leanTo = 1; /** The way the most of them are, from the hero, or null. */ private throng: number | null = null; /** Where follow last put the lens: when it is elsewhere a film is running, and nobody is faded. */ private placed = new Vector3(1e9, 0, 0); private want = new Spring(C.run.dist); private side = new Spring(C.run.side); private up = new Spring(); private lift = new Spring(); private tilt = new Spring(); private fov = new Spring(62); private len = new Spring(C.run.dist); private reach = new Spring(1); private rise = new Spring(C.rise);
+  private loose = new Spring(); private cut = new Spring(); private give = [new Spring(), new Spring(), new Spring()]; private was: V3[] = []; private wasDt = 0; /** The foe the view is fixed on, or the pair in a finisher. */ private held = false; private duel: { yaw: number } | null = null; private taking = new Spring(); private mass = new Spring(); private press = new Spring(); private push = new Spring(); private bank = new Spring(); private rush = new Spring(); private leanTo = 1; /** The way the most of them are, from the hero, or null. */ private throng: number | null = null; /** Where follow last put the lens: when it is elsewhere a film is running, and nobody is faded. */ private placed = new Vector3(1e9, 0, 0); private want = new Spring(C.run.dist); private side = new Spring(C.run.side); private up = new Spring(); private lift = new Spring(); private tilt = new Spring(); private fov = new Spring(62); private len = new Spring(C.run.dist); private reach = new Spring(1); private rise = new Spring(C.rise);
   /** 1 just after the body stops or changes grip abruptly, easing to 0: the follow loosens so the jolt is absorbed. */
   private close = 0; private dwelt = -9; /** The second foe on the blade of this finisher. */ private other = ''; private skirt = new Spring(); private fold = new Spring(1); private round = 0; private jolt = 0; private avoid = new Spring(); private side0 = 1; private yawV = 0; private pitchV = 0; private last = new Vector3(); private lastState = ''; private fallV = 0; private heading = 0;
   /** What the guardian being faced asks of the picture, and how far the view has given itself up to a roll. */
@@ -214,7 +214,7 @@ export class Rail {
   snap(p: V3, yaw: number, close = false) { this.close = close ? 1 : 0; this.yaw = yaw; this.pitch = C.pitch; this.last.set(p.x, p.y, p.z); this.len.set(C.run.dist); this.fresh = true; this.idle = 9; this.home = null; }
 
   follow(sim: Sim, p: V3, dt: number) {
-    if (SHOW.film(this, sim, dt, SUB.t)) return;
+    if (SHOW.film(this, sim, dt, SUB.t + SUB.fin)) return;
     this.jumped = this.fresh && !this.home; this.filming = null;
     const real = Math.min(dt, 0.1), P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera ?? this.view(sim), rolling = hint?.roll !== undefined;
     // While the picture rolls, a jump is the change of place at the bottom of the turn: face the new wall, level, so that this picture is the last one turned over.
@@ -232,31 +232,33 @@ export class Rail {
     const many = fighting ? sim.fight.many(C.threatR) : 0, after = smooth(this.close = Math.max(0, this.close - real / 1.5)), crowd = S(this.mass, clamp((many - 1) / (C.crowd.full - 1), 0, 1), 0.55) * (1 - after); let mx = 0, mz = 0;
     if (quick && !this.push.x) this.leanTo = -this.leanTo; const push = S(this.push, calm ? 0 : quick ? 1 : st === 'ask' ? 0.8 : 0, quick ? 0.1 : 0.24), bank = S(this.bank, quick && !calm ? this.leanTo * C.push.roll : 0, quick ? 0.11 : 0.26); if (!quick && push < 0.05) this.push.x = 0;
 
+    let before = 0; if (crowd > 0.05) for (const e of sim.enemies) if (e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 2 && Math.hypot(e.p.x - p.x, e.p.z - p.z) < 6 && this.veil(e.p.x, e.p.z) > 0.2) before++; const pack = S(this.press, crowd * clamp(before / 3, 0, 1), 0.5);
     // Who must stay in the picture: everyone awake and close, most of all whoever is about to strike.
-    this.alarm = 0; let fx = 0, fz = 0, fw = 0, need = 0, swing = 0, swingW = 0;
+    this.alarm = 0; let fx = 0, fz = 0, fw = 0, need = 0, swing = 0, swingW = 0, due = 0, dueW = 0;
     const half = Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect), t = Math.tan(half * 0.8), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     if (pair ?? mark) { const e = (pair ?? mark)!, dx = e.p.x - p.x, dz = e.p.z - p.z, k = pair ? 3 * Math.min(1, 1.8 / (Math.hypot(dx, dz) || 1)) : 3; fx = dx * k; fz = dz * k; fw = 3; } // a body thrown from a ledge is let go
-    if (fighting && !pair) for (const e of sim.enemies) {
+    if (fighting) for (const e of sim.enemies) {
+      if (pair && (e === pair || e.state !== 'windup' && e.state !== 'strike')) continue; // while he finishes one, only a blow on its way from another may move the view
       if (e.state === 'dead' || e.state === 'dormant' || e.state === 'idle') continue;
       const dx = e.p.x - p.x, dz = e.p.z - p.z, d = Math.hypot(dx, dz); if (d > C.threatR || Math.abs(e.p.y - p.y) > 5) continue;
       const hot = e.state === 'windup' || e.state === 'strike', w = (hot ? 3 : P.act?.foe === e.id ? 2.4 : d < 3.4 ? 1.6 : 1) * smooth((C.threatR - d) / 5);
       if (e.common && d > 0.1) { const q = smooth((11 - d) / 6); mx += dx / d * q; mz += dz / d * q; }
-      if (!mark) { fx += dx * w; fz += dz * w; fw += w; }
-      const right = dx * cy - dz * sy, ahead = -dx * sy - dz * cy; need = Math.max(need, (Math.abs(right) / t - ahead) * smooth((C.threatR - d) / 4) * (hot || e.rank < 2 ? 1 : 0.7));
-      const off = Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.5; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; if (hot && d < 10) this.alarm = Math.max(this.alarm, smooth(over / 0.4)); }
+      if (!mark && !pair) { fx += dx * w; fz += dz * w; fw += w; }
+      const right = dx * cy - dz * sy, ahead = -dx * sy - dz * cy; need = Math.max(need, (Math.abs(right) / t - ahead) * smooth((C.threatR - d) / 4) * (hot || e.rank < 2 ? 1 : 0.7)); if (hot && ahead < 0) need = Math.max(need, 1.9 - ahead);
+      /* Whoever is about to strike is measured from where the lens really stands, which is to one side of the hero and behind where it is going. */ const c = this.cam.position, off = hot && !this.fresh ? Math.atan2((e.p.x - c.x) * cy - (e.p.z - c.z) * sy, Math.max(0.05, -(e.p.x - c.x) * sy - (e.p.z - c.z) * cy)) : Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.5; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; if (hot && d < 10) { this.alarm = Math.max(this.alarm, smooth(over / 0.4)); due -= Math.sign(off) * over * w; dueW += w; } }
       // One that stands between the lens and the hero hides both what it does and what is done to it: swing out from behind it.
-      if (ahead < 0) { const b = Math.atan2(right, -ahead), hid = (0.85 - Math.abs(b)) * smooth((this.len.x + 0.6 + ahead) / 1.2); if (hid > 0) { swing -= (b < 0 ? -1 : 1) * hid * w; swingW += w; } }
+      if (ahead < 0) { const b = Math.atan2(right, -ahead), hid = (0.85 - Math.abs(b)) * smooth((this.len.x + 0.6 + ahead) / 1.2); if (hid > 0) { const g = (b < 0 ? -1 : 1) * hid * w; swing -= g; swingW += w; if (hot && d < 7) { this.alarm = Math.max(this.alarm, smooth(hid / 0.4)); due -= g; dueW += w; } } }
     }
     this.throng = Math.hypot(mx, mz) > 1.1 ? yawOf(mx, mz) : null;
     const grip = S(this.grip, rolling ? 1 : 0, 0.3), hold = 1 - grip;
-    this.steer(sim, dt, sp, pair, mark, fighting ? (swingW ? swing / swingW : 0) : null, hint, p);
+    this.steer(sim, dt, sp, pair, mark, /* A blow on its way from outside the picture is not averaged away by those already in it. */ fighting ? lerp(swingW ? swing / swingW : 0, dueW ? due / dueW : 0, this.alarm) : null, hint, p, dueW ? due / dueW * this.alarm : 0);
 
     const own = st === 'attack' || st === 'dodge' || st === 'hurt' || pair ? 0.25 : 1; // a lunge is not a journey
     const F = diving ? C.dive : climbing ? C.climb : pair ? C.duel : mark ? C.lock : fighting ? C.fight : st === 'fly' ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
     const held = S(this.taking, P.hand && (P.hand.phase === 'take' || P.hand.phase === 'hold') && !pair && F !== C.climb && F !== C.dive && F !== C.fly ? P.hand.element === 'foe' ? 0 : 1 - crowd : 0, 0.22);
-    const near = pair ? F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0) : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
+    const near = pair ? clamp(need, F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0), C.lockMax) : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
     const weight = this.heft(P.vel, st === 'ground' || st === 'air' ? (1 - held) * hold * (mark ? C.heft.lock : fighting ? C.heft.fight : 1) : 0, calm, dt);
-    const asked = lerp(S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), 2.7, after) + held * C.aim.dist + weight.trail - push * C.push.dist * (1 - 0.35 * crowd), want = Math.max(asked, C.crowd.least * smooth(crowd * 5)), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame) * (1 - after), side = (S(this.side, F.side * (F === C.fight ? this.hand * smooth((this.len.x + 0.6) / 3) : 1), C.frame) + (held * C.aim.side + crowd * C.crowd.side) * this.hand) * hold, up = lerp(S(this.up, F.up, C.frame) + crowd * C.crowd.up * (1 - push * 0.4) + high, C.hub - C.height, grip);
+    const asked = lerp(S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), 2.7, after) + held * C.aim.dist + weight.trail - push * C.push.dist * (1 - 0.35 * crowd), want = Math.max(asked, C.crowd.least * smooth(crowd * 5)), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame) * (1 - after), side = (S(this.side, F.side * (F === C.fight ? this.hand * smooth((this.len.x + 0.6) / 3) : 1), C.frame) + (held * C.aim.side + crowd * C.crowd.side) * this.hand) * hold, up = lerp(S(this.up, F.up, C.frame) + (crowd * C.crowd.up + pack * C.crowd.over) * (1 - push * 0.4) + high, C.hub - C.height, grip);
     // In a dive the view tips over the edge, holds on the drop, then lifts to meet the ground.
     const tilt = S(this.tilt, (calm ? 0.4 : 1) * (diving ? -0.95 * smooth(u / 0.3) * (1 - 0.6 * smooth((u - 0.75) / 0.25)) : -0.4 * smooth((this.fallV - 8) / 12)), diving ? 0.2 : 0.32);
     const fall = diving ? smooth(u / 0.5) : 0, base = this.opts.fov, open = calm ? 0 : pair ? C.fovDuel : diving ? C.fovDive * (0.25 + 0.75 * fall) : Math.max(own * C.fovRun * smooth((sp - 4.4) / 3.2), C.fovFall * smooth((this.fallV - 7) / 12)) + (fighting || mark ? C.fovFight + crowd * C.crowd.fov : 0);
@@ -324,7 +326,7 @@ export class Rail {
     this.cam.position.set(at.x + d.x * l, at.y + d.y * l, at.z + d.z * l); if (grip < 0.01 && want < 9) this.absorb(at, dt); else this.was.length = 0;
     this.fade = smooth((1.25 - Math.hypot(this.cam.position.x - p.x, this.cam.position.y - p.y - C.head, this.cam.position.z - p.z)) / 0.75);
     // Squeezed up against the player the lens rides over the shoulder: it never aims so high that the body leaves the picture.
-    const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * Math.max(smooth((2.2 - l) / 0.6), hint?.look && hint.dist !== undefined && !climbing && !diving ? 1 : 0) * hold + C.crowd.tilt * smooth(crowd * 1.6) * smooth((l - 1.4) / 1.6) * hold;
+    const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * Math.max(smooth((2.2 - l) / 0.6), hint?.look && hint.dist !== undefined && !climbing && !diving ? 1 : 0) * hold + (C.crowd.tilt + C.crowd.down * pack) * smooth(crowd * 1.6) * smooth((l - 1.4) / 1.6) * hold;
     this.shakeAndAim(sim, p, aim + weight.nod, dt, fov, fall, (calm ? 0 : hint?.roll ?? 0) + bank * hold + weight.lean); this.cornered(hint, p, at, l, dt); this.arrive(p, dt); this.staged(sim, p, hint?.shot ?? null, real); this.placed.copy(this.cam.position);
     this.fresh = false;
   }
@@ -387,7 +389,7 @@ export class Rail {
   /** What the level says is worth looking at from here. Its own object, so nothing is made each frame. */
   private seen: CameraHint = {};
   private view(sim: Sim) { const v = sim.level.views?.find(q => inZone(sim.player.p, q.zone) && (!q.after || sim.fired.has(q.after) || sim.seenScenes.has(q.after))); if (!v) return null; this.seen.look = v.at; return this.seen; }
-  private steer(sim: Sim, dt: number, sp: number, pair: Enemy | null, mark: Enemy | null, fight: number | null, hint: CameraHint | null, p: V3) {
+  private steer(sim: Sim, dt: number, sp: number, pair: Enemy | null, mark: Enemy | null, fight: number | null, hint: CameraHint | null, p: V3, due = 0) {
     const P = sim.player; let yaw = 0, pitch = 0, wy = 0, wp = 0; const was = this.toward; this.toward = 0;
     if (sp > 1) this.heading = yawOf(P.vel.x, P.vel.z); if (fight === null) this.hand = 1;
     if (hint?.roll !== undefined) {
@@ -402,7 +404,7 @@ export class Rail {
         for (const o of [0.65, -0.65, 0.95, -0.95, 0.35, -0.35]) { const y = P.yaw + o, room = this.probe.hard(a, { x: Math.sin(y), y: 0.08, z: Math.cos(y) }, 4, 0.3), k = room * 1.2 - Math.abs(angDiff(y, this.yaw)) * 0.9 - (Math.abs(o) < 0.5 ? 0.6 : 0) - by.filter(b => Math.abs(angDiff(b, y)) > 1).length * 1.2; if (k > top) { top = k; best = y; } }
         this.duel = { yaw: best };
       }
-      if (this.opts.reducedMotion) return; this.turnTo(angDiff(this.duel.yaw, this.yaw), -0.1 - this.pitch, 1, 2, dt, C.turnDuel); return;
+      if (this.opts.reducedMotion) return; this.turnTo(angDiff(this.duel.yaw, this.yaw) * (1 - Math.min(1, Math.abs(due) * 2)) + due, -0.1 - this.pitch, 1, 2, dt, C.turnDuel); return;
     }
     this.duel = null; if (!mark) { this.round = 0; this.skirt.set(0); }
     if (mark) {
@@ -435,7 +437,7 @@ export class Rail {
       yaw = angDiff(this.heading, this.yaw); wy = 1 - smooth((Math.abs(yaw) - 2.1) / 0.7); pitch = C.pitch - this.pitch; wp = 0.6;
     }
     if (this.idle > 0.35 && Math.abs(this.avoid.x) > 0.02) { const k = Math.min(1, Math.abs(this.avoid.x)); yaw = yaw * wy * (1 - k) + this.avoid.x; wy = 1; }
-    this.turnTo(yaw, pitch, wy, wp, dt, C.turnFight * (fight === null ? 1 : 1 - (1 - C.crowd.turn) * this.mass.x * (1 - this.alarm)) + (fight === null ? 0 : 0.9 * this.alarm));
+    this.turnTo(yaw, pitch, wy, wp, dt, C.turnFight * (fight === null ? 1 : 1 - (1 - C.crowd.turn) * this.mass.x * (1 - this.alarm)) + (fight === null ? 0 : 1.6 * this.alarm));
   }
   /** With a wall at the hero's back the lens would end up inside his head: how far round it has to stand to have room, on the side it began with. */
   private room(p: V3, yaw: number) {

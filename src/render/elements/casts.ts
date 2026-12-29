@@ -16,7 +16,7 @@ const { attribute, cameraPosition, float, Fn, If, length, max, mix, normalize, p
 /** A cast as the rules report it. `r` is its true edge now; without it, it is worked out from the shape and its age. */
 export type Shown = Live & { r?: number; spots?: V3[]; hold?: number };
 /** What casts may ask of the rest: flames, marks on the ground, light. */
-export interface Hands { flame(h: Hearth): void; stamp(s: Stamp): void; lamp(p: V3, colour: number, power: number, radius: number): void; floor(x: number, z: number, y: number): number }
+export interface Hands { flame(h: Hearth): void; stamp(s: Stamp): void; lamp(p: V3, colour: number, power: number, radius: number): void; floor(x: number, z: number, y: number): number; /** The same, but null where there is none. */ under(x: number, z: number, y: number): number | null }
 
 // ---- stones that rise, and break ----
 const ROCKS = 220;

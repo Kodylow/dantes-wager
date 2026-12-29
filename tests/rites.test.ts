@@ -15,13 +15,13 @@ const face = (kind: EnemyKind, d = 1.6, gifts?: Gifts) => {
 const run = (s: Sim, ticks: number, i: Partial<Input> = {}) => { const out: SimEvent[] = []; for (let n = 0; n < ticks; n++) { s.fight.token = Math.max(s.fight.token, 1); out.push(...s.step({ ...NO_INPUT, ...i })); } return out; };
 const press = (s: Sim, i: Partial<Input>, then = 0) => [...run(s, 1, i), ...run(s, then)];
 const begin = (s: Sim, e: Enemy, id: string) => s.fight.start(e, id);
-const all = { powers: ['fire', 'lucia', 'bulwark', 'hand'], weapons: ['blade', 'cord', 'spear'], grace: 100 } as unknown as Gifts;
+const all = { powers: ['fire', 'lucia', 'bulwark', 'hand'], weapons: ['blade', 'spear', 'chain'], grace: 100 } as unknown as Gifts;
 
 describe('asking, in the fight', () => {
   it('spends grace, and what was asked for comes', () => { const { s } = face('umbra', 5, all), ev = press(s, { ask: 2 }, 90); expect(ev.find(e => e.t === 'ask')).toMatchObject({ power: 'lucia', answer: 'given' }); expect(s.arsenal.grace.have).toBeLessThanOrEqual(100 - POWERS.lucia.cost); expect(s.player.state).toBe('ground'); });
   it('is refused in wrath, and he keeps his feet', () => { const { s } = face('umbra', 5, all); s.player.ire = 100; s.player.wrath = 5; const ev = press(s, { ask: 2 }, 3); expect(ev.find(e => e.t === 'ask')).toMatchObject({ answer: 'wrath' }); expect(s.player.state).toBe('ground'); expect(s.arsenal.grace.have).toBe(100); });
   it('does nothing in a level that lends him nothing', () => { const { s } = face('umbra', 5); expect(press(s, { ask: 1 }, 5).some(e => e.t === 'ask')).toBe(false); });
-  it('changes weapon once for each press', () => { const { s } = face('umbra', 6, all); run(s, 10, { arm: true }); expect(s.player.weapon).toBe('cord'); run(s, 2); run(s, 2, { arm: true }); expect(s.player.weapon).toBe('spear'); });
+  it('changes weapon once for each press', () => { const { s } = face('umbra', 6, all); run(s, 10, { arm: true }); expect(s.player.weapon).toBe('spear'); run(s, 2); run(s, 2, { arm: true }); expect(s.player.weapon).toBe('chain'); });
 });
 
 describe('demons, in the fight', () => {

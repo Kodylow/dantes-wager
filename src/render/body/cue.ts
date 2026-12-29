@@ -6,6 +6,7 @@
  *
  *  Names: `<who>/<move>` from moves.ts; `<who>/flinch|stagger|down|death/<side struck>`; `<who>/block|launch|fall|land|getup|getup/face|broken|held|kneel|spared`;
  *  `hero/guard|guardHit|parry|parryL|parryR|hang`; `finish/<finisher>/hero|foe`, `quick/<finisher>/hero|foe`. Where a set lacks a side it may fall back to `<who>/flinch/front`. */
+import { SUB } from './sub.ts';
 import { DOOM } from '../../sim/arsenal/doom.ts';
 import type { Enemy, Player } from '../../sim/sim.ts';
 import { POWERS } from '../../sim/arsenal/powers.ts';
@@ -21,7 +22,6 @@ import { T } from '../../sim/tuning.ts';
 import { dieOf } from './deaths.ts';
 import { prayer } from './prayers.ts';
 import { QUICK } from './quickcuts.ts';
-import { SUB } from './sub.ts';
 
 /** Which clip shows a finisher: the short ones for the many have a file of their own. */
 const cutOf = (id: FinishId) => (id in QUICK ? 'quick/' : 'finish/') + id;
@@ -55,7 +55,7 @@ export class HeroReader {
     const st = p.state, still = p.still > 0; let c: Omit<Cue, 'fresh' | 'still' | 'struck'> | null = null; const landed = this.was === 'parry' && st === 'ground' && p.edge > T.edge - 0.1;
     if (landed) { this.turned = 0; this.beat = clash.n; } this.turned = st === 'ground' ? this.turned + dt : 9; if (this.turned < 0.05 && (p.met || clash.n !== this.beat)) this.side = (p.met ?? clash.way) === 'right' || (p.met ?? clash.way) === 'up' ? 'L' : 'R'; this.was = st;
     if (st === 'attack' && p.act) { const m = heroMove(p.act.id); c = { id: 'hero/' + (HERO_LIKE[p.act.id] ?? p.act.id), t: p.act.t, dur: m.dur, hits: begins(m), gather: p.act.id === 'heavy' ? Math.max(0, Math.min(1, p.act.gather / T.gather2.full)) : 0 }; }
-    else if (st === 'finish' && p.fin) { const F = FINISH[p.fin.id]; c = { id: `${cutOf(p.fin.id)}/hero`, t: p.t + SUB.t, dur: F.dur, hits: F.stops.map(s => s.at) }; }
+    else if (st === 'finish' && p.fin) { const F = FINISH[p.fin.id]; c = { id: `${cutOf(p.fin.id)}/hero`, t: p.t + SUB.fin, dur: F.dur, hits: F.stops.map(s => s.at) }; }
     else if (st === 'hurt') { const w = p.pain, r: React = w?.react ?? 'flinch'; c = { id: `hero/${r === 'flinch' || r === 'turned' ? 'flinch' : r === 'stagger' ? 'stagger' : 'down'}/${w?.side ?? 'front'}`, t: p.t, dur: w?.dur ?? T.hurtDur, hits: NONE }; }
     // The sword goes up while he calls, and what he called comes down with it.
     else if (st === 'ask' && p.ask?.id === 'wrath') c = { id: prayer('wrath', p.ask.kind), t: p.ask.t, dur: DOOM.dur, hits: [DOOM.at] };
@@ -65,7 +65,7 @@ export class HeroReader {
     else if (st === 'air' && p.plunge) c = { id: 'hero/hang', t: 0, dur: 1, hits: NONE };
     else if (this.turned < 0.42) c = { id: 'hero/parry' + this.side, t: this.turned, dur: 0.42, hits: NONE };
     if (!c && p.hand?.element === 'foe' && p.hand.phase === 'throw' && st === 'ground') c = { id: 'hero/hurl', t: p.hand.t, dur: 0.34, hits: NONE };
-    if (!c) { this.id = ''; return null; } const fresh = c.id !== this.id || c.t < this.t - 1e-4; this.id = c.id; this.t = c.t; return { ...c, fresh, still, struck: false };
+    if (!c) { this.id = ''; return null; } const fresh = c.id !== this.id || c.t < this.t - 0.02; this.id = c.id; this.t = c.t; return { ...c, fresh, still, struck: false };
   }
 }
 /** What foes need to know of the hero's finisher: which, on whom, how far in. */
@@ -80,14 +80,14 @@ export class FoeReader {
     if (e.pain && e.pain !== this.pain) { this.hit = true; this.since = 0; this.flip = !this.flip; } this.pain = e.pain;
     const rock = this.hit && st === 'stagger' && this.st === 'stagger' && e.pain!.react === 'stagger', again = rock || e.t > this.last + 0.05 && (st === 'recover' || st === 'stagger' || st === 'broken' || st === 'down'); if (st !== this.st || again) { if (st !== this.st) this.from = this.st; this.st = st; this.in = 0; this.tip = e.pain?.side ?? 'front'; this.span = Math.max(0.05, e.t); } this.last = e.t;
     const side: Side = e.pain?.side ?? 'front', cue = (id: string, t: number, dur: number, hits: readonly number[] = NONE): Cue => { const key = id + (e.act?.id ?? '') + (this.hit && !e.act ? '!' : ''), fresh = key !== this.id || again || this.act !== '' && !!e.act && e.act.t < 0.02; this.id = id + (e.act?.id ?? ''); this.act = e.act?.id ?? ''; return { id, t, dur, hits, fresh, still, struck: still && this.since < 0.03 }; };
-    if (st === 'held' && bout && bout.also === e.id && executionOf(bout.id)?.second) { this.fin = bout.id; this.two = true; return cue(`${cutOf(bout.id)}/foe2`, bout.t + SUB.t, FINISH[bout.id].dur, FINISH[bout.id].stops.map(s => s.at)); }
-    if (st === 'held' && bout && bout.foe === e.id) { this.fin = bout.id; this.two = false; const F = FINISH[bout.id]; return cue(`${cutOf(bout.id)}/foe`, bout.t + SUB.t, F.dur, F.stops.map(s => s.at)); }
+    if (st === 'held' && bout && bout.also === e.id && executionOf(bout.id)?.second) { this.fin = bout.id; this.two = true; return cue(`${cutOf(bout.id)}/foe2`, bout.t + SUB.fin, FINISH[bout.id].dur, FINISH[bout.id].stops.map(s => s.at)); }
+    if (st === 'held' && bout && bout.foe === e.id) { this.fin = bout.id; this.two = false; const F = FINISH[bout.id]; return cue(`${cutOf(bout.id)}/foe`, bout.t + SUB.fin, F.dur, F.stops.map(s => s.at)); }
     if (st === 'held') return cue(e.common && this.adds && who === 'umbra' ? 'umbra/clasped' : `${who}/held`, this.in, 1);
     if (st === 'launch' && e.thrown && this.adds && who === 'umbra') { this.tossed = true; return cue(`fly/${e.id.charCodeAt(e.id.length - 1) & 1}`, this.in, 1); } if (st !== 'dead') this.tossed = false;
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
     if (st === 'dead') {
-      if (this.fin) { const F = FINISH[this.fin]; if (this.two) return cue(`${cutOf(this.fin)}/foe2`, executionOf(this.fin)!.second!.dies + e.t + SUB.t, F.dur + 1, F.stops.map(s => s.at)); return cue(`${cutOf(this.fin)}/foe`, F.kill + e.t + SUB.t, F.dur + 1, F.stops.map(s => s.at)); }
+      if (this.fin) { const F = FINISH[this.fin], on = bout && bout.id === this.fin && (bout.foe === e.id || this.two) && executionOf(this.fin) ? bout.t + SUB.fin : null; /* one clock for all of them while it lasts */ if (this.two) return cue(`${cutOf(this.fin)}/foe2`, on ?? executionOf(this.fin)!.second!.dies + e.t, F.dur + 1, F.stops.map(s => s.at)); return cue(`${cutOf(this.fin)}/foe`, on ?? F.kill + e.t, F.dur + 1, F.stops.map(s => s.at)); }
       if (this.in === 0 || !this.how) { const r = e.pain?.react, far = Math.hypot(e.push?.x ?? 0, e.push?.z ?? 0); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; if (e.common && this.adds && who === 'umbra' && e.blow && (this.how === side || this.how.startsWith('thrown'))) this.how = dieOf(e, side); if (this.tossed) this.how = `die/slam/${e.id.charCodeAt(e.id.length - 1) & 1}`; }
       if (this.how.startsWith('die/')) return cue(this.how, e.t, 3);
       return cue(`${who}/death/${this.how}`, e.t, 3);
