@@ -8,16 +8,16 @@ const CLOTH = rgb(0x8f919b);
 type Kind = 'stand' | 'bowed' | 'child' | 'seated';
 /** A robe with nothing showing in the hood. Folds are cut into the cloth, deeper toward the hem. */
 function robe(kind: Kind, rand: Rand, c: RGB, fine: boolean): BufferGeometry {
-  const m = new Mass(), N = fine ? 32 : 13, seat = kind === 'seated', bow = kind === 'bowed' ? 0.16 : seat ? 0.06 : 0.03;
+  const m = new Mass(), N = fine ? 32 : 10, seat = kind === 'seated', bow = kind === 'bowed' ? 0.16 : seat ? 0.06 : 0.03;
   const prof: [number, number, number][] = seat ? [[0.52, 0, -0.34], [0.5, 0.3, -0.32], [0.46, 0.52, -0.24], [0.33, 0.62, -0.04], [0.27, 0.9, 0.02], [0.27, 1.12, 0.01], [0.13, 1.25, -0.01]] : [[0.4, 0, 0], [0.34, 0.35, 0], [0.28, 0.75, 0], [0.23, 1.05, 0], [0.25, 1.3, 0], [0.24, 1.42, 0], [0.12, 1.54, 0]];
   const ph = rand() * 6, folds = 6 + Math.floor(rand() * 3), pt = (i: number, j: number) => { const [r, y, z] = prof[i], q = j / N * Math.PI * 2, deep = 0.16 * (1 - y / 1.5), k = r * (1 + deep * Math.sin(q * folds + ph) * (0.6 + 0.4 * Math.sin(q * 3 + ph * 2))), lean = -bow * Math.max(0, y - 0.7); return [Math.sin(q) * k * 1.12, y, Math.cos(q) * k * 0.86 + z + lean]; };
   for (let i = 0; i + 1 < prof.length; i++) for (let j = 0; j < N; j++) m.quad(pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), shade(c, (0.5 + 0.5 * prof[i][1] / 1.4) * (0.95 + 0.07 * Math.sin(j / N * Math.PI * 2 * folds + ph))));
   // Hood: an open cowl round a black hollow, falling straight into the shoulders, with a slack point behind.
-  const hy = seat ? 1.36 : 1.66, hz = (seat ? -0.02 : 0) - bow * 1.05, tip = kind === 'bowed' ? 0.5 : 0.12, S = fine ? 16 : 9, H0: [number, number, number][] = [[0.215, -0.27, 0.02], [0.17, -0.15, 0.01], [0.158, -0.03, 0], [0.15, 0.06, 0], [0.12, 0.14, 0.015], [0.065, 0.195, 0.045], [0, 0.215, 0.075]], hood = (i: number, j: number) => { const [r, y, b] = H0[i], open = i > 0 && i < 5 ? 0.8 : 0.98, q = -Math.PI * open + j / S * Math.PI * 2 * open; return [Math.sin(q) * r, hy + y, hz + Math.cos(q) * r * 1.12 + b - tip * Math.max(0, y + 0.15) * 0.5]; };
+  const hy = seat ? 1.36 : 1.66, hz = (seat ? -0.02 : 0) - bow * 1.05, tip = kind === 'bowed' ? 0.5 : 0.12, S = fine ? 16 : 7, H0: [number, number, number][] = [[0.215, -0.27, 0.02], [0.17, -0.15, 0.01], [0.158, -0.03, 0], [0.15, 0.06, 0], [0.12, 0.14, 0.015], [0.065, 0.195, 0.045], [0, 0.215, 0.075]], hood = (i: number, j: number) => { const [r, y, b] = H0[i], open = i > 0 && i < 5 ? 0.8 : 0.98, q = -Math.PI * open + j / S * Math.PI * 2 * open; return [Math.sin(q) * r, hy + y, hz + Math.cos(q) * r * 1.12 + b - tip * Math.max(0, y + 0.15) * 0.5]; };
   for (let i = 0; i + 1 < H0.length; i++) for (let j = 0; j < S; j++) m.quad(hood(i, j), hood(i, j + 1), hood(i + 1, j + 1), hood(i + 1, j), shade(c, 0.8 + 0.03 * i));
   m.lathe(0, hz - 0.02 - tip * 0.06, [[0, hy - 0.2], [0.13, hy - 0.12], [0.125, hy + 0.05], [0, hy + 0.09]], 8, [0.003, 0.003, 0.005]);
   // Sleeves: folded in front, or resting on the knees.
-  for (const s of [-1, 1]) m.tube(seat ? [[s * 0.25, 1.08, 0], [s * 0.31, 0.84, -0.06], [s * 0.17, 0.66, -0.36]] : [[s * 0.23, 1.38, -bow * 0.6], [s * 0.29, 1.1, -0.06], [s * 0.05, 1.0, -0.27]], 0.085, 0.1, 7, shade(c, 0.85));
+  for (const s of [-1, 1]) m.tube(seat ? [[s * 0.25, 1.08, 0], [s * 0.31, 0.84, -0.06], [s * 0.17, 0.66, -0.36]] : [[s * 0.23, 1.38, -bow * 0.6], [s * 0.29, 1.1, -0.06], [s * 0.05, 1.0, -0.27]], 0.085, 0.1, fine ? 7 : 4, shade(c, 0.85));
   return m.build(true);
 }
 const soulMat = (warm: number) => {

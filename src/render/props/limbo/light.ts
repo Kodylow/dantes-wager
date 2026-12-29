@@ -1,13 +1,11 @@
 /** The one fire in the first circle, and what it falls on: the meadow, the stream, the air. */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, type Scene } from 'three/webgpu';
 import { abs, acos, cameraPosition, clamp, dot, exp, float, instanceIndex, length, mix, mx_noise_float, normalWorld, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
-import { H, pol } from '../../../levels/limbo/castle.ts';
+import { H, ORGAN, pol } from '../../../levels/limbo/castle.ts';
+import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { stoneMat } from './stone.ts';
-
-/** 0 in play, 1 when a scene has drawn back above the castle. Read from the camera, so it is right for any shot. */
-const open = uniform(0);
-const watch = (o: Mesh) => { o.onBeforeRender = (_r, _s, cam) => { if ((cam as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { const u = Math.max(0, Math.min(1, (cam.position.y - 88) / 90)); open.value = u * u * (3 - 2 * u); } }; };
+import { open, watch } from './view.ts';
 
 export function fire(rand: Rand) {
   const g = new Group(), y = H[7], flick = uniform(1);
@@ -36,11 +34,27 @@ export function fire(rand: Rand) {
 
 /** "A meadow of fresh verdure": the only living colour in the first circle. */
 export function meadow(rand: Rand) {
-  const g = new Group(), y = H[7], n = 15000, blade = new BufferGeometry(); blade.setAttribute('position', new BufferAttribute(new Float32Array([-0.03, 0, 0, 0.03, 0, 0, 0.022, 0.2, 0.03, -0.03, 0, 0, 0.022, 0.2, 0.03, -0.022, 0.2, 0.03, -0.022, 0.2, 0.03, 0.022, 0.2, 0.03, 0, 0.4, 0.1]), 3)); blade.setAttribute('normal', new BufferAttribute(new Float32Array(Array.from({ length: 9 }, () => [0, 1, 0]).flat()), 3));
+  const g = new Group(), y = H[7], n = 13000, blade = new BufferGeometry(), P: number[] = [];
+  // Each tuft is three bent blades.
+  for (const [x, z, b, h, w] of [[0, 0, 0.1, 0.36, 0.028], [0.09, 0.05, -0.07, 0.27, 0.025], [-0.08, 0.06, 0.05, 0.31, 0.024]]) { const m = h * 0.55, k = w * 0.75; P.push(x - w, 0, z, x + w, 0, z, x + k, m, z + b * 0.35, x - w, 0, z, x + k, m, z + b * 0.35, x - k, m, z + b * 0.35, x - k, m, z + b * 0.35, x + k, m, z + b * 0.35, x, h, z + b); }
+  blade.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); blade.setAttribute('normal', new BufferAttribute(new Float32Array(P.map((_, i) => i % 3 === 1 ? 1 : 0)), 3));
   const mat = new MeshStandardNodeMaterial({ roughness: 0.8, side: DoubleSide }), up = positionGeometry.y.mul(2.5), i = float(instanceIndex); mat.positionNode = positionLocal.add(vec3(sin(time.mul(1.05).add(i.mul(0.01))).mul(0.05).mul(up), 0, sin(time.mul(0.7).add(i.mul(0.013))).mul(0.04).mul(up)));
   mat.colorNode = mix(vec3(0.03, 0.075, 0.03), vec3(0.2, 0.36, 0.1), up).mul(mx_noise_float(positionWorld.mul(0.5)).mul(0.5).add(0.9));
   const im = new InstancedMesh(blade, mat, n), o = new Object3D(), e = pol(256, 19); let c = 0; while (c < n) { const a = rand() * 6.2832, r = 4.8 + Math.sqrt(rand()) * 19.6; if (r > 24.4) continue; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.hypot(x - e.x, z - e.z) < 2.6 * rand() + 0.8) continue; o.position.set(x, y, z); o.rotation.y = rand() * 6.28; o.scale.setScalar(0.55 + rand() * 0.75); o.updateMatrix(); im.setMatrixAt(c++, o.matrix); }
   im.frustumCulled = false; im.receiveShadow = true; g.add(im); return g;
+}
+
+/**
+ * The sigh, made visible. Dust lifts a full second before the air moves, runs with it, and settles.
+ * Driven by the sim's own wind, so what you see is exactly what will carry you.
+ */
+export function sigh(rand: Rand) {
+  const g = new Group(), n = 130, power = uniform(0), run = uniform(0), L = 56, mat = new MeshBasicNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), i = float(instanceIndex), seat = i.mul(0.618).fract(), x = seat.mul(L).add(run.mul(i.mul(0.377).fract().mul(0.5).add(0.75))).mod(L).sub(L / 2);
+  const p = positionGeometry; mat.positionNode = vec3(x.add(p.x.mul(power.mul(4).add(0.15))), i.mul(0.733).fract().mul(11).sub(1.5).add(sin(x.mul(0.22).add(i)).mul(0.5)).add(p.y), i.mul(0.271).fract().mul(13).sub(6.5).add(sin(x.mul(0.15).add(i.mul(2))).mul(0.6)));
+  mat.colorNode = vec3(0.75, 0.72, 0.7); mat.opacityNode = power.mul(0.42).mul(float(1).sub(abs(p.x).mul(2))).mul(float(1).sub(smoothstep(L / 2 - 8, L / 2, abs(x))));
+  const o = new InstancedMesh(new PlaneGeometry(1, 0.035, 4, 1), mat, n), d = new Object3D(); for (let j = 0; j < n; j++) o.setMatrixAt(j, d.matrix); o.frustumCulled = false; void rand; const c = pol(ORGAN.a, ORGAN.r, -3.5); o.position.set(c.x, ORGAN.y[0], c.z); o.rotation.y = ORGAN.a * Math.PI / 180; g.add(o);
+  const tick: Tick = (_t, dt, sim) => { const w = sim.level.winds[0]; if (!w) return; const q = (sim.time + w.phase) % w.period, want = q < w.on ? 1 : q > w.period - 1 ? (q - w.period + 1) * 0.3 : 0; power.value += (want - power.value) * Math.min(1, dt * 7); run.value += dt * (0.6 + power.value * 13); };
+  g.userData.tick = tick; return g;
 }
 
 /** The fair rivulet (4.108): black water that takes the light in long threads and does not wet you. */
@@ -60,7 +74,7 @@ export function air(_rand: Rand) {
   const g = new Group(), haze = new Color(); let base = -1, ready = false;
   // The hemisphere the fire overcomes (4.69): lit air round the summit, with the roof of Hell just showing in it.
   const vault = () => { const d = normalize(normalWorldGeometry), to = vec3(0, H[7] + 10, 0).sub(cameraPosition), far = length(to), ang = acos(clamp(dot(d, normalize(to)), -1, 1)), m = ang.mul(far), rock = mx_noise_float(d.mul(vec3(5, 9, 5))).mul(0.5).add(0.5), cut = mx_noise_float(d.mul(vec3(23, 11, 23))).mul(0.5).add(0.5), r = rock.mul(0.7).add(cut.mul(0.45));
-    const inside = smoothstep(20, 70, far).mul(0.6).add(0.4), halo = exp(m.div(-26)).mul(r.mul(0.6).add(0.5)).mul(0.42).mul(inside).mul(float(1).sub(open.mul(0.5))).add(exp(m.div(-95)).mul(r).mul(0.12).mul(float(1).sub(open.mul(0.9)))), mist = exp(abs(d.y.sub(0.02)).mul(-9)).mul(rock.mul(0.6).add(0.4)).mul(float(1).sub(open)); return vec3(1, 0.5, 0.17).mul(halo).add(vec3(0.03, 0.042, 0.065).mul(mist)).add(vec3(0.0025, 0.0035, 0.006).add(vec3(0.008, 0.01, 0.016).mul(r).mul(smoothstep(0, 0.7, d.y))).mul(float(1).sub(open))); };
+    const sky = smoothstep(-0.12, 0.02, d.y), inside = smoothstep(20, 70, far).mul(0.6).add(0.4), halo = exp(m.div(-26)).mul(r.mul(0.6).add(0.5)).mul(0.42).mul(inside).mul(float(1).sub(open.mul(0.93))).add(exp(m.div(-95)).mul(r).mul(0.12).mul(sky).mul(float(1).sub(open.mul(0.9)))), mist = sky.mul(0.75).add(0.25).mul(exp(abs(d.y.sub(0.02)).mul(-9)).mul(rock.mul(0.6).add(0.4)).mul(float(1).sub(open))); return vec3(1, 0.5, 0.17).mul(halo).add(vec3(0.03, 0.042, 0.065).mul(mist)).add(vec3(0.0025, 0.0035, 0.006).add(vec3(0.008, 0.01, 0.016).mul(r).mul(smoothstep(0, 0.7, d.y))).mul(float(1).sub(open))); };
   g.userData.tick = () => {
     let r: Object3D = g; while (r.parent) r = r.parent; const s = r as Scene, fog = s.fog as { density?: number; color?: Color } | null; if (!s.isScene) return;
     if (!ready) { ready = true; if (!s.backgroundNode) s.backgroundNode = vault(); }

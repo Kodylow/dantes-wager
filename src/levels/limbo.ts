@@ -3,10 +3,10 @@ import type { Mood, Trigger } from '../sim/types.ts';
 import { APART, BALCONY, FALL, H, k, ORBIT, ORGAN, pol, R, ROSTRA, STAIR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
 
 /** Cold and nearly lightless. All the warmth in this level comes from the fire on the summit (4.68-69). */
-const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x5d7392, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
+const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x7089ad, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
 
 const cp = (id: string, z: Trigger['zone'], objective?: string, hint?: string): Trigger => ({ id, zone: z, actions: [{ do: 'checkpoint' }, ...(objective ? [{ do: 'objective' as const, text: objective }] : []), ...(hint ? [{ do: 'hint' as const, text: hint }] : [])] });
-for (const kind of ['castle', 'souls', 'fire', 'meadow', 'stream', 'air']) k.prop(`limbo.${kind}`, 0, 0, 0);
+for (const kind of ['castle', 'souls', 'fire', 'meadow', 'stream', 'sigh', 'air']) k.prop(`limbo.${kind}`, 0, 0, 0);
 const wind = pol(ORGAN.a, 0, 1), mid = pol(ORGAN.a, ORGAN.r, -3.5, H[5] + 11);
 
 export default level(k, {

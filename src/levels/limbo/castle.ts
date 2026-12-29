@@ -25,10 +25,12 @@ export const k = new Kit();
 export const looks: Look[] = [];
 let ring = 0;
 type Opt = { climb?: boolean; id?: string; yaw?: number };
+/** What it sounds like underfoot. The level draws its own stone, so every solid is hidden. */
+const SKIN: Partial<Record<Style, string>> = { ground: 'earth', verge: 'rock', apart: 'rock', tree: 'bark', dead: 'bark', prow: 'bark', letter: 'marble', prism: 'marble', number: 'marble', planet: 'iron', stone: 'iron', pipe: 'iron' };
 /** Block whose top is `y`, `w` along the ring by `d` across it, reaching down `h`. */
 export function block(style: Style, a: number, r: number, t: number, y: number, w: number, d: number, h: number, o: Opt = {}): Solid {
-  const p = pol(a, r, t, y), s = k.slab(p.x, y, p.z, w, d, h, { climb: o.climb, id: o.id, yaw: rad(a) + (o.yaw ?? 0), skin: 'none' });
-  looks.push({ s, style, ring }); return s;
+  const p = pol(a, r, t, y), s = k.slab(p.x, y, p.z, w, d, h, { climb: o.climb, id: o.id, yaw: rad(a) + (o.yaw ?? 0), skin: SKIN[style] ?? 'masonry' });
+  s.hidden = true; looks.push({ s, style, ring }); return s;
 }
 const go = (mode: RouteMode, a: number, r: number, t: number, y: number, rr?: number) => { const p = pol(a, r, t, y); k.go(mode, p.x, y, p.z, rr); };
 export const zoneAt = (a: number, r: number, t: number, y: number, w: number, h: number): Zone => ({ c: pol(a, r, t, y + h / 2 - 0.3), h: at(w / 2, h / 2, w / 2) });
@@ -37,11 +39,11 @@ export const zoneAt = (a: number, r: number, t: number, y: number, w: number, h:
 /** The black stair down lies outside the castle, beside the way in. */
 export const STAIR = { x: -24, z0: 183, z1: 194.6, w: 6 };
 {
-  const g = (x0: number, x1: number, z0: number, z1: number) => { const s = k.slab((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, z1 - z0, 6, { skin: 'none' }); looks.push({ s, style: 'ground', ring: 0 }); };
+  const g = (x0: number, x1: number, z0: number, z1: number) => { const s = k.slab((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, z1 - z0, 6, { skin: 'earth' }); s.hidden = true; looks.push({ s, style: 'ground', ring: 0 }); };
   const { x, z0, z1, w } = STAIR;
   g(-230, 230, -230, z0); g(-230, x - w / 2, z0, z1); g(x + w / 2, 230, z0, z1); g(-230, 230, z1, 330);
-  const land = k.slab(x, -4, z0 + 2.8, w, 5.6, 2, { skin: 'none' }); looks.push({ s: land, style: 'stair', ring: 0 });
-  for (let i = 0; i < 10; i++) { const s = k.slab(x, -3.6 + i * 0.4, z0 + 5.9 + i * 0.6, w, 0.6, 2, { skin: 'none' }); looks.push({ s, style: 'stair', ring: 0 }); }
+  const land = k.slab(x, -4, z0 + 2.8, w, 5.6, 2, { skin: 'rock' }); land.hidden = true; looks.push({ s: land, style: 'stair', ring: 0 });
+  for (let i = 0; i < 10; i++) { const s = k.slab(x, -3.6 + i * 0.4, z0 + 5.9 + i * 0.6, w, 0.6, 2, { skin: 'rock' }); s.hidden = true; looks.push({ s, style: 'stair', ring: 0 }); }
 }
 for (ring = 1; ring <= 7; ring++) {
   const q = R[ring] - THICK / 2, step = 360 / SIDES, tan = Math.tan(rad(step / 2)), rise = H[ring] - H[ring - 1];
@@ -164,6 +166,7 @@ court(6, [[375, 37, 0, 0, 0]]);
 
 // ---------------------------------------------------------------- VII. Astronomy: seven planets round the last wall, and no stars above them
 ring = 7;
+// NEEDS: moving solids. Each planet should turn slowly on its circle, carrying the player; the stones between them stay.
 export const PLANETS = ['Moon', 'Mercury', 'Venus', 'Sun', 'Mars', 'Jupiter', 'Saturn'];
 export const ORBIT: { name: string; a: number; r: number; y: number; size: number }[] = [];
 {

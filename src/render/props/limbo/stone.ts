@@ -1,8 +1,9 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
 import { Group, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import { float, length, mix, mx_noise_float, positionWorld, smoothstep, vertexColor, vec3 } from 'three/tsl';
+import { float, length, mix, mx_noise_float, output, positionWorld, smoothstep, vertexColor, vec3, vec4 } from 'three/tsl';
 import { H, LIP, looks, ORBIT, ORGAN, pol, R, ROSTRA, STAIR, STAR, wallTop, type Look } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
+import { open } from './view.ts';
 
 const STONE = rgb(0x8d8478), PALE = rgb(0xc9bda6), DARK = rgb(0x4b4a50), MORTAR = rgb(0x24242a), BRONZE = rgb(0x7d5c34), BARK = rgb(0x5d5048), ASH = rgb(0x3b3a3e), ROCK = rgb(0x54525a), GROUND = rgb(0x3f3f46), LAMP: RGB = [1, 0.62, 0.26];
 const rad = (d: number) => d * Math.PI / 180;
@@ -11,8 +12,9 @@ const rad = (d: number) => d * Math.PI / 180;
 export const stoneMat = () => {
   const m = new MeshStandardNodeMaterial({ roughness: 0.94 }), n = mx_noise_float(positionWorld.mul(0.22)).mul(0.5).add(0.5), f = mx_noise_float(positionWorld.mul(vec3(3.1, 1.3, 3.1))).mul(0.5).add(0.5), g = mx_noise_float(positionWorld.mul(vec3(1.1, 0.12, 1.1))).mul(0.5).add(0.5);
   // The plain gives out: past the reach of the light there is no ground to see.
-  const far = float(1).sub(smoothstep(205, 330, length(positionWorld.xz)));
-  m.colorNode = vertexColor().rgb.mul(far.mul(0.97).add(0.03)).mul(mix(float(0.55), float(1.15), n)).mul(mix(float(0.78), float(1.12), f)).mul(mix(float(0.7), float(1.05), smoothstep(0.25, 0.6, g))); return m;
+  const far = float(1).sub(smoothstep(mix(float(205), float(162), open), mix(float(330), float(226), open), length(positionWorld.xz)));
+  m.colorNode = vertexColor().rgb.mul(far).mul(mix(float(0.55), float(1.15), n)).mul(mix(float(0.78), float(1.12), f)).mul(mix(float(0.7), float(1.05), smoothstep(0.25, 0.6, g)));
+  m.outputNode = vec4(output.rgb.mul(mix(float(1), far, open)), output.a); return m;
 };
 const bronzeMat = () => { const m = new MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.55 }); m.colorNode = vertexColor().rgb.mul(mx_noise_float(positionWorld.mul(1.7)).mul(0.35).add(0.9)); return m; };
 const lampMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, roughness: 1 }); m.emissiveNode = vertexColor().rgb.mul(3.2); return m; };
@@ -22,7 +24,7 @@ const ARCHES = [0, 0, 2, 1, 4, 5, 3, 1];
 
 export function castle(rand: Rand) {
   const back = new Mass(), face = new Mass(), bronze = new Mass(), lamp = new Mass(), round = new Mass();
-  const near = (i: number, a: number) => Math.abs(((a - GATES[i]) % 360 + 540) % 360 - 180) < (i === 7 ? 13 : i === 1 ? 20 : 13);
+  const near = (i: number, a: number) => Math.abs(((a - GATES[i]) % 360 + 540) % 360 - 180) < (i === 1 ? 20 : 13) || i === 7 && Math.abs((a + 540) % 360 - 180) < 13; // and the balcony
   const G: [number, number, number, number][] = [[1, 0, R[1] - 2.1, 25], [2, 60, R[2] - 1.6, -6.8], [4, 210, R[4] - 1.6, looksT(4)], [5, 285, R[5] - 1.6, starT()], [6, 345, R[6] - 1.6, 20], [7, ORBIT[6].a, R[7] - 1.6, 0]];
   /** Bearing at which each wall is actually crossed. */
   const GATES: number[] = [0, 0, 0, 135, 0, 0, 0, 0]; for (const [n, a, r, t] of G) GATES[n] = a + Math.atan2(t, r) * 180 / Math.PI;
@@ -43,7 +45,7 @@ export function castle(rand: Rand) {
         const pitch = W / Math.max(1, n), aw = Math.min(pitch * 0.32, 3.4), spring = Math.min(crest - aw - 1.6, foot + (crest - foot) * 0.62), arch = (x: number) => { const i = Math.floor((x + hx) / pitch); return x + hx - (i + 0.5) * pitch; };
         const inside = (x: number, y: number) => { if (!n) return false; const u = Math.abs(arch(x)); return u < aw && (y < spring || Math.hypot(u, y - spring) < aw); };
         sides(w => {
-          face.ashlar(-w / 2, w / 2, foot, crest, 0, 2.5, 1.18, rand, c, (x, y) => { if (y < foot + 1.6) return { d: 0.14, k: 0.8 }; if (inside(x, y)) return { d: -0.03, k: 0.28 }; return null; });
+          face.ashlar(-w / 2, w / 2, foot, crest, 0, 2.9, 1.42, rand, c, (x, y) => { if (y < foot + 1.6) return { d: 0.14, k: 0.8 }; if (inside(x, y)) return { d: -0.03, k: 0.28 }; return null; });
           for (let i = 0; i < n; i++) { const cx = -w / 2 + (i + 0.5) * w / n, N = 9; for (let j = 0; j < N; j++) { const p = (q: number, r: number, z: number) => [cx + Math.cos(q) * r, spring + Math.sin(q) * r, z], q0 = Math.PI * (j + 0.05) / N, q1 = Math.PI * (j + 0.95) / N, r0 = aw - 0.35, r1 = aw + 0.75, z = 0.3 + (j === 4 ? 0.12 : 0), k = shade(PALE, 0.6 + rand() * 0.25); face.quad(p(q1, r0, z), p(q0, r0, z), p(q0, r1, z), p(q1, r1, z), k); face.quad(p(q0, r1, 0), p(q1, r1, 0), p(q1, r1, z), p(q0, r1, z), k); face.quad(p(q1, r0, 0), p(q0, r0, 0), p(q0, r0, z), p(q1, r0, z), shade(k, 0.6)); }
             for (const e of [-1, 1]) { face.box(cx + e * (aw + 0.2), (foot + spring) / 2, 0.12, 0.42, (spring - foot) / 2, 0.14, shade(PALE, 0.55), 'zy'); face.box(cx + e * (aw + 0.2), spring - 0.1, 0.2, 0.6, 0.18, 0.24, shade(PALE, 0.7), 'z'); } }
           // Corner buttress, stepping back as it rises.
@@ -54,11 +56,13 @@ export function castle(rand: Rand) {
           face.box(0, crest + 1.3, 0.34, w / 2, 0.36, 0.36, shade(c, 0.95), 'z');
           if (!gate) for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 2.3) face.box(x, top + 0.52, 0.42, 0.72, 0.56, 0.26, shade(c, 0.85 + rand() * 0.3), 'y');
         }, [0]);
-        sides(w => { face.ashlar(-w / 2 + 0.3, w / 2 - 0.3, Math.max(-hy, top - LIP), top - 0.3, 0, 2.9, 1.2, rand, shade(c, 1.05)); }, [2]);
+        sides(w => { face.ashlar(-w / 2 + 0.3, w / 2 - 0.3, Math.max(-hy, top - LIP), top - 0.3, 0, 3.3, 1.55, rand, shade(c, 1.05)); }, [2]);
         paving(shade(c, 0.9), 2); break;
       }
-      case 'terrace': { back.at(s.c.x, s.c.y, s.c.z, s.yaw); back.box(0, 0, 0, hx, hy, hz, ring === 7 ? rgb(0x26301f) : shade(GROUND, 1.1), 'yxXzZ'); break; }
-      case 'ground': back.at(s.c.x, s.c.y, s.c.z, s.yaw); back.box(0, 0, 0, hx, hy, hz, GROUND, 'y'); break;
+      case 'terrace': { back.at(s.c.x, s.c.y, s.c.z, s.yaw); back.box(0, 0, 0, hx, hy, hz, ring === 7 ? rgb(0x2c4a20) : shade(GROUND, 1.1), 'yxXzZ'); break; }
+      case 'ground': { // drawn well past where it can be walked, so its edge is never seen against the sky
+        const out = (v: number) => Math.abs(v) >= 229 ? Math.sign(v) * 760 : v, x0 = out(s.c.x - hx), x1 = out(s.c.x + hx), z0 = out(s.c.z - hz), z1 = out(s.c.z + hz); back.at(0, s.c.y, 0); back.box((x0 + x1) / 2, 0, (z0 + z1) / 2, (x1 - x0) / 2, hy, (z1 - z0) / 2, GROUND, 'y'); break;
+      }
       case 'stair': core(ASH); paving(shade(DARK, 0.8), 1.4); break;
       case 'verge': {
         core(shade(ROCK, 0.5)); const big = W > 20;
@@ -162,8 +166,8 @@ export function castle(rand: Rand) {
 
   // ---------------------------------------------------------------- crown: the spheres, and one ring that was made for stars and has none
   {
-    const pts: number[][] = []; const a0 = ORBIT[0].a, a1 = ORBIT[6].a, y0 = ORBIT[0].y, y1 = ORBIT[6].y; for (let j = 0; j <= 120; j++) { const u = j / 120, p = pol(a0 + (a1 - a0) * u, 38.6, 0, y0 + (y1 - y0) * u - 1.9); pts.push([p.x, p.y, p.z]); } bronze.at(0, 0, 0).tube(pts, 0.28, 0.28, 7, shade(BRONZE, 0.9));
-    for (const [tilt, turn, r, w] of [[1.22, 0.4, 41, 0.42], [0.72, 2.1, 43.5, 0.42], [1.5, 1.2, 46, 0.62]]) { const q: number[][] = []; for (let j = 0; j <= 128; j++) { const u = j / 128 * Math.PI * 2, x = Math.cos(u) * r, y = Math.sin(u) * r * Math.sin(tilt), z = Math.sin(u) * r * Math.cos(tilt); q.push([x * Math.cos(turn) - z * Math.sin(turn), H[7] + 6 + y, x * Math.sin(turn) + z * Math.cos(turn)]); } bronze.at(0, 0, 0).tube(q, w, w, 7, BRONZE); if (w > 0.5) for (let j = 0; j < 128; j += 4) { const p = q[j]; bronze.at(p[0], p[1], p[2], turn); bronze.lathe(0, 0, [[0.05, -0.95], [0.95, 0], [0.05, 0.95]], 6, shade(BRONZE, 0.55)); } }
+    const pts: number[][] = []; const a0 = ORBIT[0].a, a1 = ORBIT[6].a, y0 = ORBIT[0].y, y1 = ORBIT[6].y; for (let j = 0; j <= 120; j++) { const u = j / 120, p = pol(a0 + (a1 - a0) * u, 41.2, 0, y0 + (y1 - y0) * u - 2.6); pts.push([p.x, p.y, p.z]); } bronze.at(0, 0, 0).tube(pts, 0.28, 0.28, 7, shade(BRONZE, 0.9));
+    for (const [tilt, turn, r, w] of [[1.22, 0.4, 47, 0.42], [0.72, 2.1, 49.5, 0.42], [1.5, 1.2, 52, 0.62]]) { const q: number[][] = []; for (let j = 0; j <= 128; j++) { const u = j / 128 * Math.PI * 2, x = Math.cos(u) * r, y = Math.sin(u) * r * Math.sin(tilt), z = Math.sin(u) * r * Math.cos(tilt); q.push([x * Math.cos(turn) - z * Math.sin(turn), H[7] + 6 + y, x * Math.sin(turn) + z * Math.cos(turn)]); } bronze.at(0, 0, 0).tube(q, w, w, 7, BRONZE); if (w > 0.5) for (let j = 0; j < 128; j += 4) { const p = q[j]; bronze.at(p[0], p[1], p[2], turn); bronze.lathe(0, 0, [[0.05, -0.95], [0.95, 0], [0.05, 0.95]], 6, shade(BRONZE, 0.55)); } }
   }
   // Great pipes behind the ones you cross: the length of each is a note.
   for (let i = 0; i < 26; i++) { const u = i / 25, p = pol(ORGAN.a - 24 + u * 50, 61.2, 0, H[5]), h = 9 + 19 * Math.pow(Math.abs(u - 0.5) * 2, 1.6), B = bronze.at(p.x, p.y, p.z, rad(ORGAN.a - 24 + u * 50)); B.lathe(0, 0, [[0.35, 0], [0.8, 1.8], [0.8, h], [0.68, h], [0.68, h - 0.6]], 12, q => shade(BRONZE, q === 0 ? 0.6 : q > 2 ? 0.1 : 0.85 + (i % 3) * 0.12)); back.at(p.x, p.y, p.z, rad(ORGAN.a - 24 + u * 50)); back.box(0, 2.6, -0.76, 0.3, 0.4, 0.05, [0.004, 0.004, 0.006]); }
@@ -174,7 +178,6 @@ export function castle(rand: Rand) {
   // The black stair: a plain square mouth, no arch, no lamp.
   { const { x, z0, w } = STAIR; back.at(x, 0, z0); back.box(0, -2, 0.04, w / 2, 2, 0.05, [0, 0, 0]); face.at(x, 0, z0); for (const q of [-1, 1]) { face.box(q * (w / 2 + 0.45), 0.35, 5.8, 0.45, 0.35, 6.2, shade(DARK, 0.9), 'y'); face.box(q * (w / 2 - 0.35), -2.2, 0.3, 0.4, 1.8, 0.35, shade(DARK, 1.2)); } face.box(0, 0.35, -0.45, w / 2 + 0.9, 0.35, 0.45, shade(DARK, 0.9), 'y'); face.box(0, -0.3, 0.3, w / 2, 0.3, 0.38, shade(DARK, 1.2)); }
 
-  if (new URLSearchParams(globalThis.location?.search ?? '').has('tris')) console.log('limbo tris', back.triangles, face.triangles, bronze.triangles, round.triangles, lamp.triangles);
   const g = new Group(), stone = stoneMat(), add = (m: Mass, mat: MeshStandardNodeMaterial, cast: boolean, smooth = false) => { const o = new Mesh(m.build(smooth), mat); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; g.add(o); };
   add(back, stone, true); add(face, stone, false); add(bronze, bronzeMat(), true, true); add(round, stone, true, true); add(lamp, lampMat(), false, true); return g;
 
