@@ -1,0 +1,72 @@
+import type { GuardianEvent, GuardianKind } from '../../sim/guardians/types.ts';
+import { bell, swell, VOWEL, type Clip } from './dsp.ts';
+import type { Recipe } from './foley.ts';
+
+const thump = (c: Clip, at: number, f: number, amp: number) => { c.tone({ at, dur: 0.7, f: [f * 2.6, f], tau: 0.13, amp, curve: 0.4 }); c.noise({ at, dur: 0.3, kind: 'lp', f: [1500, 220], tau: 0.05, amp: amp * 0.9 }); };
+/** A throat the size of a door. Two voices a rough third apart, because nothing that large is in tune with itself. */
+const beast = (c: Clip, at: number, dur: number, lo: number, hi: number, amp: number, from = VOWEL.o, to = VOWEL.a) => { for (const [k, g] of [[1, 1], [1.21, 0.55], [0.5, 0.6]]) c.throat({ at, dur, amp: amp * g, f0: u => k * (lo + (hi - lo) * Math.sin(Math.PI * u ** 0.55)), v0: from, v1: to, breath: 0.4, rough: 3, env: swell(0.22, 0.9) }); c.noise({ at, dur: dur * 0.9, f: [420, 1500], q: 0.6, amp: amp * 0.22, rough: 26, env: swell(0.3, 1.2) }); };
+const rocks = (c: Clip, at: number, dur: number, n: number, amp: number) => { c.grains({ at, dur, n, f: [200, 3200], tau: [0.004, 0.016], amp, env: u => (1 - u) ** 1.7, noisy: 1 }); c.noise({ at, dur, kind: 'lp', f: [900, 200], tau: dur / 4, amp: amp * 0.5, rough: 30 }); };
+
+/** Voices and bodies of the five guardians. Drawn like every other clip; nothing here is a word. */
+export const BEASTS: Record<string, Recipe> = {
+  g_step: { dur: 1, db: -18, takes: 3, make: c => { thump(c, 0.001, c.r(38, 46), 1.4); rocks(c, 0.02, 0.4, 16, 0.3); } },
+  g_roar: { dur: 3.2, db: -12, takes: 2, make: c => { beast(c, 0, 3, 58, 128, 1.6); c.drive(1.8); } },
+  /** Three throats: three roars that begin apart and refuse to end together. */
+  g_howl: { dur: 4.2, db: -11, takes: 1, make: c => { beast(c, 0, 3.8, 70, 190, 1.4, VOWEL.u, VOWEL.a); beast(c, 0.25, 3.4, 95, 260, 0.9, VOWEL.o, VOWEL.a); beast(c, 0.6, 3.2, 52, 140, 1.1); c.drive(2); } },
+  g_growl: { dur: 1.8, db: -20, takes: 3, make: c => { beast(c, 0, 1.7, 38, 56, 1.4, VOWEL.m, VOWEL.o); } },
+  g_snarl: { dur: 1, db: -17, takes: 3, make: c => { beast(c, 0, 0.9, 74, 130, 1.4, VOWEL.e, VOWEL.a); c.drive(1.6); } },
+  g_whine: { dur: 2, db: -23, takes: 2, make: c => { c.throat({ dur: 1.8, amp: 1, f0: u => 260 - 130 * u + 14 * Math.sin(u * 40), v0: VOWEL.e, v1: VOWEL.u, breath: 0.45, rough: 1, env: swell(0.2, 1.3) }); } },
+  g_snuffle: { dur: 1.1, db: -24, takes: 3, make: c => { for (let i = 0; i < 4; i++) c.noise({ at: i * c.r(0.19, 0.24), dur: 0.17, f: i % 2 ? [500, 1100] : [1300, 600], q: 1.3, amp: c.r(0.6, 1), rough: 70, env: bell }); } },
+  g_inhale: { dur: 1.7, db: -17, takes: 1, make: c => { c.noise({ dur: 1.6, f: [300, 1700], q: 1.1, amp: 1, rough: 20, env: u => u ** 1.6 * Math.min(1, (1 - u) * 12) }); c.throat({ dur: 1.6, amp: 1, f0: u => 46 + 50 * u, v0: VOWEL.u, v1: VOWEL.a, breath: 0.85, env: u => u * Math.min(1, (1 - u) * 12) }); } },
+  /** The breath that says a blow is coming. Short, rising, and it stops dead. */
+  g_ready: { dur: 0.75, db: -18, takes: 2, make: c => { c.throat({ dur: 0.7, amp: 1.5, f0: u => 62 + 70 * u, v0: VOWEL.m, v1: VOWEL.a, breath: 0.4, rough: 2, env: u => u ** 1.2 * Math.min(1, (1 - u) * 14) }); c.noise({ dur: 0.7, f: [400, 2000], q: 1.6, amp: 0.4, env: u => u * u * Math.min(1, (1 - u) * 14) }); } },
+  g_bite: { dur: 0.8, db: -14, takes: 3, make: c => { c.modes(0.001, 0.5, [[c.r(320, 370), 1, 0.12], [c.r(820, 940), 0.8, 0.08], [c.r(1900, 2300), 0.5, 0.04]]); c.noise({ dur: 0.05, f: 1800, q: 0.7, tau: 0.01, amp: 1.6 }); thump(c, 0.004, 58, 1.1); c.noise({ at: 0.05, dur: 0.5, f: [900, 400], q: 1.4, tau: 0.1, amp: 0.4, rough: 90 }); } },
+  g_gulp: { dur: 1.2, db: -18, takes: 2, make: c => { for (const [at, f] of [[0.02, 150], [0.42, 110]]) { c.tone({ at, dur: 0.24, f: [f, f * 0.45], amp: 1.2, env: bell }); c.tone({ at: at + 0.16, dur: 0.14, f: [f * 1.2, f * 3], amp: 0.6, env: bell }); c.noise({ at, dur: 0.3, f: [700, 300], q: 2, amp: 0.5, rough: 60, env: bell }); } } },
+  g_earth: { dur: 0.6, db: -21, takes: 3, make: c => { c.noise({ dur: 0.35, f: [1100, 400], q: 0.7, tau: 0.07, amp: 1, rough: 90 }); c.grains({ dur: 0.45, n: 34, f: [300, 2600], tau: [0.002, 0.008], amp: 0.9, noisy: 1 }); } },
+  g_slam: { dur: 2.4, db: -10, takes: 2, make: c => { thump(c, 0.001, 30, 2); c.tone({ dur: 1.4, f: [86, 25], tau: 0.3, amp: 1.4, curve: 0.5 }); c.drive(2.2); rocks(c, 0.05, 1.8, 70, 0.4); } },
+  g_shatter: { dur: 3, db: -10, takes: 1, make: c => { thump(c, 0.001, 36, 1.8); c.noise({ dur: 0.5, f: [3200, 500], q: 0.4, tau: 0.07, amp: 1.8 }); c.drive(1.8); for (let i = 0; i < 9; i++) thump(c, 0.12 + c.rnd() ** 1.4 * 1.6, c.r(55, 120), c.r(0.15, 0.5)); rocks(c, 0.03, 2.7, 170, 0.7); } },
+  g_hoof: { dur: 0.6, db: -18, takes: 4, make: c => { c.modes(0.001, 0.6, [[c.r(300, 350), 1, 0.07], [c.r(760, 860), 0.6, 0.045]]); thump(c, 0.001, 62, 1); c.noise({ dur: 0.1, f: 1600, q: 0.8, tau: 0.015, amp: 0.8 }); } },
+  g_scrape: { dur: 0.9, db: -21, takes: 2, make: c => { c.noise({ dur: 0.8, f: [900, 400], q: 1, amp: 1, rough: 60, env: swell(0.25, 1.2) }); c.grains({ dur: 0.7, n: 50, f: [300, 2600], tau: [0.002, 0.008], amp: 0.7, noisy: 1 }); } },
+  /** Horns or hooks met with steel. */
+  g_steel: { dur: 1.3, db: -15, takes: 3, make: c => { c.modes(0.001, 0.5, [[c.r(380, 420), 1, 0.4], [c.r(1050, 1150), 0.8, 0.5], [c.r(2250, 2450), 0.55, 0.35], [c.r(3900, 4200), 0.35, 0.2]]); c.noise({ dur: 0.05, f: 3000, tau: 0.008, amp: 1.4 }); thump(c, 0.001, 70, 0.7); } },
+  /** Ten who find it funny: short barks of breath, never a word. */
+  g_jeer: { dur: 1.6, db: -21, takes: 4, make: c => { for (let v = 0; v < 3; v++) { const f = c.r(130, 230), at = c.r(0, 0.35), n = 3 + Math.floor(c.rnd() * 3); for (let i = 0; i < n; i++) c.throat({ at: at + i * 0.17, dur: 0.13, amp: 1, f0: u => f * (1.15 - 0.05 * i) * (1 - 0.25 * u), v0: VOWEL.e, v1: VOWEL.a, breath: 0.45, rough: 2, env: bell }); } } },
+  g_gnash: { dur: 1, db: -26, takes: 3, make: c => { for (let i = 0; i < 11; i++) c.modes(i * 0.075 + c.r(0, 0.02), 0.6, [[c.r(1500, 1900), 1, 0.03], [c.r(2900, 3600), 0.6, 0.02]]); c.noise({ dur: 0.9, f: 2200, q: 3, amp: 0.12, rough: 80, env: bell }); } },
+  /** "He had made a trumpet" of what came to hand (21.139): brass, badly blown. */
+  g_blart: { dur: 1.8, db: -17, takes: 1, make: c => { c.tone({ dur: 1.7, f: [104, 87], rich: 1.6, am: [27, 0.5], amp: 1, env: u => Math.min(1, u * 16) * (1 - u) ** 0.7 }); c.noise({ dur: 1.6, f: [300, 200], q: 1.5, amp: 0.4, rough: 50, env: u => 1 - u }); c.drive(1.7); } },
+  g_wing: { dur: 1.1, db: -19, takes: 3, make: c => { c.noise({ dur: 0.9, f: [180, 620], q: 0.8, amp: 1.2, env: swell(0.35, 1.8) }); c.noise({ at: 0.1, dur: 0.6, kind: 'lp', f: 140, amp: 1.3, env: bell }); c.noise({ at: 0.2, dur: 0.4, f: 1900, q: 0.8, amp: 0.2, rough: 70, env: bell }); } },
+  g_hook: { dur: 0.5, db: -20, takes: 3, make: c => { c.noise({ dur: 0.3, f: [900, 3600], q: 2, amp: 1, env: u => u * u * Math.min(1, (1 - u) * 8) }); c.modes(0.24, 0.3, [[c.r(2100, 2500), 1, 0.2], [c.r(3700, 4300), 0.6, 0.12]]); } },
+  g_pitch: { dur: 2, db: -13, takes: 1, make: c => { thump(c, 0.001, 40, 1.4); c.noise({ dur: 0.6, f: [500, 1300], q: 0.7, tau: 0.13, amp: 1.4, rough: 40 }); for (let i = 0; i < 30; i++) { const f = c.r(70, 240); c.tone({ at: 0.2 + c.rnd() * 1.5, dur: 0.2, f: [f, f * 2.1], amp: c.r(0.2, 0.7), env: u => Math.sin(Math.PI * u) * u }); } } },
+  g_slide: { dur: 3.4, db: -17, takes: 1, make: c => { c.noise({ dur: 3.3, f: [600, 1300], q: 0.6, amp: 1, rough: 34, env: swell(0.4, 0.8) }); c.noise({ dur: 3.3, kind: 'lp', f: 220, amp: 1.2, rough: 14, env: swell(0.4, 0.8) }); c.grains({ dur: 3.2, n: 120, f: [300, 2800], tau: [0.003, 0.012], amp: 0.7, noisy: 1 }); } },
+  g_fall: { dur: 3, db: -11, takes: 1, make: c => { thump(c, 0.001, 27, 2); thump(c, 0.34, 34, 1.2); c.drive(1.8); c.throat({ at: 0.3, dur: 2.4, amp: 1.4, f0: u => 64 - 26 * u, v0: VOWEL.o, v1: VOWEL.m, breath: 0.7, env: u => Math.min(1, u * 6) * (1 - u) ** 1.4 }); rocks(c, 0.05, 1.5, 40, 0.3); } },
+  /** His wings: "a mill the wind is turning" (34.6). Leather, then the pressure of it. */
+  g_unfold: { dur: 3, db: -19, takes: 1, make: c => { c.noise({ dur: 2.9, f: [90, 260], q: 0.8, amp: 1.5, env: swell(0.8, 1.6) }); let t = 0.1; while (t < 2.7) { c.modes(t, 0.35 * t / 2.7, [[c.r(120, 170), 1, 0.09], [c.r(330, 420), 0.5, 0.06]]); t += c.r(0.06, 0.16); } } },
+  g_mill: { dur: 4.5, db: -13, takes: 1, make: c => { for (let i = 0; i < 3; i++) c.noise({ at: i * 1.25, dur: 1.9, kind: 'lp', f: [90, 300], poles: 2, amp: 2.4, env: swell(0.3, 1.5) }); c.noise({ dur: 4.4, f: [260, 520], q: 0.8, amp: 1, env: swell(0.25, 1.1) }); } },
+  /** Down becomes up: the same low tone slides through the floor and comes back in above. */
+  g_turn: { dur: 4.2, db: -15, takes: 1, make: c => { c.tone({ dur: 2.2, f: [92, 23], amp: 1.3, rich: 0.4, env: swell(0.4, 1) }); c.tone({ at: 1.5, dur: 2.6, f: [38, 155.6], amp: 0.9, rich: 0.3, env: swell(0.75, 1.1) }); c.noise({ dur: 4.1, f: [160, 900], q: 0.7, amp: 0.6, env: swell(0.5, 1.4) }); c.modes(3.35, 0.35, [[311.1, 1, 0.8], [466.2, 0.6, 0.7]], 0.1); } },
+};
+
+/** What to play for a cue: clip, level, pitch, and whether it is felt in the whole place rather than at a point. */
+interface Beat { n: string; db?: number; rate?: number; wet?: number; near?: true; stun?: number; also?: Beat }
+const B = (n: string, x: Omit<Beat, 'n'> = {}): Beat => ({ n, ...x });
+const TABLE: Record<GuardianKind, Record<string, Beat>> = {
+  cerberus: {
+    rise: B('g_growl', { db: 6, rate: 0.7 }), roar: B('g_howl', { wet: 1.6, stun: 0.6 }), step: B('g_step'), snuffle: B('g_snuffle'), lead: B('g_growl'), rear: B('g_ready', { rate: 0.8 }), lock: B('g_snarl', { db: -3 }), bite: B('g_bite'), stone: B('g_bite', { also: B('g_shatter', { db: -9, rate: 1.3 }) }), caught: B('g_bite', { db: 4, stun: 0.3 }), wrench: B('g_snarl', { rate: 0.85 }),
+    take: B('g_earth', { near: true }), spill: B('g_earth', { near: true, db: 3 }), cast: B('swing_2', { near: true }), throw: B('swing_2', { near: true }), thud: B('g_earth', { db: 6, rate: 0.7 }), steel: B('clang'), gulp: B('g_gulp'), fed: B('g_gulp', { db: 3, also: B('g_whine', { rate: 0.7 }) }), rage: B('g_roar', { wet: 1.5 }), quiet: B('g_whine', { rate: 0.55, db: -3 }),
+    heave: B('g_ready', { rate: 0.6, db: 3 }), slam: B('g_slam'), inhale: B('g_inhale'), howl: B('g_howl', { wet: 2, stun: 0.8 }), sheltered: B('gust', { near: true }), floored: B('knock', { near: true, stun: 0.4 }), slump: B('g_fall', { db: -4 }), mounted: B('g_growl', { near: true, db: 4 }), gather: B('g_inhale', { near: true, rate: 1.4 }), shake: B('g_roar', { near: true, db: -2, rate: 0.9 }), held: B('g_growl', { near: true }), thrown: B('knock', { near: true }), turns: B('g_snarl'), settle: B('g_whine', { rate: 0.5, db: 3 }), fall: B('g_fall', { wet: 1.5 }),
+  },
+  minotaur: {
+    bite: B('g_snarl', { rate: 0.9 }), paw: B('g_scrape'), charge: B('g_roar', { rate: 1.15, db: -1 }), feint: B('g_scrape', { rate: 1.2 }), step: B('g_hoof'), lower: B('g_ready'), gore: B('swipe_big'), parried: B('g_steel', { stun: 0.3 }), draw: B('g_ready', { rate: 0.8 }), sweep: B('swipe_big', { rate: 0.8, db: 2 }), whiff: B('swipe_big', { db: -4 }), rear: B('g_inhale', { rate: 1.5 }), stamp: B('g_slam', { db: -2 }), tear: B('g_scrape', { rate: 0.6, db: 5 }), hurl: B('swipe_big', { rate: 0.6 }), stone: B('g_shatter', { db: -6, rate: 1.2 }), shove: B('hit_heavy'), throw: B('knock', { near: true }),
+    named: B('sigh', { near: true }), bellow: B('g_roar', { wet: 1.5 }), laugh: B('g_jeer', { rate: 0.5, db: 6 }), calmed: B('g_growl', { rate: 0.8 }), trample: B('g_slam', { near: true, stun: 0.4 }), skid: B('g_scrape', { rate: 0.7, db: 4 }), wall: B('g_slam', { also: B('g_growl') }), crack: B('crumble', { db: 5 }), shatter: B('g_shatter', { wet: 1.6, stun: 0.3 }), split: B('g_shatter', { db: -5 }), stagger: B('g_whine', { rate: 0.45, db: 6 }), steady: B('g_growl'), wroth: B('g_roar', { rate: 0.85, wet: 1.6, db: 2 }), plant: B('g_step'),
+  },
+  malebranche: {
+    form: B('g_wing'), halt: B('g_growl', { rate: 1.4 }), march: B('g_hoof', { db: -4 }), gnash: B('g_gnash'), jab: B('g_hook'), jeer: B('g_jeer'), growl: B('g_growl', { rate: 1.5 }), signal: B('g_gnash', { db: 5 }), horn: B('g_blart', { wet: 1.6 }), turn: B('g_jeer', { db: 3 }), hunt: B('g_howl', { rate: 1.5, wet: 1.7 }), breath: B('g_snarl', { db: -6 }), squeeze: B('g_wing'), crescendo: B('g_wing', { db: 4 }), hoof: B('g_hoof', { db: -2 }), wingbeat: B('g_wing'), overhead: B('g_wing', { rate: 0.7, db: 5 }), drop: B('g_wing', { rate: 1.3 }), slam: B('g_slam', { db: -3 }), bar: B('g_hook', { rate: 0.7 }), leapt: B('g_jeer', { rate: 0.8 }), ducked: B('g_hook'), hook: B('g_hook', { db: 3 }), hooked: B('hit_heavy', { near: true }), pinch: B('g_steel'), flash: B('g_hook', { rate: 1.4 }), clash: B('g_steel', { db: 2, stun: 0.2 }), snatch: B('g_hook'), caught: B('g_howl', { rate: 1.3 }), miss: B('g_hook', { db: -4 }), grapple: B('g_steel', { also: B('g_snarl') }), splash: B('g_pitch', { wet: 1.4 }), hoist: B('g_wing'), thrown: B('knock', { near: true }),
+    bank: B('g_wing', { rate: 0.6, db: 4 }), still: B('sigh', { near: true }), stab: B('hit', { near: true }), taken: B('cloak', { near: true, db: 6 }), slide: B('g_slide', { near: true }), balk: B('g_snarl', { also: B('g_gnash', { db: 5 }) }), foot: B('land_hard', { near: true }),
+  },
+  geryon: {
+    mounted: B('g_growl', { near: true, rate: 0.6 }), wingbeat: B('g_wing', { rate: 0.6 }), beat: B('g_wing', { rate: 0.6 }), look: B('g_growl', { rate: 0.8, db: -3 }), tail: B('g_scrape', { rate: 0.7 }), stoop: B('g_wing', { near: true, rate: 0.5, db: 8 }), scrape: B('g_scrape', { near: true, db: 4 }), hit: B('knock', { near: true }), struck: B('knock', { near: true }), lost: B('g_howl', { rate: 1.2 }), circle: B('g_wing', { rate: 0.5, db: 4 }), land: B('g_step', { near: true }), leave: B('g_wing', { rate: 0.8, db: 6 }),
+  },
+  lucifer: { opening: B('g_unfold', { near: true, wet: 1.6 }), wind: B('g_mill', { near: true, wet: 1.6 }), turn: B('g_turn', { near: true, wet: 1.4, stun: 3 }), turned: B('verb_on', { near: true, wet: 2, rate: 0.53 }), torn: B('knock', { near: true, db: -4 }) },
+};
+export const beatOf = (e: Pick<GuardianEvent, 'kind' | 'what'>): Beat | undefined => TABLE[e.kind][e.what];
+export const clipsOf = (kind: GuardianKind) => [...new Set(Object.values(TABLE[kind]).flatMap(b => [b.n, ...(b.also ? [b.also.n] : [])]))];

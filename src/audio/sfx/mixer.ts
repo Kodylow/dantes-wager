@@ -5,8 +5,8 @@ import { db } from './dsp.ts';
 export type Bus = 'foley' | 'sfx' | 'amb' | 'music' | 'voice';
 export interface PlayOpt { p?: V3; db?: number; rate?: number; wet?: number; bus?: Bus; at?: number; /** Metres at which a sound is at its full level. */ ref?: number; /** Low-pass, for things heard through stone. */ dull?: number; pan?: number }
 const BASE: Record<Bus, number> = { foley: 0, sfx: 0, amb: 0, music: -3, voice: 0 };
-/** dB each bus gives up while someone is speaking. */
-const TALK: Record<Bus, number> = { foley: -9, sfx: -8, amb: -7, music: -8, voice: 0 };
+/** dB each bus gives up while someone is speaking. Music gives least: a scene's score is already written around its lines. */
+const TALK: Record<Bus, number> = { foley: -9, sfx: -8, amb: -7, music: -2.5, voice: 0 };
 /** dB given up for an instant so a parry or a death owns the moment. */
 const STUN: Record<Bus, number> = { foley: -7, sfx: -3, amb: -10, music: -6, voice: 0 };
 
@@ -19,7 +19,7 @@ const resample = (b: AudioBuffer, sr: number) => { const o = new OfflineAudioCon
 
 /** Buses, room, ducking, limiter. Everything audible passes through here. */
 export class Mixer {
-  ctx: BaseAudioContext; bank: Bank; bus = {} as Record<Bus, GainNode>; /** The same buses on their way into the room, so ducking and pausing take the echo down too. */ wetBus = {} as Record<Bus, GainNode>; send: GainNode; ear: V3 = { x: 0, y: 0, z: 0 }; yaw = 0; talk = false; paused = false; sense = false;
+  ctx: BaseAudioContext; bank: Bank; bus = {} as Record<Bus, GainNode>; /** The same buses on their way into the room, so ducking and pausing take the echo down too. */ wetBus = {} as Record<Bus, GainNode>; send: GainNode; ear: V3 = { x: 0, y: 0, z: 0 }; yaw = 0; talk = false; paused = false; sense = false; /** 0..1, how much of the place itself is heard. The story hushes it. */ air = 1;
   /** Set by the owner to ask whether stone stands between the ear and a point. */
   blocked: ((p: V3) => boolean) | null = null;
   private sum: GainNode; private vol: GainNode; private rooms: { c: ConvolverNode; g: GainNode }[] = []; private stunT = 0; private live = 0; private wet = 0.2; private cur: Partial<Record<Bus, number>> = {};
@@ -41,7 +41,7 @@ export class Mixer {
   update(dt: number) {
     this.stunT = Math.max(0, this.stunT - dt); const t = this.ctx.currentTime;
     for (const b of Object.keys(BASE) as Bus[]) {
-      const want = BASE[b] + (this.talk ? TALK[b] : 0) + (this.stunT > 0 ? STUN[b] : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' ? -6 : 0); if (this.cur[b] === want) continue;
+      const want = BASE[b] + (this.talk ? TALK[b] : 0) + (this.stunT > 0 ? STUN[b] : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' ? -6 : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
       const down = want < (this.cur[b] ?? 0); this.cur[b] = want; const tau = down ? this.stunT > 0 ? 0.012 : 0.09 : 0.35; for (const g of [this.bus[b], this.wetBus[b]]) g.gain.setTargetAtTime(db(want), t, tau);
     }
   }
