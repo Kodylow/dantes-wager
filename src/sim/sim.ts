@@ -1,4 +1,4 @@
-import type { Action, EnemySpawn, EnemyState, Input, IreBand, Level, MoveKind, PlayerState, SimEvent, SimpleEvent, Solid, Trigger, V3, Wind } from './types.ts';
+import type { Action, EnemySpawn, EnemyState, Input, IreBand, Level, MoveKind, PlayerState, SimEvent, SimpleEvent, Solid, Trigger, V3, Wind, Zone } from './types.ts';
 import { World, type Face } from './world.ts';
 import { angDiff, clamp, DT, fwd, hdist, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
@@ -27,9 +27,15 @@ export class Sim {
   private held: Record<Btn, boolean> = { jump: false, attack: false, parry: false, dodge: false, interact: false };
   private buf: Record<Btn, number> = { jump: 0, attack: 0, parry: 0, dodge: 0, interact: 0 };
   private coyote = 0; private regrab = 0; private lastWall: Solid | null = null; private stepDist = 0; private token = 0;
-  private cp: { p: V3; yaw: number }; private strikeOn = new Map<string, number>(); private gusting = false;
+  private cp: { p: V3; yaw: number }; private cpWait: { p: V3; t: number; died: boolean; zone?: Zone } | null = null;
+  /** Answers given in scenes, by scene id. Carried from level to level by the game. */
+  choices: Record<string, string>;
+  /** The sense button is down. */
+  sensing = false;
+  private strikeOn = new Map<string, number>(); private gusting = false;
 
-  constructor(level: Level, seed = 1) {
+  constructor(level: Level, seed = 1, choices: Record<string, string> = {}) {
+    this.choices = { ...choices };
     this.level = level; this.world = new World(level.solids); this.rand = rng(seed);
     this.cp = { p: { ...level.spawn }, yaw: level.yaw };
     this.player = this.freshPlayer();
@@ -57,10 +63,11 @@ export class Sim {
   blowing(g: Wind) { return (this.time + g.phase) % g.period < g.on; }
   endCutscene() { const id = this.cutscene; if (!id) return; this.seenScenes.add(id); this.cutscene = null; this.triggers(); }
 
+  choose(scene: string, option: string) { this.choices[scene] = option; }
   get checkpoint(): V3 { return this.cp.p; }
   /** Advance exactly one 1/60 s tick. Returns the events it produced. */
   step(inp: Input): SimEvent[] {
-    this.events = []; this.tick++;
+    this.events = []; this.tick++; this.sensing = inp.sense;
     for (const b of BTNS) {
       if (inp[b] && !this.held[b]) this.buf[b] = T.buffer; else this.buf[b] = Math.max(0, this.buf[b] - DT);
       this.held[b] = inp[b];
@@ -76,7 +83,7 @@ export class Sim {
     this.moveEnemies();
     this.hazards();
     if (P.p.y < this.level.killY) this.kill();
-    if ((P.state as PlayerState) !== 'dead') this.triggers();
+    if ((P.state as PlayerState) !== 'dead') { this.triggers(); this.saving(); }
     return this.events;
   }
   private take(b: Btn) { if (this.buf[b] > 0) { this.buf[b] = 0; return true; } return false; }
@@ -394,7 +401,7 @@ export class Sim {
     if (P.state !== 'air') this.set('hurt');
     if (from) { const d = hdist(from, P.p) || 1; P.vel.x = (P.p.x - from.x) / d * 6; P.vel.z = (P.p.z - from.z) / d * 6; }
   }
-  private kill() { if (this.player.state === 'dead') return; this.player.hp = 0; this.player.climb = null; this.player.vel = v(); this.set('dead'); this.deaths++; this.at('death'); }
+  private kill() { if (this.player.state === 'dead') return; this.player.hp = 0; this.player.climb = null; this.player.vel = v(); this.set('dead'); this.deaths++; if (this.cpWait) this.cpWait.died = true; this.at('death'); }
   private respawn() {
     this.player = this.freshPlayer(); this.strikes = []; this.regrab = 0; this.token = 0;
     // Groups already cleared stay cleared; everyone else resets.
@@ -421,20 +428,30 @@ export class Sim {
   /** Trigger waiting on the interact button here, if any: used for the prompt. */
   prompt(): Trigger | null { return this.level.triggers.find(t => t.interact && this.ready(t)) ?? null; }
   private ready(t: Trigger) {
-    return !this.fired.has(t.id) && (!t.zone || inZone(this.player.p, t.zone)) && (!t.cleared || this.groupCleared(t.cleared)) && (!t.after || this.seenScenes.has(t.after) || this.fired.has(t.after));
+    return !this.fired.has(t.id) && (!t.zone || inZone(this.player.p, t.zone)) && (!t.cleared || this.groupCleared(t.cleared)) && (!t.chose || (this.choices[t.chose.scene] ?? null) === t.chose.option) && (!t.after || this.seenScenes.has(t.after) || this.fired.has(t.after));
   }
   private triggers() {
     for (const t of this.level.triggers) {
       if (this.cutscene || this.done) return;
       if (!this.ready(t) || t.interact && !this.take('interact')) continue;
-      this.fired.add(t.id); for (const a of t.actions) this.act(a);
+      this.fired.add(t.id); for (const a of t.actions) this.act(a, t);
     }
   }
-  private act(a: Action) {
+  /** A checkpoint reached in the air or on a wall is saved where the player next stands, so it is never the bottom of a pit.
+   *  A landing far from where it was reached must first prove safe. After a death it waits until the player reaches the place again. */
+  private saving() {
+    const P = this.player, w = this.cpWait; if (!w) return;
+    if (w.died) { if (w.zone && !inZone(P.p, w.zone)) return; w.p = { ...P.p }; w.died = false; }
+    if (P.state === 'air' || P.state === 'climb' || P.state === 'move' || P.state === 'dive') { w.t = 0; return; }
+    w.t += DT; const near = hdist(P.p, w.p) < 12 && P.p.y > w.p.y - 3;
+    if (!near && w.t < 1.5) return;
+    this.cp = { p: { ...P.p }, yaw: P.yaw }; this.cpWait = null; this.at('checkpoint');
+  }
+  private act(a: Action, by: Trigger) {
     const P = this.player;
     switch (a.do) {
       case 'cutscene': this.cutscene = a.id; this.emit({ t: 'cutscene', p: { ...P.p }, id: a.id }); break;
-      case 'checkpoint': this.cp = { p: { ...P.p }, yaw: P.yaw }; if (P.state !== 'ground') { const g = this.world.ground(P.p.x, P.p.z, P.p.y + 0.5); if (g) this.cp.p.y = g.y; } this.at('checkpoint'); break;
+      case 'checkpoint': this.cpWait = { p: { ...P.p }, t: 0, died: false, zone: by.zone }; break;
       case 'objective': this.objective = a.text; this.emit({ t: 'objective', p: { ...P.p }, text: a.text }); break;
       case 'hint': this.hint = a.text; this.emit({ t: 'hint', p: { ...P.p }, text: a.text }); break;
       case 'spawn': for (const e of this.enemies) if (e.spawn.group === a.group && e.state === 'dormant') { e.state = 'chase'; e.t = 0; e.seen = 1; this.emit({ t: 'alert', p: { ...e.p } }); } break;
