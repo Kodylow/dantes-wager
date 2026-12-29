@@ -6,6 +6,8 @@ import { Menus, type Group, type Host, type Row } from './ui/menus.ts';
 import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
 const q = new URLSearchParams(location.search), test = q.has('test'), ui = document.getElementById('ui')!, view = document.getElementById('view') as HTMLCanvasElement;
+/** A build to try things in: every canto is open, and the training ground is listed. `VITE_PREVIEW=1 npm run build`. */
+const preview = !!import.meta.env.VITE_PREVIEW;
 const prefs = loadPrefs(), set = (p: Partial<Prefs>) => { Object.assign(prefs, p); savePrefs(prefs); show(); };
 const g = new Game(view, ui, q.has('gl')), hud = g.hud; hud.cover(true, 'Inferno'); hud.eye = g.rail.cam; hud.label = a => g.ctl.label(a); hud.cards = !test;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => g.rail.opts?.reducedMotion ?? calm;
@@ -42,7 +44,7 @@ function settings(): Group[] {
   ];
 }
 const host: Host = {
-  cantos: () => ORDER.map((id, i) => ({ id, title: LEVELS[id].title, canto: LEVELS[id].canto, open: i <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0), finished: () => prefs.finished, still, settings,
+  cantos: () => [...ORDER, ...(preview ? ['gym'] : [])].map((id, i) => ({ id, title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || i <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0), finished: () => prefs.finished, still, settings,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   resume: () => play(),
   // The page is painted black before the work of building a level holds up the browser.

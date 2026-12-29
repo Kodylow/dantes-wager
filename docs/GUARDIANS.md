@@ -6,7 +6,7 @@ Five beings met as the poem meets them. None has a health bar. Each is won by **
 |---|---|---|---|---|
 | Cerberus | gluttony | does nothing | Fill all three throats with earth, as Virgil does (6.25–27) | 4–6 min |
 | The Minotaur | violence | calms him, and angers you | Keep your head until he loses his; then "Run to the passage" (12.26) | 3–4 min |
-| The Malebranche | malebolge | breaks the truce early | Walk among them without fear, run, then let yourself be carried (23.37–51) | 4–5 min |
+| The Malebranche | malebolge | breaks the truce early | Walk among them without fear, run, then let yourself be carried (23.37–51) | about 1 min without a mistake |
 | Geryon | violence, into malebolge | impossible | Hold on; trust the tail and not the face (17.1–27, 79–136) | about 90 s |
 | Lucifer | dis | meaningless | Hold fast in the wind, and at the centre turn round (34.70–81) | the whole level |
 
@@ -63,16 +63,18 @@ Cues: `awake` `rise` `roar` `step` `snuffle` `lead` `rear` `lock` `bite` `stone`
 ### The Minotaur
 *"He bit himself, / Even as one whom anger racks within" (12.14–15).*
 
-He stands before the passage. He is a mirror of the ire meter: he feeds on calm. Your blows do not hurt him; they **satisfy** him, and raise your own ire. What maddens him is a player who will not fight: name the Duke of Athens to him (*interact*, from a distance), turn his horns with a parry, step aside from a sweep. When his fury is full he bites himself, lowers his head and charges in a straight line. Let the line end at a **bar**, a stone slab across the passage: it shatters and he reels. When the last bar is down, make him charge once more, and while he staggers "like a bull that has received the mortal blow" (12.22–24), **run to the passage**. Go while he is steady and he is there before you.
+He stands before the passage. He is a mirror of the ire meter: he feeds on calm. Your blows do not hurt him; they **satisfy** him, and raise your own ire. What maddens him is a player who will not fight: name the Duke of Athens to him (*interact*, from a distance), turn his horns with a parry, step aside from a sweep. When his fury is full he bites himself, lowers his head and charges in a straight line. Let the line end at a **bar**, a stone slab across the passage: it shatters and he reels. When the last bar is down, make him charge once more, and while he staggers "like a bull that has received the mortal blow" (12.22–24), **run to the passage**. Go while he is steady and he is there before you. Each slab changes him: after the first he feints and chains his charges, after the second he hurls stones and stamps a wave through the ground that must be jumped, and after the last he plants himself in the gap.
 
 | Needs | |
 |---|---|
 | `arena` | Flat, 30 × 30 m, with solid walls at least 3 m high or a drop at its edges |
-| `bars` | 3 slabs, each about 5 w × 4 h × 0.8 d, on the edges of the arena, facing in. The last must be the one across the passage |
+| `bars` | 3 slabs, each about 5 w × 4 h × 0.8 d, on the edges of the arena, facing in. The last must be the one across the passage, and is best thicker, about 1.5 m. It splits but does not fall while others stand. He draws them all |
 | `passage` | A zone just beyond the last bar, 5 m wide |
 | After | A steep way down: the landslide is the level's, and starts on `.won` |
 
-Flags: `.bar1`, `.bar2`, `.bar3` (one per bar), `.won`.
+Flags: `.bar1`, `.bar2`, `.bar3` (one per bar, in the order they fall), `.won`.
+
+Cues: `awake` `bite` `paw` `charge` `feint` `step` `lower` `gore` `parried` `draw` `sweep` `whiff` `rear` `stamp` `tear` `hurl` `stone` `shove` `throw` `named` `bellow` `laugh` `calmed` `trample` `skid` `wall` `crack` `shatter` `split` `stagger` `steady` `wroth` `plant` `won`.
 
 ### The Malebranche
 *"Let them gnash on" (21.133). "We have them now behind us" (23.23).*
@@ -84,12 +86,16 @@ Ten, by name (21.118–123). Three movements:
 
 | Needs | |
 |---|---|
-| `path` | Points on the ground, 6 to 14 m apart, joined by ground the bot can already run: gaps to 5 m, vaults, hops up to 1.1 m. No climbs. 40 to 60 m before `betray`, 150 to 260 m after |
+| `path` | Points on the ground, 6 to 14 m apart, joined by ground the bot can already run: gaps to 5 m, vaults, hops up to 1.1 m. No climbs. 40 to 60 m before `betray`, 150 to 350 m after. A clean runner covers 7 m a second, so length is time |
 | Width | 5 m or more before `betray`, 3 m or more after. Pitch or a drop on one side |
 | `ledge` | At the end of `path`, 6 × 6 m, with a drop beyond of 15 to 35 m |
-| `foot` | The floor of the next ditch, 10 to 30 m out from the ledge, with nothing between |
+| `foot` | The floor of the next ditch, 10 to 30 m out from the ledge, with nothing between but sloping rock below the line |
 
-Checkpoint: put one on a trigger with `after: '<id>.betrayed'`. If the player dies in the chase it starts again from the respawn, with a head start. Flags: `.betrayed`, `.grappled` (two fell in), `.bank`, `.won` (at `foot`).
+Checkpoints: put one on a trigger with `after: '<id>.betrayed'` and another with `after: '<id>.bank'`. If the player dies in the chase it starts again from the respawn, with a head start. Flags: `.betrayed`, `.grappled` (two fell in), `.bank`, `.won` (at `foot`).
+
+Falling into the pitch costs 35 health: Graffiacane hooks you out and throws you onward (22.34–36). Do not kill the player for it with `killY` or a trigger.
+
+Cues: `awake` `form` `halt` `march` `gnash` `jab` `jeer` `growl` `signal` `horn` `turn` `hunt` `breath` `squeeze` `crescendo` `hoof` `wingbeat` `overhead` `drop` `slam` `bar` `leapt` `ducked` `hook` `hooked` `pinch` `flash` `clash` `snatch` `caught` `miss` `grapple` `splash` `hoist` `thrown` `bank` `still` `stab` `taken` `slide` `balk` `foot` `won`.
 
 ### Geryon
 *"The face was as the face of a just man" (17.10). "His tail was wholly quivering in the void" (17.25).*
@@ -137,7 +143,7 @@ Nothing in `src/sim/sim.ts` has to change for these to run: `GuardedSim` in `src
 1. **sim.ts**: a field `guardians = new Guardians(this, seed)`; last thing in `step`, on every path out, `this.guardians.tick(inp)`; first thing in `prompt()`, `this.guardians.prompt() ??`. Add `guardians.hash()` to `hash()`.
 2. **bot.ts**: at the top of `think()`, `const g = s.guardians.advise(this.pr.skill, this.n); if (g) return g;` Also, when a guardian is won, move `i` to the nearest route point still ahead, as `GuardianBot` in `trial.ts` does, because he may have carried the player far.
 3. **game.ts**: `new GuardianRigs(scene, sim)` on load, `.update(sim, dt)` each frame, `.dispose()`, all from `src/render/guardians/index.ts`. After each sim step, pass every `sim.guardians.events` entry to `rigs.event`, to effects and to sound.
-4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. Ignore `look` when the point is behind the player, or the camera tips at the ground.
+4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. Cast `dist` against the world like any other camera distance: it does not know about walls. Ignore `look` when the point is behind the player, or the camera tips at the ground.
 
 When moving solids arrive in `World`, only `Guardians.move` and `rebuild` need to change. `Host` in `types.ts` is everything a guardian may touch.
 
