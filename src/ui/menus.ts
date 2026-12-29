@@ -17,10 +17,10 @@ export interface Canto { id: string; /** Which ring of the pit it is, or -1. */ 
 /** What the menus may ask of the game. */
 export interface Host {
   cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; /** The men who remember him, written out, or null where there are none. */ rivals(): HTMLElement | null; binder: Binder | null;
-  resume(): void; begin(id: string): void;
+  resume(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void;
 }
 const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
-type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals';
+type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals' | 'speed';
 
 /** Every full-screen page: title, pause, settings, controls, choice of canto, and the end. */
 export class Menus {
@@ -30,12 +30,15 @@ export class Menus {
   constructor(ui: HTMLElement, host: Host, nav: Nav) { this.ui = ui; this.host = host; this.nav = nav; }
 
   title() { this.trail = []; this.show('title'); }
+  /** What the speed test found: a line for each way of drawing, and all of it in words to be copied. */
+  speed(machine: string, rows: [string, string, string][], words: string) { this.trail = []; this.told = { machine, rows, words }; this.show('speed'); }
+  private told = { machine: '', rows: [] as [string, string, string][], words: '' };
   pause() { this.trail = []; this.show('pause'); }
   end() { this.trail = []; this.ended = false; this.show('end'); }
   open(p: 'settings' | 'controls' | 'cantos' | 'credits' | 'rivals') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
   close() { this.clear(); this.page = null; this.trail = []; this.ui.classList.remove('covered'); this.onCover(false); }
   back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page === 'pause') this.host.resume(); }
-  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n), rivals: n => { n.append(this.sheet('Those who remember you', this.host.rivals(), h('nav', { class: 'foot' }, this.item('Back', () => this.back(), '', true)))); } };
+  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n), speed: n => this.speedPage(n), rivals: n => { n.append(this.sheet('Those who remember you', this.host.rivals(), h('nav', { class: 'foot' }, this.item('Back', () => this.back(), '', true)))); } };
   private clear() { this.stop?.(); this.stop = null; this.leave?.(); this.leave = null; this.node?.remove(); this.node = null; }
 
   private show(p: Page, focus = '') {
@@ -49,8 +52,12 @@ export class Menus {
     const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here;
     n.append(art('pit', pit()), h('div', { class: 'front' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Inferno' }, art('', wordmark())), h('p', { class: 'after' }, 'after the poem of Dante Alighieri'), h('nav', {},
       going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
-      H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.item('Begin again', () => H.begin('wood')) : null, this.item('Settings', () => this.open('settings')), this.item('Credits', () => this.open('credits')))));
+      H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.item('Begin again', () => H.begin('wood')) : null, this.item('Settings', () => this.open('settings')), this.item('Test the speed', () => H.gauge(), 'Forty seconds'), this.item('Credits', () => this.open('credits')))));
     this.light(n, H.cantos().find(c => c.id === H.here())?.tier ?? -1);
+  }
+  private speedPage(n: HTMLElement) {
+    const t = this.told, copy = this.item('Copy the figures', () => { const say = (s: string) => { copy.querySelector('.word')!.textContent = s; }; (navigator.clipboard?.writeText(t.words) ?? Promise.reject()).then(() => say('Copied'), () => { getSelection()?.selectAllChildren(all); say('Selected. Copy them with your keyboard'); }); }), all = h('div', { class: 'speeds' }, h('p', { class: 'where' }, t.machine), ...t.rows.map(r => h('div', { class: 'row' }, h('span', { class: 'name' }, r[0]), h('span', { class: 'field' }, h('b', {}, r[1]), h('small', {}, r[2])))));
+    n.append(this.sheet('Frames a second', all, h('nav', { class: 'foot' }, this.item('Return to the title', () => this.host.home(), '', true), copy)));
   }
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective(); let sure = false;
