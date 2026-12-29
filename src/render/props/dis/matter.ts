@@ -19,7 +19,7 @@ function make() {
   /** The lake itself: glass, so the shades show through "like unto straws in glass" (34.12). */
   const glass = std({ roughness: 0.14, metalness: 0.1, transparent: true, depthWrite: false }); { const snow = smoothstep(-0.05, 0.4, n([0.09, 0.09, 0.03], 3)).mul(drift(-0.05)), line = oneMinus(crack); glass.colorNode = mix(color(0x16303f), color(0x9db4c0), snow.add(line.mul(0.5)).clamp(0, 1)); glass.opacityNode = float(0.42).add(snow.mul(0.5)).add(line.mul(0.25)).add(rim.mul(0.3)).clamp(0, 1); }
   const deep = std({ roughness: 1 }); deep.colorNode = mix(color(0x01040a), color(0x0b2030), n(0.09).mul(0.5).add(0.5));
-  const fell = hideStuff(false, true);   // his skin under the hair; the hair itself is drawn as locks
+  const fell = hideStuff({ dry: true });   // his skin under the hair; the hair itself is drawn as locks
   const hair = std({ roughness: 0.9, side: DoubleSide }); hair.colorNode = mix(color(0x080505), color(0x57443a), n(0.5).mul(0.35).add(0.4)); hair.emissiveNode = color(0x2a3a46).mul(rim.mul(0.12));
   const wrinkle = strokes(4.2, n(0.6).mul(6)).mul(smoothstep(-0.3, 0.5, n(0.28, 11))), vein = smoothstep(0.0, 0.1, abs(n(0.16, 9)));
   const hideOf = (lo: number, hi: number) => { const m = std({ roughness: 0.78 }); m.colorNode = mix(color(lo), color(hi), n(0.22).mul(0.3).add(wrinkle.mul(0.22)).add(n(1.8, 5).mul(0.22)).add(0.34).clamp(0, 1)).mul(vein.mul(0.4).add(0.6)).add(color(0x8fa6b4).mul(up.mul(drift(-0.05)).mul(0.42))); m.emissiveNode = color(0x2c4354).mul(rim.mul(0.35)); return overlay(m, 'rock', { travels: true, size: 4.5 }); };

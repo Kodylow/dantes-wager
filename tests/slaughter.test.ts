@@ -42,9 +42,9 @@ describe('wading in', () => {
     const s = new Sim(LEVELS.slaughter); for (let i = 0; i < 60; i++) s.step(NO_INPUT); const e = s.enemies.find(o => o.common && o.state === 'chase' || o.state === 'circle')!; e.p = { x: -18.9, y: 0, z: -5.5 }; e.act = null; for (let i = 0; i < 60 * 5; i++) { s.player.hp = 100; s.step(NO_INPUT); } expect(Math.abs(e.p.x)).toBeLessThan(14.6);
     });
   it('ends the last of a fight with a long finisher, leaves him where it took him, and lets him break off once the man is dead', () => {
-    for (const early of [false, true]) {
-      const s = beside(1), e = s.enemies[0]; e.common = false; e.hp = T.enemy.umbra.hp; e.p = { x: 0, y: 0, z: 1.4 }; s.fight.shatter(e); ticks(s, 2, { attack: true }); expect(executionOf(s.player.fin!.id)).not.toBeNull(); const L = executionOf(s.player.fin!.id)!, to = s.player.fin!.to, f = fwd(s.player.yaw);
-      let n = 0; while (s.player.state === 'finish' && n++ < 600) ticks(s, 1, { dodge: early && n % 2 === 0 }); expect(e.state).toBe('dead'); expect(e.lost).toEqual(L.beats.find(b => b.at === L.kill)!.lost ?? []); if (early) expect(n / 60).toBeLessThan(L.dur); else expect(hdist(s.player.p, { x: to.x - f.z * L.end[0] - f.x * L.end[1], y: 0, z: to.z + f.x * L.end[0] - f.z * L.end[1] })).toBeLessThan(0.2);
+    let whole = 0, was = ''; for (const early of [false, true]) {
+      const s = beside(1), e = s.enemies[0]; e.common = false; e.hp = T.enemy.umbra.hp; e.p = { x: 0, y: 0, z: 1.4 }; s.fight.shatter(e); ticks(s, 2, { attack: true }); expect(executionOf(s.player.fin!.id)).not.toBeNull(); const L = executionOf(s.player.fin!.id)!, id = s.player.fin!.id, to = s.player.fin!.to, f = fwd(s.player.yaw);
+      let n = 0; while (s.player.state === 'finish' && n++ < 600) ticks(s, 1, { dodge: early && n % 2 === 0 }); expect(e.state).toBe('dead'); expect(e.lost).toEqual(L.beats.find(b => b.at === L.kill)!.lost ?? []); if (early) { expect(executionOf(was as never)).toBe(L); expect(n).toBeLessThan(whole); } else { whole = n; was = id; } if (!early) expect(hdist(s.player.p, { x: to.x - f.z * L.end[0] - f.x * L.end[1], y: 0, z: to.z + f.x * L.end[0] - f.z * L.end[1] })).toBeLessThan(0.2);
     }
   });
 });
