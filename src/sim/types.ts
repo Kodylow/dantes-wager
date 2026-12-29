@@ -8,6 +8,8 @@ export interface Solid {
   climb?: boolean;
   /** Visual material key; no effect on simulation. */
   skin?: string;
+  /** Collides and keeps its `skin` for footsteps, but the level draws it itself. */
+  hidden?: boolean;
 }
 export interface Zone { c: V3; h: V3 }
 
@@ -26,14 +28,19 @@ export type Action =
   | { do: 'hint'; text: string } | { do: 'spawn'; group: string } | { do: 'strikes'; id: string; on: boolean }
   | { do: 'next'; level: string } | { do: 'heal' };
 /** Fires once when every stated condition holds. */
-export interface Trigger { id: string; zone?: Zone; cleared?: string; after?: string; interact?: string; actions: Action[] }
+export interface Trigger {
+  id: string; zone?: Zone; cleared?: string; after?: string;
+  /** Holds when the player gave this answer in a scene, in this level or an earlier one. `option: null`: never asked. */
+  chose?: { scene: string; option: string | null };
+  interact?: string; actions: Action[];
+}
 
 export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust';
 /** The authored critical path. The bot must finish the level by following it with ordinary input. */
 export interface RoutePoint { p: V3; mode: RouteMode; r?: number }
 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
-export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow' }
+export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 2.6. */ sun?: number }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood;
   spawn: V3; yaw: number; killY: number; ire: boolean;
