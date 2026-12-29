@@ -1,8 +1,8 @@
+import { heroMove } from '../sim/combat/moves.ts';
 import { Color, type Mesh, type Scene } from 'three/webgpu';
 import type { Enemy, HazardState, Sim } from '../sim/sim.ts';
 import type { SimEvent, V3 } from '../sim/types.ts';
 import { fwd } from '../sim/math.ts';
-import { T } from '../sim/tuning.ts';
 import { Arcs } from './fx/arcs.ts';
 import { Arrows } from './fx/arrows.ts';
 import { Env } from './fx/env.ts';
@@ -107,8 +107,8 @@ export class Fx {
 
   // --- blades ---
   private swing() {
-    const P = this.sim.player, a = T.attack[P.combo] ?? T.attack[0], band = this.sim.level.ire ? this.sim.band : 'calm', c = band === 'wrath' ? this.fire : band === 'righteous' ? WHITE : STEEL, k = band === 'sullen' ? 0.5 : 1;
-    this.arcs.cut(P.p, P.yaw, P.combo % 2 ? -1 : 1, P.combo === 2 ? 1.25 : 0.32, a.hit, P.combo === 2 ? 2.5 : 2.2, c[0] * k, c[1] * k, c[2] * k);
+    const P = this.sim.player, a = P.act ? heroMove(P.act.id).hits[0] : { from: 0.15 }, band = this.sim.level.ire ? this.sim.band : 'calm', c = band === 'wrath' ? this.fire : band === 'righteous' ? WHITE : STEEL, k = band === 'sullen' ? 0.5 : 1;
+    this.arcs.cut(P.p, P.yaw, P.combo % 2 ? -1 : 1, P.combo === 2 ? 1.25 : 0.32, a.from, P.combo === 2 ? 2.5 : 2.2, c[0] * k, c[1] * k, c[2] * k);
   }
   private foeCut(e: Enemy) { const brute = e.spawn.kind === 'brute'; if (e.spawn.kind === 'archer') return; this.arcs.cut(e.p, e.yaw, 1, brute ? 1.3 : 0.4, 0, brute ? 3 : 2.1, this.fire[0] * 0.6, this.fire[1] * 0.6, this.fire[2] * 0.6); if (brute) { const f = fwd(e.yaw), p = { x: e.p.x + f.x * 2, y: e.p.y, z: e.p.z + f.z * 2 }; this.puffs(p, 14, 4, 0.9, 0.5); this.chips(p, 12, 4); } }
   /** The glint before a blow. Red and wide means it cannot be turned. */
