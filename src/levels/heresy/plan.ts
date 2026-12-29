@@ -147,7 +147,7 @@ put('grave', -200, 3, -279, 0.8, 5, 1); k.go('run', -203.5, 2, -279); put('grave
 breath(-218, 6, -279, 15, 12, -1, 0, 4.4, 2.2); k.go('gust', -227, 1, -279);
 
 // "When the portal of the future shall be closed" (10.108): the dark that comes along behind, putting out the tombs.
-k.chase('portal', [at(-120, 10, -283), at(-133.5, 9, -283), at(-146, 8, -286), at(-159, 6.5, -283), at(-173, 5, -279), at(-212, 2, -279)], { kind: 'wall', speed: 6, lead: 8, width: 40 });
+k.chase('portal', [at(-120, 10, -283), at(-133.5, 9, -283), at(-146, 8, -286), at(-159, 6.5, -283), at(-173, 5, -279), at(-212, 2, -279)], { kind: 'wall', speed: 6, lead: 11, width: 40 });
 
 // 8. "Upon the margin of a lofty bank which great rocks broken in a circle made" (11.1-2).
 put('crag', -236, 1, -279, 23, 28, 18, { climb: true });
