@@ -75,6 +75,8 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
         : [...L(add => { const k = Math.max(2, Math.min(5, Math.round(hold / 0.16))); for (let i = 0; i < k; i++) { const u = i / (k - 1); add('t_swish', -9 + 8 * u, { at: hold * 0.8 * u, rate: 0.34 + 0.34 * u }); } add('gust', -3, { rate: 0.85, slide: 1.5 }); add('t_leather', -8, { at: hold * 0.3, rate: 0.55 }); add('t_leather', -5, { at: hold * 0.7, rate: 0.7 }); if (n?.kind === 'crack') add('t_bone', -13, { at: hold * 0.6, rate: 1.3 }); add('b_low', -8, { at: hold * 0.5, rate: 0.6 }); }), ...pain(0.5, hold * 0.35)]; }
       // A blade leaves the hand and turns in the air; a head is only weight, and lands.
       case 'toss': return b.on === 'hero.RightHand' ? L(add => { add('t_leather', -8); add('t_swish', -4, { rate: 1.1 }); add('t_swish', -8, { at: 0.13, rate: 1.25 }); add('t_ring', -18, { at: 0.02, rate: 1.2 }); }) : L(add => { add('t_swish', -8, { rate: 0.6 }); add('t_leather', -9); add('t_flesh', -7, { at: 0.42, rate: 0.7 }); add('t_bone', -13, { at: 0.42, rate: 0.7 }); });
+      // A florin on the stones: it rings, hops twice, and runs round on its edge.
+      case 'ring': return L(add => { for (const [at, db] of [[0, -3], [0.2, -8], [0.32, -12]] as const) { add('t_ring', db, { at, rate: 2.6, wet: 1.4 }); add('t_steel', db - 9, { at, rate: 2.9 }); } for (let i = 0; i < 9; i++) add('t_ring', -16 - i * 0.8, { at: 0.4 + 0.55 * (1 - (1 - i / 9) ** 1.5), rate: 2.9 + i * 0.05 }); });
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];
     }
   };

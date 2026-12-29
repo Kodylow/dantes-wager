@@ -4,6 +4,7 @@ import type { PropSet, Tick } from './types.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { BARS, PLAN, YARDS } from '../../levels/gate.ts';
 import gate from '../../levels/gate.ts';
+import { LAND, OAR, OAR2 } from '../../story/gate.ts';
 import { holds, finish, merge, ruin, sheet, stone, tube } from './gate/shape.ts';
 import { matter } from './gate/matter.ts';
 import { BRIDGE, STOPS } from '../../levels/gate/barge.ts';
@@ -98,6 +99,7 @@ const world = (rand: () => number): Object3D => {
     // He comes out of the dark while he is being described, and is there by the time he speaks.
     const seen = sim?.seenScenes.has('gate.charon') || swoon, far = seen ? 0 : id === 'gate.charon' ? 130 * Math.max(0, 1 - at / 2) ** 1.4 : 130; offset = Math.abs(far - offset) > 60 ? far : offset + (far - offset) * Math.min(1, dt * 3); ferry.position.z = ship - offset; ferry.visible = eye.z < -200;
     let blow: Blow | null = null, w = 0; for (const s of scene ? [] : sim?.strikes ?? []) { const u = s.t / s.dur; if (P.z < -326) blow = { x: s.p.x, y: s.p.y, z: s.p.z, u }; else if (w < 3) { const m = swarm[w++], r = s.r / 2.3 * (1.8 - 0.8 * u); m.visible = true; m.position.set(s.p.x, s.p.y + (1 - u) * 5, s.p.z); m.scale.set(r, 1 + (1 - u) * 3, r); m.rotation.y = clock * 9; } } for (; w < 3; w++) swarm[w].visible = false;
+    if (id === 'gate.charon' && scene!.shot === 6) { const i = scene!.u < 0.44 ? 0 : 1, from = i ? 0.46 : 0.06, u = (scene!.u - from) / (LAND[i] - from); if (u > 0 && u < 1) blow = { ...(i ? OAR2 : OAR), u }; }
     near += ((ferry.visible ? 1 : 0) - near) * Math.min(1, dt * 2); quiet += ((swoon && at > 1 ? 1 : 0) - quiet) * Math.min(1, dt); old.tick(clock, dt, near, quiet, blow); dome.position.copy(eye);
     const quake = swoon ? smooth(at, 2, 2.5) * (1 - smooth(at, 4.3, 5) * 0.7) : 0, f = RU.flash.value = swoon ? smooth(at, 2.9, 3.6) * (1 - smooth(at, 4.2, 5) * 0.8) : 0; verm.intensity = f * 5; const q = quake * 0.14; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
     // The bodies in the jambs are all on the outer face.

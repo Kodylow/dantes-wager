@@ -25,7 +25,7 @@ export function chase(k: Build) {
   // Dike 5 is whole only as far as the lie holds.
   k.dike(5, z, -66, 58);
   k.wall(-3, y, -223.5, 5, 2, 2.4); k.slab(12, y + 5, -221, 6, 8, 6, { climb: true, skin: 'masonry' });
-  k.go('run', -24, y, z); k.go('run', -44, y, z);
+  k.go('run', -24, y, z); k.go('run', -44, y, z); k.scene('malebolge-grafter', -46, y, z, 3, 14, { after: 'malebolge-malacoda' });
   k.triggers.push(
     { id: 'escort', after: 'malebolge-malacoda', actions: [{ do: 'objective', text: 'Go with the Ten to the bridge they promise' }] },
     // They promised an unbroken arch: the sixth arch lies shattered, here as everywhere (21.125-126, 23.139-141).
