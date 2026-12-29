@@ -72,7 +72,7 @@ export class Hud {
       case 'parry': this.flame.tug(); break;
       case 'guardbreak': this.ward.classList.remove('burst'); void this.ward.offsetWidth; this.ward.classList.add('burst'); break;
       case 'checkpoint': if (this.cards && (this.sim?.time ?? 0) > 1) { this.t.saved = HOLD.saved; this.say.textContent = 'Checkpoint'; } break;
-      case 'kill': if (this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
+      case 'kill': if (e.streak && this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
       case 'streak': if (e.n > e.was && e.tier) { this.word.textContent = STEP[e.tier] ?? ''; this.t.word = HOLD.word; this.again(this.toll, 'step'); this.say.textContent = `${STEP[e.tier]}: ${e.n}`; } else if (e.n < e.was) { this.t.word = 0; if (e.n) this.strike(e.n); else this.again(this.toll, 'lost'); } break;
       case 'grasp': if (e.element === 'foe') this.taught.seize++; break;
       case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || this.sim?.level.id || ''; this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
