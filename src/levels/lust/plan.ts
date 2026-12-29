@@ -20,7 +20,11 @@ export const SUMMIT = at(-17, 44, -285);
 export const MINOS = at(-10, -60, -158);
 /** The pillar his tail has wound itself around, twice: the second circle. */
 export const PILLAR = at(14, -34, -150);
-export const COILS = { r: 7.1, per: 16, turns: 2, rise: 0.38, from: 50 * Math.PI / 180, /** Where a coil hangs slack, out of reach: two leaps. */ slack: [9, 10, 21, 22] };
+export const COILS = { r: 7.1, per: 16, turns: 2, rise: 0.38, from: 50 * Math.PI / 180, /** Where a coil hangs slack, out of reach: two leaps, and the bracket between the first circle and the second. */ slack: [9, 10, 15, 16, 21, 22] };
+/** Where he flings the judged: two shafts down the outside of the coils, as angles about the pillar. */
+export const FLUNG = [140, 322];
+/** Where coil step `i` stands about the pillar. */
+export const coilA = (i: number) => COILS.from + i * 2 * Math.PI / COILS.per;
 /** Height of coil step `i`. It dips a little past each slack stretch, so the leap up is fair. */
 export const coilY = (i: number) => PILLAR.y + 0.3 + i * COILS.rise - 0.2 * (+(i > 10) + +(i > 22));
 /** Where the loose end of his tail goes, from beside the pillar's head to his raised hand. Offsets from where it waits. */
