@@ -3,7 +3,7 @@ import { cameraPosition, positionWorld, uniform, vec3 } from 'three/tsl';
 import type { Tick } from '../types.ts';
 import { JOUST } from '../../../levels/avarice.ts';
 import { BOWL } from '../../../levels/avarice/layout.ts';
-import { skin } from '../../materials.ts';
+import { scanned } from './place.ts';
 import { Many, paceOf, type Skin, type Soul } from '../../assets/crowd.ts';
 import { box, join, put, WEIGHT, worn, type Rand } from './geo.ts';
 
@@ -27,7 +27,7 @@ class Crowd {
     const geo = join([worn(size > 5 ? 11 : 7, side * 7.3), ...Array.from({ length: 3 }, (_, i) => put(box(0.5, 0.34, 0.4), Math.cos(i * 2.1) * 0.86, Math.sin(i * 2.1) * 0.86, (i - 1) * 0.4, 0, 0, i * 2.1))]);
     this.stones = new InstancedMesh(geo, WEIGHT(size), count); this.stones.castShadow = this.stones.receiveShadow = true; this.stones.frustumCulled = false;
     // Hoops and staples: these are weights that somebody once wanted to keep.
-    this.hoops = new InstancedMesh(join([0, 1.25, 2.3].flatMap((a, i) => [put(new TorusGeometry(1.1, 0.035, 4, 26), 0, 0, 0, a, 0.3 * i), put(box(0.16, 0.2, 0.1), Math.cos(a) * 1.12, 0, -Math.sin(a) * 1.12, a)])), skin('iron'), count); this.hoops.instanceMatrix = this.stones.instanceMatrix;  this.hoops.frustumCulled = false; this.root.add(this.hoops);
+    this.hoops = new InstancedMesh(join([0, 1.25, 2.3].flatMap((a, i) => [put(new TorusGeometry(1.1, 0.035, 4, 26), 0, 0, 0, a, 0.3 * i), put(box(0.16, 0.2, 0.1), Math.cos(a) * 1.12, 0, -Math.sin(a) * 1.12, a)])), scanned('iron'), count); this.hoops.instanceMatrix = this.stones.instanceMatrix;  this.hoops.frustumCulled = false; this.root.add(this.hoops);
     const souls: Soul[] = [];
     // Souls stand behind their weight, that is, further from the front.
     this.w.forEach(w => { const n = Math.round(w.size * w.size * 1.9 + w.size * 7 + 4); for (let j = 0; j < n; j++) { const back = w.off + (w.size * 0.95 + 0.2 + Math.floor(j / Math.max(2, w.size * 2.1)) * 0.75 + rand() * 0.3) / r / D, rr = r + w.dr + (rand() - 0.5) * w.size * 2, a = -back * D * side, s = 0.94 + rand() * 0.16;
@@ -53,7 +53,7 @@ export function crowds(rand: Rand): Object3D {
   // The lurid circle (7.31): light with no fire under it.
   const heat = uniform(1), g = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); g.colorNode = vec3(0.95, 0.47, 0.1).mul(heat); g.opacityNode = positionWorld.sub(cameraPosition).length().mul(0.0022).clamp(0.03, 0.16);
   const ring = new Mesh(new RingGeometry(31.5, 62, 96), g); ring.rotation.x = -Math.PI / 2; ring.position.y = BOWL.moat + 0.6; root.add(ring);
-  const lamp = new PointLight(0xff9a3a, 1500, 120, 1.45); lamp.position.set(0, 26, 0); root.add(lamp);
+  const lamp = new PointLight(0xff9a3a, 500, 120, 1.45); lamp.position.set(0, 26, 0); root.add(lamp);
   // The heap in the north: weights jammed there by every meeting before this one.
   const jammed: BufferGeometry[] = []; for (const [a, r, y, k] of [[175.4, 81.5, 41, 5.4], [186, 81.8, 42, 5.6], [178, 84, 49, 4.6], [191.6, 82, 40, 4.4], [170.8, 83.5, 47, 3.8], [184, 84, 52, 4], [172, 79.5, 38.6, 3]] as const) { const [x, z] = [r * Math.sin(a * D), r * Math.cos(a * D)]; jammed.push(put(worn(8, a), x / 5, y / 5, z / 5, 0, 0, 0, k / 5)); }
   const heap = new Mesh(join(jammed), WEIGHT(5)); heap.scale.setScalar(5); heap.castShadow = heap.receiveShadow = true; root.add(heap);
@@ -61,6 +61,8 @@ export function crowds(rand: Rand): Object3D {
   const dust = Array.from({ length: 18 }, (_, i) => { const m = new MeshBasicNodeMaterial({ color: 0x7a5230, transparent: true, opacity: 0, depthWrite: false }), o = new Mesh(new SphereGeometry(1, 12, 9), m), s = i % 2 ? 1 : -1; o.visible = false; root.add(o); return { o, m, a: s * (0.06 + rand() * 0.1), r: 73 + rand() * 13, v: 4 + rand() * 9, k: rand() * 0.3 }; });
   let front = 96, jam = 0, since = -1;
   const tick: Tick = (time, dt, sim, scene) => {
+    // From the crag and the gorge the crowds are out of sight.
+    const seen = sim.player.p.z < 96 && sim.player.p.z > -150 || !!scene; for (const c of [...low, ...high]) c.root.visible = seen;
     const P = sim.player.p, id = scene?.id, shot = scene?.shot ?? 0, u = scene?.u ?? 0; let L = dance(sim.time, 46, 34, 172) + 5;
     if (id === 'avarice-dance') L = shot === 2 ? 100 + 8 * u : 84 + 12 * u;
     for (const c of low) c.set(L, dt); heat.value = 0.85 + 0.15 * Math.sin(time * 0.7);

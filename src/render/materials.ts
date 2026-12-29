@@ -16,7 +16,7 @@ interface Look {
 const LOOKS: Record<string, Look> = {
   rock: { deep: 1.5, dark: 0x171316, base: 0x453d3f, light: 0x9a8f88, rough: 0.92, tex: 'stone', macro: 6.5, fine: 1.7, bump: 1.15, crack: 0.8, strata: 0.75, wet: 0.45 },
   masonry: { deep: 1.2, dark: 0x211a18, base: 0x5a4e48, light: 0xc2b29e, rough: 0.88, tex: 'stone', macro: 4.7, fine: 1.3, bump: 0.8, crack: 0.5, strata: 0.15, wet: 0.35 },
-  ice: { dark: 0x0c2433, base: 0x5d8ca3, light: 0xd3e8ef, rough: 0.3, tex: 'stone', macro: 8, fine: 2.3, bump: 0.55, crack: 0.3, strata: 0.25, glassy: 1 },
+  ice: { dark: 0x070d12, base: 0x263944, light: 0x93a7b3, rough: 0.3, tex: 'stone', macro: 8, fine: 2.3, bump: 0.55, crack: 0.3, strata: 0.25, glassy: 1 },
   iron: { deep: 1, dark: 0x0c0b0d, base: 0x47444b, light: 0x9a9498, rough: 0.5, tex: 'stone', macro: 5, fine: 0.9, bump: 0.5, crack: 0.1, strata: 0, metal: 0.45, rust: 0.8, wet: 0.2 },
   earth: { deep: 1.4, dark: 0x130d0a, base: 0x443327, light: 0x776050, rough: 1, tex: 'stone', macro: 5.3, fine: 1.1, bump: 1.35, crack: 0.65, strata: 0.35, wet: 0.7 },
   marble: { deep: 0.7, dark: 0x3b3431, base: 0xb3a798, light: 0xe6ddcf, rough: 0.42, tex: 'stone', macro: 9, fine: 3.1, bump: 0.35, crack: 0.45, strata: 0, vein: 0.55 },

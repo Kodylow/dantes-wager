@@ -44,10 +44,10 @@ function blades() {
   for (let i = 0; i < 130; i++) { const y = 60 - i * 1.13, f = (r() * 2 - 1) * 1.75, h = 8 + r() * 6; add(E.flank.x + Math.cos(f) * 14, y, E.flank.z + Math.sin(f) * 10, 0, 2.4 + r() * 3, h, f, 2, r()); }
   const I = attribute('iA', 'vec4'), B = attribute('iB', 'vec4'), C = attribute('iC', 'vec2'), pos = attribute('position', 'vec3');
   const g = put(slab().geometry({ iA: { size: 4, data: a }, iB: { size: 4, data: b }, iC: { size: 2, data: c } }), ice(() => {
-    const wave = C.x.equal(1), teeth = C.x.greaterThan(1.5), up = smoothstep(C.y.mul(0.35), C.y.mul(0.35).add(0.6), swell), grow = smoothstep(-9, 0.5, I.y.sub(C.y.mul(3)).sub(lid)).mul(going), k = select(teeth, grow, select(wave, up, float(1))).toVar(), q = pos.mul(vec3(B.x, B.y, B.x.mul(0.9))).mul(k);
+    const wave = C.x.equal(1), teeth = C.x.greaterThan(1.5), up = smoothstep(C.y.mul(0.35), C.y.mul(0.35).add(0.6), swell), grow = smoothstep(-13, 0.5, I.y.sub(C.y.mul(4)).sub(lid)).mul(going), k = select(teeth, grow, select(wave, up, float(1))).toVar(), q = pos.mul(vec3(B.x, B.y, B.x.mul(0.9))).mul(k);
     // The teeth lie across the way, from the crust in to his side; the others stand and lean out.
     const stand = (v: Q) => turn(turn(v, X1, B.z), UP, I.w), across = (v: Q) => turn(turn(v, Z1, float(1.75).add(B.w.sub(0.5).mul(0.5))), UP, B.z.negate()), f = (v: Q) => select(teeth, across(v), stand(v)); return { pos: f(q).add(vec3(I.x, I.y.mul(select(wave, swell, float(1))).sub(select(k.lessThan(0.01), float(500), float(0))), I.z)), X: f(X1), Y: f(UP), P: pos.mul(vec3(B.x, B.y, B.x)), seed: B.w, thin: float(0.7), glint: float(0) };
-  }, { name: 'blades', lake: true, snow: 0.5, frost: 0.55 }), false); return g;
+  }, { name: 'blades', lake: true, snow: 0.5, frost: 0.55, near: 5, window: true }), false); return g;
 }
 /** The lake that his fall threw up, and that froze as it stood: four breakers going out from him, each by itself, hollow before and torn along the crest, with lesser ones broken off before them. None stands before his breast. `t` the way it goes, `w` its half width in angle, `h` its height, `far` how far it leans, `off` how far out it stands. */
 const BREAKERS = [{ t: 0.2, w: 0.5, h: 118, far: 1.35, off: 15 }, { t: Math.PI - 0.08, w: 0.44, h: 96, far: 1.1, off: 14 }, { t: -0.62, w: 0.36, h: 165, far: 1.55, off: 12 }, { t: -2.45, w: 0.42, h: 150, far: 1.5, off: 12 }];

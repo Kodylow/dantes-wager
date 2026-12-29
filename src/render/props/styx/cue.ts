@@ -12,6 +12,7 @@ export class Cue {
   /** Roughly how far down the lake the eye is. A scene can be far from where Dante stands. */
   get z() { const s: Record<string, number> = { 'styx.fen': -50, 'styx.sullen': -115, 'styx.phlegyas': -230, 'styx.argenti': -286, 'styx.kings': -98, 'styx.hymn': -158 }; return s[this.id] ?? (this.id ? -410 : this.sim?.player.p.z ?? 0); }
   /** How far the one sent from Heaven has walked up to the gate, from 0 to 1. The walls empty before him. */ get sent() { return this.sim?.rites.sent?.share ?? 0; }
+  /** How much of the host on the walls has come down to fight, from 0 to 1. */ get down() { return this.sim?.horde.on ? Math.min(1, this.sim.horde.dead / 240) : this.seen('styx.furies') ? 1 : 0; }
   seen(id: string) { return this.sim?.seenScenes.has(id) ?? false; }
   /** Progress through shot `n` of a scene: 0 before it, 1 after it or once the scene is over. */
   at(id: string, n: number): number { return this.id === id ? this.shot > n ? 1 : this.shot < n ? 0 : this.u : this.seen(id) ? 1 : 0; }
