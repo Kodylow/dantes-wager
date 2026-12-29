@@ -1,4 +1,5 @@
-import { type BufferGeometry, Vector3 } from 'three/webgpu';
+import { type BufferGeometry, type MeshStandardMaterial, Vector3 } from 'three/webgpu';
+import { mourner } from '../../assets/throng.ts';
 import { fbm, noise, Soup, V } from './build.ts';
 
 /** Figures built from cloth and shadow. Nobody here has a face. All look along -Z. */
@@ -19,21 +20,6 @@ export function draped(b: Soup, h: number, col: number, hands: [Vector3, Vector3
   else blob(b, head, 0.115 * s, 0.155 * s, 0.13 * s, col, 0.6, 10);
   hands.forEach((hand, i) => { const sd = i ? 1 : -1, sh = V(sd * 0.21 * s, 1.38 * s, lean(1.38) * s), H = hand.clone().multiplyScalar(s), el = sh.clone().lerp(H, 0.5).add(V(sd * 0.07 * s, -0.07 * s, 0.03 * s)); b.bar(sh, el, 0.085 * s, 0.075 * s, col, 0.74, 8); b.bar(el, H, 0.078 * s, sleeve * s, col, 0.7, 8); blob(b, H.clone().add(H.clone().sub(el).normalize().multiplyScalar(0.05 * s)), 0.04 * s, 0.045 * s, 0.05 * s, 0x8f8275, 0.8, 7); });
   return head;
-}
-/** One of the people mud-besprent (7.110), cut off at the waist by the water. */
-export function shade(kind: number): BufferGeometry {
-  const b = new Soup(), c = 0x8a7a6c, limb = (a: Vector3, m: Vector3, z: Vector3, r = 0.078) => { b.bar(a, m, r * 1.15, r * 0.85, c, 0.8, 6); b.bar(m, z, r * 0.85, r * 0.6, c, 0.72, 6); for (const q of [-1, 0, 1]) b.bar(z, z.clone().add(z.clone().sub(m).normalize().multiplyScalar(0.13)).add(V(q * 0.045, 0, 0)), 0.02, 0.008, c, 0.6, 3); };
-  const bend = [-0.42, -0.2, -0.12, -0.5][kind], ch = V(0, 0.86, bend);
-  blob(b, V(0, 0.02, 0), 0.185, 0.3, 0.14, c, 0.6, 10, 0.1); blob(b, V(0, 0.34, bend * 0.28), 0.155, 0.24, 0.115, c, 0.7, 10, 0.1); blob(b, V(0, 0.7, bend * 0.8), 0.205, 0.24, 0.145, c, 0.82, 11, 0.12); for (const q of [-1, 1]) { blob(b, V(q * 0.21, 0.85, bend), 0.085, 0.085, 0.085, c, 0.85, 7); b.bar(V(q * 0.19, 0.87, bend), V(0, 0.95, bend - 0.04), 0.06, 0.07, c, 0.75, 6); }
-  for (let i = 0; i < 5; i++) { const y = lerp(0.36, 0.8, i / 4), z = lerp(0.25, 1, i / 4) * bend; b.bar(V(-0.155, y, z + 0.03), V(0, y + 0.03, z + 0.165), 0.017, 0.017, c, 1, 3); b.bar(V(0.155, y, z + 0.03), V(0, y + 0.03, z + 0.165), 0.017, 0.017, c, 1, 3); }
-  const hd = [V(0.03, 1.06, bend - 0.17), V(-0.05, 1.12, bend + 0.03), V(0, 0.99, bend - 0.17), V(0, 1.03, bend - 0.2)][kind];
-  b.bar(ch, hd, 0.07, 0.06, c, 0.6, 7); blob(b, hd, 0.095, 0.125, 0.115, n => n.z > -0.3 || n.y > 0.35 ? [0x1c1716, 0.9 + n.y * 0.4] : [c, 0.42], 1, 9, 0.16);
-  const L = V(-0.23, 0.86, bend), R = V(0.23, 0.86, bend);
-  if (kind === 0) { limb(L, V(-0.36, 0.95, bend - 0.32), V(-0.16, 1.12, bend - 0.62)); limb(R, V(0.4, 1.22, bend - 0.12), V(0.22, 1.42, bend - 0.42)); }
-  else if (kind === 1) { limb(L, V(-0.42, 1.18, bend - 0.05), V(-0.25, 1.55, bend - 0.12)); limb(R, V(0.45, 0.72, bend - 0.2), V(0.28, 0.75, bend - 0.55)); }
-  else if (kind === 2) { limb(L, V(-0.28, 0.52, bend + 0.02), V(-0.1, 0.3, bend - 0.13)); limb(R, V(0.28, 0.52, bend + 0.02), V(0.1, 0.33, bend - 0.15)); }
-  else { limb(L, V(-0.3, 0.7, bend - 0.35), V(-0.1, 0.95, bend - 0.7)); limb(R, V(0.33, 0.74, bend - 0.34), V(0.14, 0.88, bend - 0.72)); }
-  return b.geometry(true);
 }
 /** One of the thousand: a broken outline and two coals. */
 export function fallen(): BufferGeometry {
@@ -56,4 +42,21 @@ export function fury(seed: number): BufferGeometry {
   for (let g = 0; g < 2; g++) for (let i = 0; i < 22; i++) { const q = (u: number) => { const a = u / 22 * Math.PI * 2; return V(Math.cos(a) * 0.27, 0.94 + g * 0.09 + Math.sin(a * 3 + g * 2) * 0.05, Math.sin(a) * 0.23); }; b.bar(q(i), q(i + 1), 0.035, 0.035, 0x4a7d40, 0.65 + (i % 2) * 0.4, 5); }
   for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.13, a = V(x, 0.95 - fbm(i, 2, 1) * 0.3, 0.2), c = V(x * 1.7, 0.05 + noise(i, 3, 3) * 0.3, 0.55 + noise(i, 1, 9) * 0.4), d = V(x * 1.7 + 0.12, 0.3, 0.5); b.tri(a, c, d, 0x3a1a18, 0.9); b.tri(d, c, a, 0x3a1a18, 0.9); }
   return b.geometry(true);
+}
+
+/** The same three where the sculpted mourners have loaded: a torn, soaked robe and a hood with no face in it, only the serpents that come out. `cloth` and `snakes` are two shapes for two materials. */
+export function erinys(seed: number): { cloth: BufferGeometry; paint: MeshStandardMaterial; snakes: BufferGeometry } | null {
+  const m = mourner((['lifted', 'grieving', 'lifted'] as const)[seed]); if (!m) return null; const a = m.geometry.getAttribute('position'), dark = m.geometry.getAttribute('color'), b = new Soup(), p = V(0, 0, 0);
+  // The hollow of the hood is painted black. Its middle is where they come from, and the way it opens is where they go.
+  const mouth = V(0, 0, 0); let n = 0; for (let i = 0; i < a.count; i++) if (dark.getX(i) < 0.3 && a.getY(i) > 1.3) { mouth.add(p.fromBufferAttribute(a, i)); n++; } mouth.divideScalar(Math.max(1, n));
+  const girth = (y: number, w: number) => { let r = 0.12; for (let i = 0; i < a.count; i += 2) { p.fromBufferAttribute(a, i); if (Math.abs(p.y - y) > 0.05) continue; const q = Math.atan2(p.z, p.x); if (Math.cos(q - w) > 0.93) r = Math.max(r, Math.hypot(p.x, p.z)); } return r; };
+  const coil = (path: (u: number) => Vector3, thick: (u: number) => number, steps: number, tone: number) => { let was = path(0); for (let j = 1; j <= steps; j++) { const now = path(j / steps); b.bar(was, now, thick((j - 1) / steps), thick(j / steps), j % 3 ? 0x3f8a35 : 0x16331a, tone * (0.8 + (j % 2) * 0.3), 7); was = now; } };
+  for (let i = 0; i < 24; i++) {
+    const w = i * 2.39996, wide = 0.3 + 0.7 * Math.sqrt((i + 0.5) / 24), out = V(Math.cos(w) * wide * 1.15, Math.sin(w) * wide * 0.8 + 0.12, -0.8 + 0.6 * wide).normalize(), side = V(-out.y, out.x, 0.3).normalize(), up = out.clone().cross(side), long = 0.42 + noise(i, seed, 3) * 0.5, k = noise(i, 7, seed) * 6;
+    const path = (u: number) => mouth.clone().addScaledVector(out, long * u).addScaledVector(side, Math.sin(u * 9 + k) * 0.1 * u ** 0.7).addScaledVector(up, Math.cos(u * 8 + k * 1.7) * 0.1 * u ** 0.7).add(V(0, (noise(i, 5, 5) - 0.62) * 0.7 * u * u, 0));
+    coil(path, u => 0.036 * (0.75 + Math.sin(u * 2.6) * 0.35) * (1 - u * 0.62), 20, 0.9); const e = path(1), d = e.clone().sub(path(0.95)).normalize(); b.bar(e.clone().addScaledVector(d, -0.015), e.clone().addScaledVector(d, 0.03), 0.017, 0.036, 0x3d5c30, 1, 7); b.bar(e.clone().addScaledVector(d, 0.03), e.clone().addScaledVector(d, 0.1), 0.036, 0.012, 0x3d5c30, 1, 7);
+  }
+  // "Girt with the greenest hydras" (9.40).
+  const waist = Array.from({ length: 48 }, (_, i) => girth(1.02, i / 48 * Math.PI * 2)); for (let g = 0; g < 3; g++) coil(u => { const w = u * Math.PI * 2 + g * 2.1, r = waist[Math.round((w / (Math.PI * 2)) * 48) % 48] + 0.012; return V(Math.cos(w) * r, 1.02 + (g - 1) * 0.055 + Math.sin(w * 3 + g * 2) * 0.04, Math.sin(w) * r); }, () => 0.031, 64, 1);
+  return { cloth: m.geometry, paint: m.paint, snakes: b.geometry(true) };
 }

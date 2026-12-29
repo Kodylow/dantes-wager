@@ -1,5 +1,8 @@
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as TSL from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
+import { readScan } from '../../skins/scans.ts';
 
 export type Rand = () => number;
 /** Smooth value noise in -1..1, by position, so shared edges move together. */
@@ -23,10 +26,10 @@ export const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d)
 export function boulder(r: number, detail: number, seed: number, rough = 0.22): BufferGeometry {
   return facet(warp(new IcosahedronGeometry(r, detail), p => { const n = p.clone().normalize(), k = 1 + rough * fbm(n.x * 1.7 + seed, n.y * 1.7, n.z * 1.7 - seed); p.multiplyScalar(k); }));
 }
-/** A soul leaning its chest into a weight, facing +x. Six tapered limbs, cheap enough to draw by the thousand. */
-export function pusher(lean: number): BufferGeometry {
-  const c = (r0: number, r1: number, l: number, x: number, y: number, z: number, rz: number, sz = 1) => put(new CylinderGeometry(r1, r0, l, 5, 1, true), x, y, z, 0, 0, rz, 1, 1, sz);
-  return join([c(0.15, 0.23, 0.72, 0.1, 1.08, 0, -lean, 1.25), put(new IcosahedronGeometry(0.15, 0), 0.52, 1.5, 0), c(0.07, 0.055, 0.66, 0.6, 1.3, 0.23, -1.5), c(0.07, 0.055, 0.66, 0.57, 1.18, -0.23, -1.35), c(0.06, 0.12, 0.95, -0.24, 0.42, 0.12, -0.55), c(0.06, 0.12, 0.85, 0.08, 0.42, -0.13, 0.25)]);
+/** The same boulder, worn round: for the weights, which have been rolled since the world began. Unit size, pitted, its skin from `WEIGHT`. */
+export function worn(detail: number, seed: number, rough = 0.2): BufferGeometry {
+  const raw = new IcosahedronGeometry(1, detail); raw.deleteAttribute('uv'); raw.deleteAttribute('normal'); const g = warp(mergeVertices(raw, 1e-4), p => { const n = p.clone().normalize(), f = fbm(n.x * 1.7 + seed, n.y * 1.7, n.z * 1.7 - seed), pit = Math.max(0, fbm(n.x * 5 - seed, n.y * 5, n.z * 5) - 0.12); p.multiplyScalar(1 + rough * f - 0.09 * pit); });
+  g.computeVertexNormals(); const out = g.toNonIndexed(); out.setAttribute('uv', new Float32BufferAttribute(new Float32Array(out.getAttribute('position').count * 2), 2)); return out;
 }
 export function strip(rows: Vector3[][]): BufferGeometry {
   const pos: number[] = [], uv: number[] = [];
@@ -37,6 +40,13 @@ const mats = new Map<string, MeshStandardNodeMaterial>();
 export function mat(key: string, make: () => MeshStandardNodeMaterial) { let m = mats.get(key); if (!m) mats.set(key, m = make()); return m; }
 /** There is no sky to reflect down here, so gold carries a little light of its own. */
 export const GOLD = () => mat('gold', () => new MeshStandardNodeMaterial({ color: 0xc08a2e, roughness: 0.42, metalness: 0.45, emissive: 0x3a2205, emissiveIntensity: 0.9 }));
-export const DULL = () => mat('dull', () => new MeshStandardNodeMaterial({ color: 0x6e5229, roughness: 0.75, metalness: 0.25, emissive: 0x140b02 }));
-export const PALE = () => mat('pale', () => new MeshStandardNodeMaterial({ color: 0x8d8478, roughness: 1 }));
+type N = any; const { cross, dFdx, dFdy, dot, mix, normalGeometry, normalView, positionGeometry, positionView, sign, smoothstep, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
+/** Scanned rock that turns with the thing it is on. `size`: how many metres one unit of the shape stands for. */
+export const WEIGHT = (size: number) => mat(`weight${size}`, () => {
+  const m = new MeshStandardNodeMaterial({ metalness: 0.12 }), p = positionGeometry.mul(size), k = normalGeometry.abs().pow(4), q = readScan('rock', p, k.div(k.x.add(k.y).add(k.z).max(1e-4)), mx_noise_float(p.mul(0.19)).mul(0.5).add(0.5)), lum = dot(q.c, vec3(0.3, 0.59, 0.11));
+  // Gold leaf, where hands and chests have not yet worn it away.
+  const leaf = smoothstep(0.12, 0.34, mx_noise_float(p.mul(0.55).add(4)).add(lum.mul(0.16)).sub(0.1)); m.colorNode = mix(vec3(0.115, 0.088, 0.062).mul(mix(q.c, vec3(lum), 0.5)), vec3(0.30, 0.185, 0.062).mul(lum.mul(0.5).add(0.5)), leaf); m.roughnessNode = mix(q.r, q.r.mul(0.6), leaf); m.metalnessNode = leaf.mul(0.4).add(0.05);
+  // The slope is known in the shape's own space, so it is read off the screen, where the shape is already turned.
+  const x = dFdx(positionView), y = dFdy(positionView), n = normalView, a = cross(y, n), b = cross(n, x), det = dot(x, a); m.normalNode = n.mul(det.abs()).sub(a.mul(dot(q.g, dFdx(p))).add(b.mul(dot(q.g, dFdy(p)))).mul(sign(det)).mul(1.1)).normalize(); return m;
+});
 export const CLOTH = () => mat('cloth', () => new MeshStandardNodeMaterial({ color: 0x6a4312, roughness: 0.95, side: 2 }));
