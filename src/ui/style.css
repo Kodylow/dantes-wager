@@ -48,7 +48,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .state { min-height: 1.4em; margin-top: 2px; font-size: 17px; font-style: italic }
 
 .obj { position: absolute; top: max(24px, env(safe-area-inset-top)); left: var(--edge); max-width: min(30ch, 60vw); display: flex; gap: .6em; align-items: baseline; font-size: 21px }
-.hint { position: absolute; top: 17%; left: 50%; translate: -50%; width: min(32em, 88vw); text-align: center; font-size: 23px; line-height: 1.5; text-wrap: balance }
+.hint { position: absolute; top: 17%; left: 50%; translate: -50%; width: min(32em, 88vw, 100vw - 2 * (var(--edge) + 215px)); text-align: center; font-size: 23px; line-height: 1.5; text-wrap: balance }
 .prompt { position: absolute; bottom: 24%; width: 100%; text-align: center; font-size: 23px } .prompt em { margin-left: .6em; color: #c3d5dc } .prompt s { opacity: .8 }
 .saved { position: absolute; bottom: var(--foot); right: var(--edge); display: flex; gap: .55em; align-items: center; font-size: 18px; font-style: italic }
 .skip { position: absolute; top: calc(9vh + 14px); right: var(--edge); font-size: 17px }
@@ -140,7 +140,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 /* A sin named and let go */
 .sin { position: absolute; top: 20%; left: 0; right: 0; padding: 22px 6vw; text-align: center; font-size: 18px; font-style: italic; color: #dcd3c0; background: radial-gradient(closest-side, #000a, #0006 55%, #0000) } .sin .big { font-size: 38px; font-style: normal; color: #e8f1f5; letter-spacing: .04em }
 /* The streak: a numeral cut in stone and filled with blood, which runs out of it while nobody dies */
-.toll { position: absolute; right: var(--edge); top: 30%; text-align: right; line-height: 1; transition-duration: .5s !important }
+.toll { position: absolute; right: var(--edge); top: max(30%, 230px); text-align: right; line-height: 1; transition-duration: .5s !important }
 /* It changes in every frame of a slaughter, so nothing here is painted twice for one number: what moves is only moved or faded. A `filter` or a `clip-path` on it halved the frame rate of the fight. */
 .toll .num { --k: 1; position: relative; display: inline-block; font-size: calc(clamp(58px, 8.4vw, 112px) * var(--k) * min(1, 4.6 / max(4.6, var(--n, 1)))); letter-spacing: .02em; font-weight: 700; font-variant-numeric: lining-nums; transform-origin: 100% 55%; will-change: transform; text-shadow: none }
 .toll .num > :not(.cut) { position: absolute; inset: 0 } .toll .shade { color: #0a0706; text-shadow: 0 1px 0 #f4ead8a0, 0 -2px 0 #0a0706, 0 0 18px #000c } .toll .flash { color: #fff3d8; opacity: 0; will-change: opacity }
