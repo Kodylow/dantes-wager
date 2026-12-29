@@ -8,6 +8,9 @@
 - **In and out.** Play closes to black and the scene opens. If Dante ends the scene where the player stands, the camera walks back to the shoulder with no cut.
 - **Questions.** The last shot goes on creeping in until the player answers.
 
+## Words
+`line.text` is Longfellow, word for word, with its `ref`. `line.plain` is what the player reads: short enough to be understood at the speed of speech, made by us from the Italian. A line without one fails `src/story/plain.test.ts`.
+
 ## Asking for more
 `film` on a shot, all optional (`film.ts` has the details):
 
