@@ -6,12 +6,13 @@ import { Court } from './place-court.ts';
 import { Spray } from './place-spray.ts';
 import { Ruin } from './place-ruin.ts';
 import { Shafts } from './place-shafts.ts';
+import { Walls } from './place-walls.ts';
 import { Tower } from './place-tower.ts';
 import { kiln, now } from './place-stuff.ts';
 
 /** Court, shafts, tower and ruin. Everything heavy flies on the graphics card; here only clocks and a few numbers for each stone are kept. */
-export function nimrodPlace(g: Nimrod, _sim: Sim): NimrodPart {
-  const root = new Group(), spray = new Spray(), court = new Court(), tower = new Tower(), shafts = new Shafts(), ruin = new Ruin(); let time = 0; root.add(court.root, tower.root, shafts.root, ruin.root, spray.root);
+export function nimrodPlace(g: Nimrod, sim: Sim): NimrodPart {
+  const root = new Group(), spray = new Spray(), court = new Court(), tower = new Tower(), shafts = new Shafts(), ruin = new Ruin(), walls = new Walls(g, sim); let time = 0; root.add(court.root, walls.root, tower.root, shafts.root, ruin.root, spray.root);
   return {
     root,
     update(_s, dt) { time += dt; now.value = time; spray.update(time); court.update(g, dt); tower.update(g, dt, spray); shafts.update(g, dt); ruin.update(g); kiln.value = (g.phase === 'babel' || g.phase === 'horn' ? g.tower : 0) * (1 - g.ruin); },

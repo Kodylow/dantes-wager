@@ -76,9 +76,13 @@ export class Game {
     await this.legion?.coming; if (me !== this.wanted) return; // what tumbles and what shatters has to be there to be drawn
     // A plain frame, which places everything, then one of the whole level. The first time round they only ask for the level's shaders, all at once,
     // so that the browser can build several side by side; what is not ready is not drawn. Effects that paint their own textures are built as they come.
+    type Drawn = { scene: unknown; object: Object3D; getVertexBuffers(): unknown[] };
     const scene = this.stage.scene, still = () => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } };
-    const pipes = (this.r as unknown as { _pipelines: { getForRender(o: { scene: unknown }, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
-    pipes.getForRender = function (o, p) { return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
+    const pipes = (this.r as unknown as { _pipelines: { getForRender(o: Drawn, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
+    pipes.getForRender = function (o, p) {
+      // WebGPU takes eight lists for each point. With one thing that has more in it, the whole frame is thrown away. WebGL takes sixteen, so say it there too.
+      const n = o.getVertexBuffers().length; if (n > 8) console.error(`WebGPU cannot draw ${o.object.name || o.object.type}: it has ${n} lists for each point, and eight is the most`);
+      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
     still(); this.whole();
     const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone();
@@ -141,7 +145,7 @@ export class Game {
       }
     }
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
-    this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
+    const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
     const held = this.paused || !s.cutscene && s.hitstop > 0; SUB.t = held ? 0 : this.acc; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen);

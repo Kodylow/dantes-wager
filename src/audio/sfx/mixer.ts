@@ -23,7 +23,7 @@ const resample = (b: AudioBuffer, sr: number) => { const o = new OfflineAudioCon
 
 /** Buses, room, ducking, limiter. Everything audible passes through here. */
 export class Mixer {
-  ctx: BaseAudioContext; bank: Bank; bus = {} as Record<Bus, GainNode>; /** The same buses on their way into the room, so ducking and pausing take the echo down too. */ wetBus = {} as Record<Bus, GainNode>; send: GainNode; ear: V3 = { x: 0, y: 0, z: 0 }; yaw = 0; talk: false | 'scene' | 'verdict' = false; paused = false; sense = false; /** 0..1, how much of the place itself is heard. The story hushes it. */ air = 1;
+  ctx: BaseAudioContext; bank: Bank; bus = {} as Record<Bus, GainNode>; /** The same buses on their way into the room, so ducking and pausing take the echo down too. */ wetBus = {} as Record<Bus, GainNode>; send: GainNode; ear: V3 = { x: 0, y: 0, z: 0 }; yaw = 0; talk: false | 'scene' | 'verdict' = false; paused = false; sense = false; /** 0..1, how much of the place itself is heard. The story hushes it. */ air = 1; /** dB the music steps back while something is listened for. */ quiet = 0;
   /** Set by the owner to ask whether stone stands between the ear and a point. */
   blocked: ((p: V3) => boolean) | null = null;
   private sum: GainNode; private vol: GainNode; private rooms: { c: ConvolverNode; g: GainNode }[] = []; private stunT = 0; private live = 0; private wet = 0.2; private cur: Partial<Record<Bus, number>> = {};
@@ -52,7 +52,7 @@ export class Mixer {
   update(dt: number) {
     this.stunT = Math.max(0, this.stunT - dt); const t = this.ctx.currentTime, alone = t < this.gap.until;
     for (const b of Object.keys(BASE) as Bus[]) {
-      const want = BASE[b] + (this.talk ? (this.talk === 'scene' ? TALK : VERDICT)[b] : 0) + (this.stunT > 0 ? STUN[b] : 0) - (alone && b !== 'blow' && b !== 'voice' ? this.gap.db : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' && b !== 'blow' ? -6 : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
+      const want = BASE[b] + (this.talk ? (this.talk === 'scene' ? TALK : VERDICT)[b] : 0) + (this.stunT > 0 ? STUN[b] : 0) - (alone && b !== 'blow' && b !== 'voice' ? this.gap.db : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' && b !== 'blow' ? -6 : 0) - (b === 'music' ? this.quiet : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
       const down = want < (this.cur[b] ?? 0); this.cur[b] = want; const tau = down ? alone ? 0.004 : this.stunT > 0 ? 0.012 : 0.09 : t - this.gap.until < 0.1 ? 0.09 : 0.35; for (const g of [this.bus[b], this.wetBus[b]]) g.gain.setTargetAtTime(db(want), t, tau);
     }
   }

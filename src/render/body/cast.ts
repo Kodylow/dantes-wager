@@ -3,6 +3,7 @@ import { B, limbQuat, side, Skel } from './skel.ts';
 import { n3, type Geo, type V } from './geo.ts';
 import { arm, beard, belt, boot, bracer, cape, crown, fall, gown, hair, hood, horn, laurel, leg, mantle, mask, mixW, pole, rag, sash, sleeve, sword, torso, wing, wreath, type Flesh } from './parts.ts';
 import type { Actor, Def } from './actor.ts';
+import type { BodyId } from '../assets/index.ts';
 
 const LANT = new Euler(), NOCK = new Vector3(), AIM = new Vector3();
 /** The cast. One silhouette idea each, so every soul is known by outline before it speaks. */
@@ -91,7 +92,7 @@ const beat = (idx: [number, number, number][], rate: number, amp: number, open: 
 export const CAST: Record<string, () => Def> = {
   player: dante('dante', false), dante: dante('danteCut', true), umbra, 'umbra-headsman': headsman, 'umbra-reaper': reaper, brute, archer,
   /** Reason: marble-pale toga, laurel, one arm bare, utterly still. */
-  virgil: D('virgil', { scale: 1.04, breath: 0.8, stand: { ch: [0.02, 0.05, 0], hd: [-0.04, 0, 0], L: [-0.1, 1.17, -0.27], R: [0.26, 0.94, -0.06], sw: [0.35, 0], curl: [0.55, 0.3] },
+  virgil: D('virgil', { skin: 'virgil' as BodyId, scale: 1.04, breath: 0.8, stand: { ch: [0.02, 0.05, 0], hd: [-0.04, 0, 0], L: [-0.1, 1.17, -0.27], R: [0.26, 0.94, -0.06], sw: [0.35, 0], curl: [0.55, 0.3] },
     sculpt: g => { robed(g, STONE, { cloth: 0xa8a294, sleeve: { to: 0, r0: 0.082 }, foot: 0x4a3a2a }); sash(g, 0xc9c3b2, { trim: 0x5d2430, w: 0.27 }); mask(g, { col: STONE }); hair(g, 0x8d867a, { curl: 1, line: 0.55 }); laurel(g, 0x55612c); },
     cloth: k => [gown(k, { col: 0xb3ad9d, hem: 0x8a8474 }, { r0: 0.17, r1: 0.31, cols: 20, rows: 10, pleat: 9 }), cape(k, { col: 0xc4beae, hem: 0x989282, trim: 0x5d2430 }, { len: 1.12, arc: 1.2, shift: -0.75, cols: 12, rows: 12, flare: 0.14, drag: 1.5 })] }),
   /** White veil, olive, green mantle over a gown the colour of living flame (Purg. 30.31-33). */

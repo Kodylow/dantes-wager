@@ -270,11 +270,16 @@ export class Actor {
     const a = this.root.position, key = `${c.id}|${c.dur}`; if (this.beat === '') { this.again = 0; this.seatAt.copy(a); this.sx = this.sz = 0; }
     if (dt > 0) { const k = 1 - Math.exp(-dt * 7); this.sx += (clamp((a.x - this.seatAt.x) / dt, -20, 20) - this.sx) * k; this.sz += (clamp((a.z - this.seatAt.z) / dt, -20, 20) - this.sz) * k; } this.seatAt.copy(a);
     const waited = this.waited; this.waited = c.waits; if (key !== this.beat || c.waits && !waited && c.id !== 'held') { this.again = key === this.beat ? this.again + 1 : 0; this.beat = key; this.inert.cut(0.09); }
-    return RIDE_CUTS[this.again % 2 ? c.id + '2' : c.id] ?? RIDE_CUTS[c.id] ?? null;
+    // Each press before the last is a wrench of its own.
+    if (c.waits && SADDLE.n > this.tugs) { this.tug = 0; this.inert.cut(0.05); } this.tugs = c.waits ? SADDLE.n : 0; const w = this.tug; this.tug += dt; if (w < 0.36 && this.tug >= 0.36) this.inert.cut(0.12);
+    if (c.id.endsWith('-duck')) { const d = SADDLE.duck >= 0; if (d !== this.ducking) this.inert.cut(0.05); this.ducking = d; return RIDE_CUTS[d ? c.id + '2' : c.id] ?? null; } this.ducking = false;
+    return RIDE_CUTS[c.id === 'strap-cut' ? SADDLE.step === 2 !== (c.waits && SADDLE.n % 2 === 1 && this.tug >= 0.36 || !c.waits) ? c.id + '2' : c.id : this.again % 2 ? c.id + '2' : c.id] ?? RIDE_CUTS[c.id] ?? null;
   }
-  private waited = false;
+  private waited = false; private tug = 9; private tugs = 0; private ducking = false;
   private saddle(o: Pose, a: Act, c: Carry, dt: number) {
-    const t = a.loop ? c.t % a.loop : c.waits ? 0 : Math.min(c.t * a.m.dur / Math.max(0.05, c.dur), a.m.dur), T = this.time; a.m.sample(t, o, this.k); this.deep = a.m.deep; this.loose = true;
+    const T = this.time, g = this.tug, far = SADDLE.n / SADDLE.of, pull = c.waits && SADDLE.n > 0 ? clamp(g / 0.09) * (1 - 0.72 * ease(clamp((g - 0.2) / 0.3))) * (0.55 + 0.6 * far) : 0;
+    const t = this.ducking ? Math.min(SADDLE.duck, a.m.dur) : a.loop ? c.t % a.loop : c.waits ? a.slash && SADDLE.n > 0 && g < 0.36 ? 0.06 + g : (a.heave ?? 0) * pull : Math.min(c.t * a.m.dur / Math.max(0.05, c.dur), a.m.dur); a.m.sample(t, o, this.k); this.deep = a.m.deep; this.loose = true;
+    if (pull > 0 && !a.slash) { const n = (Math.sin(T * 61) + Math.sin(T * 47)) * 0.02 * pull; o[2] += 0.14 * pull; o[1] -= 0.05 * pull; o[3] += 0.2 * pull; o[6] += 0.24 * pull; o[8] += (SADDLE.n % 2 ? 0.2 : -0.2) * pull + n * 2; o[4] += (SADDLE.n % 2 ? 0.16 : -0.16) * pull; o[16] += n; o[13] += n; }
     if (a.run) {
       // Flat out, on the same stride as over any ground; the climb is in the lean.
       const w = this.w; this.vx = -w.sin * a.run; this.vz = -w.cos * a.run; if (this.skin) { Object.assign(this.steps, { who: 'hero', x: 0, z: -a.run, arms: 0, roll: Math.sin(T * 5) * 0.08, pitch: -0.1 - 0.3 * clamp(SADDLE.slope, 0, 0.9), gaze: 0, drop: 0.03, stand: null }); this.gait = this.steps; }
@@ -451,7 +456,7 @@ export class Actor {
     } else if (st === 'kneel' || soul.spared && e.t < 0.6) { glow = 0xffd9a0; pow = 0.5 + 1.4 * mercy; edge = 0.4 + mercy; }
     else if (st === 'stagger' || st === 'broken' || st === 'held') { glow = 0x7cc4ff; pow = 1.1 + Math.sin(this.time * 4.2) * 0.4; edge = 0.8; }
     else if (st === 'dead') { this.look.rise = soul.spared ? 1 : 0; const gone = 0.5; pow = Math.max(0, 1 - e.t * 2.5); /* only who is let go leaves as light; the rest lie where they fell */ this.look.dissolve = soul.spared ? ease((e.t - this.held - gone) / 1.6) : 0; glow = soul.spared ? 0xffd9a0 : brute ? 0xff3a10 : 0x9fb6d0; if (this.look.dissolve > 0) pow = 0.5 * (1 - this.look.dissolve); }
-    if (st !== 'dead') this.look.dissolve = 0; if (jitter) { o[0] += Math.sin(this.time * 71) * jitter; o[2] += Math.sin(this.time * 83) * jitter; }
+    this.look.low = st === 'dead' && e.t > 0.9; if (st !== 'dead') this.look.dissolve = 0; if (jitter) { o[0] += Math.sin(this.time * 71) * jitter; o[2] += Math.sin(this.time * 83) * jitter; }
     const f = clamp(dt * 14), c = this.look.glow; TMP.setHex(glow).multiplyScalar(pow); c.r += (TMP.r - c.r) * f; c.g += (TMP.g - c.g) * f; c.b += (TMP.b - c.b) * f; this.look.heat += (heat - this.look.heat) * f; this.look.edge += (edge - this.look.edge) * f; if (now) { c.setRGB(TMP.r, TMP.g, TMP.b); }
     if (brute && this.skin) o[P.two] = !cue || e.act ? 1 : 0;
     this.finish(dt, leap ? -1e6 : up ? this.high : this.w.y, grounded); if (hug) this.clasp(dt); else if (hung) this.hang(true, dt); this.hp = e.hp; L.st = st; L.t = e.t;
