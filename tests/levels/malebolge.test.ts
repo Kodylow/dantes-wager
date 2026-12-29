@@ -1,9 +1,9 @@
 import poem from '../../content/poem/longfellow.json';
 import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
-import { dikeTop, dikeZ, DITCHES, lieId, LIES, STOLEN } from '../../src/levels/malebolge/layout.ts';
+import { dikeTop, dikeZ, DITCHES, lieId, LIES, SHIP, STOLEN } from '../../src/levels/malebolge/layout.ts';
 import { ALESSIO, FONT_BROKEN, FONTS, REEKS, VENEDICO } from '../../src/levels/malebolge/east.ts';
-import { ASHES, CLEFT, CLOSED, LOGICIAN } from '../../src/levels/malebolge/west.ts';
+import { ASHES, CLEFT, CLOSED, DROWNED, LOGICIAN, WHIRL } from '../../src/levels/malebolge/west.ts';
 import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
@@ -91,6 +91,16 @@ describe('malebolge', () => {
     const near = malebolge.triggers.filter(t => t.interact === 'Ask the flame the way'); expect(near.map(t => [t.id, !!t.lie]).sort()).toEqual([['counsel', true], ['liars', true], ['told', false]]);
     expect(malebolge.movers.find(m => m.id === 'told-up')).toMatchObject({ off: true, solid: 'told-step' });
   });
+  it('takes the player over the eighth ditch on the ship of Ulysses, and to the bottom if he stays aboard', () => {
+    const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['26']; expect(words(l[138])).toContain(words(WHIRL)); expect(words(l[141])).toContain(words(DROWNED));
+    const s = new Sim({ ...malebolge, enemies: [], guardians: [], triggers: malebolge.triggers.map(t => t.id === 'mad' ? { ...t, after: undefined } : t.id.startsWith('won') ? { ...t, cleared: undefined } : t) }, 1), m = s.movers.find(q => q.solid === SHIP.id)!, idle = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
+    const until = (id: string, secs: number) => { for (let n = 0; n < secs * 60 && !s.fired.has(id); n++) { while (s.cutscene) s.endCutscene(); s.step(idle); } return s.fired.has(id); };
+    expect(until('moored', 12)).toBe(true); s.step(idle); expect(m.vel.x).toBe(0); s.player.p = at(m.c.x, m.c.y + 0.5, m.c.z);
+    expect(until('berth3', 60)).toBe(true); s.step(idle); expect(s.player.on?.id).toBe(SHIP.id); // carried the whole way without a hand on anything
+    const deck = m.c.y + 0.5, bank = dikeTop(8); expect(deck - bank).toBeGreaterThan(0); expect(m.c.z - SHIP.wide / 2 - (dikeZ(8) + 7)).toBeLessThan(SAFE.gap); expect(s.deaths).toBe(0);
+    for (let n = 0; n < 14 * 60 && !s.deaths; n++) s.step(idle); expect(s.deaths).toBe(1);
+  });
+  it('takes no checkpoint for a won fight in the middle of a fall', () => { for (const t of malebolge.triggers) if (t.actions.some(a => a.do === 'checkpoint') && t.zone && /^cp-ash|^cast|^won-/.test(t.id)) expect(t.delay, t.id).toBeUndefined(); for (const id of ['cp-ash2', 'cp-ash3', 'cast1', 'cast2', 'won-cherub']) expect(malebolge.triggers.find(t => t.id === id)?.zone, id).toBeDefined(); });
   it('quotes the divided when they rise again', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(); expect(words((poem as unknown as Record<string, string[]>)['28'][40])).toContain(words(CLOSED)); });
   it('quotes the poem on the arch, and the cherub', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), p = poem as unknown as Record<string, string[]>; expect(words(p['18'][107])).toContain(words(REEKS)); expect(words(p['18'][124])).toContain(words(ALESSIO)); expect(words(p['27'].slice(121, 123).join(' '))).toContain(words(LOGICIAN)); });
   it('kills whoever stands and waits in the breath of the second ditch, and spares whoever climbs', () => {

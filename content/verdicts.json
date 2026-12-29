@@ -31,5 +31,6 @@
   "drowned.1": {"text": "Aquam fluminis, et vertetur in sanguinem.", "say": "Aquam flùminis, et vertètur in sànguinem.", "en": "the waters which are in the river, and they shall be turned to blood.", "verse": "Exodus 7:17", "for": ["any"]},
   "flaming.1": {"text": "Flammeum gladium, atque versatilem.", "say": "Flàmmeum glàdium, atque versàtilem.", "en": "a flaming sword which turned every way,", "verse": "Genesis 3:24", "for": ["any"]},
   "lightning.1": {"text": "Sicut fulgor de cælo cadentem.", "say": "Sicut fùlgor de cèlo cadèntem.", "en": "as lightning fall from heaven.", "verse": "Luke 10:18", "for": ["any"]},
-  "lightning.2": {"text": "Videbam Satanam sicut fulgor de cælo cadentem.", "say": "Vidèbam Sàtanam sicut fùlgor de cèlo cadèntem.", "en": "I beheld Satan as lightning fall from heaven.", "verse": "Luke 10:18", "for": ["any"]}
+  "lightning.2": {"text": "Videbam Satanam sicut fulgor de cælo cadentem.", "say": "Vidèbam Sàtanam sicut fùlgor de cèlo cadèntem.", "en": "I beheld Satan as lightning fall from heaven.", "verse": "Luke 10:18", "for": ["any"]},
+  "requiescat.1": {"text": "Requiescat in pace.", "say": "Requièscat... in pàce...", "en": "May he rest in peace.", "prayer": "Prayer for the dead", "low": true, "for": ["any"]}
 }
