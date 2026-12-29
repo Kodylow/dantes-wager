@@ -48,10 +48,11 @@ export class Show {
   }
   /** Which shot of which finisher this is: a number of its own for each. */
   get shot() { const n = this.now; return n && !n.over ? n.nth * 100 + n.shot : -1; }
-  /** In a crowd there is always somebody before the lens. Says who must not be drawn: whoever stands by it, between it and the two, or on top of them, over the whole of the shot, so that nobody comes and goes within one. */
+  /** In a crowd there is always somebody before the lens. Says who must not be drawn: whoever stands by it, between it and the two, or on top of them, over the whole of the shot, so that nobody comes and goes within one. Where a man is swung through them they are what there is to see: only those straight before the two are left out. */
   crowd(sim: Sim): ((p: V3) => boolean) | null {
     const x = this.of(sim), n = this.now; if (!x || !n || n.over || n.x !== x || !x.shots.length) return null; const s = x.shots[n.shot]; if (!s) return null; const from = n.from, at = (e: P3) => n.bind.dir(e, new Vector3()).add(from), P = sim.player.fin!.to, F = n.foe.p, men = [P, F, n.bind.point('hero.Chest', new Vector3()).clone(), n.bind.point('foe.Chest', new Vector3()).clone()], eyes = [...two(s.eye).map(at), ...n.eye ? [n.eye] : []];
-    return p => men.some(m => Math.hypot(p.x - m.x, p.z - m.z) < 1.5) || eyes.some(e => Math.hypot(p.x - e.x, p.z - e.z) < NEAR || men.some(m => { const dx = m.x - e.x, dz = m.z - e.z, l = Math.hypot(dx, dz) || 1, u = ((p.x - e.x) * dx + (p.z - e.z) * dz) / l, off = Math.abs((p.x - e.x) * dz - (p.z - e.z) * dx) / l; return u > -0.5 && u < l && off < 1.1; }));
+    const [by, beside] = x.swing && n.t > x.swing.turns[0][0] - 0.3 ? [0.6, 0.55] : [1.5, 1.1];
+    return p => men.some(m => Math.hypot(p.x - m.x, p.z - m.z) < by) || eyes.some(e => Math.hypot(p.x - e.x, p.z - e.z) < NEAR || men.some(m => { const dx = m.x - e.x, dz = m.z - e.z, l = Math.hypot(dx, dz) || 1, u = ((p.x - e.x) * dx + (p.z - e.z) * dz) / l, off = Math.abs((p.x - e.x) * dz - (p.z - e.z) * dx) / l; return u > -0.5 && u < l && off < beside; }));
   }
   /** Foes are of several sizes, and a recording of two fits only one: it is brought to that size as the blow is caught, when nobody can see it. */
   private fit(n: Now) { const r = n.bind.foe.root; n.size ??= r.scale.x; r.scale.setScalar(n.size + (1 - n.size) * smooth(n.t / 0.3)); const r2 = n.bind.foe2?.root; if (r2) { n.size2 ??= r2.scale.x; r2.scale.setScalar(n.size2 + (1 - n.size2) * smooth(n.t / 0.3)); } }
