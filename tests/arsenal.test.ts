@@ -4,7 +4,7 @@ import { World } from '../src/sim/world.ts';
 import { DT, hdist, rng, v } from '../src/sim/math.ts';
 import { heroMove, HERO, type HeroMove } from '../src/sim/combat/moves.ts';
 import type { Solid, V3 } from '../src/sim/types.ts';
-import { Arsenal, ARMS, C, FLAKE, FOES, G, Grace, POWERS, S, Sent, SENT, WEAPONS, type Cast, type Keeper, type PowerId, type Target } from '../src/sim/arsenal/index.ts';
+import { Arsenal, ARMS, C, FLAKE, FOES, G, Grace, GUISES, POWERS, S, Sent, SENT, WEAPONS, type Cast, type CastMove, type Keeper, type PowerId, type Target } from '../src/sim/arsenal/index.ts';
 
 const slab = (id: string, x: number, y: number, z: number, hx: number, hy: number, hz: number): Solid => ({ id, c: v(x, y, z), h: v(hx, hy, hz), yaw: 0 });
 /** A bare floor and bodies that only record what reaches them. */
@@ -21,7 +21,7 @@ const bolt: Cast = { element: 'fire', shape: { kind: 'bolt', speed: 12, r: 0.3, 
 
 describe('content', () => {
   const poem = JSON.parse(readFileSync('content/poem/longfellow.json', 'utf8')) as Record<string, string[]>;
-  const all = [...Object.values(POWERS), ...Object.values(WEAPONS), ...Object.values(FOES)].map(x => ({ id: x.id as string, source: x.source })); all.push({ id: 'sent', source: SENT.source });
+  const all = [...Object.values(POWERS), ...Object.values(WEAPONS), ...Object.values(FOES), ...Object.values(GUISES)].map(x => ({ id: x.id as string, source: x.source })); all.push({ id: 'sent', source: SENT.source });
   it.each(all)('$id quotes its line exactly and says what is ours', ({ source }) => { const [c, l] = source.ref.split('.').map(Number); expect(source.line).toBe(poem[c][l - 1]); expect(source.ours.length).toBeGreaterThan(20); });
   it('never gives Dante cold or dark', () => { for (const p of Object.values(POWERS)) for (const e of [p.element, ...p.casts.map(c => c.element)]) expect(['ice', 'dark']).not.toContain(e); });
   const ids = new Set([...Object.keys(HERO), ...Object.keys(ARMS)]);
@@ -35,7 +35,7 @@ describe('content', () => {
     expect(rate([ARMS.lash1, ARMS.lash2])).toBeLessThan(blade * 0.6); expect(rate([ARMS.pierce1, ARMS.pierce2])).toBeLessThan(blade * 1.02);
   });
   it('every foe warns for at least half a second, commits before it strikes, and is open after', () => {
-    for (const f of Object.values(FOES)) for (const [id, m] of Object.entries(f.moves)) {
+    for (const f of [...Object.values(FOES), ...Object.values(GUISES).map(g => ({ id: g.id, moves: { cast: g.move } as Record<string, CastMove> }))]) for (const [id, m] of Object.entries(f.moves)) {
       const first = Math.min(...m.hits.map(h => h.from), ...(m.casts ?? []).map(c => c.at)), last = Math.max(...m.hits.map(h => h.to), ...(m.casts ?? []).map(c => c.at));
       if (id !== 'therefore') expect(first, `${f.id} ${id}`).toBeGreaterThanOrEqual(0.5); expect(m.track, `${f.id} ${id}`).toBeLessThanOrEqual(last); expect(m.dur - m.open, `${f.id} ${id}`).toBeGreaterThan(0.45);
     }
@@ -87,6 +87,15 @@ describe('casts', () => {
   });
   it('a front moving at any speed skips no one', () => { for (let d = 0.6; d < 9.5; d += 0.13) { const f = field([{ id: 'a', p: v(0, 0, -d) }]); f.a.release('hand', v(), 0); f.run(0.7); expect(f.hits, `at ${d}`).toHaveLength(1); } });
   it('bounds of C are sane', () => { expect(C.shrink).toBeLessThan(1); });
+});
+
+describe('guises', () => {
+  it.each(Object.values(GUISES))('$id: its cast reaches Dante where it says it will, and can be left behind', g => {
+    const c = g.move.casts![0].cast, near = field([{ id: 'u', p: v(0, 0, -2.5) }]); near.a.foe(c, g.id, 'u', c.shape.kind === 'field' ? v() : v(0, 0, -2.5), Math.PI, v()); near.run(3); expect(near.hits.some(h => h.id === 'hero')).toBe(true);
+    const away = field([{ id: 'u', p: v(0, 0, -2.5) }]); away.a.foe(c, g.id, 'u', c.shape.kind === 'field' ? v() : v(0, 0, -2.5), Math.PI, v()); const h = away.body('hero'); away.run(3, () => { h.p.x += (h.p.x < 9 ? 7.6 : 0) * DT; h.p.z += (h.p.x < 9 ? 3 : 0) * DT; });
+    if (c.shape.kind !== 'ring' && c.shape.kind !== 'field') expect(away.hits.filter(q => q.id === 'hero')).toHaveLength(0);
+  });
+  it('two touches of frost freeze him, unless he holds the fire', () => { const { a } = field(); const k = GUISES.frozen.move.casts![0].cast.charge; a.cling('hero', 'ice', k); a.release('fire', v(), 0); a.cling('hero', 'ice', k); expect(a.held('hero')).toBe(false); a.cling('hero', 'ice', k); expect(a.held('hero')).toBe(true); });
 });
 
 describe('states', () => {

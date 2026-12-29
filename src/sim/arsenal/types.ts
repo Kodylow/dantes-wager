@@ -1,6 +1,6 @@
 import type { FoeMove, HeroMove } from '../combat/moves.ts';
 import type { Cast as Base, Element, Live, Nature, Power as BasePower, Status, Weapon as BaseWeapon } from '../combat/elements.ts';
-export type { Element, Status } from '../combat/elements.ts';
+export type { Element, Nature, Status } from '../combat/elements.ts';
 import type { V3 } from '../types.ts';
 
 /** The contract in `combat/elements.ts`, with the few things the runtime needs beyond it. Every radius is a true edge: what is drawn must match it. */

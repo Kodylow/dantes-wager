@@ -15,6 +15,7 @@ export { Grace, G, type Answer } from './grace.ts';
 export { POWERS } from './powers.ts';
 export { WEAPONS, ARMS, type ArmsMoveId } from './weapons.ts';
 export { FOES, FLAKE } from './foes.ts';
+export { GUISES, guiseOf, type Guise, type GuiseId } from './guises.ts';
 export { Sent, SENT, type Passage, type SentCue, type SentPhase } from './sent.ts';
 
 /** The sim's side. It keeps health, poise, parries, reactions and death; the arsenal keeps what is in the air and what clings to bodies. */
