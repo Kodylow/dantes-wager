@@ -46,7 +46,13 @@ export interface NimrodSpec extends Base {
   /** Where his spine meets the floor of the court, and the way he faces: at yaw 0 he looks to +Z. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The Minotaur at his full size: the cow, the Labyrinth, the horn, the bare fists and the slide. Rules and measures: `asterion/plan.ts`. */
+export interface AsterionSpec extends Base {
+  kind: 'asterion';
+  /** The middle of his court. At yaw 0 Dante comes in from +Z and the slide goes down towards -Z. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }

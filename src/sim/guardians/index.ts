@@ -9,6 +9,7 @@ import { Malebranche } from './malebranche.ts';
 import { Geryon } from './geryon.ts';
 import { Lucifer } from './lucifer.ts';
 import { Nimrod } from './nimrod.ts';
+import { Asterion } from './asterion.ts';
 export type * from './types.ts';
 
 function make(s: GuardianSpec): Guardian {
@@ -19,6 +20,7 @@ function make(s: GuardianSpec): Guardian {
     case 'geryon': return new Geryon(s);
     case 'lucifer': return new Lucifer(s);
     case 'nimrod': return new Nimrod(s);
+    case 'asterion': return new Asterion(s);
   }
 }
 const BTNS = ['jump', 'attack', 'parry', 'dodge', 'interact'] as const;
