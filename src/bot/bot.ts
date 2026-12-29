@@ -62,7 +62,7 @@ export class Bot {
   }
 }
 export interface Run { ok: boolean; time: number; deaths: number; reached: number; total: number; at: { x: number; y: number; z: number }; why: string; hash: string; states: Record<string, number>; wrath: number; parries: number }
-export function play(sim: Sim, profile = EXPERT, seed = 7, limit = 900, onTick?: (i: Input) => void): Run {
+export function play(sim: Sim, profile = EXPERT, seed = 7, limit = 1800, onTick?: (i: Input) => void): Run {
   const bot = new Bot(sim, profile, seed), states: Record<string, number> = {}; let why = 'time limit', wrath = 0, parries = 0;
   while (sim.time < limit && sim.tick < limit * 90) {
     if (sim.cutscene) { sim.endCutscene(); continue; }
