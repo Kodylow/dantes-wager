@@ -50,6 +50,9 @@ The star is drawn on the ground about him and in the corner of the screen, where
 ## Holding a throw back
 Guard and strike, and keep strike held: with the arm drawn back he waits, the world goes at a fifth of its speed, and the weapon's line lies on the floor with a ring round everyone it will meet. He turns with the lens. Let go and it flies; a spear held back wounds half as much again. It lasts about three real seconds (`T.far.aim`). A quick press throws at once, exactly as before.
 
+## Who he is
+Heaven sent him down, he knows it, and Hell is in his way. He stands upright with the blade loose, goes toward them, and never looks back at the dead. His sign is a cross whose lower arm is a sword, on his cloak and over his heart; `src/render/warrior/aura.ts` heats it with his streak and darkens it when he is hurt.
+
 ## What he may learn
 Nine techniques, three to a weapon, in `src/sim/warrior/arts.ts` with their lines. Each changes what a press already does; none adds a button. `sim.warrior.arts` holds the ones he has, and the book of lines fills it.
 
