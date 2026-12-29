@@ -1,0 +1,174 @@
+import { BufferAttribute, BufferGeometry, CubeRenderTarget, DataTexture, DoubleSide, DynamicDrawUsage, Euler, Group, HalfFloatType, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type Texture } from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as TSL from 'three/tsl';
+import { readScan } from '../../skins/scans.ts';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
+
+/*
+ * The scanned matter of the Dark Wood: great trees, crowns, ferns, stones, fallen wood, and the pictures they and the ground are dressed in.
+ * Made from CC0 scans by tools/places/wood.py. Everything here may be built at once; it stays plain until the files arrive.
+ */
+// TSL's published types do not follow long chains; see post/nodes.ts.
+type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
+const { attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, float, luminance, max, mix, normalize, normalMap, normalWorldGeometry, positionWorld, pmremTexture, pow, reflect, smoothstep, sqrt, texture, time, uniform, uv, vec2, vec3, vec4 } = T;
+const DIR = 'assets/places/wood/';
+
+// ---- pictures ----
+const one = (v: number[]) => { const t = new DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
+interface Pic { c: N; n: N }
+const pics = new Map<string, Pic>(), pic = (n: string): Pic => { let p = pics.get(n); if (!p) pics.set(n, p = { c: texture(one([90, 84, 76, 255])), n: texture(one([128, 128, 217, 255])) }); return p; };
+/** What the wood mirrors: one capture, taken where the player wakes. */
+export const mirror = new CubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true });
+interface Kit { shapes: Map<string, BufferGeometry> }
+let asked: Promise<Kit> | null = null;
+export function loadKit(): Promise<Kit> {
+  return asked ??= (async () => {
+    const l = new TextureLoader(), shapes = new Map<string, BufferGeometry>();
+    const get = async (url: string, srgb: boolean, flip: boolean) => { const t: Texture = await l.loadAsync(url); t.flipY = flip; if (srgb) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    const jobs = [...pics].map(async ([name, p]) => {
+      const shared = name === 'bark', at = shared ? 'assets/skins/' : DIR, flip = !SCANS.includes(name);
+      try { const [c, n] = await Promise.all([get(`${at}${name}-c.webp`, true, flip), name === 'crown' ? null : get(`${at}${name}-n.webp`, false, flip)]); p.c.value = c; if (n) p.n.value = n; } catch (e) { console.error(`the scan of ${name} could not be fetched`, e); }
+    });
+    jobs.push(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}kit.glb`).then(g => {
+      g.scene.updateMatrixWorld(true); g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set((m.geometry.name || m.name || m.parent!.name).replace(/\./g, ''), plain(m)); });
+    }, e => console.error('the trees of the wood could not be fetched', e)));
+    await Promise.all(jobs); return { shapes };
+  })();
+}
+/** Packed numbers back to floats, with the mesh's own place in them, so that shapes can be drawn by the hundred. */
+function plain(m: Mesh) {
+  const g = new BufferGeometry(), q = m.geometry; for (const [n, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) { const a = q.getAttribute(n); if (!a) continue; const f = new Float32Array(a.count * size); for (let i = 0; i < a.count; i++) { f[i * size] = a.getX(i); f[i * size + 1] = a.getY(i); if (size > 2) f[i * size + 2] = a.getZ(i); } g.setAttribute(n, new BufferAttribute(f, size)); }
+  g.setIndex(q.index); g.applyMatrix4(m.matrixWorld); g.computeBoundingSphere(); return g;
+}
+
+// ---- matter ----
+/** What the air of the region is like; life.ts eases these. */
+export const AIRY = { cold: uniform(new Vector3(0.05, 0.07, 0.08)), warm: uniform(new Vector3(0.6, 0.4, 0.2)), thin: uniform(0.012), low: uniform(0.05), floor: uniform(0), dawn: uniform(0.2) };
+const vc = attribute('color', 'vec3'), pw = positionWorld, slopes = (t: N, k = 1) => t.xy.mul(2).sub(1).mul(k), toView = (v: N) => cameraViewMatrix.mul(vec4(v, 0)).xyz;
+/** Slow patches over many metres. */
+const patch = (at: number, scale: number, oct = 3) => mx_fractal_noise_float(vec3(pw.xz.mul(scale).add(at), at * 0.37), oct);
+/** Moss over whatever lies open to the sky: colour, relief and roughness, and how much of it there is. */
+const mossOn = (nw: N, amount: N, grain: N) => { const m = pic('moss'), p = pw.xz.div(0.9), c = m.c.sample(p), n = m.n.sample(p), k = smoothstep(0.6, 0.92, nw.y.mul(0.55).add(amount).add(grain.mul(0.35)).add(c.a.mul(0.25))); return { c: c.rgb.mul(vec3(0.25, 0.225, 0.155)), n: slopes(n, 1.2), k }; };
+/** Bark: the shared scan, its grain following each limb, darker where rain runs and green where it lies. `kit`: vertex colour is baked shadow; otherwise it is a tone. */
+function barked(kit: boolean) {
+  const m = new MeshStandardNodeMaterial({ side: kit ? 0 : DoubleSide }), b = pic('bark'), q = uv(), q2 = q.mul(vec2(1, 0.61)).add(vec2(0.37, 0.13)), part = smoothstep(-0.12, 0.12, mx_noise_float(pw.mul(0.8))), c = mix(b.c.sample(q).rgb, b.c.sample(q2).rgb, part).mul(4), n = mix(b.n.sample(q), b.n.sample(q2), part), f = b.n.sample(q.mul(3.7)), tone = kit ? vc.r.mul(vc.r) : clamp(luminance(vc).mul(17), 0.12, 1.5);
+  const slow = mx_fractal_noise_float(pw.mul(vec3(0.5, 0.17, 0.5)), 3), run = smoothstep(0.05, 0.4, mx_noise_float(pw.mul(vec3(1.7, 0.13, 1.7)))), low = exp(max(pw.y.sub(AIRY.floor), 0).mul(-0.42)), s = slopes(n, 1.25).add(slopes(f, 0.45));
+  const nw = normalWorldGeometry, ms = mossOn(nw, slow.mul(0.62).add(low.mul(0.42)).sub(0.07), luminance(c).oneMinus()), base = c.mul(vec3(0.078, 0.067, 0.055)).mul(slow.mul(0.6).add(1)).mul(mix(1, 0.55, run));
+  m.colorNode = mix(base, ms.c, ms.k).mul(tone); const flat = mix(s, ms.n.mul(0.8), ms.k); m.normalNode = normalMap(vec3(flat, sqrt(float(1).sub(dot(flat, flat).min(0.9)))).normalize().mul(0.5).add(0.5));
+  m.roughnessNode = clamp(mix(n.z.mul(mix(1, 0.75, run)), 0.95, ms.k), 0.5, 1); m.aoNode = clamp(tone, 0, 1); return m;
+}
+export const bark = barked(false), barkKit = barked(true);
+/** The floor of the wood. Vertex colour carries shadow (r), wet (g) and moss (b). */
+const lain = (wet: N, green: N) => {
+  const nw = normalWorldGeometry, p = vec2(pw.x, pw.z.negate()), M = pic('mud'), L = pic('litter'), V = pic('leaves'), turn = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8)));
+  const vary = smoothstep(-0.15, 0.2, patch(3, 0.6, 2)), two = (t: N, a: number, b: number) => mix(t.sample(p.div(a)), t.sample(turn.div(b)), vary), mud = two(M.c, 2.1, 2.9), mudN = two(M.n, 2.1, 2.9), lit = two(L.c, 1.6, 2.3), litN = two(L.n, 1.6, 2.3), lea = two(V.c, 1.5, 2.2), leaN = two(V.n, 1.5, 2.2);
+  // Fallen leaves lie in drifts over black earth, thickest where nothing disturbs them, and the higher leaf shows first at each edge.
+  const kL = smoothstep(0.36, 0.6, patch(11, 0.23, 4).mul(0.8).add(lit.a.mul(0.42)).add(0.44).sub(wet.mul(0.5))), kV = smoothstep(0.4, 0.62, patch(29, 0.31, 3).mul(0.9).add(lea.a.mul(0.45)).add(0.17).sub(wet.mul(0.35)));
+  let c = mix(mud.rgb.mul(vec3(1.15, 1.05, 1)), lit.rgb.mul(vec3(1.0, 0.82, 0.64)), kL), s = mix(slopes(mudN, 1.3), slopes(litN, 1.5), kL), r = mix(mudN.z, litN.z, kL);
+  c = mix(c, lea.rgb.mul(vec3(0.95, 0.72, 0.5)), kV); s = mix(s, slopes(leaN, 1.5), kV); r = mix(r, leaN.z, kV);
+  const ms = mossOn(nw, green.add(patch(47, 0.35, 4).mul(0.6)), lit.a), all = mix(c, ms.c, ms.k), off = smoothstep(14, 60, pw.sub(cameraPosition).length()).mul(0.8);
+  // From a height the patches run together, as they do to the eye; left alone they look painted on.
+  return { c: mix(all, mix(luminance(all), float(0.035), 0.5).mul(vec3(1.12, 1, 0.78)), off), s: mix(s, ms.n, ms.k), r: mix(r, 0.95, ms.k), high: lit.a.mul(kL).mul(0.12).add(lea.a.mul(kV).mul(0.16)) };
+};
+export const soil = (() => {
+  const m = new MeshStandardNodeMaterial({ side: DoubleSide }), nw = normalWorldGeometry, top = smoothstep(0.5, 0.8, nw.y), M = pic('mud'), wet = vc.g, l = lain(wet, vc.b.mul(0.62).sub(0.57)), side = M.c.sample(vec2(pw.x.add(pw.z), pw.y).div(1.7)), sideN = M.n.sample(vec2(pw.x.add(pw.z), pw.y).div(1.7)); let { c, s, r } = l;
+  // Water stands where the ground sinks, black, and mirrors the light between the trees.
+  const pool = smoothstep(0.62, 0.74, wet.add(patch(61, 0.9, 2).mul(0.05)).sub(l.high)).mul(top), damp = smoothstep(0.2, 0.62, wet), ring = mx_noise_float(vec3(pw.xz.mul(2.3), time.mul(0.25)));
+  c = c.mul(mix(1, 0.5, damp)).mul(mix(1, 0.3, pool)); s = mix(s, vec2(ring.mul(0.012), ring.mul(-0.01)), pool); r = mix(r.mul(mix(1, 0.55, damp)), 0.05, pool);
+  c = mix(side.rgb.mul(vec3(0.55, 0.52, 0.5)), c, top); r = mix(sideN.z, r, top); const slow = patch(83, 0.07, 2).mul(0.5).add(1), shade = vc.r;
+  const bump = vec3(s.x, 0, s.y.negate()).mul(top).add(vec3(sideN.x.sub(0.5), sideN.y.sub(0.5), 0).mul(top.oneMinus())), W = normalize(nw.add(bump));
+  m.colorNode = c.mul(slow).mul(shade); m.normalNode = normalize(toView(W)); m.roughnessNode = clamp(r, 0.05, 1); m.aoNode = shade; m.envNode = vec3(0);
+  const E = normalize(pw.sub(cameraPosition)), f = pow(float(1).sub(max(dot(W, E.negate()), 0)), 5).mul(0.96).add(0.035); m.emissiveNode = pmremTexture(mirror.texture, reflect(E, W), r).rgb.mul(f).mul(mix(damp.mul(0.35).add(0.05), 1, pool)).mul(shade); return m;
+})();
+/** Living rock: a scanned face at two sizes, dark where rain runs down it, mossed on every shelf, and under leaves and earth wherever it lies flat. */
+export const rock = (() => {
+  const m = new MeshStandardNodeMaterial({ side: DoubleSide }), nw = normalWorldGeometry, k = nw.abs().pow(4), w = k.div(k.x.add(k.y).add(k.z).max(1e-4)), slow = mx_fractal_noise_float(pw.mul(0.21), 3), q = readScan('rock', pw, w, slow.mul(0.8).add(0.5), 4.2), d = readScan('rock', pw.add(3.7), w, slow.oneMinus(), 1.15);
+  const run = smoothstep(0.02, 0.4, mx_noise_float(pw.mul(vec3(0.9, 0.07, 0.9)))).mul(smoothstep(0.75, 0.4, nw.y)), lum = luminance(q.c), rel = q.g.add(d.g.mul(0.5)), W0 = normalize(nw.add(rel.sub(nw.mul(dot(rel, nw))).mul(1.15)));
+  let c = vc.mul(mix(q.c, vec3(lum), 0.4)).mul(luminance(d.c).mul(0.5).add(0.5)).mul(slow.mul(0.45).add(0.95)).mul(mix(1, 0.42, run)), r = q.r.mul(mix(0.95, 0.66, run));
+  const ms = mossOn(W0, slow.mul(0.5).sub(0.02), lum.oneMinus().mul(0.6)); c = mix(c, ms.c, ms.k); r = mix(r, 0.95, ms.k);
+  const l = lain(float(0.15), float(-0.3)), lie = smoothstep(0.8, 0.95, nw.y).mul(smoothstep(-0.02, 0.2, patch(17, 0.16, 4).add(0.17).sub(lum.sub(0.8).mul(0.3)))), W1 = normalize(nw.add(vec3(l.s.x, 0, l.s.y.negate())));
+  m.colorNode = mix(c, l.c.mul(0.8), lie); m.normalNode = normalize(toView(normalize(mix(W0, W1, lie)))); m.roughnessNode = clamp(mix(r, l.r, lie), 0.2, 1); return m;
+})();
+/** Still black water. */
+export const water = (() => {
+  const m = new MeshStandardNodeMaterial({ roughness: 0.05 }), a = mx_noise_float(vec3(pw.xz.mul(0.9), time.mul(0.12))), b = mx_noise_float(vec3(pw.zx.mul(0.8).add(9), time.mul(0.1))), W = normalize(vec3(a.mul(0.022), 1, b.mul(0.022))), E = normalize(pw.sub(cameraPosition));
+  m.colorNode = vec3(0.006, 0.008, 0.008); m.normalNode = normalize(toView(W)); m.envNode = vec3(0); m.emissiveNode = pmremTexture(mirror.texture, reflect(E, W), float(0.05)).rgb.mul(pow(float(1).sub(max(dot(W, E.negate()), 0)), 4).mul(0.9).add(0.04)); return m;
+})();
+const SCANS = ['fern', 'weed', 'rock', 'stump', 'trunk', 'branch'];
+/** A scan with its own picture. `leaf`: thin, so light comes through. */
+const scanned = (name: string, tint: [number, number, number], o: { leaf?: boolean; moss?: number } = {}) => {
+  const m = new MeshStandardNodeMaterial({ side: o.leaf ? DoubleSide : 0 }), p = pic(name), n = p.n.sample(uv()), ao = vc.r.mul(vc.r), slow = mx_noise_float(pw.mul(0.7)).mul(0.35).add(1); let c = p.c.sample(uv()).rgb.mul(vec3(...tint)).mul(slow), r = n.z;
+  m.normalNode = normalMap(vec3(slopes(n), sqrt(float(1).sub(dot(slopes(n), slopes(n)).min(0.9)))).normalize().mul(0.5).add(0.5));
+  if (o.moss) { const ms = mossOn(normalWorldGeometry, mx_noise_float(pw.mul(1.3)).mul(0.4).add(o.moss), luminance(c)); c = mix(c, ms.c, ms.k); r = mix(r, 0.95, ms.k); }
+  m.colorNode = c.mul(ao); m.roughnessNode = clamp(r.mul(0.85), 0.2, 1); m.aoNode = ao;
+  if (o.leaf) m.emissiveNode = c.mul(ao).mul(LIT).mul(pow(max(dot(normalize(pw.sub(cameraPosition)), KEY), 0), 3)).mul(0.5); return m;
+};
+/** The key light, for leaves the light shines through. */
+export const KEY = uniform(new Vector3(0, 0.5, -0.8).normalize()), LIT = uniform(new Vector3(1, 1, 1));
+const crown = (() => {
+  const m = new MeshLambertNodeMaterial({ side: DoubleSide }), p = pic('crown'), t = p.c.sample(uv()), grey = luminance(t.rgb), slow = mx_noise_float(pw.mul(0.12)); m.colorNode = mix(t.rgb, vec3(grey), 0.55).mul(mix(vec3(0.12, 0.095, 0.06), vec3(0.06, 0.075, 0.055), slow.mul(0.5).add(0.5))).mul(vc.r);
+  m.opacityNode = t.a.mul(smoothstep(2.2, 4.5, pw.sub(cameraPosition).length())); m.alphaTest = 0.42; m.emissiveNode = m.colorNode!.mul(LIT).mul(pow(max(dot(normalize(pw.sub(cameraPosition)), KEY), 0), 4).mul(5).add(0.3)) as never; return m;
+})();
+const crownGhost = (() => { const m = new MeshBasicNodeMaterial(); m.maskShadowNode = pic('crown').c.sample(uv()).a.greaterThan(0.42); /* a shadow heeds no opacityNode */ m.colorWrite = m.depthWrite = m.depthTest = false; m.shadowSide = DoubleSide; return m; })();
+const ghost = (() => { const m = new MeshBasicNodeMaterial(); m.colorWrite = m.depthWrite = m.depthTest = false; m.shadowSide = DoubleSide; return m; })();
+const MATTER: [RegExp, Material][] = [[/^tree/, barkKit], [/^thorn/, bark], [/^fern/, scanned('fern', [0.34, 0.4, 0.26], { leaf: true })], [/^weed/, scanned('weed', [0.42, 0.4, 0.3], { leaf: true })], [/^rock/, scanned('rock', [0.42, 0.42, 0.42], { moss: 0.12 })], [/^stump/, scanned('stump', [0.42, 0.4, 0.36], { moss: -0.1 })], [/^trunk/, scanned('trunk', [0.4, 0.38, 0.35], { moss: 0.02 })], [/^branch/, scanned('branch', [0.42, 0.4, 0.38])]];
+
+// ---- planting ----
+/** One plant: where it stands, how large, which way. */
+export interface Plant { /** Stands bare. */ bare?: boolean; x: number; y: number; z: number; s: number; yaw: number; tilt?: number; roll?: number }
+/** How far each thing is drawn, in metres, and whether it throws a shadow. */
+interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'far' }
+const dir = new Vector3(), flat = new Vector2();
+/** Many of one thing. Only those in front of the eye and near enough are drawn, the near ones in full. */
+class Bed {
+  private near: InstancedMesh; private far: InstancedMesh | null = null; private dim: InstancedMesh | null = null; private dark: InstancedMesh | null = null; private tops: InstancedMesh | null = null; /** What the crowns hold back of the sun: far less than one sees of them, or no light would reach the floor. */ private roof: InstancedMesh | null = null; private at: Matrix4[];
+  private list: Plant[]; private sort: Sort;
+  constructor(root: Group, list: Plant[], sort: Sort, shapes: Map<string, BufferGeometry>, leaves?: BufferGeometry, gaps?: BufferGeometry) {
+    this.list = list; this.sort = sort; const mat = MATTER.find(q => q[0].test(sort.near))![1], make = (n: string, m: Material, cast: boolean, most = list.length) => { const g = shapes.get(n); if (!g) throw new Error(`no ${n} in the kit`); return this.mesh(root, g, m, cast, most); };
+    this.near = make(sort.near, mat, sort.shade === 'self'); if (sort.far) this.far = make(sort.far, mat, false); if (sort.dim) this.dim = make(sort.dim, mat, false); if (sort.shade === 'far') this.dark = make(sort.far!, ghost, true); if (leaves) this.tops = this.mesh(root, leaves, crown, false, list.length); if (gaps) this.roof = this.mesh(root, gaps, crownGhost, true, list.length);
+    this.at = list.map(p => new Matrix4().makeRotationFromEuler(new Euler(p.tilt ?? 0, p.yaw, p.roll ?? 0, 'YXZ')).scale(dir.setScalar(p.s)).setPosition(p.x, p.y, p.z));
+  }
+  private mesh(root: Group, g: BufferGeometry, m: Material, cast: boolean, most: number) { const o = new InstancedMesh(g, m, Math.max(1, most)); o.instanceMatrix.setUsage(DynamicDrawUsage); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.receiveShadow = !cast || m !== ghost && m !== crownGhost; root.add(o); return o; }
+  /** Shares the list out by distance and by whether the eye could see it. */
+  share(x: number, z: number, look: Vector2, cos: number, far: number, near: number) {
+    const { sort } = this, reach = sort.reach * near, swap = (sort.swap ?? 999) * near, fade = (sort.fade ?? 999) * near, most = Math.min(reach, far); let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+    for (let i = 0; i < this.list.length; i++) {
+      const p = this.list[i], dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > most) continue; const seen = l < 14 || dx * look.x + dz * look.y > l * cos - 9;
+      if (this.dark && l < 34 * near) { this.dark.setMatrixAt(c++, this.at[i]); if (this.roof && !p.bare) this.roof.setMatrixAt(f++, this.at[i]); } if (this.tops && !p.bare && (seen || l < 30)) this.tops.setMatrixAt(d++, this.at[i]); if (!seen) continue; if (l < swap || !this.far) this.near.setMatrixAt(a++, this.at[i]); else if (l < fade || !this.dim) this.far.setMatrixAt(b++, this.at[i]); else this.dim.setMatrixAt(e++, this.at[i]);
+    }
+    for (const [o, n] of [[this.near, a], [this.far, b], [this.dim, e], [this.dark, c], [this.roof, f], [this.tops, d]] as const) if (o) { o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; }
+  }
+}
+/** Everything the wood repeats. Filled once the kit is here; until then it is empty. */
+export class Beds {
+  root = new Group(); private beds: Bed[] = []; private last = [1e9, 0, 0, 0];
+  plant(list: Plant[], sort: Sort, shapes: Map<string, BufferGeometry>, leaves?: BufferGeometry, gaps?: BufferGeometry) { if (list.length) this.beds.push(new Bed(this.root, list, sort, shapes, leaves, gaps)); }
+  /** `near` under 1 draws things in as from further off: for places where much else has to be drawn. */
+  update(x: number, z: number, lx: number, lz: number, far: number, near = 1) {
+    const L = this.last; flat.set(lx, lz); if (flat.lengthSq() < 0.01) flat.set(0, -1); flat.normalize(); if (Math.hypot(x - L[0], z - L[1]) < 1.5 && flat.x * L[2] + flat.y * L[3] > 0.995) return; this.last = [x, z, flat.x, flat.y];
+    for (const b of this.beds) b.share(x, z, flat, 0.35, far, near);
+  }
+  get empty() { return !this.beds.length; }
+}
+/** Sprays of leaves about the boughs of a great tree: broad, layered, open below. */
+export function sprays(rand: () => number, count: number, H = 30) {
+  const pos: number[] = [], nor: number[] = [], q: number[] = [], col: number[] = [], idx: number[] = [], a = new Vector3(), b = new Vector3(), n = new Vector3(), c = new Vector3();
+  for (let i = 0; i < count; i++) {
+    const y = 9.5 + rand() ** 0.8 * (H - 8), out = (3 + 6.5 * Math.sin(Math.min(1, (H + 3 - y) / 17) * 1.5)) * (0.45 + 0.55 * rand()), g = rand() * 6.283, s = 1.25 + rand() * 1.2; c.set(Math.cos(g) * out, y + (rand() - 0.5), Math.sin(g) * out);
+    n.set(rand() - 0.5, 0.75 + rand() * 0.5, rand() - 0.5).normalize(); if (i % 3 === 0) n.set(Math.cos(g), 0.3, Math.sin(g)).normalize(); a.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(n).normalize(); b.crossVectors(n, a); const o = pos.length / 3, tx = i % 2 * 0.5, ty = (i >> 1) % 2 * 0.5, lit = 0.35 + 0.65 * Math.min(1, out / 8) * (0.6 + 0.4 * y / H);
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(c.x + (a.x * u + b.x * v) * s, c.y + (a.y * u + b.y * v) * s - (u * u * v * v) * 0.25, c.z + (a.z * u + b.z * v) * s); const e = new Vector3(c.x, (y - 15) * 0.7 + 4, c.z).normalize(); nor.push(e.x, e.y, e.z); q.push(tx + (u + 1) / 4, ty + (v + 1) / 4); col.push(lit, lit, lit); }
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(q), 2)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.setIndex(idx); return g;
+}
+
+// ---- air ----
+/** Colour of the far air along a level direction. The sky meets the ground in this. */
+export const airColour = (d: N): N => { const az = max(d.z.negate(), 0), k = pow(az, 11).mul(AIRY.dawn).mul(smoothstep(-0.25, 0.12, d.y)); return mix(AIRY.cold.mul(pow(az, 2).mul(0.7).add(0.65)), AIRY.warm, clamp(k, 0, 1)); };
+export const airNode = () => {
+  const v = pw.sub(cameraPosition), l = v.length().max(0.01), d = v.div(l), H = float(2.6), y0 = clamp(cameraPosition.y.sub(AIRY.floor).div(H), 0, 9), y1 = clamp(pw.y.sub(AIRY.floor).div(H), 0, 9), dy = y1.sub(y0), e0 = exp(y0.negate()), e1 = exp(y1.negate());
+  // Mist that lies: the exact sum of its thickness along the line of sight, heaped and torn by slow noise.
+  const sum = mix(e0, e0.sub(e1).div(dy.abs().max(0.02).mul(dy.sign().add(0.001).sign())), smoothstep(0.02, 0.05, dy.abs())), heap = mx_fractal_noise_float(vec3(pw.x.mul(0.055).add(time.mul(0.02)), pw.y.mul(0.16), pw.z.mul(0.055).add(time.mul(0.012))), 2).mul(1.1).add(1).clamp(0.15, 2);
+  /* Never quite whole: what stands far off stays a shade darker than the air, as trees in mist do, and does not become a hole cut in the hill. */ return T.fog(airColour(d), float(0.9).mul(float(1).sub(exp(l.mul(AIRY.thin).add(l.mul(AIRY.low).mul(sum).mul(heap).mul(smoothstep(2, 22, l))).negate()))));
+};
