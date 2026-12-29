@@ -12,6 +12,7 @@ import { ACTIONS, type ControlAction } from './input.ts';
 import type { V3 } from '../sim/types.ts';
 import { Cues, type Eye } from './cues.ts';
 import { asVerse } from '../story/verse.ts';
+import { plain } from '../story/plain.ts';
 import { art, h } from './dom.ts';
 import { Flame } from './flame.ts';
 import { Nav } from './nav.ts';
@@ -186,7 +187,7 @@ export class Hud {
   }
 
   subtitle(l: Line | null) {
-    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
+    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; const p = plain(l); el('txt', this.sub).append(h('span', {}, p ?? asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
   }
   /** The name of a foe met for the first time, written large while the world holds still. */
   meet(m: { name: string; under: string } | null) { if (!m) { this.met?.classList.remove('on'); return; } this.met ??= el('meet', this.root); const [a, ...rest] = m.name; this.met.replaceChildren(h('b', {}, h('i', {}, a), rest.join('')), h('span', {}, m.under)); void this.met.offsetWidth; this.met.classList.add('on'); }

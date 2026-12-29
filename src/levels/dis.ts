@@ -139,7 +139,7 @@ save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, f
 const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
 // Matted hair hangs across the way on until he has turned: there is no leaping past the centre.
 put('b', 'void', 6.7, FACE + 11, HAUNCH_Z - 7, 1.2, 40, 31).id = 'bar';
-const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb while you weigh so little' }] };
+const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'dis-turn' }, { do: 'objective', text: 'Climb while you weigh so little' }] };
 triggers.push(turned);
 
 // ---- 5. Up the thigh, through "the opening of a rock" (34.85) ------------------------------------------------------------
