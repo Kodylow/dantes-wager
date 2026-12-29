@@ -1,13 +1,13 @@
 import { hash, loudness, seeded, type Buf } from '../sfx/dsp.ts';
-import type { Inst } from './scores.ts';
+import type { Inst } from './craft.ts';
 
 /** Ensembles are built once in an OfflineAudioContext, off the main thread, and kept as short stereo loops, so playing a note costs one buffer source and one gain. */
 const LOOP = 5, FADE = 1, PRE = 0.4;
 /** Loops are long and hold nothing above 11 kHz; struck sounds are short and keep their edge. */
 const rateOf = (i: Inst) => LOOPED.has(i) ? 24000 : 48000;
 export interface Sample { b: AudioBuffer; loop: boolean; root: number }
-const LOOPED = new Set<Inst>(['choir_u', 'choir_o', 'choir_a', 'choir_ice', 'strings', 'organ']);
-const STEP: Partial<Record<Inst, number>> = { bell: 7, bell_major: 7, glass: 7, organ: 5 }, FIXED: Partial<Record<Inst, number>> = { doum: 45, tak: 45, wing: 39 };
+const LOOPED = new Set<Inst>(['choir_u', 'choir_o', 'choir_a', 'choir_ice', 'strings', 'organ', 'brass', 'trem', 'solo', 'reed']);
+const STEP: Partial<Record<Inst, number>> = { bell: 7, bell_major: 7, glass: 7, harp: 7, organ: 5 }, FIXED: Partial<Record<Inst, number>> = { doum: 45, tak: 45, wing: 39, taiko: 45, anvil: 45, tam: 45 };
 export const anchor = (i: Inst, m: number) => FIXED[i] ?? Math.round(m / (STEP[i] ?? 4)) * (STEP[i] ?? 4);
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
@@ -38,8 +38,19 @@ const PARTIALS: Partial<Record<Inst, [number, number, number][]>> = { // [ratio,
   glass: [[1, 1, 1.5], [2.32, 0.1, 0.7], [4.25, 0.05, 0.3], [1.003, 0.6, 1.5]],
   doum: [[1, 1, 0.2], [1.59, 0.4, 0.09], [2.14, 0.25, 0.06], [2.65, 0.15, 0.045]], tak: [[3.6, 0.5, 0.05], [5.1, 0.4, 0.035], [7.7, 0.35, 0.025]],
   wing: [[0.5, 1, 0.7], [0.79, 0.4, 0.4]],
+  /** A skin two metres across: the pitch is mostly in the belly. */
+  taiko: [[0.5, 0.8, 0.3], [0.8, 0.6, 0.2], [1.13, 0.55, 0.15], [1.47, 0.4, 0.11], [2.05, 0.3, 0.08], [2.9, 0.2, 0.06]],
+  anvil: [[7.1, 1, 0.42], [11.3, 0.7, 0.3], [16.9, 0.5, 0.2], [23.4, 0.3, 0.11], [31.2, 0.2, 0.07]],
+  /** Plucked a fifth of the way along the string, so every fifth partial is missing. */
+  harp: Array.from({ length: 12 }, (_, k): [number, number, number] => [k + 1, Math.abs(Math.sin(Math.PI * (k + 1) / 5)) / (k + 1) ** 0.9, 1.25 / (k + 1) ** 0.75]),
+  /** A great bronze disc: low notes at once, then the shimmer blooms and dies first. */
+  tam: Array.from({ length: 26 }, (_, k): [number, number, number] => { const x = 0.62 * 1.137 ** k * (1 + 0.03 * Math.sin(k * 7.3)); return [x, 1 / (1 + k * 0.07), 2.6 / (1 + 0.16 * k)]; }),
 };
-const LEN: Partial<Record<Inst, number>> = { bell: 6, bell_major: 6, glass: 5, doum: 1, tak: 0.4, wing: 3 };
+const LEN: Partial<Record<Inst, number>> = { bell: 6, bell_major: 6, glass: 5, doum: 1, tak: 0.4, wing: 3, taiko: 2.2, anvil: 1.8, harp: 4, tam: 7 };
+/** Seconds until a struck partial is at its loudest. */
+const bloom = (i: Inst, ratio: number) => i === 'wing' ? 0.35 : i === 'glass' ? 0.012 : i === 'tam' ? 0.004 + 0.05 * ratio : 0.003;
+/** The scrape or skin in a struck sound: [Hz, Q, level, attack, decay]. */
+const STRIKE: Partial<Record<Inst, [number, number, number, number, number]>> = { wing: [190, 0.6, 2.2, 0.5, 0.45], doum: [420, 0.7, 0.7, 0.003, 0.03], tak: [2300, 0.8, 0.9, 0.002, 0.022], taiko: [620, 0.45, 2.2, 0.003, 0.045], anvil: [4200, 0.7, 0.5, 0.002, 0.012], harp: [1900, 0.8, 0.12, 0.002, 0.01], tam: [700, 0.4, 0.5, 0.02, 0.5] };
 
 async function build(i: Inst, m: number): Promise<Sample> {
   const RATE = rateOf(i), loop = LOOPED.has(i), len = loop ? PRE + LOOP + FADE : LEN[i]!, c = new OfflineAudioContext(2, Math.ceil(len * RATE), RATE), r = seeded(hash(i + m)), f = hz(m), top = Math.max(1, Math.floor(RATE * 0.46 / f)), out = gain(c, 0.1); out.connect(c.destination);
@@ -53,13 +64,28 @@ async function build(i: Inst, m: number): Promise<Sample> {
   } else if (i === 'strings') {
     const w = wave(c, Math.min(top, 80), h => 1 / h * (1 + 0.5 * Math.cos(h * 0.9)), r), body = gain(c, 1); let x: AudioNode = body; for (const [F, q, db] of [[95, 1.2, -2], [240, 1.5, 3], [480, 2, 3], [1200, 1, -4], [2600, 1.2, 6]]) x = x.connect(filter(c, 'peaking', F, q, db)); x.connect(filter(c, 'lowpass', Math.min(7000, 1900 + 9 * f), 0.5)).connect(out);
     for (let k = 0; k < 6; k++) player(c, w, f, r, { spread: 8, vib: 7, drift: 6 }).connect(pan(c, (k - 2.5) / 4)).connect(body); const bow = noise(c, len, 7); bow.connect(filter(c, 'bandpass', 1700, 0.6)).connect(gain(c, 0.05)).connect(body); bow.start();
+  } else if (i === 'brass') {
+    // Four horns and trombones, closed above 1.5 kHz as if heard down a gallery. Louder notes are opened by the score, not here.
+    const w = wave(c, Math.min(top, 60), h => h ** -0.55 / (1 + (h * f / 1500) ** 2.4), r); let x: AudioNode = gain(c, 1); const body = x; for (const [F, q, db] of [[260, 1, 2], [560, 1.3, 4], [1250, 1.4, 3]]) x = x.connect(filter(c, 'peaking', F, q, db)); x.connect(filter(c, 'highpass', 45, 0.6)).connect(out);
+    for (let k = 0; k < 4; k++) player(c, w, f, r, { spread: 6, vib: 2, drift: 4 }).connect(pan(c, (k - 1.5) / 2.6)).connect(body); const air = noise(c, len, 13); air.connect(filter(c, 'bandpass', 900, 0.7)).connect(gain(c, 0.012)).connect(body); air.start();
+  } else if (i === 'trem') {
+    // Each bow shakes in its own time: the edge of the seat.
+    const w = wave(c, Math.min(top, 70), h => 1 / h * (1 + 0.4 * Math.cos(h * 1.3)), r), body = gain(c, 1); body.connect(filter(c, 'peaking', 2300, 1, 4)).connect(filter(c, 'lowpass', Math.min(6500, 1800 + 8 * f), 0.5)).connect(out);
+    for (let k = 0; k < 6; k++) { const g = gain(c, 0.55), l = c.createOscillator(); l.type = 'triangle'; l.frequency.value = 10.5 + 2.6 * r(); l.connect(gain(c, 0.45)).connect(g.gain); l.start(r() * 0.09); player(c, w, f, r, { spread: 9, vib: 0, drift: 6 }).connect(g).connect(pan(c, (k - 2.5) / 3)).connect(body); }
+  } else if (i === 'solo') {
+    // One person, close, never quite steady. A second, fainter, is the same voice coming back off the rock.
+    const w = wave(c, Math.min(top, 80), h => h ** -1.15, r), size = m > 57 ? 1.16 : 1; for (const [a, p] of [[1, -0.08], [0.22, 0.7]]) { const mix = gain(c, a), place = pan(c, p); place.connect(out); player(c, w, f, r, { spread: a === 1 ? 0 : 6, vib: 21, drift: 5 }).connect(mix); const air = noise(c, len, 41); air.connect(gain(c, 0.035)).connect(mix); air.start(); for (const [F, db, bw] of [[520, 0, 110], [960, -5, 130], [2750, -10, 180], [3150, -13, 200]]) mix.connect(filter(c, 'bandpass', F * size, F / bw * 0.8)).connect(gain(c, 10 ** (db / 20))).connect(place); mix.connect(filter(c, 'lowpass', 340, 0.5)).connect(gain(c, 0.2)).connect(place); }
+  } else if (i === 'reed') {
+    // Shawm and bladder pipe: all nose.
+    const w = wave(c, Math.min(top, 60), h => (h % 2 ? 1 : 0.7) * h ** -0.35 / (1 + (h * f / 2600) ** 2), r), body = gain(c, 1); body.connect(filter(c, 'peaking', 1150, 2.2, 9)).connect(filter(c, 'peaking', 380, 1.5, -5)).connect(filter(c, 'lowpass', 4200, 0.6)).connect(out);
+    for (let k = 0; k < 2; k++) player(c, w, f, r, { spread: 9, vib: 9, drift: 8 }).connect(pan(c, k - 0.5)).connect(body);
   } else if (i === 'organ') {
     for (const [ratio, a, h] of [[1, 1, 12], [1.001, 0.5, 8], [2, 0.5, 8], [3, 0.16, 5], [4, 0.2, 4], [0.5, 0.4, 3]]) { const s = player(c, wave(c, Math.max(1, Math.min(h, Math.floor(top / ratio))), n => n ** -1.4, r), f * ratio, r, { spread: 1.5, vib: 0, drift: 0.7 }); s.connect(gain(c, a)).connect(pan(c, r() * 0.8 - 0.4)).connect(out); }
     const wind = noise(c, len, 5); wind.connect(filter(c, 'bandpass', 900, 0.5)).connect(gain(c, 0.012)).connect(out); wind.start();
   } else {
-    const drum = i === 'doum' || i === 'tak' || i === 'wing';
-    for (const [ratio, a, tau] of PARTIALS[i]!) { if (f * ratio > RATE * 0.45) continue; for (const side of drum ? [0] : [-1, 1]) { const s = c.createOscillator(), g = gain(c, 0), F = f * ratio * (1 + side * 0.0006); s.frequency.setValueAtTime(F * (drum && i !== 'tak' ? 1.35 : 1), 0); if (drum) s.frequency.setTargetAtTime(F, 0, 0.03); g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(a, i === 'wing' ? 0.35 : i === 'glass' ? 0.012 : 0.003); g.gain.setTargetAtTime(0, i === 'wing' ? 0.35 : 0.012, tau * (drum ? 1 : (72 / Math.max(48, m)))); s.connect(g).connect(pan(c, side * 0.5)).connect(out); s.start(); } }
-    if (i !== 'glass') { const s = noise(c, len, 9), g = gain(c, 0), [F, q, a, up, tau] = i === 'wing' ? [190, 0.6, 2.2, 0.5, 0.45] : i === 'doum' ? [420, 0.7, 0.7, 0.003, 0.03] : i === 'tak' ? [2300, 0.8, 0.9, 0.002, 0.022] : [3200, 0.7, 0.1, 0.002, 0.012]; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(a, up); g.gain.setTargetAtTime(0, up, tau); s.connect(filter(c, 'bandpass', F, q)).connect(g).connect(out); s.start(); }
+    const drum = i === 'doum' || i === 'tak' || i === 'wing' || i === 'taiko', up0 = i === 'wing' ? 0.35 : 0.012;
+    for (const [ratio, a, tau] of PARTIALS[i]!) { if (f * ratio > RATE * 0.45) continue; for (const side of drum ? [0] : [-1, 1]) { const s = c.createOscillator(), g = gain(c, 0), F = f * ratio * (1 + side * 0.0006); s.frequency.setValueAtTime(F * (drum && i !== 'tak' ? 1.35 : 1), 0); if (drum) s.frequency.setTargetAtTime(F, 0, 0.03); g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(a, bloom(i, ratio)); g.gain.setTargetAtTime(0, Math.max(up0, bloom(i, ratio)), tau * (drum || FIXED[i] ? 1 : (72 / Math.max(48, m)))); s.connect(g).connect(pan(c, side * 0.5)).connect(out); s.start(); } }
+    if (i !== 'glass') { const s = noise(c, len, 9), g = gain(c, 0), [F, q, a, up, tau] = STRIKE[i] ?? [3200, 0.7, 0.1, 0.002, 0.012]; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(a, up); g.gain.setTargetAtTime(0, up, tau); s.connect(filter(c, 'bandpass', F, q)).connect(g).connect(out); s.start(); }
   }
   const raw = await c.startRendering(), n = loop ? LOOP * RATE : raw.length, b = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: RATE }), ch: Buf[] = [];
   for (let k = 0; k < 2; k++) { const x = raw.getChannelData(k); let y: Buf; if (loop) { const p = PRE * RATE, X = FADE * RATE; y = x.slice(p, p + n) as Buf; for (let j = 0; j < X; j++) { const u = j / X * Math.PI / 2; y[j] = x[p + j] * Math.sin(u) + x[p + n + j] * Math.cos(u); } } else { y = x.slice() as Buf; const T = Math.floor(0.05 * RATE); for (let j = 0; j < T; j++) y[n - 1 - j] *= j / T; } ch.push(y); }
