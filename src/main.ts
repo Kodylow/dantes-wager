@@ -7,6 +7,7 @@ import { Menus, type Group, type Host, type Row } from './ui/menus.ts';
 import { roll } from './ui/rivals.ts';
 import { Moment } from './notes/moment.ts';
 import { newId, Post, type Note, type Pictures, type Shelf, type Store } from './notes/post.ts';
+import { attic } from './notes/attic.ts';
 import { NotePad } from './ui/note.ts';
 import { codeName } from './ui/input.ts';
 import { readSave, writeSave } from './save.ts';
@@ -55,15 +56,15 @@ function settings(): Group[] {
       !!cam && !!rail && { kind: 'toggle', label: 'Camera follows you', get: () => g.rail.opts.autoAlign, set: v => cam({ autoAlign: v }) }) },
   ];
 }
-/** Notes made while playing, in the preview only: `VITE_PREVIEW`, or `?notes` when working on them. The page's own host keeps them. */
-const noting = preview || q.has('notes'), taker = noting ? new Moment(g) : null;
+/** Notes made while playing. The preview page's own host keeps them; anywhere else the player saves them to a file. Not where a tool is at work, unless it asks with `?notes`. */
+const noting = !test || q.has('notes'), taker = noting ? new Moment(g) : null;
 /** B, or the next one along if the player has given B a use of its own. */
 const noteKey = () => ['KeyB', 'KeyN', 'KeyH', 'KeyY'].find(c => !Object.values(g.ctl.bindings).some(l => l.includes(c))) ?? '';
 const host: Host = {
   cantos: () => [...ORDER, ...(preview ? ['slaughter', 'arena-nimrod', 'arena-asterion', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
-  note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); } },
+  note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
   resume: () => play(), gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id),
@@ -84,8 +85,7 @@ const menus = new Menus(ui, host, hud.nav); menus.onCover = open => { if (open) 
 const { post, pad } = taker ? notes(taker) : { post: null, pad: null };
 function notes(taker: Moment) {
   const claude = (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude, use = async <T>(name: string) => { try { return (await claude?.use(name) ?? null) as T | null; } catch { return null; } }, build = import.meta.env.VITE_BUILD ?? 'dev';
-  let keep: Storage | null = null; try { keep = localStorage; } catch { /* blocked */ }
-  const post = new Post(use<Store>('db'), use<Shelf>('assets'), keep ?? { getItem: () => null, setItem: () => {} }); let back: (() => void) | null = null, moment: unknown, pictures: Promise<Pictures> = Promise.resolve({});
+  const post = new Post(use<Store>('db'), use<Shelf>('assets'), attic()); let back: (() => void) | null = null, moment: unknown, pictures: Promise<Pictures> = Promise.resolve({});
   const pad = new NotePad(ui, hud.nav, {
     open: () => {
       if (gauge || g.opening || !g.sim) { pad.tell(gauge ? 'Notes can be made when the speed test is over.' : 'The level is still opening. Press again in a moment.'); return false; } const was = { paused: g.paused, halted: hud.halted }; g.paused = hud.halted = true; // stopped first, or letting go of the mouse would open the pause page
@@ -93,12 +93,19 @@ function notes(taker: Moment) {
       back = () => { if (was.paused) hud.halted = was.halted; else play(); }; return true;
     },
     close: () => { back?.(); back = null; },
-    send: (tag, words) => { const at = new Date(), n: Note = { id: newId(at), at: at.toISOString(), tag, words, build, moment, pictures: {} }, had = post.sent; pad.tell('Noted.'); void pictures.then(p => post.add(n, p)).then(() => { if (post.sent > had) pad.tell(post.sent === 1 ? 'Noted and sent.' : `Noted and sent. ${post.sent} so far.`); else pad.tell(`Kept in this browser. ${post.waiting.length} not sent yet.`, () => post.written()); }); },
+    send: (tag, words) => { const at = new Date(), n: Note = { id: newId(at), at: at.toISOString(), tag, words, build, moment, pictures: {} }, had = post.sent; pad.tell('Noted.'); void pictures.then(p => post.add(n, p)).then(async () => {
+      if (post.sent > had) pad.tell(post.sent === 1 ? 'Noted and sent.' : `Noted and sent. ${post.sent} so far.`); else pad.tell(await post.sends() ? `Noted, but not sent yet. ${post.waiting.length} kept here.` : post.kept ? `Noted. ${post.waiting.length} kept in this browser. Save them to a file from the pause page.` : `Noted, but this browser will lose it. Save it to a file from the pause page before you close.`, true);
+    }); },
   });
   addEventListener('keydown', e => { if (e.code !== noteKey() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || pad.up || hud.nav.idle || (e.target as HTMLElement | null)?.closest?.('input[type=text],textarea')) return; e.preventDefault(); pad.open(); }, true);
   // Says that the way is open, before anybody has written a thing.
   void use<Store>('db').then(async db => { await db?.doc(`visits/${newId()}`).set({ at: new Date().toISOString(), build, browser: navigator.userAgent }); }).catch(() => {});
   return { post, pad };
+}
+/** Hands the notes that wait to the browser as one file to save. */
+async function saveNotes() {
+  const f = await post?.file(); if (!f) return; const a = document.createElement('a'), url = a.href = URL.createObjectURL(f.blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  pad?.tell(`${f.ids.length === 1 ? 'One note' : `${f.ids.length} notes`} in ${f.name}, among your downloads.${f.left ? ` ${f.left} more for another file: choose it again.` : ''}`, true);
 }
 /** Take the mouse, unless a choice on the screen needs it. */
 function grab() {
