@@ -11,6 +11,8 @@ export const T = {
   hop: { cut: 4.2, least: 0.07, fall: 1.5, floor: 1 },
   /** A dash in the air, once until his feet or his hands find something. `safe`: seconds for which nothing touches him. `after`: speed kept. */
   dash: { v: 14, secs: 0.16, safe: 0.15, after: 3, from: 0.06 },
+  /** Height. `leap`: how hard the second leap in the air throws him up. `near`: this close above a floor a press waits for the floor. `lost`: falling faster than this, nothing helps. On a wall within `reach` he runs `along` it for `time` seconds, rising at first by `lift`, or straight up from `up` for `climb` seconds; a jump throws him `off` it (or, from a run up, `kick`) and `rise` up. `spring`: a leap up a wall he climbs. */
+  soar: { leap: 8.4, lost: 17, reach: 1, along: 7.4, time: 0.95, lift: 2.6, up: 7.6, climb: 0.5, off: 6.6, kick: 6.6, rise: 7.8, /** `hitch`: what that was before he learned to. */ hitch: 6.5, /** So long after a leap off a wall he can't steer. */ free: 0.72, spring: 9 },
   /** Seconds after the last hit of a cut that landed before a dodge or a parry may cut in: long enough to see it land. */ landed: 0.05,
   /** Half his breadth where a blow or an arrow is concerned: what brushes the cloak has missed. */
   hurtR: 0.3, arrowR: 0.35, /** What a proper foe's blow does now, as a share of what its move says: the slimmer mark and the last chance are paid for here. */ elite: 1.12,
