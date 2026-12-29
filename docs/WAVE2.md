@@ -76,8 +76,8 @@ This comes before everything else, and its pull requests are merged first. Where
 | Thread | Owns |
 | --- | --- |
 | Combat | `src/sim/combat/{fight,moves,grasp}.ts`, `src/render/fight/**` except `execution.ts`, `src/render/body/**` except `finishcuts.ts`, `camera.ts` in play. What Dante does and what a blow does: flow, quick kills, streak, shield, throws, severing, blood, hit stop. |
-| Horde | `src/sim/horde/**`, `src/render/horde/**`, the slaughter level. Steering, places round Dante, surging and breaking; drawing crowds; dead bodies as physics; scenery that breaks. |
-| Finishers | `src/sim/combat/executions.ts`, `src/render/body/finishcuts.ts`, `src/render/fight/execution.ts`. The long staged kills on an elite, a brute, a guardian or the last of a crowd. |
+| Horde (now the Powers thread) | `src/sim/horde/**`, `src/render/horde/**`, the slaughter level. Steering, places round Dante, surging and breaking; drawing crowds; dead bodies as physics; scenery that breaks. |
+| Finishers (now the Combat thread) | `src/sim/combat/executions.ts`, `src/render/body/finishcuts.ts`, `src/render/fight/execution.ts`. The long staged kills on an elite, a brute, a guardian or the last of a crowd. |
 | Powers | `src/sim/arsenal/**`, `src/render/arsenal/**`. When a great power comes and what it does to whom. |
 | Elements | `src/sim/elements/**`, `src/render/elements/**`. How a wave, a wall of fire, a whirlwind, torn earth or a freezing front moves and looks. |
 | Tools | Bodies, motion and cheap crowd bodies in `public/assets/**`, `src/render/assets/**`. |
