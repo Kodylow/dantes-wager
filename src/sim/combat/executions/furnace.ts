@@ -17,6 +17,9 @@ export const furnace = make({
     { from: 2.35, to: 2.72, on: 'stage', eye: [[-1.9, 0.75, -0.3], [-1.75, 0.7, -0.4]], look: [0, 0.6, -1.2], fov: 42, shake: 0.4 },
     // The one push: the fire goes down behind its ribs.
     { from: 2.72, to: 3.6, on: 'stage', eye: [[-1.9, 0.85, -1.9], [-1.55, 0.75, -1.8]], look: [[0, 0.5, -1.2], [0, 0.48, -1.2]], fov: [42, 40], shake: 0.25, blur: 0.3 },
-    { from: 3.6, to: 4.6, on: 'stage', eye: [[2.0, 0.4, 1.1], [2.2, 0.4, 1.5]], look: [[-0.1, 0.85, -1.1], [-0.1, 0.95, -1.0]], fov: 48, shake: 0.4 },
+    // Close along the floor: what is in it wants out. His face goes up out of the picture.
+    { from: 3.6, to: 3.93, on: 'stage', eye: [[-1.7, 0.42, -1.75], [-1.6, 0.4, -1.65]], look: [[0, 0.28, -1.2], [0, 0.26, -1.2]], fov: [34, 30], shake: 0.7, blur: 0.3 },
+    // From its own side: nothing of his is before the fire, and he walks out of the picture as it goes.
+    { from: 3.93, to: 4.6, on: 'stage', eye: [[-2.5, 0.42, -1.0], [-2.75, 0.45, -0.9]], look: [[0, 0.68, -0.9], [0, 0.8, -0.7]], fov: 50, shake: 0.4 },
   ],
 });
