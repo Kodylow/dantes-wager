@@ -28,24 +28,19 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 
 .status { position: absolute; left: var(--edge); bottom: var(--foot); width: 236px }
 .ire { position: relative; width: 128px; margin: 0 0 6px 6px } .plain .ire { display: none }
-.flame svg { display: block; width: 128px; overflow: visible; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 12px #000a) }
-.ire { --g0: #6b2d17; --g1: #a8602f; --g2: #d9a56a; --cut: #2a120a; --heart: #f1cf9a; --bridle: #c9b793 }
-.ire[data-band=sullen] { --g0: #26323a; --g1: #47606c; --g2: #7f99a4; --cut: #0f171b; --heart: #9fb6be; --bridle: #9c9483 }
-.ire[data-band=righteous] { --g0: #b4551b; --g1: #eda43a; --g2: #ffe9ad; --cut: #7a3a10; --heart: #fffbe8; --bridle: #ffdf94 }
-.ire[data-band=wrath] { --g0: #6d0a06; --g1: #e02c12; --g2: #ff7a35; --cut: #3c0503; --heart: #ffd3a0; --bridle: #b98a70 }
-.flame .g0 { stop-color: var(--g0) } .flame .g1 { stop-color: var(--g1) } .flame .g2 { stop-color: var(--g2) } .flame stop { transition: stop-color .5s }
-.fire { fill: url(#fg) } .fire.a { opacity: .72 } .heart { fill: var(--heart); opacity: .9 } .cut { fill: none; stroke: var(--cut); stroke-width: 1.1; opacity: .75 }
-.half { transition: transform .5s cubic-bezier(.2, 1.5, .4, 1), opacity .5s; transform-origin: 80px 172px } .half path, .half circle { fill: none; stroke-linecap: round }
+.flame { position: relative; background: radial-gradient(closest-side, #0006 35%, #0003 65%, #0000 94%) } .flame svg { display: block; width: 128px; overflow: visible } .flame svg:not(:first-child) { position: absolute; left: 0; top: 0 } .flame canvas { position: absolute; left: -10%; top: calc(-16 / 196 * 100%); width: 120%; height: calc(228 / 196 * 100%); will-change: transform }
+.ire { --bridle: #c9b793 } .ire[data-band=sullen] { --bridle: #9c9483 } .ire[data-band=righteous] { --bridle: #ffdf94 } .ire[data-band=wrath] { --bridle: #b98a70 }
+.half { transition: transform .5s cubic-bezier(.2, 1.5, .4, 1), opacity .5s; transform-origin: 50% 87.8%; will-change: transform } .half path, .half circle { fill: none; stroke-linecap: round }
 .s1 { stroke: #0b0605; stroke-width: 5.4 } .s2 { stroke: var(--bridle); stroke-width: 3.6 } .s3 { stroke: #3a2416; stroke-width: 1; stroke-dasharray: 2.4 2.8 } .s2, .bit2 { transition: stroke .5s }
 .bit { stroke: #0b0605; stroke-width: 5 } .bit2 { stroke: var(--bridle); stroke-width: 2.6 }
 .crown, .foot { fill: var(--bridle); stroke: #0b0605; stroke-width: 1 } .notch { stroke: var(--bridle); fill: none; stroke-width: 1.2 }
-[data-band=wrath] .half.l { transform: rotate(-17deg) translateX(-9px) } [data-band=wrath] .half.r { transform: rotate(17deg) translateX(9px) } [data-band=wrath] .crown { opacity: 0 }
-.strain .half.l { animation: strain .16s infinite alternate } .strain .half.r { animation: strain .16s infinite alternate-reverse } @keyframes strain { to { transform: translateX(-1.6px) rotate(-1deg) } }
+[data-band=wrath] .half.l { transform: rotate(-17deg) translateX(-7px) } [data-band=wrath] .half.r { transform: rotate(17deg) translateX(7px) } [data-band=wrath] .crown { opacity: 0 }
+.strain .half.l { animation: strain .16s infinite alternate } .strain .half.r { animation: strain .16s infinite alternate-reverse } @keyframes strain { to { transform: translateX(-1.3px) rotate(-1deg) } }
 .tug .half { transform: scaleX(.88); transition-duration: .09s }
 .names { position: absolute; inset: 0 } .names span { position: absolute; left: 108%; transform: translateY(-50%); font-size: 17px; font-style: italic; white-space: nowrap; color: #d9ccb4; opacity: 0; transition: opacity .4s, color .3s }
 .learn .names span { opacity: .72 } .names span.on { opacity: 1 !important; font-size: 21px; color: #fff3da } [data-band=righteous] .names .on { color: var(--gold) } [data-band=wrath] .names .on { color: #ff9576 } [data-band=sullen] .names .on { color: #c3d5dc }
 .tell { position: absolute; left: 0; bottom: calc(100% + 10px); width: 230px; font-size: 18px; line-height: 1.3; opacity: 0; transition: opacity .5s } .telling .tell { opacity: 1 }
-.life { position: relative } .life svg { display: block; width: 100%; height: 11px; filter: drop-shadow(0 0 3px #000) } .life .bed { fill: #0b0605cc; stroke: #d8c7a5; stroke-width: 1; vector-effect: non-scaling-stroke } .life .blood { fill: #e6d3ad; clip-path: inset(0 calc(100% - var(--v)) 0 0); transition: clip-path .18s, fill .3s } .life.low .blood { fill: #e8503d }
+.life { position: relative } .life::before, .grace::before { content: ''; position: absolute; inset: 1px 2px; box-shadow: 0 0 5px 1px #000a } .life svg { position: relative; display: block; width: 100%; height: 11px } .life .bed { fill: #0b0605cc; stroke: #d8c7a5; stroke-width: 1; vector-effect: non-scaling-stroke } .life .blood { fill: #e6d3ad; clip-path: inset(0 calc(100% - var(--v)) 0 0); transition: clip-path .18s, fill .3s } .life.low .blood { fill: #e8503d }
 .life.low { animation: beat 1s infinite } @keyframes beat { 20% { filter: brightness(1.5) } }
 .state { min-height: 1.4em; margin-top: 2px; font-size: 17px; font-style: italic }
 
@@ -155,7 +150,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 /* What the hand may do now */
 .lesson { position: absolute; bottom: 4.5%; width: 100%; text-align: center; font-size: 21px } .lesson span { margin: 0 1.1em 0 .45em } .lesson em { margin-right: .45em; color: #d9ccb4 }
 /* What may be asked for */
-.gifts { display: none; margin-top: 5px } .gifts.on { display: block } .grace svg { display: block; width: 100%; height: 5px; overflow: visible; filter: drop-shadow(0 0 3px #000) } .grace path { fill: none; vector-effect: non-scaling-stroke } .grace .bed { stroke: #0b0605cc; stroke-width: 4 } .grace .run { stroke: #f0c869; stroke-width: 2; clip-path: inset(-3px var(--g, 100%) -3px 0); transition: clip-path .3s }
+.gifts { display: none; margin-top: 5px } .gifts.on { display: block } .grace { position: relative } .grace svg { position: relative; display: block; width: 100%; height: 5px; overflow: visible } .grace path { fill: none; vector-effect: non-scaling-stroke } .grace .bed { stroke: #0b0605cc; stroke-width: 4 } .grace .run { stroke: #f0c869; stroke-width: 2; clip-path: inset(-3px var(--g, 100%) -3px 0); transition: clip-path .3s }
 .ask { display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: .3em; margin-top: 4px; font-size: 16px; opacity: .55 } .ask.able { opacity: 1; color: #fff0c4 } .ask em { color: var(--gold); font-size: 14px } .ask kbd { font-size: 12px; justify-self: start } .ask.refused { animation: deny .34s } @keyframes deny { 20%, 60% { transform: translateX(-5px) } 40%, 80% { transform: translateX(5px) } }
 
 @media (max-width: 1100px) { .title .pit { opacity: .5; right: -4vw } }
