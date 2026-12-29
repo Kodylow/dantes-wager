@@ -36,5 +36,9 @@ describe('one of a few, struck dead', () => {
     const { D, d } = await die('thrust', []), s = (D as unknown as { sim: Sim }).sim, from = { ...where(D, d, 'Hips') }; let high = 0; for (let t = 0; t < 1.5; t += 1 / 60) { s.player.p = { x: from.x, y: 0, z: from.z + 3 - t * 8 }; s.player.vel = { x: 0, y: 0, z: -8 }; D.update(1 / 60); high = Math.max(high, where(D, d, 'Hips').y, where(D, d, 'Head').y); }
     const to = where(D, d, 'Hips'), far = Math.hypot(to.x - from.x, to.z - from.z); expect(high).toBeLessThan(0.9); expect(far).toBeLessThan(1.5); D.dispose();
   });
+  test('cut through at the waist, his legs do not sit there with the knees up', async () => {
+    const hips: number[] = [], knees: number[] = []; for (const way of ['left', 'right', 'down'] as Way[]) for (const push of [0, 2, 4, 6]) for (const lost of [['half'], ['armL', 'half']] as Lost[][]) { let h = 0, k = 0; const { D } = await die(way, lost, (D, d, t) => { if (where(D, d, 'Hips').y > 0.35) h = t; if (Math.max(where(D, d, 'LeftShin').y, where(D, d, 'RightShin').y) > 0.33) k = t; }, push); hips.push(+h.toFixed(2)); knees.push(+k.toFixed(2)); D.dispose(); }
+    expect(Math.max(...hips), hips.join()).toBeLessThan(0.7); expect(Math.max(...knees), knees.join()).toBeLessThan(1.1);
+  });
   test('what is cut off falls beside him, not over the trees', async () => { let high = 0; const { D, d } = await die('up', ['head', 'armR'], (D, d) => { high = Math.max(high, where(D, d, 'Head').y, where(D, d, 'RightHand').y); }); expect(high).toBeLessThan(2.6); const h = where(D, d, 'Head'); expect(Math.hypot(h.x, h.z + 2)).toBeLessThan(5); D.dispose(); });
 });
