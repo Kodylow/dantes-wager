@@ -1,12 +1,12 @@
-import { Box3, BufferAttribute, BufferGeometry, Group, LOD, Mesh, Vector3, type Material } from 'three/webgpu';
+import { Box3, BufferAttribute, BufferGeometry, Group, LOD, Mesh, Vector3, type Material, type Object3D } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
 import { CLIFFS, ENDS, PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
 import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, STOLEN, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
-import { DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
-import { cliff } from './stone-cliff.ts';
+import { cragMaterial, DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
+import { cliff, crags } from './stone-cliff.ts';
 import { CORE, courses } from './stone-climb.ts';
 import { bend, vista } from './stone-vista.ts';
 
@@ -61,9 +61,10 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
   if (small > 0.5 && !fair(s)) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 260 : 260, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
     const a = hash(i, id, 11), b = hash(i, id, 12), e = hash(i, id, 13); let lx = (a * 2 - 1) * (hx - 0.12), lz = (b * 2 - 1) * (hz - 0.12); if (i % 3) { if (hash(i, id, 14) * (hx + hz) < hz) lx = Math.sign(lx) * (hx - 0.12 - e * e * 0.7); else lz = Math.sign(lz) * (hz - 0.12 - e * e * 0.7); }
     const x = s.c.x + lx * cos + lz * sin, z = s.c.z - lx * sin + lz * cos; if (!free(x, top + 0.08, z)) continue;
-    const rim = i % 3 && small > 5 ? 0.2 : 0.11, r = 0.04 + e * e * (skin === 'earth' ? 0.3 : rim), h = r * (0.5 + a * 0.6), v = (t: number, q: number, y: number) => fine.vert(x + Math.cos(t + a * 6) * r * q, top + y, z + Math.sin(t + a * 6) * r * q, tint, 0.35, 0, 0, 0);
-    const p = [v(0, 1.1, -0.05), v(1.7, 0.9, -0.05), v(3.2, 1.2, -0.05), v(4.8, 0.8, -0.05), v(0.4, 0.6, h), v(2.6, 0.55, h * 0.8), v(4.4, 0.4, h * 0.95)];
-    fine.idx.push(p[0], p[4], p[1], p[1], p[4], p[5], p[1], p[5], p[2], p[2], p[5], p[6], p[2], p[6], p[3], p[3], p[6], p[4], p[3], p[4], p[0], p[4], p[6], p[5]);
+    const rim = i % 3 && small > 5 ? 0.2 : 0.11, r = 0.04 + e * e * (skin === 'earth' ? 0.3 : rim), h = r * (0.32 + a * 0.45), at = (t: number, q: number, y: number) => [x + Math.cos(t + a * 6) * r * q, top + y, z + Math.sin(t + a * 6) * r * q], tone = tint.map(q => q * (0.9 + b * 0.35));
+    // Split stones, each face its own, so that the flat tops take the light.
+    const p = [at(0, 1.1, -0.05), at(1.7, 0.9, -0.05), at(3.2, 1.2, -0.05), at(4.8, 0.8, -0.05), at(0.4, 0.8, h), at(2.6, 0.75, h * 0.7), at(4.4, 0.6, h * 0.95)];
+    for (const f of [[0, 4, 5, 1], [1, 5, 2], [2, 5, 6, 3], [3, 6, 4, 0], [4, 6, 5]]) { const k = f.map(n => fine.vert(p[n][0], p[n][1], p[n][2], tone, 0.35, 0, 0, 0)); fine.idx.push(k[0], k[1], k[2]); if (k.length > 3) fine.idx.push(k[0], k[2], k[3]); }
   } }
 }
 const mesh = (g: BufferGeometry, cast = true, laid = false) => { const m = new Mesh(g, stoneMaterial(false, laid)); m.castShadow = cast; m.receiveShadow = true; return m; };
@@ -118,7 +119,11 @@ export const stone: PropSet = {
   },
   // The stone prop draws every lie from the shared list; the marker itself has no shape.
   'malebolge:lie': () => new Group(), 'malebolge:lie-plain': () => new Group(),
-  'malebolge:vista': () => { const g = new Group(); for (const o of vista([...STONES, ...ENDS])) if (o.n) g.add(mesh(o.build(), false)); return g; },
+  'malebolge:vista': () => { const g = new Group(); for (const o of vista([...STONES, ...ENDS])) if (o.n) g.add(mesh(o.build(), false));
+    const far = new Mesh(crags().build(), cragMaterial()); far.name = 'malebolge:crags'; g.add(far);
+    // They stand in front of the plainer ones that every level has, which need not be drawn then.
+    let found = false; far.userData.tick = () => { if (found) return; found = true; let top: Object3D = far; while (top.parent) top = top.parent; for (const q of top.children) { const b = (q as Mesh).geometry?.boundingBox; if (b && b.max.x - b.min.x > 900) q.visible = false; } };
+    return g; },
   'malebolge:sinks': () => {
     const g = new Group();
     for (const [n, y, m] of [[5, PITCH_Y, sinkMaterial({ base: 0x060505, hi: 0x3a3430, glow: 0x401406, size: 2.1, rate: 0.35 })], [2, FILTH_Y, sinkMaterial({ base: 0x1d1b0c, hi: 0x5a5430, glow: 0x3c3a0a, size: 1.3, rate: 0.16 })]] as [number, number, Material][]) {

@@ -68,6 +68,9 @@ export function stoneMaterial(lie = false, laid = false) {
   made.set(key, m); return m;
 }
 
+/** The far walls: the same rock read from half a kilometre, where its cracks are the size of houses. */
+export function cragMaterial() { const m = new MeshStandardNodeMaterial({ roughness: 0.96, metalness: 0 }); m.colorNode = attribute('color', 'vec3'); return overlay(m, 'rock', { deep: 1.2, strong: 1, size: 70 }); }
+
 /** Stone that is not there: pale, seamless, perfectly ruled. Close up, its hatching slides; at arm's length it is gone. */
 /** `real`: the same fair stone where, in the tenth ditch, it can be stood on. */
 export function lieMaterial(real = false) {
