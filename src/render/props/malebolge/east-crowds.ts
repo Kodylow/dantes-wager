@@ -32,13 +32,13 @@ const dolphin = () => loft([[0, -0.75, -0.75, 0.1], [0, -0.1, -0.6, 0.22, 0.18],
 
 /** Ditch 1. Two files, "for all upon one side ... on the other" (18.25-36), and the wielders of the lash between them. */
 export function panders(rand: Rand): Object3D {
-  const d = ditch(1), root = new Group(), n = 72, w = d.x1 - d.x0 - 6, seed = Array.from({ length: n }, (_, i) => ({ x: (i >> 1) / (n / 2) * w + rand() * 1.4, z: rand() * 3.4, s: 0.92 + rand() * 0.18, p: rand() * 9 }));
+  const d = ditch(1), root = new Group(), n = 110, w = d.x1 - d.x0 - 6, seed = Array.from({ length: n }, (_, i) => ({ x: (i >> 1) / (n / 2) * w + rand() * 1.4, z: rand() * 3.4, s: 0.92 + rand() * 0.18, p: rand() * 9 }));
   root.add(crowd(scourged(), cloth(), n, (i, t) => {
     const q = seed[i], near = i % 2 === 0, sp = near ? 1.9 : 2.5, x = ((q.x + t * sp) % w) + d.x0 + 3, st = t * sp * 2.4 + q.p;
     dummy.position.set(near ? x : d.x0 + d.x1 - x, d.floor + Math.abs(Math.sin(st)) * 0.08, near ? d.za - 6.5 - q.z : d.zb + 9 - q.z); dummy.rotation.set(-0.24 + Math.sin(st * 2) * 0.05, near ? -Math.PI / 2 : Math.PI / 2, Math.sin(st) * 0.09); dummy.scale.set(q.s, q.s * 0.96, q.s);
   }));
   const at = [-30, -12, 6, 24, 40], c = new Demons([3, 7, 9, 2, 5], 'whip', false);
-  c.root.userData.tick = (t: number) => { at.forEach((x, i) => { const k = (t * 0.42 + i * 0.37) % 1, up = k < 0.5 ? k * 2 : Math.max(0, 1 - (k - 0.5) * 7), s = i % 2 ? 1 : -1; c.set(i, { ...STAND, x: x + Math.sin(t * 0.3 + i) * 2, y: d.floor, z: (d.za + d.zb) / 2 + s * 1.4, yaw: s > 0 ? Math.PI : 0, armR: -0.2 + up * 2.6, armL: -0.4, spread: 0.12 + up * 0.25, legR: 0.25, legL: -0.25, nod: 0.1, roll: up * 0.1, pitch: 0.08 * up - 0.06 }); }); c.commit(); };
+  c.root.userData.tick = (t: number) => { at.forEach((x, i) => { const k = (t * 0.42 + i * 0.37) % 1, up = k < 0.5 ? k * 2 : Math.max(0, 1 - (k - 0.5) * 7), s = i % 2 ? 1 : -1; c.set(i, { ...STAND, x: x + Math.sin(t * 0.3 + i) * 2, y: d.floor + 4.4, z: (d.za + d.zb) / 2 + s * 0.7, yaw: s > 0 ? Math.PI : 0, armR: -0.2 + up * 2.6, armL: -0.4, spread: 0.12 + up * 0.25, legR: 0.25, legL: -0.25, nod: 0.1, roll: up * 0.1, pitch: 0.08 * up - 0.06 }); }); c.commit(); };
   c.root.userData.tick(0); c.settle(); root.add(c.root); return root;
 }
 /** Ditch 2. "A people smothered in a filth" (18.113). */

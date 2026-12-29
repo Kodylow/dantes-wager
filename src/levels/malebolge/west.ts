@@ -1,7 +1,10 @@
 import { at, zone } from '../kit.ts';
 import { dikeTop, dikeZ, ditch, SHIFT } from './layout.ts';
+import type { Solid } from '../../sim/types.ts';
 import type { Build } from './parts.ts';
 
+/** Metres each half of the ninth floor draws back. Twice this must stay within a leap. */
+export const CLEFT = 2.7;
 /** Ditches 6 to 10, near x = -300, and the brink of the well. */
 export function west(k: Build) {
   // --- 6. Hypocrites: quiet, slow, golden. No fight here. ---
@@ -19,7 +22,7 @@ export function west(k: Build) {
 
   // --- 7. Thieves: down into the dark, and what you stood on is taken. ---
   const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way');
-  k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-264, -338]);
+  k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-293, -338]);
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
   k.go('run', -296, q, -286);
@@ -32,7 +35,7 @@ export function west(k: Build) {
   k.go('run', -258, dikeTop(7), -305); k.street(7, -258, -1, 'wt', 'way');
 
   // --- 8. Evil counsellors: a valley of flames under broken spires. The city at its tallest. ---
-  const e = ditch(8), r = dikeTop(7); k.bed(e, [-262, -336]);
+  const e = ditch(8), r = dikeTop(7); k.bed(e, [-294, -336]);
   k.go('run', -302, r, -309);
   k.step(-302, r + 0.6, -317, 4, 4, 20); k.up(-302, r + 8, -323, 5, 4, 28);
   k.step(-309, r + 8.4, -323.5, 3, 3, 28); k.step(-313, r + 7, -329, 3, 3, 27);
@@ -51,21 +54,28 @@ export function west(k: Build) {
 
   // --- 9. Sowers of discord: one floor, one swordsman, everything in two. ---
   const s = ditch(9), u = dikeTop(8) - 2; k.go('run', -298, dikeTop(8), -352); k.street(8, -298, -1, 's', 'way');
-  k.dx = SHIFT[9]; k.bed({ ...s, x0: s.x0 - k.dx, x1: s.x1 - k.dx }, [-250, -262]);
+  k.dx = SHIFT[9]; k.bed({ ...s, x0: s.x0 - k.dx, x1: s.x1 - k.dx }, [-319, -262]);
   k.go('run', -300, dikeTop(8), -355);
-  k.slab(-300, u, -373, 32, 24, 14, { skin: 'masonry' }); k.go('run', -300, u, -364);
-  for (const [x, z, hh] of [[-311, -367, 5], [-289, -379, 5], [-311.5, -380, 3], [-288.5, -366, 3]]) k.slab(x, u + hh, z, 3, 3, hh + 1, { climb: true, skin: 'masonry' });
-  for (const e of [-15.7, 15.7]) k.wall(-300 + e, u, -373, 0.6, 24, 1.1);
+  // The floor itself is divided. One man falls, and it comes apart under you as he did.
+  const cleft = (o: number, ...solids: Solid[]) => solids.forEach((q, i) => k.mover(q, [at(0, 0, 0), at(o * CLEFT, 0, 0)], { id: `cleft${o}:${i}`, mode: 'once', speed: 1.1, off: true }));
+  const sides = [-1, 1].map(o => {
+    const list = [k.slab(-300 + o * 8, u, -373, 16, 24, 5, { climb: true, skin: 'masonry', id: `floor${o}` }), k.wall(-300 + o * 15.7, u, -373, 0.6, 24, 1.1)];
+    for (const [x, z, hh] of o < 0 ? [[-311, -367, 5], [-311.5, -380, 3]] : [[-289, -379, 5], [-288.5, -366, 3]]) list.push(k.slab(x, u + hh, z, 3, 3, hh, { climb: true, skin: 'masonry' }));
+    cleft(o, ...list); return list.map((_, i) => ({ do: 'switch', id: `cleft${o}:${i}`, on: true } as const));
+  }).flat();
+  // Under the seam runs the old footing. Whoever goes down the crack lands there and climbs either side.
+  k.slab(-300, u - 5.2, -374.5, 7, 27, 5, { skin: 'masonry' });
+  k.go('run', -300, u, -364);
   k.foe('sword', 'umbra', -300, u, -380, 'discord');
-  k.foe('half1', 'umbra', -305, u, -381, 'halves', { dormant: true }); k.foe('half2', 'umbra', -295, u, -381, 'halves', { dormant: true });
-  k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'halves' }, { do: 'objective', text: 'What was one is two' }] });
+  k.foe('half1', 'umbra', -309, u, -376, 'halves', { dormant: true }); k.foe('half2', 'umbra', -291, u, -376, 'halves', { dormant: true });
+  k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...sides, { do: 'spawn', group: 'halves' }, { do: 'objective', text: 'What was one is two' }] });
   k.triggers.push({ id: 't-bertran', zone: zone(-292, dikeTop(9) + 2, -390, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-bertran' }] });
-  k.go('fight', -300, u, -373); k.go('run', -300, u, -383);
+  k.go('fight', -307, u, -371); k.go('fight', -293, u, -371); k.go('run', -293, u, -383);
   k.dx = 0; k.dike(9, dikeZ(9), -358, -226);
   k.go('run', -326, dikeTop(9), -395); k.street(9, -326, 1, 'Lw', 'way');
 
   // --- 10. Falsifiers: everything has a counterfeit, and now the plain one is the lie. ---
-  const p = ditch(10), w = p.floor; k.dx = SHIFT[10]; k.bed({ ...p, x0: p.x0 - k.dx, x1: p.x1 - k.dx }, [-284, -338]);
+  const p = ditch(10), w = p.floor; k.dx = SHIFT[10]; k.bed({ ...p, x0: p.x0 - k.dx, x1: p.x1 - k.dx }, [-294, -338]);
   k.go('run', -306, dikeTop(9), -399);
   k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.falseStone(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-305, -51, -413.5, 4, 4, 8, 'marble');
   k.go('run', -300, w, -419);

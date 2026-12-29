@@ -2,6 +2,8 @@ import { at, zone } from '../kit.ts';
 import { dikeTop, dikeZ, ditch, SHIFT } from './layout.ts';
 import type { Build } from './parts.ts';
 
+/** 18.52, checked against the poem in tests/levels/malebolge.test.ts. */
+export const VENEDICO = '“Unwillingly I tell it.”';
 /** Arrival and ditches 1 to 4, near x = 0. */
 export function east(k: Build) {
   // --- Arrival: Geryon shakes them down at the foot of the wall (18.19-21) ---
@@ -12,17 +14,32 @@ export function east(k: Build) {
 
   // --- 1. Panders and seducers: two files driven by the lash. Keep moving. ---
   const a = ditch(1); k.bed(a, [18, -20]);
-  for (let i = 0; i < 4; i++) k.slab(0, 0.4 * (i + 1), a.za - 1.25 - i * 2.5, 5, 2.5, 3.5);
-  k.go('run', 0, 1.6, -15);
-  k.step(-4, 0.8, -21.5); k.step(-8, -0.4, -27); k.step(-4, -2, -32, 3, 3);
+  for (let i = 0; i < 4; i++) k.slab(0, 0.4 * (i + 1), a.za - 1.25 - i * 2.5, 5, 2.5, i < 2 ? 21 : 3.5, { climb: i < 2 });
+  // Two roads. High: stones over their heads, quick, and straight into the men with the scourges. Low: into the files themselves,
+  // "even as the Romans" on the bridge (18.28-33): one side runs left to right, the other back. Go with them. Whoever lags is whipped.
+  for (const [x, t, z] of [[-4, 0.8, -21.5], [-8, -0.4, -27], [-4, -2, -32]]) k.slab(x, t, z, 3, 3, 14);
+  k.slab(-6.4, 1.2, -10.7, 5.4, 2.6, 21.2, { climb: true }); k.go('run', 0, 1.2, -11.2); k.go('run', -6, 1.2, -10.9);
+  k.leaps.push({ zone: zone(-7.4, 2.7, -10.9, 3.6, 4, 3.4), to: at(-10, a.floor, -14.5) }); k.go('leap', -10, a.floor, -14.5);
+  k.slab(-15.5, a.floor + 4.4, -21, 85, 3, 6); k.slab(45.5, a.floor + 4.4, -21, 25, 3, 6);                                // the stony middle, with one gate
+  k.slab(-7, a.floor + 4.4, -22.7, 22, 0.6, 5, { climb: true });                                                       // whoever falls beyond it can get back
+  k.river(zone(0, a.floor + 1, -14.5, 116, 3.4, 8), at(3.2, 0, 0), { id: 'file-out' }); k.river(zone(0, a.floor + 1, -28, 116, 3.4, 8), at(-3.2, 0, 0), { id: 'file-back' });
+  k.strikes.push({ id: 'scourge', every: 1.9, warn: 0.85, radius: 1.5, damage: 9, zone: zone(0, a.floor + 1.5, -21.5, 116, 5, 21) });
+  k.go('run', 27, a.floor, -15); k.go('run', 30, a.floor, -21); k.go('run', 28, a.floor, -27); k.go('run', -33, a.floor, -28);
+  k.up(-35, a.floor + 7, -33, 5, 4, 7, 'rock'); k.up(-35, -4, -35.6, 5, 1.2, 16);
   k.slab(4.5, -1, -21, 2.6, 2.6, 14); k.slab(8, -2.4, -26.5, 2.6, 2.6, 14); k.slab(6, -3.4, -32, 2.6, 2.6, 14);      // the other way over
   k.dike(1, dikeZ(1), -58, 58);
-  k.go('run', -4, -4, -39);
+  // Out of the file and up behind the drivers: a roof, a beam, and one of them walking underneath.
+  k.go('run', -35, -4, -41); k.slab(-30, 1.2, -43, 5, 6, 6, { climb: true, skin: 'masonry' }); k.go('climb', -30, 1.2, -43);
+  k.slab(-21.5, 0.6, -43, 12, 1.2, 0.8, { skin: 'masonry' }); k.go('run', -21.5, 0.6, -43); k.go('run', -13, -0.8, -43); k.go('run', -8, -4, -43);
+  k.triggers.push({ id: 'in-file', zone: zone(0, a.floor + 1.5, -21, 116, 4, 30), delay: 1.5, actions: [{ do: 'strikes', id: 'scourge', on: true }, { do: 'objective', text: 'Go with the files. Do not stand still' }] },
+    { id: 'file-cp', zone: zone(6, a.floor + 1.5, -15, 6, 4, 9), actions: [{ do: 'checkpoint' }] },
+    { id: 'out-of-file', after: 'in-file', zone: zone(0, -2.5, -43, 116, 5, 13), actions: [{ do: 'strikes', id: 'scourge', on: false }] },
+    { id: 'venedico', zone: zone(44, a.floor + 1.5, -30, 7, 4, 7), interact: 'Look at the one who hides his face', actions: [{ do: 'hint', text: VENEDICO }] });
   k.foe('lash1', 'umbra', 3, -4, -45, 'lash', { patrol: [at(3, -4, -45), at(-9, -4, -45)] }); k.foe('lash2', 'umbra', 24, -4, -41, 'lash2');
-  k.hint('h-parry', -4, -4, -41, 'They turn a blade that comes from in front. Wait for the blow, and parry it.');
+  k.hint('h-parry', -10, -3, -42, 'They turn a blade that comes from in front. Wait for the blow, and parry it.');
   k.wall(8, -4, -43, 0.7, 12, 1); k.wall(-13, -4, -43, 5, 5, 3.2, { climb: true });
   k.go('fight', 4, -4, -43); k.go('run', 13, -4, -43);
-  k.parapet(1, 0, 12, true, false); k.parapet(1, -30, 12, false, true); k.street(1, 13, 1, 'a', 'way'); k.dx = SHIFT[2]; k.go('run', 14, -4, -46);
+  k.parapet(1, 0, 12, true, false); k.parapet(1, -38, 12, false, true); k.street(1, 13, 1, 'a', 'way'); k.dx = SHIFT[2]; k.go('run', 14, -4, -46);
 
   // --- 2. Flatterers: the first lie, told where it is safe. The fair ledge is not there. ---
   const b = ditch(2);
@@ -36,9 +53,9 @@ export function east(k: Build) {
   k.go('run', 30, -8, -84); k.street(2, 28, -1, 'hw', 'way');
 
   // --- 3. Simonists: down among the burning feet. ---
-  const c = ditch(3); k.bed(c, [24, -26]);
+  const c = ditch(3); k.bed(c, [-16, -26]);
   k.go('run', -10, -8, -88);
-  k.slab(-10, -7.6, -96, 2.4, 5, 0.8); k.go('run', -10, -7.6, -97);
+  k.slab(-10, -7.6, -96, 2.4, 5, 20.4, { climb: true }); k.go('run', -10, -7.6, -97);
   k.leaps.push({ zone: zone(-10, -6, -97, 4, 4, 5), to: at(-10, c.floor, -107) }); k.go('leap', -10, c.floor, -107);
   for (const [x, z] of [[-20, -103], [-3, -112], [-16, -114], [4, -104], [10, -115], [-30, -112]]) k.slab(x, c.floor + 0.9, z, 2.6, 2.6, 1.4, { skin: 'marble' });    // font rims
   k.foe('simony1', 'umbra', -18, c.floor, -110, 'simony'); k.foe('simony2', 'umbra', -30, c.floor, -106, 'simony2', { dormant: true });  k.triggers.push({ id: 'simony2', cleared: 'simony', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'simony2' }] });
@@ -50,7 +67,7 @@ export function east(k: Build) {
   k.go('run', -26, -12, -129); k.parapet(3, -9, 10); k.street(3, -26, 1, 'bw', 'way');
 
   // --- 4. Diviners: they look behind them, and so must you. ---
-  const d = ditch(4); k.dx = SHIFT[4]; k.bed({ ...d, x0: d.x0 - k.dx, x1: d.x1 - k.dx }, [-50, -60]);
+  const d = ditch(4); k.dx = SHIFT[4]; k.bed({ ...d, x0: d.x0 - k.dx, x1: d.x1 - k.dx }, [-29, -60]);
   k.go('run', -22, -12, -135);
   k.step(-22, -12.4, -142.6, 4, 4); k.slab(-20, -12, -151, 12, 9, 14); k.go('run', -16.4, -12, -148);
   k.slab(-20, -3, -147.6, 5, 0.6, 9, { skin: 'marble' }); k.tower(-20, -12, -149.2, 5, 2.6, 9);                     // smooth to those who come, a ladder to those who turn
