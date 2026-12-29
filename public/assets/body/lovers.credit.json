@@ -1,0 +1,29 @@
+{
+ "sources": [
+  {
+   "title": "Male body base mesh (highpoly)",
+   "author": "mandrake_3d",
+   "url": "https://sketchfab.com/3d-models/9311f4f8fa1a4fe4bb0027ff7e8fd795",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Psyche with the jar",
+   "author": "Geoffrey Marchal (geoffreymarchal)",
+   "url": "https://sketchfab.com/3d-models/598b8e3a0d0945b8a7b7c2847a6960fa",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Young man",
+   "author": "Geoffrey Marchal (geoffreymarchal)",
+   "url": "https://sketchfab.com/3d-models/9dc002734006460b90bf0cda94d92fc3",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "hessian_380",
+   "author": "Poly Haven",
+   "url": "https://polyhaven.com/a/hessian_380",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Two of our own bare man, posed and dressed; the heads cut from the two statues, turned and scaled. The dress, tunic, mantle and veil are ours, blown out by a cloth simulation in Blender. Painted by script and baked to one still mesh."
+}
