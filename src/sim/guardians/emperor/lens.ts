@@ -1,96 +1,220 @@
-import type { V3 } from '../../types.ts';
-import { clamp, hdist, lerp, v } from '../../math.ts';
+import type { Solid, V3 } from '../../types.ts';
+import { angDiff, clamp, DT, hdist, lerp, v } from '../../math.ts';
 import type { CameraHint } from '../types.ts';
 import type { Emperor } from '../emperor.ts';
 import { K, RIDES } from '../emperor.ts';
 import { E, FLOES, ROAD } from './plan.ts';
 
-/** Where the camera would stand. On the lake it is low behind Dante, with a long lens, so that he fills the sky; on his body it goes far enough out for a man to be a speck on a mountain, and comes back. */
-const S = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, mix = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), off = (a: V3, x: number, y: number, z: number) => v(a.x + x, a.y + y, a.z + z);
-const elbow = ROAD.reduce((a, s) => s.p.y < a.p.y ? s : a).i;
+/** The camera of this fight is one operator with one heavy camera. Every tick the beat gives him a mark to go to, and he goes there by springs: he never cuts from one mark to the next, he swings, falls in and pulls out round Dante.
+ *  On the lake and on the raised arm the play camera has the picture; it is taken over from where that stands, and led back to there before it is given up. */
+const S = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, mix = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), off = (a: V3, x: number, y: number, z: number) => v(a.x + x, a.y + y, a.z + z), rad = (d: number) => d * Math.PI / 180;
+const elbow = ROAD.reduce((a, s) => s.p.y < a.p.y ? s : a).i, /** Height of the middle of Dante, about which everything turns. */ HUB = 1.1;
 /** How far round he has gone about the hair, 0 to 1. His strength brings him a third of the way; the rest is the weight of what turns, and slow. */
 export const turned = (g: Emperor) => { const R = g.ride; return R?.id !== 'turn' || !R.step ? 0 : R.step === 1 ? R.go ? 0.32 + 0.68 * S((R.t - 0.1) / (RIDES.turn[1].dur - 0.5)) : 0.32 * R.n / (RIDES.turn[1].n ?? 8) : 1; };
-/** `at`: where Dante is, in the world. */
-export function lens(g: Emperor, at: V3): CameraHint | null {
-  if (g.phase === 'sleep' || g.won) return null;
-  const d = g.mine(at), a = g.act, face = v(0, E.heads.y + g.heave, 14), low = (q: V3): V3 => g.phase === 'eyes' ? v(q.x, Math.max(0.9, q.y), q.z) : q, shot = (eye: V3, look: V3, fov: number, cut?: number, rider = false, roll?: number): CameraHint => ({ shot: { eye: g.world(low(eye)), at: g.world(look), fov, cut, rider, roll } });
-  /** Towards a place, no higher than the boom can go down behind him before it meets the ground: a wide lens finds the rest of the sky. */
-  const level = (x: number, z: number, rise: number) => g.world(v(x, d.y + 1.5 + Math.hypot(x - d.x, z - d.z) * rise, z));
-  if (g.ride) {
-    const R = g.ride, t = R.t + Math.max(0, R.wait);
+
+/** A mark: where the lens should be, as an angle about Dante (`az`: 0 stands before Lucifer looking at him, 90 on his left hand; `el`: above), metres from him, what it looks at (from his middle), and how long it takes to get there. */
+interface Mark { az: number; el: number; far: number; look: V3; fov: number; roll?: number; /** Seconds of lag: the weight of the swing, and of the look. */ time: number; turn?: number; /** Which way round, when it is more than half: 1 through growing angles. */ way?: 1 | -1 }
+interface Spring { x: number; v: number }
+/** Where the operator is. */
+interface Rig { live: boolean; at: V3; take: number; /** Metres he was moved in the last tick, when that was more than anyone can go. */ moved: number; az: Spring; el: Spring; far: Spring; lx: Spring; ly: Spring; lz: Spring; ax: Spring; ay: Spring; az2: Spring; fov: Spring; roll: Spring; /** Seconds since the last ride let go of him. */ rest: number; /** Seconds it still keeps the picture on the court. */ hold: number; /** Where Dante was a tick ago, and how far the wings were open; seconds left of their opening. */ was: V3; spread: number; wings: number; /** Which of the ways round what stands in its way it has taken. */ way: number }
+const spring = (x = 0): Spring => ({ x, v: 0 }), go = (s: Spring, goal: number, time: number) => { const w = 2 / Math.max(0.02, time), e = Math.exp(-w * DT), d = s.x - goal, k = (s.v + w * d) * DT; s.v = (s.v - w * k) * e; s.x = goal + (d + k) * e; return s.x; };
+const rigs = new WeakMap<Emperor, Rig>(), fresh = (): Rig => ({ live: false, at: v(), take: 0, moved: 0, az: spring(), el: spring(), far: spring(), lx: spring(), ly: spring(), lz: spring(), ax: spring(), ay: spring(), az2: spring(), fov: spring(60), roll: spring(), rest: 9, hold: 0, was: v(), spread: 0, wings: 0, way: 0 });
+/** From a place and what is looked at to a mark. */
+const about = (d: V3, eye: V3, look: V3, fov: number, time: number): Mark => { const x = eye.x - d.x, y = eye.y - d.y - HUB, z = eye.z - d.z, h = Math.hypot(x, z); return { az: Math.atan2(x, z) * 180 / Math.PI, el: Math.atan2(y, h) * 180 / Math.PI, far: Math.hypot(h, y), look: v(look.x - d.x, look.y - d.y - HUB, look.z - d.z), fov, time }; };
+/** Where the play camera stands when it has settled on what a hint asks. */
+const play = (d: V3, h: { look: V3; dist: number; height?: number; fov?: number }, time: number): Mark => {
+  const x = h.look.x - d.x, z = h.look.z - d.z, l = Math.hypot(x, z) || 1, up = clamp(Math.atan2(h.look.y - d.y - 1.5, l + h.dist) * 0.7, -0.5, 0.45), c = Math.cos(up), s = Math.sin(up), n = v(x / l * c, s, z / l * c), p = v(d.x - z / l * 0.46, d.y + 1.45 + (h.height ?? 0), d.z + x / l * 0.46), eye = v(p.x - n.x * h.dist, Math.max(d.y + 0.35, p.y - n.y * h.dist), p.z - n.z * h.dist);
+  return about(d, eye, v(eye.x + n.x * h.dist, eye.y + n.y * h.dist, eye.z + n.z * h.dist), h.fov ?? 62, time);
+};
+/** How far behind it may trail, bent so that it never comes to a stop against its limit. */
+const slack = (x: number, most: number) => x * most / (most + Math.abs(x));
+
+/** One tick of the operator's work. */
+function carry(g: Emperor, r: Rig, d: V3, m: Mark, from: Mark | null): CameraHint {
+  const put = (q: Mark) => { r.az = spring(q.az); r.el = spring(q.el); r.far = spring(q.far); r.lx = spring(q.look.x); r.ly = spring(q.look.y); r.lz = spring(q.look.z); r.fov = spring(q.fov); r.roll = spring(q.roll ?? 0); r.ax = spring(d.x); r.ay = spring(d.y); r.az2 = spring(d.z); };
+  // When the mountain heaves under him, or something shoves him a pace aside in one tick, all that is in the picture goes with him, and the lens too: another take by number, for whoever plays it, and none that can be seen.
+  // Only where the rules themselves set him down somewhere else is it another take to the eye. He is drawn a tick later than he is moved: so both are told again in the tick after, and only then does the picture change.
+  const jump = r.live ? Math.hypot(d.x - r.at.x, d.y - r.at.y, d.z - r.at.z) : 0, was = r.moved; r.moved = jump > 2 ? jump : 0;
+  if (!r.live) put(from ?? m); else if (jump > 2) { r.take++; r.ax.x += d.x - r.at.x; r.ay.x += d.y - r.at.y; r.az2.x += d.z - r.at.z; }
+  else if (was) { r.take++; if (was > (g.phase === 'eyes' && !g.ride ? 12 : 5)) put(m); }
+  r.live = true; r.at = { ...d }; let to = r.az.x + angDiff(rad(m.az), rad(r.az.x)) * 180 / Math.PI; if (m.way && (to - r.az.x) * m.way < -60) to += 360 * m.way;
+  const T = m.time, L = m.turn ?? T * 0.8, az = rad(go(r.az, to, T)), el = rad(clamp(go(r.el, m.el, T), -80, 85)), far = Math.max(1.6, go(r.far, m.far, T)), look = v(go(r.lx, m.look.x, L), go(r.ly, m.look.y, L), go(r.lz, m.look.z, L));
+  // The body of the camera has weight of its own: he who is flung gets away from it a little, and it comes after.
+  const ex = go(r.ax, d.x, 0.3) - d.x, ey = go(r.ay, d.y, 0.3) - d.y, ez = go(r.az2, d.z, 0.3) - d.z, e = Math.hypot(ex, ey, ez), k = e > 1e-6 ? slack(e, 0.3 * far) / e : 0, w = e > 1e-6 ? slack(e, 0.07 * far) / e : 0;
+  const c = v(d.x, d.y + HUB, d.z), eye = v(c.x + Math.sin(az) * Math.cos(el) * far + ex * k, c.y + Math.sin(el) * far + ey * k, c.z + Math.cos(az) * Math.cos(el) * far + ez * k), at = v(c.x + look.x + ex * w, c.y + look.y + ey * w, c.z + look.z + ez * w);
+  if (g.phase === 'eyes') eye.y = Math.max(eye.y, 0.7);
+  return { shot: { eye: g.world(eye), at: g.world(at), fov: go(r.fov, m.fov, 0.35), cut: r.take + 1, rider: !!g.ride || g.phase === 'descent', roll: go(r.roll, m.roll ?? 0, 0.25) } };
+}
+
+/** The mark of the beat: on his body every one of them, in play only where the play camera has no room. */
+function mark(g: Emperor, d: V3): Mark | null {
+  const R = g.ride, a = g.act, t = g.pt, face = v(0, E.heads.y + g.heave, 14);
+  /** What is looked at: `k` of the way from Dante to his face, and so much higher. */
+  const to = (k: number, y = 0): V3 => v((face.x - d.x) * k, (face.y - d.y - HUB) * k + y, (face.z - d.z) * k), M = (az: number, el: number, far: number, look: V3, fov: number, time: number, o: Partial<Mark> = {}): Mark => ({ az, el, far, look, fov, time, ...o });
+  if (R) {
+    const s = R.step, u = R.go ? R.t : 0, w = Math.max(0, R.wait), n = R.n;
     if (R.id === 'bone') {
-      if (R.step >= 4 && R.step <= 6) { const up = R.step === 6 ? S((t - 0.95) / 0.8) : R.step === 4 ? 0.35 : 0.1, near = R.step === 6 ? 1 - up : 0; return shot(off(d, -2.6 + 0.8 * near, 1.4 + 1.6 * up - 0.5 * near, 3.9 + 0.7 * up - near), mix(off(d, 0, lerp(1.1, 0.7, up), 0), face, lerp(0.05, 0.022, near)), 64, R.step === 6 ? 21 : 2, true); }
-      // Three tears, three cuts, each low along the fingers; in the last the head has turned, and looks.
-      if (R.step === 2 && (R.n || R.go)) { const n = R.go ? 3 : R.n; return n === 1 ? shot(off(d, -1.9, 0.5, 2.7), off(d, 0.1, 1, 0), 50, 11, true) : n === 2 ? shot(off(d, 2.8, 0.45, 1.2), off(d, 0, 1.05, 0), 54, 12, true) : shot(off(d, 1.1, 0.5, 3.2), mix(off(d, 0, 1.4, 0), face, 0.035), 62, 13, true); }
-      return shot(off(d, 2.5, R.step === 3 ? 1.5 : 0.8, 3.4), mix(off(d, 0, 0.9, 0), face, 0.034), 64, 1, true);
+      // On to the hand: him, and over him the one whose hand it is.
+      if (s === 0) return M(28, 3, 6, to(0.03, 0.1), 60, 0.4);
+      // Down to the hilt with the blade.
+      if (s === 1) return R.go && u > 0.08 ? M(34, 13, 3.3, to(0.012, -0.45), 52, 0.3) : M(32, 5, 4.4, to(0.04, 0.1), 58, 0.4);
+      // Three tears, and each hauls the lens a third of the way round him; then back, as the hand opens under both of them.
+      if (s === 2) return R.go ? M(-30, 15 - 5 * S(u), lerp(3.4, 5.8, S(u / 0.7)), to(0.03, -0.2), 58, 0.42) : M(34 - 21 * n, 9, 3.5 - 0.15 * n, to(0.022, -0.25), 54, 0.4);
+      if (s === 3) return R.go ? M(-58, 20, lerp(3.4, 6, S(u / 0.8)), to(0.01 * S(u), lerp(-0.4, -0.1, S(u))), 58, 0.45) : M(-34 - 5 * n, 14 + 2 * n, 4.2 - 0.22 * n, to(0.004, -0.4), 54, 0.4);
+      // He holds the hand up before his face to see what is on it. The lens sinks to Dante's boots, and what was behind them comes up over him.
+      if (s === 4) return M(lerp(-52, -14, S(u / 1.4)), lerp(30, 16, S(u / 1.3)), lerp(6.4, 5, S(u / 1.4)), to(0.02, 0.9), 64, 0.42);
+      if (s === 5) return R.go ? M(18, 15, lerp(3.2, 4.8, S((u - 0.5) / 0.8)), to(0.012, lerp(-0.2, 0.6, S((u - 0.5) / 0.8))), 60, 0.35) : M(-6, 14, 4.3, to(0.02, 0.9), 64, 0.42);
+      // It heals. First the ice that comes up round the blade; then out, until it is only a hand, and he is looking.
+      if (s === 6) { const out = S((u - 0.75) / 0.8); return M(lerp(26, 6, out), lerp(17, 12, out), lerp(3, 9, out), to(lerp(0.01, 0.06, out), lerp(-0.6, 0.6, out)), lerp(52, 60, out), lerp(0.35, 0.5, out)); }
+      // Down after him on to the ice, on the side the fingers are not.
+      return M(16, 12, 7, to(0, -0.2), 64, 0.3, { turn: 0.24 });
     }
-    // One breath: from his feet on the palm, out until he is a speck on a mountain, and in again before the fingers. No cut.
     if (R.id === 'lift') {
-      const dur = RIDES.lift[1].dur, feet = off(d, -1.9, 0.75, 4.6), out = S((R.t - 0.1) / 1.7), wide = R.step === 1 && R.t < dur - 1.15;
-      // Straight back off the ends of the fingers first, then round and up: never through the arm.
-      if (R.step === 0 || wide) { const k = R.step ? out : 0, a = mix(feet, off(E.laid, 18, 13, 5), S(k * 2)), eye = mix(a, v(8, 56, 188), S(k * 2 - 1) * 0.5 + 0.5 * k * k); return shot(eye, mix(mix(off(d, 0, 1, 0), face, 0.035), mix(v(-7, 72, 26), d, 0.5), k), lerp(58, 50, k), 3, k < 0.3); }
-      return shot(off(d, -3.4, 1.1, 6.2), mix(off(d, 0, 1, 0), face, R.step === 1 ? 0.22 : 0.3), 58, 31, true);
+      if (s === 0) return M(-22, 16, 7, to(0.035), 60, 0.4);
+      // One breath: from his feet on the palm, out until he is a red mark on a mountain, and in again over the heel of the hand, high enough to be let by. Then close behind him while it all goes up.
+      if (s === 1) { const out = S((u - 0.1) / 0.55) * (1 - S((u - 0.75) / 0.6)), low = S((u - 0.7) / 0.4) * (1 - S((u - 1.7) / 0.3)), x = clamp(u / RIDES.lift[1].dur, 0, 1), /** So fast does it go up that he is drawn a pace below where he is: the look goes down after him. */ lag = 7 * x * (1 - x); return M(-16, lerp(lerp(16, 34, low), 12, out), lerp(lerp(5.3, 4.7, low), 48, out ** 1.6), mix(v(0, -0.35 - lag, 0), to(0.42), out ** 2), lerp(60, 52, out), 0.26, { turn: 0.18 }); }
+      // Low behind him, the fingers over him and the eyes over those. Every pull brings it a little nearer; when they give, it is thrown back.
+      if (s === 2) return R.go ? M(lerp(-26, 34, S((u - 0.1) / 1.2)), 16, lerp(5.2, 7, S(u / 0.5)), to(0.12), 60, 0.4) : M(-24 - n, 9, 6 - 0.2 * n, to(0.2, 0.2), 58, 0.45);
+      if (!R.go) return M(44, 20, 6.8, to(0.1), 60, 0.4);
+      return M(lerp(48, 150, S(u / 1.15)), lerp(24, 34, S(u / 1.1)), 6.8, to(0, -0.3 * u), 64, 0.32);
     }
     if (R.id === 'jaws') {
-      // First the whole mouth and whose legs those are, with Dante a hand's breadth high in it; then slowly in to him. Each face has its own way out and its own side.
-      const s = R.step, push = S(t / 2), from = (p: V3, out: [number, number], far: number, side: number, up: number) => v(p.x + out[0] * far + out[1] * side, p.y + up, p.z + out[1] * far - out[0] * side), pale: [number, number] = [-0.68, 0.73], black: [number, number] = [0.81, 0.58], red: [number, number] = [0.25, 0.97];
-      const go = R.go ? R.t : 0;
-      // Up out of the arm behind him, with the mouth he is thrown at beyond him.
-      if (s === 0) return shot(mix(off(d, -5.5, 0.4, 5.5), from(d, pale, 6, -2, 0.4), S((go / RIDES.jaws[0].dur - 0.7) / 0.3)), mix(off(d, 0, 1.2, 0), v(-11, 80, 9), 0.1), 58, 4, true);
-      // Cassius: from below and outside, past the lip; then inside along the row, where the sword stands between two teeth; and out again for the blow.
-      if (s === 1) return shot(from(d, pale, lerp(4.8, 4, S(go / 0.3)), -2.4, -0.7), off(d, 0, 1.15, 0), 52, 4, true);
-      if (s === 2) return shot(from(d, pale, lerp(1.7, 1, push), lerp(4, 3.5, push), 2), off(d, 0, 1.35, 0), 52, 41, true);
-      if (s === 3 || s === 4 && go < 0.16) return shot(from(d, pale, 3.4, -0.3, lerp(0.2, 1.2, go)), off(d, 0, 1, 0), 56, 42, true);
-      // The teeth shut on the lens. When it sees again it is behind him on the wing, that beats away under it with the head beyond.
-      if (s < 7 && !(s === 6 && go > 0.9)) { const w = v(-6, 74, -30), y = d.y - w.y, on = s === 4 ? S(go / 1.3) : s === 6 ? 1 - S(go / 0.8) : 1; return shot(v(w.x - lerp(11, 5.2, on), w.y + 9 + Math.max(0.35 * y, y - 6.4), w.z - lerp(9, 6.4, on)), mix(v(1, 82, 0), off(d, 1.2, 1, 2), 0.72), 64, 5, false); }
-      // Brutus: from down in the throat, out past the teeth, at him and the red sky behind him.
-      if (s < 10) { const k = s === 9 ? S((t + 0.3 * R.n) / 0.8) : 0; return shot(from(d, black, lerp(-2.7, -1.6, k), lerp(2.6, 3.1, k), lerp(0.8, 2.4, k)), off(d, 0, lerp(1.25, 1, k), 0), 56, s === 9 ? 61 : 6, true); }
-      // Judas: over his shoulder, at what he has to climb.
-      if (s === 10) return shot(from(d, red, 4, 0.4, 2), off(d, 0, 1.3, 0), 54, 7, true);
-      if (s < 13) { const k = s === 12 || go > 0.85 ? 1 : 0; return shot(from(d, red, lerp(3, 6.6, k), lerp(-1.2, 0.2, k), lerp(1.7, 4.2, k)), off(d, -0.1, 1.4, -0.4), lerp(54, 47, k), k ? 72 : 7, true); }
-      return s === 13 ? shot(from(d, red, lerp(2.8, 4.4, S(t / 2.6)), lerp(1.4, 2.4, S(t / 2.6)), lerp(0.4, 1, push)), off(d, 0, 1.5, 0), 58, 71, true) : shot(from(d, red, 7, 3.4, lerp(0.2, 2.8, S(go / 0.9))), off(d, 0, 1, 0), 54, 71, true);
+      if (s === 0) return M(-46, lerp(-6, -12, S(u / 0.6)) + 16 * S((u - 1.2) / 0.3), lerp(6, 4.3, S((u - 0.4) / 0.4)), mix(v(), v(-11 - d.x, 80 - d.y, 9 - d.z), 0.12), 58, 0.4);
+      // Cassius. From outside and under the lip; a little nearer with every breath he waits.
+      if (s === 1) return M(-46 + 18 * S(u / 1.2), 5, 5 - 0.4 * S(w / 1.2), to(0, 0.1), 52, 0.4);
+      // Round to the row of teeth, from the side, where the sword stands between two of them.
+      if (s === 2) return M(-8 + n, 9 + n, 4.6 - 0.15 * n, to(0, 0.15), 50, 0.45);
+      if (s === 3) return M(-10, 12, 5, to(0), 54, 0.4);
+      if (s === 4 && !R.go) return M(-34, 12, 5.8, to(0), 56, 0.4);
+      // Outside of him along the hair, and in behind him over the wing.
+      if (s === 4) return M(lerp(-80, -128, S((u - 0.5) / 0.9)), 16, lerp(5.8, 4.8, S(u)), to(0, 0.1), 60, 0.32, { way: -1 });
+      if (s === 5) return M(R.go ? lerp(-148, -172, S(u / 1.2)) : -142, 20, R.go ? lerp(4.7, 6, S(u / 1.2)) : 4.7, to(0.06, 0.4), 62, 0.45);
+      if (s === 6) return R.go ? M(lerp(-186, -298, S(u / 1.1)), 20, 6.2, to(0), 62, 0.32, { way: -1 }) : M(-178, 20, 5.6, to(0.05, 0.2), 60, 0.4, { way: -1 });
+      // Brutus.
+      if (s < 9) return M(62, s === 7 ? 7 : 12, 5.4, to(0, 0.1), 52, 0.4);
+      if (s === 9) return M(R.go ? lerp(56, 40, S((u - 0.4) / 0.7)) : 60 - 2 * n, 17, 5 - 0.2 * n, to(0), 54, 0.4);
+      // Judas.
+      if (s === 10) return M(48, 11, 4.9, to(0, 0.1), 54, 0.45);
+      if (s === 11) return R.go ? M(lerp(38, 58, S((u - 0.8) / 0.4)), lerp(0, 6, S((u - 0.8) / 0.4)), 4.6, to(0, 0.3), 54, 0.35) : M(50, 9, 4.6, to(0, 0.2), 52, 0.45);
+      if (s === 12) return M(62, 5, 4.6, to(0, 0.2), 54, 0.4);
+      // The eye: slowly round him until it fills what is left of the picture.
+      if (s === 13) return M(lerp(56, 40, S(u / 2.6)), lerp(6, -2, S(u / 2.4)), lerp(5, 6.4, S(u / 2.4)), v(0.4, 0.5, 0), 56, 0.6);
+      return M(lerp(30, 2, S(u / 1)), lerp(4, 12, S(u)), 6.6, to(0, 0.2), 62, 0.36);
     }
-    // Where the thigh turns on the haunch (34.76-81): back until the hip and the ground and the sky are all in it, and then all of it goes over, once, about him. He comes out of it upright, and what was under him is overhead.
-    const u = turned(g), wide = Math.sin(Math.PI * u) ** 0.7, to = R.step === 2 ? S(R.t / 2.4) : 0, eye = off(d, lerp(5.4, 7.6, wide), lerp(-0.8, -2.4, wide), lerp(3.4, 7.2, wide));
-    return shot(mix(eye, off(d, 4.6, 2.3, 2.9), to), off(d, 0, lerp(lerp(0.6, 0.2, u), -1.05, to), 0), lerp(lerp(62, 78, wide), 58, to), R.step ? 91 : 9, true, Math.PI * u);
+    if (s === 3) {
+      // He is out, under the stars. First only him, as he turns round to it. Then up and back, until what he sees is over him: "and I beheld him upward hold his legs" (34.90). There it stands still; and then away from that, up, to the four stars.
+      const up = S((u - 0.8) / 1.1), see = S((u - 1.25) / 1.2), sky = S((u - (RIDES.turn[3]?.dur ?? 5) + 1.05) / 1.5);
+      return M(lerp(-12, 22, up), lerp(7, 4, up), lerp(3.4, 7.6, up), mix(mix(v(0, 0.2, 0), v(-7.8, 8.4, -6.4), see), v(6, 14, -9.6), sky), lerp(50, 80, up), 0.45);
+    }
+    // Where the thigh turns on the haunch (34.76-81): from his hands in the hair back until the hip and the ground and the sky are all in it, and then all of it goes over, once, about him. He comes out of it upright, and what was under him is overhead.
+    const k = turned(g), wide = Math.sin(Math.PI * k) ** 0.7, out = s === 2 ? S(u / 2.4) : 0;
+    return M(lerp(58, 50, wide), lerp(lerp(-4, -13, wide), 14, out), lerp(lerp(3.7, 7.6, wide), 4.2, out), v(0, lerp(lerp(-0.2, -0.6, k), -1.55, out), 0), lerp(lerp(56, 70, wide), 56, out), 0.4, { roll: Math.PI * k });
   }
+  if (g.phase === 'gales') {
+    const over = shelter(g, d); // While the slab before him goes up it would push the boom in on to his neck: for that moment the lens stands by itself, as far off as it was.
+    if (g.beat === 'opening' && FLOES.some(f => { const w = d.z - f.p.z - 6; return g.floes.get(f.id)!.up > 0.01 && w > -3 && w < 3.5 && Math.abs(f.p.x - d.x) < 8.5; })) return about(d, off(d, 0.4, lerp(1.9, 5.6, over), 8.6), v(d.x * 0.7, 1.5 + (d.z - 180) * 0.035, 180), 62, 0.35);
+    return null;
+  }
+  // In the tick in which he lets go he is still standing up there.
+  if (g.phase === 'wound' || g.phase === 'descent' && Math.abs(d.y - g.drop.y) > 5) {
+    // Beside him, close: the scar, the blade, the hand on it and the ice that comes up that arm, all in one picture. Only as he lets go does it draw back, until there is a man on a mountain, waiting.
+    const c = E.brow.c, l = hdist(d, c), let_ = S((g.peace - 1.2) / 2.2), hand = a ? 1 : 0; if (l > 6.4) return null;
+    return M(lerp(-66, -20, let_), lerp(lerp(12, 17, hand), 13, let_), lerp(lerp(3.1, 4.8, hand), 7.6, let_), mix(v((c.x - d.x) * 0.3, lerp(0, 0.7, hand), (c.z - d.z) * 0.3), v(0, 0.8, -1), let_), lerp(lerp(52, 62, hand), 60, let_), 0.5);
+  }
+  if (g.phase === 'descent') {
+    // It looks down first, at what is under him; then it falls with him, close, the wider the faster, and keeps to the side of him that is open: away from the hair he slides along. Never so far round that left and right would change their meaning.
+    const D = g.drop, first = 1 - S((t - 1.4) / 1.4), fast = clamp(-D.vy / 22, 0, 1), n = D.snatch, up = n >= 0 && n < 9 ? S(n / 0.35) * (1 - S((n - 1.7) / 0.35)) : 0;
+    // How far down he is. The lens goes round him as he goes, and once, under the hand and the shelves, it sinks below him and looks up: there is the lid, and it is coming.
+    const q = clamp((E.flank.top - D.y) / (E.flank.top - E.hip), 0, 1), lid = S((q - 0.45) / 0.08) * (1 - S((q - 0.64) / 0.06)) * (1 - up), round = lerp(54, 116, 0.5 - 0.5 * Math.cos(q * 4.1));
+    // His hand comes down past the lens and shuts: it is let by, on the side its fingers leave open.
+    return M(lerp(clamp(round + (d.z - 6) * 9, 46, 122), 144, up), lerp(lerp(lerp(10, 26, first), -34, lid), -12, up), lerp(4.4, 5.2, up), mix(mix(v(0, -0.1 - 0.1 * first, 0), v(0, 0.7, 0), lid), v(0, 0.9, 0), up), lerp(60, 72, Math.max(fast, up * 0.5, lid)), 0.42);
+  }
+  return null;
+}
+/** What on the court would stand between the lens and Dante; and his hand, from the moment it is seen where it will come down. */
+const walls = (g: Emperor): Solid[] => {
+  const W = g.solids.filter(s => s.c.y + s.h.y - g.spec.p.y > 0.6), a = g.act, H = g.hand;
+  if (a?.kind === 'slam' && !a.stuck && a.t > K.slam.aim - 0.35) W.push({ id: 'lens', c: g.world(v(a.at.x + Math.sin(H.yaw) * 5.5, 2, a.at.z + Math.cos(H.yaw) * 5.5)), h: v(7.8, 4, 12), yaw: g.spec.yaw + H.yaw, skin: 'none' });
+  return W;
+};
+const within = (s: Solid, x: number, y: number, z: number, pad: number) => { const dx = x - s.c.x, dz = z - s.c.z, c = Math.cos(s.yaw), k = Math.sin(s.yaw); return Math.abs(dx * c - dz * k) < s.h.x + pad && Math.abs(y - s.c.y) < s.h.y + pad && Math.abs(dx * k + dz * c) < s.h.z + pad; };
+/** How much of the way from Dante's breast to a place is free, 0 to 1. He may stand hard against a thing: only further off does it need room. What he is inside of does not count. */
+function free(W: Solid[], g: Emperor, d: V3, e: V3, pad: number) {
+  const p = g.world(off(d, 0, HUB + 0.3, 0)), q = g.world(e), H = W.filter(s => !within(s, p.x, p.y, p.z, 0));
+  for (let i = 1; i <= 16; i++) { const u = i / 16; if (H.some(s => within(s, lerp(p.x, q.x, u), lerp(p.y, q.y, u), lerp(p.z, q.z, u), pad * Math.min(1, u * 2.5) - 0.05))) return (i - 1) / 16; } return 1;
+}
+/** The ways round: first over, then to either side, then both. */
+const WAYS = [[0, 0], [0, 16], [0, 30], [-28, 6], [28, 6], [-28, 24], [28, 24], [-55, 14], [55, 14], [-55, 34], [55, 34], [-88, 10], [88, 10], [-120, 14], [120, 14], [0, 56]] as const;
+/** What the court asks for: over his shoulder to the face, and closer when something has hold of him or of the hand. */
+function wish(g: Emperor, r: Rig, d: V3) {
+  const a = g.act, az = Math.atan2(d.x, d.z - 14) * 180 / Math.PI, face = v(-d.x, 78 - d.y, 14 - d.z), e = g.clasp && g.embers.find(e => e.id === g.clasp!.id);
+  // One of the fallen has him round the knees: down to both of them.
+  if (e) return { az: az + (e.p.x > d.x ? -38 : 38), el: 5, far: 3.3, look: mix(v(0, -0.25, 0), v(e.p.x - d.x, -0.7, e.p.z - d.z), 0.4), fov: 56, time: 0.4 };
+  if (a?.kind === 'slam' && a.hit) {
+    const H = g.hand, side = angDiff(Math.atan2(d.x - H.p.x, d.z - H.p.z), rad(az)) * 180 / Math.PI, round = az + clamp(side, -40, 40) * 0.6;
+    // He beats his wings to get it loose: low behind Dante, the hand beside him, and over it the wings as they open. Then in again, for the steel.
+    if (!g.healed && g.fast < 1 && (g.fast > 0 || r.wings > 0)) return { az: lerp(round, az, 0.6), el: 4, far: 5.7, look: mix(v(0, 0.5, 0), face, 0.06), fov: 72, time: 0.5 };
+    return { az: round, el: g.fast >= 1 ? 9 : 12, far: g.fast >= 1 ? 4.1 : 5.6, look: mix(mix(v(0, 0.1, 0), v(H.p.x - d.x, 0.6, H.p.z - d.z), 0.12), face, 0.03), fov: 66, time: g.fast >= 1 ? 0.9 : 0.45 };
+  }
+  return { az, el: 13, far: 6.4, look: mix(v(0, 0.35, 0), face, 0.034), fov: 63, time: 0.4 };
+}
+/** What is wished for, by the first way round that is free, and not another one until that is shut. */
+function court(g: Emperor, r: Rig, d: V3, W: Solid[]): Mark {
+  const m = wish(g, r, d), at = (k: number): V3 => { const a = rad(m.az + WAYS[k][0]), e = rad(m.el + WAYS[k][1]); return off(d, Math.sin(a) * Math.cos(e) * m.far, HUB + Math.sin(e) * m.far, Math.cos(a) * Math.cos(e) * m.far); };
+  const f = WAYS.map((_, k) => free(W, g, d, at(k), 0.5)); if (f[r.way] < 1 || r.way && f[0] === 1 && r.hold < 0.1) { let b = f.findIndex(x => x === 1); if (b < 0) b = f.indexOf(Math.max(...f)); r.way = b; }
+  // The hand that sweeps the court goes by where the lens is: it is above that before it comes.
+  const [da, dh] = WAYS[r.way], over = sweeping(g) ? S((g.act!.t - 0.15) / 0.5) : under(g, W, d) ? 1 : 0, de = lerp(dh, Math.max(dh, 51 - m.el), over);
+  return { ...m, az: m.az + da, el: m.el + de, far: Math.max(Math.min(4.2, m.far), m.far * f[r.way], 7.7 * over), look: mix(m.look, v(0, 0.2, 0), 0.8 * de / 56) };
+}
+/** Whether his hand is coming down on Dante himself: then there is only one place that it leaves. */
+const under = (g: Emperor, W: Solid[], d: V3) => { const p = g.world(off(d, 0, HUB, 0)); return W.some(s => s.id === 'lens' && within(s, p.x, p.y, p.z, 0)); };
+const sweeping = (g: Emperor) => g.act?.kind === 'sweep' && g.act.t < K.sweep.set + K.sweep.go;
+/** A floe that has risen at his back would hide him from it: how much the lens has to look over that. */
+const shelter = (g: Emperor, d: V3) => { let over = 0; for (const f of FLOES) { const z = f.p.z - d.z; if (z > 0 && z < 18 && Math.abs(f.p.x - d.x) < 11) over = Math.max(over, S(g.floes.get(f.id)!.up * 2.2) * S((18 - z) / 3)); } return over; };
+
+/** What is asked of the play camera. On the lake it is low behind Dante, with a long lens, so that he fills the sky. */
+function hint(g: Emperor, d: V3): { look: V3; dist: number; height: number; fov: number } | null {
+  const a = g.act; /** Towards a place, no higher than the boom can go down behind him before it meets the ground: a wide lens finds the rest of the sky. */
+  const level = (x: number, z: number, rise: number) => v(x, d.y + 1.5 + Math.hypot(x - d.x, z - d.z) * rise, z);
   switch (g.phase) {
-    case 'mill': return { look: level(0, 0, 0.03), dist: 9.6, height: 0.2, fov: lerp(62, 50, S(g.pt / K.mill)) };
+    case 'mill': return { look: level(0, 0, 0.03), dist: 9, height: 0.2, fov: lerp(62, 50, S(g.pt / K.mill)) };
     case 'gales': {
-      // A floe that has risen at his back would hide him from it: then it looks over that, down on him and on what comes at him.
-      let over = 0; for (const f of FLOES) { const z = f.p.z - d.z; if (z > 0 && z < 18 && Math.abs(f.p.x - d.x) < 11) over = Math.max(over, S(g.floes.get(f.id)!.up * 2.2) * S((18 - z) / 3)); }
-      // While the slab before him goes up it would push the boom in on to his neck: for that moment the lens stands by itself, as far off as it was.
-      if (g.beat === 'opening' && FLOES.some(f => { const w = d.z - f.p.z - 6; return g.floes.get(f.id)!.up > 0.01 && w > -3 && w < 3.5 && Math.abs(f.p.x - d.x) < 8.5; })) return shot(off(d, 0.4, lerp(1.9, 5.6, over), 8.6), v(d.x * 0.7, 1.5 + (d.z - 180) * 0.035, 180), 62);
-      return { look: level(0, 0, 0.035), dist: lerp(lerp(10.4, 8.2, g.wind), 8.4, over), height: lerp(0.3, 4.6, over), fov: g.beat === 'opening' ? 58 : lerp(50, 66, g.wind) };
+      const over = shelter(g, d);
+      // Between the two gusts he runs, and what he stood behind goes to pieces at his back: low, with a wide lens, so that the ice rushes and there is far to go.
+      if (g.beat === 'blow' && g.wind < 0.3 && !over) return { look: level(0, 0, 0.045), dist: 7.4, height: 0.05, fov: 72 };
+      return { look: level(0, 0, 0.035), dist: lerp(lerp(9.2, 7.2, g.wind), 7.8, over), height: lerp(0.3, 4.2, over), fov: g.beat === 'opening' ? 56 : lerp(50, 64, g.wind) };
     }
     case 'eyes': {
       // A star that lies burning behind him would drive the lens on to his back: it goes over it.
       const behind = g.embers.some(e => e.p.z > d.z - 1 && e.p.z < d.z + 12 && Math.abs(e.p.x - d.x) < 4);
-      // The hand is down: over the back of it to Dante, wherever he has got to, and beyond him the face. To the side the arm does not come from.
-      if (a?.kind === 'slam' && a.hit) {
-        // Outside of Dante as he stands at the edge of the hand, and between that and the shore: the hand beside him, the face over them both. Never where the hand is, for it is where he is not.
-        const h = g.hand, fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), k = clamp((d.x - h.p.x) * fx + (d.z - h.p.z) * fz, -4, 16), nx = d.x - h.p.x - fx * k, nz = d.z - h.p.z - fz * k, n = Math.hypot(nx, nz) || 1, w = Math.hypot(d.x, d.z - 14) || 1, ex = nx / n * 0.9 + d.x / w, ez = nz / n * 0.9 + (d.z - 14) / w, l = Math.hypot(ex, ez) || 1, /* Between his two hands there is only the way up. */ up = S((14 - Math.abs(d.x + ex / l * 8.5 + 32)) / 5) * S((186 - d.z - ez / l * 8.5) / 5), far = lerp(8.5, 1.5, up);
-        /* And if he stands there by the wrist, under the ball of the thumb, it is seen from the landward side of it. */ if (up > 0.5 && k < 1 && Math.abs(fz) > 0.6) { const q = shot(off(d, -1.2, 5.2, -7.5), off(d, 0.6, 1, 0), 72, 81); q.shot!.glance = true; return q; }
-        return shot(v(d.x + ex / l * far, lerp(3.7, 14, up), d.z + ez / l * far + 4.5 * up), mix(mix(off(d, 0, 1.3, 0), v(h.p.x + fx * 4, 2.6, h.p.z + fz * 4), 0.18 * (1 - 0.6 * up)), v(0, 78, 14), 0.042 * (1 - up)), 76, 8);
-      }
-      // Beside his other hand, where Dante gets on it: the boom would run into it, so the lens stands clear of its edge, with the face over it.
-      if (d.x > -42 && d.x < -17 && d.z > 138 && d.z < 184) { const left = d.x < -33; return shot(v(left ? Math.min(d.x - 7, -43) : Math.max(d.x + 7.5, -17), 2.6, d.z + 7), mix(off(d, 0, 1.2, 0), v(0, 78, 14), 0.075), 70); }
       // Under the hand as it comes: the lens goes to the ice and looks up at it.
-      if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3 : lerp(0.4, 0.1, k), fov: lerp(76, 88, k) }; }
-      if (a?.kind === 'sweep') return { look: level(g.hand.p.x * 0.3, 40, 0.06), dist: 9.6, height: behind ? 3 : 0.4, fov: 78 };
-      return { look: level(0, 20, 0.055), dist: 8.8, height: behind ? 3 : 0.35, fov: a?.kind === 'stars' ? 82 : 76 };
+      if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(6.1, 5.4, k), height: behind ? 1.7 : lerp(0.3, 0.1, k), fov: lerp(66, 74, k) }; }
+      if (a?.kind === 'sweep') return { look: level(g.hand.p.x * 0.3, 40, 0.06), dist: 6.4, height: behind ? 1.7 : 0.4, fov: 67 };
+      return { look: level(0, 20, 0.055), dist: a?.kind === 'stars' ? 6.4 : 6.1, height: behind ? 1.7 : 0.3, fov: a?.kind === 'stars' ? 69 : 66 };
     }
     case 'beast': {
       // Down to the elbow the lake lies open under him; from there the head hangs over the end of the road.
       const i = ROAD.reduce((b, s) => { const l = hdist(s.p, d); return l < b.l ? { l, i: s.i } : b; }, { l: 1e9, i: 0 }).i, on = S((i - elbow + 4) / 8), ahead = ROAD[Math.min(ROAD.length - 1, i + 9)].p, claw = a?.kind === 'claw' && !a.hit ? 0.5 : 0;
-      const down = mix(off(ahead, 9, -13, 6), off(a?.at ?? ahead, 0, -8, 0), claw), up = level(lerp(-16, a?.at.x ?? 0, claw), lerp(-6, a?.at.z ?? 0, claw), 0.23); return { dist: lerp(10.5, 9.4, on), height: lerp(2.6, 0.5, on), fov: lerp(68, 76, on), look: mix(g.world(down), up, on) };
+      const down = mix(off(ahead, 9, -13, 6), off(a?.at ?? ahead, 0, -8, 0), claw), up = level(lerp(-16, a?.at.x ?? 0, claw), lerp(-6, a?.at.z ?? 0, claw), 0.23); return { dist: lerp(6.8, 6.5, on), height: lerp(1.8, 0.5, on), fov: lerp(60, 66, on), look: mix(down, up, on) };
     }
-    case 'wound': return { dist: a ? 5.4 : 7, height: 0.5, fov: 70, look: g.world(v(E.brow.c.x, E.brow.c.y + g.heave + 3, E.brow.c.z)) };
-    case 'descent': {
-      // It looks down first, at what is under him; then it falls with him, close, the wider the faster. When the hand comes it stands to one side and sees it over him.
-      const D = g.drop, t = 1 - S((g.pt - 2.5) / 2), fast = clamp(-D.vy / 22, 0, 1), n = D.snatch, up = n >= 0 && n < 9 ? S(n / 0.25) * (1 - S((n - 1.35) / 0.4)) : 0;
-      return shot(mix(off(d, 5.4 + 1.6 * t, 3.3 + 1.6 * t, 1.6), off(d, 4.4, -2.6, 2.4), up), mix(off(d, -0.4 + t, -1.6 - 2.8 * t, 0), off(d, 0.2, 2.6, 0), up), lerp(68, 84, Math.max(fast, up * 0.8)), 10, true);
-    }
+    // From before the scar and never from beyond it, a little to the side his hand does not come from.
+    case 'wound': return { dist: a ? 5.6 : 6.4, height: 0.5, fov: 66, look: v(E.brow.c.x + 5, E.brow.c.y + g.heave + 4, E.brow.c.z - 12) };
   }
   return null;
+}
+/** `at`: where Dante is, in the world. Called once in every tick. */
+export function lens(g: Emperor, at: V3): CameraHint | null {
+  let r = rigs.get(g); if (!r) rigs.set(g, r = fresh()); if (g.phase === 'sleep' || g.won) { r.live = false; return null; }
+  const d = g.mine(at), h = hint(g, d); let m = mark(g, d); r.rest += DT; r.hold = Math.max(0, r.hold - DT);
+  if (g.phase === 'eyes' && !g.ride && h) {
+    // The play camera has the court for as long as it has room there. When something is in its way, or about to be, it would be pushed on to his neck: then the operator takes it round that.
+    const W = walls(g), p = play(d, h, 0), a = rad(p.az), e = rad(p.el), eye = off(d, Math.sin(a) * Math.cos(e) * p.far, HUB + Math.sin(e) * p.far, Math.cos(a) * Math.cos(e) * p.far);
+    const go = v((d.x - r.was.x) / DT, 0, (d.z - r.was.z) / DT), l = Math.hypot(go.x, go.z) || 1, k = Math.min(1, 9 / l), soon = (t: number) => free(W, g, off(d, go.x * k * t, 0, go.z * k * t), off(eye, go.x * k * t, 0, go.z * k * t), 0.9) < 1;
+    if (soon(0) || soon(0.25) || soon(0.5) || sweeping(g) || under(g, W, d)) r.hold = 0.9; if (r.hold > 0 || g.clasp || g.act?.kind === 'slam' && g.act.hit) m = court(g, r, d, W); else r.way = 0;
+  }
+  r.was = d; r.wings = g.spread > r.spread + 0.003 ? 0.4 : r.wings - DT; r.spread = g.spread;
+  if (m) r.rest = 0; if (m) return carry(g, r, d, m, h && play(d, h, 0));
+  // What a ride leaves behind it is where play begins: the lens is led there, and only then let go.
+  if (h && r.live && r.rest < 0.75 && Math.hypot(d.x - r.at.x, d.y - r.at.y, d.z - r.at.z) < 5) return carry(g, r, d, play(d, h, 0.3), null);
+  r.live = false; return h && { ...h, look: g.world(h.look) };
 }
