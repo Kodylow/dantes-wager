@@ -1,6 +1,6 @@
 import { Kit } from '../kit.ts';
 import { at, zone } from '../kit.ts';
-import type { EnemyKind, Leap, RouteMode, Strikes, Trigger, V3 } from '../../sim/types.ts';
+import type { EnemyKind, Leap, RouteMode, Strikes, Trigger, V3, Wind } from '../../sim/types.ts';
 import { dikeTop, FIRST, lieId, LIES, STOLEN, type Ditch } from './layout.ts';
 
 /** Everything one stretch of the level adds to. */
@@ -9,14 +9,22 @@ export class Build extends Kit {
   dx = 0;
   override slab(x: number, top: number, z: number, w: number, d: number, h: number, o: Parameters<Kit['slab']>[6] = {}) { return super.slab(x + this.dx, top, z, w, d, h, o); }
   override go(mode: RouteMode, x: number, y: number, z: number, r?: number) { super.go(mode, x + this.dx, y, z, r); }
+  override wait(x: number, y: number, z: number, until: string, r?: number) { super.wait(x + this.dx, y, z, until, r); }
   override prop(kind: string, x: number, y: number, z: number, yaw = 0, s = 1) { super.prop(kind, x + this.dx, y, z, yaw, s); }
   /** Full extent of beds built in pieces, so that the cliffs still close their ends. */
   spans: { c: V3; h: V3 }[] = [];
-  triggers: Trigger[] = []; leaps: Leap[] = []; strikes: Strikes[] = [];
+  triggers: Trigger[] = []; leaps: Leap[] = []; strikes: Strikes[] = []; winds: Wind[] = [];
   /** A block on the critical path: build it and walk onto it. */
   step(x: number, top: number, z: number, w = 3, d = 3, h = 14, skin = 'rock', mode: RouteMode = 'run') { const deep = h > 3; this.slab(x, top, z, w, d, deep ? Math.max(h, top - this.low) : h, { skin, climb: deep }); this.go(mode, x, top, z); }
   /** Floor of the ditch being built. Every stepping stone stands on it and can be climbed, so that a fall costs time and never the way on. */
   low = 0;
+  /** A stone that lies under the mist, too deep to be a road, until trigger `on`, then comes up to its place. Fired in groups by `rise`. */
+  private sunk: string[] = [];
+  sleeper(x: number, top: number, z: number, w = 3, d = 3) { const s = this.slab(x, top - 23, z, w, d, 3, { skin: 'masonry' }); this.sunk.push(this.mover(s, [at(0, 0, 0), at(0, 23, 0)], { id: `sleep${this.movers.length}`, mode: 'once', speed: 14, off: true }).id); }
+  /** Raises every stone laid since the last call, once the player is inside the zone (and `after` and `cleared` hold). The route waits for them at p. */
+  rise(id: string, p: V3, w: number, d: number, o: Partial<Trigger> = {}, more: Trigger['actions'] = []) {
+    this.triggers.push({ id, zone: zone(p.x, p.y + 1.5, p.z, w, 4, d), ...o, actions: [...this.sunk.map(m => ({ do: 'switch', id: m, on: true } as const)), ...more] }, { id: id + '-up', after: id, delay: 1.7, actions: [] }); this.sunk = [];
+  }
   /** A tower on the critical path, climbed to its top. */
   up(x: number, top: number, z: number, w: number, d: number, h: number, skin = 'masonry') { this.slab(x, top, z, w, d, h, { climb: true, skin }); this.go('climb', x, top, z); }
   /** A ledge that lies: it bears you for a breath and is gone. Fair until the tenth ditch, where the plain ones lie. The level draws it itself. */
@@ -24,9 +32,9 @@ export class Build extends Kit {
     LIES.push([x + this.dx, top, z, w, d]); this.lie(x, top, z, w, d, 1.2, { id: lieId(x + this.dx, z), skin: plain ? 'rock' : 'marble', hidden: true, delay }); this.prop(plain ? 'malebolge:lie-plain' : 'malebolge:lie', x, top, z);
   }
   /** A stone the thieves can move: true or false now, and the other after `steal`. Nothing to see but by sense. */
-  stolen(x: number, top: number, z: number, real: boolean, w = 3, d = 3) {
+  stolen(x: number, top: number, z: number, real: boolean, climb = false, w = 3, d = 3) {
     const id = `true:${x + this.dx}:${z}`; this.falseStone(x, top, z, w, d, true); if (real) this.solids.at(-1)!.off = true;
-    this.slab(x, top, z, w, d, Math.max(14, top - this.low), { id, hidden: true, off: !real, climb: true }); STOLEN.push([id, x + this.dx, top, z, w, d]);
+    this.slab(x, top, z, w, d, Math.max(14, top - this.low), { id, hidden: true, off: !real, climb }); STOLEN.push([id, x + this.dx, top, z, w, d]);
   }
   /** Actions that make a stolen stone true or false. */
   steal(x: number, z: number, real: boolean) { return [{ do: 'switch', id: `true:${x + this.dx}:${z}`, on: real }, { do: 'switch', id: lieId(x + this.dx, z), on: !real }] as const; }
@@ -35,11 +43,11 @@ export class Build extends Kit {
   rest(id: string, x: number, y: number, z: number, text?: string, w = 24, d = 12) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...(text ? [{ do: 'objective', text } as const] : [])] }); }
   hint(id: string, x: number, y: number, z: number, text: string, w = 8, d = 8) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'hint', text }] }); }
   scene(id: string, x: number, y: number, z: number, w = 8, d = 8, o: Partial<Trigger> = {}) { this.triggers.push({ id: 't-' + id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'cutscene', id }], ...o }); }
-  /** Ditch bed, plus a climbable rib up each bank so nobody who survives a fall is trapped. */
-  bed(t: Ditch, ribs: [number, number] | null) {
+  /** Ditch bed, plus a climbable rib up the bank you came from, so that nobody who survives a fall is trapped and nobody walks under a set piece. The first ditch has one on the far side too. */
+  bed(t: Ditch, ribs: [number, number?] | null) {
     this.low = t.floor;
     this.slab((t.x0 + t.x1) / 2, t.floor, (t.za + t.zb) / 2, t.x1 - t.x0, t.za - t.zb, 3, { skin: 'earth' });
-    if (ribs) { this.slab(ribs[0], t.outer, t.za - 0.5, 4, 1, t.outer - t.floor, { climb: true }); this.slab(ribs[1], t.inner, t.zb + 0.5, 4, 1, t.inner - t.floor, { climb: true }); }
+    if (ribs) { this.slab(ribs[0], t.outer, t.za - 0.5, 4, 1, t.outer - t.floor, { climb: true }); if (ribs[1] !== undefined) this.slab(ribs[1], t.inner, t.zb + 0.5, 4, 1, t.inner - t.floor, { climb: true }); }
   }
   dike(n: number, z: number, x0: number, x1: number, cuts: [number, number][] = []) {
     let a = x0; for (const [c, w] of [...cuts].sort((p, q) => p[0] - q[0])) { this.slab((a + c - w / 2) / 2, dikeTop(n), z, c - w / 2 - a, 14, 26); a = c + w / 2; }
