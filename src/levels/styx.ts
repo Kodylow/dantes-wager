@@ -94,10 +94,11 @@ foe('d', 6, 10.2, -187, { yaw: -Math.PI / 2 }); foe('d', 18, 10.2, -188, { yaw: 
 k.go('fight', 12, 10.2, -188);
 put('stone', 12, 21, -196, 8, 8, 11, true); k.go('climb', 12, 21, -195);
 put('stone', 22.5, 20.5, -196, 4, 4, 26); k.go('run', 22.5, 20.5, -196);
-put('stone', 22.5, 27, -205, 6, 6, 32, true); k.go('climb', 22.5, 27, -205);
-put('stone', 12, 34, -206, 14, 10, 39, true); k.go('climb', 15, 34, -206);
+put('stone', 22.25, 27, -205.5, 6.5, 11, 32, true); k.go('climb', 22.5, 27, -205);
+put('stone', 12, 34, -205.5, 14, 11, 39, true); k.go('climb', 15, 34, -206);
 foe('d2', 9, 34, -205, { yaw: -Math.PI / 2 }); foe('d2', 8, 34, -209, { yaw: -Math.PI / 2 }); foe('d2', 11, 34, -208, { kind: 'brute', yaw: -Math.PI / 2 });
-k.go('fight', 12, 34, -206);
+put('stone', 7.25, 34.9, -210.75, 4.5, 0.5, 0.9); put('stone', 16.75, 34.9, -210.75, 4.5, 0.5, 0.9); put('stone', 12, 34, -213, 3, 4, 3);   // parapet, and the spur you leap from
+k.go('fight', 12, 34, -206); k.go('run', 12, 34, -211.5);
 k.go('leap', 12, 1.2, -233);                                              // onto Phlegyas's boat
 
 // --- 6. The boat (8.13–81) -----------------------------------------------------------------------------------------
@@ -128,6 +129,7 @@ put('iron', -86, 3, -282, 4, 5, 9); k.go('run', -86, 3, -282);
 put('iron', -84, 3, -305, 36, 34, 9); k.go('run', -86, 3, -291);
 put('iron', -71, 9, -300, 3.5, 3.5, 6, true); put('iron', -97, 9, -308, 3.5, 3.5, 6, true);
 put('iron', -84, 4, -300, 5, 0.9, 1); put('iron', -76, 4, -309, 0.9, 5, 1);
+put('iron', -84, 3, -326, 10, 8, 9);
 put('wall', -145.5, 48, -329, 113, 14, 60); put('wall', 38, 48, -329, 234, 14, 60);
 put('wall', -84, 48, -329, 10, 14, 29); put('door', -84, 19, -328, 10, 2, 17);
 // If Dante falls, the wave that killed him comes looking: hence the patrols.
@@ -148,8 +150,8 @@ const say = (text: string) => ({ do: 'hint' as const, text }), goal = (text: str
 export default level(k, {
   id: 'styx', title: 'The Styx and the Walls of Dis', canto: 'Cantos VII–IX', mood: MOOD, spawn: at(0, 42, 60), yaw: 0, killY: -12, enemies,
   leaps: [
-    { zone: zone(4, 39, -10.8, 9, 4, 3), to: at(4, 0.6, -30) },
-    { zone: zone(12, 35, -209.8, 14, 4, 3), to: at(12, 1.2, -233) },
+    { zone: zone(4, 39, -11.4, 9, 4, 1.8), to: at(4, 0.6, -30) },
+    { zone: zone(12, 35, -214.4, 3, 4, 1.4), to: at(12, 1.2, -233) },
     { zone: zone(12, 2, -244, 9, 4, 3), to: at(12, 1, -260) },
     { zone: zone(-3.6, 28, -98, 3, 4, 7), to: at(27, 0.8, -87) },
   ],
