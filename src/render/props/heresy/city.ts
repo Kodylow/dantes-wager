@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, type BufferGeometry, type Material } from 'three/webgpu';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, type BufferGeometry, type Material } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
@@ -19,15 +19,19 @@ function rim(bag: Bag, b: Box, inset = 0.28) { const y = b.top + 0.012; for (con
 const plain = (w: number, h: number, d: number) => new BoxGeometry(w, h, d).deleteAttribute('uv');
 /** Climbable faces are columbaria: shelves and posts over burial niches, some sealed, some broken open. Every ledge is a handhold. */
 function niches(bag: Bag, b: Box, r: () => number, lit = 0.07) {
+  // What stands in ash is not carved below it.
+  const foot = PLAN.solids.reduce((y, q) => { const o = boxOf(q); return o.top < b.top - 1 && Math.abs(o.x - b.x) + b.w / 2 <= o.w / 2 && Math.abs(o.z - b.z) + b.d / 2 <= o.d / 2 ? Math.max(y, o.top - 1) : y; }, b.top - b.h);
   const m = MATTER.climb; bag.add(MATTER.tomb, block(b.w - 0.5, b.h, b.d - 0.5), b.x, b.top - b.h / 2, b.z);
-  for (let y = b.top - 0.2; y > b.top - b.h;) {
+  for (let y = b.top - 0.2; y > foot;) {
     const row = 0.78 + r() * 0.3, thick = 0.16 + r() * 0.1; bag.add(m, block(b.w - r() * 0.05, thick, b.d - r() * 0.05, 0.05), b.x, y, b.z);
     for (const s of [-1, 1]) for (const onX of [false, true]) {
       const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2;
       const put = (mat: Material, along: number, wide: number, high: number, deep: number, out: number, dy = 0) => bag.add(mat, plain(onX ? deep : wide, high, onX ? wide : deep), b.x + (onX ? s * (half - out) : along), y - row / 2 + dy, b.z + (onX ? along : s * (half - out)), 0, mat === m);
+      // Only the front of a dark or burning niche is ever seen.
+      const pane = (mat: Material, along: number, wide: number, high: number, out: number, dy = 0) => bag.add(mat, new PlaneGeometry(wide, high).deleteAttribute('uv'), b.x + (onX ? s * (half - out) : along), y - row / 2 + dy, b.z + (onX ? along : s * (half - out)), onX ? s * Math.PI / 2 : s > 0 ? 0 : Math.PI, false);
       for (let o = -len / 2 + 0.12; o < len / 2;) {
         put(m, Math.min(o, len / 2 - 0.12), 0.16 + r() * 0.1, row, 0.24, 0.12); const cell = 0.8 + r() * 0.75, mid = o + cell / 2, wide = Math.min(cell - 0.2, (len / 2 - 0.15 - mid) * 2), k = r(); o += cell; if (wide < 0.25) continue;
-        if (k < lit) put(EMBER, mid, wide * 0.8, row * 0.6, 0.05, 0.24, -0.06); else if (k < 0.42) put(VOID, mid, wide, row * 0.86, 0.03, 0.235); else if (k < 0.8) { put(MATTER.slab, mid, wide * 0.94, row * 0.74, 0.08, 0.2, -0.03); if (k < 0.55) put(m, mid, 0.2, 0.07, 0.1, 0.13); }
+        if (k < lit) pane(EMBER, mid, wide * 0.8, row * 0.6, 0.215, -0.06); else if (k < 0.42) pane(VOID, mid, wide, row * 0.86, 0.22); else if (k < 0.8) { put(MATTER.slab, mid, wide * 0.94, row * 0.74, 0.08, 0.2, -0.03); if (k < 0.55) put(m, mid, 0.2, 0.07, 0.1, 0.13); }
       }
     }
     y -= row;
@@ -100,7 +104,7 @@ export function sight(): Object3D {
   const sets = [...pick(true), ...pick(false)], M = new Matrix4(); let was = '';
   g.userData.tick = ((time, dt, sim) => {
     const see = sim.fired.has('sight') || sim.fired.has('nameless') ? 1 : 0, wake = sim.fired.has('nameless') ? 1 : 0;
-    U.seer.value += (see - U.seer.value) * (1 - Math.exp(-dt * 1.5)); U.awake.value += (wake - U.awake.value) * (1 - Math.exp(-dt * 1.5));
+    const P = sim.player.p; U.me.value.set(P.x, P.y, P.z); U.seer.value += (see - U.seer.value) * (1 - Math.exp(-dt * 1.5)); U.awake.value += (wake - U.awake.value) * (1 - Math.exp(-dt * 1.5));
     const now = SIGHT.map(q => sim.hidden.has(q.id) ? 'x' : sim.crumbling.has(q.id) ? 'c' : '.').join(''); if (now === was && !now.includes('c')) return; was = now;
     for (const { q, spots } of sets) { spots.forEach((s, i) => { const c = sim.crumbling.get(s.id) ?? 0, k = sim.hidden.has(s.id) ? 0 : 1; q.setMatrixAt(i, M.makeScale(k, k, k).setPosition(s.x + Math.sin(time * 71) * 0.05 * c, s.top - c * 0.12, s.z + Math.sin(time * 61) * 0.05 * c)); }); q.instanceMatrix.needsUpdate = true; }
   }) satisfies Tick;
@@ -150,7 +154,7 @@ export function field(): Object3D {
   const body = [box(2, 1.7, 0.3, 0, 0.85, 1.85), box(2, 1.7, 0.3, 0, 0.85, -1.85), box(0.3, 1.7, 4, 0.85, 0.85, 0), box(0.3, 1.7, 4, -0.85, 0.85, 0), box(2.4, 0.3, 4.4, 0, 0.15, 0), box(1.5, 14, 3, 0, -7, 0)];
   const fire: BufferGeometry[] = [box(1.5, 0.1, 3.5, 0, 1.25, 0), box(2.03, 0.8, 0.14, 0, 0.9, 0.9), box(2.03, 0.8, 0.14, 0, 0.9, -0.9)];
   const r = rng(77), spots: Matrix4[] = [], o = new Object3D();
-  for (let i = 0; i < 5200 && spots.length < 1500; i++) {
+  for (let i = 0; i < 5200 && spots.length < 1300; i++) {
     const x = -330 + r() * 420, z = -430 + r() * 460; if (x > 3 && z > -140) continue; if (x < -222 && z < -225 && z > -330) continue;
     let near = 1e9; for (const s of PLAN.solids) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - s.c.x) - s.h.x), Math.max(0, Math.abs(z - s.c.z) - s.h.z)));
     if (near < 4) continue; const k = 1 + r() * 1.7 + Math.min(1, near / 80) * 1.6;

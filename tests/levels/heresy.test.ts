@@ -63,6 +63,17 @@ describe('the burning tombs', () => {
     const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.fired.has('sight') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } expect(s.fired.has('sight')).toBe(true);
     s.step({ ...NO_INPUT, sense: true }); expect(s.sensing).toBe(false); const was = s.deaths; s.player.p = at(-45, 3.2, -234); for (let i = 0; i < 180 && s.deaths === was; i++) s.step(NO_INPUT); expect(s.deaths).toBe(was + 1);
   }, 30000);
+  it('lets nobody through the dark lids by speed: hold sprint down any column, jumping or not', () => {
+    for (const x of [-62, -53.5, -45, -36.5]) for (const tap of [0, 1, 7]) for (let k = 0; k < 4; k++) {
+      const s = new Sim(heresy, 1), was = s.deaths; s.step(NO_INPUT); s.endCutscene(); s.enemies = []; s.player.p = at(x + (k - 1.5) * 0.6, 3, x === -62 ? -243 : -243.5 + k); let z = -300;
+      for (let i = 0; i < 900 && s.deaths === was; i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, mz: 1, sprint: true, jump: tap > 0 && i % (tap * 2) < tap }); if (s.player.state === 'ground') z = Math.max(z, s.player.p.z); }
+      expect(z, `${x} ${tap} ${k}`).toBeLessThan(-199);
+    }
+  }, 30000);
+  it('gives sense back on the road out, whatever was done in the field', () => {
+    const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1), step = () => { if (s.cutscene) s.endCutscene(); else s.step(b.think()); };
+    while (!s.fired.has('cp-field') && s.time < 400) step(); expect(s.can('sense')).toBe(false); while (!s.fired.has('cp-road') && s.time < 500) step(); step(); expect(s.can('sense')).toBe(true);
+  }, 30000);
   it('hides the first of them where only the far sight shows the way', () => {
     const i = heresy.route.findIndex(w => w.p.x === -36.5 && w.p.z === -208.5), side: RoutePoint[] = [{ p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-27, 3.8, -197), mode: 'interact' }, { p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-36.5, 3.5, -208.5), mode: 'run' }];
     const sim = new Sim({ ...heresy, route: [...heresy.route.slice(0, i + 1), ...side, ...heresy.route.slice(i + 1)] }, 1), r = play(sim, EXPERT, 1, 500); expect(r.ok, JSON.stringify(r)).toBe(true); expect(sim.seenScenes.has('heresy.epicurus')).toBe(true);

@@ -87,7 +87,7 @@ put('stack', -91, 7.5, -245, 6, 6, 5, { climb: true });
 for (const [x, z, w, d, h] of [[-86, -266, 5, 2, 1.1], [-63, -269, 2, 5, 1.1], [-82, -255, 2, 6, 1.6], [-66, -254, 6, 2, 1.1]]) put('grave', x, 3 + h, z, w, d, h);
 // Frederick, high. Fast road: up the face of his tower between two belts of fire. Slow road: the lid that rises beside it.
 put('stack', -74, 27, -240, 10, 8, 41, { climb: true });
-k.jet(zone(-74, 11, -245, 11, 2.4, 3), { rest: 2, warn: 0.8, on: 1.2, dps: 80 }); k.jet(zone(-74, 19, -245, 11, 2.4, 3), { rest: 2, warn: 0.8, on: 1.2, phase: 2, dps: 80 });
+k.jet(zone(-74, 11, -245, 11, 3.6, 3), { rest: 1.8, warn: 0.8, on: 1.6, dps: 110 }); k.jet(zone(-74, 19, -245, 11, 3.6, 3), { rest: 1.8, warn: 0.8, on: 1.6, phase: 2.1, dps: 110 });
 ride(-65.6, 3.4, -238.4, 5, 5, at(0, 23.6, 0), { speed: 3.4, pause: 2 });
 k.go('run', -74, 3, -248); put('plinth', -74, 29.4, -237.2, 3.4, 0.9, 2.4); k.go('climb', -74, 27, -241); k.go('interact', -74, 27, -240); k.go('run', -74, 27, -241); k.go('leap', -74, 3, -258); k.go('fight', -74, 3, -258);
 // The nameless, far. "We see, like those who have imperfect sight, the things that distant are from us" (10.100-101).
@@ -96,7 +96,7 @@ put('stack', -59, 9, -243.5, 5, 5, 6, { climb: true }); k.go('climb', -59, 9, -2
 const COL = [-62, -53.5, -45, -36.5], ROW = [-234, -225.5, -217, -208.5, -200], ROAD = [[1, 0], [1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [2, 3], [2, 4]];
 export const SIGHT: { id: string; x: number; z: number; top: number; sound: boolean }[] = [];
 ROW.forEach((z, r) => COL.forEach((x, c) => {
-  const sound = ROAD.some(([a, b]) => a === c && b === r) || c === 3 && r === 4, top = 3.2 + r * 0.1, s = put('lid', x, top, z, 4.4, 4.4, top - FIRE_Y + 1); MOVING.add(s.id); SIGHT.push({ id: s.id, x, z, top, sound }); if (!sound) s.lie = { delay: 0.6, back: 5 };
+  const sound = ROAD.some(([a, b]) => a === c && b === r) || c === 3 && r === 4, top = 3.2 + r * 0.1, s = put('lid', x, top, z, 4.4, 4.4, top - FIRE_Y + 1); MOVING.add(s.id); SIGHT.push({ id: s.id, x, z, top, sound }); if (!sound) s.lie = { delay: 0.05, back: 5 };
 }));
 k.go('run', -53.5, 3, -243.6, 1.6); for (const [c, r] of ROAD) k.go('run', COL[c], 3.2 + r * 0.1, ROW[r]);
 // Off the road, one more true lid, and beyond it the man they all followed. Only the far sight shows it.
@@ -106,7 +106,7 @@ put('ash', -47, 3.6, -186, 22, 16, 18); k.go('run', -45, 3.6, -190); put('tomb',
 const HOME = ride(-60.5, 3.6, -186, 5, 5, [at(0, 3.5, 0), at(4.5, 3.5, -50)], { id: 'home', speed: 9, pause: 2, off: true }, 1.2);
 k.ride(HOME, 2); k.go('run', -53.5, 3, -244); k.go('run', -66, 3, -252);
 // The Cardinal, low. Down among the fires, from grave to grave, and home along the roofs on one kind breath.
-put('tomb', -98.5, -1.5, -262, 5, 12, 12, { climb: true }); k.go('run', -92, 3, -262); k.go('run', -98.5, -1.5, -262);
+put('tomb', -98.5, -1.5, -259, 5, 18, 12, { climb: true }); k.go('run', -92, 3, -262); k.go('run', -98.5, -1.5, -262);
 put('ash', -117, -6, -258, 32, 16, 8); k.sand(zone(-117, -6.1, -258, 32, 1.8, 16), { id: 'embers', dps: 26 });
 [[-105.5, -260], [-112.5, -256], [-119.5, -260], [-126.5, -256.5]].forEach(([x, z], i) => { put('grave', x, -4.6, z, 3.4, 3.4, 1.4); if (i % 2) k.jet(zone(x + 3.6, -3.6, z + (i > 1 ? -1.7 : -2), 1.6, 5, 8), { rest: 2, warn: 0.8, on: 1, phase: i, dps: 80 }); k.go('run', x, -4.6, z); });
 put('ash', -140, -4.4, -258, 14, 14, 10); k.go('run', -136, -4.4, -258); k.go('fight', -140, -4.4, -258); put('iron', -147.6, 5, -258, 1.6, 14, 19); put('tomb', -144.5, -2.8, -258, 2.4, 5, 1.6); k.go('interact', -142, -4.4, -258);

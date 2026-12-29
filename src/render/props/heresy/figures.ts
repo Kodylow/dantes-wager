@@ -73,19 +73,19 @@ export function mourners(): Object3D {
 }
 
 /** Letters are cut with code: a canvas drawn at load, laid on the stone as dark incisions with a hot edge. */
-function inscription(lines: string[], w: number, h: number, size: number): Mesh {
+function inscription(lines: string[], w: number, h: number, size: number, lit = false): Mesh {
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const x = c.getContext('2d')!; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${size}px Georgia, 'Times New Roman', serif`;
-  lines.forEach((l, i) => { const y = c.height * (i + 0.5) / lines.length; x.fillStyle = 'rgba(255,190,130,.4)'; x.fillText(l, 514, y + 3); x.fillStyle = 'rgba(10,4,3,.95)'; x.fillText(l, 512, y); });
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return new Mesh(new PlaneGeometry(w, h), new MeshStandardNodeMaterial({ map: t, transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+  lines.forEach((l, i) => { const y = c.height * (i + 0.5) / lines.length; x.fillStyle = 'rgba(255,190,130,.4)'; x.fillText(l, 514, y + 3); x.fillStyle = lit ? '#ffb060' : 'rgba(10,4,3,.95)'; x.fillText(l, 512, y); });
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return new Mesh(new PlaneGeometry(w, h), new MeshStandardNodeMaterial({ map: t, ...(lit ? { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.3 } : {}), transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
 }
 /** The two inscriptions, in Dante's own Italian: 10.14 over the house of Epicurus, 11.8-9 on the tomb of Anastasius. */
 export function words(): Object3D {
   const g = new Group(), a = inscription(['CON EPICURO', 'TUTTI SUOI SEGUACI'], 4.6, 1.5, 78); a.position.set(-6, 10.7, -133.62); g.add(a);
   const b = inscription(['ANASTASIO PAPA GUARDO', 'LO QUAL TRASSE FOTIN', 'DE LA VIA DRITTA'], 4.6, 1.7, 72); b.position.set(ANASTASIUS.x, 2.5, -271.86); b.rotation.y = Math.PI; g.add(b);
   // The field's stones. The names are Farinata's (10.119-120); the last is left as he left it.
-  const c = inscription(['FRIDERICVS', 'SECVNDVS'], 2.9, 1.3, 150); c.position.set(-74, 28.4, -237.67); c.rotation.y = Math.PI; g.add(c);
-  const d = inscription(['CARDINALIS'], 3.6, 0.9, 150); d.position.set(-142.86, -3.6, -258); d.rotation.y = Math.PI / 2; g.add(d);
-  const e = inscription(['EPICVRVS'], 3.6, 0.9, 150); e.position.set(-25.22, 4.55, -197); e.rotation.y = -Math.PI / 2; g.add(e);
+  const c = inscription(['FRIDERICVS', 'SECVNDVS'], 2.9, 1.3, 150, true); c.position.set(-74, 28.4, -237.67); c.rotation.y = Math.PI; g.add(c);
+  const d = inscription(['CARDINALIS'], 3.6, 0.9, 150, true); d.position.set(-142.86, -3.6, -258); d.rotation.y = Math.PI / 2; g.add(d);
+  const e = inscription(['EPICVRVS'], 3.6, 0.9, 150, true); e.position.set(-25.22, 4.55, -197); e.rotation.y = -Math.PI / 2; g.add(e);
   const bag = new Bag(), T = MATTER.slab; bag.add(T, block(0.3, 1, 4, 0.05), -143.02, -3.6, -258); bag.add(T, block(5.6, 2.2, 0.4, 0.08), -6, 10.7, -133.86); bag.add(T, block(5.2, 2.1, 0.3, 0.06), ANASTASIUS.x, 2.5, -271.68); bag.into(g); return g;
 }
 /** Past the bank, the three circles still to come: blood, thorn-dark ash, and ice at the bottom, where the light is wrong. */
