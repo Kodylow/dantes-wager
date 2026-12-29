@@ -3,6 +3,7 @@ import { World, type Face } from './world.ts';
 import { Guardians } from './guardians/index.ts';
 import { Track, type MoverState } from './movers.ts';
 import { Path } from './path.ts';
+import { Ground } from './elements/ground.ts';
 export type { MoverState } from './movers.ts';
 import { angDiff, clamp, DT, fwd, hdist, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
@@ -41,7 +42,7 @@ export interface SiegeState { id: string; siege: Siege; on: boolean; t: number; 
 export interface ChaseState { id: string; chase: Chase; on: boolean; s: number; u: number; p: V3; yaw: number; path: Path }
 interface Snap {
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
-  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][];
+  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>;
 }
 export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number }
 type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact';
@@ -73,6 +74,8 @@ export class Sim {
   guardians: Guardians;
   /** Recent deaths; each checkpoint reached forgives one. From the second on, blows hurt less and cuts bite deeper, and in the end guards stop turning them: the player is learning, not failing. */
   struggle = 0;
+  /** Ground that catches fire: `level.tinder`. Powers may `ignite` and `douse` it. */
+  ground: Ground;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
   private rand: () => number;
@@ -91,13 +94,14 @@ export class Sim {
     this.enemies = level.enemies.map(s => this.freshEnemy(s));
     for (const o of level.solids) { this.solidIds.add(o.id); if (o.off) { this.off.add(o.id); this.hidden.add(o.id); } }
     for (const o of [...level.movers, ...level.hazards, ...level.surfaces, ...level.colds]) if (o.off) this.off.add(o.id);
-    for (const o of [...level.sieges, ...level.chases]) this.off.add(o.id);
+    for (const o of [...level.sieges, ...level.chases, ...(level.tinder ?? []).filter(t => !t.lit)]) this.off.add(o.id);
     this.siegeGroups = new Set(level.sieges.map(x => x.group));
     for (const m of level.movers) {
       const track = new Track(m, level.solids.find(o => o.id === m.solid)!), clock = m.phase ?? 0, c = track.at(clock);
       const st: MoverState = { id: m.id, solid: m.solid, mover: m, c, prev: { ...c }, vel: v(), travel: 0, on: !m.off, clock };
       this.movers.push(st); this.tracks.set(m.solid, { track, m: st }); this.world.place(m.solid, c);
     }
+    this.ground = new Ground(level.tinder, seed);
     this.hazards = level.hazards.map(h => ({ id: h.id, hazard: h, phase: 'rest', left: 0 })); this.burn(false);
     this.sieges = level.sieges.map(x => ({ id: x.id, siege: x, on: false, t: 0, wave: 0, next: 0 }));
     this.chases = level.chases.map(x => { const path = new Path(x.path); return { id: x.id, chase: x, on: false, s: 0, u: 0, p: { ...x.path[0] }, yaw: path.yaw(0), path }; });
@@ -107,7 +111,7 @@ export class Sim {
   private save(p: V3, yaw: number): Snap {
     return {
       p: { ...p }, yaw, clock: this.clock, fired: new Set(this.fired), seen: new Set(this.seenScenes), armed: new Map(this.armed), off: new Set(this.off), strikes: new Map(this.strikeOn),
-      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]),
+      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]), ground: this.ground.save(),
     };
   }
   private freshPlayer(): Player {
@@ -736,7 +740,7 @@ export class Sim {
     });
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
-    this.burn(false); this.at('respawn');
+    this.ground.load(s.ground); this.burn(false); this.at('respawn');
   }
   /** Checkpoints are taken only on firm, safe ground, so a respawn can never loop. */
   private settle() {
@@ -756,6 +760,7 @@ export class Sim {
       if (bite && h.phase !== was) this.emit({ t: 'hazard', p: { ...z.zone.c }, id: h.id, phase: h.phase });
       if (h.phase === 'on' && inZone(P.p, z.zone) && (!z.ground || this.grounded)) dps = Math.max(dps, z.dps);
     }
+    if (bite && this.ground.patches.length) { this.ground.step(DT, p => this.windAt(p)); if (this.grounded) dps = Math.max(dps, this.ground.heat(P.p)); }
     if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo) return;
     P.hp -= dps * DT; P.sinceHurt = 0; if (this.burnBeat <= 0) { this.burnBeat = 0.4; this.at('burn'); }
     if (P.hp <= 0) this.kill('burn');
@@ -788,6 +793,7 @@ export class Sim {
     if (this.isOn(id) === on) return; if (on) this.off.delete(id); else this.off.add(id); this.emit({ t: 'switch', p: { ...this.player.p }, id, on });
     if (this.solidIds.has(id)) { this.fallen.delete(id); this.crumbling.delete(id); this.present(id, on); if (!on && this.player.climb?.s.id === id) this.letGo(); }
     for (const m of this.movers) if (m.id === id) m.on = on;
+    if (on) this.ground.spark(id);
     for (const x of this.sieges) if (x.id === id) { x.on = on; if (on) { x.t = x.wave = 0; x.next = 0; this.emit({ t: 'siege', p: { ...this.player.p }, id, phase: 'start' }); } else for (const e of this.enemies) if (e.spawn.group === x.siege.group && e.state !== 'dead') e.state = 'dormant'; }
     for (const c of this.chases) if (c.id === id) { c.on = on; if (on) { this.hunt(c); this.emit({ t: 'chase', p: { ...c.p }, id, phase: 'start' }); } }
   }
