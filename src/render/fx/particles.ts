@@ -1,0 +1,75 @@
+import { DynamicDrawUsage, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Mesh } from 'three/webgpu';
+import { attribute, cameraPosition, exp, float, Fn, max, mix, normalize, positionGeometry, positionWorld, select, step, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { rng } from '../../sim/math.ts';
+import { camRight, camUp, drawn, Env, glaze, noise, ramp, strip } from './env.ts';
+
+/** What a particle looks like. Motion is the same ballistic formula for all of them. */
+export const KIND = { smoke: 0, spark: 1, flare: 2, ring: 3, chip: 4, flame: 5 } as const;
+const STRIDE = 20, CAP = 2048;
+/** `size` grows to `grow` over life. `floor` is the ground height that hides smoke below it. `stretch` lengthens sparks by speed. */
+export interface Puff {
+  kind: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; size: number; grow: number;
+  r: number; g: number; b: number; a: number; floor: number; gravity: number; drag: number; stretch: number; delay: number;
+}
+
+/** One pooled draw for every burst in the game. The CPU writes a particle once and the GPU does the rest.
+ *  Callers fill the shared `p` and call `emit`, so bursts allocate nothing. */
+export class Particles {
+  mesh: Mesh; readonly rand = rng(9091);
+  readonly p: Puff = { kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, size: 1, grow: 1, r: 1, g: 1, b: 1, a: 1, floor: -1e4, gravity: 0, drag: 0.01, stretch: 0, delay: 0 };
+  private data = new Float32Array(CAP * STRIDE); private buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); private head = 0; private from = 0; private fresh = 0; private until = 0; private env: Env;
+  constructor(env: Env) {
+    this.env = env; for (let i = 0; i < CAP; i++) this.data[i * STRIDE + 3] = -1e4;
+    this.buf.setUsage(DynamicDrawUsage); const g = strip(); g.instanceCount = CAP;
+    ['pBorn', 'pVel', 'pForm', 'pTint', 'pBody'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4)));
+    this.mesh = drawn(g, this.material(), 20); this.mesh.visible = false;
+  }
+  emit() {
+    const p = this.p, d = this.data, i = this.head * STRIDE, born = this.env.clock.value + p.delay;
+    d[i] = p.x; d[i + 1] = p.y; d[i + 2] = p.z; d[i + 3] = born; d[i + 4] = p.vx; d[i + 5] = p.vy; d[i + 6] = p.vz; d[i + 7] = p.life;
+    d[i + 8] = p.size; d[i + 9] = p.grow; d[i + 10] = p.kind; d[i + 11] = this.rand(); d[i + 12] = p.r; d[i + 13] = p.g; d[i + 14] = p.b; d[i + 15] = p.a;
+    d[i + 16] = p.floor; d[i + 17] = p.gravity; d[i + 18] = Math.max(0.01, p.drag); d[i + 19] = p.stretch;
+    this.head = (this.head + 1) % CAP; this.fresh++; this.until = Math.max(this.until, born + p.life);
+  }
+  /** Upload only what was written since last frame, and draw nothing when nothing is alive. */
+  flush() {
+    this.mesh.visible = this.env.clock.value < this.until; if (!this.fresh) return;
+    if (this.fresh < CAP) { const n = Math.min(this.fresh, CAP - this.from); this.buf.addUpdateRange(this.from * STRIDE, n * STRIDE); if (this.fresh > n) this.buf.addUpdateRange(0, (this.fresh - n) * STRIDE); }
+    else this.buf.clearUpdateRanges();
+    this.buf.needsUpdate = true; this.from = this.head; this.fresh = 0;
+  }
+  private material() {
+    const E = this.env, m = glaze(), born = attribute('pBorn', 'vec4'), vel = attribute('pVel', 'vec4'), form = attribute('pForm', 'vec4'), tint = attribute('pTint', 'vec4'), body = attribute('pBody', 'vec4');
+    const age = E.clock.sub(born.w), kind = varying(form.z), seed = varying(form.w), u = varying(age.div(vel.w)), floor = varying(body.x), col = varying(tint);
+    m.positionNode = Fn(() => {
+      const t = max(age, 0).toVar(), k = body.z, damp = exp(k.mul(t).negate()).toVar(), pull = vec3(0, body.y, 0);
+      const at = born.xyz.add(vel.xyz.mul(damp.oneMinus()).div(k)).add(pull.mul(t.mul(t).mul(0.5))).toVar(), now = vel.xyz.mul(damp).add(pull.mul(t)).toVar();
+      const size = mix(form.x, form.y, exp(t.div(vel.w).mul(-3.2)).oneMinus()).toVar(), q = positionGeometry.xy, thick = max(size, cameraPosition.distance(at).mul(0.0024));
+      // Sparks lie along their own velocity. Everything else faces the eye; smoke turns slowly and chips tumble.
+      const axis = normalize(now.add(vec3(0, 0.0001, 0))), side = normalize(axis.cross(cameraPosition.sub(at)).add(vec3(0.0001, 0, 0)));
+      const streak = axis.mul(q.x.mul(size.add(now.length().mul(body.w)))).add(side.mul(q.y.mul(thick)));
+      const spin = form.w.sub(0.5).mul(t).mul(select(form.z.greaterThan(3.5).and(form.z.lessThan(4.5)), float(24), float(0.9))).add(form.w.mul(6.283)), a = select(form.z.greaterThan(1.5).and(form.z.lessThan(3.5)).or(form.z.greaterThan(4.5)), float(0), spin).toVar(), tall = select(form.z.greaterThan(4.5), float(2.1), float(1));
+      const board = camRight().mul(q.x.mul(a.cos()).sub(q.y.mul(a.sin()))).add(camUp().mul(q.x.mul(a.sin()).add(q.y.mul(a.cos()).mul(tall)))).mul(size);
+      const alive = step(0, age).mul(step(age, vel.w));
+      return at.add(select(form.z.greaterThan(0.5).and(form.z.lessThan(1.5)), streak, board).mul(alive));
+    })();
+    m.colorNode = Fn(() => {
+      const p = uv().sub(0.5).mul(2).toVar(), r = p.length().toVar(), left = u.oneMinus().toVar(), clear = E.clear().toVar(), lens = ramp(0.3, 1.5, positionWorld.distance(cameraPosition));
+      // Smoke is a billow eaten from its edges by noise as it ages. Two taps of the noise give it a lit side.
+      const at = uv().mul(0.4).add(vec2(seed.mul(7.3), seed.mul(3.1).sub(u.mul(0.12)))).toVar(), n = noise().sample(at).r.toVar(), shade = noise().sample(at.add(vec2(0.022, 0.04))).r;
+      const mass = r.oneMinus().add(n.sub(0.5).mul(1.1)).sub(u.mul(0.5)), dens = ramp(0.04, 0.42, mass).mul(ramp(1, 0.7, r));
+      const cover = dens.mul(col.a).mul(ramp(0, 0.05, u)).mul(left.mul(1.8).min(1)).mul(lens).mul(ramp(-0.02, 0.45, positionWorld.y.sub(floor)));
+      const lit = n.sub(shade).mul(2.4).add(0.6).clamp(0.12, 1.5), edge = mix(E.ambient, E.key, 0.5).mul(ramp(0.7, 1.4, lit).mul(0.16)), smoke = vec4(mix(E.fog, col.rgb.mul(lit).add(edge), clear).mul(cover), cover);
+      // Flame stands upright: broad at the foot, licked to a point, with the noise running up through it.
+      const lick = noise().sample(vec2(uv().x.mul(0.3).add(seed.mul(9)), uv().y.mul(0.22).sub(u.mul(0.35)).add(seed.mul(4)))).r, girth = ramp(-1.05, -0.1, p.y).mul(ramp(1.05, -0.6, p.y)).mul(1.15), reach = girth.sub(p.x.add(lick.sub(0.5).mul(p.y.add(1)).mul(0.7)).abs()).add(lick.sub(0.55).mul(0.5));
+      const tongue = ramp(0, 0.6, reach).mul(ramp(1, 0.75, p.x.abs())).mul(ramp(0, 0.1, u)).mul(left).mul(lens).mul(clear).toVar(), flame = vec4(mix(col.rgb, vec3(1, 0.85, 0.6), tongue.mul(left).pow(3).mul(0.8)).mul(tongue).mul(col.a), tongue.mul(0.3));
+      // A spark burns white at the head and dies back to its colour. A flare is a four-point star.
+      const heat = ramp(1, 0.1, p.y.abs()).mul(ramp(0, 0.9, uv().x)).mul(ramp(1, 0.93, uv().x)).mul(left.pow(0.7)).mul(col.a).mul(clear), spark = vec4(mix(col.rgb, vec3(1), ramp(0.55, 1, uv().x).mul(left).mul(0.6)).mul(heat), 0);
+      const star = p.x.abs().mul(p.y.abs()).mul(26).add(1).reciprocal().pow(2).mul(ramp(1, 0.05, r)), flare = vec4(col.rgb.mul(star.add(ramp(0.7, 0, r).pow(2).mul(0.8))).mul(left.mul(left)).mul(col.a).mul(clear), 0);
+      const hoop = ramp(0.78, 0.92, r).mul(ramp(1, 0.93, r)).add(ramp(0.35, 0.92, r).mul(ramp(1, 0.93, r)).mul(0.12)), ring = vec4(col.rgb.mul(hoop).mul(left.mul(left)).mul(col.a).mul(clear), 0);
+      const shard = step(p.x.abs().mul(0.9).add(p.y.abs().mul(seed.mul(0.8).add(0.9))), 0.72).mul(left.mul(6).min(1)).mul(step(0, positionWorld.y.sub(floor))), chip = vec4(mix(E.fog, col.rgb.mul(p.y.mul(0.35).add(0.65)), clear).mul(shard), shard);
+      return select(kind.lessThan(0.5), smoke, select(kind.lessThan(1.5), spark, select(kind.lessThan(2.5), flare, select(kind.lessThan(3.5), ring, select(kind.lessThan(4.5), chip, flame)))));
+    })();
+    return m;
+  }
+}
