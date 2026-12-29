@@ -8,12 +8,12 @@ Five beings met as the poem meets them. None has a health bar. Each is won by **
 | The Minotaur | violence | calms him, and angers you | Keep your head until he loses his; then "Run to the passage" (12.26) | 3–4 min |
 | The Malebranche | malebolge | breaks the truce early | Walk among them without fear, run, then let yourself be carried (23.37–51) | 4–5 min |
 | Geryon | violence, into malebolge | impossible | Hold on; trust the tail and not the face (17.1–27, 79–136) | about 90 s |
-| Lucifer | dis | meaningless | Climb down him, and at the centre turn round (34.70–81) | 5–6 min |
+| Lucifer | dis | meaningless | Hold fast in the wind, and at the centre turn round (34.70–81) | the whole level |
 
 Lengths are targets, not measurements. Not here: Plutus (7.1–15) is a scene and falls to a word, and the siege of Dis is waves you cannot beat. Both belong to their levels.
 
 ## Putting one in a level
-Add `guardians` to the level. That is all: he brings his own body, collision, attacks, prompts, bot policy and look.
+Add `guardians` to the level. That is all: he brings his own body, collision, attacks, prompts, bot policy and look. (Lucifer is the exception: see his section.)
 
 ```ts
 import type {} from '../sim/guardians/types.ts'; // gives Level its `guardians` field
@@ -109,31 +109,30 @@ Set the level's `killY` at least 20 m below `land`. A lost seat puts the player 
 ### Lucifer
 *"The Emperor of the kingdom dolorous / From his mid-breast forth issued from the ice" (34.28–29).*
 
-He never looks at you. His three wings beat, and that is the only clock: **still, opening, wind, still**.
-1. **The lake.** Cross to him from shelter to shelter. The wind carries off whoever stands in the open.
-2. **The hold.** "When the wings were opened wide apart, / He laid fast hold upon the shaggy sides" (34.72–73). Only then can the gap to his flank be crossed.
-3. **Down the fell**, "between the thick hair and the frozen crust" (34.75). Hold fast in the wind: do not move.
-4. **The centre.** At the haunch, down stops working. Pressing on goes nowhere. **Turn round** (*interact*). The picture rolls over, and you are climbing up.
-5. **Up his legs**, out through the rock, to the margin where Virgil sits you down.
+He never looks at you. The `dis` level builds all of him: body, collision and look, at its own scale. This guardian is only his rule, and has no body and no sizes.
+
+- **The clock.** His wings are the only one: *still, opening, wind*, over and over.
+- **On foot in the wind** you are swept along, unless a solid stands within 5 m upwind of you at chest height. Holding *parry* makes it about a third as strong.
+- **On the wall in the wind** you must hold fast: do not move. Move for about a third of a second and you are thrown.
+- **The turn.** At the hip, *interact* ("Turn round"). The picture rolls half over in 3.6 s while control is held. When it is exactly upside down the player changes place to `to`, takes hold of the wall there, and now climbs up.
 
 | Needs | |
 |---|---|
-| `p`, `yaw` | Where his breast leaves the ice, at ice level. He faces `yaw`; the player comes from in front |
-| The hole | Leave ice out of a rectangle 16 m (his width) × 14 m (his depth) centred on `p`. He brings the walls of the shaft |
-| Room | He stands 32 m above the ice with wings 70 m across. Keep 40 m of open air above `p`. Below, nothing within 12 m of `p` for 40 m down |
-| `lake` | The windy zone in front of him, 40 to 60 m deep, as wide as the ice |
-| Shelters | Blocks of ice in `lake`, 2.5 m or more wide and 2.2 m or more high, no more than 12 m apart, the last within 10 m of the hole |
-| `up` | Centre of a second chamber, anywhere at least 100 m from `p`, with a 24 × 24 m floor at `up.y` and nothing above it for 34 m |
-| Exit | His legs rise 24 m from `up`. He brings a rock margin at `up.y + 24`, 6 × 6 m, centred 9 m behind him (local +Z). Join your way out there |
+| `clock` | Seconds of `still`, `opening` (the warning: 1.5 s or more) and `wind` |
+| `gusts` | Zones with `dir` (unit vector) and `strength` in m/s. 11 carries off a sprinter |
+| `turn` | `zone` at the hip, reachable on the wall; `to`, the feet's place against the second wall, 0.42 m out from its face; `yaw`, facing that wall |
+| `end` | Zone on solid ground where he is behind you |
 
-Set `killY` at least 45 m below `p.y` and at least 5 m below `up.y`. Checkpoints: use `after: '<id>.hold'` and `after: '<id>.turned'`. Flags: `.hold`, `.centre`, `.turned`, `.won` (on the margin).
+**Making the turn seamless.** The camera rolls about its own view axis, so build the second place as the first one turned half over about the horizontal line running into the wall at the hip. Then the picture before the change and the picture after it are the same picture.
+
+For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back below the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `turned`, `torn`. Flags: `.turned`, `.won`.
 
 ## For the integration thread
 Nothing in `src/sim/sim.ts` has to change for these to run: `GuardedSim` in `src/sim/guardians/index.ts` is `Sim` with the guardians joined on. Use it in place of `Sim`, or make the join yourself:
 
 1. **sim.ts**: a field `guardians = new Guardians(this, seed)`; last thing in `step`, on every path out, `this.guardians.tick(inp)`; first thing in `prompt()`, `this.guardians.prompt() ??`. Add `guardians.hash()` to `hash()`.
-2. **bot.ts**: at the top of `think()`, `const g = s.guardians.advise(this.pr.skill, this.n); if (g) return g;`
-3. **game.ts**: `new GuardianRigs(scene, sim)` on load, `.update(sim, dt)` each frame, `.dispose()`, all from `src/render/guardians/index.ts`. Pass `sim.guardians.events` to effects and sound.
+2. **bot.ts**: at the top of `think()`, `const g = s.guardians.advise(this.pr.skill, this.n); if (g) return g;` Also, when a guardian is won, move `i` to the nearest route point still ahead, as `GuardianBot` in `trial.ts` does, because he may have carried the player far.
+3. **game.ts**: `new GuardianRigs(scene, sim)` on load, `.update(sim, dt)` each frame, `.dispose()`, all from `src/render/guardians/index.ts`. After each sim step, pass every `sim.guardians.events` entry to `rigs.event`, to effects and to sound.
 4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`.
 
 When moving solids arrive in `World`, only `Guardians.move` and `rebuild` need to change. `Host` in `types.ts` is everything a guardian may touch.
