@@ -1,5 +1,6 @@
 import type { Action, EnemyKind, EnemySpawn, Mood, V3, Zone } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
+import { sleepers } from './cocytus/sleepers.ts';
 import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, HOLE, LAKE, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
@@ -51,24 +52,19 @@ eph(-3.6, 110.4, 5.6);
 k.part(E, -6, 6, 103, 109.4, 0, 9.4, { climb: true }); eph(-3.8, 108.7, 9.4, 'climb');        // the chain's upper gyres
 eph(4.2, 108.7, 9.4);
 k.part(E, -7.5, 7.5, 102, 107.8, 4, 13.2, { climb: true }); eph(4.6, 107, 13.2, 'climb');       // his shoulders
-eph(0, 107.3, 13.2); eph(-6.6, 107, 13.2);
+eph(0, 107.3, 13.2); eph(-6.6, 107, 13.2); k.route.at(-1)!.r = 2.6;
 k.part(E, -2.3, 2.3, 102, 106.2, 13, 19.4, { climb: true }); k.part(E, -1.25, 1.25, 102.4, 104.9, 19, 20.5);                                   // his head: the hard climb
 k.arc(55, 126, L - 5, 40, 26, { h: 8 }); k.arc(55, 137, 11, 44, 8); k.arc(23, 128, L - 5, 46, 20, { h: 8 }); k.arc(22, 135, 11, 44, 8);
 const drift2 = local(E, -23.6, MID, 0.9);
 k.arc(67.6, 117, 0, 13, 14); k.part(E, -27, -20.4, 111.6, 117.6, 0, 0.9, { m: 'drift' }); k.go('leap', drift2.x, 0.9, drift2.z);
 
 // ---- 5. The margin beyond ------------------------------------------------------------------------------------------
-k.arc(68, 128, 12, 20, 8); k.to('run', 70, MID, 0);
-k.arc(73, MID, 1, 3.4, 4); k.to('run', 73, MID, 1);
-k.arc(76.6, MID + 0.6, 2, 3.2, 3.4); k.to('run', 76.6, MID + 0.6, 2);
-k.arc(80.4, MID, 7.6, 4, 5, { m: 'masonry', climb: true }); k.to('climb', 80.4, MID, 7.6);
-k.arc(84.6, MID, 6, 3, 3.6, { m: 'masonry' }); k.to('run', 84.6, MID, 6);
-k.arc(88.6, MID, 4.6, 3.6, 3.6, { m: 'masonry' }); k.to('run', 88.6, MID, 4.6);
-k.arc(92, MID, 3, 4.4, 4.4, { m: 'masonry' }); k.to('run', 92, MID, 3);
-k.arc(98.6, 117, 0, 21, 14); k.arc(79, 126, L - 5, 48, 22, { h: 8 }); k.arc(80, 135, 12, 50, 8); k.arc(98.6, 128, 12, 28, 8); k.arc(106.8, 117, 10, 8, 20);
+k.to('run', 69, MID, 0);
+const asleep = sleepers(k, foe);
+k.arc(98.6, 117, 0, 21, 14); k.arc(101, 128, 12, 22, 8); k.arc(106.8, 117, 10, 8, 20);
 foe('t1', 'umbra', polar(94.6, MID), yawAt(94) + 1.57, 'terrace'); foe('t2', 'umbra', polar(101, 117), yawAt(98) + 1.57, 'terrace2', { dormant: true });
 for (const [a, w] of [[94.4, 5], [101.8, 4.4]]) k.arc(a, 110.7, 1.1, w, 0.8, { m: 'masonry', h: 1.4 }); // what is left of a parapet
-k.to('fight', 95, MID, 0); k.to('run', 98, 112, 0);
+k.to('fight', 96, MID, 0); k.to('run', 98, 112, 0);
 
 // ---- 6. Antaeus ----------------------------------------------------------------------------------------------------
 const palm = k.arc(PALM.a, PALM.r, PALM.y, 6.4, 6.6, { m: 'unseen', h: 1.6, id: 'antaeus-hand' });
@@ -133,7 +129,7 @@ k.cold(low, [], { id: 'caina', secs: 34, max: 0.5, off: true }); k.cold(low, [],
 const out = polar(275, 1), gust = polar(262, 24);
 const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x7590a8, accent: 0x141d26, weather: 'snow', sun: 4.3 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
-for (const kind of ['heaven', 'terrain', 'giants', 'souls', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
+for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
@@ -141,6 +137,7 @@ export default level(k, {
     { zone: zone(gust.x, L + 3, gust.z, 58, 10, 58), dir: at(out.x, 0, out.z), strength: 20, period: 7, on: 3.4, phase: 2 },
   ],
   leaps: [
+    ...asleep.leaps,
     { zone: zone(0, 9.4, 137.6, 40, 3, 4), to: at(-3, 0.9, 131) },
     { zone: spot(local(E, -6.3, 106, 13.2), 5, 4), to: drift2 },
     { zone: spot(polar(145.9, 89.8, L + 18.5), 6, 4), to: drift3 },
@@ -167,8 +164,8 @@ export default level(k, {
     { id: 'quake', zone: spot(local(E, 0, 110, 5.6), 16, 5), actions: [{ do: 'strikes', id: 'shake', on: true }, { do: 'hint', text: 'Ephialtes shakes his chain. Keep moving.' }] },
     { id: 'crown', zone: spot(crown, 6, 4), interact: 'Look for Briareus', actions: [{ do: 'cutscene', id: 'cocytus-briareus' }, { do: 'checkpoint' }] },
     { id: 'past', zone: spot(drift2, 10), actions: [{ do: 'strikes', id: 'shake', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Find the giant who is unbound' }] },
-    { id: 'pillar', zone: near(80.4, MID, 7.6, 6), actions: [{ do: 'checkpoint' }] },
-    { id: 'terrace', zone: near(92, MID, 3, 6), actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
+    ...asleep.triggers,
+    { id: 'terrace', zone: near(93, 119, 0, 9), actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'terrace2', cleared: 'terrace', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'terrace2' }] },
     { id: 'antaeus', zone: near(98, 111, 0, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Step into his hand' }] },
     { id: 'stoop', zone: near(PALM.a, PALM.r, PALM.y, 3.6, 4), actions: [{ do: 'cutscene', id: 'cocytus-antaeus' }, { do: 'switch', id: 'stoop-hand', on: true }, ...held(true)] },
