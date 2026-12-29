@@ -22,7 +22,7 @@ const C = {
   fight: { dist: 3.55, side: 0.8, up: -0.04 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
   /** While something is in the hand: nearer, further out over the shoulder, a longer lens. */ aim: { dist: -0.5, side: 0.25, fov: -3 },
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
-  crowd: { full: 6, dist: 2, up: 1.15, side: 0.3, fov: 8, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, turn: 0.7 },
+  crowd: { full: 6, dist: 2, up: 1.15, side: 0.3, fov: 8, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 1.5, turn: 0.7 },
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
   fightMax: 5.3, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
@@ -38,6 +38,8 @@ const C = {
   hub: 0.95,
 };
 /** What shakes the ground itself, for whoever draws a thing heavy enough. `kicks` are blows: how hard, and which way in the world. `hum` is a lasting tremor, 0 to 1, set anew every frame by its owner. */
+/** 1 while a staged shot has the lens: then nothing of a giant thins out before it. */
+export const STAGED = { k: 0 };
 export const QUAKE: { kicks: { k: number; dir: V3 | null }[]; hum: number } = { kicks: [], hum: 0 };
 const OPTIONS_KEY = 'inferno.camera';
 export interface CameraOptions { /** No shake, sway, speed zoom or landing dip, and gentler dives. */ reducedMotion: boolean; /** Vertical field of view in degrees. */ fov: number; /** 0 to 1. */ shake: number; /** Swing behind the player when they stop steering the camera. */ autoAlign: boolean }
@@ -210,7 +212,7 @@ export class Rail {
     if (this.lastState === 'dive' && st === 'ground') { this.kicks.push({ k: 0.55, dir: { x: 0, y: -1, z: 0 } }); if (!calm) this.punch.dip.hit(-3.2); }
     else if (this.lastState === 'air' && st === 'ground' && this.fallV > 6) { if (!calm) this.punch.dip.hit(-Math.min(2.6, this.fallV * 0.13)); if (this.fallV > 13) this.kicks.push({ k: this.fallV * 0.025, dir: { x: 0, y: -1, z: 0 } }); }
     if (st !== this.lastState && (st === 'climb' || st === 'move' || this.lastState === 'move' || this.lastState === 'climb' || this.lastState === 'dive' || st === 'finish')) this.jolt = 1; this.jolt = Math.max(0, this.jolt - dt / 0.5);
-    this.lastState = st; this.fallV = st === 'air' ? Math.max(0, -P.vel.y) : 0; this.last.set(p.x, p.y, p.z);
+    this.lastState = st; this.fallV = st === 'air' ? Math.max(0, -P.vel.y) : 0; if (dt > 0) this.went += (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) / dt - this.went) * Math.min(1, dt * 12); this.last.set(p.x, p.y, p.z);
 
     const many = fighting ? sim.fight.many(C.threatR) : 0, crowd = S(this.mass, clamp((many - 1) / (C.crowd.full - 1), 0, 1), 0.55); let mx = 0, mz = 0;
     if (quick && !this.push.x) this.leanTo = -this.leanTo; const push = S(this.push, calm ? 0 : quick ? 1 : st === 'ask' ? 0.8 : 0, quick ? 0.1 : 0.24), bank = S(this.bank, quick && !calm ? this.leanTo * C.push.roll : 0, quick ? 0.11 : 0.26); if (!quick && push < 0.05) this.push.x = 0;
@@ -249,7 +251,8 @@ export class Rail {
     const go = sp > 1 ? this.probe.hard({ x: p.x, y: p.y + C.head, z: p.z }, { x: P.vel.x / sp, y: 0, z: P.vel.z / sp }, 2.2, 0.3) / 2.2 : 1, ease = go < 1 ? 0.16 : 0.3;
     const lx = S(this.leadX, own * go * clamp(P.vel.x * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease), lz = S(this.leadZ, own * go * clamp(P.vel.z * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease);
     const fk = fw ? pair ? 0.5 / fw : Math.min(0.4, C.focus / (Math.hypot(fx, fz) / fw + 1e-6)) / fw : 0, ox = S(this.focX, fx * fk, 0.45), oz = S(this.focZ, fz * fk, 0.45);
-    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z = S(this.z, p.z, C.follow + slack);
+ /* A rush across the floor may outrun the lens by so much and no more. */ const tail = fighting && !pair && !this.fresh ? lerp(6, C.crowd.tail, crowd) : 99;
+    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
     const lift = hold * S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
     const press = -0.75 * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That
@@ -260,7 +263,7 @@ export class Rail {
     const g = smooth((this.len.x - 0.3) / 2.2) * hold, g2 = smooth((this.len.x - 1.3) / 1.9) * hold, q = { x: lx * g + ox * g2 + cyw * side, y: C.height - C.head + up + lift + dip, z: lz * g + oz * g2 - syw * side };
     // However hard the fight pulls to one side, the hero keeps his place in the picture; the shorter the boom, the less there is to give.
     const room = Math.tan(half) * 0.4 * Math.max(0.4, this.len.x), lat = (q.x + X - p.x) * cyw - (q.z + Z - p.z) * syw, out = Math.max(0, Math.abs(lat) - room), cut = hold * S(this.cut, Math.sign(lat) * out * out / (out + room * 0.5), 0.07); q.x -= cyw * cut; q.z += syw * cut; const ql = Math.hypot(q.x, q.y, q.z);
-    const at = { ...head }, on = this.probe.carrier(p, P.climb ? P.climb.s : null), gx = P.vel.x + on.x, gy = P.vel.y + on.y, gz = P.vel.z + on.z, vl = Math.hypot(gx, gy, gz), vn = { x: gx / (vl || 1), y: gy / (vl || 1), z: gz / (vl || 1) };
+    const at = { ...head }, on = this.probe.carrier(p, P.climb ? P.climb.s : null), gx = P.vel.x + on.x, gy = P.vel.y + on.y, gz = P.vel.z + on.z, gl = Math.hypot(gx, gy, gz), /* Leaning on stone is not going anywhere. */ vl = this.went < 0.4 && gl < 8 ? 0 : gl, vn = { x: gx / (vl || 1), y: gy / (vl || 1), z: gz / (vl || 1) };
     // The feet stop the body before the head would meet the floor.
     const clearPath = vl < 0.5 ? 0 : this.probe.hard({ x: p.x, y: p.y + 0.4, z: p.z }, vn, vl * C.foresee[4], 0.33);
     /** The soft limit now and a few moments ahead along the player's path, as far as that path is open. */
@@ -315,7 +318,7 @@ export class Rail {
   private tremor = { x: 0, y: 0, z: 0 };
   /** A shot asked for by a guardian takes the picture from the play camera, which goes on working underneath, and gives it back. */
   private staged(sim: Sim, p: V3, s: NonNullable<CameraHint['shot']> | null, dt: number) {
-    const F = this.take, cam = this.cam; if (!s && F.k <= 0) { F.live = false; return; }
+    const F = this.take, cam = this.cam; STAGED.k = s || F.k > 0.6 ? 1 : 0; if (!s && F.k <= 0) { F.live = false; return; }
     if (s) {
       // Dante is drawn between two ticks and the shot is given at the last of them: what follows him closely takes the same step back.
       const P = sim.player.p, w = clamp(1 - (Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z) - 12) / 25, 0, 1), dx = (p.x - P.x) * w, dy = (p.y - P.y) * w, dz = (p.z - P.z) * w; F.e.set(s.eye.x + dx, s.eye.y + dy, s.eye.z + dz); F.a.set(s.at.x + dx, s.at.y + dy, s.at.z + dz);
@@ -384,7 +387,7 @@ export class Rail {
     // A thing worth looking at, but never one behind the view: that would whip the player round.
     if (hint?.look && this.opts.autoAlign && this.idle > 0.4) {
       const dx = hint.look.x - p.x, dz = hint.look.z - p.z, d = Math.hypot(dx, dz), off = angDiff(yawOf(dx, dz), this.yaw);
-      if (d > 1.5 && Math.abs(off) < 1.9) { /* With its back to a wall it looks past the thing rather than from inside the hero's head. */ this.turnTo(off + this.avoid.x * 1.3, clamp(Math.atan2(hint.look.y - p.y - C.height, d + this.len.x) * 0.7, -0.5, 0.45) - this.pitch, 1, 1, dt); return; }
+      if (d > 1.5 && Math.abs(off) < 1.9) { this.turnTo(off + (hint.dist !== undefined ? this.room(p, this.yaw + off) : 0), clamp(Math.atan2(hint.look.y - p.y - C.height, d + this.len.x) * 0.7, -0.5, 0.45) - this.pitch, 1, 1, dt); return; }
     }
     if (!this.opts.autoAlign && fight === null) { this.yawV = this.pitchV = 0; return; }
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
@@ -402,6 +405,12 @@ export class Rail {
     if (this.idle > 0.35 && Math.abs(this.avoid.x) > 0.02) { const k = Math.min(1, Math.abs(this.avoid.x)); yaw = yaw * wy * (1 - k) + this.avoid.x; wy = 1; }
     this.turnTo(yaw, pitch, wy, wp, dt, C.turnFight * (fight === null ? 1 : 1 - (1 - C.crowd.turn) * this.mass.x * (1 - this.alarm)) + (fight === null ? 0 : 0.9 * this.alarm));
   }
+  /** With a wall at the hero's back the lens would end up inside his head: how far round it has to stand to have room, on the side it began with. */
+  private room(p: V3, yaw: number) {
+    const at = { x: p.x, y: p.y + C.head, z: p.z }, one = (o: number) => this.probe.hard(at, { x: Math.sin(yaw + o), y: 0.12, z: Math.cos(yaw + o) }, 4, C.pad + 0.1), free = (o: number) => Math.min(one(o - 0.3), one(o), one(o + 0.3)); if (free(0) > (this.bend ? 3.4 : 2.6)) { this.bend = 0; return 0; }
+    let best = 0, top = 0; for (const o of [0.5, 0.85, 1.2, 1.6]) for (const s of [1, -1]) { const k = Math.min(3.2, free(o * s)) - o * 0.5 + (s === this.bend ? 0.7 : 0); if (k > top + 0.05) { top = k; best = o * s; } } this.bend = Math.sign(best); return best;
+  }
+  private bend = 0; /** How fast he has really been moving, whatever his legs say. */ private went = 0;
   private vista: number | null = null;
   /** The foe the picture is composed for, and how long it still is after the blow. */
   private subject = { id: '', t: 0 }; /** The shoulder looked over: 1 is the right. */ private hand = 1; /** 0 to 1: a blow is coming from outside the picture, and to show it matters more than how this one looks. */ private alarm = 0; /** Which way round the fight is wanted: against a wall the view slides off that way. */ private toward = 0;
