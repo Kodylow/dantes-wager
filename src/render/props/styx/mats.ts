@@ -93,7 +93,7 @@ export const hostMat = new MeshBasicNodeMaterial({ vertexColors: true, fog: fals
 export const graceMat = new MeshBasicNodeMaterial({ fog: false });
 { const side = normalWorld.dot(vec3(-0.45, 0.75, 0.48)).mul(0.5).add(0.5), rim = pow(normalWorld.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus(), 2.2); graceMat.colorNode = mix(color(0x4d4538), color(0xe8dcc4), side.mul(side)).add(color(0xfff0d2).mul(rim).mul(0.55)); }
 export const haloMat = new SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
-{ const d = uv().sub(0.5).length().mul(2); haloMat.colorNode = color(0xffe6bd); haloMat.opacityNode = pow(d.oneMinus().clamp(0, 1), 3).mul(0.2); }
+{ const d = uv().sub(0.5).length().mul(2); haloMat.colorNode = color(0xffe6bd); haloMat.opacityNode = pow(d.oneMinus().clamp(0, 1), 3).mul(smoothstep(0.35, 0.6, uv().y)).mul(0.2); }   // Gone by his feet, or the water cuts it in a hard line.
 export const ringMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
 { const d = uv().sub(0.5).length().mul(2), w = sin(d.mul(26).sub(time.mul(5))); ringMat.colorNode = color(0xfff0d4); ringMat.opacityNode = smoothstep(0.55, 1, w).mul(pow(d.oneMinus().clamp(0, 1), 1.5)).mul(0.7); }
 /** Snakes for hair. */
