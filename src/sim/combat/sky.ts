@@ -25,7 +25,8 @@ export class Sky {
     const up = s.enemies.filter(e => airborne(e) && hdist(e.p, P.p) < 3 && e.vy > 0); if (!up.length) return false;
     const room = Math.min(T.sky.high, s.world.ceiling(P.p.x, P.p.z, P.p.y + 1) - P.p.y - T.height - 0.3); if (room < 1.2) return false;
     const first = up.find(e => e.id === A.foe) ?? up.sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0]!; const f = fwd(P.yaw);
-    for (const e of up) { e.vy = this.speed(room, T.lift.g); e.push.x *= 0.4; e.push.z *= 0.4; }
+    // The one he is after rises before him, the others to either side and not all to one height.
+    up.forEach((e, i) => { e.vy = this.speed(room * (e === first ? 1 : i % 2 ? 1.12 : 0.86), T.lift.g); e.push.x *= 0.4; e.push.z *= 0.4; if (e === first) return; const side = (e.p.x - first.p.x) * -f.z + (e.p.z - first.p.z) * f.x < 0 ? -1 : 1; e.push.x += -f.z * side * T.sky.apart; e.push.z += f.x * side * T.sky.apart; });
     P.act = null; s.set('air'); P.assisted = P.plunge = false; P.vel = { x: f.x * 0.6, y: this.speed(room, T.gravity), z: f.z * 0.6 }; P.p.y += 0.02; P.sky = { foe: first.id, cuts: 0, leaps: 0, hang: 0, go: null }; s.at('soar'); return true;
   }
   /** Whoever is off the ground and within reach of a leap, the one he leans toward first. */

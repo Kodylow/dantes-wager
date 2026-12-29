@@ -47,7 +47,7 @@ export const T = {
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35, /** Seconds after the death from which he may break off a long one. */ leave: 0.5 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** The fight in the air. `high`: metres he goes up with the foe he has thrown, if he asks within `after` seconds of the cut. `pop`: each cut lifts them both a little, and for `hang` seconds both fall at `g`. `leap`: metres to the next one, at `fast` metres a second, at most `leaps` times. `down`: the speed at which he sends one into the ground. */
-  sky: { high: 2.7, after: 0.2, pop: 1.5, hang: 0.42, g: 5, gap: 1.35, leap: 6.5, leaps: 4, fast: 19, down: 25 },
+  sky: { high: 2.7, apart: 2.6, after: 0.2, pop: 1.5, hang: 0.42, g: 5, gap: 1.35, leap: 6.5, leaps: 4, fast: 19, down: 25 },
   /** One driven into the ground from above: whoever stands within `r` is thrown, the many upward at `up`. */
   crash: { r: 3.6, dmg: 40, many: 16, great: 14, poise: 50, push: 4.5, up: 7 },
   /** How far down a foe on the hunt will step. */

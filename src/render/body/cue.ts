@@ -83,7 +83,7 @@ export class FoeReader {
     if (st === 'held' && bout && bout.also === e.id && executionOf(bout.id)?.second) { this.fin = bout.id; this.two = true; return cue(`${cutOf(bout.id)}/foe2`, bout.t + SUB.fin, FINISH[bout.id].dur, FINISH[bout.id].stops.map(s => s.at)); }
     if (st === 'held' && bout && bout.foe === e.id) { this.fin = bout.id; this.two = false; const F = FINISH[bout.id]; return cue(`${cutOf(bout.id)}/foe`, bout.t + SUB.fin, F.dur, F.stops.map(s => s.at)); }
     if (st === 'held') return cue(e.common && this.adds && who === 'umbra' ? 'umbra/clasped' : `${who}/held`, this.in, 1);
-    if (st === 'launch' && this.adds && who === 'umbra' && !(e.thrown || e.hurled === 1 && !e.crash) && (e.pain?.react === 'launch') && this.since < 3) { const w = e.crash ? 'down' : e.pain.way; return cue(`air/${w === 'left' || w === 'right' || w === 'down' ? w : 'up'}`, this.since, 1); }
+    if (st === 'launch' && this.adds && who === 'umbra' && !(e.thrown || e.hurled === 1 && !e.crash) && (e.pain?.react === 'launch') && this.since < 3) { const w = e.crash ? 'down' : e.pain.way; return cue(`air/${w === 'left' || w === 'right' || w === 'down' ? w : 'up'}`, this.since * (0.8 + (e.id.charCodeAt(e.id.length - 1) % 5) * 0.12) /* no two alike */, 1); }
     if (st === 'launch' && (e.thrown || e.hurled === 1) && this.adds && who === 'umbra') { this.tossed = true; return cue(`fly/${e.id.charCodeAt(e.id.length - 1) & 1}`, this.in, 1); } if (st !== 'dead') this.tossed = false;
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
