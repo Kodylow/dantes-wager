@@ -127,7 +127,7 @@ rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('interact', 18, Y.fl
 function LEAVES(): [number, number][] { return [[-5, -357.5], [-7.5, -367.5], [-18.5, -365]]; }
 export const LEAF_PILES = LEAVES();
 
-const DRESS = ['air', 'land', 'rubble', 'walls', 'river', 'boiled', 'kings', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires', 'shaft', 'field', 'wheel', 'guy', 'horn', 'heads', 'purses'];
+const DRESS = ['air', 'land', 'rubble', 'walls', 'river', 'boiled', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires', 'shaft', 'wheel', 'guy', 'horn', 'purses'];
 for (const d of DRESS) k.prop(`violence.${d}`, 0, 0, 0);
 k.prop('violence.nessus', 0, 0, 0);
 k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6);
