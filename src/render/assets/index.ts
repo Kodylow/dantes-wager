@@ -20,7 +20,7 @@ export const SINNERS = /^(fucci|thief|half|false)\d/;
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
 export const CAST: Record<string, CreatureId[]> = {
   heresy: ['farinata', 'cavalcante'],
-  violence: ['shade', 'shade-far', 'centaur'],
+  violence: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'centaur', 'fiend', 'fiend-far'],
   slaughter: ['fiend', 'fiend-far', ...DEVILS],
   arena: [...DEVILS],
   wood: ['leopard', 'lion', 'wolf'],

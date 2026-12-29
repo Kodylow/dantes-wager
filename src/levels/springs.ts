@@ -12,8 +12,8 @@ export const RIM = 1.25, STEM = 0.34;
 export const HERE = {
   // The tombs stand open and burn (9.127-129); the lids lie about, and break.
   heresy: [fire('house-fire', -17, 2.5, -150), heap('house-stones', 'earth', 4, 2.5, -152), fire('court-1', -22.5, 2, -271), fire('court-2', 2.5, 2, -271), fire('court-3', -27, 2, -300), fire('court-4', 7, 2, -297), heap('court-lid-1', 'earth', -17, 2, -281), heap('court-lid-2', 'earth', -3, 2, -279), fire('thousand-fire', -106, 26, -349)],
-  // The rain of fire has fallen on the dike and burns there still (14.28-39). The fallen rock of the slope is loose underfoot (12.28-30).
-  violence: [heap('bank-stones-1', 'earth', 8, -46, -182), heap('bank-stones-2', 'earth', -8, -46, -190), heap('isle-stones', 'earth', 14, -46, -243), fire('pier-1', 4, -44, -471), fire('pier-2', 22, -44, -453), heap('pier-stones', 'earth', 21, -44, -466)],
+  // The centaurs keep watch-fires on the bank. The rain of fire has fallen on the dike and burns there still (14.28-39). The fallen rock of the slope is loose underfoot (12.28-30).
+  violence: [fire('bank-fire-1', -12, -46, -176), fire('bank-fire-2', 11, -46, -190), heap('bank-stones-1', 'earth', 8, -46, -182), heap('bank-stones-2', 'earth', -8, -46, -190), heap('isle-stones', 'earth', 14, -46, -243), fire('pier-1', 4, -44, -471), fire('pier-2', 22, -44, -453), heap('pier-stones', 'earth', 21, -44, -466)],
   // Everything here is ice.
   cocytus: [flat('court-ice', 'ice', -16, 16, 110, 136, 0), flat('bastion-ice', 'ice', -84, -68, 89, 105, 0), flat('pack-ice', 'ice', -164, -132, 6, 40, 0), flat('mirror-ice', 'ice', -43, -25, -100, -72, -34), flat('lake-ice', 'ice', -58, 58, -58, 58, -34), heap('bastion-stones', 'earth', -78, 0, 98)],
   // Under the wall of Dis the iron is still hot (8.70-75).

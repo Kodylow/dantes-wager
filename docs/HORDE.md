@@ -23,6 +23,11 @@ Kody, 04:06: "I want this as cool as the force unleashed or shadow of war or Joh
     6. How it ends: `slain` and `cleared` together, so that the last great ones must fall, on a scene that starts `until`. Give eight seconds before anything hunts him again.
     7. The picture: add `fiend` and `fiend-far` to the level in `CAST` (`src/render/assets/index.ts`). At the gate of Dis the fight draws up to 1.1M triangles and 200 calls, so the place itself must leave about 0.8M and 100 calls free.
     8. Prove it: 20 seeds each of novice and expert must finish; read the novice's deaths and wounds in the fight, not only the finish. Then film it and look.
+  - **On the bank of the blood** (`src/levels/violence.ts`), the second one, built to feel unlike the square at Dis:
+    - `climb`: even the first come in at the mouths, and so do the great ones of the `beats`.
+    - `water`: a height. Whoever is thrown below it is drowned, a giant too. Two sides of a place can then be a weapon.
+    - `Strikes` with `all` hit the many as well as him; with `hunts` they are aimed at one of the many. `what: 'shaft'` draws them as arrows. Such a kill is not his: no streak, no grace.
+    - `ebb`: from that trigger nobody more comes, and whoever is left runs to a mouth and out by it. Something in the level ends the fight (Chiron lifts his hand), not a count.
   - Film it: `node tools/horde/film.mjs --level styx --from "s.fired.has('siege1')" --at 2,20`.
 - **Picture**: `src/render/horde/`. `film.ts` bakes every recorded motion into one texture, 30 moments a second. `host.ts` draws many bodies in one call from it, blends two motions, hides lost limbs, and shows blood, fire and ice. `legion.ts` decides what each is doing, through the same `FoeReader` as any foe. The nearest 15 are the full sculpture; the shadows are always the plain one's.
 - **The dead**: `wreck.ts` (Rapier) from the exact pose they died in; the sim reads nothing of it. A severed limb is a second instance of the same body with everything else hidden.
