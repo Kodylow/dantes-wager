@@ -7,6 +7,7 @@ import { bodyMaterial, look } from './material.ts';
 import { mixW } from './parts.ts';
 import { away, DUEL, FAR, HERO, near, scale } from './scene.ts';
 import { FoeReader } from './cue.ts';
+import { BEASTS } from './executions/index.ts';
 import { B, euler, limbQuat, side, Skel } from './skel.ts';
 
 /** Gaunt black hunting-hound of the wood of suicides (13.124-126): deep chest, no belly, ridge of spines, smoke for a tail. */
@@ -37,7 +38,7 @@ const CH = { y: 0, pitch: 1, roll: 2, bend: 3, neck: 4, head: 5, jaw: 6, crouchF
 export class Hound {
   root: Object3D = new Group(); k = skel(); look = look(0xff8844); private inner = new Group(); private v = new Float32Array(NC); private ph = 0; private t = 0; private last = new Vector3(); private vx = 0; private vz = 0; private fresh = true; private yaw = 0; private tr = 0; private pt = 0; private cue = new FoeReader(); private shiver = false; private kick = 0; private rolled = 0; private dip = 0; private sunk = 0; private turnv = 0; private clock = 0;
   constructor() {
-    geo ??= sculpt(this.k); const m = this.body = new SkinnedMesh(geo, bodyMaterial()); m.bind(this.k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2); this.inner.add(...this.k.bones, m); this.root.add(this.inner); this.root.scale.setScalar(1.12);
+    geo ??= sculpt(this.k); const m = this.body = new SkinnedMesh(geo, bodyMaterial()); m.bind(this.k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2); this.inner.add(...this.k.bones, m); this.root.add(this.inner); this.root.userData.beast = true; /* What a long finisher takes hold of it by. */ this.inner.name = 'Hips'; for (const [i, n] of [[SHO, 'Chest'], [NECK, 'Neck1'], [HEAD, 'Head'], [JAW, 'Jaw']] as const) this.k.bones[i].name = n; this.root.scale.setScalar(1.12);
   }
   get tris() { return (geo!.index!.count) / 3; }
   private motion(dt: number) {
@@ -80,9 +81,14 @@ export class Hound {
     else if (st === 'down' || st === 'held') { w[CH.lie] = 1; w[CH.jaw] = 0.7; w[CH.neck] = st === 'held' && t > 0.6 ? 0.7 : -0.1 + Math.sin(this.t * 8) * 0.12; w[CH.head] = -0.3; w[CH.paw] = 1; w[CH.tail] = -0.2; w[CH.bend] = st === 'held' && t > 0.6 ? 0.6 : 0.1; glow = 0x7cc4ff; edge = 0.8; rate = 18; }
     else if (st === 'dead') { w[CH.lie] = 1; w[CH.jaw] = 0.5; w[CH.neck] = -0.2; w[CH.tail] = -0.4; pow = Math.max(0, 1 - e.t * 2.5); rate = 12; glow = 0x9fb6d0; }
     else { const run = clamp(-this.vz / 7); w[CH.neck] = mix(-0.12, -0.32, run); w[CH.head] = mix(0.12, 0.28, run); w[CH.jaw] = 0.2 + 0.1 * Math.sin(this.t * 8); w[CH.crouchF] = 0.06; w[CH.crouchH] = 0.05; if (peer) { w[CH.neck] = peer > 0 ? 0.45 : -0.55; w[CH.head] = peer > 0 ? 0.2 : -0.1; w[CH.crouchH] = 0.2; w[CH.crouchF] = peer > 0 ? 0.03 : 0.14; w[CH.jaw] = 0.08; w[CH.tail] = 0.3; rate = 12; } }
+    const track = cue && BEASTS[cue.id]; if (track) { this.play(track, cue.t, w); rate = 1e4; glow = 0xffb060; pow = st === 'dead' ? Math.max(0, 1 - e.t * 2) : 1.6; edge = 0.5; this.shiver = false; this.kick = this.dip = 0; }
     // Held at contact it is still where the blow found it, bent round the blade.
     if (this.shiver) { w.fill(0); w[CH.roll] = 0.45 * S; w[CH.crouchF] = 0.2; w[CH.bend] = 0.45; w[CH.neck] = 0.45; w[CH.head] = -0.6; w[CH.jaw] = 1; w[CH.tail] = -0.6; rate = 60; }
     this.look.dissolve = st === 'dead' ? ease((e.t - (e.spared ? 0.9 : 0.6)) / 1.6) : 0; this.look.rise = st === 'dead' && e.spared ? 1 : 0; if (this.look.dissolve > 0) pow = 0.5; const f = this.fresh ? 1 : clamp(dt * 14); C.setHex(glow).multiplyScalar(pow); this.look.glow.lerp(C, f); this.look.edge += (edge - this.look.edge) * f; this.settle(w, rate, dt); this.hang(hung, dt);
+  }
+  /** Its channels at second `t` of a long finisher. */
+  private play(track: (typeof BEASTS)[string], t: number, w: Float32Array) {
+    let i = 0; while (i < track.length - 2 && t > track[i + 1][0]) i++; const [a, x] = track[i], [b, y] = track[i + 1], u = ease((t - a) / (b - a)); w.fill(0); for (const n of Object.keys(CH) as (keyof typeof CH)[]) { const k = n as keyof typeof x; w[CH[n]] = mix(x[k] ?? 0, y[k] ?? 0, u); }
   }
   private named = 0; private hoist = 0; private backed = 0; private lag = 0;
   /** By the scruff, at the end of the hero's arm: head up, belly to him, hind legs hanging. */

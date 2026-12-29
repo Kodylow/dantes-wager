@@ -14,16 +14,20 @@ import { furnace } from './furnace.ts';
 import { gale } from './gale.ts';
 import { goliath } from './goliath.ts';
 import { gullet } from './gullet.ts';
+import { jaws } from './jaws.ts';
 import { lantern } from './lantern.ts';
 import { lifted } from './lifted.ts';
+import { mire } from './mire.ts';
 import { nailed } from './nailed.ts';
 import { onward } from './onward.ts';
 import { planted } from './planted.ts';
 import { scissors } from './scissors.ts';
 import { sheaf } from './sheaf.ts';
 
-export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet };
+export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws };
 const all = Object.entries(CUTS) as [ExecutionId, Cut][];
+/** For bodies that are moved by channels and not by bones. */
+export const BEASTS: Record<string, NonNullable<Cut['beast']>> = Object.fromEntries(all.flatMap(([id, c]) => c.beast ? [[`finish/${id}/foe`, c.beast]] : []));
 /** By the names the bodies ask for. */
 export const EXECUTION_CUTS: Record<string, Motion> = Object.fromEntries(all.flatMap(([id, c]) => [[`finish/${id}/hero`, c.hero ?? STAND.hero], [`finish/${id}/foe`, c.foe ?? STAND.foe], [`finish/${id}/foe2`, c.foe2 ?? STAND.foe]]));
 export const EXECUTION_ACTS: Record<string, Act> = Object.fromEntries(all.flatMap(([id, c]) => c.takes ? [[`finish/${id}/hero`, c.takes.hero], [`finish/${id}/foe`, c.takes.foe], ...(c.takes.foe2 ? [[`finish/${id}/foe2`, c.takes.foe2] as [string, Act]] : [])] : []));

@@ -18,6 +18,8 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
    - What came off, in somebody's hand: `{ do: 'trophy', who: 'foe', part: 'head', by: 'hero.LeftGrip', off, turn, v }`; at `to` it is let go at `v`.
    - Ice: `frost: [[second, 0 to 1], ...]`. Over half, a body does not bleed. Beats `freeze` and `shatter` go with it.
    - Wind: beat `gale` (a ring of dust, a swirl and its sound). `toss` flings what was in a hand, `raise` lifts a trophy.
+   - Mud: beat `mire` opens a bog under the body and heaves it (`bog.ts`); `claw` stirs it. `taken: true` in the body file: the ground keeps him and no corpse is left. Keys keep every body on the floor, so to go under it takes a `ride` on the stage.
+   - A beast: the hound has no man's bones. `beast: [[second, { neck, jaw, bend, ... }], ...]` drives the channels of `hound.ts`, a `ride` on the stage carries it whole (its frame is the ground under its middle), and binds may name `foe.Head`, `foe.Jaw`, `foe.Neck1`, `foe.Chest`. See `jaws.ts`. Nothing can be cut off it. Film it with `--level gym`.
    - Only for some: `sin: ['mired']`, by the ids of `src/sim/arsenal/sins.ts`; `when: ['fire' | 'ice' | 'earth' | 'water' | 'wind']` is what he holds in his hand.
    - A body of another size is cut where `GREAT` in `sever.ts` says, by its own joints.
 3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`, and a sound in `src/audio/sfx/execution.ts`.
@@ -37,6 +39,7 @@ It runs in the arena through the real game, whether or not the sim offers it yet
 - At a glance, and at twice the speed, every shot says what the hands and the steel are doing. If a cloak or a back fills the lens, move the lens.
 - Cut on contact. Low rather than high. Five to seven shots; none under 0.3 s but for a hit.
 - Keep to one side of the line between them. Cross it on a contact, if it buys something.
+- Steel is seen to go in, to stick for two or three frames, and to come out. What is cut off leaves on that very frame, along the cut. The shot never changes on the kill.
 - One still: slow, one push in, the victim's face and the threat both in the frame. Hold on its fear. Then the kill at full speed and whole, in a wider shot, with what comes off leaving the frame.
 - The rest is weight: a stop on each contact, dust where a knee lands, blood that goes the way the blade went.
 - No human faces close: hoods, helms, hands, backs.
