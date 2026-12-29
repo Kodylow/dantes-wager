@@ -104,8 +104,8 @@ def body(cell):
         b((x0 + l - r * .62, 17.1 + r * .66, z), (r * .78, r * .2, r * .58), .06)
     c((39.4, 16.3, 1.4), TH[1], 1.35, 1.05, .6); c(TH[1], TH[2], 1.02, .9, .15); c(TH[2], (44.3, 16.7, 4.9), .92, .72, .1); b(TH[2], (.8, .98, .92), .15); b((40.4, 16.2, -1.4), (1.9, .95, 1), .6); b((41.8, 15.75, .2), (1.5, .45, 1.2), .5, cut=True)
     # Head. Nobody will see much of it under the brim, and that is as he would have it.
-    b((0, 26.2, 2), (3.6, 3.7, 4.1), 1); b((0, 23.6, 3.6), (3, 3.3, 3.3), 1); c((1.3, 24.1, 5.4), (2.7, 24.5, 3.9), .95, 1, .4); c((0, 25.9, 6.2), (2.6, 25.9, 5.3), .8, .85, .3); c((0, 25.8, 6.3), (0, 23.9, 7.25), .42, .46, .25); c((0, 23.9, 7.2), (0, 23.45, 6.7), .44, .36, .15); b((.5, 23.6, 6.75), (.36, .36, .5), .12)
-    b((1.4, 24.9, 6.9), (.95, .72, 1.1), .3, cut=True); c((0, 21.1, 5), (2.2, 21.9, 3.4), 1.5, 1.2, .5); c((0, 22.75, 6.5), (1.3, 22.5, 6), .5, .45, .2); c((0, 21.15, 6.6), (1.2, 21.2, 6), .5, .4, .2); b((0, 21.95, 5.6), (1.75, .42, 2.6), .12, cut=True); b((0, 22, 4.2), (1.6, .9, 1.6), .3, cut=True)
+    b((0, 26.2, 2), (3.6, 3.7, 4.1), 1); b((0, 23.6, 3.6), (3, 3.3, 3.3), 1); c((1.5, 23.75, 5.75), (3, 24.4, 3.9), .95, 1, .3); c((0, 26, 6.5), (2.8, 26.1, 5.3), .8, .9, .25); c((0, 25.8, 6.3), (0, 23.9, 7.25), .42, .46, .25); c((0, 23.9, 7.2), (0, 23.45, 6.7), .44, .36, .15); b((.5, 23.6, 6.75), (.36, .36, .5), .12)
+    b((1.45, 24.85, 6.7), (1.2, .92, 1.5), .22, cut=True); c((0, 21.1, 5), (2.2, 21.9, 3.4), 1.5, 1.2, .5); c((0, 22.75, 6.5), (1.3, 22.5, 6), .5, .45, .2); c((0, 21.15, 6.6), (1.2, 21.2, 6), .5, .4, .2); b((0, 21.95, 5.6), (2.3, .42, 2.6), .12, cut=True); b((0, 22, 3.9), (2.1, 1.35, 1.9), .3, cut=True)
     c((3.6, 25, 1.9), (3.7, 23.6, 2.3), .7, .5, .3, (.5, 1, 1)); return f
 def full(f):
     k = int(round(1.6 / f.c)); a = f.F[k + 1:][::-1]; F = np.concatenate([a, f.F[k:]]); return F, A(-(f.n[0] - 1 - k) * f.c, f.lo[1], f.lo[2])
@@ -220,21 +220,33 @@ def main():
     # Thrown by hand, and slumped in the fire: broad unevenness, and plates that no longer lie level.
     g = np.argwhere(np.abs(F0) < .8); P = lo + g.astype(np.float32) * CELL; rel = fbm(P, .16, 2) * .16 + fbm(P, 1.1, 2) * .025
     seeds = P[rnd.choice(len(P), 2600, replace=False)]; warp = np.stack([noise(P + k * 9.1, .8) for k in range(3)], -1) * .5; hand = ss(36.5, 39, np.abs(P[:, 0])); head = ss(21, 22.5, P[:, 1]) * ss(6, 4.5, np.abs(P[:, 0])); d, i = cKDTree(seeds).query(P + warp, k=2, workers=3); lev = rnd.normal(0, .03, len(seeds))[i[:, 0]]; gap = d[:, 1] - d[:, 0]; k = 1 - .65 * np.maximum(hand, head)
-    F1 = F0 + np.clip(F0 - gaussian_filter(F0, .75 / CELL, truncate=2.5), -.4, .4) * .9; F1[tuple(g.T)] -= (rel + lev - .045 * np.exp(-gap * 12)) * k; V, F = nets(F1, lo, CELL); say('skin', len(F)); kn = vnorm(V, F); ww, _ = wounds(V, kn); V, F = dec(V, F, 75000, .43 * np.maximum(ss(36.5, 39, np.abs(V[:, 0])), np.where(ww == 1, .8, .55 * (ww > 0)))); say('thinned', len(F))
+    SC = [[(-6.4, 16.2, 6), (-4.6, 13.6, 8), (-3.4, 10.4, 7.4)], [(-5.2, 16.4, 6.4), (-3.4, 13.8, 8.2), (-2.4, 11.4, 7.6)], [(2.2, 26.9, 6.6), (2.5, 24.9, 6.2), (3, 22.6, 5)], [(6.2, 15.6, 6.8), (7.6, 12.6, 6.6)], [(-13.4, 19.4, 3.2), (-16.4, 17.6, 3.6), (-19.6, 17.4, 3)], [(-26, 18.2, 2.4), (-30.6, 17.4, 2.6)], [(12.2, 19.2, 3.4), (15.4, 18.2, 3.6)], [(1.2, 8.4, 7), (4.6, 6.4, 6.6), (6.2, 3.8, 5.6)], [(-41.6, 18.4, 1.8), (-43, 18.4, -1.2)], [(14.6, 14.8, 2.8), (20.4, 16.2, 3)]]
+    def scar(P):
+        d = np.full(len(P), 9., np.float32)
+        for q in SC:
+            q = np.array(q, np.float32)
+            for a, b in zip(q, q[1:]): t = np.clip(((P - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); d = np.minimum(d, np.linalg.norm((P - (a + (b - a) * t[:, None])) * A(1, 1, .3), axis=1))
+        return d + noise(P, 1.7) * .1
+    sd = scar(P); cut = .3 * np.exp(-(sd / .24) ** 2) - .13 * np.exp(-((sd - .52) / .2) ** 2)
+    F1 = F0 + np.clip(F0 - gaussian_filter(F0, .75 / CELL, truncate=2.5), -.4, .4) * .9; F1[tuple(g.T)] += cut; F1[tuple(g.T)] -= (rel + lev - .045 * np.exp(-gap * 12)) * k; V, F = nets(F1, lo, CELL); say('skin', len(F)); kn = vnorm(V, F); ww, _ = wounds(V, kn); V, F = dec(V, F, 75000, .43 * np.maximum(ss(36.5, 39, np.abs(V[:, 0])), np.maximum(np.where(ww == 1, .8, .55 * (ww > 0)), .7 * (scar(V) < .6)))); say('thinned', len(F))
     FF = Field.__new__(Field); FF.F = F1; FF.lo = lo; FF.c = CELL; FF.n = np.array(F1.shape); FF.half = False
     N = FF.grad(V, CELL * 1.2); bad = (N * vnorm(V, F)).sum(1) < .3; N[bad] = vnorm(V, F)[bad]; AO = occl(FF, V, N)
-    sv, sf = dec(V, F, 13000); shade = Mesh(); shade.add(sv, sf, vnorm(sv, sf), weights(sv)); keep = V[:, 1] > -12.6; W, D = wounds(V, N); W[~keep] = -1
+    sv, sf = dec(V, F, 13000); shade = Mesh(); shade.add(sv, sf, vnorm(sv, sf), weights(sv)); keep = V[:, 1] > -12.6
+    hx, hy, hz = np.abs(V[:, 0]), V[:, 1], V[:, 2]; onface = ss(21.6, 23, hy) * ss(2.6, 4, hz) * ss(5, 4, hx); PALE = np.clip(.5 + .5 * onface * (ss(.86, .97, AO) + .2) + .25 * ss(.8, 1, AO) - .1, 0, 1); hole = np.linalg.norm((np.stack([hx, hy, hz], 1) - A(1.45, 24.85, 6)) / A(1.3, 1, 1.9), axis=1); PALE *= ss(.75, 1.15, hole); AO = AO * (.06 + .94 * ss(.7, 1.1, hole)); chin = ss(22, 21.7, hy) * ss(18.6, 19.4, hy) * ss(3.2, 4.2, hz) * ss(3.4, 2.8, hx); AO = AO * (1 - .92 * chin); PALE = PALE * (1 - chin); SCAR = np.exp(-(scar(V) / .34) ** 2)
+    W, D = wounds(V, N); W[~keep] = -1
     tw = W[F]; tri = np.where((tw == -1).sum(1) >= 2, -1, np.where((tw > 0).sum(1) >= 2, np.sort(tw, 1)[:, 1], 0)); skin, hand, plates = Mesh(), Mesh(), Mesh(); mid = V[F].mean(1); isH = mid[:, 0] < -37.7 + noise(mid, 1.3) * .35; WW = weights(V)
-    kindof = lambda P: np.where((np.abs(P[:, 0]) < 1.9) & (np.abs(P[:, 1] - 21.95) < 1.1) & (P[:, 2] > 2) & (P[:, 2] < 6.45), 3, 0)
+    kindof = lambda P: np.where((np.abs(P[:, 0]) < 2.5) & (np.abs(P[:, 1] - 21.95) < 1.4) & (P[:, 2] > 1.8) & (P[:, 2] < 6.1), 3, 0)
     for mesh, m in ((skin, (tri == 0) & ~isH), (hand, isH & (tri != -1))):
-        v, t, u = compact(V, F[m]); mesh.add(v, t, N[u], WW[u], AO[u], 0, 0, kindof(v), None, 0); p, t2, n2, src = walls(v, t, N[u], CLAY); mesh.add(p, t2, n2, WW[u][src], AO[u][src] * .7, 0, np.repeat([0, 0, 1, 1], len(p) // 4), 1)
+        v, t, u = compact(V, F[m]); mesh.add(v, t, N[u], WW[u], AO[u], PALE[u] * 9, SCAR[u], kindof(v), None, 0); p, t2, n2, src = walls(v, t, N[u], CLAY); mesh.add(p, t2, n2, WW[u][src], AO[u][src] * .7, 4, np.repeat([0, 0, 1, 1], len(p) // 4), 1)
     say('hide', sum(map(len, skin.F)), 'hand', sum(map(len, hand.F)))
     for w in range(1, 10):
         m = (tri == w) & ~isH; c = mid[m]; ids = np.flatnonzero(m)
         if not len(ids): say('no wound', w); continue
-        e = V[F[ids]]; area = np.linalg.norm(np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]), axis=1).sum() / 2; k = max(4, int(area / (.55 if w in (1, 2, 9) else 1.0))); s = c[rnd.choice(len(c), k, replace=False)]
+        e = V[F[ids]]; area = np.linalg.norm(np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]), axis=1).sum() / 2; k = max(4, int(area / (.7 if w in (1, 2, 9) else 1.7))); s = c[rnd.choice(len(c), k, replace=False)]
         for _ in range(3): q = cKDTree(s).query(c)[1]; s = np.array([c[q == j].mean(0) if (q == j).any() else s[j] for j in range(k)])
-        q = cKDTree(s).query(c + np.stack([noise(c + 5 * a, 1.1) for a in range(3)], -1) * .35)[1]; say('wound', w, f'{area:.0f} m2', k, 'plates', len(ids))
+        q = cKDTree(s).query(c + np.stack([noise(c + 5 * a, 1.1) for a in range(3)], -1) * .35)[1]
+        if w in (3, 4): k = 4; q = np.clip(np.floor((c[:, 0] - 24.4) / 9.5 * k + noise(c + 3 * w, .9) * .3 + (w - 3.5) * .3), 0, k - 1)   # great slabs, the width of the strip
+        say('wound', w, f'{area:.0f} m2', k, 'plates', len(ids))
         for j in range(k):
             t = F[ids[q == j]]
             if len(t) < 2: continue
@@ -296,9 +308,9 @@ def beard(mesh):
     for i in range(len(pts)):
         if used[i]: continue
         taken.append(i); used[t.query_ball_point(pts[i], r * 1.72)] = True
-    C = pts[taken]; CN = nn[taken]; U = unit(np.cross(A(0, 1, 0), CN)); Vv = np.cross(CN, U); near, q, h, m = curls(f, (C.astype(np.float32), np.full(len(C), r, np.float32), U, Vv)); fr = (q[:, 2] > 4.6) & ~m & ((~rows(q[:, 1])) | ((np.abs(q[:, 0]) < 3) & (q[:, 1] > 21.7))); st = q[fr]; w = st[:, 0] + .07 * np.sin(st[:, 1] * 7 + np.floor(st[:, 0] / .36) * 1.3); h[fr] = .13 * np.abs(np.sin(w * np.pi / .36)) ** .7 + .05; f.F[near] -= h
+    C = pts[taken]; CN = nn[taken]; U = unit(np.cross(A(0, 1, 0), CN)); Vv = np.cross(CN, U); near, q, h, m = curls(f, (C.astype(np.float32), np.full(len(C), r, np.float32), U, Vv)); fr = (q[:, 2] > 4.6) & ~m & ((~rows(q[:, 1])) | ((np.abs(q[:, 0]) < 3) & (q[:, 1] > 21.7))); st = q[fr]; w = st[:, 0] + .07 * np.sin(st[:, 1] * 7 + np.floor(st[:, 0] / .36) * 1.3); h[fr] = .13 * np.abs(np.sin(w * np.pi / .36)) ** .7 + .05; tier = np.min([np.abs(q[:, 1] - k) for k in (18.4, 17, 16.1, 14.95)], 0); h -= .3 * np.exp(-(tier / .09) ** 2) * (q[:, 2] > 4.6) * (q[:, 1] < 19); f.F[near] -= h
     say('curls', len(C)); V, T = nets(f.F, f.lo, f.c); V, T = dec(V, T, 40000); N = vnorm(V, T); g = f.grad(V, .07); N = unit(N + g); ao = np.clip(.35 + .65 * np.clip(f.at(V + N * .28) / .28, 0, 1), 0, 1); W = np.zeros((len(V), len(NAMES)), np.float32); y, z = V[:, 1], V[:, 2]; be = (z > 4.3) & (y < 22.2); lip = (z > 4.3) & ~be
-    k = [ss(20.4, 19, y), ss(18.6, 17, y), ss(16.6, 15.2, y)]; W[:, IX['Jaw']] = be * (1 - k[0]); W[:, IX['Beard_0']] = be * (k[0] - k[1]); W[:, IX['Beard_1']] = be * (k[1] - k[2]); W[:, IX['Beard_2']] = be * k[2]; hd = ~be; hk = ss(20.2, 22, y); W[:, IX['Head']] = hd * np.where(lip, 1, hk); W[:, IX['Neck1']] = hd * np.where(lip, 0, 1 - hk); mesh.add(V, T, N, W, ao, 0, 0, 2)
+    k = [ss(20.4, 19, y), ss(18.6, 17, y), ss(16.6, 15.2, y)]; W[:, IX['Jaw']] = be * (1 - k[0]); W[:, IX['Beard_0']] = be * (k[0] - k[1]); W[:, IX['Beard_1']] = be * (k[1] - k[2]); W[:, IX['Beard_2']] = be * k[2]; hd = ~be; hk = ss(20.2, 22, y); W[:, IX['Head']] = hd * np.where(lip, 1, hk); W[:, IX['Neck1']] = hd * np.where(lip, 0, 1 - hk); worn = np.clip((f.at(V + N * .13) + f.at(V - N * .13)) / .13 * 1.6, 0, 1); q = T[~((lip[T].any(1)) & (be[T].any(1)) & (np.abs(V[T][:, :, 0]).min(1) < 2.7))]; mesh.add(V, q, N, W, ao, 0, worn, 2)
 
 def lathe(mesh, prof, W, c=(0, 0, 0), n=56, sq=(1, 1), tilt=0., wob=None):
     """Turned bronze: prof is (radius, height) pairs; every ring gets its own corners so that edges stay sharp."""
@@ -308,6 +320,9 @@ def lathe(mesh, prof, W, c=(0, 0, 0), n=56, sq=(1, 1), tilt=0., wob=None):
         for r, y in ((r0, y0), (r1, y1)): q = 1 + (wob(a, y) if wob else 0); P.append(np.stack([np.sin(a) * r * sq[0] * q, np.full(n + 1, y), np.cos(a) * r * sq[1] * q], 1)); N.append(unit(np.stack([np.sin(a) * nr / sq[0], np.full(n + 1, ny), np.cos(a) * nr / sq[1]], 1)))
         j = np.arange(n); F.append(np.concatenate([np.stack([j, j + 1, j + n + 2], 1), np.stack([j, j + n + 2, j + n + 1], 1)]) + k)
     P, N, F = np.concatenate(P), np.concatenate(N), np.concatenate(F); R = np.array([[1, 0, 0], [0, np.cos(tilt), -np.sin(tilt)], [0, np.sin(tilt), np.cos(tilt)]]); V = (P @ R.T + A(*c)).astype(np.float32); return V, F, (N @ R.T).astype(np.float32)
+def worn(prof, n):
+    """Nine where a turned edge stands out and is rubbed bright, nought elsewhere, for every corner lathe() makes."""
+    P = np.array(prof); d = np.diff(P, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); k = np.zeros(len(P)); c = d[:-1, 0] * d[1:, 1] - d[:-1, 1] * d[1:, 0]; k[1:-1] = c > .3; return np.concatenate([np.repeat([k[i] * 9, k[i + 1] * 9], n + 1) for i in range(len(P) - 1)])
 def spline(P, n):
     P = np.array(P, float); u = np.linspace(0, len(P) - 1.0001, n); i = u.astype(int); t = (u - i)[:, None]; Q = np.concatenate([2 * P[:1] - P[1:2], P, 2 * P[-1:] - P[-2:-1]]); a, b, c, d = Q[i], Q[i + 1], Q[i + 2], Q[np.minimum(i + 3, len(Q) - 1)]; return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - 3 * c + d - a) * t ** 3)
 def tube(P, R, n, ridge=None):
@@ -318,19 +333,19 @@ def tube(P, R, n, ridge=None):
 def metal(mesh, body):
     H = lambda V: bones(V, 'Head'); tilt = -.1; c = (0, 25.7, 2.15); sq = (1, 1.13)
     # The mitre, in tiers, with a deep brim; only gods wore the horns, and he took them.
-    prof = [(3.3, -.5), (4.6, -.62), (5.0, -.35), (5.0, .1), (4.55, .32), (4.4, .5), (4.4, 1.3), (4.6, 1.4), (4.6, 1.75), (4.25, 1.85), (4.12, 3.3), (4.3, 3.4), (4.3, 3.7), (4.0, 3.8), (3.95, 5.1), (4.2, 5.25), (4.25, 5.6), (4.0, 5.7), (4.1, 6.3), (3.3, 6.3), (3.3, 5.6), (2.4, 6.3), (1.1, 7.2), (.02, 7.4)]
-    V, F, N = lathe(mesh, prof, None, c, 60, sq, tilt, lambda a, y: .035 * np.exp(-((y + .2) / .4) ** 2) * np.sin(a * 5)); V[:, 2] += np.where((V[:, 2] > 3) & (V[:, 1] < 26.6), (V[:, 2] - 3) * .16, 0); mesh.add(V, F, N, H(V), np.where(V[:, 1] < 25.6, .25, 1), 0, 0, 0)
+    prof = [(3.3, -.5), (4.7, -.66), (5.3, -.35), (5.3, .15), (4.8, .36), (4.6, .5), (4.62, 1.2), (4.86, 1.3), (4.86, 1.66), (4.55, 1.78), (4.7, 2.9), (4.96, 3.02), (5.02, 3.4), (4.8, 3.5), (4.92, 3.95), (4.0, 3.95), (4.0, 3.3), (3.0, 4.1), (1.4, 4.9), (.02, 5.1)]
+    V, F, N = lathe(mesh, prof, None, c, 60, sq, tilt, lambda a, y: .035 * np.exp(-((y + .2) / .4) ** 2) * np.sin(a * 5)); V[:, 2] += np.where((V[:, 2] > 3) & (V[:, 1] < 26.6), (V[:, 2] - 3) * .16, 0); mesh.add(V, F, N, H(V), np.where(V[:, 1] < 25.6, .25, 1), worn(prof, 60), 0, 0)
     Rt = np.array([[1, 0, 0], [0, np.cos(tilt), -np.sin(tilt)], [0, np.sin(tilt), np.cos(tilt)]])
     for i in range(14):   # battlements: his crown is a wall
         a = (i + .5) / 14 * 2 * np.pi; n = A(np.sin(a) * sq[0], 0, np.cos(a) * sq[1]); T = unit(A(np.cos(a), 0, -np.sin(a)))
-        for w, y, h in ((.62, 6.6, .4), (.36, 7.25, .32)): brick(mesh, (Rt @ (n * 4.12 + A(0, y, 0)) + A(*c)).astype(np.float32), Rt @ np.stack([T, A(0, 1, 0), unit(n)], 1), (w, h, .72), 0, 0, lambda k: np.repeat(bones(np.zeros((1, 3)), 'Head'), k, 0))
-    for i in range(12): a = (i + .5) / 12 * 2 * np.pi; n = A(np.sin(a) * sq[0], 0, np.cos(a) * sq[1]); rosette(mesh, (Rt @ (n * 3.98 + A(0, 4.45, 0)) + A(*c)).astype(np.float32), Rt @ unit(n), .55, H)
+        for w, y, h in ((.7, 4.3, .42), (.42, 5.0, .34)): brick(mesh, (Rt @ (n * 4.94 + A(0, y, 0)) + A(*c)).astype(np.float32), Rt @ np.stack([T, A(0, 1, 0), unit(n)], 1), (w, h, .78), 6, 0, lambda k: np.repeat(bones(np.zeros((1, 3)), 'Head'), k, 0))
+    for i in range(12): a = (i + .5) / 12 * 2 * np.pi; n = A(np.sin(a) * sq[0], 0, np.cos(a) * sq[1]); rosette(mesh, (Rt @ (n * 4.66 + A(0, 2.32, 0)) + A(*c)).astype(np.float32), Rt @ unit(n), .5, H)
     R = np.array([[1, 0, 0], [0, np.cos(tilt), -np.sin(tilt)], [0, np.sin(tilt), np.cos(tilt)]])
     for s in (-1, 1):
-        P = spline([(s * 2.9, 26.9, 5.2), (s * 4.9, 26.7, 5.2), (s * 6.4, 27.7, 4.2), (s * 6.8, 29.9, 3.2), (s * 6.3, 32.4, 2.9), (s * 6.9, 35.2, 3.9)], 56); u = np.linspace(0, 1, 56); r = 1.32 * (1 - u) ** .62 * (1 - .12 * u) + .07; V, F, N = tube(P, r, 14, lambda u, a: .06 * np.abs(np.sin(u * 36)) ** .5 * (1 - u * .8) + .03 * np.sin(a * 3 + u * 9)); mesh.add(V, F, N, H(V), .55 + .45 * np.clip(np.repeat(u, 15) * 5, 0, 1), 0, .5, 1)
-        V, F, N = tube(P[:7], np.full(7, 1.62) * np.array([.96, 1.02, 1, .96, .96, 1.04, .9]), 18); mesh.add(V, F, N, H(V), .9)
-        for t, (y, rr) in enumerate(((.9, 4.45), (2.45, 4.2))):   # lesser horns, tier over tier, meeting at his brow
-            a = np.linspace(1.75, .13, 22); up = np.linspace(0, 1, 22); q = np.stack([s * np.sin(a) * rr * sq[0] * 1.02, y - .25 + .75 * up ** 2, np.cos(a) * rr * sq[1] * 1.02], 1) @ R.T + A(*c); V, F, N = tube(q, .52 * (1 - up) ** .55 + .06 - t * .03 * (1 - up), 8); mesh.add(V, F, N, H(V), .8, 0, 1, 1)
+        P = spline([(s * 3.3, 27.3, 4.4), (s * 5.4, 26.9, 4.7), (s * 7.6, 27.0, 5.2), (s * 9.1, 28.4, 7.4), (s * 8.7, 30.8, 9.8), (s * 7.2, 33.4, 10.6)], 56); u = np.linspace(0, 1, 56); r = 1.62 * (1 - u) ** .62 * (1 - .12 * u) + .07; V, F, N = tube(P, r, 14, lambda u, a: .06 * np.abs(np.sin(u * 36)) ** .5 * (1 - u * .8) + .03 * np.sin(a * 3 + u * 9)); mesh.add(V, F, N, H(V), .55 + .45 * np.clip(np.repeat(u, 15) * 1.25, 0, 1), 0, .5, 1)
+        V, F, N = tube(P[:7], np.full(7, 1.9) * np.array([.96, 1.02, 1, .96, .96, 1.04, .9]), 18); mesh.add(V, F, N, H(V), .9)
+        for t, (y, rr) in enumerate(((.82, 4.7), (2.3, 4.72))):   # lesser horns, tier over tier, meeting at his brow
+            a = np.linspace(1.75, .13, 22); up = np.linspace(0, 1, 22); q = np.stack([s * np.sin(a) * rr * sq[0] * 1.02, y - .2 + .45 * up ** 2, np.cos(a) * rr * sq[1] * 1.02], 1) @ R.T + A(*c); V, F, N = tube(q, .52 * (1 - up) ** .55 + .06 - t * .03 * (1 - up), 8); mesh.add(V, F, N, H(V), .8, 0, 1, 1)
         # Rings on his arms.
         S = 'Left' if s > 0 else 'Right'
         for x, w, b, k in ((18.4, .62, 'Arm', 0), (37.15, .5, 'ForeArm', 1)):
