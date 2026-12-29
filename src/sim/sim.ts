@@ -4,6 +4,7 @@ import { Guardians } from './guardians/index.ts';
 import { Track, type MoverState } from './movers.ts';
 import { Path } from './path.ts';
 import { Ground } from './elements/ground.ts';
+import { Matter } from './elements/matter.ts';
 export type { MoverState } from './movers.ts';
 import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
@@ -68,7 +69,7 @@ export interface SiegeState { id: string; siege: Siege; on: boolean; t: number; 
 export interface ChaseState { id: string; chase: Chase; on: boolean; s: number; u: number; p: V3; yaw: number; path: Path }
 interface Snap {
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
-  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>;
+  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>;
 }
 export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what'] }
 type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact' | 'heavy' | 'lock';
@@ -102,6 +103,8 @@ export class Sim {
   struggle = 0;
   /** Ground that catches fire: `level.tinder`. Powers may `ignite` and `douse` it. */
   ground: Ground;
+  /** Loose fire, water, ice, stone and steam, and the hand that takes hold of them. */
+  matter: Matter;
   readonly flight: Flight;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
@@ -134,6 +137,7 @@ export class Sim {
       this.movers.push(st); this.tracks.set(m.solid, { track, m: st }); this.world.place(m.solid, c);
     }
     this.ground = new Ground(level.tinder, seed);
+    this.matter = new Matter({ world: this.world, ground: this.ground, windAt: p => this.windAt(p), cold: p => level.colds.some(z => this.isOn(z.id) && inZone(p, z.zone) && !z.warm.some(w => inZone(p, w))), marks: () => { const P = this.player, safe = P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo; return [{ id: 'hero', p: P.p, r: T.radius, h: T.height, safe }, ...this.live().map(e => ({ id: e.id, p: e.p, r: T.enemy[e.spawn.kind].r, h: T.height }))]; } }, level.springs, seed);
     this.hazards = level.hazards.map(h => ({ id: h.id, hazard: h, phase: 'rest', left: 0 })); this.burn(false);
     this.sieges = level.sieges.map(x => ({ id: x.id, siege: x, on: false, t: 0, wave: 0, next: 0 }));
     this.chases = level.chases.map(x => { const path = new Path(x.path); return { id: x.id, chase: x, on: false, s: 0, u: 0, p: { ...x.path[0] }, yaw: path.yaw(0), path }; });
@@ -143,7 +147,7 @@ export class Sim {
   private save(p: V3, yaw: number): Snap {
     return {
       p: { ...p }, yaw, clock: this.clock, fired: new Set(this.fired), seen: new Set(this.seenScenes), armed: new Map(this.armed), off: new Set(this.off), strikes: new Map(this.strikeOn),
-      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]), ground: this.ground.save(),
+      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]), ground: this.ground.save(), matter: this.matter.save(),
     };
   }
   private freshPlayer(): Player {
@@ -677,7 +681,7 @@ export class Sim {
     });
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
-    this.ground.load(s.ground); this.burn(false); this.at('respawn');
+    this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');
   }
   /** Checkpoints are taken only on firm, safe ground, so a respawn can never loop. */
   private settle() {

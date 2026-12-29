@@ -1,5 +1,6 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
 import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/moves.ts';
+import type { MatterEvent, Spring } from './elements/matter.ts';
 import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
 import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
@@ -130,6 +131,7 @@ export interface Level {
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
+  /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
   /** Elements that are there to be turned, and what he has been given by now. */
@@ -171,6 +173,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React }
   | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
+  | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
   | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean }

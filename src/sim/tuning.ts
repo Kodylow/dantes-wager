@@ -69,6 +69,8 @@ export const T = {
     hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
     ember: kind('ember'), scourger: kind('scourger'), cherub: kind('cherub'),
   },
+  /** What loose elements do to a body, for one unit of mass. `reel`: share of a stagger. `push`: metres a second. `hero`: share the hero takes. `linger`: share of each touch of a fire that lies on the ground. */
+  matter: { dmg: { fire: 26, water: 0, ice: 24, earth: 38, steam: 0 }, reel: { fire: 0.7, water: 0.9, ice: 0.6, earth: 1.2, steam: 0 }, push: { fire: 6, water: 24, ice: 9, earth: 20, steam: 0 }, hero: 0.45, linger: 0.3 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },
@@ -77,7 +79,7 @@ export const T = {
   /** Below this headroom under something closing on you, you are crushed. */
   crush: 1.1,
   /** Riding a stream of air. `reach`: how far beyond its edge a press on the ground takes hold. `lean`: speed across it. `sticky`: how much nearer another stream must be to take you. `head`: cosine beyond which stone is met head on. */
-  fly: { radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
+  fly: { /** Share of the speed across a stream that is kept on entering it. */ carry: 0.4, radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
   /** A press this long after a gust has died still counts as made on it. */
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
