@@ -70,7 +70,7 @@ export interface Enemy {
   /** How far its sin has been named, 0 to 1. `spared`: let go, not struck down. */
   mercy: number; spared: boolean;
   /** One of the many. What the last blow took off it, and how that blow went: the body falls by it. */
-  common: boolean; lost: Lost[]; blow: { x: number; z: number; force: number; way: Hit['way'] } | null; /** Thrown by his hand and still flying. */ thrown: boolean;
+  common: boolean; lost: Lost[]; /** He hangs on this one of the horde's things. */ spit?: number; /** He was burning when he died, and burns on. */ alight?: boolean; blow: { x: number; z: number; force: number; way: Hit['way'] } | null; /** Thrown by his hand and still flying. */ thrown: boolean;
   /** Who he is, if he has come back for Dante. */ rival: RivalBody | null;
   /** Ticks this body holds still at contact. */
   still: number;
@@ -690,6 +690,7 @@ export class Sim {
   /** Archers keep their distance and shoot when they have a clear line. */
   aim(e: Enemy, d: number, to: number, walk: (yaw: number, sp: number) => unknown) {
     const P = this.player, K = T.enemy.archer, dy = Math.abs(e.p.y - P.p.y);
+    if (this.horde.still) return; // before the one who is sent, the archer on his wall fights no more than the rest
     if (!this.siegeGroups.has(e.spawn.group) && (d > 36 || dy > 16)) { e.state = 'idle'; e.seen = 0; return; }
     if (P.state === 'finish') this.shot = Math.max(this.shot, 1.2); // no arrow meets him as he turns from the dead: he could not have seen it
     const clear = d < K.reach + 2 && this.world.ray({ ...e.p, y: e.p.y + 1.4 }, { ...P.p, y: P.p.y + 1.1 }) >= 1;
