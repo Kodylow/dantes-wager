@@ -1,9 +1,11 @@
 import { AdditiveBlending, Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, cameraPosition, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, mx_noise_float, normalView, normalWorld, positionView, positionWorld, sign, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, mx_noise_float, normalView, normalWorld, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
 import { FIRE_Y } from '../../../levels/heresy/plan.ts';
 
 /** One clock for every fire in the circle, so that all of it can stop at once when Farinata rises. */
-export const U = { fire: uniform(0), still: uniform(0), blind: uniform(0), flare: uniform(0) };
+export const U = { fire: uniform(0), still: uniform(0), blind: uniform(0), flare: uniform(0), shut: uniform(1e4) };
+/** "All dead will be our knowledge" (10.106-107): fire east of the closing portal is out, and gutters just ahead of it. */
+export const alive = (x: Node<'float'>) => smoothstep(U.shut.add(1), U.shut.sub(13), x).mul(0.97).add(0.03);
 
 const rgb = (hex: number) => { const c = new Color(hex); return vec3(c.r, c.g, c.b); };
 const far = () => cameraPosition.distance(positionWorld);
@@ -15,8 +17,9 @@ const bump = Fn(([h]: [Node<'float'>]) => {
 
 export interface StoneSpec { pale: number; dark: number; course: number; brick: number; depth?: number; rough?: number; metal?: number; heat?: number; cracks?: number }
 /** Weathered cut stone in world space: courses, chipped joints, soot below, ash above, and heat rising from the fire. */
-export function stone(o: StoneSpec): MeshStandardNodeMaterial {
-  const p = positionWorld, flat = step(0.6, abs(normalWorld.y)), detail = smoothstep(46, 7, far());
+export function stone(o: StoneSpec, travels = false): MeshStandardNodeMaterial {
+  // On a lid that travels, the pattern belongs to the stone and not to the place.
+  const p = travels ? positionLocal : positionWorld, flat = step(0.6, abs(normalWorld.y)), detail = smoothstep(46, 7, far());
   const wall = vec2(p.x.add(p.z), p.y), q = mix(wall, vec2(p.x, p.z), flat).add(vec2(mx_noise_float(p.mul(0.6)), mx_noise_float(p.mul(0.6).add(9))).mul(0.09));
   const row = q.y.div(o.course), id = floor(row), u = q.x.div(o.brick).add(fract(id.mul(0.37)).mul(1.7)), cell = vec2(floor(u), id);
   const fx = abs(fract(u).sub(0.5)).mul(2), fy = abs(fract(row).sub(0.5)).mul(2);
@@ -48,11 +51,13 @@ export const MATTER = {
   char: stone({ pale: 0x4a4344, dark: 0x141114, course: 99, brick: 99, depth: 0.7, heat: 0, cracks: 0.05 }),
   plate: stone({ pale: 0x6e6a6c, dark: 0x1d1b1e, course: 99, brick: 99, depth: 0.5, heat: 0, metal: 0.65, rough: 0.46 }),
 };
+/** The same two stones for lids that travel. */
+export const TRAVEL = new Map([[MATTER.tomb, stone({ pale: 0x8d7c6e, dark: 0x352c2b, course: 0.62, brick: 1.5 }, true)], [MATTER.slab, stone({ pale: 0x857a72, dark: 0x352e2e, course: 99, brick: 99, depth: 0.75 }, true)]]);
 /** Molten light inside tombs. Seen through gaps, never as a surface you would study. */
 export const EMBER = new MeshBasicNodeMaterial();
-{ const n = mx_noise_float(positionWorld.mul(1.1).sub(vec3(0, U.fire.mul(1.6), 0))).mul(0.5).add(0.5); EMBER.colorNode = mix(rgb(0xb01502), rgb(0xffa030), n.mul(n)).mul(float(0.55).add(n.mul(1.5))).mul(float(1).sub(U.still.mul(0.72))).mul(U.flare.mul(0.7).add(1)); }
+{ const n = mx_noise_float(positionWorld.mul(1.1).sub(vec3(0, U.fire.mul(1.6), 0))).mul(0.5).add(0.5); EMBER.colorNode = mix(rgb(0xb01502), rgb(0xffa030), n.mul(n)).mul(float(0.55).add(n.mul(1.5))).mul(float(1).sub(U.still.mul(0.72))).mul(U.flare.mul(0.7).add(1)).mul(alive(positionWorld.x)); }
 /** The inlaid line round every lid. On the blind road it burns far away and dies as you come near (10.100-104). */
 export const RIM = new MeshBasicNodeMaterial();
-{ const past = smoothstep(-32, -36, positionWorld.x).mul(U.blind); RIM.colorNode = rgb(0xff5a14).mul(mx_noise_float(positionWorld.mul(1.9)).mul(0.9).add(0.6).clamp(0.05, 1)).mul(mix(float(0.7), smoothstep(7, 24, far()).mul(2.4).add(0.015), past)); }
+{ const past = smoothstep(-32, -36, positionWorld.x).mul(U.blind); RIM.colorNode = rgb(0xff5a14).mul(mx_noise_float(positionWorld.mul(1.9)).mul(0.9).add(0.6).clamp(0.05, 1)).mul(mix(float(0.7), smoothstep(7, 24, far()).mul(2.4).add(0.015), past)).mul(alive(positionWorld.x)); }
 export const VOID = new MeshBasicNodeMaterial({ color: 0x020102 });
 export const glow = () => new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });

@@ -1,4 +1,4 @@
-import type { Wind } from '../../sim/types.ts';
+import type { Mover, V3, Wind } from '../../sim/types.ts';
 import { Kit, at, zone } from '../kit.ts';
 
 /** The ground plan of the sixth circle, shared by the level (which plays it) and the props (which draw it).
@@ -11,6 +11,11 @@ export const FIRE_Y = -13;
 const k = new Kit(); let n = 0;
 type O = { climb?: boolean; yaw?: number };
 const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}) => { const id = `${look}${n++}`; LOOK.set(id, look); const s = k.slab(x, top, z, w, d, h, { ...o, id, skin: look === 'iron' || look === 'crag' ? look.replace('crag', 'rock') : look === 'ash' ? 'earth' : 'masonry' }); s.hidden = true; return s; };
+/** Lids that travel, by the solid they carry: `heresy.lids` draws these, and `heresy.city` leaves them out. */
+export const MOVING = new Set<string>();
+const ride = (x: number, top: number, z: number, w: number, d: number, to: V3, o: Partial<Mover>, h = top - FIRE_Y + 1): Mover => { const s = put('lid', x, top, z, w, d, h); MOVING.add(s.id); return k.mover(s, [at(0, 0, 0), to], o); };
+/** Fire across a lid. The strip where a leap lands stays cold, so watching is safe and dawdling further in is not. */
+const burn = (x: number, top: number, z: number, w: number, d: number, rest: number, warn: number, on: number, phase: number) => k.jet(zone(x, top + 1.7, z, w, 3.6, d), { rest, warn, on, phase, dps: 80 });
 /** A tomb standing in the fire with its lid as the walkable top. */
 const lid = (x: number, top: number, z: number, w: number, d: number, o: O = {}) => put('lid', x, top, z, w, d, top - FIRE_Y + 1, o);
 const winds: Wind[] = [];
@@ -46,31 +51,33 @@ put('lid', -15.2, 13.6, -150, 5.6, 5, 1.2); k.go('run', -14.4, 13.6, -150);
 put('stack', -17.5, 20, -150, 1, 3.4, 6.4, { climb: true }); k.go('climb', -18.6, 20, -150);
 k.go('run', -18.6, 20, -160); k.go('run', -7, 20, -161);
 
-// 4. The lids: the city's roof, over open fire. Now the breath is the only way.
+// 4. The lids: the city's roof, over open fire. Now the breath is the only way, and it has a rhythm:
+// a tomb burns, goes out, and then breathes. Leave on the dying fire and you arrive with the wind behind you.
 lid(-6, 18.5, -171, 5, 7); k.go('run', -6, 18.5, -171);
-lid(-2, 17, -182, 6, 6); k.go('run', -2, 17, -182);
+lid(-2, 17, -182, 6, 6); burn(-2, 17, -182.8, 6, 4.4, 3, 0.8, 1.2, 2.3); k.go('run', -2, 17, -182);
 lid(-2, 16, -199, 9, 10); breath(-2, 20, -190, 10, 18, 0, -1, 5, 2.2, 1.5); k.go('gust', -2, 16, -197);
-lid(8, 17, -205, 5, 5); k.go('run', 8, 17, -205);
-lid(9, 17.8, -216, 5, 6); k.go('run', 9, 17.8, -216);
-lid(-10, 17, -217, 14, 12); breath(1.5, 21, -217, 15, 12, -1, 0, 4.5, 1.8); k.go('gust', -5, 17, -217); k.go('fight', -10, 17, -217); k.go('run', -10, 17, -221.5);
+k.ride(ride(8, 17, -205, 5, 5, at(0, -3, 0), { speed: 2, pause: 1 }), 0);
+lid(9, 17.8, -216, 5, 6); burn(9, 17.8, -216.7, 5, 4.6, 2.7, 0.7, 1.1, 0.9); k.go('run', 9, 17.8, -216);
+lid(-11.5, 17, -217, 17, 14); breath(1.5, 21, -217, 15, 12, -1, 0, 4.5, 1.8); k.go('gust', -5, 17, -217); k.go('fight', -10, 17, -217); k.go('run', -10, 17, -221.5);
 put('stack', -10, 29, -230, 6, 5, 43, { climb: true }); k.go('climb', -10, 29, -230);
-put('lid', -10, 29, -240, 2.2, 15, 1.4); k.go('run', -10, 29, -245.5); k.go('leap', -10, 2, -262);
+put('lid', -10, 29, -240, 2.2, 15, 1.4); k.go('run', -10, 29, -240.6); k.go('leap', -10, 2, -262);
 
 // 5. Farinata's court.
-put('ash', -10, 2, -282, 44, 48, 16);
-put('great', -10, 6.6, -299, 18, 8, 4.6);
+put('ash', -10, 2, -282, 44, 48, 16); put('iron', -10, 7, -258.6, 44, 1.2, 21); // you land inside his walls
+put('great', -10, 6.6, -299, 18, 8, 4.6); k.sand(zone(-10, 7.6, -299, 17, 3, 6.4), { id: 'bed', dps: 45 }); // his bed is a fire, not a floor
 put('iron', -10, 12, -304.5, 18, 2, 10); put('stack', -10, 21, -304.5, 18, 2, 9, { climb: true });
 put('stack', -26.5, 15.5, -304.5, 5, 6, 28.5, { climb: true });
 put('stack', -27, 9, -270, 5, 5, 7, { climb: true }); put('stack', 7, 11, -271, 5, 5, 9, { climb: true });
 put('tomb', -27, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -301, 7, 3, 1.8);
 for (const x of [-21.4, 1.4]) { put('plinth', x, 4, -298.4, 3.8, 3.8, 2); put('unseen', x, 10.5, -298.4, 2.6, 2.6, 6.5); }
-k.go('run', -10, 2, -274); k.go('interact', -10, 2, -291); k.go('fight', -10, 2, -283); k.go('interact', -10, 2, -291);
+k.go('run', -10, 2, -274); k.go('fight', -10, 2, -283); k.go('interact', -10, 2, -291);
 
 // 6. "Unto the left hand then he turned his feet; we left the wall" (10.133-134). The blind lids: far ones burn, near ones go dark (10.100-104).
+// There is no road out of the court until he has finished: then the first lid heaves up out of the fire.
 k.go('run', -29, 2, -282);
-lid(-38.5, 2.5, -282, 6, 6); k.go('run', -38.5, 2.5, -282);
-lid(-49, 3.4, -285, 6, 5); k.go('run', -49, 3.4, -285);
-lid(-59.5, 4.2, -281, 5, 5); k.go('run', -59.5, 4.2, -281);
+k.ride(ride(-38.5, -14, -282, 6, 6, at(0, 16.5, 0), { id: 'road-left', mode: 'once', speed: 4, off: true }, 17), 1);
+k.ride(ride(-49, 3.4, -285, 6, 5, at(0, -4.4, 0), { speed: 2.2, pause: 1.3 }), 0);
+k.ride(ride(-58.5, 3.8, -282.5, 6, 5, at(0, -4.4, 0), { speed: 2.2, pause: 1.3, phase: 3.3 }), 0);
 lid(-74, 3, -283, 14, 16); k.go('fight', -74, 3, -283); k.go('run', -79, 3, -285);
 lid(-88, 4, -287, 6, 5); k.go('run', -88, 4, -287);
 lid(-98.5, 5, -283, 5, 5); k.go('run', -98.5, 5, -283);
@@ -79,7 +86,15 @@ put('stack', -109, 14, -283, 6, 8, 28, { climb: true }); k.go('climb', -109, 14,
 lid(-111, 13.2, -295.5, 7, 6); k.go('run', -111, 13.2, -295.5);
 put('stack', -111, 26, -305.5, 6, 5, 40, { climb: true }); k.go('climb', -111, 26, -305.5);
 put('lid', -119.5, 25.4, -306, 7, 2.4, 1.4); k.go('run', -121, 25.4, -306);
-lid(-138.5, 24.6, -306, 13, 13); breath(-127, 29, -306, 13, 12, -1, 0, 4.6, 2); k.go('gust', -134.5, 24.6, -306); k.go('fight', -138.5, 24.6, -306); k.go('run', -134.5, 24.6, -301.5); k.go('leap', -115.5, 10, -283);
+lid(-138.5, 24.6, -306, 13, 13); breath(-127, 29, -306, 13, 12, -1, 0, 4.6, 2); k.go('gust', -134.5, 24.6, -306); k.go('fight', -138.5, 24.6, -306);
+// The back of the tower: a lid adrift, two that burn turn about, and the last of the thousand.
+k.go('run', -138.5, 24.6, -310.5); k.ride(ride(-138.5, 24.6, -316.5, 6, 6, at(0, 0, -17), { speed: 3.4, pause: 1.4 }), 1);
+lid(-138.5, 25, -343, 9, 9); k.go('run', -138.5, 25, -343);
+lid(-127, 25.6, -344, 6, 7); burn(-126.2, 25.6, -344, 4.4, 7, 2.4, 0.8, 1.2, 0); k.go('run', -127, 25.6, -344);
+lid(-116, 26.2, -341, 6, 7); burn(-115.2, 26.2, -341, 4.4, 7, 2.4, 0.8, 1.2, 1.4); k.go('run', -116, 26.2, -341);
+lid(-100, 26, -343, 16, 15); k.go('run', -104, 26, -343); k.go('fight', -100, 26, -343); k.go('run', -99, 26, -337.5);
+put('stack', -99, 38, -328, 6, 6, 52, { climb: true }); k.go('climb', -99, 38, -328);
+put('lid', -99, 38, -318, 2.2, 14, 1.4); k.go('run', -99, 38, -317); k.go('leap', -115.5, 10, -283);
 put('tomb', -118, 10, -283, 12, 9, 24, { climb: true });
 
 // 7. The portal of the future closes (10.106-108): the tombs draw breath *in*. Leap in the lull, not on the wind.
@@ -94,6 +109,9 @@ put('grave', -200, 3, -279, 0.8, 5, 1); k.go('run', -203.5, 2, -279); put('grave
 // The last breath is the great lids falling shut behind you: one gust, outward again.
 breath(-218, 6, -279, 15, 12, -1, 0, 4.4, 2.2); k.go('gust', -227, 1, -279);
 
+// "When the portal of the future shall be closed" (10.108): the dark that comes along behind, putting out the tombs.
+k.chase('portal', [at(-120, 10, -283), at(-133.5, 9, -283), at(-146, 8, -286), at(-159, 6.5, -283), at(-173, 5, -279), at(-212, 2, -279)], { kind: 'wall', speed: 5.8, lead: 11, width: 40 });
+
 // 8. "Upon the margin of a lofty bank which great rocks broken in a circle made" (11.1-2).
 put('crag', -236, 1, -279, 23, 28, 18, { climb: true });
 put('tomb', -235, 4.2, -270, 7, 3.4, 3.2);
@@ -102,7 +120,7 @@ put('crag', -252.5, -3, -281, 10, 14, 14, { climb: true }); k.go('run', -252.5, 
 put('crag', -261, -6.5, -277, 8, 12, 12, { climb: true }); k.go('run', -261, -6.5, -277);
 put('crag', -269, -9.5, -280, 9, 12, 10, { climb: true }); k.go('interact', -270.5, -9.5, -280);
 
-for (const kind of ['city', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'words']) k.prop('heresy.' + kind, 0, 0, 0);
+for (const kind of ['city', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'words', 'lids', 'portal']) k.prop('heresy.' + kind, 0, 0, 0);
 
 export const PLAN = k;
 export const BREATHS = winds;

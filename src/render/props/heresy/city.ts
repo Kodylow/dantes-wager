@@ -1,10 +1,11 @@
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Object3D, type BufferGeometry, type Material } from 'three/webgpu';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, type BufferGeometry, type Material } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
-import { FIRE_Y, LOOK, PLAN } from '../../../levels/heresy/plan.ts';
+import { FIRE_Y, LOOK, MOVING, PLAN } from '../../../levels/heresy/plan.ts';
+import type { Tick } from '../types.ts';
 import { Bag, block, boulder, cliff } from './geo.ts';
-import { EMBER, MATTER, RIM, VOID } from './matter.ts';
+import { EMBER, MATTER, RIM, TRAVEL, VOID } from './matter.ts';
 
 type Box = { x: number; z: number; w: number; d: number; top: number; h: number };
 const boxOf = (s: Solid): Box => ({ x: s.c.x, z: s.c.z, w: s.h.x * 2, d: s.h.z * 2, top: s.c.y + s.h.y, h: s.h.y * 2 });
@@ -73,10 +74,21 @@ function house(bag: Bag, b: Box, r: () => number) {
   for (const [y, k, t] of [[b.top - 0.4, 0.7, 0.8], [b.top - 1.3, 0.35, 0.5], [b.top - 7.6, 0.4, 0.45], [2.9, 0.35, 0.8]]) if (y > b.top - b.h) bag.add(T, block(b.w + k, t, b.d + k, 0.1), b.x, y, b.z);
   sides(b, 3.8, 0.6, (px, pz, onX, i) => { const foot = b.top - b.h; bag.add(T, block(onX ? 0.5 : 0.9, b.h - 1.5, onX ? 0.9 : 0.5, 0.1), px, foot + (b.h - 1.5) / 2, pz); if (!i || b.d < 1) return; const ox = onX ? 0 : -1.9, oz = onX ? -1.9 : 0; for (const y of [foot + 4.6, b.top - 4.6]) if (y > foot + 2 && r() < 0.7) bag.add(r() < 0.28 ? EMBER : VOID, block(onX ? 0.06 : 1.1, 2.3, onX ? 1.1 : 0.06, 0.01), px + ox, y, pz + oz, 0, false); });
 }
+/** The lids that travel, each its own tomb. Built where it stands highest, so its pier always reaches the fire. */
+export function lids(): Object3D {
+  const g = new Group(), parts = PLAN.movers.map((m, i) => {
+    const s = PLAN.solids.find(q => q.id === m.solid)!, up = Math.max(...m.path.map(p => p.y)), b = boxOf(s), o = new Group(), bag = new Bag();
+    tomb(bag, { ...b, top: b.top + up }, rng(i * 97 + 3)); bag.into(o);
+    o.traverse(q => { if (q instanceof Mesh) { q.material = TRAVEL.get(q.material) ?? q.material; q.frustumCulled = false; } }); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
+  });
+  g.userData.tick = ((_time, _dt, sim) => { for (const { id, o, c, up } of parts) { const m = sim.movers.find(q => q.id === id); if (m) { o.position.set(m.c.x - c.x, m.c.y - c.y - up, m.c.z - c.z); o.visible = m.c.y - c.y > 0.2 || up < 5; } } }) satisfies Tick;
+  return g;
+}
 /** Every solid of the level, drawn once, as the city it stands for. */
 export function city(): Object3D {
   const g = new Group(), bag = new Bag();
   PLAN.solids.forEach((s, i) => {
+    if (MOVING.has(s.id)) return;
     const b = boxOf(s), r = rng(i * 131 + 7), look = LOOK.get(s.id);
     switch (look) {
       case 'lid': if (b.h < 3) { bag.add(MATTER.slab, block(b.w, b.h, b.d, 0.1), b.x, b.top - b.h / 2, b.z); rim(bag, b, 0.2); for (const e of [-1, 1]) if (b.d > 10) bag.add(MATTER.tomb, block(b.w + 0.5, 0.5, 0.6, 0.08), b.x, b.top - b.h - 0.2, b.z + e * b.d * 0.3); } else tomb(bag, b, r); break;
@@ -94,7 +106,7 @@ export function city(): Object3D {
   });
   // "Great rocks broken in a circle" (11.2), and fallen stone along the foot of the wall. All of it off the playable footprint.
   const r = rng(11); for (let i = 0; i < 26; i++) { const a = (i % 2 ? 1 : -1) * (0.95 + Math.floor(i / 2) / 12 * 1.35), q = 22 + r() * 7; // north and south only: the way in and the way down stay open
-    bag.add(MATTER.crag, boulder(3 + r() * 4.5, i, 3), -238 + Math.cos(a) * q * 0.95, -3 + r() * 5, -279 + Math.sin(a) * q); }
+    bag.add(MATTER.crag, boulder(3 + r() * 4.5, i, 3), -238 + Math.cos(a) * q * 0.95, -9 + r() * 5, -279 + Math.sin(a) * q); }
   // Lamp-stones down the crag: each stands on the next step and shows over the edge of the one before.
   for (const [x, y, z] of [[-255.5, -3, -286.5], [-263.5, -6.5, -272.5], [-272, -9.5, -284.8]]) { bag.add(MATTER.slab, block(0.9, 6.4, 0.9, 0.14), x, y + 3.2, z); bag.add(EMBER, block(0.94, 1.3, 0.4, 0.03), x, y + 5.4, z, 0, false); bag.add(EMBER, block(0.4, 1.3, 0.94, 0.03), x, y + 5.4, z, 0, false); bag.add(MATTER.slab, block(1.3, 0.3, 1.3, 0.08), x, y + 6.5, z); }
   bag.into(g); return g;

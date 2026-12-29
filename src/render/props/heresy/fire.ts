@@ -5,7 +5,7 @@ import { clamp, rng } from '../../../sim/math.ts';
 import { BREATHS, FIRE_Y, PLAN } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
 import { Bag, block } from './geo.ts';
-import { EMBER, glow, MATTER, U } from './matter.ts';
+import { alive, EMBER, glow, MATTER, U } from './matter.ts';
 
 /** `n` quads that all sit at the origin; the shader places them from a random vec4 per quad. */
 function quads(n: number, seed: number, place?: (i: number, r: () => number) => [number, number, number]) {
@@ -19,7 +19,7 @@ const corner = () => attribute<'vec2'>('corner', 'vec2'), seed = () => attribute
 export function fire(): Object3D {
   const g = new Group(), sea = new MeshBasicNodeMaterial(), p = positionWorld, t = U.fire;
   const slow = mx_noise_float(vec3(p.x.mul(0.05), t.mul(0.05), p.z.mul(0.05))), vein = abs(mx_noise_float(vec3(p.x.mul(0.16).add(slow.mul(2)), t.mul(0.09), p.z.mul(0.16)))), hot = smoothstep(0.2, 0, vein);
-  sea.colorNode = mix(vec3(0.05, 0.004, 0.001), vec3(1.5, 0.32, 0.035), hot.mul(hot)).mul(slow.mul(0.6).add(0.75)).mul(float(1).sub(U.still.mul(0.6))).mul(U.flare.mul(0.5).add(1));
+  sea.colorNode = mix(vec3(0.05, 0.004, 0.001), vec3(1.5, 0.32, 0.035), hot.mul(hot)).mul(slow.mul(0.6).add(0.75)).mul(float(1).sub(U.still.mul(0.6))).mul(U.flare.mul(0.5).add(1)).mul(alive(p.x));
   sea.opacityNode = step(74, p.xz.sub(vec2(-318, -281)).length()); sea.alphaTest = 0.5; // the pit of the lower circles
   const m = new Mesh(new PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2), sea); m.position.set(-130, FIRE_Y, -170); g.add(m);
 
@@ -31,7 +31,7 @@ export function fire(): Object3D {
   flame.positionNode = h0.add(side.mul(c.x.sub(0.5).mul(tall.mul(0.62)))).add(vec3(0, c.y.mul(tall), 0));
   const lick = mx_noise_float(vec3(c.x.mul(2.6).add(s.y.mul(40)), c.y.mul(1.7).sub(t.mul(s.z.mul(0.6).add(1.1))), t.mul(0.3).add(s.w.mul(20)))), body = abs(c.x.sub(0.5).add(lick.mul(0.34).mul(c.y.add(0.15)))).mul(2), edge = float(0.92).sub(c.y.mul(0.95)), f = smoothstep(edge, edge.sub(0.55), body).mul(smoothstep(0, 0.12, c.y)).mul(smoothstep(1, 0.6, c.y));
   const haze = smoothstep(170, 40, cameraPosition.distance(h0)).mul(smoothstep(2, 9, cameraPosition.distance(h0)));
-  flame.colorNode = mix(vec3(0.9, 0.1, 0.01), vec3(1.7, 0.75, 0.18), f.mul(float(1).sub(c.y))).mul(f).mul(haze).mul(0.85); flame.fog = false;
+  flame.colorNode = mix(vec3(0.9, 0.1, 0.01), vec3(1.7, 0.75, 0.18), f.mul(float(1).sub(c.y))).mul(f).mul(haze).mul(0.85).mul(alive(h0.x)); flame.fog = false;
   const fl = new Mesh(quads(spots.length, 9, i => spots[i]), flame); fl.frustumCulled = false; g.add(fl);
 
   // Embers wrap round the camera, so a few hundred fill the whole circle. When the clock stops they hang in the air.
@@ -40,7 +40,27 @@ export function fire(): Object3D {
   const dist = cameraPosition.distance(e); spark.colorNode = vec3(2.2, 0.7, 0.16).mul(smoothstep(0.5, 0.1, k.sub(0.5).length())).mul(smoothstep(22, 12, dist)).mul(smoothstep(0.6, 2, dist)).mul(sin(t.mul(3).add(q.x.mul(50))).mul(0.35).add(0.65)); spark.fog = false;
   const sp = new Mesh(quads(560, 21), spark); sp.frustumCulled = false; g.add(sp);
 
-  for (const [x, y, z, power, reach] of [[2.5, 7, -140.5, 130, 34], [-14, 8, -157, 130, 30], [-17.5, 13, -301, 300, 30], [-2.5, 13, -301, 300, 30], [-10, 8.5, -286, 34, 26], [-231, 4.5, -278, 45, 26], [-262, -4, -300, 260, 60]]) { const l = new PointLight(0xff5a1c, power, reach, 1.7); l.position.set(x, y, z); g.add(l); }
+  for (const [x, y, z, power, reach] of [[2.5, 7, -140.5, 130, 34], [-14, 8, -157, 130, 30], [-17.5, 13, -301, 300, 30], [-2.5, 13, -301, 300, 30], [-10, 8.5, -286, 34, 26], [-231, 4.5, -278, 20, 26], [-262, -4, -300, 260, 60]]) { const l = new PointLight(0xff5a1c, power, reach, 1.7); l.position.set(x, y, z); g.add(l); }
+  return g;
+}
+
+/** The portal of the future closing: a front of dark with the last light dying along its torn edge. */
+export function portal(): Object3D {
+  const g = new Group(), front = new Group(), ticks: { k: { value: number } }[] = [];
+  // Three curtains, each thinner and further forward, so the front has depth and no clean edge.
+  for (let i = 0; i < 3; i++) {
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 }), p = positionWorld, k = uniform(0), t = k.mul(0.5);
+    const n = mx_noise_float(vec3(p.z.mul(0.09), p.y.mul(0.05).sub(t), t.mul(0.4).add(i * 7))).mul(0.6).add(mx_noise_float(vec3(p.z.mul(0.31), p.y.mul(0.16).sub(t.mul(2)), i * 3)).mul(0.3)), torn = mx_noise_float(vec3(p.z.mul(1.1), p.y.mul(0.55).sub(t.mul(5)), i * 5)).mul(0.13), body = n.add(torn).add(float(0.95 - i * 0.42)), line = smoothstep(0.41, 0.47, body).mul(smoothstep(0.55, 0.47, body)), rim = line.mul(line).mul(mx_noise_float(vec3(p.z.mul(0.5), p.y.mul(0.4).sub(t.mul(3)), t)).mul(0.5).add(0.45)).max(0);
+    m.colorNode = vec3(0.004, 0.003, 0.005).add(vec3(1.5, 0.3, 0.05).mul(rim).mul(smoothstep(26, -6, p.y))); m.opacityNode = smoothstep(0.42, 0.56, body).max(rim).mul(smoothstep(44, 26, p.y)); m.fog = false;
+    const q = new Mesh(new PlaneGeometry(130, 62).rotateY(-Math.PI / 2), m); q.position.set(-i * 2.4, 14, 0); q.renderOrder = 5 + i; q.frustumCulled = false; front.add(q); ticks.push({ k });
+  }
+  front.visible = false; g.add(front); let rest = 0;
+  g.userData.tick = ((time, dt, sim) => {
+    const c = sim.chases.find(q => q.id === 'portal'), done = sim.fired.has('portal'); if (!c) return;
+    // It stops at the margin of the bank, hangs there, and is let go.
+    rest = c.on ? 0 : done ? rest + dt : 9; front.visible = rest < 5; for (const { k } of ticks) k.value = time;
+    if (c.on || done) front.position.set(c.p.x, 0, c.p.z); U.shut.value = c.on || done ? c.p.x : 1e4;
+  }) satisfies Tick;
   return g;
 }
 
