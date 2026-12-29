@@ -8,8 +8,10 @@ import { loadScans } from '../skins/scans.ts';
 import { Springs } from './springs.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
-export type BodyId = 'hero' | 'umbra';
-export type WeaponId = 'sword' | 'corpse-sword';
+export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
+/** The damned are not all one man. */
+export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
+export type WeaponId = 'sword' | 'corpse-sword' | 'axe';
 /** Seconds in the clip. `root` is the body's path over the ground, x and z, 30 a second. `plant`: when each foot is down. */
 export interface Marks { dur: number; hit: number[]; loop: boolean; travel: [number, number, number]; root: [number, number][]; plant: { left: [number, number][]; right: [number, number][] } }
 export interface Rig {
@@ -24,7 +26,7 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword' }, SETS = ['hero', 'umbra'];
+const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'umbra', 'brute'];
 let busy: Promise<void> | undefined;
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
@@ -37,7 +39,7 @@ export async function prepare(level?: Level, progress: (share: number) => void =
 function bodies(progress: (share: number) => void): Promise<void> {
   if (busy) return busy.then(() => progress(1));
   return busy = (async () => {
-    const ids = Object.keys(BODIES) as BodyId[], files = [...ids.map(b => `body/${b}.glb`), ...ids.map(b => `weapon/${BODIES[b]}.glb`)]; let n = 0; const all = files.length + SETS.length, step = () => progress(++n / all);
+    const ids = Object.keys(BODIES) as BodyId[], files = [...ids.map(b => `body/${b}.glb`), ...[...new Set(Object.values(BODIES))].map(w => `weapon/${w}.glb`)]; let n = 0; const all = files.length + SETS.length, step = () => progress(++n / all);
     const quiet = (p: string, w: Promise<unknown>) => w.catch(e => console.warn('asset', p, e)).finally(step);
     await Promise.all([...files.map(f => quiet(f, load(f))), ...SETS.map(s => quiet(s, (async () => { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); })()))]);
   })();

@@ -17,7 +17,16 @@ def blade(src, out, file, mesh, mat_i, tris, length, grip):
     n = sum(len(p.vertices) - 2 for p in o.data.polygons); at = c + z * (guard - grip / S)
     if n > tris: o.modifiers.new('t', 'DECIMATE').ratio = tris / n; settle(o)
     write_plain(out, o, G.maps(mat_i, 1024), R, S, at)
+def axe(src, out, length=1.95, grip=.42):
+    """The knight's great axe. The haft runs forwards from the right hand; the two edges lie along X."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); G = Glb(f'{src}/002a90cb.glb'); o = next(x for x in load(f'{src}/002a90cb.glb') if x.type == 'MESH' and x.name.startswith('Axe')); freeze(o, mat(1)); v = np.array([x.co for x in o.data.vertices]); c = v.mean(0); _, _, V = np.linalg.svd(v - c, full_matrices=False); z = V[0]; a = (v - c) @ z; wide = np.abs((v - c) @ V[1])
+    if a[wide > wide.max() * .8].mean() < 0: z = -z; a = -a
+    # the haft itself, not the average of the whole axe, is the line the hands hold
+    h = wide < wide.max() * .3; h &= a < a.max() - (a.max() - a.min()) * .4; hc = (v[h].min(0) + v[h].max(0)) / 2; _, _, H = np.linalg.svd(v[h] - v[h].mean(0), full_matrices=False); z = H[0] * np.sign(H[0] @ z); a = (v - hc) @ z; x = V[1] - z * (V[1] @ z); x /= np.linalg.norm(x); y = np.cross(z, x); R = np.stack([x, y, -z]); S = length / (a.max() - a.min())
+    if np.linalg.det(R) < 0: R[1] *= -1
+    write_plain(out, o, G.maps(4, 1024), R, S, v[h].mean(0) + z * ((a.min() + grip / S) - (v[h].mean(0) - hc) @ z))
 if __name__ == '__main__':
     k, src, out = sys.argv[1:4]
     if k == 'sword': blade(src, out, '80fa91fc.glb', 'Object_0', 0, 6000, .98, .06)
+    elif k == 'axe': axe(src, out)
     else: blade(src, out, 'a3f7b442.glb', 'sword_sword', 3, 2000, 1.12, .07)
