@@ -5,12 +5,13 @@ import { ARM, armAt, CENTRE, HAUNCH_Z, TOMB, tombR, trunk } from './dis/shape.ts
 
 /** Canto 34. No enemies: Lucifer is the ground. He is crossed, climbed down, and at his hip down becomes up.
  *
- *  Every solid is invisible here and drawn by src/render/props/dis, because the visible world has to turn over around fixed collision.
+ *  Every solid is hidden here and drawn by src/render/props/dis, because the visible world has to turn over around fixed collision.
  *  Solid ids say how: `a:` belongs to the world before the centre, `b:` to the world after it; then the matter; then a number.
  *   `c:` belongs to both. `a` and `b` never overlap where the player can reach both. */
 const k = new Kit(); let n = 0;
 type Side = 'a' | 'b' | 'c'; type Matter = 'ice' | 'fell' | 'rock' | 'hide' | 'void' | 'sand';
-const put = (side: Side, m: Matter, x: number, top: number, z: number, w: number, d: number, h: number, o: { climb?: boolean; yaw?: number } = {}) => k.slab(x, top, z, w, d, h, { ...o, skin: 'none', id: `${side}:${m}:${n++}` });
+const UNDERFOOT: Record<Matter, string> = { ice: 'ice', fell: 'earth', rock: 'rock', hide: 'flesh', void: 'rock', sand: 'sand' };
+const put = (side: Side, m: Matter, x: number, top: number, z: number, w: number, d: number, h: number, o: { climb?: boolean; yaw?: number } = {}) => Object.assign(k.slab(x, top, z, w, d, h, { ...o, skin: UNDERFOOT[m], id: `${side}:${m}:${n++}` }), { hidden: true });
 /** Ground near the centre: the same half turn that carries the world over carries each piece onto its twin, so what is seen is what is solid both before and after. */
 const twin: typeof put = (_, m, x, top, z, w, d, h, o = {}) => { put('c', m, -x, 2 * CENTRE - top + h, z, w, d, h, { ...o, yaw: -(o.yaw ?? 0) }); return put('c', m, x, top, z, w, d, h, o); };
 const triggers: Trigger[] = [];
@@ -24,7 +25,7 @@ const fin = (x: number, y: number, z: number, w = 5, h = 3.1, wait = true) => { 
 // NEEDS: verbs taken by triggers. Attack, parry and the great leap should leave the player one by one across this plain.
 triggers.push({ id: 'begin', actions: [{ do: 'cutscene', id: 'dis-mill' }, { do: 'objective', text: 'Go toward the thing that turns in the fog' }] });
 const plain = (z0: number, z1: number) => put('a', 'ice', 0, 0, (z0 + z1) / 2, 84, Math.abs(z1 - z0), 26);
-plain(352, 300); put('a', 'ice', 0, 1, 330, 22, 0.9, 1); k.go('run', 0, 0, 333.5); k.go('run', 0, 0, 326); fin(3, 0, 318); k.go('run', -2, 0, 316);
+plain(352, 300); put('a', 'ice', 0, 1, 330, 13, 0.9, 1); k.go('run', 0, 0, 333.5); k.go('run', 0, 0, 326); fin(3, 0, 318); k.go('run', -2, 0, 316);
 put('a', 'ice', -17, 3.4, 312, 9, 5, 5, { climb: true, yaw: 0.4 }); put('a', 'ice', 19, 5, 318, 8, 7, 7, { climb: true, yaw: -0.3 });
 triggers.push({ id: 'teach', zone: zone(0, 1, 308, 84, 6, 10), actions: [{ do: 'hint', text: 'His wings make the wind. Leap between the beats.' }] });
 fin(-4, 0, 305); k.go('run', 0, 0, 302.5);
@@ -61,7 +62,7 @@ const arm = (mode: 'run' | 'climb', f: number, r?: number) => { const p = armAt(
 for (const f of [0.115, 0.15, 0.187, 0.25, 0.272, 0.325, 0.4, 0.427, 0.5, 0.547, 0.62, 0.667, 0.74, 0.787, 0.85, 0.887, 0.96]) arm('run', f);
 const LEE = [0.13, 0.285, 0.44, 0.56, 0.68, 0.8, 0.9];
 /** Matted fell and frost across the arm: things to vault without breaking stride, or to crouch behind when the wings open. */
-for (const f of LEE) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01); put('a', 'fell', a.p.x, a.p.y + 1.15, a.p.z, a.w * 1.5, 0.9, 1.6, { yaw: Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) }); }
+for (const f of LEE) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01); put('a', 'fell', a.p.x, a.p.y + 1.15, a.p.z, a.w * 1.05, 0.9, 1.6, { yaw: 0.25 * Math.sin(f * 40) + Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) }); }
 { const a = armAt(armU(0.05)).p, b = armAt(armU(0.6)).p; save('cp-hand', a.x, a.y + 1, a.z, 14, 5, 10, 'He does not know you are here. He only labours.'); save('cp-elbow', b.x, b.y + 1, b.z, 20, 6, 8); }
 put('a', 'hide', -50, 40, 4, 27, 20, 14, { climb: true }); k.go('run', -50, 40, 7);
 scene('dis-mouths', -50, 42, 5, 26, 6, 12, 'Leap when the wings stand open');
@@ -87,7 +88,7 @@ for (const [x, y] of [[-28, -79.4], [-21.2, -80.6], [-14, -81.6]]) on(tuft('fron
 // The shelf is a half metre above the centre and a half metre below it, so the half turn leaves it exactly where it was.
 const FACE = CENTRE + 0.5;
 put('c', 'fell', 0, FACE, HAUNCH_Z + 1, 12, 7.4, 1, { climb: true }); k.go('run', -3, FACE, HAUNCH_Z + 2);
-save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, for by such stairs as these / Must we perforce depart from so much evil.” (34.82–84)', 'There is no further down');
+save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, for by such stairs as these” (34.82)', 'There is no further down');
 const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
 triggers.push({ id: 'turned', after: 'lucifer.turned', actions: [{ do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb' }] });
 
@@ -111,7 +112,7 @@ put('b', 'rock', 58.4, FLOOR + 1.8, 48, 6, 9, 8, { climb: true }); k.go('run', 5
 put('b', 'rock', 68.6, FLOOR + 1, 46, 7, 10, 8, { climb: true }); k.go('run', 68.6, FLOOR + 1, 46);
 put('b', 'rock', 74, FLOOR + 4.6, 47, 5, 12, 12, { climb: true }); k.go('climb', 74, FLOOR + 4.6, 47);
 put('b', 'rock', 82.6, FLOOR + 3, 48, 6, 9, 10, { climb: true }); k.go('run', 82.6, FLOOR + 3, 48);
-put('b', 'rock', 97, FLOOR, 48, 16, 14, 8); k.go('run', 95, FLOOR, 48); save('cp-tomb', 95, FLOOR + 1, 48, 10, 5, 13, '“We mounted up, he first and I the second.” (34.136)', 'Climb to the round light');
+put('b', 'rock', 97, FLOOR, 48, 16, 14, 8); k.go('run', 95, FLOOR, 48); save('cp-tomb', 95, FLOOR + 1, 48, 10, 5, 13, '“We mounted up, he first and I the second” (34.136)', 'Climb to the round light');
 
 // ---- 7. The tomb: the long dark climb, "without care of having any rest" (34.135) ----------------------------------------
 /** A stair cut by water. Each entry is the rise to the next stone; over 1.1 m it is a wall climbed on the run. */
@@ -135,7 +136,7 @@ const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9
 const S = Math.SQRT1_2;
 const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },
   gusts: [{ zone: zone(0, 6, 262, 84, 14, 146), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
-  turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, seconds: 7.5, dist: 26 }, end: SHELF };
+  turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, seconds: 7.5, dist: 52 }, end: SHELF };
 
 k.prop('dis.world', 0, 0, 0);
 export default level(k, {

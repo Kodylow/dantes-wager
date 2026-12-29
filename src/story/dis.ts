@@ -42,8 +42,9 @@ const scenes: Scene[] = [
     teach: { point: 'He weeps, and he is busy, and he does not notice you. The great rebel is a machine that freezes itself: his own wings make the ice that holds him.', source: `Inferno 34.46-57; ${NARNIA}` },
     shots: [
       { dur: 7, from: at(-64, 43, 22), to: at(-58, 44, 17), look: at(-10, 78, 6), lookTo: at(-4, 84, 6), fov: 52, cast: [dante(-50.5, 40, 6, -0.9), virgil(-47, 40, 3.4, -1, 'point')], line: say('Dante', 'With six eyes did he weep, and down three chins trickled the tear-drops and the bloody drivel.', 53, 54) },
-      { dur: 7, from: at(30, 66, 82), to: at(18, 68, 74), look: at(0, 74, 14), fov: 30, line: say('Virgil', 'That soul up there which has the greatest pain is Judas Iscariot', 61, 62) },
-      { dur: 6.5, from: at(56, 74, 34), to: at(60, 76, 26), look: at(12, 80, 3), fov: 30, line: say('Virgil', 'See how he writhes himself, and speaks no word.', 66) },
+      { dur: 7, from: at(30, 66, 82), to: at(18, 68, 74), look: at(0, 74, 14), fov: 30, line: say('Virgil', 'That soul up there which has the greatest pain', 61) },
+      { dur: 5.5, from: at(9, 66, 52), to: at(6, 67, 46), look: at(0, 73, 20), fov: 32, line: say('Virgil', 'With head inside, he plies his legs without.', 63) },
+      { dur: 6, from: at(56, 74, 34), to: at(60, 76, 26), look: at(12, 80, 3), fov: 30, line: say('Virgil', 'See how he writhes himself, and speaks no word.', 66) },
       { dur: 5, from: at(-54, 72, 38), to: at(-60, 74, 30), look: at(-12, 80, 3), fov: 30, line: say('Virgil', 'And the other, who so stalwart seems, is Cassius.', 67) },
       { dur: 6, from: at(-44.5, 41.8, 10.5), to: at(-46, 41.8, 11.4), look: at(-52, 41.4, 6), lookTo: at(-56, 40, 8), fov: 44, cast: [virgil(-52.6, 40, 6.6, 1.8), dante(-50, 40, 7.6, 1.6)], line: say('Virgil', 'But night is reascending, and ’tis time that we depart, for we have seen the whole.', 68, 69) },
     ],

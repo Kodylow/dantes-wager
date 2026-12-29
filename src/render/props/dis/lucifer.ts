@@ -60,7 +60,7 @@ const drivel = () => { const g: BufferGeometry[] = []; for (let i = 0; i < 8; i+
 
 /** A soul as a plain body, no features: for the ice and for the three mouths. `bend` folds it, bow-like. */
 export function soul(arms: number, bend = 0, spread = 0.12) {
-  const g: BufferGeometry[] = [], tube = (a: number[], b: number[], r0: number, r1: number) => { const A = new Vector3(...a), B = new Vector3(...b), d = B.clone().sub(A), q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize()), l = d.length(); const s = sheet(8, 5, (u, v) => { const t = u * Math.PI * 2, k = Math.sqrt(Math.max(0.02, 1 - (2 * v - 1) ** 6)), r = (r0 + (r1 - r0) * v) * k, p = new Vector3(Math.cos(t) * r, v * l, -Math.sin(t) * r).applyQuaternion(q).add(A); return [p.x, p.y, p.z]; }, { closed: true }); g.push(s); };
+  const g: BufferGeometry[] = [], tube = (a: number[], b: number[], r0: number, r1: number) => { const A = new Vector3(...a), B = new Vector3(...b), d = B.clone().sub(A), q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize()), l = d.length(); const s = sheet(9, 7, (u, v) => { const t = u * Math.PI * 2, k = Math.sqrt(Math.max(0.02, 1 - (2 * v - 1) ** 6)), r = (r0 + (r1 - r0) * v) * k, p = new Vector3(Math.cos(t) * r, v * l, -Math.sin(t) * r).applyQuaternion(q).add(A); return [p.x, p.y, p.z]; }, { closed: true }); g.push(s); };
   const c = Math.cos(bend), s = Math.sin(bend); tube([0, 0.85, 0], [0, 0.85 + 0.62 * c, 0.62 * s], 0.15, 0.2); tube([0, 0.85 + 0.6 * c, 0.6 * s], [0, 0.85 + 0.96 * c, 0.96 * s], 0.09, 0.13);
   for (const k of [-1, 1]) { tube([k * 0.09, 0.9, 0], [k * (0.1 + spread), 0.45, 0.06 + bend * 0.12], 0.11, 0.08); tube([k * (0.1 + spread), 0.46, 0.06 + bend * 0.12], [k * (0.1 + spread), 0, -bend * 0.2], 0.08, 0.05); const sy = 0.85 + 0.56 * c, sz = 0.56 * s; tube([k * 0.2, sy, sz], [k * (0.28 + arms * 0.1), sy - 0.3 + arms * 0.45, sz + 0.12], 0.065, 0.055); tube([k * (0.28 + arms * 0.1), sy - 0.3 + arms * 0.45, sz + 0.12], [k * 0.2, sy - 0.55 + arms * 1.05, sz + 0.26], 0.055, 0.04); }
   return join(g);
@@ -68,17 +68,17 @@ export function soul(arms: number, bend = 0, spread = 0.12) {
 
 /** Head: three faces "joined together at the crest" (34.42). Returns ticking parts. */
 function head(ticks: Tick[]) {
-  const m = matter(), g = new Group(), f = face(), teeth = maw(), tears = weeping(13), gore = drivel(), eye = join([-1, 1].map(s => new SphereGeometry(1.5, 10, 8).translate(s * 6.1, 3.7, 10.9))), sinner = soul(0.9, 0.25, 0.22);
+  const m = matter(), g = new Group(), f = face(), teeth = maw(), tears = weeping(13), gore = drivel(), eye = join([-1, 1].map(s => new SphereGeometry(2.3, 14, 10).translate(s * 6.1, 3.7, 8))), sinner = soul(0.9, 0.25, 0.22);
   g.position.set(0, 84, 5);
   const crest: BufferGeometry[] = []; for (let i = 0; i < 15; i++) { const a = i / 15 * Math.PI * 2, l = 9 + (i * 7 % 5) * 2.4, c = new ConeGeometry(1.7, l, 6, 3); c.translate(0, l / 2, 0); c.rotateX(0.35 + 0.1 * (i % 3)); c.rotateY(a); c.translate(Math.sin(a) * 6.5, 19.5, Math.cos(a) * 6.5 - 4); crest.push(c); }
   const back = skinOf((x, y, z) => ball(0, 3, -4, 15, 20, 14)(x, y, z) + 0.8 * ridge(x * 0.2, y * 0.3, z * 0.2), [-18, -20, -22], [18, 26, 12], 1.6);
   g.add(mesh(back, m.hide), mesh(join(crest), m.ice, false));
   for (let i = 0; i < 3; i++) {
     const h = new Group(); h.rotation.y = i === 0 ? 0 : i === 1 ? -Math.PI * 0.56 : Math.PI * 0.56; h.position.set(i === 0 ? 0 : i === 1 ? -6 : 6, i ? -1.5 : 0, i ? -3 : 2); h.scale.setScalar(i ? 0.94 : 1.04);   // his right hand is our left as we face him: "'twixt white and yellow" stands at -X
-    h.add(mesh(f, m.brow[i]), mesh(eye, m.water, false), mesh(tears, m.ice, false), mesh(gore, m.blood, false), mesh(teeth, m.shade, false));
-    const jaw = new Object3D(), s = mesh(sinner, m.shade, false); s.scale.setScalar(5.4); s.position.y = i ? 1.5 : -4.6; if (i) { s.rotation.x = Math.PI * 0.86; } else { s.rotation.x = 0.55; } jaw.position.set(0, i ? -6.2 : -13.4, i ? 15.5 : 13.6); jaw.add(s); h.add(jaw); g.add(h);
+    h.add(mesh(f, m.brow[i]), mesh(eye, m.eye, false), mesh(tears, m.ice, false), mesh(gore, m.blood, false), mesh(teeth, m.shade, false));
+    const jaw = new Object3D(), s = mesh(sinner, m.shade, false); s.scale.setScalar(5.4); s.position.y = i ? -4 : -5.6; const hang = i ? 2.75 : -1.25; jaw.position.set(0, i ? -11 : -11.4, 14.6); jaw.add(s); h.add(jaw); g.add(h);
     // The one in front "plies his legs without"; the others hang and writhe.
-    ticks.push(t => { const k = t * (i ? 0.9 : 2.1) + i * 2; jaw.rotation.set(Math.sin(k) * 0.16 - (i ? 0 : 0.2), Math.sin(k * 0.7 + 1) * 0.3, Math.sin(k * 1.3) * 0.14); });
+    ticks.push(t => { const k = t * (i ? 0.9 : 2.1) + i * 2; jaw.rotation.set(hang + Math.sin(k) * 0.16, Math.sin(k * 0.7 + 1) * 0.3, Math.sin(k * 1.3) * 0.14); });
   }
   const chew = g.position.y; ticks.push(t => { g.position.y = chew + Math.sin(t * 0.55) * 0.25; g.rotation.x = 0.1 + Math.sin(t * 0.32) * 0.02; });
   return g;
@@ -89,10 +89,10 @@ export type Tick = (time: number, dt: number, spread: number) => void;
 /** One wing, spread along +X. "No feathers had they, but as of a bat / Their fashion was" (34.49-50). */
 function wing() {
   const E = new Vector3(30, 18, -4), W = new Vector3(56, 40, -8), O = new Vector3(0, 0, 0), tips = [new Vector3(126, 58, -16), new Vector3(122, 14, -12), new Vector3(100, -18, -8), new Vector3(64, -34, -4), new Vector3(8, -30, 0)];
-  const bone = (a: Vector3, b: Vector3, r0: number, r1: number, sag = 0) => sheet(8, 10, (u, v) => { const p = a.clone().lerp(b, v), t = u * Math.PI * 2, r = (r0 + (r1 - r0) * v) * (1 + 0.35 * Math.exp(-(((v % 0.5) - 0.02) ** 2) * 160)), d = b.clone().sub(a).normalize(), x = new Vector3(0, 0, 1), y = new Vector3().crossVectors(d, x).normalize(); p.y += Math.sin(v * Math.PI) * sag; return [p.x + (y.x * Math.cos(t)) * r, p.y + y.y * Math.cos(t) * r, p.z + Math.sin(t) * r]; }, { closed: true });
+  const bone = (a: Vector3, b: Vector3, r0: number, r1: number, sag = 0) => sheet(8, 10, (u, v) => { const p = a.clone().lerp(b, v), t = u * Math.PI * 2, r = (r0 + (r1 - r0) * v) * (1 + 0.35 * Math.exp(-(((v % 0.5) - 0.02) ** 2) * 160)), d = b.clone().sub(a).normalize(), x = new Vector3(0, 0, 1), y = new Vector3().crossVectors(d, x).normalize(); p.y += Math.sin(v * Math.PI) * sag; return [p.x + (y.x * Math.cos(t)) * r, p.y + y.y * Math.cos(t) * r, p.z + Math.sin(t) * r]; }, { closed: true, flip: true });
   const bones = [bone(O, E, 4.6, 3, 1), bone(E, W, 3, 2.1, 1), ...tips.slice(0, 4).map((t, i) => bone(W, t, 1.5 - i * 0.12, 0.3, 5)), bone(W, new Vector3(57, 50, -4), 1.6, 0.2)];
   const web: BufferGeometry[] = [];
-  for (let i = 0; i < 4; i++) { const a = tips[i], b = tips[i + 1]; web.push(sheet(10, 12, (u, v) => { const from = i === 3 ? (u < 0.5 ? W.clone().lerp(E, u * 2) : E.clone().lerp(O, u * 2 - 1)) : W, tip = a.clone().lerp(b, u), cup = Math.sin(u * Math.PI), p = from.clone().lerp(tip, v * (1 - 0.2 * cup)); p.y += Math.sin(v * Math.PI) * 5 * (1 - u * (i === 3 ? 1 : 0)) * (1 - cup * 0.5); p.z -= cup * Math.sin(v * Math.PI * 0.9) * 7; p.z += noise(p.x * 0.1, p.y * 0.1, i) * 1.4; return [p.x, p.y, p.z]; }, { keep: (x, y, z) => noise(x * 0.14 + i * 9, y * 0.14, z * 0.02) < 0.74 })); }
+  for (let i = 0; i < 4; i++) { const a = tips[i], b = tips[i + 1]; web.push(sheet(10, 12, (u, v) => { const from = i === 3 ? (u < 0.5 ? W.clone().lerp(E, u * 2) : E.clone().lerp(O, u * 2 - 1)) : W, tip = a.clone().lerp(b, u), cup = Math.sin(u * Math.PI), p = from.clone().lerp(tip, v * (1 - 0.2 * cup)); p.y += Math.sin(v * Math.PI) * 5 * (1 - u * (i === 3 ? 1 : 0)) * (1 - cup * 0.5); p.z -= cup * Math.sin(v * Math.PI * 0.9) * 7; p.z += noise(p.x * 0.1, p.y * 0.1, i) * 1.4; return [p.x, p.y, p.z]; })); }
   return { bones: join(bones), web: join(web) };
 }
 const ease = (u: number) => u * u * (3 - 2 * u);
@@ -106,11 +106,11 @@ function wings(ticks: Tick[]) {
 /** Trunk below the ice, and legs that hang below the centre until the world turns and they stand. */
 function lower() {
   const parts: BufferGeometry[] = [];
-  parts.push(sheet(120, 50, (u, v) => { const y = 1 + (CENTRE - 9 - 1) * v, t = u * Math.PI * 2, { a, b } = trunk(y), s = section(a, b, t) + 0.5 * fbm(Math.cos(t) * 7, y * 0.13, Math.sin(t) * 7) - 0.2; return [Math.cos(t) * s, y, -Math.sin(t) * s]; }, { closed: true }));
+  parts.push(sheet(120, 50, (u, v) => { const y = 1 + (CENTRE - 9 - 1) * v, t = u * Math.PI * 2, { a, b } = trunk(y), s = section(a, b, t) + 0.5 * fbm(Math.cos(t) * 7, y * 0.13, Math.sin(t) * 7) - 0.2; return [Math.cos(t) * s, y, -Math.sin(t) * s]; }, { closed: true, flip: true }));
   for (const s of [-1, 1]) {
     // thigh, knee, shank, heel: leaning apart, bent a little, as if he had been thrown
     const path = [[19.5, 4, 0, 20.5, 26], [20, -8, 0, 20.6, 27.6], [21.5, -32, 0.5, 18.6, 27.4], [24, -48, 2, 15.5, 22], [26, -64, 6, 12.6, 15], [27, -76, 7, 13, 14], [28, -88, 3, 12, 14], [29, -106, -3, 9.4, 11], [30, -124, -6, 6.6, 8], [30, -134, -6, 7.4, 9]];
-    parts.push(sheet(56, 54, (u, v) => { const k = v * (path.length - 1.0001), i = Math.floor(k), f = ease(k - i), q = (j: number) => path[i][j] + (path[i + 1][j] - path[i][j]) * f, t = u * Math.PI * 2, y = CENTRE + q(1), r = section(q(3), q(4), t, 2.7) * (1 + 0.05 * fbm(Math.cos(t) * 3 + s * 9, y * 0.09, Math.sin(t) * 3)); return [s * q(0) + Math.cos(t) * r, y, q(2) - Math.sin(t) * r]; }, { closed: true }));
+    parts.push(sheet(56, 54, (u, v) => { const k = v * (path.length - 1.0001), i = Math.floor(k), f = ease(k - i), q = (j: number) => path[i][j] + (path[i + 1][j] - path[i][j]) * f, t = u * Math.PI * 2, y = CENTRE + q(1), r = section(q(3), q(4), t, 2.7) * (1 + 0.05 * fbm(Math.cos(t) * 3 + s * 9, y * 0.09, Math.sin(t) * 3)); return [s * q(0) + Math.cos(t) * r, y, q(2) - Math.sin(t) * r]; }, { closed: true, flip: true }));
   }
   return parts;
 }
