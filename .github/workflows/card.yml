@@ -60,8 +60,10 @@ jobs:
       - run: npx playwright install chromium
       - run: system_profiler SPDisplaysDataType
       - run: node tools/gpu/run.mjs "$LEVEL"
-      - run: node tools/gpu/parts.mjs "$LEVEL" && cat shots/gpu/parts.md >> "$GITHUB_STEP_SUMMARY"
+      - run: node tools/gpu/parts.mjs "$LEVEL"
         if: ${{ !cancelled() && startsWith(github.event.label.name, 'card ') }}
+      - run: if [ -f shots/gpu/parts.md ]; then cat shots/gpu/parts.md >> "$GITHUB_STEP_SUMMARY"; fi
+        if: ${{ !cancelled() }}
       - run: INFERNO_CARD=1 node tools/dooms.mjs --level slaughter --n 24 --w 1920 --out shots/gpu/wraths
         if: ${{ !cancelled() && matrix.level == 'slaughter' && startsWith(github.event.label.name, 'card ') }}
       - run: cat shots/gpu/report.md >> "$GITHUB_STEP_SUMMARY"
