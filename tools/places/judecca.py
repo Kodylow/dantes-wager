@@ -1,7 +1,7 @@
 """Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
 Not called dis.py, because Python has a module of that name.
 
-Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|flank|hollow> ...
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|hand|flank|legs|hollow> ...
 Each is then packed with gltf-transform (weld, meshopt --level high). himfar.glb is `gltf-transform simplify him.glb himfar.glb --ratio 0.3 --error 0.01`, packed the same way."""
 import bpy, sys, json, math, os
 import numpy as np
@@ -112,14 +112,13 @@ def him():
     d = smin(d, limb(x, y, z, (0, 34, -7), (0, 66, 2), 15, 13), 9)
     for k in (-1, 1): d = smin(d, limb(x, y, z, (k * 7, 42, 11), (k * 11, 68, 5), 3.6, 3.4), 2.4); d = smin(d, limb(x, y, z, (k * 34, 40, -8), (k * 6, 60, -8), 7, 8), 7)   # cords of the neck
     e, best, side = laid(g); d = smin(d, e, 5); d = rolls(g, d)
-    # The other arm goes down through the ice at the elbow, and its hand has broken out again.
+    # The other arm goes down through the ice at the elbow, and its hand has broken out again: that is hand().
     o = limb(x, y, z, (52, 30, 2), (84, 9, 30), 14.5, 11.5); o = smin(o, limb(x, y, z, (58, 32, 10), (80, 14, 34), 7, 6), 2.5); o = smin(o, limb(x, y, z, (62, 24, -6), (86, 8, 20), 9, 7), 2.5); o = smin(o, limb(x, y, z, (84, 9, 30), (80, -10, 62), 11.5, 9), 5); d = smin(d, o, 6)
-    vh, nh, _ = scan('0d04d12d'); lo, hi = np.percentile(vh, [1, 99], axis=0); k = 46 / (hi[1] - lo[1]); c, q = math.cos(2.5), math.sin(2.5); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]]); vh = ((vh - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * k) @ R.T + [64, -13, 90]; nh = nh @ R.T; d = np.minimum(d, field_of(g, vh, nh, 6.0))
     # Where he is walked on, he is what the collision says he is.
     on = (x < -36.6) & (x > -63.6) & (z > -11) & (z < 9.2); q = np.maximum(np.maximum(np.abs(x + 50) - 11.5, np.abs(z + 1) - 8), 0 * y); box = np.sqrt(np.maximum(np.abs(x + 50) - 11.5, 0) ** 2 + np.maximum(np.abs(z + 1) - 8, 0) ** 2 + np.maximum(np.abs(y - 28) - 10, 0) ** 2) - 2.2
     d = smin(d, ball(x, y, z, (-51, 27, -1), (19, 16, 17)), 5); d = smin(d, box, 2.5); d = np.where((np.abs(x + 50) < 24) & (np.abs(z + 1) < 22), np.maximum(d, y - 40.05), d)
     weather = 0.6 * fbm(x, y, z, .16, 4) + 1.0 * np.maximum(0, fbm(x, y, z, (.09, .05, .09), 4, True) - .35); free = np.where(best < 26, side, 1.); free = np.where(on | (np.abs(x + 50) < 15) & (np.abs(z + 1) < 12) & (y > 37), 0, free); free = np.where((z > 160) & (x < -14), 0.15, free); d = d + weather * free
-    d = np.maximum(d, np.maximum(y - 71, -2.4 - y)); vv, ff = g.skin(d.astype('f4'), 4000); vv, ff = thin(vv, ff, 165000); nn = normals(vv, ff); return g, d, vv, ff, nn
+    d = np.maximum(d, np.maximum(y - 71, -2.4 - y)); vv, ff = g.skin(d.astype('f4'), 4000); vv, ff = thin(vv, ff, 120000); nn = normals(vv, ff); return g, d, vv, ff, nn
 def finish(name, g, d, v, f, n, eps=.45):
     sky, sun = rays(v, n, f, eps=eps); keep(name, v, n, f, np.stack([sky, sun, 0.5 + cavity(g, d, v) * 0.9, np.ones(len(v))], 1))
 
@@ -161,7 +160,7 @@ def head():
         keep(name, vv, nn, ff, np.stack([sky, sun, .5 + cavity(g, out, vv) * .9, w], 1))
 
 def limbs():
-    """Pieces of him that move, for the fight (docs/LUCIFER.md). Each lies in the level's axes as it rests there, but the free arm, which is built up along +Y from its elbow. Joints are in LIMBS, src/render/props/dis/limbs.ts."""
+    """Pieces of him that move, for the fight (docs/LUCIFER.md). Each lies in the level's axes as it rests there, but the free arm, which is built up along +Y from its elbow. The fight has its own now; hand() is made from the free arm."""
     def done(name, g, d, tris, drop=None):
         v, f = g.skin(d.astype('f4'), 1500)
         if drop: m = v[f].mean(1); f = f[~drop(m)]; u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3)
@@ -366,6 +365,23 @@ def flesh(name, g, d, tris, drop=None, whole=1500):
     if drop: m = v[f].mean(1); f = f[~drop(m)]; u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3)
     if len(f) > tris: v, f = thin(v, f, tris)
     n = normals(v, f); sky, _ = rays(v, n, f, 24, 13., .3); keep(name, v, n, f, np.stack([sky, np.ones(len(v)), .5 + cavity(g, d, v) * .9, np.ones(len(v))], 1))
+def hand():
+    """His free hand, that has broken out of the ice and claws at the air. Put together from the pieces limbs() carves for the fight, so run that first."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{OUT}/limbs.glb'); bpy.context.view_layer.update(); src = {}
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH' and o.name.startswith('free-'):
+            m = o.data; m.transform(o.matrix_world); m.calc_loop_triangles(); n = len(m.vertices); v = np.empty(n * 3, 'f4'); m.vertices.foreach_get('co', v); t = np.empty(len(m.loop_triangles) * 3, 'i4'); m.loop_triangles.foreach_get('vertices', t); a = m.color_attributes[0]; c = np.empty(len(a.data) * 4, 'f4'); a.data.foreach_get('color', c); c = c.reshape(-1, 4)[:, 2]
+            if a.domain == 'CORNER': q = np.empty(len(m.loops), 'i4'); m.loops.foreach_get('vertex_index', q); w = np.zeros(n, 'f4'); w[q] = c; c = w
+            src[o.name] = (v.reshape(-1, 3)[:, [0, 2, 1]] * [1, 1, -1], t.reshape(-1, 3), c)
+    def at(p, a, b, c):   # three.js: X, then Y, then Z
+        X, Y, Z = (np.eye(4) for _ in range(3)); X[1:3, 1:3] = [[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]; Y[0, 0] = Y[2, 2] = math.cos(b); Y[0, 2] = math.sin(b); Y[2, 0] = -math.sin(b); Z[:2, :2] = [[math.cos(c), -math.sin(c)], [math.sin(c), math.cos(c)]]; T = np.eye(4); T[:3, 3] = p; return T @ X @ Y @ Z
+    wrist = at((66, 9, 92), 0, -.75, 0) @ at((0, 0, 0), .32, 0, -.1); parts = [('free-forearm', wrist @ at((0, 0, 0), -.2, 0, .06) @ at((0, -74, 0), 0, 0, 0), 12000), ('free-palm', wrist, 11000)]
+    for i, (p, l, k, k2) in enumerate([((-7.2, 6.8, 1.6), 7.4, .5, .55), ((-4.9, 14.2, -.3), 8.4, .28, .62), ((-1.6, 15.2, -.6), 9.4, .42, .5), ((1.8, 14.6, -.4), 8.8, .6, .66), ((4.9, 13., .2), 6.8, .8, .5)]):   # no two fingers bent alike
+        a = wrist @ at(p, *((.08 + k * .55, .9, .62) if i == 0 else (.08 + k * 1.35, 0, (2.5 - i) * .075))); parts += [(f'free-{i}a', a, 2600), (f'free-{i}b', a @ at((0, l, 0), .12 + k2 * (.9 if i == 0 else 1.6), 0, 0), 3000)]
+    V, N, F, C, n = [], [], [], [], 0
+    for name, M, tris in parts:
+        v0, f0, c0 = src[name]; v0 = v0 @ M[:3, :3].T + M[:3, 3]; f0 = f0[(v0[f0].mean(1)[:, 1] > -3)]; u, f = np.unique(f0, return_inverse=True); vv, ff = thin(v0[u], f.reshape(-1, 3), tris); V.append(vv); N.append(normals(vv, ff)); F.append(ff + n); C.append(c0[cKDTree(v0).query(vv)[1]]); n += len(vv)
+    v, n, f = np.concatenate(V), np.concatenate(N), np.concatenate(F); sky, sun = rays(v, n, f, eps=.4); keep('hand', v, n, f, np.stack([sky, sun, np.concatenate(C), np.ones(len(v))], 1))
 def flank():
     """"From fell to fell descended downward then, between the thick hair and the frozen crust" (34.74-75). His flank, the haunch and the two thighs, with the rolls of matted hide he is climbed by. Hair hangs towards the centre of the earth, so past it, it hangs the other way."""
     C = -84.; g = Grid((-58, -122, -25), (58, -8, 42), .42); x, y, z = g.x, g.y, g.z; T = np.array(L['trunk']); A, B = np.interp(y, T[:, 0], T[:, 1]), np.interp(y, T[:, 0], T[:, 2]); se = lambda px, pz, a, b, n: ((np.abs(px) / a) ** n + (np.abs(pz) / b) ** n) ** (1 / n)
@@ -406,6 +422,32 @@ def flank():
         for i in range(26): f = i % 4; u = R.random() * 1.8 - .9; ox, oz = [(0, 1), (0, -1), (1, 0), (-1, 0)][f]; lx, lz = [(u * h[0], h[2]), (u * h[0], -h[2]), (h[0], u * h[2]), (-h[0], u * h[2])][f]; out = np.array([ox, 0, oz]); lock(np.array([c[0] + lx, c[1] + h[1] * (.4 - R.random()), c[2] + lz]) - out * .4, out, 1. + 1.8 * R.random(), .2 + .16 * R.random())
         flesh('slide' + b['id'].split(':')[2], g, F, 5000, None, 200)
     c, h = np.array(axle['c']), axle['h']; g = Grid(c - h - 1.4, c + h + 1.4, .2); x, y, z = g.x, g.y, g.z; wob = .25 * fbm(x, y * .3, z, .5, 3) + .25 * fbm(x, y * .1, z, 1.2, 2, True); flesh('axle', g, turned(axle, c, h, x, y, z, .25, wob) + .02 * fbm(x, y, z, .7, 2), 6000)
+def legs():
+    """"And I beheld him upward hold his legs" (34.90). From the thighs to the claws, as he stands before the world turns. The hide is that of flank(), which ends inside this."""
+    C = -84.; g = Grid((-52, -236, -34), (52, -106, 48), .5); x, y, z = g.x, g.y, g.z; d = np.full(g.shape, 60., 'f4'); u = y - C; bare = smooth(-60, -112, u)
+    P = np.array([(20, -8, 0, 20.6, 27.6), (21.5, -32, .5, 18.6, 27.4), (24, -48, 2, 15.5, 22), (25.6, -62, 5, 11.6, 13), (26.6, -74, 5, 9.6, 11), (28, -92, 0, 8, 9), (29, -108, -4, 6.8, 7.5), (30, -124, -6, 5.6, 7), (30, -134, -6, 6, 7)])[::-1]; at = lambda i: np.interp(u, P[:, 1], P[:, i]).astype('f4')
+    for s in (-1, 1):
+        X = x * s; L_ = lambda a, b, r0, r1: limb(X, u, z, a, b, r0, r1)
+        e = np.maximum((((np.abs(X - at(0)) / at(3)) ** 2.7 + (np.abs(z - at(2)) / at(4)) ** 2.7) ** (1 / 2.7) - 1) * at(3), -134 - u)
+        for a, b, r0, r1, k in [((16.5, -34, 13), (22, -60, 14), 9, 5.5, 3), ((31, -30, 9), (30.5, -59, 11), 9.5, 5, 3), ((23, -26, 18), (25.5, -61, 16), 10, 4.4, 3), ((14, -34, -12), (21, -72, -6), 10, 4, 3), ((31, -34, -13), (32, -72, -5), 10, 4, 3),   # thigh
+                                ((26.4, -73, 15), (29.4, -122, 1), 3.6, 2.4, 2), ((21.8, -78, -4), (27, -103, -8), 8.6, 3.4, 2.4), ((32.5, -77, -4), (31.4, -105, -8), 9, 3.4, 2.4), ((33.6, -76, 6), (33, -108, 1), 6, 2.8, 2), ((29.4, -98, -11), (30, -132, -15), 3.2, 2.8, 2),   # shank
+                                ((30, -128, -4), (32, -140, 23), 8.4, 5.4, 4), ((30, -132, -10), (30, -140, -14), 7, 6.4, 3), ((25, -136, 4), (28, -141, 24), 4.6, 4, 2.5), ((36, -139, 0), (39, -142.5, 21), 4.4, 3.4, 2.5), ((30, -138.5, -12), (33, -140.6, 14), 5.8, 4.8, 2.5)]: e = smin(e, L_(a, b, r0, r1), k)
+        e = smin(e, ball(X, u, z, (25.6, -66, 16.5), (6, 6.6, 4.6)), 1.6); e = smin(e, ball(X, u, z, (23.6, -126, -4.5), (3.4, 4.4, 4)), 1.4); e = smin(e, ball(X, u, z, (36.2, -127.5, -6), (3.4, 4.4, 4)), 1.4)
+        for i, (x0, x1, r, l) in enumerate([(25.8, 24.6, 3.5, 11), (29.8, 29.8, 2.5, 12.4), (33, 34, 2.4, 11.6), (36, 38, 2.2, 10), (38.8, 41.6, 2, 8)]):
+            m = (x0 + (x1 - x0) * .55, -140.2, 23 + l * .55); t = (x1, -143.2, 23 + l); e = smin(e, L_((x0, -141.5, 20), m, r, r * .9), 1); e = smin(e, L_(m, t, r * .92, r * .74), .6); e = smin(e, L_((t[0], t[1] + .5, t[2] - .4), (t[0] + .3, t[1] - .2, t[2] + r * 1.7), r * .56, r * .34), .35); e = smin(e, L_((t[0] + .3, t[1] - .2, t[2] + r * 1.7), (t[0] + .6, t[1] - 2.6, t[2] + r * 2.9), r * .34, .12), .2)
+            e = smin(e, L_((30 + (x0 - 30) * .4, -127, 4), (x0, -138.6, 20), .9, 1), 1.3)   # cords to each toe
+        e = smax(e, -146.4 - u + .5 * fbm(X, 0 * u, z, .2, 3), 1.5); d = smin(d, e, 1.5)
+    pull = 5 * noise(x, y, z, .06); d = d - .45 - .54 * fbm(x + pull, y * .3, z + pull, .085, 3, True) * (1 - bare * .5) - 1.1 * np.maximum(0, fbm(x + pull, y + 6 * noise(x, y * 0, z, .05), z, (.05, .15, .05), 3, True) - .25) * (1 - .7 * bare) - .5 * fbm(x + pull * .5, y * .09, z + pull * .5, .55, 3, True) * smooth(-.2, .3, noise(x, y * .6, z, .09)) * (1 - bare)
+    crease = smooth(-120, -138, u) * .22 * np.maximum(0, fbm(x, y, z, .55, 3, True) - .2); F = (d + crease + .12 * fbm(x, y, z, .8, 3)).astype('f4'); R = np.random.default_rng(90); n = 0
+    for i in range(3400):   # hair hangs towards the centre, so when he stands on his head it hangs down
+        s = R.choice([-1, 1]); q = -28 - 92 * R.random() ** 1.25; t = R.random() * 6.283; cx, cz = float(np.interp(q, P[:, 1], P[:, 0])) * s, float(np.interp(q, P[:, 1], P[:, 2])); o = np.array([math.cos(t), 0, math.sin(t)])
+        if noise(np.array([cx + o[0] * 14]), np.array([q * .8]), np.array([cz + o[2] * 14]), .1)[0] < -.24 + .6 * (-q - 28) / 92: continue
+        for r in np.arange(34, 3, -.5):
+            i3 = ((np.array([cx + o[0] * r, C + q, cz + o[2] * r]) - g.lo) / g.cell).astype(int)
+            if (i3 >= 0).all() and (i3 < g.shape).all() and F[tuple(i3)] < .1: break
+        else: continue
+        k = np.array([cx + o[0] * r, C + q, cz + o[2] * r]) - o * .15; l = 2.6 + 5 * R.random() ** 1.5; b = k + np.array([(R.random() - .5) * .6, l * .55, (R.random() - .5) * .6]) + o * .25; w = .32 + .3 * R.random(); spike(F, g, k, b, w, w * .72, .35); spike(F, g, b, b + np.array([(R.random() - .5) * .8, l * .45, (R.random() - .5) * .8]) + o * (.15 + .5 * R.random()), w * .72, .12, .25); n += 1
+    print('ropes', n); flesh('legs', g, np.maximum(F, y + 107.5), 110000, lambda m: m[:, 1] > -108.2)
 def hollow():
     """The hollow at the centre: its roof, once the world has turned, and what hangs there because it has "nowhere further to fall" (34.110-111)."""
     C = -84.; g = Grid((-128, -88, -128), (128, -44, 128), .9); F = np.empty(g.shape, 'f4'); T = np.array(L['trunk']); a0, b0 = [float(np.interp(-46, T[:, 0], T[:, i])) + 13.8 for i in (1, 2)]
