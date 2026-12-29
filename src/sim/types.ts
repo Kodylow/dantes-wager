@@ -100,8 +100,8 @@ export interface Wind { zone: Zone; dir: V3; strength: number; period: number; o
 export interface Leap { zone: Zone; to: V3 }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
-  /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light. */
-  what?: 'fire' | 'weight'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
+  /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
+  what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
 export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
@@ -206,7 +206,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** The killing streak: it grew by a step, or it was lost. */
   /** The one sent from Heaven (9.64-105): the sound before him, his coming, the rod, and his going. */ | { t: 'sent'; cue: SentCue }
   | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' } /* The many: a side of them rushes in; one leaps; some lose heart. */ | { t: 'surge'; n: number } | { t: 'pounce'; by: string; to: V3; secs: number } | { t: 'rout'; by: string }
-  | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
+  | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' | 'shaft' }
   | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }

@@ -16,7 +16,7 @@ export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-fa
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
 export const CAST: Record<string, CreatureId[]> = {
   heresy: ['farinata', 'cavalcante'],
-  violence: ['shade', 'shade-far', 'centaur'],
+  violence: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'centaur', 'fiend', 'fiend-far'],
   slaughter: ['fiend', 'fiend-far'],
   wood: ['leopard', 'lion', 'wolf'],
   styx: ['fiend', 'fiend-far', 'phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
