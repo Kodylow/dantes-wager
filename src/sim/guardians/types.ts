@@ -52,7 +52,13 @@ export interface AsterionSpec extends Base {
   /** The middle of his court. At yaw 0 Dante comes in from +Z and the slide goes down towards -Z. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** Lucifer as a fight that cannot be won: five times he heaves himself out of the ice. Rules and measures: `emperor/plan.ts`; design: docs/LUCIFER.md. */
+export interface EmperorSpec extends Base {
+  kind: 'emperor';
+  /** Where he stands in the ice (y 0 is the lake), and the way he faces: at yaw 0 he looks to +Z. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
