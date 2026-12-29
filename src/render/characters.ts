@@ -12,7 +12,9 @@ import { geryon, ulysses, vigna } from './body/odd.ts';
 export interface Rig { root: Object3D; player?(p: Player, dt: number): void; enemy?(e: Enemy, dt: number): void; pose(p: Pose, time: number): void }
 
 export const makePlayer = (): Rig => new Actor(CAST.player());
-export const makeEnemy = (k: EnemyKind): Rig => k === 'hound' ? new Hound() : new Actor((CAST[k] ?? CAST.umbra)());
+/** Umbrae come in three makes, dealt in turn so that no group is of one pattern. The sim knows only the one kind. */
+const UMBRAE = ['umbra', 'umbra-headsman', 'umbra-reaper']; let dealt = 0;
+export const makeEnemy = (k: EnemyKind): Rig => k === 'hound' ? new Hound() : new Actor((CAST[k === 'umbra' ? UMBRAE[dealt++ % 3] : k] ?? CAST.umbra)());
 const ODD: Record<string, () => Rig> = { geryon, vigna, ulysses, hound: () => new Hound() };
 const ALIAS: Record<string, string> = { pier: 'vigna', 'pier della vigna': 'vigna', 'filippo argenti': 'argenti', satan: 'lucifer', dis: 'lucifer', angel: 'messenger', diomed: 'ulysses', player: 'dante' };
 /** Everyone the cutscenes can call for. */
