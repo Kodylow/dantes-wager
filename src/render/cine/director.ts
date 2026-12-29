@@ -77,7 +77,7 @@ export class Director {
   /** Drop the scene at once, as when a level is left or a run is replayed without pictures. */
   stop() { if (!this.s) return; this.s = null; this.open = 1; this.crew.veil(1); for (const a of this.troupe.values()) a.rig.root.visible = false; }
   /** For photographs: the shot as it stands at `u`, with nothing fading. */
-  show(s: Scene, i: number, u = 0.5) { this.begin(s, false); this.clock = 5; this.cut(clamp(i, 0, s.shots.length - 1)); this.t = this.dur * u; for (const c of this.shot.cast ?? []) for (let k = 24; k > 0; k--) { const p = placeOf(c, u - k / 30 / this.dur), g = this.troupe.get(c.who.toLowerCase())!.rig; g.root.position.set(p.x, p.y, p.z); g.pose(c.pose ?? 'stand', this.clock - k / 30); } this.open = 1; for (const a of this.troupe.values()) a.turn = 9; }
+  show(s: Scene, i: number, u = 0.5) { this.begin(s, false); this.clock = 5; this.cut(clamp(i, 0, s.shots.length - 1)); this.t = this.dur * u; for (const c of this.shot.cast ?? []) this.settle(this.troupe.get(c.who.toLowerCase())!.rig, c, u); this.open = 1; for (const a of this.troupe.values()) a.turn = 9; }
   /** Hands focus and figures to the image, if the image has a use for them. */
   dress(image: object) {
     const lens = image as Lens; if (!('focus' in lens) && !('figures' in lens)) return; if (!this.rolling) { lens.focus = null; lens.figures = null; return; }
@@ -86,6 +86,8 @@ export class Director {
     const dist = Math.hypot(at.x - f.eye.x, at.y - f.eye.y, at.z - f.eye.z);
     // A long lens on something near throws the rest soft; a wide view of a valley is sharp all through.
     lens.focus = { dist, amount: clamp((1 - (dist - 2) / 12) * (50 / (s.fov ?? 42)), 0, 1) }; lens.figures = (s.cast ?? []).map(c => ({ ...placeOf(c, u), r: Math.max(0.75, (headOf(c) ?? 1.6) * 0.45) }));
+    // The image reads only the first few, so the nearest come first.
+    const far = (p: V3) => Math.hypot(p.x - f.eye.x, p.y - f.eye.y, p.z - f.eye.z); lens.figures.sort((a, b) => far(a) - far(b));
   }
   dispose() { this.stop(); this.lights.dispose(); for (const a of this.troupe.values()) a.rig.root.removeFromParent(); this.troupe.clear(); }
 
@@ -112,9 +114,10 @@ export class Director {
     if (!this.joined) this.seed = i * 3.7 + s.from.x; const exact = s.film?.exact, fov = s.fov ?? 42, asp = this.rail.cam.aspect; this.lift = exact ? [0, 0, 0] : [headroom(s, 0, fov, asp), headroom(s, 0.5, fov, asp), headroom(s, 1, fov, asp)]; this.step = exact ? 0 : this.clear(s); this.crew.line(s.line ?? null);
   }
   /** Run a figure in before the cut, unseen: cloth hangs, and whoever is walking is already in stride. */
-  private settle(rig: Rig, c: Cast) {
-    const n = 24, h = 1 / 30; rig.root.rotation.y = c.yaw;
-    for (let k = n; k > 0; k--) { const p = placeOf(c, -k * h / this.dur); rig.root.position.set(p.x, p.y, p.z); rig.pose(c.pose ?? 'stand', this.clock - k * h); }
+  private settle(rig: Rig, c: Cast, u = 0) {
+    // Bodies step to wherever they are put if it is near. Seen far off first, they know it for a cut and simply stand there.
+    const n = 24, h = 1 / 30; rig.root.position.set(c.p.x, c.p.y + 500, c.p.z); rig.pose(c.pose ?? 'stand', this.clock - (n + 1) * h); rig.root.rotation.y = c.yaw;
+    for (let k = n; k > 0; k--) { const p = placeOf(c, u - k * h / this.dur); rig.root.position.set(p.x, p.y, p.z); rig.pose(c.pose ?? 'stand', this.clock - k * h); }
   }
   /** How far along its own view a camera left standing in rock must step to be out of it, for the whole of the shot. */
   private clear(s: Shot) {

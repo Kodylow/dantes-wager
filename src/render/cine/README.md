@@ -26,4 +26,4 @@
 - `node src/render/cine/sheet.mjs <level> [--scene id] [--u 0.1,0.5,0.9]` photographs every shot on contact sheets, with the player and the level as they are when the scene happens.
 
 ## For the image
-While a scene plays, the director sets `post.focus` (`{ dist, amount }`) and `post.figures` (`{ x, y, z, r }[]`) if the image has those fields, and sets them to null afterwards.
+While a scene plays, the director sets, nearest figure first, `post.focus` (`{ dist, amount }`) and `post.figures` (`{ x, y, z, r }[]`) if the image has those fields, and sets them to null afterwards.

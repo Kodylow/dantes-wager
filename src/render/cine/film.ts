@@ -73,7 +73,7 @@ export function project(f: Frame, fov: number, aspect: number, p: V3) {
   const dx = p.x - f.eye.x, dy = p.y - f.eye.y, dz = p.z - f.eye.z, z = dx * fx + dy * fy + dz * fz, t = Math.tan(fov * Math.PI / 360); return { x: (dx * rx + dz * rz) / (z * t * aspect), y: (dx * ux + dy * uy + dz * uz) / (z * t), z };
 }
 /** The black bars, as the page draws them: the picture lies between these heights. */
-export const PAGE = { top: 1 - 2 * 0.09, bottom: -1 + 2 * 0.2 };
+export const PAGE = { top: 1 - 2 * 0.09, bottom: -1 + 2 * 0.24 };
 /** Radians to tilt up (positive) so that heads which the top bar would shave have air above them. A head well out of the picture was left out on purpose. */
 export function headroom(s: Shot, u: number, fov: number, aspect: number) {
   const f = frame(s, u), t = Math.tan(fov * Math.PI / 360); let need = 0;
