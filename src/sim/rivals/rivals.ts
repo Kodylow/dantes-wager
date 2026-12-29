@@ -27,7 +27,9 @@ export const RIVAL = {
   /** Seconds between one being made and the next. */ gap: [16, 34],
 } as const;
 /** What a level asks for. `first`: seconds before the first comes. `back`: seconds until a man just killed may come again. `most`: how many may be abroad at once. */
-export interface RivalSpec { first: number; back: number; most: number }
+export interface RivalSpec { first: number; back: number; most: number; /** Seconds between one of them going and the next coming, whoever he is. With it, none comes while Dante is being let off lightly after dying. For levels with a story to tell. */ apart?: number }
+/** What a level of the story asks for: one now and then. */
+export const NOW_AND_THEN: RivalSpec = { first: 45, back: 100, most: 2, apart: 60 };
 export type RivalPhase = /** Killed in a way he will not forget, or he has killed Dante: he has a name now. */ 'marked' | /** On his way in. */ 'enter' | /** His feet are on the ground. */ 'stand' | 'foresee' | 'turned' | 'unforeseen' | 'deny' | 'blind' | 'found' | 'through' | 'fell' | 'final' | 'spared' | 'saves' | 'leaves' | 'slew';
 export interface RivalEvent { t: 'rival'; phase: RivalPhase; rival: string; target: string; /** Ours, never the poem's. */ words?: string; move?: string }
 /** A blow he has foreseen, and how many more times he will be right. */
@@ -47,7 +49,7 @@ const SEEN = new Set(['light1', 'light2', 'light3', 'light4', 'heavy', 'gathered
 
 export class Rivals {
   /** Everyone there is a record of, in the order they were made. The game keeps this. */ readonly list: Rival[];
-  private s: Sim; private due = new Map<string, number>(); private next = 5; private kills = 0;
+  private s: Sim; private due = new Map<string, number>(); private next = 5; private kills = 0; /** When one was last here. */ private seen = -99;
   constructor(s: Sim, kept: Rival[] = []) { this.s = s; this.list = structuredClone(kept); const o = s.level.rivals; if (o) { let n = 0; for (const r of this.list) if (r.state === 'abroad') this.due.set(r.id, o.first + n++ * o.back); } }
   /** Bodies for them to come back in, asleep until one does. */
   spawns() { return this.s.level.rivals ? SLOTS.map(id => ({ id, kind: 'umbra' as const, p: { ...this.s.level.spawn }, yaw: 0, group: 'rivals', dormant: true, rank: 'elite' as const })) : []; }
@@ -117,7 +119,7 @@ export class Rivals {
   /** Once a tick, after the foes have moved. */
   step() {
     const s = this.s, o = s.level.rivals, P = s.player; if (!o || P.state === 'dead') return; const e = this.here;
-    if (!e) { if (s.time < 4 || !s.inCombat || P.state === 'finish' || P.state !== 'ground' && P.state !== 'attack' && P.state !== 'guard' && P.state !== 'parry' || s.tick % 15) return; const r = this.list.filter(q => q.state === 'abroad' && s.time >= (this.due.get(q.id) ?? 0)).sort((a, b) => (this.due.get(a.id) ?? 0) - (this.due.get(b.id) ?? 0))[0]; if (r) this.come(r); return; }
+    if (e) this.seen = s.time; if (!e) { if (o.apart && (s.time - this.seen < o.apart || s.ease < 1) || s.time < 4 || !s.inCombat || P.state === 'finish' || P.state !== 'ground' && P.state !== 'attack' && P.state !== 'guard' && P.state !== 'parry' || s.tick % 15) return; const r = this.list.filter(q => q.state === 'abroad' && s.time >= (this.due.get(q.id) ?? 0)).sort((a, b) => (this.due.get(a.id) ?? 0) - (this.due.get(b.id) ?? 0))[0]; if (r) this.come(r); return; }
     const B = e.rival!, R = RIVAL.enter; if (B.t < 0) { if (e.state === 'vault') { this.hush(); return; } B.t = 0; this.shock(e.p, R.shock, e); this.part(e); this.tell(e, B.r, 'stand'); }
     B.t += DT; B.hop -= DT; B.firm -= DT; this.burn(e, B); const walking = B.t < R.walk; if (walking) this.hush(); if (!B.told && B.t > R.walk + 0.2) { B.told = true; if (B.reads.length) this.tell(e, B.r, 'foresee', undefined, B.reads[0]!.move); }
     // The many keep out of his way.
