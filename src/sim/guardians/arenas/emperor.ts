@@ -13,7 +13,7 @@ export default level(k, {
   guardians: [{ kind: 'emperor', id: 'emperor', wake: 'mill', p: at(0, 0, 0), yaw: 0 }],
   triggers: [
     { id: 'mill', zone: zone(0, 1, 254, 84, 8, 10), actions: [{ do: 'checkpoint' }] },
-    ...['eyes', 'healed', 'beast', 'wound', 'descent'].map(p => ({ id: `cp-${p}`, after: `emperor.${p}`, actions: [{ do: 'heal' as const }, { do: 'checkpoint' as const }] })),
+    ...['eyes', 'healed', 'beast', 'wound', 'descent', 'sphere', 'rise'].map(p => ({ id: `cp-${p}`, after: `emperor.${p}`, actions: [{ do: 'heal' as const }, { do: 'checkpoint' as const }] })),
     { id: 'unarmed', after: 'emperor.disarmed', actions: [{ do: 'verb', verb: 'attack', on: false }] },
     { id: 'end', after: 'emperor.won', delay: 5, actions: [{ do: 'next', level: 'end' }] },
   ],

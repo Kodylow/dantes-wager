@@ -57,4 +57,20 @@ export const box = (id: string, c: V3, hx: number, hy: number, hz: number, yaw =
 /** One of his shafts, fallen back "filled with blood". */
 export interface Shaft { p: V3; /** Seconds since he let go. */ t: number; /** When it lands. */ land: number; lean: number; yaw: number; down: boolean; blood: number }
 /** A run of steps in which Dante is on the giant's body and the player answers each with a button. The picture plays `id` at `t`. */
-export type RideId = 'flay' | 'pierce' | 'strap' | 'ruin';
+export type RideId = 'flay' | 'pierce' | 'pendent' | 'strap' | 'ruin';
+
+/** The end of the tower. Its upper half breaks from the lower and goes over as one, about a line on its rim: `dir` is the way it goes, an angle round him like the ramp's, `from` the height it breaks at, `keep` the lowest stone of the ramp still standing by then. Rules and picture both ask `toppled` where a place on it is. */
+export const TOPPLE = { dir: 0.95, r: 26, from: 14, keep: 74, still: 0.3, rate: 0.15, holds: 3.2 };
+export const leanOf = (t: number) => t <= 0 ? 0 : Math.min(2.4, 0.5 * TOPPLE.rate * Math.max(0, t - TOPPLE.still) ** 2);
+export const sinkOf = (t: number) => 5 * Math.max(0, t - TOPPLE.holds) ** 2;
+export function toppled(q: V3, t: number): V3 {
+  const dx = Math.sin(TOPPLE.dir), dz = Math.cos(TOPPLE.dir), a = leanOf(t), c = Math.cos(a), s = Math.sin(a), along = q.x * dx + q.z * dz - TOPPLE.r, up = q.y - TOPPLE.from, go = along * c + up * s - along;
+  return v(q.x + dx * go, TOPPLE.from + up * c - along * s - sinkOf(t), q.z + dz * go);
+}
+/** How high the ramp is at an angle round him, and the crown past its end. */
+export const rampAt = (a: number) => { const T = N.tower, u = (a - T.a0) / (T.turns * Math.PI * 2); return T.y0 + (T.y1 - T.y0) * Math.min(1, Math.max(0, u)); };
+/** In the measures of his breast: where Dante hauls at the belt, feet on his jaw; where he drops under it; and how he swings from the one to the other. */
+export const CHEEK = v(4.7, 20.3, 8.9), HANG = v(2.8, 15.4, 12.4), SWING = [v(0, 13, 10), v(-9, 8.5, 15), v(-1, 8, 23), CHEEK];
+/** The last stone of the ramp, on which he comes down. `t`: seconds since he came on to it; before that it is on its way. */
+export const RAFT = { from: v(5.4, 8.6, 25), to: v(3.6, 0.42, 31.4), dur: 1.35 };
+export function raftAt(t: number): { p: V3; tip: number } { const u = Math.min(1, Math.max(0, t / RAFT.dur)), F = RAFT.from, G = RAFT.to, w = Math.max(0, -t), e = 1 - (1 - u) ** 1.5; return { p: v(F.x + (G.x - F.x) * e - w * 10, F.y + (G.y - F.y) * u * u + w * 13 - w * w * 2, F.z + (G.z - F.z) * e - w * 3), tip: (u < 1 ? 0.34 - 0.24 * u : 0.05) + w * 0.9 }; }
