@@ -41,3 +41,7 @@ export class Ring extends Kit {
   spoke(a: number, r0: number, r1: number, h = 7) { this.arc(a, (r0 + r1) / 2, LAKE + h, 3, r1 - r0, { m: 'ice', h: h + 1 }); }
   to(mode: Parameters<Kit['go']>[0], a: number, r: number, y: number, rr?: number) { const p = polar(a, r); this.go(mode, p.x, y, p.z, rr); }
 }
+/** The hollow behind the margin where Tityus sleeps on his back (31.124). `a` is its frame; he lies along the rim, his feet toward the way in. */
+export const SLEEPER = { a: 80, r: 156 };
+/** How far belly and breast rise, and over how long. */
+export const BREATH = { belly: 1.4, breast: 2.6, secs: 3.2, hold: 1.4 };
