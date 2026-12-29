@@ -24,7 +24,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       // Steel laid on steel, and it goes on speaking while nothing moves.
       case 'lay': return L(add => { add('t_steel', -5, { rate: 0.8 }); add('t_scrape', -7, { at: 0.02, rate: 0.6 }); add('t_ring', -13, { at: 0.03, rate: 0.55, wet: 1.6 }); });
       case 'flail': { const n = x.beats.find(q => q.at > b.at); return flail(n ? wait(x, b.at, n.at) : 0.6, rnd); }
-      case 'pluck': return [...plucked(rnd), ...pain(1.2, 0.05)];
+      case 'pluck': return [...plucked(rnd).map(l => ({ ...l, db: l.db - 1.5 })), ...pain(1, 0.05)]; // the killing blow stays the heaviest
       case 'hold': return [...L(add => { add('b_sub', -7, { rate: 0.8 }); add('t_scrape', -16, { rate: 0.4 }); }), ...cry(on, 'pain', 0.25, rnd, 0.1)];
       case 'cut': return [...contact({ by: 'hero', on, react: 'stagger', dmg: 40 }, rnd), ...(b.at === x.kill ? [] : [...(b.lost ? severed(b.lost, rnd) : []), ...pain(1)])];
       case 'slice': return [...L(add => { add('t_flesh', 1, { rate: 0.9 }); add('t_rip', -1, { rate: 1.05 }); add('t_wet', -5, { at: 0.06 }); add('t_swish', -8, { rate: 0.9 }); }), ...pain(0.7)];
