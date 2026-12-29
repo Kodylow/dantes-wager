@@ -47,6 +47,7 @@ class Rig implements GuardianRig {
   /** Place a bone so that the limb modelled from its rest joint toward `restTo` now runs from `p` toward `to`. */
   private limb(name: string, p: Vector3, restTo: Vector3, to: Vector3, tilt?: Quaternion) { const b = this.body.bone[name]; b.position.copy(p); this.a.copy(restTo).sub(this.rest[name]).normalize(); if (tilt) this.a.applyQuaternion(tilt); this.b.copy(to).sub(p).normalize(); b.quaternion.setFromUnitVectors(this.a, this.b); if (tilt) b.quaternion.multiply(tilt); }
 
+  cast(g: Cerberus) { if (this.g === g) return; this.g = g; this.heads.forEach((h, i) => { h.q = g.heads[i]; }); }
   update(sim: Sim, dt: number) {
     const g = this.g, first = this.last < 0, jump = first || Math.abs(sim.time - this.last) > 0.25, live = sim.cutscene ? dt : Math.max(0, sim.time - this.last); this.last = sim.time; this.t += dt; const t = this.t, ease = (r: number) => jump ? 1 : 1 - Math.exp(-r * dt);
     const mesh = this.body.mesh; mesh.position.set(g.p.x, g.p.y, g.p.z); mesh.rotation.y = g.yaw; mesh.updateMatrix(); this.inv.copy(mesh.matrix).invert();

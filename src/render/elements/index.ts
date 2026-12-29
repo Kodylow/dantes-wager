@@ -11,7 +11,7 @@ import { Blaze } from './fire.ts';
 import { breeze, clock, tread } from './ground.ts';
 import { offscreen } from './gpu.ts';
 import { Haze, type Shimmer } from './haze.ts';
-import { Hearths } from './hearth.ts';
+import { type Hearth, Hearths } from './hearth.ts';
 import { SHOW } from '../fight/execution.ts';
 import { MatterArt } from './matter.ts';
 import { Embers, Spindrift } from './motes.ts';
@@ -34,6 +34,7 @@ const LAMPS = 4, HOT = 0xff7a2c;
 
 /** The elements as the player meets them. Reads the sim, never writes it. */
 export class Elements {
+  /** Flames and lamps lent for a moment by a cutscene (cine/flames.ts). */ guests: readonly Hearth[] = []; lamps: readonly Fire[] = [];
   readonly fires: Fire[] = []; private scene: Scene; private r: WebGPURenderer; private hearths: Hearths; private art = new CastArt(); private loose = new MatterArt(this.art); private dooms: DoomArt; private none: Shown[] = [];
   /** The camera that will take the picture. */ eye: PerspectiveCamera | null = null;
   /** Casts to draw when the sim has none of its own yet: for previews. */ show: Shown[] | null = null;
@@ -89,6 +90,7 @@ export class Elements {
     this.fires.length = 0; this.hearths.begin(); for (const m of this.marks) if (m.f.spring) { const w = sim.matter.wells.find(q => q.s.id === m.f.spring); if (w) { m.f.power = w.lit ? Math.min(1, 0.45 + 0.55 * w.m / (w.s.full ?? 3)) * /* a bowl that holds little burns low */ Math.min(1, (w.s.full ?? 5) / 5) : 0; this.loose.shown.add(w.s.id); } } const near = this.marks.map(m => ({ m, d: m.at.distanceToSquared(tread.value) })).filter(x => x.d < (75 + x.m.f.size * 45) ** 2 && x.m.f.power > 0).sort((a, b) => a.d - b.d);
     const star = this.blaze ? near.find(x => x.m.f.great && x.d < 32 * 32)?.m ?? null : null; if (this.blaze) this.kindle(star, sim, dt);
     for (const { m } of near) { if (m !== star) for (let i = 0, n = m.f.great ? 4 : 1, z = n > 1 ? 0.24 * m.f.size : 0; i < n; i++) this.hearths.put({ x: m.at.x + Math.cos(i * 2.1 + m.seed) * z * (i ? 1 : 0), y: m.at.y, z: m.at.z + Math.sin(i * 2.1 + m.seed) * z * (i ? 1 : 0), size: m.f.size * (1 - i * 0.13), power: m.f.power, seed: m.seed + i * 0.31 }); this.fires.push({ own: m.f.unlit, p: m.at.clone().add(new Vector3(0, m.f.size * 0.9, 0)), colour: HOT, power: m.f.power * m.f.size ** 1.5 * 34, radius: 14 + m.f.size * 8, flicker: m.seed }); }
+    for (const h of this.guests) this.hearths.put(h); this.fires.push(...this.lamps);
     const live = this.show ?? (sim as { casts?: Shown[] }).casts ?? (sim as { arsenal?: { live: readonly Shown[] } }).arsenal?.live ?? this.none, ids = new Set<number>(); view.from(this.eye); this.art.begin(); for (const o of live) { ids.add(o.id); this.art.cast(o, this.hands, dt); }
     for (const e of [{ id: 'hero', p, status: this.ails(sim, 'hero'), h: 1.8 }, ...sim.enemies.filter(e => e.state !== 'dormant').map(e => ({ id: e.id, p: e.p, status: this.ails(sim, e.id), h: e.spawn.kind === 'brute' ? 2.6 : 1.85 }))]) if (e.status) for (const [k, a] of Object.entries(e.status)) if (a && a.k > 0.01) this.art.status(e.id, e.p, e.h, k as Status, a.k, this.hands);
     this.burnt.forEach((b, i) => { this.hearths.put({ x: b.x, y: b.y, z: b.z, size: 0.95 * b.k, power: b.k, seed: 1 + (i * 0.37) % 1, high: true }); if (i % 3 === 0 && i < 9) this.hands.lamp(b, 0xff7a2a, 12 * b.k, 6); });
