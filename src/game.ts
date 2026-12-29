@@ -57,20 +57,28 @@ export class Game {
   private opening = false;
   /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
   warms = true;
-  /** Draws one frame with everything in the level showing, and waits for the card to finish it. A card builds each shader the first time it is seen:
-   *  ten to twenty seconds for a whole level, which would otherwise freeze the first moments of play, and a hitch at each new enemy. */
+  /** Gets every shader of the level built before play. A card builds each one the first time it is seen: ten to forty seconds for a whole level,
+   *  which would otherwise freeze the first moments of play, and be a hitch at each new enemy. */
   private async warm() {
-    const s = this.sim, scene = this.stage.scene, me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); /* What tumbles and what shatters has to be there to be drawn. */ await this.legion?.coming; if (me !== this.wanted) return;
-    // One plain frame first, which places everything. Lights must stay as they are: how many shine is part of every shader.
-    const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; }
+    const me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); /* What tumbles and what shatters has to be there to be drawn. */ await this.legion?.coming; if (me !== this.wanted) return;
+    // A plain frame, which places everything, then one of the whole level. The first time round they only ask for the level's shaders, all at once,
+    // so that the browser can build several side by side; what is not ready is not drawn. Effects that paint their own textures are built as they come.
+    const scene = this.stage.scene, still = () => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } };
+    const pipes = (this.r as unknown as { _pipelines: { getForRender(o: { scene: unknown }, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
+    pipes.getForRender = function (o, p) { return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
+    still(); this.whole();
+    const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+    if (b.device) await b.device.queue.onSubmittedWorkDone();
+    else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
+  }
+  /** Draws one frame with everything in the level showing. Lights stay as they are: which ones shine is part of every shader. */
+  private whole() {
+    const s = this.sim, scene = this.stage.scene;
     // An effect not used yet has no count of its own, which WebGPU will not draw.
     const kept: [Object3D, boolean, boolean][] = [], lods: LOD[] = [], endless: InstancedBufferGeometry[] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); if ((o as LOD).isLOD && (o as LOD).autoUpdate) { lods.push(o as LOD); (o as LOD).autoUpdate = false; } const q = (o as Mesh).geometry as InstancedBufferGeometry | undefined; if (q?.instanceCount === Infinity) { endless.push(q); q.instanceCount = 1; } seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
     try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } for (const o of lods) o.autoUpdate = true; for (const q of endless) q.instanceCount = Infinity; }
-    const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
-    if (b.device) await b.device.queue.onSubmittedWorkDone();
-    else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
   }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
