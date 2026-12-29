@@ -23,15 +23,16 @@ const C = {
   fight: { dist: 3.55, side: 0.8, up: -0.04 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
   /** Up in the air with a foe: beside the two of them, out over the crowd and a little below, so that the sky is behind them and the ground far down. `turn` is how far round, radians; `down` where it looks as he drives him into the ground. */
   air: { dist: 4.5, side: 0, up: -0.3, turn: 1.05, pitch: 0.16, down: -0.16, quick: 4.6 },
+  /** With a foe at arm's length the lens steps out by `side`, from `from` metres on. */ close: { side: 0.8, from: 6, time: 0.16 },
   /** While something is in the hand: nearer, further out over the shoulder, a longer lens. */ aim: { dist: -0.5, side: 0.25, fov: -3 },
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
   crowd: { full: 6, dist: 1.4, up: 1, side: 0.3, fov: 6, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 0.9, turn: 0.7, /** With three or more standing before him the lens goes up by this much, and looks down on them by this much. */ over: 0.6, down: -0.11 },
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
-  fightMax: 4.5, lockMax: 4.8, threatR: 13, focus: 1.1,
+  fightMax: 5.8, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
   fovFight: -7, fovDuel: -14,
   /** Pitch the view settles at; slack added to the follow so that a lunge does not drag the lens; and where a fixed foe stands, as a share of half the picture right of its middle. */
-  /** The view comes up by this while anyone rides the air about him. */ over: 0.17, fightPitch: -0.17, loose: 0.05, /** The same on an open road: he pulls away a little, and it catches him up. */ stroll: 0.04, aside: 0.2, /** The diagonal of a fight. How far off the line from hero to foe the view may be asked to stand, how far round it may be left, beyond which angle on the wrong side the other shoulder is nearer, and how far off a foe must be for the right one to be taken again. */ slant: 0.54, slantMax: 1.25, cross: 1.35, part: 3, turnFight: 4.2, turnLock: 6.5, turnDuel: 5,
+  /** The view comes up by this while anyone rides the air about him. */ over: 0.17, fightPitch: -0.17, loose: 0.05, /** The same on an open road: he pulls away a little, and it catches him up. */ stroll: 0.04, aside: 0.2, /** The diagonal of a fight. How far off the line from hero to foe the view may be asked to stand, how far round it may be left, beyond which angle on the wrong side the other shoulder is nearer, and how far off a foe must be for the right one to be taken again. */ slant: 0.7, slantMax: 1.25, cross: 1.35, part: 3, turnFight: 4.2, turnLock: 6.5, turnDuel: 5,
   /** Metres of boom given up per radian by which an obstacle misses the boom. Higher keeps more distance, lower pulls in earlier. */
   soft: 7, softPivot: 0.7,
   /** Seconds of the player's own motion the boom looks into, so it is already moving when a pillar arrives. */
@@ -262,7 +263,7 @@ export class Rail {
     const held = S(this.taking, P.hand && (P.hand.phase === 'take' || P.hand.phase === 'hold') && !pair && F !== C.climb && F !== C.dive && F !== C.fly ? P.hand.element === 'foe' ? 0 : 1 - crowd : sim.warrior.aiming ? 1 : 0, 0.22);
     const near = pair ? clamp(need, F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0), C.lockMax) : soar ? F.dist : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
     const weight = this.heft(P.vel, st === 'ground' || st === 'air' ? (1 - held) * hold * (mark ? C.heft.lock : fighting ? C.heft.fight : 1) : 0, calm, dt);
-    const asked = lerp(S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), 2.7, after) + held * C.aim.dist + weight.trail - push * C.push.dist * (1 - 0.35 * crowd), want = Math.max(asked, C.crowd.least * smooth(crowd * 5)), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame) * (1 - after), side = (S(this.side, F.side * (F === C.fight ? this.hand * smooth((this.len.x + 0.6) / 3) : 1), C.frame) + (held * C.aim.side + crowd * C.crowd.side) * this.hand) * hold, up = lerp(S(this.up, F.up, C.frame) + (crowd * C.crowd.up + pack * C.crowd.over) * (1 - push * 0.4) + high, C.hub - C.height, grip);
+    const asked = lerp(S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), 2.7, after) + held * C.aim.dist + weight.trail - push * C.push.dist * (1 - 0.35 * crowd), want = Math.max(asked, C.crowd.least * smooth(crowd * 5)), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame) * (1 - after), side = (S(this.side, F.side * (F === C.fight ? this.hand * smooth((this.len.x + 0.6) / 3) : 1), C.frame) + (held * C.aim.side + crowd * C.crowd.side) * this.hand + S(this.wide, fighting && !pair && !soar ? C.close.side * (1 - this.alarm) * this.upon(sim, p) * this.hand : 0, C.close.time)) * hold, up = lerp(S(this.up, F.up, C.frame) + (crowd * C.crowd.up + pack * C.crowd.over) * (1 - push * 0.4) + high, C.hub - C.height, grip);
     // In a dive the view tips over the edge, holds on the drop, then lifts to meet the ground.
     const tilt = S(this.tilt, (calm ? 0.4 : 1) * (diving ? -0.95 * smooth(u / 0.3) * (1 - 0.6 * smooth((u - 0.75) / 0.25)) : -0.4 * smooth((this.fallV - 8) / 12)), diving ? 0.2 : 0.32);
     const fall = diving ? smooth(u / 0.5) : 0, base = this.opts.fov, open = calm ? 0 : pair ? C.fovDuel : diving ? C.fovDive * (0.25 + 0.75 * fall) : Math.max(own * C.fovRun * smooth((sp - 4.4) / 3.2), C.fovFall * smooth((this.fallV - 7) / 12)) + (fighting || mark ? C.fovFight + crowd * C.crowd.fov : 0);
@@ -280,7 +281,7 @@ export class Rail {
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That
     // point trails along the path just walked, so it is clear; the check is for the rare corner cut.
     const lag = { x: X - head.x, y: Y + C.head - head.y, z: Z - head.z }, ll = Math.hypot(lag.x, lag.y, lag.z);
-    if (ll > 1e-4) { const k = this.probe.hard(head, { x: lag.x / ll, y: lag.y / ll, z: lag.z / ll }, ll, 0.28) / ll; head.x += lag.x * k; head.y += lag.y * k; head.z += lag.z * k; }
+    if (ll > 1e-4) { const clear = this.probe.hard(head, { x: lag.x / ll, y: lag.y / ll, z: lag.z / ll }, ll, 0.28) / ll, k = this.fresh ? (this.tow.set(clear), clear) : S(this.tow, clear, clear < this.tow.x ? 0.05 : 0.2); /* a corner that comes between pulls it in, but not in one frame */ head.x += lag.x * k; head.y += lag.y * k; head.z += lag.z * k; }
     // Pressed close, a lead would put the lens in front of the face, so it folds away with the boom.
     const g = smooth((this.len.x - 0.3) / 2.2) * hold, g2 = smooth((this.len.x - 1.3) / 1.9) * hold, q = { x: lx * g + ox * g2 + cyw * side, y: C.height - C.head + up + lift + dip, z: lz * g + oz * g2 - syw * side };
     // However hard the fight pulls to one side, the hero keeps his place in the picture; the shorter the boom, the less there is to give.
@@ -440,13 +441,13 @@ export class Rail {
       if (thick > 0.05) { const g = this.throng === null ? 0 : angDiff(this.throng, this.yaw), all = Math.sign(g) * Math.max(0, Math.abs(g) - 0.45); yaw = lerp(yaw, all * 0.8 + fight * 0.35, clamp(thick * 1.6, 0, 1) * (1 - this.alarm * 0.7)); }
       // Between two foes he runs to the next, and the view goes with him.
       if (sp > 4.4 && !P.act && (!e || Math.hypot(e.p.x - p.x, e.p.z - p.z) > 4)) { const h = angDiff(this.heading, this.yaw); if (Math.abs(h) > 0.5) yaw = lerp(yaw, h, 0.7 * (1 - this.alarm) * (1 - smooth((Math.abs(h) - 2.5) / 0.5))); }
-      /* While the hand is still on the view it is only leaned on, and only for the last few degrees. */ wy = Math.max(smooth((this.idle - 0.15) / 0.3), e && Math.abs(yaw) < 0.7 && Math.abs(yaw) > 0.02 ? 0.45 : 0); /* Nearly half round, either way is as short: go on the way begun. */ if (Math.abs(yaw) > 2.75 && was) yaw = was * Math.abs(yaw); this.toward = Math.abs(yaw) > 0.4 ? Math.sign(yaw) : 0; pitch = C.fightPitch + thick * C.crowd.pitch * (over ? 0.3 : 1) + (over ? C.over : 0) - this.pitch; wp = 0.7 * wy; } }
+      /* While the hand is still on the view it is only leaned on, and only for the last few degrees. */ wy = Math.max(smooth((this.idle - 0.15) / 0.3), e && Math.abs(yaw) < 0.7 && Math.abs(yaw) > 0.02 ? (P.act ? lerp(1, 0.45, this.alarm) : 0.45) : 0); /* Nearly half round, either way is as short: go on the way begun. */ if (Math.abs(yaw) > 2.75 && was) yaw = was * Math.abs(yaw); this.toward = Math.abs(yaw) > 0.4 ? Math.sign(yaw) : 0; pitch = C.fightPitch + thick * C.crowd.pitch * (over ? 0.3 : 1) + (over ? C.over : 0) - this.pitch; wp = 0.7 * wy; } }
     else if (this.idle > 0.7 && (sp > 5.2 || P.state === 'move')) {
       // Running at the camera is a choice, so the pull fades out before the view would have to flip.
       yaw = angDiff(this.heading, this.yaw); wy = 1 - smooth((Math.abs(yaw) - 2.1) / 0.7); pitch = C.pitch - this.pitch; wp = 0.6;
     }
     if (this.idle > 0.35 && Math.abs(this.avoid.x) > 0.02) { const k = Math.min(1, Math.abs(this.avoid.x)); yaw = yaw * wy * (1 - k) + this.avoid.x; wy = 1; }
-    this.turnTo(yaw, pitch, wy, wp, dt, C.turnFight * (fight === null ? 1 : 1 - (1 - C.crowd.turn) * this.mass.x * (1 - this.alarm)) + (fight === null ? 0 : 1.6 * this.alarm));
+    this.turnTo(yaw, pitch, wy, wp, dt, C.turnFight * (fight === null ? 1 : 1 - (1 - C.crowd.turn) * this.mass.x * (1 - this.alarm)) + (fight === null ? 0 : 1.6 * this.alarm + (P.act ? 1 - this.alarm : 0)));
   }
   /** With a wall at the hero's back the lens would end up inside his head: how far round it has to stand to have room, on the side it began with. */
   private room(p: V3, yaw: number) {
@@ -472,8 +473,11 @@ export class Rail {
   /** The least angle off the line to a foe at which the hero, over this shoulder, no longer stands in front of it, and it is near the middle of the picture. */
   private clear(e: Enemy, d: number) {
     const L = Math.max(1.2, this.len.x), s = Math.abs(this.side.x), r = e.spawn.kind === 'brute' ? 0.62 : e.spawn.kind === 'hound' ? 0.5 : 0.36; let a = 0;
-    for (let i = 0; i < 4; i++) { const far = L + d * Math.cos(a); a = Math.asin(clamp((s + far * Math.max(0.52 / L + r / far - s / L, 0.02)) / Math.max(0.7, d), 0, Math.sin(C.slant))); } return a;
+    for (let i = 0; i < 4; i++) { const far = L + d * Math.cos(a); a = Math.asin(clamp((s + far * Math.max(0.62 / L + r / far - s / L, 0.02)) / Math.max(0.7, d), 0, Math.sin(C.slant))); } return a;
   }
+  private wide = new Spring(); private tow = new Spring(1);
+  /** 0 to 1: how near the foe in hand is. At arm's length his own back would hide what the blade does, and only a step aside, not a turn, may be taken while the player's hand is on the view. */
+  private upon(sim: Sim, p: V3) { const e = sim.enemies.find(o => o.id === this.subject.id); return e && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 2 ? smooth((C.close.from - Math.hypot(e.p.x - p.x, e.p.z - p.z)) / 1.6) : 0; }
   /** What to add to the view so that the blow is seen from the side: the lean toward the others gives way to the foe in hand. Nothing moves while it is already in the clear. */
   private slant(sim: Sim, e: Enemy, p: V3, lean: number) {
     const dx = e.p.x - p.x, dz = e.p.z - p.z, d = Math.hypot(dx, dz); if (d < 0.35) return lean;
@@ -491,7 +495,7 @@ export class Rail {
   /** Swing the view by an angle, critically damped, with a cap on how hard it may pull. */
   private turnTo(yaw: number, pitch: number, wy: number, wp: number, dt: number, w = C.turnFight) {
     const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n;
-    for (let i = 0; i < n; i++) { this.yawV += (w * w * clamp(yaw, -0.95, 0.95) * wy - 2 * w * this.yawV) * h; this.pitchV += (w * w * 0.4 * clamp(pitch, -0.6, 0.6) * wp - 2 * w * this.pitchV) * h; yaw -= this.yawV * h; pitch -= this.pitchV * h; this.yaw += this.yawV * h; this.turned += this.yawV * h; this.pitch += this.pitchV * h; }
+    for (let i = 0; i < n; i++) { this.yawV += (w * w * clamp(yaw, -0.95, 0.95) * wy - 2 * w * this.yawV) * h; this.yawV = clamp(this.yawV, -2.5, 2.5); this.pitchV += (w * w * 0.4 * clamp(pitch, -0.6, 0.6) * wp - 2 * w * this.pitchV) * h; yaw -= this.yawV * h; pitch -= this.pitchV * h; this.yaw += this.yawV * h; this.turned += this.yawV * h; this.pitch += this.pitchV * h; }
   }
 
   /** What the hero's own push does to the lens that follows him: it is thrown back as he sets off, leans into his turns, and swings once past level when he stops. Turning the view by hand is not a push and does none of this. */

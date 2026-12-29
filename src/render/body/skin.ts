@@ -212,7 +212,7 @@ export class Skin {
     }
     this.px = w.x; this.pz = w.z;
     // Hips go half way with the feet, so that a long step is taken by the whole body and not by one knee.
-    const [l, r] = this.shoe, bx = (l.dx + r.dx) * 0.25, bz = (l.dz + r.dz) * 0.25, body = (x: number, z: number, o: Vector3) => o.set((x * w.cos - z * w.sin) / w.s, 0, (x * w.sin + z * w.cos) / w.s); body(bx, bz, a1); this.hips.add(a1); this.fk(this.q, this.hips);
+    /* But as his steel arrives the body is where the blow is struck from, and the legs make up the rest. */ const [l, r] = this.shoe, b0 = Math.hypot(l.dx + r.dx, l.dz + r.dz) * 0.25, bk = this.id === 'hero' && act && b0 > 0 ? Math.min(1, 0.4 * this.skim / b0) : 1, bx = (l.dx + r.dx) * 0.25 * bk, bz = (l.dz + r.dz) * 0.25 * bk, body = (x: number, z: number, o: Vector3) => o.set((x * w.cos - z * w.sin) / w.s, 0, (x * w.sin + z * w.cos) / w.s); body(bx, bz, a1); this.hips.add(a1); this.fk(this.q, this.hips);
     for (let i = 0; i < 2; i++) {
       const s = this.shoe[i], n = SIDES[i], h = this.n.get(`${n}Leg`)!, c = this.n.get(`${n}Foot`)!, at = body(s.dx - bx, s.dz - bz, new Vector3()).add(this.gp[c]), low = this.len.ankle * 0.9; if (at.y < low) at.y = low; if (this.land[i].d > 0) at.y += this.land[i].up * this.hipsUp; else if (s.sw > 0) at.y += Math.sin(Math.PI * Math.min(1, s.sw)) * 0.15 * this.hipsUp * (fast ? this.skim : 1); else if (at.y > low && at.distanceToSquared(this.gp[c]) < 1e-6) continue;
       const kn = this.gp[this.n.get(`${n}Shin`)!].clone().sub(this.gp[h]), hinge = new Vector3(1, 0, 0).applyQuaternion(this.gq[h]), toe = this.n.get(`${n}ToeBase`)!, tq = this.q[toe].clone(); this.leg(i, at, this.q, k, kn, hinge, this.gq[c].clone()); this.q[toe].copy(tq);
