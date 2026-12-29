@@ -242,7 +242,7 @@ export class Nimrod extends Being<NimrodSpec> {
     const a = this.act;
     if (a) {
       a.t += DT; const s = RAMP[a.tugs], X = K.punch, out = N.tower.r + 0.5, back = v(Math.sin(s.a) * 17, s.p.y + 1, Math.cos(s.a) * 17), hit = v(Math.sin(s.a) * out, s.p.y + 1.7, Math.cos(s.a) * out);
-      if (a.t < X.tell) this.limbTo('R', back, 8, { curl: 1, yaw: s.a }); else if (a.t < X.tell + X.out) { const u = (a.t - X.tell) / 0.12; this.limbTo('R', mixV(back, hit, clamp(u, 0, 1)), 50, { curl: 1, yaw: s.a }); if (u >= 1 && !a.hit) { a.hit = true; h.cue('punch', this.world(hit)); if (Math.abs(i - s.i) <= X.reach && P.y < s.p.y + 3.4) { const hp = h.player.hp; h.hurt(X.dmg, this.world(back)); if (h.player.hp < hp && h.player.hp > 0) { const d = this.dir(-Math.cos(s.a), 0, Math.sin(s.a)); h.fling(d.x * 6, 4, d.z * 6); } } } }
+      if (a.t < X.tell) this.limbTo('R', back, 8, { curl: 1, yaw: s.a }); else if (a.t < X.tell + X.out) { const u = (a.t - X.tell) / 0.12; this.limbTo('R', mixV(back, hit, clamp(u, 0, 1)), 50, { curl: 1, yaw: s.a }); if (u >= 1 && !a.hit) { a.hit = true; h.cue('punch', this.world(hit)); this.holes.add(s.i); this.renew(h); if (Math.abs(i - s.i) <= X.reach && P.y < s.p.y + 3.4) { const hp = h.player.hp; h.hurt(X.dmg, this.world(back)); if (h.player.hp < hp && h.player.hp > 0) { const d = this.dir(-Math.cos(s.a), 0, Math.sin(s.a)); h.fling(d.x * 6, 4, d.z * 6); } } } }
       else { this.limbTo('R', back, 7, { curl: 1, yaw: s.a }); if (a.t > X.tell + X.out + 0.35) this.act = null; }
     } else { const next = PUNCHES.find(p => p > this.cycle && p - i <= K.punch.see && p > i); if (next !== undefined && i >= 0) { this.cycle = next; const q = this.begin('punch', 'R', RAMP[next].p); q.tugs = next; h.cue('punch-tell', this.world(v(Math.sin(RAMP[next].a) * N.tower.inner, RAMP[next].p.y + 2, Math.cos(RAMP[next].a) * N.tower.inner)), next); } }
     if (hdist(P, this.crown()) < 5.6 && P.y > this.crown().y + 1) { this.go(h, 'horn'); this.hornT = 0; this.hornState = 'breathe'; h.say('objective', 'Take his horn from him'); }
@@ -307,7 +307,7 @@ export class Nimrod extends Being<NimrodSpec> {
   reset(h: Host) {
     const back = this.phase === 'rise' ? 'hunt' : this.phase; this.ride = null; this.act = null; this.shafts = []; this.ruin = 0; this.lull = 1.5; this.volley = Math.min(this.volley, 1); this.lost = 0; this.pt = 0;
     if (back === 'hunt' || back === 'heaven') for (const s of this.flags.values()) { s.k = Math.min(s.k, 1) as 0 | 1; }
-    if (back === 'babel' || back === 'horn') { this.phase = 'babel'; this.best = 0; this.fallen = -8; this.gone = 0; this.cycle = 0; this.tower = 1; this.hornState = 'rest'; this.wounds.breast = this.wounds.throat = 0; this.renew(h); if (this.phase === 'babel') this.stand(h, 3); return; }
+    this.holes.clear(); if (back === 'babel' || back === 'horn') { this.phase = 'babel'; this.best = 0; this.fallen = -8; this.gone = 0; this.cycle = 0; this.tower = 1; this.hornState = 'rest'; this.wounds.breast = this.wounds.throat = 0; this.renew(h); if (this.phase === 'babel') this.stand(h, 3); return; }
     this.phase = back; this.cuts.L = Math.min(this.cuts.L, K.open - 1); this.cuts.R = Math.min(this.cuts.R, K.open - 1); this.renew(h);
   }
   override prompt(h: Host) {

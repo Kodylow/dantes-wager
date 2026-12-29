@@ -2,7 +2,7 @@ import { BufferAttribute, Group, Vector3, Vector4, type Mesh } from 'three/webgp
 import type { Nimrod } from '../../../sim/guardians/nimrod.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import { rng } from '../../../sim/math.ts';
-import { FLAGS, N } from '../../../sim/guardians/nimrod/plan.ts';
+import { FLAGS, KEPT, N } from '../../../sim/guardians/nimrod/plan.ts';
 import { BRICK, burnt, CORE, FLAG, Mason, now, put, STONE, T, turn, wob, type Q } from './place-stuff.ts';
 import type { Spray } from './place-spray.ts';
 const { attribute, cos, float, max, mix, normalize, select, sin, smoothstep, uniformArray, vec3 } = T, C = N.court;
@@ -21,15 +21,23 @@ function flags() {
   FLAGS.forEach((f, n) => {
     const r = rng(700 + n * 37), W = C.w / 2, D = C.d / 2, pts: number[][] = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) pts.push([(i + 0.5 + (r() - 0.5) * 0.85) * C.w / 4 - W, (j + 0.5 + (r() - 0.5) * 0.85) * C.d / 3 - D]);
     for (const cell of cells(W, D, pts)) {
-      const o: number[][] = []; cell.forEach((a, k) => { const b = cell[(k + 1) % cell.length], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.6)); for (let j = 0; j < m; j++) o.push([a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m]); });
+      const o: number[][] = []; cell.forEach((a, k) => { const b = cell[(k + 1) % cell.length], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.85)); for (let j = 0; j < m; j++) o.push([a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m]); });
       const w = o.map(([x, z]) => { const e = Math.min(1, (W - Math.abs(x)) * 1.5, (D - Math.abs(z)) * 1.5), k = Math.max(0, e); return [x + (wob(x * 0.9 + n * 7, 1, z * 0.9) * 0.42 + wob(x * 3 + n, 2, z * 3) * 0.1) * k, z + (wob(x * 0.9, 5 + n, z * 0.9) * 0.42 + wob(x * 3, 9 + n, z * 3) * 0.1) * k]; });
       let cx = 0, cz = 0; for (const q of w) { cx += q[0]; cz += q[1]; } cx /= w.length; cz /= w.length; const split = 1.9 + r() * 1, k = w.length;
       const at = ([x, z]: number[], y: number, s = 1) => { const g = Math.min(W - Math.abs(x), D - Math.abs(z)), lap = Math.max(0, 0.05 - Math.max(0, g)) ; return V(f.p.x + cx + (x - cx) * s - Math.sign(x) * (W - Math.abs(x) < 0.02 ? 0.045 : 0), y - (y === 0 ? lap * 0.9 + Math.abs(wob(x * 1.3, n, z * 1.3)) * 0.018 : 0), f.p.z + cz + (z - cz) * s - Math.sign(z) * (D - Math.abs(z) < 0.02 ? 0.045 : 0)); };
       const face = (a: Vector3, b: Vector3, c: Vector3, e: number[], mat: number, ao: number[]) => { M.tri(a, b, c, mat, ao, [0, 0, 0], mat === FLAG ? V(0, 1, 0) : undefined); rim.push(...e); own.push(f.p.x, f.p.z, n, f.p.x, f.p.z, n, f.p.x, f.p.z, n); }, one = [1, 1, 1], s1 = r();
       for (let i = 0; i < k; i++) { const a = w[i], b = w[(i + 1) % k]; face(at([cx, cz], 0), at(b, 0, 0.86), at(a, 0, 0.86), [0, 0, 0], FLAG, one); face(at(a, 0, 0.86), at(b, 0, 0.86), at(b, 0), [0, 0, 1], FLAG, one); face(at(a, 0, 0.86), at(b, 0), at(a, 0), [0, 1, 1], FLAG, one); const lo = -split - wob(a[0], 3, a[1]) * 0.3, lb = -split - wob(b[0], 3, b[1]) * 0.3; face(at(a, 0), at(b, 0), at(b, lb), [0.6, 0.6, 0], CORE, [0.9, 0.9, 0.5]); face(at(a, 0), at(b, lb), at(a, lo), [0.6, 0, 0], CORE, [0.9, 0.5, 0.5]); face(at([cx, cz], -split - 0.5), at(a, lo), at(b, lb), [0, 0, 0], CORE, [0.4, 0.5, 0.5]); }
-      M.end(s1); const s2 = r();
-      for (let i = 0; i < k; i++) { const a = w[i], b = w[(i + 1) % k], la = -split - wob(a[0], 3, a[1]) * 0.3 - 0.01, lb = -split - wob(b[0], 3, b[1]) * 0.3 - 0.01, da = -C.thick - Math.abs(wob(a[0] * 0.5, n, a[1] * 0.5)) * 1.6, db = -C.thick - Math.abs(wob(b[0] * 0.5, n, b[1] * 0.5)) * 1.6; face(at(a, la), at(b, lb), at(b, db, 0.93), [0, 0, 0], BRICK, [0.7, 0.7, 0.3]); face(at(a, la), at(b, db, 0.93), at(a, da, 0.93), [0, 0, 0], BRICK, [0.7, 0.3, 0.3]); face(at([cx, cz], -split), at(b, lb), at(a, la), [0, 0, 0], CORE, [0.5, 0.5, 0.5]); face(at([cx, cz], -C.thick - 1.9), at(a, da, 0.93), at(b, db, 0.93), [0, 0, 0], CORE, [0.2, 0.3, 0.3]); }
+      M.end(s1); const s2 = r(), half = w.filter((_, i) => i % 3 === 0), hk = half.length;
+      for (let i = 0; i < hk; i++) { const a = half[i], b = half[(i + 1) % hk], la = -split - wob(a[0], 3, a[1]) * 0.3 - 0.01, lb = -split - wob(b[0], 3, b[1]) * 0.3 - 0.01, da = -C.thick - Math.abs(wob(a[0] * 0.5, n, a[1] * 0.5)) * 1.6, db = -C.thick - Math.abs(wob(b[0] * 0.5, n, b[1] * 0.5)) * 1.6; face(at(a, la), at(b, lb), at(b, db, 0.93), [0, 0, 0], BRICK, [0.7, 0.7, 0.3]); face(at(a, la), at(b, db, 0.93), at(a, da, 0.93), [0, 0, 0], BRICK, [0.7, 0.3, 0.3]); face(at([cx, cz], -split), at(b, lb), at(a, la), [0, 0, 0], CORE, [0.5, 0.5, 0.5]); face(at([cx, cz], -C.thick - 1.9), at(a, da, 0.93), at(b, db, 0.93), [0, 0, 0], CORE, [0.2, 0.3, 0.3]); }
       M.end(s2);
+    }
+    // Brick by brick into the next flag's bed: hidden while that one lies there, and the broken edge once it has gone.
+    const tag = (from: number) => { for (let i = from; i < M.p.length / 3; i++) { rim.push(0); own.push(f.p.x, f.p.z, n); } };
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const c = f.c + dx, q = f.r + dz, open = c >= 0 && c < C.cols && q < C.rows && !KEPT.has(`flag${c}${q}`); if (!open) continue; const L = dx ? C.d : C.w, H = dx ? W : D, from = M.p.length / 3; let u = -L / 2 + 0.1;
+      const box = (a: number, b: number, y0: number, y1: number, o: number, mat: number) => { const i = H - 0.35, x0 = dx > 0 ? i : dx < 0 ? -H - o : a, x1 = dx > 0 ? H + o : dx < 0 ? -i : b, z0 = dz > 0 ? i : dz < 0 ? -H - o : a, z1 = dz > 0 ? H + o : dz < 0 ? -i : b; M.tread(f.p.x + x0, f.p.x + x1, f.p.z + z0, f.p.z + z1, y0, y1, { mat, bevel: 0, worn: 0.06, step: 9, back: false }); };
+      while (u < L / 2 - 0.3) { const b = Math.min(L / 2 - 0.05, u + 0.6 + r() * 1.3), o = 0.12 + r() ** 1.6 * 1.25; let y = -0.07 - r() * 0.12, k = o; for (let j = 0; j < 3; j++) { const h = j < 2 ? 0.34 + (r() < 0.4 ? 0.34 : 0) : 0.8 + r() * 2.4; box(u + j * 0.09, b - j * 0.05, y - h, y, k, j || r() < 0.7 ? BRICK : STONE); y -= h; k = Math.max(0.05, k * (0.35 + r() * 0.8)); } u = b; }
+      tag(from); M.end(0.35 + r() * 0.3); if (r() < 0.7) { const at = M.p.length / 3, a = (r() - 0.5) * L * 0.7, y = -C.thick - 0.4; const X = f.p.x + (dx ? dx * (H - 0.3) : a), Z = f.p.z + (dz ? dz * (D - 0.3) : a); M.lump(X - 0.9, X + 0.9, y - 1.6 - r() * 2, y + 1.4, Z - 0.8, Z + 0.8, CORE, 0.5, 1); tag(at); M.end(0.6); }
     }
   });
   const g = M.geometry(); g.setAttribute('aRim', new BufferAttribute(new Float32Array(rim), 1)); g.setAttribute('aOwn', new BufferAttribute(new Float32Array(own), 3)); return g;
@@ -55,7 +63,7 @@ function lip() {
   for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1), m = j > 2 && (i * 7 + j * 3) % 5 < 3 ? BRICK : CORE; M.tri(a, c, b, m); M.tri(a, d, c, m); } M.end(0.7); return M;
 }
 export class Court {
-  root = new Group(); /** Under the floor, and hidden while the tower stands over them. */ private piers: Mesh; private st = FLAGS.map(() => new Vector4(0, 0, -1, 0)); private was = FLAGS.map(() => 0);
+  root = new Group(); /** Under the floor, and hidden while the tower stands over them. */ private piers: Mesh; private rim: Mesh; private st = FLAGS.map(() => new Vector4(0, 0, -1, 0)); private was = FLAGS.map(() => 0);
   constructor() {
     const U = uniformArray(this.st, 'vec4');
     const mat = burnt(() => {
@@ -68,7 +76,7 @@ export class Court {
     const r = rng(4), iA: number[] = [], iB: number[] = []; for (let c = 0; c <= C.cols; c++) for (let q = 0; q <= C.rows; q++) { iA.push(C.x0 + c * C.w + (r() - 0.5), -2.4 - r() * 1.6, C.z0 + q * C.d + (q === 0 ? 0.9 : 0), Math.floor(r() * 4) * Math.PI / 2 + (r() - 0.5) * 0.2); iB.push(0.9 + r() * 0.3, 1, r(), (r() - 0.5) * 0.05); }
     const grey = still('piers', -26, 0.7); this.root.add(this.piers = put(pier().geometry({ iA: { size: 4, data: iA.slice() }, iB: { size: 4, data: iB.slice() } }), grey, false)); iA.length = iB.length = 0;
     for (let i = 0; i < 11; i++) { const a = 2 + (i + r() * 0.9) / 11 * (Math.PI * 2 - 3.2), R = 50 + r() * 6; iA.push(Math.sin(a) * R, 4 + r() ** 3 * 22, Math.cos(a) * R, a); iB.push(1.3 + r() * 1.5, 0.9, r(), (r() - 0.5) * 0.24); }
-    this.root.add(put(pier(false).geometry({ iA: { size: 4, data: iA }, iB: { size: 4, data: iB } }), grey, false));
+    this.root.add(this.rim = put(pier(false).geometry({ iA: { size: 4, data: iA }, iB: { size: 4, data: iB } }), grey, false));
     const oA: number[] = [], oB: number[] = []; for (const [a, R, y, z, t] of [[2.02, 82, -3, 1.05, 0.5], [2.62, 104, 2, 1.25, -0.4], [3.3, 92, -6, 1.1, 0.2], [3.95, 116, 4, 1.4, 0.4], [4.4, 84, -2, 1, -0.5], [1.55, 112, 2, 1.3, 0.1], [4.85, 118, 3, 1.35, 0.3]]) { oA.push(Math.sin(a) * R, y, Math.cos(a) * R, a + Math.PI + t); oB.push(z, z, h(a), 0.03); }
     this.root.add(put(other().geometry({ iA: { size: 4, data: oA }, iB: { size: 4, data: oB } }), still('others', -30, 0.22), false, false), put(lip().geometry({ iA: { size: 4, data: [0, 0, 0, 0] }, iB: { size: 4, data: [1, 1, 0.3, 0] } }), grey, false));
   }
@@ -78,7 +86,7 @@ export class Court {
     else if (e.what === 'flag-falls') { sp.burst(p.x, -1, p.z, { n: 60, up: 3, out: 3, size: 0.6, hot: 0.8, r: 4.6 }); sp.puff(p.x, 0, p.z, 9, 4.5, 6); } else sp.burst(p.x, 0.1, p.z, { n: 22, up: 3.5, out: 2, size: 0.2, hot: 0.5, r: 4 });
   }
   update(g: Nimrod, dt: number) {
-    this.piers.visible = g.phase !== 'babel' && g.phase !== 'horn';
+    this.rim.visible = g.phase !== 'babel' && g.phase !== 'horn' || g.ruin > 0.6; this.piers.visible = g.phase !== 'babel' && g.phase !== 'horn';
     for (let i = 0; i < FLAGS.length; i++) {
       const f = g.flags.get(FLAGS[i].id)!, s = this.st[i], k = 1 - Math.exp(-dt * 26); if (f.k === 1 && this.was[i] === 0) s.w = 1; if (f.k >= 2 && this.was[i] < 2) s.w = 1.3; this.was[i] = f.k;
       s.x += ((f.k ? 1 : 0) - s.x) * k; s.y += ((f.k === 2 ? 1 - f.t / 0.9 * 0.75 : f.k === 3 ? 1 : 0) - s.y) * k; s.z = f.k === 3 ? Math.max(0, s.z) + dt : -1; s.w = f.k === 2 ? 1 : Math.max(f.k === 1 ? 0.1 : 0, s.w - dt * 0.45);
