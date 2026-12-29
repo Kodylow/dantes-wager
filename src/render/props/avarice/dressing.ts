@@ -1,9 +1,11 @@
-import { CircleGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { CircleGeometry, CylinderGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector2, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { throng, type Mourner } from '../../assets/throng.ts';
 import { positionLocal, sin, time, vec3 } from 'three/tsl';
 import { DEEP, STONE } from '../../../levels/avarice.ts';
+import { lots } from '../../split.ts';
 import type { Tick } from '../types.ts';
 import { skin } from '../../materials.ts';
-import { boulder, box, facet, fbm, GOLD, join, mat, noise, PALE, put, strip, warp, type Rand } from './geo.ts';
+import { boulder, box, facet, fbm, GOLD, join, mat, noise, put, strip, warp, type Rand } from './geo.ts';
 
 const solid = (g: BufferGeometry, m: Mesh['material']) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 /** The gate in the notch: two cyclopean jambs and a lintel with a purse-mouth of iron teeth. Origin at the sill. */
@@ -62,7 +64,8 @@ export function litter(rand: Rand): Object3D {
       else for (let j = 0; j < 3; j++) wreck.push(put(box(0.09, 0.05, 0.8 + rand()), x + (rand() - 0.5) * 1.4, y + 0.06, z + (rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 0.3));
     }
   }
-  const im = new InstancedMesh(join([put(new CylinderGeometry(0.075, 0.075, 0.016, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.075, 6), 0, 0.008, 0, 0, -Math.PI / 2)]), GOLD(), coins.length); coins.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im);
+  const coin = join([put(new CylinderGeometry(0.075, 0.075, 0.016, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.075, 6), 0, 0.008, 0, 0, -Math.PI / 2)]);
+  for (const lot of lots(coins, 3)) { const im = new InstancedMesh(coin, GOLD(), lot.length); lot.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im); }
   const wood = mat('chest', () => new MeshStandardNodeMaterial({ color: 0x3a2616, roughness: 0.9 })); root.add(solid(join([...chests, ...wreck]), wood), solid(join(bands), skin('iron')), solid(join(stacks), GOLD()));
   // The hub, and the rim of the wheel nobody on the floor can see they are standing in.
   const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(facet(new CylinderGeometry(1.5, 1.9, 0.1, 16)), 0, 5, 0)]; root.add(solid(join(wheel), GOLD()));
@@ -82,25 +85,19 @@ export function spring(rand: Rand): Object3D {
   const puffs = Array.from({ length: 9 }, (_, i) => { const m = new MeshBasicNodeMaterial({ color: 0x4a4048, transparent: true, opacity: 0.1, depthWrite: false }), o = new Mesh(new SphereGeometry(1, 12, 8), m); root.add(o); return { o, m, k: i / 9 }; });
   root.userData.tick = (t: number) => { for (const p of puffs) { const u = (t * 0.16 + p.k) % 1; p.o.position.set(-3.2 + Math.sin(p.k * 40 + t * 0.3) * 1.3, 0.3 + u * 7, 3.2 + Math.cos(p.k * 31) * 1.3); p.o.scale.setScalar(0.6 + u * 2.6); p.m.opacity = 0.13 * Math.sin(u * Math.PI); } }; return root;
 }
-/** The soul on the mast. Worn as smooth as an old coin: there is nothing left to know them by (7.53-54). */
-export function shade(): Object3D {
-  const cloak = facet(warp(new CylinderGeometry(0.2, 0.62, 1.5, 22, 14, true), p => { const y = p.y / 1.5 + 0.5, a = Math.atan2(p.z, p.x), k = 1 + (0.1 * Math.sin(a * 6 + y * 2) + 0.05 * Math.sin(a * 11)) * (1 - y) + (y > 0.7 ? 0.28 * Math.sin((y - 0.7) / 0.3 * Math.PI) : 0); p.x *= k * 1.12; p.z *= k; p.z += y * y * 0.16; p.y += 0.75; }));
-  const hood = facet(warp(new SphereGeometry(0.25, 16, 14), p => { p.y *= 1.18; if (p.z > 0.05) p.z = 0.05 + (p.z - 0.05) * 0.35; }));
-  return solid(join([cloak, put(hood, 0, 1.62, 0.2, 0, 0.35)]), PALE());
-}
-/** Popes and cardinals (7.46-48): three worn cloaks, each under what is left of a tall or a broad hat. */
+/** The soul on the mast. A hood with nobody to be seen in it: there is nothing left to know them by (7.53-54). */
+export const shade = (): Object3D => throng([{ x: 0, y: 0, z: 0, yaw: Math.PI, pose: 'bowed' }], { cloth: WORN, dark: WORN, shadow: true });
+const WORN = 0xb8ab98;
+/** Popes and cardinals (7.46-48): three worn mourners, each under what is left of a tall or a broad hat. */
 export function clerks(): Object3D {
-  // Bent forward under the weight of the office, shoulders rounded, faces gone into the cowl.
-  const g: BufferGeometry[] = []; [[-0.1, -1.5, 0.25], [0.25, 0, -0.1], [-0.05, 1.45, -0.3]].forEach(([x, z, turn], i) => {
-    const bow = (y: number) => -0.34 * Math.max(0, y - 0.45) ** 1.6 * 2.4;
-    const cloak = facet(warp(new CylinderGeometry(0.16, 0.58, 1.62, 40, 18, true), p => {
-      const y = p.y / 1.62 + 0.5, a = Math.atan2(p.z, p.x), fold = 0.17 * Math.sin(a * 7 + Math.sin(y * 3 + i) * 0.9) + 0.09 * Math.sin(a * 13 - y * 2), k = 1 + fold * (1.1 - y) + (y > 0.62 ? 0.55 * Math.sin((y - 0.62) / 0.38 * Math.PI) : 0) + noise(p.x * 3 + i, p.y * 3, p.z * 3) * 0.07;
-      p.x = p.x * k * 0.95 + bow(y); p.z *= k * 1.12; p.y += 0.81;
-    }));
-    const cowl = facet(warp(new SphereGeometry(0.23, 18, 14), p => { if (p.x < -0.08) p.x = -0.08 + (p.x + 0.08) * 0.2; p.y *= 1.2; p.x += noise(p.y * 6, p.z * 6, i) * 0.02; })), hat = i === 1
-      ? [put(warp(new CylinderGeometry(0.05, 0.25, 0.56, 14, 5, true), p => { p.x *= 0.45 + 0.4 * (0.5 - p.y / 0.56); p.x += Math.max(0, p.y) * 0.35; }), 0, 0.42, 0), put(new CylinderGeometry(0.26, 0.26, 0.07, 14), 0, 0.17, 0)]
-      : [put(warp(new CylinderGeometry(0.47, 0.5, 0.035, 26, 1), p => { const r = Math.hypot(p.x, p.z); p.y -= r * r * (0.35 + 0.25 * noise(p.x * 3, i, p.z * 3)); }), 0, 0.24, 0), put(new CylinderGeometry(0.17, 0.23, 0.14, 14), 0, 0.27, 0)];
-    g.push(put(cloak, x, 0, z, turn)); for (const o of [cowl, ...hat]) g.push(put(put(o, -0.3, 1.62, 0, 0, 0, 0.42), x - 0.1, 0.04, z, turn));
+  const g = new Group(), who: Mourner[] = [], hats: BufferGeometry[] = []; ([[-0.1, -1.5, 0.25, 'bowed'], [0.25, 0, -0.1, 'stand'], [-0.05, 1.45, -0.3, 'bowed']] as const).forEach(([x, z, turn, pose], i) => {
+    who.push({ x, y: 0, z, yaw: Math.PI / 2 + turn, pose, size: 1.06 }); const [y, fwd, tip] = CROWN[pose];
+    const hat = i === 1
+      ? [put(new LatheGeometry([...[0, 0.05, 0.1, 0.16, 0.22, 0.28, 0.34, 0.39, 0.42, 0.44].map(h => new Vector2(0.176 + 0.05 * Math.sin(h / 0.44 * 2.2) - 0.19 * (h / 0.44) ** 3.2, h)), new Vector2(0.001, 0.452)], 32), 0, 0, 0, 0, 0, 0, 1, 1, 0.86), ...[0.02, 0.14, 0.26].map(h => put(new TorusGeometry(0.178 + 0.05 * Math.sin(h / 0.44 * 2.2) - 0.19 * (h / 0.44) ** 3.2, 0.013, 6, 32), 0, h, 0, 0, Math.PI / 2, 0, 1, 1, 0.86)), put(new SphereGeometry(0.026, 10, 8), 0, 0.47, 0)]
+      : [put(warp(new CylinderGeometry(0.44, 0.45, 0.03, 40, 2), p => { const r = Math.hypot(p.x, p.z); p.y -= r * r * (0.35 + 0.3 * noise(p.x * 3, i, p.z * 3)); }), 0, 0.02, 0), put(warp(new CylinderGeometry(0.15, 0.185, 0.13, 28, 3), p => { p.y -= 0.03 * Math.max(0, p.y) * 10 * Math.max(0, 0.1 - Math.hypot(p.x, p.z)); }), 0, 0.08, 0), put(new TorusGeometry(0.187, 0.012, 6, 28), 0, 0.025, 0, 0, Math.PI / 2)];
+    for (const o of hat) { if (!o.index) o.setIndex([...Array(o.attributes.position.count).keys()]); hats.push(put(put(o, 0, y * 1.06, -fwd * 1.06, 0, -tip), x, 0, z, 0)); hats[hats.length - 1].translate(-x, 0, -z).rotateY(Math.PI / 2 + turn).translate(x, 0, z); }
   });
-  return solid(join(g), PALE());
+  const crowd = throng(who, { cloth: WORN, dark: WORN, shadow: true }), felt = new Mesh(join(hats), mat('felt', () => new MeshStandardNodeMaterial({ color: 0x381612, roughness: 0.95, side: 2 }))); felt.castShadow = true; g.add(crowd, felt); g.userData.tick = crowd.userData.tick; return g;
 }
+/** Where the top of the hood is for each pose, how far forward, and how far it is bent down. */
+const CROWN = { bowed: [1.6, 0.25, 0.5], stand: [1.64, 0.03, 0.1] } as const;

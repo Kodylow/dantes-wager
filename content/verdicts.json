@@ -28,5 +28,8 @@
   "tongue.1": {"text": "Plena veneno mortifero.", "say": "Plena venèno mortìfero.", "en": "full of deadly poison.", "verse": "James 3:8", "for": ["fraud", "any"]},
   "swallowed.1": {"text": "Et aperiens os suum, devoravit illos.", "say": "Et apèriens os suum, devoràvit illos.", "en": "And the earth opened her mouth, and swallowed them up.", "verse": "Numbers 16:32", "for": ["any"]},
   "swallowed.2": {"text": "Descenderuntque vivi in infernum.", "say": "Descenderùntque vivi in infèrnum.", "en": "went down alive into the pit,", "verse": "Numbers 16:33", "for": ["pride", "any"]},
-  "drowned.1": {"text": "Aquam fluminis, et vertetur in sanguinem.", "say": "Aquam flùminis, et vertètur in sànguinem.", "en": "the waters which are in the river, and they shall be turned to blood.", "verse": "Exodus 7:17", "for": ["any"]}
+  "drowned.1": {"text": "Aquam fluminis, et vertetur in sanguinem.", "say": "Aquam flùminis, et vertètur in sànguinem.", "en": "the waters which are in the river, and they shall be turned to blood.", "verse": "Exodus 7:17", "for": ["any"]},
+  "flaming.1": {"text": "Flammeum gladium, atque versatilem.", "say": "Flàmmeum glàdium, atque versàtilem.", "en": "a flaming sword which turned every way,", "verse": "Genesis 3:24", "for": ["any"]},
+  "lightning.1": {"text": "Sicut fulgor de cælo cadentem.", "say": "Sicut fùlgor de cèlo cadèntem.", "en": "as lightning fall from heaven.", "verse": "Luke 10:18", "for": ["any"]},
+  "lightning.2": {"text": "Videbam Satanam sicut fulgor de cælo cadentem.", "say": "Vidèbam Sàtanam sicut fùlgor de cèlo cadèntem.", "en": "I beheld Satan as lightning fall from heaven.", "verse": "Luke 10:18", "for": ["any"]}
 }

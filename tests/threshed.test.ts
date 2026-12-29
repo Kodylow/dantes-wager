@@ -17,8 +17,8 @@ describe('threshed', () => {
     for (let i = 0; i < 60 * 8 && P.state === 'finish'; i++) { s.step(NO_INPUT); if (P.t < 1.9) near = Math.min(near, ...all.slice(1).map(e => hdist(e.p, P.p))); if (!P.fin?.killed) for (const e of all.slice(1)) if (e.state === 'launch' || e.state === 'dead') thrown.add(e.id); }
     expect(near).toBeLessThan(2.9); expect(thrown.size).toBeGreaterThanOrEqual(6); expect(all[0].state).toBe('dead'); expect(P.hp).toBeGreaterThan(0);
   });
-  it('is the same each time, and spares a great one', () => {
-    const run = () => { const { s, all } = start(); all[1].spawn = { ...all[1].spawn, kind: 'brute' }; let up = false; for (let i = 0; i < 60 * 4; i++) { s.step(NO_INPUT); up ||= all[1].state === 'launch'; } return JSON.stringify([up, all.map(e => [e.state, e.p])]); };
-    const a = run(); expect(a).toBe(run()); expect(JSON.parse(a)[0]).toBe(false);
+  it('is the same each time, and takes a great one off his feet too, without killing him', () => {
+    const run = () => { const { s, all } = start(); const b = all[1]; b.spawn = { ...b.spawn, kind: 'brute' }; b.common = false; b.hp = 300; let up = false; for (let i = 0; i < 60 * 4; i++) { s.step(NO_INPUT); up ||= b.state === 'launch'; } return JSON.stringify([up, b.hp, all.map(e => [e.state, e.p])]); };
+    const a = run(); expect(a).toBe(run()); const [up, hp] = JSON.parse(a); expect(up).toBe(true); expect(hp).toBeGreaterThan(200);
   });
 });

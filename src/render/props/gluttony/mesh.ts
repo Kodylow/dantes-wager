@@ -57,28 +57,3 @@ export function noise(x: number, y: number, z: number) {
   return m(m(m(e(0, 0, 0), e(1, 0, 0), u), m(e(0, 1, 0), e(1, 1, 0), u), v), m(m(e(0, 0, 1), e(1, 0, 1), u), m(e(0, 1, 1), e(1, 1, 1), u), v), w);
 }
 export const fbm = (x: number, y: number, z: number) => noise(x, y, z) * 0.55 + noise(x * 2.1, y * 2.1, z * 2.1) * 0.3 + noise(x * 4.3, y * 4.3, z * 4.3) * 0.15;
-
-/** Capsule with two radii: distance from p. */
-export const limb = (p: P3, a: P3, b: P3, ra: number, rb: number) => { const d = sub(b, a), q = sub(p, a), t = Math.max(0, Math.min(1, (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1))); return Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t) - (ra + (rb - ra) * t); };
-export const melt = (a: number, b: number, k: number) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * 0.25; };
-
-/** Naive surface nets: turns a distance function into a smooth mesh. */
-export function skinOf(f: (p: P3) => number, lo: P3, hi: P3, cell: number): BufferGeometry {
-  const N = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / cell) + 1), [nx, ny, nz] = N, id = (i: number, j: number, k: number) => i + nx * (j + ny * k), val = new Float32Array(nx * ny * nz), vert = new Int32Array(nx * ny * nz).fill(-1);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) val[id(i, j, k)] = f([lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell]);
-  const pos: number[] = [], nor: number[] = [], idx: number[] = [], C = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    let x = 0, y = 0, z = 0, n = 0; const v = C.map(c => val[id(i + c[0], j + c[1], k + c[2])]);
-    for (const [a, b] of E) if (v[a] < 0 !== v[b] < 0) { const t = v[a] / (v[a] - v[b]); x += C[a][0] + (C[b][0] - C[a][0]) * t; y += C[a][1] + (C[b][1] - C[a][1]) * t; z += C[a][2] + (C[b][2] - C[a][2]) * t; n++; }
-    if (!n) continue; vert[id(i, j, k)] = pos.length / 3; const p: P3 = [lo[0] + (i + x / n) * cell, lo[1] + (j + y / n) * cell, lo[2] + (k + z / n) * cell], h = cell * 0.5;
-    pos.push(...p); nor.push(...unit([f([p[0] + h, p[1], p[2]]) - f([p[0] - h, p[1], p[2]]), f([p[0], p[1] + h, p[2]]) - f([p[0], p[1] - h, p[2]]), f([p[0], p[1], p[2] + h]) - f([p[0], p[1], p[2] - h])]));
-  }
-  const q = (a: number, b: number, c: number, d: number, flip: boolean) => { if (Math.min(a, b, c, d) < 0) return; if (flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const a = val[id(i, j, k)] < 0;
-    if (a !== val[id(i + 1, j, k)] < 0) q(vert[id(i, j - 1, k - 1)], vert[id(i, j, k - 1)], vert[id(i, j, k)], vert[id(i, j - 1, k)], !a);
-    if (a !== val[id(i, j + 1, k)] < 0) q(vert[id(i - 1, j, k - 1)], vert[id(i - 1, j, k)], vert[id(i, j, k)], vert[id(i, j, k - 1)], !a);
-    if (a !== val[id(i, j, k + 1)] < 0) q(vert[id(i - 1, j - 1, k)], vert[id(i, j - 1, k)], vert[id(i, j, k)], vert[id(i - 1, j, k)], !a);
-  }
-  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('tint', new BufferAttribute(new Float32Array(pos.length / 3).fill(1), 1)); g.setIndex(idx); return g;
-}

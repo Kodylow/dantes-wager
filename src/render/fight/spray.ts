@@ -13,6 +13,7 @@ export const MATTER: Record<Element, number> = { fire: 1, ice: 2, wind: 3, earth
 /** Handfuls of matter thrown along a direction. Everything in a fight is spelled with these. Writes into pools; makes nothing. */
 export class Spray {
   readonly debris: Particles; private bits: Particles; private dust: RGB; private stone: RGB;
+  /** Chance, for whoever lays fire by hand. */ get rand() { return this.bits.rand; }
   constructor(env: Env, bits: Particles, dust: RGB) { this.bits = bits; const l = (dust[0] + dust[1] + dust[2]) / 3; this.dust = [(dust[0] * 0.4 + l * 0.6) * 0.72, (dust[1] * 0.4 + l * 0.6) * 0.64, (dust[2] * 0.4 + l * 0.6) * 0.56]; this.stone = [this.dust[0] * 0.42, this.dust[1] * 0.42, this.dust[2] * 0.42]; this.debris = new Particles(env, 1024, 19, torn); }
   private reset(P: Particles) { const q = P.p; q.kind = 0; q.vx = q.vy = q.vz = 0; q.floor = -1e4; q.gravity = 0; q.drag = 0.01; q.stretch = 0; q.delay = 0; return q; }
   private aim(q: Particles['p'], R: () => number, d: V3, spread: number, v: number) { const a = R() * 6.283, h = R() * 2 - 1, w = Math.sqrt(1 - h * h), s = spread * Math.sqrt(R()); let x = d.x + Math.cos(a) * w * s, y = d.y + h * s, z = d.z + Math.sin(a) * w * s; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; q.vx = x * v; q.vy = y * v; q.vz = z * v; }

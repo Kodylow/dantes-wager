@@ -7,6 +7,12 @@ writeFileSync(process.argv[2], JSON.stringify({
   solids: DIS.solids.filter(s => s.id.startsWith('a:') && s.c.y + s.h.y > -14 && !moving.has(s.id)).map(s => ({ m: s.id.split(':')[1], c: [s.c.x, s.c.y, s.c.z], h: [s.h.x, s.h.y, s.h.z], yaw: s.yaw })),
   /** What stands and hangs beyond the centre, in the axes he finds it in. */
   rock: DIS.solids.filter(s => s.id.startsWith('b:rock') && !moving.has(s.id)).map(s => ({ c: [s.c.x, s.c.y, s.c.z], h: [s.h.x, s.h.y, s.h.z], yaw: s.yaw })),
+  /** Rolls of hide he is climbed by below the ice, in the axes they are found in before the world turns. The shelf at the centre is `axle`. */
+  fell: DIS.solids.filter(s => /^[ac]:fell/.test(s.id) && s.c.y < 0 && !moving.has(s.id)).map(s => ({ axle: s.c.x === 0, c: [s.c.x, s.c.y, s.c.z], h: [s.h.x, s.h.y, s.h.z], yaw: s.yaw })),
+  /** Ledges of the crust, out from him. */
+  crust: DIS.solids.filter(s => s.id.startsWith('a:ice') && s.c.y + s.h.y <= -14 && s.c.z < 200 && !moving.has(s.id)).map(s => ({ c: [s.c.x, s.c.y, s.c.z], h: [s.h.x, s.h.y, s.h.z], yaw: s.yaw })),
+  /** Stones that rise and sink in the hollow, and rolls of hide that slide. */
+  moving: DIS.solids.filter(s => moving.has(s.id) && s.c.y < -14 && s.c.x < 60 && s.c.z < 100).map(s => ({ id: s.id, c: [s.c.x, s.c.y, s.c.z], h: [s.h.x, s.h.y, s.h.z], yaw: s.yaw })),
   tomb: Array.from({ length: 121 }, (_, i) => tombR(TOMB.foot - 4 + i)),
   arm: ARM.map(({ p, w }) => [p.x, p.y, p.z, w]),
   /** The wall of ice round him, from the crust down to the hollow and out along its roof, as the level draws it before it is broken. */

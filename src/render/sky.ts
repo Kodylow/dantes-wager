@@ -1,6 +1,7 @@
-import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, type Mesh, type Scene } from 'three/webgpu';
+import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, Vector3, type Mesh, type Scene } from 'three/webgpu';
 import { attribute, cameraPosition, float, Fn, max, mix, dFdx, dFdy, normalize, normalGeometry, positionGeometry, positionWorld, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { readScan } from './skins/scans.ts';
+import { split } from './split.ts';
 import { ENGRAVE, engraved, lines } from './post/ink.ts';
 import type { Level } from '../sim/types.ts';
 import { rng } from '../sim/math.ts';
@@ -29,8 +30,14 @@ export class Sky {
     // A level that hides them finds them by `common`: their order has changed once and may again.
     for (const m of this.meshes) m.userData.common = true;
     for (const m of this.meshes) if (!(m.material as MeshBasicNodeMaterial).transparent) m.renderOrder = 50;
+    this.lots(this.meshes[0]);
   }
-  dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
+  /** The cliffs in lumps, each left out when the camera looks elsewhere. Their shader carries them along with the eye, so where they stand has to be told before each picture. */
+  private lots(m: Mesh) {
+    const parts = split(m, 5500, 60), at = parts.map(q => q.geometry.boundingSphere!.center.clone()), eye = new Vector3(); if (!parts.length) return; for (const q of parts) q.frustumCulled = true;
+    this.scene.onBeforeRender = (_r, _s, c) => { if (!(c as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) return; eye.setFromMatrixPosition(c.matrixWorld).multiplyScalar(FOLLOW); parts.forEach((q, i) => q.geometry.boundingSphere!.center.copy(at[i]).add(eye)); };
+  }
+  dispose() { this.scene.onBeforeRender = () => {}; for (const q of this.meshes[0].children) (q as Mesh).geometry.dispose(); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
 
   private cliffs(rand: () => number, open: boolean) {
     const pos: number[] = [], ao: number[] = [], ix: number[] = [], P = 64, cell = Float32Array.from({ length: P * P }, rand);

@@ -43,11 +43,11 @@ export function sculpt(f: Sdf, lo: P, hi: P, cell: number): BufferGeometry {
   }
   const G = new BufferGeometry(); G.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); G.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); G.setIndex(idx); return G;
 }
-/** Give a geometry a flat tint and blank uv so it can merge with the stone. */
+/** Give a geometry a flat tint, and a uv that says it stands in the open, so it can merge with the stone. */
 export function tint(g: BufferGeometry, hex: number, vary = 0): BufferGeometry {
   const c = new Color(hex), p = g.getAttribute('position'), a = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) { const k = 1 + vary * fbm(p.getX(i) * 0.4, p.getY(i) * 0.4, p.getZ(i) * 0.4) * 2; a[i * 3] = c.r * k; a[i * 3 + 1] = c.g * k; a[i * 3 + 2] = c.b * k; }
-  g.setAttribute('color', new BufferAttribute(a, 3)); if (!g.getAttribute('uv')) g.setAttribute('uv', new BufferAttribute(new Float32Array(p.count * 2), 2)); return g;
+  g.setAttribute('color', new BufferAttribute(a, 3)); if (!g.getAttribute('uv')) g.setAttribute('uv', new BufferAttribute(new Float32Array(p.count * 2).fill(1), 2)); return g;
 }
 /** The same body with far fewer faces: every point in one cell of a grid becomes one point, let in by `inset` along its normal. */
 export function coarse(g: BufferGeometry, cell: number, inset = 0): BufferGeometry {

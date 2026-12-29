@@ -24,6 +24,7 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
    - Wings: `wings: { keys, lost }` for a foe whose body carries `userData.wings`. `keys` beat all four; each of `lost` takes one off, holds it in the hand of its side and lets it go. Beats `flail` and `pluck` are its sounds. Sweep them forward (below 0) when he stands behind, or they hide him. See `plucked.ts`; film it with `--level proving`.
    - Stone: `vise: { at, keys }` brings two slabs up out of the floor and shuts them (`vise.ts`). Beats `quake`, `grind`, `clap` and `sink` go with it. See `tomb.ts`.
    - Water: `globe: { from, shut, red, burst }` sends water from his left hand up the foe and shuts it round his head; blood clouds it from `red`, and it falls at `burst` (`globe.ts`). Beats `splash`, `drown` and `spill` go with it. See `drowned.ts`.
+   - Fire: `brand: { from, all, out }` in the body file: his blade burns from the hilt out, whole at `all`, and every stroke leaves a sheet of flame. Beat `kindle` goes with it. See `flaming.ts`.
    - Only for some: `sin: ['mired']`, by the ids of `src/sim/arsenal/sins.ts`; `when: ['fire' | 'ice' | 'earth' | 'water' | 'wind']` is what he holds in his hand.
    - A body of another size is cut where `GREAT` in `sever.ts` says, by its own joints.
 3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`, and a sound in `src/audio/sfx/execution.ts`.

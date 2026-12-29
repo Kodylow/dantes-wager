@@ -24,3 +24,7 @@ export const LIES: [number, number, number, number, number][] = [];
 export const STOLEN: [string, number, number, number, number, number][] = [];
 /** Scenes that need their own stage are built far outside the level, where fog hides them. */
 export const SETS = { thieves: { x: 600, y: 0, z: 0 }, sea: { x: 600, y: 0, z: -600 }, whirl: { x: 1200, y: 0, z: -600 }, bertran: { x: 600, y: 0, z: 600 } };
+
+/** Fires that say where people have been driven: [x, y of the bowl's rim, z, width]. The first three stand on the arcade, out of reach; the rest on pedestals beside the road, one to a dike, so that the next is always in sight. */
+export const BEACONS: [number, number, number, number][] = [[-22.3, 13.3, -80.6, 0.95], [4.5, 12.5, -80.6, 0.95], [31.2, 14.1, -80.6, 0.95],
+  ...([[1, 42, 5], [2, 10, 5], [3, -33, -5], [4, 40, 5.2], [6, -322, -5], [7, -325, -5], [8, -281, -5], [9, -334, 5], [10, -308, 5]] as const).map(([n, x, o]): [number, number, number, number] => [x, dikeTop(n) + 2.3, FIRST - n * 44 + 7 + o, 0.7])];
