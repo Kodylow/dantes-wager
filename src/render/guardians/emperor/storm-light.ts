@@ -13,7 +13,7 @@ type N = any; const { attribute, cross, float, Fn, normalize, positionGeometry, 
 interface Hour { fog: [number, number, number, number]; key: number; sun: number; dir: [number, number, number]; fill: number; much: number; rim: number; edge: number; lamp: number; glow: number; gold: number; /** The light stands right behind his head, wherever Dante is: how far below or over it, as a share of its height. */ behind?: number; /** How far the air itself lights up towards the light, 0 to 1: it must not drown him. */ beam: number }
 /** He is always between Dante and the light, so that he wins as a shape; the faces are lit from before them only when Dante is among them. */
 const HOURS: Record<string, Hour> = {
-  still: { beam: 0.12, behind: 0.85, fog: [0.05, 0.068, 0.088, 0.0042], key: 0xa9c4de, sun: 1.2, dir: [-0.42, 0.42, -0.8], fill: 0x3d4c5e, much: 0.95, rim: 0xcfe2f4, edge: 2, lamp: 0xbcd4ee, glow: 1, gold: 0.1 },
+  still: { beam: 0.12, behind: 0.85, fog: [0.05, 0.068, 0.088, 0.0042], key: 0xa9c4de, sun: 1.4, dir: [-0.42, 0.42, -0.8], fill: 0x3d4c5e, much: 0.95, rim: 0xcfe2f4, edge: 2, lamp: 0xbcd4ee, glow: 1, gold: 0.1 },
   pale: { beam: 0.3, fog: [0.36, 0.36, 0.34, 0.0082], key: 0xf4eedd, sun: 1.5, dir: [-0.2, 0.85, -0.5], fill: 0x8f9088, much: 1.35, rim: 0xffffff, edge: 1.2, lamp: 0xff9d7c, glow: 0.9, gold: 0 },
   red: { beam: 0.75, behind: 0.8, fog: [0.07, 0.014, 0.009, 0.0056], key: 0xff4a1c, sun: 2.5, dir: [0.35, 0.36, -0.86], fill: 0x4a2024, much: 0.95, rim: 0xff8a5a, edge: 2.4, lamp: 0xff9a78, glow: 1, gold: 0 },
   black: { beam: 0.08, behind: 1, fog: [0.0012, 0.0026, 0.003, 0.012], key: 0x2c4046, sun: 0.1, dir: [-0.3, 0.6, -0.74], fill: 0x081013, much: 0.4, rim: 0x86f0e2, edge: 1.1, lamp: 0x7fe6da, glow: 1.3, gold: 0 },
@@ -23,7 +23,7 @@ const HOURS: Record<string, Hour> = {
   jaws: { beam: 0.12, fog: [0.045, 0.01, 0.009, 0.0042], key: 0xd4def0, sun: 2.7, dir: [-0.5, 0.5, 0.68], fill: 0x453c48, much: 0.85, rim: 0xffd0b0, edge: 2.6, lamp: 0xffb698, glow: 2.4, gold: 0.7 },
   wound: { beam: 0.15, fog: [0.035, 0.034, 0.04, 0.0036], key: 0x9db4dc, sun: 1.05, dir: [-0.6, 0.6, -0.5], fill: 0x2c3444, much: 0.75, rim: 0xa8c8ff, edge: 2, lamp: 0xffb070, glow: 1.5, gold: 0.6 },
   descent: { beam: 0.35, fog: [0.008, 0.02, 0.036, 0.011], key: 0x8cc4ff, sun: 2, dir: [0.55, 0.62, 0.5], fill: 0x1f3a5c, much: 1, rim: 0xa4e0ff, edge: 3, lamp: 0xffb084, glow: 3.2, gold: 0 },
-  turn: { beam: 0.2, fog: [0.012, 0.028, 0.052, 0.006], key: 0xa4ccff, sun: 1, dir: [0.3, 0.8, 0.5], fill: 0x2a4468, much: 1.05, rim: 0xc4e6ff, edge: 0.9, lamp: 0xffb084, glow: 2.6, gold: 0 },
+  turn: { beam: 0.2, fog: [0.012, 0.028, 0.052, 0.006], key: 0xa4ccff, sun: 1, dir: [0.3, 0.8, 0.5], fill: 0x2a4468, much: 1.05, rim: 0xc4e6ff, edge: 0.9, lamp: 0xffb084, glow: 1.3, gold: 0 },
   won: { beam: 0.12, fog: [0.02, 0.045, 0.088, 0.0016], key: 0xb8d2ff, sun: 2.2, dir: [-0.5, 0.5, 0.6], fill: 0x31486c, much: 1.05, rim: 0xe4f0ff, edge: 1.8, lamp: 0xffd0a8, glow: 0.8, gold: 0 },
 };
 export function hourOf(g: Emperor): string {

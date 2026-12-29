@@ -12,13 +12,14 @@ import { calm, cl, fog, grit, hide, mesh, mixn, near, pic, piece, ramp, sm, told
 import { Soup } from './body-soup.ts';
 const { abs, atan, attribute, dot, float, Fn, length, max, min, mix, normalGeometry, normalize, normalLocal, positionGeometry, sin, texture, transformNormalToView, uniform, uniformArray, varying, vec2, vec3 } = tsl;
 
+const bell = (x: number) => Math.exp(-x * x);
 export class Heads {
   readonly root = new Group(); readonly ready: Promise<void>; readonly jaws = new Jaws(); readonly turned = new Quaternion();
-  private gaze = uniform(V(0, 0, 200)) as N & { value: Vector3 }; private breath = uniformArray([new Vector4(), new Vector4(), new Vector4()], 'vec4') as N; private lit = [0, 0, 0]; private cut = uniform(0) as N & { value: number }; private scar = uniform(0) as N & { value: number }; private yaw = 0; private pitch = 0; private at = V().copy(HEAD); private bite = [0, 0, 0]; /** Seconds since he first looked at Dante; the light that was his shows once. */ private seen = -1;
+  private gaze = uniform(V(0, 0, 200)) as N & { value: Vector3 }; private breath = uniformArray([new Vector4(), new Vector4(), new Vector4()], 'vec4') as N; private lit = [0, 0, 0]; private cut = uniform(0) as N & { value: number }; private scar = uniform(0) as N & { value: number }; private yaw = 0; private pitch = 0; private at = V().copy(HEAD); private bite = [0, 0, 0]; /** Seconds since he first looked at Dante; the light that was his shows once. */ private seen = -1; private shut: Mesh = this.seal();
   private brow = new Group(); private gust: Mesh;
   constructor() {
     this.root.position.copy(HEAD); const j = this.jaws, skin = this.skin(), teeth = wet(j, this.breath), eye = this.eyes(), men = flesh(j), ledge = this.ledge(), gust = breathing(j, this.breath); this.brow.name = 'emperor-brow'; this.brow.add(mesh(ledge[0], ledge[1], 'ledge')); this.brow.visible = false; this.gust = mesh(gust[0], gust[1], 'breath'); this.gust.renderOrder = 3; this.gust.visible = false; this.root.add(this.gust);
-    this.ready = piece('head').then(([g]) => { shaped(g); const z = front(g); this.root.add(mesh(maned(jawed(g), z), skin, 'heads'), crown(g, this.scar), mesh(mouths(z), teeth, 'mouths'), mesh(eyeballs(z), eye, 'eyes'), mesh(sinners(), men, 'sinners')); });
+    this.ready = piece('head').then(([g]) => { shaped(g); const z = front(g); this.root.add(mesh(maned(jawed(g), z), skin, 'heads'), crown(g, this.scar), mesh(mouths(z), teeth, 'mouths'), mesh(eyeballs(z), eye, 'eyes'), mesh(sinners(), men, 'sinners'), this.shut); });
   }
   /** What rises with the brow and is walked on. */ get shelf() { return this.brow; }
   update(g: Emperor, sim: Sim, dt: number, lift: number) {
@@ -35,7 +36,7 @@ export class Heads {
     const cue = g.carry?.id ?? '', snap = R && step >= 0 && R.go && /snap|again/.test(cue) ? 1 - sm((R.t - 0.16) / 0.5) : R && step >= 0 && !R.go && /snap|again/.test(cue) ? /* the teeth meet on the tick that the sim bites */ cl((R.wait - (RIDES[R.id][R.step].fuse ?? 9) + 0.19) / 0.15, 0, 1) ** 2 : 0;
     NAMES.forEach((f, i) => { const mine = cue.includes({ red: 'judas', pale: 'cassius', black: 'brutus' }[f]); this.bite[i] += ((mine ? snap : 0) - this.bite[i]) * near(dt, snap > this.bite[i] ? 60 : 22); const o = g.jaw[f] * (1 - this.bite[i] * 0.92) + Math.sin(t * 17 + i) * 0.012 * g.wind; this.jaws.angle[i].x = mixn(GAPE[0], GAPE[1], cl(o, 0, 1.1)); const on = g.faces.includes(f) ? Math.max(g.wind, g.beat === 'opening' ? g.spread * 0.55 : 0) * (g.phase === 'gales' || g.phase === 'descent' || g.phase === 'wound' ? 1 : 0) : 0; this.lit[i] += (on - this.lit[i]) * near(dt, 5); (this.breath.array as Vector4[])[i].x = this.lit[i]; });
     this.gust.visible = this.lit.some(x => x > 0.03); this.gaze.value.set(P.x, P.y + 1.4, P.z).sub(this.root.position).applyQuaternion(this.turned.clone().invert()); if (g.phase === 'mill' || g.phase === 'gales') this.gaze.value.set(0, -40, 200);
-    if (g.phase === 'eyes' && this.seen < 9) this.seen = Math.max(0, this.seen) + dt; const f = this.seen, flare = f > 0.9 ? sm((f - 0.9) / 0.18) * Math.exp(-Math.max(0, f - 1.15) * 1.5) * 1.15 : 0; /* Sealed until he is beaten to it; then it breaks open under Dante's feet. */ this.cut.value = g.phase === 'wound' ? 1 : open ? Math.min(1, this.cut.value + dt * 1.7) : 0; this.scar.value += ((open ? g.light * this.cut.value : flare > 0.01 ? flare : 0) - this.scar.value) * near(dt, 14); this.brow.visible = open; this.brow.position.set(E.brow.c.x, E.brow.c.y + g.heave, E.brow.c.z); if (step >= 11) this.brow.position.y = E.brow.c.y; void K;
+    if (g.phase === 'eyes' && this.seen < 9) this.seen = Math.max(0, this.seen) + dt; const f = this.seen, flare = f > 0.9 ? sm((f - 0.9) / 0.18) * Math.exp(-Math.max(0, f - 1.15) * 1.5) * 1.15 : 0; /* Sealed until he is beaten to it; then it breaks open under Dante's feet. */ this.cut.value = g.phase === 'wound' ? 1 : open ? Math.min(1, this.cut.value + dt * 1.7) : 0; this.scar.value += ((open ? g.light * this.cut.value : flare > 0.01 ? flare : 0) - this.scar.value) * near(dt, 14); this.brow.visible = open; this.shut.visible = !open; this.brow.position.set(E.brow.c.x, E.brow.c.y + g.heave, E.brow.c.z); if (step >= 11) this.brow.position.y = E.brow.c.y; void K;
   }
 
   // --- matter ----
@@ -55,7 +56,7 @@ export class Heads {
         // Sealed, the place on his brow is a burnt hollow that gives no light back.
         const burnt = ramp(12, 6, length(p.sub(vec3(0, 20, 13)))).mul((this.cut as N).oneMinus()).mul(h.x); c.mulAssign(burnt.mul(0.86).oneMinus()); rough.assign(mix(rough, float(0.95), burnt));
         // The older scar shows on his brow from afar, as a hair of light.
-        const q = p.sub(vec3(0, 13, 18)), jag = fog(vec2(p.y.mul(0.031), 0.3)).r.sub(0.5).mul(6).add(fog(vec2(p.y.mul(0.17), p.x.mul(0.05))).g.sub(0.5).mul(1.6)).add(fog(p.xy.mul(0.7)).r.sub(0.5).mul(0.5)), line = abs(q.x.add(jag)), arm = abs(q.x.sub(q.y.mul(0.8)).add(jag.mul(0.8))).add(ramp(2, 6, abs(q.x))), crackle = ramp(0.16, 0.02, line).add(ramp(0.09, 0.01, arm).mul(0.7)).min(1).mul(ramp(9, 2, abs(q.y))).mul(ramp(-6, 0, q.z)); glow.addAssign(vec3(1.9, 1.5, 0.85).mul(crackle).mul(this.scar).mul(1.6)); c.mulAssign(crackle.mul(0.7).oneMinus());
+        const crackle = this.hair(p); glow.addAssign(vec3(1.9, 1.5, 0.85).mul(crackle).mul(this.scar).mul(1.6)); c.mulAssign(crackle.mul(0.7).oneMinus());
       } });
   }
   private eyes() {
@@ -63,6 +64,13 @@ export class Heads {
     const web = fog(vec2(atan(d.x.sub(look.x), d.y.sub(look.y)).mul(1.1).add(fog(P.xy.mul(0.4)).r.mul(0.5)), k.mul(0.35))).r, vein = ramp(0.035, 0.0, abs(web.sub(0.5))).add(ramp(0.02, 0, abs(fog(P.xy.mul(0.31).add(P.zz.mul(0.3))).g.sub(0.5)))).mul(ramp(0.93, 0.6, k)).min(1), skin = mix(mix(vec3(0.17, 0.145, 0.1), vec3(0.11, 0.025, 0.02), red), vec3(0.028, 0.026, 0.03), black).mul(texture(pic('scar'), P.xy.div(1.9)).b.mul(1.3).add(0.05)), old = mix(vec3(0.17, 0.155, 0.12), vec3(0.075, 0.012, 0.01), vein.mul(0.85).add(ramp(0.8, 0.1, k).mul(0.75)).min(1));
     // A cataract lies over it; the fire behind shows where the film is thin.
     const milk = vec3(0.12, 0.135, 0.14), seen = mix(mix(old, vec3(0.012, 0.01, 0.01), iris.mul(0.8)), vec3(0.003), hole); m.colorNode = mix(mix(skin, mix(seen, milk, film.mul(iris.mul(0.75).add(0.2))), ball), mix(vec3(0.2, 0.28, 0.32), vec3(0.62, 0.7, 0.76), n.g), lash); m.emissiveNode = hue.mul(iris).mul(hole.mul(0.96).oneMinus()).mul(ang.sub(0.3).max(0).mul(1.5).add(0.05)).mul(depth.mul(0.9).add(0.1)).mul(film.mul(0.85).oneMinus()).mul(ball).mul(0.75).add(vec3(0.02, 0.045, 0.055).mul(lash)); m.roughnessNode = mix(mix(float(0.55), film.mul(0.22).add(0.05), ball), float(0.25), lash); m.metalnessNode = float(0); return calm(m);
+  }
+  /** A hair of light down his brow. */
+  private hair(p: N): N { const q = p.sub(vec3(0, 13, 18)), jag = fog(vec2(p.y.mul(0.031), 0.3)).r.sub(0.5).mul(6).add(fog(vec2(p.y.mul(0.17), p.x.mul(0.05))).g.sub(0.5).mul(1.6)).add(fog(p.xy.mul(0.7)).r.sub(0.5).mul(0.5)), line = abs(q.x.add(jag)), arm = abs(q.x.sub(q.y.mul(0.8)).add(jag.mul(0.8))).add(ramp(2, 6, abs(q.x))), crackle = ramp(0.16, 0.02, line).add(ramp(0.09, 0.01, arm).mul(0.7)).min(1).mul(ramp(9, 2, abs(q.y))).mul(ramp(-6, 0, q.z)); return crackle; }
+  /** Until then the wound is healed over: scar grown into old ice, sunk a little, dark. */
+  private seal() {
+    const deep = [[12, 19.5], [15, 20.2], [19, 19.9], [22, 18.4], [24.5, 15.6], [26.5, 11.6], [28.5, 7.5], [30, 3]], g = new Soup({}).sheet(40, 34, (u, v, to) => { const y = mixn(12.6, 29.6, v), half = 10.8 * (1 - 0.72 * v ** 1.7) * (1 + 0.1 * noise(v * 5, u < 0.5 ? 1 : 8, 2)), x = (u - 0.5) * 2 * half; let i = 0; while (i < deep.length - 2 && deep[i + 1][0] < y) i++; const z = mixn(deep[i][1], deep[i + 1][1], cl((y - deep[i][0]) / (deep[i + 1][0] - deep[i][0]))), rim = Math.max(Math.abs(u - 0.5) * 2, Math.abs(v - 0.5) * 2), lump = -1.3 + 1.1 * noise(x * 0.33, y * 0.33, 3) + 1.1 * Math.abs(noise(x * 0.55, y * 0.4, 7)) + 0.16 * noise(x * 2.1, y * 1.7, 1); to.set(x, y, z - x * x * 0.012 + lump - 0.9 * bell(x / 2.4) - 3.5 * sm((rim - 0.72) / 0.28)); }, {}, true).done();
+    return mesh(g, hide({ size: 0.45, white: 0.22, bounce: 0.3, hue: p => mix(vec3(0.115, 0.022, 0.018), vec3(0.022, 0.026, 0.032), ramp(0.42, 0.62, fog(p.xy.mul(0.09)).r)), over: ({ c, rough, glow, p }) => { const k = this.hair(p); glow.addAssign(vec3(1.9, 1.5, 0.85).mul(k).mul(this.scar).mul(1.6)); c.mulAssign(k.mul(0.7).oneMinus()); rough.assign(rough.mul(0.8)); } }), 'seal');
   }
   /** The scar: a place broken out of his brow, floored with old ice, and light in the cracks. Its middle is the origin, its floor y 0. */
   private ledge(): [BufferGeometry, MeshStandardNodeMaterial] {

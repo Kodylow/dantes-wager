@@ -45,7 +45,7 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
       // A star that lies burning behind him would drive the lens on to his back: it goes over it.
       const behind = g.embers.some(e => e.p.z > d.z - 1 && e.p.z < d.z + 12 && Math.abs(e.p.x - d.x) < 4);
       // The hand is down: over the back of it to Dante, wherever he has got to, and beyond him the face. To the side the arm does not come from.
-      if (a?.kind === 'slam' && a.hit) { const h = g.hand.p, near = S((d.z - h.z + 2) / 5), x = Math.min(d.x, h.x) - 2.5; return shot(v(x, lerp(8.6, 4.6, near), Math.max(h.z + 5.5, d.z + 8.5)), v(x + 1.5, lerp(7.4, 5.4, near), h.z - 24), 74); }
+      if (a?.kind === 'slam' && a.hit) { const h = g.hand.p, near = S((d.z - h.z + 2) / 5), x = Math.min(d.x, h.x) - 2.5; return shot(v(x, lerp(8.6, 4.6, near), Math.max(h.z + 5.5, d.z + 8.5)), v(x + 1.5, lerp(10.6, 8, near), h.z - 24), 78); }
       // Under the hand as it comes: the lens goes to the ice and looks up at it.
       if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3 : lerp(0.4, 0.1, k), fov: lerp(76, 88, k) }; }
       if (a?.kind === 'sweep') return { look: level(g.hand.p.x * 0.3, 40, 0.06), dist: 9.6, height: behind ? 3 : 0.4, fov: 78 };
