@@ -27,7 +27,9 @@ export const playTo = ([n, stop]) => {
 };
 /** Runs in the page. Waits until everything asked of the graphics card is really drawn: a software renderer can fall many seconds behind,
  *  and a screenshot taken meanwhile waits in the same queue and times out. */
-const drawn = () => { const gl = document.getElementById('view').getContext('webgl2'); if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
+const drawn = () => { const gl = document.getElementById('view').getContext('webgl2'); if (!gl) return;
+  // The game may have left another target bound, where this read would fail and wait for nothing.
+  const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was); };
 /** Photographs the page. When the browser cannot (seen only on GitHub's machines), takes the game's own canvas instead, which has no captions. */
 export async function photograph(page, type = 'jpeg') {
   const t = Date.now(); await page.evaluate(drawn); const waited = Date.now() - t;
