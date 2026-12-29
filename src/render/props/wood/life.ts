@@ -1,10 +1,11 @@
-import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene } from 'three/webgpu';
+import { AmbientLight, Color, CubeCamera, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
 import { TRUST, WOOD } from '../../../levels/wood.ts';
 import { leopard, lion, wolf, type Gait } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
+import { AIRY, airNode, KEY, LIT, mirror } from './kit.ts';
 import type { Land } from './land.ts';
 import type { OnScreen } from '../types.ts';
 
@@ -12,16 +13,16 @@ const ease = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3
 /** Where the lion's weight is built, and half its height. */
 const LION_H = 1.5;
 /** The light of each region. The first whose test passes wins. */
-interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number }
+interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number; /** Mist that lies: how thick, and from what height. */ low?: number; floor?: number; /** Colour of the key light. */ key?: number }
 const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }) => boolean, Air][] = [
-  [(_x, _y, _z, s) => s.met, { fog: 0x1d1613, d: 0.019, dawn: 0.05, sun: 0.35, fill: 2.9, dusk: 1 }],
-  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x2c2326, d: 0.0115, dawn: 0.1, sun: 1.1, fill: 3.2, dusk: 1.5 }],
-  [(_x, y, z) => y > 60 && z < -481, { fog: 0xb98a56, d: 0.005, dawn: 1, sun: 4.2, fill: 2.9 }],
-  [(_x, _y, z) => z < -406, { fog: 0x5a4a3e, d: 0.0075, dawn: 0.8, sun: 3, fill: 2.9 }],
-  [(x, y) => x > 52 && y > 8, { fog: 0x3d3a38, d: 0.011, dawn: 0.5, sun: 2.2, fill: 2.9 }],
-  [x => x > 52, { fog: 0x0e1718, d: 0.021, dawn: 0.16, sun: 1.2, fill: 2.9 }],
-  [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x6d563f, d: 0.0085, dawn: 0.8, sun: 3.2, fill: 2.9 }],
-  [() => true, { fog: 0x141c1e, d: 0.0155, dawn: 0.22, sun: 1.7, fill: 2.6 }],
+  [(_x, _y, _z, s) => s.met, { fog: 0x2a2224, d: 0.011, dawn: 0.05, sun: 0.7, fill: 2.6, dusk: 1, low: 0.04, floor: -9, key: 0xb8a8c0 }],
+  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x3d3338, d: 0.0075, dawn: 0.12, sun: 1.7, fill: 2.6, dusk: 1.5, low: 0.02, floor: 4, key: 0xd8b8b0 }],
+  [(_x, y, z) => y > 60 && z < -481, { fog: 0x8d9298, d: 0.0032, dawn: 1, sun: 4.4, fill: 2.2, low: 0.01, floor: 60, key: 0xffe2b8 }],
+  [(_x, _y, z) => z < -406, { fog: 0x626a72, d: 0.005, dawn: 0.85, sun: 3.6, fill: 2.2, low: 0.02, floor: 14, key: 0xffe6c6 }],
+  [(x, y) => x > 52 && y > 8, { fog: 0x46525a, d: 0.007, dawn: 0.55, sun: 3, fill: 2.2, low: 0.05, floor: -8 }],
+  [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
+  [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x55636c, d: 0.0055, dawn: 0.8, sun: 3.8, fill: 2, low: 0.03, floor: 4, key: 0xffe8cc }],
+  [() => true, { fog: 0x3b505b, d: 0.0075, dawn: 0.55, sun: 3.6, fill: 2, low: 0.03 }],
 ];
 /** Middle of the flight's floor, where the trees come down. */
 const LANE: P3[] = WOOD.lane.slice(2, -1).map(p => [p.x, p.y, p.z]);
@@ -32,13 +33,14 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
 export class Life {
+  private renderer: WebGPURenderer | null = null; private cube = new CubeCamera(0.3, 400, mirror); private shown = false; private fwd = new Vector3(0, 0, -1); private look = new Vector3();
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private fill: HemisphereLight | AmbientLight | null = null;
   private leo = leopard(); private leon = lion(); private she = wolf(); private grey = wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
-    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.onBeforeRender = (_r, s, c: Camera) => { if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.scene = s as Scene; } };
+    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
     this.mount = new Mesh(mountain(), hill); this.mount.frustumCulled = false; this.mount.renderOrder = -9;
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
@@ -56,14 +58,16 @@ export class Life {
     const p = new Group(), at = o.position.clone(); p.position.set(at.x + Math.sin(yaw) * half, at.y - down, at.z + Math.cos(yaw) * half); p.rotation.order = 'YXZ'; p.rotation.y = yaw; this.root.add(p); o.position.set(0, down, -half); o.rotation.set(0, 0, 0); p.add(o); this.topples.push({ o, pivot: p, near, x, z, t: dur, dur, from: 1.35, decor });
   }
   tick(time: number, dt: number, sim: Sim, scene: OnScreen | null) {
-    this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
+    this.reflect(); this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
     const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil'), met = seen('virgil') || on('refusal') || !!sim.cutscene?.startsWith('wood.answer');
-    this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 1 + near * 0.35; this.mount.scale.setScalar(big); this.mount.position.set(this.cam.x, this.cam.y - 58 * big, this.cam.z - 430); this.mount.visible = !met;
+    this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.setScalar(big); this.mount.position.set(this.cam.x, this.cam.y - 58 * big, this.cam.z - 430); this.mount.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer'); this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
     this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
   }
+  /** What still water mirrors: one picture of the wood from where Dante wakes, taken as soon as the trees stand. */
+  private reflect() { if (this.shown || !this.renderer || !this.scene || this.land.beds.empty) return; this.shown = true; this.cube.position.set(0, 1.1, 2); this.land.beds.update(0, 2, 0, -1, 130); this.cube.update(this.renderer as never, this.scene); }
   /** Thorns that shut a way draw down into the ground when it opens. */
   private close(sim: Sim, dt: number) { for (const [id, o] of this.land.gates) { const open = sim.hidden.has(id); if (dt > 9) o.scale.y = open ? 0 : 1; else o.scale.y = open ? Math.max(0, o.scale.y - dt / (id.startsWith('wall') ? 0.45 : 2.6)) : 1; o.visible = o.scale.y > 0.01 && Math.hypot(o.position.x - this.cam.x, o.position.z - this.cam.z) < 130; if (o.scale.y < 0.01) o.scale.y = 0.001; } }
   /** Boughs where the sim has them; each crown's dead bough falls once, and its light stays. */
@@ -76,10 +80,12 @@ export class Life {
     for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); c.leak.visible = !open && near(86, -250, 80) && this.cam.y < 45; }
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
-    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.1 : 1.62) / a.d));
-    if (!this.scene) return; const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
+    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.1 : 1.62) / a.d)); this.land.beds.update(this.cam.x, this.cam.z, this.fwd.x, this.fwd.z, 130, f.x > 52 && f.z > -312 || f.y > 5 && f.z > -92 && f.z < -55 ? 0.68 : 1);
+    if (!this.scene) return; if (!this.scene.fogNode) this.scene.fogNode = airNode() as never;
+    const e = 1 - Math.exp(-dt * k), c = this.col.setHex(a.fog); AIRY.cold.value.lerp(this.look.set(c.r, c.g, c.b), e); AIRY.warm.value.lerp(this.look.set(0.95, 0.56, 0.27), e); AIRY.thin.value = damp(AIRY.thin.value, a.d, k, dt); AIRY.low.value = damp(AIRY.low.value, a.low ?? 0.02, k, dt); AIRY.floor.value = damp(AIRY.floor.value, a.floor ?? 0, k, dt); AIRY.dawn.value = U.dawn.value;
+    const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if ((o as Mesh).isMesh && [-10, -8, -6].includes(o.renderOrder)) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
-    if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) this.sun ??= o; if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) this.sun.intensity = damp(this.sun.intensity, a.sun * 2.1, k, dt); if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 2.6, k, dt);
+    if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) this.sun ??= o; if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) { this.sun.intensity = damp(this.sun.intensity, a.sun * 2.1, k, dt); this.sun.color.lerp(this.col.setHex(a.key ?? 0xcfdde8), e); KEY.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); LIT.value.set(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(this.sun.intensity * 0.3); } if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 2.6, k, dt);
   }
   private beasts(t: number, dt: number, f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, sim: Sim) {
     // The leopard: "never moved she from before my face" (1.34). On the ledges she keeps level with you, springs, and then walks the last log herself.
@@ -138,12 +144,13 @@ const WALK: [number, number, number][] = [[42.4, 0, 0], [78, 0, -5.4], ...TRUST.
 function tread(z: number): [number, number] { if (z <= 42.4) return [Math.sin(z * 0.08) * 1.2, 0]; let i = 0; while (i < WALK.length - 2 && WALK[i + 1]![0] < z) i++; const a = WALK[i]!, b = WALK[i + 1]!, u = Math.min(1, (z - a[0]) / (b[0] - a[0])); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u + (z > 78 && z < 98 ? Math.sin(u * Math.PI) * 0.3 : 0)]; }
 /** Far shoulders in the light, foot in the dark. Built once, never approached. */
 function mountain() {
-  const m = new Mesher(), H = 235, ridge = (x: number, z: number) => {
-    const r = Math.hypot(x * 0.82, z * 1.2) / 330, s = Math.max(0, 1 - r), a = Math.atan2(z, x), spur = 1 - Math.abs(noise(a * 3.1, r * 2.2, 1)), crag = 1 - Math.abs(fbm(x * 0.021, 4, z * 0.021)) * 2.4;
-    return H * (s ** 1.7 * 0.8 + 0.2 * s) + spur * 46 * s * Math.min(1, r * 4) + crag * 30 * s ** 0.7 + fbm(x * 0.07, 2, z * 0.07) * 13 * s;
+  const m = new Mesher(), H = 250, fold = (x: number, y: number, z: number) => { let a = 0, k = 1, f = 1, w = 1; for (let i = 0; i < 5; i++) { const n = (1 - Math.abs(noise(x * f, y + i * 7, z * f))) ** 2 * w; a += n * k; w = Math.min(1, n * 1.6); k *= 0.52; f *= 2.07; } return a; };
+  const ridge = (x: number, z: number) => {
+    const wx = x + noise(x * 0.011, 1, z * 0.011) * 34, wz = z + noise(x * 0.011, 5, z * 0.011) * 34, r = Math.hypot(wx * 0.78, wz * 1.1) / 330, s = Math.max(0, 1 - r); // one great shoulder, folded by water
+    return H * (s ** 1.45 * 0.72 + 0.12 * s) + (fold(wx * 0.0085, 4, wz * 0.0085) - 0.75) * 74 * Math.min(1, s * 1.7) * (0.35 + r) + fold(wx * 0.034, 9, wz * 0.034) * 11 * s;
   };
-  m.surf(190, 90, (u, v) => { const x = (u * 2 - 1) * 400, z = (1 - v * 2) * 200 - 60; return [x, ridge(x, z) - 34, z]; }, (_u, _v, p) => {
-    const e = 2.4, dx = ridge(p[0] + e, p[2]) - ridge(p[0] - e, p[2]), dz = ridge(p[0], p[2] + e) - ridge(p[0], p[2] - e), l = Math.hypot(dx, 2 * e, dz), lit = Math.max(0, (-dx * 0.86 + 2 * e * 0.42) / l), h = Math.max(0, Math.min(1, (p[1] - 40) / 130));
-    return [new Color(0x2e2630).lerp(new Color(0x7a5a4a), h * 0.6).lerp(new Color(0xffc98a), ease(h * 1.3) * lit ** 1.5 * 1.25).lerp(new Color(0x8a6448), Math.max(0, 1 - p[1] / 60) * 0.7).getHex(), 1];
+  m.surf(170, 80, (u, v) => { const x = (u * 2 - 1) * 400, z = (1 - v * 2) * 200 - 60; return [x, ridge(x, z) - 34, z]; }, (_u, _v, p) => {
+    const e = 2, dx = ridge(p[0] + e, p[2]) - ridge(p[0] - e, p[2]), dz = ridge(p[0], p[2] + e) - ridge(p[0], p[2] - e), l = Math.hypot(dx, 2 * e, dz), lit = Math.max(0, (dx * 0.55 + 2 * e * 0.5 - dz * 0.5) / l), h = Math.max(0, Math.min(1, (p[1] - 25) / 110)), steep = 1 - 2 * e / l, stony = Math.max(0, Math.min(1, steep * 2.2 + fbm(p[0] * 0.05, 1, p[2] * 0.05) * 0.5 - 0.35));
+    return [new Color(0x4a4a56).lerp(new Color(0x6c6a5c), h * 0.5).lerp(new Color(0xffd9a0).lerp(new Color(0xc9b06a), 1 - stony), ease(h * 1.25) * Math.min(1, lit * 1.35)).getHex(), 0.8 + 0.3 * stony];
   }); return m.build();
 }

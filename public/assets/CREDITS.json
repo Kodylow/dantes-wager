@@ -302,5 +302,101 @@
     "source": "https://opengameart.org/content/deep-bone-crackbreak-sfx",
     "licence": "CC0-1.0",
     "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Bark Brown 02 (bark relief)",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/bark_brown_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Island Tree 02 (crowns)",
+    "author": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Fern 02",
+    "author": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/fern_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Shrub 02 (weeds)",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/shrub_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Rock Moss Set 02 (stones)",
+    "author": "Kless Gyzen",
+    "source": "https://polyhaven.com/a/rock_moss_set_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Tree Stump 01",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/tree_stump_01",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Dead Tree Trunk 02 (fallen trunk)",
+    "author": "Jenelle van Heerden, Rico Cilliers",
+    "source": "https://polyhaven.com/a/dead_tree_trunk_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Dry Branches Medium 01",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/dry_branches_medium_01",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Mud Forest",
+    "author": "eye-candy.xyz",
+    "source": "https://polyhaven.com/a/mud_forest",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Forest Leaves 03 (litter)",
+    "author": "Rob Tuytel, Dimitrios Savva",
+    "source": "https://polyhaven.com/a/forest_leaves_03",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Leaves Forest Ground",
+    "author": "Dario Barresi, Dimitrios Savva",
+    "source": "https://polyhaven.com/a/leaves_forest_ground",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Moss 002",
+    "author": "ambientCG (Lennart Demes)",
+    "source": "https://ambientcg.com/a/Moss002",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
   }
 ]
