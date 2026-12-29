@@ -29,6 +29,8 @@ export class Fight {
   private put(ls: Layer[], o: PlayOpt = {}, must = false) {
     const t = this.mix.ctx.currentTime; this.lately = this.lately.filter(x => x > t - 0.1 && x < t + 3); const n = this.lately.filter(x => x < t + 0.05).length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2);
     // No tenth of a second, now or still to come, is given more than can be told apart. The loudest are seated first, and for a death there is always room.
+    // Thirty deaths at a blow are spread over the next moment, as a rack of plates goes down: each is heard, none on top of all the others.
+    if (must) { const top = Math.min(...ls.filter(l => l.db > -12).map(l => l.at ?? 0)); let late = 0; while (late < 0.5 && this.lately.filter(x => Math.abs(x - t - top - late) < 0.1).length >= 24) late += 0.05; if (late) ls = ls.map(l => ({ ...l, at: (l.at ?? 0) + late })); }
     const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 13) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
   }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
