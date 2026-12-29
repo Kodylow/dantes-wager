@@ -23,6 +23,8 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'tear': return [...L(add => { add('t_rip', 3, { rate: 0.6 }); add('t_rip', -1, { at: 0.12, rate: 0.8 }); add('t_wet', 0, { at: 0.09, rate: 0.62 }); add('t_bone', -4, { at: 0.05, rate: 1.1 }); }), ...pain(1, 0.05)];
       // Steel laid on steel, and it goes on speaking while nothing moves.
       case 'lay': return L(add => { add('t_steel', -5, { rate: 0.8 }); add('t_scrape', -7, { at: 0.02, rate: 0.6 }); add('t_ring', -13, { at: 0.03, rate: 0.55, wet: 1.6 }); });
+      // A man's whole weight going by.
+      case 'swing': return L(add => { add('t_swish', -3, { rate: 0.42 }); add('t_swish', -8, { at: 0.06, rate: 0.6 }); add('t_leather', -8, { rate: 0.7 }); });
       case 'splash': return [...touch('water', 'throw', 2, rnd), ...L(add => { add('t_water', 0, { rate: 0.8 }); add('t_flesh', -3, { rate: 0.8 }); add('b_low', -5); })];
       // He is heard from inside it, for as long as he has any breath.
       case 'drown': { const n = x.beats.find(q => q.ticks > 0 && q.at > b.at), hold = n ? wait(x, b.at, n.at) : 1.5; return [...L(add => { for (let t = 0.1, i = 0; t < hold - 0.4; i++) { add('t_water', -12 - 1.5 * (i % 3), { at: t, rate: 1.5 + rnd() * 0.8, dull: 1400 }); t += 0.09 + 0.02 * i + rnd() * 0.07; } }), ...[0.15, 0.95].flatMap((at, i) => cry(on, 'pain', 1, rnd, at).map(l => ({ ...l, dull: 520 - 150 * i, wet: 0.4, db: l.db + 4 - 3 * i })))]; }

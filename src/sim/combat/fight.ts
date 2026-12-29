@@ -12,7 +12,7 @@ import { sinOf } from '../arsenal/sins.ts';
 import { foeOf } from '../arsenal/index.ts';
 import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
 import { executionOf, pick } from './executions.ts';
-import type { When } from './executions/types.ts';
+import type { Thrown, When } from './executions/types.ts';
 import { FINISH, heroMove, quick, quickOf, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
 
 /** A blow in progress. `n`: which of its hits comes next. `struck`: whom that hit has already met. */
@@ -284,7 +284,7 @@ export class Fight {
   private long(e: Enemy, wall: boolean, ledge: boolean, back: boolean) {
     const s = this.s, P = s.player, clear = (r: number) => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = e.p.x + Math.sin(a) * r, z = e.p.z + Math.cos(a) * r, g = s.world.ground(x, z, e.p.y + T.step, 0.05); if (!g || Math.abs(g.y - e.p.y) > 0.3 || !s.clear({ x, y: g.y, z })) return false; } return true; };
     let room = 0; for (const r of [1.4, 2.2, 2.6, 3, 3.4, 4]) if (clear(r)) room = r; else break;
-    const near = this.live().filter(o => o !== e && o.state !== 'idle' && hdist(o.p, e.p) < 14), has = new Set<When>(); if (wall) has.add('wall'); if (ledge) has.add('ledge'); if (back) has.add('behind'); if (e.state === 'down') has.add('lying'); if (!near.length) has.add('last'); if (near.some(o => hdist(o.p, e.p) < 2.4)) has.add('pair'); const held = P.hand?.element; if (held === 'fire' || held === 'ice' || held === 'earth' || held === 'water' || held === 'wind') has.add(held); const f = fwd(yawOf(e.p.x - P.p.x, e.p.z - P.p.z)), at = this.behind(e, f);
+    const near = this.live().filter(o => o !== e && o.state !== 'idle' && hdist(o.p, e.p) < 14), has = new Set<When>(); if (wall) has.add('wall'); if (ledge) has.add('ledge'); if (back) has.add('behind'); if (e.state === 'down') has.add('lying'); if (!near.length) has.add('last'); if (near.some(o => hdist(o.p, e.p) < 2.4)) has.add('pair'); if (near.filter(o => hdist(o.p, e.p) < 5).length >= 3) has.add('crowd'); const held = P.hand?.element; if (held === 'fire' || held === 'ice' || held === 'earth' || held === 'water' || held === 'wind') has.add(held); const f = fwd(yawOf(e.p.x - P.p.x, e.p.z - P.p.z)), at = this.behind(e, f);
     let nth = 0; /* each draw is a new one: the lot that says yes must not also say which */ return pick({ kind: e.spawn.kind, sin: sinOf(e.spawn)?.id, common: !!e.common, room, tier: P.streak.tier, has, wall: at.wall, edge: at.edge, others: near.length, recent: this.recent, since: s.time - this.longAt, chance: () => lot(s.tick + 7919 * nth++, e.id) }); /* its own lot, not the fight's: or each new finisher in the table would change what every foe does after it */
   }
   /** Metres to the stone and to the drop behind a foe, up to 3. */
@@ -310,6 +310,14 @@ export class Fight {
     const s = this.s, L = executionOf(id), f = fwd(s.player.yaw); if (!L) return null; const x = to.x - f.z * L.end[0] - f.x * L.end[1], z = to.z + f.x * L.end[0] - f.z * L.end[1], g = s.world.ground(x, z, to.y + T.step, 0.05);
     return g && Math.abs(g.y - to.y) < 0.4 && s.clear({ x, y: g.y, z }) && this.open(to, { x, y: g.y, z }) ? { x: x - to.x, y: g.y - to.y, z: z - to.z } : null;
   }
+  /** Those a swung body can take off their feet: not the great ones, nor who is in the air already. */
+  private about(r: number, but: Enemy) { const P = this.s.player; return this.live().filter(o => o !== but && o.spawn.kind !== 'brute' && !['launch', 'fall', 'held', 'dormant'].includes(o.state) && !o.rival?.friend && Math.abs(o.p.y - P.p.y) < 1 && hdist(o.p, P.p) < r + T.enemy[o.spawn.kind].r); }
+  /** The many may die of it. One worth a fight of his own is only thrown. */
+  private cost(o: Enemy, h: Thrown) { return { dmg: o.common ? h.dmg : Math.max(0, Math.min(h.dmg, o.hp - 1)), poise: 60, push: h.push }; }
+  private flail(w: Thrown & { turns: readonly (readonly [number, number])[] }, e: Enemy, from: number, to: number) {
+    const k = w.turns, P = this.s.player, end = k[k.length - 1][0]; if (to < k[0][0] || from >= end) return; const at = (t: number) => { let i = 0; while (i < k.length - 2 && t > k[i + 1][0]) i++; return k[i][1] + (k[i + 1][1] - k[i][1]) * clamp((t - k[i][0]) / (k[i + 1][0] - k[i][0]), 0, 1); }, a = at(from), by = at(to) - a; if (by <= 0) return;
+    for (const o of this.about(w.r, e)) { const yaw = yawOf(o.p.x - P.p.x, o.p.z - P.p.z), rel = ((((yaw - P.yaw) * 180 / Math.PI - a) % 360) + 360) % 360; if (rel > by) continue; const r = fwd(yaw), f = { x: r.z * 0.6 + r.x * 0.8, z: -r.x * 0.6 + r.z * 0.8 }; this.toss(o, { ...this.cost(o, w), force: 2.4 }, f, w.up); this.s.hitstop = Math.max(this.s.hitstop, 1); }
+  }
   /** One tick of a finisher. Nobody may touch either of the two. */
   finishing() {
     const s = this.s, P = s.player, X = P.fin!, F = FINISH[X.id], e = s.enemies.find(o => o.id === X.foe)!; P.t += DT * (X.rate - 1); const u = clamp(P.t / (0.14 * X.rate), 0, 1); // On a moving deck both ends of the step go with it.
@@ -318,9 +326,10 @@ export class Fight {
     if (u >= 1 && X.far === undefined) X.far = this.far(X.id, X.to); if (X.far) { const w = clamp((P.t - 0.14) / (F.dur - 0.14), 0, 1), k = w * w * (3 - 2 * w); P.p.x += X.far.x * k; P.p.y += X.far.y * k; P.p.z += X.far.z * k; } X.at = { ...P.p };
     for (const q of X.slid ?? []) { const o = s.enemies.find(k => k.id === q.id); if (o && u < 1) { o.p.x = q.from.x + (q.to.x - q.from.x) * u; o.p.z = q.from.z + (q.to.z - q.from.z) * u; } else if (o) { o.p.x = q.to.x; o.p.z = q.to.z; } }
     if (u >= 1) X.slid = undefined; const L = executionOf(X.id), two = L?.second && X.also && P.t >= L.second.dies ? this.foe(X.also) : undefined; if (two) { X.also = null; const f = fwd(P.yaw); two.lost = [...L!.beats.find(b => b.at === L!.second!.dies)?.lost2 ?? []]; two.blow = { x: f.x, z: f.z, force: 1, way: 'left' }; this.slay(two, 'finish', two.hp, 'broken'); }
+    if (L?.swing) this.flail(L.swing, e, P.t - DT * X.rate, P.t);
     const next = F.stops[X.stop]; if (next && P.t >= next.at) { X.stop++; s.hitstop = X.rate > 1 ? Math.ceil(next.ticks * 0.4) : next.ticks; const Q = quickOf(X.id), o = X.also && !X.killed && !L ? this.foe(X.also) : undefined; if (o && hdist(o.p, P.p) < T.quick.also + 1.6) { const f = fwd(yawOf(o.p.x - P.p.x, o.p.z - P.p.z)); o.lost = X.id === 'skewer' ? [] : X.id === 'whirl' ? ['head'] : this.sever('left', 'front', true); o.blow = { x: f.x, z: f.z, force: Q ? Q.force : 2.6, way: X.id === 'skewer' ? 'thrust' : 'left' }; this.pain(o, 'down', 'front', 'left'); X.also = null; this.slay(o, 'finish', o.hp, 'down', f, 2.6); } s.emit({ t: 'hit', p: { ...e.p }, target: e.id, heavy: true, move: 'finish', dmg: 0, react: 'broken' }); }
     if (!X.killed && P.t >= F.kill) {
-      X.killed = true; const f = fwd(P.yaw), dmg = e.hp, Q = quickOf(X.id); if (L) e.lost = [...L.beats.find(b => b.at === L.kill)?.lost ?? []]; else if (Q) e.lost = [...Q.lost]; else if (e.common || e.spawn.kind === 'umbra' && s.rand() < 0.5) e.lost = X.id === 'front1' || X.id === 'wall' ? ['head'] : X.id === 'front2' ? s.rand() < 0.5 ? ['half'] : ['armR', 'head'] : X.id === 'ground' ? ['head'] : []; e.blow = { x: f.x, z: f.z, force: X.id === 'ledge' ? 4.5 : Q ? Q.force : 1, way: X.id === 'back' ? 'thrust' : Q ? Q.way : 'left' }; if (e.common) this.awe(e.p, 4, e.id); this.slay(e, 'finish', dmg, 'broken', L ? undefined /* where a long one lays him, he lies */ : f, X.id === 'ledge' ? 4.5 : Q ? Math.max(0.3, Q.force * 0.7) : 0.3); if (X.id === 'ledge') e.hurled = 2;
+      X.killed = true; if (L?.ring) for (const o of this.about(L.ring.r, e)) this.toss(o, { ...this.cost(o, L.ring), force: 1.6 }, fwd(yawOf(o.p.x - P.p.x, o.p.z - P.p.z)), L.ring.up); const f = fwd(P.yaw), dmg = e.hp, Q = quickOf(X.id); if (L) e.lost = [...L.beats.find(b => b.at === L.kill)?.lost ?? []]; else if (Q) e.lost = [...Q.lost]; else if (e.common || e.spawn.kind === 'umbra' && s.rand() < 0.5) e.lost = X.id === 'front1' || X.id === 'wall' ? ['head'] : X.id === 'front2' ? s.rand() < 0.5 ? ['half'] : ['armR', 'head'] : X.id === 'ground' ? ['head'] : []; e.blow = { x: f.x, z: f.z, force: X.id === 'ledge' ? 4.5 : Q ? Q.force : 1, way: X.id === 'back' ? 'thrust' : Q ? Q.way : 'left' }; if (e.common) this.awe(e.p, 4, e.id); this.slay(e, 'finish', dmg, 'broken', L ? undefined /* where a long one lays him, he lies */ : f, X.id === 'ledge' ? 4.5 : Q ? Math.max(0.3, Q.force * 0.7) : 0.3); if (X.id === 'ledge') e.hurled = 2;
       P.hp = Math.min(T.hp, P.hp + T.finish.heal); if (s.level.ire && P.wrath <= 0) P.ire += (T.ire.parry - P.ire) * 0.7;
     }
     if (P.t >= F.dur) { this.leave(); s.set('ground'); this.token = Math.max(this.token, X.rate > 1 || quickOf(X.id) ? 0.1 : T.finish.rest); }
