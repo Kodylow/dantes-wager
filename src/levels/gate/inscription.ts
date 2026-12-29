@@ -1,0 +1,12 @@
+/** Inferno 3.1-9, Longfellow, as carved. A test holds it to the poem. */
+export const INSCRIPTION = [
+  'Through me the way is to the city dolent;',
+  'Through me the way is to eternal dole;',
+  'Through me the way among the people lost.',
+  'Justice incited my sublime Creator;',
+  'Created me divine Omnipotence,',
+  'The highest Wisdom and the primal Love.',
+  'Before me there were no created things,',
+  'Only eterne, and I eternal last.',
+  'All hope abandon, ye who enter in!',
+];
