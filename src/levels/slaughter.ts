@@ -9,7 +9,7 @@ for (let i = 0; i < MANY; i++) {
 }
 k.enemy('big1', 'brute', 0, 0, -5.6, 'first-giant', { dormant: true }); k.enemy('captain', 'umbra', -9, 0, 1, 'captain', { dormant: true, rank: 'elite' });
 k.enemy('big2', 'brute', -9, 0, -8, 'giants', { dormant: true }); k.enemy('big3', 'brute', 10, 0, -8, 'giants', { dormant: true });
-k.go('fight', 0, 0, 1); k.go('fight', 0, 0, 0);
+k.go('fight', 0, 0, 1); k.go('fight', 0, 0, 0); k.go('interact', 0, 0, 0);
 const z1 = { x: 0, z: 1 }, x1 = { x: 1, z: 0 };
 export default level(k, {
   id: 'slaughter', place: 'arena', title: 'The Court of Dis', canto: 'Cantos VIII–IX', spawn: at(0, 0, 8.5), yaw: 0, foes: 'common', mood: arena.mood,

@@ -118,7 +118,7 @@ export class Rites implements Keeper {
   private slipped = new Map<string, number>();
   /** Once a tick: what he holds stays in his hand, the rest flies, burns, melts, and meets bodies. */
   private loose() {
-    const s = this.s, P = s.player, M = s.matter, H = P.hand, h = M.held('hero'); if (!M.wells.length && !M.bodies.length) return;
+    const s = this.s, P = s.player, M = s.matter, H = P.hand, h = M.held('hero'); if (!M.wells.length && !M.bodies.length && !M.courses.length) return;
     if (h) { if (H && (H.phase === 'take' || H.phase === 'hold') && H.element === h.kind) { h.m = H.size; M.carry('hero', P.p, P.yaw); } else M.throwIt('hero', { x: P.vel.x * 0.5, y: -2.5, z: P.vel.z * 0.5 }); }
     M.step(P.state === 'dead' ? undefined : P.p); for (const m of M.drain()) { s.emit({ t: 'matter', p: { ...m.p }, m }); if (m.t === 'hit') this.met(m); }
     // Whoever burns sets light to what he runs through.
