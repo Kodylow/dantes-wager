@@ -3,6 +3,8 @@ import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Vector3, type 
 import type { Cut } from '../../sim/rivals/record.ts';
 
 const PART = (n: string) => /Neck2|Head/.test(n) ? 1 : /^Left(Arm|Fore|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(n) ? 2 : /^Right(Arm|Fore|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(n) ? 3 : /^Left(Leg|Shin|Foot|Toe)/.test(n) ? 4 : /^Right(Leg|Shin|Foot|Toe)/.test(n) ? 5 : /Spine2|Chest|Neck1|Shoulder/.test(n) ? 6 : 0;
+/** The same for a dog. Only its neck and the left foreleg, from the elbow down, are ever cut. */
+const DOG = (n: string) => /Neck2|Head|Jaw|Ear/.test(n) ? 1 : /^ForeL[345]/.test(n) ? 4 : 0;
 /** The parts that go with each cut. */
 const GOES: Record<Exclude<Cut, 'whole'>, number[]> = { head: [1], armL: [2], armR: [3], leg: [4], half: [1, 2, 3, 6] };
 export const CUTS = ['head', 'armL', 'armR', 'leg', 'half'] as const;
@@ -12,8 +14,8 @@ export const JOINT: Record<Exclude<Cut, 'whole'>, string> = { head: 'Neck2', arm
 export class Carver {
   private mesh: SkinnedMesh; private own: Uint8Array; private tri: ArrayLike<number>; private weld: Uint32Array; private made = new Map<string, BufferGeometry>(); private rest: Float32Array;
   /** `mesh` must carry `grain`, where each of its points is on the body at rest, in metres. */
-  constructor(mesh: SkinnedMesh) {
-    this.mesh = mesh; const g = mesh.geometry, n = g.getAttribute('position').count, ji = g.getAttribute('skinIndex'), jw = g.getAttribute('skinWeight'), names = mesh.skeleton.bones.map(b => PART(b.name)), P = this.rest = g.getAttribute('grain').array as Float32Array; this.own = new Uint8Array(n); this.tri = g.index!.array; this.weld = new Uint32Array(n);
+  constructor(mesh: SkinnedMesh, dog = false) {
+    this.mesh = mesh; const g = mesh.geometry, n = g.getAttribute('position').count, ji = g.getAttribute('skinIndex'), jw = g.getAttribute('skinWeight'), names = mesh.skeleton.bones.map(b => (dog ? DOG : PART)(b.name)), P = this.rest = g.getAttribute('grain').array as Float32Array; this.own = new Uint8Array(n); this.tri = g.index!.array; this.weld = new Uint32Array(n);
     const at = new Map<string, number>(); for (let i = 0; i < n; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (jw.getComponent(i, k) > w) { w = jw.getComponent(i, k); b = ji.getComponent(i, k); } this.own[i] = names[b]!; const key = `${Math.round(P[i * 3]! * 2000)},${Math.round(P[i * 3 + 1]! * 2000)},${Math.round(P[i * 3 + 2]! * 2000)}`, had = at.get(key); if (had === undefined) at.set(key, i); this.weld[i] = had ?? i; }
     this.scars(n);
   }

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import poem from '../content/poem/longfellow.json';
 import { Bot, EXPERT, NOVICE } from '../src/bot/bot.ts';
 import { LEVELS } from '../src/levels/index.ts';
-import { FORMS, MARKS, movesFor } from '../src/sim/rivals/forms.ts';
-import { born, recall, type Cut, type Rival } from '../src/sim/rivals/record.ts';
+import { FORM_LIST, MARKS, movesFor } from '../src/sim/rivals/forms.ts';
+import { born, recall, type Cut, type Kind, type Rival } from '../src/sim/rivals/record.ts';
 import { RIVAL, SLOT_IDS, type RivalEvent } from '../src/sim/rivals/rivals.ts';
 import { NAMES, say } from '../src/sim/rivals/words.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -26,7 +26,7 @@ const face = (d: ReturnType<typeof duel>, dist = 1.6) => { const { s, e } = d, P
 const wade = (seed: number, secs: number, who = EXPERT, kept: Rival[] = []) => { const s = new Sim(LEVELS.slaughter, seed, {}, kept), b = new Bot(s, who, seed), log: Told[] = []; while (s.time < secs && !s.done) { while (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) if (e.t === 'rival') log.push({ ...e, at: s.time }); } return { s, log }; };
 
 describe('men who come back', () => {
-  it('quote the poem word for word', () => { for (const v of [DONE, ...Object.values(FORMS).map(f => f.verse), ...Object.values(MARKS).map(m => m.verse)]) expect(v.text).toBe((poem as unknown as Record<string, string[]>)[v.ref[0]]!.slice(v.ref[1] - 1, v.ref[2]).join('\n')); });
+  it('quote the poem word for word', () => { for (const v of [DONE, ...FORM_LIST.map(f => f.verse), ...Object.values(MARKS).map(m => m.verse)]) expect(v.text).toBe((poem as unknown as Record<string, string[]>)[v.ref[0]]!.slice(v.ref[1] - 1, v.ref[2]).join('\n')); });
   it('begin with the one in the poem: beheaded in the first moments, back within half a minute with his head in his hand', () => {
     for (const seed of [1, 2, 3]) { const { log, s } = wade(seed, 30), first = log[0]!; expect(first.phase).toBe('marked'); expect(first.at).toBeLessThan(12); const r = s.rivals.list[0]!; expect(r.deeds[0]!.cut).toBe('head'); const back = log.find(e => e.phase === 'stand')!; expect(back.rival).toBe(r.id); expect(back.at).toBeLessThan(28); }
   });
@@ -36,7 +36,7 @@ describe('men who come back', () => {
 });
 
 describe('in the story', () => {
-  it('come now and then: never two in a minute, and never on top of a player who is struggling or has a giant on his hands', () => { for (const id of ['avarice', 'violence', 'cocytus'] as const) for (const [who, seed] of [[EXPERT, 1], [NOVICE, 2]] as const) { const s = new Sim(LEVELS[id]!, seed, {}, [man('head')]), b = new Bot(s, who, seed); let gone = -99, came = 0; while (s.time < 300 && !s.done) { if (s.cutscene) { s.endCutscene(); continue; } const was = !!s.rivals.here; for (const e of s.step(b.think())) if (e.t === 'rival' && e.phase === 'enter') { came++; expect(s.time - gone).toBeGreaterThan(55); expect(s.ease).toBe(1); expect(s.enemies.filter(e => e.spawn.kind === 'brute' && !['idle', 'dormant', 'dead'].includes(e.state))).toEqual([]); } if (was && !s.rivals.here) gone = s.time; } expect(came).toBeGreaterThan(0); } });
+  it('come now and then: never two in a minute, and never on top of a player who is struggling or has a giant on his hands', () => { for (const id of ['avarice', 'violence', 'cocytus'] as const) for (const [who, seed] of [[EXPERT, 1], [NOVICE, 2]] as const) { const s = new Sim(LEVELS[id]!, seed, {}, [man('head')]), b = new Bot(s, who, seed); let gone = -99, came = 0; while (s.time < 300 && !s.done) { if (s.cutscene) { s.endCutscene(); continue; } const was = !!s.rivals.here; for (const e of s.step(b.think())) if (e.t === 'rival' && e.phase === 'enter') { came++; expect(s.time - gone).toBeGreaterThan(55); expect(s.ease).toBe(1); expect(s.enemies.filter(e => !e.rival && e.spawn.kind === 'brute' && !['idle', 'dormant', 'dead'].includes(e.state))).toEqual([]); } if (was && !s.rivals.here) gone = s.time; } expect(came).toBeGreaterThan(0); } });
 });
 
 describe('the rule: one man’s record is changed only by what he and Dante did', () => {
@@ -44,7 +44,7 @@ describe('the rule: one man’s record is changed only by what he and Dante did'
     const watch = (seed: number) => { const s = new Sim(LEVELS.slaughter, seed), b = new Bot(s, seed % 2 ? NOVICE : EXPERT, seed); let changes = 0; while (s.time < 100 && !s.done) { while (s.cutscene) s.endCutscene(); const was = new Map(s.rivals.list.map(r => [r.id, JSON.stringify(r)])), then = s.rivals.here?.rival?.r.id, ev = s.step(b.think()).filter(e => e.t === 'rival').map(e => e.rival); for (const r of s.rivals.list) if (was.has(r.id) && was.get(r.id) !== JSON.stringify(r)) { changes++; const now = s.rivals.here?.rival?.r.id; expect(ev.includes(r.id) || now === r.id || then === r.id).toBe(true); } } return changes; };
     expect(watch(1) + watch(2) + watch(3)).toBeGreaterThan(10);
   });
-  it('has no rank, station or tie to another in it', () => { expect(Object.keys(born(0, 0, 0)).sort()).toEqual(['brand', 'cut', 'deaths', 'deeds', 'id', 'last', 'met', 'name', 'past', 'said', 'seed', 'state', 'wins']); });
+  it('has no rank, station or tie to another in it', () => { expect(Object.keys(born(0, 0, 0)).sort()).toEqual(['brand', 'cut', 'deaths', 'deeds', 'id', 'kind', 'last', 'met', 'name', 'past', 'said', 'seed', 'state', 'wins']); });
 });
 
 describe('the wound becomes the weapon', () => {
@@ -68,6 +68,29 @@ describe('he sees what is far and not what is near', () => {
   });
   it('is undone by a blow he has never had, once he has shown his hand', () => { const d = duel(man('whole', { past: { light1: 9 } })), { s, e, log } = d; face(d); d.run(0.03, { attack: true }); d.run(0.2); const was = e.poise; s.rivals.bitten(e, 'wheel'); expect(e.poise).toBe(was - RIVAL.read.shaken); d.tick(); s.rivals.bitten(e, 'light1'); expect(log.filter(x => x.phase === 'turned').length).toBe(1); expect(e.poise).toBeGreaterThanOrEqual(was - RIVAL.read.shaken); });
   it('breaks the finisher that killed him last time, once', () => { const d = duel(man('whole', { last: 'finish' })), { s, e, log } = d; const press = () => { face(d); e.hp = 30; e.state = 'broken'; e.t = 3; e.poise = 0; d.run(0.03, { attack: true }); d.run(0.1); }; press(); expect(log.some(x => x.phase === 'deny')).toBe(true); expect(s.player.state).toBe('hurt'); expect(s.player.hp).toBe(100); d.run(1); press(); expect(s.player.state).toBe('finish'); });
+});
+
+describe('those who are not men', () => {
+  /** As `duel`, in a court where every kind of them has been. */
+  const meet = (kind: Kind, cut: Cut, more: Partial<Rival> = {}) => {
+    const l = LEVELS.slaughter!, near = (LEVELS.avarice!.enemies.filter(e => e.kind === 'hound' || e.kind === 'archer')).map(e => ({ ...e, id: `x${e.id}`, dormant: true })), s = new Sim({ ...l, enemies: [...l.enemies, ...near], horde: undefined, sent: undefined, rivals: { first: 0, back: 500, most: 4 } }, 1, {}, [{ ...man(cut, { past: {} }), kind, ...more }]), log: Told[] = []; while (s.cutscene) s.endCutscene();
+    const tick = (i: Partial<Input> = {}) => { const out = s.step({ ...NO_INPUT, look: 0, ...i }); for (const e of out) if (e.t === 'rival') log.push({ ...e, at: s.time }); return out; }, h = s.enemies.find(e => e.id === 'h0')!; for (let n = 0; n < 1500 && !s.rivals.here?.rival; n++) { s.player.hp = 100; h.state = 'chase'; h.p = { x: 12, y: 0, z: 9 }; tick(); } h.state = 'dormant'; const e = s.rivals.here!; expect(e.spawn.kind).toBe(kind); return { s, e, log, tick, run: (secs: number, i: Partial<Input> = {}) => { const out: SimEvent[] = []; for (let n = 0; n < secs * 60; n++) { s.player.hp = Math.max(s.player.hp, 60); out.push(...tick(i)); } return out; } };
+  };
+  it('each begins with what only he does', () => { for (const [kind, cut, own] of [['brute', 'head', 'bowl'], ['brute', 'armL', 'thrash'], ['brute', 'whole', 'quake'], ['hound', 'head', 'fetch'], ['hound', 'leg', 'leap'], ['hound', 'whole', 'bay'], ['archer', 'armL', 'fan'], ['archer', 'whole', 'volley']] as const) { const d = meet(kind, cut), first = d.run(9).find(e => e.t === 'windup'); expect(first && 'move' in first && first.move, `${kind} ${cut}`).toBe(own); } });
+  it('a giant’s head strikes whoever stands in its way, misses whoever leaves it, and leaves him blind', () => {
+    for (const stay of [true, false]) { const { s, e, log, tick } = meet('brute', 'head'); let struck = false; for (let n = 0; n < 700 && !log.some(x => x.phase === 'found'); n++) { const H = e.rival!.head, out = tick({ mx: !stay && H && n % 2 ? 1 : 0, dodge: !stay && !!H && n % 2 === 0 }); struck ||= out.some(x => x.t === 'hurt' && x.move === 'bowl'); if (e.rival!.head) expect(s.rivals.blind(e)).toBe(true); } expect(log.some(x => x.phase === 'sent')).toBe(true); expect(struck).toBe(stay); expect(log.some(x => x.phase === 'found')).toBe(true); }
+  });
+  it('an archer looses three', () => { for (const cut of ['armL', 'whole'] as const) { const { run } = meet('archer', cut); let n = 0, best = 0; for (let k = 0; k < 9 * 60; k++) { for (const e of run(1 / 60, { mx: k % 2 ? 1 : 0, dodge: k % 40 === 0 })) { if (e.t === 'windup') n = 0; if (e.t === 'shoot') best = Math.max(best, ++n); } } expect(best).toBe(3); } });
+  it('once an arrow of three has struck him, the rest are not loosed', () => { const { s, run } = meet('archer', 'whole'); s.player.state = 'ground'; let hit = 0, after = 0; for (let n = 0; n < 1200 && !hit; n++) for (const e of run(1 / 60)) if (e.t === 'hurt') hit = s.time; expect(hit).toBeGreaterThan(0); for (const e of run(1.2)) if (e.t === 'shoot') after++; expect(after).toBe(0); });
+  it('an archer who died of his own arrow has it out of the air, once', () => { const { s, e, log, tick } = meet('archer', 'whole', { last: 'arrow' }), back = () => { s.arrows = [{ id: 999, p: { x: e.p.x, y: e.p.y + 1.1, z: e.p.z + 0.5 }, vel: { x: 0, y: 0, z: -20 }, from: { ...s.player.p }, shooter: e.id, dmg: 1, t: 0, returned: true }]; }; while (e.state === 'vault') tick(); const hp = e.hp; back(); tick(); expect(log.some(x => x.phase === 'caught')).toBe(true); expect(e.hp).toBe(hp); expect(s.arrows[0]!.returned).toBe(false); back(); tick(); expect(e.hp).toBeLessThan(hp); });
+  it('a giant who falls to him is remembered, and comes back with that wound; and only one giant at a time', () => {
+    const s = new Sim(LEVELS.slaughter, 1); while (s.cutscene) s.endCutscene(); const [a, b] = ['big1', 'big2'].map(id => s.enemies.find(e => e.id === id)!); for (const e of [a!, b!]) { e.state = 'chase'; s.fight.slay(e, 'heavy', 1); } const r = s.rivals.list; expect(r.map(q => q.kind)).toEqual(['brute']); expect(a!.lost).toEqual([r[0]!.cut]); });
+  it('come only where their kind lives, and a dog says nothing', () => { const kinds = (id: string) => new Set(new Sim(LEVELS[id]!, 1).rivals.spawns().map(p => p.kind)); expect([...kinds('slaughter')]).toEqual(['umbra', 'brute']); expect([...kinds('violence')]).toEqual(['umbra', 'hound', 'archer']); expect(say({ ...man('head'), kind: 'hound' }, 'head')).toBe(''); });
+  it('in a story, no archer comes while another is shooting at him', () => {
+    for (const other of [true, false]) { const l = LEVELS.violence!, s = new Sim({ ...l, rivals: { first: 0, back: 0, most: 2, apart: 1 } }, 1, {}, [{ ...man('whole', { past: {} }), kind: 'archer' }]); while (s.cutscene) s.endCutscene(); const [a, m] = ['archer', 'umbra'].map(k => s.enemies.find(e => e.spawn.kind === k && e.spawn.group !== 'rivals')!), near = (e: typeof a) => { e!.state = 'chase'; e!.hp = 50; e!.p = { ...s.player.p, x: s.player.p.x + 6 }; };
+      for (let n = 0; n < 900 && !s.rivals.here; n++) { s.player.hp = 100; near(m); if (other) near(a); s.step({ ...NO_INPUT }); } expect(!!s.rivals.here).toBe(!other); }
+  });
+  it('one kept from before there were others is a fiend', () => { const { kind: _, ...old } = man('head'); expect(recall([old], NAMES.length)[0]!.kind).toBe('umbra'); });
 });
 
 describe('what is owed', () => {
