@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, type Material } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
 import { PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
@@ -77,12 +77,22 @@ function shard(o: Soup, v: number[][], faces: number[][], wear: number[], deep: 
   const m = [0, 1, 2].map(i => v.reduce((a, p) => a + p[i], 0) / v.length), k = v.map((p, i) => o.vert(p[0], p[1], p[2], TINT.rock, wear[i], 0, 0, deep));
   for (const f of faces) for (let i = 1; i + 1 < f.length; i++) { const a = v[f[0]], b = v[f[i]], c = v[f[i + 1]], u = [0, 1, 2].map(j => b[j] - a[j]), w = [0, 1, 2].map(j => c[j] - a[j]); const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], out = n[0] * (a[0] - m[0]) + n[1] * (a[1] - m[1]) + n[2] * (a[2] - m[2]) > 0; o.idx.push(k[f[0]], out ? k[f[i]] : k[f[i + 1]], out ? k[f[i + 1]] : k[f[i]]); }
 }
-/** A dike's long edges, broken: steep spurs shouldering out below the lip, and stumps of an old kerb along it. Neither changes where a foot can stand. */
+/** Its flanks stay shallow, or the low sun would pick them out like paper. A blunt pier of the dike's own rock, bulging from its face: beds jut and recede down it, its head slopes too steeply to stand on. */
+function buttress(o: Soup, x: number, w: number, z: number, e: number, out: number, top: number, tall: number, id: number, far: boolean) {
+  const nu = far ? 3 : Math.max(4, Math.round(w / 0.9)), nv = far ? 4 : 11;
+  o.grid(nu, nv, (i, j) => {
+    const u = i / nu, v = Math.pow(j / nv, 1.35), ends = i === 0 || i === nu, bed = Math.floor(v * tall / 1.15), y = v * tall + (j && j < nv ? (hash(i, j, id) - 0.5) * 0.45 : hash(i, 3, id) * 0.8);
+    const body = smooth(0, 2.6 + hash(i, 5, id), y) * (1 - 0.75 * v * v), side = smooth(0, 0.42, Math.min(u, 1 - u)), jut = ((hash(bed, id, 2) - 0.5) * 0.4 + (hash(i, j, id + 7) - 0.5) * 0.16) * side;
+    const go = ends || j === 0 || j === nv ? -0.2 : Math.max(-0.1, Math.min(out, w * 0.2) * body * side + jut);
+    return o.vert(x + u * w + (hash(bed, id, i > nu / 2 ? 8 : 9) - 0.5) * 0.6, top - y, z + e * go, TINT.rock, 0, 0, 0, 1 + y);
+  }, e > 0);
+}
+/** A dike's long edges, broken: blunt buttresses under the lip, and stumps of an old kerb along it. Neither changes where a foot can stand. */
 function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: boolean) {
   const top = s.c.y + s.h.y, clear = (x: number, z: number, m: number) => !near.some(q => q !== s && q.c.y + q.h.y > top - 6 && q.c.y - q.h.y < top + 1 && inside(q, x, q.c.y, z, m));
   for (const e of [-1, 1]) for (let x = s.c.x - s.h.x + 1.5, i = 0; x < s.c.x + s.h.x - 3; i++) {
-    const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 2 + a * a * 10, z = s.c.z + e * s.h.z, m = x + w * (0.12 + b * 0.76), out = (0.35 + c * 1.3) * Math.min(1.15, 0.5 + w / 9), d = 0.25 + b * 0.5, foot = 7 + a * 8 + b * 5;
-    if (clear(m, z + e * out, 1.3) && c > 0.18) shard(o, [[x, top - d - a * 2, z - e * 0.4], [m, top - d, z - e * 0.4], [x + w, top - d - c * 2.4, z - e * 0.4], [x + w * (0.1 + b * 0.35), top - d - 2.6 - a * 3, z + e * out], [x + w * (0.6 + a * 0.35), top - d - 3.4 - b * 3, z + e * out * 0.75], [x + w * 0.1, top - foot, z - e * 0.5], [x + w * 0.9, top - foot * 0.8, z - e * 0.5]], [[0, 1, 3], [1, 4, 3], [1, 2, 4], [0, 3, 5], [2, 6, 4], [3, 4, 6, 5]], [0.5, 0.6, 0.5, 0, 0, 0, 0], 4);
+    const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 3 + a * a * 11, z = s.c.z + e * s.h.z, m = x + w * (0.12 + b * 0.76), out = (0.35 + c * 1.3) * Math.min(1.15, 0.5 + w / 9), d = 0.35 + b * 1.1, foot = 7 + a * 8 + b * 5;
+    if (clear(m, z + e * out, 1.3) && c > 0.18) buttress(o, x, w, z, e, out, top - d, foot, hash(i, id, 41 + e) * 900 | 0, far);
     if (!far && a > 0.35) { const l = 0.9 + b * 2.6, h = 0.09 + c * 0.13, z1 = z - e * (0.1 + c * 0.12), z2 = z - e * (0.6 + a * 0.6), x1 = x + b * 0.8; if (clear(x1 + l / 2, z, 0.8)) shard(fine, [[x1, top - 0.1, z1], [x1 + l, top - 0.1, z1], [x1 + l * 0.94, top - 0.1, z2], [x1 + 0.15, top - 0.1, z2], [x1 + 0.12, top + h, z1 - e * 0.05], [x1 + l * 0.9, top + h * 0.75, z1 - e * 0.05], [x1 + l * 0.86, top + h * 0.8, z2 + e * 0.07], [x1 + 0.25, top + h * 0.9, z2 + e * 0.07]], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [0, 0, 0, 0, 0.9, 0.9, 0.6, 0.6], 0); }
     x += w * (0.45 + c * 1.3);
   }
@@ -108,7 +118,7 @@ export const stone: PropSet = {
   'malebolge:vista': () => { const g = new Group(); for (const o of vista(STONES)) if (o.n) g.add(mesh(o.build(), false)); return g; },
   'malebolge:sinks': () => {
     const g = new Group();
-    for (const [n, y, m] of [[5, PITCH_Y, sinkMaterial({ base: 0x050405, hi: 0x120d0b, glow: 0xb8380c, rough: 0.62, size: 2.1, rate: 0.35 })], [2, FILTH_Y, sinkMaterial({ base: 0x17160b, hi: 0x4a452a, glow: 0x000000, rough: 0.38, size: 1.3, rate: 0.16 })]] as [number, number, MeshStandardNodeMaterial][]) {
+    for (const [n, y, m] of [[5, PITCH_Y, sinkMaterial({ base: 0x060505, hi: 0x3a3430, glow: 0x8a2408, size: 2.1, rate: 0.35 })], [2, FILTH_Y, sinkMaterial({ base: 0x1d1b0c, hi: 0x5a5430, glow: 0x3c3a0a, size: 1.3, rate: 0.16 })]] as [number, number, Material][]) {
       const a = strip(n, y); const q = new Mesh(a, m); q.receiveShadow = true; g.add(q);
     } return g;
   },

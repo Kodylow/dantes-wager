@@ -1,6 +1,6 @@
-import { Color, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
+import { Color, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import { DEPTH, DIKE, dikeTop, DITCH, FIRST } from '../../../levels/malebolge/layout.ts';
-import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionWorld, select, sin, smoothstep, sqrt, step, time, transformNormalToView, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionWorld, select, sin, smoothstep, sqrt, step, time, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
 
 /** The level's key light, for the engraver's hatching: lines thicken where a face turns from it. */
 const KEY = uniform(new Vector3(-0.55, 0.7, 0.35).normalize());
@@ -84,15 +84,22 @@ function boil(size: number, rate: number, big: number) {
   const nrm = vec3(d.x.div(R), sqrt(max(0, float(1).sub(r.mul(r)))).add(0.25), d.y.div(R)).normalize();
   return { dome, ring, nrm, r };
 }
-export function sinkMaterial(o: { base: number; hi: number; glow: number; rough: number; size: number; rate: number }) {
-  const m = new MeshStandardNodeMaterial({ metalness: 0.1 }), p: any = positionWorld, b = boil(o.size, o.rate, 0.27), s = boil(o.size * 0.37, o.rate * 1.8, 0.24), close: any = smoothstep(55, 14, distance(p, cameraPosition));
-  const w = mx_noise_float(vec3(p.x.mul(0.16), time.mul(0.05), p.z.mul(0.34))), f: any = mx_noise_float(vec3(p.x.mul(0.7).add(w.mul(3)), time.mul(0.13), p.z.mul(0.7)));
-  const lines: any = smoothstep(0.09, 0.0, abs(f)), base = new Color(o.base), hi = new Color(o.hi), glow = new Color(o.glow);
-  const rgb = (c: Color) => vec3(c.r, c.g, c.b);
-  m.colorNode = mix(rgb(base), rgb(hi), clamp(lines.mul(0.45).add(max(b.ring, s.ring).mul(0.35)).add(smoothstep(0.7, 1, b.r).mul(b.dome).mul(0.5)), 0, 1));
-  m.emissiveNode = rgb(glow).mul(smoothstep(0.25, 0.7, w).mul(lines).mul(0.55).add(smoothstep(0.8, 1, b.r).mul(b.dome).mul(0.35)));
-  m.roughnessNode = (mix as any)(0.75, float(o.rough).add(lines.mul(0.2)), close);
-  const flat: any = (vec3 as any)(f.mul(0.22).mul(close), 1, w.mul(0.3).mul(close)).normalize();
-  m.normalNode = transformNormalToView((select as any)(b.dome.mul(close).greaterThan(0.3), b.nrm, (select as any)(s.dome.mul(close).greaterThan(0.5), s.nrm, flat)));
+/** Unlit, so no sun can bleach it: near black, with a heat of its own under the seams and round the bubbles. */
+export function sinkMaterial(o: { base: number; hi: number; glow: number; size: number; rate: number }) {
+  const m = new MeshBasicNodeMaterial(), rgb = (h: number) => { const c = new Color(h); return vec3(c.r, c.g, c.b); };
+  m.colorNode = Fn(() => {
+    const p: any = positionWorld, near: any = distance(p, cameraPosition), close: any = smoothstep(60, 14, near), b = boil(o.size, o.rate, 0.27), s = boil(o.size * 0.37, o.rate * 1.8, 0.24), eye: any = cameraPosition.sub(p).normalize(), half: any = KEY.add(eye).normalize();
+    const w: any = mx_noise_float(vec3(p.x.mul(0.16), time.mul(0.05), p.z.mul(0.34))), f: any = mx_noise_float(vec3(p.x.mul(0.7).add(w.mul(3)), time.mul(0.13), p.z.mul(0.7)));
+    const seam = smoothstep(0.07, 0, abs(f)), hot = smoothstep(0.0, 0.55, w), c: any = rgb(o.base).mul(mix(0.7, 1.4, smoothstep(-0.4, 0.5, f))).toVar();
+    c.addAssign(rgb(o.hi).mul(seam).mul(0.25).mul(mix(0.4, 1, close)));
+    c.addAssign(rgb(o.glow).mul(seam.mul(hot).mul(0.9).add(hot.mul(hot).mul(0.07))));
+    for (const [q, k] of [[b, 1], [s, 0.5]] as const) {
+      const on: any = q.dome.mul(close), rim = smoothstep(0.62, 1, q.r).mul(on);
+      c.assign(mix(c, rgb(o.base).mul(0.6), on.mul(0.8)));
+      c.addAssign(rgb(o.glow).mul(rim.add(q.ring.mul(close).mul(0.6))).mul(0.55 * k));
+      c.addAssign(rgb(o.hi).mul(dot(q.nrm, half).max(0).pow(28)).mul(on).mul(2.2 * k));
+    }
+    return c;
+  })();
   return m;
 }

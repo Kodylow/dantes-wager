@@ -54,16 +54,18 @@ type Lump = [number, number, number, number];
 const along = (p: V, q: V, ra: number, rb: number, n = 4): Lump[] => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, ra + (rb - ra) * t]; });
 /** Cloth thrown over lumps: it takes their tops, hangs in folds between them, and spreads into a ragged hem. */
 function shroud(lumps: Lump[], size: number, n: number, hex: number, fall = 1.9, seed = 0): BufferGeometry {
-  const g = new PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2), p = g.attributes.position;
+  const g = new PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2), p = g.attributes.position, dark: number[] = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i); let h = -9, hx = 0, hz = 0;
-    for (const [lx, ly, lz, r] of lumps) { const d = Math.hypot(x - lx, z - lz), e = r * 0.85, y = d < e ? ly + Math.sqrt(r * r - d * d) : ly + r * 0.53 - (d - e) * fall; if (y > h) { h = y; hx = lx; hz = lz; } }
-    const a = Math.atan2(x - hx, z - hz), d = Math.hypot(x - hx, z - hz), k = Math.min(1, d * 1.6);
-    h += (Math.sin(a * 9 + seed + hx * 5) * 0.05 + Math.sin(a * 17 + hz * 7 + seed) * 0.025) * k + Math.sin(x * 5.1 + z * 3.3 + seed) * 0.018;
+    for (const [lx, ly, lz, r] of lumps) { const d = Math.hypot(x - lx, z - lz), e = r * 0.85, y = d < e ? ly + Math.sqrt(r * r - d * d) : (ly + r * 0.53) * Math.exp(-(d - e) * fall / (ly + r * 0.53)) - (d - e) * 0.09; if (y > h) { h = y; hx = lx; hz = lz; } }
+    const a = Math.atan2(x - hx, z - hz), d = Math.hypot(x - hx, z - hz), k = Math.min(1, Math.max(0, d - 0.06) * 2.6);
+    // Folds: pinched ridges that fan out from whatever holds the cloth up, and break where two bodies meet.
+    const w = 1 - Math.abs(Math.sin(a * 4.5 + seed + hx * 5 + Math.sin(d * 5 + a * 2) * 0.55)) * 1.5, c = 1 - Math.abs(Math.sin(a * 8 + hz * 7 + seed + d * 2)) * 1.4, f = (w * 0.105 + c * 0.05) * k * Math.min(1, h * 3 + 0.3);
+    h += f + Math.sin(x * 5.1 + z * 3.3 + seed) * 0.02; dark.push(Math.min(1.25, Math.max(0.3, 0.8 + f * 6)) * (0.6 + 0.4 * Math.min(1, Math.max(0, h) * 2.5)));
     p.setY(i, h < 0.03 ? 0.012 + Math.max(-0.08, h * 0.1) : h);
   }
   const ix = g.index!, keep: number[] = []; for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map(j => ix.getX(i + j)); if (t.some(q => p.getY(q) > 0.0)) keep.push(...t); }
-  g.setIndex(keep); g.computeVertexNormals(); return tint(g, hex, 0.03);
+  g.setIndex(keep); g.computeVertexNormals(); const o = tint(g, hex), c = o.attributes.color as BufferAttribute; for (let i = 0; i < c.count; i++) { const k = dark[keep[i]]; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } return o;
 }
 /** The one thing left showing: a hand, open on the ground, wrist lost in cloth. */
 const hand = (x: number, y: number, z: number, yaw: number, s = 1): BufferGeometry => {
@@ -86,7 +88,7 @@ export function sick(rand: () => number): Object3D {
   for (let i = 0; i < 30; i++) lone[i % 2].push([(rand() < 0.5 ? -1 : 1) * (20 + rand() * 20), 0, (rand() < 0.5 ? -1 : 1) * (4 + rand() * 9), 0.95 + rand() * 0.2]);
   lay('lone0', () => one(bent, 0), lone[0]); lay('lone1', () => one(flat, 2), lone[1]); return g;
 }
-const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMaterial({ side: DoubleSide, vertexColors: true, roughness: 0.6 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.72, 0.34)).mul(smoothstep(1.7, 0, geo.y)).mul(0.5); return k; });
+const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMaterial({ side: DoubleSide, vertexColors: true, roughness: 0.6 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.72, 0.34)).mul(smoothstep(1.5, 0, geo.y)).mul(0.3); return k; });
 /** Sinon of Troy, propped on one arm, who "from acute fever" smokes "like unto a wet hand in winter" (30.92-99). */
 export function sinon(): Object3D {
   const l: Lump[] = [...along([0, 0.2, 0.1], [0.08, 0.6, 0.34], 0.17, 0.2), [0.12, 0.98, 0.3, 0.14], ...along([-0.1, 0.18, 0], [-0.24, 0.42, -0.4], 0.1, 0.08), ...along([-0.24, 0.42, -0.4], [-0.22, 0.08, -0.74], 0.08, 0.07), ...along([0.1, 0.15, 0], [0.22, 0.07, -0.94], 0.1, 0.07)];
@@ -141,7 +143,7 @@ export function trueWell(): Object3D {
 /** A giant over the rim, who from here is a tower (31.20-31). Square in plan, coursed like masonry, crowned like a keep; the haze sits on his shoulders. Height 26. */
 export function giant(): Object3D {
   const m = solid(once('giant', () => {
-    const torso = new LatheGeometry([[5.3, -14], [5.2, 0], [5, 5], [5.05, 10], [5.3, 13], [5.25, 15], [4.7, 16.6], [3.7, 17.5], [3.1, 18], [3, 19], [3.1, 21], [3.15, 23.2], [3.4, 23.3], [3.4, 24.3], [2.7, 24.35], [0.001, 24.2]].map(([r, y]) => new Vector2(r, y)), 40), p = torso.attributes.position;
+    const torso = new LatheGeometry([[5.3, -14], [5.2, 0], [5, 5], [5.05, 10], [5.3, 13], [5.2, 15], [4.9, 16.4], [4.3, 17.6], [3.7, 18.6], [3.35, 19.6], [3.1, 21], [3.15, 23.2], [3.4, 23.3], [3.4, 24.3], [2.7, 24.35], [0.001, 24.2]].map(([r, y]) => new Vector2(r, y)), 40), p = torso.attributes.position;
     // Circles pressed toward squares: a keep's plan, and a chest's.
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 / Math.pow(Math.pow(Math.abs(Math.sin(a)), 6) + Math.pow(Math.abs(Math.cos(a)), 6), 1 / 6), f = 1 + (k - 1) * 0.75; p.setX(i, p.getX(i) * f * 0.93); p.setZ(i, p.getZ(i) * f * (y < 18 ? 0.8 : 0.93) + (y > 18 ? 0.5 : 0)); }
     torso.computeVertexNormals(); const g: BufferGeometry[] = [torso];
@@ -150,8 +152,8 @@ export function giant(): Object3D {
     for (let i = 0; i < 12; i++) { const e = (i % 3 - 1) * 2.15, o = 2.95, [x, z] = [[e, o], [o, -e], [-e, -o], [-o, e]][Math.floor(i / 3)], h = i % 5 === 3 ? 0.6 : 1.35; g.push(new BoxGeometry(1.15, h, 1.15).translate(x, 24.3 + h / 2, z + 0.5)); } return tint(join(g), 0x3d3f45);
   }), once('giant-skin', () => {
     const k = new MeshStandardNodeMaterial({ roughness: 1 }), y = geo.y, row = floor(y.div(1.1)), a = atan(geo.x, geo.z).mul(4.5).add(row.mod(2).mul(0.5)), seam = smoothstep(0.07, 0.02, fract(y.div(1.1)).min(fract(y.div(1.1)).oneMinus())).max(smoothstep(0.05, 0.015, fract(a).min(fract(a).oneMinus()))), n = mx_noise_float(geo.mul(0.5));
-    const w = positionWorld, drift = mx_noise_float(vec3(w.x.mul(0.05).add(clock.mul(0.03)), w.y.mul(0.13), w.z.mul(0.05))), bank = smoothstep(8, 13, y.add(drift.mul(3))).mul(smoothstep(20.5, 16.5, y.add(drift.mul(3)))).mul(0.88).max(smoothstep(6, -2, y).mul(0.8)).max(0.42);
-    k.colorNode = mix(vec3(0.07, 0.073, 0.083), vec3(0.03, 0.031, 0.037), seam.mul(0.7)).mul(n.mul(0.4).add(1)).mul(bank.oneMinus()); k.emissiveNode = vec3(0.105, 0.118, 0.14).mul(bank); return k;
+    const w = positionWorld, drift = mx_noise_float(vec3(w.x.mul(0.05).add(clock.mul(0.03)), w.y.mul(0.13), w.z.mul(0.05))), bank = smoothstep(8, 13, y.add(drift.mul(3))).mul(smoothstep(20.5, 16.5, y.add(drift.mul(3)))).mul(0.96).max(smoothstep(6, -2, y).mul(0.8)).max(0.5);
+    k.colorNode = mix(vec3(0.07, 0.073, 0.083), vec3(0.03, 0.031, 0.037), seam.mul(0.7)).mul(n.mul(0.4).add(1)).mul(bank.oneMinus()); k.emissiveNode = vec3(0.125, 0.14, 0.166).mul(bank); return k;
   })); m.castShadow = false; return m;
 }
 /** "Less than night, and less than day" (31.10): a grey band behind the giants. It fades out for anyone still far up the ditches. */
