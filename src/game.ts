@@ -106,7 +106,7 @@ export class Game {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
     this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals());
     this.stage = new Stage(l); this.stage.renderer = this.r;
-    this.fx = new Fx(this.stage.scene, this.sim, this.r);
+    this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
     this.audio.level(l.id);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
@@ -154,13 +154,14 @@ export class Game {
     // A body held at contact stays in the very pose the blow found it in, or left it in.
     const held = this.paused || !s.cutscene && s.hitstop > 0; SUB.t = held ? 0 : this.acc; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen);
-    const stands = s.level.horde || s.cutscene ? null : SHOW.crowd(s); // whoever would stand before the lens of a long finisher
-    for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && !(stands && e.state !== 'held' && e.state !== 'dead' && stands(e.p)) && e.state !== 'dormant' && !(e.state === 'dead' && (e.spared ? e.t > 4 : this.fx.buried(e.id))); 
+    for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
       g.enemy?.(e, held || e.still > 0 ? 0 : run); }
-    this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } if (this.legion && !this.paused) for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k);
-    if (!s.cutscene) this.rail.follow(s, p, dt); this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
+    this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling);
+    if (!s.cutscene) this.rail.follow(s, p, dt); this.legion?.draw(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) { for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k); }
+    const stands = s.cutscene ? null : SHOW.crowd(s); if (stands) for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (!e.common && g.root.visible && !SHOW.owns(s, e.id) && e.state !== 'held' && (e.state !== 'dead' || e.t < 2) && stands(e.p)) g.root.visible = false; } // whoever would stand before the lens of a long finisher
+    this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen);
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p);
     this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000);

@@ -349,7 +349,7 @@ export class Nimrod extends Being<NimrodSpec> {
     if (back === 'hunt' || back === 'heaven') for (const s of this.flags.values()) { s.k = Math.min(s.k, 1) as 0 | 1; }
     this.holes.clear(); this.told.clear(); this.stage = 0; this.rage = 0; this.fist = 0; this.baits = Math.min(this.baits, 1);
     if (back === 'horn') { this.wounds.breast = this.wounds.throat = 0; this.tower = 1; this.crowned(h); h.place(this.world(this.onCrown(-4.6, 0.05, -1)), Math.atan2(this.crown().x, this.crown().z) + this.spec.yaw); return; }
-    if (back === 'babel') { this.phase = 'babel'; this.best = 0; this.fallen = -8; this.gone = 0; this.cycle = 0; this.tower = 1; this.hornState = 'rest'; this.wounds.breast = this.wounds.throat = 0; this.renew(h); if (this.phase === 'babel') this.stand(h, 3); return; }
+    if (back === 'babel') { this.phase = 'babel'; /* Every wall cut through is a turn of the tower kept. */ const from = [...WALLS].reverse().find(w => this.best > w && w < RAMP.length - 8), at = from === undefined ? 3 : from + 1; this.best = from === undefined ? 0 : at; this.fallen = at - 11; this.gone = 0; this.cycle = at; this.tower = 1; this.hornState = 'rest'; this.wounds.breast = this.wounds.throat = 0; this.renew(h); if (this.phase === 'babel') this.stand(h, at); return; }
     this.phase = back; this.cuts.L = Math.min(this.cuts.L, K.open - 1); this.cuts.R = Math.min(this.cuts.R, K.open - 1); this.renew(h);
   }
   override prompt(h: Host) {

@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshPhysicalNodeMaterial, Quaternion, Vector3, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three/webgpu';
+import { DynamicDrawUsage, Frustum, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshPhysicalNodeMaterial, Quaternion, Sphere, Vector3, type BufferGeometry, type Camera, type Material, type Mesh, type Object3D } from 'three/webgpu';
 import type { Live, Status } from '../../sim/combat/elements.ts';
 import type { V3 } from '../../sim/types.ts';
 import { fwd, rng } from '../../sim/math.ts';
@@ -20,21 +20,33 @@ export interface Hands { flame(h: Hearth): void; stamp(s: Stamp): void; lamp(p: 
 
 // ---- stones that rise, and break ----
 const ROCKS = 220;
-/** Jagged stones of one stuff in one draw. Some are placed by hand each frame; loose ones fall, bounce and lie until they sink away. */
+/** How large a stone must look, its size over its distance, to be drawn in full, to be drawn plainly and still cast a shadow, and to be drawn at all. 0.01 is about nine pixels of 1080. */
+const FULL = 0.09, PLAIN = 0.025, SEEN = 0.004;
+/** Where the picture is taken from, so that stones behind it or too far away are left out. Set each frame; without it every stone is drawn in full. */
+export const view = { on: false, eye: new Vector3(), sides: new Frustum(), all: new Matrix4(), ball: new Sphere(),
+  from(cam: Camera | null) { this.on = !!cam; if (!cam) return; cam.updateMatrixWorld(); this.eye.setFromMatrixPosition(cam.matrixWorld); this.sides.setFromProjectionMatrix(this.all.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); },
+  /** 0 in full, 1 plain, 2 plain and without a shadow, -1 not at all. A little beyond the edges still counts, for the shadow that falls into the picture. */
+  rank(p: Vector3, size: number) { if (!this.on) return 0; const k = size / Math.max(0.1, p.distanceTo(this.eye)); if (k < SEEN) return -1; this.ball.center.copy(p); this.ball.radius = size + Math.min(2.5, size * 3); return !this.sides.intersectsSphere(this.ball) ? -1 : k > FULL ? 0 : k > PLAIN ? 1 : 2; } };
+/** Jagged stones of one stuff, one draw for each shape and each fineness.  Some are placed by hand each frame; loose ones fall, bounce and lie until they sink away. */
 class Rubble {
   readonly meshes: InstancedMesh[]; private n: number[]; private m = new Matrix4(); private q = new Quaternion(); private p = new Vector3(); private s = new Vector3(); private axis = new Vector3();
   private loose: { p: Vector3; v: Vector3; q: Quaternion; spin: Vector3; s: Vector3; t: number; life: number; floor: number; shape: number }[] = []; private rand = rng(4001);
-  constructor(material: Material, shapes: BufferGeometry[], name: string) { this.n = shapes.map(() => 0); this.meshes = shapes.map((g, i) => { const m = new InstancedMesh(g, material, ROCKS); m.name = `${name}${i || ''}`; m.instanceMatrix.setUsage(DynamicDrawUsage); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; return m; }); }
-  private set(shape: number) { const k = Math.abs(shape) % this.meshes.length; if (this.n[k] < ROCKS) this.meshes[k].setMatrixAt(this.n[k]++, this.m); }
+  private ranks: number[][];
+  /** `ranks`: the shapes in full, plain, and plainest. */
+  constructor(material: Material, ranks: BufferGeometry[][], name: string) {
+    const all = [...new Set(ranks.flat())]; this.n = all.map(() => 0); this.ranks = ranks.map(l => l.map(g => all.indexOf(g)));
+    this.meshes = all.map((g, i) => { const m = new InstancedMesh(g, material, ROCKS); m.name = `${name}${i || ''}`; m.instanceMatrix.setUsage(DynamicDrawUsage); m.castShadow = ranks.length === 1 || !ranks[2].includes(g); m.receiveShadow = true; m.frustumCulled = false; m.count = 0; return m; });
+  }
+  private set(shape: number, s: Vector3) { const r = view.rank(this.p, Math.max(s.x, s.y, s.z)); if (r < 0) return; const l = this.ranks[Math.min(r, this.ranks.length - 1)], k = l[Math.abs(shape) % l.length]; if (this.n[k] < ROCKS) this.meshes[k].setMatrixAt(this.n[k]++, this.m); }
   begin() { this.n.fill(0); }
-  put(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, lean = 0, roll = 0, shape = 0) { this.q.setFromAxisAngle(this.axis.set(0, 1, 0), yaw); if (lean) this.q.multiply(Q.setFromAxisAngle(this.axis.set(1, 0, 0), lean)); if (roll) this.q.multiply(Q.setFromAxisAngle(this.axis.set(0, 0, 1), roll)); this.m.compose(this.p.set(x, y, z), this.q, this.s.set(sx, sy, sz)); this.set(shape); }
+  put(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, lean = 0, roll = 0, shape = 0) { this.q.setFromAxisAngle(this.axis.set(0, 1, 0), yaw); if (lean) this.q.multiply(Q.setFromAxisAngle(this.axis.set(1, 0, 0), lean)); if (roll) this.q.multiply(Q.setFromAxisAngle(this.axis.set(0, 0, 1), roll)); this.m.compose(this.p.set(x, y, z), this.q, this.s.set(sx, sy, sz)); this.set(shape, this.s); }
   fling(at: V3, n: number, size: number, speed: number, floor: number, spread = 0.6, dir: V3 = { x: 0, y: 0, z: 0 }) {
     const r = this.rand; for (let i = 0; i < n; i++) { if (this.loose.length > ROCKS - 60) this.loose.shift(); const a = r() * 6.283, v = speed * (0.3 + r() * 0.8), k = size * (0.3 + r() * r() * 1.3); this.loose.push({ p: new Vector3(at.x + Math.cos(a) * spread * r(), at.y + r() * spread, at.z + Math.sin(a) * spread * r()), v: new Vector3(Math.cos(a) * v * 0.7 + dir.x, v * (0.6 + r() * 0.7) + dir.y, Math.sin(a) * v * 0.7 + dir.z), q: new Quaternion().setFromAxisAngle(new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), r() * 6), spin: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(16), s: new Vector3(k * (0.7 + r() * 0.7), k * (0.5 + r() * 0.6), k * (0.7 + r() * 0.7)), t: 0, life: 4 + r() * 3, floor, shape: this.loose.length }); }
   }
   end(dt: number) {
     this.loose = this.loose.filter(o => (o.t += dt) < o.life); for (const o of this.loose) {
       const low = o.floor + o.s.y * 0.35; o.v.y -= 19 * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < low && o.v.y < 0) { o.p.y = low; o.v.y = o.v.y < -1.5 ? -o.v.y * 0.32 : 0; o.v.x *= 0.62; o.v.z *= 0.62; o.spin.multiplyScalar(0.5); }
-      const w = o.spin.length() * dt; if (w > 1e-4) o.q.premultiply(Q.setFromAxisAngle(this.axis.copy(o.spin).normalize(), w)); { const sink = Math.max(0, o.t - o.life + 1); this.m.compose(this.p.copy(o.p).setY(o.p.y - sink * o.s.y), o.q, o.s); this.set(o.shape); }
+      const w = o.spin.length() * dt; if (w > 1e-4) o.q.premultiply(Q.setFromAxisAngle(this.axis.copy(o.spin).normalize(), w)); { const sink = Math.max(0, o.t - o.life + 1); this.m.compose(this.p.copy(o.p).setY(o.p.y - sink * o.s.y), o.q, o.s); this.set(o.shape, o.s); }
     }
     this.meshes.forEach((m, i) => { m.count = this.n[i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; });
   }
@@ -100,7 +112,7 @@ export function edge(o: Shown): number { if (o.r !== undefined) return o.r; cons
 
 /** Draws everything let go in a fight, and what it does to bodies. At most four draws, whatever is in the air. */
 export class CastArt {
-  readonly rocks = new Rubble(stoneSkin(), Array.from({ length: STONES }, (_, i) => broken(i)), 'el:rubble'); readonly ice = new Rubble(crystal(), [shard()], 'el:shards'); readonly sheets = new Sheets(); private seen = new Map<number, { o: Shown; mark: number }>(); after: { stuff: keyof typeof STUFF; kind: keyof typeof KIND; p: V3; yaw: number; r: number; h: number; t: number; life: number; power: number }[] = [];
+  readonly rocks = new Rubble(stoneSkin(), [5, 2].map(d => Array.from({ length: STONES }, (_, i) => broken(i, d))).concat([[broken(0, 1)]]), 'el:rubble'); readonly ice = new Rubble(crystal(), [[shard()]], 'el:shards'); readonly sheets = new Sheets(); private seen = new Map<number, { o: Shown; mark: number }>(); after: { stuff: keyof typeof STUFF; kind: keyof typeof KIND; p: V3; yaw: number; r: number; h: number; t: number; life: number; power: number }[] = [];
   readonly objects: Object3D[] = [...this.rocks.meshes, ...this.ice.meshes, this.sheets.mesh]; private bodies = new Map<string, { frozen: number }>();
   begin() { this.rocks.begin(); this.ice.begin(); this.sheets.begin(); }
   /** One live cast, this frame. */

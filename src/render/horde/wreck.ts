@@ -76,7 +76,8 @@ interface Doll {
   /** Each bone, times its inverse bind, seen from the part that carries it; and again from the upper part where two share it. */ low: M; top: M; scale: number;
 }
 export class Wreck {
-  static async load(): Promise<void> { await RAPIER.init(); }
+  /** Once for the page: a second start while the first is on its way would swap the memory under whatever was made in it. */ private static ready: Promise<void> | null = null;
+  static load(): Promise<void> { return this.ready ??= RAPIER.init(); }
   readonly most: number;
   /** Hard contacts of the last `update`. */
   readonly knocks: Knock[] = [];
@@ -153,7 +154,7 @@ export class Wreck {
   private muscle(h: Heap, t: number): void {
     const d = h.doll!, k = clamp(1 - t / 0.5, 0, 1), /* then he unfolds */ u = t < 0.3 ? 0 : clamp((t - 0.3) / 0.2, 0, 1) * clamp((1.6 - t) / 0.4, 0, 1), raw = (this.world.impulseJoints as unknown as { raw: { jointSetLimits(h: number, axis: number, a: number, b: number): void; jointConfigureMotor(h: number, axis: number, p: number, v: number, s: number, d: number): void } }).raw; d.tone = k;
     d.joints.forEach((j, i) => { if (!j) return; const p = PARTS[i]!, q = d.turn[i]!; for (let a = 0; a < 3; a++) { const lo = p.lim[a * 2]!, hi = p.lim[a * 2 + 1]!; raw.jointSetLimits(j.handle, 3 + a, Math.min(lo, lo + (q[a]! - 0.03 - lo) * k), Math.max(hi, hi + (q[a]! + 0.03 - hi) * k)); if (u <= 0) raw.jointConfigureMotor(j.handle, 3 + a, q[a]!, 0, 260 * k * k * p.tone, 3 + 14 * k); else raw.jointConfigureMotor(j.handle, 3 + a, d.sprawl[i]![a]!, 0, UNFOLD * u * (i === 1 || i === 7 || i === 9 ? 4 : 1), 3 + (i === 1 || i === 7 || i === 9 ? 14 : 6) * u); } });
-    if (Math.round(t * 60) === 36) { /* a dead weight rolls over */ const b = h.bodies[1]!, w = b.angvel(), r = this.rand(); b.setAngvel({ x: w.x + r * 2.5, y: w.y, z: w.z + this.rand() * 2.5 }, true); }
+    if (Math.round(t * 60) >> 2 === 9) { /* a dead weight rolls over */ const b = h.bodies[1]!, w = b.angvel(), r = this.rand(); b.setAngvel({ x: w.x + r * 2.5, y: w.y, z: w.z + this.rand() * 2.5 }, true); }
   }
   /** Nobody dies curled up on his knees: legs long, back open, arms thrown anywhere, and one knee sometimes drawn up. */
   private sprawl(): number[][] { const r = (a: number, b: number) => this.rand(a, b), leg = () => [r(-0.3, 0.35), r(-0.3, 0.3), r(0, 0.45)], bent = r(0, 1) < 0.35 ? r(-1.5, -0.8) : r(-0.45, -0.05), L = leg(), R = leg(); return [[0, 0, 0], [r(-0.25, 0.3), r(-0.35, 0.35), r(-0.25, 0.25)], [r(-0.4, 0.4), r(-0.6, 0.6), r(-0.3, 0.3)], [r(-0.6, 0.6), r(-1.2, 0.5), r(-0.6, 1.3)], [0, r(-1.6, -0.1), 0], [r(-0.6, 0.6), r(-0.5, 1.2), r(-1.3, 0.6)], [0, r(0.1, 1.6), 0], [L[0]!, L[1]!, -L[2]!], [bent, 0, 0], R, [r(-0.5, -0.05), 0, 0]]; }
@@ -177,7 +178,7 @@ export class Wreck {
   slow(handle: number, k: number): void { const h = this.doll(handle); if (h) for (const b of h.bodies) { const v = b.linvel(); b.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, true); } }
 
   private blend(h: Heap, out: Float64Array): void {
-    const k = h.held ? 1 : clamp(this.left / H, 0, 1), a = h.was, b = h.now;
+    const k = h.held ? 1 : clamp(this.left / this.h, 0, 1), a = h.was, b = h.now;
     for (let i = 0; i < b.length; i += 7) { for (let j = 0; j < 3; j++) out[i + j] = a[i + j]! + (b[i + j]! - a[i + j]!) * k; const s = a[i + 3]! * b[i + 3]! + a[i + 4]! * b[i + 4]! + a[i + 5]! * b[i + 5]! + a[i + 6]! * b[i + 6]! < 0 ? -1 : 1; let l = 0; for (let j = 3; j < 7; j++) { const v = a[i + j]! * s + (b[i + j]! - a[i + j]! * s) * k; out[i + j] = v; l += v * v; } l = 1 / Math.sqrt(l || 1); for (let j = 3; j < 7; j++) out[i + j]! *= l; }
   }
   private seven = new Float64Array(N * 7);
@@ -201,8 +202,8 @@ export class Wreck {
 
   private measure(h: Heap): void { const n = h.now, k = n.length / 7, c = { x: 0, y: 0, z: 0 }; for (let i = 0; i < n.length; i += 7) { c.x += n[i]! / k; c.y += n[i + 1]! / k; c.z += n[i + 2]! / k; } h.c = c; if (h.doll) { h.r = 0; for (let i = 0; i < n.length; i += 7) h.r = Math.max(h.r, Math.hypot(n[i]! - c.x, n[i + 1]! - c.y, n[i + 2]! - c.z)); h.r += 0.3 * h.doll.scale; } }
   /** Held: as good as part of the ground, so a heap costs nothing while nobody touches it. */
-  private hold(h: Heap): void { h.held = true; h.fresh = true; h.was.set(h.now); this.measure(h); for (const b of h.bodies) b.setBodyType(RAPIER.RigidBodyType.Fixed, false); }
-  private wake(h: Heap): void { if (!h.held) { h.quiet = 0; return; } h.held = false; h.age = Math.max(0.6, Math.min(h.age, 1)); h.quiet = 0; h.calm = 0; for (const b of h.bodies) { b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setLinearDamping(0.05); b.setAngularDamping(1.2); } this.lift(h); }
+  private hold(h: Heap): void { h.held = true; h.fresh = true; h.was.set(h.now); this.measure(h); for (const b of h.bodies) if (h.doll) b.setBodyType(RAPIER.RigidBodyType.Fixed, false); else b.setEnabled(false); /* Rubble at rest is taken out of the reckoning, for three hundred pieces cost as much as a dozen bodies. `kick`, `shove` and `lift` find it by where it lies. */ }
+  private wake(h: Heap): void { if (!h.held) { h.quiet = 0; return; } h.held = false; h.age = Math.max(0.6, Math.min(h.age, 1)); h.quiet = 0; h.calm = 0; for (const b of h.bodies) { if (h.doll) b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); else b.setEnabled(true); b.setLinearDamping(0.05); b.setAngularDamping(1.2); } this.lift(h); }
   /** Whoever lay on this one can lie there no longer. */
   private lift(h: Heap): void { this.every(o => { if (o !== h && o.held && o.c.y > h.c.y + 0.02 && Math.hypot(o.c.x - h.c.x, o.c.z - h.c.z) < (o.r + h.r) * 0.8 && o.c.y - h.c.y < o.r + h.r && this.touch(o, h)) this.wake(o); }); }
   private touch(a: Heap, b: Heap): boolean { const n = a.now, m = b.now; for (let i = 0; i < n.length; i += 7) for (let j = 0; j < m.length; j += 7) { const x = n[i]! - m[j]!, y = n[i + 1]! - m[j + 1]!, z = n[i + 2]! - m[j + 2]!; if (x * x + y * y + z * z < 0.2) return true; } return false; }
@@ -241,33 +242,48 @@ export class Wreck {
   /** Milliseconds a frame after which the dead fall a little slower rather than the game. Catching up with a late frame made the next one later. */ patience = Infinity;
   update(dt: number): void {
     this.knocks.length = 0; this.left += Math.min(dt, 0.1); let n = 0;
-    const began = performance.now(); while (this.left >= H) { this.left -= H; if (++n > 3 || n > 1 && performance.now() - began > this.patience) { this.left = 0; break; } this.tick(); }
+    const began = performance.now(); this.pace(); while (this.left >= this.h) { this.left -= this.h; if (++n > 3 || n > 1 && performance.now() - began > this.patience) { this.left = 0; break; } this.tick(); }
   }
+  /** Seconds a tick. A handful of bodies are worked out sixty times a second. A crowd of them thirty times, in between which `blend` carries them: the finding of who touches whom costs most, and it costs that much a tick. */
+  private h = H;
+  /** Not back and forth: slow from nine, quick again at five. Five pieces of rubble weigh as much as a body. */
+  private pace(): void { let live = 0; for (const h of this.dolls) if (h && !h.held) live++; for (const h of this.bits) if (h && !h.held) live += 0.2; this.h = this.world.timestep = live > (this.h > H ? 5 : 8) ? 2 * H : H; }
   /** Bodies and pieces that are being worked out now. */
   get awake(): number { let n = 0; this.every(h => { if (!h.held) n++; }); return n; }
   private tick(): void {
-    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60); if (t <= 100 && t % 4 === 0) this.muscle(h, h.age); } this.world.numSolverIterations = live > 24 ? 2 : live > 10 ? 4 : live > 4 ? 6 : 10;
+    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60), was = Math.round((h.age - this.h) * 60); if (t <= 100 && (t === 0 || t >> 2 !== was >> 2)) this.muscle(h, h.age); } this.world.numSolverIterations = this.h > H ? 4 : live > 4 ? 6 : 10;
     if (!live && !this.bits.some(b => b && !b.held)) { this.world.step(); return; }
     this.world.step(this.events, this.hooks as never);
     this.events.drainCollisionEvents((a, b, on) => { if (on) this.meet(a, b); });
-    this.every(h => { if (h.held) return; h.age += H; h.bump -= H; this.read(h); });
+    this.every(h => { if (h.held) return; h.age += this.h; h.bump -= this.h; this.read(h); });
   }
   private read(h: Heap): void {
     let top = 0; const n = h.now, w = h.was; w.set(n);
-    for (let k = 0; k < h.bodies.length; k++) { const b = h.bodies[k]!, i = k * 7, t = b.translation(tmpV), q = b.rotation(tmpQ); n[i] = t.x; n[i + 1] = t.y; n[i + 2] = t.z; n[i + 3] = q.x; n[i + 4] = q.y; n[i + 5] = q.z; n[i + 6] = q.w; const v = Math.hypot(t.x - w[i]!, t.y - w[i + 1]!, t.z - w[i + 2]!) / H, dot = Math.abs(q.x * w[i + 3]! + q.y * w[i + 4]! + q.z * w[i + 5]! + q.w * w[i + 6]!), r = 2 * Math.acos(Math.min(1, dot)) / H; top = Math.max(top, v, r * 0.12); }
+    for (let k = 0; k < h.bodies.length; k++) { const b = h.bodies[k]!, i = k * 7, t = b.translation(tmpV), q = b.rotation(tmpQ); n[i] = t.x; n[i + 1] = t.y; n[i + 2] = t.z; n[i + 3] = q.x; n[i + 4] = q.y; n[i + 5] = q.z; n[i + 6] = q.w; const v = Math.hypot(t.x - w[i]!, t.y - w[i + 1]!, t.z - w[i + 2]!) / this.h, dot = Math.abs(q.x * w[i + 3]! + q.y * w[i + 4]! + q.z * w[i + 5]! + q.w * w[i + 6]!), r = 2 * Math.acos(Math.min(1, dot)) / this.h; top = Math.max(top, v, r * 0.12); }
     if (!Number.isFinite(n[0]!)) { n.set(w); this.hold(h); return; }
-    if (!h.doll && h.age > 0.22 && h.age < 0.22 + H * 1.5) for (const c of h.cols) c.setCollisionGroups(meets(BIT, WORLD | TRUNK | BIT));
+    if (!h.doll && h.age > 0.22 && h.age < 0.22 + this.h * 1.5) for (const c of h.cols) c.setCollisionGroups(meets(BIT, WORLD | TRUNK | BIT));
     // The longer he has lain almost still, the thicker the air: heaps settle instead of simmering.
-    h.quiet = top < 0.3 ? h.quiet + H : 0; const was = h.calm; if (top < 1.6 && h.age > (h.doll ? 1.1 : 0.5)) h.calm += H; else if (top > 3) h.calm = 0; const step = (x: number) => x > 1.4 ? 3 : x > 0.7 ? 2 : x > 0.25 ? 1 : 0;
+    h.quiet = top < 0.3 ? h.quiet + this.h : 0; const was = h.calm; if (top < 1.6 && h.age > (h.doll ? 1.1 : 0.5)) h.calm += this.h; else if (top > 3) h.calm = 0; const step = (x: number) => x > 1.4 ? 3 : x > 0.7 ? 2 : x > 0.25 ? 1 : 0;
     if (step(was) !== step(h.calm)) for (const b of h.bodies) { const s = step(h.calm); b.setLinearDamping([0.05, 1.2, 4, 9][s]!); b.setAngularDamping([1.2, 4, 9, 16][s]!); }
     if (h.age > (h.doll ? 1.5 : 0.7) && (h.quiet > 0.22 || h.calm > 1.7 || h.age > 3.2 && top < 2) || n[1]! < this.low - 40) this.hold(h);
   }
   private meet(a: number, b: number): void {
     const A = this.owner.get(a), B = this.owner.get(b); if (A === B) return; const h = A?.doll ? A : B?.doll ? B : A ?? B!, o = h === A ? B : A, ch = h === A ? a : b, k = h.bodies.findIndex(x => x.handle === this.world.getCollider(ch)?.parent()?.handle); if (k < 0) return;
-    const i = k * 7, v = { x: (h.now[i]! - h.was[i]!) / H, y: (h.now[i + 1]! - h.was[i + 1]!) / H, z: (h.now[i + 2]! - h.was[i + 2]!) / H }; if (len(v) < 2) return; let into = 0, p: V3 | null = null;
+    const i = k * 7, v = { x: (h.now[i]! - h.was[i]!) / this.h, y: (h.now[i + 1]! - h.was[i + 1]!) / this.h, z: (h.now[i + 2]! - h.was[i + 2]!) / this.h }; if (len(v) < 2) return; let into = 0, p: V3 | null = null;
     const ca = this.world.getCollider(a), cb = this.world.getCollider(b); this.world.contactPair(ca, cb, (m) => { const nn = m.normal(); into = Math.max(into, Math.abs(nn.x * v.x + nn.y * v.y + nn.z * v.z)); if (!p && m.numSolverContacts()) p = m.solverContactPoint(0); });
     if (into > 3.5 && h.doll && o?.held) { this.wake(o); }
     if (into < 2.2 || h.bump > 0) return; h.bump = 0.12; p ??= { x: h.now[i]!, y: h.now[i + 1]!, z: h.now[i + 2]! }; this.knocks.push({ x: p.x, y: p.y, z: p.z, speed: into, handle: h.handle, on: !o ? 'world' : o.doll ? 'body' : 'rubble' });
+  }
+  /** Kills a dozen men in a world nobody sees, a few milliseconds at a time. The first bodies cost 40 ms and more while the browser makes ready what works them out, and that belongs to the loading. `over` stops it. */
+  static async warm(skeleton: Frame, over: () => boolean = () => false): Promise<void> {
+    const w = new Wreck([{ id: 'floor', c: { x: 0, y: -1, z: 0 }, h: { x: 20, y: 1, z: 20 }, yaw: 0 } as Solid], skeleton, { most: 12 }), n = skeleton.names.length, at = new Float32Array(n * 16), out = new Float32Array(n * 12), WAYS: Way[] = ['left', 'up', 'round', 'thrust', 'right', 'down'];
+    // As he was bound: the inverse of each inverse. Its turn is a transpose, for nothing there is stretched but by one size.
+    for (let i = 0; i < n; i++) { const m = skeleton.inverses, o = i * 16, k = m[o]! ** 2 + m[o + 1]! ** 2 + m[o + 2]! ** 2; for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) at[o + c * 4 + r] = m[o + r * 4 + c]! / k; at[o + 12 + r] = -(m[o + 12]! * m[o + r * 4]! + m[o + 13]! * m[o + r * 4 + 1]! + m[o + 14]! * m[o + r * 4 + 2]!) / k; } at[o + 15] = 1; }
+    for (let t = 0; t < 90 && !over(); t++) {
+      if (t % 4 === 0 && t < 72) { const h = w.gen, a = h * 2.4, b = at.slice(); for (let i = 0; i < n; i++) { b[i * 16 + 12]! += Math.sin(a) * h * 0.1; b[i * 16 + 14]! += Math.cos(a) * h * 0.1; } w.fall({ bones: b, vel: { x: 0, y: 0, z: 0 }, blow: { x: Math.sin(a), z: Math.cos(a), force: 8, way: WAYS[h % 6]! }, lost: h % 3 ? [] : ['head', 'armL'], size: 1 }); }
+      w.hero({ x: 0, y: 0, z: t * 0.05 - 2 }, { x: 0, y: 0, z: 3 }); if (t === 60) w.shove({ x: 0, y: 0.5, z: 0 }, 4, { x: 3, y: 2, z: 0 }, 3); w.update(H * 1.001); for (const d of w.dolls) if (d) w.pose(d.handle, out, 0); if (t % 3 === 0) await new Promise(f => setTimeout(f, 0));
+    }
+    w.dispose();
   }
   dispose(): void { this.world.free(); this.events.free(); this.dolls.fill(null); this.bits.length = 0; this.owner.clear(); }
 }

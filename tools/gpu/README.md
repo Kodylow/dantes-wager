@@ -30,3 +30,6 @@ For each level, in WebGPU and in WebGL, the bot plays to four route points. At e
 
 ## What each way of making noise costs
 `node tools/gpu/noise.mjs` times `src/render/noise.ts` against three.js's own. On GitHub's Apple chip, twelve readings for each pixel at 1080p take 8.0 ms with three's at any distance. A stored volume without the fade took 0.9 ms near and 56 ms far; Perlin's noise without a volume or a branch took 6.6. With a small volume that goes quiet where it cannot be seen it is 1.5 at any distance.
+
+## What reading the scanned stone costs
+`node tools/gpu/scans.mjs` times `readScan` in `src/render/skins/scans.ts` against reading all three planes everywhere. On GitHub's Apple chip, four layers over a 1080p picture took 2.9, 13.7 and 6.6 ms (near, middle, far) with every plane read. Leaving out the planes that carry almost nothing takes 1.0, 1.4 and 1.0 on a face that points one way, and saves nothing beyond the near distance on one that points three ways. Telling the card how the picture shrinks (`grad`) so that the branch is strictly correct took 2.6 to 3.4, and up to 15 on a corner.
