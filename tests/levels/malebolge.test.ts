@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
-import { dikeTop, dikeZ, DITCHES, LIES } from '../../src/levels/malebolge/layout.ts';
+import { dikeTop, dikeZ, DITCHES, lieId, LIES } from '../../src/levels/malebolge/layout.ts';
 import { MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
@@ -17,7 +17,12 @@ const walk = (r: RoutePoint[]) => play(new Sim(detour(r), 1), EXPERT, 1, 90);
 describe('malebolge', () => {
   it('is finished on 20 of 20 seeds', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(malebolge, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 90_000);
   it('is finished by a poor fighter', () => { for (let s = 1; s <= 5; s++) { const r = play(new Sim(malebolge, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 60_000);
-  it('has no stone where it lies', () => { for (const [x, y, z] of LIES) { const g = world.ground(x, z, y + 0.5); expect(g === null || g.y < y - 2, `${x},${y},${z}`).toBe(true); } });
+  it('lies only where a true way stands within a leap', () => {
+    expect(LIES.length).toBeGreaterThan(8);
+    for (const [x, y, z] of LIES) { const own = malebolge.solids.find(s => s.id === lieId(x, z))!; expect(own.lie, own.id).toBeDefined();
+      expect(malebolge.solids.some(s => !s.lie && s.h.y < 40 && Math.abs(s.c.y + s.h.y - y) < 8 && Math.hypot(Math.max(0, Math.abs(s.c.x - x) - s.h.x), Math.max(0, Math.abs(s.c.z - z) - s.h.z)) < 7), own.id).toBe(true); }
+  });
+  it('lets the player who sees through the false exit go on without a fight', () => { const r = play(new Sim(malebolge, 3), EXPERT, 3); expect(r.ok).toBe(true); const e = malebolge.triggers.find(t => t.id === 'exit')!; expect(e.cleared).toBeUndefined(); expect(malebolge.triggers.find(t => t.id === 'false-exit')!.lie).toBe(true); });
   it('lets whoever survives a fall climb out of every bed', () => {
     for (const d of DITCHES) for (const [zs, top] of [[d.za, d.outer], [d.zb, d.inner]]) {
       if (!world.ground((d.x0 + d.x1) / 2, (d.za + d.zb) / 2, d.floor + 0.5)) { expect([2, 5]).toContain(d.n); continue; }

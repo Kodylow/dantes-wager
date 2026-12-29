@@ -1,6 +1,6 @@
 import { Color, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import { DEPTH, DIKE, dikeTop, DITCH, FIRST } from '../../../levels/malebolge/layout.ts';
-import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionWorld, select, sin, smoothstep, sqrt, step, time, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, time, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
 
 /** The level's key light, for the engraver's hatching: lines thicken where a face turns from it. */
 const KEY = uniform(new Vector3(-0.55, 0.7, 0.35).normalize());
@@ -11,8 +11,17 @@ const ink: any = Fn(([d, w]: any) => { const f = fwidth(d).mul(1.2).add(0.0005);
 const THROW: [number, number, number][] = [[0x5a6a86, 0.5, 0], [0x76701c, 0.95, 4], [0xb8501c, 0.8, 0], [0x3f7f96, 0.65, 0], [0xe8541a, 1.25, 4], [0xb08a3a, 0.55, 0], [0x3f7a48, 0.6, 0], [0xff8a2a, 1.3, 0], [0x9c2222, 1.0, 0], [0xa39a4e, 0.7, 0]];
 const throws = uniformArray(THROW.map(([c, k]) => { const q = new Color(c); return new Vector4(q.r * k, q.g * k, q.b * k, 0); })), beds = uniformArray(THROW.map(([, , h], i) => dikeTop(i) - DEPTH + h));
 export const DANTE = uniform(new Vector3(0, -999, 0)), SENSE = uniform(0);
-/** How present a false stone is to someone standing where the player stands. Sense strips it bare. */
-const present = (near: any) => smoothstep(0.9, 2.1, near).mul(SENSE.oneMinus());
+/** One entry per lie, by its place in LIES: how far it has crumbled, how far it has dropped, how much of it is there. */
+export const FATE = Array.from({ length: 48 }, () => new Vector4(0, 0, 1, 0));
+const fates: any = uniformArray(FATE), which: any = attribute('lie', 'float'), fate: any = fates.element(which.toInt());
+/** Bears until it cracks, shakes, drops and is gone. Under sense it is thin smoke. */
+function doom(m: MeshStandardNodeMaterial, colour: any) {
+  const p: any = positionWorld, k = fate.x, shake = vec3(sin(time.mul(71).add(which)), sin(time.mul(53).add(which.mul(3))).mul(0.6), sin(time.mul(61).add(which.mul(7)))).mul(k.mul(0.05)), curl: any = mx_noise_float(vec3(p.x.mul(0.9), p.y.mul(0.7).sub(time.mul(0.5)), p.z.mul(0.9)));
+  m.positionNode = positionLocal.add(shake).add(vec3(0, fate.y.mul(fate.y).mul(-13), 0)).add(vec3(curl.mul(0.35), 0, curl.mul(-0.3)).mul(SENSE));
+  const w: any = mx_worley_noise_vec2(p.mul(1.3).add(which.mul(9))), split = smoothstep(k.mul(0.16), k.mul(0.05), w.y.sub(w.x)).mul(step(0.001, k));
+  m.colorNode = mix(colour.mul(split.mul(0.9).oneMinus()), vec3(0.5, 0.52, 0.55), SENSE.mul(0.7));
+  const smoke = smoothstep(-0.25, 0.6, curl).mul(0.3).add(0.03); m.opacityNode = fate.z.mul(mix(1, smoke, SENSE)); m.alphaTest = 0.01;
+}
 const made = new Map<string, MeshStandardNodeMaterial>();
 /** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
 /** `lie`: the same stone, not there. */
@@ -41,13 +50,6 @@ export function stoneMaterial(lie = false) {
     // Worn pale lips, and paler still where hands have climbed.
     c.assign(mix(c, vec3(0.42, 0.40, 0.37).mul(mix(0.6, 1.15, fine)), wear.mul(wear).mul(0.55)));
     c.assign(mix(c, c.mul(vec3(1.5, 1.34, 1.12)), climb.mul(side)));
-    // Engraver's hatching, thick in shade and gone in light. Lines follow the face.
-    const shade = clamp(float(0.62).sub(dot(n, KEY)), 0, 1), warp = wide.mul(0.5).add(fine.mul(0.05));
-    const h1 = abs(fract(p.y.add(warp).add(u.mul(0.35)).mul(5.2)).sub(0.5)).div(5.2), h2 = abs(fract(p.y.sub(u.mul(0.8)).add(warp).mul(4.6)).sub(0.5)).div(4.6), h3 = abs(fract(p.x.add(p.z.mul(0.4)).add(warp).mul(4)).sub(0.5)).div(4);
-    const near = smoothstep(70, 12, distance(p, cameraPosition));
-    c.mulAssign(ink(h1, shade.mul(0.045).add(0.004)).mul(side).mul(near).mul(0.62).oneMinus());
-    c.mulAssign(ink(h2, shade.sub(0.35).max(0).mul(0.06).add(0.001)).mul(side).mul(near).mul(0.5).oneMinus());
-    c.mulAssign(ink(h3, float(0.012)).mul(up).mul(smoothstep(0.42, 0.62, wide)).mul(near).mul(0.4).oneMinus());
     // The ditches swallow light.
     c.mulAssign(mix(1, 0.42, smoothstep(2, 20, deep)));
     return c;
@@ -60,7 +62,7 @@ export function stoneMaterial(lie = false) {
     return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
-  if (lie) { const mid: any = attribute('mid', 'vec3'); m.opacityNode = present(length(mid.xz.sub((DANTE as any).xz)).add(abs(mid.y.sub((DANTE as any).y)).mul(0.3))); }
+  if (lie) { doom(m, stone); m.emissiveNode = null; }
   made.set(key, m); return m;
 }
 
@@ -68,11 +70,11 @@ export function stoneMaterial(lie = false) {
 /** `real`: the same fair stone where, in the tenth ditch, it can be stood on. */
 export function lieMaterial(real = false) {
   const key = real ? 'fair' : 'lie', old = made.get(key); if (old) return old;
-  const m = new MeshStandardNodeMaterial({ roughness: 0.45, transparent: !real }), mid: any = attribute('mid', 'vec3');
-  const p: any = positionWorld, n: any = normalWorldGeometry, near = distance(mid, DANTE), side = smoothstep(0.6, 0.9, n.y).oneMinus();
+  const m = new MeshStandardNodeMaterial({ roughness: 0.45, transparent: !real }), mid: any = real ? null : attribute('mid', 'vec3');
+  const p: any = positionWorld, n: any = normalWorldGeometry, near: any = real ? null : distance(mid, DANTE), side = smoothstep(0.6, 0.9, n.y).oneMinus();
   const slide: any = real ? float(0) : smoothstep(11, 5, near), rule = abs(fract(p.y.add(p.x.add(p.z).mul(0.5)).mul(5).add(time.mul(slide).mul(0.35))).sub(0.5)).div(5);
   m.colorNode = mix(vec3(0.235, 0.228, 0.212), vec3(0.42, 0.35, 0.2), smoothstep(0.45, 1, sin(p.x.mul(1.9).add(p.z).add(time.mul(0.45))).mul(slide)).mul(0.7)).mul(ink(rule, float(0.011)).mul(side.mul(0.55).add(0.25)).oneMinus());
-  if (!real) m.opacityNode = present(near).mul(sin(time.mul(9)).mul(0.08).mul(slide).oneMinus());
+  if (!real) doom(m, m.colorNode);
   made.set(key, m); return m;
 }
 

@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, SphereGeometry, TubeGeometry, Vector3, type Node } from 'three/webgpu';
-import { abs, cameraPosition, dot, normalize, positionLocal, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { abs, cameraPosition, dot, exp, length, normalize, positionGeometry, positionLocal, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { voices } from '../../../story/malebolge/voices.ts';
 import { cloaked, dome, ease, engraved, flatNormal, hash, mesh, noise, num, stage, uv3, warp } from './sets-kit.ts';
@@ -35,13 +35,15 @@ export function bertranSet() {
   const beamMat = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }); { const v = normalize(cameraPosition.sub(positionWorld)), f = abs(dot(flatNormal(), v)); beamMat.colorNode = vec3(1, 0.72, 0.4).mul(f.mul(f)).mul(smoothstep(-3.4, 3.4, positionLocal.y).pow(2.4)).mul(0.26); }
   const beam = mesh(new ConeGeometry(1.9, 6.8, 40, 1, true), beamMat, 0, -0.42, -3.5, head); beam.rotation.x = Math.PI / 2; beam.renderOrder = 4;
 
+  // Lamplight caught in the mist behind the two living listeners, so they stand dark against it.
+  const mistMat = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false }); { const r = length(positionGeometry.xy); mistMat.colorNode = vec3(1, 0.7, 0.38).mul(exp(r.mul(r).mul(-3.2)).sub(0.04).max(0)).mul(0.55); } const mist = mesh(new PlaneGeometry(2, 2), mistMat, -0.4, 2.2, 10.6, g); mist.scale.set(6.5, 3.6, 1); mist.rotation.y = Math.PI;
   const o = new Object3D(), at = new Vector3();
   function run(n: { i: number; u: number }, time: number) {
     const i = n.i, u = n.u, w = Math.sin(time * 2.1), step = time * 2.1;
     // he walks up the valley (+Z) to the bridge, stops, lifts the light, and goes on round
     const z = i === 0 ? -10 + 2.6 * u : i === 1 ? -7.4 + 2 * u : i === 2 ? -3.6 + 2 * u : i < 6 ? 0 : -1 - 5 * u, moving = i < 3 || i === 6, lift = i < 3 ? 0 : i === 3 ? ease(0.05, 0.7, u) : i < 6 ? 1 : 0;
     him.position.set(0, moving ? Math.abs(Math.sin(step)) * 0.045 : 0, z); him.rotation.set(0, i === 6 ? 0 : Math.PI, moving ? w * 0.035 : 0); arm.rotation.x = 0.05 + lift * 0.75 + (moving ? w * 0.05 : Math.sin(time * 0.9) * 0.015);
-    head.rotation.set(-arm.rotation.x + (moving ? Math.sin(step + 0.6) * 0.09 : 0) - (1 - lift) * 0.22 + lift * 0.04, Math.sin(time * 0.6) * (lift ? 0.05 : 0.22), 0); beam.visible = true;
+    head.rotation.set(-arm.rotation.x + (moving ? Math.sin(step + 0.6) * 0.09 : 0) - (1 - lift) * 0.22 + lift * 0.04, Math.sin(time * 0.6) * (lift ? 0.05 : 0.22), 0); mist.visible = i === 3;
     root.updateWorldMatrix(true, true); head.localToWorld(lamp.value.set(0, -0.42, -0.45)); lampK.value = 1.25 + Math.sin(time * 8) * 0.05;
     for (let k = 0; k < 34; k++) { const lane = (k % 2 ? 1 : -1) * (2.3 + hash(k) * 4.6), len = 44, p = ((hash(k + 0.5) * len + time * 0.55) % len) - 30, back = lane > 0 ? -1 : 1; at.set(lane + (back > 0 ? 0 : 0.6), Math.abs(Math.sin(step + k)) * 0.04, back * (p + 8) - 8); o.position.copy(at); const nearFoot = at.z > 3.5 && Math.abs(at.x) < 5; o.rotation.set(0, back > 0 ? Math.PI : 0, Math.sin(step + k * 1.7) * 0.05); o.scale.setScalar(nearFoot ? 0.0001 : 0.92 + hash(k + 2) * 0.16); o.updateMatrix(); herd.setMatrixAt(k, o.matrix); } herd.instanceMatrix.needsUpdate = true;
   }

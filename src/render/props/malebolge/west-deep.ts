@@ -1,7 +1,8 @@
 import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, type Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
-const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uv, vec2, vec3 } = TSL as N;
+import type { Tick } from '../types.ts';
+const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
 // --- Ditch 9: rust, and everything in two -----------------------------------
@@ -93,7 +94,7 @@ const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMat
 export function sinon(): Object3D {
   const l: Lump[] = [...along([0, 0.2, 0.1], [0.08, 0.6, 0.34], 0.17, 0.2), [0.12, 0.98, 0.3, 0.14], ...along([-0.1, 0.18, 0], [-0.24, 0.42, -0.4], 0.1, 0.08), ...along([-0.24, 0.42, -0.4], [-0.22, 0.08, -0.74], 0.08, 0.07), ...along([0.1, 0.15, 0], [0.22, 0.07, -0.94], 0.1, 0.07)];
   const g = new Group(); g.add(solid(join([shroud(l, 2.6, 54, 0x6f6c58, 3.4, 2), hand(-0.6, 0.05, 0.25, 0.9, 1.2)]), coinLit()));
-  const reek = new Mesh(new LatheGeometry([[0.34, 0], [0.42, 0.4], [0.5, 1], [0.66, 1.8], [0.9, 2.8]].map(([r, y]) => new Vector2(r, y)), 20, 0), once('reek', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), h = geo.y.div(2.8), n = mx_noise_float(vec3(geo.x.mul(2.4), geo.y.mul(1.3).sub(clock.mul(0.55)), geo.z.mul(2.4))); k.positionNode = lick(geo, h, num(4), num(0.3)); k.colorNode = vec3(0.34, 0.35, 0.31); k.opacityNode = n.mul(0.6).add(0.35).clamp(0, 1).mul(smoothstep(1, 0.25, h)).mul(smoothstep(0, 0.15, h)).mul(normalView.z.abs()).mul(0.55); return k; })); reek.position.set(0.05, 0.35, 0.15); reek.renderOrder = 3; g.add(reek); return g;
+  const reek = new Mesh(new LatheGeometry([[0.34, 0], [0.42, 0.4], [0.5, 1], [0.66, 1.8], [0.9, 2.8]].map(([r, y]) => new Vector2(r, y)), 20, 0), once('reek', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), h = geo.y.div(2.8), n = mx_noise_float(vec3(geo.x.mul(2.4), geo.y.mul(1.3).sub(clock.mul(0.55)), geo.z.mul(2.4))); k.positionNode = lick(geo, h, num(4), num(0.3)); k.colorNode = vec3(0.34, 0.35, 0.31); k.opacityNode = n.mul(0.6).add(0.35).clamp(0, 1).mul(smoothstep(1, 0.25, h)).mul(smoothstep(0, 0.15, h)).mul(normalView.z.abs().pow(2)).mul(0.6); return k; })); reek.position.set(0.05, 0.35, 0.15); reek.renderOrder = 3; g.add(reek); return g;
 }
 /** Master Adam, "made in fashion of a lute" (30.49-54): seated, unable to stir, all under cloth. */
 export function adam(): Object3D {
@@ -126,14 +127,18 @@ export function falseWell(): Object3D {
   const lamps: V[] = [[-3.7, 0, -3.7], [3.7, 0, -3.7], [-3.7, 0, 3.7], [3.7, 0, 3.7]];
   for (const [x, , z] of lamps) { for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; parts.push(...limb([x + Math.cos(a) * 0.4, 0.03, z + Math.sin(a) * 0.4], [x, 1.5, z], 0.035, 0.03, 5).map(q => tint(q, 0x8a6f3a))); } parts.push(tint(new LatheGeometry([[0.03, 1.45], [0.2, 1.52], [0.34, 1.72], [0.3, 1.74], [0.001, 1.6]].map(([a, b]) => new Vector2(a, b)), 14).translate(x, 0, z), 0xa58542)); }
   g.add(solid(join(parts), once('gilt-stone', () => new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }))));
+  const lit = once('well-lit', () => uniform(1)) as N;
   const eye = new Mesh(new PlaneGeometry(R * 2, R * 2).rotateX(-Math.PI / 2), once('stairwell', () => {
     // A spiral stair painted in perspective: treads crowd together toward a bright heart.
     const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), p = uv().sub(0.5).mul(2), r = p.length().max(0.001), depth = r.log2().negate(), a = atan(p.y, p.x).div(6.2831853), t = fract(depth.mul(4).add(a.mul(1))), edge = smoothstep(0, 0.08, t).mul(smoothstep(1, 0.55, t).mul(0.75).add(0.25));
-    k.colorNode = mix(vec3(0.3, 0.16, 0.05), vec3(1.25, 0.88, 0.42), smoothstep(0.2, 3.4, depth)).mul(edge.mul(0.8).add(0.12)).add(vec3(1, 0.8, 0.45).mul(smoothstep(0.2, 0, r))); k.opacityNode = smoothstep(1, 0.985, r); return k;
+    k.colorNode = mix(vec3(0.3, 0.16, 0.05), vec3(1.25, 0.88, 0.42), smoothstep(0.2, 3.4, depth)).mul(edge.mul(0.8).add(0.12)).add(vec3(1, 0.8, 0.45).mul(smoothstep(0.2, 0, r))).mul(1.5).mul(lit); k.opacityNode = smoothstep(1, 0.985, r).mul(lit.mul(0.75).add(0.25)); return k;
   })); eye.position.y = 0.045; eye.renderOrder = 1; g.add(eye);
-  const shaft = new Mesh(new CylinderGeometry(R * 1.12, R * 0.92, 7, 28, 1, true).translate(0, 3.5, 0), once('shaft', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: BackSide, blending: AdditiveBlending }), y = geo.y.div(7); k.colorNode = vec3(1, 0.7, 0.32); k.opacityNode = smoothstep(1, 0, y).pow(2).mul(0.2).mul(smoothstep(3, 7, cameraPosition.xz.sub(vec2(-300, -446)).length())).mul(mx_noise_float(vec3(positionWorld.x, positionWorld.y.mul(0.3).add(clock.mul(0.15)), positionWorld.z)).mul(0.4).add(0.8)); return k; })); shaft.renderOrder = 2; g.add(shaft);
-  const fire = once('lamp-tear', () => teardrop(0.17, 0.8, 9)), fm = once('lamp-fire', () => { const k = new MeshBasicNodeMaterial(), h = geo.y.div(0.8); flameLook(k, h, num(2), 1.1); k.positionNode = lick(geo, h, num(2), num(0.07)); return k; });
-  for (const [x, , z] of lamps) { const f = new Mesh(fire, fm); f.position.set(x, 1.62, z); f.renderOrder = 3; g.add(f); } const l = pool(0xffa040, 15, 0.34); l.position.y = 0.03; g.add(l); return g;
+  const shaft = new Mesh(new CylinderGeometry(R * 1.12, R * 0.92, 7, 28, 1, true).translate(0, 3.5, 0), once('shaft', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: BackSide, blending: AdditiveBlending }), y = geo.y.div(7); k.colorNode = vec3(1, 0.7, 0.32).mul(1.4); k.opacityNode = smoothstep(1, 0, y).pow(2).mul(0.2).mul(lit).mul(smoothstep(3, 7, cameraPosition.xz.sub(vec2(-300, -446)).length())).mul(mx_noise_float(vec3(positionWorld.x, positionWorld.y.mul(0.3).add(clock.mul(0.15)), positionWorld.z)).mul(0.4).add(0.8)); return k; })); shaft.renderOrder = 2; g.add(shaft);
+  const fire = once('lamp-tear', () => teardrop(0.17, 0.8, 9)), fm = once('lamp-fire', () => { const k = new MeshBasicNodeMaterial(), h = geo.y.div(0.8); flameLook(k, h, num(2), 1.1); k.positionNode = lick(geo.mul(lit.mul(0.85).add(0.15)), h, num(2), num(0.07)); return k; });
+  for (const [x, , z] of lamps) { const f = new Mesh(fire, fm); f.position.set(x, 1.62, z); f.renderOrder = 3; g.add(f); } const l = pool(0xffa040, 15, 0.34), lm = l.material as MeshBasicNodeMaterial; l.position.y = 0.03; g.add(l);
+  l.material = once('well-pool', () => { const k = lm.clone(); k.colorNode = (lm.colorNode as N).mul(lit); k.opacityNode = lm.opacityNode; return k; });
+  // Sense sees through it: the light was never there, only a painted floor.
+  g.userData.tick = ((_t, dt, sim) => { lit.value += ((sim.sensing ? 0.03 : 1) - lit.value) * Math.min(1, dt * 7); }) satisfies Tick; return g;
 }
 /** The true way down: broken steps, a rusted chain, no light at all. Origin: on the lip; the drop is toward -Z. */
 export function trueWell(): Object3D {

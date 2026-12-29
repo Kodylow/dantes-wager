@@ -7,7 +7,7 @@ export const MALEBRANCHE = {
   path: [[-8, 0, 0], [-18, 0, 0], [-29, 0, 0], [-39, 0, 0], [-49, 0, 0], [-59, 0, 0], [-71, 0, 0], [-85, 0, 0], [-99, -0.6, 1], [-110, 0, 3], [-117, 0.6, 7], [-124, -0.4, 11], [-131, 0.2, 13], [-137.5, 1.1, 12], [-144, 2.1, 11], [-150.5, 3.1, 9], [-157, 4.1, 6], [-166, 5, 4], [-180, 5, 4], [-190, 3.4, 1], [-200, 0, 0], [-214, 0, 0], [-223, 0.7, -3], [-229.4, 1.6, 1], [-235.6, 2.5, -2], [-242.4, 3.4, 0], [-252, 4, 0], [-263, 3.4, 0], [-274, 0, 0], [-288, 0, -3]].map(([x, h, z]) => at(x, dikeTop(5) + h, dikeZ(5) + z)),
   ledge: zone(-290, dikeTop(5) + 1.5, dikeZ(5) - 4, 7, 5, 7), foot: at(-290, ditch(6).floor, -240),
 } as const;
-const HOOKS: [string, number, number][] = [['laggard', 0, 0], ['hooks1', -79, 22], ['hooks2', -173, 18], ['hooks3', -207, 20], ['hooks4', -282, 24]];
+const HOOKS: [string, number, number][] = [['hooks1', -79, 22], ['hooks2', -173, 18], ['hooks3', -207, 20], ['hooks4', -282, 24]];
 /** Ditch 5 and the Malebranche: the bridge, the false escort, the chase left along the broken dike, the slide. */
 export function chase(k: Build) {
   const t = ditch(5), y = dikeTop(5), z = dikeZ(5), low = ditch(6).floor;
@@ -27,15 +27,15 @@ export function chase(k: Build) {
     { id: 'escort', after: 'malebolge-malacoda', actions: [{ do: 'objective', text: 'Go with the Ten to the bridge they promise' }] },
     // They promised an unbroken arch: the sixth arch lies shattered, here as everywhere (21.125-126, 23.139-141).
     { id: 'betrayed', after: 'malebolge-malacoda', zone: zone(-60, y + 1.5, z, 8, 6, 14), actions: [{ do: 'cutscene', id: 'malebolge-sport' }] },
-    { id: 'hunt', after: 'malebolge-sport', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'There is no bridge. RUN' }, { do: 'hint', text: 'Do not stop. Do not look back.' }, ...HOOKS.map(([id]) => ({ do: 'strikes', id, on: true } as const))] },
+    { id: 'hunt', after: 'malebolge-sport', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'There is no bridge. RUN' }, { do: 'hint', text: 'Do not stop. Do not look back.' }, { do: 'switch', id: 'pack', on: true }, ...HOOKS.map(([id]) => ({ do: 'strikes', id, on: true } as const))] },
   );
   k.go('run', -60, y, z);
   // The ground follows docs/GUARDIANS.md: no climbs, gaps to 5 m, 3 m wide or more. MALEBRANCHE in this file is his spec.
   // NEEDS: the Malebranche as a chase guardian. Until then their hooks fall where you are about to be.
   // They fall only on broad stone, never where a blow would mean the drop.
-  for (const [id, x, w] of HOOKS.slice(1)) k.strikes.push({ id, every: 1.3, warn: 0.8, radius: 1.5, damage: 16, zone: zone(x, y + 3, z, w, 14, 14) });
-  // Elsewhere they only catch whoever stops: a runner is long gone when the hook lands.
-  k.strikes.push({ id: 'laggard', every: 1.7, warn: 1.25, radius: 1.3, damage: 24, zone: zone(-180, y + 4, z + 4, 236, 16, 30) });
+  for (const [id, x, w] of HOOKS) k.strikes.push({ id, every: 1.3, warn: 0.8, radius: 1.5, damage: 16, zone: zone(x, y + 3, z, w, 14, 14) });
+  // And the pack itself: whoever stops is taken.
+  k.chase('pack', [...MALEBRANCHE.path.slice(0, -1), at(-290, y + 0.4, z - 8.6)], { speed: 5.4, lead: 12, slack: 20 });
   // The sixth arch, as it is: two stumps and the dark between.
   k.slab(-60, y, z - 9.5, 5, 5, 2.4, { skin: 'masonry' }); k.slab(-60, y - 2.4, z - 32, 5, 8, 2.4, { skin: 'masonry' }); k.slab(-60, y - 5, z - 33, 4, 4, 20);
   // Stretch one: the broken dike.
@@ -61,9 +61,9 @@ export function chase(k: Build) {
   k.triggers.push(
     { id: 'cpA', zone: zone(-172, y + 6.5, z + 4, 14, 4, 6), after: 'malebolge-sport', actions: [{ do: 'checkpoint' }] },
     { id: 'cpB', zone: zone(-252, y + 5.5, z, 7, 4, 5), after: 'malebolge-sport', actions: [{ do: 'checkpoint' }] },
-    { id: 'edge', after: 'malebolge-sport', zone: zone(-288, y + 2, z - 5, 14, 6, 9), actions: [{ do: 'cutscene', id: 'malebolge-slide' }] },
+    { id: 'edge', after: 'malebolge-sport', zone: zone(-288, y + 2, z - 5, 14, 6, 9), actions: [{ do: 'switch', id: 'pack', on: false }, { do: 'cutscene', id: 'malebolge-slide' }] },
     { id: 'edge2', after: 'malebolge-slide', actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'He has you. Go down with him: leap' }] },
-    { id: 'safe', zone: zone(-292, low + 4, -241, 132, 10, 30), actions: [...HOOKS.map(([id]) => ({ do: 'strikes', id, on: false } as const)), { do: 'cutscene', id: 'malebolge-rim' }] },
+    { id: 'safe', zone: zone(-292, low + 4, -241, 132, 10, 30), actions: [{ do: 'switch', id: 'pack', on: false }, ...HOOKS.map(([id]) => ({ do: 'strikes', id, on: false } as const)), { do: 'cutscene', id: 'malebolge-rim' }] },
     { id: 'safe2', after: 'malebolge-rim', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Walk with the gilded people' }] },
   );
 }

@@ -24,13 +24,12 @@ export function west(k: Build) {
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
   k.go('run', -296, q, -286);
   for (const [x, z, hh] of [[-288, -279, 5], [-284, -292, 7], [-308, -294, 6], [-276, -284, 4], [-314, -284, 8]]) k.slab(x, q + hh, z, 2.4, 2.4, hh + 1, { climb: true, skin: 'marble' });
-  k.foe('thief1', 'umbra', -290, q, -287, 'thieves'); k.foe('thief2', 'umbra', -281, q, -288, 'thieves'); k.foe('thief3', 'umbra', -293, q, -294, 'thieves2', { dormant: true }); k.foe('thief4', 'umbra', -280, q, -281, 'thieves2', { dormant: true });
-  k.triggers.push({ id: 'thieves2', cleared: 'thieves', actions: [{ do: 'spawn', group: 'thieves2' }] }, { id: 't-thieves', zone: zone(-292, dikeTop(7) + 2, -302, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-thieves' }] });
-  // NEEDS: hounds, dressed as serpents.
+  k.foe('thief1', 'hound', -290, q, -287, 'thieves'); k.foe('thief2', 'hound', -281, q, -288, 'thieves'); k.foe('thief3', 'hound', -293, q, -294, 'thieves2', { dormant: true }); k.foe('thief4', 'umbra', -280, q, -281, 'thieves2', { dormant: true });
+  k.triggers.push({ id: 'thieves2', cleared: 'thieves', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'thieves2' }] }, { id: 't-thieves', zone: zone(-292, dikeTop(7) + 2, -302, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-thieves' }] });
   k.go('fight', -289, q, -286); k.go('run', -272, q, -287);
-  k.up(-270, q + 6.5, -294, 6, 5, 8, 'rock'); k.step(-277, q + 7, -296, 4, 4, 9); k.lie(-277, q + 11, -298, 4, 3); k.up(-284, q + 13, -297, 5, 5, 15, 'rock'); k.up(-284, dikeTop(7), -299.6, 5, 1, 16);
+  k.up(-270, q + 6.5, -294, 6, 5, 8, 'rock'); k.step(-277, q + 7, -296, 4, 4, 9); k.falseStone(-277, q + 11, -298, 4, 3); k.up(-284, q + 13, -297, 5, 5, 15, 'rock'); k.up(-284, dikeTop(7), -299.6, 5, 1, 16);
   k.dx = 0; k.dike(7, dikeZ(7), -358, -226);
-  k.go('run', -258, dikeTop(7), -305); k.street(7, -258, -1, 'tw', 'way');
+  k.go('run', -258, dikeTop(7), -305); k.street(7, -258, -1, 'wt', 'way');
 
   // --- 8. Evil counsellors: a valley of flames under broken spires. The city at its tallest. ---
   const e = ditch(8), r = dikeTop(7); k.bed(e, [-262, -336]);
@@ -42,9 +41,9 @@ export function west(k: Build) {
   k.leaps.push({ zone: zone(-296, r + 13.5, -341.5, 5, 4, 5), to: at(-296, dikeTop(8), -351) }); k.go('leap', -296, dikeTop(8), -351);
   k.scene('malebolge-ulysses', -296, r + 12, -339, 5, 7);
   // False counsel: a flame that gives bad directions, politely.
-  k.slab(-330, r - 1, -319, 3, 3, 18); k.slab(-333, r - 5, -325, 7, 7, 14); k.lie(-330, r - 1.4, -331.5);
+  k.slab(-330, r - 1, -319, 3, 3, 18); k.slab(-333, r - 5, -325, 7, 7, 14); k.falseStone(-330, r - 1.4, -331.5);
   k.foe('counsel1', 'umbra', -333, r - 5, -326, 'counsel', { dormant: true });
-  k.triggers.push({ id: 'counsel', zone: zone(-330, r + 1.5, -309, 7, 4, 8), interact: 'Ask the flame the way', actions: [{ do: 'hint', text: '“This way is shortest. Trust me.”' }, { do: 'spawn', group: 'counsel' }] });
+  k.triggers.push({ id: 'counsel', zone: zone(-330, r + 1.5, -309, 7, 4, 8), interact: 'Ask the flame the way', lie: true, actions: [{ do: 'hint', text: '“This way is shortest. Trust me.”' }, { do: 'spawn', group: 'counsel' }] });
   // The secret: Guido of Montefeltro keeps to the highest spire, where he thinks nobody can carry word back (27.61-66).
   k.slab(-318.6, r + 13, -334, 2.4, 2.4, 33, { climb: true }); k.slab(-324, r + 14, -330, 2, 2, 34); k.slab(-329.4, r + 24, -329, 5, 5, 44, { climb: true, skin: 'masonry' });
   k.triggers.push({ id: 'secret', zone: zone(-329.4, r + 25.5, -329, 6, 4, 6), interact: 'Listen to the lonely flame', actions: [{ do: 'cutscene', id: 'malebolge-guido' }] });
@@ -56,9 +55,10 @@ export function west(k: Build) {
   k.go('run', -300, dikeTop(8), -355);
   k.slab(-300, u, -373, 32, 24, 14, { skin: 'masonry' }); k.go('run', -300, u, -364);
   for (const [x, z, hh] of [[-311, -367, 5], [-289, -379, 5], [-311.5, -380, 3], [-288.5, -366, 3]]) k.slab(x, u + hh, z, 3, 3, hh + 1, { climb: true, skin: 'masonry' });
-  k.foe('sword', 'brute', -300, u, -380, 'discord'); k.foe('discord1', 'umbra', -305, u, -377, 'discord'); k.foe('discord2', 'umbra', -295, u, -377, 'discord');
+  for (const e of [-15.7, 15.7]) k.wall(-300 + e, u, -373, 0.6, 24, 1.1);
+  k.foe('sword', 'umbra', -300, u, -380, 'discord');
   k.foe('half1', 'umbra', -305, u, -381, 'halves', { dormant: true }); k.foe('half2', 'umbra', -295, u, -381, 'halves', { dormant: true });
-  k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'spawn', group: 'halves' }, { do: 'objective', text: 'What was one is two' }] });
+  k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'halves' }, { do: 'objective', text: 'What was one is two' }] });
   k.triggers.push({ id: 't-bertran', zone: zone(-292, dikeTop(9) + 2, -390, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-bertran' }] });
   k.go('fight', -300, u, -373); k.go('run', -300, u, -383);
   k.dx = 0; k.dike(9, dikeZ(9), -358, -226);
@@ -67,27 +67,28 @@ export function west(k: Build) {
   // --- 10. Falsifiers: everything has a counterfeit, and now the plain one is the lie. ---
   const p = ditch(10), w = p.floor; k.dx = SHIFT[10]; k.bed({ ...p, x0: p.x0 - k.dx, x1: p.x1 - k.dx }, [-284, -338]);
   k.go('run', -306, dikeTop(9), -399);
-  k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.lie(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-305, -51, -413.5, 4, 4, 8, 'marble');
+  k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.falseStone(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-305, -51, -413.5, 4, 4, 8, 'marble');
   k.go('run', -300, w, -419);
   for (const [x, z] of [[-318, -414], [-290, -424], [-322, -424], [-286, -411]]) k.slab(x, w + 1.2, z, 4, 3, 2, { skin: 'earth' });
   k.foe('false1', 'umbra', -288, w, -417, 'falsifiers'); k.foe('false2', 'umbra', -282, w, -421, 'falsifiers');
-  k.triggers.push({ id: 'listen', zone: zone(-283 + k.dx, w + 1.5, -412, 7, 4, 7), interact: 'Stay and hear them quarrel', actions: [{ do: 'cutscene', id: 'malebolge-shame' }] });
+  k.triggers.push({ id: 'listen', zone: zone(-283 + k.dx, w + 1.5, -412, 7, 4, 7), interact: 'Stay and hear them quarrel', lie: true, actions: [{ do: 'cutscene', id: 'malebolge-shame' }] });
   k.go('fight', -290, w, -417); k.go('run', -276, w, -420);
   k.up(-276, w + 6, -427, 6, 5, 8, 'marble'); k.step(-283, w + 6.6, -428, 4, 4, 8, 'marble'); k.up(-289, w + 13, -429, 5, 4, 15, 'marble'); k.up(-289, dikeTop(10), -431.6, 5, 1, 18);
-  k.lie(-296, w + 6.4, -428, 4, 4, true); k.lie(-302, w + 10, -429, 4, 4, true);
+  k.falseStone(-296, w + 6.4, -428, 4, 4, true); k.falseStone(-302, w + 10, -429, 4, 4, true);
 
   k.dx = 0;
   // --- The brink. "Less than night, and less than day" (31.10). ---
   k.slab(-292, dikeTop(10), -446, 132, 28, 30); k.slab(-300, dikeTop(10) - 0.4, -466, 16, 12, 30);
-  k.go('run', -262, dikeTop(10), -438); k.go('run', -300, dikeTop(10), -444);
+  k.go('run', -262, dikeTop(10), -438); k.go('run', -288, dikeTop(10), -441);
   k.triggers.push(
-    { id: 'false-exit', zone: zone(-300, dikeTop(10) + 1.5, -446, 8, 4, 8), interact: 'Descend', actions: [{ do: 'spawn', group: 'last' }, { do: 'hint', text: 'Even the way out can be counterfeited' }, { do: 'objective', text: 'Go toward the horn' }] },
-    { id: 'exit', zone: zone(-300, dikeTop(10) + 1.5, -468, 12, 5, 8), cleared: 'last', interact: 'Go down toward the towers', actions: [{ do: 'next', level: 'cocytus' }] },
+    { id: 'false-exit', zone: zone(-300, dikeTop(10) + 1.5, -446, 8, 4, 8), interact: 'Descend', lie: true, actions: [{ do: 'spawn', group: 'last' }, { do: 'hint', text: 'Even the way out can be counterfeited' }, { do: 'objective', text: 'Go toward the horn' }] },
+    { id: 'exit', zone: zone(-300, dikeTop(10) + 1.5, -468, 12, 5, 8), interact: 'Go down toward the towers', actions: [{ do: 'next', level: 'cocytus' }] },
   );
-  k.go('interact', -300, dikeTop(10), -446, 1.6);
+  k.go('run', -290, dikeTop(10), -447);
   k.foe('last1', 'umbra', -306, dikeTop(10), -452, 'last', { dormant: true }); k.foe('last2', 'umbra', -294, dikeTop(10), -452, 'last', { dormant: true }); k.foe('last3', 'umbra', -300, dikeTop(10), -455, 'last', { dormant: true });
-  k.go('fight', -300, dikeTop(10), -450); k.go('interact', -300, dikeTop(10) - 0.4, -468);
+  k.go('run', -297, dikeTop(10), -456); k.go('interact', -300, dikeTop(10) - 0.4, -468);
 
+  k.rest('cp7b', -266, ditch(7).floor, -286, undefined, 14, 12);
   k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Climb above the valley of flames', 132);
   k.rest('cp8', -300, dikeTop(8), dikeZ(8), 'Cross the ninth ditch', 132); k.rest('cp9', -300, dikeTop(9), dikeZ(9), 'The last ditch', 132); k.rest('cp10', -300, dikeTop(10), -438, 'Find the way down to the well', 120, 8);
   k.hint('h-ten', -324, dikeTop(9), -395, 'Here the honest-looking stone is the false coin. Trust nothing for its looks.', 14, 10);

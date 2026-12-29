@@ -45,7 +45,7 @@ export function cloak(outer: number, inner: number, o: { bow?: number; folds?: n
     z -= Math.pow(Math.min(0.75, Math.max(0, y - 0.8)), 2) * bow * 1.8; p.setXYZ(i, x, y - (hood ? bow * 0.3 : 0), z);
   }
   g.computeVertexNormals(); const skin = tint(g, outer), c = skin.attributes.color as BufferAttribute, ix = g.index!; for (let i = 0; i < c.count; i++) { const k = groove[ix.getX(i)]; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k * k, c.getZ(i) * k * k); }
-  const face = new SphereGeometry(0.17, 9, 7).scale(0.86, 1.08, 0.42).translate(0, 1.66 - bow * 0.3, -0.255 - bow);
+  const face = new SphereGeometry(0.17, 9, 7).scale(0.86, 1.08, 0.34).translate(0, 1.66 - bow * 0.3, -0.225 - bow);
   return join([skin, tint(face, 0x030202), ...[-1, 1].map(s => tint(join(limb([s * 0.33, 1.2, -0.12], [s * 0.1, 0.98, -0.42], 0.11, 0.075, 6, true)), inner))]);
 }
 
@@ -81,7 +81,7 @@ export const teardrop = (r = 0.34, h = 1.9, seg = 10): BufferGeometry => new Lat
 export function flameLook(m: MeshBasicNodeMaterial, h: N, ph: N, hot = 1) {
   const n = mx_noise_float(vec3(geo.x.mul(4), geo.y.mul(2.2).sub(clock.mul(2.6)), geo.z.mul(4).add(ph))) as N;
   const c = (vec3(1, 0.86, 0.5) as N).mul(smoothstep(0.55, 0, h)).add((vec3(1, 0.36, 0.06) as N).mul(smoothstep(1, 0.1, h)));
-  m.transparent = true; m.depthWrite = false; m.blending = AdditiveBlending; m.colorNode = c.mul(n.mul(0.5).add(0.9)).mul(hot); m.opacityNode = (smoothstep(1, 0.5, h) as N).mul(0.55).add(0.12).mul((normalView as N).z.abs().pow(1.3).mul(0.95).add(0.05));
+  m.transparent = true; m.depthWrite = false; m.blending = AdditiveBlending; m.colorNode = c.mul(n.mul(0.5).add(0.9)).mul(hot * 1.9); m.opacityNode = (smoothstep(1, 0.5, h) as N).mul(0.55).add(0.12).mul((normalView as N).z.abs().pow(2.4));
 }
 export const lick = (p: N, h: N, ph: N, amp: N): N => p.add((vec3((sin(clock.mul(3.1).add(ph).add(h.mul(3))) as N).mul(amp), 0, (cos(clock.mul(2.3).add(ph.mul(1.7)).add(h.mul(2.4))) as N).mul(amp)) as N).mul(h.mul(h)));
 /** Pool of light on the ground beneath a fire: we cannot afford a real lamp for each. */

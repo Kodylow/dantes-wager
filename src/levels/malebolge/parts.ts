@@ -1,7 +1,7 @@
 import { Kit } from '../kit.ts';
 import { at, zone } from '../kit.ts';
-import type { EnemyKind, EnemySpawn, Leap, RouteMode, Strikes, Trigger, V3 } from '../../sim/types.ts';
-import { dikeTop, FIRST, LIES, type Ditch } from './layout.ts';
+import type { EnemyKind, Leap, RouteMode, Strikes, Trigger, V3 } from '../../sim/types.ts';
+import { dikeTop, FIRST, lieId, LIES, type Ditch } from './layout.ts';
 
 /** Everything one stretch of the level adds to. */
 export class Build extends Kit {
@@ -10,13 +10,15 @@ export class Build extends Kit {
   override slab(x: number, top: number, z: number, w: number, d: number, h: number, o: Parameters<Kit['slab']>[6] = {}) { return super.slab(x + this.dx, top, z, w, d, h, o); }
   override go(mode: RouteMode, x: number, y: number, z: number, r?: number) { super.go(mode, x + this.dx, y, z, r); }
   override prop(kind: string, x: number, y: number, z: number, yaw = 0, s = 1) { super.prop(kind, x + this.dx, y, z, yaw, s); }
-  enemies: EnemySpawn[] = []; triggers: Trigger[] = []; leaps: Leap[] = []; strikes: Strikes[] = [];
+  triggers: Trigger[] = []; leaps: Leap[] = []; strikes: Strikes[] = [];
   /** A block on the critical path: build it and walk onto it. */
   step(x: number, top: number, z: number, w = 3, d = 3, h = 14, skin = 'rock', mode: RouteMode = 'run') { this.slab(x, top, z, w, d, h, { skin }); this.go(mode, x, top, z); }
   /** A tower on the critical path, climbed to its top. */
   up(x: number, top: number, z: number, w: number, d: number, h: number, skin = 'masonry') { this.slab(x, top, z, w, d, h, { climb: true, skin }); this.go('climb', x, top, z); }
-  /** A ledge that is not there. Fair until the tenth ditch, where the plain ones lie. */
-  lie(x: number, top: number, z: number, w = 3, d = 3, plain = false) { LIES.push([x + this.dx, top, z, w, d]); this.prop(plain ? 'malebolge:lie-plain' : 'malebolge:lie', x, top, z); }
+  /** A ledge that lies: it bears you for a breath and is gone. Fair until the tenth ditch, where the plain ones lie. The level draws it itself. */
+  falseStone(x: number, top: number, z: number, w = 3, d = 3, plain = false) {
+    LIES.push([x + this.dx, top, z, w, d]); this.lie(x, top, z, w, d, 1.2, { id: lieId(x + this.dx, z), skin: plain ? 'rock' : 'marble', hidden: true, delay: 0.6 }); this.prop(plain ? 'malebolge:lie-plain' : 'malebolge:lie', x, top, z);
+  }
   foe(id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, o: { dormant?: boolean; patrol?: V3[]; yaw?: number } = {}) { this.enemies.push({ id, kind, p: at(x + this.dx, y, z), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(q => at(q.x + this.dx, q.y, q.z)) }); }
   /** Checkpoint across the full width of a dike, with the next objective. */
   rest(id: string, x: number, y: number, z: number, text?: string, w = 24, d = 12) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...(text ? [{ do: 'objective', text } as const] : [])] }); }
@@ -31,6 +33,8 @@ export class Build extends Kit {
     let a = x0; for (const [c, w] of [...cuts].sort((p, q) => p[0] - q[0])) { this.slab((a + c - w / 2) / 2, dikeTop(n), z, c - w / 2 - a, 14, 26); a = c + w / 2; }
     this.slab((a + x1) / 2, dikeTop(n), z, x1 - a, 14, 26);
   }
+  /** Parapets along both edges of a dike, so that a blow does not mean the drop. */
+  parapet(n: number, x0: number, x1: number, outer = true, inner = true) { const z = FIRST - n * 44 + 7; for (const [on, o] of [[outer, 6.7], [inner, -6.7]] as const) if (on) this.wall((x0 + x1) / 2, dikeTop(n), z + o, x1 - x0, 0.6, 1.1); }
   /** Ruined street along a dike, from x in direction s. Each letter is one idea, and each dike has its own (docs: the ditch ahead decides).
    *  . open ground; w low wall; a arch of lintels; h two houses, roofs above and a lane below; b a tower that is only a ladder from behind;
    *  p a trench crossed on pillar tops (the dike must be cut there); l roofs joined by a fair lie; L the same with the lie plain and the truth fair;
@@ -57,7 +61,7 @@ export class Build extends Kit {
         this.slab(X(4), y + 6.4, z, 0.7, 5, 6.4, { skin: 'marble' }); this.slab(X(5.9), y + 6.4, z, 3, 5, 6.4, { climb: true, skin: 'masonry' });
         this.slab(X(13.6), y + 5.2, z, 1.2, 14, 6, { skin: 'masonry' }); this.slab(X(17.6), y + 2.4, z - 2, 3, 4, 3, { skin: 'masonry' });
         this.go('run', X(3), y, z + 5); this.go('run', X(9.6), y, z + 4); this.go('run', X(9.8), y, z); this.go('climb', X(6), y + 6.4, z); this.go('run', X(13.6), y + 5.2, z); this.go('run', X(17.6), y + 2.4, z - 2); this.go('run', X(22), y, z);
-        if (foes) { this.foe(id + 'a', 'umbra', X(25), y, z + 2, id); this.foe(id + 'b', 'umbra', X(27), y, z - 3, id); this.go('fight', X(24.5), y, z); }
+        if (foes) { this.foe(id + 'a', 'umbra', X(25), y, z + 2, id); this.go('fight', X(24.5), y, z); }
         q = X(28);
       } else if (m === 'p') {
         this.slab(X(13), y - 7, z, 24, 14, 2, { skin: 'earth' }); this.slab(X(1.6), y, z, 1, 14, 8, { climb: true }); this.slab(X(24.4), y, z, 1, 14, 8, { climb: true });
@@ -67,19 +71,18 @@ export class Build extends Kit {
       } else if (m === 'l' || m === 'L') {
         const plain = m === 'L', real = plain ? 'marble' : 'masonry';
         this.go('run', X(1), y, z); this.slab(X(5.5), y + 5.2, z, 6, 8, 6.2, { climb: true, skin: 'masonry' }); this.go('climb', X(5), y + 5.2, z);
-        this.lie(X(12.6), y + 5, z + 1.5, 3, 3, plain); this.slab(X(12.2), y + 4.4, z - 4, 2.6, 2.6, 5.4, { skin: real }); this.go('run', X(7.4), y + 5.2, z - 2.6); this.go('run', X(12.2), y + 4.4, z - 4);
+        this.falseStone(X(12.6), y + 5, z + 1.5, 3, 3, plain); this.slab(X(12.2), y + 4.4, z - 4, 2.6, 2.6, 5.4, { skin: real }); this.go('run', X(7.4), y + 5.2, z - 2.6); this.go('run', X(12.2), y + 4.4, z - 4);
         this.slab(X(19), y + 4.6, z, 6, 8, 5.6, { climb: true, skin: 'masonry' }); this.go('run', X(19), y + 4.6, z - 1.5);
-        this.lie(X(26), y + 4.2, z - 2.5, 3, 3, plain); this.slab(X(25.6), y + 2.6, z + 2.6, 2.8, 2.8, 3.6, { skin: real }); this.go('run', X(20.8), y + 4.6, z + 2); this.go('run', X(25.6), y + 2.6, z + 2.6); this.go('run', X(30), y, z);
+        this.falseStone(X(26), y + 4.2, z - 2.5, 3, 3, plain); this.slab(X(25.6), y + 2.6, z + 2.6, 2.8, 2.8, 3.6, { skin: real }); this.go('run', X(20.8), y + 4.6, z + 2); this.go('run', X(25.6), y + 2.6, z + 2.6); this.go('run', X(30), y, z);
         if (foes) this.foe(id + 'a', 'umbra', X(13), y, z + 3, id, { patrol: [at(X(13), y, z + 5), at(X(13), y, z - 1)] });
         q = X(32);
       } else if (m === 't') {
         this.go('run', X(1), y, z); this.slab(X(6), y + 9, z, 5, 5, 10, { climb: true, skin: 'masonry' }); this.go('climb', X(6), y + 9, z);
         this.slab(X(13.6), y + 5, z - 2.5, 3.4, 4, 6, { skin: 'masonry' }); this.go('run', X(13.6), y + 5, z - 2.5);
-        if (foes) { this.foe(id + 'a', 'brute', X(17), y, z - 2.5, id, { yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
-        this.go('run', X(18.6), y, z + 1); if (foes) this.go('fight', X(20), y, z); q = X(24);
+        if (foes) this.foe(id + 'a', 'archer', X(33), y, z + 1, id, { yaw: s > 0 ? Math.PI / 2 : -Math.PI / 2 });
+        this.go('run', X(18.6), y, z + 1); q = X(24);
       } else if (m === 's') {
         for (let j = 0; j < 3; j++) { const e = j % 2 ? -1 : 1, d = 3 + j * 7; this.slab(X(d), y + 5.2, z - e * 2, 1, 10, 6.2, { skin: 'masonry' }); this.go('run', X(d - 2), y, z + e * 5); this.go('run', X(d + 2), y, z + e * 5); }
-        if (foes) { this.foe(id + 'a', 'umbra', X(13.5), y, z - 4, id); this.go('fight', X(13), y, z - 1); }
         this.go('run', X(19.5), y, z + 5); q = X(20);
       }
     }

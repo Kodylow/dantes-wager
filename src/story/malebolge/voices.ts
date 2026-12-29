@@ -39,7 +39,8 @@ const ulysses: Scene = {
     { d: 6, f: [-78, 26, 74], t: [-70, 23, 66], l: [0, 6, -20], fov: 40, who: 'ulysses', ref: [26, 100, 101], text: 'But I put forth on the high open sea\nWith one sole ship' },
     { d: 6, f: [-3, 1.6, 48], t: [-1.5, 2.4, 41], l: [0, 12.5, -30], fov: 54, who: 'ulysses', ref: [26, 107, 108], text: 'When at that narrow passage we arrived\nWhere Hercules his landmarks set as signals,' },
     { d: 6, f: [1.5, 2.9, 3.4], t: [1.1, 2.7, 0.6], l: [-0.1, 2.0, -8], fov: 44, who: 'ulysses', ref: [26, 112, 113], text: '‘O brothers, who amid a hundred thousand\nPerils,’ I said, ‘have come unto the West,' },
-    { d: 9, f: [-6.4, 1.9, -15.5], t: [-5, 1.5, -14.2], l: [0, 2.3, -6], fov: 44, who: 'ulysses', ref: [26, 118, 120], text: 'Consider ye the seed from which ye sprang;\nYe were not made to live like unto brutes,\nBut for pursuit of virtue and of knowledge.' },
+    { d: 3.5, f: [-0.9, 2.3, -0.9], t: [-0.6, 2.4, -2.4], l: [0.1, 2.5, -7.5], fov: 40, who: 'ulysses', ref: [26, 118, 118], text: 'Consider ye the seed from which ye sprang;' },
+    { d: 6.5, f: [-6.4, 1.9, -15.5], t: [-5, 1.5, -14.2], l: [0, 2.3, -6], fov: 44, who: 'ulysses', ref: [26, 119, 120], text: 'Ye were not made to live like unto brutes,\nBut for pursuit of virtue and of knowledge.' },
     { d: 6, f: [2.4, 27, 7], t: [1, 32, 5.5], l: [0, 0, 1.6], fov: 44, who: 'ulysses', ref: [26, 124, 125], text: 'And having turned our stern unto the morning,\nWe of the oars made wings for our mad flight,' },
     { d: 5.5, f: [-30, 1.8, 26], t: [-27, 2.2, 24], l: [2, 5, -8], m: [2, 14, -14], fov: 56, who: 'ulysses', ref: [26, 127, 128], text: 'Already all the stars of the other pole\nThe night beheld' },
     { d: 6, f: [10, 6, 34], t: [6, 6.6, 28], l: [-2, 11, -60], fov: 40, who: 'ulysses', ref: [26, 133, 134], text: 'When there appeared to us a mountain, dim\nFrom distance, and it seemed to me so high' },
@@ -60,7 +61,7 @@ const bertran: Scene = {
     { d: 5.5, f: [-5.2, 1.5, -3.6], t: [-4.7, 1.4, -2.6], l: [0, 1.1, -2.6], m: [0, 1.1, -1.6], fov: 38, who: 'dante', ref: [28, 124, 125], text: 'It of itself made to itself a lamp,\nAnd they were two in one, and one in two;' },
     { d: 6, f: [1.7, 1.5, -4.4], t: [1.5, 1.9, -3.8], l: [-0.3, 2.1, 6], fov: 46, who: 'bertran', ref: [28, 130, 131], text: 'Behold now the sore penalty,\nThou, who dost breathing go the dead beholding;', cast: foot },
     { d: 6, f: [-6.2, 0.7, 1.8], t: [-5.4, 0.8, 1.4], l: [0, 1.8, 0.3], fov: 42, who: 'bertran', ref: [28, 134, 135], text: 'Know that Bertram de Born am I, the same\nWho gave to the Young King the evil comfort.' },
-    { d: 5.5, f: [2.7, 3.1, 11.4], t: [2.4, 2.9, 10.8], l: [-0.2, 1.7, 0], fov: 38, who: 'bertran', ref: [28, 139, 140], text: 'Because I parted persons so united,\nParted do I now bear my brain, alas!', cast: foot },
+    { d: 5.5, f: [2.7, 3.1, 11.4], t: [2.4, 2.9, 10.8], l: [-0.2, 1.7, 0], fov: 38, who: 'bertran', ref: [28, 139, 140], text: 'Because I parted persons so united,\nParted do I now bear my brain, alas!', cast: [['dante', [0.5, 1.2, 7.3], -0.05], ['virgil', [2.3, 1.2, 7.6], 0.1]] },
     { d: 7, f: [0.8, 2.1, 5.4], t: [0.9, 2.7, 7], l: [0, 1.2, -6], m: [0, 1.4, -12], fov: 42, who: 'bertran', ref: [28, 142, 142], text: 'Thus is observed in me the counterpoise.' },
   ]),
 };

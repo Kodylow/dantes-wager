@@ -6,7 +6,7 @@ import type { Tick } from '../types.ts';
 const { uniform, atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
 
 /** Gold that dazzles without a sky to reflect: a painted glint that slides as they walk. */
-const giltGlow = (): N => { const v = cameraPosition.sub(positionWorld).normalize(), n = normalWorld, rim = n.dot(v).oneMinus().clamp(0, 1).pow(3), glint = n.dot(vec3(-0.4, 0.62, 0.67).add(v.mul(0.6)).normalize()).clamp(0, 1).pow(26); return vec3(1, 0.62, 0.17).mul(smoothstep(0.1, 0.3, attribute('color', 'vec3').x)).mul(glint.mul(1.8).add(rim.mul(0.14)).add(0.015)); };
+const giltGlow = (): N => { const v = cameraPosition.sub(positionWorld).normalize(), n = normalWorld, rim = n.dot(v).oneMinus().clamp(0, 1).pow(3), glint = n.dot(vec3(-0.4, 0.62, 0.67).add(v.mul(0.6)).normalize()).clamp(0, 1).pow(26); return vec3(1, 0.62, 0.17).mul(smoothstep(0.1, 0.3, attribute('color', 'vec3').x)).mul(glint.mul(1.3).add(rim.mul(0.14)).add(0.015)); };
 const gilt = () => { const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.45 }); m.emissiveNode = giltGlow(); return m; };
 /** Ditch 6. The slow round of the hypocrites. Origin: middle of the round, on the floor. A = [phase, lane, gait, height]. */
 export function procession(rand: () => number): Object3D {
@@ -30,7 +30,7 @@ export function staked(): Object3D {
   const body = shade({ hip: [0, 0.16, 0.1], chest: [0, 0.2, -0.42], neck: [0.03, 0.2, -0.66], head: [0.13, 0.2, -0.8], arms: [[[-0.2, 0.2, -0.5], [-0.52, 0.15, -0.56], [-0.84, 0.1, -0.52]], [[0.2, 0.2, -0.5], [0.52, 0.15, -0.56], [0.84, 0.1, -0.52]]], legs: [[[-0.09, 0.15, 0.1], [-0.1, 0.24, 0.5], [-0.03, 0.12, 0.92]], [[0.09, 0.15, 0.1], [0.12, 0.2, 0.52], [0.04, 0.17, 0.94]]] }, 0x9a8a7c, 8);
   const cloth = tint(new SphereGeometry(0.24, 12, 8).scale(1, 0.55, 0.9).translate(0, 0.16, 0.12), 0x5c5048), beard = tint(new SphereGeometry(0.1, 8, 6).scale(1, 0.8, 1.3).translate(0.19, 0.15, -0.72), 0x4a443f);
   const pegs = [[-0.86, -0.52], [0.86, -0.52], [0, 0.95]].flatMap(([x, z]) => [tint(new CylinderGeometry(0.05, 0.03, 0.62, 6).rotateZ(x * 0.18).translate(x, 0.28, z), 0x2a2320), tint(new CylinderGeometry(0.085, 0.07, 0.07, 7).translate(x * 1.05, 0.6, z), 0x2a2320)]);
-  const m = new Mesh(join([body, cloth, beard, ...pegs]), once('gold-lit', () => { const k = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.7 }), n = normalWorld; k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.68, 0.26)).mul(n.x.abs().mul(0.7).add(n.y.max(0).mul(0.9)).add(0.25)).mul(1.5); return k; })); m.castShadow = true;
+  const m = new Mesh(join([body, cloth, beard, ...pegs]), once('gold-lit', () => { const k = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.7 }), n = normalWorld; k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.68, 0.26)).mul(n.x.abs().mul(0.7).add(n.y.max(0).mul(0.9)).add(0.2)).mul(0.75); return k; })); m.castShadow = true;
   // The light off so much gilding pools where every one of them must step.
   const g = new Group(), p = pool(0xffa02c, 6.5, 0.42); p.position.y = 0.05; g.add(m, p); return g;
 }

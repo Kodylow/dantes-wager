@@ -3,6 +3,7 @@ import { color, float, mix, mx_noise_float, normalWorld, positionGeometry, posit
 import { dikeTop, dikeZ, ditch, FILTH_Y, PITCH_Y, SHIFT } from '../../../levels/malebolge/layout.ts';
 import level from '../../../levels/malebolge.ts';
 import { Demons, STAND } from './malebranche.ts';
+import type { Tick } from '../types.ts';
 import { hide, join, loft, many, mirror, tag } from './east-forms.ts';
 
 /** The people of the first five ditches. Shrouded, seen from above, never made a spectacle of. */
@@ -57,6 +58,12 @@ export function simonists(rand: Rand): Object3D {
   const road = level.route.filter(r => r.p.y < d.floor + 1 && r.p.z < d.za && r.p.z > d.zb).map(r => r.p), rims = level.solids.filter(s => s.skin === 'marble' && Math.abs(s.c.y + s.h.y - d.floor - 0.9) < 0.05 && s.c.z < d.za && s.c.z > d.zb);
   const clear = (x: number, z: number) => { if (Math.hypot(x - leap.x, z - leap.z) < 4.6) return false; for (let i = 0; i < road.length; i++) { const a = road[Math.max(0, i - 1)], b = road[i], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, u = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / l / l)); if (Math.hypot(x - a.x - (b.x - a.x) * u, z - a.z - (b.z - a.z) * u) < 2.6) return false; } return !level.solids.some(s => s.c.y + s.h.y > d.floor + 0.3 && Math.abs(x - s.c.x) < s.h.x + 1.3 && Math.abs(z - s.c.z) < s.h.z + 1.3); };
   const spots = rims.map(s => ({ x: s.c.x, y: s.c.y + s.h.y, z: s.c.z })); for (let gx = d.x0 + 5; gx < d.x1 - 4; gx += 4.1) for (let gz = d.zb + 3; gz < d.za - 2; gz += 4.1) { const x = gx + rand() * 1.2, z = gz + rand() * 1.2; if (spots.length < 72 && clear(x, z)) spots.push({ x, y: d.floor, z }); }
+  // The jets come up out of these fonts, so the fonts stand where the jets are.
+  const jets = level.hazards.filter(h => h.kind === 'jet' && h.zone.c.z < d.za && h.zone.c.z > d.zb);
+  for (const { zone: z } of jets) for (let x = z.c.x - z.h.x + 1; x <= z.c.x + z.h.x - 0.8; x += 2.05) for (let q = z.c.z - z.h.z + 1; q <= z.c.z + z.h.z - 0.8; q += 2.05) if (!road.some((b, i) => { const a = road[Math.max(0, i - 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, u = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (q - a.z) * (b.z - a.z)) / l / l)); return Math.hypot(x - a.x - (b.x - a.x) * u, q - a.z - (b.z - a.z) * u) < 1.5; }) && !spots.some(o => Math.hypot(o.x - x, o.z - q) < 1.9)) spots.push({ x, y: d.floor, z: q });
+  const jet = spots.map(q => jets.find(({ zone: z }) => Math.abs(q.x - z.c.x) < z.h.x + 0.9 && Math.abs(q.z - z.c.z) < z.h.z + 0.9)?.id), heat = spots.map(() => 1);
+  /** Feet by a jet burn low while it rests, shiver as it gathers, and blaze with it. */
+  root.userData.tick = ((_t, dt, sim) => { for (let i = 0; i < spots.length; i++) { const h = jet[i] && sim.hazards.find(x => x.id === jet[i]); if (h) heat[i] += ((h.phase === 'on' ? 3.6 : h.phase === 'warn' ? 2.3 - Math.min(1, h.left) : 0.6) - heat[i]) * (1 - Math.exp(-dt * 12)); } }) as Tick;
   const phase = spots.map(() => ({ a: rand() * 6.3, p: rand() * 9, k: 0.8 + rand() * 0.6 }));
   const lip = tag(new LatheGeometry([[0.52, -0.02], [0.54, 0.16], [0.62, 0.22], [0.78, 0.19], [0.86, 0.06], [0.98, -0.02]].map(([a, b]) => new Vector2(a, b)), 22), 0x8f887c), hole = tag(new CircleGeometry(0.54, 20).rotateX(-Math.PI / 2).translate(0, 0.05, 0), 0x050303);
   root.add(crowd(join([lip, hole]), hide('font', 0.95, 0xb8c4d0, 0.04), spots.length, i => { const q = spots[i]; dummy.position.set(q.x, q.y, q.z); dummy.rotation.y = phase[i].a; }, 1));
@@ -64,10 +71,10 @@ export function simonists(rand: Rand): Object3D {
   const kick = (i: number, t: number) => { const q = spots[i], f = phase[i], w = Math.sin(t * 5.2 * f.k + f.p) * Math.sin(t * 1.7 + f.p); dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(w * 0.16, f.a, Math.cos(t * 4.4 * f.k + f.p) * 0.11); };
   root.add(crowd(join([...shin(0.13, 0), ...shin(-0.13, 0.07)]), hide('cloth', 0.92, 0xb8c4d0, 0.4), spots.length, kick, 1));
   const tongue = (x: number, y: number, z: number, h: number) => loft([[x, y, z, 0.05, 0.13], [x, y + h * 0.3, z, 0.075, 0.15], [x + 0.02, y + h * 0.7, z + 0.02, 0.035, 0.07], [x, y + h, z + 0.05, 0.004]], 0xffffff, { seg: 7, sub: 3 }).translate(0, 0, 0);
-  const fire = join([tongue(0.13, 0, -0.08, 0.55), tongue(-0.13, 0.07, -0.08, 0.5)]), flames = crowd(fire, flameMaterial() as unknown as MeshStandardNodeMaterial, spots.length, (i, t) => { kick(i, t); dummy.translateY(0.69); dummy.scale.y = 1 + 0.25 * Math.sin(t * 9 + phase[i].p); }, 1); flames.receiveShadow = false; root.add(flames);
+  const fire = join([tongue(0.13, 0, -0.08, 0.55), tongue(-0.13, 0.07, -0.08, 0.5)]), flames = crowd(fire, flameMaterial() as unknown as MeshStandardNodeMaterial, spots.length, (i, t) => { kick(i, t); dummy.translateY(0.69); dummy.scale.set(0.7 + heat[i] * 0.3, heat[i] * (1 + 0.25 * Math.sin(t * 9 + phase[i].p)), 0.7 + heat[i] * 0.3); }, 1); flames.receiveShadow = false; root.add(flames);
   // "One of which, not many years ago, I broke for some one, who was drowning in it" (19.19-20). Broad, chipped, and full.
   const bowl = new Mesh(tag(new LatheGeometry([[2.1, -0.02], [2.14, 0.3], [2.3, 0.36], [2.6, 0.32], [2.72, 0.1], [3.0, -0.02]].map(([a, b]) => new Vector2(a, b)), 40, 0.5, Math.PI * 2 - 1.1), 0x8d877c), cloth()); bowl.position.set(leap.x, leap.y, leap.z); bowl.receiveShadow = true; root.add(bowl);
-  const water = new MeshStandardNodeMaterial({ color: 0x0a1a20, roughness: 0.12, metalness: 0.3 }), ring = mx_noise_float(positionWorld.xzy.mul(2.4).add(vec3(0, 0, clock.mul(0.6)))); water.emissiveNode = mix(color(0x06181c), color(0x5fa8b0), ring.mul(0.5).add(0.5).pow(4)).mul(0.6);
+  const water = new MeshStandardNodeMaterial({ color: 0x0a1a20, roughness: 0.42 }), ring = mx_noise_float(positionWorld.xzy.mul(2.4).add(vec3(0, 0, clock.mul(0.6)))); water.emissiveNode = mix(color(0x06181c), color(0x5fa8b0), ring.mul(0.5).add(0.5).pow(4)).mul(0.6);
   const pool = new Mesh(new CircleGeometry(2.35, 36).rotateX(-Math.PI / 2), water); pool.position.set(leap.x, leap.y + 0.05, leap.z); root.add(pool); return root;
 }
 /** Ditch 4. "Silent and weeping, coming at the pace which in this world the Litanies assume" (20.8-9). They advance backward, so they walk the way the face looks. */

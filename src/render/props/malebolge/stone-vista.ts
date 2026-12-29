@@ -35,10 +35,10 @@ export function vista(stones: Solid[]): Soup[] {
       o.grid(to - from, 1, (a, s) => at(from + a, s ? 1 : -1, false)); o.grid(to - from, 1, (a, s) => at(from + a, s ? 1 : -1, true), true); for (const s of [-1, 1]) o.grid(to - from, 1, (a, l) => at(from + a, s, !!l), s < 0); for (const [j, f] of [[from, true], [to, false]] as const) o.grid(1, 1, (a, l) => at(j, a ? 1 : -1, !!l), f); };
     if (broken) { const g = 3 + Math.floor(hash(i, n, 4) * 3); part(0, g); part(N - g + 1, N); } else part(0, N);
   }
-  // The high hard bank that shuts the whole place in (18.8): buttresses, ledges, and no top in sight.
+  // The high hard bank (18.8) where the road begins; the sky's own cliffs carry it round.
   const o = [out[0], out[1], out[2], out[3]], zc = FIRST + 44;
-  for (let x = WEST - FAR; x < EAST + FAR; x += 9) { const s = pick(x); s.grid(1, 16, (a, j) => {
-    const X = x + a * 9, away = smooth(82, 100, Math.abs(X)), y = -28 + j * 8.5, but = Math.pow(noise(X * 0.045, 1, 4), 2) * 26, z = zc + 16 - away * 10 - bend(X) - away * but * (1 - j / 26) + j * 1.1 + (hash(j, Math.round(X), 2) - 0.5) * 3 + (hash(j, 77, 1) - 0.5) * 4;
+  for (let x = -207; x < 207; x += 9) { const s = pick(x); s.grid(1, 16, (a, j) => {
+    const X = x + a * 9, away = smooth(82, 100, Math.abs(X)), y = -28 + j * 8.5 * (1 - smooth(85, 205, Math.abs(X)) * 0.8), but = Math.pow(noise(X * 0.045, 1, 4), 2) * 26, z = zc + 16 - away * 10 - bend(X) - away * but * (1 - j / 26) + j * 1.1 + (hash(j, Math.round(X), 2) - 0.5) * 3 + (hash(j, 77, 1) - 0.5) * 4;
     return s.vert(X, y + (hash(Math.round(X), j, 6) - 0.5) * 3, z, C, 0, 0, 0, clamp(0, 0, 1));
   }, true); }
   return o;

@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, type Material } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
-import { PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
-import { DIKE, DITCH, ditch, FILTH_Y, FIRST, LIES, PITCH_Y } from '../../../levels/malebolge/layout.ts';
+import { CLIFFS, ENDS, PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
+import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
-import { DANTE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
+import { DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
+import { cliff } from './stone-cliff.ts';
 import { bend, vista } from './stone-vista.ts';
 
 /** Iron, not brown: "wholly of stone and of an iron colour" (18.2). */
@@ -107,15 +108,16 @@ export const stone: PropSet = {
     const g = new Group(), chunks = new Map<string, [Solid, number][]>();
     STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 70) / 140)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
     for (const l of chunks.values()) { const o = new Soup(), f = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); carve(o, o, s, i, by); carve(f, f, s, i, by, true); } g.add(chunk(o.build(), f.build())); }
+    for (const west of [false, true]) { const o = new Soup(); for (const c of CLIFFS) if (c.x < -200 === west) cliff(o, c); if (o.n) g.add(mesh(o.build())); }
     const lies = LIES.filter(l => !PLAIN.has(`${l[0]},${l[2]}`)), dull = LIES.filter(l => PLAIN.has(`${l[0]},${l[2]}`)), sure = STONES.filter(fair);
-    if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3])), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell
+    if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3]), true), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell
     if (dull.length) g.add(plain(dull));
     if (sure.length) { const m = new Mesh(even(sure.map(s => [s.c.x, s.c.y + s.h.y, s.c.z, s.h.x * 2, s.h.z * 2, s.h.y * 2])), lieMaterial(true)); m.castShadow = m.receiveShadow = true; g.add(m); }
         return g;
   },
   // The stone prop draws every lie from the shared list; the marker itself has no shape.
   'malebolge:lie': () => new Group(), 'malebolge:lie-plain': () => new Group(),
-  'malebolge:vista': () => { const g = new Group(); for (const o of vista(STONES)) if (o.n) g.add(mesh(o.build(), false)); return g; },
+  'malebolge:vista': () => { const g = new Group(); for (const o of vista([...STONES, ...ENDS])) if (o.n) g.add(mesh(o.build(), false)); return g; },
   'malebolge:sinks': () => {
     const g = new Group();
     for (const [n, y, m] of [[5, PITCH_Y, sinkMaterial({ base: 0x060505, hi: 0x3a3430, glow: 0x401406, size: 2.1, rate: 0.35 })], [2, FILTH_Y, sinkMaterial({ base: 0x1d1b0c, hi: 0x5a5430, glow: 0x3c3a0a, size: 1.3, rate: 0.16 })]] as [number, number, Material][]) {
@@ -128,24 +130,31 @@ function strip(n: number, y: number) {
   for (let x = -700; x <= 400; x += 20, i++) { const b = bend(x); o.push(x, y, z + 1 - b, x, y, z - DITCH - 1 - b); if (i) { const k = i * 2; ix.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(o), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(o.map((_, k) => k % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); return g;
 }
-const watch: Tick = (_t, dt, sim) => { DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6); };
+const watch: Tick = (_t, dt, sim) => {
+  DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6);
+  LIES.forEach(([x, , z], i) => { const id = lieId(x, z), f = FATE[i]; f.x = sim.crumbling.get(id) ?? (sim.hidden.has(id) ? 1 : 0); if (sim.hidden.has(id)) { f.y += dt / 0.9; f.z = Math.max(0, 1 - Math.max(0, f.y - 0.45) / 0.55); } else { f.y = 0; f.z = Math.min(1, f.z + dt * 2.5); } });
+};
+/** Tags every vertex with its lie: where it stands, and which it is. */
+function tag(g: BufferGeometry, at: number[][]) {
+  g.setAttribute('mid', new BufferAttribute(new Float32Array(at.flatMap(l => [l[0], l[1], l[2]])), 3)); g.setAttribute('lie', new BufferAttribute(new Float32Array(at.map(l => LIES.findIndex(q => q[0] === l[0] && q[2] === l[2]))), 1)); g.computeBoundingSphere(); g.boundingSphere!.radius += 14; return g;
+}
 /** False stone cut exactly like the true, chips and rubble and all. */
 function plain(list: number[][]) {
-  const o = new Soup(), mid: number[] = [];
-  list.forEach(([x, top, z, w, d], i) => { carve(o, o, { id: 'lie', c: { x, y: top - 7, z }, h: { x: w / 2, y: 7, z: d / 2 }, yaw: 0, skin: 'rock' }, 700 + i, []); while (mid.length < o.pos.length) mid.push(x, top, z); });
-  const g = o.build(); g.setAttribute('mid', new BufferAttribute(new Float32Array(mid), 3)); const m = new Mesh(g, stoneMaterial(true)); m.receiveShadow = true; m.userData.tick = watch; return m;
+  const o = new Soup(), at: number[][] = [];
+  list.forEach(([x, top, z, w, d], i) => { carve(o, o, { id: 'lie', c: { x, y: top - 7, z }, h: { x: w / 2, y: 7, z: d / 2 }, yaw: 0, skin: 'rock' }, 700 + i, []); while (at.length < o.n) at.push([x, top, z]); });
+  const g = tag(o.build(), at); const m = new Mesh(g, stoneMaterial(true)); m.receiveShadow = true; m.userData.tick = watch; return m;
 }
 /** Chamfered, seamless, symmetrical blocks: [x, top, z, width, depth, height]. */
-function even(list: number[][]) {
-  const pos: number[] = [], mid: number[] = [], nor: number[] = [], ix: number[] = [];
+function even(list: number[][], lie = false) {
+  const pos: number[] = [], at: number[][] = [], nor: number[] = [], ix: number[] = [];
   for (const [x, top, z, w, d, h0] of list) {
     const a = w / 2, b = d / 2, c = 0.12, ring = [[a - c, 0, b - c], [a, c, b], [a, h0 * 0.65, b], h0 < 4 ? [a * 0.72, h0, b * 0.72] : [a, h0, b]] as const;
-    const face = (v: number[][], n: number[]) => { const k = pos.length / 3; for (const q of v) { pos.push(x + q[0], top - q[1], z + q[2]); mid.push(x, top, z); nor.push(...n); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const face = (v: number[][], n: number[]) => { const k = pos.length / 3; for (const q of v) { pos.push(x + q[0], top - q[1], z + q[2]); at.push([x, top, z]); nor.push(...n); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const [t, , , u] = ring; face([[-t[0], 0, t[2]], [t[0], 0, t[2]], [t[0], 0, -t[2]], [-t[0], 0, -t[2]]], [0, 1, 0]); face([[-u[0], u[1], -u[2]], [u[0], u[1], -u[2]], [u[0], u[1], u[2]], [-u[0], u[1], u[2]]], [0, -1, 0]);
     for (let r = 0; r < 3; r++) { const p = ring[r], q = ring[r + 1], ny = r === 0 ? 0.7 : r === 1 ? 0 : -0.5, h = r === 1 ? 1 : 0.75;
       face([[-q[0], q[1], q[2]], [q[0], q[1], q[2]], [p[0], p[1], p[2]], [-p[0], p[1], p[2]]], [0, ny, h]); face([[q[0], q[1], -q[2]], [-q[0], q[1], -q[2]], [-p[0], p[1], -p[2]], [p[0], p[1], -p[2]]], [0, ny, -h]);
       face([[q[0], q[1], q[2]], [q[0], q[1], -q[2]], [p[0], p[1], -p[2]], [p[0], p[1], p[2]]], [h, ny, 0]); face([[-q[0], q[1], -q[2]], [-q[0], q[1], q[2]], [-p[0], p[1], p[2]], [-p[0], p[1], -p[2]]], [-h, ny, 0]); }
   }
-  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('mid', new BufferAttribute(new Float32Array(mid), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(ix);
-  return g;
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(ix);
+  return lie ? tag(g, at) : g;
 }

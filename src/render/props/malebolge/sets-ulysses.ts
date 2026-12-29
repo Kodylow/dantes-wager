@@ -7,7 +7,7 @@ import { cloaked, dome, ease, engraved, flameGeo, flameMat, flatNormal, hash, in
 type N = Node<'float'>;
 const scene = voices.find(s => s.id === 'malebolge-ulysses')!;
 /** Shots in order. The first three are at the flame, the rest are inside the tale. */
-const Sh = { Ask: 0, Horn: 1, Into: 2, Home: 3, Open: 4, Pillars: 5, Brothers: 6, Seed: 7, Wings: 8, Stars: 9, Mountain: 10, Storm: 11, Whirl: 12, Plunge: 13, Closed: 14 };
+const Sh = { Ask: 0, Horn: 1, Into: 2, Home: 3, Open: 4, Pillars: 5, Brothers: 6, Consider: 7, Seed: 8, Wings: 9, Stars: 10, Mountain: 11, Storm: 12, Whirl: 13, Plunge: 14, Closed: 15 };
 const WAVES: [number, number, number, number, number][] = [[0.3, 0.95, 0.11, 0.62, 0.8], [-0.7, 0.71, 0.19, 0.3, 1.1], [0.92, 0.38, 0.33, 0.15, 1.5], [-0.2, -0.98, 0.52, 0.08, 1.9]];
 
 const strip = (g: BufferGeometry) => { const o = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(o.attributes)) if (k !== 'position' && k !== 'normal') o.deleteAttribute(k); return o; };
@@ -107,7 +107,7 @@ export function ulyssesSet() {
     }
     t.value = time; const storm = n.i >= Sh.Storm && n.i <= Sh.Plunge, i = n.i;
     rough.value = i === Sh.Closed ? 0.32 : i === Sh.Storm ? 1 + n.u * 1.3 : storm ? 1.7 : i === Sh.Wings ? 0.8 : 1; whirl.value = i === Sh.Whirl ? 5 + 9 * n.u : i === Sh.Plunge ? 14 - 5 * ease(0.6, 1, n.u) : i === Sh.Closed ? 5 * (1 - ease(0, 0.28, n.u)) : 0; foam.value = i === Sh.Closed ? Math.max(0, 1 - n.u * 1.6) : 0;
-    const LIGHT: Partial<Record<number, [number, number, number]>> = { [Sh.Home]: [-0.35, 0.16, -1], [Sh.Open]: [0.75, 0.24, -0.9], [Sh.Pillars]: [0.12, 0.13, -1], [Sh.Brothers]: [0.1, 0.2, -1], [Sh.Seed]: [0.9, 0.3, 0.6], [Sh.Wings]: [-0.6, 0.5, -0.5], [Sh.Stars]: [0.95, 0.12, -0.7], [Sh.Mountain]: [0.6, 0.2, -0.9], [Sh.Closed]: [0.6, 0.18, -1] };
+    const LIGHT: Partial<Record<number, [number, number, number]>> = { [Sh.Home]: [-0.35, 0.16, -1], [Sh.Open]: [0.75, 0.24, -0.9], [Sh.Pillars]: [0.12, 0.13, -1], [Sh.Brothers]: [0.1, 0.2, -1], [Sh.Consider]: [-0.22, 0.24, -1], [Sh.Seed]: [0.9, 0.3, 0.6], [Sh.Wings]: [-0.6, 0.5, -0.5], [Sh.Stars]: [0.95, 0.12, -0.7], [Sh.Mountain]: [0.6, 0.2, -0.9], [Sh.Closed]: [0.6, 0.18, -1] };
     sun.value.set(...(LIGHT[i] ?? [0.3, 0.6, -0.5])); glow.value = storm ? 0.16 : i === Sh.Stars ? 0.22 : i === Sh.Closed ? 0.35 : 0.6; haze.value = i === Sh.Stars || i === Sh.Closed ? 0.05 : 0.13;
     sky.position.copy(n.cam); stars.position.copy(n.cam); stars.visible = !storm; stars.rotation.y = i === Sh.Stars || i === Sh.Closed ? -0.3 : -0.9; moon.visible = !storm && i !== Sh.Wings; moon.position.copy(sun.value).normalize().multiplyScalar(340).add(n.cam); moon.lookAt(n.cam.x + v.x, n.cam.y + v.y, n.cam.z + v.z);
     water.position.set(n.cam.x, 0, n.cam.z); (sea.userData.off as typeof org).value.set(n.cam.x, 0, n.cam.z);
@@ -118,11 +118,11 @@ export function ulyssesSet() {
     if (i === Sh.Whirl) { const a = Math.PI * 6 * (0.35 * n.u + 0.65 * n.u * n.u), r = 11 - 5 * n.u; ship.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); ship.position.y = hJs(ship.position.x, ship.position.z) + 0.4; ship.rotation.set(0.12, -a, 0.42); ship.rotation.order = 'YXZ'; }
     if (i === Sh.Plunge) { const k = ease(0, 0.6, n.u), d = ease(0.5, 1.05, n.u); ship.rotation.order = 'YXZ'; ship.rotation.set(-0.25 - k * 1.05, 0.5 + n.u * 0.5, 0.12); ship.position.set(0, -6 + k * 3 - d * 12.5, 0); }
     if (i === Sh.Open) ship.position.z = -14 * n.u; if (i === Sh.Pillars) ship.position.z = 6 - 16 * n.u;
-    const pull = i === Sh.Whirl || i === Sh.Plunge ? 0 : i === Sh.Wings ? 1.5 : i === Sh.Brothers || i === Sh.Seed ? 0.25 : 1, ph = time * (i === Sh.Wings ? 2.6 : 1.9);
+    const pull = i === Sh.Whirl || i === Sh.Plunge ? 0 : i === Sh.Wings ? 1.5 : i >= Sh.Brothers && i <= Sh.Seed ? 0.25 : 1, ph = time * (i === Sh.Wings ? 2.6 : 1.9);
     for (let k = 0; k < 20; k++) { const s = k % 2 ? 1 : -1, row = Math.floor(k / 2), z = (row - 4.5) * 1.2, w = wide(z / L), lag = ph + row * 0.05; o.position.set(s * (w - 0.1), sheer(z / L) + 0.05, z); o.scale.set(1, 1, 1); o.rotation.set(0, (s > 0 ? 0 : Math.PI) + s * Math.sin(lag) * 0.36 * pull, 0); o.rotation.z = -0.25 + Math.cos(lag) * 0.15 * pull * 1; if (!pull) { o.rotation.z = 0.35 + hash(k) * 0.8; o.rotation.y += hash(k + 3) - 0.5; } o.rotation.order = 'YXZ'; o.updateMatrix(); oars.setMatrixAt(k, o.matrix);
-      const rise = i === Sh.Seed ? ease(0.35 + row * 0.03, 0.75 + row * 0.03, n.u) : 0; o.position.set(s * w * 0.48, 0.38 + rise * 0.05, z + 0.35); o.rotation.set(-0.18 + Math.sin(lag) * 0.26 * pull * (1 - rise), i === Sh.Brothers || i === Sh.Seed ? 0 : Math.PI, 0); o.scale.set(1, 0.92 + rise * 0.38, 1); o.updateMatrix(); men.setMatrixAt(k, o.matrix); }
+      const rise = i === Sh.Seed ? ease(0.35 + row * 0.03, 0.75 + row * 0.03, n.u) : 0; o.position.set(s * w * 0.48, 0.38 + rise * 0.05, z + 0.35); o.rotation.set(-0.18 + Math.sin(lag) * 0.26 * pull * (1 - rise), i >= Sh.Brothers && i <= Sh.Seed ? 0 : Math.PI, 0); o.scale.set(1, 0.92 + rise * 0.38, 1); o.updateMatrix(); men.setMatrixAt(k, o.matrix); }
     oars.instanceMatrix.needsUpdate = men.instanceMatrix.needsUpdate = true;
-    hero.visible = i !== Sh.Plunge; hero.rotation.y = i === Sh.Seed ? Math.PI - 0.35 : 0; cape.rotation.x = Math.sin(time * 3) * 0.08; sheet.scale.z = 1 + Math.sin(time * 1.1) * 0.06;
+    hero.visible = i !== Sh.Plunge; hero.rotation.y = i === Sh.Seed ? Math.PI - 0.35 : i === Sh.Consider ? Math.PI + 0.12 : 0; cape.rotation.x = Math.sin(time * 3) * 0.08; sheet.scale.z = 1 + Math.sin(time * 1.1) * 0.06;
     lampK.value = i === Sh.Closed ? Math.max(0, 0.9 - n.u * 1.7) : 0.9 + Math.sin(time * 11) * 0.06; if (i === Sh.Closed) lamp.value.set(v.x, v.y - 1.5 - n.u * 6, v.z); else { tale.updateWorldMatrix(true, true); lantern.getWorldPosition(lamp.value); }
     rain.visible = storm; if (storm) { for (let k = 0; k < NR; k++) { const f = (hash(k + 0.7) + time * 1.6) % 1; o.position.set(n.cam.x + (hash(k) - 0.5) * 50 + f * 8, n.cam.y + 14 - f * 28, n.cam.z + (hash(k + 0.4) - 0.5) * 50); o.rotation.set(0, Math.atan2(n.cam.x - o.position.x, n.cam.z - o.position.z), 0.28); o.scale.set(1, 1.6, 1); o.updateMatrix(); rain.setMatrixAt(k, o.matrix); } rain.instanceMatrix.needsUpdate = true; }
   }
