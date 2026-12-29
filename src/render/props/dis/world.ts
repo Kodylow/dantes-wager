@@ -121,12 +121,12 @@ function guide() {
 
 interface Air { fog: number; dens: number; hemi: number; sun: number; lamp: number; tint: number }
 const AIR: Record<string, Air> = {
-  lake: { fog: 0x30444f, dens: 0.0046, hemi: 1.5, sun: 3, lamp: 0, tint: 0x9fc4dc },
-  pit: { fog: 0x0c151d, dens: 0.011, hemi: 2, sun: 1.5, lamp: 40, tint: 0x9fc4dc },
-  hollow: { fog: 0x2c3f4b, dens: 0.0058, hemi: 3.6, sun: 2.6, lamp: 46, tint: 0xa9c6d8 },
-  cave: { fog: 0x2b241f, dens: 0.0075, hemi: 3, sun: 2, lamp: 50, tint: 0xd8b48c },
-  tomb: { fog: 0x161b26, dens: 0.006, hemi: 2.4, sun: 1.1, lamp: 46, tint: 0xb9c4e0 },
-  shore: { fog: 0x14203a, dens: 0.0016, hemi: 1.9, sun: 1.1, lamp: 0, tint: 0xa8b8e0 },
+  lake: { fog: 0x30444f, dens: 0.0046, hemi: 2.55, sun: 4.8, lamp: 0, tint: 0x9fc4dc },
+  pit: { fog: 0x0c151d, dens: 0.011, hemi: 3.4, sun: 2.4, lamp: 72, tint: 0x9fc4dc },
+  hollow: { fog: 0x2c3f4b, dens: 0.0058, hemi: 6.12, sun: 4.16, lamp: 82.8, tint: 0xa9c6d8 },
+  cave: { fog: 0x2b241f, dens: 0.0075, hemi: 5.1, sun: 3.2, lamp: 90, tint: 0xd8b48c },
+  tomb: { fog: 0x161b26, dens: 0.006, hemi: 4.08, sun: 1.76, lamp: 82.8, tint: 0xb9c4e0 },
+  shore: { fog: 0x14203a, dens: 0.0016, hemi: 3.23, sun: 1.76, lamp: 0, tint: 0xa8b8e0 },
 };
 const airAt = (p: V3, turned: number) => p.x > 60 ? p.y > TOMB.lip - 8 ? 'shore' : p.x > 98 ? 'tomb' : 'cave' : p.y > -3 ? 'lake' : turned > 0.5 && p.y > TOMB.foot - 7 ? 'cave' : p.y > -43 && turned < 0.5 ? 'pit' : 'hollow';
 
@@ -164,7 +164,7 @@ export function world(rand: Rand): Object3D {
     const A = AIR[airAt(P, turn)], k = jump ? 1 : 1 - Math.exp(-dt * 1.4); cur.dens += (A.dens - cur.dens) * k; cur.hemi += (A.hemi - cur.hemi) * k; cur.sun += (A.sun - cur.sun) * k; cur.lamp += (A.lamp - cur.lamp) * k; fog.lerp(tint.setHex(A.fog), jump ? 1 : k); lamp.color.lerp(tint.setHex(A.tint), k);
     const f = scene!.fog as FogExp2 | null; if (f && 'density' in f) { f.density = cur.dens; f.color.copy(fog); } if (scene!.background instanceof Color) scene!.background.copy(fog);
     if (sun) sun.intensity = cur.sun; if (hemi) hemi.intensity = cur.hemi; lamp.intensity = cur.lamp; // A second, far light to model him by: high before his faces on the lake, out in the void at the centre.
-    const caved = inCave && P.x < 60, low2 = P.y < -45 && P.x < 60; fill.intensity = P.x > 60 ? 0 : caved ? 120 : low2 && !caved ? 170 : P.y > -4 ? 42 : 0; if (caved) fill.position.set(48, TOMB.foot + 46, 62); else if (low2) fill.position.set(26, P.y + 34, 88); else fill.position.set(34, 112, 96); lamp.position.set(P.x - 0.8, P.y + 4.2, P.z + 2.6);
+    const caved = inCave && P.x < 60, low2 = P.y < -45 && P.x < 60; fill.intensity = P.x > 60 ? 0 : caved ? 260 : low2 ? 340 : P.y > -4 ? 80 : 0; if (caved) fill.position.set(48, TOMB.foot + 46, 62); else if (low2) fill.position.set(26, P.y + 34, 88); else fill.position.set(34, 112, 96); lamp.position.set(P.x - 0.8, P.y + 4.2, P.z + 2.6);
   };
   probe.userData.tick = tick; root.add(probe); return root;
 }
