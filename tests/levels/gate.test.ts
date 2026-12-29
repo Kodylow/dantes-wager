@@ -74,6 +74,18 @@ describe('gate', () => {
     // Not round the wings either: sprint and leap at every angle.
     for (const x of [-66, -60, -54]) for (let a = -80; a <= 80; a += 10) { const l = stretch([x, y, -297], 0, [], { p: at(0, 900, 0), mode: 'run' }), s = new Sim(l), r = a * Math.PI / 180; for (let t = 0; t < 240 && !s.deaths; t++) { s.step({ ...NO_INPUT, mx: Math.sin(r), mz: -Math.cos(r), sprint: true, jump: t % 20 < 3 }); expect(s.player.p.y < -45 && s.player.p.z < -320, `${x} ${a}`).toBe(false); } }
   });
+  it('lets nobody climb round the bars, on either side, high or low', () => {
+    // Up the flank of the margin for `up` ticks, north along it, then up over the end.
+    const round = (x: number, z: number, up: number, open: boolean) => {
+      const l = stretch([x, -32, z], 0, [], { p: at(0, 900, 0), mode: 'run' }); l.triggers = [...l.triggers, { id: 'b', actions: [{ do: 'switch', id: BARS, on: !open }] }]; const s = new Sim(l), side = x < -60 ? 1 : -1;
+      for (let t = 0; t < 700 && !s.deaths; t++) { s.step({ ...NO_INPUT, mx: t < up || t > up + 420 ? side : side * 0.2, mz: t < up || t > up + 420 ? 0 : -1, jump: t < 6 }); if (s.player.p.z < -300 && s.player.p.y > -31) return true; } return false;
+    };
+    let ever = false; for (const x of [-51.8, -68.2]) for (const z of [-291, -289]) for (const up of [20, 40, 60, 80, 100]) { expect(round(x, z, up, false), `${x} ${z} ${up}`).toBe(false); ever ||= round(x, z, up, true); }
+    expect(ever, 'the climb is real when the bars are gone').toBe(true);
+  });
+  it('keeps the ferryman away until the lamps burn', () => {
+    const s = new Sim({ ...gate, spawn: at(-60, -20, -293), enemies: [], strikes: [] }); for (let t = 0; t < 120; t++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); } expect(s.fired.has('margin')).toBe(false); expect(s.seenScenes.has('gate.charon')).toBe(false);
+  });
   it('carries whoever stands on a hulk all the way round the bay', () => {
     const h = gate.movers.find(m => m.id === 'hulk1')!, d = gate.solids.find(q => q.id === h.solid)!, l = stretch([d.c.x, d.c.y + d.h.y, d.c.z], 0, [], { p: at(0, 900, 0), mode: 'run' }); l.triggers = [...l.triggers, { id: 'go', actions: [0, 1, 2, 3].map(i => ({ do: 'switch' as const, id: `hulk${i}`, on: true })) }];
     const s = new Sim(l); let far = 0; while (s.time < 40) { s.step(NO_INPUT); far = Math.max(far, Math.hypot(s.player.p.x - d.c.x, s.player.p.z - d.c.z)); } expect(s.deaths).toBe(0); expect(far).toBeGreaterThan(36);
@@ -96,6 +108,9 @@ describe('gate', () => {
   it('cannot reach the lantern without the wind', () => {
     const z = -351.5 + STOPS[2], end: RoutePoint = { p: at(-55.8, -41.6, z), mode: 'gust' }, l = (o: Partial<Level>, mode: 'gust' | 'run') => { const x = stretch([-68, PLAN.boat.mast, z], -Math.PI / 2, [{ ...end, mode }], end, o); return { ...x, triggers: x.triggers, movers: gate.movers.map(m => m.id.startsWith('sail') ? { ...m, off: false, mode: 'once' as const, path: [at(0, 0, STOPS[2]), at(0, 0, STOPS[2] - 0.01)] } : m), solids: gate.solids.map(q => q.id === YARDS.stub ? { ...q, off: false } : q.id === YARDS.lashed ? { ...q, off: true } : q) }; };
     expect(play(new Sim(l({}, 'gust')), EXPERT, 1, 30).ok).toBe(true); expect(play(new Sim(l({ winds: [] }, 'run')), EXPERT, 1, 30).ok).toBe(false);
+  });
+  it('does not let the first leg be waited out', () => {
+    const s = new Sim(aboard(), 1), b = new Bot(s, EXPERT, 1); while (!s.fired.has('cast2')) s.step(b.think()); for (let i = 0; i < 60 * 40; i++) { s.step(NO_INPUT); if (s.player.state === 'dead') break; s.player.hp = 100; } expect(s.fired.has('fouled')).toBe(false);
   });
   it('has no way up the after mast from the deck', () => {
     for (const [x, z] of [[-53.5, -352], [-50, -348], [-50, -356], [-47.8, -352]]) { const end: RoutePoint = { p: at(-50, -34, -352), mode: 'climb' }; expect(play(new Sim(stretch([x, PLAN.boat.deck, z], 0, [end], end)), EXPERT, 1, 30).ok, `${x} ${z}`).toBe(false); }

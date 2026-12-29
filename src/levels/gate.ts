@@ -7,7 +7,7 @@ import { at, Kit, level, zone } from './kit.ts';
 /** NEEDS, in models and materials, when the arena is proved: running dead (naked, wasp-stung, 3 bodies, 2 ages, run and stumble clips);
  *  the waiting dead (cloaked and bare, huddled, weeping); three neutral angels, backs only, wings folded; the great refusal, seated, back only;
  *  iron net or lattice 3.6 x 9 m with chains; ship's chain by the metre; aqueduct pier 6.6 m, broken voussoirs, fallen arch; rock pinnacle; wet clay road trodden by feet;
- *  the Gate's stone, carved jambs; the barge: ribs, planking, mast, yard, oar 9 m, lantern; Charon: cloak, hands, oar, eyes of coal; hornet and wasp swarms; ragged blank banner. */
+ *  the Gate's stone, carved jambs; the barge: ribs, planking, mast, yard, oar 9 m, lantern; Charon: cloak, hands, oar, eyes of coal; hornet and wasp swarms; a camera zone that turns an idle view toward a named point (Charon at the last prompt, the lantern across the wind); ragged blank banner. */
 import { shore } from './gate/shore.ts';
 import { BARGE, barge } from './gate/barge.ts';
 import { gyre } from './gate/gyre.ts';
@@ -187,7 +187,7 @@ export default level(k, {
     { id: 'against2', zone: zone(-71, S.y + 1, -218.5, 4, 4, 5), actions: [{ do: 'checkpoint' }] },
     { id: 'through', zone: zone(-13, S.y + 1, -220.5, 9, 4, 13), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the river' }] },
     { id: 'shore', zone: zone(-24, B.y + 1, -262, 40, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He comes at signals. Light the three lamps in the bay to the west' }] },
-    { id: 'margin', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
+    { id: 'margin', after: 'signal', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
     ...Y.triggers, ...C.triggers,
   ],
 });

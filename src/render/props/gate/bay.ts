@@ -21,7 +21,7 @@ function hulk(rand: () => number): Group {
   const a = new Mesh(merge(wood), matter('hull')), b = new Mesh(merge(dead), matter('bone')); a.castShadow = b.castShadow = a.receiveShadow = true; g.add(a, b); return g;
 }
 /** The bay of the three lamps: what floats in it, what burns in it, and the grille that opens for it. */
-export function bay(rand: () => number): { g: Group; tick: (sim: Sim | null, blend: number, dt: number) => void } {
+export function bay(rand: () => number): { g: Group; tick: (sim: Sim | null, blend: number, dt: number, scene: boolean) => void } {
   const g = new Group(), model = [hulk(rand), hulk(rand)], boats = gate.movers.filter(m => m.id.startsWith('hulk')).map((m, i) => { const o = model[i % 2].clone(), s = gate.solids.find(q => q.id === m.solid)!; o.position.set(s.c.x, s.c.y + s.h.y, s.c.z); o.rotation.y = i < 2 ? 0 : Math.PI; g.add(o); return { id: m.id, o, up: s.h.y }; });
   // Each lamp is a basket of iron on a post, big enough to be seen from the far bank.
   const iron: BufferGeometry[] = [], lamps = LAMPS.map((p, i) => {
@@ -34,16 +34,17 @@ export function bay(rand: () => number): { g: Group; tick: (sim: Sim | null, ble
   });
   const posts = new Mesh(merge(iron), matter('iron')); posts.castShadow = true; g.add(posts);
   const glow = new PointLight(0xffa050, 0, 46, 1.6), eye = new Vector3(); g.add(glow);
-  // The grille on the margin.
-  const s = gate.solids.find(q => q.id === BARS)!, x0 = s.c.x - s.h.x, x1 = s.c.x + s.h.x, y0 = s.c.y - s.h.y, y1 = s.c.y + s.h.y, z = s.c.z, rods: BufferGeometry[] = [];
-  for (let i = 0; i <= 32; i++) { const x = x0 + (x1 - x0) * i / 32, big = i % 8 === 0; rods.push(tube([[x, y0 - 0.2, z, big ? 0.17 : 0.08], [x, y1 - 0.2, z, big ? 0.17 : 0.08], [x, y1 + (big ? 1.2 : 0.5), z, 0.01]], 6)); }
-  for (const y of [y0 + 0.5, (y0 + y1) / 2 + 0.6, y1 - 0.4]) rods.push(tube([[x0, y, z, 0.11], [x1, y, z, 0.11]], 6)); rods.push(...chain(new Vector3(-62, y0 + 2.4, z + 0.25), new Vector3(-58, y0 + 2.6, z + 0.25), 0.16));
+  // The grille on the margin, and its wings down either side.
+  const top = -20;
+  const s = gate.solids.find(q => q.id === BARS)!, x0 = s.c.x - s.h.x, x1 = s.c.x + s.h.x, low = s.c.y - s.h.y, y0 = top - 0.4, y1 = s.c.y + s.h.y, z = s.c.z, rods: BufferGeometry[] = [];
+  for (let i = 0; i <= 32; i++) { const x = x0 + (x1 - x0) * i / 32, big = i % 8 === 0, foot = Math.abs(x - s.c.x) > 6.9 ? low : y0; rods.push(tube([[x, foot, z, big ? 0.17 : 0.08], [x, y1 - 0.2, z, big ? 0.17 : 0.08], [x, y1 + (big ? 1.2 : 0.5), z, 0.01]], 6)); }
+  for (const y of [y0 + 0.5, (y0 + y1) / 2 + 0.6, y1 - 0.4]) rods.push(tube([[x0, y, z, 0.11], [x1, y, z, 0.11]], 6)); for (const y of [-24, -28, -32]) for (const e of [-1, 1]) rods.push(tube([[s.c.x + e * 7, y, z, 0.11], [s.c.x + e * s.h.x, y, z, 0.11]], 6)); rods.push(...chain(new Vector3(-62, y0 + 2.4, z + 0.25), new Vector3(-58, y0 + 2.6, z + 0.25), 0.16));
   const bars = new Mesh(merge(rods), matter('iron')); bars.castShadow = true; g.add(bars); let drop = 0;
-  return { g, tick: (sim, blend, dt) => {
+  return { g, tick: (sim, blend, dt, scene) => {
     for (const b of boats) { const m = sim?.movers.find(q => q.id === b.id); if (m) b.o.position.set(m.prev.x + (m.c.x - m.prev.x) * blend, m.c.y + b.up, m.prev.z + (m.c.z - m.prev.z) * blend); }
     let best = Infinity, on = 0; const P = sim?.player.p; if (P) eye.set(P.x, P.y, P.z);
     for (const l of lamps) { const to = sim?.fired.has(l.id) ? 1 : 0; l.lit.value += (to - l.lit.value) * Math.min(1, dt * 2); l.fire.visible = l.lit.value > 0.01; const d = eye.distanceToSquared(l.p as Vector3); if (to && d < best) { best = d; on = l.lit.value; glow.position.set(l.p.x, l.p.y + 3.4, l.p.z); } }
-    glow.intensity = 260 * on; drop += ((sim?.hidden.has(BARS) ? 1 : 0) - drop) * Math.min(1, dt * 1.6); bars.position.y = -drop * 7; bars.visible = drop < 0.97;
+    glow.intensity = 260 * on; drop += ((sim?.hidden.has(BARS) ? 1 : 0) - drop) * Math.min(1, dt * 1.6); bars.position.y = -drop * 7; bars.visible = drop < 0.97 && !scene;
   } };
 }
 export const inBay = (x: number, z: number) => Math.abs(x - BAY.x) < 9 && z < PLAN.bank.z0 + 9;

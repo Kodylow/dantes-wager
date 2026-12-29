@@ -57,7 +57,7 @@ function banner(): { g: Group; tick: (s: number) => void } {
 const world = (rand: () => number): Object3D => {
   const root = new Group(), shore = new Group(), above = new Group(), plain = new Group(), ferry = new Group(); root.add(shore, ferry); shore.add(above, plain);
   const { shore: built, boat } = masonry(rand), swing = hung(); shore.add(built); above.add(canyon(), portal(rand), swing.doors); boat.add(swing.aboard); root.add(swing.yard); plain.add(land(rand));
-  const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); const lost = runners(900, rand, 'lost'), wheelOut = runners(2500, rand, 'out'), into = runners(1050, rand, 'in'); plain.add(...run.o, ...lost.o, ...wheelOut.o, ...into.o, wasps, flag.g);
+  const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); const lost = runners(900, rand, 'lost'), wheelOut = runners(2300, rand, 'out'), into = runners(960, rand, 'in'); plain.add(...run.o, ...lost.o, ...wheelOut.o, ...into.o, wasps, flag.g);
 
   const spots: [number, number, number, number, number][] = [], b = PLAN.bank, clear = (x: number, z: number) => x > -75 && x < -45 && z < -272;
   for (let i = 0; i < 900; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8), z = b.z0 + 0.8 + rand() ** 1.7 * 40; if (!clear(x, z) && !inBay(x, z)) spots.push([x, b.y, z, (rand() - 0.5) * 1.6, -1]); }
@@ -90,7 +90,7 @@ const world = (rand: () => number): Object3D => {
     hero.set(P.x, P.y + 0.9, P.z); if (scene) hero.copy(eye); U.eye.value.copy(eye); U.hero.value.copy(hero);
     // The barge sails in the sim. Between two ticks it is drawn where it will be, on the same count of time as the player is, or the deck would shake underfoot.
     const swoon = id === 'gate.swoon', hull = sim?.movers.find(m => m.id === 'sail0'), t0 = sim?.tick ?? 0; if (hull) late = Math.min(1 / 60, Math.max(0, late + (scene ? 0 : dt) - (t0 - last) / 60)); last = t0;
-    const a = scene ? 1 : late * 60, ship = swoon ? STOPS[3] : hull ? hull.prev.z + (hull.c.z - hull.prev.z) * a - home : 0; RU.ship.value = ship; eddy.g.visible = eye.z < -190 && shore.visible; eddy.tick(sim, a, dt); RU.way.value = Math.min(1, Math.abs(hull?.vel.z ?? 0) / 4);
+    const a = scene ? 1 : late * 60, ship = swoon ? STOPS[3] : hull ? hull.prev.z + (hull.c.z - hull.prev.z) * a - home : 0; RU.ship.value = ship; eddy.g.visible = eye.z < -190 && shore.visible; eddy.tick(sim, a, dt, !!scene); RU.way.value = Math.min(1, Math.abs(hull?.vel.z ?? 0) / 4);
     shore.visible = eye.z > -690; for (const c of taut) c.m.visible = !sim?.fired.has(c.id); for (const c of snag) c.m.visible = !sim?.fired.has(c.id) && eye.z < -300;
     // The wind takes the lantern in mid-leg, and the light goes out of the whole river until somebody lights it again.
     const out = !!sim?.fired.has('free') && !sim.fired.has('lantern') && ship < STOPS[1] - 28; dark += ((out ? 1 : 0) - dark) * Math.min(1, dt * (out ? 1.6 : 3)); lamp.tick(clock, 1 - dark); if (!sky.length) { let o: Object3D | null = root; while (o?.parent) o = o.parent; o?.traverse(q => { const l = q as Light; if (l !== verm && ((l as DirectionalLight).isDirectionalLight || (l as HemisphereLight).isHemisphereLight)) sky.push([l, l.intensity]); }); } for (const [l, full] of sky) l.intensity = full * (1 - dark * 0.85);
