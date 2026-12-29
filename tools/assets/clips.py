@@ -52,7 +52,7 @@ def main(spec, takes, out):
     for n in NAMES[1:]: o.g['nodes'][idx[PARENT[n]]].setdefault('children', []).append(idx[n])
     o.g['scenes'][0]['nodes'] = [0]; still = {}
     for c in (spec if isinstance(spec, list) else json.load(open(spec))):
-        rot, root, hips, feet = convert(f"{takes}/{c['take']}.npz", c.get('from', 0), c.get('to', 1e9), c.get('grip', ['Right', 'Left'] if {'two', 'fore'} & set(BLOWS.get(c['id'], {})) else ['Right']), BLOWS.get(c["id"])); c.setdefault('hit', BLOWS[c["id"]]["hit"] if c["id"] in BLOWS else []); B = BLOWS.get(c['id'], {}); c.setdefault('loop', B.get('loop', False))
+        rot, root, hips, feet = convert(f"{takes}/{c['take']}.npz", c.get('from', 0), c.get('to', 1e9), c.get('grip', [] if BLOWS.get(c['id'], {}).get('empty') else ['Right', 'Left'] if {'two', 'fore'} & set(BLOWS.get(c['id'], {})) else ['Right']), BLOWS.get(c["id"])); c.setdefault('hit', BLOWS[c["id"]]["hit"] if c["id"] in BLOWS else []); B = BLOWS.get(c['id'], {}); c.setdefault('loop', B.get('loop', False))
         if c['loop']: rot, root, hips, feet, b = cycle(rot, root, hips, feet, B.get('steady', False)); print(c['id'], 'loop', b[2] - b[1], 'frames, seam', round(float(b[0]), 2))
         n = len(root); T = o.acc((np.arange(n) / 30).astype('f4'), 'SCALAR', mm=True); S = o.acc(np.array([0, (n - 1) / 30], 'f4'), 'SCALAR', mm=True); ch, sm = [], []
         def add(node, path, vals, t=T): sm.append({'input': t, 'output': vals, 'interpolation': 'LINEAR'}); ch.append({'sampler': len(sm) - 1, 'target': {'node': idx[node], 'path': path}})

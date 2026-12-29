@@ -17,7 +17,7 @@ Hold Q or LT to take up what is near: a brazier, a pool, a heap, a burning patch
 
 | Do | And it |
 |---|---|
-| Let go | flies at the foe he looks at |
+| Let go | flies at the foe he looks at; two measures or more also catch whoever stands beside it |
 | Strike | leaves the blade along the cut; a strong blow splits it in three |
 | Parry | is set down before him: burning ground, thin ice, a pool, a stone |
 | Press with nothing near | fans the air, which moves fire, steam and thrown things |
@@ -119,4 +119,4 @@ Met once, at Dis, where the styx level already stages him. `Sent` is the rule fo
 | Taking, throwing and setting down: the buttons | `src/sim/combat/grasp.ts` |
 | The cord, the spear, the figures of this set | `src/render/arsenal/**` |
 
-**Known limits.** No person has played any of this. A bot of middling skill does no better with the hand than without it, so its payoffs may still be too small or too slow to reach. Costs, damage and times are first guesses, checked only for fairness (every blow is warned of, and leaves an opening) and not for fun.
+**Known limits.** No person has played any of this. Over 96 runs of the proving ground a poor bot gets through unbeaten 49 times with the hand and 32 without, a good one 93 and 87. Stone is still taken up least. Costs, damage and times are first guesses, checked only for fairness (every blow is warned of, and leaves an opening) and not for fun.

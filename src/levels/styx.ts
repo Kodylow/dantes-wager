@@ -1,6 +1,7 @@
 import { v } from '../sim/math.ts';
 import type { EnemyKind, EnemySpawn, Mood, RouteMode } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
+import { HERE, stands } from './springs.ts';
 
 /** The Styx (7.100 to 9.106). Ire is the level: rage above the water, sullenness beneath it, and at the gate of Dis
  *  an enemy no anger can beat. Water stands at y = 0. The road runs towards -Z.
@@ -229,7 +230,7 @@ const gateside: [number, number][] = [[-94, -311], [-88, -317], [-80, -317], [-7
 for (const [x, z] of gateside) foe('w3', x, 3, z, { dormant: true });
 for (const [x, z] of [[-96, -319], [-91, -320], [-86, -320], [-82, -320], [-77, -320], [-72, -319]]) foe('w4', x, 3, z, { dormant: true });
 k.siege('thousand', 'w3', 32, { every: 7, size: 2, max: 2 });
-k.siege('unending', 'w4', 3600, { every: 3, size: 2, max: 5 });
+k.siege('unending', 'w4', 3600, { every: 3.5, size: 2, max: 4 });
 go('fight', -84, 3, -304); k.wait(-84 - WEST, 3, -302 - SEA, 'thousand', 4);
 go('run', -86, 3, -290.5); go('run', -86, 3, -282); go('run', -84.5, 3, -274); go('interact', -91, 3, -263.4);   // back to Virgil, under the fire
 go('run', -84.5, 3, -274); go('run', -86, 3, -282); go('run', -86, 3, -291); go('interact', -84, 3, -322.6);
@@ -244,7 +245,9 @@ k.prop('styx.world', 0, 0, 0);
 
 const MOOD: Mood = { sky: 0x131017, fog: 0x131017, fogDensity: 0.0095, key: 0x8a88a8, sun: 8.6, keyDir: v(-0.55, 0.8, 0.2), ambient: 0x7c80a6, accent: 0x4a2a24, weather: 'none' };
 const say = (text: string) => ({ do: 'hint' as const, text }), goal = (text: string) => ({ do: 'objective' as const, text }), save = { do: 'checkpoint' as const };
+k.solids.push(...stands('styx')); k.prop('braziers:styx', 0, 0, 0);
 export default level(k, {
+  springs: HERE.styx,
   id: 'styx', title: 'The Styx and the Walls of Dis', canto: 'Cantos VII–IX', mood: MOOD, spawn: at(0, 42, 60), yaw: 0, killY: -12, enemies,
   leaps: [
     { zone: zone(4, 39, -11.4, 9, 4, 1.8), to: at(4, 0.6, -30) },
@@ -322,7 +325,7 @@ export default level(k, {
     { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'f2' }, say('The great one does not look where his hammer falls. Stand so that it falls on the other.')] },
     { id: 'yard2', cleared: 'f2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'bars:way', on: false }, say('The iron is up. Go on to the gate.')] },
     { id: 'gate', zone: gate(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },
-    { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, { do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Hold before the gate')] },
+    { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, { do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Hold before the gate'), say('Fire stands at the four corners. Hold {hand} beside it to take it up, and let go to throw it.')] },
     { id: 'siege2', cleared: 'w1', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'w2' }] },
     { id: 'siege3', cleared: 'w2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'thousand', on: true }, goal('They do not end. Stand')] },
     { id: 'siege4', after: 'siege3', delay: 16, actions: [save, { do: 'heal' }] },

@@ -28,6 +28,9 @@ describe('what a foe makes of the hand', () => {
   it('a shade shies from fire; stone means nothing to it; an empty hand means nothing to anyone', () => { const { s, e } = place(['umbra'], 7, [by('fire')]); expect(s.rites.minds(e)).toBeNull(); run(s, 40, { hand: true }, still(e)); expect(s.rites.minds(e)).toBe('fears'); const t = place(['umbra'], 7, [by('earth')]); run(t.s, 40, { hand: true }, still(t.e)); expect(t.s.rites.minds(t.e)).toBeNull(); });
 });
 describe('one element answers another, and the fight feels it', () => {
+  it.each([[3, true], [1, false]] as const)('%i measures of water thrown into two foes: the second is soaked too: %s', (m, both) => {
+    const { s, e } = place(['umbra', 'umbra'], 6), o = s.enemies[1], hold = () => { still(e, v(0, 0, s.player.p.z - 6))(); still(o, v(1.3, 0, s.player.p.z - 6))(); }, a = v(0, 1.2, s.player.p.z - 1); s.matter.spawn('water', m, a, s.matter.aim('water', a, v(e.p.x, 1, e.p.z), 16), 'hero'); run(s, 30, {}, hold); expect((s.arsenal.ails.get(o.id)?.amount('soaked') ?? 0) > 0.5).toBe(both);
+  });
   it('soaked, then struck with ice, a foe stands frozen; stone breaks it', () => {
     const { s, e } = place(['umbra'], 6), hold = still(e), send = (k: 'water' | 'ice' | 'earth', m: number) => { const a = v(0, 1.2, s.player.p.z - 1); s.matter.spawn(k, m, a, s.matter.aim(k, a, v(e.p.x, 1, e.p.z), 16), 'hero'); return run(s, 40, {}, hold); };
     send('water', 2); expect(s.arsenal.of(e.id).amount('soaked')).toBeGreaterThan(0.5); send('water', 2); send('ice', 1.5); expect(s.arsenal.held(e.id)).toBe(true); expect(send('earth', 1).some(x => x.t === 'shatter')).toBe(true); expect(s.arsenal.held(e.id)).toBe(false);

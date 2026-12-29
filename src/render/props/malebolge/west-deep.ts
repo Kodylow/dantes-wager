@@ -119,8 +119,8 @@ export function gate(): Object3D {
 }
 /** Sick air, open over the hole in the floor, where the cold of the well shines up. Offsets match the two pieces of bed in west.ts. */
 export const plague = (): Object3D => {
-  const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { for (const [x, w] of [[-38, 34], [31.8, 48.4]]) { const m = vapour('plague' + i, 0x4d5226, w, 30, d, { scale: 0.1, speed: 0.04 }); m.position.set(x, y, 0); g.add(m); } });
-  for (const [y, d] of [[-7, 0.5], [-13, 0.85]]) { const m = vapour('wellshine' + y, 0x5f8fb8, 28, 21, d, { scale: 0.12, speed: 0.06 }); m.position.set(-7, y, -4.5); g.add(m); }
+  const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { for (const [x, w] of [[-38, 34], [38.5, 35]]) { const m = vapour('plague' + i, 0x4d5226, w, 30, d, { scale: 0.1, speed: 0.04 }); m.position.set(x, y, 0); g.add(m); } });
+  for (const [y, d] of [[-7, 0.5], [-13, 0.85]]) { const m = vapour('wellshine' + y, 0x5f8fb8, 42, 21, d, { scale: 0.12, speed: 0.06 }); m.position.set(0, y, -4.5); g.add(m); }
   return g;
 };
 

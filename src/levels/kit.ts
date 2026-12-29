@@ -1,4 +1,4 @@
-import type { Chase, Cold, EnemyKind, EnemySpawn, Gravity, Hazard, Level, Mood, Mover, Prop, RoutePoint, RouteMode, Siege, Solid, Stream, Surface, V3, Zone } from '../sim/types.ts';
+import type { Chase, Cold, EnemyKind, EnemySpawn, Gravity, View, Hazard, Level, Mood, Mover, Prop, RoutePoint, RouteMode, Siege, Solid, Stream, Surface, V3, Zone } from '../sim/types.ts';
 import { v, yawOf } from '../sim/math.ts';
 
 type Opt = { climb?: boolean; skin?: string; hidden?: boolean; yaw?: number; id?: string; off?: boolean };
@@ -19,7 +19,7 @@ export const SAFE = {
 /** Level builder. Solids are described by their TOP surface, because that is what the player stands on. */
 export class Kit {
   solids: Solid[] = []; props: Prop[] = []; route: RoutePoint[] = [];
-  movers: Mover[] = []; hazards: Hazard[] = []; surfaces: Surface[] = []; colds: Cold[] = []; sieges: Siege[] = []; chases: Chase[] = []; gravities: Gravity[] = []; streams: Stream[] = []; enemies: EnemySpawn[] = [];
+  movers: Mover[] = []; hazards: Hazard[] = []; surfaces: Surface[] = []; colds: Cold[] = []; sieges: Siege[] = []; chases: Chase[] = []; gravities: Gravity[] = []; views: View[] = []; streams: Stream[] = []; enemies: EnemySpawn[] = [];
   private n = 0;
   private name(kind: string, list: unknown[]) { return `${kind}${list.length}`; }
   /** Block with top at `top`, footprint w (x) by d (z), extending `h` downwards. */
@@ -57,6 +57,8 @@ export class Kit {
   /** A look that kills. Default: 2 s away, 1 s warning, 2 s on, 90 a second. With `from`, only whoever can be seen from there is hurt, so stone is cover. Draw it yourself. */
   gaze(z: Zone, from?: V3, o: With<Hazard, 'zone'> = {}): Hazard { return this.jet(z, { kind: 'gaze', rest: 2, warn: 1, on: 2, dps: 90, from, ...o }); }
   /** Lighter air: leaps go higher and further, falls are softer. `g` is the share of common weight, 0.25 to 1. */
+  /** Something worth looking at from a place: see `View`. */
+  view(z: Zone, look: V3, after?: string): View { const x: View = { id: this.name('view', this.views), zone: z, at: look, after }; this.views.push(x); return x; }
   gravity(z: Zone, g: number, o: With<Gravity, 'zone' | 'g'> = {}): Gravity { const x: Gravity = { id: this.name('gravity', this.gravities), ...o, zone: z, g }; this.gravities.push(x); return x; }
   /** A river of air to ride, through these points. Get on by falling into it, or by a press of jump beside it. */
   stream(path: V3[], o: With<Stream, 'path'> = {}): Stream { const x: Stream = { id: this.name('stream', this.streams), ...o, path }; this.streams.push(x); return x; }
@@ -82,12 +84,12 @@ export class Kit {
 export const zone = (x: number, y: number, z: number, w: number, h: number, d: number): Zone => ({ c: v(x, y, z), h: v(w / 2, h / 2, d / 2) });
 export const at = (x: number, y: number, z: number): V3 => v(x, y, z);
 export const ASHEN: Mood = { sky: 0x160d12, fog: 0x2a171b, fogDensity: 0.018, key: 0xff9a5c, keyDir: v(-0.5, 0.8, 0.3), ambient: 0x4a3a52, accent: 0xff5a1f, weather: 'ash' };
-type Lists = 'solids' | 'props' | 'route' | 'winds' | 'leaps' | 'strikes' | 'enemies' | 'triggers' | 'movers' | 'hazards' | 'surfaces' | 'colds' | 'sieges' | 'chases' | 'gravities' | 'streams';
+type Lists = 'solids' | 'props' | 'route' | 'winds' | 'leaps' | 'strikes' | 'enemies' | 'triggers' | 'movers' | 'hazards' | 'surfaces' | 'colds' | 'sieges' | 'chases' | 'gravities' | 'views' | 'streams';
 /** Everything built with the kit, plus whatever is listed by hand. */
 export function level(k: Kit, l: Omit<Level, Lists | 'ire' | 'killY'> & Partial<Level>): Level {
   const and = <T>(a: T[], b?: T[]) => b ? [...a, ...b] : a;
   return {
     winds: [], leaps: [], strikes: [], triggers: [], ire: true, killY: -40, ...l, solids: k.solids, props: k.props, route: k.route,
-    enemies: and(k.enemies, l.enemies), movers: and(k.movers, l.movers), hazards: and(k.hazards, l.hazards), surfaces: and(k.surfaces, l.surfaces), colds: and(k.colds, l.colds), sieges: and(k.sieges, l.sieges), chases: and(k.chases, l.chases), gravities: and(k.gravities, l.gravities), streams: and(k.streams, l.streams),
+    enemies: and(k.enemies, l.enemies), movers: and(k.movers, l.movers), hazards: and(k.hazards, l.hazards), surfaces: and(k.surfaces, l.surfaces), colds: and(k.colds, l.colds), sieges: and(k.sieges, l.sieges), chases: and(k.chases, l.chases), views: and(k.views, l.views), gravities: and(k.gravities, l.gravities), streams: and(k.streams, l.streams),
   };
 }

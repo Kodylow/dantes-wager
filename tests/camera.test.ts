@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Vector3 } from 'three/webgpu';
+import { type PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { LEVELS } from '../src/levels/index.ts';
 import { ASHEN, at, Kit, level } from '../src/levels/kit.ts';
 import { Bot, EXPERT } from '../src/bot/bot.ts';
-import { Sim } from '../src/sim/sim.ts';
+import { Sim, type Enemy } from '../src/sim/sim.ts';
+import { HERO } from '../src/sim/combat/moves.ts';
 import { angDiff, clamp, DT, rng } from '../src/sim/math.ts';
 import { NO_INPUT, type Input, type Level, type Solid, type V3 } from '../src/sim/types.ts';
 import { along, cameraOptions, Rail } from '../src/render/camera.ts';
@@ -63,6 +64,14 @@ describe('camera across the gym', () => {
   it('never clips, pops or loses the player, on 3 seeds', () => { for (let s = 1; s <= 3; s++) { const r = gym(s); clean(r); steady(r); for (const st of ['climb', 'dive', 'move', 'attack']) expect(r.states, 'the run covers it').toContain(st); } });
   it('holds however the rolling weights and lifts happen to be timed', () => { for (let w = 25; w <= 200; w += 25) { const r = gym(1, {}, w); clean(r); steady(r); } }, 30000);
   it('holds at 30, 90 and 144 frames a second', () => { for (const f of [30, 90, 144]) { const r = gym(1, { dt: 1 / f }); clean(r); expect(r.lost, JSON.stringify(r)).toBe(0); expect(r.jerk, JSON.stringify(r)).toBeLessThan(POP * Math.max(1, 60 / f) * 1.2); } });
+  it('holds still when frames are of uneven length, as they are on every screen', () => {
+    const s = yard([['umbra', 0, -5], ['umbra', 3, -6]], 12), b = new Bot(s, EXPERT, 1), r = new Rail(), f = rng(5); r.cam.aspect = 16 / 9; r.snap(s.player.p, 0); let prev = { ...s.player.p }, acc = 0, lost = 0, was: V3 | null = null, fast = 0;
+    for (let i = 0; i < 2000 && !s.done; i++) {
+      const dt = [0.0002, 0.004, 0.0167, 0.031][Math.floor(f() * 4)]; acc += dt; while (acc >= DT) { acc -= DT; prev = { ...s.player.p }; for (const e of s.step(b.think())) r.feel(e, s); } const P = s.player.p, k = acc / DT, p = new Vector3(prev.x + (P.x - prev.x) * k, prev.y + (P.y - prev.y) * k, prev.z + (P.z - prev.z) * k);
+      r.follow(s, p, dt); r.cam.updateMatrixWorld(); const n = p.clone().setY(p.y + 1.1).project(r.cam); if (Math.abs(n.x) > 1 || Math.abs(n.y) > 1 || n.z > 1) lost++; const c = r.cam.position; if (was) fast = Math.max(fast, Math.hypot(c.x - was.x, c.y - was.y, c.z - was.z) - dt * 26); was = { x: c.x, y: c.y, z: c.z };
+    }
+    expect(lost).toBe(0); expect(fast).toBeLessThan(0.05);
+  });
   it('keeps whoever is about to strike in view', () => { let hot = 0, seen = 0; for (let s = 1; s <= 5; s++) { const r = gym(s); hot += r.hot; seen += r.hotSeen; } expect(hot).toBeGreaterThan(100); expect(seen / hot).toBeGreaterThan(0.95); });
   it('opens the lens for speed and the dive, and not with reduced motion', () => {
     const a = gym(); expect(a.maxFov - a.minFov).toBeGreaterThan(14);
@@ -75,7 +84,32 @@ const yard = (foes: ['umbra' | 'brute' | 'hound', number, number][], w = 9): Sim
   foes.forEach(([kind, x, z], i) => k.enemy(`e${i}`, kind, x, 0, z, 'g', { dormant: true })); k.go('fight', 0, 0, 0);
   return new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] }));
 };
+/** Share of a foe's silhouette, hood to knee, hidden from the lens by the hero. Both are upright shapes as wide as a cloaked body is. */
+function covered(cam: PerspectiveCamera, hero: V3, e: Enemy): number {
+  const c = cam.position, big = e.spawn.kind === 'brute', w = big ? 0.7 : e.spawn.kind === 'hound' ? 0.5 : 0.36, top = big ? 2.6 : e.spawn.kind === 'hound' ? 1 : e.state === 'down' ? 0.7 : e.state === 'broken' ? 1.3 : 1.85, low = Math.min(0.5, top * 0.3);
+  const dx = e.p.x - c.x, dz = e.p.z - c.z, l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l; let hid = 0, n = 0;
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+    const o = ((i + 0.5) / 9 * 2 - 1) * w, y = e.p.y + low + (top - low) * (j + 0.5) / 9, tx = e.p.x + rx * o - c.x, tz = e.p.z + rz * o - c.z, ty = y - c.y, a = tx * tx + tz * tz, u = ((hero.x - c.x) * tx + (hero.z - c.z) * tz) / a;
+    n++; if (u <= 0 || u >= 1) continue; const h = c.y + ty * u - hero.y, r = h < 0 || h > 1.85 ? 0 : h > 1.5 ? 0.17 : 0.4; if (Math.hypot(c.x + tx * u - hero.x, c.z + tz * u - hero.z) < r) hid++;
+  }
+  return hid / n;
+}
 describe('camera in fights', () => {
+  it('sees the blow land: the hero does not stand in front of the foe he strikes, however the player had been looking', () => {
+    const PACKS: Parameters<typeof yard>[0][] = [[['umbra', 0, -5]], [['umbra', -3, -5], ['umbra', 3, -5], ['hound', 0, 6]], [['brute', 0, -6], ['umbra', 5, -4]], [['brute', 1, -5]]], hid: number[] = [], after: number[] = [], heroX: number[] = [];
+    for (const p of PACKS) for (let seed = 1; seed <= 6; seed++) {
+      const s = yard(p, 12), b = new Bot(s, EXPERT, seed), r = new Rail(); r.cam.aspect = 16 / 9; r.snap(s.player.p, 0); let last = -99, struck: string | null = null;
+      for (let i = 0; i < 2400 && !s.done && (i < 200 || s.inCombat); i++) {
+        let hit: string | null = null; for (const e of s.step(b.think())) { r.feel(e, s); if (e.t === 'respawn') r.snap(s.player.p, s.player.yaw); if ((e.t === 'hit' || e.t === 'kill') && s.player.act && e.move && e.move in HERO) hit = e.target; }
+        // Like a person, he looks straight at the nearest foe until he is upon it: the worst line there is.
+        const P = s.player.p, [n] = s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant').sort((a, c) => Math.hypot(a.p.x - P.x, a.p.z - P.z) - Math.hypot(c.p.x - P.x, c.p.z - P.z));
+        if (n && Math.hypot(n.p.x - P.x, n.p.z - P.z) > 3.2) { const o = angDiff(Math.atan2(P.x - n.p.x, P.z - n.p.z), r.yaw); if (Math.abs(o) > 0.12) r.look(-Math.sign(o) * Math.min(Math.abs(o), 3 * DT), 0); }
+        r.follow(s, new Vector3(P.x, P.y, P.z), DT); r.cam.updateMatrixWorld();
+        if (hit) { const e = s.enemies.find(o => o.id === hit)!; if (i - last > 50) hid.push(covered(r.cam, P, e)); last = i; struck = hit; heroX.push(new Vector3(P.x, P.y + 1.1, P.z).project(r.cam).x); } else if (struck && i - last < 30) after.push(covered(r.cam, P, s.enemies.find(o => o.id === struck)!));
+      }
+    }
+    const at = (a: number[], q: number) => a.sort((x, y) => x - y)[Math.floor((a.length - 1) * q)]; expect(hid.length).toBeGreaterThan(50); expect(at(hid, 0.5)).toBeLessThan(0.25); expect(at(hid, 0.75)).toBeLessThan(0.45); expect(at(after, 0.75)).toBeLessThan(0.25); expect(at(heroX, 0.5)).toBeLessThan(-0.2);
+  }, 30000);
   /** The bot fights with a foe fixed whenever there is one to fix. */
   const duel = (s: Sim, seed: number) => { const b = new Bot(s, EXPERT, seed); let n = 0; return () => { const i = b.think(), P = s.player; n++; return { ...i, lock: !P.lock && s.inCombat && n % 20 < 3, swap: P.lock && n % 170 === 0 ? 1 : 0 }; }; };
   const PACKS: Parameters<typeof yard>[0][] = [[['umbra', 0, -5]], [['umbra', -3, -5], ['umbra', 3, -5], ['hound', 0, 6]], [['brute', 0, -6], ['umbra', 5, -4]]];
@@ -193,11 +227,24 @@ describe('controls', () => {
   });
   it('gives new actions their keys without taking any the player uses, and binds no pad button twice', () => {
     const pads = Object.entries(DEFAULT_BINDINGS).filter(([a]) => a !== 'skip').flatMap(([, c]) => c); expect(new Set(pads).size).toBe(pads.length);
-    const { heavy: _h, lock: _l, ...old } = structuredClone(DEFAULT_BINDINGS); old.sprint = ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad7', 'Pad10'];
+    const { heavy: _h, lock: _l, hand: _t, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...was } = structuredClone(DEFAULT_BINDINGS), old = { ...was, forward: ['KeyW', 'ArrowUp', 'Pad12'], back: ['KeyS', 'ArrowDown', 'Pad13'], left: ['KeyA', 'ArrowLeft', 'Pad14'], right: ['KeyD', 'ArrowRight', 'Pad15'], sense: ['KeyQ', 'Pad6'], sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad7', 'Pad10'] }; // as it was first saved
     expect(parseControls(JSON.stringify({ v: 1, bindings: old })).bindings).toEqual(DEFAULT_BINDINGS);
     const mine = parseControls(JSON.stringify({ v: 1, bindings: { ...old, sprint: ['ShiftLeft', 'Pad7'], jump: ['KeyF', 'KeyU', 'Pad0'], interact: ['KeyR', 'Pad11'] } })).bindings;
     expect(mine.sprint).toEqual(['ShiftLeft', 'Pad7']); expect(mine.jump).toContain('KeyF'); expect(mine.heavy).toEqual(['KeyT', 'Pad8']); expect(mine.lock).toContain('Mouse1'); expect(mine.lock).not.toContain('Pad11');
     const kept = parseControls(JSON.stringify({ v: 1, bindings: { ...DEFAULT_BINDINGS, heavy: ['KeyG'], lock: [] } })).bindings; expect(kept.heavy).toEqual(['KeyG']); expect(kept.lock).toEqual([]);
+  });
+  it('gives the hand the key the sight had, but only where the player had left it alone', () => {
+    const { hand: _h, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...now } = structuredClone(DEFAULT_BINDINGS), old = { ...now, sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], sense: ['KeyQ', 'Pad6'], forward: ['KeyW', 'Pad12'], back: ['KeyS', 'Pad13'], left: ['KeyA', 'Pad14'], right: ['KeyD', 'Pad15'] }, read = (o: object) => parseControls(JSON.stringify({ v: 1, bindings: { ...old, ...o } })).bindings;
+    const a = read({}); expect(a.hand).toEqual(DEFAULT_BINDINGS.hand); expect(a.sense).toEqual(['KeyV', 'Pad10']); expect(a.sprint).not.toContain('Pad10'); expect(a.forward).toEqual(['KeyW']); expect(a.ask1).toEqual(['Digit1', 'Pad12']);
+    const b = read({ sense: ['KeyG', 'Pad6'], jump: ['KeyQ', 'Pad0'], dodge: ['KeyV', 'Pad1'] }); expect(b.sense).toEqual(['KeyG', 'Pad10']); expect(b.jump).toContain('KeyQ'); expect(b.hand).toEqual(['KeyI', 'Pad6']);
+    const c = read({ sense: ['KeyQ', 'Pad8'], forward: ['KeyT', 'Pad13'], jump: ['KeyV', 'Digit1', 'Pad0'] }); expect(c.sense).toEqual(['KeyG', 'Pad8']); expect(c.forward).toEqual(['KeyT', 'Pad13']); expect(c.ask1).not.toContain('Digit1'); expect(c.arm).toEqual(['KeyX']);
+    for (const m of [a, b, c]) { const all = Object.entries(m).filter(([k]) => k !== 'skip').flatMap(([k, v]) => v.map(x => [x, k])); for (const [x, k] of all) if (!['forward', 'back'].includes(k)) expect(all.filter(([y]) => y === x).map(q => q[1]), x).toEqual([k]); }
+  });
+  it('sends the hand, the prayers and the next weapon', () => { const c = new Controls(el); expect(c.read(0, DT).ask).toBeUndefined(); key('keydown', 'KeyQ'); key('keydown', 'Digit3'); key('keydown', 'KeyX'); const i = c.read(0, DT); expect(i.hand).toBe(true); expect(i.ask).toBe(3); expect(i.arm).toBe(true); expect(i.sense).toBe(false); });
+  it('keeps a held stick going the way it was pushed while the view comes round by itself, and takes a new push from the picture', () => {
+    const c = new Controls(el); key('keydown', 'KeyW'); let yaw = 0, turned = 0, i = c.read(yaw, DT, DT, turned); for (let n = 0; n < 30; n++) { yaw += 0.5 / 30; turned += 0.5 / 30; i = c.read(yaw, DT, DT, turned); } expect(Math.abs(i.mx)).toBeLessThan(0.12);
+    yaw += 0.6; i = c.read(yaw, DT, DT, turned); expect(Math.abs(Math.atan2(-i.mx, -i.mz) - 0.6), 'his own turning is followed at once').toBeLessThan(0.12);
+    key('keyup', 'KeyW'); c.read(yaw, DT, DT, turned); c.read(yaw, DT, DT, turned); key('keydown', 'KeyW'); i = c.read(yaw, DT, DT, turned); expect(Math.atan2(-i.mx, -i.mz)).toBeCloseTo(yaw, 3);
   });
   it('tells a flick from a slow turn, and asks for a new one each time', () => {
     const f = new Flick(); expect(f.stick(0.5)).toBe(0); expect(f.stick(0.9)).toBe(1); expect(f.stick(1)).toBe(0); expect(f.stick(0)).toBe(0); expect(f.stick(-1)).toBe(-1);

@@ -30,3 +30,14 @@ describe('judgment', () => {
   it('or its sin is named, which takes a breath and counts as beaten', () => { const { s, e } = beaten(), hp = s.player.hp; run(s, 40, { interact: true }); expect(e.state).toBe('kneel'); expect(e.mercy).toBeGreaterThan(0.5); const ev = run(s, 30, { interact: true }); expect(ev.some(x => x.t === 'spare')).toBe(true); expect(e.spared).toBe(true); expect(s.groupCleared('g')).toBe(true); expect(s.player.hp).toBe(hp); });
   it('left alone it gets up again', () => { const { s, e } = beaten(); run(s, 60 * (T.kneel.secs + 1)); expect(e.state).not.toBe('kneel'); expect(e.state).not.toBe('dead'); });
 });
+describe('the group', () => {
+  it('shows who strikes next, and it is that one who strikes', () => {
+    const s = new Sim(arena(['umbra', 'umbra', 'umbra'])); let omen: string | null = null, right = 0, all = 0;
+    for (let i = 0; i < 60 * 30; i++) { s.player.hp = 100; const ev = s.step(NO_INPUT); for (const e of ev) if (e.t === 'windup' && e.by) { all++; if (e.by === omen) right++; } omen = s.fight.omen?.id ?? null; if (s.fight.omen) expect(s.fight.omen.in).toBeLessThanOrEqual(T.rhythm.omen); }
+    expect(all).toBeGreaterThan(8); expect(right / all).toBeGreaterThan(0.7);
+  });
+  it('shrinks from what it fears in his hand', () => {
+    const dist = (hold: boolean) => { const { s, e } = face('umbra', 3); quiet(s); brazier(s); s.rites.minds = () => (hold ? 'fears' : null); let sum = 0; for (let i = 0; i < 240; i++) { quiet(s); s.step({ ...NO_INPUT, look: 0, hand: true }); if (i > 120) sum += Math.hypot(e.p.x - s.player.p.x, e.p.z - s.player.p.z); } return sum / 119; };
+    expect(dist(true)).toBeGreaterThan(dist(false) + 0.8);
+  });
+});

@@ -53,7 +53,9 @@ export class Post {
     const inv = uniform(cam.projectionMatrixInverse), world = uniform(cam.matrixWorld) as N, projY = uniform(1).onRenderUpdate(() => cam.projectionMatrix.elements[5]) as N, far = uniform(1).onRenderUpdate(() => cam.far) as N, aspect = screenSize.x.div(screenSize.y) as N;
     const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate();
     const glow = bloom(colour, 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
-    const ao = s.ao ? makeAo(s.ao, viewAt, far, projY, aspect, float(1.1)) : null; if (ao) this.parts.push(ao);
+    // Half-size pixels lie on the corners between depth's own. Read one of the four, always the same one, or flat ground seen aslant comes out in bands.
+    const grid = vec2(tsl.textureSize(depth) as N), still = (p: N): N => viewAt(tsl.floor(p.mul(grid).add(0.25)).add(0.5).div(grid));
+    const ao = s.ao ? makeAo(s.ao, still, far, projY, aspect, float(1.1)) : null; if (ao) this.parts.push(ao);
     const meter = makeMeter(colour), pupil = this.pupil = new Eye(meter.whole), held = pupil.level; this.parts.push(...meter.parts, pupil);
     const eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N, shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, (p: N): N => world.mul(vec4(viewAt(p), 1)).xyz, eyeAt) : null; if (shafts) this.parts.push(shafts);
     const bodies = uniformArray(this.bodies, 'vec4') as N;
