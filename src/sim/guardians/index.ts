@@ -39,7 +39,7 @@ export class Guardians implements Host {
     if (this.all.length) this.rebuild();
   }
   // --- Host -----------------------------------------------------------------
-  get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; }
+  get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; } get checkpoint() { return this.sim.checkpoint; }
   rand() { return this.r(); }
   pressed(b: Btn) { return this.down[b]; }
   get parrying() { const P = this.player; return P.state === 'parry' && P.t <= (this.sim.level.ire && this.sim.band === 'righteous' ? T.parryWinRight : T.parryWin); }
@@ -62,6 +62,10 @@ export class Guardians implements Host {
   }
   get riding() { return this.seated; }
   release(vx = 0, vy = 0, vz = 0) { if (this.seated) this.fling(vx, vy, vz); }
+  cling() {
+    const P = this.player, d = { x: -Math.sin(P.yaw), z: -Math.cos(P.yaw) }, f = this.world.face(P.p, d.x, d.z, 1); if (!f?.s.climb || P.state === 'dead') return false;
+    this.seated = false; P.move = null; P.vel = v(); P.p.x += f.nx * (0.42 - f.dist); P.p.z += f.nz * (0.42 - f.dist); P.climb = { s: f.s, nx: f.nx, nz: f.nz }; P.yaw = Math.atan2(f.nx, f.nz); P.state = 'climb'; P.t = 0; return true;
+  }
   place(p: V3, yaw?: number) { const P = this.player; P.p = { ...p }; P.vel = v(); P.climb = null; if (!this.seated) { P.move = null; P.state = 'air'; P.t = 0; } if (yaw !== undefined) P.yaw = yaw; }
   move(s: Solid, c: V3, yaw = s.yaw) {
     const P = this.player, d = angDiff(yaw, s.yaw), cos = Math.cos(d), sin = Math.sin(d), o = { ...s.c };
