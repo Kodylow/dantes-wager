@@ -92,6 +92,14 @@ describe('lust', () => {
       let hurt = 0; for (let k = 0; k < 600; k++) hurt += s.step(NO_INPUT).filter(e => e.t === 'hurt' || e.t === 'death').length; expect(hurt > 0, `shaft ${j}, ${out} m out`).toBe(struck);
     }
   });
+  it('catches whoever steps off the inner side of her tower, once nothing keeps her', () => {
+    const h = ISLES.helen, a = h.deg * Math.PI / 180;
+    for (const side of [-3.2, 0, 3.2]) {
+      const s = new Sim({ ...lust, spawn: on(h, 6, side, 9.05), enemies: [], hazards: [], triggers: [], streams: lust.streams!.map(q => ({ ...q, off: false })) }, 1); let rode = '';
+      for (let i = 0; i < 60 * 5; i++) { const fly = s.player.state === 'fly'; if (fly) rode += s.player.stream; s.step({ ...NO_INPUT, mx: fly ? 0 : -Math.sin(a), mz: fly ? 0 : -Math.cos(a) }); }
+      expect(s.deaths, `${side}`).toBe(0); expect(rode).toContain('gale');
+    }
+  });
   // The storm from inside.
   const near = (p: RoutePoint['p']) => ({ ...p, y: p.y - 0.9 }), thread = STREAMS.find(q => q.id === 'thread')!.path, three = ['dido', 'cleopatra', 'helen'] as const;
   it('opens the way up only when all three have been freed, in any order', () => {
