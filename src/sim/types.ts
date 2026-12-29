@@ -1,3 +1,4 @@
+import type { SetId } from './warrior/sets.ts';
 import type { Voice } from './warrior/canto.ts';
 import type { HordeSpec } from './horde/horde.ts';
 import type { RivalEvent, RivalSpec } from './rivals/rivals.ts';
@@ -118,7 +119,7 @@ export type Action =
   | { do: 'dive'; to: V3 }
   /** Turns anything with an `id` on or off: solid, mover, hazard, surface, cold, siege or chase. */
   | { do: 'switch'; id: string; on: boolean }
-  | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } /** He wins a weapon, or its next step. */ | { do: 'win'; weapon: WeaponId; form: number } | { do: 'hurt'; damage: number }
+  | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } /** He wins a weapon, or its next step. */ | { do: 'win'; weapon: WeaponId; form: number } /** What he will wear, for ever. */ | { do: 'wear'; set: SetId } | { do: 'hurt'; damage: number }
   /** The story is over. */
   | { do: 'ending'; id: string };
 /** Fires once when every stated condition holds. `after` names one thing or several that must all be done: a trigger, a finished cutscene, a survived siege or an escaped chase. */
@@ -188,7 +189,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
   /** A weapon is won, or a further step with it. The spear leaves him, stands in something, is called, comes home. The chain has hold of someone. */
-  | { t: 'won'; weapon: WeaponId; form: number } | { t: 'spear'; phase: 'thrown' | 'stuck' | 'called' | 'caught'; in?: string } | { t: 'hooked'; target: string; draws: boolean }
+  | { t: 'won'; weapon: WeaponId; form: number } /** He has won a set of armour: the player's book keeps it. */ | { t: 'set'; id: SetId } | { t: 'spear'; phase: 'thrown' | 'stuck' | 'called' | 'caught'; in?: string } | { t: 'hooked'; target: string; draws: boolean }
   /** The measure of his blows: a line rhymes; three close a triangle; ten are whole; or it is broken off. `voices`: how many different sounds are in it. `r`: how far it reaches. */
   | { t: 'verse'; kind: 'line' | 'tercet' | 'canto' | 'broken'; n: number; was: number; voice?: Voice; voices: number; r: number }
   /** God's wrath falls on all of them. `let`: it begins. `fall`: the ground comes down, or the frozen one is thrown. `burst`: it breaks. */

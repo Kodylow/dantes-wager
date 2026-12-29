@@ -3,6 +3,7 @@ import type { SimEvent } from '../sim/types.ts';
 import { WEAPONS } from '../sim/arsenal/weapons.ts';
 import { T } from '../sim/tuning.ts';
 import { ORDER } from '../sim/warrior/index.ts';
+import { SETS } from '../sim/warrior/sets.ts';
 import type { Voice } from '../sim/warrior/canto.ts';
 import { art, h } from './dom.ts';
 
@@ -24,6 +25,7 @@ export class ArmsUi {
   constructor() { this.star = art('measure', `<svg viewBox="-50 -50 100 100"><circle class="bed" r="40"/><circle class="whole" r="40" pathLength="1"/>${SIDES}</svg>`); this.sides = [...this.star.querySelectorAll('path')]; this.ring = this.star.querySelector('.whole')!; this.root.append(this.star, this.row); void this.ring; }
   event(e: SimEvent) {
     if (e.t === 'verse') { const c = e.kind === 'broken' ? 'lost' : e.kind; this.star.classList.remove('lost', 'line', 'tercet', 'canto'); void this.star.offsetWidth; this.star.classList.add(c); }
+    if (e.t === 'set') { const S = SETS.find(q => q.id === e.id)!; this.card.replaceChildren(h('p', { class: 'big' }, S.name), h('p', { class: 'how' }, S.says)); this.left = 6; }
     if (e.t === 'won') { const W = WEAPONS[e.weapon], S = STEPS[e.weapon]![e.form - 1]!; this.card.replaceChildren(art('figure', `<svg viewBox="-12 -12 24 24">${FIGURE[e.weapon]}</svg>`), h('p', { class: 'big' }, e.form > 1 ? S[0] : W.name), h('p', { class: 'verse' }, W.source.line), h('p', { class: 'ref' }, `Inferno ${W.source.ref}`), h('p', { class: 'how' }, S[1])); this.left = 7; }
   }
   update(s: Sim, dt: number, off: boolean) {

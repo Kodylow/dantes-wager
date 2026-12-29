@@ -47,6 +47,9 @@ Dante built the poem out of threes: rhymes that overlap (aba bcb cdc), three boo
 
 The star is drawn on the ground about him and in the corner of the screen, where the next side shows, in its colour, what would rhyme. Someone who never looks at it loses nothing: it is a reward for fighting well.
 
+## What he wears
+Ten sets: three from the start, six from what he beats, the last for the stars. `src/sim/warrior/sets.ts` lists them with their lines and what gives each. None is stronger than another. A win emits `{ t: 'set', id }`; the player's book keeps it for ever and says which is worn. Each is one body on the same bones, so every blow fits every set.
+
 ## Other numbers
 The chain reaches 11 m, for the eleven miles across of the ninth ditch (30.86); the spear 22, for the two and twenty round (29.9).
 

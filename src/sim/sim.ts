@@ -848,6 +848,7 @@ export class Sim {
       case 'dive': this.dive(a.to); break;
       case 'switch': this.flip(a.id, a.on); break;
       case 'win': this.warrior.win(a.weapon, a.form); break;
+      case 'wear': this.emit({ t: 'set', p: { ...this.player.p }, id: a.set }); break;
       case 'verb': if (a.on) this.taken.delete(a.verb); else this.taken.add(a.verb); this.emit({ t: 'verb', p: { ...P.p }, verb: a.verb, on: a.on }); break;
       case 'ire': P.ire = clamp(a.to, 0, 99); P.wrath = 0; break;
       case 'hurt': this.hurt(a.damage, null, 'script'); break;

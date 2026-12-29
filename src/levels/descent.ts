@@ -1,6 +1,7 @@
 import type { Gifts } from '../sim/arsenal/keeper.ts';
 import type { WeaponId } from '../sim/arsenal/types.ts';
 import type { Trigger } from '../sim/types.ts';
+import { SETS } from '../sim/warrior/sets.ts';
 import { ORDER } from './order.ts';
 
 /** What he wins, and where: one new thing at a time, and always just before there is somebody to use it on. This table is the only place that says so; `level()` in kit.ts turns it into triggers, and gives every later level all that was won before it.
@@ -29,4 +30,6 @@ export function carried(id: string): Gifts | undefined {
   const n = ORDER.indexOf(id); if (n < 0) return undefined; const forms: Partial<Record<WeaponId, number>> = { blade: 1 }; if (id !== 'dis') for (const l of ORDER.slice(0, n)) { const w = WON[l]; if (w) forms[w.weapon] = w.form; }
   return { weapons: Object.keys(forms) as WeaponId[], forms };
 }
-export const winning = (id: string): Trigger[] => { const w = WON[id]; return w ? w.when.map((q, i) => ({ id: `won-${w.weapon}${i || ''}`, ...q, actions: [{ do: 'win', weapon: w.weapon, form: w.form }] })) : []; };
+/** His armour comes from SETS, the same way: whatever gives it, once. */
+const wearing = (id: string): Trigger[] => SETS.flatMap(s => s.at?.level === id ? s.at.after.map((after, i) => ({ id: `set-${s.id}${i || ''}`, after, actions: [{ do: 'wear' as const, set: s.id }] })) : []);
+export const winning = (id: string): Trigger[] => { const w = WON[id]; return [...wearing(id), ...w ? w.when.map((q, i) => ({ id: `won-${w.weapon}${i || ''}`, ...q, actions: [{ do: 'win' as const, weapon: w.weapon, form: w.form }] })) : []]; };
