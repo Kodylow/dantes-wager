@@ -1,18 +1,17 @@
-import { Group, HemisphereLight, Mesh, MeshStandardNodeMaterial, Vector3, type BufferGeometry, type Camera, type Object3D } from 'three/webgpu';
+import { Group, HemisphereLight, Mesh, MeshStandardNodeMaterial, TetrahedronGeometry, Vector3, type BufferGeometry, type Camera, type Object3D } from 'three/webgpu';
 import { float, positionGeometry, sin, step, vec3 } from 'three/tsl';
-import type { PropSet } from './types.ts';
-import type { Sim } from '../../sim/sim.ts';
+import type { PropSet, Tick } from './types.ts';
 import { PLAN } from '../../levels/gate.ts';
 import gate from '../../levels/gate.ts';
 import { holds, finish, merge, ruin, sheet, stone, tube } from './gate/shape.ts';
 import { matter } from './gate/matter.ts';
 import { hornets, ring, RING, runners, SPEED, U, waiting } from './gate/crowd.ts';
 import { portal } from './gate/portal.ts';
-import { barge, drift, ferryman, RU, water } from './gate/river.ts';
+import { barge, drift, ferryman, RU, water, type Blow } from './gate/river.ts';
 import { canyon, land, lid } from './gate/land.ts';
-import { posed, wretch } from './gate/bodies.ts';
+import { hooded } from './gate/bodies.ts';
 
-const H = PLAN.boat;
+const H = PLAN.boat, smooth = (x: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Solids, merged by look and by stretch of the level so what is behind you is culled. */
 function masonry(rand: () => number): { shore: Group; boat: Group } {
   const shore = new Group(), boat = new Group(), bins = new Map<string, BufferGeometry[]>();
@@ -49,27 +48,30 @@ const world = (rand: () => number): Object3D => {
   const seats: typeof spots = []; for (let i = 0; i < 150; i++) { const s = rand() < 0.5 ? -1 : 1; seats.push([H.x + s * (H.half - 0.15 - rand() * 0.7), H.deck, H.z1 - 1 - rand() * 42, s * Math.PI / 2 + (rand() - 0.5) * 1.6, -1]); }
   const crew = waiting(seats, rand), old = ferryman(), rocks = drift(rand), sea = water(); ferry.add(boat, barge(rand), crew, old.g); root.add(sea, rocks.o);
   // He who made the great refusal: seated, back turned, unnamed.
-  { const s = new Mesh(finish(posed(wretch(), () => 0.5)), matter('bone')); s.position.set(-53.2, -10.35, -138.4); s.rotation.set(-0.35, 0.9, 0); plain.add(s); }
+  { const c = hooded({ bow: 1.5, seed: 21, arms: false }); c.scale(1.45, 1.3, 1.6); const s = new Mesh(c, matter('bone')); s.castShadow = true; s.position.set(-53, -10.02, -138); s.rotation.y = 1.1; plain.add(s); }
   const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
 
-  // The camera is the one thing a prop can always see. Sim, when it is given, only sharpens the timing.
-  const eye = new Vector3(0, 10, 160), dir = new Vector3(), hero = new Vector3(); let aboard = 0, quiet = 0, near = 0, offset = 150, clock = 0, runS = RING * 0.12, scene = '', sceneT = 0;
+  // Wasps settling where the player will be if they do not move: one swarm for each strike the sim has called.
+  const sting = new MeshStandardNodeMaterial({ color: 0x1a1206, emissive: 0x8a4a10, emissiveIntensity: 0.9 }), swarm = Array.from({ length: 3 }, () => { const m = new Mesh(merge(Array.from({ length: 260 }, () => { const t = new TetrahedronGeometry(0.018 + rand() * 0.022), a = rand() * 6.28, r = 2.3 * Math.sqrt(rand()); t.scale(1, 1, 2); t.rotateY(a); t.translate(Math.cos(a) * r, rand() * 0.9, Math.sin(a) * r); return finish(t); })), sting); m.visible = false; m.frustumCulled = false; root.add(m); return m; });
+
+  const eye = new Vector3(0, 10, 160), dir = new Vector3(0, 0, -1), hero = new Vector3(); let quiet = 0, near = 0, offset = 150, clock = 0, runS = RING * 0.12;
   dome.onBeforeRender = (_r, _s, c: Camera) => { eye.setFromMatrixPosition(c.matrixWorld); dir.set(0, 0, -1).transformDirection(c.matrixWorld); };
-  root.userData.tick = (_t: number, dt: number, sim?: Sim) => {
-    clock += dt; const cut = sim?.cutscene ?? '';
-    if (cut !== scene) { scene = cut; sceneT = 0; if (cut === 'gate.neutrals') runS = RING - 300; } sceneT += dt;
-    // The current carries the crowd at one speed; the banner leads it.
-    runS = (runS + SPEED * dt) % RING; U.run.value = runS; U.time.value = clock; RU.time.value = clock; flag.tick(runS);
-    U.eye.value.copy(eye); hero.copy(eye).addScaledVector(dir, 4.6); hero.y -= 1; if (sim && !cut) hero.copy(sim.player.p as Vector3); U.hero.value.copy(hero);
-    const onBoat = eye.z < -314 && eye.y < -15 && !(cut === 'gate.charon'), port = eye.x < -80 && eye.z < -312 && eye.y > -50 && eye.y < -38 && (cut === 'gate.swoon' || !cut && !sim && eye.x < -88);
-    aboard = onBoat ? aboard + dt : eye.z > -300 ? 0 : aboard; const v = Math.min(1, aboard / 7) ** 2; RU.travel.value = aboard ? (RU.travel.value as number) + v * 9 * dt : 0;
-    const tr = RU.travel.value as number; shore.position.z = tr; shore.position.y = -tr * 0.02; shore.visible = tr < 330;
-    // He comes out of the dark as you reach the margin, and is there by the time he speaks.
-    if (eye.z < -268 && eye.y > -40 || onBoat) offset *= Math.exp(-dt * (onBoat ? 30 : 0.42)); else if (eye.z > -240) offset = 150; if (offset < 0.05) offset = 0; ferry.position.z = -offset; ferry.visible = eye.z < -200;
-    near += ((ferry.visible ? 1 : 0) - near) * Math.min(1, dt * 2); quiet += ((port || (RU.flash.value as number) > 0.05 ? 1 : 0) - quiet) * Math.min(1, dt); old.tick(clock, dt, near, quiet); rocks.tick(); dome.position.copy(eye);
-    const f = RU.flash.value as number; RU.flash.value = port ? Math.min(1, f + dt * (0.3 + f)) : Math.max(0, f - dt * 0.12); verm.intensity = f * f * 9; const q = f * 0.16; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
-    above.visible = eye.z > -262; plain.visible = eye.z < 70 && shore.visible; crowd.visible = eye.z < -190; const ringSeen = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringSeen) run.tick(eye, dir); else for (const o of run.o) o.visible = false; sea.visible = rocks.o.visible = eye.z < -170;
+  const tick: Tick = (_t, dt, sim, scene) => {
+    clock += dt; const id = scene?.id ?? '', at = scene ? scene.shot + scene.u : 0, P = sim?.player.p ?? eye;
+    // The banner leads, the crowd follows at its pace; in the scene it passes on its line.
+    runS = (runS + SPEED * dt) % RING; if (id === 'gate.neutrals' && scene!.shot === 6) runS = 112 + 58 * scene!.u; U.run.value = runS; U.time.value = clock; RU.time.value = clock; flag.tick(runS);
+    hero.set(P.x, P.y + 0.9, P.z); if (scene) hero.copy(eye); U.eye.value.copy(eye); U.hero.value.copy(hero);
+    // The barge is still in the sim. Once Dante is aboard, everything that is not the barge begins to pass.
+    const swoon = id === 'gate.swoon', ferrying = swoon || !scene && P.z < -326, tr0 = RU.travel.value as number; if (!ferrying) rideT = 0; else rideT += dt; if (swoon && tr0 < 340) RU.travel.value = 340;
+    const tr = RU.travel.value = ferrying ? (RU.travel.value as number) + Math.min(1, rideT / 7) ** 2 * 9 * dt : 0; shore.position.z = tr; shore.position.y = -tr * 0.02; shore.visible = tr < 330;
+    // He comes out of the dark while he is being described, and is there by the time he speaks.
+    const seen = sim?.seenScenes.has('gate.charon') || swoon, far = seen ? 0 : id === 'gate.charon' ? 130 * Math.max(0, 1 - at / 2) ** 1.4 : 130; offset = Math.abs(far - offset) > 60 ? far : offset + (far - offset) * Math.min(1, dt * 3); ferry.position.z = -offset; ferry.visible = eye.z < -200;
+    let blow: Blow | null = null, w = 0; for (const s of scene ? [] : sim?.strikes ?? []) { const u = s.t / s.dur; if (P.z < -326) blow = { x: s.p.x, y: s.p.y, z: s.p.z, u }; else if (w < 3) { const m = swarm[w++], r = s.r / 2.3 * (1.8 - 0.8 * u); m.visible = true; m.position.set(s.p.x, s.p.y + (1 - u) * 5, s.p.z); m.scale.set(r, 1 + (1 - u) * 3, r); m.rotation.y = clock * 9; } } for (; w < 3; w++) swarm[w].visible = false;
+    near += ((ferry.visible ? 1 : 0) - near) * Math.min(1, dt * 2); quiet += ((swoon && at > 1 ? 1 : 0) - quiet) * Math.min(1, dt); old.tick(clock, dt, near, quiet, blow); rocks.tick(); dome.position.copy(eye);
+    const quake = swoon ? smooth(at, 2, 2.5) * (1 - smooth(at, 4.3, 5) * 0.7) : 0, f = RU.flash.value = swoon ? smooth(at, 2.9, 3.6) * (1 - smooth(at, 4.2, 5) * 0.8) : 0; verm.intensity = f * 5; const q = quake * 0.14; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
+    above.visible = eye.z > -262; plain.visible = eye.z < 70 && shore.visible; crowd.visible = eye.z < -190; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; sea.visible = rocks.o.visible = eye.z < -170;
   };
+  let rideT = 0; root.userData.tick = tick;
   return root;
 };
 const props: PropSet = { 'gate.world': world };

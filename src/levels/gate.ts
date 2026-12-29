@@ -3,12 +3,13 @@ import { v } from '../sim/math.ts';
 import { at, Kit, level, zone } from './kit.ts';
 
 /** Canto III. Forward is -Z. Three places: the cliff-high Gate, the ring road of the neutrals, Charon's barge.
- *  Every solid is skinned `none` and drawn, merged, by `render/props/gate.ts`; the look is the first part of its id. */
+ *  Every solid is hidden and drawn, merged, by `render/props/gate.ts`; the look is the first part of its id. */
 type Look = 'rock' | 'masonry' | 'iron' | 'road' | 'bone' | 'hull' | 'gate';
+const UNDERFOOT: Partial<Record<Look, string>> = { road: 'earth', hull: 'bark', bone: 'masonry', gate: 'masonry' };
 const k = new Kit(); let n = 0;
 /** Solid by its extents, which is how neighbouring pieces are easiest to keep in reach of each other. */
 const box = (look: Look, x0: number, x1: number, z0: number, z1: number, top: number, h: number, climb = false) =>
-  k.slab((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, z1 - z0, h, { skin: 'none', climb, id: `${look}.${n++}` });
+  k.slab((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, z1 - z0, h, { skin: UNDERFOOT[look] ?? look, hidden: true, climb, id: `${look}.${n++}` });
 
 /** Shared with the set dressing, so what is seen and what is stood on cannot drift apart. */
 export const PLAN = {
@@ -110,7 +111,7 @@ box('hull', -59, -55, -366, -363, -40, 0.8); k.go('run', -57, -40, -364.5);
 box('hull', H.x - H.half, H.x + H.half, -384, -372, H.castle, 17); k.go('run', -58, H.castle, -375); k.go('interact', -60, H.castle, -378);
 
 k.prop('gate.world', 0, 0, 0);
-const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.62, 0.62, 0.48), ambient: 0x4b5963, accent: 0x1d1512, weather: 'ash' };
+const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.62, 0.62, 0.48), sun: 3.6, ambient: 0x3d4952, accent: 0x1d1512, weather: 'ash' };
 const flow = (x0: number, x1: number, z0: number, z1: number, dir: number): Wind =>
   ({ zone: zone((x0 + x1) / 2, R + 4, (z0 + z1) / 2, x1 - x0, 10, z1 - z0), dir: v(dir, 0, 0), strength: 18, period: 1, on: 1, phase: 0 });
 

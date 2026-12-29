@@ -51,7 +51,7 @@ const flesh = (seed: N): N => { const p = positionGeometry as N, blood: N = smoo
 const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.20, 0.22, 0.23).mul(smoothstep(45, 190, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
 export function runners(n: number, rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
   const d = new Float32Array(n * 4), near = 520, a = runner(wretch(), near), b = runner(wretch(true), n, true), p = new Vector3();
-  for (let i = 0; i < n; i++) { const u = rand(); d.set([-(RING * 0.035 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
+  for (let i = 0; i < n; i++) { const u = rand(); d.set([-(RING * 0.009 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
   const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
   return { o: [a, b], tick: (eye, dir) => {
     let i1 = 0, i2 = 0; for (let i = 0; i < n; i++) {

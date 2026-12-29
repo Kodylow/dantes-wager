@@ -14,10 +14,10 @@ function height(x: number, z: number): number {
   let y = pit + (PLAN.road - 0.45 - pit) * road * road * (3 - 2 * road);
   const bank = Math.max(0, Math.min(1, (PLAN.bank.z1 + 4 - z) / 10)) * (z < PLAN.bank.z0 - 2 ? Math.max(0, 1 - (PLAN.bank.z0 - 2 - z) / 14) : 1); if (z < -240) y += (PLAN.bank.y - 1.2 + n * 0.5 - y) * bank;
   // The plain climbs into crags at its edges, so it never simply ends.
-  const edge = Math.max(0, Math.abs(x) - 205) / 60 + (z > -66 ? Math.max(0, z + 66) / 14 : 0); return y + edge * edge * 34 + Math.min(1, edge) * Math.abs(n) * 5;
+  const edge = Math.min(1.7, Math.max(0, Math.abs(x) - 205) / 60) + Math.min(0.75, Math.max(0, z + 42) / 20); return y + edge * edge * 34 + Math.min(1, edge) * Math.abs(n) * 5;
 }
 export function land(rand: () => number): Group {
-  const g = new Group(), x0 = -285, x1 = 285, z0 = -324, z1 = -14, c = 2.6, NX = 4, NZ = 2;
+  const g = new Group(), x0 = -285, x1 = 285, z0 = -324, z1 = 4, c = 2.6, NX = 4, NZ = 2;
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
     const w = (x1 - x0) / NX, d = (z1 - z0) / NZ, m = new Mesh(finish(sheet(Math.ceil(w / c), Math.ceil(d / c), (u, v) => { const x = x0 + (i + u) * w, z = z0 + (j + v) * d; return [x, height(x, z), z]; }, true), p => p.y < -58 ? 0.45 : 1), matter('road')); m.receiveShadow = true; g.add(m);
   }
@@ -41,6 +41,6 @@ export function canyon(): Group {
 export function lid(time: unknown, flash: unknown, fog: number): Mesh {
   const { positionGeometry: P, mx_fractal_noise_float: fbmN, vec3, mix, smoothstep, sin, cos } = TSL as unknown as Record<string, any>, t = time as any, a = P.y.mul(3).add(t.mul(0.012)), q = vec3(P.x.mul(cos(a)).sub(P.z.mul(sin(a))), P.y.mul(3.2), P.x.mul(sin(a)).add(P.z.mul(cos(a)))), n = fbmN(q.mul(2.6).add(fbmN(q.mul(1.3), 2).mul(0.9)), 5);
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false }), c = (h: number) => vec3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255).pow(2.2), up = smoothstep(0.0, 0.55, P.y);
-  m.colorNode = mix(c(fog), mix(c(0x07090b), c(0x46525a), smoothstep(-0.25, 0.65, n)), up).add(vec3(0.9, 0.07, 0.015).mul((flash as any).mul(smoothstep(0.75, -0.05, P.y)).mul(smoothstep(-0.5, 0.5, n).add(0.25))));
+  m.colorNode = mix(c(fog), mix(c(0x07090b), c(0x46525a), smoothstep(-0.25, 0.65, n)), up).add(vec3(0.55, 0.035, 0.008).mul((flash as any).mul(smoothstep(0.75, -0.05, P.y)).mul(smoothstep(-0.5, 0.5, n).add(0.25))));
   const o = new Mesh(new SphereGeometry(1, 32, 20), m); o.scale.setScalar(500); o.renderOrder = -10; o.frustumCulled = false; return o;
 }

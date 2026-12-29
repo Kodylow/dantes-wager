@@ -27,7 +27,7 @@ const DEFS: Record<string, Def> = {
   iron: { c: 0x4c4440, d: 0x120d0b, rough: 0.6, grain: 'rust', bump: 0.15 },
   road: { c: 0x5d5a55, d: 0x17130f, rough: 1, grain: 'mud', bump: 0.5 },
   bone: { c: 0xb9b2a0, d: 0x3d362c, rough: 0.8, grain: 'bone', bump: 0.15 },
-  hull: { c: 0x3d3833, d: 0x080807, rough: 0.55, grain: 'plank', bump: 0.3 },
+  hull: { c: 0x3d3833, d: 0x080807, rough: 0.85, grain: 'plank', bump: 0.22 },
 };
 /** Shared stone, timber, iron and bone. An optional `ao` vertex attribute darkens creases and depths. */
 export function matter(name: string): Material {
