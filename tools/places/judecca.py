@@ -1,7 +1,7 @@
 """Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
 Not called dis.py, because Python has a module of that name.
 
-Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|flank|hollow> ...
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|flank|legs|hollow> ...
 Each is then packed with gltf-transform (weld, meshopt --level high). himfar.glb is `gltf-transform simplify him.glb himfar.glb --ratio 0.3 --error 0.01`, packed the same way."""
 import bpy, sys, json, math, os
 import numpy as np
@@ -406,6 +406,32 @@ def flank():
         for i in range(26): f = i % 4; u = R.random() * 1.8 - .9; ox, oz = [(0, 1), (0, -1), (1, 0), (-1, 0)][f]; lx, lz = [(u * h[0], h[2]), (u * h[0], -h[2]), (h[0], u * h[2]), (-h[0], u * h[2])][f]; out = np.array([ox, 0, oz]); lock(np.array([c[0] + lx, c[1] + h[1] * (.4 - R.random()), c[2] + lz]) - out * .4, out, 1. + 1.8 * R.random(), .2 + .16 * R.random())
         flesh('slide' + b['id'].split(':')[2], g, F, 5000, None, 200)
     c, h = np.array(axle['c']), axle['h']; g = Grid(c - h - 1.4, c + h + 1.4, .2); x, y, z = g.x, g.y, g.z; wob = .25 * fbm(x, y * .3, z, .5, 3) + .25 * fbm(x, y * .1, z, 1.2, 2, True); flesh('axle', g, turned(axle, c, h, x, y, z, .25, wob) + .02 * fbm(x, y, z, .7, 2), 6000)
+def legs():
+    """"And I beheld him upward hold his legs" (34.90). From the thighs to the claws, as he stands before the world turns. The hide is that of flank(), which ends inside this."""
+    C = -84.; g = Grid((-52, -236, -34), (52, -106, 48), .5); x, y, z = g.x, g.y, g.z; d = np.full(g.shape, 60., 'f4'); u = y - C; bare = smooth(-60, -112, u)
+    P = np.array([(20, -8, 0, 20.6, 27.6), (21.5, -32, .5, 18.6, 27.4), (24, -48, 2, 15.5, 22), (25.6, -62, 5, 11.6, 13), (26.6, -74, 5, 9.6, 11), (28, -92, 0, 8, 9), (29, -108, -4, 6.8, 7.5), (30, -124, -6, 5.6, 7), (30, -134, -6, 6, 7)])[::-1]; at = lambda i: np.interp(u, P[:, 1], P[:, i]).astype('f4')
+    for s in (-1, 1):
+        X = x * s; L_ = lambda a, b, r0, r1: limb(X, u, z, a, b, r0, r1)
+        e = np.maximum((((np.abs(X - at(0)) / at(3)) ** 2.7 + (np.abs(z - at(2)) / at(4)) ** 2.7) ** (1 / 2.7) - 1) * at(3), -134 - u)
+        for a, b, r0, r1, k in [((16.5, -34, 13), (22, -60, 14), 9, 5.5, 3), ((31, -30, 9), (30.5, -59, 11), 9.5, 5, 3), ((23, -26, 18), (25.5, -61, 16), 10, 4.4, 3), ((14, -34, -12), (21, -72, -6), 10, 4, 3), ((31, -34, -13), (32, -72, -5), 10, 4, 3),   # thigh
+                                ((26.4, -73, 15), (29.4, -122, 1), 3.6, 2.4, 2), ((21.8, -78, -4), (27, -103, -8), 8.6, 3.4, 2.4), ((32.5, -77, -4), (31.4, -105, -8), 9, 3.4, 2.4), ((33.6, -76, 6), (33, -108, 1), 6, 2.8, 2), ((29.4, -98, -11), (30, -132, -15), 3.2, 2.8, 2),   # shank
+                                ((30, -128, -4), (32, -140, 23), 8.4, 5.4, 4), ((30, -132, -10), (30, -140, -14), 7, 6.4, 3), ((25, -136, 4), (28, -141, 24), 4.6, 4, 2.5), ((36, -139, 0), (39, -142.5, 21), 4.4, 3.4, 2.5), ((30, -138.5, -12), (33, -140.6, 14), 5.8, 4.8, 2.5)]: e = smin(e, L_(a, b, r0, r1), k)
+        e = smin(e, ball(X, u, z, (25.6, -66, 16.5), (6, 6.6, 4.6)), 1.6); e = smin(e, ball(X, u, z, (23.6, -126, -4.5), (3.4, 4.4, 4)), 1.4); e = smin(e, ball(X, u, z, (36.2, -127.5, -6), (3.4, 4.4, 4)), 1.4)
+        for i, (x0, x1, r, l) in enumerate([(25.8, 24.6, 3.5, 11), (29.8, 29.8, 2.5, 12.4), (33, 34, 2.4, 11.6), (36, 38, 2.2, 10), (38.8, 41.6, 2, 8)]):
+            m = (x0 + (x1 - x0) * .55, -140.2, 23 + l * .55); t = (x1, -143.2, 23 + l); e = smin(e, L_((x0, -141.5, 20), m, r, r * .9), 1); e = smin(e, L_(m, t, r * .92, r * .74), .6); e = smin(e, L_((t[0], t[1] + .5, t[2] - .4), (t[0] + .3, t[1] - .2, t[2] + r * 1.7), r * .56, r * .34), .35); e = smin(e, L_((t[0] + .3, t[1] - .2, t[2] + r * 1.7), (t[0] + .6, t[1] - 2.6, t[2] + r * 2.9), r * .34, .12), .2)
+            e = smin(e, L_((30 + (x0 - 30) * .4, -127, 4), (x0, -138.6, 20), .9, 1), 1.3)   # cords to each toe
+        e = smax(e, -146.4 - u + .5 * fbm(X, 0 * u, z, .2, 3), 1.5); d = smin(d, e, 1.5)
+    pull = 5 * noise(x, y, z, .06); d = d - .45 - .54 * fbm(x + pull, y * .3, z + pull, .085, 3, True) * (1 - bare * .5) - 1.1 * np.maximum(0, fbm(x + pull, y + 6 * noise(x, y * 0, z, .05), z, (.05, .15, .05), 3, True) - .25) * (1 - .7 * bare) - .5 * fbm(x + pull * .5, y * .09, z + pull * .5, .55, 3, True) * smooth(-.2, .3, noise(x, y * .6, z, .09)) * (1 - bare)
+    crease = smooth(-120, -138, u) * .22 * np.maximum(0, fbm(x, y, z, .55, 3, True) - .2); F = (d + crease + .12 * fbm(x, y, z, .8, 3)).astype('f4'); R = np.random.default_rng(90); n = 0
+    for i in range(3400):   # hair hangs towards the centre, so when he stands on his head it hangs down
+        s = R.choice([-1, 1]); q = -28 - 92 * R.random() ** 1.25; t = R.random() * 6.283; cx, cz = float(np.interp(q, P[:, 1], P[:, 0])) * s, float(np.interp(q, P[:, 1], P[:, 2])); o = np.array([math.cos(t), 0, math.sin(t)])
+        if noise(np.array([cx + o[0] * 14]), np.array([q * .8]), np.array([cz + o[2] * 14]), .1)[0] < -.24 + .6 * (-q - 28) / 92: continue
+        for r in np.arange(34, 3, -.5):
+            i3 = ((np.array([cx + o[0] * r, C + q, cz + o[2] * r]) - g.lo) / g.cell).astype(int)
+            if (i3 >= 0).all() and (i3 < g.shape).all() and F[tuple(i3)] < .1: break
+        else: continue
+        k = np.array([cx + o[0] * r, C + q, cz + o[2] * r]) - o * .15; l = 2.6 + 5 * R.random() ** 1.5; b = k + np.array([(R.random() - .5) * .6, l * .55, (R.random() - .5) * .6]) + o * .25; w = .32 + .3 * R.random(); spike(F, g, k, b, w, w * .72, .35); spike(F, g, b, b + np.array([(R.random() - .5) * .8, l * .45, (R.random() - .5) * .8]) + o * (.15 + .5 * R.random()), w * .72, .12, .25); n += 1
+    print('ropes', n); flesh('legs', g, np.maximum(F, y + 107.5), 110000, lambda m: m[:, 1] > -108.2)
 def hollow():
     """The hollow at the centre: its roof, once the world has turned, and what hangs there because it has "nowhere further to fall" (34.110-111)."""
     C = -84.; g = Grid((-128, -88, -128), (128, -44, 128), .9); F = np.empty(g.shape, 'f4'); T = np.array(L['trunk']); a0, b0 = [float(np.interp(-46, T[:, 0], T[:, i])) + 13.8 for i in (1, 2)]
