@@ -15,7 +15,7 @@ const KINDS: Record<string, Kind> = {
   wood: { bank: 0x44392a, scan: 'earth', stone: 0x5e5244, high: 0.7 },
   gate: { bank: 0x3f4245, scan: 'earth', stone: 0x6c7074 },
   limbo: { bank: 0x3b3a44, scan: 'earth', stone: 0x565663, high: 0.35 },
-  lust: { bank: 0x5a5064, scan: 'sand', stone: 0x6d6478, },
+  lust: { bank: 0x46484c, scan: 'earth', stone: 0x6b6e74, high: 0.6 },
   gluttony: { bank: 0x2c211a, scan: 'earth', stone: 0x4b4238, high: 0.5, stones: 1.2 },
   avarice: { bank: 0x453527, scan: 'earth', stone: 0x7a5a38, stones: 1, strewn: 0.08 },
   styx: { bank: 0x2a2530, scan: 'earth', stone: 0x4a4450, high: 0.45 },

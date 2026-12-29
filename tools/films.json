@@ -1,3 +1,4 @@
 [
-  { "name": "nimrod", "level": "arena-nimrod", "args": "--from 1 --secs 175 --w 1280 --fps 30 --seed 4" }
+  { "name": "minotaur", "level": "arena-asterion", "args": "--from 1 --secs 185 --w 1280 --fps 30 --seed 7" },
+  { "name": "lucifer", "level": "arena-emperor", "args": "--from 1 --secs 230 --w 1280 --fps 30 --seed 1" }
 ]

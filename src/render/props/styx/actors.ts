@@ -5,6 +5,7 @@ import { bodyMat, dial, graceMat, haloMat, ringMat, wakeMat } from './mats.ts';
 import { blob, draped } from './bodies.ts';
 import { Many } from '../../assets/crowd.ts';
 import { MIRE } from './souls.ts';
+import { phlegyas } from './phlegyas.ts';
 import { ready } from '../../assets/index.ts';
 import { makeFigure } from '../../characters.ts';
 import type { Cue } from './cue.ts';
@@ -25,7 +26,7 @@ export function actors(r: () => number, cue: Cue): Group {
 
   // Phlegyas and his boat (8.15–24).
   const hull = bank(); boat(hull, r); const ship = new Group(); ship.add(...meshes(hull)); const pole = new Soup(); draped(pole, 2.15, 0x3d3634, [V(-0.2, 1.05, -0.5), V(0.18, 1.5, -0.52)], { flare: 1.2, seed: 5, stoop: 0.5 }); pole.bar(V(-0.45, -2.4, 0.2), V(0.62, 4.1, -1.35), 0.05, 0.035, 0x5b4a3b, 1, 6);
-  const him = new Mesh(pole.geometry(true), bodyMat); him.position.set(0, 0.7, 11); him.castShadow = true; ship.add(him); const red = new PointLight(0xff6a3c, 60, 26, 1.4); red.position.set(-2.5, 5, 3); ship.add(red); g.add(ship);
+  const him = new Mesh(pole.geometry(true), bodyMat); him.position.set(0, 0.7, 11); him.castShadow = true; ship.add(him); const king = phlegyas(ship, V(0, 0.7, 11)); if (king) { him.visible = false; g.add(king.root); } const red = new PointLight(0xff6a3c, 60, 26, 1.4); red.position.set(-2.5, 5, 3); ship.add(red); g.add(ship);
   const rider = new Mesh(vg, bodyMat); rider.position.set(3.2, 0, 5); rider.rotation.y = 0.4; rider.castShadow = true; ship.add(rider); virgils.push(rider);
   const wake = new Mesh(new PlaneGeometry(40, 74).rotateX(-Math.PI / 2), wakeMat); wake.position.set(12, 0.06, -236); wake.renderOrder = 1; g.add(wake);
 
@@ -53,7 +54,7 @@ export function actors(r: () => number, cue: Cue): Group {
     const scene = cue.id !== ''; for (const m of virgils) m.visible = !scene && !guide;
     if (guide) { guide.root.visible = !scene; if (!scene) { const P = sim.player.p; let best = virgils[0], far = 1e9; for (const m of virgils) { m.getWorldPosition(spot); const d = Math.hypot(spot.x - P.x, spot.y - P.y, spot.z - P.z); if (d < far) { far = d; best = m; } } best.getWorldPosition(guide.root.position); guide.root.rotation.y = best.rotation.y; guide.pose('stand', t); } }
     const inHaste = cue.id === 'styx.phlegyas' ? cue.shot < 1 ? 0 : cue.shot > 1 ? 1 : cue.u : 1; const q = 1 - ease(inHaste, -0.4, 1); ship.position.set(12 + 98 * q + aside, 1.2 + Math.sin(t * 1.1) * 0.02, -236 - 30 * q * q + run); ship.rotation.y = Math.PI / 2 * ease(q, 0, 0.12); ship.rotation.z = Math.sin(t * 0.8) * 0.006 - m.vel.x * 0.012; him.rotation.x = Math.sin(t * 1.4) * 0.05; wake.position.set(ship.position.x, 0.06, ship.position.z);
-    const rowing = cue.id === 'styx.argenti' || inHaste < 1 ? 1 : Math.min(1, Math.abs(m.vel.z) / 6); if (cue.id === 'styx.argenti') dial.flow.value += dt * 7; dial.run.value = rowing; wake.visible = rowing > 0.01;
+    const rowing = cue.id === 'styx.argenti' || inHaste < 1 ? 1 : Math.min(1, Math.abs(m.vel.z) / 6); if (cue.id === 'styx.argenti') dial.flow.value += dt * 7; dial.run.value = rowing; wake.visible = rowing > 0.01; king?.tick(t, dt, rowing, cue.id === 'styx.phlegyas' && cue.shot === 2 ? 1 : 0);
     const A = cue.id === 'styx.argenti' ? cue.shot : -1, a = cue.u; shut += ((sim.hidden.has('bars:way') || cue.id ? 0 : 1) - shut) * Math.min(1, dt * 7); grate.position.y = -5 + shut * 8; grate.visible = shut > 0.01; mired.visible = A === 1 || A === 2 || A === 3 || A === 5; if (mired.visible) { filthy.move(0, { clip: A === 5 ? 'shade/drown' : 'shade/reach' }); filthy.live(t); } mired.rotation.y = A === 5 ? t * 1.5 : -Math.PI / 2;
     if (A === 1) mired.position.set(6.5, 0.1 + ease(a, 0.05, 0.4) * 1.15, -237.2 - MID); else if (A === 2) mired.position.set(6.5, 1.25 + Math.sin(t * 2) * 0.03, -237.2 - MID); else if (A === 3) { const f = ease(a, 0.5, 0.95); mired.position.set(6.5 - f * 2.4, 1.25 - f * 2.9, -237.6 - MID); mired.rotation.x = 0; } else if (A === 5) mired.position.set(-8, 0.25 - a * 1.4, -220 - MID);
     frogs.root.visible = cue.id === 'styx.messenger' && (cue.shot === 3 || cue.shot === 1);

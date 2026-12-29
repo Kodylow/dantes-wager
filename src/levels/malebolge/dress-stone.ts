@@ -3,6 +3,8 @@ import { DEPTH, DITCH } from './layout.ts';
 import type { Build } from './parts.ts';
 /** Every playable solid as authored. The level draws its own merged stone from this list, so the originals are left invisible. */
 export const STONES: Solid[] = [];
+/** Masonry that rises, sinks or slides. */
+export const MOVED: Solid[] = [];
 /** Lies dressed as plain dull stone, as `x,z`: from the tenth ditch, where the fair stone is the true one. */
 export const PLAIN = new Set<string>();
 /** One unbroken cliff along the side of a strip: its inner face stands at `x` and it goes back toward `e`. `floor` lists what it stands on, outermost first. */
@@ -31,5 +33,6 @@ export function dressStone(k: Build) {
   STONES.length = 0; PLAIN.clear(); for (const p of k.props) if (p.kind === 'malebolge:lie-plain') PLAIN.add(`${p.p.x},${p.p.z}`);
   const live = new Set(k.movers.map(m => m.solid));                          // what moves is drawn by the game, where it is
   for (const s of k.solids) { if (live.has(s.id) || s.hidden || s.skin === 'none') continue; if (!ENDS.includes(s)) STONES.push({ ...s }); s.hidden = true; }
+  MOVED.length = 0; for (const s of k.solids) if (live.has(s.id) && s.skin === 'masonry') MOVED.push({ ...s });
   k.prop('malebolge:stone', 0, 0, 0); k.prop('malebolge:vista', 0, 0, 0); k.prop('malebolge:sinks', 0, 0, 0);
 }

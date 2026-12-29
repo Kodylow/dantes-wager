@@ -9,7 +9,7 @@ const shots = a.length ? a : ['start=true', ...[20, 40, 60, 80].map(t => `t${t}=
 const srv = await createServer({ server: { port, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] }), p = await b.newPage({ viewport: { width: w, height: Math.round(w * 9 / 16) } }), errs = [];
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push(String(e)));
-await p.goto(`${srv.resolvedUrls.local[0]}src/render/guardians/preview/index.html?test&gl&kind=${kind}&seed=${seed}`); await p.waitForFunction(() => window.__p, null, { timeout: 90000 }).catch(() => {});
+await p.route('**/preview/assets/**', r => r.continue({ url: r.request().url().replace('/src/render/guardians/preview/assets/', '/assets/') })); await p.goto(`${srv.resolvedUrls.local[0]}src/render/guardians/preview/index.html?test&gl&kind=${kind}&seed=${seed}`); await p.waitForFunction(() => window.__p, null, { timeout: 90000 }).catch(() => {});
 try {
   for (const x of shots) {
     const i = x.indexOf('='), name = x.slice(0, i), [when, cam] = x.slice(i + 1).split('@'), t = Date.now();

@@ -1,3 +1,4 @@
+import { UNSEEN } from '../../arena/place.ts';
 import { Box3, BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferGeometry, BufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Light, type Object3D, type Scene, type Texture } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -43,7 +44,7 @@ export function stand(name: string, own: Record<string, (m: MeshStandardNodeMate
     const names = ['boulder-c', 'boulder-n', 'cliff-c', 'cliff-n', `${name}-lm`, `${name}-fire`, ...extra], [glb, ...pics] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${name}.glb`), ...names.map(picture)]), tex: Pick = n => pics[names.indexOf(n)];
     glb.scene.updateMatrixWorld(true); glb.scene.traverse(q => {
       const m = q as Mesh; if (!m.isMesh) return; const id = m.name.split(/[._]/)[0]; parts.set(id, m); m.receiveShadow = id !== 'cliff';
-      if (id === 'shade') { const g = new MeshBasicNodeMaterial(); g.colorWrite = g.depthWrite = g.depthTest = false; g.shadowSide = DoubleSide; m.material = g; m.castShadow = true; m.receiveShadow = false; return; }
+      if (id === 'shade') { const g = new MeshBasicNodeMaterial(); g.colorWrite = g.depthWrite = g.depthTest = false; g.shadowSide = DoubleSide; m.material = g; m.layers.set(UNSEEN); m.castShadow = true; m.receiveShadow = false; return; }
       const s = new MeshStandardNodeMaterial(); s.name = `violence:${name}:${id}`; s.metalness = 0; s.aoNode = float(0.12); mats.push(s); if (own[id]) own[id](s, tex); else stone(s, SKINS[id] ?? SKINS.rock, tex, baked, ground, stain); m.material = s;
     }); root.add(glb.scene);
     for (const [id, m] of [...parts]) if ((!cut || cut.includes(id)) && m.geometry.index!.count > 30000) for (const p of split(m)) { m.parent!.add(p); pieces.push(p); m.visible = false; }
