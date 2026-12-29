@@ -172,6 +172,17 @@ A trigger fires once, when all its conditions hold: `zone`, `cleared` (group dea
 - Sprint is 7.6. Climbing is about 3, so give 3 s of extra lead for every 6 m of wall. After a death it starts again `lead` behind the checkpoint.
 - The bot does not stop to fight during a chase.
 
+## 10. Riding the wind
+`k.stream([points], { id, radius: 3, speed: 11, land?, loop?, off? })` is a river of air along a smooth curve. Falling into it takes hold; from the ground it takes a press of jump, up to 1.5 m beyond its edge. In it the stick leans across at up to 7 m/s, dodge is a burst sideways, and jump leaps out, aimed at a ledge within 11 m (3 m up, 10 m down, 45° either way), or else at another stream. Where two streams overlap you are in the nearer one, so leaning takes a branch. Leaning past the edge drops you. Stone met head on costs 18 and throws you off; a climbable wall is caught instead. Leave 5 m of clear air round the curve, and 1 m more than you think at bends. `sim.player.stream` and `.lean` are for the picture. **Draw it**: the game draws nothing.
+
+Route: `go('fly', ...)` for points to pass while flying, then an ordinary point on the ledge to leap out to.
+
+## 11. Light air
+`k.gravity(zone, g)`, `g` from 0.25 to 1. Jumps and runs start as fast as ever, so leaps go higher, further and slower, and falls land softer. The lightest zone wins. At 0.35 the bot clears 10 m flat and 8 m while rising 2.5 m (`tests/air.test.ts`). `sim.gravity` gives the value where the player is.
+
+## 12. A gaze
+`k.gaze(zone, from, { rest: 2, warn: 1, on: 2, dps: 90 })` keeps time like a jet, but with `from` it hurts only whoever can be seen from that point, so real stone is real cover. It has no fire and no picture of its own.
+
 ## Route modes
 `run`, `climb`, `leap`, `fight`, `interact`, `gust` as before. New: `k.ride(mover, node, r)`, `k.wait(x, y, z, until, r)`, `k.go('warm', …)`. Put a point just before and just after anything difficult.
 The bot times jets, reads weights, brakes on ice, leans into rivers, parries arrows and keeps moving in mire. It does **not** find its own way: it goes straight for the next point.

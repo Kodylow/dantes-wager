@@ -1,7 +1,7 @@
 import { Color, type Mesh, type Scene } from 'three/webgpu';
 import type { Enemy, HazardState, Sim } from '../sim/sim.ts';
 import type { SimEvent, V3 } from '../sim/types.ts';
-import { fwd } from '../sim/math.ts';
+import { exposed, fwd } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { Arcs } from './fx/arcs.ts';
 import { Arrows } from './fx/arrows.ts';
@@ -84,13 +84,13 @@ export class Fx {
 
   /** Fire vents and burning sand. Smoke seeps and sparks spit through the warning; the flame itself runs exactly as long as it can hurt. */
   private burning(h: HazardState, i: number, dt: number) {
-    if (h.phase === 'rest') { this.smoulder[i] = 0; return; }
+    if (h.phase === 'rest' || h.hazard.kind === 'gaze') { this.smoulder[i] = 0; return; }
     const z = h.hazard.zone, P = this.sim.player.p, on = h.phase === 'on', jet = h.hazard.kind === 'jet', near = 18, dx = Math.max(0, Math.abs(P.x - z.c.x) - z.h.x), dz = Math.max(0, Math.abs(P.z - z.c.z) - z.h.z); if (dx * dx + dz * dz > 40 * 40) return;
     // Wide zones burn around the player only, so the pool is spent where it is seen.
     const x0 = Math.max(z.c.x - z.h.x, P.x - near), x1 = Math.min(z.c.x + z.h.x, P.x + near), z0 = Math.max(z.c.z - z.h.z, P.z - near), z1 = Math.min(z.c.z + z.h.z, P.z + near), wide = x1 > x0 && z1 > z0, ax = wide ? x0 : z.c.x - z.h.x, bx = wide ? x1 : z.c.x + z.h.x, az = wide ? z0 : z.c.z - z.h.z, bz = wide ? z1 : z.c.z + z.h.z;
     const area = Math.min(80, (bx - ax) * (bz - az)), base = z.c.y - z.h.y, tall = Math.min(7, z.h.y * 2), q = this.bits.p, R = this.bits.rand; let owe = this.smoulder[i] + dt * (on ? jet ? 80 + area * 6 : 30 + area * 2.5 : 8 + area * 0.6); owe = Math.min(owe, 20);
     for (; owe >= 1; owe--) {
-      this.reset(); q.x = ax + R() * (bx - ax); q.z = az + R() * (bz - az); q.y = base + 0.1; q.floor = base - 0.3;
+      this.reset(); q.x = ax + R() * (bx - ax); q.z = az + R() * (bz - az); q.y = base + 0.1; q.floor = base - 0.3; if (h.hazard.lee && !exposed(q, h.hazard)) continue;
       if (on && R() < 0.72) { q.kind = KIND.flame; q.life = 0.35 + R() * 0.35; q.vy = jet ? tall / 0.45 * (0.7 + R() * 0.5) : 1.2 + R() * 1.6; q.drag = jet ? 1.4 : 0.8; q.size = jet ? 0.6 : 0.35; q.grow = jet ? 1.8 : 0.9; this.tint(this.fire, jet ? 0.8 : 0.6); }
       else if (R() < 0.6) { q.kind = KIND.spark; q.life = 0.5 + R() * 0.7; q.vx = (R() - 0.5) * 1.6; q.vz = (R() - 0.5) * 1.6; q.vy = (on ? 5 : 2) + R() * 3; q.gravity = -5; q.drag = 0.8; q.size = 0.045; q.grow = 0.015; q.stretch = 0.06; this.tint(this.fire, 1.6); }
       else { q.life = 1 + R(); q.vy = 1 + R() * (on ? 3 : 1); q.drag = 0.8; q.size = 0.35; q.grow = 1.5; this.tint(INK, on ? 0.6 : 0.4); }
