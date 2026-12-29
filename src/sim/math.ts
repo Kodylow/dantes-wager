@@ -10,6 +10,8 @@ export const fwd = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 export const angDiff = (a: number, b: number) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 export const turn = (a: number, b: number, max: number) => a + clamp(angDiff(b, a), -max, max);
 export const inZone = (p: V3, z: Zone) => Math.abs(p.x - z.c.x) <= z.h.x && Math.abs(p.y - z.c.y) <= z.h.y && Math.abs(p.z - z.c.z) <= z.h.z;
+/** Within a hazard's reach: in its zone and in none of its shelters. */
+export const exposed = (p: V3, h: { zone: Zone; lee?: Zone[] }) => inZone(p, h.zone) && !h.lee?.some(l => inZone(p, l));
 /** mulberry32: seeded, so every run replays exactly. */
 export function rng(seed: number) {
   let a = seed >>> 0;

@@ -51,7 +51,7 @@ export function flock(): Object3D {
     const cut = scene && CUES[scene.id] ? scene : null;
     // The guardian brings his own ten to the walk, the hunt and the bank. This company plays only what is staged: under the bridge, on parade, and halted on the rim.
     const mine = !!cut || !sim.seenScenes.has('malebolge-malacoda'), next: Phase = cut?.id === 'malebolge-rim' ? 'rim' : cut ? 'parade' : 'lurk';
-    ten ??= root.parent ? find(root) : null; if (ten) ten.visible = !mine;
+    ten ??= root.parent ? find(root) : null; if (ten) ten.visible = !mine && sim.player.p.z > -275;   // they may not leave their ditch, and drawing them two ditches on is waste
     root.visible = mine && (!!cut || Math.abs(sim.player.p.z - MID) < 80);
     if (!root.visible) { phase = null; return; }
     let jump = next !== phase; const fresh = phase === null; const was = clock; phase = next; clock = cut ? cue(cut.id, cut.shot, cut.u) : 0; if (cut && Math.abs(clock - was) > 0.6) jump = true;
