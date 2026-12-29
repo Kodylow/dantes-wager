@@ -2,7 +2,7 @@ import { Vector3, WebGPURenderer } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
-import { LEVELS } from './levels/index.ts';
+import { LEVELS, ORDER } from './levels/index.ts';
 import { SCENES } from './story/index.ts';
 import { loadPoem } from './story/verse.ts';
 import type { Scene as Story } from './story/types.ts';
@@ -53,7 +53,7 @@ export class Game {
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
-    this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (l.id !== 'gym') localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
+    this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
   /** Remember where everyone stands, before a tick moves them. */
   private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }

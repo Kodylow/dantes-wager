@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Level } from '../../sim/types.ts';
+import { fetchPlace } from '../arena/place.ts';
+import { loadScans } from '../skins/scans.ts';
 import { Springs } from './springs.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
@@ -30,7 +32,11 @@ let busy: Promise<void> | undefined;
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
-export function prepare(_level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
+export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
+  const jobs = [bodies, loadScans, ...(level?.id === 'arena' ? [fetchPlace] : [])], done = jobs.map(() => 0);
+  await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
+}
+function bodies(progress: (share: number) => void): Promise<void> {
   if (busy) return busy.then(() => progress(1));
   return busy = (async () => {
     const ids = Object.keys(BODIES) as BodyId[], files = [...ids.map(b => `body/${b}.glb`), ...[...new Set(Object.values(BODIES))].map(w => `weapon/${w}.glb`)]; let n = 0; const all = files.length + SETS.length, step = () => progress(++n / all);
