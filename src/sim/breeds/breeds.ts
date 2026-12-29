@@ -23,13 +23,15 @@ export class Breeds {
     if (!breed) return null; let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const k = (n: number) => (h >>> n & 255) / 255, C = breed === 'claw' ? BREED.claw : breed === 'harpy' ? BREED.harpy : BREED.carried;
     return { up: breed !== 'hurler', mode: 'come', nests: 0, t: 0, a: k(0) * Math.PI * 2, r: mix(C.r[0], C.r[1], k(8)), h: mix(C.h[0], C.h[1], k(16)), way: 1, v: { x: 0, y: 0, z: 0 }, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, out: { x: 0, y: 0, z: 0 }, mate: null, foot: k(4), next: breed === 'hurler' ? 0.8 : 1.6 + k(12) * 1.5 };
   }
+  /** None of them comes down on him for so many seconds. */
+  spare(secs: number) { this.wait = Math.max(this.wait, secs); }
   private riders(id?: string) { return this.s.enemies.filter(e => e.wing?.up && (id ? e.spawn.breed === id : e.spawn.breed === 'carried' || e.spawn.breed === 'claw' || e.spawn.breed === 'harpy') && e.state !== 'dead' && e.state !== 'dormant'); }
   private get him() { return !this.talons.load &&  this.s.player.state !== 'dead' && this.s.player.state !== 'finish' && this.s.player.state !== 'fly'; }
 
   /** Once a tick, before the foes: whose turn it is to come down. */
   direct() {
     const s = this.s, P = s.player, up = this.riders(); this.both -= DT; this.talons.check(); if (!up.length) { this.wait = Math.max(this.wait, 0.6); return; } if (!this.him || (this.wait -= DT) > 0) return;
-    if (up.some(e => e.act)) return; const G = BREED.carried.gap;
+    if (up.some(e => e.act)) return; const G = up.some(e => e.spawn.breed === 'harpy') ? BREED.harpy.gap : BREED.carried.gap;
     // Nothing on the ground may land in the same breath.
     if (s.enemies.some(e => e.act && !e.wing?.up && Math.abs(impact(e) - 0.96) < 0.4)) return;
     const ready = up.filter(e => e.wing!.mode === 'ride' && hdist(e.p, P.p) < (e.spawn.breed === 'harpy' ? BREED.harpy.r[1] + 3 : BREED.carried.far) && this.clear(e));
@@ -38,7 +40,7 @@ export class Breeds {
     // Two of the Claws, from two sides.
     const claw = e.spawn.breed === 'claw', q = claw && this.both <= 0 ? ready.find(o => o !== e && o.spawn.breed === 'claw' && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), yawOf(e.p.x - P.p.x, e.p.z - P.p.z))) > BREED.claw.apart) : undefined;
     if (q) { this.both = BREED.claw.every[0] + s.rand() * (BREED.claw.every[1] - BREED.claw.every[0]); for (const [o, m] of [[e, q], [q, e]] as const) { this.begin(o, 'pincer'); o.wing!.mate = m.id; } this.wait = 3.2 / s.ease; s.fight.token = Math.max(s.fight.token, 1.6); return; }
-    const bird = e.spawn.breed === 'harpy'; const take = bird && this.talons.may(e); if (take) this.talons.wait = BREED.harpy.again; this.begin(e, claw ? 'gaff' : bird ? take ? 'snatch' : 'rake' : 'swoop'); this.wait = (1.1 + G[Math.min(G.length - 1, up.length - 1)] * (0.85 + s.rand() * 0.4)) / s.ease; s.fight.token = Math.max(s.fight.token, 0.9);
+    const bird = e.spawn.breed === 'harpy'; const take = bird && this.talons.may(e); if (take) this.talons.wait = BREED.harpy.again; this.begin(e, claw ? 'gaff' : bird ? take ? 'snatch' : 'rake' : 'swoop'); this.wait = (1.1 + G[Math.min(G.length - 1, up.length - 1)] * (0.85 + s.rand() * 0.4)) / s.ease * (bird && this.talons.out() ? BREED.harpy.alone : 1); s.fight.token = Math.max(s.fight.token, 0.9);
   }
   private clear(e: Enemy) { const P = this.s.player.p; return this.s.world.ray({ x: e.p.x, y: e.p.y + 0.9, z: e.p.z }, { x: P.x, y: P.y + 1.2, z: P.z }) >= 1; }
   private begin(e: Enemy, id: string) { const w = e.wing!; this.s.fight.start(e, id); w.mode = 'dive'; w.t = 0; w.from = { ...e.p }; w.to = { ...this.s.player.p }; }
@@ -114,6 +116,8 @@ export class Breeds {
     if (A.id === 'pincer' && A.t >= h.to && A.t - DT < h.to && this.grapple(e, w)) return;
     // Her claws close on the stone where he stood, and it brings her down.
     if (A.id === 'snatch' && A.t >= h.to && A.t - DT < h.to && !e.landed && hdist(e.p, P.p) < 5) { w.v = { x: w.out.x * 9, y: 0, z: w.out.z * 9 }; this.crash(e, w, true); return; }
+    // On their own rock there is no room to pull out of a stoop: she comes down beside him, and he has his turn.
+    if (A.id === 'rake' && A.t >= h.to && A.t - DT < h.to && this.talons.out() && hdist(e.p, P.p) < 4) { w.v = { x: w.out.x * 2, y: 0, z: w.out.z * 2 }; this.crash(e, w, true); return; }
     if (A.t < h.from) { e.state = 'windup'; e.t = h.from - A.t; } else if (A.t < h.to) { e.state = 'strike'; e.t = h.to - A.t; if (!e.struck) s.fight.blow(e, h, m); if (e.act !== A) return; if (A.id === 'snatch' && e.landed && P.hp > 0 && s.player.state !== 'dead') { this.talons.seize(e); return; } } else { A.n = 1; e.state = 'recover'; e.t = m.dur - A.t; }
     if (A.t >= m.dur) { e.act = null; e.state = 'chase'; w.mode = 'ride'; w.t = 0; w.a = yawOf(e.p.x - P.p.x, e.p.z - P.p.z); if (thrown) this.crash(e, w, true); }
   }

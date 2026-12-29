@@ -38,6 +38,8 @@ export interface Solid {
   hidden?: boolean;
   /** A false thing: holds for `delay` seconds after it is first stood on or gripped, then falls away. Returns after `back` seconds (default 6). */
   lie?: { delay: number; back?: number };
+  /** Off the road: a checkpoint asked for while he stands on it waits until he is back, so that he never wakes there. */
+  astray?: boolean;
   /** Starts absent. A `switch` action brings it in. */
   off?: boolean;
 }

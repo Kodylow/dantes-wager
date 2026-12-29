@@ -778,7 +778,7 @@ export class Sim {
   }
   /** Checkpoints are taken only on firm, safe ground, so a respawn can never loop. */
   private settle() {
-    const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
+    const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.on.astray || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
     if (this.hazards.some(h => this.isOn(h.id) && exposed(P.p, h.hazard))) return;
     const under = this.world.ground(P.p.x, P.p.z, P.p.y + 0.5); if (!under || under.y < P.p.y - 0.6) return; // on the last few centimetres of an edge he would wake over the drop
     this.cpWanted = false; this.struggle = Math.max(0, this.struggle - 1); this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.player.last.spent = false; this.at('checkpoint');

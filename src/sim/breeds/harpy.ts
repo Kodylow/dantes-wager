@@ -22,6 +22,8 @@ export class Talons {
     s.set('move'); P.act = null; P.ask = null; P.pain = null; P.climb = null; P.dive = null; P.on = null; P.vel = { x: 0, y: 0, z: 0 }; P.move = { kind: 'borne', from: { ...P.p }, to: { ...P.p }, dur: 1e9, arc: 0, on: null };
     e.act = null; e.state = 'chase'; e.wing!.mode = 'bear'; e.wing!.t = 0; this.wait = C.again; s.emit({ t: 'wing', p: { ...P.p }, by: e.id, as: 'seized' }); s.tell('{attack} Cut at her. Three cuts and she can’t hold you');
   }
+  /** He is out on their own rock, with nowhere to step back to: they take longer over it. */
+  out(): boolean { const s = this.s, n = s.enemies.find(e => e.spawn.nests)?.spawn.nests; return !!n?.some(q => hdist(q, s.player.p) < 6.5); }
   /** Once a tick, instead of anything he would do by himself. False: she has him no longer. */
   carry(inp: Input, dx: number, dz: number, take: (b: 'attack' | 'jump' | 'heavy') => boolean): boolean {
     const L = this.load; if (!L) return false; const s = this.s, P = s.player, e = this.her, C = BREED.harpy; if (!e?.wing?.up) { this.free(0, 0, 0); return true; }
@@ -30,7 +32,7 @@ export class Talons {
       const far = hdist(P.p, L.to), high = L.base.y + C.rise, up = P.p.y < high - 1.5 && L.t < 2, sp = up ? 4 : Math.min(C.speed, 2.5 + far * 1.5), want = yawOf(L.to.x - P.p.x, L.to.z - P.p.z); L.yaw = turn(L.yaw, want, 3.2 * DT); const f = fwd(L.yaw), k = Math.min(1, 4 * DT);
       L.v.x += (f.x * sp - L.v.x) * k; L.v.z += (f.z * sp - L.v.z) * k; L.v.y += (clamp((high - P.p.y) * 2, -3, 6.5) + Math.sin(L.t * 9) * 0.9 - L.v.y) * k; this.shift(L.v); e.p = hang(); e.yaw = L.yaw; P.yaw = L.yaw; P.move!.cut = L.cuts ? L.since : 9; e.wing.t += DT; P.vel = { ...L.v }; e.wing.v = { ...L.v };
       if (L.since > C.rest && (take('attack') || take('heavy'))) { L.since = 0; L.cuts++; e.hp = Math.max(1, e.hp - C.cut); L.v.y -= 2.2; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'cut' }); if (L.cuts >= C.cuts) { L.broken = true; L.t = 0; e.wing.limp = true; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'broken' }); s.tell('She falls where you steer her. {attack} Drive her down on them. {jump} Let go'); return true; } }
-      if ((far < 1.3 && L.t > 1) || L.t > C.most) { const down = { ...e.p }; this.free(L.v.x * 0.2, -3, L.v.z * 0.2); s.hurt(C.drop, down, 'blow', e.id); s.emit({ t: 'wing', p: down, by: e.id, as: 'dropped' }); }
+      if ((far < 1.3 && L.t > 1) || L.t > C.most) { const down = { ...e.p }; this.free(L.v.x * 0.2, -3, L.v.z * 0.2); /* it shakes him, and they let him find his feet: to be thrown on a rock is bad enough */ s.hurt(Math.min(C.drop, P.hp - 1), down, 'blow', e.id); s.breeds.spare(C.spare); s.emit({ t: 'wing', p: down, by: e.id, as: 'dropped' }); }
       return true;
     }
     // He has her by the leg. Four metres on for each one down, and round as he leans.
