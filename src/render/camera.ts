@@ -9,6 +9,7 @@ import type { Shot } from '../story/types.ts';
 import { frame } from './cine/film.ts';
 import { VEIL } from './body/material.ts';
 import { SUB } from './body/sub.ts';
+import { SADDLE } from './body/ridecuts.ts';
 import { SHOW } from './fight/execution.ts';
 
 /** Every framing number, in metres, seconds and radians. */
@@ -124,6 +125,12 @@ class Probe {
     for (let s = step; s < best; s += step) best = Math.min(best, s + k * Math.max(0, this.gap(a.x + d.x * s, a.y + d.y * s, a.z + d.z * s) - pad) / s);
     return best;
   }
+}
+
+/** How high the nook lies, radians. */ const LOW = [0.3, 0.7, 1.05], STEEP = [0.72, 0.95, 1.15];
+/** How far along unit `d` from `a` a lens may stand before it comes to a beast's body: never nearer than arm's length, so that Dante stays in the picture. */
+function posts(k: NonNullable<CameraHint['keep']>, a: V3, d: V3, len: number) {
+  let best = len; for (const p of k.p) { const x = p.x - a.x, z = p.z - a.z, h = Math.hypot(d.x, d.z); if (h < 0.05) continue; const t = (x * d.x + z * d.z) / (h * h), miss = Math.hypot(x - d.x * t, z - d.z * t); if (t < 0 || miss > k.r || Math.hypot(x, z) < k.r) continue; const u = t - Math.sqrt(k.r * k.r - miss * miss) / h; if (u < best && a.y + d.y * u < p.y + k.h) best = u; } return Math.max(best - 0.3, Math.min(len, 2.1));
 }
 
 export class Rail {
@@ -293,7 +300,7 @@ export class Rail {
     // Measured from his head to the lens, whatever the pivot has done: in a crowd never nearer than this but for stone.
     const vx = at.x - p.x, vy = at.y - p.y - C.head, vz = at.z - p.z, vd = (vx * syw + vz * cyw) * Math.cos(vp) - vy * Math.sin(vp), least = C.crowd.least * smooth(crowd * 5), boom = Math.max(want, -vd + Math.sqrt(Math.max(0, vd * vd + least * least - vx * vx - vy * vy - vz * vz)));
     // Boom: ease in ahead of trouble, ease out slowly, and never pass a surface whatever the spring says.
-    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, boom, C.pad), turning = (len: number) => {
+    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = Math.min(this.probe.hard(at, d, boom, C.pad), hint?.keep ? posts(hint.keep, at, d, boom) : boom), turning = (len: number) => {
       // The view is swinging of its own accord: look along where the boom will be, too, so that it is short before it meets the wall.
       if (Math.abs(this.yawV) > 0.25) for (const t of [0.07, 0.14, 0.22]) { const y = this.yaw + this.yawV * t; len = Math.min(len, this.probe.soft(at, { x: Math.sin(y) * cp, y: d.y, z: Math.cos(y) * cp }, len, C.pad + 0.03, C.soft)); } return len;
     }, easy = turning(Math.min(hard, foresee(at, d, boom, C.pad + 0.03, C.soft))), free = lerp(easy, hard, grip);
@@ -310,26 +317,42 @@ export class Rail {
     this.fade = smooth((1.25 - Math.hypot(this.cam.position.x - p.x, this.cam.position.y - p.y - C.head, this.cam.position.z - p.z)) / 0.75);
     // Squeezed up against the player the lens rides over the shoulder: it never aims so high that the body leaves the picture.
     const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * Math.max(smooth((2.2 - l) / 0.6), hint?.look && hint.dist !== undefined && !climbing && !diving ? 1 : 0) * hold + C.crowd.tilt * smooth(crowd * 1.6) * smooth((l - 1.4) / 1.6) * hold;
-    this.shakeAndAim(sim, p, aim, dt, fov, fall, (calm ? 0 : hint?.roll ?? 0) + bank * hold); this.arrive(p, dt); this.staged(sim, p, hint?.shot ?? null, real); this.placed.copy(this.cam.position);
+    this.shakeAndAim(sim, p, aim, dt, fov, fall, (calm ? 0 : hint?.roll ?? 0) + bank * hold); this.cornered(hint, p, at, l, dt); this.arrive(p, dt); this.staged(sim, p, hint?.shot ?? null, real); this.placed.copy(this.cam.position);
     this.fresh = false;
   }
 
+  /** Backed into a corner by a beast, the boom has no room at all and the lens would end inside Dante's hood, looking at bare stone. Then it goes up and round to whichever side is open, and the view turns after it until the boom has room again. */
+  private nook = { k: 0, t: 0, a: 0, e: 0.6, l: 3, d: { x: 0, y: 0, z: 0 }, v: new Vector3(), q: new Quaternion(), m: new Vector3() };
+  private cornered(hint: CameraHint | null, p: V3, at: V3, l: number, dt: number) {
+    const N = this.nook, on = !!hint?.keep && !hint.shot, high = on ? hint!.keep!.high ?? 0 : 0, ask = on ? Math.max(smooth((2.7 - l) / 1.2), smooth((high - 0.4) / 0.3)) : 0; if (ask > 0.6) N.t = 1.1; else N.t -= dt; /* Once up it stays up a while: a lens that goes up and down is worse than either. */
+    const want = on && N.t > 0 ? 1 : ask, c = this.cam, a0 = { x: p.x, y: p.y + C.head, z: p.z };
+    const room = (a: number, e: number) => { const d = N.d, q = Math.cos(e); d.x = Math.sin(this.yaw + a) * q; d.y = Math.sin(e); d.z = Math.cos(this.yaw + a) * q; return this.probe.hard(a0, d, 4.6 + high * 1.6, C.pad); };
+    // Never from beyond the beast, or there is only its flank to see.
+    const behind = (d: V3) => { let m = 0; if (on) for (const q of hint!.keep!.p) { const x = q.x - p.x, z = q.z - p.z; m = Math.max(m, (x * d.x + z * d.z) / (Math.hypot(x, z) || 1)); } return Math.max(0, m - 0.15); };
+    if (want > 0 && (N.k < 0.02 || room(N.a, N.e) < 1.2)) { let best = -9; for (const e of high > 0.5 ? STEEP : LOW) for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) { const s = room(a, e) - Math.abs(a) * 0.5 - e * 0.9 - behind(N.d) * (1.4 + high * 1.8); if (s > best) { best = s; N.a = a; N.e = e; } } if (N.k < 0.02) N.l = Math.max(1.6, room(N.a, N.e)); }
+    N.k = this.fresh ? want : N.k + (want - N.k) * (1 - Math.exp(-dt * (want > N.k ? 16 : 5))); if (N.k < 0.01) { N.k = 0; return; }
+    const r = room(N.a, N.e); N.l = Math.min(r, N.l + (r - N.l) * (1 - Math.exp(-dt * 8))); N.v.set(a0.x + N.d.x * N.l, a0.y + N.d.y * N.l, a0.z + N.d.z * N.l); const k = smooth(N.k), b = hint?.look, w = b ? 0.16 : 0; N.q.copy(c.quaternion);
+    c.position.lerp(N.v, k); c.lookAt(N.m.set(lerp(p.x, b?.x ?? 0, w), lerp(p.y + 1.1, b?.y ?? 0, w), lerp(p.z, b?.z ?? 0, w))); c.rotateY(this.tremor.y); c.rotateX(this.tremor.x); c.quaternion.slerp(N.q, 1 - k);
+    const turn = clamp(N.a, -1, 1) * Math.min(1, dt * 1.8) * k; this.yaw += turn; this.turned += turn; N.a -= turn;
+    this.fade = smooth((1.25 - Math.hypot(c.position.x - p.x, c.position.y - p.y - C.head, c.position.z - p.z)) / 0.75); void at;
+  }
+
   /** The staged shot in progress. `k`: how far it has the picture. `eo` and `ao`: what is left of the last jump of the lens and of what it looks at, dying away, so that two shots without a cut between them are one move. */
-  private take = { k: 0, live: false, cut: undefined as number | undefined, eye: new Vector3(), at: new Vector3(), fov: 50, eo: [new Spring(), new Spring(), new Spring()], ao: [new Spring(), new Spring(), new Spring()], q: new Quaternion(), q2: new Quaternion(), e: new Vector3(), a: new Vector3(), ve: new Vector3(), va: new Vector3(), home: new Vector3() };
+  private take = { k: 0, live: false, glance: false, cut: undefined as number | undefined, /** How far the horizon has turned over, radians. */ roll: 0, eye: new Vector3(), at: new Vector3(), fov: 50, eo: [new Spring(), new Spring(), new Spring()], ao: [new Spring(), new Spring(), new Spring()], q: new Quaternion(), q2: new Quaternion(), e: new Vector3(), a: new Vector3(), ve: new Vector3(), va: new Vector3(), home: new Vector3() };
   private tremor = { x: 0, y: 0, z: 0 };
   /** A shot asked for by a guardian takes the picture from the play camera, which goes on working underneath, and gives it back. */
   private staged(sim: Sim, p: V3, s: NonNullable<CameraHint['shot']> | null, dt: number) {
-    const F = this.take, cam = this.cam; STAGED.k = s || F.k > 0.6 ? 1 : 0; if (!s && F.k <= 0) { F.live = false; return; }
+    const F = this.take, cam = this.cam; STAGED.k = s || F.k > 0.6 ? 1 : 0; if (!s && F.k <= 0) { F.live = false; if (cam.near !== C.near) { cam.near = C.near; cam.updateProjectionMatrix(); } return; }
     if (s) {
       // Dante is drawn between two ticks and the shot is given at the last of them: what follows him closely takes the same step back.
-      const P = sim.player.p, w = clamp(1 - (Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z) - 12) / 25, 0, 1), dx = (p.x - P.x) * w, dy = (p.y - P.y) * w, dz = (p.z - P.z) * w; F.e.set(s.eye.x + dx, s.eye.y + dy, s.eye.z + dz); F.a.set(s.at.x + dx, s.at.y + dy, s.at.z + dz);
-      const cut = F.live && s.cut !== F.cut, first = !F.live || cut; if (this.fresh && !F.live || cut) F.k = 1; F.cut = s.cut;
-      const near = lerp(300, Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z), w * w); this.join(F.e, F.eye, F.ve, F.eo, first, dt, 0.4 * near); this.join(F.a, F.at, F.va, F.ao, first, dt, 0.12 * near); F.fov = first ? s.fov : F.fov + (s.fov - F.fov) * (1 - Math.exp(-dt * 6)); F.live = true; F.k = Math.min(1, F.k + dt / 0.35);
+      const P = sim.player.p, w = clamp(1 - (Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z) - 12) / 25, 0, 1), dx = (p.x - P.x) * w, dy = (p.y - P.y) * w, dz = (p.z - P.z) * w; F.e.set(s.eye.x + dx, s.eye.y + dy, s.eye.z + dz); F.a.set(s.at.x + dx, s.at.y + dy, s.at.z + dz); if (s.rider) { const A = SADDLE.at; F.e.x += A.x; F.e.y = Math.max(F.e.y + A.y, F.e.y - 1.5); F.e.z += A.z; F.a.x += A.x; F.a.y += A.y; F.a.z += A.z; }
+      const cut = F.live && s.cut !== F.cut, first = !F.live || cut; if (this.fresh && !F.live || cut || s.glance) F.k = 1; F.cut = s.cut;
+      const near = lerp(300, Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z), w * w); this.join(F.e, F.eye, F.ve, F.eo, first, dt, 0.4 * near); this.join(F.a, F.at, F.va, F.ao, first, dt, 0.12 * near); F.fov = first ? s.fov : F.fov + (s.fov - F.fov) * (1 - Math.exp(-dt * 6)); F.roll = this.opts.reducedMotion ? 0 : first ? s.roll ?? 0 : F.roll + ((s.roll ?? 0) - F.roll) * (1 - Math.exp(-dt * 2.6)); F.live = true; F.glance = !!s.glance; F.k = Math.min(1, F.k + dt / 0.35);
       // The play camera comes round behind it, so that giving back is a step and not a spin, and the stick means what the eye sees.
-      if (F.k >= 1) { const fx = F.at.x - F.eye.x, fz = F.at.z - F.eye.z, d = angDiff(yawOf(fx, fz), this.yaw); this.yaw += d; this.turned += d; this.yawV = this.pitchV = 0; this.pitch = clamp(Math.atan2(F.at.y - F.eye.y, Math.hypot(fx, fz)) * 0.5, -0.4, 0.3); this.idle = 9; }
-    } else { F.k = this.fresh ? 0 : Math.max(0, F.k - dt / 0.7); if (F.k <= 0) { F.live = false; return; } }
+      if (F.k >= 1 && (!s.glance || s.turn)) { const fx = F.at.x - F.eye.x, fz = F.at.z - F.eye.z, d = angDiff(yawOf(fx, fz), this.yaw); this.yaw += d; this.turned += d; this.yawV = this.pitchV = 0; this.pitch = clamp(Math.atan2(F.at.y - F.eye.y, Math.hypot(fx, fz)) * 0.5, -0.4, 0.3); this.idle = 9; }
+    } else { F.k = this.fresh || F.glance ? 0 : Math.max(0, F.k - dt / 0.7); if (F.k <= 0) { F.live = false; return; } }
     const k = smooth(F.k), T = this.tremor, was = cam.fov; F.home.copy(cam.position); F.q.copy(cam.quaternion); F.e.set(F.eye.x + F.eo[0].x, F.eye.y + F.eo[1].x, F.eye.z + F.eo[2].x); F.a.set(F.at.x + F.ao[0].x, F.at.y + F.ao[1].x, F.at.z + F.ao[2].x);
-    cam.position.copy(F.e); cam.lookAt(F.a); cam.rotateY(T.y); cam.rotateX(T.x); cam.rotateZ(T.z); F.q2.copy(cam.quaternion); this.lens(F.fov); cam.position.lerpVectors(F.home, F.e, k); cam.quaternion.copy(F.q).slerp(F.q2, k); cam.fov = lerp(was, cam.fov, k); cam.updateProjectionMatrix();
+    cam.position.copy(F.e); cam.lookAt(F.a); cam.rotateY(T.y); cam.rotateX(T.x); cam.rotateZ(T.z + F.roll); F.q2.copy(cam.quaternion); this.lens(F.fov); cam.position.lerpVectors(F.home, F.e, k); cam.quaternion.copy(F.q).slerp(F.q2, k); cam.fov = lerp(was, cam.fov, k); /* Nothing stands between a staged lens and Dante: not a slab, not a lock of the mane. */ cam.near = k > 0.8 ? clamp(Math.hypot(cam.position.x - p.x - SADDLE.at.x, cam.position.y - p.y - SADDLE.at.y - 1, cam.position.z - p.z - SADDLE.at.z) - 1.7, C.near, 0.6) : C.near; cam.updateProjectionMatrix();
     this.fade = Math.max(this.fade * (1 - k), smooth((0.95 - Math.hypot(cam.position.x - p.x, cam.position.y - p.y - C.head, cam.position.z - p.z)) / 0.3)); this.was.length = 0;
   }
   /** Carries a point on from where it was. Further off than its own motion explains, and it is another shot: the difference is kept and let go of slowly. */

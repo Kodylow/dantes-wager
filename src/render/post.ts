@@ -5,7 +5,7 @@ import type { Mood } from '../sim/types.ts';
 import { enlarged, small, smoothed } from './post/air.ts';
 import { occlusion } from './post/ao.ts';
 import { Feel } from './post/feel.ts';
-import { Grade, luma } from './post/grade.ts';
+import { Grade, luma, MOOD } from './post/grade.ts';
 import { blurAt, coc } from './post/lens.ts';
 import { Eye, makeMeter, Shafts } from './post/light.ts';
 import { ENGRAVE, engrave, engraved, hatchPage } from './post/ink.ts';
@@ -119,7 +119,7 @@ export class Post {
     })();
   }
   render(sim: Sim, dt: number) {
-    const { u, feel: f, bodies: b } = this, P = sim.player; if (this.mood !== sim.level.mood) { this.grade.set(this.mood = sim.level.mood); this.mist.set(this.mood); } this.mist.clock.value += dt;
+    const { u, feel: f, bodies: b } = this, P = sim.player; const mood = MOOD.now ?? sim.level.mood; if (this.mood !== mood || MOOD.moved) { MOOD.moved = false; this.grade.set(this.mood = mood); this.mist.set(mood); } this.mist.clock.value += dt;
     f.update(sim, dt); for (const k of ['sullen', 'righteous', 'wrath', 'hurt', 'low', 'dead', 'pulse'] as const) u[k].value = f[k];
     // Haze follows the traveller's height slowly, so a jump does not pump the depths.
     this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye; this.mist.follow(P.p.y, P.state !== 'air' && P.state !== 'fly' && P.state !== 'dive', dt);
