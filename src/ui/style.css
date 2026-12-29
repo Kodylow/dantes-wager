@@ -23,7 +23,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 #ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
 #ui > .card.on { transition-duration: 1.4s }
 #ui.covered > :not(.menu, .curtain) { visibility: hidden }
-#ui.rehearse > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .cues) { visibility: visible !important; opacity: 1 !important; transition: none } #ui.rehearse .toll p { opacity: 1 } #ui.rehearse > .curtain { opacity: .996 !important; transition: none }
+#ui.rehearse > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .cues) { visibility: visible !important; opacity: 1 !important; transition: none } #ui.rehearse .toll p { opacity: 1 } #ui.rehearse .life .blood { transform: scaleX(.5) } #ui.rehearse > .curtain { opacity: .996 !important; transition: none }
 #ui.scene > :is(.status, .obj, .prompt, .ward, .held, .sin, .toll, .lesson, .hint, .cues, .card, .saved) { visibility: hidden }
 
 .status { position: absolute; left: var(--edge); bottom: var(--foot); width: 236px }
@@ -40,7 +40,10 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .names { position: absolute; inset: 0 } .names span { position: absolute; left: 108%; transform: translateY(-50%); font-size: 17px; font-style: italic; white-space: nowrap; color: #d9ccb4; opacity: 0; transition: opacity .4s, color .3s }
 .learn .names span { opacity: .72 } .names span.on { opacity: 1 !important; font-size: 21px; color: #fff3da } [data-band=righteous] .names .on { color: var(--gold) } [data-band=wrath] .names .on { color: #ff9576 } [data-band=sullen] .names .on { color: #c3d5dc }
 .tell { position: absolute; left: 0; bottom: calc(100% + 10px); width: 230px; font-size: 18px; line-height: 1.3; opacity: 0; transition: opacity .5s } .telling .tell { opacity: 1 }
-.life { position: relative } .life::before, .grace::before { content: ''; position: absolute; inset: 1px 2px; box-shadow: 0 0 5px 1px #000a } .life svg { position: relative; display: block; width: 100%; height: 11px } .life .bed { fill: #0b0605cc; stroke: #d8c7a5; stroke-width: 1; vector-effect: non-scaling-stroke } .life .blood { fill: #e6d3ad; clip-path: inset(0 calc(100% - var(--v)) 0 0); transition: clip-path .18s, fill .3s } .life.low .blood { fill: #e8503d }
+.life { position: relative } .life::before, .grace::before { content: ''; position: absolute; inset: 1px 2px; box-shadow: 0 0 5px 1px #000a } .life svg { position: relative; display: block; width: 100%; height: 11px } .life .bed { fill: #0b0605cc; stroke: #d8c7a5; stroke-width: 1; vector-effect: non-scaling-stroke } .life .blood { fill: #e6d3ad } .life .ghost { fill: #b8402c } .life.low .blood { fill: #e8503d }
+/* What is left drops at once; what was just lost stays a moment, then follows. Scaled, never clipped: it changes in a fight. */
+.life :is(.blood, .ghost) { transform: scaleX(var(--v, 1)); transform-origin: 2px 6px } .life .ghost { transition: transform .45s .32s ease-in }
+.life .last { position: absolute; left: calc(100% + 7px); top: 0; width: 11px; height: 11px; color: var(--gold); transition: opacity .3s } .last svg { height: 11px !important } .last.spent { opacity: .28; color: var(--dim) } .last.burst { animation: spared .7s } @keyframes spared { 0% { transform: scale(3.4); opacity: 1 } }
 .life.low { animation: beat 1s infinite } @keyframes beat { 20% { filter: brightness(1.5) } }
 .state { min-height: 1.4em; margin-top: 2px; font-size: 17px; font-style: italic }
 
@@ -51,7 +54,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .skip { position: absolute; top: calc(9vh + 14px); right: var(--edge); font-size: 17px }
 .card { position: absolute; top: 7%; left: 0; right: 0; padding: 5vh 6vw; text-align: center; background: radial-gradient(closest-side, #000c, #0008 55%, #0000) }
 .card .canto { font-size: 21px; font-variant-caps: small-caps; letter-spacing: .14em; color: #e6cd9c } .card h2 { font-size: clamp(34px, 5.4vw, 66px); line-height: 1.08; margin: .1em 0 .22em; text-wrap: balance } .verse { font-style: italic; white-space: pre-line; font-size: 21px; margin-top: .8em !important } .ref { font-size: 16px; color: var(--dim); margin-top: .35em !important }
-.death { position: absolute; inset: 0; display: grid; place-content: center; justify-items: stretch; gap: 14px; padding: 0 9vw; text-align: center; font-size: 21px; text-wrap: balance; background: radial-gradient(#0a0406b8, #0a0406f2) } .death .big { font-size: clamp(36px, 5.4vw, 64px); color: #f3cfbe } #ui > .death.on { transition: opacity .5s .15s }
+.death { position: absolute; inset: 0; display: grid; place-content: center; justify-items: stretch; gap: 14px; padding: 0 9vw; text-align: center; font-size: 21px; text-wrap: balance; background: radial-gradient(#0a0406b8, #0a0406f2) } .death .rise { display: flex; gap: .55em; justify-content: center; align-items: center; margin-top: 10px; font-style: italic; color: var(--dim) } .death .big { font-size: clamp(36px, 5.4vw, 64px); color: #f3cfbe } #ui > .death.on { transition: opacity .5s .15s }
 
 /* Marks over a foe about to strike */
 .cues { position: absolute; inset: 0; overflow: hidden } .cue { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; will-change: transform } .cue.on { visibility: visible }

@@ -1,51 +1,55 @@
-import { AdditiveBlending, BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, SphereGeometry, TubeGeometry, Vector3, type Node } from 'three/webgpu';
-import { abs, cameraPosition, dot, exp, length, normalize, positionGeometry, positionLocal, positionWorld, smoothstep, vec3 } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
+import { abs, cameraPosition, dot, float, Fn, materialColor, normalWorld, normalWorldGeometry, normalize, positionLocal, positionWorld, smoothstep, time as clock, uniform, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
 import { voices } from '../../../story/malebolge/voices.ts';
-import { cloaked, dome, ease, engraved, flatNormal, hash, mesh, noise, num, stage, uv3, warp } from './sets-kit.ts';
-void (0 as unknown as Node);
+import { Many, paceOf } from '../../assets/crowd.ts';
+import { part, ready } from '../../assets/index.ts';
+import { Actor } from '../../body/actor.ts';
+import type { Key } from '../../body/anim.ts';
+import { CAST } from '../../body/cast.ts';
+import { ease, hash } from './sets-kit.ts';
+import { arch, ditch, place, stone } from './sets-place.ts';
+import { Soup } from './stone-geo.ts';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type N = any;
 const scene = voices.find(s => s.id === 'malebolge-bertran')!;
-const strip = (g: BufferGeometry) => { const o = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(o.attributes)) if (k !== 'position' && k !== 'normal') o.deleteAttribute(k); return o; };
-const join = (...g: BufferGeometry[]) => mergeGeometries(g.map(strip))!;
 
+/** The ninth ditch, where those who divided others are divided. One comes up it without a head, and holds the head out before him by the hair to see by (28.118-142; bodies by tools/assets/bertran.py). */
 export function bertranSet() {
-  const sun = uv3(-0.5, 0.7, -0.5), lamp = uv3(0, 0, 0), lampK = num(1.2), { root, g } = stage(scene, run);
-  const rock = engraved({ sun, sunK: 0.3, base: 0.01, lamp, lampK, lampR: 3.4, warm: 0xffc98a, paper: 0x8f9aa8, fadeFrom: 5, fadeTo: 32 });
-  const floor = warp(new PlaneGeometry(80, 80, 180, 180).rotateX(-Math.PI / 2), v => { const c = Math.abs(v.x + Math.sin(v.z * 0.12) * 2); v.y = noise(v.x * 0.8, 1, v.z * 0.8) * 0.12 + noise(v.x * 3, 2, v.z * 3) * 0.04 + Math.max(0, c - 8.5) ** 1.35 * 0.9 * (0.8 + noise(v.x * 0.3, 5, v.z * 0.3) * 0.5); });
-  // The bridge's foot, and its broken arch overhead.
-  const foot = warp(new CylinderGeometry(3.1, 4, 1.9, 44, 8), v => { if (v.y < 0.9) { const k = 1 + noise(v.x * 0.8, v.y, v.z * 0.8) * 0.16; v.x *= k; v.z *= k; } }); foot.translate(-0.3, 0.25, 8.6);
-  const arch = new CatmullRomCurve3([new Vector3(-5, 0.2, 12.5), new Vector3(-6.4, 5.4, 6), new Vector3(-7, 7.8, -2), new Vector3(-7.5, 8.4, -8)]), span = warp(new TubeGeometry(arch, 60, 1.3, 9), v => { const n = noise(v.x * 0.8, v.y * 0.8, v.z * 0.8) * 0.35; v.x += n; v.y += n * 0.6; });
-  mesh(join(floor, foot, span), rock, 0, 0, 0, g); g.add(dome(70, uv3(0, 1, 0), num(0.02), 0.1, 0.012));
+  const { root, g, lamp } = place(scene, { sun: 0.16, fill: 0.7, fog: 0x10131a, thick: 0.024, lamp: 0xffa04a }, run);
+  // Dante and Virgil stand on a fallen block of the bridge.
+  const rock = new Soup(), ground = ditch(rock, { half: 13, near: 34, far: -46, seed: 28, rocks: 110, floor: (x, z, y) => { const r = Math.hypot((x - 0.6) * 0.8, z - 8.7), k = 1 - ease(2.5, 3.5, r); return y * (0.25 + 0.75 * ease(0.6, 2.4, Math.abs(x))) * (1 - k * 0.8) + k * 1.18; } }); g.add(stone(rock));
+  const vault = new Soup(); arch(vault, { half: 15, z: 16.5, deep: 4.2, thick: 1.5, spring: 1.5, rise: 9.5, from: -1, to: -0.16, seed: 3 }); arch(vault, { half: 15, z: 16.5, deep: 4.2, thick: 1.5, spring: 1.5, rise: 9.5, from: 0.42, to: 1, seed: 8 }); g.add(stone(vault, true));
 
-  // The herd: each walks cleft from his neighbour.
-  const herd = new InstancedMesh(cloaked(1.72, { hunch: 0.17, seed: 3, stride: 0.6 }), engraved({ sun, sunK: 0.42, base: 0.04, lamp, lampK, lampR: 2.2, warm: 0xffc98a, paper: 0xa7abb0, fadeFrom: 8, fadeTo: 34 }), 34); herd.frustumCulled = false; g.add(herd);
+  // The others go round the same way, for ever.
+  const how = ['shade/drag~', 'shade/plod~', 'shade/old~', 'shade/monk~'], herd = new Many(Array.from({ length: 46 }, (_, k) => ({ x: 0, y: 0, z: 0, clip: how[k % 4]!, size: 0.94 + hash(k + 2) * 0.16, yaw: k % 2 ? 0 : Math.PI, rate: 0.5 / paceOf(how[k % 4]!) })), { coat: [0x3a0806, 0.35], light: 1.3, end: 60 }); g.add(herd.root);
 
-  // Bertran: a cloak with an empty collar, and an arm that carries the light.
-  const cloth = engraved({ sun, sunK: 0.5, base: 0.05, lamp, lampK, lampR: 1.5, warm: 0xffc98a, paper: 0xb3b0a8 }), him = new Group(), arm = new Group(), head = new Group(); g.add(him); him.add(arm);
-  mesh(cloaked(2.15, { hunch: 0.1, head: false, seed: 7, flare: 1.15, stride: 0.5 }), cloth, 0, 0, 0, him); const hang = new CatmullRomCurve3([new Vector3(-0.32, 1.66, 0), new Vector3(-0.42, 1.3, 0.05), new Vector3(-0.36, 0.98, -0.06)]); mesh(new TubeGeometry(hang, 14, 0.095, 10), cloth, 0, 0, 0, him);
-  arm.position.set(0.32, 1.68, 0); const reach = new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(0.06, -0.12, -0.4), new Vector3(0, 0.02, -0.82)]), sleeve = warp(new TubeGeometry(reach, 24, 0.1, 14), v => { if (v.z > -0.6) v.y -= Math.max(0, -v.y - 0.06) * 1.4; }); mesh(sleeve, cloth, 0, 0, 0, arm); mesh(new SphereGeometry(0.075, 12, 8), cloth, 0, 0.02, -0.86, arm);
-  // The lantern: a cowl hung by its hair. The light is where a face would be, and we never see one.
-  head.position.set(0, 0, -0.86); arm.add(head);
-  const cowl = warp(new SphereGeometry(0.2, 36, 28, 0, Math.PI * 2, 0, Math.PI), v => { v.y *= 1.22; if (v.z < -0.06) { const k = (-0.06 - v.z) / 0.14; v.z = -0.06 - k * 0.05; v.x *= 1 + k * 0.1; } v.x += Math.sin(v.y * 30) * 0.004; if (v.y < -0.12) { v.x *= 0.8; v.z *= 0.8; } });
-  // open the front of the cowl: drop the triangles that would cover the light
-  { const p = cowl.attributes.position, src = cowl.index!.array, keep: number[] = []; for (let i = 0; i < src.length; i += 3) { const z = (p.getZ(src[i]) + p.getZ(src[i + 1]) + p.getZ(src[i + 2])) / 3; const x = p.getX(src[i]), y = p.getY(src[i]); if (z > -0.062 || Math.hypot(x / 0.13, y / 0.17) > 1) keep.push(src[i], src[i + 1], src[i + 2]); } cowl.setIndex(keep); }
-  const dark = new MeshBasicNodeMaterial({ fog: false, side: DoubleSide }); { const v = normalize(cameraPosition.sub(positionWorld)), rim = abs(dot(flatNormal(), v)).oneMinus().pow(2); dark.colorNode = vec3(0.012, 0.011, 0.012).add(vec3(1, 0.72, 0.4).mul(rim).mul(0.45)); } mesh(cowl, dark, 0, -0.42, 0, head);
-  mesh(join(...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.28, c = new CatmullRomCurve3([new Vector3(Math.cos(a) * 0.09, -0.25, Math.sin(a) * 0.09), new Vector3(Math.cos(a) * 0.045, -0.1, Math.sin(a) * 0.045), new Vector3(Math.cos(a + 1) * 0.015, 0.02, Math.sin(a + 1) * 0.015)]); return new TubeGeometry(c, 8, 0.011, 5); })), dark, 0, 0, 0, head);
-  const blaze = new MeshBasicNodeMaterial({ fog: false }); blaze.colorNode = vec3(1, 0.8, 0.5).mul(1.7); mesh(new SphereGeometry(0.105, 16, 12).scale(1, 1.25, 0.4), blaze, 0, -0.42, -0.035, head);
-  const beamMat = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }); { const v = normalize(cameraPosition.sub(positionWorld)), f = abs(dot(flatNormal(), v)); beamMat.colorNode = vec3(1, 0.72, 0.4).mul(f.mul(f)).mul(smoothstep(-3.4, 3.4, positionLocal.y).pow(2.4)).mul(0.26); }
-  const beam = mesh(new ConeGeometry(1.9, 6.8, 40, 1, true), beamMat, 0, -0.42, -3.5, head); beam.rotation.x = Math.PI / 2; beam.renderOrder = 4;
+  // He walks with it held out, stops at the bridge's foot, and lifts it to them.
+  const key: Key = { y: 0.93, ch: [-0.05, -0.12, 0], R: [0.24, 1.4, -0.5], L: [-0.3, 1.0, -0.12], curl: [0.35, 1], sw: [0, 0.1] }, him = ready('bertran') ? new Actor({ ...CAST.bertran!(), poses: { stand: key } }) : new Actor(CAST.bertran!()), hung = new Group(); g.add(him.root, hung);
+  // A lamp like this throws no shadow of its own here, so his is worked out: a post as wide as he is, where he stands, and nothing lit that is turned aside.
+  const glow = uniform(new Vector3()), post = uniform(new Vector3()), shine = uniform(new Color()); (lamp as N).colorNode = Fn(() => {
+    const p = positionWorld as N, d = p.sub(glow), far = d.length(), v = post.sub(glow), k = v.x.mul(d.x).add(v.z.mul(d.z)).div(d.x.mul(d.x).add(d.z.mul(d.z)).max(1e-4)), miss = v.xz.sub(d.xz.mul(k)).length(), high = glow.y.add(d.y.mul(k)).sub(post.y);
+    const behind = smoothstep(0, 0.05, k).mul(smoothstep(0, 0.12, far.mul(float(1).sub(k)).sub(0.2))).mul(smoothstep(0.24, 0.12, miss)).mul(smoothstep(1.75, 1.6, high)); return (shine as N).mul(behind.oneMinus()).mul(smoothstep(-0.02, 0.22, dot(normalWorldGeometry as N, d.div(far).negate())));
+  })() as N;
+  const fist = him.root.getObjectByName('RightMiddle1'), at = new Vector3();
+  if (ready('bertran-head')) { const head = part('bertran-head'); head.traverse(o => { const m = o as Mesh; if (!m.isMesh) return; m.castShadow = true; m.frustumCulled = false; const c = m.material as MeshStandardNodeMaterial; if (c.userData.lit) return; c.userData.lit = true; c.side = DoubleSide;
+    // What the script painted pure orange is the fire inside, looking out.
+    const q = materialColor as N, hot = smoothstep(0.18, 0.7, q.r.sub(q.b.mul(1.4)).sub(q.g.mul(0.6))), flicker = (mx_noise_float(vec3(clock.mul(2.3), 3, 7)) as N).mul(0.35).add(1); c.emissiveNode = vec3(1, 0.42, 0.1).mul(hot).mul(flicker).mul(9); c.normalScale.multiplyScalar(0.6); }); head.scale.setScalar(1.12); hung.add(head); }
+  const beamMat = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }); { const v = normalize(cameraPosition.sub(positionWorld)) as N, f = abs(dot(normalWorld as N, v)) as N, y = positionLocal.y as N, dust = (mx_noise_float((positionWorld as N).mul(1.1).add(vec3(0, clock.mul(-0.12), clock.mul(0.08)))) as N).mul(0.7).add(0.75).clamp(0.1, 1.5); beamMat.colorNode = vec3(1, 0.56, 0.22).mul(f.mul(f)).mul(smoothstep(-3.6, 3.6, y).pow(2.6)).mul(dust).mul(0.2); }
+  const beam = new Mesh(new ConeGeometry(1.7, 7.2, 40, 1, true), beamMat); beam.position.set(0, -0.25, -3.72); beam.rotation.x = Math.PI / 2; beam.renderOrder = 4; beam.frustumCulled = false; hung.add(beam);
 
-  // Lamplight caught in the mist behind the two living listeners, so they stand dark against it.
-  const mistMat = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false }); { const r = length(positionGeometry.xy); mistMat.colorNode = vec3(1, 0.7, 0.38).mul(exp(r.mul(r).mul(-3.2)).sub(0.04).max(0)).mul(0.55); } const mist = mesh(new PlaneGeometry(2, 2), mistMat, -0.4, 2.2, 10.6, g); mist.scale.set(6.5, 3.6, 1); mist.rotation.y = Math.PI;
-  const o = new Object3D(), at = new Vector3();
-  function run(n: { i: number; u: number }, time: number) {
-    const i = n.i, u = n.u, w = Math.sin(time * 2.1), step = time * 2.1;
-    // he walks up the valley (+Z) to the bridge, stops, lifts the light, and goes on round
-    const z = i === 0 ? -10 + 2.6 * u : i === 1 ? -7.4 + 2 * u : i === 2 ? -3.6 + 2 * u : i < 6 ? 0 : -1 - 5 * u, moving = i < 3 || i === 6, lift = i < 3 ? 0 : i === 3 ? ease(0.05, 0.7, u) : i < 6 ? 1 : 0;
-    him.position.set(0, moving ? Math.abs(Math.sin(step)) * 0.045 : 0, z); him.rotation.set(0, i === 6 ? 0 : Math.PI, moving ? w * 0.035 : 0); arm.rotation.x = 0.05 + lift * 0.75 + (moving ? w * 0.05 : Math.sin(time * 0.9) * 0.015);
-    head.rotation.set(-arm.rotation.x + (moving ? Math.sin(step + 0.6) * 0.09 : 0) - (1 - lift) * 0.22 + lift * 0.04, Math.sin(time * 0.6) * (lift ? 0.05 : 0.22), 0); mist.visible = i === 3;
-    root.updateWorldMatrix(true, true); head.localToWorld(lamp.value.set(0, -0.42, -0.45)); lampK.value = 1.25 + Math.sin(time * 8) * 0.05;
-    for (let k = 0; k < 34; k++) { const lane = (k % 2 ? 1 : -1) * (2.3 + hash(k) * 4.6), len = 44, p = ((hash(k + 0.5) * len + time * 0.55) % len) - 30, back = lane > 0 ? -1 : 1; at.set(lane + (back > 0 ? 0 : 0.6), Math.abs(Math.sin(step + k)) * 0.04, back * (p + 8) - 8); o.position.copy(at); const nearFoot = at.z > 3.5 && Math.abs(at.x) < 5; o.rotation.set(0, back > 0 ? Math.PI : 0, Math.sin(step + k * 1.7) * 0.05); o.scale.setScalar(nearFoot ? 0.0001 : 0.92 + hash(k + 2) * 0.16); o.updateMatrix(); herd.setMatrixAt(k, o.matrix); } herd.instanceMatrix.needsUpdate = true;
+  const way = (i: number, u: number) => i === 0 ? -10 + 2.6 * u : i === 1 ? -7.4 + 2 * u : i === 2 ? -3.6 + 2 * u : i < 6 ? 0 : -1 - 5 * u; let shown = -1, then = 0;
+  function run(n: { i: number; u: number; t: number }, time: number) {
+    const i = n.i, u = n.u, z = way(i, u), moving = i < 3 || i === 6, lift = i < 3 ? 0 : i === 3 ? ease(0.05, 0.7, u) : i < 6 ? 1 : 0, yaw = i === 6 ? 0 : Math.PI, sway = moving ? Math.sin(time * 2.6) : Math.sin(time * 0.9) * 0.25;
+    key.R = [0.24 - lift * 0.06, 1.4 + lift * 0.5, -0.5 - lift * 0.02]; key.ch = [-0.05 + lift * 0.1, -0.12 - lift * 0.12, 0];
+    him.root.rotation.y = yaw;
+    // At a cut he is already in stride: first seen far off, so that he does not run to his new place, then walked in unseen.
+    if (i !== shown || Math.abs(time - then) > 0.5) { him.root.position.set(0, 500, z); him.pose('stand', time - 25 / 30); for (let k = 24; k > 0; k--) { const q = way(i, u - k / 30 / (n.t / Math.max(u, 1e-3) || 6)); him.root.position.set(0, ground(0, q), q); him.pose('stand', time - k / 30); } } shown = i; then = time;
+    him.root.position.set(0, ground(0, z), z); him.pose('stand', time); him.root.updateMatrixWorld(true);
+    // The head keeps the beat of his walk a moment late, and looks where he would.
+    if (fist) { fist.getWorldPosition(at); g.worldToLocal(at); } else at.set(0.24, 1.6, z + 0.6); hung.position.copy(at); hung.position.y -= 0.03; hung.rotation.set(sway * 0.09 + lift * 0.10, yaw + Math.sin(time * 0.6) * (lift ? 0.06 : 0.24), sway * 0.05);
+    hung.updateMatrixWorld(true); lamp.position.copy(root.worldToLocal(hung.localToWorld(at.set(0, -0.3, -1.15)))); hung.localToWorld(glow.value.set(0, -0.3, -1.15)); post.value.copy(him.root.getWorldPosition(at)); lamp.intensity = 17 * (1 + Math.sin(time * 8.3) * Math.sin(time * 3.1) * 0.07); shine.value.copy(lamp.color).multiplyScalar(lamp.intensity);
+    herd.souls.forEach((_, k) => { const side = k % 2 ? 1 : -1, x = side * (2.6 + hash(k) * 6.4), len = 64, p = ((hash(k + 0.5) * len + time * 0.5) % len) - 32, Z = side > 0 ? -p - 6 : p - 6, off = Z > 3.6 && Math.abs(x) < 5.4 ? 3.2 : 0; herd.move(k, { x: x + side * off * ease(3.6, 5.4, Z), y: ground(x + side * off * ease(3.6, 5.4, Z), Z), z: Z }); }); herd.live(time);
   }
   return root;
 }

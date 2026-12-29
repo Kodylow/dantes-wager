@@ -69,6 +69,12 @@
       "kingJames": "But the tongue can no man tame; it is an unruly evil, full of deadly poison."
     }
   },
+  "prayers": {
+    "Prayer for the dead": {
+      "latin": "Requiem æternam dona ei, Domine. Et lux perpetua luceat ei. Requiescat in pace. Amen.",
+      "english": "Eternal rest grant unto him, O Lord. And let perpetual light shine upon him. May he rest in peace. Amen."
+    }
+  },
   "inferno": {
     "19.97": "Però ti sta, ché tu se’ ben punito;",
     "3.9": "Lasciate ogne speranza, voi ch’intrate’.",
