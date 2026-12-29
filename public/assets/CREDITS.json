@@ -5,7 +5,7 @@
     "author": "Dimitrios Savva",
     "source": "https://polyhaven.com/a/cracked_concrete",
     "licence": "CC0-1.0",
-    "changed": "Its relief laid on tombs we carved, broke and lit in Blender with tools/places/heresy.py"
+    "changed": "Its relief laid on tombs and hooded mourners we carved, broke and lit in Blender with tools/places/heresy.py and heresy_mourner.py"
   },
   {
     "file": "places/arena/*",
