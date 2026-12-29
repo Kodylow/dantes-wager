@@ -11,7 +11,8 @@ const press = async t => { await page.evaluate(() => { __g.warms = false; }); aw
 /** The bot goes to a share of the route, or to the end. What the game does on a checkpoint and at the end is done by the game. */
 const go = share => page.evaluate(share => { const g = __g, s = g.sim, n = s.level.route.length; g.ff(0); const b = g.bot; g.paused = true; let k = 0; while (!s.done && b.i < share * n && k++ < 60 * 1800) { if (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) if (e.t === 'checkpoint' || e.t === 'next') g.tell(e); else g.book.read(e, g.look); if (g.owed) g.save(); } g.paused = false; return { i: b.i, of: n, done: s.done, at: s.checkpoint, id: g.id }; }, share);
 const holds = () => page.evaluate(() => { globalThis.gc?.(); const m = __g.r.info.memory; return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), textures: m.textures, geometries: m.geometries }; });
-await open(); say('title', JSON.stringify(await words())); await press(from === 'wood' ? 'Descend' : 'Choose a canto').catch(e => fail(e.message));
+if (from !== 'wood') { const seed = await ctx.newPage(); await seed.route('**/*', r => r.fulfill({ contentType: 'text/html', body: '' })); await seed.goto(url); await seed.evaluate(l => localStorage.setItem('inferno.level', l), from); await seed.close(); }
+await open(); say('title', JSON.stringify(await words())); await press(from === 'wood' ? 'Descend' : 'Continue').catch(e => fail(e.message));
 for (;;) {
   const id = await page.evaluate(() => __g.id); await page.waitForTimeout(3000); await page.screenshot({ path: `${out}-${id}.png` }); say(id, 'holds', JSON.stringify(await holds()));
   const half = await go(0.5); if (half.done) fail(id, 'was over at half way'); await page.evaluate(() => __g.save()); await page.close(); await open(); const w = await words(); if (!w[0].startsWith('Continue')) fail(id, 'title says', JSON.stringify(w));
@@ -19,7 +20,7 @@ for (;;) {
   await press('Continue'); await page.waitForTimeout(3000); await page.screenshot({ path: `${out}-${id}-again.png` });
   // The bot is made anew half way: it starts from the route point nearest to where he stands, which is the last checkpoint and may be some points back.
   await page.evaluate(half => { __g.ff(0); const p = __g.sim.player.p, off = r => Math.hypot(r.p.x - p.x, r.p.y - p.y, r.p.z - p.z); let i = half; __g.sim.level.route.forEach((r, k) => { if (k <= half && off(r) < off(__g.sim.level.route[i])) i = k; }); __g.bot.i = i; __g.bot.cpI = i; __g.bot.won = __g.sim.guardians.all.filter(x => x.won).length; }, half.i); const end = await go(9); if (!end.done) { fail(id, 'did not end', JSON.stringify(end)); break; }
-  if (id === 'dis') { await page.waitForFunction(() => document.querySelector('.menu.end')); await page.screenshot({ path: `${out}-end.png` }); say('the end', JSON.stringify(await words())); break; }
+  if (id === 'dis') { await page.waitForFunction(() => document.querySelector('.menu.end')); await page.waitForTimeout(20000); await page.screenshot({ path: `${out}-end.png` }); say('the end', JSON.stringify(await words())); break; }
   await page.waitForFunction(() => document.querySelector('.menu.written')); await page.waitForTimeout(800); await page.screenshot({ path: `${out}-${id}-written.png` }); say(id, 'wrote', await page.evaluate(() => `${__g.book.lines(__g.id)} lines, ${__g.book.written} in all`)); await page.keyboard.press('Enter');
   await page.evaluate(() => { __g.warms = false; }); await page.waitForFunction(was => __g.id !== was && !__g.opening, id);
 }

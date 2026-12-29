@@ -749,6 +749,8 @@ export class Sim {
     return true;
   }
   kill(cause: DeathCause) { const P = this.player; if (P.state === 'dead') return; P.hp = 0; P.stream = null; P.lean = 0; this.flight.reset(); P.climb = null; P.move = null; P.dive = null; P.act = null; P.ask = null; P.fin = null; P.lock = null; P.on = null; P.vel = v(); this.cause = cause; this.set('dead'); this.deaths++; this.struggle++; this.at('death'); }
+  /** The player asks for his last checkpoint: from a corner with no way out, or a fight begun badly. It is a death that nobody counts. The next tick wakes him there. */
+  giveUp() { if (this.cutscene || this.done || this.player.state === 'dead') return; const n = this.events.length, { deaths, struggle } = this; this.kill('fall'); this.events.length = n; this.deaths = deaths; this.struggle = struggle; this.player.t = T.again.wait + 1; }
   /** Death undoes everything since the checkpoint, except enemy groups wiped out and cutscenes watched. */
   private respawn() {
     const s = this.snap; this.cpWanted = false; this.clock = s.clock;
