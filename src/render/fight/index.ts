@@ -98,11 +98,12 @@ export class Fight {
   }
 
   // --- what is watched -----------------------------------------------------
-  update(sim: Sim, dt: number) {
+  /** `real`: how long the frame is to the one who looks. Blood in the air never slows as far as the bodies do. */
+  update(sim: Sim, dt: number, real = dt) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin();
     if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); }
-    SHOW.play(sim);
-    this.gore.update(sim, dt);
+    this.gore.blood.near = SHOW.on; SHOW.play(sim);
+    this.gore.update(sim, dt, dt > 0 ? Math.max(dt, Math.min(0.05, real) * (SHOW.on ? 0.8 : 0.5)) : 0);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
     this.tells.end(); this.shine.end(); this.openings.end(); this.cores.end(); this.scuffs.update(); this.bog.update(dt); this.vise.update(dt); this.globe.update(dt); this.plume.update(dt, q => sim.world.ground(q.x, q.z, q.y + 0.5, 0)?.y ?? P.p.y); this.shock.update(dt, P.p); this.spray.debris.flush();
     this.glow *= Math.exp(-dt * this.fade); this.lit(quiet);
