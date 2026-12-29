@@ -16,8 +16,8 @@ export function flame(h: number): Mesh { const p = []; for (let i = 0; i <= 14; 
 
 export function marsh(r: Rand, cue: Cue): Group {
   const g = new Group();
-  const water = new Mesh(new PlaneGeometry(900, 900, 1, 1).rotateX(-Math.PI / 2), waterMat); water.position.set(0, 0, -230); water.receiveShadow = true; g.add(water);
-  for (const y of [0.7, 1.7]) { const m = new Mesh(new PlaneGeometry(700, 660).rotateX(-Math.PI / 2), mistMat); m.position.set(0, y, -215); m.renderOrder = 2; g.add(m); }
+  const water = new Mesh(new PlaneGeometry(1000, 900, 1, 1).rotateX(-Math.PI / 2), waterMat); water.position.set(0, 0, -230); water.receiveShadow = true; g.add(water);
+  for (const y of [0.7, 1.7]) { const m = new Mesh(new PlaneGeometry(700, 660).rotateX(-Math.PI / 2), mistMat); m.position.set(-25, y, -215); m.renderOrder = 2; g.add(m); }
 
   // The malign gray shores (7.108): the wall of the circle above, and the gully the fount has cut in it.
   const cliff = new Soup();
