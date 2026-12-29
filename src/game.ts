@@ -49,7 +49,7 @@ export class Game {
     this.me.root.position.copy(p); this.me.root.rotation.y = s.player.yaw; this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); g.root.position.set(e.p.x, e.p.y, e.p.z); g.root.rotation.y = e.yaw; g.enemy?.(e, dt); }
     if (!s.cutscene) this.rail.follow(s, p, dt);
-    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.post.render(s, dt);
+    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.post.render(s, dt);
   }
   onEnd() { this.paused = true; }
   private play(dt: number) {
