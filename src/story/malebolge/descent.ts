@@ -27,7 +27,7 @@ const malacoda: Shot[] = [
   { dur: 5, from: v(-6.4, -13, -192), to: v(-6.2, -14.4, -196), look: v(-6, -20, -212), fov: 40, line: q(V, 21, 23, 23, 'Beware, beware!'), cast: [{ who: V, p: v(-6, y5, -213.6), yaw: 0 }, { who: D, p: v(-4.6, -16.4, -203), yaw: 0, pose: 'kneel' }] },
   { dur: 5.5, from: v(-12, y5 + 0.6, -213.5), to: v(-11, y5 + 0.7, -214.2), look: v(-5, y5 + 2, -220), fov: 44, line: q(N, 21, 70, 71, 'They issued from beneath the little bridge, and turned against him all their grappling-irons'), cast: [{ who: V, p: v(-6, y5, -214), yaw: 0 }] },
   { dur: 5, from: v(-3.6, y5 + 1.7, -211.6), to: v(-4, y5 + 1.7, -212.2), look: v(-6.6, y5 + 1.9, -219), fov: 36, line: q(V, 21, 72, 72, 'Be none of you malignant!'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0, pose: 'point' }] },
-  { dur: 7, from: v(-9.4, y5 + 1.1, -216), to: v(-9, y5 + 1.2, -216.4), look: v(-6, y5 + 2.3, -219), fov: 38, line: q('malacoda', 21, 106, 108, 'You can no farther go forward upon this crag, because is lying all shattered, at the bottom, the sixth arch.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }] },
+  { dur: 7, from: v(-11, y5 + 1.4, -214.5), to: v(-10.4, y5 + 1.4, -215), look: v(-6.2, y5 + 2, -219.4), fov: 38, line: q('malacoda', 21, 106, 108, 'You can no farther go forward upon this crag, because is lying all shattered, at the bottom, the sixth arch.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }] },
   { dur: 6, from: v(4, y5 + 3.6, -211), to: v(2, y5 + 3.2, -212), look: v(-14, y5 + 1.2, -220), fov: 42, line: q('malacoda', 21, 125, 126, 'Let these be safe as far as the next crag, that all unbroken passes o’er the dens.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }, { who: D, p: v(-5, y5, -213.2), yaw: 0 }] },
   { dur: 6, from: v(-5.8, y5 + 1.9, -211.4), to: v(-5.6, y5 + 1.8, -212), look: v(-8.5, y5 + 1.9, -219.4), fov: 32, line: q(D, 21, 131, 132, 'Dost thou not see that they do gnash their teeth, and with their brows are threatening woe to us?'), cast: [{ who: V, p: v(-6.8, y5, -214.4), yaw: 0 }, { who: D, p: v(-5.2, y5, -213.6), yaw: 0 }] },
   { dur: 4.5, from: v(-14, y5 + 1.4, -214.5), look: v(-24, y5 + 1.4, -219), lookTo: v(-40, y5 + 1.4, -219), fov: 40, line: q(V, 21, 133, 134, 'I will not have thee fear; let them gnash on') },
@@ -35,16 +35,16 @@ const malacoda: Shot[] = [
 
 const sport: Shot[] = [
   { dur: 5, from: v(-56, y5 + 2.2, -213.5), to: v(-57.5, y5 + 1.8, -215), look: v(-62, y5 - 2, -236), fov: 46, line: q(N, 21, 108, 108, 'All shattered, at the bottom, the sixth arch'), cast: [{ who: D, p: v(-60, y5, -224.6), yaw: 0 }, { who: V, p: v(-61.6, y5, -224.2), yaw: 0 }] },
-  { dur: 5, from: v(-52, y5 + 3, -209), look: v(-58, y5 - 9, -198), fov: 44, line: q(N, 22, 140, 141, 'And both of them fell in the middle of the boiling pond.') },
+  { dur: 5, from: v(-49, y5 - 1, -211), to: v(-50, y5 - 3, -209), look: v(-58, y5 - 6, -198), fov: 44, line: q(N, 22, 140, 141, 'And both of them fell in the middle of the boiling pond.') },
   { dur: 5, from: v(-62.6, y5 + 1.5, -221.5), to: v(-62.2, y5 + 1.6, -221), look: v(-59, y5 + 1.6, -217.6), fov: 34, line: q(D, 23, 22, 24, 'Of Malebranche I am in dread; we have them now behind us'), cast: [{ who: D, p: v(-60, y5, -218.8), yaw: S * 0.6 }, { who: V, p: v(-61.2, y5, -217.8), yaw: 0 }] },
   { dur: 4, from: v(-64, y5 + 0.5, -219), to: v(-66, y5 + 0.4, -219), look: v(-40, y5 + 5, -218), fov: 52, line: q(D, 23, 24, 24, 'I so imagine them, I already feel them.'), cast: [{ who: D, p: v(-58, y5, -219.6), yaw: S / 2, to: v(-62, y5, -219.6) }] },
 ];
 
 const slide: Shot[] = [
   { dur: 3.6, from: v(-293, y5 + 1, -231), look: v(-284, y5 + 5, -214), fov: 48, line: q(N, 23, 35, 36, 'When I beheld them come with outstretched wings, not far remote'), cast: [{ who: D, p: v(-290.2, y5 + 0.4, -226.8), yaw: S * 0.9 }, { who: V, p: v(-289, y5 + 0.4, -226.4), yaw: S * 0.6 }] },
-  { dur: 5.4, from: v(-299, y5 - 4, -244), to: v(-298, y6 + 6, -246), look: v(-290, y5 - 3, -229), lookTo: v(-290, y6 + 3, -234), fov: 46, line: q(N, 23, 37, 40, 'My Leader on a sudden seized me up, even as a mother'), cast: [{ who: V, p: v(-290, y5 - 1.5, -228.4), yaw: 0, pose: 'embrace', to: v(-290, y6 + 4, -231.5) }, { who: D, p: v(-290, y5 - 1.2, -228.9), yaw: S, pose: 'embrace', to: v(-290, y6 + 4.3, -232) }] },
+  { dur: 5.4, from: v(-297, y5 + 0.5, -237), to: v(-296, y6 + 5.5, -241), look: v(-290, y5 - 0.6, -229), lookTo: v(-290, y6 + 4.4, -232), fov: 38, line: q(N, 23, 37, 40, 'My Leader on a sudden seized me up, even as a mother'), cast: [{ who: V, p: v(-290, y5 - 1.5, -228.4), yaw: 0, pose: 'embrace', to: v(-290, y6 + 4, -231.5) }, { who: D, p: v(-290, y5 - 1.2, -228.9), yaw: S, pose: 'embrace', to: v(-290, y6 + 4.3, -232) }] },
   { dur: 6, from: v(-286.4, y6 + 1, -239), to: v(-287, y6 + 0.8, -238.6), look: v(-290, y6 + 1.2, -234.6), fov: 34, line: q(N, 23, 50, 51, 'Bearing me with him on his breast away, as his own son, and not as a companion.'), cast: [{ who: V, p: v(-290, y6, -234.4), yaw: 0, pose: 'embrace' }, { who: D, p: v(-290.1, y6 - 0.1, -234.95), yaw: S, pose: 'kneel' }] },
-  { dur: 6.5, from: v(-288, y6 + 0.7, -243), to: v(-288, y6 + 0.7, -244), look: v(-291, y5 + 1.5, -226), fov: 40, line: q(N, 23, 55, 57, 'For the high Providence, which had ordained to place them ministers of the fifth moat, the power of thence departing took from all.') },
+  { dur: 6.5, from: v(-288, y6 + 0.7, -243), to: v(-288, y6 + 0.7, -244), look: v(-291, y5 + 1.5, -226), fov: 40, line: q(N, 23, 57, 57, 'The power of thence departing took from all.') },
 ];
 
 const friars: Shot[] = [

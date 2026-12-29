@@ -108,7 +108,7 @@ export const stone: PropSet = {
   'malebolge:vista': () => { const g = new Group(); for (const o of vista(STONES)) if (o.n) g.add(mesh(o.build(), false)); return g; },
   'malebolge:sinks': () => {
     const g = new Group();
-    for (const [n, y, m] of [[5, PITCH_Y, sinkMaterial({ base: 0x050405, hi: 0x2b2420, glow: 0x7a2408, rough: 0.16, size: 2.1, rate: 0.35 })], [2, FILTH_Y, sinkMaterial({ base: 0x17160b, hi: 0x4a452a, glow: 0x000000, rough: 0.38, size: 1.3, rate: 0.16 })]] as [number, number, MeshStandardNodeMaterial][]) {
+    for (const [n, y, m] of [[5, PITCH_Y, sinkMaterial({ base: 0x050405, hi: 0x120d0b, glow: 0xb8380c, rough: 0.62, size: 2.1, rate: 0.35 })], [2, FILTH_Y, sinkMaterial({ base: 0x17160b, hi: 0x4a452a, glow: 0x000000, rough: 0.38, size: 1.3, rate: 0.16 })]] as [number, number, MeshStandardNodeMaterial][]) {
       const a = strip(n, y); const q = new Mesh(a, m); q.receiveShadow = true; g.add(q);
     } return g;
   },

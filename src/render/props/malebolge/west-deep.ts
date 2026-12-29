@@ -1,4 +1,4 @@
-import { AdditiveBlending, BackSide, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, type Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
 const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uv, vec2, vec3 } = TSL as N;
@@ -49,26 +49,56 @@ export function cask(): Object3D {
 }
 
 // --- Ditch 10: counterfeits and fevers --------------------------------------
-const SICK = () => [
-  shade({ hip: [0, 0.17, 0.1], chest: [0.02, 0.2, -0.32], neck: [0.05, 0.2, -0.52], head: [0.12, 0.17, -0.68], arms: [[[-0.2, 0.2, -0.4], [-0.45, 0.1, -0.2], [-0.36, 0.06, 0.08]], [[0.22, 0.2, -0.4], [0.46, 0.12, -0.6], [0.3, 0.07, -0.84]]], legs: [[[-0.1, 0.16, 0.14], [-0.2, 0.3, 0.52], [-0.12, 0.07, 0.9]], [[0.1, 0.16, 0.14], [0.26, 0.12, 0.5], [0.16, 0.07, 0.9]]] }, 0x7f7a5c),
-  shade({ hip: [0, 0.17, 0.2], chest: [0, 0.3, -0.2], neck: [0, 0.36, -0.4], head: [0.02, 0.28, -0.55], arms: [[[-0.2, 0.3, -0.26], [-0.34, 0.16, -0.5], [-0.24, 0.05, -0.78]], [[0.2, 0.3, -0.26], [0.36, 0.14, -0.42], [0.36, 0.05, -0.72]]], legs: [[[-0.1, 0.16, 0.24], [-0.24, 0.12, 0.62], [-0.1, 0.06, 0.96]], [[0.1, 0.16, 0.24], [0.2, 0.12, 0.64], [0.28, 0.06, 0.98]]] }, 0x8d7c5a),
-  shade({ hip: [0, 0.18, 0], chest: [0, 0.56, 0.16], neck: [0, 0.72, 0.12], head: [0.04, 0.82, 0], arms: [[[-0.2, 0.62, 0.12], [-0.34, 0.4, -0.1], [-0.12, 0.42, -0.3]], [[0.2, 0.62, 0.12], [0.36, 0.42, -0.08], [0.14, 0.5, -0.26]]], legs: [[[-0.1, 0.16, -0.05], [-0.22, 0.5, -0.36], [-0.18, 0.06, -0.58]], [[0.1, 0.16, -0.05], [0.24, 0.42, -0.4], [0.2, 0.06, -0.66]]] }, 0x74705a)];
-/** "One of the other lay" (29.67-69). Origin: middle of the bed. `heaps` are [x, y, z, half width] on local coordinates; the middle road stays clear. */
-export function sick(rand: () => number): Object3D {
-  const g = new Group(), heaps: number[][] = [[-18, 1.2, 3, 1.7], [10, 1.2, -7, 1.7], [-22, 1.2, -7, 1.7], [14, 1.2, 6, 1.7], [-34, 0, 2, 4], [30, 0, 6, 4], [34, 0, -6, 4], [-12, 0, 11, 2.6], [2, 0, 11.5, 2.4], [-10, 0, -11.5, 2.4]], q = new Quaternion(), M = new Matrix4(), e = new Euler(), one = new Vector3(1, 1, 1);
-  once('sick', SICK).forEach((b, k) => { const n = 46, m = new InstancedMesh(b, matte(), n); for (let i = 0; i < n; i++) { const [x, y, z, r] = heaps[(i + k * 3) % heaps.length], a = rand() * 6.283, d = Math.sqrt(rand()) * r, up = Math.max(0, 1 - d / r) * 0.75 * (r > 2 ? 1.5 : 1); q.setFromEuler(e.set((rand() - 0.5) * 0.5, rand() * 6.283, (rand() - 0.5) * 0.7)); m.setMatrixAt(i, M.compose(new Vector3(x + Math.cos(a) * d, y + up * rand() * 1.4, z + Math.sin(a) * d), q, one)); } m.castShadow = true; m.computeBoundingSphere(); g.add(m); });
-  return g;
+/** What lies under a cloth: [x, height of centre, z, radius]. */
+type Lump = [number, number, number, number];
+const along = (p: V, q: V, ra: number, rb: number, n = 4): Lump[] => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, ra + (rb - ra) * t]; });
+/** Cloth thrown over lumps: it takes their tops, hangs in folds between them, and spreads into a ragged hem. */
+function shroud(lumps: Lump[], size: number, n: number, hex: number, fall = 1.9, seed = 0): BufferGeometry {
+  const g = new PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i); let h = -9, hx = 0, hz = 0;
+    for (const [lx, ly, lz, r] of lumps) { const d = Math.hypot(x - lx, z - lz), e = r * 0.85, y = d < e ? ly + Math.sqrt(r * r - d * d) : ly + r * 0.53 - (d - e) * fall; if (y > h) { h = y; hx = lx; hz = lz; } }
+    const a = Math.atan2(x - hx, z - hz), d = Math.hypot(x - hx, z - hz), k = Math.min(1, d * 1.6);
+    h += (Math.sin(a * 9 + seed + hx * 5) * 0.05 + Math.sin(a * 17 + hz * 7 + seed) * 0.025) * k + Math.sin(x * 5.1 + z * 3.3 + seed) * 0.018;
+    p.setY(i, h < 0.03 ? 0.012 + Math.max(-0.08, h * 0.1) : h);
+  }
+  const ix = g.index!, keep: number[] = []; for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map(j => ix.getX(i + j)); if (t.some(q => p.getY(q) > 0.0)) keep.push(...t); }
+  g.setIndex(keep); g.computeVertexNormals(); return tint(g, hex, 0.03);
 }
-const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.6 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.72, 0.34)).mul(smoothstep(1.7, 0, geo.y)).mul(0.5); return k; });
+/** The one thing left showing: a hand, open on the ground, wrist lost in cloth. */
+const hand = (x: number, y: number, z: number, yaw: number, s = 1): BufferGeometry => {
+  const f: BufferGeometry[] = [new SphereGeometry(0.05, 8, 6).scale(0.85, 0.42, 1.1), ...limb([0, 0.005, 0.03], [0, 0.03, 0.2], 0.03, 0.04, 6, true)];
+  for (let i = 0; i < 4; i++) { const u = (i - 1.5) * 0.024, l = 0.075 - Math.abs(i - 1.4) * 0.012; f.push(...limb([u, 0.008, -0.045], [u * 1.35, 0.022, -0.045 - l * 0.55], 0.0125, 0.011, 5), ...limb([u * 1.35, 0.022, -0.045 - l * 0.55], [u * 1.5, -0.006, -0.05 - l * 1.1], 0.011, 0.008, 5)); }
+  f.push(...limb([0.04, 0, 0], [0.075, 0.008, -0.05], 0.015, 0.01, 5)); return tint(join(f).scale(s, s, s).rotateY(yaw).translate(x, y, z), 0x8a7f62);
+};
+const bent: Lump[] = [...along([0, 0.2, 0.42], [0, 0.42, 0.05], 0.2, 0.22), ...along([0, 0.42, 0.05], [0, 0.2, -0.38], 0.22, 0.13), ...along([0.12, 0.14, 0.4], [0.2, 0.1, -0.05], 0.12, 0.1)];
+const flat: Lump[] = [...along([0, 0.15, 0.2], [0.04, 0.17, -0.42], 0.15, 0.17), [0.1, 0.14, -0.68, 0.12], ...along([-0.08, 0.13, 0.2], [-0.2, 0.26, 0.52], 0.1, 0.07), ...along([-0.2, 0.26, 0.52], [-0.12, 0.06, 0.92], 0.07, 0.06), ...along([0.1, 0.12, 0.2], [0.18, 0.06, 0.95], 0.1, 0.06)];
+const shift = (l: Lump[], x: number, y: number, z: number, a: number): Lump[] => l.map(([px, py, pz, r]) => [x + px * Math.cos(a) + pz * Math.sin(a), y + py, z + pz * Math.cos(a) - px * Math.sin(a), r]);
+const cloth = () => once('shroud', () => new MeshStandardNodeMaterial({ vertexColors: true, roughness: 1, side: DoubleSide }));
+/** "One of the other lay" (29.67-69), under one cloth or several. Origin: middle of the bed; the middle road stays clear. */
+export function sick(rand: () => number): Object3D {
+  const g = new Group(), M = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), col = [0x6b6650, 0x5c5a49, 0x757058];
+  const pile = (k: number) => { const l: Lump[] = []; for (let i = 0; i < 6; i++) { const a = i * 2.4 + k, r = i < 4 ? 0.95 : 0.3; l.push(...shift(i % 3 ? flat : bent, Math.cos(a) * r, i < 4 ? 0 : 0.42, Math.sin(a) * r, a * 1.7 + k)); } return join([shroud(l, 4.4, 40, col[k], 2.1, k * 3), hand(1.72, 0.05, 0.5, -1.4 + k, 1.25), hand(-1.1, 0.05, -1.62, 0.3 - k, 1.25)]); };
+  const one = (l: Lump[], k: number) => join([shroud(l, 2.4, 24, col[k], 2, k * 5), hand(0.5, 0.05, -0.62, -0.5, 1.2)]);
+  const lay = (key: string, geo: () => BufferGeometry, at: number[][]) => { const m = new InstancedMesh(once(key, geo), cloth(), at.length); at.forEach(([x, y, z, s], i) => m.setMatrixAt(i, M.compose(new Vector3(x, y, z), q.setFromAxisAngle(up, rand() * 6.283), new Vector3(s, s * (0.85 + rand() * 0.35), s)))); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); };
+  const heaps: number[][][] = [[[-18, 1.2, 3, 0.85], [-34, 0, 2, 1.3], [34, 0, -6, 1.3], [2, 0, 11.5, 1]], [[10, 1.2, -7, 0.85], [30, 0, 7, 1.25], [-12, 0, 11.4, 1]], [[-22, 1.2, -7, 0.85], [14, 1.2, 6.2, 0.8], [-10, 0, -11.4, 1], [-37, 0, -4, 1.2]]];
+  heaps.forEach((h, k) => lay('pile' + k, () => pile(k), h)); const lone: number[][][] = [[], []];
+  for (let i = 0; i < 30; i++) lone[i % 2].push([(rand() < 0.5 ? -1 : 1) * (20 + rand() * 20), 0, (rand() < 0.5 ? -1 : 1) * (4 + rand() * 9), 0.95 + rand() * 0.2]);
+  lay('lone0', () => one(bent, 0), lone[0]); lay('lone1', () => one(flat, 2), lone[1]); return g;
+}
+const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMaterial({ side: DoubleSide, vertexColors: true, roughness: 0.6 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.72, 0.34)).mul(smoothstep(1.7, 0, geo.y)).mul(0.5); return k; });
 /** Sinon of Troy, propped on one arm, who "from acute fever" smokes "like unto a wet hand in winter" (30.92-99). */
 export function sinon(): Object3D {
-  const g = new Group(); g.add(solid(join([shade({ hip: [0, 0.2, 0.1], chest: [0.08, 0.6, 0.34], neck: [0.1, 0.8, 0.36], head: [0.14, 0.97, 0.3], arms: [[[-0.14, 0.7, 0.32], [-0.4, 0.42, 0.42], [-0.44, 0.05, 0.5]], [[0.28, 0.68, 0.3], [0.44, 0.62, -0.04], [0.42, 0.9, -0.3]]], legs: [[[-0.1, 0.18, 0], [-0.24, 0.42, -0.4], [-0.22, 0.06, -0.74]], [[0.1, 0.18, 0], [0.26, 0.14, -0.48], [0.22, 0.07, -0.94]]] }, 0x8b8a78, 8), tint(new SphereGeometry(0.16, 9, 7).scale(1, 1, 1.1).translate(0.14, 1, 0.36), 0x24201d)]), coinLit()));
+  const l: Lump[] = [...along([0, 0.2, 0.1], [0.08, 0.6, 0.34], 0.17, 0.2), [0.12, 0.98, 0.3, 0.14], ...along([-0.1, 0.18, 0], [-0.24, 0.42, -0.4], 0.1, 0.08), ...along([-0.24, 0.42, -0.4], [-0.22, 0.08, -0.74], 0.08, 0.07), ...along([0.1, 0.15, 0], [0.22, 0.07, -0.94], 0.1, 0.07)];
+  const g = new Group(); g.add(solid(join([shroud(l, 2.6, 54, 0x6f6c58, 3.4, 2), hand(-0.6, 0.05, 0.25, 0.9, 1.2)]), coinLit()));
   const reek = new Mesh(new LatheGeometry([[0.34, 0], [0.42, 0.4], [0.5, 1], [0.66, 1.8], [0.9, 2.8]].map(([r, y]) => new Vector2(r, y)), 20, 0), once('reek', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), h = geo.y.div(2.8), n = mx_noise_float(vec3(geo.x.mul(2.4), geo.y.mul(1.3).sub(clock.mul(0.55)), geo.z.mul(2.4))); k.positionNode = lick(geo, h, num(4), num(0.3)); k.colorNode = vec3(0.34, 0.35, 0.31); k.opacityNode = n.mul(0.6).add(0.35).clamp(0, 1).mul(smoothstep(1, 0.25, h)).mul(smoothstep(0, 0.15, h)).mul(normalView.z.abs()).mul(0.55); return k; })); reek.position.set(0.05, 0.35, 0.15); reek.renderOrder = 3; g.add(reek); return g;
 }
-/** Master Adam, "made in fashion of a lute" (30.49-54): seated, unable to stir, head fallen back into shadow. */
+/** Master Adam, "made in fashion of a lute" (30.49-54): seated, unable to stir, all under cloth. */
 export function adam(): Object3D {
-  const b = shade({ hip: [0, 0.3, 0.1], chest: [0, 0.92, 0.26], neck: [0, 1.12, 0.3], head: [0.02, 1.3, 0.36], belly: 0.56, arms: [[[-0.24, 0.98, 0.22], [-0.62, 0.72, 0], [-0.52, 0.72, -0.36]], [[0.24, 0.98, 0.22], [0.66, 0.6, 0.06], [0.84, 0.2, -0.16]]], legs: [[[-0.16, 0.22, 0], [-0.44, 0.22, -0.56], [-0.5, 0.07, -1]], [[0.16, 0.22, 0], [0.4, 0.26, -0.58], [0.38, 0.07, -1.04]]] }, 0x9a8a63, 8);
-  const cap = tint(new SphereGeometry(0.17, 10, 8).scale(1, 1.1, 1.1).translate(0.02, 1.35, 0.4), 0x2a241f), rock = join([box(1.7, 1.1, 0.7, 0.1, 0.42, 1, 0x3a3732, [0.22, 0.2, 0.08]), box(0.9, 0.7, 0.8, -0.8, 0.22, 0.85, 0x322f2b, [0.1, -0.5, 0.2])]); return solid(join([b, cap, rock]), coinLit());
+  // Narrow above, vast below: the outline of a lute stood on its end, all under one sheet.
+  const l: Lump[] = [[0.02, 1.36, 0.34, 0.15], ...along([0, 1.1, 0.3], [0, 0.9, 0.24], 0.12, 0.24), [0, 0.6, -0.1, 0.6], [-0.2, 0.42, -0.1, 0.52], [0.2, 0.42, -0.1, 0.52], ...along([-0.35, 0.16, -0.5], [-0.46, 0.08, -1], 0.12, 0.08), ...along([0.35, 0.16, -0.5], [0.4, 0.08, -1.04], 0.12, 0.08)];
+  const rock = join([box(1.7, 1.1, 0.7, 0.1, 0.42, 1, 0x3a3732, [0.22, 0.2, 0.08]), box(0.9, 0.7, 0.8, -0.8, 0.22, 0.85, 0x322f2b, [0.1, -0.5, 0.2])]);
+  return solid(join([shroud(l, 3.2, 64, 0x857a58, 3.2, 1), hand(0.98, 0.06, -0.5, 0.5, 1.35), rock]), coinLit());
 }
 /** Florins with "three carats of impurity" (30.90). Bright, and worth nothing. */
 export function coins(rand: () => number): Object3D {
@@ -108,17 +138,21 @@ export function trueWell(): Object3D {
   const p: BufferGeometry[] = []; for (const s of [-1, 1]) { p.push(...limb([s * 2.1, 0, -2.2], [s * 2.2, 1.25, -2.3], 0.1, 0.075, 6).map(g => tint(g, 0x2f2622))); for (let i = 0; i < 9; i++) p.push(tint(new TorusGeometry(0.1, 0.026, 5, 9).rotateY(i % 2 ? 1.57 : 0).rotateX(1).translate(s * 2.2, 1.12 - Math.sin(i / 8 * 2.2) * 0.55, -2.4 - i * 0.17), 0x3b2c24)); }
   for (let i = 0; i < 4; i++) p.push(box(3.4 - i * 0.2, 0.3, 0.7, i % 2 ? 0.12 : -0.1, 0.02 - i * 0.38, -3.9 - i * 0.65, 0x34363a, [0.03, 0.05 * (i % 2 ? 1 : -1), 0.03])); return solid(join(p));
 }
-/** A giant, seen from the navel up over the rim, who from here is a tower (31.31-45). Courses of muscle read as courses of stone. Height 26. */
+/** A giant over the rim, who from here is a tower (31.20-31). Square in plan, coursed like masonry, crowned like a keep; the haze sits on his shoulders. Height 26. */
 export function giant(): Object3D {
-  return solid(once('giant', () => {
-    const torso = new LatheGeometry([[5.2, -14], [5.1, 0], [4.9, 5], [5.4, 9], [6.2, 12.6], [6.35, 14.6], [5.6, 16.4], [3.6, 17.6], [2.2, 18.3], [2.05, 19.2], [2.35, 20.6], [2.45, 22.2], [2.1, 23.6], [1.2, 24.5], [0.001, 24.8]].map(([r, y]) => new Vector2(r, y)), 28), p = torso.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), body = y < 18, f = body ? 1 - Math.max(0, Math.cos(a * 2)) * 0.08 : 1; p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f * (body ? 0.9 : 1) + (y > 18 ? (y - 18) * 0.1 : 0)); }
+  const m = solid(once('giant', () => {
+    const torso = new LatheGeometry([[5.3, -14], [5.2, 0], [5, 5], [5.05, 10], [5.3, 13], [5.25, 15], [4.7, 16.6], [3.7, 17.5], [3.1, 18], [3, 19], [3.1, 21], [3.15, 23.2], [3.4, 23.3], [3.4, 24.3], [2.7, 24.35], [0.001, 24.2]].map(([r, y]) => new Vector2(r, y)), 40), p = torso.attributes.position;
+    // Circles pressed toward squares: a keep's plan, and a chest's.
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 / Math.pow(Math.pow(Math.abs(Math.sin(a)), 6) + Math.pow(Math.abs(Math.cos(a)), 6), 1 / 6), f = 1 + (k - 1) * 0.75; p.setX(i, p.getX(i) * f * 0.93); p.setZ(i, p.getZ(i) * f * (y < 18 ? 0.8 : 0.93) + (y > 18 ? 0.5 : 0)); }
     torso.computeVertexNormals(); const g: BufferGeometry[] = [torso];
-    // Arms bound hard to the sides, so the outline stays a wall; matted hair breaks the top like a ruined parapet.
-    for (const s of [-1, 1]) g.push(...limb([s * 5.6, 14.2, 0.2], [s * 6, 7, 0.6], 1.8, 1.35, 12), ...limb([s * 6, 7, 0.6], [s * 3.6, 0, 3.6], 1.35, 1, 12));
-    for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 2.15 * Math.sqrt(i / 40); g.push(new CylinderGeometry(0.3, 0.5, 1.1 + Math.sin(i * 7) * 0.25, 5).rotateY(i).translate(Math.cos(a) * r, 24.5 - r * r * 0.42, Math.sin(a) * r + 0.6)); }
-    return tint(join(g), 0x3d3f45, 0);
-  }), once('giant-skin', () => { const k = new MeshStandardNodeMaterial({ roughness: 1 }), y = geo.y, row = floor(y.div(0.9)), a = atan(geo.x, geo.z).mul(4.5).add(row.mod(2).mul(0.5)), seam = smoothstep(0.07, 0.02, fract(y.div(0.9)).min(fract(y.div(0.9)).oneMinus())).max(smoothstep(0.05, 0.015, fract(a).min(fract(a).oneMinus()))), n = mx_noise_float(geo.mul(0.5)); k.colorNode = mix(vec3(0.085, 0.088, 0.1), vec3(0.03, 0.031, 0.037), seam.mul(0.95)).mul(n.mul(0.6).add(1)); return k; }));
+    // Arms bound hard to the sides read as corner buttresses.
+    for (const s of [-1, 1]) g.push(...limb([s * 5, 13.6, 0.2], [s * 5.1, 6, 0.5], 1.15, 1, 8), ...limb([s * 5.1, 6, 0.5], [s * 4.2, -4, 2], 1, 0.9, 8));
+    for (let i = 0; i < 12; i++) { const e = (i % 3 - 1) * 2.15, o = 2.95, [x, z] = [[e, o], [o, -e], [-e, -o], [-o, e]][Math.floor(i / 3)], h = i % 5 === 3 ? 0.6 : 1.35; g.push(new BoxGeometry(1.15, h, 1.15).translate(x, 24.3 + h / 2, z + 0.5)); } return tint(join(g), 0x3d3f45);
+  }), once('giant-skin', () => {
+    const k = new MeshStandardNodeMaterial({ roughness: 1 }), y = geo.y, row = floor(y.div(1.1)), a = atan(geo.x, geo.z).mul(4.5).add(row.mod(2).mul(0.5)), seam = smoothstep(0.07, 0.02, fract(y.div(1.1)).min(fract(y.div(1.1)).oneMinus())).max(smoothstep(0.05, 0.015, fract(a).min(fract(a).oneMinus()))), n = mx_noise_float(geo.mul(0.5));
+    const w = positionWorld, drift = mx_noise_float(vec3(w.x.mul(0.05).add(clock.mul(0.03)), w.y.mul(0.13), w.z.mul(0.05))), bank = smoothstep(8, 13, y.add(drift.mul(3))).mul(smoothstep(20.5, 16.5, y.add(drift.mul(3)))).mul(0.88).max(smoothstep(6, -2, y).mul(0.8)).max(0.42);
+    k.colorNode = mix(vec3(0.07, 0.073, 0.083), vec3(0.03, 0.031, 0.037), seam.mul(0.7)).mul(n.mul(0.4).add(1)).mul(bank.oneMinus()); k.emissiveNode = vec3(0.105, 0.118, 0.14).mul(bank); return k;
+  })); m.castShadow = false; return m;
 }
 /** "Less than night, and less than day" (31.10): a grey band behind the giants. It fades out for anyone still far up the ditches. */
 export function dusk(): Object3D {
