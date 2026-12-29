@@ -30,7 +30,7 @@ export interface Enemy {
   /** Umbra: cuts it will still turn aside before it answers. */
   guard: number;
   /** Blows taken in the present opening, when it last attacked, which way it circles, and how fast it is being driven back. */
-  taken: number; last: number; side: number; push: { x: number; z: number };
+  taken: number; /** Seconds it will still hang back after being cut. */ wary: number; last: number; side: number; push: { x: number; z: number };
 }
 /** A shot in flight. `returned` after being parried. */
 export interface Arrow { id: number; p: V3; vel: V3; from: V3; shooter: string; dmg: number; t: number; returned: boolean }
@@ -114,7 +114,7 @@ export class Sim {
     return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, sinceHurt: 99, inWind: false, on: null, surface: null, sink: 0, cold: 0 };
   }
   private freshEnemy(s: EnemySpawn): Enemy {
-    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, taken: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
+    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, taken: 0, wary: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
   }
   private emit(e: SimEvent) { this.events.push(e); }
   private at(t: SimpleEvent) { this.emit({ t, p: { ...this.player.p } }); }
@@ -566,7 +566,7 @@ export class Sim {
     const melee = this.enemies.filter(e => e.spawn.kind !== 'archer'), busy = melee.filter(e => e.state === 'windup' || e.state === 'strike').length; if (busy > (this.phrase > 0 ? 1 : 0)) return;
     let best: Enemy | null = null, bs = Infinity;
     for (const e of melee) {
-      const d = hdist(e.p, P.p); if (e.state !== 'chase' && e.state !== 'circle' || Math.abs(e.p.y - P.p.y) >= 1.5 || d >= this.hold(e) + 0.6) continue;
+      const d = hdist(e.p, P.p); if (e.wary > 0 || e.state !== 'chase' && e.state !== 'circle' || Math.abs(e.p.y - P.p.y) >= 1.5 || d >= this.hold(e) + 0.6) continue;
       if (Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), this.gaze)) > R.view && this.token > -R.behind) continue;
       const s = d * 0.3 - Math.min(8, this.time - e.last); if (s < bs) { bs = s; best = e; }
     }
@@ -600,8 +600,9 @@ export class Sim {
           e.yaw = turn(e.yaw, to, 5.5 * DT);
           if (e.spawn.kind === 'archer') { this.aim(e, d, to, walk); break; }
           if (!this.siegeGroups.has(e.spawn.group) && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; break; }
-          const hound = e.spawn.kind === 'hound', hold = this.hold(e);
-          if (d > hold) walk(to, K.speed);
+          const hound = e.spawn.kind === 'hound', hold = this.hold(e) + (e.wary > 0 ? T.wary.room : 0); e.wary -= DT;
+          if (e.wary > 0 && d < hold - 0.4) { e.state = 'circle'; walk(to + Math.PI, T.wary.speed); }
+          else if (d > hold) walk(to, K.speed);
           else { e.state = 'circle'; const side = this.flank(e, to), tight = d < hold - 0.8; walk(to + side * (tight ? 2.47 : 1.57), hound ? 4.2 : tight ? 2.4 : 1.6); }
           for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.3 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2 * DT, (e.p.z - o.p.z) / q * 2 * DT); }
           break;
@@ -619,11 +620,12 @@ export class Sim {
         case 'recover':
           // Hurt past half, a brute follows the first blow with a second before it rests.
           if (e.spawn.kind === 'brute' && e.hp <= T.brute.rage && !e.struck && e.t < K.recover - T.brute.again && d < K.reach + 2.5 && same) { this.begin(e); e.struck = true; break; }
-          if (e.t <= 0) { e.state = 'chase'; e.taken = 0; e.guard = T.guard.hits; if (e.spawn.kind === 'brute') e.struck = false; } break;
-        case 'stagger': if (e.t <= 0) { e.state = 'chase'; e.taken = 0; e.guard = T.guard.hits; } break;
+          if (e.t <= 0) { this.regroup(e); if (e.spawn.kind === 'brute') e.struck = false; } break;
+        case 'stagger': if (e.t <= 0) this.regroup(e); break;
       }
     }
   }
+  private regroup(e: Enemy) { e.state = 'chase'; e.wary = e.spawn.kind === 'umbra' && e.taken > 0 ? T.wary.secs : 0; e.taken = 0; e.guard = T.guard.hits; }
   /** A brute does not look where its hammer falls. Stand so that it falls on someone else. */
   private trample(b: Enemy, reach: number) {
     for (const o of this.live()) {
