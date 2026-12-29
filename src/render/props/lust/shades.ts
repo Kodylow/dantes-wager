@@ -55,8 +55,8 @@ export function river(r: R): Group {
   const g = new Group(), set = () => ({ a: [] as number[], b: [] as number[] }), low = [set(), set(), set()], high = [set(), set(), set()], lowFar = set(), highFar = set(), far = set();
   // radius, height, thickness across, thickness up, how many, clumps, tilt, speed, which part of the climb passes close to it
   const bands: [number, number, number, number, number, number, number, number, 'low' | 'high' | ''][] = [
-    [31, 14, 3.4, 3.2, 170, 5, 3, 1.15, 'low'], [47, 2, 5, 3.5, 230, 6, 5, 1, 'low'], [31, 55, 6, 3, 300, 4, 6, 0.95, 'high'], [52, -44, 7, 5, 420, 5, 5, 0.9, ''],
-    [74, 16, 8, 6, 760, 7, 10, 0.72, ''], [88, 48, 10, 9, 780, 6, 14, 0.6, ''], [80, -38, 9, 8, 640, 6, 8, 0.66, ''], [66, 84, 14, 8, 700, 5, 12, 0.55, ''], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
+    [26.5, 13, 2.2, 3.2, 170, 5, 3, 1.15, 'low'], [47, 2, 5, 3.5, 230, 6, 5, 1, 'low'], [31, 55, 6, 3, 300, 4, 6, 0.95, 'high'], [52, -44, 7, 5, 420, 5, 5, 0.9, ''],
+    [74, 16, 8, 6, 600, 7, 10, 0.72, ''], [88, 48, 10, 9, 560, 6, 14, 0.6, ''], [80, -38, 9, 8, 560, 6, 8, 0.66, ''], [66, 84, 14, 8, 600, 5, 12, 0.55, ''], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
   ];
   bands.forEach(([R0, y, w, h, n, clumps, tilt, sp, close], b) => { for (let i = 0; i < n; i++) {
     const line = b === bands.length - 1, a = line ? i / n * 3.4 : (Math.floor(r() * clumps) / clumps) * Math.PI * 2 + (r() + r() * r() * 1.4) * 1.1 / clumps * 6, gx = (r() + r() + r() - 1.5) / 1.5, gy = (r() + r() + r() - 1.5) / 1.5;
@@ -87,7 +87,7 @@ export function gusts(r: R): Group {
   const push = (o: Record<string, number[]>, c: Vector3, d: Vector3, w: (typeof level.winds)[number], delay: number, size: number, code: number) => { o.aA.push(c.x, c.y, c.z, (w.phase % w.period + w.period) % w.period - delay); o.aB.push(Math.atan2(d.x, d.z), code + d.y * 0, w.period, size); };
   for (const w of level.winds) {
     const d = new Vector3(w.dir.x, w.dir.y, w.dir.z), lift = d.y > 0.5, side = lift ? new Vector3(1, 0, 0) : new Vector3().crossVectors(d, up).normalize(), v = lift ? new Vector3(0, 0, 1) : up, c = new Vector3(w.zone.c.x, w.zone.c.y - (lift ? 0 : 2), w.zone.c.z), k = w.strength / 12;
-    if (!lift && w.strength < 14) for (let i = 0; i < 14 * k; i++) { const s = r() < 0.5 ? -1 : 1, a = 4 + r() * 5, b = r() < 0.35 ? -4 - r() * 6 : 3.4 + r() * 5; push(S, c.clone().addScaledVector(side, r() < 0.3 ? s * (r() * 3) : s * a).addScaledVector(v, r() < 0.3 ? 5 + r() * 3 : b), d, w, r() * r() * w.on, 0.95 + r() * 0.4, 0); }
+    if (!lift && w.strength < 14) for (let i = 0; i < 9 * k; i++) { const s = r() < 0.5 ? -1 : 1, a = 4 + r() * 5, b = r() < 0.35 ? -4 - r() * 6 : 3.4 + r() * 5; push(S, c.clone().addScaledVector(side, r() < 0.3 ? s * (r() * 3) : s * a).addScaledVector(v, r() < 0.3 ? 5 + r() * 3 : b), d, w, r() * r() * w.on, 0.95 + r() * 0.4, 0); }
     for (let i = 0; i < 60 * Math.min(1.4, k); i++) push(W, c.clone().addScaledVector(side, (r() * 2 - 1) * (lift ? 3 : 5)).addScaledVector(v, lift ? (r() * 2 - 1) * 3 : -2 + r() * 6), d, w, 0.55 + r() * w.on, 0.6 + r(), lift ? 1 : 0);
   }
   // u runs from -BACK to +BACK metres along the wind. A body crosses the gap's near edge just as the wind arrives.

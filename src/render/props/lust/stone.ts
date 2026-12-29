@@ -12,6 +12,9 @@ interface Dress { cell: number; rough: number; taper: number; down: number; tint
 function dressOf(s: Solid): Dress {
   const skin = s.skin ?? 'rock', bot = s.c.y - s.h.y, thin = s.h.y < 1.3, col = skin === 'masonry';
   if (s.id === 'cliff' || s.id.startsWith('portal') || s.id === 'lintel') return { cell: 2.4, rough: 1.2, taper: 0, down: 0, tint: 0xb8b0c0, bevel: 0.2 };
+  // Torn out of the tower and held up by nothing but wind: broad above, a hanging root below. The teeth widen to the abyss.
+  if (s.id.startsWith('isle-')) return { cell: 1, rough: 0.9, taper: 0.72, down: 0, tint: 0xd2cade, bevel: 0.22 };
+  if (s.id.startsWith('tooth')) return { cell: 1.1, rough: 0.5, taper: -1.6, down: 0, tint: 0xb4acc2, bevel: 0.3 };
   if (s.id.startsWith('menhir')) return { cell: 0.35, rough: 0.16, taper: -0.12, down: 0, tint: 0xe6dfee, bevel: 0.16 };
   if (s.climb) return { cell: 0.9, rough: 0.05, taper: 0, down: thin ? 0 : 0, tint: 0xf3e4d2, bevel: 0.08 };
   if (skin === 'ice') return { cell: 0.8, rough: 0.12, taper: 0, down: s.id === 'keep' ? 0 : bot - FLOOR, tint: 0xffffff, bevel: 0.1 };
@@ -64,6 +67,12 @@ function rubble(s: Solid, r: () => number): BufferGeometry[] {
   for (let i = 0; i < n; i++) { const side = r() < 0.5 ? -1 : 1, lx = side * (s.h.x - 0.15 - r() * r() * s.h.x * 0.45), lz = (r() * 2 - 1) * (s.h.z - 0.2), k = 0.05 + r() * r() * 0.17; out.push(carve(small('r', [s.c.x + lx * cos + lz * sin, s.c.y + s.h.y + k * 0.3, s.c.z - lx * sin + lz * cos], [k * (0.8 + r()), k * 0.8, k * (0.8 + r())], r() * 6), { cell: k, rough: k * 0.9, taper: -0.5, down: 0, tint: 0xd8d0e2, bevel: 0.12 })); }
   return out;
 }
+/** What hangs under a stone in the storm: broken masses torn off with it, and pieces still leaving. */
+function roots(s: Solid, r: () => number): BufferGeometry[] {
+  const out: BufferGeometry[] = [], bot = s.c.y - s.h.y, C = Math.cos(s.yaw), S = Math.sin(s.yaw);
+  for (let i = 0; i < 12; i++) { const a = r() * 6.28, far = i > 7, k = far ? 0.25 + r() * 0.6 : 0.9 + r() * 1.3, q = far ? 0.8 + r() * 0.55 : r() * 0.35, lx = Math.sin(a) * s.h.x * q, lz = Math.cos(a) * s.h.z * q, h = far ? k : k * (1 + r() * 1.6); out.push(carve(small('root', [s.c.x + lx * C + lz * S, far ? bot + r() * 5 - 3 : bot - h * 0.4 + 1, s.c.z - lx * S + lz * C], [k, h, k], r() * 6), { cell: far ? 0.5 : 0.9, rough: k * 0.35, taper: 0.8, down: 0, tint: 0xa49cb2, bevel: 0.2 })); }
+  return out;
+}
 /** Every walkable stone in the level, merged by stretch and by matter so each view draws few of them. */
 export function stone(r: () => number): Group {
   const g = new Group(), bins = new Map<string, { m: Material; g: BufferGeometry[] }>();
@@ -71,6 +80,8 @@ export function stone(r: () => number): Group {
   for (const s of level.solids) {
     const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
     add(s, kind, m, [s.id.startsWith('menhir') ? menhir(s) : carve(s, dressOf(s))]); if (s.climb) add(s, 'mx', masonry(), holds(s, rng(s.id.length * 77 + Math.round(s.c.z * 9))));
+    if (s.id.startsWith('tooth')) add(s, 'rx', rock(), [carve(small('cap', [s.c.x, s.c.y + s.h.y + 1.8, s.c.z], [0.2, 1.95, 0.2], s.yaw), { cell: 0.6, rough: 0.14, taper: -3.2, down: 0, tint: 0xb4acc2, bevel: 0.05 })]);
+    if (s.id.startsWith('isle-')) add(s, 'rx', rock(), roots(s, r));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) add(s, 'rx', rock(), rubble(s, r));
   }
   // Holds and rubble are too small to be worth drawing again into the shadow map.
