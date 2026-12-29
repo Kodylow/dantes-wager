@@ -88,7 +88,7 @@ rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('interact', 18, Y.fl
 function LEAVES(): [number, number][] { return [[-5, -357.5], [-7.5, -367.5], [-18.5, -365]]; }
 export const LEAF_PILES = LEAVES();
 
-const DRESS = ['air', 'land', 'walls', 'river', 'boiled', 'kings', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires'];
+const DRESS = ['air', 'land', 'rubble', 'walls', 'river', 'boiled', 'kings', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires'];
 for (const d of DRESS) k.prop(`violence.${d}`, 0, 0, 0);
 k.prop('violence.minotaur', P.minotaur.x, Y.brow, P.minotaur.z, -0.15);
 k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6);
@@ -96,7 +96,7 @@ for (const [x, lz] of [...LEAF_PILES, [P.bush.x + 0.4, P.bush.z + 0.6]]) k.prop(
 k.prop('violence.bush', P.bush.x, Y.bank, P.bush.z);
 
 const BROW: EnemySpawn[] = [{ id: 'm1', kind: 'umbra', p: at(-5, Y.brow, -54), yaw: Math.PI, group: 'brow' }, { id: 'm2', kind: 'umbra', p: at(6, Y.brow, -55), yaw: Math.PI, group: 'brow' }, { id: 'm3', kind: 'brute', p: at(5, Y.brow, -62), yaw: Math.PI, group: 'brow' }];
-const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa36b, keyDir: at(-0.45, 0.62, -0.55), ambient: 0x4b4452, accent: 0x5a160c, weather: 'none' };
+const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa36b, keyDir: at(-0.6, 0.6, 0.42), ambient: 0x4b4452, accent: 0x5a160c, weather: 'none' };
 /** Fire falls where you were going to be half a second from now. Sprint and it lands behind you; walk or stand and it does not (14.28-39, 15.37-39). */
 const fire = (id: string, every: number, warn: number, radius: number): Strikes => ({ id, every, warn, radius, damage: 14, zone: zone(0, Y.sand + 0.6, -476, 120, 2.4, 151) });
 

@@ -22,7 +22,7 @@ export const mirror = (ls: Lump[]): Lump[] => [...ls, ...ls.map(l => ({ ...l, d:
 export function sculpt(lumps: Lump[], cell: number, paint?: (x: number, y: number, z: number, ny: number) => Color): BufferGeometry {
   const f = (x: number, y: number, z: number) => {
     let d = 1e3;
-    for (const l of lumps) { const e = l.d(x, y, z), k = l.k; if (l.cut) { const h = cl(0.5 - 0.5 * (d + e) / k); d = d + (-e - d) * h + k * h * (1 - h); } else { const h = cl(0.5 + 0.5 * (e - d) / k); d = d + (e - d) * (1 - (1 - h)) - k * h * (1 - h); if (h <= 0) d = Math.min(d, e + 0); } }
+    for (const l of lumps) { const e = l.d(x, y, z), k = l.k; if (l.cut) { const h = cl(0.5 - 0.5 * (d + e) / k); d = d + (-e - d) * h + k * h * (1 - h); } else { const h = cl(0.5 + 0.5 * (e - d) / k); d = e + (d - e) * h - k * h * (1 - h); } }
     return d;
   };
   const lo = [0, 1, 2].map(i => Math.min(...lumps.filter(l => !l.cut).map(l => l.lo[i])) - cell * 2), hi = [0, 1, 2].map(i => Math.max(...lumps.filter(l => !l.cut).map(l => l.hi[i])) + cell * 2);

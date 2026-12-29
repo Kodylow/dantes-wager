@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, DoubleSide, Euler, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type Camera, type PerspectiveCamera, type Scene } from 'three/webgpu';
+import { Color, DirectionalLight, DoubleSide, Euler, FogExp2, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type Camera, type PerspectiveCamera, type Scene } from 'three/webgpu';
 import type { PropSet } from './types.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { P, Y } from '../../levels/violence/places.ts';
@@ -6,7 +6,7 @@ import { GUARDED } from '../../levels/violence.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
 import { capaneus, centaurs, Crowd, geryon, harpyGeo, kings, minotaur, usurerGeo } from './violence/beasts.ts';
 import { bark, blood, bubble, fall, flat, hide, MATTER, snowMat, vapour } from './violence/mats.ts';
-import { curtain, land } from './violence/land.ts';
+import { curtain, land, rubble } from './violence/land.ts';
 import { thorn, wood } from './violence/trees.ts';
 
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
@@ -37,7 +37,7 @@ const AIRS: { z: number; fog: number; den: number; sky: number; sun: number; sun
   { z: -385, fog: 0x1a1816, den: 0.026, sky: 0x100f0e, sun: 0xc0b0a0, sunK: 2.1, amb: 0x54585c, low: 0x2a1a10, ambK: 1.6 },
   { z: -398, fog: 0x3c170a, den: 0.0085, sky: 0x210c06, sun: 0xffb070, sunK: 3.1, amb: 0x5c4440, low: 0x8a3410, ambK: 1.6 },
   { z: -548, fog: 0x32130a, den: 0.0085, sky: 0x1a0a06, sun: 0xffa868, sunK: 2.8, amb: 0x54444a, low: 0x702a10, ambK: 1.5 },
-  { z: -580, fog: 0x0e0d14, den: 0.0085, sky: 0x060609, sun: 0xb8c0dc, sunK: 2.3, amb: 0x444a60, low: 0x301410, ambK: 1.6 },
+  { z: -582, fog: 0x1c1a24, den: 0.0075, sky: 0x100f16, sun: 0xc4cbe4, sunK: 2.6, amb: 0x565c74, low: 0x5a2414, ambK: 1.9 },
 ];
 const air = () => {
   const o = new Group(), probe = new Mesh(new SphereGeometry(0.001, 3, 2), flat(0, 'probe')); probe.frustumCulled = false; probe.onBeforeRender = (_r, _s, c: Camera) => { if ((c as PerspectiveCamera).isPerspectiveCamera) { cam = c as PerspectiveCamera; eye.setFromMatrixPosition(c.matrixWorld); } }; o.add(probe);
@@ -58,6 +58,7 @@ const plane = (w: number, d: number, x: number, y: number, z: number, m: ReturnT
 const props: PropSet = {
   'violence.air': air,
   'violence.land': () => land(),
+  'violence.rubble': rand => rubble(rand),
   /** The walls of the seventh circle, and the great shaft at its middle. */
   'violence.walls': () => {
     const o = new Group(), add = (g: ReturnType<typeof curtain>, m = MATTER.rock()) => { const q = new Mesh(g, m); q.receiveShadow = true; o.add(q); };
@@ -70,7 +71,7 @@ const props: PropSet = {
   },
   'violence.river': rand => {
     const o = new Group(); o.add(plane(190, 92, 0, Y.blood, -246, blood()));
-    const n = 260, m = new InstancedMesh(new SphereGeometry(1, 10, 6, 0, 6.3, 0, 1.6), bubble(), n); for (let i = 0; i < n; i++) { const s = 0.1 + rand() * rand() * 0.55; m.setMatrixAt(i, new Matrix4().makeScale(s, s * 0.7, s).setPosition((rand() - 0.5) * 84, Y.blood, -201 - rand() * 90)); } o.add(m);
+    const n = 260, ball = new SphereGeometry(1, 10, 6, 0, 6.3, 0, 1.6), seat = new Float32Array(n * 4), m = new InstancedMesh(ball, bubble(), n); for (let i = 0; i < n; i++) seat.set([(rand() - 0.5) * 84, Y.blood - 0.03, -201 - rand() * 90, 0.08 + rand() * rand() * 0.42], i * 4); ball.setAttribute('seat', new InstancedBufferAttribute(seat, 4)); m.frustumCulled = false; o.add(m);
     const mist: [number, number, number, number, number, number][] = []; for (let i = 0; i < 22; i++) mist.push([(rand() - 0.5) * 120, Y.blood - 0.6, -204 - rand() * 86, 26 + rand() * 20, 5 + rand() * 6, (rand() - 0.5) * 0.8]); o.add(cards(0x7a2218, 'steam', 0.34, mist)); return o;
   },
   /** Those who stand in it, to the brow, the throat, the chest: deeper by what they did (12.103-125). */
@@ -82,7 +83,7 @@ const props: PropSet = {
   /** "Centaurs in file were running, armed with arrows" (12.56). They have stopped to look at you. */
   'violence.centaurs': () => { const o = new Group(), b = Y.bank; o.add(centaurs([[P.chiron.x, b, P.chiron.z - 1.5, Math.PI - 0.9], [P.chiron.x - 3.2, b, P.chiron.z + 1.2, Math.PI - 1.2], [P.chiron.x + 2.8, b, P.chiron.z - 4, Math.PI - 0.5], [22, b + 2.4, -183, Math.PI + 0.5], [17, b + 2.4, -185, Math.PI + 0.3], [-26, b + 2, -181, Math.PI - 0.7], [27, b, -194, Math.PI + 0.9], [-29.5, b, -194, Math.PI - 1]])); return o; },
   'violence.minotaur': () => { const m = minotaur(); m.scale.setScalar(1.35); return actor(m, n => n.id === 'violence.minotaur'); },
-  'violence.wood': rand => wood(rand),
+  'violence.wood': rand => { const o = wood(rand); o.userData.tick = (() => { for (const m of o.children) if (!Number.isNaN(m.userData.z)) m.visible = Math.abs(eye.z - m.userData.z) < 85; }) as Tick; return o; },
   'violence.harpies': () => { const at: [number, number, number, number][] = [[-10, 6.2, -327, 2.6], [14, 5.9, -312, 0.4], [-19, 6, -341, 3.4], [15, 6.4, -350, 0.2], [-14, 5.7, -380, 2.9], [2, 5.8, -321, 1.2]], o = new Group(), m = new InstancedMesh(harpyGeo(), hide('harpy'), at.length), M = new Matrix4(); o.add(m); o.userData.tick = ((t: number) => { at.forEach(([x, y, z, r], i) => m.setMatrixAt(i, M.makeRotationY(r + Math.sin(t * 0.23 + i * 2) * 0.25).setPosition(x, Y.bank + y + Math.sin(t * 0.7 + i) * 0.03, z))); m.instanceMatrix.needsUpdate = true; }) as Tick; return o; },
   /** Leaves torn off by the chase. They bleed a little where they broke. */
   'violence.leaves': rand => { const o = new Group(), n = 46, g = new PlaneGeometry(0.2, 0.09, 2, 1); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(p.getX(i)) * 0.35); const mat = flat(0x5c1a12, 'leaf', 0.05); mat.side = DoubleSide; const m = new InstancedMesh(g, mat, n); for (let i = 0; i < n; i++) { const a = rand() * 6.28, d = Math.sqrt(rand()) * 1.15; m.setMatrixAt(i, new Matrix4().compose(V(Math.cos(a) * d, 0.03 + rand() * 0.06, Math.sin(a) * d), new Quaternion().setFromEuler(new Euler(rand() * 0.6, rand() * 6.28, rand() * 0.6)), V(1, 1, 1).multiplyScalar(0.8 + rand() * 0.9))); } o.add(m); return o; },
