@@ -14,7 +14,8 @@ Third-person action-adventure through Dante's Hell, in the browser. TypeScript, 
 - `src/game.ts` is the only file that joins systems.
 
 ## Rules
-- Everything is made with code. No downloaded models, textures, images, fonts or sounds.
+- The bar is a shipped AAA action game, in picture and above all in combat. Look at stills and motion and compare; a passing bot proves only that a level can be finished.
+- Downloaded models, motion clips, textures, fonts and sounds are welcome if their licence lets us publish the file in this public repository (CC0, CC-BY). List each in `public/assets/CREDITS.json`. See `docs/WAVE2.md`.
 - Dante's words come from `content/poem/longfellow.json` with a `ref`; a test checks them verbatim. Anything we write is marked `ours`. Never put invented words in the mouth of the podcast; cite its page.
 - No human faces in close-up. Hoods, masks, silhouettes, backs, hands, stone.
 - Metres, seconds, Y up, yaw 0 faces -Z. Sprint 7.6 m/s; a sprint leap crosses about 6.5 m flat; walls over 2.6 m need `climb: true`.
