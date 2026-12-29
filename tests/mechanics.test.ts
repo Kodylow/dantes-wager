@@ -28,6 +28,13 @@ describe('safe metrics', () => {
 });
 
 describe('traversal bugs that were real', () => {
+  it('a stone that comes up where he stands sets him beside it, never inside the wall behind', () => {
+    for (let x = -1; x <= 1; x += 0.25) for (let z = -1.4; z <= 1.4; z += 0.2) {
+      const k = floor(); k.slab(0, 8, -5, 4, 7, 8, { id: 'wall' }); k.slab(0, 8, 0, 2.3, 3, 8, { id: 'rungs', climb: true, off: true });
+      const s = new Sim(make(k, { triggers: [{ id: 'up', actions: [{ do: 'switch', id: 'rungs', on: true }] }] })); s.player.p = { x, y: 0, z }; run(s, 0.5); const p = s.player.p;
+      expect(s.isOn('rungs')).toBe(true); expect(s.world.blocked(p.x, p.y + 0.1, p.z, T.radius - 0.02, T.height - 0.1), `${x} ${z} ends at ${p.x} ${p.y} ${p.z}`).toBe(false); expect(Math.abs(p.y)).toBeLessThan(0.1);
+    }
+  });
   it('landing on a wide floor never throws the body to its edge', () => { for (let h = 0.5; h < 12; h += 0.37) { const s = new Sim(make(floor(), { spawn: at(3, h, 4) })); run(s, 2); expect(Math.hypot(s.player.p.x - 3, s.player.p.z - 4)).toBeLessThan(0.01); expect(s.player.p.y).toBe(0); } });
   it('jumping under a low roof bumps the head, nothing more', () => { const k = floor(); k.slab(0, 3, 0, 20, 20, 0.6); const s = new Sim(make(k)); run(s, 0.3); run(s, 1, { jump: true }); expect(Math.hypot(s.player.p.x, s.player.p.z)).toBeLessThan(0.01); expect(s.player.p.y).toBe(0); });
   it('no takedown through a floor', () => { const k = floor(); k.slab(0, 5, 0, 10, 10, 0.5); k.enemy('u', 'umbra', 0.5, 0, 0, 'g', { yaw: 0 }); const s = new Sim(make(k, { spawn: at(0, 5, 0) })); run(s, 0.3); expect(s.takedown()).toBeNull(); });

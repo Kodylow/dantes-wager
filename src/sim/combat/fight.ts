@@ -50,6 +50,8 @@ export class Fight {
 
   // --- the slaughter ----------------------------------------------------------
   /** Something has just died by his hand and the next press may cut in at once. */
+  /** With the sword he goes that much further in. Spear and chain strike from where their own reach puts him. */
+  private get nearer() { return this.s.warrior.armed === 'blade' ? T.nearer : 0; }
   get freed() { const P = this.s.player, A = P.act, X = P.fin; return P.state === 'attack' && !!A && A.t >= A.free || P.state === 'finish' && !!X && X.killed && P.t >= FINISH[X.id].kill + (X.rate > 1 || quickOf(X.id) ? T.quick.free * X.rate : executionOf(X.id) ? Math.min(T.finish.leave, (FINISH[X.id].dur - FINISH[X.id].kill) / 2) /* a late death still leaves something to break off */ : 99); }
   /** The common foes about him. */
   many(r = 12) { const P = this.s.player; return this.live().filter(e => e.common && e.state !== 'idle' && hdist(e.p, P.p) < r).length; }
@@ -140,7 +142,7 @@ export class Fight {
   cut(h: Hit) {
     const s = this.s, P = s.player, A = P.act!, f = fwd(P.yaw); P.attackHit = true;
     for (const o of this.live()) {
-      const d = hdist(o.p, P.p); if (A.struck.includes(o.id) || o.state === 'held' || d > h.reach + T.enemy[o.spawn.kind].r || Math.abs(o.p.y - P.p.y) > 1.7 || d > 0.8 && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), P.yaw)) > h.arc) continue;
+      const d = hdist(o.p, P.p); if (A.struck.includes(o.id) || o.state === 'held' || d > h.reach - this.nearer + T.enemy[o.spawn.kind].r || Math.abs(o.p.y - P.p.y) > 1.7 || d > 0.8 && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), P.yaw)) > h.arc) continue;
       A.struck.push(o.id); A.met = true; const g = h.way === 'round' && d > 0.1 ? { x: (o.p.x - P.p.x) / d, z: (o.p.z - P.p.z) / d } : f, ire = o.common ? this.reap(o, h, A.id, g) : this.land(o, h, A.id, g); if (s.level.ire && s.inCombat) s.addIre(ire);
     }
   }
@@ -160,8 +162,10 @@ export class Fight {
     if (A.t <= last.from && e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), (A.t < first ? 22 : 9) * DT);
     const f = fwd(P.yaw); let v = 0;
     if (A.t >= m.go.from && A.t < m.go.to) {
-      const span = m.go.to - m.go.from, left = Math.max(DT, m.go.to - A.t), gap = e ? hdist(e.p, P.p) - T.enemy[e.spawn.kind].r - ((m as ArmsMove).keep ?? T.stand) : 0;
-      v = e ? clamp(gap / left, m.warp ? -1.5 : 0, (m.go.m + m.warp + (e.common ? T.flow.warp + (A.id === 'dash' ? T.flow.rush : 0) : 0)) / span) : m.go.m / span;
+      // He gathers speed and spends it: a rush that is there at once, and gone at once, throws his hips about. He has arrived by the time the steel is to bite.
+      const from = m.go.from, to = Math.max(from + 4 * DT, Math.min(m.go.to, e && A.t < first ? first : m.go.to)), span = m.go.to - from, u0 = clamp((A.t - DT - from) / (to - from), 0, 1), u1 = clamp((A.t - from) / (to - from), 0, 1), run = (u: number) => 0.5 * u + 0.5 * u * u * (3 - 2 * u), share = u0 >= 1 ? 1 : (run(u1) - run(u0)) / (1 - run(u0)), gap = e ? hdist(e.p, P.p) - T.enemy[e.spawn.kind].r - ((m as ArmsMove).keep ?? T.stand + T.nearer - this.nearer) : 0;
+      v = e ? clamp(gap * share / DT, m.warp ? -1.5 : 0, 1.6 * (m.go.m + m.warp + (e.common ? T.flow.warp + (A.id === 'dash' ? T.flow.rush : 0) : 0)) / span) : m.go.m / span; /* with nobody to reach, a plain step */
+      const was = P.vel.x * f.x + P.vel.z * f.z; if (e && u1 < 0.5) v = Math.max(v, Math.min(was - 1.4, Math.max(0, gap) / DT)); // One who comes running does not stop to begin.
     }
     v = Math.min(v, T.flow.top); P.vel.x = f.x * v; P.vel.z = f.z * v; if (v > 0 || v < 0 && (m as ArmsMove).keep) this.s.brink(v > 0 ? f : { x: -f.x, z: -f.z });
     const h = m.hits[A.n];
@@ -170,7 +174,7 @@ export class Fight {
       if (A.n === 0) s.grasp.release(); if (h.poise >= T.guard.breaks) s.rites.smash(P.p, P.yaw);
       if (!P.attackHit && P.streak.tier > 2 && h.poise >= T.guard.breaks) this.quake(P.p); P.attackHit = true; let ire = -1; const far = h.reach + T.streak.reach[P.streak.tier];
       for (const o of this.live()) {
-        const K = T.enemy[o.spawn.kind], d = hdist(o.p, P.p); if (A.struck.includes(o.id) || o.state === 'held' || o.state === 'fall' || d > (o.common ? far : h.reach) + K.r || Math.abs(o.p.y - P.p.y) > (o.state === 'launch' ? 2.8 : 1.6)) continue;
+        const K = T.enemy[o.spawn.kind], d = hdist(o.p, P.p); if (A.struck.includes(o.id) || o.state === 'held' || o.state === 'fall' || d > (o.common ? far : h.reach) - this.nearer + K.r || Math.abs(o.p.y - P.p.y) > (o.state === 'launch' ? 2.8 : 1.6)) continue;
         if (d > 0.8 && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), P.yaw)) > h.arc) continue;
         let g = f; if (h.sweep) { const w = Math.sign(h.sweep[1] - h.sweep[0]), to = yawOf(o.p.x - P.p.x, o.p.z - P.p.z), at = w * (angDiff(to, P.yaw) - h.sweep[0]), gone = w * (h.sweep[1] - h.sweep[0]) * clamp((A.t - h.from) / (h.to - h.from), 0, 1); if (((at % TAU) + TAU) % TAU > gone) continue; const out = fwd(to), l = 0.8; /* It takes him along with it, and outward. */ g = { x: out.x * 0.6 + out.z * w * l, z: out.z * 0.6 - out.x * w * l }; }
         const again = A.struck.length > 0; A.struck.push(o.id); A.met = true; ire = Math.max(ire, o.common ? this.reap(o, h, A.id, g) : this.land(o, h, A.id, g)); if (h.sweep && again) P.still = Math.min(P.still, 1); /* Only the first of them holds it up. */
