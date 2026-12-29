@@ -1,5 +1,5 @@
 import type { GuardianSpec } from '../sim/guardians/types.ts';
-import type { EnemySpawn, Mood, Strikes } from '../sim/types.ts';
+import type { Mood, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { FORD, HEDGES, KINGS, P, TRUNKS, Y } from './violence/places.ts';
 
@@ -17,17 +17,18 @@ rock('rock', 0, 0, 0, 14, 16, 22);
 rock('rock', -1, 0.4, -14.5, 5, 4, 22); k.go('run', 0, 0, -4); k.go('run', -1, 0.4, -14.5);
 rock('rock', 3, -1, -22.5, 5, 5, 21); k.go('run', 3, -1, -22.5);
 rock('masonry', 3, 9, -30.5, 12, 4, 31, { climb: true }); k.go('climb', 3, 9, -30.5);     // the labyrinth's last wall, and the first sight of all three lands
+rock('rock', 3, Y.brow - 0.9, -34.8, 13, 4.6, 14);                                          // fallen stone under the wall: whoever misses the leap can walk on
 rock('void', 0, -22, -12, 60, 60, 2);                                                        // the chasm: a fall here is final
 rock('rock', 0, Y.brow, -52, 46, 30, 18);                                                    // the Minotaur's brow: 30 x 30 m left bare for him, by docs/GUARDIANS.md
 for (const s of [-1, 1]) { rock('masonry', s * 19.5, Y.brow + 4.2, -44, 1.6, 9, 5, { climb: true }); rock('masonry', s * 20, Y.brow + 3, -58, 1.6, 7, 4, { climb: true }); }
 rock('masonry', -9.5, Y.brow + 3.4, -67.6, 24, 1.8, 5, { climb: true }); rock('masonry', 14.5, Y.brow + 5, -67.6, 14, 1.8, 7, { climb: true });   // the labyrinth's end, and one way through it
-k.go('run', 2, Y.brow, -42); k.go('fight', 0, Y.brow, -52); k.go('run', 5, Y.brow, -65);
-/** Flip when src/sim/guardians has the Minotaur and Geryon: he takes the place of the three foes on the brow, and the ride takes the place of the leap and its scene. */
+k.go('run', 2, Y.brow, -42); k.go('run', 5, Y.brow - 3.5, -70.5, 1.6);
+/** Flip when Geryon's behaviour is on the branch: the ride then takes the place of the leap and its film. */
 export const GUARDED: boolean = false;
 const GUARDIANS: GuardianSpec[] = [
   { kind: 'minotaur', id: 'minotaur', wake: 'violence.minotaur', p: at(5, Y.brow, -61), yaw: Math.PI, arena: zone(0, Y.brow + 2, -51.5, 30, 6, 29),
-    bars: [{ p: at(-14.6, Y.brow, -52), yaw: Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(14.6, Y.brow, -50), yaw: Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(5, Y.brow, -67.2), yaw: 0, w: 5, h: 4, d: 0.8 }], passage: zone(5, Y.brow + 1, -71, 5, 5, 5) },
-  { kind: 'geryon', id: 'geryon', wake: 'violence.cord', mount: zone(40, Y.ledge + 1, -596, 5, 3, 5), p: P.mooring, yaw: Math.PI, centre: P.well, radius: 28, turns: 4.5, land: P.land },
+    bars: [{ p: at(-14.4, Y.brow, -52), yaw: Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(14.4, Y.brow, -50), yaw: -Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(5, Y.brow, -67.2), yaw: 0, w: 5, h: 4.4, d: 1.5 }], passage: zone(5, Y.brow + 1.5, -70, 5, 4, 3.4) },
+  ...(!GUARDED ? [] : [{ kind: 'geryon', id: 'geryon', wake: 'violence.cord', mount: zone(40, Y.ledge + 1, -596, 5, 3, 5), p: P.mooring, yaw: Math.PI, centre: P.well, radius: 28, turns: 4.5, land: P.land } satisfies GuardianSpec]),
 ];
 
 // The landslide: drops of at most 5 m, taken at a run, with stones coming after you.
@@ -39,6 +40,7 @@ DROPS.forEach((d, i) => {
   if (i === 5 || i === 8) rock('scree', SWAY[i], y + 0.9, z - 1.4, 5, 0.9, 1.6);              // boulders to vault without breaking stride
   z -= deep + (i % 3 === 1 ? 3 : 2.1);
 });
+rock('scree', 5, Y.brow - 3.5, -67.9, 12, 1.9, 14);                                            // no slot between the passage and the first stone
 export const SLIDE = { end: z };
 
 // --- II. The river of blood (12.46-139) ----------------------------------------
@@ -94,20 +96,18 @@ export const LEAF_PILES = LEAVES();
 const DRESS = ['air', 'land', 'rubble', 'walls', 'river', 'boiled', 'kings', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires', 'shaft'];
 for (const d of DRESS) k.prop(`violence.${d}`, 0, 0, 0);
 k.prop('violence.nessus', 0, 0, 0);
-k.prop('violence.minotaur', P.minotaur.x, Y.brow, P.minotaur.z, -0.15);
 k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6);
 [...LEAF_PILES, [P.bush.x + 0.4, P.bush.z + 0.6]].forEach(([x, lz], i) => k.prop(`violence.leaves${i}`, x, Y.bank, lz));
 k.prop('violence.wound', TRUNKS[9][0] - 0.35, Y.bank + 1.62, TRUNKS[9][1] + 0.25, -0.5);
 k.prop('violence.bush', P.bush.x, Y.bank, P.bush.z);
 
-const BROW: EnemySpawn[] = [{ id: 'm3', kind: 'brute', p: at(5, Y.brow, -62), yaw: Math.PI, group: 'brow' }];
 const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa36b, keyDir: at(-0.6, 0.6, 0.42), ambient: 0x4b4452, accent: 0x5a160c, weather: 'none' };
 /** Fire falls where you were going to be half a second from now. Sprint and it lands behind you; walk or stand and it does not (14.28-39, 15.37-39). */
 const fire = (id: string, every: number, warn: number, radius: number): Strikes => ({ id, every, warn, radius, damage: 14, zone: zone(0, Y.sand - 0.2, -476, 120, 2.4, 151) });
 
 export default level(k, {
   id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
-  ...(GUARDED ? { guardians: GUARDIANS } : {}),
+  guardians: GUARDIANS,
   leaps: [{ zone: zone(40, Y.ledge + 1, -595.5, 6, 3, 5), to: P.land }],
   strikes: [
     { id: 'stones', every: 1.3, warn: 1, radius: 2.1, damage: 15, zone: zone(0, -18, -118, 60, 50, 100) },
@@ -115,7 +115,7 @@ export default level(k, {
     fire('fire', 0.95, 0.95, 1.8), fire('fire2', 2.3, 1.15, 2.4),
   ],
   enemies: [
-    ...(GUARDED ? [] : BROW), { id: 'c1', kind: 'umbra', p: at(-4, Y.bank, -176), yaw: 0, group: 'bank' }, { id: 'c2', kind: 'hound', p: at(3, Y.bank, -190), yaw: Math.PI, group: 'bank', dormant: true }, { id: 'c4', kind: 'archer', p: at(1, Y.bank, -195), yaw: Math.PI, group: 'bank', dormant: true },
+    { id: 'c1', kind: 'umbra', p: at(-4, Y.bank, -176), yaw: 0, group: 'bank' }, { id: 'c2', kind: 'hound', p: at(3, Y.bank, -190), yaw: Math.PI, group: 'bank', dormant: true }, { id: 'c4', kind: 'archer', p: at(1, Y.bank, -195), yaw: Math.PI, group: 'bank', dormant: true },
     { id: 'i1', kind: 'umbra', p: at(2, -46, -254), yaw: Math.PI, group: 'isle' }, { id: 'i3', kind: 'umbra', p: at(6, -46, -260), yaw: Math.PI, group: 'isle2', dormant: true },
     { id: 's2', kind: 'umbra', p: at(17, Y.dike, -459), yaw: 1.6, group: 'pier' }, { id: 's3', kind: 'hound', p: at(20, Y.dike, -470), yaw: 1.6, group: 'pier2', dormant: true }, { id: 's4', kind: 'hound', p: at(19, Y.dike, -455), yaw: 1.6, group: 'pier2', dormant: true },
   ],
@@ -123,7 +123,7 @@ export default level(k, {
     { id: 'start', actions: [{ do: 'objective', text: 'Go down by the broken cliff' }] },
     { id: 'view', zone: zone(3, 10, -30.5, 12, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'River, wood and sand. Each has its own law' }] },
     { id: 'brow', zone: zone(0, Y.brow + 1, -44, 34, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.minotaur' }, { do: 'objective', text: 'Run to the passage' }] },
-    { id: 'passage', zone: zone(5, 2, -71, 12, 14, 7), ...(GUARDED ? { after: 'minotaur.won' } : {}), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
+    { id: 'passage', zone: zone(5, 2, -71, 12, 14, 7), after: 'minotaur.won', actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
     { id: 'slide2', zone: zone(0, -21, -108, 60, 12, 14), actions: [{ do: 'checkpoint' }] },
     { id: 'foot', zone: zone(0, Y.bank + 5, -172, 64, 12, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: false }, { do: 'strikes', id: 'arrows', on: true }, { do: 'objective', text: 'Get off the open slope. The archers have seen you' }] },
     { id: 'bankWave', zone: zone(0, Y.bank + 1, -186, 64, 4, 16), actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'spawn', group: 'bank' }] },

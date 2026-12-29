@@ -29,8 +29,8 @@ export function thorn(seed: number, detail = 1): BufferGeometry {
 export function wood(rand: () => number): Group {
   const out = new Group(), near = [thorn(3), thorn(11), thorn(29)], far = [thorn(5, 0), thorn(17, 0)], lots = (g: BufferGeometry, list: [number, number, number][], shadow: boolean) => {
     // Cut the wood in strips along the way, so that what lies behind the camera is not drawn.
-    const strips = new Map<number, [number, number, number][]>(); for (const t of list) { const k = Math.floor(-t[1] / 34); (strips.get(k) ?? strips.set(k, []).get(k)!).push(t); }
-    for (const l of strips.values()) { const m = new InstancedMesh(g, bark(), l.length); l.forEach(([x, z, s], i) => { m.setMatrixAt(i, new Matrix4().compose(new Vector3(x, Y.bank, z), new Quaternion().setFromEuler(new Euler(0, rand() * 6.28, 0)), new Vector3(s, s * (0.9 + rand() * 0.25), s))); m.setColorAt(i, new Color().setScalar(0.75 + rand() * 0.5)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.z = l.reduce((a, t) => a + t[1], 0) / l.length; out.add(m); }
+    const strips = new Map<number, [number, number, number][]>(); for (const t of list) { const k = Math.floor(-t[1] / 24); (strips.get(k) ?? strips.set(k, []).get(k)!).push(t); }
+    for (const l of strips.values()) { const m = new InstancedMesh(g, bark(), l.length); l.forEach(([x, z, s], i) => { m.setMatrixAt(i, new Matrix4().compose(new Vector3(x, Y.bank, z), new Quaternion().setFromEuler(new Euler(0, rand() * 6.28, 0)), new Vector3(s, s * (0.9 + rand() * 0.25), s))); m.setColorAt(i, new Color().setScalar(0.75 + rand() * 0.5)); }); m.castShadow = m.userData.near = shadow; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.z = l.reduce((a, t) => a + t[1], 0) / l.length; out.add(m); }
   };
   near.forEach((g, i) => lots(g, TRUNKS.filter((_, j) => j % 3 === i), true));
   const wild: [number, number, number][] = []; for (let i = 0; i < 112; i++) { const s = i % 2 ? 1 : -1; wild.push([s * (27.5 + Math.pow(rand(), 1.6) * 34), -294 - rand() * 98, 1 + rand() * 0.7]); }

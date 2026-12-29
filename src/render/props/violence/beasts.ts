@@ -62,12 +62,14 @@ const painted = (l: Lump[], cell: number) => sculpt(l, cell, (_x, y, _z, ny) => 
 export class Crowd {
   root = new Group(); private body; private thigh; private shin; private arm; private m = new Matrix4(); private q = new Matrix4(); private r = new Matrix4();
   private n: number; private dog: boolean;
-  constructor(n: number, dog = false, lean = 0.35) {
+  constructor(n: number, dog = false, lean = 0.35, /** Larger is cheaper: for figures never seen close. */ coarse = 1) {
     this.n = n; this.dog = dog;
-    const mat = dog ? hide('hound', { rough: 0.55 }) : hide('shade'), ink = (l: Lump[], c: number) => dog ? sculpt(l, c, (_x, _y, _z, ny) => mixc(C(0x050505), C(0x24201f), ny * 0.7 + 0.2)) : painted(l, c), inst = (g: BufferGeometry, k: number) => { const m = new InstancedMesh(g, mat, k); m.frustumCulled = false; m.castShadow = false; this.root.add(m); return m; };
+    const mat = dog ? hide('hound', { rough: 0.55 }) : hide('shade'), ink = (l: Lump[], c: number) => dog ? sculpt(l, c * coarse, (_x, _y, _z, ny) => mixc(C(0x050505), C(0x24201f), ny * 0.7 + 0.2)) : painted(l, c * coarse), inst = (g: BufferGeometry, k: number) => { const m = new InstancedMesh(g, mat, k); m.frustumCulled = false; m.castShadow = false; this.root.add(m); return m; };
     this.body = inst(ink(dog ? [limb([0, 0, 0.42], [0, 0.03, -0.28], 0.13, 0.19, 0.12), limb([0, 0.05, -0.35], [0, 0.24, -0.66], 0.13, 0.09, 0.1), egg([0, 0.28, -0.74], [0.09, 0.09, 0.13], 0.05), limb([0, 0.27, -0.82], [0, 0.2, -1.02], 0.065, 0.04, 0.03), ...mirror([limb([0.06, 0.34, -0.68], [0.09, 0.44, -0.6], 0.035, 0.01, 0.02)]), ...chain([[0, 0.05, 0.5], [0, 0.1, 0.75], [0, 0.24, 0.95]], [0.045, 0.025, 0.012])] : shadeBody(lean), dog ? 0.04 : 0.05), n);
-    this.thigh = inst(ink([limb([0, 0, 0], [0, dog ? -0.27 : -0.44, 0], dog ? 0.09 : 0.095, 0.055, 0.03)], 0.045), n * (dog ? 4 : 2)); this.shin = inst(ink([limb([0, 0, 0], [0, dog ? -0.3 : -0.42, 0], 0.052, 0.034, 0.03), egg([0, dog ? -0.31 : -0.44, -0.05], [0.04, 0.03, 0.1], 0.03)], 0.036), n * (dog ? 4 : 2)); this.arm = dog ? null : inst(painted([limb([0, 0, 0], [0.02, -0.27, 0.05], 0.05, 0.04, 0.03), limb([0.02, -0.27, 0.05], [0, -0.42, -0.14], 0.038, 0.026, 0.03)], 0.036), n * 2);
+    this.thigh = inst(ink([limb([0, 0, 0], [0, dog ? -0.27 : -0.44, 0], dog ? 0.09 : 0.095, 0.055, 0.03)], 0.045), n * (dog ? 4 : 2)); this.shin = inst(ink([limb([0, 0, 0], [0, dog ? -0.3 : -0.42, 0], 0.052, 0.034, 0.03), egg([0, dog ? -0.31 : -0.44, -0.05], [0.04, 0.03, 0.1], 0.03)], 0.036), n * (dog ? 4 : 2)); this.arm = dog ? null : inst(painted([limb([0, 0, 0], [0.02, -0.27, 0.05], 0.05, 0.04, 0.03), limb([0.02, -0.27, 0.05], [0, -0.42, -0.14], 0.038, 0.026, 0.03)], 0.036 * coarse), n * 2);
   }
+  /** For those who stand in something up to the waist. */
+  legless() { this.thigh.visible = this.shin.visible = false; return this; }
   /** Place one figure. `ph` is how far it has run, in strides; `run` 0..1 is how hard. */
   set(i: number, x: number, y: number, z: number, yaw: number, ph: number, run: number, s = 1) {
     const { m, q, r, dog } = this, a = ph * Math.PI * 2, hip = dog ? 0.58 : 0.9 - run * 0.05, bob = Math.abs(Math.sin(a)) * 0.07 * run; m.makeRotationY(yaw).scale({ x: s, y: s, z: s } as never).setPosition(x, y, z);
