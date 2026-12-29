@@ -74,7 +74,7 @@ export const MATTER = {
   slab: clad(SLAB),
   road: clad({ side: 'wall', top: 'floor', tint: 0xb9b1b0, deep: 1.4 }),
   iron: clad({ side: 'wall', top: 'floor', tint: 0x9a9298, light: 0.8, deep: 1.5, size: 11 }),
-  crag: stone({ pale: 0x5d514e, dark: 0x1c181a, course: 99, brick: 99, depth: 1.5 }),
+  crag: stone({ pale: 0x5d5552, dark: 0x1c1a1c, course: 99, brick: 99, depth: 1.5, heat: 0.22 }),
   char: stone({ pale: 0x4a4344, dark: 0x141114, course: 99, brick: 99, depth: 0.7, heat: 0, cracks: 0.05 }),
   plate: stone({ pale: 0x6e6a6c, dark: 0x1d1b1e, course: 99, brick: 99, depth: 0.5, heat: 0, metal: 0.65, rough: 0.46 }),
 };

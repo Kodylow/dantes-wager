@@ -24,32 +24,24 @@ function rampart(bag: Bag, b: Box, r: () => number) {
   // Dressed corners, long and short by turns, some of them fallen.
   for (let y = foot, i = 0; y < b.top - 0.75; i++) { const h = 0.46 + r() * 0.2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { if (r() < 0.16) continue; const long = (i + (sx * sz > 0 ? 1 : 0)) % 2, w = Math.min(b.w * 0.3, long ? 1.15 : 0.6) + r() * 0.12, d = Math.min(b.d * 0.3, long ? 0.6 : 1.15) + r() * 0.12, out = 0.02 + r() * 0.05; bag.add(D, b.w < 9 ? block(w, h - 0.03, d, 0.06) : plain(w, h - 0.03, d), b.x + sx * (b.w / 2 - w / 2 + out), y + h / 2, b.z + sz * (b.d / 2 - d / 2 + out)); } y += h; }
   for (const s of [-1, 1]) for (const onX of [false, true]) {
-    const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2, place = (m: Material, g: BufferGeometry, along: number, y: number, out: number, ry = 0, cast = true) => bag.add(m, g, b.x + (onX ? s * (half + out) : along), y, b.z + (onX ? along : s * (half + out)), ry, cast);
-    for (let y = b.top - 1.15; y > foot + 0.4; y -= 0.78 + r() * 0.24) for (let o = -len / 2 + 0.75 + r() * 0.5; o < len / 2 - 0.6; o += 0.85 + r() * 1.1) { const w = 0.34 + r() * 0.5, h = 0.17 + r() * 0.13, out = 0.13 + r() * 0.12; place(D, plain(onX ? 0.5 : w, h, onX ? w : 0.5), o, y + (r() - 0.5) * 0.16, out - 0.25, (r() - 0.5) * 0.12); }
+    const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2, thin = Math.max(1, Math.sqrt(len * (b.top - foot) / 130)), place = (m: Material, g: BufferGeometry, along: number, y: number, out: number, ry = 0, cast = true) => bag.add(m, g, b.x + (onX ? s * (half + out) : along), y, b.z + (onX ? along : s * (half + out)), ry, cast);
+    for (let y = b.top - 1.15; y > foot + 0.4; y -= 0.78 + r() * 0.24) for (let o = -len / 2 + 0.75 + r() * 0.5; o < len / 2 - 0.6; o += (0.85 + r() * 1.1) * thin) { const w = 0.34 + r() * 0.5, h = 0.17 + r() * 0.13, out = 0.13 + r() * 0.12; place(D, plain(onX ? 0.5 : w, h, onX ? w : 0.5), o, y + (r() - 0.5) * 0.16, out - 0.25, (r() - 0.5) * 0.12); }
     // Arrow loops, long dark.
     if (len > 5 && b.top - foot > 7) for (let o = -len / 2 + 2.4 + r(); o < len / 2 - 2; o += 4.5 + r() * 4) { const y = foot + 4 + r() * Math.max(0, b.top - foot - 7); place(VOID, plain(onX ? 0.05 : 0.26, 1.7, onX ? 0.26 : 0.05), o, y, -0.05, 0, false); for (const e of [-1, 1]) place(D, block(onX ? 0.3 : 0.24, 2, onX ? 0.24 : 0.3, 0.05), o + e * 0.26, y, 0); place(D, block(onX ? 0.36 : 0.95, 0.3, onX ? 0.95 : 0.36, 0.06), o, y + 1.05, 0); }
   }
   for (const [w, d, x, z] of [[b.w + 0.2, 0.7, 0, -1], [b.w + 0.2, 0.7, 0, 1], [0.7, b.d - 1.2, -1, 0], [0.7, b.d - 1.2, 1, 0]]) { const n = Math.max(1, Math.round((z ? w : d) / 1.5)), one = (z ? w : d) / n; for (let i = 0; i < n; i++) { const o = (i + 0.5) * one - (z ? w : d) / 2, j = r() * 0.05; bag.add(D, block(z ? one - 0.03 : w, 0.34, z ? d : one - 0.03, 0.06), b.x + (z ? o : x * (b.w / 2 - 0.25 + j)), b.top - 0.17, b.z + (z ? z * (b.d / 2 - 0.25 + j) : o)); } }
   bag.add(MATTER.road, block(b.w - 0.9, 0.3, b.d - 0.9, 0.03), b.x, b.top - 0.16, b.z);
 }
-/** Five ways of marking a lid, none higher than a boot sole. */
-function relief(bag: Bag, { x, z, w, d, top }: Box, r: () => number) {
-  const M = MATTER.slab, L = Math.min(w, d), kind = Math.floor(r() * 5), put = (a: number, b: number, dx: number, dz: number, ry = 0) => bag.add(M, block(a, 0.06, b, 0.02), x + dx, top + 0.02, z + dz, ry);
-  if (kind === 0) { put(0.42, L * 0.62, 0, 0); put(L * 0.4, 0.42, 0, -L * 0.12); }
-  else if (kind === 1) { put(L * 0.5, 0.3, 0, 0, 0.785); put(0.3, L * 0.5, 0, 0, 0.785); put(0.6, 0.6, 0, 0); }
-  else if (kind === 2) for (let i = 0; i < 6; i++) put(w * (0.34 + r() * 0.3), 0.16, (r() - 0.5) * 0.4, (i - 2.5) * d * 0.115);
-  else if (kind === 3) { put(L * 0.26, L * 0.44, 0, L * 0.06); put(L * 0.17, L * 0.17, 0, -L * 0.27, 0.78); put(L * 0.34, L * 0.1, 0, -L * 0.13); } // a hooded figure worn almost flat
-  else { put(0.16, L * 0.66, 0, 0); put(L * 0.24, 0.16, 0, L * 0.2); put(0.34, 0.34, 0, L * 0.36, 0.78); } // a sword
-}
 /** A sarcophagus on a tall pier, its lid propped open on stubs, burning inside. */
 function tomb(bag: Bag, b: Box, r: () => number) {
   const T = MATTER.tomb, { x, z, w, d, top } = b;
-  bag.add(MATTER.slab, block(w + 0.3, 0.4, d + 0.3, 0.08), x, top - 0.2, z); bag.add(T, block(w, 0.16, d, 0.05), x, top - 0.48, z); rim(bag, b);
-  relief(bag, b, r);
+  if (Math.min(w, d) > 8) { bag.add(MATTER.road, block(w - 1.7, 0.4, d - 1.7, 0.02), x, top - 0.2, z); for (const s of [-1, 1]) { const n = Math.round(w / 2.2), m = Math.round((d - 1.7) / 2.2); for (let i = 0; i < n; i++) bag.add(MATTER.slab, block((w + 0.3) / n - 0.03, 0.4, 1, 0.07), x + ((i + 0.5) / n - 0.5) * (w + 0.3), top - 0.2, z + s * (d / 2 - 0.35)); for (let i = 0; i < m; i++) bag.add(MATTER.slab, block(1, 0.4, (d - 1.7) / m - 0.03, 0.07), x + s * (w / 2 - 0.35), top - 0.2, z + ((i + 0.5) / m - 0.5) * (d - 1.7)); } }
+  else bag.add(MATTER.slab, block(w + 0.3, 0.4, d + 0.3, 0.08), x, top - 0.2, z);
+  bag.add(T, block(w, 0.16, d, 0.05), x, top - 0.48, z); rim(bag, b);
   bag.add(EMBER, block(w - 0.7, 0.66, d - 0.7), x, top - 0.86, z, 0, false);
   sides(b, 1.9, 0.4, (px, pz) => bag.add(T, block(0.34, 0.62, 0.34, 0.04), x + (px - x) * 0.93, top - 0.86, z + (pz - z) * 0.93));
   bag.add(T, block(w, 0.24, d, 0.08), x, top - 1.28, z); bag.add(T, block(w - 0.4, 2, d - 0.4), x, top - 2.4, z);
-  sides(b, 1.25, 0.25, (px, pz, onX, i) => { bag.add(T, block(0.26, 2, 0.26, 0.05), x + (px - x) * 0.97, top - 2.4, z + (pz - z) * 0.97); if (r() < 0.45 && i) { const s = onX ? Math.sign(px - x) : Math.sign(pz - z); bag.add(EMBER, block(onX ? 0.05 : 0.3, 1.05, onX ? 0.3 : 0.05, 0.01), onX ? x + s * (w / 2 - 0.19) : px - 0.62, top - 2.35, onX ? pz - 0.62 : z + s * (d / 2 - 0.19), 0, false); } });
+  sides(b, 1.25, 0.25, (px, pz, onX, i) => { bag.add(T, block(0.26, 2, 0.26, 0.05), x + (px - x) * 0.97, top - 2.4, z + (pz - z) * 0.97); });
   bag.add(T, block(w + 0.4, 0.4, d + 0.4, 0.12), x, top - 3.5, z);
   const deep = top - 3.7 - FIRE_Y + 1; bag.add(T, block(w - 0.9, deep, d - 0.9, 0.15), x, top - 3.7 - deep / 2, z);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) bag.add(T, block(1, deep, 1, 0.12), x + sx * (w / 2 - 0.5), top - 3.7 - deep / 2, z + sz * (d / 2 - 0.5));

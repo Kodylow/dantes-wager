@@ -91,7 +91,7 @@ export function breath(): Object3D {
     const base = vec3(w.zone.c.x, w.zone.c.y - 2.6, w.zone.c.z).add(dir.mul(u.sub(0.5).mul(L))).add(across.mul(s.y.sub(0.5).mul(W))).add(vec3(0, s.z.sub(0.5).mul(7).add(sin(u.mul(7).add(s.y.mul(30))).mul(0.35)), 0));
     const view = cameraPosition.sub(base).normalize(), wide = cross(dir, view).normalize();
     m.positionNode = base.add(dir.mul(c.x.sub(0.5).mul(len))).add(wide.mul(c.y.sub(0.5).mul(s.w.mul(s.w).mul(0.028).add(0.012))));
-    const soft = smoothstep(0, 0.5, c.x).mul(smoothstep(1, 0.8, c.x)).mul(smoothstep(0.5, 0.15, abs(c.y.sub(0.5)))).mul(smoothstep(0, 0.12, u)).mul(smoothstep(1, 0.85, u)).mul(smoothstep(2.5, 7, cameraPosition.distance(positionWorld)));
+    const soft = smoothstep(0, 0.5, c.x).mul(smoothstep(1, 0.8, c.x)).mul(smoothstep(0.5, 0.15, abs(c.y.sub(0.5)))).mul(smoothstep(0, 0.12, u)).mul(smoothstep(1, 0.85, u)).mul(smoothstep(4, 13, cameraPosition.distance(positionWorld)));
     m.colorNode = (inward ? vec3(0.34, 0.36, 0.42) : vec3(1.5, 0.42, 0.08)).mul(soft).mul(on); m.fog = false;
     const air = new Mesh(n, m); air.frustumCulled = false; g.add(air);
     const lids: Group[] = [];

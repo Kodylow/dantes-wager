@@ -6,6 +6,7 @@ import { FIRE_Y, PLAN } from '../../../levels/heresy/plan.ts';
 import { rng } from '../../../sim/math.ts';
 import { mx_noise_float as soft } from '../../noise.ts';
 import { readScan } from '../../skins/scans.ts';
+import { UNSEEN } from '../../arena/place.ts';
 import { noise } from './geo.ts';
 import { LAND, U, alive, loadStone } from './matter.ts';
 
@@ -63,17 +64,17 @@ function carved(n: N, l: N, grain: boolean): MeshStandardNodeMaterial {
   // Ash settles on what faces the sky, soot climbs from the fire, damp dark rises from the ground.
   const dust = smoothstep(0.55, 0.95, up.y).mul(broad.mul(0.8).add(0.1)), soot = smoothstep(0.05, 0.55, fire).mul(0.5), foot = smoothstep(0.7, -0.1, high.add(broad.mul(0.5)));
   const tint = mix(vec3(0.21, 0.185, 0.165), vec3(0.36, 0.325, 0.29), s.mul(0.6).add(broad.mul(0.5))), stone = mix(tint.mul(c), vec3(0.3, 0.29, 0.285).mul(c.mul(0.4).add(0.6)), dust).mul(float(1).sub(soot)).mul(float(1).sub(foot.mul(0.55)));
-  m.colorNode = stone.mul(ao.mul(0.6).add(0.4)); m.aoNode = ao; m.roughnessNode = r; m.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
+  m.colorNode = stone.mul(ao.mul(0.6).add(0.4)); m.aoNode = ao.max(0.02); m.roughnessNode = r; m.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
   const near = ground.at(positionWorld), warmth = near.x.mul(near.x).mul(SPILL.top), catches = float(0.55).sub(world.y.mul(0.45)).mul(smoothstep(3.4, 0, high)), on = alive(positionWorld.x);
-  m.emissiveNode = stone.mul(WARM).mul(fire.mul(1.9).add(warmth.mul(catches).mul(ao).mul(0.9))).mul(flick(s)).mul(on); return m;
+  m.emissiveNode = stone.mul(WARM).mul(fire.mul(1.9).add(warmth.mul(catches).mul(ao).mul(1.8))).mul(flick(s)).mul(on); return m;
 }
 /** The burnt ground: scanned ash, coals where it still burns, and the firelight the tombs were baked with. */
 function ash(): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial(), p = positionWorld, n = normalWorldGeometry, slow = mx_noise_float(p.mul(0.07)).mul(0.5).add(0.5), patch = mx_noise_float(p.mul(0.31).add(5)).mul(0.5).add(0.5), g = readScan('earth', p, vec3(0, 1, 0), slow, 2.6), lum = luminance(g.c), q = ground.at(p), light = q.x.mul(q.x).mul(SPILL.top), shut = q.y;
-  const base = mix(vec3(0.075, 0.068, 0.068), vec3(0.2, 0.19, 0.185), patch.mul(0.7).add(slow.mul(0.4))).mul(mix(vec3(lum), g.c, 0.4)).mul(shut);
-  const world = normalize(n.sub(g.g.sub(n.mul(dot(g.g, n))).mul(1.15))); m.colorNode = base; m.aoNode = shut; m.roughnessNode = g.r.mul(0.35).add(0.55); m.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
+  const base = mix(vec3(0.06, 0.054, 0.053), vec3(0.17, 0.155, 0.148), patch.mul(0.7).add(slow.mul(0.4))).mul(mix(vec3(lum), g.c, 0.4)).mul(shut);
+  const world = normalize(n.sub(g.g.sub(n.mul(dot(g.g, n))).mul(1.15))); m.colorNode = base; m.aoNode = shut.max(0.02); m.roughnessNode = g.r.mul(0.35).add(0.55); m.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
   const burnt = smoothstep(0.52, 0.8, mx_noise_float(p.mul(0.11).add(17)).mul(0.5).add(0.5).add(light.mul(0.25))), coal = smoothstep(0.75, 0.25, lum).mul(burnt).mul(sin(U.fire.mul(1.7).add(patch.mul(23))).mul(0.3).add(0.7));
-  m.emissiveNode = base.mul(WARM).mul(light.mul(world.y.mul(0.5).add(0.75))).mul(2.4).mul(flick(slow)).add(vec3(1.3, 0.2, 0.02).mul(coal).mul(0.9).mul(float(1).sub(U.still.mul(0.6)))).mul(alive(p.x)); return m;
+  m.emissiveNode = base.mul(WARM).mul(light.mul(world.y.mul(0.5).add(0.75))).mul(7).mul(flick(slow)).add(vec3(1.3, 0.2, 0.02).mul(coal).mul(0.9).mul(float(1).sub(U.still.mul(0.6)))).mul(alive(p.x)); return m;
 }
 /** The coals at the bottom of each tomb. */
 function coals(): MeshBasicNodeMaterial {
@@ -85,7 +86,7 @@ function distant(): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }), a = attribute('tAt', 'vec4'), s = varying(attribute('tSeed', 'float')), c = uv(), to = cameraPosition.sub(a.xyz), side = normalize(cross(vec3(0, 1, 0), to)), d = varying(to.length());
   m.positionNode = a.xyz.add(side.mul(positionGeometry.x.mul(a.w).mul(1.9))).add(vec3(0, positionGeometry.y.mul(a.w).mul(s.mul(1.4).add(1.7)), 0));
   const rise = U.fire.mul(1.5), n = mx_noise_float(vec3(c.x.mul(3.1).add(s.mul(40)), c.y.mul(2.2).sub(rise), s.mul(9))).add(mx_noise_float(vec3(c.x.mul(7).add(s.mul(70)), c.y.mul(5).sub(rise.mul(1.9)), s.mul(5))).mul(0.5)), body = float(1).sub(c.x.sub(0.5).abs().mul(2.5)).sub(c.y.mul(0.95)).add(n.mul(0.75)), f = smoothstep(0, 0.6, body).mul(smoothstep(0, 0.1, c.y)).mul(smoothstep(1, 0.7, c.y));
-  m.colorNode = mix(vec3(0.7, 0.07, 0.006), vec3(2.6, 0.95, 0.2), f.mul(f)).mul(f).mul(smoothstep(52, 74, d)).mul(smoothstep(330, 120, d)).mul(flick(s)).mul(alive(varying(a.x))); m.fog = false; return m;
+  m.colorNode = mix(vec3(0.7, 0.07, 0.006), vec3(2.6, 0.95, 0.2), f.mul(f)).mul(f).mul(smoothstep(52, 74, d)).mul(smoothstep(240, 120, d)).mul(flick(s)).mul(alive(varying(a.x))); m.fog = false; return m;
 }
 
 /** One kind of stone drawn many times. The list is written again whenever the eye has moved. */
@@ -134,9 +135,9 @@ export function plain(): Object3D {
   g.userData.ready = (async () => {
     const tl = new TextureLoader(), get = async (n: string) => { const t = await tl.loadAsync(`${DIR}${n}.webp`); t.flipY = false; t.anisotropy = 4; return t; };
     const [file, n, l, spill] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}tombs.glb`), get('tombs-n'), get('tombs-l'), get('tombs-ash'), loadStone()]); LAND.map.value = lightAsh(spill.image as CanvasImageSource); spill.dispose();
-    const fine = carved(texture(n), texture(l), true), rough = carved(texture(n), texture(l), false), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = false; { const a = attribute('tAt', 'vec4'), q = attribute('tTurn', 'vec4'); ghost.positionNode = turn(q, positionGeometry.mul(a.w)).add(a.xyz); }
+    const fine = carved(texture(n), texture(l), true), rough = carved(texture(n), texture(l), false), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; { const a = attribute('tAt', 'vec4'), q = attribute('tTurn', 'vec4'); ghost.positionNode = turn(q, positionGeometry.mul(a.w)).add(a.xyz); }
     const near: Flock[] = [], far: Flock[] = [], cast: Flock[] = []; file.scene.updateMatrixWorld(true);
-    file.scene.traverse(o => { const m = o as Mesh; if (!m.isMesh) return; const name = /^(tomb|far)\d/.test(m.name) ? m.name : m.parent!.name, i = Number(name.slice(-1)), q = flat(m.geometry, m.matrixWorld); if (name.startsWith('tomb')) near[i] = new Flock(q, fine, 60); else { far[i] = new Flock(q, rough, 700); cast[i] = new Flock(q, ghost, 40); cast[i].mesh.castShadow = true; cast[i].mesh.receiveShadow = false; } });
+    file.scene.traverse(o => { const m = o as Mesh; if (!m.isMesh) return; const name = /^(tomb|far)\d/.test(m.name) ? m.name : m.parent!.name, i = Number(name.slice(-1)), q = flat(m.geometry, m.matrixWorld); if (name.startsWith('tomb')) near[i] = new Flock(q, fine, 60); else { far[i] = new Flock(q, rough, 700); cast[i] = new Flock(q, ghost, 40); cast[i].mesh.castShadow = true; cast[i].mesh.receiveShadow = false; cast[i].mesh.layers.set(UNSEEN); } });
     const bedG = new PlaneGeometry(1.8, 4, 3, 7).rotateX(-Math.PI / 2), P = bedG.getAttribute('position'); for (let i = 0; i < P.count; i++) P.setY(i, 0.72 + noise(P.getX(i) * 1.3, 2, P.getZ(i) * 1.3) * 0.3); const beds = new Flock(bedG, coals(), 1800), cards = new Flock(new PlaneGeometry(1, 1).translate(0, 0.5, 0), distant(), 2400); cards.mesh.renderOrder = 4;
     const all = [...near, ...far, ...cast, beds, cards], eye = new Vector3(1e9, 0, 0), look = new Vector3(), now = new Vector3(), dir = new Vector3(), view = new Matrix4(), seen = new Frustum(), ball = new Sphere(), lift = new Vector3(); let fresh = 0;
     // A list written half way through a picture may miss that picture; sending it once more costs nothing.
@@ -145,8 +146,8 @@ export function plain(): Object3D {
     const fill = (camera: Camera) => {
       now.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(dir); if (now.distanceTo(eye) < 0.5 && dir.dot(look) > 0.9995) return; eye.copy(now); look.copy(dir); fresh = 2; seen.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const f of all) f.begin();
       const close: { t: Tomb; d: number }[] = [];
-      for (const t of tombs) { const d = t.p.distanceTo(now); if (d > 340) continue; if (d < 46) cast[t.kind].put(t.p, t.k, t.q, t.seed); ball.set(t.p, t.k * 4 + 2); if (!seen.intersectsSphere(ball)) continue; if (d < 50) close.push({ t, d: d / t.k }); else far[t.kind].put(t.p, t.k, t.q, t.seed); beds.put(t.p, t.k, t.q, t.seed); if (d > 52) cards.put(lift.set(0, 0.8 * t.k, 0).applyQuaternion(t.q).add(t.p), t.k, up, t.seed); }
-      close.sort((a, b) => a.d - b.d).forEach(({ t }, i) => (i < 56 ? near : far)[t.kind].put(t.p, t.k, t.q, t.seed)); for (const f of fires) { const d = f.p.distanceTo(now); if (d > 52 && d < 300) cards.put(f.p, f.size * 1.3, up, f.seed); } for (const f of all) f.end();
+      for (const t of tombs) { const d = t.p.distanceTo(now); if (d > 240) continue; if (d < 46) cast[t.kind].put(t.p, t.k, t.q, t.seed); ball.set(t.p, t.k * 4 + 2); if (!seen.intersectsSphere(ball)) continue; if (d < 50) close.push({ t, d: d / t.k }); else far[t.kind].put(t.p, t.k, t.q, t.seed); beds.put(t.p, t.k, t.q, t.seed); if (d > 52) cards.put(lift.set(0, 0.8 * t.k, 0).applyQuaternion(t.q).add(t.p), t.k, up, t.seed); }
+      close.sort((a, b) => a.d - b.d).forEach(({ t }, i) => (i < 44 ? near : far)[t.kind].put(t.p, t.k, t.q, t.seed)); for (const f of fires) { const d = f.p.distanceTo(now); if (d > 52 && d < 260) cards.put(f.p, f.size * 1.3, up, f.seed); } for (const f of all) f.end();
     };
     land.onBeforeRender = (_r, _s, camera) => fill(camera); for (const f of all) { f.mesh.onBeforeRender = land.onBeforeRender; g.add(f.mesh); }
   })(); return g;

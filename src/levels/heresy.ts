@@ -13,7 +13,7 @@ import { HERE, stands } from './springs.ts';
  *  The portal of the future: a front of dark that puts out every fire as it passes, felt from ahead, since the player runs with their back to it.
  *  Light: a light on each burning lid for as long as it burns. */
 /** One pale, dead light from above and fire from below: the stone stays stone, and orange belongs to the fire alone. */
-const FURNACE: Mood = { sky: 0x07060a, fog: 0x1c0c0a, fogDensity: 0.0075, key: 0x6d83a6, sun: 6.2, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0xb23a12, weather: 'ash' };
+const FURNACE: Mood = { sky: 0x07060a, fog: 0x1c0c0a, fogDensity: 0.0075, key: 0x6d83a6, sun: 6.2, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0x9a3a18, weather: 'ash' };
 const umbra = (id: string, x: number, y: number, z: number, yaw: number, group: string, o: object = {}) => ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw, group, ...o });
 
 PLAN.solids.push(...stands('heresy')); PLAN.prop('braziers:heresy', 0, 0, 0);
