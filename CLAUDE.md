@@ -1,5 +1,5 @@
 # Inferno
-Third-person action-adventure through Dante's Hell, in the browser. TypeScript, three.js 0.188 (`three/webgpu`, TSL), Vite. Read `docs/PLAN.md` for the design and `docs/SWARM.md` for how work is split.
+Third-person action-adventure through Dante's Hell, in the browser. TypeScript, three.js 0.188 (`three/webgpu`, TSL), Vite. Read `docs/PLAN.md` for the design and `docs/LEVELS.md` for the level briefs, and `docs/BUILD.md` for how parallel threads branch, own files and merge (`docs/SWARM.md` covers agents sharing one folder).
 
 ## Commands
 - `npm run check`: types and tests. Must pass before any commit.

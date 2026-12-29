@@ -9,9 +9,9 @@
 | **2. All circles** | About four per level, 48 in all | All twelve levels at once, in the groups below | Each level passes the checks in "Done for any level" |
 | **3. Whole game** | 6 | Continuity, pacing, speed, bugs | A stranger plays from the wood to the stars |
 
-Kody chose on 29 December to build all twelve levels at once instead of finishing one first.
+Kody chose on 29 December to build all twelve levels at once, then asked for more agents and more ambition. The levels are built in this project, each in its own thread. `docs/BUILD.md` has the branches, ownership and limits; `docs/LEVELS.md` has the briefs.
 
-Wave 1 was started by the earlier session on 29 December. Nobody else edits `src/` until it is pushed.
+Wave 1 is being finished by the earlier session, which pushes it to `main` and stops.
 
 ## Wave 2: the circles
 Each level has three files that nobody else touches: `src/levels/<id>.ts`, `src/story/<id>.ts`, `src/render/props/<id>.ts`. That is why this wave can be wide. Each level gets a builder, then a scene-and-dressing artist, then a critic who built neither.
