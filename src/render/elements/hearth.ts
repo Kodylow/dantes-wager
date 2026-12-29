@@ -3,7 +3,7 @@ import { camRight, drawn, glaze, strip } from '../fx/env.ts';
 import { tsl, type N } from '../post/nodes.ts';
 import { cellAt, field, liquidAt } from './field.ts';
 import { march } from './flame.ts';
-import { COARSE, Fluid } from './fluid.ts';
+import { BEAT, COARSE, Fluid, LONG } from './fluid.ts';
 import { chance, ramp, Step } from './gpu.ts';
 import { sceneDistance } from './screen.ts';
 const { attribute, cameraPosition, float, floor, Fn, fract, instanceIndex, mix, mod, normalize, positionGeometry, positionWorld, select, texture, uniform, uv, varying, vec2, vec3 } = tsl;
@@ -16,7 +16,7 @@ export interface Hearth { x: number; y: number; z: number; /** Width of its bed,
  * other fire is that film, each a different moment behind, turned and scaled. Nothing loops, because the film never repeats.
  */
 export class Hearths {
-  readonly meshes: Mesh[]; private fluid = new Fluid(COARSE, 8); private film = new RenderTarget(CW * COLS, CH * ROWS, { depthBuffer: false, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); private shot: Step; private head = uniform(0); private clock = uniform(0); private owed = 0; private frame = 0; private odd = false;
+  readonly meshes: Mesh[]; private fluid = new Fluid(COARSE, 8); private film = new RenderTarget(CW * COLS, CH * ROWS, { depthBuffer: false, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); private shot: Step; private head = uniform(0); private clock = uniform(0); private owed = 0; private frame = 0;
   private spot = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4); private form = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4); private n = 0; private wind = uniform(new Vector3());
   constructor() {
     const f = this.fluid; f.size.value.set(2.2, 3.6, 2.2); f.unrest.value = 1.15; f.lift.value = 11; f.soot.value = 0.35; [[0, 0, 0.42], [0.3, 0.12, 0.28], [-0.32, -0.08, 0.28], [0.04, -0.3, 0.24]].forEach(([x, z, r], i) => { f.sources[i].set(x, 0.07, z, r); f.power[i].set(1.05, 0.9, 0, 0); });
@@ -50,10 +50,10 @@ export class Hearths {
   /** Whether anything burns, so the film must run. */ get busy() { return this.n > 0; }
   put(h: Hearth) { if (this.n >= MAX || h.power <= 0.01) return; const i = this.n++; this.spot.setXYZW(i, h.x, h.y, h.z, h.size); this.form.setXYZW(i, h.seed, Math.min(1, h.power * 1.3), h.high ? 1 : 0, 0); }
   end(running: boolean) { for (let i = this.n; i < MAX; i++) this.spot.setW(i, 0); (this.meshes[0].geometry as unknown as { instanceCount: number }).instanceCount = Math.max(1, this.n); this.spot.needsUpdate = this.form.needsUpdate = true; this.meshes[0].visible = this.n > 0; this.meshes[1].visible = running; }
-  /** One step of the fire each sixtieth and one picture each thirtieth. Runs fast at first, to have a film to show. */
+  /** One step of the fire and one picture of it each thirtieth of a second, never two in one frame: a slow frame must not make the next one slower. Runs every frame at first, to have a film to show. True when it did. */
   step(r: WebGPURenderer, dt: number, wind: Vector3) {
-    this.wind.value.lerp(wind, 1 - Math.exp(-dt * 4)); this.owed = Math.min(this.owed + dt, 0.034); let n = 0; while (this.owed >= 1 / 60) { this.owed -= 1 / 60; n++; } if (this.frame < FRAMES) n = Math.max(n, 2);
-    for (let i = 0; i < n; i++) { this.clock.value = (this.clock.value + 1 / 60) % 1000; this.fluid.step(r, 1 / 60); if (this.odd = !this.odd) continue; const k = this.frame++ % FRAMES; this.shot.patch(r, this.film, k % COLS * CW, Math.floor(k / COLS) * CH, CW, CH); this.head.value = this.frame % FRAMES; }
+    this.wind.value.lerp(wind, 1 - Math.exp(-dt * 4)); this.owed += dt; if (this.owed < BEAT && this.frame >= FRAMES) return false; const d = this.frame < FRAMES ? 1 / 30 : Math.min(this.owed, LONG); this.owed = 0;
+    this.clock.value = (this.clock.value + d) % 1000; this.fluid.step(r, d); const k = this.frame++ % FRAMES; this.shot.patch(r, this.film, k % COLS * CW, Math.floor(k / COLS) * CH, CW, CH); this.head.value = this.frame % FRAMES; return true;
   }
   dispose() { this.fluid.dispose(); this.film.dispose(); this.shot.dispose(); }
 }
