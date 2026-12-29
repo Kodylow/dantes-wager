@@ -11,7 +11,7 @@ export type Kind = 'rock' | 'mud' | 'stone' | 'wood' | 'iron' | 'wall' | 'boat' 
 const SKIN: Record<Kind, string> = { rock: 'rock', mud: 'earth', stone: 'masonry', wood: 'bark', iron: 'iron', wall: 'iron', boat: 'bark', door: 'iron', ghost: 'masonry', bars: 'iron', hulk: 'bark', rise: 'masonry' };
 /** The far shore was laid out against the tower, then moved this many metres down the lake so that the boat has water to cross.
  *  Everything past the boat is written in the old numbers and shifted by `down`. The dressing and the story shift by it too. */
-export const SEA = 110;
+export const SEA = 150;
 /** How far the boat has run when Filippo Argenti rises. */
 export const MID = 50;
 const k = new Kit(); let n = 0, down = 0;
@@ -134,16 +134,29 @@ go('leap', 12, 1.2, -233);                                              // onto 
 const aboard = k.solids.length;
 put('boat', 12, 1.2, -236, 9, 18, 2.2);
 put('boat', 7.3, 1.95, -236, 0.5, 18, 2); put('boat', 16.7, 1.95, -236, 0.5, 18, 2); put('boat', 12, 1.55, -227, 9.8, 0.7, 2);   // low enough that a hound can reach whoever stands on them
-put('boat', 12, 1.9, -224.8, 8.4, 3.7, 3); put('boat', 12, 1.9, -246.4, 7.2, 2.8, 3); put('boat', 12, 1.55, -244.7, 7.2, 0.7, 2);   // Phlegyas's stand, the foredeck and its step
+put('boat', 12, 1.9, -224.8, 9.8, 3.7, 3); put('boat', 12, 1.9, -246.4, 7.2, 2.8, 3); put('boat', 12, 1.55, -244.7, 7.2, 0.7, 2);   // Phlegyas's stand, the foredeck and its step
 for (const x of [7.9, 16.1]) put('boat', x, 1.95, -246, 1, 2, 2);                                     // the bows close in
-const PULL = 5.5, REST = 1.2, course = [at(0, 0, 0), at(0, 0, -MID), at(0, 0, -SEA)];              // she runs, stops for Argenti, runs again
-const hull = k.solids.slice(aboard).map(s => k.mover(s, course, { id: `run:${s.id}`, mode: 'once', speed: PULL, pause: REST, off: true })), run = (on: boolean) => hull.map(m => ({ do: 'switch' as const, id: m.id, on }));
-/** Seconds from the first pull until she lies still at MID, inside her rest there. */
-const TO_MID = REST + MID / PULL + REST / 2;
+/** Her course, as offsets from the tower: she stops for Argenti, swings east round a wreck to a chain that shuts the channel, runs on
+ *  without Dante once it is let go, lies off for him to leap back in, and swings home to the quay. */
+export const COURSE = [at(0, 0, 0), at(0, 0, -MID), at(8, 0, -88), at(8, 0, -122), at(0, 0, -SEA)];
+const PULL = 5.5, REST = 1.2;
+const hull = k.solids.slice(aboard).map(s => k.mover(s, COURSE, { id: `run:${s.id}`, mode: 'once', speed: PULL, pause: REST, off: true })), run = (on: boolean) => hull.map(m => ({ do: 'switch' as const, id: m.id, on }));
+/** Seconds from the middle of one rest to the middle of the next, so that she can be switched off lying still. */
+const pull = (leg: number) => REST + Math.hypot(COURSE[leg].x - COURSE[leg - 1].x, COURSE[leg].z - COURSE[leg - 1].z) / PULL, TO_MID = pull(1) + REST / 2;
 down = MID;
 for (const [x, z] of [[9.4, -242], [14.6, -242]]) foe('e', x, 1.2, z, { dormant: true, kind: 'hound' });      // "Away there with the other dogs!" (8.42)
-for (const [x, z] of [[9.5, -229.5], [14.5, -230]]) foe('e2', x, 1.2, z, { dormant: true });                  // over the stern, and they ride with you
 k.ride(hull[0], 1); k.ride(hull[0], 2);
+// The chain across the channel. He has to leave the boat for it, and she does not wait where he left her.
+down = 0;
+put('wood', 7.6, 2.3, -333, 9.2, 16, 7); put('wood', 5, 4.7, -338, 3.4, 3.4, 3); put('wood', 31, 5, -341, 8, 9, 12); put('wood', 12, 3.2, -335.2, 0.4, 5.6, 1.2);   // a bulwark by the windlass, so that a dodge there is not a drowning
+
+foe('e3', 8.7, 2.3, -338.4, { kind: 'brute', yaw: 0 });   // at the windlass with his back turned: whoever climbs the cabin can fall on him
+ foe('e3a', 5, 4.7, -338, { kind: 'archer', yaw: -Math.PI / 2, dormant: true });   // he rises once Dante is across, never while he is in the air
+put('wood', 8, 2.3, -345.5, 2.2, 9, 0.9); put('wood', 7.3, 2.9, -355, 7.8, 10, 6); put('wood', 7, 3.8, -352, 3.4, 0.7, 1);   // a fallen yard, and the last of the wreck, level with where she lies off
+for (const x of [5.4, 9.6]) foe('e4', x, 2.3, -327, { dormant: true, kind: 'hound' });
+go('fight', 9, 2.3, -333); go('interact', 10, 2.3, -339.4); go('run', 8, 2.3, -347); go('run', 9, 2.9, -356);
+down = 122; for (const [x, z] of [[17.5, -229.5], [22.5, -230]]) foe('e2', x, 1.2, z, { dormant: true });      // over the stern, and they ride with you
+k.ride(hull[0], 4);
 down = SEA; go('leap', 12, 1, -260);              // thrown ashore as she strikes
 
 // --- 7. The outworks (8.76–81): "not without making first a circuit wide" ------------------------------------------
@@ -154,6 +167,9 @@ put('iron', -24, 8.6, -268, 10, 1.6, 0.9); go('run', -21, 8.6, -268); go('run', 
 put('iron', -35, 9.6, -270, 6, 6, 16); go('run', -35, 9.6, -270);
 put('iron', -45, 19, -272, 7, 7, 26, true); go('climb', -45, 19, -272);
 put('iron', -55, 15, -272, 5, 5, 22); go('run', -55, 15, -272);
+// "The fire eternal That kindles them within makes them look red" (8.73–75): it breathes out through the seams, in time. Watch it once, then climb between.
+k.jet(far(-9.4, 4.6, -268, 1.6, 2.2, 6), { id: 'breath1', rest: 2.4, warn: 0.9, on: 1.1, dps: 70 });
+k.jet(far(-40.9, 12.4, -272, 1.6, 1.8, 7), { id: 'breath2', rest: 2.6, warn: 0.9, on: 1.1, dps: 70 }); k.jet(far(-40.9, 16, -272, 1.6, 1.8, 7), { id: 'breath3', rest: 2.6, warn: 0.9, on: 1.1, phase: 2.3, dps: 70 });
 put('iron', -65, 11, -270, 5, 5, 18); go('run', -65, 11, -270);
 put('iron', -74, 6.8, -268, 5, 5, 14); go('run', -74, 6.8, -268);
 put('iron', -85, 3, -268, 18, 18, 9);                                     // the outer yard
@@ -248,9 +264,17 @@ export default level(k, {
     { id: 'aboard', zone: zone(12, 2, -236, 9, 4, 18), actions: [save, ...run(true), goal('Let Phlegyas carry you')] },
     { id: 'midway', after: 'aboard', delay: TO_MID, actions: [save, ...run(false), { do: 'cutscene', id: 'styx.argenti' }] },
     { id: 'dogs', after: 'styx.argenti', actions: [{ do: 'spawn', group: 'e' }, goal('Hold the boat'), say('Dogs slip a cut from the front. Turn the lunge, or let it pass and strike.')] },
-    { id: 'again', cleared: 'e', actions: [save, ...run(true)] },
-    { id: 'stern2', after: 'again', delay: 1.5, actions: [{ do: 'spawn', group: 'e2' }, goal('Ride her in, then leap ashore from the prow')] },
-    { id: 'quay', zone: far(12, 2, -262, 20, 4, 12), actions: [save, goal('Go round the moat to the gate of Dis'), say('The walls are iron. The towers are hot from within.')] },
+    { id: 'again', cleared: 'e', actions: [save, { do: 'heal' }, ...run(true)] },
+    { id: 'boom', after: 'again', delay: pull(2), actions: [save, ...run(false), goal('A chain shuts the channel. Get up on the wreck and let it go'), say('He will not lift a hand for you.')] },
+    { id: 'wreck', zone: zone(7.6, 3.3, -333, 9.2, 3, 16), after: 'boom', actions: [save, { do: 'spawn', group: 'e3a' }] },
+    { id: 'boom2', cleared: 'e3', actions: [save, { do: 'heal' }] },
+    { id: 'letgo', zone: zone(10, 3.3, -339, 5, 3, 4), cleared: 'e3', interact: 'Let the chain go', actions: [save, ...run(true), { do: 'spawn', group: 'e4' }, goal('He is leaving without you. Run'), say('Along the wreck, and leap for the deck.')] },
+    { id: 'lieoff', after: 'letgo', delay: pull(3), actions: [...run(false)] },
+    { id: 'aboard2', zone: zone(20, 1.3, -358, 7.6, 0.5, 17), after: 'lieoff', actions: [save, ...run(true)] },
+    { id: 'gone', after: 'aboard2', delay: 3.5, actions: [] },
+    { id: 'left', after: 'gone', zone: zone(7.5, 5, -342, 11, 8, 40), actions: [say('He does not turn back.'), { do: 'hurt', damage: 999 }] },   // whoever hops off again would be stranded for ever
+    { id: 'stern2', after: 'aboard2', delay: 0.5, actions: [{ do: 'spawn', group: 'e2' }, goal('Ride her in, then leap ashore from the prow')] },
+    { id: 'quay', zone: far(12, 2, -262, 20, 4, 12), actions: [save, goal('Go round the moat to the gate of Dis'), say('The towers burn from within, and breathe. Climb between breaths.')] },
     { id: 'red', zone: far(-45, 20, -272, 7, 4, 7), actions: [save] },
     { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }] },
     { id: 'gate', zone: far(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },

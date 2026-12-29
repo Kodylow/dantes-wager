@@ -3,8 +3,9 @@ import { giants } from './cocytus/giants.ts';
 import { cause, heaven } from './cocytus/cause.ts';
 import { famine } from './cocytus/famine.ts';
 import { sleepers } from './cocytus/sleepers.ts';
+import { lakeworks } from './cocytus/lake.ts';
 import { souls } from './cocytus/souls.ts';
 import { terrain } from './cocytus/terrain.ts';
 /** Set dressing for Cocytus. Each prop stands at the world origin and places itself from `levels/cocytus/plan.ts`. */
-const props: PropSet = { 'cocytus:terrain': terrain, 'cocytus:giants': giants, 'cocytus:souls': souls, 'cocytus:sleepers': sleepers, 'cocytus:famine': famine, 'cocytus:cause': cause, 'cocytus:heaven': heaven };
+const props: PropSet = { 'cocytus:terrain': terrain, 'cocytus:giants': giants, 'cocytus:souls': souls, 'cocytus:sleepers': sleepers, 'cocytus:lake': lakeworks, 'cocytus:famine': famine, 'cocytus:cause': cause, 'cocytus:heaven': heaven };
 export default props;

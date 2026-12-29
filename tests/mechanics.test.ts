@@ -71,6 +71,7 @@ describe('movers', () => {
 
 describe('hazards', () => {
   it('rest, warn, then burn', () => { const k = floor(); k.jet(zone(0, 1, 0, 4, 4, 4), { rest: 1, warn: 0.5, on: 1, dps: 40 }); const s = new Sim(make(k)); run(s, 0.9); expect(s.hazards[0].phase).toBe('rest'); run(s, 0.4); expect(s.hazards[0].phase).toBe('warn'); expect(s.player.hp).toBe(100); run(s, 1.1); expect(s.player.hp).toBeGreaterThan(55); expect(s.player.hp).toBeLessThan(65); });
+  it('spares whoever stands in its lee, and the bot shelters there', () => { const k = floor(); k.jet(zone(0, 1, 0, 40, 4, 40), { rest: 0, warn: 0, on: 1, dps: 40, lee: [zone(0, 1, 0, 3, 4, 3)] }); const s = new Sim(make(k)); run(s, 2); expect(s.player.hp).toBe(100); run(s, 1.5, { mx: 1 }); expect(s.player.hp).toBeLessThan(90); });
   it('sand burns feet, not leapers', () => { const k = floor(); k.sand(zone(0, 1, 0, 40, 6, 40), { dps: 20 }); const s = new Sim(make(k)); run(s, 1); const hp = s.player.hp; expect(hp).toBeLessThan(85); s.step({ ...NO_INPUT, jump: true }); while (s.player.state === 'air') s.step(NO_INPUT); expect(hp - s.player.hp).toBeLessThan(1); });
 });
 
@@ -143,3 +144,9 @@ describe('speed', () => it('500 solids tick well under 0.2 ms', () => {
   const s = new Sim(make(k)); const go = (n: number) => { for (let i = 0; i < n; i++) { s.player.hp = 100; s.step({ ...NO_INPUT, mx: Math.sin(i / 90), mz: Math.cos(i / 90), sprint: true, jump: i % 50 === 0 }); } }; go(2000);
   const t = performance.now(); go(6000); const ms = (performance.now() - t) / 6000; console.log(`500 solids, 8 enemies, 10 movers: ${ms.toFixed(4)} ms a tick`); expect(ms).toBeLessThan(0.2);
 }));
+
+it('a trigger can wait for several things, in any order', () => {
+  const spot = (id: string, x: number, after?: string[]): Trigger => ({ id, zone: zone(x, 1, 0, 2, 3, 2), after, actions: [] });
+  const s = new Sim(make(floor(), { triggers: [spot('a', 6), spot('b', -6), spot('both', 0, ['a', 'b'])] }), 1), stand = (x: number) => { s.player.p.x = x; s.player.p.z = 0; run(s, 0.1); return s.fired.has('both'); };
+  expect([stand(0), stand(6), stand(0), stand(-6), stand(0)]).toEqual([false, false, false, false, true]);
+});

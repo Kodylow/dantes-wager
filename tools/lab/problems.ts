@@ -9,7 +9,7 @@ export const BUDGET = { calls: 300, tris: 1_200_000 };
 /** A level nobody has built yet: finishing it proves nothing. */
 export const standIn = (l: Level) => l.route.length < 5;
 export interface View { name: string; point?: number; yaw?: number; calls: number; tris: number; file?: string; mean?: number; spread?: number; reached: boolean }
-export interface Pictures { level: string; views: View[]; errors: string[]; sheet?: string }
+export interface Pictures { level: string; views: View[]; errors: string[]; /** Cutscene shots there was no time to photograph. */ skipped?: string[]; sheet?: string }
 export interface Problem { level: string; severity: 'broken' | 'look'; text: string; repro?: string }
 export interface Spot { by: Record<string, number>; p: V3; n: number; runs: number; whys: string[]; kinds: string[]; first: { kind: string; seed: number } }
 
@@ -69,6 +69,7 @@ export function problems(level: Level, runs: Run[], pics?: Pictures, drill?: Run
     if (over.length) add('look', `${over.length} of ${pics.views.length} views are over ${BUDGET.calls} draw calls; the worst is ${over[0].name} with ${over[0].calls}`);
     if (fat.length) add('look', `${fat.length} of ${pics.views.length} views are over ${BUDGET.tris / 1e6}M triangles; the worst is ${fat[0].name} with ${(fat[0].tris / 1e6).toFixed(2)}M`);
     const lost = pics.views.filter(v => !v.reached); if (lost.length) add('look', `no picture could be taken at: ${lost.map(v => v.name).join(', ')}`);
+    if (pics.skipped?.length) add('look', `there was no time to photograph ${pics.skipped.length} cutscene shots: ${pics.skipped.slice(0, 6).join(', ')}${pics.skipped.length > 6 ? ' and more' : ''}`);
     const flat = pics.views.filter(v => v.reached && v.spread !== undefined && v.spread < 4); if (flat.length) add('look', `almost blank pictures: ${flat.map(v => v.name).join(', ')}`);
   }
   return out.sort((a, b) => +(b.severity === 'broken') - +(a.severity === 'broken'));

@@ -21,7 +21,8 @@ const tree = v(9.5, K, -332.4), dTree = v(8.1, K, -329.9), vTree = v(6.4, K, -32
 const bush = P.bush, dWood = v(-8.4, K, -349), vWood = v(-7.2, K, -347.9);
 const dDike = v(-19.6, Y.dike, -497.2), vDike = v(-18.6, Y.dike, -499.6), bru = v(-21.7, Y.sand, -498);
 const dVerge = v(26, V, -570.2), vVerge = v(27.6, V, -570.8), SHORE = v(27, V - 0.7, -574.2);
-const cap = P.capaneus, dCap = v(46.6, cap.y, -453.6), vCap = v(47.8, cap.y, -454.2);
+const dPurse = v(7.8, V, -567.2), cap = P.capaneus, dCap = v(46.6, cap.y, -453.6), vCap = v(47.8, cap.y, -454.2);
+const wheelers = [cast('dante', off(P.wheel, 0.4, 0, 0.2), 2.4), cast('virgil', off(P.wheel, -1, 0, -0.6), -1)];
 /** A place on the way down: angle about the pit, metres below the brink, and distance from the axis. */
 const well = (a: number, down: number, r = 28) => v(P.well.x + Math.sin(a) * r, V - down, P.well.z - Math.cos(a) * r);
 const glide = (a: number, b: number, d0: number, d1: number, r = 28, o: Partial<Beast> = {}): Beast => { const p = well(a, d0, r), to = well(b, d1, r); return { p, to, yaw: face(p, to), roll: a < b ? 0.16 : -0.16, pitch: -0.08, ...o }; };
@@ -43,6 +44,10 @@ export const SCENES: Record<string, FilmShot[]> = {
     { dur: 7, from: off(vBank, 3.2, 1.6, 2.6), to: off(vBank, 2.7, 1.7, 2.3), look: off(chi, 0, 2.2, 0), fov: 40, line: say('virgil', 'Give us some one of thine, to be with us, And who may show us where to pass the ford, And who may carry this one on his back;', 12, 93, 95), cast: [cast('virgil', vBank, face(vBank, chi), 'point'), cast('dante', dBank, face(dBank, chi))] },
     { dur: 7, from: v(-24, K + 4.6, -194), to: v(-22, K + 6, -199), look: v(-12, K - 1, -219), fov: 46, line: say('nessus', 'Tyrants are these, Who dealt in bloodshed and in pillaging.', 12, 104, 105) },
     { dur: 8, from: v(-13, K + 3.4, -203), to: v(-14, K + 1.2, -201.6), look: v(-18, K - 0.6, -210), fov: 42, line: say('dante', 'O blind cupidity, O wrath insane, That spurs us onward so in our short life, And in the eternal then so badly steeps us!', 12, 49, 51) },
+  ],
+  'violence.guy': [
+    { dur: 7, from: off(P.guy, -3.6, -2, 2.4), to: off(P.guy, -4, -2.4, 1.4), look: off(P.guy, -6, -4.6, -5), fov: 42, line: say('dante', 'A shade he showed us on one side alone,', 12, 118), cast: [cast('dante', off(P.guy, 0.6, 0, 0.8), face(P.guy, off(P.guy, -5, 0, -5)))] },
+    { dur: 7.5, from: off(P.guy, -2.4, -4.1, -1.2), to: off(P.guy, -3, -4.2, -1.9), look: off(P.guy, -6, -4.6, -5), fov: 36, line: say('nessus', 'He cleft asunder in God’s bosom The heart that still upon the Thames is honoured.', 12, 119, 120) },
   ],
   'violence.pier': [
     { dur: 8, from: v(4, K + 1.3, -322.6), to: v(5, K + 1.6, -324.6), look: off(tree, -0.6, 2, 0), fov: 44, line: say('dante', 'I heard on all sides lamentations uttered, And person none beheld I who might make them,', 13, 22, 23), cast: [cast('dante', dTree, face(dTree, tree)), cast('virgil', vTree, face(vTree, tree))] },
@@ -75,6 +80,11 @@ export const SCENES: Record<string, FilmShot[]> = {
     { dur: 4, from: v(-19, V + 3, -492), to: v(-19, V + 3.1, -492.6), look: v(-24, Y.sand + 1, -520), fov: 44, line: say('dante', 'Then he turned round,', 15, 121), cast: [cast('dante', off(dDike, 0, 0, -5.6), 0), cast('brunetto', off(bru, -1, 0, -5.4), 0, 'stand', off(bru, -2.4, 0, -8))] },
     { dur: 9, from: v(-30.5, Y.sand + 1, -497), to: v(-31, Y.sand + 1.3, -520), look: v(-25.5, Y.sand + 0.8, -501), lookTo: v(-25.5, Y.sand + 0.8, -523), fov: 54, line: say('dante', 'and seemed to be among them The one who wins, and not the one who loses.', 15, 123, 124) },
   ],
+  'violence.wheel': [
+    { dur: 7, from: off(P.wheel, -3, 7.5, 17), to: off(P.wheel, 2, 6.5, 16), look: off(P.wheel, 0, 0.8, 0), fov: 44, line: say('dante', 'Formed of themselves a wheel, all three of them.', 16, 21), cast: wheelers },
+    { dur: 8, from: off(P.wheel, 1.5, 0.9, 2.2), to: off(P.wheel, 1.8, 0.95, 2.4), look: off(P.wheel, -8, 1, 1), lookTo: off(P.wheel, -6, 1, -6), fov: 46, line: say('one of the three', 'Let the renown of us thy mind incline To tell us who thou art, who thus securely Thy living feet dost move along through Hell.', 16, 31, 33) },
+    { dur: 8, from: off(P.wheel, 3.6, 1.3, 3.4), to: off(P.wheel, 3.1, 1.4, 3.7), look: off(P.wheel, -0.2, 1.3, 0), fov: 40, line: say('dante', 'I of your city am; and evermore Your labours and your honourable names I with affection have retraced and heard.', 16, 58, 60), cast: wheelers },
+  ],
   'violence.capaneus': [
     { dur: 6, from: off(cap, 5, 5.5, 9), to: off(cap, 3.5, 4.4, 8), look: off(cap, -0.5, 0.8, -2.6), fov: 46, line: say('capaneus', 'Such as I was living, am I, dead.', 14, 51), cast: [cast('dante', dCap, face(dCap, off(cap, -1, 0, -3))), cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)))] },
     { dur: 6.5, from: off(cap, -1.4, 5.6, 5), to: off(cap, -2, 4.6, 4), look: off(cap, -2.3, 0.6, -2.6), fov: 42, line: say('capaneus', 'And shot his bolts at me with all his might, He would not have thereby a joyous vengeance.', 14, 59, 60) },
@@ -91,6 +101,11 @@ export const SCENES: Record<string, FilmShot[]> = {
     { dur: 6, from: v(29.2, V + 1.9, -567), to: v(28.7, V + 1.8, -567.6), look: v(27.2, V + 1, -571.6), fov: 32, line: say('dante', 'The face was as the face of a just man, Its semblance outwardly was so benign,', 17, 10, 11), geryon: { p: SHORE, yaw: Math.PI } },
     { dur: 7, from: v(30.4, V + 2.2, -569.4), to: v(34, V + 2.9, -574.5), look: v(27, V + 1, -572.4), lookTo: v(27, V - 0.4, -581), fov: 40, line: say('dante', 'And of a serpent all the trunk beside.', 17, 12), geryon: { p: SHORE, yaw: Math.PI } },
     { dur: 7.5, from: v(33, V + 1.5, -604), to: v(31, V + 1, -605.4), look: v(22.6, V - 2.4, -595.5), fov: 42, line: say('dante', 'His tail was wholly quivering in the void, Contorting upwards the envenomed fork, That in the guise of scorpion armed its point.', 17, 25, 27), geryon: { p: SHORE, yaw: Math.PI } },
+  ],
+  'violence.usurers': [
+    { dur: 7.5, from: v(12.6, V + 1.5, -565.2), to: v(11.4, V + 1.4, -565.6), look: v(6.6, V + 0.6, -569.6), fov: 40, line: say('dante', 'Not one of them I knew; but I perceived That from the neck of each there hung a pouch,', 17, 54, 55), cast: [cast('dante', dPurse, face(dPurse, v(6, V, -569.4)))] },
+    { dur: 7, from: v(3.4, V + 0.9, -567.4), to: v(3.9, V + 1, -567.2), look: v(6.6, V + 0.9, -569), fov: 38, line: say('the usurer', 'What dost thou in this moat? Now get thee gone;', 17, 66, 67), cast: [cast('dante', dPurse, face(dPurse, v(6, V, -569.4)))] },
+    { dur: 6.5, from: v(9.6, V + 2.2, -563.4), to: v(10.6, V + 2.4, -563), look: v(9, V + 0.9, -568), fov: 42, line: say('dante', 'Backward I turned me from those weary souls.', 17, 78), cast: [cast('dante', dPurse, -1.6, 'stand', v(10.4, V, -566))] },
   ],
   'violence.mount': [
     ridden({ dur: 6.5, from: off(moor, 8.6, 3, 7.4), to: off(moor, 7.6, 2.8, 7), look: off(moor, 0, 1.2, 1.8), fov: 44, line: say('virgil', 'Mount thou in front, for I will be midway, So that the tail may have no power to harm thee.', 17, 83, 84), geryon: { p: moor, yaw: Math.PI } }),
