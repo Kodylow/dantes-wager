@@ -1,18 +1,22 @@
 import type { Book, Won } from '../sim/book/book.ts';
 import { CANTOS, DEEDS, lineAt, LINES, pool, worth, type Hand } from '../sim/book/deeds.ts';
 import { BOONS, LADIES, WORN, type BoonId, type Lady } from '../sim/book/gifts.ts';
+import { canto } from '../teach/cantos.ts';
+import { NOTES } from '../teach/notes.ts';
 import { poemLine } from '../story/verse.ts';
 import { art, h } from './dom.ts';
 import { LOZENGE, rule } from './ornament.ts';
 import { cite } from './verses.ts';
 
 /** What the pages of the book may ask of the game. */
-export interface Shelf { book: Book; title(level: string): string; canto(level: string): string; open(level: string): boolean; /** Nobody is upon him, so what he wears may be changed. */ rest(): boolean; /** He has put something on or taken it off. */ worn(): void }
+export interface Shelf { book: Book; title(level: string): string; canto(level: string): string; open(level: string): boolean; /** Nobody is upon him, so what he wears may be changed. */ rest(): boolean; /** Cantos that have had their one try this visit. */ tried: Set<number>; /** He has put something on or taken it off. */ worn(): void; /** He has answered rightly what this canto asks. */ learned(canto: number): void }
 type Item = (label: string, act: () => void, note?: string, first?: boolean) => HTMLElement;
 const HAND: Record<Hand, string> = { warrior: 'The Warrior', poet: 'The Poet', teacher: 'The Teacher' };
 export const lines = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'line' : 'lines'}`;
 /** A canto's number as it is written over it. */
 const over = (n: number) => { let s = ''; for (const [v, r] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']] as const) while (n >= v) { s += r; n -= v; } return `Canto ${s}`; };
+/** Questions of a level that he may try now. Only of a level he has gone through. */
+export const asked = (s: Shelf, level: string) => s.book.ended(level) ? s.book.asks(level).filter(c => !s.tried.has(c)) : [];
 /** What stands between him and the next gift. */
 export const ahead = (b: Book) => !b.offers.length ? 'You have every gift the three Ladies have to give.' : b.ready ? `A gift is waiting. You have ${lines(b.free)}, and it costs ${b.price}.` : `${lines(b.price - b.free)} more, and the next gift is yours.`;
 
@@ -53,21 +57,24 @@ export function ladiesPage(s: Shelf, foot: HTMLElement) {
 /** Lines on one opening of the book: five tercets. */
 const LEAF = 15;
 /** The book itself: every canto, as far as he has written it. `from`: the level it opens at. */
-export function bookPage(s: Shelf, from: string, item: Item, foot: HTMLElement) {
+export function bookPage(s: Shelf, from: string, item: Item, ask: (level: string) => void, foot: HTMLElement) {
   const b = s.book, levels = Object.keys(CANTOS).filter(l => s.open(l) || b.lines(l) > 0); let level = levels.includes(from) ? from : levels[0]!, leaf = 0;
-  const text = h('div', { class: 'leaf', role: 'status' }), turn = h('nav', { class: 'turn' });
+  const text = h('div', { class: 'leaf', role: 'status' }), margin = h('div', { class: 'margin' }), turn = h('nav', { class: 'turn' });
   const draw = (focus = '') => {
     const n = b.lines(level), all = pool(level), most = Math.max(0, Math.ceil(n / LEAF) - 1); leaf = Math.min(leaf, most); const out: HTMLElement[] = []; let verse: string[] = [];
     const close = () => { if (verse.length) out.push(h('p', {}, verse.join('\n'))); verse = []; };
-    for (let k = leaf * LEAF; k < Math.min(n, (leaf + 1) * LEAF); k++) { const at = lineAt(level, k)!; if (at.line === 1 || k === leaf * LEAF) { close(); out.push(h('h2', {}, over(at.canto), h('small', {}, `line ${at.line}`))); } verse.push(poemLine(at.canto, at.line) ?? ''); if (at.line % 3 === 0 && at.line < LINES[at.canto - 1]! - 1) close(); } close();
+    for (let k = leaf * LEAF; k < Math.min(n, (leaf + 1) * LEAF); k++) { const at = lineAt(level, k)!; if (at.line === 1 || k === leaf * LEAF) { close(); out.push(h('h2', {}, `${over(at.canto)}${canto(at.canto) ? `. ${canto(at.canto)!.title}` : ''}`, h('small', {}, `line ${at.line}`))); } verse.push(poemLine(at.canto, at.line) ?? ''); if (at.line % 3 === 0 && at.line < LINES[at.canto - 1]! - 1) close(); } close();
     if (!n) out.push(h('p', { class: 'none' }, 'Nothing is written here yet. What you do in this canto writes it, from its first line.')); else if (leaf === most && n < all) out.push(h('p', { class: 'none' }, `${lines(all - n)} still to be written.`));
+    // Beside the lines, what was said of them: ours, or owed to the podcast and signed with its episode.
+    const from = n ? lineAt(level, leaf * LEAF) : null, to = n ? lineAt(level, Math.min(n, (leaf + 1) * LEAF) - 1) : null, by = from && to ? Object.keys(CANTOS).includes(level) ? CANTOS[level]!.filter(c => c >= from.canto && c <= to.canto) : [] : [];
+    margin.replaceChildren(...by.flatMap(c => { const C = canto(c), top = from!.canto < c || from!.line === 1; return [...top && C ? [h('p', { class: 'argument' }, C.argument)] : [], ...(NOTES[c] ?? []).filter(x => (!x.scene || b.met(x.scene)) && (c > from!.canto || x.ref[1] >= from!.line) && (c < to!.canto || x.ref[1] <= to!.line)).map(x => h('div', { class: x.source }, h('p', {}, x.note, x.quote ? ` “${x.quote}”` : ''), h('p', { class: 'ref' }, `${cite([x.ref[0], x.ref[1], x.ref[2]])}. `, x.source === 'ours' ? 'Ours' : x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.credit ?? 'Ascend') : x.credit ?? 'Ascend')))]; }));
     text.replaceChildren(...out); const next = b.next(level);
-    turn.replaceChildren(...[leaf > 0 ? item('Turn back', () => { leaf--; draw('Turn back'); }) : null, leaf < most ? item('Turn the page', () => { leaf++; draw('Turn the page'); }) : null].filter(x => !!x), h('p', { class: 'ref' }, next ? `Next: ${next.says}` : 'This canto is whole.'));
+    turn.replaceChildren(...[leaf > 0 ? item('Turn back', () => { leaf--; draw('Turn back'); }) : null, leaf < most ? item('Turn the page', () => { leaf++; draw('Turn the page'); }) : null, asked(s, level).length ? item('What it asks', () => ask(level)) : null].filter(x => !!x), h('p', { class: 'ref' }, next ? `Next: ${next.says}` : 'This canto is whole.'));
     if (focus) (turn.querySelector<HTMLElement>(`[data-key="${focus}"]`) ?? turn.querySelector<HTMLElement>('button') ?? list.querySelector<HTMLElement>(`[data-key="${level}"]`))?.focus();
     for (const li of list.querySelectorAll('button')) li.classList.toggle('here', li.dataset.key === level);
   };
   const list = h('ol', { class: 'list' }, ...levels.map(l => { const n = b.lines(l), all = pool(l), show = () => { if (level === l) return; level = l; leaf = 0; draw(); }; return h('li', {}, h('button', { type: 'button', class: 'item', 'data-key': l, 'data-first': l === level, focus: show, click: show }, art('mark', LOZENGE), h('span', { class: 'word' }, s.title(l)), h('span', { class: 'aside' }, n >= all ? 'Whole' : `${n} of ${all}`))); }));
-  draw(); return [h('p', { class: 'where' }, `${b.written.toLocaleString('en')} of the ${lines(b.of)} of the Inferno`), h('div', { class: 'open' }, h('div', {}, list, foot), h('div', {}, text, turn))];
+  draw(); return [h('p', { class: 'where' }, `${b.written.toLocaleString('en')} of the ${lines(b.of)} of the Inferno`), h('div', { class: 'open' }, h('div', {}, list, foot), h('div', {}, h('div', { class: 'spreadleaf' }, text, margin), turn))];
 }
 
 /** Seconds that lines go on gathering before they are said, that they stay, and that a deed stays. */

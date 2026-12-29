@@ -72,6 +72,7 @@ export class Game {
   /** What he has written of the poem, and what it bought him. */ readonly book: Book = new Book(shelved(), () => { this.blot = true; }); private blot = false; private dried = 0;
   /** What each deed of this canto had written when he came in. */ private stood: Record<string, number> = {}; private offered = false;
   /** Given by the page: shows what the canto came to, and goes on from there. Without it the next level opens at once. */ onWritten: ((level: string, was: Record<string, number>, next: string) => void) | null = null;
+  /** Cantos whose question has had its one try since he last came into a level. */ readonly tried = new Set<number>();
   private look: Look = (g => ({ get time() { return g.sim.time; }, common: id => !!g.sim.enemies.find(e => e.id === id)?.common, back: id => !!g.sim.enemies.find(e => e.id === id)?.rival }))(this);
   /** Puts on what he has chosen to wear. */ dress() { this.sim?.boons.wear(this.book.worn); }
   /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
@@ -146,7 +147,7 @@ export class Game {
   }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals()); this.help = this.want; this.book.open(l.id); this.stood = standing(this.book, l.id); this.offered = this.book.ready; this.dress();
+    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals()); this.help = this.want; this.book.open(l.id); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);

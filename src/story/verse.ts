@@ -12,3 +12,5 @@ export function asVerse(l: Line, from: Poem | null = poem): string {
   for (let i = 0; i < l.text.length; i++) out += ends.has(at + i) ? '\n' : l.text[i];
   return out;
 }
+/** Lines of the poem as they stand, or none until it has been fetched. */
+export const linesOf = ([c, a, b]: readonly [number, number, number]): string[] => (poem?.[c] ?? []).slice(a - 1, b);

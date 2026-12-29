@@ -16,7 +16,7 @@ Kody, 2026-12-29: a game without a loop is a tech demo. This page says what keep
 Dante the Warrior fights, Dante the Poet meets them, Dante the Teacher understands. Each has three deeds in every canto, and each deed is worth a ninth of the canto's lines (`src/sim/book/deeds.ts`). A part of a deed pays its share, so a bad visit still writes something. Nothing written is ever lost, by dying, by leaving or by spending.
 - **Warrior**: the first can be had by whoever gets through. The others ask for skill: running without a wound, many ways to kill, a streak.
 - **Poet**: reach the end; meet everyone on the road; find those off it.
-- **Teacher**: belongs to the teaching thread (`by: 'learn'`, paid by `game.book.learn(id, n)`). Until its rows are here: let the beaten go, and hear scenes out without skipping. Two rules: nothing in a fight stops for a lesson, and guessing does not pay.
+- **Teacher**: hear everyone out without skipping; answer what each canto asks (`src/teach/`, paid by `game.book.learn(canto)`, once for each canto); let the beaten go. Two rules: nothing in a fight stops for a lesson, and a question has one try a visit, so guessing does not pay. The questions are offered at the end of a canto and in the book, and can be left at any point.
 
 ## Lines
 - **Source**: deeds only, so nothing can be farmed without end. **Sink**: gifts now, and skills of the three weapons next.
@@ -38,5 +38,5 @@ Rules and saving: `src/sim/book/`. Pages: `src/ui/book.ts`. Joined in `src/game.
 
 ## Next
 - Nine circles of slaughter: the arena as a run, with a choice of one in three after each circle, that ends when he falls.
-- The weapons' nine skills (Warrior thread), the Teacher's own deeds and the notes beside the lines (teaching thread).
+- The weapons' nine skills (Warrior thread).
 - The four prayers are written but no story level gives them yet. They go into the table of what is won on the way down.

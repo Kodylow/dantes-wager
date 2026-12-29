@@ -10,7 +10,7 @@ export const LADIES: Record<Lady, { name: string; line: string; ref: [number, nu
   beatrice: { name: 'Beatrice', line: 'Beatrice am I, who do bid thee go;', ref: [2, 70, 70] },
 };
 export const BOONS: readonly Boon[] = [
-  { id: 'before', from: 'gentle', name: 'Grace before blood', says: 'While you have grace enough for the wrath of God, it takes a quarter of every wound, and wears away. Call the wrath, and you are bare.', line: 'Of thee, and unto thee I recommend him.', ref: [2, 99, 99] },
+  { id: 'before', from: 'gentle', name: 'Grace before blood', says: 'While you could call the wrath of God, grace takes a quarter of every wound, and wears away.', line: 'Of thee, and unto thee I recommend him.', ref: [2, 99, 99] },
   { id: 'mercy', from: 'gentle', name: 'The open hand', says: 'To let a kneeling foe go takes a third of the time and makes you whole.', line: 'O she compassionate, who succoured me,', ref: [2, 133, 133] },
   { id: 'broken', from: 'gentle', name: 'Judgment broken', says: 'The blow that should have killed you throws everyone back, and fills your grace.', line: 'So that stern judgment there above is broken.', ref: [2, 96, 96] },
   { id: 'eyes', from: 'lucia', name: 'Too bright to look on', says: 'A dodge at the last moment blinds everyone near.', line: 'Her eyes where shining brighter than the Star;', ref: [2, 55, 55] },

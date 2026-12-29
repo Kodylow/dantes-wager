@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import poem from '../content/poem/longfellow.json';
 import { LEVELS, ORDER } from '../src/levels/index.ts';
 import { SCENES } from '../src/story/index.ts';
+import { canto } from '../src/teach/cantos.ts';
 import { Book } from '../src/sim/book/book.ts';
 import { Boons } from '../src/sim/book/boons.ts';
 import { BREATH, Count, type Look } from '../src/sim/book/count.ts';
@@ -15,7 +16,7 @@ import { G } from '../src/sim/arsenal/grace.ts';
 const P = { x: 0, y: 0, z: 0 }, look: Look = { time: 0, common: id => id[0] === 'c', back: () => false };
 const kill = (target: string, streak: number, move = 'light1') => ({ t: 'kill', p: P, target, streak, move }) as unknown as SimEvent;
 /** Everything there is to do in every canto. */
-const all = (b: Book) => { for (const level of ORDER) { b.open(level); for (const d of DEEDS[level]!) { if (d.by === 'heard') for (const i of d.ids!) b.heard(i); else if (d.by === 'scene') for (const id of d.ids!) b.read({ t: 'cutscene', p: P, id }, look); } b.read({ t: 'next', p: P, level: 'x' }, look);
+const all = (b: Book) => { for (const level of ORDER) { b.open(level); for (const d of DEEDS[level]!) { if (d.by === 'heard') for (const i of d.ids!) b.heard(i); else if (d.by === 'learn') for (const i of d.ids!) b.learn(+i); else if (d.by === 'scene') for (const id of d.ids!) b.read({ t: 'cutscene', p: P, id }, look); } b.read({ t: 'next', p: P, level: 'x' }, look);
   for (let i = 1; i <= 700; i++) b.read(kill('c', i, i % 2 ? 'cast' : ['finish', ...Array.from({ length: 20 }, (_, k) => `m${k}`)][i % 21]), look); for (let i = 1; i <= 40; i++) { b.read(kill('g', i, 'finish'), { ...look, back: () => true }); for (const t of ['parry', 'evade', 'dive', 'checkpoint'] as const) b.read({ t, p: P }, look); b.read({ t: 'spare', p: P, target: 'g' }, look); b.read({ t: 'doom', p: P, id: 1, kind: 'fire', phase: 'let', yaw: 0 }, look); } } };
 
 describe('the book', () => {
@@ -26,13 +27,14 @@ describe('the book', () => {
   });
   it('asks nine things in every canto, three for each hand, of scenes that are there', () => {
     for (const level of ORDER) { const D = DEEDS[level]!; expect(D.map(d => d.hand)).toEqual(HANDS.flatMap(h => [h, h, h])); expect(new Set(D.map(d => d.id)).size).toBe(9);
-      const there = new Set(LEVELS[level]!.triggers.flatMap(t => t.actions.flatMap(a => a.do === 'cutscene' ? [a.id] : []))); for (const d of D) { expect(d.of, `${level} ${d.id}`).toBeGreaterThan(0); for (const id of d.ids ?? []) { expect(there.has(id), `${level}: ${id}`).toBe(true); expect(id in SCENES, id).toBe(true); } } }
+      const there = new Set(LEVELS[level]!.triggers.flatMap(t => t.actions.flatMap(a => a.do === 'cutscene' ? [a.id] : []))); for (const d of D) { expect(d.of, `${level} ${d.id}`).toBeGreaterThan(0); for (const id of d.ids ?? []) { if (d.by === 'learn') { expect(canto(+id)?.level).toBe(level); continue; } expect(there.has(id), `${level}: ${id}`).toBe(true); expect(id in SCENES, id).toBe(true); } } }
   });
   it('comes to every line when everything is done, and no more however long he goes on', () => { const b = new Book(); all(b); for (const l of ORDER) expect(b.lines(l), l).toBe(pool(l)); expect(b.written).toBe(4720); all(b); expect(b.written).toBe(4720); });
   it('pays for part of a deed, and pays it once', () => {
     const b = new Book(); b.open('wood'); let got = 0; for (let i = 1; i <= 6; i++) got += b.read(kill('g', 1), look).filter(w => w.deed.id === 'w1').reduce((n, w) => n + w.lines, 0); expect(got).toBe(15); // half of a ninth of 278
     const c = new Book(b.text()); c.open('wood'); expect(c.written).toBe(b.written); b.heard('wood.waking'); const n = b.written; b.heard('wood.waking'); expect(b.written).toBe(n);
   });
+  it('pays for an answer once, whichever canto he is in', () => { const b = new Book(); b.open('wood'); expect(b.asks('malebolge').length).toBe(13); const n = b.learn(18).reduce((x, w) => x + w.lines, 0); expect(n).toBeGreaterThan(0); expect(b.learn(18)).toEqual([]); expect(b.asks('malebolge')).not.toContain(18); expect(b.lines('malebolge')).toBe(n); expect(b.learn(35)).toEqual([]); });
   it('is saved each time something is won, and reads back the same', () => { let kept = ''; const b: Book = new Book(null, () => { kept = b.text(); }); all(b); while (b.ready) b.buy(b.offers[0]!.id); const c = new Book(kept); expect(JSON.parse(c.text())).toEqual(JSON.parse(b.text())); expect(c.free).toBe(b.free); });
   it('makes no trouble of a save that is broken, forged or old', () => {
     for (const t of ['', 'null', '[]', '{', '{"got":7}', '{"got":{"wood":{"w1":-4,"w2":"x","p2":["nobody",3]},"moon":{"w1":9}},"bought":["moved","moved","none"],"worn":"all"}']) { const b = new Book(t); expect(b.written).toBe(0); expect(b.bought).toEqual([]); expect(b.free).toBe(0); }

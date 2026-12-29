@@ -57,17 +57,17 @@ const MET: Record<string, { road: string[]; hidden: string[] }> = {
   cocytus: { road: ['cocytus-towers', 'cocytus-nimrod', 'cocytus-antaeus', 'cocytus-mast', 'cocytus-ugolino', 'cocytus-alberigo'], hidden: ['cocytus-briareus', 'cocytus-brothers', 'cocytus-bocca', 'cocytus-branca'] },
   dis: { road: ['dis-mill', 'dis-behold', 'dis-mouths', 'dis-legs', 'dis-stars'], hidden: ['dis-hand', 'dis-straws', 'dis-fall'] },
 };
-/** The nine deeds of each canto, three for each hand. The Teacher's rows belong to the teaching thread: until its own are here, he learns by hearing them out and by letting the beaten go. */
+/** The nine deeds of each canto, three for each hand. The Teacher hears them all out, answers what each canto asks (src/teach), and lets the beaten go. */
 export const DEEDS: Record<string, readonly Deed[]> = Object.fromEntries(Object.keys(CANTOS).map(level => {
-  const m = MET[level]!, fights = FIGHT[level]!.some(f => f[0] === 'felled' || f[0] === 'many'), half = Math.ceil(m.road.length / 2);
+  const m = MET[level]!, fights = FIGHT[level]!.some(f => f[0] === 'felled' || f[0] === 'many');
   const rows: Deed[] = [
     ...FIGHT[level]!.map(([by, of], i): Deed => ({ id: `w${i + 1}`, hand: 'warrior', by, of, says: SAYS[by]!(of) })),
     { id: 'p1', hand: 'poet', by: 'end', of: 1, says: 'Go down to the end of it' },
     { id: 'p2', hand: 'poet', by: 'scene', of: m.road.length, ids: m.road, says: 'Meet everyone on the road' },
     { id: 'p3', hand: 'poet', by: 'scene', of: m.hidden.length, ids: m.hidden, says: 'Find those who are off the road' },
-    fights ? { id: 't1', hand: 'teacher', by: 'spare', of: 3, says: SAYS.spare!(3) } : { id: 't1', hand: 'teacher', by: 'heard', of: m.hidden.length, ids: m.hidden, says: 'Hear those off the road to the end' },
-    { id: 't2', hand: 'teacher', by: 'heard', of: half, ids: m.road.slice(0, half), says: 'Hear the first of them to the end' },
-    { id: 't3', hand: 'teacher', by: 'heard', of: m.road.length - half, ids: m.road.slice(half), says: 'Hear the last of them to the end' },
+    { id: 't1', hand: 'teacher', by: 'heard', of: m.road.length, ids: m.road, says: 'Hear them all out, and pass over nothing' },
+    { id: 't2', hand: 'teacher', by: 'learn', of: CANTOS[level]!.length, ids: CANTOS[level]!.map(String), says: CANTOS[level]!.length > 1 ? 'Answer what each canto asks' : 'Answer what the canto asks' },
+    fights ? { id: 't3', hand: 'teacher', by: 'spare', of: 3, says: SAYS.spare!(3) } : { id: 't3', hand: 'teacher', by: 'heard', of: m.hidden.length, ids: m.hidden, says: 'Hear those off the road to the end' },
   ];
   return [level, rows];
 }));

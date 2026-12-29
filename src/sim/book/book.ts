@@ -29,20 +29,26 @@ export class Book {
   read(e: SimEvent, s: Look): Won[] { return CANTOS[this.level] ? this.pay(this.count.read(e, s)) : []; }
   /** A scene was heard to its end, and not passed over. */
   heard(id: string) { return this.pay([{ by: 'heard', id }]); }
-  /** Something understood. `deed`: the id of one of this level's rows with `by: 'learn'`. */
-  learn(deed: string, n = 1): Won[] { const d = DEEDS[this.level]?.find(x => x.id === deed && x.by === 'learn'); return d && n > 0 ? this.keep(d, amount(this.got[this.level]?.[d.id]) + Math.floor(n)) : []; }
-  private pay(ticks: Tick[]) {
+  /** What a canto asks has been rightly answered. It pays once, whenever that is. */
+  learn(canto: number): Won[] { const level = Object.keys(CANTOS).find(l => CANTOS[l]!.includes(canto)); return level ? this.pay([{ by: 'learn', id: String(canto) }], level) : []; }
+  /** The cantos of a level whose question is still open. */
+  asks(level: string) { const d = DEEDS[level]?.find(x => x.by === 'learn'), had = d && this.got[level]?.[d.id]; return (CANTOS[level] ?? []).filter(c => !(had as string[] | undefined)?.includes(String(c))); }
+  /** Has he met this scene? */
+  met(id: string) { return Object.values(this.got).some(l => Object.values(l).some(g => Array.isArray(g) && g.includes(id))); }
+  /** Has he gone down to the end of it? */
+  ended(level: string) { return this.got[level]?.p1 === 1; }
+  private pay(ticks: Tick[], level = this.level) {
     const out: Won[] = [];
-    for (const t of ticks) for (const d of DEEDS[this.level] ?? []) {
-      if (d.by !== t.by) continue; const had = this.got[this.level]?.[d.id];
-      if ('id' in t) { if (!d.ids) out.push(...this.keep(d, 1)); else if (d.ids.includes(t.id) && !(had as string[] | undefined)?.includes(t.id)) out.push(...this.keep(d, [...had as string[] ?? [], t.id])); }
-      else out.push(...this.keep(d, (BESTS as readonly string[]).includes(t.by) ? t.n : amount(had) + t.n));
+    for (const t of ticks) for (const d of DEEDS[level] ?? []) {
+      if (d.by !== t.by) continue; const had = this.got[level]?.[d.id];
+      if ('id' in t) { if (!d.ids) out.push(...this.keep(level, d, 1)); else if (d.ids.includes(t.id) && !(had as string[] | undefined)?.includes(t.id)) out.push(...this.keep(level, d, [...had as string[] ?? [], t.id])); }
+      else out.push(...this.keep(level, d, (BESTS as readonly string[]).includes(t.by) ? t.n : amount(had) + t.n));
     }
     return out;
   }
-  private keep(d: Deed, now: Got): Won[] {
-    const had = this.got[this.level]?.[d.id], was = amount(had), n = Math.min(d.of, amount(now)); if (n <= was) return []; const before = this.lines(this.level, d);
-    (this.got[this.level] ??= {})[d.id] = Array.isArray(now) ? now : n; const lines = this.lines(this.level, d) - before, done = n >= d.of; this.changed(); return lines || done ? [{ level: this.level, deed: d, lines, done }] : [];
+  private keep(level: string, d: Deed, now: Got): Won[] {
+    const had = this.got[level]?.[d.id], was = amount(had), n = Math.min(d.of, amount(now)); if (n <= was) return []; const before = this.lines(level, d);
+    (this.got[level] ??= {})[d.id] = Array.isArray(now) ? now : n; const lines = this.lines(level, d) - before, done = n >= d.of; this.changed(); return lines || done ? [{ level, deed: d, lines, done }] : [];
   }
   /** How far a deed has come, 0 to `of`. */
   done(level: string, d: Deed) { return amount(this.got[level]?.[d.id]); }
