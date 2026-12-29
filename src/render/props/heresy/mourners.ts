@@ -14,7 +14,7 @@ const DIR = 'assets/places/heresy/', loud = soft as N;
 /** Place, height of the foot, turn and scale (1 is five metres), and which of the two carvings. */
 const AT: [x: number, y: number, z: number, turn: number, k: number, kind: number][] = [
   [-19.6, 20, -135, Math.PI, 1.25, 0], [7.6, 20, -135, Math.PI, 1.25, 1], [-6, 20, -135, Math.PI, 1.5, 0], [-21.4, 4, -298.4, 0.25, 1.3, 0], [1.4, 4, -298.4, -0.25, 1.3, 1], [-74, -9, -304, 0, 4.2, 1], [-118, -11, -228, Math.PI, 4.6, 0], [-60.6, 9, -245.2, 0.5, 0.55, 0],
-  [-30, -11, -226, 1.4, 5.5, 0], [24, -11, -232, -1.3, 5.5, 1], [-171, -11, -304, 0, 5, 0], [-203, -11, -256, Math.PI, 5.4, 1], [-162, -11, -250, Math.PI, 4.4, 0], [-20, -11, -178, Math.PI, 4.6, 0], [-32, -11, -96, 1.5, 4.4, 0],
+  [-30, -11, -226, 1.4, 5.5, 0], [24, -11, -232, -1.3, 5.5, 1], [-171, -11, -304, 0, 5, 0], [-203, -11, -256, Math.PI, 5.4, 1], [-162, -11, -250, Math.PI, 4.4, 0], [-20, -11, -178, Math.PI, 4.6, 0], [-32, -11, -96, 0.55, 4.4, 0],
 ];
 function weathered(n: N, l: N): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial(), p = positionWorld, t = varying(attribute('tTurn', 'vec2')), b = n.sample(uv()).xyz.mul(2).sub(1), own = normalize(vec3(b.x, b.z, b.y.negate()));
