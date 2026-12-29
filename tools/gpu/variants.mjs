@@ -15,4 +15,4 @@ const step = async () => {
   } return { out, lights: was };
 };
 for (let k = 0; k < most; k++) { const i = Math.round(k * (n - 1) / Math.max(1, most - 1)); if (!(await g.page.evaluate(playTo, [i, false])).ok) break; const r = await g.page.evaluate(step); console.log(`${id} ${i}: ${r.lights.length} lights; ${r.out.map(o => `\n  frame ${o.frame}: ${o.built} shaders, ${o.lights} lights${o.came.map(x => `\n    + ${x}`).join('')}${o.went.map(x => `\n    - ${x}`).join('')}${[...new Set(o.made)].slice(0, 30).map(x => `\n    shader for ${x}`).join('')}`).join('')}`); }
-await g.close();
+for (const e of new Set(g.errors)) console.log(`  ! ${e}`); await g.close();
