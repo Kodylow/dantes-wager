@@ -64,7 +64,7 @@ export class Fight {
   private awe(p: V3, r: number, but?: string) { this.s.horde.dread(p, HORDE.fear.awe, r + 3); for (const o of this.live()) if (o.common && o.id !== but && !helpless(o) && o.state !== 'idle' && hdist(o.p, p) < r) { this.cease(o); o.state = 'recover'; o.t = 0.7 + this.s.rand() * 0.5; o.landed = false; this.drive(o, fwd(yawOf(o.p.x - p.x, o.p.z - p.z)), 1.2); } }
   /** What this blow takes off. A strong one, or a long streak, takes more. */
   private sever(way: Hit['way'], side: Side, strong: boolean): Lost[] {
-    const r = this.s.rand(), k = this.s.player.streak.tier * 0.08 + (strong ? 0.25 : 0); if (way === 'thrust' || r > 0.5 + k) return []; const q = this.s.rand(), arm: Lost = way === 'left' ? 'armR' : 'armL';
+    const r = this.s.rand(), k = this.s.player.streak.tier * 0.08 + (strong ? 0.25 : 0); if (way === 'thrust' || r > 0.72 + k) return []; const q = this.s.rand(), arm: Lost = way === 'left' ? 'armR' : 'armL';
     if (strong && q < 0.3 + k * 0.5) return ['half']; if (way === 'down') return [q < 0.75 ? arm : 'head']; if (way === 'up') return [q < 0.4 ? 'head' : arm];
     return q < 0.55 ? ['head'] : q < 0.8 && side !== 'back' ? [arm, 'head'] : q < 0.9 ? [arm] : ['legL'];
   }
@@ -74,7 +74,7 @@ export class Fight {
     const dmg = Math.min(o.hp, h.dmg * Math.max(1, T.band[band]) * T.streak.bite[S.tier] * (strong ? T.common.strong : 1)); P.lastHit = move; o.hp -= dmg; o.seen = 1; o.calm = 0; o.poise = 1;
     const react: React = strong ? atLeast(h.react, 'launch') ? h.react : 'down' : 'stagger'; this.pain(o, react, side, h.way);
     if (o.hp <= 0) {
-      o.lost = this.sever(h.way, side, strong); o.blow = { x: f.x, z: f.z, force: Math.max(1.4, h.push * 1.3), way: h.way }; P.still = Math.max(P.still, Math.min(9, h.stop + 2)); o.still = h.stop; if (P.act) P.act.free = Math.min(P.act.free, Math.max(P.act.t, h.to) + T.flow.free);
+      o.lost = this.sever(h.way, side, strong); o.blow = { x: f.x, z: f.z, force: Math.max(1.4, h.push * 1.3) * (o.lost.length ? 1 : 1.7) /* whole, but thrown: every kill is plainly one thing or the other */, way: h.way }; P.still = Math.max(P.still, Math.min(9, h.stop + 2)); o.still = h.stop; if (P.act) P.act.free = Math.min(P.act.free, Math.max(P.act.t, h.to) + T.flow.free);
       this.slay(o, move, dmg, react, f, Math.max(1.4, h.push * 1.3)); return T.ire.clean;
     }
     P.still = Math.max(P.still, h.stop); o.still = h.stop + 2; s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: strong, move, n: P.act!.n, dmg, react, side, way: h.way, stop: h.stop });
@@ -292,7 +292,7 @@ export class Fight {
   }
   /** Sets the stage for a long one: the foe is slid to where its wall or drop is right, and a second one is brought in. */
   private stage(id: FinishId, e: Enemy, f: { x: number; z: number }) {
-    const s = this.s, L = executionOf(id), P = s.player.p, X = s.player.fin!; if (!L) return; const at = this.behind(e, f), m = L.wall !== undefined && at.wall !== undefined ? at.wall - L.wall : L.edge !== undefined && at.edge !== undefined ? at.edge - L.edge : 0, to = { x: e.p.x + f.x * m, y: e.p.y, z: e.p.z + f.z * m }; const spot = { x: to.x - f.x * L.gap, y: P.y, z: to.z - f.z * L.gap }; if (!this.open(P, spot)) { to.x = e.p.x; to.z = e.p.z; } X.slid = [{ id: e.id, from: { ...e.p }, to }]; // Those who stand too near start back from it.
+    const s = this.s, L = executionOf(id), P = s.player.p, X = s.player.fin!; if (!L) return; const at = this.behind(e, f), m = L.wall !== undefined && at.wall !== undefined ? at.wall - L.wall : L.edge !== undefined && at.edge !== undefined ? at.edge - L.edge : 0, to = { x: e.p.x + f.x * m, y: e.p.y, z: e.p.z + f.z * m }; const spot = { x: to.x - f.x * L.gap, y: P.y, z: to.z - f.z * L.gap }; if (!this.open(P, spot)) { to.x = e.p.x; to.z = e.p.z; } X.slid = [{ id: e.id, from: { ...e.p }, to }]; s.horde.clear(to, P, 1.1); // Those who stand too near start back from it.
     for (const o of this.live()) if (o.common && o !== e && !helpless(o) && o.state !== 'vault' && hdist(o.p, to) < 3) { this.cease(o); o.act = null; o.state = 'recover'; o.t = 0.5 + s.rand() * 0.4; o.landed = false; this.drive(o, fwd(yawOf(o.p.x - to.x, o.p.z - to.z)), 3.4 - hdist(o.p, to)); }
     X.to = { ...X.to, x: to.x - f.x * L.gap, z: to.z - f.z * L.gap }; if (!L.second) return;
     const o = this.live().filter(q => q !== e && q.spawn.kind !== 'brute' && q.spawn.kind !== 'hound' && q.state !== 'held' && hdist(q.p, e.p) < 2.6).sort((a, b) => hdist(a.p, e.p) - hdist(b.p, e.p))[0]; if (!o) return; const [x, z, turn] = L.second.at;

@@ -140,6 +140,8 @@ export class Horde {
     return q < 0.01 ? { d: -S.r * k, x: -az, z: ax } : { d: q - S.r * k, x: x / q, z: z / q };
   }
   private smash(i: number, p: V3, v: V3) { this.things[i]!.whole = false; this.smashed.push({ i, p: { x: p.x, y: p.y + 0.9, z: p.z }, v }); }
+  /** Whatever stands where a long finisher will be is broken as they come together. */
+  clear(p: V3, from: V3, r: number) { this.things.forEach((t, i) => { if (t.whole && (this.off(t.o, p)?.d ?? 99) < r) { const l = hdist(t.o, from) || 1; this.smash(i, p, { x: (t.o.x - from.x) / l * 5, y: 2, z: (t.o.z - from.z) / l * 5 }); } }); }
   /** He, the giants, and the wrath of God go straight through. */
   private trample() {
     const s = this.s, P = s.player, sp = Math.hypot(P.vel.x, P.vel.z); this.things.forEach((t, i) => { if (!t.whole) return; const at = (p: V3) => this.off(t.o, p)?.d ?? 99;
