@@ -40,6 +40,11 @@ describe('the Clasped', () => {
     const s = crown(two); run(s, 3); s.enemies[1]!.state = 'stagger'; s.enemies[1]!.t = 0.5; const log = run(s, 3.4); expect(s.enemies.some(flying)).toBe(false); expect(log.some(e => e.t === 'wing' && e.as === 'parted')).toBe(true);
     const back = run(s, 40, () => ({}), q => { q.player.hp = 100; }); expect(back.some(e => e.t === 'wing' && e.as === 'whole')).toBe(true);
   });
+  it('go up to a stone to mend, out of reach, until he stands on it, and use each stone once', () => {
+    const top = { x: AXIS.x + 9.2, y: 14.5, z: AXIS.z - 8.6 }, s = crown(two.map(e => ({ ...e, nests: [top] })), 2, 2), gone = () => s.enemies.every(e => e.wing!.mode === 'nest'); const log = run(s, 6); expect(gone()).toBe(true); expect(log.some(e => e.t === 'hint')).toBe(true); for (const e of s.enemies) { e.hp = 40; expect(e.p.y).toBeGreaterThan(top.y + 0.5); }
+    run(s, 3); expect(gone()).toBe(true); for (const e of s.enemies) expect(e.hp).toBeGreaterThan(80); s.player.p = { ...top }; run(s, 0.5); expect(gone()).toBe(false); let again = false; run(s, 20, () => ({}), q => { q.player.hp = 100; again ||= gone(); }); expect(again).toBe(false);
+  });
+  it('come down to him by themselves if he stays below', () => { const s = crown(two.map(e => ({ ...e, nests: [{ x: AXIS.x + 9.2, y: 14.5, z: AXIS.z - 8.6 }] })), 2, 2), log = run(s, BREED.clasped.stay + 14, () => ({}), q => { q.player.hp = 100; }); expect(log.some(e => e.t === 'windup' && e.move === 'whirl')).toBe(true); });
   it('leave one alone on the ground when the other dies', () => { const s = crown(two); run(s, 3); s.fight.slay(s.enemies[0]!, 'light1', 99); run(s, 20, () => ({}), q => { q.player.hp = 100; }); expect(flying(s.enemies[1]!)).toBe(false); expect(s.enemies[1]!.p.y).toBeCloseTo(4, 0); });
 });
 describe('the Hurler', () => {
@@ -52,6 +57,10 @@ describe('the Hurler', () => {
 describe('the storm', () => {
   const [id, x, z] = RISES[0]!, open = (s: Sim) => { (s as unknown as { off: Set<string> }).off.delete(id); return s; };
   it('lifts him from the floor of the crown to its upper floors', () => { const s = open(crown([], x, z)); let top = 0; run(s, 14, () => ({}), q => { top = Math.max(top, q.player.p.y); }); expect(top).toBeGreaterThan(14.5); expect(top).toBeLessThan(23); });
+  it('carries whoever jumps into it up to where the Clasped mend, and a miss does not kill', () => {
+    const [id2, x2, z2] = RISES[1]!, up = (steer: boolean) => { const s = crown([], x2, z2); (s as unknown as { off: Set<string> }).off.delete(id2); const w = s.level.winds.find(q => q.id === id2)!; let stood = false, left = false; run(s, 14, q => ({ jump: !left && q.blowing(w) && (q.clock + w.phase) % w.period < 0.6, mx: steer && q.player.p.y > 14.6 ? 1 : 0, mz: steer && q.player.p.y > 14.6 ? -0.5 : 0 }), q => { left ||= q.player.p.y > 10; stood ||= q.player.state === 'ground' && Math.abs(q.player.p.y - 14.5) < 0.1; }); return { stood, s }; };
+    expect(up(true).stood).toBe(true); const miss = up(false); expect(miss.stood).toBe(false); expect(miss.s.deaths).toBe(0); expect(miss.s.player.state).not.toBe('dead');
+  });
   it('takes whoever is thrown up into it, and gives its own back their wings', () => {
     for (const breed of [undefined, 'carried'] as const) { const s = open(crown([foe('a', { breed })], -6, 8)), e = s.enemies[0]!; let taken = false, rode = false; if (e.wing) e.wing.up = false; for (let i = 0; i < 60 * 14; i++) { s.player.hp = 100; if (i % 360 === 200 || !s.blowing(s.level.winds.find(w => w.id === id)!) && e.state === 'chase') { e.p = { x: AXIS.x + x, y: 4, z: AXIS.z + z }; } if (s.blowing(s.level.winds.find(w => w.id === id)!) && e.p.y < 4.1 && e.state === 'chase' && !flying(e)) { e.state = 'launch'; e.t = 9; e.vy = T.lift.v; e.lifted = 1; } for (const q of s.step({ ...NO_INPUT, look: 0 })) if (q.t === 'wing' && q.as === 'taken') taken = true; rode ||= flying(e); } expect(taken, `${breed}`).toBe(!breed); expect(rode, `${breed}`).toBe(!!breed); }
   });

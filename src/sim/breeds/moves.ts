@@ -19,7 +19,7 @@ export const BREED_MOVES: Record<BreedId, Record<string, CastMove>> = {
 export const BREED = {
   /** The Carried. `r`, `h`: how far from him and how high they ride. `v`: metres a second. `gap`: seconds between two dives, by how many ride. `foot`: seconds on foot before the wind has him again. */
   carried: { r: [7.5, 11], h: [2.5, 4.4], turn: 1.05, v: 12, pull: 30, gap: [2.4, 1.9, 1.5, 1.25, 1.1], foot: [5, 8], far: 14, warn: 0.5, lift: 9 },
-  clasped: { r: 6.5, h: 2.7, spin: 7.5, half: 0.62, v: 10, every: [3.4, 5], foot: 9, heal: 9, whole: 0.25, meet: 2.1 },
+  clasped: { r: 6.5, h: 2.7, spin: 7.5, half: 0.62, v: 10, every: [3.4, 5], foot: 9, heal: 9, whole: 0.25, meet: 2.1, /** Up on their stone: metres above it, how much faster they mend, how long they stay if nobody comes, and how near is near. */ hover: 1.5, brood: 2.2, stay: 26, found: 8 },
   hurler: { every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
   storm: { side: 0.8, up: 0.95, top: 12, take: 8 },

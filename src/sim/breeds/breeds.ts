@@ -8,7 +8,7 @@ import { BREED, BREED_MOVES } from './moves.ts';
 
 /** A foe with a breed. `up`: the wind has it, and nothing that walks applies to it. */
 export interface Wing {
-  up: boolean; /** come: in from the storm. ride: round him. dive: through him. grip: in the giant's hand. seek: back to the other of the two. */ mode: 'come' | 'ride' | 'dive' | 'grip' | 'seek'; /** Seconds in this mode. */ t: number;
+  up: boolean; /** come: in from the storm. ride: round him. dive: through him. grip: in the giant's hand. seek: back to the other of the two. nest: the two, up on a stone, mending. */ mode: 'come' | 'ride' | 'dive' | 'grip' | 'seek' | 'nest'; /** How many of their stones they have used. */ nests: number; /** Seconds in this mode. */ t: number;
   /** Where it rides: angle about him, metres out, metres up; which way round. */ a: number; r: number; h: number; way: number;
   v: V3; from: V3; to: V3; out: V3; /** The other of the two, whoever holds it, or whom it holds. */ mate: string | null; /** Seconds: on foot, until its next turn. */ foot: number; next: number;
 }
@@ -20,7 +20,7 @@ export class Breeds {
   /** What a foe begins with. */
   static born(breed: string | undefined, id: string): Wing | null {
     if (!breed) return null; let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const k = (n: number) => (h >>> n & 255) / 255, C = BREED.carried;
-    return { up: breed !== 'hurler', mode: 'come', t: 0, a: k(0) * Math.PI * 2, r: mix(C.r[0], C.r[1], k(8)), h: mix(C.h[0], C.h[1], k(16)), way: 1, v: { x: 0, y: 0, z: 0 }, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, out: { x: 0, y: 0, z: 0 }, mate: null, foot: k(4), next: breed === 'hurler' ? 0.8 : 1.6 + k(12) * 1.5 };
+    return { up: breed !== 'hurler', mode: 'come', nests: 0, t: 0, a: k(0) * Math.PI * 2, r: mix(C.r[0], C.r[1], k(8)), h: mix(C.h[0], C.h[1], k(16)), way: 1, v: { x: 0, y: 0, z: 0 }, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, out: { x: 0, y: 0, z: 0 }, mate: null, foot: k(4), next: breed === 'hurler' ? 0.8 : 1.6 + k(12) * 1.5 };
   }
   private riders(id = 'carried') { return this.s.enemies.filter(e => e.wing?.up && e.spawn.breed === id && e.state !== 'dead' && e.state !== 'dormant'); }
   private get him() { return this.s.player.state !== 'dead' && this.s.player.state !== 'finish' && this.s.player.state !== 'fly'; }
@@ -148,12 +148,17 @@ export class Breeds {
     if (!v.up && w.mode !== 'seek') { this.alone(e, w); if (!w.up) s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'parted' }); return; }
     if (w.mode === 'seek') { // both go up to where they can meet, and are open to him on the way
       const to = { x: (e.p.x + q.p.x) / 2, y: Math.max(P.p.y, Math.min(e.p.y, q.p.y)) + C.meet, z: (e.p.z + q.p.z) / 2 }; if (w.t > 8 && !v.up) { this.alone(e, w); return; } if (!v.up) { this.steer(e, w, { ...e.p, y: P.p.y + C.meet }, 3, 12); return; }
-      this.steer(e, w, to, 5, 16); if (Math.hypot(e.p.x - q.p.x, e.p.y - q.p.y, e.p.z - q.p.z) < 1.5) for (const o of [e, q]) { o.wing!.mode = 'ride'; o.wing!.t = 0; o.wing!.next = 2; o.hp = Math.min(T.enemy.umbra.hp, o.hp + T.enemy.umbra.hp * C.whole); if (o === e) s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'whole' }); } return;
+      this.steer(e, w, to, 5, 16); if (Math.hypot(e.p.x - q.p.x, e.p.y - q.p.y, e.p.z - q.p.z) < 1.5) { const n = Math.max(w.nests, v.nests), up = e.spawn.nests?.[n] ?? q.spawn.nests?.[n]; if (up) s.tell('They mend on the stone above. Jump where the wind rises'); for (const o of [e, q]) { o.wing!.mode = up ? 'nest' : 'ride'; o.wing!.nests = n; o.wing!.t = 0; o.wing!.next = 2; o.hp = Math.min(T.enemy.umbra.hp, o.hp + T.enemy.umbra.hp * C.whole); if (o === e) s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'whole' }); } } return;
     }
-    const leads = e.id < q.id; if (w.mode !== 'dive') e.hp = Math.min(T.enemy.umbra.hp, e.hp + C.heal * DT); if (!leads) return; // the one leads, and sets both in their places
+    const leads = e.id < q.id; if (w.mode !== 'dive') e.hp = Math.min(T.enemy.umbra.hp, e.hp + C.heal * (w.mode === 'nest' ? C.brood : 1) * DT); if (!leads) return; // the one leads, and sets both in their places
     const mid = { x: (e.p.x + q.p.x) / 2, y: (e.p.y + q.p.y) / 2, z: (e.p.z + q.p.z) / 2 }; if (w.mode === 'come' && w.t <= DT * 1.5) { const f = fwd(w.a); mid.x = P.p.x + f.x * 30; mid.y = P.p.y + 10; mid.z = P.p.z + f.z * 30; }
     const ghost = { ...e, p: mid, yaw: e.yaw } as Enemy; let fast = 1;
-    if (w.mode === 'come' || w.mode === 'ride') {
+    // They do not begin with him: they settle where he has to come to them.
+    if (w.mode === 'come' && w.nests === 0 && w.t > 0.8 && (e.spawn.nests ?? q.spawn.nests)) { w.mode = 'nest'; w.t = 0; s.tell('They mend each other, out of reach. Jump where the wind rises, and go up after them'); }
+    if (w.mode === 'nest') { // out of his reach, until he comes to them
+      const n = e.spawn.nests?.[w.nests] ?? q.spawn.nests?.[w.nests]; fast = 0.6; if (n) this.steer(ghost, w, { x: n.x, y: n.y + C.hover, z: n.z }, 11, 30);
+      if (!n || w.t > C.stay || P.state !== 'air' && Math.abs(P.p.y - n.y) < 1 && hdist(P.p, n) < C.found) { w.mode = 'ride'; w.t = 0; w.next = 1.1; w.nests++; w.a = yawOf(mid.x - P.p.x, mid.z - P.p.z); }
+    } else if (w.mode === 'come' || w.mode === 'ride') {
       if (w.mode === 'come' && hdist(mid, P.p) < 9) { w.mode = 'ride'; w.t = 0; } w.a += 0.8 * DT; const f = fwd(w.a); this.steer(ghost, w, { x: P.p.x + f.x * C.r, y: P.p.y + C.h + Math.sin(s.time * 1.7) * 0.4, z: P.p.z + f.z * C.r }, w.mode === 'come' ? 18 : C.v, 26);
       w.next -= DT; if (w.mode === 'ride' && w.next <= 0 && this.him && !s.enemies.some(o => o.act && o !== e && impact(o) < 1.6) && s.world.ray({ ...mid, y: mid.y + 1 }, { ...P.p, y: P.p.y + 1.2 }) >= 1) { w.next = C.every[0] + s.rand() * (C.every[1] - C.every[0]); this.begin(e, 'whirl'); w.from = { ...mid }; this.wait = Math.max(this.wait, 2.2); s.fight.token = Math.max(s.fight.token, 1.8); }
     } else if (e.act) {
