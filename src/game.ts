@@ -40,6 +40,8 @@ const recall = (): Record<string, string> => { try { return JSON.parse(localStor
 const rivals = (): Rival[] => { try { return remembered(JSON.parse(localStorage.getItem('inferno.rivals') ?? '[]'), NAMES.length); } catch { return []; } };
 /** How time drops for each thing they do. */
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
+/** The picture flows when `run` frames in a row took under `fine` milliseconds each. The cover lifts after `most` in any case. */
+const SETTLE = { run: 10, fine: 40, most: 5000 };
 /** Slow motion, made only by feeding the sim less time than has passed. It waits out hitstop, which is counted in ticks and would otherwise last for ever. */
 class Slow {
   private t = 9; private hold = 0; private depth = 1; private out = 0.35;
@@ -77,13 +79,29 @@ export class Game {
     // A plain frame, which places everything, then one of the whole level. The first time round they only ask for the level's shaders, all at once,
     // so that the browser can build several side by side; what is not ready is not drawn. Effects that paint their own textures are built as they come.
     type Drawn = { scene: unknown; object: Object3D; getVertexBuffers(): unknown[] };
-    const scene = this.stage.scene, still = () => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } };
+    const scene = this.stage.scene, still = (dt = 0) => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(dt); } finally { this.opening = true; this.paused = was; } };
     const pipes = (this.r as unknown as { _pipelines: { getForRender(o: Drawn, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
     pipes.getForRender = function (o, p) {
       // WebGPU takes eight lists for each point. With one thing that has more in it, the whole frame is thrown away. WebGL takes sixteen, so say it there too.
       const n = o.getVertexBuffers().length; if (n > 8) console.error(`WebGPU cannot draw ${o.object.name || o.object.type}: it has ${n} lists for each point, and eight is the most`);
       return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
-    still(); this.whole();
+    still(); this.whole(); await this.drawn(); if (me === this.wanted) await this.settle(me, still);
+  }
+  /** Milliseconds each frame took behind the cover, from asking for it to the card being done with it. */ readonly settled: number[] = [];
+  /** Whether a slow machine starts with fewer pixels. Off for tools that weigh the whole picture. */ fits = true;
+  /** Keeps the cover up until the picture flows. A card's first seconds with a level are its worst, whatever has been readied: it finds room for everything, and falls frames behind.
+   *  So it is given the opening view here, one frame at a time, while the fires burn and nobody moves. A slow machine gets in all the same after a few seconds. */
+  private async settle(me: number, still: (dt?: number) => void) {
+    const took = this.settled, end = performance.now() + SETTLE.most; took.length = 0; let good = 0;
+    while (good < SETTLE.run && performance.now() < end) {
+      // A page that is not being looked at is given no frames.
+      await new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); if (me !== this.wanted) return;
+      const t = performance.now(); still(1 / 60); if (took.length % 4 === 1) this.whole(); await this.drawn(); if (me !== this.wanted) return; const ms = performance.now() - t; if (took.push(ms) % 4 !== 2) good = ms < SETTLE.fine ? good + 1 : 0;
+    }
+    const last = took.filter((_, i) => i % 4 !== 1).slice(-SETTLE.run).sort((a, b) => a - b); if (this.fits && last.length && this.pace.open(last[last.length >> 1]!)) this.resize();
+  }
+  /** Waits until the card has done all it was asked. */
+  private async drawn() {
     const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone();
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
