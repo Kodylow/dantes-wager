@@ -1,0 +1,52 @@
+import type { Level, V3, Zone } from './types.ts';
+import { World } from './world.ts';
+
+/** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
+export function lint(l: Level): string[] {
+  const bad: string[] = [], say = (s: string) => bad.push(`${l.id}: ${s}`), at = (p: V3) => `(${p.x}, ${p.y}, ${p.z})`;
+  const things = [...l.solids, ...l.movers, ...l.hazards, ...l.surfaces, ...l.colds, ...l.sieges, ...l.chases], ids = new Set<string>();
+  for (const o of [...things, ...l.triggers]) { if (ids.has(o.id)) say(`id "${o.id}" is used twice`); ids.add(o.id); }
+  const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
+  const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
+  const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene') ends.add(a.id);
+  const sieged = new Set(l.sieges.map(s => s.group)), ok = (...n: number[]) => n.every(Number.isFinite), zoneOk = (z: Zone) => ok(z.c.x, z.c.y, z.c.z) && z.h.x > 0 && z.h.y > 0 && z.h.z > 0;
+
+  for (const s of l.solids) if (!ok(s.c.x, s.c.y, s.c.z, s.yaw) || !(s.h.x > 0 && s.h.y > 0 && s.h.z > 0)) say(`solid "${s.id}" has a bad centre or size`);
+  const moved = new Set<string>();
+  for (const m of l.movers) {
+    if (!l.solids.some(s => s.id === m.solid)) { say(`mover "${m.id}" names unknown solid "${m.solid}"`); return bad; }
+    if (moved.has(m.solid)) say(`solid "${m.solid}" has two movers`); moved.add(m.solid);
+    if (m.path.length < 2) say(`mover "${m.id}" needs two path points`); if (!(m.speed > 0 && m.speed <= 15)) say(`mover "${m.id}" speed must be above 0 and at most 15`);
+    if ((m.phase ?? 0) < 0) say(`mover "${m.id}" has a negative phase`);
+  }
+  for (const h of l.hazards) { if (!zoneOk(h.zone)) say(`hazard "${h.id}" has a bad zone`); if (!(h.on > 0) || h.phase < 0) say(`hazard "${h.id}" needs on above 0 and phase of 0 or more`); if (h.rest > 0 && h.warn < 0.4) say(`hazard "${h.id}" warns for under 0.4 s`); }
+  for (const s of l.surfaces) if (!zoneOk(s.zone)) say(`surface "${s.id}" has a bad zone`);
+  for (const c of l.colds) { if (!zoneOk(c.zone) || !(c.secs > 0)) say(`cold "${c.id}" has a bad zone or secs`); if (!c.warm.length && (c.max ?? 1) >= 0.8) say(`cold "${c.id}" takes the leap and offers nowhere warm: give it a warm zone or max below 0.8`); }
+  for (const s of l.sieges) { const g = l.enemies.filter(e => e.group === s.group); if (!g.length || g.some(e => !e.dormant)) say(`siege "${s.id}" needs a group of dormant enemies`); }
+  for (const c of l.chases) if (c.path.length < 2 || !(c.speed > 0)) say(`chase "${c.id}" needs two path points and a speed`);
+  for (const s of [...l.sieges, ...l.chases]) if (!acts.some(({ a }) => a.do === 'switch' && a.id === s.id && a.on)) say(`nothing switches on "${s.id}"`);
+
+  for (const t of l.triggers) {
+    if (t.after && !ends.has(t.after)) say(`trigger "${t.id}" waits for unknown "${t.after}"`);
+    if (t.cleared && !groups.has(t.cleared)) say(`trigger "${t.id}" waits for unknown group "${t.cleared}"`); if (t.cleared && sieged.has(t.cleared)) say(`trigger "${t.id}": a siege group is never cleared, use after`);
+    if (t.lie && !t.interact) say(`trigger "${t.id}" is a lie but has no prompt`);
+  }
+  for (const { t, a } of acts) {
+    if (a.do === 'switch' && !switchable.has(a.id)) say(`trigger "${t.id}" switches unknown "${a.id}"`);
+    if (a.do === 'spawn' && !groups.has(a.group)) say(`trigger "${t.id}" spawns unknown group "${a.group}"`);
+    if (a.do === 'strikes' && !l.strikes.some(s => s.id === a.id)) say(`trigger "${t.id}" names unknown strikes "${a.id}"`);
+  }
+  if (!acts.some(({ a }) => a.do === 'next' || a.do === 'ending')) say('has no way out: no next or ending action');
+
+  const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
+  if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
+  for (const e of l.enemies) if (!stands(e.p, 0.3)) say(`enemy "${e.id}" ${at(e.p)} is not standing on anything`); else if (w.blocked(e.p.x, e.p.y + 0.35, e.p.z, 0.3, 1.2)) say(`enemy "${e.id}" ${at(e.p)} is inside a solid`);
+  for (const p of l.leaps) if (!stands(p.to, 1)) say(`leap lands at ${at(p.to)}, where there is no ground`);
+  if (!l.route.length) say('has no route');
+  l.route.forEach((r, i) => {
+    if (r.mode === 'ride' && !moved.has(r.on ?? '')) say(`route ${i} rides "${r.on}", which does not move`);
+    if (r.mode === 'wait' && !ends.has(r.until ?? '')) say(`route ${i} waits for unknown "${r.until}"`);
+    if (r.mode !== 'ride' && !stands(r.p, 0.8)) say(`route ${i} (${r.mode}) ${at(r.p)} is not on ground: use the height of the floor`);
+  });
+  return bad;
+}

@@ -36,15 +36,20 @@ export function problems(level: Level, runs: Run[], pics?: Pictures, drill?: Run
   if (early) add('broken', `the level ends at ${xyz(early.end)}, on route point ${early.reached} of ${early.total}, long before the route does`, early);
   if (drill) {
     const cmd = `${repro(drill)} --drill`; for (const f of drill.faults) if (!runs.some(r => r.faults.some(x => x.why === f.why))) out.push({ level: id, severity: 'broken', text: `${f.why}, near ${xyz(f.p)}`, repro: cmd });
-    if (!drill.ok && !drill.faults.length && runs.some(r => r.kind === 'expert' && r.ok)) out.push({ level: id, severity: 'broken', text: `the expert cannot finish after dying once at each checkpoint: ${drill.why} near ${xyz(drill.end)}`, repro: cmd });
+    if (!drill.ok && !drill.faults.length && runs.some(r => r.kind === 'expert' && r.ok)) out.push(drill.why.includes('could get back')
+      // The checkpoint was sound, but arriving at another moment was enough to miss something the bot cannot retry.
+      ? { level: id, severity: 'look', text: `the expert only gets past ${xyz(drill.end)} at some timings: arriving at another moment, it misses and has to go back`, repro: cmd }
+      : { level: id, severity: 'broken', text: `the expert cannot finish after dying once at each checkpoint: ${drill.why} near ${xyz(drill.end)}`, repro: cmd });
   }
   const faults = new Map<string, Run[]>(); for (const r of runs) for (const f of r.faults) faults.set(f.why, [...faults.get(f.why) ?? [], r]);
   for (const [why, rs] of faults) add('broken', `${why}, in ${rs.length} run${rs.length > 1 ? 's' : ''}, first at ${xyz(rs[0].faults.find(f => f.why === why)!.p)}`, rs[0]);
   for (const kind of KINDS) {
     const mine = runs.filter(r => r.kind === kind), bad = mine.filter(r => !r.ok); if (!bad.length) continue;
-    const by = spots(bad, r => [{ p: r.end, time: r.time, point: r.reached, why: r.why }]);
-    if (kind === 'expert') for (const s of by) add('broken', `expert fails ${s.n} of ${mine.length} runs near ${xyz(s.p)}: ${s.whys.join(', ')}`, s.first);
-    else for (const s of by.slice(0, 3)) add('look', `${kind} never finishes ${s.n} of ${mine.length} runs, ending near ${xyz(s.p)}: ${s.whys.join(', ')}`, s.first);
+    const strayed = kind === 'expert' ? [] : bad.filter(r => r.why.includes('could get back')), ends = (rs: Run[]) => spots(rs, r => [{ p: r.end, time: r.time, point: r.reached, why: r.why }]);
+    if (kind === 'expert') for (const s of ends(bad)) add('broken', `expert fails ${s.n} of ${mine.length} runs near ${xyz(s.p)}: ${s.whys.join(', ')}`, s.first);
+    else for (const s of ends(bad.filter(r => !strayed.includes(r))).slice(0, 4)) add('look', `${kind} never finishes ${s.n} of ${mine.length} runs, ending near ${xyz(s.p)}: ${s.whys.join(', ')}`, s.first);
+    // The bot lost its way but the place has a way out, so the level is only at fault if many leave the route there.
+    if (strayed.length) add('look', `${kind} left the route and the bot could not rejoin it in ${strayed.length} of ${mine.length} runs, though there is a way back: near ${ends(strayed).slice(0, 4).map(s => `${xyz(s.p)} ×${s.n}`).join(', ')}`, strayed[0]);
   }
   // One bad fall is a mistake; a fifth of all runs, or a third of one kind of player, dying in one place is the level.
   // Random buttons over a drop kill the masher everywhere, so it counts only among all players.
@@ -55,7 +60,7 @@ export function problems(level: Level, runs: Run[], pics?: Pictures, drill?: Run
   const finished = runs.filter(r => r.ok);
   for (const s of spots(finished, r => r.stalls)) if (common(s, finished)) add('look', `slow spot near ${xyz(s.p)}: ${s.runs} of ${finished.length} finished runs lost over 5 s, ${s.whys[0]}`, s.first);
   if (finished.length) {
-    const fired = new Set(finished.flatMap(r => r.fired)), never = level.triggers.filter(t => !fired.has(t.id)); if (never.length) add('look', `no player ever set off: ${never.map(t => t.id).join(', ')}`);
+    const fired = new Set(finished.flatMap(r => r.fired)), never = level.triggers.filter(t => !t.lie && !fired.has(t.id)); if (never.length) add('look', `nobody set off, which is fine for secrets and other answers: ${never.map(t => t.id).join(', ')}`);
     const woken = new Set(finished.flatMap(r => r.woken)), asleep = level.enemies.filter(e => !woken.has(e.id)); if (asleep.length) add('look', `enemies nobody ever woke: ${asleep.map(e => e.id).join(', ')}`);
   }
   if (pics) {
