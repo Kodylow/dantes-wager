@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import DIS from '../../../levels/dis.ts';
 import { CENTRE, section, trunk } from '../../../levels/dis/shape.ts';
 import { ball, fbm, join, limb, noise, ridge, sheet, skinOf, smin, type Field } from './geo.ts';
-import { hideStuff, webStuff } from './carved.ts';
+import { FACES, hideStuff, webStuff } from './carved.ts';
 import { matter } from './matter.ts';
 
 export const mesh = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = shadow; return o; };
@@ -37,17 +37,15 @@ export function soul(arms: number, bend = 0, spread = 0.12, cell = 0.125) {
   return skinOf(f, [-0.75, -0.15, -0.5], [0.75, 2.1, 1.3], cell);
 }
 
-/** Six eyes that weep, three mouths that chew. Where they are on each face, and where each face looks; see head() in tools/places/judecca.py. */
-export const FACES: { yaw: number; at: [number, number, number]; s: number }[] = [{ yaw: 0, at: [0, 0, 5], s: 1 }, { yaw: -1.95, at: [-7.5, -1, -4], s: 0.95 }, { yaw: 1.95, at: [7.5, -1, -4], s: 0.95 }];
 /** What moves about the heads: the three in his teeth, his tears and the "bloody drivel" (34.54), frozen where they ran. */
 function mouths(ticks: Tick[]) {
-  const m = matter(), g = new Group(), jaws: Object3D[] = []; g.position.set(0, 84, 5);
+  const m = matter(), g = new Group(), jaws: Object3D[] = [], open: [number, number, number] = [0.42, 0.42, 0.42]; g.position.set(0, 84, 5);
   const run = (n: number, x0: number, w: number, y0: number, z0: number, lo: number, hi: number, r: Rand) => { const q: BufferGeometry[] = []; for (let i = 0; i < n; i++) { const x = x0 + (r() - 0.5) * w, l = lo + r() ** 2 * (hi - lo), k = 0.07 + l * 0.013, a = r() * 9; const c = sheet(6, 9, (u, v) => { const t = u * 6.283, e = k * (1 - v) ** 0.7 * (1 + 0.25 * noise(v * 6, a, u * 3)); return [x + Math.cos(t) * e, y0 - v * l, z0 - Math.abs(x) * 0.22 + Math.sin(t) * e]; }, { closed: true }); q.push(c); } return join(q); };
-  let seed = 5; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, tears = join([run(5, -5.2, 3, 5.6, 14.6, 2, 11, r), run(5, 5.2, 3, 5.6, 14.6, 2, 11, r)]), drivel = run(11, 0, 8, -12.4, 17.4, 2, 9, r);
-  FACES.forEach((q, i) => { const h = new Group(); h.position.set(...q.at); h.rotation.y = q.yaw; h.scale.setScalar(q.s); h.add(mesh(tears, m.ice, false), mesh(drivel, m.blood, false)); const jaw = new Object3D(); jaw.position.set(0, -10.6, 15.6); h.add(jaw); jaws.push(jaw); g.add(h);
+  let seed = 5; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, tears = join([run(5, -5.2, 3, 5.6, 14.6, 2, 11, r), run(5, 5.2, 3, 5.6, 14.6, 2, 11, r)]), drivel = run(11, 0, 8, -13.4, 12.6, 2, 9, r);
+  FACES.forEach((q, i) => { const h = new Group(); h.position.set(...q.at); h.rotation.y = q.yaw; h.scale.setScalar(q.s); h.add(mesh(tears, m.ice, false), mesh(drivel, m.blood, false)); const jaw = new Object3D(); jaw.position.set(0, -9.4, 11.6); h.add(jaw); jaws.push(jaw); g.add(h);
     // The one in front "plies his legs without"; the others hang and writhe.
-    const hang = i ? 2.75 : -0.85; ticks.push(t => { const k = t * (i ? 0.9 : 2.1) + i * 2; jaw.rotation.set(hang + Math.sin(k) * 0.16, Math.sin(k * 0.7 + 1) * 0.3, Math.sin(k * 1.3) * 0.14); }); });
-  const y = g.position.y; ticks.push(t => { g.position.y = y + Math.sin(t * 0.55) * 0.25; g.rotation.x = 0.06 + Math.sin(t * 0.32) * 0.02; }); return { g, jaws };
+    const hang = i ? 2.75 : -0.85; ticks.push(t => { const k = t * (i ? 0.9 : 2.1) + i * 2; jaw.rotation.set(hang + Math.sin(k) * 0.16, Math.sin(k * 0.7 + 1) * 0.3, Math.sin(k * 1.3) * 0.14); open[i] = 0.4 + 0.09 * Math.sin(t * 1.7 + i * 2.3) * Math.max(0, Math.sin(t * 0.41 + i)); }); });
+  const y = g.position.y; ticks.push(t => { g.position.y = y + Math.sin(t * 0.55) * 0.25; g.rotation.x = 0.06 + Math.sin(t * 0.32) * 0.02; }); return { g, jaws, open };
 }
 /** `spread`: his wings, 0 folded to 1 "opened wide apart" (34.72). */
 export type Tick = (time: number, dt: number, spread: number) => void;
@@ -63,7 +61,7 @@ function wing() {
 }
 const ease = (u: number) => u * u * (3 - 2 * u);
 function wings(ticks: Tick[]) {
-  const g = new Group(), { bones, web } = wing(), skin = hideStuff(false, true), web2 = webStuff();
+  const g = new Group(), { bones, web } = wing(), skin = hideStuff(null, true), web2 = webStuff();
   const roots = [[20, 52, -13, 0.32, 0.55], [32, 40, -15, 0.02, 0.4], [34, 22, -14, -0.34, 0.5]];
   roots.forEach(([x, y, z, tilt, back], i) => { for (const s of [1, -1]) { const w = new Group(); w.scale.set(s, 1, 1); w.position.set(s * x, y, z); const arm = new Group(); arm.add(mesh(bones, skin), mesh(web, web2)); w.add(arm); g.add(w); let k = 0; ticks.push((t, dt, spread) => { k += (spread - k) * (1 - Math.exp(-dt * (6 - i * 1.6))); arm.rotation.set(0, back + 0.75 - k * 1.05, tilt + 0.5 - k * 0.42 + Math.sin(t * 0.3 + i) * 0.015); }); } });
   return g;
@@ -86,7 +84,7 @@ function feet() {
 
 export function lucifer(r: Rand) {
   const m = matter(), above = new Group(), below = new Group(), ticks: Tick[] = [];
-  const { g: heads, jaws } = mouths(ticks); above.add(heads, wings(ticks));
+  const { g: heads, jaws, open: gape } = mouths(ticks); above.add(heads, wings(ticks));
   below.add(mesh(join(lower()), m.fell), mesh(feet(), m.fell));
   // Fell on the flanks: thick where the player goes down him and up him, thinner elsewhere.
   // Keep the hair back from the ledges near the centre, on both sides of the turn, so the player can always be seen.
@@ -98,5 +96,5 @@ export function lucifer(r: Rand) {
   hip.add(locks(1300, r, onTrunk(-44, -90, Math.PI * 0.45, Math.PI * 1.02, 1.5)), locks(1000, r, onTrunk(-34, -90, 0.05, Math.PI * 0.5, 1.7))); below.add(flank, hip);
   const onThigh = (n: number) => locks(n, r, i => { const s = i % 4 ? -1 : 1, y = CENTRE - 2 - r() * 74, k = (CENTRE - y) / 76, R = 20.5 - k * 7.6, D = 27.4 - k * 12, t = Math.PI * (r() * 1.2 - 0.1), q = section(R, D, t, 2.7) + 0.1, p = new Vector3(s * (19.7 + k * 6.6) + Math.cos(t) * q, y, k * 5 + Math.sin(t) * q); return p.z > 12 && !clear(p) ? null : { p, out: new Vector3(Math.cos(t), 0, Math.sin(t)), s: 1.5 + r() * 1.4 }; });
   hip.add(onThigh(1500));
-  return { above, below, heads, jaws, flank, hip, ticks };
+  return { above, below, heads, jaws, gape, flank, hip, ticks };
 }

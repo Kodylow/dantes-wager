@@ -212,7 +212,7 @@ export function world(rand: Rand): Object3D {
     turn = jump || rolling ? want : turn + (want - turn) * (1 - Math.exp(-dt * 5)); if (Math.abs(want - turn) < 0.0005) turn = want;
     hub.rotation.z = Math.PI * turn; for (const { g } of veil) { g.visible = turn < 0.95 && P.y < -60 && P.x < 60; g.scale.z = Math.max(0.03, 1 - turn * 1.05); }
     const c = time % 9.4, spread = (shown?.id === 'dis-behold' ? [0.12 + 0.8 * smooth(0.1, 1, shown.u), 0.95, 0.9, 0.5][shown.shot] : shown ? undefined : rule?.spread) ?? (c < 5.2 ? 0 : c < 7.2 ? (c - 5.2) / 2 : (9.4 - c) / 2.2 * (0.55 + 0.45 * Math.cos((c - 7.2) * 8.5)));
-    for (const t of ticks) t(time, dt, spread);
+    for (const t of ticks) t(time, dt, spread); him.gape.forEach((v, i) => { art.mien.jaws[i].value = v; });
     // Hell's own cliffs, smoke and snow belong to the lake. Under the ice there is nothing to see them by, and past the centre there is no Hell.
     if (!hell.length || !hell[0].parent) { const own = (...at: number[]) => scene!.children.filter(q => !q.frustumCulled && at.includes(q.renderOrder)); hell = own(-10, -8, -6, 50); snow = own(12, 13, 14); const drift = scene!.getObjectByName('el:spindrift'); if (drift) snow.push(drift); if (!hell.some(q => (q as Mesh).material && !((q as Mesh).material as Material).transparent)) console.error('dis: the common cliffs of Hell were not found, so they will stand behind Lucifer; see renderOrder in src/render/sky.ts'); }
     for (const q of hell) q.visible = false; if (banks ??= scene!.getObjectByName('ground') ?? null) banks.visible = P.x > 60 && P.y > TOMB.lip - 8;   // laid for square blocks; what is carved has its own snow and dust

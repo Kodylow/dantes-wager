@@ -116,17 +116,42 @@ def him():
 def finish(name, g, d, v, f, n, eps=.45):
     sky, sun = rays(v, n, f, eps=eps); keep(name, v, n, f, np.stack([sky, sun, 0.5 + cavity(g, d, v) * 0.9, np.ones(len(v))], 1))
 
+FACES = [(0, (0, 0, 5), 1.0), (-1.95, (-7.5, -1, -4), .95), (1.95, (7.5, -1, -4), .95)]   # yaw, place, size; the same in src/render/props/dis/lucifer.ts
+LIP = -4.4; HINGE = (-2.5, -7)   # height of the line between the lips; y and z of the hinge of the jaw. Both also in jawed(), in src/render/props/dis/carved.ts
+def local(x, y, z, face):
+    yaw, o, s = face; q, r = math.cos(yaw), math.sin(yaw); X, Y, Z = (x - o[0]) / s, (y - o[1]) / s, (z - o[2]) / s; return X * q - Z * r, Y, X * r + Z * q
+def smax(a, b, k): return -smin(-a, -b, k)
 def head():
-    """The god Dis himself, from Morgantina: three of his faces joined at the crest, and his mouth broken open."""
-    v, n, _ = scan('25172e63'); lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; k = 50 / (hi[1] - lo[1]); v = (v - c) * k; g = Grid((-38, -36, -34), (38, 38, 34), 0.36); x, y, z = g.x, g.y, g.z; out = np.full(g.shape, 20., 'f4')
-    tint = []
-    for i, (yaw, off, s) in enumerate([(0, (0, 0, 5), 1.0), (-1.95, (-7.5, -1, -4), .95), (1.95, (7.5, -1, -4), .95)]):
-        w = v.copy(); t = smooth(-4.0, -4.8, w[:, 1]) * smooth(-10, 4, w[:, 2]); a = 0.4 * t; dy, dz = w[:, 1] + 3, w[:, 2] + 8; w[:, 1] = -3 + dy * np.cos(a) - dz * np.sin(a); w[:, 2] = -8 + dz * np.cos(a) + dy * np.sin(a) * 1.0   # the jaw dropped about its hinge
-        q, r = math.cos(yaw), math.sin(yaw); R = np.array([[q, 0, r], [0, 1, 0], [-r, 0, q]]); e = field_of(g, w @ R.T * s + off, n @ R.T, 6.0); e = np.where(y < -26, 6.0, e); X = (x - off[0]) / s; Z = (z - off[2]) / s; lx = X * q - Z * r; lz = X * r + Z * q; ly = (y - off[1]) / s
+    """The god Dis himself, from Morgantina: three of his faces joined at the crest, frowning, with eyes sunk in and teeth in their mouths. The lips are parted by a hand's breadth; how far each point goes with the jaw is written beside it."""
+    v, n, _ = scan('25172e63'); lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; k = 50 / (hi[1] - lo[1]); v = (v - c) * k; g = Grid((-38, -36, -34), (38, 38, 34), 0.31); x, y, z = g.x, g.y, g.z; out = np.full(g.shape, 20., 'f4')
+    bite = []
+    for fi, (yaw, off, s) in enumerate(FACES):
+        q, r = math.cos(yaw), math.sin(yaw); R = np.array([[q, 0, r], [0, 1, 0], [-r, 0, q]]); e = field_of(g, v @ R.T * s + off, n @ R.T, 6.0); e = np.where(y < -27, 6.0, e); lx, ly, lz = local(x, y, z, FACES[fi]); lx, ly, lz = (np.asarray(a, 'f4') for a in (lx, ly, lz)); ax = np.abs(lx)
         e = smin(e, ball(lx, ly, lz, (0, 2, -4), (15, 20, 12)), 2)
-        maw = ball(lx, ly, lz, (0, -8.6, 13), (5.6, 4.4, 9)); e = -smin(-e, maw, 1.2); out = smin(out, e, 3.0); tint.append((yaw, off))
-    out = smin(out, limb(x, y, z, (0, -36, -5), (0, -8, -4), 13.5, 13), 5); out = out + 0.28 * np.maximum(0, fbm(x, y, z, (.3, .16, .3), 4, True) - .3) + .1 * fbm(x, y, z, .7, 3)
-    vv, ff = g.skin(out.astype('f4'), 4000); vv, ff = thin(vv, ff, 100000); nn = normals(vv, ff); finish('head', g, out, vv, ff, nn, .3); vv, ff = thin(vv, ff, 24000); finish('headfar', g, out, vv, ff, normals(vv, ff), .3)   # and as he is seen across the lake
+        e = smax(e, -ball(ax, ly, lz, (5.1, 4.6, 16.2), (3.3, 2.1, 3.4)), 1.1); e = smin(e, ball(ax, ly, lz, (4.9, 4.4, 12.1), (2.1, 1.9, 2.0)), .25)      # the eyes, sunk in
+        e = smin(e, limb(ax, ly, lz, (1.5, 6.9, 16.4), (8.8, 9.6, 12.2), 1.25, .8), 1.5)                                                                      # brows drawn down to the middle
+        e = smax(e, -ball(ax, ly, lz, (8.4, -2.6, 16.5), (2.8, 4.6, 3.4)), 2.2); e = smin(e, limb(ax, ly, lz, (6.6, 1.3, 12.6), (10.2, 2.2, 8.4), 1.0, .5), 2.6)   # hollow cheeks under their bones
+        e = e + np.where(ax < 9, .32 * np.maximum(0, np.sin(ly * 3.1 + .5 * ax + 1.5 * fbm(lx, ly, lz, .25, 2))) * smooth(8.6, 10.5, ly) * smooth(17, 14, ly), 0) * (lz > 8)
+        e = smin(e, limb(ax, ly, lz, (.4, LIP + .95, 14.5), (5.9, LIP + .25, 12.3), .85, .45), .7); e = smin(e, limb(ax, ly, lz, (.4, LIP - 1.05, 14.3), (5.9, LIP - .2, 12.2), .95, .45), .7); mouth = ball(lx, ly, lz, (0, LIP - .2, 5.4), (6.0, 3.9, 8.2)); slit = np.maximum(np.maximum(np.abs(ly - LIP) - .42, ax - 6.4), 6 - lz); e = smax(e, -mouth, .5); e = smax(e, -slit, .35)
+        U = np.full(g.shape, 9., 'f4'); D = U.copy()
+        for i in range(17):   # teeth: broken, no two alike
+            q2 = np.random.default_rng(700 + fi * 40 + i).random(4)
+            for up in (1, -1):
+                a = (i - 8 + (.5 if up < 0 else 0)) / 8.4 * 1.42
+                if abs(a) > 1.45 or q2[1 + (up > 0)] < .1: continue
+                px, pz = (5.05 * math.sin(a), 5.7 + 7.2 * math.cos(a)) if up > 0 else (3.75 * math.sin(a), 5.5 + 5.7 * math.cos(a)); l = 1.2 + 1.5 * q2[0] + (1.3 if abs(i - 8) == 3 and up > 0 else 0); P = (px, LIP + up * 3.0, pz); Q = (px * .97, LIP - up * (l - .9), pz - .1); F = U if up > 0 else D; np.minimum(F, limb(lx, ly, lz, P, Q, .66, .16), out=F)   # upper before lower, as in a skull
+        e = smin(e, np.minimum(U, D), .15); bite.append((U, D)); e = smin(e, limb(lx, ly, lz, (0, LIP - 3.6, 2), (.5, LIP - 2.9, 8.5), 1.9, 1.2), .6)
+        out = smin(out, e, 3.0)
+    out = smin(out, limb(x, y, z, (0, -36, -5), (0, -8, -4), 13.5, 13), 5)
+    # "The creature who once had the beauteous semblance" (34.18). A wound over the brow, older than the world, with a floor a man can stand on.
+    lx, ly, lz = local(x, y, z, FACES[0]); rag = cracked(x, y, z, .5, 2) + .6 * cracked(x, y, z, 1.1, 5); wide = 6.9 - .5 * np.maximum(ly - 14, 0) + .8 * fbm(x, y, z, .35, 3) + .8 * rag; gash = np.maximum(np.maximum(np.abs(lx - .25 * (ly - 14)) - wide, 14 + .05 * rag - ly), 1.2 + .9 * fbm(x, y, z, .4, 3) + .9 * rag - lz); crack = np.maximum(np.maximum(np.abs(lx + .9 * noise(x * 0, y, z * 0, .5)) - .55 * smooth(5, 13.5, ly), ly - 14.5), 13.2 - lz)
+    out = out + 0.22 * np.maximum(0, fbm(x, y, z, (.3, .16, .3), 4, True) - .3) + .1 * fbm(x, y, z, .7, 3); out = smax(out, -gash, .5); out = smax(out, -crack, .4)
+    vv, ff = g.skin(out.astype('f4'), 3000); near = None
+    for name, n_ in (('head', 118000), ('headfar', 24000)):
+        vv, ff = thin(vv, ff, n_); nn = normals(vv, ff); sky, sun = rays(vv, nn, ff, eps=.3); w = np.zeros(len(vv)); far = np.full(len(vv), 9.)
+        for face, (U, D) in zip(FACES, bite):   # each point goes with the face it looks out of
+            lx, ly, lz = local(vv[:, 0], vv[:, 1], vv[:, 2], face); a = np.abs(np.arctan2(lx, lz + 6)); ax = np.abs(lx); corner = np.maximum(ax - 6.1, 0) + np.maximum(5.5 - lz, 0) * .8; soft = .1 + corner * 1.1; j = smooth(LIP + soft * .6, LIP - soft * 1.2, ly) * smooth(-6, 5, lz) * smooth(13.5, 8, ax) * smooth(-30, -22, ly); u, d = g.at(U, vv), g.at(D, vv); j = np.where(np.minimum(u, d) < .3, d < u, j); w = np.where(a < far, j, w); far = np.minimum(far, a)
+        keep(name, vv, nn, ff, np.stack([sky, sun, .5 + cavity(g, out, vv) * .9, w], 1))
 
 # ---- the ice
 def boxes(): return [s for s in L['solids'] if s['m'] == 'ice' and s['c'][1] + s['h'][1] > 0.9 and not (246 < s['c'][2] < 263.4 and s['c'][1] - s['h'][1] < -3 and abs(s['c'][0]) < 39) and not (s['h'][0] > 40 and s['c'][1] + s['h'][1] < .1)]

@@ -7,7 +7,7 @@ import { noiseTexture } from '../../fx/noise.ts';
 import { tsl, type N } from '../../post/nodes.ts';
 import { liquidAt, surfaceAt } from '../../elements/field.ts';
 import { ramp } from '../../elements/gpu.ts';
-const { abs, attribute, cameraPosition, cameraProjectionMatrixInverse, dot, exp, float, Fn, getViewPosition, length, max, mix, normalize, normalWorld, normalLocal, output, positionLocal, positionWorld, screenUV, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, viewportDepthTexture, viewportSharedTexture } = tsl;
+const { abs, atan, attribute, cameraPosition, cameraProjectionMatrixInverse, dot, exp, float, Fn, getViewPosition, length, max, mix, normalize, normalWorld, normalLocal, normalGeometry, output, positionGeometry, positionLocal, positionWorld, screenUV, select, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, viewportDepthTexture, viewportSharedTexture } = tsl;
 
 const DIR = 'assets/places/dis/', noise = (p: N): N => texture(noiseTexture(), p);
 /** Towards the light behind him. Must agree with SUN in tools/places/judecca.py and `keyDir` in the level. */
@@ -31,9 +31,23 @@ const shaded = (m: MeshStandardNodeMaterial, sun: N) => { (m as unknown as { rec
 
 /** Hair and beard run downward in cords that wander. */
 const strands = (p: N): N => { const at = (q: N): N => { const a = noise(q.mul(0.06)).r.mul(5); return noise(vec2(q.x.mul(0.9).add(a), q.y.mul(0.09))).r.add(noise(vec2(q.x.mul(2.1).add(a), q.y.mul(0.2))).g.mul(0.5)); }, u = p.x.add(p.z.mul(0.6)), q = vec2(u, p.y), e = 0.12, dx = at(q.add(vec2(e, 0))).sub(at(q.sub(vec2(e, 0)))); return vec3(dx.mul(-1.2), 0, dx.mul(-0.55)); };
+/** The three faces: which way each looks, where it is set, how large. The same in tools/places/judecca.py. */
+export const FACES: { yaw: number; at: [number, number, number]; s: number }[] = [{ yaw: 0, at: [0, 0, 5], s: 1 }, { yaw: -1.95, at: [-7.5, -1, -4], s: 0.95 }, { yaw: 1.95, at: [7.5, -1, -4], s: 0.95 }];
+/** What can be moved in one set of heads. `jaws`: radians each mouth is open, in the order of FACES: red in front, pale on his right, black on his left. `scar`: the light in the wound on his brow, 0 to 1. */
+export interface Mien { jaws: [N, N, N]; scar: N }
+export const mien = (): Mien => ({ jaws: [uniform(0), uniform(0), uniform(0)], scar: uniform(0.3) });
+/** Opens the jaws. Every point knows how far it goes with the mouth it belongs to, so the skin stretches at the corners instead of parting. */
+function jawed(m: MeshStandardNodeMaterial, k: Mien): { turned: (n: N) => N; at: N } {
+  const P0 = positionGeometry, hy = -2.5, hz = -7, own = Fn(() => { // cosine and sine of the way that face looks, and how far this point turns
+    const best = float(9).toVar(), out = vec3(1, 0, 0).toVar(); FACES.forEach((f, i) => { const c = Math.cos(f.yaw), n = Math.sin(f.yaw), x = P0.x.sub(f.at[0]), z = P0.z.sub(f.at[2]), a = abs(atan(x.mul(c).sub(z.mul(n)), x.mul(n).add(z.mul(c)).add(6 * f.s))).toVar(); out.assign(select(a.lessThan(best), vec3(c, n, k.jaws[i]), out)); best.assign(best.min(a)); });
+    return vec3(out.xy, out.z.mul(attribute('color', 'vec4').a)); })().toVar();
+  m.positionNode = Fn(() => { let p: N = P0; FACES.forEach(f => { const c = Math.cos(f.yaw), n = Math.sin(f.yaw), q = P0.sub(vec3(...f.at)).div(f.s), x = q.x.mul(c).sub(q.z.mul(n)), z = q.x.mul(n).add(q.z.mul(c)).sub(hz), y = q.y.sub(hy), co = own.z.cos(), si = own.z.sin(), Y = y.mul(co).sub(z.mul(si)).add(hy), Z = z.mul(co).add(y.mul(si)).add(hz), W = vec3(x.mul(c).add(Z.mul(n)), Y, Z.mul(c).sub(x.mul(n))).mul(f.s).add(vec3(...f.at)); p = select(abs(own.y.sub(n)).lessThan(0.01), W, p); }); return p; })();
+  const at = varying(Fn(() => { let p: N = P0; FACES.forEach(f => { const c = Math.cos(f.yaw), n = Math.sin(f.yaw), q = P0.sub(vec3(...f.at)).div(f.s); p = select(abs(own.y.sub(n)).lessThan(0.01), vec3(q.x.mul(c).sub(q.z.mul(n)), q.y, q.x.mul(n).add(q.z.mul(c))), p); }); return p; })());   // where it lies on its own face, mouth shut
+  const v = varying(own); return { at, turned: (n: N) => { const x = n.x.mul(v.x).sub(n.z.mul(v.y)), z = n.x.mul(v.y).add(n.z.mul(v.x)), co = v.z.cos(), si = v.z.sin(), Y = n.y.mul(co).sub(z.mul(si)), Z = z.mul(co).add(n.y.mul(si)); return vec3(x.mul(v.x).add(Z.mul(v.y)), Y, Z.mul(v.x).sub(x.mul(v.y))); } };
+}
 /** Frozen hide: cracked like old stone, black with cold blood, rimed on the side his own wings blow from. `face` paints the three heads. */
-export function hideStuff(face = false, dry = false) {
-  const m = new MeshStandardNodeMaterial(), P = positionLocal, n0 = normalLocal, B = dry ? vec4(0.8, 1, 0.5, 1) : baked(), H = pic('hide'), R = pic('scar');
+export function hideStuff(face: Mien | null = null, dry = false) {
+  const m = new MeshStandardNodeMaterial(), P = positionGeometry, n0 = normalGeometry, jaw = face ? jawed(m, face) : null, turned = jaw?.turned ?? ((n: N) => n), B = dry ? vec4(0.8, 1, 0.5, 1) : baked(), H = pic('hide'), R = pic('scar');
   const look = Fn(() => {
     const w = sides(n0), a = tri(H, P.div(face ? 9 : 13), w).b, b = tri(R, P.div(face ? 3.1 : 4.3), w).b, big = noise(P.xz.add(P.y.mul(0.7)).mul(0.021)).r, hollow = B.b.sub(0.5).mul(2);
     let hue: N = mix(vec3(0.085, 0.078, 0.078), vec3(0.24, 0.215, 0.205), big);
@@ -43,12 +57,20 @@ export function hideStuff(face = false, dry = false) {
     const c = hue.mul(a.mul(0.85).add(0.35)).mul(b.mul(0.8).add(0.5)).mul(ramp(0.9, -0.1, hollow).mul(0.6).add(0.4)).toVar();
     const stray = P.add(vec3(noise(P.xy.mul(0.0137)).r, noise(P.zy.mul(0.0171)).g, noise(P.xy.mul(0.0119).add(0.4)).b).sub(0.5).mul(34)).toVar(), grain = grit3(stray, w, 0.073).g.mul(0.6).add(grit3(stray, w, 0.191).r.mul(0.4)), fine = grit3(stray, w, 0.67).r, up = n0.y, blown = n0.z.mul(0.35).sub(0.12), snow = ramp(0.52, 0.78, up.mul(0.95).add(blown.max(0)).add(grain.sub(0.5).mul(0.55)).add(fine.sub(0.5).mul(0.35)).add(a.sub(0.5).mul(0.2))).toVar(), rime = ramp(0.35, 0.9, grain.mul(0.7).add(hollow.mul(-0.5)).add(b.mul(0.3)).add(up.mul(0.25))).mul(0.3);
     // No snow falls as far down as his hips, and past the centre it would lie on the wrong side.
-    const white = max(snow, rime).mul(dry ? ramp(-50, -30, P.y) : 1).toVar(); return vec4(mix(c, vec3(0.62, 0.7, 0.78), white.mul(0.92)), white);
+    const white = max(snow, rime).mul(dry ? ramp(-50, -30, P.y) : 1).toVar();
+    if (jaw) { // teeth, and the red dark behind them, where no snow comes
+      const q = jaw.at, up = q.y.add(4.4), out = length(vec3(q.x.div(6.1), up.div(4.1), q.z.sub(5.4).div(8.3))), inside = ramp(1.06, 0.97, out).mul(ramp(12, 11, q.z.sub(up.abs().mul(0.2)).add(ramp(1, 4, abs(q.x)).mul(0.4)).max(0)).max(ramp(1, 0.94, out))), arc = length(vec2(q.x.div(5), q.z.sub(5.7).div(7.1))), tooth = ramp(0.6, 0.66, arc).mul(ramp(1.14, 1.1, arc)).mul(ramp(3.1, 2.4, abs(up))).mul(ramp(4.5, 5.5, q.z)).mul(ramp(0.1, 0.02, B.a).max(ramp(0.9, 0.98, B.a))).mul(inside);
+      c.assign(mix(c, vec3(0.075, 0.012, 0.01).mul(b.mul(0.8).add(0.4)), inside)); c.assign(mix(c, mix(vec3(0.1, 0.03, 0.015), vec3(0.42, 0.36, 0.24), ramp(2.4, 0.9, abs(up)).mul(a.mul(0.5).add(0.6))), tooth)); white.mulAssign(inside.oneMinus());
+    }
+    return vec4(mix(c, vec3(0.62, 0.7, 0.78), white.mul(0.92)), white);
   })().toVar();
   const bump = Fn(() => { const w = sides(n0); return relief(H, P.div(face ? 9 : 13), w).mul(1.7).add(relief(R, P.div(face ? 3.1 : 4.3), w).mul(1.5)).add(face ? strands(P).mul(ramp(0.05, 0.35, abs(B.b.sub(0.5)))) : vec3(0)).mul(look.w.mul(0.75).oneMinus()); })();
-  m.colorNode = vec4(look.xyz, 1); m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.62), float(0.9), look.w); m.metalnessNode = float(0); m.aoNode = B.r.mul(B.r.mul(0.4).add(0.6)); shaded(m, B.g);
+  m.colorNode = vec4(look.xyz, 1); m.normalNode = normalize(transformNormalToView(turned(normalize(n0.add(bump))))); m.roughnessNode = mix(float(0.62), float(0.9), look.w); m.metalnessNode = float(0); m.aoNode = B.r.mul(B.r.mul(0.4).add(0.6)); shaded(m, B.g);
   // The light behind him catches in the frost along his outline.
-  const eye = normalize(cameraPosition.sub(positionWorld)), edge = dot(normalize(normalWorld), eye).max(0).oneMinus().pow(4); m.emissiveNode = COLD.mul(edge).mul(B.g).mul(dot(eye, L).negate().mul(0.5).add(0.5)).mul(0.55); return calm(m);
+  const eye = normalize(cameraPosition.sub(positionWorld)), edge = dot(normalize(normalWorld), eye).max(0).oneMinus().pow(4); m.emissiveNode = COLD.mul(edge).mul(B.g).mul(dot(eye, L).negate().mul(0.5).add(0.5)).mul(0.55);
+  // The light he had is still in him: at the back of the wound, and down the crack between his brows.
+  if (face) { const q = P.sub(vec3(...FACES[0].at)), deep = ramp(13, 1, length(q.sub(vec3(0, 16.5, 1)))).pow(2).mul(ramp(13.2, 14.2, q.y)).mul(ramp(8.5, 7, abs(q.x))), line = ramp(1.6, 0.2, abs(q.x)).mul(ramp(4, 13, q.y)).mul(ramp(14.6, 13.8, q.y)).mul(ramp(9, 12, q.z)).mul(ramp(0.52, 0.7, B.b)), seam = texture(pic('ice'), q.xy.div(9)).g.pow(2).mul(2.4).add(0.35); m.emissiveNode = (m.emissiveNode as N).add(vec3(1, 0.62, 0.26).mul(deep.mul(seam).add(line.mul(1.6))).mul(face.scar).mul(2)); }
+  return calm(m);
 }
 
 /** Rock of the under-world: split along its beds, black where water has run, dust on what lies flat. `carved`: it carries baked light. */
@@ -120,10 +142,10 @@ export function webStuff() {
   m.colorNode = mix(vec3(0.035, 0.03, 0.034), vec3(0.12, 0.1, 0.1), f); m.roughnessNode = float(0.6); m.emissiveNode = mix(vec3(0.05, 0.075, 0.1), vec3(0.16, 0.11, 0.1), c).mul(vein.mul(0.8).oneMinus()).mul(f.mul(0.8).add(0.4)).mul(back).mul(1.3); m.normalNode = normalize(transformNormalToView(normalize(normalLocal.add(vec3(texture(R, P.xy.div(8)).xy.sub(0.5).mul(0.9), 0))))); return m;
 }
 
-export interface Carved { him: Group; head: Group; ice: Group; rift: Group; pit: Group; cave: Group; shaft: Group; far: Group; /** Four bodies: standing, bent like a bow, crouched, folded. */ dead: BufferGeometry[]; ready: Promise<void> }
+export interface Carved { him: Group; head: Group; ice: Group; rift: Group; pit: Group; cave: Group; shaft: Group; far: Group; /** Four bodies: standing, bent like a bow, crouched, folded. */ dead: BufferGeometry[]; mien: Mien; ready: Promise<void> }
 export function carved(then: (c: Carved) => void): Carved {
-  const c: Carved = { him: new Group(), head: new Group(), ice: new Group(), rift: new Group(), pit: new Group(), cave: new Group(), shaft: new Group(), far: new Group(), dead: [], ready: Promise.resolve() };
-  const mats = { him: hideStuff(), head: hideStuff(true), ice: iceStuff(), rift: iceStuff('low'), pit: iceStuff('low'), cave: rockStuff(), shaft: rockStuff(), far: wallStuff() } as Record<string, Material>, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const c: Carved = { him: new Group(), head: new Group(), ice: new Group(), rift: new Group(), pit: new Group(), cave: new Group(), shaft: new Group(), far: new Group(), dead: [], mien: mien(), ready: Promise.resolve() };
+  const mats = { him: hideStuff(), head: hideStuff(c.mien), ice: iceStuff(), rift: iceStuff('low'), pit: iceStuff('low'), cave: rockStuff(), shaft: rockStuff(), far: wallStuff() } as Record<string, Material>, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const one = async (name: 'him' | 'head' | 'ice' | 'rift' | 'pit' | 'cave' | 'shaft' | 'far' | 'dead') => {
     const g = await loader.loadAsync(`${DIR}${name}.glb`); g.scene.updateMatrixWorld(true); const all: Object3D[] = []; g.scene.traverse(o => { if ((o as Mesh).isMesh) all.push(o); });
     for (const o of all.sort((a, b) => a.name < b.name ? -1 : 1)) { const q = (o as Mesh).geometry; for (const k of ['position', 'normal']) { const a = q.getAttribute(k), f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } q.setAttribute(k, new BufferAttribute(f, 3)); } q.applyMatrix4(o.matrixWorld); if (!q.getAttribute('color')) q.setAttribute('color', new BufferAttribute(new Float32Array(q.attributes.position.count * 4).fill(1), 4)); if (name === 'dead') { c.dead.push(q); continue; } const k = new Mesh(q, mats[name]); k.name = o.name; k.castShadow = name === 'ice'; k.receiveShadow = name !== 'far'; c[name].add(k); }
