@@ -1,0 +1,19 @@
+/** The shape of Malebolge, shared by the level, its scenes and its set dressing.
+ *  Ten ditches lie across the player's way (-Z) and every dike is 4 m lower than the last, "all inclining" to the well (24.37-40).
+ *  Ditches 1-5 are crossed near x = 0. The chase runs left along dike 5, and ditches 6-10 are crossed near x = -300. */
+export interface Ditch { n: number; za: number; zb: number; outer: number; inner: number; floor: number; x0: number; x1: number }
+export const DITCH = 30, DIKE = 14, FALL = 4, DEPTH = 20, FIRST = -6, WEST = -300;
+export const dikeTop = (n: number) => -FALL * n;
+/** Middle of the dike on the inner side of ditch n. */
+export const dikeZ = (n: number) => FIRST - n * (DITCH + DIKE) + DIKE / 2;
+export const ditch = (n: number): Ditch => {
+  const za = FIRST - (n - 1) * (DITCH + DIKE);
+  return { n, za, zb: za - DITCH, outer: dikeTop(n - 1), inner: dikeTop(n), floor: dikeTop(n - 1) - DEPTH, x0: n < 5 ? -46 : -346, x1: n <= 5 ? 46 : WEST + 46 };
+};
+export const DITCHES = Array.from({ length: 10 }, (_, i) => ditch(i + 1));
+/** Surfaces you sink through: there is no solid under them, only the fall. */
+export const PITCH_Y = ditch(5).floor + 4, FILTH_Y = ditch(2).floor + 4;
+/** False stone: drawn by set dressing, never solid. Always [x, top, z, width, depth]. The tell: too fair, too even, and it throws no rubble. */
+export const LIES: [number, number, number, number, number][] = [];
+/** Scenes that need their own stage are built far outside the level, where fog hides them. */
+export const SETS = { thieves: { x: 600, y: 0, z: 0 }, sea: { x: 600, y: 0, z: -600 }, whirl: { x: 1200, y: 0, z: -600 }, bertran: { x: 600, y: 0, z: 600 } };
