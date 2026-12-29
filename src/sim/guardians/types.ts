@@ -59,7 +59,13 @@ export interface EmperorSpec extends Base {
   /** Where he stands in the ice (y 0 is the lake), and the way he faces: at yaw 0 he looks to +Z. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The judge of Hell, whose tail is the pillars of his hall (5.4-24). Rules and measures: `minos/plan.ts`. */
+export interface MinosSpec extends Base {
+  kind: 'minos';
+  /** Under his seat, on the floor of the hall, and the way he faces: at yaw 0 he looks to +Z, and Dante comes in at z 88. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }

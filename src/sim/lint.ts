@@ -4,7 +4,7 @@ import { World } from './world.ts';
 import { Track } from './movers.ts';
 
 /** Flags a guardian raises besides `awake` and `won`: see docs/GUARDIANS.md. */
-const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
+const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
 
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
