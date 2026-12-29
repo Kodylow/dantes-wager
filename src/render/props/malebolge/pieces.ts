@@ -5,16 +5,17 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Solid, V3 } from '../../../sim/types.ts';
 import type { Tick } from '../types.ts';
 import { mx_noise_float } from '../../noise.ts';
+import { overlay } from '../../skins/scans.ts';
 import { bedGlow } from './stone-mat.ts';
 import { hash } from './stone-geo.ts';
 import { CLIFFS, crest } from '../../../levels/malebolge/dress-stone.ts';
 import { DEPTH, DITCH, ditch, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import level from '../../../levels/malebolge.ts';
 import type { N } from './west-kit.ts';
-const { dot, float, luminance, mix, normalMap, positionWorld, sqrt, texture, uv, vec3, vertexColor } = TSL as N;
+const { dot, float, luminance, mix, normalMap, positionLocal, positionWorld, sqrt, texture, uv, vec3, vertexColor } = TSL as N;
 /** Stones of this level that were drawn from our own words, made into figures (TRELLIS.2) and thinned by figure.py. Each is one shape in two weights, with its own colour and relief. */
 export const NAMES = ['crag1', 'crag2', 'pier1', 'pier2', 'shelf1', 'shelf2', 'masonry1', 'masonry2', 'parapet', 'wall1', 'wall2', 'boulder1', 'boulder2', 'boulder3', 'shore1', 'shore2', 'crust', 'font'] as const;
-export type Piece = typeof NAMES[number];
+export type Piece = typeof NAMES[number] | 'galley';
 interface Shape { near: BufferGeometry; far: BufferGeometry; /** Its size in metres, and the height of its trodden top: most of it, not its highest crumb. */ x: number; y: number; z: number; lid: number }
 const DIR = 'assets/places/malebolge/', shapes = new Map<Piece, Shape>(); let asked: Promise<void> | null = null;
 function lid(g: BufferGeometry, x: number, y: number, z: number) {
@@ -37,8 +38,8 @@ const looks = new Map<Piece, MeshStandardNodeMaterial>();
 /** Its own picture, greyed to the iron of this place, no two of it quite alike, and lit from below by whatever burns in the ditch it stands in. */
 function look(name: Piece): MeshStandardNodeMaterial {
   const old = looks.get(name); if (old) return old; const m = new MeshStandardNodeMaterial({ metalness: 0.04 }), t: N = texture(pic(name + '-n', false), uv()), sl = t.xy.mul(2).sub(1), c: N = texture(pic(name + '-c', true), uv()).rgb, ao = vertexColor().r.mul(vertexColor().r);
-  const slow = mx_noise_float(positionWorld.mul(0.31)).mul(0.5).add(0.5), own = mx_noise_float(positionWorld.mul(0.07)).mul(0.5).add(0.5), stone = mix(vec3(luminance(c)), c, mix(0.25, 0.75, slow)).mul(mix(0.85, 1.35, own)).mul(ao.mul(0.7).add(0.3)).toVar();
-  m.colorNode = stone; m.normalNode = normalMap(vec3(sl, sqrt(float(1).sub(dot(sl, sl).min(0.9)))).normalize().mul(0.5).add(0.5)); m.roughnessNode = t.z.mul(0.9).clamp(0.3, 1); m.aoNode = ao.clamp(0.02, 1); m.emissiveNode = bedGlow(stone, ao); looks.set(name, m); return m;
+  const P: N = name === 'galley' ? positionLocal : positionWorld, slow = mx_noise_float(P.mul(0.31)).mul(0.5).add(0.5), own = mx_noise_float(P.mul(0.07)).mul(0.5).add(0.5), stone = mix(vec3(luminance(c)), c, mix(0.25, 0.75, slow)).mul(mix(0.85, 1.35, own)).mul(ao.mul(0.7).add(0.3)).toVar();
+  m.colorNode = stone; m.normalNode = normalMap(vec3(sl, sqrt(float(1).sub(dot(sl, sl).min(0.9)))).normalize().mul(0.5).add(0.5)); m.roughnessNode = t.z.mul(0.9).clamp(0.3, 1); m.aoNode = ao.clamp(0.02, 1); m.emissiveNode = bedGlow(stone, ao); if (name === 'galley') { m.colorNode = stone.mul(vec3(2.1, 1.75, 1.45)); overlay(m, 'wood', { travels: true, size: 1.9, deep: 1.1, strong: 0.8, worn: 0.5, dirt: 0.5 }); } looks.set(name, m); return m;
 }
 /** One standing copy: which stone, where the middle of its foot is, how large each way. */
 interface Put { name: Piece; at: Matrix4; x: number; y: number; z: number; /** Half of its greatest length. */ r: number }
@@ -103,6 +104,10 @@ const DRESS = (s: Solid, i: number, solids: readonly Solid[]) => { raise(s, i); 
 export const pieces = (solids: readonly Solid[]) => stand(() => { solids.forEach(DRESS); crusted(solids); heights(); });
 /** Round fonts cut in the livid stone (19.13-18), let into the ground to the rim, each `[x, height of the ground, z, turn]`. */
 export const fonts = (list: readonly [number, number, number, number][]) => stand(() => { const q = shapes.get('font')!; for (const [x, y, z, yaw] of list) put('font', x, y + 0.24 - q.y, z, yaw, 1, 1, 1); });
+/** The ship of Ulysses: one long open galley, drawn whole wherever she can be seen at all. She lies along x, her keel on y = 0. */
+export function galley(): Group {
+  const g = new Group(); g.userData.ready = fetchOne('galley').then(() => { const s = shapes.get('galley')!, m = new Mesh(s.near, look('galley')); m.name = 'malebolge:ship'; m.castShadow = m.receiveShadow = true; g.add(m); }).catch(e => console.error('the ship could not be fetched', e)); return g;
+}
 /** Whatever `lay` puts down. Only what is near enough and in front of the eye is handed over. */
 function stand(lay: () => void): Group {
   const root = new Group(), eye = new Vector3(), dir = new Vector3(), last = [1e9, 0, 0, 0, 0, 0]; let beds: { mine: Put[]; near: InstancedMesh; far: InstancedMesh; dark: InstancedMesh }[] = [], seen = false;
