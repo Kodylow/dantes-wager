@@ -1,11 +1,11 @@
 /** The visible world of Dis. Everything hangs from one hub at the centre of the earth, and the hub makes the half turn. */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
-import { color, float, mix, mx_noise_float, normalize, positionLocal, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
+import { cameraPosition, color, float, mix, mx_noise_float, normalize, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import type { Solid, V3 } from '../../../sim/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { Tick as StageTick } from '../types.ts';
 import { makeFigure } from '../../characters.ts';
-import DIS, { armU, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.ts';
+import DIS, { armU, MILL, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.ts';
 import { armAt, beyond, CENTRE, CHASM, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
 import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
@@ -113,6 +113,10 @@ function tomb(m: Matter) {
   // The stream: it "winds about and slightly falls", down the wall, from the rim to the pool.
   const fall = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 }); { const f = mx_noise_float(vec3(uv().x.mul(9), uv().y.mul(70).add(time.mul(2.6)), 0)).mul(0.5).add(0.5); fall.colorNode = mix(color(0x24343d), color(0xaec6cf), f); fall.opacityNode = f.mul(0.55).mul(sin(uv().x.mul(3.1416))); }
   const a = -0.55, stream = sheet(3, 90, (u, v) => { const y = lip - 3 - v * (lip - foot - 0.5), t = a + 0.16 * Math.sin(y * 0.13) + (u - 0.5) * 0.09, q = tombR(y) - 0.9 + 0.4 * Math.sin(y * 0.4); return [X + Math.cos(t) * q, y, Z + Math.sin(t) * q]; }); { const uvs: number[] = []; for (let j = 0; j <= 90; j++) for (let i = 0; i <= 3; i++) uvs.push(i / 3, 1 - j / 90); stream.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); } const water = new Mesh(stream, fall); water.name = 'stream'; g.add(water);
+  // Where it leaps clear of the wall and drives the mill, and the pale light that stands in the shaft with it.
+  const leap = new Group(); for (const turn of [0, 1.05, 2.1]) { const h = lip - 6 - foot + 3, p = new PlaneGeometry(1.5, h, 1, 1).rotateY(turn).translate(MILL.x, foot - 3 + h / 2, MILL.z), q = new Mesh(p, fall); q.renderOrder = 5; leap.add(q); } water.add(leap);
+  const mist = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending }); { const n = mx_noise_float(vec3(uv().x.mul(12), uv().y.mul(3).sub(time.mul(0.05)), time.mul(0.04))).mul(0.5).add(0.6); mist.colorNode = color(0x9fb8d8); mist.opacityNode = smoothstep(0, 0.9, uv().y).mul(n).mul(normalize(cameraPosition.sub(positionWorld)).dot(normalWorld).abs().pow(1.8)).mul(0.13); }
+  const beam = new Mesh(new CylinderGeometry(8, 13, 88, 24, 1, true).translate(X, lip - 47, Z), mist); beam.renderOrder = 6; water.add(beam);
   return g;
 }
 /** The shore of the southern hemisphere before dawn: the sea, the mountain, and "the beauteous things that Heaven doth bear". */
@@ -134,7 +138,7 @@ function shore(m: Matter, r: Rand) {
 
 /** Virgil, always a little ahead, seen from behind. He is there until you reach him. */
 function guide() {
-  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [34, RIFT, 257, -1], [29, RIFT + 7.6, 249.6, 0.8], [17, 0, 243.6, 0.8], [-9, 0, 241.4, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [31.4, -81.9, 30.6, -0.4], [39, -79.6, 43.4, 0.6], [19.4, -74.4, 60.6, 0.8], [38, -70.6, 74, -0.8], [47, -66.2, 50.8, 0], [43, -57.4, 39.6, 0.5], [31, TOMB.foot, 43.6, 0], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
+  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [34, RIFT, 257, -1], [29, RIFT + 7.6, 249.6, 0.8], [17, 0, 243.6, 0.8], [-9, 0, 241.4, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [31.4, -81.9, 30.6, -0.4], [39, -79.6, 43.4, 0.6], [19.4, -74.4, 60.6, 0.8], [38, -70.6, 74, -0.8], [47, -66.2, 50.8, 0], [43, -57.4, 39.6, 0.5], [31, TOMB.foot, 43.6, 0], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [123.9, MILL.y + 14, 62, 0], [165, TOMB.lip, 40, -1.4]];
   return at.map(([x, y, z, yaw]) => { const f = makeFigure('virgil'), o = f.root; f.pose('stand', 0); o.position.set(x, y, z); o.rotation.y = yaw; return o; });
 }
 
@@ -223,7 +227,7 @@ export function world(rand: Rand): Object3D {
     const A = AIR[airAt(P, turn)], k = jump ? 1 : 1 - Math.exp(-dt * 1.4); cur.dens += (A.dens - cur.dens) * k; cur.hemi += (A.hemi - cur.hemi) * k; cur.sun += (A.sun - cur.sun) * k; cur.lamp += (A.lamp - cur.lamp) * k; fog.lerp(tint.setHex(A.fog), jump ? 1 : k); lamp.color.lerp(tint.setHex(A.tint), k);
     const f = scene!.fog as FogExp2 | null; if (f && 'density' in f) { f.density = cur.dens; f.color.copy(fog); } if (scene!.background instanceof Color) scene!.background.copy(fog);
     if (sun) sun.intensity = cur.sun; if (hemi) hemi.intensity = cur.hemi; lamp.intensity = cur.lamp; // A second, far light to model him by: high before his faces on the lake, out in the void at the centre.
-    const caved = inCave && P.x < 76, low2 = P.y < -45 && P.x < 60; fill.intensity = caved ? 260 : P.x > 60 ? 0 : low2 ? 340 : P.y > -4 ? 80 : 0; if (caved) fill.position.set(48, TOMB.foot + 46, 62); else if (low2) fill.position.set(26, P.y + 34, 88); else fill.position.set(34, 112, 96); if (rolling) { const k = Math.sin(Math.PI * turn); fill.intensity *= 1 + 3.2 * k; if (hemi) hemi.intensity *= 1 + 0.5 * k; lamp.intensity *= 1 + 5 * k; }   // lit from far out, brightest when he lies level, so that the whole body reads as it wheels
+    const caved = inCave && P.x < 76, low2 = P.y < -45 && P.x < 60; fill.intensity = caved ? 260 : P.x > 98 && P.y < TOMB.lip - 6 ? 60 : P.x > 60 ? 0 : low2 ? 340 : P.y > -4 ? 80 : 0; if (P.x > 98) fill.position.set(TOMB.x + 5, P.y + 9, TOMB.z + 3); else if (caved) fill.position.set(48, TOMB.foot + 46, 62); else if (low2) fill.position.set(26, P.y + 34, 88); else fill.position.set(34, 112, 96); if (rolling) { const k = Math.sin(Math.PI * turn); fill.intensity *= 1 + 3.2 * k; if (hemi) hemi.intensity *= 1 + 0.5 * k; lamp.intensity *= 1 + 5 * k; }   // lit from far out, brightest when he lies level, so that the whole body reads as it wheels
     lamp.position.set(P.x - 0.8, P.y + 4.2, P.z + 2.6);
   };
   probe.userData.tick = tick; root.add(probe); return root;
@@ -234,4 +238,4 @@ const heave = (u: number) => { const e = u * u * u * (u * (u * 6 - 15) + 10); re
 const STAND: Record<string, V3> = { 'dis-mill': { x: 0, y: 0, z: SHORE - 8 }, 'dis-hand': { x: -36, y: RIFT, z: 254 }, 'dis-behold': { x: 0, y: 12, z: 190 }, 'dis-straws': { x: 34, y: 30, z: 172 }, 'dis-mouths': { x: -50, y: 40, z: 5 }, 'dis-fall': { x: 26, y: -68.4, z: 86 }, 'dis-legs': { x: 31, y: TOMB.foot, z: 43 }, 'dis-stars': { x: TOMB.x + 38, y: TOMB.lip, z: TOMB.z - 2 } };
 /** Among the hanging stones he is on the next one up. */
 const among = (p: V3) => p.x > 5 && p.x < 60 && p.y < -47;
-const passed = (p: V3, g: Vector3) => among(p) ? g.y < p.y + 0.6 || g.y > p.y + 14 || g.x > 52 : p.x > 60 ? g.x < p.x - 6 : p.y < -4 ? g.y > p.y + 6 : g.z > p.z + 2 && p.y > -4;
+const passed = (p: V3, g: Vector3) => among(p) ? g.y < p.y + 0.6 || g.y > p.y + 14 || g.x > 52 : p.x > 100 && p.y < TOMB.lip - 2 ? g.y < p.y - 2 : p.x > 60 ? g.x < p.x - 6 : p.y < -4 ? g.y > p.y + 6 : g.z > p.z + 2 && p.y > -4;
