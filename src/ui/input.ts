@@ -1,20 +1,214 @@
 import type { Input } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
-/** Keyboard, mouse and gamepad to camera-relative intent. */
-export class Controls {
-  private keys = new Set<string>(); private btn = new Set<number>(); lookX = 0; lookY = 0; skip = false; private el: HTMLElement;
-  constructor(el: HTMLElement) {
-    this.el = el;
-    addEventListener('keydown', e => { this.keys.add(e.code); if (e.code === 'Enter' && !e.repeat) this.skip = true; if (['Space', 'Tab', 'AltLeft'].includes(e.code)) e.preventDefault(); }); addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.btn.clear(); });
-    el.addEventListener('mousedown', e => { if (document.pointerLockElement === el) this.btn.add(e.button); }); addEventListener('mouseup', e => this.btn.delete(e.button)); addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('mousemove', e => { if (document.pointerLockElement === el) { this.lookX += e.movementX * 0.0023; this.lookY += e.movementY * 0.0023; } });
+
+/** Everything the player can bind, in menu order. */
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'parry', 'dodge', 'interact', 'sense', 'skip', 'pause'] as const;
+export type ControlAction = typeof ACTIONS[number];
+export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', parry: 'Parry', dodge: 'Dodge or let go', interact: 'Interact', sense: 'Sight', skip: 'Skip scene', pause: 'Pause' };
+/** Codes are `KeyboardEvent.code`, `Mouse0` to `Mouse4`, or `Pad0` to `Pad16` (standard gamepad layout). */
+export type Bindings = Record<ControlAction, string[]>;
+/** Control and Tab are left out on purpose: Ctrl+W closes the tab and cannot be stopped. */
+export const DEFAULT_BINDINGS: Bindings = {
+  forward: ['KeyW', 'ArrowUp', 'Pad12'], back: ['KeyS', 'ArrowDown', 'Pad13'], left: ['KeyA', 'ArrowLeft', 'Pad14'], right: ['KeyD', 'ArrowRight', 'Pad15'],
+  sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad7', 'Pad10'], jump: ['Space', 'Pad0'], attack: ['Mouse0', 'KeyJ', 'Pad2'], parry: ['Mouse2', 'KeyK', 'Pad4'], dodge: ['KeyC', 'KeyL', 'Pad1'],
+  interact: ['KeyE', 'Pad3'], sense: ['KeyQ', 'Pad6'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
+};
+export interface ControlOptions { /** 1 is normal. */ mouseSensitivity: number; padSensitivity: number; touchSensitivity: number; invertX: boolean; invertY: boolean; /** Stick dead zone, 0.05 to 0.4. */ deadzone: number; /** Tap sprint to keep running until you stop. */ toggleSprint: boolean }
+export const DEFAULT_OPTIONS: ControlOptions = { mouseSensitivity: 1, padSensitivity: 1, touchSensitivity: 1, invertX: false, invertY: false, deadzone: 0.14, toggleSprint: false };
+/** Slider limits for the menu. */
+export const OPTION_RANGE = { mouseSensitivity: [0.1, 4], padSensitivity: [0.1, 4], touchSensitivity: [0.1, 4], deadzone: [0.05, 0.4] } as const;
+const KEY = 'inferno.controls', isCode = (c: unknown): c is string => typeof c === 'string' && /^(?:[A-Z][A-Za-z0-9]{1,23})$/.test(c);
+/** Two things may share a code only when they are never live together. */
+const clash = (a: ControlAction, b: ControlAction) => a !== b && a !== 'skip' && b !== 'skip';
+
+/** Rebuild settings from untrusted text. Anything missing, corrupt or from an older version falls back to its default. */
+export function parseControls(text: string | null): { bindings: Bindings; options: ControlOptions } {
+  const bindings = structuredClone(DEFAULT_BINDINGS), options = { ...DEFAULT_OPTIONS }; let o: unknown = null; try { o = JSON.parse(text ?? 'null'); } catch { /* corrupt */ }
+  if (!o || typeof o !== 'object') return { bindings, options };
+  const { bindings: b, options: p } = o as { bindings?: Record<string, unknown>; options?: Record<string, unknown> };
+  if (b && typeof b === 'object') for (const a of ACTIONS) { const v = b[a]; if (Object.hasOwn(b, a) && Array.isArray(v)) { const c = [...new Set(v.filter(isCode))].slice(0, 6); if (c.length || !v.length) bindings[a] = c; } }
+  if (p && typeof p === 'object') Object.assign(options, cleanOptions(p));
+  return { bindings, options };
+}
+function cleanOptions(p: Record<string, unknown>): Partial<ControlOptions> {
+  const out: Record<string, unknown> = {};
+  for (const k of ['invertX', 'invertY', 'toggleSprint']) if (typeof p[k] === 'boolean') out[k] = p[k];
+  for (const [k, [lo, hi]] of Object.entries(OPTION_RANGE)) { const v = p[k]; if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(hi, Math.max(lo, v)); }
+  return out;
+}
+
+/** Longer than one 1/60 s tick, so the simulation is sure to see the state at least once. */
+const TICK = 0.0175;
+/** One physical button. A tap that starts and ends between two frames still reaches the game, and so does a release
+ *  too quick to be seen before the next press: each press and each gap is held for at least one tick. */
+class Latch {
+  down = false; private hold = 0; private gap = 0; private was = false;
+  press() { if (this.down) return; this.down = true; if (this.was) this.gap = TICK; this.hold = TICK; }
+  release() { this.down = false; }
+  read(dt: number) {
+    if (this.gap > 0) { this.gap -= dt; return this.was = false; }
+    const on = this.down || this.hold > 0; this.hold -= dt; return this.was = on;
   }
-  lock() { this.el.requestPointerLock()?.catch?.(() => {}); }
+}
+/** Dead zone and curve for a stick: fine control near the centre, full speed at the rim. */
+export function stick(x: number, y: number, dead: number, curve = 1): [number, number] {
+  const m = Math.hypot(x, y); if (m <= dead) return [0, 0]; const k = Math.min(1, (m - dead) / (0.96 - dead)) ** curve / m; return [x * k, y * k];
+}
+const MOUSE = 0.0023, TOUCH = 0.0062, now = () => performance.now() / 1000;
+const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable]');
+const pressing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('button,a,summary,[role=button]');
+
+/** Keyboard, mouse, gamepad and touch to camera-relative intent. */
+export class Controls {
+  /** Radians of camera turn waiting to be used. Positive is right and down. */
+  lookX = 0; lookY = 0;
+  bindings: Bindings; options: ControlOptions;
+  /** What the player touched last, for choosing prompts. */
+  device: 'keyboard' | 'pad' | 'touch' = 'keyboard';
+  /** Called for the pause button on a gamepad, keyboard or touch screen. Escape is the browser's own way out of pointer lock. */
+  onPause: (() => void) | null = null;
+  private el: HTMLElement; private latch = new Map<string, Latch>(); private pad: boolean[] = []; private wantSkip = false; private running = false; private sprintWas = false; private pauseWas = false;
+  private seen = 0; private capture: ((code: string | null) => void) | null = null; private touch: Touch | null = null;
+
+  constructor(el: HTMLElement) {
+    this.el = el; let saved: string | null = null; try { saved = localStorage.getItem(KEY); } catch { /* blocked */ }
+    ({ bindings: this.bindings, options: this.options } = parseControls(saved));
+    addEventListener('keydown', e => {
+      if (this.capture) { e.preventDefault(); if (!e.repeat) this.finish(e.code === 'Escape' ? null : e.code); return; }
+      if (e.metaKey || typing(e.target)) return;
+      const acts = this.of(e.code); if (!acts.length) return;
+      // Space on a focused button must still press it.
+      if (!pressing(e.target) && !e.ctrlKey) e.preventDefault(); if (e.repeat) return;
+      this.use('keyboard'); this.get(e.code).press(); if (acts.includes('skip')) this.wantSkip = true;
+    });
+    // macOS never reports the release of a key held while Command is down.
+    addEventListener('keyup', e => { if (e.key === 'Meta') this.release(); else this.latch.get(e.code)?.release(); });
+    addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
+    document.addEventListener('pointerlockchange', () => { if (!this.locked) this.release(); });
+    addEventListener('mousedown', e => { if (this.capture) { if (!pressing(e.target)) { e.preventDefault(); this.finish(`Mouse${e.button}`); } return; } if (this.locked) { this.use('keyboard'); this.get(`Mouse${e.button}`).press(); } });
+    addEventListener('mouseup', e => this.latch.get(`Mouse${e.button}`)?.release()); addEventListener('contextmenu', e => { if (!typing(e.target)) e.preventDefault(); });
+    addEventListener('mousemove', e => {
+      // Some browsers report one huge jump on entering lock; a hand cannot do that.
+      if (!this.locked || Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return; const k = MOUSE * this.options.mouseSensitivity; this.turn(e.movementX * k, e.movementY * k);
+    });
+    addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { this.use('touch'); } else if (e.pointerType === 'mouse' && this.device === 'touch') this.use('keyboard'); }, true);
+    if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) this.use('touch');
+  }
+
+  // --- for the menu ---------------------------------------------------------
+  setOptions(o: Partial<ControlOptions>) { Object.assign(this.options, cleanOptions(o)); this.save(); }
+  /** Bind a code to an action, taking it from any action it would clash with. `replace` swaps out an existing code. */
+  bind(action: ControlAction, code: string, replace?: string) {
+    if (!isCode(code) || code === 'Escape') return;
+    for (const a of ACTIONS) if (clash(a, action)) this.bindings[a] = this.bindings[a].filter(c => c !== code);
+    const l = this.bindings[action].filter(c => c !== code), i = replace ? l.indexOf(replace) : -1; if (i >= 0) l[i] = code; else l.push(code); this.bindings[action] = l; this.release(); this.save();
+  }
+  unbind(action: ControlAction, code: string) { this.bindings[action] = this.bindings[action].filter(c => c !== code); this.release(); this.save(); }
+  /** Wait for the next key, mouse button or gamepad button. Escape, or a second call, gives null. */
+  listen(): Promise<string | null> {
+    this.finish(null); this.release(); this.pads();
+    return new Promise(done => { this.capture = done; const poll = () => { if (this.capture !== done) return; const i = this.pads().fresh[0]; if (i !== undefined) this.finish(`Pad${i}`); else requestAnimationFrame(poll); }; requestAnimationFrame(poll); });
+  }
+  reset() { this.bindings = structuredClone(DEFAULT_BINDINGS); this.options = { ...DEFAULT_OPTIONS }; this.release(); this.save(); }
+  /** What to print for an action on the device in use, such as "E" or "RT". Empty when nothing is bound. */
+  label(action: ControlAction): string {
+    if (this.device === 'touch') return ACTION_NAMES[action]; const pad = this.device === 'pad', c = this.bindings[action].find(x => x.startsWith('Pad') === pad); return c ? codeName(c) : '';
+  }
+  private save() { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, bindings: this.bindings, options: this.options })); } catch { /* private mode: lasts for this visit */ } }
+  private finish(code: string | null) { const f = this.capture; this.capture = null; f?.(code); }
+
+  // --- state ----------------------------------------------------------------
+  /** Take the mouse. Raw movement where the browser has it, so aim does not depend on the system's pointer speed. */
+  lock() {
+    if (this.device === 'touch' || !this.el.requestPointerLock) return; const plain = () => { try { void Promise.resolve(this.el.requestPointerLock()).catch(() => {}); } catch { /* refused */ } };
+    try { Promise.resolve((this.el.requestPointerLock as (o?: object) => unknown).call(this.el, { unadjustedMovement: true })).catch((e: unknown) => { if ((e as Error)?.name === 'NotSupportedError') plain(); }); } catch { plain(); }
+  }
+  /** Set by the skip button. Reading it also means a scene is playing: look is dropped, so the view does not lurch when play resumes. */
+  get skip() {
+    this.lookX = this.lookY = 0; this.seen = 0; this.touch?.mode('scene');
+    const p = this.pads(); if (p.fresh.some(i => this.bindings.skip.includes(`Pad${i}`))) this.wantSkip = true; return this.wantSkip;
+  }
+  set skip(v: boolean) { this.wantSkip = v; }
+  /** Let go of everything. */
+  release() { this.latch.clear(); this.touch?.release(); this.running = false; }
+  private get locked() { return document.pointerLockElement === this.el; }
+  private of(code: string) { return ACTIONS.filter(a => this.bindings[a].includes(code)); }
+  private get(code: string) { let l = this.latch.get(code); if (!l) { l = new Latch(); this.latch.set(code, l); } return l; }
+  private use(d: Controls['device']) {
+    if (this.device === d) return; this.device = d;
+    if (d === 'touch') { this.touch ??= new Touch(this.el, c => this.get(c), (x, y) => { const k = TOUCH * this.options.touchSensitivity; this.turn(x * k, y * k); }, () => this.onPause?.(), () => { this.wantSkip = true; }); this.touch.show(true); } else this.touch?.show(false);
+  }
+  private turn(x: number, y: number) {
+    if (now() - this.seen > 0.4) { this.lookX = this.lookY = 0; return; } // paused or in a scene
+    this.lookX += this.options.invertX ? -x : x; this.lookY += this.options.invertY ? -y : y;
+  }
+  /** The gamepad last touched, and buttons that went down since the last look. */
+  private pads(): { g: Gamepad | null; fresh: number[] } {
+    let g: Gamepad | null = null; for (const p of navigator.getGamepads?.() ?? []) if (p?.connected && p.axes.length >= 2 && (!g || p.timestamp > g.timestamp)) g = p;
+    const on = g ? g.buttons.map(b => b.pressed || b.value > 0.35) : [], fresh = on.flatMap((x, i) => x && !this.pad[i] ? [i] : []); this.pad = on; return { g, fresh };
+  }
+
+  /** The player's intent for this frame, turned from camera space into world space. */
   read(yaw: number, dt: number): Input {
-    const k = (...c: string[]) => c.some(x => this.keys.has(x)), i = { ...NO_INPUT }; let x = +k('KeyD', 'ArrowRight') - +k('KeyA', 'ArrowLeft'), y = +k('KeyW', 'ArrowUp') - +k('KeyS', 'ArrowDown');
-    i.sprint = k('ShiftLeft', 'ShiftRight'); i.jump = k('Space'); i.attack = this.btn.has(0) || k('KeyJ'); i.parry = this.btn.has(2) || k('KeyK'); i.dodge = k('KeyC', 'ControlLeft'); i.interact = k('KeyE'); i.sense = k('KeyQ');
-    const g = navigator.getGamepads?.().find(p => p?.connected);
-    if (g) { const dz = (v: number) => Math.abs(v) < 0.16 ? 0 : v, b = (n: number) => !!g.buttons[n]?.pressed; x += dz(g.axes[0]); y -= dz(g.axes[1]); this.lookX += dz(g.axes[2]) * 3 * dt; this.lookY += dz(g.axes[3]) * 2.2 * dt; i.jump ||= b(0); i.dodge ||= b(1); i.attack ||= b(2); i.interact ||= b(3); i.parry ||= b(4); i.sprint ||= b(5) || b(7); i.sense ||= b(6); }
+    this.seen = now(); this.touch?.mode('play'); const O = this.options, i: Input = { ...NO_INPUT }, { g, fresh } = this.pads();
+    if (fresh.length) this.use('pad');
+    // Only new presses count, so the button that skipped a scene does not also dodge.
+    for (let n = 0; n < 20; n++) { const c = `Pad${n}`; if (fresh.includes(n)) this.get(c).press(); else if (!this.pad[n]) this.latch.get(c)?.release(); }
+    const live = new Set<string>(); for (const [c, l] of this.latch) if (l.read(dt)) live.add(c);
+    const k = (a: ControlAction) => this.bindings[a].some(c => live.has(c)) || live.has(`Touch:${a}`);
+    let x = +k('right') - +k('left'), y = +k('forward') - +k('back');
+    if (g) {
+      const [ax, ay] = stick(g.axes[0], g.axes[1], O.deadzone), [lx, ly] = stick(g.axes[2] ?? 0, g.axes[3] ?? 0, O.deadzone, 1.7); x += ax; y -= ay; if (ax || ay || lx || ly) this.use('pad');
+      this.lookX += lx * 3.4 * O.padSensitivity * dt * (O.invertX ? -1 : 1); this.lookY += ly * 2.3 * O.padSensitivity * dt * (O.invertY ? -1 : 1);
+    }
+    let sprint = k('sprint'); const t = this.touch?.stick; if (t && this.device === 'touch') { x += t.x; y -= t.y; sprint ||= Math.hypot(t.x, t.y) > 0.92; }
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    if (O.toggleSprint) { if (sprint && !this.sprintWas) this.running = !this.running; if (m < 0.1) this.running = false; this.sprintWas = sprint; sprint = this.running; }
+    i.sprint = sprint; i.jump = k('jump'); i.attack = k('attack'); i.parry = k('parry'); i.dodge = k('dodge'); i.interact = k('interact'); i.sense = k('sense');
+    const pause = k('pause'); if (pause && !this.pauseWas) this.onPause?.(); this.pauseWas = pause;
     const s = Math.sin(yaw), c = Math.cos(yaw); i.mx = x * c - y * s; i.mz = -x * s - y * c; return i;
   }
+}
+const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'Home'];
+/** A code as a person would say it. */
+export function codeName(c: string): string {
+  if (c.startsWith('Pad')) return PAD[+c.slice(3)] ?? c; if (c.startsWith('Mouse')) return ['Left click', 'Middle click', 'Right click'][+c.slice(5)] ?? `Mouse ${+c.slice(5) + 1}`;
+  return c.replace(/^Key|^Digit/, '').replace(/^Arrow(.+)/, '$1 arrow').replace(/^(Shift|Control|Alt|Meta)(Left|Right)$/, '$2 $1').replace(/^Numpad(.+)/, 'Numpad $1');
+}
+
+/** On-screen stick and buttons. Left half steers from wherever the thumb lands, right half turns the camera. */
+class Touch {
+  stick = { x: 0, y: 0 }; private root = document.createElement('div'); private ring: HTMLElement; private nub: HTMLElement; private play: HTMLElement; private skip: HTMLElement;
+  private press: (c: string) => Latch; private move = -1; private look = new Map<number, [number, number]>(); private held = new Map<number, [string, HTMLElement]>(); private ox = 0; private oy = 0; private state = '';
+  constructor(el: HTMLElement, press: (c: string) => Latch, look: (x: number, y: number) => void, pause: () => void, skip: () => void) {
+    this.press = press; const R = 58, mk = (p: HTMLElement, css: string, text = '') => { const d = document.createElement('div'); d.style.cssText = css; d.textContent = text; p.append(d); return d; };
+    const round = (r: number, x: number, y: number, size: number) => `position:absolute;right:calc(${x}px + env(safe-area-inset-right));bottom:calc(${y}px + env(safe-area-inset-bottom));width:${r * 2}px;height:${r * 2}px;border-radius:50%;display:grid;place-items:center;border:1px solid #e9dcc566;background:#1a0f1066;font-size:${size}px;transition:background .08s`;
+    this.root.style.cssText = 'position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#e9dcc5;font-family:inherit'; this.root.setAttribute('aria-hidden', 'true');
+    this.play = mk(this.root, 'position:absolute;inset:0'); this.ring = mk(this.play, `position:absolute;width:${R * 2}px;height:${R * 2}px;margin:-${R}px;border-radius:50%;border:1px solid #e9dcc566;background:#1a0f1044;display:none;pointer-events:none`); this.nub = mk(this.ring, `position:absolute;left:${R - 24}px;top:${R - 24}px;width:48px;height:48px;border-radius:50%;background:#e9dcc588`);
+    for (const [a, r, x, y, t] of [['jump', 40, 26, 34, 'Jump'], ['attack', 34, 116, 26, 'Strike'], ['parry', 32, 104, 108, 'Parry'], ['dodge', 32, 22, 128, 'Dodge'], ['interact', 26, 190, 40, 'Use'], ['sense', 26, 30, 204, 'Sight']] as const) mk(this.play, round(r, x, y, 14), t).dataset.act = a;
+    const corner = 'position:absolute;top:calc(20px + env(safe-area-inset-top));right:calc(20px + env(safe-area-inset-right));padding:12px 18px;border:1px solid #e9dcc566;background:#1a0f1099;font-size:16px'; mk(this.play, corner, 'Pause').dataset.act = 'pause'; this.skip = mk(this.root, corner + ';display:none', 'Skip'); this.skip.dataset.act = 'skip';
+    const on = (n: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', f: (e: PointerEvent) => void) => this.root.addEventListener(n, e => { if (e.pointerType === 'mouse') return; e.preventDefault(); f(e); });
+    on('pointerdown', e => {
+      try { this.root.setPointerCapture(e.pointerId); } catch { /* already gone */ } const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'), a = b?.dataset.act;
+      if (a === 'pause') return pause(); if (a === 'skip') return skip(); if (this.state === 'scene') return;
+      if (a && b) { this.held.set(e.pointerId, [`Touch:${a}`, b]); b.style.background = '#ff8a3c88'; this.press(`Touch:${a}`).press(); this.look.set(e.pointerId, [e.clientX, e.clientY]); return; }
+      if (e.clientX < innerWidth * 0.45 && this.move < 0) { this.move = e.pointerId; this.ox = e.clientX; this.oy = e.clientY; this.ring.style.display = 'block'; this.ring.style.left = `${this.ox}px`; this.ring.style.top = `${this.oy}px`; } else this.look.set(e.pointerId, [e.clientX, e.clientY]);
+    });
+    on('pointermove', e => {
+      if (e.pointerId === this.move) {
+        let x = e.clientX - this.ox, y = e.clientY - this.oy; const d = Math.hypot(x, y);
+        // The base follows a thumb that has strayed past the rim, so turning back answers at once.
+        if (d > R) { this.ox += x * (1 - R / d); this.oy += y * (1 - R / d); x *= R / d; y *= R / d; this.ring.style.left = `${this.ox}px`; this.ring.style.top = `${this.oy}px`; }
+        [this.stick.x, this.stick.y] = stick(x / R, y / R, 0.14); this.nub.style.transform = `translate(${x}px,${y}px)`; return;
+      }
+      const l = this.look.get(e.pointerId); if (l) { look(e.clientX - l[0], e.clientY - l[1]); l[0] = e.clientX; l[1] = e.clientY; }
+    });
+    const up = (e: PointerEvent) => { if (e.pointerId === this.move) this.centre(); this.look.delete(e.pointerId); const h = this.held.get(e.pointerId); if (h) { this.held.delete(e.pointerId); this.press(h[0]).release(); h[1].style.background = '#1a0f1066'; } }; on('pointerup', up); on('pointercancel', up);
+    // Directly above the canvas, so the interface that comes later in the page stays on top and tappable.
+    el.after(this.root);
+  }
+  private centre() { this.move = -1; this.stick.x = this.stick.y = 0; this.ring.style.display = 'none'; this.nub.style.transform = ''; }
+  show(on: boolean) { this.root.style.display = on ? '' : 'none'; if (!on) this.release(); }
+  mode(m: 'play' | 'scene') { if (m === this.state) return; this.state = m; this.play.style.display = m === 'play' ? '' : 'none'; this.skip.style.display = m === 'scene' ? '' : 'none'; this.release(); }
+  release() { this.centre(); this.look.clear(); for (const [c, b] of this.held.values()) { this.press(c).release(); b.style.background = '#1a0f1066'; } this.held.clear(); }
 }
