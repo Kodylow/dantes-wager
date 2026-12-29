@@ -15,36 +15,34 @@ Edit only the files on your line. Everything else is a request in your pull requ
 |---|---|
 | Each level | `src/levels/<id>.ts`, `src/levels/<id>/**`, `src/story/<id>.ts`, `src/render/props/<id>.ts`, `src/render/props/<id>/**`, `tests/levels/<id>.test.ts` |
 | Guardians | `src/sim/guardians/**`, `src/render/guardians/**`, `docs/GUARDIANS.md`, `tests/guardians.test.ts` |
-| Hero and foes | `src/render/characters.ts`, `src/render/body/**` |
-| Cinematics | `src/render/cine/**`, `src/render/camera.ts` |
-| World and light | `src/render/{materials,stage,post,fx,sky,forms}.ts` and their folders |
+| Hero and foes | `src/render/characters.ts`, `src/render/body/**`, `tools/combat.ts` |
+| Cinematics | `src/render/cine/**`, `src/render/camera.ts`, `tests/camera.test.ts` |
+| World and light | `src/render/{materials,stage,moving,post,fx,sky,forms}.ts` and their folders, `docs/FORMS.md` |
 | Sound and score | `src/audio/**` |
-| Test lab | `.github/**`, `tests/lab/**`, `tools/**` |
+| Test lab | `.github/**`, `tests/lab/**`, other `tools/**` |
 | Podcast | `docs/research/ascend-inferno-episodes.md` |
 | **Integration** | `src/sim/*.ts`, `src/bot/**`, `src/game.ts`, `src/main.ts`, `src/ui/**`, `src/levels/{index,kit,gym}.ts`, `src/story/{index,types}.ts`, `src/render/props/{index,types}.ts`, `tests/core.test.ts`, `package.json`, all other docs |
 
-## Before the systems push
-The shared systems (moving solids, mire, ice, fire, false ledges, archers, hounds, cold, siege, chase, timed triggers, new bodies, materials, weather, sound) are being finished in another place and will arrive on `main`, then on the integration branch. Until then nobody edits files that wave owns: `src/sim`, `src/bot`, `src/audio`, `src/ui`, `src/main.ts`, `src/levels/{kit,gym}.ts`, and everything in `src/render` except `props/`.
+## The shared systems have landed
+Merge the integration branch, then read `docs/MECHANICS.md` (what a level can use, with safe distances), `docs/FORMS.md` (shapes for set dressing), `docs/GUARDIANS.md` and `docs/WAVE1.md` (known weak points).
 
-**Level threads, start now, in this order:**
-1. Read your cantos whole. Write the scenes in `src/story/<id>.ts`; that format will not change.
-2. Build the full grey-box route from what exists: climbs, leaps, vaults, dives, wind, strikes, umbrae and brutes. The bot must finish it.
-3. Where a coming mechanic belongs, leave a plain route through and a comment `// NEEDS: <mechanic>`. Fit it after the push.
-4. Dress it in `props`, starting with silhouettes and scale.
+**Level threads:**
+1. Fit your `// NEEDS:` comments. A mover with `off: true` that a `switch` action turns on is a boat, a lift or a giant's hand; `mode: 'once'` makes it a door that stops. A `switch` also removes or brings in any solid. Mire, ice, rivers, jets, burning sand, cold, sieges and chases are in the kit.
+2. Prove every fight again. Enemy health and timing changed: umbrae turn cuts from in front, so a fight asks for parries. Archers and hounds are new.
+3. Look at every picture again. Light, stone, fog and bodies have all changed. Stone is now drawn from your solids, so drop any stand-in stone it makes pointless.
+4. Death now undoes everything since the checkpoint except groups wiped out, scenes watched and what was won from a guardian.
+5. The podcast notes are in `docs/research/ascend-inferno-episodes.md`, in detail through Canto 17.
 
 ## Shared changes that are in
 - **Animated props get the sim and the shot.** `userData.tick` is a `Tick` (`src/render/props/types.ts`): `(time, dt, sim, scene)`. Use `sim.time` for any rhythm the player must read. It stops in pauses and cutscenes, so use `time` for idle motion and for motion inside a scene. `scene` is `{ id, shot, u }` while a cutscene plays, else null. Read the sim, never write to it.
 - **Hidden solids.** `hidden: true` keeps collision and `skin` (for footsteps) and draws nothing, for levels that draw their own merged stone.
-- **Sun strength.** `mood.sun`, 2.6 if left out.
+- **Sun strength.** `mood.sun`, now 3.4 if left out, because the light changed. Look again if you set it.
 - **Sense.** `sim.sensing` is true while the button is held.
 - **Answers carry over.** `sim.choices[sceneId]` is the option picked in a scene, kept between levels and visits. `chose: { scene, option }` on a trigger opens it only for that answer; `option: null` means never asked. Always give the never-asked player a way through: the bot is one.
-- **Checkpoints land.** One reached in mid-air, on a wall or in a scripted move is saved where the player next stands. If they die first, it is saved when they reach the zone again.
-
-## Agreed shared changes
-Build against these now, with a fallback. The integration thread adds them right after the systems push.
-- **Moving solids that wait for a trigger.** The push brings solids that travel a path on a schedule and carry the player. The integration thread adds a start on trigger, with easing, for lifts, boats and a giant's hand.
-- **Verbs given and taken by triggers.** The push brings a trigger action for this, so a level can take sprint, attack and the great leap one at a time.
-- **Causes of harm.** The sim's `hurt` and `death` events carry `cause` (such as `fall`, `cold`, an enemy kind or a hazard id), so playtest reports can name it.
+- **Checkpoints land.** One reached in mid-air, on a wall, on a false floor or in fire is saved where the player next stands safely.
+- **Guardians are in the sim.** `guardians: [...]` on a level is enough: sim, bot, picture and every tool know them.
+- **Mercy.** From the third death at one checkpoint, blows hurt less. Do not tune a fight around it.
+- **Why the player died** is `sim.cause`.
 
 Prefix every scene id with its level (`lust-francesca`): two scenes with one id silently become one, and the lab reports it as broken.
 
