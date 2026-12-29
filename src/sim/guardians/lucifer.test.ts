@@ -36,6 +36,20 @@ describe('Lucifer', () => {
     for (let k = 0; k < 8 / DT; k++) { s.step(NO_INPUT); const c = s.guardians.camera; expect(c?.roll ?? 0).toBe(0); far = Math.max(far, c?.dist ?? 0); expect(g.rolled).toBeGreaterThanOrEqual(last); last = g.rolled; expect(Math.hypot(s.player.p.x - p.x, s.player.p.y - p.y, s.player.p.z - p.z)).toBeLessThan(0.2); }
     expect(far).toBeCloseTo(24, 0); expect(g.rolled).toBe(1); expect(s.fired.has('lucifer.turned')).toBe(true); expect(s.player.state).toBe('ground');
   });
+  describe('as a labour, with the way barred', () => {
+    const bar = { c: { x: 8, y: 1, z: 31 }, h: { x: 4, y: 2, z: 0.4 } };
+    const held = (b?: typeof bar) => { const l = ARENAS.lucifer, spec = l.guardians![0] as LuciferSpec, s = new GuardedSim({ ...l, guardians: [{ ...spec, turn: { ...spec.turn, zone: { c: { x: 8, y: 1, z: 25 }, h: { x: 3, y: 2, z: 3 } }, world: true, seconds: 6, hold: true, bar: b } }] }), g = s.guardians.all[0] as Lucifer; Object.assign(s.player.p, { x: 8, y: 0, z: 25 }); run(s, 0.2); return { s, g }; };
+    it('goes on while held, sinks a third as fast, and sets you free at nothing', () => {
+      const { s, g } = held(); expect(s.prompt()?.interact).toBe('Hold to turn round'); run(s, 3, { interact: true }); const a = g.rolled; expect(a).toBeCloseTo(0.5, 1); expect(s.prompt()?.interact).toBe('Hold to turn round');
+      run(s, 3); expect(a - g.rolled).toBeCloseTo(1 / 6, 2); run(s, 1, { interact: true }); expect(g.rolled).toBeCloseTo(0.5, 1); run(s, 10); expect(g.rolled).toBe(0); expect(g.turned).toBe(false); expect(s.guardians.riding).toBe(false); const z = s.player.p.z; run(s, 0.5, { mz: -1 }); expect(s.player.p.z).toBeLessThan(z - 0.5);
+      Object.assign(s.player.p, { x: 8, y: 0, z: 25 }); run(s, 0.2); run(s, 6.2, { interact: true }); expect(g.turned).toBe(true); expect(s.fired.has('lucifer.turned')).toBe(true); expect(g.rolled).toBe(1);
+    });
+    it('keeps the bar until the turn is whole, and puts it back if a death undoes it', () => {
+      const { s, g } = held(bar), id = 'lucifer.bar0'; expect(s.world.present(id)).toBe(true); run(s, 5.8, { interact: true }); expect(s.world.present(id)).toBe(true); run(s, 1.2, { interact: true }); expect(g.turned).toBe(true); expect(s.world.present(id)).toBe(false);
+      s.guardians.kill(); run(s, 4); expect(g.turned).toBe(false); expect(s.world.present(id)).toBe(true);
+    });
+    it('is held by the bot', () => { const l = ARENAS.lucifer, spec = l.guardians![0] as LuciferSpec, r = trial({ ...l, guardians: [{ ...spec, turn: { ...spec.turn, hold: true } }] }); expect(r.ok, JSON.stringify(r)).toBe(true); });
+  });
   it('asks for the turn again only after a fall to a checkpoint from before it', () => {
     for (const saved of [false, true]) { const { s, g, P } = start(), b = new GuardianBot(s); while (!g.turned) s.step(b.think()); run(s, 1); if (saved) { P().climb = null; P().state = 'air'; Object.assign(P().p, s.level.spawn); s.level = { ...s.level, triggers: [{ id: 'cp2', actions: [{ do: 'checkpoint' }] }] }; run(s, 0.3); } P().climb = null; P().state = 'air'; P().p.y = -60; const d = s.deaths; run(s, 2); expect(s.deaths).toBeGreaterThan(d); expect(g.turned).toBe(saved); }
   });

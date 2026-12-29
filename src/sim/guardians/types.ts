@@ -32,6 +32,10 @@ export interface LuciferSpec extends Base {
     seconds?: number;
     /** Camera distance to ask for at the height of the roll. */
     dist?: number;
+    /** The turn is a labour: it goes on only while *interact* is held, and sinks back a third as fast when it is let go. At 0 the player is free. */
+    hold?: true;
+    /** Boxes that are solid until the turn is complete, and again if a death undoes it. Give the level's own mesh for the picture. */
+    bar?: { c: V3; h: V3 } | { c: V3; h: V3 }[];
   };
   /** Reaching this after the turn ends it. */
   end: Zone;

@@ -1,5 +1,10 @@
 import type { Level, V3, Zone } from './types.ts';
+import type { GuardianKind } from './guardians/types.ts';
 import { World } from './world.ts';
+import { Track } from './movers.ts';
+
+/** Flags a guardian raises besides `awake` and `won`: see docs/GUARDIANS.md. */
+const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'] };
 
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
@@ -9,6 +14,7 @@ export function lint(l: Level): string[] {
   const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
   const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
   const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene') ends.add(a.id);
+  for (const g of l.guardians ?? []) for (const f of ['awake', 'won', ...GUARDIAN_FLAGS[g.kind], ...(g.kind === 'geryon' ? Array.from({ length: Math.floor(g.turns) }, (_, i) => `circle${i + 1}`) : [])]) ends.add(`${g.id}.${f}`);
   const sieged = new Set(l.sieges.map(s => s.group)), ok = (...n: number[]) => n.every(Number.isFinite), zoneOk = (z: Zone) => ok(z.c.x, z.c.y, z.c.z) && z.h.x > 0 && z.h.y > 0 && z.h.z > 0;
 
   for (const s of l.solids) if (!ok(s.c.x, s.c.y, s.c.z, s.yaw) || !(s.h.x > 0 && s.h.y > 0 && s.h.z > 0)) say(`solid "${s.id}" has a bad centre or size`);
@@ -40,7 +46,10 @@ export function lint(l: Level): string[] {
 
   const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
-  for (const e of l.enemies) if (!stands(e.p, 0.3)) say(`enemy "${e.id}" ${at(e.p)} is not standing on anything`); else if (w.blocked(e.p.x, e.p.y + 0.35, e.p.z, 0.3, 1.2)) say(`enemy "${e.id}" ${at(e.p)} is inside a solid`);
+  // A sleeping enemy may be placed where a boat or lift will carry its deck.
+  const decks = l.movers.map(m => { const s = l.solids.find(o => o.id === m.solid); return s && { s, t: new Track(m, s) }; }).filter(x => !!x);
+  const aboard = (p: V3) => decks.some(({ s, t }) => { for (let k = 0; k < 3600; k++) { const c = t.at(k / 4); if (Math.abs(c.x - p.x) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.z - p.z) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.y + s.h.y - p.y) < 0.3) return true; } return false; });
+  for (const e of l.enemies) if (!stands(e.p, 0.3) && !(e.dormant && aboard(e.p))) say(`enemy "${e.id}" ${at(e.p)} is not standing on anything`); else if (w.blocked(e.p.x, e.p.y + 0.35, e.p.z, 0.3, 1.2)) say(`enemy "${e.id}" ${at(e.p)} is inside a solid`);
   for (const p of l.leaps) if (!stands(p.to, 1)) say(`leap lands at ${at(p.to)}, where there is no ground`);
   if (!l.route.length) say('has no route');
   l.route.forEach((r, i) => {
