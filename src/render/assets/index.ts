@@ -41,12 +41,12 @@ const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade',
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 /** Dante's suits of armour. Each is one body on the same bones, so every move, weapon and scene fits all of them, and only the one he wears is fetched. `pilgrim` is the man in the red robe he sets out as. */
-export const SUITS = ['strider', 'ember', 'pilgrim'] as const; export type SuitId = typeof SUITS[number];
-let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSearchParams(location.search).get('suit') === s) ?? 'strider';
+export const SUITS = ['pilgrim'] as const; export type SuitId = typeof SUITS[number];
+let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSearchParams(location.search).get('suit') === s) ?? 'pilgrim';
 /** What Dante wears. */ export const wearing = () => suit;
 /** Puts a suit on him. Bodies already standing keep what they had: call it before a level is built, or build him anew when it resolves. */
 export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await once(fileOf('hero'), () => load(fileOf('hero'))); }
-const fileOf = (id: string) => `body/${id === 'hero' ? (suit === 'pilgrim' ? 'hero' : suit) : id === 'robed' ? 'hero' : id}.glb`;
+const fileOf = (id: string) => `body/${id === 'hero' ? ((suit as string) === 'pilgrim' ? 'hero' : suit) : id === 'robed' ? 'hero' : id}.glb`;
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe' | 'cleaver';
 /** Seconds in the clip. `root` is the body's path over the ground, x and z, 30 a second. `plant`: when each foot is down. */
 export interface Marks { dur: number; hit: number[]; loop: boolean; travel: [number, number, number]; root: [number, number][]; plant: { left: [number, number][]; right: [number, number][] } }

@@ -133,7 +133,7 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): Mes
       return vec3(7, 1.35, 0.13).mul(run).mul(between.add(0.035)).mul(beat);
     }));
   }
-  m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = near ? light.add(signLight().mul(float(1).sub(texture(src.roughnessMap!, uv()).r))) : light; m.envMapIntensity = src.envMapIntensity; mats.set(key, m); return m;
+  m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = near && !old ? light.add(signLight().mul(float(1).sub(texture(src.roughnessMap!, uv()).r))) : light; m.envMapIntensity = src.envMapIntensity; mats.set(key, m); return m;
 }
 /** Only the torn hem of Dante's cloak has holes in it. All the rest of him is drawn with no test for holes: a card that must first ask whether a point is there at all cannot throw away the shirt behind the cloak, and works out every layer of him. */
 const TORN = { pilgrim: [0.74, 1, 0.86], suit: [0.5, 0.75, 0.7] };
