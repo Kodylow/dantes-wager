@@ -1,0 +1,27 @@
+import { v } from '../../sim/math.ts';
+/** Where things are, shared by the level, its scenes and its dressing. Heights are the surface you stand on. */
+export const Y = { rim: 0, brow: 4, bank: -46, blood: -47.6, sand: -46, dike: -44, verge: -44, ledge: -48, floor: -150 } as const;
+/** Forward edge of each land along -Z. */
+export const Z = { brow: -37, slide: -67, bank: -170, river: -200, wood: -292, sand: -392, verge: -552, well: -572 } as const;
+export const P = {
+  minotaur: v(5, Y.brow, -61),
+  chiron: v(-19, Y.bank, -193.5),
+  pier: v(9.5, Y.bank, -331),
+  chase: v(-9, Y.bank, -350),
+  bush: v(-13, Y.bank, -361),
+  brook: -16,
+  brunetto: v(-21.6, Y.sand, -498),
+  capaneus: v(43, -29, -456),
+  cord: v(27, Y.verge, -567),
+  mooring: v(40, Y.ledge, -590),
+  well: v(24, Y.floor, -640),
+  land: v(34, Y.floor, -628),
+} as const;
+/** Colossal kings sunk in the blood, each less deep than the last (12.103, 12.116, 12.122): x, z, half-width of the crown, crown height, metres of stone above the blood. */
+export const KINGS: [x: number, z: number, half: number, top: number][] = [[-18, -207.5, 3, -45.5], [-12, -217, 2.6, -45], [-8, -226.5, 3.5, -37], [12, -270, 2.6, -45.6], [5, -279, 2.6, -44.8]];
+/** Thorn trunks that stand on the path of the wood. */
+export const TRUNKS: [x: number, z: number, s: number][] = [
+  [-7, -300, 1.1], [6, -303, 0.9], [-17, -307, 1.2], [-3, -312, 1], [14, -312, 1.2], [-20, -319, 1], [2, -321, 1.1], [18, -324, 0.9], [-10, -327, 1.3],
+  [9.5, -332.4, 1.5], [21, -336, 1.1], [-3, -338, 0.9], [-19, -341, 1.2], [6, -346, 1.1], [15, -350, 1.3], [-4, -353, 1], [-22, -355, 1.1], [4, -361, 1.2], [18, -365, 1],
+  [-19, -369, 1.2], [-6, -371, 1], [10, -375, 1.3], [-14, -380, 1.1], [20, -381, 1],
+];

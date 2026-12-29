@@ -1,7 +1,133 @@
-import { ASHEN, at, Kit, level, zone } from './kit.ts';
+import type { Mood, Strikes } from '../sim/types.ts';
+import { at, Kit, level, zone } from './kit.ts';
+import { KINGS, P, TRUNKS, Y } from './violence/places.ts';
+
+/** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
+ *  Solids carry a skin only as a hint: `violence.land` in render/props draws every one of them, merged, so skin 'none' keeps the stage from drawing them twice. */
 const k = new Kit();
-k.slab(0, 0, 0, 14, 40, 2); k.go('run', 0, 0, 0); k.go('interact', 0, 0, -16);
+/** What each solid is made of, for the dressing. */
+export const MATTER = new Map<string, string>();
+type Extra = { climb?: boolean; yaw?: number };
+const rock = (m: string, x: number, top: number, z: number, w: number, d: number, h: number, o: Extra = {}) => { const s = k.slab(x, top, z, w, d, h, { ...o, skin: 'none' }); MATTER.set(s.id, m); return s; };
+
+// --- I. The ruin (12.1-45) ---------------------------------------------------
+rock('rock', 0, 0, 0, 14, 16, 22);
+rock('rock', -1, 0.4, -14.5, 5, 4, 22); k.go('run', 0, 0, -4); k.go('run', -1, 0.4, -14.5);
+rock('rock', 3, -1, -22.5, 5, 5, 21); k.go('run', 3, -1, -22.5);
+rock('masonry', 3, 9, -30.5, 12, 4, 31, { climb: true }); k.go('climb', 3, 9, -30.5);     // the labyrinth's last wall, and the first sight of all three lands
+rock('void', 0, -22, -12, 60, 60, 2);                                                        // the chasm: a fall here is final
+rock('rock', 0, Y.brow, -52, 34, 30, 18);                                                    // the Minotaur's brow: 34 x 30 m
+for (const [x, z, yaw] of [[-10, -46, 0.3], [10, -47, -0.5], [-8, -59, -0.2]]) rock('masonry', x, Y.brow + 3.6, z, 6, 1.6, 4.5, { climb: true, yaw });
+rock('masonry', 13, Y.brow + 1, -56, 4, 0.8, 1.4); rock('masonry', -1.5, Y.brow + 1, -43, 5, 0.8, 1.4);
+k.go('run', 2, Y.brow, -42); k.go('fight', 0, Y.brow, -52); k.go('run', 5, Y.brow, -64);
+// NEEDS: guardian "minotaur" on the brow. The right act is not to kill him but to make him rage, then "Run to the passage" (12.26). The three foes below stand in for him.
+
+// The landslide: drops of at most 5 m, taken at a run, with stones coming after you.
+const DROPS = [3.5, 4.5, 4, 5, 3.5, 4.5, 4, 5, 4, 4.5, 3.5], SWAY = [5, 1, -4, -9, -4, 2, 8, 5, -1, -7, -3];
+let y: number = Y.brow, z = -71.5;
+DROPS.forEach((d, i) => {
+  y -= d; const wide = i % 4 === 3 ? 18 : 12, deep = i % 4 === 3 ? 9 : 6.4;
+  rock('scree', SWAY[i], y, z - (deep - 6.4) / 2, wide, deep, 14); k.go('run', SWAY[i], y, z - (deep - 6.4) / 2 - 0.6, 1.6);
+  if (i === 5 || i === 8) rock('scree', SWAY[i], y + 0.9, z - 1.4, 5, 0.9, 1.6);              // boulders to vault without breaking stride
+  z -= deep + (i % 3 === 1 ? 3 : 2.1);
+});
+export const SLIDE = { end: z };
+
+// --- II. The river of blood (12.46-139) ----------------------------------------
+rock('earth', 0, Y.bank, (z + 3 - 200) / 2, 64, Math.abs(z + 3 + 200), 24);
+rock('rock', 20, Y.bank + 2.4, -183, 14, 7, 5); rock('rock', -26, Y.bank + 2, -181, 9, 8, 4); rock('rock', 6, Y.bank + 1.1, -186, 5, 1, 2);
+k.go('fight', -4, Y.bank, -184); k.go('interact', P.chiron.x + 2.5, Y.bank, P.chiron.z);
+rock('void', 0, -64, -246, 140, 92, 2);                                                      // the bed: far enough down that the blood keeps what it takes
+KINGS.forEach(([x, kz, r, top], i) => { rock('king', x, top, kz, r * 2, r * 2, top + 64, { climb: i === 2 }); k.go(i === 2 ? 'climb' : 'run', x, top, kz); if (i !== 2) return;
+  rock('king', -1.5, -41.8, -235.5, 7, 5, 22); k.go('run', -1.5, -41.8, -235.5);             // the drowned king's shoulder
+  rock('masonry', 4, -46, -251.5, 28, 25, 18); rock('masonry', -4, -42.4, -249, 3, 5, 5, { climb: true }); rock('masonry', 11, -43, -254, 5, 3, 4, { climb: true }); rock('masonry', 4, -45, -258, 5, 0.8, 1.4);
+  k.go('fight', 4, -46, -251); k.go('run', 11, -46, -262); });
+rock('king', -2, -45.4, -287, 6, 4, 18); k.go('run', -2, -45.4, -287);
+// NEEDS: moving solids. Nessus should carry Dante over the last reach (12.94-99); the last three kings are the plain way until then.
+// NEEDS: archers. Until then the arrows are strikes that find whoever stands still in the open.
+
+// --- III. The wood (13.1-14.3). No foes, no strikes, nothing to win --------------
+rock('loam', 0, Y.bank, -316, 64, 48, 20); rock('loam', 0, Y.bank - 1.1, -343, 64, 6, 20); rock('loam', 0, Y.bank, -369, 64, 46, 20);
+for (const s of [-1, 1]) rock('thicket', s * 30, Y.bank + 9, -342, 8, 100, 12);
+for (const [x, tz, s] of TRUNKS) rock('trunk', x, Y.bank + 7, tz, 0.9 * s, 0.9 * s, 8);
+k.go('run', 0, Y.bank, -297); k.go('run', -12, Y.bank, -313); k.go('run', -6, Y.bank, -322); k.go('run', 5, Y.bank, -328);
+k.go('interact', P.pier.x - 1, Y.bank, P.pier.z + 2.2); k.go('run', 0, Y.bank - 1.1, -343, 1.4); k.go('run', -9, Y.bank, -349);
+k.go('interact', P.chase.x, Y.bank, P.chase.z);
+for (const [x, tz] of LEAVES()) k.go('interact', x, Y.bank, tz);
+k.go('interact', P.bush.x + 1.4, Y.bank, P.bush.z + 1.2);
+// NEEDS: hounds. The she-mastiffs (13.124-129) chase two shades past you, never you: stillness is what keeps you safe. Told as a scene for now.
+rock('rock', 0, -41, -396, 66, 8, 20, { climb: true }); k.go('climb', 0, -41, -396);          // the confine: a stone lip, and the whole burning plain beyond it
+
+// --- IV. The sand (14.4-16.90) -------------------------------------------------
+rock('sand', 0, Y.sand, -476, 120, 152, 12);
+const dike = (from: number, to: number) => { for (const s of [-3.2, 3.2]) rock('margin', P.brook + s, Y.dike, (from + to) / 2, 3, from - to, 4); rock('channel', P.brook, Y.dike - 0.9, (from + to) / 2, 3.4, from - to, 3); };
+dike(-400, -428);
+k.go('run', -11.5, -41, -397.5); k.go('run', -12.8, Y.dike, -404); k.go('run', -12.8, Y.dike, -426);
+rock('margin', 13, Y.dike, -462, 26, 24, 4); rock('masonry', 20, Y.dike + 3.4, -466, 5, 3, 6, { climb: true }); rock('masonry', 9, Y.dike + 1, -458, 5, 0.8, 1.6);  // a stranded pier of the old works
+k.go('run', 2, Y.dike, -454.5); k.go('fight', 13, Y.dike, -462); k.go('run', 2, Y.dike, -470);
+dike(-484, -512);
+k.go('run', -12.8, Y.dike, -488); k.go('interact', -19.2, Y.dike, P.brunetto.z);
+k.go('run', -19.2, Y.dike, -510.5); k.go('run', -14, Y.sand, -522, 1.6); k.go('run', 4, Y.sand, -540, 1.6);
+// The secret: a black butte in the open sand, and one who will not lie still under the fire (14.46-72).
+rock('butte', 36, -39, -446, 6, 6, 9, { climb: true }); rock('butte', 44, P.capaneus.y, -456, 12, 9, 20, { climb: true });
+
+// --- V. The verge and the pit (16.91-17.136) -----------------------------------
+rock('marble', 0, Y.verge, -562, 70, 20, 112); k.go('run', 8, Y.verge, -555); k.go('run', P.cord.x, Y.verge, P.cord.z);
+rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); k.go('leap', 40, Y.ledge, -582);
+// NEEDS: guardian "geryon", the flight. The pit is a clear shaft about P.well: 90 m across, 100 m deep. Until then the leap carries you and the flight is a scene.
+rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('run', P.land.x, Y.floor, P.land.z, 2); k.go('interact', 18, Y.floor, -664);
+
+// NEEDS: triggers that wait on several others, so the leaves can be gathered in any order. Until then they lie in one line, along the way the chase went.
+function LEAVES(): [number, number][] { return [[-5, -357.5], [-7.5, -367.5], [-18.5, -365]]; }
+export const LEAF_PILES = LEAVES();
+
+const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa36b, keyDir: at(-0.45, 0.62, -0.55), ambient: 0x4b4452, accent: 0x5a160c, weather: 'none' };
+/** Fire falls where you were going to be half a second from now. Sprint and it lands behind you; walk or stand and it does not (14.28-39, 15.37-39). */
+const fire = (id: string, every: number, warn: number, radius: number): Strikes => ({ id, every, warn, radius, damage: 14, zone: zone(0, Y.sand + 0.6, -476, 120, 2.4, 151) });
+
 export default level(k, {
-  id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: ASHEN, spawn: at(0, 0, 14), yaw: 0,
-  triggers: [{ id: 'exit', zone: zone(0, 1, -16, 8, 4, 5), interact: 'Descend', actions: [{ do: 'next', level: 'malebolge' }] }],
+  id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
+  leaps: [{ zone: zone(40, Y.ledge + 1, -581.5, 9, 3, 5), to: P.land }],
+  strikes: [
+    { id: 'stones', every: 1.3, warn: 1, radius: 2.1, damage: 18, zone: zone(0, -18, -118, 60, 50, 100) },
+    { id: 'arrows', every: 1.9, warn: 0.9, radius: 1, damage: 9, zone: zone(0, Y.bank + 4, -186, 64, 16, 34) },
+    fire('fire', 0.95, 0.95, 1.8), fire('fire2', 2.3, 1.15, 2.4),
+  ],
+  enemies: [
+    { id: 'm1', kind: 'umbra', p: at(-5, Y.brow, -54), yaw: Math.PI, group: 'brow' }, { id: 'm2', kind: 'umbra', p: at(6, Y.brow, -55), yaw: Math.PI, group: 'brow' }, { id: 'm3', kind: 'brute', p: at(5, Y.brow, -62), yaw: Math.PI, group: 'brow' },
+    { id: 'c1', kind: 'umbra', p: at(-4, Y.bank, -176), yaw: 0, group: 'bank' }, { id: 'c2', kind: 'umbra', p: at(3, Y.bank, -190), yaw: Math.PI / 2, group: 'bank', patrol: [at(3, Y.bank, -190), at(-9, Y.bank, -190)] }, { id: 'c3', kind: 'umbra', p: at(-12, Y.bank, -186), yaw: Math.PI, group: 'bank' },
+    { id: 'i1', kind: 'umbra', p: at(2, -46, -254), yaw: Math.PI, group: 'isle' }, { id: 'i2', kind: 'umbra', p: at(9, -46, -250), yaw: Math.PI, group: 'isle' }, { id: 'i3', kind: 'brute', p: at(6, -46, -261), yaw: Math.PI, group: 'isle2', dormant: true },
+    { id: 's1', kind: 'umbra', p: at(12, Y.dike, -466), yaw: 2, group: 'pier' }, { id: 's2', kind: 'umbra', p: at(17, Y.dike, -459), yaw: 1.6, group: 'pier' }, { id: 's3', kind: 'brute', p: at(16, Y.dike, -470), yaw: 1.6, group: 'pier' },
+  ],
+  triggers: [
+    { id: 'start', actions: [{ do: 'objective', text: 'Go down by the broken cliff' }] },
+    { id: 'view', zone: zone(3, 10, -30.5, 12, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'River, wood and sand. Each has its own law' }] },
+    { id: 'brow', zone: zone(0, Y.brow + 1, -44, 34, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.minotaur' }, { do: 'objective', text: 'Clear the brow, then run to the passage' }] },
+    { id: 'passage', zone: zone(5, 2, -70, 34, 14, 9), cleared: 'brow', actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
+    { id: 'slide2', zone: zone(0, -21, -108, 60, 12, 14), actions: [{ do: 'checkpoint' }] },
+    { id: 'foot', zone: zone(0, Y.bank + 5, -172, 64, 12, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: false }, { do: 'strikes', id: 'arrows', on: true }, { do: 'objective', text: 'Hold the bank, and do not stand still for the archers' }] },
+    { id: 'bankClear', cleared: 'bank', actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Speak to Chiron at the water' }] },
+    { id: 'chiron', zone: zone(P.chiron.x + 3, Y.bank + 1, P.chiron.z + 1, 8, 4, 8), cleared: 'bank', interact: 'Answer Chiron', actions: [{ do: 'cutscene', id: 'violence.chiron' }, { do: 'checkpoint' }, { do: 'objective', text: 'Cross on the crowns of the drowned kings' }, { do: 'hint', text: 'The blood gives nothing back' }] },
+    { id: 'isle', zone: zone(4, -45, -246, 28, 4, 14), actions: [{ do: 'checkpoint' }] },
+    { id: 'isleBrute', cleared: 'isle', actions: [{ do: 'spawn', group: 'isle2' }] },
+    { id: 'isleClear', cleared: 'isle2', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
+    { id: 'wood', zone: zone(0, Y.bank + 1, -296, 64, 6, 8), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go gently. Follow the voices' }] },
+    { id: 'pier', zone: zone(P.pier.x - 1, Y.bank + 1, P.pier.z + 2, 7, 4, 6), interact: 'Listen', actions: [{ do: 'cutscene', id: 'violence.pier' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on through the wood' }] },
+    { id: 'hounds', zone: zone(P.chase.x, Y.bank + 1, P.chase.z, 9, 4, 6), interact: 'Stand still', actions: [{ do: 'cutscene', id: 'violence.hounds' }, { do: 'checkpoint' }, { do: 'objective', text: 'Gather up the scattered leaves' }] },
+    ...LEAF_PILES.map(([x, lz], i) => ({ id: `leaf${i}`, zone: zone(x, Y.bank + 1, lz, 3.4, 4, 3.4), after: i ? `leaf${i - 1}` : 'hounds', interact: 'Gather the leaves', actions: [{ do: 'hint' as const, text: ['They lie along the way the chase went', 'One more, past the thorn', 'Give them back'][i] }] })),
+    { id: 'leaves', zone: zone(P.bush.x + 1, Y.bank + 1, P.bush.z + 1, 4, 4, 4), after: 'leaf2', interact: 'Give them back', actions: [{ do: 'cutscene', id: 'violence.leaves' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out at the confine' }] },
+    { id: 'confine', zone: zone(0, -40, -396, 66, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: true }, { do: 'strikes', id: 'fire2', on: true }, { do: 'objective', text: 'Follow the stone margins of the stream' }, { do: 'hint', text: 'Stone is safe. On the sand, never stop running' }] },
+    { id: 'dike1', zone: zone(P.brook, Y.dike + 1, -424, 12, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The margin is broken. Run to the stone' }] },
+    { id: 'pierSand', zone: zone(13, Y.dike + 1, -462, 26, 3, 24), actions: [{ do: 'checkpoint' }] },
+    { id: 'pierClear', cleared: 'pier', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Run back to the margin' }] },
+    { id: 'dike2', zone: zone(P.brook, Y.dike + 1, -488, 12, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Someone below the margin knows you' }] },
+    { id: 'brunetto', zone: zone(-19.2, Y.dike + 1, P.brunetto.z, 4, 3, 8), interact: 'Bow your head', actions: [{ do: 'cutscene', id: 'violence.brunetto' }, { do: 'checkpoint' }, { do: 'objective', text: 'Run with him across the plain' }] },
+    { id: 'capaneus', zone: zone(44, P.capaneus.y + 1, -456, 12, 3, 9), actions: [{ do: 'cutscene', id: 'violence.capaneus' }, { do: 'heal' }] },
+    { id: 'verge', zone: zone(0, Y.verge + 1, -558, 70, 4, 11), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: false }, { do: 'strikes', id: 'fire2', on: false }, { do: 'objective', text: 'Follow the edge to the right' }] },
+    { id: 'cord', zone: zone(28, Y.verge + 1, -562, 14, 4, 20), actions: [{ do: 'cutscene', id: 'violence.cord' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go down to him' }] },
+    { id: 'mount', zone: zone(40, Y.ledge + 1, -578, 10, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Leap to his shoulders' }] },
+    { id: 'flight', zone: zone(40, -62, -590, 30, 18, 60), after: 'cord', actions: [{ do: 'cutscene', id: 'violence.flight' }] },
+    { id: 'down', zone: zone(P.well.x, Y.floor + 1, P.well.z, 92, 4, 92), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go on to the ten ditches' }] },
+    { id: 'exit', zone: zone(18, Y.floor + 1, -664, 9, 4, 7), interact: 'Go on', actions: [{ do: 'next', level: 'malebolge' }] },
+  ],
 });
