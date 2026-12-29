@@ -16,6 +16,9 @@ import { HERE, stands } from './springs.ts';
 const FURNACE: Mood = { sky: 0x07060a, fog: 0x1c0c0a, fogDensity: 0.0075, key: 0x6d83a6, sun: 6.2, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0x9a3a18, weather: 'ash' };
 const umbra = (id: string, x: number, y: number, z: number, yaw: number, group: string, o: object = {}) => ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw, group, ...o });
 
+/** One of the parties that fought over Florence, facing the middle of Farinata's court. */
+const foe = (id: string, x: number, z: number, group: string, rank: 'common' | 'elite' = 'common') => umbra(id, x, 2, z, Math.atan2(x + 10, z + 283), group, { dormant: true, rank });
+
 PLAN.solids.push(...stands('heresy')); PLAN.prop('braziers:heresy', 0, 0, 0);
 export default level(PLAN, {
   springs: HERE.heresy,
@@ -34,10 +37,12 @@ export default level(PLAN, {
     { id: 'h4', kind: 'brute', p: at(-13, 2.5, -156), yaw: Math.PI, group: 'house2', dormant: true },
     { id: 'l2', kind: 'brute', p: at(69, 19.5, -210), yaw: 1.57, group: 'loft2', dormant: true }, umbra('l3', 69, 19.5, -200, 1.57, 'loft', { dormant: true }),
     umbra('l1', -14, 17, -217, -1.57, 'lids'),
-    // "Two several times I scattered them" / "they returned on all sides" (10.48-49).
-    umbra('f1', -22, 2, -285, -1.57, 'first', { dormant: true }), umbra('f2', 2, 2, -285, 1.57, 'first', { dormant: true }),
-    umbra('s1', -22, 2, -288, -1.57, 'second', { dormant: true }), umbra('s2', 2, 2, -288, 1.57, 'second', { dormant: true }),
-    { id: 's3', kind: 'archer', p: at(-19, 2, -284), yaw: Math.PI, group: 'second', dormant: true },
+    // "Two several times I scattered them" / "If they were banished, they returned on all sides, the first time and the second" (10.48-50).
+    // Two captains with their men through the gate; then from both flanks, with a bow behind them; then from every side at once, hounds first.
+    foe('f0', -10, -264, 'first', 'elite'), foe('f1', -14, -263, 'first', 'elite'), foe('f2', -6, -263, 'first'), foe('f3', -17, -265, 'first'), foe('f4', -3, -265, 'first'),
+    foe('s1', -29, -279, 'second'), foe('s2', -30, -283, 'second'), foe('s3', -29, -287, 'second'), foe('s4', 9, -279, 'second'), foe('s5', 10, -283, 'second'), foe('s6', 9, -287, 'second'), { id: 's7', kind: 'archer', p: at(-24, 2, -270), yaw: -2.3, group: 'second', dormant: true },
+    { id: 'r1', kind: 'hound', p: at(-29, 2, -293), yaw: -1.9, group: 'third', dormant: true, rank: 'common' }, { id: 'r2', kind: 'hound', p: at(9, 2, -293), yaw: 1.9, group: 'third', dormant: true, rank: 'common' },
+    foe('r3', -30, -276, 'third'), foe('r4', 10, -276, 'third'), foe('r5', -15, -263, 'third'), foe('r6', -5, -263, 'third'), foe('r7', -22, -264, 'third'), foe('r8', 2, -264, 'third'), foe('r0', -10, -263, 'third', 'elite'),
     umbra('t1', -141, 24.6, -302, -1.57, 'sects'), umbra('t2', -141, 24.6, -310, -1.57, 'sects'),
     { id: 'u1', kind: 'archer', p: at(-94.5, 26, -347.5), yaw: 1.57, group: 'thousand', dormant: true }, umbra('u2', -98, 26, -343, 1.57, 'thousand', { dormant: true }),
     { id: 'u3', kind: 'hound', p: at(-96, 26, -339), yaw: 1.57, group: 'thousand', dormant: true }, 
@@ -69,12 +74,16 @@ export default level(PLAN, {
     { id: 'court', zone: zone(-10, 3, -264, 20, 6, 8), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Cross the great court' }] },
     // "Upon a sudden issued forth this sound" (10.28): nobody asks to meet him.
     { id: 'farinata', zone: zone(-10, 7, -290, 44, 12, 32), actions: [{ do: 'cutscene', id: 'heresy.farinata' }] },
-    { id: 'first', after: 'heresy.farinata', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The shades of the old quarrel rise. Hold your ground' }, { do: 'spawn', group: 'first' }] },
+    { id: 'first', after: 'heresy.farinata', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The old quarrel comes in at the gate. Break it' }, { do: 'spawn', group: 'first' }] },
     { id: 'proud', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'proud' }, actions: [{ do: 'spawn', group: 'pride' }, { do: 'hint', text: 'Pride answers pride' }] },
     { id: 'all', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'all' }, actions: [{ do: 'hint', text: '“Whereat he raised his brows a little upward”' }] },
-    { id: 'second', cleared: 'first', actions: [{ do: 'objective', text: 'They return on every side' }, { do: 'hint', text: 'Hold {hand} by a brazier to take its fire. Let go to throw it, or strike and it leaves the blade' }, { do: 'heal' }, { do: 'spawn', group: 'second' }] },
+    // Between the waves the court is empty and still, just long enough to believe in it.
+    { id: 'once', cleared: 'first', actions: [{ do: 'heal' }, { do: 'objective', text: 'Scattered, once' }] },
+    { id: 'second', after: 'once', delay: 2.4, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'They return. Both flanks' }, { do: 'hint', text: 'Hold {hand} by a brazier to take its fire. Let go to throw it, or strike and it leaves the blade' }, { do: 'spawn', group: 'second' }] },
+    { id: 'twice', cleared: 'second', actions: [{ do: 'heal' }, { do: 'objective', text: 'Scattered, twice' }] },
+    { id: 'third', after: 'twice', delay: 3, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'They return on every side' }, { do: 'spawn', group: 'third' }] },
     // The loud part is over: a breath of nothing before anyone speaks.
-    { id: 'quiet', cleared: 'second', actions: [{ do: 'heal' }, { do: 'objective', text: '' }] },
+    { id: 'quiet', cleared: 'third', actions: [{ do: 'heal' }, { do: 'objective', text: '' }] },
     { id: 'stand', after: 'quiet', delay: 1.8, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He has not moved. Go back to him' }] },
     { id: 'cavalcante', zone: zone(-10, 3, -291.5, 10, 4, 6), after: 'stand', interact: 'Answer him', actions: [{ do: 'cutscene', id: 'heresy.cavalcante' }] },
     { id: 'left', after: 'heresy.cavalcante', actions: [{ do: 'switch', id: 'road-left', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Turn left, away from the wall' }, { do: 'hint', text: 'What is far burns clear. What is near goes dark' }] },

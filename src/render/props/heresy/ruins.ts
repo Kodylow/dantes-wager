@@ -21,7 +21,7 @@ const make = (P: number[], I: number[]) => { const g = new BufferGeometry(); g.s
 /** How high the shell still stands at an angle, 0 to 1: one great breach, and a crown that has come down course by course. */
 const left = (a: number, seed: number, breach: number) => { const d = Math.abs(Math.atan2(Math.sin(a - breach), Math.cos(a - breach))), torn = noise(Math.cos(a) * 1.9 + seed, Math.sin(a) * 1.9, seed) * 0.3 + noise(Math.cos(a) * 6 + seed, Math.sin(a) * 6, 4) * 0.1; return Math.min(1, Math.max(0.12, 0.2 + Math.max(0, d - 0.3) * 0.75 + torn)); };
 function drum(r: number, h: number, seed: number, breach: number): BufferGeometry {
-  const P: number[] = [], I: number[] = [], N = 56, rows = 13, thick = r * 0.2;
+  const P: number[] = [], I: number[] = [], N = 44, rows = 11, thick = r * 0.2;
   for (const s of [0, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, step = Math.floor(left(a, seed, breach) * h / 1.1) * 1.1, y = Math.min(j / rows * h * 1.02, step), batter = r * (0.16 * Math.exp(-y / (h * 0.16)) + 0.02 * Math.cos(y * 0.5 + seed)), q = (s ? r - thick : r + batter) + noise(Math.cos(a) * r * 0.5 + seed, y * 0.4, Math.sin(a) * r * 0.5) * 0.35; P.push(Math.cos(a) * q, y, Math.sin(a) * q); }
   const W = N + 1, at = (s: number, j: number, i: number) => (s * (rows + 1) + j) * W + i;
   for (let i = 0; i < N; i++) { for (let j = 0; j < rows; j++) { const a = at(0, j, i), b = at(0, j, i + 1), c = at(0, j + 1, i), d = at(0, j + 1, i + 1); I.push(a, c, b, b, c, d); const e = at(1, j, i), f = at(1, j, i + 1), g = at(1, j + 1, i), k = at(1, j + 1, i + 1); I.push(e, f, g, f, k, g); } }

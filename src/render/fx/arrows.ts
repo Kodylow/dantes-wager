@@ -3,7 +3,7 @@ import { attribute, cameraPosition, float, Fn, max, mix, normalize, positionGeom
 import type { Sim } from '../../sim/sim.ts';
 import { drawn, Env, glaze, noise, ramp, strip } from './env.ts';
 
-const SLOTS = 32, LONG = 3.4;
+const SLOTS = 96, /** A volley: how many shafts, how long they can be seen coming, and how fast. */ FLIGHT = 5, SEEN = 0.42, FAST = 46, LONG = 3.4;
 /** Arrows in flight: a dark shaft with a coal at its head and a long tail, so the eye can judge when to turn it. One sent back burns pale. */
 export class Arrows {
   mesh: Mesh; private at = new InstancedBufferAttribute(new Float32Array(SLOTS * 4), 4); private way = new InstancedBufferAttribute(new Float32Array(SLOTS * 4), 4); private env: Env; private geo = strip(1, 1);
@@ -12,8 +12,11 @@ export class Arrows {
     this.mesh = drawn(this.geo, this.material(), 21); this.mesh.visible = false;
   }
   update(sim: Sim) {
-    const n = Math.min(SLOTS, sim.arrows.length); this.mesh.visible = n > 0; if (!n) return; this.geo.instanceCount = n;
+    let n = Math.min(SLOTS, sim.arrows.length);
     for (let i = 0; i < n; i++) { const a = sim.arrows[i]; this.at.setXYZW(i, a.p.x, a.p.y, a.p.z, a.t); this.way.setXYZW(i, a.vel.x, a.vel.y, a.vel.z, a.returned ? 1 : 0); }
+    // Those shot at a mark come down on it from high over the water's edge, each to its own place within the ring.
+    for (const s of sim.strikes) { const left = s.dur - s.t; if (s.what !== 'shaft' || left > SEEN) continue; for (let k = 0; k < FLIGHT && n < SLOTS; k++, n++) { const a = k * 2.4 + s.p.x * 3, r = s.r * 0.75 * Math.sqrt(k / FLIGHT), vx = 0.42 * FAST * (s.p.x > 0 ? -1 : 1), vy = -0.86 * FAST, vz = 0.28 * FAST, t = left + k * 0.012; this.at.setXYZW(n, s.p.x + Math.cos(a) * r - vx * t, s.p.y - vy * t, s.p.z + Math.sin(a) * r - vz * t, SEEN - left); this.way.setXYZW(n, vx, vy, vz, 0); } }
+    this.mesh.visible = n > 0; this.geo.instanceCount = n; if (!n) return;
     this.at.needsUpdate = this.way.needsUpdate = true;
   }
   private material() {

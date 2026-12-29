@@ -188,6 +188,21 @@ describe('camera manners', () => {
   const run = (look?: (t: number) => [number, number], seconds = 4) => { const rail = new Rail(); film(flat(), () => ({ ...NO_INPUT, mx: 1, sprint: true }), { rail, look, seconds }); return Math.abs(angDiff(rail.yaw, -Math.PI / 2)); };
   it('swings behind a sprinting player', () => expect(run()).toBeLessThan(0.1));
   it('leaves the view alone while the player steers it', () => expect(run(t => [Math.floor(t * 60) % 2 ? 0.002 : -0.002, 0])).toBeGreaterThan(1.4));
+  /** He sets off ahead, turns right, turns about and stops, with the hand off the view or on it. */
+  const lap = (rail: Rail, look = 0) => { const s = flat(), out: { t: number; roll: number; pitch: number; dist: number }[] = []; rail.cam.aspect = 16 / 9; rail.snap(s.player.p, 0); for (let i = 0; i < 420; i++) { const t = i * DT; s.step({ ...NO_INPUT, mx: t >= 2 && t < 3 ? 1 : 0, mz: t >= 0.5 && t < 2 ? -1 : t >= 3 && t < 4 ? 1 : 0, sprint: true }); rail.look(look || 1e-6, 0); rail.follow(s, new Vector3().copy(s.player.p as Vector3), DT); const c = rail.cam.rotation, P = s.player.p; out.push({ t, roll: c.z, pitch: c.x, dist: Math.hypot(rail.cam.position.x - P.x, rail.cam.position.z - P.z) }); } return out; };
+  it('has weight: thrown back as he sets off, leaning into a turn, past level once as he stops, and then still', () => {
+    const r = lap(new Rail()), at0 = r[20], most = (a: number, b: number, f: (x: typeof at0) => number) => Math.max(...r.filter(x => x.t >= a && x.t < b).map(f));
+    expect(most(0.5, 1, x => x.pitch - at0.pitch)).toBeGreaterThan(0.008); expect(most(0.5, 1, x => x.dist - at0.dist)).toBeGreaterThan(0.12); expect(most(2, 2.8, x => -x.roll)).toBeGreaterThan(0.03); expect(most(0, 7, x => Math.abs(x.roll))).toBeLessThan(0.06); expect(most(4, 5, x => at0.pitch - x.pitch)).toBeGreaterThan(0.008);
+    const last = r[r.length - 1]; expect(Math.abs(last.roll)).toBeLessThan(0.001); expect(Math.abs(last.pitch - at0.pitch)).toBeLessThan(0.002);
+  });
+  it('takes the hand at once and never leans for it, and has no weight at all with reduced motion', () => {
+    const s = flat(), rail = new Rail(); rail.snap(s.player.p, 0); for (let i = 0; i < 90; i++) { const y = rail.cam.rotation.y; rail.look(0.03, 0); rail.follow(s, new Vector3().copy(s.player.p as Vector3), DT); if (i) expect(Math.abs(angDiff(rail.cam.rotation.y, y))).toBeCloseTo(0.03, 5); expect(Math.abs(rail.cam.rotation.z)).toBeLessThan(1e-6); }
+    const calm = new Rail(); calm.opts.reducedMotion = true; for (const x of lap(calm)) expect(Math.abs(x.roll)).toBeLessThan(1e-9);
+  });
+  it('says when the picture was cut, and only then', () => {
+    const s = flat(), rail = new Rail(), p = new Vector3(), step = () => { rail.follow(s, p, DT); return rail.jumped; }; rail.snap(p, 0); expect(step()).toBe(true); expect(step()).toBe(false); const a = { dur: 5, from: at(0, 2, 0), to: at(3, 2, 0), look: at(0, 1, -5) }, b = { ...a, from: at(9, 2, 4) };
+    rail.shot(a, 0); expect(rail.jumped).toBe(true); rail.shot(a, 0.1); expect(rail.jumped).toBe(false); rail.shot(b, 0); expect(rail.jumped).toBe(true); rail.snap(p, 0); expect(step()).toBe(true); expect(step()).toBe(false);
+  });
   it('shakes away from the blow, then settles', () => {
     const s = flat(), rail = new Rail(), p = new Vector3(0, 0, 0), go = (n: number) => { for (let i = 0; i < n; i++) rail.follow(s, p, DT); }; rail.snap(p, 0); go(60); const y0 = rail.cam.rotation.y;
     rail.kick(0.6, { x: 1, y: 0, z: 0 }); go(4); const right = rail.cam.rotation.y - y0; expect(right).toBeLessThan(-0.004); go(90); expect(Math.abs(rail.cam.rotation.y - y0)).toBeLessThan(0.001);
