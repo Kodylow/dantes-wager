@@ -18,7 +18,8 @@ import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
 import type { DoomKind, DoomPhase } from './sim/arsenal/index.ts';
-import './render/lamps.ts';
+import { LAMPS } from './render/lamps.ts';
+import { dozing, shorten } from './render/walk.ts';
 import { BY_FIRE } from './render/arena/place.ts';
 import { SUB, trail } from './render/body/sub.ts';
 import { SHOW } from './render/fight/execution.ts';
@@ -60,7 +61,7 @@ const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { 
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
-  constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
+  constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); shorten(this.r); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace();
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
   resize() { this.r.setPixelRatio(this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, this.post?.quality ?? readQuality())); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
@@ -126,7 +127,7 @@ export class Game {
     }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
-    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const f of undo.reverse()) f(); }
+    try { LAMPS.all = true; this.steady.during(() => this.post.render(s, 0)); } finally { LAMPS.all = false; for (const f of undo.reverse()) f(); }
   }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
@@ -141,7 +142,7 @@ export class Game {
     for (const g of [this.me, ...this.foes.values()]) g.root.traverse(o => o.layers.enable(BY_FIRE));
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
-    this.steady = new Steady(this.r, this.stage.scene); this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
+    this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
   /** Remember where everyone stands, before a tick moves them. */
   private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }

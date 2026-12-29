@@ -1,11 +1,11 @@
 import { type BufferGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three/webgpu';
 import { DAM, WHEEL } from '../../../levels/avarice.ts';
 import type { MoverState } from '../../../sim/sim.ts';
-import { skin } from '../../materials.ts';
+import { GILT, scanned } from './place.ts';
 import type { Tick } from '../types.ts';
 import { Many, paceOf } from '../../assets/crowd.ts';
 import { HEAVE, MISER } from './crowds.ts';
-import { boulder, box, GOLD, join, put, WEIGHT, worn, type Rand } from './geo.ts';
+import { boulder, box, join, put, WEIGHT, worn, type Rand } from './geo.ts';
 
 /** The weights that are really there: each rolls where the sim has it, with souls at its back who change ends when it turns. */
 export function rollers(rand: Rand): Object3D {
@@ -17,7 +17,7 @@ export function rollers(rand: Rand): Object3D {
   const tick: Tick = (time, dt, sim) => {
     if (!stones) {
       round = sim.movers.filter(o => sim.world.solid(o.solid)!.skin === 'weight'); pushed = sim.movers.filter(o => { const w = sim.world.solid(o.solid)!; return w.skin === 'weight' || w.skin === 'iron'; });
-      stones = new InstancedMesh(stoneGeo, WEIGHT(2), round.length); hoops = new InstancedMesh(hoopGeo, skin('iron'), round.length); hoops.instanceMatrix = stones.instanceMatrix; stones.castShadow = stones.receiveShadow = true;
+      stones = new InstancedMesh(stoneGeo, WEIGHT(2), round.length); hoops = new InstancedMesh(hoopGeo, scanned('iron'), round.length); hoops.instanceMatrix = stones.instanceMatrix; stones.castShadow = stones.receiveShadow = true;
       men = new Many(Array.from({ length: pushed.length * MEN }, () => ({ x: 0, y: 0, z: 0, clip: HEAVE, size: 0, rate: 0 })), { ...MISER, shadow: true }); root.add(men.root); for (const o of [stones, hoops]) { o.frustumCulled = false; root.add(o); } round.forEach(() => turned.push(new Quaternion())); pushed.forEach(() => { heading.push(0); stride.push(0); });
     }
     round.forEach((o, i) => {
@@ -46,7 +46,7 @@ export function rollers(rand: Rand): Object3D {
 /** Fortune's wheel (7.96). The rim is drawn through the seats, so it breathes a little as they pass from stop to stop.
  *  Treasure swells on the seats that rise and is gone from the ones that sink. */
 export function wheel(W: typeof WHEEL, name: string): Object3D {
-  const root = new Group(), turn = new Group(), N = W.cars, R = W.r, H = W.w / 2 + 0.5, chord = 2 * R * Math.sin(Math.PI / N), iron = skin('iron'), gilt: BufferGeometry[] = [], bars: BufferGeometry[] = [];
+  const root = new Group(), turn = new Group(), N = W.cars, R = W.r, H = W.w / 2 + 0.5, chord = 2 * R * Math.sin(Math.PI / N), iron = scanned('iron'), gilt: BufferGeometry[] = [], bars: BufferGeometry[] = [];
   for (const x of [-H, H]) for (let i = 0; i < N; i++) {
     const a = i * 2 * Math.PI / N, mid = a + Math.PI / N, rm = R * Math.cos(Math.PI / N);
     bars.push(put(box(0.34, 0.6, chord + 0.3), x, Math.sin(mid) * rm, Math.cos(mid) * rm, 0, -(mid - Math.PI / 2)));
@@ -54,12 +54,12 @@ export function wheel(W: typeof WHEEL, name: string): Object3D {
     gilt.push(put(new CylinderGeometry(0.62, 0.62, 0.5, 8), x, Math.sin(a) * R, Math.cos(a) * R, 0, 0, Math.PI / 2), put(new TorusGeometry(R * 0.55, 0.09, 5, 6, 2 * Math.PI / N), x, 0, 0, Math.PI / 2, 0, a));
   }
   bars.push(put(new CylinderGeometry(1.5, 1.5, H * 2 + 1.4, 12), 0, 0, 0, 0, 0, Math.PI / 2)); for (const x of [-H - 0.5, H + 0.5]) gilt.push(put(new CylinderGeometry(2.2, 2.2, 0.4, 16), x, 0, 0, 0, 0, Math.PI / 2));
-  for (const [g, w] of [[bars, iron], [gilt, GOLD()]] as const) { const o = new Mesh(join([...g]), w); o.castShadow = true; turn.add(o); }
+  for (const [g, w] of [[bars, iron], [gilt, GILT()]] as const) { const o = new Mesh(join([...g]), w); o.castShadow = true; turn.add(o); }
   // The axle runs into the rock: from wall to wall for the great wheel, from the nearer wall for the high one.
   const x0 = W.x ? 0 : -21, x1 = 21 - W.x, piers = W.x ? [x1 - 3] : [-17, 17], hold: BufferGeometry[] = [put(new CylinderGeometry(0.9, 0.9, x1 - x0, 10), (x0 + x1) / 2, 0, 0, 0, 0, Math.PI / 2)];
   for (const x of piers) hold.push(put(box(5, 3, 5), x, -2.2, 0), put(box(2.4, 14, 2.4), x, -8, 0, 0, 0, Math.sign(x) * 0.45)); const axle = new Mesh(join(hold), iron); axle.castShadow = true;
   root.add(turn, axle);
-  const pile = new InstancedMesh(join([put(boulder(0.8, 3, 9, 0.3), 0, 0, 0, 0, 0, 0, 1, 0.55, 1), ...Array.from({ length: 14 }, (_, i) => put(new CylinderGeometry(0.15, 0.15, 0.05, 8), Math.sin(i * 2.4) * (0.5 + i * 0.035), 0.42 - i * 0.03, Math.cos(i * 2.4) * (0.5 + i * 0.035), i, 0.5))]), GOLD(), N); pile.frustumCulled = false; root.add(pile);
+  const pile = new InstancedMesh(join([put(boulder(0.8, 3, 9, 0.3), 0, 0, 0, 0, 0, 0, 1, 0.55, 1), ...Array.from({ length: 14 }, (_, i) => put(new CylinderGeometry(0.15, 0.15, 0.05, 8), Math.sin(i * 2.4) * (0.5 + i * 0.035), 0.42 - i * 0.03, Math.cos(i * 2.4) * (0.5 + i * 0.035), i, 0.5))]), scanned('gold', 0.6), N); pile.frustumCulled = false; root.add(pile);
   let seats: MoverState[] | undefined; const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
   const tick: Tick = (_t, _dt, sim) => {
     seats ??= sim.movers.filter(o => o.id.startsWith(name)); if (!seats.length) return; const c = seats[0].c, y = c.y - W.y, z = c.z - W.z;
@@ -76,12 +76,12 @@ export function wreck(rand: Rand): Object3D {
     ['ram-rim', 'iron', 31.4 * e[0], 0, 31.4 * e[1], -e[0], -e[1]], ['ram-hub', 'marble', 31.4 * e[0], 0, 31.4 * e[1], e[0] * -0.7, e[1] * -0.7],
     ['ram-east', 'masonry', 0, 20, DAM, 0, 1], ['ram-struck', 'iron', 0, 20, DAM - 1.4, 0, 1], ['ram-high', 'marble', 0, 20, DAM - 2.8, 0, 1], ['ram-vault', 'marble', 0, 20, -208.5, 0, -1], ['struck', 'weight', 0, 20, -214.7, 0, 1]];
   const burst = hits.map(([id, look, x, y, z, ox, oz], n) => {
-    const count = 46, stone = new InstancedMesh(boulder(1, 1, 4 + n, 0.35), skin(look), count); stone.castShadow = true; stone.frustumCulled = false; stone.visible = false; root.add(stone);
+    const count = 46, stone = new InstancedMesh(boulder(1, 1, 4 + n, 0.35), scanned(look === 'iron' ? 'iron' : look === 'marble' ? 'pale' : look === 'masonry' ? 'block' : 'cliff', 0.3), count); stone.castShadow = true; stone.frustumCulled = false; stone.visible = false; root.add(stone);
     const bits = Array.from({ length: count }, () => { const side = (rand() - 0.5) * 8.6, far = 3 + rand() * 7; return { x: x + side * oz, z: z - side * ox, floor: y, y: rand() * 7.5, dx: far * ox + side * 0.35 * oz, dz: far * oz - side * 0.35 * ox, size: 0.18 + rand() * 0.36, spin: 4 + rand() * 9, kick: 1 + rand() * 4 }; });
     return { id, stone, bits, t: -1 };
   });
   const at = (r: number, a: number) => [r * Math.sin(a * D), 0, r * Math.cos(a * D), a * D] as const, wedges = ([['ram-rim', ...at(29.6, 100.2)], ['ram-hub', 7.4 * Math.sin(48 * D), 0, 7.4 * Math.cos(48 * D), 138 * D], ['ram-east', 13.8, 20, -212, 0], ['ram-high', -13, 31, -209.4, 0], ['ram-vault', 0, 20, -203, 0]] as const).map(([id, x, y, z, yaw]) => {
-    const w = new Mesh(facetWedge(), skin('bark')); w.position.set(x, y, z); w.rotation.y = yaw; w.castShadow = true; root.add(w); return { id, w };
+    const w = new Mesh(facetWedge(), scanned('timber')); w.position.set(x, y, z); w.rotation.y = yaw; w.castShadow = true; root.add(w); return { id, w };
   });
   const tick: Tick = (_t, dt, sim) => {
     for (const w of wedges) { const out = sim.fired.has(`wedge-${w.id}`); w.w.rotation.z += ((out ? 1.35 : 0) - w.w.rotation.z) * Math.min(1, dt * 9); }

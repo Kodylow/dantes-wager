@@ -26,6 +26,8 @@ export function east(k: Build) {
   k.slab(0, 0, 17, 92, 46, 26, { climb: true }); k.slab(0, 70, 46, 160, 12, 96, { skin: 'rock' });
   for (const [x, z, w, d, h, a] of [[-9, 24, 6, 4, 3.4, 0.4], [8, 27, 5, 6, 5, -0.3], [13, 14, 4, 3, 2.2, 0.8], [-14, 11, 5, 5, 4.2, 0.2]]) k.slab(x, h, z, w, d, h + 1, { yaw: a });
   k.wall(0, 0, 14, 9, 0.7, 1); k.wall(1, 0, 6, 8, 0.7, 0.9);
+  // What is left of a parapet along the brink, broken through where the road goes down.
+  for (const [x, w, h, a] of [[-41, 6, 1.7, 0], [-35.4, 4.6, 0.9, 0], [-29, 5, 1.3, 0], [-20.5, 5.4, 2.1, 0], [-16.4, 2.6, 0.8, 0], [-13.2, 1.8, 0.5, 0.35], [8.6, 2, 0.6, -0.3], [12.4, 3.4, 1.2, 0], [17.4, 5.8, 2.2, 0], [26, 5, 0.7, 0], [33.4, 6.4, 1.6, 0], [41, 5, 1.1, 0]]) k.slab(x, h, -4.6 + (a ? 1.1 : 0), w, 1.3, h + 0.2, { skin: 'masonry', yaw: a });
   k.scene('malebolge-arrival', 0, 0, 32, 20, 12); k.go('run', 0, 0, 20); k.go('run', 0, 0, 0);
 
   // --- 1. Panders and seducers: two files driven by the lash. Keep moving. ---

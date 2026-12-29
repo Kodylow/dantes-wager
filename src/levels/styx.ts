@@ -29,7 +29,7 @@ export const WEST = 100;
 /** How far the boat has run when Filippo Argenti rises. */
 export const MID = 50;
 /** The massed fight before the gate. `many`: how many stand on the list; there is no end to them. `dead`: how many he has killed when the Furies rise. `host`: how many are there when the one from Heaven comes. */
-export const THRONG = { many: 150, start: 26, most: 54, grow: 5, dead: 330, host: 54 } as const;
+export const THRONG = { many: 150, start: 26, most: 54, grow: 5, dead: 520, host: 54 } as const;
 const k = new Kit(); let n = 0, down = 0, west = 0;
 /** Block described by its top, as in Kit.slab. */
 const put = (kind: Kind, x: number, top: number, z: number, w: number, d: number, h: number, climb = false) => k.slab(x - west, top, z - down, w, d, h, { id: `${kind}:${n++}`, skin: SKIN[kind], hidden: true, climb });
@@ -226,7 +226,7 @@ put('wall', -84, 48, -329, 10, 14, 29); put('door', -84, 19, -325.4, 10, 2, 17);
 k.slab(-86 - WEST, 9.5, -286.6 - SEA, 9.4, 0.5, 7.5, { id: 'bars:way', skin: 'iron', hidden: true });
 // The thousand (8.82): over the galleries, out of the moat, and never fewer. What stands of them is in `THRONG`.
 for (let i = 0; i < THRONG.many; i++) { const row = Math.floor(i / 10), rough = (k: number) => { const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q) - 0.5; }, first = i < THRONG.start; enemies.push({ id: `t${i}`, kind: 'umbra', p: v(-184 + (first ? (i % 10 - 4.5) * 2.5 + rough(1) : 0), 3, -470 + (first ? row * 2.4 + rough(2) : 0)), yaw: Math.PI, group: 'throng', dormant: true, rank: 'common' }); }
-foe('great1', -84, 3, -316, { kind: 'brute', dormant: true }); foe('great2', -96, 3, -316, { kind: 'brute', dormant: true }); foe('great2', -72, 3, -314, { kind: 'brute', dormant: true });
+foe('great1', -84, 3, -316, { kind: 'brute', dormant: true }); foe('great2', -96, 3, -316, { kind: 'brute', dormant: true }); foe('great2', -72, 3, -314, { kind: 'brute', dormant: true }); foe('great3', -90, 3, -315, { kind: 'brute', dormant: true }); foe('great3', -78, 3, -315, { kind: 'brute', dormant: true });
 // The horned ones with great scourges, who drive the rest before them (18.35-36).
 foe('drivers', -92, 3, -317, { kind: 'scourger', dormant: true }); foe('drivers', -76, 3, -317, { kind: 'scourger', dormant: true });
 // Then it stops being a fight. After the Furies they never stop at all.
@@ -255,7 +255,7 @@ export default level(k, {
   springs: HERE.styx,
   id: 'styx', title: 'The Styx and the Walls of Dis', canto: 'Cantos VII–IX', mood: MOOD, spawn: at(0, 42, 60), yaw: 0, killY: -12, enemies,
   turners: true, horde: { group: 'throng', start: THRONG.start, most: THRONG.most, grow: THRONG.grow, after: 'styx.refused', until: 'furies', endless: true, host: { after: 'styx.messenger', many: THRONG.host }, within: { x: 18, z: 17, c: C },
-    /* What they have dragged out to bar the way. It stands from the first. */ beats: [{ at: 60, group: 'great1' }, { at: 150, group: 'great2', after: 'great1' }, { at: 250, group: 'drivers', after: 'great2' }],
+    /* What they have dragged out to bar the way. It stands from the first. */ beats: [{ at: 40, group: 'great1' }, { at: 130, group: 'great2' }, { at: 240, group: 'great3', after: 'great2' }, { at: 340, group: 'drivers', after: 'great3' }],
     things: [T('barricade', -9, 6, 0.5), T('barricade', 8.6, 7.4, -0.4), T('barricade', 3.6, -5.6, 0.1), T('stake', -4.4, -8.2), T('stake', -5.2, -7.4, 1), T('stake', 5.4, -8.8, 2), T('stake', 6.1, -8, 1), T('rack', -14.4, 5.2, Math.PI / 2), T('rack', 14.6, -1.4, -Math.PI / 2), T('barrel', 11.4, 11.2), T('barrel', 12.2, 10.5, 1, 1.08), T('barrel', -11.6, 12), T('barrel', -12.4, 11.3, 2), T('cart', -7.8, -1.2, 0.7), T('cart', 10.4, 1.8, -0.9)],
     mouths: [mouth(-13, 21.8, -16, -10, -12, 5, X1), mouth(13, 21.8, -16, 9, -12, 3.5, X1), mouth(0, 20.4, -16, 0, -9.5, 3, X1), mouth(-21, -1.4, 3, -15.5, 3, 8, Z1), mouth(21, -1.4, 3, 15.5, 3, 8, Z1)] },
   /** "One who on foot was passing o'er the Styx with soles unwet" (9.80-81): up the causeway and through the midst of them. */
@@ -269,7 +269,7 @@ export default level(k, {
   ],
   strikes: [
     // Aimed where a straight run will be: swerve or burn.
-    { id: 'wallfire', every: 1.3, warn: 0.62, radius: 2.1, damage: 16, zone: gate(-84, 6, -301, 40, 12, 41) },
+    { id: 'wallfire', every: 1.8, warn: 0.7, radius: 2.1, damage: 16, zone: gate(-84, 6, -301, 40, 12, 41) },
     // Nobody sits out the siege on a pillar.
     { id: 'spite', every: 1.4, warn: 0.9, radius: 2.4, damage: 18, zone: gate(-84, 8.4, -305, 40, 6.2, 36) },
   ],
@@ -338,12 +338,12 @@ export default level(k, {
     { id: 'yard2', cleared: 'f2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'bars:way', on: false }, say('The iron is up. Go on to the gate.')] },
     { id: 'gate', zone: gate(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },
     { id: 'siege1', after: 'styx.refused', actions: [{ do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Wade in'), say('Press {judge} to call down the wrath of God. Killing earns the next.')] },
-    { id: 'siege2', slain: 30, after: 'siege1', actions: [save, { do: 'heal' }, say('Fire stands at the four corners. Hold {hand} beside it to take it up, or beside one of them to take him by the throat.')] },
-    { id: 'siege3', slain: 110, after: 'siege2', actions: [save, { do: 'heal' }, goal('More than a thousand. Stand')] },
-    { id: 'siege4', slain: 250, after: 'siege3', actions: [save, { do: 'heal' }, say('The horned ones drive the rest on. Break them, and the rest lose heart.')] },
+    { id: 'siege2', slain: 30, after: 'siege1', actions: [save, say('Fire stands at the four corners. Hold {hand} beside it to take it up, or beside one of them to take him by the throat.')] },
+    { id: 'siege3', slain: 160, after: 'siege2', actions: [save, { do: 'heal' }, goal('More than a thousand. Stand')] },
+    { id: 'siege4', slain: 340, after: 'siege3', actions: [save, say('The horned ones drive the rest on. Break them, and the rest lose heart.')] },
     { id: 'furies', slain: THRONG.dead, cleared: 'drivers', after: 'siege4', actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.furies' }] },
-    { id: 'flee', after: 'styx.furies', actions: [{ do: 'strikes', id: 'wallfire', on: true }, { do: 'switch', id: 'bars:way', on: false }, goal('This cannot be won. Go back to Virgil in the outer yard'), say('The fire falls where you are going. Do not run straight.')] },
-    { id: 'flood', after: 'flee', delay: 6, actions: [{ do: 'switch', id: 'unending', on: true }] },
+    { id: 'flee', after: 'styx.furies', actions: [{ do: 'strikes', id: 'spite', on: false }, { do: 'strikes', id: 'wallfire', on: true }, { do: 'switch', id: 'bars:way', on: false }, goal('This cannot be won. Go back to Virgil in the outer yard'), say('The fire falls where you are going. Do not run straight.')] },
+    { id: 'flood', after: 'flee', delay: 8, actions: [{ do: 'switch', id: 'unending', on: true }] },
     { id: 'eyes', zone: gate(-91, 4, -262.5, 6, 5, 7), after: 'styx.furies', interact: 'Turn round and shut your eyes', actions: [{ do: 'switch', id: 'unending', on: false }, { do: 'strikes', id: 'wallfire', on: false }, { do: 'strikes', id: 'spite', on: false }, { do: 'heal' }, save, { do: 'cutscene', id: 'styx.messenger' }] },
     { id: 'bow', after: 'styx.messenger', actions: [goal('Follow the one who is sent'), say('He asks for no help. They will not stand before him.')] },
     { id: 'opened', after: 'sent', actions: [{ do: 'cutscene', id: 'styx.opened' }] },
