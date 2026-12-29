@@ -15,6 +15,7 @@ const sides = (b: Box, step: number, inset: number, f: (x: number, z: number, on
 /** The thin line of fire inlaid round a walkable edge. */
 function rim(bag: Bag, b: Box, inset = 0.28) { const y = b.top + 0.012; for (const s of [-1, 1]) { bag.add(RIM, block(b.w - inset * 2, 0.024, 0.035, 0.004), b.x, y, b.z + s * (b.d / 2 - inset), 0, false); bag.add(RIM, block(0.035, 0.024, b.d - inset * 2, 0.004), b.x + s * (b.w / 2 - inset), y, b.z, 0, false); } }
 
+const plain = (w: number, h: number, d: number) => new BoxGeometry(w, h, d).deleteAttribute('uv');
 /** Climbable faces are columbaria: shelves and posts over burial niches, some sealed, some broken open. Every ledge is a handhold. */
 function niches(bag: Bag, b: Box, r: () => number, lit = 0.07) {
   const m = MATTER.climb; bag.add(MATTER.tomb, block(b.w - 0.5, b.h, b.d - 0.5), b.x, b.top - b.h / 2, b.z);
@@ -22,7 +23,7 @@ function niches(bag: Bag, b: Box, r: () => number, lit = 0.07) {
     const row = 0.78 + r() * 0.3, thick = 0.16 + r() * 0.1; bag.add(m, block(b.w - r() * 0.05, thick, b.d - r() * 0.05, 0.05), b.x, y, b.z);
     for (const s of [-1, 1]) for (const onX of [false, true]) {
       const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2;
-      const put = (mat: Material, along: number, wide: number, high: number, deep: number, out: number, dy = 0) => bag.add(mat, block(onX ? deep : wide, high, onX ? wide : deep, 0.025), b.x + (onX ? s * (half - out) : along), y - row / 2 + dy, b.z + (onX ? along : s * (half - out)), 0, mat === m);
+      const put = (mat: Material, along: number, wide: number, high: number, deep: number, out: number, dy = 0) => bag.add(mat, plain(onX ? deep : wide, high, onX ? wide : deep), b.x + (onX ? s * (half - out) : along), y - row / 2 + dy, b.z + (onX ? along : s * (half - out)), 0, mat === m);
       for (let o = -len / 2 + 0.12; o < len / 2;) {
         put(m, Math.min(o, len / 2 - 0.12), 0.16 + r() * 0.1, row, 0.24, 0.12); const cell = 0.8 + r() * 0.75, mid = o + cell / 2, wide = Math.min(cell - 0.2, (len / 2 - 0.15 - mid) * 2), k = r(); o += cell; if (wide < 0.25) continue;
         if (k < lit) put(EMBER, mid, wide * 0.8, row * 0.6, 0.05, 0.24, -0.06); else if (k < 0.42) put(VOID, mid, wide, row * 0.86, 0.03, 0.235); else if (k < 0.8) { put(MATTER.slab, mid, wide * 0.94, row * 0.74, 0.08, 0.2, -0.03); if (k < 0.55) put(m, mid, 0.2, 0.07, 0.1, 0.13); }
@@ -32,11 +33,20 @@ function niches(bag: Bag, b: Box, r: () => number, lit = 0.07) {
   }
   bag.add(m, block(b.w + 0.24, 0.3, b.d + 0.24, 0.07), b.x, b.top - 0.15, b.z);
 }
+/** Five ways of marking a lid, none higher than a boot sole. */
+function relief(bag: Bag, { x, z, w, d, top }: Box, r: () => number) {
+  const M = MATTER.slab, L = Math.min(w, d), kind = Math.floor(r() * 5), put = (a: number, b: number, dx: number, dz: number, ry = 0) => bag.add(M, block(a, 0.06, b, 0.02), x + dx, top + 0.02, z + dz, ry);
+  if (kind === 0) { put(0.42, L * 0.62, 0, 0); put(L * 0.4, 0.42, 0, -L * 0.12); }
+  else if (kind === 1) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; put(0.3, L * 0.13, Math.cos(a) * L * 0.3, Math.sin(a) * L * 0.3, -a); }
+  else if (kind === 2) for (let i = 0; i < 6; i++) put(w * (0.34 + r() * 0.3), 0.16, (r() - 0.5) * 0.4, (i - 2.5) * d * 0.115);
+  else if (kind === 3) { put(L * 0.26, L * 0.44, 0, L * 0.06); put(L * 0.17, L * 0.17, 0, -L * 0.27, 0.78); put(L * 0.34, L * 0.1, 0, -L * 0.13); } // a hooded figure worn almost flat
+  else { put(0.16, L * 0.66, 0, 0); put(L * 0.24, 0.16, 0, L * 0.2); put(0.34, 0.34, 0, L * 0.36, 0.78); } // a sword
+}
 /** A sarcophagus on a tall pier, its lid propped open on stubs, burning inside. */
 function tomb(bag: Bag, b: Box, r: () => number) {
   const T = MATTER.tomb, { x, z, w, d, top } = b;
   bag.add(MATTER.slab, block(w + 0.3, 0.4, d + 0.3, 0.08), x, top - 0.2, z); bag.add(T, block(w, 0.16, d, 0.05), x, top - 0.48, z); rim(bag, b);
-  bag.add(MATTER.slab, block(0.5, 0.05, d * 0.62, 0.02), x, top + 0.02, z); bag.add(MATTER.slab, block(w * 0.45, 0.05, 0.5, 0.02), x, top + 0.02, z - d * 0.12);
+  relief(bag, b, r);
   bag.add(EMBER, block(w - 0.7, 0.66, d - 0.7), x, top - 0.86, z, 0, false);
   sides(b, 1.9, 0.4, (px, pz) => bag.add(T, block(0.34, 0.62, 0.34, 0.04), x + (px - x) * 0.93, top - 0.86, z + (pz - z) * 0.93));
   bag.add(T, block(w, 0.24, d, 0.08), x, top - 1.28, z); bag.add(T, block(w - 0.4, 2, d - 0.4), x, top - 2.4, z);
@@ -85,6 +95,8 @@ export function city(): Object3D {
   // "Great rocks broken in a circle" (11.2), and fallen stone along the foot of the wall. All of it off the playable footprint.
   const r = rng(11); for (let i = 0; i < 26; i++) { const a = (i % 2 ? 1 : -1) * (0.95 + Math.floor(i / 2) / 12 * 1.35), q = 22 + r() * 7; // north and south only: the way in and the way down stay open
     bag.add(MATTER.crag, boulder(3 + r() * 4.5, i, 3), -238 + Math.cos(a) * q * 0.95, -3 + r() * 5, -279 + Math.sin(a) * q); }
+  // Lamp-stones down the crag: each stands on the next step and shows over the edge of the one before.
+  for (const [x, y, z] of [[-255.5, -3, -286.5], [-263.5, -6.5, -272.5], [-272, -9.5, -284.8]]) { bag.add(MATTER.slab, block(0.9, 6.4, 0.9, 0.14), x, y + 3.2, z); bag.add(EMBER, block(0.94, 1.3, 0.4, 0.03), x, y + 5.4, z, 0, false); bag.add(EMBER, block(0.4, 1.3, 0.94, 0.03), x, y + 5.4, z, 0, false); bag.add(MATTER.slab, block(1.3, 0.3, 1.3, 0.08), x, y + 6.5, z); }
   bag.into(g); return g;
 }
 function great(bag: Bag, b: Box) {
@@ -111,5 +123,5 @@ export function field(): Object3D {
     o.position.set(x, near < 15 ? FIRE_Y + 0.5 + r() * 2.5 : FIRE_Y + 1 + r() * Math.min(9, near * 0.16), z); o.rotation.set((r() - 0.5) * 0.12, Math.round(r() * 3) * Math.PI / 2 + (r() - 0.5) * 0.35, (r() - 0.5) * 0.12); o.scale.setScalar(k); o.updateMatrix(); spots.push(o.matrix.clone());
   }
   const g = new Group(); const lay = (geo: BufferGeometry, m: Material, at: Matrix4[]) => { const q = new InstancedMesh(geo, m, at.length); at.forEach((s, i) => q.setMatrixAt(i, s)); q.frustumCulled = false; g.add(q); };
-  lay(mergeGeometries(body), MATTER.tomb, spots); lay(mergeGeometries(fire), EMBER, spots); LIDS.forEach((l, i) => lay(l, MATTER.slab, spots.filter((_, j) => j % 4 === i))); return g;
+  lay(mergeGeometries(body), MATTER.dead, spots); lay(mergeGeometries(fire), EMBER, spots); LIDS.forEach((l, i) => lay(l, MATTER.dead, spots.filter((_, j) => j % 4 === i))); return g;
 }

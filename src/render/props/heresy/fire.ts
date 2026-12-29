@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, type Material, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, type Material, type Object3D } from 'three/webgpu';
 import { abs, attribute, cameraPosition, cross, float, fract, mix, mx_noise_float, positionWorld, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
 import type { Wind } from '../../../sim/types.ts';
 import { clamp, rng } from '../../../sim/math.ts';
@@ -67,11 +67,12 @@ export function breath(): Object3D {
     const lids: Group[] = [];
     for (const side of [-1, 1]) {
       const x = w.zone.c.x + (w.dir.x ? 0 : side * MOUTH_OUT), z = w.zone.c.z + (w.dir.x ? side * MOUTH_OUT : 0), top = w.zone.c.y - 5.5, ry = w.dir.x ? 0 : Math.PI / 2, T = MATTER.tomb, deep = top - FIRE_Y;
-      const put = (m: Material, geo: BufferGeometry, px: number, py: number, pz: number) => stand.add(m, geo.translate(px, py, pz), x, top, z, ry, false, `${Math.round(x / 110)},${Math.round(z / 90)}`);
+      const put = (m: Material, geo: BufferGeometry, px: number, py: number, pz: number) => stand.add(m, geo.translate(px, py, pz), x, top, z, ry, false, `${Math.round(x / 130)},${Math.round(z / 125)}`);
       for (const e of [-1, 1]) { put(T, block(5, 2, 0.6, 0.1), 0, -1, e * 1.7); put(T, block(0.6, 2, 4, 0.1), e * 2.2, -1, 0); }
       put(EMBER, block(4, 0.3, 3, 0.02), 0, -0.9, 0); put(T, block(4.6, Math.max(1, deep - 2), 3.6, 0.12), 0, -2 - Math.max(1, deep - 2) / 2, 0); put(T, block(5.4, 0.4, 4.4, 0.1), 0, -2.1, 0);
       const tombG = new Group(); tombG.position.set(x, top, z); tombG.rotation.y = ry;
-      const hinge = new Group(), lid = new Bag(); lid.add(T, block(5.3, 0.45, 4.3, 0.1), 0, 0.22, 2 * side); lid.add(T, block(4.2, 0.12, 0.4, 0.04), 0, 0.48, 2 * side); lid.add(T, block(0.4, 0.12, 3.2, 0.04), 0, 0.48, 2 * side); lid.into(hinge); hinge.position.z = -2 * side; tombG.add(hinge); hinge.userData.side = side; tombG.traverse(o => { o.castShadow = false; }); lids.push(hinge); g.add(tombG);
+      const hinge = new Group(), lid = new Bag(); // Steep-gabled, so nobody takes a breathing tomb for a road.
+      for (const e of [-1, 1]) lid.add(T, block(5.5, 0.4, 3, 0.1).applyMatrix4(new Matrix4().makeRotationX(e * 0.72)), 0, 1.02, (2 + e * 1.06) * side); lid.add(T, block(5.7, 0.5, 0.5, 0.12), 0, 2.02, 2 * side); for (const e of [-1, 1]) lid.add(T, block(0.3, 1.5, 1.7, 0.08), e * 2.4, 0.75, 2 * side); lid.into(hinge); hinge.position.z = -2 * side; tombG.add(hinge); hinge.userData.side = side; tombG.traverse(o => { o.castShadow = false; }); lids.push(hinge); g.add(tombG);
     }
     let open = 0; ticks.push((_time, dt, sim) => {
       const b = breathAt(w, sim.time), still = U.still.value; on.value = b.blow * (1 - still); air.visible = on.value > 0.01; run.value += dt * (0.25 + b.blow * 1.6);

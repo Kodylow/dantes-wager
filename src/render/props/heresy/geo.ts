@@ -60,6 +60,6 @@ export function cliff(w: number, h: number, d: number, seed: number): BufferGeom
 /** Collects parts, then merges them by material and by stretch of the level, so culling still works. */
 export class Bag {
   private parts = new Map<string, { m: Material; g: BufferGeometry[]; cast: boolean }>();
-  add(m: Material, g: BufferGeometry, x = 0, y = 0, z = 0, ry = 0, cast = true, chunk = `${Math.round(x / 110)},${Math.round(z / 90)}`) { const k = `${m.uuid}|${cast}|${chunk}`; let e = this.parts.get(k); if (!e) this.parts.set(k, e = { m, g: [], cast }); g.applyMatrix4(new Matrix4().makeRotationY(ry).setPosition(x, y, z)); e.g.push(g); return this; }
+  add(m: Material, g: BufferGeometry, x = 0, y = 0, z = 0, ry = 0, cast = true, chunk = `${Math.round(x / 130)},${Math.round(z / 125)}`) { const k = `${m.uuid}|${cast}|${chunk}`; let e = this.parts.get(k); if (!e) this.parts.set(k, e = { m, g: [], cast }); g.applyMatrix4(new Matrix4().makeRotationY(ry).setPosition(x, y, z)); e.g.push(g); return this; }
   into(o: Object3D) { for (const { m, g, cast } of this.parts.values()) { const q = new Mesh(mergeGeometries(g), m); q.castShadow = cast; q.receiveShadow = true; o.add(q); } return o; }
 }

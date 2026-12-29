@@ -66,7 +66,7 @@ export function mourners(): Object3D {
     const arms = tube([[-0.85, 3.05, 0.1, 0.3], [-0.95, 2.3, 0.45, 0.36], [-0.35, 2.05, 0.95, 0.36], [0.35, 2.05, 0.95, 0.36], [0.95, 2.3, 0.45, 0.36], [0.85, 3.05, 0.1, 0.3]], 18, 6, (a, u) => Math.sin(u * 40 + a) * 0.06), face = loft([{ y: 3.72, rx: 0.2, rz: 0.16, z: 0.72 }, { y: 4.15, rx: 0.29, rz: 0.2, z: 0.78 }, { y: 4.62, rx: 0.15, rz: 0.14, z: 0.76 }], 18, 5);
     // The cowl: a heavy roll of cloth round the emptiness, drooping over it.
     const cowl = tube([[-0.36, 3.55, 0.56, 0.12], [-0.38, 4.05, 0.74, 0.13], [-0.27, 4.52, 0.83, 0.14], [0, 4.72, 0.86, 0.16], [0.27, 4.52, 0.83, 0.14], [0.38, 4.05, 0.74, 0.13], [0.36, 3.55, 0.56, 0.12]], 14, 6);
-    const big = s > 3, m = big ? MATTER.char : MATTER.slab, chunk = `${Math.round(x / 70)},${Math.round(z / 60)}`; for (const [geo, mat] of [[body, m], [arms, m], [cowl, m], [face, VOID]] as const) bag.add(mat, geo.scale(s, s, s), x, y, z, ry, !big, chunk);
+    const big = s > 3, m = big ? MATTER.char : MATTER.slab, chunk = `${Math.round(x / 130)},${Math.round(z / 125)}`; for (const [geo, mat] of [[body, m], [arms, m], [cowl, m], [face, VOID]] as const) bag.add(mat, geo.scale(s, s, s), x, y, z, ry, !big, chunk);
     if (big) bag.add(MATTER.tomb, block(3.4 * s, 1.5, 3.2 * s, 0.2), x, y - 0.7, z, ry, false, chunk);
   });
   return bag.into(new Group());

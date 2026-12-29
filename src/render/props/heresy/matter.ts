@@ -40,6 +40,8 @@ export const MATTER = {
   tomb: stone({ pale: 0x8d7c6e, dark: 0x352c2b, course: 0.62, brick: 1.5 }),
   climb: stone({ pale: 0xb39c80, dark: 0x5a4a3e, course: 0.45, brick: 0.95 }),
   slab: stone({ pale: 0x857a72, dark: 0x352e2e, course: 99, brick: 99, depth: 0.75 }),
+  // The tombs you cannot stand on are always darker than the road.
+  dead: stone({ pale: 0x3f3738, dark: 0x181416, course: 99, brick: 99, depth: 0.75 }),
   road: stone({ pale: 0x6d625d, dark: 0x2c2628, course: 1.5, brick: 1.9, depth: 1.2 }),
   iron: stone({ pale: 0x2c2a2e, dark: 0x100e11, course: 3, brick: 2.4, metal: 0.55, rough: 0.55, heat: 0.7 }),
   crag: stone({ pale: 0x5d514e, dark: 0x1c181a, course: 99, brick: 99, depth: 1.5 }),

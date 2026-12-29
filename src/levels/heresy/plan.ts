@@ -75,26 +75,32 @@ lid(-74, 3, -283, 14, 16); k.go('fight', -74, 3, -283); k.go('run', -79, 3, -285
 lid(-88, 4, -287, 6, 5); k.go('run', -88, 4, -287);
 lid(-98.5, 5, -283, 5, 5); k.go('run', -98.5, 5, -283);
 put('stack', -109, 14, -283, 6, 8, 28, { climb: true }); k.go('climb', -109, 14, -283);
-lid(-120, 10, -283, 8, 8); k.go('run', -120, 10, -283);
+// "With more than a thousand here I lie" (10.118): up the tower of the sects, across on the last kind breath, and down.
+lid(-111, 13.2, -295.5, 7, 6); k.go('run', -111, 13.2, -295.5);
+put('stack', -111, 26, -305.5, 6, 5, 40, { climb: true }); k.go('climb', -111, 26, -305.5);
+put('lid', -119.5, 25.4, -306, 7, 2.4, 1.4); k.go('run', -121, 25.4, -306);
+lid(-138.5, 24.6, -306, 13, 13); breath(-127, 29, -306, 13, 12, -1, 0, 4.6, 2); k.go('gust', -134.5, 24.6, -306); k.go('fight', -138.5, 24.6, -306); k.go('run', -134.5, 24.6, -301.5); k.go('leap', -115.5, 10, -283);
+put('tomb', -118, 10, -283, 12, 9, 24, { climb: true });
 
 // 7. The portal of the future closes (10.106-108): the tombs draw breath *in*. Leap in the lull, not on the wind.
-lid(-133.5, 9, -283, 8, 6); breath(-127, 13, -283, 9, 9, 1, 0, 3.2, 1.2); k.go('run', -133.5, 9, -283);
+// The first inward breath, like the first outward one, is learned over a pit that only bruises.
+put('ash', -126.75, 1.4, -283, 7, 12, 14); put('tomb', -133.5, 9, -283, 8, 6, 23, { climb: true }); breath(-127, 13, -283, 9, 9, 1, 0, 3.2, 1.2); k.go('run', -133.5, 9, -283);
 lid(-146, 8, -286, 7, 5); k.go('run', -146, 8, -286);
 lid(-159, 6.5, -283, 8, 6); breath(-152, 11, -285, 9, 9, 1, 0, 3, 1.3, 1); k.go('run', -159, 6.5, -283);
-lid(-171.5, 5, -279, 7, 6); k.go('run', -171.5, 5, -279);
-lid(-184.7, 3.5, -279, 8, 6); breath(-177.5, 8, -279, 9.5, 9, 1, 0, 2.8, 1.3, 2); k.go('run', -184.7, 3.5, -279);
-lid(-203, 2, -279, 24, 5); k.go('run', -194, 2, -279);
-put('grave', -198, 3, -279, 0.8, 5, 1); k.go('run', -202, 2, -279); put('grave', -206, 3.1, -279, 1.2, 5, 1.1); k.go('run', -210, 2, -279);
+lid(-173, 5, -279, 10, 6); k.go('run', -172, 5, -279);
+lid(-187.6, 3.5, -279, 8, 6); breath(-180.5, 8, -279, 9.5, 9, 1, 0, 2.8, 1.3, 2); k.go('run', -187.6, 3.5, -279);
+lid(-204.5, 2, -279, 21, 5); k.go('run', -196.5, 2, -279);
+put('grave', -200, 3, -279, 0.8, 5, 1); k.go('run', -203.5, 2, -279); put('grave', -207, 3.1, -279, 1.2, 5, 1.1); k.go('run', -211, 2, -279);
 // The last breath is the great lids falling shut behind you: one gust, outward again.
 breath(-218, 6, -279, 15, 12, -1, 0, 4.4, 2.2); k.go('gust', -227, 1, -279);
 
 // 8. "Upon the margin of a lofty bank which great rocks broken in a circle made" (11.1-2).
-put('crag', -236, 1, -279, 23, 28, 18);
+put('crag', -236, 1, -279, 23, 28, 18, { climb: true });
 put('tomb', -235, 4.2, -270, 7, 3.4, 3.2);
 k.go('interact', -235, 1, -273.5); k.go('run', -245, 1, -280);
-put('crag', -252.5, -3, -281, 10, 14, 14); k.go('run', -252.5, -3, -281);
-put('crag', -261, -6.5, -277, 8, 12, 12); k.go('run', -261, -6.5, -277);
-put('crag', -269, -9.5, -280, 9, 12, 10); k.go('interact', -270.5, -9.5, -280);
+put('crag', -252.5, -3, -281, 10, 14, 14, { climb: true }); k.go('run', -252.5, -3, -281);
+put('crag', -261, -6.5, -277, 8, 12, 12, { climb: true }); k.go('run', -261, -6.5, -277);
+put('crag', -269, -9.5, -280, 9, 12, 10, { climb: true }); k.go('interact', -270.5, -9.5, -280);
 
 for (const kind of ['city', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'words']) k.prop('heresy.' + kind, 0, 0, 0);
 
