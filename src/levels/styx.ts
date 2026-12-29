@@ -1,7 +1,198 @@
-import { ASHEN, at, Kit, level, zone } from './kit.ts';
-const k = new Kit();
-k.slab(0, 0, 0, 14, 40, 2); k.go('run', 0, 0, 0); k.go('interact', 0, 0, -16);
+import { v } from '../sim/math.ts';
+import type { EnemyKind, EnemySpawn, Mood } from '../sim/types.ts';
+import { at, Kit, level, zone } from './kit.ts';
+
+/** The Styx (7.100 to 9.106). Ire is the level: rage above the water, sullenness beneath it, and at the gate of Dis
+ *  an enemy no anger can beat. Water stands at y = 0. The road runs towards -Z.
+ *
+ *  Every solid is drawn by `src/render/props/styx/world.ts` from the kind in its id ("stone:12"), so its skin is 'none'. */
+export type Kind = 'rock' | 'mud' | 'stone' | 'wood' | 'iron' | 'wall' | 'boat' | 'door';
+const k = new Kit(); let n = 0;
+/** Block described by its top, as in Kit.slab. */
+const put = (kind: Kind, x: number, top: number, z: number, w: number, d: number, h: number, climb = false) => k.slab(x, top, z, w, d, h, { id: `${kind}:${n++}`, skin: 'none', climb });
+const enemies: EnemySpawn[] = [];
+const foe = (group: string, x: number, y: number, z: number, o: { kind?: EnemyKind; yaw?: number; dormant?: boolean; patrol?: [number, number][] } = {}) =>
+  enemies.push({ id: `${group}${enemies.length}`, kind: o.kind ?? 'umbra', p: v(x, y, z), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(([a, b]) => v(a, y, b)) });
+
+/** Places the story and the dressing need to agree on. */
+export const PLACE = {
+  brow: v(4, 38, -8), landing: v(4, 0.6, -30), hold: v(30, -5.2, -119), crown: v(12, 34, -206), boat: v(12, 1.2, -236),
+  quay: v(12, 1, -260), gate: v(-84, 3, -322), virgil: v(-95, 3, -294), throne: v(-5, 27, -99), wallZ: -322,
+} as const;
+
+// --- 1. The gully of the boiling fount (7.100–108): high, no enemies, straight down ------------------------------
+put('rock', 0, 42, 52, 14, 24, 30);
+put('rock', 0, 43, 49, 12, 0.7, 1.5);
+k.go('run', 0, 42, 46);
+put('rock', 3, 40, 31, 8, 8, 34); k.go('run', 3, 40, 31);
+put('rock', -4, 37, 20, 8, 7, 34); k.go('run', -4, 37, 20);
+put('rock', 4, 35, 11, 3, 5, 34); k.go('run', 4, 35, 11);
+put('rock', 4, 31, 1.5, 10, 11, 34); k.go('run', 4, 31, 0);
+put('rock', 4, 38, -8, 9, 8, 42, true); k.go('climb', 4, 38, -7);
+k.go('leap', 4, 0.6, -30);                                               // first leap of faith, into the fen
+
+// --- 2. The fen: rage above the water -----------------------------------------------------------------------------
+put('mud', 4, 0.6, -32, 14, 14, 4);
+k.go('run', 6, 0.6, -36);
+put('stone', 10, 0.8, -45, 5, 6, 5); k.go('run', 10, 0.8, -45);
+put('stone', 18, 0.8, -51, 6, 6, 5); k.go('run', 18, 0.8, -51);
+put('wood', 30, 1.7, -54, 14, 10, 5); k.go('run', 26, 1.7, -54);          // wreck A: the lesson
+put('wood', 29, 2.5, -57.4, 3, 1, 0.8);
+foe('a', 33, 1.7, -52, { yaw: Math.PI / 2 }); foe('a', 34, 1.7, -56, { yaw: Math.PI / 2 });
+k.go('fight', 33, 1.7, -54);
+put('wood', 40, 6.7, -54, 6, 10, 11, true); k.go('climb', 40, 6.7, -54);
+put('wood', 41, 6.2, -66, 1.6, 10, 0.9); k.go('run', 41, 6.2, -63); k.go('run', 41, 6.2, -70);
+put('stone', 38, 5.6, -78, 5, 5, 11, true); k.go('run', 38, 5.6, -78);
+put('mud', 30, 0.8, -88, 16, 14, 4);                                     // islet B: a shadow walks below the pillar
+foe('b', 33, 0.8, -85, { patrol: [[34, -85], [25, -85]] }); foe('b', 25, 0.8, -91); foe('b', 29, 0.8, -93);
+k.go('run', 34, 0.8, -84.5); k.go('fight', 30, 0.8, -89);
+// The secret: a drowned king on a leaning spire. Off the road, higher and harder than anything near it.
+put('stone', 17, 1.6, -88, 2, 2, 5); put('stone', 11, 2.4, -89, 2, 2, 5);
+put('stone', 3, 12, -88, 5, 5, 17, true); put('stone', -4.5, 13, -90, 2.2, 2.6, 18);
+put('stone', -5, 27, -98, 5, 6, 32, true);
+
+// --- 3. The drowned hull: sullenness beneath the water. No enemies; the quiet is the point -------------------------
+put('wood', 30, 1.6, -100, 14, 4, 11);
+put('wood', 23.5, 1.6, -117.5, 1, 31, 11); put('wood', 36.5, 1.6, -117.5, 1, 31, 11);
+put('wood', 30, -1.8, -104.5, 12, 5, 5); put('wood', 30, -5.2, -120, 12, 26, 1.5);
+put('wood', 30, 1.6, -119, 12, 12, 0.4);
+put('wood', 27, -4.2, -112, 6, 0.8, 1); put('wood', 33.4, -4.2, -127, 5, 0.8, 1);
+k.go('run', 30, 1.6, -100); k.go('run', 30, -1.8, -105); k.go('run', 31.5, -5.2, -110); k.go('run', 30, -5.2, -119); k.go('run', 29, -5.2, -129);
+put('wood', 30, 4, -136, 14, 6, 14, true); k.go('climb', 30, 4, -136);
+// NEEDS: mire. Below the water, stillness should drag; the plain route runs through a dry hold.
+
+// --- 4. The island of the tearing: the first real test -------------------------------------------------------------
+put('mud', 30, 0.8, -152, 24, 18, 4);
+put('stone', 36, 1.8, -150, 5, 0.8, 1); put('stone', 25, 4.2, -157, 3, 3, 4, true); put('stone', 23, 1.7, -148, 0.8, 4, 1);
+foe('c', 30, 0.8, -153); foe('c', 35, 0.8, -155); foe('c', 26, 0.8, -152);
+foe('c2', 31, 0.8, -158, { kind: 'brute', dormant: true }); foe('c2', 36, 0.8, -157, { dormant: true });
+k.go('run', 30, 0.8, -147); k.go('fight', 30, 0.8, -153);
+
+// --- 4b. The graveyard of wrecks: "a great arc 'twixt the dry bank and the swamp" (7.128). High road on the masts ----
+put('wood', 51, 1.7, -152, 10, 8, 5); k.go('run', 51, 1.7, -152);
+put('wood', 60, 12, -153, 2.4, 2.4, 17, true); k.go('climb', 60, 12, -153);
+put('wood', 69, 11.6, -154, 10, 1.4, 0.9); k.go('run', 66, 11.6, -154); k.go('run', 72, 11.6, -154);
+put('wood', 79.5, 12.4, -156, 3, 3, 17); k.go('run', 79.5, 12.4, -156);
+put('stone', 86, 9, -162, 4, 4, 14); k.go('run', 86, 9, -162);
+put('wood', 98, 4.5, -168, 16, 14, 9); k.go('run', 94, 4.5, -166);
+put('wood', 101, 5.4, -165, 4, 0.8, 0.9); put('wood', 104, 7.5, -171, 3, 4, 3, true);
+foe('g', 100, 4.5, -168, { yaw: Math.PI / 2 }); foe('g', 98, 4.5, -172, { yaw: Math.PI / 2 }); foe('g', 101, 4.5, -163, { yaw: Math.PI / 2 });
+foe('g2', 102, 4.5, -169, { kind: 'brute', dormant: true }); foe('g2', 97, 4.5, -173, { dormant: true });
+k.go('fight', 98, 4.5, -168);
+put('wood', 98, 11, -178, 12, 6, 15, true); k.go('climb', 98, 11, -178);
+put('wood', 84.5, 10.4, -179, 9, 1.4, 0.9); k.go('run', 87, 10.4, -179); k.go('run', 81.5, 10.4, -179);
+put('stone', 75, 9, -181, 3, 3, 14); k.go('run', 75, 9, -181);
+put('wood', 64, 4.6, -184, 12, 9, 9);
+foe('h', 66, 4.6, -182, { patrol: [[67, -182], [60, -186]] }); foe('h', 60, 4.6, -184, { yaw: Math.PI / 2 }); foe('h', 61, 4.6, -187, { yaw: Math.PI / 2 });
+k.go('run', 67, 4.6, -183); k.go('fight', 63, 4.6, -184);
+for (const [x, y, z] of [[53, 2.8, -183], [45, 1.9, -181], [37, 1.6, -182], [30.5, 1.4, -181]]) { put('stone', x, y, z, 4, 4, 6); k.go('run', x, y, z); }
+
+// --- 5. The tower of the two flames (8.1–6) ------------------------------------------------------------------------
+put('mud', 12, 1.2, -181.5, 26, 7, 5); k.go('run', 12, 1.2, -181);
+put('stone', 12, 10.2, -193, 20, 18, 15, true); k.go('climb', 12, 10.2, -186);
+foe('d', 6, 10.2, -187, { yaw: -Math.PI / 2 }); foe('d', 18, 10.2, -188, { yaw: Math.PI / 2 });
+k.go('fight', 12, 10.2, -188);
+put('stone', 12, 21, -196, 8, 8, 11, true); k.go('climb', 12, 21, -195);
+put('stone', 22.5, 20.5, -196, 4, 4, 26); k.go('run', 22.5, 20.5, -196);
+put('stone', 22.5, 27, -205, 6, 6, 32, true); k.go('climb', 22.5, 27, -205);
+put('stone', 12, 34, -206, 14, 10, 39, true); k.go('climb', 15, 34, -206);
+foe('d2', 9, 34, -205, { yaw: -Math.PI / 2 }); foe('d2', 8, 34, -209, { yaw: -Math.PI / 2 }); foe('d2', 11, 34, -208, { kind: 'brute', yaw: -Math.PI / 2 });
+k.go('fight', 12, 34, -206);
+k.go('leap', 12, 1.2, -233);                                              // onto Phlegyas's boat
+
+// --- 6. The boat (8.13–81) -----------------------------------------------------------------------------------------
+// NEEDS: moving solids. Until then the hull stands still and the water, mist and dead run past it.
+put('boat', 12, 1.2, -236, 9, 18, 2.2);
+put('boat', 7.3, 2.2, -236, 0.5, 18, 2); put('boat', 16.7, 2.2, -236, 0.5, 18, 2); put('boat', 12, 2.2, -226.9, 9.8, 0.5, 2);
+for (const [x, z] of [[9.5, -240], [14.5, -241]]) foe('e', x, 1.2, z, { dormant: true });
+for (const [x, z] of [[9.5, -230], [14.5, -231]]) foe('e2', x, 1.2, z, { dormant: true });
+k.go('fight', 12, 1.2, -238); k.go('leap', 12, 1, -260);                   // thrown ashore as she strikes
+
+// --- 7. The outworks (8.76–81): "not without making first a circuit wide" ------------------------------------------
+put('iron', 12, 1, -262, 20, 12, 6); k.go('run', 4, 1, -264);
+put('iron', -5, 1.6, -266, 4, 4, 7); k.go('run', -5, 1.6, -266);
+put('iron', -13, 9, -268, 6, 6, 15, true); k.go('climb', -13, 9, -268);
+put('iron', -24, 8.6, -268, 10, 1.6, 0.9); k.go('run', -21, 8.6, -268); k.go('run', -27, 8.6, -268);
+put('iron', -35, 9.6, -270, 6, 6, 16); k.go('run', -35, 9.6, -270);
+put('iron', -45, 19, -272, 7, 7, 26, true); k.go('climb', -45, 19, -272);
+put('iron', -55, 15, -272, 5, 5, 22); k.go('run', -55, 15, -272);
+put('iron', -65, 11, -270, 5, 5, 18); k.go('run', -65, 11, -270);
+put('iron', -74, 6.8, -268, 5, 5, 14); k.go('run', -74, 6.8, -268);
+put('iron', -86, 3, -268, 16, 18, 9);                                     // the outer yard
+put('iron', -89, 4, -271, 5, 0.8, 1); put('iron', -82, 6.4, -274.5, 3, 3, 4, true);
+foe('f', -86, 3, -270, { yaw: -Math.PI / 2 }); foe('f', -90, 3, -266, { yaw: -Math.PI / 2 }); foe('f', -90, 3, -274, { yaw: -Math.PI / 2, kind: 'brute' });
+k.go('run', -80, 3, -268); k.go('fight', -86, 3, -268);
+put('iron', -86, 3, -282, 4, 5, 9); k.go('run', -86, 3, -282);
+
+// --- 8. The gate of Dis (8.82–9.106) --------------------------------------------------------------------------------
+put('iron', -84, 3, -305, 36, 34, 9); k.go('run', -86, 3, -291);
+put('iron', -71, 9, -300, 3.5, 3.5, 6, true); put('iron', -97, 9, -308, 3.5, 3.5, 6, true);
+put('iron', -84, 4, -300, 5, 0.9, 1); put('iron', -76, 4, -309, 0.9, 5, 1);
+put('wall', -145.5, 48, -329, 113, 14, 60); put('wall', 38, 48, -329, 234, 14, 60);
+put('wall', -84, 48, -329, 10, 14, 29); put('door', -84, 19, -328, 10, 2, 17);
+// If Dante falls, the wave that killed him comes looking: hence the patrols.
+const hunt: [number, number][] = [[-84, -300], [-91, -296], [-76, -297]];
+for (const [x, z] of [[-84, -314], [-90, -313], [-78, -313]]) foe('w1', x, 3, z, { dormant: true, patrol: hunt });
+for (const [x, z] of [[-92, -314], [-76, -314], [-84, -317]]) foe('w2', x, 3, z, { dormant: true, patrol: hunt });
+foe('w2', -84, 3, -313, { dormant: true, kind: 'brute', patrol: hunt });
+for (const [x, z] of [[-94, -311], [-88, -316], [-80, -316], [-74, -312], [-84, -312], [-96, -317]]) foe('w3', x, 3, z, { dormant: true, patrol: hunt });
+foe('w3', -84, 3, -319, { dormant: true, kind: 'brute', patrol: hunt });
+k.go('fight', -84, 3, -304); k.go('interact', -93.6, 3, -294); k.go('run', -90, 3, -304); k.go('interact', -84, 3, -323.5);
+// NEEDS: siege, timed triggers. The third wave should never end; today the wall's own fire is the part no sword can answer.
+
+// --- dressing ------------------------------------------------------------------------------------------------------
+k.prop('styx.world', 0, 0, 0);
+
+const MOOD: Mood = { sky: 0x0b0a0f, fog: 0x17141b, fogDensity: 0.0105, key: 0xb9b4d2, keyDir: v(0.55, 0.62, 0.35), ambient: 0x4b4a60, accent: 0x2a1512, weather: 'none' };
+const say = (text: string) => ({ do: 'hint' as const, text }), goal = (text: string) => ({ do: 'objective' as const, text }), save = { do: 'checkpoint' as const };
 export default level(k, {
-  id: 'styx', title: 'The Styx and the Walls of Dis', canto: 'Cantos VII–IX', mood: ASHEN, spawn: at(0, 0, 14), yaw: 0,
-  triggers: [{ id: 'exit', zone: zone(0, 1, -16, 8, 4, 5), interact: 'Descend', actions: [{ do: 'next', level: 'heresy' }] }],
+  id: 'styx', title: 'The Styx and the Walls of Dis', canto: 'Cantos VII–IX', mood: MOOD, spawn: at(0, 42, 60), yaw: 0, killY: -12, enemies,
+  leaps: [
+    { zone: zone(4, 39, -10.8, 9, 4, 3), to: at(4, 0.6, -30) },
+    { zone: zone(12, 35, -209.8, 14, 4, 3), to: at(12, 1.2, -233) },
+    { zone: zone(12, 2, -244, 9, 4, 3), to: at(12, 1, -260) },
+    { zone: zone(-3.6, 28, -98, 3, 4, 7), to: at(27, 0.8, -87) },
+  ],
+  strikes: [{ id: 'wallfire', every: 1.1, warn: 1.15, radius: 2.3, damage: 26, zone: zone(-84, 6, -305, 40, 12, 36) }],
+  triggers: [
+    { id: 'start', actions: [goal('Follow the boiling stream down'), say('The water goes down by a path uncouth. Go with it.')] },
+    { id: 'brow', zone: zone(4, 39, -8, 9, 4, 8), actions: [save, { do: 'cutscene', id: 'styx.fen' }] },
+    { id: 'brow2', after: 'styx.fen', actions: [goal('Leap from the brow into the fen')] },
+    { id: 'land', zone: zone(4, 2, -32, 14, 4, 14), actions: [save, goal('Cross the wrecks to the tower of two flames')] },
+    { id: 'teach', zone: zone(26, 3, -54, 6, 4, 10), actions: [save, say('Every blow feeds your anger. A clean parry steadies it. Keep the flame in its upper band, never full.')] },
+    { id: 'teach2', cleared: 'a', actions: [save, say('Anger is good in its measure. Past the brim you cannot turn a blade.')] },
+    { id: 'pillar', zone: zone(38, 7, -78, 5, 4, 5), actions: [save, say('One walks alone below. Strike from above.')] },
+    { id: 'isletB', cleared: 'b', actions: [save, say('West, a crooked spire. Someone sits on top of it.')] },
+    { id: 'king', zone: zone(-5, 28, -98, 5, 3, 6), actions: [{ do: 'cutscene', id: 'styx.kings' }, { do: 'heal' }] },
+    { id: 'hold', zone: zone(30, -0.5, -104.5, 12, 4, 5), actions: [save, goal('Go under')] },
+    { id: 'sullen', zone: zone(30, -4, -119, 12, 4, 6), actions: [{ do: 'cutscene', id: 'styx.sullen' }] },
+    { id: 'stern', zone: zone(30, 5, -136, 14, 4, 6), actions: [save, goal('Reach the tower of two flames')] },
+    { id: 'c2', cleared: 'c', actions: [{ do: 'spawn', group: 'c2' }, say('The great ones cannot be parried. Slip aside, then answer.')] },
+    { id: 'c3', cleared: 'c2', actions: [save, { do: 'heal' }] },
+    { id: 'mast', zone: zone(79.5, 13, -156, 3, 3, 3), actions: [save, say('The mire has whole fleets under it.')] },
+    { id: 'g2', cleared: 'g', actions: [{ do: 'spawn', group: 'g2' }] },
+    { id: 'g3', cleared: 'g2', actions: [save, { do: 'heal' }] },
+    { id: 'h2', cleared: 'h', actions: [save] },
+    { id: 'tower', zone: zone(12, 3, -181.5, 26, 4, 7), actions: [save, goal('Climb to the two flames')] },
+    { id: 'terrace', cleared: 'd', actions: [save] },
+    { id: 'pier', zone: zone(22.5, 28, -205, 6, 4, 6), actions: [save] },
+    { id: 'crown', cleared: 'd2', actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.phlegyas' }] },
+    { id: 'crown2', after: 'styx.phlegyas', actions: [goal('Leap down to the boat')] },
+    { id: 'aboard', zone: zone(12, 2, -236, 9, 4, 18), actions: [save, { do: 'cutscene', id: 'styx.argenti' }] },
+    { id: 'aboard2', after: 'styx.argenti', actions: [{ do: 'spawn', group: 'e' }, goal('Hold the boat')] },
+    { id: 'aboard3', cleared: 'e', actions: [{ do: 'spawn', group: 'e2' }] },
+    { id: 'strike', cleared: 'e2', actions: [save, goal('Leap ashore from the prow')] },
+    { id: 'quay', zone: zone(12, 2, -262, 20, 4, 12), actions: [save, goal('Go round the moat to the gate of Dis'), say('The walls are iron. The towers are hot from within.')] },
+    { id: 'red', zone: zone(-45, 20, -272, 7, 4, 7), actions: [save] },
+    { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, goal('Go up to the gate')] },
+    { id: 'gate', zone: zone(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },
+    { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, goal('Hold before the gate')] },
+    { id: 'siege2', cleared: 'w1', actions: [save, { do: 'spawn', group: 'w2' }] },
+    { id: 'siege3', cleared: 'w2', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'w3' }, say('For each that falls, more come.')] },
+    { id: 'furies', cleared: 'w3', actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.furies' }] },
+    { id: 'flee', after: 'styx.furies', actions: [{ do: 'strikes', id: 'wallfire', on: true }, goal('This cannot be won. Go back to Virgil'), say('Do not look up. Do not stand still.')] },
+    { id: 'eyes', zone: zone(-94, 4, -294, 7, 5, 6), after: 'styx.furies', interact: 'Turn round and shut your eyes', actions: [{ do: 'strikes', id: 'wallfire', on: false }, { do: 'heal' }, save, { do: 'cutscene', id: 'styx.messenger' }] },
+    { id: 'open', after: 'styx.messenger', actions: [goal('Go in. Nothing bars the way')] },
+    { id: 'exit', zone: zone(-84, 4, -323, 10, 5, 6), after: 'styx.messenger', interact: 'Enter the city', actions: [{ do: 'next', level: 'heresy' }] },
+  ],
 });
