@@ -59,7 +59,7 @@ export const mistMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite
 export const wakeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
 {
   const p = positionWorld, z = p.z.sub(dial.flow), n = mx_noise_float(vec3(p.x.mul(1.5), z.mul(0.14), 3)).add(mx_noise_float(vec3(p.x.mul(4), z.mul(0.4), 9)).mul(0.5)), side = p.x.sub(12).abs();
-  wakeMat.colorNode = color(0x8f8b96); wakeMat.opacityNode = smoothstep(0.18, 0.7, n).mul(smoothstep(17, 4.5, side)).mul(uv().y.mul(3).clamp(0, 1)).mul(uv().y.oneMinus().mul(3).clamp(0, 1)).mul(0.55).mul(dial.run);
+  wakeMat.colorNode = color(0x8f8b96); wakeMat.opacityNode = smoothstep(0.18, 0.7, n).mul(smoothstep(17, 4.5, side)).mul(uv().y.mul(3).clamp(0, 1)).mul(uv().y.oneMinus().mul(3).clamp(0, 1)).mul(0.36).mul(dial.run);
 }
 /** The mire in the drowned hull: thick, slow, and never quite still. */
 export const reekMat = new MeshStandardNodeMaterial({ roughness: 0.4 });

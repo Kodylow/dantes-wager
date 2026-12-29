@@ -1,7 +1,8 @@
+import poem from '../../content/poem/longfellow.json';
 import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
 import { dikeTop, dikeZ, DITCHES, lieId, LIES } from '../../src/levels/malebolge/layout.ts';
-import { MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
+import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
 import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
@@ -45,5 +46,14 @@ describe('malebolge', () => {
     for (const p of path) expect(world.ground(p.x, p.z, p.y + 0.4)!.y, JSON.stringify(p)).toBeCloseTo(p.y, 1);
     expect(len(0, betray)).toBeGreaterThan(40); expect(len(0, betray)).toBeLessThan(60); expect(len(betray, path.length - 1)).toBeGreaterThan(150); expect(len(betray, path.length - 1)).toBeLessThan(260);
     expect(ledge.c.y - foot.y).toBeGreaterThan(15); expect(dikeZ(5) - foot.z).toBeGreaterThan(10);
+  });
+  it('quotes the poem when two of the Ten go into the pitch', () => {
+    const lines = (poem as unknown as Record<string, string[]>)['22'].slice(139, 141).join(' ');
+    expect(lines.replace(/[^\w ]/g, '').toLowerCase()).toContain(GRAPPLED.replace(/[^\w ]/g, '').toLowerCase());
+  });
+  it('wakes the Malebranche at the truce and leaves them behind at the rim', () => {
+    const s = new Sim(malebolge, 1), r = play(s, EXPERT, 1); expect(r.ok).toBe(true);
+    for (const f of ['awake', 'betrayed', 'bank', 'won']) expect(s.guardians.has(`malebranche.${f}`), f).toBe(true);
+    expect(s.seenScenes.has('malebolge-rim')).toBe(true);
   });
 });

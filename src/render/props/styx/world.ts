@@ -85,22 +85,23 @@ export function iron(b: Bank, s: Solid, r: () => number) {
 }
 export function boat(b: Bank, r: () => number) {
   // The antique prow (8.29). Origin at the middle of the deck, prow towards -Z.
-  const col = 0x7d6550, hull = (t: number, h: number): [number, number] => { const taper = t > 0.62 ? 1 - ((t - 0.62) / 0.38) ** 2 : 1, back = t < 0.1 ? 0.82 + t * 1.8 : 1; return [(4.95 * taper * back) * (0.72 + 0.28 * h) + 0.05, -2.2 + h * (3.2 + (t > 0.55 ? ((t - 0.55) / 0.45) ** 2 * 4.6 : 0) + (t < 0.2 ? ((0.2 - t) / 0.2) ** 2 * 2.2 : 0))]; };
+  const col = 0x7d6550, hull = (t: number, h: number): [number, number] => { const taper = t > 0.62 ? 1 - ((t - 0.62) / 0.38) ** 2 : 1, back = t < 0.1 ? 0.82 + t * 1.8 : 1; return [(4.95 * taper * back) * (0.72 + 0.28 * h) + 0.05, -2.2 + h * (2.95 + (t > 0.55 ? ((t - 0.55) / 0.45) ** 2 * 1.7 : 0) + (t < 0.2 ? ((0.2 - t) / 0.2) ** 2 * 2.2 : 0))]; };
   const at = (t: number, h: number, sd: number) => { const [x, y] = hull(t, h); return V(sd * x, y, 12.5 - t * 28); };
   for (const sd of [-1, 1]) for (let j = 0; j < 9; j++) for (let i = 0; i < 26; i++) { const a = at(i / 26, j / 9, sd), c = at((i + 1) / 26, (j + 1) / 9, sd), p = at((i + 1) / 26, j / 9, sd), q = at(i / 26, (j + 1) / 9, sd), k = 0.45 + r() * 0.4, lap = V(sd * 0.05, 0, 0); q.add(lap); c.add(lap); if (sd > 0) { b.wood.tri(a, p, c, col, k); b.wood.tri(a, c, q, col, k); b.wood.tri(c, p, a, col, k * 0.6); b.wood.tri(q, c, a, col, k * 0.6); } else { b.wood.tri(c, p, a, col, k); b.wood.tri(q, c, a, col, k); b.wood.tri(a, p, c, col, k * 0.6); b.wood.tri(a, c, q, col, k * 0.6); } }
   for (const sd of [-1, 1]) for (let j = 2; j < 9; j++) for (let i = 0; i < 26; i++) { const o = V(sd * 0.05, 0, 0); b.wood.bar(at(i / 26, j / 9, sd).add(o), at((i + 1) / 26, j / 9, sd).add(o), 0.04, 0.04, 0x5f4d40, 0.7, 4); }
   for (const sd of [-1, 1]) for (let i = 0; i < 26; i++) b.wood.bar(at(i / 26, 1, sd), at((i + 1) / 26, 1, sd), 0.13, 0.13, 0x9a7f65, 0.9);
   for (let w = -4.4; w < 4.4; w += 0.4) for (let l = -9; l < 8.9; l += 3) b.wood.box(ID, w + 0.2, -0.06 - r() * 0.03, l + 1.5, 0.185, 0.06, 1.48, col, 0.6 + r() * 0.55);
-  for (let w = -3.6; w < 3.6; w += 0.4) b.wood.box(ID, w + 0.2, 1 - r() * 0.03, 11, 0.185, 0.06, 2, col, 0.6 + r() * 0.5);           // Phlegyas's stand
-  for (let w = -2.8; w < 2.7; w += 0.4) b.wood.box(ID, w + 0.2, 1 - 0.06 - r() * 0.03, -10.4, 0.185, 0.06, 1.42, col, 0.6 + r() * 0.5); b.wood.box(ID, 0, 0.45, -9.1, 2.8, 0.5, 0.08, col, 0.6); b.wood.box(ID, 0, 0.45, 9.25, 3.6, 0.5, 0.08, col, 0.6);
-  b.wood.bar(V(0, 1, -14.4), V(0, 7.4, -17.4), 0.42, 0.2, 0x5f4d40, 0.9, 7); b.wood.bar(V(0, 7.4, -17.4), V(0, 8.2, -16.1), 0.26, 0.05, 0x5f4d40, 0.9, 7);
-  for (const z of [-6, 0, 6]) for (const sd of [-1, 1]) b.wood.box(ID, sd * 4.45, 0.5, z, 0.1, 0.5, 0.12, 0x5f4d40, 0.9);
+  for (let w = -4; w < 3.9; w += 0.4) b.wood.box(ID, w + 0.2, 0.64 - r() * 0.03, 11, 0.185, 0.06, 2, col, 0.6 + r() * 0.5);           // Phlegyas's stand
+  for (let w = -3.6; w < 3.5; w += 0.4) b.wood.box(ID, w + 0.2, 0.7 - 0.06 - r() * 0.03, -10.4, 0.185, 0.06, 1.42, col, 0.6 + r() * 0.5); b.wood.box(ID, 0, 0.15, -8.7, 3.6, 0.2, 0.36, col, 0.7); b.wood.box(ID, 0, 0.3, -9.06, 3.6, 0.34, 0.06, col, 0.5); b.wood.box(ID, 0, 0.15, 9, 4.5, 0.2, 0.36, col, 0.7); b.wood.box(ID, 0, 0.3, 9.3, 4.4, 0.34, 0.06, col, 0.5);
+  for (let j = 0; j < 5; j++) b.wood.box(ID, 0, -1.7 + j * 0.62, 12.6, 3 + j * 0.28, 0.3, 0.09, col, 0.45 + r() * 0.4, (r() - 0.5) * 0.02);   // her stern
+  b.wood.bar(V(0, -0.5, -14.6), V(0, 2.7, -16.6), 0.42, 0.3, 0x5f4d40, 0.9, 7); b.wood.bar(V(0, 2.7, -16.6), V(0, 3.9, -16.5), 0.3, 0.2, 0x5f4d40, 0.9, 7); b.wood.bar(V(0, 3.9, -16.5), V(0, 4.1, -15.7), 0.2, 0.06, 0x5f4d40, 0.9, 7);
+  for (const z of [-6, 0, 6]) for (const sd of [-1, 1]) b.wood.box(ID, sd * 4.45, 0.38, z, 0.1, 0.38, 0.12, 0x5f4d40, 0.9);
 }
 
 export function solids(r: () => number): Group {
   const g = new Group(), chunks = new Map<string, Bank>();
   for (const s of level.solids) {
-    const kind = s.id.split(':')[0]; if (['wall', 'door', 'boat', 'ghost'].includes(kind)) continue;
+    const kind = s.id.split(':')[0]; if (['wall', 'door', 'boat', 'ghost', 'bars'].includes(kind)) continue;
     const key = `${Math.floor(s.c.z / 65)},${s.c.x < -30 ? 0 : s.c.x > 45 ? 2 : 1}`, b = chunks.get(key) ?? bank(); chunks.set(key, b);
     if (kind === 'mud') mud(b.stone, s);
     else if (kind === 'rock') rock(b.stone, [s.c.x - s.h.x, Math.max(FLOOR, s.c.y - s.h.y), s.c.z - s.h.z], [s.c.x + s.h.x, s.c.y + s.h.y, s.c.z + s.h.z], 0.8, 1.3, 0x8b838c, s.climb);

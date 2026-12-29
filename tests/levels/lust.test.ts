@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import lust from '../../src/levels/lust.ts';
+import { SECRET } from '../../src/levels/lust/rim.ts';
+import { SUMMIT } from '../../src/levels/lust/plan.ts';
+import { Sim } from '../../src/sim/sim.ts';
+import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
+import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
+
+/** The level cut down to one stretch of route, finished on arrival. */
+const stretch = (from: RoutePoint['p'], route: RoutePoint[], over: Partial<Level> = {}): Level => {
+  const end = route[route.length - 1].p;
+  return { ...lust, spawn: { ...from }, enemies: [], strikes: [], route, triggers: [{ id: 'end', zone: { c: { x: end.x, y: end.y + 1, z: end.z }, h: { x: 2.2, y: 1.5, z: 2.2 } }, actions: [{ do: 'next', level: 'end' }] }], ...over };
+};
+const gusts = lust.route.map((r, i) => ({ r, i })).filter(({ r }) => r.mode === 'gust');
+
+describe('lust', () => {
+  it('is finished by the expert on 20 seeds', { timeout: 60000 }, () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(lust, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });
+  it('is finished by the novice, dying at most 3 times on average', { timeout: 60000 }, () => { let d = 0; for (let s = 1; s <= 20; s++) { const r = play(new Sim(lust, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); d += r.deaths; } expect(d / 20).toBeLessThanOrEqual(3); });
+  it('has at least seven gust gaps', () => expect(gusts.length).toBeGreaterThanOrEqual(7));
+  it.each(gusts)('gust gap to route point $i needs its wind', ({ r, i }) => {
+    const from = lust.route[i - 1].p;
+    expect(play(new Sim(stretch(from, [r]), 1), EXPERT, 1, 60).ok, 'with wind').toBe(true);
+    expect(play(new Sim(stretch(from, [{ ...r, mode: 'run' }], { winds: [] }), 1), EXPERT, 1, 40).ok, 'without wind').toBe(false);
+  });
+  it('throws whoever misses the first gust up to the far bank', () => {
+    const w = lust.solids.find(q => q.id === 'shelf')!, far = gusts[0].r; const r = play(new Sim(stretch({ x: w.c.x, y: w.c.y + w.h.y, z: w.c.z }, [{ ...far, mode: 'run' }]), 1), EXPERT, 1, 60); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBe(0);
+  });
+  it('lets a climber reach the secret and dive home', () => {
+    const l = lust.leaps.find(q => Math.hypot(q.zone.c.x - SECRET.at.x, q.zone.c.z - SECRET.at.z) < 1)!, a = l.to, b = SECRET.at, dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz), P = (d: number, y: number) => ({ x: a.x + dx / n * d, y, z: a.z + dz / n * d });
+    const r = play(new Sim(stretch(a, [{ p: P(18, a.y), mode: 'gust' }, { p: b, mode: 'climb' }]), 1), EXPERT, 1, 60); expect(r.ok, JSON.stringify(r)).toBe(true);
+    const home = play(new Sim(stretch(b, [{ p: a, mode: 'leap' }]), 1), EXPERT, 1, 30); expect(home.ok, JSON.stringify(home)).toBe(true);
+  });
+  it('has no wind anywhere on the summit', () => { const s = new Sim(lust); for (let i = 0; i < 600; i++) { s.time = i / 60; for (const x of [-7, -3, 0, 3]) for (const z of [-7, 0, 7]) { const w = s.windAt({ x: SUMMIT.x + x, y: SUMMIT.y + 1, z: SUMMIT.z + z }); expect(Math.hypot(w.x, w.y, w.z)).toBe(0); } } });
+  it('lets a player rest at every checkpoint for a minute', () => {
+    for (const t of lust.triggers) if (t.zone && t.actions.some(a => a.do === 'checkpoint')) for (const phase of [0, 1.1, 2.2, 3.3]) {
+      const c = t.zone.c, s = new Sim({ ...lust, spawn: { x: c.x, y: c.y + 0.5, z: c.z }, enemies: [], triggers: [], strikes: [], winds: lust.winds.map(w => ({ ...w, phase: w.phase + phase })) }, 1); for (let i = 0; i < 3600; i++) s.step(NO_INPUT); expect(s.deaths, `${t.id} phase ${phase}`).toBe(0);
+      const y = s.player.p.y; expect(Math.abs(y - c.y + 1), `${t.id} kept its height`).toBeLessThan(1.6);
+    }
+  });
+  it('gives no way to the edge that does not pass Francesca', () => {
+    const f = lust.triggers.find(t => t.id === 'francesca')!.zone!, top = lust.solids.find(q => q.id === 'summit')!, edge = lust.leaps[lust.leaps.length - 1].zone;
+    expect(f.c.z - f.h.z).toBeLessThan(top.c.z - top.h.z); expect(f.c.z + f.h.z).toBeGreaterThan(top.c.z + top.h.z); expect(f.c.x - f.h.x).toBeGreaterThan(edge.c.x + edge.h.x);
+  });
+  it('starts every checkpoint on stone', () => {
+    const s = new Sim(lust); for (const t of lust.triggers) if (t.zone && t.actions.some(a => a.do === 'checkpoint')) for (const x of [-0.9, 0, 0.9]) for (const z of [-0.9, 0, 0.9]) {
+      const { c, h } = t.zone, g = s.world.ground(c.x + h.x * x, c.z + h.z * z, c.y + h.y, 0.3); expect(g && g.y > c.y - h.y - 0.6, t.id).toBeTruthy();
+    }
+  });
+  it('keeps the way up the keep shut until the brute has fallen', () => {
+    const at = lust.route.findIndex(r => r.mode === 'climb' && r.p.y === 12), up = [lust.route[at - 1], lust.route[at]], from = lust.route[at - 2].p, open = { solids: lust.solids.map(q => q.id === 'rungs4' ? { ...q, off: false } : q) };
+    expect(play(new Sim(stretch(from, up), 1), EXPERT, 1, 40).ok, 'shut').toBe(false);
+    expect(play(new Sim(stretch(from, up, open), 1), EXPERT, 1, 40).ok, 'open').toBe(true);
+    const X = lust.route[at].p, south = { x: X.x + 0.5, y: 4, z: X.z + 5 }; expect(play(new Sim(stretch(south, [lust.route[at]]), 1), EXPERT, 1, 60).ok, 'shut from the south').toBe(false); expect(play(new Sim(stretch(south, [lust.route[at]], open), 1), EXPERT, 1, 60).ok, 'open from the south').toBe(true);
+    expect(lust.triggers.find(t => t.cleared === 'brute')!.actions).toContainEqual({ do: 'switch', id: 'rungs4', on: true });
+  });
+  it('takes whoever lingers after the fall, and never drags back whoever has gone', () => {
+    const gone = lust.leaps[lust.leaps.length - 1].to, begin = () => { const s = new Sim({ ...lust, spawn: { ...SUMMIT }, enemies: [], triggers: lust.triggers.filter(t => t.id !== 'francesca').map(t => t.id === 'book' ? { ...t, after: undefined } : t) }, 1); for (let i = 0; i < 60; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); } return s; };
+    const s = begin(); expect(s.player.p.y).toBeCloseTo(SUMMIT.y); for (let i = 0; i < 60 * 30; i++) s.step(NO_INPUT); expect(Math.hypot(s.player.p.x - gone.x, s.player.p.z - gone.z)).toBeLessThan(1); expect(s.deaths).toBe(0);
+    const q = begin(); let dives = 0; for (let i = 0; i < 60 * 40; i++) { const up = q.player.p.y > 40; for (const e of q.step(up ? { ...NO_INPUT, mx: -1, jump: i % 20 === 0 && q.player.p.x < SUMMIT.x - 6 } : NO_INPUT)) if (e.t === 'dive') dives++; } expect(dives).toBe(1);
+  });
+});
