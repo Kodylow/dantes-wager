@@ -1,9 +1,12 @@
 import { at, zone } from '../kit.ts';
-import { dikeTop, dikeZ, ditch, SHIFT } from './layout.ts';
+import type { Trigger } from '../../sim/types.ts';
+import { dikeTop, dikeZ, ditch, REEK, REEK_REST, SHIFT } from './layout.ts';
 import type { Build } from './parts.ts';
 
 /** 18.52, checked against the poem in tests/levels/malebolge.test.ts. */
 export const VENEDICO = '“Unwillingly I tell it.”';
+/** 18.108 and 18.125. */
+export const REEKS = '“And with the eyes and nostrils wages war.”', ALESSIO = '“The flatteries have submerged me here below”';
 /** 19.19-20: why Dante knows how. */
 export const FONT_BROKEN = '“And one of which, not many years ago, I broke for some one, who was drowning in it”';
 /** What is heard from under each broken font: 19.53, 19.69, 19.80. */
@@ -22,7 +25,7 @@ export function east(k: Build) {
   // Two roads. High: stones over their heads, quick, and straight into the men with the scourges. Low: into the files themselves,
   // "even as the Romans" on the bridge (18.28-33): one side runs left to right, the other back. Go with them. Whoever lags is whipped.
   for (const [x, t, z] of [[-4, 0.8, -21.5], [-8, -0.4, -27]]) k.slab(x, t, z, 3, 3, 14);
-  k.slab(1, -2.6, -32, 13, 4.4, 14); k.foe('lash3', 'umbra', 1, -2.6, -32, 'lash3');                                   // both high chains end on his table
+  k.slab(1, -2.6, -32, 13, 4.4, 14); k.foe('lash3', 'scourger', 1, -2.6, -32, 'lash3');                                   // both high chains end on his table
   k.slab(-6.4, 1.2, -10.7, 5.4, 2.6, 21.2, { climb: true }); k.go('run', 0, 1.2, -11.2); k.go('run', -6, 1.2, -10.9);
   k.leaps.push({ zone: zone(-7.4, 2.7, -10.9, 3.6, 4, 3.4), to: at(-10, a.floor, -14.5) }); k.go('leap', -10, a.floor, -14.5);
   k.slab(-15.5, a.floor + 4.4, -21, 85, 3, 6); k.slab(45.5, a.floor + 4.4, -21, 25, 3, 6);                                // the stony middle, with one gate
@@ -40,7 +43,7 @@ export function east(k: Build) {
     { id: 'file-cp', zone: zone(6, a.floor + 1.5, -15, 6, 4, 9), actions: [{ do: 'checkpoint' }] },
     { id: 'out-of-file', after: 'in-file', zone: zone(0, -2.5, -43, 116, 5, 13), actions: [{ do: 'strikes', id: 'scourge', on: false }] },
     { id: 'venedico', zone: zone(44, a.floor + 1.5, -30, 7, 4, 7), interact: 'Look at the one who hides his face', actions: [{ do: 'hint', text: VENEDICO }] });
-  k.foe('lash1', 'umbra', 3, -4, -45, 'lash', { patrol: [at(3, -4, -45), at(-9, -4, -45)] }); k.foe('lash2', 'umbra', 24, -4, -41, 'lash2');
+  k.foe('lash1', 'scourger', 3, -4, -45, 'lash', { patrol: [at(3, -4, -45), at(-9, -4, -45)] }); k.foe('lash2', 'umbra', 24, -4, -41, 'lash2');
   k.hint('h-parry', -10, -3, -42, 'They turn a blade that comes from in front. Wait for the blow, and parry it.');
   k.wall(8, -4, -43, 0.7, 12, 1); k.wall(-13, -4, -43, 5, 5, 3.2, { climb: true });
   k.go('fight', 4, -4, -43); k.go('run', 13, -4, -43);
@@ -51,11 +54,27 @@ export function east(k: Build) {
   k.step(14, -4.4, -55.5); k.up(14, 3.6, -62.5, 6, 4, 20);
   k.falseStone(14, 2.8, -69.6, 3.4, 3.4);
   k.slab(14, -1.5, -69.5, 5, 5, 14);                                                                                // whoever trusts it lands here
-  k.step(8.4, 2.2, -67.4); k.step(9.6, -2.6, -74.2); k.slab(15, -5, -75.8, 2.6, 2.6, 12);
-  k.dx = 0; k.dike(2, dikeZ(2), -58, 58);
-  k.slab(22, -4.6, -56, 3, 3, 14); k.slab(27, -5.5, -62, 3, 3, 14); k.slab(29, -6.6, -68, 3, 3, 14); k.falseStone(29, -6.8, -74.2);  // a second road that flatters, and then does not arrive
-  void b; k.dx = 0;
-  k.go('run', 30, -8, -84); k.street(2, 28, -1, 'hw', 'way');
+  k.step(8.4, 2.2, -67.4); k.dx = 0;
+  // "No place suffices to give us sight of it, without ascending the arch's back" (18.109-111). So up the last pier of that arch, with the breath of the place coming up
+  // behind: it "with the eyes and nostrils wages war" (18.108). It waits under the balcony while he is held there, and then comes on.
+  const px = 6, pz = -65, top = 19.4; k.step(24.4, 1.4, -66.4, 3, 3); k.step(18.4, 0.6, -65.4, 3, 3);
+  k.slab(px, top, pz, 9, 9, top - b.floor + 4, { skin: 'masonry' });
+  const shelf = (x: number, t: number, z: number, w = 3.6, dd = 3.6) => { k.slab(x, t, z, w, dd, 1.6, { skin: 'masonry' }); k.go('run', x, t, z); };
+  shelf(12.3, 1.4, pz); shelf(12.3, 3.4, -58.7); shelf(px, 5.4, -58.7);
+  k.falseStone(-0.4, 6.2, -58.7, 3.4, 3.4);                                                                          // the next step round, and it flatters
+  k.step(0.6, 6.4, -53.2, 2.8, 2.8, 34); k.step(-6, 7.6, -56.6, 2.8, 2.8, 36);                                       // the true one swings out over the drop
+  k.slab(-2, 8.6, pz, 7, 8.6, 2.2, { skin: 'masonry' }); k.go('run', -2.4, 8.6, -62.6); k.wall(-5.2, 8.6, pz, 0.5, 8.6, 1);
+  k.foe('fawn1', 'umbra', -1, 8.6, -68, 'fawn', { dormant: true, guise: 'drenched', yaw: 0 }); k.foe('fawn2', 'umbra', -3.4, 8.6, -68, 'fawn', { dormant: true, yaw: 0 }); k.go('fight', -2, 8.6, -65);
+  shelf(-0.6, 10.4, -71.6); shelf(px, 12.4, -71.3);
+  k.falseStone(12.4, 13.2, -71.3, 3.4, 3.4); k.slab(px, top, -69.75, 3, 0.7, top - 12.4, { climb: true, skin: 'rock' }); k.go('climb', px, top, -68);
+  const reek = (id: string, y: number, o: Partial<Trigger>) => { k.gaze(zone(5, (y - 40) / 2, pz, 42, y + 40, 29), undefined, { id, rest: 0, warn: 0, on: 1, dps: 26, off: true }); k.triggers.push({ id: 'to-' + id, ...o, actions: [{ do: 'switch', id, on: true }] }); };
+  REEK.forEach((y, i) => reek(`reek${i}`, y, { after: i === REEK_REST ? ['fawned', `to-reek${i - 1}`] : i ? `to-reek${i - 1}` : 'reek', delay: i === REEK_REST ? 5 : i > REEK_REST ? 3.8 : 2.8 }));
+  k.triggers.push({ id: 'reek', zone: zone(12.3, 2.9, pz, 4, 4, 4), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb. It is coming up' }, { do: 'hint', text: REEKS }] },
+    { id: 'fawn', zone: zone(-2, 10, pz, 6, 4, 8), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fawn' }] }, { id: 'fawned', cleared: 'fawn', after: 'fawn', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
+    { id: 'alessio', zone: zone(px, top + 1.5, pz, 9, 4, 9), actions: [{ do: 'hint', text: ALESSIO }] });
+  k.go('run', px, top, -65); k.leaps.push({ zone: zone(px, top + 1.5, -68.2, 9, 4, 3), to: at(px, -8, -86.5) }); k.go('leap', px, -8, -86.5);
+  k.dike(2, dikeZ(2), -58, 58); k.slab(21, 9, -80.6, 74, 1, 18, { skin: 'masonry' }); k.slab(-37, 9, -80.6, 42, 1, 18, { skin: 'masonry' });   // the way on is over this wall
+  k.go('run', 0, -8, -87);
 
   // --- 3. Simonists: down among the burning feet. ---
   const c = ditch(3), fl = c.floor; k.bed(c, null); k.slab(-16, c.outer, c.za - 0.5, 4, 1, 20, { climb: true });

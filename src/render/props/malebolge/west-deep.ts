@@ -2,6 +2,7 @@ import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeome
 import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
 import type { Tick } from '../types.ts';
+import { FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
 import { mx_noise_float } from '../../noise.ts';
 const { atan, attribute, cameraPosition, float, floor, fract, mix, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
@@ -177,4 +178,14 @@ export function dusk(): Object3D {
 export function oil(): Object3D {
   const g = new Group(); for (const [y, hex, d] of [[0.08, 0xff6a1c, 0.9], [0.45, 0xffa040, 0.55], [0.95, 0xd8480c, 0.35]]) { const m = vapour('oil' + y, hex, 25, 26, d, { glow: true, scale: 0.55, speed: 0.55 }); m.position.y = y; g.add(m); }
   g.userData.tick = (_t: number, _dt: number, sim: { isOn(id: string): boolean }) => { g.visible = sim.isOn('oil'); }; return g;
+}
+
+/** The breath of the second ditch, "that with the eyes and nostrils wages war" (18.108), round the last pier of the arch. Its top is where it starts to hurt. */
+export function reek(): Object3D {
+  const g = new Group(), low = FILTH_Y + 1.5; let y = low, was = 0;
+  for (const [dy, hex, w, d] of [[0.3, 0x6e6a40, 40, 0.45], [-0.6, 0x55502c, 44, 0.65], [-1.7, 0x3c391d, 47, 0.85], [-3.2, 0x282612, 50, 0.95], [-6, 0x1b190b, 52, 1]]) { const m = vapour('reek' + dy, hex, w, w * 0.7, d, { scale: 0.26, speed: 0.4 }); m.position.y = dy; g.add(m); }
+  g.position.y = y; g.userData.tick = (_t: number, _dt: number, sim: { time: number; isOn(id: string): boolean; player: { p: { z: number } } }) => {
+    const dt = Math.max(0, sim.time - was); was = sim.time;
+    const n = REEK.findLastIndex((_, i) => sim.isOn('reek' + i)), to = n < 0 ? low : REEK[n]; y += Math.sign(to - y) * Math.min(Math.abs(to - y), dt * (to < y ? 30 : n < 1 ? 6 : 1.6)); g.position.y = y; g.visible = Math.abs(sim.player.p.z + 65) < 60;
+  }; return g;
 }

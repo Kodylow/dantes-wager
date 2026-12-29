@@ -1,4 +1,5 @@
 import { Sim } from '../sim/sim.ts';
+import { flail, plucked } from './sfx/execution.ts';
 import { Bot } from '../bot/bot.ts';
 import { Turner } from '../bot/turner.ts';
 import { LEVELS } from '../levels/index.ts';
@@ -12,7 +13,10 @@ import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake,
 import { answered, beset, doom, meet, shatter, touch } from './sfx/hand.ts';
 import { ASTERION, asterion } from './sfx/asterion.ts';
 import { NIMROD, nimrod } from './sfx/nimrod.ts';
-import { Mixer } from './sfx/mixer.ts';
+import { Mixer, type PlayOpt } from './sfx/mixer.ts';
+import { RIVALS } from './sfx/rivals.ts';
+import { seeded } from './sfx/dsp.ts';
+import type { Rival } from '../sim/rivals/record.ts';
 import { EXECUTIONS, pace, type ExecutionId } from '../sim/combat/executions.ts';
 import { Judge } from '../story/verdicts.ts';
 import { measure, wav } from './score/check.dev.ts';
@@ -57,7 +61,7 @@ export const ODD: Record<string, () => Layer[]> = {
   ...Object.fromEntries((['wind', 'fire', 'water', 'earth', 'ice'] as const).map(k => [`doom ${k}`, () => [...doom(k, 'let', R)!, ...(k === 'wind' || k === 'fire' ? [] : doom(k, k === 'earth' ? 'fall' : 'burst', R)!.map(l => ({ ...l, at: (l.at ?? 0) + 1.6 })))]])),
   ...Object.fromEntries(['rise', 'roar', 'slam', 'sweep', 'cut', 'crack', 'inhale', 'horn', 'flay-tear', 'severed', 'loose', 'shaft', 'pierced', 'spout', 'phase-babel', 'stone-falls', 'punch', 'strap-part', 'ruin-turn', 'ruin-breath', 'ruin-burst', 'ruin-fall'].map(w => [`N ${w}`, () => nimrod(w, 0, R)!.ls])), ...Object.fromEntries(Object.keys({ ...NIMROD, ...ASTERION }).map(n => [n, () => [{ n, db: 0 }]])),
   ...Object.fromEntries(['creak', 'burst', 'charge-tell', 'hoof', 'wall', 'gored', 'pier', 'horn-cut', 'horn-breaks', 'fist', 'fury', 'bite', 'tear', 'slain', 'neck-home', 'bout-jaw', 'bout-mortal', 'phase-slide', 'taken-lip', 'taken-gone'].map(w => [`A ${w}`, () => asterion(w, 1, R)!.ls])),
-  half: () => severed(['half'], R), head: () => severed(['head'], R), roar: () => roar(R), twofold: () => twofold(R), 'step 1': () => step(1, R), 'step 3': () => step(3, R),
+  'wing beats': () => flail(2.2, R), 'wing torn': () => plucked(R), half: () => severed(['half'], R), head: () => severed(['head'], R), roar: () => roar(R), twofold: () => twofold(R), 'step 1': () => step(1, R), 'step 3': () => step(3, R),
   'scourger cry': () => cry('scourger', 'strike', 1, R), 'cherub cry': () => cry('cherub', 'strike', 1, R),
   parry: () => parried(false, R), 'parry brute': () => parried(true, R), opened: () => opened('umbra', R), 'opened brute': () => opened('brute', R), guardbreak: () => guardbreak(R), quake: () => quake(0.85, R), 'into a wall': () => crash('umbra', 'wall', 8, R), floor: () => crash('umbra', 'ground', 7, R), 'floor brute': () => crash('brute', 'ground', 9, R), ...Object.fromEntries((['hero', 'umbra', 'brute', 'hound'] as Who[]).flatMap(w => (['strike', 'pain', 'die', 'fall'] as const).map(x => [`${w} ${x}`, () => cry(w, x, 1, R)]))) };
 export async function tell(names: string[], each: number) {
@@ -69,11 +73,23 @@ export async function tell(names: string[], each: number) {
 /** One long finisher in the arena court as the game sounds it, Dante's words and all, slowed and held as it is seen. `pre`: seconds before it begins, as in tools/execution.mjs. `say` puts another line in the place of its own. */
 export async function execute(id: ExecutionId, sec: number, pre = 0.4, say = '') {
   const X = EXECUTIONS[id] as import('../sim/combat/executions.ts').Execution, sim = new Sim((ARENAS as unknown as typeof LEVELS).arena ?? LEVELS.arena, 1), P = sim.player, F = sim.fight, log: Heard[] = []; (FINISH as Record<string, unknown>)[id] ??= { dur: X.dur, kill: X.kill, gap: X.gap, stops: X.stops }; const own = X.verdict; if (say) X.verdict = { ...(own ?? { blow: X.stops.findIndex(q => q.at === X.kill) }), says: [say] };
-  while (sim.cutscene) sim.endCutscene(); const foe = sim.enemies.find(e => e.spawn.kind === X.on[0])!; for (const e of sim.enemies) if (e !== foe) { e.state = 'dormant'; e.p.y = -40; } Object.assign(foe, { state: 'broken', t: 9, act: null, guard: 0, hp: 5, common: false, yaw: Math.PI }); Object.assign(foe.p, { x: 0, y: 0, z: -0.6 }); Object.assign(P.p, { x: 0, y: 0, z: 1.6 }); P.yaw = 0;
+  while (sim.cutscene) sim.endCutscene(); const foe = sim.enemies.find(e => e.spawn.kind === X.on[0]) ?? sim.enemies[0]; /* The arena keeps no hounds: another stands in, and is heard as one. */ foe.spawn = { ...foe.spawn, kind: X.on[0] }; for (const e of sim.enemies) if (e !== foe) { e.state = 'dormant'; e.p.y = -40; } Object.assign(foe, { state: 'broken', t: 9, act: null, guard: 0, hp: 5, common: false, yaw: Math.PI }); Object.assign(foe.p, { x: 0, y: 0, z: -0.6 }); Object.assign(P.p, { x: 0, y: 0, z: 1.6 }); P.yaw = 0;
   const c = new OfflineAudioContext(2, sec * SR, SR), a = new Audio(), j = new Judge(); a.level(sim.level.id); a.start(c as unknown as AudioContext); const k = a as unknown as { k: { music: { ready: Promise<void> }; dante: { fetch(): Promise<void> } }; bank: { record(c: BaseAudioContext): Promise<void> } }; a.update(sim, 1 / 60); await k.k.music.ready; await k.bank.record(c); await k.k.dante.fetch(); await new Promise(r => setTimeout(r, 4000));
   let acc = 0, begun = false; const DT = 1 / 60; for (let i = 0; i * DT < sec - 0.05; i++) void c.suspend(i * DT).then(() => {
     const now = i * DT; if (!begun && now >= pre) { begun = true; (F as unknown as { finish(e: unknown, id: string): void }).finish(foe, id); for (const e of sim.events) a.event(e); /* Begun by hand, between two steps: the next step would throw its event away unheard. */ } acc += DT * (P.fin && sim.hitstop <= 0 ? pace(X, P.t) : 1); while (acc >= DT - 1e-9) { acc -= DT; P.hp = 100; for (const e of sim.step({ look: 0, mx: 0, mz: 0 } as Parameters<Sim['step']>[0])) { if (e.t === 'hit' || e.t === 'kill') log.push({ t: +now.toFixed(3), what: `${e.t} ${e.t === 'hit' ? e.move : ''}` }); a.event(e); } }
     const l = j.update(sim, DT); if (l) { log.push({ t: +now.toFixed(3), what: 'SAYS ' + l }); a.verdict(l); } a.listen(P.yaw); a.update(sim, DT);
   }).catch(e => console.error(String(e?.stack ?? e))).then(() => c.resume()); const b = await c.startRendering(); X.verdict = own; return { b, log };
 }
-Object.assign(window, { P: { execute, REEL, reel, ODD, tell, play, measure, wav } });
+/** A fight of the bot's in the slaughter with one who has come back, at the seconds he does what only he does. `part` gives his own voice alone, or everything but, so that the one can be weighed against the other. A hound and an archer are lent to the place, which has none. */
+export async function back(kind: Rival['kind'], cut: Rival['cut'], sec: number, o: { part?: 'his' | 'rest'; skip?: number } = {}) {
+  const chance = Math.random, rnd = seeded(5); Math.random = rnd; try {
+    const r: Rival = { id: 'rival0', kind, name: 0, seed: 7, state: 'abroad', cut, brand: null, deaths: 1, wins: 0, met: 1, past: {}, last: 'light1', deeds: [{ at: 'slaughter', what: 'slew', cut, brand: null }], said: [] } as unknown as Rival, there = LEVELS.slaughter, sim = new Sim({ ...there, enemies: [...there.enemies, ...(['hound', 'archer'] as const).map(k => ({ ...there.enemies[0], id: 'lent-' + k, kind: k, dormant: true }))] }, 1, {}, [r]), bot = new Bot(sim), log: Heard[] = [];
+    let n = 0; while ((sim.cutscene || !sim.enemies.some(e => e.rival?.r === sim.rivals.list[0])) && n++ < 60 * 90) if (sim.cutscene) sim.endCutscene(); else sim.step(bot.think()); for (let i = 0; i < 60 * (o.skip ?? 0); i++) sim.step(bot.think());
+    const c = new OfflineAudioContext(2, sec * SR, SR), a = new Audio(); a.level(sim.level.id); a.start(c as unknown as AudioContext); const k = a as unknown as { k: { music: { ready: Promise<void> }; mix: { play(n: string, o?: PlayOpt): number; bus: Record<string, GainNode>; wetBus: Record<string, GainNode> } }; bank: { record(c: BaseAudioContext): Promise<void> } }; a.update(sim, 1 / 60); await k.k.music.ready; await k.bank.record(c); await new Promise(q => setTimeout(q, 4000));
+    const was = k.k.mix.play.bind(k.k.mix), mix = k.k.mix; let now = 0; mix.play = (name, x) => { if (name in RIVALS) log.push({ t: +(now + Math.max(0, (x?.at ?? c.currentTime) - c.currentTime)).toFixed(2), what: name }); return was(name, o.part && name in RIVALS === (o.part === 'rest') ? { ...x, db: -200 } : x); };
+    if (o.part === 'his') for (const b of ['music', 'amb', 'foley', 'voice']) { mix.bus[b].disconnect(); mix.wetBus[b].disconnect(); }
+    let acts = ''; for (let u = 0; u < sec - 0.05; u += 1 / 30) void c.suspend(u).then(() => { now = u; for (let i = 0; i < 2; i++) { sim.player.hp = Math.max(sim.player.hp, 60); for (const e of sim.step(bot.think())) { if (e.t === 'rival') log.push({ t: +now.toFixed(2), what: 'HE ' + e.phase }); a.event(e); } const e = sim.enemies.find(x => x.rival), w = e?.act?.id ?? ''; if (w !== acts) { acts = w; if (w) log.push({ t: +now.toFixed(2), what: 'DOES ' + w }); } } a.listen(sim.player.yaw); a.update(sim, 1 / 30); }).catch(e => console.error(String(e?.stack ?? e))).then(() => c.resume());
+    return { b: await c.startRendering(), log };
+  } finally { Math.random = chance; }
+}
+Object.assign(window, { P: { back, execute, REEL, reel, ODD, tell, play, measure, wav } });
