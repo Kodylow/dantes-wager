@@ -160,7 +160,7 @@ export default level(k, {
   guardians: [{ kind: 'cerberus', id: 'cerberus', wake: 'gluttony-earth', p: at(c.x, c.y, c.z + G.beast), yaw: Math.PI, arena: zone(c.x, c.y + 2, c.z + 2.75, W * 2, 6, 50.5), earth: G.earth.map(([x, z]) => at(c.x + x, c.y, c.z + z)) }],
   triggers: [
     { id: 'wake', actions: [{ do: 'cutscene', id: 'gluttony-wake' }, { do: 'objective', text: 'Go down into the rain' }] },
-    { id: 'mire', zone: zone(0, 1.5, -48, 40, 3.4, 7), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The mire slows you. Stand still in it and it closes over you.' }, { do: 'objective', text: 'Cross the drowned hall by its tables' }] },
+    { id: 'wade', zone: zone(0, 1.5, -48, 40, 3.4, 7), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The mire slows you. Stand still in it and it closes over you.' }, { do: 'objective', text: 'Cross the drowned hall by its tables' }] },
     { id: 'hail-on', zone: zone(0, 3, -61, 60, 4, 14), actions: [{ do: 'strikes', id: 'hail', on: true }, { do: 'hint', text: 'Hail falls where you are. Be somewhere else.' }] },
     { id: 'wall', zone: zone(0, 7.6, -103, 70, 3, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A shadow below, with its back to you. Fall on it.' }, { do: 'strikes', id: 'hail', on: false }] },
     ...[0, 1, 2].flatMap(feast),
