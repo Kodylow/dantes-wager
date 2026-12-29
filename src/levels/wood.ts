@@ -31,6 +31,9 @@ k.thicket(0, 0, -72, 64, 2.4, 8);
 k.tree(4.5, 0, 9.7, -70.5, 3.6); k.go('run', 4.5, 9.7, -70.5);
 k.tree(0, 0, 9.1, -78, 3.6); k.go('run', 0, 9.1, -78);
 k.tree(-5, -2, 8.4, -85, 4.4); k.go('run', -5, 8.4, -85); k.go('leap', -6, -2, -100, 1.6);
+// Giants off the line: cover, scale, and other ways up.
+for (const [x, z, w] of [[-13, 8, 3.6], [15, 2, 4], [-19, -9, 4.4], [20, -17, 3.4], [-15, -35, 3.2], [13, -36, 3.8], [-22, -61, 4], [14, -59, 3.4], [-15, -78, 3.6], [22, -76, 4.2]]) k.giant(x, 0, z, w);
+k.tree(-9, 0, 7, -57.5, 3.2); k.tree(11, 0, 8.6, -80, 3.4);
 umbra('a0', 'z', 9, 0, -80, 1.6, { patrol: [at(-10, 0, -81), at(16, 0, -80)] });   // can be taken from above; the route never needs it
 
 // --- II. The first attempt ---------------------------------------------------------------------
@@ -38,6 +41,7 @@ k.put('ground', 0, -2, -117.5, 64, 65, 5);                             // z -85 
 k.thicket(31.5, -2, -117.5, 3, 65, 12); k.thicket(-31.5, -2, -117.5, 3, 65, 12);
 k.thicket(-22, -2, -149, 20, 3, 10); k.thicket(22, -2, -149, 20, 3, 10);
 k.put('stone', -11, 1.4, -116, 3, 2.4, 4, { yaw: 0.4 }); k.put('log', 12, -0.9, -124, 9, 1.1, 1.4, { yaw: -0.5 });
+for (const [x, z, w] of [[-20, -96, 4], [17, -98, 3.6], [23, -117, 4.4], [-24, -128, 3.8], [-14, -139, 3.2], [15, -138, 4]]) k.giant(x, -2, z, w);
 umbra('a1', 'a', -3, -2, -124, 0); umbra('a2', 'a', 5, -2, -128, 0.4);
 k.go('fight', 0, -2, -124);
 k.go('run', 0, -2, -145);
@@ -62,6 +66,7 @@ k.put('ground', 86, -8, -248.5, 64, 113, 5);                           // z -192
 k.thicket(55, -8, -248.5, 3, 113, 7); k.thicket(117.5, -8, -248.5, 3, 113, 14); k.thicket(86, -8, -193, 64, 3, 12);
 k.root(71, -8, -215, 10, 1, -0.7); k.go('run', 77, -8, -221);
 k.put('stone', 77, -4.6, -232, 3, 3, 4, { climb: true }); k.put('log', 95, -6.9, -224, 10, 1.1, 1.4, { yaw: 0.6 });
+for (const [x, z, w] of [[66, -226, 4.4], [104, -211, 4], [109, -234, 4.6], [70, -247, 3.8], [103, -250, 3.4], [66, -268, 4.4], [110, -281, 4], [74, -287, 3.6], [102, -296, 3.8]]) k.giant(x, -8, z, w);
 umbra('c1', 'c', 83, -8, -229, 0.6); umbra('c2', 'c', 89, -8, -231, 0.4); umbra('c3', 'c', 86, -8, -235, 0);
 k.go('fight', 86, -8, -231);
 k.tree(90, -8, 5, -246, 6); k.go('climb', 90, 5, -246);
@@ -177,10 +182,12 @@ triggers.push({ id: 'answer', after: 'wood.refusal', actions: [{ do: 'cutscene',
 triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }] });
 triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'next', level: 'gate' }] });
 
-export const WOOD = { forms: k.forms, falls: k.falls };
+k.prop('wood.world', 0, 0, 0);
+
+export const WOOD = { forms: k.forms, falls: k.falls, ramps: k.ramps };
 export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
-  mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffd9a0, keyDir: at(0.25, 0.5, -0.83), ambient: 0x5a7080, accent: 0x2a2018, weather: 'none' },
+  mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffe0bd, keyDir: at(0.25, 0.5, -0.83), ambient: 0x5a7080, accent: 0x2a2018, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) }],
   winds: [
     { zone: zone(86, 16, -371, 22, 24, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },
