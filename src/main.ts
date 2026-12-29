@@ -19,7 +19,7 @@ const q = new URLSearchParams(location.search), test = q.has('test'), ui = docum
 /** A build to try things in: every canto is open, and the training ground is listed. `VITE_PREVIEW=1 npm run build`. */
 const preview = !!import.meta.env.VITE_PREVIEW;
 const prefs = loadPrefs(), set = (p: Partial<Prefs>) => { Object.assign(prefs, p); savePrefs(prefs); show(); };
-const g = new Game(view, ui, q.has('gl')), hud = g.hud; hud.cover(true, 'Inferno'); hud.eye = g.rail.cam; hud.label = a => g.ctl.label(a); hud.cards = !test;
+const g = new Game(view, ui, q.has('gl')), hud = g.hud; hud.cover(true); hud.eye = g.rail.cam; hud.label = a => g.ctl.label(a); hud.cards = !test;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => g.rail.opts?.reducedMotion ?? calm;
 
 /** Put the saved choices into effect. Safe at any time, and needed again after a level loads, because the image is rebuilt with it. */
@@ -78,10 +78,14 @@ const host: Host = {
   map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id), yard: () => begin('yard'),
+  front: { live: on => { g.viewed = on; }, woke: () => g.audio.start(), hush: on => { hushed = on; } },
   quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
 };
 /** The page is painted black before the work of building a level holds up the browser. */
-function begin(id: string, kept: unknown = null) { reaching = !test; g.saves = !test; menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, kept); hud.cover(false); play(false); }, 60); }
+function begin(id: string, kept: unknown = null) {
+  reaching = !test; g.saves = !test; if (!kept && g.id === id && g.sim?.tick === 0 && !g.resumed && !g.opening) { play(); return; } // it lies open already, untouched
+  menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, kept); hud.cover(false); play(false); }, 60);
+}
 /** Loads a canto where the story left it, if this is the one it stands in. */
 const upon = (id: string) => { const s = readSave(); return g.load(id, 1, s?.level === id ? s.kept : null); };
 /** The speed test, and the way back from it to the canto he was in. */
@@ -91,7 +95,7 @@ function measure() {
   whence = g.sim.level.id; g.audio.start();
   behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`] as [string, string, string]).concat([['How smoothly he moves', `${(100 - v.flow.still * 100).toFixed(0)}%`, `${v.flow.leaps.toFixed(0)} leaps a minute, ${(v.flow.late * 100).toFixed(1)}% of frames late`]]), written(v)); }); });
 }
-const menus = new Menus(ui, host, hud.nav); menus.onCover = open => { if (open) { g.save(); gauge?.stop(); gauge = null; g.paused = true; hud.halted = true; } };
+let hushed = false; const menus = new Menus(ui, host, hud.nav); hud.onProgress = u => menus.home?.progress(u); menus.onCover = open => { if (open) { g.save(); gauge?.stop(); gauge = null; g.paused = true; hud.halted = true; } };
 
 const { post, pad } = taker ? notes(taker) : { post: null, pad: null };
 function notes(taker: Moment) {
@@ -125,7 +129,7 @@ function grab() {
   setTimeout(() => { if (!document.pointerLockElement && !g.paused && !hud.choosing && !g.sim.cutscene && g.ctl.device === 'keyboard') hud.tell('Click to look around with the mouse.', 5); }, 900);
 }
 /** The press that closed the menu must not also act in the game. `take: false` when the mouse has just been asked for: two requests at once cancel each other. */
-function play(take = true) { menus.close(); g.ctl.release?.(); g.ctl.lookX = g.ctl.lookY = 0; g.ctl.skip = false; hud.halted = false; g.paused = false; g.audio.start(); if (take) grab(); }
+function play(take = true) { g.enter(); menus.close(); g.ctl.release?.(); g.ctl.lookX = g.ctl.lookY = 0; g.ctl.skip = false; hud.halted = false; g.paused = false; g.audio.start(); if (take) grab(); }
 function pause() { if (g.paused || menus.page) return; if (document.pointerLockElement) document.exitPointerLock(); menus.pause(); }
 g.onEnd = () => { if (g.saves) writeSave({ level: 'wood', kept: null }); g.paused = true; hud.halted = true; if (!test) set({ finished: true }); if (document.pointerLockElement) document.exitPointerLock(); hud.cover(true); setTimeout(() => { menus.end(); hud.cover(false); }, still() ? 100 : 1400); };
 if (!test) g.onWritten = (level, was, next) => { reaching = true; const n = ORDER.indexOf(next); if (n > prefs.reached) set({ reached: n }); if (document.pointerLockElement) document.exitPointerLock(); menus.written(level, was, next); };
@@ -147,9 +151,11 @@ else {
   // Escape when the mouse was never taken, and the pause key during a scene, when the game is not reading controls.
   addEventListener('keydown', e => { if (!menus.page && !hud.choosing && !e.repeat && (e.code === 'Escape' || g.sim?.cutscene && g.ctl.bindings.pause.includes(e.code))) pause(); });
   try {
+    // The name is up before anything has been fetched, and its film plays while the level is built behind it.
+    menus.splash(); const front = (now: number) => { if (level) return; menus.home?.update(Math.min(0.1, (now - was) / 1000)); g.audio.title(true); g.audio.theme((now - was) / 1000); was = now; requestAnimationFrame(front); }; let was = performance.now(), level = false; requestAnimationFrame(front);
     await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => g.save()); }
     // Saves from before there was a list of cantos.
-    if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(start); await upon(start in LEVELS ? start : 'wood'); menus.title(); hud.cover(false); let last = performance.now(), start9 = false;
-    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else { if (!g.paused && !g.stage?.loading && g.pace.frame(t - last)) g.resize(); g.frame((t - last) / 1000); taker?.frame(t - last); } last = t; });
+    if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(start); await upon(start in LEVELS ? start : 'wood'); level = true; hud.cover(false); menus.home?.arrived(); let last = performance.now(), start9 = false;
+    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else { const home = menus.home, dt = (t - last) / 1000; home?.update(Math.min(0.1, dt)); g.audio.title(!!home); if (home) g.audio.theme(dt, hushed); if (!g.paused && !g.stage?.loading && g.pace.frame(t - last)) g.resize(); /* While the film hides it the game is not drawn. */ if (!home?.hides) { g.frame(dt); taker?.frame(t - last); } } last = t; });
   } catch (e) { console.error(e); hud.cover(true, 'This browser could not open the way down. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on.'); }
 }

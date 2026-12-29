@@ -70,9 +70,17 @@ export class Audio {
     f.t += dt; if (f.i < story.shots.length && f.t >= story.shots[f.i].dur) { f.t = 0; f.i++; if (f.i < story.shots.length || story.choice) music.scene(story, f.i); }
   }
 
+  /** The title page is up: its own music plays, and nothing of the world is heard. */ private front = false; private fronted = 0;
+  title(on: boolean) { if (on !== this.front) this.fronted = 0; this.front = on; }
+  /** Once a frame while the title is up. The game may be drawn behind it or not. `hush`: something else is playing. */
+  theme(dt: number, hush = false) {
+    const k = this.k; if (!k) return; const { mix, music, dante, voices, speech } = k; this.fronted += dt; voices.hush(); speech.hush(); mix.paused = false; mix.air = 0; mix.quiet = hush ? 60 : 0; mix.talk = dante.speaking && 'verdict'; mix.update(dt);
+    // It comes in low, and then the drums come and go like a tide.
+    music.level('gate', true); music.update({ intensity: Math.min(this.fronted / 9, 1) * (0.72 + 0.2 * Math.sin(this.fronted / 11)), wrath: false, cutscene: false }, dt);
+  }
   private men = false;
   update(s: Sim, dt: number) {
-    const k = this.k; if (!k) return; const { mix, beds, voices, music, ctx } = k, P = s.player;
+    if (this.front) return; const k = this.k; if (!k) return; const { mix, beds, voices, music, ctx } = k, P = s.player;
     this.still = s.tick === this.tick && !s.cutscene ? this.still + dt : 0; this.tick = s.tick; mix.paused = this.still > 0.2 && !s.done;
     if (!this.look) this.yaw += Math.atan2(Math.sin(P.yaw - this.yaw), Math.cos(P.yaw - this.yaw)) * (1 - Math.exp(-dt * 1.5)); else this.yaw = this.look.yaw;
     mix.yaw = this.yaw; mix.ear = this.look?.p ?? { x: P.p.x, y: P.p.y + 1.5, z: P.p.z }; mix.blocked = p => s.world.ray(mix.ear, { x: p.x, y: p.y + 1.2, z: p.z }) < 0.97;

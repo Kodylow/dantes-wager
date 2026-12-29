@@ -26,7 +26,7 @@ export function flowing(turns: Seen[][]): Flow {
 export interface Verdict { machine: string; tallies: Tally[]; flow: Flow }
 export const smoothness = (f: Flow) => `${(f.late * 100).toFixed(1)}% of frames late, longest ${f.worst.toFixed(0)} ms; his sword hand stands still in ${(f.still * 100).toFixed(0)}% of the frames between two in which it moves, and leaps ${f.leaps.toFixed(0)} times a minute; the world stops ${f.stops.toFixed(0)} times a minute`;
 /** The report in words, to be copied. */
-export const written = (v: Verdict) => [`Inferno speed test. ${v.machine}`, ...v.tallies.map(t => `${WAYS[t.way]}: ${t.fps.toFixed(1)} frames a second (middle ${t.middle.toFixed(1)} ms, slow ${t.slow.toFixed(1)} ms, our own work ${t.own.toFixed(1)} ms, ${t.frames} frames)`), `How smoothly it moves: ${smoothness(v.flow)}`].join('\n');
+export const written = (v: Verdict) => [`Dante’s Wager speed test. ${v.machine}`, ...v.tallies.map(t => `${WAYS[t.way]}: ${t.fps.toFixed(1)} frames a second (middle ${t.middle.toFixed(1)} ms, slow ${t.slow.toFixed(1)} ms, our own work ${t.own.toFixed(1)} ms, ${t.frames} frames)`), `How smoothly it moves: ${smoothness(v.flow)}`].join('\n');
 
 /** The card's own name, where the browser gives it. */
 function card() {

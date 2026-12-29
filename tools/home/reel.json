@@ -1,0 +1,18 @@
+{
+  "about": "The silent reel behind the title. `take`: a film under the folder of takes. `at` and `secs` in seconds. `x`: which part of the width is kept when it is cropped, 0 left to 1 right. `flip` turns the picture about, where the subject would stand behind the title. `live` is where the page shows the player's own Dante instead, for that many seconds.",
+  "cuts": [
+    { "take": "cinematics/held/she-wolf-leaps.mp4", "at": 5.6, "secs": 2.4, "flip": true, "level": "wood" },
+    { "take": "guardians/nimrod/nimrod-second-film.mp4", "at": 5.2, "secs": 3.2, "level": "cocytus" },
+    { "take": "combat/air-fight-slaughter.mp4", "at": 0.6, "secs": 3.0, "level": "dis" },
+    { "take": "cinematics/live/farinata-rises.mp4", "at": 6.4, "secs": 3.0, "level": "heresy" },
+    { "take": "violence/river-of-blood-after-repairs.mp4", "at": 19.0, "secs": 3.8, "level": "violence" },
+    { "take": "guardians/minotaur/minotaur-first-film.mp4", "at": 95.4, "secs": 3.4, "level": "violence" },
+    { "live": 7 },
+    { "take": "cinematics/live/angel-walks-through-hell.mp4", "at": 80.0, "secs": 3.4, "level": "styx" },
+    { "take": "finishers/films/torn.mp4", "at": 1.0, "secs": 2.2, "level": "dis" },
+    { "take": "cinematics/live/cerberus-wakes.mp4", "at": 4.4, "secs": 3.0, "level": "gluttony" },
+    { "take": "violence/river-of-blood-after-repairs.mp4", "at": 81.0, "secs": 2.6, "level": "violence" },
+    { "take": "circles/film/lust-ride-the-storm.mp4", "at": 2.2, "secs": 3.2, "level": "lust" },
+    { "take": "guardians/nimrod/nimrod-second-film.mp4", "at": 148.5, "secs": 4.0, "level": "cocytus" }
+  ]
+}

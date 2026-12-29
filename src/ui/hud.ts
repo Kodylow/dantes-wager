@@ -132,8 +132,9 @@ export class Hud {
    *  The black lets a hair of light through meanwhile: what is wholly hidden is not drawn. */
   rehearse(on: boolean) { this.root.classList.toggle('rehearse', on); this.cues.rehearse(on); if (on) { this.flame.update(60, 'righteous', 0, false, true, 1); this.strike(8); this.word.textContent = STEP[2] ?? ''; this.toll.dataset.tier = '2'; } else { this.toll.classList.remove('struck'); this.word.textContent = ''; } }
 
+  onProgress: (share: number) => void = () => {};
   /** How much of what a level needs has come, 0 to 1, under the words on the black. */
-  progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
+  progress(share: number) { this.onProgress(share); this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
     if (s !== this.sim) { this.sim = s; this.way = new Way(s.level); this.coach.begin(); this.lessons.begin(); this.recall = ''; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }

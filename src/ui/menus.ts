@@ -2,7 +2,8 @@ import { CREDITS } from './credits.ts';
 import { ACTION_NAMES, ACTIONS, codeName, type ControlAction } from './input.ts';
 import { art, h } from './dom.ts';
 import type { Nav } from './nav.ts';
-import { corner, LOZENGE, pit, rule, wordmark } from './ornament.ts';
+import { corner, LOZENGE, pit, rule } from './ornament.ts';
+import { Home } from './home/home.ts';
 import { stars } from './stars.ts';
 import { cite, EPIGRAPH, LAST } from './verses.ts';
 import { SETS } from '../sim/warrior/sets.ts';
@@ -28,6 +29,7 @@ export interface Host {
   resume(): void; /** Wakes him at the last checkpoint. */ giveUp(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong. What could not be sent waits in the browser, to be saved to a file. */ note?: Noting | null;
   /** The ground covered so far, drawn `lift` metres above or below where he stands, to fit. Null before there is any. */ map(lift: number, w: number, h: number): HTMLElement | null; /** The key that opens it. */ mapKey(): string;
   /** The canto the story stands in, if another one is open now, and the way back to it. */ story(): string | null; follow(): void;
+  /** The title: show the game itself behind it or not, let sound begin, and be silent while the trailer plays. */ front: { live(on: boolean): void; woke(): void; hush(on: boolean): void };
 }
 const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
 type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals' | 'speed' | 'written' | 'book' | 'ladies' | 'asks' | 'sets' | 'arts' | 'specials' | 'moves' | 'map';
@@ -40,6 +42,9 @@ export class Menus {
   constructor(ui: HTMLElement, host: Host, nav: Nav) { this.ui = ui; this.host = host; this.nav = nav; }
 
   title() { this.trail = []; this.show('title'); }
+  /** The home screen while it is up. */ home: Home | null = null; private shut = false;
+  /** The first thing a player sees: the name alone, while the way is being opened. `home.arrived()` lets them in. */
+  splash() { this.shut = true; this.title(); }
   /** What the speed test found: a line for each way of drawing, and all of it in words to be copied. */
   speed(machine: string, rows: [string, string, string][], words: string) { this.trail = []; this.told = { machine, rows, words }; this.show('speed'); }
   private told = { machine: '', rows: [] as [string, string, string][], words: '' };
@@ -75,11 +80,15 @@ export class Menus {
   private sheet(name: string, ...kids: (HTMLElement | null)[]) { return h('section', { class: 'sheet' }, ...[0, 1, 2, 3].map(i => art(`corner c${i}`, corner())), h('h1', { id: 'menu-name' }, name), art('rule', rule()), ...kids); }
 
   private titlePage(n: HTMLElement) {
-    const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here, tale = H.cantos().find(c => c.id === H.story());
-    n.append(art('pit', pit()), h('div', { class: 'front' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Inferno' }, art('', wordmark())), h('p', { class: 'after' }, 'after the poem of Dante Alighieri'), h('nav', {},
-      going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
-      tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.sure('Begin again', 'Begin from the dark wood?', () => H.begin('wood')) : null, this.item('The training yard', () => H.yard(), 'Learn to fight'), ...this.bookItems(), this.setsItem(), this.item('Settings', () => this.open('settings')), this.item('Test the speed', () => H.gauge(), 'Fifty seconds'), ...this.noting(), this.item('Credits', () => this.open('credits')))));
-    this.light(n, H.cantos().find(c => c.id === H.here())?.tier ?? -1);
+    const H = this.host, shut = this.shut; this.shut = false; const home = this.home = new Home({
+      still: H.still(), nav: this.nav, live: H.front.live, woke: H.front.woke, hush: H.front.hush, watch: act => this.item('Watch the trailer', act), told: level => { const c = H.cantos().find(c => c.id === (level || H.here())); return { title: c?.title ?? '', canto: c?.canto ?? '' }; },
+      opened: () => { const first = n.querySelector<HTMLElement>('[data-first]'); if (shut) { this.leave?.(); this.leave = this.nav.enter(n, { guard: 300, focus: first }); } }, items: watch => this.titleItems(watch),
+    }, !shut); n.append(home.root); this.stop = () => { this.home = null; home.stop(); };
+  }
+  private titleItems(watch: HTMLElement) {
+    const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here, tale = H.cantos().find(c => c.id === H.story()); watch.classList.add('watch');
+    return [going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
+      tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, going ? this.sure('Begin again', 'Begin from the dark wood?', () => H.begin('wood')) : null, H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, watch, this.item('The training yard', () => H.yard(), 'Learn to fight'), ...this.bookItems(), this.setsItem(), this.item('Settings', () => this.open('settings'))];
   }
   /** What the cantos of a level ask, one after another. He can leave whenever he likes, and what is left stays in the book. */
   asks(level: string) { this.asking = asked(this.host.shelf, level); if (this.asking.length) { if (this.page) this.trail.push({ page: this.page, focus: '' }); this.show('asks'); } }
@@ -111,7 +120,7 @@ export class Menus {
   private settingsPage(n: HTMLElement) {
     const wrap = h('div', { class: 'groups' }); let k = 0;
     for (const g of this.host.settings()) if (g.rows.length) wrap.append(h('fieldset', {}, h('legend', {}, g.name), ...g.rows.map(r => this.row(r, `set${k++}`))));
-    n.append(this.sheet('Settings', wrap, h('nav', { class: 'foot' }, this.host.binder ? this.item('Keys and buttons', () => this.open('controls')) : null, this.item('Back', () => this.back())))); n.querySelector('input')?.setAttribute('data-first', '');
+    n.append(this.sheet('Settings', wrap, h('nav', { class: 'foot' }, this.host.binder ? this.item('Keys and buttons', () => this.open('controls')) : null, ...this.trail[0]?.page === 'title' ? [...this.noting(), this.item('Test the speed', () => this.host.gauge()), this.item('Credits', () => this.open('credits'))] : [], this.item('Back', () => this.back())))); n.querySelector('input')?.setAttribute('data-first', '');
   }
   private row(r: Row, id: string): HTMLElement {
     const note = r.note ? h('small', { id: `${id}n` }, r.note) : null, by = note ? `${id}n` : null;
