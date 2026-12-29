@@ -1,0 +1,136 @@
+import type { Object3D } from 'three/webgpu';
+import type { Sim } from '../../sim/sim.ts';
+import type { Cast, Line, Scene, Shot } from '../../story/types.ts';
+import type { V3 } from '../../sim/types.ts';
+import { angDiff, clamp } from '../../sim/math.ts';
+import { makeFigure, type Rig } from '../characters.ts';
+import type { Rail } from '../camera.ts';
+import type { OnScreen } from '../props/types.ts';
+import { alike, frame, type Frame, headOf, headroom, mixV, placeOf, project, shotLength, speaker } from './film.ts';
+import { CastLights } from './lights.ts';
+
+/** What the director may ask of the rest of the game. */
+export interface Crew {
+  /** Subtitle and voice for a new shot. */
+  line(l: Line | null): void;
+  /** How much of the picture shows through the black, 0 to 1. */
+  veil(open: number): void;
+  /** The shots are over. Ask the scene's question if it has one, then call `finish`. Called once. */
+  ask(s: Scene): void;
+  /** Hand the world back to the player. */
+  over(): void;
+}
+/** Focus for the lens, and who in the picture is a body and not stone. The image may use them or not. */
+export interface Lens { focus?: { dist: number; amount: number } | null; figures?: { x: number; y: number; z: number; r: number }[] | null }
+
+const T = {
+  close: 0.32, open: 0.55, dip: 0.26, turn: 0.75, glide: 1.25, join: 1.7,
+  /** The camera walks back to the player instead of cutting when it is this near and Dante stands this close to where he is about to move. */
+  glideFar: 16, step: 0.9,
+};
+const ease = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+interface Player { rig: Rig; yaw: number; p: V3; /** Shot he was last seen in. */ seen: number; turn: number; from: number }
+type Phase = 'close' | 'roll' | 'dip' | 'ask' | 'end';
+
+/** Plays a level's cutscenes: camera, cast, light, focus and the way in and out. One per level. It reads the sim and never changes it. */
+export class Director {
+  private rail: Rail; private root: Object3D; private sim: Sim; private crew: Crew; private lights: CastLights; private troupe = new Map<string, Player>();
+  private s: Scene | null = null; private i = 0; private t = 0; private clock = 0; private phase: Phase = 'close'; private open = 1; private push = 0; private lift: [number, number, number] = [0, 0, 0]; private step = 0; private seed = 0;
+  /** The last picture of the shot before, when this one is joined to it instead of cut. */
+  private joined: (Frame & { fov: number }) | null = null;
+  /** Seconds since the black at the end of a scene, while the picture opens again over play. */
+  private fade = 9;
+  constructor(rail: Rail, root: Object3D, sim: Sim, crew: Crew) { this.rail = rail; this.root = root; this.sim = sim; this.crew = crew; this.lights = new CastLights(root, sim.level.mood); }
+
+  /** True while the picture is the film's: the player's own body and the foes should be out of it. */
+  get rolling() { return !!this.s && this.phase !== 'close'; }
+  get scene() { return this.s; }
+  /** For props that play a part. While a question waits, the last shot stays up, finished. */
+  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; return { id: this.s.id, shot: this.i, u: this.phase === 'ask' ? 1 : Math.min(1, this.t / this.dur) }; }
+  /** Where the picture is about: shadows should be drawn round here. Null when the player is. */
+  get centre(): V3 | null {
+    if (!this.rolling) return null; const s = this.shot, u = Math.min(1, this.t / this.dur), f = frame(s, u), d = Math.hypot(f.look.x - f.eye.x, f.look.z - f.eye.z), near = s.cast?.map(c => placeOf(c, u)).filter(p => Math.hypot(p.x - f.look.x, p.z - f.look.z) < 40);
+    return near?.length ? near.reduce((a, p) => ({ x: a.x + p.x / near.length, y: a.y + p.y / near.length, z: a.z + p.z / near.length }), { x: 0, y: 0, z: 0 }) : d > 30 ? mixV(f.eye, f.look, 30 / d) : f.look;
+  }
+  private get shot(): Shot { return this.s!.shots[this.i]; }
+  private get dur() { return shotLength(this.shot); }
+
+  /** One display frame while the sim holds a cutscene. */
+  play(s: Scene, dt: number, skip: boolean) {
+    if (this.s?.id !== s.id) this.begin(s, this.sim.tick > 3 && !skip);
+    const c = this.phase; this.clock += dt; if (c === 'ask' || c === 'end') this.push += dt;
+    if (c === 'close') { this.open = Math.max(0, this.open - dt / T.close); if (this.open <= 0 || skip) this.cut(0); }
+    else if (c === 'dip') { this.open = Math.max(0, this.open - dt / T.dip); if (this.open <= 0 || skip) this.cut(this.i + 1); }
+    else if (c === 'end') { this.open = Math.max(0, this.open - dt / T.close); if (this.open <= 0 || skip) return this.leave(false); }
+    else {
+      this.open = Math.min(1, this.open + dt / T.open); if (c === 'roll') this.t += dt;
+      if (c === 'roll' && (this.t >= this.dur || skip)) { const n = s.shots[this.i + 1]; if (!n) { if (skip) this.t = this.dur; this.last(); if (!this.s) return; } else if (n.film?.cut === 'dip' && !skip) this.phase = 'dip'; else this.cut(this.i + 1); }
+    }
+    this.crew.veil(ease(this.open)); if (this.rolling) this.picture(dt);
+  }
+  /** After the player has answered, or straight away when nothing was asked. */
+  finish() {
+    if (!this.s) return; const d = this.troupe.get('dante'), P = this.sim.player.p, cam = this.rail.cam.position, near = Math.hypot(cam.x - P.x, cam.y - P.y - 1.4, cam.z - P.z);
+    const here = !!d && d.seen === this.i && Math.hypot(d.p.x - P.x, d.p.y - P.y, d.p.z - P.z) < T.step;
+    if (here && near < T.glideFar && near > 1.2 && this.sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, cam, 0.25) > 0.99) this.leave(true); else { this.phase = 'end'; this.crew.line(null); }
+  }
+  /** Drop the scene at once, as when a level is left or a run is replayed without pictures. */
+  stop() { if (!this.s) return; this.s = null; this.open = 1; this.crew.veil(1); for (const a of this.troupe.values()) a.rig.root.visible = false; }
+  /** For photographs: the shot as it stands at `u`, with nothing fading. */
+  show(s: Scene, i: number, u = 0.5) { this.begin(s, false); this.clock = 5; this.cut(clamp(i, 0, s.shots.length - 1)); this.t = this.dur * u; for (const c of this.shot.cast ?? []) for (let k = 24; k > 0; k--) { const p = placeOf(c, u - k / 30 / this.dur), g = this.troupe.get(c.who.toLowerCase())!.rig; g.root.position.set(p.x, p.y, p.z); g.pose(c.pose ?? 'stand', this.clock - k / 30); } this.open = 1; for (const a of this.troupe.values()) a.turn = 9; }
+  /** Hands focus and figures to the image, if the image has a use for them. */
+  dress(image: object) {
+    const lens = image as Lens; if (!('focus' in lens) && !('figures' in lens)) return; if (!this.rolling) { lens.focus = null; lens.figures = null; return; }
+    const s = this.shot, u = Math.min(1, this.t / this.dur), f = frame(s, u), want = s.film?.focus, who = typeof want === 'string' ? s.cast?.find(c => c.who.toLowerCase() === want.toLowerCase()) : want ? undefined : speaker(s);
+    let at = typeof want === 'object' ? want : f.look; if (who) { const p = placeOf(who, u), q = { x: p.x, y: p.y + (headOf(who) ?? 1), z: p.z }, v = project(f, s.fov ?? 42, this.rail.cam.aspect, q); if (v.z > 0.5 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1.1) at = q; }
+    const dist = Math.hypot(at.x - f.eye.x, at.y - f.eye.y, at.z - f.eye.z);
+    // A long lens on something near throws the rest soft; a wide view of a valley is sharp all through.
+    lens.focus = { dist, amount: clamp((1 - (dist - 2) / 12) * (50 / (s.fov ?? 42)), 0, 1) }; lens.figures = (s.cast ?? []).map(c => ({ ...placeOf(c, u), r: Math.max(0.75, (headOf(c) ?? 1.6) * 0.45) }));
+  }
+  dispose() { this.stop(); this.lights.dispose(); for (const a of this.troupe.values()) a.rig.root.removeFromParent(); this.troupe.clear(); }
+
+  private begin(s: Scene, close: boolean) { for (const a of this.troupe.values()) { a.rig.root.visible = false; a.seen = -9; } this.s = s; this.i = 0; this.t = this.clock = this.push = 0; this.phase = 'close'; this.open = !close ? 0 : this.fade < T.open ? ease(this.fade / T.open) : 1; this.fade = 9; this.lights.refresh(); }
+  private last() { this.phase = 'ask'; this.push = 0; const s = this.s!; if (s.choice) this.crew.ask(s); else this.finish(); }
+  private leave(glide: boolean) {
+    this.s = null; for (const a of this.troupe.values()) a.rig.root.visible = false; this.crew.line(null);
+    const cam = this.rail.cam, from = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov }; this.crew.over(); if (glide) this.rail.glide(from, T.glide); else this.fade = 0; if (glide) this.crew.veil(1);
+  }
+  /** Every frame of play. Lifts the last black. */
+  idle(dt: number) { if (this.s) this.stop(); if (this.fade >= T.open) return; this.fade += dt; this.open = 1; this.crew.veil(ease(this.fade / T.open)); }
+
+  private cut(i: number) {
+    const b = this.phase === 'roll' && i === this.i + 1 ? this.shot : null, x = this.s!.shots[i], step = this.step, end = b ? frame(b, Math.min(1, this.t / shotLength(b))) : null;
+    this.joined = b && end && !x.film?.cut && alike(b, x) ? { eye: mixV(end.eye, end.look, step), look: end.look, fov: b.fov ?? 42 } : null;
+    this.i = i; this.t = 0; this.phase = 'roll'; const s = this.shot, f = frame(s, 0); if (!this.joined) this.lights.set(f.eye, f.look, s.film);
+    for (const a of this.troupe.values()) a.rig.root.visible = false;
+    for (const c of s.cast ?? []) {
+      let a = this.troupe.get(c.who.toLowerCase());
+      if (!a) { a = { rig: makeFigure(c.who), yaw: c.yaw, p: c.p, seen: -9, turn: 9, from: c.yaw }; this.lights.dress(a.rig.root); this.root.add(a.rig.root); this.troupe.set(c.who.toLowerCase(), a); }
+      // Someone who has not moved since the last shot turns on his feet; anyone else was simply already facing that way.
+      const stayed = a.seen === i - 1 && Math.hypot(a.p.x - c.p.x, a.p.y - c.p.y, a.p.z - c.p.z) < 0.5; a.from = stayed ? a.yaw : c.yaw; a.turn = stayed && Math.abs(angDiff(c.yaw, a.from)) > 0.06 ? 0 : 9; a.seen = i; a.rig.root.visible = true; if (!stayed) this.settle(a.rig, c);
+    }
+    if (!this.joined) this.seed = i * 3.7 + s.from.x; const exact = s.film?.exact, fov = s.fov ?? 42, asp = this.rail.cam.aspect; this.lift = exact ? [0, 0, 0] : [headroom(s, 0, fov, asp), headroom(s, 0.5, fov, asp), headroom(s, 1, fov, asp)]; this.step = exact ? 0 : this.clear(s); this.crew.line(s.line ?? null);
+  }
+  /** Run a figure in before the cut, unseen: cloth hangs, and whoever is walking is already in stride. */
+  private settle(rig: Rig, c: Cast) {
+    const n = 24, h = 1 / 30; rig.root.rotation.y = c.yaw;
+    for (let k = n; k > 0; k--) { const p = placeOf(c, -k * h / this.dur); rig.root.position.set(p.x, p.y, p.z); rig.pose(c.pose ?? 'stand', this.clock - k * h); }
+  }
+  /** How far along its own view a camera left standing in rock must step to be out of it, for the whole of the shot. */
+  private clear(s: Shot) {
+    const w = this.sim.world, solids = this.sim.level.solids.filter(q => !q.hidden && w.present(q.id)).map(q => w.solid(q.id) ?? q), inside = (p: V3) => solids.some(q => { const x = p.x - q.c.x, z = p.z - q.c.z, c = Math.cos(q.yaw), n = Math.sin(q.yaw); return Math.abs(p.y - q.c.y) < q.h.y + 0.08 && Math.abs(x * c - z * n) < q.h.x + 0.08 && Math.abs(x * n + z * c) < q.h.z + 0.08; });
+    let k = 0; for (const u of [0, 0.25, 0.5, 0.75, 1]) { const f = frame(s, u), d = Math.hypot(f.look.x - f.eye.x, f.look.y - f.eye.y, f.look.z - f.eye.z) || 1; let j = k; while (j < 0.6 && inside(mixV(f.eye, f.look, j))) j += 0.15 / d; if (j < 0.6) k = j; } return k;
+  }
+  private picture(dt: number) {
+    const s = this.shot, u = Math.min(1, this.t / this.dur), f = frame(s, u); if (this.step) f.eye = mixV(f.eye, f.look, this.step);
+    // While the question waits the camera goes on creeping in, slower and slower, and the cast go on breathing.
+    if (this.push) f.eye = mixV(f.eye, f.look, 0.09 * (1 - Math.exp(-this.push / 9)));
+    let fov = s.fov ?? 42; const j = this.joined, k = j ? ease(this.t / T.join) : 1; if (j && k < 1) { f.eye = mixV(j.eye, f.eye, k); f.look = mixV(j.look, f.look, k); fov = j.fov + (fov - j.fov) * k; }
+    const [a, b, c] = this.lift, tilt = u < 0.5 ? a + (b - a) * ease(u * 2) : b + (c - b) * ease(u * 2 - 1);
+    this.rail.film(f.eye, f.look, fov, this.clock, this.seed, tilt, s.film?.hand ?? 1);
+    for (const c of s.cast ?? []) {
+      const m = this.troupe.get(c.who.toLowerCase())!, p = placeOf(c, u); m.turn += dt; m.p = p; m.yaw = m.turn < T.turn ? m.from + angDiff(c.yaw, m.from) * ease(m.turn / T.turn) : c.yaw;
+      m.rig.root.position.set(p.x, p.y, p.z); m.rig.root.rotation.y = m.yaw; m.rig.pose(c.pose ?? 'stand', this.clock);
+    }
+  }
+}

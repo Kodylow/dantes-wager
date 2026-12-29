@@ -7,6 +7,7 @@ import { Sim } from '../src/sim/sim.ts';
 import { angDiff, clamp, DT, rng } from '../src/sim/math.ts';
 import { NO_INPUT, type Input, type Level, type Solid, type V3 } from '../src/sim/types.ts';
 import { cameraOptions, Rail } from '../src/render/camera.ts';
+import { ARENAS } from '../src/sim/guardians/arenas.ts';
 import { codeName, Controls, DEFAULT_BINDINGS, DEFAULT_OPTIONS, parseControls, stick } from '../src/ui/input.ts';
 
 /** Independent of the camera's own collision code, so a bug there cannot hide itself. */
@@ -81,6 +82,31 @@ describe('the test itself', () => {
     expect(r.jerk).toBeGreaterThan(POP * 3);
   });
   it('catches a camera that ignores walls', () => { const s = new Sim(maze(), 1), r = film(s, wander(1), { seconds: 20, view: (rail, p) => ({ p: { x: p.x + Math.sin(rail.yaw) * 4.5, y: p.y + 2, z: p.z + Math.cos(rail.yaw) * 4.5 }, yaw: 0, pitch: 0 }) }); expect(r.gap).toBeLessThan(CLEAR); expect(r.blocked).toBeGreaterThan(0); });
+});
+describe('camera with guardians', () => {
+  /** Plays an arena and hands over every frame. */
+  const face = (kind: keyof typeof ARENAS, each: (s: Sim, rail: Rail, frame: number) => boolean | void, rail = new Rail()) => {
+    const s = new Sim(ARENAS[kind], 1), b = new Bot(s, EXPERT, 1); rail.cam.aspect = 16 / 9; rail.cam.updateProjectionMatrix(); rail.snap(s.player.p, s.level.yaw);
+    for (let n = 0; n < 60 * 400 && !s.done; n++) { if (s.cutscene) { s.endCutscene(); continue; } for (const e of s.step(b.think())) if (e.t === 'respawn') rail.snap(s.player.p, s.player.yaw); rail.follow(s, new Vector3(s.player.p.x, s.player.p.y, s.player.p.z), DT); rail.cam.updateMatrixWorld(); if (each(s, rail, n)) return s; } return s;
+  };
+  const turn = (rail = new Rail()) => {
+    const seen: { roll: number; asked: number; p: V3; eye: number; mid: Vector3; ahead: Vector3 }[] = [];
+    face('lucifer', (s, r) => { const h = s.guardians.camera; if (h?.roll === undefined) return seen.length > 0; const p = s.player.p; seen.push({ roll: r.cam.rotation.z, asked: h.roll, p: { ...p }, eye: r.cam.position.distanceTo(new Vector3(p.x, p.y + 0.95, p.z)), mid: new Vector3(p.x, p.y + 0.95, p.z).project(r.cam), ahead: r.cam.getWorldDirection(new Vector3()) }); }, rail);
+    const at = seen.findIndex((x, i) => i > 0 && Math.hypot(x.p.x - seen[i - 1].p.x, x.p.y - seen[i - 1].p.y, x.p.z - seen[i - 1].p.z) > 4); expect(at).toBeGreaterThan(60); return { seen, a: seen[at - 1], b: seen[at] };
+  };
+  it("rolls half over for Lucifer's turn, and the change of place cannot be seen", () => {
+    const { seen, a, b } = turn(); for (const x of seen) expect(Math.abs(x.roll - x.asked)).toBeLessThan(0.02);
+    expect(a.roll).toBeGreaterThan(3.1); expect(Math.abs(b.roll)).toBeLessThan(0.02);
+    // Both pictures look level and square into the wall, from as far off, with the body's middle in the same place.
+    expect(Math.abs(a.ahead.y)).toBeLessThan(0.02); expect(Math.abs(b.ahead.y)).toBeLessThan(0.02); expect(Math.abs(a.eye - b.eye), `${a.eye} ${b.eye}`).toBeLessThan(0.25); expect(Math.hypot(a.mid.x - b.mid.x, a.mid.y - b.mid.y)).toBeLessThan(0.05); expect(Math.hypot(b.mid.x, b.mid.y)).toBeLessThan(0.05);
+  });
+  it('keeps the horizon level through the turn with reduced motion', () => { const r = new Rail(); r.opts.reducedMotion = true; for (const x of turn(r).seen) expect(Math.abs(x.roll)).toBeLessThan(1e-6); });
+  it('draws back when asked, lifts, and comes home when it is over', () => {
+    let far = 0, asked = 0, after = 0; const rail = new Rail(), s = face('cerberus', (s, r) => { const p = s.player.p, d = r.cam.position.distanceTo(new Vector3(p.x, p.y + 1.45, p.z)), h = s.guardians.camera; if (h?.dist) { asked = Math.max(asked, h.dist); far = Math.max(far, d); } }, rail);
+    expect(s.done).toBe(true); expect(asked).toBeGreaterThan(7); expect(far).toBeGreaterThan(asked - 0.6); expect(far).toBeLessThan(asked + 2);
+    s.player.vel = { x: 0, y: 0, z: 0 }; s.guardians.all.length = 0; for (let i = 0; i < 180; i++) rail.follow(s, new Vector3(s.player.p.x, s.player.p.y, s.player.p.z), DT); after = rail.cam.position.distanceTo(new Vector3(s.player.p.x, s.player.p.y + 1.45, s.player.p.z)); expect(after).toBeLessThan(5.5);
+  });
+  it('never puts the lens inside a guardian', () => { for (const k of ['cerberus', 'minotaur'] as const) { let inside = 0, n = 0; face(k, (s, r) => { const c = r.cam.position; n++; for (const g of s.guardians.all) for (const b of g.solids) if (s.world.present(b.id)) { const dx = c.x - b.c.x, dz = c.z - b.c.z, q = Math.cos(b.yaw), w = Math.sin(b.yaw); if (Math.abs(dx * q - dz * w) < b.h.x && Math.abs(c.y - b.c.y) < b.h.y && Math.abs(dx * w + dz * q) < b.h.z) { inside++; break; } } }); expect(inside / n, `${k}: ${inside} of ${n}`).toBeLessThan(0.002); } }, 30000);
 });
 describe('camera manners', () => {
   const flat = () => { const k = new Kit(); k.slab(0, 0, 0, 400, 400, 1); return new Sim(level(k, { id: 'f', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [] })); };
