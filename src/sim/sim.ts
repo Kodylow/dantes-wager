@@ -9,6 +9,7 @@ export type { MoverState } from './movers.ts';
 import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
 import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fight.ts';
+import { Horde } from './horde/horde.ts';
 import { POWERS } from './arsenal/powers.ts';
 import { DOOM, type DoomKind } from './arsenal/doom.ts';
 import { Grasp, type Hand, type Source } from './combat/grasp.ts';
@@ -66,7 +67,7 @@ export interface Enemy {
   /** Going round something: -1 or 1 by which hand, 0 when the way is open; and how long it has been held up. */
   skirt: number; balk: number;
   /** Leaping up or down a ledge after him: where from, where to, and since when. `eye`: how long it has had that ledge before it. */
-  vault: { from: V3; to: V3; secs?: number } | null; eye: number; /** Seconds it has wanted to come and had no way. */ marooned: number;
+  vault: { from: V3; to: V3; /** Metres above the straight line, and how long. */ arc?: number; secs?: number } | null; eye: number; /** Seconds it has wanted to come and had no way. */ marooned: number;
   /** Blows taken in the present opening, when it last attacked, which way it circles, and how fast it is being driven back. */
   taken: number; last: number; side: number; push: { x: number; z: number };
 }
@@ -120,7 +121,7 @@ export class Sim {
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
   /** Blows, foes and how they answer. */
-  fight: Fight; grasp: Grasp;
+  fight: Fight; horde: Horde; grasp: Grasp;
   /** Elements, prayers and what clings to bodies. `sim.arsenal.live`, `arsenal.of(id)`, `arsenal.grace`. */
   rites: Rites;
   get arsenal() { return this.rites.arsenal; }
@@ -136,7 +137,7 @@ export class Sim {
 
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}) {
     this.choices = { ...choices };
-    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.grasp = new Grasp(this);
+    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.horde = new Horde(this); this.grasp = new Grasp(this);
     this.cp = { p: { ...level.spawn }, yaw: level.yaw };
     this.player = this.freshPlayer();
     this.enemies = level.enemies.map(s => this.freshEnemy(s));
@@ -616,6 +617,8 @@ export class Sim {
       if (free(r) && free(-r)) e.skirt = 0;
     }
   }
+  /** A group that slept until now comes. */
+  summon(group: string) { this.woken.add(group); for (const e of this.enemies) if (e.spawn.group === group && e.state === 'dormant') { e.state = 'chase'; e.t = 0; e.seen = 1; this.fight.token = Math.max(this.fight.token, T.rhythm.first); this.emit({ t: 'alert', p: { ...e.p } }); } }
   sieged(e: Enemy) { return this.siegeGroups.has(e.spawn.group); }
   /** Not yet aware: on patrol, watching and listening. */
   idle(e: Enemy, d: number, to: number, walk: (yaw: number, sp: number) => unknown) {
@@ -694,10 +697,10 @@ export class Sim {
     this.fired = new Set(s.fired); this.seenScenes = new Set(s.seen); this.armed = new Map(s.armed); this.strikeOn = new Map(s.strikes); this.woken = new Set(s.woken); this.taken = new Set(s.taken); this.objective = s.objective;
     this.fallen.clear(); this.crumbling.clear(); this.off = new Set(s.off); for (const id of this.solidIds) this.present(id, this.isOn(id));
     this.movers.forEach((m, i) => { [m.clock, m.travel] = s.movers[i]; m.on = this.isOn(m.id); m.c = this.tracks.get(m.solid)!.track.at(m.clock); m.prev = { ...m.c }; m.vel = v(); this.world.place(m.solid, m.c); });
-    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.fight.reset(); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.mercy = this.stale = 0; for (const b of BTNS) this.buf[b] = 0;
+    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.fight.reset(); this.horde.reset(); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.mercy = this.stale = 0; for (const b of BTNS) this.buf[b] = 0;
     // Groups already cleared stay cleared; everyone else resets.
     this.enemies = this.enemies.map(e => {
-      if (this.groupCleared(e.spawn.group)) return e;
+      if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
@@ -796,7 +799,7 @@ export class Sim {
       case 'checkpoint': this.cpWanted = true; break;
       case 'objective': this.objective = a.text; this.emit({ t: 'objective', p: { ...P.p }, text: a.text }); break;
       case 'hint': this.hint = a.text; this.emit({ t: 'hint', p: { ...P.p }, text: a.text }); break;
-      case 'spawn': this.woken.add(a.group); for (const e of this.enemies) if (e.spawn.group === a.group && e.state === 'dormant') { e.state = 'chase'; e.t = 0; e.seen = 1; this.fight.token = Math.max(this.fight.token, T.rhythm.first); this.emit({ t: 'alert', p: { ...e.p } }); } break;
+      case 'spawn': this.summon(a.group); break;
       case 'strikes': if (a.on) this.strikeOn.set(a.id, 0); else { this.strikeOn.delete(a.id); this.strikes = []; } break;
       case 'heal': P.hp = T.hp; break;
       case 'dive': this.dive(a.to); break;
