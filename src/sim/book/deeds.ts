@@ -44,7 +44,7 @@ const FIGHT: Record<string, [Sum | Best, number][]> = {
 };
 /** Whom the road brings him to, and whom he has to look for. Answers that shut each other out are left alone. */
 const MET: Record<string, { road: string[]; hidden: string[] }> = {
-  wood: { road: ['wood.waking', 'wood.leopard', 'wood.lion', 'wood.wolf', 'wood.ahead', 'wood.virgil', 'wood.refusal'], hidden: ['wood.star', 'wood.hound'] },
+  wood: { road: ['wood.waking', 'wood.leopard', 'wood.lion', 'wood.wolf', 'wood.ahead', 'wood.virgil', 'wood.road', 'wood.refusal'], hidden: ['wood.star', 'wood.hound'] },
   gate: { road: ['gate.inscription', 'gate.neutrals', 'gate.charon', 'gate.swoon'], hidden: ['gate.choir', 'gate.refusal'] },
   limbo: { road: ['limbo.wake', 'limbo.sighs', 'limbo.poets', 'limbo.summit', 'limbo.heroes', 'limbo.others', 'limbo.makers', 'limbo.family', 'limbo.lofty', 'limbo.small', 'limbo.leave'], hidden: ['limbo.apart', 'limbo.orpheus'] },
   lust: { road: ['lust-minos', 'lust-storm', 'lust-dido', 'lust-cleopatra', 'lust-helen', 'lust-francesca'], hidden: ['lust-judged', 'lust-semiramis', 'lust-achilles', 'lust-book'] },

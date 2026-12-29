@@ -7,6 +7,7 @@ import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { stoneMat } from './stone.ts';
 import { open, watch } from './view.ts';
+import { GREEN } from '../../../story/limbo.ts';
 import { mx_noise_float } from '../../noise.ts';
 
 export function fire(rand: Rand) {
@@ -53,7 +54,10 @@ export function meadow(rand: Rand) {
   const mat = new MeshStandardNodeMaterial({ roughness: 0.8, side: DoubleSide }), up = positionGeometry.y.mul(2.5), i = float(instanceIndex); mat.positionNode = positionLocal.add(vec3(sin(time.mul(1.05).add(i.mul(0.01))).mul(0.05).mul(up), 0, sin(time.mul(0.7).add(i.mul(0.013))).mul(0.04).mul(up)));
   mat.colorNode = mix(vec3(0.03, 0.075, 0.03), vec3(0.2, 0.36, 0.1), up).mul(mx_noise_float(positionWorld.mul(0.5)).mul(0.5).add(0.9));
   const im = new InstancedMesh(blade, mat, n), o = new Object3D(), e = pol(EMPTY.a, EMPTY.r); let c = 0; while (c < n) { const a = rand() * 6.2832, r = 4.8 + Math.sqrt(rand()) * 19.6; if (r > 24.4) continue; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.hypot(x - e.x, z - e.z) < 2.6 * rand() + 0.8) continue; o.position.set(x, y, z); o.rotation.y = rand() * 6.28; o.scale.setScalar(0.55 + rand() * 0.75); o.updateMatrix(); im.setMatrixAt(c++, o.matrix); }
-  im.frustumCulled = false; im.receiveShadow = true; g.add(im); return g;
+  im.frustumCulled = false; im.receiveShadow = true; g.add(im);
+  // One patch down in the grey field, no wider than a woman's gown and the light round it, that never lost the green it took from her (Canto 2).
+  const m = 520, live = mat.clone(); live.colorNode = mix(vec3(0.05, 0.13, 0.03), vec3(0.34, 0.62, 0.16), up); live.emissiveNode = vec3(0.09, 0.14, 0.03).mul(up); const patch = new InstancedMesh(blade, live, m); for (let k = 0; k < m; k++) { const a = rand() * 6.2832, r = 1.15 * Math.sqrt(rand()); o.position.set(GREEN.x + Math.sin(a) * r, 0, GREEN.z + Math.cos(a) * r * 0.85); o.rotation.y = rand() * 6.28; o.scale.setScalar((0.5 + rand() * 0.4) * (1.15 - r * 0.45)); o.updateMatrix(); patch.setMatrixAt(k, o.matrix); }
+  patch.computeBoundingSphere(); patch.receiveShadow = true; g.add(patch); return g;
 }
 
 /**
