@@ -19,11 +19,11 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .rule { color: #c9ae80 } .rule svg { display: block; width: min(340px, 70%); margin: auto }
 
 /* --- while playing ------------------------------------------------------- */
-#ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
-#ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
+#ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
+#ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
 #ui > .card.on { transition-duration: 1.4s }
 #ui.covered > :not(.menu, .curtain) { visibility: hidden }
-#ui.scene > :is(.status, .obj, .prompt, .ward, .held, .sin, .hint, .cues, .card, .saved) { visibility: hidden }
+#ui.scene > :is(.status, .obj, .prompt, .ward, .held, .sin, .toll, .lesson, .hint, .cues, .card, .saved) { visibility: hidden }
 
 .status { position: absolute; left: var(--edge); bottom: var(--foot); width: 236px }
 .ire { position: relative; width: 128px; margin: 0 0 6px 6px } .plain .ire { display: none }
@@ -135,6 +135,17 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .held[data-what=fire] .what { stroke: #ffb35c } .held[data-what=water] .what { stroke: #9fc3d4 } .held[data-what=ice] .what { stroke: #cfe9f5 } .held[data-what=light] .what { stroke: #fff0b8 } .held.hot .heat { stroke: #ff5a36; stroke-width: 4.4 } .held.hot svg { animation: strain .1s infinite alternate }
 /* A sin named and let go */
 .sin { position: absolute; top: 20%; left: 0; right: 0; padding: 22px 6vw; text-align: center; font-size: 18px; font-style: italic; color: #dcd3c0; background: radial-gradient(closest-side, #000a, #0006 55%, #0000) } .sin .big { font-size: 38px; font-style: normal; color: #e8f1f5; letter-spacing: .04em }
+/* The streak: a numeral cut in stone and filled with blood, which runs out of it while nobody dies */
+.toll { position: absolute; right: var(--edge); top: 30%; text-align: right; line-height: 1; transition-duration: .5s !important } .toll .num { position: relative; display: inline-block; font-size: calc(clamp(58px, 8.4vw, 112px) * min(1, 4.6 / max(4.6, var(--n, 1)))); letter-spacing: .02em; font-weight: 700; font-variant-numeric: lining-nums; transform-origin: 100% 55% }
+.toll .cut { color: transparent; background: linear-gradient(168deg, #f1e8d6, #b9ae9a 45%, #81786a 78%, #a89d8b); background-clip: text; -webkit-background-clip: text; text-shadow: none; filter: drop-shadow(0 1px 0 #f4ead8a0) drop-shadow(0 -2px 0 #0a0706) drop-shadow(0 0 9px #000c) }
+.toll .blood { position: absolute; inset: 0; color: transparent; text-shadow: none; background: linear-gradient(#ff7a4e, #e02a18 45%, #a3130d); background-clip: text; -webkit-background-clip: text; clip-path: inset(calc((1 - var(--left, 0)) * 76% + 10%) -10px -10px -10px); transition: clip-path .12s linear }
+.toll .drip { display: block; height: 2px; margin: 4px 0 0 auto; width: calc(var(--left, 0) * 132px); background: #d8321f; box-shadow: 0 0 6px #000 } .toll.ebb .drip { background: #8d5145 } .toll p { white-space: nowrap; transform-origin: 100% 50%; font-size: 27px; font-style: italic; letter-spacing: .03em; color: #ffe3c4; margin-top: 7px !important; opacity: 0; transition: opacity .5s } .toll p.on { opacity: 1; transition-duration: .06s }
+.toll.struck .num { animation: chisel .2s cubic-bezier(.1, .8, .3, 1) } @keyframes chisel { 0% { transform: scale(1.42) rotate(-2.5deg); filter: brightness(2.6) } 45% { transform: scale(.95) rotate(.6deg) } 100% { transform: none } }
+.toll[data-tier='2'] .num { scale: 1.12 } .toll[data-tier='3'] .num { scale: 1.26 } .toll:is([data-tier='2'], [data-tier='3']) .cut { filter: drop-shadow(0 1px 0 #ffd9a0) drop-shadow(0 -2px 0 #0a0706) drop-shadow(0 0 14px #b3180ecc) } .toll .num { transition: scale .25s }
+.toll.step p { animation: brand .5s cubic-bezier(.1, .9, .3, 1) } @keyframes brand { from { transform: scale(1.55); filter: brightness(3) } } .toll.step .drip { animation: slash .45s ease-out } @keyframes slash { from { width: 26vw; height: 4px; filter: brightness(2.6) } }
+.toll.lost .num { transform: translateY(12px); filter: grayscale(1) brightness(.5) }
+/* What the hand may do now */
+.lesson { position: absolute; bottom: 4.5%; width: 100%; text-align: center; font-size: 21px } .lesson span { margin: 0 1.1em 0 .45em } .lesson em { margin-right: .45em; color: #d9ccb4 }
 /* What may be asked for */
 .gifts { display: none; margin-top: 5px } .gifts.on { display: block } .grace svg { display: block; width: 100%; height: 5px; overflow: visible; filter: drop-shadow(0 0 3px #000) } .grace path { fill: none; vector-effect: non-scaling-stroke } .grace .bed { stroke: #0b0605cc; stroke-width: 4 } .grace .run { stroke: #f0c869; stroke-width: 2; clip-path: inset(-3px var(--g, 100%) -3px 0); transition: clip-path .3s }
 .ask { display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: .3em; margin-top: 4px; font-size: 16px; opacity: .55 } .ask.able { opacity: 1; color: #fff0c4 } .ask em { color: var(--gold); font-size: 14px } .ask kbd { font-size: 12px; justify-self: start } .ask.refused { animation: deny .34s } @keyframes deny { 20%, 60% { transform: translateX(-5px) } 40%, 80% { transform: translateX(5px) } }

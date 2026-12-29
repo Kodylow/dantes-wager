@@ -1,0 +1,33 @@
+# Long finishers
+Four to five and a half seconds, two bodies locked together, cut like a film, with one moment that makes somebody watching shout. Data in the sim, bodies in the renderer, one player for all of them.
+
+## To add one
+1. `src/sim/combat/executions/<id>.ts`: `export const <id> = make({ ... })`, and a line in `index.ts` there. The id is that name everywhere. Copy `scissors.ts`.
+   - `gap`: metres between them at the start, face to face. `dur`, `kill`: seconds. `end`: where he has got to when it is over, on the stage, and degrees turned to his left.
+   - `beats`: what happens when. `kind` picks the effect and the sound; `ticks` holds both bodies that many 1/60 s; `slow: [share of speed, seconds of the clip]`; `on` is a bone (`foe.Neck2`) or a sword's point (`hero.tip`); `way` is where the blood goes. The beat at `kill` says what is `lost`.
+   - `on`, `room`, `when`, `tier`: which foe, how much floor, what the place must offer (`fire`, `wall`, `ledge`, `pair`, `behind`, `last`, `lying`). `pick()` knows no names.
+   - `verdict`: what Dante says. `says` are line ids of `src/story/verdicts.ts`; `blow` is the place in `stops` of the blow that ends the sentence; `after: true` is said over the body.
+   - `shots`: from 0 to `dur` without a gap. The stage: he starts at the origin looking along -Z, his right is +X, the foe is at z = -gap.
+2. `src/render/body/executions/<id>.ts`: `export const <id>: Cut`, and a line in `index.ts`.
+   - Recorded: `takes: takes('<id>', dur)`. The clips are `finish/<id>/hero` in hero.glb and `finish/<id>/foe` in the foe's file, on one clock, and are shown exactly as recorded. `binds` then only moves swords: `{ do: 'carry', of: 'foe', by: 'hero.L', from, to }` puts the foe's sword in his left hand.
+   - Keyed: `hero: H(bars, leftFoot, rightFoot)`, `foe: F(...)` from `kit.ts`, and `binds` for every contact (`bind.ts` has the list).
+3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`.
+
+The clock is `sim.player.t`, in seconds of the clip, and the id is `sim.player.fin.id`. Slow motion changes how fast that clock runs (`pace(entry, t)`), never the clock's meaning.
+
+## To film one
+Open the pictures and look at them; port, folder and size are options.
+- `node tools/execution.mjs <id> --at 0.3,0.7,1.5`: moments through its own camera, on one sheet.
+- `--view side|other|front|back|top|quarter --light 1`: from a fixed place, to judge the bodies. Do this first.
+- `--film`: an mp4 as it is seen, stops and slow motion included, and a sheet of five frames a second.
+
+It runs in the arena through the real game, whether or not the sim offers it yet.
+
+## What good looks like
+- At a glance, and at twice the speed, every shot says what the hands and the steel are doing. If a cloak or a back fills the lens, move the lens.
+- Cut on contact. Low rather than high. Five to seven shots; none under 0.3 s but for a hit.
+- Keep to one side of the line between them. Cross it on a contact, if it buys something.
+- One still: slow, one push in, the victim's face and the threat both in the frame. Hold on its fear. Then the kill at full speed and whole, in a wider shot, with what comes off leaving the frame.
+- The rest is weight: a stop on each contact, dust where a knee lands, blood that goes the way the blade went.
+- No human faces close: hoods, helms, hands, backs.
+- With reduced motion the player drops the shortest cuts, the shake, the roll and the soft focus by itself.
