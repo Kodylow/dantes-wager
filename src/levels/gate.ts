@@ -7,7 +7,7 @@ import { at, Kit, level, zone } from './kit.ts';
 /** NEEDS, in models and materials, when the arena is proved: running dead (naked, wasp-stung, 3 bodies, 2 ages, run and stumble clips);
  *  the waiting dead (cloaked and bare, huddled, weeping); three neutral angels, backs only, wings folded; the great refusal, seated, back only;
  *  iron net or lattice 3.6 x 9 m with chains; ship's chain by the metre; aqueduct pier 6.6 m, broken voussoirs, fallen arch; rock pinnacle; wet clay road trodden by feet;
- *  the Gate's stone, carved jambs; the barge: ribs, planking, mast, yard, oar 9 m, lantern; Charon: cloak, hands, oar, eyes of coal; hornet and wasp swarms; a camera zone that turns an idle view toward a named point (Charon at the last prompt, the lantern across the wind); ragged blank banner. */
+ *  the Gate's stone, carved jambs; the barge: ribs, planking, mast, yard, oar 9 m, lantern; Charon: cloak, hands, oar, eyes of coal; hornet and wasp swarms; ragged blank banner. */
 import { shore } from './gate/shore.ts';
 import { BARGE, barge } from './gate/barge.ts';
 import { gyre } from './gate/gyre.ts';
