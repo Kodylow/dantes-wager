@@ -46,7 +46,13 @@ export interface NimrodSpec extends Base {
   /** Where his spine meets the floor of the court, and the way he faces: at yaw 0 he looks to +Z. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The Minotaur at his full size: the cow, the Labyrinth, the horn, the bare fists and the slide. Rules and measures: `asterion/plan.ts`. */
+export interface AsterionSpec extends Base {
+  kind: 'asterion';
+  /** The middle of his court. At yaw 0 Dante comes in from +Z and the slide goes down towards -Z. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
@@ -96,6 +102,8 @@ export interface Host {
   strike(p: V3, r: number, dur: number, dmg: number): void;
   /** Kills whoever of the level's foes stands within `r`: a guardian's weight spares nobody. */
   crush(p: V3, r: number): void;
+  /** Calls up as many of a sleeping group as there are places, and sets them there. */
+  raise(group: string, at: V3[]): void;
   /** Wears health away without a blow. */
   wear(dmg: number): void;
   /** Nothing can touch the player now: a dodge, a leap, a finisher. */
@@ -107,6 +115,8 @@ export interface Host {
   say(e: 'hint' | 'objective', text: string): void;
   /** Tell the picture and the sound. */
   cue(what: string, p: V3, k?: number): void;
+  /** Nobody is dull with this before him: anger stays out of the sullen band, which would grey the picture and blunt his blows. */
+  rouse(): void;
   addIre(d: number): void;
 }
 

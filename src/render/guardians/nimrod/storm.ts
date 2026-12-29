@@ -2,7 +2,7 @@ import { Color, Group, type Material, type Mesh, PointLight } from 'three/webgpu
 import type { Sim } from '../../../sim/sim.ts';
 import type { V3 } from '../../../sim/types.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
-import { K, type Nimrod } from '../../../sim/guardians/nimrod.ts';
+import { K, RIDES, type Nimrod } from '../../../sim/guardians/nimrod.ts';
 import { elbowOf, N, RAMP, shoulderOf, side, STRIDE, wristOf, WOUNDS, type Wound } from '../../../sim/guardians/nimrod/plan.ts';
 import { clamp, lerp } from '../../../sim/math.ts';
 import type { NimrodPart } from '../nimrod.ts';
@@ -16,7 +16,7 @@ import { Blood, Gale, Mist } from './storm-air.ts';
 import { Jets, Marks, MARK } from './storm-ground.ts';
 
 type RGB = readonly [number, number, number];
-const FIRE: RGB = [2.8, 0.95, 0.22], COAL: RGB = [2.6, 0.7, 0.14], PITCH: RGB = [0.012, 0.009, 0.008], GORE: RGB = [0.16, 0.006, 0.006], BRICK: RGB = [0.13, 0.062, 0.038];
+const FIRE: RGB = [2.8, 0.95, 0.22], COAL: RGB = [2.6, 0.7, 0.14], PITCH: RGB = [0.012, 0.009, 0.008], GORE: RGB = [0.16, 0.006, 0.006], BRICK: RGB = [0.13, 0.062, 0.038], CLAY: RGB = [0.3, 0.24, 0.2];
 const SCARS = 8, SCAR = 2.6, TAU = Math.PI * 2, smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 /** Everything about him that is not flesh or stone: the mist, his breath, his weight on the ground, the fire in him, and the blood he brings down out of heaven.
  *  Reads the sim and never writes to it. Ten draws at most, and three lights. `root` is his frame; `free` inside it is the world's, for whatever is placed by events. */
@@ -80,7 +80,10 @@ class Storm implements NimrodPart {
       case 'roar': { const d = this.fore(); this.blown = 0; this.gale.burst(p, d.x, d.z, g.spec.p.y, 1.2, 1.5); this.gust = 1.9; this.shock.hit(p, 0.6, 0.5); this.quake(1.7, this.hero); this.embers(p, 90, 6, 3, 9, 3, 0.12); this.sparks(p, 70, 30, 0.14, 1.5, d.x, 0.1, d.z, 0.5, -1e4); this.light(p, 3600, 0); break; }
       case 'inhale': this.embers(p, 10, 3, 2, 1, 1); break;
       case 'horn': { const h = this.wind(); this.gale.burst(p, h.x, h.z, e.k ? RAMP[RAMP.length - 1].p.y + g.spec.p.y : g.spec.p.y, 1.25, 1.35); this.shock.hit(p, 0.55, 0.45); this.quake(1.6, this.hero); this.sparks(p, 60, 34, 0.12, 1.3, h.x, -0.2, h.z, 0.45, -1e4); this.light(p, 3200, 0); break; }
-      case 'cut': this.sparks(p, 16, 9, 0.04, 0.6, 0, 0.5, 0, 0.9, y - 1.2); this.pitch(p, 9, 7, 0, 0.7, 0, 0.7); this.flames(p, 3, 0.3, 3, 0.2, 0.25, 0, 1, 0, 0.5); this.torch.position.set(p.x, p.y + 0.4, p.z); this.burnt = Math.max(this.burnt, 0.5); break;
+      case 'cut': if (g.act?.mark === 'wall') {
+        // Brick that burns. Each blow lets out more of what is behind it.
+        const k = e.k ?? 0.3, m = g.mine(p), l = Math.hypot(m.x, m.z) || 1, d = this.turned(m.x / l, m.z / l), dx = d.x, dz = d.z; this.a.x = p.x; this.a.y = y + 0.3; this.a.z = p.z; this.grit(this.a, 16 + Math.round(26 * k), 9 + 9 * k, 0.4 + 0.3 * k, y - 1.2, BRICK, dx * 0.5, 0.8, dz * 0.5, 0.9); this.sparks(this.a, 26 + Math.round(50 * k), 12 + 10 * k, 0.06, 0.9, dx * 0.4, 0.6, dz * 0.4, 0.9, y - 1.2); this.flames(this.a, 5 + Math.round(12 * k), 0.8, 6 + 8 * k, 0.5 + 0.7 * k, 0.4, dx * 0.5, 0.7, dz * 0.5, 0.5); this.billow(this.a, 3, 0.8, 2, 0.6, 0.8, 0.4); this.light(p, 500 + 1300 * k, 1); this.quake(0.35 + 0.5 * k, p); break;
+      } this.sparks(p, 16, 9, 0.04, 0.6, 0, 0.5, 0, 0.9, y - 1.2); this.pitch(p, 9, 7, 0, 0.7, 0, 0.7); this.flames(p, 3, 0.3, 3, 0.2, 0.25, 0, 1, 0, 0.5); this.torch.position.set(p.x, p.y + 0.4, p.z); this.burnt = Math.max(this.burnt, 0.5); break;
       case 'opened': this.sparks(p, 60, 15, 0.08, 1.1, 0, 0.9, 0, 0.7, 0); this.flames(p, 22, 1.8, 7, 0.6, 0.45, 0, 1, 0, 0.5); this.pitch(p, 26, 11, 0, 0.9, 0, 0.6); this.light(p, 3600); this.quake(0.7, p, 1); break;
       case 'caught': this.quake(0.9, p, 1); this.billow(p, 8, 2, 3, 0.9, 1, 0.5, 0); break;
       case 'loosed': case 'thrown': this.pitch(p, 22, 10, 0, 0.6, 0, 0.8); this.sparks(p, 40, 12, 0.06, 0.8, 0, 0.6, 0, 0.8, 0); this.quake(0.8, p, 1); break;
@@ -88,14 +91,31 @@ class Storm implements NimrodPart {
       case 'loose': this.quake(0.8, this.hero, 1); this.ring(p, 20, 1, 14, 1.4, 1, 0.5, -1e4); break;
       case 'shaft': this.ring(p, 26, 1.2, 15, 1.1, 1.3, 0.65, y); this.grit(p, 34, 13, 0.3, y, this.dust); this.sparks(p, 26, 14, 0.07, 0.7, 0, 0.6, 0, 0.8, y); this.pitch({ x: p.x, y: y + 0.6, z: p.z }, 36, 12, 0, 0.55, 0, 0.85, GORE); this.mark(p, 3.6); this.light(p, 1900); this.quake(0.95, p); break;
       case 'shaft-breaks': this.billow({ x: p.x, y: y + 2, z: p.z }, 12, 1.6, 2, 1.1, 1.3, 0.6, y); this.grit({ x: p.x, y: y + 4, z: p.z }, 40, 7, 0.5, y, BRICK); break;
-      case 'pierced': this.pitch({ x: p.x, y: y + 1, z: p.z }, 40, 14, 0, 1, 0, 0.5); this.pitch({ x: p.x, y: y + 1, z: p.z }, 24, 12, 0, 1, 0, 0.6, GORE); this.flames(p, 22, 2, 12, 1.6, 0.8, 0, 1, 0, 0.35); this.sparks(p, 70, 18, 0.09, 1.2, 0, 1, 0, 0.5, 0); this.light(p, 5200, 4); this.quake(1.2, p, 1); this.shock.hit(p, 0.4, 0.2); break;
+      case 'pierced': this.pitch({ x: p.x, y: y + 1, z: p.z }, 40, 14, 0, 1, 0, 0.5); this.pitch({ x: p.x, y: y + 1, z: p.z }, 24, 12, 0, 1, 0, 0.6, GORE);  this.sparks(p, 60, 18, 0.07, 1.1, 0, 1, 0, 0.7, 0); this.light(p, 1100, 4); this.quake(1.2, p, 1); this.shock.hit(p, 0.4, 0.2); break;
       case 'spout': this.quake(0.9, this.hero); this.light(p, 6000, 0); break;
       case 'punch-tell': this.sparks(p, 20, 6, 0.06, 0.8, 0, 0.3, 0, 1, y - 2); this.quake(0.3, p); break;
-      case 'punch': { const m = g.mine(p), l = Math.hypot(m.x, m.z) || 1, d = this.turned(m.x / l, m.z / l); this.a.x = p.x - d.x * 4.4; this.a.y = y; this.a.z = p.z - d.z * 4.4; this.grit(this.a, 90, 22, 0.75, y - 1.7, BRICK, d.x, 0.35, d.z, 0.6); this.flames(this.a, 30, 2.4, 20, 2, 0.6, d.x, 0.15, d.z, 0.35); this.sparks(this.a, 80, 28, 0.1, 1.1, d.x, 0.25, d.z, 0.5, y - 1.7); this.ring(p, 26, 1, 15, 1.6, 1.4, 0.7, y - 1.9); this.light(p, 6500, 0); this.quake(1.35, p, 0.3); this.shock.hit(p, 0.55, 0.22); break; }
+      case 'punch': { const m = g.mine(p), l = Math.hypot(m.x, m.z) || 1, d = this.turned(m.x / l, m.z / l); this.a.x = p.x - d.x * 4.4; this.a.y = y; this.a.z = p.z - d.z * 4.4; this.grit(this.a, 90, 22, 0.75, y - 1.7, BRICK, d.x, 0.35, d.z, 0.6); this.flames(this.a, 30, 2.4, 20, 2, 0.6, d.x, 0.15, d.z, 0.35); this.sparks(this.a, 80, 28, 0.1, 1.1, d.x, 0.25, d.z, 0.5, y - 1.7); this.ring(p, 26, 1, 15, 1.6, 1.4, 0.7, y - 1.9); this.light(p, 2166, 0); this.quake(1.35, p, 0.3); this.shock.hit(p, 0.55, 0.22); break; }
       case 'phase-babel': this.quake(1.5, this.hero, 1); break;
       case 'collapse': this.quake(1.1, this.hero); break;
       case 'stone-falls': this.billow({ x: p.x, y: y - 1.5, z: p.z }, 7, 2.6, -1, 1.8, 1.8, 0.65); this.grit({ x: p.x, y: y - 1, z: p.z }, 9, 4, 0.6, -1e4, BRICK, 0, 0.3, 0); this.embers(p, 4, 2.5, 1, 3, 1.6); this.quake(0.32, p); break;
-      case 'severed': { this.pitch(p, 60, 15, 0, 0.5, 0, 0.9); this.flames(p, 46, 3, 17, 2.6, 1, 0, 0.8, 0, 0.7); this.sparks(p, 130, 27, 0.12, 1.6, 0, 0.6, 0, 0.9, 0); this.embers(p, 40, 4, 3, 8, 2.6, 0.12); this.light(p, 14000, 0); this.star(p, 16, 0.25, 1.8); this.quake(1.5, this.hero); this.shock.hit(p, 0.8, 0.35); break; }
+      case 'severed': { this.pitch(p, 60, 15, 0, 0.5, 0, 0.9); this.flames(p, 18, 3, 15, 1.5, 0.7, 0, 0.8, 0, 0.8); this.sparks(p, 130, 27, 0.12, 1.6, 0, 0.6, 0, 0.9, 0); this.embers(p, 40, 4, 3, 8, 2.6, 0.12); this.light(p, 2600, 0); this.star(p, 9, 0.16, 1.2); this.quake(1.5, this.hero); this.shock.hit(p, 0.8, 0.35); break; }
+      case 'fist-bursts': {
+        const m = g.mine(p), l = Math.hypot(m.x, m.z) || 1, d = this.turned(m.x / l, m.z / l), dx = d.x, dz = d.z; this.grit(p, 130, 24, 0.9, y - 1.8, BRICK, dx * 0.7, 0.6, dz * 0.7, 0.9); this.grit(p, 40, 12, 1.5, y - 1.8, BRICK, dx * 0.4, 0.7, dz * 0.4, 1); this.flames(p, 40, 2.6, 19, 2.2, 0.7, dx * 0.6, 0.4, dz * 0.6, 0.6); this.sparks(p, 130, 30, 0.1, 1.4, dx * 0.5, 0.4, dz * 0.5, 0.9, y - 1.8); this.embers(p, 40, 3, 3, 8, 2.4, 0.12); this.ring(p, 30, 1, 17, 1.6, 1.4, 0.6, y - 1.8); this.star(p, 11, 0.2, 1.6); this.light(p, 6000, 1); this.quake(1.5, p); this.shock.hit(p, 0.65, 0.28); break;
+      }
+      case 'ripped': this.pitch(p, 60, 17, 0, 0.8, 0, 0.8, GORE); this.pitch(p, 36, 13, 0, 0.9, 0, 0.7); this.grit(p, 46, 15, 0.4, 0, CLAY, 0, 0.9, 0, 0.9); this.sparks(p, 60, 17, 0.08, 1, 0, 0.8, 0, 0.8, 0); this.flames(p, 16, 1.6, 11, 1, 0.6, 0, 1, 0, 0.5); this.ring(p, 22, 1.4, 14, 1.3, 1.2, 0.5, 0); this.light(p, 2600, 2); this.quake(1.25, p, 1); this.shock.hit(p, 0.45, 0.24); break;
+      case 'recoil': this.ring(p, 26, 2.4, 13, 1.2, 1, 0.5, 0); this.grit(p, 34, 11, 0.32, 0, CLAY, 0, 0.8, 0, 1); this.pitch(p, 22, 10, 0, 0.8, 0, 0.8); this.sparks(p, 26, 12, 0.06, 0.7, 0, 0.7, 0, 0.8, 0); this.quake(0.8, p, 1); break;
+      case 'merlon': { const h = this.wind(), far = e.k ?? 0; this.grit(p, 110, 25, 0.85, y - 2, BRICK, h.x, 0.28, h.z, 0.45); this.grit(p, 26, 15, 1.7, -1e4, BRICK, h.x, 0.35, h.z, 0.4); this.billow(p, 16, 1.8, 3, 1.4, 1.5, 0.6); this.sparks(p, 50, 26, 0.08, 1, h.x, 0.15, h.z, 0.5, y - 2); this.light(p, 1500, 1); this.quake(1.3 + far * 0.3, this.hero, 0.3); this.shock.hit(p, 0.55, 0.26); break; }
+      case 'swat-tell': this.quake(0.35, p, 1); break;
+      case 'swat': this.grit(p, 40, 15, 0.3, -1e4, CLAY, 0, 0.7, 0, 1); this.pitch(p, 24, 12, 0, 0.6, 0, 0.9); this.sparks(p, 46, 17, 0.07, 0.8, 0, 0.6, 0, 1, -1e4); this.billow(p, 6, 1.4, 2, 0.8, 0.8, 0.5); this.quake(1.6, p, -0.4); this.shock.hit(p, 0.7, 0.25); break;
+      case 'swat-miss': {
+        // It goes by a hand's breadth over him and takes the skin off his own arm.
+        const o = g.ride?.hand === 'L' ? 1 : -1, d = this.turned(o, 0), dx = d.x, dz = d.z; this.a.x = p.x + dx * 1.5; this.a.y = y + 1.4; this.a.z = p.z + dz * 1.5; this.grit(this.a, 44, 17, 0.34, -1e4, CLAY, dx, 0.45, dz, 0.5); this.sparks(this.a, 60, 21, 0.07, 0.8, dx, 0.25, dz, 0.45, -1e4); this.pitch(this.a, 14, 11, dx, 0.4, dz, 0.4);
+        const R = this.bits.rand; for (let i = 0; i < 16; i++) this.bit(KIND.smoke, p.x + dx * (R() * 4 - 5), y + 1.3 + R() * 1.6, p.z + dz * (R() * 4 - 5) + (R() - 0.5) * 2, dx * (15 + R() * 12), 0.5 + R(), dz * (15 + R() * 12), 0.5 + R() * 0.4, 0.4 + R() * 0.4, 1.8 + R(), this.dust, 0.3, 0, 1.6, 0.9); this.quake(1.05, p, 0.2); this.shock.hit(this.a, 0.5, 0.2); break;
+      }
+      case 'flay-heave': case 'strap-heave': case 'ruin-heave': {
+        const k = e.k ?? 0.4; if (e.what === 'ruin-heave') { this.grit(p, 12 + Math.round(20 * k), 8, 0.2, -1e4, CLAY, 0, 0.5, 0, 1); this.sparks(p, 14 + Math.round(26 * k), 12 + 7 * k, 0.035, 0.6, 0, 0.3, 0, 1, -1e4); this.quake(0.45 + 0.5 * k, p, 1); break; }
+        this.a.x = p.x; this.a.y = y + 0.1; this.a.z = p.z; this.gash(this.a, 0.25 + 0.45 * k); this.grit(this.a, 14 + Math.round(30 * k), 7 + 7 * k, 0.24 + 0.2 * k, -1e4, CLAY, 0, 0.9, 0, 0.8); this.billow(this.a, 2 + Math.round(3 * k), 0.6, 2, 0.4, 0.6, 0.35); break;
+      }
       case 'flay-stab': case 'pierce-stab': this.gash(p, 1); break;
       case 'flay-tear': this.gash(p, 0.7); break;
       case 'pierce-through': this.gash(p, 0.8); break;
@@ -146,14 +166,20 @@ class Storm implements NimrodPart {
 
     // Three lights: the kiln in him, the blow that has just landed, and the wound under Dante's hands.
     this.spark *= Math.exp(-dt * 7.5); if (this.spark < 5) this.spark = 0; this.flash.intensity = this.spark; this.burnt = Math.max(0, this.burnt - dt * 1.3); const flick = 0.8 + 0.2 * Math.sin(this.clock * 23) * Math.sin(this.clock * 9.1); this.torch.intensity = this.burnt * 90 * flick;
-    const lip = this.onChest(N.mouth.x, N.mouth.y - 2, N.mouth.z + 6, this.a); this.kiln.position.set(lip.x, lip.y, lip.z); this.kiln.intensity = g.phase === 'sleep' ? 0 : (150 + mouth * 600 + (a?.kind === 'spout' && a.t > K.spout.aim * 0.4 ? 5200 : 0) + (ride?.id === 'ruin' && ride.step >= 2 ? (ride.step === 2 ? 1400 : 5000) * (1 - g.ruin * 0.75) : 0)) * flick; if (a?.kind === 'spout') this.kiln.position.set(this.b.x, this.b.y, this.b.z);
+    const lip = this.onChest(N.mouth.x, N.mouth.y - 2, N.mouth.z + 6, this.a); this.kiln.position.set(lip.x, lip.y, lip.z); this.kiln.intensity = g.phase === 'sleep' ? 0 : (150 + mouth * 600 + (a?.kind === 'spout' && a.t > K.spout.aim * 0.4 ? 5200 : 0) + (ride?.id === 'ruin' && ride.step >= 2 ? (ride.step === 2 ? 700 : 3200) * (1 - g.ruin * 0.75) : 0)) * flick; if (a?.kind === 'spout') this.kiln.position.set(this.b.x, this.b.y, this.b.z);
+
+    // On the ramp the kiln is far below, and Dante is a dark man on dark brick: its light comes to him through the arches, over his inner shoulder.
+    if (g.phase === 'babel' && !ride && g.pt > 1.6) { const P = sim.player.p, m = g.mine(P), l = Math.hypot(m.x, m.z) || 1, d = this.turned(m.x / l, m.z / l), on = smooth((g.pt - 1.6) / 1); this.kiln.position.set(P.x - d.x * 2 - d.z * 0.5, P.y + 2.5, P.z - d.z * 2 + d.x * 0.5); this.kiln.intensity = 85 * on * flick; }
+
+    // And on the crown it is the glow of the open face that he stands against.
+    if (g.phase === 'horn' && !ride) { const P = sim.player.p, w = this.wind(); this.torch.position.set(P.x - w.x * 1.7 - w.z, P.y + 2.3, P.z - w.z * 1.7 + w.x); this.torch.intensity = Math.max(this.torch.intensity, 60 * flick); }
 
     this.shock.update(dt, sim.player.p); this.bits.flush();
     // Drawn once while there is nothing in them, so that no blow has to wait for its shader.
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
   }
   /** For the body: what it is doing on him, and the slope it stands on. */
-  private carried(sim: Sim) { SADDLE.now = sim.guardians.carry; const R = this.g.ride; let k = 0; if (R && (R.id === 'flay' || R.id === 'pierce')) { const F = this.g.frame, w = wristOf(F[R.hand]), e = R.id === 'flay' || R.t < 0.75 ? elbowOf(F, R.hand) : shoulderOf(F, R.hand), f = R.id === 'pierce' && R.t >= 0.75 ? elbowOf(F, R.hand) : w; if (R.id === 'flay' ? R.step < 4 : R.step === 2) k = (e.y - f.y) / Math.max(2, Math.hypot(e.x - f.x, e.z - f.z)); } SADDLE.slope += (k - SADDLE.slope) * 0.2; }
+  private carried(sim: Sim) { SADDLE.now = sim.guardians.carry; const R = this.g.ride; SADDLE.step = R?.step ?? 0; SADDLE.n = R && !R.go ? R.n : 0; SADDLE.of = R ? RIDES[R.id][R.step]?.n ?? 1 : 1; const due = sim.time - this.g['ducked']; SADDLE.duck = R && R.swat !== null && due < 0.8 ? due : -1; let k = 0; if (R && (R.id === 'flay' || R.id === 'pierce')) { const F = this.g.frame, w = wristOf(F[R.hand]), e = R.id === 'flay' || R.t < 0.75 ? elbowOf(F, R.hand) : shoulderOf(F, R.hand), f = R.id === 'pierce' && R.t >= 0.75 ? elbowOf(F, R.hand) : w; if (R.id === 'flay' ? R.step < 4 : R.step === 2) k = (e.y - f.y) / Math.max(2, Math.hypot(e.x - f.x, e.z - f.z)); } SADDLE.slope += (k - SADDLE.slope) * 0.2; }
   /** An arrow on its way down, and what comes down with it. */
   private falls(s: { p: V3; t: number; land: number }, dt: number) { const p = this.put(s.p, this.a), h = Math.max(0, s.land - s.t) * 46, n = this.due(2, 70, dt), R = this.bits.rand; for (let i = 0; i < n; i++) this.bit(KIND.smoke, p.x + (R() - 0.5) * 2, p.y + h + R() * 9, p.z + (R() - 0.5) * 2, (R() - 0.5) * 3, -22 - R() * 16, (R() - 0.5) * 3, 0.7 + R() * 0.5, 0.2 + R() * 0.3, 0.8 + R() * 0.6, GORE, 0.85, -12, 0.2, 0.2, p.y); }
 
@@ -192,7 +218,7 @@ class Storm implements NimrodPart {
       if (ruin) { const m = this.wayOut(w); const h = (15 + 7 * Math.sin(t * 13 + i * 2.1)) * k * (w === 'jaw' ? 2.1 : w === 'breast' ? 1.5 : 1); J.put(p.x, p.y, p.z, m.x * h, m.y * h, m.z * h, 5 * k + 1.4, 0.35 + k * 0.75); }
     }
     // Under Dante's hands: fire up past him for as long as he pulls.
-    if (ride && ride.go && (ride.id === 'flay' && (ride.step === 1 || ride.step === 2 || ride.step === 3) || ride.id === 'pierce' && (ride.step === 1 || ride.step === 3 || ride.step === 4) || ride.id === 'strap' && ride.step > 0)) {
+    if (ride && ride.go && (ride.id === 'flay' && (ride.step === 1 || ride.step === 2 || ride.step === 3) || ride.id === 'pierce' && (ride.step === 1 || ride.step === 3) || ride.id === 'strap' && ride.step > 0)) {
       const tear = ride.id === 'flay' && ride.step > 1, k = ride.t < 0.18 ? 0 : tear ? smooth((ride.t - 0.2) / 0.5) * (1 - smooth((ride.t - 1.1) / 0.35)) : Math.exp(-(ride.t - 0.18) * 3.4), yaw = sim.player.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), x = P.x + fx * 1.9, y = P.y - 0.95, z = P.z + fz * 1.9; this.burnt = Math.max(this.burnt, 0.35 + k * 1.3); this.torch.position.set(x, y + 1.1, z);
       if (k > 0.03) { const s = tear ? 1 : 0.7; J.put(x, y, z, (fx * 1.3 + Math.sin(t * 11) * 0.5) * s, 2.1 * k * s, (fz * 1.3 + Math.cos(t * 9) * 0.5) * s, 0.6 * s, 0.4 + 0.4 * k); if (tear) J.put(x + fz * 0.9, y - 0.1, z - fx * 0.9, fx * 1.6 + fz * 2, 2 * k, fz * 1.6 - fx * 2, 0.5, k * 0.7); this.b.x = x; this.b.y = y; this.b.z = z; const n = this.due(13, 90 * k, dt); if (n) { this.sparks(this.b, n, 11, 0.04, 0.8, fx * 0.4, 0.9, fz * 0.4, 0.6, -1e4); this.pitch(this.b, Math.ceil(n / 3), 8, -fx * 0.2, 0.8, -fz * 0.2, 0.7); } }
     }
