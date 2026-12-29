@@ -4,7 +4,7 @@ export const Y = { rim: 0, brow: 4, bank: -46, blood: -47.6, sand: -46, dike: -4
 /** Forward edge of each land along -Z. */
 export const Z = { brow: -37, slide: -67, bank: -170, river: -200, wood: -292, sand: -392, verge: -552, well: -572 } as const;
 export const P = {
-  minotaur: v(5, Y.brow, -61),
+  minotaur: v(5, Y.brow, -60),
   chiron: v(-19, Y.bank, -193.5),
   pier: v(9.5, Y.bank, -331),
   chase: v(-9, Y.bank, -350),
@@ -13,9 +13,9 @@ export const P = {
   brunetto: v(-21.6, Y.sand, -498),
   capaneus: v(43, -29, -456),
   cord: v(27, Y.verge, -567),
-  mooring: v(40, Y.ledge, -590),
-  well: v(24, Y.floor, -640),
-  land: v(34, Y.floor, -628),
+  mooring: v(40, Y.ledge - 2, -601.5),
+  well: v(30, Y.floor, -628),
+  land: v(36, Y.floor, -636),
 } as const;
 /** Colossal kings sunk in the blood, each less deep than the last (12.103, 12.116, 12.122): x, z, half-width of the crown, crown height, metres of stone above the blood. */
 export const KINGS: [x: number, z: number, half: number, top: number][] = [[-18, -207.5, 3, -45.5], [-12, -217, 2.6, -45], [-8, -226.5, 3.5, -37], [12, -270, 2.6, -45.6], [5, -279, 2.6, -44.8]];

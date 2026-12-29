@@ -1,3 +1,17 @@
 import type { Scene } from './types.ts';
-const scenes: Scene[] = [];
+import { SCENES as F } from './violence/film.ts';
+/** Cantos 12-17. No episode of the podcast is quoted here: the readings are ours unless a page is named. */
+const scene = (id: string, canto: string, point: string, source: string): Scene => ({ id: `violence.${id}`, canto, teach: { point, source }, shots: F[`violence.${id}`] });
+const scenes: Scene[] = [
+  scene('minotaur', 'XII', 'Rage undoes the one who has it. He bites himself, and that is the chance to pass.', 'Inferno 12.14-27. Reading: ours.'),
+  scene('chiron', 'XII', 'Violence against others is measured: each stands in the blood he spilt, to the depth he spilt it.', 'Inferno 12.73-75, 12.103-125. Reading: ours.'),
+  scene('pier', 'XIII', 'A faithful man was wronged, and then did a second wrong to himself. He is met with pity, and asks only to be remembered truly.', 'Inferno 13.31-84. Reading: ours. That the suicides are denied the bodies they threw away is noted by Ascend: https://www.theascent.io/p/a-pagan-suicide-will-be-the-last (free preview).'),
+  scene('hounds', 'XIII', 'Harm runs on past the one who began it, and tears whatever it hides behind.', 'Inferno 13.109-142. Reading: ours.'),
+  scene('leaves', 'XIV', 'What was scattered can be gathered up. It is the one thing you can do here, and it is enough.', 'Inferno 14.1-3. Reading: ours.'),
+  scene('brunetto', 'XV', 'You may love and thank a teacher, and still see where he is.', 'Inferno 15.22-124. Reading: ours.'),
+  scene('capaneus', 'XIV', 'His own rage is his punishment; the fire only falls on it.', 'Inferno 14.51-72. Reading: ours. Compare Ascend on sin as its own punishment, docs/research/ascend-sin-essays.md.'),
+  scene('cord', 'XVI–XVII', 'Fraud comes when it is called, and it comes with an honest face.', 'Inferno 16.106-17.27. Reading: ours. Ascend on fraud lying lower than force: https://www.theascent.io/p/the-spiritual-harm-of-lying-podcast'),
+  scene('flight', 'XVII', 'To go lower they must trust themselves to the very thing that deceives, with reason between them and its sting.', 'Inferno 17.79-126. Reading: ours.'),
+  scene('landed', 'XVII', 'It carries you only to the bottom, and is gone.', 'Inferno 17.133-136. Reading: ours.'),
+];
 export default scenes;

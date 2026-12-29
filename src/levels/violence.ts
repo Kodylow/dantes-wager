@@ -1,4 +1,5 @@
-import type { Mood, Strikes } from '../sim/types.ts';
+import type { GuardianSpec } from '../sim/guardians/types.ts';
+import type { EnemySpawn, Mood, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { KINGS, P, TRUNKS, Y } from './violence/places.ts';
 
@@ -16,15 +17,21 @@ rock('rock', -1, 0.4, -14.5, 5, 4, 22); k.go('run', 0, 0, -4); k.go('run', -1, 0
 rock('rock', 3, -1, -22.5, 5, 5, 21); k.go('run', 3, -1, -22.5);
 rock('masonry', 3, 9, -30.5, 12, 4, 31, { climb: true }); k.go('climb', 3, 9, -30.5);     // the labyrinth's last wall, and the first sight of all three lands
 rock('void', 0, -22, -12, 60, 60, 2);                                                        // the chasm: a fall here is final
-rock('rock', 0, Y.brow, -52, 34, 30, 18);                                                    // the Minotaur's brow: 34 x 30 m
-for (const [x, z, yaw] of [[-10, -46, 0.3], [10, -47, -0.5], [-8, -59, -0.2]]) rock('masonry', x, Y.brow + 3.6, z, 6, 1.6, 4.5, { climb: true, yaw });
-rock('masonry', 13, Y.brow + 1, -56, 4, 0.8, 1.4); rock('masonry', -1.5, Y.brow + 1, -43, 5, 0.8, 1.4);
-k.go('run', 2, Y.brow, -42); k.go('fight', 0, Y.brow, -52); k.go('run', 5, Y.brow, -64);
-// NEEDS: guardian "minotaur" on the brow. The right act is not to kill him but to make him rage, then "Run to the passage" (12.26). The three foes below stand in for him.
+rock('rock', 0, Y.brow, -52, 46, 30, 18);                                                    // the Minotaur's brow: 30 x 30 m left bare for him, by docs/GUARDIANS.md
+for (const s of [-1, 1]) { rock('masonry', s * 19.5, Y.brow + 4.2, -44, 1.6, 9, 5, { climb: true }); rock('masonry', s * 20, Y.brow + 3, -58, 1.6, 7, 4, { climb: true }); }
+rock('masonry', -9.5, Y.brow + 3.4, -67.6, 24, 1.8, 5, { climb: true }); rock('masonry', 14.5, Y.brow + 5, -67.6, 14, 1.8, 7, { climb: true });   // the labyrinth's end, and one way through it
+k.go('run', 2, Y.brow, -42); k.go('fight', 0, Y.brow, -52); k.go('run', 5, Y.brow, -65);
+/** Flip when src/sim/guardians has the Minotaur and Geryon: he takes the place of the three foes on the brow, and the ride takes the place of the leap and its scene. */
+export const GUARDED: boolean = false;
+const GUARDIANS: GuardianSpec[] = [
+  { kind: 'minotaur', id: 'minotaur', wake: 'violence.minotaur', p: at(5, Y.brow, -61), yaw: Math.PI, arena: zone(0, Y.brow + 2, -51.5, 30, 6, 29),
+    bars: [{ p: at(-14.6, Y.brow, -52), yaw: Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(14.6, Y.brow, -50), yaw: Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(5, Y.brow, -67.2), yaw: 0, w: 5, h: 4, d: 0.8 }], passage: zone(5, Y.brow + 1, -71, 5, 5, 5) },
+  { kind: 'geryon', id: 'geryon', wake: 'violence.cord', mount: zone(40, Y.ledge + 1, -596, 5, 3, 5), p: P.mooring, yaw: Math.PI, centre: P.well, radius: 28, turns: 4.5, land: P.land },
+];
 
 // The landslide: drops of at most 5 m, taken at a run, with stones coming after you.
 const DROPS = [3.5, 4.5, 4, 5, 3.5, 4.5, 4, 5, 4, 4.5, 3.5], SWAY = [5, 1, -4, -9, -4, 2, 8, 5, -1, -7, -3];
-let y: number = Y.brow, z = -71.5;
+let y: number = Y.brow, z = -72;
 DROPS.forEach((d, i) => {
   y -= d; const wide = i % 4 === 3 ? 18 : 12, deep = i % 4 === 3 ? 9 : 6.4;
   rock('scree', SWAY[i], y, z - (deep - 6.4) / 2, wide, deep, 14); k.go('run', SWAY[i], y, z - (deep - 6.4) / 2 - 0.6, 1.6);
@@ -69,33 +76,41 @@ dike(-484, -512);
 k.go('run', -12.8, Y.dike, -488); k.go('interact', -19.2, Y.dike, P.brunetto.z);
 k.go('run', -19.2, Y.dike, -510.5); k.go('run', -14, Y.sand, -522, 1.6); k.go('run', 4, Y.sand, -540, 1.6);
 // The secret: a black butte in the open sand, and one who will not lie still under the fire (14.46-72).
-rock('butte', 36, -39, -446, 6, 6, 9, { climb: true }); rock('butte', 44, P.capaneus.y, -456, 12, 9, 20, { climb: true });
+rock('butte', 36, -39, -446, 6, 6, 9, { climb: true }); rock('butte', 44, P.capaneus.y, -456, 12, 9, 20, { climb: true }); rock('body', 43.6, P.capaneus.y + 1.2, -458.6, 9.4, 1.8, 1.2);
 
 // --- V. The verge and the pit (16.91-17.136) -----------------------------------
 rock('marble', 0, Y.verge, -562, 70, 20, 112); k.go('run', 8, Y.verge, -555); k.go('run', P.cord.x, Y.verge, P.cord.z);
-rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); k.go('leap', P.land.x, Y.floor, P.land.z, 2);
-// NEEDS: guardian "geryon", the flight. The pit is a clear shaft about P.well: 90 m across, 100 m deep. Until then the leap carries you and the flight is a scene.
+rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); rock('marble', 40, Y.ledge, -591, 6, 14, 4); k.go('run', 40, Y.ledge, -588); k.go('leap', P.land.x, Y.floor, P.land.z, 2);
+// The spur reaches 14 m into the pit, so that he lies on his circle of 28 m. All else within 42 m of P.well is empty air for his flight.
 rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('interact', 18, Y.floor, -664);
 
 // NEEDS: triggers that wait on several others, so the leaves can be gathered in any order. Until then they lie in one line, along the way the chase went.
 function LEAVES(): [number, number][] { return [[-5, -357.5], [-7.5, -367.5], [-18.5, -365]]; }
 export const LEAF_PILES = LEAVES();
 
+const DRESS = ['air', 'land', 'walls', 'river', 'boiled', 'kings', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires'];
+for (const d of DRESS) k.prop(`violence.${d}`, 0, 0, 0);
+k.prop('violence.minotaur', P.minotaur.x, Y.brow, P.minotaur.z, -0.15);
+k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6);
+for (const [x, lz] of [...LEAF_PILES, [P.bush.x + 0.4, P.bush.z + 0.6]]) k.prop('violence.leaves', x, Y.bank, lz);
+k.prop('violence.bush', P.bush.x, Y.bank, P.bush.z);
+
+const BROW: EnemySpawn[] = [{ id: 'm1', kind: 'umbra', p: at(-5, Y.brow, -54), yaw: Math.PI, group: 'brow' }, { id: 'm2', kind: 'umbra', p: at(6, Y.brow, -55), yaw: Math.PI, group: 'brow' }, { id: 'm3', kind: 'brute', p: at(5, Y.brow, -62), yaw: Math.PI, group: 'brow' }];
 const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa36b, keyDir: at(-0.45, 0.62, -0.55), ambient: 0x4b4452, accent: 0x5a160c, weather: 'none' };
 /** Fire falls where you were going to be half a second from now. Sprint and it lands behind you; walk or stand and it does not (14.28-39, 15.37-39). */
 const fire = (id: string, every: number, warn: number, radius: number): Strikes => ({ id, every, warn, radius, damage: 14, zone: zone(0, Y.sand + 0.6, -476, 120, 2.4, 151) });
 
 export default level(k, {
   id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
-  leaps: [{ zone: zone(40, Y.ledge + 1, -581.5, 9, 3, 5), to: P.land }],
+  ...(GUARDED ? { guardians: GUARDIANS } : {}),
+  leaps: [{ zone: zone(40, Y.ledge + 1, -595.5, 6, 3, 5), to: P.land }],
   strikes: [
     { id: 'stones', every: 1.3, warn: 1, radius: 2.1, damage: 18, zone: zone(0, -18, -118, 60, 50, 100) },
     { id: 'arrows', every: 1.9, warn: 0.9, radius: 1, damage: 9, zone: zone(0, Y.bank + 4, -186, 64, 16, 34) },
     fire('fire', 0.95, 0.95, 1.8), fire('fire2', 2.3, 1.15, 2.4),
   ],
   enemies: [
-    { id: 'm1', kind: 'umbra', p: at(-5, Y.brow, -54), yaw: Math.PI, group: 'brow' }, { id: 'm2', kind: 'umbra', p: at(6, Y.brow, -55), yaw: Math.PI, group: 'brow' }, { id: 'm3', kind: 'brute', p: at(5, Y.brow, -62), yaw: Math.PI, group: 'brow' },
-    { id: 'c1', kind: 'umbra', p: at(-4, Y.bank, -176), yaw: 0, group: 'bank' }, { id: 'c2', kind: 'umbra', p: at(3, Y.bank, -190), yaw: Math.PI / 2, group: 'bank', patrol: [at(3, Y.bank, -190), at(-9, Y.bank, -190)] }, { id: 'c3', kind: 'umbra', p: at(-12, Y.bank, -186), yaw: Math.PI, group: 'bank' },
+    ...(GUARDED ? [] : BROW), { id: 'c1', kind: 'umbra', p: at(-4, Y.bank, -176), yaw: 0, group: 'bank' }, { id: 'c2', kind: 'umbra', p: at(3, Y.bank, -190), yaw: Math.PI / 2, group: 'bank', patrol: [at(3, Y.bank, -190), at(-9, Y.bank, -190)] }, { id: 'c3', kind: 'umbra', p: at(-12, Y.bank, -186), yaw: Math.PI, group: 'bank' },
     { id: 'i1', kind: 'umbra', p: at(2, -46, -254), yaw: Math.PI, group: 'isle' }, { id: 'i2', kind: 'umbra', p: at(9, -46, -250), yaw: Math.PI, group: 'isle' }, { id: 'i3', kind: 'brute', p: at(6, -46, -261), yaw: Math.PI, group: 'isle2', dormant: true },
     { id: 's1', kind: 'umbra', p: at(12, Y.dike, -466), yaw: 2, group: 'pier' }, { id: 's2', kind: 'umbra', p: at(17, Y.dike, -459), yaw: 1.6, group: 'pier' }, { id: 's3', kind: 'brute', p: at(16, Y.dike, -470), yaw: 1.6, group: 'pier' },
   ],
@@ -103,7 +118,7 @@ export default level(k, {
     { id: 'start', actions: [{ do: 'objective', text: 'Go down by the broken cliff' }] },
     { id: 'view', zone: zone(3, 10, -30.5, 12, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'River, wood and sand. Each has its own law' }] },
     { id: 'brow', zone: zone(0, Y.brow + 1, -44, 34, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.minotaur' }, { do: 'objective', text: 'Clear the brow, then run to the passage' }] },
-    { id: 'passage', zone: zone(5, 2, -70, 34, 14, 9), cleared: 'brow', actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
+    { id: 'passage', zone: zone(5, 2, -71, 12, 14, 7), ...(GUARDED ? { after: 'minotaur.won' } : { cleared: 'brow' }), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
     { id: 'slide2', zone: zone(0, -21, -108, 60, 12, 14), actions: [{ do: 'checkpoint' }] },
     { id: 'foot', zone: zone(0, Y.bank + 5, -172, 64, 12, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: false }, { do: 'strikes', id: 'arrows', on: true }, { do: 'objective', text: 'Hold the bank, and do not stand still for the archers' }] },
     { id: 'bankClear', cleared: 'bank', actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Speak to Chiron at the water' }] },
@@ -125,9 +140,9 @@ export default level(k, {
     { id: 'capaneus', zone: zone(44, P.capaneus.y + 1, -456, 12, 3, 9), actions: [{ do: 'cutscene', id: 'violence.capaneus' }, { do: 'heal' }] },
     { id: 'verge', zone: zone(0, Y.verge + 1, -558, 70, 4, 11), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: false }, { do: 'strikes', id: 'fire2', on: false }, { do: 'objective', text: 'Follow the edge to the right' }] },
     { id: 'cord', zone: zone(28, Y.verge + 1, -562, 14, 4, 20), actions: [{ do: 'cutscene', id: 'violence.cord' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go down to him' }] },
-    { id: 'mount', zone: zone(40, Y.ledge + 1, -578, 10, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Leap to his shoulders' }] },
-    { id: 'flight', zone: zone(40, -62, -590, 30, 18, 60), after: 'cord', actions: [{ do: 'cutscene', id: 'violence.flight' }] },
-    { id: 'down', zone: zone(P.well.x, Y.floor + 1, P.well.z, 92, 4, 92), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go on to the ten ditches' }] },
+    { id: 'mount', zone: zone(40, Y.ledge + 1, -586, 10, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Leap to his shoulders' }] },
+    { id: 'flight', zone: zone(P.well.x, -62, P.well.z, 92, 18, 92), after: 'cord', actions: [{ do: 'cutscene', id: 'violence.flight' }] },
+    { id: 'down', zone: zone(P.well.x, Y.floor + 1, P.well.z, 92, 4, 92), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.landed' }, { do: 'objective', text: 'Go on to the ten ditches' }] },
     { id: 'exit', zone: zone(18, Y.floor + 1, -664, 9, 4, 7), interact: 'Go on', actions: [{ do: 'next', level: 'malebolge' }] },
   ],
 });
