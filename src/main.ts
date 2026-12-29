@@ -65,7 +65,7 @@ const host: Host = {
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
-  resume: () => play(), gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
+  resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id),
 };
