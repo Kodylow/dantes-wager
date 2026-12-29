@@ -10,8 +10,64 @@ export interface Solid {
   skin?: string;
   /** Collides and keeps its `skin` for footsteps, but the level draws it itself. */
   hidden?: boolean;
+  /** A false thing: holds for `delay` seconds after it is first stood on or gripped, then falls away. Returns after `back` seconds (default 6). */
+  lie?: { delay: number; back?: number };
+  /** Starts absent. A `switch` action brings it in. */
+  off?: boolean;
 }
 export interface Zone { c: V3; h: V3 }
+
+/** Moves a solid along `path`, given as offsets from where the solid was authored. Carries whoever stands on it or climbs it. */
+export interface Mover {
+  id: string; solid: string; path: V3[];
+  /** pingpong: there and back. loop: closes the circuit. reset: jumps back to the start (a stream of boulders). once: stops at the end (doors, scripted lifts). */
+  mode: 'pingpong' | 'loop' | 'reset' | 'once';
+  /** Average metres per second along the path. */
+  speed: number;
+  /** Rest at each path point, seconds. */
+  pause?: number;
+  /** Seconds into the schedule at the start. */
+  phase?: number;
+  /** Slow in and out of each leg. Default true except for loop and reset. */
+  ease?: boolean;
+  /** Being run into by it hurts and throws you. Without this it only shoves. Being squeezed always kills. */
+  hit?: { damage: number; knock: number };
+  off?: boolean;
+}
+/** Timed damage: rest, then warn, then on, repeating. `rest: 0, warn: 0` burns always. */
+export interface Hazard {
+  id: string; zone: Zone; kind: 'jet' | 'sand'; warn: number; on: number; rest: number; phase: number; dps: number;
+  /** Only hurts feet on the floor: leaping and climbing are safe. */
+  ground?: boolean;
+  off?: boolean;
+}
+/** What the floor does to you inside `zone`, while your feet are on it. */
+export interface Surface {
+  id: string; zone: Zone; kind: 'mire' | 'ice' | 'river';
+  /** Speed multiplier. Defaults: mire 0.5, river 0.65, ice 1. */
+  slow?: number;
+  /** Mire: seconds of standing still until you drown. Default 4. 0 never sinks you. */
+  sink?: number;
+  /** River: current in metres per second. */
+  flow?: V3;
+  off?: boolean;
+}
+/** Cold builds up in `zone` over `secs`, taking sprint, then attack, then the aimed leap. `warm` zones thaw. `max` caps it (0 to 1). */
+export interface Cold { id: string; zone: Zone; secs: number; warm: Zone[]; max?: number; off?: boolean }
+/** Endless waves drawn from a dormant enemy group. Starts when switched on; when `secs` run out its id counts as fired, so use `after: id`. */
+export interface Siege { id: string; group: string; secs: number; every: number; size: number; max: number }
+/** A pursuer on a path. Starts when switched on, `lead` metres behind the player. Its id counts as fired once the player reaches the end. */
+export interface Chase {
+  id: string; kind: 'wall' | 'beast'; path: V3[]; speed: number; lead: number;
+  /** It hurries when it is further behind than this. Default lead + 8. */
+  slack?: number;
+  /** Catches within this many metres. Default 1.5. */
+  reach?: number;
+  /** Wall only: half width across the path. Default 12. */
+  width?: number;
+}
+/** Things that can be taken from the player by the story or by cold. `assist` is the aimed freerun leap. */
+export type Verb = 'sprint' | 'attack' | 'assist' | 'jump' | 'parry' | 'dodge' | 'climb' | 'sense';
 
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
 export interface Wind { zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
@@ -20,38 +76,51 @@ export interface Leap { zone: Zone; to: V3 }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes { id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
 
-export type EnemyKind = 'umbra' | 'brute';
+export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound';
 export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[] }
 
 export type Action =
   | { do: 'cutscene'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
   | { do: 'hint'; text: string } | { do: 'spawn'; group: string } | { do: 'strikes'; id: string; on: boolean }
-  | { do: 'next'; level: string } | { do: 'heal' };
-/** Fires once when every stated condition holds. */
+  | { do: 'next'; level: string } | { do: 'heal' }
+  /** Turns anything with an `id` on or off: solid, mover, hazard, surface, cold, siege or chase. */
+  | { do: 'switch'; id: string; on: boolean }
+  | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } | { do: 'hurt'; damage: number }
+  /** The story is over. */
+  | { do: 'ending'; id: string };
+/** Fires once when every stated condition holds. `after` names a trigger, a finished cutscene, a survived siege or an escaped chase. */
 export interface Trigger {
-  id: string; zone?: Zone; cleared?: string; after?: string;
+  id: string; zone?: Zone; cleared?: string; after?: string; interact?: string;
   /** Holds when the player gave this answer in a scene, in this level or an earlier one. `option: null`: never asked. */
   chose?: { scene: string; option: string | null };
-  interact?: string; actions: Action[];
+  /** Seconds to wait once the other conditions have been met. They need not go on holding. */
+  delay?: number;
+  /** A false prompt: vanishes while sense is held. Its actions are the punishment. */
+  lie?: boolean;
+  actions: Action[];
 }
 
-export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust';
+/** ride: get onto solid `on` and stay until its top reaches `p`. wait: stand at `p` until trigger, siege or chase `until` has fired. warm: stand at `p` until thawed. */
+export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust' | 'ride' | 'wait' | 'warm';
 /** The authored critical path. The bot must finish the level by following it with ordinary input. */
-export interface RoutePoint { p: V3; mode: RouteMode; r?: number }
+export interface RoutePoint { p: V3; mode: RouteMode; r?: number; on?: string; until?: string }
 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
-export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 2.6. */ sun?: number }
+export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood;
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
+  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[];
 }
 
 /** Player intent for one tick. Move is in world space, so replays do not depend on the camera. Buttons are held state. */
 export interface Input {
   mx: number; mz: number; sprint: boolean; jump: boolean; attack: boolean; parry: boolean;
   dodge: boolean; interact: boolean; sense: boolean;
+  /** Camera yaw, if known. Only used for fairness: foes the player cannot see hold back. Falls back to the way the body faces. */
+  look?: number;
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
@@ -60,8 +129,18 @@ export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup';
+export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade';
+/** Where a wound came from. riposte: into a staggered foe. brute: a brute's blow landing on its own side. */
+export type Blow = 'cut' | 'cross' | 'finisher' | 'riposte' | 'arrow' | 'takedown' | 'brute';
 export type SimEvent = { p: V3 } & (
-  | { t: SimpleEvent } | { t: 'land'; speed: number } | { t: 'hit'; target: string; heavy: boolean } | { t: 'kill'; target: string }
+  /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */
+  | { t: SimpleEvent; by?: string; dmg?: number } | { t: 'land'; speed: number }
+  /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
+  | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; dmg?: number } | { t: 'kill'; target: string; move?: Blow; dmg?: number }
   | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number }
-  | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string });
+  | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
+  | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
+  | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean }
+  | { t: 'siege'; id: string; phase: 'start' | 'wave' | 'over' } | { t: 'chase'; id: string; phase: 'start' | 'caught' | 'escaped' });
+export type HazardPhase = 'rest' | 'warn' | 'on';
+export type DeathCause = '' | 'fall' | 'blow' | 'crush' | 'burn' | 'mire' | 'caught' | 'script';

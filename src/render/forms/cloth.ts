@@ -1,0 +1,20 @@
+import { type BufferGeometry, type Group, type Mesh } from 'three/webgpu';
+import { Build, clamp01, finish, meshOf, noise, place, range, sheet, sway, tube, type P3, type Rand } from './core.ts';
+import { cloth } from './mats.ts';
+
+/** Torn cloth hung along X from the origin (its middle), falling `h` down -Y. `rag` 0..1 tears the hem; `sag` droops the top edge between `hooks`. */
+export function clothGeo(rand: Rand, o: { w?: number; h?: number; fold?: number; rag?: number; sag?: number; hooks?: number; wind?: number; res?: [number, number]; taper?: number } = {}): BufferGeometry {
+  const w = o.w ?? 2, h = o.h ?? 3.5, fold = o.fold ?? 0.12, rag = o.rag ?? 0.5, hk = (o.hooks ?? 4) - 1, sag = o.sag ?? w * 0.05, [nu, nv] = o.res ?? [44, 34], ox = rand() * 100, k = 5 + w * 2.2, tp = o.taper ?? 0;
+  const cut = Array.from({ length: nu + 1 }, (_, i) => { const u = i / nu; return 1 - rag * clamp01(0.32 + noise(u * 3 + ox, 1, 1) * 0.55 + Math.abs(noise(u * 11 + ox, 2, 1)) * 0.55 + (i % 4 === 0 ? 0.12 : 0) * rand()) * 0.75; }), s = sheet(nu, nv, (u, v) => { const x = (u - 0.5) * w, len = cut[Math.round(u * nu)], t = v * len, droop = sag * 4 * (u * hk % 1) * (1 - u * hk % 1), a = u * k * Math.PI + noise(u * 3 + ox, t * 1.4, 0) * 2.2; return [x * (1 - tp * t) + Math.cos(a) * fold * 0.35 * t, -t * h - droop * (1 - t * 0.6), Math.sin(a) * fold * (0.35 + 0.75 * t) * (1 + noise(u * 5 + ox, 4, t) * 1.5) + noise(u * 2 + ox, t * 2, 3) * fold * 1.6 * t]; });
+  // Slits and holes: drop quads, more of them near the hem.
+  const idx: number[] = []; for (let i = 0; i < s.idx.length; i += 3) { const v = s.idx[i], c = v % (nu + 1), r = Math.floor(v / (nu + 1)) / nv; const x = c / nu; if (r > 0.45 && noise(x * 13 + ox, r * 1.1, 5) > 0.62 - rag * r * 0.42) continue; if (rag > 0 && noise(x * w * 2.2 + ox, r * h * 2.2, 9) > 0.86 - rag * 0.32 * r) continue; idx.push(s.idx[i], s.idx[i + 2], s.idx[i + 1]); }
+  return sway(finish({ pos: s.pos, idx }, 1.3, 0.35 + rand() * 0.3), (_x, y) => (o.wind ?? 0.09) * Math.pow(clamp01(-y / h), 1.2) * 1.4);
+}
+/** Cloth or shroud hanging from a pole-less line at the origin. Colour is any hex; keep one accent per circle. */
+export function hangingCloth(rand: Rand, o: { w?: number; h?: number; color?: number; fold?: number; rag?: number; sag?: number; hooks?: number; wind?: number } = {}): Mesh { return meshOf(clothGeo(rand, o), cloth(o.color ?? 0x5a4a3c)); }
+/** Banner on a standing pole with a crossbar, facing -Z, base at the origin. `streams` instead flies it sideways towards +X like a flag in a gale. No device: the banner of Canto 3 is blank. */
+export function banner(rand: Rand, o: { h?: number; w?: number; drop?: number; color?: number; streams?: boolean; rag?: number; wind?: number } = {}): Group {
+  const h = o.h ?? 6, w = o.w ?? h * 0.22, d = o.drop ?? h * 0.55, b = new Build(), ox = rand() * 50; b.add('wood', tube(Array.from({ length: 9 }, (_, i): P3 => [noise(i * 0.4 + ox, 1, 1) * 0.05, i / 8 * h, 0]), t => 0.05 - t * 0.018, 7)); b.add('iron', place(tube([[0, 0, 0], [0, 0.12, 0], [0, 0.5, 0]], t => 0.045 * (t < 0.4 ? 0.6 + t : 1.6 * (1 - t)) + 0.001, 4, { crease: 0.3 }), 0, h));
+  if (o.streams) { const L = d * 1.3, H = w * 1.1, cut = Array.from({ length: 23 }, () => range(rand, 0.6, 1)), g = finish(sheet(52, 22, (u, v) => { const t = u * cut[Math.round(v * 22)], a = t * 9 + ox + v * 1.2; return [t * L, h * 0.985 - (1 - v) * H * (1 - t * 0.35) - t * t * L * 0.16, Math.sin(a) * 0.2 * t * H + noise(t * 5, v * 3 + ox, 1) * 0.3 * t * H]; }), 1.3); b.add(cloth(o.color ?? 0xb9b2a4), sway(g, x => clamp01(x / L) * (o.wind ?? 0.16))); return b.done(); }
+  b.add('wood', place(tube([[-w * 0.58, 0, 0], [0, 0.03, 0], [w * 0.58, 0, 0]], 0.03, 6), 0, h * 0.95, -0.06)); b.add('rope', ...[-1, 1].map(s => tube([[s * w * 0.5, h * 0.95, -0.06], [0, h * 0.99, 0]], 0.012, 4))); b.add(cloth(o.color ?? 0x5e1512), place(clothGeo(rand, { w, h: d, fold: 0.05, rag: o.rag ?? 0.55, sag: 0.02, hooks: 5, wind: o.wind ?? 0.08 }), 0, h * 0.95, -0.07)); return b.done();
+}

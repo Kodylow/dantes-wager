@@ -1,4 +1,119 @@
-import type { Sim } from '../sim/sim.ts';
-import type { SimEvent } from '../sim/types.ts';
-/** All sound is synthesised with WebAudio. `start` must run inside a user gesture. */
-export class Audio { start() {} level(_id: string) {} event(_e: SimEvent) {} update(_sim: Sim, _dt: number) {} line(_who: string, _text: string) {} setVolume(_v: number) {} }
+import type { Enemy, Sim } from '../sim/sim.ts';
+import type { EnemyKind, SimEvent, V3 } from '../sim/types.ts';
+import { T } from '../sim/tuning.ts';
+import { Music } from './music.ts';
+import { scoreOf } from './score/scores.ts';
+import { Bank } from './sfx/bank.ts';
+import { bedNames, Beds } from './sfx/beds.ts';
+import { Mixer, type PlayOpt } from './sfx/mixer.ts';
+import { surfaceOf } from './sfx/surface.ts';
+import { Voices } from './sfx/voices.ts';
+
+interface Rack { ctx: AudioContext; mix: Mixer; beds: Beds; voices: Voices; music: Music }
+const COMMON = ['warn_steel', 'warn_doom', 'warn_bow', 'warn_hound', 'shoot', 'hit', 'hit_heavy', 'swing_0', 'swing_1', 'swing_2', 'kill', 'hurt', 'land_soft', 'land_hard', 'leap', 'jump', 'grab', 'vault', 'mantle', 'dodge', 'guard', 'swipe', 'clang', 'cloth', 'cloak', 'alert', 'takedown', 'checkpoint', 'land_crush', 'warn', 'strike', 'gust', 'wrath', 'death', 'respawn', 'heart', 'swipe_big', 'splash_soft'];
+const RARE = ['burn', 'jet_warn', 'jet', 'knock', 'crumble', 'collapse', 'verb_off', 'verb_on', 'sense', 'horn', 'drum', 'release', 'sink', 'roar', 'collide'];
+const WINDUP: Partial<Record<EnemyKind, string>> = { umbra: 'warn_steel', brute: 'warn_doom', archer: 'warn_bow', hound: 'warn_hound' };
+const SPLASH: Record<string, string> = { gate: 'splash_water', styx: 'splash_water', gluttony: 'splash_mud' };
+/** Parries in a row climb this scale, which has no third and so fits major and minor alike. */
+const CLIMB = [1, 9 / 8, 4 / 3, 3 / 2, 16 / 9, 2];
+/** The bells are cast in D; this retunes them to the level's score, by at most a tritone. */
+const tune = (id: string) => { const d = ((scoreOf(id).tonic - 38) % 12 + 12) % 12; return 2 ** ((d > 6 ? d - 12 : d) / 12); };
+
+/** All sound is synthesised with WebAudio. `start` must run inside a user gesture. Reads the sim; never changes it. */
+export class Audio {
+  private bank: Bank | null = null; private k: Rack | null = null; private id = 'gym'; private vol = 1; private key = 1; private queue: SimEvent[] = []; private look: { yaw: number; p?: V3 } | null = null;
+  private tick = -1; private still = 0; private state = ''; private foes = new Map<string, { state: string; walk: number }>(); private streak = 0; private lastParry = -99; private heart = 0; private yaw = 0; private intensity = 0; private clothAt = 0; private shiver = 0; private rolling = new Map<string, boolean>();
+
+  /** Safe to call again: resumes after the browser has suspended us. A context can be passed in for offline rendering. */
+  start(ctx?: AudioContext) {
+    if (this.k) { if (this.k.ctx.state === 'suspended') void this.k.ctx.resume(); return; }
+    const own = !ctx; ctx ??= new AudioContext({ latencyHint: 'interactive' }); const bank = this.bank = own ? this.bank ?? new Bank() : new Bank(false), mix = new Mixer(ctx, bank), beds = new Beds(mix), voices = new Voices(mix), music = new Music(ctx, mix.bus.music); this.k = { ctx, mix, beds, voices, music }; mix.volume(this.vol); this.enter();
+    if (!own) return; const live = ctx; if (live.state === 'suspended') void live.resume(); document.addEventListener('visibilitychange', () => void (document.hidden ? live.suspend() : live.resume()));
+  }
+  level(id: string) { this.id = id; this.key = tune(id); this.queue = []; this.foes.clear(); this.rolling.clear(); this.state = ''; this.streak = 0; this.tick = -1; this.bank ??= new Bank(); this.enter(); }
+  private enter() { const k = this.k; if (k) { k.voices.hush(); k.beds.set(this.id); k.music.level(this.id); } this.bank?.warm([ 'parry', ...['step_rock', 'step_stone', `step_${surfaceOf(undefined, this.id)}`].filter((x, i, l) => l.indexOf(x) === i), ...COMMON, SPLASH[this.id] ?? '', ...bedNames(this.id), ...RARE]); }
+  /** Events are answered in `update`, in the same frame, once the listener is known. */
+  event(e: SimEvent) { if (this.k && this.queue.length < 64) this.queue.push(e); }
+  /** Where the camera looks (Rail.yaw), and optionally where the ear is. Without it, left and right follow the hero's heading. */
+  listen(yaw: number, p?: V3) { this.look = { yaw, p }; }
+  setVolume(v: number) { this.vol = v; this.k?.mix.volume(v); }
+  /** A line of dialogue: breath and tone in the speaker's colour, and everything else steps back while it is read. */
+  line(who: string, text: string) { this.k?.voices.say(who, text); }
+
+  update(s: Sim, dt: number) {
+    const k = this.k; if (!k) return; const { mix, beds, voices, music, ctx } = k, P = s.player;
+    this.still = s.tick === this.tick && !s.cutscene ? this.still + dt : 0; this.tick = s.tick; mix.paused = this.still > 0.2 && !s.done;
+    if (!this.look) this.yaw += Math.atan2(Math.sin(P.yaw - this.yaw), Math.cos(P.yaw - this.yaw)) * (1 - Math.exp(-dt * 1.5)); else this.yaw = this.look.yaw;
+    mix.yaw = this.yaw; mix.ear = this.look?.p ?? { x: P.p.x, y: P.p.y + 1.5, z: P.p.z }; mix.blocked = p => s.world.ray(mix.ear, { x: p.x, y: p.y + 1.2, z: p.z }) < 0.97;
+    for (const e of this.queue) this.answer(e, s, k); this.queue.length = 0;
+    if (!mix.paused && !s.cutscene) { this.body(s, mix, dt); this.others(s, mix, dt); }
+    if (!s.cutscene) voices.hush(); mix.talk = !!s.cutscene && ctx.currentTime < voices.until; mix.update(dt); if (!mix.paused) beds.update(s, dt);
+    const near = s.enemies.filter(e => e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'), want = Math.min(1, (near.length ? 0.45 + near.length * 0.12 + (near.some(e => e.spawn.kind === 'brute') ? 0.15 : 0) : 0) + (s.strikes.length ? 0.35 : 0) + (s.chases.some(c => c.on) ? 0.75 : 0) + (s.sieges.some(x => x.on) ? 0.3 : 0) + (P.state === 'dive' ? 0.3 : 0) + (near.length && P.hp < 35 ? 0.15 : 0));
+    this.intensity += (want - this.intensity) * (1 - Math.exp(-dt * (want > this.intensity ? 2.5 : 0.35))); music.update({ intensity: this.intensity, wrath: P.wrath > 0, cutscene: !!s.cutscene }, dt);
+  }
+
+  private answer(e: SimEvent, s: Sim, { mix, beds, music }: Rack) {
+    const P = s.player, r = 0.95 + Math.random() * 0.1, me = (n: string, o: PlayOpt = {}) => mix.play(n, { bus: 'foley', rate: r, ...o }), at = (n: string, o: PlayOpt = {}) => mix.play(n, { p: e.p, rate: r, ...o }), sp = Math.hypot(P.vel.x, P.vel.z);
+    switch (e.t) {
+      case 'step': { const run = Math.min(1, Math.max(0, (sp - 2) / 5.6)); me('step_' + this.under(s), { db: -7 + run * 8, rate: r * (1.04 - run * 0.06), pan: (this.clothAt++ % 2 ? 1 : -1) * 0.07 }); if (run > 0.6) me('cloth', { db: run * 3 }); break; }
+      case 'jump': me('jump'); break;
+      case 'leap': me('leap'); break;
+      case 'dive': me('leap', { db: 4, rate: 0.8 }); mix.stun(0.5); break;
+      case 'vault': me('vault'); break;
+      case 'mantle': me('mantle'); break;
+      case 'grab': me('grab', { db: P.state === 'climb' && P.t > 0.1 ? -4 : 2 }); break;
+      case 'land': this.land(e.speed, s, mix); break;
+      case 'splash': me(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', wet: 1.4 }); break;
+      case 'swing': me(`swing_${P.combo}`, { bus: 'sfx', db: P.wrath > 0 ? 3 : 0 }); me('cloth'); break;
+      case 'dodge': me('dodge', { bus: 'sfx' }); break;
+      case 'hit': { const o = s.enemies.find(x => x.id === e.target); at(e.heavy ? 'hit_heavy' : 'hit', { ref: 6 }); if (o?.spawn.kind === 'brute' && o.state !== 'stagger') at('clang', { ref: 6, db: -2 }); break; }
+      case 'kill': at('kill', { ref: 6, db: P.state === 'move' ? -8 : 0 }); break;
+      case 'takedown': me('takedown', { bus: 'sfx', wet: 1.3 }); mix.stun(0.3); break;
+      case 'parry': { this.streak = s.time - this.lastParry < 7 ? Math.min(this.streak + 1, CLIMB.length - 1) : 0; this.lastParry = s.time; mix.play('parry', { bus: 'sfx', rate: CLIMB[this.streak] * this.key, wet: 1.6, db: -this.streak * 0.4 }); mix.stun(0.4); break; }
+      case 'hurt': me('hurt', { bus: 'sfx' }); break;
+      case 'wrath': me('wrath', { bus: 'sfx', rate: 1, wet: 1.5 }); mix.stun(0.5); break;
+      case 'alert': at('alert', { ref: 8 }); break;
+      case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); break; }
+      case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
+      case 'strike': at('strike', { ref: 9, db: Math.min(3, (e.r - 2.5) * 1.2), rate: r * Math.min(1.2, Math.max(0.75, 1.2 - e.r * 0.06)), wet: 1.3 }); break;
+      case 'gust': me('gust', { bus: 'amb', rate: r * (0.85 + beds.gust * 0.25) }); break;
+      case 'death': me('death', { bus: 'sfx', rate: 1, wet: 1.6 }); if (s.cause === 'mire') me('sink', { bus: 'sfx' }); if (s.cause === 'crush') me('collide', { bus: 'sfx' }); if (s.cause === 'burn') me('jet', { bus: 'sfx' }); if (s.cause === 'caught') me('roar', { bus: 'sfx', rate: 0.9 }); mix.stun(1.5); this.streak = 0; break;
+      case 'respawn': me('respawn', { bus: 'sfx', rate: this.key, wet: 1.6 }); break;
+      case 'checkpoint': if (s.time > 0.5) me('checkpoint', { bus: 'sfx', rate: this.key, wet: 1.5 }); break;
+      case 'objective': if (s.time > 0.5) me('objective', { bus: 'sfx', rate: this.key, wet: 1.5 }); break;
+      case 'next': if (e.level === 'end') music.level('ascend'); me(e.level === 'end' ? 'stars' : 'descend', { bus: 'sfx', rate: 1, wet: 1.6 }); break;
+      case 'shoot': at('shoot', { ref: 9 }); break;
+      case 'burn': me('burn', { bus: 'sfx' }); break;
+      case 'knock': me('knock', { bus: 'sfx', wet: 1.3 }); mix.stun(0.25); break;
+      case 'crumble': at(e.gone ? 'collapse' : 'crumble', { ref: 7, wet: 1.3 }); break;
+      case 'hazard': { const h = s.hazards.find(x => x.id === e.id); if (!h || e.phase === 'rest') break; const z = h.hazard.zone, q = { x: Math.min(z.c.x + z.h.x, Math.max(z.c.x - z.h.x, P.p.x)), y: e.p.y, z: Math.min(z.c.z + z.h.z, Math.max(z.c.z - z.h.z, P.p.z)) }; at(e.phase === 'warn' ? 'jet_warn' : 'jet', { p: q, ref: 4, rate: e.phase === 'warn' ? 1 / Math.max(0.35, h.hazard.warn) : r }); break; }
+      case 'verb': me(e.on ? 'verb_on' : 'verb_off', { bus: 'sfx', rate: 1, wet: 1.5 }); break;
+      case 'switch': if (s.time > 0.5 && s.level.movers.some(m => m.id === e.id)) me('drum', { bus: 'sfx', db: -8, rate: 0.7 }); break;
+      case 'siege': if (e.phase === 'wave') me('drum', { bus: 'sfx', rate: 1, wet: 2 }); else me(e.phase === 'start' ? 'horn' : 'release', { bus: 'sfx', rate: 1, wet: 1.8 }); break;
+      case 'chase': if (e.phase !== 'caught') { if (e.phase === 'escaped') me('release', { bus: 'sfx', rate: 1, wet: 1.6 }); else if (s.level.chases.find(c => c.id === e.id)?.kind === 'beast') at('roar', { ref: 14, rate: 1, wet: 1.6 }); else at('collapse', { ref: 14, rate: 0.6, wet: 1.8 }); } break;
+    }
+  }
+  private under(s: Sim) { const { p, surface: f, on } = s.player; if (f) return f === 'mire' ? 'mud' : f === 'river' ? 'water' : 'ice'; return on ? surfaceOf(on.skin, this.id) : surfaceOf(s.world.ground(p.x, p.z, p.y + 0.1)?.s.skin, this.id); }
+  private at(s: Sim, p: V3): Enemy | undefined { let b: Enemy | undefined, bd = 1; for (const e of s.enemies) { const d = Math.hypot(e.p.x - p.x, e.p.y - p.y, e.p.z - p.z); if (e.state === 'windup' && d < bd) { bd = d; b = e; } } return b; }
+  /** A drop off a kerb, a jump, a hurtful fall and a fatal one are four different sounds. */
+  private land(v: number, s: Sim, mix: Mixer) {
+    const g = 0.94 + Math.random() * 0.12, u = Math.min(1, v / T.deathFall), o: PlayOpt = { bus: 'foley', rate: g * (1.1 - 0.25 * u) }; if (v < 1.5) return;
+    mix.play('step_' + this.under(s), { ...o, db: -4 + 10 * u }); mix.play('land_soft', { ...o, db: -10 + 14 * Math.min(1, v / 12) }); if (v > 9) mix.play('land_hard', { ...o, db: -9 + 11 * Math.min(1, (v - 9) / 8) }); if (v > T.hurtFall) mix.play('land_crush', { ...o, bus: 'sfx', db: -5 + 6 * Math.min(1, (v - T.hurtFall) / 8), wet: 1.4 });
+  }
+  /** Things the sim does not announce, read from state changes. */
+  private body(s: Sim, mix: Mixer, dt: number) {
+    const P = s.player; if (P.state !== this.state) { if (P.state === 'parry') mix.play('guard', { bus: 'foley' }); if (P.state === 'dive') mix.play('cloak', { bus: 'foley', at: mix.ctx.currentTime + 0.15 }); this.state = P.state; }
+    if (s.sensing !== mix.sense) { mix.sense = s.sensing; if (s.sensing) mix.play('sense', { bus: 'sfx' }); }
+    if (P.cold > T.cold.sprint && (this.shiver -= dt) <= 0) { this.shiver = 3.2 - 2 * P.cold + Math.random(); mix.play('teeth', { bus: 'sfx', db: 5 * P.cold, rate: 0.95 + Math.random() * 0.1 }); }
+    for (const m of s.movers) { const v = Math.hypot(m.vel.x, m.vel.y, m.vel.z) > 0.1, was = this.rolling.get(m.id) ?? v; if (was && !v && m.on) mix.play('drum', { p: m.c, ref: 6, rate: 0.6, db: -5 }); this.rolling.set(m.id, v); }
+    if (P.hp > 0 && P.hp < 35) { if ((this.heart -= dt) <= 0) { this.heart = 0.62 + P.hp / 90; mix.play('heart', { bus: 'sfx', db: -P.hp / 7, wet: 0 }); } } else this.heart = 0;
+  }
+  private others(s: Sim, mix: Mixer, dt: number) {
+    for (const e of s.enemies) {
+      let f = this.foes.get(e.id); if (!f) this.foes.set(e.id, f = { state: e.state, walk: 0 }); const big = e.spawn.kind === 'brute', rate = 0.93 + Math.random() * 0.14;
+      if (e.state !== f.state) { if (e.state === 'strike' && e.spawn.kind !== 'archer') mix.play(big ? 'swipe_big' : 'swipe', { p: e.p, ref: 6, rate }); f.state = e.state; }
+      if (e.state === 'dead' || e.state === 'dormant' || !e.speed) continue; f.walk += e.speed * dt; if (f.walk < (big ? 1.5 : 1.15)) continue; f.walk = 0;
+      if (big) { mix.play('land_soft', { p: e.p, ref: 5, db: 3, rate: rate * 0.62 }); mix.play('step_rock', { p: e.p, ref: 5, rate: rate * 0.6 }); } else if (e.spawn.kind === 'hound') { mix.play('step_flesh', { p: e.p, ref: 5, db: 2, rate: rate * 1.5 }); mix.play('step_flesh', { p: e.p, ref: 5, db: -2, rate: rate * 1.7, at: mix.ctx.currentTime + 0.07 }); } else { mix.play('cloth', { p: e.p, ref: 4, db: 4, rate: rate * 0.8 }); mix.play('step_sand', { p: e.p, ref: 4, db: -5, rate: rate * 0.8 }); }
+    }
+  }
+}
