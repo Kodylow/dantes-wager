@@ -15,7 +15,7 @@ await open(); say('title', JSON.stringify(await words())); if (from !== 'wood') 
 for (;;) {
   const id = await page.evaluate(() => __g.id); await page.waitForTimeout(3000); await page.screenshot({ path: `${out}-${id}.png` }); say(id, 'holds', JSON.stringify(await holds()));
   const half = await go(0.5); if (half.done) fail(id, 'was over at half way'); await page.evaluate(() => __g.save()); await page.close(); await open(); const w = await words(); if (!w[0].startsWith('Continue')) fail(id, 'title says', JSON.stringify(w));
-  const back = await page.evaluate(() => ({ id: __g.id, resumed: __g.resumed, p: __g.sim.player.p })); if (back.id !== id || !back.resumed || Math.hypot(back.p.x - half.at.x, back.p.z - half.at.z) > 1.5) fail(id, 'came back wrong', JSON.stringify({ half, back })); else say(id, `closed at ${half.i} of ${half.of} and taken up there`);
+  const back = await page.evaluate(() => ({ id: __g.id, resumed: __g.resumed, p: __g.sim.player.p, kept: JSON.parse(localStorage.getItem('inferno.save')).kept?.p })); if (back.id !== id || !back.resumed || !back.kept || Math.hypot(back.p.x - back.kept[0], back.p.z - back.kept[2]) > 1.5) fail(id, 'came back wrong', JSON.stringify({ half, back })); else say(id, `closed at ${half.i} of ${half.of} and taken up there`);
   await press('Continue'); await page.waitForTimeout(3000); await page.screenshot({ path: `${out}-${id}-again.png` });
   // The bot is made anew half way: he stands at the checkpoint, so it starts from the route point where that was passed.
   await page.evaluate(i => { __g.ff(0); __g.bot.i = i; __g.bot.cpI = i; __g.bot.won = __g.sim.guardians.all.filter(x => x.won).length; }, half.cp); const end = await go(9); if (!end.done) { fail(id, 'did not end', JSON.stringify(end)); break; }
