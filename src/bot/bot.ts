@@ -22,9 +22,13 @@ export class Bot {
   }
   /** A new bot that takes over from `other` at route point `i`, remembering its last checkpoint and the guardians already beaten: either one new to it would move it to another point. */
   resume(other: Bot, i: number) { this.i = i; this.cpI = Math.min(other.cpI, i); this.cp = other.cp; this.won = other.won; return this; }
-  think(): Input {
+  /** The route point on the way to which he last died, and until when he is going round something. */
+  private cost = -1; private died = -9; private round = 0;
+  /** A jump judged by hand is held to the top, as a person would who wants all of it. */
+  think(): Input { const inp = this.decide(), P = this.sim.player; if (P.state === 'air' && P.air.hand && P.vel.y > 0) inp.jump = true; return inp; }
+  private decide(): Input {
     const s = this.sim, P = s.player, inp = { ...NO_INPUT }; this.n++;
-    if (P.state === 'dead') { if (s.level.route[this.i]?.mode === 'gust') this.fell = this.i; this.lull = false; this.best = Infinity; this.waited = 0; this.i = Math.min(this.i, this.cpI); return inp; }
+    if (P.state === 'dead') { if (this.n - this.died > 1) this.cost = this.i; this.died = this.n; if (s.level.route[this.i]?.mode === 'gust') this.fell = this.i; this.lull = false; this.best = Infinity; this.waited = 0; this.i = Math.min(this.i, this.cpI); return inp; }
     if (s.checkpoint !== this.cp) { this.cp = s.checkpoint; this.cpI = this.i; }
     const won = s.guardians.all.filter(g => g.won).length;
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
@@ -68,7 +72,7 @@ export class Bot {
       if (dy > 0.3) {
         if (this.scorched(inp.mx, inp.mz)) return this.hold(inp);
         const a = s.world.along(c.s, c.nx, c.nz, P.p), side = dx * a.tx + dz * a.tz, k = Math.abs(side) > 0.8 ? Math.sign(side) * 0.6 : 0; inp.mx = -c.nx + a.tx * k; inp.mz = -c.nz + a.tz * k; inp.sprint = true;
-      } else inp.jump = this.n % 20 === 0;
+      } else if (this.cost === this.i && wp.mode === 'run' && dy > -4) { inp.mx = inp.mz = 0; inp.dodge = this.n % 4 === 0; } else inp.jump = this.n % 20 === 0;
       return;
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
@@ -90,6 +94,8 @@ export class Bot {
     const leap = this.stuck > 0.3 && P.state === 'ground' ? s.level.leaps.find(l => inZone(P.p, l.zone) && hdist(l.to, wp.p) > d + 4) : undefined;
     if (leap) { const x = P.p.x - leap.to.x, z = P.p.z - leap.to.z, l = Math.hypot(x, z) || 1; inp.mx = x / l; inp.mz = z / l; inp.sprint = inp.jump = false; }
     else if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
+    // What stands between him and a point no higher has cost him his life once, over the top: this time he goes round it.
+    if (this.cost === this.i && wp.mode === 'run' && dy < 0.3 && P.state === 'ground') { if (s.world.face(P.p, dx / d, dz / d, 1.4)?.s.climb) this.round = this.n + 50; if (this.n < this.round) { inp.mx = -dz / d; inp.mz = dx / d; inp.jump = false; } }
     this.footing(inp);
     if (P.state === 'ground' && this.scorched(inp.mx, inp.mz)) this.hold(inp);
     if (P.state === 'ground') this.dodgeWeights(inp);
