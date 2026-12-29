@@ -1,11 +1,14 @@
 import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
 import type { V3 } from '../sim/types.ts';
+import { MID, SEA } from '../levels/styx.ts';
 
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const say = (who: string, canto: number, a: number, b: number, text: string): Line => ({ who, text, ref: [canto, a, b] });
 const on = (who: string, x: number, y: number, z: number, yaw: number, pose: Pose = 'stand', to?: V3): Cast => ({ who, p: v(x, y, z), yaw, pose, to });
 /** Yaw that faces along (dx, dz). */
 const face = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+/** The same shots further down the lake, for scenes that happen where the boat stops and on the far shore. */
+const down = (m: number, shots: Shot[]): Shot[] => { const q = (p: V3) => v(p.x, p.y, p.z - m); return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo), cast: s.cast?.map(c => ({ ...c, p: q(c.p), to: c.to && q(c.to) })) })); };
 const WEST = face(-1, 0), SOUTH = face(0, 1), NORTH = 0;
 
 /** Things that move inside a shot but are not people (the boat, the gate, the crowd on the wall, the one who walks on
@@ -84,10 +87,10 @@ const scenes: Scene[] = [
   { id: 'styx.fen', canto: '7.106–116', teach: { point: 'These are the wrathful: anger kept until it ate everything, themselves first.', source: `Inferno 7.109–116; ${WRATH}` }, shots: fen },
   { id: 'styx.sullen', canto: '7.118–126', teach: { point: 'Sullenness is the same fault turned inward. The sun shone on them and they would not have it.', source: 'Inferno 7.118–126, and the text of the lines themselves' }, shots: sullen },
   { id: 'styx.phlegyas', canto: '8.4–20', teach: { point: 'The guard of this circle is anger that has been cheated of its prey. He may carry Dante, but not keep him.', source: 'Inferno 8.1–24' }, shots: phlegyas },
-  { id: 'styx.argenti', canto: '8.31–59', teach: { point: 'Virgil has checked Dante for pity, and here he embraces him for anger. There is an anger that sees evil and calls it so.', source: `Inferno 8.31–60. That anger is a good and wrath its excess: ${WRATH}` }, shots: argenti },
+  { id: 'styx.argenti', canto: '8.31–59', teach: { point: 'Virgil has checked Dante for pity, and here he embraces him for anger. There is an anger that sees evil and calls it so.', source: `Inferno 8.31–60. That anger is a good and wrath its excess: ${WRATH}` }, shots: down(MID, argenti) },
   { id: 'styx.kings', canto: '8.49–51', teach: { point: 'Rank does not come down here. Only what a man was.', source: 'Inferno 8.46–51' }, shots: kings },
-  { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: refused },
-  { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: furies },
-  { id: 'styx.messenger', canto: '9.58–105', teach: { point: 'Nobody fights for the gate. Grace comes from outside, on foot, thinking of something else, and there is no resistance.', source: `Inferno 9.64–106; ${HERESY}` }, shots: messenger },
+  { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: down(SEA, refused) },
+  { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies) },
+  { id: 'styx.messenger', canto: '9.58–105', teach: { point: 'Nobody fights for the gate. Grace comes from outside, on foot, thinking of something else, and there is no resistance.', source: `Inferno 9.64–106; ${HERESY}` }, shots: down(SEA, messenger) },
 ];
 export default scenes;

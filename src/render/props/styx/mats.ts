@@ -2,7 +2,8 @@ import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNo
 import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fractal_noise_float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
 
 /** Shared dials turned by the story. */
-export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0) };
+export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
+const SEA = 110;
 
 /** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
 function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1, bump = 1) {
@@ -29,7 +30,7 @@ export const cityMat = matter(0.62, 0.35, 1.2, 0.35, 1, 0.4); cityMat.fog = fals
   cityMat.emissiveNode = mix(color(0x140304), color(0xd8380f), heat.pow(1.5)).mul(vertexColor().rgb.x.mul(9).add(0.2)).mul(mix(float(0.12), float(0.85), far));
 }
 
-const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 3.2], [14, 37.5, -208, 0xff9a4a, 3.2], [-84, 20, -322, 0xff3a12, 5], [-45, 14, -268, 0xff3a12, 2.2], [40, 30, -320, 0xff3a12, 3], [-150, 34, -320, 0xff3a12, 3], [-20, 34, -320, 0xff3a12, 2.4]];
+const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 3.2], [14, 37.5, -208, 0xff9a4a, 3.2], [-84, 20, -322 - SEA, 0xff3a12, 5], [-45, 14, -268 - SEA, 0xff3a12, 2.2], [40, 30, -320 - SEA, 0xff3a12, 3], [-150, 34, -320 - SEA, 0xff3a12, 3], [-20, 34, -320 - SEA, 0xff3a12, 2.4]];
 /** Black water. The long broken reflections are what sells the distance. */
 export const waterMat = new MeshBasicNodeMaterial({ side: DoubleSide });
 {
@@ -45,21 +46,24 @@ export const waterMat = new MeshBasicNodeMaterial({ side: DoubleSide });
   };
   for (const [x, y, z, c, k] of lights) add(vec3(x, y, z), color(c).mul(k), 260, 170);
   add(dial.lamp, vec3(1, 0.93, 0.78).mul(dial.lampOn).mul(4), 90, 60);
-  waterMat.colorNode = base.add(glow.mul(scum.mul(-0.75).add(1)).mul(0.42));
+  waterMat.colorNode = base.add(glow.mul(scum.mul(-0.75).add(1)).mul(smoothstep(-0.2, 0.2, cameraPosition.y)).mul(0.42));
 }
 
 /** Reek of the morass (8.12): low sheets that break over the water. */
 export const mistMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
 {
   const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.045).add(time.mul(0.02)), p.y, p.z.mul(0.06).add(time.mul(0.03))), 4, 2.1, 0.55, 1), near = p.sub(cameraPosition).length(), clear = smoothstep(2, 16, p.xz.sub(dial.lamp.xz).length());
-  mistMat.colorNode = mix(color(0x2c2935), color(0x5a3b34), smoothstep(-190, -330, p.z)); mistMat.opacityNode = smoothstep(-0.05, 0.55, n).mul(0.34).mul(smoothstep(3, 14, near)).mul(mix(float(1), clear, dial.lampOn)).mul(smoothstep(330, 200, p.sub(vec3(0, 0, -130)).length()));
+  mistMat.colorNode = mix(color(0x2c2935), color(0x5a3b34), smoothstep(-250, -430, p.z)); mistMat.opacityNode = smoothstep(-0.05, 0.55, n).mul(0.34).mul(smoothstep(3, 14, near)).mul(mix(float(1), clear, dial.lampOn)).mul(smoothstep(390, 260, p.sub(vec3(0, 0, -190)).length()));
 }
-/** Water torn past a hull that is standing still: the boat runs because everything else does. */
+/** Water torn by the hull. It lies where it was torn, and the hull runs on through it. */
 export const wakeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
 {
-  const p = positionWorld, z = p.z.sub(time.mul(15)), n = mx_noise_float(vec3(p.x.mul(1.5), z.mul(0.14), 3)).add(mx_noise_float(vec3(p.x.mul(4), z.mul(0.4), 9)).mul(0.5)), side = p.x.sub(12).abs();
-  wakeMat.colorNode = color(0x8f8b96); wakeMat.opacityNode = smoothstep(0.18, 0.7, n).mul(smoothstep(17, 4.5, side)).mul(uv().y.mul(3).clamp(0, 1)).mul(uv().y.oneMinus().mul(3).clamp(0, 1)).mul(0.55);
+  const p = positionWorld, z = p.z.sub(dial.flow), n = mx_noise_float(vec3(p.x.mul(1.5), z.mul(0.14), 3)).add(mx_noise_float(vec3(p.x.mul(4), z.mul(0.4), 9)).mul(0.5)), side = p.x.sub(12).abs();
+  wakeMat.colorNode = color(0x8f8b96); wakeMat.opacityNode = smoothstep(0.18, 0.7, n).mul(smoothstep(17, 4.5, side)).mul(uv().y.mul(3).clamp(0, 1)).mul(uv().y.oneMinus().mul(3).clamp(0, 1)).mul(0.55).mul(dial.run);
 }
+/** The mire in the drowned hull: thick, slow, and never quite still. */
+export const reekMat = new MeshStandardNodeMaterial({ roughness: 0.4 });
+{ const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.8), time.mul(0.07), p.z.mul(0.8)), 4, 2.2, 0.55, 1); reekMat.colorNode = mix(color(0x0b0c08), color(0x3b3a26), smoothstep(-0.25, 0.6, n)); reekMat.roughnessNode = smoothstep(-0.2, 0.5, n).mul(0.25).add(0.62); reekMat.normalNode = normalView.add(mx_noise_vec3(vec3(p.x.mul(1.3), time.mul(0.15), p.z.mul(1.3))).mul(0.35)).normalize(); }
 /** Boiling water in the gully. */
 export const spillMat = new MeshStandardNodeMaterial({ roughness: 0.62, side: DoubleSide });
 { const u = uv(), n = mx_fractal_noise_float(vec3(u.x.mul(75).sub(time.mul(2.6)), u.y.mul(16), time.mul(0.4)), 4, 2.3, 0.62, 1); spillMat.colorNode = mix(color(0x08070c), color(0x5c5966), smoothstep(0.12, 0.75, n)); spillMat.normalNode = normalView.add(mx_noise_vec3(vec3(u.x.mul(150).sub(time.mul(5)), u.y.mul(20), time)).mul(0.5)).normalize(); }

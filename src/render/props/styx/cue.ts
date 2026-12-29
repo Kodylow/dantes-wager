@@ -8,6 +8,8 @@ export class Cue {
   get id() { return this.now?.id ?? ''; }
   get shot() { return this.now?.shot ?? -1; }
   get u() { return this.now?.u ?? 0; }
+  /** Roughly how far down the lake the eye is. A scene can be far from where Dante stands. */
+  get z() { const s: Record<string, number> = { 'styx.fen': -50, 'styx.sullen': -115, 'styx.phlegyas': -230, 'styx.argenti': -286, 'styx.kings': -98 }; return s[this.id] ?? (this.id ? -410 : this.sim?.player.p.z ?? 0); }
   seen(id: string) { return this.sim?.seenScenes.has(id) ?? false; }
   /** Progress through shot `n` of a scene: 0 before it, 1 after it or once the scene is over. */
   at(id: string, n: number): number { return this.id === id ? this.shot > n ? 1 : this.shot < n ? 0 : this.u : this.seen(id) ? 1 : 0; }
