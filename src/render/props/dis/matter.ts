@@ -15,7 +15,7 @@ function make() {
   const crack = smoothstep(0.0, 0.06, abs(n(0.11)).add(abs(n(0.5, 4)).mul(0.25))), up = smoothstep(0.35, 0.9, normalLocal.y);
   /** Driven snow: patches broken by grain, streaked down the wind, never a soft blot. */
   const drift = (cover: number) => smoothstep(0.0, 0.22, n([0.5, 0.5, 0.16], 6).add(n([2.2, 2.2, 0.8], 2).mul(0.45)).add(n(6.5).mul(0.28)).add(cover));
-  const ice = iceStuff(true);
+  const ice = iceStuff('plain');
   /** The lake itself: glass, so the shades show through "like unto straws in glass" (34.12). */
   const glass = std({ roughness: 0.14, metalness: 0.1, transparent: true, depthWrite: false }); { const snow = smoothstep(-0.05, 0.4, n([0.09, 0.09, 0.03], 3)).mul(drift(-0.05)), line = oneMinus(crack); glass.colorNode = mix(color(0x16303f), color(0x9db4c0), snow.add(line.mul(0.5)).clamp(0, 1)); glass.opacityNode = float(0.42).add(snow.mul(0.5)).add(line.mul(0.25)).add(rim.mul(0.3)).clamp(0, 1); }
   const deep = std({ roughness: 1 }); deep.colorNode = mix(color(0x01040a), color(0x0b2030), n(0.09).mul(0.5).add(0.5));

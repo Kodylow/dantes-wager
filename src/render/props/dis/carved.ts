@@ -50,12 +50,15 @@ export function hideStuff(face = false, dry = false) {
   const eye = normalize(cameraPosition.sub(positionWorld)), edge = dot(normalize(n0), eye).max(0).oneMinus().pow(4); m.emissiveNode = COLD.mul(edge).mul(B.g).mul(dot(eye, L).negate().mul(0.5).add(0.5)).mul(0.55); return calm(m);
 }
 
+/** Where the lake is cut open, along z. */
+export const CUTS: [number, number][] = [[207.4, 240], [247, 262], [295.6, 300]];
 /** Standing ice. The eye goes into it: cracks at two depths, darkness behind them, light where it is thin, frost along what is broken. */
-export function iceStuff(plain = false) {
+export function iceStuff(kind: 'high' | 'low' | 'plain' | 'clear' = 'high') {
+  const plain = kind === 'plain' || kind === 'clear', low = kind !== 'high';
   const m = new MeshPhysicalNodeMaterial(), P = positionLocal, n0 = normalLocal, B = plain ? vec4(0.7, 0.8, 0.25, 0.4) : baked(), I = pic('ice'), S = pic('snow-n'), D = pic('shades'), eye = varying(positionWorld.sub(cameraPosition));
   const look = Fn(() => {
-    const w = sides(n0, 8), d = normalize(eye), into = d.sub(n0.mul(dot(d, n0))).div(dot(d, n0).negate().max(0.3)).toVar(), near = tri(I, P.div(3.7), w), mid = tri(I, P.add(into.mul(0.35)).div(5.3), w), low = tri(I, P.add(into.mul(1.2)).div(8.5).add(0.37), w);
-    const milk = noise(P.xz.mul(0.045).add(P.y.mul(0.03))).r, veins = mid.g.pow(2.4).mul(0.35).add(low.r.pow(2).mul(0.3)).mul(milk.mul(1.1).add(0.25)), body = mix(vec3(0.004, 0.018, 0.03), vec3(0.02, 0.085, 0.12), milk);
+    const w = sides(n0, 8), d = normalize(eye), into = d.sub(n0.mul(dot(d, n0))).div(dot(d, n0).negate().max(0.3)).toVar(), near = tri(I, P.div(3.7), w), mid = tri(I, P.add(into.mul(0.35)).div(5.3), w), below = tri(I, P.add(into.mul(1.2)).div(8.5).add(0.37), w);
+    const milk = noise(P.xz.mul(0.045).add(P.y.mul(0.03))).r, veins = mid.g.pow(2.4).mul(0.35).add(below.r.pow(2).mul(0.3)).mul(low ? ramp(0.45, 0.85, noise(P.xz.mul(0.071).add(P.yy.mul(0.053))).g).mul(0.75).add(0.12) : 1).mul(milk.mul(1.1).add(0.25)), body = mix(vec3(0.004, 0.018, 0.03), vec3(0.02, 0.085, 0.12), milk);
     const through = B.b.pow(1.4).mul(dot(d, L).mul(0.5).add(0.62)).mul(B.g.mul(0.5).add(0.5)), lit0 = body.add(vec3(0.24, 0.37, 0.42).mul(veins)).add(mix(vec3(0.03, 0.2, 0.27), vec3(0.34, 0.62, 0.7), B.b).mul(through).mul(mid.r.mul(0.7).add(0.55)).mul(1.15));
     const shade = (q: N, k: number): N => { const c = q.div(k), cell = c.floor(), h = noise(cell.mul(0.173).add(0.31)), f = c.fract().sub(0.5).add(h.rg.sub(0.5).mul(0.25)).clamp(-0.49, 0.49), turn = h.b.mul(6.28), g = vec2(f.x.mul(turn.cos()).sub(f.y.mul(turn.sin())), f.x.mul(turn.sin()).add(f.y.mul(turn.cos()))).mul(1.05), tile = vec2(h.r.mul(7).floor().mod(2), h.g.mul(9).floor().mod(2)); return texture(D, g.clamp(-0.48, 0.48).add(0.5).add(tile).mul(0.5)).level(1).r.mul(h.a.greaterThan(0.45).select(1, 0)); };
     const deep = P.add(into.mul(0.8)).toVar(), body2 = shade(deep.xz, 2.9).mul(w.y).add(shade(deep.zy.add(7.7), 2.7).mul(w.x)).add(shade(deep.xy.add(3.3), 2.7).mul(w.z)).toVar(), lit = mix(lit0, vec3(0.014, 0.045, 0.055), ramp(0.05, 0.75, body2).mul(0.68));
@@ -63,10 +66,15 @@ export function iceStuff(plain = false) {
     return vec4(lit, max(snow, edge.mul(0.8), old));
   })().toVar();
   const bump = Fn(() => { const w = sides(n0, 8), g = relief(S, P.div(1.9), w).mul(mix(0.25, 1.1, look.w)), q = noise(P.xz.mul(0.11).add(P.yy.mul(0.17))); return g.add(vec3(q.r.sub(0.5), 0, q.g.sub(0.5)).mul(0.28)); })(), track = surfaceAt(positionWorld.xz).y.oneMinus().clamp(0, 1).mul(look.w).mul(n0.y.max(0));
-  const dry = plain ? float(1) : ramp(0, 0.13, P.y.add(noise(P.xz.mul(0.9)).r.sub(0.5).mul(0.14)));   // what lies under the lake's face is the lake's
-  m.colorNode = vec4(mix(look.xyz.mul(0.35), mix(vec3(0.36, 0.43, 0.5), vec3(0.66, 0.73, 0.8), noise(vec2(P.x.mul(0.09), P.z.mul(0.031))).g.mul(0.6).add(noise(P.xz.mul(0.37)).r.mul(0.4)).smoothstep(0.3, 0.7)), look.w).mul(track.mul(0.45).oneMinus()).mul(dry), 1); m.emissiveNode = look.xyz.mul(look.w.oneMinus()).mul(B.r.mul(0.7).add(0.3)).mul(dry); m.specularIntensity = 0.35; m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.26), float(0.9), look.w); m.metalnessNode = float(0); m.ior = 1.31; m.aoNode = B.r; shaded(m, B.g); return calm(m);
+  let lip: N = float(0); for (const [a, b] of CUTS) lip = lip.max(P.z.greaterThan(a - 1.7).and(P.z.lessThan(b + 1.7)).select(1, 0)); const dry = low ? float(1) : ramp(0, 0.13, P.y.add(noise(P.xz.mul(0.9)).r.sub(0.5).mul(0.14))).max(lip);   // what lies under the lake's face is the lake's
+  m.colorNode = vec4(mix(look.xyz.mul(0.35), mix(vec3(0.36, 0.43, 0.5), vec3(0.66, 0.73, 0.8), noise(vec2(P.x.mul(0.09), P.z.mul(0.031))).g.mul(0.6).add(noise(P.xz.mul(0.37)).r.mul(0.4)).smoothstep(0.3, 0.7)), look.w).mul(track.mul(0.45).oneMinus()).mul(dry), 1); m.emissiveNode = look.xyz.mul(look.w.oneMinus()).mul(B.r.mul(0.7).add(0.3)).mul(dry); m.specularIntensity = 0.35;
+  // The carved ice was cut from a sheet that also lies across the rift. There is nothing to lie on there.
+  if (kind === 'high') { let open: N = float(0); for (const [a, b] of CUTS) open = open.add(P.z.greaterThan(a + 0.1).and(P.z.lessThan(b - 0.1)).select(1, 0)); m.opacityNode = open.mul(P.y.lessThan(0.1).select(1, 0)).oneMinus(); m.alphaTest = 0.5; }
+  if (kind === 'clear') m.opacityNode = mix(dot(normalize(cameraPosition.sub(positionWorld)), normalize(n0)).abs().oneMinus().mul(0.35).add(0.42), float(0.95), look.w); m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.26), float(0.9), look.w); m.metalnessNode = float(0); m.ior = 1.31; m.aoNode = B.r; shaded(m, B.g); return calm(m);
 }
 
+/** Ice that somebody can be made out through, "like unto straws in glass" (34.12). */
+export function clearStuff() { const m = iceStuff('clear'); m.transparent = true; m.depthWrite = false; return m; }
 /** The lake: black glass with the winter's cracks in it at several depths, snow driven over it in long tongues, and whatever stands beneath, bent and going dark with depth. */
 export function lakeStuff() {
   const m = new MeshPhysicalNodeMaterial(), p0 = positionWorld.xz, I = pic('ice'), S = pic('snow-n'), eye = varying(positionWorld.sub(cameraPosition)); m.transparent = true; m.depthWrite = true;
@@ -97,13 +105,13 @@ export function webStuff() {
   m.colorNode = mix(vec3(0.035, 0.03, 0.034), vec3(0.12, 0.1, 0.1), f); m.roughnessNode = float(0.6); m.emissiveNode = mix(vec3(0.05, 0.075, 0.1), vec3(0.16, 0.11, 0.1), c).mul(vein.mul(0.8).oneMinus()).mul(f.mul(0.8).add(0.4)).mul(back).mul(1.3); m.normalNode = normalize(transformNormalToView(normalize(normalLocal.add(vec3(texture(R, P.xy.div(8)).xy.sub(0.5).mul(0.9), 0))))); return m;
 }
 
-export interface Carved { him: Group; head: Group; ice: Group; far: Group; /** Four bodies: standing, bent like a bow, crouched, folded. */ dead: BufferGeometry[]; ready: Promise<void> }
+export interface Carved { him: Group; head: Group; ice: Group; rift: Group; pit: Group; far: Group; /** Four bodies: standing, bent like a bow, crouched, folded. */ dead: BufferGeometry[]; ready: Promise<void> }
 export function carved(then: (c: Carved) => void): Carved {
-  const c: Carved = { him: new Group(), head: new Group(), ice: new Group(), far: new Group(), dead: [], ready: Promise.resolve() };
-  const mats = { him: hideStuff(), head: hideStuff(true), ice: iceStuff(), far: wallStuff() } as Record<string, Material>, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const one = async (name: 'him' | 'head' | 'ice' | 'far' | 'dead') => {
+  const c: Carved = { him: new Group(), head: new Group(), ice: new Group(), rift: new Group(), pit: new Group(), far: new Group(), dead: [], ready: Promise.resolve() };
+  const mats = { him: hideStuff(), head: hideStuff(true), ice: iceStuff(), rift: iceStuff('low'), pit: iceStuff('low'), far: wallStuff() } as Record<string, Material>, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const one = async (name: 'him' | 'head' | 'ice' | 'rift' | 'pit' | 'far' | 'dead') => {
     const g = await loader.loadAsync(`${DIR}${name}.glb`); g.scene.updateMatrixWorld(true); const all: Object3D[] = []; g.scene.traverse(o => { if ((o as Mesh).isMesh) all.push(o); });
     for (const o of all.sort((a, b) => a.name < b.name ? -1 : 1)) { const q = (o as Mesh).geometry; for (const k of ['position', 'normal']) { const a = q.getAttribute(k), f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } q.setAttribute(k, new BufferAttribute(f, 3)); } q.applyMatrix4(o.matrixWorld); if (!q.getAttribute('color')) q.setAttribute('color', new BufferAttribute(new Float32Array(q.attributes.position.count * 4).fill(1), 4)); if (name === 'dead') { c.dead.push(q); continue; } const k = new Mesh(q, mats[name]); k.castShadow = name === 'ice'; k.receiveShadow = name !== 'far'; c[name].add(k); }
   };
-  c.ready = Promise.all((['him', 'head', 'ice', 'far', 'dead'] as const).map(one)).then(() => Promise.all(waits)).then(() => then(c)); return c;
+  c.ready = Promise.all((['him', 'head', 'ice', 'rift', 'pit', 'far', 'dead'] as const).map(one)).then(() => Promise.all(waits)).then(() => then(c)); return c;
 }
