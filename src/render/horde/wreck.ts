@@ -76,7 +76,8 @@ interface Doll {
   /** Each bone, times its inverse bind, seen from the part that carries it; and again from the upper part where two share it. */ low: M; top: M; scale: number;
 }
 export class Wreck {
-  static async load(): Promise<void> { await RAPIER.init(); }
+  /** Once for the page: a second start while the first is on its way would swap the memory under whatever was made in it. */ private static ready: Promise<void> | null = null;
+  static load(): Promise<void> { return this.ready ??= RAPIER.init(); }
   readonly most: number;
   /** Hard contacts of the last `update`. */
   readonly knocks: Knock[] = [];

@@ -296,7 +296,10 @@ export class Fight {
   private stage(id: FinishId, e: Enemy, f: { x: number; z: number }) {
     const s = this.s, L = executionOf(id), P = s.player.p, X = s.player.fin!; if (!L) return; const at = this.behind(e, f), m = L.wall !== undefined && at.wall !== undefined ? at.wall - L.wall : L.edge !== undefined && at.edge !== undefined ? at.edge - L.edge : 0, to = { x: e.p.x + f.x * m, y: e.p.y, z: e.p.z + f.z * m }; const spot = { x: to.x - f.x * L.gap, y: P.y, z: to.z - f.z * L.gap }; if (!this.open(P, spot)) { to.x = e.p.x; to.z = e.p.z; } X.slid = [{ id: e.id, from: { ...e.p }, to }]; s.horde.clear(to, P, 1.1); // Those who stand too near start back from it.
     for (const o of this.live()) if (o.common && o !== e && !helpless(o) && o.state !== 'vault' && hdist(o.p, to) < 3) { this.cease(o); o.act = null; o.state = 'recover'; o.t = 0.5 + s.rand() * 0.4; o.landed = false; this.drive(o, fwd(yawOf(o.p.x - to.x, o.p.z - to.z)), 3.4 - hdist(o.p, to)); }
-    X.to = { ...X.to, x: to.x - f.x * L.gap, z: to.z - f.z * L.gap }; if (!L.second) return;
+    X.to = { ...X.to, x: to.x - f.x * L.gap, z: to.z - f.z * L.gap };
+    // Nor may a barrel stand between the two and whoever watches: it goes with the first rush.
+    for (const q of L.shots) if (q.on === 'stage') { const [ex, , ez] = (typeof q.eye[0] === 'number' ? q.eye : q.eye[1]) as readonly [number, number, number]; for (const u of [1, 0.65, 0.3]) s.horde.clear({ x: X.to.x + (-f.z * ex - f.x * ez) * u, y: P.y, z: X.to.z + (f.x * ex - f.z * ez) * u }, X.to, 0.7); }
+    if (!L.second) return;
     const o = this.live().filter(q => q !== e && q.spawn.kind !== 'brute' && q.spawn.kind !== 'hound' && q.state !== 'held' && hdist(q.p, e.p) < 2.6).sort((a, b) => hdist(a.p, e.p) - hdist(b.p, e.p))[0]; if (!o) return; const [x, z, turn] = L.second.at;
     this.cease(o); o.act = null; o.state = 'held'; o.t = L.dur; o.still = 0; o.push.x = o.push.z = 0; o.yaw = angDiff(s.player.yaw + Math.PI + turn * Math.PI / 180, 0); X.also = o.id; X.slid.push({ id: o.id, from: { ...o.p }, to: { x: X.to.x - f.z * x - f.x * z, y: o.p.y, z: X.to.z + f.x * x - f.z * z } });
   }
