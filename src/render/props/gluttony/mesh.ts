@@ -7,6 +7,8 @@ const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 const unit = (a: P3): P3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 export class Soup {
+  /** Where the plain blocks behind coursed stone go. They cast its shadow, so the thousands of stones in front need not. */
+  core?: Soup;
   private p: number[] = []; private n: number[] = []; private c: number[] = [];
   tri(a: P3, b: P3, c: P3, tint = 1) { const n = unit(cross(sub(b, a), sub(c, a))); this.p.push(...a, ...b, ...c); this.n.push(...n, ...n, ...n); this.c.push(tint, tint, tint); }
   quad(a: P3, b: P3, c: P3, d: P3, tint = 1) { this.tri(a, b, c, tint); this.tri(a, c, d, tint); }

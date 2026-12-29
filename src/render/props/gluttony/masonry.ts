@@ -15,7 +15,7 @@ const topOf = (s: Solid) => s.c.y + s.h.y;
 /** Coursed stone on all four sides and flags on top. `holds` sets some stones proud: the ladder of a climbable face. */
 export function build(out: Soup, s: Solid, r: Rand, o: { course: number; long: number; holds?: boolean; ruin?: number; top?: boolean; skip?: (n: P3) => boolean }) {
   const top = topOf(s), bot = Math.max(s.c.y - s.h.y, floorAt(s.c.z)), ruin = o.ruin ?? 0.05; if (top <= bot) return;
-  out.box([s.c.x, (top + bot) / 2 - 0.05, s.c.z], s.h.x - 0.05, (top - bot) / 2 - 0.05, s.h.z - 0.05, s.yaw, 0.35);
+  (out.core ?? out).box([s.c.x, (top + bot) / 2 - 0.05, s.c.z], s.h.x - 0.05, (top - bot) / 2 - 0.05, s.h.z - 0.05, s.yaw, 0.35);
   for (const f of sides(s)) if (!o.skip?.(f.n)) for (let y = top, row = 0; y > bot + 0.05; row++) {
     const h = Math.min(y - bot, o.course * (0.8 + r() * 0.4)), cy = y - h / 2; y -= h;
     for (let x = -f.w - (row % 2) * o.long * 0.5; x < f.w - 0.05;) {

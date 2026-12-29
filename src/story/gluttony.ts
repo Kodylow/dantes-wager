@@ -30,7 +30,7 @@ const scenes: Scene[] = [
     teach: { point: 'The guardian is the lesson. Three mouths and one belly: a rational soul fallen into the bestial.', source: preview },
     shots: [
       { dur: 6.5, from: v(1.3, 27.6, K.z + 2.5), to: v(1, 27.2, K.z + 0.6), look: v(0, 17, K.z - 34), fov: 54, line: { who: 'Dante', text: 'Cerberus, monster cruel and uncouth,\nWith his three gullets like a dog is barking', ref: [6, 13, 14] }, cast: [who('dante', v(0, 25, K.z - 2.6), 0), who('virgil', v(-1.6, 25, K.z - 2), -0.2)] },
-      { dur: 6.5, from: v(6, 4, N.z + 24), to: v(4, 0, N.z + 12), look: by(N, 0, 1, -6), fov: 42, line: { who: 'Dante', text: 'Red eyes he has, and unctuous beard and black,\nAnd belly large, and armed with claws his hands', ref: [6, 16, 17] } },
+      { dur: 6.5, from: v(-5, 4, N.z + 24), to: v(-3.4, 0, N.z + 12), look: by(N, 0, 1, -6), fov: 42, line: { who: 'Dante', text: 'Red eyes he has, and unctuous beard and black,\nAnd belly large, and armed with claws his hands', ref: [6, 16, 17] } },
     ] },
   { id: 'gluttony-earth', canto: 'Inferno 6.22–27',
     teach: { point: 'Virgil does not fight him. He bends down, and takes up what is lying there.', source: 'Inferno 6.25–27' },
@@ -50,11 +50,11 @@ const scenes: Scene[] = [
       { dur: 7.5, from: by(C, 5, 5.2, 17), to: by(C, 3.4, 3.8, 12), look: by(C, -3, 0.4, 2), fov: 44, line: { who: 'Dante', text: 'and we placed our feet\nUpon their vanity that person seems', ref: [6, 35, 36] }, cast: [who('dante', by(C, -3, 0, 10), 0, 'stand', by(C, -3, 0, 6)), who('virgil', by(C, -4.4, 0, 9), 0, 'stand', by(C, -4.4, 0, 5))] },
       { dur: 6.5, from: by(C, -4.4, 1.9, 5), to: by(C, -4.1, 1.8, 4.5), look: by(C, 0, 0.6, 0), fov: 38, line: { who: 'Ciacco', text: 'recall me, if thou canst;\nThyself wast made before I was unmade.', ref: [6, 41, 42] }, cast: [danteC, sits] },
       { dur: 6.5, from: by(C, 1.4, 1.1, -1.9), to: by(C, 1.5, 1.2, -2.2), look: by(C, -2.8, 1.1, 1.8), fov: 40, line: { who: 'Dante', text: 'The anguish which thou hast\nPerhaps doth draw thee out of my remembrance', ref: [6, 43, 44] }, cast: [danteC, virgilC, sits] },
-      { dur: 7.5, from: by(C, -1.4, 0.9, 3.4), to: by(C, -1, 0.9, 3), look: by(C, 0, 0.75, 0), fov: 34, line: { who: 'Ciacco', text: 'You citizens were wont to call me Ciacco;\nFor the pernicious sin of gluttony\nI, as thou seest, am battered by this rain', ref: [6, 52, 54] }, cast: [sits, danteC] },
+      { dur: 7.5, from: by(C, -2.4, 1.2, -3.8), to: by(C, -2.1, 1.1, -3.4), look: by(C, -0.3, 0.7, 0), fov: 36, line: { who: 'Ciacco', text: 'You citizens were wont to call me Ciacco;\nFor the pernicious sin of gluttony\nI, as thou seest, am battered by this rain', ref: [6, 52, 54] }, cast: [sits, danteC] },
       { dur: 7, from: by(C, -3.3, 1.5, 5.4), to: by(C, -3.1, 1.5, 5), look: by(C, -1.3, 0.95, 0.6), fov: 38, line: { who: 'Dante', text: 'Ciacco, thy wretchedness\nWeighs on me so that it to weep invites me', ref: [6, 58, 59] }, cast: [danteC, sits] },
       { dur: 7.5, from: by(C, 3.4, 0.6, 3.6), to: by(C, 3, 0.6, 3.3), look: by(C, -0.2, 0.8, 0), fov: 34, line: { who: 'Ciacco', text: 'Envy and Arrogance and Avarice\nAre the three sparks that have all hearts enkindled', ref: [6, 74, 75] }, cast: [sits, danteC, virgilC] },
       { dur: 6.5, from: by(C, -0.4, 5.5, 6), to: by(C, -0.4, 6.5, 7), look: by(C, -0.6, 0, -1), fov: 42, line: { who: 'Ciacco', text: 'They are among the blacker souls;\nA different sin downweighs them to the bottom', ref: [6, 85, 86] }, cast: [sits, danteC, virgilC] },
-      { dur: 7, from: by(C, -1.2, 0.8, 2.6), to: by(C, -0.9, 0.8, 2.3), look: by(C, 0, 0.8, 0), fov: 32, line: { who: 'Ciacco', text: 'But when thou art again in the sweet world,\nI pray thee to the mind of others bring me', ref: [6, 88, 89] }, cast: [sits, danteC] },
+      { dur: 7, from: by(C, 2.3, 1.2, -4.6), to: by(C, 2, 1.1, -4), look: by(C, -0.9, 0.8, 0.8), fov: 36, line: { who: 'Ciacco', text: 'But when thou art again in the sweet world,\nI pray thee to the mind of others bring me', ref: [6, 88, 89] }, cast: [sits, danteC] },
     ],
     choice: { prompt: 'He asks only to be remembered.', options: [
       { id: 'promise', text: 'I will say your name.', ire: 16, note: 'Mercy, freely given. He does not hear the end of it.' },

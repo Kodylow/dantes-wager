@@ -10,14 +10,15 @@ import { build, crag, floorAt, table, timber } from './gluttony/masonry.ts';
 import * as M from './gluttony/matter.ts';
 import { noise, Soup, type P3 } from './gluttony/mesh.ts';
 
-const CHUNK = 50, SEEN = 150;
+const CHUNK = 50, SEEN = 118;
 /** Past SEEN metres the rain has hidden everything, so nothing there is drawn. */
 const near = (g: Group, z: number, seen: number, ...what: Object3D[]) => { const l = new LOD(), inner = new Group(); l.position.set(0, 0, z); inner.position.z = -z; inner.add(...what); l.addLevel(inner, 0); l.addLevel(new Object3D(), seen); g.add(l); };
+const COURSED: (() => Material)[] = [M.masonry, M.pale];
 /** One merged mesh per material per 60 m of level, so the whole circle is a few dozen draw calls. */
 class Yard {
-  private soups = new Map<string, { m: () => Material; s: Soup }>(); private kinds: (() => Material)[] = [];
-  in(m: () => Material, z: number): Soup { if (!this.kinds.includes(m)) this.kinds.push(m); const k = `${this.kinds.indexOf(m)}/${Math.floor(z / CHUNK)}`; let e = this.soups.get(k); if (!e) this.soups.set(k, e = { m, s: new Soup() }); return e.s; }
-  into(g: Group) { for (const [k, { m, s }] of this.soups) if (!s.empty) { const o = new Mesh(s.geometry(), m()); o.castShadow = o.receiveShadow = true; near(g, (+k.split('/')[1] + 0.5) * CHUNK, SEEN, o); } }
+  private soups = new Map<string, { m: () => Material; s: Soup; cast: boolean }>(); private kinds: (() => Material)[] = [];
+  in(m: () => Material, z: number): Soup { if (!this.kinds.includes(m)) this.kinds.push(m); const k = `${this.kinds.indexOf(m)}/${Math.floor(z / CHUNK)}`; let e = this.soups.get(k); if (!e) { this.soups.set(k, e = { m, s: new Soup(), cast: !COURSED.includes(m) }); if (!e.cast) { const core = new Soup(); this.soups.set(`${k}/core`, { m, s: core, cast: true }); e.s.core = core; } } return e.s; }
+  into(g: Group) { for (const [k, { m, s, cast }] of this.soups) if (!s.empty) { const o = new Mesh(s.geometry(), m()); o.castShadow = cast; o.receiveShadow = true; near(g, (+k.split('/')[1] + 0.5) * CHUNK, SEEN, o); } }
 }
 const sheet = (g: Group, m: Material, x: number, y: number, z: number, w: number, d: number, lump: number, cell = 1.1) => {
   const p = new PlaneGeometry(w, d, Math.ceil(w / cell), Math.ceil(d / cell)); p.rotateX(-Math.PI / 2); p.translate(x, y, z); const a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, y + (noise(a.getX(i) * 0.5, 0, a.getZ(i) * 0.5) - 0.4) * lump); p.computeVertexNormals(); const o = new Mesh(p, m); o.receiveShadow = true; g.add(o);
@@ -50,7 +51,7 @@ function world(): Group {
   // Tallow lamps in iron cages, each hung where a climb begins.
   for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [8.8, 11, G.granary.z + 2.4], [-0.4, 2.4, N.z - 26.9]] as const) {
     const i = y.in(M.iron, z); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; i.tube([[x + Math.cos(a) * 0.2, h - 0.3, z + Math.sin(a) * 0.2], [x + Math.cos(a) * 0.24, h, z + Math.sin(a) * 0.24], [x, h + 0.42, z]], () => 0.018, 4); } i.lathe([x, h - 0.34, z], [0, 1, 0], [[0, 0], [0.24, 0], [0.24, 0.05], [0, 0.05]], 10); i.tube([[x, h + 0.4, z], [x, h + 1.5, z]], () => 0.02, 4); i.box([x, h + 1.52, z], 0.5, 0.04, 0.04);
-    const f = new Mesh(new SphereGeometry(0.1, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(x, h - 0.08, z); g.add(f); const l = new PointLight(0xffa54f, 26, 13, 1.9); l.position.copy(f.position); g.add(l);
+    const f = new Mesh(new SphereGeometry(0.1, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(x, h - 0.08, z); g.add(f); const l = new PointLight(0xffa54f, 8, 13, 1.9); l.position.copy(f.position); g.add(l);
   }
   // The basilica above the height the player can reach: broken walls, lancets, the stubs of ribs.
   { const w = y.in(M.masonry, N.z), c = y.in(M.marble, N.z), wall = (x: number, z: number, onX: boolean, i: number, skip = false) => { if (skip) return; const h = 3 + 9 * Math.pow(noise(i * 0.55, x > 0 ? 3 : 8, onX ? 2 : 6), 1.2); for (const [o, k, a, b] of [[-1.55, 0.95, 6, 6 + h], [1.55, 0.95, 6, 6 + h * (0.6 + r() * 0.4)], [0, 0.6, 6, 6.9]]) build(w, { id: 'w', c: { x: x + (onX ? o : 0), y: (a + b) / 2, z: z + (onX ? 0 : o) }, h: { x: onX ? k : 0.8, y: (b - a) / 2, z: onX ? 0.8 : k }, yaw: 0 }, r, { course: 0.7, long: 1.4, ruin: 0.08 }); };
