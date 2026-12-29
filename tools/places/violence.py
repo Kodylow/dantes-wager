@@ -49,9 +49,9 @@ def carve(b, cell, rough, seed):
 CRAG = thin(load("namaqualand_boulder_06")[0], 6000); CRAG.materials.clear(); SCAN = plain('boulder', (.1, .07, .05)); CRAG.materials.append(SCAN); FACE = load('namaqualand_cliff_02')[0]; FACE.materials.clear(); CLM = plain('cliff', (.13, .11, .1)); FACE.materials.append(CLM); FACE = thin(FACE, 9000)
 def size(m): v = np.empty(len(m.vertices) * 3, 'f'); m.vertices.foreach_get('co', v); v = v.reshape(-1, 3); return v.min(0), v.max(0)
 print('crag', *size(CRAG), 'face', *size(FACE))
-def crag(cx, cz, foot, w, d, h, yaw, name='boulder', flat=None):
+def crag(cx, cz, foot, w, d, h, yaw, name='boulder', flat=None, of_=None):
     """One scanned boulder stretched over a box; `flat` cuts its underside level there, a little ragged."""
-    m = CRAG.copy(); a, b = size(m); c, s = math.cos(yaw), math.sin(yaw); m.transform(Matrix.Rotation(yaw, 4, 'Z')); a, b = size(m); m.transform(Matrix.Diagonal((w / (b[0] - a[0]), d / (b[1] - a[1]), h / (b[2] - a[2]), 1)))
+    m = (of_ or CRAG).copy(); a, b = size(m); c, s = math.cos(yaw), math.sin(yaw); m.transform(Matrix.Rotation(yaw, 4, 'Z')); a, b = size(m); m.transform(Matrix.Diagonal((w / (b[0] - a[0]), d / (b[1] - a[1]), h / (b[2] - a[2]), 1)))
     if flat is not None:
         for p in m.vertices: x, y = p.co.x + cx, p.co.y - cz; f = flat - foot + .16 * n3(x, y, 0, .8) + .07 * n3(x, y, 3, 2.4); p.co.z = max(p.co.z, f) if p.co.z < f + .05 else p.co.z
     return put(m, cx, -cz, foot, name=name)
@@ -108,6 +108,10 @@ if ON_SAND:
         for k, (ax, az, span, yaw) in enumerate(((0, d / 2, w, 0), (w / 2, 0, d, pi / 2), (0, -d / 2, w, pi), (-w / 2, 0, d, -pi / 2))): put(FACE, b['x'] + ax, -b['z'] - az, b['y'] - h / 2, yaw, name='cliff', sc3=(span * 1.12 / L, 1.1 / (e[1] - a[1]), h * 1.0 / H_))
     for i, b in enumerate(b for b in of('butte') if b not in LEE and b['h']['x'] in (3, 6)): put(carve(b, .3 if b['h']['y'] < 5 else .5, .75 if b['h']['y'] > 1 else .55, i * 3.7), b['x'], -b['z'], b['y'], name='rock')
 
+    for b in [b for b in boxes if b['matter'] == 'rock' and b['z'] < -390]:  # the lip between the wood and the plain: ledges to climb by, and boulders shouldered against its ends
+        bb = {**b, 'y': b['y'] + b['h']['y'] - 3.2, 'h': {**b['h'], 'y': 3.2}}; put(carve(bb, .4, 1.15, 6.6), bb['x'], -bb['z'], bb['y'], name='rock'); LUMP = thin(CRAG, 1500)
+        for x in (-30, -25, -20.5, -3, 2, 8.5, 14, 19.5, 27): crag(x + R.uniform(-1, 1), b['z'] - R.uniform(.2, 1.6), b['y'] + b['h']['y'] - 1.6, R.uniform(3, 6.4), R.uniform(3, 4.6), R.uniform(2.2, 4), R.uniform(0, 6), of_=LUMP)
+        for i in range(12): e = 1 if i % 2 else -1; crag(e * (b['h']['x'] + .5 + (i // 2) * 4.6), b['z'] + R.uniform(-1.5, 1), SAND - 1.5, R.uniform(6, 9), R.uniform(6, 9), R.uniform(6.5, 12), R.uniform(0, 6), of_=LUMP)
     for b in of('margin', 'masonry'): lay(b, 4 if b['h']['y'] > 2 else 3)
 
     # ---- loose stone: heaped at the foot of things, a few black stones out in the open, none of them big enough to stop a foot ----
@@ -121,9 +125,10 @@ if ON_SAND:
     for _ in range(120): e = R.choice((-1, 1)); x, z = e * R.uniform(61, 74), R.uniform(-552, -394); strew(x, z, R.uniform(.8, 3.4))
 
     # ---- the walls of the circle ----
+    HULL = thin(FACE, 420); hull = lambda x, y, z, yaw, s, up: put(HULL, x + math.copysign(s * .55, x), y, z - 1.5, yaw, s, 'cliff', sc3=(s * 1.02, s * .8, s * up * .97))  # a plain double behind each, so that no sky shows through its cracks
     for e in (-1, 1):
         for i, y in enumerate((398, 428, 461, 497, 532, 560)):
-            s = R.uniform(4.6, 6.2); put(CLT, e * (76 + R.uniform(-3, 3)), y, SAND - 4 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s, 'cliff', sc3=(s, s, s * R.uniform(.95, 1.35)))
+            s = R.uniform(4.6, 6.2); at = (e * (76 + R.uniform(-3, 3)), y, SAND - 4 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s); up = R.uniform(.95, 1.35); put(CLT, *at, 'cliff', sc3=(s, s, s * up)); hull(*at, up)
         for i, y in enumerate((410, 452, 505, 552)): s = R.uniform(8, 10); put(CLF, e * (100 + R.uniform(-3, 6)), y, SAND + 4, (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.3, .3), s, 'cliff', sc3=(s, s, s * R.uniform(1, 1.4)))
 
 
@@ -131,7 +136,15 @@ if ON_SAND:
 def bust():
     """A tyrant's head (marble_bust_01), cut off under the chin, its crown broken level for feet. One metre wide, the cut at z 0."""
     m = load('marble_bust_01')[0]; m.materials.clear(); m.materials.append(MARBLE); q = bmesh.new(); q.from_mesh(m); a, b = size(m); q.verts.ensure_lookup_table()
-    bmesh.ops.delete(q, geom=[v for v in q.verts if v.co.z < .235 * (b[2] / .51)], context='VERTS'); q.to_mesh(m); q.free(); a, b = size(m); print('head', a, b); k = 1 / (b[0] - a[0]); m.transform(Matrix.Scale(k, 4) @ Matrix.Translation((-(a[0] + b[0]) / 2, -(a[1] + b[1]) / 2, -a[2]))); print('head', *size(m)); return m
+    cut = .235 * (b[2] / .51); bmesh.ops.bisect_plane(q, geom=q.verts[:] + q.edges[:] + q.faces[:], plane_co=(0, 0, cut), plane_no=(0, 0, 1), clear_inner=True)
+    uvl = q.loops.layers.uv.active; q.verts.ensure_lookup_table(); low = {v for v in q.verts if v.co.z < cut + 1e-5}; drop = (b[2] - a[2]) * .45; bmesh.ops.triangulate(q, faces=q.faces[:])
+    span = lambda f: (f.loops[0][uvl].uv - f.loops[1][uvl].uv).length / max(1e-6, (f.verts[0].co - f.verts[1].co).length)
+    for f in {f for v in low for f in v.link_faces}:  # the neck goes on down, out of sight, and its marble with it: never drawn out into streaks
+        k = span(f)
+        for l in f.loops:
+            if l.vert in low: l[uvl].uv += Vector((.13, .99)) * drop * k
+    for v in low: v.co.z -= drop
+    q.to_mesh(m); q.free(); a, b = size(m); print('head', a, b); k = 1 / (b[0] - a[0]); m.transform(Matrix.Scale(k, 4) @ Matrix.Translation((-(a[0] + b[0]) / 2, -(a[1] + b[1]) / 2, -a[2]))); print('head', *size(m)); return m
 def tyrant(b, over, yaw, cut, name='marble', lift=0):
     """Stands a head round a box: `over` times as wide as it, `cut` of its height broken off the top, which lies where the box's does."""
     w = b['h']['x'] * 2; m = HEAD.copy(); a, e = size(m); k = w * over; m.transform(Matrix.Scale(k, 4)); m.transform(Matrix.Rotation(yaw, 4, 'Z')); top = b['y'] + b['h']['y'] + lift; foot = top - e[2] * k * (1 - cut); lim = top - foot
@@ -163,9 +176,10 @@ if PLACE == 'river':
     for _ in range(420): x, z = R.uniform(-31, 31), R.uniform(-198.5, -166); strew(x, z, R.uniform(.07, .3)) if away(x, z) > .4 and n3(x, z, 20, .12) > -.05 else None
     for i in range(60):  # stones out in the river, drowned to the shoulder; none near where anyone goes
         x, z = R.choice((-1, 1)) * R.uniform(30, 68), R.uniform(-292, -203); s = R.uniform(1.5, 5); put(bm0, x, -z, BLOOD - s * .12, R.uniform(0, 6.3), s, 'boulder', (R.uniform(-.4, .4), R.uniform(-.4, .4))) if not (28 < x < 42 and -256 < z < -243 or -48 < x < -28 and -284 < z < -264) else None
+    HULL = thin(FACE, 420); hull = lambda x, y, z, yaw, s, up: put(HULL, x + math.copysign(s * .55, x), y, z - 1.5, yaw, s, 'cliff', sc3=(s * 1.02, s * .8, s * up * .97))  # a plain double behind each, so that no sky shows through its cracks
     for e in (-1, 1):
         for i, y in enumerate((172, 199, 232, 262, 294)):
-            s = R.uniform(4.4, 6); x = e * (42 + s * 1.5 if y < 200 else 80 + R.uniform(-4, 4)); put(CLT, x, y, SAND - 5 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s, 'cliff', sc3=(s, s, s * R.uniform(1.05, 1.5)))
+            s = R.uniform(4.4, 6); x = e * (42 + s * 1.5 if y < 200 else 80 + R.uniform(-4, 4)); at = (x, y, SAND - 5 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s); up = R.uniform(1.05, 1.5); put(CLT, *at, 'cliff', sc3=(s, s, s * up)); hull(*at, up)
         for i, y in enumerate((186, 236, 286)): s = R.uniform(8, 10); put(CLF, e * (100 + R.uniform(-3, 6)), y, SAND + 6, (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.3, .3), s, 'cliff', sc3=(s, s, s * R.uniform(1, 1.4)))
     m = bpy.data.meshes.new('sea'); m.from_pydata([(-120, 199, BLOOD), (120, 199, BLOOD), (120, 300, BLOOD), (-120, 300, BLOOD)], [], [(0, 1, 2, 3)]); SEA = plain('sea', (.05, .006, .004)); m.materials.append(SEA); put(m, 0, 0, 0, name='sea')
 
@@ -189,14 +203,14 @@ if MODE == 'render':
 # ---- bake ----
 dg = bpy.context.evaluated_depsgraph_get(); obs = {}
 GROUPS = {'sand': SANDM, 'rock': ROCK, 'stone': STONE, 'boulder': SCAN, 'cliff': CLM, **({} if ON_SAND else {'marble': MARBLE, 'bob': MARBLE, 'sea': SEA})}
-EYES = [Vector((x, y, z)) for x in (-56, 0, 56) for y in (396, 440, 480, 520, 552) for z in (SAND + .4, SAND + 9)] + [Vector((x, y, -22)) for x in (28, 43, 58) for y in (440, 456, 472)] if ON_SAND else [Vector((x, y, z)) for x in (-34, 0, 34) for y in (170, 196, 225, 250, 276, 296) for z in (SAND + 1, SAND + 11)]
+EYES = [Vector((x, y, z)) for x in (-56, 0, 56) for y in (396, 440, 480, 520, 552) for z in (SAND + .4, SAND + 9)] + [Vector((x, y, -22)) for x in (28, 43, 58) for y in (440, 456, 472)] + [Vector((x, y, SAND + z)) for x in (-24, 0, 24) for y, z in ((372, 1.5), (384, 4), (396, 8))] if ON_SAND else [Vector((x, y, z)) for x in (-34, 0, 34) for y in (170, 196, 225, 250, 276, 296) for z in (SAND + 1, SAND + 11)]
 def buried(c): return c.z < (sand(min(X, max(-X, c.x)), -c.y) - .25 if ON_SAND or c.y < 199 else BLOOD - .7)
 for g in GROUPS:
     q = bmesh.new()
     for o in [o for o in sc.objects if o.type == 'MESH' and o.name.split('.')[0] == g]: me = o.data.copy(); me.transform(o.matrix_world); q.from_mesh(me); bpy.data.meshes.remove(me)
     q.normal_update()
     if g not in ('sand', 'sea'):  # what no eye can see is not shipped
-        bmesh.ops.delete(q, geom=[f for f in q.faces if buried(f.calc_center_median()) or f.normal.z < -.8 and g == 'stone' or all((e - f.verts[0].co).dot(f.normal) < -.02 for e in EYES)], context='FACES')
+        bmesh.ops.delete(q, geom=[f for f in q.faces if buried(max((v.co for v in f.verts), key=lambda c: c.z) if g in ('marble', 'bob') else f.calc_center_median()) or f.normal.z < -.8 and g == 'stone' or all((e - f.verts[0].co).dot(f.normal) < -.02 for e in EYES)], context='FACES')
     if g != 'sand': bmesh.ops.triangulate(q, faces=q.faces[:])
     me = bpy.data.meshes.new(g); q.to_mesh(me); q.free(); me = thin(me, 72000) if g == "stone" else me; me.materials.clear(); me.materials.append(GROUPS[g]); me.shade_smooth(); (me.set_sharp_from_angle(angle=.62) if g == 'stone' else None); obs[g] = me; print(g, len(me.polygons), flush=True)
 for o in [q for q in sc.objects if q.type == 'MESH']: bpy.data.objects.remove(o)
