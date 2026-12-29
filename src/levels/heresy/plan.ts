@@ -3,7 +3,7 @@ import { Kit, at, zone } from '../kit.ts';
 
 /** The ground plan of the sixth circle, shared by the level (which plays it) and the props (which draw it).
  *  Every solid is drawn by `heresy.city`, so all of them carry the skin 'none' and their look is kept here in `LOOK`. */
-export type Look = 'road' | 'iron' | 'house' | 'lid' | 'tomb' | 'stack' | 'ash' | 'crag' | 'grave';
+export type Look = 'road' | 'iron' | 'house' | 'lid' | 'tomb' | 'stack' | 'ash' | 'crag' | 'grave' | 'great' | 'plinth' | 'unseen';
 export const LOOK = new Map<string, Look>();
 /** Vertical extent of the sea of fire the city stands in. */
 export const FIRE_Y = -13;
@@ -14,8 +14,8 @@ const put = (look: Look, x: number, top: number, z: number, w: number, d: number
 /** A tomb standing in the fire with its lid as the walkable top. */
 const lid = (x: number, top: number, z: number, w: number, d: number, o: O = {}) => put('lid', x, top, z, w, d, top - FIRE_Y + 1, o);
 const winds: Wind[] = [];
-/** One breath of the tombs. `out` carries a leap along dir; an inward breath (against the route) forbids it. */
-const breath = (x: number, y: number, z: number, w: number, d: number, dx: number, dz: number, period: number, on: number, phase = 0) => winds.push({ zone: zone(x, y, z, w, 12, d), dir: at(dx, 0, dz), strength: 12, period, on, phase });
+/** One breath of the tombs. Outward it carries a leap along dir; inward (against the route) it is stronger and forbids even a blind jump. */
+const breath = (x: number, y: number, z: number, w: number, d: number, dx: number, dz: number, period: number, on: number, phase = 0) => winds.push({ zone: zone(x, y, z, w, 12, d), dir: at(dx, 0, dz), strength: dx > 0 ? 20 : 12, period, on, phase });
 
 // 1. The road "between the torments and the city wall" (10.1-2). Safe ground: vault, mantle, leap, climb.
 put('road', 0, 0, 6, 9, 20, 3);
@@ -58,11 +58,12 @@ put('lid', -10, 29, -240, 2.2, 15, 1.4); k.go('run', -10, 29, -245.5); k.go('lea
 
 // 5. Farinata's court.
 put('ash', -10, 2, -282, 44, 48, 16);
-put('tomb', -10, 5, -299, 18, 8, 3);
+put('great', -10, 6.6, -299, 18, 8, 4.6);
 put('iron', -10, 12, -304.5, 18, 2, 10); put('stack', -10, 21, -304.5, 18, 2, 9, { climb: true });
-put('stack', -26.5, 12, -302, 5, 6, 10, { climb: true });
+put('stack', -26.5, 15.5, -304.5, 5, 6, 28.5, { climb: true });
 put('stack', -27, 9, -270, 5, 5, 7, { climb: true }); put('stack', 7, 11, -271, 5, 5, 9, { climb: true });
 put('tomb', -27, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -301, 7, 3, 1.8);
+for (const x of [-21.4, 1.4]) { put('plinth', x, 4, -298.4, 3.8, 3.8, 2); put('unseen', x, 10.5, -298.4, 2.6, 2.6, 6.5); }
 k.go('run', -10, 2, -274); k.go('interact', -10, 2, -291); k.go('fight', -10, 2, -283); k.go('interact', -10, 2, -291);
 
 // 6. "Unto the left hand then he turned his feet; we left the wall" (10.133-134). The blind lids: far ones burn, near ones go dark (10.100-104).
@@ -81,7 +82,7 @@ lid(-133.5, 9, -283, 8, 6); breath(-127, 13, -283, 9, 9, 1, 0, 3.2, 1.2); k.go('
 lid(-146, 8, -286, 7, 5); k.go('run', -146, 8, -286);
 lid(-159, 6.5, -283, 8, 6); breath(-152, 11, -285, 9, 9, 1, 0, 3, 1.3, 1); k.go('run', -159, 6.5, -283);
 lid(-171.5, 5, -279, 7, 6); k.go('run', -171.5, 5, -279);
-lid(-184, 3.5, -279, 8, 6); breath(-177.5, 8, -279, 8, 9, 1, 0, 2.8, 1.3, 2); k.go('run', -184, 3.5, -279);
+lid(-184.7, 3.5, -279, 8, 6); breath(-177.5, 8, -279, 9.5, 9, 1, 0, 2.8, 1.3, 2); k.go('run', -184.7, 3.5, -279);
 lid(-203, 2, -279, 24, 5); k.go('run', -194, 2, -279);
 put('grave', -198, 3, -279, 0.8, 5, 1); k.go('run', -202, 2, -279); put('grave', -206, 3.1, -279, 1.2, 5, 1.1); k.go('run', -210, 2, -279);
 // The last breath is the great lids falling shut behind you: one gust, outward again.
@@ -95,7 +96,9 @@ put('crag', -252.5, -3, -281, 10, 14, 14); k.go('run', -252.5, -3, -281);
 put('crag', -261, -6.5, -277, 8, 12, 12); k.go('run', -261, -6.5, -277);
 put('crag', -269, -9.5, -280, 9, 12, 10); k.go('interact', -270.5, -9.5, -280);
 
+for (const kind of ['city', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'words']) k.prop('heresy.' + kind, 0, 0, 0);
+
 export const PLAN = k;
 export const BREATHS = winds;
 /** Where the great things stand, for scenes and props. */
-export const FARINATA = at(-10, 5, -299), ANASTASIUS = at(-235, 4.2, -270);
+export const FARINATA = at(-10, 6.6, -299), ANASTASIUS = at(-235, 4.2, -270);

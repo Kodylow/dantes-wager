@@ -1,4 +1,95 @@
-import type { Scene } from './types.ts';
-const stub = (id: string): Scene => ({ id, canto: 'X', teach: { point: '', source: '' }, shots: [] });
-const scenes: Scene[] = ['plain', 'farinata', 'cavalcante', 'guido', 'order'].map(x => stub('heresy.' + x));
+import type { Cast, Pose, Scene } from './types.ts';
+import type { V3 } from '../sim/types.ts';
+import { v } from '../sim/math.ts';
+
+/** Yaw that turns a figure at (x, z) toward (tx, tz). */
+const toward = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
+const cast = (who: string, x: number, y: number, z: number, tx: number, tz: number, pose: Pose = 'stand', to?: V3): Cast => ({ who, p: v(x, y, z), yaw: toward(x, z, tx, tz), pose, to });
+
+const ASCEND = 'Ascend: The Great Books Podcast, “The Spiritual Harm of Heresy” (free preview), theascent.io/p/the-spiritual-harm-of-heresy';
+
+// --- the road, at the foot of the wall --------------------------------------
+const roadD = cast('dante', 0.2, 0, 4, -20, -40), roadV = cast('virgil', -1.6, 0, 2.4, -20, -40);
+const plain: Scene = {
+  id: 'heresy.plain', canto: 'Cantos IX–X',
+  teach: { point: 'These souls made the soul die with the body, so their eternity is a grave. The lids stand open now, and will one day be shut for good.', source: 'Inferno 9.127–131, 10.7–15. On heresy as a bondage of the mind that calls itself freedom: ' + ASCEND },
+  shots: [
+    { dur: 8, from: v(-3, 9, -2), to: v(-9, 14, -12), look: v(-50, -6, -90), lookTo: v(-60, -8, -130), fov: 52, line: { who: 'Dante', text: 'And see on every hand an ample plain, Full of distress and torment terrible.', ref: [9, 110, 111] } },
+    { dur: 8, from: v(2.6, 1.7, 8.6), to: v(2.2, 1.8, 7.6), look: v(-8, 1.2, -12), fov: 44, cast: [roadD, roadV], line: { who: 'Dante', text: 'The people who are lying in these tombs, Might they be seen? already are uplifted The covers all, and no one keepeth guard.', ref: [10, 7, 9] } },
+    { dur: 8, from: v(-10, 9, -62), to: v(-12, 7.5, -66), look: v(-52, -10, -92), fov: 42, line: { who: 'Virgil', text: 'They all will be closed up When from Jehoshaphat they shall return Here with the bodies they have left above.', ref: [10, 10, 12] } },
+    { dur: 8, from: v(-24, 26, -92), to: v(-20, 27, -100), look: v(-6, 12, -140), fov: 46, line: { who: 'Virgil', text: 'Their cemetery have upon this side With Epicurus all his followers, Who with the body mortal make the soul;', ref: [10, 13, 15] } },
+  ],
+};
+
+// --- the court of Farinata ---------------------------------------------------
+const foot = cast('dante', -10, 2, -288, -10, -299), guide = cast('virgil', -12.2, 2, -286.4, -10, -299);
+const farinata: Scene = {
+  id: 'heresy.farinata', canto: 'Canto X',
+  teach: { point: 'Farinata is magnificent, and it does him no good. He holds Hell itself in contempt and asks a stranger first of all about his family and his party.', source: 'Inferno 10.22–42' },
+  shots: [
+    { dur: 8, from: v(-3, 4.2, -266), to: v(-5, 3.6, -271), look: v(-11, 5, -296), fov: 46, cast: [cast('dante', -10, 2, -279, -10, -299, 'stand', v(-10, 2, -282.5)), cast('virgil', -12.4, 2, -277, -10, -299, 'stand', v(-12.4, 2, -280.5))], line: { who: 'A voice from the tombs', text: 'O Tuscan, thou who through the city of fire Goest alive, thus speaking modestly, Be pleased to stay thy footsteps in this place.', ref: [10, 22, 24] } },
+    { dur: 7, from: v(-15, 3.2, -286.4), to: v(-14.7, 3.1, -286), look: v(-11.8, 3.3, -281.4), fov: 42, cast: [cast('dante', -11.2, 2, -282.4, -12.6, -280.6), cast('virgil', -12.6, 2, -280.8, -10, -299, 'point')], line: { who: 'Virgil', text: 'Turn thee; what dost thou? Behold there Farinata who has risen; From the waist upwards wholly shalt thou see him.', ref: [10, 31, 33] } },
+    { dur: 9, from: v(-13.4, 2.7, -277), to: v(-13, 2.5, -278.4), look: v(-10.4, 6, -299), lookTo: v(-10, 11, -299), fov: 58, cast: [cast('dante', -10, 2, -283, -10, -299), cast('virgil', -12.2, 2, -282.4, -10, -299)] },
+    { dur: 8, from: v(-24, 3.2, -284), to: v(-22, 3.4, -282), look: v(-10, 11, -299), lookTo: v(-10, 11.6, -299), fov: 50, cast: [foot, guide], line: { who: 'Dante', text: 'And he uprose erect with breast and front E’en as if Hell he had in great despite.', ref: [10, 35, 36] } },
+    { dur: 5, from: v(-5.6, 3.4, -281.6), to: v(-5.8, 3.3, -282.2), look: v(-11.4, 4.6, -291), fov: 50, cast: [cast('dante', -10.9, 2, -287, -10, -299, 'stand', v(-10, 2, -290.6)), guide], line: { who: 'Virgil', text: 'Let thy words explicit be.', ref: [10, 39, 39] } },
+    { dur: 7, from: v(-4.6, 20.4, -302.8), to: v(-4.9, 20, -302.6), look: v(-9.6, 4, -290), fov: 50, cast: [cast('dante', -10, 2, -290.6, -10, -299), cast('virgil', -13.4, 2, -285.4, -10, -299)], line: { who: 'Farinata', text: 'Who were thine ancestors?', ref: [10, 42, 42] } },
+  ],
+  choice: {
+    prompt: 'He looks down at you and waits.',
+    options: [
+      { id: 'all', text: 'Tell him everything', ire: 40, note: 'What Dante does (10.43–44).' },
+      { id: 'less', text: 'Tell him as little as you can', ire: 20, note: 'Dante has just told Virgil that he learned to speak the less (10.20).' },
+      { id: 'proud', text: 'Throw the name at him', ire: 70, note: 'He will recognise the tone. It is his own.' },
+    ],
+  },
+};
+
+const near = cast('dante', -10, 2, -290.6, -10, -299), behind = cast('virgil', -13.6, 2, -285.4, -10, -299);
+const shade = (y: number, to: number) => cast('cavalcante', -4.2, y, -296.7, -10, -290.6, 'stand', v(-4.2, to, -296.7));
+const cavalcante: Scene = {
+  id: 'heresy.cavalcante', canto: 'Canto X',
+  teach: { point: 'A father breaks because Dante pauses. Farinata lies in the same fire and does not turn his head. These souls see what is far and are blind to what is near, and when time ends they will know nothing at all.', source: 'Inferno 10.46–108' },
+  shots: [
+    { dur: 7, from: v(-16, 3, -285), to: v(-15.4, 3, -285.6), look: v(-10, 10.5, -299), fov: 52, cast: [near, behind], line: { who: 'Farinata', text: 'Fiercely adverse have they been To me, and to my fathers, and my party; So that two several times I scattered them.', ref: [10, 46, 48] } },
+    { dur: 5, from: v(-12.4, 3.9, -286.8), look: v(-9.2, 4.6, -297), fov: 40, cast: [near], line: { who: 'Dante', text: 'But yours have not acquired that art aright.', ref: [10, 51, 51] } },
+    { dur: 9, from: v(-8.6, 7.7, -291.4), to: v(-7.6, 7.6, -292.6), look: v(-4.3, 6.9, -296.7), fov: 38, cast: [shade(4.4, 5.22)], line: { who: 'Cavalcante', text: 'If through this blind Prison thou goest by loftiness of genius, Where is my son? and why is he not with thee?', ref: [10, 58, 60] } },
+    { dur: 6, from: v(-3, 8.4, -298), to: v(-3.3, 8.2, -297.6), look: v(-9.6, 3.2, -289.5), fov: 40, cast: [near, behind, shade(5.22, 5.22)], line: { who: 'Dante', text: 'He who is waiting yonder leads me here, Whom in disdain perhaps your Guido had.', ref: [10, 62, 63] } },
+    { dur: 6, from: v(-6.9, 7.5, -293.2), look: v(-4.2, 7.1, -296.7), fov: 34, cast: [shade(5.3, 5.8)], line: { who: 'Cavalcante', text: 'Is he not still alive? Does not the sweet light strike upon his eyes?', ref: [10, 68, 69] } },
+    { dur: 5, from: v(-6, 3.2, -286.4), look: v(-9.6, 3.1, -290.4), fov: 34, cast: [near] },
+    { dur: 6, from: v(-15, 4, -284), to: v(-15.4, 4, -283.6), look: v(-7.4, 7.6, -297), fov: 50, cast: [near, behind, shade(5.7, 2.8)], line: { who: 'Dante', text: 'supine He fell again, and forth appeared no more.', ref: [10, 71, 72] } },
+    { dur: 7, from: v(-10, 2.6, -283), to: v(-10, 2.7, -284), look: v(-10, 11.5, -299), fov: 54, cast: [near], line: { who: 'Farinata', text: 'That more tormenteth me, than doth this bed.', ref: [10, 78, 78] } },
+    { dur: 7, from: v(-18, 14.6, -289.6), to: v(-17, 15, -289.8), look: v(-10, 16.2, -299), fov: 42, line: { who: 'Farinata', text: 'We see, like those who have imperfect sight,', ref: [10, 100, 100] } },
+    { dur: 9, from: v(-26, 9, -276), to: v(-30, 11, -272), look: v(-10, 8, -298), fov: 50, cast: [near, behind], line: { who: 'Farinata', text: 'wholly dead Will be our knowledge from the moment when The portal of the future shall be closed.', ref: [10, 106, 108] } },
+    { dur: 6, from: v(-21.4, 3.3, -278.6), to: v(-21.8, 3.3, -278.8), look: v(-24.6, 3.2, -282.8), fov: 48, cast: [cast('dante', -23.4, 2, -283.2, -40, -282), cast('virgil', -25.6, 2, -282, -23.4, -283.2)], line: { who: 'Virgil', text: 'Let memory preserve what thou hast heard Against thyself,', ref: [10, 127, 128] } },
+  ],
+};
+
+// --- the secret, on the great lid --------------------------------------------
+const guido: Scene = {
+  id: 'heresy.guido', canto: 'Canto X',
+  teach: { point: 'Dante was silent because he was puzzling over a question, and a father took the silence for a death. He asks for the mistake to be put right.', source: 'Inferno 10.109–114. Climbing up to say it in person is our addition; in the poem he asks Farinata to pass it on.' },
+  shots: [
+    { dur: 6, from: v(-4, 23.4, -300.5), to: v(-4.6, 23.2, -300.8), look: v(-10, 21.6, -304.4), fov: 40, cast: [cast('dante', -10, 21, -304, -10, -290, 'kneel')], line: { who: 'Dante', text: 'And if just now, in answering, I was dumb, Tell him I did it because I was thinking', ref: [10, 112, 113] } },
+    { dur: 7, from: v(-4.4, 26.6, -298.6), to: v(-4.8, 25.6, -298.8), look: v(-9.4, 21, -303.6), fov: 46, cast: [cast('dante', -10, 21, -304, -8, -290, 'kneel')], line: { who: 'Dante', text: 'That still his son is with the living joined.', ref: [10, 111, 111] } },
+    { dur: 6, from: v(-6, 13, -296), to: v(-5.6, 9.6, -296), look: v(-4.6, 6.4, -297.4), fov: 38 },
+  ],
+};
+
+// --- the margin of the lofty bank --------------------------------------------
+const restD = cast('dante', -233.4, 1, -273.8, -236, -273.4, 'sit'), restV = cast('virgil', -236.2, 1, -273.4, -262, -281);
+const order: Scene = {
+  id: 'heresy.order', canto: 'Canto XI',
+  teach: { point: 'Hell is ordered by what sin does to a person. Fraud lies below force because it turns reason, the thing that makes us human, against the love that binds us.', source: 'Inferno 11.16–66' },
+  shots: [
+    { dur: 7, from: v(-231.4, 2.9, -277), to: v(-232.4, 2.8, -276), look: v(-235, 2.7, -271.6), fov: 40, line: { who: 'The writing on the tomb', text: 'Pope Anastasius I hold, Whom out of the right way Photinus drew.', ref: [11, 8, 9] } },
+    { dur: 7, from: v(-229.8, 2.6, -277.4), to: v(-230.2, 2.5, -277), look: v(-235.4, 2, -273), fov: 40, cast: [restD, restV], line: { who: 'Virgil', text: 'Slow it behoveth our descent to be, So that the sense be first a little used To the sad blast,', ref: [11, 10, 12] } },
+    { dur: 8, from: v(-268, 3, -256), to: v(-274, 7, -254), look: v(-322, -46, -288), lookTo: v(-324, -54, -290), fov: 60, line: { who: 'Virgil', text: 'are three small circles, From grade to grade, like those which thou art leaving.', ref: [11, 17, 18] } },
+    { dur: 8, from: v(-240.4, 2.5, -270.6), to: v(-240, 2.5, -271), look: v(-235, 2.1, -273.8), fov: 38, cast: [restD, cast('virgil', -236.2, 1, -273.4, -233.4, -273.8)], line: { who: 'Virgil', text: 'Of every malice that wins hate in Heaven, Injury is the end; and all such end Either by force or fraud afflicteth others.', ref: [11, 22, 24] } },
+    { dur: 9, from: v(-232, 2.5, -276.2), to: v(-232.4, 2.45, -275.8), look: v(-237, 2.4, -272.6), fov: 34, cast: [restD, cast('virgil', -236.2, 1, -273.4, -233.4, -273.8, 'point')], line: { who: 'Virgil', text: 'But because fraud is man’s peculiar vice, More it displeases God; and so stand lowest The fraudulent, and greater dole assails them.', ref: [11, 25, 27] } },
+    { dur: 9, from: v(-300, -38, -258), to: v(-304, -56, -264), look: v(-324, -86, -290), fov: 56, line: { who: 'Virgil', text: 'Hence in the smallest circle, where the point is Of the Universe, upon which Dis is seated, Whoe’er betrays for ever is consumed.', ref: [11, 64, 66] } },
+    { dur: 6, from: v(-233, 2.6, -283.6), to: v(-233.6, 2.5, -283.2), look: v(-242, 2.4, -278), fov: 44, cast: [cast('dante', -238, 1, -277.4, -250, -280, 'stand', v(-240, 1, -278)), cast('virgil', -240.4, 1, -278.2, -260, -281, 'stand', v(-243, 1, -279))], line: { who: 'Virgil', text: 'But follow, now, as I would fain go on,', ref: [11, 112, 112] } },
+  ],
+};
+
+const scenes: Scene[] = [plain, farinata, cavalcante, guido, order];
 export default scenes;

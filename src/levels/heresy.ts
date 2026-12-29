@@ -2,8 +2,8 @@ import type { Mood } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { BREATHS, PLAN } from './heresy/plan.ts';
 
-/** Red furnace light from below, a black iron sky. */
-const FURNACE: Mood = { sky: 0x0b0608, fog: 0x2b0f0a, fogDensity: 0.0085, key: 0xffa066, keyDir: at(-0.45, 0.75, 0.5), ambient: 0x3b2a34, accent: 0xff4a12, weather: 'ash' };
+/** One pale, dead light from above and fire from below: the stone stays stone, and orange belongs to the fire alone. */
+const FURNACE: Mood = { sky: 0x0b0608, fog: 0x2b0f0a, fogDensity: 0.0085, key: 0xc9c2bd, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0xff4a12, weather: 'ash' };
 const umbra = (id: string, x: number, y: number, z: number, yaw: number, group: string, o: object = {}) => ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw, group, ...o });
 
 // NEEDS: timed fire (tombs that burn while their lids are open) and moving solids (lids that rise and fall) on the
