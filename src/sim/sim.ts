@@ -173,11 +173,11 @@ export class Sim {
   /** At a brink, with a following wind about to rise: a jump pressed a moment early waits for it. */
   private gathering(dx: number, dz: number) {
     const P = this.player; if (!dx && !dz || this.world.ground(P.p.x + dx * 1.7, P.p.z + dz * 1.7, P.p.y + T.step, 0.05)) return false;
-    return this.level.winds.some(g => !this.blowing(g) && inZone(P.p, g.zone) && g.dir.x * dx + g.dir.z * dz > 0.5 && g.period - (this.clock + g.phase) % g.period < T.gather);
+    return this.level.winds.some(g => inZone(P.p, g.zone) && !this.blowing(g) && g.dir.x * dx + g.dir.z * dz > 0.5 && g.period - (this.clock + g.phase) % g.period < T.gather);
   }
   windAt(p: V3): V3 {
     const w = v();
-    for (const g of this.level.winds) if (this.blowing(g) && inZone(p, g.zone)) { w.x += g.dir.x * g.strength; w.y += g.dir.y * g.strength; w.z += g.dir.z * g.strength; }
+    for (const g of this.level.winds) if (inZone(p, g.zone) && this.blowing(g)) { w.x += g.dir.x * g.strength; w.y += g.dir.y * g.strength; w.z += g.dir.z * g.strength; }
     return w;
   }
   blowing(g: Wind) { return (this.clock + g.phase) % g.period < g.on; }
@@ -755,7 +755,7 @@ export class Sim {
     }
     for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r, what: s.what }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); } }
     this.strikes = this.strikes.filter(s => s.t < s.dur);
-    const g = this.level.winds.some(w => this.blowing(w) && inZone(P.p, w.zone)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
+    const g = this.level.winds.some(w => inZone(P.p, w.zone) && this.blowing(w)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }
   /** Siege groups are endless, so they are never cleared. */
   groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead'); }
