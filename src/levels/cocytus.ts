@@ -4,7 +4,7 @@ import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, NIMRO
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
 /** Upright box zone centred on a ring point. */
-const near = (a: number, r: number, y: number, w: number, h = 6): Zone => { const p = polar(a, r); return zone(p.x, y + h / 2 - 1, p.z, w, h, w); };
+const near = (a: number, r: number, y: number, w: number, h = 2.4): Zone => { const p = polar(a, r); return zone(p.x, y + h / 2 - 1, p.z, w, h, w); };
 const spot = (p: V3, w: number, h = 6): Zone => zone(p.x, p.y + h / 2 - 1, p.z, w, h, w);
 const enemies: EnemySpawn[] = [];
 const foe = (id: string, kind: EnemyKind, p: V3, yaw: number, group: string, o: Partial<EnemySpawn> = {}) => enemies.push({ id, kind, p, yaw, group, ...o });
@@ -78,7 +78,7 @@ for (const g of [NIMROD, EPHIALTES, ANTAEUS]) k.arc(g.a, g.r, L + 7, 17, 15, { h
 for (let a = 112; a < 356; a += 8) k.arc(a, 118, a % 24 ? 0 : 3, 18, 16);
 
 // ---- 7. Caina: look how thou steppest (32.19) -----------------------------------------------------------------------
-k.box(0, L, 0, 250, 250, 6, { m: 'unseen' });
+k.box(0, L, 0, 118, 118, 6, { m: 'unseen' }); for (let a = 0; a < 360; a += 12) k.arc(a, 83, L, 24, 58, { m: 'unseen', h: 6 });
 k.spoke(80, 78, 112, 9); k.ridge(80, 168, 79); k.spoke(184, 77, 112, 9);
 export const heads: { a: number; r: number }[] = [];
 const head = (a: number, r: number) => { heads.push({ a, r }); k.arc(a, r, L + 0.8, 0.55, 0.55, { m: 'unseen', h: 1 }); };
@@ -160,7 +160,8 @@ export default level(k, {
     { id: 'ugolino', zone: spot(hole, 7), actions: [{ do: 'cutscene', id: 'cocytus-ugolino' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on' }] },
     { id: 'plain', zone: near(259, 50, L, 12), after: 'ugolino', actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Something is moving the air.' }] }, // NEEDS: cold takes the great leap here
     { id: 'alberigo', zone: spot(alb, 6), actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Walk into the wind' }] },
-    { id: 'exit', zone: near(262, 7, L, 9), after: 'alberigo', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
+    { id: 'unkept', zone: spot(alb, 9), after: 'cocytus-alberigo', actions: [{ do: 'cutscene', id: 'cocytus-unkept' }] },
+    { id: 'exit', zone: near(262, 7, L, 9), after: 'cocytus-unkept', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
   ],
 });
 export { RIM };
