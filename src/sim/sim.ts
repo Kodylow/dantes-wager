@@ -1,4 +1,4 @@
-import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Level, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Surface, Trigger, V3, Verb, Wind } from './types.ts';
+import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Level, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
 import { World, type Face } from './world.ts';
 import { Guardians } from './guardians/index.ts';
 import { Track, type MoverState } from './movers.ts';
@@ -69,7 +69,7 @@ interface Snap {
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
   woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][];
 }
-export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number }
+export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what'] }
 type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact' | 'heavy' | 'lock';
 const BTNS: Btn[] = ['jump', 'attack', 'parry', 'dodge', 'interact', 'heavy', 'lock'];
 
@@ -199,7 +199,7 @@ export class Sim {
       this.held[b] = on;
     }
     if (this.cutscene || this.done) return this.events;
-    if (this.hitstop > 0) { this.hitstop--; return this.events; }
+    if (this.hitstop > 0) { this.hitstop--; if (this.player.still > 0) this.player.still--; for (const e of this.enemies) if (e.still > 0) e.still--; return this.events; } // the two holds run together, not one after the other
     this.time += DT; this.clock += DT;
     const P = this.player;
     const frozen = P.still > 0; if (frozen) P.still--; else P.t += DT; P.sinceHurt += DT; P.sinceGuard += DT; P.sinceDodge += DT; P.edge -= DT; if (P.pain) P.pain.t += DT; this.regrab -= DT; this.coyote -= DT; this.fight.token -= DT; this.shot -= DT; this.bruised -= DT; this.mercy -= DT; this.stale -= DT; this.sure -= DT; this.gaze = Number.isFinite(inp.look) ? inp.look! : P.yaw;
@@ -732,10 +732,10 @@ export class Sim {
     const P = this.player;
     for (const s of this.level.strikes) {
       const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone)) continue;
-      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = { x: P.p.x + P.vel.x * 0.5, y: P.p.y, z: P.p.z + P.vel.z * 0.5 }; this.strikes.push({ p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn }); }
+      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = { x: P.p.x + P.vel.x * 0.5, y: P.p.y, z: P.p.z + P.vel.z * 0.5 }; this.strikes.push({ p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn }); }
       else this.strikeOn.set(s.id, next + DT);
     }
-    for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); } }
+    for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r, what: s.what }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); } }
     this.strikes = this.strikes.filter(s => s.t < s.dur);
     const g = this.level.winds.some(w => this.blowing(w) && inZone(P.p, w.zone)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }

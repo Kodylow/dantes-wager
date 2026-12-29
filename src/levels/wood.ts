@@ -314,10 +314,10 @@ export default level(k, {
     { zone: zone(39.6, 24, -420, 35.2, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
   ],
   strikes: [
-    { id: 'eye1', every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
-    { id: 'eye2', every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },
-    { id: 'eye3', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(33.4, 14.5, -185.5, 3.2, 4, 4) },
-    { id: 'eye4', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(39.4, 14.5, -184.6, 3, 4, 4) },
-    { id: 'fall', every: 3.4, warn: 1.1, radius: 2.5, damage: 24, zone: zone(-38, 45, -280, 120, 78, 620) },
+    { id: 'eye1', what: 'weight', every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
+    { id: 'eye2', what: 'weight', every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },
+    { id: 'eye3', what: 'weight', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(33.4, 14.5, -185.5, 3.2, 4, 4) },
+    { id: 'eye4', what: 'weight', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(39.4, 14.5, -184.6, 3, 4, 4) },
+    { id: 'fall', what: 'weight', every: 3.4, warn: 1.1, radius: 2.5, damage: 24, zone: zone(-38, 45, -280, 120, 78, 620) },
   ],
 });

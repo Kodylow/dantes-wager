@@ -142,7 +142,7 @@ export default level(k, {
   id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
   strikes: [
-    { id: 'stones', every: 1.3, warn: 1, radius: 2.1, damage: 15, zone: zone(0, -18, -118, 60, 50, 100) },
+    { id: 'stones', what: 'weight', every: 1.3, warn: 1, radius: 2.1, damage: 15, zone: zone(0, -18, -118, 60, 50, 100) },
     { id: 'arrows', every: 1.9, warn: 0.9, radius: 1, damage: 9, zone: zone(0, Y.bank + 4, -186, 64, 16, 34) },
     fire('fire0', 0.95, 0.95, 1.8, -428, -400), fire('fire', 0.95, 0.95, 1.8, -551, -482), fire('fire2', 2.3, 1.15, 2.4, -551, -482),
   ],
