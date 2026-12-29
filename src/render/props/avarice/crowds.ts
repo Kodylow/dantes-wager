@@ -28,7 +28,7 @@ class Crowd {
     this.hoops = new InstancedMesh(join([0, 1.25, 2.3].flatMap((a, i) => [put(new TorusGeometry(1.1, 0.035, 4, 26), 0, 0, 0, a, 0.3 * i), put(box(0.16, 0.2, 0.1), Math.cos(a) * 1.12, 0, -Math.sin(a) * 1.12, a)])), skin('iron'), count); this.hoops.instanceMatrix = this.stones.instanceMatrix;  this.hoops.frustumCulled = false; this.root.add(this.hoops);
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), poses: Matrix4[] = [];
     // Souls stand behind their weight, that is, further from the front.
-    this.w.forEach(w => { const n = Math.round(w.size * w.size * 2.1 + w.size * 8 + 5); for (let j = 0; j < n; j++) { const back = w.off + (w.size * 0.95 + 0.2 + Math.floor(j / Math.max(2, w.size * 2.1)) * 0.75 + rand() * 0.3) / r / D, rr = r + w.dr + (rand() - 0.5) * w.size * 2, a = -back * D * side, s = 0.94 + rand() * 0.16;
+    this.w.forEach(w => { const n = Math.round(w.size * w.size * 1.9 + w.size * 7 + 4); for (let j = 0; j < n; j++) { const back = w.off + (w.size * 0.95 + 0.2 + Math.floor(j / Math.max(2, w.size * 2.1)) * 0.75 + rand() * 0.3) / r / D, rr = r + w.dr + (rand() - 0.5) * w.size * 2, a = -back * D * side, s = 0.94 + rand() * 0.16;
       q.setFromAxisAngle(up, a + (side > 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.3); poses.push(m.compose(new Vector3(rr * Math.sin(a), 0, rr * Math.cos(a)), q, new Vector3(s, s, s)).clone()); } });
     const men = new InstancedMesh(pusher(0.75), side > 0 ? flesh('spender', 0x6b4231) : flesh('miser', 0x9a9183), poses.length); poses.forEach((p, i) => men.setMatrixAt(i, p)); men.castShadow = false; men.frustumCulled = false; this.men = new Group(); this.men.add(men);
     this.root.add(this.stones, this.men); this.root.position.y = y;

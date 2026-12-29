@@ -6,16 +6,16 @@ import { blob, draped, shade } from './bodies.ts';
 import { many } from './marsh.ts';
 import type { Cue } from './cue.ts';
 import { blender, ease } from './cue.ts';
-import { MID, SEA } from '../../../levels/styx.ts';
+import { MID, SEA, WEST } from '../../../levels/styx.ts';
 import type { Tick } from '../types.ts';
 
 const figure = (h: number, col: number, hands: [Vector3, Vector3], o = {}) => { const b = new Soup(); draped(b, h, col, hands, o); return b.geometry(true); };
 
 export function actors(r: () => number, cue: Cue): Group {
-  const g = new Group(), shore = new Group(); shore.position.z = -SEA; g.add(shore);
+  const g = new Group(), shore = new Group(); shore.position.set(-WEST, 0, -SEA); g.add(shore);
   // Virgil waits wherever the road turns. In a scene the cast plays him instead.
   const vg = figure(1.86, 0xb9b2a0, [V(-0.3, 0.98, -0.2), V(0.26, 1.1, -0.24)], { seed: 2 }), virgils: Mesh[] = [];
-  for (const [x, y, z, yaw] of [[-3.6, 42, 45, 0], [8.4, 0.6, -28.4, 0.6], [27.6, 4, -134.4, 0], [33.6, -5.2, -121.5, 1.2], [36, 0.8, -145, 0.4], [18, 1.2, -180, 0.3], [18, 1, -264 - SEA, 1.2], [-92, 3, -262 - SEA, -0.6]] as const) { const m = new Mesh(vg, bodyMat); m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; g.add(m); virgils.push(m); }
+  for (const [x, y, z, yaw] of [[-3.6, 42, 45, 0], [8.4, 0.6, -28.4, 0.6], [27.6, 4, -134.4, 0], [33.6, -5.2, -121.5, 1.2], [36, 0.8, -145, 0.4], [18, 1.2, -180, 0.3], [18, 1, -264 - SEA, 1.2], [-92 - WEST, 3, -262 - SEA, -0.6]] as const) { const m = new Mesh(vg, bodyMat); m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; g.add(m); virgils.push(m); }
 
   // Phlegyas and his boat (8.15–24).
   const hull = bank(); boat(hull, r); const ship = new Group(); ship.add(...meshes(hull)); const pole = new Soup(); draped(pole, 2.15, 0x3d3634, [V(-0.2, 1.05, -0.5), V(0.18, 1.5, -0.52)], { flare: 1.2, seed: 5, stoop: 0.5 }); pole.bar(V(-0.45, -2.4, 0.2), V(0.62, 4.1, -1.35), 0.05, 0.035, 0x5b4a3b, 1, 6);
@@ -53,7 +53,7 @@ export function actors(r: () => number, cue: Cue): Group {
     if (!w) { dial.lamp.value.set(0, -50, 0); return; }
     // Walks at one pace through each shot, except at the gate, where he arrives and stands.
     const u = cue.shot === 6 ? Math.min(1, cue.u / 0.3) : cue.u; sent.position.lerpVectors(w[0], w[1], u); const y = Math.atan2(w[0].x - w[1].x, w[0].z - w[1].z) || 0; sent.rotation.y = cue.shot === 7 ? 0 : y; body.position.y = 0.1 + (u < 1 ? Math.abs(Math.sin(t * 3.4)) * 0.03 : 0); feet.forEach((f, i) => { const p = u < 1 ? Math.sin(t * 3.4 + i * Math.PI) : 0; f.position.z = -0.14 - p * 0.2; f.position.y = u < 1 ? Math.max(0, Math.cos(t * 3.4 + i * Math.PI)) * 0.07 : 0; });
-    ring.visible = w[0].y === 0; ring.rotation.y = -sent.rotation.y; dial.lamp.value.set(sent.position.x, sent.position.y + 1.3, sent.position.z - SEA);
+    ring.visible = w[0].y === 0; ring.rotation.y = -sent.rotation.y; dial.lamp.value.set(sent.position.x - WEST, sent.position.y + 1.3, sent.position.z - SEA);
   }) satisfies Tick;
   return g;
 }

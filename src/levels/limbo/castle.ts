@@ -94,17 +94,19 @@ go('run', 0, 148.2, 23.6, wallTop(1)); landing(1, 23.6);
 /** Each court is closed by three: behind where you come in, before the gate it leads to, and just past that gate. A slip never costs a walk round the ring. */
 /** A wall across a court from ring to ring, as high as the outer wall: the only way on is up what stands before it. Its tower closes the wall walk too. */
 export const SPURS: [number, number][] = [];
+/** A spur stands this much over the wall walk, further than a leap will lift you, so walking the wall does not go round what the court teaches. */
+const OVER = 1.4;
 const spur = (i: number, a: number) => {
   SPURS.push([i, a]);
-  const r0 = R[i + 1] - 0.5, r1 = R[i] - THICK + 0.4; block('spur', a, (r0 + r1) / 2, 0, wallTop(i), 2.4, r1 - r0, LIP + 0.5); block('spur', a, R[i] - THICK / 2, 0, wallTop(i) + 5.4, 2.6, THICK + 1.6, 5.4);
+  const r0 = R[i + 1] - 0.5, r1 = R[i] - THICK + 0.4; block('spur', a, (r0 + r1) / 2, 0, wallTop(i) + OVER, 2.4, r1 - r0, LIP + OVER + 0.5); block('spur', a, R[i] - THICK / 2 - 1.2, 0, wallTop(i) + 6.4, 2.6, THICK + 4, 6.4);
 };
-/** Up onto something `up` metres above court i, and over the spur beyond it. */
-const over = (i: number, a: number, r: number) => { go('run', a, r, 0, wallTop(i), 2); go('run', a + 300 / r, r, 0, H[i]); };
 const gap = (r: number, m: number) => m / r / Math.PI * 180;
+/** Up onto something `up` metres above court i, and over the spur beyond it. */
+const over = (i: number, a: number, r: number) => { go('run', a, r, 0, wallTop(i) + OVER, 2); block('step', a + gap(r, 3.2), r, 0, H[i] + 3, 3.4, 4, 3); go('run', a + gap(r, 3.2), r, 0, H[i] + 3, 2); go('run', a + gap(r, 7), r, 0, H[i]); };
 {
   // Lines of writing, each a little higher on the page, with the spaces between the words left open
   const r = 139; let a = 21; go('run', 14, r, 0, H[1]);
-  for (const [up, w, d] of [[1.1, 6, 1.8], [1.9, 9, 1.6], [2.7, 4, 1.6], [3.4, 11, 1.5], [3.9, 5, 1.8]]) { a += gap(r, w / 2); block('line', a, r, 0, H[1] + up, w, d, up, { climb: up > 2.6 }); go('run', a - gap(r, w / 2 - 1), r, 0, H[1] + up); go('run', a + gap(r, w / 2 - 1), r, 0, H[1] + up); a += gap(r, w / 2 + 3.6); }
+  for (const [up, w, d] of [[1.1, 6, 1.8], [2.1, 9, 1.6], [3.1, 4, 1.6], [4.1, 11, 1.5], [5.1, 5, 1.8]]) { a += gap(r, w / 2); block('line', a, r, 0, H[1] + up, w, d, up, { climb: up > 2.6 }); go('run', a - gap(r, w / 2 - 1), r, 0, H[1] + up); go('run', a + gap(r, w / 2 - 1), r, 0, H[1] + up); a += gap(r, w / 2 + 3.6); }
   spur(1, a + 0.4); over(1, a + 0.4, r); spur(1, 345); spur(1, 72);
 }
 
@@ -127,7 +129,7 @@ ring = 2;
   const r = 117; let a = 78, y = H[2] + 2.3; go('run', 70, r, 0, H[2]);
   block('plinth', a, r, 0, y, 5, 5, 2.3); go('run', a, r, 0, y);
   [1, -1, -1, 1].forEach((side, i) => {
-    a += gap(r, i ? 6.3 : 7.2); y += i === 3 ? 0.4 : 0.7; const w = 3.2;
+    a += gap(r, i ? 6.3 : 7.2); y += 0.9; const w = 3.2;
     block('true', a, r + side * 2.3, 0, y, w, w, y - H[2]);
     const lie = block('false', a, r - side * 2.3, 0, y, w, w, 0.9, { id: `false${i}` }); lie.lie = { delay: 0.55, back: 5 }; block('stump', a, r - side * 2.3, 0, y - 1.7, w * 0.8, w * 0.8, y - 1.7 - H[2]);
     go('run', a, r + side * 2.3, 0, y);
@@ -143,7 +145,7 @@ export const ROSTRA = { a: G[3], r: 112.5, t: 14, y: H[2] + 23 };
   go('run', a, r + 6, -23, b);
   block('plinth', a, r, -23, b + 9, 4, 5, 9, { climb: true }); go('climb', a, r, -23, b + 9);
   for (const [t, up] of [[-14.6, 8.7], [-6, 9.6], [3.2, 8.6]] as const) { block('prow', a, r + 0.5, t, b + up, 3.4, 6.4, 1.6); go('run', a, r + 1.6, t, b + up); }
-  block('rostral', a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 4.4, 4.4, 23, { climb: true }); go('climb', a, ROSTRA.r, ROSTRA.t, ROSTRA.y);
+  block('rostral', a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 4.4, 4.4, 16.5, { climb: true }); block('plinth', a, ROSTRA.r, ROSTRA.t, ROSTRA.y - 16.5, 4.4, 4.4, 6.5); go('climb', a, ROSTRA.r, ROSTRA.t, ROSTRA.y);
   go('leap', a, 94, ROSTRA.t - 4, H[3], 2);
 }
 {
@@ -169,14 +171,14 @@ ring = 4;
 }
 {
   // An abacus: three beads that never stop being counted across.
-  const r = 76; let a = 221, y = H[4] + 3.2; go('run', 212, r, 0, H[4]);
-  block('plinth', a - gap(r, 4), r, 0, y - 1.5, 3, 4, 1.7); go('run', a - gap(r, 4), r, 0, y - 1.5);
-  block('plinth', a, r, 0, y, 5, 4, 3.2); go('run', a, r, 0, y);
+  const r = 76; let a = 221, y = H[4] + 4; go('run', 212, r, 0, H[4]);
+  block('plinth', a - gap(r, 4), r, 0, y - 1.7, 3, 4, 2.3); go('run', a - gap(r, 4), r, 0, y - 1.7);
+  block('plinth', a, r, 0, y, 5, 4, 4); go('run', a, r, 0, y);
   for (let i = 0; i < 3; i++) {
     a += gap(r, 7.6); y += 0.4; const s = block('bead', a, r, 0, y, 4, 6.4, 1.2, { id: `bead${i}` }), c = pol(a, r), p = (q: number) => { const e = pol(a, r + q); return at(e.x - c.x, 0, e.z - c.z); };
     BEADS.push({ a, r, y }); k.ride(k.mover(s, i % 2 ? [p(-2), p(2)] : [p(2), p(-2)], { id: `count${i}`, speed: 0.7 + i * 0.1, pause: 0.5 }), i === 1 ? 0 : 1, 2.2);
   }
-  a += gap(r, 6.6); block('plinth', a - gap(r, 2.4), r, 5, H[4] + 4.2, 2.4, 3, 4.2, { climb: true }); spur(4, a); over(4, a, r); spur(4, 191); spur(4, 294);
+  a += gap(r, 6.6); block('plinth', a - gap(r, 2.8), 69.5, 0, H[4] + 5, 2.4, 3, 5, { climb: true }); spur(4, a); over(4, a, r); spur(4, 191); spur(4, 294);
 }
 
 // ---------------------------------------------------------------- V. Geometry: five points, and the lines between them, drawn as you reach each one
@@ -187,7 +189,7 @@ export const POINTS: { t: number; r: number; y: number }[] = [];
 export const RAYS: { id: string; from: V3; to: V3 }[] = [];
 {
   const { a, r, rho } = STAR, b = H[4];
-  [9, 10, 11, 12, 13].forEach((up, i) => { const q = rad(54 + 144 * i); POINTS.push({ t: Math.cos(q) * rho, r: r + Math.sin(q) * rho, y: b + up }); });
+  [8.6, 10.2, 11.8, 13.4, 15].forEach((up, i) => { const q = rad(54 + 144 * i); POINTS.push({ t: Math.cos(q) * rho, r: r + Math.sin(q) * rho, y: b + up }); });
   go('run', a, r - 0.4, -13, b); go('run', a, r + 1.7, 2, b); go('run', a, r + 5, 8.5, b);
   POINTS.forEach((p, i) => {
     const q = i ? POINTS[i - 1] : { t: 8.5, r: r + 5.18 }, n = POINTS[(i + 1) % 5], L = Math.hypot(n.t - p.t, n.r - p.r) - 2.4, id = `ray${i}`;
@@ -199,7 +201,7 @@ export const RAYS: { id: string; from: V3; to: V3 }[] = [];
 {
   // Music before the gate of it: two voices, one going up as the other comes down. They are level for a moment, and that is when you cross.
   const r = 56.5, a = 304; go('run', 292, r, 0, H[5]);
-  const low = block('voice', a, r, -2.4, H[5] + 0.4, 3.4, 6, 0.8, { id: 'voice0' }), high = block('voice', a, r, 2.4, H[5] + 5.6, 3.4, 6, 0.8, { id: 'voice1' }), as = { speed: 1.5, pause: 0.7 };
+  const low = block('voice', a, r, -2.4, H[5] + 0.4, 3.4, 6, 3.6, { id: 'voice0' }), high = block('voice', a, r, 2.4, H[5] + 5.6, 3.4, 6, 5.8, { id: 'voice1' }), as = { speed: 1.5, pause: 0.7 };
   const up = k.mover(low, [at(0, 0, 0), at(0, 3, 0)], { id: 'rises', ...as }), down = k.mover(high, [at(0, 0, 0), at(0, -3, 0)], { id: 'falls', ...as });
   k.ride(up, 1, 1.4); k.ride(down, 0, 1.4);
   const b = a + gap(r, 6.6); spur(5, b); over(5, b, r); spur(5, 276); spur(5, 378);
@@ -212,7 +214,7 @@ export const ORGAN = { a: G[6], r: 51.5, t: [-20.6, -9.2, 2.2, 13.6], y: [8.6, 9
   const { a, r, t, y } = ORGAN, b = H[5];
   go('run', a, r + 5, t[0] - 0.5, b);
   t.forEach((q, i) => { block('pipe', a, r, q, y[i], 3, 3, y[i] - b, { climb: i === 0 }); go(i ? 'gust' : 'climb', a, r, q, y[i]); });
-  block('pipe', a, r - 2, 21.4, wallTop(6) + 0.2, 3.2, 3.2, wallTop(6) + 0.2 - b, { climb: true }); go('climb', a, r - 2, 21.4, wallTop(6) + 0.2);
+  block('pipe', a, r - 2, 21.4, wallTop(6) + 0.2, 3.2, 3.2, 7.4, { climb: true }); block('plinth', a, r - 2, 21.4, wallTop(6) - 7.2, 3.2, 3.2, wallTop(6) - 7.2 - b); go('climb', a, r - 2, 21.4, wallTop(6) + 0.2);
   go('run', a + 26, R[6] - 1.5, 0, wallTop(6)); go('run', a + 32, R[6] - 1.5, 0, wallTop(6));
 }
 go('run', 375, 37, 0, H[6]);
@@ -253,6 +255,8 @@ export const DOWN = 338;
 /** Arch over each crossing: [wall, bearing, radius, metres along]. */
 export const PORTALS: [number, number, number, number][] = [];
 /** Height of the great pipe `u` of the way along the row: the length of each is a note. */
+/** How high pipe `i` still stands. On the far half every second one is broken short, level with the one before: a narrow foot to spring from. */
+export const stands = (i: number) => i < 10 && i % 2 ? pipe((i + 1) / 25) - 1.2 : pipe(i / 25);
 export const PIPES = 61.2, pipeAt = (i: number) => ORGAN.a - 24 + i * 2;
 export const pipe = (u: number) => 9 + 19 * Math.pow(Math.abs(u - 0.5) * 2, 1.6);
 go('run', LAST.a, R[7] - 1.5, 0, wallTop(7));
@@ -315,7 +319,7 @@ export const LEGS: Record<string, [number, number]> = {};
   leg('makers');
   // Makers and healers: one pan of a balance, that sinks to the grass and rises again.
   {
-    const a = DAIS.makers - gap(r, 5.2); go('run', a - 3, 12.6, 0, f); const pan = block('pan', a, r, 0, f + 0.4, 3, 3, 0.4, { id: 'pan' });
+    const a = DAIS.makers - gap(r, 5.2); go('run', a - 3, 12.6, 0, f); const pan = block('pan', a, r, 0, f + 0.4, 3, 3, 4.9, { id: 'pan' });
     const m = k.mover(pan, [at(0, 0, 0), at(0, 4.3, 0)], { id: 'balance', speed: 1.5, pause: 1.6 }); k.ride(m, 1, 1.2); go('run', DAIS.makers, r, 0, y);
   }
   leg('end');
@@ -351,5 +355,5 @@ export const secret = new Kit();
   const last = (st: Style, g: number) => { const c = looks.filter(l => l.style === st && l.ring < 7).at(-1)!.s.c; return c.x * Math.cos(rad(g)) - c.z * Math.sin(rad(g)); };
   PORTALS.push([1, 0, R[1] - 2.1, 23], [2, 60, R[2] - 1.6, -6.8], [4, 210, R[4] - 1.6, last('number', 210)], [5, 285, R[5] - 1.6, last('prism', 285)], [6, 345, R[6] - 1.6, 20], [7, LAST.a, R[7] - 1.6, 0], [3, ROSTRA.a, R[3] - 1.6, ROSTRA.t - 1.8]);
   for (const [n, a, r, t] of PORTALS) for (const q of [-1, 1]) { ring = n; block('unseen', a, r, t + q * (n === 3 ? 5 : 3.1), wallTop(n) + 4.4, 1, 1.6, 4.4); }
-  ring = 5; for (let i = 0; i < 26; i++) { const u = i / 25; block('unseen', pipeAt(i), PIPES, 0, H[5] + pipe(u), 1.3, 1.3, pipe(u)); }
+  ring = 5; for (let i = 0; i < 26; i++) block('unseen', pipeAt(i), PIPES, 0, H[5] + stands(i), 1.3, 1.3, stands(i));
 }

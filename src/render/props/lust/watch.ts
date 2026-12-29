@@ -26,7 +26,7 @@ class Bight {
   mesh: Mesh; private pos: BufferAttribute; private nor: BufferAttribute; private curve = new CatmullRomCurve3([]); private n = 44; private r = 12; private wide: (u: number) => number;
   constructor(wide: (u: number) => number) {
     this.wide = wide; const { n, r } = this, geo = new BufferGeometry(), idx: number[] = []; geo.setAttribute('position', new BufferAttribute(new Float32Array((n + 1) * r * 3), 3)); geo.setAttribute('normal', new BufferAttribute(new Float32Array((n + 1) * r * 3), 3));
-    for (let i = 0; i < n; i++) for (let j = 0; j < r; j++) { const o = i * r, k = (j + 1) % r; idx.push(o + j, o + k, o + r + j, o + k, o + r + k, o + r + j); } geo.setIndex(idx);
+    for (let i = 0; i < n; i++) for (let j = 0; j < r; j++) { const o = i * r, k = (j + 1) % r; idx.push(o + j, o + r + j, o + k, o + k, o + r + j, o + r + k); } geo.setIndex(idx);
     this.mesh = new Mesh(tint(geo, 0xffffff, 0), hide()); this.pos = this.mesh.geometry.getAttribute('position') as BufferAttribute; this.nor = this.mesh.geometry.getAttribute('normal') as BufferAttribute; this.mesh.frustumCulled = false; this.mesh.castShadow = true;
   }
   lay(pts: Vector3[]) {
@@ -48,7 +48,7 @@ export function restless(): Group {
   const tick: Tick = (time, dt, sim, scene) => {
     end.mesh.visible = !scene; for (const q of lashes) q.t.mesh.visible = !scene;
     const m = sim.movers.find(x => x.solid === 'tail-tip'), p = m?.c ?? solid.c, v = m?.vel ?? { x: 0, z: 0 }; d.set(p.x, p.y - 0.1, p.z); const far = root.distanceTo(d), slack = Math.max(0, 46 - far) * 0.24;
-    const run = Math.hypot(v.x, v.z), fx = run > 0.3 ? v.x / run : 0, fz = run > 0.3 ? v.z / run : 0; b.copy(d).add(new Vector3(8 - fx * 4, -1.2, 6 - fz * 4)); a.lerpVectors(root, d, 0.45); a.y -= slack + 2 + Math.sin(time * 0.8) * 0.4; a.z += 14;
+    const run = Math.hypot(v.x, v.z), fx = run > 0.3 ? v.x / run : 0, fz = run > 0.3 ? v.z / run : 0; b.copy(d).add(new Vector3(8 - fx * 4, -1.2, 6 - fz * 4)); a.lerpVectors(root, d, 0.45); a.y += slack + 1 + Math.sin(time * 0.8) * 0.4; a.z += 9;
     end.lay([root, a, b, d.clone(), d.clone().add(new Vector3(-3.4 + fx, 0.1, -1.6 + fz)), d.clone().add(new Vector3(-5.4 + fx, 1.1 + Math.sin(time * 1.7) * 0.3, -1.2 + fz))]);
     for (const q of lashes) {
       const h = sim.hazards.find(x => x.id === q.id), want = !h ? 0 : h.phase === 'on' ? 1 : h.phase === 'warn' ? -0.25 : 0; q.k += (want - q.k) * (1 - Math.exp(-dt * (h?.phase === 'on' ? 26 : 4))); q.dark += ((h?.phase === 'warn' || h?.phase === 'on' ? 1 : 0) - q.dark) * (1 - Math.exp(-dt * 3.2)); q.shade.visible = !scene && q.dark > 0.02; q.m.opacity = q.dark * 0.8; q.shade.scale.set(0.5 + 1.2 * q.dark, 1, 0.8 + 1.9 * q.dark); const lift = 5.4 * (1 - q.k), s = Math.sign(q.c.x - MINOS.x);
