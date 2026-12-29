@@ -199,7 +199,7 @@ export class Fight {
   private facing(e: Enemy) { return { x: -Math.sin(e.yaw), z: -Math.cos(e.yaw) }; }
   private look() { const y = this.sim.player.yaw; return { x: -Math.sin(y), y: 0, z: -Math.cos(y) }; }
   private away(o: Enemy): V3 { const P = this.sim.player.p, x = o.p.x - P.x, z = o.p.z - P.z, l = Math.hypot(x, z) || 1; return { x: x / l, y: 0.15, z: z / l }; }
-  private blow(id: string, n: number): Hit { const m = heroMove(id as HeroMoveId); return m.hits[Math.min(n, m.hits.length - 1)]; }
+  private blow(id: string, n: number): Hit { const m = heroMove(id as HeroMoveId) ?? /* thrown, or asked for: it lands as a thrust does */ heroMove('riposte'); return m.hits[Math.min(n, m.hits.length - 1)]; }
   /** The hit a foe is landing now, or the first of its move. */
   private landing(e: Enemy): Hit | undefined { const m = e.act ? movesOf(e)[e.act.id] : null; return m?.hits[Math.min(e.act!.n, m.hits.length - 1)]; }
   /** Where an edge meets this body: on the near side, at the height that way of striking finds. */

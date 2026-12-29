@@ -205,7 +205,7 @@ export class Stage {
     this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; throughGobo(this.sun, positionWorld); aimGobo(m.keyDir, l.id === 'wood' ? 0.35 : 0.6); this.scene.add(this.sun, this.sun.target);
     // Accent rim from behind the key, low, unshadowed: separates silhouettes from the dark.
     const rim = new DirectionalLight(m.accent, 0.55); rim.position.set(-m.keyDir.x, 0.12, -m.keyDir.z); this.scene.add(rim);
-    const g = new Group(); const live = movingIds(l); if (l.id === 'arena') this.place = new Place(this.scene, this.sun); else g.add(buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) })); g.add(this.moving.root);
+    const g = new Group(); const live = movingIds(l); if (l.place === 'arena') this.place = new Place(this.scene, this.sun); else g.add(buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) })); g.add(this.moving.root);
     l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); }); });
     this.scene.add(g);
   }

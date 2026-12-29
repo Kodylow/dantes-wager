@@ -6,6 +6,8 @@ import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
 import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
 import type { Answer } from './arsenal/grace.ts';
+import type { SinId } from './arsenal/sins.ts';
+import type { Answer as Answered } from './combat/fight.ts';
 import type { GuiseId } from './arsenal/guises.ts';
 import type { Well } from './arsenal/take.ts';
 import type { Gifts } from './arsenal/keeper.ts';
@@ -137,6 +139,7 @@ export interface Level {
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
   /** Elements that are there to be turned, and what he has been given by now. */
   wells?: Well[]; gifts?: Gifts;
+  /** Drawn from scans and baked light instead of boxes: see docs/PLACES.md. */ place?: 'arena';
 }
 
 /** Player intent for one tick. Move is in world space, so replays do not depend on the camera. Buttons are held state. */
@@ -167,6 +170,8 @@ export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'sla
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
+  /** A foe's sin has met its answer. `left`: how many more it needs. */
+  | { t: 'answered'; target: string; sin: SinId; by: Answered; left: number }
   /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */
   | { t: SimpleEvent; by?: string; dmg?: number; move?: string; n?: number; tell?: Tell; way?: Way; react?: React; side?: Side; stop?: number }
   /** Turned by the hero's guard; the guard gives way; a foe loses its poise; a finisher begins; a body meets stone or another body. */
