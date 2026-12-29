@@ -35,7 +35,7 @@ export interface Power extends BasePower {
 }
 export type PowerId = 'lucia' | 'fire' | 'bulwark' | 'hand';
 /** `wound`: the first such blow on a foe opens a wound; a later one closes it and gives the hero back this much health. */
-export interface ArmsMove extends HeroMove { wound?: number; /** At its first contact something leaves the hand, or comes back to it. See sim/warrior. */ lets?: true }
+export interface ArmsMove extends HeroMove { wound?: number; /** At its first contact something leaves the hand, or comes back to it. See sim/warrior. */ lets?: true; /** Metres he keeps from the one he strikes, where that is not arm's length. */ keep?: number }
 export interface Weapon extends Omit<BaseWeapon, 'moves'> {
   id: WeaponId; name: string; moves: Partial<Record<'light' | 'heavy' | 'dash' | 'turn' | 'plunge' | 'riposte' | /** The first blow with it, as he takes it up in a fight. */ 'swap', string>>;
   source: Source; asks: string; from: string; /** Level where it is given up. */ until?: string;

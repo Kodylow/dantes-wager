@@ -345,6 +345,8 @@ export default level(k, {
     { id: 'flee', after: 'styx.furies', actions: [{ do: 'strikes', id: 'spite', on: false }, { do: 'strikes', id: 'wallfire', on: true }, { do: 'switch', id: 'bars:way', on: false }, goal('This cannot be won. Go back to Virgil in the outer yard'), say('The fire falls where you are going. Do not run straight.')] },
     { id: 'flood', after: 'flee', delay: 8, actions: [{ do: 'switch', id: 'unending', on: true }] },
     { id: 'eyes', zone: gate(-91, 4, -262.5, 6, 5, 7), after: 'styx.furies', interact: 'Turn round and shut your eyes', actions: [{ do: 'switch', id: 'unending', on: false }, { do: 'strikes', id: 'wallfire', on: false }, { do: 'strikes', id: 'spite', on: false }, { do: 'heal' }, save, { do: 'cutscene', id: 'styx.messenger' }] },
+    /* He may be back with Virgil before the eight seconds are up: then they must not begin after all, for nothing would ever end them. */
+    { id: 'ebb', after: ['eyes', 'flood'], actions: [{ do: 'switch', id: 'unending', on: false }] },
     { id: 'bow', after: 'styx.messenger', actions: [goal('Follow the one who is sent'), say('He asks for no help. They will not stand before him.')] },
     { id: 'opened', after: 'sent', actions: [{ do: 'cutscene', id: 'styx.opened' }] },
     { id: 'open', after: 'styx.opened', actions: [save, goal('Go in. Nothing bars the way')] },
