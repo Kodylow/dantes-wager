@@ -1,8 +1,8 @@
 import { Group, Mesh, PlaneGeometry, PointLight } from 'three/webgpu';
 import { bank, meshes, type Bank } from './world.ts';
 import { ID, V } from './build.ts';
-import { beyondMat, cityMat, dial, furyMat, hazeMat, hostMat } from './mats.ts';
-import { fallen, fury } from './bodies.ts';
+import { beyondMat, cityMat, dial, furyMat, gore, hazeMat, hostMat } from './mats.ts';
+import { erinys, fallen, fury } from './bodies.ts';
 import { flame, many } from './marsh.ts';
 import { ease, type Cue } from './cue.ts';
 
@@ -49,7 +49,7 @@ export function dis(r: () => number, cue: Cue): Group {
   // From across the lake a third of them, spread as thickly, look the same.
   const [few, rest] = [0, 1].map(q => { const m = many(fallen(), hostMat, crowd.filter((_, i) => (i % 3 === 0) === (q === 0))); g.add(m); return m; });
   // The three (9.46–48): Megaera, Tisiphone, Alecto, over the lintel with the fire behind them.
-  const three = [0, 1, 2].map(i => { const f = new Mesh(fury(i), furyMat); f.position.set(X + (i - 1) * 3.4, 20.4, FACE + 0.75); f.rotation.y = Math.PI + (1 - i) * 0.16; f.scale.setScalar(3.1); f.castShadow = true; g.add(f); return f; });
+  const three = [0, 1, 2].map(i => { const own = erinys(i), f = new Mesh(own?.snakes ?? fury(i), furyMat); if (own) { const robe = new Mesh(own.cloth, gore(own.paint)); robe.castShadow = true; f.add(robe); } f.position.set(X + (i - 1) * 3.4, 20.4, FACE + 0.75); f.rotation.y = Math.PI + (1 - i) * 0.16; f.scale.setScalar(3.1); f.castShadow = true; g.add(f); return f; });
   const fires = [-1, 0, 1].map(i => { const f = flame(7.5); f.position.set(X + i * 3.6 + 1.7, 20.2, FACE + 0.1); g.add(f); return f; });
   const haze = new Mesh(new PlaneGeometry(1100, 190), hazeMat); haze.position.set(-60, 92, -430); g.add(haze);
   g.userData.tick = (t: number) => {
