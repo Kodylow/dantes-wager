@@ -46,7 +46,8 @@ export function stoneMaterial(lie = false, laid = false) {
     const tone = mix(0.72, 1.22, hash(row.mul(37).add(floor(bu)).add(5000)));
     if (!laid) c.mulAssign(mix(1, tone.mul(joint.mul(0.45).oneMinus()), side.mul(max(course, climb))));
     // Rain has run down it from the lip, for longer than there has been anyone to see.
-    else { const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
+    else { const h = 0.86, r2 = floor(p.y.div(h)), b2 = u.div(1.9).add(hash(r2.add(700)).mul(0.9)), fy = fract(p.y.div(h)), fx = fract(b2), j2 = min(min(fy, fy.oneMinus()).mul(h), min(fx, fx.oneMinus()).mul(1.9)).add(fine.mul(0.05)).sub(0.02), block = mix(0.8, 1.16, hash(r2.mul(53).add(floor(b2)).add(9000)));
+      c.mulAssign(mix(1, block.mul(smoothstep(0.05, 0.005, j2).mul(0.62).oneMinus()), side)); const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
     // Fracture: the seams between broken cells, angular as real breaks are. Each plate takes the light a little differently.
     const q = p.add(vec3(wide.mul(0.9), 0, fine.mul(0.25))), w1: any = mx_worley_noise_vec2(q.mul(vec3(0.42, 0.3, 0.42))), w2: any = mx_worley_noise_vec2(q.mul(vec3(1.5, 0.9, 1.5)).add(31)), rubbed = smoothstep(0.4, 0.62, wide);
     c.mulAssign(ink(w1.y.sub(w1.x).mul(1.1), smoothstep(0.3, 0.75, fine).mul(0.012).add(0.002)).mul(0.4).oneMinus());
