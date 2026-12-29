@@ -73,10 +73,10 @@ export class Trails {
       for (let j = 0; j < 2; j++) { const a = (v + j) * 4; I[a] = age; I[a + 1] = j; I[a + 2] = d[o + 7] * +(n > 1); M[(v + j) * 3] = lance ? 1 : 0; M[(v + j) * 3 + 1] = W.kind; M[(v + j) * 3 + 2] = W.air; I[a + 3] = far + r.seed * 9; C[a] = W.r; C[a + 1] = W.g; C[a + 2] = W.b; C[a + 3] = W.gain * on; }
     }
   }
-  /** How much of the smear there is at a point: nothing over the inner blade, broad and soft over the outer half, and drawn in towards the tip as it ages. */
+  /** How much of the smear there is at a point: nothing over the inner blade, broad and soft over the outer half, and drawn in to a thread at the tip as it ages, so that the old end of an arc is a point and never the square edge of a sheet. */
   private shape() {
-    const info = attribute<'vec4'>('rInfo', 'vec4'), made = attribute<'vec3'>('rMade', 'vec3'), age = info.x.toVar(), v = info.y.toVar(), left = age.oneMinus().toVar(), inner = age.mul(0.4).add(0.2);
-    const cut = ramp(inner, inner.add(0.5), v).mul(ramp(1, 0.86, v)), mid = v.sub(0.5).abs().mul(2), air = ramp(left.mul(0.85).add(0.1), 0, mid);
+    const info = attribute<'vec4'>('rInfo', 'vec4'), made = attribute<'vec3'>('rMade', 'vec3'), age = info.x.toVar(), v = info.y.toVar(), left = age.oneMinus().toVar(), inner = age.mul(0.68).add(0.24);
+    const cut = ramp(inner, inner.add(age.mul(-0.36).add(0.48)), v).mul(ramp(1, 0.86, v)), mid = v.sub(0.5).abs().mul(2), air = ramp(left.mul(0.85).add(0.1), 0, mid);
     return { info, made, age, v, left, band: mix(cut, air, made.x).toVar() };
   }
   private bent() {
@@ -94,7 +94,7 @@ export class Trails {
       const { info, made, age, v, left, band } = this.shape(), kind = made.y, is = (n: number) => kind.sub(n).abs().lessThan(0.5);
       // Streaked along the travel, as film would streak it: fine across the blade, long along the cut. No line anywhere: the eye should get the arc and not a shape.
       const fine = noise().sample(vec2(info.w.mul(0.03), v.mul(0.55))).r, grain = noise().sample(vec2(info.w.mul(0.05).add(0.4), v.mul(1.5))).toVar(), streak = ramp(0.25, 0.8, fine.mul(0.6).add(grain.g.mul(0.4))).toVar();
-      const head = ramp(0.3, 0, age).toVar(), fall = left.pow(2.2).mul(0.85), crest = ramp(0.62, 0.88, v).mul(ramp(1, 0.9, v)).mul(left.pow(3)), steel = band.mul(fall).mul(streak.mul(0.75).add(0.25)).mul(head.mul(0.75).add(0.4)).add(crest.mul(0.3)).toVar();
+      const head = ramp(0.3, 0, age).toVar(), fall = left.pow(3).mul(0.85), crest = ramp(0.62, 0.88, v).mul(ramp(1, 0.9, v)).mul(left.pow(3)), steel = band.mul(fall).mul(streak.mul(0.75).add(0.25)).mul(head.mul(0.75).add(0.4)).add(crest.mul(0.3)).toVar();
       // Fire is eaten into tongues, water into strings; frost glitters; earth covers and gives no light of its own.
       const lick = noise().sample(vec2(info.w.mul(0.11), v.mul(0.35).sub(E.clock.mul(0.9)))).r, tongue = ramp(age.mul(0.5).add(0.18), age.mul(0.5).add(0.6), lick.add(v.mul(0.15))).mul(1.5), glitter = ramp(0.72, 0.95, noise().sample(vec2(info.w.mul(0.7), v.mul(2.3))).a).mul(2.2).add(0.7), strings = ramp(0.45, 0.8, grain.b.add(grain.r.mul(0.3))).mul(1.4).add(0.3);
       const much = steel.mul(select(is(1), tongue, select(is(2), glitter, select(is(5), strings, float(1))))).toVar(), near = ramp(0.35, 1.3, positionWorld.distance(cameraPosition)), k = tint.w.mul(near).mul(E.clear());
