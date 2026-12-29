@@ -58,4 +58,17 @@ describe('lust', () => {
     const s = begin(); expect(s.player.p.y).toBeCloseTo(SUMMIT.y); for (let i = 0; i < 60 * 30; i++) s.step(NO_INPUT); expect(Math.hypot(s.player.p.x - gone.x, s.player.p.z - gone.z)).toBeLessThan(1); expect(s.deaths).toBe(0);
     const q = begin(); let dives = 0; for (let i = 0; i < 60 * 40; i++) { const up = q.player.p.y > 40; for (const e of q.step(up ? { ...NO_INPUT, mx: -1, jump: i % 20 === 0 && q.player.p.x < SUMMIT.x - 6 } : NO_INPUT)) if (e.t === 'dive') dives++; } expect(dives).toBe(1);
   });
+  it('gives shadow from Minos at every stele, and none between', () => {
+    const lit = lust.hazards.filter(h => h.id.startsWith('gaze')), inside = (x: number, y: number, z: number) => lit.some(h => Math.abs(x - h.zone.c.x) < h.zone.h.x && Math.abs(y - h.zone.c.y) < h.zone.h.y && Math.abs(z - h.zone.c.z) < h.zone.h.z);
+    const stelae = lust.solids.filter(s => s.id.startsWith('stele')); expect(stelae.length).toBe(5); for (const s of stelae) expect(inside(s.c.x, -36, -121.5)).toBe(false);
+    for (let i = 1; i < stelae.length; i++) expect(inside((stelae[i].c.x + stelae[i - 1].c.x) / 2, -36, -121.5)).toBe(true);
+  });
+  it('lets a player stand behind every stele, and on the nape, for a minute', () => {
+    for (const s of [...lust.solids.filter(q => q.id.startsWith('stele')).map(q => ({ x: q.c.x, y: -37, z: -121.4 })), ...lust.solids.filter(q => q.id === 'plate2').map(q => ({ x: q.c.x, y: q.c.y + q.h.y, z: q.c.z }))]) { const sim = new Sim({ ...lust, spawn: s, enemies: [], triggers: [] }, 1); for (let i = 0; i < 3600; i++) sim.step(NO_INPUT); expect(sim.player.hp).toBe(100); }
+  });
+  it('sends the tail back for whoever falls from it', () => {
+    const tip = lust.solids.find(q => q.id === 'tail-tip')!, sim = new Sim({ ...lust, spawn: { x: tip.c.x, y: tip.c.y + tip.h.y, z: tip.c.z }, enemies: [], triggers: lust.triggers.filter(t => t.id === 'tail-wakes') }, 1);
+    for (let i = 0; i < 60 * 5; i++) sim.step(NO_INPUT); expect(sim.player.p.z).toBeGreaterThan(-140); for (let i = 0; i < 60 * 3; i++) sim.step({ ...NO_INPUT, mz: 1 }); for (let i = 0; i < 60 * 30 && !sim.deaths; i++) sim.step(NO_INPUT); expect(sim.deaths).toBe(1);
+    for (let i = 0; i < 180; i++) sim.step(NO_INPUT); expect(sim.isOn('tail-ride') || Math.abs(sim.movers[0].c.z - tip.c.z) < 1).toBe(true);
+  });
 });

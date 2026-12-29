@@ -23,3 +23,7 @@ export const PILLAR = at(14, -34, -150);
 export const COILS = { r: 7.1, per: 16, turns: 2, rise: 0.38, from: 50 * Math.PI / 180, /** Where a coil hangs slack, out of reach: two leaps. */ slack: [9, 10, 21, 22] };
 /** Height of coil step `i`. It dips a little past each slack stretch, so the leap up is fair. */
 export const coilY = (i: number) => PILLAR.y + 0.3 + i * COILS.rise - 0.2 * (+(i > 10) + +(i > 22));
+/** Where the loose end of his tail goes, from beside the pillar's head to his far shoulder. Offsets from where it waits. */
+export const TIP_PATH = [at(0, 0, 0), at(-5, -5, 13), at(-15.4, -7, 19), at(-27.4, -5.4, 11), at(-28.9, -4.5, -8.6)];
+/** The plates of his mantle, from Minos's own place: far shoulder, nape, near shoulder. */
+export const PLATES: [number, number, number][] = [[-9, 33.4, 0.8], [-4.6, 34.4, -2.6], [0, 34.8, -4], [4.6, 34.4, -2.6], [9, 33.4, 0.4]];
