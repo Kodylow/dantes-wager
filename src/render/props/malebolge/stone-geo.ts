@@ -21,6 +21,6 @@ export class Soup {
   }
   build() {
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3)); g.setAttribute('aux', new BufferAttribute(new Float32Array(this.aux), 4));
-    g.setIndex(new BufferAttribute(new Uint32Array(this.idx), 1)); g.computeBoundingSphere(); return g;
+    g.setIndex(new BufferAttribute(new Uint32Array(this.idx), 1)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
   }
 }

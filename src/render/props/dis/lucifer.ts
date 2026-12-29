@@ -50,9 +50,11 @@ function mouths(ticks: Tick[]) {
 export type Tick = (time: number, dt: number, spread: number) => void;
 
 /** One wing, spread along +X. "No feathers had they, but as of a bat / Their fashion was" (34.49-50). */
-function wing() {
+/** The bones of one wing alone, for whoever draws his own skin on them: about 800 triangles. Axes and wrist as in wingSet(). */
+export const wingBones = () => wing(5, 12).bones;
+function wing(around = 14, along = 30) {
   const E = new Vector3(30, 18, -4), W = new Vector3(56, 40, -8), O = new Vector3(0, 0, 0), tips = [new Vector3(126, 58, -16), new Vector3(122, 14, -12), new Vector3(100, -18, -8), new Vector3(64, -34, -4), new Vector3(8, -30, 0)];
-  const bone = (a: Vector3, b: Vector3, r0: number, r1: number, sag = 0) => sheet(14, 30, (u, v) => { const p = a.clone().lerp(b, v), t = u * Math.PI * 2, r = (r0 + (r1 - r0) * v) * (1 + 0.12 * Math.exp(-(((v % 0.5) - 0.02) ** 2) * 60) + 0.16 * noise(v * 9, a.x, Math.cos(t))), d = b.clone().sub(a).normalize(), x = new Vector3(0, 0, 1), y = new Vector3().crossVectors(d, x).normalize(); p.y += Math.sin(v * Math.PI) * sag; return [p.x + (y.x * Math.cos(t)) * r, p.y + y.y * Math.cos(t) * r, p.z + Math.sin(t) * r]; }, { closed: true, flip: true });
+  const bone = (a: Vector3, b: Vector3, r0: number, r1: number, sag = 0) => sheet(around, along, (u, v) => { const p = a.clone().lerp(b, v), t = u * Math.PI * 2, r = (r0 + (r1 - r0) * v) * (1 + 0.12 * Math.exp(-(((v % 0.5) - 0.02) ** 2) * 60) + 0.16 * noise(v * 9, a.x, Math.cos(t))), d = b.clone().sub(a).normalize(), x = new Vector3(0, 0, 1), y = new Vector3().crossVectors(d, x).normalize(); p.y += Math.sin(v * Math.PI) * sag; return [p.x + (y.x * Math.cos(t)) * r, p.y + y.y * Math.cos(t) * r, p.z + Math.sin(t) * r]; }, { closed: true, flip: true });
   const bones = [bone(O, E, 4.6, 3, 1), bone(E, W, 3, 2.1, 1), ...tips.slice(0, 4).map((t, i) => bone(W, t, 1.5 - i * 0.12, 0.3, 5)), bone(W, new Vector3(57, 50, -4), 1.6, 0.2)];
   const web: BufferGeometry[] = [];
   for (let i = 0; i < 4; i++) { const a = tips[i], b = tips[i + 1]; web.push(sheet(26, 34, (u, v) => { const from = i === 3 ? (u < 0.5 ? W.clone().lerp(E, u * 2) : E.clone().lerp(O, u * 2 - 1)) : W, tip = a.clone().lerp(b, u), cup = Math.sin(u * Math.PI), p = from.clone().lerp(tip, v * (1 - 0.2 * cup)); p.y += Math.sin(v * Math.PI) * 5 * (1 - u * (i === 3 ? 1 : 0)) * (1 - cup * 0.5); p.z -= cup * Math.sin(v * Math.PI * 0.9) * 7; p.z += noise(p.x * 0.1, p.y * 0.1, i) * 1.4 + Math.sin(u * 40 + noise(p.x * 0.05, p.y * 0.05, i) * 5) * 0.35 * cup * v; const torn = Math.max(0, noise(p.x * 0.16, p.y * 0.16, i + 9) - 0.25) * v ** 6 * 16; p.lerp(from, torn / 60); return [p.x, p.y, p.z]; })); }

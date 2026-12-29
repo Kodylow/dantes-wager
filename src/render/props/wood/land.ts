@@ -1,41 +1,46 @@
-import { BufferAttribute, Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeometry, type BufferGeometry, type Material } from 'three/webgpu';
+import { BufferAttribute, Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeometry, type Material } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import type { Form } from '../../../levels/wood/build.ts';
 import { WOOD } from '../../../levels/wood.ts';
-import { bole, crag, fallen, fbm, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
-import { bark, earth, foliage, leaf, pit, ray, shaft, stone, water } from './mat.ts';
+import { bole, brake, buttress, crag, cross, fallen, fbm, heave, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
+import { bark, earth, pit, ray, cold, shaft, stone, water } from './mat.ts';
+import { Beds, loadKit, sprays, type Plant } from './kit.ts';
 
 const LOOK: Partial<Record<Form, Look>> = {
-  ground: { base: 0x2c241c, high: 0x4a3b28, soft: 0.2, rough: 0.5, cell: 1.5, top: 0x2a231c, topHigh: 0x40362a, topRough: 0.09 },
-  slope: { base: 0x4a443e, high: 0x6f6558, soft: 0.3, rough: 0.35, cell: 1.1, top: 0x4d473e, topHigh: 0x6a6153, topRough: 0.07 },
-  rock: { base: 0x45413d, high: 0x6d655a, soft: 0.7, rough: 0.7, cell: 0.95, top: 0x545049, topHigh: 0x746c5f, ledges: 0.25 },
-  cliff: { base: 0x665c50, high: 0x8d8170, soft: 0.5, rough: 0.35, cell: 0.8, top: 0x57524a, topHigh: 0x787062, ledges: 0.35 },
-  bank: { base: 0x353029, high: 0x524a3e, soft: 1.2, rough: 1.3, cell: 1.2, top: 0x2f2a1e, topHigh: 0x4a432c, topRough: 0.5 },
-  stone: { base: 0x7a705f, high: 0xa09378, soft: 0.5, rough: 0.3, cell: 0.45, top: 0x7b746a, topHigh: 0x989080, ledges: 0.12 },
+  // Of the ground, colour says shadow, wet and moss, not a hue: see `soil` in kit.ts.
+  ground: { base: 0xd8b0a0, high: 0xe8a0c0, soft: 0.2, rough: 0.5, cell: 0.7, top: 0xe8a0a8, topHigh: 0xf090c0, topRough: 0.09 },
+  slope: { base: 0x5a534a, high: 0x7f7464, soft: 0.3, rough: 0.9, cell: 0.8, top: 0x5d564c, topHigh: 0x7a7061, topRough: 0.09, ledges: 0.3 },
+  rock: { base: 0x56504a, high: 0x7d7468, soft: 0.7, rough: 1.7, cell: 1.05, top: 0x5a554d, topHigh: 0x7c7467, ledges: 0.5 },
+  cliff: { base: 0x6b6358, high: 0x958a78, soft: 0.5, rough: 0.9, cell: 1.05, top: 0x5f5a51, topHigh: 0x807869, ledges: 0.5 },
+  bank: { base: 0x3f3a33, high: 0x5e564a, soft: 1.2, rough: 1.8, cell: 1.15, top: 0x3a352c, topHigh: 0x544d3a, topRough: 0.5, ledges: 0.3, heave: 1.5 },
+  stone: { base: 0x6d665a, high: 0x958a78, soft: 0.9, rough: 0.7, cell: 0.42, top: 0x6f695e, topHigh: 0x8d8576, ledges: 0.28 },
 };
+/** Pools that must be there: x, z, reach. The rest fall where the noise puts them. */
+const POOLS = [[4.5, 5.5, 3.4], [-5, 1.5, 2.6], [-3.5, -7, 3], [6, -20, 3.6], [-5, -22.5, 3.2], [-3, -35, 3], [5.5, -57, 3]] as const;
 const PLAY = WOOD.forms.filter(f => f.form !== 'thicket' && f.form !== 'bank').map(f => f.s);
-const CELL = 64;
-interface Part { o: Object3D; x: number; z: number; r: number }
+const CELL = 40;
+interface Part { o: Object3D; x: number; z: number; r: number; reach: number }
 
 /** Everything that stands still. Merged by place and by matter, so a view costs few draw calls. */
 export class Land {
   root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh; leak: Mesh }[] = []; private into: Mesher | null = null;
-  private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number }>();
+  private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number; small: boolean }>();
   private r: () => number; private live: Solid[] = [];
-  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.roots(); this.shafts(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth); this.trees(); this.floor(); }
-  private at(mat: Material, x: number, z: number) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL }); return c.m; }
-  private add(o: Mesh | InstancedMesh, cast: boolean) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius }); this.root.add(o); }
+  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.pale(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
+  /** `small`: things too slight to be missed far off or to throw a shadow worth its cost. */
+  private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
+  private add(o: Mesh | InstancedMesh, cast: boolean, reach = Infinity) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius, reach }); this.root.add(o); }
   /** Hide what the fog hides. */
-  cull(x: number, z: number, far: number) { for (const p of this.parts) p.o.visible = Math.hypot(p.x - x, p.z - z) - p.r < far; }
+  cull(x: number, z: number, far: number) { for (const p of this.parts) p.o.visible = Math.hypot(p.x - x, p.z - z) - p.r < Math.min(far, p.reach); }
 
   private solids() {
     const drop = new Set(WOOD.falls.map(f => f.id));
     for (const { s, form } of WOOD.forms) {
       const { x, z } = s.c, k = LOOK[form];
-      if (k) { hewn(this.at(form === 'ground' ? earth : stone, x, z), s, k, form === 'ground' ? 8 : 34); if (form === 'bank' || form === 'rock') this.crest(s); if (s.climb) this.holds(s); if (form === 'cliff' || form === 'rock' || form === 'slope') this.lip(s, k); }
-      else if (form === 'trunk') { bole(this.at(bark, x, z), s, this.r, !!s.climb, s.c.y - s.h.y < 5 || s.c.x < 90); if (s.climb) this.crown(s); }
-      else if (form === 'giant') { bole(this.at(bark, x, z), s, this.r, false); this.live.push(s); }
-      else if (form === 'stump') bole(this.at(bark, x, z), s, this.r, true);
+      if (form === 'ground') this.plot(s); else if (k) { hewn(this.at(stone, x, z), s, k, 34); if (form === 'bank' || form === 'rock') this.crest(s, form === 'bank'); if (s.climb) this.holds(s); if (form === 'cliff' || form === 'rock' || form === 'slope') this.lip(s, k); }
+      else if (form === 'trunk') { bole(this.at(bark, x, z), this.at(earth, x, z), s, this.r, !!s.climb, s.c.y - s.h.y < 5 || s.c.x < 90); if (s.climb) this.crown(s); }
+      else if (form === 'giant') this.live.push(s);
+      else if (form === 'stump') bole(this.at(bark, x, z), this.at(earth, x, z), s, this.r, true);
       else if (form === 'log') { if (drop.has(s.id)) { const m = new Mesher(); fallen(m, s, this.r, true); limb(m, [0, 0, s.h.z * 0.9], [0.5, 0.2, 1], 7, 0.35, this.r, 1); const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); o.rotation.y = s.yaw; this.root.add(o); this.falling.set(s.id, o); } else fallen(this.at(bark, x, z), s, this.r); }
       else if (form === 'root') this.root1(s);
       else if (form === 'bough') this.raft(s);
@@ -49,21 +54,22 @@ export class Land {
   /** A vaulting root: one thick writhing arm with lesser ones about it. */
   private root1(s: Solid) {
     const at = this.local(s), m = this.at(bark, s.c.x, s.c.z), top = s.c.y + s.h.y, R = 0.42;
-    for (const [q, r, dz] of [[1, R, 0], [0.7, 0.24, 0.42], [0.6, 0.2, -0.42]]) { const pts: P3[] = []; for (let i = 0; i <= 14; i++) { const u = i / 14 * 2 - 1, e = Math.max(0, Math.abs(u) - 0.88) * 9; pts.push(at(u * (s.h.x + 1.2) * (0.75 + 0.25 * q), top - r - (1 - q) * 0.5 - e * 0.9 + noise(u * 5, q * 9, s.c.z) * (q === 1 ? 0.04 : 0.2), dz + noise(u * 4, 5, s.c.x + q) * 0.16)); } m.tube(pts, () => r, 9, q === 1 ? 0x6d5a44 : 0x3d3227); }
-    hewn(this.at(earth, s.c.x, s.c.z), { ...s, h: { x: s.h.x, y: s.h.y - 0.3, z: s.h.z * 0.7 }, c: { ...s.c, y: s.c.y - 0.3 } }, { ...LOOK.ground!, rough: 0.2, cell: 0.7 });
-  }
-  /** Wall of thorn: crowded dead stems and long barbed canes. */
-  private thorns(s: Solid) {
-    const at = this.local(s), bot = s.c.y - s.h.y, H = 2 * s.h.y, r = this.r, alongX = s.h.x > s.h.z, len = 2 * Math.max(s.h.x, s.h.z), wide = Math.min(s.h.x, s.h.z), put = (l: number, y: number, a: number): P3 => alongX ? at(l, y, a) : at(a, y, l);
-    for (let l = -len / 2; l < len / 2; l += 1.5) {
-      const c = at(alongX ? l : 0, 0, alongX ? 0 : l), m = this.at(bark, c[0], c[2]);
-      for (const row of [-0.75, 0.55]) { const a = row * wide + (r() - 0.5), q = l + r() * 1.3, h = H * (0.9 + r() * 0.9), R = 0.16 + r() ** 2 * 0.42, pts: P3[] = []; let x = q, z = a; for (let i = 0; i <= 5; i++) { pts.push(put(x, bot + h * i / 5, z)); x += (r() - 0.5) * 1.1; z += (r() - 0.5) * 0.7; } m.tube(pts, t => R * (1 - t * 0.7), 6, r() < 0.5 ? 0x2b241f : 0x3a3028); }
-      for (let i = 0; i < 2; i++) { let p = put(l + r() * 2, bot + H * 0.15 + r() * H * 0.45, (r() < 0.5 ? -1 : 1) * wide * (0.6 + r() * 0.4)); const pts = [p], d = r() * 6.28; for (let j = 0; j < 6; j++) { p = [p[0] + Math.cos(d + j * 0.7) * 0.9, Math.max(bot, p[1] + (r() - 0.45) * 1.2), p[2] + Math.sin(d + j * 0.7) * 0.9]; pts.push(p); } m.tube(pts, t => 0.055 * (1 - t * 0.6), 3, 0x3f3026); for (const b of pts) for (let j = 0; j < 2; j++) { const e = r() * 6.28; m.tube([b, [b[0] + Math.cos(e) * 0.28, b[1] + (r() - 0.3) * 0.3, b[2] + Math.sin(e) * 0.28]], t => 0.03 * (1 - t) + 0.002, 3, 0x554434); } }
+    void R; const r = this.r; for (let k = 0; k < 7; k++) {
+      const main = k === 0, rad = main ? Math.min(0.5, s.h.y * 0.75) : 0.12 + r() * 0.2, pts: P3[] = [], ph = r() * 9, z0 = main ? 0 : (r() - 0.5) * 0.5, from = main ? -1 : -1 + r() * 0.7, to = main ? 1 : from + 0.7 + r() * 0.9; let i = 0;
+      for (const n = 18; i <= n; i++) { const u = from + (to - from) * i / n, e = Math.max(0, Math.abs(u) - 0.86) * 7, y = main ? top - rad - 0.02 + noise(u * 4, 1, s.c.z) * 0.05 : top - rad - 0.1 - Math.abs(Math.sin(i / n * 7 + ph)) * (s.h.y * 1.5 - 0.35); pts.push(at(u * (s.h.x + 1.1), Math.max(top - 2 * s.h.y, y - e), z0 + Math.sin(u * 6 + ph) * (main ? 0.08 : 0.4))); }
+      m.tube(pts, t => rad * (0.85 + 0.3 * noise(t * 7, k, s.c.z)) * (1 - Math.abs(t - 0.45) * 0.5), main ? 18 : 9, 0x4a3c2f);
     }
+  }
+  /** Wall of thorn. Those that never open are set out with the rest of what the wood repeats; one that can die is its own piece. */
+  private walls: { x: number; y: number; z: number; yaw: number; h: number }[] = [];
+  private thorns(s: Solid) {
+    const at = this.local(s), bot = s.c.y - s.h.y + 1, H = 2 * s.h.y - 1, r = this.r, alongX = s.h.x > s.h.z, len = 2 * Math.max(s.h.x, s.h.z), wide = Math.min(s.h.x, s.h.z), yaw = s.yaw + (alongX ? 0 : Math.PI / 2);
+    if (!this.into) { for (let l = -len / 2 + 1; l < len / 2; l += 3) for (const e of [-1, 1]) { const a = e * Math.max(0, wide - 1.2) * 0.7 + (r() - 0.5) * 0.3, p = at(alongX ? l : a, bot, alongX ? a : l); this.walls.push({ x: p[0], y: bot, z: p[2], yaw: yaw + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.3, h: H }); if (wide < 1.4) break; } return; }
+    for (let l = -len / 2 + 1; l < len / 2; l += 2.4) for (let y = bot; y < bot + H - 3; y += 3) { const f = r() < 0.5 ? -1 : 1; brake(this.into, r, 22, 5, 8, true, (x, h, z) => at(alongX ? l + x * f : z * wide * 0.7, y + h * 1.05, alongX ? z * wide * 0.7 : l + x * f)); }
   }
   /** Worn stones shouldering through every edge and lying at its foot, so that no ledge ends in a ruled line. Low enough to walk over. */
   private lip(s: Solid, k: Look) {
-    const at = this.local(s), m = this.at(stone, s.c.x, s.c.z), top = s.c.y + s.h.y, r = this.r, lo = new Color(k.top), hi = new Color(k.topHigh), c = new Color();
+    const at = this.local(s), m = this.at(stone, s.c.x, s.c.z, true), top = s.c.y + s.h.y, r = this.r, lo = new Color(k.top), hi = new Color(k.topHigh), c = new Color();
     for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const half = nz ? s.h.x : s.h.z; for (let l = -half; l < half; l += 0.6 + r() ** 2 * 4.6) for (const foot of r() < 0.35 ? [false, true] : [false]) {
         const w = foot ? 0.4 + r() ** 2 * 1.1 : 0.25 + r() ** 1.6 * 1.25, y = foot ? top - 2 * s.h.y : top, out = foot ? w * 0.5 : -w * 0.7, p = at(nz ? l : nx * (s.h.x + out), 0, nz ? nz * (s.h.z + out) : l), g = r() * 6.28, H = foot ? w * 0.7 : 0.08 + r() * 0.13; if (foot && 2 * s.h.y > 9.9) continue;
@@ -72,10 +78,14 @@ export class Land {
     }
   }
   /** Roots spilling over the lip of a bank. */
-  private crest(s: Solid) {
+  private crest(s: Solid, roots: boolean) {
     // Broken skyline, so that no wall of rock ends in a ruled line.
     if (s.h.x > 5 && s.c.y + s.h.y > 15) { const q = this.local(s), n = Math.round((s.h.x + s.h.z) / 1.6); for (let i = 0; i < n; i++) { const back = s.c.z < -550 || s.c.z < -436 && s.c.x > 60, x = (this.r() * 2 - 1) * s.h.x, w = 1 + this.r() * 2.6; if (back && Math.abs(x) < 6 || s.c.z > -215 && s.c.z < -213 || s.c.y + s.h.y < 20 && s.c.z > -230) continue; const c = q(x, 0, s.h.z * (0.75 - this.r() * 1.6)), h = 0.7 + this.r() ** 2 * 3.4, y = s.c.y + s.h.y; if (this.play.some(o => o !== s && o.c.y + o.h.y > y - 1 && Math.abs(o.c.x - c[0]) < o.h.x + 2 && Math.abs(o.c.z - c[2]) < o.h.z + 2) || y === 41 || y === 52) continue; crag(this.at(stone, c[0], c[2]), c[0], y, c[2], w * 0.6, h, LOOK.rock!); } }
-    const at = this.local(s), m = this.at(bark, s.c.x, s.c.z), top = s.c.y + s.h.y, r = this.r; for (let i = 0; i < s.h.z / 2.2; i++) for (const e of [-1, 1]) { const z = (r() * 2 - 1) * s.h.z * 0.95, l = 1.5 + r() * 4, pts: P3[] = [at(e * s.h.x * 0.5, top + 0.2, z)]; for (let j = 0; j < 5; j++) pts.push(at(e * (s.h.x + 0.05 + r() * 0.12), top - l * j / 4, z + (r() - 0.5) * 1.6)); m.tube(pts, t => 0.2 * (1 - t * 0.85), 5, 0x322921); } }
+    // Roots let go of the edge and hang down the face, thin and close to it, in handfuls.
+    if (!roots) return; const at = this.local(s), m = this.at(bark, s.c.x, s.c.z, true), top = s.c.y + s.h.y, r = this.r; for (let i = 0; i < s.h.z / 2.4; i++) for (const e of [-1, 1]) {
+      const z0 = (r() * 2 - 1) * s.h.z * 0.95; for (let n = 1 + Math.floor(r() * 4); n > 0; n--) { let z = z0 + (r() - 0.5) * 1.6, x = 0, y = top + 0.03; const R = 0.03 + r() ** 3 * 0.09, l = 1.2 + r() * 3.4, k = 9, pts: P3[] = [at(e * (s.h.x - 1), top - 0.04, z + (r() - 0.5)), at(e * (s.h.x - 0.3), y, z)]; for (let j = 0; j < k; j++) { x = 0.12 - 0.4 * Math.min(1, j / 4) + (r() - 0.5) * 0.12; z += (r() - 0.5) * 0.26; y -= l / k; pts.push(at(e * (s.h.x + x), y, z)); } m.tube(pts, t => R * (1.1 - t * 0.9), 5, 0x4a3b2e, 0.8); }
+    }
+  }
 
   // --- the land beyond the path ---------------------------------------------------------------
   private rim = WOOD.forms.filter(f => f.form === 'thicket' || f.form === 'bank').flatMap(({ s }) => { const at = this.local(s), n = Math.ceil(Math.max(s.h.x, s.h.z) / 12), out: P3[] = []; for (let i = -n; i <= n; i++) { const u = i / n; out.push(at(s.h.x > s.h.z ? u * s.h.x : 0, 0, s.h.x > s.h.z ? 0 : u * s.h.z)); } const y = s.c.y + s.h.y; return out.map(p => [p[0], y - 9, p[2]] as P3); });
@@ -87,35 +97,68 @@ export class Land {
     const wild = a / w + fbm(x * 0.03, 0, z * 0.03) * 7, n = this.near(x, z), k = Math.min(1, Math.max(0, (n.d - 4) / 14)); return n.d === Infinity ? wild : Math.min(wild, (n.y - 15) * (1 - k) + (wild + 1) * k);
   }
   private terrain() {
-    const S = 7, C = 6; for (let gz = -18; gz < 5; gz++) for (let gx = -6; gx < 6; gx++) {
-      const x0 = gx * S * C + 14, z0 = gz * S * C; this.at(earth, x0 + S * C / 2, z0 + S * C / 2).surf(C, C, (u, v) => { const x = x0 + u * S * C, z = z0 + (1 - v) * S * C; return [x, this.height(x, z), z]; }, (_u, _v, p) => [noise(p[0] * 0.1, 0, p[2] * 0.1) > 0 ? 0x2b2519 : 0x1d1a15, 0.9]);
+    const S = 14, C = 3; for (let gz = -18; gz < 5; gz++) for (let gx = -6; gx < 6; gx++) {
+      const x0 = gx * S * C + 14, z0 = gz * S * C; this.at(earth, x0 + S * C / 2, z0 + S * C / 2).surf(C, C, (u, v) => { const x = x0 + u * S * C, z = z0 + (1 - v) * S * C; return [x, this.height(x, z), z]; }, (_u, _v, p) => [noise(p[0] * 0.1, 0, p[2] * 0.1) > 0 ? 0xc8a0c0 : 0xb0b0a0, 0.9]);
     }
   }
-  /** Two hundred years of oaks, seen as mass: three shapes, instanced by place. */
+  /** Trunks that stand in the open floor: x, z, half their width. */
+  private feet = WOOD.forms.filter(f => f.form === 'giant' || f.form === 'trunk' || f.form === 'stump').map(({ s }) => [s.c.x, s.c.z, Math.max(s.h.x, s.h.z)] as const);
+  /** The floor's small rise and fall above its solid's flat top, how wet it is there, and how much light reaches it. Never more than a hand's breadth, or feet would sink. */
+  private lie(s: Solid, x: number, z: number, edge: number) {
+    let near = 9; for (const f of this.feet) near = Math.min(near, Math.hypot(f[0] - x, f[1] - z) - f[2]); let wet = Math.max(0, -fbm(x * 0.11, 9 + s.c.y, z * 0.11) * 2.2 + 0.12); for (const [a, b, r] of POOLS) wet = Math.max(wet, 1.25 - Math.hypot(a - x, (b - z) * 1.3) / r * (0.95 + 0.35 * noise(x * 0.7, 2, z * 0.7)));
+    const mound = Math.exp(-Math.max(0, near) / 0.9), k = Math.max(0, Math.min(1, (wet - 0.35) / 0.35)), y = fbm(x * 0.42, 3, z * 0.42) * 0.13 + fbm(x * 1.3, 5, z * 1.3) * 0.045 + mound * 0.16; wet = Math.max(0, Math.min(1, wet)) * (1 - mound) * Math.min(1, edge / 1.4);
+    return { y: Math.max(-0.075, y * (1 - k) - 0.085 * k) - Math.max(0, 0.45 - edge) * 0.32, wet, dim: (1 - 0.6 * Math.exp(-Math.max(0, near) / 0.8)) * (1 - 0.3 * Math.exp(-edge / 0.6)), moss: 0.35 + 0.4 * mound + 0.35 * Math.exp(-edge / 0.9) + 0.2 * noise(x * 0.3, 1, z * 0.3) };
+  }
+  /** One stretch of open floor: hummocks, sunk pools and, where it breaks off, a bank of earth held up by roots. */
+  private plot(s: Solid) {
+    const at = this.local(s), top = s.c.y + s.h.y, step = Math.max(0.56, Math.sqrt(4 * s.h.x * s.h.z / 8500)), nu = Math.round(2 * s.h.x / step), nv = Math.round(2 * s.h.z / step), m = this.at(earth, s.c.x, s.c.z), r = this.r;
+    const rim = (x: number, z: number): P3 => { const e = Math.min(s.h.x - Math.abs(x), s.h.z - Math.abs(z)), n = noise(x * 0.8, 4, z * 0.8) * 0.16 + noise(x * 0.25, 6, z * 0.25) * 0.14, k = Math.max(0, 1 - e / 1.6); return [x - Math.sign(x) * (Math.abs(x) > s.h.x - 1.6 ? k * (0.12 + n) : 0), 0, z - Math.sign(z) * (Math.abs(z) > s.h.z - 1.6 ? k * (0.12 + n) : 0)]; };
+    { const o = m.pos.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const x = (i / nu * 2 - 1) * s.h.x, z = (1 - j / nv * 2) * s.h.z, q = rim(x, z), w = at(q[0], 0, q[2]), l = this.lie(s, w[0], w[2], Math.min(s.h.x - Math.abs(x), s.h.z - Math.abs(z))); m.pos.push(w[0], top + l.y, w[2]); m.col.push(l.dim, l.wet, Math.min(1, l.moss)); m.uv.push(0, 0); }
+      const w = nu + 1; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = o + j * w + i; m.idx.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); } }
+    const deep = Math.min(2 * s.h.y, 5); for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const half = nz ? s.h.x : s.h.z, n = Math.round(half * 2 / 0.5), out = (l: number, v: number): P3 => { const q = nz ? rim(l * nz, s.h.z * nz) : rim(s.h.x * nx, -l * nx), w = at(q[0], 0, q[2]), y = top - deep * (1 - v), e = v > 0.99 ? 0 : 0.1 - Math.sin(v * 3.14) * 0.5 + (1 - v) * 0.5 + fbm(w[0] * 0.5, y * 0.7, w[2] * 0.5) * 0.9 - (v > 0.8 ? 0.15 : 0); return at(q[0] + nx * e * 0.6, v > 0.99 ? top - 0.144 + this.lie(s, w[0], w[2], 9).y * 0 : y, q[2] + nz * e * 0.6); };
+      m.surf(n, 7, (u, v) => out((u * 2 - 1) * half, v), (_u, v) => [0xe8c890, 0.25 + 0.6 * v]);
+      if (s.h.x < 60) for (let l = -half + 1; l < half - 1; l += 0.12 + r() ** 3 * 4) { const w = out(l, 1), pts: P3[] = [[w[0] - (nz ? 0 : nx * 0.8), top - 0.05, w[2] - nz * 0.8], [w[0], top - 0.02, w[2]]]; let x = w[0], z = w[2], y = top - 0.05; const c = Math.cos(s.yaw), a = Math.sin(s.yaw), ox = nx * c + nz * a, oz = -nx * a + nz * c, k = 3 + Math.floor(r() * 4), R = 0.025 + r() ** 4 * 0.24; for (let i = 0; i < k; i++) { x += ox * 0.16 * (i < 2 ? 1 : -0.1) + (r() - 0.5) * 0.3; z += oz * 0.16 * (i < 2 ? 1 : -0.1) + (r() - 0.5) * 0.3; y -= 0.25 + r() * 0.3; pts.push([x, y, z]); } this.at(bark, s.c.x, s.c.z, true).tube(pts, t => R * (1.1 - t * 0.85), 5, 0x4a3b2e, 0.9); }
+    }
+  }
+  /** Height of the drawn floor at a place in the open, or null where nobody walks. */
+  private stand(x: number, z: number): number | null { for (const { s, form } of WOOD.forms) { if (form !== 'ground' || s.yaw) continue; const ex = s.h.x - Math.abs(x - s.c.x), ez = s.h.z - Math.abs(z - s.c.z); if (ex > 0.3 && ez > 0.3) { const l = this.lie(s, x, z, Math.min(ex, ez)); return l.wet > 0.62 ? null : s.c.y + s.h.y + l.y; } } return null; }
+  /** What the wood repeats, set out now and drawn once the scans are here. */
+  readonly beds = new Beds();
   private trees() {
-    const kinds = [0, 1].map(k => { const m = new Mesher(), r = this.r, H = 26 + k * 5, pts: P3[] = []; let x = 0, z = 0; for (let i = 0; i <= 8; i++) { pts.push([x, H * i / 8 - 2.5, z]); x += (r() - 0.5) * 1.5; z += (r() - 0.5) * 1.5; } m.tube(pts, t => (1.25 - k * 0.15) * (1 - t * 0.78) + Math.max(0, 0.16 - t) * 6, 9, 0x2a241f);
-      for (let i = 0; i < 6; i++) { const j = 2 + Math.floor(r() * 6.9), g = i * 2.4 + r(); limb(m, pts[j], unit([Math.cos(g), 0.35, Math.sin(g)]), 10 - j * 0.6, 0.42 - j * 0.03, r, 1, 0x241f1b, 3); } return m.build(); });
-    // Foliage as torn dark rags: enough to close the roof of the wood.
-    const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 86; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.9 + r() * 1.3, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
-    const spots = new Map<string, [number, number, number, number, number, number][]>(), r = this.r;
+    const r = this.r, great: Plant[][] = [[], [], [], []], w = (n: number) => (r() - 0.5) * n;
     for (let z = -640; z < 170; z += 8.5) for (let x = -120; x < 170; x += 8.5) {
-      const px = x + (r() - 0.5) * 7, pz = z + (r() - 0.5) * 7, { d, y: py } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (d < 13 && py > y + 5) continue; // no crown across a high path
-      if (high && r() < 0.75 || pz < -538) continue;
-      const k = `${Math.round(px / 72)}:${Math.round(pz / 72)}`; let l = spots.get(k); if (!l) spots.set(k, l = []); l.push([px, y, pz, 0.7 + r() * 0.6, r() * 6.28, Math.floor(r() * 2)]);
+      const px = x + w(7), pz = z + w(7), { d, y: py } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (d < 13 && py > y + 5) continue; // no crown across a high path
+      if (high && r() < 0.75 || pz < -538 || pz < -30 && pz > -640 && Math.abs(px) < 16 - pz * 0.02 && y < 20 && pz > -110) continue; great[Math.floor(r() * 3)].push({ x: px, y: y - 0.1, z: pz, s: 0.62 + r() ** 2 * 0.6, yaw: r() * 6.28, tilt: w(0.09), roll: w(0.09) });
     }
-    for (const s of this.live) { const k = `${Math.round(s.c.x / 72)}:${Math.round(s.c.z / 72)}`, l = spots.get(k) ?? []; spots.set(k, l); l.push([s.c.x, s.c.y - s.h.y + 2.5, s.c.z, 1.32, r() * 6.28, 0]); }
-    const o = new Object3D(); for (const l of spots.values()) { const inst = (g: BufferGeometry, mat: Material, q: typeof l, cast: boolean) => { if (!q.length) return; const m = new InstancedMesh(g, mat, q.length); q.forEach((t, i) => { o.position.set(t[0], t[1], t[2]); o.rotation.set((t[3] - 1) * 0.12, t[4], (t[4] - 3) * 0.03); o.scale.setScalar(t[3]); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); this.add(m, cast); }; for (let k = 0; k < 2; k++) inst(kinds[k], bark, l.filter(t => t[5] === k), false); inst(rag, foliage, l, false); }
-  }
-  /** Great roots and boulders strewn over the open floor, too low to matter underfoot. */
-  private roots() {
-    const r = this.r; for (const { s, form } of WOOD.forms) { if (form !== 'ground') continue; const at = this.local(s), top = s.c.y + s.h.y, n = s.h.x * s.h.z / 34; for (let i = 0; i < n; i++) { const p = at((r() * 2 - 1) * s.h.x * 0.94, top, (r() * 2 - 1) * s.h.z * 0.96), g = r() * 6.28, l = 2 + r() * 6, pts: P3[] = []; let a = g, x = p[0], z = p[2]; for (let j = 0; j <= 7; j++) { pts.push([x, top - 0.1 + Math.sin(j / 7 * 3.14) * 0.1, z]); a += (r() - 0.5) * 0.9; x += Math.cos(a) * l / 7; z += Math.sin(a) * l / 7; } this.at(bark, p[0], p[2]).tube(pts, t => 0.15 * (1 - t * 0.7), 5, 0x3b3026); } }
-  }
-  /** Dead leaves on the ground. */
-  private floor() {
-    const m = new Mesher(), r = this.r; for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 3, z = (r() - 0.5) * 3, s = 0.07 + r() * 0.09, a = r() * 6.28, y = 0.03 + r() * 0.05, h = [0x6a4a26, 0x7d5a2e, 0x4a3822, 0x8a6a3a][i % 4], c = Math.cos(a) * s, n = Math.sin(a) * s, o = [m.vert([x - c, y, z - n], h), m.vert([x + n * 0.6, y + 0.04, z - c * 0.6], h), m.vert([x + c, y, z + n], h), m.vert([x - n * 0.6, y + 0.03, z + c * 0.6], h)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); }
-    const g = m.build(), o = new Object3D(), cells = new Map<string, P3[]>();
-    for (const { s, form } of WOOD.forms) { if (form !== 'ground') continue; const at = this.local(s), n = Math.ceil(s.h.x * s.h.z * 0.3); for (let i = 0; i < n; i++) { const p = at((r() * 2 - 1) * Math.max(0, s.h.x - 1.4), s.c.y + s.h.y, (r() * 2 - 1) * Math.max(0, s.h.z - 1.4)), k = `${Math.round(p[0] / 60)}:${Math.round(p[2] / 60)}`; let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); } }
-    for (const l of cells.values()) { const q = new InstancedMesh(g, leaf, l.length), c = new Color(); l.forEach((p, i) => { o.position.set(...p); o.rotation.set(0, r() * 6.28, 0); o.scale.setScalar(0.8 + r() * 0.5); o.updateMatrix(); q.setMatrixAt(i, o.matrix); q.setColorAt(i, c.setScalar(0.6 + r() * 0.7)); }); this.add(q, false); }
+    this.live.forEach((s, i) => { let foot = s.c.y - s.h.y; for (const q of WOOD.forms) if (q.form !== 'giant' && q.form !== 'thicket' && q.form !== 'water') { const t = q.s.c.y + q.s.h.y; if (t > foot && t < foot + 4 && Math.abs(q.s.c.x - s.c.x) < q.s.h.x && Math.abs(q.s.c.z - s.c.z) < q.s.h.z) foot = t; } great[i % 3].push({ x: s.c.x, y: foot - 0.04, z: s.c.z, s: Math.max(s.h.x, s.h.z) / 1.45, yaw: r() * 6.28 }); });
+    // Lean trees stand in the thorns, close enough to shut the sky.
+    const thorn: Plant[][] = [[], []]; this.walls.forEach((p, i) => { thorn[i % 2].push({ x: p.x, y: p.y - 0.1, z: p.z, s: 1.1 + r() * 0.45, yaw: p.yaw }); if (i % 3 === 0 && p.h > 7) great[i % 9 / 3].push({ x: p.x + w(0.6), y: p.y - 0.3, z: p.z + w(0.6), s: 0.26 + r() ** 2 * 0.3, yaw: r() * 6.28, tilt: w(0.16), roll: w(0.16) }); });
+    // Where the way goes up among the branches, the crowns are kept out of it: the tree is bare, or if the road is hard by, one whose first bough is far above.
+    for (const l of great.slice(0, 3)) for (let i = l.length - 1; i >= 0; i--) { const p = l[i]; let near = 99; for (const q of WOOD.route) if (q.y > p.y + 5 * p.s && q.y < p.y + 38 * p.s) near = Math.min(near, Math.hypot(q.x - p.x, q.z - p.z)); if (near < 15 * p.s + 4) p.bare = true; if (near < 9 * p.s + 3) { l.splice(i, 1); great[3].push(p); } }
+    // Ferns crowd the feet of the trees; dead wood and mossed stones lie where nobody runs.
+    const fern: Plant[][] = [[], [], [], []], weed: Plant[][] = [[], [], []], rock: Plant[][] = [[], [], [], []], branch: Plant[][] = [[], [], []], stump: Plant[] = [], trunk: Plant[] = [], one = <T>(l: T[]) => l[Math.floor(r() * l.length)];
+    const route = WOOD.route, clear = (x: number, z: number, d: number) => route.every(q => Math.hypot(q.x - x, q.z - z) > d);
+    // Along the brink of every bank, things that hang over it, so that it ends in leaves and not in a line.
+    for (const { s, form } of WOOD.forms) { if (form !== 'bank') continue; const at = this.local(s), top = s.c.y + s.h.y, K = LOOK.bank!.heave!; for (const e of [-1, 1]) for (let z = -s.h.z + 0.5; z < s.h.z; z += 0.5 + r() ** 2 * 2.6) { const q = at(e * (s.h.x - 0.5 - r() * 1.3), 0, z), y = top + heave(q[0], top, q[2]) * K - 0.1, k = r(); if (k < 0.62) one(fern).push({ x: q[0], y, z: q[2], s: 0.8 + r() * 1.1, yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else if (k < 0.8) one(weed).push({ x: q[0], y, z: q[2], s: 0.7 + r() * 0.7, yaw: r() * 6.28 }); else one(branch).push({ x: q[0], y: y + 0.1, z: q[2], s: 1 + r() * 1.4, yaw: r() * 6.28, tilt: w(0.4), roll: w(0.4) }); } }
+    for (const { s, form } of WOOD.forms) {
+      if (form !== 'ground' || s.yaw) continue; const area = 4 * s.h.x * s.h.z, spot = (): [number, number] => [s.c.x + (r() * 2 - 1) * (s.h.x - 0.4), s.c.z + (r() * 2 - 1) * (s.h.z - 0.4)];
+      const lay = (n: number, l: Plant[][], size: () => number, d: number, sink: number, tilt = 0.15) => { for (let i = 0; i < n; i++) { const [x, z] = spot(), y = this.stand(x, z); if (y === null || !clear(x, z, d)) continue; one(l).push({ x, y: y - sink, z, s: size(), yaw: r() * 6.28, tilt: w(tilt), roll: w(tilt) }); } };
+      for (const f of this.feet) { if (Math.abs(f[0] - s.c.x) > s.h.x || Math.abs(f[1] - s.c.z) > s.h.z) continue; for (let i = 0; i < 7; i++) { const a = r() * 6.28, e = f[2] + 0.7 + r() ** 1.5 * 2.6, x = f[0] + Math.cos(a) * e, z = f[1] + Math.sin(a) * e, y = this.stand(x, z); if (y !== null && clear(x, z, 1)) one(fern).push({ x, y: y - 0.03, z, s: 0.8 + r() * 0.8, yaw: r() * 6.28, tilt: w(0.2), roll: w(0.2) }); } }
+      // Clumps, not a sprinkling: a patch of ferns, then bare floor.
+      for (let i = 0; i < area / 85; i++) { const [cx, cz] = spot(), n = 3 + Math.floor(r() * 8); for (let j = 0; j < n; j++) { const x = cx + w(4), z = cz + w(4), y = this.stand(x, z); if (y !== null && clear(x, z, 1.2)) one(fern).push({ x, y: y - 0.03, z, s: 0.55 + r() * 0.9, yaw: r() * 6.28, tilt: w(0.25), roll: w(0.25) }); } }
+      lay(area / 70, weed, () => 0.45 + r() * 0.4, 2.5, 0.03); lay(area / 14, branch, () => 0.6 + r() * 0.9, 0.5, 0.02, 0.1); lay(area / 26, rock, () => 0.07 + r() ** 2 * 0.17, 0.6, 0.01, 0.6);
+      for (const e of [-1, 1]) for (let q = -s.h.x + 2; q < s.h.x - 2; q += 0.5 + r() ** 2 * 5) { const x = s.c.x + q, z = s.c.z + e * (s.h.z - 0.5 - r() * 0.8), y = this.stand(x, z); if (y !== null && clear(x, z, 1.6)) one(fern).push({ x, y: y - 0.03, z, s: 0.6 + r() * 0.9, yaw: r() * 6.28, tilt: e * 0.25 }); }
+      // Against the thorns, where the way is shut anyway, things may be large.
+      for (const e of [-1, 1]) for (let z = -s.h.z; z < s.h.z; z += 1.1) { const x = s.c.x + e * (s.h.x - 3.1 - r() * 1.6), q = s.c.z + z, y = this.stand(x, q); if (y === null) continue; const k = r(); if (k < 0.3) one(rock).push({ x: x + e, y: y - 0.12, z: q, s: 0.3 + r() * 0.55, yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else if (k < 0.36) stump.push({ x: x + e * 0.8, y: y - 0.1, z: q, s: 0.9 + r() * 0.7, yaw: r() * 6.28 }); else if (k < 0.42) trunk.push({ x: x + e * 1.2, y: y - 0.05, z: q, s: 0.8 + r() * 0.6, yaw: 1.57 + w(0.8), tilt: w(0.2) }); else if (k < 0.7) one(weed).push({ x: x + e * 0.8, y, z: q, s: 0.8 + r() * 0.6, yaw: r() * 6.28 }); else one(fern).push({ x, y: y - 0.03, z: q, s: 0.9 + r() * 0.9, yaw: r() * 6.28, tilt: w(0.2), roll: w(0.2) }); }
+    }
+    const brakes = [0, 1].flatMap(i => [[`thorn${i}-near`, 34, 5, 9, true], [`thorn${i}-far`, 24, 3, 4, false]] as const).map(([n, a, b, c, d]) => { const m = new Mesher(); brake(m, r, a, b, c, d); return [n, m.build()] as const; });
+    const leaves = [0, 1, 2, 3].map(() => sprays(r, 96)), gaps = [0, 1, 2, 3].map(() => sprays(r, 26)); this.root.add(this.beds.root);
+    this.root.userData.ready = loadKit().then(({ shapes: k }) => {
+      for (const [n, g] of brakes) k.set(n, g); if (k.size < 9) return; thorn.forEach((l, i) => this.beds.plant(l, { near: `thorn${i}-near`, far: `thorn${i}-far`, swap: 10, reach: 68 }, k)); great.forEach((l, i) => this.beds.plant(l, { near: `tree${i}-near`, far: `tree${i}-far`, swap: 15, dim: `tree${i}-dim`, fade: 32, reach: 110, shade: 'far' }, k, leaves[i], gaps[i]));
+      fern.forEach((l, i) => this.beds.plant(l, { near: `fern${i}`, far: i % 2 ? 'fern0' : 'fern3', swap: 9, reach: 24 }, k)); weed.forEach((l, i) => this.beds.plant(l, { near: `weed${i}`, reach: 20 }, k)); rock.forEach((l, i) => this.beds.plant(l, { near: `rock${i}`, reach: 42 }, k)); branch.forEach((l, i) => this.beds.plant(l, { near: `branch${i}`, reach: 26 }, k));
+      this.beds.plant(stump, { near: 'stump', reach: 45, shade: 'self' }, k); this.beds.plant(trunk, { near: 'trunk', reach: 45, shade: 'self' }, k);
+    });
   }
   /** The mouth of the deep and savage way: leaning stones round a dark with no back wall. */
   private mouth() {
@@ -126,12 +169,12 @@ export class Land {
   }
   /** Pale worn ledges, so that a face that can be climbed says so. */
   private holds(s: Solid) {
-    const at = this.local(s), m = this.at(stone, s.c.x, s.c.z), top = s.c.y + s.h.y, r = this.r, H = Math.min(2 * s.h.y, 16); for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const half = nz ? s.h.x : s.h.z, n = Math.min(110, half * 2 * H / 3.4); for (let i = 0; i < n; i++) { const u = (r() * 2 - 1) * half * 0.94, y = top - 0.5 - r() * (H - 0.8), l = 0.25 + r() * 0.75, q = (e: number, dy: number): P3 => { const w = (nz ? s.h.z : s.h.x) + 0.02, t = u + e * l; return at(nz ? t : nx * w, y + dy, nz ? nz * w : t); }; m.tube([q(-1, 0), q(-0.3, 0.05), q(0.4, -0.02), q(1, 0.04)], t => 0.03 + 0.1 * Math.sin(t * 3.1416), 5, 0xb3a386, 0.75 + r() * 0.4); } }
+    const at = this.local(s), m = this.at(stone, s.c.x, s.c.z, true), top = s.c.y + s.h.y, r = this.r, H = Math.min(2 * s.h.y, 16); for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const half = nz ? s.h.x : s.h.z, n = Math.min(80, half * 2 * H / 4.2); for (let i = 0; i < n; i++) { const u = (r() * 2 - 1) * half * 0.94, y = top - 0.5 - r() * (H - 0.8), l = 0.25 + r() * 0.75, q = (e: number, dy: number): P3 => { const w = (nz ? s.h.z : s.h.x) + 0.02, t = u + e * l; return at(nz ? t : nx * w, y + dy, nz ? nz * w : t); }; /* a tongue of the rock itself, thick where it leaves the face, worn flat on top */ const g = r() * 9; m.surf(5, 4, (a, b) => { const A = a * 2 - 1, B = b * 3.1416, w = Math.sqrt(Math.max(0, 1 - A * A)), out = Math.sin(B) * w * (0.17 + 0.09 * noise(A * 2.7, g, b * 3)), p = q(A, 0); return [p[0] + (nz ? 0 : nx * out), 0, p[2] + (nz ? nz * out : 0)].map((c, i) => { const n = nz ? [0, 0, nz * out] : [nx * out, 0, 0]; void c; const o = at((nz ? u + A * l : nx * ((s.h.x) - 0.06)) + n[0], y + (B < 1.571 ? -0.34 : 0.05) * Math.abs(Math.cos(B)) * w * (0.7 + 0.6 * noise(A * 3.1 + g, b * 2, 1)) + noise(A * 2 + g, 3, y) * 0.1, (nz ? nz * (s.h.z - 0.06) : u + A * l) + n[2]); return o[i]; }) as P3; }, (_a, b) => [0x8f8574, 0.35 + 0.65 * b]); } }
   }
   /** A moving bough: limbs grown into a floor, hung in long creepers. Built round its own centre. */
   private raft(s: Solid) {
     const m = new Mesher(), r = this.r, X = s.h.x, Z = s.h.z, T = s.h.y;
-    for (const across of [false, true]) { const half = across ? Z : X, long = across ? X : Z, n = Math.round(half * 2 / 0.62); for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n * 2 - 1) * half * 0.94, R = 0.3 + r() * 0.1, pts: P3[] = []; for (let j = 0; j <= 6; j++) { const l = (j / 3 - 1) * (long + 0.35), y = T - R - (across ? 0.42 : 0.02) - (j % 6 ? 0 : 0.18); pts.push(across ? [l, y, a + noise(i, j, 1) * 0.14] : [a + noise(i, j, 2) * 0.14, y, l]); } m.tube(pts, t => R * (0.75 + 0.35 * Math.sin(t * 3.14)), 7, across ? 0x4a3b2c : r() < 0.3 ? 0x7a664e : 0x64523f); } }
+    for (const across of [false, true]) { const half = across ? Z : X, long = across ? X : Z, n = Math.round(half * 2 / 0.62); for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n * 2 - 1) * half * 0.94, R = 0.3 + r() * 0.1, pts: P3[] = []; for (const j of [0, 0.12, 0.5, 1, 2, 3, 4, 5, 5.5, 5.88, 6]) { const l = (j / 3 - 1) * (long + 0.35), y = T - R - (across ? 0.42 : 0.02) - (j > 0.4 && j < 5.6 ? 0 : 0.05); pts.push(across ? [l, y, a + noise(i, j, 1) * 0.14] : [a + noise(i, j, 2) * 0.14, y, l]); } m.tube(pts, t => t === 0 || t === 1 ? 0.03 : R * (0.8 + 0.3 * Math.sin(t * 3.14)), 7, across ? 0x4a3b2c : r() < 0.3 ? 0x7a664e : 0x64523f); } }
     for (const [x, z] of s.id.startsWith('step') ? [] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const pts: P3[] = []; for (let j = 0; j <= 7; j++) pts.push([x * X * (0.96 + noise(j, x, z) * 0.12), T - 0.5 + j * 3.4, z * Z * (0.96 + noise(j, z, x) * 0.12)]); m.tube(pts, () => 0.09, 5, 0x55452f); }
     for (let i = 0; i < 10; i++) limb(m, [(r() * 2 - 1) * X, 0, (r() * 2 - 1) * Z], unit([(r() - 0.5) * 1.6, -0.8, (r() - 0.5) * 1.6]), 1.4 + r() * 1.6, 0.13, r, 1, 0x33291f, 4);
     if (T > 0.8) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; m.tube([[Math.cos(a) * X * 0.95, T - 0.7, Math.sin(a) * Z * 0.95], [Math.cos(a) * X * 0.8 + 1, T - 2, Math.sin(a) * Z * 0.8], [X * 0.5 + Math.cos(a) * 0.7, T - 3.6, Math.sin(a) * 0.9], [X + 1.5, T - 6.5, Math.sin(a) * 1.2]], () => 0.5, 6, 0x54412f); } // the fist of limbs a great crown stands on
@@ -154,9 +197,17 @@ export class Land {
       beam.visible = false; this.root.add(beam); this.crowns.push({ id, dead, beam, leak });
     }
   }
+  /** Cold light that finds one way in, over the fallen trunk, and lands before the player's feet. Each sheet stands along the light and is turned to whoever comes from the south. */
+  private pale() {
+    const m = new Mesher(), D = unit([-0.34, 0.6, -0.72]), R = unit(cross(D, [0, 0, 1])); m.uv = [];
+    for (const [x, z, w, l, y] of [[3.4, -9.5, 2.6, 30, 0], [5.2, -11, 1.1, 30, 0], [1.6, -8.2, 0.8, 26, 0], [6.8, -16, 1.5, 30, 0], [-9, -19, 1.3, 28, 0], [-6.5, -34, 2.2, 30, 0], [8.5, -37, 1.4, 30, 0], [-3, -58, 1.8, 30, 0]] as const) {
+      const o = m.pos.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const k = w * (1 - v * 0.35); m.pos.push(x + D[0] * l * v + R[0] * u * k, y + D[1] * l * v + R[1] * u * k, z + D[2] * l * v + R[2] * u * k); m.col.push(1, 1, 1); m.uv.push((u + 1) / 2, v); } m.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    const o = new Mesh(m.build(), cold); this.add(o, false); o.receiveShadow = false; o.renderOrder = 3;
+  }
   /** Morning falling through the few gaps it finds. */
   private shafts() {
-    const m = new Mesher(), uvs: number[] = []; for (const [x, y, z, s] of [[-7, 0, 6, 1], [9, 0, -33, 1.2], [-8, 0, -58, 1], [6, -2, -112, 1.4], [-10, 6, -186, 1.6], [70, -8, -214, 1], [98, -8, -240, 1.2], [10, 18, -432, 1.5], [0, 64, -520, 2], [12, 64, -500, 1.8]]) { for (let i = 0; i < 3; i++) { const g = new PlaneGeometry(2.4 * s, 26 * s).translate(0, 11 * s, 0).rotateY(i * 1.05 + 0.3).rotateX(-0.5).translate(x + i * 0.9, y, z), p = g.attributes.position.array, o = m.pos.length / 3; m.pos.push(...p); m.col.push(...new Array(12).fill(1)); uvs.push(...g.attributes.uv.array); m.idx.push(...[...g.index!.array].map(q => q + o)); } }
+    const m = new Mesher(), uvs: number[] = []; for (const [x, y, z, s] of [[6, -2, -112, 1.4], [-10, 6, -186, 1.6], [70, -8, -214, 1], [98, -8, -240, 1.2], [10, 18, -432, 1.5], [0, 64, -520, 2], [12, 64, -500, 1.8]]) { for (let i = 0; i < 3; i++) { const g = new PlaneGeometry(2.4 * s, 26 * s).translate(0, 11 * s, 0).rotateY(i * 1.05 + 0.3).rotateX(-0.5).translate(x + i * 0.9, y, z), p = g.attributes.position.array, o = m.pos.length / 3; m.pos.push(...p); m.col.push(...new Array(12).fill(1)); uvs.push(...g.attributes.uv.array); m.idx.push(...[...g.index!.array].map(q => q + o)); } }
     const g = m.build(); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); const o = new Mesh(g, shaft); o.frustumCulled = false; this.root.add(o);
   }
 }
