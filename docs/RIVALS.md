@@ -39,6 +39,8 @@ Each one that falls to him is remembered, one of a kind at a time, and comes onl
 | **Archer** | Arm | He draws with his teeth (12.77) and looses three abreast. |
 | | Closed | Three, one after another; once one has struck you he holds the rest. If his own arrow killed him, he catches the first you send back. |
 
+All three move in ways of their own: `tools/assets/rivals.py` draws the giant's and the archer's clips (`sh tools/assets/rivals.sh` makes both files), and `blow` in `src/render/rivals/index.ts` poses the hound. Fiends still borrow the nearest clips.
+
 An archer who is crowded, or kept from a clear shot, leaps away. He lets a comrade's blow go first, as every archer does, and in a story level he does not come while another archer is awake. Hounds have dogs' names and do not speak. The body is part of the record and never changes, so it is not a rank. The marks of fire, ice, water, earth and wind work on all of them.
 
 ## Compared with Shadow of War

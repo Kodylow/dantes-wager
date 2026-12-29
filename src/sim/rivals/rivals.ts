@@ -23,6 +23,7 @@ export const RIVAL = {
   blind: { far: 3.4, secs: 5.5, pace: 2.9, reach: 0.85, up: 3.2, /** Seconds he holds it fast once he has it back. */ firm: 5 },
   /** Upon one leg: seconds between leaps, metres in one, how high. */ hop: { every: 0.85, most: 3.4, arc: 0.7, secs: 0.42 },
   /** Seconds he is kept from striking, by a wall or a cart or the many, before he leaps to where he can; and how near Dante he then lands. */ kept: { secs: 5, near: 2.6, far: 4 },
+  /** Seconds it takes him to pluck an arrow out of the air and send it back. */ snatch: 0.7,
   /** The one who owes him his life: how much of it he gives back, how wide the crowd is thrown, how long he stays. */ saves: { hp: 45, shock: 5.5, stay: 2.2 },
   /** Seconds between one being made and the next. */ gap: [16, 34],
 } as const;
@@ -38,7 +39,7 @@ export interface Read { move: string; left: number }
 export interface Body {
   r: Rival; cut: Cut; brand: Brand | null; moves: Record<string, CastMove>; takes: Nature; element?: Element; reads: Read[]; now: Record<string, number>;
   /** Seconds since his feet touched the ground; negative while he is still in the air. */ t: number; denied: boolean; turned: number; /** He has come to pay a debt, and cannot be fought. */ friend: boolean;
-  /** Where his head is when it is not in his hand, and how it flies. */ head: { p: V3; v: V3; t: number } | null; pain: Pain | null; hop: number; told: boolean; passed: number; /** Seconds he has been ready and has not struck. */ kept: number; /** The fire he brought has been put out. */ out: boolean; /** Until he can lose his head again. */ firm: number; /** Health when he came, and the weight of his stance. */ full: number; stance: number; /** Seconds he walks before he fights. */ walk: number; /** He has shown what only he does. */ begun: boolean; /** He sent his head himself, and it has not met anyone yet: the blow it was, and seconds it still rolls. */ sent: { move: string; roll: number } | null; /** The throw it came from, so that one throw is one head. */ threw: Enemy['act'];
+  /** Where his head is when it is not in his hand, and how it flies. */ head: { p: V3; v: V3; t: number } | null; pain: Pain | null; hop: number; told: boolean; passed: number; /** Seconds he has been ready and has not struck. */ kept: number; /** The fire he brought has been put out. */ out: boolean; /** Until he can lose his head again. */ firm: number; /** Health when he came, and the weight of his stance. */ full: number; stance: number; /** Seconds he walks before he fights. */ walk: number; /** He has shown what only he does. */ begun: boolean; /** He sent his head himself, and it has not met anyone yet: the blow it was, and seconds it still rolls. */ sent: { move: string; roll: number } | null; /** The throw it came from, so that one throw is one head. */ threw: Enemy['act']; /** What is left of the moment in which he sends an arrow back. */ snatch: number;
 }
 export const SLOT_IDS = ['rival-a', 'rival-b'] as const;
 /** The place in the field for one of this body. Fiends have a second, for the friend who comes while another is there. */
@@ -109,7 +110,7 @@ export class Rivals {
   private body(r: Rival, friend = false): Enemy | null {
     const s = this.s, e = this.slot(slotOf(r.kind, friend)); if (!e || friend && e.rival && e.state !== 'dead' && e.state !== 'dormant') return null; const M = r.brand ? MARKS[r.brand] : null; Object.assign(e, s.freshEnemy(e.spawn)); s.arsenal.ails.delete(e.id); if (r.kind === 'umbra') e.spawn.guise = M?.guise ?? undefined; else { e.hp = BODIES[r.kind].hp; e.poise = BODIES[r.kind].poise; }
     const reads = friend ? [] : Object.entries(r.past).filter(([k]) => SEEN.has(k)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, Math.min(RIVAL.read.most, Math.max(1, r.met))).map(([move]) => ({ move, left: RIVAL.read.times }));
-    e.rival = { r, cut: r.cut, brand: r.brand, moves: movesFor(r.cut, r.brand, r.kind), takes: M?.takes ?? {}, element: M?.element, reads, now: {}, t: -1, denied: false, turned: 0, friend, head: null, pain: null, hop: 0, told: false, passed: 0, kept: 0, out: false, firm: 0, full: e.hp, stance: e.poise, walk: r.kind === 'umbra' ? RIVAL.enter.walk : BODIES[r.kind].walk ?? RIVAL.enter.walk, begun: false, sent: null, threw: null }; e.seen = 1; return e;
+    e.rival = { r, cut: r.cut, brand: r.brand, moves: movesFor(r.cut, r.brand, r.kind), takes: M?.takes ?? {}, element: M?.element, reads, now: {}, t: -1, denied: false, turned: 0, friend, head: null, pain: null, hop: 0, told: false, passed: 0, kept: 0, out: false, firm: 0, full: e.hp, stance: e.poise, walk: r.kind === 'umbra' ? RIVAL.enter.walk : BODIES[r.kind].walk ?? RIVAL.enter.walk, begun: false, sent: null, threw: null, snatch: 0 }; e.seen = 1; return e;
   }
   /** Open ground before him, in sight, with nothing between. */
   private ground(near: number, far: number, r = 0.45): V3 | null {
@@ -138,7 +139,7 @@ export class Rivals {
     const s = this.s, o = s.level.rivals, P = s.player; if (!o || P.state === 'dead') return; const e = this.here;
     if (e) this.seen = s.time; if (!e) { if (o.apart && (s.time - this.seen < o.apart || s.ease < 1 || this.claimed()) || s.time < 4 || !s.inCombat || P.state === 'finish' || P.state !== 'ground' && P.state !== 'attack' && P.state !== 'guard' && P.state !== 'parry' || s.tick % 15) return; const r = this.list.filter(q => q.state === 'abroad' && this.slot(slotOf(q.kind)) && s.time >= (this.due.get(q.id) ?? 0) && !(o.apart && q.kind === 'archer' && this.shotAt())).sort((a, b) => (this.due.get(a.id) ?? 0) - (this.due.get(b.id) ?? 0))[0]; if (r) this.come(r); return; }
     const B = e.rival!, R = RIVAL.enter; if (B.t < 0) { if (e.state === 'vault') { this.hush(); return; } B.t = 0; this.shock(e.p, R.shock, e); this.part(e); this.tell(e, B.r, 'stand'); }
-    B.t += DT; B.hop -= DT; B.firm -= DT; this.burn(e, B); const walking = B.t < B.walk; if (walking) this.hush(); if (!B.told && B.t > B.walk + 0.2) { B.told = true; if (B.reads.length) this.tell(e, B.r, 'foresee', undefined, B.reads[0]!.move); }
+    B.t += DT; B.hop -= DT; B.firm -= DT; B.snatch -= DT; this.burn(e, B); const walking = B.t < B.walk; if (walking) this.hush(); if (!B.told && B.t > B.walk + 0.2) { B.told = true; if (B.reads.length) this.tell(e, B.r, 'foresee', undefined, B.reads[0]!.move); }
     // The many keep out of his way.
     const room = walking ? R.room : RIVAL.room; for (const q of s.fight.live()) if (q.common && q.state !== 'held' && q.state !== 'vault') { const d = hdist(q.p, e.p); if (d < room && d > 0.01 && Math.abs(q.p.y - e.p.y) < 1.5) { const k = 4.2 * (1 - d / room) * DT; s.fight.nudge(q, (q.p.x - e.p.x) / d * k, (q.p.z - e.p.z) / d * k); } }
     // And out of the way between them, until the first blow.
@@ -175,7 +176,7 @@ export class Rivals {
     s.hurt(h.dmg, o, 'blow', e.id, h, { move: S.move, n: 0 }); away(2.5);
   }
   /** The arrow that killed him last time does not find him again: once. He has it out of the air, and it goes back. */
-  catches(e: Enemy) { const B = e.rival; if (!B || B.r.kind !== 'archer' || B.denied || B.r.last !== 'arrow' || e.state === 'broken' || e.state === 'kneel') return false; B.denied = true; this.tell(e, B.r, 'caught', 'caught', 'arrow'); return true; }
+  catches(e: Enemy) { const B = e.rival; if (!B || B.r.kind !== 'archer' || B.denied || B.r.last !== 'arrow' || e.state === 'broken' || e.state === 'kneel') return false; B.denied = true; B.snatch = RIVAL.snatch; this.tell(e, B.r, 'caught', 'caught', 'arrow'); return true; }
   blind(e: Enemy) { return !!e.rival?.head; }
   /** Whether he sees what is behind him. */
   sees(e: Enemy) { return e.rival?.cut === 'head' && !e.rival.head; }
