@@ -19,6 +19,9 @@ import { Nav } from './nav.ts';
 import { corner, LOZENGE, rule } from './ornament.ts';
 import { cite, EPIGRAPH } from './verses.ts';
 import { RivalUi } from './rivals.ts';
+import { Gloss } from './teach.ts';
+import { Guide } from '../teach/guide.ts';
+import { SCENES } from '../story/index.ts';
 const el = (cls: string, p: HTMLElement, attrs: Record<string, string> = {}) => { const d = h('div', { class: cls, ...attrs }); p.append(d); return d; };
 const DEATH: Record<DeathCause, [string, string]> = {
   '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Hold sprint to leap far. If you fall short, dodge in the air.'], blow: ['Struck down', 'Parry as the pale ring closes, or hold to guard. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
@@ -48,11 +51,12 @@ export class Hud {
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
   private flame = new Flame(); private cues = new Cues(); private status; private life; /** The one blow in a fight that will not kill him: lit while he has it. */ private last: HTMLElement; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = []; private toll; private count: HTMLElement; private blood: HTMLElement; private vein: HTMLElement; private shade: HTMLElement; private flash: HTMLElement; private drip: HTMLElement; private word: HTMLElement; private lesson; private taught = { seize: 0, use: 0 }; private near = ''; private won = 0;
+  /** What there is to learn, said when it is quiet. */ readonly guide = new Guide(SCENES); private gloss = new Gloss();
   private named = new Set<string>(); private rivals = new RivalUi();
   private t = { word: 0, sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
-    this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root);
+    this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root, this.gloss.root);
     this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="ghost" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.last = art('last', LOZENGE); this.life.append(this.last); this.status.append(this.life); this.gifts = el('gifts', this.status); this.grace = art('grace', '<svg viewBox="0 0 220 5" preserveAspectRatio="none"><path class="bed" d="M2 2.500H218"/><path class="run" d="M2 2.500H218"/></svg>'); this.state = el('state', this.status);
     this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held, this.rivals.root); this.sin = el('sin', root, { role: 'status' }); this.lesson = el('lesson', root);
     this.count = h('span', { class: 'cut' }); this.blood = h('b', {}); this.word = h('p', {}); this.toll = el('toll', root, { 'aria-hidden': 'true' }); this.shade = h('span', { class: 'shade' }); this.flash = h('span', { class: 'flash' }); this.vein = h('span', { class: 'blood' }, this.blood); this.drip = h('i', { class: 'drip' }); this.toll.append(h('div', { class: 'num' }, this.shade, this.count, this.vein, this.flash), this.drip, this.word);
@@ -138,7 +142,7 @@ export class Hud {
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
     this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.streak(s, dead || scene); this.rivals.update(s, dt, dead || scene); this.lessons(s, dead || scene || t.hint > 0);
-    this.cues.update(s, this.eye, this.label, dt, this.seat);
+    this.cues.update(s, this.eye, this.label, dt, this.seat); this.guide.update({ level: s.level.id, fired: s.fired, scene: s.cutscene, busy: fight || dead || !!s.guardians.active || s.chases.some(c => c.on) || s.sieges.some(x => x.on) || t.card > 0 || t.hint > 0 }, dt); this.gloss.update(this.guide, scene || dead || !this.cards);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b), h('p', { class: 'rise' }, this.key('jump', 'Jump'), h('span', {}, 'Rise'))); } this.on(this.death, dead && this.cards);
     const sk = scene && !this.choosing && t.skip > 0 ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Skip')); } this.on(this.skip, !!sk && sk !== 'Skip scene');
