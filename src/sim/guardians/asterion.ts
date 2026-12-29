@@ -19,7 +19,7 @@ export const K = {
   pant: { cow: 1.15, maze: 1.25, horns: 0.55 }, dazed: 1.5, stuck: 4.2, reel: 4.2,
   /** Blows it takes: a light one counts 1, a heavy one 2, one on a guarded hide `chip`. */
   need: { cow: 20, maze: 24, horn: 14 }, chip: 0.12, patience: 3, lull: 0.3,
-  souls: { n: 14, speed: 3.8, reach: 3, herd: 4 }, grab: { hold: 3, tugs: 5, dmg: 28 },
+  souls: { n: 14, speed: 3.8, reach: 4.2, herd: 4 }, grab: { hold: 3, tugs: 5, dmg: 28 },
   /** The bout: blows to the first, second and third stagger. */
   bout: [8, 17, 26],
   /** The slide. Speeds in metres a second; `near`: from here he lunges. */
@@ -165,6 +165,8 @@ export class Asterion extends Being<AsterionSpec> {
     if (this.phase === 'cow' || this.phase === 'horns') { if (d < 7.5) { const turnN = this.told.size + this.n; if (this.again++ % 2 === 0) { this.blow(h, turnN % 3 === 1 ? 'rear' : 'gore'); return; } this.roam(h, P); return; } this.charge(h, this.phase === 'cow' && this.wear > K.need.cow * 0.5 || this.phase === 'horns' && this.n % 3 === 0 ? 1 : 0); return; }
     if (this.phase === 'maze') {
       if (this.raised < 2) { this.begin('tear', { dur: CLIPS.slam.dur }, 'slam'); this.stance = 'two'; h.cue('tear-tell', this.world(this.head)); return; }
+      // Backed against the wall of the court no charge can reach Dante: he is walked down there, on foot.
+      if (d >= 6.5 && d < 13 && Math.max(Math.abs(P.x), Math.abs(P.z)) > A.court.keep + 1) { this.stand(P); this.stance = 'two'; this.breaks(h); this.move(5.5); this.play('walk', 1.8); this.again += this.again % 2; return; }
       if (d < 7 && this.again % 2 === 0) { this.again++; const k = this.again % 6; this.hint(h, 'hands', 'He is a man from the shoulders down. {parry} or {dodge}'); this.blow(h, k === 5 ? 'grab' : k === 3 ? 'slam' : hand, k === 1 ? [hand === 'backhandL' ? 'backhandR' : 'backhandL'] : []); return; }
       if ((d < 10 || this.soulT < 0) && this.soulT <= 0) { this.soulT = 1; this.roam(h, P); return; } this.soulT = 0; this.again += this.again % 2; this.hint(h, 'hear', 'Listen. He comes through the walls'); this.charge(h, this.wear > K.need.maze * 0.6 ? 1 : 0); return;
     }
@@ -182,7 +184,7 @@ export class Asterion extends Being<AsterionSpec> {
   private prowl(h: Host, P: V3): boolean {
     const N = A.cells, from = cellOf(this.p), his = cellOf(P), key = (i: number, j: number) => j * N + i, prev = new Map<number, number>([[key(from.i, from.j), -1]]), q = [key(from.i, from.j)], dist = new Map([[q[0], 0]]); let best = -1, b = -99;
     while (q.length) {
-      const k = q.shift()!, i = k % N, j = Math.floor(k / N), n = dist.get(k)!, c = cellAt(i, j), d = hdist(c, P); if (n > 0 && d > 9) { const e = h.player.p, o = this.world(v(c.x, 2.5, c.z)), dark = h.world.ray(v(e.x, e.y + 1.5, e.z), o) < 1, near = this.souls.filter(s => s.dead < 0 && hdist(s.p, c) < 4).length, s = (dark ? 8 : 0) + Math.min(near, 4) * 3.5 - Math.abs(n - 4) * 1.2 - (d > 20 ? 4 : 0) - (this.balked > 0 && this.shut(c, P) ? 9 : 0) + h.rand() * 2; if (s > b) { b = s; best = k; } }
+      const k = q.shift()!, i = k % N, j = Math.floor(k / N), n = dist.get(k)!, c = cellAt(i, j), d = hdist(c, P); if (n > 0 && d > 9) { const e = h.player.p, o = this.world(v(c.x, 2.5, c.z)), dark = h.world.ray(v(e.x, e.y + 1.5, e.z), o) < 1, near = this.souls.filter(s => s.dead < 0 && hdist(s.p, c) < 4).length, s = (dark ? 8 : 0) + (near ? 8 : 0) + Math.min(near, 4) * 3.5 - Math.abs(n - 4) * 1.2 - (d > 20 ? 4 : 0) - (this.balked > 0 && this.shut(c, P) ? 9 : 0) + h.rand() * 2; if (s > b) { b = s; best = k; } }
       if (n < 7) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + x, o = j + z; if (a < 0 || o < 0 || a >= N || o >= N || a === his.i && o === his.j || prev.has(key(a, o)) || this.barred(i, j, a, o)) continue; prev.set(key(a, o), k); dist.set(key(a, o), n + 1); q.push(key(a, o)); }
     }
     if (best < 0) return false; const way: V3[] = []; for (let k = best; k >= 0; k = prev.get(k)!) way.unshift(cellAt(k % N, Math.floor(k / N))); if (way.length > 1 && hdist(this.p, way[1]) < hdist(way[0], way[1])) way.shift();
@@ -220,7 +222,7 @@ export class Asterion extends Being<AsterionSpec> {
         const s = this.phase === 'maze' ? this.souls.find(s => s.dead < 0 && hdist(s.p, this.p) < 5.5) : undefined; if (s) { this.feeds(h, s); return; }
         if (this.speed <= 0.5 && a.t > 0.3) this.done(0.12); return;
       }
-      case 'feed': { const s = this.souls[a.far]; if (!a.hit) { this.face(s.p, 7); s.to = { ...s.p }; if (a.t >= CLIPS.gore.hit) { a.hit = true; for (const o of this.souls) if (o.dead < 0 && (o === s || hdist(o.p, s.p) < 5)) this.slay(h, o, 7); } } if (a.t > a.dur) this.done(0.1); return; }
+      case 'feed': { const s = this.souls[a.far]; if (!a.hit) { this.face(s.p, 7); s.to = { ...s.p }; if (a.t >= CLIPS.gore.hit) { a.hit = true; for (const o of this.souls) if (o.dead < 0 && (o === s || hdist(o.p, s.p) < 7)) this.slay(h, o, 7); } } if (a.t > a.dur) this.done(0.1); return; }
       case 'tear': { const T = CLIPS.slam; this.face(P, 2); if (!a.hit && a.t >= T.hit) { a.hit = true; this.raised++; const at = ahead(this.p, this.yaw, 3); h.cue('tear', this.world(at), this.raised); this.ring(h, P, at, 5, 20); if (this.raised === 2) { h.say('objective', 'The Labyrinth'); } } if (a.t > a.dur) this.done(0.1); return; }
       case 'fury': {
         if (!a.hit && a.t >= CLIPS.bite.hit) { a.hit = true; const k = this.phase === 'cow' ? 1 : this.phase === 'maze' ? 2 : 3; this.wounds.forearm = k / 3; h.cue('bite', this.world(this.head), k); }
@@ -313,7 +315,7 @@ export class Asterion extends Being<AsterionSpec> {
   }
   private wallAt(q: V3, pad: number): Wall | null { for (const w of WALLS) { const s = this.walls.get(w.id)!; if (s.up < 0.3 || s.broken) continue; const c = Math.cos(w.yaw), n = Math.sin(w.yaw), x = q.x - w.p.x, z = q.z - w.p.z; if (Math.abs(x * c - z * n) < w.w / 2 + pad && Math.abs(x * n + z * c) < w.d / 2 + pad) return w; } return null; }
   private breakAt(h: Host, q: V3, dir: { x: number; z: number }, pad = 0.35) { const w = this.wallAt(q, pad); if (!w) return false; this.shatter(h, w, q, dir); this.renew(h); return true; }
-  private shatter(h: Host, w: Wall, at: V3, dir: { x: number; z: number }) { const s = this.walls.get(w.id)!; if (s.broken) return; const was = s.up; s.broken = { at: v(at.x, 1.5, at.z), dir: v(dir.x, 0, dir.z), t: 0 }; if (was > 0) h.cue('wall', this.world(v(at.x, 2, at.z)), w.h / 7); }
+  private shatter(h: Host, w: Wall, at: V3, dir: { x: number; z: number }) { const s = this.walls.get(w.id)!; if (s.broken) return; const was = s.up; s.broken = { at: v(at.x, 1.5, at.z), dir: v(dir.x, 0, dir.z), t: 0 }; if (was > 0) { h.cue('wall', this.world(v(at.x, 2, at.z)), w.h / 7); /* Whoever hid behind it is under it. */ for (const o of this.souls) if (o.dead < 0 && hdist(o.p, ahead(at, yawOf(dir.x, dir.z), 2.5)) < 4.5) this.slay(h, o, 8); } }
   private breaks(h: Host) { let n = false; const f = fwd(this.yaw); for (const k of [0, 2.2, A.size.front]) for (const x of [-1.6, 0, 1.6]) n = this.breakAt(h, ahead(this.p, this.yaw, k, x), f) || n; return n; }
 
   // --- II. The Labyrinth ----
@@ -328,12 +330,13 @@ export class Asterion extends Being<AsterionSpec> {
       for (const p of PIERS) { const s = this.piers.get(p.id)!; if (s.up >= 1) continue; if (s.up === 0) { if (t < p.at || !clear(p.p, 0, 1.9, 1.9)) continue; fresh = true; } s.up = Math.min(1, s.up + DT / 0.5); }
       if (fresh) this.renew(h);
     } else if (this.risen >= 1) for (const o of [...this.walls.values(), ...this.piers.values()]) if (o.up > 0 && o.up < 1) o.up = Math.min(1, o.up + DT / 0.5);
-    // They run from the sound of him, cell by cell, by whatever way is open.
+    // They run from the sound of him to the only man there with a sword, cell by cell, by whatever way is open: and so into the charge that is meant for Dante.
+    const him = this.mine(h.player.p);
     this.souls.forEach((s, n) => {
       if (s.dead >= 0) { s.dead += DT; if (s.p.y > 0 || s.vel.y > 0) { s.vel.y -= 18 * DT; s.p.x += s.vel.x * DT; s.p.y = Math.max(0, s.p.y + s.vel.y * DT); s.p.z += s.vel.z * DT; if (s.p.y === 0) s.vel = v(); } const k = A.court.half - 0.5; s.p.x = clamp(s.p.x, -k, k); s.p.z = clamp(s.p.z, -k, k); return; }
       if (this.phase !== 'maze' || this.risen < 0.5) return; const d = hdist(s.p, s.to);
-      if (d < 0.4) { const first = this.souls.find((o, i) => o.dead < 0 && i % K.souls.herd === n % K.souls.herd)!, f = cellOf(first.to), own = cellOf(s.p); if (first !== s && Math.abs(f.i - own.i) + Math.abs(f.j - own.j) < 2 && hdist(first.p, s.p) < 7) { if (f.i === own.i && f.j === own.j || !this.barred(own.i, own.j, f.i, f.j)) { const q = cellAt(f.i, f.j); s.to = v(q.x + (h.rand() - 0.5) * 2.4, 0, q.z + (h.rand() - 0.5) * 2.4); return; } } const c = cellOf(s.p); let b = -99, to = s.to; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = c.i + x, j = c.j + z; if (i < 0 || j < 0 || i >= A.cells || j >= A.cells || this.barred(c.i, c.j, i, j)) continue; const q = cellAt(i, j), k = Math.min(20, hdist(q, this.p)) + h.rand() * 6; if (k > b) { b = k; to = v(q.x + (h.rand() - 0.5) * 2.4, 0, q.z + (h.rand() - 0.5) * 2.4); } } s.to = to; }
-      else { const sp = Math.min(d, K.souls.speed * DT * (hdist(s.p, this.p) < 14 ? 1.2 : 0.8)); s.vel = v((s.to.x - s.p.x) / d * sp / DT, 0, (s.to.z - s.p.z) / d * sp / DT); s.p.x += s.vel.x * DT; s.p.z += s.vel.z * DT; s.yaw = yawOf(s.vel.x, s.vel.z); s.vel.y = 0; }
+      if (d < 0.4) { const first = this.souls.find((o, i) => o.dead < 0 && i % K.souls.herd === n % K.souls.herd)!, f = cellOf(first.to), own = cellOf(s.p); if (first !== s && Math.abs(f.i - own.i) + Math.abs(f.j - own.j) < 2 && hdist(first.p, s.p) < 7) { if (f.i === own.i && f.j === own.j || !this.barred(own.i, own.j, f.i, f.j)) { const q = cellAt(f.i, f.j); s.to = v(q.x + (h.rand() - 0.5) * 2.4, 0, q.z + (h.rand() - 0.5) * 2.4); return; } } const c = cellOf(s.p); let b = -99, to = s.to; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = c.i + x, j = c.j + z; if (i < 0 || j < 0 || i >= A.cells || j >= A.cells || this.barred(c.i, c.j, i, j)) continue; const q = cellAt(i, j), k = Math.min(12, hdist(q, this.p)) - hdist(q, him) * 0.8 + h.rand() * 6; if (k > b) { b = k; to = v(q.x + (h.rand() - 0.5) * 2.4, 0, q.z + (h.rand() - 0.5) * 2.4); } } s.to = to; }
+      else { const sp = Math.min(d, K.souls.speed * DT * (hdist(s.p, this.p) < 7 ? 0.7 : hdist(s.p, this.p) < 14 ? 1.2 : 0.8)); s.vel = v((s.to.x - s.p.x) / d * sp / DT, 0, (s.to.z - s.p.z) / d * sp / DT); s.p.x += s.vel.x * DT; s.p.z += s.vel.z * DT; s.yaw = yawOf(s.vel.x, s.vel.z); s.vel.y = 0; }
     });
   }
 
@@ -460,7 +463,7 @@ export class Asterion extends Being<AsterionSpec> {
     if (u > STEPS.length - 0.6) return go(PASSAGE.p.x - P.x, PASSAGE.p.z - P.z);
     if (a?.kind === 'lunge' && a.t > 0.3 + late * 2) { want = a.far > 0 ? -3.2 : 3.2; if (a.t > K.slide.tell - 0.02 + late && a.t < K.slide.tell + 0.5 && Math.abs(side - this.lane) < K.slide.half + 0.3) inp.dodge = n % 4 < 2; }
     else if (K.slide.rock - this.rock < K.slide.warn && K.slide.rock - this.rock > 0.15 + late * 2) want = this.aim >= 0 ? this.aim - 3.2 : this.aim + 3.2;
-    const near = [0, 1, 2].some(k => STEPS[Math.min(STEPS.length - 1, Math.round(u) + k)].gap); if (near && !(a?.kind === 'lunge')) want = clamp(side, -2, 2); if (near) inp.dodge = false;
+    const near = [0, 1, 2].some(k => STEPS[clamp(Math.round(u) + k, 0, STEPS.length - 1)].gap); if (near && !(a?.kind === 'lunge')) want = clamp(side, -2, 2); if (near) inp.dodge = false;
     const y = wayYaw(u), k = clamp((want - side) * 0.35, -0.75, 0.75), dx = to.x - wayAt(u).x, dz = to.z - wayAt(u).z, l = Math.hypot(dx, dz) || 1; const dodge = inp.dodge; go(dx / l + Math.cos(y) * k, dz / l - Math.sin(y) * k); inp.dodge = dodge; void h; return inp;
   }
   override hash() { return [this.pt, this.phase.length, this.p.x, this.p.z, this.yaw, this.clip.t, this.wear, this.horn, this.fallen, this.down, this.risen, this.ride?.step ?? -1, ...this.souls.flatMap(s => [s.p.x, s.p.z])]; }

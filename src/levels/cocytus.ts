@@ -1,4 +1,5 @@
 // NEEDS: clear ice wall 13 m, ice block 4 to 7 m with a climbable face, standing ice shard 10 m, iron lock wheel in ice, frozen shade in 3 poses, sleeping giant 45 m, fire vent.
+import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import type { Action, EnemyKind, EnemySpawn, Mood, V3, Zone } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
@@ -137,7 +138,7 @@ const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L
 for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'wind', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   springs: HERE.cocytus,
-  id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
+  id: 'cocytus', rivals: NOW_AND_THEN, title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
     { zone: zone(-38, 2, 110, 46, 14, 30), dir: at(-0.945, 0, -0.326), strength: 12, period: 6, on: 2.6, phase: 0 },
     // The breath that is only felt, on the way to Alberigo. The wings themselves keep its time, and so does the blast of the last walk (`cocytus/wings.ts`).

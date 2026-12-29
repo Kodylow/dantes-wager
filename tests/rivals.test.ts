@@ -36,7 +36,7 @@ describe('men who come back', () => {
 });
 
 describe('in the story', () => {
-  it('come now and then: never two in a minute, and never on top of a player who is struggling', () => { for (const id of ['avarice', 'violence'] as const) for (const [who, seed] of [[EXPERT, 1], [NOVICE, 2]] as const) { const s = new Sim(LEVELS[id]!, seed, {}, [man('head')]), b = new Bot(s, who, seed); let gone = -99, came = 0; while (s.time < 300 && !s.done) { if (s.cutscene) { s.endCutscene(); continue; } const was = !!s.rivals.here; for (const e of s.step(b.think())) if (e.t === 'rival' && e.phase === 'enter') { came++; expect(s.time - gone).toBeGreaterThan(55); expect(s.ease).toBe(1); } if (was && !s.rivals.here) gone = s.time; } expect(came).toBeGreaterThan(0); } });
+  it('come now and then: never two in a minute, and never on top of a player who is struggling or has a giant on his hands', () => { for (const id of ['avarice', 'violence', 'cocytus'] as const) for (const [who, seed] of [[EXPERT, 1], [NOVICE, 2]] as const) { const s = new Sim(LEVELS[id]!, seed, {}, [man('head')]), b = new Bot(s, who, seed); let gone = -99, came = 0; while (s.time < 300 && !s.done) { if (s.cutscene) { s.endCutscene(); continue; } const was = !!s.rivals.here; for (const e of s.step(b.think())) if (e.t === 'rival' && e.phase === 'enter') { came++; expect(s.time - gone).toBeGreaterThan(55); expect(s.ease).toBe(1); expect(s.enemies.filter(e => e.spawn.kind === 'brute' && !['idle', 'dormant', 'dead'].includes(e.state))).toEqual([]); } if (was && !s.rivals.here) gone = s.time; } expect(came).toBeGreaterThan(0); } });
 });
 
 describe('the rule: one man’s record is changed only by what he and Dante did', () => {
