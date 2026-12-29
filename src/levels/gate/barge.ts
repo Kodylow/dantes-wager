@@ -84,5 +84,7 @@ export function barge(k: Kit, box: Box) {
   ];
   const strikes: Strikes[] = [{ id: 'oar', every: 5, warn: 1.4, radius: 3.4, damage: 16, zone: zone(H.x, H.deck + 1, -350 + D1, 26, 4, 44) }];
   const winds: Wind[] = [{ zone: zone(-62, -38, -351.9 + D2, 17, 14, 8), dir: at(1, 0, 0), strength: 18, period: 6, on: 2.6, phase: 0 }];
+  // Where to look, for whoever leaves the camera alone: the lantern across the gap, and at last the face of the one who rows.
+  k.view(zone(-66, H.mast + 1.5, -351.9 + D2, 10, 5, 9), at(-51.5, -34, -351.9 + D2), 'dark'); k.view(zone(H.x, H.castle + 1.5, -378 + D3, 26, 5, 13), at(H.x, -31.5, -386.5 + D3), 'up');
   return { enemies, triggers, strikes, winds, /** The yards that come and go, for whoever draws them. */ yards: { lashed: Lashed.id, stub: Stub.id, loose: loose.id, ladder: Ladder.id } };
 }
