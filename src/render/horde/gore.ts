@@ -1,5 +1,5 @@
 /** What comes out of the many: drops that fly and fall, and what they leave on stone. Two draw calls, and nothing is worked out twice: where a drop will land is known when it leaves. */
-import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, type Scene } from 'three/webgpu';
+import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshPhysicalNodeMaterial, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, type Scene } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { rng } from '../../sim/math.ts';
 import type { V3 } from '../../sim/types.ts';
@@ -9,6 +9,7 @@ import { ramp } from '../fx/env.ts';
 import { grain } from './grain.ts';
 type N = any; const lump = (p: N): N => (grain(p) as N).mul(2).sub(1); const { attribute, cameraPosition, cross, float, mix, normalize, positionGeometry, select, step, transformNormalToView, uniform, uv, varying, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
+/** Blood is dark, and mirrors little: at the usual strength every drop is a spark of the nearest fire. */ const DULL = float(0.12);
 const DROPS = 1400, MARKS = 260, G = 14;
 /** pool: grows under what lies there. splat: thrown against a surface, long in the way it came. smear: something was dragged. */
 const POOL = 0, SPLAT = 1, SMEAR = 2;
@@ -25,21 +26,22 @@ export class Gore {
   }
   /** gAt: where and when it left. gGo: how fast, and how long until it lands. gForm: thickness, a seed. */
   private wet() {
-    const m = new MeshStandardNodeMaterial({ side: DoubleSide }), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), form = attribute('gForm', 'vec4'), t = (this.now as N).sub(at.w), out = varying(step(0, t).mul(step(t, go.w))), q = positionGeometry;
-    const v = go.xyz.sub(vec3(0, t.mul(G), 0)), p = at.xyz.add(go.xyz.mul(t)).sub(vec3(0, t.mul(t).mul(G / 2), 0)), look = normalize(cameraPosition.sub(p)), side = normalize(cross(v, look).add(vec3(0.0001))), long = v.length().mul(0.014).add(form.x).min(form.x.mul(9)), wide = form.x.max(cameraPosition.distance(p).mul(0.0011));
-    m.positionNode = p.add(normalize(v.add(vec3(0.0001))).mul(q.x.mul(long))).add(side.mul(q.y.mul(wide))).mul(out).add(vec3(0, -999, 0).mul(float(1).sub(out)));
-    const w = uv().sub(0.5).mul(2), round = vec2(w.x, w.y).length(); m.opacityNode = step(round, 0.95); m.alphaTest = 0.5; m.normalNode = normalize(vec3(w.x.mul(0.5), w.y, 0.75)); m.colorNode = vec3(0.075, 0.003, 0.0025); m.roughness = 0.3; m.metalness = 0; return m;
+    const m = new MeshPhysicalNodeMaterial({ side: DoubleSide }), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), form = attribute('gForm', 'vec4'), t = (this.now as N).sub(at.w), out = varying(step(0, t).mul(step(t, go.w))), q = positionGeometry;
+    const v = go.xyz.sub(vec3(0, t.mul(G), 0)), p = at.xyz.add(go.xyz.mul(t)).sub(vec3(0, t.mul(t).mul(G / 2), 0)), look = normalize(cameraPosition.sub(p)), side = normalize(cross(v, look).add(vec3(0.0001))), long = v.length().mul(0.014).add(form.x).min(form.x.mul(9)), far = cameraPosition.distance(p), /* One that comes at the lens would be a red plate over the picture. */ near = ramp(1.25, 2.4, far), wide = form.x.max(far.mul(0.0011)).mul(near);
+    m.positionNode = p.add(normalize(v.add(vec3(0.0001))).mul(q.x.mul(long).mul(near))).add(side.mul(q.y.mul(wide))).mul(out).add(vec3(0, -999, 0).mul(float(1).sub(out)));
+    // Heavy in front and drawn out to a thread behind, with a ragged edge: beads are what water does on glass.
+    const w = uv().sub(0.5).mul(2), seed = varying(form.y).mul(40), body = w.x.mul(0.5).add(0.5).pow(0.7), rag = lump(vec3(w.x.mul(2.2).add(seed), w.y.mul(1.4), seed)).mul(0.3), round = vec2(w.x.max(0.2).sub(0.2).mul(1.25), w.y.div(body.max(0.05))).length().add(rag); m.opacityNode = step(round, 0.9); m.alphaTest = 0.5; m.normalNode = normalize(vec3(w.x.mul(0.5), w.y, 0.75)); m.colorNode = vec3(0.095, 0.003, 0.0028); m.roughness = 0.38; m.metalness = 0; m.specularIntensityNode = DULL; return m;
   }
   /** gAt: where and when it is made, which may be later. gGo: out of the surface, and which way it is turned. gForm: how long, how wide, a seed, what kind. */
   private stain() {
-    const m = new MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), f = attribute('gForm', 'vec4'), age = (this.now as N).sub(at.w), old = varying(age), form = varying(f), n = go.xyz, q = positionGeometry;
+    const m = new MeshPhysicalNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), f = attribute('gForm', 'vec4'), age = (this.now as N).sub(at.w), old = varying(age), form = varying(f), n = go.xyz, q = positionGeometry;
     const flat = step(0.7, n.y), a = select(flat.greaterThan(0.5), vec3(go.w.cos(), 0, go.w.sin()), normalize(cross(vec3(0, 1, 0), n).add(vec3(0.0001)))), b = cross(n, a), here = step(0, age), grow = select(f.w.lessThan(0.5), float(1).sub(age.max(0).mul(-0.55).exp()).mul(0.8).add(0.2), float(1));
     m.positionNode = at.xyz.add(n.mul(f.z.mul(0.006).add(0.006))).add(a.mul(q.x.mul(f.x).mul(grow)).add(b.mul(q.y.mul(f.y).mul(grow))).mul(here));
     const w = uv().sub(0.5).mul(2), size = vec2(form.x, form.y), s = w.mul(size), seed = form.z.mul(37), slow = lump(vec3(s.mul(1.9), seed)), fine = lump(vec3(s.mul(vec2(6, 9)), seed.add(5))), r = w.length();
     // A pool is one body with a soft shore. A splat has a heart near where it struck and flecks flung on ahead. A smear is streaks along the way.
-    const pool = float(0.72).add(slow.mul(0.42)).add(fine.mul(0.05)).sub(r), k = w.x.add(0.45), heart = float(0.5).add(slow.mul(0.4)).add(fine.mul(0.16)).sub(vec2(k.mul(1.15), w.y.mul(1.7)).length()), fleck = lump(vec3(s.x.mul(5), s.y.mul(13), seed.add(9))).sub(r.mul(0.42)).sub(0.12).mul(step(-0.6, w.x)).mul(0.7), drag = lump(vec3(s.x.mul(0.8), s.y.mul(16), seed.add(2))).mul(0.55).add(0.3).sub(w.y.abs().mul(0.75)).sub(w.x.abs().pow(3).mul(0.6));
+    const pool = float(0.66).add(slow.mul(0.5)).add(fine.mul(0.16)).sub(r), k = w.x.add(0.45), heart = float(0.5).add(slow.mul(0.4)).add(fine.mul(0.16)).sub(vec2(k.mul(1.15), w.y.mul(1.7)).length()), fleck = lump(vec3(s.x.mul(5), s.y.mul(13), seed.add(9))).sub(r.mul(0.42)).sub(0.12).mul(step(-0.6, w.x)).mul(0.7), drag = lump(vec3(s.x.mul(0.8), s.y.mul(16), seed.add(2))).mul(0.55).add(0.3).sub(w.y.abs().mul(0.75)).sub(w.x.abs().pow(3).mul(0.6));
     const deep = select(form.w.lessThan(0.5), pool, select(form.w.lessThan(1.5), heart.max(fleck), drag)).toVar(), dry = old.div(26).clamp(0, 1), thick = ramp(0, 0.35, deep);
-    m.opacityNode = ramp(0, 0.05, deep).mul(mix(0.72, 0.96, thick)).mul(select(form.w.greaterThan(1.5), 0.75, 1)); m.colorNode = mix(mix(vec3(0.17, 0.008, 0.006), vec3(0.06, 0.003, 0.003), thick), vec3(0.03, 0.004, 0.004), dry.mul(0.8)); m.roughnessNode = mix(float(0.12), float(0.5), dry).add(float(1).sub(thick).mul(0.2)); m.metalness = 0;
+    m.opacityNode = ramp(0, 0.05, deep).mul(mix(0.72, 0.96, thick)).mul(select(form.w.greaterThan(1.5), 0.75, 1)); m.colorNode = mix(mix(vec3(0.04, 0.0024, 0.0022), vec3(0.115, 0.0036, 0.0032), thick), vec3(0.03, 0.004, 0.004), dry.mul(0.8)); m.specularIntensityNode = DULL; m.roughnessNode = mix(float(0.2), float(0.55), dry).add(float(1).sub(thick).mul(0.2)); m.metalness = 0;
     m.normalNode = transformNormalToView(normalize(varying(n).add(vec3(slow, 0, fine).mul(0.05)))); return m;
   }
   private put(p: V3, n: V3, turn: number, long: number, wide: number, kind: number, wait = 0) { const i = this.mi; this.mi = (i + 1) % MARKS; const M = MARKS * 4, d = this.m; d.set([p.x, p.y, p.z, this.now.value + wait], i * 4); d.set([n.x, n.y, n.z, turn], M + i * 4); d.set([long, wide, this.r(), kind], M * 2 + i * 4); for (const a of this.marks.sets) a.needsUpdate = true; }
@@ -63,6 +65,6 @@ export class Gore {
   pool(p: V3, size: number) { const y = this.floor(p.x, p.z, p.y); if (y !== null && p.y - y < 0.8) this.put({ x: p.x, y, z: p.z }, UP, this.r() * 6.283, size * (0.9 + this.r() * 0.5), size * (0.8 + this.r() * 0.4), POOL); }
   smear(p: V3, vx: number, vz: number, long: number) { const y = this.floor(p.x, p.z, p.y); if (y !== null && p.y - y < 0.45) this.put({ x: p.x, y, z: p.z }, UP, Math.atan2(vz, vx), long, 0.34 + this.r() * 0.2, SMEAR); }
   update(dt: number) { this.now.value += dt; }
-  dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshStandardNodeMaterial).dispose(); } }
+  dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshPhysicalNodeMaterial).dispose(); } }
 }
 const UP: V3 = { x: 0, y: 1, z: 0 };

@@ -13,7 +13,7 @@ const r = await p.evaluate(async seconds => {
   const { Bot, EXPERT } = await import('/src/bot/bot.ts'), g = window.__g, s = g.sim, gpu = g.r.backend.device, parts = {}; let built = 0;
   /** Weighs a call, the inner ones taken out of the outer. */
   const weigh = (o, k, name) => { if (!o) return; const f = o[k]; o[k] = function (...a) { const t = performance.now(), x = f.apply(this, a); parts[name] = (parts[name] ?? 0) + performance.now() - t; return x; }; };
-  weigh(s, 'step', 'sim'); weigh(g.legion, 'update', 'horde'); weigh(g.fx, 'update', 'effects'); weigh(g.post, 'render', 'draw'); weigh(g.stage, 'update', 'stage'); weigh(g.audio, 'update', 'sound'); weigh(g.hud, 'update', 'hud');
+  weigh(s, 'step', 'sim'); weigh(g.legion, 'update', 'horde'); weigh(g.fx, 'update', 'effects'); weigh(g.fx.elements, 'update', 'elements'); weigh(g.post, 'render', 'draw'); weigh(g.stage, 'update', 'stage'); weigh(g.audio, 'update', 'sound'); weigh(g.hud, 'update', 'hud');
   const B = g.r.backend, mk = B.createRenderPipeline; B.createRenderPipeline = function (...a) { built++; return mk.apply(this, a); };
   g.bot = new Bot(s, EXPERT, 1); g.paused = false; const rows = [], next = () => new Promise(requestAnimationFrame), t0 = await next(); let last = t0, gap = 16.7, wait = 0, behind = 0;
   while (last - t0 < seconds * 1000) {
@@ -22,9 +22,9 @@ const r = await p.evaluate(async seconds => {
     const t = await next(); gap = t - last; last = t; const i = g.info(); rows.push({ at: +((t - t0) / 1000).toFixed(1), gap, cpu, card: wait, behind, built, awake: s.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').length, scale: g.pace.scale, calls: i.calls, tris: i.tris, state: s.player.state, ...parts });
     if (g.pace.frame(gap)) g.resize();
   }
-  const at = (k, q, l = rows) => { const o = l.map(x => x[k] ?? 0).sort((x, y) => x - y); return +o[Math.min(o.length - 1, Math.floor(o.length * q))].toFixed(1); }, keys = ['gap', 'cpu', 'card', 'sim', 'horde', 'effects', 'stage', 'draw', 'sound', 'hud', 'awake', 'calls', 'tris', 'scale'];
+  const at = (k, q, l = rows) => { const o = l.map(x => x[k] ?? 0).sort((x, y) => x - y); return +o[Math.min(o.length - 1, Math.floor(o.length * q))].toFixed(1); }, keys = ['gap', 'cpu', 'card', 'sim', 'horde', 'effects', 'elements', 'stage', 'draw', 'sound', 'hud', 'awake', 'calls', 'tris', 'scale'];
   return { n: rows.length, fps: +(1000 * rows.length / (last - t0)).toFixed(1), parts: keys.map(k => [k, at(k, 0.5), at(k, 0.9), at(k, 0.99), at(k, 1)]), slow: [...rows].sort((x, y) => y.gap - x.gap).slice(0, 14).sort((x, y) => x.at - y.at), rows };
 }, whole('seconds', 40)); mkdirSync(out, { recursive: true }); await p.screenshot({ path: `${out}/live-${api}.jpg`, type: 'jpeg', quality: 85, timeout: 60000 }).catch(() => {}); await b.close(); await srv.close();
-const n = x => typeof x === 'number' ? +x.toFixed(1) : x ?? '', cols = ['at', 'gap', 'cpu', 'card', 'behind', 'built', 'sim', 'horde', 'effects', 'stage', 'draw', 'awake', 'scale', 'state'];
+const n = x => typeof x === 'number' ? +x.toFixed(1) : x ?? '', cols = ['at', 'gap', 'cpu', 'card', 'behind', 'built', 'sim', 'horde', 'effects', 'elements', 'stage', 'draw', 'awake', 'scale', 'state'];
 const text = `# In play: ${id}, ${api}, ${software ? 'drawn in software, so the numbers say nothing about the game' : `${width}x${height}`}\n${r.n} frames, ${r.fps} a second\n\n| ms | middle | 90% | 99% | worst |\n| --- | --- | --- | --- | --- |\n${r.parts.map(x => `| ${x.join(' | ')} |`).join('\n')}\n\nThe slowest frames (card: how long the card took to finish the last frame it handed back; behind: frames it still owed; built: shaders made):\n\n| ${cols.join(' | ')} |\n|${' --- |'.repeat(cols.length)}\n${r.slow.map(x => `| ${cols.map(c => n(x[c])).join(' | ')} |`).join('\n')}\n${errors.map(e => `\n! ${e}`).join('')}\n`;
 writeFileSync(`${out}/live-${api}.md`, text); writeFileSync(`${out}/live-${api}.json`, JSON.stringify(r.rows)); console.log(text); if (errors.length) process.exitCode = 1;
