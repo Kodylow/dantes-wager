@@ -230,7 +230,7 @@ export default level(k, {
     // Up out of the mire on both sides and before the larder, and over the wall he came by.
     mouths: [mouth(-21.4, 0.1, -120, -17.8, 3.4, false), mouth(-21.4, 0.1, -136.4, -17.8, 2.4, false), mouth(9.4, 0.1, -117.6, 6, 2.6, false), mouth(-13, 0.1, -142.4, -13, 3, true, -139), mouth(1.5, 0.1, -142.4, 1.5, 3, true, -139), mouth(4, 10.4, -103, 3, 4, true, -110)],
     things: [Y('barrel', -12.4, -117.4), Y('barrel', -13.2, -118.2, 1), Y('rack', 6.6, -122.4, 1.57), Y('cart', -1, -126.6, 0.5), Y('stake', -18.6, -123.6), Y('barrel', 5.4, -138.4), Y('barrel', 6.2, -137.6, 2)] },
-  id: 'gluttony', soar: false, title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
+  id: 'gluttony', heavy: [{ c: at(0, 18, -270), h: at(28, 34, 22) }, { c: at(0, 0, -208), h: at(42, 14, 16) }], title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
   views: [{ id: 'burning', zone: zone(G.flue.x, G.flue.y + 1, G.flue.z, 5, 3, 6), at: at(-8, 0.5, -122), after: 'damper-wide' }],
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },

@@ -4,9 +4,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, dry = a.includes('--dry'), fps = +opt('fps', 30), out = opt('out', 'shots/ways'), want = a[0] && !a[0].startsWith('--') ? a[0].split(',') : ['storm'];
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5495), width: +opt('w', 960) }); mkdirSync(out, { recursive: true });
-const LEVEL = { storm: 'lust', fling: 'lust' };
+const LEVEL = { storm: 'lust', walls: 'lust' };
 for (const id of want) {
   if (!await load(LEVEL[id])) break;
+  if (opt('tune')) await page.evaluate(t => { window.__tune = t; }, JSON.parse(opt('tune')));
   await page.evaluate(async id => {
     const g = window.__g, s = g.sim, P = s.player, { NO_INPUT } = await import('/src/sim/types.ts'), { Bot, EXPERT } = await import('/src/bot/bot.ts'), G = await import('/src/levels/lust/gale.ts'); g.paused = true; await g.legion?.coming;
     for (let i = 0; i < 90; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
@@ -26,6 +27,21 @@ for (const id of want) {
           return { ...NO, ...lean(0.3, 0.2), sprint: true };
         }
         return { ...NO };
+      };
+    }
+    if (id === 'walls') { // Up from among the crown's foes: a run up the pulpit, a kick off it, a second leap to the stone that floats across; then down on them.
+      const T0 = s.level.triggers.find(q => q.id === 'cp-crown'), w = s.level.route[99].p; put({ x: 8, y: w.y, z: w.z }, 0); for (const q of T0.actions) if (q.do === 'switch' || q.do === 'spawn') s.act(q);
+      let d = 4.8996, wt = 0, air = 0, was = false, off = -1, up = 0, last = 0, was2 = '', kicked = false; const T = window.__tune ?? {}, go = (o = {}) => ({ ...NO, mx: Math.sin(d), mz: Math.cos(d), sprint: true, ...o });
+      window.__hands = () => {
+        const t = s.time - window.__t0, W = P.air.wall; if (P.air.soar === 'kick' && last !== 'kick') d = Math.atan2(P.vel.x, P.vel.z); last = P.air.soar; if (W && !was) wt = s.tick; if (P.state !== 'air' || W) air = s.tick; else if (P.air.soar === 'kick' && was2 !== 'kick') { air = s.tick; kicked = true; } was2 = P.air.soar; was = !!W;
+        if (bot) return bot.think(); if (P.plunge) up = 3; if (up === 3 && P.state !== 'air') { bot = new Bot(s, EXPERT, 3); return bot.think(); }
+        if (up) { // a breath at the edge, then over it, with the sword
+          const foes = s.enemies.filter(q => q.state !== 'dead' && q.p.y < 8), e = foes.sort((a, b) => Math.hypot(a.p.x - P.p.x, a.p.z - P.p.z) - Math.hypot(b.p.x - P.p.x, b.p.z - P.p.z))[0]; if (!e) return { ...NO }; const x = e.p.x - P.p.x, z = e.p.z - P.p.z, l = Math.hypot(x, z) || 1;
+          if (P.state === 'ground' && t - off < (T.wait ?? 0.35)) return { ...NO }; const o = { ...NO, mx: x / l, mz: z / l, sprint: l > 3, jump: false }; if (P.state === 'air' && P.vel.y < -4 && l < (T.near ?? 4)) o.attack = Math.round(t * 60) % 6 < 2; return o;
+        }
+        if (P.state === 'ground' && P.p.y > 12) { up = 1; off = t; return { ...NO }; }
+        if (t < 0.5) return { ...NO }; if (W) { d = Math.atan2(-W.nx, -W.nz); return go({ jump: s.tick - wt >= (T.kick ?? 27) && s.tick - wt < (T.kick ?? 27) + 4 }); }
+        if (P.state === 'ground') return go({ jump: t > (T.go ?? 1.52) && t < (T.go ?? 1.52) + 0.09 }); const a = s.tick - air, l = kicked ? T.l2 ?? 16 : T.l1 ?? 18; if (P.state === 'air') return go({ jump: a >= l && a < l + 6 || a >= l + 12 && (a - l) % 8 < 4 }); return go();
       };
     }
     window.__t0 = s.time; const read = g.ctl.read.bind(g.ctl); g.ctl.read = () => window.__hands(); void read; void wind;

@@ -114,6 +114,7 @@ export class Audio {
       case 'jump': me('jump'); break;
       case 'soar': me('leap', { db: 1, rate: 1.12 }); break;
       case 'leap': me('leap'); break;
+      case 'heavy': me('gust', { bus: 'sfx', db: -4, rate: 0.55 }); break;
       case 'dive': me('leap', { db: 4, rate: 0.8 }); mix.stun(0.5); break;
       case 'vault': me('vault'); break;
       case 'mantle': me('mantle'); break;

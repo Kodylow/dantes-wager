@@ -138,7 +138,7 @@ const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L
 for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'wind', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   springs: HERE.cocytus,
-  id: 'cocytus', soar: false, rivals: NOW_AND_THEN, title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
+  id: 'cocytus', heavy: [{ c: at(0, L + 14, 0), h: at(116, 30, 116) }], rivals: NOW_AND_THEN, title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
     { zone: zone(-38, 2, 110, 46, 14, 30), dir: at(-0.945, 0, -0.326), strength: 12, period: 6, on: 2.6, phase: 0 },
     // The breath that is only felt, on the way to Alberigo. The wings themselves keep its time, and so does the blast of the last walk (`cocytus/wings.ts`).

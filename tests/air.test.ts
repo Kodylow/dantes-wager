@@ -74,3 +74,11 @@ it('a press just after the gust has died still counts', () => {
   const k = new Kit(); k.slab(0, 0, 0, 8, 20, 2); k.slab(0, 0, -25, 8, 10, 2); const s = new Sim(make(k, { spawn: at(0, 0, 5), winds: [{ zone: zone(0, 5, -10, 20, 20, 40), dir: at(0, 0, -1), strength: 12, period: 4, on: 2, phase: 0 }] })), north = { mz: -1, sprint: true };
   while (s.clock < 2.1) s.step({ ...NO_INPUT, ...north }); expect(s.windAt(s.player.p).z).toBeCloseTo(0); run(s, 120, i => ({ ...north, jump: i === 0 })); expect(s.player.p.z).toBeLessThan(-19); expect(s.deaths).toBe(0);
 });
+it('where the air is heavy a second leap is refused, and he is told why once; elsewhere it bears him', () => {
+  const go = (heavy: boolean) => { const k = new Kit(); k.slab(0, 0, 0, 40, 40, 1); const s = new Sim(make(k, { gifts: { ways: ['leap'] }, ...(heavy ? { heavy: [zone(0, 0, 0, 40, 30, 40)] } : {}) })); run(s, 60, () => ({})); let top = 0; const ev: SimEvent[] = []; for (let i = 0; i < 240; i++) { ev.push(...s.step({ ...NO_INPUT, jump: i % 120 < 3 || i % 120 > 20 && i % 120 < 24 })); top = Math.max(top, s.player.p.y); } return { top, n: (t: string) => ev.filter(e => e.t === t).length }; };
+  const free = go(false), held = go(true); expect(free.top).toBeGreaterThan(held.top + 0.8); expect(free.n('heavy')).toBe(0); expect(held.n('soar')).toBe(0); expect(held.n('heavy')).toBe(2); expect(held.n('hint')).toBe(1);
+});
+it('a plunge from ten metres onto a man strikes him and costs nothing; beside nobody it hurts', () => {
+  const go = (x: number) => { const k = new Kit(); k.slab(0, 0, 0, 40, 40, 1); k.slab(0, 10, 4, 6, 6, 1); const s = new Sim(make(k, { spawn: at(0, 10, 2), enemies: [{ id: 'e', kind: 'umbra', p: at(x, 0, -1), yaw: 0, group: 'a' }] })); run(s, 20, () => ({})); s.enemies[0]!.state = 'chase'; run(s, 110, i => ({ mz: s.player.state === 'ground' && s.player.p.y > 9 ? -1 : 0, attack: s.player.state === 'air' && s.player.p.y < 8 && i % 6 < 2 })); return { hp: s.player.hp, foe: s.enemies[0]!.hp, y: s.player.p.y }; };
+  const on = go(0), off = go(14); expect(on.y).toBeLessThan(0.2); expect(on.hp).toBeGreaterThan(off.hp + 20); expect(on.foe).toBeLessThan(off.foe);
+});

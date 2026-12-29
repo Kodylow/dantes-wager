@@ -137,7 +137,7 @@ export class Sim {
   ground: Ground;
   /** Loose fire, water, ice, stone and steam, and the hand that takes hold of them. */
   matter: Matter;
-  /** Ways to move that he has won. */ readonly ways = new Set<WayId>(); /** Whether he can move in this way here. */ has(w: WayId) { return this.level.soar === true || this.ways.has(w) && (w === 'storm' || this.level.soar !== false); }
+  /** Ways to move that he has won. */ readonly ways = new Set<WayId>(); /** Whether he can move in this way here. */ has(w: WayId) { return this.level.soar === true || this.ways.has(w) && (w === 'storm' || this.level.soar !== false && !this.weighed(this.player.p)); } /** Something here holds him to the ground: see `heavy` in types.ts. */ weighed(p: V3) { return !!this.level.heavy?.some(z => inZone(p, z)); }
   readonly flight: Flight; readonly height: Soar;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
@@ -451,11 +451,12 @@ export class Sim {
         if ((dx || dz) && !(A.soar === 'kick' && P.t < T.soar.free) /* thrown off a wall, he goes where it threw him */) { P.vel.x = approach(P.vel.x, dx * sp + this.deck.x, T.airAccel * DT); P.vel.z = approach(P.vel.z, dz * sp + this.deck.z, T.airAccel * DT); }
         P.vel.x += w.x * DT; P.vel.z += w.z * DT; P.vel.y += w.y * DT;
       }
+      if (this.coyote <= 0 && this.buf.jump > 0 && P.t > 0.05 && this.ways.has('leap') && this.weighed(P.p)) this.height.refuse();
       if (this.coyote > 0 && this.take('jump')) this.jump(dx, dz, inp.sprint); else if (this.buf.jump > 0 && (this.has('leap') || this.has('walls')) && P.t > 0.05 && this.height.press(dx, dz, inp.sprint)) this.buf.jump = 0;
       if (this.buf.judge > 0 && P.t > 0.1 && this.can('attack')) { this.buf.judge = 0; this.rites.judge(); }
       // Out of the air, blade first.
-      if (!P.plunge && !P.assisted && this.inCombat && (this.buf.attack > 0 || this.buf.heavy > 0) && P.t > 0.12) {
-        const g = this.world.ground(P.p.x, P.p.z, P.p.y + 0.1); if (g && P.p.y - g.y > 0.7) { this.buf.attack = this.buf.heavy = 0; P.plunge = true; P.vel.y = Math.min(P.vel.y, -T.plunge); const e = this.fight.target(dx, dz, 3.4); if (e) { const d = hdist(e.p, P.p) || 1, k = clamp((d - 1.2) / 0.2, 0, 7); P.vel.x = (e.p.x - P.p.x) / d * k; P.vel.z = (e.p.z - P.p.z) / d * k; P.yaw = yawOf(e.p.x - P.p.x, e.p.z - P.p.z); } }
+      if (!P.plunge && (this.buf.attack > 0 || this.buf.heavy > 0) && P.t > 0.12 && (!P.assisted || P.vel.y < 0)) {
+        const g = this.world.ground(P.p.x, P.p.z, P.p.y + 0.1), below = g && this.fight.below(g.y); if (g && P.p.y - g.y > 0.7 && (below || this.inCombat && !P.assisted) /* a man who has not seen him will do as well; and a leap that is carrying him somewhere is broken off only for a man under him */) { this.buf.attack = this.buf.heavy = 0; P.plunge = true; P.vel.y = Math.min(P.vel.y, -T.plunge); const e = this.fight.target(dx, dz, 3.4) ?? below; if (e) { P.assisted = false; const d = hdist(e.p, P.p) || 1, k = clamp((d - 1.2) / 0.2, 0, 7); P.vel.x = (e.p.x - P.p.x) / d * k; P.vel.z = (e.p.z - P.p.z) / d * k; P.yaw = yawOf(e.p.x - P.p.x, e.p.z - P.p.z); } }
       }
       const h = Math.hypot(P.vel.x, P.vel.z), ax = dx || (h > 1 ? P.vel.x / h : 0), az = dz || (h > 1 ? P.vel.z / h : 0);
       if ((ax || az) && this.regrab <= 0 && this.grab(ax, az)) return;
@@ -495,7 +496,7 @@ export class Sim {
     }
     P.p.y += P.vel.y * DT; const g = this.world.ground(P.p.x, P.p.z, prevY + 0.1);
     if (g && P.p.y <= g.y) {
-      const speed = P.air.stoop !== null ? 0 /* he came down on purpose, and on somebody */ : P.plunge ? Math.sqrt(Math.max(0, P.vel.y ** 2 - T.plunge ** 2)) /* the stroke spends the speed he gave it */ : Math.sqrt(Math.max(0, P.vel.y ** 2 - (A.hand ? A.extra : 0))) /* and falling fast from a jump must not hurt more */; P.p.y = g.y; P.vel.y = 0; P.assisted = false; P.on = g.s; this.deck = v(); const m = this.moverOf(g.s.id); if (m?.on) { P.vel.x -= m.vel.x; P.vel.z -= m.vel.z; } this.set('ground'); this.emit({ t: 'land', p: { ...P.p }, speed }); if (P.plunge) { P.plunge = false; this.fight.play('plunge', null); }
+      const speed = P.air.stoop !== null || P.plunge && this.fight.below(g.y, T.under) ? 0 /* he came down on purpose, and on somebody, who breaks his fall */ : P.plunge ? Math.sqrt(Math.max(0, P.vel.y ** 2 - T.plunge ** 2)) /* the stroke spends the speed he gave it */ : Math.sqrt(Math.max(0, P.vel.y ** 2 - (A.hand ? A.extra : 0))) /* and falling fast from a jump must not hurt more */; P.p.y = g.y; P.vel.y = 0; P.assisted = false; P.on = g.s; this.deck = v(); const m = this.moverOf(g.s.id); if (m?.on) { P.vel.x -= m.vel.x; P.vel.z -= m.vel.z; } this.set('ground'); this.emit({ t: 'land', p: { ...P.p }, speed }); if (P.plunge) { P.plunge = false; this.fight.play('plunge', null); }
       if (speed > T.deathFall) this.kill('fall'); else if (speed > T.hurtFall) this.hurt(Math.round((speed - T.hurtFall) * 8), null, 'fall');
     }
   }
@@ -830,10 +831,18 @@ export class Sim {
       if (caught) { this.emit({ t: 'chase', p: { ...c.p }, id: c.id, phase: 'caught' }); this.kill('caught'); return; }
     }
   }
+  /** Stone that comes up where he stands sets him down beside it, on the nearest free footing of the same height: pushed out of it he could end inside the wall behind. */
+  private aside(id: string) {
+    const P = this.player, p = P.p; if (P.climb?.s.id === id || this.world.depth(id, p, T.radius, T.height, T.step) <= 0) return;
+    for (let l = 0.1; l <= 4; l += 0.1) for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8, x = p.x + Math.sin(a) * l, z = p.z + Math.cos(a) * l, g = this.world.ground(x, z, p.y + T.step); if (!g || Math.abs(g.y - p.y) > T.step && this.grounded) continue;
+      const y = this.grounded ? g.y : p.y; if (this.world.depth(id, { x, y, z }, T.radius, T.height, 0) > 0 || this.world.blocked(x, y + 0.1, z, T.radius, T.height - 0.1)) continue; p.x = x; p.y = y; p.z = z; return;
+    }
+  }
   private hunt(c: ChaseState) { c.u = c.path.near(this.player.p); c.s = c.u - c.chase.lead; c.p = c.path.at(c.s); c.yaw = c.path.yaw(c.s); }
   private flip(id: string, on: boolean) {
     if (this.isOn(id) === on) return; if (on) this.off.delete(id); else this.off.add(id); this.emit({ t: 'switch', p: { ...this.player.p }, id, on });
-    if (this.solidIds.has(id)) { this.fallen.delete(id); this.crumbling.delete(id); this.present(id, on); if (!on && this.player.climb?.s.id === id) this.letGo(); }
+    if (this.solidIds.has(id)) { this.fallen.delete(id); this.crumbling.delete(id); this.present(id, on); if (on) this.aside(id); if (!on && this.player.climb?.s.id === id) this.letGo(); }
     for (const m of this.movers) if (m.id === id) m.on = on;
     if (on) this.ground.spark(id);
     for (const x of this.sieges) if (x.id === id) { x.on = on; if (on) { x.t = x.wave = 0; x.next = 0; this.emit({ t: 'siege', p: { ...this.player.p }, id, phase: 'start' }); } else for (const e of this.enemies) if (e.spawn.group === x.siege.group && e.state !== 'dead') e.state = 'dormant'; }

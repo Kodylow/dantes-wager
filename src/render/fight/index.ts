@@ -114,6 +114,7 @@ export class Fight {
       case 'finish': this.spray.puff(this.low(P.p), this.look(), 5, 2, 0.6, 0.4, 0.6, 0.3, P.p.y); break;
       case 'hurt': this.hurt(p, e.by, e.way, e.stop ?? 4); break;
       case 'evade': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.1, z: -v.z / l }; for (const y of [0.5, 1, 1.5]) this.spray.slash({ x: p.x, y: p.y + y, z: p.z }, d, 1.7, 0.02, 0.2, COLD, 0.7); this.spray.puff(this.low(p), d, 8, 3, 0.5, 0.45, 0.6, 0.35, p.y); break; }
+      case 'heavy': { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; this.spray.slash({ x: p.x + Math.sin(a) * 0.45, y: p.y + 2.1, z: p.z + Math.cos(a) * 0.45 }, { x: 0, y: -1, z: 0 }, 1.8, 0.014, 0.22, PALE, 0.35); } break; }
       case 'dash': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.04, z: -v.z / l }, side = { x: -d.z, z: d.x }; for (const [y, w] of [[0.35, 0.2], [0.8, -0.25], [1.2, 0.22], [1.55, -0.1]]) this.spray.slash({ x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }, d, 1.7, 0.011, 0.16, PALE, 0.28); this.spray.puff({ x: p.x, y: p.y + 0.5, z: p.z }, d, 10, 4, 0.5, 0.45, 0.45, 0.3, p.y); break; }
       case 'special': {
         const at = { x: p.x, y: p.y + 1.3, z: p.z }; if (e.phase === 'open') { this.flash(at, PALE, 16, 0.12); break; } if (e.phase !== 'answer') break;

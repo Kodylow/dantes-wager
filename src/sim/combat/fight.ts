@@ -101,6 +101,8 @@ export class Fight {
 
   // --- the hero -------------------------------------------------------------
   /** The foe a blow in this direction should go to. The pull weakens as a foe lies further off the line. */
+  /** The nearest man on the floor he is falling to, near enough to come down on. */
+  below(floor: number, range = 3.4): Enemy | null { const P = this.s.player; let best: Enemy | null = null, bs = range; for (const e of this.live()) { const d = hdist(e.p, P.p); if (d < bs && Math.abs(e.p.y - floor) < 0.6) { bs = d; best = e; } } return best; }
   target(dx: number, dz: number, range: number = T.lunge, flow = false): Enemy | null {
     const P = this.s.player, stick = !!(dx || dz), f = stick ? { x: dx, z: dz } : fwd(P.yaw), held = this.foe(P.lock); let best: Enemy | null = null, bs = Infinity;
     for (const e of this.live()) {

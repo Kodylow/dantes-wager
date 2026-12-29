@@ -31,7 +31,7 @@ The slide is won in flight from the Malebranche, as Virgil does it, so it is the
 
 ## How a level marks a place
 Drawn by the place and not by a sign: pale scuffs on a wall to run, a ring of the gate's iron for the chain, a dull crust that has cracked once, ash rising where the wind does.
-The fields will come with each way. Now: `streams` for the storm; the first two need nothing but a wall or a gap. `soar: false` withholds those two in a level he could cheat with them. To come: `rings`, `crust`, `glide` winds as streams that go up, `slides` on any solid's slope, `ice`, `turn`.
+The fields will come with each way. Now: `streams` for the storm; the first two need nothing but a wall or a gap. `heavy` zones withhold those two where he could cheat with them. To come: `rings`, `crust`, `glide` winds as streams that go up, `slides` on any solid's slope, `ice`, `turn`.
 
 ## Order of work
 1. Done: what a level grants and he keeps. `LEARNT` in `src/levels/descent.ts` says where, `src/sim/ways.ts` what each is called and how it is used, `sim.has(way)` asks. The Lighter Vessel comes with Charon, the Seven Walls at the top of the castle, the Starlings when the crown is won.
@@ -43,4 +43,4 @@ The fields will come with each way. Now: `streams` for the storm; the first two 
 ## Checking a new way
 `node tools/lab/run.ts <level> --kind leaper` strays through every later level at a run with all he has learnt by then. It dies often, because it leaps blind; what counts is "trapped", and then only if he couldn't walk on from there either (the lab tries the points behind him, not those ahead).
 
-**Still withheld:** Lust (from Minos' tail to his shoulders), Heresy (the winds over the fire, the dark lids), Gluttony (silo, larder, porch, hounds' leap), Violence (the spur past the cord), Malebolge (the arch, the ship's bank), Cocytus (the walls of the lake). Take `soar: false` out of the level and its own tests name every place he gets past; mend the place, never the test.
+**Heavy air:** a level's `heavy` zones are the few places where the second leap and the wall run fail him, because they would carry him past what locks the way: Lust (Minos' court), Gluttony (the larder's filth, the granary), Heresy (the breaths over the fire, the dark lids), Violence (the brink before the cord), Malebolge (the arch, the diviners, the ninth floor, the coins, the ship) and Cocytus (the lake). He hears and sees that it was the air, and is told so once. Whoever rebuilds such a place so that a leap no longer cheats it takes its zone out; the level's own tests name every place he gets past. The storm works everywhere.

@@ -12,7 +12,7 @@ export const T = {
   /** A dash in the air, once until his feet or his hands find something. `safe`: seconds for which nothing touches him. `after`: speed kept. */
   dash: { v: 14, secs: 0.16, safe: 0.15, after: 3, from: 0.06 },
   /** Height. `leap`: how hard the second leap in the air throws him up. `near`: this close above a floor a press waits for the floor. `lost`: falling faster than this, nothing helps. On a wall within `reach` he runs `along` it for `time` seconds, rising at first by `lift`, or straight up from `up` for `climb` seconds; a jump throws him `off` it (or, from a run up, `kick`) and `rise` up. `spring`: a leap up a wall he climbs. */
-  soar: { leap: 8.4, lost: 17, reach: 1, along: 7.4, time: 0.95, lift: 2.6, up: 7.6, climb: 0.5, off: 6.6, kick: 6.6, rise: 7.8, /** `hitch`: what that was before he learned to. */ hitch: 6.5, /** So long after a leap off a wall he can't steer. */ free: 0.72, spring: 9 },
+  soar: { leap: 8.4, lost: 17, reach: 1, along: 7.4, time: 0.95, lift: 2.6, up: 7.6, climb: 0.5, off: 6.6, kick: 6.6, rise: 7.8, /** `hitch`: what that was before he learned to. */ hitch: 6.5, /** So long after a leap off a wall he can't steer. */ free: 0.72, spring: 9, /** So far on, a wall that faces the same way is another wall. */ again: 2.5, /** The widest gap in a wall that his run carries him over. */ gap: 1.4 },
   /** Seconds after the last hit of a cut that landed before a dodge or a parry may cut in: long enough to see it land. */ landed: 0.05,
   /** Half his breadth where a blow or an arrow is concerned: what brushes the cloak has missed. */
   hurtR: 0.3, arrowR: 0.35, /** What a proper foe's blow does now, as a share of what its move says: the slimmer mark and the last chance are paid for here. */ elite: 1.12,
@@ -47,7 +47,7 @@ export const T = {
   /** Poise comes back this long after the last blow, at this share a second. */
   poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35, /** Seconds after the death from which he may break off a long one. */ leave: 0.5 },
-  lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
+  lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14, /** A man this near to where a plunge lands breaks his fall. */ under: 2.2,
   /** The fight in the air. `high`: metres he goes up with the foe he has thrown, if he asks within `after` seconds of the cut. `pop`: each cut lifts them both a little, and for `hang` seconds both fall at `g`. `leap`: metres to the next one, at `fast` metres a second, at most `leaps` times. `down`: the speed at which he sends one into the ground. */
   sky: { high: 2.7, apart: 2.6, after: 0.2, pop: 1.5, hang: 0.42, g: 5, gap: 1.35, leap: 6.5, leaps: 4, fast: 19, down: 25 },
   /** One driven into the ground from above: whoever stands within `r` is thrown, the many upward at `up`. */
