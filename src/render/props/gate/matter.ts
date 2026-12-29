@@ -1,6 +1,6 @@
 import { overlay } from '../../skins/scans.ts';
-import { DoubleSide, MeshStandardNodeMaterial, type Material } from 'three/webgpu';
-import { abs, attribute, dFdx, dFdy, float, floor, fract, fwidth, length, max, min, mix, normalGeometry, normalView, positionGeometry, positionView, sin, smoothstep, step, vec3 } from 'three/tsl';
+import { DoubleSide, MeshStandardNodeMaterial, Vector3, type Material } from 'three/webgpu';
+import { abs, attribute, dFdx, dFdy, exp, float, floor, fract, fwidth, length, max, min, mix, normalGeometry, normalView, positionGeometry, positionView, sin, smoothstep, step, uniform, vec3 } from 'three/tsl';
 import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 // TSL's own types fight composition; everything here is a shader node.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -54,4 +54,8 @@ export function matter(name: string): Material {
 }
 let em: MeshStandardNodeMaterial | null = null;
 /** The gate's only fire: seen behind the letters and in Charon's eyes. */
-export function ember(): Material { if (!em) { em = new MeshStandardNodeMaterial({ color: 0, side: DoubleSide }); const n: N = mx_noise_float(P.mul(0.9)); em.emissiveNode = vec3(1, 0.10, 0.018).mul(n.mul(0.9).add(1)).mul(0.62) as N; } return em; }
+/** Lines of the inscription read so far, 0 to 9, and how far they have gone out again. While nobody reads they all burn. */
+export const READING = { read: uniform(99), out: uniform(0), /** While he climbs them: where he is, and how far the others have sunk to embers. */ hand: uniform(new Vector3(0, 999, 0)), sunk: uniform(0) };
+const spoken = (): N => { const line: N = P.y.sub(58.9).div(-2.38).floor(), when: N = line.add(P.x.div(46).add(0.5)), age: N = READING.read.sub(when); return smoothstep(-0.02, 0.05, age).mul(exp(max(age, 0).mul(-7)).mul(2.6).add(1)).mul(float(1).sub(READING.out)).mul(mix(1, smoothstep(6.5, 1.5, P.sub(READING.hand).length()).mul(1.9).add(0.22), READING.sunk)).add(0.03); };
+/** The letters are dark until they are spoken: each lights as the reader's eye comes to it, and flares, and settles. */
+export function ember(): Material { if (!em) { em = new MeshStandardNodeMaterial({ color: 0, side: DoubleSide }); const n: N = mx_noise_float(P.mul(0.9)); em.emissiveNode = vec3(1, 0.10, 0.018).mul(n.mul(0.9).add(1)).mul(0.62).mul(spoken()) as N; } return em; }

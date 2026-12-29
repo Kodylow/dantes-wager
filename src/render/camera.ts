@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { Enemy, Sim } from '../sim/sim.ts';
 import { HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.ts';
+import { ARMS } from '../sim/arsenal/weapons.ts';
 import type { SimEvent, Solid, V3 } from '../sim/types.ts';
 import type { World } from '../sim/world.ts';
 import type { CameraHint } from '../sim/guardians/types.ts';
@@ -71,6 +72,9 @@ class Spring {
 /** Smooth, repeatable noise in about -1..1. */
 const sway = (t: number, s: number) => Math.sin(t * 1.0 + s * 12.9) * 0.5 + Math.sin(t * 2.17 + s * 78.2) * 0.3 + Math.sin(t * 4.31 + s * 37.7) * 0.2;
 
+const FLAME = 'flame:';
+/** No lens goes into a standing fire: for the camera the flame over a bowl or a hearth is as solid as its foot. */
+const flames = (sim: Sim): Solid[] => (sim.level.springs ?? []).flatMap(q => q.kind !== 'fire' || !q.p ? [] : [{ id: FLAME + q.id, c: { x: q.p.x, y: q.p.y + 1.2, z: q.p.z }, h: { x: 0.8, y: 1.3, z: 0.8 }, yaw: 0 }]);
 interface Box { s: Solid; cos: number; sin: number; /** Movers: last centre and velocity. */ was: V3 | null; v: V3 }
 const STILL: V3 = { x: 0, y: 0, z: 0 };
 /** Camera collision against the few solids in reach of the boom. */
@@ -86,7 +90,7 @@ class Probe {
       const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]);
       // What was already seen moving is still moving: forget that and its forecast is lost for some frames.
       const known = new Map(w === this.src ? this.reachable.filter(o => o.was).map(o => [o.s.id, o]) : []); this.src = w; this.far = far; this.ox = p.x; this.oy = p.y; this.oz = p.z;
-      this.reachable = [...sim.level.solids, ...bodies].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
+      this.reachable = [...sim.level.solids, ...bodies, ...flames(sim)].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
         .map(s => ({ s: moving.has(s.id) ? w.solid(s.id) ?? s : s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), was: moving.has(s.id) ? { ...(known.get(s.id)?.was ?? (w.solid(s.id) ?? s).c) } : null, v: known.get(s.id)?.v ?? { x: 0, y: 0, z: 0 } }));
     }
     // The boom, its lead and the moment it looks ahead stay within this of the player.
@@ -95,7 +99,7 @@ class Probe {
       const c = o.s.c, f = 1 / dt, v = { x: (c.x - o.was.x) * f, y: (c.y - o.was.y) * f, z: (c.z - o.was.z) * f }, k = 1 - Math.exp(-dt * 25), jump = Math.hypot(v.x, v.y, v.z) > 30;
       for (const a of ['x', 'y', 'z'] as const) { o.v[a] = jump ? 0 : o.v[a] + (v[a] - o.v[a]) * k; o.was[a] = c[a]; }
     }
-    this.near.length = 0; for (const o of this.reachable) if (w.present(o.s.id) && this.box(o, p.x, p.y + 1.5, p.z) < 11.5 + far) { this.near.push(o); if (Math.abs(o.v.x) + Math.abs(o.v.y) + Math.abs(o.v.z) > 0.3) this.moving = true; }
+    this.near.length = 0; for (const o of this.reachable) if ((w.present(o.s.id) || o.s.id.startsWith(FLAME)) && this.box(o, p.x, p.y + 1.5, p.z) < 11.5 + far) { this.near.push(o); if (Math.abs(o.v.x) + Math.abs(o.v.y) + Math.abs(o.v.z) > 0.3) this.moving = true; }
   }
   private box(o: Box, x: number, y: number, z: number) {
     const t = this.ahead, dx = x - o.s.c.x - o.v.x * t, dz = z - o.s.c.z - o.v.z * t, qx = Math.abs(dx * o.cos - dz * o.sin) - o.s.h.x, qy = Math.abs(y - o.s.c.y - o.v.y * t) - o.s.h.y, qz = Math.abs(dx * o.sin + dz * o.cos) - o.s.h.z;
@@ -188,10 +192,11 @@ export class Rail {
         // One of the many: along the blade's own way, harder for what it took off.
         if (e.t === 'kill' && e.way && sim.enemies.find(o => o.id === e.target)?.common) return go(clamp(0.34 + (e.lost?.length ?? 0) * 0.12 + sim.player.streak.tier * 0.05 + (e.move === 'finish' ? 0.14 : 0), 0, 0.8), along(e.way, P.yaw));
         const m = e.move; if (m === 'slam') return 0; // the slam itself has been felt
-        if (m && m in HERO) { const h = heroMove(m as HeroMoveId).hits, i = h[e.t === 'hit' ? Math.min(e.n ?? 0, h.length - 1) : h.length - 1], d = along(e.t === 'hit' && e.way || i.way, P.yaw); if (e.t === 'hit' && e.blocked) return go(size(i.stop) * 0.8 + 0.06, { x: -d.x, y: -d.y, z: -d.z }); return go(size(i.stop) * (e.t === 'kill' ? 1.3 : 1), d); }
+        if (m && (m in HERO || m in ARMS)) { const h = heroMove(m as HeroMoveId).hits, i = h[e.t === 'hit' ? Math.min(e.n ?? 0, h.length - 1) : h.length - 1], d = along(e.t === 'hit' && e.way || i.way, P.yaw); if (e.t === 'hit' && e.blocked) return go(size(i.stop) * 0.8 + 0.06, { x: -d.x, y: -d.y, z: -d.z }); return go(size(i.stop) * (e.t === 'kill' ? 1.3 : 1), d); }
         if (m === 'finish') return e.t === 'kill' ? go(0.6, along('down', P.yaw)) : go(0.32, along('thrust', P.yaw)); return go(m === 'brute' ? 0.5 : m === 'takedown' ? 0.4 : 0.15, m === 'brute' ? { x: 0, y: -1, z: 0 } : null);
       }
       case 'slam': { const f = fwd(P.yaw); return go(clamp(e.speed / 26, 0.3, 0.9) * (e.on === 'foe' ? 0.6 : 1), e.on === 'floor' ? { x: 0, y: -1, z: 0 } : { x: f.x, y: -0.4, z: f.z }); }
+      case 'topple': return e.down ? go(clamp(1.1 - Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) * 0.05, 0.3, 0.95), { x: 0, y: -1, z: 0 }) : 0;
       case 'guardbreak': { const f = fwd(P.yaw); return go(0.85, { x: -f.x, y: -0.5, z: -f.z }); }
       case 'clash': case 'hurt': case 'parry': {
         const by = sim.enemies.find(o => o.id === e.by); if (!by) return e.t === 'hurt' ? go(0.4, null) : 0; const d = along(e.way ?? 'thrust', by.yaw);

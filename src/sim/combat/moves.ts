@@ -19,6 +19,8 @@ export interface Hit {
   poise: number; react: React;
   /** Metres from centre to centre beyond the target's own radius, and half the angle covered. */
   reach: number; arc: number;
+  /** It goes round, and each is struck as it comes to him: radians to the hero's left of straight ahead at `from`, and at `to`. Absent: everybody at once. */
+  sweep?: readonly [number, number];
   /** Metres it drives the target. */
   push: number;
   /** Metres a second at which it throws one of the many upward as well. */
