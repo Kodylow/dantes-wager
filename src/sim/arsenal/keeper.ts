@@ -4,6 +4,8 @@ import type { GuiseId } from './guises.ts';
 import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
+import { sinOf } from './sins.ts';
+import type { Answer } from '../combat/fight.ts';
 import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
 import type { MatterEvent } from '../elements/matter.ts';
 import { angDiff, clamp, DT, fwd, hdist, yawOf } from '../math.ts';
@@ -12,6 +14,8 @@ import { foeMoves } from '../combat/moves.ts';
 
 /** The elements that are loose matter in the world (`sim/elements/matter.ts`). Wind, light and dark are not: they stay casts. */
 const LOOSE: Partial<Record<Element, 'fire' | 'water' | 'ice' | 'earth'>> = { fire: 'fire', water: 'water', ice: 'ice', earth: 'earth' };
+/** What a foe itself is made of or throws. */
+const own = (e: Enemy): Element | undefined => e.spawn.guise ? GUISES[e.spawn.guise].element : e.spawn.kind === 'ember' ? 'fire' : e.spawn.kind === 'cherub' ? 'dark' : undefined;
 const SPEED = { fire: 19, water: 16, ice: 22, earth: 15 } as const;
 /** An empty hand passes through the air. It hurts nobody: what it moves does. */
 const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 1.4, to: 3.4, len: 5 }, dmg: 0, poise: 6, react: 'turned', push: 1.6, charge: 0.2, meets: { fire: 'back', dark: 'back', ice: 'back', earth: 'back' } };
@@ -30,7 +34,7 @@ export class Rites implements Keeper {
   world; rand: () => number; arsenal: Arsenal; private s: Sim;
   constructor(s: Sim) {
     this.s = s; this.world = s.world; this.rand = () => s.rand(); this.arsenal = new Arsenal(this, s.level.wells);
-    const g = s.level.gifts; if (g?.grace) this.arsenal.grace.have = g.grace;
+    s.fight.virtue = (e, how) => this.virtue(e, how); const g = s.level.gifts; if (g?.grace) this.arsenal.grace.have = g.grace;
   }
   // --- what the arsenal asks of the sim ----------------------------------------
   targets(): readonly Target[] {
@@ -66,6 +70,13 @@ export class Rites implements Keeper {
   nature(target: string, element: Element) {
     if (target === 'hero') return 1; const e = this.foe(target); if (!e) return 1; const g = e.spawn.guise && GUISES[e.spawn.guise].takes[element]; return g ?? foeOf(e.spawn.kind)?.takes[element] ?? (e.spawn.kind === 'brute' && element === 'earth' ? 0.5 : 1);
   }
+  // --- the sentence: each sin has its answer -------------------------------------
+  private said = new Map<string, { n: number; t: number }>();
+  /** Was this an answer to its sin, and enough of them? A right one takes a share of its poise; the last opens it. */
+  private virtue(e: Enemy, how: Answer) {
+    const S = sinOf(e.spawn); if (!S || !S.by.includes(how)) return false; let q = this.said.get(e.id); if (!q) this.said.set(e.id, q = { n: 0, t: -9 }); if (this.s.time - q.t < 0.6) return false;
+    q.n++; q.t = this.s.time; const done = q.n >= S.need; this.s.emit({ t: 'answered', p: { ...e.p }, target: e.id, sin: S.id, by: how, left: S.need - q.n }); if (done) q.n = 0; else e.poise = Math.max(1, e.poise - T.enemy[e.spawn.kind].poise / S.need); return done;
+  }
   // --- the hand: what grasp.ts takes from and gives to ---------------------------
   /** What could be taken: loose matter and springs first, then the wind and light that only the arsenal knows. */
   reach(p: V3, yaw: number, far: number = H.far): Reach | null {
@@ -93,6 +104,8 @@ export class Rites implements Keeper {
     const s = this.s, P = s.player, M = s.matter, H = P.hand, h = M.held('hero'); if (!M.wells.length && !M.bodies.length) return;
     if (h) { if (H && (H.phase === 'take' || H.phase === 'hold') && H.element === h.kind) { h.m = H.size; M.carry('hero', P.p, P.yaw); } else M.throwIt('hero', { x: P.vel.x * 0.5, y: -2.5, z: P.vel.z * 0.5 }); }
     M.step(P.state === 'dead' ? undefined : P.p); for (const m of M.drain()) { s.emit({ t: 'matter', p: { ...m.p }, m }); if (m.t === 'hit') this.met(m); }
+    // Whoever burns sets light to what he runs through.
+    if (s.ground.patches.length) for (const [id, a] of this.arsenal.ails) if (a.has('burning')) { const e = this.foe(id); if (e) s.ground.ignite(e.p, 0.4); }
     // Thin ice takes the feet from under whoever runs on it.
     for (const e of s.enemies) if (e.state === 'chase' && e.speed > 2.4 && (this.slipped.get(e.id) ?? -9) < s.time - 4 && M.slick(e.p)) { this.slipped.set(e.id, s.time); const f = fwd(e.yaw); s.fight.smite(e, { dmg: 2, poise: 22, react: 'down', push: 1.2 }, f, 'cast'); }
   }
@@ -104,6 +117,7 @@ export class Rites implements Keeper {
     if (m.target === 'hero') { const P = s.player, from = { x: P.p.x - m.dir.x, y: P.p.y, z: P.p.z - m.dir.z }; if (P.state === 'parry' && P.t <= s.parryWindow && Math.abs(angDiff(yawOf(-m.dir.x, -m.dir.z), P.yaw)) < T.block.arc) { s.parried(from); this.home(m); return; } }
     if (this.struck(m.target, { ...cast, dmg: m.target === 'hero' ? cast.dmg * 0.7 : cast.dmg }, by, m.dir, false, 'matter')) { this.arsenal.cling(m.target, k, c.charge * q); }
     const e = m.target !== 'hero' && by === 'hero' ? this.foe(m.target) : null; if (e && cast.poise >= 20 && (k === 'earth' || k === 'ice')) { const x = this.arsenal.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); s.fight.wear(e, x.dmg, x.poise); } }
+    if (m.target !== 'hero' && by === 'hero') { const o = this.foe(m.target); if (o) s.fight.answer(o, k === own(o) ? 'return' : k); }
   }
   /** Turned on the blade, it goes back to whoever threw it. */
   private home(m: MatterEvent & { t: 'hit' }) { const M = this.s.matter, b = M.bodies.find(x => x.id === m.body), e = this.foe(m.by ?? ''), P = this.s.player, a = { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }; if (b) b.m = 0; const f = fwd(P.yaw); M.spawn(m.kind, m.mass, a, M.aim(m.kind, a, e ? { x: e.p.x, y: e.p.y + 1, z: e.p.z } : { x: a.x + f.x * 12, y: P.p.y, z: a.z + f.z * 12 }, m.speed * 1.2), 'hero'); }
@@ -123,7 +137,7 @@ export class Rites implements Keeper {
     const P = this.s.player, k = LOOSE[c.element]; if (k && c.shape.kind === 'bolt') { const f = fwd(e.yaw), a = { x: e.p.x + f.x * 0.7, y: e.p.y + 1.4, z: e.p.z + f.z * 0.7 }, M = this.s.matter, sp = c.shape.speed, t = hdist(a, P.p) / sp * 0.6; M.spawn(k, 0.7 + c.poise / 40, a, M.aim(k, a, { x: P.p.x + P.vel.x * t, y: P.p.y + 1, z: P.p.z + P.vel.z * t }, sp), e.id); return; }
     this.arsenal.foe(c, id, e.id, e.p, e.yaw, { x: P.p.x + P.vel.x * 0.4, y: P.p.y, z: P.p.z + P.vel.z * 0.4 }); }
   /** May this foe take a turn? The dazzled and the frozen do not. */
-  able(e: Enemy) { const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
+  able(e: Enemy) { const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; /* a shade on fire thinks of nothing else */ if (a?.has('burning') && this.nature(e.id, 'fire') > 0.5 && e.spawn.kind !== 'brute') return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
   pace(e: Enemy) { return this.arsenal.slow(e.id) * (e.spawn.guise ? GUISES[e.spawn.guise].speed : 1); }
   /** A foe's great blow meets a raised wall. */
   batter(e: Enemy, reach: number, poise: number) { if (poise >= T.guard.breaks) this.s.matter.smash(e.p, reach, e.id, e.yaw); for (const o of [...this.arsenal.live]) if (o.solid && o.hero && hdist(o.p, e.p) < reach + o.r && poise >= T.guard.breaks) this.arsenal.casts.batter(o.solid, poise); }

@@ -6,14 +6,14 @@ import { T } from '../tuning.ts';
 import { movesOf } from '../arsenal/keeper.ts';
 import { FOES } from '../arsenal/foes.ts';
 import { foeOf } from '../arsenal/index.ts';
-import type { ArmsMove, CastMove, FoeId } from '../arsenal/types.ts';
+import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
 import { FINISH, heroMove, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
 
 /** A blow in progress. `n`: which of its hits comes next. `struck`: whom that hit has already met. */
 export interface HeroAct { id: HeroMoveId; t: number; n: number; struck: string[]; foe: string | null; /** Seconds a held heavy has gathered; negative once let go. */ gather: number; met: boolean; /** The move that last met a foe before this one. */ prev?: string | null }
 export interface FoeAct { id: string; t: number; n: number; /** Which of its casts comes next. */ c?: number }
 /** How a foe was met: parried, its blow stepped out of, borne on the guard, its shot caught, its own element given back, waited out. */
-export type Answer = 'parry' | 'evade' | 'endure' | 'catch' | 'return' | 'wait';
+export type Answer = 'parry' | 'evade' | 'endure' | 'catch' | 'return' | 'wait' | Element;
 /** The latest wound, for the body to answer. `t`: seconds since. */
 export interface Pain { react: React; side: Side; way: Hit['way']; t: number; dur: number }
 

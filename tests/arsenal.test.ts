@@ -1,3 +1,4 @@
+import { SINS } from '../src/sim/arsenal/sins.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/sim/world.ts';
@@ -21,7 +22,7 @@ const bolt: Cast = { element: 'fire', shape: { kind: 'bolt', speed: 12, r: 0.3, 
 
 describe('content', () => {
   const poem = JSON.parse(readFileSync('content/poem/longfellow.json', 'utf8')) as Record<string, string[]>;
-  const all = [...Object.values(POWERS), ...Object.values(WEAPONS), ...Object.values(FOES), ...Object.values(GUISES)].map(x => ({ id: x.id as string, source: x.source })); all.push({ id: 'sent', source: SENT.source });
+  const all = [...Object.values(POWERS), ...Object.values(WEAPONS), ...Object.values(FOES), ...Object.values(GUISES), ...Object.values(SINS)].map(x => ({ id: x.id as string, source: x.source })); all.push({ id: 'sent', source: SENT.source });
   it.each(all)('$id quotes its line exactly and says what is ours', ({ source }) => { const [c, l] = source.ref.split('.').map(Number); expect(source.line).toBe(poem[c][l - 1]); expect(source.ours.length).toBeGreaterThan(20); });
   it('never gives Dante cold or dark', () => { for (const p of Object.values(POWERS)) for (const e of [p.element, ...p.casts.map(c => c.element)]) expect(['ice', 'dark']).not.toContain(e); });
   const ids = new Set([...Object.keys(HERO), ...Object.keys(ARMS)]);
