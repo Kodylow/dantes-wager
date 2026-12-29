@@ -70,13 +70,14 @@ export function iron(b: Bank, s: Solid, r: () => number) {
   const f = frame(s), top = s.c.y + s.h.y, bot = Math.max(FLOOR, s.c.y - s.h.y), tall = top - Math.max(bot, 0) > 5 && !(s.h.y < 0.7), core = tall ? b.hot : b.iron, col = 0x8a858f;
   core.box(f, 0, -0.1, 0, s.h.x - 0.13, s.h.y - 0.1, s.h.z - 0.13, 0x101014);
   for (const { m, w } of sides(s)) {
-    const nx = Math.max(1, Math.round(w * 2 / 1.7)), px = w / nx, ny = Math.max(1, Math.round((top - bot) / 1.5)), py = (top - bot) / ny / 2;
+    const nx = Math.max(1, Math.round(w * 2 / 1.15)), px = w / nx, ny = Math.max(1, Math.round((top - bot) / 2.7)), py = (top - bot) / ny / 2;
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
       const x = -w + (2 * i + 1) * px, y = bot + (2 * j + 1) * py, gap = tall ? 0.03 + r() * 0.05 : 0.012, o = r() * 0.05; b.iron.box(m, x, y, -0.05 + o, px - gap, py - gap, 0.055, col, 0.5 + r() * 0.45, (r() - 0.5) * 0.02);
       for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (y > -1) b.iron.box(m, x + a * (px - 0.18), y + c * (py - 0.18), 0.03 + o, 0.045, 0.045, 0.035, 0x7b7780, 0.9);
     }
     // Iron staples, one above another, wherever a face can be climbed.
-    if (s.climb) for (let i = 0; i < nx; i++) for (let y = Math.max(bot, 0) + 0.3; y < top - 0.5; y += 0.46) { const x = -w + (2 * i + 1) * px; if (r() < 0.05) continue; b.iron.box(m, x, y, 0.17, 0.27, 0.03, 0.03, pale, 0.9, (r() - 0.5) * 0.08); for (const q of [-0.25, 0.25]) b.iron.box(m, x + q, y, 0.08, 0.025, 0.03, 0.09, 0x7b7780, 0.8); }
+    if (s.climb) for (const x of w > 2.4 ? [-w * 0.55, w * 0.45] : [0]) for (let y = Math.max(bot, 0) + 0.3; y < top - 0.3; y += 0.46) { if (r() < 0.05) continue; b.iron.box(m, x, y, 0.17, 0.27, 0.03, 0.03, pale, 0.9, (r() - 0.5) * 0.08); for (const q of [-0.25, 0.25]) b.iron.box(m, x + q, y, 0.08, 0.025, 0.03, 0.09, 0x7b7780, 0.8); }
+    if (tall) { for (const q of [-1, 1]) b.iron.box(m, q * (w - 0.13), (top + bot) / 2, 0.03, 0.17, (top - bot) / 2, 0.09, col, 0.95); for (let y = Math.max(bot, 0) + 2.1; y < top - 1; y += 2.7) b.iron.box(m, 0, y, 0.045, w, 0.11, 0.07, col, 0.85); for (let i = 0; i <= Math.round(w); i++) { const x = -w + w * 2 * i / Math.max(1, Math.round(w)), A = V(x, top - 0.12, 0.05).applyMatrix4(m), T = V(x, top + 0.02, 0.5).applyMatrix4(m), B = V(x, top - 1.3, 0.04).applyMatrix4(m); b.iron.bar(A, T, 0.09, 0.03, col, 0.8, 4); b.iron.bar(B, T, 0.07, 0.03, col, 0.7, 4); } }
     if (tall) for (let i = 0; i <= Math.round(w / 0.8); i++) { const x = -w + w * 2 * i / Math.round(w / 0.8); b.iron.box(m, x, top - 0.34, 0.12, 0.07, 0.3, 0.1, col, 0.75); }
   }
   const nx = Math.max(1, Math.round(s.h.x * 2 / 1.9)), nz = Math.max(1, Math.round(s.h.z * 2 / 1.9)), wx = s.h.x / nx, wz = s.h.z / nz;
@@ -89,8 +90,9 @@ export function boat(b: Bank, r: () => number) {
   for (const sd of [-1, 1]) for (let j = 0; j < 9; j++) for (let i = 0; i < 26; i++) { const a = at(i / 26, j / 9, sd), c = at((i + 1) / 26, (j + 1) / 9, sd), p = at((i + 1) / 26, j / 9, sd), q = at(i / 26, (j + 1) / 9, sd), k = 0.45 + r() * 0.4, lap = V(sd * 0.05, 0, 0); q.add(lap); c.add(lap); if (sd > 0) { b.wood.tri(a, p, c, col, k); b.wood.tri(a, c, q, col, k); b.wood.tri(c, p, a, col, k * 0.6); b.wood.tri(q, c, a, col, k * 0.6); } else { b.wood.tri(c, p, a, col, k); b.wood.tri(q, c, a, col, k); b.wood.tri(a, p, c, col, k * 0.6); b.wood.tri(a, c, q, col, k * 0.6); } }
   for (const sd of [-1, 1]) for (let j = 2; j < 9; j++) for (let i = 0; i < 26; i++) { const o = V(sd * 0.05, 0, 0); b.wood.bar(at(i / 26, j / 9, sd).add(o), at((i + 1) / 26, j / 9, sd).add(o), 0.04, 0.04, 0x5f4d40, 0.7, 4); }
   for (const sd of [-1, 1]) for (let i = 0; i < 26; i++) b.wood.bar(at(i / 26, 1, sd), at((i + 1) / 26, 1, sd), 0.13, 0.13, 0x9a7f65, 0.9);
-  for (let w = -4.4; w < 4.4; w += 0.4) for (let l = -10.5; l < 10; l += 3.4) b.wood.box(ID, w + 0.2, -0.06 - r() * 0.03, l + 1.7, 0.185, 0.06, 1.68, col, 0.6 + r() * 0.55);
+  for (let w = -4.4; w < 4.4; w += 0.4) for (let l = -9; l < 8.9; l += 3) b.wood.box(ID, w + 0.2, -0.06 - r() * 0.03, l + 1.5, 0.185, 0.06, 1.48, col, 0.6 + r() * 0.55);
   for (let w = -3.6; w < 3.6; w += 0.4) b.wood.box(ID, w + 0.2, 1 - r() * 0.03, 11, 0.185, 0.06, 2, col, 0.6 + r() * 0.5);           // Phlegyas's stand
+  for (let w = -2.8; w < 2.7; w += 0.4) b.wood.box(ID, w + 0.2, 1 - 0.06 - r() * 0.03, -10.4, 0.185, 0.06, 1.42, col, 0.6 + r() * 0.5); b.wood.box(ID, 0, 0.45, -9.1, 2.8, 0.5, 0.08, col, 0.6); b.wood.box(ID, 0, 0.45, 9.25, 3.6, 0.5, 0.08, col, 0.6);
   b.wood.bar(V(0, 1, -14.4), V(0, 7.4, -17.4), 0.42, 0.2, 0x5f4d40, 0.9, 7); b.wood.bar(V(0, 7.4, -17.4), V(0, 8.2, -16.1), 0.26, 0.05, 0x5f4d40, 0.9, 7);
   for (const z of [-6, 0, 6]) for (const sd of [-1, 1]) b.wood.box(ID, sd * 4.45, 0.5, z, 0.1, 0.5, 0.12, 0x5f4d40, 0.9);
 }
@@ -98,7 +100,7 @@ export function boat(b: Bank, r: () => number) {
 export function solids(r: () => number): Group {
   const g = new Group(), chunks = new Map<string, Bank>();
   for (const s of level.solids) {
-    const kind = s.id.split(':')[0]; if (kind === 'wall' || kind === 'door' || kind === 'boat') continue;
+    const kind = s.id.split(':')[0]; if (['wall', 'door', 'boat', 'ghost'].includes(kind)) continue;
     const key = `${Math.floor(s.c.z / 65)},${s.c.x < -30 ? 0 : s.c.x > 45 ? 2 : 1}`, b = chunks.get(key) ?? bank(); chunks.set(key, b);
     if (kind === 'mud') mud(b.stone, s);
     else if (kind === 'rock') rock(b.stone, [s.c.x - s.h.x, Math.max(FLOOR, s.c.y - s.h.y), s.c.z - s.h.z], [s.c.x + s.h.x, s.c.y + s.h.y, s.c.z + s.h.z], 0.8, 1.3, 0x8b838c, s.climb);

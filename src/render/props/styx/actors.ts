@@ -1,8 +1,9 @@
-import { CircleGeometry, Group, Mesh, PlaneGeometry, PointLight, Sprite, type Vector3 } from 'three/webgpu';
+import { CircleGeometry, Object3D, Group, Mesh, PlaneGeometry, PointLight, Sprite, type Vector3 } from 'three/webgpu';
 import { boat, bank, meshes } from './world.ts';
-import { Soup, V } from './build.ts';
-import { bodyMat, dial, graceMat, haloMat, ringMat, wakeMat } from './mats.ts';
-import { draped } from './bodies.ts';
+import { noise, Soup, V } from './build.ts';
+import { bodyMat, dial, shades, graceMat, haloMat, ringMat, wakeMat } from './mats.ts';
+import { blob, draped, shade } from './bodies.ts';
+import { many } from './marsh.ts';
 import type { Cue } from './cue.ts';
 import { ease } from './cue.ts';
 
@@ -12,7 +13,7 @@ export function actors(r: () => number, cue: Cue): Group {
   const g = new Group();
   // Virgil waits wherever the road turns. In a scene the cast plays him instead.
   const vg = figure(1.86, 0xb9b2a0, [V(-0.3, 0.98, -0.2), V(0.26, 1.1, -0.24)], { seed: 2 }), virgils: Mesh[] = [];
-  for (const [x, y, z, yaw] of [[-3.6, 42, 45, 0], [8.4, 0.6, -28.4, 0.6], [27.6, 4, -134.4, 0], [33.6, -5.2, -121.5, 1.2], [36, 0.8, -145, 0.4], [18, 1.2, -180, 0.3], [15.2, 1.2, -231, 0.4], [18, 1, -264, 1.2], [-95, 3, -294, -0.9]] as const) { const m = new Mesh(vg, bodyMat); m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; g.add(m); virgils.push(m); }
+  for (const [x, y, z, yaw] of [[-3.6, 42, 45, 0], [8.4, 0.6, -28.4, 0.6], [27.6, 4, -134.4, 0], [33.6, -5.2, -121.5, 1.2], [36, 0.8, -145, 0.4], [18, 1.2, -180, 0.3], [15.2, 1.2, -231, 0.4], [18, 1, -264, 1.2], [-92, 3, -262, -0.6]] as const) { const m = new Mesh(vg, bodyMat); m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; g.add(m); virgils.push(m); }
 
   // Phlegyas and his boat (8.15–24).
   const hull = bank(); boat(hull, r); const ship = new Group(); ship.add(...meshes(hull)); const pole = new Soup(); draped(pole, 2.15, 0x3d3634, [V(-0.2, 1.05, -0.5), V(0.18, 1.5, -0.52)], { flare: 1.2, seed: 5, stoop: 0.5 }); pole.bar(V(-0.45, -2.4, 0.2), V(0.62, 4.1, -1.35), 0.05, 0.035, 0x5b4a3b, 1, 6);
@@ -23,17 +24,27 @@ export function actors(r: () => number, cue: Cue): Group {
   const sent = new Group(), body = new Mesh(figure(1.9, 0xffffff, [V(-0.42, 1.42, -0.42), V(0.3, 1.02, -0.3)], { folds: 13, flare: 1.15, seed: 8 }), graceMat), rod = new Soup(); rod.bar(V(0.3, 0.9, -0.24), V(0.34, 1.3, -0.95), 0.014, 0.009, 0xffffff, 1, 6);
   const halo = new Sprite(haloMat), ring = new Mesh(new CircleGeometry(2.3, 40).rotateX(-Math.PI / 2), ringMat), glow = new PointLight(0xffe3b8, 0, 46, 1.4);
   halo.position.y = 1.2; halo.scale.setScalar(8); halo.renderOrder = 4; ring.position.y = 0.05; glow.position.set(0, 2.2, 0.3); sent.add(body, new Mesh(rod.geometry(), graceMat), halo, ring, glow); sent.visible = false; g.add(sent);
+  // "With soles unwet" (9.81).
+  const feet = [-1, 1].map(s => { const b = new Soup(); blob(b, V(0, 0.045, -0.05), 0.05, 0.045, 0.13, 0xffffff, 1, 10, 0.08); b.bar(V(0, 0.05, 0.03), V(0, 0.3, 0.05), 0.045, 0.05, 0xffffff, 1, 8); const m = new Mesh(b.geometry(true), graceMat); m.position.x = s * 0.12; sent.add(m); return m; });
+  // The ruined souls who scatter before him like frogs before the snake (9.76–80).
+  const R = Array.from({ length: 170 }, (): [number, number, number, number, number] => { const a = r() * 6.28, d = 3.5 + Math.sqrt(r()) * 22; return [-114.5 + Math.cos(a) * d, 0, -249 + Math.sin(a) * d, 0, 1 + r() * 0.3]; }).filter(([x, , z]) => x < -97 && Math.hypot(x + 131, z + 263) > 4), frogs = many(shade(3), shades(0.22, 3.2), R), dummy = new Object3D(); g.add(frogs); frogs.frustumCulled = false;
+  // Filippo Argenti, "one full of mire" (8.32).
+  const mired = new Mesh(shade(3), bodyMat); mired.scale.setScalar(1.35); mired.castShadow = true; mired.visible = false; g.add(mired);
   /** Where he is in each shot of the scene: from, to. */
-  const walk: ([Vector3, Vector3] | null)[] = [null, [V(-126, 0, -204), V(-122, 0, -218)], null, [V(-118, 0, -240), V(-111.6, 0, -256)], [V(-109.4, 0, -259), V(-107.3, 0, -263.4)], [V(-90.4, 3, -298.6), V(-86, 3, -305)], [V(-84, 3, -311), V(-84, 3, -319.4)], [V(-84, 3, -319.6), V(-84, 3, -319.6)], null];
+  const walk: ([Vector3, Vector3] | null)[] = [null, [V(-126, 0, -204), V(-122, 0, -218)], null, [V(-118, 0, -240), V(-111.6, 0, -256)], [V(-109.4, 0, -259), V(-107.3, 0, -263.4)], [V(-90.6, 3, -264.4), V(-85, 3, -270)], [V(-84, 3, -311), V(-84, 3, -319.4)], [V(-84, 3, -319.6), V(-84, 3, -319.6)], null];
 
   g.userData.tick = (t: number) => {
     const scene = cue.id !== ''; for (const m of virgils) m.visible = !scene;
-    const inHaste = cue.id === 'styx.phlegyas' ? cue.shot < 1 ? 0 : cue.shot > 1 ? 1 : cue.u : 1; ship.position.set(12, 1.2 + Math.sin(t * 1.1) * 0.02, -236 - (1 - ease(inHaste)) * 92); ship.rotation.z = Math.sin(t * 0.8) * 0.006; him.rotation.x = Math.sin(t * 1.4) * 0.05; wake.position.z = ship.position.z;
+    const inHaste = cue.id === 'styx.phlegyas' ? cue.shot < 1 ? 0 : cue.shot > 1 ? 1 : cue.u : 1; const q = 1 - ease(inHaste, -0.4, 1); ship.position.set(12 + 98 * q, 1.2 + Math.sin(t * 1.1) * 0.02, -236 - 30 * q * q); ship.rotation.y = Math.PI / 2 * ease(q, 0, 0.12); ship.rotation.z = Math.sin(t * 0.8) * 0.006; him.rotation.x = Math.sin(t * 1.4) * 0.05; wake.position.set(ship.position.x, 0.06, ship.position.z);
     wake.visible = inHaste < 1 || cue.seen('styx.phlegyas') || cue.id === 'styx.argenti';
+    const A = cue.id === 'styx.argenti' ? cue.shot : -1, a = cue.u; mired.visible = A === 1 || A === 2 || A === 3 || A === 5; mired.rotation.y = A === 5 ? t * 1.5 : -Math.PI / 2;
+    if (A === 1) mired.position.set(6.5, 0.1 + ease(a, 0.05, 0.4) * 1.15, -237.2); else if (A === 2) mired.position.set(6.5, 1.25 + Math.sin(t * 2) * 0.03, -237.2); else if (A === 3) { const f = ease(a, 0.5, 0.95); mired.position.set(6.5 - f * 2.4, 1.25 - f * 2.9, -237.6); mired.rotation.x = 0; } else if (A === 5) mired.position.set(-8, 0.25 - a * 1.4, -220);
+    frogs.visible = cue.id === 'styx.messenger' && (cue.shot === 3 || cue.shot === 1);
+    if (frogs.visible) { const f = cue.shot === 3 ? cue.u : 0, hx = -118 + f * 6.4, hz = -240 - f * 16; R.forEach(([x, , z, , s], i) => { const dx = x - hx, dz = z - hz, d = Math.hypot(dx, dz) || 1, fear = ease(1 - (d - 5) / 11), run = fear * 6 * noise(i, 4, 9), n = noise(i * 3.3, 1, 7); dummy.position.set(x + dx / d * run, -0.35 - fear * 1.25 * n - (d < 4 ? 2 : 0) + Math.max(0, Math.sin(t * 5 + i)) * 0.2 * fear, z + dz / d * run); dummy.rotation.y = Math.atan2(-dx, -dz); dummy.scale.setScalar(s); dummy.updateMatrix(); frogs.setMatrixAt(i, dummy.matrix); }); frogs.instanceMatrix.needsUpdate = true; }
     const w = cue.id === 'styx.messenger' ? walk[cue.shot] : null; sent.visible = !!w; dial.lampOn.value = w ? 1 : 0; glow.intensity = w ? 70 : 0;
     if (!w) { dial.lamp.value.set(0, -50, 0); return; }
     // Walks at one pace through each shot, except at the gate, where he arrives and stands.
-    const u = cue.shot === 6 ? Math.min(1, cue.u / 0.3) : cue.u; sent.position.lerpVectors(w[0], w[1], u); const y = Math.atan2(w[0].x - w[1].x, w[0].z - w[1].z) || 0; sent.rotation.y = cue.shot === 7 ? 0 : y; body.position.y = u < 1 ? Math.abs(Math.sin(t * 3.4)) * 0.03 : 0;
+    const u = cue.shot === 6 ? Math.min(1, cue.u / 0.3) : cue.u; sent.position.lerpVectors(w[0], w[1], u); const y = Math.atan2(w[0].x - w[1].x, w[0].z - w[1].z) || 0; sent.rotation.y = cue.shot === 7 ? 0 : y; body.position.y = 0.1 + (u < 1 ? Math.abs(Math.sin(t * 3.4)) * 0.03 : 0); feet.forEach((f, i) => { const p = u < 1 ? Math.sin(t * 3.4 + i * Math.PI) : 0; f.position.z = -0.14 - p * 0.2; f.position.y = u < 1 ? Math.max(0, Math.cos(t * 3.4 + i * Math.PI)) * 0.07 : 0; });
     ring.visible = w[0].y === 0; ring.rotation.y = -sent.rotation.y; dial.lamp.value.set(sent.position.x, sent.position.y + 1.3, sent.position.z);
   };
   return g;

@@ -29,7 +29,7 @@ describe('styx', () => {
 
   it('cannot be ended by fighting: the gate opens only after Dante shuts his eyes', () => {
     const s = new Sim(styx, 1); for (const e of s.enemies) e.state = 'dead';
-    s.player.p = at(-84, 3, -321); s.player.state = 'ground'; for (let i = 0; i < 30; i++) { if (s.cutscene) s.endCutscene(); s.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: i % 10 < 3, sense: false }); }
+    s.player.p = at(-84, 3, -322); s.player.state = 'ground'; for (let i = 0; i < 30; i++) { if (s.cutscene) s.endCutscene(); s.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: i % 10 < 3, sense: false }); }
     expect(s.prompt()?.id).not.toBe('exit'); expect(s.done).toBe(false);
   });
 });

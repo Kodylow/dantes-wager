@@ -1,7 +1,7 @@
 import { CylinderGeometry, Group, InstancedMesh, LatheGeometry, Mesh, Object3D, PlaneGeometry, PointLight, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector2, type BufferGeometry, type Material } from 'three/webgpu';
 import level from '../../../levels/styx.ts';
 import { ID, noise, Soup, V } from './build.ts';
-import { bodyMat, flameMat, mistMat, murkMat, shades, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
+import { bodyMat, flameMat, ironMat, mistMat, murkMat, shades, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
 import { shade } from './bodies.ts';
 import { rock } from './world.ts';
 import type { Cue } from './cue.ts';
@@ -12,7 +12,7 @@ const clearOf = (x: number, z: number) => { let d = 99; for (const s of level.so
 const still = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = shadow; return o; };
 export function many(g: BufferGeometry, m: Material, at: [number, number, number, number, number][], shadow = false) { const o = new InstancedMesh(g, m, at.length), d = new Object3D(); at.forEach(([x, y, z, yaw, s], i) => { d.position.set(x, y, z); d.rotation.y = yaw; d.scale.setScalar(s); d.updateMatrix(); o.setMatrixAt(i, d.matrix); }); o.castShadow = shadow; o.receiveShadow = true; o.computeBoundingSphere(); if (o.boundingSphere) o.boundingSphere.radius += 3; return o; }
 
-export function flame(h: number): Mesh { const p = []; for (let i = 0; i <= 14; i++) { const t = i / 14; p.push(new Vector2((0.62 + 0.38 * Math.sin(Math.min(1, t * 3) * Math.PI * 0.5)) * (1 - t) ** 0.85 * 0.46, t * 1.5)); } const m = new Mesh(new LatheGeometry(p, 12), flameMat); m.scale.set(h * 0.42, h / 1.5, h * 0.42); m.renderOrder = 3; return m; }
+export function flame(h: number): Mesh { const p = []; for (let i = 0; i <= 14; i++) { const t = i / 14; p.push(new Vector2((0.25 + 0.75 * Math.sin(Math.min(1, t * 3.4) * Math.PI * 0.5)) * (1 - t) ** 0.85 * 0.46, t * 1.5)); } const m = new Mesh(new LatheGeometry(p, 12), flameMat); m.scale.set(h * 0.42, h / 1.5, h * 0.42); m.renderOrder = 3; return m; }
 
 export function marsh(r: Rand, cue: Cue): Group {
   const g = new Group();
@@ -69,9 +69,10 @@ export function marsh(r: Rand, cue: Cue): Group {
   // The two flamelets (8.4) in iron cressets.
   const iron = new Soup();
   for (const x of [8.2, 15.8]) { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; iron.bar(V(x + Math.cos(a) * 0.35, 33.9, -210 + Math.sin(a) * 0.3), V(x + Math.cos(a) * 0.6, 36.1, -210 + Math.sin(a) * 0.6), 0.075, 0.06, 0x6b6670, 1, 4); } iron.box(ID, x, 35.4, -210, 0.5, 0.06, 0.4, 0x6b6670, 1); const f = flame(2.7); f.position.set(x, 35.5, -210); g.add(f); }
+  g.add(still(iron.geometry(), ironMat));
   const fire = new PointLight(0xff7a34, 130, 60, 1.5); fire.position.set(12, 38.5, -209); g.add(fire); fire.userData.tick = (t: number) => { fire.intensity = 130 + Math.sin(t * 11) * 12 + Math.sin(t * 23.7) * 9; };
   // The drowned king, off the road: a throne on a spire and what is left on it.
-  const king = new Soup(); king.box(ID, -6, 27.5, -100, 0.75, 0.5, 0.6, 0x958a83, 0.8); king.box(ID, -6, 29, -100.5, 0.75, 1.9, 0.14, 0x958a83, 0.7); for (const s of [-1, 1]) { king.box(ID, -6 + s * 0.68, 28.3, -100, 0.1, 0.3, 0.55, 0x958a83, 0.9); king.bar(V(-6 + s * 0.6, 30.8, -100.5), V(-6 + s * 0.75, 31.7, -100.5), 0.12, 0.02, 0x958a83, 0.9, 5); } for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; king.bar(V(-6 + Math.cos(a) * 0.12, 29.05, -100.12 + Math.sin(a) * 0.13), V(-6 + Math.cos(a) * 0.17, 29.33, -100.12 + Math.sin(a) * 0.18), 0.035, 0.006, 0xa88a45, 1, 4); }
+  const king = new Soup(); king.box(ID, -6, 27.5, -100, 0.75, 0.5, 0.6, 0x958a83, 0.8); king.box(ID, -6, 29, -100.5, 0.75, 1.9, 0.14, 0x958a83, 0.7); for (const s of [-1, 1]) { king.box(ID, -6 + s * 0.68, 28.3, -100, 0.1, 0.3, 0.55, 0x958a83, 0.9); king.bar(V(-6 + s * 0.6, 30.8, -100.5), V(-6 + s * 0.75, 31.7, -100.5), 0.12, 0.02, 0x958a83, 0.9, 5); } for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; king.bar(V(-6 + Math.cos(a) * 0.12, 29.02, -99.84 + Math.sin(a) * 0.13), V(-6 + Math.cos(a) * 0.17, 29.3, -99.84 + Math.sin(a) * 0.18), 0.035, 0.006, 0xa88a45, 1, 4); }
   g.add(still(king.geometry(), stoneMat)); const him = still(shade(2), bodyMat); him.position.set(-6, 27.95, -100); him.rotation.y = Math.PI; g.add(him);
   return g;
 }
