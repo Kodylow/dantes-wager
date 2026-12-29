@@ -2,7 +2,7 @@ import { BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh
 import * as TSL from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
 import { GYRE } from '../../../levels/gate/gyre.ts';
-import { filmed } from '../../assets/crowd.ts';
+import { BARE, filmed } from '../../assets/crowd.ts';
 import { ready } from '../../assets/index.ts';
 import { mx_noise_float } from '../../noise.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -75,11 +75,9 @@ const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<s
 };
 /** Skin as it was sculpted and painted, no two men quite alike, with the blood that the wasps draw running down them (3.67). */
 const flesh = (o: ReturnType<typeof filmed>, seed: N, up: N, plain = false): N => {
-  const tone: N = mix(vec3(1.3, 1.5, 1.75), vec3(0.62, 0.62, 0.66), fract(seed.w.mul(13.3))), skin: N = (o.look.map ? texture(o.look.map, uv()).rgb : BARE).mul(tone).mul(smoothstep(-0.1, 0.9, up).mul(0.65).add(0.35)); if (plain) return skin;
+  const tone: N = mix(vec3(1.3, 1.5, 1.75), vec3(0.62, 0.62, 0.66), fract(seed.w.mul(13.3))), skin: N = (o.look.map ? texture(o.look.map, uv()).rgb : vec3(...BARE)).mul(tone).mul(smoothstep(-0.1, 0.9, up).mul(0.65).add(0.35)); if (plain) return skin;
 const at: N = varying(positionGeometry), wound = (k: number): N => mx_noise_float(vec3(at.x.mul(k), at.y.mul(k * 0.7), at.z.mul(k * 0.4)).add(seed.w.mul(50))), hurt: N = smoothstep(0.05, 0.5, wound(3.2).add(wound(13).mul(0.55))).mul(smoothstep(0.35, 0.8, fract(seed.w.mul(7.7)))).mul(smoothstep(0.4, 1.4, up)); return mix(skin, vec3(0.09, 0.006, 0.004), hurt.mul(0.8));
 };
-/** The middle colour of that skin, for bodies too far off to carry a texture. */
-const BARE: N = vec3(0.071, 0.051, 0.036);
 /** Which clip is his, by a number from 0 to 1. */
 const pick = (list: number[], r: N): N => list.slice(1).reduce((v: N, x, i) => select(r.greaterThan((i + 1) / list.length), float(x), v), float(list[0]) as N);
 const BODY = ['shade-far', 'shade-mid', 'shade-dot'] as const;

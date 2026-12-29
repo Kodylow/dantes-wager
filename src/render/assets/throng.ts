@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type MeshStandardMaterial, type Node, type PerspectiveCamera } from 'three/webgpu';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type MeshStandardMaterial, type Node, type PerspectiveCamera } from 'three/webgpu';
 import { Fn, attribute, cos, fract, mix, normalLocal, normalGeometry, positionGeometry, sin, smoothstep, texture, time, uniform, uv, vec3, vertexColor } from 'three/tsl';
 import { part, ready } from './index.ts';
 import type { Tick } from '../props/types.ts';
@@ -45,4 +45,8 @@ export function throng(who: Mourner[], o: { cloth?: number; dark?: number; glow?
     for (const s of sets.values()) { s.geo.instanceCount = s.n; s.mesh.visible = s.n > 0; s.place.needsUpdate = s.look.needsUpdate = true; }
   };
   g.userData.tick = (() => choose()) satisfies Tick; return g;
+}
+/** One mourner's shape in metres and what is painted on him, for a level that moves them in a way of its own. Vertex colour is white on cloth and black inside the hood. Null if `throng` was not loaded. */
+export function mourner(pose: Stance, how: '' | '-mid' | '-far' = ''): { geometry: BufferGeometry; paint: MeshStandardMaterial } | null {
+  if (!ready('throng')) return null; const m = part('throng').getObjectByName(pose + how) as Mesh, g = new BufferGeometry(); g.setIndex(m.geometry.index); for (const n of ['normal', 'uv', 'color']) g.setAttribute(n, m.geometry.getAttribute(n)); g.setAttribute('position', metres(m)); return { geometry: g, paint: m.material as MeshStandardMaterial };
 }
