@@ -5,8 +5,13 @@ export const G = {
   wake: v(0, 12, 9),
   /** The drowned hall: mire at y 0 between the foot of the cliff and the granary. */
   field: { near: -38, far: -279, half: 36 },
-  /** Meals still laid, on tables off the path: where the eater stands. */
-  feasts: [[-11, 1.8, -69], [13, 1.8, -75], [15, 1.8, -93]],
+  /** The hall's three roads, the table still laid, and the blocks that make a stair: x and top of each. */
+  hall: {
+    high: v(2.6, 2.2, -91), pan: v(8.4, 1.1, -96), spout: v(7.8, 1.6, -90),
+    race: [20, 35], loft: v(15, 9, -90), rings: [[7.6, -90], [0.6, -88], [-6.4, -90]], ringer: v(-13.4, 9, -92),
+    wheel: v(-27, 7.4, -76), radius: 4.6, blocks: [[-4, 3.2], [0, 6.4], [4, 9.6]],
+    levers: { race: v(27.5, 2.6, -95), rings: v(-13.4, 9, -92), wheel: v(-27, 12, -82) },
+  },
   yard: v(-6, 0.5, -127),
   chimney: v(25, 0, -126),
   /** The larder's upper floor, where the carver waits. */

@@ -4,6 +4,7 @@ import { G } from '../../levels/gluttony/plan.ts';
 import { rng } from '../../sim/math.ts';
 import type { PropSet, Tick } from './types.ts';
 import { hail } from './gluttony/hail.ts';
+import { hall } from './gluttony/hall.ts';
 import { carcass, heap, hook, jar, leavings, root, rubble } from './gluttony/clutter.ts';
 import { dead, type Lying } from './gluttony/dead.ts';
 import { build, crag, floorAt, table, timber } from './gluttony/masonry.ts';
@@ -43,9 +44,9 @@ function world(): Group {
     if (z < G.torrent - 4 && look === 'table') { const p: P3[] = Array.from({ length: 9 }, (_, i) => [s.c.x + (noise(i, z, 0) - 0.5) * 1.4, s.c.y - s.h.y - i * 4.5, z + (noise(i, z, 9) - 0.5) * 1.4]); y.in(M.rock, z).tube(p, t => 1.2 + t * 2.6, 9); }
   }
   // The hall: ribs of what was eaten, jars, roots down the cliffs.
-  for (const [x, z, yaw, s] of [[-20, -96, 0.5, 5], [19, -58, 2.4, 3.6], [-27, -60, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
-  for (const [x, z, t, a, s] of [[-17, -52, 0.5, 1, 1], [9, -56, 1.25, 4, 0.8], [20, -98, 0.7, 2.2, 1.5], [-28, -84, 0.35, 5, 1.7], [-22, -112, 1.1, 0.4, 1.2], [15, -112, 0.2, 3, 1.1], [-24, -136, 0.45, 2, 1.5], [28, -146, 0.9, 5.4, 1.8], [17, -204, 0.6, 1.5, 2], [-15, -226, 1.2, 3.6, 1.6]]) jar(y.in(M.marble, z), x, -0.7 * s, z, t, a, s);
-  for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = -46 - i * 6.8 - r() * 3, x = s * (31 + r() * 2), h = 9 + r() * 13; root(y.in(M.wood, z), [x + s * 3, h, z], [x - s * (4 + r() * 5), -0.6, z + (r() - 0.5) * 9], 0.3 + r() * 0.45, r); }
+  for (const [x, z, yaw, s] of [[-30, -96, 0.5, 4], [15, -55, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
+  for (const [x, z, t, a, s] of [[-17, -52, 0.5, 1, 1], [9, -56, 1.25, 4, 0.8], [15, -98, 0.7, 2.2, 1.5], [-33, -90, 0.35, 5, 1.5], [-22, -112, 1.1, 0.4, 1.2], [15, -112, 0.2, 3, 1.1], [-24, -136, 0.45, 2, 1.5], [28, -146, 0.9, 5.4, 1.8], [17, -204, 0.6, 1.5, 2], [-15, -226, 1.2, 3.6, 1.6]]) jar(y.in(M.marble, z), x, -0.7 * s, z, t, a, s);
+  for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = -46 - i * 6.8 - r() * 3, x = s * (31 + r() * 2), h = 9 + r() * 13; if (z < -54 && z > -98) continue; root(y.in(M.wood, z), [x + s * 3, h, z], [x - s * (4 + r() * 5), -0.6, z + (r() - 0.5) * 9], 0.3 + r() * 0.45, r); }
   // The larder: hooks from beams nobody can reach.
   for (const z of [-150, -160, -172, -184, -194]) { const b = y.in(M.wood, z); b.box([-5, 21, z], 15, 0.35, 0.4, 0, 0.8); for (let i = 0; i < 6; i++) hook(y.in(M.iron, z), -17 + i * 4.8 + r() * 2, 20.7, z, 3 + r() * 5.5, r); }
   // Tallow lamps in iron cages, each hung where a climb begins.
@@ -77,7 +78,7 @@ function world(): Group {
   // The way down, and the first gold.
   { const e = G.descent, h = y.in(M.gold, e.z - 40); for (let i = 0; i < 12; i++) heap(h, (r() - 0.5) * 40, e.y - 16, e.z - 38 - r() * 34, 4 + r() * 7, 2 + r() * 6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crag(y.in(M.rock, e.z), { id: 'c', c: { x: s * (20 + i * 1.5), y: e.y + 6 - i * 5, z: e.z - 8 - i * 14 }, h: { x: 5, y: 24, z: 9 }, yaw: 0 }); sheet(g, M.gold(), 0, e.y - 16, e.z - 58, 90, 74, 3, 1.6); const l = new PointLight(0xffb043, 380, 70, 1.8); l.position.set(0, e.y - 9, e.z - 40); g.add(l); }
   // One of them will sit up. Before and after, he is one of the prone.
-  { const [him] = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.04, z: G.ciacco.z, yaw: 0.9, s: 1.04, roll: 0.06, pose: 0 }]); g.add(him); g.userData.tick = ((_t, _dt, sim, on) => { lift.position.y = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y; him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
+  { const [him] = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.04, z: G.ciacco.z, yaw: 0.9, s: 1.04, roll: 0.06, pose: 0 }]); g.add(him); const feast = hall(r); g.add(feast.o); g.userData.tick = ((t, dt, sim, on) => { feast.tick(t, dt, sim, on); lift.position.y = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y; him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
   g.add(hail()); y.into(g); g.add(weather('rain', 5200, r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
 }
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */

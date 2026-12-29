@@ -5,7 +5,7 @@ import type { Cast, Scene } from './types.ts';
 
 const by = (o: V3, x: number, y: number, z: number) => v(o.x + x, o.y + y, o.z + z);
 const who = (name: string, p: V3, yaw: number, pose: Cast['pose'] = 'stand', to?: V3): Cast => ({ who: name, p, yaw, pose, to });
-const W = G.wake, C = G.ciacco, N = G.nave, K = G.granary, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z);
+const W = G.wake, T = G.hall.high, C = G.ciacco, N = G.nave, K = G.granary, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z);
 const Pi = Math.PI, preview = 'https://www.theascent.io/p/the-spiritual-harm-of-gluttony (free preview)';
 /** Dante and Virgil stand to one side of Ciacco, seen from behind; he faces them. */
 const danteC = who('dante', by(C, -2.6, 0, 1.6), -1.02), virgilC = who('virgil', by(C, -3.6, 0, 2.7), -1), sits = who('ciacco', C, 1.02 + Pi / 2, 'sit');
@@ -19,6 +19,15 @@ const scenes: Scene[] = [
       { dur: 8, from: v(2, 15.5, -8), to: v(0, 13, -20), look: v(0, 0, -72), lookTo: v(0, 1, -90), fov: 52, line: { who: 'Dante', text: 'In the third circle am I of the rain\nEternal, maledict, and cold, and heavy', ref: [6, 7, 8] } },
       { dur: 7, from: v(-7.5, 2.6, -62), to: v(-7.5, 2.4, -70), look: v(0, 1, -84), lookTo: v(0, 1.4, -96), fov: 44, line: { who: 'Dante', text: 'Huge hail, and water sombre-hued, and snow,\nAthwart the tenebrous air pour down amain', ref: [6, 10, 11] } },
     ] },
+  { id: 'gluttony-table', canto: 'Inferno 6.12',
+    teach: { point: 'Appetite is not the fault. Letting it go on without a reason is. Nothing here will ever be enough, and it is still laid.', source: 'Inferno 6.12; cf. 6.53' },
+    shots: [
+      { dur: 7, from: by(T, -4.2, 1.9, 5), to: by(T, -3.6, 1.6, 4.2), look: by(T, 0.2, 0.3, -1.5), fov: 40, line: { who: 'Dante', text: 'Noisome the earth is, that receiveth this.', ref: [6, 12, 12] }, cast: [who('dante', by(T, 0, 0, 2.6), 0)] },
+    ],
+    choice: { prompt: 'It is laid for you. It has been laid a long time.', options: [
+      { id: 'eat', text: 'Sit, and eat.', ire: 12, note: 'You are whole again, and you are heavy.' },
+      { id: 'leave', text: 'Leave it.', ire: 24, note: 'You go on hungry, and light.' },
+    ] } },
   { id: 'gluttony-shelter', canto: 'Inferno 6.19–21',
     teach: { point: 'The only kindness in the circle: each body is a roof for another. It changes nothing, and it is still a kindness.', source: 'Inferno 6.20' },
     shots: [

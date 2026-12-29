@@ -32,11 +32,11 @@ export const flesh = () => once('flesh', () => {
 });
 
 /** The filth. It creeps toward the player in the hall, which is the way it pushes. */
-export const mire = (flow: number) => once('mire' + flow, () => {
+export const mire = (flow: number, wine = false) => once('mire' + flow + wine, () => {
   const m = new MeshStandardNodeMaterial(), at = positionWorld.xz, h = (dx: number, dz: number) => { const p = vec3(at.x.add(dx), time.mul(0.12), at.y.add(dz).sub(time.mul(flow))); return mx_noise_float(p.mul(0.5)).mul(0.6).add(mx_noise_float(p.mul(vec3(2.4, 1, 1.5))).mul(0.16)); };
   const o = h(0, 0), e = 0.12; m.normalNode = transformNormalToView(normalize(vec3(o.sub(h(e, 0)).mul(1.6), 1, o.sub(h(0, e)).mul(1.6))));
   const slush = smoothstep(0.12, 0.42, mx_noise_float(vec3(at.x.mul(0.35), 0, at.y.sub(time.mul(flow)).mul(0.22))).add(mx_noise_float(vec3(at.x.mul(3), 0, at.y.sub(time.mul(flow)).mul(3))).mul(0.35)));
-  m.colorNode = mix(mix(color(0x0b0d08), color(0x1f2115), o.add(0.5)), color(0x59635f), slush.mul(0.7)); m.roughnessNode = mix(float(0.3), float(0.78), slush); return m;
+  m.colorNode = mix(mix(color(wine ? 0x140305 : 0x0b0d08), color(wine ? 0x3f0a12 : 0x1f2115), o.add(0.5)), color(wine ? 0x7a3a3c : 0x59635f), slush.mul(wine ? 0.45 : 0.7)); m.roughnessNode = mix(float(0.3), float(0.78), slush); return m;
 });
 /** Falling filth: sheets that run downwards and are torn at the edges. */
 export const fall = () => once('fall', () => {
@@ -55,6 +55,10 @@ export const drops = (kind: 'rain' | 'hail' | 'snow') => once('w' + kind, () => 
   const p = fract(seed.add(v.mul(time.mul(fract(seed.x.mul(97.31).add(seed.z.mul(53.7))).mul(0.25).add(0.9))).div(box)).sub(cameraPosition.div(box))).sub(0.5).mul(box).add(cameraPosition);
   // Nothing falls under the cliff, and over the shades the rain thins to almost nothing.
   const inShades = step(cameraPosition.z, float(G.shades.near + 2)).mul(step(float(G.shades.far + 8), cameraPosition.z)), quiet = float(1).sub(inShades.mul(step(kind === 'hail' ? float(0) : float(0.45), fract(seed.z.mul(31.7)))));
+  // Two dry places in the hall: the cellar in the east, and under the hood of the hearth in the west.
+  const within = (x0: number, x1: number, z0: number, z1: number) => step(float(x0), p.x).mul(step(p.x, float(x1))).mul(step(float(z0), p.z)).mul(step(p.z, float(z1))), dry = float(1).sub(within(19.5, 36, -95, -57)).mul(float(1).sub(within(-36, -17.5, -86.5, -69.5)));
   const across = normalize(cross(fallDir, p.sub(cameraPosition)));
-  m.positionNode = p.add(fallDir.mul(side.y.mul(long))).add(across.mul(side.x.mul(wide))); m.colorNode = color(new Color(tint)); m.opacityNode = float(alpha).mul(smoothstep(1.2, 4.5, p.sub(cameraPosition).length())).mul(step(p.z, float(-4.5))).mul(quiet); m.fog = kind !== 'snow'; return m;
+  m.positionNode = p.add(fallDir.mul(side.y.mul(long))).add(across.mul(side.x.mul(wide))); m.colorNode = color(new Color(tint)); m.opacityNode = float(alpha).mul(smoothstep(1.2, 4.5, p.sub(cameraPosition).length())).mul(step(p.z, float(-4.5))).mul(quiet).mul(dry); m.fog = kind !== 'snow'; return m;
 });
+/** Embers under ash. They breathe. */
+export const ember = () => once('ember', () => { const m = new MeshStandardNodeMaterial({ roughness: 0.95, color: 0x14100d }), e = smoothstep(0.05, 0.55, n1(1.4).add(n1(5).mul(0.5)).add(sin(time.mul(0.8).add(positionWorld.x)).mul(0.08))); m.emissiveNode = mix(color(0xb02c06), color(0xffa23a), e).mul(e).mul(2.6).add(color(0x2a0803).mul(0.6)); return m; });
