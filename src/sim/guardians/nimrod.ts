@@ -3,6 +3,7 @@ import { NO_INPUT } from '../types.ts';
 import { angDiff, clamp, DT, hdist, lerp, v, yawOf } from '../math.ts';
 import { Being } from './base.ts';
 import type { Carry, Host, NimrodSpec } from './types.ts';
+import { lens } from './nimrod/lens.ts';
 import { box, elbowOf, FLAGS, HANDS, KEPT, N, PUNCHES, RAMP, shoulderOf, side, STRIDE, wristOf, type Frame, type Hand, type Limb, type RideId, type Shaft, type Wound, WOUNDS } from './nimrod/plan.ts';
 
 /** Seconds, metres and wounds. */
@@ -30,20 +31,23 @@ interface Beat { dur: number; /** The button that carries it. */ ask?: 'attack' 
 /** What Dante does while he is on the body, step by step. A step that asks waits for the button, then runs. */
 export const RIDES: Record<RideId, Beat[]> = {
   flay: [{ dur: 0.7, cue: 'mount' }, { dur: 0.75, ask: 'attack', cue: 'stab', wound: 'wristL', hint: '{attack} Drive it in' }, { dur: 1.3, ask: 'attack', cue: 'tear', wound: 'foreL1', hint: '{attack} Tear' }, { dur: 1.5, ask: 'attack', cue: 'tear', wound: 'foreL2', hint: '{attack} Tear it off him' }, { dur: 1.1, cue: 'leave' }],
-  pierce: [{ dur: 1.1, cue: 'mount' }, { dur: 0.7, ask: 'jump', cue: 'through', hint: '{jump} Through his hand' }, { dur: 1.5, cue: 'run' }, { dur: 0.8, ask: 'attack', cue: 'stab', wound: 'shoulderR', hint: '{attack} Into the shoulder' }, { dur: 1.2, cue: 'roar' }],
+  pierce: [{ dur: 1.1, cue: 'mount' }, { dur: 0.7, ask: 'jump', cue: 'through', hint: '{jump} Through his hand' }, { dur: 1.5, cue: 'run' }, { dur: 0.8, ask: 'attack', cue: 'stab', wound: 'shoulderL', hint: '{attack} Into the shoulder' }, { dur: 1.2, cue: 'roar' }],
   strap: [{ dur: 1, cue: 'mount' }, { dur: 0.9, ask: 'attack', cue: 'cut', wound: 'breast', hint: '{attack} Cut the belt' }, { dur: 0.9, ask: 'attack', cue: 'cut', hint: '{attack} Again' }, { dur: 1.3, ask: 'attack', cue: 'part', wound: 'throat', hint: '{attack} Through' }],
   ruin: [{ dur: 1.2, cue: 'swing' }, { dur: 1.6, ask: 'interact', cue: 'turn', wound: 'jaw', hint: '{interact} Turn his horn on him' }, { dur: 1.5, cue: 'breath' }, { dur: 2, cue: 'burst' }, { dur: 3, cue: 'fall' }, { dur: 2, cue: 'rest' }],
 };
 const mixV = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 const limb = (h: Hand): Limb => ({ p: v(side(h) * 13, 4, 11), yaw: 0, pitch: 0, roll: 0, curl: 0.35 });
 const REST: Record<Hand, V3> = { L: v(15, 3.6, 12.5), R: v(-15, 3.6, 12.5) };
+/** How far the skin stands above the line of the bone, by how far up the arm: 0 at the wrist, 1 the elbow, 2 the shoulder. Measured on the sculpture. */
+const SKIN: [number, number][] = [[0, 1.76], [0.1, 1.84], [0.3, 2.02], [0.55, 2.2], [1, 2.72], [1.6, 2.82], [1.85, 3.8], [2, 4.4]];
+const skin = (k: number) => { let i = 1; while (i < SKIN.length - 1 && SKIN[i][0] < k) i++; const [a, b] = [SKIN[i - 1], SKIN[i]]; return lerp(a[1], b[1], clamp((k - a[0]) / (b[0] - a[0]), 0, 1)); };
 /** Where along the ramp somebody stands, in stones, or -1. */
 export function stepOf(p: V3): number { let best = -1, d = 6; for (const s of RAMP) { const q = Math.hypot(p.x - s.p.x, p.z - s.p.z) + Math.abs(p.y - s.p.y) * 0.6; if (q < d) { d = q; best = s.i; } } return best; }
 
 /** "This one is Nimrod, by whose evil thought / One language in the world is not still used" (31.77-78). Hunter, archer against heaven, builder; undone by his own breath. */
 export class Nimrod extends Being<NimrodSpec> {
   phase: Phase = 'sleep'; /** Seconds in the phase. */ pt = 0;
-  frame: Frame = { chest: { x: 0, y: -26, z: -4, yaw: 0 }, gaze: v(0, 8, 40), jaw: 0, L: limb('L'), R: limb('R'), horn: 0 };
+  frame: Frame = { chest: { x: 0, y: -38, z: -4, yaw: 0 }, gaze: v(0, 8, 40), jaw: 0, L: limb('L'), R: limb('R'), horn: 0 };
   act: Act | null = null; ride: { id: RideId; hand: Hand; step: number; t: number; /** The button has been pressed. */ go: boolean; wait: number; from: V3 } | null = null;
   wounds: Record<Wound, number> = Object.fromEntries(WOUNDS.map(w => [w, 0])) as Record<Wound, number>;
   cuts: Record<Hand, number> = { L: 0, R: 0 }; /** The right hand is off at the wrist; later brick and fire stand in for it. */ severed = false;
@@ -91,7 +95,7 @@ export class Nimrod extends Being<NimrodSpec> {
     if (a?.kind === 'gale') { const u = a.t < K.gale.breathe ? a.t / K.gale.breathe : 1; horn = 1; lean = -4 * smooth(u) + (a.t > K.gale.breathe ? 8 : 0); jaw = 0.3; }
     if (this.phase === 'horn') { const c = this.crown(); yaw = Math.atan2(c.x, c.z) * 0.62; look = this.mine(h.player.p); x = 3; if (this.hornState === 'breathe' || this.hornState === 'blow') { horn = 1; } lean = -2; }
     if (this.phase === 'babel') { const q = P; yaw = clamp(Math.atan2(q.x, q.z), -1, 1) * 0.6; look = q; lean = -3; }
-    if (this.phase === 'rise') { const u = smooth(this.pt / 4.2); y = lerp(-26, 0, u); lean = lerp(-4, 5 * Math.sin(u * Math.PI), u); jaw = this.pt > 4 ? 1 : 0.1; }
+    if (this.phase === 'rise') { const u = smooth(this.pt / 4.2); y = lerp(-38, 0, u); lean = lerp(-4, 5 * Math.sin(u * Math.PI), u); jaw = this.pt > 4 ? 1 : 0.1; }
     if (this.ride) { jaw = this.ride.id === 'flay' || this.ride.id === 'pierce' ? 0.9 : 0.6; if (this.ride.id === 'ruin') { const s = this.ride.step; horn = 1; lean = s === 2 ? -6 : s >= 3 ? 4 * Math.sin(this.pt * 31) * (1 - this.ruin) - 8 * this.ruin : 0; y = -9 * this.ruin; jaw = 1; } }
     if (this.won) { y = -9; lean = -8; jaw = 0.5 + 0.4 * Math.sin(this.pt * 3.1); horn = 1; look = v(P.x, 4, 30); }
     const k = 1 - Math.exp(-DT * (this.ride?.id === 'ruin' ? 9 : 3.2)), c = F.chest; c.x += (x - c.x) * k; c.y += (y - c.y) * k; c.z += (lean - c.z) * k; c.yaw += (yaw - c.yaw) * k; this.ease(look, F.gaze, 5); F.jaw += (jaw - F.jaw) * (1 - Math.exp(-DT * 9)); F.horn += (horn - F.horn) * (1 - Math.exp(-DT * 4.5));
@@ -118,6 +122,7 @@ export class Nimrod extends Being<NimrodSpec> {
       case 'horn': this.crownFight(h, inp); break;
     }
     this.body(h);
+    this.camera = lens(this, h.player.p);
   }
   private go(h: Host, p: Phase) { this.phase = p; this.to(p); this.pt = 0; this.act = null; this.lull = 1.2; h.flag(`${this.spec.id}.${p}`); h.cue(`phase-${p}`, this.world(N.mouth)); this.renew(h); }
   private begin(kind: ActKind, hand: Hand, at: V3): Act { this.n++; return this.act = { kind, hand, t: 0, at: { ...at }, from: { ...this.frame[hand].p }, hit: false, mark: null, tugs: 0, more: 0 }; }
@@ -263,11 +268,11 @@ export class Nimrod extends Being<NimrodSpec> {
     const R = this.ride!, l = this.frame[R.hand], B = RIDES[R.id][R.step], u = clamp(R.t / B.dur, 0, 1), F = this.frame, s = side(R.hand);
     if (R.id === 'flay') {
       const w = this.pt * 2.2, high = R.step === 0 ? 2 : 13 + 3 * Math.sin(w), swing = R.step === 0 ? 0 : 7 * Math.sin(w * 0.8); this.limbTo(R.hand, R.step === 4 ? v(s * 8, 2.5, 26) : v(s * 12 + swing, high, 18 + 3 * Math.cos(w)), R.step === 0 ? 2 : 4, { roll: 0.3 * Math.sin(w * 1.3), curl: 0.6 + 0.4 * Math.sin(w * 3) });
-      const a = wristOf(l), b = elbowOf(F, R.hand), k = [0.05, 0.1, 0.3, 0.55, 0.3][R.step], q = mixV(a, b, k), on = v(q.x, q.y + 1.75, q.z), p = R.step === 0 ? mixV(R.from, on, smooth(u)) : R.step === 4 ? mixV(on, v(clamp(l.p.x, -14, 14), 0.1, 31), smooth(u)) : on; if (R.step === 0 || R.step === 4) p.y += Math.sin(u * Math.PI) * 3; return { p, yaw: yawOf(b.x - a.x, b.z - a.z) };
+      const a = wristOf(l), b = elbowOf(F, R.hand), k = [0.05, 0.1, 0.3, 0.55, 0.3][R.step], q = mixV(a, b, k), on = v(q.x, q.y + skin(k), q.z), p = R.step === 0 ? mixV(R.from, on, smooth(u)) : R.step === 4 ? mixV(on, v(clamp(l.p.x, -14, 14), 0.1, 31), smooth(u)) : on; if (R.step === 0 || R.step === 4) p.y += Math.sin(u * Math.PI) * 3; return { p, yaw: yawOf(b.x - a.x, b.z - a.z) };
     }
     if (R.id === 'pierce') {
       const w = wristOf(l), e = elbowOf(F, 'L'), sh = shoulderOf(F, 'L'); if (R.step >= 2) this.limbTo('L', v(15 + 4 * Math.sin(this.pt * 3), 9 + 3 * Math.sin(this.pt * 4), 22), 3, { curl: 0.7 }); else this.limbTo('L', v(l.p.x, 4, l.p.z), 6, { curl: 0.2 });
-      const top = v(l.p.x, l.p.y + K.cast.tall * 0.55, l.p.z), arm = u < 0.5 ? mixV(w, e, u * 2) : mixV(e, sh, u * 2 - 1), p = R.step === 0 ? mixV(R.from, top, smooth(u)) : R.step === 1 ? mixV(top, v(w.x, w.y + 1.8, w.z), smooth(u)) : R.step === 2 ? v(arm.x, arm.y + 2, arm.z) : v(sh.x - 1.5, sh.y + 2.6, sh.z + 0.6); return { p, yaw: yawOf(sh.x - w.x, sh.z - w.z) };
+      const top = v(l.p.x, l.p.y + K.cast.tall * 0.55, l.p.z), arm = u < 0.5 ? mixV(w, e, u * 2) : mixV(e, sh, u * 2 - 1), p = R.step === 0 ? mixV(R.from, top, smooth(u)) : R.step === 1 ? mixV(top, v(w.x, w.y + 1.76, w.z), smooth(u)) : R.step === 2 ? v(arm.x, arm.y + skin(u * 2), arm.z) : v(sh.x - 1.5, sh.y + 4.28, sh.z + 0.6); return { p, yaw: yawOf(sh.x - w.x, sh.z - w.z) };
     }
     const T = N.strap, c = F.chest, q = (a: V3) => { const C = Math.cos(c.yaw), S = Math.sin(c.yaw); return v(a.x * C + a.z * S + c.x, a.y + c.y, -a.x * S + a.z * C + c.z); };
     if (R.id === 'strap') { const on = [T.to, T.to, mixV(T.to, T.over, 0.6), T.over][R.step], p = q(on); p.z += 0.6; if (R.step === 0) { const m = mixV(R.from, p, smooth(u)); m.y += Math.sin(u * Math.PI) * 4; return { p: m, yaw: yawOf(p.x - R.from.x, p.z - R.from.z) }; } return { p, yaw: c.yaw }; }

@@ -36,8 +36,8 @@ export const STRIDE = N.tower.turns * Math.PI * 2 * N.tower.r / (N.tower.n - 1);
 export const PUNCHES = [13, 22, 30, 38, 52, 60, 68, 75, 85];
 
 /** What is done to him, by the ids his body is made with. 0 whole to 1 torn open. */
-export type Wound = 'palmL' | 'wristL' | 'foreL1' | 'foreL2' | 'wristR' | 'shoulderR' | 'breast' | 'throat' | 'jaw';
-export const WOUNDS: readonly Wound[] = ['palmL', 'wristL', 'foreL1', 'foreL2', 'wristR', 'shoulderR', 'breast', 'throat', 'jaw'];
+export type Wound = 'palmL' | 'wristL' | 'foreL1' | 'foreL2' | 'wristR' | 'shoulderL' | 'breast' | 'throat' | 'jaw';
+export const WOUNDS: readonly Wound[] = ['palmL', 'wristL', 'foreL1', 'foreL2', 'wristR', 'shoulderL', 'breast', 'throat', 'jaw'];
 
 /** The parts of him that move. Everything the picture needs to pose sixty metres of king; the sim's boxes hang on the same numbers. */
 export interface Limb { /** Middle of the palm. */ p: V3; /** Turn about Y: 0 has the fingers pointing at +Z. */ yaw: number; /** 0 palm down, 1.57 fingers up, palm to +Z. */ pitch: number; /** 0 palm down, 1.57 thumb up. */ roll: number; /** 0 spread flat, 1 a fist. */ curl: number }
