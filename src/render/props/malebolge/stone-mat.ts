@@ -48,11 +48,8 @@ export function stoneMaterial(lie = false, laid = false) {
     // Rain has run down it from the lip, for longer than there has been anyone to see.
     else { const h = 0.86, r2 = floor(p.y.div(h)), b2 = u.div(1.9).add(hash(r2.add(700)).mul(0.9)), fy = fract(p.y.div(h)), fx = fract(b2), j2 = min(min(fy, fy.oneMinus()).mul(h), min(fx, fx.oneMinus()).mul(1.9)).add(fine.mul(0.05)).sub(0.02), block = mix(0.8, 1.16, hash(r2.mul(53).add(floor(b2)).add(9000)));
       c.mulAssign(mix(1, block.mul(smoothstep(0.05, 0.005, j2).mul(0.62).oneMinus()), side)); const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
-    // Fracture: the seams between broken cells, angular as real breaks are. Each plate takes the light a little differently.
-    const q = p.add(vec3(wide.mul(0.9), 0, fine.mul(0.25))), w1: any = mx_worley_noise_vec2(q.mul(vec3(0.42, 0.3, 0.42))), w2: any = mx_worley_noise_vec2(q.mul(vec3(1.5, 0.9, 1.5)).add(31)), rubbed = smoothstep(0.4, 0.62, wide);
-    c.mulAssign(ink(w1.y.sub(w1.x).mul(1.1), smoothstep(0.3, 0.75, fine).mul(0.012).add(0.002)).mul(0.4).oneMinus());
-    c.mulAssign(ink(w2.y.sub(w2.x).mul(0.35), wide.mul(0.016).add(0.002)).mul(rubbed).mul(raw).mul(0.25).oneMinus());
-    c.mulAssign(mix(1, mix(0.78, 1.16, smoothstep(0.1, 0.8, w1.x.oneMinus())), up)); c.mulAssign(mix(1, mix(0.8, 1.16, step(0.42, w2.x)), up.mul(rubbed)));
+    // The scan brings the cracks; what is left to do is to break up its evenness underfoot.
+    c.mulAssign(mix(1, mix(0.8, 1.16, smoothstep(0.3, 0.7, wide)), up));
     // Worn pale lips, and paler still where hands have climbed.
     c.assign(mix(c, vec3(0.42, 0.40, 0.37).mul(mix(0.6, 1.15, fine)), wear.mul(wear).mul(0.55)));
     // The ditches swallow light.
