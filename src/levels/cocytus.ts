@@ -37,7 +37,7 @@ k.arc(27.2, 115, 0, 6.4, 10); k.to('gust', 26.5, MID, 0); k.to('run', 28, MID, 0
 k.arc(38, 123, 0, 28, 26); k.to('run', 33.5, MID, 0);
 k.arc(34, 130, 6, 5, 5, { m: 'masonry', climb: true, h: 6 }); k.arc(42, 131, 3.4, 6, 4, { m: 'masonry', climb: true, h: 3.4 }); k.arc(38.5, 119, 1, 5, 0.7, { m: 'masonry', h: 1 }); k.arc(40.5, 124, 1, 0.7, 5, { m: 'masonry', h: 1 });
 k.arc(38, 139, 13, 34, 6); k.arc(29.6, 131, 12, 6, 18); k.arc(46.6, 131, 12, 6, 18);
-foe('b1', 'umbra', polar(37, 121), yawAt(38) + 1.4, 'bastion'); foe('b3', 'archer', polar(42, 131, 3.4), yawAt(38) + 1.4, 'bastion');
+foe('b1', 'umbra', polar(37, 121), yawAt(38) + 1.4, 'bastion'); foe('b2', 'umbra', polar(41, 117), yawAt(38) - 0.6, 'bastion'); foe('b3', 'archer', polar(42, 131, 3.4), yawAt(38) + 1.4, 'bastion');
 foe('b4', 'brute', polar(42.5, 126), yawAt(42) + 1.6, 'warden', { dormant: true });
 k.to('fight', 38, 121.5, 0); k.to('run', 44, 113, 0);
 
@@ -51,7 +51,7 @@ eph(-3.6, 110.4, 5.6);
 k.part(E, -6, 6, 103, 109.4, 0, 9.4, { climb: true }); eph(-3.8, 108.7, 9.4, 'climb');        // the chain's upper gyres
 eph(4.2, 108.7, 9.4);
 k.part(E, -7.5, 7.5, 102, 107.8, 4, 13.2, { climb: true }); eph(4.6, 107, 13.2, 'climb');       // his shoulders
-eph(0, 107, 13.2); eph(-6.2, 105.4, 13.2);
+eph(0, 107.3, 13.2); eph(-6.6, 107, 13.2);
 k.part(E, -2.3, 2.3, 102, 106.2, 13, 19.4, { climb: true }); k.part(E, -1.25, 1.25, 102.4, 104.9, 19, 20.5);                                   // his head: the hard climb
 k.arc(55, 126, L - 5, 40, 26, { h: 8 }); k.arc(55, 137, 11, 44, 8); k.arc(23, 128, L - 5, 46, 20, { h: 8 }); k.arc(22, 135, 11, 44, 8);
 const drift2 = local(E, -23.6, MID, 0.9);
@@ -142,7 +142,7 @@ export default level(k, {
   ],
   leaps: [
     { zone: zone(0, 9.4, 137.6, 40, 3, 4), to: at(-3, 0.9, 131) },
-    { zone: spot(local(E, -6.2, 105.4, 13.2), 4.6, 4), to: drift2 },
+    { zone: spot(local(E, -6.3, 106, 13.2), 5, 4), to: drift2 },
     { zone: spot(polar(145.9, 89.8, L + 18.5), 6, 4), to: drift3 },
   ],
   strikes: [

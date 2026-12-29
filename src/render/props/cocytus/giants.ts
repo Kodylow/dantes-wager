@@ -19,7 +19,7 @@ const skull = (bow = 0): Part[] => [
   add(egg([1.05, 17.6, 1.75], [0.7, 0.6, 0.6]), 0.4), add(egg([-1.05, 17.6, 1.75], [0.7, 0.6, 0.6]), 0.4), cut(egg([0.82, 18.12, 2.5], [0.52, 0.34, 0.6]), 0.25), cut(egg([-0.82, 18.12, 2.5], [0.52, 0.34, 0.6]), 0.25), cut(egg([0, 16.75, 2.75], [0.75, 0.2, 0.7]), 0.2),
 ];
 const mane = (seed: number, len: number): Part[] => [
-  ...locks(9, t => [(t - 0.5) * 2.6, 16.3 - Math.sin(t * Math.PI) * 0.3, 1.3 + Math.sin(t * Math.PI) * 0.9], t => [(t - 0.5) * 3.4, 15.4 - len * (0.5 + Math.sin(t * Math.PI) * 0.6), 2.4 + Math.sin(t * Math.PI) * 1.1], 0.62, seed),
+  ...locks(9, t => [(t - 0.5) * 2.6, 16.3 - Math.sin(t * Math.PI) * 0.3, 1.3 + Math.sin(t * Math.PI) * 0.9], t => [(t - 0.5) * 3.4, 15.4 - len * (0.5 + Math.sin(t * Math.PI) * 0.6), 1.2 + len * 0.35 + Math.sin(t * Math.PI) * 1.1], 0.62, seed),
   ...locks(12, t => { const a = Math.PI * (0.02 + t * 0.96); return [Math.cos(a) * 1.85, 19.4, -Math.sin(a) * 2.1 + 0.5]; }, t => { const a = Math.PI * (0.02 + t * 0.96); return [Math.cos(a) * 3.1, 13.9 - Math.sin(a), -Math.sin(a) * 3 + 0.4]; }, 0.85, seed + 9),
 ];
 const trunk = (s = 1): Part[] => [
@@ -89,7 +89,7 @@ function ephialtes(ticks: Tick[]) {
     cut(limb([0, 12.6, r(108)], [0, 9.4, r(108)], 0.4), 0.7),
   ];
   g.add(solid(once('eph', () => skinField(hide(join(parts), 0.13, 0.06), [-10.4, -11, -6.5], [10.4, 16, 8.4], 0.3))), solid(legs()));
-  const h = solid(headOf('e', 17, 1.7)); h.position.set(0, -0.2, -1.4); g.add(h);
+  const h = solid(headOf('e', 17, 1.7)); h.position.set(0, -0.2, -2); g.add(h);
   // "about with chains, that held him so begirt … as far as the fifth gyre" (31.88–90): five turns, each a handhold.
   const gyre = (y: number, hx: number, z0: number, z1: number, tilt: number) => { const p: Vector3[] = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2); p.push(new Vector3(c * q * hx, y + c * tilt, (z0 + z1) / 2 + s * q * (z1 - z0) / 2)); } return p; };
   const bound = chain([gyre(-1.2, 7, -5, 6.5, 0.5), gyre(2.3, 7.7, -4.6, 6.6, -0.5), gyre(7, 7, -4.2, 4.5, 0.35), gyre(8.4, 7.1, -4.2, 4.5, -0.35), gyre(11.2, 9.1, -4, 3.2, 0.55)]); g.add(bound);
@@ -126,9 +126,10 @@ function antaeus(ticks: Tick[]) {
   return g;
 }
 
+const farGeo = () => once('far', () => { const f = join([...trunk().filter(p => !p.cut), ...armDown(1), ...armDown(-1), ...skull().filter(p => !p.cut), ...mane(5, 4), ...[-1, 1].map(s => add(limb([s * 2.7, -5, 0], [s * 3.3, -28, 0], 2.9, 1.6), 0.8))]); return skinField(f, [-11, -29, -6], [11, 22, 7], 0.9); });
 /** The others, "around the bank": too far off to be anything but towers. */
 function crowd() {
-  const geo = once('far', () => { const f = join([...trunk().filter(p => !p.cut), ...armDown(1), ...armDown(-1), ...skull().filter(p => !p.cut), ...mane(5, 4), ...[-1, 1].map(s => add(limb([s * 2.7, -5, 0], [s * 3.3, -28, 0], 2.9, 1.6), 0.8))]); return skinField(f, [-11, -29, -6], [11, 22, 7], 0.9); });
+  const geo = farGeo();
   const spots = [[192, 1.05], [224, 1.12], [262, 0.95], [304, 1.08]], m = new InstancedMesh(geo, giant, spots.length);
   spots.forEach(([a, s], i) => { const p = polar(a, 103); m.setMatrixAt(i, new Matrix4().compose(new Vector3(p.x, -1, p.z), new Quaternion().setFromEuler(new Euler(0, yawAt(a) + Math.sin(i * 5) * 0.4, 0)), new Vector3(s, s, s))); });
   // Briareus, whom Dante asks to see and is not shown (31.97-105): an outline that never gets nearer than the fog.
@@ -149,7 +150,9 @@ function breath(ticks: Tick[]) {
 
 export function giants(): Group {
   const all = new Group(), ticks: Tick[] = [];
-  const place = (o: Group, g: { a: number; r: number }) => { const p = polar(g.a, g.r), w = new Group(); w.position.set(p.x, 0, p.z); w.rotation.y = yawAt(g.a); w.add(o); all.add(w); };
+  const place = (o: Group, g: { a: number; r: number }) => { const p = polar(g.a, g.r), w = new Group(); w.position.set(p.x, 0, p.z); w.rotation.y = yawAt(g.a); w.add(o); all.add(w);
+    // Seen from the middle of the lake they are shapes in the fog again, and cost no more than that.
+    const dim = new Mesh(farGeo(), giant); w.add(dim); ticks.push((_t, _dt, sim, scene) => { const P = sim.player.p, far = !scene && P.y < LAKE + 20 && Math.hypot(P.x - p.x, P.z - p.z) > 62; o.visible = !far; dim.visible = far; }); };
   place(nimrod(ticks), NIMROD); place(ephialtes(ticks), EPHIALTES); place(antaeus(ticks), ANTAEUS); all.add(crowd(), breath(ticks));
   all.userData.tick = ((t, dt, sim, scene) => { for (const f of ticks) f(t, dt, sim, scene); }) as Tick; return all;
 }
