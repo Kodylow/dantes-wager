@@ -458,7 +458,7 @@ export class Sim {
       if ((ax || az) && this.regrab <= 0 && this.grab(ax, az)) return;
       if (h > 1) P.yaw = turn(P.yaw, yawOf(P.vel.x, P.vel.z), T.turn * DT);
     } else if ((P.state as PlayerState) === 'guard') { const e = this.fight.foe(P.lock) ?? this.fight.target(0, 0, 5), k = T.block.walk; P.vel.x = approach(P.vel.x, dx * k * mag, 40 * DT); P.vel.z = approach(P.vel.z, dz * k * mag, 40 * DT); if (e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), 9 * DT); }
-    else if (P.state === 'parry' || P.state === 'hurt') { P.vel.x *= 0.86; P.vel.z *= 0.86; }
+    else if (P.state === 'parry' || P.state === 'hurt') { P.vel.x *= 0.86; P.vel.z *= 0.86; /* a blow lays him down at a brink, never over it */ const l = Math.hypot(P.vel.x, P.vel.z); if (P.state === 'hurt' && l > 0.2) this.brink({ x: P.vel.x / l, z: P.vel.z / l }); }
     else if (P.state === 'dodge') { const l = Math.hypot(P.vel.x, P.vel.z); if (l > 1) this.brink({ x: P.vel.x / l, z: P.vel.z / l }); const k = P.t > 0.28 ? 0.86 : 0.985; P.vel.x *= k; P.vel.z *= k; }
     this.integrate();
   }

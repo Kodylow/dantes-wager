@@ -43,7 +43,7 @@ const lot = (tick: number, id: string) => { let h = Math.imul(tick + 1, 0x9e3779
 export class Fight {
   private s: Sim; readonly sky: Sky;
   /** Seconds until another foe may begin, and how many more of this phrase follow at once. */
-  token = 0; phrase = 0;
+  token = 0; phrase = 0; /** When a blow of his was last turned aside. */ private turnedAt = -9;
   private trick = 0;
   constructor(s: Sim) { this.s = s; this.sky = new Sky(s); }
   reset() { this.token = this.phrase = 0; }
@@ -129,12 +129,13 @@ export class Fight {
     else if (next) id = next;
     else if (P.state === 'dodge' || P.sinceDodge < 0.25) id = heavy ? arm('heavy', 'heavy') : arm('turn', 'turn');
     else if (sprint && Math.hypot(P.vel.x, P.vel.z) > 5.5) id = arm('dash', 'dash');
-    /* Turned aside, the blade comes back from the other side: the same strength, and never the same cut twice running. */ if (id === 'light1' && this.s.jarred && P.lastHit === 'light1') id = 'light2';
+    /* Turned aside, the blade comes back from the other side: the same strength, and never the same cut twice running. */ if (id === 'light1' && this.s.jarred && P.lastHit === 'light1' && this.s.time - this.turnedAt < T.flow.again) id = 'light2';
     this.play(id, e, dx, dz);
   }
   play(id: HeroMoveId, e: Enemy | null, dx = 0, dz = 0) {
     const P = this.s.player, m = heroMove(id); this.s.jarred = false; P.edge = 0;
     P.act = { late: this.s.stalePress, free: Infinity, id, t: 0, n: 0, struck: [], foe: e?.id ?? null, gather: 0, met: false, prev: P.lastHit }; P.ask = null; if (id === 'plunge') this.s.arsenal.casts.stamp(P.p, 1.2); P.combo = m.hits.some(h => atLeast(h.react, 'stagger')) ? 2 : P.combo === 0 ? 1 : 0; P.attackHit = false;
+    const was = e && P.lock && P.lock !== e.id ? this.foe(P.lock) : null; if (was && (was.state === 'down' || was.state === 'launch') && hdist(was.p, P.p) > T.lock.lost) P.lock = e!.id;
     if (!e && (dx || dz)) P.yaw = yawOf(dx, dz); this.s.set('attack'); this.s.grasp.carry(); this.s.emit({ t: 'swing', p: { ...P.p }, move: id });
   }
   /** A blow in the air: he stays there. */
@@ -215,7 +216,7 @@ export class Fight {
     if (o.hp <= 0) { if (kind === 'umbra' && !o.rival) o.lost = this.sever(h.way, side, atLeast(h.react, 'stagger'), lineOf(move, P.act?.n ?? 0, h.way)); this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
     s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
     if (turned) { // The blade jars, the chain breaks, and it will not stand for much more of this.
-      s.jarred = true; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
+      s.jarred = true; this.turnedAt = s.time; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
     }
     if (react === 'broken') { if (o.state !== 'broken' && o.state !== 'kneel') this.shatter(o); else this.drive(o, f, 0.2); return T.ire.clean; }
     if (react === 'turned') { if (o.state === 'idle') { o.state = 'chase'; o.t = 0; } return open ? T.ire.clean : T.ire.swing; }
@@ -493,7 +494,7 @@ export class Fight {
   private ledge(e: Enemy, d: number, to: number): boolean {
     /* what is too high for a step stops them as surely as a wall: among the many they go up on that too */ const s = this.s, P = s.player, V = T.vault, low = s.horde.on ? T.step + 0.1 : 0.9; if (!V.kinds.includes(e.spawn.kind) && !(s.horde.on && e.spawn.kind === 'brute') || Math.abs(P.p.y - e.p.y) < low || d > 16) { e.eye = 0; return false; }
     // Where he stands, or is about to: a hop does not save him.
-    const at = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1, 0.1), dy = (at?.y ?? Infinity) - e.p.y; if (!at || P.p.y - at.y > 1.6 || Math.abs(dy) < (low < 0.9 ? low : 1) || dy > V.up || dy < -V.down) { e.eye = 0; return false; }
+    const at = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1, 0.1), dy = (at?.y ?? Infinity) - e.p.y; if (!at || P.p.y - at.y > 1.6 || Math.abs(dy) < (low < 0.9 ? low : 1) || dy > V.up || dy < -(e.wing ? V.storm : V.down)) { e.eye = 0; return false; }
     const f = fwd(to), r = T.enemy[e.spawn.kind].r; let q: V3 | null = null;
     for (let l = 0.8; l <= V.reach && !q; l += 0.35) {
       // Well onto it, not on the lip.
@@ -533,7 +534,9 @@ export class Fight {
     // A great swing is seen coming. A ready umbra steps out of it now and then; one that is open cannot.
     const A = P.act; if (e.spawn.kind === 'umbra' && A?.id === 'heavy' && A.foe === e.id && A.gather <= 0 && A.t >= T.shy.at && A.t < T.shy.at + DT && s.ease > T.pity.guard && s.rand() < T.shy.odds) { A.foe = null; this.drive(e, fwd(to + Math.PI), T.shy.back); return; }
     if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hound = e.spawn.kind === 'hound', beat = this.pulse(e), hold = this.hold(e) + (e.eager ? 0 : T.ring.breathe * Math.sin(s.time * 0.83 + beat * 2));
-    if (d > hold + 0.15) s.approach(e, d, to, d > hold + 1 ? sp : Math.min(sp, 2.6), walk);
+    // A drop between them: no ring to keep. It comes to the edge nearest him, and over it when it can.
+    if (P.state !== 'air' && Math.abs(P.p.y - e.p.y) > 1.5) { if (d > 0.6) s.approach(e, d, to, sp, walk); }
+    else if (d > hold + 0.15) s.approach(e, d, to, d > hold + 1 ? sp : Math.min(sp, 2.6), walk);
     else {
       e.state = 'circle'; const here = angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), alone = this.live().length < 2, off = alone ? 0 : angDiff(e.place + T.ring.sway * Math.sin(s.time * 0.61 + beat), here), tight = d < hold - 0.7, stray = Math.abs(here) > T.ring.seen;
       if (alone && s.rand() < DT * 0.35) e.side = -e.side;
