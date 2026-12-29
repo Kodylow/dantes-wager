@@ -12,6 +12,11 @@ const run = (s: Sim, seconds: number, f: (t: number) => Partial<Input>) => { for
 describe('violence', () => {
   it('is finished by the bot on 20 of 20 seeds', () => { for (let i = 1; i <= 20; i++) { const r = play(new Sim(level, i), EXPERT, i); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 120_000);
   it('does not trap a novice', () => { for (let i = 1; i <= 6; i++) { const r = play(new Sim(level, i), NOVICE, i); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBeLessThan(6); } }, 120_000);
+  it('has Nessus carry you over the last of the river, and come back for whoever he left (12.93-99)', () => {
+    const s = new Sim({ ...level, spawn: { x: -8, y: -45.5, z: -265.6 }, enemies: [], strikes: [] }); let far = 0, home = false;
+    for (let t = 0; t < 30; t += DT) { while (s.cutscene) s.endCutscene(); s.step(NO_INPUT); const z = s.moverOf('nessus')!.c.z; far = Math.min(far, z); if (far < -289 && z > -267) home = true; }
+    expect(far).toBeLessThan(-289); expect(home).toBe(true); expect(s.deaths).toBe(0);
+  });
   it('burns whoever enters the river', () => expect(run(start(30, -46, -240), 3, () => ({})).deaths).toBe(1));
   it('punishes whoever stops on the sand, and spares whoever runs', () => {
     expect(run(start(30, -46, -520, ['fire', 'fire2']), 12, () => ({})).deaths).toBeGreaterThan(0);

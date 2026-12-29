@@ -6,6 +6,8 @@ export const Z = { brow: -37, slide: -67, bank: -170, river: -200, wood: -292, s
 export const P = {
   minotaur: v(5, Y.brow, -60),
   chiron: v(-19, Y.bank, -193.5),
+  /** The middle of Nessus's back where he waits beside the ruined isle. */
+  nessus: v(-8, -45.7, -265.65),
   pier: v(9.5, Y.bank, -331),
   chase: v(-9, Y.bank, -350),
   bush: v(-13, Y.bank, -361),
@@ -19,6 +21,8 @@ export const P = {
 } as const;
 /** Colossal kings sunk in the blood, each less deep than the last (12.103, 12.116, 12.122): x, z, half-width of the crown, crown height, metres of stone above the blood. */
 export const KINGS: [x: number, z: number, half: number, top: number][] = [[-18, -207.5, 3, -45.5], [-12, -217, 2.6, -45], [-8, -226.5, 3.5, -37], [12, -270, 2.6, -45.6], [5, -279, 2.6, -44.8]];
+/** How far over he carries you: a step from the bank of the wood. */
+export const FORD = -290;
 /** Thorn trunks on the ground a player can reach: hand-placed ones that frame the path, then a scatter that leaves the path open. */
 const FRAME: [x: number, z: number, s: number][] = [
   [-7, -300, 1.1], [6, -303, 0.9], [-17, -307, 1.2], [-3, -312, 1], [14, -312, 1.2], [-20, -319, 1], [2, -321, 1.1], [18, -324, 0.9], [-10, -327, 1.3],
