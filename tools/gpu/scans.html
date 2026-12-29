@@ -1,0 +1,29 @@
+<!doctype html><base href="/"><title>scans</title><canvas id="c" width="64" height="64"></canvas>
+<script type="module">
+import * as W from 'three/webgpu'; import * as T from 'three/tsl'; import { loadScans, readScan } from '/src/render/skins/scans.ts';
+const { Fn, If, dot, float, max, mix, texture, uniform, uv, vec2, vec3, vec4 } = T, q = new URLSearchParams(location.search);
+const r = new W.WebGPURenderer({ canvas: document.getElementById('c'), forceWebGL: q.get('api') === 'webgl' }); await r.init(); await loadScans();
+const gpu = r.backend.device, L = new W.TextureLoader(), get = async (f, s) => { const t = await L.loadAsync(`/assets/skins/${f}.webp`); if (s) t.colorSpace = W.SRGBColorSpace; t.wrapS = t.wrapT = W.RepeatWrapping; t.anisotropy = 8; return t; };
+const C = texture(await get('rock-c', true)), N = texture(await get('rock-n', false)), FAR = 0.37, SIZE = 3.4;
+const slope = t => { const n = t.xy.mul(2).sub(1).toVar(); return n.negate().div(max(float(1).sub(dot(n, n)), 0.08).sqrt()); };
+const lean = [s => vec3(0, s.y, s.x), s => vec3(s.x, 0, s.y), s => vec3(s.x, s.y, 0)], face = [p => p.zy, p => p.xz, p => p.xy], part = ['x', 'y', 'z'];
+/** Leaves out the planes that carry almost nothing. `grads`: says how the picture shrinks, so that a skipped neighbour cannot mislead the card. */
+const skip = (grads, branch = true) => (p0, w0) => Fn(() => {
+  const p = p0.toVar(), keep = w0.sub(0.03).max(0).toVar(), w = keep.div(keep.x.add(keep.y).add(keep.z)).toVar(), a = p.div(SIZE).add(0.37).toVar(), b = p.div(SIZE * 2.73).add(0.81).toVar(), dx = p.dFdx().div(SIZE).toVar(), dy = p.dFdy().div(SIZE).toVar(), c = vec3(0).toVar(), g = vec4(0).toVar();
+  for (let i = 0; i < 3; i++) { const f = face[i], k = w[part[i]], rd = (t, u, s) => grads ? t.sample(f(u)).grad(f(dx).mul(s), f(dy).mul(s)) : t.sample(f(u)), go = () => { const n1 = rd(N, a, 1).toVar(), n2 = rd(N, b, 1 / 2.73).toVar(); c.addAssign(mix(rd(C, a, 1).rgb, rd(C, b, 1 / 2.73).rgb, FAR).mul(k)); g.addAssign(vec4(lean[i](slope(n1)).add(lean[i](slope(n2)).mul(0.6)), mix(n1.z, n2.z, FAR)).mul(k)); }; if (branch) If(k.greaterThan(0), go); else go(); }
+  return vec4(c.mul(4).add(g.xyz.mul(0.1)), g.w); })();
+const KINDS = { nothing: () => vec4(0.1), now: (p, w) => { const s = readScan('rock', p, w, float(0.5), SIZE); return vec4(s.c.add(s.g.mul(0.1)), s.r); }, grads: skip(true, false), skip: skip(true), bare: skip(false) };
+const LEAN = { flat: [0, 1, 0], tilted: [0.25, 1, 0.1], edge: [0.7, 0.7, 0.05], corner: [1, 1, 1] };
+window.trial = async brief => {
+  const S = brief ? [64, 36] : [1920, 1080], rt = new W.RenderTarget(...S, { type: W.HalfFloatType, depthBuffer: false }), wide = uniform(8), n = uniform(new W.Vector3(0, 1, 0)), quads = {}, out = { gpu: !!gpu };
+  // Four layers of surface over each other, each with its own place, to stand clear of the clock's own coarseness.
+  for (const [k, f] of Object.entries(KINDS)) { const m = new W.NodeMaterial(), u = uv().sub(0.5), e = n.abs().pow(4), w = e.div(e.x.add(e.y).add(e.z)); let s = vec4(0); for (let i = 0; i < 4; i++) s = s.add(f(vec3(u.x.mul(1.78), u.x.add(u.y).mul(0.8), u.y).mul(wide).add(i * 1.7), w)); m.fragmentNode = s.mul(0.25); quads[k] = new W.QuadMesh(m); }
+  const F = brief ? 1 : 12, time = async q => { r.setRenderTarget(rt); const a = performance.now(); for (let i = 0; i < F; i++) q.render(r); r.setRenderTarget(null); if (gpu) await gpu.queue.onSubmittedWorkDone(); else await r.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1); return (performance.now() - a) / F; };
+  for (const [name, v] of Object.entries(LEAN)) for (const w of [4, 40, 300]) { n.value.set(...v).normalize(); wide.value = w; const l = Object.fromEntries(Object.keys(quads).map(k => [k, []])); for (let i = 0; i < (brief ? 1 : 9); i++) for (const k in quads) { await time(quads[k]); l[k].push(await time(quads[k])); } out[`${name} ${w}`] = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, +v.sort((a, b) => a - b)[v.length >> 1].toFixed(2)])); }
+  // How far each picture is from today's: mean and most, of 1.
+  const see = async k => { const t = new W.RenderTarget(256, 256, { type: W.FloatType, depthBuffer: false }); r.setRenderTarget(t); quads[k].render(r); r.setRenderTarget(null); return r.readRenderTargetPixelsAsync(t, 0, 0, 256, 256); };
+  for (const [name, v] of Object.entries(LEAN)) { n.value.set(...v).normalize(); wide.value = 6; const a = await see('now'); out[`differs ${name}`] = {}; for (const k of ['grads', 'skip', 'bare']) { const b = await see(k); let s = 0, hi = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); s += d; hi = Math.max(hi, d); } out[`differs ${name}`][k] = [+(s / a.length).toFixed(4), +hi.toFixed(3)]; } }
+  return out;
+};
+window.ready = true;
+</script>

@@ -1,0 +1,13 @@
+name: Stone trial
+on: { push: { branches: [claude/project-thread-8aej93], paths: [tools/gpu/scans.html] } }
+permissions: { contents: read }
+jobs:
+  stone:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install chromium
+      - run: node tools/gpu/scans.mjs
