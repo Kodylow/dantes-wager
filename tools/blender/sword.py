@@ -70,15 +70,75 @@ RIPOSTE = [
  (1.22, 1.02, {**R1, **fly('L', -.18, .18, .82, 20)}, dict(hip=(.01, .88, .02), H=(3, 18, 0), C=(3, 34, 2), N=(2, -8, 0), LH=(-.32, .98, .20))),
  (1.90, 1.20, RZ, dict(hip=(.0, .92, 0), H=(2, 10, 0), C=(2, 14, 0), N=(2, -8, 0), LH=(-.32, .88, .08))),
 ]
+# A man behind him. The head finds him first, over the right shoulder; the left foot stays and turns on its ball, the right foot opens round behind him, the hips follow it, and the blade, left lying at his left hip, comes last and is thrown across by all of it. Written as he stands at the end: he begins with his back to the man and turns to his right.
+# `YAW` is that turn. The game turns him itself (T of `swing` in fight.ts, 22 radians a second), so clip.py takes just this much out of the clip again.
+YAW = dict(about=[(0, np.pi), (.25, np.pi), (.60, .0), (2, 0)])
+combo.CHAINS['about'] = dict(sec=2., hit=[.62], top=[.28, .86], way=[(-1, 0, 0)], yaw=YAW['about'], go=(0, 1, 0), path=[(0, -.29, 0), (.25, -.27, .0), (.47, -.12, .16), (.62, .0, .34), (.8, .02, .46), (1.3, .02, .60), (2, .0, .68)],
+  keys=[(0, *combo.LOW), (.14, (.12, .94, .36), (-.35, -.1, .9)), (.28, (-.34, 1.04, .22), (-.75, .05, -.65)), (.50, (-.28, 1.12, .48), (-.9, .1, .35)), (.62, (.10, 1.18, .64), (-.1, .05, 1)), (.71, (.44, 1.18, .48), (.8, .08, .55)), (.86, (.60, 1.10, .06), (.7, -.05, -.7)), (1.1, (.54, .98, .04), (.65, -.35, -.4)), (1.7, *combo.LOW), (2, *combo.LOW)])
+P0 = F((-.11, .11, -.17), (-.47, .11, .17)); P1 = F((-.11, .13, -.17, 18), (-.47, .11, .17)); P2 = F((-.13, .15, -.15, 32), (.25, .11, .72)); P3 = F((-.13, .18, -.12, 45), (.25, .11, .72)); P4 = F((-.17, .11, 1.02), (.19, .11, .72))
+ABOUT = [
+ (0, (-.29, 0), P0, dict(hip=(.0, .92, 0), H=(2, 10, 0), C=(2, 14, 0), N=(2, -8, 0), LH=(-.32, .88, .08))),
+ (.28, (-.27, .01), P1, dict(hip=(.0, .85, .0), H=(5, -6, 0), C=(8, -52, -4), N=(4, 58, 0), LH=(-.44, 1.04, .02), eL=(-.6, -.1, -.9))),
+ (.45, (-.14, .14), {**P1, **fly('R', .16, .23, .48, 15)}, dict(hip=(.0, .82, .0), H=(6, 10, 2), C=(8, -44, -2), N=(4, 48, 0), LH=(-.50, 1.10, .06), eL=(-.6, -.1, -.9))),
+ (.62, (.0, .34), P2, dict(hip=(.0, .82, .04), H=(8, 18, 2), C=(11, -4, 5), N=(5, 6, 0), LH=(-.50, 1.06, -.06), eL=(-.7, -.1, -.8))),
+ (.74, (.02, .43), P2, dict(hip=(.0, .82, .05), H=(9, 32, 3), C=(14, 38, 9), N=(5, -20, 0), LH=(-.40, 1.02, .16))),
+ (.90, (.02, .49), P3, dict(hip=(.02, .82, .04), H=(8, 38, 3), C=(12, 60, 9), N=(3, -26, 0), LH=(-.22, 1.04, .38), eL=(-.7, -.2, .2))),
+ (1.15, (.02, .56), {**P3, **fly('L', -.18, .19, .52, 20)}, dict(hip=(.0, .87, .02), H=(5, 26, 1), C=(7, 38, 4), N=(2, -16, 0), LH=(-.28, 1.0, .24))),
+ (1.55, (.0, .67), P4, dict(hip=(.0, .92, 0), H=(2, 12, 0), C=(3, 18, 0), N=(2, -8, 0), LH=(-.32, .9, .10))),
+ (2., (.0, .68), P4, dict(hip=(.0, .92, 0), H=(2, 10, 0), C=(2, 14, 0), N=(2, -8, 0), LH=(-.32, .88, .08))),
+]
+# The parry. It is not a block: he goes to meet the blow, and his hips beat it aside, to his right or across to his left. What the beat leaves behind is the drawn-back arm of the riposte.
+GUARD = ((.17, 1.32, .46), (-.62, .72, .25))
+combo.CHAINS['beat'] = dict(sec=1.5, hit=[.16], top=[.34], way=[(-1, 0, 0)], go=(0, 1, 0), path=[(0, 0, 0), (.16, .0, .10), (.3, .02, .20), (.8, .02, .22), (1.5, .02, .22)],
+  keys=[(0, *GUARD), (.16, (.16, 1.44, .56), (-.45, .86, .22)), (.27, (.46, 1.46, .44), (.45, .86, .22)), (.40, (.56, 1.36, .20), (.80, .58, .05)), (.62, (.46, 1.32, .02), (.30, .22, .92)), (.82, (.36, 1.32, -.04), (-.05, -.03, 1)), (1.2, (.36, 1.32, -.04), (-.05, -.03, 1)), (1.5, (.36, 1.32, -.04), (-.05, -.03, 1))])
+combo.CHAINS['across'] = dict(sec=1.5, hit=[.16], top=[.34], way=[(1, 0, 0)], go=(0, 1, 0), path=[(0, 0, 0), (.16, .0, .10), (.3, -.02, .20), (.8, -.02, .22), (1.5, -.02, .22)],
+  keys=[(0, *GUARD), (.16, (.18, 1.42, .56), (.15, .96, .22)), (.27, (-.16, 1.42, .52), (-.55, .80, .22)), (.40, (-.30, 1.34, .34), (-.86, .48, -.10)), (.66, (-.24, 1.30, .38), (-.45, .30, .84)), (1.0, (-.18, 1.28, .40), (-.15, .10, .98)), (1.5, (-.18, 1.28, .40), (-.15, .10, .98))])
+Q0 = F((-.16, .11, .22), (.20, .11, -.24)); Q1 = {**Q0, **fly('L', -.17, .16, .36, -10)}; Q2 = F((-.18, .11, .52), (.20, .12, -.24, 12)); Q3 = F((-.18, .11, .52), (.20, .14, -.24, 22))
+BEAT = [
+ (0, 0, Q0, dict(hip=(.0, .86, -.02), H=(3, 14, 0), C=(4, 14, 0), N=(5, -8, 0), LH=(-.22, 1.24, .42), eL=(-.8, -.6, -.1))),
+ (.16, .10, Q1, dict(hip=(.0, .84, .0), H=(5, -4, 0), C=(5, -16, -2), N=(5, 12, 0), LH=(-.26, 1.24, .38), eL=(-.8, -.6, -.1))),
+ (.28, .19, Q2, dict(hip=(.0, .84, .03), H=(5, 20, 1), C=(3, 36, 3), N=(5, -20, 0), LH=(-.40, 1.14, .20), eL=(-.8, -.4, -.4))),
+ (.42, .21, Q2, dict(hip=(.01, .86, .02), H=(3, 30, 1), C=(-2, 58, 4), N=(5, -30, 0), LH=(-.38, 1.12, .26), eL=(-.8, -.4, -.2))),
+ (.82, .22, Q3, dict(hip=(.04, .83, -.05), H=(4, 40, 2), C=(2, 74, 5), N=(3, -30, 0), LH=(-.14, 1.28, .50), eL=(-.6, -.2, .2))),
+ (1.5, .22, Q3, dict(hip=(.04, .84, -.05), H=(4, 40, 2), C=(2, 74, 5), N=(3, -30, 0), LH=(-.14, 1.28, .50), eL=(-.6, -.2, .2))),
+]
+ACROSS = [
+ (0, 0, Q0, dict(hip=(.0, .86, -.02), H=(3, 14, 0), C=(4, 14, 0), N=(5, -8, 0), LH=(-.22, 1.24, .42), eL=(-.8, -.6, -.1))),
+ (.16, .10, Q1, dict(hip=(.0, .84, .0), H=(5, 20, 0), C=(5, 30, 2), N=(5, -16, 0), LH=(-.26, 1.18, .36), eL=(-.8, -.6, -.1))),
+ (.28, .19, Q2, dict(hip=(.0, .83, .03), H=(6, -10, -1), C=(8, -24, -3), N=(5, 14, 0), LH=(-.46, 1.04, .10), eL=(-.8, -.3, -.6))),
+ (.42, .21, Q2, dict(hip=(-.01, .83, .04), H=(6, -20, -1), C=(8, -46, -4), N=(4, 26, 0), LH=(-.48, 1.0, -.02), eL=(-.8, -.3, -.7))),
+ (.90, .22, Q3, dict(hip=(.0, .84, .02), H=(5, -14, 0), C=(6, -34, -2), N=(4, 20, 0), LH=(-.42, 1.02, .10), eL=(-.8, -.4, -.4))),
+ (1.5, .22, Q3, dict(hip=(.0, .85, .02), H=(5, -14, 0), C=(6, -34, -2), N=(4, 20, 0), LH=(-.42, 1.02, .10), eL=(-.8, -.4, -.4))),
+]
+# When it is over. The blade is laid flat in the crook of the left arm, shut in there, and drawn out clean to the hilt side; what is left goes off the point with a turn of the wrist. He breathes out and looks up.
+combo.CHAINS['wipe'] = dict(sec=4.2, hit=[1.9], top=[1.15, 2.65], way=[(-1, 0, 0)], go=(0, 1, 0), free=1, path=[(0, 0, 0), (4.2, 0, 0)],
+  keys=[(0, *combo.LOW), (.35, *combo.LOW), (.8, (.30, 1.12, .36), (-.45, .72, .52)), (1.15, (.04, 1.20, .40), (-.98, .06, -.12)), (1.45, (.04, 1.19, .40), (-.98, .04, -.12)), (1.9, (.34, 1.18, .40), (-.98, .06, -.14)), (2.3, (.64, 1.14, .26), (-.97, .10, .10)), (2.65, (.62, 1.02, .22), (.10, .15, .98)), (2.9, (.52, .88, .16), (.45, -.62, .64)), (3.5, *combo.LOW), (4.2, *combo.LOW)])
+W0 = F((-.17, .11, .17), (.19, .11, -.17)); crook = dict(eL=(-.7, -.7, .35))
+WIPE = [
+ (0, 0, W0, dict(hip=(.0, .92, 0), H=(2, 10, 0), C=(2, 14, 0), N=(2, -8, 0), LH=(-.32, .88, .08))),
+ (.35, 0, W0, dict(hip=(.02, .92, -.01), H=(2, 10, 0), C=(5, 14, 0), N=(8, -8, 0), LH=(-.30, .92, .14))),
+ (.80, 0, W0, dict(hip=(.03, .92, -.01), H=(2, 8, 0), C=(4, 8, 0), N=(14, -10, 0), LH=(-.10, 1.20, .40), **crook)),
+ (1.15, 0, W0, dict(hip=(.03, .92, -.01), H=(3, 2, 0), C=(8, -10, -2), N=(20, -14, 0), LH=(.03, 1.36, .24), **crook)),
+ (1.45, 0, W0, dict(hip=(.03, .915, -.01), H=(3, 2, 0), C=(10, -10, -2), N=(22, -14, 0), LH=(.02, 1.34, .20), **crook)),
+ (1.90, 0, W0, dict(hip=(.03, .915, -.01), H=(3, 8, 0), C=(9, 12, 0), N=(20, -18, 0), LH=(.02, 1.34, .22), **crook)),
+ (2.30, 0, W0, dict(hip=(.02, .92, -.01), H=(3, 14, 0), C=(6, 32, 2), N=(14, -22, 0), LH=(-.04, 1.32, .26), **crook)),
+ (2.65, 0, W0, dict(hip=(.0, .92, 0), H=(2, 14, 0), C=(3, 28, 2), N=(6, -16, 0), LH=(-.22, 1.12, .28))),
+ (2.90, 0, W0, dict(hip=(.0, .92, 0), H=(2, 12, 0), C=(4, 20, 1), N=(4, -12, 0), LH=(-.30, .96, .14))),
+ (3.50, 0, W0, dict(hip=(.0, .92, 0), H=(2, 10, 0), C=(5, 14, 0), N=(2, -8, 0), LH=(-.32, .88, .08))),
+ (4.20, 0, W0, dict(hip=(.0, .925, 0), H=(2, 10, 0), C=(0, 14, 0), N=(-2, -8, 0), LH=(-.32, .88, .08))),
+]
+# The back foot that a lunge leaves behind (polish.py `drag`): which, from, until.
+DRAGS = dict(heavy=[('L', 1.06, 1.72)], riposte=[('L', .75, 1.0)], combo=[('R', 3.55, 3.95)])
 # The game's clock against his, as the buttons bring one cut after another (src/render/body/blows.ts).
 WARP = dict(combo=[(0, .70), (.15, 1.0), (.30, 1.29), (.44, 1.55), (.59, 1.88), (.72, 2.09), (.89, 2.45), (1.05, 2.75), (1.36, 3.33), (1.67, 3.85), (2.0, 4.2), (2.4, 4.7)],
-            heavy=[(0, .53), (.24, .87), (.4, 1.09), (.68, 1.45), (1, 1.83), (1.5, 2.5)], riposte=[(0, .1), (.2, .5), (.46, .95), (.8, 1.35), (1.2, 1.85)])
+            heavy=[(0, .53), (.24, .87), (.4, 1.09), (.68, 1.45), (1, 1.83), (1.5, 2.5)], about=[(0, .25), (.16, .62), (.3, .9), (.66, 1.5), (.9, 1.9)], beat=[(0, .16), (.42, .9), (.8, 1.5)], across=[(0, .16), (.42, .9), (.8, 1.5)], wipe=[(0, 0), (4.2, 4.2)], riposte=[(0, .1), (.2, .5), (.46, .95), (.8, 1.35), (1.2, 1.85)])
 def whole(which, table):
-    """The table with the right hand put into it, and what the steel in it asks of that hand."""
-    M = dict(combo.CHAINS[which], path=[(t, 0, z) for t, z, *_ in table], sec=table[-1][0]); p = path(M); at = lambda t: min(p['n'] - 1, int(round(t * 30))); two = M.get('two', (9, 0)); keys, grips = [], []
-    for t, z, feet, pose in table:
-        i = at(t); q = lambda P: (-P[i, 0], P[i, 1], P[i, 2] - z); k = dict(pose, at=(0, z), RH=q(p['P']), **{a: (b[0], b[1], b[2] - z) if a in ('LF', 'RF') else b for a, b in feet.items()}); hold = two[0] <= t <= two[1]
+    """The table with the right hand put into it, and what the steel in it asks of that hand. A place is how far he has gone forward, or (right, forward). Where he turns, feet stay written on the ground and the rest against him."""
+    M = dict(combo.CHAINS[which]); two = M.get('two', (9, 0)); go = [(x if isinstance(x, tuple) else (0, x)) for _, x, *_ in table]; M.update(path=[(t, *g) for (t, *_), g in zip(table, go)], sec=table[-1][0]); p = path(M); at = lambda t: min(p['n'] - 1, int(round(t * 30))); keys, grips = [], []
+    for (t, _, feet, pose), (gx, gz) in zip(table, go):
+        i = at(t); a = -float(p['yaw'][i]); c, z = np.cos(a), np.sin(a); mine = lambda x, y, f: ((x - gx) * c - (f - gz) * z, y, (x - gx) * z + (f - gz) * c); q = lambda P: mine(-P[i, 0], P[i, 1], P[i, 2]); k = dict(pose, at=(gx, gz), RH=q(p['P']), **{n: mine(*b) if n in ('LF', 'RF') else b for n, b in feet.items()}); hold = two[0] <= t <= two[1]
+        if 'yaw' in M: k['yaw'] = np.degrees(a)
         if hold: k['LH'] = q(p['PL'])
         k.setdefault('eR', (.7, -.5, -.5)); k.setdefault('eL', (-.7, -.4, -.5)); held = any(abs(t - x) < .04 for x in (*M['hit'], *M['top'], 0, table[-1][0])); keys.append((t, k)); grips.append((p['R'][i] if held else None, p['RL'][i] if hold and held else None))
-    return Clip(keys=keys, grips=grips, few={t for t, _, feet, _ in table if not any(feet[k] in (20, 25, 15, 5) for k in ('fL', 'fR'))}, head=None, length=None, hits=M['hit'], steel=M['hit'], warp=WARP[which])
-CLIPS = dict(combo=whole('combo', COMBO), heavy=whole('heavy', HEAVY), riposte=whole('riposte', RIPOSTE))
+    return Clip(keys=keys, grips=grips, few={t for t, _, feet, _ in table if not any(feet[k] in (20, 25, 15, 5) for k in ('fL', 'fR'))}, head=None, length=None, hits=M['hit'], steel=M['hit'], drag=DRAGS.get(which, []), warp=WARP[which], yaw=YAW.get(which))
+CLIPS = dict(combo=whole('combo', COMBO), heavy=whole('heavy', HEAVY), riposte=whole('riposte', RIPOSTE), about=whole('about', ABOUT), beat=whole('beat', BEAT), across=whole('across', ACROSS), wipe=whole('wipe', WIPE))
