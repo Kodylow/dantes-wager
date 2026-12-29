@@ -1,0 +1,14 @@
+import type { Scene } from './types.ts';
+import wood from './wood.ts';
+import gate from './gate.ts';
+import limbo from './limbo.ts';
+import lust from './lust.ts';
+import gluttony from './gluttony.ts';
+import avarice from './avarice.ts';
+import styx from './styx.ts';
+import heresy from './heresy.ts';
+import violence from './violence.ts';
+import malebolge from './malebolge.ts';
+import cocytus from './cocytus.ts';
+import dis from './dis.ts';
+export const SCENES: Record<string, Scene> = Object.fromEntries([...wood, ...gate, ...limbo, ...lust, ...gluttony, ...avarice, ...styx, ...heresy, ...violence, ...malebolge, ...cocytus, ...dis].map(s => [s.id, s]));

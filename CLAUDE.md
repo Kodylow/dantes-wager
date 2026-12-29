@@ -1,0 +1,21 @@
+# Inferno
+Third-person action-adventure through Dante's Hell, in the browser. TypeScript, three.js 0.188 (`three/webgpu`, TSL), Vite. Read `docs/PLAN.md` for the design and `docs/SWARM.md` for how work is split.
+
+## Commands
+- `npm run check`: types and tests. Must pass before any commit.
+- `node tools/bot.ts <level|all> [seeds]`: the bot plays it. This is how you prove a level can be finished.
+- `node tools/shot.mjs <level> --at 0,3 --port 53xx --out shots/<you>`: bot-plays to those route points and photographs them. `--scene id:shot` photographs a cutscene. Open the images and look at them.
+
+## Architecture
+- `src/sim/` is the game. Pure, deterministic, fixed 1/60 s ticks. No three.js, DOM, `Date` or `Math.random`. All feel numbers are in `tuning.ts`.
+- `src/render`, `src/audio`, `src/ui` read sim state and events and never change gameplay.
+- `src/levels/<id>.ts` geometry, enemies, triggers and `route` (the critical path the bot must finish). `src/story/<id>.ts` cutscenes. `src/render/props/<id>.ts` set dressing.
+- `src/game.ts` is the only file that joins systems.
+
+## Rules
+- Everything is made with code. No downloaded models, textures, images, fonts or sounds.
+- Dante's words come from `content/poem/longfellow.json` with a `ref`; a test checks them verbatim. Anything we write is marked `ours`. Never put invented words in the mouth of the podcast; cite its page.
+- No human faces in close-up. Hoods, masks, silhouettes, backs, hands, stone.
+- Metres, seconds, Y up, yaw 0 faces -Z. Sprint 7.6 m/s; a sprint leap crosses about 6.5 m flat; walls over 2.6 m need `climb: true`.
+- Budget per view: 300 draw calls, 1.2M triangles. Merge static geometry, instance repeats, share materials.
+- Never weaken a test, threshold or bot to get a pass. Fix the game.
