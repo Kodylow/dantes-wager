@@ -1,12 +1,13 @@
-import { Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat } from 'three/webgpu';
+import { Data3DTexture, LinearFilter, RepeatWrapping, RGBAFormat } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 /**
- * The noise that three.js offers (`mx_noise_float` and its kin), worked out once into a volume and read from there: one look-up in place of eight hashes and gradients, for every pixel, for every use.
- * Same names, same hash, same scale, so a material changes over by changing its import, and its pattern stays where it was within 12 units of the origin of the noise. Past that it repeats, every 24 units (16 for the vectors).
- * For something read by few pixels, or that must never repeat, take three's own.
+ * The noise that three.js offers (`mx_noise_float` and its kin), worked out once into a volume and read from there: one look-up in place of eight hashes and gradients.
+ * Same names, same hash, same scale, so a material changes over by changing its import, and its pattern stays where it was within 8 units of the origin of the noise. Past that it repeats, every 16 units.
+ * Far off it fades to its mean, nought. So where a threshold on it cuts holes, nought must fall on the side that stays.
+ * For something read by few pixels, that must never repeat, or whose holes must show far off, take three's own.
  */
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { dot, float, fract, texture3D, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
+type N = any; const { dot, float, Fn, fract, max, smoothstep, step, texture3D, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 const rot = (x: number, k: number) => (x << k) | (x >>> (32 - k)), fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 /** Three's hash of a corner of the lattice. */
 export function hash(x: number, y: number, z: number): number {
@@ -34,23 +35,33 @@ export function bake(wide: number, FINE: number, shift = 0): Float32Array {
 }
 /** Second differences of a repeating volume along `step`: how it bends from one reading to the next. */
 const bend = (v: Float32Array, n: number, step: number): Float32Array => { const out = new Float32Array(v.length), whole = step * n; for (let i = 0; i < v.length; i++) { const k = Math.floor(i / step) % n; out[i] = v[k ? i - step : i - step + whole]! + v[k < n - 1 ? i + step : i + step - whole]! - 2 * v[i]!; } return out; };
-/** The volume for single noise repeats every WIDE units with FINE readings to the unit; the one for vectors every WIDE3. */
-const WIDE = 24, FINE = 4, WIDE3 = 16, FINE3 = 4;
+/** A volume repeats every WIDE units, with FINE readings to the unit. A quarter of a million small numbers: a card keeps that much close at hand, and more is slower. */
+const WIDE = 16, FINE = 4;
 /** What the volume holds. Reading in a straight line from value to value cuts the peaks and leaves an edge at every reading, which a relief taken from the slope shows as blocks. So each reading carries its bend along x, y and z as well, and `mx_noise_float` rounds the line by it: still one look-up. */
 export const curved = (wide = WIDE, fine = FINE): Float32Array[] => { const v = bake(wide, fine), n = wide * fine; return [v, bend(v, n, 1), bend(v, n, n), bend(v, n, n * n)]; };
 /** Made when a material first asks. Without a page there is nothing to draw, and the tests need not wait for it. */
-const volume = (n: number, make: () => Float32Array[]) => {
-  if (typeof document === 'undefined') { n = 1; make = () => [new Float32Array(1)]; }
-  const data = new Uint16Array(n * n * n * 4); make().forEach((b, k) => { for (let i = 0; i < b.length; i++) data[i * 4 + k] = DataUtils.toHalfFloat(b[i]!); });
-  const t = new Data3DTexture(data, n, n, n); t.type = HalfFloatType; t.format = RGBAFormat; t.minFilter = t.magFilter = LinearFilter; t.wrapS = t.wrapT = t.wrapR = RepeatWrapping; t.needsUpdate = true; return texture3D(t);
+const volume = (make: () => Float32Array[]) => {
+  let n = WIDE * FINE; if (typeof document === 'undefined') { n = 1; make = () => [new Float32Array(1)]; }
+  const data = new Uint8Array(n * n * n * 4); make().forEach((b, k) => { for (let i = 0; i < b.length; i++) data[i * 4 + k] = Math.max(0, Math.min(255, Math.round((b[i]! + 1) * 127.5))); });
+  const t = new Data3DTexture(data, n, n, n); t.format = RGBAFormat; t.minFilter = t.magFilter = LinearFilter; t.wrapS = t.wrapT = t.wrapR = RepeatWrapping; t.needsUpdate = true; return texture3D(t);
 };
 let one: N, three: N;
+/**
+ * three.js keeps no smaller copies of a volume, so far ground read it at random and waited on memory for every pixel: on an Apple chip that took seven times as long as three's own noise.
+ * But where a pixel spans half a unit the noise cannot be drawn, only shimmer. From there it goes to its mean, and every reading falls on one spot. So it costs the same near and far, a fifth of three's (tools/gpu/noise.mjs).
+ */
+const look = (all: N, at: N): N => all.sample(at.div(WIDE)).level(0).context(STILL).mul(2).sub(1);
 // `bumpMap` moves every look-up under it by a pixel to find a slope. It never could move three's noise, so it must not move this: many a level bumps by noise and was painted with that lying flat.
-const still = (n: N) => n.context({ forceUVContext: false, getUV: null }), scaled = (v: N, amplitude: N, pivot: N) => amplitude === 1 && pivot === 0 ? v : v.mul(amplitude).add(pivot);
-export const mx_noise_float = ((p: N, amplitude: N = 1, pivot: N = 0): N => {
-  const q = vec3(p), s = still((one ??= volume(WIDE * FINE, curved)).sample(q.div(WIDE)).level(0)), t = fract(q.mul(FINE).sub(0.5));
-  return scaled(s.x.sub(dot(t.mul(t.oneMinus()), s.yzw).mul(0.5)), amplitude, pivot);
-}) as unknown as typeof TSL.mx_noise_float;
-export const mx_noise_vec3 = ((p: N, amplitude: N = 1, pivot: N = 0): N => scaled(still((three ??= volume(WIDE3 * FINE3, () => [0, 8, 16].map(k => { const v = bake(WIDE3, FINE3, k), n = WIDE3 * FINE3, b = [bend(v, n, 1), bend(v, n, n), bend(v, n, n * n)]; /* No room for the bend here, so the peaks are raised by what the reading cuts on the average. */ return v.map((x, i) => x - (b[0]![i]! + b[1]![i]! + b[2]![i]!) / 12); }))).sample(vec3(p).div(WIDE3)).level(0)).xyz, amplitude, pivot)) as unknown as typeof TSL.mx_noise_vec3;
+const STILL = { forceUVContext: false, getUV: null };
+/** Reads `all` at `p` and hands the reading and its place to `make`. Vertices have no neighbours to measure a span by, and are few. */
+const calm = (all: N, p: N, make: (s: N, at: N) => N): N => Fn((builder: N) => {
+  const q = vec3(p).toVar(); if (builder.shaderStage !== 'fragment') return make(look(all, q).toVar(), q);
+  const span = max(q.dFdx().length(), q.dFdy().length()).toVar(), at = q.mul(step(span, 0.6)).toVar(); return make(look(all, at).toVar(), at).mul(smoothstep(0.6, 0.3, span));
+})();
+const scaled = (v: N, amplitude: N, pivot: N): N => amplitude === 1 && pivot === 0 ? v : v.mul(amplitude).add(pivot);
+export const mx_noise_float = ((p: N, amplitude: N = 1, pivot: N = 0): N => scaled(calm(one ??= volume(curved), p, (s, at) => { const t = fract(at.mul(FINE).sub(0.5)).toVar(); return s.x.sub(dot(t.mul(t.oneMinus()), s.yzw).mul(0.5)); }), amplitude, pivot)) as unknown as typeof TSL.mx_noise_float;
+/** No room for the bend with three in one, so the peaks are raised by what the straight reading cuts on the average. */
+const triple = () => [0, 8, 16].map(k => { const v = bake(WIDE, FINE, k), n = WIDE * FINE, b = [bend(v, n, 1), bend(v, n, n), bend(v, n, n * n)]; return v.map((x, i) => x - (b[0]![i]! + b[1]![i]! + b[2]![i]!) / 12); });
+export const mx_noise_vec3 = ((p: N, amplitude: N = 1, pivot: N = 0): N => scaled(calm(three ??= volume(triple), p, s => s.xyz), amplitude, pivot)) as unknown as typeof TSL.mx_noise_vec3;
 /** `octaves` is a plain number here: the readings are written out one after another. */
 export const mx_fractal_noise_float = ((p: N, octaves = 3, lacunarity = 2, diminish = 0.5, amplitude: N = 1): N => { let sum: N = null; for (let i = 0; i < octaves; i++) { const v: N = mx_noise_float(i ? vec3(p).mul(lacunarity ** i) : p).mul(diminish ** i); sum = sum ? sum.add(v) : v; } return (sum ?? float(0)).mul(amplitude); }) as unknown as typeof TSL.mx_fractal_noise_float;
