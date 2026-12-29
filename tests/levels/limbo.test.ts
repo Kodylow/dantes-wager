@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import limbo from '../../src/levels/limbo.ts';
+import { APART, H, looks, LETTERS, pol, R, secret, wallTop } from '../../src/levels/limbo/castle.ts';
+import { SCENES } from '../../src/story/index.ts';
+import { Sim } from '../../src/sim/sim.ts';
+import { EXPERT, play } from '../../src/bot/bot.ts';
+import { NO_INPUT, type Level } from '../../src/sim/types.ts';
+
+const upTo = (id: string, extra: Level['triggers'] = []): Level['triggers'] => [...limbo.triggers.filter(t => t.id === id), ...extra];
+describe('limbo', () => {
+  it('is finished on 20 of 20 seeds without a death', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(limbo, s), EXPERT, s); expect(r.ok && r.deaths === 0, JSON.stringify(r)).toBe(true); } }, 120_000);
+  it('has no enemies and no anger', () => { expect(limbo.enemies).toHaveLength(0); expect(limbo.ire).toBe(false); });
+  it('needs the wind: the organ cannot be crossed in still air', () => { const r = play(new Sim({ ...limbo, winds: [] }, 1), EXPERT, 1, 400); expect(r.ok).toBe(false); }, 60_000);
+  it('has a secret that can be climbed to', () => {
+    const l: Level = { ...limbo, spawn: secret.route[0].p, route: secret.route, triggers: upTo('none', [{ id: 'top', zone: { c: pol(APART.a, APART.r + 1, 0, APART.y + 1), h: { x: 3, y: 1.5, z: 3 } }, actions: [{ do: 'next', level: 'end' }] }]) };
+    for (let s = 1; s <= 5; s++) { const r = play(new Sim(l, s), EXPERT, s, 200); expect(r.ok, JSON.stringify(r)).toBe(true); }
+  });
+  it('cannot be left early: the stair stays shut until the summit has been seen', () => {
+    const s = new Sim({ ...limbo, spawn: { x: -24, y: -3.9, z: 186 }, triggers: limbo.triggers.filter(t => ['leave', 'exit', 'fallen'].includes(t.id)) });
+    for (let i = 0; i < 120; i++) s.step({ ...NO_INPUT, interact: i % 10 < 2 }); expect(s.cutscene).toBeNull(); expect(s.done).toBe(false);
+  });
+  it('is seven walls, each higher than the last, spelling its first word', () => {
+    expect(R.slice(1)).toHaveLength(7); for (let i = 1; i <= 7; i++) { expect(H[i]).toBeGreaterThan(H[i - 1]); expect(looks.filter(l => l.style === 'wall' && l.ring === i).length).toBeGreaterThanOrEqual(24); expect(wallTop(i)).toBeGreaterThan(H[i]); }
+    expect(LETTERS.map(l => l[0]).join('').toUpperCase()).toBe('LITTERA');
+  });
+  it('plays every scene it owns', () => { const used = new Set(limbo.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'cutscene' ? [a.id] : [])); for (const id of Object.keys(SCENES).filter(i => i.startsWith('limbo.'))) expect(used.has(id), id).toBe(true); expect(used.size).toBe(6); });
+});

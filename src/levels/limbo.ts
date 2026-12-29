@@ -24,7 +24,7 @@ export default level(k, {
     { id: 'poets', zone: zone(0, 1, 180, 90, 5, 6), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.poets' }, { do: 'objective', text: 'The first gate: Grammar' }, { do: 'hint', text: 'The stream bears you like firm ground. Climb the letters.' }] },
     cp('g1', zoneAt(0, R[1] - 1.8, 26, wallTop(1), 5, 3)),
     cp('c1', zoneAt(14, 139, 0, H[1], 12, 4), 'The second gate: Logic'),
-    cp('g2a', zoneAt(60, 142, 0, H[1], 8, 4), undefined, 'Each limb divides in two. One bears you, one is cut.'),
+    cp('g2a', zoneAt(60, 143, 0, H[1], 8, 4), undefined, 'Each limb divides in two. One bears you, one is cut.'),
     cp('c2', zoneAt(70, 117, 0, H[2], 12, 4), 'The third gate: Rhetoric'),
     cp('g3a', zoneAt(135, 115, -23, H[2], 8, 4)),
     cp('g3b', zoneAt(ROSTRA.a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 4, 3), undefined, 'You cannot see where you will land. Jump.'),

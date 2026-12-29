@@ -97,16 +97,16 @@ court(1, [[14, 139, 0, 0, 0], [18, 139, 1, 0.8, 8], [22, 139, 1.2, 5, 4], [25.6,
 // ---------------------------------------------------------------- II. Logic: the tree that divides by two. One limb bears; one is cut
 ring = 2;
 {
-  const a = G[2], b = H[1], r = 136;
-  go('run', a, 142, 0, b);
+  const a = G[2], b = H[1], r = 138;
+  go('run', a, 144, 0, b);
   block('tree', a, r, 0, b + 5, 3, 3, 5, { climb: true }); go('climb', a, r, 0, b + 5);
-  block('tree', a, r, 7, b + 8.4, 2.8, 2.8, 4.6, { climb: true }); block('dead', a, r, -7, b + 8, 2.8, 2.8, 4.2, { climb: true });
+  block('tree', a, r, 7, b + 8.4, 2.8, 2.8, 6.6, { climb: true }); block('dead', a, r, -7, b + 8, 2.8, 2.8, 4.2, { climb: true });
   go('climb', a, r, 7, b + 8.4);
-  block('tree', a, r, 0.4, b + 11.6, 2.8, 2.8, 4.4, { climb: true }); block('dead', a, r, 14, b + 11.4, 2.8, 2.8, 4.2, { climb: true });
-  go('climb', a, r, 0.4, b + 11.6);
-  block('tree', a, r - 1, -6.6, wallTop(2) + 0.3, 2.8, 2.8, 4.2, { climb: true }); block('dead', a, r + 0.5, 7.4, b + 14.6, 2.6, 2.6, 3, { climb: true });
-  go('climb', a, r - 1, -6.6, wallTop(2) + 0.3);
-  go('run', a, R[2] - 1.5, -6.6, wallTop(2));
+  block('tree', a, r - 5.4, 0.4, b + 11.6, 2.8, 2.8, 6.6, { climb: true }); block('dead', a, r - 1, 14, b + 11.4, 2.8, 2.8, 4.2, { climb: true });
+  go('climb', a, r - 5.4, 0.4, b + 11.6);
+  block('tree', a, r - 5.6, -6.8, wallTop(2) + 0.3, 2.8, 2.8, 6.6, { climb: true }); block('dead', a, r - 5.2, 7.6, b + 14.6, 2.6, 2.6, 3, { climb: true });
+  go('climb', a, r - 5.6, -6.8, wallTop(2) + 0.3);
+  go('run', a, R[2] - 1.5, -6.8, wallTop(2));
 }
 court(2, [[70, 117, 0, 0, 0], [76, 117, 1, 0.8, 9], [81, 117, 2.2, 5, 4], [85.4, 116, 3.2, 4, 3], [89.6, 118, 4.2, 4, 3], [94, 116, 3, 4, 3], [98.6, 117, 1.6, 5, 4], [104, 117, 0, 0, 0], [108, 117, 1, 0.8, 9], [112, 117, 1, 0.8, 9], [116, 117, 0, 0, 0]]);
 
@@ -116,8 +116,8 @@ export const ROSTRA = { a: G[3], r: 112.5, t: 14, y: H[2] + 23 };
 {
   const a = G[3], b = H[2], r = 109;
   go('run', a, r + 6, -23, b);
-  block('plinth', a, r, -23, b + 7.4, 4, 5, 7.4, { climb: true }); go('climb', a, r, -23, b + 7.4);
-  for (const [t, up] of [[-14.6, 7], [-6, 7.8], [3.2, 6.6]] as const) { block('prow', a, r + 0.5, t, b + up, 3.4, 6.4, 1.6); go('run', a, r + 1.6, t, b + up); }
+  block('plinth', a, r, -23, b + 9, 4, 5, 9, { climb: true }); go('climb', a, r, -23, b + 9);
+  for (const [t, up] of [[-14.6, 8.7], [-6, 9.6], [3.2, 8.6]] as const) { block('prow', a, r + 0.5, t, b + up, 3.4, 6.4, 1.6); go('run', a, r + 1.6, t, b + up); }
   block('rostral', a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 4.4, 4.4, 23, { climb: true }); go('climb', a, ROSTRA.r, ROSTRA.t, ROSTRA.y);
   go('leap', a, 94, ROSTRA.t - 4, H[3], 2);
 }
@@ -140,11 +140,11 @@ court(4, [[212, 76, 0, 0, 0], [220, 76, 1, 0.8, 8], [227, 76, 2.2, 5, 4], [234, 
 ring = 5;
 export const STAR = { a: G[5], r: 75, rho: 4.4 };
 {
-  const { a, r, rho } = STAR, b = H[4], tops = [4, 7.2, 10.2, 12.8, 15.2], P = [0, 1, 2, 3, 4].map(i => { const q = rad(90 + 72 * ((i * 2) % 5) - 36); return { t: Math.cos(q) * rho, r: r + Math.sin(q) * rho }; });
+  const { a, r, rho } = STAR, b = H[4], tops = [9, 10, 11, 12, 13], P = [0, 1, 2, 3, 4].map(i => { const q = rad(90 + 72 * ((i * 2) % 5) - 36); return { t: Math.cos(q) * rho, r: r + Math.sin(q) * rho }; });
   go('run', a, r + 6.5, -7, b);
   P.forEach((p, i) => {
     const q = i ? P[i - 1] : { t: -7, r: r + 6.5 }, yaw = Math.atan2(q.t - p.t, q.r - p.r);
-    block('prism', a, p.r, p.t, b + tops[i], 2.6, 2.6, tops[i], { climb: true, yaw }); go('climb', a, p.r, p.t, b + tops[i]);
+    block('prism', a, p.r, p.t, b + tops[i], 2.6, 2.6, tops[i], { climb: true, yaw }); go(i ? 'run' : 'climb', a, p.r, p.t, b + tops[i]);
   });
   go('run', a, R[5] - 1.5, P[4].t, wallTop(5));
 }
@@ -157,8 +157,8 @@ export const ORGAN = { a: G[6], r: 51.5, t: [-21.5, -9.5, 2.5, 14.5], y: [7, 7.6
   const { a, r, t, y } = ORGAN, b = H[5];
   go('run', a, r + 5, t[0] - 0.5, b);
   t.forEach((q, i) => { block('pipe', a, r, q, y[i], 3, 3, y[i] - b, { climb: i === 0 }); go(i ? 'gust' : 'climb', a, r, q, y[i]); });
-  block('pipe', a, r - 0.5, 22.2, wallTop(6) + 0.2, 3.2, 3.2, wallTop(6) + 0.2 - b, { climb: true }); go('climb', a, r - 0.5, 22.2, wallTop(6) + 0.2);
-  go('run', a + 24, R[6] - 1.6, 0, wallTop(6));
+  block('pipe', a, r - 2, 22.2, wallTop(6) + 0.2, 3.2, 3.2, wallTop(6) + 0.2 - b, { climb: true }); go('climb', a, r - 2, 22.2, wallTop(6) + 0.2);
+  go('run', a + 26, R[6] - 1.5, 0, wallTop(6)); go('run', a + 32, R[6] - 1.5, 0, wallTop(6));
 }
 court(6, [[375, 37, 0, 0, 0]]);
 
@@ -193,17 +193,17 @@ go('run', 0, 198, 0, 0); go('run', 0, 198, STAIR.x, 0); go('interact', 0, 185.6,
 
 // ---------------------------------------------------------------- the secret: one soul "alone, apart" (4.129), off the critical path
 ring = 3;
-export const APART = { a: 176, r: 95.5, y: H[3] + 25 };
+export const APART = { a: 176, r: 95.5, y: H[3] + 28 };
 /** Extra route for the test that proves the secret can be reached. */
 export const secret = new Kit();
 {
   const { a, r } = APART, b = H[3], add = (mode: RouteMode, t: number, dr: number, y: number) => { const p = pol(a, r + dr, t, y); secret.go(mode, p.x, y, p.z); };
   add('run', -21, 3, b);
-  block('apart', a, r, -17, b + 6, 2.4, 2.4, 6, { climb: true }); add('climb', -17, 0, b + 6);
-  block('apart', a, r, -8.4, b + 6.6, 2.2, 2.2, 1.6); add('run', -8.4, 0, b + 6.6);
-  block('apart', a, r + 5, -1, b + 12, 2.2, 2.2, 6.4, { climb: true }); add('climb', -1, 5, b + 12);
-  block('apart', a, r - 3, 3.2, b + 12.6, 2.2, 2.2, 1.6); add('run', 3.2, -3, b + 12.6);
-  block('apart', a, r - 3, 11.6, b + 18.6, 2.2, 2.2, 7, { climb: true }); add('climb', 11.6, -3, b + 18.6);
-  block('apart', a, r + 5, 9, b + 19.2, 2, 2, 1.4); add('run', 9, 5, b + 19.2);
+  block('apart', a, r, -17, b + 9, 2.4, 2.4, 9, { climb: true }); add('climb', -17, 0, b + 9);
+  block('apart', a, r, -8.4, b + 9.6, 2.2, 2.2, 1.6); add('run', -8.4, 0, b + 9.6);
+  block('apart', a, r + 5, -1, b + 15, 2.2, 2.2, 6.4, { climb: true }); add('climb', -1, 5, b + 15);
+  block('apart', a, r - 3, 3.2, b + 15.6, 2.2, 2.2, 1.6); add('run', 3.2, -3, b + 15.6);
+  block('apart', a, r - 3, 11.6, b + 21.6, 2.2, 2.2, 7, { climb: true }); add('climb', 11.6, -3, b + 21.6);
+  block('apart', a, r + 5, 9, b + 22.2, 2, 2, 1.4); add('run', 9, 5, b + 22.2);
   block('apart', a, r + 1, 0, APART.y, 4.6, 4.6, 7, { climb: true, id: 'apart' }); add('climb', 0, 1, APART.y);
 }
