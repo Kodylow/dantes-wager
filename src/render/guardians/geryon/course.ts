@@ -9,11 +9,11 @@ const M = new Matrix4(), Q = new Quaternion(), P = new Vector3(), S = new Vector
 export class Course {
   root = new Group(); private g: Geryon; private fire: InstancedMesh; private water: InstancedMesh; private fireK: Pair; private waterK: Pair; private stones: InstancedMesh; private motes: InstancedMesh; private seeds: Vector3[] = []; private glow: PointLight; private mist: Group; private hand: Mesh; tris = 0;
   constructor(g: Geryon) {
-    this.g = g; const rock = new Mesh(this.rocks(), stone()); rock.castShadow = rock.receiveShadow = true; this.root.add(rock); this.tris += rock.geometry.index!.count / 3;
+    this.g = g; const mat = stone(); for (const b of this.rocks()) { const rock = new Mesh(b, mat); rock.receiveShadow = true; rock.castShadow = b.userData.near; this.root.add(rock); this.tris += b.index!.count / 3; }
     const cyl = new CylinderGeometry(1, 1, 1, 28, 18, true), pool = (m: MeshBasicNodeMaterial, n: number) => { const i = new InstancedMesh(cyl, m, n); i.frustumCulled = false; i.instanceMatrix.setUsage(DynamicDrawUsage); this.root.add(i); return i; };
     this.fireK = pair(); this.waterK = pair();
     this.fire = pool(flame(this.fireK), 12); this.water = pool(fall(this.waterK), 12);
-    this.stones = new InstancedMesh(boulder(), rock.material as MeshStandardNodeMaterial, 14); this.stones.frustumCulled = false; this.stones.castShadow = true; this.root.add(this.stones);
+    this.stones = new InstancedMesh(boulder(), mat, 14); this.stones.frustumCulled = false; this.stones.castShadow = true; this.root.add(this.stones);
     const r = rng(5), dust = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), far = positionView.z.negate(); dust.colorNode = mix(color(0x55606e), color(0xb8642c), smoothstep(20, 80, positionWorld.y.sub(g.spec.p.y).negate())); dust.opacityNode = smoothstep(12, 34, far).oneMinus().mul(smoothstep(2, 6, far)).mul(0.5);
     this.motes = new InstancedMesh(new BoxGeometry(0.03, 0.03, 1), dust, 300); this.motes.frustumCulled = false; this.root.add(this.motes); for (let i = 0; i < 300; i++) this.seeds.push(new Vector3(r() * 60, r() * 44, r() * 60));
     this.glow = new PointLight(0xff7a2a, 0, 38, 1.6); this.root.add(this.glow);
@@ -23,12 +23,12 @@ export class Course {
     this.hand = new Mesh(new BufferGeometry(), ink); const nv = 26 * 2 + 14; this.hand.geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(nv * 3), 3).setUsage(DynamicDrawUsage)); this.hand.geometry.setAttribute('k', new Float32BufferAttribute(new Float32Array(nv), 1).setUsage(DynamicDrawUsage)); const idx: number[] = []; for (let i = 0; i < 25; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); for (const b of [52, 59]) for (let i = 0; i < 2; i++) idx.push(b + i * 2, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 3, b + i * 2 + 2); idx.push(56, 57, 58, 63, 64, 65);
     this.hand.geometry.setIndex(idx); this.hand.frustumCulled = false; this.hand.renderOrder = 6; this.hand.position.z = 0.1; this.mist.add(sheet, this.hand); this.root.add(this.mist);
   }
-  /** One mesh for all the stone, cut to the very limbs the sim collides with, and some more on the walls to measure speed by. */
+  /** The stone, in pieces along the way so that what is out of sight costs nothing; cut to the very limbs the sim collides with, and some more on the walls to measure speed by. */
   private rocks() {
-    const pos: number[] = [], idx: number[] = [], mark: number[] = [], g = this.g, r = rng(77);
+    const PIECE = 50, g = this.g, r = rng(77), parts = Array.from({ length: Math.ceil((g.spiral + 1) / PIECE) * 2 }, () => ({ pos: [] as number[], idx: [] as number[], mark: [] as number[] }));
     const limb = (s: number, l: Limb, seed: number, thick = 1.25, peril = 1) => {
-      const fall = peril ? g.slope(s) : 0, c2 = 1 / (1 + fall * fall);
-      const len = Math.hypot(l[3] - l[0], l[4] - l[1]), ball = len < 0.01, RN = ball ? 10 : Math.max(7, Math.ceil(len / 0.8) + 5), SN = 16, first = pos.length / 3, ux = ball ? 1 : (l[3] - l[0]) / len, uy = ball ? 0 : (l[4] - l[1]) / len;
+      const { pos, idx, mark } = parts[clamp(Math.floor(s / PIECE), 0, parts.length / 2 - 1) * 2 + peril], fall = peril ? g.slope(s) : 0, c2 = 1 / (1 + fall * fall);
+      const len = Math.hypot(l[3] - l[0], l[4] - l[1]), ball = len < 0.01, RN = ball ? 10 : Math.max(7, Math.ceil(len / 0.8) + 5), SN = peril ? 16 : 11, first = pos.length / 3, ux = ball ? 1 : (l[3] - l[0]) / len, uy = ball ? 0 : (l[4] - l[1]) / len;
       for (let i = 0; i <= RN; i++) {
         const u = i / RN, span = len + l[2] * 0.9 + l[5] * 0.9, q = u * span - l[2] * 0.9, t = len ? clamp(q / len, 0, 1) : 0.5, cap = q < 0 ? Math.sqrt(Math.max(0, 1 - (q / (l[2] * 0.95)) ** 2)) : q > len ? Math.sqrt(Math.max(0, 1 - ((q - len) / (l[5] * 0.95)) ** 2)) : 1, R = (l[2] + (l[5] - l[2]) * t) * cap;
         for (let j = 0; j < SN; j++) {
@@ -39,7 +39,7 @@ export class Course {
     };
     g.obstacles.forEach((o, i) => o.rock.forEach((l, j) => { limb(o.s, l, i * 7.3 + j); const e = l[0] >= 18 ? [l[0], l[1], l[2]] : l[3] >= 18 ? [l[3], l[4], l[5]] : null; if (e) limb(o.s, [e[0], e[1], e[2] * 0.95, 27, e[1] - 1, e[2] * 1.4], i * 5.1 + j); }));
     for (let i = 0; i < 110; i++) { const s = 24 + (g.spiral - 30) * i / 110 + r() * 6, y = (r() - 0.5) * 30, R = 1.4 + r() * 2.2; if (g.obstacles.some(o => o.rock.length && Math.abs(o.s - s) < 5)) continue; limb(s, [25, y - 2.5, R * 2.2, 14.6 - R - r(), y + r() * 2, R * 0.25], i * 3.1 + 50, 1.5, 0); }
-    const b = new BufferGeometry(); b.setAttribute('position', new Float32BufferAttribute(pos, 3)); b.setAttribute('peril', new Float32BufferAttribute(mark, 1)); b.setIndex(idx); b.computeVertexNormals(); return b;
+    return parts.map((q, i) => ({ ...q, near: i % 2 === 1 })).filter(q => q.idx.length).map(({ pos, idx, mark, near }) => { const b = new BufferGeometry(); b.setAttribute('position', new Float32BufferAttribute(pos, 3)); b.setAttribute('peril', new Float32BufferAttribute(mark, 1)); b.setIndex(idx); b.computeVertexNormals(); b.userData.near = near; /* ledges on the wall cast no shadow */ return b; });
   }
   update(dt: number, clock: number) {
     const g = this.g; let nf = 0, nw = 0, ns = 0, near = 0; const lit = new Vector3();
