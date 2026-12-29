@@ -59,7 +59,7 @@ export class Place {
   }
   private async load(sun: DirectionalLight, spare: Light[]) {
     const F = await fetchPlace(); if (!F.scene) throw new Error('no geometry'); if (this.dead) return;
-    const near: Light[] = [sun, ...this.lamps, ...spare], beyond: Light[] = [sun], /* No fire of the court reaches past its walls. */ mats = new Map<string, MeshStandardNodeMaterial>(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; sun.shadow.camera.layers.enable(UNSEEN); this.bin.push(ghost);
+    const near: Light[] = [sun, ...this.lamps, ...spare], beyond: Light[] = [sun], /* No fire of the court reaches past its walls. */ heaps: Mesh[] = [], mats = new Map<string, MeshStandardNodeMaterial>(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; sun.shadow.camera.layers.enable(UNSEEN); this.bin.push(ghost);
     F.scene.updateMatrixWorld(true);
     F.scene.traverse(o => {
       const m = o as Mesh; if (!m.isMesh) return; const name = m.userData.skin ??= (m.material as Material).name, far = m.name.startsWith('far') || m.parent?.name === 'far', L = LOOKS[name] ?? LOOKS.stone;
@@ -70,9 +70,9 @@ export class Place {
       // Every piece has its middle at the court's, so three.js cannot tell near from far and would shade much that is then covered. Figures first, then what stands in front of what.
       m.renderOrder = far ? 40 : L.map === 'cliff' ? 30 : L.floor ? 20 : lit === 'walls' ? 15 : 10;
     });
-    // The heaps of rubble, the crag and the plain forms that throw the court's shadows lie all round it. Cut into lumps, only those that the lens, or that side of a fire, looks at are drawn.
-    const cut: [Mesh, number][] = []; F.scene.traverse(o => { const m = o as Mesh, n = m.isMesh ? (m.geometry.index ?? m.geometry.getAttribute('position')).count / 3 : 0; if (n && m.material === ghost) cut.push([m, 2200]); else if (/^(rubble|cliff|stone|iron)/.test(m.name) && n > 12000) cut.push([m, 7000]); });
-    for (const [m, few] of cut) { m.geometry.computeBoundingSphere(); const r = m.geometry.boundingSphere!.radius; split(m, few, r * 0.35); }
+    // The heaps of rubble lie all round the court, so they are cut into a few lumps and those out of sight are left out. Every lump is one more thing to hand to the card, and that costs a frame more than the
+    // triangles do: what is under 50,000 of them is handed over whole.
+    F.scene.traverse(o => { const m = o as Mesh; if (m.isMesh && m.material !== ghost && (m.geometry.index ?? m.geometry.getAttribute('position')).count > 150000) heaps.push(m); }); for (const m of heaps) split(m, 26000, 1);
     for (const t of F.all) this.bin.push(t); this.root.add(F.scene); this.stands = true;
   }
   /** One material: scanned colour, slopes and roughness, the baked light, and a reflection of the court that the baked light dims where little reaches. */
