@@ -550,5 +550,13 @@
     "source": "https://polyhaven.com/a/cliff_side",
     "licence": "CC0-1.0",
     "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "sound/dante.flac",
+    "title": "Dante's voice, made with Qwen3-TTS",
+    "author": "Qwen team",
+    "source": "https://github.com/QwenLM/Qwen3-TTS",
+    "licence": "Apache-2.0",
+    "changed": "Spoken by tools/voice/speak.py in a voice designed from a written description, which copies nobody's, then lowered, levelled and joined into one file."
   }
 ]

@@ -14,6 +14,7 @@ import { FoeReader } from '../body/cue.ts';
 import { DUEL } from '../body/scene.ts';
 import { named, when } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
+import { SHOW } from '../fight/execution.ts';
 import type { Burst, Scenery } from './scenery.ts';
 import type { Knock, Wreck } from './wreck.ts';
 import { film, read, rows, sheet, skinOf, type Film } from './film.ts';
@@ -26,7 +27,7 @@ const STAND_IN: [RegExp, string, number?][] = [[/\/(held|kneel|spared)$/, 'broke
 /** The bone at each cut, and the one behind it: that way it spurts. */
 const STUMP: Record<Lost, [string, string]> = { head: ['Neck1', 'Chest'], armL: ['LeftShoulder', 'Chest'], armR: ['RightShoulder', 'Chest'], legL: ['LeftLeg', 'Spine2'], legR: ['RightLeg', 'Spine2'], half: ['Spine1', 'Hips'] };
 class One {
-  read = new FoeReader(); clip = ''; t = 0; was = 0; now = 0; fade = 0; over = 0.1; phase = Math.random(); gait = ''; x = 0; z = 0; vx = 0; vz = 0; seen = false; wet = 0; flash = 0; hp = 0; root = new Object3D(); row = -1; wreck = -1; lying = 0; actor: Actor | null = null; size: number; seed: number; e: Enemy; dt = 0; shown = false; live = false; tilt = 0; /** Seconds it goes on bleeding, where it last left a smear, and whether it lies in its own blood. */ bleed = 0; scare = 0; sx = 0; sz = 0; pooled = false;
+  read = new FoeReader(); clip = ''; t = 0; was = 0; now = 0; fade = 0; over = 0.1; phase = Math.random(); gait = ''; x = 0; z = 0; vx = 0; vz = 0; seen = false; wet = 0; flash = 0; hp = 0; root = new Object3D(); row = -1; wreck = -1; lying = 0; actor: Actor | null = null; size: number; seed: number; e: Enemy; dt = 0; shown = false; live = false; tilt = 0; /** Seconds it goes on bleeding, where it last left a smear, and whether it lies in its own blood. */ bleed = 0; scare = 0; sx = 0; sz = 0; pooled = false; /** He died in a long finisher: it has bled him, and he lies as it left him. */ told = false;
   constructor(e: Enemy) { this.e = e; this.seed = hash(e.id); this.size = 0.9 + 0.3 * hash(e.id + 'h') ** 1.5; this.phase = hash(e.id + 'p'); this.hp = e.hp; }
 }
 export class Legion {
@@ -47,7 +48,7 @@ export class Legion {
   /** Two in five carry a sword from some old field, and one in ten nothing but its claws. */
   private armed(o: One, dead: boolean): Host | null { const k = o.seed * 5.77 % 1; return k < 0.1 ? null : k < 0.5 ? dead ? this.deadSwords : this.swords : dead ? this.deadArms : this.arms; }
   /** How far a body has to be seen through because it stands between the eye and Dante. */
-  private through(p: V3, eye: V3): number { const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; return u < 0 || u > l - 0.5 ? 0 : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
+  private through(p: V3, eye: V3): number { const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; const show = this.sim.horde.awed; /* Nobody stands before a long finisher. */ return u < 0 || u > l - (show ? -0.6 : 0.5) ? 0 : show ? clamp((1.7 - off) / 0.4, 0, 1) : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
   /** Settled once the dead can tumble. */ readonly coming: Promise<void>;
   /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
   /** What stood about and burst in the last frame, for dust and noise. */ get bursts(): readonly Burst[] { return this.scenery?.bursts ?? []; }
@@ -94,8 +95,8 @@ export class Legion {
   /** Down it goes: from here on it is a thing. */
   private drop(o: One) {
     const e = o.e; if (!this.free.length) { let k = this.laid.findIndex(l => l.wreck < 0 || this.wreck!.asleep(l.wreck)); if (k < 0) k = 0; this.lift(this.laid.splice(k, 1)[0]!); } o.row = this.free.pop()!; this.laid.push(o); const bones = this.stand(o);
-    const hard = clamp((e.blow?.force ?? 1) / 4, 0.3, 1.6), torn = e.lost.length; this.cut(o, torn ? 60 : 26, hard + (torn ? 0.6 : 0)); if (e.blow) this.gore.wall({ x: o.root.position.x, y: o.root.position.y + 1.2, z: o.root.position.z }, e.blow.x, e.blow.z, torn ? 1.5 : 0.9); o.bleed = torn ? 1.7 : 0; o.pooled = false; o.sx = o.root.position.x; o.sz = o.root.position.z;
-    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, blow: e.blow && { ...e.blow, force: clamp(2 + e.blow.force * 2, 3, 13) }, lost: e.lost, size: o.size }); }
+    const hard = clamp((e.blow?.force ?? 1) / 4, 0.3, 1.6), torn = e.lost.length; if (!o.told) this.cut(o, torn ? 60 : 26, hard + (torn ? 0.6 : 0)); if (e.blow && !o.told) this.gore.wall({ x: o.root.position.x, y: o.root.position.y + 1.2, z: o.root.position.z }, e.blow.x, e.blow.z, torn ? 1.5 : 0.9); o.bleed = torn ? 1.7 : 0; o.pooled = false; o.sx = o.root.position.x; o.sz = o.root.position.z;
+    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, blow: o.told ? null : e.blow && { ...e.blow, force: clamp(2 + e.blow.force * 2, 3, 13) }, lost: e.lost, size: o.size }); }
     const F = this.F, inv = new Matrix4(), b = new Matrix4(); if (o.wreck < 0) for (let i = 0; i < F.names.length; i++) { b.fromArray(bones, i * 16); inv.fromArray(F.inverses, i * 16); rows(b.multiply(inv), this.down, (o.row * F.wide + i * 3) * 4); }
   }
   private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; this.all.delete(o.e.id); }
@@ -111,7 +112,7 @@ export class Legion {
     const s = this.sim, H = this.hosts(); this.box.visible = !hidden; for (const h of H) h.begin(); const live: [number, One][] = [];
     for (const o of this.all.values()) {
       const e = o.e; if (o.row >= 0) continue; if (e.state === 'dormant' || !o.live && !o.shown) { o.seen = false; o.clip = ''; continue; }
-      const held = e.state === 'held' && ready('fiend') || !!o.actor && e.state === 'dead' && e.t < 0.3 && s.player.fin?.foe === e.id; if (held) { this.figure(o); if (o.actor) { o.read.read(e, o.dt, DUEL.bout); o.live = false; o.shown = true; continue; } }
+      const held = e.state === 'held' && ready('fiend') || !!o.actor && e.state === 'dead' && (e.t < 0.3 && s.player.fin?.foe === e.id || SHOW.owns(s, e.id)); if (held && SHOW.owns(s, e.id)) o.told = true; if (held) { this.figure(o); if (o.actor) { o.read.read(e, o.dt, DUEL.bout); o.live = false; o.shown = true; continue; } }
       if (e.state === 'dead') { if (o.live || o.shown) { o.wet = 0.38 + 0.16 * o.seed; this.drop(o); this.gone(o); } continue; } this.gone(o); if (o.live) this.act(o); o.shown = true; live.push([hdist(o.root.position, eye), o]); o.live = false;
     }
     live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye)) return; const k = this.through(o.root.position, eye); L.gone = -k; if (k > 0.02 && this.veil.n < 8) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); if (h === this.near) this.shade.put(L); });

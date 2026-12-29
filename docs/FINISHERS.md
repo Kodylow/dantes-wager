@@ -9,8 +9,11 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
    - `verdict`: what Dante says. `says` are line ids of `src/story/verdicts.ts`; `blow` is the place in `stops` of the blow that ends the sentence; `after: true` is said over the body.
    - `shots`: from 0 to `dur` without a gap. The stage: he starts at the origin looking along -Z, his right is +X, the foe is at z = -gap.
 2. `src/render/body/executions/<id>.ts`: `export const <id>: Cut`, and a line in `index.ts`.
-   - Recorded: `takes: takes('<id>', dur)`. The clips are `finish/<id>/hero` in hero.glb and `finish/<id>/foe` in the foe's file, on one clock, and are shown exactly as recorded. `binds` then only moves swords: `{ do: 'carry', of: 'foe', by: 'hero.L', from, to }` puts the foe's sword in his left hand.
+   - Recorded: `takes: takes('<id>', [[0, 0], [dur, dur]], fallen)`, each pair a second of the finisher and a second of the clip; `fallen`, if it ends on the ground, is when it starts to go down. The clips are `finish/<id>/hero` in hero.glb and `finish/<id>/foe` in the foe's file, on one clock, and are shown exactly as recorded. `binds` then only moves swords and fingers: `{ do: 'carry', of: 'foe', by: 'hero.L', from, to }` puts the foe's sword in his left hand.
    - Keyed: `hero: H(bars, leftFoot, rightFoot)`, `foe: F(...)` from `kit.ts`, and `binds` for every contact (`bind.ts` has the list).
+   - Both, which has given the best so far: `takes: { hero: act([...], go), foe: act([...]) }`. A recorded blow opens it and often ends it (`{ at, clip: 'hero/heavy', hit: [3.3, 0.84] }`: the clip's own contact at 0.84 s falls on 3.3), and `clip: null` hands the body to the keys between. `go` moves a recorded body about the stage: `[second, degrees left, right, up, back]`.
+   - Somebody on a blade: `{ do: 'ride', who: 'foe', frame: 'hero.blade', ... }`. Its hips are placed on the steel and go where it goes. By the neck in a fist: `hang`. A sword left standing in something: `sword` along a path, then `leave`.
+   - `lost` on a beat before `kill` takes that off a foe that still lives. After `kill` no beat has `ticks`: the death is the last thing that stops the world.
 3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`.
 
 The clock is `sim.player.t`, in seconds of the clip, and the id is `sim.player.fin.id`. Slow motion changes how fast that clock runs (`pace(entry, t)`), never the clock's meaning.
@@ -19,6 +22,7 @@ The clock is `sim.player.t`, in seconds of the clip, and the id is `sim.player.f
 Open the pictures and look at them; port, folder and size are options.
 - `node tools/execution.mjs <id> --at 0.3,0.7,1.5`: moments through its own camera, on one sheet.
 - `--view side|other|front|back|top|quarter --light 1`: from a fixed place, to judge the bodies. Do this first.
+- `--level violence --spot 2.5,-46,-263.5,45`: somewhere else, for a drop or a pool. Four numbers: the foe's place, and which way Dante faces.
 - `--film`: an mp4 as it is seen, stops and slow motion included, and a sheet of five frames a second.
 
 It runs in the arena through the real game, whether or not the sim offers it yet.
@@ -31,3 +35,5 @@ It runs in the arena through the real game, whether or not the sim offers it yet
 - The rest is weight: a stop on each contact, dust where a knee lands, blood that goes the way the blade went.
 - No human faces close: hoods, helms, hands, backs.
 - With reduced motion the player drops the shortest cuts, the shake, the roll and the soft focus by itself.
+
+Two effects reach past their own beat. `pour` lights the foe from within (`look.fire` in `skin.ts`): it runs from the throat to the belly in 0.75 s, and lasts until the `burst`. A kill beat's `way` is a throw as well as a direction: length 1 is a common blow, and `furnace` throws half a body with 2.6.
