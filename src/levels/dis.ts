@@ -35,7 +35,7 @@ put('a', 'ice', -4, 1, 270, 12, 0.9, 1.2, { yaw: 0.1 }); put('a', 'ice', 15, 4, 
 plain(257.2, 240); save('cp-floes', 0, 1, 252, 84, 6, 8); fin(-1, 0, 250.6); k.go('run', -5, 0, 249); fin(-9, 0, 243); k.go('run', -5.6, 0, 242);
 for (const [x, y, z, w, d] of [[-7, 0.5, 232.6, 6, 6], [-1, -0.6, 223.4, 6, 5.4], [6, 0.7, 214.4, 6, 5.6]]) { put('a', 'ice', x, y, z, w, d, 24, { climb: true }); k.go('run', x, y, z); }
 put('a', 'ice', 1, 2.4, 221.6, 1.8, 1.2, 4, { climb: true });
-plain(207.4, 37); k.go('run', 5, 0, 204.5); fin(4, 0, 202.6);
+plain(207.4, 37); k.go('run', 5, 0, 204.5); fin(4, 0, 203.4);
 put('a', 'void', 0, -22, 252, 84, 100, 3);   // the crevasses have a floor, and it is not kind
 for (const x of [-45, 45]) put('a', 'ice', x, 9, 196, 7, 320, 12); put('a', 'ice', 0, 9, 355, 90, 6, 12);   // pressure ridges shut in the plain
 // The crest, where the fog opens.
@@ -64,7 +64,7 @@ const LEE = [0.13, 0.285, 0.44, 0.56, 0.68, 0.8, 0.9];
 /** Matted fell and frost across the arm: things to vault without breaking stride, or to crouch behind when the wings open. */
 for (const f of LEE) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01); put('a', 'fell', a.p.x, a.p.y + 1.15, a.p.z, a.w * 1.05, 0.9, 1.6, { yaw: 0.25 * Math.sin(f * 40) + Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) }); }
 { const a = armAt(armU(0.05)).p, b = armAt(armU(0.6)).p; save('cp-hand', a.x, a.y + 1, a.z, 14, 5, 10, 'He does not know you are here. He only labours.'); save('cp-elbow', b.x, b.y + 1, b.z, 20, 6, 8); }
-put('a', 'hide', -50, 40, 4, 27, 20, 14, { climb: true }); k.go('run', -50, 40, 7);
+put('a', 'hide', -50, 40, -1, 27, 20, 14, { climb: true }); k.go('run', -50, 40, 7);
 scene('dis-mouths', -50, 42, 5, 26, 6, 12, 'Leap when the wings stand open');
 
 // ---- 3. "From fell to fell descended downward then / Between the thick hair and the frozen crust" (34.74-75) -------------
@@ -107,6 +107,8 @@ const FLOOR = TOMB.foot;
 put('b', 'rock', 30, FLOOR, 41, 22, 11, 12, { climb: true }); k.go('climb', 30, FLOOR, 38.5); k.go('run', 31, FLOOR, 43);
 scene('dis-legs', 31, FLOOR + 1, 42, 22, 5, 8, 'Find the stream you can hear but not see');
 
+put('b', 'void', 74, FLOOR - 2, 50, 60, 60, 4); put('b', 'void', 4, FLOOR - 2, 64, 80, 34, 4);   // the cave floor under the stepping stones
+
 // ---- 6. "Not any palace corridor ... with floor uneven and unease of light" (34.97-99) -----------------------------------
 put('b', 'rock', 47, FLOOR + 0.8, 45, 9, 11, 8, { climb: true }); k.go('run', 47, FLOOR + 0.8, 45);
 put('b', 'rock', 58.4, FLOOR + 1.8, 48, 6, 9, 8, { climb: true }); k.go('run', 58.4, FLOOR + 1.8, 48);
@@ -142,5 +144,5 @@ const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 
 k.prop('dis.world', 0, 0, 0);
 export default level(k, {
   id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, 344), yaw: 0, ire: false, killY: CENTRE - 56,
-  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-48.6, -14, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
+  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
 });
