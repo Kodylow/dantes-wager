@@ -46,6 +46,8 @@ Build against these now, with a fallback. The integration thread adds them right
 - **Verbs given and taken by triggers.** The push brings a trigger action for this, so a level can take sprint, attack and the great leap one at a time.
 - **Causes of harm.** The sim's `hurt` and `death` events carry `cause` (such as `fall`, `cold`, an enemy kind or a hazard id), so playtest reports can name it.
 
+Prefix every scene id with its level (`lust-francesca`): two scenes with one id silently become one, and the lab reports it as broken.
+
 ## Limits that keep twelve levels fixable
 - Flat gaps on the main route: 6 m at most in still air, 10 m on a tailwind of strength 12. The bot's tested limits are 7 m and 11 m.
 - Never copy a number out of `tuning.ts` into a level.
@@ -53,7 +55,7 @@ Build against these now, with a fallback. The integration thread adds them right
 - At most 300 draw calls and 1.2M triangles in any view.
 
 ## Before you ask for a merge
-1. `npm run check` passes, and the bot finishes your level on 20 of 20 seeds.
+1. `npm run check` passes, and the bot finishes your level on 20 of 20 seeds. Run the playtest lab on your level (`tools/lab/README.md`): nothing broken, and an answer for each thing it says to look at. The same checks run on every pull request.
 2. You looked at screenshots of at least six route points and every shot of every scene, and fixed what looked like plastic, a primitive or a template.
 3. An agent who built none of it has played it by bot and picture and tried to break it. Give its findings, including what you did not fix.
 4. The pull request says what is weakest. "Looks good" is not evidence.

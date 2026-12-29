@@ -1,0 +1,90 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main, claude/project-thread-00zaqh]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  PLAYWRIGHT: "1.63.0"
+jobs:
+  check:
+    name: Types, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      levels: ${{ steps.levels.outputs.levels }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # A shared change tests every level; a change to one level tests that level.
+      - name: Choose the levels to play
+        id: levels
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE" ]; then git diff --name-only --no-renames "$BASE...HEAD" > /tmp/changed; else echo package.json > /tmp/changed; fi
+          levels=$(node tools/lab/affected.ts < /tmp/changed); echo "levels=$levels" | tee -a "$GITHUB_OUTPUT"
+      - run: npm run check
+      - run: npm run build
+        if: ${{ !cancelled() }}
+  play:
+    name: Play ${{ matrix.level }}
+    needs: check
+    # Runs even when a test failed: a broken level is when the report is most useful.
+    if: ${{ !cancelled() && needs.check.outputs.levels != '' && needs.check.outputs.levels != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        level: ${{ fromJSON(needs.check.outputs.levels) }}
+    env:
+      LEVEL: ${{ matrix.level }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - uses: actions/cache@v6
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ runner.os }}-${{ env.PLAYWRIGHT }}" }
+      - run: npx playwright install --with-deps chromium
+      - name: Five kinds of player, many seeds
+        run: node tools/lab/run.ts "$LEVEL"
+      - name: Pictures and draw calls
+        if: ${{ !cancelled() }}
+        run: node tools/lab/pictures.mjs "$LEVEL"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "lab-${{ matrix.level }}", path: "shots/lab/*.*", retention-days: 7, if-no-files-found: ignore }
+  report:
+    name: Playtest report
+    needs: [check, play]
+    if: ${{ !cancelled() && needs.play.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LEVELS: ${{ needs.check.outputs.levels }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { pattern: lab-*, path: shots/lab, merge-multiple: true }
+      # Fails when something is broken or a level sent back no results.
+      - run: |
+          mkdir -p shots/lab
+          status=0; node tools/lab/report.ts "$(jq -r 'join(",")' <<< "$LEVELS")" || status=$?
+          [ -f shots/lab/report.md ] && cat shots/lab/report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: playtest-report, path: "shots/lab/*.*", retention-days: 14 }
