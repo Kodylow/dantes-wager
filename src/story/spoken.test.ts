@@ -11,7 +11,7 @@ afterEach(() => { for (const k of made.splice(0)) delete RECORDED[k]; });
 
 describe('the poem said aloud', () => {
   it('has a file for every recording, and a recording for every file', () => {
-    expect(existsSync(DIR) ? readdirSync(DIR).map(f => f.replace(/\.mp3$/, '')).sort() : []).toEqual(Object.keys(RECORDED).sort());
+    expect(existsSync(DIR) ? readdirSync(DIR).filter(f => f !== 'credit.json').map(f => f.replace(/\.mp3$/, '')).sort() : []).toEqual(Object.keys(RECORDED).sort());
   });
   it('is heard in some scene, each of them', () => {
     const lines = new Set(Object.values(SCENES).flatMap(s => s.shots.flatMap(x => x.line ? [keyOf(x.line)] : []))); expect(Object.keys(RECORDED).filter(k => !lines.has(k))).toEqual([]);
