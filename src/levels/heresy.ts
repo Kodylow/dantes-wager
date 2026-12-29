@@ -2,6 +2,15 @@ import type { Mood } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { BREATHS, PLAN } from './heresy/plan.ts';
 
+/** The Burning Tombs. One rule: the lids keep time. Burn, go dark, breathe, on one clock of four beats.
+ *
+ *  NEEDS
+ *  Figures: Farinata from the belt up, arms folded, stone at rest and living when he turns; Cavalcante to the chin; a hooded seer about 2.8 m tall; colossal mourners 20 to 27 m, seen from any side.
+ *  Tombs: open sarcophagi in four states (heaved, slid, fallen, upright), lids 5 x 5.6 m that a man runs across, columbarium walls to climb, all in soot-black and ash-pale stone that glows only from inside.
+ *  Ground: cracked ash for Farinata's field (44 x 34 m) and his court, not flat, with bone and broken slab at its edges.
+ *  Element, the star of this level: FIRE IN TIME. A wall of flame across a lid that gathers, stands taller than a man for one beat and is gone, lighting its neighbours as it stands.
+ *  The portal of the future: a front of dark that puts out every fire as it passes, felt from ahead, since the player runs with their back to it.
+ *  Light: a light on each burning lid for as long as it burns. */
 /** One pale, dead light from above and fire from below: the stone stays stone, and orange belongs to the fire alone. */
 const FURNACE: Mood = { sky: 0x0b0608, fog: 0x2b0f0a, fogDensity: 0.0085, key: 0xc9c2bd, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0xff4a12, weather: 'ash' };
 const umbra = (id: string, x: number, y: number, z: number, yaw: number, group: string, o: object = {}) => ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw, group, ...o });
@@ -81,6 +90,7 @@ export default level(PLAN, {
     { id: 'cp-low', zone: zone(-98.5, -0.5, -262, 5, 3, 12), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The ground burns. Keep to the graves' }] },
     { id: 'cp-cell', zone: zone(-136, -3.4, -258, 6, 3, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'His keepers first. Then his stone' }] },
     { id: 'cardinal', zone: zone(-141.5, -3.4, -258, 5, 3, 7), cleared: 'cardinal', interact: 'Read the Cardinal’s stone', actions: [{ do: 'switch', id: 'lid-cardinal', on: true }, { do: 'cutscene', id: 'heresy.cardinal' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'The last lid of the road has risen. Climb out, and home along the roofs' }] },
+    { id: 'road-open', after: ['frederick', 'nameless', 'cardinal'], zone: zone(-74, 4, -266, 44, 6, 50), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'All three stones are read. The road west stands' }] },
     { id: 'road-1', zone: zone(-88, 5, -287, 6, 3, 5), actions: [{ do: 'objective', text: 'The next lid answers to the nameless man, far over the field' }] },
     { id: 'road-2', zone: zone(-97.5, 6, -283, 7, 3, 5), actions: [{ do: 'objective', text: 'Climb the tower to the last lid. It answers to the Cardinal, low in the trench' }] },
     { id: 'cp-road', zone: zone(-109, 15, -283, 6, 4, 8), actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'sense', on: true }] },
