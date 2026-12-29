@@ -20,5 +20,10 @@
   "silence": {"text": "Taci, maladetto lupo! Consuma dentro te con la tua rabbia.", "say": "Taci, maladetto lupo! Consuma dentro te con la tua rabbia.", "en": "Be silent, thou accursed wolf; Consume within thyself with thine own rage.", "ref": [7, 8, 9], "for": ["avarice", "wrath"]},
   "pass": {"text": "Non ragioniam di lor, ma guarda e passa.", "say": "Non ragioniam di lor, ma guarda e passa.", "en": "Let us not speak of them, but look, and pass.", "ref": [3, 51, 51], "for": ["any"]},
   "counterpoise": {"text": "Così s’osserva in me lo contrapasso.", "say": "Così s'osserva in me lo contrapasso.", "en": "Thus is observed in me the counterpoise.", "ref": [28, 142, 142], "for": ["discord"]},
-  "colossus.1": {"text": "In ciò che non s’ammorza la tua superbia, se’ tu più punito.", "say": "In ciò che non s'ammorza la tua superbia, se' tu più punito.", "en": "in that is not extinguished Thine arrogance, thou punished art the more;", "ref": [14, 63, 64], "for": ["pride", "blasphemy"]}
+  "colossus.1": {"text": "In ciò che non s’ammorza la tua superbia, se’ tu più punito.", "say": "In ciò che non s'ammorza la tua superbia, se' tu più punito.", "en": "in that is not extinguished Thine arrogance, thou punished art the more;", "ref": [14, 63, 64], "for": ["pride", "blasphemy"]},
+  "hound.1": {"text": "Via costà con li altri cani!", "say": "Via costà, con li altri cani!", "en": "Away there with the other dogs!", "ref": [8, 42, 42], "for": ["wrath", "any"]},
+  "cords.1": {"text": "Et funibus peccatorum suorum constringitur.", "say": "Et fùnibus peccatòrum suòrum constrìngitur.", "en": "he shall be holden with the cords of his sins.", "verse": "Proverbs 5:22", "for": ["lust", "fraud", "any"]},
+  "mire.1": {"text": "Qui staranno come porci in brago.", "say": "Qui staranno come porci in brago.", "en": "here shall be like unto swine in mire,", "ref": [8, 50, 50], "for": ["wrath", "pride"]},
+  "logic.1": {"text": "Tu non pensavi ch’io löico fossi!", "say": "Tu non pensavi ch'io lòico fossi!", "en": "Thou didst not think that I was a logician!", "ref": [27, 123, 123], "for": ["fraud"]},
+  "tongue.1": {"text": "Plena veneno mortifero.", "say": "Plena venèno mortìfero.", "en": "full of deadly poison.", "verse": "James 3:8", "for": ["fraud", "any"]}
 }
