@@ -1,4 +1,4 @@
-import type { Input, V3 } from '../types.ts';
+import type { Input, Solid, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import { clamp, DT, inZone } from '../math.ts';
 import { Being } from './base.ts';
@@ -8,7 +8,7 @@ const L = {
   shelter: 5, chest: 1,            // how far upwind a solid shields, and the height it is judged at
   brace: 0.35, ramp: 0.5,          // share of the wind felt while holding fast on foot; seconds for it to build
   slip: 0.35, throw: 7,            // seconds of moving on the wall in the wind before the grip goes
-  roll: 3.6, settle: 0.5, near: 4.4,          // the turn
+  roll: 3.6, settle: 0.5, near: 4.4, sink: 1 / 3,          // the turn
 };
 export type Phase = 'still' | 'opening' | 'wind';
 const ease = (u: number) => u * u * (3 - 2 * u);
@@ -24,7 +24,9 @@ export class Lucifer extends Being<LuciferSpec> {
   /** 0 safe to 1 thrown: how near the hands are to slipping. */
   slip = 0;
   turned = false;
-  private clock = 0; private taught = false; private from: V3 | null = null; private yaw = 0; private stood = false; private done = false; private saved: V3 | null = null;
+  private clock = 0; private taught = false; private from: V3 | null = null; private yaw = 0; private stood = false; private done = false; private saved: V3 | null = null; private part = 0; private over = 0; private idle = false;
+  private readonly bars: Solid[];
+  constructor(spec: LuciferSpec) { super(spec); this.bars = [spec.turn.bar ?? []].flat().map((b, i) => ({ id: `${spec.id}.bar${i}`, c: { ...b.c }, h: { ...b.h }, yaw: 0, skin: 'ice' as const })); this.solids = this.bars; }
   /** Seconds until the wind next begins; 0 while it blows. */
   get untilWind() { const c = this.spec.clock; return Math.max(0, c.still + c.opening - this.clock); }
   private beat(h: Host) {
@@ -44,8 +46,8 @@ export class Lucifer extends Being<LuciferSpec> {
   }
   tick(h: Host, inp: Input) {
     const P = h.player, T = this.spec.turn; this.beat(h);
-    if (this.state === 'turning') return this.turning(h);
-    if (inZone(P.p, T.zone) && P.state !== 'air' && h.pressed('interact')) { this.from = { ...P.p }; this.yaw = P.yaw; this.stood = P.state !== 'climb' && !!this.spec.turn.world; this.turned = false; this.slip = 0; this.to('turning'); h.cue('turn', P.p); return this.turning(h); }
+    if (this.state === 'turning') return this.turning(h, inp);
+    if (inZone(P.p, T.zone) && P.state !== 'air' && h.pressed('interact')) { this.from = { ...P.p }; this.yaw = P.yaw; this.stood = P.state !== 'climb' && !!this.spec.turn.world; this.turned = false; this.part = this.over = 0; this.idle = false; this.slip = 0; this.to('turning'); h.cue('turn', P.p); return this.turning(h, inp); }
     if (this.turned && inZone(P.p, this.spec.end)) return this.win();
     const g = this.wind > 0 ? this.exposed(h, P.p) : null;
     if (P.state === 'climb') {
@@ -61,22 +63,27 @@ export class Lucifer extends Being<LuciferSpec> {
     }
   }
   /** "Turned round his head where he had had his legs" (34.79). The picture rolls half over; only when it is upside down does the player change places, so nothing is seen to jump. */
-  private turning(h: Host) {
-    const T = this.spec.turn, S = T.seconds ?? L.roll, u = Math.min(1, this.t / S), roll = T.world ? 0 : Math.PI * ease(u);
-    if (this.t < S) { h.seat(this.from!, this.yaw); this.camera = { roll, ...this.pull(u) }; return; }
-    if (!this.done) { this.done = true; this.turned = true; this.saved = h.checkpoint; this.camera = { roll: 0 }; h.flag(`${this.spec.id}.turned`); h.cue('turned', T.world ? this.from! : T.to); }
+  private turning(h: Host, inp: Input) {
+    const T = this.spec.turn, S = T.seconds ?? L.roll;
+    if (!this.done) {
+      const go = !T.hold || inp.interact; this.part = clamp(this.part + (go ? DT : -DT * L.sink) / S, 0, 1);
+      if (go === this.idle) { this.idle = !go; h.cue(go ? 'heave' : 'sink', this.from!, this.part); }
+      if (this.part <= 0) { this.camera = null; this.to('rest'); if (this.stood || !h.cling()) h.release(); return; }
+      if (this.part < 1) { h.seat(this.from!, this.yaw); this.camera = { roll: T.world ? 0 : Math.PI * ease(this.part), ...this.pull(this.part) }; return; }
+      this.done = true; this.turned = true; this.saved = h.checkpoint; this.camera = { roll: 0 }; if (this.bars.length) { this.solids = []; h.rebuild(); } h.flag(`${this.spec.id}.turned`); h.cue('turned', T.world ? this.from! : T.to);
+    }
     if (T.world) h.seat(this.from!, this.yaw); else h.seat(T.to, T.yaw);
-    if (this.t >= S + L.settle) { this.done = false; this.camera = null; this.to('rest'); if (this.stood || !h.cling()) h.release(); }
+    if ((this.over += DT) >= L.settle) { this.done = false; this.camera = null; this.to('rest'); if (this.stood || !h.cling()) h.release(); }
   }
   /** Draw back to see him wheel, and come in again by the end. */
   private pull(u: number) { const d = this.spec.turn.dist; return d ? { dist: L.near + (d - L.near) * Math.sin(Math.PI * u) ** 2 } : {}; }
   /** Where the turn stands, 0 to 1, for anything in the level that should follow it. */
-  get rolled() { return this.state === 'turning' ? Math.min(1, this.t / (this.spec.turn.seconds ?? L.roll)) : this.turned ? 1 : 0; }
+  get rolled() { return this.state === 'turning' ? this.part : this.turned ? 1 : 0; }
   /** Sent back to a checkpoint from before the turn, the player must turn again. */
-  reset(h: Host) { if (this.turned && h.checkpoint === this.saved) this.turned = false; this.done = false; this.clock = 0; this.slip = 0; this.camera = null; this.from = null; this.to('rest'); }
-  override prompt(h: Host) { return this.state === 'rest' && inZone(h.player.p, this.spec.turn.zone) && h.player.state !== 'air' ? 'Turn round' : null; }
+  reset(h: Host) { if (this.turned && h.checkpoint === this.saved) this.turned = false; this.solids = this.turned ? [] : this.bars; this.done = false; this.part = 0; this.clock = 0; this.slip = 0; this.camera = null; this.from = null; this.to('rest'); }
+  override prompt(h: Host) { const hold = this.spec.turn.hold; if (hold && this.state === 'turning' && !this.done) return 'Hold to turn round'; return this.state === 'rest' && inZone(h.player.p, this.spec.turn.zone) && h.player.state !== 'air' ? hold ? 'Hold to turn round' : 'Turn round' : null; }
   override advise(h: Host, skill: number, n: number): Input | null {
-    const P = h.player, T = this.spec.turn, inp = { ...NO_INPUT }; if (this.state === 'turning') return inp;
+    const P = h.player, T = this.spec.turn, inp = { ...NO_INPUT }; if (this.state === 'turning') { inp.interact = !!T.hold; return inp; }
     const open = this.exposed(h, P.p), zoned = this.spec.gusts.some(g => inZone(P.p, g.zone)), late = (1 - skill) * 0.5, blown = this.phase === 'wind' ? this.spec.clock.wind - (this.spec.clock.wind + this.spec.clock.still + this.spec.clock.opening - this.clock) : -this.untilWind;
     if (P.state === 'climb') {
       if (open && blown > -0.2 + late) return inp;
@@ -93,5 +100,5 @@ export class Lucifer extends Being<LuciferSpec> {
     // Behind a shelter, wait out the wind rather than set off into it.
     return zoned && !open && P.state === 'ground' && (this.phase !== 'still' || this.untilWind < this.spec.clock.opening + 0.8) ? inp : null;
   }
-  override hash() { return [this.clock, this.slip, +this.turned]; }
+  override hash() { return [this.clock, this.slip, +this.turned, this.part]; }
 }
