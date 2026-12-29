@@ -72,19 +72,20 @@ export interface Bout { id: FinishId; foe: string; t: number; /** Another who di
 export class FoeReader {
   private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private act = ''; private how = ''; private shy = 0; private tossed = false; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false;
   /** Whether a wound came this very frame. */ hit = false; /** Changes hand with every wound, for bodies struck from the front. */ flip = false;
+  private two = false;
   read(e: Enemy, dt: number, bout: Bout | null): Cue | null {
     const who = bodyOf(e), st = e.state, still = e.still > 0; if (!still) { this.in += dt; this.since += dt; } this.hit = false;
     if (e.pain && e.pain !== this.pain) { this.hit = true; this.since = 0; this.flip = !this.flip; } this.pain = e.pain;
     const rock = this.hit && st === 'stagger' && this.st === 'stagger' && e.pain!.react === 'stagger', again = rock || e.t > this.last + 0.05 && (st === 'recover' || st === 'stagger' || st === 'broken' || st === 'down'); if (st !== this.st || again) { if (st !== this.st) this.from = this.st; this.st = st; this.in = 0; this.tip = e.pain?.side ?? 'front'; this.span = Math.max(0.05, e.t); } this.last = e.t;
     const side: Side = e.pain?.side ?? 'front', cue = (id: string, t: number, dur: number, hits: readonly number[] = NONE): Cue => { const key = id + (e.act?.id ?? '') + (this.hit && !e.act ? '!' : ''), fresh = key !== this.id || again || this.act !== '' && !!e.act && e.act.t < 0.02; this.id = id + (e.act?.id ?? ''); this.act = e.act?.id ?? ''; return { id, t, dur, hits, fresh, still, struck: still && this.since < 0.03 }; };
-    if (st === 'held' && bout && bout.also === e.id && executionOf(bout.id)?.second) { this.fin = bout.id; return cue(`${cutOf(bout.id)}/foe2`, bout.t + SUB.t, FINISH[bout.id].dur, FINISH[bout.id].stops.map(s => s.at)); }
-    if (st === 'held' && bout && bout.foe === e.id) { this.fin = bout.id; const F = FINISH[bout.id]; return cue(`${cutOf(bout.id)}/foe`, bout.t + SUB.t, F.dur, F.stops.map(s => s.at)); }
+    if (st === 'held' && bout && bout.also === e.id && executionOf(bout.id)?.second) { this.fin = bout.id; this.two = true; return cue(`${cutOf(bout.id)}/foe2`, bout.t + SUB.t, FINISH[bout.id].dur, FINISH[bout.id].stops.map(s => s.at)); }
+    if (st === 'held' && bout && bout.foe === e.id) { this.fin = bout.id; this.two = false; const F = FINISH[bout.id]; return cue(`${cutOf(bout.id)}/foe`, bout.t + SUB.t, F.dur, F.stops.map(s => s.at)); }
     if (st === 'held') return cue(e.common && this.adds && who === 'umbra' ? 'umbra/clasped' : `${who}/held`, this.in, 1);
     if (st === 'launch' && e.thrown && this.adds && who === 'umbra') { this.tossed = true; return cue(`fly/${e.id.charCodeAt(e.id.length - 1) & 1}`, this.in, 1); } if (st !== 'dead') this.tossed = false;
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
     if (st === 'dead') {
-      if (this.fin) { const F = FINISH[this.fin]; return cue(`${cutOf(this.fin)}/foe`, F.kill + e.t + SUB.t, F.dur + 1, F.stops.map(s => s.at)); }
+      if (this.fin) { const F = FINISH[this.fin]; if (this.two) return cue(`${cutOf(this.fin)}/foe2`, executionOf(this.fin)!.second!.dies + e.t + SUB.t, F.dur + 1, F.stops.map(s => s.at)); return cue(`${cutOf(this.fin)}/foe`, F.kill + e.t + SUB.t, F.dur + 1, F.stops.map(s => s.at)); }
       if (this.in === 0 || !this.how) { const r = e.pain?.react, far = Math.hypot(e.push?.x ?? 0, e.push?.z ?? 0); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; if (e.common && this.adds && who === 'umbra' && e.blow && (this.how === side || this.how.startsWith('thrown'))) this.how = dieOf(e, side); if (this.tossed) this.how = `die/slam/${e.id.charCodeAt(e.id.length - 1) & 1}`; }
       if (this.how.startsWith('die/')) return cue(this.how, e.t, 3);
       return cue(`${who}/death/${this.how}`, e.t, 3);

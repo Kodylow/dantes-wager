@@ -14,7 +14,12 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
    - Both, which has given the best so far: `takes: { hero: act([...], go), foe: act([...]) }`. A recorded blow opens it and often ends it (`{ at, clip: 'hero/heavy', hit: [3.3, 0.84] }`: the clip's own contact at 0.84 s falls on 3.3), and `clip: null` hands the body to the keys between. `go` moves a recorded body about the stage: `[second, degrees left, right, up, back]`.
    - Somebody on a blade: `{ do: 'ride', who: 'foe', frame: 'hero.blade', ... }`. Its hips are placed on the steel and go where it goes. By the neck in a fist: `hang`. A sword left standing in something: `sword` along a path, then `leave`.
    - `lost` on a beat before `kill` takes that off a foe that still lives. After `kill` no beat has `ticks`: the death is the last thing that stops the world.
-3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`.
+   - Two foes: `second: { at: [x, z, turn], dies }` in the sim row, `foe2: F(...)` in the body file, `lost2` on the beat at `dies`. It is keyed from its own place, facing its own way, and binds may name `foe2.Chest`.
+   - What came off, in somebody's hand: `{ do: 'trophy', who: 'foe', part: 'head', by: 'hero.LeftGrip', off, turn, v }`; at `to` it is let go at `v`.
+   - Ice: `frost: [[second, 0 to 1], ...]`. Over half, a body does not bleed. Beats `freeze` and `shatter` go with it.
+   - Only for some: `sin: ['mired']`, by the ids of `src/sim/arsenal/sins.ts`; `when: ['fire' | 'ice' | 'earth' | 'water' | 'wind']` is what he holds in his hand.
+   - A body of another size is cut where `GREAT` in `sever.ts` says, by its own joints.
+3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`, and a sound in `src/audio/sfx/execution.ts`.
 
 The clock is `sim.player.t`, in seconds of the clip, and the id is `sim.player.fin.id`. Slow motion changes how fast that clock runs (`pace(entry, t)`), never the clock's meaning.
 
