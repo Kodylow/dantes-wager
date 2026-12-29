@@ -31,7 +31,9 @@ const pebbles = () => { if (stones) return stones; const S = 256, h = new Float3
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = y * S + x, g = (a: number, b: number) => h[((y + b + S) % S) * S + (x + a + S) % S], c = (v: number) => Math.max(0, Math.min(255, 128 + v * 300)); d.set([c(g(-1, 0) - g(1, 0)), c(g(0, -1) - g(0, 1)), h[o] * 190, id[o]], o * 4); }
   stones = new DataTexture(d, S, S, RGBAFormat); stones.wrapS = stones.wrapT = RepeatWrapping; stones.magFilter = LinearFilter; stones.minFilter = LinearMipmapLinearFilter; stones.generateMipmaps = true; stones.anisotropy = 8; stones.needsUpdate = true; return stones; };
 /** Hail lying `amount` deep, 0 to 1: single stones first, then a crust. Returns how much covers this spot, its colour and its slope. */
-const hailed = (amount: N) => { const t: N = T.texture(pebbles(), T.positionWorld.xz.div(0.62)), far: N = T.smoothstep(6, 22, T.positionWorld.distance(T.cameraPosition)), cover: N = T.mix(T.max(T.smoothstep(0.02, 0.12, t.z.sub(amount.oneMinus().mul(0.95))).mul(T.step(0.03, amount)), amount.mul(0.42)), amount.mul(0.9), far); return { cover, colour: T.mix(T.vec3(0.13, 0.155, 0.165), T.vec3(0.5, 0.55, 0.57), t.w.mul(0.45).add(t.z.mul(0.8)).mul(amount.mul(0.5).add(0.6))) as N, lean: t.xy.sub(0.5).mul(2.4).mul(far.oneMinus()) as N }; };
+/** Where the ovens keep the stones too warm for it. */
+const cool = (): N => { const d = (x: number, z: number): N => T.smoothstep(3.4, 9, T.positionWorld.xz.sub(T.vec2(x, z)).length()); return d(-16, -128).mul(d(4, -132)); };
+const hailed = (deep: N) => { const amount: N = deep.mul(cool()).mul(T.smoothstep(-0.5, 0.45, mx_noise_float(T.positionWorld.mul(vec3(4.6, 0, 4.6)))).mul(0.62).add(0.14)), t: N = T.texture(pebbles(), T.positionWorld.xz.div(0.62)), far: N = T.smoothstep(6, 22, T.positionWorld.distance(T.cameraPosition)), cover: N = T.mix(T.max(T.smoothstep(0.02, 0.12, t.z.sub(amount.oneMinus().mul(0.95))).mul(T.step(0.03, amount)), amount.mul(0.42)), amount.mul(0.9), far); return { cover, colour: T.mix(T.vec3(0.13, 0.155, 0.165), T.vec3(0.5, 0.55, 0.57), t.w.mul(0.45).add(t.z.mul(0.8)).mul(amount.mul(0.5).add(0.6))) as N, lean: t.xy.sub(0.5).mul(2.4).mul(far.oneMinus()) as N }; };
 export const toView = (n: N): N => T.transformNormalToView(n.normalize());
 
 const wet = (key: string, dark: number, light: number, frost: number, rough = 0.62) => once(key, () => {
@@ -143,15 +145,19 @@ export const footing = (solids: readonly { c: { x: number; y: number; z: number 
 /** Where a point of the world is on that picture. */
 const onFoot = (p: N): N => T.vec2(p.x.add(G.field.half).div(G.field.half * 2), T.float(G.field.near).sub(p.y).div(G.field.near - G.field.far));
 
+/** How far the mire has come up over the kitchens' yard, 0 to 1. */
+export const RISEN: N = T.uniform(0);
+const inYard = (p: N): N => T.step(p.x.add(6).abs(), 14).mul(T.step(p.y.add(122.7).abs(), 18.4)).mul(T.step(0.02, RISEN));
+
 /** Deep mud, trodden and full of water. `tread(p)` is 1 where nothing has stepped and falls where feet have pressed; `ripple(p)` lifts the water. */
 export const mud = (foot: DataTexture, at: N, tread: (p: N) => N, ripple: (p: N) => N, clock: N) => {
   const m = new MeshStandardNodeMaterial(), F = G.field, C = shot('gluttony/mud-c', true), B = shot('gluttony/mud-n', false), size = 4.6;
-  const foots = (p: N): N => T.texture(foot, onFoot(p)).x, turn = (p: N): N => T.vec2(p.x.mul(0.819).sub(p.y.mul(0.574)), p.x.mul(0.574).add(p.y.mul(0.819)));
+  const foots = (p: N): N => T.texture(foot, onFoot(p)).x.mul(inYard(p).oneMinus()), turn = (p: N): N => T.vec2(p.x.mul(0.819).sub(p.y.mul(0.574)), p.x.mul(0.574).add(p.y.mul(0.819)));
   const waves = (p: N): N => mx_noise_float(p.mul(0.16)).mul(0.13).add(mx_noise_float(p.mul(0.47)).mul(0.07)), clods = (p: N): N => T.texture(C, p.div(size)).a.mul(0.6).add(T.texture(C, turn(p).div(size * 2.3)).a.mul(0.55)).sub(0.58), bank = (p: N): N => T.smoothstep(0.55, 1, foots(p));
   /** The mud itself, and the level water has reached. Water stands a little higher where feet have gone. */
   const body = (p: N): N => waves(p).add(clods(p).mul(0.2)).add(bank(p).mul(0.16)).sub(tread(p).oneMinus().mul(0.13)).add(0.03), LEVEL = 0.015;
   const spread: N = T.positionGeometry.xz.mul(56).add(at).clamp(T.vec2(-F.half, F.far + 1), T.vec2(F.half, F.near - 1));
-  m.positionNode = T.Fn(() => { const p: N = spread.toVar(), y: N = body(p).toVar(); return T.vec3(p.x, y.max(ripple(p).mul(0.6).add(LEVEL)), p.y); })();
+  m.positionNode = T.Fn(() => { const p: N = spread.toVar(), y: N = body(p).toVar(); return T.vec3(p.x, y.max(ripple(p).mul(0.6).add(LEVEL)).add(inYard(p).mul(RISEN.mul(0.24).add(0.3))), p.y); })();
   const W: N = positionWorld, p: N = W.xz, far: N = W.distance(T.cameraPosition), near: N = T.smoothstep(34, 5, far);
   const h: N = body(p).toVar(), e: N = T.max(0.045, far.mul(0.005)).toVar(), gx: N = body(p.add(T.vec2(e, 0))).sub(h).div(e), gz: N = body(p.add(T.vec2(0, e))).sub(h).div(e), n1s: N = T.texture(B, p.div(size)), n2s: N = T.texture(B, turn(p).div(1.7)), fine: N = n1s.xy.mul(2).sub(1).mul(0.9).add(n2s.xy.mul(2).sub(1).mul(0.5).mul(near));
   // Rings where the rain strikes standing water: each square of the net holds one drop, and its ring grows and is gone.

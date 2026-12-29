@@ -11,8 +11,9 @@ import { Judge, SPOKEN, VERDICTS, wait } from '../src/story/verdicts.ts';
 const bare = (s: string) => s.toLowerCase().replace(/[‘’']/g, '’').replace(/[^\p{L}’]+/gu, ' ').replace(/’ /g, '’').trim(), poem = POEM as Record<string, string[]>;
 describe('what he says', () => {
   it.each(Object.entries(VERDICTS))('%s is written where it says it is, in both tongues', (_, v) => {
-    expect(!!v.ref !== !!v.verse).toBe(true); expect(v.for.length).toBeGreaterThan(0);
+    expect([v.ref, v.verse, v.prayer].filter(Boolean).length).toBe(1); expect(v.for.length).toBeGreaterThan(0);
     if (v.ref) { const [c, a, b] = v.ref; expect(poem[c].slice(a - 1, b).join(' ')).toContain(v.en.replace(/[.,;!]$/, '')); expect(bare((SOURCES.inferno as Record<string, string>)[`${c}.${a}${b > a ? `-${b}` : ''}`])).toContain(bare(v.text)); }
+    else if (v.prayer) { const s = (SOURCES.prayers as Record<string, { latin: string; english: string }>)[v.prayer]; expect(bare(s.english)).toContain(bare(v.en)); expect(bare(s.latin)).toContain(bare(v.text)); }
     else { const s = (SOURCES.verses as Record<string, { vulgate: string; kingJames: string }>)[v.verse!]; expect(bare(s.kingJames)).toContain(bare(v.en)); expect(bare(s.vulgate)).toContain(bare(v.text)); }
   });
   it('has a voice for every line, one after another in one file', () => { expect(Object.keys(SPOKEN)).toEqual(Object.keys(VERDICTS)); expect(existsSync('public/assets/sound/dante.flac')).toBe(true); let end = 0; for (const [id, [at, len, land]] of Object.entries(SPOKEN)) { expect(at, id).toBeGreaterThanOrEqual(end); expect(land, id).toBeGreaterThan(0.3); expect(land, id).toBeLessThan(len); expect(len, id).toBeLessThan(7); end = at + len; }
@@ -34,6 +35,7 @@ describe('when he says it', () => {
   it.each(sayable)('%s: the last word is out just before the steel is in', (id, x) => { for (const fps of [30, 60, 144]) { const r = run(x, id, fps), gap = r.kill - (r.said + SPOKEN[r.line][2]); expect(gap, `${fps}`).toBeGreaterThan(0.08); expect(gap, `${fps}`).toBeLessThan(0.26); expect(r.quiet).toBeGreaterThan(r.said + SPOKEN[r.line][1]); } });
   it.each(Object.entries(EXECUTIONS) as [string, Execution][])('%s leaves room for each of its lines before its blow', (_, x) => { const v = x.verdict; if (v?.blow === undefined) return; const room = wait(x, 0, x.stops[v.blow].at); for (const l of v.says) expect(SPOKEN[l][2] + 0.16, `${l} in ${room.toFixed(2)} s`).toBeLessThanOrEqual(room); });
   it('waits for the body, if it is told to', () => { const x = { ...EXECUTIONS.scissors, verdict: { says: ['pass'], after: true } } as Execution, was = EXECUTIONS.scissors.verdict; (EXECUTIONS.scissors as Execution).verdict = x.verdict; const r = run(x, 'scissors'); (EXECUTIONS.scissors as Execution).verdict = was; expect(r.line).toBe('pass'); expect(r.said).toBeGreaterThan(r.kill + 0.3); });
+  it('gives the dead man as long as it is told to before the prayer', () => { const E = EXECUTIONS.scissors as Execution, was = E.verdict, at = (after: number | true) => { E.verdict = { says: ['requiescat.1'], after }; const r = run(E, 'scissors'); E.verdict = was; expect(r.line).toBe('requiescat.1'); return r.said - r.kill; }; expect(at(0.8)).toBeGreaterThan(at(true) + 0.3); });
   it('says nothing over the short ones', () => expect(run({ ...EXECUTIONS.scissors }, 'front1').line).toBe(''));
 });
 describe('how a long finisher sounds', () => {

@@ -24,8 +24,8 @@ export interface Shot {
 }
 /** What the place and the moment must offer. The five elements: what he holds in his hand. `wall`: stone at the foe's back. `ledge`: a drop there. `pair`: a second foe within reach. `behind`: he has its back. `crowd`: three more close about. `last`: none is left standing but this one. `lying`: it is on the ground. */
 export type When = 'fire' | 'ice' | 'earth' | 'water' | 'wind' | 'wall' | 'ledge' | 'pair' | 'behind' | 'last' | 'lying' | 'crowd';
-/** What Dante says over it. `says`: lines by their ids in `story/verdicts.ts`. `blow`: the place in `stops` of the blow that ends the sentence, so that its last heavy word lands with it. `after`: it is spoken over the fallen body. */
-export interface Verdict { says: readonly string[]; blow?: number; after?: true }
+/** What Dante says over it. `says`: lines by their ids in `story/verdicts.ts`. `blow`: the place in `stops` of the blow that ends the sentence, so that its last heavy word lands with it. `after`: it is spoken over the fallen body, so many seconds of the finisher after the kill, or as soon as it is still. */
+export interface Verdict { says: readonly string[]; blow?: number; after?: true | number }
 /** Metres it reaches, metres a second along and up, and what it costs them. */
 export interface Thrown { r: number; push: number; up: number; dmg: number }
 export interface Execution {
