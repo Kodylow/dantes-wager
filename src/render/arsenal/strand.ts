@@ -1,0 +1,72 @@
+import type { V3 } from '../../sim/types.ts';
+import type { Way } from '../../sim/combat/moves.ts';
+
+/** A blow for a lash to make. `at`: seconds into the move when the tip is out at full length and fastest: the middle of the hit. */
+export interface Crack { way: Way; at: number; reach: number; /** Drawn home after contact: who it has caught, or null if it caught nothing. */ pulls?: boolean }
+const smooth = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+const G = 9.8, STEP = 1 / 120;
+
+/** A rope as a line of points: free, it hangs, drags and lies on the ground; struck, a loop runs down it to the tip, as in a real whip, and arrives when the sim says the blow lands.
+ *  Pure arithmetic, no three.js, so it can be tested. */
+export class Strand {
+  p: Float32Array; private q: Float32Array; readonly n: number; readonly len: number;
+  /** Share of the length let out of the hand. The rest is held in loops. */
+  out: number; private rest: number; private since = 9; private over = 0; private seeded = false;
+  /** `rest`: share let out when idle. */
+  constructor(len: number, rest = 0.15, n = 44) { this.len = len; this.n = n; this.rest = this.out = rest; this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3); }
+  /** Length of one link now. */
+  get link() { return this.len * this.out / (this.n - 1); }
+  /** One frame. `hand`: where it leaves the fist. `yaw`: the way its holder faces. `t`: seconds into the blow. `caught`: the middle of the body it has taken hold of. */
+  step(dt: number, hand: V3, yaw: number, floor: (x: number, z: number) => number, blow?: Crack | null, t = 0, caught?: V3 | null) {
+    if (!this.seeded) { this.seeded = true; for (let i = 0; i < this.n; i++) { this.p.set([hand.x, hand.y - i * this.link, hand.z], i * 3); } this.q.set(this.p); }
+    const strike = !!blow && t < blow.at + (blow.pulls && caught ? 0.5 : 0.1), want = blow ? strike ? Math.min(1, blow.reach / this.len)  : Math.max(this.rest, 0.62) : this.rest;
+    // Let out fast; it falls slack first, and is only then gathered in.
+    this.since = strike ? 0 : this.since + dt; this.out += (want - this.out) * (1 - Math.exp(-dt * (want > this.out ? 26 : this.since < 0.4 ? 0.6 : 3.2)));
+    this.dt = dt; for (let left = Math.min(dt, 0.05); left > 1e-6; left -= STEP) this.free(Math.min(STEP, left), hand, floor);
+    if (strike) this.swing(blow!, t, hand, yaw, floor, caught ?? null); else this.over = 0;
+  }
+  private dt = 0;
+  /** The loop: every link turns from behind the hand to straight ahead, the first link first, the last one as the blow lands. */
+  private swing(b: Crack, t: number, hand: V3, yaw: number, floor: (x: number, z: number) => number, caught: V3 | null) {
+    const { p, q, n } = this, L = this.link, fx = -Math.sin(yaw), fz = -Math.cos(yaw), sx = -fz, sz = fx;
+    // Held behind until the last third of a second, so that a long tell is a long threat and not a slow whip.
+    const run = Math.min(0.5 * b.at, 0.34), wind = b.at - run, round = b.way === 'round', dir = b.way === 'left' ? 1 : -1, up = b.way === 'thrust' || b.way === 'down' || b.way === 'up';
+    this.over = Math.min(1, this.over + this.dt * 14); const k = this.over; let x = hand.x, y = hand.y, z = hand.z;
+    const hold = b.pulls && caught && t > b.at ? smooth((t - b.at) / 0.06) : 0, turns = 9;
+    for (let i = 1; i < n; i++) {
+      const s = i / (n - 1), begin = wind + run * 0.62 * s, u = smooth((t - begin) / (run * 0.38 + 1e-4)); let dx: number, dy: number, dz: number;
+      if (round) { const a = (1 - smooth((t - wind * 0.6 - 0.1 * s) / (run + 0.1))) * 2 * Math.PI * -dir; dx = fx * Math.cos(a) + sx * Math.sin(a); dz = fz * Math.cos(a) + sz * Math.sin(a); dy = -0.16 * (1 - s) - 0.02; }
+      else if (up) { const a = (1 - u) * Math.PI * 0.94; dx = fx * Math.cos(a); dz = fz * Math.cos(a); dy = Math.sin(a) - (1 - u) * 0.15; }
+      else { const a = (1 - u) * 2.5 * dir - 0.12 * dir; dx = fx * Math.cos(a) + sx * Math.sin(a); dz = fz * Math.cos(a) + sz * Math.sin(a); dy = 0.3 * Math.sin((1 - u) * Math.PI) - 0.04; }
+      const l = Math.hypot(dx, dy, dz) || 1; x += dx / l * L; y += dy / l * L; z += dz / l * L; let gx = x, gy = y, gz = z;
+      if (hold > 0) { // Taut to the one it holds, and wound about them.
+        const wrap = Math.max(0, i - (n - 1 - turns)), from = n - 1 - turns, a = wrap / turns * 7.6 + yaw, r = 0.34;
+        const ex = caught!.x + Math.sin(yaw) * r, ez = caught!.z + Math.cos(yaw) * r; const c = Math.min(1, i / from);
+        const tx = wrap ? caught!.x + Math.sin(a) * r : hand.x + (ex - hand.x) * c, tz = wrap ? caught!.z + Math.cos(a) * r : hand.z + (ez - hand.z) * c, ty = wrap ? caught!.y + 0.12 - wrap / turns * 0.26 : hand.y + (caught!.y + 0.12 - hand.y) * c + Math.sin(c * 19 + t * 60) * 0.02 * (1 - hold);
+        gx += (tx - gx) * hold; gy += (ty - gy) * hold; gz += (tz - gz) * hold;
+      }
+      const j = i * 3, w = Math.max(k, hold); gy = Math.max(gy, floor(gx, gz) + 0.03);
+      // Its speed is kept for the moment it is let go.
+      const ox = p[j], oy = p[j + 1], oz = p[j + 2]; p[j] += (gx - p[j]) * w; p[j + 1] += (gy - p[j + 1]) * w; p[j + 2] += (gz - p[j + 2]) * w;
+      const v = this.dt > 0 ? Math.min(1, STEP / this.dt) * 0.6 : 0; q[j] = p[j] - (p[j] - ox) * v; q[j + 1] = p[j + 1] - (p[j + 1] - oy) * v; q[j + 2] = p[j + 2] - (p[j + 2] - oz) * v;
+    }
+    p[0] = hand.x; p[1] = hand.y; p[2] = hand.z;
+  }
+  private free(h: number, hand: V3, floor: (x: number, z: number) => number) {
+    const { p, q, n } = this, L = this.link;
+    for (let i = 1; i < n; i++) {
+      const j = i * 3, x = p[j], y = p[j + 1], z = p[j + 2]; p[j] += (x - q[j]) * 0.984; p[j + 1] += (y - q[j + 1]) * 0.984 - G * h * h; p[j + 2] += (z - q[j + 2]) * 0.984; q[j] = x; q[j + 1] = y; q[j + 2] = z;
+    }
+    p[0] = hand.x; p[1] = hand.y; p[2] = hand.z;
+    for (let k = 0; k < 14; k++) {
+      for (let i = 1; i < n; i++) {
+        const a = (i - 1) * 3, b = i * 3, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6, e = (d - L) / d, wa = i === 1 ? 0 : 0.5, wb = i === 1 ? 1 : 0.5;
+        p[a] += dx * e * wa; p[a + 1] += dy * e * wa; p[a + 2] += dz * e * wa; p[b] -= dx * e * wb; p[b + 1] -= dy * e * wb; p[b + 2] -= dz * e * wb;
+      }
+      // A rope will not fold flat on itself.
+      if (k % 2 === 0) for (let i = 2; i < n; i++) { const a = (i - 2) * 3, b = i * 3, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6; if (d < L * 1.86) { const e = (d - L * 1.86) / d * 0.32; p[b] -= dx * e; p[b + 1] -= dy * e; p[b + 2] -= dz * e; if (i > 2) { p[a] += dx * e; p[a + 1] += dy * e; p[a + 2] += dz * e; } } }
+    }
+    // Along the whole of it, never further from the hand than it is long.
+    for (let i = 1; i < n; i++) { const j = i * 3, dx = p[j] - hand.x, dy = p[j + 1] - hand.y, dz = p[j + 2] - hand.z, d = Math.hypot(dx, dy, dz), m = L * i; if (d > m) { const e = m / d; p[j] = hand.x + dx * e; p[j + 1] = hand.y + dy * e; p[j + 2] = hand.z + dz * e; } const g = floor(p[j], p[j + 2]) + 0.03; if (p[j + 1] < g) { p[j + 1] = g; q[j] += (p[j] - q[j]) * 0.4; q[j + 1] = g; q[j + 2] += (p[j + 2] - q[j + 2]) * 0.4; } }
+  }
+}
