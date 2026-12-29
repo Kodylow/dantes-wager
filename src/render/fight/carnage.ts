@@ -17,6 +17,10 @@ interface Open { mesh: SkinnedMesh; part: number; t: number; next: number; last:
 interface Corpse { e: Enemy; w: Worn; t: number; done: boolean; x: number; z: number; /** How long the body has not stirred, and where its head was. */ calm: number; head: V3; /** Seconds it has been going into the ground, or -1. */ sink: number }
 /** Bones that show whether a body still moves. */
 const QUIET = 0.22, SINK = 2.2;
+/** The drawn body that stands at `p` and looks along `yaw`, if there is one that nobody wears yet. Men who are to come later wait on the very spot where Dante begins, so where it stands alone does not say whose it is. */
+export function bodyAt(all: readonly Object3D[], p: V3, yaw: number, taken: (o: Object3D) => boolean): Object3D | null {
+  let best: Object3D | null = null, d = 0.05; for (const o of all) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02 || taken(o)) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } } return best;
+}
 /** Everything red. Reads the sim, moves nothing in it. */
 export class Carnage {
   blood: Blood; severed: Severed; quake: Quake; private sim: Sim; private scene: Scene; private worn = new Map<string, Worn | null>(); private me: Worn | null = null; private edge: Gore | null = null; private opened: Open[] = []; private corpses: Corpse[] = []; private due: { e: Enemy; lost: Lost[]; push: V3 }[] = [];
@@ -33,8 +37,7 @@ export class Carnage {
   // --- who is who ---------------------------------------------------------------
   /** As the level opens everyone stands exactly where the sim has them, which is how the drawn bodies are told apart. */
   private meet(id: string, p: V3, yaw: number): Worn | null {
-    let best: Object3D | null = null, d = 0.05; for (const o of this.scene.children) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } }
-    return best && this.wear(id, best);
+    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && (o === this.me?.root || [...this.worn.values()].some(w => w?.root === o))); return best && this.wear(id, best);
   }
   private lent = new Set<string>();
   private wear(id: string, best: Object3D): Worn | null {
@@ -52,7 +55,7 @@ export class Carnage {
     const Q = this.sim.player.p, l = Math.hypot(o.p.x - Q.x, o.p.z - Q.z) || 1, out = { x: (o.p.x - Q.x) / l, y: 0, z: (o.p.z - Q.z) / l }, y = o.p.y, S = this.blood; if (dies) {
       S.sheet(p, d, out, 6.4 + k * 2.4, 0.3 + k * 0.14, y); if (k > 0.3) S.sheet(p, { x: d.x, y: d.y + 0.35, z: d.z }, out, 4.6 + k * 2, 0.24 + k * 0.1, y, 0.025); S.sheet(p, { x: d.x * 0.5 + out.x * 0.7, y: 0.5, z: d.z * 0.5 + out.z * 0.7 }, out, 4 + k * 2, 0.26 + k * 0.12, y); S.spray(p, d, 26 + Math.round(k * 18), 6.2 + k * 3, 0.5, y, 1.35, 0.26); S.spray(p, { x: out.x, y: 0.5, z: out.z }, 7, 3.6, 0.6, y, 1.2, 0.3);
     } else { S.spray(p, d, 16 + Math.round(k * 14), 5 + k * 2.6, 0.42, y, 0.95, 0.26); S.sheet(p, d, out, 4.6 + k * 2, 0.15 + k * 0.1, y); }
-    const w = this.worn.get(o.id); if (w) { const s = o.spawn.kind === 'brute' ? 1.32 : 1, f = -Math.sin(o.yaw) * out.x - Math.cos(o.yaw) * out.z, r = Math.cos(o.yaw) * out.x - Math.sin(o.yaw) * out.z, side = (S.rand() - 0.5) * 0.1; w.gore.wound.set((-r * 0.13 + side) * s, (way === 'down' ? 1.42 : way === 'up' ? 1.16 : way === 'round' ? 1.12 : 1.28) * s, -Math.sign(-f || 1) * 0.11 * s, (0.13 + 0.1 * k) * s); w.gore.hot = 1; w.gore.soak = Math.min(0.75, w.gore.soak + (dies ? 0.3 : 0.16)); w.gore.wet = 1; if (!this.flashed.includes(w.gore)) this.flashed.push(w.gore); }
+    const w = this.worn.get(o.id); if (w) { const s = o.spawn.kind === 'brute' ? 1.32 : 1, f = -Math.sin(o.yaw) * out.x - Math.cos(o.yaw) * out.z, r = Math.cos(o.yaw) * out.x - Math.sin(o.yaw) * out.z, side = (S.rand() - 0.5) * 0.1; w.gore.wound.set((-r * 0.13 + side) * s, (way === 'down' ? 1.42 : way === 'up' ? 1.16 : way === 'round' ? 1.12 : 1.28) * s, -Math.sign(-f || 1) * 0.11 * s, (0.13 + 0.1 * k) * s); if (o.spawn.kind === 'hound') w.gore.wound.set(-r * 0.14, 0.86 + (S.rand() - 0.5) * 0.14, f * 0.3 + side, 0.12 + 0.08 * k); w.gore.hot = 1; w.gore.soak = Math.min(0.75, w.gore.soak + (dies ? 0.3 : 0.16)); w.gore.wet = 1; if (!this.flashed.includes(w.gore)) this.flashed.push(w.gore); }
     this.stain(l < 3.2 ? dies ? 0.05 + 0.03 * k : 0.018 : 0);
   }
   /** What lands on Dante when another draws the wound. */

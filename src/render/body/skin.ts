@@ -95,7 +95,7 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): Mes
   const cold = uniform(0).onObjectUpdate(({ object }) => of(object)?.frost ?? 0), icy = id === 'hero' ? float(0) : onlyIf(cold.greaterThan(0), float(0), () => smoothstep(0, 0.16, cold.mul(1.3).sub(speck(grain.mul(vec3(7, 5, 7))).x.mul(0.5).add(speck(grain.mul(31)).y.mul(0.22)).add(0.5).clamp(0.02, 1.1)))), vein = id === 'hero' ? float(0) : onlyIf(cold.greaterThan(0), float(0), () => smoothstep(0.07, 0, speck(grain.mul(19)).x.abs()));
   const flesh = cut.colour(skin.rgb.mul(uniform(src.color))); m.colorNode = vec4(mix(flesh, mix(flesh.mul(vec3(0.25, 0.4, 0.55)).add(vec3(0.16, 0.3, 0.4)), vec3(0.8, 0.93, 1), vein.mul(0.7)), icy.mul(0.92)), skin.a); m.roughnessNode = mix(cut.rough(materialRoughness), float(0.12), icy.mul(0.85)); m.metalnessNode = cut.metal(materialMetalness).mul(icy.mul(0.7).oneMinus());
   const burn = smoothstep(0.12, 0.0, left).mul(smoothstep(0.0, 0.05, dis)), rim = float(1).sub(normalView.dot(positionViewDirection).abs()), thin = rim.pow(4), wide = rim.pow(2);
-  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.05)).add(wide.mul(heat).mul(0.2))).add(vec3(0.05, 0.055, 0.075).mul(id === 'hero' ? 0.5 : 0.35).mul(rim.pow(3))).add(cut.flash).add(vec3(0.16, 0.42, 0.62).mul(icy).mul(wide.mul(0.5).add(vein.mul(0.12))));
+  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.05)).add(wide.mul(heat).mul(0.2))).add((id === 'hero' ? /* Among eighty of them the eye must find him at once. */ vec3(0.13, 0.085, 0.08) : vec3(0.0175, 0.019, 0.026)).mul(rim.pow(id === 'hero' ? 4 : 3))).add(cut.flash).add(vec3(0.16, 0.42, 0.62).mul(icy).mul(wide.mul(0.5).add(vein.mul(0.12))));
   const e = EYES[id]; if (e) { const big = id === 'brute' ? 0.7 : 1, p = vec3(grain.x.abs().sub(e[3]), grain.y.sub(e[1]), grain.z.sub(e[2])), d = p.mul(vec3(1, 1.5, 0.55)).length().mul(big); light = light.add(glow.mul(smoothstep(0.022, 0.004, d).mul(3.2).add(smoothstep(0.05, 0.0, d).mul(0.35)))); }
   if (id !== 'hero') {
     const fire = uniform(0).onObjectUpdate(({ object }) => of(object)?.fire ?? 0), tall = EYES[id]?.[1] ?? 1.62;
@@ -143,7 +143,7 @@ export class Skin {
     this.hipsUp = rig.bone('Hips').getWorldPosition(new Vector3()).y; this.len = { up: L('LeftForeArm').length(), low: L('LeftHand').length(), thigh: shin, shin: low, leg: (shin + low) / (k.thigh + k.shin), ankle };
     // Their arms rest straight out, ours half way down.
     this.bindArm = [0, 1].map(i => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side(i) * Math.PI / 4).multiply(k.bindQ[B.arm[i]]).invert());
-    const w = rig.hold('Right', SWORD[id].id); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } } this.model.add(this.blade);
+    const w = rig.hold('Right', SWORD[id]?.id ?? null); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } } this.model.add(this.blade);
     // How a hand closes is taken from one that is holding a sword.
     const any = clipIds().find(c => c === (id === 'hero' ? 'hero/light1' : id === 'brute' ? 'brute/idle' : 'umbra/cut')); if (any) { this.sample(any, marksOf(any)!.hit[0] ?? 0); FINGERS.forEach(f => SIDES.forEach(s => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`); if (i !== undefined) this.fist[i].copy(this.q[i]); }))); SIDES.forEach((s, h) => FINGERS.forEach(f => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`), o = this.n.get(`Right${f}${j}`); if (i !== undefined && o !== undefined && !h) { const q = this.fist[o]; this.fist[i].set(q.x, -q.y, -q.z, q.w); } }))); }
     const sh = k.b.sheath; if (sh) {
@@ -152,7 +152,7 @@ export class Skin {
       const s = new Mesh(g, leather), h = rig.bone('Hips'); s.castShadow = true; s.quaternion.copy(this.sheathQ); s.position.set(...sh.p).sub(k.bindP[B.pelvis]).addScaledVector(a1, 0.42); h.add(s);
     }
   }
-  get swing() { return { bone: this.blade as Object3D, base: SWORD[this.id].base, tip: SWORD[this.id].tip }; }
+  get swing() { return { bone: this.blade as Object3D, base: SWORD[this.id]?.base ?? 0, tip: SWORD[this.id]?.tip ?? 0 }; }
   has(id: string) { return this.find(id) !== null; }
   private names = new Map<string, string | null>();
   /** The clip that shows a cue, or null. */

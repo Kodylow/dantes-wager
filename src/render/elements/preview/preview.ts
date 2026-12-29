@@ -16,7 +16,7 @@ const lamp = new PointLight(0xff7a2a, 60, 30, 2); lamp.position.set(0, 1.4, 0); 
 const rp = new RenderPipeline(r), sp = pass(scene, cam) as N, c = sp.getTextureNode('output'), gl = bloom(c, 0.35, 0.6, 1) as N;
 rp.outputNode = tsl.Fn(() => { const x = c.rgb.add(gl.rgb).mul(0.55).toVar(); const y = x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)).clamp(0, 1); return tsl.vec4(y, 1); })();
 let t = 0; const api = {
-  blaze, cam, r, async run(sec: number, each?: (t: number, f: typeof blaze.fluid) => void) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { t += 1 / 60; each?.(t, f); offscreen(r, () => blaze.step(r, 1 / 60, 1)); if (i % 10 === 9) await new Promise(requestAnimationFrame); } rp.render(); await new Promise(requestAnimationFrame); },
+  blaze, cam, r, async run(sec: number, each?: (t: number, f: typeof blaze.fluid) => void) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { t += 1 / 60; each?.(t, f); offscreen(r, () => blaze.step(r, 1 / 60)); if (i % 10 === 9) await new Promise(requestAnimationFrame); } rp.render(); await new Promise(requestAnimationFrame); },
 };
 Object.assign(window, { __p: api });
 if (!q.has('test')) { let last = performance.now(); r.setAnimationLoop(now => { offscreen(r, () => blaze.step(r, Math.min((now - last) / 1000, 0.05))); last = now; rp.render(); }); }

@@ -1,8 +1,9 @@
 import { Float32BufferAttribute, MeshStandardNodeMaterial, Vector3, type Mesh, type Object3D, type MeshStandardMaterial, type SkinnedMesh } from 'three/webgpu';
-import { attribute, color, float, mix, mx_noise_float, normalView, output, positionViewDirection, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
+import { attribute, color, float, mix, normalView, output, positionViewDirection, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
 import { FIGURE } from '../body/sever.ts';
 import { part, ready } from './index.ts';
 import { Wings } from './wings.ts';
+import { mx_noise_float } from '../noise.ts';
 
 let burnt: { m: MeshStandardNodeMaterial; heat: { value: number } } | null = null;
 /** Skin gone to charcoal: the ridges ash, the creases black, fire in the cracks, and the eyes alight. */

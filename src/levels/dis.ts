@@ -72,6 +72,8 @@ for (const x of [-45, 45]) put('a', 'ice', x, 9, 216, 7, 360, 12); put('a', 'ice
 for (const [x0, x1, wall] of [[-132, -42, -136], [42, 94, 96]]) { put('a', 'void', (x0 + x1) / 2, -0.1, 218, x1 - x0, 362, 6); put('a', 'void', (x0 + x1) / 2 + Math.sign(x0) * 9, -0.1, -40, x1 - x0 - 18, 154, 6); put('a', 'void', wall, 30, 140, 4, 520, 34); }
 // Whoever leaps over a ridge can climb back; on this side nothing gives a hold.
 for (const x of [-48.9, 48.9]) put('a', 'void', x, 8.9, 216, 1, 360, 10, { climb: true });
+// His other arm goes down through the ice there, and its hand has broken out again.
+put('a', 'void', 64, 24, 90, 13, 12, 30); put('a', 'void', 72, 16, 22, 26, 44, 20, { yaw: 0.6 });
 // The crest, where the fog opens. Heaped ice joins it to the ridges on either hand, so that nobody goes by without seeing him.
 put('a', 'ice', -25.4, 9, 195.5, 33, 6, 11); put('a', 'ice', 18, 8, 199, 10.4, 4, 10); put('a', 'ice', 39.6, 8, 203.4, 5.4, 5, 10);
 put('a', 'ice', 2, 5.5, 196, 22, 8, 7, { climb: true }); k.go('climb', 4, 5.5, 197.5);
@@ -225,7 +227,7 @@ for (const a of [0.25, 0.75, 1.25, 1.75]) put('b', 'void', TX + Math.cos(a * Mat
 k.go('climb', TX - 0.5, LIP, TZ - HOLE - 1.4, 1.4); save('cp-shore', TX, LIP + 1, TZ - HOLE - 4, 22, 5, 8, undefined, 'Look up'); k.go('run', TX + 24, LIP, TZ - 8); k.go('run', TX + 38, LIP, TZ - 2);
 triggers.push({ id: 't-dis-stars', zone: zone(TX + 38, LIP + 1, TZ - 2, 8, 5, 26), actions: [{ do: 'cutscene', id: 'dis-stars' }] }, { id: 'exit', after: 'dis-stars', actions: [{ do: 'next', level: 'end' }] });
 
-const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9c4dc, keyDir: at(0.35, 0.8, -0.5), ambient: 0x3a4a5c, accent: 0x141c26, weather: 'snow' };
+const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9c4dc, keyDir: at(0.42, 0.46, -0.8), ambient: 0x3a4a5c, accent: 0x141c26, weather: 'snow' };
 /** His rule, from docs/GUARDIANS.md: one clock, three winds, and the turn. The body is drawn by src/render/props/dis. Past the centre there is no wind at all. */
 const S = Math.SQRT1_2;
 const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },

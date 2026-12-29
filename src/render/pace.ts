@@ -1,7 +1,8 @@
 import type { Quality } from './post/quality.ts';
 /** Pixels the picture may have before any is given up for speed. A sharp laptop screen has five or six million, most of them wasted on motion. */
 const PIXELS: Record<Quality, number> = { low: 1.0e6, medium: 2.1e6, high: 3.7e6 };
-const FRAMES = 40, SLOW = 19, FAST = 17.4, LEAST = 0.5;
+/** Frames to judge by, or seconds' worth of them in milliseconds, whichever is sooner: a card that is far behind should not be left so while forty slow frames go by. */
+const FRAMES = 40, LONG = 700, SLOW = 19, FAST = 17.4, LEAST = 0.5;
 /**
  * Keeps the game at sixty frames a second by drawing fewer pixels when the card falls behind, and more again when it has time to spare.
  * If fewer pixels do not help, the time goes elsewhere, and the picture gets them back.
@@ -14,7 +15,7 @@ export class Pace {
   /** One frame took `ms`. True when `scale` has changed and the picture must be sized again. */
   frame(ms: number): boolean {
     if (ms > 250 || ms <= 0) return false; // loading, or a tab that was away
-    if (this.skip > 0) { this.skip--; return false; } this.sum += ms; if (++this.n < FRAMES) return false;
+    if (this.skip > 0) { this.skip--; return false; } this.sum += ms; if (++this.n < FRAMES && this.sum < LONG) return false;
     const mean = this.sum / this.n, was = this.scale; this.sum = this.n = 0; this.rest = Math.max(0, this.rest - 1); if (this.hold > 0 && --this.hold === 0) this.top = 1;
     if (this.trial) { const t = this.trial, less = 1 - (this.scale / t.from) ** 2; this.trial = null; if (mean > t.ms * (1 - less * 0.25)) { this.scale = t.from; this.rest = 25; return this.changed(was); } }
     if (mean > SLOW) {

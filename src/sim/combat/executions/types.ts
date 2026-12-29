@@ -7,7 +7,7 @@ import type { FoeKind } from '../moves.ts';
 
 export type P3 = readonly [number, number, number];
 /** What a beat is, which says how it looks and sounds. */
-export type BeatKind = 'start' | 'catch' | 'crack' | 'take' | 'stab' | 'pierce' | 'knee' | 'step' | 'tear' | 'lay' | 'hold' | 'cut' | 'slice' | 'boot' | 'fall' | 'slide' | 'climb' | 'wrench' | 'leap' | 'land' | 'lift' | 'slam' | 'press' | 'jaw' | 'pour' | 'rise' | 'burst' | 'freeze' | 'shatter' | 'raise' | 'toss';
+export type BeatKind = 'start' | 'catch' | 'crack' | 'take' | 'stab' | 'pierce' | 'knee' | 'step' | 'tear' | 'lay' | 'hold' | 'cut' | 'slice' | 'boot' | 'fall' | 'slide' | 'climb' | 'wrench' | 'leap' | 'land' | 'lift' | 'slam' | 'press' | 'jaw' | 'pour' | 'rise' | 'burst' | 'freeze' | 'shatter' | 'raise' | 'toss' | 'gale';
 export interface Beat {
   at: number; kind: BeatKind; /** Sim ticks for which both are held. */ ticks: number;
   /** Share of full speed, and for how many of the game's own seconds from here. */ slow?: readonly [number, number];
