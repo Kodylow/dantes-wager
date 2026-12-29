@@ -181,7 +181,7 @@ export const CANTOS: Canto[] = [
       ['He was not sorry. He was about to do it.', '“Nor can one both repent and will at once.” He, the great deceiver, had let himself be deceived.'],
       ['The Pope had no such power.', 'The demon never says so. He does not need to.'],
       ['Saint Francis came too late.', 'He came in time. There was nothing for him to take.']) },
-  { n: 28, level: 'malebolge', from: 'cp8', title: 'Those who divide', argument: 'A demon with a sword cuts open the sowers of discord, each time they have healed. Bertran de Born carries his head like a lantern.',
+  { n: 28, level: 'malebolge', from: ['won-cherub', 't-bertran'], title: 'Those who divide', argument: 'A demon with a sword cuts open the sowers of discord, each time they have healed. Bertran de Born carries his head like a lantern.',
     ascend: { ep: 6, at: '0:51:59', say: 'They tore apart what was one body, so their own are torn, and heal, and are torn again. It is the only place where the poem uses its word for all this: contrapasso.' },
     ask: ask('Bertran set a prince against his father. Why does he carry his own head?', [28, 139, 142], 1,
       ['So that he can see where he is going.', 'It does light his way. It is not a kindness.'],
