@@ -37,9 +37,9 @@ const hit = (from: number, to: number, way: Way, dmg: number, poise: number, rea
 
 /** Light: three quick cuts that flow, and a fourth with weight. Heavy at any point in the chain ends it a different way, so that a chain is a choice. */
 export const HERO = {
-  light1: { dur: 0.62, hits: [hit(0.15, 0.22, 'left', 13, 12, 'flinch', 0.35, 4)], go: { from: 0.04, to: 0.17, m: 0.5 }, warp: 2.6, light: 0.3, heavy: 0.3, guard: 0.2, then: { light: 'light2', heavy: 'rise' } },
-  light2: { dur: 0.62, hits: [hit(0.14, 0.21, 'right', 13, 12, 'flinch', 0.35, 4)], go: { from: 0.03, to: 0.16, m: 0.5 }, warp: 2.2, light: 0.29, heavy: 0.29, guard: 0.2, then: { light: 'light3', heavy: 'wheel' } },
-  light3: { dur: 0.7, hits: [hit(0.13, 0.18, 'up', 8, 9, 'flinch', 0.2, 3), hit(0.3, 0.36, 'left', 11, 11, 'flinch', 0.4, 5)], go: { from: 0.03, to: 0.3, m: 0.8 }, warp: 2.2, light: 0.46, heavy: 0.46, guard: 0.38, then: { light: 'light4', heavy: 'drive' } },
+  light1: { dur: 0.62, hits: [hit(0.15, 0.22, 'left', 15, 12, 'flinch', 0.35, 4)], go: { from: 0.04, to: 0.17, m: 0.5 }, warp: 2.6, light: 0.3, heavy: 0.3, guard: 0.2, then: { light: 'light2', heavy: 'rise' } },
+  light2: { dur: 0.62, hits: [hit(0.14, 0.21, 'right', 15, 12, 'flinch', 0.35, 4)], go: { from: 0.03, to: 0.16, m: 0.5 }, warp: 2.2, light: 0.29, heavy: 0.29, guard: 0.2, then: { light: 'light3', heavy: 'wheel' } },
+  light3: { dur: 0.7, hits: [hit(0.13, 0.18, 'up', 9, 9, 'flinch', 0.2, 3), hit(0.3, 0.36, 'left', 13, 11, 'flinch', 0.4, 5)], go: { from: 0.03, to: 0.3, m: 0.8 }, warp: 2.2, light: 0.46, heavy: 0.46, guard: 0.38, then: { light: 'light4', heavy: 'drive' } },
   light4: { dur: 0.95, hits: [hit(0.31, 0.39, 'down', 30, 30, 'stagger', 1.1, 8, 2.3, 0.8)], go: { from: 0.12, to: 0.33, m: 0.9 }, warp: 2.4, light: 0.62, heavy: 0.62, guard: 0.5 },
   /** Alone, a heavy breaks guards. Held, it gathers: see `gather`. */
   heavy: { dur: 1.0, hits: [hit(0.4, 0.48, 'down', 34, 48, 'stagger', 1.2, 9, 2.4, 0.9)], go: { from: 0.2, to: 0.42, m: 1.1 }, warp: 2.4, light: 0.68, heavy: 0.68, guard: 0.56, then: { light: 'light2', heavy: 'wheel' }, armour: { from: 0.25, to: 0.48 } },
@@ -57,7 +57,7 @@ export const HERO = {
   /** Out of the air. `from` counts from landing. */
   plunge: { dur: 0.8, hits: [hit(0, 0.08, 'down', 36, 50, 'down', 1.8, 10, 2.6, Math.PI)], go: { from: 0, to: 0.05, m: 0 }, warp: 0, light: 0.5, heavy: 0.5, guard: 0.4 },
   /** Into a foe opened by a parry. */
-  riposte: { dur: 0.8, hits: [hit(0.2, 0.28, 'thrust', 40, 50, 'stagger', 0.6, 11, 2.4, 0.9)], go: { from: 0.02, to: 0.2, m: 0.8 }, warp: 3, light: 0.46, heavy: 0.46, guard: 0.4, then: { light: 'light2', heavy: 'drive' } },
+  riposte: { dur: 0.8, hits: [hit(0.2, 0.28, 'thrust', 46, 50, 'stagger', 0.6, 11, 2.4, 0.9)], go: { from: 0.02, to: 0.2, m: 0.8 }, warp: 3, light: 0.46, heavy: 0.46, guard: 0.4, then: { light: 'light2', heavy: 'drive' } },
 } as const satisfies Record<string, Omit<HeroMove, 'then'> & { then?: { light?: string; heavy?: string } }>;
 export type HeroMoveId = 'light1' | 'light2' | 'light3' | 'light4' | 'heavy' | 'gathered' | 'rise' | 'wheel' | 'drive' | 'dash' | 'turn' | 'plunge' | 'riposte';
 export const heroMove = (id: HeroMoveId): HeroMove => HERO[id] as HeroMove;
@@ -92,12 +92,12 @@ export interface FoeMove extends Base {
 /** Each has its own rhythm: one that comes at once, one that waits, one that comes twice. Reading which is the fight. */
 export const FOE = {
   umbra: {
-    cut: { tell: 'white', near: 0, far: 3.4, dur: 1.45, hits: [hit(0.6, 0.68, 'left', 18, 22, 'flinch', 1.2, 4, 1.9, 0.9)], go: { from: 0.4, to: 0.62, m: 0.8 }, warp: 1.6, track: 0.5, open: 0.8, weight: 3 },
-    pair: { tell: 'white', near: 0, far: 3.2, dur: 2.05, hits: [hit(0.55, 0.62, 'right', 14, 18, 'flinch', 0.8, 4, 1.9, 0.9), hit(1.02, 1.1, 'left', 17, 22, 'flinch', 1.2, 4, 2, 0.9)], go: { from: 0.38, to: 1.04, m: 1.7 }, warp: 1.6, track: 0.95, open: 1.25, weight: 2 },
+    cut: { tell: 'white', near: 0, far: 3.4, dur: 1.45, hits: [hit(0.6, 0.68, 'left', 21, 22, 'flinch', 1.2, 4, 1.9, 0.9)], go: { from: 0.4, to: 0.62, m: 0.8 }, warp: 1.6, track: 0.5, open: 0.8, weight: 3 },
+    pair: { tell: 'white', near: 0, far: 3.2, dur: 2.05, hits: [hit(0.55, 0.62, 'right', 16, 18, 'flinch', 0.8, 4, 1.9, 0.9), hit(1.02, 1.1, 'left', 19, 22, 'flinch', 1.2, 4, 2, 0.9)], go: { from: 0.38, to: 1.04, m: 1.7 }, warp: 1.6, track: 0.95, open: 1.25, weight: 2 },
     /** Held at the top until you have flinched. */
-    high: { tell: 'white', near: 0, far: 3.6, dur: 2.1, hits: [hit(1.08, 1.17, 'down', 28, 40, 'stagger', 1.6, 6, 2, 0.6)], go: { from: 0.9, to: 1.1, m: 1.1 }, warp: 1.6, track: 0.98, open: 1.3, weight: 1.5 },
-    lunge: { tell: 'white', near: 3.4, far: 6.5, dur: 1.75, hits: [hit(0.82, 0.95, 'thrust', 23, 30, 'stagger', 1.8, 5, 1.9, 0.45)], go: { from: 0.62, to: 0.88, m: 3.6 }, warp: 1.8, track: 0.66, open: 1.1, weight: 2 },
-    sweep: { tell: 'red', near: 0, far: 2.8, dur: 1.9, hits: [hit(0.88, 1.02, 'round', 22, 40, 'down', 2, 6, 2.2, 2.2)], go: { from: 0.7, to: 0.9, m: 0.6 }, warp: 1, track: 0.8, open: 1.2, weight: 0.8 },
+    high: { tell: 'white', near: 0, far: 3.6, dur: 2.1, hits: [hit(1.08, 1.17, 'down', 32, 40, 'stagger', 1.6, 6, 2, 0.6)], go: { from: 0.9, to: 1.1, m: 1.1 }, warp: 1.6, track: 0.98, open: 1.3, weight: 1.5 },
+    lunge: { tell: 'white', near: 3.4, far: 6.5, dur: 1.75, hits: [hit(0.82, 0.95, 'thrust', 27, 30, 'stagger', 1.8, 5, 1.9, 0.45)], go: { from: 0.62, to: 0.88, m: 3.6 }, warp: 1.8, track: 0.66, open: 1.1, weight: 2 },
+    sweep: { tell: 'red', near: 0, far: 2.8, dur: 1.9, hits: [hit(0.88, 1.02, 'round', 25, 40, 'down', 2, 6, 2.2, 2.2)], go: { from: 0.7, to: 0.9, m: 0.6 }, warp: 1, track: 0.8, open: 1.2, weight: 0.8 },
   },
   brute: {
     slam: { tell: 'red', near: 0, far: 4, dur: 2.3, hits: [hit(0.98, 1.08, 'down', 28, 70, 'down', 3, 9, 2.7, 0.7)], go: { from: 0.75, to: 1, m: 1.2 }, warp: 1.6, track: 0.82, open: 1.2, weight: 3 },
@@ -106,8 +106,8 @@ export const FOE = {
     stamp: { tell: 'red', near: 0, far: 2.2, dur: 1.6, hits: [hit(0.62, 0.7, 'round', 14, 50, 'stagger', 3, 6, 1.6, Math.PI)], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 0.4, open: 1.0, weight: 1 },
   },
   hound: {
-    leap: { tell: 'white', near: 2.4, far: 5.4, dur: 1.75, hits: [hit(0.42, 0.84, 'thrust', 16, 26, 'flinch', 1, 4, 0.85, 1)], go: { from: 0.42, to: 0.84, m: 5.2 }, warp: 0, track: 0.36, open: 0.86, weight: 3 },
-    snap: { tell: 'white', near: 0, far: 2.6, dur: 1.15, hits: [hit(0.34, 0.42, 'thrust', 12, 16, 'flinch', 0.6, 3, 1.1, 0.7)], go: { from: 0.24, to: 0.36, m: 1 }, warp: 0.8, track: 0.3, open: 0.5, weight: 1 },
+    leap: { tell: 'white', near: 2.4, far: 5.4, dur: 1.75, hits: [hit(0.42, 0.84, 'thrust', 21, 26, 'flinch', 1, 4, 0.85, 1)], go: { from: 0.42, to: 0.84, m: 5.2 }, warp: 0, track: 0.36, open: 0.86, weight: 3 },
+    snap: { tell: 'white', near: 0, far: 2.6, dur: 1.15, hits: [hit(0.34, 0.42, 'thrust', 15, 16, 'flinch', 0.6, 3, 1.1, 0.7)], go: { from: 0.24, to: 0.36, m: 1 }, warp: 0.8, track: 0.3, open: 0.5, weight: 1 },
   },
   archer: {
     shot: { tell: 'white', near: 5, far: 18, dur: 2.4, hits: [], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 0.85, open: 1.1, weight: 3 },

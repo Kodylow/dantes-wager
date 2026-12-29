@@ -13,6 +13,8 @@ export const T = {
   parryDur: 0.42, parryWin: 0.2, parryWinRight: 0.27,
   /** A parry begun this soon after one that met nothing has only `parryStale` of window: guess once, not constantly. */
   parryRest: 0.4, parryStale: 0.07,
+  /** For this long after a parry that met its blow, one that meets nothing is forgiven: the blows of a pair can be answered in rhythm. */
+  sure: 0.6,
   /** After this many deaths, each further one takes `per` off every enemy blow and all falling fire, down to `least`. Once no more than `guard` of a blow lands, foes no longer turn cuts aside. Each checkpoint reached forgives one death. */
   pity: { after: 1, per: 0.18, least: 0.25, guard: 0.65 },
   /** A jump pressed this long before a following gust waits for it. */
@@ -27,7 +29,7 @@ export const T = {
   parryPoise: 42, edge: 0.9,
   /** Poise comes back this long after the last blow, at this share a second. */
   poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
-  finish: { range: 3.2, heal: 8, rest: 0.9, weak: 0.35 },
+  finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** Driven into stone or a friend faster than `speed`. */
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7 },
@@ -43,19 +45,21 @@ export const T = {
   /** An umbra facing you turns cuts aside and a hound slips them (by `slip` metres); after `hits` of them they answer at once. `poise`: share of poise lost through a guard. `breaks`: a blow of this much poise goes through, and stops a blow already begun. `armour`: share taken from lesser ones once their own blow has begun. */
   guard: { chip: 0.15, hits: 2, slip: 1.5, poise: 0.6, breaks: 34, armour: 0.5 },
   /** Seconds a foe reels from a cut and from a strong blow; after `max` cuts in one opening it springs away. */
-  reel: { cut: 0.5, stagger: 1.0, max: 6 },
+  reel: { cut: 0.5, stagger: 0.85, max: 4 },
   /** How much further out those wait who do not press. */
   ring: { back: 1.9 },
+  /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
+  shy: { odds: 0.8, at: 0.27, back: 2.2 },
   /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */
   brute: { hide: 0.35, bystander: 40, dash: 110, dazed: 2.4 },
   archer: { loose: 0.95 },
   lunge: 4.4, takedownRange: 2.3,
   hp: 100, regenDelay: 5, regen: 9, senseR: 40,
-  ire: { clean: 2, swing: 5, whiff: 7, blocked: 10, hurt: 12, parry: 55, evade: 0.35, idle: 5, sullen: 15, low: 35, high: 78, wrathDur: 5 },
+  ire: { clean: 2, swing: 9, whiff: 8, blocked: 14, hurt: 12, parry: 55, evade: 0.35, idle: 5, sullen: 15, low: 35, high: 78, wrathDur: 5 },
   enemy: {
-    umbra: { hp: 155, poise: 125, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
+    umbra: { hp: 188, poise: 150, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
     brute: { hp: 300, poise: 230, r: 0.65, speed: 3.1, reach: 2.9, dmg: 26, windup: 0.95, recover: 1.1, unblockable: true, sight: 15 },
-    archer: { hp: 44, poise: 40, r: 0.4, speed: 3, reach: 18, dmg: 12, windup: 0.95, recover: 1.5, unblockable: false, sight: 26 },
+    archer: { hp: 44, poise: 40, r: 0.4, speed: 3, reach: 18, dmg: 16, windup: 0.95, recover: 1.5, unblockable: false, sight: 26 },
     hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
   },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
@@ -67,5 +71,5 @@ export const T = {
   crush: 1.1,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
-  rhythm: { first: 0.7, beat: 0.5, lull: 0.55, vary: 0.8, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5 },
+  rhythm: { first: 1.1, beat: 0.5, lull: 1.2, vary: 1, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5 },
 } as const;
