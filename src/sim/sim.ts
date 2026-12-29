@@ -575,7 +575,7 @@ export class Sim {
     e.balk = got < 0.3 ? e.balk + DT : 0;
     if (e.balk > 0.2) { e.balk = 0; e.skirt = e.skirt ? -e.skirt : e.side; }
     else if (e.skirt) {
-      const r = T.enemy[e.spawn.kind].r + 0.1, l = Math.min(d, 3), free = (o: number) => { const a = { x: e.p.x + f.z * o, y: e.p.y + 0.9, z: e.p.z - f.x * o }; return this.world.ray(a, { x: a.x + f.x * l, y: a.y, z: a.z + f.z * l }) >= 1; };
+      const r = T.enemy[e.spawn.kind].r + 0.1, l = Math.min(d, 3), free = (o: number) => { const a = { x: e.p.x + f.z * o, y: e.p.y + T.step + 0.05, z: e.p.z - f.x * o }; return this.world.ray(a, { x: a.x + f.x * l, y: a.y, z: a.z + f.z * l }) >= 1; };
       if (free(r) && free(-r)) e.skirt = 0;
     }
   }
@@ -655,7 +655,7 @@ export class Sim {
   }
   /** An opening is over. An umbra that was cut in it breaks off for a while if another is there to cover it; the last one fights on, and a siege never lets up. */
   private regroup(e: Enemy) {
-    const covered = e.spawn.kind === 'umbra' && !this.siegeGroups.has(e.spawn.group) && this.live().some(o => o !== e && o.spawn.kind === 'umbra' && o.state !== 'idle' && hdist(o.p, e.p) < 12);
+    const covered = e.spawn.kind === 'umbra' && !this.siegeGroups.has(e.spawn.group) && this.live().some(o => o !== e && o.spawn.kind === 'umbra' && o.state !== 'idle' && o.wary <= 0 && hdist(o.p, e.p) < 12);
     e.state = 'chase'; e.wary = covered && e.taken > 0 ? T.wary.secs : 0; e.taken = 0; e.guard = T.guard.hits;
   }
   /** A brute does not look where its hammer falls. Stand so that it falls on someone else. */

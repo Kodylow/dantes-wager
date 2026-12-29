@@ -46,6 +46,10 @@ const argenti: Shot[] = [
   { dur: 7, from: v(1, 3, -226), to: v(0, 2.8, -225), look: v(-8, 0.2, -219.5), fov: 38, line: say('dante', 8, 58, 59, 'A little after that, I saw such havoc Made of him by the people of the mire,') },
 ];
 
+const hymn: Shot[] = [
+  { dur: 7, from: v(117.6, 7.6, -162.6), to: v(118, 7.2, -161.8), look: v(122.4, 5, -156), fov: 40, line: say('virgil', 7, 125, 125, 'This hymn do they keep gurgling in their throats,') },
+  { dur: 7, from: v(126.4, 5.1, -160.6), to: v(126, 5.5, -160.2), look: v(121.6, 5, -157.4), fov: 38, cast: [on('dante', 120.6, 4.4, -159.6, face(1.8, 2.8)), on('virgil', 119.8, 4.4, -158, face(2.8, 1.4))], line: say('dante', 7, 129, 129, 'With eyes turned unto those who gorge the mire;') },
+];
 const kings: Shot[] = [
   { dur: 7, from: v(-1.2, 29.6, -94.6), to: v(-1.8, 29.8, -95), look: v(-6, 28.6, -101), fov: 44, line: say('virgil', 8, 49, 50, 'How many are esteemed great kings up there, Who here shall be like unto swine in mire,') },
   { dur: 7, from: v(-2.6, 32, -91), to: v(-2, 33.4, -88), look: v(-9, 26, -112), fov: 46, line: say('virgil', 8, 51, 51, 'Leaving behind them horrible dispraises!') },
@@ -88,6 +92,7 @@ const scenes: Scene[] = [
   { id: 'styx.sullen', canto: '7.118–126', teach: { point: 'Sullenness is the same fault turned inward. The sun shone on them and they would not have it.', source: 'Inferno 7.118–126, and the text of the lines themselves' }, shots: sullen },
   { id: 'styx.phlegyas', canto: '8.4–20', teach: { point: 'The guard of this circle is anger that has been cheated of its prey. He may carry Dante, but not keep him.', source: 'Inferno 8.1–24' }, shots: phlegyas },
   { id: 'styx.argenti', canto: '8.31–59', teach: { point: 'Virgil has checked Dante for pity, and here he embraces him for anger. There is an anger that sees evil and calls it so.', source: `Inferno 8.31–60. That anger is a good and wrath its excess: ${WRATH}` }, shots: down(MID, argenti) },
+  { id: 'styx.hymn', canto: '7.125–129', teach: { point: 'Whoever swallows grief for a lifetime ends with no words left for it.', source: 'Inferno 7.121–126' }, shots: hymn },
   { id: 'styx.kings', canto: '8.49–51', teach: { point: 'Rank does not come down here. Only what a man was.', source: 'Inferno 8.46–51' }, shots: kings },
   { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: down(SEA, refused) },
   { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies) },

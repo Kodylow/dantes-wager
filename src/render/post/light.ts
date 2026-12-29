@@ -1,4 +1,4 @@
-import { DepthTexture, LessEqualCompare, LinearFilter, Matrix4, type DirectionalLight, type Scene } from 'three/webgpu';
+import { DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, Matrix4, NodeMaterial, QuadMesh, RenderTarget, Vector3, type DirectionalLight, type PerspectiveCamera, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
 import { gobo } from '../stage/gobo.ts';
 import { tsl, type N } from './nodes.ts';
@@ -7,14 +7,31 @@ const { abs, clamp, exp, float, Fn, interleavedGradientNoise, Loop, int, length,
 
 /**
  * Reads the picture before it is printed. `around(p)` is log2 brightness of the wide neighbourhood of a screen point, `whole` that of the frame.
- * Both come from a 64 by 36 thumbnail, so they cost nothing and change smoothly as the view does. No state: a cut is right on its first frame.
+ * Both come from a 64 by 36 thumbnail, so they cost nothing. A wall swinging past the lens would pump `whole`, so it is eased by `Eye`.
  */
 export function makeMeter(colour: N) {
   const small = rtt(Fn(() => { const p: N = uv(), s = float(0).toVar(); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) s.addAssign(log2(luma(colour.sample(p.add(vec2((x - 1.5) / 256, (y - 1.5) / 144))).rgb).clamp(0.0015, 1.2))); return vec4(s.div(16), 0, 0, 1); })(), 64, 36, { depthBuffer: false } as never) as N;
   const wide = rtt(Fn(() => { const p: N = uv(), s = float(0).toVar(); let sum = 0; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const k = Math.exp(-(x * x + y * y) / 7); sum += k; s.addAssign(small.sample(p.add(vec2(x * 1.7 / 64, y * 1.7 / 36)).clamp(0.008, 0.992)).r.mul(k)); } return vec4(s.div(sum), 0, 0, 1); })(), 64, 36, { depthBuffer: false } as never) as N;
   // The middle of the picture counts for more, the way a photographer meters.
   const one = rtt(Fn(() => { const s = float(0).toVar(); let sum = 0; for (let y = 0; y < 9; y++) for (let x = 0; x < 16; x++) { const u = (x + 0.5) / 16, v = (y + 0.5) / 9, k = Math.exp(-((u - 0.5) ** 2 + (v - 0.5) ** 2) * 3); sum += k; s.addAssign(wide.sample(vec2(u, v)).r.mul(k)); } return vec4(s.div(sum), 0, 0, 1); })(), 1, 1, { depthBuffer: false } as never) as N;
-  return { around: (p: N): N => wide.sample(p).r, whole: one.sample(vec2(0.5)).r as N, parts: [small, wide, one] as { dispose(): void }[] };
+  return { around: (p: N): N => wide.sample(p).r, whole: one, parts: [small, wide, one] as { dispose(): void }[] };
+}
+
+/** The eye's adaptation: follows the frame's brightness over about a second, and at once when the camera cuts. */
+export class Eye {
+  readonly level: N; private a = Eye.target(); private b = Eye.target(); private k = uniform(1); private fresh = uniform(1); private was: N; private now: N; private quad: QuadMesh; private at = new Vector3(); private dir = new Vector3(); private p = new Vector3(); private d = new Vector3(); private frames = 0;
+  private static target() { return new RenderTarget(1, 1, { depthBuffer: false, type: HalfFloatType }); }
+  constructor(whole: N) {
+    this.was = texture(this.b.texture); this.now = texture(this.b.texture); const m = new NodeMaterial(), read = texture(whole.value as Texture) as N; m.name = 'eye';
+    m.fragmentNode = vec4(mix(this.was.sample(vec2(0.5)).r, read.sample(vec2(0.5)).r, this.k), 0, 0, 1); this.quad = new QuadMesh(m); this.level = mix(this.now.sample(vec2(0.5)).r, whole.sample(vec2(0.5)).r, this.fresh);
+  }
+  /** Before the picture: decides whether this frame follows on from the last. */
+  look(cam: PerspectiveCamera, dt: number) {
+    cam.getWorldPosition(this.p); cam.getWorldDirection(this.d); const cut = this.frames++ < 3 || this.p.distanceTo(this.at) > 4 || this.d.dot(this.dir) < 0.75; this.at.copy(this.p); this.dir.copy(this.d); this.fresh.value = cut ? 1 : 0; this.k.value = cut ? 1 : 1 - Math.exp(-dt / 0.9);
+  }
+  /** After the picture: takes in what was seen. */
+  adapt(r: WebGPURenderer) { const old = r.getRenderTarget(); r.setRenderTarget(this.a); this.quad.render(r); r.setRenderTarget(old); this.now.value = this.a.texture; this.was.value = this.a.texture; [this.a, this.b] = [this.b, this.a]; }
+  dispose() { this.a.dispose(); this.b.dispose(); (this.quad.material as NodeMaterial).dispose(); }
 }
 
 /** Light standing in the air: marches each ray through the sun's own shadow map and the cloud pattern, at quarter resolution. */
