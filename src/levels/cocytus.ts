@@ -111,8 +111,9 @@ for (const [a, r] of [[268, 43], [282, 34], [278, 24], [262, 18]]) k.arc(a, r, L
 k.to('run', 262, 45, L); k.to('run', 276, 40.5, L); k.to('run', 291, 36, L); k.to('run', ALBERIGO.a - 4, ALBERIGO.r, L); k.to('run', 292, 26, L); k.to('run', 268, 13, L); k.to('interact', 262, 7, L);
 
 const out = polar(275, 1), gust = polar(262, 24);
-const MOOD: Mood = { sky: 0x070b11, fog: 0x0e151d, fogDensity: 0.0115, key: 0xb4cbe0, keyDir: at(-0.45, 0.8, 0.42), ambient: 0x53677d, accent: 0x16222e, weather: 'snow' };
+const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x5f7488, accent: 0x141d26, weather: 'snow' };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 104, 20.6), hole = polar(HOLE.a - 2.6, HOLE.r, L), alb = polar(ALBERIGO.a - 4, ALBERIGO.r, L);
+for (const kind of ['terrain', 'giants', 'souls', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [

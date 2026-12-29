@@ -66,7 +66,7 @@ const b0 = ice(BROTHERS.a, BROTHERS.r, 0.3), bD = ice(BROTHERS.a + 1.6, BROTHERS
 const brothers: Scene = {
   id: 'cocytus-brothers', canto: 'Canto XXXII', teach: { point: 'Two brothers who killed each other are frozen breast to breast. The nearest bond, betrayed, becomes the one that cannot be escaped.', source: 'Inferno 32.40–69' },
   shots: [
-    shot(7, ice(BROTHERS.a + 3.4, BROTHERS.r + 2, 2.1), ice(BROTHERS.a + 3, BROTHERS.r + 1.8, 1.7), b0, b0, { fov: 40, cast: [cast('dante', bD, b0, 'kneel')], line: say('Camicion', 32, 54, 54, 'Why dost thou so mirror thyself in us?') }),
+    shot(7, ice(BROTHERS.a - 1, BROTHERS.r - 2.4, 1), ice(BROTHERS.a - 0.6, BROTHERS.r - 2.1, 0.9), b0, b0, { fov: 40, cast: [cast('dante', bD, b0, 'kneel')], line: say('Camicion', 32, 54, 54, 'Why dost thou so mirror thyself in us?') }),
     shot(9, ice(BROTHERS.a - 1.6, BROTHERS.r + 0.4, 2.6), ice(BROTHERS.a - 1.4, BROTHERS.r + 0.3, 2), b0, b0, { fov: 34, line: say('Camicion', 32, 58, 60, 'They from one body came, and all Caina Thou shalt search through, and shalt not find a shade More worthy to be fixed in gelatine;') }),
   ],
 };
