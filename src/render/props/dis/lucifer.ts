@@ -126,7 +126,7 @@ export function lucifer(r: Rand) {
   // Fell on the flanks: thick where the player goes down him and up him, thinner elsewhere.
   // Keep the hair back from the ledges near the centre, on both sides of the turn, so the player can always be seen.
   const ledges = DIS.solids.filter(q => q.id.startsWith('c:fell')), clear = (p: Vector3) => !ledges.some(q => Math.abs(p.x - q.c.x) < q.h.x + 0.5 && p.y - q.c.y < 5.5 && p.y - q.c.y > -5.5) || r() < 0.22,
-    tufted = DIS.solids.filter(q => q.id.startsWith('a:fell') && q.c.y < 0), open = (p: Vector3) => !tufted.some(q => Math.abs(p.z - q.c.z) < q.h.z + 5 && Math.abs(p.x - q.c.x) < q.h.x + 5 && p.y - q.c.y < 8 && p.y - q.c.y > -3) || r() < 0.12;
+    tufted = DIS.solids.filter(q => q.id.startsWith('a:fell') && q.c.y < 0), open = (p: Vector3) => !tufted.some(q => Math.abs(p.z - q.c.z) < q.h.z + 5 && Math.abs(p.x - q.c.x) < q.h.x + 5 && p.y - q.c.y < 8 && p.y - q.c.y > -3);
   const onTrunk = (y0: number, y1: number, t0: number, t1: number, s0: number) => () => { const y = y0 + (y1 - y0) * r(), t = t0 + (t1 - t0) * r(), { a, b } = trunk(y), s = section(a, b, t) + 0.1, p = new Vector3(Math.cos(t) * s, y, Math.sin(t) * s); return p.z > 12 && p.y < -60 && !clear(p) || (p.x < -28 || p.z > 12) && p.y > -60 && !open(p) ? null : { p, out: new Vector3(Math.cos(t) / a, 0, Math.sin(t) / b), s: s0 * (0.7 + r() * 0.9) }; };
   const flank = new Group(), hip = new Group();
   flank.add(locks(1500, r, onTrunk(4, -46, Math.PI * 0.72, Math.PI * 1.12, 1.35)), locks(260, r, onTrunk(4, -46, Math.PI * 0.4, Math.PI * 0.72, 2.2)));

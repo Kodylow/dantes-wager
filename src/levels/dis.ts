@@ -92,7 +92,7 @@ on(tuft('left', 17.4, -14.9, 4.6)); on(corner(-15.8)); on(tuft('front', -28, -16
 save('cp-breast', -9.4, -17.8, 28, 7, 5, 9, 'The hair lifts and settles. He is breathing.');
 on(shelfOfIce(-8, -23, 35)); on(tuft('front', -15, -25.4, 5)); breath(tuft('front', -22.4, -26.6, 5), 1.5, 1.4); on(tuft('front', -29.4, -27.6, 5)); on(corner(-28.6));
 on(tuft('left', 17.4, -29.4, 4.6)); breath(tuft('left', 10, -30.4, 4.6), 1.5, 2.2); save('cp-under', -44, -28.8, 17.4, 9, 5, 6);
-on(tuft('left', 2.8, -31, 4.4)); on(shelfOfIce(-49.6, -32.2, -3.4)); on(tuft('left', -12, -33.4, 4.6)); breath(tuft('left', -5.4, -36, 4.6), 1.4, 0.6); on(shelfOfIce(-49.5, -37.6, 1));
+on(tuft('left', 2.8, -31, 4.4, 6.4)); on(shelfOfIce(-49.6, -32.2, -3.4)); on(tuft('left', -12, -33.4, 4.6)); breath(tuft('left', -5.4, -36, 4.6), 1.4, 0.6); on(shelfOfIce(-49.5, -37.6, 1));
 { const s = tuft('left', 8.5, -40.4, 7, 5, 4); on(s); save('cp-crust', s.c.x, -39, 8.5, 9, 5, 8, 'The crust ends. Under it there is nothing at all.'); k.go('run', s.c.x - 2, -40.4, 9.6); }
 const deep = tuft('left', 18, -73.5, 8, 7, 4); on(deep, 1.4, 'leap'); save('cp-deep', deep.c.x, -72.5, 18, 10, 5, 9);
 { const s = twin('c', 'fell', -35, -77, 26, 5.4, 6, 4, { climb: true }); on(s); }
@@ -126,7 +126,7 @@ scene('dis-legs', 31, FLOOR + 1, 42, 22, 5, 8, 'Follow the sound of water'); tri
 // The whole floor of the cave is ground, with the hole he comes up through left open, and its walls are walls.
 // None of it exists until the world has turned: before that, this height is where he descends between the hair and the ice.
 // Behind him the floor is gone, from x -30 to 20: see CHASM.
-unborn('b', 'void', 71, FLOOR - 2, 0, 50, 164, 4); unborn('b', 'void', -25, FLOOR - 2, 59, 142, 46, 4); unborn('b', 'void', -71, FLOOR - 2, 1, 50, 70, 4); unborn('b', 'void', (-96 + CHASM[0]) / 2, FLOOR - 2, -59, CHASM[0] + 96, 46, 4); unborn('b', 'void', (46 + CHASM[1]) / 2, FLOOR - 2, -59, 46 - CHASM[1], 46, 4);
+unborn('b', 'void', 71, FLOOR - 2, 0, 50, 164, 4); unborn('b', 'void', -25, FLOOR - 2, 59, 142, 46, 4); unborn('b', 'void', -71, FLOOR - 2, 0, 50, 74, 4); unborn('b', 'void', (-96 + CHASM[0]) / 2, FLOOR - 2, -59, CHASM[0] + 96, 46, 4); unborn('b', 'void', (46 + CHASM[1]) / 2, FLOOR - 2, -59, 46 - CHASM[1], 46, 4);
 for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2, x = 15 + Math.cos(a) * 81, z = Math.sin(a) * 81; if (Math.hypot(x - 79, z - 48) > 14) unborn('b', 'void', x, FLOOR + 14, z, 6, 22, 18, { yaw: -a }); }
 for (const e of [-1, 1]) unborn('b', 'void', 89, FLOOR + 14, 48 + e * 11.5, 28, 5, 18);
 
@@ -134,10 +134,13 @@ for (const e of [-1, 1]) unborn('b', 'void', 89, FLOOR + 14, 48 + e * 11.5, 28, 
 // "Which not by sight is known, but by the sound / Of a small rivulet" (34.129-130). The water is heard to the east, beyond a fall of rock he cannot climb. The way there is the long one, round behind the legs.
 for (const [x, z, w, d, h, yaw] of [[48, 70, 7, 26, 9, 0.1], [47, 48, 6, 22, 5.2, -0.12], [48.5, 27, 7, 24, 7, 0.08], [49, 5, 6, 24, 6, -0.06], [48.6, -18, 7, 26, 8, 0.1], [49, -34, 6, 9, 5, 0]]) put('b', 'rock', x, FLOOR + h, z, w, d, h + 6, { yaw });
 /** A spine of rock across the way, with a foot to spring from, and a drop beyond it broken by a step. */
-const spine = (x: number, z: number, along: number, h: number, d: number, dir: number) => { const c = Math.cos(along), sn = -Math.sin(along), go = (o: number) => [x + c * o * dir, z + sn * o * dir] as const, [fx, fz] = go(-4.6), [bx, bz] = go(4.6), [nx, nz] = go(8);
+const spine = (x: number, z: number, along: number, h: number, d: number, dir: number, walk = true) => { const c = Math.cos(along), sn = -Math.sin(along), go = (o: number) => [x + c * o * dir, z + sn * o * dir] as const, [fx, fz] = go(-4.6), [bx, bz] = go(4.6), [nx, nz] = go(8);
   put('b', 'rock', x, FLOOR - 2 + h, z, 5, d, h + 4, { climb: true, yaw: along }); put('b', 'rock', fx, FLOOR - 1.2, fz, 4.6, 8, 4, { climb: true, yaw: along }); put('b', 'rock', bx, FLOOR - 2 + h * 0.5, bz, 4.6, 7, h, { climb: true, yaw: along });
-  k.go('run', fx, FLOOR - 1.2, fz); k.go('climb', x, FLOOR - 2 + h, z); k.go('run', bx, FLOOR - 2 + h * 0.5, bz); k.go('run', nx, FLOOR - 2, nz); };
-k.go('run', 17, FLOOR - 2, 46); spine(4, 58, 0, 5, 46, -1); k.go('run', -20, FLOOR - 2, 50); spine(-46, 42, -0.8, 7.5, 46, -1); save('cp-knee', -56, FLOOR, 28, 12, 6, 12, 'Listen. Water is falling, somewhere past his legs.');
+  if (walk) { k.go('run', fx, FLOOR - 1.2, fz); k.go('climb', x, FLOOR - 2 + h, z); k.go('run', bx, FLOOR - 2 + h * 0.5, bz); k.go('run', nx, FLOOR - 2, nz); } };
+// Two roads round the knee: slow and safe over two spines, or quick along the broken rim, over the hole he came up through.
+spine(4, 58, 0, 5, 46, -1, false); spine(-38, 47, -0.8, 7.5, 34, -1, false); k.go('run', 18, FLOOR - 2, 41);
+for (const [x, y, z, w] of [[11.4, -1.4, 33, 4.6], [4.2, -0.6, 30.8, 4], [-3.4, -1.8, 32.6, 4.4], [-11, -0.4, 31, 4], [-18.6, -1.3, 33, 4.4], [-25.6, 0.2, 31, 4], [-32.4, -1, 30.4, 4.2], [-39.6, -1.5, 27.4, 4.6]]) { put('b', 'rock', x, FLOOR + y, z, w, w, 9, { climb: true, yaw: x * 0.07 }); k.go('run', x, FLOOR + y, z, 1.2); }
+save('cp-knee', -53, FLOOR, 26, 12, 6, 14, 'Listen. Water is falling, somewhere past his legs.'); k.go('run', -49, FLOOR - 2, 23);
 k.go('run', -55, FLOOR - 2, 16); spine(-55.5, 0, Math.PI / 2, 6.4, 24, 1); k.go('run', -54, FLOOR - 2, -20); k.go('run', -46, FLOOR - 2, -42); k.go('run', CHASM[0] - 3, FLOOR - 2, -52); save('cp-chasm', CHASM[0] - 3, FLOOR - 1, -52, 8, 6, 30);
 // The floor has fallen in behind him: stacks of what is left of it.
 for (const [x, y, z, w, d] of [[-25.4, -1.6, -53, 4.6, 5], [-17.4, -0.6, -49, 4.8, 4.6], [-9.2, -1.8, -53.5, 4.6, 5], [-3, 4.4, -58, 5, 6], [5, 3.2, -54, 4.8, 4.8], [13, 1, -50, 4.6, 5]]) { put('b', 'rock', x, FLOOR + y, z, w, d, 30, { climb: true, yaw: (x % 5) * 0.05 }); k.go(y > 4 ? 'climb' : 'run', x, FLOOR + y, z, 1.3); }
@@ -175,7 +178,10 @@ const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 
   gusts: [{ zone: zone(0, 6, 262, 84, 14, 146), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
   turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, hold: true, seconds: 7.5, dist: 52 }, end: SHELF };
 
-turned.actions.unshift(...crust.map(q => ({ do: 'switch' as const, id: q.id, on: false })), ...later.map(id => ({ do: 'switch' as const, id, on: true })));
+// Each side of the turn has its own ground: what he climbed down goes, and the cave comes.
+for (const q of k.solids) if (q.id.startsWith('b:') && q.c.x < 62 && !q.off) { q.off = true; later.push(q.id); }
+const left = k.solids.filter(q => q.id.startsWith('a:') && q.c.y + q.h.y < -10).map(q => q.id);
+turned.actions.unshift(...[...crust.map(q => q.id), ...left].map(id => ({ do: 'switch' as const, id, on: false })), ...later.map(id => ({ do: 'switch' as const, id, on: true })));
 k.prop('dis.world', 0, 0, 0); for (const x of [56, 80, TOMB.x - 22]) k.prop('dis.stream', x, FLOOR + 1, TOMB.z);
 export default level(k, {
   id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, 344), yaw: 0, ire: false, killY: CENTRE - 56,
