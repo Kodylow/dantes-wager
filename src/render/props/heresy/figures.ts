@@ -1,8 +1,8 @@
 import { CanvasTexture, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry, type Material, type Object3D } from 'three/webgpu';
 import { abs, float, mix, mx_noise_float, normalWorld, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
-import type { Sim } from '../../../sim/sim.ts';
 import { clamp, rng } from '../../../sim/math.ts';
 import { ANASTASIUS, FARINATA } from '../../../levels/heresy/plan.ts';
+import type { Tick } from '../types.ts';
 import { Bag, block, boulder, loft, noise, tube } from './geo.ts';
 import { EMBER, MATTER, U, VOID } from './matter.ts';
 
@@ -43,17 +43,17 @@ const DOWN = -15;
 /** He rises in his scene, stands over the fight without moving, and goes down when he has finished speaking.
  *  The same hand stops and starts every flame in the circle. */
 export function farinata(): Object3D {
-  const g = giant(); g.position.set(FARINATA.x, FARINATA.y, FARINATA.z); const root = new Group(); root.add(g); let clock = 0, up = 0, was: string | null = null;
-  root.userData.tick = (_time: number, dt: number, sim?: Sim) => {
-    const now = sim?.cutscene ?? null, seen = (id: string) => !!sim?.seenScenes.has(id); if (now !== was) { was = now; clock = 0; } clock += dt;
-    let goal: number; if (!sim) goal = up = 1; else if (now === 'heresy.farinata') goal = smooth(clock, 13.5, 24); else if (now === 'heresy.cavalcante') goal = 1; else goal = seen('heresy.farinata') && !seen('heresy.cavalcante') ? 1 : 0;
-    if (now === 'heresy.farinata') up = Math.max(up, goal); else up += clamp(goal - up, -dt / 5, dt / 2);
+  const g = giant(); g.position.set(FARINATA.x, FARINATA.y, FARINATA.z); const root = new Group(); root.add(g); let up = 0;
+  root.userData.tick = ((_time, dt, sim, scene) => {
+    const now = scene?.id ?? sim.cutscene, seen = (id: string) => sim.seenScenes.has(id), gone = seen('heresy.cavalcante') && now !== 'heresy.cavalcante';
+    // The rise belongs to the third shot of his scene, so skipping or slowing a shot can never leave him half out of the tomb.
+    if (now === 'heresy.farinata') up = !scene ? 0 : scene.shot < 2 ? 0 : scene.shot > 2 ? 1 : smooth(scene.u, 0.04, 0.94);
+    else if (now === 'heresy.cavalcante') up = 1; else up += clamp((seen('heresy.farinata') && !gone ? 1 : 0) - up, -dt / 5, dt / 2);
     g.position.y = FARINATA.y + DOWN * (1 - up); g.visible = up > 0.01;
-    const gone = seen('heresy.cavalcante'), hush = goal > 0.02 && !gone ? 1 : now === 'heresy.guido' ? 0.8 : 0, last = gone && !!sim && sim.player.p.x < -112 && sim.player.p.x > -222;
+    const hush = !gone && (up > 0 || now === 'heresy.farinata') ? 1 : now === 'heresy.guido' ? 0.8 : 0, last = gone && sim.player.p.x < -112 && sim.player.p.x > -222;
     U.still.value += (hush - U.still.value) * (1 - Math.exp(-dt * 0.9)); U.blind.value += ((gone ? 1 : 0) - U.blind.value) * (1 - Math.exp(-dt)); U.flare.value += ((last ? 1 : 0) - U.flare.value) * (1 - Math.exp(-dt * 1.5));
-    // Paused: the game passes dt but sim.time does not move, so rhythms hold while flames idle.
     U.fire.value += dt * Math.max(0, 1 - U.still.value * 1.03) * (1 + U.flare.value * 0.6);
-  };
+  }) satisfies Tick;
   return root;
 }
 /** Hooded stone mourners, the only witnesses here. "No one keepeth guard" (10.9). */

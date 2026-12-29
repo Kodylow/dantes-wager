@@ -1,9 +1,9 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, type Material, type Object3D } from 'three/webgpu';
 import { abs, attribute, cameraPosition, cross, float, fract, mix, mx_noise_float, positionWorld, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
-import type { Sim } from '../../../sim/sim.ts';
 import type { Wind } from '../../../sim/types.ts';
 import { clamp, rng } from '../../../sim/math.ts';
 import { BREATHS, FIRE_Y, PLAN } from '../../../levels/heresy/plan.ts';
+import type { Tick } from '../types.ts';
 import { Bag, block } from './geo.ts';
 import { EMBER, glow, MATTER, U } from './matter.ts';
 
@@ -54,7 +54,7 @@ const MOUTH_OUT = 8.6;
 /** The rhythm made visible a full second ahead: great tombs beside each gap lift their lids, brighten, then breathe.
  *  Outward breath is fire-coloured and carries you. Inward breath is grey ash dragged into the dark, and forbids you. */
 export function breath(): Object3D {
-  const g = new Group(), tick: ((s: Sim | undefined, time: number, dt: number) => void)[] = [];
+  const g = new Group(), ticks: Tick[] = [], stand = new Bag();
   BREATHS.forEach((w, i) => {
     const inward = i > 2 && w.dir.x > 0, on = uniform(0), run = uniform(0), n = quads(inward ? 130 : 170, 100 + i), m = glow(), c = corner(), s = seed(), dir = vec3(w.dir.x, 0, w.dir.z), across = vec3(w.dir.z, 0, w.dir.x).abs();
     const L = w.dir.x ? w.zone.h.x * 2 : w.zone.h.z * 2, W = w.dir.x ? w.zone.h.z * 2 : w.zone.h.x * 2, u = fract(s.x.add(run.mul(s.w.mul(0.5).add(0.75)))), len = s.w.mul(1.6).add(0.9);
@@ -66,19 +66,21 @@ export function breath(): Object3D {
     const air = new Mesh(n, m); air.frustumCulled = false; g.add(air);
     const lids: Group[] = [];
     for (const side of [-1, 1]) {
-      const x = w.zone.c.x + (w.dir.x ? 0 : side * MOUTH_OUT), z = w.zone.c.z + (w.dir.x ? side * MOUTH_OUT : 0), top = w.zone.c.y - 5.5, body = new Bag(), T = MATTER.tomb, deep = top - FIRE_Y;
-      for (const e of [-1, 1]) { body.add(T, block(5, 2, 0.6, 0.1), 0, -1, e * 1.7); body.add(T, block(0.6, 2, 4, 0.1), e * 2.2, -1, 0); }
-      body.add(EMBER, block(4, 0.3, 3, 0.02), 0, -0.9, 0, 0, false); body.add(T, block(4.6, Math.max(1, deep - 2), 3.6, 0.12), 0, -2 - Math.max(1, deep - 2) / 2, 0); body.add(T, block(5.4, 0.4, 4.4, 0.1), 0, -2.1, 0);
-      const tombG = new Group(); body.into(tombG); tombG.position.set(x, top, z); tombG.rotation.y = w.dir.x ? 0 : Math.PI / 2;
+      const x = w.zone.c.x + (w.dir.x ? 0 : side * MOUTH_OUT), z = w.zone.c.z + (w.dir.x ? side * MOUTH_OUT : 0), top = w.zone.c.y - 5.5, ry = w.dir.x ? 0 : Math.PI / 2, T = MATTER.tomb, deep = top - FIRE_Y;
+      const put = (m: Material, geo: BufferGeometry, px: number, py: number, pz: number) => stand.add(m, geo.translate(px, py, pz), x, top, z, ry, false, `${Math.round(x / 110)},${Math.round(z / 90)}`);
+      for (const e of [-1, 1]) { put(T, block(5, 2, 0.6, 0.1), 0, -1, e * 1.7); put(T, block(0.6, 2, 4, 0.1), e * 2.2, -1, 0); }
+      put(EMBER, block(4, 0.3, 3, 0.02), 0, -0.9, 0); put(T, block(4.6, Math.max(1, deep - 2), 3.6, 0.12), 0, -2 - Math.max(1, deep - 2) / 2, 0); put(T, block(5.4, 0.4, 4.4, 0.1), 0, -2.1, 0);
+      const tombG = new Group(); tombG.position.set(x, top, z); tombG.rotation.y = ry;
       const hinge = new Group(), lid = new Bag(); lid.add(T, block(5.3, 0.45, 4.3, 0.1), 0, 0.22, 2 * side); lid.add(T, block(4.2, 0.12, 0.4, 0.04), 0, 0.48, 2 * side); lid.add(T, block(0.4, 0.12, 3.2, 0.04), 0, 0.48, 2 * side); lid.into(hinge); hinge.position.z = -2 * side; tombG.add(hinge); hinge.userData.side = side; tombG.traverse(o => { o.castShadow = false; }); lids.push(hinge); g.add(tombG);
     }
-    let open = 0; tick.push((sim, time, dt) => {
-      const b = breathAt(w, sim?.time ?? time), still = U.still.value; on.value = b.blow * (1 - still); run.value += dt * (0.25 + b.blow * 1.6);
+    let open = 0; ticks.push((_time, dt, sim) => {
+      const b = breathAt(w, sim.time), still = U.still.value; on.value = b.blow * (1 - still); air.visible = on.value > 0.01; run.value += dt * (0.25 + b.blow * 1.6);
       // Outward: lids strain up during the warning and stand open while it blows. Inward: they hang open, then slam as the air is drawn in.
       const want = inward ? (b.blowing ? 0.02 : 0.7 - b.soon * 0.25) : b.blowing ? 0.95 : b.soon * 0.3 + Math.sin(b.soon * 40) * 0.02 * b.soon; open += (want - open) * (1 - Math.exp(-dt * (b.blowing ? 16 : 5)));
       for (const h of lids) h.rotation.x = -open * h.userData.side;
     });
   });
-  g.userData.tick = (time: number, dt: number, sim?: Sim) => { for (const f of tick) f(sim, time, dt); };
+  stand.into(g);
+  g.userData.tick = ((...a) => { for (const f of ticks) f(...a); }) satisfies Tick;
   return g;
 }

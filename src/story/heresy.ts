@@ -71,7 +71,7 @@ const guido: Scene = {
   shots: [
     { dur: 6, from: v(-4, 23.4, -300.5), to: v(-4.6, 23.2, -300.8), look: v(-10, 21.6, -304.4), fov: 40, cast: [cast('dante', -10, 21, -304, -10, -290, 'kneel')], line: { who: 'Dante', text: 'And if just now, in answering, I was dumb, Tell him I did it because I was thinking', ref: [10, 112, 113] } },
     { dur: 7, from: v(-4.4, 26.6, -298.6), to: v(-4.8, 25.6, -298.8), look: v(-9.4, 21, -303.6), fov: 46, cast: [cast('dante', -10, 21, -304, -8, -290, 'kneel')], line: { who: 'Dante', text: 'That still his son is with the living joined.', ref: [10, 111, 111] } },
-    { dur: 6, from: v(-6, 13, -296), to: v(-5.6, 9.6, -296), look: v(-4.6, 6.4, -297.4), fov: 38 },
+    { dur: 6, from: v(-13, 20, -290), to: v(-12, 16, -291), look: v(-7, 6, -298.4), fov: 44 },
   ],
 };
 

@@ -27,6 +27,8 @@ export default level(PLAN, {
     umbra('f1', -22, 2, -285, -1.57, 'first', { dormant: true }), umbra('f2', 2, 2, -285, 1.57, 'first', { dormant: true }), umbra('f3', -10, 2, -278, 0, 'first', { dormant: true }),
     umbra('s1', -22, 2, -288, -1.57, 'second', { dormant: true }), umbra('s2', 2, 2, -288, 1.57, 'second', { dormant: true }), umbra('s3', -17, 2, -279, 0, 'second', { dormant: true }),
     { id: 's4', kind: 'brute', p: at(-3, 2, -279), yaw: 0, group: 'second', dormant: true },
+    // Throw the name at him and one more shadow answers it. Never needed to go on.
+    { id: 'p1', kind: 'brute', p: at(-10, 2, -276), yaw: 0, group: 'pride', dormant: true },
     umbra('b1', -77, 3, -279, -1.57, 'blind'), umbra('b2', -77, 3, -288, -1.57, 'blind'),
   ],
   triggers: [
@@ -45,6 +47,8 @@ export default level(PLAN, {
     { id: 'court', zone: zone(-10, 3, -264, 20, 6, 8), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Someone is calling from the tombs' }] },
     { id: 'farinata', zone: zone(-10, 3, -291.5, 10, 4, 6), interact: 'Stand at the foot of the tomb', actions: [{ do: 'cutscene', id: 'heresy.farinata' }] },
     { id: 'first', after: 'heresy.farinata', actions: [{ do: 'checkpoint' }, { do: 'objective', text: '“Two several times I scattered them”' }, { do: 'spawn', group: 'first' }] },
+    { id: 'proud', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'proud' }, actions: [{ do: 'spawn', group: 'pride' }, { do: 'hint', text: 'Pride answers pride' }] },
+    { id: 'all', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'all' }, actions: [{ do: 'hint', text: '“Whereat he raised his brows a little upward”' }] },
     { id: 'second', cleared: 'first', actions: [{ do: 'objective', text: '“They returned on all sides”' }, { do: 'heal' }, { do: 'spawn', group: 'second' }] },
     { id: 'stand', cleared: 'second', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He has not moved. Go back to him' }] },
     { id: 'cavalcante', zone: zone(-10, 3, -291.5, 10, 4, 6), after: 'stand', interact: 'Answer him', actions: [{ do: 'cutscene', id: 'heresy.cavalcante' }] },

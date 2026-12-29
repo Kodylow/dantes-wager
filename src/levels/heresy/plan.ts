@@ -2,7 +2,7 @@ import type { Wind } from '../../sim/types.ts';
 import { Kit, at, zone } from '../kit.ts';
 
 /** The ground plan of the sixth circle, shared by the level (which plays it) and the props (which draw it).
- *  Every solid is drawn by `heresy.city`, so all of them carry the skin 'none' and their look is kept here in `LOOK`. */
+ *  Every solid is hidden and drawn by `heresy.city` from its look, kept here in `LOOK`; `skin` is only for footsteps. */
 export type Look = 'road' | 'iron' | 'house' | 'lid' | 'tomb' | 'stack' | 'ash' | 'crag' | 'grave' | 'great' | 'plinth' | 'unseen';
 export const LOOK = new Map<string, Look>();
 /** Vertical extent of the sea of fire the city stands in. */
@@ -10,7 +10,7 @@ export const FIRE_Y = -13;
 
 const k = new Kit(); let n = 0;
 type O = { climb?: boolean; yaw?: number };
-const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}) => { const id = `${look}${n++}`; LOOK.set(id, look); return k.slab(x, top, z, w, d, h, { ...o, id, skin: 'none' }); };
+const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}) => { const id = `${look}${n++}`; LOOK.set(id, look); const s = k.slab(x, top, z, w, d, h, { ...o, id, skin: look === 'iron' || look === 'crag' ? look.replace('crag', 'rock') : look === 'ash' ? 'earth' : 'masonry' }); s.hidden = true; return s; };
 /** A tomb standing in the fire with its lid as the walkable top. */
 const lid = (x: number, top: number, z: number, w: number, d: number, o: O = {}) => put('lid', x, top, z, w, d, top - FIRE_Y + 1, o);
 const winds: Wind[] = [];
