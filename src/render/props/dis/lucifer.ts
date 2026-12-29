@@ -87,7 +87,7 @@ function feet() {
 export function lucifer(r: Rand) {
   const m = matter(), above = new Group(), below = new Group(), ticks: Tick[] = [];
   const { g: heads, jaws } = mouths(ticks); above.add(heads, wings(ticks));
-  below.add(mesh(join(lower()), m.fell), mesh(feet(), m.hide));
+  below.add(mesh(join(lower()), m.fell), mesh(feet(), m.fell));
   // Fell on the flanks: thick where the player goes down him and up him, thinner elsewhere.
   // Keep the hair back from the ledges near the centre, on both sides of the turn, so the player can always be seen.
   const ledges = DIS.solids.filter(q => q.id.startsWith('c:fell')), clear = (p: Vector3) => !ledges.some(q => Math.abs(p.x - q.c.x) < q.h.x + 0.5 && p.y - q.c.y < 5.5 && p.y - q.c.y > -5.5) || r() < 0.22,

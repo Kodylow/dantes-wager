@@ -1,4 +1,4 @@
-/** What tools/places/judecca.py carved: Lucifer above the ice, the ice he is shut in, the wall of the pit, and the bodies in the lake. One material each.
+/** What tools/places/judecca.py carved: Lucifer above the ice, the ice he is shut in, the wall of the pit, the cave and the shaft beyond the centre, and the bodies in the lake. One material each.
  *  Vertex colours carry the light that does not move: r open sky, g whether the key light reaches it. On stone b is hollow or edge; on ice b is thinness towards the light and a is edge. */
 import { BufferAttribute, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NoColorSpace, RepeatWrapping, TextureLoader, type BufferGeometry, type Material, type Object3D, type Texture } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -49,6 +49,20 @@ export function hideStuff(face = false, dry = false) {
   m.colorNode = vec4(look.xyz, 1); m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.62), float(0.9), look.w); m.metalnessNode = float(0); m.aoNode = B.r.mul(B.r.mul(0.4).add(0.6)); shaded(m, B.g);
   // The light behind him catches in the frost along his outline.
   const eye = normalize(cameraPosition.sub(positionWorld)), edge = dot(normalize(normalWorld), eye).max(0).oneMinus().pow(4); m.emissiveNode = COLD.mul(edge).mul(B.g).mul(dot(eye, L).negate().mul(0.5).add(0.5)).mul(0.55); return calm(m);
+}
+
+/** Rock of the under-world: split along its beds, black where water has run, dust on what lies flat. `carved`: it carries baked light. */
+export function rockStuff(carved = true) {
+  const m = new MeshStandardNodeMaterial(), P = positionLocal, n0 = normalLocal, B = carved ? baked() : vec4(0.75, 0.8, 0.5, 0.5), H = pic('hide'), R = pic('scar');
+  const look = Fn(() => {
+    const w = sides(n0), a = tri(H, P.div(7.3), w).b, b = tri(R, P.div(2.3), w).b, bed = noise(vec2(P.y.mul(0.021).add(noise(P.xz.mul(0.006)).r.mul(0.35)), 0.31)).r, big = grit3(P, w, 0.013).g, fine = grit3(P, w, 0.41).r, hollow = B.b.sub(0.5).mul(2);
+    const wet = ramp(0.6, 0.78, grit3(P.mul(vec3(1, 0.12, 1)), w, 0.034).r.add(hollow.mul(0.2))).mul(ramp(0.75, 0.2, n0.y)), dust = ramp(0.5, 0.9, n0.y.add(fine.sub(0.5).mul(0.5)).add(a.sub(0.5).mul(0.3))).mul(ramp(0.7, -0.2, hollow));
+    const hue = mix(mix(vec3(0.075, 0.066, 0.06), vec3(0.2, 0.172, 0.148), bed), vec3(0.15, 0.145, 0.15), big.mul(0.6)), c = hue.mul(a.mul(0.9).add(0.35)).mul(b.mul(0.75).add(0.55)).mul(ramp(1, -0.3, hollow).mul(0.65).add(0.35)).add(vec3(0.05, 0.045, 0.04).mul(ramp(0.6, 0.95, B.a)));
+    return vec4(mix(c, vec3(0.25, 0.215, 0.18).mul(b.mul(0.5).add(0.6)), dust.mul(0.7)).mul(wet.mul(0.55).oneMinus()), wet);
+  })().toVar();
+  const bump = Fn(() => { const w = sides(n0); return relief(H, P.div(7.3), w).mul(1.5).add(relief(R, P.div(2.3), w).mul(1.3)); })();
+  // The far lamp of the place is worked out beforehand, so that what stands in the way of it has a dark side.
+  m.colorNode = vec4(look.xyz.mul(carved ? B.g.mul(0.7).add(0.3) : 0.6), 1); m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.94), float(0.55), look.w); m.metalnessNode = float(0); m.aoNode = B.r.mul(B.r.mul(0.5).add(0.5)); if (carved) shaded(m, B.g); return calm(m);
 }
 
 /** Where the lake is cut open, along z. */
@@ -106,13 +120,13 @@ export function webStuff() {
   m.colorNode = mix(vec3(0.035, 0.03, 0.034), vec3(0.12, 0.1, 0.1), f); m.roughnessNode = float(0.6); m.emissiveNode = mix(vec3(0.05, 0.075, 0.1), vec3(0.16, 0.11, 0.1), c).mul(vein.mul(0.8).oneMinus()).mul(f.mul(0.8).add(0.4)).mul(back).mul(1.3); m.normalNode = normalize(transformNormalToView(normalize(normalLocal.add(vec3(texture(R, P.xy.div(8)).xy.sub(0.5).mul(0.9), 0))))); return m;
 }
 
-export interface Carved { him: Group; head: Group; ice: Group; rift: Group; pit: Group; far: Group; /** Four bodies: standing, bent like a bow, crouched, folded. */ dead: BufferGeometry[]; ready: Promise<void> }
+export interface Carved { him: Group; head: Group; ice: Group; rift: Group; pit: Group; cave: Group; shaft: Group; far: Group; /** Four bodies: standing, bent like a bow, crouched, folded. */ dead: BufferGeometry[]; ready: Promise<void> }
 export function carved(then: (c: Carved) => void): Carved {
-  const c: Carved = { him: new Group(), head: new Group(), ice: new Group(), rift: new Group(), pit: new Group(), far: new Group(), dead: [], ready: Promise.resolve() };
-  const mats = { him: hideStuff(), head: hideStuff(true), ice: iceStuff(), rift: iceStuff('low'), pit: iceStuff('low'), far: wallStuff() } as Record<string, Material>, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const one = async (name: 'him' | 'head' | 'ice' | 'rift' | 'pit' | 'far' | 'dead') => {
+  const c: Carved = { him: new Group(), head: new Group(), ice: new Group(), rift: new Group(), pit: new Group(), cave: new Group(), shaft: new Group(), far: new Group(), dead: [], ready: Promise.resolve() };
+  const mats = { him: hideStuff(), head: hideStuff(true), ice: iceStuff(), rift: iceStuff('low'), pit: iceStuff('low'), cave: rockStuff(), shaft: rockStuff(), far: wallStuff() } as Record<string, Material>, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const one = async (name: 'him' | 'head' | 'ice' | 'rift' | 'pit' | 'cave' | 'shaft' | 'far' | 'dead') => {
     const g = await loader.loadAsync(`${DIR}${name}.glb`); g.scene.updateMatrixWorld(true); const all: Object3D[] = []; g.scene.traverse(o => { if ((o as Mesh).isMesh) all.push(o); });
     for (const o of all.sort((a, b) => a.name < b.name ? -1 : 1)) { const q = (o as Mesh).geometry; for (const k of ['position', 'normal']) { const a = q.getAttribute(k), f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } q.setAttribute(k, new BufferAttribute(f, 3)); } q.applyMatrix4(o.matrixWorld); if (!q.getAttribute('color')) q.setAttribute('color', new BufferAttribute(new Float32Array(q.attributes.position.count * 4).fill(1), 4)); if (name === 'dead') { c.dead.push(q); continue; } const k = new Mesh(q, mats[name]); k.castShadow = name === 'ice'; k.receiveShadow = name !== 'far'; c[name].add(k); }
   };
-  c.ready = Promise.all((['him', 'head', 'ice', 'rift', 'pit', 'far', 'dead'] as const).map(one)).then(() => Promise.all(waits)).then(() => then(c)); return c;
+  c.ready = Promise.all((['him', 'head', 'ice', 'rift', 'pit', 'cave', 'shaft', 'far', 'dead'] as const).map(one)).then(() => Promise.all(waits)).then(() => then(c)); return c;
 }
