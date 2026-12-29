@@ -44,7 +44,7 @@ export class Game {
   async load(id: string, seed = 1) {
     const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
-    if (me === this.wanted) { this.build(l, seed); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
+    performance.mark('fetched'); if (me === this.wanted) { this.build(l, seed); performance.mark('built'); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
   private opening = false;
   /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
@@ -57,13 +57,14 @@ export class Game {
     // First only ask for them, all at once, so that the browser can build several side by side. Whatever is not ready is not drawn.
     if (this.abreast) {
       const pipes = (this.r as unknown as { _pipelines: { getForRender(o: unknown, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
-      pipes.getForRender = function (o, p) { return plain.call(this, o, p ?? asked); }; try { this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
+      pipes.getForRender = function (o, p) { return plain.call(this, o, p ?? asked); }; try { this.whole(); } finally { pipes.getForRender = plain; } performance.mark('asked'); await Promise.all(asked); performance.mark('answered'); if (me !== this.wanted) return;
     }
     // Then a plain frame, which places everything, and one more of the whole level for what only shows once it is placed.
-    const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } this.whole();
+    const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } this.whole(); performance.mark('drawn');
     const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone();
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
+    performance.mark('ready');
   }
   /** Draws one frame with everything in the level showing. Lights stay as they are: which ones shine is part of every shader. */
   private whole() {
