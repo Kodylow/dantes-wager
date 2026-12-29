@@ -31,15 +31,15 @@ const scenes: Scene[] = [
     shots: [
       { dur: 7.5, from: v(2.6, 47.6, 67.5), to: v(1.6, 47.2, 65.6), look: v(0, 14, 0), lookTo: v(0, 2, 0), fov: 62, line: { who: 'Dante', text: 'Justice of God, ah! who heaps up so many New toils and sufferings as I beheld?', ref: [7, 19, 20] }, cast: [dante(-0.9, 44, 61.7, 0), virgil(0.7, 44, 62, 0.15)] },
       { dur: 7.5, from: v(-30, 7, -31), to: v(-33.5, -7, -26.5), look: v(-37, -10, 4), lookTo: v(-38.5, -13.5, -4), fov: 56, line: { who: 'Dante', text: 'So here the folk must dance their roundelay.', ref: [7, 24, 24] } },
-      { dur: 7, from: v(-39.6, -13.2, -20), to: v(-38.6, -13.6, -21), look: v(-38, -12.6, -6), fov: 56, line: { who: 'Dante', text: 'On one side and the other, with great howls, Rolling weights forward by main force of chest.', ref: [7, 26, 27] } },
+      { dur: 7, from: v(-43.6, -13.6, -0.8), to: v(-43.1, -13.6, -6.4), look: v(-38.0, -14.4, -4.7), lookTo: v(-37.1, -14.4, -9.6), fov: 62, line: { who: 'Dante', text: 'On one side and the other, with great howls, Rolling weights forward by main force of chest.', ref: [7, 26, 27] } },
     ],
   },
   {
     id: 'avarice-clash', canto: '7.28-30',
     teach: { point: 'Keeping and wasting look like opposites. They are one mistake seen from two sides, and here they meet head on.', source: 'Inferno 7.28-48; ' + HARM },
     shots: [
-      { dur: 4, from: v(-5, 60.5, -61), to: v(-3, 60, -62), look: v(17, 45, -80), fov: 62, line: { who: 'The squanderers', text: 'Why keepest?', ref: [7, 30, 30] }, cast: [dante(-0.6, 54, -67.5, -0.7)] },
-      { dur: 4, from: v(5, 60.5, -61), to: v(3, 60, -62), look: v(-17, 45, -80), fov: 62, line: { who: 'The hoarders', text: 'Why squanderest thou?', ref: [7, 30, 30] }, cast: [dante(0.6, 54, -67.5, 0.7)] },
+      { dur: 4, from: v(46.7, 41, -55.6), to: v(37.4, 41, -62.2), look: v(43.0, 39, -67.5), lookTo: v(32.5, 39, -73.1), fov: 62, line: { who: 'The squanderers', text: 'Why keepest?', ref: [7, 30, 30] }, cast: [dante(-0.6, 54, -67.5, -0.7)] },
+      { dur: 4, from: v(-40.5, 40.5, -60.1), to: v(-32.9, 40.5, -64.6), look: v(-37.6, 38.5, -70.6), lookTo: v(-27.4, 38.5, -75.2), fov: 60, line: { who: 'The hoarders', text: 'Why squanderest thou?', ref: [7, 30, 30] }, cast: [dante(0.6, 54, -67.5, 0.7)] },
       { dur: 7, from: v(0, 62, -48), to: v(0, 74, -40), look: v(0, 50, -78), fov: 62, line: { who: 'Dante', text: 'They clashed together, and then at that point Each one turned backward, rolling retrograde', ref: [7, 28, 29] }, cast: [dante(0, 54, -68, 0, 'kneel')] },
     ],
   },

@@ -7,8 +7,8 @@ import { arc, BOWL, course, crosser, face, goArc, Path, polar, roller, shell } f
 const k = new Kit(), D = Math.PI / 180;
 const enemies: EnemySpawn[] = [], triggers: Trigger[] = [], strikes: Strikes[] = [];
 const foe = (group: string, kind: EnemyKind, p: V3, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id: `${group}${enemies.filter(e => e.group === group).length + 1}`, kind, p, yaw, group, ...o });
-/** A zone only feet standing on this ledge can enter. A checkpoint taken in mid-leap would put the player back over the drop. */
-const around = (r: number, a: number, y: number, s: number): Zone => { const p = polar(r, a); return zone(p.x, y, p.z, s, 0.3, s); };
+/** A box over one piece of the road, as wide as the road where something must not be missed. */
+const around = (r: number, a: number, y: number, s: number): Zone => { const p = polar(r, a); return zone(p.x, y + 1, p.z, s, 2.4, s); };
 let cps = 0; const checkpoint = (z: Zone, ...more: Trigger['actions']) => triggers.push({ id: `cp${++cps}`, zone: z, actions: [{ do: 'checkpoint' }, ...more] });
 
 shell(k);
@@ -50,8 +50,8 @@ triggers.push(
   { id: 'meet', zone: zone(0, PY + 2, 112, 34, 6, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-plutus' }] },
   { id: 'hoard', after: 'avarice-plutus', actions: [{ do: 'spawn', group: 'hoard' }, { do: 'objective', text: 'His hoard has no end. Climb to his face' }, { do: 'hint', text: 'It turns your cuts. Parry its blow, then answer' }] },
   { id: 'wolves', cleared: 'hoard', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'wolves' }, { do: 'strikes', id: 'plutus', on: true }, { do: 'hint', text: 'His gold falls where you are about to be. Keep moving' }] },
-  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'guard' }] },
-  { id: 'fall', zone: zone(9.7, GY + 1, 91, 5, 4, 5), after: 'avarice-plutus', actions: [{ do: 'strikes', id: 'plutus', on: false }, { do: 'cutscene', id: 'avarice-plutus-falls' }] },
+  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'guard' }, { do: 'hint', text: 'This blow cannot be turned. Step aside late, then cut' }] },
+  { id: 'fall', zone: zone(0.75, GY + 1, 90, 30, 5, 7.5), after: 'avarice-plutus', actions: [{ do: 'strikes', id: 'plutus', on: false }, { do: 'cutscene', id: 'avarice-plutus-falls' }] },
   { id: 'fallen', after: 'avarice-plutus-falls', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Follow the gallery through the gate' }] },
 );
 
@@ -68,7 +68,7 @@ k.go('leap', LAND.x, LAND.y, LAND.z, 6);
 for (let i = 0; i < 4; i++) k.slab(0, 0, 0, 2 * BOWL.floor, 2 * BOWL.floor * Math.tan(22.5 * D), 16, { yaw: i * 45 * D });
 // The spoke beside the landing stands taller than the rest, so the way out is the long way round, or over the hub.
 // The others are cut through where the two weights roll: one keeps the west half, one the east, and they meet at the far side.
-arc(k, 19, 22.5, 6, 1.6, 29.5, 6, { skin: 'masonry' });
+arc(k, 21, 22.5, 9, 1.6, 33.6, 9, { skin: 'masonry' });
 for (let i = 1; i < 8; i++) for (const [r, d] of [[13, 8], [29.6, 5]]) arc(k, r, 22.5 + i * 45, 1, 0.8, d, 1, { skin: 'masonry' });
 for (let i = 0; i < 2; i++) k.slab(0, 5, 0, 9, 9, 5, { yaw: i * 45 * D, climb: true, skin: 'masonry' });
 const LAP = 13;                                                                                    // seconds out, and as many back
@@ -97,7 +97,7 @@ const t1 = east.seg(0, 18, 14, { d: 15 });                                      
 arc(k, 41.1, t1.mid, 15, 17, 0.8, 1, { skin: 'masonry' });
 arc(k, 53.6, t1.mid + 5, 17, 3, 3, 3, { skin: 'masonry' }); foe('waste', 'archer', polar(53.6, t1.mid + 5, 17), t1.mid * D - Math.PI / 2, { dormant: true });
 foe('waste', 'umbra', polar(46, t1.mid + 2, 14), t1.mid * D - Math.PI / 2, { dormant: true });
-checkpoint(around(48, t1.a0 + 4, 14, 9), { do: 'heal' }, { do: 'spawn', group: 'waste' });
+checkpoint(around(48, t1.a0 + 9, 14, 15), { do: 'heal' }, { do: 'spawn', group: 'waste' });
 goArc(k, 'fight', 48, t1.a1 - 4, 14);
 // The lane: three weights thrown from side to side.
 const lane = east.seg(4, 22, 14, { d: 17 });
@@ -116,13 +116,16 @@ const t2 = east.seg(0, 20, 17, { d: 17 });
 arc(k, 40, t2.mid, 18, 18, 0.8, 1, { skin: 'masonry' });
 ([['umbra', 44, -8], ['hound', 53, 8], ['umbra', 53, -6], ['hound', 44, 9], ['umbra', 49, 10], ['hound', 45, 0]] as const).forEach(([kind, r, da]) => foe('press', kind, polar(r, t2.mid + da, 17), t2.mid * D - Math.PI / 2, { dormant: true }));
 k.siege('press', 'press', 36, { every: 9, size: 1, max: 2 });
-triggers.push({ id: 'held', after: 'press', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out of the crush' }] });
-checkpoint(around(48, t2.a0 + 5, 17, 10), { do: 'heal' }, { do: 'switch', id: 'press', on: true }, { do: 'objective', text: 'Hold until they turn back' });
+triggers.push({ id: 'held', after: 'press', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'jam', on: true }, { do: 'objective', text: 'Climb out of the crush' }] });
+checkpoint(around(48, t2.a0 + 12, 17, 19), { do: 'heal' }, { do: 'switch', id: 'press', on: true }, { do: 'objective', text: 'Hold until they turn back' });
 { const p = polar(48, t2.mid, 17); k.wait(p.x, p.y, p.z, 'press', 3); }
 
 // --- 6. The shaft, then the hoarders' side: strongroom behind strongroom, everything walled. ----------------------
 const sh = t2.a1 - 6;
 face(k, 57.5, sh, 22, 6, 5, 9); goArc(k, 'climb', 57.5, sh, 22);
+// While the crowd presses, the foot of the shaft is walled up by what they have piled against it. They drag it aside when they turn.
+{ const p = polar(57.5, sh); k.mover(k.slab(p.x, 26.5, p.z, 8, 7.4, 11, { yaw: sh * D, skin: 'iron' }), course(57.5, sh, sh - 11), { mode: 'once', speed: 4, off: true, id: 'jam' }); }
+arc(k, 48, t2.a1 - 0.5, 21.8, 0.8, 17.4, 4.8, { skin: 'masonry' });                              // and no way round it
 face(k, 57.5, sh + 9, 28, 6, 5, 9); goArc(k, 'climb', 57.5, sh + 9, 28);
 face(k, 57.5, sh + 18, 34, 6, 5, 9, 'marble'); goArc(k, 'climb', 57.5, sh + 18, 34);
 const west = new Path(k, BOWL.ring[1], sh + 21); west.skin = 'marble';
@@ -155,7 +158,7 @@ west.seg(3, 5, 41);
 const c2 = west.seg(4, 22, 40, { d: 13 });                                                        // second strongroom
 arc(k, 51.1, c2.mid, 41, 21, 0.8, 1, { skin: 'masonry' });
 foe('vault', 'brute', polar(57, c2.mid + 5, 40), c2.mid * D - Math.PI / 2, { dormant: true });
-checkpoint(around(57, c2.a0 + 4, 40, 8), { do: 'heal' }, { do: 'spawn', group: 'vault' });
+checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' });
 // The rule turned over: no hold on this wall, and the weight that has been trying to kill you is the only step up.
 {                                                                                                 // it stops a stride short, so nobody is pinned
   const a0 = c2.a1 - 14 / 57 / D, a1 = c2.a1 - 3.9 / 57 / D, p = polar(59.6, a0), path = course(59.6, a0, a1);
@@ -184,9 +187,9 @@ const togo = () => (540 - top.a) * D * 68;
 run.forEach(([g, l, y, r], i) => { if (togo() < g + l + 21) return; const p = top.seg(g, l, y, { r: r ?? 68 }); if (l >= 8) top.vault(p, l * 0.6, 5, i % 2 ? 1.1 : 0.9); if (i === 5) checkpoint(around(68, p.mid, y, 6)); });
 top.seg(4.5, togo() - 13.5, 53.4);                                                                 // whatever is left, so the wedge sits exactly north
 const wedge = top.seg(4, 10, 54, { d: 8 });
-k.chase('joust', Array.from({ length: 40 }, (_, i) => polar(68, rest.a0 - 8 + (wedge.a0 + 3 - rest.a0 + 8) * i / 39, 53.5)), { kind: 'wall', speed: 5, lead: 14, slack: 22, width: 14 });
+k.chase('joust', Array.from({ length: 40 }, (_, i) => polar(68, rest.a0 - 8 + (wedge.a0 + 3 - rest.a0 + 8) * i / 39, 53.5)), { kind: 'wall', speed: 4.4, lead: 20, slack: 24, width: 14 });
 triggers.push(
-  { id: 'clash', zone: around(68, 180, 54, 9), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-clash' }] },
+  { id: 'clash', zone: zone(0, 57, -69, 13, 8, 11), actions: [{ do: 'switch', id: 'joust', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-clash' }] },
   { id: 'up', after: 'avarice-clash', actions: [{ do: 'objective', text: 'Climb out between them' }] },
 );
 face(k, 74.3, wedge.mid, 61, 6, 4.6, 9); goArc(k, 'climb', 74.3, 180, 61);
@@ -217,7 +220,7 @@ k.go('interact', 0, 20, -214);
 triggers.push(
   { id: 'wheel', zone: zone(0, 48.5, -150, 9, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the wheel carry you down' }] },
   { id: 'shore', zone: zone(0, 21, -192, 40, 5, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Follow the dark water' }] },
-  { id: 'exit', zone: zone(0, 21, -214, 12, 5, 6), interact: 'Go down to the marsh', actions: [{ do: 'next', level: 'styx' }] },
+  { id: 'exit', zone: zone(0, 21, -214, 12, 5, 6), after: 'avarice-fortune', interact: 'Go down to the marsh', actions: [{ do: 'next', level: 'styx' }] },
 );
 
 // --- The secret: a hard climb on the gate's own mast, to a soul nobody can recognise (7.49-54). --------------------
@@ -241,6 +244,6 @@ export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.m
 export default level(k, {
   id: 'avarice', title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
   mood: { sky: 0x3a2410, fog: 0x3a2410, fogDensity: 0.0062, key: 0xffe2b0, keyDir: at(0.55, 0.72, -0.42), ambient: 0x8f8372, accent: 0x7d4a1a, weather: 'ash' },
-  leaps: [{ zone: { ...around(57, lip - 1.5, 48, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }],
+  leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }],
   enemies, triggers, strikes,
 });

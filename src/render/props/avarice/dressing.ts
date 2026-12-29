@@ -65,7 +65,7 @@ export function litter(rand: Rand): Object3D {
   const im = new InstancedMesh(join([put(new CylinderGeometry(0.075, 0.075, 0.016, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.075, 6), 0, 0.008, 0, 0, -Math.PI / 2)]), GOLD(), coins.length); coins.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im);
   const wood = mat('chest', () => new MeshStandardNodeMaterial({ color: 0x3a2616, roughness: 0.9 })); root.add(solid(join([...chests, ...wreck]), wood), solid(join(bands), skin('iron')), solid(join(stacks), GOLD()));
   // The hub, and the rim of the wheel nobody on the floor can see they are standing in.
-  const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2), put(facet(new CylinderGeometry(1.5, 1.9, 0.5, 16)), 0, 5.2, 0)]; root.add(solid(join(wheel), GOLD()));
+  const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 0.25), put(facet(new CylinderGeometry(1.5, 1.9, 0.5, 16)), 0, 5.2, 0)]; root.add(solid(join(wheel), GOLD()));
   // Weights that have already fallen, wedged where they stopped.
   const rocks: BufferGeometry[] = []; for (const [x, y, z, r] of [[-13, 41, 126, 6], [15, 40, 140, 5], [-15, 55, 170, 6], [17, 60, 178, 4], [-22, -9, 22, 5], [21, 71, -132, 6], [-17, 57, -146, 6], [17, 21, -178, 6], [-15, 22, -186, 5]] as const) rocks.push(put(boulder(r, 4, x + z), x, y, z)); root.add(solid(join(rocks), skin('rock')));
   return root;

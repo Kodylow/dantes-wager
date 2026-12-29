@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import avarice, { BACK, SECRET, STONE } from '../../src/levels/avarice.ts';
 import { polar } from '../../src/levels/avarice/layout.ts';
-import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
+import { Bot, EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
 import { Sim } from '../../src/sim/sim.ts';
-import type { Level, RoutePoint } from '../../src/sim/types.ts';
+import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
 
 /** A copy of the level that starts somewhere else and goes somewhere else, over the same stone. */
 const from = (spawn: { x: number; y: number; z: number }, route: RoutePoint[], end: string): Level => ({ ...avarice, spawn, route, enemies: [], strikes: [], triggers: [{ ...avarice.triggers.find(t => t.id === end)!, after: undefined, actions: [{ do: 'next', level: 'end' }] }] });
@@ -23,4 +23,17 @@ describe('avarice', () => {
   });
   it('cannot be finished without the clash: the last climb is out of reach from the crowds’ terrace', () => { for (const s of STONE.filter(s => s.climb && Math.hypot(s.c.x, s.c.z) > 70 && Math.hypot(s.c.x, s.c.z) < 100 && s.c.z < 0)) expect(s.c.y - s.h.y).toBeGreaterThan(36 + 3.5); });
   it('keeps every fall inside the bowl lethal, so nobody is stranded on the shelf', () => { for (const s of STONE.filter(s => Math.hypot(s.c.x, s.c.z) > 40 && Math.hypot(s.c.x, s.c.z) < 70 && s.c.y > -10)) expect(s.c.y + s.h.y).toBeGreaterThan(-16 + 14.3); });
+  it('gives someone who stops for a second after every landing time to outrun the crowd', () => {
+    const s = new Sim(avarice, 1), b = new Bot(s, EXPERT, 1); let rest = 0, stops = 0, caught = 0;
+    while (s.time < 900 && !s.done) {
+      if (s.cutscene) { s.endCutscene(); continue; } const inp = b.think(), hunted = s.chases[0].on, d = s.deaths;
+      for (const e of s.step(rest > 0 ? NO_INPUT : inp)) if (hunted && e.t === 'land') { rest = 1; stops++; } rest -= 1 / 60; if (hunted) caught += s.deaths - d;
+    }
+    expect(s.done).toBe(true); expect(stops).toBeGreaterThan(8); expect(caught).toBe(0);
+  });
+  it('never catches anyone after the crash, and cannot be left without seeing it', () => {
+    const s = new Sim(avarice, 1), b = new Bot(s, EXPERT, 1); while (s.time < 900 && !s.seenScenes.has('avarice-clash')) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
+    s.endCutscene(); const d = s.deaths; for (let i = 0; i < 900; i++) s.step(NO_INPUT); expect(s.deaths).toBe(d); expect(s.chases[0].on).toBe(false);
+    expect(avarice.triggers.find(t => t.id === 'exit')!.after).toBe('avarice-fortune');
+  });
 });

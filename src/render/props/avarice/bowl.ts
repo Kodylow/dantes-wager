@@ -8,7 +8,7 @@ const D = Math.PI / 180;
 const PROFILE: [number, number][] = [[30, -3], [31, BOWL.moat], [36, BOWL.moat], [44, BOWL.moat], [62, BOWL.shelf + 1], [68, BOWL.shelf + 3], [72, 4], [73.4, 22], [74.4, BOWL.terrace - 0.4], [75, BOWL.terrace], [80, BOWL.terrace], [85.4, BOWL.terrace], [86.2, 52], [87.6, 66], [88.6, 75.6], [93, 76], [100, 77], [104, 86], [112, 99]];
 export function bowl(): Object3D {
   const root = new Group(), rock = skin('rock'), rows: Vector3[][] = [], fine: [number, number][] = [];
-  for (let i = 0; i + 1 < PROFILE.length; i++) { const [r0, y0] = PROFILE[i], [r1, y1] = PROFILE[i + 1], n = Math.max(1, Math.round(Math.hypot(r1 - r0, y1 - y0) / 2.6)); for (let j = 0; j < n; j++) fine.push([r0 + (r1 - r0) * j / n, y0 + (y1 - y0) * j / n]); }
+  for (let i = 0; i + 1 < PROFILE.length; i++) { const [r0, y0] = PROFILE[i], [r1, y1] = PROFILE[i + 1], n = Math.max(1, Math.round(Math.hypot(r1 - r0, y1 - y0) / 2.9)); for (let j = 0; j < n; j++) fine.push([r0 + (r1 - r0) * j / n, y0 + (y1 - y0) * j / n]); }
   fine.push(PROFILE[PROFILE.length - 1]);
   const vert = (r: number, y: number, a: number) => {
     const x = r * Math.sin(a), z = r * Math.cos(a), flat = Math.abs(y - BOWL.terrace) < 0.7 && r > 74.6 || y === BOWL.moat || r > 88 && r < 100.5;
@@ -16,7 +16,7 @@ export function bowl(): Object3D {
     return new Vector3(R * Math.sin(a), y + (r > 101 ? fbm(x * 0.06, 0, z * 0.06) * 13 : 0), R * Math.cos(a));
   };
   // The south is notched for the gate, and the lip is broken in the north where the way leads out.
-  const N = 190, cut = BOWL.notch * D, low = fine.filter(f => f[0] <= 66), high = fine.filter(f => f[0] >= 64);
+  const N = 168, cut = BOWL.notch * D, low = fine.filter(f => f[0] <= 66), high = fine.filter(f => f[0] >= 64);
   for (const [prof, a0, a1, n] of [[low, 0, Math.PI * 2, N], [high, cut, Math.PI * 2 - cut, N]] as const) { rows.length = 0; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; rows.push([...prof].reverse().map(([r, y]) => vert(r, r > 92 && Math.abs(a - Math.PI) < 0.2 ? Math.min(75.6, 75.6 - (r - 99) * 3) : y, a >= Math.PI * 2 - 1e-9 ? 0 : a))); } const m = new Mesh(strip(rows), rock); m.receiveShadow = true; m.castShadow = true; m.material = rock; root.add(m); }
   // Cheeks of the notch, and the cliff under the gate.
   const slabs: BufferGeometry[] = [], cliff = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, amp = 1.6) => {
