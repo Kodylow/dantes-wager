@@ -46,6 +46,7 @@ export function meet(a: string, b: string, size: number, rnd: () => number): Lay
     if (has('water') && has('fire')) { put('t_steam', g + 2, { rate: 0.85 }); put('t_water', g - 6, { rate: 1.1 }); put('t_fire', g - 8, { rate: 1.3 }); }
     else if (has('fire') && has('ice')) { put('t_steam', g - 3, { rate: 1.1 }); put('t_ice', g - 5); put('t_drip', g - 3); }
     else if (has('water') && has('ice')) { put('t_freeze', g + 1); put('t_ice', g - 9, { at: 0.12, rate: 1.4 }); }
+    else if (has('earth') && has('water')) { put('t_water', g - 2, { rate: 0.7 }); put('t_stone', g - 9, { rate: 0.6, dull: 900 }); put('t_drip', g - 5, { at: 0.15, rate: 0.7 }); }
     else if (has('earth')) { put('t_stone', g - 2, { rate: 0.7 }); put('t_fire', g - 9, { rate: 0.7, dull: 1800 }); }
     else if (has('wind')) { put('gust', g, { rate: 1.1 }); if (has('fire')) put('t_blaze', g, { rate: 1.05 }); }
   });
@@ -122,6 +123,7 @@ export class HandSound {
       case 'caught': say(m.kind, 'take', m.mass); return;
       // His own throw is told by the hand. A foe's is news.
       case 'thrown': if (!this.just('cast') && Math.hypot(m.v.x, m.v.z) > 3 && this.few('thrown' + m.kind, 0.08) && Math.hypot(p.x - this.mix.ear.x, p.z - this.mix.ear.z) > 4) say(m.kind, 'throw', m.mass); return;
+      case 'set': if (this.few('set', 0.12)) this.put(m.by === 'fire' ? meet('earth', 'fire', 2, R) : meet('water', 'ice', 2, R), { p }); return;
       case 'react': if (this.few('meet' + m.a + m.b, 0.12)) this.put(meet(m.a, m.b, m.size, R), { p }); return;
       case 'gust': this.put(touch('wind', 'throw', m.strength, R), { p }); return;
       case 'kindled': this.put(touch('fire', 'take', 2, R), { p }); return;
