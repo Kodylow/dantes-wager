@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import heresy from '../../src/levels/heresy.ts';
+import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
+import { Sim } from '../../src/sim/sim.ts';
+import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
+import { at } from '../../src/levels/kit.ts';
+
+const run = (l: Level, seed: number, limit = 420) => play(new Sim(l, seed), EXPERT, seed, limit);
+const outward = heresy.winds.filter(w => !(w.dir.x > 0)), inward = heresy.winds.filter(w => w.dir.x > 0);
+
+describe('the burning tombs', () => {
+  it('is finished by the bot on 20 seeds', () => { for (let s = 1; s <= 20; s++) { const r = run(heresy, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 60000);
+  it('needs the outward breath: over the fire, take one away and its gap cannot be crossed', () => {
+    const [first, ...rest] = outward, low = (l: Level) => { // jump from the brink as the breath comes; how far down does it take you?
+      const s = new Sim(l, 1); s.step(NO_INPUT); s.endCutscene(); while (!s.blowing(first)) s.step(NO_INPUT); s.player.p = at(-6, 3, -106.5); s.enemies = []; let y = 3;
+      for (let i = 0; i < 150; i++) { s.step({ ...NO_INPUT, mz: -1, sprint: true, jump: i % 10 === 5 && s.player.p.z < -106.8 }); y = Math.min(y, s.player.p.y); } return y;
+    };
+    expect(low(heresy)).toBeGreaterThan(2); expect(low({ ...heresy, winds: heresy.winds.filter(x => x !== first) })).toBeLessThan(-2); // the first is taught over a pit you climb out of
+    for (const w of rest) { const r = run({ ...heresy, winds: heresy.winds.filter(x => x !== w) }, 1); expect(r.ok, JSON.stringify(w)).toBe(false); }
+  }, 60000);
+  it('turns the rule on its head: a leap against the inward breath falls short', () => {
+    const [first, ...rest] = inward, held = (w: typeof first) => ({ ...heresy, winds: heresy.winds.map(x => x === w ? { ...x, on: x.period } : x) });
+    expect(run(held(first), 1).states.climb).toBeGreaterThan(run(heresy, 1).states.climb + 0.8); // taught over a pit you climb out of
+    for (const w of rest) { const r = run(held(w), 1); expect(r.ok, JSON.stringify(w)).toBe(false); }
+  }, 60000);
+  it('lets the climb to the great lid be made, and the message be given', () => {
+    const i = heresy.route.findLastIndex(w => w.mode === 'interact' && w.p.z === -291), up: RoutePoint[] = [{ p: at(-26.5, 15.5, -304.5), mode: 'climb' }, { p: at(-17, 21, -304.5), mode: 'climb' }, { p: at(-10, 21, -304.5), mode: 'interact' }, { p: at(-10, 2, -262), mode: 'leap' }];
+    const route = [...heresy.route.slice(0, i + 1), ...up, ...heresy.route.slice(i + 1)], sim = new Sim({ ...heresy, route }, 1), r = play(sim, EXPERT, 1, 420);
+    expect(r.ok, JSON.stringify(r)).toBe(true); expect(sim.seenScenes.has('heresy.guido')).toBe(true);
+  }, 30000);
+  const until = (scene: string) => { const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.seenScenes.has(scene) && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } return s; };
+  const walk = (s: Sim, mx: number, mz: number, secs: number, stop: () => boolean) => { for (let i = 0; i < secs * 60 && !stop(); i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, mx, mz, sprint: true }); } };
+  it('does not let anyone walk out on Farinata: there is no road yet', () => { const s = until('heresy.farinata'); s.player.p = at(-30, 2, -282); walk(s, -1, 0, 3, () => s.player.p.x < -33); expect(s.player.p.x).toBeGreaterThan(-33); });
+  it('opens the way left once he has finished', () => { const s = until('heresy.cavalcante'), was = s.deaths; s.player.p = at(-30, 2, -282); walk(s, -1, 0, 9, () => s.player.p.x < -37 && s.player.state === 'ground'); expect(s.player.p.x).toBeLessThan(-37); expect(s.deaths).toBe(was); });
+  it('lets you climb back from the crag', () => { for (const [x, y, z] of [[-252.5, -3, -281], [-261, -6.5, -277], [-269, -9.5, -280]]) { const s = new Sim(heresy, 1); s.endCutscene(); s.player.p = at(x, y, z); walk(s, 1, 0, 20, () => s.player.p.y >= 1 && s.player.state === 'ground'); expect(s.player.p.y).toBeGreaterThanOrEqual(1); } });
+  it('answers each answer', () => { for (const [option, trigger] of [['proud', 'proud'], ['all', 'all']]) { const s = until('heresy.farinata'); s.choices['heresy.farinata'] = option; s.step(NO_INPUT); s.step(NO_INPUT); expect(s.fired.has(trigger), trigger).toBe(true); } });
+  it('closes the portal on whoever stops, and on nobody who runs', () => {
+    const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); let lead = Infinity;
+    while (!s.fired.has('portal') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); const c = s.chases[0]; if (c.on) lead = Math.min(lead, c.u - c.s); }
+    expect(s.fired.has('portal')).toBe(true); expect(s.deaths).toBe(0); expect(lead).toBeLessThan(9); // close enough to feel
+    const t = new Sim(heresy, 1), d = new Bot(t, EXPERT, 1); while (!t.chases[0].on && t.time < 400) { if (t.cutscene) t.endCutscene(); else t.step(d.think()); }
+    for (let i = 0; i < 600 && !t.deaths; i++) t.step(NO_INPUT); expect(t.deaths).toBe(1); expect(t.cause).toBe('caught');
+  }, 30000);
+  it('burns, goes out, then breathes: each breath begins as the fire before it dies', () => {
+    for (const [x, z] of [[-2, -182], [9, -216]]) {
+      const s = new Sim(heresy, 1), h = s.hazards.find(q => Math.abs(q.hazard.zone.c.x - x) < 1 && Math.abs(q.hazard.zone.c.z - z) < 1.5)!, w = heresy.winds.find(q => q.zone.c.y > 15 && Math.hypot(q.zone.c.x - x, q.zone.c.z - z) < 9)!;
+      s.endCutscene(); let was = h.phase, burning = 0, both = 0; const waits: number[] = []; let out = -1;
+      for (let i = 0; i < 1200; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); if (h.phase === 'on') { burning++; if (s.blowing(w)) both++; } if (was === 'on' && h.phase !== 'on') out = s.time; if (out >= 0 && s.blowing(w)) { waits.push(s.time - out); out = -1; } was = h.phase; }
+      expect(burning).toBeGreaterThan(100); expect(both).toBe(0); expect(waits.length).toBeGreaterThan(2); for (const q of waits) { expect(q).toBeGreaterThan(0.6); expect(q).toBeLessThan(1.2); }
+    }
+  });
+});
