@@ -1,12 +1,12 @@
 import { AdditiveBlending, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, mix, mx_noise_float, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, max, mix, mx_noise_float, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
 /** Normal from a height written as a formula, so stone and bark need no textures. Fades with distance, where it would only shimmer. */
 export const relief = (h: N, k = 1): N => {
   const p: N = positionView, sx: N = dFdx(p), sy: N = dFdy(p), n: N = normalView, r1: N = cross(sy, n), r2: N = cross(n, sx), det: N = dot(sx, r1).mul(faceDirection);
   const fade = smoothstep(60, 6, p.z.negate()).mul(k), g = sign(det).mul(dFdx(h).mul(r1).add(dFdy(h).mul(r2))).mul(fade);
-  return normalize(abs(det).mul(n).sub(g));
+  return normalize((max as N)(abs(det), 1e-10).mul(n).sub(g));
 };
 const W: N = positionWorld, T: N = time;
 const n3 = (p: N): N => mx_noise_float(p);
@@ -40,11 +40,11 @@ export const MATTER: Record<string, () => MeshStandardNodeMaterial> = {
 /** The boiling blood: black-red skin that splits along moving seams (12.101). */
 export const blood = (flow = 0) => once(`blood${flow}`, () => {
   const p = vec3(W.x.mul(0.22), T.mul(0.1), W.z.add(T.mul(flow)).mul(0.22)), w = n3(p.mul(0.6)), a = abs(n3(p.add(w.mul(1.5)))), b = abs(n3(p.mul(2.9).add(w.mul(2)))), seam = smoothstep(0.11, 0, a), fine = smoothstep(0.09, 0, b);
-  const near = smoothstep(70, 12, positionView.z.negate()), foam = n3(W.mul(vec3(3.5, 0, 3.5)).add(vec3(0, T.mul(0.5), 0))); return std({ color: mix(color(0x1c0101), color(0x5a0503), smoothstep(0, 0.6, a.add(foam.mul(0.12)))), rough: float(0.5).add(b.mul(0.4)).add(foam.mul(0.1)), bump: a.mul(0.16).add(b.mul(0.07)).add(foam.mul(0.03)).negate(), glow: color(0xd01404).mul(seam.mul(seam).mul(0.5).add((fine.mul(seam.add(0.05)).mul(near).mul(0.6) as N)).mul(w.mul(0.8).add(0.55) as N).add(0.012)) });
+  const near = smoothstep(70, 12, positionView.z.negate()), foam = n3(W.mul(vec3(3.5, 0, 3.5)).add(vec3(0, T.mul(0.5), 0))); return std({ color: mix(color(0x1c0101), color(0x5a0503), smoothstep(0, 0.6, a.add(foam.mul(0.12)))), rough: float(0.5).add(b.mul(0.4)).add(foam.mul(0.1)), bump: a.mul(0.16).add(b.mul(0.07)).add(foam.mul(0.03)).negate(), glow: (color(0xd01404) as N).mul(seam.mul(seam).mul(0.5).add((fine.mul(seam.add(0.05)).mul(near).mul(0.6) as N)).mul(w.mul(0.8).add(0.55) as N).add(0.012)) });
 });
 /** Falling blood in torn sheets. */
 export const fall = () => once('fall', () => { const u: N = uv(), s = n3(vec3(u.x.mul(26), u.y.mul(9).add(T.mul(1.5)), 0)), t = n3(vec3(u.x.mul(9), u.y.mul(3).add(T.mul(0.9)), 4)); const m = std({ color: mix(color(0x240202), color(0x8a0e06), s.mul(0.5).add(0.5)), rough: float(0.35), bump: s.mul(0.4), glow: color(0xff2a08).mul(smoothstep(0.25, 0.7, s.mul(0.6).add(t.mul(0.6))).mul(0.5)), two: true }); m.transparent = true; m.opacityNode = smoothstep(0, 0.12, u.x).mul(smoothstep(1, 0.88, u.x)).mul(smoothstep(-0.55, 0.0, s.add(t.mul(0.6)))); return m; });
-export const bark = () => once('bark', () => { const p: N = positionLocal, r = n3(vec3(p.x.mul(5), p.y.mul(0.9), p.z.mul(5))), f = n3(p.mul(9)); return std({ color: mix(color(0x0b0a09), color(0x3d372f), r.mul(0.55).add(0.45)).mul(f.mul(0.3).add(0.85)).mul(tint), bump: r.mul(0.09).add(f.mul(0.02)), rough: float(0.92) }); });
+export const bark = (k = 1) => once(`bark${k}`, () => { const p: N = positionLocal, r = n3(vec3(p.x.mul(6.5), p.y.mul(1.1), p.z.mul(6.5))), f = n3(p.mul(vec3(17, 8, 17))); return std({ color: mix(color(0x0b0a09), color(0x3d372f), r.mul(0.55).add(0.45)).mul(f.mul(0.3).add(0.85)).mul(tint), bump: r.mul(0.08).add(f.mul(0.03)), k, rough: float(0.92) }); });
 /** Skin and hide: one body, painted by the sculptor. */
 export const hide = (k = 'hide', o: { rough?: number; grain?: number; glow?: number } = {}) => once(k, () => { const p: N = positionLocal, g = n3(p.mul(o.grain ?? 9)), b = n3(p.mul((o.grain ?? 9) * 0.3)); return std({ color: tint.mul(g.mul(0.25).add(b.mul(0.3)).add(0.9)), rough: float(o.rough ?? 0.8), bump: g.mul(0.018).add(b.mul(0.04)), glow: o.glow ? tint.mul(o.glow) : undefined }); });
 /** Scaled hide drawn over with knots and shields (17.14-18), and a body that swims like an eel. */
@@ -65,6 +65,8 @@ export const snowMat = (size: [number, number, number], land: { x: number; z0: n
 });
 /** Soft vapour on a card. */
 export const vapour = (hex: number, k: string, strength: number, rise = 0.12) => once(k, () => { const u: N = uv(), m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), s = hash(instanceIndex).mul(40), d = n3(vec3(u.x.mul(3).add(s), u.y.mul(2).sub(T.mul(rise)), T.mul(0.06).add(s))).mul(0.6).add(n3(vec3(u.x.mul(7).add(s), u.y.mul(5).sub(T.mul(rise * 2)), s)).mul(0.3)).add(0.45), e = smoothstep(0, 0.35, u.x).mul(smoothstep(1, 0.65, u.x)).mul(smoothstep(0, 0.2, u.y)).mul(smoothstep(1, 0.35, u.y)); m.colorNode = color(hex); m.opacityNode = clamp(d, 0, 1).mul(e).mul(strength).mul(smoothstep(1.5, 9, positionView.z.negate())); return m; });
+/** Tongues of fire, narrowing as they rise. */
+export const flame = () => once('flames', () => { const u: N = uv(), m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending }), s = hash(instanceIndex).mul(40), sway = n3(vec3(s, u.y.mul(2.2).sub(T.mul(1.5)), T.mul(0.5))).mul(u.y).mul(0.32), x: N = abs(u.x.sub(0.5).add(sway)), lick = n3(vec3(u.x.mul(7).add(s), u.y.mul(3).sub(T.mul(2.3)), s)).mul(0.5).add(0.62), body = smoothstep(0, 0.2, float(0.36).mul(float(1).sub(u.y)).sub(x).add(lick.mul(0.12))).mul(lick); m.colorNode = mix(color(0xc02004), color(0xffa040), body.mul(body)).mul(body).mul(1.4); m.opacityNode = body.mul(smoothstep(4, 12, positionView.z.negate())); return m; });
 /** Seething bubbles; each swells and bursts on its own clock. */
 export const bubble = () => once('bubble', () => { const m = std({ color: color(0x5a0604), rough: float(0.15), glow: color(0xff2a08).mul(0.12) }), h: N = hash(instanceIndex), u = fract(T.mul(h.mul(0.5).add(0.35)).add(h.mul(31))); m.positionNode = positionLocal.mul(smoothstep(0, 0.85, u).mul(step(u, 0.93))).mul(attribute('seat', 'vec4').w).add((attribute('seat', 'vec4') as N).xyz); return m; });
 export const rim = (hex: number, k: string) => once(k, () => { const m = std({ color: color(0x0a0809) }); m.emissiveNode = color(hex).mul(pow(float(1).sub(abs(normalView.z)), 2.5).mul(0.6)); return m; });

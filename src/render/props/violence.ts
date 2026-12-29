@@ -1,40 +1,29 @@
 import { Color, DirectionalLight, DoubleSide, Euler, FogExp2, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type Camera, type PerspectiveCamera, type Scene } from 'three/webgpu';
-import type { PropSet } from './types.ts';
+import type { OnScreen as Now, PropSet, Tick } from './types.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { P, Y } from '../../levels/violence/places.ts';
 import { GUARDED } from '../../levels/violence.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
-import { capaneus, centaurs, Crowd, geryon, harpyGeo, kings, minotaur, usurerGeo } from './violence/beasts.ts';
-import { bark, blood, bubble, fall, flat, hide, MATTER, snowMat, vapour } from './violence/mats.ts';
+import { capaneus, centaurs, Crowd, geryon, harpyGeo, kings, minotaur, usurerGeo, woundGeo } from './violence/beasts.ts';
+import { bark, blood, bubble, fall, flame, flat, hide, MATTER, snowMat, vapour } from './violence/mats.ts';
 import { curtain, land, rubble } from './violence/land.ts';
 import { thorn, wood } from './violence/trees.ts';
 
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
-type Tick = (time: number, dt: number, sim?: Sim) => void;
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z), clamp01 = (x: number) => Math.min(1, Math.max(0, x)), smooth = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-/** The camera drawing this level, one frame late. Scenes give props no clock of their own, so inside a shot the camera's place on its rail is the clock:
- *  it pauses, skips and photographs correctly. A shot is any narrow lens; the game itself never goes below 60 degrees. */
+/** Where the picture is taken from, one frame late: fog, light and crowds follow it. */
 let cam: PerspectiveCamera | null = null;
 const eye = V(0, 0, 0);
-interface Now { id: string; i: number; u: number }
-function shot(): Now | null {
-  if (!cam || cam.fov > 57) return null; let best: Now | null = null, bd = 0.6;
-  for (const [id, shots] of Object.entries(FILM)) shots.forEach((s, i) => {
-    const to = s.to ?? s.from, d = V(to.x - s.from.x, to.y - s.from.y, to.z - s.from.z), l = d.lengthSq(), e = l < 1e-6 ? 0.5 : clamp01(V(eye.x - s.from.x, eye.y - s.from.y, eye.z - s.from.z).dot(d) / l), q = V(s.from.x, s.from.y, s.from.z).addScaledVector(d, e).distanceTo(eye) + Math.abs(cam!.fov - (s.fov ?? 42)) * 0.05;
-    if (q < bd) { bd = q; let a = 0, b = 1; for (let k = 0; k < 24; k++) { const m = (a + b) / 2; if (m * m * (3 - 2 * m) < e) a = m; else b = m; } best = { id, i, u: (a + b) / 2 }; }
-  });
-  return best;
-}
 const scene = (o: Object3D) => { let p: Object3D | null = o; while (p.parent) p = p.parent; return p as Scene; };
 
 /** Three lands, five airs. Fog, sky and light pass from one to the next along the way down. */
 const AIRS: { z: number; fog: number; den: number; sky: number; sun: number; sunK: number; amb: number; low: number; ambK: number }[] = [
-  { z: -60, fog: 0x1d1214, den: 0.0065, sky: 0x120b0d, sun: 0xffb487, sunK: 3, amb: 0x584c58, low: 0x3a130c, ambK: 1.5 },
+  { z: -60, fog: 0x1d1214, den: 0.0065, sky: 0x120b0d, sun: 0xffbe98, sunK: 3.7, amb: 0x64586a, low: 0x3a160f, ambK: 1.7 },
   { z: -160, fog: 0x2a0f0d, den: 0.0085, sky: 0x180808, sun: 0xff9a70, sunK: 2.8, amb: 0x54444c, low: 0x5a140a, ambK: 1.5 },
   { z: -285, fog: 0x250b0a, den: 0.012, sky: 0x150606, sun: 0xff9070, sunK: 2.2, amb: 0x4a3c44, low: 0x5a140a, ambK: 1.4 },
-  { z: -303, fog: 0x15181a, den: 0.03, sky: 0x0d1011, sun: 0xa8bcc4, sunK: 2.1, amb: 0x4c5a62, low: 0x1a1a16, ambK: 1.7 },
-  { z: -385, fog: 0x1a1816, den: 0.026, sky: 0x100f0e, sun: 0xc0b0a0, sunK: 2.1, amb: 0x54585c, low: 0x2a1a10, ambK: 1.6 },
+  { z: -303, fog: 0x15181a, den: 0.03, sky: 0x0d1011, sun: 0xb4c6cc, sunK: 3.2, amb: 0x5c6c74, low: 0x24231e, ambK: 2.1 },
+  { z: -385, fog: 0x1a1816, den: 0.026, sky: 0x100f0e, sun: 0xccbcac, sunK: 3.1, amb: 0x62666a, low: 0x2e1e14, ambK: 2 },
   { z: -398, fog: 0x3c170a, den: 0.0085, sky: 0x210c06, sun: 0xffb070, sunK: 3.1, amb: 0x5c4440, low: 0x8a3410, ambK: 1.6 },
   { z: -548, fog: 0x32130a, den: 0.0085, sky: 0x1a0a06, sun: 0xffa868, sunK: 2.8, amb: 0x54444a, low: 0x702a10, ambK: 1.5 },
   { z: -582, fog: 0x1c1a24, den: 0.0075, sky: 0x100f16, sun: 0xc4cbe4, sunK: 2.6, amb: 0x565c74, low: 0x5a2414, ambK: 1.9 },
@@ -51,7 +40,7 @@ const air = () => {
   }) as Tick; return o;
 };
 /** Something that exists only while the film is running past it, or while `play` says so. `move` is told the shot and how far through it we are. */
-const actor = (body: Object3D, on: (n: Now, o: Object3D, time: number) => boolean, play?: (sim: Sim, o: Object3D, time: number, dt: number) => boolean) => { const o = new Group(); o.add(body); body.visible = false; o.userData.tick = ((time, dt, sim) => { const n = shot(); body.visible = n ? on(n, body, time) : sim ? !!play?.(sim, body, time, dt) : false; }) as Tick; return o; };
+const actor = (body: Object3D, on: (n: Now, o: Object3D, time: number) => boolean, play?: (sim: Sim, o: Object3D, time: number, dt: number) => boolean) => { const o = new Group(); o.add(body); body.visible = false; o.userData.tick = ((time, dt, sim, n) => { body.visible = n ? on(n, body, time) : !sim.cutscene && !!play?.(sim, body, time, dt); }) as Tick; return o; };
 const cards = (hex: number, key: string, k: number, list: [number, number, number, number, number, number][]) => { const m = new InstancedMesh(new PlaneGeometry(1, 1), vapour(hex, key, k), list.length), q = new Quaternion(); list.forEach(([x, y, z, w, h, r], i) => m.setMatrixAt(i, new Matrix4().compose(V(x, y + h / 2, z), q.setFromEuler(new Euler(0, r, 0)), V(w, h, 1)))); m.computeBoundingSphere(); m.renderOrder = 2; return m; };
 const plane = (w: number, d: number, x: number, y: number, z: number, m: ReturnType<typeof blood>) => { const g = new PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); const o = new Mesh(g, m); o.position.set(x, y, z); o.receiveShadow = true; return o; };
 
@@ -67,7 +56,7 @@ const props: PropSet = {
     add(curtain([[34, 26], [10, 14], [-10, 14], [-34, 26]], -26, () => 46, 4));
     // The mountainside behind the landslide: what fell, still lying as it fell (12.4-10, 12.44-45).
     add(curtain([[-60, -76], [-30, -71], [34, -71], [60, -76]], -60, () => 2, 3, 4, 20, true));
-    const ring: [number, number][] = []; for (let i = 0; i <= 40; i++) { const a = -2.35 + i / 40 * (Math.PI * 2 - 1.58); ring.push([P.well.x + Math.sin(a) * 50, P.well.z - Math.cos(a) * 50]); } add(curtain(ring, Y.floor - 4, () => -40, 4, 5, 34, true), MATTER.floor()); return o;
+    const ring: [number, number][] = []; for (let i = 0; i <= 40; i++) { const a = -2.35 + i / 40 * (Math.PI * 2 - 1.58); ring.push([P.well.x + Math.sin(a) * 50, P.well.z - Math.cos(a) * 50]); } add(curtain(ring, Y.floor - 4, () => -34, 4, 4, 34), MATTER.floor()); return o;
   },
   'violence.river': rand => {
     const o = new Group(); o.add(plane(190, 92, 0, Y.blood, -246, blood()));
@@ -88,10 +77,12 @@ const props: PropSet = {
   /** Leaves torn off by the chase. They bleed a little where they broke. */
   'violence.leaves': rand => { const o = new Group(), n = 46, g = new PlaneGeometry(0.2, 0.09, 2, 1); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(p.getX(i)) * 0.35); const mat = flat(0x5c1a12, 'leaf', 0.05); mat.side = DoubleSide; const m = new InstancedMesh(g, mat, n); for (let i = 0; i < n; i++) { const a = rand() * 6.28, d = Math.sqrt(rand()) * 1.15; m.setMatrixAt(i, new Matrix4().compose(V(Math.cos(a) * d, 0.03 + rand() * 0.06, Math.sin(a) * d), new Quaternion().setFromEuler(new Euler(rand() * 0.6, rand() * 6.28, rand() * 0.6)), V(1, 1, 1).multiplyScalar(0.8 + rand() * 0.9))); } o.add(m); return o; },
   /** The torn bush: low, broken, still standing. */
-  'violence.bush': () => { const o = new Group(); for (const [x, z, y, k] of [[0, 0, 0, 0.3], [0.5, -0.4, 2, 0.26], [-0.5, -0.3, 4, 0.28]]) { const m = new Mesh(thorn(41 + y), bark()); m.scale.setScalar(k); m.position.set(x, 0, z); m.rotation.y = y; m.castShadow = true; o.add(m); } return o; },
+  'violence.bush': () => { const o = new Group(); for (const [x, z, y, k] of [[0, 0, 0, 0.3], [0.5, -0.4, 2, 0.26], [-0.5, -0.3, 4, 0.28]]) { const m = new Mesh(thorn(41 + y), bark(0.2)); m.scale.setScalar(k); m.position.set(x, 0, z); m.rotation.y = y; m.castShadow = true; o.add(m); } return o; },
+  /** Where the branchlet broke: one stub, and what ran from it (13.34, 13.43). */
+  'violence.wound': () => { const o = new Group(), m = new Mesh(woundGeo(), hide('sap', { rough: 0.3 })); o.add(m); return o; },
   /** The chase: two who run and what runs after them. It passes. We do not watch it end. */
   'violence.hounds': () => { const men = new Crowd(2, false, 0.6), dogs = new Crowd(9, true), o = new Group(); o.add(men.root, dogs.root); const lane = (d: number) => V(-30 + d, Y.bank, -351 + Math.sin(d * 0.16) * 2.4 - d * 0.16);
-    return actor(o, (n, _o, t) => { if (n.id !== 'violence.hounds' || n.i > 2) return false; const head = [[-6, 24], [14, 52], [30, 70]][n.i], d = head[0] + (head[1] - head[0]) * n.u, put = (c: Crowd, i: number, dd: number, side: number, sp: number) => { const p = lane(dd), q = lane(dd + 0.5); c.set(i, p.x, p.y, p.z + side, Math.atan2(-(q.x - p.x), -(q.z - p.z)), t * sp + i * 0.37, 1); }; put(men, 0, d + 4, 0, 1.7); put(men, 1, d, 0.9, 1.6); for (let i = 0; i < 9; i++) put(dogs, i, d - 5 - i * 1.25, Math.sin(i * 2.4) * 1.5, 2.2); men.flush(); dogs.flush(); return true; }); },
+    return actor(o, (n, _o, t) => { if (n.id !== 'violence.hounds' || n.shot > 2) return false; const head = [[-6, 24], [14, 52], [30, 70]][n.shot], d = head[0] + (head[1] - head[0]) * n.u, put = (c: Crowd, i: number, dd: number, side: number, sp: number) => { const p = lane(dd), q = lane(dd + 0.5); c.set(i, p.x, p.y, p.z + side, Math.atan2(-(q.x - p.x), -(q.z - p.z)), t * sp + i * 0.37, 1); }; put(men, 0, d + 4, 0, 1.7); put(men, 1, d, 0.9, 1.6); for (let i = 0; i < 9; i++) put(dogs, i, d - 5 - i * 1.25, Math.sin(i * 2.4) * 1.5, 2.2); men.flush(); dogs.flush(); return true; }); },
   'violence.brook': rand => {
     const o = new Group(); for (const [a, b] of [[-396, -428], [-484, -512]]) o.add(plane(3.2, a - b, P.brook, Y.dike - 0.72, (a + b) / 2, blood(3)));
     // Where the dike is down the stream spreads thin over the sand and hisses.
@@ -104,20 +95,20 @@ const props: PropSet = {
   'violence.herds': rand => { const n = 64, c = new Crowd(n), o = new Group(), at = Array.from({ length: n }, (_, i) => ({ r: 11 + rand() * 7, a: rand() * 6.28, k: i % 3, s: 0.95 + rand() * 0.15 })), hub = [[-52, -452], [44, -505], [-58, -528]]; o.add(c.root); o.userData.tick = ((t: number) => { c.root.visible = eye.z < -345 && eye.z > -600; if (!c.root.visible) return; at.forEach((q, i) => { const a = q.a + t * 1.7 / q.r, [x, z] = hub[q.k]; c.set(i, x + Math.cos(a) * q.r, Y.sand, z + Math.sin(a) * q.r * 0.8, Math.atan2(Math.sin(a), -Math.cos(a) * 0.8), t * 0.85 + i * 0.31, 0.35, q.s); }); c.flush(); }) as Tick; return o; },
   /** After Brunetto turns back, his band runs beside you, and he is "the one who wins, and not the one who loses" (15.124). */
   'violence.race': () => { const c = new Crowd(7, false, 0.5), o = new Group(); o.add(c.root); let from = 0; const LAG = [0, 3.4, 5.1, 6.6, 8.3, 9.1, 12], run = (z: number, t: number) => { LAG.forEach((l, i) => c.set(i, -25 - (i % 3) * 1.5 - i * 0.3, Y.sand, z + l, 0, t * 1.75 + i * 0.29, 1)); c.flush(); };
-    return actor(o, (n, _o, t) => { if (n.id !== 'violence.brunetto' || n.i < 7) return false; run(-500 - n.u * 26, t); return true; }, (s, _o, t, dt) => { if (!s.seenScenes.has('violence.brunetto') || s.player.p.z < -556) { from = 0; return false; } if (!from) from = -508; from = Math.max(-600, Math.min(from - dt * 2.2, s.player.p.z - 6)); if (from < -548) return false; run(from, t); return true; }); },
+    return actor(o, (n, _o, t) => { if (n.id !== 'violence.brunetto' || n.shot < 7) return false; run(-500 - n.u * 26, t); return true; }, (s, _o, t, dt) => { if (!s.seenScenes.has('violence.brunetto') || s.player.p.z < -556) { from = 0; return false; } if (!from) from = -508; from = Math.max(-600, Math.min(from - dt * 2.2, s.player.p.z - 6)); if (from < -548) return false; run(from, t); return true; }); },
   'violence.usurers': () => { const o = new Group(), g = usurerGeo(), at: [number, number, number][] = [[6, -569.4, 0.2], [8.3, -569.9, -0.1], [10.2, -569.2, 0.3], [12.9, -569.8, 0], [15, -569.3, -0.2], [17.6, -570, 0.1], [-8, -569.6, -0.2], [-10.4, -569.3, 0.2]], m = new InstancedMesh(g, hide('usurer'), at.length), q = new Quaternion(); o.add(m); o.userData.tick = ((t: number) => { at.forEach(([x, z, r], i) => m.setMatrixAt(i, new Matrix4().compose(V(x, Y.verge, z), q.setFromEuler(new Euler(Math.sin(t * 1.1 + i * 1.7) * 0.05, r + Math.sin(t * 0.6 + i) * 0.08, 0)), V(1.05, 1.05, 1.05)))); m.instanceMatrix.needsUpdate = true; }) as Tick; m.frustumCulled = false; return o; },
   'violence.capaneus': () => { const o = new Group(); o.add(capaneus()); return o; },
   /** The cord, gathered up and coiled, going down into the deep (16.111-114). */
   'violence.cord': () => { const g = new Group(), m = flat(0xc9b48a, 'cord', 0.35); for (let i = 0; i < 5; i++) { const pts = new Mesh(new SphereGeometry(0.05, 6, 4), m); pts.position.set(Math.cos(i * 1.3) * 0.1, i * 0.05, Math.sin(i * 1.3) * 0.1); g.add(pts); } const loop: Object3D[] = []; for (let i = 0; i < 44; i++) { const b = new Mesh(new SphereGeometry(0.035, 5, 4), m); loop.push(b); g.add(b); }
-    return actor(g, (n, o, t) => { if (n.id !== 'violence.cord' || n.i !== 2) return false; const d = n.u * n.u * 46; o.position.set(P.cord.x, Y.verge + 1.6 - d, -573.5 - n.u * 3.5); loop.forEach((b, i) => { const a = i / 44 * 12.6, r = 0.22 + i * 0.004; b.position.set(Math.cos(a) * r, i * 0.018 + Math.sin(a * 2 + t * 5) * 0.05, Math.sin(a) * r); }); o.rotation.set(t * 1.2, t * 2, 0); return true; }); },
+    return actor(g, (n, o, t) => { if (n.id !== 'violence.cord' || n.shot !== 2) return false; const d = n.u * n.u * 46; o.position.set(P.cord.x, Y.verge + 1.6 - d, -573.5 - n.u * 3.5); loop.forEach((b, i) => { const a = i / 44 * 12.6, r = 0.22 + i * 0.004; b.position.set(Math.cos(a) * r, i * 0.018 + Math.sin(a * 2 + t * 5) * 0.05, Math.sin(a) * r); }); o.rotation.set(t * 1.2, t * 2, 0); return true; }); },
   'violence.geryon': () => { const m = geryon(); return actor(m, (n, o) => {
-      const s = FILM[n.id][n.i].geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); return true;
+      const s = FILM[n.id][n.shot].geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); return true;
     }, (s, o, t) => { // In play he waits at the spur, rising into view as you come down to it; and he is under you as you go.
       if (GUARDED || !s.seenScenes.has('violence.cord')) return false; const p = s.player, down = s.seenScenes.has('violence.flight');
       if (p.state === 'dive') { if (down || p.p.y < Y.ledge - 8) { o.position.set(p.p.x, p.p.y - 1.5, p.p.z); o.rotation.set(-0.25, p.yaw, 0.12, 'YXZ'); return true; } } else if (down) return false;
       const near = smooth(34, 12, Math.hypot(p.p.x - P.mooring.x, p.p.z - P.mooring.z + 4)); o.position.set(P.mooring.x, P.mooring.y + 0.4 - (1 - near) * 16 + Math.sin(t * 0.8) * 0.12, P.mooring.z); o.rotation.set((1 - near) * 0.9, Math.PI, 0, 'YXZ'); return true;
     }); },
   /** Fires on the floor of the next circle, seen from above (17.122). */
-  'violence.fires': rand => { const o = new Group(), list: [number, number, number, number, number, number][] = []; for (let i = 0; i < 26; i++) { const a = rand() * 6.28, r = 40 + rand() * 9; list.push([P.well.x + Math.cos(a) * r, Y.floor - 1, P.well.z + Math.sin(a) * r, 5 + rand() * 6, 6 + rand() * 9, -a + 1.57]); } const m = cards(0xff5a18, 'flame', 1.5, list); o.add(m); const l = new PointLight(0xff5520, 0, 90, 1.4); l.position.set(P.well.x, Y.floor + 9, P.well.z); o.add(l); o.userData.tick = ((t: number) => { l.intensity = eye.z < -560 ? 900 + Math.sin(t * 7) * 60 + Math.sin(t * 11.3) * 50 : 0; }) as Tick; return o; },
+  'violence.fires': rand => { const o = new Group(), list: [number, number, number, number, number, number][] = []; for (let i = 0; i < 26; i++) { const a = rand() * 6.28, r = 41 + rand() * 8; if (Math.hypot(P.well.x + Math.cos(a) * r - 18, P.well.z + Math.sin(a) * r + 664) < 13) continue; list.push([P.well.x + Math.cos(a) * r, Y.floor - 1, P.well.z + Math.sin(a) * r, 5 + rand() * 6, 6 + rand() * 9, -a + 1.57]); } const m = cards(0xff5a18, 'flame', 1, list); m.material = flame(); o.add(m); const l = new PointLight(0xff5520, 0, 110, 1.2); l.position.set(P.well.x - 6, Y.floor + 16, P.well.z - 34); o.add(l); o.userData.tick = ((t: number) => { l.intensity = eye.z < -560 ? 330 + Math.sin(t * 7) * 24 + Math.sin(t * 11.3) * 18 : 0; }) as Tick; return o; },
 };
 export default props;

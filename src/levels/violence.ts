@@ -4,12 +4,13 @@ import { at, Kit, level, zone } from './kit.ts';
 import { KINGS, P, TRUNKS, Y } from './violence/places.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
- *  Solids carry a skin only as a hint: `violence.land` in render/props draws every one of them, merged, so skin 'none' keeps the stage from drawing them twice. */
+ *  Solids are hidden: `violence.land` in render/props draws every one of them, merged. Their skin is for footsteps. */
 const k = new Kit();
 /** What each solid is made of, for the dressing. */
 export const MATTER = new Map<string, string>();
+const FOOT: Record<string, string> = { masonry: 'masonry', margin: 'masonry', marble: 'marble', earth: 'earth', loam: 'earth', sand: 'sand', trunk: 'bark', thicket: 'bark' };
 type Extra = { climb?: boolean; yaw?: number };
-const rock = (m: string, x: number, top: number, z: number, w: number, d: number, h: number, o: Extra = {}) => { const s = k.slab(x, top, z, w, d, h, { ...o, skin: 'none' }); MATTER.set(s.id, m); return s; };
+const rock = (m: string, x: number, top: number, z: number, w: number, d: number, h: number, o: Extra = {}) => { const s = k.slab(x, top, z, w, d, h, { ...o, skin: FOOT[m] ?? 'rock' }); s.hidden = true; MATTER.set(s.id, m); return s; };
 
 // --- I. The ruin (12.1-45) ---------------------------------------------------
 rock('rock', 0, 0, 0, 14, 16, 22);
@@ -93,6 +94,7 @@ for (const d of DRESS) k.prop(`violence.${d}`, 0, 0, 0);
 k.prop('violence.minotaur', P.minotaur.x, Y.brow, P.minotaur.z, -0.15);
 k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6);
 for (const [x, lz] of [...LEAF_PILES, [P.bush.x + 0.4, P.bush.z + 0.6]]) k.prop('violence.leaves', x, Y.bank, lz);
+k.prop('violence.wound', TRUNKS[9][0] - 0.35, Y.bank + 1.62, TRUNKS[9][1] + 0.25, -0.5);
 k.prop('violence.bush', P.bush.x, Y.bank, P.bush.z);
 
 const BROW: EnemySpawn[] = [{ id: 'm1', kind: 'umbra', p: at(-5, Y.brow, -54), yaw: Math.PI, group: 'brow' }, { id: 'm2', kind: 'umbra', p: at(6, Y.brow, -55), yaw: Math.PI, group: 'brow' }, { id: 'm3', kind: 'brute', p: at(5, Y.brow, -62), yaw: Math.PI, group: 'brow' }];
