@@ -58,6 +58,6 @@ Real doubts, for a lawyer before anything commercial:
 - Scourgers, embers and cherubs do not come back.
 - A hound is not seen to lose its head or leg when it falls: ordinary hounds cannot be cut through. The words say you cut its throat, or lamed it.
 - Their blows borrow the nearest clips. The weapon and pose are theirs, the footwork is not.
-- They have no voices.
+- Nobody has listened to their voices (`src/audio/sfx/rivals.ts`): they were set by measurement. A man who comes back still has the voice of any other.
 - The arena with its whole horde draws about 2.4 M triangles, twice the budget. One of these men is 20 k of them.
 
