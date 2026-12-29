@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
 import { mx_fractal_noise_float } from '../../noise.ts';
+import { UNSEEN } from '../../arena/place.ts';
 import level, { STONE } from '../../../levels/avarice.ts';
 import type { Tick } from '../types.ts';
 import { join } from './geo.ts';
@@ -17,11 +18,11 @@ const { attribute, clamp, cross, dot, float, length, lights, luminance, max, mix
 
 const DIR = 'assets/places/avarice/', COLD = 2, FIRE = 1.25;
 type RGB = [number, number, number];
-interface Look { scale: number; tint: RGB; bump: number; metal?: number; /** How much of the wet that runs down these walls it takes. */ wet?: number }
+interface Look { /** Mean lightness of the scan. */ mean?: number; scale: number; tint: RGB; bump: number; metal?: number; /** How much of the wet that runs down these walls it takes. */ wet?: number }
 /** Sizes and tints as in tools/places/avarice.py. */
 const LOOKS: Record<string, Look> = {
-  cliff: { scale: 7, tint: [1.7, 1.6, 1.55], bump: 1.5, wet: 1 }, block: { scale: 3.2, tint: [0.8, 0.76, 0.72], bump: 1.5, wet: 0.6 }, holds: { scale: 2.6, tint: [0.72, 0.72, 0.74], bump: 1.5, wet: 0.2 }, pale: { scale: 4, tint: [0.85, 0.8, 0.74], bump: 1.5, wet: 0.7 },
-  floor: { scale: 5, tint: [0.85, 0.8, 0.76], bump: 1.4, wet: 1 }, timber: { scale: 2.4, tint: [0.7, 0.64, 0.58], bump: 1.2 }, gold: { scale: 2, tint: [1.15, 0.95, 0.7], bump: 1, metal: 0.8 }, scan: { scale: 1, tint: [0.8, 0.76, 0.76], bump: 1.2, wet: 0.6 }, hide: { scale: 1.5, tint: [1.25, 0.95, 0.8], bump: 1.6 }, cloth: { scale: 1.1, tint: [0.5, 0.3, 0.13], bump: 1 },
+  cliff: { mean: 0.036, scale: 7, tint: [1.7, 1.6, 1.55], bump: 1.5, wet: 1 }, block: { mean: 0.151, scale: 3.2, tint: [0.8, 0.76, 0.72], bump: 1.5, wet: 0.6 }, holds: { mean: 0.26, scale: 2.6, tint: [0.72, 0.72, 0.74], bump: 1.5, wet: 0.2 }, pale: { mean: 0.245, scale: 4, tint: [0.85, 0.8, 0.74], bump: 1.5, wet: 0.7 },
+  floor: { mean: 0.07, scale: 5, tint: [0.85, 0.8, 0.76], bump: 1.4, wet: 1 }, timber: { mean: 0.148, scale: 2.4, tint: [0.7, 0.64, 0.58], bump: 1.2 }, gold: { mean: 0.447, scale: 2, tint: [1.15, 0.95, 0.7], bump: 1, metal: 0.8 }, scan: { mean: 0.097, scale: 1, tint: [0.8, 0.76, 0.76], bump: 1.2, wet: 0.6 }, hide: { scale: 1.5, tint: [1.25, 0.95, 0.8], bump: 1.6 }, cloth: { scale: 1.1, tint: [0.5, 0.3, 0.13], bump: 1 },
   iron: { scale: 1.6, tint: [0.5, 0.42, 0.38], bump: 1.2, metal: 0.7 },
 };
 const loader = new TextureLoader(), cache = new Map<string, Promise<Texture>>(), waiting: Promise<unknown>[] = [];
@@ -37,7 +38,7 @@ function dress(m: MeshStandardNodeMaterial, L: Look, c: Texture, n: Texture, liv
   const p = uv().div(L.scale), w = positionWorld, nr = texture(n, p).toVar(), up = normalWorldGeometry.y, B = attribute('color', 'vec4'), cold = B.r.mul(B.r).toVar(), fire = B.a.mul(B.a).toVar();
   let base = texture(c, p).rgb.mul(vec3(...L.tint)), slope = nr.xy.mul(2).sub(1).mul(L.bump), rough = nr.z;
   // The same scan nine times larger, and one shifted copy that takes over in patches, so that no two stretches of wall agree.
-  const patch = smoothstep(-0.06, 0.06, mx_fractal_noise_float(w.mul(0.13).add(31), 2)); base = mix(base, texture(c, p.add(vec3(0.37, 0.5, 0).xy)).rgb.mul(vec3(...L.tint)), patch.mul(0.85)); base = base.mul(luminance(texture(c, p.mul(0.11).add(0.23)).rgb).div(luminance(texture(c, p).level(9).rgb).max(0.02)).mul(0.75).add(0.3).clamp(0.45, 1.5));
+  const patch = smoothstep(-0.06, 0.06, mx_fractal_noise_float(w.mul(0.13).add(31), 2)); base = mix(base, texture(c, p.add(vec3(0.37, 0.5, 0).xy)).rgb.mul(vec3(...L.tint)), patch.mul(0.85)); base = base.mul(luminance(texture(c, p.mul(0.11).add(0.23)).rgb).div(L.mean ?? 0.1).mul(0.75).add(0.3).clamp(0.45, 1.5));
   // Slow change over tens of metres breaks the tile. Water has run down the walls in streaks, and left them darker and shining.
   const slow = mx_fractal_noise_float(w.mul(vec3(0.075, 0.11, 0.075)), 3).toVar(); base = base.mul(slow.mul(0.75).add(0.95)).mul(mix(vec3(1.06, 1, 0.92), vec3(0.9, 1, 1.08), smoothstep(-0.3, 0.3, slow)));
   if (L.wet) {
@@ -62,7 +63,7 @@ export function scanned(kind: 'cliff' | 'block' | 'pale' | 'timber' | 'iron' | '
   waiting.push(maps(kind).then(([c, n]) => {
     const p = positionGeometry.div(L.scale * size), g = normalGeometry, k0 = g.abs().pow(5), k = k0.div(k0.x.add(k0.y).add(k0.z)).toVar(), on = (t: Texture) => [p.zy, p.xz, p.xy].map(q => texture(t, q)), C = on(c), S = on(n), t = (q: N) => q.xy.mul(2).sub(1).mul(L.bump);
     m.colorNode = C[0].rgb.mul(k.x).add(C[1].rgb.mul(k.y)).add(C[2].rgb.mul(k.z)).mul(vec3(...L.tint)).mul(vec3(...tint)).mul(kind === 'gold' ? vec3(1.35, 1.2, 0.95) : vec3(0.72, 0.8, 0.84)); m.roughnessNode = S[0].z.mul(k.x).add(S[1].z.mul(k.y)).add(S[2].z.mul(k.z)).mul(kind === 'gold' ? 0.8 : 1).clamp(0.08, 1); m.metalnessNode = float(L.metal ?? 0);
-    const a = t(S[0]), b = t(S[1]), d = t(S[2]); m.normalNode = transformNormalToView(g.add(vec3(0, a.y, a.x).mul(k.x)).add(vec3(b.x, 0, b.y).mul(k.y)).add(vec3(d.x, d.y, 0).mul(k.z)).normalize()); if (folds) { const o = attribute('color', 'vec4').r; m.aoNode = o; m.colorNode = m.colorNode!.mul(mix(0.25, 1, o)); }
+    const a = t(S[0]), b = t(S[1]), d = t(S[2]); m.normalNode = transformNormalToView(g.add(vec3(0, a.y, a.x).mul(k.x)).add(vec3(b.x, 0, b.y).mul(k.y)).add(vec3(d.x, d.y, 0).mul(k.z)).normalize()); if (folds) { const o = attribute('color', 'vec4').r.max(0.03); m.aoNode = o; m.colorNode = m.colorNode!.mul(mix(0.25, 1, o)); }
     m.needsUpdate = true;
   }).catch(e => console.error('A scan could not be loaded', kind, e))); return m;
 }
@@ -104,14 +105,15 @@ export function place(): Object3D {
   const root = new Group(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide;
   // Dressed stones cast the shadow of their own boxes, a hand's breadth inside the drawn face.
   const boxes = STONE.map(s => new BoxGeometry(Math.max(0.1, s.h.x * 2 - 0.16), Math.max(0.1, s.h.y * 2 - 0.12), Math.max(0.1, s.h.z * 2 - 0.16)).applyMatrix4(new Matrix4().makeRotationY(s.yaw).setPosition(s.c.x, s.c.y, s.c.z)));
-  const caster = new Mesh(join(boxes), ghost); caster.castShadow = true; caster.frustumCulled = false; root.add(caster);
+  const caster = new Mesh(join(boxes), ghost); caster.castShadow = true; caster.layers.set(UNSEEN); caster.frustumCulled = false; root.add(caster);
   const build = async () => {
     const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}avarice.glb`), looks = new Map<string, MeshStandardNodeMaterial>(), jobs: Promise<void>[] = [], wide: Mesh[] = []; let top: Object3D = root; while (top.parent) top = top.parent;
     const live: Light[] = []; // Lamps that props carry are in the baked light already, or only help the figures; those that follow the player hang from the scene itself.
     top.traverse(o => { if (o instanceof DirectionalLight && o.castShadow || o instanceof PointLight && (o.parent === top || o.userData.stone)) live.push(o as Light); });
     g.scene.traverse(o => {
-      const q = o as Mesh; if (!q.isMesh) return; const name = (q.material as { name: string }).name; if (name === 'shade') { q.material = ghost; q.castShadow = true; return; }
-      let m = looks.get(name); if (!m) { const made = m = new MeshStandardNodeMaterial(); made.name = `avarice:${name}`; looks.set(name, m); jobs.push(maps(name).then(([c, n]) => dress(made, LOOKS[name], c, n, live))); } q.material = m; q.receiveShadow = true; q.castShadow = false; if (q.name.startsWith('bowl') && q.geometry.index!.count > 60000) wide.push(q);
+      const q = o as Mesh; if (!q.isMesh) return; const name = (q.material as { name: string }).name; if (name === 'shade') { q.material = ghost; q.castShadow = true; q.layers.set(UNSEEN); return; }
+      // Only the crag and the gate stand near the lamp at Plutus's feet; everything else is spared it.
+      const crag = q.name.startsWith('crag'), id = crag ? `crag:${name}` : name; let m = looks.get(id); if (!m) { const made = m = new MeshStandardNodeMaterial(); made.name = `avarice:${id}`; looks.set(id, m); jobs.push(maps(name).then(([c, n]) => dress(made, LOOKS[name], c, n, crag ? live : live.filter(l => !l.userData.stone)))); } q.material = m; q.receiveShadow = true; q.castShadow = false; if (q.name.startsWith('bowl') && q.geometry.index!.count > 60000) wide.push(q);
     });
     wide.forEach(quarter);
     // Walls and carriers that move are built by the shared renderer. They take the same stone as everything round them.

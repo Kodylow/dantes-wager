@@ -21,7 +21,7 @@ def body(P):
     d = np.maximum(d, -navel(P)); x, y, z = P[..., 0], P[..., 1], P[..., 2]
     # Stretch marks run down the belly, wrinkles gather in the folds, veins stand between.
     d = d + .035 * np.sin(x * 5.5 + 1.2 * np.sin(y * 1.3)) * np.exp(-((y - 4) / 2.4) ** 2) * (z > 0) + .05 * grain(P, .9) + .022 * grain(P, 3.1, 5); vein = np.abs(grain(P * A([1, .55, 1]), .75, 9)); return d - .05 * np.exp(-(vein / .05) ** 2)
-O = [mesh('body', body, (-7.6, -.3, -4), (7.6, 12, 8), .1, 30000)]
+O = [mesh('body', body, (-7.6, -.3, -4), (7.6, 12, 8), .1, 22000)]
 
 # --- the head, about the pivot at the neck: a wolf's skull, thin beside that body, with its lip lifted ---
 eye = [ball(c, (.36, .25, .4)) for c in both((.72, 2.02, 1.95))]; sock = blend([ball((0, 1.75, .1), (1.55, 1.45, 1.75)), ball((0, 2.15, .9), (1.1, .85, 1.0)), rod((0, 1.75, 1.3), (0, 1.38, 4.35), 1.0, .5, .82), ball((0, 1.62, 4.55), (.44, .36, .36))] + [ball(c, (.62, .7, .8)) for c in both((1.0, 1.1, 1.0))], .38)
@@ -66,7 +66,7 @@ def tufts(o, keep, n, length, r, droop):
             for j in range(2): f = b.faces.new((a[j], a[j + 1], e[j + 1], e[j])); f.material_index = 1; f.smooth = True
     b.to_mesh(o.data); b.free()
 B, Hd, J = O[:3]
-tufts(Hd, lambda p: p.z < 1.0 and p.y > -.6 and not (p.y > 3 and abs(p.x) > .8), 1500, .95, .085, .5); tufts(B, lambda p: p.y > 8.4 and p.z < 1.7 - (p.y - 8.4) * .2 and abs(p.x) < 4.6, 1900, 1.2, .11, .9); tufts(B, lambda p: 7.2 < p.y and 1 < p.z and abs(p.x) < 1.3, 620, .8, .08, 1.3)
+tufts(Hd, lambda p: p.z < 1.0 and p.y > -.6 and not (p.y > 3 and abs(p.x) > .8), 1000, 1, .1, .5); tufts(B, lambda p: p.y > 8.4 and p.z < 1.7 - (p.y - 8.4) * .2 and abs(p.x) < 4.6, 1200, 1.3, .14, .9); tufts(B, lambda p: 7.2 < p.y and 1 < p.z and abs(p.x) < 1.3, 420, .85, .1, 1.3)
 for a in O[3:]: tufts(a, lambda p: p.y > -4.6 and p.z < 1.4, 800, .8, .08, .9)
 for s in (1, -1):
     for i in range(7): z = 1.7 + i * .42; big = i == 5; horn(Hd, g(s * (.66 - i * .05), 1.12, z), (s * .12, 0, -1), .95 if big else R.uniform(.34, .5), .13 if big else .1, 0, 2, 6)
