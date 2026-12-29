@@ -165,7 +165,7 @@ export class Game {
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p);
     this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000);
     this.fx.still = this.rail.opts.reducedMotion;
-    this.fx.update(s, run);
+    this.fx.update(s, run, dt);
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
     if (!this.paused) this.speak(dt); this.audio.update(s, dt);
     this.hud.update(s, dt);

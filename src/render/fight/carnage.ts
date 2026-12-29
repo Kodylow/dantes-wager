@@ -51,14 +51,16 @@ export class Carnage {
 
   // --- what a blade does ----------------------------------------------------------
   /** `p`: where the edge met the body. `d`: the way it was going. `k`: 0 to 1, how heavy. */
-  wound(o: Enemy, p: V3, d: V3, k: number, way: Way, dies: boolean) {
+  wound(o: Enemy, p: V3, d: V3, k: number, way: Way, dies: boolean, neck = false) {
     const Q = this.sim.player.p, l = Math.hypot(o.p.x - Q.x, o.p.z - Q.z) || 1, out = { x: (o.p.x - Q.x) / l, y: 0, z: (o.p.z - Q.z) / l }, y = o.p.y, S = this.blood; if (dies) {
       S.sheet(p, d, out, 6.4 + k * 2.4, 0.3 + k * 0.14, y); if (k > 0.3) S.sheet(p, { x: d.x, y: d.y + 0.35, z: d.z }, out, 4.6 + k * 2, 0.24 + k * 0.1, y, 0.025); S.sheet(p, { x: d.x * 0.5 + out.x * 0.7, y: 0.5, z: d.z * 0.5 + out.z * 0.7 }, out, 4 + k * 2, 0.26 + k * 0.12, y); S.spray(p, d, 26 + Math.round(k * 18), 6.2 + k * 3, 0.5, y, 1.35, 0.26); S.spray(p, { x: out.x, y: 0.5, z: out.z }, 7, 3.6, 0.6, y, 1.2, 0.3);
     } else { S.spray(p, d, 16 + Math.round(k * 14), 5 + k * 2.6, 0.42, y, 0.95, 0.26); S.sheet(p, d, out, 4.6 + k * 2, 0.15 + k * 0.1, y); }
-    const w = this.worn.get(o.id); if (w) { const s = o.spawn.kind === 'brute' ? 1.32 : 1, f = -Math.sin(o.yaw) * out.x - Math.cos(o.yaw) * out.z, r = Math.cos(o.yaw) * out.x - Math.sin(o.yaw) * out.z, side = (S.rand() - 0.5) * 0.1; const G = w.gore, W = G.wound, dog = o.spawn.kind === 'hound', x = dog ? -r * 0.14 : (-r * 0.13 + side) * s, h = dog ? 0.86 + (S.rand() - 0.5) * 0.14 : (way === 'down' ? 1.42 : way === 'up' ? 1.16 : way === 'round' ? 1.12 : 1.28) * s, z = dog ? f * 0.3 + side : -Math.sign(-f || 1) * 0.11 * s, more = dog ? 0.12 + 0.08 * k : (0.13 + 0.1 * k) * s;
+    const w = this.worn.get(o.id); if (w) { const s = o.spawn.kind === 'brute' ? 1.32 : 1, f = -Math.sin(o.yaw) * out.x - Math.cos(o.yaw) * out.z, r = Math.cos(o.yaw) * out.x - Math.sin(o.yaw) * out.z, side = (S.rand() - 0.5) * 0.1; const G = w.gore, W = G.wound, dog = o.spawn.kind === 'hound', x = dog ? -r * 0.14 : (-r * 0.13 + side) * s, h = dog ? 0.86 + (S.rand() - 0.5) * 0.14 : (way === 'down' ? 1.42 : way === 'up' ? 1.16 : way === 'round' ? 1.12 : 1.28) * s, z = dog ? f * 0.3 + side : -Math.sign(-f || 1) * 0.11 * s, more = dog ? 0.12 + 0.08 * k : (0.13 + 0.1 * k) * s, top = G.cuts.neck;
+      // The head is off, or going: it all comes from there, and runs down.
+      if (!dog && (neck || o.lost.includes('head') || W.w > 0 && W.y > top - 0.06)) W.set(0, top - 0.03, -0.09 * s, 0.13 * s); else
       // Cut again, the stain he has is not to leap to the new place: the wound only widens that way.
       if (W.w > 0 && G.soak > 0.12) W.set(W.x + (x - W.x) * 0.3, W.y + (h - W.y) * 0.3, W.z + (z - W.z) * 0.3, Math.min(0.34 * s, Math.max(W.w, more) + 0.03)); else W.set(x, h, z, more);
-      w.gore.hot = 1; this.soaks(w.gore, dies ? 0.38 : 0.2); w.gore.wet = 1; if (!this.flashed.includes(w.gore)) this.flashed.push(w.gore); }
+      w.gore.hot = 1; this.soaks(w.gore, dies ? 0.38 : 0.2); if (W.y > top - 0.06) w.gore.want = Math.min(0.55, w.gore.want!); w.gore.wet = 1; if (!this.flashed.includes(w.gore)) this.flashed.push(w.gore); }
     this.stain(l < 3.2 ? dies ? 0.05 + 0.03 * k : 0.018 : 0);
   }
   /** It is to spread, in a second or two, as far as this from where he was opened. */
@@ -93,10 +95,10 @@ export class Carnage {
   roar(p: V3, r: number) { this.quake.hit(p, r, (x, z) => this.floor(x, p.y + 0.3, z)); }
 
   // --- every frame ------------------------------------------------------------------
-  update(sim: Sim, dt: number) {
+  update(sim: Sim, dt: number, flow = dt) {
     this.sim = sim; if (this.sought < 22) this.seek(); const H = this.me?.gore, S = this.blood;
-    for (const g of this.flashed) g.hot = Math.max(0, g.hot - Math.max(dt, 1 / 120) * 34); this.flashed = this.flashed.filter(g => g.hot > 0);
-    for (const g of this.creeping) g.soak = Math.min(g.want ?? 0, g.soak + ((g.want ?? 0) - g.soak) * Math.min(1, dt * 0.8) + dt * 0.03); this.creeping = this.creeping.filter(g => g.soak < (g.want ?? 0));
+    for (const g of this.flashed) g.hot = Math.max(0, g.hot - Math.max(flow, 1 / 120) * 34); this.flashed = this.flashed.filter(g => g.hot > 0);
+    for (const g of this.creeping) g.soak = Math.min(g.want ?? 0, g.soak + ((g.want ?? 0) - g.soak) * Math.min(1, flow * 0.45) + flow * 0.02); this.creeping = this.creeping.filter(g => g.soak < (g.want ?? 0));
     if (H) { H.soak = Math.max(0, H.soak - dt * 0.007); H.wet *= Math.exp(-dt / 16); } if (this.edge) { this.edge.soak = Math.max(0, this.edge.soak - dt * 0.018); this.edge.wet *= Math.exp(-dt / 12); }
     // The low cut that takes the leg comes before the one that kills.
     const F = sim.player.fin; if (F && (F.id as string) === 'reap' && F.stop >= 1 && this.legged !== F) { this.legged = F; const e = sim.enemies.find(q => q.id === F.foe); if (e) { const y = sim.player.yaw; this.due.push({ e, lost: ['legL'], push: { x: -Math.cos(y) * 3, y: 0.6, z: Math.sin(y) * 3 } }); } }
@@ -104,7 +106,7 @@ export class Carnage {
       const w = this.worn.get(c.e.id); if (!w) continue; const ice = this.iced(w); for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade)) { if (ice) continue; this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, part === 'half' ? 0.36 : 0.22, c.e.p.y); if (part === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); }
     } this.due.length = 0;
     const p = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
-    for (const o of this.opened) { o.t += dt; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
+    for (const o of this.opened) { o.t += flow; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
     for (const c of this.corpses) {
       c.t += dt; if (c.e.state !== 'dead') { c.done = true; c.sink = 99; this.gone.delete(c.e.id); this.severed.mend(c.w.mesh, c.w.blade); this.rime(c.e.id, 0); c.w.gore.want = c.w.gore.soak = 0; c.w.gore.wound.w = 0; continue; }
       const m = Math.hypot(c.e.p.x - c.x, c.e.p.z - c.z); if (m > 0.55 && m < 3 && c.e.hurled !== 2) { const f = this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z); if (f !== null && c.e.p.y - f < 0.2) S.stain(STAIN.smear, { x: (c.x + c.e.p.x) / 2, y: f, z: (c.z + c.e.p.z) / 2 }, (c.e.p.x - c.x) / m, 0, (c.e.p.z - c.z) / m, 0, 1, 0, m * 1.5, 0.5); c.x = c.e.p.x; c.z = c.e.p.z; } else if (m >= 3) { c.x = c.e.p.x; c.z = c.e.p.z; }
@@ -112,7 +114,7 @@ export class Carnage {
       if (c.t > 0.75 && !c.done && (c.t > 3 || c.e.p.y - (this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z) ?? -1e3) < 0.25)) { c.done = true; const cut = c.w.gore.lost.findIndex(x => x === 1), b = c.w.mesh.skeleton.bones; if (cut < 0 || !this.severed.stump(c.w.mesh, cut, p, d)) { v.setFromMatrixPosition((b.find(q => q.name === 'Chest') ?? b[B.chest] ?? b[0]).matrixWorld); p.x = v.x; p.y = v.y; p.z = v.z; } S.pool({ x: p.x + d.x * 0.15, y: p.y, z: p.z + d.z * 0.15 }, cut >= 0 ? 1.5 + S.rand() * 0.6 : 1.15 + S.rand() * 0.4, 2.6); }
       if (c.sink < 0) this.settle(sim, c, dt);
     } this.lie(dt);
-    this.severed.update(dt); S.update(); this.quake.update();
+    this.severed.update(dt); S.update(flow); this.quake.update();
   }
   /** Once it has stopped moving, and stopped bleeding out, it is set down among the dead, and its own body is put away. */
   private settle(sim: Sim, c: Corpse, dt: number) {
