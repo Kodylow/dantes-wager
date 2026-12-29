@@ -115,6 +115,8 @@ export interface Host {
   say(e: 'hint' | 'objective', text: string): void;
   /** Tell the picture and the sound. */
   cue(what: string, p: V3, k?: number): void;
+  /** Nobody is dull with this before him: anger stays out of the sullen band, which would grey the picture and blunt his blows. */
+  rouse(): void;
   addIre(d: number): void;
 }
 
