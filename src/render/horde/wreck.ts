@@ -21,10 +21,10 @@ const WORLD = 1, TRUNK = 2, BIT = 4, LIMB = 8, BODY = TRUNK | LIMB, meets = (is:
 /** The eleven parts, parents first. `limb`: what must be lost for its joint to be gone. */
 interface Part { bone: string; up: number; pivot: string; limb?: Lost; /** From and to, in metres in the bone's own frame, or the names of the bones it runs between. */ r: number; dense: number; /** Least and most turn about x, y and z against the bone it hangs from, in the space of our T-pose. */ lim: [number, number, number, number, number, number]; tone: number }
 const flip = (l: Part['lim']): Part['lim'] => [l[0], l[1], -l[3], -l[2], -l[5], -l[4]];
-const ARM: Part['lim'] = [-1.1, 1.1, -2, 0.9, -0.9, 1.55], ELBOW: Part['lim'] = [-0.8, 0.8, -2.45, 0, -0.35, 0.35], LEG: Part['lim'] = [-0.45, 1.85, -0.5, 0.6, -0.8, 0.15], KNEE: Part['lim'] = [-2.35, 0, -0.2, 0.2, -0.12, 0.12];
+const ARM: Part['lim'] = [-1.1, 1.1, -2, 0.9, -0.9, 1.55], ELBOW: Part['lim'] = [-0.8, 0.8, -2.45, 0, -0.35, 0.35], LEG: Part['lim'] = [-0.45, 1.5, -0.5, 0.6, -0.8, 0.15], KNEE: Part['lim'] = [-2.35, 0, -0.2, 0.2, -0.12, 0.12];
 const PARTS: Part[] = [
   { bone: 'Hips', up: -1, pivot: 'Hips', r: 0.115, dense: 1.3, lim: [0, 0, 0, 0, 0, 0], tone: 0 },
-  { bone: 'Chest', up: 0, pivot: 'Spine2', limb: 'half', r: 0.14, dense: 1.2, lim: [-1.15, 0.4, -0.5, 0.5, -0.45, 0.45], tone: 1.3 },
+  { bone: 'Chest', up: 0, pivot: 'Spine2', limb: 'half', r: 0.14, dense: 1.2, lim: [-0.75, 0.4, -0.5, 0.5, -0.45, 0.45], tone: 1.3 },
   { bone: 'Head', up: 1, pivot: 'Neck2', limb: 'head', r: 0.1, dense: 1, lim: [-0.85, 0.6, -0.7, 0.7, -0.45, 0.45], tone: 1 },
   { bone: 'LeftArm', up: 1, pivot: 'LeftArm', limb: 'armL', r: 0.05, dense: 1.2, lim: ARM, tone: 0.7 },
   { bone: 'LeftForeArm', up: 3, pivot: 'LeftForeArm', r: 0.04, dense: 1.2, lim: ELBOW, tone: 0.7 },
@@ -35,6 +35,8 @@ const PARTS: Part[] = [
   { bone: 'RightLeg', up: 0, pivot: 'RightLeg', limb: 'legR', r: 0.068, dense: 1.1, lim: flip(LEG), tone: 1 },
   { bone: 'RightShin', up: 9, pivot: 'RightShin', r: 0.05, dense: 1.1, lim: flip(KNEE), tone: 1 },
 ];
+/** How hard a body straightens as it lets go. */
+const UNFOLD = 60;
 const N = PARTS.length, TOP = [1, 2, 3, 4, 5, 6];
 /** Bones between two parts bend with both. [bone, lower part, upper part, share of the upper]. */
 const BETWEEN: [string, number, number, number][] = [['Spine1', 0, 1, 0.2], ['Spine2', 0, 1, 0.55], ['Neck1', 1, 2, 0.25], ['Neck2', 1, 2, 0.6]];
@@ -70,7 +72,7 @@ interface Heap {
   handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean;
 }
 interface Doll {
-  joints: (ImpulseJoint | null)[]; /** Pivot in the frame of the part above and in its own. */ a1: V3[]; a2: V3[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; tone: number; loose: boolean;
+  joints: (ImpulseJoint | null)[]; /** Pivot in the frame of the part above and in its own. */ a1: V3[]; a2: V3[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; /** How he sprawls once he lets go: the same angles. */ sprawl: number[][]; tone: number; loose: boolean;
   /** Each bone, times its inverse bind, seen from the part that carries it; and again from the upper part where two share it. */ low: M; top: M; scale: number;
 }
 export class Wreck {
@@ -101,7 +103,7 @@ export class Wreck {
     const handle = ++this.gen * this.most + slot, F = f.bones, s = Math.hypot(F[this.at[0]! * 16]!, F[this.at[0]! * 16 + 1]!, F[this.at[0]! * 16 + 2]!) || 1, lost = new Set(f.lost), org = (i: number): V3 => ({ x: F[i * 16 + 12]!, y: F[i * 16 + 13]!, z: F[i * 16 + 14]! });
     const now = new Float64Array(N * 7), inFrame = (k: number, p: V3): V3 => { const d = { x: p.x - now[k * 7]!, y: p.y - now[k * 7 + 1]!, z: p.z - now[k * 7 + 2]! }, i = k * 7; return spin([0, 0, 0, -now[i + 3]!, -now[i + 4]!, -now[i + 5]!, now[i + 6]!], 0, d); };
     PARTS.forEach((p, k) => { const o = org(this.at[k]!), q = turnOf(F, this.at[k]! * 16, s), u = p.up * 7; if (p.up >= 0 && q[0] * now[u + 3]! + q[1] * now[u + 4]! + q[2] * now[u + 5]! + q[3] * now[u + 6]! < 0) for (let i = 0; i < 4; i++) q[i]! *= -1; now.set([o.x, o.y, o.z, ...q], k * 7); });
-    const vels = this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { joints: [], a1: [], a2: [], turn: [], tone: 1, loose: false, low: new Float64Array(F.length), top: new Float64Array(F.length), scale: s };
+    const vels = this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { joints: [], a1: [], a2: [], turn: [], sprawl: this.sprawl(), tone: 1, loose: false, low: new Float64Array(F.length), top: new Float64Array(F.length), scale: s };
     const h: Heap = { handle, bodies, cols, now, was: now.slice(), held: false, age: 0, quiet: 0, calm: 0, c: org(this.at[0]!), r: 1, doll: d, bump: 0, fresh: true };
     PARTS.forEach((p, k) => {
       const i = k * 7, b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(now[i]!, now[i + 1]!, now[i + 2]!).setRotation({ x: now[i + 3]!, y: now[i + 4]!, z: now[i + 5]!, w: now[i + 6]! }).setLinvel(vels[k]!.v.x, vels[k]!.v.y, vels[k]!.v.z).setAngvel(vels[k]!.w).setAngularDamping(1.2).setLinearDamping(0.05).setCanSleep(false).setSoftCcdPrediction(0.25)); bodies.push(b);
@@ -149,9 +151,12 @@ export class Wreck {
   }
   /** What is left of his strength holds the pose he died in, and lets go. Joints that were bent too far at that moment are eased back to what a body can do. */
   private muscle(h: Heap, t: number): void {
-    const d = h.doll!, k = clamp(1 - t / 0.5, 0, 1), raw = (this.world.impulseJoints as unknown as { raw: { jointSetLimits(h: number, axis: number, a: number, b: number): void; jointConfigureMotor(h: number, axis: number, p: number, v: number, s: number, d: number): void } }).raw; d.tone = k;
-    d.joints.forEach((j, i) => { if (!j) return; const p = PARTS[i]!, q = d.turn[i]!; for (let a = 0; a < 3; a++) { const lo = p.lim[a * 2]!, hi = p.lim[a * 2 + 1]!; raw.jointSetLimits(j.handle, 3 + a, Math.min(lo, lo + (q[a]! - 0.03 - lo) * k), Math.max(hi, hi + (q[a]! + 0.03 - hi) * k)); raw.jointConfigureMotor(j.handle, 3 + a, q[a]!, 0, 260 * k * k * p.tone, 3 + 14 * k); } });
+    const d = h.doll!, k = clamp(1 - t / 0.5, 0, 1), /* then he unfolds */ u = t < 0.3 ? 0 : clamp((t - 0.3) / 0.2, 0, 1) * clamp((1.6 - t) / 0.4, 0, 1), raw = (this.world.impulseJoints as unknown as { raw: { jointSetLimits(h: number, axis: number, a: number, b: number): void; jointConfigureMotor(h: number, axis: number, p: number, v: number, s: number, d: number): void } }).raw; d.tone = k;
+    d.joints.forEach((j, i) => { if (!j) return; const p = PARTS[i]!, q = d.turn[i]!; for (let a = 0; a < 3; a++) { const lo = p.lim[a * 2]!, hi = p.lim[a * 2 + 1]!; raw.jointSetLimits(j.handle, 3 + a, Math.min(lo, lo + (q[a]! - 0.03 - lo) * k), Math.max(hi, hi + (q[a]! + 0.03 - hi) * k)); if (u <= 0) raw.jointConfigureMotor(j.handle, 3 + a, q[a]!, 0, 260 * k * k * p.tone, 3 + 14 * k); else raw.jointConfigureMotor(j.handle, 3 + a, d.sprawl[i]![a]!, 0, UNFOLD * u * (i === 1 || i === 7 || i === 9 ? 4 : 1), 3 + (i === 1 || i === 7 || i === 9 ? 14 : 6) * u); } });
+    if (Math.round(t * 60) === 36) { /* a dead weight rolls over */ const b = h.bodies[1]!, w = b.angvel(), r = this.rand(); b.setAngvel({ x: w.x + r * 2.5, y: w.y, z: w.z + this.rand() * 2.5 }, true); }
   }
+  /** Nobody dies curled up on his knees: legs long, back open, arms thrown anywhere, and one knee sometimes drawn up. */
+  private sprawl(): number[][] { const r = (a: number, b: number) => this.rand(a, b), leg = () => [r(-0.3, 0.35), r(-0.3, 0.3), r(0, 0.45)], bent = r(0, 1) < 0.35 ? r(-1.5, -0.8) : r(-0.45, -0.05), L = leg(), R = leg(); return [[0, 0, 0], [r(-0.25, 0.3), r(-0.35, 0.35), r(-0.25, 0.25)], [r(-0.4, 0.4), r(-0.6, 0.6), r(-0.3, 0.3)], [r(-0.6, 0.6), r(-1.2, 0.5), r(-0.6, 1.3)], [0, r(-1.6, -0.1), 0], [r(-0.6, 0.6), r(-0.5, 1.2), r(-1.3, 0.6)], [0, r(0.1, 1.6), 0], [L[0]!, L[1]!, -L[2]!], [bent, 0, 0], R, [r(-0.5, -0.05), 0, 0]]; }
 
   /** A loose piece. It stays until `clear`. */
   loose(o: Piece): number {
@@ -240,7 +245,7 @@ export class Wreck {
   /** Bodies and pieces that are being worked out now. */
   get awake(): number { let n = 0; this.every(h => { if (!h.held) n++; }); return n; }
   private tick(): void {
-    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60); if (t <= 32 && t % 4 === 0) this.muscle(h, h.age); } this.world.numSolverIterations = live > 24 ? 2 : live > 10 ? 4 : 6;
+    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60); if (t <= 100 && t % 4 === 0) this.muscle(h, h.age); } this.world.numSolverIterations = live > 24 ? 2 : live > 10 ? 4 : 6;
     if (!live && !this.bits.some(b => b && !b.held)) { this.world.step(); return; }
     this.world.step(this.events, this.hooks as never);
     this.events.drainCollisionEvents((a, b, on) => { if (on) this.meet(a, b); });
@@ -252,9 +257,9 @@ export class Wreck {
     if (!Number.isFinite(n[0]!)) { n.set(w); this.hold(h); return; }
     if (!h.doll && h.age > 0.22 && h.age < 0.22 + H * 1.5) for (const c of h.cols) c.setCollisionGroups(meets(BIT, WORLD | TRUNK | BIT));
     // The longer he has lain almost still, the thicker the air: heaps settle instead of simmering.
-    h.quiet = top < 0.3 ? h.quiet + H : 0; const was = h.calm; if (top < 1.6 && h.age > 0.5) h.calm += H; else if (top > 3) h.calm = 0; const step = (x: number) => x > 1.4 ? 3 : x > 0.7 ? 2 : x > 0.25 ? 1 : 0;
+    h.quiet = top < 0.3 ? h.quiet + H : 0; const was = h.calm; if (top < 1.6 && h.age > (h.doll ? 1.1 : 0.5)) h.calm += H; else if (top > 3) h.calm = 0; const step = (x: number) => x > 1.4 ? 3 : x > 0.7 ? 2 : x > 0.25 ? 1 : 0;
     if (step(was) !== step(h.calm)) for (const b of h.bodies) { const s = step(h.calm); b.setLinearDamping([0.05, 1.2, 4, 9][s]!); b.setAngularDamping([1.2, 4, 9, 16][s]!); }
-    if (h.age > 0.7 && (h.quiet > 0.22 || h.calm > 1.7 || h.age > 3.2 && top < 2) || n[1]! < this.low - 40) this.hold(h);
+    if (h.age > (h.doll ? 1.5 : 0.7) && (h.quiet > 0.22 || h.calm > 1.7 || h.age > 3.2 && top < 2) || n[1]! < this.low - 40) this.hold(h);
   }
   private meet(a: number, b: number): void {
     const A = this.owner.get(a), B = this.owner.get(b); if (A === B) return; const h = A?.doll ? A : B?.doll ? B : A ?? B!, o = h === A ? B : A, ch = h === A ? a : b, k = h.bodies.findIndex(x => x.handle === this.world.getCollider(ch)?.parent()?.handle); if (k < 0) return;

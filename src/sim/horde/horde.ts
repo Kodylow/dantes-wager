@@ -17,7 +17,7 @@ export const HORDE = {
   /** From what speed a flying body breaks what it flies into. One of the many does not live through it. */ crash: 4,
 } as const;
 /** What one of them has in it. */
-interface Mind { heart: number; fear: number; rout: number; pace: number; hand: number; look: number; leapt: boolean }
+interface Mind { heart: number; fear: number; rout: number; pace: number; hand: number; look: number; leapt: boolean; /** What it runs from, if not from him. */ from?: V3 | null }
 /** A place they come from: over a wall, up out of a pit. `from`: where one is first seen; `to`: where it lands. `wide`: metres to each side, along `along`. */
 export interface Mouth { from: V3; to: V3; wide: number; along: { x: number; z: number } }
 /** A level fought by a horde. They wake as others die: `start` at first, one more for every `grow` killed, never more than `most`. `beats`: groups that come once so many are dead. */
@@ -65,7 +65,7 @@ export class Horde {
   private fill(o: HordeSpec) {
     const s = this.s; let here = 0, left: Enemy | null = null; this.dead = 0; for (const e of s.enemies) if (e.spawn.group === o.group) { if (e.state === 'dead') this.dead++; else if (e.state === 'dormant') left ??= e; else here++; }
     for (const b of o.beats ?? []) if (this.dead >= b.at && !this.called.has(b.group)) { this.called.add(b.group); s.summon(b.group); }
-    if (!left || here >= Math.min(o.most, o.start + Math.floor(this.dead / o.grow)) || (this.pour -= DT) > 0) return;
+    if (!left || here >= Math.min(this.s.rites.sent?.here ? 44 : o.most, o.start + Math.floor(this.dead / o.grow)) || (this.pour -= DT) > 0) return;
     if (!this.met) { // The first of them already stand there.
       this.met = true; let n = 0; for (const e of s.enemies) if (e.spawn.group === o.group && e.state === 'dormant' && n < o.start) { n++; e.state = 'chase'; e.t = 0; e.seen = 1; } return;
     }
@@ -89,7 +89,7 @@ export class Horde {
   stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
     const s = this.s, H = HORDE, M = this.mind(e), out = fwd(to + Math.PI); M.fear = Math.max(0, M.fear - H.fear.mend * DT); M.look -= DT; sp *= M.pace;
     if (M.rout > 0) {
-      M.rout -= DT; const away = to + Math.PI + Math.sin(M.rout * 5 + M.heart * 9) * 0.5; e.yaw = turn(e.yaw, away, 11 * DT); e.state = 'chase'; const r = walk(away, sp * H.flee); if (r !== 'ok') { M.rout = Math.min(M.rout, 0.25); } if (M.rout <= 0) { M.fear = 0; M.heart = Math.min(1, M.heart + 0.2); } return;
+      M.rout -= DT; const away = (M.from ? yawOf(e.p.x - M.from.x, e.p.z - M.from.z) : to + Math.PI) + Math.sin(M.rout * 5 + M.heart * 9) * 0.5; e.yaw = turn(e.yaw, away, 11 * DT); e.state = 'chase'; const r = walk(away, sp * H.flee); if (r !== 'ok') { M.rout = Math.min(M.rout, 0.25); if (M.from) { /* nowhere left to run: it covers its head */ M.rout = 0; M.from = null; e.state = 'recover'; e.t = 1 + s.rand(); e.speed = 0; return; } } if (M.rout <= 0) { M.fear = 0; M.from = null; M.heart = Math.min(1, M.heart + 0.2); } return;
     }
     if (e.p.y - s.player.p.y > 1.5 && s.player.state === 'ground' && this.down(e, d, out)) return;
     const hold = this.hold(e), gap = d - hold, w = this.wave, on = w.t > 0 && Math.abs(angDiff(this.at(e), w.a)) < H.wide, fast = sp * (on || d > 5 && this.close < H.thick ? H.rush : H.run), /* the way his gaze turns to the right of it */ side = fwd(to - Math.PI / 2); let radial = gap > 0 ? Math.min(fast, 0.6 + gap * 3) : Math.max(-2.6, gap * 3), x = 0, z = 0, slip = 0;
@@ -137,6 +137,8 @@ export class Horde {
   }
 
   // --- the heart --------------------------------------------------------------
+  /** It runs from `p`, whatever it was about. */
+  rout(e: Enemy, p: V3) { const M = this.mind(e); M.fear = 1; M.from = p; if (M.rout < 0.4) M.rout = 0.8 + this.s.rand() * 0.8; if (e.act && !helpless(e)) { e.act = null; e.state = 'chase'; e.t = 0; } }
   /** Something terrible at `p`. Those who see it are afraid, and some of them run. */
   dread(p: V3, much: number, far: number = HORDE.fear.far) {
     const s = this.s, F = HORDE.fear; if (this.awake < F.few) return; const stay = s.enemies.some(e => !e.common && LIVE(e) && !helpless(e) && hdist(e.p, p) < 12) ? 0.5 : 1;
