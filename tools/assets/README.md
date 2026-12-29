@@ -48,4 +48,4 @@ To see any foe in any state: `PAGE=foes node tools/assets/look.mjs out.png "kind
 - `src/render/assets/angel.ts` is the one sent from Heaven, for the arena and for the gate of Dis.
 - `PAGE=winged node tools/assets/look.mjs out.png "cherub=1&body=cherub&yaw=20&tall=3&poses=0,.5,1,b.2,c"` shows them shut, open, beating and wrapped round.
 
-The cutscene cast can wear a sculpted body too: give its entry in `src/render/body/cast.ts` a `skin` and it keeps every pose it has. Virgil is the first (`bodies.py virgil`). See one in any pose: `PAGE=foes node tools/assets/look.mjs out.png "who=virgil&poses=stand,point,reach,kneel,weep,stand~1.2"`.
+The cutscene cast can wear a sculpted body too: give its entry in `src/render/body/cast.ts` a `skin` and it keeps every pose it has. Virgil, Homer, Horace, Ovid and Lucan have one (`bodies.py virgil`, and so on): one body, and a line each in `POETS` for the head, the turn of it and the colours. See one in any pose: `PAGE=foes node tools/assets/look.mjs out.png "who=virgil&poses=stand,point,reach,kneel,weep,stand~1.2"`.

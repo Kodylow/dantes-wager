@@ -27,7 +27,7 @@ export const RIVAL = {
   /** Seconds between one being made and the next. */ gap: [16, 34],
 } as const;
 /** What a level asks for. `first`: seconds before the first comes. `back`: seconds until a man just killed may come again. `most`: how many may be abroad at once. */
-export interface RivalSpec { first: number; back: number; most: number; /** Seconds between one of them going and the next coming, whoever he is. With it, none comes while Dante is being let off lightly after dying. For levels with a story to tell. */ apart?: number }
+export interface RivalSpec { first: number; back: number; most: number; /** Seconds between one of them going and the next coming, whoever he is. With it, none comes while Dante is being let off lightly after dying, nor beside anyone bigger than a man. For levels with a story to tell. */ apart?: number }
 /** What a level of the story asks for: one now and then. */
 export const NOW_AND_THEN: RivalSpec = { first: 45, back: 100, most: 2, apart: 60 };
 export type RivalPhase = /** Killed in a way he will not forget, or he has killed Dante: he has a name now. */ 'marked' | /** On his way in. */ 'enter' | /** His feet are on the ground. */ 'stand' | 'foresee' | 'turned' | 'unforeseen' | 'deny' | 'blind' | 'found' | 'through' | 'fell' | 'final' | 'spared' | 'saves' | 'leaves' | 'slew';
@@ -42,6 +42,8 @@ export interface Body {
 }
 export const SLOT_IDS = ['rival-a', 'rival-b'] as const;
 const SLOTS: readonly string[] = SLOT_IDS, LEVEL = new Set(['left', 'right', 'round']), HARD = new Set(['stagger', 'launch', 'down', 'broken']);
+/** Those no bigger than he is. */
+const MEN = new Set<string>(['umbra', 'archer', 'hound']);
 const LOSE: Record<Cut, Lost[]> = { head: ['head'], armL: ['armL'], armR: ['armR'], leg: ['legL'], half: ['half'], whole: [] };
 const cutOf = (l: readonly Lost[]): Cut => l.includes('head') ? 'head' : l.includes('half') ? 'half' : l.includes('armR') ? 'armR' : l.includes('armL') ? 'armL' : l.some(x => x === 'legL' || x === 'legR') ? 'leg' : 'whole';
 /** Blows he can foresee. What the ground or a prayer did to him is remembered in his body, not in his eyes. */
@@ -102,6 +104,8 @@ export class Rivals {
   private ground(near: number, far: number): V3 | null {
     const s = this.s, P = s.player.p, W = s.world; for (let i = 0; i < 24; i++) { const a = s.gaze + (s.rand() * 2 - 1) * (0.35 + i * 0.07), d = near + s.rand() * (far - near) * (1 - i / 40), f = fwd(a), x = P.x + f.x * d, z = P.z + f.z * d, g = W.ground(x, z, P.y + T.step, 0.4); if (!g || Math.abs(g.y - P.y) > 0.6 || W.blocked(x, g.y + 0.05, z, 0.45, 1.8) || W.ray({ x: P.x, y: P.y + 1.4, z: P.z }, { x, y: g.y + 1.4, z }) < 1) continue; return { x, y: g.y, z }; } return null;
   }
+  /** Someone bigger than a man is up, and has a claim on Dante already. */
+  private claimed() { return this.s.enemies.some(e => !MEN.has(e.spawn.kind) && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
   private come(r: Rival): boolean {
     const s = this.s, R = RIVAL.enter, to = this.ground(R.near, R.far); if (!to) return false; const e = this.body(0, r); if (!e) return false; r.met++; const P = s.player.p, back = fwd(yawOf(to.x - P.x, to.z - P.z)), M = s.level.horde?.mouths;
     // Whoever was given to the air comes out of it. The rest come over the wall, or from behind the many.
@@ -119,7 +123,7 @@ export class Rivals {
   /** Once a tick, after the foes have moved. */
   step() {
     const s = this.s, o = s.level.rivals, P = s.player; if (!o || P.state === 'dead') return; const e = this.here;
-    if (e) this.seen = s.time; if (!e) { if (o.apart && (s.time - this.seen < o.apart || s.ease < 1) || s.time < 4 || !s.inCombat || P.state === 'finish' || P.state !== 'ground' && P.state !== 'attack' && P.state !== 'guard' && P.state !== 'parry' || s.tick % 15) return; const r = this.list.filter(q => q.state === 'abroad' && s.time >= (this.due.get(q.id) ?? 0)).sort((a, b) => (this.due.get(a.id) ?? 0) - (this.due.get(b.id) ?? 0))[0]; if (r) this.come(r); return; }
+    if (e) this.seen = s.time; if (!e) { if (o.apart && (s.time - this.seen < o.apart || s.ease < 1 || this.claimed()) || s.time < 4 || !s.inCombat || P.state === 'finish' || P.state !== 'ground' && P.state !== 'attack' && P.state !== 'guard' && P.state !== 'parry' || s.tick % 15) return; const r = this.list.filter(q => q.state === 'abroad' && s.time >= (this.due.get(q.id) ?? 0)).sort((a, b) => (this.due.get(a.id) ?? 0) - (this.due.get(b.id) ?? 0))[0]; if (r) this.come(r); return; }
     const B = e.rival!, R = RIVAL.enter; if (B.t < 0) { if (e.state === 'vault') { this.hush(); return; } B.t = 0; this.shock(e.p, R.shock, e); this.part(e); this.tell(e, B.r, 'stand'); }
     B.t += DT; B.hop -= DT; B.firm -= DT; this.burn(e, B); const walking = B.t < R.walk; if (walking) this.hush(); if (!B.told && B.t > R.walk + 0.2) { B.told = true; if (B.reads.length) this.tell(e, B.r, 'foresee', undefined, B.reads[0]!.move); }
     // The many keep out of his way.

@@ -9,7 +9,7 @@ import DIS, { armU, MILL, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.
 import { armAt, beyond, CENTRE, CHASM, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
 import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
-import { air, carved, deadStuff, lakeStuff, type Carved } from './carved.ts';
+import { air, carved, deadStuff, clearStuff, CUTS, lakeStuff, type Carved } from './carved.ts';
 import { BackSide, matter, type Matter } from './matter.ts';
 import { mx_noise_float } from '../../noise.ts';
 
@@ -22,6 +22,8 @@ const parse = (s: Solid) => { const [side, what] = s.id.split(':'); return { sid
 
 /** Ice that tools/places/judecca.py has carved into one mass. Must agree with boxes() there. */
 const inIce = (s: Solid) => { const top = s.c.y + s.h.y; return s.id.startsWith('a:ice') && !DIS.movers.some(m => m.solid === s.id) && top > 0.9 && !(s.c.z > 246 && s.c.z < 263.4 && s.c.y - s.h.y < -3 && Math.abs(s.c.x) < 39); };
+/** Ice in the cuts across the lake, carved too. Must agree with low() there. */
+const inRift = (s: Solid) => s.id.startsWith('a:ice') && !DIS.movers.some(m => m.solid === s.id) && !inIce(s) && s.c.y + s.h.y > -14 && s.c.z + s.h.z > 200 && s.c.z - s.h.z < 303;
 /** All collision, drawn: merged by matter and by place so that views stay cheap. */
 function stones(r: Rand) {
   const m = matter(), a = new Group(), b = new Group(), axle = new Group(), bins = new Map<string, BufferGeometry[]>(), tufts: { x: number; y: number; z: number; ox: number; oz: number; s: number; side: string }[] = [];
@@ -29,8 +31,8 @@ function stones(r: Rand) {
   for (const s of DIS.solids) {
     if (s.id.startsWith('a:fell') && s.c.y > 0) continue;   // carved into the arm
     const { side, what, b: q } = parse(s), home = DIS.movers.some(m => m.solid === s.id) ? s.id : side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (!what || what === 'void' || what === 'hide') continue;
-    if (what === 'ice' && q.w > 80 && q.h > 20) { for (const e of [-1, 1]) bin(home, 'ice', q, facet(chisel({ ...q, z: q.z + e * (q.d / 2 - 0.7), d: 1.4 }, 0.8, 2.2))); continue; }
-    if (inIce(s)) continue;
+    if (what === 'ice' && q.w > 80 && q.h > 20) { for (const e of [-1, 1]) if (q.z + e * q.d / 2 < 200 || q.z + e * q.d / 2 > 303) bin(home, 'ice', q, facet(chisel({ ...q, z: q.z + e * (q.d / 2 - 0.7), d: 1.4 }, 0.8, 2.2))); continue; }
+    if (inIce(s) || inRift(s)) continue;
     const small = Math.min(q.w, q.d) < 2;
     if (what === 'fell') { bin(home, 'fell', q, small ? chisel(q, 0.9, 0.45, 0.25) : chisel(q, 0.6, 0.6, 0.12)); const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), shy = side === 'c' || q.top < 0 ? 0.55 : 1, n = Math.round((q.w + q.d) * 2.4 * shy); for (let i = 0; i < n; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.5 : -0.5) * q.w, lz = f < 2 ? (f ? 0.5 : -0.5) * q.d : u * q.d, nx = f < 2 ? 0 : f === 2 ? 1 : -1, nz = f < 2 ? (f ? 1 : -1) : 0; tufts.push({ x: q.x + lx * c + lz * sn, z: q.z - lx * sn + lz * c, y: q.top - 0.12 - r() * Math.max(0.1, q.h - 2.6), ox: nx * c + nz * sn, oz: -nx * sn + nz * c, s: (0.55 + r() * 0.75) * shy, side: home }); } continue; }
     if (what === 'ice' && q.w < 6 && q.d < 1.5 && q.h > 3) { bin(home, 'ice', q, facet(chisel(q, 0.9, 0.7, 0.1))); for (let i = 0; i < 4; i++) { const w = 0.7 + r() * 1.1; bin(home, 'ice', q, plate(q.x + (i - 1.5) * q.w / 3.4, q.top - 0.9 - r() * 1.6, q.z - 0.5, 1.6 + w, 2.6 + r() * 1.8, 0.5, r)); } continue; }
@@ -43,14 +45,14 @@ function stones(r: Rand) {
   return { a, b, axle, alive };
 }
 /** A splinter of ice, broad at the foot. */
-function shard(x: number, y: number, z: number, w: number, h: number, r: Rand) { const lean = (r() - 0.5) * 0.5, tw = r() * 3; return sheet(5, 3, (u, v) => { const a = u * Math.PI * 2 + tw, k = w * 0.5 * (1 - v) * (0.8 + 0.3 * noise(u * 5, x, z)); return [x + Math.cos(a) * k + lean * v * h, y + v * h, z - Math.sin(a) * k * 0.6]; }, { closed: true, flat: true }); }
+function shard(x: number, y: number, z: number, w: number, h: number, r: Rand) { const l0 = h * 0.9, lean = (r() - 0.5) * 0.18, tw = r() * 3; return sheet(8, 6, (u, v) => { const a = u * Math.PI * 2 + tw, k = w * 0.5 * (1 - v) ** 0.8 * (0.85 + 0.3 * noise(v * l0, x, z + a) + 0.12 * Math.sin(v * l0 * 3 + tw)); return [x + Math.cos(a) * k + lean * v * h, y + v * h, z - Math.sin(a) * k * 0.8]; }, { closed: true }); }
 
 // ---- The lake ------------------------------------------------------------------------------------------------------------
 /** Pale light standing in the fog behind him, so that he is first a shape: "far off a mill the wind is turning" (34.6). */
 function backlight() { const g = matter().glow.clone(), q = uv().sub(0.5).length().mul(2); g.colorNode = color(0x86a8b8).mul(smoothstep(1, 0, q).pow(1.6)).mul(0.34); const o = new Mesh(new PlaneGeometry(520, 400), g); o.position.set(0, 80, -120); o.renderOrder = -1; return o; }
 function lake(r: Rand, m: Matter, art: Carved) {
-  const top = lakeStuff(), g = new Group(), holes = (z: number) => (z < 300 && z > 295.6) || (z < 262 && z > 247) || (z < 240 && z > 207.4);
-  for (const [z0, z1] of [[SHORE, 300], [295.6, 262], [247, 240], [207.4, 37]]) { const pane = new Mesh(new PlaneGeometry(89, z0 - z1, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.015, (z0 + z1) / 2), top); pane.receiveShadow = true; pane.renderOrder = 2; g.add(pane, mesh(new PlaneGeometry(84, z0 - z1).rotateX(-Math.PI / 2).translate(0, -5.2, (z0 + z1) / 2), m.deep, false)); }
+  const top = lakeStuff(), g = new Group(), holes = (z: number) => CUTS.some(([a, b]) => z > a - 1.6 && z < b + 1.6);
+  for (const [z0, z1] of [[SHORE, 300], [295.6, 262], [247, 240], [207.4, 37]]) { const a = z0 === SHORE ? 0 : 1.6, b = z1 === 37 ? 0 : 1.6; const pane = new Mesh(new PlaneGeometry(89, z0 - z1 - a - b, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.015, (z0 - a + z1 + b) / 2), top); pane.receiveShadow = true; pane.renderOrder = 2; g.add(pane, mesh(new PlaneGeometry(80, z0 - z1 - 7 < 0 ? 0.01 : z0 - z1 - 7).rotateX(-Math.PI / 2).translate(0, -5.2, (z0 + z1) / 2), m.deep, false)); }
   g.add(backlight()); g.add(mesh(new PlaneGeometry(84, 100).rotateX(-Math.PI / 2).translate(0, -21.6, 252), m.deep, false));
   // The rest of Cocytus, heaved and drifted, with the pit round him cut out of it.
   const far = sheet(150, 34, (u, v) => { const t = u * Math.PI * 2, { a, b } = trunk(0), s = section(a + 9, b + 9, t), q = s + (430 - s) * v ** 1.9, x = Math.cos(t) * q, z = Math.sin(t) * q; return [x, -0.12 + (v < 0.02 ? 0 : Math.max(0, 1.6 * fbm(x * 0.03, 0, z * 0.03) + 3.2 * Math.max(0, ridge(x * 0.021, 5, z * 0.021) - 0.55) * Math.min(1, v * 3)) * Math.min(1, Math.max(0.04, (Math.abs(x) - 128) / 30))), z]; }, { closed: true, keep: (x, _, z) => !(Math.abs(x) < 47 && z > 37 && z < SHORE + 2) });
@@ -64,28 +66,29 @@ function lake(r: Rand, m: Matter, art: Carved) {
   // Those on the spire, where the secret climb ends: near enough to see how they were folded.
   const near: BufferGeometry[] = []; [[34, 28.7, 167.7, 2, 1.3], [31.2, 27.7, 168.2, 1, 3.4], [36.9, 27.8, 168.6, 3, 2.6]].forEach(([x, y, z, k, w]) => near.push(soul(...FOLD[k], 0.06).clone().scale(1.5, 1.5, 1.5).rotateY(w).translate(x, y, z)));
   g.add(mesh(join(near), m.shade)); for (const [x, y, z, h] of [[34, 30, 168, 1.7], [31.2, 29, 168.2, 2.1], [36.9, 29.2, 168.6, 2.1]]) { const pane = new Mesh(sheet(14, 10, (u, v) => { const a = u * 6.283, b = (v - 0.5) * Math.PI, q = 1 + 0.22 * noise(Math.cos(a) * 2 + x, v * 4, Math.sin(a) * 2); return [x + Math.cos(a) * Math.cos(b) * 1.5 * q, y + Math.sin(b) * h * q, z - Math.sin(a) * Math.cos(b) * 1.5 * q]; }, { closed: true, flat: true }), m.glass); pane.renderOrder = 3; g.add(pane); }
-  g.add(rift(r, m, FOLD)); return g;
+  g.add(rift(r, m, art)); return g;
 }
 /** The rift: the lake cut open, and those who stand in its walls. "Glimmered through like unto straws in glass" (34.12). */
-function rift(r: Rand, m: Matter, fold: [number, number, number][]) {
-  const g = new Group(), souls: BufferGeometry[] = [], ice: BufferGeometry[] = [], poses = [0, 1, 2, 3].map(k => soul(...fold[k], 0.09));
+function rift(r: Rand, m: Matter, art: Carved) {
+  const g = new Group(), souls: BufferGeometry[] = [], ice: BufferGeometry[] = [];
   const row: [number, number, number][] = [[-9.4, 249.2, 2], [1.2, 249.4, 1], [2.6, 257.4, 0], [-5.4, 260.2, 0], [12.2, 249.3, 3], [16.4, 258.6, 1], [23.4, 249.2, 0], [-22.6, 248.6, 0],[-16.4, 260.4, 2], [-8.6, 260.6, 1], [5.4, 248.4, 0], [4.6, 260.4, 3], [13.4, 260.6, 2], [15.4, 248.3, 1], [-26.6, 248.4, 3], [-16.8, 248.3, 1]];
-  for (const [x, z, k] of row) { const s = 1.5 + r() * 0.5, y = RIFT + 0.5 + r() * 1.6, flip = k === 3 || r() < 0.3, o = poses[k].clone().scale(s, s, s); if (flip) o.rotateX(Math.PI).translate(0, 1.9 * s, 0); o.rotateY(z < 254 ? r() * 0.8 - 0.4 : Math.PI + r() * 0.8 - 0.4).translate(x, y, z); souls.push(o); ice.push(sheet(16, 12, (u, v) => { const a = u * 6.283, q = 1 + 0.25 * noise(Math.cos(a) * 2 + x, v * 5, Math.sin(a) * 2), w = (2.3 - 0.9 * v) * q; return [x + Math.cos(a) * w, RIFT - 0.3 + v * 8.6, z - Math.sin(a) * w * 0.8]; }, { closed: true, flat: true })); }
+  for (const [x, z, k] of row) {
+    const h = 1.3 + r() * 0.35, y = RIFT + 1 + r() * 1.7, flip = k === 3 || r() < 0.3, yaw = z < 254 ? r() * 0.8 - 0.4 : Math.PI + r() * 0.8 - 0.4;
+    void art.ready.then(() => { const o = mesh(art.dead[k], m.shade, false); o.rotation.set(flip ? Math.PI : 0, yaw, 0, 'YXZ'); o.scale.setScalar(h); o.position.set(x, y + 0.4, z); g.add(o); });
+    ice.push(sheet(40, 26, (u, v) => { const a = u * 6.283, c = Math.cos(a), q = 1 + 0.45 * fbm(c * 1.6 + x, v * 3.4, Math.sin(a) * 1.6 + z) + 0.22 * ridge(c * 3 + x, v * 2.2, Math.sin(a) * 3), w = (1.85 - 0.7 * v + 0.9 * (1 - v) ** 7) * q * Math.sqrt(Math.max(0, 1 - v ** 7)); return [x + c * w, RIFT - 0.3 + v * 8.6, z - Math.sin(a) * w * 0.8]; }, { closed: true }));
+  }
   // The one in the secret place, and the hand it kept free.
   const kept = soul(1.15, 0.1, 0.1, 0.05).clone().scale(1.35, 1.35, 1.35).rotateZ(-0.35).rotateY(0.4).translate(-37.1, RIFT - 2.2, 250.6); souls.push(kept);
   for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r(), q = 0.55 + r() * 0.5; ice.push(plate(-36.4 + Math.cos(a) * q, RIFT - 0.15, 250.7 + Math.sin(a) * q, 0.5 + r() * 0.5, 0.18 + r() * 0.3, 0.12, r)); }
-  g.add(mesh(join(souls), m.shade)); const pane = new Mesh(join(ice), m.glass); pane.renderOrder = 3; g.add(pane);
-  // Splinters along both lips, so that it is seen from far off as a wound and not a line.
-  const lip: BufferGeometry[] = []; for (let i = 0; i < 110; i++) { const x = (r() - 0.5) * 82, far = i % 2, z = far ? 247 : 262; if (far ? Math.abs(x - 21) < 7 : Math.abs(x + 20) < 8) continue; const s = 0.6 + r() ** 2 * 1.5; lip.push(plate(x, -0.6 + r() * 0.2, z + (far ? -0.2 : 0.2), s * 1.7, s, 0.5, r)); }
-  for (let i = 0; i < 90; i++) { const far = i % 2, l = 0.8 + r() ** 2 * 3.6, c = shard(0, 0, 0, 0.3 + l * 0.12, l, r); c.rotateX(Math.PI); c.translate((r() - 0.5) * 78, -0.2 - r() * 1.2, far ? 247.5 : 261.5); lip.push(c); }
-  g.add(mesh(join(lip), m.ice)); return g;
+  g.add(mesh(join(souls), m.shade)); const pane = new Mesh(join(ice), clearStuff()); pane.renderOrder = 3; g.add(pane);
+  return g;
 }
 
 // ---- The pit, the hollow at the centre ------------------------------------------------------------------------------------
 /** "Between the thick hair and the frozen crust": crust down to the hollow, then the hollow itself, the same shape above and below the centre. */
 function pit(m: Matter, r: Rand) {
   const ice = new Group(), stone = new Group(), wall = (sgn: 1 | -1) => { const top = sgn > 0 ? 0.1 : CENTRE - 42; return sheet(110, 44, (u, v) => { const t = u * Math.PI * 2, k = v < 0.45 ? 0 : (v - 0.45) / 0.55, y = v < 0.45 ? -42 * v / 0.45 : -42 - 42 * (1 - Math.cos(k * Math.PI / 2)); const yy = v < 0.45 ? y : CENTRE + 42 * Math.cos(k * Math.PI / 2), { a, b } = trunk(Math.max(yy, -46)); const pad = 9 + 4.8 * Math.min(1, v * 6), s = section(a + pad, b + pad, t), wide = s + (118 - s) * Math.sin(k * Math.PI / 2) ** 0.8, q = wide + (v < 0.03 ? 0 : 1.7 * ridge(Math.cos(t) * 5, yy * 0.11, Math.sin(t) * 5) + 0.9 * fbm(Math.cos(t) * 12, yy * 0.3, Math.sin(t) * 12) + k * 6 * fbm(Math.cos(t) * 4, yy * 0.05, Math.sin(t) * 4)); const Y = sgn > 0 ? yy : 2 * CENTRE - yy; return [Math.cos(t) * q, sgn < 0 && v < 0.45 ? Math.min(Y, top) : Y, Math.sin(t) * q]; }, { closed: true, flip: sgn > 0, flat: true, keep: sgn < 0 ? (_x, y) => y > CENTRE - 37.8 : undefined }); };
-  ice.add(mesh(wall(1), m.ice)); stone.add(mesh(wall(-1), m.rock));
+  stone.add(mesh(wall(-1), m.rock));
   // Icicles under the crust. After the turn they stand like spears.
   const drops: BufferGeometry[] = []; for (let i = 0; i < 210; i++) { const t = r() * 6.283, k = r() ** 0.7 * 0.8, { a, b } = trunk(-42), s = section(a + 16, b + 16, t), q = s + (112 - s) * k, y = -43 - (1 - Math.sqrt(1 - (k * 0.94) ** 2)) * 26, l = 3 + r() ** 2 * 15; const g = shard(0, 0, 0, 1 + l * 0.13, l, r); g.rotateX(Math.PI); g.translate(Math.cos(t) * q, y + 2, Math.sin(t) * q); drops.push(g); } ice.add(mesh(join(drops), m.ice, false));
   // "The point to which things heavy draw from every side" (34.110-111): what has fallen here has nowhere further to fall.
@@ -201,7 +204,7 @@ export function world(rand: Rand): Object3D {
   setRents(rents.map(([a, b]) => [armAt(armU(a - 0.004)), armAt(armU(b + 0.004))].map(q => new Vector3(q.p.x, q.p.y, q.p.z)) as [Vector3, Vector3]));
   const m = matter(), root = new Group(), hub = new Group(); hub.position.y = CENTRE; root.add(hub);
   const him = lucifer(rand), st = stones(rand), pt = pit(m, rand), upper = new Group(), cave = new Group(), end = new Group();
-  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven); const brook = end.getObjectByName('stream')!;
+  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice, art.rift); pt.ice.add(art.pit); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven); const brook = end.getObjectByName('stream')!;
   const farStone = new Group(); farStone.add(st.b, cave, end);
   root.add(st.axle); hub.add(before(st.a), before(upper), before(pt.ice), before(him.below), before(pt.stone), before(pt.chips), after(farStone));
   // The curtain of matted hair that hangs across the way on, in two halves that draw apart while the world rolls.
@@ -212,7 +215,7 @@ export function world(rand: Rand): Object3D {
   const lamp = new PointLight(0xffffff, 0, 34, 1.6); root.add(lamp);
   const fill = new PointLight(0xb4cddd, 0, 260, 1); root.add(fill);
   const eyeAt = new Vector3(), P = new Vector3(), last = new Vector3(1e9, 0, 0), tint = new Color(), fog = new Color(), ticks: Tick[] = him.ticks; let turn = 0, sun: DirectionalLight | null = null, hemi: HemisphereLight | null = null, scene: Scene | null = null;
-  const cur = { ...AIR.lake }; const built = new Map(DIS.solids.map(q => [q.id, q.c])); let hell: Object3D[] = [], snow: Object3D[] = []; let wasShown = false;
+  const cur = { ...AIR.lake }; const built = new Map(DIS.solids.map(q => [q.id, q.c])); let banks: Object3D | null = null, hell: Object3D[] = [], snow: Object3D[] = []; let wasShown = false;
   // One tick for the whole set.
   const probe = new Group(); const tick: StageTick = (time, dt, sim, shown) => {
     if (!scene) { let o: Object3D = root; while (o.parent) o = o.parent; scene = o as Scene; scene.traverse(q => { const l = q as DirectionalLight & HemisphereLight; if (l.isDirectionalLight && !sun) sun = l; if (l.isHemisphereLight && !hemi) hemi = l; }); }
@@ -227,11 +230,12 @@ export function world(rand: Rand): Object3D {
     for (const t of ticks) t(time, dt, spread);
     // Hell's own cliffs, smoke and snow belong to the lake. Under the ice there is nothing to see them by, and past the centre there is no Hell.
     if (!hell.length || !hell[0].parent) { const own = (...at: number[]) => scene!.children.filter(q => !q.frustumCulled && at.includes(q.renderOrder)); hell = own(-10, -8, -6, 50); snow = own(12, 13, 14); if (!hell.some(q => (q as Mesh).material && !((q as Mesh).material as Material).transparent)) console.error('dis: the common cliffs of Hell were not found, so they will stand behind Lucifer; see renderOrder in src/render/sky.ts'); }
-    for (const q of hell) q.visible = false; for (const q of snow) q.visible = turn < 0.5 && P.x < 60;
+    for (const q of hell) q.visible = false; if (banks ??= scene!.getObjectByName('ground') ?? null) banks.visible = P.y < -45 || P.x > 60;   // laid for square blocks; the carved ice has snow of its own
+    for (const q of snow) q.visible = turn < 0.5 && P.x < 60;
     for (const q of sim.movers) st.alive.get(q.solid)?.position.set(q.c.x - built.get(q.solid)!.x, q.c.y - built.get(q.solid)!.y, q.c.z - built.get(q.solid)!.z);
     pt.chips.rotation.y = time * 0.006; for (const d of cocytus.userData.dead as { o: Object3D; z: number }[]) d.o.visible = Math.abs(d.z - P.z) < 56;
     // Draw only the half of the world that can be seen.
-    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; pt.ice.visible = !inCave; farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
+    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; art.rift.visible = P.z < 325 && P.z > 185; pt.ice.visible = !inCave && (P.z < 60 || low); farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
     const wind = shown ? 0 : rule?.wind ?? 0; air.gale.value = wind; air.run.value = (air.run.value + dt * 24 * wind) % 4000; air.scour.value += ((wind > 0.3 ? 1 : 0) - air.scour.value) * (1 - Math.exp(-dt * (wind > 0.3 ? 1.6 : 0.16))); him2.step(sim, time, dt, wind, jump, !!shown || P.z < 292 || P.y < -4); blown.step(P, dt, wind, turn < 0.5 && P.x < 60 && P.y > -4 && !shown, sim);
     let met = false, hung = false; for (const g of guides) {
       if (shown) { g.visible = false; continue; } const near = g.position.distanceTo(P); if (near < 3.4) g.visible = false;
