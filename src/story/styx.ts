@@ -28,7 +28,7 @@ const sullen: Shot[] = [
   { dur: 8, from: v(27, -2.6, -110.5), to: v(28, -3.1, -112.5), look: v(30.4, -4.2, -121), fov: 44, cast: hold, line: say('virgil', 7, 118, 119, 'Beneath the water people are who sigh And make this water bubble at the surface,') },
   { dur: 9, from: v(53, -7, -101), to: v(54.6, -7.2, -103), look: v(63, -9, -112), fov: 46, line: say('the sullen', 7, 121, 122, 'We sullen were In the sweet air, which by the sun is gladdened,') },
   { dur: 9, from: v(59.2, -8, -104.8), to: v(59.6, -7.9, -105.6), look: v(61, -8.4, -109), lookTo: v(61.2, -7.5, -109), fov: 46, line: say('the sullen', 7, 123, 124, 'Bearing within ourselves the sluggish reek; Now we are sullen in this sable mire.') },
-  { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 36, cast: [on('dante', 29.3, -5.2, -119.5, NORTH, 'kneel'), hold[1]], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
+  { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 42, cast: [...hold], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
 ];
 
 const crown = [on('dante', 11.2, 34, -213.6, NORTH), on('virgil', 12.9, 34, -212.6, NORTH)];

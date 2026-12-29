@@ -8,6 +8,8 @@ import type { Rail } from '../camera.ts';
 import type { OnScreen } from '../props/types.ts';
 import { alike, frame, type Frame, headOf, headroom, mixV, placeOf, project, shotLength, speaker, unbroken } from './film.ts';
 import { CastLights } from './lights.ts';
+import { Ground } from './ground.ts';
+import { SCENES } from '../../story/index.ts';
 import { type Blaze, type Burst, Force, type Glow, list, type Noise, passed } from './beats.ts';
 import { Rubble } from './rubble.ts';
 import { Shaft } from './shaft.ts';
@@ -37,6 +39,8 @@ const T = {
 };
 const ease = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 interface Player { rig: Rig; yaw: number; p: V3; /** Shot he was last seen in. */ seen: number; turn: number; from: number }
+/** Along a walk the ground is looked for at these. */
+const STEPS = [0, 0.25, 0.5, 0.75, 1];
 type Phase = 'close' | 'roll' | 'dip' | 'ask' | 'end';
 
 /** Plays a level's cutscenes: camera, cast, light, focus and the way in and out. One per level. It reads the sim and never changes it. */
@@ -50,7 +54,10 @@ export class Director {
   private force = new Force(); private rubble = new Rubble(); private shaft = new Shaft();
   /** Share of normal speed the scene is running at. The rest of the picture should keep to it. */
   rate = 1;
-  constructor(rail: Rail, root: Object3D, sim: Sim, crew: Crew) { this.rail = rail; this.root = root; this.sim = sim; this.crew = crew; this.lights = new CastLights(root, sim.level.mood); root.add(this.rubble.mesh, this.shaft.root); }
+  constructor(rail: Rail, root: Object3D, sim: Sim, crew: Crew) { this.rail = rail; this.root = root; this.sim = sim; this.crew = crew; this.lights = new CastLights(root, sim.level.mood); root.add(this.rubble.mesh, this.shaft.root); const id = sim.level.id; this.ground = new Ground(root, Object.values(SCENES).filter(s => s.id.startsWith(id + '.') || s.id.startsWith(id + '-')).flatMap(s => s.shots.flatMap(x => (x.cast ?? []).flatMap(c => c.to ? STEPS.map(u => placeOf(c, u)) : [c.p])))); }
+  private ground: Ground;
+  /** Where he stands on what is drawn, and not on what the rules say. */
+  private stands(c: Cast, u: number): V3 { const p = placeOf(c, u); if (!c.to) return { ...p, y: p.y + this.ground.under(p) }; const k = clamp(u, 0, 1) * 4, i = Math.min(3, Math.floor(k)), a = this.ground.under(placeOf(c, STEPS[i])), b = this.ground.under(placeOf(c, STEPS[i + 1])); return { ...p, y: p.y + a + (b - a) * (k - i) }; }
 
   /** True while the picture is the film's: the player's own body and the foes should be out of it. */
   get rolling() { return !!this.s && this.phase !== 'close'; }
@@ -129,7 +136,7 @@ export class Director {
   private settle(rig: Rig, c: Cast, u = 0) {
     // Bodies step to wherever they are put if it is near. Seen far off first, they know it for a cut and simply stand there.
     const n = 24, h = 1 / 30; rig.root.position.set(c.p.x, c.p.y + 500, c.p.z); rig.pose(c.pose ?? 'stand', this.clock - (n + 1) * h); rig.root.rotation.y = c.yaw;
-    for (let k = n; k > 0; k--) { const p = placeOf(c, u - k * h / this.dur); rig.root.position.set(p.x, p.y, p.z); rig.pose(c.pose ?? 'stand', this.clock - k * h); }
+    for (let k = n; k > 0; k--) { const p = this.stands(c, u - k * h / this.dur); rig.root.position.set(p.x, p.y, p.z); rig.pose(c.pose ?? 'stand', this.clock - k * h); }
   }
   /** How far along its own view a camera left standing in rock must step to be out of it, for the whole of the shot. */
   private clear(s: Shot) {
@@ -144,7 +151,7 @@ export class Director {
     const [a, b, c] = this.lift, tilt = u < 0.5 ? a + (b - a) * ease(u * 2) : b + (c - b) * ease(u * 2 - 1);
     this.rail.film(f.eye, f.look, fov, this.clock, this.seed, tilt, s.film?.hand ?? 1); const [x, y, z, h] = this.force.shake(real); if (!this.rail.opts.reducedMotion) { const m = this.rail.cam; m.position.y += h; m.rotateX(x); m.rotateY(y); m.rotateZ(z); }
     for (const c of s.cast ?? []) {
-      const m = this.troupe.get(c.who.toLowerCase())!, p = placeOf(c, u); m.turn += dt; m.p = p; m.yaw = m.turn < T.turn ? m.from + angDiff(c.yaw, m.from) * ease(m.turn / T.turn) : c.yaw;
+      const m = this.troupe.get(c.who.toLowerCase())!, p = this.stands(c, u); m.turn += dt; m.p = p; m.yaw = m.turn < T.turn ? m.from + angDiff(c.yaw, m.from) * ease(m.turn / T.turn) : c.yaw;
       m.rig.root.position.set(p.x, p.y, p.z); m.rig.root.rotation.y = m.yaw; m.rig.pose(c.pose ?? 'stand', this.clock);
     }
   }

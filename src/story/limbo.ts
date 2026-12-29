@@ -19,7 +19,7 @@ const scenes: Scene[] = [
     id: 'limbo.wake', canto: '4.1-22',
     teach: { point: 'Virgil goes pale. Dante takes it for fear; it is pity, for the place is his own.', source: 'Inferno 4.13-21, 4.39' },
     shots: [
-      { dur: 5, from: at(1.6, 12.5, 309.4), to: at(1.1, 12.7, 308.6), look: at(-0.4, 12.3, 305), fov: 38, line: { who: D, text: 'Broke the deep lethargy within my head A heavy thunder,', ref: [4, 1, 2] }, cast: [dante(0, 12, 306.5, 2.2, 'fallen')] },
+      { dur: 5, from: at(1.6, 12.5, 309.4), to: at(1.1, 12.7, 308.6), look: at(-0.4, 12.3, 305), fov: 38, line: { who: D, text: 'Broke the deep lethargy within my head A heavy thunder,', ref: [4, 1, 2] }, cast: [dante(0, 12, 306.5, 2.2, 'wake')] },
       { dur: 6.5, from: at(3.5, 14.4, 297), to: at(2.4, 16, 299), look: at(0, 14, 250), lookTo: at(0, 26, 100), fov: 48, line: { who: D, text: 'True is it, that upon the verge I found me Of the abysmal valley dolorous,', ref: [4, 7, 8] }, cast: [dante(0, 12, 283, 0)] },
       { dur: 6, from: at(3.9, 13.6, 287.2), look: at(0, 13.2, 283), fov: 34, line: { who: D, text: 'How shall I come, if thou art afraid, Who’rt wont to be a comfort to my fears?', ref: [4, 17, 18] }, cast: [dante(-0.6, 12, 284.4, -0.6), virgil(1, 12, 282.6, 0)] },
       { dur: 7.5, from: at(3, 13.5, 285.6), to: at(2.5, 13.6, 285.1), look: at(0.9, 13.2, 282), lookTo: at(0.5, 12.8, 278), fov: 34, line: { who: V, text: 'The anguish of the people Who are below here in my face depicts That pity which for terror thou hast taken.', ref: [4, 19, 21] }, cast: [virgil(1, 12, 282.6, 0.1)] },
