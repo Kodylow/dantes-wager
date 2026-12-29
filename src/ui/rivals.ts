@@ -20,11 +20,11 @@ const NOW: Record<Rival['state'], string> = { abroad: 'He is looking for you', s
 export class RivalUi {
   root = h('div', { class: 'rivals' }); private card = h('div', { class: 'come', role: 'status' }); private note = h('div', { class: 'mind' }); private sees = h('div', { class: 'sees' }); private t = { card: 0, note: 0 }; private memo = '';
   constructor() { this.root.append(this.card, this.sees, this.note); }
-  private say(text: string, words = '', secs = 3) { this.note.replaceChildren(h('p', {}, text), ...(words ? [h('p', { class: 'words' }, `“${words}”`)] : [])); this.t.note = secs; }
+  private say(text: string, words = '', secs = 3) { this.note.replaceChildren(h('p', {}, text), ...(words ? [h('p', { class: 'said' }, `“${words}”`)] : [])); this.t.note = secs; }
   event(e: SimEvent, s: Sim | null) {
     if (e.t !== 'rival' || !s) return; const r = s.rivals.list.find(q => q.id === e.rival); if (!r) return; const name = nameOf(r);
     switch (e.phase) {
-      case 'enter': case 'saves': { const v = verseOf(r), save = e.phase === 'saves'; this.card.replaceChildren(h('p', { class: 'big' }, name), h('p', { class: 'who' }, save ? 'whom you let go' : r.wins ? `${epithet(r)}, and has killed you ${r.wins === 1 ? 'before' : `${r.wins} times`}` : epithet(r)), art('rule', rule()), h('p', { class: 'words' }, `“${e.words}”`), ...(save ? [] : [h('p', { class: 'verse' }, v.text.replace('\n', ' '), h('span', { class: 'ref' }, cite(v.ref)))])); this.t.card = save ? 4.4 : 5.2; this.t.note = 0; break; }
+      case 'enter': case 'saves': { const v = verseOf(r), save = e.phase === 'saves'; this.card.replaceChildren(h('p', { class: 'big' }, name), h('p', { class: 'who' }, save ? 'whom you let go' : r.wins ? `${epithet(r)}, and has killed you ${r.wins === 1 ? 'before' : `${r.wins} times`}` : epithet(r)), art('rule', rule()), h('p', { class: 'said' }, `“${e.words}”`), ...(save ? [] : [h('p', { class: 'verse' }, v.text.replace('\n', ' '), h('span', { class: 'ref' }, cite(v.ref)))])); this.t.card = save ? 4.4 : 5.2; this.t.note = 0; break; }
       case 'marked': this.say(`${name}. ${deed(r.deeds[r.deeds.length - 1]!)}. He will remember it.`); break;
       case 'turned': if (e.words) this.say(`${name} saw your ${BLOWS[e.move!] ?? 'blow'} coming`, e.words); break;
       case 'unforeseen': this.say(`He did not foresee the ${BLOWS[e.move!] ?? 'blow'}`, e.words); break;
