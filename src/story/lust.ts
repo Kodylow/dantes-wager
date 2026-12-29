@@ -14,7 +14,7 @@ const minos: Scene = {
   id: 'lust-minos', canto: 'Canto V', teach: { point: 'Judgement here is exact: the soul tells everything, and the tail counts the circles.', source: 'Inferno 5.4–12; https://www.theascent.io/p/the-spiritual-harm-of-lust (free preview)' },
   shots: [
     { dur: 7, from: V(9, -24, -84), to: V(6, -27, -90), look: V(-6, -36, -140), lookTo: V(M.x, -27, M.z), fov: 54, cast: court, line: say('dante', 4, 5, 'There standeth Minos horribly, and snarls; Examines the transgressions at the entrance;') },
-    { dur: 6.5, from: V(-3, -56.4, -98), to: V(-5, -56.6, -104), look: V(M.x, -38, M.z), lookTo: V(M.x, -32, M.z), fov: 56, line: say('dante', 13, 14, 'Always before him many of them stand; They go by turns each one unto the judgment;') },
+    { dur: 6.5, from: V(-6, -56, -92), to: V(-8, -56, -97), look: V(M.x, -44, M.z), lookTo: V(M.x, -41, M.z), fov: 62, line: say('dante', 13, 14, 'Always before him many of them stand; They go by turns each one unto the judgment;') },
     { dur: 7, from: V(34, -30, -138), to: V(32, -25, -134), look: V(14, -32, -150), lookTo: V(13, -27, -150), fov: 46, line: say('dante', 11, 12, 'Girds himself with his tail as many times As grades he wishes it should be thrust down.') },
     { dur: 7.5, from: V(M.x + 9, -14, M.z - 19), to: V(M.x + 8, -15, M.z - 16), look: V(-1, -31, -98), fov: 44, cast: court, line: say('minos', 19, 20, 'Look how thou enterest, and in whom thou trustest; Let not the portal’s amplitude deceive thee.') },
     { dur: 5.5, from: V(3.2, -31.9, -94.2), to: V(2.6, -32.1, -94.8), look: V(-5.4, -30.4, -118), fov: 54, cast: court, line: say('virgil', 21, 22, 'Why criest thou too? Do not impede his journey fate-ordained;') },

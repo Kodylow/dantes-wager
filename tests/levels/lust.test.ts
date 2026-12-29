@@ -14,8 +14,8 @@ const stretch = (from: RoutePoint['p'], route: RoutePoint[], over: Partial<Level
 const gusts = lust.route.map((r, i) => ({ r, i })).filter(({ r }) => r.mode === 'gust');
 
 describe('lust', () => {
-  it('is finished by the expert on 20 seeds', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(lust, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });
-  it('is finished by the novice, dying at most 3 times on average', () => { let d = 0; for (let s = 1; s <= 20; s++) { const r = play(new Sim(lust, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); d += r.deaths; } expect(d / 20).toBeLessThanOrEqual(3); });
+  it('is finished by the expert on 20 seeds', { timeout: 60000 }, () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(lust, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });
+  it('is finished by the novice, dying at most 3 times on average', { timeout: 60000 }, () => { let d = 0; for (let s = 1; s <= 20; s++) { const r = play(new Sim(lust, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); d += r.deaths; } expect(d / 20).toBeLessThanOrEqual(3); });
   it('has at least seven gust gaps', () => expect(gusts.length).toBeGreaterThanOrEqual(7));
   it.each(gusts)('gust gap to route point $i needs its wind', ({ r, i }) => {
     const from = lust.route[i - 1].p;

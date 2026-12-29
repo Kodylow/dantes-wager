@@ -72,4 +72,4 @@ export function words(): Group {
   }); return g;
 }
 /** A cold light that belongs to the two alone, so they stand clear of the crowd that hangs behind them. */
-export function halo(): PointLight { const l = new PointLight(0xcfd8ff, 0, 7, 1.6); l.position.set(-6.4, 4.2, -5); return l; }
+export function halo(): Group { const l = new PointLight(0xcfd8ff, 0, 7, 1.6); l.position.set(-6.4, 4.2, -5); const g = new Group(); g.add(l); return g; }
