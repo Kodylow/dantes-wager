@@ -56,7 +56,7 @@ export const drops = (kind: 'rain' | 'hail' | 'snow') => once('w' + kind, () => 
   // Nothing falls under the cliff, and over the shades the rain thins to almost nothing.
   const inShades = step(cameraPosition.z, float(G.shades.near + 2)).mul(step(float(G.shades.far + 8), cameraPosition.z)), quiet = float(1).sub(inShades.mul(step(kind === 'hail' ? float(0) : float(0.45), fract(seed.z.mul(31.7)))));
   // Three dry places: the cellar in the east of the hall, under the hood of the hearth in the west, and the granary.
-  const within = (x0: number, x1: number, z0: number, z1: number) => step(float(x0), p.x).mul(step(p.x, float(x1))).mul(step(float(z0), p.z)).mul(step(p.z, float(z1))), dry = float(1).sub(within(19.5, 36, -95, -57)).mul(float(1).sub(within(-36, -17.5, -86.5, -69.5))).mul(float(1).sub(within(-17, 20, -270.5, -255))).mul(float(1).sub(within(4.9, 20, -277, -270.5)));
+  const within = (x0: number, x1: number, z0: number, z1: number) => step(float(x0), p.x).mul(step(p.x, float(x1))).mul(step(float(z0), p.z)).mul(step(p.z, float(z1))), dry = float(1).sub(within(19.5, 36, -95, -57)).mul(float(1).sub(within(-36, -17.5, -86.5, -69.5))).mul(float(1).sub(within(-17, 20, -270.5, -255))).mul(float(1).sub(within(4.9, 20, -277, -270.5))).mul(float(1).sub(within(-17, -4.6, -277, -270.5)));
   const across = normalize(cross(fallDir, p.sub(cameraPosition)));
   m.positionNode = p.add(fallDir.mul(side.y.mul(long))).add(across.mul(side.x.mul(wide))); m.colorNode = color(new Color(tint)); m.opacityNode = float(alpha).mul(smoothstep(1.2, 4.5, p.sub(cameraPosition).length())).mul(step(p.z, float(-4.5))).mul(quiet).mul(dry); m.fog = kind !== 'snow'; return m;
 });

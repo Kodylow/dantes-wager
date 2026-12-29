@@ -30,12 +30,14 @@ const weather = (kind: 'rain' | 'hail' | 'snow', n: number, r: () => number) => 
   g.setAttribute('position', new BufferAttribute(new Float32Array(n * 12), 3)); g.setAttribute('seed', new BufferAttribute(seed, 3)); g.setAttribute('side', new BufferAttribute(side, 2)); g.setIndex(idx); const o = new Mesh(g, M.drops(kind)); o.frustumCulled = false; o.renderOrder = 9; return o;
 };
 
+/** The granary's walls are seen from inside, all at once: larger stones keep that view within budget. */
+const barn = (z: number) => z < -252 && z > -279;
 function world(): Group {
   const g = new Group(), y = new Yard(), r = rng(6), N = G.nave, solids = level.solids, F0 = N.z + 30;
   for (const s of solids) {
     const look = s.id.split(':')[0], z = s.c.z, top = s.c.y + s.h.y, big = s.h.x > 12 || s.h.z > 12 || s.h.y > 9;
     if (look === 'rock') crag(y.in(M.rock, z), s);
-    else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { course: 0.75, long: 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : { course: 0.42, long: 0.95 });
+    else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { course: barn(z) ? 1.15 : 0.75, long: barn(z) ? 2.5 : 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : barn(z) ? { course: 0.7, long: 1.5 } : { course: 0.42, long: 0.95 });
     else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { course: 0.8, long: 1.8 } : { course: 0.6, long: 1.1 });
     else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.36, long: 0.62, holds: true, ruin: 0.04 }); }
     else if (look === 'table') { table(y.in(M.marble, z), y.in(M.cloth, z), s, r); leavings(s, r, y.in(M.iron, z), y.in(M.bone, z)); }
