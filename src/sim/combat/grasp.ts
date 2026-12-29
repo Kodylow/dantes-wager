@@ -22,7 +22,7 @@ export interface Hand { element: Stuff | 'arrow' | 'foe'; size: number; heat: nu
 const OFF = new Set(['move', 'dive', 'climb', 'fly', 'finish', 'dead']);
 
 export class Grasp {
-  private s: Sim; private more = 0;
+  private s: Sim; private more = 0; private again = 0;
   constructor(s: Sim) { this.s = s; }
 
   /** One tick. `on`: the button is down. `press`: it was pressed just now and there is a gap to use it in. */
@@ -49,8 +49,15 @@ export class Grasp {
     // One of the many within arm's length: he takes it by the throat and turns it to face its friends.
     const near = s.fight.live().filter(e => e.common && e.spawn.kind !== 'hound' && e.state !== 'kneel' && e.state !== 'fall' && e.state !== 'idle' && Math.abs(e.p.y - P.p.y) < 0.9 && before(e.p, T.shield.reach)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
     if (near) { near.act = null; near.trod = []; near.state = 'held'; near.push.x = near.push.z = 0; near.hurled = 0; near.hp = Math.max(near.hp, 20); P.yaw = yawOf(near.p.x - P.p.x, near.p.z - P.p.z); this.hold('foe', near.p, { foe: near.id }); return; }
-    const m = s.source, r = m.reach(P.p, s.gaze), got = r && m.take(P.p, s.gaze); if (!r || !got) { m.fan(P.p, s.gaze); return; }
+    const m = s.source, r = m.reach(P.p, s.gaze), got = r && m.take(P.p, s.gaze); if (!r || !got) { m.fan(P.p, s.gaze); this.rebuke(look); return; }
     P.yaw = yawOf(r.p.x - P.p.x, r.p.z - P.p.z); if (r.flying) s.hitstop = T.stop.evade; this.hold(got.element, r.p, { warm: got.heat, size: got.mass });
+  }
+  /** Nothing to take: an open hand, and the many before him are swept off their feet. From the second step of a streak it kills where they land. */
+  get ready() { return this.s.time >= this.again; }
+  private rebuke(look: { x: number; z: number }) {
+    const s = this.s, P = s.player, C = T.rebuke; if (s.time < this.again) return; const met = s.fight.live().filter(e => { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z) || 1; return e.common && e.state !== 'held' && e.state !== 'fall' && d < C.far && Math.abs(e.p.y - P.p.y) < 1.6 && (x * look.x + z * look.z) / d > C.cone; }); if (!met.length) return;
+    this.again = s.time + C.rest; P.yaw = yawOf(look.x, look.z); s.emit({ t: 'cast', p: { ...P.p }, element: 'wind', size: 3, how: 'burst' }); s.hitstop = 3;
+    for (const e of met) { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z) || 1, f = { x: x / d, z: z / d }, k = 1 - d / C.far * 0.5; s.fight.smite(e, { dmg: C.dmg, poise: 50, react: 'launch', push: C.push * k }, f); if (e.state === 'launch') { e.lifted = 99; e.vy = C.lift * k; e.trod = []; e.thrown = P.streak.tier > 1; } }
   }
   private hold(element: Hand['element'], from: V3, o: Partial<Hand> = {}) {
     const P = this.s.player; if (P.state === 'attack' || P.state === 'dodge') { P.act = null; this.s.set('ground'); }
