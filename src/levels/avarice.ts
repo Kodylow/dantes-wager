@@ -1,5 +1,6 @@
 import type { EnemyKind, EnemySpawn, RoutePoint, Strikes, Trigger, V3, Zone } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
+import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import { arc, BOWL, course, crosser, face, goArc, Path, polar, roller, shell } from './avarice/layout.ts';
 
 // NEEDS: iron-bound stone weight 3.6 m; broken masonry wall 9 x 9 m and its rubble; timber wedge with a post; gilt wheel with
@@ -301,7 +302,7 @@ k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, 
 
 export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
 export default level(k, {
-  id: 'avarice', title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
+  id: 'avarice', rivals: NOW_AND_THEN, title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
   mood: { sky: 0x3a2410, fog: 0x3a2410, fogDensity: 0.0062, key: 0xffe2b0, keyDir: at(0.55, 0.72, -0.42), ambient: 0x8f8372, accent: 0x7d4a1a, weather: 'ash' },
   leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.4), to: at(9, 20, -191) }],
   enemies, triggers, strikes,

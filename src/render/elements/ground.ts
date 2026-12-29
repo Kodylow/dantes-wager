@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Vector2, Vector3, type Object3D } from 'three/webgpu';
 import { rng } from '../../sim/math.ts';
 import { noiseTexture } from '../fx/noise.ts';
+import { bounded, metresAt, solidAt } from './screen.ts';
 import { tsl, type N } from '../post/nodes.ts';
 import { field, liquidAt, surfaceAt, texel } from './field.ts';
 import { chance, ramp } from './gpu.ts';
-const { abs, attribute, cameraPosition, cameraProjectionMatrixInverse, cameraViewMatrix, dot, exp, float, floor, Fn, getViewPosition, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, viewportDepthTexture, viewportSharedTexture } = tsl;
+const { abs, attribute, cameraPosition, cameraViewMatrix, dot, exp, float, floor, Fn, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4 } = tsl;
 
 const noise = (p: N): N => texture(noiseTexture(), p);
 export const clock = uniform(0);
@@ -23,7 +24,7 @@ function net() {
 const spread = (q: Rect, reach = 30): N => { const at = field.nodes.u.at.xz, p = positionGeometry.xz.mul(reach).add(at); return p.clamp(vec2(q.x - q.w / 2, q.z - q.d / 2), vec2(q.x + q.w / 2, q.z + q.d / 2)); };
 /** How far in from the edge of the rectangle, 0 to 1 over `soft` metres. */
 const inland = (q: Rect, p: N, soft: number): N => { const d = vec2(q.w / 2, q.d / 2).sub(abs(p.sub(vec2(q.x, q.z)))); return ramp(0, soft, d.x.min(d.y).add(noise(p.mul(0.09)).r.sub(0.5).mul(soft))); };
-const sheeted = (m: MeshStandardNodeMaterial, name: string) => { const q = new Mesh(net(), m); q.name = `el:${name}`; m.name = q.name; q.frustumCulled = false; q.matrixAutoUpdate = false; q.receiveShadow = true; return q; };
+const sheeted = (q0: Rect, m: MeshStandardNodeMaterial, name: string) => { const q = new Mesh(net(), m); q.name = `el:${name}`; m.name = q.name; q.matrixAutoUpdate = false; q.receiveShadow = true; bounded(q, q0.x, q0.y, q0.z, q0.w / 2, 3, q0.d / 2); return q; };
 
 /** Deep snow that keeps every track, slumps, fills again and melts. `depth` in metres. */
 export function snowfield(q: Rect, depth = 0.4): Object3D {
@@ -45,7 +46,7 @@ export function snowfield(q: Rect, depth = 0.4): Object3D {
   m.normalNode = normalize(transformNormalToView(look.xyz)); m.roughnessNode = mix(float(0.82), float(0.25), wet.max(s.z.mul(0.4)));
   // Light gets into snow and comes out blue; and here and there one crystal faces you.
   m.emissiveNode = Fn(() => { const spot = floor(p.mul(170)), r = chance(spot), facet = normalize(vec3(chance(spot, 1).sub(0.5), 0.7, chance(spot, 2).sub(0.5))), glint = dot(facet, normalize(eye.add(vec3(0.3, 1, 0.2)))).max(0).pow(90).mul(ramp(0.9, 0.99, r)).mul(ramp(7, 1, positionWorld.distance(cameraPosition))); return vec3(0.02, 0.045, 0.09).mul(hollow.mul(1.6).add(0.25)).add(vec3(0.8, 0.9, 1).mul(glint).mul(2.4)).mul(thin.oneMinus()); })();
-  /* Snow gives way to the ground a finger's breadth before the two would lie in one another and fight. */ m.maskNode = height(p).greaterThan(grain.mul(0.03).add(0.014)); const mesh = sheeted(m, 'snow'); mesh.userData.bed = [q.x, q.z, q.w / 2, q.d / 2]; return mesh;
+  /* Snow gives way to the ground a finger's breadth before the two would lie in one another and fight. */ m.maskNode = height(p).greaterThan(grain.mul(0.03).add(0.014)); const mesh = sheeted(q, m, 'snow'); mesh.userData.bed = [q.x, q.z, q.w / 2, q.d / 2]; return mesh;
 }
 
 /** Standing water or blood. It ripples round whatever wades in it, bends what lies beneath, and drinks the light with depth. */
@@ -58,16 +59,16 @@ export function pool(q: Rect, kind: 'water' | 'blood' | 'mire' = 'water', swell 
     const over = (fn: (p: N) => N, e: N) => vec2(fn(p.add(vec2(e, 0))).sub(fn(p.sub(vec2(e, 0)))), fn(p.add(vec2(0, e))).sub(fn(p.sub(vec2(0, e))))).div(e.mul(2)), g = over(q => liquidAt(q).x, e).add(over(wave, max(float(0.4), e))), a = noise(p.mul(0.31).add(vec2(clock.mul(0.05), clock.mul(0.031)))), b = noise(p.mul(0.83).sub(vec2(clock.mul(0.07), clock.mul(-0.05))));
     return g.add(vec2(a.r.sub(0.5), a.g.sub(0.5)).mul(0.11).add(vec2(b.g.sub(0.5), b.r.sub(0.5)).mul(0.09)).mul(k.mul(0.8).add(0.2)).mul(swell * 28 * (kind === 'water' ? 1 : 0.6)));
   })().toVar();
-  const n = normalize(vec3(slope.x.negate(), 1, slope.y.negate())), metres = (c: N) => length(getViewPosition(c, viewportDepthTexture(c).r, cameraProjectionMatrixInverse));
+  const n = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
   const under = Fn(() => {
-    const here = positionWorld.distance(cameraPosition).toVar(), bent = screenUV.add(slope.mul(vec2(0.045, -0.045)).div(here.mul(0.22).add(0.6))).clamp(0.002, 0.998).toVar(), d = metres(bent).sub(here).toVar(), at = d.greaterThan(0).select(bent, screenUV).toVar(), depth = metres(at).sub(here).max(0).toVar();
-    const gone = exp(vec3(...L.gone).mul(depth).negate()), bed = viewportSharedTexture(at).rgb.mul(gone).mul(0.75), p = positionWorld.xz;
+    const here = positionWorld.distance(cameraPosition).toVar(), bent = screenUV.add(slope.mul(vec2(0.045, -0.045)).div(here.mul(0.22).add(0.6))).clamp(0.002, 0.998).toVar(), d = metresAt(bent).sub(here).toVar(), at = d.greaterThan(0).select(bent, screenUV).toVar(), depth = metresAt(at).sub(here).max(0).toVar();
+    const gone = exp(vec3(...L.gone).mul(depth).negate()), bed = solidAt(at).mul(gone).mul(0.75), p = positionWorld.xz;
     // Foam and light gather where the water is thrown up or thins against the shore.
     const churn = liquidAt(p), foam = ramp(0.02, 0.14, abs(churn.y).mul(3).add(abs(churn.x).mul(0.5))).max(ramp(0.13, 0.02, depth).mul(0.6)).mul(ramp(0.4, 0.75, noise(p.mul(0.9).add(slope.mul(0.4))).b)).toVar();
     return vec4(bed.add(vec3(...L.deep)), foam.mul(kind === 'water' ? 0.7 : 0.3));
   })().toVar();
   const film = under.w; m.colorNode = vec4(mix(vec3(...L.deep), kind === 'water' ? vec3(0.55, 0.62, 0.64) : kind === 'blood' ? vec3(0.4, 0.05, 0.03) : vec3(0.2, 0.18, 0.11), film), 1); m.emissiveNode = under.xyz.mul(film.oneMinus()); m.normalNode = normalize(transformNormalToView(n)); m.roughnessNode = mix(float(L.rough), float(0.6), film); m.metalnessNode = float(0); m.ior = 1.34; m.envMapIntensity = 1.6;
-  const mesh = sheeted(m, kind); mesh.renderOrder = 6; return mesh;
+  const mesh = sheeted(q, m, kind); mesh.renderOrder = 6; return mesh;
 }
 
 /** A frozen lake to look down into: cracks at several depths, trapped air, and whatever `beneath` holds. Weight opens fresh cracks in it. */
@@ -79,7 +80,7 @@ export function icesheet(q: Rect, clear = 0.75, beneath = true): Object3D {
   const look = Fn(() => {
     const d = normalize(eye).toVar(), into = d.xz.div(d.y.negate().add(0.28)).toVar(), s = surfaceAt(p0).toVar(), hurt = liquidAt(p0).w.toVar(), blue = vec3(0.012, 0.07, 0.105), light = vec3(0).toVar(), left = float(1).toVar();
     // Each layer is seen through the ice above it, slid along the line of sight.
-    for (let i = 0; i < 6; i++) { const z = 0.03 + i * i * 0.055, p = p0.add(into.mul(z)), c = crack(p.add(i * 7.3), 0.055 + 0.012 * i, float(0.02 + i * 0.012)).clamp(0, 1).mul(ramp(0.25, 0.7, noise(p.mul(0.047).add(i * 0.37)).g)), air = ramp(0.84, 0.95, noise(p.mul(0.5).add(i * 0.19)).r).mul(0.5), a = c.mul(0.5 - i * 0.05).add(air.mul(i % 2 ? 0.55 : 0.2)).clamp(0, 0.85); light.addAssign(mix(vec3(0.5, 0.72, 0.8), vec3(0.06, 0.24, 0.32), i / 6).mul(a).mul(left)); left.mulAssign(a.mul(0.8).oneMinus().mul(0.88)); }
+    for (let i = 0; i < 4; i++) { const z = 0.03 + i * i * 0.15, p = p0.add(into.mul(z)), c = crack(p.add(i * 7.3), 0.055 + 0.02 * i, float(0.02 + i * 0.02)).clamp(0, 1).mul(ramp(0.25, 0.7, noise(p.mul(0.047).add(i * 0.37)).g)), air = ramp(0.84, 0.95, noise(p.mul(0.5).add(i * 0.19)).r).mul(0.5), a = c.mul(0.56 - i * 0.08).add(air.mul(i % 2 ? 0.55 : 0.2)).clamp(0, 0.85); light.addAssign(mix(vec3(0.5, 0.72, 0.8), vec3(0.06, 0.24, 0.32), i / 4).mul(a).mul(left)); left.mulAssign(a.mul(0.8).oneMinus().mul(0.84)); }
     const deep = noise(p0.add(into.mul(3.2)).mul(0.035)).r, body = blue.mul(deep.mul(1.7).add(0.25)); light.addAssign(body.mul(left));
     if (beneath) { // Shades of things held fast, too far down to be sure of.
       const p = p0.add(into.mul(1.9)).toVar(), cell = floor(p.div(2.3)).toVar(), r = chance(cell), a = r.mul(6.28), o = p.div(2.3).sub(cell).sub(vec2(chance(cell, 1).mul(0.3).add(0.35), 0.5)).mul(2.3).toVar(), u = o.x.mul(a.cos()).add(o.y.mul(a.sin())).toVar(), v = o.y.mul(a.cos()).sub(o.x.mul(a.sin())).add(u.mul(2.4).add(r.mul(9)).sin().mul(0.09)).toVar();
@@ -91,7 +92,7 @@ export function icesheet(q: Rect, clear = 0.75, beneath = true): Object3D {
   })().toVar();
   const s = surfaceAt(p0), bump = vec2(noise(p0.mul(0.37)).r.sub(0.5), noise(p0.mul(0.31)).g.sub(0.5)).mul(0.1).add(vec2(noise(p0.mul(3.3)).r.sub(0.5), noise(p0.mul(3.7)).g.sub(0.5)).mul(look.w.mul(0.7).add(0.05)));
   m.colorNode = vec4(mix(look.xyz, vec3(0.7, 0.8, 0.86), look.w.mul(0.85)), 1); m.emissiveNode = look.xyz.mul(look.w.oneMinus()).mul(0.32); m.normalNode = normalize(transformNormalToView(normalize(vec3(bump.x, 1, bump.y)))); m.roughnessNode = mix(mix(float(0.09), float(0.03), s.x), float(0.75), look.w); m.metalnessNode = float(0); m.ior = 1.31; m.clearcoat = 0.6; m.clearcoatRoughness = 0.04; m.envMapIntensity = 1.5;
-  return sheeted(m, 'ice');
+  return sheeted(q, m, 'ice');
 }
 
 /** Dry grass over a rectangle. It bends with the wind and round the player, catches from its neighbours, curls black and falls to ash. */
@@ -123,5 +124,5 @@ export function scorch(q: Rect, base = 0x3b3026): Object3D {
   m.colorNode = vec4(mix(mix(col, col.mul(0.45), relief).mul(s.x.mul(0.5).oneMinus()), mix(vec3(0.008, 0.007, 0.007), vec3(0.16, 0.15, 0.145), ramp(0.55, 0.85, f.r)), l.w.mul(0.94)), 1);
   m.roughnessNode = mix(float(0.95), float(0.25), s.x.mul(0.8)); m.normalNode = normalize(transformNormalToView(normalize(vec3(n.r.sub(0.5).add(f.g.sub(0.5).mul(0.8)).mul(0.7), 1, n.g.sub(0.5).add(f.r.sub(0.5).mul(0.8)).mul(0.7)))));
   m.emissiveNode = Fn(() => { const ember = ramp(0.05, 1, s.w).mul(l.w).mul(noise(p.mul(0.3).add(clock.mul(0.03))).r.add(0.2)); return vec3(4.2, 0.62, 0.05).mul(ember).mul(veins.mul(1.1).add(0.05)); })();
-  return sheeted(m, 'scorch');
+  return sheeted(q, m, 'scorch');
 }

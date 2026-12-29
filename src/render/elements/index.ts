@@ -72,7 +72,7 @@ export class Elements {
   /** Before the picture is drawn. */
   update(sim: Sim, dt: number) {
     const P = sim.player, p = P.p; this.time += dt; clock.value = this.time % 1000; const w = sim.windAt(p); this.wind.lerp(new Vector3(w.x + 1.1, 0, w.z + 0.35), 1 - Math.exp(-dt * 2.5)); breeze.value.set(this.wind.x, this.wind.z); tread.value.set(p.x, p.y, p.z);
-    if (sim.cutscene === null && dt > 0) this.wade(sim, dt); if (dt > 0) for (const r of this.rapids) r.update(dt);
+    if (sim.cutscene === null && dt > 0) this.wade(sim, dt); if (dt > 0) for (const r of this.rapids) r.update(dt, p);
     this.fires.length = 0; this.hearths.begin(); for (const m of this.marks) if (m.f.spring) { const w = sim.matter.wells.find(q => q.s.id === m.f.spring); if (w) { m.f.power = w.lit ? Math.min(1, 0.45 + 0.55 * w.m / (w.s.full ?? 3)) : 0; this.loose.shown.add(w.s.id); } } const near = this.marks.map(m => ({ m, d: m.at.distanceToSquared(tread.value) })).filter(x => x.d < 75 * 75 && x.m.f.power > 0).sort((a, b) => a.d - b.d);
     const star = this.blaze ? near.find(x => x.m.f.great && x.d < 32 * 32)?.m ?? null : null; if (this.blaze) this.kindle(star, sim, dt);
     for (const { m } of near) { if (m !== star) for (let i = 0, n = m.f.great ? 4 : 1, z = n > 1 ? 0.24 * m.f.size : 0; i < n; i++) this.hearths.put({ x: m.at.x + Math.cos(i * 2.1 + m.seed) * z * (i ? 1 : 0), y: m.at.y, z: m.at.z + Math.sin(i * 2.1 + m.seed) * z * (i ? 1 : 0), size: m.f.size * (1 - i * 0.13), power: m.f.power, seed: m.seed + i * 0.31 }); this.fires.push({ own: m.f.unlit, p: m.at.clone().add(new Vector3(0, m.f.size * 0.9, 0)), colour: HOT, power: m.f.power * m.f.size ** 1.5 * 34, radius: 14 + m.f.size * 8, flicker: m.seed }); }

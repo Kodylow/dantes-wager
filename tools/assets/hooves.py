@@ -66,7 +66,7 @@ def solve(h, pose, hoof, curl):
     return W, P
 def clip(o, idx, marks, name, h, made, take, sway=.35, loop=True):
     """take: (file, from, to) for the man; he rides on the withers and his own sway is kept in part."""
-    frames, z, T = made; n = len(frames); rot, root, hips, feet = convert(take[0], take[1], take[2], ()); m = len(root); s = np.linspace(0, m - 1, n) if m < n * 1.6 else np.arange(n) * 1.; cut = lambda R: Q.concatenate([slerp(R, x) for x in s]).as_matrix()
+    frames, z, T = made; n = len(frames); rot, root = ({j: Q.from_quat(q).as_matrix() for j, q in take['rot'].items()}, take['root']) if isinstance(take, dict) else convert(take[0], take[1], take[2], ())[:2]; m = len(root); s = np.linspace(0, m - 1, n) if m < n * 1.6 else np.arange(n) * 1.; cut = lambda R: Q.concatenate([slerp(R, x) for x in s]).as_matrix()
     man = {j: cut(rot[j]) for j in rot if not any(k in j for k in ('Leg', 'Shin', 'Foot', 'Toe'))}; k = 10; e = .5 - .5 * np.cos(np.linspace(0, np.pi, k))
     for j, R in man.items():   # the end is led back to the beginning
         d = (Q.from_matrix(R[-1]).inv() * Q.from_matrix(R[0])).as_rotvec(); R[-k:] = (Q.from_matrix(R[-k:]) * Q.from_rotvec(d * e[:, None])).as_matrix()
@@ -75,7 +75,7 @@ def clip(o, idx, marks, name, h, made, take, sway=.35, loop=True):
     def add(node, path, v): sm.append({'input': T_, 'output': o.acc(v.astype('f4'), 'VEC3' if path == 'translation' else 'VEC4'), 'interpolation': 'LINEAR'}); ch.append({'sampler': len(sm) - 1, 'target': {'node': idx[node], 'path': path}})
     path = np.stack([z * 0, z * 0, z], 1); add('Root', 'translation', path); add('Hips', 'translation', place / h.rest['Hips'][1]); add('Horse', 'translation', np.stack([p['Horse'] for _, p in frames])); [add(j, 'rotation', quat(R)) for j, R in man.items()]
     for j in h.own: q = h.par[j]; add(j, 'rotation', quat(np.stack([(w[q].T if q in w else np.eye(3)) @ w[j] for w, _ in frames])))
-    dur = (n - 1) / 30; marks[name] = {'dur': round(dur, 3), 'hit': [], 'loop': loop, 'travel': [0, 0, round(float(z[-1]), 3)], 'root': np.round(path[:, [0, 2]], 3).tolist(), 'plant': {'left': [], 'right': []}}; o.g['animations'].append({'name': name, 'channels': ch, 'samplers': sm})
+    dur = (n - 1) / 30; marks[name] = {'dur': round(dur, 3), 'hit': take.get('hit', []) if isinstance(take, dict) else [], 'loop': loop, 'travel': [0, 0, round(float(z[-1]), 3)], 'root': np.round(path[:, [0, 2]], 3).tolist(), 'plant': {'left': [], 'right': []}}; o.g['animations'].append({'name': name, 'channels': ch, 'samplers': sm})
 def slerp(R, x): i = min(int(x), len(R) - 2); a = Q.from_matrix(R[i]); return Q.from_rotvec((a.inv() * Q.from_matrix(R[i + 1])).as_rotvec() * (x - i)) if False else a * Q.from_rotvec((a.inv() * Q.from_matrix(R[i + 1])).as_rotvec() * (x - i))
 def main(src, takes, out):
     h = Horse(src); o = Out(); idx = {}; marks = {}; o.g['animations'] = []; par = dict(PARENT) | {n: h.par[n] for n in h.own}
@@ -84,8 +84,10 @@ def main(src, takes, out):
         if par[n]: o.g['nodes'][idx[par[n]]].setdefault('children', []).append(idx[n])
     o.g['scenes'][0]['nodes'] = [0]; man = lambda t, a=0, b=1e9: (f'{takes}/{t}.npz', a, b); have = lambda t: os.path.exists(f'{takes}/{t}.npz')
     w = walk(h, 1.25, 1.4, lift=.10)
-    for name, made, take in (('centaur/stand', stand(h), 'cherub-idle_9'), ('centaur/stern', stand(h, 6.5), 'shade-folded_9'), ('centaur/walk', w, 'cherub-walk0_9'), ('centaur/march', w, 'shade-folded_9'), ('centaur/wade', walk(h, .7, 1.25, .68, .2, bob=.02, deep=.12), 'shade-surrender_9'), ('centaur/beard', stand(h, 6), 'centaur-beard_0'), ('centaur/draw', stand(h, 5), 'centaur-draw_0')):
+    for name, made, take in (('centaur/stand', stand(h), 'cherub-idle_9'), ('centaur/stern', stand(h, 6.5), 'shade-folded_9'), ('centaur/walk', w, 'cherub-walk0_9'), ('centaur/march', w, 'shade-folded_9'), ('centaur/wade', walk(h, .7, 1.25, .68, .2, bob=.02, deep=.12), 'shade-surrender_9')):
         if have(take): clip(o, idx, marks, name, h, made, man(take)); print(name, marks[name]['dur'], marks[name]['travel'])
         else: print('no take', take)
+    from keys import Rig, make; from damned import RIDERS; me = Rig(os.path.join(os.path.dirname(src) or '.', 'shade.glb'))   # these are drawn, on the bare man he was made from
+    for name, c in RIDERS.items(): r = make(me, c); clip(o, idx, marks, name, h, stand(h, c['sec']), dict(r, hit=c.get('hit', [])), sway=1, loop=c.get('loop', False)); print(name, marks[name]['dur'], 'short', round(r['short'], 2))
     o.save(out); json.dump(marks, open(os.path.splitext(out)[0] + '.json', 'w'), separators=(',', ':'))
 if __name__ == '__main__': main(*sys.argv[1:4])

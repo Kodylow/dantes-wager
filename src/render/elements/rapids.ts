@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, MeshPhysicalNodeMaterial, RGBAFormat } from 'three/webgpu';
 import { F, type Course } from '../../sim/elements/flow.ts';
 import { noiseTexture } from '../fx/noise.ts';
+import { bounded, metresAt, solidAt } from './screen.ts';
 import { tsl, type N } from '../post/nodes.ts';
 import { liquidAt } from './field.ts';
 import { clock } from './ground.ts';
 import { ramp } from './gpu.ts';
-const { cameraPosition, cameraProjectionMatrixInverse, exp, float, Fn, fract, getViewPosition, length, mix, normalize, positionGeometry, positionWorld, screenUV, texture, transformNormalToView, vec2, vec3, vec4, viewportDepthTexture, viewportSharedTexture } = tsl;
+const { cameraPosition, exp, float, Fn, fract, length, mix, normalize, positionGeometry, positionWorld, screenUV, texture, transformNormalToView, vec2, vec3, vec4 } = tsl;
 const noise = (p: N): N => texture(noiseTexture(), p);
 
 /** Running water, drawn from the rules' own columns: its skin is carried along with it, it whitens where it is quick or thrown about, and thins away at its edge. */
@@ -27,17 +28,19 @@ export class Rapids {
       const q = positionWorld.xz.toVar(), s = at(q).toVar(), e = cell, tilt = vec2(at(q.add(vec2(e, 0))).x.sub(at(q.sub(vec2(e, 0))).x), at(q.add(vec2(0, e))).x.sub(at(q.sub(vec2(0, e))).x)).div(e * 2).clamp(-1.5, 1.5).toVar(), sp = length(s.zw).toVar(), r = ripple(q, s.zw).toVar();
       return vec4(tilt.add(r.xy.mul(ramp(0, 2.2, sp).mul(0.55).add(0.13))), r.z, sp);
     })().toVar();
-    const n0 = normalize(vec3(look.x.negate(), 1, look.y.negate())), metres = (q: N) => length(getViewPosition(q, viewportDepthTexture(q).r, cameraProjectionMatrixInverse));
+    const n0 = normalize(vec3(look.x.negate(), 1, look.y.negate()));
     const under = Fn(() => {
-      const here = positionWorld.distance(cameraPosition).toVar(), bent = screenUV.add(look.xy.mul(vec2(0.045, -0.045)).div(here.mul(0.22).add(0.6))).clamp(0.002, 0.998).toVar(), far = metres(bent).sub(here).toVar(), to = far.greaterThan(0).select(bent, screenUV).toVar(), depth = metres(to).sub(here).max(0).toVar(), q = positionWorld.xz, s = at(q).toVar();
-      const bed = viewportSharedTexture(to).rgb.mul(exp(vec3(1.1, 0.42, 0.34).mul(depth).negate())).mul(0.78), churn = ramp(1.1, 3.4, look.w).max(ramp(0.25, 0.9, length(look.xy)).mul(ramp(0.5, 1.6, look.w))).max(ramp(0.16, 0.03, s.y).mul(ramp(0.25, 1, look.w)).mul(0.7)).max(ramp(0.05, 0.2, liquidAt(q).y.abs().mul(2)));
+      const here = positionWorld.distance(cameraPosition).toVar(), bent = screenUV.add(look.xy.mul(vec2(0.045, -0.045)).div(here.mul(0.22).add(0.6))).clamp(0.002, 0.998).toVar(), far = metresAt(bent).sub(here).toVar(), to = far.greaterThan(0).select(bent, screenUV).toVar(), depth = metresAt(to).sub(here).max(0).toVar(), q = positionWorld.xz, s = at(q).toVar();
+      const bed = solidAt(to).mul(exp(vec3(1.1, 0.42, 0.34).mul(depth).negate())).mul(0.78), churn = ramp(1.1, 3.4, look.w).max(ramp(0.25, 0.9, length(look.xy)).mul(ramp(0.5, 1.6, look.w))).max(ramp(0.16, 0.03, s.y).mul(ramp(0.25, 1, look.w)).mul(0.7)).max(ramp(0.05, 0.2, liquidAt(q).y.abs().mul(2)));
       const foam = ramp(float(0.86).sub(churn.mul(0.62)), float(1.02).sub(churn.mul(0.45)), look.z).mul(ramp(0.02, 0.2, churn)); return vec4(bed.add(vec3(0.004, 0.018, 0.022)), foam.mul(0.85));
     })().toVar();
     m.colorNode = vec4(mix(vec3(0.004, 0.018, 0.022), vec3(0.6, 0.67, 0.69), under.w), 1); m.emissiveNode = under.xyz.mul(under.w.oneMinus()); m.normalNode = normalize(transformNormalToView(n0)); m.roughnessNode = mix(float(0.07), float(0.65), under.w); m.metalnessNode = float(0); m.ior = 1.34; m.envMapIntensity = 1.6;
     m.opacityNode = ramp(0.012, 0.05, at(positionWorld.xz).y); m.alphaTest = 0.02;
-    this.mesh = new Mesh(g, m); this.mesh.name = m.name; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 6; this.update(1);
+    this.mesh = new Mesh(g, m); this.mesh.name = m.name; const z = c.s.zone; bounded(this.mesh, z.c.x, z.c.y, z.c.z, z.h.x + 1, z.h.y + 2, z.h.z + 1); this.mesh.receiveShadow = true; this.mesh.renderOrder = 6; this.update(1);
   }
-  update(dt: number) {
+  /** `near`: where he stands. Beyond a hundred metres the mist has it, and it is not drawn. */
+  update(dt: number, near?: { x: number; z: number }) {
+    if (near) { const z = this.c.s.zone; this.mesh.visible = Math.hypot(Math.max(0, Math.abs(near.x - z.c.x) - z.h.x), Math.max(0, Math.abs(near.z - z.c.z) - z.h.z)) < 100; if (!this.mesh.visible) return; }
     const { c, y, wet, vx, vz, data } = this, { w } = c, k = this.first ? 1 : 1 - Math.exp(-dt * 14), H = DataUtils.toHalfFloat; this.first = false;
     for (let j = 0; j < y.length; j++) {
       const h = c.deep[j]; let to = c.rise[j] + h;
