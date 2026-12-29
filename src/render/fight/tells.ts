@@ -54,7 +54,7 @@ export class Openings {
     m.colorNode = Fn(() => {
       // Heat leaving the body: threads that climb and tear, brightest low and close, gone above the head. It never closes into a shape.
       const x = uv().x.sub(0.5).mul(2).toVar(), y = uv().y.toVar(), t = E.clock, warp = noise().sample(vec2(x.mul(0.12).add(f.z), y.mul(0.2).sub(t.mul(0.21)))).r.sub(0.5).mul(0.7), wx = x.add(warp.mul(y.add(0.2))), thread = noise().sample(vec2(wx.mul(0.42).add(f.z.mul(3)), y.mul(0.13).sub(t.mul(0.34)))).toVar();
-      const girth = ramp(0.95, 0.15, x.abs().add(y.mul(0.35))), rise = ramp(0, 0.16, y).mul(ramp(1, 0.25, y)), fine = ramp(0.5, 0.95, thread.b).mul(0.9).add(ramp(0.5, 0.9, thread.r).mul(0.4)), light = girth.mul(rise).mul(fine).mul(f.x).mul(E.clear()).toVar();
+      const girth = ramp(0.8, 0.05, x.abs().add(y.mul(0.35))).pow(1.4), rise = ramp(0, 0.16, y).mul(ramp(1, 0.25, y)), fine = ramp(0.5, 0.95, thread.b).mul(0.9).add(ramp(0.5, 0.9, thread.r).mul(0.4)), light = girth.mul(rise).mul(fine).mul(f.x).mul(E.clear()).toVar();
       return vec4(mix(vec3(1.7, 0.42, 0.1), vec3(2, 1.25, 0.6), light).mul(light).mul(0.95), light.mul(0.25));
     })();
     return m;

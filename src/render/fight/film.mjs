@@ -8,6 +8,7 @@ const film = async ({ want, mood, every, view, cols, span, wrap }) => {
   const g = window.__g, { LEVELS } = await import('/src/levels/index.ts'), { Kit, level, at, ASHEN } = await import('/src/levels/kit.ts'), { NO_INPUT } = await import('/src/sim/types.ts');
   const MOODS = { grey: { sky: 0x6d7078, fog: 0x6d7078, fogDensity: 0.004, key: 0xfff0dc, keyDir: at(-0.5, 0.8, 0.3), ambient: 0x8088a0, accent: 0x302820, weather: 'none', sun: 4 }, dark: LEVELS.limbo.mood, snow: LEVELS.cocytus.mood, ashen: ASHEN };
   const U = 'umbra', tap = (n, at, len = 2) => n >= at && n < at + len, foe = (id, t = 0) => s => { s.enemies[0].act = null; s.fight.start(s.enemies[0], id); s.enemies[0].act.t = t; }, break_ = s => { const e = s.enemies[0]; e.poise = 0; s.fight.shatter(e); };
+  const hold = (s, element, phase) => { s.player.hand = { element, size: 1, heat: 0, t: 0, phase, from: { x: 1.5, y: 0.1, z: -1.9 }, foe: null, carried: false, shot: null, warm: 0 }; };
   /** `skip`: ticks run before filming. `hold`: foes never choose for themselves. */
   const CLIPS = {
     light: { n: 60, foes: [[U, 2]], pre: s => { s.enemies[0].state = 'stagger'; s.enemies[0].t = 9; s.player.act = null; }, run: n => ({ attack: tap(n, 2) || tap(n, 20) || tap(n, 38) }) },
@@ -38,10 +39,11 @@ const film = async ({ want, mood, every, view, cols, span, wrap }) => {
     leap: { n: 66, skip: 6, foes: [['hound', 4.6]], pre: foe('leap'), run: () => ({}) },
     snap: { n: 40, skip: 4, foes: [['hound', 1.8]], pre: foe('snap'), run: () => ({}) },
     ledge: { n: 104, edge: 2.7, foes: [[U, 1.8]], pre: break_, run: n => ({ attack: tap(n, 2) }) },
-    // What the hero holds, take to blade: written into the sim's state as the sim will write it.
-    ...Object.fromEntries(['fire', 'ice', 'wind', 'earth', 'water', 'light', 'dark'].map(el => [el, { n: 150, foes: [[U, 2.4]], pre: s => { s.enemies[0].state = 'stagger'; s.enemies[0].t = 9; }, run: (n, s) => { const [phase, t] = n < 24 ? ['take', n] : n < 70 ? ['hold', n - 24] : n < 90 ? ['set', n - 70] : ['', 0]; s.player.hand = phase ? { element: el, size: Math.min(1, n / 40), heat: n / 70, t: t / 60, phase } : null; return { heavy: tap(n, 95) }; } }])),
-    throw: { n: 40, foes: [[U, 5]], run: (n, s) => { s.player.hand = n < 20 ? { element: 'fire', size: 1, heat: 0.3, t: n / 60, phase: 'hold' } : n < 30 ? { element: 'fire', size: 1, heat: 0.3, t: (n - 20) / 60, phase: 'throw' } : null; return {}; } },
-    spare: { n: 200, foes: [[U, 2]], pre: s => { break_(s); s.enemies[0].poise = 0; }, run: (n, s) => { const e = s.enemies[0]; s.fight.token = 9; if (n < 100) { e.state = 'kneel'; e.act = null; e.t = 9; e.mercy = Math.max(0, (n - 40) / 60); } if (n === 0) window.__g.fx.event({ t: 'kneel', target: e.id, p: { ...e.p } }); if (n === 100) { e.mercy = 1; e.state = 'dead'; e.t = 0; window.__g.fx.event({ t: 'spare', target: e.id, p: { ...e.p } }); } return {}; } },
+    // What the hero holds, written into the sim's state as the sim writes it: drawn in, held until it is nearly too hot, laid on a heavy blow.
+    ...Object.fromEntries(['fire', 'ice', 'wind', 'earth', 'water', 'light'].map(el => [el === 'light' ? 'lucia' : el, { n: 126, foes: [[U, 2.4]], pre: s => { s.enemies[0].state = 'stagger'; s.enemies[0].t = 9; hold(s, el, 'take'); }, run: (n, s) => { const h = s.player.hand; if (h && h.phase === 'hold' && !h.carried) { h.heat = Math.min(0.8, n / 62); h.size = n < 30 ? 1 : n < 45 ? 2 : 3; } return { heavy: tap(n, 70), hand: n < 90 }; } }])),
+    throw: { n: 40, foes: [[U, 5]], pre: s => hold(s, 'fire', 'hold'), run: () => ({}) },
+    burst: { n: 40, foes: [[U, 5]], pre: s => { hold(s, 'fire', 'hold'); s.player.hand.heat = 0.8; s.player.hand.size = 3; }, run: (n, s) => { if (n === 14 && s.player.hand) s.player.hand.heat = 1; return { hand: true }; } },
+    spare: { n: 200, foes: [[U, 2]], pre: s => { break_(s); s.enemies[0].poise = 0; }, run: (n, s) => { const e = s.enemies[0]; if (n < 100) { e.state = 'kneel'; e.act = null; e.t = 9; e.mercy = Math.max(0, (n - 40) / 60); } if (n === 0) window.__g.fx.event({ t: 'kneel', target: e.id, p: { ...e.p } }); if (n === 100) { e.mercy = 1; e.spared = true; e.hp = 0; e.state = 'dead'; e.t = 0; window.__g.fx.event({ t: 'spare', target: e.id, p: { ...e.p } }); } return {}; } },
     judge: { n: 130, foes: [[U, 1.6]], pre: break_, run: (n, s) => { const e = s.enemies[0]; if (n < 20) e.state = 'kneel'; if (n === 20) { e.state = 'broken'; e.t = 3; } return { attack: tap(n, 21) }; } },
     guard: { n: 34, skip: 4, foes: [[U, 1.9]], pre: s => { foe('high', 0.8)(s); s.player.guard = 10; }, run: () => ({ parry: true }) },
   };

@@ -27,7 +27,7 @@ export function torn(E: Env): MeshBasicNodeMaterial {
     const flake = vec4(mix(E.fog, leaf.mul(face.mul(0.8).add(0.4)).add(cold).add(mix(E.ambient, E.key, 0.5).mul(0.035)), clear).mul(whole).add(vec3(2.6, 0.72, 0.16).mul(rim.mul(heat).mul(1.5).add(heat.mul(whole).mul(0.025))).mul(clear)), whole).mul(lens);
     // Ink: dense at the head, drawn into threads behind.
     const threads = noise().sample(vec2(uv().x.mul(0.16).add(at.x).sub(u.mul(0.1)), uv().y.mul(0.17).add(at.y))).toVar(), trunk = p.y.abs().oneMinus().sub(ramp(1, 0, uv().x).mul(0.45)).add(threads.r.sub(0.5).mul(0.95)).sub(u.mul(0.75)), ends = ramp(0, 0.55, uv().x).mul(ramp(1, 0.62, uv().x)), dens = ramp(0.06, 0.42, trunk).mul(ends).mul(ramp(1, 0.4, p.y.abs())).mul(left.mul(2).min(1)).mul(col.a).mul(lens).mul(ramp(-0.02, 0.2, positionWorld.y.sub(floor))).toVar();
-    const lit = threads.g.sub(0.45).max(0).mul(0.09), brim = ramp(0.05, 0.3, dens).mul(ramp(0.75, 0.3, dens)).mul(left), wisp = vec4(mix(E.fog, col.rgb.add(vec3(0.2, 0.28, 0.42).mul(brim)).add(mix(E.ambient, E.key, 0.4).mul(lit)), clear).mul(dens), dens);
+    const lit = threads.g.sub(0.45).max(0).mul(0.09), brim = ramp(0.52, 0.85, threads.b.mul(0.6).add(threads.g.mul(0.5))).mul(left), wisp = vec4(mix(E.fog, col.rgb.add(vec3(0.13, 0.17, 0.24).mul(brim)).add(mix(E.ambient, E.key, 0.4).mul(lit)), clear).mul(dens), dens);
     return select(kind.lessThan(0.5), flake, wisp);
   })();
   return m;

@@ -3,7 +3,8 @@
  *
  *  Names looked for: every `Cue.id` in cue.ts, and for moving about `<who>/idle`, `<who>/walk/<way>`, `<who>/run/<way>`, `hero/sprint`, `hero/dodge/<way>`, where way is f fr r br b bl l fl.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
-import { BoxGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
+import { BoxGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Uint32BufferAttribute, Vector3, type AnimationClip, type BufferGeometry, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
+import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { attribute, float, mx_noise_float, normalView, positionViewDirection, smoothstep, time, uniform, vec3 } from 'three/tsl';
 import { clipIds, makeRig, marksOf, type BodyId, type Marks, type Rig } from '../assets/index.ts';
 import type { Cue } from './cue.ts';
@@ -44,14 +45,20 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial): MeshStandardNodeMa
   const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), edge = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0), flash = uniform(0).onObjectUpdate(({ object }) => of(object)?.flash ?? 0);
   const smoke = mx_noise_float(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).mul(0.62).add(mx_noise_float(grain.mul(27)).mul(0.3)).add(0.5).clamp(0.02, 0.98), rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), left = smoke.sub(gone); m.maskNode = left.greaterThan(0);
   const burn = smoothstep(0.12, 0.0, left).mul(smoothstep(0.0, 0.05, dis)), rim = float(1).sub(normalView.dot(positionViewDirection).abs()), thin = rim.pow(4), wide = rim.pow(2);
-  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.14)).add(wide.mul(heat).mul(0.2))).add(vec3(0.05, 0.055, 0.075).mul(rim.pow(3))).add(vec3(1.0, 0.82, 0.62).mul(flash).mul(wide.mul(0.3).add(0.02)));
+  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.14)).add(wide.mul(heat).mul(0.2))).add(vec3(0.05, 0.055, 0.075).mul(id === 'hero' ? 1.7 : 1).mul(rim.pow(3))).add(vec3(1.0, 0.82, 0.62).mul(flash).mul(wide.mul(0.3).add(0.02)));
   const e = EYES[id]; if (e) { const p = vec3(grain.x.abs().sub(e[3]), grain.y.sub(e[1]), grain.z.sub(e[2])), d = p.mul(vec3(1, 1.5, 0.55)).length(); light = light.add(glow.mul(smoothstep(0.022, 0.004, d).mul(3.2).add(smoothstep(0.05, 0.0, d).mul(0.35)))); }
   m.emissiveNode = light; m.envMapIntensity = src.envMapIntensity; mats.set(id, m); return m;
+}
+/** More triangles than anyone can see from behind a hero cost the same again in every shadow map. */
+const ENOUGH = 26000; let trim = false; void MeshoptSimplifier.ready.then(() => { trim = true; }, () => {});
+function thin(g: BufferGeometry, at: Float32Array) {
+  const ix = g.index, n = g.getAttribute('normal'), uv = g.getAttribute('uv'); if (!trim || !ix || ix.count / 3 < ENOUGH * 1.3 || !n || !uv) return; const more = new Float32Array(n.count * 5); for (let i = 0; i < n.count; i++) more.set([n.getX(i), n.getY(i), n.getZ(i), uv.getX(i), uv.getY(i)], i * 5);
+  const [out] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(ix.array), at, 3, more, 5, [0.25, 0.25, 0.25, 0.6, 0.6], null, ENOUGH * 3, 0.01, []); if (out.length > 3000) g.setIndex(new Uint32BufferAttribute(out, 1));
 }
 /** Where each point is on the body at rest, in metres: the file packs positions into its own units. */
 function grain(m: SkinnedMesh) {
   if (m.geometry.getAttribute('grain')) return; const p = m.geometry.getAttribute('position'), out = new Float32Array(p.count * 3), v = new Vector3(); m.skeleton.update();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld).toArray(out, i * 3); } m.geometry.setAttribute('grain', new Float32BufferAttribute(out, 3));
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld).toArray(out, i * 3); } thin(m.geometry, out); m.geometry.setAttribute('grain', new Float32BufferAttribute(out, 3));
 }
 let leather: MeshStandardNodeMaterial | null = null;
 
@@ -185,8 +192,5 @@ export class Skin {
   /** Tells the procedural pose where this body has its feet, so that it can take them over without a slip. */
   feet(o: Pose) { for (let i = 0; i < 2; i++) { const p = this.gp[this.n.get(`${SIDES[i]}Foot`)!], f = P.foot[i]; o[f] = p.x; o[f + 1] = 0.08; o[f + 2] = p.z; } }
   set cast(on: boolean) { this.model.traverse(o => { if ((o as Mesh).isMesh) o.castShadow = on; }); }
-  /** How far the cloak has blown up past the shoulders of an upright body, 0 to 1. */
-  get flown() { const c = this.rig.root.getObjectByName('Cape2_3'); if (!c) return 0; const b = this.rig.bone('Chest').matrixWorld.elements; return b[5] < 0.45 ? 0 : clamp((c.matrixWorld.elements[13] - b[13] + 0.12) * 3.5); }
-  /** The cloak goes with the back as one piece: for a body rolled into a ball. */ wrap() { this.rig.reset(); }
   get flash() { return this.look.flash ?? 0; } set flash(v: number) { this.look.flash = v; }
 }

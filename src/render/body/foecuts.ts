@@ -217,7 +217,7 @@ const wounds = (who: string, base: Required<Key>, rest: Stance, k = 1) => {
     [0.44, { ...SLUMP, y: 0.49, ch: [-0.55, 0.05, 0.06], hd: [-0.55, 0.1, 0.1] }], [0.62, SLUMP], [0.9, { ...SLUMP, pr: [-0.02, 0, -0.05], ch: [-0.34, -0.08, -0.1], hd: [-0.2, -0.15, -0.16] }],
     [1.2, { ...KNEES, y: 0.56, pr: [-0.3, 0.1, 0], ch: [-0.4, 0, 0], hd: [0.4, 0, 0], FR: [0.17, 0.08, -0.26], fp: [1.2, 0] }], [1.45, { FL: [-0.18, 0.08, 0.24], FR: [0.16, 0.08, -0.24] }]], { own: true, rest: [0.62, 0.9], lead: 0 });
   // Gripped at the breast and lifted: thrown back over the hand, legs with nothing under them. The Actor kicks them.
-  const hang: Beat = { y: 0.95, pr: [0.24, 0, 0.05], ch: [0.52, 0, 0.05], hd: [0.45, 0.15, 0.1], L: [-0.2, 1.4, -0.36], R: [0.6, 1.2, 0.14], b: [0.4, -0.85, 0.2], FL: [-0.13, 0.12, 0.06], FR: [0.14, 0.2, -0.1], fp: [0.9, 0.7], curl: [0.6, 1] };
+  const hang: Beat = { y: 0.95, pr: [0.16, 0, 0.05], ch: [0.32, 0.1, 0.06], hd: [0.12, 0.2, 0.16], L: [-0.2, 1.4, -0.36], R: [0.6, 1.2, 0.14], b: [0.4, -0.85, 0.2], FL: [-0.13, 0.12, 0.06], FR: [0.14, 0.2, -0.1], fp: [0.9, 0.7], curl: [0.6, 1] };
   out[`${who}/held`] = M([[0, { ...hang, ch: [-0.2, 0, 0], hd: [-0.4, 0, 0], L: [-0.44, 1.3, -0.4], R: [0.5, 1.3, -0.4], b: [0.6, 0.3, -0.6] }], [0.16, { ...hang, ch: [0.7, 0, 0.05], hd: [0.7, 0, 0] }], [0.4, hang], [1, hang]], { own: true, lead: 0 });
   // Beaten, not broken: it goes down on its own weight, one knee and then the other, and stays.
   const bow: Beat = { ...KNEES, y: 0.47, pr: [-0.05, 0, 0], ch: [-0.34, 0, 0.03], hd: [-0.6, 0, 0.04], L: [-0.24, 0.8, -0.16], R: [0.36, 0.84, -0.06], b: [0.35, -0.5, -0.75], curl: [0.3, 1] };

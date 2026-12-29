@@ -68,11 +68,11 @@ export class FoeReader {
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
     if (st === 'dead') {
       if (this.fin) { const F = FINISH[this.fin]; return cue(`finish/${this.fin}/foe`, F.kill + e.t, F.dur + 1, F.stops.map(s => s.at)); }
-      if (this.in === 0 || !this.how) { const r = e.pain?.react, far = Math.hypot(e.push.x, e.push.z); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; }
+      if (this.in === 0 || !this.how) { const r = e.pain?.react, far = Math.hypot(e.push?.x ?? 0, e.push?.z ?? 0); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; }
       return cue(`${who}/death/${this.how}`, e.t, 3);
     }
     this.fin = null; this.how = '';
-    if (e.act) { const m = movesOf(e)[e.act.id]; return cue(`${who}/${clipOf(e.act.id)}`, e.act.t, m.dur, who === 'archer' && e.act.id === 'shot' ? [T.archer.loose] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
+    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id)}`, e.act.t, m.dur, who === 'archer' && e.act.id === 'shot' ? [T.archer.loose] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
     switch (st) {
       case 'launch': case 'fall': return cue(`${who}/${st}`, this.in, 1);
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);
