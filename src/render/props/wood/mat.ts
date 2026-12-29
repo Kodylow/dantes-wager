@@ -16,7 +16,7 @@ const make = (h: F, k: number, stain: F, rough: number, flat = false) => { const
 const pw = positionWorld as unknown as Node<'vec3'>;
 const barkN = mx_noise_float(pw.mul(vec3(5.5, 0.9, 5.5))) as unknown as F, stoneN = mx_fractal_noise_float(pw.mul(vec3(1.3, 2.4, 1.3)), 4) as unknown as F, earthN = mx_fractal_noise_float(pw.mul(3.1), 4) as unknown as F;
 export const bark = make(barkN.mul(0.06), 1, barkN.mul(0.5).add(0.95), 0.95);
-export const stone = make(stoneN.mul(0.12), 1, stoneN.mul(0.55).add(0.95), 0.9);
+export const stone = make(stoneN.mul(0.07), 1, stoneN.mul(0.3).add(1), 0.9);
 export const earth = make(earthN.mul(0.05), 1, earthN.mul(0.45).add(0.95), 1);
 export const leaf = (() => { const m = new MeshStandardNodeMaterial({ roughness: 0.9, side: DoubleSide }); m.colorNode = vc; return m; })();
 /** Crowns of the great trees: broad rags eaten into leaves, so that no edge is ever straight. */

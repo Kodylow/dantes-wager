@@ -7,7 +7,8 @@ import { WoodKit } from './wood/build.ts';
  *  Going out is -Z along x = 0, over to x = 86, up the cliff at x = 4; the flight comes home down x = -50. */
 const k = new WoodKit(), enemies: EnemySpawn[] = [], triggers: Trigger[] = [];
 const umbra = (id: string, group: string, x: number, y: number, z: number, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id, kind: 'umbra', p: at(x, y, z), yaw, group, ...o });
-const brute = (id: string, group: string, x: number, y: number, z: number, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id, kind: 'brute', p: at(x, y, z), yaw, group, ...o });
+const hound = (id: string, group: string, x: number, y: number, z: number, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id, kind: 'hound', p: at(x, y, z), yaw, group, ...o });
+const archer = (id: string, group: string, x: number, y: number, z: number, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id, kind: 'archer', p: at(x, y, z), yaw, group, ...o });
 
 // --- I. Midway: the clearing where Dante wakes, and the first verbs ----------------------------
 k.put('ground', 0, 0, 1, 64, 54, 5);                                   // z 28 .. -26
@@ -42,14 +43,14 @@ k.thicket(31.5, -2, -117.5, 3, 65, 12); k.thicket(-31.5, -2, -117.5, 3, 65, 12);
 k.thicket(-22, -2, -149, 20, 3, 10); k.thicket(22, -2, -149, 20, 3, 10);
 k.put('stone', -11, 1.4, -116, 3, 2.4, 4, { yaw: 0.4 }); k.put('log', 12, -0.9, -124, 9, 1.1, 1.4, { yaw: -0.5 });
 for (const [x, z, w] of [[-20, -96, 4], [17, -98, 3.6], [23, -117, 4.4], [-24, -128, 3.8], [-14, -139, 3.2], [15, -138, 4]]) k.giant(x, -2, z, w);
-umbra('a1', 'a', -3, -2, -124, 0); umbra('a2', 'a', 5, -2, -128, 0.4);
+hound('a1', 'a', -1, -2, -125, 3.1);                                     // one lean thing alone: the first blade to turn is a low leap
 k.go('fight', 0, -2, -124);
 k.go('run', 0, -2, -145);
 k.slope(0, -2, -147, 0, 6, -181, 22);
 k.root(-3, 1.4, -161.5, 15, 1); k.go('run', 0, 2.9, -167);
 k.put('slope', 0, 6, -187.5, 36, 14, 8);                               // the shelf, z -180.5 .. -194.5
 k.put('stone', -12, 8.6, -187, 2.6, 2.6, 4, { climb: true });
-umbra('b1', 'b', -6, 6, -188, 3.1); umbra('b2', 'b', 7, 6, -190, 3.1);
+umbra('b1', 'b', 2, 6, -190, 3.1);
 k.go('fight', 0, 6, -187);
 k.put('cliff', 0, 13, -201.5, 36, 14, 12, { climb: true }); k.go('climb', 0, 13, -197.5);
 k.put('rock', 0, 17.5, -214, 22, 11, 16); k.put('rock', -14, 27, -216, 14, 15, 26); k.put('rock', 14, 25, -217, 14, 15, 24); // her ledge, and the cleft she keeps
@@ -59,7 +60,7 @@ k.put('rock', 23.5, 13.4, -202, 4.6, 4.4, 20); k.go('run', 23.5, 13.4, -202);
 k.put('rock', 30.5, 12.6, -204, 4, 4, 20); k.go('run', 30.5, 12.6, -204);
 k.log(35.5, -204, 45, -204, 12.6, 1.8); k.go('run', 36.5, 12.6, -204); k.go('run', 43.5, 12.6, -204);
 k.put('rock', 49.5, 12.2, -204, 5, 6, 20); k.go('run', 49, 12.2, -204);
-k.go('leap', 63, -8, -207, 1.6);
+k.go('leap', 63, -8, -207, 7);
 
 // --- III. The sunken wood ----------------------------------------------------------------------
 k.put('ground', 86, -8, -248.5, 64, 113, 5);                           // z -192 .. -305
@@ -67,7 +68,7 @@ k.thicket(55, -8, -248.5, 3, 113, 7); k.thicket(117.5, -8, -248.5, 3, 113, 14); 
 k.root(71, -8, -215, 10, 1, -0.7); k.go('run', 77, -8, -221);
 k.put('stone', 77, -4.6, -232, 3, 3, 4, { climb: true }); k.put('log', 95, -6.9, -224, 10, 1.1, 1.4, { yaw: 0.6 });
 for (const [x, z, w] of [[66, -226, 4.4], [104, -211, 4], [109, -234, 4.6], [70, -247, 3.8], [103, -250, 3.4], [66, -268, 4.4], [110, -281, 4], [74, -287, 3.6], [102, -296, 3.8]]) k.giant(x, -8, z, w);
-umbra('c1', 'c', 83, -8, -229, 0.6); umbra('c2', 'c', 89, -8, -231, 0.4); umbra('c3', 'c', 86, -8, -235, 0);
+hound('c1', 'c', 83, -8, -229, 0.6); hound('c2', 'c', 90, -8, -234, 0.4);
 k.go('fight', 86, -8, -231);
 k.tree(90, -8, 5, -246, 6); k.go('climb', 90, 5, -246);
 k.tree(90, -8, 5.5, -254.6, 4.4); k.go('run', 90, 5.5, -254.6);
@@ -83,15 +84,17 @@ k.put('trunk', 99.5, 11, -266, 6, 6, 19); k.put('trunk', 99.5, 40, -266, 4.6, 4.
 k.put('cliff', 86, 10, -322, 48, 34, 20, { climb: true });              // z -305 .. -339
 k.go('run', 88, 10, -308);
 k.put('stone', 75, 13, -322, 3, 3, 4, { climb: true, yaw: 0.3 }); k.put('stone', 99, 12.4, -328, 2.6, 4, 4, { climb: true, yaw: -0.4 });
-brute('d1', 'd', 86, 10, -328, 3.1); umbra('d2', 'd', 80, 10, -326, 3.1);
+archer('d1', 'd', 90, 10, -336, 3.1); umbra('d2', 'd', 82, 10, -330, 3.1);
 k.go('fight', 86, 10, -326); k.go('run', 86, 10, -336);
 k.put('floor', 86, 7, -371.5, 22, 66, 3);
 k.put('bank', 75, 24, -371.5, 4, 65, 20); k.put('bank', 97, 24, -371.5, 4, 65, 20);
 for (let i = 0; i < 5; i++) { const z = -348 - 13 * i, y = 10.9 + 0.9 * i; k.put('cliff', 86, y, z, 18, 8, 8, { climb: true }); k.go('run', 86, y, z); }
 k.put('cliff', 86, 20, -420, 34, 32, 16, { climb: true }); k.go('climb', 86, 20, -406); // z -404 .. -436
 k.put('rock', 86, 27, -443, 40, 14, 24);                                // the lion's rock
-k.put('stone', 77, 23.4, -426, 3, 3, 5, { climb: true, yaw: 0.2 }); k.put('stone', 95, 23, -414, 3.4, 2.4, 5, { climb: true, yaw: -0.3 }); k.put('stone', 90, 21.1, -430, 5, 1, 2, { yaw: 0.5 });
-umbra('e1', 'e', 94, 20, -430, 3.1, { dormant: true }); umbra('e2', 'e', 80, 20, -432, 3.1, { dormant: true });
+k.put('stone', 71, 23.4, -431, 2.6, 2.6, 5, { climb: true, yaw: 0.2 }); k.put('stone', 101, 23, -423, 2.4, 2.4, 5, { climb: true, yaw: -0.3 });
+// His charge: down off the rock, three times across the court, and back up to roar. Weight, not flesh: nothing cuts him.
+k.mover(k.put('hidden', 86, 30, -438.6, 2.6, 2.6, 3, { id: 'lion-body' }), [at(0, 0, 0), at(6, -7, 8), at(-10, -7, 26), at(-6, -7, 8), at(11, -7, 25.5), at(4, -7, 8)], { id: 'lion', mode: 'loop', speed: 12, pause: 1.3, off: true, hit: { damage: 26, knock: 9 } });
+hound('e1', 'e', 98, 20, -431, 3.1, { dormant: true });
 k.go('run', 84, 20, -417); k.go('run', 71.5, 20, -418);
 k.put('cliff', 48.5, 13, -418.5, 45, 12, 20, { climb: true });          // the sill below: a missed leap costs a climb, not a life
 k.put('rock', 57.5, 19.4, -418, 7, 6, 26, { climb: true }); k.go('gust', 57.5, 19.4, -418);
@@ -103,25 +106,25 @@ k.go('gust', 26, 18, -421, 1.6); k.go('run', 16, 18, -432);
 k.put('cliff', 10, 30, -450, 40, 10.2, 26, { climb: true }); k.go('climb', 16, 30, -447.5);
 k.go('run', 0, 30, -449);
 k.put('rock', 4, 41, -461, 46, 12, 36); k.tree(-6, 30, 41.3, -453.2, 3.4); k.go('climb', -6, 41.3, -453.2); k.go('run', -4, 41, -459);
-umbra('f1', 'f', 8, 41, -460, -1.57); umbra('f2', 'f', 14, 41, -462, -1.57);
-k.go('fight', 10, 41, -461);
+umbra('f1', 'f', 12, 41, -462.5, -1.57);
+k.go('fight', 10, 41, -462.5);
 k.put('rock', 4, 52, -474, 46, 14.2, 40); k.tree(20, 41, 52.3, -465.2, 3.4); k.go('climb', 20, 52.3, -465.2); k.go('run', 18, 52, -471);
 k.go('run', 6, 52, -477);
 k.put('cliff', 4, 64, -506, 48, 50, 50, { climb: true }); k.go('climb', 6, 64, -484); // the shoulder, z -481 .. -531
 k.put('bank', -18.6, 70, -506, 4, 50, 12);                               // shuts the shoulder off from the way down
 k.put('stone', -9, 68, -500, 3.4, 3.4, 6, { climb: true, yaw: 0.3 }); k.put('stone', 18, 67.2, -506, 3, 4, 5, { climb: true, yaw: -0.5 }); k.put('stone', 7, 65.1, -516, 6, 1, 2, { yaw: 0.2 });
-for (const [i, x] of [-4, 4, 12].entries()) umbra(`g${i + 1}`, 'g', x, 64, -506 - (i % 2) * 3, 3.1);
-umbra('h1', 'h', -6, 64, -524, 3.1, { dormant: true }); brute('h3', 'h', 4, 64, -526, 3.1, { dormant: true });
+umbra('g1', 'g', 4, 64, -512, 3.1, { dormant: true });
+hound('h1', 'h', -6, 64, -524, 3.1, { dormant: true }); hound('h2', 'h', 13, 64, -525, 3.1, { dormant: true });
+k.thicket(4, 65, -540, 10, 2, 9, 'gate-hill');
 k.go('fight', 4, 64, -505); k.go('fight', 4, 64, -522);
 k.slope(4, 64, -530.6, 4, 72, -562, 9); k.put('slope', 4, 72, -569, 14, 14.4, 8); // the short ascent
 k.put('rock', 4, 76, -583, 30, 14, 20);
-k.go('run', 4, 64, -529); k.go('run', 4, 72, -567);
+k.go('run', 4, 64, -529); k.go('run', 4, 72, -565.5, 1.6);
 
 // --- VI. The flight. Down is home: every metre climbed is lost --------------------------------
 // It leaves from the crest itself, so nobody can start down before she has come.
 const W = 14;
-k.go('run', 0, 72, -568, 2);
-k.run(-9.5, 68.6, -567, -30, 63, -535, W); k.go('run', -12, 68.2, -563.5, 2.3); k.go('run', -28.6, 63.3, -537, 2.3);
+k.run(-9.5, 68.6, -567, -30, 63, -535, W); k.go('run', -10.5, 68.6, -565.5, 2.3); k.go('run', -28.6, 63.3, -537, 2.3);
 k.run(-33, 59.4, -529.5, -41, 57, -490, W); k.go('run', -33.8, 59.2, -526, 2.3); k.go('run', -40.5, 57, -491, 2.3);
 k.run(-43, 53, -485, -51, 47.5, -445, W); k.go('run', -43.6, 52.8, -482, 2.3); k.go('run', -50.6, 47.5, -447, 2.3);
 k.log(-50.8, -447.5, -53.8, -424, 47.7, 3, 34, 'fall1'); k.go('run', -51.3, 47.7, -443.5, 1.2); k.go('run', -53.4, 47.7, -427, 1.2);
@@ -140,9 +143,13 @@ k.run(-55, 5.6, -40, -45, 5.2, 4, W);
 k.put('slope', -41, 5, 12, 17.6, 18, 8); k.put('bank', -41, 13, 22.6, 20, 4, 14); k.put('bank', -51.5, 13, 12, 4, 20, 14);  // the lip above the clearing
 k.go('run', -45, 5.2, 4, 2.3); k.go('run', -35, 5, 12, 2.3); k.go('run', -24, 0, 13, 2.3);
 
+// She runs the middle of the same way, and what she reaches she has.
+const LANE = ([[17, 76, -592], [7, 72, -570], [-9.5, 68.6, -567], [-30, 63, -535], [-33, 59.4, -529], [-41, 57, -490], [-51, 47.5, -445], [-54, 47.5, -426], [-52, 42, -385], [-60, 32, -340], [-62, 29, -310], [-62, 29, -293], [-51, 23, -250], [-46, 15, -205], [-46.5, 13.6, -182], [-57, 10, -140], [-62, 6.4, -100], [-61, 6.4, -80], [-55, 5.6, -40], [-45, 5.2, 4], [-35, 5, 12]] as [number, number, number][]).map(p => at(...p));
+k.chase('wolf', [...LANE], { speed: 5.4, lead: 21, slack: 23, reach: 3.6 });
+
 // --- VII. Dusk: the clearing again, and the deep and savage way ----------------------------------
 k.go('run', -8, 0, 15);
-k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -9, 100, 12, 5, 'ground'); k.put('ground', 0, -9, 108, 16, 16.4, 5);
+k.thicket(0, 0, 41, 14, 2, 9, 'gate-mouth'); k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -9, 100, 12, 5, 'ground'); k.put('ground', 0, -9, 108, 16, 16.4, 5);
 for (const s of [-1, 1]) { k.put('bank', s * 8.6, 9, 38, 4, 22, 14); k.put('bank', s * 8, 5, 73, 4.4, 56, 22); k.put('rock', s * 9.6, 5, 108, 5, 20, 20); }
 k.put('rock', 0, 5, 119.5, 24, 5, 20);
 k.go('run', 0, 0, 32, 1.4); k.go('run', 0, -4.4, 70, 1.4); k.go('interact', 0, -9, 110);
@@ -156,8 +163,8 @@ say('h-cut', 0, 0, -20, 60, 6, 'Keep running. Do not stop at the edge.');
 say('h-climb', 0, 0, -57, 60, 5, 'The thorns shut the way. Run at the great tree to climb it.');
 say('h-dive', -5, 8.4, -85, 6, 6, 'Jump here to dive into the leaves far below.');
 cp('cp-canopy', 0, 9, -62.5, 5, 5);
-cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Shadows. Strike with the left button. Turn a blade with the right, as it falls.' }]);
-cp('cp-shelf', 0, 6, -184, 34, 5);
+cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with the left button. Turn its leap with the right, or jump it.' }]);
+cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns your cuts from in front. Parry as its blade falls, then answer.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
 triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'She will not let you pass. Find another way to the hill' }] });
 say('h-dive2', 49.5, 12.2, -204, 5, 6, 'The wood lies below. Jump.');
@@ -167,39 +174,38 @@ triggers.push({ id: 'star', zone: zone(99.5, 41.5, -266, 6, 4, 6), actions: [{ d
 cp('cp-ravine', 87, 10, -308, 30, 6);
 say('h-breath', 86, 10, -336, 18, 6, 'Something breathes down the ravine. Leap when it draws in.');
 cp('cp-ravine2', 86, 12.7, -374, 18, 7);
-triggers.push({ id: 'lion', zone: zone(86, 21.5, -415, 34, 4, 14), actions: [{ do: 'cutscene', id: 'wood.lion' }] });
-// NEEDS: charge. The lion should cross the court himself; until then his rush is a marked strike, and the shadows hold you in it.
-triggers.push({ id: 'lion-after', after: 'wood.lion', actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'lion', on: true }, { do: 'spawn', group: 'e' }, { do: 'objective', text: 'Get out of the court' }, { do: 'hint', text: 'He cannot be fought. Let his roar throw you over the gap to the left.' }] });
-cp('cp-rest', 20, 18, -426, 18, 20, undefined, [{ do: 'strikes', id: 'lion', on: false }, { do: 'heal' }, { do: 'objective', text: 'The hill. Once more' }]);
+triggers.push({ id: 'court', zone: zone(86, 21.5, -415, 34, 4, 14), actions: [{ do: 'cutscene', id: 'wood.lion' }] });
+triggers.push({ id: 'lion-after', after: 'wood.lion', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'lion', on: true }, { do: 'spawn', group: 'e' }, { do: 'objective', text: 'Get out of the court' }, { do: 'hint', text: 'He cannot be fought. Cross while he turns, and let his roar throw you over the gap to the left.' }] });
+cp('cp-rest', 20, 18, -426, 18, 20, undefined, [{ do: 'switch', id: 'lion', on: false }, { do: 'heal' }, { do: 'objective', text: 'The hill. Once more' }]);
 cp('cp-wall', -4, 41, -459, 10, 6); cp('cp-wall2', 17, 52, -472, 12, 8);
 cp('cp-shoulder', 6, 64, -487, 40, 10);
-triggers.push({ id: 'hunger', cleared: 'g', actions: [{ do: 'spawn', group: 'h' }, { do: 'hint', text: 'After food it is hungrier than before.' }] });
-triggers.push({ id: 'ascent', cleared: 'h', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The short ascent' }] });
-triggers.push({ id: 'wolf', zone: zone(4, 72.6, -565, 16, 8, 24), actions: [{ do: 'cutscene', id: 'wood.wolf' }] });
-// NEEDS: chase. A real pursuer replaces the falling wood as the thing that catches whoever stops.
-triggers.push({ id: 'wolf-after', after: 'wood.wolf', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'Down. Back. Do not stop.' }] });
+triggers.push({ id: 'shoulder', zone: zone(4, 66, -508, 48, 6, 38), actions: [{ do: 'spawn', group: 'g' }] });
+triggers.push({ id: 'hungry', cleared: 'g', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'h' }, { do: 'hint', text: 'After food it is hungrier than before.' }] });
+triggers.push({ id: 'ascent', cleared: 'h', after: 'hungry', actions: [{ do: 'switch', id: 'gate-hill', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'The short ascent' }] });
+triggers.push({ id: 'crest', zone: zone(4, 73, -570.5, 16, 8, 15), actions: [{ do: 'cutscene', id: 'wood.wolf' }] });
+triggers.push({ id: 'crest-side', zone: zone(-14, 72, -560, 16, 12, 34), actions: [{ do: 'cutscene', id: 'wood.wolf' }] }); // for whoever tries to go round her
+triggers.push({ id: 'wolf-after', after: 'wood.wolf', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'Down. Back. Do not stop.' }] });
 cp('cp-f1', -54, 46, -420, 12, 8, 'wood.wolf'); cp('cp-f2', -62, 29.5, -320, 12, 8, 'wood.wolf'); cp('cp-f3', -48.5, 18, -235, 12, 8, 'wood.wolf'); cp('cp-f4', -50, 12.5, -168, 12, 8, 'wood.wolf'); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
-triggers.push({ id: 'virgil', zone: zone(-10, 1.5, 13, 34, 4, 26), after: 'wood.wolf', actions: [{ do: 'strikes', id: 'fall', on: false }, { do: 'cutscene', id: 'wood.virgil' }] });
-triggers.push({ id: 'virgil-after', after: 'wood.virgil', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Follow him' }] });
+triggers.push({ id: 'virgil', zone: zone(-10, 1.5, 13, 34, 4, 26), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'cutscene', id: 'wood.virgil' }] });
+triggers.push({ id: 'virgil-after', after: 'wood.virgil', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
 triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
 for (const a of ['afraid', 'unworthy']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
 triggers.push({ id: 'answer', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
 triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }] });
-triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'next', level: 'gate' }] });
+triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'next', level: 'gate' }] });
 
 k.prop('wood.world', 0, 0, 0);
 
-export const WOOD = { forms: k.forms, falls: k.falls, ramps: k.ramps };
+export const WOOD = { lane: LANE, lion: 'lion-body', gates: ['gate-hill', 'gate-mouth'], forms: k.forms, falls: k.falls, ramps: k.ramps };
 export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
-  mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffe0bd, keyDir: at(0.25, 0.5, -0.83), ambient: 0x5a7080, accent: 0x63503c, weather: 'none' },
+  mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffe0bd, keyDir: at(0.25, 0.5, -0.83), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) }],
   winds: [
     { zone: zone(86, 16, -371, 22, 24, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },
     { zone: zone(48, 24, -420, 52, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
   ],
   strikes: [
-    { id: 'lion', every: 2.8, warn: 1.1, radius: 2.8, damage: 26, zone: zone(86, 24, -420, 34, 10, 32) },
-    { id: 'fall', every: 2.6, warn: 1.1, radius: 2.5, damage: 24, zone: zone(-30, 45, -280, 100, 78, 620) },
+    { id: 'fall', every: 3.4, warn: 1.1, radius: 2.5, damage: 24, zone: zone(-30, 45, -280, 100, 78, 620) },
   ],
 });

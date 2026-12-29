@@ -19,11 +19,11 @@ interface Part { o: Object3D; x: number; z: number; r: number }
 
 /** Everything that stands still. Merged by place and by matter, so a view costs few draw calls. */
 export class Land {
-  root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>();
+  root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number }>();
   private r: () => number; private live: Solid[] = [];
   constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.roots(); this.shafts(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth); this.trees(); this.floor(); }
-  private at(mat: Material, x: number, z: number) { const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL }); return c.m; }
+  private at(mat: Material, x: number, z: number) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius }); this.root.add(o); }
   /** Hide what the fog hides. */
   cull(x: number, z: number, far: number) { for (const p of this.parts) p.o.visible = Math.hypot(p.x - x, p.z - z) - p.r < far; }
@@ -32,13 +32,13 @@ export class Land {
     const drop = new Set(WOOD.falls.map(f => f.id));
     for (const { s, form } of WOOD.forms) {
       const { x, z } = s.c, k = LOOK[form];
-      if (k) { hewn(this.at(form === 'ground' ? earth : stone, x, z), s, k, form === 'ground' ? 8 : 34); if (form === 'bank' || form === 'rock') this.crest(s); if (s.climb) this.holds(s); }
+      if (k) { hewn(this.at(form === 'ground' ? earth : stone, x, z), s, k, form === 'ground' ? 8 : 34); if (form === 'bank' || form === 'rock') this.crest(s); if (s.climb) this.holds(s); if (form === 'cliff' || form === 'rock' || form === 'slope') this.lip(s, k); }
       else if (form === 'trunk') { bole(this.at(bark, x, z), s, this.r, !!s.climb, s.c.y - s.h.y < 5 || s.c.x < 90); if (s.climb) this.crown(s); }
       else if (form === 'giant') { bole(this.at(bark, x, z), s, this.r, false); this.live.push(s); }
       else if (form === 'stump') bole(this.at(bark, x, z), s, this.r, true);
       else if (form === 'log') { if (drop.has(s.id)) { const m = new Mesher(); fallen(m, s, this.r, true); limb(m, [0, 0, s.h.z * 0.9], [0.5, 0.2, 1], 7, 0.35, this.r, 1); const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); o.rotation.y = s.yaw; this.root.add(o); this.falling.set(s.id, o); } else fallen(this.at(bark, x, z), s, this.r); }
       else if (form === 'root') this.root1(s);
-      else if (form === 'thicket') this.thorns(s);
+      else if (form === 'thicket') { if (!WOOD.gates.includes(s.id)) { this.thorns(s); continue; } this.into = new Mesher(); this.thorns(s); const o = new Mesh(this.into.build().translate(-s.c.x, s.h.y - s.c.y, -s.c.z), bark); this.into = null; o.castShadow = true; o.position.set(s.c.x, s.c.y - s.h.y, s.c.z); this.root.add(o); this.gates.set(s.id, o); }
       else if (form === 'water') { const o = new Mesh(new PlaneGeometry(s.h.x * 2, s.h.z * 2).rotateX(-Math.PI / 2).translate(x, s.c.y + s.h.y + 0.12, z), water); o.geometry.computeBoundingSphere(); this.add(o, false); }
     }
   }
@@ -58,6 +58,16 @@ export class Land {
       const c = at(alongX ? l : 0, 0, alongX ? 0 : l), m = this.at(bark, c[0], c[2]);
       for (const row of [-0.75, 0.55]) { const a = row * wide + (r() - 0.5), q = l + r() * 1.3, h = H * (0.9 + r() * 0.9), R = 0.16 + r() ** 2 * 0.42, pts: P3[] = []; let x = q, z = a; for (let i = 0; i <= 5; i++) { pts.push(put(x, bot + h * i / 5, z)); x += (r() - 0.5) * 1.1; z += (r() - 0.5) * 0.7; } m.tube(pts, t => R * (1 - t * 0.7), 6, r() < 0.5 ? 0x2b241f : 0x3a3028); }
       for (let i = 0; i < 2; i++) { let p = put(l + r() * 2, bot + H * 0.15 + r() * H * 0.45, (r() < 0.5 ? -1 : 1) * wide * (0.6 + r() * 0.4)); const pts = [p], d = r() * 6.28; for (let j = 0; j < 6; j++) { p = [p[0] + Math.cos(d + j * 0.7) * 0.9, Math.max(bot, p[1] + (r() - 0.45) * 1.2), p[2] + Math.sin(d + j * 0.7) * 0.9]; pts.push(p); } m.tube(pts, t => 0.055 * (1 - t * 0.6), 3, 0x3f3026); for (const b of pts) for (let j = 0; j < 2; j++) { const e = r() * 6.28; m.tube([b, [b[0] + Math.cos(e) * 0.28, b[1] + (r() - 0.3) * 0.3, b[2] + Math.sin(e) * 0.28]], t => 0.03 * (1 - t) + 0.002, 3, 0x554434); } }
+    }
+  }
+  /** Worn stones shouldering through every edge and lying at its foot, so that no ledge ends in a ruled line. Low enough to walk over. */
+  private lip(s: Solid, k: Look) {
+    const at = this.local(s), m = this.at(stone, s.c.x, s.c.z), top = s.c.y + s.h.y, r = this.r, lo = new Color(k.top), hi = new Color(k.topHigh), c = new Color();
+    for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const half = nz ? s.h.x : s.h.z; for (let l = -half; l < half; l += 0.6 + r() ** 2 * 4.6) for (const foot of r() < 0.35 ? [false, true] : [false]) {
+        const w = foot ? 0.4 + r() ** 2 * 1.1 : 0.25 + r() ** 1.6 * 1.25, y = foot ? top - 2 * s.h.y : top, out = foot ? w * 0.5 : -w * 0.7, p = at(nz ? l : nx * (s.h.x + out), 0, nz ? nz * (s.h.z + out) : l), g = r() * 6.28, H = foot ? w * 0.7 : 0.08 + r() * 0.13; if (foot && 2 * s.h.y > 9.9) continue;
+        m.surf(7, 4, (u, v) => { const a = -u * 6.2832 + g, e = w * (v < 0.5 ? 1 : 1 - (v - 0.5) * 1.5) * (0.85 + 0.3 * noise(Math.cos(a) * 1.4 + p[0], v * 2, Math.sin(a) * 1.4 + p[2])) * (v === 1 ? 0.05 : 1); return [p[0] + Math.cos(a) * e, y - 0.3 + (0.3 + H) * Math.min(1, v * 1.34), p[2] + Math.sin(a) * e]; }, (_u, v) => [c.copy(lo).lerp(hi, r() * 0.7).getHex(), 0.55 + 0.45 * v], true);
+      }
     }
   }
   /** Roots spilling over the lip of a bank. */
@@ -85,7 +95,7 @@ export class Land {
     const kinds = [0, 1].map(k => { const m = new Mesher(), r = this.r, H = 26 + k * 5, pts: P3[] = []; let x = 0, z = 0; for (let i = 0; i <= 8; i++) { pts.push([x, H * i / 8 - 2.5, z]); x += (r() - 0.5) * 1.5; z += (r() - 0.5) * 1.5; } m.tube(pts, t => (1.25 - k * 0.15) * (1 - t * 0.78) + Math.max(0, 0.16 - t) * 6, 9, 0x2a241f);
       for (let i = 0; i < 6; i++) { const j = 2 + Math.floor(r() * 6.9), g = i * 2.4 + r(); limb(m, pts[j], unit([Math.cos(g), 0.35, Math.sin(g)]), 10 - j * 0.6, 0.42 - j * 0.03, r, 1, 0x241f1b, 3); } return m.build(); });
     // Foliage as torn dark rags: enough to close the roof of the wood.
-    const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 150; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.9 + r() * 1.3, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
+    const rag = (() => { const m = new Mesher(), r = this.r; for (let i = 0; i < 98; i++) { const g = r() * 6.28, e = r() ** 0.5, y = 15 + r() * 15, R = 8.5 * e * (1 - Math.abs(y - 21) / 14), p: P3 = [Math.cos(g) * R, y, Math.sin(g) * R], s = 0.9 + r() * 1.3, a = r() * 6.28, q = (k: number, l: number): P3 => [p[0] + Math.cos(a + k) * s * l, p[1] + (r() - 0.6) * s, p[2] + Math.sin(a + k) * s * l], o = [m.vert(p, 0x1b2016), m.vert(q(0, 1), 0x2b301c, 0.7 + r() * 0.6), m.vert(q(1.1, 1.3), 0x23281a), m.vert(q(2.2, 1), 0x1a1d14)]; m.idx.push(o[0], o[1], o[2], o[0], o[2], o[3]); } return m.build(); })();
     const spots = new Map<string, [number, number, number, number, number, number][]>(), r = this.r;
     for (let z = -640; z < 170; z += 8.5) for (let x = -120; x < 170; x += 8.5) {
       const px = x + (r() - 0.5) * 7, pz = z + (r() - 0.5) * 7, { d, y: py } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (d < 13 && py > y + 5) continue; // no crown across a high path

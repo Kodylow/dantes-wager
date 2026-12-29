@@ -4,7 +4,7 @@ import scenes from '../../src/story/wood.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { EXPERT, play } from '../../src/bot/bot.ts';
 import { at } from '../../src/levels/kit.ts';
-import type { Level, RoutePoint } from '../../src/sim/types.ts';
+import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
 
 const go = (l: Partial<Level>, route: RoutePoint[], limit = 60) => play(new Sim({ ...wood, enemies: [], route, ...l }), EXPERT, 1, limit);
 const end = (x: number, y: number, z: number) => ({ id: 'end', zone: { c: at(x, y + 1, z), h: at(3, 2, 3) }, actions: [{ do: 'next' as const, level: 'end' }] });
@@ -28,6 +28,16 @@ describe('the dark wood', () => {
   it('the way out opens only after Virgil has answered', () => {
     const s = new Sim(wood); while (s.cutscene) s.endCutscene(); s.player.p = at(0, -9, 109);
     expect(s.prompt()).toBeNull();
+  });
+  it('the way down is shut until Virgil has come, and the short ascent until the shoulder is held', () => {
+    const past = (spawn: ReturnType<typeof at>, to: ReturnType<typeof at>) => go({ spawn, triggers: [end(to.x, to.y, to.z)] }, [{ p: to, mode: 'run' }], 20).ok;
+    expect(past(at(0, 0, 33), at(0, -1, 50))).toBe(false); expect(past(at(4, 64, -526), at(4, 69, -550))).toBe(false);
+  });
+  it('the wolf has whoever stands still, and nobody who runs', () => {
+    const s = new Sim({ ...wood, enemies: [], strikes: [] }); while (s.cutscene) s.endCutscene(); s.player.p = at(4, 72, -566);
+    for (let i = 0; i < 60 * 12 && s.player.state !== 'dead'; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); }
+    expect(s.cause).toBe('caught');
+    const run = play(new Sim(wood), EXPERT, 3, 900); expect(run.ok).toBe(true); expect(run.deaths).toBe(0);
   });
   it('draws every solid itself, and names every scene for the level', () => {
     expect(WOOD.forms.length).toBe(wood.solids.length); expect(wood.solids.every(s => s.hidden)).toBe(true);

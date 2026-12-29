@@ -37,5 +37,5 @@ export class WoodKit extends Kit {
   }
   /** Low root across the way, for vaulting. */
   root(x: number, base: number, z: number, w: number, h = 0.9, yaw = 0) { return this.put('root', x, base + h, z, w, 0.7, h + 0.4, { yaw }); }
-  thicket(x: number, base: number, z: number, w: number, d: number, h: number) { return this.put('thicket', x, base + h, z, w, d, h + 1); }
+  thicket(x: number, base: number, z: number, w: number, d: number, h: number, id?: string) { return this.put('thicket', x, base + h, z, w, d, h + 1, { id }); }
 }
