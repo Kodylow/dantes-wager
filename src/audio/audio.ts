@@ -108,6 +108,7 @@ export class Audio {
     switch (e.t) {
       case 'step': { const run = Math.min(1, Math.max(0, (sp - 2) / 5.6)); me('step_' + this.under(s), { db: -7 + run * 8, rate: r * (1.04 - run * 0.06), pan: (this.clothAt++ % 2 ? 1 : -1) * 0.07 }); if (run > 0.6) me('cloth', { db: run * 3 }); break; }
       case 'jump': me('jump'); break;
+      case 'soar': me('leap', { db: 1, rate: 1.12 }); break;
       case 'leap': me('leap'); break;
       case 'dive': me('leap', { db: 4, rate: 0.8 }); mix.stun(0.5); break;
       case 'vault': me('vault'); break;
@@ -134,12 +135,14 @@ export class Audio {
       case 'wrath': me('wrath', { bus: 'sfx', rate: 1, wet: 1.5 }); mix.stun(0.5); break;
       // "The clangour of a sound with terror fraught" (9.65), like a wind; then hardly anything, for he makes no noise.
       case 'sent': { const far = (n: string, db: number, rate: number) => mix.play(n, { bus: 'sfx', db, rate, wet: 2 }); if (e.cue === 'clangour') { mix.stun(1.2); far('gust', 10, 0.45); far('thunder', 3, 0.7); far('horn', -2, 0.5); } if (e.cue === 'seen') far('verb_on', 0, 0.5); if (e.cue === 'rod') { far('checkpoint', 4, 0.5); far('gust', 2, 1.3); } if (e.cue === 'open') far('collapse', -4, 1.2); if (e.cue === 'gone') far('verb_off', -2, 0.5); break; }
+      // Whom the wind takes, whom it lets go, and whom the giant throws into it.
+      case 'wing': at('gust', { ref: 8, rate: e.as === 'up' ? 1.5 : e.as === 'thrown' ? 1.9 : e.as === 'taken' ? 0.7 : 1.1, db: e.as === 'taken' ? 4 : -1, wet: 1.5 }); if (e.as === 'thrown') at('swipe_big', { ref: 8, rate: 0.6, db: 2 }); if (e.as === 'parted') at('hit_heavy', { ref: 8, rate: 0.75 }); if (e.as === 'whole') at('swipe_big', { ref: 8, rate: 0.4, wet: 2 }); break;
       case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
       case 'plunge': if (Math.random() < 0.6) at(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', ref: 9, rate: 0.75 + Math.random() * 0.35, db: -5, wet: 1.4 }); break;
       case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;
       case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;
       case 'alert': if (Math.abs(mix.ctx.currentTime - this.called) < 0.35) break; this.called = mix.ctx.currentTime; at('alert', { ref: 8 }); break;
-      case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); break; }
+      case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); /* It is heard to come before it is seen to. */ if (f?.wing?.up) { at('gust', { ref: 9, rate: e.move === 'missile' ? 1.7 : 1.25, db: 1 }); at('cloak', { ref: 8, rate: 0.6, db: 2 }); } break; }
       case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
       case 'strike': if (e.what === 'shaft') { at('collide', { ref: 7, db: -9, rate: r * 1.7, wet: 0.8 }); break; } at(e.what === 'weight' ? 'collide' : 'strike', { ref: 9, db: Math.min(3, (e.r - 2.5) * 1.2), rate: r * Math.min(1.2, Math.max(0.75, 1.2 - e.r * 0.06)), wet: 1.3 }); break;
       case 'gust': me('gust', { bus: 'amb', rate: r * (0.85 + beds.gust * 0.25) }); break;

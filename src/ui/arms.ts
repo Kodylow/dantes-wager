@@ -15,7 +15,7 @@ export const FIGURE: Record<string, string> = { blade: '<path d="M0-8.500L7.400 
 /** What each step with each of them gives. Ours. */
 export const STEPS: Record<string, readonly [string, string][]> = {
   blade: [['The edge', 'Four cuts, and a strong blow to end them differently at every step'], ['The tercet', 'Blows that rhyme close a triangle, and it strikes all round you'], ['The whole canto', 'Three triangles and one line more: nine points and the circle about them']],
-  spear: [['The cast', 'Guard and strike throws it through a whole line of them. The same again calls it home'], ['The pursuit', 'Guard and strong blow, once it is thrown: go to where it stands'], ['What wounds, heals', 'It goes through great ones too, and stops only in the last of them']],
+  spear: [['The cast', 'Guard and strike throws it through a whole line of them; keep strike held and time waits while you aim. The same again calls it home'], ['The pursuit', 'Guard and strong blow, once it is thrown: go to where it stands'], ['What wounds, heals', 'It goes through great ones too, and stops only in the last of them']],
   chain: [['The hook', 'Guard and strike sends it eleven metres. A man comes to you; a giant you go to'], ['Three circles', 'Strike, strike, strong: each circle wider than the last'], ['Three hooks', 'Whoever stands beside him comes too']],
 };
 const roman = ['', 'I', 'II', 'III'];

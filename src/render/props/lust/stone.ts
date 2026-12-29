@@ -16,6 +16,7 @@ function draw(s: Solid, far = false): BufferGeometry {
   if (s.id === 'cliff' || s.id.startsWith('portal') || s.id === 'lintel') return crag(s, { cell: 1.5 * k, rough: 1.5, taper: 0, down: 0, tint: 0xb9bfcc, round: 0.12 });
   // Torn out of the tower and held up by nothing but wind: broad above, a hanging root below. The teeth widen to the abyss.
   if (s.id.startsWith('isle-')) return crag(s, { cell: 0.62 * k, rough: 1.1, taper: 0.72, down: 0, tint: ROCK });
+  if (s.id.startsWith('float')) return crag(s, { cell: 0.5 * k, rough: 0.55, taper: 0.6, down: 0, tint: ROCK });
   if (s.id.startsWith('tooth')) return crag(s, { cell: 0.8 * k, rough: 0.5, taper: -1.6, down: 0, tint: 0xb7bdca });
   if (s.id.startsWith('menhir')) return menhir(s);
   if (skin === 'ice') return crag(s, { cell: 0.8 * k, rough: 0.35, taper: 0, down: s.id === 'keep' ? 0 : bot - FLOOR, tint: 0xffffff, round: 0.5 });
@@ -54,11 +55,11 @@ export function stone(r: () => number): Group {
   const at = (s: Solid) => `${Math.floor(s.c.x / SIDE)},${Math.floor(s.c.z / SIDE)}`;
   const bit = (s: Solid, key: string, m: Material, geo: BufferGeometry[]) => { const k = at(s) + key; let b = bits.get(k); if (!b) bits.set(k, b = { m, g: [] }); b.g.push(...geo); };
   for (const s of level.solids) {
-    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4' || s.id.startsWith('ruin') || s.id.startsWith('tooth')) continue;
+    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4' || s.id.startsWith('risen') || s.id.startsWith('ruin') || s.id.startsWith('tooth')) continue;
     const kind = s.climb || skin === 'masonry' ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock(), k = at(s) + kind; let b = bins.get(k); if (!b) bins.set(k, b = { m, near: [], far: [], shade: [], z: (Math.floor(s.c.z / SIDE) + 1) * SIDE });
     const f = draw(s, true); b.near.push(draw(s)); b.far.push(f); b.shade.push(kind === 'm' ? core(s) : s.id.startsWith('menhir') ? f : shadow(s, FLOOR));
     if (s.climb) bit(s, 'm', masonry(), [headers(s, HOLD, s.id.length * 77 + Math.round(s.c.z * 9))]);
-    if (s.id.startsWith('isle-')) bit(s, 'r', rock(), roots(s, r));
+    if (s.id.startsWith('isle-') || s.id.startsWith('float')) bit(s, 'r', rock(), roots(s, r));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) bit(s, 'r', rock(), rubble(s, r));
   }
   for (const b of bins.values()) { const mesh = (q: BufferGeometry[]) => { const o = new Mesh(mergeGeometries(q), b.m); o.receiveShadow = true; return o; }, cast = new Mesh(mergeGeometries(b.shade.map(q => { q = q.clone(); for (const n of ['normal', 'uv', 'color']) q.deleteAttribute(n); return q; })), ghost); cast.castShadow = true; cast.layers.set(UNSEEN); g.add(new Near(mesh(b.near), mesh(b.far), 32, b.z < -235), cast); }
@@ -66,11 +67,12 @@ export function stone(r: () => number): Group {
   for (const b of bits.values()) { const o = new Mesh(mergeGeometries(b.g), b.m); o.receiveShadow = true; g.add(o); b.g.forEach(q => q.dispose()); }
   return g;
 }
-/** The stair that comes up out of the crown when the brute falls. */
+/** The stairs that come up out of the tower: one on the crown when the brute falls, and three on the setback for whoever is thrown there. */
 export function stair(): Group {
-  const g = new Group(), s = level.solids.find(q => q.id === 'rungs4')!, down = -2 * s.h.y - 0.4; g.position.y = down;
-  const o = new Mesh(mergeGeometries([draw(s), headers(s, HOLD, 77)]), masonry(true)); o.castShadow = o.receiveShadow = true; g.add(o);
-  const tick: Tick = (_t, dt, sim) => { g.position.y = sim.hidden.has('rungs4') ? down : Math.min(0, g.position.y + dt * 6); g.visible = g.position.y > down; }; g.userData.tick = tick; return g;
+  const root = new Group(), all = level.solids.filter(q => q.id === 'rungs4' || q.id.startsWith('risen')).map(s => {
+    const down = -2 * s.h.y - 0.4, o = new Mesh(mergeGeometries([draw(s), headers(s, HOLD, 77)]), masonry(true)); o.castShadow = o.receiveShadow = true; o.position.y = down; root.add(o); return { id: s.id, down, o };
+  });
+  const tick: Tick = (_t, dt, sim) => { for (const { id, down, o } of all) { o.position.y = sim.hidden.has(id) ? down : Math.min(0, o.position.y + dt * 6); o.visible = o.position.y > down; } }; root.userData.tick = tick; return root;
 }
 /** The teeth: each gives way under whoever stands on it, sinks, and is thrust up again. */
 export function teeth(): Group {

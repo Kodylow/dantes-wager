@@ -24,8 +24,8 @@ const archer = (id: string, group: string, x: number, y: number, z: number, yaw 
 k.put('ground', 0, 0, 1, 64, 54, 5);                                   // z 28 .. -26
 k.put('water', 0, -2.2, -27.75, 64, 3.6, 2);                           // the cut
 k.put('ground', 0, 0, -34.75, 64, 10.5, 5);                            // z -29.5 .. -40
-k.put('water', 0, -2.2, -47, 64, 14.2, 2);                             // the black pool
-k.put('ground', 0, 0, -69.5, 64, 31, 5);                               // z -54 .. -85
+k.put('water', 0, -2.2, -47.95, 64, 16.1, 2);                          // the black pool
+k.put('ground', 0, 0, -70.4, 64, 29.2, 5);                             // z -55.8 .. -85
 k.thicket(31.5, 0, -28, 3, 113, 12); k.thicket(-31.5, 0, -40.5, 3, 89, 12); k.thicket(-31.5, 0, 25.5, 3, 5, 12);
 k.thicket(-19, 0, 28.5, 26, 3, 12); k.thicket(19, 0, 28.5, 26, 3, 12);
 k.go('run', 0, 0, 6);
@@ -34,8 +34,8 @@ k.put('log', 2, 1.9, -13, 18, 2.8, 2.5, { yaw: 0.12 }); k.go('run', 1, 1.9, -13)
 k.go('run', 0, 0, -32); k.go('run', 0, 0, -38);                        // over the cut
 k.put('stump', 0.5, 0.6, -43.4, 2.6, 2.6, 3.4); k.go('run', 0.5, 0.6, -43.4);
 k.put('stump', 2.5, 1.2, -47.8, 2.4, 2.4, 4); k.go('run', 2.5, 1.2, -47.8);
-k.put('stump', 0, 0.7, -51.9, 2.4, 2.4, 3.5); k.go('run', 0, 0.7, -51.9);
-k.go('run', 0, 0, -56.5);
+// The last of it is 6.8 m: a leap alone falls short, a dash in the air is over. The water below costs a climb and nothing else.
+k.route.push({ p: at(2.5, 0, -57.2), mode: 'run', dash: true });
 // The canopy: a wall of thorn shuts the ground, so the way is up.
 k.tree(0, 0, 9, -62.5, 5); k.go('climb', 0, 9, -62.5);
 k.thicket(0, 0, -72, 64, 2.4, 8);
@@ -249,12 +249,14 @@ const cp = (id: string, x: number, y: number, z: number, w: number, d: number, a
 const say = (id: string, x: number, y: number, z: number, w: number, d: number, text: string) => triggers.push({ id, zone: zone(x, y + 1.5, z, w, 4, d), actions: [{ do: 'hint', text }] });
 
 triggers.push({ id: 'wake', actions: [{ do: 'cutscene', id: 'wood.waking' }] });
-triggers.push({ id: 'begin', after: 'wood.waking', actions: [{ do: 'objective', text: 'Reach the bright hill' }, { do: 'hint', text: 'Hold Shift to run. You will vault what is low and leap what is wide.' }] });
+triggers.push({ id: 'begin', after: 'wood.waking', actions: [{ do: 'objective', text: 'Reach the bright hill' }, { do: 'hint', text: 'Hold {sprint} to run. You will vault what is low and leap what is wide.' }] });
 say('h-cut', 0, 0, -20, 60, 6, 'Keep running. Do not stop at the edge.');
+say('h-dash', 0, 0, -35, 60, 6, 'Past the stumps the water is too wide for a leap. Leap, and in the air press {dodge}.');
+say('h-short', 0, -4.9, -52.6, 60, 6, 'Short. No harm: climb out. In the air, {dodge} throws you further, once until you land.');
 say('h-climb', 0, 0, -57, 60, 5, 'The thorns shut the way. Run at the great tree to climb it.');
 say('h-dive', -5, 8.4, -85, 6, 6, 'Jump here to dive into the leaves far below.');
 cp('cp-canopy', 0, 9, -62.5, 5, 5);
-cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with the left button. Turn its leap with the right, or jump it.' }]);
+cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with {attack}. Turn its leap with {parry}, or jump it.' }]);
 cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns your cuts from in front. Parry as its blade falls, then answer.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
 triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, ...['eye1', 'eye2', 'eye3', 'eye4'].map(id => ({ do: 'strikes' as const, id, on: true })), { do: 'objective', text: 'Slip past her, to the right' }, { do: 'hint', text: 'She springs where she sees you. Keep moving in the open, and rest only behind a trunk.' }] });

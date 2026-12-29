@@ -15,6 +15,15 @@ describe('the dark wood', () => {
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   const HIGH: RoutePoint[] = [{ p: at(79.3, 23.8, -342.6), mode: 'climb' }, { p: at(75, 24, -345), mode: 'run' }, { p: at(75, 24, -356.5), mode: 'run' }, { p: at(75, 24, -364), mode: 'run' }, { p: at(75.6, 24, -376.4), mode: 'run', r: 0.9 }, { p: at(96, 24.3, -382.7), mode: 'run', r: 0.9 }];
+  it('the last of the black pool takes a dash in the air, and a leap that falls short costs a climb, not a life', () => {
+    const over = (dash: boolean) => {
+      const s = new Sim({ ...wood, enemies: [], spawn: at(2.5, 1.2, -46.9), yaw: 0, triggers: wood.triggers.filter(t => t.id === 'h-short') }, 1); let gone = false, low = 9, i = 0; for (; i < 20; i++) s.step(NO_INPUT);
+      for (; i < 60 * 12 && !(s.player.state === 'ground' && s.player.p.z < -57); i++) { const P = s.player, air = P.state === 'air', edge = !gone && P.p.z < -48.4; if (edge) gone = true; s.step({ ...NO_INPUT, mz: -1, sprint: true, jump: gone && (air || i % 20 === 0) || edge, dodge: dash && air && P.vel.y < 0.5 }); low = Math.min(low, P.p.y); }
+      return { over: s.player.p.z < -57, low, deaths: s.deaths, hp: s.player.hp, told: s.fired.has('h-short') };
+    };
+    const a = over(true), b = over(false); expect(a.over).toBe(true); expect(a.low).toBeGreaterThan(-1.4); expect(a.told).toBe(false);
+    expect(b.over).toBe(true); expect(b.low).toBeLessThan(-2); expect(b.told).toBe(true); expect(b.deaths).toBe(0); expect(b.hp).toBe(a.hp);
+  });
   it('the ravine has two roads, and the high one is quicker', () => {
     const from = { spawn: at(86, 10, -332), yaw: 0, triggers: [end(88, 20, -407)] }, low = go(from, wood.route.slice(wood.route.findIndex(p => p.p.z === -336), wood.route.findIndex(p => p.p.z === -406) + 1)), high = go(from, [...HIGH, { p: at(97, 24, -401), mode: 'run' }, { p: at(90, 20, -408), mode: 'run' }]);
     expect(low.ok, JSON.stringify(low)).toBe(true); expect(high.ok, JSON.stringify(high)).toBe(true); expect(high.time, `${high.time} ${low.time}`).toBeLessThan(low.time);
