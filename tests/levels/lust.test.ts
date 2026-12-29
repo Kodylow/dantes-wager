@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import lust from '../../src/levels/lust.ts';
 import { ISLES, on, STREAMS, gale } from '../../src/levels/lust/gale.ts';
 import { SECRET } from '../../src/levels/lust/rim.ts';
-import { SUMMIT } from '../../src/levels/lust/plan.ts';
+import { PILLAR, SUMMIT } from '../../src/levels/lust/plan.ts';
 import { Air } from '../../src/sim/flight.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
@@ -85,6 +85,12 @@ describe('lust', () => {
     const s = new Sim({ ...lust, spawn: { x: e.p.x, y: g.c.y + g.h.y, z: g.c.z + g.h.z - 0.5 }, enemies: [e], hazards: [], triggers: [] }, 1); let hit = 0;
     for (let i = 0; i < 60 * 20 && !hit; i++) for (const q of s.step({ ...NO_INPUT, attack: !!s.takedown() })) if (q.t === 'takedown') hit++;
     for (let i = 0; i < 90; i++) s.step(NO_INPUT); expect(hit).toBe(1); expect(s.enemies[0].state).toBe('dead'); expect(s.player.p.y).toBeCloseTo(e.p.y, 1); expect(s.deaths).toBe(0);
+  });
+  it('flings the judged down the outside of the coils, and leaves the inside safe', () => {
+    for (const [out, struck] of [[8.3, true], [6.4, false]] as const) for (const [deg, j] of [[140, 0], [322, 1]]) {
+      const a = deg * Math.PI / 180, i = Math.round((deg - 50) / 22.5), t = lust.solids.find(q => q.id === `tail${i}`)!, s = new Sim({ ...lust, spawn: { x: PILLAR.x + Math.sin(a) * out, y: t.c.y + t.h.y, z: PILLAR.z + Math.cos(a) * out }, enemies: [], hazards: [], triggers: [] }, 1);
+      let hurt = 0; for (let k = 0; k < 600; k++) hurt += s.step(NO_INPUT).filter(e => e.t === 'hurt' || e.t === 'death').length; expect(hurt > 0, `shaft ${j}, ${out} m out`).toBe(struck);
+    }
   });
   // The storm from inside.
   const near = (p: RoutePoint['p']) => ({ ...p, y: p.y - 0.9 }), thread = STREAMS.find(q => q.id === 'thread')!.path, three = ['dido', 'cleopatra', 'helen'] as const;
