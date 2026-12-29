@@ -4,18 +4,21 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Level } from '../../sim/types.ts';
 import { fetchPlace } from '../arena/place.ts';
+import { fetchKing } from '../guardians/nimrod/body-rig.ts';
 import { loadScans } from '../skins/scans.ts';
 import { Springs } from './springs.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
 export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
-export type CreatureId = 'shade' | 'shade-far' | 'centaur';
+export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces';
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
-export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'] };
+export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['wings'] };
+/** Whose clips a creature moves with, where it is not its own name. */
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra', wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
-export type WeaponId = 'sword' | 'corpse-sword' | 'axe';
+export type WeaponId = 'sword' | 'corpse-sword' | 'axe' | 'cleaver';
 /** Seconds in the clip. `root` is the body's path over the ground, x and z, 30 a second. `plant`: when each foot is down. */
 export interface Marks { dur: number; hit: number[]; loop: boolean; travel: [number, number, number]; root: [number, number][]; plant: { left: [number, number][]; right: [number, number][] } }
 export interface Rig {
@@ -32,11 +35,11 @@ const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_UR
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
 const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'umbra', 'brute'];
 
-const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
+const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
 export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
-  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, ...(level?.place === 'arena' ? [fetchPlace] : [])], done = jobs.map(() => 0);
+  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
 const under = new Map<string, Promise<void>>();
@@ -45,21 +48,23 @@ const once = (p: string, how: () => Promise<unknown>): Promise<void> => { let w 
 async function clipSet(s: string): Promise<void> { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); }
 const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(`body/${b}.glb`, () => load(`body/${b}.glb`))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x)))];
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
-export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, [], [...new Set(ids.map(i => i.replace(/-far$/, '')))])); };
+export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {
-  const cast = CAST[level?.id ?? ''] ?? [], all = work([...Object.keys(BODIES), ...cast], [...new Set(Object.values(BODIES))], [...SETS, ...new Set(cast.map(i => i.replace(/-far$/, '')))]); let n = 0;
+  const cast = [...CAST[level?.id ?? ''] ?? [], ...(level?.enemies.some(e => e.kind === 'cherub') ? ['cherub', 'cherub-faces', 'wings'] as const : level?.sent ? ['wings'] as const : [])], all = work([...Object.keys(BODIES), ...cast], [...new Set([...Object.values(BODIES), ...armsOf(cast)])], [...new Set([...SETS, ...movesOf(cast)])]); let n = 0;
   await Promise.all(all.map(w => w.then(() => progress(++n / all.length))));
 }
 export const ready = (b: BodyId | CreatureId) => got.has(`body/${b}.glb`) && clips.size > 0;
 export const clipIds = () => [...clips.keys()];
 export const marksOf = (id: string) => marks.get(id);
+/** Something with bones of its own that is worn by a body and has no clips: wings. */
+export function part(id: CreatureId): Group { const src = got.get(`body/${id}.glb`); if (!src) throw new Error(`${id} is not loaded: await prepare() first`); const g = new Group(); g.add(clone(src.scene)); return g; }
 export function makeRig(id: BodyId | CreatureId): Rig {
   const src = got.get(`body/${id}.glb`); if (!src) throw new Error(`body ${id} is not loaded: await prepare() first`);
   const root = new Group(); root.name = `body-${id}`; root.add(clone(src.scene)); const bones = new Map<string, Object3D>(); root.traverse(o => { if (o.name) bones.set(o.name, o); });
   const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, springs = new Springs(root);
   return {
     root, bone,
-    hold(side, w) { held[side]?.removeFromParent(); delete held[side]; if (!w) return null; const s = got.get(`weapon/${w}.glb`); if (!s) throw new Error(`weapon ${w} is not loaded`); const o = s.scene.clone(); bone(`${side}Grip`).add(o); return held[side] = o; },
+    hold(side, w) { held[side]?.removeFromParent(); delete held[side]; if (!w) return null; const s = got.get(`weapon/${w}.glb`); if (!s) throw new Error(`weapon ${w} is not loaded`); const o = s.scene.clone(); if (w === 'cleaver' && side === 'Left') o.rotation.z = Math.PI; bone(`${side}Grip`).add(o); return held[side] = o; },
     clip(c) { const key = `${id}|${c}`, had = fitted.get(key); if (had) return had; const raw = clips.get(c); if (!raw) throw new Error(`no clip ${c}`); const f = raw.clone(); f.tracks = f.tracks.map(t => t.name === 'Hips.position' ? new VectorKeyframeTrack(t.name, t.times as never, Array.from(t.values, v => v * hip) as never) : t); fitted.set(key, f); return f; },
     update: (dt, wind, floor) => springs.update(dt, wind, floor), reset: () => springs.reset(),
   };

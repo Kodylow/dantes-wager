@@ -1,5 +1,5 @@
 import type { FireMark } from '../elements/index.ts';
-import { Object3D, Color, CubeCamera, DataTexture, DirectionalLight, DoubleSide, Group, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
+import { BufferAttribute, Object3D, MirroredRepeatWrapping, NodeMaterial, QuadMesh, RenderTarget, Color, CubeCamera, DataTexture, DirectionalLight, DoubleSide, Group, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
@@ -10,12 +10,16 @@ import * as TSL from 'three/tsl';
  */
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
-const { attribute, cameraPosition, clamp, color, dot, float, lights, luminance, max, mix, mx_fractal_noise_float, normalize, normalMap, normalView, pmremTexture, positionWorld, pow, reflect, smoothstep, sqrt, texture, uniform, uv, vec3, vec4, cameraViewMatrix } = T;
+const { attribute, cameraPosition, clamp, color, dot, float, lights, luminance, max, mix, mx_fractal_noise_float, normalize, normalMap, normalView, pmremTexture, positionWorld, pow, reflect, smoothstep, sqrt, texture, uniform, uv, vec2, vec3, vec4, cameraViewMatrix } = T;
 
+/** Only what is on this layer throws a shadow from the two great fires. Each fire draws it six times over, so it is for the court itself, Dante and whoever stands near him: never for the many, the dead or the wreckage. */
+export const BY_FIRE = 3;
+/** What only throws a shadow. The sun's shadow sees this layer and the eye does not: drawn unseen across the whole screen, it cost a third of a frame. */
+export const UNSEEN = 4;
 const DIR = 'assets/places/arena/', COLD = 1, FIRE = 0.5;
 /** Fires in metres: x, y of the bowl's mouth, z, size, strength. Must agree with FIRES in tools/places/arena.py. */
 const FIRES = [[-4.9, 1.2, -9.9, 1.15, 1], [4.9, 1.2, -9.9, 1.15, 1], [-12.6, 0, 9.5, 0.95, 0.5], [11.6, 0, 12.2, 0.95, 0.5]] as const;
-const WARM = new Color(1, 0.36, 0.09);
+const WARM = new Color(1, 0.36, 0.09); /** Half the width in metres of the picture that holds the court's slow noises. */ const WIDE = 20;
 interface Look { map: string; scale: number; tint?: [number, number, number]; bump?: number; metal?: number; atlas?: string; floor?: boolean; gloss?: number }
 const LOOKS: Record<string, Look> = {
   floor: { map: 'floor', scale: 3, tint: [0.62, 0.6, 0.62], bump: 1.4, atlas: 'floor', floor: true },
@@ -24,7 +28,7 @@ const LOOKS: Record<string, Look> = {
   gothic_statue: { map: 'queen', scale: 1, bump: 1.2 }, iron: { map: 'iron', scale: 1.2, tint: [0.45, 0.4, 0.4], metal: 0.75 }, large_iron_gate: { map: 'gate', scale: 1, metal: 0.7 },
 };
 
-interface Fetched { scene: Group | null; tex: (n: string) => Texture; all: Texture[] }
+interface Fetched { scene: Group | null; /** Shorter lists of triangles for the stones that only throw shadows (tools/horde/thin.mjs). */ shade: Uint16Array[]; tex: (n: string) => Texture; all: Texture[] }
 let fetched: Promise<Fetched> | null = null;
 const SRGB = ['floor', 'ash', 'stone', 'wall', 'trim', 'rubble', 'cliff', 'queen', 'iron', 'gate'], BAKED = ['floor', 'walls', 'stone'];
 /** Fetches the court once, behind the loading screen. One picture that cannot be had is replaced by plain grey; nothing waits longer than a minute. */
@@ -33,9 +37,10 @@ export function fetchPlace(progress: (share: number) => void = () => {}): Promis
     const tl = new TextureLoader(), got = new Map<string, Texture>(), late = <T>(p: Promise<T>) => Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error('took too long')), 60000))]), jobs: Promise<void>[] = []; let done = 0, scene: Group | null = null;
     const step = () => progress(++done / jobs.length), blank = (v: number[]) => { const t = new DataTexture(new Uint8Array([...v, 255]), 1, 1); t.needsUpdate = true; return t; };
     const get = (n: string, srgb: boolean, wrap: boolean, spare: number[]) => jobs.push(late(tl.loadAsync(`${DIR}${n}.webp`)).then(t => { t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; if (wrap) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; } got.set(n, t); }, e => { console.error(`${n} could not be fetched`, e); got.set(n, blank(spare)); }).then(step));
+    const shade: Uint16Array[] = []; jobs.push(late(fetch(`${DIR}shade.bin`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(b => { const d = new Uint16Array(b); for (let o = 0; o < d.length;) { const n = d[o] + d[o + 1] * 65536; shade.push(d.slice(o + 2, o + 2 + n)); o += 2 + n; } }, e => console.error('the simpler shadows could not be fetched', e)).then(step));
     jobs.push(late(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}arena.glb`)).then(g => { scene = g.scene; }, e => console.error('the court could not be fetched', e)).then(step));
     for (const n of SRGB) { get(`${n}-c`, true, true, [110, 105, 105]); get(`${n}-n`, false, true, [128, 128, 217]); } for (const n of BAKED) { get(`${n}-lm`, false, false, [60, 60, 70]); get(`${n}-fire`, false, false, [60, 60, 60]); }
-    await Promise.all(jobs); if (!scene) fetched = null; return { scene, tex: (n: string) => got.get(n)!, all: [...got.values()] };
+    await Promise.all(jobs); if (!scene) fetched = null; return { scene, shade, tex: (n: string) => got.get(n)!, all: [...got.values()] };
   })();
 }
 export class Place {
@@ -45,7 +50,7 @@ export class Place {
   constructor(scene: Scene, sun: DirectionalLight, spare: Light[] = []) {
     this.scene = scene; scene.add(this.root); this.env = new CubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true }); this.cube = new CubeCamera(0.3, 200, this.env); this.cube.position.set(0, 2.6, 1);
     FIRES.forEach(([x, y, z, s, e], i) => {
-      const l = new PointLight(WARM, 72 * e, 26, 2); l.position.set(x, y + 1.75 * s, z); if (i < 2) { l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(512, 512); l.shadow.camera.near = 0.35; l.shadow.camera.far = 26; l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.radius = 3; } this.lamps.push(l); this.root.add(l);
+      const l = new PointLight(WARM, 72 * e, 26, 2); l.position.set(x, y + 1.75 * s, z); if (i < 2) { l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(512, 512); l.shadow.camera.layers.set(BY_FIRE); l.shadow.camera.near = 0.35; l.shadow.camera.far = 26; l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.radius = 3; } this.lamps.push(l); this.root.add(l);
     });
     this.flames(); this.ready = this.load(sun, spare).catch(e => { console.error('The court could not be loaded; its boxes stand in', e); }).then(() => { this.loading = false; });
     // The stone keeps its own list of lights, so these fall on figures alone: they part a dark foe from a dark wall, whichever way the eye looks.
@@ -53,14 +58,16 @@ export class Place {
   }
   private async load(sun: DirectionalLight, spare: Light[]) {
     const F = await fetchPlace(); if (!F.scene) throw new Error('no geometry'); if (this.dead) return;
-    const live: Light[] = [sun, ...this.lamps, ...spare], mats = new Map<string, MeshStandardNodeMaterial>(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; this.bin.push(ghost);
+    const near: Light[] = [sun, ...this.lamps, ...spare], beyond: Light[] = [sun], /* No fire of the court reaches past its walls. */ mats = new Map<string, MeshStandardNodeMaterial>(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; sun.shadow.camera.layers.enable(UNSEEN); this.bin.push(ghost);
     F.scene.updateMatrixWorld(true);
     F.scene.traverse(o => {
       const m = o as Mesh; if (!m.isMesh) return; const name = m.userData.skin ??= (m.material as Material).name, far = m.name.startsWith('far') || m.parent?.name === 'far', L = LOOKS[name] ?? LOOKS.stone;
       this.bin.push(m.geometry); m.castShadow = false; m.receiveShadow = !far;
-      if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.receiveShadow = false; m.material = ghost; return; }
+      if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.receiveShadow = false; m.material = ghost; m.layers.set(UNSEEN); m.layers.enable(BY_FIRE); const l = F.shade[m.name.endsWith('_2') ? 1 : 0]; if (l) m.geometry.setIndex(new BufferAttribute(l, 1)); return; }
       const lit = L.atlas && !far && m.geometry.getAttribute('uv1') ? L.atlas : undefined, id = `${far ? 'far:' : ''}${name}:${lit ?? 'v'}`;
-      let mat = mats.get(id); if (!mat) { mats.set(id, mat = new MeshStandardNodeMaterial()); mat.name = `arena:${id}`; this.bin.push(mat); this.dress(mat, L, lit, live, F.tex); } m.material = mat;
+      let mat = mats.get(id); if (!mat) { mats.set(id, mat = new MeshStandardNodeMaterial()); mat.name = `arena:${id}`; this.bin.push(mat); this.dress(mat, L, lit, far ? beyond : near, F.tex); } m.material = mat;
+      // Every piece has its middle at the court's, so three.js cannot tell near from far and would shade much that is then covered. Figures first, then what stands in front of what.
+      m.renderOrder = far ? 40 : L.map === 'cliff' ? 30 : L.floor ? 20 : lit === 'walls' ? 15 : 10;
     });
     for (const t of F.all) this.bin.push(t); this.root.add(F.scene); this.stands = true;
   }
@@ -70,13 +77,13 @@ export class Place {
     const p = uv().div(L.scale), tint = vec3(...(L.tint ?? [1, 1, 1])), nr = texture(n, p), w = positionWorld;
     let base = texture(c, p).rgb.mul(tint), slope = nr.xy.mul(2).sub(1).mul(L.bump ?? 1), rough = nr.z;
     // Large, slow change across every surface breaks the repeat of the tile: soot climbing from below, paler where weather has washed it.
-    const slow = mx_fractal_noise_float(w.mul(vec3(0.23, 0.35, 0.23)), 3);
+    const slow = texture(this.clouds.texture, w.xz.add(w.y.mul(vec2(1.1, 0.7))).div(2 * WIDE).add(0.5)).z;
     base = base.mul(slow.mul(0.45).add(0.95)); 
     if (L.floor) {
-      const q = w.xz, heap = mx_fractal_noise_float(vec3(q.mul(0.28), 3), 4), edge = smoothstep(9.5, 14.5, max(q.x.abs(), q.y.abs())), dust = smoothstep(0.02, 0.42, heap.add(edge.mul(0.55)).add(luminance(texture(c, p).rgb).oneMinus().sub(0.72).mul(1.1))), t = q.div(2.4), a = texture(an, t);
+      const q = w.xz, cloud = texture(this.clouds.texture, q.div(2 * WIDE).add(0.5)), heap = cloud.x, edge = smoothstep(9.5, 14.5, max(q.x.abs(), q.y.abs())), dust = smoothstep(0.02, 0.42, heap.add(edge.mul(0.55)).add(luminance(texture(c, p).rgb).oneMinus().sub(0.72).mul(1.1))), t = q.div(2.4), a = texture(an, t);
       base = mix(base, texture(ac, t).rgb.mul(vec3(0.5, 0.47, 0.48)), dust.mul(0.92)); slope = mix(slope, a.xy.mul(2).sub(1).mul(1.3), dust); rough = mix(rough, a.z, dust);
       // Standing water, black as the marsh it seeped from, lies where the floor sinks and the joints drain to it.
-      const pool = smoothstep(0.1, 0.24, mx_fractal_noise_float(vec3(q.mul(0.17).add(5.3), 9), 3).sub(edge.mul(0.5)).sub(dust.mul(0.12))), damp = smoothstep(-0.12, 0.2, mx_fractal_noise_float(vec3(q.mul(0.17).add(5.3), 9), 3));
+      const pool = smoothstep(0.1, 0.24, cloud.y.sub(edge.mul(0.5)).sub(dust.mul(0.12))), damp = smoothstep(-0.12, 0.2, cloud.y);
       base = base.mul(mix(1, 0.5, damp)).mul(mix(1, 0.55, pool)); slope = slope.mul(mix(1, 0.05, pool)); rough = mix(rough.mul(mix(1, 0.62, damp)), 0.05, pool);
     }
     const bn = vec3(slope, sqrt(float(1).sub(dot(slope, slope).min(0.95)))).normalize(), N0 = normalMap(bn.mul(0.5).add(0.5));
@@ -97,7 +104,14 @@ export class Place {
     FIRES.forEach(([, , , , e], i) => { const f = 1 + 0.13 * Math.sin(t * 9.1 + i * 2.1) + 0.1 * Math.sin(t * 14.7 + i * 4.3) + 0.09 * Math.sin(t * 23.3 + i); this.flicker[i].value = f; this.lamps[i].intensity = 72 * e * f * this.burn[i].power; });
     // The two great fires redraw their shadows by turns: six faces a frame in place of twelve.
     this.turn ^= 1; this.lamps[this.turn].shadow.needsUpdate = true;
-    if (!this.seen && r && this.stands) { this.seen = true; this.cube.update(r as never, this.scene); this.scene.environment = this.env.texture; }
+    if (!this.seen && r && this.stands) { this.seen = true; this.gather(r); this.cube.update(r as never, this.scene); this.scene.environment = this.env.texture; }
   }
-  dispose() { this.dead = true; for (const l of this.lamps) l.dispose(); for (const b of this.bin) b.dispose(); this.env.dispose(); }
+  /** The slow noises of the court, worked out once: heaps of ash, standing water, and the soot on all of it. Reckoned for every pixel they took a third of the frame. */
+  private clouds = new RenderTarget(1024, 1024, { type: HalfFloatType, depthBuffer: false, wrapS: MirroredRepeatWrapping, wrapT: MirroredRepeatWrapping });
+  private gather(r: WebGPURenderer) {
+    const q = uv().sub(0.5).mul(2 * WIDE), m = new NodeMaterial(), quad = new QuadMesh(m), was = r.getRenderTarget();
+    m.fragmentNode = vec4(mx_fractal_noise_float(vec3(q.mul(0.28), 3), 4), mx_fractal_noise_float(vec3(q.mul(0.17).add(5.3), 9), 3), mx_fractal_noise_float(vec3(q.mul(0.23), 0), 3), 1);
+    r.setRenderTarget(this.clouds); quad.render(r as never); r.setRenderTarget(was); m.dispose();
+  }
+  dispose() { this.dead = true; this.clouds.dispose(); for (const l of this.lamps) l.dispose(); for (const b of this.bin) b.dispose(); this.env.dispose(); }
 }

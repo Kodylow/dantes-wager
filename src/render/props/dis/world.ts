@@ -1,6 +1,6 @@
 /** The visible world of Dis. Everything hangs from one hub at the centre of the earth, and the hub makes the half turn. */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
-import { cameraPosition, color, float, mix, mx_noise_float, normalize, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { cameraPosition, color, float, mix, normalize, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import type { Solid, V3 } from '../../../sim/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { Tick as StageTick } from '../types.ts';
@@ -11,6 +11,7 @@ import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
 import { air, carved, deadStuff, lakeStuff, type Carved } from './carved.ts';
 import { BackSide, matter, type Matter } from './matter.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 type Rand = () => number;
 const smooth = (a: number, b: number, x: number) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };

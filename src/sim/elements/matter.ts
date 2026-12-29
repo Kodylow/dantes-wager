@@ -4,6 +4,7 @@ import type { Ground } from './ground.ts';
 import { clamp, DT, fwd, hdist, rng, v } from '../math.ts';
 
 /** Loose pieces of the elements: taken from the place, grown, thrown, split, set down, blown about. Seeded, fixed ticks, no input and no damage: whoever fights with them asks for `drain` and decides. */
+import { Course, F, type Brook } from './flow.ts';
 export type Kind = 'fire' | 'water' | 'ice' | 'earth' | 'steam';
 /** Where an element can be taken from. */
 export interface Spring {
@@ -26,7 +27,7 @@ export type MatterEvent =
   | { t: 'react'; a: Kind | 'wind'; b: Kind; size: number; p: V3 } | { t: 'land' | 'burst' | 'caught' | 'thrown'; kind: Kind; mass: number; p: V3; v: V3 }
   | { t: 'gust'; p: V3; yaw: number; strength: number } | { t: 'kindled' | 'quenched'; id: string; p: V3 };
 /** What could be taken. */
-export interface Offer { from: 'body' | 'spring' | 'ground'; id: number | string; kind: Kind; amount: number; p: V3; /** It is in the air and coming. */ flying: boolean }
+export interface Offer { from: 'body' | 'spring' | 'ground' | 'stream'; id: number | string; kind: Kind; amount: number; p: V3; /** It is in the air and coming. */ flying: boolean }
 
 export const M = {
   most: 3, least: 0.12, limit: 56, fall: { fire: 5, water: 12, ice: 13, earth: 17, steam: -0.5 } as Record<Kind, number>,
@@ -45,7 +46,8 @@ interface Well { s: Spring; m: number; lit: boolean; next: number }
 export class Matter {
   bodies: Body[] = []; readonly wells: Well[]; private next = 1; private events: MatterEvent[] = []; private touched = new Map<string, number>(); private now = 0; private host: Host; private seed: number; private rand: () => number;
   /** Where each hand is drawing from: for the picture. Old once `at` is behind `clock`. */ readonly flow = new Map<string, { at: number; kind: Kind; p: V3 }>(); get clock() { return this.now; }
-  constructor(host: Host, springs: readonly Spring[] = [], seed = 1) { this.host = host; this.seed = seed; this.rand = rng(seed * 311 + 5); this.wells = springs.map(s => ({ s, m: s.out ? 0 : s.full ?? 3, lit: !s.out, next: s.hurls?.every ?? 0 })); }
+  /** Water that runs. */ readonly courses: Course[]; private damless = '';
+  constructor(host: Host, springs: readonly Spring[] = [], seed = 1, water: readonly Brook[] = []) { this.host = host; this.courses = water.map(w => new Course(w, host.world)); this.seed = seed; this.rand = rng(seed * 311 + 5); this.wells = springs.map(s => ({ s, m: s.out ? 0 : s.full ?? 3, lit: !s.out, next: s.hurls?.every ?? 0 })); }
 
   // ---- calls ----
   held(by: string): Body | null { return this.bodies.find(b => b.at === 'held' && b.by === by) ?? null; }
@@ -61,6 +63,7 @@ export class Matter {
       const flying = b.at === 'loose'; if (flying && b.by === by && b.t < 0.5) continue; if (flying && hdist(b.p, p) > M.catches) continue; add({ from: 'body', id: b.id, kind: b.kind, amount: b.m, p: { ...b.p }, flying }, flying && b.by !== by ? 0 : look(b.p, spread(b)) + 0.2);
     }
     for (const w of this.wells) if (w.m > 0.05) { const q = this.mouth(w.s, p, f, reach); add({ from: 'spring', id: w.s.id, kind: w.s.kind, amount: w.m, p: q, flying: false }, look(q, w.s.p ? 0.8 : 0) + (w.s.zone ? 0.6 : 0)); }
+    const wade = this.water(v(p.x + f.x * 1.3, p.y, p.z + f.z * 1.3)) ?? this.water(p); if (wade && wade.deep > F.wades) { const q = v(p.x + f.x * 1.3, wade.y, p.z + f.z * 1.3); add({ from: 'stream', id: 'stream', kind: 'water', amount: wade.deep, p: q, flying: false }, look(q, 0) + 0.6); }
     const g = this.host.ground.nearest(v(p.x + f.x * reach * 0.5, p.y, p.z + f.z * reach * 0.5), reach * 0.6); if (g) add({ from: 'ground', id: 'ground', kind: 'fire', amount: 1, p: g, flying: false }, look(g, 0.3));
     return out.sort((a, b) => a.k - b.k).map(({ k: _, ...o }) => o);
   }
@@ -70,6 +73,7 @@ export class Matter {
     this.flow.set(by, { at: this.now, kind: o.kind, p: o.p }); let got = Math.min(rate * DT, room, o.amount);
     if (o.from === 'body') { const b = this.bodies.find(q => q.id === o.id)!; if (o.flying) { got = Math.min(room, b.m); this.tell({ t: 'caught', kind: b.kind, mass: b.m, p: { ...b.p }, v: { ...b.v } }); this.drop(b); } else { if (b.kind === 'earth' || b.kind === 'ice' && !b.flat) { if (b.m <= room + 0.01) { got = b.m; this.drop(b); } else return null; } else { b.m -= got; if (b.m <= 0.05) this.drop(b); } } }
     else if (o.from === 'spring') { const w = this.wells.find(q => q.s.id === o.id)!; w.m -= got; }
+    else if (o.from === 'stream') for (const c of this.courses) c.dip(o.p.x, o.p.z, got * 0.06);
     else if (h ? Math.floor(h.t * 5) !== Math.floor((h.t + DT) * 5) : true) this.host.ground.douse(o.p, 0.45);
     if (h) h.m = Math.min(M.most, h.m + got); else { const b = this.spawn(o.kind, Math.max(got, 0.06), o.flying ? o.p : this.palm(p, yaw), v(), by); b.at = 'held'; }
     return o;
@@ -107,8 +111,8 @@ export class Matter {
   /** Is there thin ice underfoot? */
   slick(p: V3) { return this.bodies.some(b => b.flat && b.at === 'lying' && Math.abs(b.p.y - p.y) < 0.4 && hdist(b.p, p) < spread(b)); }
   drain() { const e = this.events; this.events = []; return e; }
-  save() { return this.wells.map(w => ({ m: w.m, lit: w.lit })); }
-  load(s: ReturnType<Matter['save']>) { for (const b of [...this.bodies]) this.drop(b); s.forEach((x, i) => { const w = this.wells[i]; w.m = x.m; w.lit = x.lit; w.next = w.s.hurls?.every ?? 0; }); this.events = []; this.touched.clear(); this.rand = rng(this.seed * 311 + 5); }
+  save() { return { wells: this.wells.map(w => ({ m: w.m, lit: w.lit })), water: this.courses.map(c => c.save()) }; }
+  load(s: ReturnType<Matter['save']>) { for (const b of [...this.bodies]) this.drop(b); s.water.forEach((x, i) => { this.courses[i].load(x); this.courses[i].dam([]); }); this.damless = ''; s.wells.forEach((x, i) => { const w = this.wells[i]; w.m = x.m; w.lit = x.lit; w.next = w.s.hurls?.every ?? 0; }); this.events = []; this.touched.clear(); this.rand = rng(this.seed * 311 + 5); }
 
   // ---- each tick ----
   step(seek?: V3) {
@@ -119,20 +123,37 @@ export class Matter {
       const a = v(w.s.p.x, w.s.p.y + 0.8, w.s.p.z); this.spawn(w.s.kind, h.mass, a, this.aim(w.s.kind, a, v(seek.x, seek.y + 1, seek.z), h.speed), `spring:${w.s.id}`);
     }
     for (const b of [...this.bodies]) if (this.bodies.includes(b)) { b.t += DT; if (b.at === 'loose') this.fly(b); else if (b.at === 'lying') this.lie(b); }
+    if (this.courses.length) this.run(seek);
     // Whoever stands in burning grass burns.
     if (this.host.ground.patches.length) for (const q of this.host.marks()) if (q.id !== 'hero' && !q.safe && this.host.ground.heat(q.p) > 0) this.sear(q, 'ground', 0, 1, null);
     this.mingle();
+  }
+  /** Water runs; stones and ice stand in its way; it drowns fire, and a flood takes the legs from under people. */
+  private run(seek?: V3) {
+    const near = this.courses.filter(c => !seek || Math.hypot(Math.max(0, Math.abs(seek.x - c.s.zone.c.x) - c.s.zone.h.x), Math.max(0, Math.abs(seek.z - c.s.zone.c.z) - c.s.zone.h.z)) < F.near); if (!near.length) return;
+    const blocks = this.bodies.filter(b => b.solid && b.at === 'lying').map(b => ({ p: b.p, r: spread(b) * 0.95 + 0.2, top: b.flat ? b.p.y + 0.05 : this.top(b) })), k = blocks.map(b => `${b.p.x.toFixed(1)},${b.p.z.toFixed(1)},${b.top.toFixed(1)},${b.r.toFixed(1)}`).join(); if (k !== this.damless) { this.damless = k; for (const c of this.courses) c.dam(blocks); }
+    for (const c of near) c.step(); const beat = Math.round(this.now / DT) % 15 === 0;
+    if (beat) {
+      for (const b of [...this.bodies]) if (b.kind === 'fire' && b.at === 'lying') { const w = this.pool(b.p); if (w) { this.tell({ t: 'react', a: 'water', b: 'fire', size: b.m, p: { ...b.p } }); this.steam(b.m, w); this.drop(b); } }
+      for (const o of this.wells) if (o.lit && o.s.kind === 'fire' && o.s.p) { const w = this.water(o.s.p); if (w && w.y > o.s.p.y - 0.15) { o.lit = false; o.m = 0; this.tell({ t: 'quenched', id: o.s.id, p: { ...o.s.p } }); this.tell({ t: 'react', a: 'water', b: 'fire', size: 2, p: { ...o.s.p } }); this.steam(1.5, o.s.p); } }
+      if (this.host.ground.patches.length) for (const c of near) for (let z = 1; z < c.d; z += 2) for (let x = 1; x < c.w; x += 2) { const j = z * c.w + x; if (c.deep[j] > F.wades) this.host.ground.douse(v(c.x0 + x * F.cell, c.rise[j], c.z0 + z * F.cell), 0.8); }
+    }
+    for (const q of this.host.marks()) { if (q.safe) continue; const w = this.current(q.p); if (!w || w.deep < 0.3) continue; const sp = Math.hypot(w.x, w.z), push = sp * w.deep, key = `flood:${q.id}`; if (push < F.sweeps || (this.touched.get(key) ?? 0) > this.now) continue; this.touched.set(key, this.now + 1.5); this.tell({ t: 'hit', target: q.id, kind: 'water', mass: Math.min(M.most, push * 1.2), speed: sp, dir: v(w.x / sp, 0, w.z / sp), by: null, lingers: false, body: 0, p: { ...q.p } }); }
   }
   private sear(q: Mark, what: string, body: number, mass: number, by: string | null) { const k = `${what}:${q.id}`; if ((this.touched.get(k) ?? 0) > this.now) return; this.touched.set(k, this.now + M.beat); this.tell({ t: 'hit', target: q.id, kind: 'fire', mass, speed: 0, dir: v(), by, lingers: true, body, p: { ...q.p } }); }
   private tell(e: MatterEvent) { this.events.push(e); }
   private drop(b: Body) { const i = this.bodies.indexOf(b); if (i >= 0) this.bodies.splice(i, 1); if (b.solid) { this.host.world.remove(b.solid); b.solid = undefined; } }
   private mouth(s: Spring, p: V3, f: { x: number; z: number }, reach: number): V3 { if (s.p) return s.p; const z = s.zone!, d = Math.min(reach, 1.6); return v(clamp(p.x + f.x * d, z.c.x - z.h.x, z.c.x + z.h.x), z.c.y + z.h.y, clamp(p.z + f.z * d, z.c.z - z.h.z, z.c.z + z.h.z)); }
-  private pool(p: V3): V3 | null { for (const w of this.wells) if (w.s.kind === 'water' && w.s.zone) { const z = w.s.zone; if (Math.abs(p.x - z.c.x) < z.h.x && Math.abs(p.z - z.c.z) < z.h.z && p.y <= z.c.y + z.h.y + 0.05 && p.y > z.c.y - z.h.y - 0.6) return v(p.x, z.c.y + z.h.y, p.z); } return null; }
+  private pool(p: V3): V3 | null { for (const w of this.wells) if (w.s.kind === 'water' && w.s.zone) { const z = w.s.zone; if (Math.abs(p.x - z.c.x) < z.h.x && Math.abs(p.z - z.c.z) < z.h.z && p.y <= z.c.y + z.h.y + 0.05 && p.y > z.c.y - z.h.y - 0.6) return v(p.x, z.c.y + z.h.y, p.z); } const w = this.water(p); return w && w.deep > F.wades && p.y <= w.y + 0.05 ? v(p.x, w.y, p.z) : null; }
+  /** The running water that stands or would stand over `p`: not a bridge above it. */
+  private water(p: V3) { for (const c of this.courses) { const w = c.at(p.x, p.z); if (w && p.y > w.y - w.deep - 0.8 && p.y < w.y + 1.6) return w; } return null; }
+  /** What the water does to whoever wades there: how it carries him, and how deep he stands in it. */
+  current(p: V3): { x: number; z: number; deep: number } | null { const w = this.courses.length ? this.water(p) : null; return w && p.y < w.y - 0.05 ? { x: w.vx, z: w.vz, deep: Math.min(w.deep, w.y - p.y) } : null; }
   private fly(b: Body) {
     const w = this.host.windAt(b.p), s = M.sail[b.kind], W = this.host.world; b.v.x += w.x * s * DT; b.v.z += w.z * s * DT; b.v.y += w.y * s * DT - M.fall[b.kind] * DT;
     // Water let go in the cold is ice before it lands.
     if (b.kind === 'water' && b.t > 0.18 && this.host.cold(b.p)) { b.kind = 'ice'; this.tell({ t: 'react', a: 'ice', b: 'water', size: b.m, p: { ...b.p } }); }
-    if (b.kind === 'fire') b.m -= (this.host.cold(b.p) ? 0.5 : 0.08) * DT;
+    if (b.kind === 'fire' && (b.m -= (this.host.cold(b.p) ? 0.5 : 0.08) * DT) <= 0) { this.drop(b); return; } // burnt out in the air: there is nothing left to strike with
     const to = v(b.p.x + b.v.x * DT, b.p.y + b.v.y * DT, b.p.z + b.v.z * DT), r = girth(b.m), sp = Math.hypot(b.v.x, b.v.y, b.v.z);
     for (const q of this.host.marks()) { if (q.id === b.by || q.safe) continue; const d = Math.hypot(to.x - q.p.x, to.z - q.p.z); if (d < q.r + r && to.y > q.p.y - r && to.y < q.p.y + q.h + r) { const l = Math.hypot(b.v.x, b.v.z) || 1; this.tell({ t: 'hit', target: q.id, kind: b.kind, mass: b.m, speed: sp, dir: v(b.v.x / l, 0, b.v.z / l), by: b.by, lingers: false, body: b.id, p: { ...to } }); b.p = to; this.touched.set(`${b.id}:${q.id}`, this.now + 1); this.burst(b, q.p.y, true); return; } }
     for (const o of this.wells) if (o.s.p && o.s.kind === 'fire' && Math.hypot(to.x - o.s.p.x, to.y - o.s.p.y - 0.4, to.z - o.s.p.z) < 0.9 + r && b.by !== `spring:${o.s.id}`) { if (b.kind === 'fire' && !o.lit) { o.lit = true; o.m = Math.min(3, o.m + b.m + 0.5); this.tell({ t: 'kindled', id: o.s.id, p: { ...o.s.p } }); this.drop(b); return; } if ((b.kind === 'water' || b.kind === 'ice' || b.kind === 'earth') && o.lit) { o.lit = false; o.m = 0; this.tell({ t: 'quenched', id: o.s.id, p: { ...o.s.p } }); if (b.kind !== 'earth') { this.steam(b.m, v(o.s.p.x, o.s.p.y + 0.6, o.s.p.z)); this.tell({ t: 'react', a: 'water', b: 'fire', size: b.m, p: { ...o.s.p } }); this.drop(b); return; } } }

@@ -1,6 +1,8 @@
 import { ARMS, type ArmsMoveId } from '../arsenal/weapons.ts';
 import { FOES } from '../arsenal/foes.ts';
 import type { FoeId } from '../arsenal/types.ts';
+import type { Lost } from '../types.ts';
+import { LONG } from './executions/index.ts';
 /** Every blow in the game, as data. Seconds and metres. The sim plays these; the renderer finds a clip by the same id and bends its time to fit, so contact on screen is contact in the sim. */
 
 /** The way a blade travels, seen by whoever holds it. */
@@ -69,6 +71,22 @@ export const heroMove = (id: HeroMoveId): HeroMove => (id in HERO ? HERO[id as B
 
 /** Two bodies, one clip each, locked together. Nobody can touch either. `kill`: when it dies. `gap`: metres apart at the start. */
 export interface Finisher { dur: number; kill: number; gap: number; stops: readonly { at: number; ticks: number }[] }
+/** A kill for the many: under a second from the first touch to the next man. What comes off and how he goes is written with it. `needs`: from behind, on one who lies, with a second man near, or room for him to go past. */
+export interface Quick extends Finisher { lost: readonly Lost[]; force: number; way: Hit['way']; needs?: 'back' | 'down' | 'second' | 'past' }
+export const QUICK = {
+  reap: { dur: 0.8, kill: 0.46, gap: 1.3, stops: [{ at: 0.17, ticks: 3 }, { at: 0.46, ticks: 5 }], lost: ['legL', 'head'], force: 1.4, way: 'left' },
+  spit: { dur: 0.85, kill: 0.56, gap: 1.15, stops: [{ at: 0.18, ticks: 4 }, { at: 0.56, ticks: 5 }], lost: [], force: 4, way: 'thrust' },
+  throat: { dur: 0.75, kill: 0.42, gap: 0.5, stops: [{ at: 0.14, ticks: 4 }, { at: 0.42, ticks: 4 }], lost: [], force: 1, way: 'right', needs: 'back' },
+  break: { dur: 0.85, kill: 0.62, gap: 0.85, stops: [{ at: 0.22, ticks: 5 }, { at: 0.62, ticks: 7 }], lost: [], force: 0.6, way: 'down' },
+  skewer: { dur: 0.75, kill: 0.44, gap: 1.05, stops: [{ at: 0.2, ticks: 6 }, { at: 0.44, ticks: 3 }], lost: [], force: 1.6, way: 'right', needs: 'second' },
+  pass: { dur: 0.8, kill: 0.5, gap: -0.8, stops: [{ at: 0.13, ticks: 3 }, { at: 0.5, ticks: 6 }], lost: ['armR'], force: 1.2, way: 'down', needs: 'past' },
+  whirl: { dur: 0.62, kill: 0.24, gap: 1.25, stops: [{ at: 0.24, ticks: 5 }], lost: ['head'], force: 1.6, way: 'left', needs: 'second' },
+  hook: { dur: 0.85, kill: 0.58, gap: 1.1, stops: [{ at: 0.18, ticks: 4 }, { at: 0.58, ticks: 7 }], lost: ['half'], force: 0.8, way: 'down' },
+  pin: { dur: 0.55, kill: 0.2, gap: 0.65, stops: [{ at: 0.2, ticks: 6 }], lost: [], force: 0.4, way: 'down', needs: 'down' },
+} as const satisfies Record<string, Quick>;
+export type QuickId = keyof typeof QUICK;
+/** Those that need nothing but the man in front, in the order he goes through them. */
+const PLAIN = ['reap', 'hook', 'spit', 'pass', 'break'] as const;
 /** Chosen by what is there: a ledge to throw it from, a wall to pin it to, the ground it lies on, its back, or nothing. */
 export const FINISH = {
   front1: { dur: 1.7, kill: 1.05, gap: 1.2, stops: [{ at: 0.35, ticks: 6 }, { at: 1.05, ticks: 12 }] },
@@ -78,8 +96,12 @@ export const FINISH = {
   wall: { dur: 1.6, kill: 0.95, gap: 1.1, stops: [{ at: 0.4, ticks: 7 }, { at: 0.95, ticks: 12 }] },
   ledge: { dur: 1.5, kill: 0.85, gap: 1.1, stops: [{ at: 0.85, ticks: 8 }] },
   great: { dur: 2.6, kill: 1.95, gap: 1.8, stops: [{ at: 0.6, ticks: 8 }, { at: 1.3, ticks: 8 }, { at: 1.95, ticks: 14 }] },
+  ...QUICK, ...LONG,
 } as const satisfies Record<string, Finisher>;
 export type FinishId = keyof typeof FINISH;
+export const quickOf = (id: FinishId): Quick | null => (id in QUICK ? QUICK[id as QuickId] : null);
+/** The n-th kill of the many. `far`: how far behind this man the next one stands along the thrust, if he stands there; `beside`: one is within the blade's round; `past`: there is floor to go by him. */
+export const quick = (n: number, at: { back: boolean; down: boolean; far: boolean; beside: boolean; past: boolean }): QuickId => { if (at.down) return 'pin'; if (n % 3 !== 2) { if (at.far) return 'skewer'; if (at.beside) return 'whirl'; } if (at.back) return 'throat'; const id = PLAIN[n % PLAIN.length]; return id === 'pass' && !at.past ? 'break' : id; };
 
 export interface FoeMove extends Base {
   tell: Tell;

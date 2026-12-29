@@ -51,6 +51,7 @@ wrap = lambda a: (a + np.pi) % (2 * np.pi) - np.pi
 WAYS = {
  'hero/walk0': ('Neutral', 'FW', 0, 0, 1.6), 'hero/walk90': ('BentKnees', 'SW', 90, 0, 1.2), 'hero/walk180': ('BentKnees', 'BW', 180, 0, 1.2), 'hero/walk270': ('BentKnees', 'SW', -90, 0, 1.2), 'hero/walk45': ('Neutral', 'FW', 0, 45, 1.6), 'hero/walk315': ('Neutral', 'FW', 0, -45, 1.6), 'hero/walk135': ('BentKnees', 'BW', 180, -45, 1.2), 'hero/walk225': ('BentKnees', 'BW', 180, 45, 1.2),
  'umbra/walk0': ('Swat', 'FW', 0, 0, 1.2), 'umbra/walk90': ('BentKnees', 'SW', 90, 0, .9), 'umbra/walk270': ('BentKnees', 'SW', -90, 0, .9), 'umbra/walk180': ('BentKnees', 'BW', 180, 0, 1), 'umbra/run0': ('Swat', 'FR', 0, 0, 3.5), 'umbra/shamble': ('Zombie', 'FW', 0, 0, .8),
+ 'umbra/flee': ('WildArms', 'FR', 0, 0, 4),
  'brute/walk0': ('Heavyset', 'FW', 0, 0, 1), 'brute/walk90': ('Heavyset', 'SW', 90, 0, .8), 'brute/walk270': ('Heavyset', 'SW', -90, 0, .8), 'brute/walk180': ('Heavyset', 'BW', 180, 0, .8), 'brute/run0': ('Heavyset', 'FR', 0, 0, 3), 'sent/walk': ('Monk', 'FW', 0, 0, 1), 'cherub/walk0': ('Proud', 'FW', 0, 0, 1.3),
  'shade/walk': ('Depressed', 'FW', 0, 0, .9), 'shade/old': ('Old', 'FW', 0, 0, .7), 'shade/blind': ('InTheDark', 'FW', 0, 0, .7), 'shade/drag': ('DragLeftLeg', 'FW', 0, 0, .7), 'shade/bent': ('BentForward', 'FW', 0, 0, .8), 'shade/monk': ('Monk', 'FW', 0, 0, .8), 'shade/drunk': ('Drunk', 'FW', 0, 0, .8), 'shade/gaze': ('LookUp', 'FW', 0, 0, .9),
  'shade/plod': ('Heavyset', 'FW', 0, 0, .9), 'shade/limp': ('LimpRight', 'FW', 0, 0, .8), 'shade/clutch': ('HandsBetweenLegs', 'FW', 0, 0, .8), 'shade/surrender': ('ArmsAboveHead', 'FW', 0, 0, .9), 'shade/run': ('Neutral', 'FR', 0, 0, 3), 'shade/flee': ('WildArms', 'FR', 0, 0, 3), 'shade/shun': ('CrowdAvoidance', 'FR', 0, 0, 2.5),
@@ -89,5 +90,6 @@ def main(src, out, ids):
         np.savez(f'{out}/{i.replace("/", "-")}_9.npz', rot=R, pos=P, contact=(vy < .6) & (y < y.min(0) + .06), hit=[]); print(f'{i:14} {key:14} {L} frames {s:.2f} m/s off {bad:.0f} deg seam {d:.2f} low {low:.2f}')
 if __name__ == '__main__' and sys.argv[1] == 'slant':   # stride.py slant <takes dir>
     import json; best = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/takes.json'))
+    import shutil; [shutil.copy(f"{sys.argv[2]}/hero-{a}_{best.get('hero/' + a, 0)}.npz", f'{sys.argv[2]}/umbra-{k}_8.npz') for k, a in (('sprint', 'sprint'), ('rush', 'run0'))]   # the dead charge on Dante's own legs, blade held their way
     for k, (a, d) in SLANT.items(): slant(sys.argv[2], f"{sys.argv[2]}/hero-{a}_{best.get('hero/' + a, 0)}.npz", f'{sys.argv[2]}/hero-{k}_8.npz', d)
 elif __name__ == '__main__': main(sys.argv[1], sys.argv[2], sys.argv[3:])

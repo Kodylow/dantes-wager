@@ -31,6 +31,7 @@ describe('letting go', () => {
   it('leaves a stone that can be stood on', () => { const q = place(); drop(q, 'earth', 2, v()); q.run(1); expect(q.world.ground(0, 0, 3)!.y).toBeGreaterThan(0.5); expect(q.world.ground(5, 5, 3)!.y).toBe(0); });
 });
 describe('what meets what', () => {
+  it('a flame that burns out in the air is gone, and strikes nobody with less than nothing', () => { const q = place(); q.m.spawn('fire', 0.01, v(0, 6, 0), v(0, 0, 0)); const all: MatterEvent[] = []; for (let i = 0; i < 30; i++) { q.m.step(); all.push(...q.m.drain()); for (const b of q.m.bodies) expect(b.m).toBeGreaterThan(0); } expect(all.filter(e => e.t === 'hit' && e.mass <= 0)).toEqual([]); });
   it('water and fire eat each other and leave steam', () => { const q = place(); drop(q, 'fire', 1.5, v()); q.run(0.6); drop(q, 'water', 1.5, v()); q.run(0.8); expect(q.sum('fire')).toBeLessThan(0.2); expect(q.sum('steam')).toBeGreaterThan(0.5); expect(q.m.veil(v(0, 0.5, 0))).toBeGreaterThan(0.3); });
   it('fire melts ice to water', () => { const q = place(); drop(q, 'ice', 1, v()); q.run(0.6); drop(q, 'fire', 1, v()); q.run(1); expect(q.sum('ice')).toBeLessThan(0.3); expect(q.sum('water')).toBeGreaterThan(0.4); });
   it('water let go in the cold is ice before it lands', () => { const q = place({ cold: true }); q.m.spawn('water', 0.3, v(0, 2, 0), v(0, 3, -4)); q.run(0.4); expect(q.of('water').length).toBe(0); expect(q.of('ice').length).toBeGreaterThan(0); });

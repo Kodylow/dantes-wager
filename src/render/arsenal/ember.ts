@@ -1,5 +1,6 @@
 import { BufferAttribute, Color, FrontSide, MeshStandardMaterial, MeshStandardNodeMaterial, SkinnedMesh, type Node, type Object3D } from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, mx_worley_noise_vec2, positionGeometry, pow, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { attribute, float, mix, mx_worley_noise_vec2, positionGeometry, pow, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../noise.ts';
 
 /** Ember: a shadow of Dante's own that has taken the fire. The armour is burnt black over a body that is still alight, and shows it at every crack, seam and eye.
  *  A material over the umbra's body, so it costs what an umbra costs: one mesh, one draw. */
@@ -49,6 +50,7 @@ export function kindle(body: Object3D, seed = 0): Burning {
   if (old.normalMap) { m.normalMap = old.normalMap; m.normalScale.copy(old.normalScale); }
   const strength = pow(t, float(1.6)).mul(mix(float(6), float(11), heat));
   m.emissiveNode = glow(t).mul(strength).add(glow(edge.mul(0.8)).mul(edge).mul(5)); m.emissive = new Color(0xffffff);
+  const skinOf = mesh, gone = uniform(0).onObjectUpdate(() => (skinOf.userData.look as { dissolve?: number } | undefined)?.dissolve ?? 0), ashes = mx_noise_float(q.mul(9)).mul(0.5).add(mx_noise_float(q.mul(27)).mul(0.2)).add(0.5).clamp(0.02, 0.98); m.maskNode = ashes.sub(gone.mul(1.05)).greaterThan(0);
   mesh.material = m;
   return {
     get heat() { return heat.value; }, set heat(v) { heat.value = v; }, get quench() { return wet.value; }, set quench(v) { wet.value = v; },

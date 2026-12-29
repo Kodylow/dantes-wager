@@ -7,7 +7,7 @@ import { Biquad, db, loudness } from '../sfx/dsp.ts';
 const SR = 48000, dir = process.argv[2]; if (!dir) throw new Error('which folder holds the packs?');
 const { packs, takes } = JSON.parse(readFileSync(new URL('./sources.json', import.meta.url), 'utf8'));
 const run = (args, input) => { const r = spawnSync('ffmpeg', ['-v', 'error', ...args], { input, maxBuffer: 1 << 28 }); if (r.status) throw new Error(r.stderr.toString()); return r.stdout; };
-const files = Object.fromEntries(Object.keys(packs).map(p => [p, readdirSync(`${dir}/${p}`, { recursive: true }).map(String).filter(f => /\.(wav|ogg|flac)$/i.test(f) && !/(^|\/)\._/.test(f)).sort()]));
+const files = Object.fromEntries(Object.keys(packs).map(p => [p, readdirSync(`${dir}/${p}`, { recursive: true }).map(String).filter(f => /\.(wav|ogg|flac|mp3)$/i.test(f) && !/(^|\/)\._/.test(f)).sort()]));
 const index = {}, all = [], gap = new Float32Array(SR * 0.03); let at = 0;
 for (const [name, t] of Object.entries(takes)) index[name] = t.from.map(ref => {
   const [, pack, want, from, len] = ref.match(/^(\w+):([^@]+?)(?:@([\d.]+)\+([\d.]+))?$/), hit = files[pack].filter(f => f.split('/').at(-1).includes(want)); if (hit.length !== 1) throw new Error(`${ref} fits ${hit.length} files: ${hit.slice(0, 4)}`);

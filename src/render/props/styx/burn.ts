@@ -1,8 +1,9 @@
 import { type Node, AdditiveBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Float32BufferAttribute } from 'three/webgpu';
-import { attribute, cameraPosition, color, mix, mx_fractal_noise_float, mx_noise_float, positionGeometry, positionWorld, sin, smoothstep, time, uniform, uv, vec3, vec2 } from 'three/tsl';
+import { attribute, cameraPosition, color, mix, positionGeometry, positionWorld, sin, smoothstep, time, uniform, uv, vec3, vec2 } from 'three/tsl';
 import level, { BURN, SEA } from '../../../levels/styx.ts';
 import { Path } from '../../../sim/path.ts';
 import type { Tick } from '../types.ts';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 
 /** The burning under the wall. The simulation owns one number, how far along the road the fire has come, and everything here is lit by it:
  *  each flame knows how far along the road it stands, and wakes, towers and settles as the front goes by. */

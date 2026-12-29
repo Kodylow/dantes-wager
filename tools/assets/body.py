@@ -80,11 +80,11 @@ def write(path, body, J, W, names, parent, extra, meta):
     low = min(T['LeftFoot'][1] - Jg['LeftFoot'][1], T['RightFoot'][1] - Jg['RightFoot'][1])  # straight legs reach lower than bent ones
     for n in T:
         if n != 'Root': T[n] = T[n] - [0, low, 0]
-    o = Out(); idx = {}; P, N, U, WW, F = [], [], [], [], []; base = 0; cols = 2 if len(body.tiles) < 5 else 4; rows = -(-len(body.tiles) // cols)
+    o = Out(); idx = {}; P, N, U, WW, F, V, kind = [], [], [], [], [], [], []; base = 0; cols = 1 if len(body.tiles) == 1 else 2 if len(body.tiles) < 5 else 4; rows = -(-len(body.tiles) // cols)
     for q, w in zip(body.parts, W):
         me, co, vi, nr, uv, tr = arrays(q['ob']); key = np.round(np.concatenate([vi[:, None], nr * 50, uv * 8192], 1)).astype(np.int64); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1)
-        c, r = q['tile'] % cols, q['tile'] // cols; u = uv[first]; P.append(g2(co[vi[first]])); N.append(g2(nr[first])); U.append(np.stack([(u[:, 0] + c) / cols, (1 - u[:, 1] + r) / rows], 1)); WW.append(w[vi[first]]); F.append(inv[tr] + base); base += len(first)
-    P, N, U, WW, F = map(np.concatenate, (P, N, U, WW, F)); top = np.argsort(-WW, 1)[:, :4]; w4 = np.take_along_axis(WW, top, 1); w4[w4 < .02] = 0; w4 /= np.maximum(w4.sum(1, keepdims=True), 1e-6)
+        c, r = q['tile'] % cols, q['tile'] // cols; u = uv[first]; P.append(g2(co[vi[first]])); N.append(g2(nr[first])); U.append(np.stack([(u[:, 0] + c) / cols, (1 - u[:, 1] + r) / rows], 1)); WW.append(w[vi[first]]); F.append(inv[tr] + base); base += len(first); V.append(q['uv1'][vi[first]] if 'uv1' in q else np.zeros((len(first), 2))); kind.append(q.get('mesh', 'body'))
+    many = len(set(kind)) > 1; lots = [(k, np.cumsum([0] + [len(p) for p in P])[i], len(P[i]), F[i]) for i, k in enumerate(kind)]; P, N, U, WW, F, V = map(np.concatenate, (P, N, U, WW, F, V)); top = np.argsort(-WW, 1)[:, :4]; w4 = np.take_along_axis(WW, top, 1); w4[w4 < .02] = 0; w4 /= np.maximum(w4.sum(1, keepdims=True), 1e-6)
     q8 = np.round(w4 * 255).astype(np.int32); q8[:, 0] += 255 - q8.sum(1); top[q8 == 0] = 0
     sheet = [np.zeros((rows * TILE, cols * TILE, 4), np.float32), np.zeros((rows * TILE, cols * TILE, 3), np.float32), np.zeros((rows * TILE, cols * TILE, 3), np.float32)]; sheet[2][:] = (.5, .5, 1)
     for i, (b, r, m, n) in enumerate(body.tiles):
@@ -99,6 +99,16 @@ def write(path, body, J, W, names, parent, extra, meta):
     for n in order: M = np.eye(4); M[:3, :3] = A[n]; M[:3, 3] = -A[n] @ Jg[n]; ibm.append(M.T.reshape(16))
     o.g['skins'] = [{'joints': list(range(len(order))), 'inverseBindMatrices': o.acc(np.array(ibm, np.float32), 'MAT4'), 'skeleton': 0}]
     at = {'POSITION': o.acc(P.astype('f4'), 'VEC3', 34962, True), 'NORMAL': o.acc(N.astype('f4'), 'VEC3', 34962), 'TEXCOORD_0': o.acc(U.astype('f4'), 'VEC2', 34962), 'JOINTS_0': o.acc(top.astype('u1'), 'VEC4', 34962), 'WEIGHTS_0': o.acc(q8.astype('u1'), 'VEC4', 34962)}; o.g['accessors'][at['WEIGHTS_0']]['normalized'] = True
+    if many: write_many(o, lots, P, N, U, V, top, q8, sheet, meta, path, order, extra, T); return
     o.g['materials'] = [{'name': 'body', 'doubleSided': True, 'alphaMode': 'MASK', 'alphaCutoff': .5, 'pbrMetallicRoughness': {'baseColorTexture': o.png(sheet[0], 'base'), 'metallicRoughnessTexture': o.png(sheet[1], 'orm')}, 'normalTexture': o.png(sheet[2], 'normal')}]
     o.g['meshes'] = [{'name': 'body', 'primitives': [{'attributes': at, 'indices': o.acc(F.astype('u4'), 'SCALAR', 34963), 'material': 0}]}]; o.g['nodes'].append({'name': 'Body', 'mesh': 0, 'skin': 0}); o.g['scenes'][0]['nodes'] = [0, len(o.g['nodes']) - 1]; o.g['asset']['extras'] = meta; o.save(path)
     print('WROTE', path, 'verts', len(P), 'tris', len(F) // 3, 'joints', len(order), 'MB', round(os.path.getsize(path) / 1e6, 1), 'hips', T['Hips'].round(3), 'height', round(float(P[:, 1].max()), 2))
+
+def write_many(o, lots, P, N, U, V, top, q8, sheet, meta, path, order, extra, T):
+    """A body in several meshes that share one skeleton and one material, so that parts can be hidden, cut free or shaded on their own. The second UV carries (number of the wound / 16, how deep in it) for whoever tears the skin."""
+    o.g['materials'] = [{'name': 'body', 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorTexture': o.png(sheet[0] if meta.get('masked') else sheet[0][..., :3], 'base'), 'metallicRoughnessTexture': o.png(sheet[1], 'orm')}, 'normalTexture': o.png(sheet[2], 'normal')}]; o.g['materials'] += [dict(o.g['materials'][0], name='hair', alphaMode='MASK', alphaCutoff=.4)] if meta.get('masked') else []; o.g['meshes'] = []; roots = [0]; n = 0
+    for k in dict.fromkeys(x[0] for x in lots):
+        own = [x for x in lots if x[0] == k]; v = np.concatenate([np.arange(a, a + m) for _, a, m, _ in own]); new = np.zeros(len(P), np.int64); new[v] = np.arange(len(v)); f = new[np.concatenate([x[3] for x in own])]
+        at = {'POSITION': o.acc(P[v].astype('f4'), 'VEC3', 34962, True), 'NORMAL': o.acc(N[v].astype('f4'), 'VEC3', 34962), 'TEXCOORD_0': o.acc(U[v].astype('f4'), 'VEC2', 34962), 'TEXCOORD_1': o.acc(V[v].astype('f4'), 'VEC2', 34962), 'JOINTS_0': o.acc(top[v].astype('u1'), 'VEC4', 34962), 'WEIGHTS_0': o.acc(q8[v].astype('u1'), 'VEC4', 34962)}; o.g['accessors'][at['WEIGHTS_0']]['normalized'] = True
+        o.g['meshes'].append({'name': k, 'primitives': [{'attributes': at, 'indices': o.acc(f.astype('u4'), 'SCALAR', 34963), 'material': int(k in meta.get('masked', ()))}]}); o.g['nodes'].append({'name': k, 'mesh': len(o.g['meshes']) - 1, 'skin': 0}); roots.append(len(o.g['nodes']) - 1); n += len(f) // 3; print(k, len(f) // 3)
+    o.g['scenes'][0]['nodes'] = roots; o.g['asset']['extras'] = meta; o.save(path); print('WROTE', path, 'tris', n, 'joints', len(order), 'MB', round(os.path.getsize(path) / 1e6, 1))

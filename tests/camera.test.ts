@@ -126,8 +126,11 @@ describe('camera in fights', () => {
     }
     expect(locked).toBeGreaterThan(600); expect(finishes).toBeGreaterThan(60); expect(seen / locked).toBeGreaterThan(0.97); expect(aside / locked).toBeGreaterThan(0.8);
   }, 40000);
+  it('cannot lose the hero, whatever course the fight takes', () => {
+    for (const pack of PACKS) for (let seed = 1; seed <= 30; seed++) { const s = yard(pack), r = film(s, duel(s, seed), { rail: new Rail(), seconds: 45 }), why = `${PACKS.indexOf(pack)} ${seed} ${JSON.stringify(r)}`; expect(r.lost, why).toBe(0); expect(r.pops, why).toBe(0); expect(r.blocked, why).toBe(0); expect(r.gap, why).toBeGreaterThan(CLEAR); }
+  }, 60000);
   it('pushes in for a finisher and comes back, even against a wall', () => {
-    for (const w of [9, 3.4]) { const s = yard([['umbra', 0, -2]], w), rail = new Rail(); let shut = 99, n = 0; const r = film(s, () => { n++; if (n === 30) s.fight.shatter(s.enemies[0]); return { ...NO_INPUT, look: rail.yaw, attack: n > 34 && n < 38 }; }, { rail, seconds: 6, view: q => { if (s.player.state === 'finish') shut = Math.min(shut, q.cam.fov); return { p: { ...q.cam.position }, yaw: q.yaw, pitch: 0 }; } }); clean(r); steady(r); expect(r.states).toContain('finish'); expect(shut).toBeLessThan(52); expect(rail.cam.fov).toBeGreaterThan(60); }
+    for (const w of [9, 3.4]) { const s = yard([['umbra', 0, -2]], w), rail = new Rail(); let shut = 99, n = 0; const r = film(s, () => { n++; if (n === 30) s.fight.shatter(s.enemies[0]); return { ...NO_INPUT, look: rail.yaw, attack: n > 34 && n < 38 }; }, { rail, seconds: 9 /* a long finisher takes nearly five */, view: q => { if (s.player.state === 'finish') shut = Math.min(shut, q.cam.fov); return { p: { ...q.cam.position }, yaw: q.yaw, pitch: 0 }; } }); clean(r); steady(r); expect(r.states).toContain('finish'); expect(shut).toBeLessThan(52); expect(rail.cam.fov).toBeGreaterThan(60); }
   });
   it('feels each blow as large as it is, along its line, and nothing at all for a miss', () => {
     const s = yard([['umbra', 0, -2]]), rail = new Rail(), p = s.player.p, hit = (move: 'light1' | 'heavy' | 'gathered', o = {}) => rail.feel({ t: 'hit', p, target: 'e0', heavy: false, move, n: 0, ...o }, s), a = hit('light1'), b = hit('heavy'), c = hit('gathered');
@@ -227,14 +230,14 @@ describe('controls', () => {
   });
   it('gives new actions their keys without taking any the player uses, and binds no pad button twice', () => {
     const pads = Object.entries(DEFAULT_BINDINGS).filter(([a]) => a !== 'skip').flatMap(([, c]) => c); expect(new Set(pads).size).toBe(pads.length);
-    const { heavy: _h, lock: _l, hand: _t, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...was } = structuredClone(DEFAULT_BINDINGS), old = { ...was, forward: ['KeyW', 'ArrowUp', 'Pad12'], back: ['KeyS', 'ArrowDown', 'Pad13'], left: ['KeyA', 'ArrowLeft', 'Pad14'], right: ['KeyD', 'ArrowRight', 'Pad15'], sense: ['KeyQ', 'Pad6'], sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad7', 'Pad10'] }; // as it was first saved
+    const { heavy: _h, lock: _l, hand: _t, judge: _j, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...was } = structuredClone(DEFAULT_BINDINGS), old = { ...was, forward: ['KeyW', 'ArrowUp', 'Pad12'], back: ['KeyS', 'ArrowDown', 'Pad13'], left: ['KeyA', 'ArrowLeft', 'Pad14'], right: ['KeyD', 'ArrowRight', 'Pad15'], sense: ['KeyQ', 'Pad6'], sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad7', 'Pad10'] }; // as it was first saved
     expect(parseControls(JSON.stringify({ v: 1, bindings: old })).bindings).toEqual(DEFAULT_BINDINGS);
     const mine = parseControls(JSON.stringify({ v: 1, bindings: { ...old, sprint: ['ShiftLeft', 'Pad7'], jump: ['KeyF', 'KeyU', 'Pad0'], interact: ['KeyR', 'Pad11'] } })).bindings;
     expect(mine.sprint).toEqual(['ShiftLeft', 'Pad7']); expect(mine.jump).toContain('KeyF'); expect(mine.heavy).toEqual(['KeyT', 'Pad8']); expect(mine.lock).toContain('Mouse1'); expect(mine.lock).not.toContain('Pad11');
     const kept = parseControls(JSON.stringify({ v: 1, bindings: { ...DEFAULT_BINDINGS, heavy: ['KeyG'], lock: [] } })).bindings; expect(kept.heavy).toEqual(['KeyG']); expect(kept.lock).toEqual([]);
   });
   it('gives the hand the key the sight had, but only where the player had left it alone', () => {
-    const { hand: _h, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...now } = structuredClone(DEFAULT_BINDINGS), old = { ...now, sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], sense: ['KeyQ', 'Pad6'], forward: ['KeyW', 'Pad12'], back: ['KeyS', 'Pad13'], left: ['KeyA', 'Pad14'], right: ['KeyD', 'Pad15'] }, read = (o: object) => parseControls(JSON.stringify({ v: 1, bindings: { ...old, ...o } })).bindings;
+    const { hand: _h, judge: _j, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...now } = structuredClone(DEFAULT_BINDINGS), old = { ...now, sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], sense: ['KeyQ', 'Pad6'], forward: ['KeyW', 'Pad12'], back: ['KeyS', 'Pad13'], left: ['KeyA', 'Pad14'], right: ['KeyD', 'Pad15'] }, read = (o: object) => parseControls(JSON.stringify({ v: 1, bindings: { ...old, ...o } })).bindings;
     const a = read({}); expect(a.hand).toEqual(DEFAULT_BINDINGS.hand); expect(a.sense).toEqual(['KeyV', 'Pad10']); expect(a.sprint).not.toContain('Pad10'); expect(a.forward).toEqual(['KeyW']); expect(a.ask1).toEqual(['Digit1', 'Pad12']);
     const b = read({ sense: ['KeyG', 'Pad6'], jump: ['KeyQ', 'Pad0'], dodge: ['KeyV', 'Pad1'] }); expect(b.sense).toEqual(['KeyG', 'Pad10']); expect(b.jump).toContain('KeyQ'); expect(b.hand).toEqual(['KeyI', 'Pad6']);
     const c = read({ sense: ['KeyQ', 'Pad8'], forward: ['KeyT', 'Pad13'], jump: ['KeyV', 'Digit1', 'Pad0'] }); expect(c.sense).toEqual(['KeyG', 'Pad8']); expect(c.forward).toEqual(['KeyT', 'Pad13']); expect(c.ask1).not.toContain('Digit1'); expect(c.arm).toEqual(['KeyX']);
@@ -257,4 +260,31 @@ describe('controls', () => {
   });
   it('does not lose a tap in slow motion', () => { const c = new Controls(el); key('keydown', 'Space'); key('keyup', 'Space'); let game = 0; for (let i = 0; i < 60; i++) if (c.read(0, DT * 0.2, DT).jump) game += DT * 0.2; expect(game).toBeGreaterThanOrEqual(DT); });
   it('names codes and shapes the stick', () => { expect(codeName('KeyE')).toBe('E'); expect(codeName('ShiftLeft')).toBe('Left Shift'); expect(codeName('Pad7')).toBe('RT'); expect(stick(0.1, 0, 0.14)).toEqual([0, 0]); expect(stick(1, 0, 0.14)[0]).toBe(1); });
+});
+describe('a crowd', () => {
+  /** The bot wades in, filmed; every frame with four or more upon him is given to `see`. */
+  const wade = (seed: number, see: (s: Sim, r: Rail, P: Vector3) => void, on: (e: ReturnType<Sim['step']>[number], s: Sim, r: Rail) => void = () => {}) => {
+    const s = new Sim(LEVELS.slaughter, seed), b = new Bot(s, EXPERT, seed), r = new Rail(); r.cam.aspect = 16 / 9; r.cam.updateProjectionMatrix(); r.snap(s.player.p, s.level.yaw); let n = 0;
+    for (let i = 0; i < 60 * 45 && !s.done; i++) {
+      while (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) { r.feel(e, s); on(e, s, r); if (e.t === 'respawn') r.snap(s.player.p, s.player.yaw); }
+      const p = s.player.p; r.follow(s, new Vector3(p.x, p.y, p.z), DT); r.cam.updateMatrixWorld(); if (s.fight.many() >= 4) { n++; see(s, r, new Vector3(p.x, p.y, p.z)); }
+    }
+    expect(n).toBeGreaterThan(300);
+  };
+  it('never lets a foe stand between the lens and the hero, keeps him in the picture and off its middle', () => {
+    let bare = 0, between = 0, lost = 0, frames = 0; const feet: number[] = [];
+    for (const seed of [1, 2]) wade(seed, (s, r, p) => {
+      frames++; const c = r.cam.position, dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz), a = p.clone().setY(p.y + 1.1).project(r.cam); if (Math.abs(a.x) > 1 || Math.abs(a.y) > 1) lost++; feet.push(p.clone().project(r.cam).y);
+      for (const e of s.enemies) { if (e.state === 'dead' || e.state === 'dormant') continue; const x = e.p.x - c.x, z = e.p.z - c.z, t = (x * dx + z * dz) / l, off = Math.abs(x * dz - z * dx) / l; if (t > 0 && t < l - 0.8 && off < 0.4) { between++; if (r.veil(e.p.x, e.p.z) < 0.6) bare++; } }
+    });
+    expect(between).toBeGreaterThan(0); expect(bare).toBe(0); expect(lost / frames).toBeLessThan(0.005); expect(feet.sort((a, b) => a - b)[feet.length >> 1]).toBeLessThan(-0.5);
+  });
+  it('does not fade the hero, nor anyone beyond him', () => {
+    const s = new Sim(LEVELS.slaughter, 1), r = new Rail(); r.snap(s.player.p, 0); const p = s.player.p; for (let i = 0; i < 60; i++) r.follow(s, new Vector3(p.x, p.y, p.z), DT); const c = r.cam.position, k = 1.5;
+    expect(r.veil(p.x, p.z)).toBe(0); expect(r.veil(p.x + (p.x - c.x) * k, p.z + (p.z - c.z) * k)).toBe(0); expect(r.veil((p.x + c.x) / 2, (p.z + c.z) / 2)).toBeGreaterThan(0.9);
+  });
+  it('slows for a step of the streak and the last of a fight, not for each death', () => {
+    let kills = 0, slow = 0, steps = 0; for (const seed of [1, 2]) wade(seed, () => {}, (e, s, r) => { const v = r.savour(e, s); if (e.t === 'kill') kills++; if (v) slow++; if (e.t === 'streak' && e.n > e.was && e.tier > 0) { steps++; expect(v).not.toBeNull(); } });
+    expect(kills).toBeGreaterThan(30); expect(steps).toBeGreaterThan(0); expect(slow / kills).toBeLessThan(0.2);
+  });
 });

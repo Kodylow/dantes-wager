@@ -26,11 +26,13 @@ const measure = async seconds => {
   // Six frames go out between two screen refreshes, and three.js would draw the scene only for the first unless told that each is a new one.
   const done = () => gpu ? gpu.queue.onSubmittedWorkDone() : (settle(), Promise.resolve()), next = () => new Promise(requestAnimationFrame);
   const clear = () => { while (s.cutscene) s.endCutscene(); }; g.paused = false; clear();
-  g.frame(1 / 60); const t0 = performance.now(); await done(); const first = performance.now() - t0; let last = await next(); const gaps = [], cpu = [], cost = []; let calls = 0, tris = 0; const end = last + seconds * 1000;
-  while (last < end) { clear(); const a = performance.now(); g.frame(Math.min(0.1, (gaps.at(-1) ?? 16.7) / 1000)); cpu.push(performance.now() - a); const i = g.info(); calls = Math.max(calls, i.calls); tris = Math.max(tris, i.tris); const t = await next(); gaps.push(t - last); last = t; }
+  const t0 = performance.now(); g.frame(1 / 60); await done(); const first = performance.now() - t0; let last = await next(); const gaps = [], cpu = [], cost = []; let calls = 0, tris = 0; const end = last + seconds * 1000;
+  while (last < end) { clear(); const a = performance.now(); g.frame(Math.min(0.1, (gaps.at(-1) ?? 16.7) / 1000)); cpu.push(performance.now() - a); const i = g.info(); calls = Math.max(calls, i.calls); tris = Math.max(tris, i.tris); const t = await next(); gaps.push(t - last); if (g.pace?.frame(t - last)) g.resize(); last = t; }
+  // The smoothness above is what a player gets, who has the picture shrunk when the card falls behind. The cost below is of the whole picture.
+  const share = g.pace?.scale ?? 1; if (share < 1) { g.pace.scale = 1; g.resize(); }
   await done(); const stop = performance.now() + seconds * 500; while (performance.now() < stop) { clear(); const a = performance.now(); for (let k = 0; k < 6; k++) { g.r._nodes.nodeFrame.update(); g.frame(1 / 60); } await done(); cost.push((performance.now() - a) / 6); if (cost.length % 5 === 0) await next(); }
   const at = (l, q) => { const o = [...l].sort((x, y) => x - y); return o.length ? +o[Math.min(o.length - 1, Math.floor(o.length * q))].toFixed(2) : null; };
-  return { fps: +(1000 * gaps.length / gaps.reduce((a, v) => a + v, 0)).toFixed(1), gap50: at(gaps, 0.5), gap99: at(gaps, 0.99), hitches: gaps.filter(x => x > 50).length, cpu50: at(cpu, 0.5), cpu99: at(cpu, 0.99), cost50: at(cost, 0.5), cost95: at(cost, 0.95), first: +first.toFixed(1), frames: gaps.length, calls, tris };
+  return { share: +share.toFixed(2), fps: +(1000 * gaps.length / gaps.reduce((a, v) => a + v, 0)).toFixed(1), gap50: at(gaps, 0.5), gap99: at(gaps, 0.99), hitches: gaps.filter(x => x > 50).length, cpu50: at(cpu, 0.5), cpu99: at(cpu, 0.99), cost50: at(cost, 0.5), cost95: at(cost, 0.95), first: +first.toFixed(1), frames: gaps.length, calls, tris };
 };
 /** In the page: films the canvas while the bot plays, and hands the film back as base64. */
 const shoot = async seconds => {
@@ -62,7 +64,7 @@ for (const api of apis) {
         const m = await page.evaluate(measure, seconds), name = `${api}/${id}-${i}`; writeFileSync(`${out}/${name}.jpg`, await page.screenshot({ type: 'jpeg', quality: 88, timeout: 60000 }));
         const v = film > 0 ? await page.evaluate(shoot, film) : null; if (v) writeFileSync(`${out}/${name}.webm`, Buffer.from(v, 'base64'));
         row.points.push({ point: i, still: `${name}.jpg`, film: v ? `${name}.webm` : null, ...m });
-        console.log(`${api} ${id} ${i}: ${m.fps} fps, frame ${m.cost50} ms (95%: ${m.cost95}), cpu ${m.cpu50} ms, ${m.hitches} hitches, ${m.calls} calls, ${(m.tris / 1e6).toFixed(2)}M`);
+        console.log(`${api} ${id} ${i}: ${m.fps} fps at ${Math.round(m.share * 100)}% of the width, frame ${m.cost50} ms (95%: ${m.cost95}), cpu ${m.cpu50} ms, ${m.hitches} hitches, ${m.calls} calls, ${(m.tris / 1e6).toFixed(2)}M`);
       }
     } catch (e) { errors.push(String(e).slice(0, 600)); }
     finally { await browser.close().catch(() => {}); row.errors = [...new Set(errors)].filter(e => e.trim()).slice(0, 12); for (const e of row.errors) console.log(`  ! ${api} ${id}: ${e.slice(0, 300)}`); writeFileSync(`${out}/results.json`, JSON.stringify(results, null, 1)); }

@@ -19,6 +19,6 @@ export const away = (p: { x: number; y: number; z: number }) => HERO.on ? Math.h
 /** Whether to draw a foe, with slack so that one standing on the line does not flicker. */
 export const near = (d: number, was: boolean) => d < FAR.hide + (was ? 3 : 0);
 /** What the two sides of a fight tell each other's pictures: the finisher being played, and which way the last blow the hero turned was going. */
-export const DUEL: { bout: Bout | null; clash: Clash; /** The kneeling foe whose sin is being named, how far, and for how many more frames that is news. */ plea: { x: number; z: number; k: number; news: number };
+export const DUEL: { bout: Bout | null; clash: Clash; /** The foe in his hand is held against him, by the neck. */ hug: boolean; /** The kneeling foe whose sin is being named, how far, and for how many more frames that is news. */ plea: { x: number; z: number; k: number; news: number };
   /** The sim's word on who strikes next, and in how many seconds. */ omen: { id: string; in: number } | null;
-  /** Where the foe in the hero's hand is held, in the world, and for how many more frames that is news. */ grip: { x: number; y: number; z: number; news: number } } = { bout: null, clash: { way: 'left', n: 0 }, plea: { x: 0, z: 0, k: 0, news: 0 }, omen: null, grip: { x: 0, y: 0, z: 0, news: 0 } };
+  /** Where the foe in the hero's hand is held, in the world, and for how many more frames that is news. */ grip: { x: number; y: number; z: number; news: number } } = { bout: null, clash: { way: 'left', n: 0 }, hug: false, plea: { x: 0, z: 0, k: 0, news: 0 }, omen: null, grip: { x: 0, y: 0, z: 0, news: 0 } };

@@ -1,93 +1,5 @@
 [
   {
-    "file": "sound/takes.flac",
-    "title": "40 wet towel club/pound/hit/attack sounds",
-    "author": "qubodup",
-    "source": "https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "12 wet towel hitting/falling/punching floor sounds",
-    "author": "qubodup",
-    "source": "https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "37 hits/punches",
-    "author": "Independent.nu",
-    "source": "https://opengameart.org/content/37-hitspunches",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "8 wet squish, slurp impacts",
-    "author": "Independent.nu",
-    "source": "https://opengameart.org/content/8-wet-squish-slurp-impacts",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "35 wooden cracks/hits/destructions",
-    "author": "Independent.nu",
-    "source": "https://opengameart.org/content/35-wooden-crackshitsdestructions",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Break pumpkin",
-    "author": "TinyWorlds",
-    "source": "https://opengameart.org/content/break-pumpkin",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "33 metal clang sounds (cast iron pans)",
-    "author": "bart",
-    "source": "https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Fantasy weapons and apparel SFX library",
-    "author": "Vehicle (Jan Schupke)",
-    "source": "https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "75 CC0 breaking, falling, hit SFX",
-    "author": "rubberduck",
-    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Swishes sound pack",
-    "author": "artisticdude",
-    "source": "https://opengameart.org/content/swishes-sound-pack",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "10 impact/shield blocks",
-    "author": "StarNinjas",
-    "source": "https://opengameart.org/content/10-impactshield-blocks",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
     "file": "places/arena/*",
     "title": "Monastery Stone Floor (paving)",
     "author": "Amal Kumar",
@@ -233,6 +145,94 @@
   },
   {
     "file": "sound/takes.flac",
+    "title": "40 wet towel club/pound/hit/attack sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "12 wet towel hitting/falling/punching floor sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "37 hits/punches",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/37-hitspunches",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "8 wet squish, slurp impacts",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/8-wet-squish-slurp-impacts",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "35 wooden cracks/hits/destructions",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/35-wooden-crackshitsdestructions",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Break pumpkin",
+    "author": "TinyWorlds",
+    "source": "https://opengameart.org/content/break-pumpkin",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "33 metal clang sounds (cast iron pans)",
+    "author": "bart",
+    "source": "https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Fantasy weapons and apparel SFX library",
+    "author": "Vehicle (Jan Schupke)",
+    "source": "https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "75 CC0 breaking, falling, hit SFX",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Swishes sound pack",
+    "author": "artisticdude",
+    "source": "https://opengameart.org/content/swishes-sound-pack",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "10 impact/shield blocks",
+    "author": "StarNinjas",
+    "source": "https://opengameart.org/content/10-impactshield-blocks",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
     "title": "15 vocal male strain/hurt/pain/jump sounds",
     "author": "qubodup",
     "source": "https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds",
@@ -300,6 +300,86 @@
     "title": "Deep Bone Crack/Break SFX",
     "author": "Zane Little Music",
     "source": "https://opengameart.org/content/deep-bone-crackbreak-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "80 CC0 RPG SFX",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Fireball",
+    "author": "Julien Matthey",
+    "source": "https://opengameart.org/content/fireball-1",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Synthesized Fire Sound Effect",
+    "author": "Spring Spring",
+    "source": "https://opengameart.org/content/synthesized-fire-sound-effect",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Freeze Spell",
+    "author": "artisticdude",
+    "source": "https://opengameart.org/content/freeze-spell-0",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Ice breaking/shattering",
+    "author": "IgnasD",
+    "source": "https://opengameart.org/content/ice-breakingshattering",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Ice spells",
+    "author": "bart",
+    "source": "https://opengameart.org/content/ice-spells",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "40 CC0 water / splash / slime SFX",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Steam release sounds",
+    "author": "bart",
+    "source": "https://opengameart.org/content/steam-release-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Breaking Rock",
+    "author": "themightyglider",
+    "source": "https://opengameart.org/content/breaking-rock",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Cave In",
+    "author": "StarNinjas",
+    "source": "https://opengameart.org/content/cave-in",
     "licence": "CC0-1.0",
     "changed": "Short takes cut out, levelled and joined into one file."
   },
@@ -470,5 +550,13 @@
     "source": "https://polyhaven.com/a/cliff_side",
     "licence": "CC0-1.0",
     "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "sound/dante.flac",
+    "title": "Dante's voice, made with Qwen3-TTS",
+    "author": "Qwen team",
+    "source": "https://github.com/QwenLM/Qwen3-TTS",
+    "licence": "Apache-2.0",
+    "changed": "Spoken by tools/voice/speak.py in a voice designed from a written description, which copies nobody's, then lowered, levelled and joined into one file."
   }
 ]
