@@ -1,4 +1,5 @@
 /** Matter of Judecca. Patterns are cut from object space, so they turn with the world. */
+import { iceStuff } from './carved.ts';
 import { AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import { abs, cameraPosition, color, dot, float, mix, mx_noise_float, normalize, normalLocal, normalWorld, oneMinus, positionLocal, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
 
@@ -12,7 +13,7 @@ function make() {
   const crack = smoothstep(0.0, 0.06, abs(n(0.11)).add(abs(n(0.5, 4)).mul(0.25))), up = smoothstep(0.35, 0.9, normalLocal.y);
   /** Driven snow: patches broken by grain, streaked down the wind, never a soft blot. */
   const drift = (cover: number) => smoothstep(0.0, 0.22, n([0.5, 0.5, 0.16], 6).add(n([2.2, 2.2, 0.8], 2).mul(0.45)).add(n(6.5).mul(0.28)).add(cover));
-  const ice = std({ roughness: 0.32, metalness: 0.05 }); { const body = mix(color(0x0c1a26), color(0x35556b), n(0.35).mul(0.5).add(0.5)); ice.colorNode = mix(body.mul(crack.mul(0.65).add(0.35)), color(0x8ba6b6), up.mul(drift(0.1).mul(0.5).add(0.14))); ice.emissiveNode = color(0x27485e).mul(rim.mul(0.5)); }
+  const ice = iceStuff(true);
   /** The lake itself: glass, so the shades show through "like unto straws in glass" (34.12). */
   const glass = std({ roughness: 0.14, metalness: 0.1, transparent: true, depthWrite: false }); { const snow = smoothstep(-0.05, 0.4, n([0.09, 0.09, 0.03], 3)).mul(drift(-0.05)), line = oneMinus(crack); glass.colorNode = mix(color(0x16303f), color(0x9db4c0), snow.add(line.mul(0.5)).clamp(0, 1)); glass.opacityNode = float(0.42).add(snow.mul(0.5)).add(line.mul(0.25)).add(rim.mul(0.3)).clamp(0, 1); }
   const deep = std({ roughness: 1 }); deep.colorNode = mix(color(0x01040a), color(0x0b2030), n(0.09).mul(0.5).add(0.5));
