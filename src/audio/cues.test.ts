@@ -4,7 +4,7 @@ import type { GuardianKind } from '../sim/guardians/types.ts';
 import { LEVELS } from '../levels/index.ts';
 import { SCENES } from '../story/index.ts';
 import type { Note } from './score/craft.ts';
-import { heard, scoresOf } from './score/director.ts';
+import { ends, heard, scoresOf } from './score/director.ts';
 import { CUES, score } from './score/scenes.ts';
 import { SCORES } from './score/scores.ts';
 import { beatOf } from './sfx/beasts.ts';
@@ -19,6 +19,10 @@ describe('cues', () => {
     const doc = readFileSync('docs/GUARDIANS.md', 'utf8'), heads: [string, GuardianKind][] = [['Cerberus', 'cerberus'], ['The Minotaur', 'minotaur'], ['The Malebranche', 'malebranche'], ['Geryon', 'geryon'], ['Lucifer', 'lucifer']];
     for (const [h, kind] of heads) { const part = doc.split(`\n### ${h}\n`)[1].split('\n## ')[0].split('\n### ')[0], list = /Cues: (.*?)\.( |$)/m.exec(part)![1], words = [...list.matchAll(/`([a-z0-9-]+)`/g)].map(m => m[1]); expect(words.length, h).toBeGreaterThan(5); if (kind === 'geryon') words.push(...['rock', 'water', 'fire'].flatMap(x => ['break-' + x, 'hit-' + x]));
       for (const what of words) if (!quiet.has(what)) for (let b = beatOf({ kind, what }), first = true; first || b; b = b!.also, first = false) { expect(b, `${kind} ${what}`).toBeDefined(); expect(RECIPES[b!.n], b!.n).toBeDefined(); } }
+  });
+  /** Music that starts and can never stop is a fault you would hear for the rest of the circle, so this one does fail. */
+  it('never starts a passage that cannot end', () => {
+    for (const [id, l] of Object.entries(LEVELS)) { if (l.triggers.length < 4) continue; const have = new Set([...l.triggers.map(t => t.id), ...Object.keys(SCENES)]); for (const [from, until] of ends(id)) if (have.has(from)) expect(have.has(until), `${id}: ${from} waits for ${until}`).toBe(true); }
   });
   /** A renamed id only loses its music, so this reports and does not fail: levels are written elsewhere, at the same time. */
   it('listens for ids the levels have', () => {
