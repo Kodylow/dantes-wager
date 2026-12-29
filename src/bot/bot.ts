@@ -18,6 +18,8 @@ export class Bot {
     this.sim = sim; this.pr = profile; this.r = rng(seed); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
     this.lies = [...sim.level.solids.filter(s => s.lie).map(s => s.c), ...sim.level.triggers.filter(t => t.lie && t.zone).map(t => t.zone!.c)];
   }
+  /** A new bot that takes over from `other` at route point `i`, remembering where its checkpoint was. */
+  resume(other: Bot, i: number) { this.i = i; this.cpI = Math.min(other.cpI, i); return this; }
   think(): Input {
     const s = this.sim, P = s.player, inp = { ...NO_INPUT }; this.n++;
     if (P.state === 'dead') { this.best = Infinity; this.waited = 0; this.i = Math.min(this.i, this.cpI); return inp; }

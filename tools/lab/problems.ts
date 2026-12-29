@@ -60,7 +60,7 @@ export function problems(level: Level, runs: Run[], pics?: Pictures, drill?: Run
   const finished = runs.filter(r => r.ok);
   for (const s of spots(finished, r => r.stalls)) if (common(s, finished)) add('look', `slow spot near ${xyz(s.p)}: ${s.runs} of ${finished.length} finished runs lost over 5 s, ${s.whys[0]}`, s.first);
   if (finished.length) {
-    const fired = new Set(finished.flatMap(r => r.fired)), never = level.triggers.filter(t => !fired.has(t.id)); if (never.length) add('look', `nobody set off, which is fine for secrets and other answers: ${never.map(t => t.id).join(', ')}`);
+    const fired = new Set(finished.flatMap(r => r.fired)), never = level.triggers.filter(t => !t.lie && !fired.has(t.id)); if (never.length) add('look', `nobody set off, which is fine for secrets and other answers: ${never.map(t => t.id).join(', ')}`);
     const woken = new Set(finished.flatMap(r => r.woken)), asleep = level.enemies.filter(e => !woken.has(e.id)); if (asleep.length) add('look', `enemies nobody ever woke: ${asleep.map(e => e.id).join(', ')}`);
   }
   if (pics) {

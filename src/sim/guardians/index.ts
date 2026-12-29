@@ -40,6 +40,7 @@ export class Guardians implements Host {
   pressed(b: Btn) { return this.down[b]; }
   get parrying() { const P = this.player; return P.state === 'parry' && P.t <= this.sim.parryWindow; }
   hurt(dmg: number, from: V3 | null) {
+    dmg *= this.sim.ease;
     const P = this.player; if (P.state === 'dead') return;
     if (!this.seated) { this.sim.hurt(dmg, from); return; }
     // A rider cannot dodge or be knocked back, and the sim spares anyone in a scripted move, so this is done by hand.

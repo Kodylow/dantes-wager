@@ -71,6 +71,8 @@ export class Sim {
   choices: Record<string, string>;
   /** Beasts won by the right act. See docs/GUARDIANS.md. */
   guardians: Guardians;
+  /** Deaths since the last checkpoint. From the third on, blows hurt less: the player is learning, not failing. */
+  struggle = 0;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
   private rand: () => number;
@@ -78,7 +80,7 @@ export class Sim {
   private buf: Record<Btn, number> = { jump: 0, attack: 0, parry: 0, dodge: 0, interact: 0 };
   private coyote = 0; private regrab = 0; private lastWall: Solid | null = null; private stepDist = 0; private token = 0; private phrase = 0; private gaze = 0; private mercy = 0; private stale = 0; private tired = false; private jarred = false;
   private cp: { p: V3; yaw: number }; private strikeOn = new Map<string, number>(); private gusting = false;
-  private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true;
+  private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true; private scenedBy = '';
   private fallen = new Map<string, number>(); private solidIds = new Set<string>(); private siegeGroups: Set<string>; private bruised = 0; private burnBeat = 0; private shot = 0; private shots = 0;
 
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}) {
@@ -140,8 +142,13 @@ export class Sim {
   /** Where a mover's solid will be centred `secs` from now. */
   foresee(solid: string, secs: number): V3 | null { const t = this.tracks.get(solid); return t ? t.m.on ? t.track.at(t.m.clock + secs) : { ...t.m.c } : null; }
   surfaceAt(p: V3): Surface | null { return this.level.surfaces.find(f => this.isOn(f.id) && inZone(p, f.zone)) ?? null; }
-  endCutscene() { const id = this.cutscene; if (!id) return; this.seenScenes.add(id); this.viewed.add(id); this.cutscene = null; this.triggers(); }
+  endCutscene() { const id = this.cutscene; if (!id) return; this.seenScenes.add(id); this.viewed.add(id); this.cutscene = null;
+    // A checkpoint saved as the scene began must remember it as seen, or nothing that waits on it could happen after a death.
+    if (this.snap.fired.has(this.scenedBy)) this.snap.seen.add(id);
+    this.triggers(); }
 
+  /** What share of a blow lands, after deaths at this checkpoint. */
+  get ease() { return Math.max(T.pity.least, 1 - T.pity.per * Math.max(0, this.struggle - T.pity.after)); }
   choose(scene: string, option: string) { this.choices[scene] = option; }
   get checkpoint(): V3 { return this.cp.p; }
   /** Advance exactly one 1/60 s tick. Returns the events it produced. */
@@ -672,7 +679,7 @@ export class Sim {
   hurt(dmg: number, from: V3 | null, cause: DeathCause = 'blow', by?: string): boolean {
     const P = this.player;
     if (P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo) return false;
-    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg); }
+    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg * this.ease); }
     P.hp -= dmg; P.sinceHurt = 0; if (this.level.ire) this.addIre(T.ire.hurt); this.hitstop = T.stop.hurt; this.emit(by ? { t: 'hurt', p: { ...P.p }, by, dmg } : { t: 'hurt', p: { ...P.p } });
     if (P.hp <= 0) { this.kill(cause); return true; }
     if (P.state === 'climb') return true;
@@ -680,7 +687,7 @@ export class Sim {
     if (from) { const d = hdist(from, P.p) || 1; P.vel.x = (P.p.x - from.x) / d * 6; P.vel.z = (P.p.z - from.z) / d * 6; }
     return true;
   }
-  kill(cause: DeathCause) { const P = this.player; if (P.state === 'dead') return; P.hp = 0; P.climb = null; P.move = null; P.dive = null; P.on = null; P.vel = v(); this.cause = cause; this.set('dead'); this.deaths++; this.at('death'); }
+  kill(cause: DeathCause) { const P = this.player; if (P.state === 'dead') return; P.hp = 0; P.climb = null; P.move = null; P.dive = null; P.on = null; P.vel = v(); this.cause = cause; this.set('dead'); this.deaths++; this.struggle++; this.at('death'); }
   /** Death undoes everything since the checkpoint, except enemy groups wiped out and cutscenes watched. */
   private respawn() {
     const s = this.snap; this.cpWanted = false; this.clock = s.clock;
@@ -701,7 +708,7 @@ export class Sim {
   private settle() {
     const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
     if (this.hazards.some(h => this.isOn(h.id) && inZone(P.p, h.hazard.zone))) return;
-    this.cpWanted = false; this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.at('checkpoint');
+    this.cpWanted = false; this.struggle = 0; this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.at('checkpoint');
   }
 
   // --- level logic ----------------------------------------------------------
@@ -776,13 +783,13 @@ export class Sim {
       if (this.armed.has(t.id)) { if (this.armed.get(t.id)! > 0) continue; this.armed.delete(t.id); }
       else if (!this.ready(t) || t.interact && !this.take('interact')) continue;
       else if (t.delay) { this.armed.set(t.id, t.delay); continue; }
-      this.fired.add(t.id); for (const a of t.actions) this.act(a);
+      this.fired.add(t.id); for (const a of t.actions) this.act(a, t);
     }
   }
-  private act(a: Action) {
+  private act(a: Action, by: Trigger) {
     const P = this.player;
     switch (a.do) {
-      case 'cutscene': if (this.viewed.has(a.id)) { this.seenScenes.add(a.id); break; } this.cutscene = a.id; this.emit({ t: 'cutscene', p: { ...P.p }, id: a.id }); break;
+      case 'cutscene': if (this.viewed.has(a.id)) { this.seenScenes.add(a.id); break; } this.cutscene = a.id; this.scenedBy = by.id; this.emit({ t: 'cutscene', p: { ...P.p }, id: a.id }); break;
       case 'checkpoint': this.cpWanted = true; break;
       case 'objective': this.objective = a.text; this.emit({ t: 'objective', p: { ...P.p }, text: a.text }); break;
       case 'hint': this.hint = a.text; this.emit({ t: 'hint', p: { ...P.p }, text: a.text }); break;

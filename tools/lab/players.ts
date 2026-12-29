@@ -46,7 +46,7 @@ class Sprinter implements Player {
     if (s.player.state === 'dead' && this.bot.i < this.far) { this.hunt = null; this.aim(this.far); }
     if ((this.bot.stuck > 5 || this.arrived && !s.inCombat) && s.player.state === 'ground' && this.hunts < 8) this.goBack();
     const last = s.level.route.at(-1); // a fight can carry it off the last point, and the bot stops there for good
-    if (last && this.arrived && !s.inCombat && s.player.state === 'ground' && hdist(last.p, s.player.p) > 1.5) { this.bot = new Bot(this.view, EXPERT, ++this.seed); this.bot.i = s.level.route.length - 1; }
+    if (last && this.arrived && !s.inCombat && s.player.state === 'ground' && hdist(last.p, s.player.p) > 1.5) { this.bot = new Bot(this.view, EXPERT, ++this.seed).resume(this.bot, s.level.route.length - 1); }
     // The bot ignores a sleeping enemy, so walk up to the one being hunted.
     const P = s.player, prey = this.hunt && P.state === 'ground' ? s.enemies.find(e => e.spawn.group === this.hunt && e.state === 'idle' && hdist(e.p, P.p) < 12 && Math.abs(e.p.y - P.p.y) < 1) : undefined;
     if (prey) { const d = hdist(prey.p, P.p) || 1; return { ...NO_INPUT, mx: (prey.p.x - P.p.x) / d, mz: (prey.p.z - P.p.z) / d, attack: d < 2 && s.tick % 4 < 2 }; }
@@ -54,7 +54,7 @@ class Sprinter implements Player {
     if (this.goal >= 0 && this.bot.i > i) { if (i > this.goal && this.hunt) this.aim(i - 1); else this.goal = -1; }
     return { ...inp, sprint: true };
   }
-  private aim(i: number) { this.bot = new Bot(this.view, EXPERT, ++this.seed); this.bot.i = i; }
+  private aim(i: number) { this.bot = new Bot(this.view, EXPERT, ++this.seed).resume(this.bot, i); }
   /** Something is locked: retrace the route, point by point, towards a living enemy who holds a trigger shut. */
   private goBack() {
     const s = this.sim, held = new Set(s.level.triggers.filter(t => t.cleared && !s.fired.has(t.id)).map(t => t.cleared)), foe = s.enemies.find(e => held.has(e.spawn.group) && e.state !== 'dead' && e.state !== 'dormant'); if (!foe) return;
@@ -88,7 +88,7 @@ class Wanderer implements Player {
   private back(skip = 0) {
     const s = this.sim, P = s.player.p, i = this.bot.i;
     const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
-    this.bot = new Bot(s, EXPERT, ++this.seed); this.bot.i = near.length ? near[skip % near.length].k : i;
+    this.bot = new Bot(s, EXPERT, ++this.seed).resume(this.bot, near.length ? near[skip % near.length].k : i);
     this.mode = 'route'; this.t = 0; this.until = 4 + this.r() * 6;
   }
 }
