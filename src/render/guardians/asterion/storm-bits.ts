@@ -21,9 +21,9 @@ export class Bits {
   /** Blood: ropes and gouts that arc, and come down somewhere, and stay there. */
   gore(p: V3, n: number, speed: number, dx: number, dy: number, dz: number, spread: number, floor: number, delay = 0, size = 1) {
     const R = this.R, G = 17; for (let i = 0; i < n; i++) {
-      const v = speed * (0.25 + R()), x = (dx + (R() - 0.5) * 2 * spread) * v, y = (dy + (R() - 0.5) * 2 * spread) * v, z = (dz + (R() - 0.5) * 2 * spread) * v, big = size * (0.07 + R() * R() * 0.26), late = delay + R() * 0.07, h = Math.max(0, p.y - floor), secs = Math.min(3, (y + Math.sqrt(Math.max(0, y * y + 2 * G * h))) / G);
-      // A gout and the thread it pulls after it: the same flight, a little later and thinner.
-      for (let k = 0; k < 3; k++) this.one(KIND.smoke, p.x, p.y, p.z, x * (1 - k * 0.07), y * (1 - k * 0.07), z * (1 - k * 0.07), secs, big * (1 - k * 0.22), big * (k ? 1.25 : 0.7), GORE, 1, -G, 0.05, 0, floor - 0.05, late + k * 0.018);
+      const v = speed * (0.25 + R()), x = (dx + (R() - 0.5) * 2 * spread) * v, y = (dy + (R() - 0.5) * 2 * spread) * v, z = (dz + (R() - 0.5) * 2 * spread) * v, big = size * (0.045 + R() ** 3 * 0.17), late = delay + R() * 0.07, h = Math.max(0, p.y - floor), secs = Math.min(3, (y + Math.sqrt(Math.max(0, y * y + 2 * G * h))) / G);
+      // A drop, one that nearly keeps up with it, and one flung off to the side: round, and no two together.
+      for (let k = 0; k < 3; k++) { const j = k * 0.16; this.one(KIND.smoke, p.x, p.y, p.z, x * (1 + (R() - 0.5) * j) + (R() - 0.5) * k * 0.7, y * (1 + (R() - 0.5) * j), z * (1 + (R() - 0.5) * j) + (R() - 0.5) * k * 0.7, secs, big * (1 - k * 0.27), big * 0.8, GORE, 1, -G, 0.05, 0, floor - 0.05, late + k * 0.015); }
       if (this.falls && i % 4 === 0 && floor > -90) this.falls(p.x + x * secs * 0.97, floor, p.z + z * secs * 0.97, x, z, 0.08 + big * 1.35, late + secs);
     }
     // The red breath of it, that hangs a moment where it was let out.

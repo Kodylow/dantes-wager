@@ -5,7 +5,7 @@ import type { Act } from './ridecuts.ts';
 
 /** What Dante does on the Minotaur, and what is done to him. Seconds are the sim's own beats, see RIDES in `sim/guardians/asterion.ts`. The first key of a beat that asks for a button is the wind-up, held until it comes; the blow lands a tenth of a second after, and stays there long enough to be felt. */
 /** Seconds after the press at which a blow is home. */
-export const CONTACT: Record<string, number> = { 'neck-drive': 0.1, 'neck-home': 0.12, 'neck-sword': 0.1, 'bout-rib': 0.1, 'bout-jaw': 0.1, 'bout-mortal': 0.12 };
+export const CONTACT: Record<string, number> = { 'neck-drive': 0.1, 'neck-home': 0.12, 'neck-sword': 0.1, 'bout-rib': 0.1, 'bout-jaw': 0.1, 'bout-mortal': 0.26 };
 const M = (beats: [number, Beat][], o: Opts = {}) => new Motion(beats, { base: GUARD, own: true, ...o });
 const FIST: Beat = { curl: [1, 1], two: 0 };
 /** Low and wide on a back that bucks. The feet are behind the horn that stands in it. */
@@ -105,15 +105,15 @@ export const BULL_CUTS: Record<string, Act> = {
     [0.36, { ...SLUNG, pr: [0.36, 0, 0.3], ch: [0.2, 0, -0.1], R: [0.44, 1.3, 0.1], FL: [-0.18, 0.24, -0.5], FR: [0.2, 0.12, -0.36] }],
     [0.6, { ...SLUNG, pr: [-0.1, 0, -0.1], R: [0.42, 1.5, 0.12] }],
     [0.95, { ...SLUNG, pr: [0.16, -0.3, 0.1], ch: [0.34, -0.72, -0.1], hd: [-0.3, 0.8, 0], R: [0.46, 1.72, 0.34] }]]), sway: 0.05, strain: [0.3, 0.95, 0.01] },
-  // The death blow. It goes in, and nothing moves; and then the whole beast goes up, with him on it.
+  // The death blow. The beast goes up, with him on it; and at the top of it, face to face, it goes in.
   'bout-mortal': { m: M([
     [0, { ...SLUNG, pr: [0.16, -0.3, 0.1], ch: [0.34, -0.72, -0.1], hd: [-0.3, 0.8, 0], R: [0.46, 1.72, 0.34] }],
-    [0.06, { ...SLUNG, pr: [0.2, -0.36, 0.1], ch: [0.4, -0.84, -0.1], hd: [-0.3, 0.9, 0], R: [0.46, 1.84, 0.36] }],
-    [0.12, { ...SLUNG, z: -0.2, pr: [-0.3, 0.34, 0], ch: [-0.3, 0.6, 0.1], hd: [0.3, -0.6, 0], R: [0.02, 1.46, -0.66] }],
-    [0.36, { ...SLUNG, z: -0.22, pr: [-0.32, 0.38, 0], ch: [-0.32, 0.64, 0.1], hd: [0.3, -0.6, 0], R: [0.02, 1.44, -0.68] }],
-    [0.62, { ...SLUNG, pr: [0.5, 0.2, 0.3], ch: [0.2, 0, 0], R: [0.6, 1.5, -0.1], FL: [-0.2, 0.2, -0.6], FR: [0.24, 0.1, -0.44], fp: [0.4, 0.6] }],
-    [0.95, { ...SLUNG, pr: [0.8, -0.2, -0.3], ch: [0.3, 0, 0], R: [0.64, 1.5, 0.1], FL: [-0.24, 0.26, -0.5], FR: [0.2, 0.1, -0.2], fp: [0.8, 1.0] }],
-    [1.3, { ...SLUNG, pr: [0.4, 0, 0.2], ch: [0.1, 0, 0], R: [0.5, 1.3, -0.2] }]]), sway: 0.05 },
+    [0.17, { ...SLUNG, pr: [0.2, -0.36, 0.1], ch: [0.4, -0.84, -0.1], hd: [-0.3, 0.9, 0], R: [0.46, 1.84, 0.36] }],
+    [0.26, { ...SLUNG, z: -0.2, pr: [-0.3, 0.34, 0], ch: [-0.3, 0.6, 0.1], hd: [0.3, -0.6, 0], R: [0.02, 1.46, -0.66] }],
+    [0.7, { ...SLUNG, z: -0.22, pr: [-0.32, 0.38, 0], ch: [-0.32, 0.64, 0.1], hd: [0.3, -0.6, 0], R: [0.02, 1.44, -0.68] }],
+    [1.1, { ...SLUNG, pr: [0.5, 0.2, 0.3], ch: [0.2, 0, 0], R: [0.6, 1.5, -0.1], FL: [-0.2, 0.2, -0.6], FR: [0.24, 0.1, -0.44], fp: [0.4, 0.6] }],
+    [1.45, { ...SLUNG, pr: [0.8, -0.2, -0.3], ch: [0.3, 0, 0], R: [0.64, 1.5, 0.1], FL: [-0.24, 0.26, -0.5], FR: [0.2, 0.1, -0.2], fp: [0.8, 1.0] }],
+    [1.9, { ...SLUNG, pr: [0.4, 0, 0.2], ch: [0.1, 0, 0], R: [0.5, 1.3, -0.2] }]]), sway: 0.05 },
   // Struck off him through the gate, end over end, and down on the first of the slabs, already up.
   'bout-hurl': { m: M([
     [0, { spin: 180, y: 0.95, pr: [0.5, 0, 0.2], ch: [-0.4, 0, 0], hd: [-0.4, 0, 0], L: [-0.5, 1.5, -0.4], R: [0.5, 1.5, -0.5], FL: [-0.16, 0.4, -0.5], FR: [0.18, 0.3, -0.56], fp: [0.6, 0.6], curl: [0.3, 0.3] }],

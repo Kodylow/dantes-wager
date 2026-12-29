@@ -38,6 +38,8 @@ import { Bot } from './bot/bot.ts';
 const recall = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem('inferno.choices') ?? '{}'); } catch { return {}; } };
 /** The men who remember him from other days. */
 const rivals = (): Rival[] => { try { return remembered(JSON.parse(localStorage.getItem('inferno.rivals') ?? '[]'), NAMES.length); } catch { return []; } };
+/** Where a boss's fight holds its breath: how slow the world goes, and for how many real seconds. */
+const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'neck-home': [0.22, 0.45], 'bout-entry': [0.04, 0.5] };
 /** How time drops for each thing they do. */
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
 /** Slow motion, made only by feeding the sim less time than has passed. It waits out hitstop, which is counted in ticks and would otherwise last for ever. */
@@ -146,7 +148,7 @@ export class Game {
         while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
           if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once
           if (inp && free) inp.swap = this.ctl.swap = 0; // one flick, one tick; the sim is deaf while the world holds still
-          for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
+          for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); const k = HELD[e.what]; if (k && !SHOW.on) this.slow.begin(...k); } }
       }
     }
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);

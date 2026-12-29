@@ -26,7 +26,7 @@ export const K = {
   slide: { pace: 7, hurry: 10.5, slack: 13, start: 11, near: 9, tell: 0.7, surge: 14, secs: 0.75, rest: 1.9, half: 1.7, dmg: 26, rock: 2.5, warn: 1.1, r: 2.1, rockDmg: 16 },
   /** Twice on the way down he leaps over Dante, comes down before him on the slab `at`, and sweeps it with his arm. `from`: slabs before it. */
   bound: { at: [24, 47], from: 6, crouch: 0.5, air: 1.05, high: 8, lane: 2.3, r: 2.8, dmg: 20, wait: 0.12, reach: 4.7, again: 1.75, rest: 1.2 },
-  answer: 1.7, slip: 14,
+  answer: 1.7, slip: 14, /** Seconds into the death blow at which the horn is in. */ entry: 0.26,
 } as const;
 /** Blows that fall in front of him. `at` and `r`: a ring on the ground instead of an arc. `next`: the second of the clip at which the following blow may begin. */
 const BLOWS = {
@@ -372,6 +372,8 @@ export class Asterion extends Being<AsterionSpec> {
     const R = this.ride!, L = RIDES[R.id], B = L[R.step]; if (h.player.state === 'dead') return;
     if (this.sayRide !== R.step) { this.sayRide = R.step; R.go = !B.ask; R.wait = 0; R.t = 0; if (B.hint) h.say('hint', B.hint); if (!B.ask) this.beat(h, B); }
     if (!R.go) { R.wait += DT; if (h.pressed(B.ask!)) { R.go = true; this.beat(h, B); } else if (R.wait > K.answer) { this.slips(h); return; } } else R.t += DT;
+    // The horn goes in a moment after the button: he rears on to it.
+    if (R.id === 'bout' && B.cue === 'mortal' && R.go && R.t >= K.entry && R.t - DT < K.entry) h.cue('bout-entry', this.world(this.head));
     if (R.id === 'taken') this.swallowed(h);
     const s = this.saddle(); if (R.id === 'bout' && !this.gate && s.p.z < -A.court.half + 0.6) { this.gate = true; h.cue('gate', this.world(v(s.p.x, 2, -A.court.half - 1))); this.renew(h); } h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.go && R.t < B.dur || !R.go) return;
     if (++R.step < L.length) return; const id = R.id; this.ride = null;

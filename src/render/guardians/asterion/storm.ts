@@ -47,9 +47,20 @@ class Storm implements AsterionPart {
   private floor(p: V3) { const g = this.g; if (g.phase !== 'slide' && g.phase !== 'won') return g.spec.p.y; const u = alongOf(g.mine(p)); return g.spec.p.y - A.slide.drop * clamp(Math.floor(u + 0.5), 0, A.slide.n + 2); }
   private way(yaw: number) { const y = yaw + this.g.spec.yaw; this.f.x = -Math.sin(y); this.f.z = -Math.cos(y); return this.f; }
   private bone(n: string) { const b = this.bones[n]; if (b) return b; const top = this.root.parent; if (!top) return null; top.traverse(o => { if ((o as Bone).isBone && !this.bones[o.name]) this.bones[o.name] = o as Bone; if (o.name === 'asterion-horn') this.horn = this.measured(o as Mesh); if ((o as SkinnedMesh).isSkinnedMesh && !this.skin) this.skin = o as SkinnedMesh; }); this.horns(); return this.bones[n] ?? null; }
-  private skin: SkinnedMesh | null = null; private grab = { L: HORN_L.clone(), R: HORN_R.clone() };
+  private skin: SkinnedMesh | null = null; private grab = { L: HORN_L.clone(), R: HORN_R.clone(), wound: new Vector3() }; private crowned = false;
   /** Where a fist closes on the horns that are still on his head: a third of the way out from the brow. */
   private horns() { const s = this.skin, i = s?.skeleton.bones.findIndex(b => b.name === 'Head') ?? -1; if (!s || i < 0 || !this.horn) return; const M = s.skeleton.boneInverses[i]; this.grab.R.copy(this.third).applyMatrix4(M); this.grab.L.copy(this.third); this.grab.L.x *= -1; this.grab.L.applyMatrix4(M); }
+  /** The horns as they truly grow, bone and all, once: a grip a third of the way out from the brow on each; and the place under his left jaw where the last blow goes in. */
+  private crown() {
+    const top = this.root.parent, H = this.bone('Head'), J = this.bone('Jaw'), N = this.bone('Neck2') ?? this.bone('Neck1'); if (!top || !H || !J || !N) return; this.crowned = true; const v = this.v, inv = this.m.copy(H.matrixWorld).invert(), tip = this.v2, of = (m: SkinnedMesh, i: number) => m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+    top.traverse(o => {
+      const m = o as SkinnedMesh; if (!m.isSkinnedMesh) return; const n = m.geometry.getAttribute('position').count;
+      if (o.name === 'hornL' || o.name === 'hornR') { let far = 0; for (let i = 0; i < n; i++) { const l = of(m, i).lengthSq(); if (l > far) { far = l; tip.copy(v); } } let long = 0; for (let i = 0; i < n; i++) long = Math.max(long, of(m, i).distanceTo(tip)); const s = new Vector3(); let k = 0; for (let i = 0; i < n; i++) if (Math.abs(of(m, i).distanceTo(tip) / long - 0.66) < 0.05) { s.add(v); k++; } this.grab[o.name === 'hornL' ? 'L' : 'R'].copy(s.multiplyScalar(1 / Math.max(1, k))); }
+    });
+    const f = this.way(this.g.yaw), a = new Vector3().setFromMatrixPosition(J.matrixWorld).lerp(new Vector3().setFromMatrixPosition(N.matrixWorld), 0.4); a.x += f.z * 2; a.z -= f.x * 2; a.y -= 0.3; a.applyMatrix4(inv);
+    top.traverse(o => { const m = o as SkinnedMesh; if (!m.isSkinnedMesh || o.name !== 'skin') return; const n = m.geometry.getAttribute('position').count; const S = m.geometry.getAttribute('skinIndex'), W = m.geometry.getAttribute('skinWeight'), neck = m.skeleton.bones.map(b => /^(Head|Jaw|Neck2)$/.test(b.name)); let best = 1e9; for (let i = 0; i < n; i += 2) { let k = 0; for (let j = 0; j < 4; j++) if (neck[S.getComponent(i, j)]) k += W.getComponent(i, j); if (k < 0.8) continue; const d = of(m, i).distanceToSquared(a); if (d < best) { best = d; this.grab.wound.copy(v); } } });
+  }
+  private m = new Matrix4(); private lodged: Matrix4 | null = null; private set = new Matrix4(); private p0 = new Vector3(); private p1 = new Vector3(); private thrust = new Vector3(); private way0 = new Vector3(0, 0, -1); private set0 = new Vector3(); private last = { t: -1, L: new Vector3(), R: new Vector3() };
   private third = new Vector3();
   /** A place on a bone, in the world. */
   private on(n: string, out: V3, at?: Vector3) { const b = this.bone(n); if (!b) { const h = this.g.world(this.g.head); out.x = h.x; out.y = h.y; out.z = h.z; return out; } const v = this.v2; if (at) v.copy(at).applyMatrix4(b.matrixWorld); else v.setFromMatrixPosition(b.matrixWorld); out.x = v.x; out.y = v.y; out.z = v.z; return out; }
@@ -92,6 +103,12 @@ class Storm implements AsterionPart {
   }
   /** He strikes stone with all he has. */
   private slam(p: V3, r: number, k: number) { const b = this.b, y = this.floor(p); b.ring(p, Math.round(34 * k), r * 0.35, 15 * k, 1.1, 1.3, 0.5, y); b.billow(p, 7, r * 0.4, 4, 1, 1.2, 0.36, y); b.grit(p, Math.round(46 * k), 12, 0.3, y, STONE); b.sparks(p, 24, 13, 0.05, 0.6, 0, 0.5, 0, 0.9, y); if (this.open(p.x, p.z)) this.stains.add(STAIN.crack, p.x, y, p.z, b.R() * TAU, r * 0.85, r * 0.85, 60); this.light(p, 260 * k, 1); this.quake(1.25 * k, p); this.shock.hit(p, 0.36 * k, 0.18); }
+  /** He comes down on a slab of the way with all four, and a piece of its edge goes. */
+  private lands(p: V3) {
+    const g = this.g, b = this.b, R = b.R, y = this.floor(p), s = Math.sign(g.lane) || 1, yaw = g.spec.yaw + wayYaw(alongOf(g.p)), x = Math.cos(yaw) * s, z = -Math.sin(yaw) * s, e = A.slide.wide / 2 - Math.abs(g.lane) - 0.2; this.slam(p, 5, 0.7); this.stains.add(STAIN.crack, p.x, y, p.z, R() * TAU, 3.2, 3.2, 5);
+    for (let i = 0; i < 46; i++) { const o = (R() - 0.5) * 5, px = p.x + x * e - z * o, pz = p.z + z * e + x * o, v = 2 + R() * 6; if (i % 3) b.one(KIND.chip, px, y - R() * 0.6, pz, x * v + (R() - 0.5) * 3, 1 + R() * 6, z * v + (R() - 0.5) * 3, 2, 0.12 + R() ** 3 * 0.75, 0.2, [STONE[0] * b.light[0], STONE[1] * b.light[1], STONE[2] * b.light[2]], 1, -19, 0.1, 0, -1e4); else b.one(KIND.smoke, px, y - 0.2, pz, x * v, -1 - R() * 2, z * v, 1.4 + R(), 0.8, 3 + R() * 2, b.dust, 0.5, -1.5, 0.9, 0.7, -1e4); }
+    this.quake(1.6, this.hero, -1);
+  }
   private bellow(p: V3, k: number) { const f = this.way(this.g.yaw), b = this.b, R = b.R; for (let i = 0; i < 26 * k; i++) { const v = 5 + R() * 9; b.one(KIND.smoke, p.x + f.x * 0.5, p.y, p.z + f.z * 0.5, f.x * v + (R() - 0.5) * 3, (R() - 0.35) * 3, f.z * v + (R() - 0.5) * 3, 0.7 + R() * 0.6, 0.25, 1.5 + R(), STEAM, 0.34, 0.6, 2.2, 0.8, -1e4, R() * 0.5); } this.shock.hit(p, 0.5 * k, 0.45); this.quake(1.1 * k, p, 0.3); this.dread(1); }
 
   event(e: GuardianEvent) {
@@ -122,7 +139,8 @@ class Storm implements AsterionPart {
       case 'horn-cracks': this.on('Head', this.a, HORN_R); b.gore(this.a, 14, 7, 0, 0.7, 0, 0.7, y); b.grit(this.a, 22, 9, 0.12, y, BONE); this.quake(0.7, p); break;
       case 'horn-breaks': this.on('Head', this.a, HORN_R); b.gore(this.a, 44, 11, fz * -0.3, 0.9, fx * 0.3, 0.6, y, 0, 1.4); b.grit(this.a, 40, 13, 0.2, y, BONE, 0, 0.8, 0, 0.9); b.sparks(this.a, 40, 15, 0.05, 0.7, 0, 0.6, 0, 0.9, y); this.light(this.a, 500, 0.5); this.star(this.a, 4, 0.12, 1.2); this.quake(1.5, this.hero, 0.6); this.shock.hit(this.a, 0.75, 0.3); this.bellow(this.on('Jaw', this.c), 0.9); break;
       // --- blows ---
-      case 'slam': this.slam(p, k * 6, clamp(k * 1.15, 0.6, 1.15)); break;
+      case 'bound-tell': this.puff(1.6); b.ring(p, 18, 2, 7, 1, 1.1, 0.5, y); this.quake(0.8, this.hero, 0.5); break;
+      case 'slam': if (g.act?.kind === 'bound') { this.lands(p); break; } this.slam(p, k * 6, clamp(k * 1.15, 0.6, 1.15)); break;
       case 'rear-tell': this.warn(3.4, 5.4, 1.55); break; case 'slam-tell': this.warn(3, 4.2, 0.98); break;
       case 'whiff': { const q = this.on('RightHand', this.c); for (let i = 0; i < 9; i++) b.one(KIND.smoke, q.x, Math.max(y + 0.6, q.y), q.z, fx * (4 + b.R() * 7), (b.R() - 0.5) * 2, fz * (4 + b.R() * 7), 0.5, 0.35, 1.7, b.dust, 0.3, 0, 2, 0.9); this.quake(0.3, q); break; }
       case 'cut': b.gore(p, 5 + Math.round(9 * k), 6 + 3 * k, (this.hero.x - p.x) * 0.25, 0.75, (this.hero.z - p.z) * 0.25, 0.7, y); if (k > 0.8) this.quake(0.35, p); break;
@@ -148,7 +166,7 @@ class Storm implements AsterionPart {
       case 'neck-sword': this.a.x = p.x; this.a.y = p.y + 0.4; this.a.z = p.z; b.gore(this.a, 30, 7, 0.2, 0.9, 0.2, 0.6, g.spec.p.y, C); b.sparks(this.a, 16, 7, 0.03, 0.4, 0, 0.8, 0, 0.8, -1e4, C); this.quake(1.2, this.hero, -1); this.shock.hit(this.a, 0.5, 0.22); break;
       case 'neck-thrown': this.quake(0.9, this.hero, 1); break;
       case 'bout-close': b.ring(p, 20, 1.6, 7, 0.8, 1.1, 0.45, y); this.quake(1, this.hero); break;
-      case 'bout-rib': case 'bout-jaw': { const jaw = e.what === 'bout-jaw'; this.on(jaw ? 'Jaw' : 'Spine2', this.a); this.a.x += fx * (jaw ? 0 : 0.7); this.a.z += fz * (jaw ? 0 : 0.7); b.gore(this.a, jaw ? 26 : 12, jaw ? 9 : 6, jaw ? 0 : fx * 0.5, jaw ? 0.9 : 0.3, jaw ? 0 : fz * 0.5, 0.6, y, C); this.star(this.a, 1.5, 0.1, 0.55, C, STEAM); b.billow(this.a, 6, 0.4, 0.8, 0.35, 0.7, 0.45, -1e4, b.dust, C); this.light(this.a, 90, 0.4); this.quake(jaw ? 1.35 : 1.15, this.hero, jaw ? 1 : 0.2); this.shock.hit(this.a, jaw ? 0.6 : 0.5, 0.2); break; }
+      case 'bout-rib': case 'bout-jaw': { const jaw = e.what === 'bout-jaw'; this.on(jaw ? 'Jaw' : 'Spine2', this.a); this.a.x += fx * (jaw ? 0 : 0.7); this.a.z += fz * (jaw ? 0 : 0.7); b.gore(this.a, jaw ? 26 : 12, jaw ? 9 : 6, jaw ? 0 : fx * 0.5, jaw ? 0.9 : 0.3, jaw ? 0 : fz * 0.5, 0.6, y, C); this.star(this.a, 1.5, 0.1, 0.55, C, STEAM); b.billow(this.a, 6, 0.4, 0.8, 0.35, 0.7, 0.45, -1e4, b.dust, C); this.light(this.a, 12, 0.4); this.quake(jaw ? 1.35 : 1.15, this.hero, jaw ? 1 : 0.2); this.shock.hit(this.a, jaw ? 0.6 : 0.5, 0.2); break; }
       case 'bout-seize': this.quake(0.6, this.hero, -0.6); break;
       case 'bout-mortal': this.later('mortal', p, C); break;
       case 'bout-hurl': this.quake(1.3, this.hero, 0.4); this.shock.hit(p, 0.5, 0.22); break;
@@ -162,7 +180,7 @@ class Storm implements AsterionPart {
     }
   }
   /** The death blow, where his head truly is as it lands. */
-  private mortal() { const g = this.g, b = this.b, y = g.spec.p.y, f = this.way(g.yaw), fx = f.x, fz = f.z; this.on('Head', this.a); b.gore(this.a, 54, 10, fx * 0.4, 0.6, fz * 0.4, 0.8, y, 0, 1.5); b.grit(this.a, 18, 9, 0.12, y, BONE, 0, 0.6, 0, 1); this.star(this.a, 3.4, 0.14, 0.9); this.light(this.a, 420, 0.4); this.quake(1.7, this.hero, -0.6); this.shock.hit(this.a, 0.95, 0.4); }
+  private mortal() { const g = this.g, b = this.b, y = g.spec.p.y, f = this.way(g.yaw), fx = f.x, fz = f.z; this.on('Head', this.a, this.crowned ? this.grab.wound : undefined); b.gore(this.a, 64, 8, fx * 0.7 + fz * 0.4, 0.45, fz * 0.7 - fx * 0.4, 0.7, y, 0, 1.2); this.light(this.a, 150, 0.4); this.quake(1.7, this.hero, -0.6); this.shock.hit(this.a, 0.95, 0.4); }
   private star(p: V3, size: number, life: number, a: number, delay = 0, c: RGB = FIRE) { this.b.star(p, size, life, a, delay, c); }
   /** Both nostrils. */ private puff(k: number) { this.breath(k, 16); }
   private breath(k: number, n: number) { const f = this.way(this.g.yaw), R = this.b.R, p = this.on('Jaw', this.c), low = this.g.stance === 'four' ? -0.55 : -0.25; for (let i = 0; i < n; i++) { const s = i % 2 ? 0.32 : -0.32, v = (2 + R() * 4.6) * (0.6 + 0.6 * k); this.b.one(KIND.smoke, p.x + f.x * 0.45 - f.z * s, p.y + 0.1, p.z + f.z * 0.45 + f.x * s, f.x * v - f.z * s * 3.5, low * v + (R() - 0.5), f.z * v + f.x * s * 3.5, 0.7 + R() * 0.7, 0.12, 0.9 + R() * 0.7, STEAM, 0.3 + 0.16 * k, 0.9, 2.4, 0.85, -1e4, R() * 0.22); } }
@@ -193,7 +211,7 @@ class Storm implements AsterionPart {
     // Before he is out, it is the wooden cow that burns, from within: the one red thing in the court.
     if (g.phase === 'cow' && g.cow.burst < 1.6 && this.spark < 60) { const q = this.v.set(at.x, y + 2.6, at.z), dx = this.eye.x - q.x, dz = this.eye.z - q.z, d = Math.hypot(dx, dz) || 1; this.flash.position.set(q.x + dx / d * 3.4, q.y + 1.6, q.z + dz / d * 3.4); this.flash.color.setHex(0xff4a22); this.flash.intensity = 190 * (1.6 - g.cow.burst) / 1.6 * (0.85 + 0.15 * Math.sin(this.clock * 7)); }
     // A lamp of his own, high on the side he is seen from, so that he is read against whatever is behind him.
-    { const dx = this.eye.x - P.x, dz = this.eye.z - P.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, body = this.v.set(P.x, P.y, P.z); body.x += SADDLE.at.x; body.y += SADDLE.at.y; body.z += SADDLE.at.z; this.rim.position.set(body.x + x * 1.7 - z * 1.3, body.y + 2.5, body.z + z * 1.7 + x * 1.3); this.rim.intensity += ((g.phase === 'sleep' || g.phase === 'won' || !this.seen ? 0 : (R || a?.mark ? 30 : 24 * clamp((Math.hypot(at.x - P.x, at.z - P.z) - 2) / 4, 0.75, 1)) * this.arc.glow) - this.rim.intensity) * Math.min(1, dt * 6); }
+    { const dx = this.eye.x - P.x, dz = this.eye.z - P.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, body = this.v.set(P.x, P.y, P.z); const last = R?.id === 'bout', side = last ? 0 : 1.1, near = last ? 2.1 : 1.25; body.x += SADDLE.at.x; body.y += SADDLE.at.y; body.z += SADDLE.at.z; this.rim.position.set(body.x + x * near - z * side * 0.8, body.y + 1.7, body.z + z * near + x * side * 0.8); this.rim.intensity += ((g.phase === 'sleep' || g.phase === 'won' || !this.seen ? 0 : (R?.id === 'bout' ? 42 : a?.kind === 'stuck' || a?.kind === 'unhorn' ? 5 : R || a?.mark ? 15 : 14 * clamp((Math.hypot(at.x - P.x, at.z - P.z) - 2) / 4, 0.75, 1)) * this.arc.glow) - this.rim.intensity) * Math.min(1, dt * 6); }
     this.arc.update(g, dt, this.eye, P, g.spec.p); this.rim.color.copy(this.arc.lamp); b.light = this.arc.pale; { const L = this.arc.pale; this.air[0] = 0.02 + 0.2 * L[0]; this.air[1] = 0.017 + 0.19 * L[1]; this.air[2] = 0.015 + 0.18 * L[2]; b.dust = this.air; }
     this.rocks.update(dt); this.stains.update(); this.shock.update(dt, P); b.bits.flush();
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
@@ -223,17 +241,43 @@ class Storm implements AsterionPart {
     // Runnels of grit over the slabs, past Dante's feet: the way itself is going.
     if (slide) { const big = this.many(7, 11, dt); for (let i = 0; i < big; i++) { const s = (R() < 0.5 ? -1 : 1) * (5.4 + R() * 7), q = 13; this.a.x = P.x + sx * s - dx * q; this.a.z = P.z + sz * s - dz * q; const fl = this.floor(this.a), v = 12 + R() * 8; for (let j = 0; j < 4; j++) b.one(KIND.smoke, this.a.x, fl + 0.4, this.a.z, dx * v, 1 + R() * 2, dz * v, 1.5 + R(), 0.8, 3 + R() * 2.4, b.dust, 0.45, 0, 0.5, 0.7, -1e4, R() * 0.3); } }
     const m = this.many(6, 44, dt); for (let i = 0; i < m; i++) { const s = (R() - 0.5) * 9, q = 3 + R() * 7; this.a.x = P.x + sx * s - dx * q; this.a.z = P.z + sz * s - dz * q; const fl = this.floor(this.a); if (i % 3) b.one(KIND.chip, this.a.x, fl + 0.4, this.a.z, dx * (12 + R() * 6), 1 + R() * 3, dz * (12 + R() * 6), 1.4, 0.08 + R() ** 3 * 0.4, 0.1, STONE, 1, -16, 0.08, 0, fl - 1.2); else b.one(KIND.smoke, this.a.x, fl + 0.2, this.a.z, dx * (10 + R() * 5), 0.4, dz * (10 + R() * 5), 0.8, 0.4, 1.8, b.dust, 0.32, 0, 0.6, 0.8, fl - 1); }
-    if (slide && !g.ride) { const me = g.mine(P), gap = Math.max(2, hdist(g.p, me)), hot = g.act?.kind === 'lunge', u = hot ? smooth(g.act!.t / 0.5) : 0, long = lerp(clamp(gap + 5, 9, 60), gap + 10, u), down = alongOf(g.p); this.shadow.set(g.p.x, g.p.z, wayYaw(down), long, g.pt < 1 ? 0 : lerp(clamp(1.05 - gap / 45, 0.35, 0.7), 0.9, u), this.clock); } else this.shadow.set(0, 0, 0, 1, 0, 0); void fx; void fz; void STEPS; void wayAt; void PIERS; void GORE;
+    if (slide && !g.ride && g.act?.kind === 'bound') { const q = g.act.t - K.bound.crouch, down = alongOf(g.p); if (q > 0 && q < K.bound.air + 0.2) this.shadow.set(g.p.x + Math.sin(wayYaw(down)) * 3.2, g.p.z + Math.cos(wayYaw(down)) * 3.2, wayYaw(down), 8.5, 0.92, this.clock); else this.shadow.set(0, 0, 0, 1, 0, 0); } else if (slide && !g.ride) { const me = g.mine(P), gap = Math.max(2, hdist(g.p, me)), hot = g.act?.kind === 'lunge', u = hot ? smooth(g.act!.t / 0.5) : 0, long = lerp(clamp(gap + 5, 9, 60), gap + 10, u), down = alongOf(g.p); this.shadow.set(g.p.x, g.p.z, wayYaw(down), long, g.pt < 1 ? 0 : lerp(clamp(1.05 - gap / 45, 0.35, 0.7), 0.9, u), this.clock); } else this.shadow.set(0, 0, 0, 1, 0, 0); void fx; void fz; void STEPS; void wayAt; void PIERS; void GORE;
   }
   /** For Dante's body: what it is doing on him, and the places on the beast that his hands have to meet. */
   private carried(sim: Sim, dt: number) {
+    this.killing(sim, dt); this.lodge();
+  }
+  private lodge() {
+    const h = this.horn, H = this.lodged && this.bone('Head'); if (!h || !H || !this.lodged) return; if (this.g.phase === 'cow' || this.g.phase === 'sleep' || this.g.phase === 'maze' || this.g.phase === 'horns' || this.g.phase === 'fists' && this.g.ride?.id !== 'bout') { this.lodged = null; return; }
+    h.visible = true; h.matrix.copy(this.m.copy(h.parent!.matrixWorld).invert()).multiply(H.matrixWorld).multiply(this.lodged); h.matrixWorldNeedsUpdate = true;
+  }
+  /** The death blow: one hand on the horn that is left; in the other the one he broke, out of the hump again, and into the throat. */
+  private slay(c: { id: string; t: number; waits: boolean }, dt: number) {
+    const G = SADDLE.grab, h = this.horn!, H = this.bone('Head')!, P = this.hero, T = CONTACT['bout-mortal'], hit = c.id === 'bout-mortal', t = c.waits ? 0 : c.t, L = this.last, cold = L.t < 0 || dt <= 0; if (!this.crowned) this.crown(); L.t = 1; G.reach = 8;
+    // His head goes up faster than a hand is told of it: each is sent to where it will be.
+    const send = (at: Vector3, was: Vector3, k: number, left: boolean) => { const p = this.v.copy(at).applyMatrix4(H.matrixWorld), d = this.v2.copy(p).sub(was); was.copy(p); if (!cold && d.length() < 2.5) p.add(d); if (left) { G.lx = p.x; G.ly = p.y; G.lz = p.z; G.l = k; } else { G.rx = p.x; G.ry = p.y; G.rz = p.z; G.r = k; } };
+    send(this.grab.L, L.L, hit ? 1 : smooth(t / 0.3), true); if (!hit && t < 0.3) return; SADDLE.horn = true;
+    if (this.lodged) { send(this.thrust, L.R, 1, false); return; }
+    // In the hand, with its point towards the place.
+    const o = SADDLE.fist, y = this.seat.yaw, s = Math.sin(y), k = Math.cos(y), fist = this.p0.set(this.seat.x + o.x * k + o.z * s, this.seat.y + o.y, this.seat.z - o.x * s + o.z * k), w = this.p1.copy(this.grab.wound).applyMatrix4(H.matrixWorld), d = this.v2.copy(w).sub(fist).normalize(); void P;
+    const drive = hit && !c.waits ? smooth((t - T + 0.1) / 0.1) : 0, LONG = 1.05, DEEP = 0.5;
+    // From the moment it starts forward its way is fixed, upon his head: the hand may run past the place, the point may not turn round.
+    if (drive > 0) d.copy(this.way0).transformDirection(H.matrixWorld); else this.way0.copy(d).transformDirection(this.m.copy(H.matrixWorld).invert());
+    if (drive > 0) { G.r = drive; G.rx = w.x - d.x * (LONG - DEEP); G.ry = w.y - d.y * (LONG - DEEP); G.rz = w.z - d.z * (LONG - DEEP); }
+    const in0 = hit && !c.waits && t >= T, tip = this.v.copy(fist).addScaledVector(d, LONG); if (drive > 0) tip.lerp(this.set0.copy(w).addScaledVector(d, DEEP), drive); this.q.setFromUnitVectors(UP, d.negate()); this.set.compose(tip, this.q, this.size.setScalar(A.size.scale * 0.72)).multiply(this.frame); this.m.copy(h.parent!.matrixWorld).invert(); this.set.premultiply(this.m); h.visible = true;
+    const free = hit ? 1 : smooth((t - 0.3) / 0.25); if (free < 1) { h.matrix.decompose(this.p0, this.q, this.size); this.set.decompose(this.p1, this.q2, this.v); this.p0.lerp(this.p1, free); this.q.slerp(this.q2, free); this.size.lerp(this.v, free); h.matrix.compose(this.p0, this.q, this.size); } else h.matrix.copy(this.set); h.matrixWorldNeedsUpdate = true;
+    if (in0) { this.m.copy(H.matrixWorld).invert(); this.lodged = new Matrix4().copy(this.m).multiply(h.parent!.matrixWorld).multiply(h.matrix); this.thrust.copy(w).addScaledVector(this.v2, LONG - DEEP).applyMatrix4(this.m); }
+  }
+  private seat = { x: 0, y: 0, z: 0, yaw: 0 };
+  private killing(sim: Sim, dt: number) {
+    { const q = sim.player; this.seat.x = q.p.x; this.seat.y = q.p.y; this.seat.z = q.p.z; this.seat.yaw = q.yaw; }
     const g = this.g, R = g.ride, P = sim.player, c = sim.guardians.carry; SADDLE.now = c; SADDLE.step = R?.step ?? 0; SADDLE.n = 0; SADDLE.of = 1; SADDLE.duck = -1; SADDLE.slope = 0; SADDLE.bare = g.phase !== 'won' && (g.bare || g.wounds.shoulder > 0 && !(c?.id === 'neck-sword' && c.t < CONTACT['neck-sword'])); const G = SADDLE.grab; G.l = G.r = 0; void RIDES; { const s = R?.id === 'bout' ? STAND[R.step] : null, A = SADDLE.aside, q = 1 - Math.exp(-dt * 14), x = s ? -s[1] : 0, z = s ? s[0] : 0; if (!c) A.x = A.z = 0; else { A.x += (x - A.x) * q; A.z += (z - A.z) * q; if (!s && Math.abs(A.x) + Math.abs(A.z) < 0.01) A.x = A.z = 0; } } if (!c) return;
     const put = (h: 'L' | 'R', n: string, at: Vector3, k: number, reach: number) => { const p = this.on(n, this.a, at); if (h === 'L') { G.lx = p.x; G.ly = p.y; G.lz = p.z; G.l = k; } else { G.rx = p.x; G.ry = p.y; G.rz = p.z; G.r = k; } G.reach = reach; };
-    if (c.id === 'horned') { put('L', 'Head', g.hornR ? this.grab.R : this.grab.L, 1, 2.4); put('R', 'Head', this.grab.L, g.hornR ? 1 : 0, 2.4); }
+    this.last.t = -1; if (c.id === 'horned') { if (!this.crowned) this.crown(); put('L', 'Head', g.hornR ? this.grab.R : this.grab.L, 1, 2.4); put('R', 'Head', this.grab.L, g.hornR ? 1 : 0, 2.4); }
     else if (c.id === 'neck-hold' && this.horn) this.held(1); else if (c.id === 'neck-grip') put('L', 'Neck1', NAPE, 1, 0.35);
     // The fist is on him while it lands, and not a hand's breadth short of him.
     else if ((c.id === 'bout-rib' || c.id === 'bout-jaw') && !c.waits && c.t > 0.05 && c.t < 0.3) { put('R', c.id === 'bout-rib' ? 'Spine2' : 'Jaw', c.id === 'bout-rib' ? RIB : CHIN, smooth((c.t - 0.05) / 0.05) * (1 - smooth((c.t - 0.22) / 0.08)), 0.7); /* From the ground he reaches the low ribs, and no higher. */ if (c.id === 'bout-rib') { G.ry = Math.min(G.ry, P.p.y + 2.3); G.reach = 0.3; } }
-    else if (c.id === 'bout-seize' || c.id === 'bout-mortal') put('L', 'Head', this.grab.L, c.id === 'bout-seize' ? smooth((c.waits ? 0 : c.t) / 0.3) : 1, 8);
+    else if ((c.id === 'bout-seize' || c.id === 'bout-mortal') && this.horn) { SADDLE.horn = false; this.slay(c, dt); return; }
     else if (c.id === 'bout-hurl') put('L', 'Head', this.grab.L, 1 - smooth(c.t / 0.22), 8);
     // Once it is in the hump, his fists go where the horn is.
     else if (R?.id === 'neck' && this.horn && g.wounds.hump > 0 && (c.id === 'neck-home' || c.id === 'neck-drive' && c.t >= CONTACT['neck-drive'])) this.held(1);
