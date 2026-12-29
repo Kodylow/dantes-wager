@@ -7,7 +7,7 @@
 import { at, Kit } from '../kit.ts';
 import type { RouteMode, Solid, V3, Zone } from '../../sim/types.ts';
 
-export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'panel' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'ray' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'stair' | 'relic' | 'spur' | 'line' | 'true' | 'false' | 'stump' | 'bead' | 'solid' | 'step' | 'unseen';
+export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'panel' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'ray' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'dais' | 'heaven' | 'pan' | 'raised' | 'cap' | 'bench' | 'voice' | 'lid' | 'under' | 'dark' | 'last' | 'stair' | 'relic' | 'spur' | 'line' | 'true' | 'false' | 'stump' | 'bead' | 'solid' | 'step' | 'unseen';
 export interface Look { s: Solid; style: Style; ring: number }
 
 /** Outer radius of each wall, and the height of the court inside it. Index 0 is the ground outside. */
@@ -32,7 +32,7 @@ export function block(style: Style, a: number, r: number, t: number, y: number, 
   const p = pol(a, r, t, y), s = k.slab(p.x, y, p.z, w, d, h, { climb: o.climb, id: o.id, off: o.off, yaw: rad(a) + (o.yaw ?? 0), skin: SKIN[style] ?? 'masonry' });
   s.hidden = true; looks.push({ s, style, ring }); return s;
 }
-const go = (mode: RouteMode, a: number, r: number, t: number, y: number, rr?: number) => { const p = pol(a, r, t, y); k.go(mode, p.x, y, p.z, rr); };
+export const go = (mode: RouteMode, a: number, r: number, t: number, y: number, rr?: number) => { const p = pol(a, r, t, y); k.go(mode, p.x, y, p.z, rr); };
 /** The floor just inside gate `i`: where you come down, and where a stray goes back to. */
 const landing = (i: number, t: number) => go('run', G[i], R[i] - THICK - 4, t, H[i], 2);
 export const zoneAt = (a: number, r: number, t: number, y: number, w: number, h: number): Zone => ({ c: pol(a, r, t, y + h / 2 - 0.3), h: at(w / 2, h / 2, w / 2) });
@@ -105,7 +105,7 @@ const gap = (r: number, m: number) => m / r / Math.PI * 180;
   // Lines of writing, each a little higher on the page, with the spaces between the words left open
   const r = 139; let a = 21; go('run', 14, r, 0, H[1]);
   for (const [up, w, d] of [[1.1, 6, 1.8], [1.9, 9, 1.6], [2.7, 4, 1.6], [3.4, 11, 1.5], [3.9, 5, 1.8]]) { a += gap(r, w / 2); block('line', a, r, 0, H[1] + up, w, d, up, { climb: up > 2.6 }); go('run', a - gap(r, w / 2 - 1), r, 0, H[1] + up); go('run', a + gap(r, w / 2 - 1), r, 0, H[1] + up); a += gap(r, w / 2 + 3.6); }
-  spur(1, a + 0.4); over(1, a + 0.4, r); spur(1, 346); spur(1, 72);
+  spur(1, a + 0.4); over(1, a + 0.4, r); spur(1, 345); spur(1, 72);
 }
 
 // ---------------------------------------------------------------- II. Logic: the tree that divides by two. One limb bears; one is cut
@@ -147,9 +147,12 @@ export const ROSTRA = { a: G[3], r: 112.5, t: 14, y: H[2] + 23 };
   go('leap', a, 94, ROSTRA.t - 4, H[3], 2);
 }
 {
-  // The benches of an assembly, empty: four tiers, taken at a run.
-  const r = 95, a = 160; go('run', 145, r, 0, H[3]);
-  for (let i = 0; i < 4; i++) { const t = -12.2 + i * 3; block('step', a, r, t, H[3] + 1.1 * (i + 1), 3, 10, 1.1 * (i + 1)); go('run', a, r, t, H[3] + 1.1 * (i + 1)); }
+  // The benches of an assembly, empty. They rise one after another, as a house rises for a speaker, and sit down again: go up with them.
+  const r = 95, a = 160; go('run', 143, r, 0, H[3]);
+  for (let i = 0; i < 5; i++) {
+    const h = 1.1 + i * 0.95, t = -15.4 + i * 3.1, s = block('bench', a, r, t, H[3] + 0.3, 3, 9, 0.9 + h, { id: `bench${i}` });
+    k.ride(k.mover(s, [at(0, 0, 0), at(0, h, 0)], { id: `rise${i}`, speed: h / 1.9, pause: 0.9, phase: 5.6 - i * 0.95 }), 1, 1.6);
+  }
   spur(3, a); over(3, a, r); spur(3, 132); spur(3, 226); go('run', 186, 97.5, 0, H[3]); go('run', 194, 97, 0, H[3]);
 }
 
@@ -173,7 +176,7 @@ ring = 4;
     a += gap(r, 7.6); y += 0.4; const s = block('bead', a, r, 0, y, 4, 6.4, 1.2, { id: `bead${i}` }), c = pol(a, r), p = (q: number) => { const e = pol(a, r + q); return at(e.x - c.x, 0, e.z - c.z); };
     BEADS.push({ a, r, y }); k.ride(k.mover(s, i % 2 ? [p(-2), p(2)] : [p(2), p(-2)], { id: `count${i}`, speed: 0.7 + i * 0.1, pause: 0.5 }), i === 1 ? 0 : 1, 2.2);
   }
-  a += gap(r, 6.6); spur(4, a); over(4, a, r); spur(4, 191); spur(4, 294);
+  a += gap(r, 6.6); block('plinth', a - gap(r, 2.4), r, 5, H[4] + 4.2, 2.4, 3, 4.2, { climb: true }); spur(4, a); over(4, a, r); spur(4, 191); spur(4, 294);
 }
 
 // ---------------------------------------------------------------- V. Geometry: five points, and the lines between them, drawn as you reach each one
@@ -185,19 +188,20 @@ export const RAYS: { id: string; from: V3; to: V3 }[] = [];
 {
   const { a, r, rho } = STAR, b = H[4];
   [9, 10, 11, 12, 13].forEach((up, i) => { const q = rad(54 + 144 * i); POINTS.push({ t: Math.cos(q) * rho, r: r + Math.sin(q) * rho, y: b + up }); });
-  go('run', a, r - 0.4, -13, b); go('run', a, r + 3.4, 0, b);
+  go('run', a, r - 0.4, -13, b); go('run', a, r + 1.7, 2, b); go('run', a, r + 5, 8.5, b);
   POINTS.forEach((p, i) => {
-    const q = i ? POINTS[i - 1] : { t: 0, r: r + 3.4 }, n = POINTS[(i + 1) % 5], L = Math.hypot(n.t - p.t, n.r - p.r) - 2.4, id = `ray${i}`;
+    const q = i ? POINTS[i - 1] : { t: 8.5, r: r + 5.18 }, n = POINTS[(i + 1) % 5], L = Math.hypot(n.t - p.t, n.r - p.r) - 2.4, id = `ray${i}`;
     block('prism', a, p.r, p.t, p.y, 2.6, 2.6, p.y - b, { climb: i === 0, yaw: Math.atan2(q.t - p.t, q.r - p.r) }); go(i ? 'run' : 'climb', a, p.r, p.t, p.y);
     block('ray', a, (p.r + n.r) / 2, (p.t + n.t) / 2, p.y, 0.8, L, 0.3, { id, off: true, yaw: Math.atan2(n.t - p.t, n.r - p.r) }); RAYS.push({ id, from: pol(a, p.r, p.t, p.y), to: pol(a, n.r, n.t, p.y) });
   });
   go('run', a, R[5] - 1.5, POINTS[4].t, wallTop(5)); landing(5, POINTS[4].t);
 }
 {
-  // The first of the solids, cut to be climbed: a pyramid of four courses, halved.
-  const r = 56.5, a = 306; go('run', 293, r, 0, H[5]);
-  for (let i = 0; i < 4; i++) { const w = 9.4 - i * 1.7; block('solid', a, r, 4.7 - w / 2, H[5] + 1 + i, w, 9.4 - i * 2, 1 + i); }
-  for (let i = 0; i < 4; i++) go('run', a + gap(r, i === 3 ? 3 : i * 1.7 - 3.8), r, 0, H[5] + 1 + i);
+  // Music before the gate of it: two voices, one going up as the other comes down. They are level for a moment, and that is when you cross.
+  const r = 56.5, a = 304; go('run', 292, r, 0, H[5]);
+  const low = block('voice', a, r, -2.4, H[5] + 0.4, 3.4, 6, 0.8, { id: 'voice0' }), high = block('voice', a, r, 2.4, H[5] + 5.6, 3.4, 6, 0.8, { id: 'voice1' }), as = { speed: 1.5, pause: 0.7 };
+  const up = k.mover(low, [at(0, 0, 0), at(0, 3, 0)], { id: 'rises', ...as }), down = k.mover(high, [at(0, 0, 0), at(0, -3, 0)], { id: 'falls', ...as });
+  k.ride(up, 1, 1.4); k.ride(down, 0, 1.4);
   const b = a + gap(r, 6.6); spur(5, b); over(5, b, r); spur(5, 276); spur(5, 378);
 }
 
@@ -219,7 +223,7 @@ export const PLANETS = ['Moon', 'Mercury', 'Venus', 'Sun', 'Mars', 'Jupiter', 'S
 /** Where each planet starts. They keep to a schedule: small circles upon the great circle, as Dante's astronomers had it. */
 export const ORBIT: { name: string; a: number; r: number; y: number; size: number }[] = [];
 /** Radius of the small circles, and the arc of the great one along which the Sun carries whoever stands on it. */
-export const EPICYCLE = 1.2, SUN = { arc: 46, rise: 3, speed: 3.6 };
+export const EPICYCLE = 1.2, SUN = { arc: 46, rise: 3, speed: 4.4 };
 {
   let a = 392, y = H[6] + 4;
   go('run', 382, 36, 0, H[6]);
@@ -230,9 +234,9 @@ export const EPICYCLE = 1.2, SUN = { arc: 46, rise: 3, speed: 3.6 };
     const c = pol(a, r, 0, 0), N = 12, turn = (a1: number, dy: number, from: number, n = N): V3[] => Array.from({ length: n }, (_, j) => { const q = rad(from + 360 * j / N), p = pol(a1, r + Math.cos(q) * EPICYCLE - EPICYCLE, Math.sin(q) * EPICYCLE); return at(p.x - c.x, dy, p.z - c.z); });
     if (i === 3) {
       // The fourth heaven, where he will meet Thomas and Solomon, is the only one here that takes you anywhere.
-      const n = 23, arc = Array.from({ length: n - 1 }, (_, j) => { const u = (j + 1) / n, p = pol(a + SUN.arc * u, r); return at(p.x - c.x, SUN.rise * u, p.z - c.z); });
-      const path = [...turn(a, 0, 0), at(0, 0, 0), ...arc, ...turn(a + SUN.arc, SUN.rise, 0, N + 1)], m = k.mover(s, path, { id: 'sun', speed: SUN.speed, ease: false });
-      a += SUN.arc + 1.6; y += SUN.rise; k.ride(m, path.length - 1, 1.2);
+      // It stands a moment at each end and once on the way, as a planet does at its stations: time to step on, and to step off.
+      const path = [0, 0.5, 1].map(u => { const p = pol(a + SUN.arc * u, r); return at(p.x - c.x, SUN.rise * u, p.z - c.z); }), m = k.mover(s, path, { id: 'sun', speed: SUN.speed, pause: 2.2 });
+      a += SUN.arc + 1.6; y += SUN.rise; k.ride(m, 2, 1.2);
     } else {
       if (!i) go('climb', a, r, 0, y);
       // Mars and Saturn have to be climbed, so they only go forward and back again along the way you come, as the outer planets seem to.
@@ -240,13 +244,16 @@ export const EPICYCLE = 1.2, SUN = { arc: 46, rise: 3, speed: 3.6 };
       else k.ride(k.mover(s, turn(a, 0, 0), { id: `turn${i}`, mode: 'loop', speed: 0.9 + i * 0.05, phase: i * 1.7 }), 2, 1.5);
     }
     if (i < 6) for (let n = 1; n <= 2; n++) { a += n === 1 ? 10.4 : 9.4; y += 0.5; const q = r + (n === 1 ? 1.4 : -0.6); block('stone', a, q, 0, y, 2.4, 2.4, 1.1); go('run', a, q, 0, y); }
-    a += i === 2 ? 12.6 : 10.6; y += i < 6 && i !== 3 && i !== 5 ? 0.5 : 0;
+    a += i === 2 ? 11.7 : 10.6; y += i < 6 && i !== 3 && i !== 5 ? 0.5 : 0;
   });
 }
 export const LAST = ORBIT[6];
+/** Bearing of the way back down: the side of the hill that no gate opens on. */
+export const DOWN = 338;
 /** Arch over each crossing: [wall, bearing, radius, metres along]. */
 export const PORTALS: [number, number, number, number][] = [];
 /** Height of the great pipe `u` of the way along the row: the length of each is a note. */
+export const PIPES = 61.2, pipeAt = (i: number) => ORGAN.a - 24 + i * 2;
 export const pipe = (u: number) => 9 + 19 * Math.pow(Math.abs(u - 0.5) * 2, 1.6);
 go('run', LAST.a, R[7] - 1.5, 0, wallTop(7));
 
@@ -257,25 +264,69 @@ go('run', LAST.a, R[7] - 1.5, 0, wallTop(7));
     const [w, d, h] = SIZE[ring], r = R[ring] - THICK - 1.7, step = [0, 5, 5.5, 6.5, 7, 9][ring]; let n = 0;
     for (let a = from[ring] - 360 + (to[ring] - from[ring]) + 26; a < to[ring]; a += step, n++) {
       const near = (g: number, m: number) => Math.abs(((a - g) % 360 + 540) % 360 - 180) < m;
-      if (near(G[ring], 24) || near(G[ring + 1], 24) || SPURS.some(([i, q]) => i === ring && near(q, 4)) || (ring === 3 && near(176, 19)) || (ring === 1 && near(12, 14))) continue;
+      if (near(G[ring], 24) || near(G[ring + 1], 24) || SPURS.some(([i, q]) => i === ring && near(q, 4)) || near(DOWN, 12) || (ring === 3 && near(176, 19)) || (ring === 1 && near(12, 14))) continue;
       const up = ring === 4 ? 0.8 + (n % 5) * 0.9 : h; block('relic', a, r, 0, H[ring] + up, w, d, up, { id: `relic${ring}-${n}` });
     }
   }
 }
 
-// ---------------------------------------------------------------- the meadow, and the balcony that looks back
-go('run', LAST.a, 22, 0, H[7]); go('run', LAST.a, 11, 0, H[7], 1.4);
-go('run', 90, 11, 0, H[7], 1.6); go('run', 0, 19, 0, H[7]);
-for (let i = 0; i < 6; i++) block('step', 0, 20.3 + i * 0.6 + (i === 5 ? 0.5 : 0), 0, H[7] + (i + 1) * 0.4, 5, i === 5 ? 1.6 : 0.6, (i + 1) * 0.4);
-go('run', 0, 23.4, 0, H[7] + 2.4);
-/** It is not there until you have seen what the castle is: otherwise the wall walk leads past the light and out. */
-export const BALCONY = { r: 32, y: wallTop(7) };
-block('balcony', 0, BALCONY.r, 0, BALCONY.y, 5, 8, 1.4, { id: 'balcony', off: true }); go('run', 0, 27, 0, BALCONY.y);
-/** Over all seven walls, into the stream you crossed to come in. */
-export const FALL = pol(0, 166, 0, 0);
-go('leap', 0, 166, 0, 0, 2);
-go('run', 0, 198, 0, 0); go('run', 0, 198, STAIR.x, 0); go('interact', 0, 185.6, STAIR.x, -4);
-
+// ---------------------------------------------------------------- the meadow: four companies in a ring, to be met in any order, and one heaven that goes round past all of them
+ring = 7;
+/** Bearing of each company's dais, and which stone of the lookout is there once you have seen them: "whom to have seen I feel myself exalted" (4.120). */
+export const DAIS = { heroes: 60, others: 140, makers: 190, family: 318 };
+export const COMPANIES = ['heroes', 'others', 'makers', 'family'] as const;
+export const SEAT = { r: 17, y: H[7] + 5 }, HEAVEN = { r: 11.5, speed: 4.5 };
+/** "An opening luminous and lofty" (4.116), over the wall. Each stone is a step you can just pull yourself up, so there is no doing without one. */
+export const BALCONY = { r: 31, y: wallTop(7) + 9.6 };
+export const MARK = { a: 0, r: 0 };
+/** The stretch of the route that goes to each company: [first point, one past the last]. They can be walked in any order. */
+export const LEGS: Record<string, [number, number]> = {};
+{
+  const f = H[7], { r, y } = SEAT, mid = R[7] - THICK / 2;
+  for (const c of COMPANIES) block('dais', DAIS[c], r, 0, y, c === 'family' ? 7 : 5, 5, 5, { id: `dais-${c}` });
+  // Two small heavens on one round, half of it apart. They stand at every company, and once where you came in.
+  let was = ''; const leg = (c: string) => { if (was) LEGS[was][1] = k.route.length; LEGS[c] = [k.route.length, 0]; was = c; };
+  const stops = [DAIS.heroes, DAIS.others, DAIS.makers, 254, DAIS.family], o = pol(stops[0], HEAVEN.r), path = stops.map(q => { const p = pol(q, HEAVEN.r); return at(p.x - o.x, 0, p.z - o.z); });
+  const len = path.reduce((n, p, i) => { const q = path[(i + 1) % 5]; return n + Math.hypot(q.x - p.x, q.z - p.z); }, 0), rest = 2, period = len / HEAVEN.speed + rest * 5;
+  for (const i of [0, 1]) { const s = block('heaven', stops[0], HEAVEN.r, 0, y - 0.3, 3.6, 3.6, 1.1, { id: `heaven${i}`, yaw: -rad(stops[0]) }); k.mover(s, path, { id: `turns${i}`, mode: 'loop', speed: HEAVEN.speed, ease: true, pause: rest, phase: i * period / 2 }); }
+  go('run', LAST.a, 22, 0, f); go('run', LAST.a, 12, 0, f, 1.4);
+  leg('family');
+  // The family of those who know: each thing said is said twice, and one of the two is true (as in the third court, but nobody tells you so here)
+  {
+    const q = 20; let a = DAIS.family - gap(q, 14.4); go('run', a - 5, q, 0, f);
+    block('plinth', a, q, 0, f + 2.9, 2.6, 2.6, 2.9, { climb: true }); go('climb', a, q, 0, f + 2.9);
+    [1, -1].forEach((side, i) => { a += gap(q, 4.4); const h = f + 3.6 + i * 0.7; block('true', a, q + side * 1.7, 0, h, 2.4, 2.4, h - f); const l = block('false', a, q - side * 1.7, 0, h, 2.4, 2.4, 0.9, { id: `false${4 + i}` }); l.lie = { delay: 0.55, back: 5 }; block('stump', a, q - side * 1.7, 0, f + 1.7, 1.9, 1.9, 1.7); go('run', a, q + side * 1.7, 0, h); });
+    go('run', DAIS.family, r, 0, y);
+  }
+  leg('heroes');
+  // The heroes: leaps that grow, as in the fourth court.
+  {
+    const q = 16.5, at3: [number, number][] = []; let a = DAIS.heroes - gap(q, 2.5); [5, 4, 3].forEach((m, i) => { a -= gap(q, m + 1.1); const h = y - 0.7 * (i + 1); block('number', a, q, 0, h, 2.2, 2.2, h - f, { climb: i === 2 }); at3.unshift([a, h]); a -= gap(q, 1.1); });
+    go('run', a - 2, 13, 0, f); at3.forEach(([b, h], i) => go(i ? 'run' : 'climb', b, q, 0, h)); go('run', DAIS.heroes, r, 0, y);
+  }
+  leg('others');
+  // On the other side: a line that will not be drawn until you stand at its beginning.
+  {
+    const a = DAIS.others - gap(r, 15.4), d = DAIS.others; Object.assign(MARK, { a, r }); go('run', a, 13, 0, f); block('prism', a, r, 0, y, 2.6, 2.6, 5, { climb: true }); go('climb', a, r, 0, y);
+    const p = pol(a, r, 0, y), q = pol(d, r, 0, y), u = 1.2 / Math.hypot(q.x - p.x, q.z - p.z), L = Math.hypot(q.x - p.x, q.z - p.z) - 3.4, v = 0.5 - u * 0.5, id = 'ray5';
+    const c = at(p.x + (q.x - p.x) * v, y, p.z + (q.z - p.z) * v), t = k.slab(c.x, y, c.z, 0.8, L, 0.3, { id, off: true, yaw: Math.atan2(q.x - p.x, q.z - p.z), skin: 'iron' }); t.hidden = true; looks.push({ s: t, style: 'ray', ring }); RAYS.push({ id, from: p, to: q });
+    go('run', d, r, 0, y);
+  }
+  leg('makers');
+  // Makers and healers: one pan of a balance, that sinks to the grass and rises again.
+  {
+    const a = DAIS.makers - gap(r, 5.2); go('run', a - 3, 12.6, 0, f); const pan = block('pan', a, r, 0, f + 0.4, 3, 3, 0.4, { id: 'pan' });
+    const m = k.mover(pan, [at(0, 0, 0), at(0, 4.3, 0)], { id: 'balance', speed: 1.5, pause: 1.6 }); k.ride(m, 1, 1.2); go('run', DAIS.makers, r, 0, y);
+  }
+  leg('end');
+  // Up to the wall, and by four stones to the place from which they can all be seen.
+  go('run', 175, 12.5, 0, f); go('run', 100, 12.5, 0, f); go('run', 38, 18.6, 0, f);
+  for (let i = 0; i < 6; i++) block('step', 38, 20.3 + i * 0.8, 0, f + 0.8 * (i + 1), 4, i === 5 ? 1.2 : 0.8, 0.8 * (i + 1));
+  go('run', 38, mid, 0, wallTop(7));
+  COMPANIES.forEach((c, i) => { const q = 28.2 - i * 6.5, h = wallTop(7) + 2.4 * (i + 1); block('raised', q, mid, 0, h, 3, 3, 2.4 * (i + 1), { id: `stone-${c}`, off: true }); go('climb', q, mid, 0, h); });
+  block('step', 0, mid, 0, BALCONY.y - 1.2, 5, 3, 8.4); block('balcony', 0, BALCONY.r, 0, BALCONY.y, 5, 12, 1.2, { id: 'balcony' });
+  go('run', 0, 27, 0, BALCONY.y); LEGS.end[1] = k.route.length;
+}
 // ---------------------------------------------------------------- the secret: one soul "alone, apart" (4.129), off the critical path
 ring = 3;
 export const APART = { a: 176, r: 95.5, y: H[3] + 28 };
@@ -297,8 +348,8 @@ export const secret = new Kit();
 
 // ---------------------------------------------------------------- the arches over the gates, and the great pipes: you cannot walk through them
 {
-  const last = (st: Style, g: number) => { const c = looks.filter(l => l.style === st).at(-1)!.s.c; return c.x * Math.cos(rad(g)) - c.z * Math.sin(rad(g)); };
+  const last = (st: Style, g: number) => { const c = looks.filter(l => l.style === st && l.ring < 7).at(-1)!.s.c; return c.x * Math.cos(rad(g)) - c.z * Math.sin(rad(g)); };
   PORTALS.push([1, 0, R[1] - 2.1, 23], [2, 60, R[2] - 1.6, -6.8], [4, 210, R[4] - 1.6, last('number', 210)], [5, 285, R[5] - 1.6, last('prism', 285)], [6, 345, R[6] - 1.6, 20], [7, LAST.a, R[7] - 1.6, 0], [3, ROSTRA.a, R[3] - 1.6, ROSTRA.t - 1.8]);
   for (const [n, a, r, t] of PORTALS) for (const q of [-1, 1]) { ring = n; block('unseen', a, r, t + q * (n === 3 ? 5 : 3.1), wallTop(n) + 4.4, 1, 1.6, 4.4); }
-  ring = 5; for (let i = 0; i < 26; i++) { const u = i / 25; block('unseen', ORGAN.a - 24 + u * 50, 61.2, 0, H[5] + pipe(u), 1.3, 1.3, pipe(u)); }
+  ring = 5; for (let i = 0; i < 26; i++) { const u = i / 25; block('unseen', pipeAt(i), PIPES, 0, H[5] + pipe(u), 1.3, 1.3, pipe(u)); }
 }
