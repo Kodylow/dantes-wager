@@ -11,7 +11,7 @@ import { FOES } from '../arsenal/foes.ts';
 import { sinOf } from '../arsenal/sins.ts';
 import { foeOf } from '../arsenal/index.ts';
 import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
-import { executionOf, pick } from './executions.ts';
+import { executionOf, eyes, pick } from './executions.ts';
 import type { Thrown, When } from './executions/types.ts';
 import { FINISH, heroMove, quick, quickOf, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
 
@@ -246,7 +246,7 @@ export class Fight {
     if (!e.blow) e.blow = { x: f?.x ?? 0, z: f?.z ?? 0, force: push, way: 'thrust' }; const his = move !== 'ledge' || e.thrown || e.last > -9 && e.hp <= 0 && hdist(e.p, P.p) < 14; if (his) this.tally(); e.thrown = false;
     s.rivals.fell(e, move); if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
     s.rites.gain(e.common ? 'common' : move === 'finish' ? 'finish' : 'kill');
-    if (move !== 'takedown' && !s.inCombat) s.hitstop = T.stop.last; s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: P.streak.n }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
+    if (move !== 'takedown' && !s.inCombat && !(P.fin && executionOf(P.fin.id)) /* a long one has its own */) s.hitstop = T.stop.last; s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: P.streak.n }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
   }
 
   // --- lock ----------------------------------------------------------------
@@ -298,7 +298,7 @@ export class Fight {
     for (const o of this.live()) if (o.common && o !== e && !helpless(o) && o.state !== 'vault' && hdist(o.p, to) < 3) { this.cease(o); o.act = null; o.state = 'recover'; o.t = 0.5 + s.rand() * 0.4; o.landed = false; this.drive(o, fwd(yawOf(o.p.x - to.x, o.p.z - to.z)), 3.4 - hdist(o.p, to)); }
     X.to = { ...X.to, x: to.x - f.x * L.gap, z: to.z - f.z * L.gap };
     // Nor may a barrel stand between the two and whoever watches: it goes with the first rush.
-    for (const q of L.shots) if (q.on === 'stage') { const [ex, , ez] = (typeof q.eye[0] === 'number' ? q.eye : q.eye[1]) as readonly [number, number, number]; for (const u of [1, 0.65, 0.3]) s.horde.clear({ x: X.to.x + (-f.z * ex - f.x * ez) * u, y: P.y, z: X.to.z + (f.x * ex - f.z * ez) * u }, X.to, 0.7); }
+    for (const [ex, , ez] of eyes(L)) { for (const u of [1, 0.65, 0.3]) s.horde.clear({ x: X.to.x + (-f.z * ex - f.x * ez) * u, y: P.y, z: X.to.z + (f.x * ex - f.z * ez) * u }, X.to, 0.7); }
     if (!L.second) return;
     const o = this.live().filter(q => q !== e && q.spawn.kind !== 'brute' && q.spawn.kind !== 'hound' && q.state !== 'held' && hdist(q.p, e.p) < 2.6).sort((a, b) => hdist(a.p, e.p) - hdist(b.p, e.p))[0]; if (!o) return; const [x, z, turn] = L.second.at;
     this.cease(o); o.act = null; o.state = 'held'; o.t = L.dur; o.still = 0; o.push.x = o.push.z = 0; o.yaw = angDiff(s.player.yaw + Math.PI + turn * Math.PI / 180, 0); X.also = o.id; X.slid.push({ id: o.id, from: { ...o.p }, to: { x: X.to.x - f.z * x - f.x * z, y: o.p.y, z: X.to.z + f.x * x - f.z * z } });

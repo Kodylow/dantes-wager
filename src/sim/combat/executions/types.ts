@@ -28,8 +28,10 @@ export type When = 'fire' | 'ice' | 'earth' | 'water' | 'wind' | 'wall' | 'ledge
 export interface Verdict { says: readonly string[]; blow?: number; after?: true }
 /** Metres it reaches, metres a second along and up, and what it costs them. */
 export interface Thrown { r: number; push: number; up: number; dmg: number }
+/** One moving lens for the whole of it, as a smooth curve: [second, eye, look, field of view]. `on`: `stage`, or a bone it goes along with. It comes out of the play camera and goes back to it by itself. */
+export interface Lens { on: string; keys: readonly (readonly [number, P3, P3, number])[]; /** 0 to 1: how the hand holds it. */ shake?: number; blur?: number }
 export interface Execution {
-  dur: number; kill: number; gap: number; stops: readonly { at: number; ticks: number }[]; beats: readonly Beat[]; shots: readonly Shot[]; verdict?: Verdict;
+  /** Instead of `shots`, which are then left empty. */ lens?: Lens; dur: number; kill: number; gap: number; stops: readonly { at: number; ticks: number }[]; beats: readonly Beat[]; shots: readonly Shot[]; verdict?: Verdict;
   /** Where the hero has got to, on the stage, and degrees he has turned to his left. */ end: P3;
   /** How far behind the foe's starting place the stone, or the drop, must be. The sim slides the foe a little so that it is. */ wall?: number; edge?: number;
   /** Another foe held through it: where on the stage and which way it is turned, degrees to its left from facing him, and when it dies. It plays `finish/<id>/foe2`. */ second?: { at: P3; dies: number };
@@ -37,5 +39,8 @@ export interface Execution {
   /** Only for those guilty of one of these. */ sin?: readonly SinId[];
   on: readonly FoeKind[]; /** Clear floor needed about the foe, in metres. */ room: number; /** All of these, or it is not offered. `behind` and `lying` are never offered to those that do not ask for them. */ when?: readonly When[]; /** The streak must stand at least so high, 0 to 3. */ tier?: number;
 }
-/** The stops are the beats that have `ticks`. */
-export const make = (e: Omit<Execution, 'stops'>): Execution => ({ ...e, stops: e.beats.filter(b => b.ticks > 0).map(b => ({ at: b.at, ticks: b.ticks })) });
+/** The stops are the beats that have `ticks`, but the world is never held longer than this: a hold of a sixth of a second, five times over, is seen as a picture that sticks. */
+export const HOLD = { kill: 4, else: 2 };
+export const make = (e: Omit<Execution, 'stops'>): Execution => ({ ...e, stops: e.beats.filter(b => b.ticks > 0).map(b => ({ at: b.at, ticks: Math.min(b.ticks, b.at === e.kill ? HOLD.kill : HOLD.else) })) });
+/** Every place the lens is meant to stand, on the stage. */
+export const eyes = (e: Pick<Execution, 'lens' | 'shots'>): P3[] => e.lens ? e.lens.on === 'stage' ? e.lens.keys.map(k => k[1]) : [] : e.shots.filter(s => s.on === 'stage').map(s => (typeof s.eye[0] === 'number' ? s.eye : s.eye[1]) as P3);

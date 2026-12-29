@@ -33,7 +33,8 @@ export type Bind = Span & (
   | { do: 'leave'; of: Who }
 );
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
-export const weigh = (s: Span, t: number) => t < s.from || t > s.to + (s.out ?? 0) ? 0 : ease(s.in ? (t - s.from) / s.in : 1) * (1 - (s.out ? ease((t - s.to) / s.out) : 0));
+/** What a hold takes to close and to let go when it does not say: nothing jumps. One that is there from the start closes while the two come together. */ const CLOSE = 0.06, MEET = 0.18;
+export const weigh = (s: Span, t: number) => { const i = s.in ?? (s.from <= 0.02 ? MEET : CLOSE), o = s.out ?? CLOSE; return t < s.from || t > s.to + o ? 0 : ease(i ? (t - s.from) / i : 1) * (1 - (o ? ease((t - s.to) / o) : 0)); };
 /** A point of a path. Never overshoots a key. */
 export function along(k: Track, t: number, out: number[]): number[] {
   const n = k.length - 1; let i = 0; while (i < n - 1 && t > k[i + 1][0]) i++; const a = k[i], b = k[Math.min(n, i + 1)], h = b[0] - a[0] || 1, u = clamp((t - a[0]) / h), u2 = u * u, u3 = u2 * u;

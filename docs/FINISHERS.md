@@ -7,7 +7,8 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
    - `beats`: what happens when. `kind` picks the effect and the sound; `ticks` holds both bodies that many 1/60 s; `slow: [share of speed, seconds of the clip]`; `on` is a bone (`foe.Neck2`) or a sword's point (`hero.tip`); `way` is where the blood goes. The beat at `kill` says what is `lost`.
    - `on`, `room`, `when`, `tier`: which foe, how much floor, what the place must offer (`fire`, `wall`, `ledge`, `pair`, `behind`, `last`, `lying`). `pick()` knows no names.
    - `verdict`: what Dante says. `says` are line ids of `src/story/verdicts.ts`; `blow` is the place in `stops` of the blow that ends the sentence; `after: true` is said over the body.
-   - `shots`: from 0 to `dur` without a gap. The stage: he starts at the origin looking along -Z, his right is +X, the foe is at z = -gap.
+   - `lens: { on, keys: [[second, eye, look, field of view], ...] }`, with `shots: []`: one moving lens, a smooth curve, which is how new ones are made. It comes out of the play camera and goes home to it by itself, so neither needs a key.
+   - Or `shots`, the older way: from 0 to `dur` without a gap. They are not cut: the lens glides from each to the next, never more than about a sixth of a turn round the two. The stage: he starts at the origin looking along -Z, his right is +X, the foe is at z = -gap.
 2. `src/render/body/executions/<id>.ts`: `export const <id>: Cut`, and a line in `index.ts`.
    - Recorded: `takes: takes('<id>', [[0, 0], [dur, dur]], fallen)`, each pair a second of the finisher and a second of the clip; `fallen`, if it ends on the ground, is when it starts to go down. The clips are `finish/<id>/hero` in hero.glb and `finish/<id>/foe` in the foe's file, on one clock, and are shown exactly as recorded. `binds` then only moves swords and fingers: `{ do: 'carry', of: 'foe', by: 'hero.L', from, to }` puts the foe's sword in his left hand.
    - Keyed: `hero: H(bars, leftFoot, rightFoot)`, `foe: F(...)` from `kit.ts`, and `binds` for every contact (`bind.ts` has the list).
@@ -43,7 +44,9 @@ It runs in the arena through the real game, whether or not the sim offers it yet
 
 ## What good looks like
 - At a glance, and at twice the speed, every shot says what the hands and the steel are doing. If a cloak or a back fills the lens, move the lens.
-- Cut on contact. Low rather than high. Five to seven shots; none under 0.3 s but for a hit.
+- No cuts. One lens that moves with the blow, low rather than high. Kody saw the cuts, five to seven in six seconds, as choppy (2026-12-29).
+- No freezes either: a hold is 4 ticks on the kill and 2 elsewhere at most (`HOLD` in `types.ts`), whatever a beat's `ticks` say, and the picture eases into it.
+- `node tools/execution.mjs <id> --smooth --log --fps 18` says where it still jerks: stops, cuts and joints that jump. Try 18 and 60 frames a second.
 - Keep to one side of the line between them. Cross it on a contact, if it buys something.
 - Steel is seen to go in, to stick for two or three frames, and to come out. What is cut off leaves on that very frame, along the cut. The shot never changes on the kill.
 - One still: slow, one push in, the victim's face and the threat both in the frame. Hold on its fear. Then the kill at full speed and whole, in a wider shot, with what comes off leaving the frame.

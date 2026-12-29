@@ -15,7 +15,7 @@ import { Blend } from './blend.ts';
 import { BLOW_ACTS } from './blows.ts';
 import { PRAY_ACTS } from './prayers.ts';
 import { AWE_ACTS, DIE_ACTS } from './deaths.ts';
-import { EXECUTION_ACTS } from './executions/index.ts';
+import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
 import { GRAPPLE_ACTS } from './grapple.ts';
 import { mapped, takeAt, wayAt, type Act } from './takes.ts';
@@ -80,6 +80,7 @@ export function when(c: Cue, m: Marks, id = c.id): number {
 }
 
 // --- look -----------------------------------------------------------------------
+const HM = new Matrix4(), HV = new Vector3();
 export interface SkinLook extends Look { flash?: number; /** 0 to 1: how far fire has run down inside it, from the throat to the belly. It shows between the ribs. Below 0: burnt black, by so much. */ fire?: number; /** 0 to 1: how far ice has crept over it. */ frost?: number }
 const mats = new Map<string, MeshStandardNodeMaterial>();
 /** 1 on the outside of him, almost nothing on his lining: the back of any cloth, and whatever within the hood faces inward or is not the hood's own red. No lamp may show it: they shine through cloth, and lit it reads as a pale mask. */
@@ -160,6 +161,11 @@ export class Skin {
   /** The clip that shows a cue, or null. */
   find(id: string) { let n = this.names.get(id); if (n === undefined) this.names.set(id, n = named(id, this.nth)); return n; }
   /** After a teleport, or when it comes back into sight. */
+  /** The next motion starts from the body just as it was last drawn, bent limbs and all, and where that was in the world, however its root has been moved since. */
+  keep() { this.held = true; } private held = false; private stayed = false;
+  private stay() {
+    const i = this.n.get('Hips')!, h = this.parts[i].o, up = h.parent!; this.parts.forEach((p, j) => this.shown[j].copy(p.o.quaternion)); up.updateWorldMatrix(true, false); HM.copy(up.matrixWorld).invert().multiply(h.matrixWorld).decompose(this.hipsShown, this.shown[i], HV); this.blend.stop(); this.stayed = true;
+  }
   reset() { this.first = true; this.rig.reset(); for (const s of this.shoe) { s.on = false; s.dx = s.dz = s.sw = 0; } this.trod = null; this.wounds.clear(); }
 
   // --- a captured moment ---
@@ -360,7 +366,8 @@ export class Skin {
     } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (act) this.carry(act, cue!.t); else if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
     if (!on || !REEL.test(cue!.id)) { this.warm -= dt; if (this.warm <= 0) this.turn = 0; }
     const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || again || over, blows = !!on && c!.hits.length > 0 && c!.hits[0] > 0.04, chained = this.idler < 0.6; this.idler = blows ? 0 : this.idler + live; if (cut) this.heft = blows && chained;
-    const cold = this.first; if (this.first) { this.first = false; this.blend.stop(); } else if (cut) { const span = tk?.span ? tk.span : act && !BLOW_ACTS[cue!.id] ? 0.1 : great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte|wheel|rise|drive|heavy)/.test(on) ? chained ? Math.min(0.17, 0.02 + c!.hits[0] * 0.85) : 0.08 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.slow = this.id !== 'hero' && !!act && span >= 0.15; this.blend.cut(this.shown, this.hipsShown, this.q, this.hips, span, live); }
+    const long = !!cue && cue.id in EXECUTION_CUTS; if (this.held) { this.held = false; if (!this.first) this.stay(); }
+    const cold = this.first; if (this.first) { this.first = false; this.blend.stop(); } else if (cut) { const span = this.stayed ? 0.34 : long && cue!.t < 0.12 ? 0.22 /* from whatever he was doing into the long one */ : tk?.span ? tk.span : long ? 0.16 : act && !BLOW_ACTS[cue!.id] ? 0.1 : great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte|wheel|rise|drive|heavy)/.test(on) ? chained ? Math.min(0.17, 0.02 + c!.hits[0] * 0.85) : 0.08 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.slow = this.id !== 'hero' && !!act && span >= 0.15; this.blend.cut(this.shown, this.hipsShown, this.q, this.hips, span, live); this.stayed = false; }
     // The old motion dies away under the new one, and hands over the speed it had. A dying body does not go on falling through a hold.
     this.blend.step(this.q, this.hips, this.shown, this.hipsShown, this.slow && dt <= 0 ? live * 0.15 : live); this.parts.forEach((p, i) => p.o.quaternion.copy(this.shown[i]));
     // What was done to it, and the weight it puts into what it does, go on top and leave no trace in the next blend.
