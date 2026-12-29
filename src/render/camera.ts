@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { Enemy, Sim } from '../sim/sim.ts';
 import { HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.ts';
+import { ARMS } from '../sim/arsenal/weapons.ts';
 import type { SimEvent, Solid, V3 } from '../sim/types.ts';
 import type { World } from '../sim/world.ts';
 import type { CameraHint } from '../sim/guardians/types.ts';
@@ -188,7 +189,7 @@ export class Rail {
         // One of the many: along the blade's own way, harder for what it took off.
         if (e.t === 'kill' && e.way && sim.enemies.find(o => o.id === e.target)?.common) return go(clamp(0.34 + (e.lost?.length ?? 0) * 0.12 + sim.player.streak.tier * 0.05 + (e.move === 'finish' ? 0.14 : 0), 0, 0.8), along(e.way, P.yaw));
         const m = e.move; if (m === 'slam') return 0; // the slam itself has been felt
-        if (m && m in HERO) { const h = heroMove(m as HeroMoveId).hits, i = h[e.t === 'hit' ? Math.min(e.n ?? 0, h.length - 1) : h.length - 1], d = along(e.t === 'hit' && e.way || i.way, P.yaw); if (e.t === 'hit' && e.blocked) return go(size(i.stop) * 0.8 + 0.06, { x: -d.x, y: -d.y, z: -d.z }); return go(size(i.stop) * (e.t === 'kill' ? 1.3 : 1), d); }
+        if (m && (m in HERO || m in ARMS)) { const h = heroMove(m as HeroMoveId).hits, i = h[e.t === 'hit' ? Math.min(e.n ?? 0, h.length - 1) : h.length - 1], d = along(e.t === 'hit' && e.way || i.way, P.yaw); if (e.t === 'hit' && e.blocked) return go(size(i.stop) * 0.8 + 0.06, { x: -d.x, y: -d.y, z: -d.z }); return go(size(i.stop) * (e.t === 'kill' ? 1.3 : 1), d); }
         if (m === 'finish') return e.t === 'kill' ? go(0.6, along('down', P.yaw)) : go(0.32, along('thrust', P.yaw)); return go(m === 'brute' ? 0.5 : m === 'takedown' ? 0.4 : 0.15, m === 'brute' ? { x: 0, y: -1, z: 0 } : null);
       }
       case 'slam': { const f = fwd(P.yaw); return go(clamp(e.speed / 26, 0.3, 0.9) * (e.on === 'foe' ? 0.6 : 1), e.on === 'floor' ? { x: 0, y: -1, z: 0 } : { x: f.x, y: -0.4, z: f.z }); }

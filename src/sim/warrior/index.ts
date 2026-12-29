@@ -141,7 +141,7 @@ export class Warrior {
   }
 
   /** From the second step the chain has been through the fire, and whoever its circles touch may take it from there. */
-  burns(e: Enemy, move: string) { if (this.forms.chain > 1 && (move === 'ring3' || move === 'mill' || move === 'peel') && e.state !== 'dead') this.s.arsenal.cling(e.id, 'fire', F.chain.fire); }
+  burns(e: Enemy, move: string) { if (this.forms.chain > 1 && (move === 'ring3' || move === 'mill' || move === 'peel' || move === 'crash') && e.state !== 'dead') this.s.arsenal.cling(e.id, 'fire', F.chain.fire); }
   // --- the measure -------------------------------------------------------------
   /** Reads the tick's own events: which blow has landed, and whether he was hurt. */
   private listen() {

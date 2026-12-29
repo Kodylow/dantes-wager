@@ -8,6 +8,7 @@ import { fetchKing } from '../guardians/nimrod/body-rig.ts';
 import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
 import { Springs } from './springs.ts';
+import { setChain } from '../arsenal/led.ts';
 import { open as openBook, Search, type Pages } from '../body/moves.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
@@ -55,7 +56,7 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'umbra', 'brute', 'finish'];
+const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'chain', 'umbra', 'brute', 'finish'];
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
@@ -68,11 +69,12 @@ export async function prepare(level?: Level, progress: (share: number) => void =
 let pages: { json: Pages; bin: ArrayBuffer } | null = null, finder: Search | null = null;
 const fetchMoves = async () => { const [json, bin] = await Promise.all([fetch(at('anim/move.json')).then(r => r.json() as Promise<Pages>), fetch(at('anim/move.bin')).then(r => r.arrayBuffer())]); pages = { json, bin }; };
 export const search = (tall: number): Search | null => finder ??= pages && new Search(openBook(pages.json, pages.bin, tall));
+const fetchChain = async () => { const [json, bin] = await Promise.all([fetch(at('anim/chain-lines.json')).then(r => r.json()), fetch(at('anim/chain.bin')).then(r => r.arrayBuffer())]); setChain(json, bin); };
 const under = new Map<string, Promise<void>>();
 /** One file, fetched once however many ask. */
 const once = (p: string, how: () => Promise<unknown>): Promise<void> => { let w = under.get(p); if (!w) under.set(p, w = how().then(() => {}, e => { console.warn('asset', p, e); })); return w; };
 async function clipSet(s: string): Promise<void> { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); }
-const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(`body/${b}.glb`, () => load(`body/${b}.glb`))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : [])];
+const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(`body/${b}.glb`, () => load(`body/${b}.glb`))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : []), ...(sets.includes('chain') ? [once('anim/chain.bin', fetchChain)] : [])];
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
 export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {
