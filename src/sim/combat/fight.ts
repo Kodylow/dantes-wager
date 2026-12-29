@@ -225,7 +225,7 @@ export class Fight {
   }
   /** Knocked back: into the dark, against stone, or into its friends. */
   private flung(e: Enemy) {
-    const s = this.s, sp = Math.hypot(e.push.x, e.push.z); if (!sp) return;
+    const sp = Math.hypot(e.push.x, e.push.z); if (!sp) return;
     const was = this.nudge(e, e.push.x * DT, e.push.z * DT, e.hurled > 0), hard = sp > T.slam.speed && e.state !== 'dead';
     if (was === 'wall' && hard) { e.push.x = e.push.z = 0; this.bash(e, T.slam.dmg, T.slam.poise, sp); return; }
     if (hard) for (const o of this.live()) if (o !== e && o.state !== 'held' && o.state !== 'idle' && !helpless(o) && Math.abs(o.p.y - e.p.y) < 1.2 && hdist(o.p, e.p) < T.enemy[o.spawn.kind].r + 0.55) { const f = { x: e.push.x / sp, z: e.push.z / sp }; this.bash(o, T.slam.dmg * 0.6, T.slam.poise * 0.7, sp, f); e.push.x *= 0.4; e.push.z *= 0.4; break; }
