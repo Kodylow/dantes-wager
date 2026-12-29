@@ -1,7 +1,7 @@
 """Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
 Not called dis.py, because Python has a module of that name.
 
-Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|far|dead> ..."""
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|far|dead> ..."""
 import bpy, sys, json, math, os
 import numpy as np
 from mathutils import Vector
@@ -130,6 +130,22 @@ def head():
 
 # ---- the ice
 def boxes(): return [s for s in L['solids'] if s['m'] == 'ice' and s['c'][1] + s['h'][1] > 0.9 and not (246 < s['c'][2] < 263.4 and s['c'][1] - s['h'][1] < -3 and abs(s['c'][0]) < 39) and not (s['h'][0] > 40 and s['c'][1] + s['h'][1] < .1)]
+def broken(F, g, jobs, soft=1, flute=0):
+    """Joins blocks (centre, half size, yaw, tilt, lean, broken top) into the field F as cracked ice. `flute`: water that ran down the high walls and froze."""
+    for c, h, yaw, tilt, lean, ridge in jobs:
+        reach = math.hypot(*h) + 1.6 if tilt or lean else max(math.hypot(h[0], h[2]), 0) + 1.6; ry = reach if tilt or lean else h[1] + 1.6
+        s = tuple(slice(max(0, int((c[k] - q - g.lo[k]) / g.cell)), max(0, int((c[k] + q - g.lo[k]) / g.cell) + 2)) for k, q in enumerate((reach, ry, reach))); 
+        if any(a.start >= a.stop or a.start >= g.shape[k] for k, a in enumerate(s)): continue
+        X, Y, Z = (np.asarray(a) for a in np.meshgrid(g.ax[0][s[0]], g.ax[1][s[1]], g.ax[2][s[2]], indexing='ij', sparse=True)); p, q, w = X - c[0], Y - c[1], Z - c[2]; cs, sn = math.cos(yaw), math.sin(yaw); lx, lz = p * cs - w * sn, p * sn + w * cs; ly = q
+        if tilt or lean: a, b = math.cos(tilt), math.sin(tilt); lx, ly = lx * a + ly * b, ly * a - lx * b; a, b = math.cos(lean), math.sin(lean); ly, lz = ly * a + lz * b, lz * a - ly * b
+        small = min(h) < .8; r = .07 if small else .3
+        # Broken along planes: each face leans its own way from one break to the next, and breaks deeper towards the foot.
+        k = .3 if min(h) < .5 else .5 if small else 1.15; cell = lambda f, o: noise(np.floor(X * f + .35 * noise(X, Y, Z, .5)) * 7.3 + o, np.floor(Y * f * .55 + .3 * noise(X + 9, Y, Z, .4)) * 5.9, np.floor(Z * f + .35 * noise(X, Y, Z + 5, .5)) * 6.7, 1.37); rough = k * soft * (.34 * cell(.38, 0) + .2 * cell(.9, 4) + .34 * fbm(X, Y, Z, (.35, .22, .35), 4) + .3 * np.maximum(0, fbm(X, Y * .5, Z, .5, 3, True)) - .06); top = ly - h[1]
+        if flute: rough = rough * (1 - .8 * smooth(-1.8, -.1, Y))   # the lip keeps to the box, for people stand on it
+        gone = (0 if flute else 1) * np.maximum(0, cell(.27, 8) - .25) * smooth(-2.6, 0, top) * smooth(1.1, 0, np.minimum(h[0] - np.abs(lx), h[2] - np.abs(lz))) * (0 if small else 1.5); rough = rough + gone + flute * .55 * (1 - .9 * smooth(-1.8, -.1, Y)) * (1 + fbm(X, Y * .06, Z, (.5, .5, .5), 3, True)) * (h[1] > 6) + (0 if small else .35 * smooth(.9, .1, Y) * (Y < .9)); ax, az = np.abs(lx) - h[0] + rough, np.abs(lz) - h[2] + rough; ay = np.abs(ly) - h[1] if not ridge else np.abs(ly) - h[1] + .5 + 1.1 * np.maximum(0, cell(.3, 2)) * 1.0
+        if not ridge: ay = np.where(top > -h[1], ay + .03 * fbm(X, Y, Z, .6, 2) - .0, ay)
+        qx, qy, qz = np.maximum(ax + r, 0), np.maximum(ay + r, 0), np.maximum(az + r, 0); b = np.sqrt(qx * qx + qy * qy + qz * qz) + np.minimum(np.maximum(np.maximum(ax, ay), az) + r, 0) - r; F[s] = smin(F[s], b.astype('f4'), .5)
+
 def ice():
     g = Grid((-62, -1.6, 30), (62, 27, 402), 0.42); x, y, z = g.x, g.y, g.z; F = np.full(g.shape, 6., 'f4'); R = np.random.default_rng(9); jobs = []
     for s in boxes(): jobs.append((s['c'], s['h'], s['yaw'], 0, 0, abs(s['c'][0]) == 45 or s['c'][2] > 393))
@@ -147,18 +163,7 @@ def ice():
             f = i % 4; u = R.random() * 2 - 1; r = R.random(6); lx, lz, a = [(u * h[0], h[2], 0), (u * h[0], -h[2], 0), (h[0], u * h[2], 1.57), (-h[0], u * h[2], 1.57)][f]; sz = .45 + r[0] ** 2 * min(2.6, tall * .42); y0 = max(-.4, top - tall) + r[1] ** 1.7 * max(.1, tall - sz * 1.5 - .5); out_ = .1 * sz
             lx += out_ * (f == 2) - out_ * (f == 3); lz += out_ * (f == 0) - out_ * (f == 1); jobs.append(((c[0] + lx * cs + lz * sn, y0 + sz * .3, c[2] - lx * sn + lz * cs), (sz * (.6 + r[2] * .5), sz, .14 + r[3] * .22), yaw + a + (r[4] - .5) * .9, (r[5] - .5) * 1.0, (R.random() - .5) * .7, False))
     for i in range(48): r = R.random(6); jobs.append(((-46 + i * 2, r[0] * 8, 396 + r[1] * 3), (2.4, 1.6, .7), r[2] * 6.28, (r[3] - .5) * 1.7, r[4] - .5, False))
-    for c, h, yaw, tilt, lean, ridge in jobs:
-        reach = math.hypot(*h) + 1.6 if tilt or lean else max(math.hypot(h[0], h[2]), 0) + 1.6; ry = reach if tilt or lean else h[1] + 1.6
-        s = tuple(slice(max(0, int((c[k] - q - g.lo[k]) / g.cell)), max(0, int((c[k] + q - g.lo[k]) / g.cell) + 2)) for k, q in enumerate((reach, ry, reach))); 
-        if any(a.start >= a.stop or a.start >= g.shape[k] for k, a in enumerate(s)): continue
-        X, Y, Z = (np.asarray(a) for a in np.meshgrid(g.ax[0][s[0]], g.ax[1][s[1]], g.ax[2][s[2]], indexing='ij', sparse=True)); p, q, w = X - c[0], Y - c[1], Z - c[2]; cs, sn = math.cos(yaw), math.sin(yaw); lx, lz = p * cs - w * sn, p * sn + w * cs; ly = q
-        if tilt or lean: a, b = math.cos(tilt), math.sin(tilt); lx, ly = lx * a + ly * b, ly * a - lx * b; a, b = math.cos(lean), math.sin(lean); ly, lz = ly * a + lz * b, lz * a - ly * b
-        small = min(h) < .8; r = .07 if small else .3
-        # Broken along planes: each face leans its own way from one break to the next, and breaks deeper towards the foot.
-        k = .3 if min(h) < .5 else .5 if small else 1.15; cell = lambda f, o: noise(np.floor(X * f + .35 * noise(X, Y, Z, .5)) * 7.3 + o, np.floor(Y * f * .55 + .3 * noise(X + 9, Y, Z, .4)) * 5.9, np.floor(Z * f + .35 * noise(X, Y, Z + 5, .5)) * 6.7, 1.37); rough = k * (.34 * cell(.38, 0) + .2 * cell(.9, 4) + .34 * fbm(X, Y, Z, (.35, .22, .35), 4) + .3 * np.maximum(0, fbm(X, Y * .5, Z, .5, 3, True)) - .06); top = ly - h[1]
-        gone = np.maximum(0, cell(.27, 8) - .25) * smooth(-2.6, 0, top) * smooth(1.1, 0, np.minimum(h[0] - np.abs(lx), h[2] - np.abs(lz))) * (0 if small else 1.5); rough = rough + gone + (0 if small else .35 * smooth(.9, .1, Y) * (Y < .9)); ax, az = np.abs(lx) - h[0] + rough, np.abs(lz) - h[2] + rough; ay = np.abs(ly) - h[1] if not ridge else np.abs(ly) - h[1] + .5 + 1.1 * np.maximum(0, cell(.3, 2)) * 1.0
-        if not ridge: ay = np.where(top > -h[1], ay + .03 * fbm(X, Y, Z, .6, 2) - .0, ay)
-        qx, qy, qz = np.maximum(ax + r, 0), np.maximum(ay + r, 0), np.maximum(az + r, 0); b = np.sqrt(qx * qx + qy * qy + qz * qz) + np.minimum(np.maximum(np.maximum(ax, ay), az) + r, 0) - r; F[s] = smin(F[s], b.astype('f4'), .5)
+    broken(F, g, jobs)
     # Snow lies in the lee of whatever stands, away from him, and thinly round the rest.
     lie = 0 * (x + z)
     for b in boxes():
@@ -176,6 +181,50 @@ def ice():
     for b in range(q.max() + 1):
         t2 = ff[q == b]
         if len(t2): u, inv = np.unique(t2, return_inverse=True); keep(f'ice{b}', vv[u], nn[u], inv.reshape(-1, 3), C[u])
+def low():
+    """The boxes of the cuts across the lake, from the first gap to the last: what ice() leaves out. Must agree with inRift() in src/render/props/dis/world.ts."""
+    up = [str(b) for b in boxes()]; return [b for b in L['solids'] if b['m'] == 'ice' and str(b) not in up and 200 < b['c'][2] + b['h'][2] and b['c'][2] - b['h'][2] < 303]
+def rift():
+    """The lake cut open: walls down which water ran and froze, floors of trodden snow, broken plates along both lips."""
+    g = Grid((-45, -17.5, 199), (45, 6, 302), .36); x, y, z = g.x, g.y, g.z; F = np.full(g.shape, 6., 'f4'); R = np.random.default_rng(4); walls, stands, cuts = [], [], []
+    for b in low():
+        c, h = b['c'], b['h']
+        if h[0] > 40 and h[1] > 10:   # the lake itself: only its cut ends
+            for e in (-1, 1):
+                zz = c[2] + e * h[2]
+                if 200 < zz < 302: walls.append(((c[0], c[1], zz - e * 3), (h[0] + 2, h[1], 3), 0, 0, 0, False)); cuts.append((zz, e))
+        else: (walls if h[1] > 10 or abs(c[0]) > 38 else stands).append((c, h, b['yaw'], 0, 0, False))
+    broken(F, g, walls, .8, 1); broken(F, g, stands, .62); lip = []
+    for zz, e in cuts:
+        for i in range(46):
+            q = R.random(7); xx = (q[0] * 2 - 1) * 41; sz = .3 + q[1] ** 2 * .8
+            if any(abs(xx - b['c'][0]) < b['h'][0] + 1.6 and abs(zz - b['c'][2]) < b['h'][2] + 2.5 and b['c'][1] + b['h'][1] > -4 for b in low() if b['h'][0] < 40): continue   # keep the ways down and up clear
+            lip.append(((xx, -.35 - q[2] * 1.6, zz + e * .15), (sz * 1.5, sz, .2 + q[3] * .2), (q[4] - .5) * .8, (q[5] - .5) * .9, (q[6] - .5) * .5, False))
+    broken(F, g, lip)
+    # Icicles under the lips, in clusters, each rooted in the wall.
+    for zz, e in cuts:
+        for i in range(34):
+            q = R.random(6); xx = (np.floor(q[0] * 9) / 9 * 2 - 1) * 38 + (q[1] - .3) * 6; l = .8 + q[2] ** 2 * 3.6; a = (xx, -.9 - q[3] * .8, zz - e * (.75 + q[4] * .5)); tip = (xx + (q[5] - .5) * .3, a[1] - l, a[2] + e * .15); m = .9
+            sl = tuple(slice(max(0, int((min(u, w) - m - o) / g.cell)), max(0, int((max(u, w) + m - o) / g.cell) + 2)) for u, w, o in zip(a, tip, g.lo)); X, Y, Z = np.meshgrid(*(g.ax[k][sl[k]] for k in range(3)), indexing='ij')
+            if X.size: F[sl] = smin(F[sl], limb(X, Y, Z, a, tip, .34 + l * .07, .1).astype('f4'), .45)
+    vv, ff = g.skin(F, True); m = vv[ff].mean(1); deep = np.min([np.where(e > 0, zz - m[:, 2], m[:, 2] - zz) + np.where((zz - m[:, 2]) * e > -.5, 0, 99) for zz, e in cuts], axis=0); inside = (deep > 2.4) & (deep < 9)
+    ff = ff[~(inside & (m[:, 1] > -.12) & (m[:, 1] < .2) | (m[:, 1] < -17.2) | (np.abs(m[:, 0]) > 43.5) | (deep > 5.2) & (deep < 6.6) & (m[:, 1] < -.1))]; u, ff = np.unique(ff, return_inverse=True); vv, ff = vv[u], ff.reshape(-1, 3)
+    vv, ff = thin(vv, ff, 100000); shine(g, F, vv, ff, 'rift', 199, 40)
+def shine(g, F, vv, ff, name, z0, step):
+    nn = normals(vv, ff); sky, sun = rays(vv, nn, ff, 32, 40, .25); t = np.zeros(len(vv), 'f4'); D = np.array([.2, .35, -.92]); D /= np.linalg.norm(D)
+    for i in range(1, 25): t += (g.at(F, vv - nn * .12 + D * i * .3) < 0) * .3
+    C = np.stack([sky, sun, np.exp(-t / 1.5), np.clip(.5 - cavity(g, F, vv, .8) * 1.6, 0, 1)], 1); q = np.floor((vv[ff].mean(1)[:, 2] - z0) / step).astype(int)
+    for b in range(q.max() + 1):
+        t2 = ff[q == b]
+        if len(t2): u, inv = np.unique(t2, return_inverse=True); keep(f'{name}{b}', vv[u], nn[u], inv.reshape(-1, 3), C[u])
+def pit():
+    """The wall between "the frozen crust" and his hair: falls of ice, hung in curtains, broken into ledges that nobody can reach. Never nearer to him than the level's own wall."""
+    P = np.array(L['pit']); m, k, _ = P.shape; W = 360; a = np.arange(W) / W * k; i0 = a.astype(int) % k; w = (a % 1)[None, :, None]; Q = P[:, i0] * (1 - w) + P[:, (i0 + 1) % k] * w; n0 = np.linspace(0, m - 1, 100); j = np.minimum(n0.astype(int), m - 2); w = (n0 - j)[:, None, None]; Q = Q[j] * (1 - w) + Q[j + 1] * w
+    X, Y, Z = Q[..., 0], Q[..., 1], Q[..., 2]; r = np.hypot(X, Z); ux, uz = X / r, Z / r; warp = 5 * fbm(X, Y, Z, .05, 2)
+    out = 2.6 * (.5 + .5 * fbm(X + warp, Y * .1, Z + warp, .16, 4, True)) + 1.5 * (.5 + .5 * fbm(X + warp, Y * .13, Z, .55, 3, True)) + 1.6 * smooth(.1, .5, fbm(X, Y * 1.7, Z, .09, 3)) + .35 * fbm(X, Y, Z, .9, 3); out = np.where(Y > -1, out * .4, out); v = np.stack([X + ux * out, Y, Z + uz * out], -1).reshape(-1, 3)
+    M = len(n0); i = np.arange(M - 1)[:, None]; c = np.arange(W)[None]; f = lambda a, b: ((i + a) * W + (c + b) % W).ravel(); t = np.concatenate([np.stack([f(0, 0), f(0, 1), f(1, 0)], 1), np.stack([f(0, 1), f(1, 1), f(1, 0)], 1)]); n = normals(v, t)
+    if (n * v)[:, [0, 2]].sum() > 0: t = t[:, ::-1]; n = -n
+    sky, sun = rays(v, n, t, 28, 60, .3); o = out; soft = gaussian_filter(o, 3, mode='wrap'); keep('pit', v, n, t, np.stack([np.clip(sky * 1.5, .1, 1), np.full(len(v), .35), np.clip(.2 + (soft - o).ravel() * .5, 0, 1), np.clip(.5 + (soft - o).ravel() * .6, 0, 1)], 1))
 def far():
     """The wall of the pit, hung with frozen falls. Never nearer than 260 m."""
     a = np.linspace(0, 2 * np.pi, 361)[:-1]; h = np.linspace(0, 1, 61) ** 1.1; A, H = np.meshgrid(a, h, indexing='ij'); X, Z = np.sin(A), np.cos(A); r = 330 + 60 * fbm(X * 3, 0 * H, Z * 3, 1.0, 3) + 70 * H; y = -8 + 330 * H; px, pz = X * r, Z * r
