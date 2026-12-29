@@ -123,8 +123,6 @@ const TO_MID = REST + MID / PULL + REST / 2;
 down = MID;
 for (const [x, z] of [[9.4, -242], [14.6, -242]]) foe('e', x, 1.2, z, { dormant: true, kind: 'hound' });      // "Away there with the other dogs!" (8.42)
 for (const [x, z] of [[9.5, -229.5], [14.5, -230]]) foe('e2', x, 1.2, z, { dormant: true });                  // over the stern, and they ride with you
-// They wake where the deck will be, not where it was built. The level check only knows the second, so this names the first; it is never switched on.
-k.slab(12, 1.2, -236 - MID, 9, 18, 0.5, { id: 'ghost:midway', skin: 'none', hidden: true, off: true });
 k.ride(hull[0], 1); k.ride(hull[0], 2);
 down = SEA; go('leap', 12, 1, -260);              // thrown ashore as she strikes
 
