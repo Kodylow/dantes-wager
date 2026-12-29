@@ -38,7 +38,7 @@ export function tail(): Group {
   for (let i = 0; i <= N; i++) {
     const u = i / N; curve.getPoint(u, q); curve.getTangent(u, T); S.crossVectors(T, up).normalize(); U.crossVectors(S, T); const tip = Math.min(1, (1 - u) * 16), root = 1 + Math.max(0, 0.12 - u) * 7, scale = 0.5 + 0.5 * Math.abs(Math.sin(i * 0.56)), ridge = 1 - 0.07 * (1 - scale);
     for (let j = 0; j < R; j++) { const b = j / R * Math.PI * 2, c = Math.cos(b), s = Math.sin(b), sq = (v: number, p: number) => Math.sign(v) * Math.abs(v) ** p, w = sq(c, 0.8) * 1.72 * tip * root * ridge, h = sq(s, 0.55) * 1.04 * tip * root * (s > 0.3 ? 1 - 0.03 * (1 - scale) : ridge); pos.push(q.x + S.x * w + U.x * h, q.y + S.y * w + U.y * h, q.z + S.z * w + U.z * h); }
-    if (i < N) for (let j = 0; j < R; j++) { const o = i * R, k = (j + 1) % R; idx.push(o + j, o + k, o + R + j, o + k, o + R + k, o + R + j); }
+    if (i < N) for (let j = 0; j < R; j++) { const o = i * R, k = (j + 1) % R; idx.push(o + j, o + R + j, o + k, o + k, o + R + j, o + R + k); }
   }
   top.length = 0; const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const m = new Mesh(tint(geo, 0xffffff, 0.12), hide()); m.castShadow = m.receiveShadow = true; const g = new Group(); g.add(m); return g;

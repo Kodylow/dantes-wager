@@ -38,7 +38,30 @@ describe('gluttony', () => {
   /** Sprints through the points in order, jumping whenever it gets nowhere. */
   const force = (s: Sim, path: [number, number][], secs: number, jumpAt?: number) => { let i = 0, still = 0; for (let t = 0; t < secs * 60 && i < path.length; t++) { if (s.cutscene) s.endCutscene(); const P = s.player.p, dx = path[i][0] - P.x, dz = path[i][1] - P.z, d = Math.hypot(dx, dz) || 1; if (d < 0.8) { i++; still = 0; continue; } still++; s.step({ ...NO_INPUT, mx: dx / d, mz: dz / d, sprint: true, jump: i === jumpAt ? still % 8 < 4 : still > 90 && t % 30 < 3 }); } return s.player.p; };
   it('has no way over the walls round Cerberus', () => {
-    for (const x of [-1, 1]) { const s = placed(x * 9.2, 8, -270); const p = force(s, [[x * 9.2, -275.4], [x * 9.2, -279.6], [x * 26, -279.6], [x * 27.4, -285], [x * 27.4, -337.8], [x * 27.4, -342]], 40, 1); expect(p.z, `${x}`).toBeGreaterThan(G.nave.z - 28); }
+    for (const x of [-1, 1]) { const s = placed(x * 4, 25, -276.6); const p = force(s, [[x * 9.2, -279.6], [x * 26, -279.6], [x * 27.4, -285], [x * 27.4, -337.8], [x * 27.4, -342]], 40, 0); expect(p.z, `${x}`).toBeGreaterThan(G.nave.z - 28); }
+  });
+  it('gives no way up the silo but the grain, one gate after another', () => {
+    for (const id of ['gate-1', 'gate-2', 'gate-3']) expect(play(new Sim({ ...gluttony, triggers: gluttony.triggers.filter(t => t.id !== id), strikes: [] }, 1), EXPERT, 1).ok, id).toBe(false);
+    const { x, z, levels } = G.silo; levels.slice(0, 3).forEach((y, i) => { for (const [ax, az] of [[7.2, -272], [18, -261.5], [-2, -259.7], [0, -274], [15, -270], [1, -258]]) { const s = placed(x, y, z); for (let j = 1; j <= i; j++) for (const id of [`grain-${j}`, `grain-${j}-rise`]) (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id, on: true });
+      for (let t = 0; t < 300; t++) s.step({ ...NO_INPUT, mx: t % 40 < 20 ? 1 : -1 }); force(s, [[ax, az]], 15); expect(s.player.p.y, `${i} ${ax},${az}`).toBeLessThan(levels[i + 1] + 1.5); } });
+  });
+  it('lets nobody out of the mill but by the window', () => {
+    for (const from of [[-15, 8, -275], [-3, 8, -275], [-9, 8.7, -266.5], [-1.8, 12.5, -266]] as const) for (const [x, z] of [[-3, -285], [-10, -285], [-25, -266], [2, -285]]) { const s = placed(from[0], from[1], from[2]); const p = force(s, [[x, z]], 14, 0); expect(p.z, `${from} ${x}`).toBeGreaterThan(-276.6); expect(p.x).toBeGreaterThan(-16); }
+  });
+  it('keeps the leap from the crown behind the hounds, and gives no way down to the mill or over the roof', () => {
+    const run = (x: number, z: number, y = 25, sx = 2, sz = -271.6) => { const s = new Sim({ ...gluttony, spawn: { x: sx, y, z: sz }, enemies: [], strikes: [], triggers: [], guardians: [] }); return force(s, [[x, z]], 12, 0); };
+    for (const x of [-4, -2, 0, 2, 4]) { const p = run(x, -285, 25, x); expect(p.z, `${x}`).toBeGreaterThan(-273.4); expect(p.y).toBeGreaterThan(24.9); }
+    for (const [x, z] of [[-10, -272], [-3, -262], [-10, -260], [12, -274], [-9, -266]]) { const p = run(x, z, 25, -2); expect(p.y, `${x},${z}`).toBeGreaterThan(7.9); expect(p.x > -4.5 && p.y < 28, `${x},${z}`).toBe(true); }
+  });
+  it('has no way off the porch round the outside of the granary', () => { for (const x of [-24, 24]) for (let n = 0; n < 12; n++) { const s = placed(Math.sign(x) * 8, 8, -254.4), p = force(s, [[Math.sign(x) * (12.4 + n * 0.05), -254.4], [x, -256 - n * 0.2], [x, -270]], 12, 1); expect(p.z, `${x} ${n}`).toBeGreaterThan(-257.6); } });
+  it('lifts whoever waits at a gate or stands on the grain, and swallows whoever stops there', () => {
+    const s = new Sim({ ...gluttony, spawn: { x: 8, y: 8, z: -264 }, enemies: [], strikes: [], triggers: [] }), act = (id: string) => (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id, on: true });
+    for (const i of [1, 2, 3]) { act(`grain-${i}`); act(`grain-${i}-rise`); act(`sift-${i}`); for (let t = 0; t < 280; t++) s.step({ ...NO_INPUT, mx: t % 40 < 20 ? 1 : -1 }); expect(s.player.state).not.toBe('dead'); expect(Math.abs(s.player.p.y - G.silo.levels[i])).toBeLessThan(0.3); }
+    for (let t = 0; t < 400; t++) s.step(NO_INPUT); expect(s.cause).toBe('mire');
+  });
+  it('never leaves anyone on the wrong side of the grain', () => {
+    const s = new Sim({ ...gluttony, spawn: { ...G.silo.gates[1] }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => /^(gate|shut)/.test(t.id)) }); for (let t = 0; t < 20; t++) s.step({ ...NO_INPUT, interact: t === 5 }); expect(s.fired.has('gate-2')).toBe(true); expect(s.fired.has('shut-out-2')).toBe(false);
+    s.player.p = { x: -9, y: 8, z: -258 }; for (let t = 0; t < 200; t++) s.step(NO_INPUT); expect(s.player.p.x).toBeGreaterThan(0); expect(s.player.state).not.toBe('dead');
   });
   it('has no way past the larder through the filth', () => { for (const x of [-34, -20, 4.2, 20, 34]) expect(force(placed(x, 0, -195), [[x, -240]], 20).z, `${x}`).toBeGreaterThan(-202.2); });
   it('lets the first of each foe be dropped on from above', () => {
