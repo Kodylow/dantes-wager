@@ -5,6 +5,7 @@ import { direct, scoresOf } from './score/director.ts';
 import { beatOf, clipsOf } from './sfx/beasts.ts';
 import { WEIGHTS } from './sfx/blows.ts';
 import { ASTERION, asterion, Stalker, type Prey } from './sfx/asterion.ts';
+import { RIVALS } from './sfx/rivals.ts';
 import { NIMROD, nimrod } from './sfx/nimrod.ts';
 import { Fight } from './sfx/fight.ts';
 import type { EnemyKind, SimEvent, V3 } from '../sim/types.ts';
@@ -65,6 +66,7 @@ export class Audio {
     f.t += dt; if (f.i < story.shots.length && f.t >= story.shots[f.i].dur) { f.t = 0; f.i++; if (f.i < story.shots.length || story.choice) music.scene(story, f.i); }
   }
 
+  private men = false;
   update(s: Sim, dt: number) {
     const k = this.k; if (!k) return; const { mix, beds, voices, music, ctx } = k, P = s.player;
     this.still = s.tick === this.tick && !s.cutscene ? this.still + dt : 0; this.tick = s.tick; mix.paused = this.still > 0.2 && !s.done;
@@ -75,6 +77,8 @@ export class Audio {
     // He is listened for between his cues as well, but not while the world is stopped.
     for (const g of s.guardians.all) if (g.spec.kind === 'asterion' && this.bank?.recorded && !s.cutscene && !mix.paused && P.hp > 0) for (const x of this.stalker.update(g as unknown as Prey, mix.ear, dt, Math.random)) mix.blow(x.ls, { p: x.p, ref: 11 });
     if (this.warmed !== this.id) { this.warmed = this.id; const kinds = (s.level.guardians ?? []).map(g => g.kind); this.bank?.warm(kinds.flatMap(k => k === 'nimrod' ? [...clipsOf(k), ...Object.keys(NIMROD), 'gust'] : k === 'asterion' ? [...clipsOf(k), ...Object.keys(ASTERION), 'gust'] : clipsOf(k))); music.warm(scoresOf(this.id, kinds), Object.values(SCENES).filter(x => x.id.startsWith(this.id + '-') || x.id.startsWith(this.id + '.')), scoreOf(this.id).tonic); }
+    // One of those who come back is here: his voice is drawn while he is still walking in.
+    if (!this.men && s.enemies.some(e => e.rival && e.rival.r.kind !== 'umbra')) { this.men = true; this.bank?.warm(Object.keys(RIVALS)); }
     if (!mix.paused && !s.cutscene) { this.body(s, mix, dt); this.others(s, mix, dt); if (this.bank?.recorded) k.fight.update(s); }
     this.screen(s, music, dt); const w = direct(s); mix.air = w.air; mix.quiet = w.quiet; if (!s.cutscene && !s.done) music.level(w.score, true);
     if (!s.cutscene) voices.hush(); mix.talk = s.cutscene ? ctx.currentTime < voices.until && 'scene' : k.dante.speaking && 'verdict'; mix.update(dt); if (!mix.paused) beds.update(s, dt);
