@@ -9,7 +9,7 @@ const all = (n: string) => [0, 45, 90, 135, 180, 225, 270, 315].map(a => [a, `${
 /** By pace, slowest first; each a ring of directions, clockwise from ahead. */
 export const RINGS: Record<Walker, (readonly (readonly [number, string])[])[]> = {
   hero: [all('hero/walk'), all('hero/run'), [[0, 'hero/sprint']]],
-  umbra: [cross('umbra/walk'), all('hero/run')],
+  umbra: [cross('umbra/walk'), [[0, 'umbra/rush'], ...all('hero/run').slice(1)], [[0, 'umbra/sprint']]],
   brute: [cross('brute/walk'), [[0, 'brute/run0'], ...all('hero/run').slice(1)]],
 };
 /** Two neighbours in a ring that hold a direction between them, and the share of the second. */

@@ -64,13 +64,36 @@ def scissors(h, f, t):
         b = unit(-k * rt * .90 + fw * .16 - up * .20); g = throat + k * rt * .27 + fw * (.125 - close) + up * .10; e = unit(up * .85 - fw * .5) + 0 * b; R = np.stack([hand(b[i], unit(e[i] - b[i] * (e[i] @ b[i])), s) for i in range(h.n)]); R = ease(h.pos, h.rot, s, g - np.einsum('tij,j->ti', R, grip(s)), R, b, np.full(h.n, .5)); print(s, reach(h.pos, h.rot, s, h.pos[:, HA[s]] * (1 - w)[:, None] + (g - np.einsum('tij,j->ti', R, grip(s))) * w[:, None], R, w))
 unit = norm
 def rise(t, a, z): x = np.clip((t - a) / (z - a), 0, 1); return x * x * (3 - 2 * x)
+def felled(t):
+    """The giant. Stands braced; the cut hamstring drops him on his right knee; the sword in his back bows him; he claws over his shoulders for the man up there; when the blade is dragged out he only sways."""
+    def of(a, sd, nm):
+        z = np.zeros(len(t)); down = rise(t, .42, .85); land = np.exp(-((t - .92) / .12) ** 2); stab = np.exp(-((t - 1.72) / .16) ** 2); claw = during(t, 1.95, 2.85, .2); tw = claw * 16 * np.sin((t - 1.95) * 5.2); out = rise(t, 3.25, 3.42); spent = rise(t, 3.45, 3.9); sway = spent * 2 * np.sin(t * 3.1)
+        lean = 6 + 14 * down * (1 - rise(t, 1.55, 1.68)) + 12 * land - 16 * stab - 10 * claw + 20 * out * (1 - spent) + 6 * spent + sway
+        if a == 'Hips': return turn(lean * .3, tw * .3, 0)
+        if a == 'Spine1': return turn(lean * .7, tw * .5, 0)
+        if a in ('Spine2', 'Chest'): return turn(lean * 1.1 - 6 * stab, tw, sway)
+        if a.startswith('Neck') or a in ('Head', 'HeadEnd', 'Jaw', 'LeftEye', 'RightEye'): return turn(lean + 8 - 34 * stab - 22 * claw + 24 * spent, tw * 1.5, 0)
+        if nm == 'Leg': return turn(4 - down * 4, 0, 7) if sd > 0 else turn(-14 - 72 * down, 0, 6) if sd < 0 else 0
+        if nm == 'Shin': return turn(8 + 80 * down, 0, 5) if sd > 0 else turn(8 - 4 * down, 0, 3)
+        if nm == 'Foot' or nm.startswith('Toe'): return turn((130 if nm == 'Foot' else 95) * down) if sd > 0 else turn(z)
+        if nm == 'Shoulder': return turn(z, 0, sd * (6 - 26 * claw))
+        if a.startswith(('Left', 'Right')):
+            low = turn(-26 * (1 - spent) - 14 * down, 0, sd * (62 + 12 * spent)) if nm == 'Arm' else turn(-52 * (1 - spent) - 14, 0, sd * (60 + 18 * spent)); high = turn(z + 20, 0, -sd * 52) if nm == 'Arm' else turn(z + 70, 0, -sd * 110)
+            A, B_ = Q.from_matrix(low), Q.from_matrix(high); return (A * Q.from_rotvec((A.inv() * B_).as_rotvec() * claw[:, None])).as_matrix()
+        return turn(z)
+    return of
 def colossus(h, f, t):
     """He is hung from the hilt: wherever the giant's back goes, he goes."""
-    F = lambda x: int(round(x * 30)); up = np.array([0, 1., 0]); fw = unit(f.rot[:, CHEST][:, :, 2]); spine = unit(f.pos[:, NECK] - f.pos[:, ROOT]); G = f.pos[:, NECK] - fw * .17 + spine * .03; by = G - h.grip('R'); a, z = F(1.6), F(2.88); by[:a] = by[a]; by[z:] = by[z]; on = rise(t, 1.0, 1.55); off_ = np.clip((t - 2.88) / .5, 0, 1); hop = .55 * 4 * off_ * (1 - off_)
+    F = lambda x: int(round(x * 30)); f.rot[0, 0] = [[-1., 0, 0], [0, 1, 0], [0, 0, -1]]; f.pos[:, ROOT] = f.pos[0, ROOT]; f.pose(f.off, np.ones(len(t)), felled(t), hip=(.95 * (1 - rise(t, .42, .85)) + .50 * rise(t, .42, .85)) * f.k); f.kneel(f.off, t, (3.75, 4.2), 9, 4.35, 4.95)
+    # he goes down past Dante, not on him
+    kn = f.pos[F(4.3), [AT['LeftShin'], AT['RightShin']]].mean(0) * [1, 0, 1]; R = about(-.80 * rise(t, 4.15, 4.95)); f.pos = np.einsum('tij,tkj->tki', R, f.pos - kn) + kn; f.rot = R[:, None] @ f.rot
+    up = np.array([0, 1., 0]); fw = unit(f.rot[:, CHEST][:, :, 2]); spine = unit(f.pos[:, NECK] - f.pos[:, ROOT]); G = f.pos[:, NECK] - fw * .15 + spine * .24; by = G - h.grip('R'); a, z = F(1.6), F(2.88); by[:a] = by[a]; by[z:] = by[z]; on = rise(t, 1.0, 1.55); off_ = np.clip((t - 2.88) / .5, 0, 1); hop = .95 * 4 * off_ * (1 - off_)
     b2 = by * on[:, None]; b2[:, [0, 2]] *= (1 - rise(t, 2.88, 3.35))[:, None]; b2[:, 1] = b2[:, 1] * (1 - off_ ** 1.6) + hop; h.move(b2); print('up', b2[:, 1].max().round(2), 'over', by[a].round(2))
     # the blade goes in along the spine, and stays in line with it while he rides
     w = during(t, 1.58, 2.85, .1); b = unit(-spine + fw * .18); e = unit(np.cross(b, np.cross(fw, b))); R = np.stack([hand(b[i], unit(e[i] - b[i] * (e[i] @ b[i])), 'R') for i in range(h.n)]); g = h.grip('R') * (1 - w)[:, None] + G * w[:, None]; R = ease(h.pos, h.rot, 'R', g - np.einsum('tij,j->ti', R, grip('R')), R, b, np.full(h.n, .02)); print('hilt', reach(h.pos, h.rot, 'R', g - np.einsum('tij,j->ti', R, grip('R')), R, w))
     w = np.maximum(during(t, 1.15, 1.5, .12), during(t, 1.85, 2.75, .15)); collar = f.pos[:, NECK] + np.cross(up, fw) * .13 + spine * .02 - fw * .03; print('collar', h.shift('L', collar - h.grip('L'), w))
+    w = during(t, 2.0, 2.85, .18); side = np.cross(up, fw)
+    for s_, k in (('R', -1), ('L', 1)): miss = f.pos[:, HEAD_] - fw * (.24 + .07 * np.sin(t * 8 + k))[:, None] + side * (k * (.24 + .05 * np.sin(t * 11 + 2 * k)))[:, None] + spine * (.10 + .08 * np.sin(t * 9 - k))[:, None]; print('claws', f.shift(s_, miss - f.grip(s_), w))
     low = h.pos[:, :, 1].min(1); print('low', low[F(3.45):].min().round(2)); h.move(np.stack([low * 0, np.clip(-low, 0, 1), low * 0], 1))
 def turn(x=0, y=0, z=0): return Q.from_euler('ZYX', np.stack(np.broadcast_arrays(*(np.asarray(v, float) for v in (z, y, x))), -1), degrees=True).as_matrix()
 def choked(t):

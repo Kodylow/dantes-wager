@@ -79,7 +79,7 @@ describe('blows', () => {
   it('keeps a slaughter clear', () => {
     let kills = 0, silent = 0, most = 0, steps = 0; for (let seed = 1; seed <= 3; seed++) { const s = new Sim(LEVELS.slaughter, seed), bot = new Bot(s); let now = 0; const at: number[] = [];
       const mix = { ctx: { get currentTime() { return now; } }, ear: s.player.p, drop: (g: unknown[]) => { g.length = 0; }, clear: () => {}, play: () => 0, blow: (l: Layer[]) => { for (const x of l) { expect(RECIPES[x.n] ?? CUTS[x.n], x.n).toBeDefined(); if (x.db > -12) at.push(now + (x.at ?? 0)); } } } as unknown as Mixer, f = new Fight(mix);
-      for (let i = 0; i < 60 * 120 && !s.done; i++) { now = i / 60; for (const e of s.step(bot.think())) { const n = at.length; f.event(e, s); if (e.t === 'kill') { kills++; if (at.length === n && e.move !== 'finish' && e.move !== 'takedown') silent++; } if (e.t === 'streak' && e.n > e.was) steps++; } f.update(s); }
+      for (let i = 0; i < 60 * 120 && !s.done; i++) { now = i / 60; for (const e of s.step(bot.think())) { const n = at.length; f.event(e, s); if (e.t === 'kill') { kills++; if (at.length === n && e.move !== 'finish' && e.move !== 'takedown' && !(e.move === 'ledge' && e.p.y < s.player.p.y - 8) /* far down the pit: its cry went ahead of it */) silent++; } if (e.t === 'streak' && e.n > e.was) steps++; } f.update(s); }
       at.sort((a, b) => a - b); for (let i = 0, j = 0; i < at.length; i++) { while (at[i] - at[j] > 0.1) j++; most = Math.max(most, i - j + 1); }
     }
     expect(kills).toBeGreaterThan(30); expect(steps).toBeGreaterThan(0); expect(silent).toBe(0); expect(most, 'loud layers in a tenth of a second').toBeLessThan(40);

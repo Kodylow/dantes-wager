@@ -37,6 +37,8 @@ export class Fight {
   private voice(e: Enemy, what: 'strike' | 'pain' | 'die' | 'fall', w: number, at = 0) { const f = this.seen(e); if (what !== 'die' && what !== 'fall' && this.time - f.cried < 0.45) return; f.cried = this.time; this.put(cry(e.spawn.kind, what, w, R, at), { p: e.p, ref: 7 }); }
   private seen(e: Enemy) { let f = this.foes.get(e.id); if (!f) this.foes.set(e.id, f = { state: e.state, hurled: e.hurled, t: 9, falls: [], act: null, n: -1, hit: -1, cried: -9, grip: [], cast: 0 }); return f; }
 
+  /** So much sounds already that a mere blow among it would not be heard. Deaths always are. */
+  private get full() { const t = this.mix.ctx.currentTime; return this.lately.filter(x => x <= t && t - x < 0.1).length > 14; }
   private pack = 0;
   private few(key: string, gap: number) { if (this.time - (this.let.get(key) ?? -9) < gap && this.time >= (this.let.get(key) ?? -9)) return false; this.let.set(key, this.time); return true; }
   /** One of the many falls. A dozen in ten seconds have to be a dozen, so each cuts short what was left of the last, the busier it is the fewer layers each has, and only some of them have time to scream. */
@@ -52,7 +54,7 @@ export class Fight {
       const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [{ n: 't_snap', db: -3, rate: 0.8 + R() * 0.1 }, { n: 't_bone', db: -4, rate: 0.85 }, { n: 't_wet', db: -7, at: 0.03 }] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }, true); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
     }
     // No head, no voice. The rest take turns.
-    if (!lost.includes('head')) { if (this.few('die', 0.7)) this.voice(o, 'die', 1, 0.06); else if (R() < 0.5 && this.few('ache', 0.4)) this.put(cry(o.spawn.kind, 'pain', 0.5, R, 0.03), { p: e.p }); }
+    if (!lost.includes('head')) { if (this.few('die', 0.7)) this.voice(o, 'die', 1, 0.06); else if (!this.full && R() < 0.5 && this.few('ache', 0.4)) this.put(cry(o.spawn.kind, 'pain', 0.5, R, 0.03), { p: e.p }); }
     // And those who are watching.
     if ((e.streak ?? 0) > 2 && this.few('fear', 1.7 - 0.3 * s.player.streak.tier)) this.fear(s, 1, 0.16);
   }
@@ -73,7 +75,7 @@ export class Fight {
       case 'hit': {
         const o = foe(e.target), on = kind(e.target); if (e.move === 'finish') { const X = this.fin; if (X) { const F = FINISH[X.id], ls = X.stops[X.stop++]; if (ls) { const last = X.stop === F.stops.length, quick = X.rate > 1; if (quick) { mix.drop(this.gore, 0.05); this.gore = []; } mix.clear(last ? 16 : 11, s.hitstop / 60 + (last ? 0.4 : 0.12) / X.rate); this.put(quick ? thin(ls, last ? 10 : 6) : ls, { p: e.p, db: quick ? -3.5 : 0, grip: quick ? this.gore : undefined }); } } return true; }
         // One stroke through a crowd: the first two are heard.
-        if (o?.common && e.move !== 'slam') { this.pack = this.few('stroke', 0.05) ? 1 : this.pack + 1; if (this.pack > 2) return true; }
+        if ((o?.common || e.move === 'cast' || e.move === 'slam') && this.full) return true; if (o?.common && e.move !== 'slam') { this.pack = this.few('stroke', 0.05) ? 1 : this.pack + 1; if (this.pack > 2) return true; }
         // What was thrown has said how it broke; this is only the body under it.
         if (e.move === 'cast') { if ((e.dmg ?? 0) >= 6) this.put(contact({ by: 'hero', on, react: e.react ?? 'flinch', dmg: e.dmg ?? 14, arm: 'thrown' }, R), { p: e.p, db: -4 }); }
         else if (e.move !== 'slam') { const by: Who = e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', h = by === 'hero' && P.act ? heroMove(P.act.id).hits[e.n ?? 0] : null; this.land({ by, on, react: e.react ?? (e.blocked ? 'turned' : e.heavy ? 'stagger' : 'flinch'), arm: by === 'hero' ? armOf(P.act?.id) : undefined, dmg: Math.max(e.dmg ?? 14, (h?.dmg ?? 0) * 0.8), stop: (e.stop ?? s.hitstop) / 60 }, e.p, o?.common); }
@@ -92,7 +94,7 @@ export class Fight {
       case 'parry': mix.clear(8, 0.2); this.put(parried(kind(e.by) === 'brute', R)); return false;
       case 'evade': mix.clear(9, 0.3); mix.play('t_swish', { bus: 'blow', db: -4, rate: 0.36, wet: 1.8 }); mix.play('swing_2', { bus: 'blow', db: -8, rate: 0.6, wet: 1.4 }); return true;
       case 'broken': { const o = foe(e.target); mix.clear(8, 0.18); this.put(opened(kind(e.target), R), { p: e.p }); if (o) this.voice(o, 'pain', 1, 0.08); return true; }
-      case 'slam': { if (foe(e.target)?.common && !this.few('slam', 0.07)) return true; const v = e.on === 'floor' ? Math.min(12, e.speed) : Math.min(12, e.speed * 0.8); mix.clear(6, 0.12); this.put(crash(kind(e.target), e.on === 'floor' ? 'ground' : e.on, v, R), { p: e.p }); return true; }
+      case 'slam': { if (this.full || foe(e.target)?.common && !this.few('slam', 0.07)) return true; const v = e.on === 'floor' ? Math.min(12, e.speed) : Math.min(12, e.speed * 0.8); mix.clear(6, 0.12); this.put(crash(kind(e.target), e.on === 'floor' ? 'ground' : e.on, v, R), { p: e.p }); return true; }
       case 'finish': { const F = finisher(e.id, kind(e.target), R); this.fin = { id: e.id, foe: e.target, cues: F.cues.sort((a, b) => a.t - b.t), stops: F.stops, i: 0, stop: 0, rate: e.rate ?? 1 }; mix.clear(7, 0.5); return true; }
       case 'roar': mix.clear(16, 0.4); this.put(roar(R), { p: e.p }); this.put(cry('hero', 'strike', 1, R)); this.fear(s, 3, 0.3); return true;
       // Each step in is heard, by him and by them. Losing it is only a breath let go.
