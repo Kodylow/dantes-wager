@@ -80,6 +80,8 @@ const messenger: Shot[] = [
   { dur: 11, from: v(-133, 1.4, -262), to: v(-130, 1.6, -264), look: v(-117, 1.4, -236), lookTo: v(-112, 1.6, -252), fov: 40, line: say('dante', 9, 79, 79, 'More than a thousand ruined souls I saw,') },
   { dur: 8, from: v(-110.6, 0.42, -262.8), to: v(-110.2, 0.44, -264.2), look: v(-108.5, 0.2, -259.6), lookTo: v(-107.5, 0.2, -262), fov: 32, line: say('dante', 9, 80, 81, 'one who on foot Was passing o’er the Styx with soles unwet.') },
   { dur: 7, from: v(-94.4, 5, -260), to: v(-94, 4.9, -260.6), look: v(-87, 2.8, -271), fov: 48, cast: bowed, line: say('dante', 9, 86, 87, 'he made sign That I should quiet stand, and bow before him.') },
+];
+const opened: Shot[] = [
   { dur: 13, from: v(-84, 4.4, -296), to: v(-84, 7.5, -289), look: v(-84, 6, -322), lookTo: v(-84, 9.4, -322), fov: 54, line: say('dante', 9, 89, 90, 'He reached the gate, and with a little rod He opened it, for there was no resistance.') },
   { dur: 7, from: v(-87.6, 4, -314), to: v(-87.2, 4.1, -314.6), look: v(-83.2, 4.6, -322), fov: 44, line: say('the messenger', 9, 97, 97, 'What helpeth it to butt against the fates?') },
   { dur: 7, from: v(-87.6, 5.6, -258), to: v(-87.2, 5.4, -260), look: v(-84.6, 4.4, -300), fov: 36, cast: [on('dante', -85.6, 3, -266, NORTH, 'stand', v(-85, 3, -270)), on('virgil', -83.9, 3, -266.6, NORTH, 'stand', v(-83.4, 3, -270.6))], line: say('dante', 9, 104, 105, 'And we our feet directed tow’rds the city, After those holy words all confident.') },
@@ -96,6 +98,7 @@ const scenes: Scene[] = [
   { id: 'styx.kings', canto: '8.49–51', teach: { point: 'Rank does not come down here. Only what a man was.', source: 'Inferno 8.46–51' }, shots: kings },
   { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: down(SEA, refused, SHIFT) },
   { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies, SHIFT) },
-  { id: 'styx.messenger', canto: '9.58–105', teach: { point: 'Nobody fights for the gate. Grace comes from outside, on foot, thinking of something else, and there is no resistance.', source: `Inferno 9.64–106; ${HERESY}` }, shots: down(SEA, messenger, SHIFT) },
+  { id: 'styx.messenger', canto: '9.58–87', teach: { point: 'Nobody fights for the gate. Grace comes from outside, on foot, thinking of something else, and there is no resistance.', source: `Inferno 9.64–87; ${HERESY}` }, shots: down(SEA, messenger, SHIFT) },
+  { id: 'styx.opened', canto: '9.89–105', teach: { point: 'He never looks at Dante. The errand was the gate, and it was never in doubt.', source: 'Inferno 9.89–105' }, shots: down(SEA, opened, SHIFT) },
 ];
 export default scenes;

@@ -51,7 +51,7 @@ See `docs/FIRST-CIRCLE.md`.
 ### styx: The Marsh and the Walls of Dis (7.100–9)
 - **Rule:** ire is the level. Rage above the water, sullenness beneath it.
 - **Play:** the game's hardest fighting, on wrecks and towers in the marsh; then the sprint of Phlegyas's boat (8.13–24).
-- **The moment:** the siege of Dis. The gates shut, Virgil is refused, the Furies rise (9.34–42). Waves come that cannot be beaten. Then silence, and one figure crosses the water with dry feet and opens the gate with a little rod (9.79–90).
+- **The moment:** the siege of Dis. The gates shut, Virgil is refused, the Furies rise (9.34–42). The thousand pour off the galleries and up out of the moat, and never run dry (`THRONG` in the level; docs/HORDE.md). When the scourgers who drive them are down the Furies rise, and he runs back to Virgil under the fire. Then silence, and one figure crosses the water with dry feet, walks up through the last of them, who go into the moat like frogs, and opens the gate with a little rod (9.76–90).
 - **Scenes:** Filippo Argenti, where Dante's anger is praised (8.31–45); "Now we are sullen in this sable mire" (7.124); the opening of Dis.
 - **Do not** depict the mosques of 8.70. Use iron walls and red-hot towers.
 
