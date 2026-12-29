@@ -1,6 +1,6 @@
 import { AdditiveBlending, ClampToEdgeWrapping, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, TextureLoader, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector4, type Texture, type Material } from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { attribute, cameraPosition, color, cross, float, fract, mix, normalize, normalWorld, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, time, transformNormalToView, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, color, cross, float, fract, mix, normalize, normalWorld, positionLocal, positionWorld, sin, smoothstep, step, time, transformNormalToView, vec3 } from 'three/tsl';
 import { G } from '../../../levels/gluttony/plan.ts';
 import { mx_noise_float } from '../../noise.ts';
 
@@ -59,12 +59,6 @@ export const cloth = () => once('cloth', () => {
 });
 export const iron = () => once('iron', () => { const m = new MeshStandardNodeMaterial(), S = scanned('arena/iron', 0.9, 1.2), k: N = T.smoothstep(-0.15, 0.45, n1(2)); m.colorNode = T.mix(T.color(0x1a1614), T.color(0x4b2f20), k).mul(S.tone.clamp(0.2, 2.2)); m.normalNode = toView(S.normal); m.roughnessNode = S.rough.mul(0.75).clamp(0.25, 0.9); m.metalnessNode = k.mul(0.6).oneMinus(); return m; });
 export const pelt = () => wet('pelt', 0x080807, 0x211d19, 0.25, 0.9);
-/** The dead: ash-grey where the rain washes them, filth where they lie in it. Their backs rise and fall. */
-export const flesh = () => once('flesh', () => {
-  const m = new MeshStandardNodeMaterial(), lift = positionGeometry.y, grime = smoothstep(-0.2, 0.5, n1(3.5).add(float(0.2).sub(lift).mul(5)));
-  m.colorNode = mix(mix(color(0x4a4c42), color(0x85846f), n1(1.7).mul(0.5).add(0.5)), color(0x0f110d), grime); m.roughnessNode = mix(float(0.62), float(0.4), grime);
-  m.positionNode = positionLocal.add(vec3(0, sin(time.mul(1.1).add(positionLocal.x.floor().mul(2.7)).add(positionLocal.z.floor().mul(1.9))).mul(0.018).mul(smoothstep(0.05, 0.3, lift)), 0)); return m;
-});
 
 /** The filth. It creeps toward the player in the hall, which is the way it pushes. */
 export const mire = (flow: number, wine = false) => once('mire' + flow + wine, () => {
