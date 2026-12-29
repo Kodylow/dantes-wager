@@ -33,7 +33,7 @@ const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.s
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
 export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
-  const jobs = [bodies, loadScans, ...(level?.id === 'arena' ? [fetchPlace] : [])], done = jobs.map(() => 0);
+  const jobs = [bodies, loadScans, ...(level?.place === 'arena' ? [fetchPlace] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
 function bodies(progress: (share: number) => void): Promise<void> {

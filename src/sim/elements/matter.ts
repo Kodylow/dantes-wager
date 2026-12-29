@@ -44,6 +44,7 @@ interface Well { s: Spring; m: number; lit: boolean; next: number }
 
 export class Matter {
   bodies: Body[] = []; readonly wells: Well[]; private next = 1; private events: MatterEvent[] = []; private touched = new Map<string, number>(); private now = 0; private host: Host; private seed: number; private rand: () => number;
+  /** Where each hand is drawing from: for the picture. Old once `at` is behind `clock`. */ readonly flow = new Map<string, { at: number; kind: Kind; p: V3 }>(); get clock() { return this.now; }
   constructor(host: Host, springs: readonly Spring[] = [], seed = 1) { this.host = host; this.seed = seed; this.rand = rng(seed * 311 + 5); this.wells = springs.map(s => ({ s, m: s.out ? 0 : s.full ?? 3, lit: !s.out, next: s.hurls?.every ?? 0 })); }
 
   // ---- calls ----
@@ -66,7 +67,7 @@ export class Matter {
   /** One tick of drawing at `rate` a second. Returns where it is coming from, or null when there is nothing to take. What is held decides what more may be drawn. */
   draw(by: string, p: V3, yaw: number, reach: number, rate: number): Offer | null {
     const h = this.held(by), o = this.reach(p, yaw, reach, h?.kind, by)[0]; if (!o) return null; const room = M.most - (h?.m ?? 0); if (room <= 0.001 && !o.flying) return null;
-    let got = Math.min(rate * DT, room, o.amount);
+    this.flow.set(by, { at: this.now, kind: o.kind, p: o.p }); let got = Math.min(rate * DT, room, o.amount);
     if (o.from === 'body') { const b = this.bodies.find(q => q.id === o.id)!; if (o.flying) { got = Math.min(room, b.m); this.tell({ t: 'caught', kind: b.kind, mass: b.m, p: { ...b.p }, v: { ...b.v } }); this.drop(b); } else { if (b.kind === 'earth' || b.kind === 'ice' && !b.flat) { if (b.m <= room + 0.01) { got = b.m; this.drop(b); } else return null; } else { b.m -= got; if (b.m <= 0.05) this.drop(b); } } }
     else if (o.from === 'spring') { const w = this.wells.find(q => q.s.id === o.id)!; w.m -= got; }
     else if (h ? Math.floor(h.t * 5) !== Math.floor((h.t + DT) * 5) : true) this.host.ground.douse(o.p, 0.45);
@@ -118,8 +119,11 @@ export class Matter {
       const a = v(w.s.p.x, w.s.p.y + 0.8, w.s.p.z); this.spawn(w.s.kind, h.mass, a, this.aim(w.s.kind, a, v(seek.x, seek.y + 1, seek.z), h.speed), `spring:${w.s.id}`);
     }
     for (const b of [...this.bodies]) if (this.bodies.includes(b)) { b.t += DT; if (b.at === 'loose') this.fly(b); else if (b.at === 'lying') this.lie(b); }
+    // Whoever stands in burning grass burns.
+    if (this.host.ground.patches.length) for (const q of this.host.marks()) if (q.id !== 'hero' && !q.safe && this.host.ground.heat(q.p) > 0) this.sear(q, 'ground', 0, 1, null);
     this.mingle();
   }
+  private sear(q: Mark, what: string, body: number, mass: number, by: string | null) { const k = `${what}:${q.id}`; if ((this.touched.get(k) ?? 0) > this.now) return; this.touched.set(k, this.now + M.beat); this.tell({ t: 'hit', target: q.id, kind: 'fire', mass, speed: 0, dir: v(), by, lingers: true, body, p: { ...q.p } }); }
   private tell(e: MatterEvent) { this.events.push(e); }
   private drop(b: Body) { const i = this.bodies.indexOf(b); if (i >= 0) this.bodies.splice(i, 1); if (b.solid) { this.host.world.remove(b.solid); b.solid = undefined; } }
   private mouth(s: Spring, p: V3, f: { x: number; z: number }, reach: number): V3 { if (s.p) return s.p; const z = s.zone!, d = Math.min(reach, 1.6); return v(clamp(p.x + f.x * d, z.c.x - z.h.x, z.c.x + z.h.x), z.c.y + z.h.y, clamp(p.z + f.z * d, z.c.z - z.h.z, z.c.z + z.h.z)); }
@@ -170,7 +174,7 @@ export class Matter {
     if (b.kind === 'steam') { const w = this.host.windAt(b.p), k = Math.exp(-DT * 0.8); b.v.x = b.v.x * k + w.x * DT; b.v.z = b.v.z * k + w.z * DT; b.p.x += b.v.x * DT; b.p.z += b.v.z * DT; b.p.y += 0.12 * DT; return; }
     // Its footing is gone: a floe melted, a block fell away.
     if (b.flat && b.solid && b.m < 0.4) { this.drop(b); return; }
-    if (b.kind === 'fire') for (const q of this.host.marks()) if (!q.safe && Math.abs(q.p.y - b.p.y) < 0.8 && hdist(q.p, b.p) < spread(b) + q.r * 0.5) { const k = `${b.id}:${q.id}`; if ((this.touched.get(k) ?? 0) > this.now) continue; this.touched.set(k, this.now + M.beat); this.tell({ t: 'hit', target: q.id, kind: 'fire', mass: b.m, speed: 0, dir: v(), by: b.by, lingers: true, body: b.id, p: { ...q.p } }); }
+    if (b.kind === 'fire') for (const q of this.host.marks()) if (!q.safe && Math.abs(q.p.y - b.p.y) < 0.8 && hdist(q.p, b.p) < spread(b) + q.r * 0.5) this.sear(q, `${b.id}`, b.id, b.m, b.by);
   }
   /** What meets what. */
   private mingle() {

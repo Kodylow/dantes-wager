@@ -1,3 +1,4 @@
+import { FINISH, type FinishId } from '../../sim/combat/moves.ts';
 import type { EnemyKind } from '../../sim/types.ts';
 import type { Clip } from './dsp.ts';
 import type { Recipe } from './foley.ts';
@@ -8,7 +9,7 @@ export type Who = 'hero' | EnemyKind;
 /** Each stronger than the last. `turned`: stopped by a guard. The same words as the combat's own. */
 export type React = 'turned' | 'flinch' | 'stagger' | 'launch' | 'down' | 'broken';
 export interface Contact { by: Who; on: Who; react: React; /** Health it took, or would have. */ dmg: number; kill?: boolean; /** Seconds both bodies hold still. */ stop?: number }
-export interface Layer { n: string; /** Seconds after contact. */ at?: number; db: number; rate?: number; wet?: number; /** Low-pass in Hz. */ dull?: number }
+export interface Layer { n: string; /** Seconds after contact. */ at?: number; db: number; rate?: number; wet?: number; /** Low-pass in Hz. */ dull?: number; /** Its pitch at the end, against its pitch at the start. */ slide?: number }
 
 const drop = (hz: number, dur: number, amp: number) => (c: Clip) => { c.tone({ dur, f: [hz * 2.6, hz], tau: dur * 0.22, amp, curve: 0.3 }); c.noise({ dur: 0.03, kind: 'lp', f: 420, tau: 0.008, amp: 0.7 }); c.drive(1.5); };
 /** The weight. Nothing here is heard as a note; it is felt, and on small speakers its harmonics stand in for it. */
@@ -18,7 +19,7 @@ export const WEIGHTS: Record<string, Recipe> = {
   b_vast: { dur: 0.9, db: -17, takes: 2, make: c => { drop(c.r(36, 40), 0.85, 1.5)(c); c.noise({ at: 0.01, dur: 0.7, kind: 'lp', f: [240, 70], tau: 0.16, amp: 0.6, rough: 22 }); } },
 };
 /** The recordings, for warming and tests. */
-export const TAKES = ['t_flesh', 't_meat', 't_fall', 't_punch', 't_bone', 't_wet', 't_steel', 't_ring', 't_iron', 't_great', 't_scrape', 't_rattle', 't_leather', 't_swish', 't_stone', 't_block'] as const;
+export const TAKES = ['t_flesh', 't_meat', 't_fall', 't_punch', 't_bone', 't_wet', 't_steel', 't_ring', 't_iron', 't_great', 't_scrape', 't_rattle', 't_leather', 't_swish', 't_stone', 't_block', 't_rip', 't_snap', 'v_strain', 'v_ache', 'v_die', 'v_troll', 'v_trolldie', 'v_beast', 'v_yelp'] as const;
 
 /** 0 for a flick, 1 for the heaviest thing in the game. */
 export const force = (dmg: number) => Math.min(1, Math.max(0, (dmg - 8) / 42)) ** 0.8;
@@ -27,8 +28,8 @@ const low = (w: number): string => w < 0.3 ? 'b_low' : w < 0.72 ? 'b_deep' : 'b_
 
 /** What is heard when a blow lands. `rnd` is 0..1. */
 export function contact(c: Contact, rnd: () => number): Layer[] {
-  const w = force(c.dmg), out: Layer[] = [], slow = 1.08 - 0.26 * w, big = c.by === 'brute';
-  const add = (n: string, db: number, o: Partial<Layer> = {}) => out.push({ n, ...o, db: db + (rnd() - 0.5) * 2, rate: (o.rate ?? 1) * (0.96 + rnd() * 0.08) });
+  const w = force(c.dmg), out: Layer[] = [], slow = 1.08 - 0.26 * w, big = c.by === 'brute', under = c.kill ? 0 : (w - 1) * 5 - (c.react === 'turned' ? 2 : 0); // A flick has to leave room above it, or a fight is one long roar.
+  const add = (n: string, db: number, o: Partial<Layer> = {}) => out.push({ n, ...o, db: db + under + (rnd() - 0.5) * 2, rate: (o.rate ?? 1) * (0.96 + rnd() * 0.08) });
   if (c.react === 'turned') {
     // Steel stops steel. No flesh in it at all: the ear must know at once that this one did nothing.
     add('t_steel', -2 + 2 * w, { rate: big ? 0.72 : 0.95 }); add('t_iron', -4 + 3 * w, { rate: big ? 0.7 : 0.92 }); add('t_block', -6 + 4 * w, { rate: 0.85 }); add('t_ring', -13 + 3 * w, { rate: 0.9, wet: 1.5 }); add('t_scrape', -15, { at: 0.02, rate: 1.1 }); add(low(w * 0.7), -9 + 5 * w); return out;
@@ -40,8 +41,7 @@ export function contact(c: Contact, rnd: () => number): Layer[] {
   add('t_bone', -15 + 11 * w + (c.kill ? 3 : 0), { at: 0.004, rate: 1.05 - 0.2 * w }); add(low(w), -8 + 7 * w, { rate: 1.05 - 0.1 * w });
   if (c.react !== 'flinch') add('t_punch', -9 + 7 * w, { rate: 0.95 - 0.15 * w });
   if (c.react === 'launch') add('t_swish', -9, { at: 0.07, rate: 0.55 });
-  if (c.react === 'broken') { add('t_great', -4, { rate: 0.62, wet: 1.8 }); add('t_ring', -12, { rate: 0.6, wet: 2 }); add('t_stone', -11, { at: 0.03, rate: 0.8 }); if (w < 0.72) add('b_vast', -3); }
-  if (c.kill) { add('t_wet', -7, { at: 0.02, rate: 0.9 }); add('t_punch', -4, { rate: 0.78 }); if (w < 0.72) add('b_vast', -5); }
+  if (c.kill) { add('t_wet', -7, { at: 0.02, rate: 0.9 }); add('t_snap', -9 + 6 * w, { at: 0.006, rate: 0.85 }); add('t_punch', -4, { rate: 0.78 }); if (w < 0.72) add('b_vast', -5); }
   // Our own body, heard from the inside: duller, lower, nearer.
   if (c.on === 'hero') for (const l of out) if (l.n.startsWith('t_') && l.n !== 't_great') { l.dull = 2600; l.rate = l.rate! * 0.86; }
   return out;
@@ -60,3 +60,55 @@ export function air(by: Who, dmg: number, lead: number, rnd: () => number): Laye
 }
 /** How far, in dB, and for how long everything else steps back, so that a heavy blow is alone for an instant. */
 export const room = (c: Contact) => { const w = c.kill ? Math.max(0.7, force(c.dmg)) : force(c.dmg); return c.react === 'flinch' && w < 0.25 && !c.kill ? { db: 2, sec: 0.06 } : { db: 3 + 7 * w, sec: 0.05 + (c.stop ?? 0.08 + 0.1 * w) }; };
+type Add = (n: string, db: number, o?: Partial<Layer>) => void;
+const layers = (rnd: () => number, f: (add: Add) => void) => { const out: Layer[] = []; f((n, db, o = {}) => out.push({ n, ...o, db: db + (rnd() - 0.5) * 2, rate: (o.rate ?? 1) * (0.96 + rnd() * 0.08) })); return out; };
+/** A foe's poise is gone: something in it gives, and it rings like a struck door. It has to be heard through anything, since it is what the player has been working for. */
+export const opened = (on: Who, rnd: () => number) => layers(rnd, add => { add('t_snap', 0, { rate: 0.75 }); add('t_great', IRON.has(on) ? 0 : -3, { rate: IRON.has(on) ? 0.46 : 0.62, wet: 1.8 }); add('t_ring', -10, { rate: 0.6, wet: 2 }); add('t_stone', -10, { at: 0.03, rate: 0.8 }); add('b_vast', 0); });
+/** The hero's own guard gives way: his steel is knocked aside and his arms go with it. */
+export const guardbreak = (rnd: () => number) => layers(rnd, add => { add('t_great', -1, { rate: 0.6, wet: 1.4 }); add('t_steel', -2, { rate: 0.62 }); add('t_punch', -2, { rate: 0.7, dull: 2600 }); add('t_rattle', -7, { at: 0.05, rate: 0.85 }); add('t_scrape', -9, { at: 0.03, rate: 0.75 }); add('b_vast', 0); });
+/** A great blow meets the floor, whoever was or was not under it. */
+export const quake = (w: number, rnd: () => number) => layers(rnd, add => { add('b_vast', -5 + 6 * w); add('t_stone', -9 + 8 * w, { rate: 0.7 }); add('t_stone', -15 + 8 * w, { at: 0.09, rate: 1.05 }); add('t_iron', -13 + 6 * w, { rate: 0.55 }); add('t_punch', -8 + 6 * w, { rate: 0.6 }); });
+/** Blade on blade, and it is the foe's that gives. */
+export const parried = (big: boolean, rnd: () => number) => layers(rnd, add => { const k = big ? 0.78 : 1; add('t_steel', 0, { rate: 0.9 * k }); add('t_great', big ? -2 : -7, { rate: 0.8 * k }); add('t_scrape', -13, { at: 0.03 }); add('b_deep', big ? -2 : -6); });
+
+/** Voices. The damned were people, so theirs are people's, slowed and heard through a hood; the great ones and the hounds were not. No words. `w`: 0 for a breath, 1 for all of it. */
+export function cry(who: Who, what: 'strike' | 'pain' | 'die' | 'fall', w: number, rnd: () => number, at = 0): Layer[] {
+  const v = (n: string, db: number, rate: number, o: Partial<Layer> = {}): Layer[] => [{ n, at, db: db - 3 + (rnd() - 0.5) * 2, rate: rate * (0.94 + rnd() * 0.12), ...o }];
+  if (who === 'hero') return what === 'strike' ? v('v_strain', -13 + 6 * w, 0.86, { dull: 5200 }) : v('v_strain', -9 + 5 * w, 0.76, { dull: 4200 });
+  if (who === 'brute') return what === 'strike' ? [...v('v_troll', -10 + 4 * w, 0.52, { wet: 1.4 }), ...v('v_beast', -12 + 4 * w, 0.46)] : what === 'pain' ? [...v('v_troll', -12 + 5 * w, 0.62), ...v('v_beast', -13 + 5 * w, 0.58)] : [...v('v_trolldie', -6, 0.52, { wet: 1.8, slide: 0.85 }), ...v('v_beast', -8, 0.4, { wet: 1.6 })];
+  if (who === 'hound') return what === 'strike' ? v('v_beast', -7 + 4 * w, 0.82) : what === 'pain' ? v('v_yelp', -8 + 4 * w, 0.85) : v('v_yelp', -5, 0.6, { wet: 1.5, slide: 0.75 });
+  return what === 'strike' ? v('v_strain', -9 + 4 * w, 0.62, { dull: 3000, wet: 1.4 }) : what === 'pain' ? v('v_ache', -10 + 6 * w, 0.7, { dull: 3400, wet: 1.2 }) : what === 'die' ? v('v_die', -5, 0.68, { dull: 3800, wet: 1.8, slide: 0.88 }) : v('v_die', -2, 0.78, { dull: 5000, wet: 2.4, slide: 0.55 });
+}
+
+/** One thing heard in a finisher. `t` is on the finisher's own clock, the one its two clips run on, which stands still at each stop. */
+export interface Cue { t: number; ls: Layer[]; /** Everything else steps back by this many dB for this many seconds. */ hush?: [number, number] }
+/** A finisher as it is heard. `stops[i]` sounds with the i-th stop, the last of them the death; `cues` are the hands, cloth, breath and steel between.
+ *  Just before the last blow the world draws its breath in, so that the heaviest sound in the game falls into silence. The marks are those of render/body/finishcuts.ts. */
+export function finisher(id: FinishId, on: Who, rnd: () => number): { cues: Cue[]; stops: Layer[][] } {
+  const F = FINISH[id], q = (t: number, f: (add: Add) => void, more: Layer[] = []): Cue => ({ t, ls: [...layers(rnd, f), ...more] }), sweep = (t: number, dmg: number): Cue => { const lead = Math.min(t, 0.26); return { t: t - lead, ls: air('hero', dmg, lead, rnd) }; };
+  const cut = (more: Layer[] = []) => [...contact({ by: 'hero', on, react: 'stagger', dmg: 38 }, rnd).map(l => ({ ...l, db: l.db - 2 })), ...more, ...cry(on, 'pain', 1, rnd, 0.05)];
+  /** The weight under every last blow. */
+  const end = (how: (add: Add) => void, great = false) => [...layers(rnd, add => { add('b_vast', 4, { rate: great ? 0.86 : 0.95 }); add('b_deep', 1); add('t_punch', 1, { rate: great ? 0.52 : 0.62 }); add('t_snap', 1, { at: 0.004, rate: 0.78 }); add('t_great', great ? 0 : -6, { rate: great ? 0.36 : 0.42, wet: 2.2 }); add('t_wet', -5, { at: 0.03, rate: 0.75 }); how(add); }), ...cry(on, id === 'ledge' ? 'fall' : 'die', 1, rnd, id === 'ledge' ? 0.12 : 0.09)];
+  const thrust = (great = false) => end(add => { add('t_rip', 1, { rate: 0.82 }); add('t_meat', 1, { rate: 0.68 }); add('t_steel', -11, { rate: 0.7 }); add('t_scrape', -13, { at: 0.02, rate: 0.7 }); }, great);
+  const grip = (t: number, db = -7) => q(t, add => { add('t_leather', db, { rate: 0.85 }); add('t_flesh', db - 9, { rate: 0.7 }); }), draw = (t: number) => q(t, add => { add('t_scrape', -12, { rate: 0.8, dull: 5000 }); add('t_leather', -13); }), out = (t: number) => q(t, add => { add('t_wet', -5, { rate: 1.05 }); add('t_rip', -11, { rate: 1.25 }); add('t_scrape', -14, { rate: 1.15 }); }), flick = (t: number) => q(t, add => { add('t_swish', -10, { rate: 0.9 }); add('t_leather', -15); });
+  const falls = (t: number, v: number, what: 'ground' | 'wall' = 'ground'): Cue => ({ t, ls: crash(on, what, v, rnd).map(l => ({ ...l, db: l.db - 5 })) }), knees = (t: number) => q(t, add => { add('t_fall', -9, { rate: 1.15 }); add('b_low', -9); add('t_rattle', -17); });
+  const breath = (t: number, w: number): Cue => ({ t, ls: cry('hero', 'strike', w, rnd) }), hush: Cue = { t: F.kill - 0.15, ls: [], hush: [14, 0.2] };
+  switch (id) {
+    // Across the hood; a hand on the shoulder; the blade in, and out.
+    case 'front1': return { cues: [grip(0.02, -12), sweep(0.35, 34), grip(0.6), draw(0.8), hush, breath(0.98, 1), out(1.3), flick(1.44), falls(1.82, 6)], stops: [cut(), thrust()] };
+    // A rising cut, right round, and the head-high answer.
+    case 'front2': return { cues: [grip(0.02, -12), sweep(0.45, 34), knees(0.98), q(0.72, add => { add('t_leather', -9); add('t_swish', -13, { rate: 0.6 }); }), hush, { ...sweep(1.3, 62) }, breath(1.2, 1), flick(1.6), knees(1.72), falls(2.24, 6)], stops: [cut(), end(add => { add('t_flesh', 2, { rate: 0.75 }); add('t_rip', 0, { rate: 0.95 }); add('t_steel', -7, { rate: 0.75 }); add('t_bone', 0, { rate: 0.8 }); })] };
+    // A hand over the shoulder, the blade through under it, and a boot to clear the steel.
+    case 'back': return { cues: [grip(0.2, -5), { t: 0.32, ls: cry(on, 'pain', 0.3, rnd) }, draw(0.55), hush, breath(0.74, 1), q(1.08, add => { add('t_punch', -3, { rate: 0.8 }); add('t_leather', -8); }), out(1.1), falls(1.3, 7)], stops: [thrust()] };
+    // Both hands, point down, all his weight.
+    case 'ground': return { cues: [grip(0.05, -9), q(0.24, add => { add('t_scrape', -15, { rate: 0.9 }); add('t_leather', -12); }), { ...sweep(0.6, 62) }, hush, breath(0.52, 1), out(0.95), flick(1.04)], stops: [[...thrust(), ...layers(rnd, add => { add('t_stone', -3, { at: 0.012, rate: 0.75 }); add('t_steel', -5, { at: 0.012, rate: 0.6 }); })]] };
+    // Shouldered into the stone, then nailed to it.
+    case 'wall': return { cues: [q(0.06, add => { add('t_leather', -9); add('t_swish', -14, { rate: 0.6 }); }), grip(0.6), draw(0.74), hush, breath(0.88, 1), out(1.24), q(1.36, add => add('t_scrape', -15, { rate: 0.6, dull: 1800 })), falls(1.66, 4)], stops: [[...crash(on, 'wall', 9, rnd), ...layers(rnd, add => { add('t_punch', 0, { rate: 0.8 }); add('t_leather', -7); }), ...cry(on, 'pain', 1, rnd, 0.04)], [...thrust(), ...layers(rnd, add => { add('t_stone', 0, { at: 0.01, rate: 0.7 }); add('t_steel', -3, { at: 0.01, rate: 0.55, wet: 1.6 }); })]] };
+    // Hauled up by the throat to be shown the drop, then the sole of the boot. The end of this one is a voice going away.
+    case 'ledge': return { cues: [grip(0.18, -4), { t: 0.34, ls: cry(on, 'pain', 0.2, rnd) }, q(0.5, add => { add('t_leather', -8, { rate: 0.7 }); add('t_rattle', -16); }), hush, breath(0.76, 1)], stops: [end(add => { add('t_punch', 3, { rate: 0.75 }); add('t_fall', 0, { rate: 0.8 }); add('t_leather', -6); })] };
+    // The tall one is brought down to him in three: the arm, the breast, and then he goes up it.
+    case 'great': return { cues: [sweep(0.6, 40), q(0.88, add => { add('t_leather', -9); add('t_rattle', -13, { rate: 0.7 }); }), sweep(1.3, 48), q(1.58, add => { add('t_punch', -6, { rate: 0.9 }); add('t_iron', -10, { rate: 0.7 }); add('t_leather', -8); }), breath(1.62, 0.7), hush, breath(1.86, 1), out(2.24), q(2.4, add => { add('t_fall', -6); add('b_deep', -8); }), falls(3, 10), { t: 3.02, ls: quake(0.4, rnd) }], stops: [cut(), cut(layers(rnd, add => { add('t_iron', -1, { rate: 0.6 }); add('b_vast', -2); })), thrust(true)] };
+  }
+}
+/** Seconds between the start of a finisher and `t` on its clock, once the stops before it are counted. The game asks its own clock; this is for tests and the reel. */
+export const told = (id: FinishId, t: number) => t + FINISH[id].stops.reduce((n, s) => n + (s.at < t - 1e-6 ? s.ticks / 60 : 0), 0);
