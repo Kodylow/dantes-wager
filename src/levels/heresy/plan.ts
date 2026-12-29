@@ -1,0 +1,101 @@
+import type { Wind } from '../../sim/types.ts';
+import { Kit, at, zone } from '../kit.ts';
+
+/** The ground plan of the sixth circle, shared by the level (which plays it) and the props (which draw it).
+ *  Every solid is drawn by `heresy.city`, so all of them carry the skin 'none' and their look is kept here in `LOOK`. */
+export type Look = 'road' | 'iron' | 'house' | 'lid' | 'tomb' | 'stack' | 'ash' | 'crag' | 'grave';
+export const LOOK = new Map<string, Look>();
+/** Vertical extent of the sea of fire the city stands in. */
+export const FIRE_Y = -13;
+
+const k = new Kit(); let n = 0;
+type O = { climb?: boolean; yaw?: number };
+const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}) => { const id = `${look}${n++}`; LOOK.set(id, look); return k.slab(x, top, z, w, d, h, { ...o, id, skin: 'none' }); };
+/** A tomb standing in the fire with its lid as the walkable top. */
+const lid = (x: number, top: number, z: number, w: number, d: number, o: O = {}) => put('lid', x, top, z, w, d, top - FIRE_Y + 1, o);
+const winds: Wind[] = [];
+/** One breath of the tombs. `out` carries a leap along dir; an inward breath (against the route) forbids it. */
+const breath = (x: number, y: number, z: number, w: number, d: number, dx: number, dz: number, period: number, on: number, phase = 0) => winds.push({ zone: zone(x, y, z, w, 12, d), dir: at(dx, 0, dz), strength: 12, period, on, phase });
+
+// 1. The road "between the torments and the city wall" (10.1-2). Safe ground: vault, mantle, leap, climb.
+put('road', 0, 0, 6, 9, 20, 3);
+put('iron', -7, 15, 9, 5, 14, 30); put('iron', 7, 15, 9, 5, 14, 30); put('iron', 0, 15, 9, 9, 12, 5);
+put('iron', 9.5, 27, -66, 8, 136, 42);
+put('road', 0, 0, -24, 9, 40, 16); k.go('run', 0, 0, -8);
+put('grave', -0.4, 1, -14, 8, 0.8, 1); k.go('run', 0, 0, -18);
+put('grave', 0, 1.1, -24, 7.4, 1.2, 1.1); k.go('run', 0, 0, -29);
+put('tomb', 0, 2.1, -35, 9, 5, 2.1); k.go('run', 0, 2.1, -35); k.go('run', 0, 0, -41.5);
+put('road', 0, 0, -55, 9, 14, 14); k.go('run', 0, 0, -51); k.go('run', 0, 0, -59);
+put('stack', 0, 9, -66, 9, 8, 22, { climb: true }); k.go('climb', 0, 9, -65);
+
+// 2. First roofs. Height is safety: the sentries on the great slab can be taken from above.
+lid(-2, 7.5, -76, 7, 6); k.go('run', -2, 7.5, -76);
+lid(-6, 6.5, -85.5, 8, 7); k.go('run', -6, 6.5, -86);
+put('tomb', -6, 3, -100, 16, 16, 18, { climb: true }); k.go('fight', -6, 3, -98); k.go('run', -6, 3, -106.5);
+// The first breath is taught over a pit that hurts but does not kill, with both sides climbable.
+put('ash', -6, -5.5, -112.5, 16, 9, 10);
+put('tomb', -6, 2.5, -122.5, 14, 11, 18, { climb: true }); breath(-6, 6, -111.5, 18, 15, 0, -1, 5, 2.4); k.go('gust', -6, 2.5, -120);
+
+// 3. The house of Epicurus (10.13-15): fight among his followers, then climb out through the broken roof.
+put('house', -6, 2.5, -146, 28, 36, 18); k.go('run', -6, 2.5, -132);
+put('house', -14.25, 20, -135, 11.5, 2, 17.5); put('house', 2.25, 20, -135, 11.5, 2, 17.5); put('house', -6, 20, -135, 5, 2, 11);
+put('house', -19, 20, -148, 2, 24, 17.5); put('house', 7, 20, -148, 2, 24, 17.5); put('house', -6, 20, -161, 28, 6, 17.5);
+put('tomb', -6, 4.7, -147, 9, 9, 2.2); k.go('fight', -6, 2.5, -139.5); k.go('run', -6, 4.7, -145.5);
+put('stack', -6, 13, -150, 3, 3, 8.3, { climb: true }); k.go('climb', -6, 13, -150);
+put('lid', -15.2, 13.6, -150, 5.6, 5, 1.2); k.go('run', -14.4, 13.6, -150);
+put('stack', -17.5, 20, -150, 1, 3.4, 6.4, { climb: true }); k.go('climb', -18.6, 20, -150);
+k.go('run', -18.6, 20, -160); k.go('run', -7, 20, -161);
+
+// 4. The lids: the city's roof, over open fire. Now the breath is the only way.
+lid(-6, 18.5, -171, 5, 7); k.go('run', -6, 18.5, -171);
+lid(-2, 17, -182, 6, 6); k.go('run', -2, 17, -182);
+lid(-2, 16, -199, 9, 10); breath(-2, 20, -190, 10, 18, 0, -1, 5, 2.2, 1.5); k.go('gust', -2, 16, -197);
+lid(8, 17, -205, 5, 5); k.go('run', 8, 17, -205);
+lid(9, 17.8, -216, 5, 6); k.go('run', 9, 17.8, -216);
+lid(-10, 17, -217, 14, 12); breath(1.5, 21, -217, 15, 12, -1, 0, 4.5, 1.8); k.go('gust', -5, 17, -217); k.go('fight', -10, 17, -217); k.go('run', -10, 17, -221.5);
+put('stack', -10, 29, -230, 6, 5, 43, { climb: true }); k.go('climb', -10, 29, -230);
+put('lid', -10, 29, -240, 2.2, 15, 1.4); k.go('run', -10, 29, -245.5); k.go('leap', -10, 2, -262);
+
+// 5. Farinata's court.
+put('ash', -10, 2, -282, 44, 48, 16);
+put('tomb', -10, 5, -299, 18, 8, 3);
+put('iron', -10, 12, -304.5, 18, 2, 10); put('stack', -10, 21, -304.5, 18, 2, 9, { climb: true });
+put('stack', -26.5, 12, -302, 5, 6, 10, { climb: true });
+put('stack', -27, 9, -270, 5, 5, 7, { climb: true }); put('stack', 7, 11, -271, 5, 5, 9, { climb: true });
+put('tomb', -27, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -301, 7, 3, 1.8);
+k.go('run', -10, 2, -274); k.go('interact', -10, 2, -291); k.go('fight', -10, 2, -283); k.go('interact', -10, 2, -291);
+
+// 6. "Unto the left hand then he turned his feet; we left the wall" (10.133-134). The blind lids: far ones burn, near ones go dark (10.100-104).
+k.go('run', -29, 2, -282);
+lid(-38.5, 2.5, -282, 6, 6); k.go('run', -38.5, 2.5, -282);
+lid(-49, 3.4, -285, 6, 5); k.go('run', -49, 3.4, -285);
+lid(-59.5, 4.2, -281, 5, 5); k.go('run', -59.5, 4.2, -281);
+lid(-74, 3, -283, 14, 16); k.go('fight', -74, 3, -283); k.go('run', -79, 3, -285);
+lid(-88, 4, -287, 6, 5); k.go('run', -88, 4, -287);
+lid(-98.5, 5, -283, 5, 5); k.go('run', -98.5, 5, -283);
+put('stack', -109, 14, -283, 6, 8, 28, { climb: true }); k.go('climb', -109, 14, -283);
+lid(-120, 10, -283, 8, 8); k.go('run', -120, 10, -283);
+
+// 7. The portal of the future closes (10.106-108): the tombs draw breath *in*. Leap in the lull, not on the wind.
+lid(-133.5, 9, -283, 8, 6); breath(-127, 13, -283, 9, 9, 1, 0, 3.2, 1.2); k.go('run', -133.5, 9, -283);
+lid(-146, 8, -286, 7, 5); k.go('run', -146, 8, -286);
+lid(-159, 6.5, -283, 8, 6); breath(-152, 11, -285, 9, 9, 1, 0, 3, 1.3, 1); k.go('run', -159, 6.5, -283);
+lid(-171.5, 5, -279, 7, 6); k.go('run', -171.5, 5, -279);
+lid(-184, 3.5, -279, 8, 6); breath(-177.5, 8, -279, 8, 9, 1, 0, 2.8, 1.3, 2); k.go('run', -184, 3.5, -279);
+lid(-203, 2, -279, 24, 5); k.go('run', -194, 2, -279);
+put('grave', -198, 3, -279, 0.8, 5, 1); k.go('run', -202, 2, -279); put('grave', -206, 3.1, -279, 1.2, 5, 1.1); k.go('run', -210, 2, -279);
+// The last breath is the great lids falling shut behind you: one gust, outward again.
+breath(-218, 6, -279, 15, 12, -1, 0, 4.4, 2.2); k.go('gust', -227, 1, -279);
+
+// 8. "Upon the margin of a lofty bank which great rocks broken in a circle made" (11.1-2).
+put('crag', -236, 1, -279, 23, 28, 18);
+put('tomb', -235, 4.2, -270, 7, 3.4, 3.2);
+k.go('interact', -235, 1, -273.5); k.go('run', -245, 1, -280);
+put('crag', -252.5, -3, -281, 10, 14, 14); k.go('run', -252.5, -3, -281);
+put('crag', -261, -6.5, -277, 8, 12, 12); k.go('run', -261, -6.5, -277);
+put('crag', -269, -9.5, -280, 9, 12, 10); k.go('interact', -270.5, -9.5, -280);
+
+export const PLAN = k;
+export const BREATHS = winds;
+/** Where the great things stand, for scenes and props. */
+export const FARINATA = at(-10, 5, -299), ANASTASIUS = at(-235, 4.2, -270);
