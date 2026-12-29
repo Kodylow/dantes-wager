@@ -114,6 +114,7 @@ export class Horde {
   /** Over the wall at the mouth whose turn it is. */
   private enter(e: Enemy, o: HordeSpec) {
     const s = this.s, m = o.mouths[this.mouth]!, w = (s.rand() * 2 - 1) * m.wide, from = { x: m.from.x + m.along.x * w, y: m.from.y, z: m.from.z + m.along.z * w }, k = w + (s.rand() - 0.5) * 2, to = { x: m.to.x + m.along.x * k, y: m.to.y, z: m.to.z + m.along.z * k };
+    /* From beneath a lake: the ice goes where he comes through. */ if (s.ice && from.y < s.ice.spec.y - 1 && !s.ice.isOpen(from.x, from.z)) s.ice.open({ ...from, y: s.ice.spec.y }, 0.8);
     e.p = { ...from }; e.yaw = yawOf(to.x - from.x, to.z - from.z); e.seen = 1; this.leap(e, to, 0.7 + Math.max(0, from.y - to.y) * 0.05, 0.62 + Math.abs(from.y - to.y) * 0.055); 
   }
   /** Thrown or carried out over the wall, it would be out of his reach for good; and a great one with it, whose death something may wait for. */

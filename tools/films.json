@@ -2,5 +2,6 @@
   { "name": "minotaur", "level": "arena-asterion", "args": "--from 1 --secs 185 --w 1280 --fps 30 --seed 7" },
   { "name": "lucifer", "level": "arena-emperor", "args": "--from 1 --secs 230 --w 1280 --fps 30 --seed 1" },
   { "name": "bank-of-blood", "level": "violence", "args": "--from 104 --secs 100 --w 1280 --fps 30 --seed 1" },
-  { "name": "slaughter", "level": "slaughter", "args": "--from 1 --secs 70 --w 1280 --fps 30 --seed 2" }
+  { "name": "slaughter", "level": "slaughter", "args": "--from 1 --secs 70 --w 1280 --fps 30 --seed 2" },
+  { "name": "lake", "level": "lake", "args": "--from 1 --secs 60 --w 1280 --fps 30 --seed 2" }
 ]

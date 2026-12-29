@@ -34,7 +34,8 @@ export const CAST: Record<string, CreatureId[]> = {
   gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'],
   malebolge: [...DEVILS, 'bertran', 'bertran-head', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
   avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'],
-  cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot'],
+  cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'fiend', 'fiend-far'],
+  lake: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'fiend', 'fiend-far'],
 };
 /** Virgil goes with him through all of Hell. */
 const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
