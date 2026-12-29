@@ -6,6 +6,7 @@ import type { Level } from '../../sim/types.ts';
 import { fetchPlace } from '../arena/place.ts';
 import { fetchKing } from '../guardians/nimrod/body-rig.ts';
 import { loadScans } from '../skins/scans.ts';
+import { loadMud } from '../elements/mud.ts';
 import { Springs } from './springs.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
@@ -41,7 +42,7 @@ const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.s
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
 export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
-  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : [])], done = jobs.map(() => 0);
+  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
 const under = new Map<string, Promise<void>>();
