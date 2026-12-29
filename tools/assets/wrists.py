@@ -45,9 +45,26 @@ def ease_in(pos, rot, side, hold, hits=(), blade=True, tries=(0, 90, 180, 270), 
 def put(pos, rot, side, H, E, R):
     """Sets the arm there; the forearm takes its share of the turn of the wrist."""
     s, e, h = SH[side], EL[side], HA[side]; f = np.array([-1. if side == 'R' else 1., 0, 0]); tips = list(range(h + 1, h + 25))
-    for t in range(len(pos)):
-        a0, h0 = norm(pos[t, e] - pos[t, s]), pos[t, h].copy(); rot[t, s] = turn(a0, norm(E[t] - pos[t, s])) @ rot[t, s]; ax = norm(H[t] - E[t]); fore = turn(norm(rot[t, s] @ f), ax) @ rot[t, s]; rot[t, e] = spin(ax, twist(fore.T @ R[t], fore.T @ ax) * .6) @ fore
+    n = len(pos); axes, turns = [], []
+    for t in range(n):
+        rot[t, s] = turn(norm(pos[t, e] - pos[t, s]), norm(E[t] - pos[t, s])) @ rot[t, s]
+    calm(rot, s, f)
+    for t in range(n):
+        ax = norm(H[t] - E[t]); axes.append(ax); rot[t, e] = turn(norm(rot[t, s] @ f), ax) @ rot[t, s]
+    calm(rot, e, f); turns = [twist(rot[t, e].T @ R[t], rot[t, e].T @ axes[t]) for t in range(n)]
+    turns = np.unwrap(turns); turns -= 2 * np.pi * round(float(np.median(turns)) / (2 * np.pi))   # a hand that has gone past half a turn has not jumped back a whole one
+    for t in range(n):
+        h0 = pos[t, h].copy(); rot[t, e] = spin(axes[t], turns[t] * .6) @ rot[t, e]
         pos[t, tips] = H[t] + (pos[t, tips] - h0) @ (R[t] @ rot[t, h].T).T; rot[t, h] = R[t]; pos[t, e], pos[t, h] = E[t], H[t]
+def calm(rot, j, f, most=22.):
+    """A limb must not spin about its own length from one frame to the next, as it seems to when it straightens and nothing says which way its joint would bend. Its roll goes by the shortest way, and comes to what the take says at no more than `most` degrees a frame."""
+    n = len(rot); ask = rot[:, j].copy(); free = [0.]; carry = ask[0]
+    for t in range(1, n): carry = turn(norm(carry @ f), norm(ask[t] @ f)) @ carry; ax = norm(ask[t] @ f); free.append(twist(carry.T @ ask[t], carry.T @ ax)); ask[t] = carry
+    q = np.unwrap(free); m = np.radians(most); a, b = q.copy(), q.copy()
+    for t in range(1, n): a[t] = np.clip(a[t], a[t - 1] - m, a[t - 1] + m)
+    for t in range(n - 2, -1, -1): b[t] = np.clip(b[t], b[t + 1] - m, b[t + 1] + m)
+    q = (a + b) / 2; k = np.array([1, 2, 3, 2, 1.]); q = np.convolve(np.pad(q, 2, 'edge'), k / k.sum(), 'valid')
+    for t in range(n): rot[t, j] = spin(norm(ask[t] @ f), q[t]) @ ask[t]
 def say(pos, rot, note=''):
     for side in 'RL':
         b, x, d, r = bends(pos, rot, side); bad = (np.abs(x) > FLEX + 5) | (d > ULNAR + 5) | (d < -RADIAL - 5) | (np.abs(r) > ROLL + 10) | (b > 75); print(f'{note}{side}: past a man\'s limits {100 * bad.mean():.0f}% of it; bend {b.max():.0f} at {b.argmax() / 30:.2f}, thumb {-d.min():.0f}, little finger {d.max():.0f}, forearm {np.abs(r).max():.0f}')
