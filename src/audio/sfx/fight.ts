@@ -26,7 +26,7 @@ export class Fight {
   reset() { this.hand.reset(); this.omen = null; this.felled = []; this.let.clear(); this.gore = []; this.foes.clear(); this.act = null; this.n = -1; this.fin = null; this.grip.length = 0; }
   private lately: number[] = [];
   /** When a wave throws a whole crowd down in one instant, the ear gets the first of it whole and only the heart of the rest: more than this at once is not louder, it is only noise. */
-  private put(ls: Layer[], o: PlayOpt = {}) { const t = this.time; this.lately = this.lately.filter(x => x <= t && t - x < 0.1); const n = this.lately.length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2); for (const l of ls) if (l.db + (o.db ?? 0) > -12 && (l.at ?? 0) < 0.1) this.lately.push(t); this.mix.blow(ls, { ref: 6, ...o }); }
+  private put(ls: Layer[], o: PlayOpt = {}) { const t = this.time; this.lately = this.lately.filter(x => x <= t && t - x < 0.1); const n = this.lately.length; if (n > 32) return; /* past this no ear tells one more from none */ if (n > 20) ls = thin(ls, n > 27 ? 1 : 2); for (const l of ls) if (l.db + (o.db ?? 0) > -12 && (l.at ?? 0) < 0.1) this.lately.push(t); this.mix.blow(ls, { ref: 6, ...o }); }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }); }
   /** A voice, unless this one has only just used it. */
