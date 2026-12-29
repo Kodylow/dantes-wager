@@ -32,6 +32,10 @@ The shared systems (moving solids, mire, ice, fire, false ledges, archers, hound
 3. Where a coming mechanic belongs, leave a plain route through and a comment `// NEEDS: <mechanic>`. Fit it after the push.
 4. Dress it in `props`, starting with silhouettes and scale.
 
+## Agreed shared changes
+Build against these now, with a fallback. The integration thread adds them right after the systems push.
+- **Animated props get the sim.** `userData.tick` becomes `tick(time, dt, sim?)`. Two-argument ticks keep working. Use `sim.time` for any rhythm the player must read, because it stops with the game; use `time` for idle motion such as smoke. `sim.cutscene` is the scene playing now, `sim.seenScenes` the ones already seen. `sim.time` does not advance during a cutscene, so time motion inside a scene with `time`. Read the sim, never write to it.
+
 ## Limits that keep twelve levels fixable
 - Flat gaps on the main route: 6 m at most in still air, 10 m on a tailwind of strength 12. The bot's tested limits are 7 m and 11 m.
 - Never copy a number out of `tuning.ts` into a level.
