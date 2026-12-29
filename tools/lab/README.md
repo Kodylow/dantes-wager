@@ -11,7 +11,7 @@ Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--p
 | Player | How they play |
 |---|---|
 | expert | the route, cleanly; must finish on every seed |
-| novice | misses half the parries, answers threats 0.15 s late |
+| novice | misses half the parries, notices a coming blow 0.15 s late |
 | sprinter | runs past every fight, and goes back only for one that locks the way |
 | wanderer | strays, drops off ledges under 4 m, stands still to look |
 | masher | the route, with random buttons |
