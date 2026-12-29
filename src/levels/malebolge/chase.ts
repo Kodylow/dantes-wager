@@ -20,6 +20,7 @@ export function chase(k: Build) {
   for (let i = 0; i < 15; i++) k.slab(-6, -14.4 - 0.4 * i, t.za - 14.55 - i * 1.1, 6, 1.1, 2.6);
   k.slab(-6, -17, t.za - 11, 4, 4, 20);
   k.go('run', -6, -14, -193); k.go('run', -6, y, -216);
+  k.rest('cp4b', -6, -14, -193, undefined, 6, 6);                                                                   // so that whoever the Ten catch need not walk here again
   k.scene('malebolge-malacoda', -6, y, z, 104, 14);
   // Dike 5 is whole only as far as the lie holds.
   k.dike(5, z, -66, 58);

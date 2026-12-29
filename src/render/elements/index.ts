@@ -61,7 +61,7 @@ export class Elements {
       case 'dodge': { const f = fwd(P.yaw); field.stamp({ x: p.x + f.x * 0.8, z: p.z + f.z * 0.8, r: 0.38, long: 3, yaw: P.yaw, press: 0.8, ripple: -0.1 }); break; }
       case 'splash': field.stamp({ x: p.x, z: p.z, r: 1.2, press: 0.95, ripple: -0.45, wet: 0.5 }); break;
       case 'knock': field.stamp({ x: p.x, z: p.z, r: 0.8, press: 0.9, ripple: -0.2, mark: 0.4 }); break;
-      case 'strike': field.stamp({ x: p.x, z: p.z, r: e.r, press: 0.95, heat: 1.2, ripple: -0.35, mark: 0.8 }); break;
+      case 'strike': if (e.what !== 'shaft') field.stamp({ x: p.x, z: p.z, r: e.r, press: 0.95, heat: 1.2, ripple: -0.35, mark: 0.8 }); break;
       case 'hit': field.stamp({ x: p.x, z: p.z, r: 0.3, ripple: -0.06, press: 0.3 }); break;
       case 'kill': field.stamp({ x: p.x, z: p.z, r: 0.8, long: 1.5, yaw: P.yaw, press: 0.85, ripple: -0.2 }); break;
     }

@@ -7,6 +7,17 @@ export const T = {
   radius: 0.35, height: 1.8, step: 0.45, gravity: 22,
   walk: 4.6, sprint: 7.6, accel: 60, airAccel: 12, turn: 14,
   jumpV: 7.6, coyote: 0.12, buffer: 0.16, /** A cut pressed during another waits this long for its turn. */ queue: 0.34,
+  /** A jump judged by hand. Let go early and what is left of its rise is cut to `cut` metres a second, but not before `least` seconds. Past the top he falls `fall` times as fast, as far as the height he left from, and only where a floor lies within `floor` metres below that: over a gap a jump keeps all its reach. Leaps that aim themselves keep their arc. */
+  hop: { cut: 4.2, least: 0.07, fall: 1.5, floor: 1 },
+  /** A dash in the air, once until his feet or his hands find something. `safe`: seconds for which nothing touches him. `after`: speed kept. */
+  dash: { v: 14, secs: 0.16, safe: 0.15, after: 3, from: 0.06 },
+  /** Seconds after the last hit of a cut that landed before a dodge or a parry may cut in: long enough to see it land. */ landed: 0.05,
+  /** Half his breadth where a blow or an arrow is concerned: what brushes the cloak has missed. */
+  hurtR: 0.3, arrowR: 0.35, /** What a proper foe's blow does now, as a share of what its move says: the slimmer mark and the last chance are paid for here. */ elite: 1.12,
+  /** A killing blow leaves him at 1, once in a fight, if he had `least` before it; for `safe` seconds nothing else lands. It comes back after `quiet` seconds of peace, at a checkpoint, or after `kills` more dead in a fight that has no end. */
+  last: { least: 25, safe: 1.5, quiet: 2, kills: 30 },
+  /** After a death: seconds until any press brings him back, until he comes back by himself, and for which no foe can hurt him then. */
+  again: { press: 0.6, wait: 1.6, safe: 1.2 },
   leapMin: 1.8, leapMax: 7.4, leapCone: 0.6, leapUp: 1.1, leapDown: 8,
   vaultMax: 1.25, mantleMax: 2.6, wallrunMax: 3.5,
   climbUp: 2.9, climbSide: 2.3, climbDown: 3.2, grabReach: 0.7, regrab: 0.35,
@@ -40,6 +51,7 @@ export const T = {
   /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
   vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
+  /** What falls on the many when others shoot at them. */ shaft: { many: { dmg: 60, poise: 50, push: 2 }, great: { dmg: 50, poise: 30, push: 0 } },
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },
   /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
@@ -63,6 +75,7 @@ export const T = {
   /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
   shy: { odds: 0.8, at: 0.27, back: 2.2 },
   /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */
+  /** A jet that burns foes too: seconds between two bites, what each does, and how much of a burn it leaves. */ bake: { every: 0.36, dmg: 15, /** On the great ones, before their hide. */ great: 60, poise: 18, charge: 0.35 },
   brute: { hide: 0.35, bystander: 40, dash: 110, dazed: 2.4 },
   archer: { loose: 0.95 },
   lunge: 4.4, takedownRange: 2.3,

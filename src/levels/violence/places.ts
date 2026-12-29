@@ -28,6 +28,8 @@ export const P = {
 } as const;
 /** Colossal kings sunk in the blood, each less deep than the last (12.103, 12.116, 12.122): x, z, half-width of the crown, crown height, metres of stone above the blood. */
 export const KINGS: [x: number, z: number, half: number, top: number][] = [[-18, -207.5, 3, -45.5], [-12, -217, 2.6, -45], [-8, -226.5, 3.5, -37], [12, -270, 2.6, -45.6], [5, -279, 2.6, -44.8]];
+/** Those who climb out of the blood on the near bank: how many names, how many at first and at most, one more for every `grow` dead; and after how many dead the tyrants come. */
+export const BANK = { many: 130, start: 14, most: 40, grow: 3, first: 45, second: 105 } as const;
 /** How far over he carries you: a step from the bank of the wood. */
 export const FORD = -290;
 /** The ruined quay Nessus cannot climb: he goes round by the boiling end, and you go over. Centre z, west end, east end, top. */

@@ -60,6 +60,7 @@ export interface Hazard {
   ground?: boolean;
   /** Shelters inside `zone`: whoever stands in one is outside the hazard. */
   lee?: Zone[];
+  /** It burns whoever else stands in it, not only him. */ foes?: boolean;
   off?: boolean;
 }
 /** What the floor does to you inside `zone`, while your feet are on it. */
@@ -71,6 +72,7 @@ export interface Surface {
   sink?: number;
   /** River: current in metres per second. */
   flow?: V3;
+  /** What it leaves of a foe's pace. Unset, only he is slowed. Where a jet with `foes` breathes over it, it sets hard and holds them by the feet. */ foes?: number;
   off?: boolean;
 }
 /** Cold builds up in `zone` over `secs`, taking sprint, then attack, then the aimed leap. `warm` zones thaw. `max` caps it (0 to 1). */
@@ -98,8 +100,8 @@ export interface Wind { zone: Zone; dir: V3; strength: number; period: number; o
 export interface Leap { zone: Zone; to: V3 }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
-  /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light. */
-  what?: 'fire' | 'weight'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
+  /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
+  what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
 export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
@@ -133,7 +135,7 @@ export interface Trigger {
 /** ride: get onto solid `on` and stay until its top reaches `p`. fly: ride the wind past `p`, getting on where a stream is near; the first point of another kind after it is where to leap out to. wait: stand at `p` until trigger, siege or chase `until` has fired. warm: stand at `p` until thawed. */
 export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust' | 'ride' | 'wait' | 'warm' | 'fly';
 /** The authored critical path. The bot must finish the level by following it with ordinary input. */
-export interface RoutePoint { p: V3; mode: RouteMode; r?: number; on?: string; until?: string }
+export interface RoutePoint { p: V3; mode: RouteMode; /** Out through the midst of them: there is no end to these, and he does not stay to fight. */ past?: boolean; r?: number; on?: string; until?: string }
 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
 export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number }
@@ -177,7 +179,7 @@ export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly';
+export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
@@ -204,7 +206,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** The killing streak: it grew by a step, or it was lost. */
   /** The one sent from Heaven (9.64-105): the sound before him, his coming, the rod, and his going. */ | { t: 'sent'; cue: SentCue }
   | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' } /* The many: a side of them rushes in; one leaps; some lose heart. */ | { t: 'surge'; n: number } | { t: 'pounce'; by: string; to: V3; secs: number } | { t: 'rout'; by: string }
-  | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
+  | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' | 'shaft' }
   | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
