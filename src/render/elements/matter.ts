@@ -19,17 +19,17 @@ class Water {
   readonly mesh: Mesh; private n = 0; private a = [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(DROPS * 4), 4)); private g = new InstancedBufferGeometry();
   private drops: { p: Vector3; v: Vector3; r: number; t: number; life: number; floor: number }[] = []; private r = rng(77);
   constructor() {
-    const ball = new IcosahedronGeometry(1, 3); this.g.index = ball.index; this.g.setAttribute('position', ball.getAttribute('position')); this.a.forEach((b, i) => { b.setUsage(DynamicDrawUsage); this.g.setAttribute(`wa${i}`, b); }); this.g.instanceCount = 0;
+    const ball = new IcosahedronGeometry(1, 5); this.g.index = ball.index; this.g.setAttribute('position', ball.getAttribute('position')); this.a.forEach((b, i) => { b.setUsage(DynamicDrawUsage); this.g.setAttribute(`wa${i}`, b); }); this.g.instanceCount = 0;
     const A = attribute('wa0', 'vec4') as N, B = attribute('wa1', 'vec4') as N, m = new MeshBasicNodeMaterial(); m.name = 'el:water-loose';
     // Slow swells run over the skin of a big lump; small drops stay round.
     const bulge = Fn(([d]: [N]): N => { const q = d.mul(2.3).add(chance(vec2(A.w, 3.1), 1).mul(40)), t = clock.mul(5); return q.x.add(t).sin().mul(q.y.mul(1.3).sub(t.mul(0.8)).sin()).add(q.z.mul(1.7).add(t.mul(1.2)).sin().mul(q.x.mul(0.7).add(q.y).sin())).mul(ramp(0.05, 0.3, A.w)).mul(0.16).add(1); });
     const place = Fn(([d]: [N]): N => { const l = length(B.xyz).toVar(), way = B.xyz.div(max(l, 0.001)), k = l.mul(0.035).min(1.1), s = d.mul(bulge(d)), along = dot(s, way); return A.xyz.add(s.add(way.mul(along.mul(k))).sub(s.sub(way.mul(along)).mul(k.mul(0.28))).mul(A.w)); });
     const dir = normalize(positionGeometry); m.positionNode = place(dir);
-    const nrm = varying(Fn(() => { const t = normalize(dir.cross(vec3(0.31, 0.9, 0.2))), b = dir.cross(t), e = 0.09, o = place(dir), x = place(normalize(dir.add(t.mul(e)))), y = place(normalize(dir.add(b.mul(e)))); return normalize(x.sub(o).cross(y.sub(o))); })()), milk = varying(B.w);
+    const nrm = varying(Fn(() => { const t = normalize(dir.cross(vec3(0.31, 0.9, 0.2))), b = dir.cross(t), e = 0.09, o = place(dir), x = place(normalize(dir.add(t.mul(e)))), y = place(normalize(dir.add(b.mul(e)))); return normalize(x.sub(o).cross(y.sub(o))); })()), milk = varying(B.w), size = varying(A.w);
     m.colorNode = Fn(() => {
-      const eye = normalize(cameraPosition.sub(positionWorld)), n0 = normalize(nrm), n = n0.mul(dot(n0, eye).sign()).toVar(), v = cameraViewMatrix.mul(vec4(n, 0)).xyz, c = dot(n, eye).max(0), f = c.oneMinus().pow(2.4).mul(0.9).add(0.05);
-      const behind = viewportSharedTexture(screenUV.sub(v.xy.mul(vec2(1, -1)).mul(0.16).mul(c.oneMinus().mul(0.7).add(0.5)))).rgb, r = n.mul(dot(n, eye).mul(2)).sub(eye), sky = mix(vec3(0.02, 0.03, 0.05), vec3(0.2, 0.28, 0.4), ramp(-0.2, 0.9, r.y)), hot = dot(r, normalize(vec3(-0.45, 0.7, -0.4))).max(0).pow(60).mul(5), foam = milk.mul(texture(noiseTexture(), positionWorld.xz.add(positionWorld.y).mul(1.7)).r.mul(0.7).add(0.2));
-      return vec4(mix(behind.mul(vec3(0.55, 0.86, 0.92)).add(vec3(0.004, 0.017, 0.022).mul(c.add(0.3))), sky, f).add(hot).add(vec3(0.55, 0.65, 0.72).mul(foam).mul(0.6)), 1);
+      const eye = normalize(cameraPosition.sub(positionWorld)), n0 = normalize(nrm), n = n0.mul(dot(n0, eye).sign()).toVar(), v = cameraViewMatrix.mul(vec4(n, 0)).xyz, c = dot(n, eye).max(0), f = c.oneMinus().pow(3.6).mul(0.62).add(0.025), /* How far the picture shifts depends on how big the lump stands on the screen, or a small one mirrors half the room. */ wide = size.div(positionWorld.distance(cameraPosition).max(0.3)).mul(1.5).clamp(0, 0.2), thick = ramp(0, 0.35, size.mul(c));
+      const behind = viewportSharedTexture(screenUV.sub(v.xy.mul(vec2(1, -1)).mul(wide).mul(c.oneMinus().mul(1.1).add(0.25)))).rgb, r = n.mul(dot(n, eye).mul(2)).sub(eye), sky = mix(vec3(0.02, 0.03, 0.05), vec3(0.2, 0.28, 0.4), ramp(-0.2, 0.9, r.y)), hot = dot(r, normalize(vec3(-0.45, 0.7, -0.4))).max(0).pow(60).mul(5), foam = milk.mul(texture(noiseTexture(), positionWorld.xz.add(positionWorld.y).mul(1.7)).r.mul(0.7).add(0.2));
+      return vec4(mix(behind.mul(mix(vec3(0.94, 0.98, 0.99), vec3(0.62, 0.88, 0.92), thick)).add(vec3(0.004, 0.016, 0.02).mul(thick)), sky, f).add(hot.mul(0.7)).add(vec3(0.55, 0.65, 0.72).mul(foam).mul(0.6)), 1);
     })(); m.transparent = true; m.depthWrite = true; this.mesh = new Mesh(this.g, m); this.mesh.name = m.name; this.mesh.frustumCulled = false; this.mesh.renderOrder = 17; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
@@ -97,7 +97,7 @@ export class MatterArt {
         // In the hand it is a knot of flames wound about a white heart; in the air it leaves itself behind.
         const back = sp > 3 && !held ? 7 : 0; for (let i = 0; i < 5; i++) { const a = T * 7 + i * 1.257 + s, k = r * 0.55; H.flame({ x: b.p.x + Math.cos(a) * k, y: b.p.y - r * 1.15 + Math.sin(a * 1.3) * k * 0.6, z: b.p.z + Math.sin(a) * k, high: true, size: r * (1.9 - i * 0.12), power: 1, seed: 1 + s + i * 0.211 }); }
         for (let i = 1; i <= back; i++) { const u = i * 0.016 * (1 + r); H.flame({ x: b.p.x - b.v.x * u, y: b.p.y - r * 0.9 - b.v.y * u, z: b.p.z - b.v.z * u, high: true, size: r * (2 - i * 0.2), power: 1 - i * 0.1, seed: 1 + s + i * 0.137 }); }
-        H.lamp(b.p, 0xff8a34, 14 + b.m * 22, 8 + b.m * 2); if (this.fast && !held) H.stamp({ x: b.p.x, z: b.p.z, r: r * 2, heat: 0.12, ripple: -0.03 }); break;
+        H.lamp(b.p, 0xff8a34, held ? 10 + b.m * 9 : 14 + b.m * 22, 8 + b.m * 2); if (this.fast && !held) H.stamp({ x: b.p.x, z: b.p.z, r: r * 2, heat: 0.12, ripple: -0.03 }); break;
       }
       case 'water': {
         if (b.at === 'lying') { if (this.fast) H.stamp({ x: b.p.x, z: b.p.z, r: spread(b), wet: 0.25, press: 0.1, heat: -0.2 }); break; }

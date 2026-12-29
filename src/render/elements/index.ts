@@ -18,6 +18,11 @@ export { grass, icesheet, pool, scorch, snowfield, type Rect } from './ground.ts
 export { surfaceAt, liquidAt } from './field.ts';
 
 /** Put this on any object with `userData.fire` and it burns: width of its bed in metres, and strength 0 to 1. `great`: near enough, it is simulated in full. */
+/** A lamp a hand's breadth from a chest turns the whole body one flat red. Keep it as far off as a torch at arm's length. */
+function clearOf(sim: Sim, p: Vector3): Vector3 {
+  const off = (q: { x: number; y: number; z: number }, yaw: number) => { const dy = p.y - q.y; if (dy < -0.3 || dy > 2.6) return; let x = p.x - q.x, z = p.z - q.z, d = Math.hypot(x, z); if (d >= 1.3) return; if (d < 0.15) { x = -Math.sin(yaw); z = -Math.cos(yaw); d = 1; } p.x = q.x + x / d * 1.3; p.z = q.z + z / d * 1.3; };
+  for (const e of sim.enemies) if (e.state !== 'dormant' && e.state !== 'dead') off(e.p, e.yaw); off(sim.player.p, sim.player.yaw); return p;
+}
 export interface FireMark { size: number; power: number; great?: boolean; /** The spring it shows: it sinks as fire is taken from it, and dies when put out. */ spring?: string }
 /** For the renderer: fires that light the scene and shake the air. */
 export interface Fire { p: Vector3; colour: number; power: number; radius: number; flicker: number }
@@ -31,7 +36,7 @@ export class Elements {
   private hands: Hands; private blaze: Blaze | null; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private embers = new Embers(); private spindrift: Spindrift | null = null; private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private burning = false; private trailed = 0; private great: Object3D | null = null; private was = new Map<string, V3>();
   constructor(scene: Scene, sim: Sim, r: WebGPURenderer) {
     this.scene = scene; this.r = r;
-    this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: new Vector3(p.x, p.y, p.z), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => sim.world.ground(x, z, y + 1.2, 0.05)?.y ?? y };
+    this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: clearOf(sim, new Vector3(p.x, p.y, p.z)), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => sim.world.ground(x, z, y + 1.2, 0.05)?.y ?? y };
     const q = readQuality(); this.blaze = q === 'low' ? null : new Blaze(q === 'high'); const beds: [number, number, number, number][] = []; scene.updateMatrixWorld(true);
     scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) beds.push(o.userData.bed); });
     const w = sim.level.mood.weather, snow = beds.length > 0; field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
