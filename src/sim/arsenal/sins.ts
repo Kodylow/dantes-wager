@@ -27,3 +27,12 @@ export const SINS: Record<SinId, Sin> = {
 };
 /** A plain umbra is Dante's own disorder and has no one answer: it is met with every virtue there is, which is to say, well fought. */
 export const sinOf = (s: Pick<EnemySpawn, 'kind' | 'guise'>): Sin | null => (s.guise ? SINS[s.guise] : (SINS as Record<string, Sin>)[s.kind]) ?? null;
+
+/** What it shies from in his hand, and what it presses in to have. A shade is afraid of the fire it is meant for (3.110-111); a brute is afraid of nothing. */
+export function moved(s: Pick<EnemySpawn, 'kind' | 'guise'>): { fears: readonly Element[]; wants: readonly Element[] } {
+  if (s.guise) return MOVED[s.guise]; return (MOVED as Record<string, typeof MOVED.ember>)[s.kind] ?? { fears: s.kind === 'brute' ? [] : ['fire'], wants: [] };
+}
+const MOVED: Record<SinId, { fears: readonly Element[]; wants: readonly Element[] }> = {
+  windborne: { fears: ['earth'], wants: [] }, drenched: { fears: ['ice'], wants: ['earth'] }, gilded: { fears: [], wants: ['earth'] }, mired: { fears: ['light'], wants: ['fire'] }, frozen: { fears: ['fire'], wants: ['ice'] },
+  ember: { fears: ['water'], wants: ['fire'] }, scourger: { fears: ['earth'], wants: [] }, cherub: { fears: ['light'], wants: ['dark'] },
+};

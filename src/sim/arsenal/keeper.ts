@@ -4,7 +4,8 @@ import type { GuiseId } from './guises.ts';
 import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
-import { sinOf } from './sins.ts';
+import type { Way } from '../combat/moves.ts';
+import { moved, sinOf } from './sins.ts';
 import type { Answer } from '../combat/fight.ts';
 import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
 import type { MatterEvent } from '../elements/matter.ts';
@@ -75,7 +76,11 @@ export class Rites implements Keeper {
   /** Was this an answer to its sin, and enough of them? A right one takes a share of its poise; the last opens it. */
   private virtue(e: Enemy, how: Answer) {
     const S = sinOf(e.spawn); if (!S || !S.by.includes(how)) return false; let q = this.said.get(e.id); if (!q) this.said.set(e.id, q = { n: 0, t: -9 }); if (this.s.time - q.t < 0.6) return false;
-    q.n++; q.t = this.s.time; const done = q.n >= S.need; this.s.emit({ t: 'answered', p: { ...e.p }, target: e.id, sin: S.id, by: how, left: S.need - q.n }); if (done) q.n = 0; else e.poise = Math.max(1, e.poise - T.enemy[e.spawn.kind].poise / S.need); return done;
+    q.n++; q.t = this.s.time; const done = q.n >= S.need; this.s.emit({ t: 'answered', p: { ...e.p }, target: e.id, sin: S.id, by: how, left: S.need - q.n }); if (done) { q.n = 0; this.arsenal.grace.gain('parry', this.arsenal.of('hero').has('dread')); } else e.poise = Math.max(1, e.poise - T.enemy[e.spawn.kind].poise / S.need); return done;
+  }
+  /** What he holds, as this foe sees it: something to shy from, something to press in for, or nothing to it. */
+  minds(e: Enemy): 'fears' | 'wants' | null {
+    const H = this.s.player.hand; if (!H || H.phase !== 'hold' || H.element === 'arrow' || H.element === 'foe') return null; const m = moved(e.spawn); return m.fears.includes(H.element) ? 'fears' : m.wants.includes(H.element) ? 'wants' : null;
   }
   // --- the hand: what grasp.ts takes from and gives to ---------------------------
   /** What could be taken: loose matter and springs first, then the wind and light that only the arsenal knows. */
@@ -97,6 +102,17 @@ export class Rites implements Keeper {
   fan(p: V3, yaw: number) { this.s.matter.gust(p, yaw, 1, 'hero'); this.arsenal.casts.let(BREATH, 'breath', 'hero', p, yaw); }
   /** A strong blow meets what lies there: ice bursts into splinters. */
   smash(p: V3, yaw: number) { const f = fwd(yaw); this.s.matter.smash({ x: p.x + f.x * 1.4, y: p.y, z: p.z + f.z * 1.4 }, 1.1, 'hero', yaw); }
+  /** Stone or ice in the hand takes the blow meant for him. Stone lasts a blow for each measure of it; ice bursts, and the splinters go where the blow came from. */
+  ward(e: Enemy, h: { poise: number; way: Way }) {
+    const s = this.s, P = s.player, H = P.hand, M = s.matter; if (!H || H.phase !== 'take' && H.phase !== 'hold' || H.element !== 'earth' && H.element !== 'ice') return false;
+    const k = H.element, left = k === 'ice' ? 0 : H.size - (h.poise >= T.guard.breaks ? 2 : 1), size = H.size; if (left > 0) H.size = left; else { M.split('hero', 0, 0, 0, 0); P.hand = null; }
+    P.still = e.still = 4; s.emit({ t: 'clash', p: { ...P.p }, by: e.id, way: h.way }); if (k === 'ice') this.shards({ x: P.p.x, y: P.p.y + 0.6, z: P.p.z }, 0.3 * size + 0.4, 'hero', yawOf(e.p.x - P.p.x, e.p.z - P.p.z)); s.fight.answer(e, k); return true;
+  }
+  /** Ice breaks and its splinters fly: all round, or within a fan about `yaw`. */
+  private shards(p: V3, mass: number, by: string, yaw?: number) {
+    const n = 6, near = yaw === undefined ? this.s.fight.live().filter(o => { const d = hdist(o.p, p); return d > 0.3 && d < 4.5; }).map(o => yawOf(o.p.x - p.x, o.p.z - p.z)) : []; // one for each who stands near, the rest anywhere
+    for (let i = 0; i < n; i++) { const f = fwd(yaw === undefined ? near[i] ?? (i + this.rand() * 0.5) / n * Math.PI * 2 : yaw + (i / (n - 1) - 0.5) * 1.1), sp = 10 + this.rand() * 4; this.s.matter.spawn('ice', mass / n, { x: p.x + f.x * 0.7, y: p.y + 0.6, z: p.z + f.z * 0.7 }, { x: f.x * sp, y: 1.5 + this.rand() * 1.5, z: f.z * sp }, by); }
+  }
   leave(c: Cast, by: string, p: V3) { const k = LOOSE[c.element]; if (!k || c.shape.kind !== 'field') return false; this.s.matter.spawn(k, (c.shape.r / 1.05) ** 2, { x: p.x, y: p.y + 0.1, z: p.z }, undefined, by); return true; }
   private slipped = new Map<string, number>();
   /** Once a tick: what he holds stays in his hand, the rest flies, burns, melts, and meets bodies. */
@@ -116,8 +132,12 @@ export class Rites implements Keeper {
     if (m.speed < 3.5) return; const c = GIVES[k].throw(Math.max(1, m.mass)), q = Math.min(1, m.mass) ** 0.7, cast: Cast = { ...c, dmg: c.dmg * q, poise: c.poise * q, push: c.push * q, react: q < 0.55 ? 'flinch' : c.react };
     if (m.target === 'hero') { const P = s.player, from = { x: P.p.x - m.dir.x, y: P.p.y, z: P.p.z - m.dir.z }; if (P.state === 'parry' && P.t <= s.parryWindow && Math.abs(angDiff(yawOf(-m.dir.x, -m.dir.z), P.yaw)) < T.block.arc) { s.parried(from); this.home(m); return; } }
     if (this.struck(m.target, { ...cast, dmg: m.target === 'hero' ? cast.dmg * 0.7 : cast.dmg }, by, m.dir, false, 'matter')) { this.arsenal.cling(m.target, k, c.charge * q); }
-    const e = m.target !== 'hero' && by === 'hero' ? this.foe(m.target) : null; if (e && cast.poise >= 20 && (k === 'earth' || k === 'ice')) { const x = this.arsenal.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); s.fight.wear(e, x.dmg, x.poise); } }
-    if (m.target !== 'hero' && by === 'hero') { const o = this.foe(m.target); if (o) s.fight.answer(o, k === own(o) ? 'return' : k); }
+    const e = m.target !== 'hero' && by === 'hero' ? this.foe(m.target) : null; if (e && cast.poise >= 20 && (k === 'earth' || k === 'ice')) { const x = this.arsenal.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); this.shards(e.p, 1.8, 'hero'); s.fight.wear(e, x.dmg, x.poise); } }
+    if (m.target !== 'hero' && by === 'hero') { const o = this.foe(m.target); if (o) s.fight.answer(o, k === own(o) ? 'return' : k); if (m.mass >= 1.8) this.splash(m, cast); }
+  }
+  /** Two measures or more do not stop at the body they meet: fire and water wash over whoever stands with it, ice and stone knock them aside. */
+  private splash(m: MatterEvent & { t: 'hit' }, c: Cast) {
+    for (const o of [...this.s.fight.live()]) { const x = o.p.x - m.p.x, z = o.p.z - m.p.z, d = Math.hypot(x, z); if (o.id === m.target || o.state === 'held' || o.state === 'kneel' || d > 1 + 0.6 * m.mass || Math.abs(o.p.y - m.p.y) > 2) continue; this.struck(o.id, { ...c, dmg: c.dmg * 0.4, poise: c.poise * 0.6, push: c.push * 0.7, react: 'stagger' }, 'hero', d > 0.1 ? { x: x / d, y: 0, z: z / d } : m.dir, false, 'matter'); this.arsenal.cling(o.id, m.kind as Element, c.charge * 0.8); }
   }
   /** Turned on the blade, it goes back to whoever threw it. */
   private home(m: MatterEvent & { t: 'hit' }) { const M = this.s.matter, b = M.bodies.find(x => x.id === m.body), e = this.foe(m.by ?? ''), P = this.s.player, a = { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }; if (b) b.m = 0; const f = fwd(P.yaw); M.spawn(m.kind, m.mass, a, M.aim(m.kind, a, e ? { x: e.p.x, y: e.p.y + 1, z: e.p.z } : { x: a.x + f.x * 12, y: P.p.y, z: a.z + f.z * 12 }, m.speed * 1.2), 'hero'); }
@@ -128,7 +148,7 @@ export class Rites implements Keeper {
   bit(e: Enemy, move: string, wound: number | undefined, react: string) {
     const A = this.arsenal, s = this.s, edge = A.edge; if (edge) A.cling(e.id, edge.element, edge.charge);
     if (wound && A.of(e.id).wound()) { s.player.hp = Math.min(T.hp, s.player.hp + wound); s.emit({ t: 'healed', p: { ...e.p }, target: e.id, hp: wound, move }); }
-    if (react !== 'turned' && react !== 'flinch') { const x = A.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); return x; } } return null;
+    if (react !== 'turned' && react !== 'flinch') { const x = A.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); this.shards(e.p, 1.8, 'hero'); return x; } } return null;
   }
   /** A foe's blow has bitten him: what it carried goes with it. */
   bitten(e: Enemy, m: CastMove) { const g = e.spawn.guise && GUISES[e.spawn.guise]; if (m.element && m.charge) this.arsenal.cling('hero', m.element, m.charge); else if (g && g.charge) this.arsenal.cling('hero', g.element, g.charge); }
