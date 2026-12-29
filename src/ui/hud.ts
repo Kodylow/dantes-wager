@@ -142,7 +142,7 @@ export class Hud {
 
     // Where he is, where the way goes, and what he has not found out for himself. Looking for it brings back the last thing he was told.
     const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
-    if (run && this.cards) { const say = this.coach.update(s, way, t.hint <= 0 && t.card <= 0 && !this.guide.now && !this.wantCard, run); if (say && ![...say.matchAll(/\{(\w+)\}/g)].some(m => !this.label(m[1] as ControlAction))) this.tell(say, 6.5); /* nothing is bound to it on this device */ }
+    if (run && this.cards) { const say = this.coach.update(s, way, t.hint <= 0 && t.card <= 0 && !this.lesson.classList.contains('on') && !this.guide.now && !this.wantCard, run); if (say && ![...say.matchAll(/\{(\w+)\}/g)].some(m => !this.label(m[1] as ControlAction))) this.tell(say, 6.5); /* nothing is bound to it on this device */ }
 
     // What you may do here. A lie seen through is struck out.
     const p = dead || scene ? null : s.prompt(), lie = p || dead || scene ? null : s.falsePrompt(), key = p ? `${this.label('interact')}|${p.interact}` : lie ? `lie|${lie.interact}` : '';
