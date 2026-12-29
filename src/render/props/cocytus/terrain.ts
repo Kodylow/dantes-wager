@@ -11,11 +11,11 @@ const MAT: Record<string, Material> = { rock, masonry, ice: berg, drift };
 function hew(s: Solid, m: Matter): BufferGeometry {
   const hx = s.h.x, hz = s.h.z, H = s.h.y * 2, top = s.c.y + s.h.y, jag = m === 'ice' && !s.climb && H >= 7.9 && Math.min(hx, hz) < 2, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
   const step = m === 'masonry' ? 1.1 : m === 'rock' ? 1.15 : 0.7, nx = Math.max(2, Math.round(2 * hx / step)), nz = Math.max(2, Math.round(2 * hz / step)), ys = [0]; { let y = 0, d = m === 'drift' ? 0.3 : 0.55; while (y < H) { y = Math.min(H, y + d); ys.push(y); d = Math.min(d * 1.18, 4); } }
-  const cliff = m === 'rock' && top >= 9, amp = m === 'masonry' ? 0.07 : m === 'drift' ? 0.5 : cliff ? 2.4 : s.climb ? 0.2 : 0.42;
+  const cliff = m === 'rock' && top >= 9, amp = m === 'masonry' ? 0.07 : m === 'drift' ? 0.5 : cliff ? 2.4 : s.climb ? 0.2 : m === 'ice' ? 0.55 : 0.42;
   const pos: number[] = [], col: number[] = [], uvs: number[] = [], idx: number[] = [];
   const put = (lx: number, y: number, lz: number, ox: number, oz: number, push: number, u: number, v?: number) => {
     const bx = s.c.x + lx * cos + lz * sin, bz = s.c.z - lx * sin + lz * cos, l = Math.hypot(ox, oz) || 1, depth = top - y;
-    let d = 0; if (push) { const n = cliff ? fbm(bx * 0.13, y * 0.07, bz * 0.13, 4) - 0.12 : fbm(bx * 0.33, y * 0.22, bz * 0.33, 3), c = Math.abs(noise(bx * 0.42 + 9, y * 0.1, bz * 0.42)); d = amp * (n * 1.6 - (c < 0.13 ? (0.13 - c) * 7 : 0)) - (depth < 0.1 ? 0.1 + 0.16 * Math.max(0, noise(bx * 1.3, 3, bz * 1.3)) : 0); if (m === 'drift') d = depth * 1.9 - 0.7 + n * 0.5; if (jag) d += depth * 0.1 - 0.55; if (m === 'ice' && !jag) d -= Math.min(0.35, depth * 0.03); }
+    let d = 0; if (push) { const n = cliff ? fbm(bx * 0.13, y * 0.07, bz * 0.13, 4) - 0.12 : fbm(bx * 0.33, y * 0.22, bz * 0.33, 3), c = Math.abs(noise(bx * 0.42 + 9, y * 0.1, bz * 0.42)); d = amp * (n * 1.6 - (c < 0.13 ? (0.13 - c) * 7 : 0)) - (depth < 0.1 ? 0.1 + 0.16 * Math.max(0, noise(bx * 1.3, 3, bz * 1.3)) : 0); if (m === 'drift') d = depth * 1.9 - 0.7 + n * 0.5; if (jag) d += depth * 0.1 - 0.55; if (m === 'ice' && !jag && !s.climb) d += depth < 1.2 ? 0 : Math.min(0.9, (depth - 1.2) * 0.28) - 0.25; }
     let yy = y; if (jag && depth < H * 0.75) { const f = 1 - depth / (H * 0.75), r = Math.abs(noise(bx * 0.55, 1.5, bz * 0.55)), r2 = Math.abs(noise(bx * 1.7, 7, bz * 1.7)); yy += f * ((0.55 - r) * 6.5 + (0.4 - r2) * 2.2); } else if (cliff && depth < H * 0.4) yy += (1 - depth / (H * 0.4)) * (fbm(bx * 0.16, 2, bz * 0.16, 3) * 7 + 1); else if (depth < 0.1 && m !== 'masonry') yy += noise(bx * 0.8, 0, bz * 0.8) * 0.03 - 0.02; if (m === 'drift' && depth < 0.1) yy -= 0.05;
     const wx = lx + ox / l * d, wz = lz + oz / l * d; pos.push(s.c.x + wx * cos + wz * sin, yy, s.c.z - wx * sin + wz * cos); const t = Math.max(0.28, 1 - Math.max(0, depth) / 42) * (push && depth > H - 1.2 && H < 12 ? 0.6 : 1); col.push(t, t, t); uvs.push(u, v ?? yy);
   };
@@ -31,7 +31,7 @@ function hew(s: Solid, m: Matter): BufferGeometry {
 export function terrain(): Group {
   const bins = new Map<string, BufferGeometry[]>(), G = new Group();
   for (const s of level.solids) { const m = matter.get(s.id); if (!m || m === 'unseen') continue; const a = Math.floor(((Math.atan2(-s.c.x, s.c.z) * 180 / Math.PI + 360) % 360) / 30), k = `${m}:${a}:${s.c.y + s.h.y < -12 ? 0 : 1}:${Math.hypot(s.c.x, s.c.z) > 136 ? 1 : 0}`; (bins.get(k) ?? bins.set(k, []).get(k)!).push(hew(s, m)); }
-  for (const [k, gs] of bins) { const o = new Mesh(mergeGeometries(gs), MAT[k.split(':')[0]]); o.castShadow = o.receiveShadow = true; G.add(o); }
+  for (const [k, gs] of bins) { const o = new Mesh(mergeGeometries(gs), MAT[k.split(':')[0]]); o.castShadow = !k.endsWith(':1'); o.receiveShadow = true; G.add(o); }
   const sheet = new Mesh(new CircleGeometry(113, 96), lake); sheet.rotation.x = -Math.PI / 2; sheet.position.y = LAKE; sheet.receiveShadow = true; sheet.renderOrder = 2; G.add(sheet);
   const floor = new Mesh(new CircleGeometry(114, 48), abyss); floor.rotation.x = -Math.PI / 2; floor.position.y = LAKE - 5; G.add(floor);
   return G;

@@ -1,6 +1,6 @@
 import type { EnemyKind, EnemySpawn, Mood, V3, Zone } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
-import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, yawAt } from './cocytus/plan.ts';
+import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, HOLE, LAKE, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, yawAt } from './cocytus/plan.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
 /** Upright box zone centred on a ring point. */
@@ -107,13 +107,14 @@ k.to('run', HOLE.a - 2.6, HOLE.r, L); k.to('run', 252, 66, L); k.to('run', 257, 
 
 // ---- 9. Ptolomea: the open plain -------------------------------------------------------------------------------------
 k.ridge(263, 520, 52.5, 9);
-for (const [a, r] of [[268, 43], [282, 34], [278, 24], [262, 18]]) k.arc(a, r, L + 3.4, 5, 1.6, { m: 'ice', h: 5 });
-k.to('run', 262, 45, L); k.to('run', 276, 40.5, L); k.to('run', 291, 36, L); k.to('run', ALBERIGO.a - 4, ALBERIGO.r, L); k.to('run', 292, 26, L); k.to('run', 268, 13, L); k.to('interact', 262, 7, L);
+for (const [a, r] of [[268, 43], [282, 34], [278, 24], [250, 27]]) k.arc(a, r, L + 3.4, 5, 1.6, { m: 'ice', h: 5 });
+k.to('run', 262, 45, L); k.to('run', 276, 40.5, L); k.to('run', 291, 36, L); k.to('run', ALBERIGO.a - 4, ALBERIGO.r, L); k.to('run', 292, 26, L); k.to('run', 266, 23, L); k.to('interact', 262, 17, L);
+k.part(CAUSE.a, -21, 21, -9, 9.5, L - 2, L + 40);
 
 const out = polar(275, 1), gust = polar(262, 24);
 const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x5f7488, accent: 0x141d26, weather: 'snow' };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 104, 20.6), hole = polar(HOLE.a - 2.6, HOLE.r, L), alb = polar(ALBERIGO.a - 4, ALBERIGO.r, L);
-for (const kind of ['terrain', 'giants', 'souls', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
+for (const kind of ['heaven', 'terrain', 'giants', 'souls', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
@@ -162,7 +163,7 @@ export default level(k, {
     { id: 'plain', zone: near(259, 50, L, 12), after: 'ugolino', actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Something is moving the air.' }] }, // NEEDS: cold takes the great leap here
     { id: 'alberigo', zone: spot(alb, 6), actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Walk into the wind' }] },
     { id: 'unkept', zone: spot(alb, 9), after: 'cocytus-alberigo', actions: [{ do: 'cutscene', id: 'cocytus-unkept' }] },
-    { id: 'exit', zone: near(262, 7, L, 9), after: 'cocytus-unkept', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
+    { id: 'exit', zone: near(262, 17, L, 9), after: 'cocytus-unkept', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
   ],
 });
 export { RIM };

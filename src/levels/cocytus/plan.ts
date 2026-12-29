@@ -8,6 +8,8 @@ export const NIMROD = { a: 0, r: 102 }, EPHIALTES = { a: 55, r: 105 }, ANTAEUS =
 /** Where the hand rests on the rim, and where it sets you down. */
 export const PALM = { a: 98, r: 106.4, y: 0.5 }, SET_DOWN = { a: 109, r: 92 };
 export const HOLE = { a: 243, r: 66 }, ALBERIGO = { a: 298, r: 33 }, BOCCA = { a: 214, r: 58.5 }, BROTHERS = { a: 87, r: 87 };
+/** What beats the air at the centre. `a` is the way it faces. */
+export const CAUSE = { a: 262 };
 /** The prison of Famine, built far outside the well where only the camera goes. */
 export const MEW = v(900, 0, 0);
 const rad = Math.PI / 180;
