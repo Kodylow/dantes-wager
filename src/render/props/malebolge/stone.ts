@@ -1,3 +1,107 @@
+import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
+import type { Solid } from '../../../sim/types.ts';
 import type { PropSet } from '../types.ts';
-/** The place itself: every solid of the level drawn as merged broken stone, the far rings, the false ledges, the pitch and the filth. */
-export const stone: PropSet = {};
+import { STONES } from '../../../levels/malebolge/dress-stone.ts';
+import { DIKE, DITCH, FILTH_Y, FIRST, LIES, PITCH_Y } from '../../../levels/malebolge/layout.ts';
+import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
+import { DANTE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
+import { bend, vista } from './stone-vista.ts';
+
+/** Iron, not brown: "wholly of stone and of an iron colour" (18.2). */
+const TINT: Record<string, readonly number[]> = { rock: [0.125, 0.128, 0.142], masonry: [0.165, 0.16, 0.158], marble: [0.33, 0.325, 0.315], earth: [0.078, 0.074, 0.072], iron: [0.09, 0.095, 0.105] };
+/** Grid lines across a side of half-length h: tight at the edges, coarse between. */
+function lines(h: number, cell: number) {
+  const e = h > 0.8 ? [0, 0.13, 0.42] : [0, Math.min(0.13, h * 0.4)], a = e.map(x => -h + x), b = e.map(x => h - x).reverse(), i = a[a.length - 1], j = b[0], n = Math.max(1, Math.round((j - i) / cell)), m: number[] = [];
+  for (let k = 1; k < n; k++) m.push(i + (j - i) * k / n); return [...a, ...m, ...b];
+}
+const inside = (s: Solid, x: number, y: number, z: number, m = 0) => { if (Math.abs(y - s.c.y) > s.h.y + m) return false; const dx = x - s.c.x, dz = z - s.c.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw); return Math.abs(dx * c - dz * n) <= s.h.x + m && Math.abs(dx * n + dz * c) <= s.h.z + m; };
+
+function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[]) {
+  const { x: hx, y: hy, z: hz } = s.h, H = hy * 2, top = s.c.y + hy, bot = s.c.y - hy, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), small = Math.min(hx, hz);
+  const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb ? 1 : 0, course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
+  const held = near.some(q => q !== s && Math.abs(q.c.y + q.h.y - bot) < 0.7 && inside(q, s.c.x, q.c.y, s.c.z, 0.3)), keel = H < 4 && !held && small >= 1 && skin !== 'earth' ? Math.min(3, small * 1.1) : 0;
+  const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.15 : 0.85, gx = lines(hx, cell), gz = lines(hz, cell);
+  const gy: number[] = [0]; for (let d = 0.13, st = 0.24; d < H; d += st, st = Math.min(st * 1.6, small > 20 ? 4 : small > 6 ? 2.8 : 2.2)) gy.push(d); if (H - gy[gy.length - 1] < 0.1) gy.pop(); gy.push(H);
+  // How far a point is pushed in from the box: lips are chipped, beds jut and recede, and old piers are gnawed thin far below.
+  const inset = (x: number, d: number, z: number) => {
+    const y = top - d, lip = smooth(0.5, 0, d), chip = Math.max(0, noise(x * 1.7, y * 0.8 + 9, z * 1.7) - 0.42) * 0.62, bed = Math.floor((y + noise(x * 0.3, 0, z * 0.3) * 1.1) * 1.6);
+    const jut = (hash(bed, H < 6 ? 0 : id, 5) - 0.55) * 0.34 + (noise(x * 0.8, y * 0.7, z * 0.8) - 0.5) * 0.3, big = climb || H < 6 ? 0 : smooth(2.2, 9, d) * Math.pow(noise(x * 0.21, y * 0.09, z * 0.21), 1.5) * Math.min(2.6, small * 0.42);
+    return clamp((lip * (0.02 + chip) + (1 - lip) * jut) * rough, -0.2, 0.32) + big;
+  };
+  const put = (lx: number, d: number, lz: number, wear: number) => {
+    const bx = s.c.x + lx * cos + lz * sin, bz = s.c.z - lx * sin + lz * cos; let y = top - d, k = 1;
+    if (d > H) { const t = (d - H) / keel; k = 1 - 0.78 * Math.pow(t, 1.4); y -= t * noise(bx * 0.6, 3, bz * 0.6) * keel * 0.5; }
+    const ex = hx - Math.abs(lx) < 1e-4, ez = hz - Math.abs(lz) < 1e-4, i = ex || ez ? inset(bx, Math.min(d, H + 1), bz) : 0, py = Math.min(y, top) - 0.5, meet = (ax: number, az: number) => H < 6 && near.some(q => q !== s && inside(q, bx + (ax * cos + az * sin) * 0.12, py, bz + (-ax * sin + az * cos) * 0.12));
+    if (ex && !meet(Math.sign(lx), 0)) lx -= Math.sign(lx) * i; if (ez && !meet(0, Math.sign(lz))) lz -= Math.sign(lz) * i;
+    if (d === 0) y += ex || ez ? -0.045 * noise(bx * 1.3, 1, bz * 1.3) : (noise(bx * 0.9, 2, bz * 0.9) - 0.55) * 0.075;
+    // Deep faces lose their grid, so the facets break like stone and not like tiles.
+    if (d > 1 && d < H - 0.5 && !climb && ex !== ez) { const j = (hash(Math.round(bx * 9), Math.round(d * 9), Math.round(bz * 9)) - 0.5) * cell * 0.75; if (ez) lx += j; else lz += j; y += (hash(Math.round(bz * 9), Math.round(d * 9), Math.round(bx * 9)) - 0.5) * Math.min(1.5, d * 0.45); }
+    lx *= k; lz *= k; return o.vert(s.c.x + lx * cos + lz * sin, y, s.c.z - lx * sin + lz * cos, tint, wear, climb, course, Math.max(0, d - 1) * (skin === 'earth' ? 0 : 1));
+  };
+  o.grid(gx.length - 1, gz.length - 1, (i, j) => put(gx[i], 0, gz[j], Math.max(smooth(0.6, 0, hx - Math.abs(gx[i])), smooth(0.6, 0, hz - Math.abs(gz[j]))) * 0.8), true);
+  const dn = [...gy]; if (keel) for (const t of [0.25, 0.55, 1]) dn.push(H + keel * t); const nv = dn.length - 1, wear = (d: number) => smooth(0.45, 0, d);
+  if (skin !== 'earth') {
+    for (const sg of [1, -1]) { o.grid(gx.length - 1, nv, (i, j) => put(gx[i], dn[j], sg * hz, wear(dn[j])), sg > 0); o.grid(gz.length - 1, nv, (i, j) => put(sg * hx, dn[j], gz[i], wear(dn[j])), sg < 0); }
+    if (H < 12) o.grid(1, 1, (i, j) => put(i ? hx : -hx, dn[nv], j ? hz : -hz, 0));
+  }
+  const free = (x: number, y: number, z: number) => !near.some(q => q !== s && inside(q, x, y, z, -0.02));
+  // Holds: worn, pale, in staggered rows, wherever a hand can go.
+  if (climb) for (const [ax, az, half, depth] of [[1, 0, hz, hx], [-1, 0, hz, hx], [0, 1, hx, hz], [0, -1, hx, hz]]) for (let r = 0, y = 0.55; y < Math.min(H, 24) - 0.2; y += 0.62, r++) for (let u = -half + 0.35 + (r % 2) * 0.42; u < half - 0.2; u += 0.86) {
+    const r0 = hash(r, Math.round(u * 50), id * 7 + ax * 3 + az), v = u + (r0 - 0.5) * 0.3; if (r0 < 0.22) continue;
+    const out = depth + 0.02, lx = ax ? ax * out : v, lz = az ? az * out : v, wx = s.c.x + lx * cos + lz * sin, wz = s.c.z - lx * sin + lz * cos, wy = top - y; if (!free(wx + (ax * cos + az * sin) * 0.3, wy, wz + (-ax * sin + az * cos) * 0.3)) continue;
+    const w = 0.17 + r0 * 0.16, t = 0.05 + r0 * 0.04, dp = 0.1 + hash(r, id, Math.round(u * 9)) * 0.08, c = [0.31, 0.29, 0.255];
+    const q = (a: number, b: number, e: number) => { const X = ax ? ax * (depth + e) : v + a, Z = az ? az * (depth + e) : v + a; return fine.vert(s.c.x + X * cos + Z * sin, wy + b, s.c.z - X * sin + Z * cos, c, 0.8, 0, 0, Math.min(5, y)); };
+    const p = [q(-w, t, -0.15), q(w, t, -0.15), q(w * 0.85, t * 0.7, dp), q(-w * 0.9, t * 0.6, dp), q(-w, -t * 1.6, -0.15), q(w, -t * 1.6, -0.15), q(w * 0.7, -t, dp * 0.7), q(-w * 0.7, -t, dp * 0.7)], f = ax > 0 || az < 0;
+    for (const [a, b, e, g] of [[0, 1, 2, 3], [3, 2, 6, 7], [7, 6, 5, 4], [1, 5, 6, 2], [0, 3, 7, 4]]) f ? fine.quad(p[a], p[b], p[e], p[g]) : fine.quad(p[a], p[g], p[e], p[b]);
+  }
+  // Rubble. True stone sheds; the lies do not.
+  if (small > 0.5) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 500 : 420, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
+    const a = hash(i, id, 11), b = hash(i, id, 12), e = hash(i, id, 13); let lx = (a * 2 - 1) * (hx - 0.12), lz = (b * 2 - 1) * (hz - 0.12); if (i % 3) { if (hash(i, id, 14) * (hx + hz) < hz) lx = Math.sign(lx) * (hx - 0.12 - e * e * 0.7); else lz = Math.sign(lz) * (hz - 0.12 - e * e * 0.7); }
+    const x = s.c.x + lx * cos + lz * sin, z = s.c.z - lx * sin + lz * cos; if (!free(x, top + 0.08, z)) continue;
+    const rim = i % 3 && small > 5 ? 0.2 : 0.11, r = 0.04 + e * e * (skin === 'earth' ? 0.3 : rim), h = r * (0.5 + a * 0.6), v = (t: number, q: number, y: number) => fine.vert(x + Math.cos(t + a * 6) * r * q, top + y, z + Math.sin(t + a * 6) * r * q, tint, 0.35, 0, 0, 0);
+    const p = [v(0, 1.1, -0.05), v(1.7, 0.9, -0.05), v(3.2, 1.2, -0.05), v(4.8, 0.8, -0.05), v(0.4, 0.6, h), v(2.6, 0.55, h * 0.8), v(4.4, 0.4, h * 0.95)];
+    fine.idx.push(p[0], p[4], p[1], p[1], p[4], p[5], p[1], p[5], p[2], p[2], p[5], p[6], p[2], p[6], p[3], p[3], p[6], p[4], p[3], p[4], p[0], p[4], p[6], p[5]);
+  } }
+}
+const mesh = (g: BufferGeometry, cast = true) => { const m = new Mesh(g, stoneMaterial()); m.castShadow = cast; m.receiveShadow = true; return m; };
+/** Holds and rubble are drawn only near the eye. */
+function nearby(g: BufferGeometry) {
+  const c = g.boundingSphere!.center.clone(), l = new LOD(), m = mesh(g, false); l.position.copy(c); m.position.copy(c).negate(); l.addLevel(m, 0); l.addLevel(new Group(), g.boundingSphere!.radius + 22); return l;
+}
+export const stone: PropSet = {
+  'malebolge:stone': () => {
+    const g = new Group(), chunks = new Map<string, [Solid, number][]>();
+    STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 23) / 92)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
+    for (const l of chunks.values()) { const o = new Soup(), fine = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2; carve(o, fine, s, i, STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z))); } g.add(mesh(o.build())); if (fine.n) g.add(nearby(fine.build())); }
+    if (LIES.length) g.add(lies());     return g;
+  },
+  // The stone prop draws every lie from the shared list; the marker itself has no shape.
+  'malebolge:lie': () => new Group(),
+  'malebolge:vista': () => { const g = new Group(); for (const o of vista(STONES)) if (o.n) g.add(mesh(o.build(), false)); return g; },
+  'malebolge:sinks': () => {
+    const g = new Group();
+    for (const [n, y, m] of [[5, PITCH_Y, sinkMaterial({ base: 0x050405, hi: 0x2b2420, glow: 0x7a2408, rough: 0.16, size: 2.1, rate: 0.35 })], [2, FILTH_Y, sinkMaterial({ base: 0x17160b, hi: 0x4a452a, glow: 0x000000, rough: 0.38, size: 1.3, rate: 0.16 })]] as [number, number, MeshStandardNodeMaterial][]) {
+      const a = strip(n, y); const q = new Mesh(a, m); q.receiveShadow = true; g.add(q);
+    } return g;
+  },
+};
+function strip(n: number, y: number) {
+  const z = FIRST - (n - 1) * (DITCH + DIKE), o: number[] = [], ix: number[] = []; let i = 0;
+  for (let x = -700; x <= 400; x += 20, i++) { const b = bend(x); o.push(x, y, z + 1 - b, x, y, z - DITCH - 1 - b); if (i) { const k = i * 2; ix.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(o), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(o.map((_, k) => k % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); return g;
+}
+function lies() {
+  const pos: number[] = [], mid: number[] = [], nor: number[] = [], ix: number[] = [];
+  for (const [x, top, z, w, d] of LIES) {
+    const a = w / 2, b = d / 2, c = 0.12, ring = [[a - c, 0, b - c], [a, c, b], [a, 1.5, b], [a * 0.72, 2.3, b * 0.72]] as const;    // chamfered and symmetrical: no true stone here is
+    const face = (v: number[][], n: number[]) => { const k = pos.length / 3; for (const q of v) { pos.push(x + q[0], top - q[1], z + q[2]); mid.push(x, top, z); nor.push(...n); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const [t, , , u] = ring; face([[-t[0], 0, t[2]], [t[0], 0, t[2]], [t[0], 0, -t[2]], [-t[0], 0, -t[2]]], [0, 1, 0]); face([[-u[0], u[1], -u[2]], [u[0], u[1], -u[2]], [u[0], u[1], u[2]], [-u[0], u[1], u[2]]], [0, -1, 0]);
+    for (let r = 0; r < 3; r++) { const p = ring[r], q = ring[r + 1], ny = r === 0 ? 0.7 : r === 1 ? 0 : -0.5, h = r === 1 ? 1 : 0.75;
+      face([[-q[0], q[1], q[2]], [q[0], q[1], q[2]], [p[0], p[1], p[2]], [-p[0], p[1], p[2]]], [0, ny, h]); face([[q[0], q[1], -q[2]], [-q[0], q[1], -q[2]], [-p[0], p[1], -p[2]], [p[0], p[1], -p[2]]], [0, ny, -h]);
+      face([[q[0], q[1], q[2]], [q[0], q[1], -q[2]], [p[0], p[1], -p[2]], [p[0], p[1], p[2]]], [h, ny, 0]); face([[-q[0], q[1], -q[2]], [-q[0], q[1], q[2]], [-p[0], p[1], p[2]], [-p[0], p[1], -p[2]]], [-h, ny, 0]); }
+  }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('mid', new BufferAttribute(new Float32Array(mid), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(ix);
+  const m = new Mesh(g, lieMaterial());                                                                               // it casts no shadow, which is the other tell
+  m.userData.tick = (_t: number, dt: number, sim?: { player: { p: { x: number; y: number; z: number } }; sensing?: boolean }) => { if (!sim) return; DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6); };
+  return m;
+}

@@ -1,0 +1,81 @@
+import { Color, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
+import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionWorld, select, sin, smoothstep, sqrt, step, time, transformNormalToView, uniform, vec2, vec3, vertexColor } from 'three/tsl';
+
+/** The level's key light, for the engraver's hatching: lines thicken where a face turns from it. */
+const KEY = uniform(new Vector3(-0.55, 0.7, 0.35).normalize());
+/** Antialiased dark line where `d` (distance to a line, in metres) is under `w`; fades before it can shimmer. */
+const ink: any = Fn(([d, w]: any) => { const f = fwidth(d).mul(1.2).add(0.0005); return smoothstep(w.add(f), w.sub(f), d).mul(smoothstep(0.35, 0.08, f.div(w.mul(4)).mul(0.35))); });
+
+let rock: MeshStandardNodeMaterial | null = null;
+/** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
+export function stoneMaterial() {
+  if (rock) return rock;
+  const m = rock = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0.05, flatShading: true }), aux: any = attribute('aux', 'vec4');
+  m.colorNode = Fn(() => {
+    const p: any = positionWorld, n: any = normalWorldGeometry, wear = aux.x, climb = aux.y, course = aux.z, deep = aux.w;
+    const up = smoothstep(0.6, 0.9, n.y), wide = mx_noise_float(p.mul(0.23)).mul(0.5).add(0.5), fine = mx_noise_float(p.mul(2.7)).mul(0.5).add(0.5);
+    const c: any = vertexColor().rgb.mul(mix(0.6, 1.3, wide)).mul(mix(0.75, 1.2, fine)).toVar();
+    // Beds of rock, tilted a little, some darker than others.
+    const bed = p.y.add(p.x.mul(0.05)).add(wide.mul(1.1)), beds = mix(0.72, 1.18, hash(floor(bed.mul(1.6)).add(400)));
+    const side = up.oneMinus(), raw = max(course, climb).oneMinus();
+    c.mulAssign(mix(1, beds, side.mul(raw)));
+    c.mulAssign(ink(abs(fract(bed.mul(1.6)).sub(0.5)).sub(0.5).abs().div(1.6), float(0.02)).mul(side).mul(raw).mul(0.7).oneMinus());
+    // Coursed blocks on walls, slabs underfoot.
+    const u = select(abs(n.x).greaterThan(abs(n.z)), p.z, p.x), row = floor(p.y.div(0.62)), bu = u.div(1.25).add(hash(row.add(900)).mul(0.9)), wob = fine.mul(0.03);
+    const jr = min(fract(p.y.div(0.62)), fract(p.y.div(0.62)).oneMinus()).mul(0.62).add(wob), jc = min(fract(bu), fract(bu).oneMinus()).mul(1.25).add(wob), joint = ink(min(jr, jc), float(0.04));
+    const tone = mix(0.72, 1.22, hash(row.mul(37).add(floor(bu)).add(5000)));
+    c.mulAssign(mix(1, tone.mul(joint.mul(0.8).oneMinus()), side.mul(max(course, climb))));
+    // Fracture: the seams between broken cells, angular as real breaks are. Each plate takes the light a little differently.
+    const q = p.add(vec3(wide.mul(0.9), 0, fine.mul(0.25))), w1: any = mx_worley_noise_vec2(q.mul(vec3(0.42, 0.3, 0.42))), w2: any = mx_worley_noise_vec2(q.mul(vec3(1.5, 0.9, 1.5)).add(31)), rubbed = smoothstep(0.4, 0.62, wide);
+    c.mulAssign(ink(w1.y.sub(w1.x).mul(1.1), smoothstep(0.3, 0.75, fine).mul(0.03).add(0.003)).mul(0.85).oneMinus());
+    c.mulAssign(ink(w2.y.sub(w2.x).mul(0.35), wide.mul(0.016).add(0.002)).mul(rubbed).mul(raw).mul(0.6).oneMinus());
+    c.mulAssign(mix(1, mix(0.5, 1.35, smoothstep(0.1, 0.8, w1.x.oneMinus())), up)); c.mulAssign(mix(1, mix(0.8, 1.16, step(0.42, w2.x)), up.mul(rubbed)));
+    // Worn pale lips, and paler still where hands have climbed.
+    c.assign(mix(c, vec3(0.42, 0.40, 0.37).mul(mix(0.6, 1.15, fine)), wear.mul(wear).mul(0.55)));
+    c.assign(mix(c, c.mul(vec3(1.5, 1.34, 1.12)), climb.mul(side)));
+    // Engraver's hatching, thick in shade and gone in light. Lines follow the face.
+    const shade = clamp(float(0.62).sub(dot(n, KEY)), 0, 1), warp = wide.mul(0.5).add(fine.mul(0.05));
+    const h1 = abs(fract(p.y.add(warp).add(u.mul(0.35)).mul(5.2)).sub(0.5)).div(5.2), h2 = abs(fract(p.y.sub(u.mul(0.8)).add(warp).mul(4.6)).sub(0.5)).div(4.6), h3 = abs(fract(p.x.add(p.z.mul(0.4)).add(warp).mul(4)).sub(0.5)).div(4);
+    const near = smoothstep(70, 12, distance(p, cameraPosition));
+    c.mulAssign(ink(h1, shade.mul(0.045).add(0.004)).mul(side).mul(near).mul(0.62).oneMinus());
+    c.mulAssign(ink(h2, shade.sub(0.35).max(0).mul(0.06).add(0.001)).mul(side).mul(near).mul(0.5).oneMinus());
+    c.mulAssign(ink(h3, float(0.012)).mul(up).mul(smoothstep(0.42, 0.62, wide)).mul(near).mul(0.4).oneMinus());
+    // The ditches swallow light.
+    c.mulAssign(mix(1, 0.42, smoothstep(2, 20, deep)));
+    return c;
+  })();
+  m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
+  return m;
+}
+
+export const DANTE = uniform(new Vector3(0, -999, 0)), SENSE = uniform(0);
+/** Stone that is not there: pale, seamless, perfectly ruled. Close up, its hatching slides; at arm's length it is gone. */
+export function lieMaterial() {
+  const m = new MeshStandardNodeMaterial({ roughness: 0.45, transparent: true }), mid: any = attribute('mid', 'vec3');
+  const p: any = positionWorld, n: any = normalWorldGeometry, near = distance(mid, DANTE), side = smoothstep(0.6, 0.9, n.y).oneMinus();
+  const slide = smoothstep(11, 5, near), rule = abs(fract(p.y.add(p.x.add(p.z).mul(0.5)).mul(5).add(time.mul(slide).mul(0.35))).sub(0.5)).div(5);
+  m.colorNode = mix(vec3(0.235, 0.228, 0.212), vec3(0.42, 0.35, 0.2), smoothstep(0.45, 1, sin(p.x.mul(1.9).add(p.z).add(time.mul(0.45))).mul(slide)).mul(0.7)).mul(ink(rule, float(0.011)).mul(side.mul(0.55).add(0.25)).oneMinus());
+  m.opacityNode = smoothstep(2.6, 4.6, near).mul(SENSE.oneMinus()).mul(sin(time.mul(9)).mul(0.08).mul(slide).oneMinus());
+  return m;
+}
+
+/** A slow boiling skin. Bubbles swell, dome and burst (21.19-21). `size` in metres, `rate` in bubbles per second per cell. */
+function boil(size: number, rate: number, big: number) {
+  const p: any = positionWorld, q: any = p.xz.div(size), cell: any = floor(q), id: any = hash(cell.x.mul(157).add(cell.y.mul(113)).add(40000)), ph = fract(time.mul(rate).mul(id.mul(0.7).add(0.6)).add(id.mul(17)));
+  const at = vec2(hash(id.mul(9973).add(3)), hash(id.mul(7919).add(5))).mul(0.4).add(0.3), d: any = fract(q).sub(at), alive: any = step(0.45, hash(id.mul(5113).add(1)));
+  const R: any = smoothstep(0, 0.8, ph).mul(big).mul(step(ph, 0.93)).mul(alive).add(0.0001), r: any = length(d).div(R), dome: any = step(r, 1), ring: any = smoothstep(0.16, 0.02, abs(length(d).sub(ph.sub(0.93).max(0).mul(5)))).mul(step(0.93, ph)).mul(alive);
+  const nrm = vec3(d.x.div(R), sqrt(max(0, float(1).sub(r.mul(r)))).add(0.25), d.y.div(R)).normalize();
+  return { dome, ring, nrm, r };
+}
+export function sinkMaterial(o: { base: number; hi: number; glow: number; rough: number; size: number; rate: number }) {
+  const m = new MeshStandardNodeMaterial({ metalness: 0.1 }), p: any = positionWorld, b = boil(o.size, o.rate, 0.27), s = boil(o.size * 0.37, o.rate * 1.8, 0.24), close: any = smoothstep(55, 14, distance(p, cameraPosition));
+  const w = mx_noise_float(vec3(p.x.mul(0.16), time.mul(0.05), p.z.mul(0.34))), f: any = mx_noise_float(vec3(p.x.mul(0.7).add(w.mul(3)), time.mul(0.13), p.z.mul(0.7)));
+  const lines: any = smoothstep(0.09, 0.0, abs(f)), base = new Color(o.base), hi = new Color(o.hi), glow = new Color(o.glow);
+  const rgb = (c: Color) => vec3(c.r, c.g, c.b);
+  m.colorNode = mix(rgb(base), rgb(hi), clamp(lines.mul(0.45).add(max(b.ring, s.ring).mul(0.35)).add(smoothstep(0.7, 1, b.r).mul(b.dome).mul(0.5)), 0, 1));
+  m.emissiveNode = rgb(glow).mul(smoothstep(0.25, 0.7, w).mul(lines).mul(0.55).add(smoothstep(0.8, 1, b.r).mul(b.dome).mul(0.35)));
+  m.roughnessNode = (mix as any)(0.75, float(o.rough).add(lines.mul(0.2)), close);
+  const flat: any = (vec3 as any)(f.mul(0.22).mul(close), 1, w.mul(0.3).mul(close)).normalize();
+  m.normalNode = transformNormalToView((select as any)(b.dome.mul(close).greaterThan(0.3), b.nrm, (select as any)(s.dome.mul(close).greaterThan(0.5), s.nrm, flat)));
+  return m;
+}
