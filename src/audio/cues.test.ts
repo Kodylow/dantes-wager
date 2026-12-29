@@ -14,6 +14,9 @@ import { FINISH, HERO, type FinishId } from '../sim/combat/moves.ts';
 import { Sim } from '../sim/sim.ts';
 import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, type Layer, type React, type Who } from './sfx/blows.ts';
 import { Fight } from './sfx/fight.ts';
+import { answered, beset, meet, shatter, touch, type Deed, type Stuff } from './sfx/hand.ts';
+import { Turner } from '../bot/turner.ts';
+import { spring, stir } from './sfx/blows.ts';
 import type { Mixer, PlayOpt } from './sfx/mixer.ts';
 
 const fine = (n: Note[], dur: number, id: string) => { for (const x of n) { expect(Number.isFinite(x.t + x.d + x.m + x.v), id).toBe(true); expect(x.m, id).toBeGreaterThanOrEqual(26); expect(x.m, id).toBeLessThanOrEqual(88); expect(x.t, id).toBeGreaterThanOrEqual(0); expect(x.t, id).toBeLessThan(dur + 0.1); } };
@@ -38,7 +41,7 @@ describe('cues', () => {
   });
 });
 describe('blows', () => {
-  const kinds: Who[] = ['hero', 'umbra', 'brute', 'hound', 'archer'], reacts: React[] = ['turned', 'flinch', 'stagger', 'launch', 'down', 'broken'], half = () => 0.5;
+  const kinds: Who[] = ['hero', 'umbra', 'brute', 'hound', 'archer', 'ember', 'scourger', 'cherub'], reacts: React[] = ['turned', 'flinch', 'stagger', 'launch', 'down', 'broken'], half = () => 0.5;
   const sum = (l: Layer[]) => 10 * Math.log10(l.reduce((a, x) => a + 10 ** (x.db / 10), 0));
   it('is built only from sounds that exist', () => { for (const by of kinds) for (const on of kinds) for (const react of reacts) for (const dmg of [5, 20, 80]) for (const kill of [false, true]) for (const l of [...contact({ by, on, react, dmg, kill }, half), ...air(by, dmg, 0.2, half), ...crash(on, 'wall', 6, half)]) expect(RECIPES[l.n] ?? CUTS[l.n], l.n).toBeDefined(); });
   it('sounds stronger the more it does, and strongest when it kills', () => { for (const on of kinds) { let was = -99; for (const dmg of [8, 14, 22, 34, 50]) { const v = sum(contact({ by: 'hero', on, react: 'stagger', dmg }, half)); expect(v, `${on} ${dmg}`).toBeGreaterThan(was); was = v; } expect(sum(contact({ by: 'hero', on, react: 'stagger', dmg: 50, kill: true }, half))).toBeGreaterThan(was); } });
@@ -52,12 +55,28 @@ describe('blows', () => {
     for (const id of ids) for (const on of kinds.slice(1)) { const F = finisher(id, on, half); expect(F.stops.length, id).toBe(FINISH[id].stops.length); known([...F.stops.flat(), ...F.cues.flatMap(c => c.ls)]); expect(F.cues.filter(c => c.ls.length && c.t < FINISH[id].kill).length + F.stops.length, id).toBeGreaterThan(2);
       const last = sum(F.stops.at(-1)!); expect(last, id).toBeGreaterThan(most); for (const o of F.stops.slice(0, -1)) expect(last, id).toBeGreaterThan(sum(o) + 1.5); expect(F.cues.some(c => c.hush && c.t < FINISH[id].kill), id).toBe(true); for (const c of F.cues) expect(c.t, id).toBeGreaterThanOrEqual(0); }
   });
+  it('gives each element its own voice for each thing done with it, louder the more of it there is', () => {
+    const all: Stuff[] = ['fire', 'water', 'ice', 'earth', 'wind', 'light', 'dark', 'steam', 'arrow', 'foe'], deeds: Deed[] = ['take', 'keep', 'throw', 'land', 'burst', 'hit'];
+    for (const k of all) for (const d of deeds) { const a = touch(k, d, 0.3, half), b = touch(k, d, 3, half); known([...a, ...b]); expect(a.length, k + d).toBeGreaterThan(0); expect(sum(b), k + d).toBeGreaterThan(sum(a) + 3); }
+    // What he holds must stay under what he does with it.
+    for (const k of ['fire', 'water', 'ice', 'earth'] as const) for (const d of ['take', 'throw', 'burst'] as const) expect(sum(touch(k, 'keep', 3, half)) + 7, k + d).toBeLessThan(sum(touch(k, d, 3, half)) + 3);
+    for (const [a, b] of [['water', 'fire'], ['fire', 'ice'], ['ice', 'water'], ['earth', 'fire'], ['wind', 'fire']]) { known(meet(a, b, 1, half)); expect(meet(a, b, 1, half).map(l => l.n)).toEqual(meet(b, a, 1, half).map(l => l.n)); expect(meet(a, b, 1, half).length).toBeGreaterThan(0); }
+    for (const k of ['burning', 'chilled', 'frozen', 'soaked', 'bound', 'dazzled', 'dread', 'wound'] as const) known([...beset(k, true, half), ...beset(k, false, half)]); known([...shatter(half), ...answered(0, half), ...answered(1, half)]); for (const k of kinds) known([...spring(k, true, half), ...spring(k, false, half), ...stir(k, half), ...air(k, 20, 0.2, half, 'cord')]);
+  });
+  it('hears the proving ground through: the hand, what it throws, and no steel in it', () => {
+    const got: Record<string, number> = {}, heard = new Set<string>(); let steel = 0;
+    for (let seed = 1; seed <= 4; seed++) { const s = new Sim(LEVELS.proving, seed), bot = new Bot(s), t = new Turner(s, bot); let now = 0; const log: string[] = [];
+      const mix = { ctx: { get currentTime() { return now; } }, ear: s.player.p, drop: (g: unknown[]) => { g.length = 0; }, clear: () => {}, play: (n: string) => { expect(RECIPES[n] ?? CUTS[n], n).toBeDefined(); log.push(n); return 0; }, blow: (l: Layer[]) => { for (const x of l) { expect(RECIPES[x.n] ?? CUTS[x.n], x.n).toBeDefined(); expect(Number.isFinite((x.at ?? 0) + x.db + (x.rate ?? 1)), x.n).toBe(true); log.push(x.n); } } } as unknown as Mixer, f = new Fight(mix);
+      for (let i = 0; i < 60 * 240 && !s.done; i++) { now = i / 60; for (const e of s.step(t.think())) { log.length = 0; f.event(e, s); if (log.length) got[e.t] = (got[e.t] ?? 0) + 1; if (e.t === 'hit' && e.move === 'cast' && log.some(n => /steel|iron_/.test(n))) steel++; } log.length = 0; f.update(s); for (const n of log) heard.add(n); }
+    }
+    for (const t of ['grasp', 'cast', 'matter', 'status', 'hit', 'kill']) expect(got[t], t).toBeGreaterThan(0); expect(steel).toBe(0); expect(heard.size).toBeGreaterThan(8);
+  });
   /** The whole of a fight, heard by a mixer that only writes things down. */
   it('follows a real fight: air before steel, a full score for each finisher, and nothing it has no sound for', () => {
     const seen = new Set<string>(); let finishers = 0, whole = 0, early = 0, swings = 0;
     for (let seed = 1; seed <= 3; seed++) {
       const s = new Sim(LEVELS.gym, seed), bot = new Bot(s); let now = 0, air0 = -9; const ends: number[] = [], heard: { t: number; n: string; o: PlayOpt }[] = [];
-      const mix = { drop: (g: unknown[]) => { g.length = 0; }, clear: () => {}, play: (n: string, o: PlayOpt = {}) => { heard.push({ t: now, n, o }); return 0; }, blow: (l: Layer[], o: PlayOpt = {}) => { for (const x of l) { expect(RECIPES[x.n] ?? CUTS[x.n], x.n).toBeDefined(); expect(Number.isFinite(x.db + (x.at ?? 0) + (x.rate ?? 1)), x.n).toBe(true); heard.push({ t: now + (x.at ?? 0), n: x.n, o }); } if (l.some(x => x.n === 't_swish') && o.grip && !o.p) air0 = now; } }, f = new Fight(mix as unknown as Mixer);
+      const mix = { ctx: { get currentTime() { return now; } }, ear: s.player.p, drop: (g: unknown[]) => { g.length = 0; }, clear: () => {}, play: (n: string, o: PlayOpt = {}) => { heard.push({ t: now, n, o }); return 0; }, blow: (l: Layer[], o: PlayOpt = {}) => { for (const x of l) { expect(RECIPES[x.n] ?? CUTS[x.n], x.n).toBeDefined(); expect(Number.isFinite(x.db + (x.at ?? 0) + (x.rate ?? 1)), x.n).toBe(true); heard.push({ t: now + (x.at ?? 0), n: x.n, o }); } if (l.some(x => x.n === 't_swish') && o.grip && !o.p) air0 = now; } }, f = new Fight(mix as unknown as Mixer);
       for (let i = 0; i < 60 * 200 && !s.done; i++) { if (s.cutscene) s.endCutscene(); now = i / 60; for (const e of s.step(bot.think())) { seen.add(e.t); if (e.t === 'finish') finishers++; const act = s.player.act; f.event(e, s); if (e.t === 'kill' && e.move === 'finish') ends.push(now); if (e.t === 'hit' && act && e.move === act.id && act.id !== 'plunge') { swings++; if (now - air0 < 0.6) early++; } } f.update(s); }
       for (const t of ends) if (heard.some(h => h.n === 'b_vast' && Math.abs(h.t - t) < 0.02) && heard.some(h => /t_fall|v_die|v_trolldie|v_yelp/.test(h.n) && h.t > t && h.t < t + 3)) whole++;
     }
