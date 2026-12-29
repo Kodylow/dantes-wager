@@ -49,7 +49,7 @@ export function barge(rand: () => number): Group {
   // Mast and shrouds.
   hull.push(tube([[-68, -43, -351.5, 0.62], [-68.2, -36, -351.6, 0.5], [-67.8, -29, -351.2, 0.3], [-68.3, -25, -351, 0.1]], 8), tube([[-74, -34.5, -350.5, 0.16], [-68, -33.6, -351.5, 0.28], [-59, -34.6, -353, 0.12]], 6));
   // The yards the climb uses hang from chains.
-  for (const [x, y, z] of [[-63, -41, -355.8], [-58.8, -41, -358], [-58.6, -40, -363.4], [-55.4, -40, -365.6]]) iron.push(...chain(new Vector3(x, y, z), new Vector3(x * 0.35 + -60 * 0.65, y + 17, z * 0.4 + -384 * 0.6 + 22), 0.12));
+  for (const [x, y, z] of [[-58.6, -40, -363.4], [-55.4, -40, -365.6]]) iron.push(...chain(new Vector3(x, y, z), new Vector3(x * 0.35 + -60 * 0.65, y + 17, z * 0.4 + -384 * 0.6 + 22), 0.12));
   const h = new Mesh(merge(hull), matter('hull')), c = new Mesh(merge(iron), matter('iron')); h.castShadow = true; g.add(h, c); return g;
 }
 export function chain(a: Vector3, b: Vector3, r: number): BufferGeometry[] {

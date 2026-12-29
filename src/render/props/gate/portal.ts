@@ -35,11 +35,10 @@ export function portal(rand: () => number): Group {
   for (let k = 0; k < 6; k++) {
     const n = 62, m = new InstancedMesh(posed(src, rand), matter('gate'), n);
     for (let i = 0; i < n; i++) { const s = rand() < 0.5 ? -1 : 1, under = rand() < 0.16, x = under ? (rand() - 0.5) * 15 : s * (12.6 + rand() * 12.6), y = under ? 34.6 + rand() : -4 + rand() ** 0.8 * 37, c = 1.5 + rand() * 1.0; Q.setFromAxisAngle(ax, (rand() - 0.5) * 2.4 + (rand() < 0.2 ? Math.PI : 0)); if (rand() < 0.6) Q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI + (rand() - 0.5))); M.compose(new Vector3(x, y - c * 0.9, under ? 4.1 : F + 0.02 - rand() * 0.18), Q, new Vector3(c, c, c * 0.95)); m.setMatrixAt(i, M); }
-    m.castShadow = false; m.receiveShadow = true; g.add(m);
+    m.castShadow = false; m.receiveShadow = true; m.name = 'jamb'; g.add(m);
   }
   // What the doors left: chains to the lintel, hinges, a torn leaf.
-  const iron: BufferGeometry[] = []; for (const [x, y] of [[-3.6, 22.4], [-0.9, 22.4], [3.8, 23], [6.1, 23]]) iron.push(...chain(new Vector3(x, y, 7.3), new Vector3(x * 0.92, 34, 5.4), 0.17));
-  for (const [x, l] of [[-6.4, 15], [1.4, 8], [7.2, 11]]) iron.push(...chain(new Vector3(x, 34 - l, 3), new Vector3(x, 34, 3), 0.14));
+  const iron: BufferGeometry[] = []; for (const [x, l] of [[-6.4, 15], [1.4, 8], [7.2, 11]]) iron.push(...chain(new Vector3(x, 34 - l, 3), new Vector3(x, 34, 3), 0.14));
   for (const s of [-1, 1]) for (const y of [5, 15, 26]) iron.push(finish(tube([[s * 8.6, y, 4.6, 0.3], [s * 7.4, y + 0.1, 4.8, 0.26], [s * 6.2, y - 0.2, 5.3, 0.12]], 7)));
   iron.push(finish(sheet(10, 16, (u, v) => { const n = noise(u * 5, v * 7, 2); return [-7.9 + u * 4.4 * (0.75 + 0.3 * n), 4 - v * 13, 3.4 - u * 2.4 + n * 0.2]; }), 0.9), finish(sheet(10, 16, (u, v) => { const n = noise(u * 5, v * 7, 2); return [-7.9 + u * 4.4 * (0.75 + 0.3 * n), 4 - v * 13, 3.2 - u * 2.4 + n * 0.2]; }, true), 0.9));
   const I = new Mesh(merge(iron), matter('iron')); I.castShadow = true; g.add(I);

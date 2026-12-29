@@ -42,8 +42,9 @@ for (const s of [-1, 1]) { box('masonry', s * 13 - 1.6, s * 13 + 1.6, 27, 30.2, 
 box('gate', -26, -8, -8, 4, 34, 96); box('gate', 8, 26, -8, 4, 34, 96);
 box('masonry', -20, -13.5, 4, 9, 12, 14, true); k.go('climb', -17, 12, 6.8);          // left buttress
 box('masonry', -13.5, -9, 6, 9, 22, 14, true); k.go('climb', -11.5, 22, 7.5);          // its upper stage
-box('iron', -4, -0.5, 5.6, 9, 22.4, 0.7); k.go('run', -2.2, 22.4, 7.4);                // what is left of the doors, on chains
-box('iron', 3.4, 6.5, 5.6, 9, 23, 0.7); k.go('run', 5, 23, 7.4);
+// What is left of the doors, swinging on chains in the breath of the place, one against the other.
+k.mover(box('iron', -4, -0.5, 5.6, 9, 22.4, 0.7), [at(-0.9, 0, 0), at(0.9, 0, 0)], { id: 'leaf1', speed: 0.9 }); k.go('run', -2.2, 22.4, 7.4);
+k.mover(box('iron', 3.4, 6.5, 5.6, 9, 23, 0.7), [at(0.7, 0, 0), at(-0.7, 0, 0)], { id: 'leaf2', speed: 0.9 }); k.go('run', 5, 23, 7.4);
 box('masonry', 9, 14.5, 6, 8.4, 32, 12.5, true); box('gate', 9.4, 14.1, 4, 8, 19.5, 24); k.go('climb', 11.5, 32, 7.3);
 box('masonry', -25, 25, 4, 6, 34, 0.8); k.go('run', 11, 34, 5);                        // cornice under the words
 box('gate', -26, 26, -8, 4, 60, 26, true); k.go('climb', 4, 60, 2.6);                  // the inscription is the wall you climb
@@ -59,6 +60,7 @@ box('road', 30, 52, -122, -102, R, 5); k.go('gust', 35, R, -112); k.go('run', 48
 box('road', 61, 104, -122, -102, R, 5); k.go('gust', 66, R, -113); k.go('run', 86, R, -118);
 
 box('rock', 78, 100, -142, -122, -42, 24, true); k.go('climb', 89, -42, -124); k.go('fight', 88, -42, -131);
+box('masonry', 78, 78.7, -142, -139, -40.9, 1.6); box('masonry', 78, 78.7, -133, -122, -40.9, 1.6); box('masonry', 78, 100, -142, -141.3, -40.9, 1.6); box('masonry', 99.3, 100, -142, -122, -40.9, 1.6);
 box('rock', 66.5, 73.5, -140, -132, -41, 24); k.go('run', 70, -41, -136);
 box('rock', 54, 63, -144.5, -135.5, -30, 34, true); k.go('climb', 60.5, -30, -139); k.go('run', 56, -30, -141);
 box('masonry', 45.5, 50.5, -143.5, -140.5, -30, 34); k.go('run', 48, -30, -142);
@@ -68,14 +70,14 @@ box('masonry', 9.5, 14.5, -148.5, -143.5, -38, 26, true); k.go('run', 11.4, -38,
 box('rock', -14, 16, -162, -128, -44, 20); k.go('fight', 0, -44, -146);
 box('masonry', -8, -5.5, -158, -155.5, -39, 5.2, true); box('bone', -2, 6, -137, -136.4, -43, 1.2);
 // The wasp tower: up out of the pit between the two straights, then a dive into the thick of the running.
-box('rock', 21, 26, -161, -155, -43.5, 20); k.go('run', 23.5, -43.5, -158);
+k.go('run', 13, -44, -157); box('rock', 21, 26, -161, -150, -43.5, 20); k.go('run', 23.5, -43.5, -158);
 box('rock', 31, 36.5, -162, -156, -43, 20); k.go('run', 34, -43, -159);
 box('masonry', 40, 53, -167, -155, -34, 30, true); k.go('climb', 42, -34, -159.5); k.go('fight', 46, -34, -160.5);
 box('masonry', 56, 63.5, -164, -155, -16, 48, true); k.go('climb', 58, -16, -159); k.go('run', 61.5, -16, -157);
 box('masonry', 67, 70, -155, -152, -15.5, 1.5); k.go('run', 68.5, -15.5, -153.5);
 box('masonry', 74, 77.5, -157, -153.5, -15, 1.5); k.go('run', 76, -15, -156);
 box('masonry', 70, 80, -169, -160, -4, 60, true); k.go('climb', 76, -4, -162); k.go('leap', 72, R, -182, 3);
-// NEEDS: swarm current. A steady wind stands in for it: it pushes on foot and lengthens leaps, but does not trample.
+// The current is a steady wind, not a `river`: it must carry a leap as well as a step.
 box('road', 44, 90, -192, -172, R, 5); k.go('run', 49, R, -182);
 box('road', -24, 35, -192, -172, R, 5); k.go('gust', 30, R, -182); box('bone', 8, 8.6, -188, -176, R + 1, 1.2); k.go('run', -20, R, -182);
 box('road', -50, -32.5, -192, -172, R, 5); k.go('gust', -37, R, -182); k.go('run', -46, R, -182);
@@ -106,7 +108,7 @@ box('masonry', -67, -53, -304, -286, -20, 13, true); k.go('climb', -60, -20, -28
 k.go('run', -60, -20, -297); k.go('leap', -60, -50, -334, 3);
 
 // --- 6. The crossing ---------------------------------------------------------------------------------------------------
-// NEEDS: moving solids. The barge stands still in the sim; the dressing moves river, rocks and shore past it.
+// The barge stands still in the sim and the dressing moves river, rocks and shore past it, so that fights, zones and strikes hold still. Its yard is a real mover.
 const H = PLAN.boat;
 box('hull', H.x - H.half, H.x + H.half, H.z0, H.z1, H.deck, 6);
 // The bulwark: chains lashed from rib to rib, drawn by the barge. Too high to vault, so a step back in the fight is not a death.
@@ -117,8 +119,8 @@ box('ward', H.x - H.half, H.x + H.half, -384.6, -384, H.castle + 4.4, 4.4);
 box('hull', H.x - 6, H.x + 4, -344, -343.4, -49, 1); box('hull', H.x - 12, H.x - 4, -365, -364.4, -49, 1);
 k.go('fight', -60, -50, -340); k.go('fight', -62, -50, -350); k.go('run', -66, -50, -347);
 box('hull', -69.5, -66.5, -353, -350, -42, 8.5, true); k.go('climb', -68, -42, -351.5);
-box('hull', -64, -59.6, -354, -349.6, -41.4, 0.8); k.go('run', -61.4, -41.4, -352);
-box('hull', -57, -54, -353.6, -350, -41, 0.8); k.go('run', -55.4, -41, -351.8);
+// A loose yard swings from mast to mast as the barge heaves. Board it, and be carried across.
+k.ride(k.mover(box('hull', -65, -61.4, -353.8, -350, -41.6, 0.8), [at(0, 0, 0), at(8.4, 0, 0)], { id: 'yard', speed: 1.9, pause: 2.2 }), 1);
 box('hull', -51.4, -48.4, -353.4, -350.4, -34, 16.5, true); k.go('climb', -50, -34, -351.9);
 box('hull', -56, -52, -361, -357.6, -35, 0.8); k.go('run', -54, -35, -359.6);
 box('hull', -60.5, -56.5, -368, -364.6, -36.6, 0.8); k.go('run', -58.5, -36.6, -366.4);
@@ -149,18 +151,17 @@ export default level(k, {
     // None over the two short hops at the end: a sting in mid-leap is a death nobody earned.
     { id: 'hornets2', every: 2, warn: 0.95, radius: 2.6, damage: 12, zone: zone(9, R + 1, -182, 162, 5, 20) },
     ...open.map((e, i) => ({ id: `lee${i}`, every: 1.5, warn: 0.95, radius: 2.6, damage: 12, zone: zone((e.x0 + e.x1) / 2, S.y + 1, (e.z0 + e.z1) / 2, e.x1 - e.x0, 5, e.z1 - e.z0) })),
-    { id: 'oar', every: 3.6, warn: 1.4, radius: 3.4, damage: 18, zone: zone(H.x, H.deck + 1, -350, 26, 4, 44) },
+    { id: 'oar', every: 5, warn: 1.4, radius: 3.4, damage: 16, zone: zone(H.x, H.deck + 1, -350, 26, 4, 44) },
   ],
   enemies: [
     { id: 'a1', kind: 'umbra', p: at(88, -42, -134), yaw: 0, group: 'first' },
-    { id: 'a2', kind: 'umbra', p: at(82, -42, -139), yaw: 3, group: 'pair', dormant: true }, { id: 'a3', kind: 'umbra', p: at(96, -42, -138), yaw: 3, group: 'pair', dormant: true },
+    { id: 'a2', kind: 'umbra', p: at(84, -42, -137), yaw: 3, group: 'pair', dormant: true },
     { id: 'm1', kind: 'umbra', p: at(9, -44, -142), yaw: 1.5, group: 'watch', patrol: [at(9, -44, -141), at(7, -44, -151)] }, { id: 'm2', kind: 'umbra', p: at(-8, -44, -150), yaw: 1.5, group: 'hall', dormant: true }, { id: 'm3', kind: 'umbra', p: at(-4, -44, -134), yaw: 1.5, group: 'hall', dormant: true },
-    { id: 'm4', kind: 'brute', p: at(-9, -44, -136), yaw: -1, group: 'hall2', dormant: true }, { id: 'm5', kind: 'umbra', p: at(-10, -44, -160), yaw: -1, group: 'hall2', dormant: true },
-    { id: 't1', kind: 'umbra', p: at(50, -34, -163), yaw: 0, group: 'tower' }, { id: 't2', kind: 'umbra', p: at(50, -34, -157.5), yaw: 3.1, group: 'tower' },
+    { id: 'm4', kind: 'brute', p: at(-9, -44, -136), yaw: -1, group: 'hall2', dormant: true },
+    { id: 't1', kind: 'umbra', p: at(50, -34, -163), yaw: 0, group: 'tower' },
     { id: 'c1', kind: 'umbra', p: at(-66, -50, -350), yaw: 3.1, group: 'crew1', dormant: true }, { id: 'c2', kind: 'umbra', p: at(-54, -50, -350), yaw: 3.1, group: 'crew1', dormant: true },
-    { id: 'c3', kind: 'umbra', p: at(-70, -50, -362), yaw: 3.1, group: 'crew2', dormant: true }, { id: 'c4', kind: 'umbra', p: at(-50, -50, -362), yaw: 3.1, group: 'crew2', dormant: true },
-    { id: 'c6', kind: 'umbra', p: at(-60, -50, -368), yaw: 3.1, group: 'crew2', dormant: true },
-    { id: 'c7', kind: 'brute', p: at(-62.6, H.castle, -379.4), yaw: 0, group: 'crew3' }, { id: 'c8', kind: 'umbra', p: at(-57.2, H.castle, -379.2), yaw: 0, group: 'crew3' },
+    { id: 'c3', kind: 'umbra', p: at(-70, -50, -362), yaw: 3.1, group: 'crew2', dormant: true },
+    { id: 'c7', kind: 'brute', p: at(-60, H.castle, -379.6), yaw: 3.1, group: 'crew3', dormant: true },
   ],
   triggers: [
     { id: 'start', actions: [{ do: 'objective', text: 'Follow the broken road to the Gate' }, { do: 'hint', text: 'Hold sprint. Run at an edge and you will leap it' }] },
@@ -172,11 +173,11 @@ export default level(k, {
     { id: 'land', zone: zone(0, -45, -82, 26, 4, 24), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.neutrals' }, { do: 'objective', text: 'Cross the ring of the neutrals' }] },
     { id: 'enter', zone: zone(-9, R + 1, -110, 62, 4, 18), actions: [{ do: 'strikes', id: 'hornets', on: true }, { do: 'hint', text: 'Run with them. The wasps settle on whoever stands still' }] },
     { id: 'ridge', zone: zone(89, -41, -132, 22, 4, 20), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Fight clear of the ridge' }, { do: 'hint', text: 'Parry as the blade falls, then strike' }] },
-    { id: 'pair', cleared: 'first', actions: [{ do: 'spawn', group: 'pair' }] },
+    { id: 'pair', cleared: 'first', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'pair' }] },
     { id: 'west', cleared: 'pair', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go west along the ridge, above the running' }] },
     { id: 'perch', zone: zone(12, -37, -146, 5, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Take the hall below' }, { do: 'hint', text: 'Attack from above, before you are seen' }] },
     { id: 'hall', cleared: 'watch', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'hall' }, { do: 'objective', text: 'Hold the floor' }] },
-    { id: 'hall2', cleared: 'hall', actions: [{ do: 'spawn', group: 'hall2' }, { do: 'hint', text: 'You cannot parry the great ones. Dodge, then strike' }] },
+    { id: 'hall2', cleared: 'hall', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'hall2' }, { do: 'hint', text: 'You cannot parry the great ones. Dodge, then strike' }] },
     { id: 'hall3', cleared: 'hall2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the tower in the pit' }] },
     { id: 'east', zone: zone(29, -42, -158.5, 17, 4, 8), actions: [{ do: 'objective', text: 'Climb the tower in the pit' }] },
     { id: 'tower', cleared: 'tower', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
@@ -191,9 +192,10 @@ export default level(k, {
     { id: 'shore', zone: zone(-24, B.y + 1, -262, 40, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb the margin and look for the ferry' }] },
     { id: 'margin', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
     { id: 'aboard', zone: zone(H.x, H.deck + 1, -335, 26, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew1' }, { do: 'objective', text: 'Hold the deck' }] },
-    { id: 'crew2', cleared: 'crew1', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew2' }, { do: 'strikes', id: 'oar', on: true }, { do: 'hint', text: 'He beats with his oar whoever lags behind. Keep moving' }] },
+    { id: 'crew2', cleared: 'crew1', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'crew2' }, { do: 'strikes', id: 'oar', on: true }, { do: 'hint', text: 'He beats with his oar whoever lags behind. Keep moving' }] },
     { id: 'crew3', cleared: 'crew2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the mast to the ferryman' }] },
-    { id: 'yards', after: 'crew3', zone: zone(-58.5, -35.6, -366.3, 4.4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Clear his deck. He will not hear you while they stand' }] },
+    { id: 'yards', after: 'crew3', zone: zone(-58.5, -35.6, -366.3, 4.4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
+    { id: 'crew4', zone: zone(H.x, H.castle + 1, -377, 24, 3, 9), actions: [{ do: 'spawn', group: 'crew3' }, { do: 'objective', text: 'Beat down his deckhand. He will not hear you while it stands' }] },
     { id: 'up', cleared: 'crew3', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Answer the ferryman' }, { do: 'hint', text: 'He cannot be beaten. He can be answered' }] },
     { id: 'answer', zone: zone(H.x, H.castle + 1, -378, 14, 4, 10), cleared: 'crew3', interact: 'Answer him', actions: [{ do: 'strikes', id: 'oar', on: false }, { do: 'cutscene', id: 'gate.swoon' }, { do: 'next', level: 'limbo' }] },
   ],

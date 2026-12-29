@@ -61,15 +61,15 @@ const flesh = (seed: N): N => { const p = positionGeometry as N, blood: N = smoo
 /** Thousands, in two draw calls: the whole run is a function of place in line and time, so the CPU only chooses who is worth drawing, and how finely. */
 const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.52, 0.55, 0.55).mul(smoothstep(35, 170, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
 export function runners(n: number, rand: () => number, lost = false): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
-  const d = new Float32Array(n * 4), near = lost ? 150 : 360, a = runner(wretch(), near, false, lost), b = runner(wretch(true), n, true, lost), p = new Vector3();
+  const d = new Float32Array(n * 4), near = lost ? 150 : 360, a = runner(wretch(), near, false, lost), b = runner(wretch(true), n, true, lost), c = runner(wretch(true, true), n, true, lost), p = new Vector3();
   for (let i = 0; i < n; i++) { const u = rand(); d.set(lost ? [-u * LINE, (rand() - 0.5) * 11.4, rand(), rand()] : [-(RING * 0.009 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
-  const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
-  return { o: [a, b], tick: (eye, dir) => {
-    let i1 = 0, i2 = 0; for (let i = 0; i < n; i++) {
+  const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, gc = c.geometry as InstancedBufferGeometry, C4 = gc.getAttribute('seed') as InstancedBufferAttribute, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
+  return { o: [a, b, c], tick: (eye, dir) => {
+    let i1 = 0, i2 = 0, i3 = 0; for (let i = 0; i < n; i++) {
       if (lost) file(d[i * 4] + (U.lost.value as number), d[i * 4 + 1], p); else ring(d[i * 4] + (U.run.value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42) continue;
-      if (l < 34 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
+      if (l < 34 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else if (l > 62) { for (let k = 0; k < 4; k++) (C4.array as Float32Array)[i3 * 4 + k] = d[i * 4 + k]; i3++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
     }
-    ga.instanceCount = i1; gb.instanceCount = i2; a.visible = i1 > 0; b.visible = i2 > 0; A4.needsUpdate = B4.needsUpdate = true;
+    ga.instanceCount = i1; gb.instanceCount = i2; gc.instanceCount = i3; c.visible = i3 > 0; a.visible = i1 > 0; b.visible = i2 > 0; C4.needsUpdate = A4.needsUpdate = B4.needsUpdate = true;
   } };
 }
 function runner(body: BufferGeometry, n: number, pale = false, lost = false): Mesh {
