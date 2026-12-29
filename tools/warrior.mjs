@@ -7,6 +7,7 @@ const LINE = [[4, 0], [5.6, 0.2], [7.4, -0.15], [9.5, 0.1], [7, 2.6], [8, -2.4]]
 const SHOTS = {
   hurl: { arm: 'spear', men: LINE, keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [1.5, 2.1, 'parry'], [1.7, 1.8, 'attack']], at: [0.3, 0.44, 0.52, 0.62, 0.8, 1.4, 1.95, 2.1], side: 0.9, len: 3 },
   aim: { arm: 'spear', men: LINE, keys: [[0, 0.6, 'parry'], [0.2, 0.8, 'attack']], at: [0.64, 0.7, 0.75, 0.85], side: 0.35, len: 1.8 },
+  aura: { arm: 'blade', men: RING, streak: 25, keys: [[0.1, 0.16, 'attack'], [0.5, 0.56, 'attack'], [0.9, 0.96, 'heavy']], at: [0.3, 1, 1.6], side: 0.1, len: 2 },
   follow: { arm: 'spear', men: [[9, 0, 'big']], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [0.9, 1.5, 'parry'], [1.1, 1.2, 'heavy']], at: [0.6, 1, 1.14, 1.2, 1.28, 1.36, 1.5, 1.7], side: 0.9, len: 2.6 },
   pierce: { arm: 'spear', men: LINE, keys: [[0.1, 0.16, 'attack'], [0.5, 0.56, 'attack'], [0.95, 1, 'heavy']], at: [0.2, 0.34, 0.5, 0.65, 0.8, 1.2, 1.4], side: 1.1, len: 2.4 },
   hook: { arm: 'chain', men: [[8, 0], [9, 1], [9, -1.1]], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [1, 1.06, 'heavy']], at: [0.3, 0.44, 0.56, 0.7, 0.85, 1.1, 1.6], side: 1.1, len: 3 },
@@ -25,7 +26,7 @@ if (await load(opt('level', 'proving'))) {
       S.men.forEach(([f, x, big], i) => { const e = pool[i]; Object.assign(e, { state: 'chase', t: 0, act: null, calm: 0, hp: big ? 100 : 34, yaw: Math.PI, pain: null, common: !big }); e.p = { x, y: 0, z: 1 - f }; });
       s.warrior.canto.clear(); if (S.lines) { s.warrior.canto.lines = [...S.lines]; s.warrior.canto.t = 3; }
       window.__s = S; window.__t0 = null; g.bot = { think: () => { const t = s.time - (window.__t0 ?? s.time), i = { mx: 0, mz: 0, sprint: false }; s.fight.token = 99; P.hp = 100; if (window.__t0 !== null) { for (const [a, b, k] of S.keys) if (t >= a && t < b) i[k] = true; } return i; } };
-      if (S.fov) g.rail.opts.fov = S.fov; g.steady.during = () => {}; for (let k = 0; k < 420; k++) { P.p = { x: 0, y: 0, z: 1 }; if (S.lines) s.warrior.canto.t = 3; S.men.forEach(([f, x], i) => { const e = window.__pool[i]; e.p = { x, y: 0, z: 1 - f }; e.yaw = Math.atan2(x, -f) + Math.PI; e.state = 'chase'; e.act = null; }); g.rail.yaw = S.side; g.frame(1 / 60); } window.__t0 = s.time;
+      if (S.fov) g.rail.opts.fov = S.fov; g.steady.during = () => {}; for (let k = 0; k < 420; k++) { P.p = { x: 0, y: 0, z: 1 }; if (S.streak) Object.assign(P.streak, { n: S.streak, t: 9, tier: 3 }); if (S.lines) s.warrior.canto.t = 3; S.men.forEach(([f, x], i) => { const e = window.__pool[i]; e.p = { x, y: 0, z: 1 - f }; e.yaw = Math.atan2(x, -f) + Math.PI; e.state = 'chase'; e.act = null; }); g.rail.yaw = S.side; g.frame(1 / 60); } window.__t0 = s.time;
     }, S);
     const times = opt('film', '') ? Array.from({ length: Math.round(S.len * 30) }, (_, i) => i / 30) : S.at;
     for (const [i, t] of times.entries()) {
