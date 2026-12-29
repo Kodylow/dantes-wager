@@ -5,7 +5,7 @@ import { DT } from '../math.ts';
 /** Every number of the states. Seconds, and shares of 1. */
 export const S = {
   /** How long it holds once full. `chilled` never holds: it becomes `frozen`. */
-  hold: { burning: 4, chilled: 0, frozen: 2.2, soaked: 8, bound: 1.6, dazzled: 2.4, dread: 6, wound: 12 } as Record<Status, number>,
+  hold: { burning: 4, chilled: 0, frozen: 3, soaked: 8, bound: 1.6, dazzled: 2.4, dread: 6, wound: 12 } as Record<Status, number>,
   /** Share lost each second while nothing feeds it. */
   fade: 0.22,
   /** Health a second. */
@@ -15,7 +15,7 @@ export const S = {
   /** Soaked: how much faster cold gathers. */
   wet: 2,
   /** A blow that staggers, on a frozen body: extra damage and poise. */
-  shatter: { dmg: 45, poise: 80 },
+  shatter: { dmg: 60, poise: 80 },
   /** Shorter each time the same state takes the same body again within a fight. */
   tire: 0.65,
 } as const;
