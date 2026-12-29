@@ -1,4 +1,4 @@
-import { NoToneMapping, RenderPipeline, Vector4, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { DataTexture, HalfFloatType, NoToneMapping, RenderPipeline, RGBAFormat, Vector4, type Texture, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Sim } from '../sim/sim.ts';
 import type { Mood } from '../sim/types.ts';
@@ -7,8 +7,8 @@ import { Feel } from './post/feel.ts';
 import { Grade, luma } from './post/grade.ts';
 import { blurAt, coc } from './post/lens.ts';
 import { Eye, makeMeter, shaftAt, Shafts } from './post/light.ts';
-import { engrave, hatchPage } from './post/ink.ts';
-import { pass, uniform } from 'three/tsl';
+import { engrave, engraved, hatchPage } from './post/ink.ts';
+import { pass, texture, uniform } from 'three/tsl';
 import { tsl, type N } from './post/nodes.ts';
 import { readQuality, saveQuality, SETTINGS, type Quality } from './post/quality.ts';
 export type { Quality } from './post/quality.ts';
@@ -28,8 +28,13 @@ export class Post {
   figures: { x: number; y: number; z: number; r: number }[] | null = null;
   /** Sharp distance in metres and strength 0..1. Null, as in play, costs nothing. */
   focus: { dist: number; amount: number } | null = null;
+  private still = Object.assign(new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType), { needsUpdate: true }); private bend = texture(this.still) as N;
+  /** Screen bending for heat and shock: a half-float texture whose red and green are offsets as a fraction of the screen, y down. Null: none. */
+  get warp(): Texture | null { return this.bend.value === this.still ? null : this.bend.value; } set warp(t: Texture | null) { this.bend.value = t ?? this.still; }
+  /** Depth of the scene as a node, for effects drawn after it. Changes when the quality does. */
+  depth: N = null;
   private shafts: Shafts | null = null; private pupil: Eye | null = null; private renderer: WebGPURenderer; private scene: Scene; private cam: PerspectiveCamera; private q: Quality; private time = 0; private eye: number | null = null;
-  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: uniform(1), seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
+  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: engraved, seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
   constructor(r: WebGPURenderer, scene: Scene, cam: Camera, quality: Quality = readQuality()) {
     this.renderer = r; this.scene = scene; this.cam = cam as PerspectiveCamera; this.q = quality; r.toneMapping = NoToneMapping; // the curve is ours, below
     let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; const p = new URLSearchParams(location.search).get('post'); this.split = p === 'off' ? 1 : p === 'split' ? 0.5 : 0; } catch { /* no DOM */ }
@@ -43,7 +48,7 @@ export class Post {
   setQuality(q: Quality) { saveQuality(q); if (q === this.q) return; this.q = q; this.free(); this.build(); this.rp.needsUpdate = true; }
   private build() {
     const s = SETTINGS[this.q], { u, grade: g, cam } = this, sp = pass(this.scene, cam); sp.setResolutionScale(s.scale); this.parts.push(sp);
-    const colour = sp.getTextureNode('output') as N, depth = sp.getTextureNode('depth') as N;
+    const colour = sp.getTextureNode('output') as N, depth = this.depth = sp.getTextureNode('depth') as N;
     const inv = uniform(cam.projectionMatrixInverse), world = uniform(cam.matrixWorld) as N, projY = uniform(1).onRenderUpdate(() => cam.projectionMatrix.elements[5]) as N, far = uniform(1).onRenderUpdate(() => cam.far) as N, aspect = screenSize.x.div(screenSize.y) as N;
     const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate();
     const glow = bloom(colour, 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
@@ -52,7 +57,7 @@ export class Post {
     const eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N, shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, (p: N): N => world.mul(vec4(viewAt(p), 1)).xyz, eyeAt) : null; if (shafts) this.parts.push(shafts);
     const bodies = uniformArray(this.bodies, 'vec4') as N;
     this.rp.outputNode = Fn(() => {
-      const p = screenUV, px = vec2(1).div(screenSize), raw = colour.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
+      const p = screenUV.add(this.bend.sample(screenUV).xy).clamp(0.0005, 0.9995).toVar(), px = vec2(1).div(screenSize), raw = colour.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
       const w = (world.mul(vec4(v, 1))).xyz.toVar(), eye = (world.mul(vec4(0, 0, 0, 1))).xyz, ray = normalize(w.sub(eye)).toVar(), solid = (float(1).sub(smoothstep(far.mul(0.6), far.mul(0.9), dist))).toVar();
       const body = float(0).toVar();
       for (let i = 0; i < BODIES; i++) { const b = bodies.element(i), d = w.sub(b.xyz); body.assign(max(body, (float(1).sub(smoothstep(b.w.mul(0.85), b.w, length(d.xz)))).mul(smoothstep(0.03, 0.1, d.y)).mul(float(1).sub(smoothstep(b.w.mul(2.9), b.w.mul(3.1), d.y))).mul(b.w.greaterThan(0).select(1, 0)))); }
@@ -62,7 +67,7 @@ export class Post {
       if (s.contour) {
         // 1/z is linear across any flat face, so its second difference is zero except at an edge. Positive means the world falls away behind.
         const iz = (q: N): N => float(1).div(zAt(q)), o = px.mul(1.25), sum = iz(p.add(vec2(o.x, 0))).add(iz(p.sub(vec2(o.x, 0)))).add(iz(p.add(vec2(0, o.y)))).add(iz(p.sub(vec2(0, o.y))));
-        const drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = smoothstep(0.012, 0.12, drop).mul(solid).mul(crisp).mul(exp(dist.div(-70)));
+        const drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = smoothstep(0.012, 0.12, drop).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
         c.addAssign(mix(g.haze.mul(2), g.light.mul(0.05), 0.7).mul(lip).mul(mix(0.6, 0.3, body)).add(c.mul(lip).mul(mix(0.5, 0.25, body))));
       }
       // Depth pools below the traveller, so a drop reads as a drop. Capped: a landing must stay visible through it.
@@ -115,5 +120,5 @@ export class Post {
     this.pupil?.look(this.cam, dt); this.rp.render(); this.pupil?.adapt(this.renderer);
   }
   private free() { for (const p of this.parts) p.dispose(); this.parts = []; }
-  dispose() { this.free(); this.rp.dispose(); }
+  dispose() { this.free(); this.still.dispose(); this.rp.dispose(); }
 }
