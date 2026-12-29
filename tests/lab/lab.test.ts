@@ -25,7 +25,7 @@ describe('the five players', () => {
 describe('the lab catches a bad level', () => {
   it('a gap nobody can cross is broken, and the place is named', () => { const l = gap(), s = says(l, all(l)); expect(s).toMatch(/broken: expert fails 3 of 3 runs near \(/); expect(s).toMatch(/fell out of the world/); });
   it('a slaughter is reported as a death spot with its killer', () => { const l = arena(5), runs = all(l); expect(runs.flatMap(r => r.deaths).length).toBeGreaterThan(0); expect(says(l, runs)).toMatch(/death spot near .*killed by brute/); });
-  it('a trigger nobody can reach is named', () => { const l = arena(1); expect(says(l, all(l, 1))).toContain('no player ever set off: never'); });
+  it('a trigger nobody can reach is named', () => { const l = arena(1); expect(says(l, all(l, 1))).toContain('nobody set off, which is fine for secrets and other answers: never'); });
   it('a crash in the sim is broken, not a crash of the lab', () => { const l = gap(); Object.defineProperty(l, 'winds', { get() { throw new Error('boom'); } }); const r = observe(l, 'expert', 1); expect(r.why).toBe('crash'); expect(says(l, [r])).toContain('broken: crash: boom'); });
   it('an impossible number is broken', () => { const l = gap(); l.winds.push({ zone: zone(0, 0, 0, 99, 99, 99), dir: at(NaN, 0, 0), strength: 1, period: 1, on: 1, phase: 0 }); expect(says(l, [observe(l, 'expert', 1)])).toContain('broken: player state is not a number'); });
 });
@@ -51,7 +51,8 @@ describe('what bots walk past', () => {
     expect(observe(field({}), 'expert', 1).why).toBe('the route ends before the exit');
     const k = new Kit(); k.slab(0, 0, 0, 4, 10, 1); k.slab(0, 0, -20, 4, 10, 1); k.go('gust', 0, 0, -20); expect(observe(build(k, { triggers: [exit(-20)] }), 'expert', 1).why).toBe('waited for wind that never came');
   });
-  it('a wall stops the wanderer, not the clock', () => { const l = field({ triggers: [exit(-36)] }); l.solids.push({ id: 'w', c: at(0, 5, -16), h: at(9, 6, 1), yaw: 0 }); expect(observe(l, 'wanderer', 1).why).toBe('stuck'); });
+  it('a wall stops the wanderer, not the clock', () => { const l = field({ triggers: [exit(-36)] }); l.solids.push({ id: 'w', c: at(0, 5, -16), h: at(9, 6, 1), yaw: 0 }); expect(observe(l, 'wanderer', 1).why).toMatch(/^stuck, but could get back to point/); });
+  it('a pit with no way out is a trap', () => { const k = new Kit(); k.slab(0, 0, 0, 8, 10, 7); k.slab(0, -6, -16, 8, 24, 1); for (const x of [-5, 5]) k.slab(x, 4, -14, 2, 50, 11); k.slab(0, 0, -33, 8, 10, 7); for (const z of [-2, -30, -31, -32, -33]) k.go('run', 0, 0, z); expect(observe(build(k, { triggers: [exit(-33)] }), 'novice', 1).why).toMatch(/^trapped, no way back found/); });
   it('a run that ends in a fall is placed where the player last stood', () => { const l = gap(); expect(observe(l, 'expert', 1, 240).end.y).toBeGreaterThan(-1); });
   it('a place that kills only one kind of player is still a death spot', () => {
     const l = field({ triggers: [exit(-36)] }), base = observe(l, 'expert', 1), runs = KINDS.flatMap(kind => Array.from({ length: kind === 'expert' ? 20 : 10 }, (_, i): Run => ({ ...base, kind, seed: i, deaths: kind === 'novice' ? [{ p: at(0, 0, -9), time: 1, point: 1, why: 'w' }] : [] })));

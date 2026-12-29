@@ -1,0 +1,108 @@
+import { BufferAttribute, BufferGeometry, FrontSide, MeshBasicNodeMaterial, SphereGeometry, type Mesh, type Scene } from 'three/webgpu';
+import { attribute, cameraPosition, float, Fn, max, mix, normalize, normalGeometry, positionGeometry, positionWorld, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import type { Level } from '../sim/types.ts';
+import { rng } from '../sim/math.ts';
+import { drawn, Env, glaze, noise, ramp } from './fx/env.ts';
+
+const SEG = 384, ROWS = 132, FOLLOW = 0.93;
+/** Profile of the pit, bottom to top: radius and height. Hell is a funnel cut in steps, closed above by the vault of the earth. */
+function profile(rand: () => number) {
+  const out: [number, number, number][] = [[0, -224, 0], [130, -219, 0], [250, -210, 0], [300, -196, 0]]; let r = 330, y = -190;
+  for (let i = 0; i < 7; i++) { const h = 34 + rand() * 30, lean = 5 + rand() * 8, step = 13 + rand() * 14; out.push([r, y, 1], [r + lean, y + h * 0.8, 1], [r + lean - 3, y + h, 1]); r += lean + step; y += h + 3; out.push([r, y, 0]); }
+  out.push([r + 4, y + 60, 1], [r - 60, y + 130, 0.8], [r - 190, y + 185, 0.6], [r - 330, y + 215, 0.5], [0, y + 225, 0.5]); return out;
+}
+/** Hell seen from inside: stepped cliffs, broken stacks, smoke hung between them, and fire far below.
+ *  It trails the eye at 93%, so it has parallax yet can never be reached. Three draws. */
+export class Sky {
+  meshes: Mesh[]; private env: Env; private scene: Scene;
+  constructor(scene: Scene, env: Env, level: Level) {
+    this.scene = scene; this.env = env; let seed = 7; for (const c of level.id) seed = Math.imul(seed, 31) + c.charCodeAt(0);
+    let low = Infinity; for (const s of level.solids) low = Math.min(low, s.c.y + s.h.y); if (!Number.isFinite(low)) low = level.spawn.y;
+    this.meshes = [this.cliffs(rng(seed)), this.smoke(), this.abyss(low - 14)]; scene.add(...this.meshes);
+  }
+  dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
+
+  private cliffs(rand: () => number) {
+    const pos: number[] = [], ao: number[] = [], ix: number[] = [], P = 64, cell = Float32Array.from({ length: P * P }, rand);
+    /** Value noise that repeats every P in x, so the ring has no seam. */
+    const vn = (x: number, y: number) => { const a = Math.floor(x), b = Math.floor(y), s = (t: number) => t * t * (3 - 2 * t), u = s(x - a), w = s(y - b), at = (i: number, j: number) => cell[(((j % P) + P) % P) * P + (((i % P) + P) % P)], l = at(a, b) + (at(a + 1, b) - at(a, b)) * u, h = at(a, b + 1) + (at(a + 1, b + 1) - at(a, b + 1)) * u; return l + (h - l) * w; };
+    const ridge = (x: number, y: number) => 1 - Math.abs(vn(x, y) * 2 - 1), prof = profile(rand);
+    const lens = [0]; for (let i = 1; i < prof.length; i++) lens.push(lens[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
+    const push = (x: number, y: number, z: number, c: number) => { pos.push(x, y, z); ao.push(c); };
+    for (let j = 0; j <= ROWS; j++) {
+      const d = j / ROWS * lens[lens.length - 1]; let k = 1; while (k < prof.length - 1 && lens[k] < d) k++;
+      const t = (d - lens[k - 1]) / (lens[k] - lens[k - 1] || 1), r0 = prof[k - 1][0] + (prof[k][0] - prof[k - 1][0]) * t, y0 = prof[k - 1][1] + (prof[k][1] - prof[k - 1][1]) * t, wall = prof[k - 1][2] + (prof[k][2] - prof[k - 1][2]) * t;
+      for (let i = 0; i <= SEG; i++) {
+        // Buttresses, ribs on the buttresses, cracks in the ribs. Whole reaches of each ledge have fallen away.
+        const u = i / SEG, a = u * Math.PI * 2, warp = u * 32 + vn(u * 16, y0 * 0.012) * 1.6, butt = ridge(warp, y0 * 0.004) ** 1.5, rib = ridge(warp * 3.0, y0 * 0.011 + 9), crack = vn(warp * 8, y0 * 0.03), fallen = Math.max(0, vn(u * 32, 40 + k * 3) - 0.5) * 2;
+        const cut = (butt * 62 + rib * 19 + crack * 9) * (0.3 + wall * 0.7), close = Math.min(1, r0 / 260), r = r0 - (cut - 30) * close + (vn(u * 8, y0 * 0.004 + 20) - 0.5) * 90 * close, y = y0 - (1 - wall) * fallen * 34 + (vn(u * 16, 11) - 0.5) * 46 * close + (rib - 0.5) * 9 * close;
+        push(Math.sin(a) * r, y, Math.cos(a) * r, Math.min(1, 0.12 + butt * 0.5 + rib * 0.42));
+      }
+    }
+    for (let j = 0; j < ROWS; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + SEG + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+    // Free-standing stacks: the middle distance that gives the far wall its size.
+    for (let n = 0; n < 34; n++) {
+      const a = (n + rand() * 0.8) / 34 * Math.PI * 2, R = 225 + rand() * 110, foot = -215, top = -60 + rand() ** 2 * 230, wide = 10 + rand() * 20, bx = Math.sin(a) * R, bz = Math.cos(a) * R, lx = (rand() - 0.5) * 30, lz = (rand() - 0.5) * 30, S = 26, H = 34, base = pos.length / 3, s0 = rand() * 50;
+      for (let j = 0; j <= H; j++) for (let i = 0; i <= S; i++) {
+        const v = j / H, q = (i % S) / S * Math.PI * 2, cx = Math.cos(q), cz = Math.sin(q), flute = ridge(cx * 2.6 + s0, cz * 2.6 + v * 1.4), jag = vn(cx * 1.3 + s0, cz * 1.3 + v * 5), step = Math.floor(v * 5 + vn(cx + s0, cz + 7) * 1.5) / 5;
+        // Straight sheer sides that lose a bite at every step, and a crown of several broken teeth.
+        const r = wide * (1.75 - step * 1.2) * (0.62 + flute * 0.45 + jag * 0.35) * (j === H ? 0.02 : 1), crown = Math.min(1, v * 1.06) * (0.78 + 0.22 * vn(cx * 1.7 + s0, cz * 1.7 + 3) * (v > 0.5 ? 1.4 : 1));
+        push(bx + lx * v * v + cx * r, foot + (top - foot) * crown, bz + lz * v * v - cz * r, 0.15 + flute * 0.55 + jag * 0.3);
+      }
+      for (let j = 0; j < H; j++) for (let i = 0; i < S; i++) { const c = base + j * (S + 1) + i, d = c + S + 1; ix.push(c, c + 1, d, d, c + 1, d + 1); }
+    }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('cave', new BufferAttribute(new Float32Array(ao), 1)); g.setIndex(ix); g.computeVertexNormals();
+    // Weld the lighting across the seam where the ring meets itself.
+    const nr = g.getAttribute('normal'); for (let j = 0; j <= ROWS; j++) { const a = j * (SEG + 1), b = a + SEG, x = nr.getX(a) + nr.getX(b), y = nr.getY(a) + nr.getY(b), z = nr.getZ(a) + nr.getZ(b), l = Math.hypot(x, y, z) || 1; nr.setXYZ(a, x / l, y / l, z / l); nr.setXYZ(b, x / l, y / l, z / l); }
+    const E = this.env, m = new MeshBasicNodeMaterial(); m.fog = false; m.side = FrontSide;
+    const cave = varying(attribute('cave', 'float')), nrm = varying(normalGeometry), l = varying(positionGeometry);
+    m.positionNode = Fn(() => positionGeometry.add(cameraPosition.mul(FOLLOW)))();
+    m.colorNode = Fn(() => {
+      // Projected on whichever axis the face looks along, so strokes never smear.
+      const onX = nrm.z.abs().sub(nrm.x.abs()).mul(2.5).add(0.5).clamp(0, 1).toVar();
+      const cut = (kx: number, ky: number) => mix(noise().sample(vec2(l.z.mul(kx), l.y.mul(ky))), noise().sample(vec2(l.x.mul(kx).add(0.5), l.y.mul(ky))), onX);
+      const grain = cut(0.021, 0.0052).toVar(), beds = cut(0.004, 0.021).toVar(), fine = cut(0.085, 0.024).toVar();
+      const n = normalize(nrm.add(vec3(grain.r.add(fine.r).sub(1), beds.r.sub(0.5).mul(1.2), grain.g.add(fine.g).sub(1)).mul(0.6))), sun = max(n.dot(E.keyDir), 0).toVar(), under = max(n.y.negate().mul(0.5).add(0.45), 0);
+      // Engraved, not painted: tone is carried by how wide the strokes are cut.
+      const tone = sun.mul(cave).mul(1.15).add(0.05).toVar(), stroke = ramp(tone.oneMinus(), tone.oneMinus().add(0.42), grain.b.mul(0.4).add(beds.b.mul(0.25)).add(fine.b.mul(0.38)));
+      const rock = mix(E.sky.mul(0.25), E.fog.mul(0.6).add(E.key.mul(0.26)), stroke.mul(0.7).mul(cave.add(0.2)).add(tone.mul(0.3)));
+      const fire = E.accent.mul(under).mul(ramp(-60, -205, l.y)).mul(cave).mul(grain.b.mul(0.8).add(0.35)).mul(0.5);
+      // Air between: thicker with distance and depth. The vault goes to black.
+      const d = positionWorld.distance(cameraPosition), haze = d.div(400).pow(2).negate().exp().oneMinus().mul(ramp(240, -60, l.y).mul(0.65).add(0.35)), dark = ramp(90, 330, l.y);
+      return vec4(mix(mix(rock.add(fire), E.fog.mul(0.92), haze), E.sky.mul(0.5), dark.mul(0.88)), 1);
+    })();
+    return drawn(g, m, -10);
+  }
+  /** Smoke and ember light hanging between the eye and the cliffs. */
+  private smoke() {
+    const E = this.env, m = glaze(), dir = varying(positionGeometry); m.positionNode = Fn(() => positionGeometry.mul(215).add(cameraPosition))();
+    m.colorNode = Fn(() => {
+      const d = normalize(dir).toVar(), h = d.y, t = E.clock, U = uv(), lay = (kx: number, ky: number, vx: number, vy: number, o: number) => noise().sample(vec2(U.x.mul(kx).add(t.mul(vx)), U.y.mul(ky).add(t.mul(vy)).add(o)));
+      const a = lay(3, 2.2, 0.0022, 0.0006, 0).toVar(), b = lay(5, 5, -0.0035, 0.0012, 0.37).toVar(), rim = noise().sample(vec2(U.x.mul(3).add(t.mul(0.0022)).add(0.02), U.y.mul(2.2).add(t.mul(0.0006)).add(0.05))).r;
+      // Long banks lying near the horizon, and a pall under the vault.
+      const bank = ramp(0.42, 0.85, a.r.mul(0.65).add(b.r.mul(0.35)).add(ramp(0.3, 0, h.abs()).mul(0.14))).mul(ramp(-0.75, -0.1, h)).mul(ramp(0.75, 0.05, h)), pall = ramp(0.4, 0.9, a.g.mul(0.5).add(b.g.mul(0.5))).mul(ramp(0.25, 0.8, h)).mul(0.8);
+      const facing = d.dot(E.keyDir).max(0).toVar(), lit = a.r.sub(rim).mul(2.2).add(0.45).clamp(0, 1.3), breach = facing.pow(7), body = mix(E.fog.mul(0.5), E.fog.mul(0.95).add(E.key.mul(0.16)), lit).add(E.key.mul(breach).mul(lit).mul(0.45));
+      const cover = bank.mul(0.62).add(pall.mul(0.55)).min(0.9);
+      // Fire in the depth, seen as light on smoke. One great shaft of the level's key light.
+      const coal = E.accent.mul(ramp(0.02, -0.55, h)).mul(ramp(0.35, 0.85, b.r)).mul(0.2), shaft = E.key.mul(breach.mul(0.16).add(facing.pow(28).mul(0.4))).mul(a.g.mul(0.7).add(0.5)), level = E.fog.mul(ramp(0.16, 0, h.abs())).mul(0.25);
+      return vec4(mix(body, E.sky.mul(0.6), pall.mul(ramp(0.2, 0.7, h))).mul(cover).add(coal).add(shaft).add(level), cover);
+    })();
+    return drawn(new SphereGeometry(1, 40, 24), m, -8);
+  }
+  /** The floor that is not there: a slow sea of smoke below the lowest footing, with fire in its cracks. */
+  private abyss(y: number) {
+    const E = this.env, m = glaze(), pos: number[] = [], ix: number[] = [], S = 48, R = [0, 12, 40, 100, 205];
+    for (let layer = 0; layer < 3; layer++) { const b = pos.length / 3; for (const r of R) for (let i = 0; i <= S; i++) pos.push(Math.cos(i / S * 6.2831853) * r, layer, Math.sin(i / S * 6.2831853) * r); for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < S; i++) { const a = b + j * (S + 1) + i, c = a + S + 1; ix.push(a, c, a + 1, a + 1, c, c + 1); } }
+    ix.reverse(); // deepest sheet first
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(ix); const sheet = varying(positionGeometry.y);
+    // Sheet 0 is the highest. Index order draws 2, 1, 0.
+    m.positionNode = Fn(() => vec3(positionGeometry.x.add(cameraPosition.x), float(y).sub(positionGeometry.y.mul(15)), positionGeometry.z.add(cameraPosition.z)))();
+    m.colorNode = Fn(() => {
+      const p = positionWorld.xz, t = E.clock, k = sheet, at = p.mul(k.mul(-0.0016).add(0.0085)).add(vec2(t.mul(0.004).mul(k.sub(1.3)), t.mul(0.0025))).add(k.mul(0.37)), n = noise().sample(at).toVar(), fine = noise().sample(at.mul(3.1).sub(t.mul(0.003))).toVar(), up = noise().sample(at.add(vec2(E.keyDir.x, E.keyDir.z).mul(0.03))).r;
+      const d = p.distance(cameraPosition.xz), far = ramp(150, 55, d), body = ramp(0.3, 0.75, n.r.mul(0.7).add(fine.r.mul(0.3))), cover = body.mul(far).mul(ramp(2, 14, positionWorld.distance(cameraPosition))).mul(0.85).toVar();
+      const lit = n.r.sub(up).mul(2).add(0.4).clamp(0, 1.2), glow = E.accent.mul(ramp(0.5, 0.15, n.r)).mul(ramp(0.35, 0.8, fine.b)).mul(k.mul(0.15).add(0.02)).mul(far);
+      return vec4(mix(E.fog.mul(0.55), E.fog.mul(1).add(E.key.mul(0.1)), lit).mul(cover).add(glow), cover);
+    })();
+    return drawn(g, m, -6);
+  }
+}

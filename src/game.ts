@@ -6,6 +6,7 @@ import { SCENES } from './story/index.ts';
 import type { Scene as Story } from './story/types.ts';
 import { Stage } from './render/stage.ts';
 import { Rail } from './render/camera.ts';
+import { GuardianRigs } from './render/guardians/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { makeEnemy, makeFigure, makePlayer, type Rig } from './render/characters.ts';
@@ -19,14 +20,14 @@ const recall = (): Record<string, string> => { try { return JSON.parse(localStor
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
-  private me!: Rig; private foes = new Map<string, Rig>(); private cast = new Map<string, Rig>(); private acc = 0; private prev = new Vector3(); private scene: { s: Story; i: number; t: number; choosing: boolean } | null = null;
+  private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private cast = new Map<string, Rig>(); private acc = 0; private prev = new Vector3(); private scene: { s: Story; i: number; t: number; choosing: boolean } | null = null;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   async init() { await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
   resize() { this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   load(id: string, seed = 1) {
-    if (this.sim) { this.fx.dispose(); this.post.dispose(); this.stage.dispose(); }
+    if (this.sim) { this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
     const l = LEVELS[id] ?? LEVELS.gym; this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
-    this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.cast.clear(); this.scene = null; this.bot = null; this.acc = 0;
+    this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.cast.clear(); this.scene = null; this.bot = null; this.acc = 0;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.rail.snap(this.sim.player.p, l.yaw); this.prev.copy(this.sim.player.p as Vector3); try { if (id !== 'gym') localStorage.setItem('inferno.level', id); } catch { /* private mode */ }
   }
@@ -37,15 +38,15 @@ export class Game {
       if (s.cutscene) this.play(dt);
       else {
         this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.acc += dt;
-        const inp = this.bot ? null : this.ctl.read(this.rail.yaw, dt);
-        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else this.load(n); }); } } }
+        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, dt), look: this.rail.yaw };
+        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else this.load(n); }); } } for (const e of s.guardians.events) this.guardians.event(e); }
       }
     }
     const k = this.acc / DT, p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
-    this.me.root.position.copy(p); this.me.root.rotation.y = s.player.yaw; this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !s.cutscene;
+    this.me.root.position.copy(p); this.me.root.rotation.y = s.player.yaw; this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !s.cutscene && this.rail.fade < 0.9;
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !s.cutscene && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); g.root.position.set(e.p.x, e.p.y, e.p.z); g.root.rotation.y = e.yaw; g.enemy?.(e, dt); }
     if (!s.cutscene) this.rail.follow(s, p, dt);
-    this.stage.update(s.player.p, s.level, performance.now() / 1000, dt, s, this.onScreen()); this.fx.update(s, dt); this.audio.update(s, dt); this.hud.update(s, dt); this.post.render(s, dt);
+    this.stage.update(s.player.p, s.level, performance.now() / 1000, dt, s, this.onScreen()); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); this.post.render(s, dt);
   }
   /** While a choice waits, the last shot stays up, finished. */
   private onScreen() { const c = this.scene; if (!c) return null; const shot = Math.min(c.i, c.s.shots.length - 1); return { id: c.s.id, shot, u: shot < c.i ? 1 : Math.min(1, c.t / c.s.shots[shot].dur) }; }
