@@ -46,7 +46,7 @@ export class Host {
     const rough = src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness); m.roughnessNode = mix(mix(rough, float(0.34), wet.mul(0.75)), float(0.16), frost.mul(0.7));
     // The red eye in the sculpture gives light.
     const eye = smoothstep(0.25, 0.5, base.r.sub(base.g.max(base.b).mul(2.2))), ember = smoothstep(0.55, 0.8, mx_noise_float(rest.mul(18).add(vec3(0, time.mul(0.4), 0))).mul(0.5).add(0.5));
-    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.16))).add(vec3(0.05, 0.06, 0.09).mul(rim.mul(rim).mul(rim)));
+    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.16))).add(vec3(0.13, 0.16, 0.24).mul(rim.mul(rim).mul(rim)));
     this.mesh = new Mesh(g, m); this.mesh.name = name; this.mesh.castShadow = shade || !/near|arms/.test(name); this.mesh.receiveShadow = !shade; /* The near ones throw the shadow of a plain one. */ if (shade) m.colorWrite = m.depthWrite = false; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
