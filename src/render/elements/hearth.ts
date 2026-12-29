@@ -8,8 +8,8 @@ import { chance, ramp, Step } from './gpu.ts';
 import { sceneDistance } from './screen.ts';
 const { attribute, cameraPosition, float, floor, Fn, fract, instanceIndex, mix, mod, normalize, positionGeometry, positionWorld, select, texture, uniform, uv, varying, vec2, vec3 } = tsl;
 
-const COLS = 8, ROWS = 8, CW = 96, CH = 160, FRAMES = COLS * ROWS, MAX = 96, LATTICE = 60, STEP = 1;
-export interface Hearth { x: number; y: number; z: number; /** Width of its bed, metres. */ size: number; /** 0 to 1. */ power: number; seed: number }
+const COLS = 8, ROWS = 8, CW = 96, CH = 160, FRAMES = COLS * ROWS, MAX = 320, LATTICE = 60, STEP = 1;
+export interface Hearth { x: number; y: number; z: number; /** Width of its bed, metres. */ size: number; /** 0 to 1. */ power: number; seed: number; /** Clings to something above the ground, so its foot is torn, not flat. */ high?: boolean }
 
 /**
  * Many fires for the price of one. A single small fire is simulated without end and filmed into the last two seconds of its own life; every
@@ -32,12 +32,12 @@ export class Hearths {
     const p = positionGeometry.xy, flip = select(fract(seed.mul(7.31)).greaterThan(0.5), float(1), float(-1)), tall = p.y.add(0.5), side = normalize(vec3(camRight().x, 0, camRight().z)), sway = this.wind.mul(tall.mul(tall)).mul(size).mul(0.09);
     return at.add(side.mul(p.x.mul(size).mul(flip).mul(1.9))).add(vec3(0, tall.mul(size).mul(3).sub(size.mul(0.12)), 0)).add(sway);
   }
-  private burn(seed: N, power: N): N {
-    const e = tsl.length(positionWorld.sub(cameraPosition)), c = this.frameAt(uv(), fract(seed.mul(3.77)).mul(FRAMES - 6)).toVar(), soft = ramp(0, 0.35, sceneDistance(cameraPosition).sub(e)).mul(0.75).add(0.25), foot = ramp(0, 0.05, uv().y), near = ramp(0.35, 1.4, e); return c.mul(power).mul(soft).mul(foot).mul(near);
+  private burn(seed: N, power: N, high: N = float(0)): N {
+    const e = tsl.length(positionWorld.sub(cameraPosition)), c = this.frameAt(uv(), fract(seed.mul(3.77)).mul(FRAMES - 6)).toVar(), soft = ramp(0, 0.35, sceneDistance(cameraPosition).sub(e)).mul(0.75).add(0.25), foot = ramp(0, mix(float(0.05), float(0.34), high), uv().y), near = ramp(0.35, 1.4, e); return c.mul(power).mul(soft).mul(foot).mul(near);
   }
   private placed() {
     const g = strip(), m = glaze(), s = attribute('hSpot', 'vec4'), f = attribute('hForm', 'vec4'); this.spot.setUsage(DynamicDrawUsage); this.form.setUsage(DynamicDrawUsage); g.setAttribute('hSpot', this.spot); g.setAttribute('hForm', this.form); g.instanceCount = MAX;
-    m.positionNode = this.board(tsl.vec3(s.xyz), s.w, f.x); m.colorNode = this.burn(varying(f.x), varying(f.y)); m.name = 'el:hearths'; const q = drawn(g, m, 17); q.name = m.name; return q;
+    m.positionNode = this.board(tsl.vec3(s.xyz), s.w, f.x); m.colorNode = this.burn(varying(f.x), varying(f.y), varying(f.z)); m.name = 'el:hearths'; const q = drawn(g, m, 17); q.name = m.name; return q;
   }
   /** Flames on burning ground. No list: each stands on its own spot of a lattice round the player and asks the ground there whether it burns. */
   private running() {
@@ -47,7 +47,8 @@ export class Hearths {
     m.colorNode = this.burn(vSeed, vFire); m.name = 'el:running'; const q = drawn(g, m, 16); q.name = m.name; return q;
   }
   begin() { this.n = 0; }
-  put(h: Hearth) { if (this.n >= MAX || h.power <= 0.01) return; const i = this.n++; this.spot.setXYZW(i, h.x, h.y, h.z, h.size); this.form.setXYZW(i, h.seed, Math.min(1, h.power * 1.3), 0, 0); }
+  /** Whether anything burns, so the film must run. */ get busy() { return this.n > 0; }
+  put(h: Hearth) { if (this.n >= MAX || h.power <= 0.01) return; const i = this.n++; this.spot.setXYZW(i, h.x, h.y, h.z, h.size); this.form.setXYZW(i, h.seed, Math.min(1, h.power * 1.3), h.high ? 1 : 0, 0); }
   end(running: boolean) { for (let i = this.n; i < MAX; i++) this.spot.setW(i, 0); (this.meshes[0].geometry as unknown as { instanceCount: number }).instanceCount = Math.max(1, this.n); this.spot.needsUpdate = this.form.needsUpdate = true; this.meshes[0].visible = this.n > 0; this.meshes[1].visible = running; }
   /** One step of the fire each sixtieth and one picture each thirtieth. Runs fast at first, to have a film to show. */
   step(r: WebGPURenderer, dt: number, wind: Vector3) {
