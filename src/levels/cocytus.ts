@@ -2,8 +2,9 @@
 import type { Action, EnemyKind, EnemySpawn, Mood, V3, Zone } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
+import { wings } from './cocytus/wings.ts';
 import { sleepers } from './cocytus/sleepers.ts';
-import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
+import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
 /** Upright box zone centred on a ring point. */
@@ -122,14 +123,14 @@ k.to('run', HOLE.a - 2.6, HOLE.r, L); k.to('run', 252, 66, L); const falls = bri
 // ---- 9. Ptolomea: the open plain -------------------------------------------------------------------------------------
 k.ridge(357, 522, 52.5);
 const sworn = oaths(k);
-for (const [a, r] of [[247, 44], [238, 30], [276, 45]]) k.arc(a, r, L + 3.4, 5, 1.6, { m: 'ice', h: 5 });
-k.to('run', ALBERIGO.a - 4, ALBERIGO.r, L); k.to('run', 266, 23, L); k.to('interact', 262, 17, L);
+for (const [a, r] of [[247, 44], [238, 30]]) k.arc(a, r, L + 3.4, 5, 1.6, { m: 'ice', h: 5 });
+k.to('run', 281, 34, L); const beat = wings(k);
 k.part(CAUSE.a, -10, 10, -8, 9.5, L - 2, L + 40); for (const s of [-1, 1]) k.part(CAUSE.a, s * 15 - 5, s * 15 + 5, -4.5, 5, L - 2, L + 14);
 
 // The cold lies in the bottom of the well like water: it takes the sprint in Caina and the sword arm in Antenora, and anywhere high enough gives them back.
 const low = zone(0, L + 0.8, 0, 236, 3.6, 236);
 k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); k.cold(low, [], { id: 'antenora', secs: 50, max: 0.79, off: true });
-const out = polar(275, 1), gust = polar(262, 24);
+const out = polar(275, 1), gust = polar(284, 33);
 const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x7590a8, accent: 0x141d26, weather: 'snow', sun: 4.3 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
 for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
@@ -137,7 +138,8 @@ export default level(k, {
   id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
     { zone: zone(-38, 2, 110, 46, 14, 30), dir: at(-0.945, 0, -0.326), strength: 12, period: 6, on: 2.6, phase: 0 },
-    { zone: zone(gust.x, L + 3, gust.z, 58, 10, 58), dir: at(out.x, 0, out.z), strength: 20, period: 7, on: 3.4, phase: 2 },
+    // The breath that is only felt, on the way to Alberigo. The wings themselves keep its time, and so does the blast of the last walk (`cocytus/wings.ts`).
+    { zone: zone(gust.x, L + 3, gust.z, 12, 10, 14), dir: at(out.x, 0, out.z), strength: 9, period: 5.4, on: 3, phase: 3 },
   ],
   leaps: [
     ...asleep.leaps,
@@ -188,8 +190,8 @@ export default level(k, {
     ...yoke,
     { id: 'bocca', zone: spot(bocca, 2.6), actions: [{ do: 'cutscene', id: 'cocytus-bocca' }] },
     { id: 'ugolino', zone: spot(hole, 13), after: 'quiet', actions: [{ do: 'cutscene', id: 'cocytus-ugolino' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on' }] },
-    ...falls, ...sworn,
-    { id: 'alberigo', zone: spot(polar(266, 32, L), 24), after: 'over', actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Walk into the wind' }] },
+    ...falls, ...sworn, ...beat,
+    { id: 'alberigo', zone: spot(polar(266, 32, L), 24), after: 'over', actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go to the place the wind comes from' }] },
     { id: 'unkept', after: 'cocytus-alberigo', actions: [{ do: 'cutscene', id: 'cocytus-unkept' }] },
     { id: 'exit', zone: near(262, 17, L, 9), after: 'cocytus-unkept', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
   ],

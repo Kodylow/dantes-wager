@@ -1,6 +1,7 @@
 import type { EnemyKind, EnemySpawn, Trigger, V3, Zone } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
 import { BRANCA, FALL, FALLS, LAKE as L, local, LOCKS, OATHS, polar, type Ring, ROLL } from './plan.ts';
+import { crack } from './wings.ts';
 
 type Foe = (id: string, kind: EnemyKind, p: V3, yaw: number, group: string, o?: Partial<EnemySpawn>) => void;
 const near = (a: number, r: number, y: number, w: number, h = 2.4): Zone => { const p = polar(a, r); return zone(p.x, y + h / 2 - 1, p.z, w, h, w); };
@@ -34,7 +35,7 @@ export function yard(k: Ring, foe: Foe): Trigger[] {
 
 /** Beyond Ugolino, without the great leap. Walls cut the ring into chambers; the only road is the one you push over. */
 export function bridges(k: Ring): Trigger[] {
-  const mid = (f: { a: number; to?: number }) => (f.a + f.to!) / 2, out: Trigger[] = [], blocks = [...new Set(FALLS.map(f => f.a)), 307];
+  const mid = (f: { a: number; to?: number }) => (f.a + f.to!) / 2, out: Trigger[] = [], blocks = [274, 285, 296, 307];
   for (const a of blocks) k.arc(a, 65.5, L + FALL.top, 4, 4.4, { m: 'ice', climb: true, h: FALL.top + 1 });
   for (const f of FALLS) if (f.to) {
     const m = mid(f), len = f.road ?? FALL.length, b = k.arc(m - (FALL.length - len) / 2 / 65.4 * 57.3, 65.4, L + FALL.top, len, 2.4, { m: 'unseen', h: 0.9, id: `${f.id}-road` }); b.off = true; b.skin = 'ice';
@@ -48,10 +49,11 @@ export function bridges(k: Ring): Trigger[] {
     const toward = f.to ? polar(f.a + 1.1, f.r, L + FALL.top) : polar(f.a, f.r + 1.4, L + FALL.top);
     out.push({ id: f.id, zone: { c: { ...toward, y: L + FALL.top + 0.8 }, h: at(1.5, 1.4, 1.5) }, interact: f.to ? 'Push the shard over' : 'Push this one toward the wall', actions: [{ do: 'checkpoint' }] }, { id: `${f.id}-down`, after: f.id, delay: 1.1, actions: [{ do: 'switch', id: `${f.id}-road`, on: true }, ...(f.to ? [{ do: 'switch' as const, id: `${f.id}-lid`, on: false }] : [])] });
     if (f.to) { if (f.id === 'fall0') k.to('climb', f.a, f.r, L + FALL.top); k.go('interact', toward.x, toward.y, toward.z); k.wait(toward.x, toward.y, toward.z, `${f.id}-down`, 1.6); if (!f.road) k.to('run', mid(f), 65.4, L + FALL.top); k.to('run', f.to, 65.5, L + FALL.top); }
+    if (f.id === 'fall0') crack(k);
   }
   k.to('run', 316, 65.5, L); k.to('run', 326, 65.5, L); k.to('run', 340, 65, L);
   out.push({ id: 'chamber', zone: near(271, 65.5, L, 10), after: 'ugolino', actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'assist', on: false }, { do: 'objective', text: 'Find a way between the walls' }, { do: 'hint', text: 'The great leap is gone. Something here will have to fall for you.' }] });
-  out.push({ id: 'branca', zone: near(BRANCA.a, 80.2, L + FALL.top, 4, 4), interact: 'Look at the one behind the wall', actions: [{ do: 'cutscene', id: 'cocytus-branca' }, { do: 'checkpoint' }] });
+  out.push({ id: 'split', zone: near(285, 65.5, L + FALL.top, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Wind, where there should be none. Stand behind the ice when it breathes.' }] }, { id: 'branca', zone: near(BRANCA.a, 80.2, L + FALL.top, 4, 4), interact: 'Look at the one behind the wall', actions: [{ do: 'cutscene', id: 'cocytus-branca' }, { do: 'checkpoint' }] });
   return out;
 }
 
