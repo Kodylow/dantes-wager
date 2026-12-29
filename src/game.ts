@@ -131,7 +131,7 @@ export class Game {
   }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals());
+    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals()); this.help = this.want;
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
@@ -146,12 +146,15 @@ export class Game {
   }
   /** Remember where everyone stands, before a tick moves them. */
   private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }
+  /** What the player asked for in the settings. A slower fight eases in and out, so that its edges are not felt. */
+  set help(h: { hurt: number; aim: number; pace: number }) { this.want = h; if (this.sim) Object.assign(this.sim.aid, { hurt: h.hurt, aim: h.aim }); }
+  private want = { hurt: 1, aim: 1, pace: 1 }; private calm = 1;
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
     const s = this.sim; this.fx.event(e); if (e.t === 'plunge') this.legion?.plunge(e.p, e.by); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
     const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow);
     if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
-    else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
+    else if (e.t === 'evade') this.slow.begin(0.3, 0.26); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
@@ -168,7 +171,7 @@ export class Game {
     if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
-        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; run = dt * this.slow.rate(dt, s.hitstop > 0) * SHOW.rate(s); this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
+        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); run = dt * this.slow.rate(dt, s.hitstop > 0) * SHOW.rate(s) * this.calm; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
           if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once

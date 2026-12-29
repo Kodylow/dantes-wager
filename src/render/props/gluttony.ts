@@ -6,6 +6,7 @@ import level from '../../levels/gluttony.ts';
 import { G } from '../../levels/gluttony/plan.ts';
 import { rng } from '../../sim/math.ts';
 import type { PropSet, Tick } from './types.ts';
+import type { FireMark } from '../elements/index.ts';
 import { hail } from './gluttony/hail.ts';
 import { hall } from './gluttony/hall.ts';
 import { carcass, heap, hook, jar, leavings, root, rubble } from './gluttony/clutter.ts';
@@ -79,6 +80,12 @@ function world(): Group {
   for (let i = 0; i < 210; i++) { const z = -52 - r() * 225, x = (r() * 2 - 1) * 30; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }
   for (let i = 0; i < 300; i++) { const z = G.shades.near - 3 - r() * (G.shades.near - G.shades.far - 6), x = (r() + r() - 1) * 30; if (Math.hypot(x - G.ciacco.x, z - G.ciacco.z) > 2.2) put(x, G.shades.y, z); }
   const prone = dead(lie); g.add(prone.root);
+  // The mire comes over the kitchens' stones while they fight there: first in the low places, then everywhere.
+  // What the ovens breathe over the yard: a row of great flames down each lane, and at the end from wall to wall.
+  { const f = new Group(), lanes = ['oven-a', 'oven-b', 'oven-wide'].map(id => { const z = level.hazards.find(h => h.id === id)!.zone, wide = id === 'oven-wide', at: P3[] = []; if (wide) for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) at.push([z.c.x - 10.6 + i * 7 + (j % 2) * 1.6, 0.4, z.c.z + 13.5 - j * 5.6]); else for (let i = 0; i < 5; i++) at.push([z.c.x - z.h.x + 1.2 + i * (z.h.x * 2 - 2.4) / 4, 0.4, z.c.z]);
+      return { id, fires: at.filter(([x, , z0]) => !level.solids.some(s => s.id.startsWith('stone') && s.c.y + s.h.y > 2 && Math.abs(s.c.x - x) < s.h.x + 0.5 && Math.abs(s.c.z - z0) < s.h.z + 0.5)).map(([x, y0, z0], i) => { const o = new Object3D(), size = (wide ? 3.6 : 2.3) * (0.85 + 0.3 * noise(i * 3.1, 1, wide ? 2 : 5)); o.position.set(x, y0, z0); o.userData.fire = { size, power: 0 } satisfies FireMark; f.add(o); return o.userData.fire as FireMark; }) }; });
+    let k = 0; f.userData.tick = ((_t, dt, sim) => { const on = !!sim?.isOn('yard-mud'); k += ((on ? 1 : 0) - k) * (1 - Math.exp(-dt * (on ? 0.22 : 0.6))); M.RISEN.value = k;
+      for (const l of lanes) { const h = sim?.hazards.find(q => q.id === l.id), burns = !!sim?.isOn(l.id) && h?.phase === 'on'; for (const m of l.fires) { m.power += ((burns ? 1 : 0) - m.power) * (1 - Math.exp(-dt * (burns ? 14 : 5))); if (!burns && m.power < 0.02) m.power = 0; } } }) as Tick; g.add(f); }
   // Filth, standing and falling.
   const F = G.field, S = G.shades; { const n = 168, bend = (t: number) => t * (0.2 + 0.8 * t * t), p = new Float32Array((n + 1) ** 2 * 3), ix: number[] = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) p.set([bend(i / n * 2 - 1), 0, bend(j / n * 2 - 1)], (j * (n + 1) + i) * 3); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
     // The filth itself: a net that follows the player, drawn close where they are. The elements' ground remembers every step in it.

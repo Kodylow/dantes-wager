@@ -1,5 +1,6 @@
 import type {} from '../sim/guardians/types.ts';
-import type { EnemyKind, Mood, Solid, Trigger, V3 } from '../sim/types.ts';
+import type { EnemyKind, EnemySpawn, Mood, Solid, Trigger, V3 } from '../sim/types.ts';
+import type { Prop, PropKind } from '../sim/horde/horde.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { G } from './gluttony/plan.ts';
 import { HERE } from './springs.ts';
@@ -82,16 +83,23 @@ k.mover(k.slab(H.pan.x, H.pan.y, H.pan.z, 3, 3, 0.7, { id: 'pan', skin: 'iron', 
 put('stone', H.spout.x, H.spout.y, H.spout.z, 2.6, 2.6, 3);
 
 // 3. The kitchens: a paved yard above the filth. One shadow, back turned under the wall: a lesson in falling on people. Then a dog.
-put('stone', G.yard.x, G.yard.y, G.yard.z - 1, 28, 26, 3); put('stone', G.yard.x, G.yard.y, -109.2, 28, 10.2, 3);   // dry footing: nobody should have to fight in the mire
+put('stone', G.yard.x, G.yard.y, G.yard.z - 1, 28, 26, 3); put('stone', G.yard.x, G.yard.y, -109.55, 28, 10.9, 3);   // dry footing: nobody should have to fight in the mire
 put('timber', -6, 5.2, -110.2, 0.9, 4.4, 0.6); run(-6, 5.2, -110.5); pier(-10, 0.5, -106.4, 27, 0.6, 6.1);   // the wall's whole foot is rough enough to climb: a second go at falling on him
+for (const x of [-20.3, 8.3]) put('wall', x, 1.4, -122.7, 0.6, 37.2, 1.4); put('wall', -13.95, 1.4, -141.3, 12.1, 0.6, 1.4); put('wall', 2.15, 1.4, -141.3, 12.1, 0.6, 1.4);   // breast-high all round: nobody is thrown out of the fight by one bad step
 put('wall', -13, 1.5, -119, 6, 0.7, 1); put('wall', 1, 1.5, -121, 6, 0.7, 1); put('wall', -9, 1.5, -133, 6, 0.7, 1);
 put('stone', -16, 4.6, -128, 5, 6, 4.4); put('stone', 4, 4.6, -132, 5, 6, 4.4);        // ovens
-put('stone', -11, 2.4, -129.6, 3, 3, 2.4);
+put('stone', -11, 2.4, -129.6, 3, 3, 2.4); put('stone', 4, 2.4, -127.4, 3.4, 3.2, 2.4);
 k.go('fight', -6, 0.5, -125);
 // The damper: open it and the kitchen wakes. The ovens spit across the yard, and the draught turns the meat-rail in the larder.
 run(-11, 2.4, -129.6); run(-15, 4.6, -128.6); k.go('interact', G.damper.x, G.damper.y, G.damper.z);
-k.jet(zone(-6, 1.9, -131, 14.6, 2.8, 2.2), { id: 'oven-a', off: true, rest: 2.2, warn: 0.9, on: 1.1 });
-k.jet(zone(-6, 1.9, -136.2, 14.6, 2.8, 2.2), { id: 'oven-b', off: true, rest: 2.2, warn: 0.9, on: 1.1, phase: 2 });
+// The other oven's has stuck, and the smell of fat goes out over the mire. They come for it: "submerged" (6.15), out of the filth on every side. The yard fills with mud, which holds them longer than him, and
+// the ovens breathe across it and bake them where they stand. It is over when he throws that one wide, from above, with all of them under it.
+k.wait(-6, 0.5, -126, 'feast-hot', 15);
+for (const [x, y, z] of [[4, 0.5, -124.4], [4, 2.4, -127.4], [4, 4.6, -130.6]]) k.route.push({ p: at(x, y, z), mode: 'run', past: true }); k.route.push({ p: G.flue, mode: 'interact', past: true }, { p: G.flue, mode: 'wait', until: 'feast-over', past: true });
+k.jet(zone(-6, 2, -123, 28, 3, 37), { id: 'oven-wide', off: true, rest: 0, warn: 0, on: 1, foes: true });
+k.mire(zone(-6, 0.5, -122.6, 28, 0.7, 37), { id: 'yard-mud', slow: 0.84, sink: 0, foes: 0.45, off: true });
+k.jet(zone(-6, 1.9, -131, 14.6, 2.8, 2.2), { id: 'oven-a', off: true, rest: 2.2, warn: 0.9, on: 1.1, foes: true });
+k.jet(zone(-6, 1.9, -136.2, 14.6, 2.8, 2.2), { id: 'oven-b', off: true, rest: 2.2, warn: 0.9, on: 1.1, phase: 2, foes: true });
 run(-6, 0.5, -127.5); run(-6, 0.5, -133.6); run(-6, 0.5, -138.6);
 // The great chimney: the hard way up, to two who shelter one another.
 { const c = G.chimney;
@@ -212,20 +220,32 @@ const shadow = (id: string, x: number, y: number, z: number, group: string, patr
 k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'glut', slow: 0.34, sink: 2, off: true });   // the same filth, to a full belly
 k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'mire', slow: 0.55 });
 k.mire(zone(0, S.y, (S.near + S.far) / 2, S.half * 2, 0.8, S.near - S.far), { id: 'vanity', slow: 0.62, sink: 0 });  // shallow: only slow
+/** Those who come out of the mire when the fat begins to smell. */
+export const FEAST = { many: 90, most: 34 } as const;
+const mouth = (x: number, y: number, z: number, to: number, wide: number, onX: boolean, tz = z) => ({ from: at(x, y, z), to: at(to, 0.5, tz), wide, along: onX ? { x: 1, z: 0 } : { x: 0, z: 1 } });
+const Y = (kind: PropKind, x: number, z: number, yaw = 0): Prop => ({ kind, x, y: 0.5, z, yaw });
 export default level(k, {
-  springs: HERE.gluttony,
+  springs: HERE.gluttony, turners: true,
+  horde: { group: 'starved', start: 10, most: FEAST.most, grow: 3, after: 'feast', until: 'feast-over', endless: true, within: { x: 14.4, z: 18.8, c: { x: -6, z: -122.7 } }, beats: [{ at: 60, group: 'carvers' }, { at: 140, group: 'carvers2', after: 'carvers' }],
+    // Up out of the mire on both sides and before the larder, and over the wall he came by.
+    mouths: [mouth(-21.4, 0.1, -120, -17.8, 3.4, false), mouth(-21.4, 0.1, -136.4, -17.8, 2.4, false), mouth(9.4, 0.1, -117.6, 6, 2.6, false), mouth(-13, 0.1, -142.4, -13, 3, true, -139), mouth(1.5, 0.1, -142.4, 1.5, 3, true, -139), mouth(4, 10.4, -103, 3, 4, true, -110)],
+    things: [Y('barrel', -12.4, -117.4), Y('barrel', -13.2, -118.2, 1), Y('rack', 6.6, -122.4, 1.57), Y('cart', -1, -126.6, 0.5), Y('stake', -18.6, -123.6), Y('barrel', 5.4, -138.4), Y('barrel', 6.2, -137.6, 2)] },
   id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
+  views: [{ id: 'burning', zone: zone(G.flue.x, G.flue.y + 1, G.flue.z, 5, 3, 6), at: at(-8, 0.5, -122), after: 'damper-wide' }],
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
   ],
   leaps: [{ zone: zone(0, 26, -276.1, 9.4, 3, 4.4), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
   strikes: [
-    { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(1.9, 6, -77.5, 35.2, 26, 51) },
+    { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(1.9, 6, -82.5, 35.2, 26, 41) },   // the first ten metres of mire are only mire
+    { id: 'perch', every: 2.2, warn: 0.9, radius: 2.2, damage: 18, zone: zone(-6, 5, -127, 28, 6, 27) },   // no standing out of reach on the ovens while the yard fights
   ],
   enemies: [
     { ...shadow('y1', -6, 0.5, -114.3, 'yard'), yaw: 0 },
     foe('h1', 'hound', 33.4, 2.6, -95, 'race', true),
     foe('y3', 'hound', -14, 0.5, -136, 'yard2', true),
+    ...Array.from({ length: FEAST.many }, (_, i): EnemySpawn => ({ id: `s${i}`, kind: 'umbra', p: at(-17 + (i % 10) * 2.4, 0.5, i % 20 < 10 ? -117.6 : -138.6), yaw: 0, group: 'starved', dormant: true, rank: 'common' })),
+    { id: 'k1', kind: 'brute', p: at(-6, 0.5, -138.6), yaw: Math.PI, group: 'carvers', dormant: true }, { id: 'k2', kind: 'brute', p: at(-15, 0.5, -138), yaw: Math.PI, group: 'carvers2', dormant: true },
     { id: 'l1', kind: 'brute', p: at(-11.6, L.y, -168.8), yaw: 0, group: 'larder' },
     { ...foe('a1', 'archer', 1, 25, -272.6, 'tier', true) }, foe('c1', 'hound', 9, Y2, -267, 'chaff', true), foe('c2', 'hound', 12, Y3, -262, 'crop', true), foe('c3', 'hound', 6, Y3, -266, 'crop', true),
     shadow('t1', -4, -5, T0 - 62, 'sluice'), foe('t2', 'hound', 4, -5, T0 - 62, 'sluice'),
@@ -250,7 +270,14 @@ export default level(k, {
     { id: 'spout', after: 'ate', zone: zone(H.spout.x, H.spout.y + 1, H.spout.z, 2.8, 2.6, 2.8), interact: 'Stand under the spout', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'hint', text: 'You can run. But what you ate is in you, and the mire knows it.' }] },
     { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }, { do: 'hint', text: 'Hail lies in heaps here. Hold {hand} beside one to take it up. Let go to throw it.' }] },
     { id: 'yard-done', cleared: 'yard2', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
-    { id: 'damper', zone: zone(G.damper.x, G.damper.y + 1, G.damper.z, 4, 2.6, 4), interact: 'Open the damper', actions: [{ do: 'switch', id: 'oven-a', on: true }, { do: 'switch', id: 'oven-b', on: true }, ...[0, 1, 2, 3, 4, 5].map(i => ({ do: 'switch' as const, id: `rail-${i}`, on: true })), { do: 'checkpoint' }, { do: 'hint', text: 'The ovens wake, one and then the other. Cross behind the flame.' }, { do: 'objective', text: 'Ride the hooks through the larder' }] },
+    { id: 'damper', zone: zone(G.damper.x, G.damper.y + 1, G.damper.z, 4, 2.6, 4), interact: 'Open the damper', actions: [{ do: 'switch', id: 'oven-a', on: true }, { do: 'switch', id: 'oven-b', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'The ovens wake, one and then the other. Whatever stands before them burns.' }] },
+    { id: 'feast', after: 'damper', delay: 6, actions: [{ do: 'strikes', id: 'perch', on: true }, { do: 'objective', text: 'The second damper has stuck. Hold the yard until the heat frees it' }, { do: 'hint', text: 'They have smelled the fat. Go down among them.' }] },
+    { id: 'feast-mud', slain: 40, after: 'feast', actions: [{ do: 'switch', id: 'yard-mud', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'The mire is coming over the stones. It holds them longer than you. Where an oven breathes on it, it sets, and they are held fast.' }] },
+    { id: 'feast-more', slain: 130, after: 'feast-mud', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'The iron is nearly hot enough. Stand' }] },
+    { id: 'feast-hot', slain: 240, cleared: 'carvers2', after: 'feast-more', actions: [{ do: 'strikes', id: 'perch', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the other oven and throw its damper wide' }, { do: 'hint', text: 'Leave them. Get up on the oven, above the yard.' }] },
+    { id: 'damper-wide', after: 'feast-hot', zone: zone(G.flue.x, G.flue.y + 1, G.flue.z, 3.6, 2.6, 4.4), interact: 'Throw the damper wide', actions: [{ do: 'switch', id: 'oven-wide', on: true }, ...[0, 1, 2, 3, 4, 5].map(i => ({ do: 'switch' as const, id: `rail-${i}`, on: true }))] },
+    { id: 'feast-over', after: 'damper-wide', delay: 2, actions: [{ do: 'cutscene', id: 'gluttony-rends' }] },
+    { id: 'feast-done', after: 'gluttony-rends', actions: [{ do: 'switch', id: 'oven-wide', on: false }, { do: 'switch', id: 'yard-mud', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'The draught turns the hooks. Cross behind the flame.' }, { do: 'objective', text: 'Ride the hooks through the larder' }] },
     { id: 'secret', zone: zone(G.chimney.x, 27, G.chimney.z, 6, 3, 6), actions: [{ do: 'cutscene', id: 'gluttony-shelter' }] },
     { id: 'larder', zone: zone(-6, 9, -141, 4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The hooks pass over the carver, who never looks up. Fall on him, or stay on and let him work.' }] },
     { id: 'larder-in', zone: zone(L.x, L.y + 1, L.z, 19, 2.6, 12), actions: [{ do: 'switch', id: 'ladder', on: true }, { do: 'switch', id: 'ladder-end', on: true }] },

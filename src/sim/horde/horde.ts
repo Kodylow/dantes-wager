@@ -101,9 +101,10 @@ export class Horde {
     const s = this.s, m = o.mouths[this.mouth]!, w = (s.rand() * 2 - 1) * m.wide, from = { x: m.from.x + m.along.x * w, y: m.from.y, z: m.from.z + m.along.z * w }, k = w + (s.rand() - 0.5) * 2, to = { x: m.to.x + m.along.x * k, y: m.to.y, z: m.to.z + m.along.z * k };
     e.p = { ...from }; e.yaw = yawOf(to.x - from.x, to.z - from.z); e.seen = 1; this.leap(e, to, 0.7 + Math.max(0, from.y - to.y) * 0.05, 0.62 + Math.abs(from.y - to.y) * 0.055); 
   }
-  /** Thrown or carried out over the wall, it would be out of his reach for good. */
+  /** Thrown or carried out over the wall, it would be out of his reach for good; and a great one with it, whose death something may wait for. */
   private strays(W: NonNullable<HordeSpec['within']>, o: HordeSpec) {
-    for (const e of this.s.enemies) { if (!e.common || !LIVE(e) || e.state === 'vault' || e.state === 'held') continue; const M = this.mind(e), c = W.c ?? { x: 0, z: 0 }; if (Math.abs(e.p.x - c.x) < W.x && Math.abs(e.p.z - c.z) < W.z) { M.out = 0; continue; } if ((M.out += DT) > 2) { M.out = 0; e.act = null; this.enter(e, o); } }
+    for (const e of this.s.enemies) if (e.state === 'idle' && this.called.has(e.spawn.group)) { e.state = 'chase'; e.t = 0; e.seen = 1; } // a great one that has been called does not go back to sleep behind a wall
+    for (const e of this.s.enemies) { if (!e.common && !this.called.has(e.spawn.group) || !LIVE(e) || e.state === 'vault' || e.state === 'held') continue; const M = this.mind(e), c = W.c ?? { x: 0, z: 0 }; if (Math.abs(e.p.x - c.x) < W.x && Math.abs(e.p.z - c.z) < W.z) { M.out = 0; continue; } if ((M.out += DT) > 2) { M.out = 0; e.act = null; this.enter(e, o); } }
   }
   private leap(e: Enemy, to: V3, arc: number, secs: number) { e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to, arc, secs }; e.push.x = e.push.z = 0; this.s.emit({ t: 'pounce', p: { ...e.p }, by: e.id, to: { ...to }, secs }); }
   /** One tick of a leap through the air. True once it has landed. */

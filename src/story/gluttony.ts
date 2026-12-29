@@ -28,6 +28,12 @@ const scenes: Scene[] = [
       { id: 'eat', text: 'Sit, and eat.', ire: 12, note: 'You are whole again, and you are heavy.' },
       { id: 'leave', text: 'Leave it.', ire: 24, note: 'You go on hungry, and light.' },
     ] } },
+  { id: 'gluttony-rends', canto: 'Inferno 6.13–18',
+    teach: { point: 'They came for the smell of it, and it was not for them. Here the hungry are what is eaten.', source: 'Inferno 6.13–18' },
+    shots: [
+      { dur: 6.5, from: v(6.6, 7.5, -137), to: v(7, 8.1, -138), look: v(-7, 0.4, -121), fov: 52, line: { who: 'Dante', text: 'With his three gullets like a dog is barking\nOver the people that are there submerged.', ref: [6, 14, 15] }, cast: [who('dante', by(G.flue, -0.8, 0, 0.6), 0.75), who('shade', v(-9, 0.5, -127), 0.4, 'fallen'), who('shade', v(-6, 0.5, -124.6), 2.1, 'fallen'), who('shade', v(-11.6, 0.5, -124), 1.1, 'fallen'), who('shade', v(-3.4, 0.5, -128.6), -0.6, 'fallen'), who('shade', v(-7.4, 0.5, -130.6), 0.2, 'kneel')] },
+      { dur: 6.5, from: v(1.2, 1.7, -118.5), to: v(0.4, 1.6, -120), look: v(-7, 3.4, -140), fov: 46, line: { who: 'Dante', text: 'He rends the spirits, flays, and quarters them.', ref: [6, 18, 18] }, cast: [who('dante', v(-2.2, 0.5, -125), 0.3), who('shade', v(-7.4, 0.5, -130.6), 0.2, 'kneel'), who('shade', v(-3.4, 0.5, -128.6), -0.6, 'fallen')] },
+    ] },
   { id: 'gluttony-shelter', canto: 'Inferno 6.19–21',
     teach: { point: 'The only kindness in the circle: each body is a roof for another. It changes nothing, and it is still a kindness.', source: 'Inferno 6.20' },
     shots: [

@@ -78,7 +78,7 @@ export class Grasp {
   /** Whom a throw would meet: the foe fixed on, or the one nearest the middle of the view. */
   aim(): Enemy | null {
     const s = this.s, P = s.player, H = P.hand, g = fwd(s.gaze), fixed = s.fight.foe(P.lock); if (fixed && fixed.id !== H?.foe && hdist(fixed.p, P.p) < T.hand.far) return fixed; let best: Enemy | null = null, bs = Infinity;
-    for (const e of s.fight.live()) { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z) || 1; if (e.id === H?.foe || e.state === 'held' || e.state === 'kneel' || d > T.hand.far) continue; const a = Math.acos(clamp((x * g.x + z * g.z) / d, -1, 1)); if (a > 0.7) continue; const k = d * 0.25 + a * 8; if (k < bs && s.world.ray(v(P.p.x, P.p.y + 1.3, P.p.z), v(e.p.x, e.p.y + 1.2, e.p.z)) >= 1) { bs = k; best = e; } }
+    for (const e of s.fight.live()) { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z) || 1; if (e.id === H?.foe || e.state === 'held' || e.state === 'kneel' || d > T.hand.far) continue; const a = Math.acos(clamp((x * g.x + z * g.z) / d, -1, 1)); if (a > 0.7 * s.aid.aim) continue; const k = d * 0.25 + a * 8; if (k < bs && s.world.ray(v(P.p.x, P.p.y + 1.3, P.p.z), v(e.p.x, e.p.y + 1.2, e.p.z)) >= 1) { bs = k; best = e; } }
     return best;
   }
   private away(H: Hand, phase: Hand['phase'], how: 'throw' | 'sweep' | 'set' | 'burst') { H.phase = phase; H.t = 0; H.carried = false; this.s.emit({ t: 'cast', p: { ...this.s.player.p }, element: H.element, size: H.size, how }); }

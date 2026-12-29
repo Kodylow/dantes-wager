@@ -5,6 +5,7 @@ Plays every level as five kinds of person, photographs it, and says where it goe
 node tools/lab/run.ts lust            # five players, 20 expert seeds and 10 of each other
 node tools/lab/pictures.mjs lust      # draw calls four ways at 12 route points, a sheet of pictures, every cutscene shot
 node tools/lab/pace.ts lust           # seconds in each beat, the longest quiet stretch, what there is to do
+node tools/lab/practice.ts lust       # the walk back after a death, danger on rising, whether new things are met alone
 node tools/lab/report.ts lust         # writes shots/lab/index.html, report.md, problems.json
 ```
 Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--port` for pictures), and point `report.ts --in` at the folder.
