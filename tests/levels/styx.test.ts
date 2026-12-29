@@ -51,7 +51,8 @@ describe('styx', () => {
     while (!s.done && s.time < 900 && !s.fired.has('quay')) {
       if (s.cutscene) { stops.set(s.cutscene, moved()); s.endCutscene(); continue; } s.step(b.think());
       for (const m of hull) expect(m.c.z - m.prev.z).toBeCloseTo(hull[0].c.z - hull[0].prev.z, 9);
-      for (const e of s.enemies) if (['e', 'e2'].includes(e.spawn.group) && !['dormant', 'dead'].includes(e.state)) { woken++; expect(Math.abs(e.p.z - hull[0].c.z), e.id).toBeLessThan(12); expect(Math.abs(e.p.x - hull[0].c.x)).toBeLessThan(6); }
+      // Whoever is thrown over the side is no longer carried.
+      for (const e of s.enemies) if (['e', 'e2'].includes(e.spawn.group) && !['dormant', 'dead', 'fall', 'launch'].includes(e.state)) { woken++; expect(Math.abs(e.p.z - hull[0].c.z), e.id).toBeLessThan(12); expect(Math.abs(e.p.x - hull[0].c.x)).toBeLessThan(6); }
     }
     expect(stops.get('styx.argenti')).toBe(MID); expect(moved()).toBe(SEA); expect(woken).toBeGreaterThan(60);
   });

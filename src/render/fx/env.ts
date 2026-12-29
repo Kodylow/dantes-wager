@@ -32,7 +32,7 @@ export function glaze(): MeshBasicNodeMaterial {
 }
 /** A strip of quads, x and y in -0.5..0.5, ready to carry instanced attributes. */
 export function strip(nx = 1, ny = 1): InstancedBufferGeometry {
-  const g = new InstancedBufferGeometry(), p: number[] = [], uv: number[] = [], ix: number[] = [];
+  const g = new InstancedBufferGeometry(); g.instanceCount = 1; const p: number[] = [], uv: number[] = [], ix: number[] = [];
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { p.push(i / nx - 0.5, j / ny - 0.5, 0); uv.push(i / nx, j / ny); }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
   g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(ix); return g;

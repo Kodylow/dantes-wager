@@ -8,6 +8,7 @@ import { tsl, type N } from '../post/nodes.ts';
 import { crystal, type CastArt, type Hands } from './casts.ts';
 import { clock } from './ground.ts';
 import { chance, ramp } from './gpu.ts';
+import type { Shimmer } from './haze.ts';
 import { sceneDistance } from './screen.ts';
 const { attribute, cameraPosition, cameraViewMatrix, dot, float, Fn, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, uv, varying, vec2, vec3, vec4, viewportSharedTexture } = tsl;
 
@@ -118,6 +119,8 @@ export class MatterArt {
       if (kind === 'fire') H.flame({ ...p, y: p.y - 0.16, high: true, size: (0.26 + j * 0.16) * k + 0.05, power: 0.95, seed: 1 + i * 0.19 }); else if (kind === 'water') this.water.put(p, (0.05 + j * 0.07) * k, v); else { const s = (0.07 + j * 0.13) * k; (kind === 'ice' ? this.art.ice : this.art.rocks).put(p.x, p.y, p.z, s, s * 1.5, s, i + this.time * 5, i * 2 + this.time * 7); } }
     if (kind === 'fire') H.lamp({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + 0.2, z: (from.z + to.z) / 2 }, 0xff7a2c, 14, 7); if (this.fast) { H.stamp({ x: from.x, z: from.z, r: 0.5, ripple: kind === 'water' ? -0.12 : 0, press: 0.2, heat: kind === 'fire' ? -0.2 : 0 }); if (kind === 'earth' || kind === 'ice') this.vapour.puff(from, 1, 0.25, 0.5, 0.3, kind === 'ice' ? 0.8 : 0.16, 0.8); }
   }
+  /** The front of each gust bends what is behind it. */
+  shimmer(): Shimmer[] { return this.gusts.map(g => { const u = g.t / 0.5, d = 0.8 + (1 - (1 - u) ** 2) * 7; return { p: new Vector3(g.p.x - Math.sin(g.yaw) * d, g.p.y + 0.5, g.p.z - Math.cos(g.yaw) * d), size: 0.8 + d * 0.3, power: 2.2 * (1 - u) * g.k, lift: 0.9 }; }); }
   /** The air goes over like a door: a low hard front of dust and streaks. */
   private blow(g: { p: V3; yaw: number; t: number; k: number }, H: Hands) {
     const fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw), u = g.t / 0.5, d = 0.6 + (1 - (1 - u) ** 2) * 7.4, fade = Math.min(1, u * 8) * (1 - u) * g.k, y = H.floor(g.p.x, g.p.z, g.p.y); for (let i = 0; i < 9; i++) { const w = (i / 8 * 2 - 1), a = g.yaw + w * 0.42, b = 2 + (i * 0.618 % 1) * 2.4, gx = -Math.sin(a), gz = -Math.cos(a); this.art.sheets.put('beam', 'wind', { x: g.p.x + gx * (d - b * 0.8), y: y + 0.4 + (i * 0.381 % 1) * 1.5, z: g.p.z + gz * (d - b * 0.8) }, a, b, 0.3 + (i * 0.73 % 1) * 0.35, fade * 0.7); }

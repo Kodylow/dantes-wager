@@ -1,4 +1,4 @@
-import { PointLight, Vector3, type Object3D, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { Vector3, type Object3D, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../sim/sim.ts';
 import type { Ail, Status } from '../../sim/combat/elements.ts';
 import type { SimEvent, V3 } from '../../sim/types.ts';
@@ -10,6 +10,7 @@ import { CastArt, type Hands, type Shown } from './casts.ts';
 import { Blaze } from './fire.ts';
 import { breeze, clock, tread } from './ground.ts';
 import { offscreen } from './gpu.ts';
+import { Haze, type Shimmer } from './haze.ts';
 import { Hearths } from './hearth.ts';
 import { MatterArt } from './matter.ts';
 export { grass, icesheet, pool, scorch, snowfield, type Rect } from './ground.ts';
@@ -20,21 +21,19 @@ export interface FireMark { size: number; power: number; great?: boolean; /** Th
 /** For the renderer: fires that light the scene and shake the air. */
 export interface Fire { p: Vector3; colour: number; power: number; radius: number; flicker: number }
 type Ailing = { status?: Partial<Record<Status, Ail>> };
-const LAMPS = 3, HOT = 0xff7a2c;
+const LAMPS = 4, HOT = 0xff7a2c;
 
 /** The elements as the player meets them. Reads the sim, never writes it. */
 export class Elements {
   readonly fires: Fire[] = []; private scene: Scene; private r: WebGPURenderer; private hearths = new Hearths(); private art = new CastArt(); private loose = new MatterArt(this.art); private none: Shown[] = [];
   /** Casts to draw when the sim has none of its own yet: for previews. */ show: Shown[] | null = null;
-  private hands: Hands; private blaze: Blaze | null; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; private lamps: PointLight[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private burning = false; private trailed = 0; private great: Object3D | null = null; private was = new Map<string, V3>();
+  private hands: Hands; private blaze: Blaze | null; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private burning = false; private trailed = 0; private great: Object3D | null = null; private was = new Map<string, V3>();
   constructor(scene: Scene, sim: Sim, r: WebGPURenderer) {
     this.scene = scene; this.r = r;
     this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: new Vector3(p.x, p.y, p.z), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => sim.world.ground(x, z, y + 1.2, 0.05)?.y ?? y };
     const q = readQuality(); this.blaze = q === 'low' ? null : new Blaze(q === 'high'); const beds: [number, number, number, number][] = []; scene.updateMatrixWorld(true);
     scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) beds.push(o.userData.bed); });
     const w = sim.level.mood.weather, snow = beds.length > 0; field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
-    // A fixed number of lamps: adding one later would rebuild every material in the level.
-    for (let i = 0; i < LAMPS; i++) { const l = new PointLight(HOT, 0, 26, 2); this.lamps.push(l); scene.add(l); }
     scene.add(...this.hearths.meshes, ...this.art.objects, ...this.loose.objects); if (this.blaze) { this.blaze.mesh.visible = false; scene.add(this.blaze.mesh); }
   }
   stamp(s: Stamp) { field.stamp(s); }
@@ -42,6 +41,8 @@ export class Elements {
     const p = e.p, P = sim.player;
     if (e.t === 'matter') { this.loose.event(e.m, this.hands); return; }
     switch (e.t) {
+      case 'end': case 'break': case 'join': case 'quell': if ('id' in e) this.castEvent(e.t, e.id as number); break;
+      case 'shatter': this.shatter(p); break;
       case 'step': { const f = fwd(P.yaw), s = this.stride *= -1; field.stamp({ x: p.x - f.z * 0.15 * s + f.x * 0.1, z: p.z + f.x * 0.15 * s + f.z * 0.1, r: 0.17, long: 1.7, yaw: P.yaw, press: 0.9, ripple: -0.05, mark: 0.1 }); break; }
       case 'land': { const k = Math.min(1, e.speed / 16); field.stamp({ x: p.x, z: p.z, r: 0.45 + k * 0.7, press: 0.75 + k * 0.2, ripple: -0.1 - k * 0.3, mark: 0.25 + k * 0.6 }); break; }
       case 'dodge': { const f = fwd(P.yaw); field.stamp({ x: p.x + f.x * 0.8, z: p.z + f.z * 0.8, r: 0.38, long: 3, yaw: P.yaw, press: 0.8, ripple: -0.1 }); break; }
@@ -53,6 +54,8 @@ export class Elements {
     }
   }
   /** What the powers report: a cast broken, quelled, joined or spent; a frozen body shattered. */
+  /** The states of a body, as the arsenal keeps them. */
+  private ails(sim: Sim, id: string): Ailing['status'] { const a = sim.arsenal.ails.get(id); if (!a) return undefined; const out: Ailing['status'] = {}; for (const k of Object.keys({ ...a.gather, ...a.left }) as Status[]) { const n = a.amount(k); if (n > 0.01) out[k] = { k: n, t: a.left[k] ?? 0 }; } return out; }
   castEvent(t: string, id: number) { this.art.event(t, id, this.hands); }
   shatter(p: V3, h = 1.8) { this.art.shatter(p, h, this.hands.floor(p.x, p.z, p.y)); }
   /** Before the picture is drawn. */
@@ -63,7 +66,7 @@ export class Elements {
     const star = this.blaze ? near.find(x => x.m.f.great && x.d < 32 * 32)?.m ?? null : null; if (this.blaze) this.kindle(star, sim, dt);
     for (const { m } of near) { if (m !== star) this.hearths.put({ x: m.at.x, y: m.at.y, z: m.at.z, size: m.f.size, power: m.f.power, seed: m.seed }); this.fires.push({ p: m.at.clone().add(new Vector3(0, m.f.size * 0.9, 0)), colour: HOT, power: m.f.power * m.f.size ** 1.5 * 34, radius: 14 + m.f.size * 8, flicker: m.seed }); }
     const live = this.show ?? (sim as { casts?: Shown[] }).casts ?? (sim as { arsenal?: { live: readonly Shown[] } }).arsenal?.live ?? this.none, ids = new Set<number>(); this.art.begin(); for (const o of live) { ids.add(o.id); this.art.cast(o, this.hands, dt); }
-    for (const e of [{ id: 'hero', p, status: (P as Ailing).status, h: 1.8 }, ...sim.enemies.filter(e => e.state !== 'dormant').map(e => ({ id: e.id, p: e.p, status: (e as Ailing).status, h: e.spawn.kind === 'brute' ? 2.6 : 1.85 }))]) if (e.status) for (const [k, a] of Object.entries(e.status)) if (a && a.k > 0.01) this.art.status(e.id, e.p, e.h, k as Status, a.k, this.hands);
+    for (const e of [{ id: 'hero', p, status: this.ails(sim, 'hero'), h: 1.8 }, ...sim.enemies.filter(e => e.state !== 'dormant').map(e => ({ id: e.id, p: e.p, status: this.ails(sim, e.id), h: e.spawn.kind === 'brute' ? 2.6 : 1.85 }))]) if (e.status) for (const [k, a] of Object.entries(e.status)) if (a && a.k > 0.01) this.art.status(e.id, e.p, e.h, k as Status, a.k, this.hands);
     this.loose.draw(sim.matter, this.hands, dt, this.wind); this.art.end(ids, dt); this.wildfire(sim); this.hearths.end(this.burning); this.light();
     offscreen(this.r, () => { field.step(this.r, sim, Math.max(dt, 1e-4)); if (this.hearths.busy || this.burning) this.hearths.step(this.r, dt, this.wind); if (star && this.blaze) this.blaze.step(this.r, dt); });
   }
@@ -89,9 +92,12 @@ export class Elements {
     for (const q of sim.ground.patches) { if (Math.abs(p.x - q.t.zone.c.x) > q.t.zone.h.x + 34 || Math.abs(p.z - q.t.zone.c.z) > q.t.zone.h.z + 34) continue; for (let i = 0; i < q.lit.length; i += 3) if (q.burning(i, now)) { const x = q.x0 + (i % q.w + 0.5) * CELL, z = q.z0 + (Math.floor(i / q.w) + 0.5) * CELL, k = `${Math.floor(x / 9)},${Math.floor(z / 9)}`, b = bins.get(k) ?? { x: 0, z: 0, y: q.y, n: 0 }; b.x += x; b.z += z; b.n++; bins.set(k, b); this.burning = true; } }
     for (const [k, b] of bins) this.fires.push({ p: new Vector3(b.x / b.n, b.y + 1.1, b.z / b.n), colour: HOT, power: Math.min(110, 14 + b.n * 2.4), radius: 26, flicker: k.length * 0.37 + b.y });
   }
+  /** How hot air and gusts bend the picture this frame, for `post.warp`. */
+  shimmer(cam: PerspectiveCamera, sim: Sim) { const e = cam.position; return this.haze.draw(this.r, cam, this.hot, p => sim.world.ray({ x: e.x, y: e.y, z: e.z }, { x: p.x, y: p.y + 0.5, z: p.z }) > 0.93); }
   private light() {
+    this.hot = this.fires.filter(f => f.colour !== 0xffdf9a && f.colour !== 0x4a5fa8 && f.power > 8).map(f => ({ p: f.p, size: Math.min(2.6, 0.45 + Math.sqrt(f.power) * 0.13), power: Math.min(1, f.power / 40), lift: 1.9 })); this.hot.push(...this.loose.shimmer());
     const eye = tread.value, best = this.fires.map(f => ({ f, k: f.power / (6 + f.p.distanceToSquared(eye)) })).sort((a, b) => b.k - a.k);
-    this.lamps.forEach((l, i) => { const f = best[i]?.f; if (!f) { l.intensity = 0; return; } const t = this.time * 9 + f.flicker * 50, wob = f.flicker < 0 ? 0 : Math.sin(t) * 0.09 + Math.sin(t * 2.3 + 1) * 0.07 + Math.sin(t * 0.41) * 0.1; l.position.copy(f.p).add(new Vector3(Math.sin(t * 0.7) * 0.09, wob * 0.5, Math.cos(t * 0.9) * 0.09)); l.color.setHex(f.colour); l.intensity = f.power * (1 + wob); l.distance = f.radius; });
+    this.glow.forEach((l, i) => { const f = best[i]?.f; if (!f) { l.power = 0; return; } const t = this.time * 9 + f.flicker * 50, wob = f.flicker < 0 ? 0 : Math.sin(t) * 0.09 + Math.sin(t * 2.3 + 1) * 0.07 + Math.sin(t * 0.41) * 0.1; l.p.x = f.p.x + Math.sin(t * 0.7) * 0.09; l.p.y = f.p.y + wob * 0.5; l.p.z = f.p.z + Math.cos(t * 0.9) * 0.09; l.colour = f.colour; l.power = f.power * (1 + wob); l.radius = f.radius; });
   }
-  dispose() { for (const o of [...this.hearths.meshes, ...this.art.objects, ...this.loose.objects, ...this.lamps, ...(this.blaze ? [this.blaze.mesh] : [])]) this.scene.remove(o); this.hearths.dispose(); this.art.dispose(); this.loose.dispose(); this.blaze?.dispose(); for (const l of this.lamps) l.dispose(); }
+  dispose() { for (const o of [...this.hearths.meshes, ...this.art.objects, ...this.loose.objects, ...(this.blaze ? [this.blaze.mesh] : [])]) this.scene.remove(o); this.hearths.dispose(); this.art.dispose(); this.loose.dispose(); this.blaze?.dispose(); this.haze.dispose(); }
 }

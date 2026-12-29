@@ -1,8 +1,10 @@
+import { actOf, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
 import { DT, exposed, hdist, inZone, rng } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
+import { ward } from './casts.ts';
 
 /** skill 1 parries on time; lower skill reacts late or not at all. */
 export interface Profile { skill: number; aggression: number }
@@ -28,7 +30,7 @@ export class Bot {
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
     if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
     const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
-    this.steer(inp); this.ward(inp);
+    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k));
     inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
     return inp;
   }
@@ -38,6 +40,7 @@ export class Bot {
   private steer(inp: Input) {
     if (this.wing(inp)) return;
     const s = this.sim, P = s.player, wp = s.level.route[this.i], hunted = s.chases.some(c => c.on);
+    if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     if (!hunted && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < 14 && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
     if (!wp) return;
     if (wp.mode === 'ride') return this.ride(inp, wp.on!, wp.p, wp.r ?? 1);
@@ -178,26 +181,32 @@ export class Bot {
     return true;
   }
   private fight(inp: Input) {
-    const s = this.sim, P = s.player, wise = this.pr.skill >= 0.8, away = (e: Enemy) => hdist(e.p, P.p);
-    const live = s.enemies.filter(e => !ASLEEP.includes(e.state)).sort((a, b) => away(a) - away(b)), foes = live.filter(e => Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e));
-    const impact = (e: Enemy) => (e.state === 'windup' ? e.t : 0) + (e.spawn.kind === 'hound' ? Math.max(0, away(e) - T.enemy.hound.reach - 0.2) / T.hound.leap : 0);
-    const threat = live.filter(e => (e.state === 'windup' && e.spawn.kind !== 'archer' || e.state === 'strike' && e.spawn.kind === 'hound' && !e.struck) && away(e) < 6).sort((a, b) => impact(a) - impact(b))[0], soon = threat ? impact(threat) : 9;
-    const seen = threat && this.will(threat.id + Math.round(s.time + (threat.state === 'windup' ? threat.t : threat.t - T.hound.dur)));
+    const s = this.sim, P = s.player, wise = this.pr.skill >= 0.8, away = (e: Enemy) => hdist(e.p, P.p), tap = this.n % 2 === 0; if (P.state === 'finish') return;
+    const live = s.enemies.filter(e => !ASLEEP.includes(e.state)).sort((a, b) => away(a) - away(b)), foes = live.filter(e => (e.state === 'launch' || Math.abs(e.p.y - P.p.y) < 2.5) && e.state !== 'fall' && this.reachable(e));
+    // A lunge or a charge is a threat from further off, and lands when it arrives.
+    const due = (e: Enemy) => { const m = actOf(e)!, h = m.hits[e.act!.n]; return m.warp ? impact(e) : Math.max(impact(e), m.go.from - e.act!.t + Math.max(0, away(e) - h.reach - 0.35) / (m.go.m / Math.max(0.01, m.go.to - m.go.from) || 1)); };
+    const reach = (e: Enemy) => { const m = actOf(e)!, h = m.hits[e.act!.n]; return h.reach + T.radius + 0.4 + Math.max(0, m.go.to - e.act!.t > 0 ? m.go.m + m.warp : 0); };
+    const threat = live.filter(e => e.act && impact(e) < Infinity && !e.struck && away(e) < reach(e)).sort((a, b) => due(a) - due(b))[0], soon = threat ? due(threat) : 9;
+    const seen = threat && this.will(`${threat.id} ${threat.act!.id} ${threat.act!.n} ${Math.round((s.time - threat.act!.t) * 4)}`), red = threat && actOf(threat)!.tell === 'red';
     // A blow far enough off leaves time for one more cut into an opening; only the practised take it.
-    if (seen && (soon < 0.4 || !wise)) {
-      if (T.enemy[threat.spawn.kind].unblockable || !s.can('parry') || P.wrath > 0) { if (soon < 0.14) { const d = away(threat) || 1; inp.mx = -(threat.p.z - P.p.z) / d; inp.mz = (threat.p.x - P.p.x) / d; inp.dodge = this.n % 2 === 0; } }
-      else if (soon < 0.12) inp.parry = this.n % 2 === 0;
-      if (P.sink > 0.4 && soon > 0.3) this.sway(inp);
-      return;
+    if (seen && (soon < 0.45 || !wise && soon < 0.8)) {
+      if (red || !s.can('parry') || P.wrath > 0) { if (soon < 0.15) { const d = away(threat) || 1; inp.mx = -(threat.p.z - P.p.z) / d; inp.mz = (threat.p.x - P.p.x) / d; inp.dodge = tap; } }
+      else if (soon < 0.13) inp.parry = tap;
+      if (P.sink > 0.4 && soon > 0.3) this.sway(inp); return;
     }
-    const open = (e: Enemy) => e.state === 'stagger' || e.state === 'recover' && e.t > 0.15;
-    const tgt = foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
+    const open = (e: Enemy) => helpless(e) || e.state === 'recover' && !e.landed && e.t > 0.15 || !!e.act && e.act.t >= actOf(e)!.open;
+    const tgt = foes.find(e => (e.state === 'broken' || e.state === 'kneel') && away(e) < 6) ?? foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
     // Out of reach on a ledge above: climb up to it rather than swing at the stone.
-    if (tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
-    // Knocking on a guard draws an answer that can be parried, but it stirs the blood: near wrath, wait instead. A brute is only worth hitting while it rests.
-    if (wise && !open(tgt) && (tgt.spawn.kind === 'brute' ? d < 4.6 : tgt.spawn.kind === 'umbra' && P.ire > 66 && P.wrath <= 0 && d < 4)) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
-    if (d < 3.4) { if (this.r() < 0.35 * this.pr.aggression) inp.attack = this.n % 2 === 0; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; }
+    if (tgt.state !== 'launch' && tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
+    if (tgt.state === 'broken' || tgt.state === 'kneel') { if (d < T.finish.range) inp.attack = tap; return; }
+    // A brute is worth hitting only while it rests or after its charge.
+    if (wise && !open(tgt) && tgt.spawn.kind === 'brute' && d < 5) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
+    if (d >= 3.6) return; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; if (this.r() >= 0.4 * this.pr.aggression) return;
+    const crowd = foes.filter(e => away(e) < 3 && !helpless(e)).length, chain = P.state === 'attack' ? P.act?.id : undefined;
+    // Heavies break guards and end chains. The practised pick the ending for what is there; others now and then.
+    const heavy = wise ? !chain ? !open(tgt) && tgt.spawn.kind === 'umbra' : chain === 'light2' && crowd > 1 || chain === 'light3' && this.will(`end ${Math.floor(s.time)}`) && this.n % 3 === 0 : this.will(`heavy ${Math.floor(s.time)}`) && this.n % 5 === 0;
+    if (heavy) inp.heavy = tap; else inp.attack = tap;
   }
 }
 export interface Run { ok: boolean; time: number; deaths: number; reached: number; total: number; at: { x: number; y: number; z: number }; why: string; cause: string; hash: string; states: Record<string, number>; wrath: number; parries: number }
