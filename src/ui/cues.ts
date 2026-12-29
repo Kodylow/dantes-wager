@@ -28,7 +28,8 @@ export function doomed(s: Sim): Enemy | null {
   const P = s.player; if (P.state === 'finish' || P.state === 'dead' || !s.can('attack')) return null; const e = s.fight.target(0, 0, T.finish.range); return e && s.fight.finishable(e) ? e : null;
 }
 const put = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${(x * innerWidth).toFixed(1)}px,${(y * innerHeight).toFixed(1)}px)`; };
-interface Mark { el: HTMLElement; ring: SVGElement; key: HTMLElement; cls: string }
+/** Three still pictures: the mark, the ring that closes on it, and the blade that points off the screen. They are moved, scaled and faded, and never drawn anew: redrawn in every frame, one mark cost a fifth of the frame rate. */
+interface Mark { el: HTMLElement; face: SVGElement; ring: SVGElement; way: SVGElement; key: HTMLElement; cls: string }
 interface Plate { el: HTMLElement; word: HTMLElement; ring: HTMLElement; id: string; cls: string; text: string; up: number }
 /** Everything drawn over a foe.
  *  Whoever is about to strike: a pale ring closing on a lozenge can be turned, so parry as they meet; a red cross cannot, so get out of the way. Shape says it as well as colour. From out of sight the same mark waits at the edge of the picture, with a blade pointing to where the blow comes from.
@@ -46,8 +47,8 @@ export class Cues {
       const word = h('span', {}), ring = art('mercy', '<svg viewBox="-16 -16 32 32"><circle class="bed" r="13"/><circle class="run" r="13" pathLength="1" transform="rotate(-90)"/></svg>'); el.append(word); this.root.append(el); this.plates.push({ el, word, ring, id: '', cls: 'foe', text: '', up: 0 });
     }
     for (let i = 0; i < 6; i++) {
-      const el = art('cue', '<svg viewBox="-40 -40 80 80"><circle class="shut" r="13"/><circle class="seat" r="13"/><path class="turnable" d="M0-7L5 0 0 7-5 0z"/><path class="never" d="M-9-12L0-3 9-12 12-9 3 0 12 9 9 12 0 3-9 12-12 9-3 0-12-9z"/><path class="way" d="M16-34Q46 0 16 34 34 0 16-34zM30-5L41 0 30 5z"/><path class="eye" d="M-15 0Q0-13 15 0 0 13-15 0zM0-4a4 4 0 1 0 .01 0z"/></svg>');
-      const key = h('span', {}); el.append(key); this.root.append(el); this.pool.push({ el, ring: el.querySelector('.shut')!, key, cls: '' });
+      const el = art('cue', '<svg viewBox="-40 -40 80 80" class="face"><circle class="seat" r="13"/><path class="turnable" d="M0-7L5 0 0 7-5 0z"/><path class="never" d="M-9-12L0-3 9-12 12-9 3 0 12 9 9 12 0 3-9 12-12 9-3 0-12-9z"/><path class="eye" d="M-15 0Q0-13 15 0 0 13-15 0zM0-4a4 4 0 1 0 .01 0z"/></svg><svg viewBox="-40 -40 80 80" class="shut"><circle r="20"/></svg><svg viewBox="-40 -40 80 80" class="way"><path d="M16-34Q46 0 16 34 34 0 16-34zM30-5L41 0 30 5z"/></svg>');
+      const key = h('span', {}); el.append(key); this.root.append(el); this.pool.push({ el, face: el.querySelector('.face')!, ring: el.querySelector('.shut')!, way: el.querySelector('.way')!, key, cls: '' });
     }
   }
   /** `seat`: where a foe is drawn, which is between two ticks, so that nothing here trembles against it. */
@@ -62,7 +63,9 @@ export class Cues {
       if (near && this.was.get(e.id) !== e.last) { this.told[bad ? 'dodge' : 'parry']++; this.was.set(e.id, e.last); } if (!up && !wary) continue;
       const o = at0(e), m = this.pool[n++], at = place(eye, { x: o.x, y: o.y + HEAD[e.spawn.kind], z: o.z }), u = near ? near.u : e.seen;
       const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' soon' : ''}${up && !at.out && (e.common || this.told[bad ? 'dodge' : 'parry'] > 5) ? ' known' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
-      put(m.el, at.x, at.out ? at.y : Math.max(at.y, 104 / innerHeight)); m.el.style.setProperty('--turn', `${at.turn.toFixed(2)}rad`); m.el.style.setProperty('--u', u.toFixed(2)); m.ring.setAttribute('r', (13 + 24 * (1 - u)).toFixed(1));
+      put(m.el, at.x, at.out ? at.y : Math.max(at.y, 104 / innerHeight)); const fade = (e: SVGElement, least: number) => { e.style.opacity = (least + (1 - least) * u).toFixed(2); };
+      if (!up) fade(m.face, 0.3); else if (cls.endsWith(' known')) fade(m.face, 0.35); else m.face.style.opacity = '1';
+      if (at.out) { m.way.style.transform = `rotate(${at.turn.toFixed(2)}rad)`; fade(m.way, 0.45); } else if (up) { m.ring.style.transform = `scale(${((13 + 24 * (1 - u)) / 20).toFixed(3)})`; fade(m.ring, 0.25); }
       const teach: boolean = up && !taught && this.told[bad ? 'dodge' : 'parry'] <= 5, does = bad ? 'dodge' : 'parry', key = teach ? label(does) : '', text = teach ? key + (bad ? 'Dodge' : 'Parry') : '';
       taught ||= teach; if (m.key.textContent !== text) m.key.replaceChildren(...(text ? [h('kbd', {}, key), bad ? 'Dodge' : 'Parry'] : []));
     }
