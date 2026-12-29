@@ -6,6 +6,7 @@ import { place, threat } from './cues.ts';
 import type { Enemy } from '../sim/sim.ts';
 import { FOE } from '../sim/combat/moves.ts';
 import { tipAt, tongue } from './flame.ts';
+import { roman } from './hud.ts';
 import { nearest } from './nav.ts';
 import { parsePrefs } from './prefs.ts';
 import { cite, EPIGRAPH, LAST } from './verses.ts';
@@ -40,4 +41,7 @@ describe('marks over foes', () => {
     expect(threat(foe('brute', 'slam', 0, 0.5))!.red).toBe(true); expect(threat(foe('brute', 'swipes', 0, 0.5))!.red).toBe(false); expect(threat(foe('archer', 'shot', 0, T.archer.loose))!.u).toBe(0); expect(threat(foe('umbra', 'cut', 0, 0, 'recover'))).toBeNull();
   });
   it('points down for a foe behind', () => { const p = place(eye, { x: 0, y: 3, z: 5 }); expect(p.out).toBe(true); expect(p.y).toBeGreaterThan(0.8); });
+});
+describe('the streak', () => {
+  it('is cut in Roman numerals', () => expect([1, 4, 5, 9, 12, 25, 40, 49, 99, 444, 1994].map(roman)).toEqual(['I', 'IV', 'V', 'IX', 'XII', 'XXV', 'XL', 'XLIX', 'XCIX', 'CDXLIV', 'MCMXCIV']));
 });
