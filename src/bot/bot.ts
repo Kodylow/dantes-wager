@@ -1,67 +1,166 @@
-import type { Input } from '../sim/types.ts';
+import type { Input, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
-import { Sim } from '../sim/sim.ts';
-import { DT, hdist, rng } from '../sim/math.ts';
+import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
+import { DT, hdist, inZone, rng } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 
 /** skill 1 parries on time; lower skill reacts late or not at all. */
 export interface Profile { skill: number; aggression: number }
 export const EXPERT: Profile = { skill: 1, aggression: 1 };
 export const NOVICE: Profile = { skill: 0.45, aggression: 0.6 };
+const ASLEEP = ['dead', 'dormant'], CALM = ['dead', 'dormant', 'idle'];
 
 /** Plays through the same Input a person uses. It may read the sim, but may never write to it. */
 export class Bot {
   i = 0; stuck = 0; private best = Infinity; private r: () => number; private n = 0; private plan = new Map<string, boolean>();
-  private sim: Sim; private pr: Profile;
-  constructor(sim: Sim, profile = EXPERT, seed = 7) { this.sim = sim; this.pr = profile; this.r = rng(seed); }
+  private sim: Sim; private pr: Profile; private lies: V3[]; private weights: MoverState[]; private cp: V3; private cpI = 0; private waited = 0; private won = 0;
+  constructor(sim: Sim, profile = EXPERT, seed = 7) {
+    this.sim = sim; this.pr = profile; this.r = rng(seed); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
+    this.lies = [...sim.level.solids.filter(s => s.lie).map(s => s.c), ...sim.level.triggers.filter(t => t.lie && t.zone).map(t => t.zone!.c)];
+  }
   think(): Input {
     const s = this.sim, P = s.player, inp = { ...NO_INPUT }; this.n++;
-    const wp = s.level.route[this.i]; if (P.state === 'dead') { this.best = Infinity; this.resync(); return inp; }
-    const foes = s.enemies.filter(e => !['dead', 'dormant', 'idle'].includes(e.state) && hdist(e.p, P.p) < 14 && Math.abs(e.p.y - P.p.y) < 2.5);
-    if (foes.length && P.state !== 'climb' && P.state !== 'move') { this.fight(inp); return inp; }
-    if (!wp) return inp;
-    const dx = wp.p.x - P.p.x, dz = wp.p.z - P.p.z, d = Math.hypot(dx, dz), dy = wp.p.y - P.p.y;
-    const next = s.level.route[this.i + 1];
-    if (d < (wp.r ?? 0.9) && Math.abs(dy) < 0.8 && P.state === 'ground' && (wp.mode !== 'interact' || !s.prompt()) && !(wp.mode === 'interact' && s.level.triggers.some(t => t.interact && !s.fired.has(t.id) && t.zone && hdist(t.zone.c, wp.p) < 4))) { this.i++; this.best = Infinity; this.stuck = 0; return inp; }
+    if (P.state === 'dead') { this.best = Infinity; this.waited = 0; this.i = Math.min(this.i, this.cpI); return inp; }
+    if (s.checkpoint !== this.cp) { this.cp = s.checkpoint; this.cpI = this.i; }
+    const won = s.guardians.all.filter(g => g.won).length;
+    // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
+    if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
+    const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
+    this.steer(inp); this.ward(inp);
+    inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
+    return inp;
+  }
+  /** Stand still on purpose: not being stuck, up to a limit. */
+  private hold(inp: Input, limit = 60) { inp.mx = inp.mz = 0; inp.sprint = inp.jump = false; this.waited += DT; if (this.waited < limit) this.stuck = 0; else this.stuck += DT; }
+  private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
+  private steer(inp: Input) {
+    const s = this.sim, P = s.player, wp = s.level.route[this.i], hunted = s.chases.some(c => c.on);
+    if (!hunted && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < 14 && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
+    if (!wp) return;
+    if (wp.mode === 'ride') return this.ride(inp, wp.on!, wp.p, wp.r ?? 1);
+    const dx = wp.p.x - P.p.x, dz = wp.p.z - P.p.z, d = Math.hypot(dx, dz), dy = wp.p.y - P.p.y, next = s.level.route[this.i + 1];
+    if (d < (wp.r ?? 0.9) && Math.abs(dy) < 0.8 && P.state === 'ground') {
+      if (wp.mode === 'wait' && !s.fired.has(wp.until!)) { if (P.sink > 0.3) this.sway(inp); else this.hold(inp, 300); return; }
+      if (wp.mode === 'warm' && P.cold > 0.02) return this.hold(inp);
+      if (wp.mode === 'interact' && s.level.triggers.some(t => t.interact && !t.lie && !s.fired.has(t.id) && t.zone && hdist(t.zone.c, wp.p) < 4)) {
+        const p = s.prompt(); if (p && !p.lie) { inp.interact = this.n % 20 < 2; this.hold(inp); return; }
+        if ([...s.armed.keys()].length) return this.hold(inp);
+      } else { this.advance(); return; }
+    }
     const m = d + Math.abs(dy); if (m < this.best - 0.05) { this.best = m; this.stuck = 0; } else this.stuck += DT;
     inp.mx = d > 0.05 ? dx / d : 0; inp.mz = d > 0.05 ? dz / d : 0;
     if (P.state === 'climb') {
       const c = P.climb!;
-      if (dy > 0.3) { const a = s.world.along(c.s, c.nx, c.nz, P.p), side = dx * a.tx + dz * a.tz, k = Math.abs(side) > 0.8 ? Math.sign(side) * 0.6 : 0; inp.mx = -c.nx + a.tx * k; inp.mz = -c.nz + a.tz * k; inp.sprint = true; }
-      else inp.jump = this.n % 20 === 0;
-      return inp;
+      if (dy > 0.3) {
+        if (this.scorched(inp.mx, inp.mz)) return this.hold(inp);
+        const a = s.world.along(c.s, c.nx, c.nz, P.p), side = dx * a.tx + dz * a.tz, k = Math.abs(side) > 0.8 ? Math.sign(side) * 0.6 : 0; inp.mx = -c.nx + a.tx * k; inp.mz = -c.nz + a.tz * k; inp.sprint = true;
+      } else inp.jump = this.n % 20 === 0;
+      return;
     }
-    if (wp.mode === 'interact' && s.prompt()) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return inp; }
-    if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => Math.abs(P.p.x - l.zone.c.x) <= l.zone.h.x && Math.abs(P.p.y - l.zone.c.y) <= l.zone.h.y && Math.abs(P.p.z - l.zone.c.z) <= l.zone.h.z) && this.n % 12 === 0; inp.sprint = !inp.jump; return inp; }
-    if (wp.mode === 'gust' && P.state === 'ground') { const w = s.windAt(P.p); if (w.x * dx + w.z * dz <= 0 && !s.world.ground(P.p.x + inp.mx * 2, P.p.z + inp.mz * 2, P.p.y + 0.5)) { this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return inp; } }
+    const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
+    if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
+    if (wp.mode === 'gust' && P.state === 'ground') { const w = s.windAt(P.p); if (w.x * dx + w.z * dz <= 0 && !s.world.ground(P.p.x + inp.mx * 2, P.p.z + inp.mz * 2, P.p.y + 0.5)) { this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; } }
     inp.sprint = d > 2.2 || dy > 0.5 || (next !== undefined && wp.mode === 'climb');
     if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
-    return inp;
+    this.footing(inp);
+    if (P.state === 'ground' && this.scorched(inp.mx, inp.mz)) this.hold(inp);
+    if (P.state === 'ground') this.dodgeWeights(inp);
   }
-  /** After a respawn, aim for the first route point past the checkpoint. */
-  private resync() {
-    const s = this.sim, cp = s.checkpoint; let b = 0, bd = Infinity;
-    s.level.route.forEach((w, i) => { const d = hdist(w.p, cp) + Math.abs(w.p.y - cp.y) * 2; if (i <= this.i && d < bd) { bd = d; b = i; } }); this.i = b;
+  /** Adjust for what is underfoot, and jump by hand when sprint is gone. */
+  private footing(inp: Input) {
+    const s = this.sim, P = s.player; if (P.state !== 'ground') return; const f = s.surfaceAt(P.p), { mx, mz } = inp;
+    if (f?.kind === 'ice') { const side = P.vel.x * -mz + P.vel.z * mx; if (Math.abs(side) > 0.6) { inp.mx = mx + mz * side * 0.4; inp.mz = mz - mx * side * 0.4; } }
+    if (f?.flow) { const sp = (inp.sprint ? T.sprint : T.walk) * (f.slow ?? T.river.slow); inp.mx = mx - f.flow.x / sp; inp.mz = mz - f.flow.z / sp; }
+    const l = Math.hypot(inp.mx, inp.mz); if (l > 1) { inp.mx /= l; inp.mz /= l; }
+    if (!s.can('sprint')) { const g = s.world.ground(P.p.x + mx * 0.4, P.p.z + mz * 0.4, P.p.y + 0.5, 0.05); if (!g || g.y < P.p.y - 1.3) inp.jump = this.n % 2 === 0; }
+  }
+  /** Is there fire just ahead that will not wait for us? */
+  private scorched(dx: number, dz: number): boolean {
+    const s = this.sim, P = s.player, up = P.state === 'climb'; if (!s.hazards.length || this.waited > 30) return false;
+    const at = (k: number): V3 => up ? { x: P.p.x, y: P.p.y + k, z: P.p.z } : { x: P.p.x + dx * k, y: P.p.y + 0.1, z: P.p.z + dz * k };
+    const leap = !up && !s.world.ground(P.p.x + dx, P.p.z + dz, P.p.y + 0.5), sp = up ? 3 : 6.5 * (P.surface === 'mire' || P.surface === 'river' ? 0.5 : 1) * (s.can('sprint') ? 1 : 0.5);
+    const cross = (h: HazardState) => {
+      if (!s.isOn(h.id) || inZone(P.p, h.hazard.zone)) return false;
+      const k = [0.5, 1, 1.6, ...(leap ? [2.5, 3.5, 4.5, 5.5, 6.5] : [])].find(q => inZone(at(q), h.hazard.zone)); if (k === undefined || leap && h.hazard.ground) return false;
+      let far = k; while (far < 14 && inZone(at(far), h.hazard.zone)) far += 0.4;
+      const need = far / sp + 0.35, z = h.hazard; if (h.left === Infinity) return h.phase === 'on' && z.dps * need > P.hp - 15 && P.hp < T.hp;
+      const free = h.phase === 'rest' ? h.left + z.warn : h.phase === 'warn' ? h.left : 0;
+      return z.rest + z.warn < need ? !(h.phase === 'rest' && h.left > z.rest - 0.1) : free < need;
+    };
+    return s.hazards.some(cross);
+  }
+  /** Look a second ahead for rolling weights; keep going if clear, else stand, else step aside. */
+  private dodgeWeights(inp: Input) {
+    const s = this.sim, P = s.player, near = this.weights.filter(m => m.on && s.world.present(m.solid) && hdist(m.c, P.p) < 24); if (!near.length) return;
+    const struck = (x: number, z: number, sp: number, secs: number) => {
+      for (let t = 0.05; t <= secs; t += 0.08) for (const m of near) {
+        const o = s.world.solid(m.solid)!, c = s.foresee(m.solid, t)!, px = P.p.x + x * sp * t - c.x, pz = P.p.z + z * sp * t - c.z, cos = Math.cos(o.yaw), sin = Math.sin(o.yaw);
+        if (c.y + o.h.y > P.p.y + T.step && c.y - o.h.y < P.p.y + T.height && Math.abs(px * cos - pz * sin) < o.h.x + 0.5 && Math.abs(px * sin + pz * cos) < o.h.z + 0.5) return true;
+      }
+      return false;
+    };
+    const { mx, mz } = inp, sp = inp.sprint ? T.sprint : T.walk; if (!struck(mx, mz, sp, 1.1)) return;
+    if (!struck(0, 0, 0, 0.7)) return this.hold(inp);
+    for (const a of [0.8, -0.8, 1.57, -1.57, 2.3, -2.3, Math.PI]) {
+      const x = mx * Math.cos(a) - mz * Math.sin(a), z = mx * Math.sin(a) + mz * Math.cos(a), g = s.world.ground(P.p.x + x * 2.5, P.p.z + z * 2.5, P.p.y + 0.5);
+      if (g && g.y > P.p.y - 0.6 && !struck(x, z, T.sprint, 0.7)) { inp.mx = x; inp.mz = z; inp.sprint = true; inp.jump = false; return; }
+    }
+  }
+  /** Board a mover when it comes within reach, and stay near its middle until its top gets to `to`. */
+  private ride(inp: Input, solid: string, to: V3, r: number) {
+    const s = this.sim, P = s.player, o = s.world.solid(solid)!, top = o.c.y + o.h.y, dx = o.c.x - P.p.x, dz = o.c.z - P.p.z, d = Math.hypot(dx, dz) || 1;
+    if (P.state === 'climb') { const c = P.climb!; inp.mx = -c.nx; inp.mz = -c.nz; inp.sprint = true; this.stuck += DT; return; }
+    if (P.state !== 'ground') { inp.mx = dx / d; inp.mz = dz / d; return; }
+    if (P.on?.id === solid) {
+      if (hdist(o.c, to) < r && Math.abs(top - to.y) < 0.6) { this.advance(); return; }
+      this.hold(inp); if (d > 0.7) { inp.mx = dx / d; inp.mz = dz / d; } return;
+    }
+    let gap = d; s.world.tops(P.p.x, P.p.z, 60, (x, _y, z, q) => { if (q === o) gap = Math.hypot(x - P.p.x, z - P.p.z); });
+    const rise = top - P.p.y, climbs = o.climb && rise >= 0.9 && o.c.y - o.h.y < P.p.y + 1 && gap < 4.5, onto = rise < 0.9 && rise > -4 && gap < 5.8; if (!climbs && !onto) {
+      // Wait at the edge nearest to it, but never where it will come down.
+      const x = P.p.x + dx / d * 0.9, z = P.p.z + dz / d * 0.9, g = s.world.ground(x, z, P.p.y + 0.4, 0.05), walk = !!g && Math.abs(g.y - P.p.y) < 0.4 && !s.world.over(solid, x, z, 1);
+      this.hold(inp); if (walk) { inp.mx = dx / d; inp.mz = dz / d; } return;
+    }
+    this.stuck += DT; inp.mx = dx / d; inp.mz = dz / d; inp.sprint = gap > 1; if (climbs) { const g = s.world.ground(P.p.x + dx / d * 0.5, P.p.z + dz / d * 0.5, P.p.y + 0.5, 0.05); inp.sprint = true; inp.jump = (!g || gap < 1.6) && this.n % 4 < 2; }
+  }
+  private sway(inp: Input) { inp.mx = this.n % 90 < 45 ? 1 : -1; this.waited += DT; if (this.waited < 300) this.stuck = 0; }
+  /** Parry an arrow about to land, whatever else is going on. */
+  private ward(inp: Input) {
+    const s = this.sim, P = s.player; if (P.state !== 'ground' && P.state !== 'attack') return;
+    for (const a of s.arrows) {
+      if (a.returned) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.vel.x, a.vel.z), t = (d - T.arrow.r) / sp; if (t > 0.13 || (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.9) continue;
+      if (!this.will('arrow' + a.id)) continue; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
+    }
+  }
+  private will(key: string) { let ok = this.plan.get(key); if (ok === undefined) { ok = this.r() < this.pr.skill; this.plan.set(key, ok); } return ok; }
+  /** Floor all the way there, so that chasing a foe never means running off an edge. */
+  private reachable(e: Enemy) {
+    const P = this.sim.player.p, d = hdist(e.p, P); let y = P.y;
+    for (let k = 1; k < d; k++) { const g = this.sim.world.ground(P.x + (e.p.x - P.x) * k / d, P.z + (e.p.z - P.z) * k / d, y + 1.3); if (!g || g.y < y - 1.3) return false; y = g.y; }
+    return true;
   }
   private fight(inp: Input) {
-    const s = this.sim, P = s.player;
-    const live = s.enemies.filter(e => !['dead', 'dormant'].includes(e.state)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p));
-    const threat = live.find(e => e.state === 'windup' && hdist(e.p, P.p) < 6);
-    if (threat) {
-      const key = threat.id + Math.round(s.time - threat.t); let ok = this.plan.get(key); if (ok === undefined) { ok = this.r() < this.pr.skill; this.plan.set(key, ok); }
-      const ub = T.enemy[threat.spawn.kind].unblockable;
-      if (ok) {
-        if (ub) { if (threat.t < 0.14) { const d = hdist(threat.p, P.p) || 1; inp.mx = -(threat.p.z - P.p.z) / d; inp.mz = (threat.p.x - P.p.x) / d; inp.dodge = this.n % 2 === 0; } }
-        else if (threat.t < 0.12) inp.parry = this.n % 2 === 0;
-        return;
-      }
+    const s = this.sim, P = s.player, wise = this.pr.skill >= 0.8, away = (e: Enemy) => hdist(e.p, P.p);
+    const live = s.enemies.filter(e => !ASLEEP.includes(e.state)).sort((a, b) => away(a) - away(b)), foes = live.filter(e => Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e));
+    const impact = (e: Enemy) => (e.state === 'windup' ? e.t : 0) + (e.spawn.kind === 'hound' ? Math.max(0, away(e) - T.enemy.hound.reach - 0.2) / T.hound.leap : 0);
+    const threat = live.filter(e => (e.state === 'windup' && e.spawn.kind !== 'archer' || e.state === 'strike' && e.spawn.kind === 'hound' && !e.struck) && away(e) < 6).sort((a, b) => impact(a) - impact(b))[0], soon = threat ? impact(threat) : 9;
+    const seen = threat && this.will(threat.id + Math.round(s.time + (threat.state === 'windup' ? threat.t : threat.t - T.hound.dur)));
+    // A blow far enough off leaves time for one more cut into an opening; only the practised take it.
+    if (seen && (soon < 0.4 || !wise)) {
+      if (T.enemy[threat.spawn.kind].unblockable || !s.can('parry') || P.wrath > 0) { if (soon < 0.14) { const d = away(threat) || 1; inp.mx = -(threat.p.z - P.p.z) / d; inp.mz = (threat.p.x - P.p.x) / d; inp.dodge = this.n % 2 === 0; } }
+      else if (soon < 0.12) inp.parry = this.n % 2 === 0;
+      if (P.sink > 0.4 && soon > 0.3) this.sway(inp);
+      return;
     }
-    const tgt = live.find(e => e.state === 'stagger') ?? live[0], d = hdist(tgt.p, P.p) || 1;
+    const open = (e: Enemy) => e.state === 'stagger' || e.state === 'recover' && e.t > 0.15;
+    const tgt = foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
-    if (d < 3.4) { if (this.r() < 0.35 * this.pr.aggression) inp.attack = this.n % 2 === 0; if (d < 1.6) inp.mx = inp.mz = 0; }
+    // Knocking on a guard draws an answer that can be parried, but it stirs the blood: near wrath, wait instead. A brute is only worth hitting while it rests.
+    if (wise && !open(tgt) && (tgt.spawn.kind === 'brute' ? d < 4.6 : tgt.spawn.kind === 'umbra' && P.ire > 66 && P.wrath <= 0 && d < 4)) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
+    if (d < 3.4) { if (this.r() < 0.35 * this.pr.aggression) inp.attack = this.n % 2 === 0; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; }
   }
 }
-export interface Run { ok: boolean; time: number; deaths: number; reached: number; total: number; at: { x: number; y: number; z: number }; why: string; hash: string; states: Record<string, number>; wrath: number; parries: number }
+export interface Run { ok: boolean; time: number; deaths: number; reached: number; total: number; at: { x: number; y: number; z: number }; why: string; cause: string; hash: string; states: Record<string, number>; wrath: number; parries: number }
 export function play(sim: Sim, profile = EXPERT, seed = 7, limit = 1800, onTick?: (i: Input) => void): Run {
   const bot = new Bot(sim, profile, seed), states: Record<string, number> = {}; let why = 'time limit', wrath = 0, parries = 0;
   while (sim.time < limit && sim.tick < limit * 90) {
@@ -73,5 +172,5 @@ export function play(sim: Sim, profile = EXPERT, seed = 7, limit = 1800, onTick?
   }
   const P = sim.player.p, rd = (x: number) => Math.round(x * 100) / 100;
   for (const k in states) states[k] = rd(states[k]);
-  return { ok: sim.done, time: rd(sim.time), deaths: sim.deaths, reached: bot.i, total: sim.level.route.length, at: { x: rd(P.x), y: rd(P.y), z: rd(P.z) }, why, hash: sim.hash(), states, wrath, parries };
+  return { ok: sim.done, time: rd(sim.time), deaths: sim.deaths, reached: bot.i, total: sim.level.route.length, at: { x: rd(P.x), y: rd(P.y), z: rd(P.z) }, why, cause: sim.cause, hash: sim.hash(), states, wrath, parries };
 }
