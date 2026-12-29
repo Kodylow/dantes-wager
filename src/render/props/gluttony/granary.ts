@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, SphereGeometry, type Material, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type Object3D } from 'three/webgpu';
+import { wick } from './clutter.ts';
 import level from '../../../levels/gluttony.ts';
 import { G } from '../../../levels/gluttony/plan.ts';
 import type { Tick } from '../types.ts';
@@ -24,7 +25,12 @@ export function granary(r: R): { o: Object3D; tick: Tick } {
     roll.add(mesh(drum, M.pale()), mesh(hoop, M.iron())); sweep.add(roll, mesh(arm, M.wood())); g.add(sweep); }
   // The trough it has worn, and the meal it threw out.
   { const rut = new Soup(), meal = new Soup(), n = 72, at = (i: number, q: number, y: number): P3 => { const a = i / n * Math.PI * 2; return [W.x + Math.sin(a) * q, 8 + y, W.z + Math.cos(a) * q]; };
-    for (let i = 0; i < n; i++) { rut.quad(at(i, W.r - 1.15, 0.035), at(i, W.r + 1.15, 0.035), at(i + 1, W.r + 1.15, 0.035), at(i + 1, W.r - 1.15, 0.035), 0.75); for (const s of [-1, 1]) { const q = W.r + s * 1.2, h = (j: number) => 0.12 + noise(j % n * 0.5, s, 3) * 0.3; meal.quad(at(i, q, 0.03), at(i, q + s * 0.28, h(i)), at(i + 1, q + s * 0.28, h(i + 1)), at(i + 1, q, 0.03)); meal.quad(at(i, q + s * 0.28, h(i)), at(i, q + s * 0.85, 0.01), at(i + 1, q + s * 0.85, 0.01), at(i + 1, q + s * 0.28, h(i + 1))); } }
+    for (let i = 0; i < n; i++) { rut.quad(at(i, W.r - 1.15, 0.035), at(i, W.r + 1.15, 0.035), at(i + 1, W.r + 1.15, 0.035), at(i + 1, W.r - 1.15, 0.035), 0.75); }
+    // Thrown out by the stone and trodden since: heaped in places, scattered in others, gone in a few.
+    const m1 = 168, OFF = [0, 0.16, 0.38, 0.68, 1.05]; for (const s of [-1, 1]) { const deep = (i: number, j: number) => { const k = i % m1, many = Math.max(0, noise(Math.cos(k / m1 * 6.2832) * 2.6 + 5, s, Math.sin(k / m1 * 6.2832) * 2.6 + 5) * 1.9 - 0.62), a = k / m1 * 6.2832, R = W.r + s * (1.2 + OFF[j]); return -0.03 + many * [0.05, 0.3, 0.26, 0.11, 0][j] * (0.72 + 0.56 * noise(Math.cos(a) * R * 3.1, j, Math.sin(a) * R * 3.1)) + (j && j < 4 ? 0.03 : 0); };
+      const p = (i: number, j: number): P3 => { const a = i / m1 * 6.2832, w = OFF[j] * (0.75 + 0.6 * noise(Math.cos(a) * 6 + 9, s, Math.sin(a) * 6 + 9)), q = W.r + s * (1.2 + w); return [W.x + Math.sin(a) * q, 8 + deep(i, j), W.z + Math.cos(a) * q]; };
+      const up = (i: number, j: number): P3 => { const u = p(i + 1, j), v = p((i + m1 - 1) % m1, j), x = p(i, Math.min(4, j + 1)), y = p(i, Math.max(0, j - 1)), A = u.map((q, k) => q - v[k]), B = x.map((q, k) => q - y[k]), N: P3 = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]], l = (Math.hypot(...N) || 1) * (N[1] < 0 ? -1 : 1); return [N[0] / l, N[1] / l, N[2] / l]; };
+      for (let i = 0; i < m1; i++) for (let j = 0; j < 4; j++) meal.smooth([p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)], [up(i, j), up(i, j + 1), up(i + 1, j + 1), up(i + 1, j)], 1); }
     const m = mesh(meal, M.grain(), false); g.add(mesh(rut, M.masonry(), false), m); (m.material as Material).side = 2; }
   // Sacks, slumped where they were dropped.
   { const s = new Soup(); for (const [x, z, y] of [[-15, -274.6, 8], [-13.7, -275, 8], [-14.4, -274.4, 8.75], [-3.4, -274.8, 8], [-2.3, -273.6, 8], [-15.1, -271.6, 8], [-2.4, -258.6, 8], [-3.6, -258.2, 8]]) { const a = r() * 6.28, l: P3 = [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4]; s.lathe([x, y - 0.05, z], l, [[0, 0], [0.5, 0.02], [0.62, 0.3], [0.52, 0.72], [0.2, 0.98], [0.12, 1.06], [0.26, 1.2], [0, 1.22]], 11, 0.8 + r() * 0.5); } g.add(mesh(s, M.cloth())); }
@@ -40,7 +46,7 @@ export function granary(r: R): { o: Object3D; tick: Tick } {
   { const iron = new Soup(), lime = new Soup(); S.gates.forEach((p, i) => { const n: P3 = i === 0 ? [0, 0, 1] : i === 1 ? [-1, 0, 0] : [1, 0, 0], u: P3 = [n[2], 0, -n[0]], c: P3 = i === 0 ? [p.x, p.y + 1.35, -276.3] : i === 1 ? [19.2, p.y + 1.35, p.z] : [-3.15, p.y + 1.35, p.z];
       const at = (a: number, q: number, k: number): P3 => [c[0] + u[0] * Math.cos(a) * q + n[0] * k, c[1] + Math.sin(a) * q, c[2] + u[2] * Math.cos(a) * q + n[2] * k];
       iron.tube(Array.from({ length: 25 }, (_, j) => at(j / 24 * 6.283, 0.62, 0.3)), () => 0.055, 6, 1, false); for (let j = 0; j < 6; j++) iron.tube([at(0, 0, 0.3), at(j / 6 * 6.283, 0.62, 0.3)], () => 0.035, 5); iron.tube([at(0, 0, -0.1), at(0, 0, 0.4)], () => 0.09, 7);
-      lime.box([c[0] - n[0] * 0.02, c[1] + 0.1, c[2] - n[2] * 0.02], n[0] ? 0.05 : 1.2, 1.25, n[2] ? 0.05 : 1.2, 0, 1.1); const f = new Mesh(new SphereGeometry(0.11, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(...at(0.6, 1.3, 0.2)); g.add(f); }); g.add(mesh(iron, M.iron()), mesh(lime, M.pale(), false)); }
+      lime.box([c[0] - n[0] * 0.02, c[1] + 0.1, c[2] - n[2] * 0.02], n[0] ? 0.05 : 1.2, 1.25, n[2] ? 0.05 : 1.2, 0, 1.1); { const q = at(0.6, 1.3, 0.2); g.add(wick(q[0], q[1] - 0.14, q[2])); } }); g.add(mesh(iron, M.iron()), mesh(lime, M.pale(), false)); }
   // The bars across the crown, on the side the leap is.
   const bars = new Group(); { const s = new Soup(), b = box('crown-bars'); for (let i = 0; i < 17; i++) { const x = -b.h.x + 0.25 + i * 0.556; s.tube([[x, -b.h.y - 0.05, 0], [x, -b.h.y + 0.4, 0], [x + (r() - 0.5) * 0.05, 0, 0], [x, b.h.y, 0]], t => t < 0.05 ? 0.01 : 0.055, 6); } for (let j = 0; j < 5; j++) s.box([0, -b.h.y + 0.6 + j * 0.85, 0.05], b.h.x, 0.05, 0.035); bars.add(mesh(s, M.iron())); bars.position.set(b.c.x, b.c.y, b.c.z); g.add(bars); }
   // The roof: trusses that held, boards that did not. Two holes: one over the silo, a smaller over the stone.

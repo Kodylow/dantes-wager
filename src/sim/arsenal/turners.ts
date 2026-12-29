@@ -35,7 +35,7 @@ export class Turners {
       }
       this.drop(id); if (h) this.burst(e, h.kind, h.m);
     }
-    if (!s.level.turners || s.level.horde && !s.horde.on || s.horde.still || (this.wait -= DT) > 0 || this.busy.length >= U.most || s.player.state === 'dead') return; const e = this.next(); this.wait = e ? U.rest[0] + s.rand() * U.rest[1] : 0.25; if (!e) return;
+    if (!s.level.turners || s.level.horde && !s.horde.on || s.horde.spent || (this.wait -= DT) > 0 || this.busy.length >= U.most || s.player.state === 'dead') return; const e = this.next(); this.wait = e ? U.rest[0] + s.rand() * U.rest[1] : 0.25; if (!e) return;
     const f = s.fight, token = f.token; f.start(e, 'turn'); f.token = token; this.busy.push(e.id); // Beside the turns of the rest, not in place of one.
   }
   private drop(id: string) { this.busy = this.busy.filter(o => o !== id); }

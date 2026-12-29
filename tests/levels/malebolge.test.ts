@@ -1,9 +1,9 @@
 import poem from '../../content/poem/longfellow.json';
 import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
-import { dikeTop, dikeZ, DITCHES, lieId, LIES, STOLEN } from '../../src/levels/malebolge/layout.ts';
+import { dikeTop, dikeZ, DITCHES, lieId, LIES, SHIP, STOLEN } from '../../src/levels/malebolge/layout.ts';
 import { ALESSIO, FONT_BROKEN, FONTS, REEKS, VENEDICO } from '../../src/levels/malebolge/east.ts';
-import { CLEFT, CLOSED, LOGICIAN } from '../../src/levels/malebolge/west.ts';
+import { ASHES, CLEFT, CLOSED, DROWNED, LOGICIAN, WHIRL } from '../../src/levels/malebolge/west.ts';
 import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
@@ -83,6 +83,32 @@ describe('malebolge', () => {
     for (const o of [[], [0, 1], [0, 2], [1, 2]]) expect(run(o, 150).ok, `only ${o.join()}`).toBe(false);
   }, 60_000);
   it('quotes the poem at the fonts', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['19']; for (const [n, i] of [[1, 53], [2, 69], [3, 80]]) expect(words(l[i - 1])).toContain(words(FONTS[n])); expect(words(l.slice(18, 20).join(' '))).toContain(words(FONT_BROKEN)); });
+  it('brings the thief back from his ashes three times, in the words of the poem', () => {
+    const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['24']; expect(words(l.slice(102, 105).join(' '))).toContain(words(ASHES));
+    for (const [a, b] of [['ash1', 'fucci2'], ['ash2', 'fucci3']]) expect(malebolge.triggers.find(t => t.id === a)!.actions).toContainEqual({ do: 'spawn', group: b });
+  });
+  it('shows no road over the eighth ditch until the honest flame is asked, and sense tells which it is', () => {
+    const near = malebolge.triggers.filter(t => t.interact === 'Ask the flame the way'); expect(near.map(t => [t.id, !!t.lie]).sort()).toEqual([['counsel', true], ['liars', true], ['told', false]]);
+    expect(malebolge.movers.find(m => m.id === 'told-up')).toMatchObject({ off: true, solid: 'told-step' });
+  });
+  it('takes the player over the eighth ditch on the ship of Ulysses, and to the bottom if he stays aboard', () => {
+    const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['26']; expect(words(l[138])).toContain(words(WHIRL)); expect(words(l[141])).toContain(words(DROWNED));
+    const s = new Sim({ ...malebolge, enemies: [], guardians: [], triggers: malebolge.triggers.map(t => t.id === 'mad' ? { ...t, after: undefined } : t.id.startsWith('won') ? { ...t, cleared: undefined } : t) }, 1), m = s.movers.find(q => q.solid === SHIP.id)!, idle = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
+    const until = (id: string, secs: number) => { for (let n = 0; n < secs * 60 && !s.fired.has(id); n++) { while (s.cutscene) s.endCutscene(); s.step(idle); } return s.fired.has(id); };
+    expect(until('moored', 12)).toBe(true); s.step(idle); expect(m.vel.x).toBe(0); s.player.p = at(m.c.x, m.c.y + 0.5, m.c.z);
+    expect(until('berth3', 60)).toBe(true); s.step(idle); expect(s.player.on?.id).toBe(SHIP.id); // carried the whole way without a hand on anything
+    const deck = m.c.y + 0.5, bank = dikeTop(8); expect(deck - bank).toBeGreaterThan(0); expect(m.c.z - SHIP.wide / 2 - (dikeZ(8) + 7)).toBeLessThan(SAFE.gap); expect(s.deaths).toBe(0);
+    for (let n = 0; n < 14 * 60 && !s.deaths; n++) s.step(idle); expect(s.deaths).toBe(1);
+  });
+  // A critic found both of these.
+  it('strands nobody on the bank he came from, and lets a man who does nothing live through a death aboard', () => {
+    const quiet = { ...malebolge, enemies: [], guardians: [], triggers: malebolge.triggers.map(t => t.id === 'mad' ? { ...t, after: undefined } : t.id.startsWith('won') ? { ...t, cleared: undefined } : t) }, none = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
+    const tick = (s: Sim, i: typeof none) => { while (s.cutscene) s.endCutscene(); s.step(i); };
+    const aboard = (dx: number, dz: number) => { const s = new Sim(quiet, 1), m = s.movers.find(q => q.solid === SHIP.id)!; for (let n = 0; n < 900 && !s.fired.has('moored'); n++) tick(s, none); s.player.p = at(m.c.x + dx, m.c.y + 0.5, m.c.z + dz); return s; }, until = (s: Sim, id: string) => { for (let n = 0; n < 3600 && !s.fired.has(id); n++) tick(s, none); expect(s.fired.has(id), id).toBe(true); };
+    for (const from of ['cast1', 'cast2']) for (let wait = 0; wait <= 14; wait += 1) { const s = aboard(0, 0); until(s, from); for (let n = 0; n < wait * 60; n++) tick(s, none); if (s.fired.has('berth3')) continue; for (let n = 0; n < 240 && !s.deaths; n++) tick(s, { ...none, mz: 1, sprint: true, jump: n % 20 < 2 }); expect(s.deaths || s.player.p.z < -318, `${from} ${wait}`).toBeTruthy(); }
+    for (const [x, z] of [[-5, -2], [5, 2], [-5, 2], [0, 0]]) for (const push of [1, -1]) { const s = aboard(x, z); until(s, 'aboard'); for (let n = 0; n < 300 && !s.deaths; n++) tick(s, { ...none, mz: push, sprint: true, jump: n % 20 < 2 }); expect(s.deaths).toBe(1); for (let n = 0; n < 600; n++) tick(s, none); expect(s.deaths, `${x},${z}`).toBe(1); }
+  });
+  it('takes no checkpoint for a won fight in the middle of a fall', () => { for (const t of malebolge.triggers) if (t.actions.some(a => a.do === 'checkpoint') && t.zone && /^cp-ash|^held|^on-deck|^won-/.test(t.id)) expect(t.delay, t.id).toBeUndefined(); for (const id of ['cp-ash2', 'cp-ash3', 'on-deck', 'held1', 'held2', 'won-cherub']) expect(malebolge.triggers.find(t => t.id === id)?.zone, id).toBeDefined(); });
   it('quotes the divided when they rise again', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(); expect(words((poem as unknown as Record<string, string[]>)['28'][40])).toContain(words(CLOSED)); });
   it('quotes the poem on the arch, and the cherub', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), p = poem as unknown as Record<string, string[]>; expect(words(p['18'][107])).toContain(words(REEKS)); expect(words(p['18'][124])).toContain(words(ALESSIO)); expect(words(p['27'].slice(121, 123).join(' '))).toContain(words(LOGICIAN)); });
   it('kills whoever stands and waits in the breath of the second ditch, and spares whoever climbs', () => {

@@ -52,7 +52,7 @@ function paint(E: Env): MeshBasicNodeMaterial {
       const size = mix(form.x, form.y, exp(t.div(vel.w).mul(-3.2)).oneMinus()).toVar(), q = positionGeometry.xy, thick = max(size, cameraPosition.distance(at).mul(0.0024));
       // Sparks lie along their own velocity. Everything else faces the eye; smoke turns slowly and chips tumble.
       const axis = normalize(now.add(vec3(0, 0.0001, 0))), side = normalize(axis.cross(cameraPosition.sub(at)).add(vec3(0.0001, 0, 0)));
-      const streak = axis.mul(q.x.mul(size.add(now.length().mul(body.w)))).add(side.mul(q.y.mul(thick)));
+      const streak = axis.mul(q.x.mul(size.add(now.length().mul(body.w)).min(size.mul(3).add(0.3)))).add(side.mul(q.y.mul(thick).mul(0.75)).mul(q.x.add(0.5).max(0).pow(0.6)));
       const spin = form.w.sub(0.5).mul(t).mul(select(form.z.greaterThan(3.5).and(form.z.lessThan(4.5)), float(24), float(0.9))).add(form.w.mul(6.283)), a = select(form.z.greaterThan(1.5).and(form.z.lessThan(3.5)).or(form.z.greaterThan(4.5)), float(0), spin).toVar(), tall = select(form.z.greaterThan(4.5), float(2.1), float(1));
       const board = camRight().mul(q.x.mul(a.cos()).sub(q.y.mul(a.sin()))).add(camUp().mul(q.x.mul(a.sin()).add(q.y.mul(a.cos()).mul(tall)))).mul(size);
       const alive = step(0, age).mul(step(age, vel.w));
@@ -71,7 +71,7 @@ function paint(E: Env): MeshBasicNodeMaterial {
       const hot = ramp(0, 0.62, reach).mul(ramp(1, 0.8, p.x.abs())).mul(ramp(0, 0.12, u)).toVar(), tongue = ramp(0, 0.16, hot).mul(left.mul(2).min(1)).mul(lens).mul(clear).toVar();
       const flame = vec4(col.rgb.mul(vec3(1, 0.5, 0.35)).mul(hot.mul(0.9).add(0.12)).add(vec3(1.5, 0.95, 0.42).mul(ramp(0.42, 1, hot).pow(1.6)).mul(left)).mul(tongue).mul(col.a), tongue.mul(hot).mul(0.35).mul(col.a.min(1)));
       // A spark burns white at the head and dies back to its colour. A flare is a four-point star.
-      const heat = ramp(1, 0.1, p.y.abs()).mul(ramp(0, 0.9, uv().x)).mul(ramp(1, 0.93, uv().x)).mul(left.pow(0.7)).mul(col.a).mul(clear), spark = vec4(mix(col.rgb, vec3(1), ramp(0.55, 1, uv().x).mul(left).mul(0.6)).mul(heat), 0);
+      const heat = ramp(1, 0.1, p.y.abs()).mul(ramp(0, 0.9, uv().x)).mul(ramp(1, 0.84, uv().x)).mul(left.pow(0.7)).mul(col.a).mul(clear), spark = vec4(mix(col.rgb, vec3(1), ramp(0.55, 1, uv().x).mul(left).mul(0.6)).mul(heat), 0);
       const star = p.x.abs().mul(p.y.abs()).mul(26).add(1).reciprocal().pow(2).mul(ramp(1, 0.05, r)), flare = vec4(col.rgb.mul(star.add(ramp(0.7, 0, r).pow(2).mul(0.8))).mul(left.mul(left)).mul(col.a).mul(clear), 0);
       const hoop = ramp(0.78, 0.92, r).mul(ramp(1, 0.93, r)).add(ramp(0.35, 0.92, r).mul(ramp(1, 0.93, r)).mul(0.12)), ring = vec4(col.rgb.mul(hoop).mul(left.mul(left)).mul(col.a).mul(clear), 0);
       const shard = step(p.x.abs().mul(0.9).add(p.y.abs().mul(seed.mul(0.8).add(0.9))), 0.72).mul(left.mul(6).min(1)).mul(step(0, positionWorld.y.sub(floor))), chip = vec4(mix(E.fog, col.rgb.mul(p.y.mul(0.35).add(0.65)), clear).mul(shard), shard);

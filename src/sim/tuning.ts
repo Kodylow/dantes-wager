@@ -7,6 +7,17 @@ export const T = {
   radius: 0.35, height: 1.8, step: 0.45, gravity: 22,
   walk: 4.6, sprint: 7.6, accel: 60, airAccel: 12, turn: 14,
   jumpV: 7.6, coyote: 0.12, buffer: 0.16, /** A cut pressed during another waits this long for its turn. */ queue: 0.34,
+  /** A jump judged by hand. Let go early and what is left of its rise is cut to `cut` metres a second, but not before `least` seconds. Past the top he falls `fall` times as fast, as far as the height he left from, and only where a floor lies within `floor` metres below that: over a gap a jump keeps all its reach. Leaps that aim themselves keep their arc. */
+  hop: { cut: 4.2, least: 0.07, fall: 1.5, floor: 1 },
+  /** A dash in the air, once until his feet or his hands find something. `safe`: seconds for which nothing touches him. `after`: speed kept. */
+  dash: { v: 14, secs: 0.16, safe: 0.15, after: 3, from: 0.06 },
+  /** Seconds after the last hit of a cut that landed before a dodge or a parry may cut in: long enough to see it land. */ landed: 0.05,
+  /** Half his breadth where a blow or an arrow is concerned: what brushes the cloak has missed. */
+  hurtR: 0.3, arrowR: 0.35, /** What a proper foe's blow does now, as a share of what its move says: the slimmer mark and the last chance are paid for here. */ elite: 1.12,
+  /** A killing blow leaves him at 1, once in a fight, if he had `least` before it; for `safe` seconds nothing else lands. It comes back after `quiet` seconds of peace, at a checkpoint, or after `kills` more dead in a fight that has no end. */
+  last: { least: 25, safe: 1.5, quiet: 2, kills: 30 },
+  /** After a death: seconds until any press brings him back, until he comes back by himself, and for which no foe can hurt him then. */
+  again: { press: 0.6, wait: 1.6, safe: 1.2 },
   leapMin: 1.8, leapMax: 7.4, leapCone: 0.6, leapUp: 1.1, leapDown: 8,
   vaultMax: 1.25, mantleMax: 2.6, wallrunMax: 3.5,
   climbUp: 2.9, climbSide: 2.3, climbDown: 3.2, grabReach: 0.7, regrab: 0.35,
@@ -37,9 +48,11 @@ export const T = {
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** How far down a foe on the hunt will step. */
   stepDown: 1.3,
+  /** Metres a second at which a rolling weight sheds a man it is pushing off its side. */ shoulder: 4, /** Metres of foot in front of the ankle: how far from a brink a foe stops that is shoved toward it. */ foot: 0.12,
   /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
   vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
+  /** What falls on the many when others shoot at them. */ shaft: { many: { dmg: 60, poise: 50, push: 2 }, great: { dmg: 50, poise: 30, push: 0 } },
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },
   /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
@@ -63,6 +76,7 @@ export const T = {
   /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
   shy: { odds: 0.8, at: 0.27, back: 2.2 },
   /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */
+  /** A jet that burns foes too: seconds between two bites, what each does, and how much of a burn it leaves. */ bake: { every: 0.36, dmg: 15, /** On the great ones, before their hide. */ great: 60, poise: 18, charge: 0.35 },
   brute: { hide: 0.35, bystander: 40, dash: 110, dazed: 2.4 },
   archer: { loose: 0.95 },
   lunge: 4.4, takedownRange: 2.3,
@@ -87,6 +101,10 @@ export const T = {
   shield: { reach: 2.1, secs: 8, dmg: 40, bowl: 1 },
   /** The open hand: how far, how wide (cosine), and seconds before it can be done again. */
   rebuke: { far: 7.5, cone: 0.55, rest: 4, dmg: 10, push: 6.5, lift: 5.5 },
+  /** What he sends from him. `guard`: seconds the guard must have been held, so that no riposte is ever taken for a throw. `cone`: cosine of how far off his look he may mean. `high`: where it leaves the hand. The chain's reach is eleven, as many metres as the ninth ditch has miles across (30.86); the spear's twice that, as the eighth has round (29.9). */
+  far: { guard: 0.12, high: 1.35, cone: 0.86, follow: 48, hand: 1.6, spear: { v: 34, back: 38, far: 22, dip: 17, fall: 1.6, r: 0.34, dmg: 40, home: 26, poise: 38, heal: 3, leash: 34 }, chain: { v: 44, far: 11, r: 0.42, dmg: 9, poise: 40, hold: 0.55, gather: 0.35, /** How near one blow of it comes to setting a man alight. */ fire: 0.5 } },
+  /** The measure of his blows. `hold`: seconds a line waits for its rhyme. `r`: how far each of the three triangles reaches; `whole`: the circle about them. `dmg`, `end`: for each different sound in it. */
+  canto: { hold: 4, r: [3, 4, 5], whole: 9, dmg: 6, end: 9, poise: 14, heal: 9 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },

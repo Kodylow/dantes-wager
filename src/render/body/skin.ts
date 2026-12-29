@@ -16,7 +16,7 @@ import { Blend } from './blend.ts';
 import { BLOW_ACTS } from './blows.ts';
 import { PRAY_ACTS } from './prayers.ts';
 import { AWE_ACTS, DIE_ACTS } from './deaths.ts';
-import { EXECUTION_ACTS } from './executions/index.ts';
+import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
 import { GRAPPLE_ACTS } from './grapple.ts';
 import { mapped, takeAt, wayAt, type Act } from './takes.ts';
@@ -28,9 +28,9 @@ import { B, limbQuat, P, side, type Pose, type Skel } from './skel.ts';
 
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const SIDES = ['Left', 'Right'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
-const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, cherub: DEAD, homer: { id: 'sword', base: 0.12, tip: 0.83 }, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
+const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, horned: { id: 'cleaver', base: 0.2, tip: 0.72 }, boar: { id: 'cleaver', base: 0.2, tip: 0.72 }, dog: { id: 'cleaver', base: 0.2, tip: 0.72 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, cherub: DEAD, homer: { id: 'sword', base: 0.12, tip: 0.83 }, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
 /** Between the eyes, and half the distance between them, in the body at rest. */
-const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], cherub: [0, 1.737, -0.122, 0.04], brute: [0, 2.275, -0.14, 0.045] };
+const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], cherub: [0, 1.737, -0.122, 0.04], brute: [0, 2.275, -0.14, 0.045], horned: [0, 1.85, -0.285, 0.072], boar: [0, 1.765, -0.24, 0.078], dog: [0, 1.905, -0.17, 0.055], fiend: [0, 1.905, -0.17, 0.055] };
 const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1), CYCLES = new Map<string, Cycle | null>();
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
@@ -69,10 +69,12 @@ const TAU = Math.PI * 2, RAD = Math.PI / 180, REEL = /\/(flinch|stagger)\//, EUL
 // --- when -----------------------------------------------------------------------
 /** The moment of a captured blow to show. A man winds up for longer than the game lets him, so the start of the clip is left out and not squeezed: the body is thrown into the wound pose while it blends in, then
  *  gathers slowly, whips through contact at the exact tick, and has the rest of the time to carry through at close to its own pace. */
+/** How much of the recording goes before a blow lands, against the time there is: 1.75 and it runs up to it at that pace. Cuts that were quick when they were recorded are shown nearer to their own pace, or the point of the sword goes faster than any arm could drive it. */
+const LEAD: Record<string, number> = { 'hero/dash': 1.05, 'hero/turn': 1.1, 'hero/light2': 1.35, 'hero/gathered': 1.4, 'hero/rise': 1.5, 'hero/wheel': 1.5 };
 export function when(c: Cue, m: Marks, id = c.id): number {
   const fall = FALL[id]; if (fall) { const [X, Y] = fall, n = X.length - 1; if (c.t >= X[n]) return Math.min(m.dur, Y[n] + (c.t - X[n]) * 1.3); let i = 0; while (c.t >= X[i + 1]) i++; return Y[i] + (Y[i + 1] - Y[i]) * (c.t - X[i]) / (X[i + 1] - X[i]); }
   const n = Math.min(c.hits.length, m.hit.length), part = PART[id]; if (!n && part) return part[0] + (part[1] - part[0]) * clamp(c.t / Math.max(0.05, c.dur)); if (!n && m.hit.length) return Math.min(LAST[id] ?? m.dur, m.hit[0] + c.t * clamp(m.dur / Math.max(0.05, c.dur), /death/.test(id) ? 1.35 : 1, 1.7)); if (!n) return m.loop ? c.t % m.dur : Math.min(m.dur, c.t * clamp(m.dur / Math.max(0.05, c.dur), 1, 1.7));
-  const h0 = c.hits[0], first = m.hit[0], start = Math.max(0, first - h0 * 1.75);
+  const h0 = c.hits[0], first = m.hit[0], start = Math.max(0, first - h0 * (LEAD[id] ?? 1.75));
   if (c.t < h0) { const u = c.t / h0, rate = (first - start) / h0, k = clamp(rate * 1.55, 0, 2.9) * h0 / (first - start || 1); /* leaves at 0.6 of the mean pace, arrives at 1.5 */ const s0 = 0.6; return start + (first - start) * ((u ** 3 - 2 * u * u + u) * s0 + (3 * u * u - 2 * u ** 3) + (u ** 3 - u * u) * k); }
   let i = 0; while (i < n - 1 && c.t >= c.hits[i + 1]) i++;
   if (i < n - 1) { const u = (c.t - c.hits[i]) / (c.hits[i + 1] - c.hits[i]); return m.hit[i] + (m.hit[i + 1] - m.hit[i]) * (u + 0.16 * Math.sin(2 * Math.PI * u) / Math.PI); }
@@ -81,6 +83,7 @@ export function when(c: Cue, m: Marks, id = c.id): number {
 }
 
 // --- look -----------------------------------------------------------------------
+const HM = new Matrix4(), HV = new Vector3();
 export interface SkinLook extends Look { flash?: number; /** 0 to 1: how far fire has run down inside it, from the throat to the belly. It shows between the ribs. Below 0: burnt black, by so much. */ fire?: number; /** 0 to 1: how far ice has crept over it. */ frost?: number }
 const mats = new Map<string, MeshStandardNodeMaterial>();
 /** 1 on the outside of him, almost nothing on his lining: the back of any cloth, and whatever within the hood faces inward or is not the hood's own red. No lamp may show it: they shine through cloth, and lit it reads as a pale mask. */
@@ -143,7 +146,7 @@ export class Skin {
     grain(mesh); { const src = mesh.material as MeshStandardMaterial; if (id === 'hero') { parted(mesh.geometry); mesh.material = [skinMaterial(id, src, true), skinMaterial(id, src)]; } else mesh.material = skinMaterial(id, src); } mesh.userData.look = look; if (id === 'hero') VEIL.spare = look; mesh.userData.gore = gore(id === 'brute' ? BIG : (id as string) === 'fiend' ? FIEND : TEE); mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6); mesh.frustumCulled = true; standIn(mesh, id === 'hero' ? 0.045 : id === 'brute' ? 0.09 : 0.06); if (id !== 'hero') this.coarse = afar(mesh);
     const walk = (o: Object3D, up: number) => { if (/^(Cape|Skirt|Body)/.test(o.name) || /Grip$/.test(o.name)) return; const i = this.parts.length; this.parts.push({ o, up, rest: o.position.clone() }); this.n.set(o.name, i); for (const c of o.children) walk(c, i); }; walk(rig.bone('Root'), -1);
     for (const _ of this.parts) { this.q.push(new Quaternion()); this.shown.push(new Quaternion()); this.gp.push(new Vector3()); this.gq.push(new Quaternion()); this.fist.push(new Quaternion()); this.open.push(new Quaternion()); }
-    this.blend = new Blend(this.parts.length); this.grip = SIDES.map(s => { const g = rig.bone(`${s}Grip`); return { p: g.position.clone(), q: g.quaternion.clone() }; }); const L = (n: string) => this.parts[this.n.get(n)!].rest, shin = L('LeftShin').length(), low = L('LeftFoot').length(), ankle = rig.bone('LeftFoot').getWorldPosition(new Vector3()).y;
+    { const limb = new Array<number>(this.parts.length).fill(-1); SIDES.forEach((n, i) => { for (const [k, on] of [[0, ['Arm', 'ForeArm', 'Hand']], [2, ['Leg', 'Shin', 'Foot']]] as const) for (const b of on) limb[this.n.get(n + b)!] = i + k; }); this.blend = new Blend(this.parts.length, limb); } this.grip = SIDES.map(s => { const g = rig.bone(`${s}Grip`); return { p: g.position.clone(), q: g.quaternion.clone() }; }); const L = (n: string) => this.parts[this.n.get(n)!].rest, shin = L('LeftShin').length(), low = L('LeftFoot').length(), ankle = rig.bone('LeftFoot').getWorldPosition(new Vector3()).y;
     this.hipsUp = rig.bone('Hips').getWorldPosition(new Vector3()).y; this.len = { up: L('LeftForeArm').length(), low: L('LeftHand').length(), thigh: shin, shin: low, leg: (shin + low) / (k.thigh + k.shin), ankle };
     // Their arms rest straight out, ours half way down.
     this.bindArm = [0, 1].map(i => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side(i) * Math.PI / 4).multiply(k.bindQ[B.arm[i]]).invert());
@@ -162,6 +165,11 @@ export class Skin {
   /** The clip that shows a cue, or null. */
   find(id: string) { let n = this.names.get(id); if (n === undefined) this.names.set(id, n = named(id, this.nth)); return n; }
   /** After a teleport, or when it comes back into sight. */
+  /** The next motion starts from the body just as it was last drawn, bent limbs and all, and where that was in the world, however its root has been moved since. */
+  keep() { this.held = true; } private held = false; private stayed = false;
+  private stay() {
+    const i = this.n.get('Hips')!, h = this.parts[i].o, up = h.parent!; this.parts.forEach((p, j) => this.shown[j].copy(p.o.quaternion)); up.updateWorldMatrix(true, false); HM.copy(up.matrixWorld).invert().multiply(h.matrixWorld).decompose(this.hipsShown, this.shown[i], HV); this.blend.stop(); this.stayed = true;
+  }
   reset() { this.first = true; this.rig.reset(); for (const s of this.shoe) { s.on = false; s.dx = s.dz = s.sw = 0; } this.trod = null; this.wounds.clear(); }
 
   // --- a captured moment ---
@@ -303,7 +311,7 @@ export class Skin {
   private along(m: Marks, t: number, s: number) { const R = m.root, f = clamp(t * 30, 0, R.length - 1), i = Math.min(R.length - 2, Math.floor(f)), u = f - i; if (i < 0) return; this.hips.x += (R[i][0] + (R[i + 1][0] - R[i][0]) * u) / s; this.hips.z += (R[i][1] + (R[i + 1][1] - R[i][1]) * u) / s; }
   /** A recorded turn begins in the way he was facing and ends in the new one, whatever the game has made of the turning in between. */
   private about(w: Frame, t: number) {
-    if (this.from === null) return; const e = clamp((t - 0.05) / 0.11), u = e * e * (3 - 2 * e), d = this.from - Math.atan2(w.sin, w.cos), back = ((d % TAU) - TAU) % TAU, a = back * (1 - u) - Math.PI * u; q1.setFromAxisAngle(UP, a); this.hips.applyAxisAngle(UP, a); this.q[this.n.get('Hips')!].premultiply(q1);
+    if (this.from === null) return; const e = clamp((t - 0.01) / 0.17), u = e * e * (3 - 2 * e), d = this.from - Math.atan2(w.sin, w.cos), back = ((d % TAU) - TAU) % TAU, a = back * (1 - u) - Math.PI * u; q1.setFromAxisAngle(UP, a); this.hips.applyAxisAngle(UP, a); this.q[this.n.get('Hips')!].premultiply(q1);
   }
   private from: number | null = null; private other = false; private away = false; /** How fast he is going, in metres a second. */ private pace = 0;
   private carry(a: Act, t: number) {
@@ -347,10 +355,10 @@ export class Skin {
     if (this.unit !== 1) w = { ...w, s: w.s / this.unit };
     // The great one buckles, goes down on his axe and gets up off it, all with his own body; the lesser sink and rise by the pose.
     if (cue?.id === 'hero/dash') { if (cue.t < 0.1) this.away = this.pace > 17; } else this.away = false; if (cue?.id === 'hero/turn') { if (cue.fresh) { this.other = !this.other; this.from = Math.atan2(w.sin, w.cos); } } else this.from = null;
-    const act = cue && ACTS[this.away ? 'hero/dash/far' : this.from !== null && this.other ? 'hero/turn/behind' : cue.id] || null, ti = act ? takeAt(act, cue!.t) : 0, tk = act?.takes[ti], was = this.playing, broke = !!cue?.id.endsWith('/broken'), great = broke && this.id === 'brute' && this.has('brute/broken'), kneels = broke && !great && (cue!.t < 0.62 || cue!.dur - cue!.t < 0.6), two = !act && cue ? part(cue, id => this.has(id)) : null, c = tk ? tk.hit ? { ...cue!, id: tk.clip ?? '', t: cue!.t - tk.at, dur: 9, hits: [tk.hit[0] - tk.at] } : tk.map ? { ...cue!, hits: [] } : { ...cue!, id: tk.clip ?? '', t: cue!.t - tk.at, dur: cue!.dur - tk.at, hits: cue!.hits.map(h => h - tk.at) } : two ? two.cue : cue;
+    const act = cue && ACTS[this.away ? 'hero/dash/far' : this.from !== null && this.other ? 'hero/turn/behind' : cue.id] || null, ti = act ? takeAt(act, cue!.t) : 0, tk = act?.takes[ti], was = this.playing, broke = !!cue?.id.endsWith('/broken'), great = broke && this.id === 'brute' && this.has('brute/broken'), kneels = broke && !great && (cue!.t < 0.62 || cue!.dur - cue!.t < 0.6), two = !act && cue ? part(cue, id => this.has(id)) : null, c = tk ? tk.hit ? { ...cue!, id: tk.clip ?? '', t: cue!.t - tk.at, dur: 9, hits: [tk.hit[0] - tk.at] } : tk.flow ? cue! : tk.map ? { ...cue!, hits: [] } : { ...cue!, id: tk.clip ?? '', t: cue!.t - tk.at, dur: cue!.dur - tk.at, hits: cue!.hits.map(h => h - tk.at) } : two ? two.cue : cue;
     const on = tk ? tk.clip && marksOf(tk.clip) ? tk.clip : '' : cue && !kneels && (two ? two.id : great ? cue.t < 0.26 && this.has('brute/staggerF') ? 'brute/staggerF' : cue.dur - cue.t < 0.55 ? 'brute/idle' : 'brute/broken' : this.pick(cue)) || ''; let again = (act ? cue!.id : '') !== this.actOn || !!act && ti !== this.takeOn; this.actOn = act ? cue!.id : ''; this.takeOn = ti; const over = again;
     if (on) {
-      const m = marksOf(on)!, r = REEL.test(cue!.id); again ||= on === was && cue!.t < this.then - 1e-4; const begins = on !== was || again; if (begins) this.mirror = tk ? !!tk.mirror : /\/death\/right/.test(cue!.id) || this.id !== 'brute' && (r ? /[FB]$/.test(on) && !!(this.turn & 1) : /death[FB]$/.test(on) && !!(this.nth & 2)); this.then = cue!.t;
+      const m = marksOf(on)!, r = REEL.test(cue!.id); again ||= on === was && cue!.t < this.then - 0.02; const begins = on !== was || again; if (begins) this.mirror = tk ? !!tk.mirror : /\/death\/right/.test(cue!.id) || this.id !== 'brute' && (r ? /[FB]$/.test(on) && !!(this.turn & 1) : /death[FB]$/.test(on) && !!(this.nth & 2)); this.then = cue!.t;
       // One already reeling is caught part of the way through the next one.
       const at = (ago: number) => tk ? mapped(tk, cue!.t - ago, m) ?? when({ ...c!, t: Math.max(0, c!.t - ago) }, tk.hit ? { ...m, hit: [tk.hit[1]] } : m, on) : when(ago ? { ...c!, t: Math.max(0, c!.t - ago) } : c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0), lay = (t: number, ago: number) => { this.sample(on, Math.min(m.dur, t)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', t, 0.4); if (this.mirror) this.flip(); if (tk?.whole) { this.along(m, t, w.s); if (tk.fallen !== undefined && cue!.t > tk.fallen) this.sink(clamp((cue!.t - tk.fallen) * 8)); } if (on === 'hero/behind') this.about(w, cue!.t - ago); if (act) this.carry(act, cue!.t - ago); };
       if (begins && live > 0 && !this.first && c!.t > live * 0.5) { lay(at(live), live); this.blend.before(this.q, this.hips); }
@@ -364,7 +372,8 @@ export class Skin {
     } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (act) this.carry(act, cue!.t); else if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
     if (!on || !REEL.test(cue!.id)) { this.warm -= dt; if (this.warm <= 0) this.turn = 0; }
     const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || again || over, blows = !!on && c!.hits.length > 0 && c!.hits[0] > 0.04, chained = this.idler < 0.6; this.idler = blows ? 0 : this.idler + live; if (cut) this.heft = blows && chained;
-    const cold = this.first; if (this.first) { this.first = false; this.blend.stop(); } else if (cut) { const span = tk?.span ? tk.span : act && !BLOW_ACTS[cue!.id] ? 0.1 : great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte|wheel|rise|drive|heavy)/.test(on) ? chained ? Math.min(0.17, 0.02 + c!.hits[0] * 0.85) : 0.08 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.slow = this.id !== 'hero' && !!act && span >= 0.15; this.blend.cut(this.shown, this.hipsShown, this.q, this.hips, span, live); }
+    const long = !!cue && cue.id in EXECUTION_CUTS; if (this.held) { this.held = false; if (!this.first) this.stay(); }
+    const cold = this.first; if (this.first) { this.first = false; this.blend.stop(); } else if (cut) { const span = this.stayed ? 0.34 : long && cue!.t < 0.12 ? 0.22 /* from whatever he was doing into the long one */ : tk?.span ? tk.span : long ? 0.16 : act && !BLOW_ACTS[cue!.id] ? 0.1 : great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte|wheel|rise|drive|heavy)/.test(on) ? Math.min(chained ? 0.17 : 0.22, 0.02 + c!.hits[0] * (chained ? 0.85 : 0.75)) /* the sword is drawn back through all the time there is before it lands, and not flicked there in two frames */ : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.slow = this.id !== 'hero' && !!act && span >= 0.15; this.blend.cut(this.shown, this.hipsShown, this.q, this.hips, span, live); this.stayed = false; }
     // The old motion dies away under the new one, and hands over the speed it had. A dying body does not go on falling through a hold.
     this.blend.step(this.q, this.hips, this.shown, this.hipsShown, this.slow && dt <= 0 ? live * 0.15 : live); this.parts.forEach((p, i) => p.o.quaternion.copy(this.shown[i]));
     // What was done to it, and the weight it puts into what it does, go on top and leave no trace in the next blend.

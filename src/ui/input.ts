@@ -3,9 +3,9 @@ import { NO_INPUT } from '../sim/types.ts';
 import { angDiff } from '../sim/math.ts';
 
 /** Everything the player can bind, in menu order. */
-export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'heavy', 'parry', 'dodge', 'lock', 'hand', 'interact', 'sense', 'judge', 'arm', 'ask1', 'ask2', 'ask3', 'ask4', 'skip', 'pause'] as const;
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'heavy', 'parry', 'dodge', 'lock', 'hand', 'interact', 'sense', 'judge', 'arm', 'armBack', 'ask1', 'ask2', 'ask3', 'ask4', 'skip', 'pause'] as const;
 export type ControlAction = typeof ACTIONS[number];
-export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', heavy: 'Heavy strike (hold)', parry: 'Parry (hold to guard)', dodge: 'Dodge or let go', lock: 'Fix on a foe', hand: 'Take up and throw (hold)', interact: 'Interact', sense: 'Sight', judge: 'The wrath of God', arm: 'Next weapon', ask1: 'First prayer', ask2: 'Second prayer', ask3: 'Third prayer', ask4: 'Fourth prayer', skip: 'Skip scene', pause: 'Pause' };
+export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', heavy: 'Heavy strike (hold)', parry: 'Parry (hold to guard)', dodge: 'Dodge, dash in the air, or let go', lock: 'Fix on a foe', hand: 'Take up and throw (hold)', interact: 'Interact', sense: 'Sight', judge: 'The wrath of God', arm: 'Next weapon', armBack: 'Weapon before', ask1: 'First prayer', ask2: 'Second prayer', ask3: 'Third prayer', ask4: 'Fourth prayer', skip: 'Skip scene', pause: 'Pause' };
 /** Codes are `KeyboardEvent.code`, `Mouse0` to `Mouse4`, or `Pad0` to `Pad16` (standard gamepad layout). */
 export type Bindings = Record<ControlAction, string[]>;
 /** Control and Tab are left out on purpose: Ctrl+W closes the tab and cannot be stopped. */
@@ -13,7 +13,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], // and always the left stick
   sprint: ['ShiftLeft', 'ShiftRight', 'Pad5'], jump: ['Space', 'Pad0'], attack: ['Mouse0', 'KeyJ', 'Pad2'], heavy: ['KeyF', 'KeyU', 'Pad7'], parry: ['Mouse2', 'KeyK', 'Pad4'], dodge: ['KeyC', 'KeyL', 'Pad1'],
   lock: ['KeyR', 'Mouse1', 'Pad11'],
-  hand: ['KeyQ', 'KeyI', 'Pad6'], arm: ['KeyX', 'Pad8'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad13'], ask4: ['Digit4', 'Pad14'],
+  hand: ['KeyQ', 'KeyI', 'Pad6'], arm: ['KeyX', 'Wheel1', 'Pad8'], armBack: ['KeyZ', 'Wheel0'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad13'], ask4: ['Digit4', 'Pad14'],
   judge: ['KeyG'], // and always both sticks pressed in together
   interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad10'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
 };
@@ -26,7 +26,7 @@ const KEY = 'inferno.controls', isCode = (c: unknown): c is string => typeof c =
 const clash = (a: ControlAction, b: ControlAction) => a !== b && a !== 'skip' && b !== 'skip';
 
 /** Actions that came after people had begun to save their bindings. */
-const LATER = ['heavy', 'lock', 'hand', 'judge', 'arm', 'ask1', 'ask2', 'ask3', 'ask4'] as const, SPARE = ['KeyF', 'KeyR', 'KeyT', 'KeyG', 'KeyV', 'KeyB', 'KeyN', 'KeyH', 'Pad7', 'Pad11', 'Pad8'];
+const LATER = ['heavy', 'lock', 'hand', 'judge', 'arm', 'armBack', 'ask1', 'ask2', 'ask3', 'ask4'] as const, SPARE = ['KeyF', 'KeyR', 'KeyT', 'KeyG', 'KeyV', 'KeyB', 'KeyN', 'KeyH', 'Pad7', 'Pad11', 'Pad8'];
 /** Give each new action its usual codes, but never one the player already uses for something else: then the first spare one instead. */
 function welcome(b: Bindings, saved: Record<string, unknown>) {
   if (LATER.every(a => Object.hasOwn(saved, a))) return;
@@ -42,7 +42,7 @@ function welcome(b: Bindings, saved: Record<string, unknown>) {
   }
   if (news.has('ask1') && (['forward', 'back', 'left', 'right'] as const).every((a, i) => pads(a) === `Pad${12 + i}`)) for (const a of ['forward', 'back', 'left', 'right'] as const) b[a] = b[a].filter(c => !c.startsWith('Pad'));
   for (const a of LATER) if (!Object.hasOwn(saved, a)) {
-    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of a === 'judge' ? [false] : [false, true]) if (!mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine; news.delete(a);
+    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of a === 'judge' || a === 'armBack' ? [false] : [false, true]) if (!mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine; news.delete(a);
   }
 }
 
@@ -125,6 +125,7 @@ export class Controls {
     addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
     document.addEventListener('pointerlockchange', () => { if (!this.locked) this.release(); });
     addEventListener('mousedown', e => { if (this.capture) { if (!pressing(e.target)) { e.preventDefault(); this.finish(`Mouse${e.button}`); } return; } if (this.locked) { this.use('keyboard'); this.get(`Mouse${e.button}`).press(); } });
+    let rolled = 0; addEventListener('wheel', e => { const c = e.deltaY > 0 ? 'Wheel1' : 'Wheel0'; if (this.capture) { this.finish(c); return; } if (!this.locked || Math.abs(e.deltaY) < 4 || e.timeStamp - rolled < 160) return; rolled = e.timeStamp; this.use('keyboard'); const l = this.get(c); l.press(); setTimeout(() => l.release(), 60); }, { passive: true });
     addEventListener('mouseup', e => this.latch.get(`Mouse${e.button}`)?.release()); addEventListener('contextmenu', e => { if (!typing(e.target)) e.preventDefault(); });
     addEventListener('mousemove', e => {
       // Some browsers report one huge jump on entering lock; a hand cannot do that.
@@ -217,7 +218,7 @@ export class Controls {
     let sprint = k('sprint'); const t = this.touch?.stick; if (t && this.device === 'touch') { x += t.x; y -= t.y; sprint ||= Math.hypot(t.x, t.y) > 0.92; }
     const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
     if (O.toggleSprint) { if (sprint && !this.sprintWas) this.running = !this.running; if (m < 0.1) this.running = false; this.sprintWas = sprint; sprint = this.running; }
-    i.sprint = sprint; i.jump = k('jump'); i.attack = k('attack'); i.heavy = k('heavy'); i.lock = k('lock'); i.parry = k('parry'); i.dodge = k('dodge'); i.interact = k('interact'); i.sense = k('sense'); i.hand = k('hand'); const a = [1, 2, 3, 4].find(n => k(`ask${n}` as ControlAction)); if (a) i.ask = a; if (k('arm')) i.arm = true;
+    i.sprint = sprint; i.jump = k('jump'); i.attack = k('attack'); i.heavy = k('heavy'); i.lock = k('lock'); i.parry = k('parry'); i.dodge = k('dodge'); i.interact = k('interact'); i.sense = k('sense'); i.hand = k('hand'); const a = [1, 2, 3, 4].find(n => k(`ask${n}` as ControlAction)); if (a) i.ask = a; if (k('arm')) i.arm = true; if (k('armBack')) i.armBack = true;
     // Both sticks pressed in: neither of the things that one of them does alone.
     const both = live.has('Pad10') && live.has('Pad11'); if (both || k('judge')) i.judge = true; if (both) i.sense = i.lock = false;
     way ||= this.flick.hand(this.hand / (this.device === 'touch' ? O.touchSensitivity : O.mouseSensitivity), real); this.hand = 0; if (!this.fixed) this.swap = 0; else if (way) this.swap = way; i.swap = this.swap;
@@ -228,7 +229,7 @@ export class Controls {
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'Home'];
 /** A code as a person would say it. */
 export function codeName(c: string): string {
-  if (c.startsWith('Pad')) return PAD[+c.slice(3)] ?? c; if (c.startsWith('Mouse')) return ['Left click', 'Middle click', 'Right click'][+c.slice(5)] ?? `Mouse ${+c.slice(5) + 1}`;
+  if (c.startsWith('Wheel')) return c === 'Wheel1' ? 'Wheel down' : 'Wheel up'; if (c.startsWith('Pad')) return PAD[+c.slice(3)] ?? c; if (c.startsWith('Mouse')) return ['Left click', 'Middle click', 'Right click'][+c.slice(5)] ?? `Mouse ${+c.slice(5) + 1}`;
   return c.replace(/^Key|^Digit/, '').replace(/^Arrow(.+)/, '$1 arrow').replace(/^(Shift|Control|Alt|Meta)(Left|Right)$/, '$2 $1').replace(/^Numpad(.+)/, 'Numpad $1');
 }
 

@@ -61,7 +61,7 @@ A plain umbra is his own disorder and has no single answer.
 | **Power** | The Fire of Limbo | "a fire / That overcame a hemisphere of darkness" (4.68–69) | It burns down whether you strike or not. Press now, or save it for the ice |
 | **Power** | Bulwark, earth | "Their bulwarks build to put the sea to flight" (15.6) | A shelter, or a wall to drive a foe against |
 | **Power** | The Left Hand, wind | "From off his face he fanned that unctuous air" (9.82) | What stands behind them? An edge, a wall, a fire. It also turns back what is thrown |
-| **Weapon** | The cord | "I had a cord around about me girt" (16.106) | Whom do you bring close? |
+| **Weapon** | The sword; the chain of the gate | "Still bears his chin and gullet peeled" (9.99) | See docs/WARRIOR.md |
 | **Weapon** | The spear of Achilles | "First of a sad and then a gracious boon" (31.6) | It wounds, and then heals. Go back to the same foe, or wound another? |
 | **Enemy** | Ember, fire | "Better extinguished was while it was single" (14.36) | Tread out his small fires before two become one, or go for him |
 | **Enemy** | Scourger, horned demon | "horned demons with great scourges" (18.35) | Deadly at the end of the lash, nearly helpless inside it |
@@ -72,17 +72,17 @@ A plain umbra is his own disorder and has no single answer.
 The answers matter more than the list.
 - Wind crossing a fire carries it on to whoever stands behind. Wind sends a thrown brand home.
 - A Bulwark stops fire, arrows and the Cherub's beam. `drive` a foe into it for a wall finisher.
-- Pull with the cord **through** a fire, or off a ledge.
+- Pull with the chain **through** a fire, or off a ledge.
 - Fire undoes chill; water undoes fire but makes cold bite twice as fast. A strong blow shatters a frozen body.
 - Light undoes the dark. The Cherub's shadow brings *dread*, and under dread no grace comes and none is answered.
 - The same state holds a body for less time each time, so nothing can be locked down.
 
 ## Where they are given, and taken
-A gift comes after the player has met the need for it. No level gives two things to learn at once, so where the wood has two, the cord comes with the leopard and Lucia only at the end.
+A gift comes after the player has met the need for it. No level gives two things to learn at once. His weapons have a table of their own: `docs/WARRIOR.md`.
 
 | Level | Given | Enemies and their element | What it teaches |
 |---|---|---|---|
-| wood | the cord, then Lucia | the beasts | He carries something meant for the panther; help was sent before he asked (2.94–102) |
+| wood | Lucia | the beasts | He carries something meant for the panther; help was sent before he asked (2.94–102) |
 | gate | | umbrae; the uncommitted angels *(next)* | |
 | limbo | the Fire of Limbo | none | Reason's light. A brand can be carried, and goes out |
 | lust | | umbrae on the wind | Wind belongs to the enemy first |
@@ -90,7 +90,7 @@ A gift comes after the player has met the need for it. No level gives two things
 | avarice | | gilded umbrae: heavy, armoured *(next)* | |
 | styx | the Left Hand | mired umbrae, that hold the feet; the siege | Seen first in the one sent, then given |
 | heresy | | Ember | The fires that join |
-| violence | the spear, from Chiron; then **the cord is given up** | Ember | At the brink Dante unwinds the cord and Virgil casts it down (16.109–114). The player loses a weapon they rely on |
+| violence | | Ember | At the brink Dante unwinds the cord and Virgil casts it down (16.109–114). He no longer fights with it |
 | malebolge | the stolen book *(next)* | Scourger; Black Cherub | A power that is taken and not given |
 | cocytus | | frozen umbrae; bodies ruled by devils (33.130–132) *(next)* | The cold takes the prayers one by one. Lucia is the last to go |
 | dis | nothing | none | No power and no weapon. He holds on |
@@ -118,6 +118,6 @@ Met once, at Dis, where the styx level already stages him. `Sent` is the rule fo
 | How fire, wind, earth, light and frost look | `src/render/elements/**` |
 | Loose fire, water, ice and stone, and how they meet | `src/sim/elements/**` |
 | Taking, throwing and setting down: the buttons | `src/sim/combat/grasp.ts` |
-| The cord, the spear, the figures of this set | `src/render/arsenal/**` |
+| The chain, the spear, the figures of this set | `src/render/arsenal/**` |
 
 **Known limits.** No person has played any of this. Over 96 runs of the proving ground a poor bot gets through unbeaten 49 times with the hand and 32 without, a good one 93 and 87. Stone is still taken up least. Costs, damage and times are first guesses, checked only for fairness (every blow is warned of, and leaves an opening) and not for fun.

@@ -37,13 +37,14 @@ export class Elements {
   readonly fires: Fire[] = []; private scene: Scene; private r: WebGPURenderer; private hearths: Hearths; private art = new CastArt(); private loose = new MatterArt(this.art); private dooms: DoomArt; private none: Shown[] = [];
   /** The camera that will take the picture. */ eye: PerspectiveCamera | null = null;
   /** Casts to draw when the sim has none of its own yet: for previews. */ show: Shown[] | null = null;
-  private hands: Hands; private blaze: Blaze | null; private turf: Mesh[] = []; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private rapids: Rapids[] = []; private embers = new Embers(); private spindrift: Spindrift | null = null; private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private first = true; private burning = false; private trailed = 0; private great: Object3D | null = null; private was = new Map<string, V3>();
+  private hands: Hands; private blaze: Blaze | null; private turf: Mesh[] = []; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private rapids: Rapids[] = []; private embers = new Embers(); private spindrift: Spindrift | null = null; private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private first = true; private burning = false; private trailed = 0; private ashen = false; private great: Object3D | null = null; private was = new Map<string, V3>();
   constructor(scene: Scene, sim: Sim, r: WebGPURenderer) {
     this.scene = scene; this.r = r; this.hearths = new Hearths(r);
-    this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: clearOf(sim, new Vector3(p.x, p.y, p.z)), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => sim.world.ground(x, z, y + 1.2, 0.05)?.y ?? y };
+    /* The floor itself, and not a thrown stone that lies on it: that may be gone the next moment, and what lay on it would hang. */ const bare = (x: number, z: number, y: number) => { let top = y + 1.2; for (let n = 0; n < 6; n++) { const g = sim.world.ground(x, z, top, 0.05); if (!g) return null; if (!g.s.id.startsWith('matter-')) return g.y; top = g.s.c.y - g.s.h.y + 0.05; } return null; };
+    this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: clearOf(sim, new Vector3(p.x, p.y, p.z)), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => bare(x, z, y) ?? y, under: bare };
     const q = readQuality(); this.blaze = q === 'low' ? null : new Blaze(q === 'high'); const beds: [number, number, number, number][] = []; scene.updateMatrixWorld(true);
     scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) beds.push(o.userData.bed); if (o.userData.thin) this.turf.push(o as Mesh); });
-    const w = sim.level.mood.weather, snow = beds.length > 0; field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
+    const w = sim.level.mood.weather, snow = beds.length > 0; this.ashen = sim.level.place === 'arena'; /* The court's ash is kept as a second snow: it is pressed and blown off in the same way, burns away in great heat, and sifts down again over some minutes. */ if (this.ashen) field.reset({ snow: 1, snowing: 0.004, steep: 0.4 }); else field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
     if (snow || w === 'snow') { this.spindrift = new Spindrift(); scene.add(this.spindrift.mesh); }
     this.dooms = new DoomArt(this.art, p => sim.world.ground(p.x, p.z, p.y + 0.6, 0.05)?.s.skin ?? 'rock', sim.player.p); scene.add(...this.dooms.objects);
     this.rapids = sim.matter.courses.map(c => new Rapids(c)); for (const r of this.rapids) scene.add(r.mesh);
@@ -61,7 +62,7 @@ export class Elements {
       case 'dodge': { const f = fwd(P.yaw); field.stamp({ x: p.x + f.x * 0.8, z: p.z + f.z * 0.8, r: 0.38, long: 3, yaw: P.yaw, press: 0.8, ripple: -0.1 }); break; }
       case 'splash': field.stamp({ x: p.x, z: p.z, r: 1.2, press: 0.95, ripple: -0.45, wet: 0.5 }); break;
       case 'knock': field.stamp({ x: p.x, z: p.z, r: 0.8, press: 0.9, ripple: -0.2, mark: 0.4 }); break;
-      case 'strike': field.stamp({ x: p.x, z: p.z, r: e.r, press: 0.95, heat: 1.2, ripple: -0.35, mark: 0.8 }); break;
+      case 'strike': if (e.what !== 'shaft') field.stamp({ x: p.x, z: p.z, r: e.r, press: 0.95, heat: 1.2, ripple: -0.35, mark: 0.8 }); break;
       case 'hit': field.stamp({ x: p.x, z: p.z, r: 0.3, ripple: -0.06, press: 0.3 }); break;
       case 'kill': field.stamp({ x: p.x, z: p.z, r: 0.8, long: 1.5, yaw: P.yaw, press: 0.85, ripple: -0.2 }); break;
     }
@@ -86,7 +87,7 @@ export class Elements {
   }
   /** Legs plough snow and push water aside as they go. */
   private wade(sim: Sim, dt: number) {
-    this.trailed += dt; if (this.trailed < 0.05) return; const k = this.trailed; this.trailed = 0;
+    if (this.ashen) return; /* there each foot leaves its own print: fight/touch.ts */ this.trailed += dt; if (this.trailed < 0.05) return; const k = this.trailed; this.trailed = 0;
     for (const e of [{ id: '', p: sim.player.p, on: sim.player.state !== 'air' && sim.player.state !== 'dive' && sim.player.state !== 'climb' }, ...sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').map(e => ({ id: e.id, p: e.p, on: true }))]) {
       const q = this.was.get(e.id), v = q ? Math.hypot(e.p.x - q.x, e.p.z - q.z) / k : 0; if (e.on && v > 0.4 && v < 30) field.stamp({ x: e.p.x, z: e.p.z, r: 0.27, long: 1 + v * k, yaw: Math.atan2(-(e.p.x - q!.x), -(e.p.z - q!.z)), press: 0.3, ripple: -0.012 * Math.min(8, v) }); this.was.set(e.id, { ...e.p });
     }

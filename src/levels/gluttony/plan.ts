@@ -12,7 +12,7 @@ export const G = {
     wheel: v(-27, 7.4, -76), radius: 4.6, blocks: [[-24, 3.2], [-28, 6.4], [-32, 9.6]],
     levers: { race: v(27.5, 2.6, -95), rings: v(-13.4, 9, -92), wheel: v(-27, 12, -82) },
   },
-  damper: v(-17, 4.6, -127), yard: v(-6, 0.5, -127),
+  damper: v(-17, 4.6, -127), /** The other oven's: the one that sticks. */ flue: v(4.6, 4.6, -132.6), yard: v(-6, 0.5, -127),
   chimney: v(25, 0, -126),
   /** The larder's upper floor, where the carver waits. */
   larder: v(-4, 8, -173),

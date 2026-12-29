@@ -86,11 +86,14 @@ def apart(me, pts, w, names, J):
     for s, k in (('Left', 1), ('Right', -1)):
         for x in ('Leg', 'Shin', 'Foot', 'ToeBase'): out[:, names.index(s + x)] *= np.clip(pts[:, 0] * k / .05 + .5, 0, 1)
     s = out.sum(1); bad = s < .3; out /= np.maximum(s, 1e-9)[:, None]; _, j = cKDTree(pts[~bad]).query(pts[bad]); out[bad] = out[~bad][j]; return out / np.maximum(out.sum(1, keepdims=True), 1e-9)
-def finish(b, J, out, who, skin, hull=0, fists=False, shell=None):
+def finish(b, J, out, who, skin, hull=0, fists=False, shell=None, mend=None):
     """hull: weights come from a sealed shell of this coarseness, for sculptures made of many loose pieces. fists: the hand stays as it was modelled."""
     rig = armature(J); body = next(q for q in b.parts if q['tag'] == skin)['ob']; low = (shell or body).copy(); low.data = (shell or body).data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low)
-    if hull: d = low.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 2600 / len(low.data.polygons)); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = hull; settle(low); low.vertex_groups.clear()
+    if hull and not (shell and shell.name == 'core'): d = low.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 2600 / len(low.data.polygons)); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = hull; settle(low); low.vertex_groups.clear()
     bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); bm.to_mesh(low.data); bm.free(); heat(low, rig)
+    for v in (.016, .02, .025) if shell and shell.name == 'core' else ():   # the bones do not always take: a coarser shell then
+        if (weights(low, low.data, list(NAMES)).sum(1) > .01).any(): break
+        print('coarser shell', v); bpy.data.objects.remove(low); low = shell.copy(); low.data = shell.data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = v; settle(low); low.vertex_groups.clear(); heat(low, rig)
     names = list(NAMES); parent = dict(PARENT); extra = {}; bw = weights(low, low.data, names); print('unweighted', int((bw.sum(1) < .01).sum()), 'of', len(bw)); bv = np.array([v.co for v in low.data.vertices]); ok = bw.sum(1) > .01; bv, bw = bv[ok], bw[ok]
     if fists:
         for i, n in enumerate(names):
@@ -103,6 +106,7 @@ def finish(b, J, out, who, skin, hull=0, fists=False, shell=None):
     for q in b.parts:
         me = arrays(q['ob'])[0]; pts = np.array([v.co for v in me.vertices]); w = np.zeros((len(pts), len(names)), np.float32); w[:, :len(NAMES)] = nearest(bv, None, bw, pts, 24 if q['tag'] in ('skirt', 'hood', 'rag') else 10, .06 if q['tag'] in ('skirt', 'rag') else .02)
         if hull and q['tag'] == skin: w = apart(me, pts, w, names, J)
+        if mend: w = mend(pts, w, names)
         if q['tag'] == 'hood':
             h = np.clip((pts[:, 2] - 1.47) / .1, 0, 1)[:, None]; w *= 1 - h; w[:, names.index('Head')] += h[:, 0]
         if q['tag'] == 'skirt':  # cloth over the thighs follows both of them and the hips

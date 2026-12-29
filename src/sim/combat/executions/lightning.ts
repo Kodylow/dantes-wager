@@ -6,7 +6,7 @@ export const lightning = make({
   ring: { r: 5, push: 1.8, up: 6, dmg: 40 },
   beats: [
     { at: 0, kind: 'start', ticks: 0 }, { at: 0.34, kind: 'catch', ticks: 5, slow: [0.5, 0.08], on: 'foe.tip' }, { at: 0.72, kind: 'boot', ticks: 6, slow: [0.45, 0.1], on: 'foe.Spine1', way: [0, 0.4, -1] },
-    { at: 1.32, kind: 'climb', ticks: 0, on: 'foe.Spine2' }, { at: 1.46, kind: 'leap', ticks: 0, slow: [0.4, 0.62], on: 'foe.Spine2' }, { at: 1.88, kind: 'thunder', ticks: 0, on: 'hero.hilt' }, { at: 2.56, kind: 'pierce', ticks: 5, slow: [0.35, 0.06], on: 'foe.Chest', way: [0, 1, 0.3] },
+    { at: 1.32, kind: 'climb', ticks: 0, on: 'foe.Spine2' }, { at: 1.46, kind: 'leap', ticks: 0, on: 'foe.Spine2' }, { at: 1.88, kind: 'thunder', ticks: 0, on: 'hero.hilt' }, { at: 2.56, kind: 'pierce', ticks: 5, slow: [0.35, 0.06], on: 'foe.Chest', way: [0, 1, 0.3] },
     { at: 2.72, kind: 'slam', ticks: 13, slow: [0.24, 0.34], on: 'foe.Chest', way: [0, 1, 0] }, { at: 3.72, kind: 'tear', ticks: 0, on: 'foe.Chest', way: [0, 1, 0.3] },
   ],
   shots: [

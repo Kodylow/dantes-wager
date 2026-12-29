@@ -19,9 +19,14 @@ import { Nav } from './nav.ts';
 import { corner, LOZENGE, rule } from './ornament.ts';
 import { cite, EPIGRAPH } from './verses.ts';
 import { RivalUi } from './rivals.ts';
+import { Ink } from './book.ts';
+import { Gloss } from './teach.ts';
+import { Guide, momentOf } from '../teach/guide.ts';
+import { SCENES } from '../story/index.ts';
+import { ArmsUi } from './arms.ts';
 const el = (cls: string, p: HTMLElement, attrs: Record<string, string> = {}) => { const d = h('div', { class: cls, ...attrs }); p.append(d); return d; };
 const DEATH: Record<DeathCause, [string, string]> = {
-  '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Look for a ledge, and hold sprint to reach it.'], blow: ['Struck down', 'Parry as the pale ring closes, or hold to guard. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
+  '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Hold sprint to leap far. If you fall short, dodge in the air.'], blow: ['Struck down', 'Parry as the pale ring closes, or hold to guard. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
   burn: ['Burned', 'The fire gives warning before it comes.'], mire: ['The mire closed over you', 'Never stand still in it.'], gaze: ['You were seen', 'Keep stone between you and those eyes.'], caught: ['Overtaken', 'Do not look back. Run.'],
 };
 const LOST: Record<Verb, [string, string]> = { sprint: ['You can no longer run.', 'You can run again.'], attack: ['Your sword arm is taken from you.', 'You can strike again.'], assist: ['Your sure leap is gone. Judge the gap yourself.', 'Your leap is sure again.'], jump: ['You can no longer jump.', 'You can jump again.'], parry: ['You can no longer parry.', 'You can parry again.'], dodge: ['You can no longer dodge.', 'You can dodge again.'], climb: ['Your hands will not hold.', 'You can climb again.'], sense: ['Your sight is clouded.', 'Your sight is clear again.'] };
@@ -47,14 +52,15 @@ export class Hud {
   /** Given by the game: where a foe is drawn, between ticks. */ seat: (id: string) => V3 | null = () => null;
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
-  private flame = new Flame(); private cues = new Cues(); private status; private life; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = []; private toll; private count: HTMLElement; private blood: HTMLElement; private vein: HTMLElement; private shade: HTMLElement; private flash: HTMLElement; private drip: HTMLElement; private word: HTMLElement; private lesson; private taught = { seize: 0, use: 0 }; private near = ''; private won = 0;
-  private named = new Set<string>(); private rivals = new RivalUi();
+  private flame = new Flame(); private cues = new Cues(); private status; private life; /** The one blow in a fight that will not kill him: lit while he has it. */ private last: HTMLElement; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = []; private toll; private count: HTMLElement; private blood: HTMLElement; private vein: HTMLElement; private shade: HTMLElement; private flash: HTMLElement; private drip: HTMLElement; private word: HTMLElement; private lesson; private taught = { seize: 0, use: 0 }; private near = ''; private won = 0;
+  private named = new Set<string>(); private rivals = new RivalUi(); /** Lines of the poem as he writes them. */ readonly ink = new Ink();
+  /** What there is to learn, said when it is quiet. */ readonly guide = new Guide(SCENES); private gloss = new Gloss();
   private t = { word: 0, sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
-    this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root);
-    this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.status.append(this.life); this.gifts = el('gifts', this.status); this.grace = art('grace', '<svg viewBox="0 0 220 5" preserveAspectRatio="none"><path class="bed" d="M2 2.500H218"/><path class="run" d="M2 2.500H218"/></svg>'); this.state = el('state', this.status);
-    this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held, this.rivals.root); this.sin = el('sin', root, { role: 'status' }); this.lesson = el('lesson', root);
+    this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root, this.gloss.root);
+    this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="ghost" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.last = art('last', LOZENGE); this.life.append(this.last); this.status.append(this.life); this.gifts = el('gifts', this.status); this.grace = art('grace', '<svg viewBox="0 0 220 5" preserveAspectRatio="none"><path class="bed" d="M2 2.500H218"/><path class="run" d="M2 2.500H218"/></svg>'); this.state = el('state', this.status);
+    this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held, this.rivals.root, this.ink.root, this.arms.root, this.arms.card); this.sin = el('sin', root, { role: 'status' }); this.lesson = el('lesson', root);
     this.count = h('span', { class: 'cut' }); this.blood = h('b', {}); this.word = h('p', {}); this.toll = el('toll', root, { 'aria-hidden': 'true' }); this.shade = h('span', { class: 'shade' }); this.flash = h('span', { class: 'flash' }); this.vein = h('span', { class: 'blood' }, this.blood); this.drip = h('i', { class: 'drip' }); this.toll.append(h('div', { class: 'num' }, this.shade, this.count, this.vein, this.flash), this.drip, this.word);
     this.obj = el('obj', root); this.obj.append(art('mark', LOZENGE)); this.objText = h('span'); this.obj.append(this.objText);
     this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), h('span', {}, 'Your place is kept'));
@@ -65,14 +71,16 @@ export class Hud {
   set still(v: boolean) { this.flame.still = v; this.root.classList.toggle('still', v); }
 
   event(e: SimEvent) {
+    this.arms.event(e);
     this.rivals.event(e, this.sim);
     switch (e.t) {
       case 'hint': this.tell(e.text); break;
       case 'objective': this.t.obj = HOLD.objective; break;
       case 'parry': this.flame.tug(); break;
+      case 'last': this.again(this.last, 'burst'); this.tell('Grace holds you up. It will not do so twice in this fight.', 3.4); break;
       case 'guardbreak': this.ward.classList.remove('burst'); void this.ward.offsetWidth; this.ward.classList.add('burst'); break;
       case 'checkpoint': if (this.cards && (this.sim?.time ?? 0) > 1) { this.t.saved = HOLD.saved; this.say.textContent = 'Checkpoint'; } break;
-      case 'kill': if (this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
+      case 'kill': if (e.streak && this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
       case 'streak': if (e.n > e.was && e.tier) { this.word.textContent = STEP[e.tier] ?? ''; this.t.word = HOLD.word; this.again(this.toll, 'step'); this.say.textContent = `${STEP[e.tier]}: ${e.n}`; } else if (e.n < e.was) { this.t.word = 0; if (e.n) this.strike(e.n); else this.again(this.toll, 'lost'); } break;
       case 'grasp': if (e.element === 'foe') this.taught.seize++; break;
       case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || this.sim?.level.id || ''; this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
@@ -93,6 +101,7 @@ export class Hud {
   /** One more: the numeral is cut again, a little harder than it was. */
   private strike(n: number) { const r = roman(n); for (const e of [this.shade, this.count, this.blood, this.flash]) e.textContent = r; this.toll.style.setProperty('--n', String(r.length)); this.toll.classList.remove('lost'); this.again(this.toll, 'struck'); }
   /** The count, and the blood that runs out of it while nobody dies. */
+  private arms = new ArmsUi();
   private streak(s: Sim, off: boolean) {
     const S = s.player.streak, on = !off && S.n > 1; if (on) { const left = clamp(S.t / T.streak.hold, 0, 1); const gone = (1 - left) * 68 + 9; this.vein.style.transform = `translateY(${gone.toFixed(1)}%)`; this.blood.style.transform = `translateY(${(-gone).toFixed(1)}%)`; this.drip.style.transform = `scaleX(${left.toFixed(3)})`; this.toll.classList.toggle('ebb', left < 0.35); if (this.toll.dataset.tier !== String(S.tier)) this.toll.dataset.tier = String(S.tier); if (this.count.textContent !== roman(S.n)) this.strike(S.n); }
     this.on(this.toll, on); this.word.classList.toggle('on', on && this.t.word > 0);
@@ -118,7 +127,7 @@ export class Hud {
   progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
-    if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
+    if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
@@ -131,15 +140,15 @@ export class Hud {
     if (this.memo.get(this.prompt) !== key) { this.memo.set(this.prompt, key); if (key) this.prompt.replaceChildren(...(p ? [this.key('interact', 'Use'), h('span', {}, p.interact!)] : [h('s', {}, lie!.interact!), h('em', {}, 'a lie')])); } this.on(this.prompt, !!key);
 
     if (fight || P.hp < T.hp - 0.5 || s.sensing || P.cold > 0.05 || P.sink > 0.05 || (ire && P.wrath > 0)) t.idle = HOLD.idle; this.on(this.status, (t.idle > 0 || this.always) && !dead);
-    this.status.classList.toggle('plain', !ire); this.life.style.setProperty('--v', `${Math.max(0, P.hp / T.hp * 100).toFixed(1)}%`); this.life.classList.toggle('low', P.hp < 35); if (ire && (t.idle > -1 || this.always)) this.flame.update(P.ire, s.band, P.wrath, fight, s.sensing, dt);
+    this.status.classList.toggle('plain', !ire); { const v = Math.max(0, P.hp / T.hp).toFixed(3); if (this.memo.get(this.life) !== v) { this.memo.set(this.life, v); this.life.style.setProperty('--v', v); } } this.life.classList.toggle('low', P.hp < 35); this.last.classList.toggle('spent', P.last.spent); if (ire && (t.idle > -1 || this.always)) this.flame.update(P.ire, s.band, P.wrath, fight, s.sensing, dt);
     const c = T.cold, stage = P.cold >= c.assist ? 3 : P.cold >= c.attack ? 2 : P.cold >= c.sprint ? 1 : 0; if (stage !== this.cold) { if (stage > this.cold) this.tell(['', 'The cold takes your stride. Find warmth.', 'The cold takes your sword arm.', 'The cold takes your sure leap.'][stage], 5); this.cold = stage; }
     this.text(this.state, P.sink > 0.12 ? 'Sinking. Keep moving.' : P.cold >= c.sprint ? ['', 'Cold: you cannot run', 'Colder: you cannot run or strike', 'Freezing: you cannot run, strike or leap far'][stage] : '');
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
-    this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.streak(s, dead || scene); this.rivals.update(s, dt, dead || scene); this.lessons(s, dead || scene || t.hint > 0);
-    this.cues.update(s, this.eye, this.label, dt, this.seat);
+    this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.streak(s, dead || scene); this.rivals.update(s, dt, dead || scene); this.arms.update(s, dt, dead || scene); this.lessons(s, dead || scene || t.hint > 0);
+    this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || !this.cards);
 
-    if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b)); } this.on(this.death, dead && this.cards);
+    if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b), h('p', { class: 'rise' }, this.key('jump', 'Jump'), h('span', {}, 'Rise'))); } this.on(this.death, dead && this.cards);
     const sk = scene && !this.choosing && t.skip > 0 ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Skip')); } this.on(this.skip, !!sk && sk !== 'Skip scene');
   }
   /** What is held, and how long it will stand it: the ring runs round to the moment it turns on him. */
@@ -166,7 +175,7 @@ export class Hud {
     this.sub.replaceChildren(); this.sub.classList.remove('verdict'); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
   }
   /** What Dante says over a foe: the English, small, and where it is written. */
-  verdict(v: { en: string; ref?: [number, number, number]; verse?: string } | null) { this.sub.replaceChildren(); this.sub.classList.toggle('verdict', !!v); if (!v) return; el('txt', this.sub).append(h('span', {}, asVerse({ who: '', text: v.en, ref: v.ref }))); el('ref', this.sub).textContent = v.ref ? cite(v.ref) : v.verse ?? ''; }
+  verdict(v: { en: string; ref?: [number, number, number]; verse?: string; prayer?: string } | null) { this.sub.replaceChildren(); this.sub.classList.toggle('verdict', !!v); if (!v) return; el('txt', this.sub).append(h('span', {}, asVerse({ who: '', text: v.en, ref: v.ref }))); el('ref', this.sub).textContent = v.ref ? cite(v.ref) : v.verse ?? v.prayer ?? ''; }
   private closePick() { this.leave?.(); this.leave = null; this.pick.replaceChildren(); this.pick.classList.remove('on'); this.choosing = false; }
   /** Asks, and waits. The answer's note, if it has one, is shown as the game goes on. */
   choose(c: Choice, done: (id: string) => void) {

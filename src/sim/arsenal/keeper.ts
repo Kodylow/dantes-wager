@@ -3,7 +3,7 @@ import type { Cast, CastMove, Element, PowerId, Status, WeaponId } from './types
 import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
-import type { Way } from '../combat/moves.ts';
+import type { HeroMoveId, Way } from '../combat/moves.ts';
 import { DOOM, Dooms, type DoomKind } from './doom.ts';
 import { moved, sinOf } from './sins.ts';
 import { TURN, Turners } from './turners.ts';
@@ -24,7 +24,7 @@ const SPEED = { fire: 19, water: 16, ice: 22, earth: 15 } as const;
 const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 1.4, to: 3.4, len: 5 }, dmg: 0, poise: 6, react: 'turned', push: 1.6, charge: 0.2, meets: { fire: 'back', dark: 'back', ice: 'back', earth: 'back' } };
 
 /** What a level lets him carry. Without it he has the blade, and asks for nothing. */
-export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponId[]; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
+export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponId[]; /** How far he has come with each, 1 to 3. The sword is his from the start. */ forms?: Partial<Record<WeaponId, number>>; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
 
 const worn = new Map<string, Record<string, CastMove>>();
 /** The moves of this foe: its kind's, and the one its circle lends it. */
@@ -147,10 +147,11 @@ export class Rites implements Keeper {
   private home(m: MatterEvent & { t: 'hit' }) { const M = this.s.matter, b = M.bodies.find(x => x.id === m.body), e = this.foe(m.by ?? ''), P = this.s.player, a = { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }; if (b) b.m = 0; const f = fwd(P.yaw); M.spawn(m.kind, m.mass, a, M.aim(m.kind, a, e ? { x: e.p.x, y: e.p.y + 1, z: e.p.z } : { x: a.x + f.x * 12, y: P.p.y, z: a.z + f.z * 12 }, m.speed * 1.2), 'hero'); }
   // --- what the fight asks of the arsenal ----------------------------------------
   /** The hero's move for this press, with the weapon in his hand. */
-  move(slot: 'light' | 'heavy' | 'dash' | 'turn', plain: string) { return WEAPONS[this.s.player.weapon].moves[slot] ?? plain; }
+  move(slot: 'light' | 'heavy' | 'dash' | 'turn', plain: string) { return WEAPONS[this.s.warrior.armed].moves[slot] ?? plain; }
   /** A blow of the hero's has bitten. */
   bit(e: Enemy, move: string, wound: number | undefined, react: string) {
     const A = this.arsenal, s = this.s, edge = A.edge; if (edge) A.cling(e.id, edge.element, edge.charge);
+    s.warrior.burns(e, move);
     if (wound && A.of(e.id).wound()) { s.player.hp = Math.min(T.hp, s.player.hp + wound); s.emit({ t: 'healed', p: { ...e.p }, target: e.id, hp: wound, move }); }
     if (react !== 'turned' && react !== 'flinch') { const x = A.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); this.shards(e.p, 1.8, 'hero'); return x; } } return null;
   }
@@ -162,21 +163,26 @@ export class Rites implements Keeper {
     const P = this.s.player, k = LOOSE[c.element]; if (k && c.shape.kind === 'bolt') { const f = fwd(e.yaw), a = { x: e.p.x + f.x * 0.7, y: e.p.y + 1.4, z: e.p.z + f.z * 0.7 }, M = this.s.matter, sp = c.shape.speed, t = hdist(a, P.p) / sp * 0.6; M.spawn(k, 0.7 + c.poise / 40, a, M.aim(k, a, { x: P.p.x + P.vel.x * t, y: P.p.y + 1, z: P.p.z + P.vel.z * t }, sp), e.id); return; }
     this.arsenal.foe(c, id, e.id, e.p, e.yaw, { x: P.p.x + P.vel.x * 0.4, y: P.p.y, z: P.p.z + P.vel.z * 0.4 }); }
   /** May this foe take a turn? The dazzled and the frozen do not. */
-  able(e: Enemy) { if (this.sent?.flees(e.p) || e.common && this.s.horde.still) return false; const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; /* a shade on fire thinks of nothing else */ if (a?.has('burning') && this.nature(e.id, 'fire') > 0.5 && e.spawn.kind !== 'brute') return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
-  pace(e: Enemy) { return this.arsenal.slow(e.id) * (e.spawn.guise ? GUISES[e.spawn.guise].speed : 1) * (e.spawn.guise !== 'mired' && this.s.matter.mud(e.p) ? MATTER.mud.foe : 1); }
+  able(e: Enemy) { if (this.sent?.flees(e.p) || this.s.horde.still || this.s.horde.yields(e)) return false; const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; /* a shade on fire thinks of nothing else */ if (a?.has('burning') && this.nature(e.id, 'fire') > 0.5 && e.spawn.kind !== 'brute') return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
+  pace(e: Enemy) { return this.arsenal.slow(e.id) * (e.spawn.guise ? GUISES[e.spawn.guise].speed : 1) * (e.spawn.guise !== 'mired' && this.s.matter.mud(e.p) ? MATTER.mud.foe : 1) * (e.spawn.guise !== 'mired' ? this.s.surfaceAt(e.p)?.foes ?? 1 : 1); }
   /** A foe's great blow meets a raised wall. */
   batter(e: Enemy, reach: number, poise: number) { if (poise >= T.guard.breaks) this.s.matter.smash(e.p, reach, e.id, e.yaw); for (const o of [...this.arsenal.live]) if (o.solid && o.hero && hdist(o.p, e.p) < reach + o.r && poise >= T.guard.breaks) this.arsenal.casts.batter(o.solid, poise); }
   /** The Cherub has already answered this. */
   refutes(e: Enemy, move: string, last: string | null) { const f = foeOf(e.spawn.kind); return !!f && Arsenal.answers(f, move, last); }
   // --- prayer ----------------------------------------------------------------
-  private was = 0; private want = 0; private wait = 0; private armed = false;
+  private was = 0; private want = 0; private wait = 0;
   /** Read the hand that asks. A press is remembered for a moment, as every press is. */
-  press(ask: number, swap: boolean) {
+  press(ask: number, swap: number) {
     const s = this.s, have = s.level.gifts?.powers ?? []; this.wait -= DT; this.beat -= DT; if (ask && ask !== this.was) { this.want = ask; this.wait = T.buffer; } this.was = ask;
-    const arms = this.weapons; if (swap && !this.armed && arms.length > 1) { s.player.weapon = arms[(arms.indexOf(s.player.weapon) + 1) % arms.length]; s.emit({ t: 'arm', p: { ...s.player.p }, weapon: s.player.weapon }); } this.armed = swap;
+    if (swap) this.arm(swap);
     return this.wait > 0 ? have[this.want - 1] ?? null : null;
   }
-  get weapons(): WeaponId[] { return ['blade', ...(this.s.level.gifts?.weapons ?? []).filter(w => w !== 'blade')]; }
+  get weapons(): WeaponId[] { return this.s.warrior.arms; }
+  /** Takes up the next weapon, or the one before. In a fight that is a blow of its own: it lands with what he has just drawn. */
+  private arm(way: number) {
+    const s = this.s, P = s.player, A = this.weapons; if (A.length < 2 || !s.can('attack')) return; P.weapon = A[(A.indexOf(P.weapon) + way + A.length) % A.length]; s.emit({ t: 'arm', p: { ...P.p }, weapon: P.weapon });
+    const e = s.inCombat && P.state !== 'guard' ? s.fight.target(0, 0, T.lunge) : null; if (!e || e.state === 'kneel' || e.state === 'broken') return; const id = WEAPONS[s.warrior.armed].moves.swap; if (id) { s.warrior.press(false); s.fight.play(id as HeroMoveId, e); }
+  }
   /** Begin to ask. */
   ask(id: PowerId) {
     const s = this.s, P = s.player; this.wait = 0; const answer = this.arsenal.ask(id, s.band); s.emit({ t: 'ask', p: { ...P.p }, power: id, answer }); if (answer !== 'given') return false;

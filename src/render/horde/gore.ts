@@ -56,13 +56,22 @@ export class Gore {
     }
     for (const a of this.drops.sets) a.needsUpdate = true;
   }
+  /** Something went into the blood at `p`, on its surface: a crown thrown up about it, and a moment later the jet that closes the hole. `k`: 1 for a man who fell from the bank. Every drop comes down on the surface again. */
+  crown(p: V3, k: number) {
+    const r = this.r, D = DROPS * 4, d = this.d, one = (x: number, z: number, vx: number, vy: number, vz: number, thick: number, wait: number) => { const i = this.di; this.di = (i + 1) % DROPS; d.set([x, p.y, z, this.now.value + wait], i * 4); d.set([vx, vy, vz, 2 * vy / G], D + i * 4); d.set([thick, r(), 0, 0], D * 2 + i * 4); };
+    for (let i = 0, n = Math.round(46 + 44 * k); i < n; i++) { const a = r() * 6.283, tongue = 0.6 + 0.4 * Math.sin(a * 7 + p.x * 9), R = 0.3 * k + 0.1 * r(), out = (0.7 + 1.3 * r()) * (0.6 + 0.5 * k); one(p.x + Math.cos(a) * R, p.z + Math.sin(a) * R, Math.cos(a) * out, (1.4 + 3.4 * r() * tongue) * (0.6 + 0.45 * k), Math.sin(a) * out, (0.012 + r() ** 3 * 0.05) * (0.7 + 0.4 * k), r() * 0.05); }
+    for (let i = 0; i < 16 * k; i++) { const a = r() * 6.283, o = 0.35 * r(); one(p.x, p.z, Math.cos(a) * o, (2 + 3 * r()) * (0.6 + 0.4 * k), Math.sin(a) * o, 0.02 + r() ** 2 * 0.05, 0.16 + r() * 0.08); }
+    for (const a of this.drops.sets) a.needsUpdate = true;
+  }
   /** What is flung on ahead by a great blow, if stone is there to take it. */
   wall(p: V3, x: number, z: number, size: number) {
     const L = 2.6, m = Math.hypot(x, z) || 1, dx = x / m, dz = z / m, hit = (c: number, s: number) => this.world.ray(p, { x: p.x + (dx * c - dz * s) * L, y: p.y, z: p.z + (dz * c + dx * s) * L }), d = hit(1, 0); if (d >= 1) return; const e = hit(0.98, 0.199); let nx = -dx, nz = -dz;
     if (e < 1) { const ax = dx * d, az = dz * d, bx = (dx * 0.98 - dz * 0.199) * e, bz = (dz * 0.98 + dx * 0.199) * e, l = Math.hypot(bx - ax, bz - az); if (l > 0.01) { nx = (bz - az) / l; nz = -(bx - ax) / l; if (nx * dx + nz * dz > 0) { nx = -nx; nz = -nz; } } } if (nx * dx + nz * dz > -0.35) return;
     this.put({ x: p.x + dx * d * L, y: p.y + 0.1, z: p.z + dz * d * L }, { x: nx, y: 0, z: nz }, 0, size * (1.1 + this.r()), size * (1 + this.r() * 0.8), SPLAT, d * 0.16);
   }
-  pool(p: V3, size: number) { const y = this.floor(p.x, p.z, p.y); if (y !== null && p.y - y < 0.8) this.put({ x: p.x, y, z: p.z }, UP, this.r() * 6.283, size * (0.9 + this.r() * 0.5), size * (0.8 + this.r() * 0.4), POOL); }
+  /** The widest pool that lies on this floor: past the brink there is none to hold it. */
+  private fits(x: number, y: number, z: number, size: number) { for (; size > 0.3; size *= 0.75) if ([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => { const g = this.floor(x + a! * size * 0.5, z + b! * size * 0.5, y); return g !== null && Math.abs(g - y) < 0.12; })) return size; return 0; }
+  pool(p: V3, size: number) { const y = this.floor(p.x, p.z, p.y); if (y !== null && p.y - y < 0.8 && (size = this.fits(p.x, y, p.z, size)) > 0.3) this.put({ x: p.x, y, z: p.z }, UP, this.r() * 6.283, size * (0.9 + this.r() * 0.5), size * (0.8 + this.r() * 0.4), POOL); }
   smear(p: V3, vx: number, vz: number, long: number) { const y = this.floor(p.x, p.z, p.y); if (y !== null && p.y - y < 0.45) this.put({ x: p.x, y, z: p.z }, UP, Math.atan2(vz, vx), long, 0.34 + this.r() * 0.2, SMEAR); }
   update(dt: number) { this.now.value += dt; }
   dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshPhysicalNodeMaterial).dispose(); } }

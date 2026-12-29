@@ -14,7 +14,7 @@ export const DOOM = {
   wind: { len: 19, speed: 34, arc: 0.95, dmg: 26, out: 21, up: 6.5, secs: 1.3 },
   fire: { len: 22, speed: 15, half: 5.2, dmg: 120, out: 8, up: 5, every: 2.6 },
   water: { len: 24, speed: 13, half: 6.4, dmg: 24, ride: 1.25, end: 92, out: 12, up: 4.5 },
-  earth: { ahead: 5.5, r: 8.5, dmg: 20, up: 2.9, falls: 1, end: 140, secs: 1.7 },
+  earth: { ahead: 5.5, r: 8.5, dmg: 20, up: 2.9, falls: 1, /** Seconds more until it is down. */ lands: 0.14, end: 140, secs: 1.7 },
   ice: { lift: 0.62, speed: 27, len: 21, r: 1.9, dmg: 95, burst: 5.2, end: 110, self: 420 },
 } as const;
 /** Where each comes from. Shown in the menus and in docs/POWERS.md. */
@@ -108,14 +108,16 @@ export class Dooms {
     if (m < d.len) return; for (const id of d.met) { const e = s.fight.foe(id); if (e && e.state === 'launch') this.hurl(e, W.end, f.x * W.out + (s.rand() - 0.5) * 6, W.up + s.rand() * 2, f.z * W.out + (s.rand() - 0.5) * 6); }
     for (const o of [-4, -1.4, 1.4, 4]) s.matter.spawn('water', 1.6, v(d.at.x + f.z * o - f.x * 1.2, d.at.y + 0.6, d.at.z - f.x * o - f.z * 1.2), v(f.x * 2, 1, f.z * 2), 'hero'); this.tell(d, 'burst'); this.end(d);
   }
-  /** The floor goes up with them on it, hangs, and comes down. */
+  /** The floor is flung up with them on it, and comes down as anything flung up does: nothing hangs. */
   private earth(d: Doom) {
     const s = this.s, E = DOOM.earth; d.r = Math.min(E.r, 1 + d.t * 26);
     if (!d.phase) for (const e of this.foes(d.met)) { const l = hdist(e.p, d.at); if (l > d.r || Math.abs(e.p.y - d.at.y) > 2.5) continue; d.met.push(e.id); this.hurl(e, E.dmg, 0, 8, 0); }
+    if (d.t <= DT * 1.5) s.matter.toss(d.at, E.r, 6.5, 'hero');
     const mine = d.met.map(id => s.fight.foe(id)).filter((e): e is Enemy => !!e && e.state === 'launch');
-    if (d.t < E.falls) { for (const [i, e] of mine.entries()) { const l = hdist(e.p, d.at), up = d.at.y + (E.up * (1.15 - 0.45 * l / E.r) + (i * 0.618 % 1) * 0.9) * (e.spawn.kind === 'brute' ? 0.6 : 1); e.vy = (up - e.p.y) * 9 * Math.min(1, d.t * 5); } return; }
-    if (!d.phase) { d.phase = 1; for (const e of mine) e.vy = -24; }
-    if (d.phase === 1 && d.t >= E.falls + 0.14) {
+    // One throw for each: up and down again in the time the floor takes, whenever it reached him.
+    const u = Math.min(1, (d.t + DT) / (E.falls + E.lands)), arc = 4 * u * (1 - u); for (const [i, e] of mine.entries()) { const l = hdist(e.p, d.at), y = d.at.y + 0.02 + (E.up * (1.15 - 0.45 * l / E.r) + (i * 0.618 % 1) * 0.9) * (e.spawn.kind === 'brute' ? 0.6 : 1) * arc; if (d.phase < 2) e.vy = clamp((y - e.p.y) / DT, -30, 16) + T.lift.g * DT; }
+    if (d.t < E.falls) return; if (!d.phase) d.phase = 1;
+    if (d.phase === 1 && d.t >= E.falls + E.lands) {
       d.phase = 2; this.tell(d, 'fall'); for (const e of s.fight.live()) if (d.met.includes(e.id) && e.state !== 'held') { const x = e.p.x - d.at.x, z = e.p.z - d.at.z, l = Math.hypot(x, z) || 1; e.p.y = Math.max(s.world.ground(e.p.x, e.p.z, e.p.y + 0.3, 0.1)?.y ?? e.p.y, d.at.y - 1); this.hurl(e, E.end, x / l * 4, 4 + s.rand() * 2.5, z / l * 4, true); }
       for (let i = 0; i < 3; i++) { const a = i * 2.1 + d.yaw, p = v(d.at.x + Math.sin(a) * 4.5, d.at.y + 2, d.at.z + Math.cos(a) * 4.5); if (hdist(p, s.player.p) > 2.5) s.matter.spawn('earth', 0.9, p, v(0, -6, 0), 'hero'); }
     }

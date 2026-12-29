@@ -28,6 +28,8 @@ A clip is named `<who>/<id>` with the ids of `moves.ts`: `hero/light1`, `umbra/l
 
 Beyond the blows: `walk8`, `run8`, `start`, `stop`, `turn90`, `turn180`, `dodge4`, `roll`, `guard`, `guardHit`, `parryL`, `parryR`; `flinch`, `stagger` from four sides; `launch`, `fall`, `down`, `getup`, `broken`, `death` from four sides.
 
+A sword arm has limits, and every recorded blow is held to them: 60 degrees of bend at the wrist and what the forearm can turn, the edge towards the way the blade goes, the left hand on the hilt when it is a blow for two. `tools/assets/rewrist.py` solves packed clips again, `tools/swings.mjs --measure` says what the game really shows (wrist, edge, and how fast the point goes: a man's cut is 20 to 30 m/s, and much over 45 is a flick and not a blow), and without `--measure` it films them slowed. A blow is drawn back through all the time there is before it lands.
+
 ## The hand and the sentence
 Dante never makes fire. He takes up what is already there and turns it (`src/sim/combat/grasp.ts`). Hold `hand` to draw a thing in, let go to throw it, cut to send it off the blade (a strong blow splits it in three), parry to set it down between you; the parry is still a parry. It can be taken in the same gap as the next cut, so blade and hand are one chain. It takes, in this order: an arrow coming at him, a foe in the air, then whatever `sim.matter` says lies in reach. Held too long, it turns on him; anger makes that sooner.
 
@@ -38,7 +40,7 @@ A foe whose poise breaks with under 40% of its health left kneels. A blow carrie
 
 ## The slaughter
 A foe is one of the many (`common`: one to three blows) or stands out (`common: false`: guards, kneels, has to be read). A level says which by `foes: 'common'`; a group can say otherwise.
-- **Flow.** Every blow at the many finds its man: `T.flow` says how far and how wide, `T.streak.range` adds to it. A light blow from one of them hurts and doesn't stop him. A press made too early is remembered, and a parry or a dodge always takes it back.
+- **Flow.** Every blow at the many finds its man: `T.flow` says how far and how wide, `T.streak.range` adds to it. A light blow from one of them hurts and doesn't stop him. A press made too early is remembered, and a parry or a dodge always takes it back. A cut that has landed lets a dodge or a parry in as soon as its last hit is over; a miss holds him (`docs/PRACTICE.md`).
 - **Streak.** Each death adds one and holds the count (`T.streak`). Three tiers: longer reach, a harder bite, a little life back, and those who see it start back. A blow from a great foe costs a tier.
 - **Quick kills** (`QUICK` in moves.ts). After 4, 3, 2 or 1 plain deaths, by tier, the next cut takes a man apart in under a second. Any press breaks off after it.
 - **Long finishers** (`executions/`, docs/FINISHERS.md). The last of a fight gets one, unless there was one within 45 s. Among the many they crown a streak: tier 1 or more, 10 to 14 s apart. A row says what it needs: a wall, a drop, a back, a man on the ground, a second foe. The sim moves the foe up to 0.8 m so that it fits. He can break off half a second after the man is dead. Meanwhile the many stand off at `HORDE.floor` and watch.

@@ -188,6 +188,21 @@ describe('camera manners', () => {
   const run = (look?: (t: number) => [number, number], seconds = 4) => { const rail = new Rail(); film(flat(), () => ({ ...NO_INPUT, mx: 1, sprint: true }), { rail, look, seconds }); return Math.abs(angDiff(rail.yaw, -Math.PI / 2)); };
   it('swings behind a sprinting player', () => expect(run()).toBeLessThan(0.1));
   it('leaves the view alone while the player steers it', () => expect(run(t => [Math.floor(t * 60) % 2 ? 0.002 : -0.002, 0])).toBeGreaterThan(1.4));
+  /** He sets off ahead, turns right, turns about and stops, with the hand off the view or on it. */
+  const lap = (rail: Rail, look = 0) => { const s = flat(), out: { t: number; roll: number; pitch: number; dist: number }[] = []; rail.cam.aspect = 16 / 9; rail.snap(s.player.p, 0); for (let i = 0; i < 420; i++) { const t = i * DT; s.step({ ...NO_INPUT, mx: t >= 2 && t < 3 ? 1 : 0, mz: t >= 0.5 && t < 2 ? -1 : t >= 3 && t < 4 ? 1 : 0, sprint: true }); rail.look(look || 1e-6, 0); rail.follow(s, new Vector3().copy(s.player.p as Vector3), DT); const c = rail.cam.rotation, P = s.player.p; out.push({ t, roll: c.z, pitch: c.x, dist: Math.hypot(rail.cam.position.x - P.x, rail.cam.position.z - P.z) }); } return out; };
+  it('has weight: thrown back as he sets off, leaning into a turn, past level once as he stops, and then still', () => {
+    const r = lap(new Rail()), at0 = r[20], most = (a: number, b: number, f: (x: typeof at0) => number) => Math.max(...r.filter(x => x.t >= a && x.t < b).map(f));
+    expect(most(0.5, 1, x => x.pitch - at0.pitch)).toBeGreaterThan(0.008); expect(most(0.5, 1, x => x.dist - at0.dist)).toBeGreaterThan(0.12); expect(most(2, 2.8, x => -x.roll)).toBeGreaterThan(0.03); expect(most(0, 7, x => Math.abs(x.roll))).toBeLessThan(0.06); expect(most(4, 5, x => at0.pitch - x.pitch)).toBeGreaterThan(0.008);
+    const last = r[r.length - 1]; expect(Math.abs(last.roll)).toBeLessThan(0.001); expect(Math.abs(last.pitch - at0.pitch)).toBeLessThan(0.002);
+  });
+  it('takes the hand at once and never leans for it, and has no weight at all with reduced motion', () => {
+    const s = flat(), rail = new Rail(); rail.snap(s.player.p, 0); for (let i = 0; i < 90; i++) { const y = rail.cam.rotation.y; rail.look(0.03, 0); rail.follow(s, new Vector3().copy(s.player.p as Vector3), DT); if (i) expect(Math.abs(angDiff(rail.cam.rotation.y, y))).toBeCloseTo(0.03, 5); expect(Math.abs(rail.cam.rotation.z)).toBeLessThan(1e-6); }
+    const calm = new Rail(); calm.opts.reducedMotion = true; for (const x of lap(calm)) expect(Math.abs(x.roll)).toBeLessThan(1e-9);
+  });
+  it('says when the picture was cut, and only then', () => {
+    const s = flat(), rail = new Rail(), p = new Vector3(), step = () => { rail.follow(s, p, DT); return rail.jumped; }; rail.snap(p, 0); expect(step()).toBe(true); expect(step()).toBe(false); const a = { dur: 5, from: at(0, 2, 0), to: at(3, 2, 0), look: at(0, 1, -5) }, b = { ...a, from: at(9, 2, 4) };
+    rail.shot(a, 0); expect(rail.jumped).toBe(true); rail.shot(a, 0.1); expect(rail.jumped).toBe(false); rail.shot(b, 0); expect(rail.jumped).toBe(true); rail.snap(p, 0); expect(step()).toBe(true); expect(step()).toBe(false);
+  });
   it('shakes away from the blow, then settles', () => {
     const s = flat(), rail = new Rail(), p = new Vector3(0, 0, 0), go = (n: number) => { for (let i = 0; i < n; i++) rail.follow(s, p, DT); }; rail.snap(p, 0); go(60); const y0 = rail.cam.rotation.y;
     rail.kick(0.6, { x: 1, y: 0, z: 0 }); go(4); const right = rail.cam.rotation.y - y0; expect(right).toBeLessThan(-0.004); go(90); expect(Math.abs(rail.cam.rotation.y - y0)).toBeLessThan(0.001);
@@ -230,17 +245,17 @@ describe('controls', () => {
   });
   it('gives new actions their keys without taking any the player uses, and binds no pad button twice', () => {
     const pads = Object.entries(DEFAULT_BINDINGS).filter(([a]) => a !== 'skip').flatMap(([, c]) => c); expect(new Set(pads).size).toBe(pads.length);
-    const { heavy: _h, lock: _l, hand: _t, judge: _j, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...was } = structuredClone(DEFAULT_BINDINGS), old = { ...was, forward: ['KeyW', 'ArrowUp', 'Pad12'], back: ['KeyS', 'ArrowDown', 'Pad13'], left: ['KeyA', 'ArrowLeft', 'Pad14'], right: ['KeyD', 'ArrowRight', 'Pad15'], sense: ['KeyQ', 'Pad6'], sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad7', 'Pad10'] }; // as it was first saved
+    const { heavy: _h, lock: _l, hand: _t, judge: _j, arm: _a, armBack: _b, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...was } = structuredClone(DEFAULT_BINDINGS), old = { ...was, forward: ['KeyW', 'ArrowUp', 'Pad12'], back: ['KeyS', 'ArrowDown', 'Pad13'], left: ['KeyA', 'ArrowLeft', 'Pad14'], right: ['KeyD', 'ArrowRight', 'Pad15'], sense: ['KeyQ', 'Pad6'], sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad7', 'Pad10'] }; // as it was first saved
     expect(parseControls(JSON.stringify({ v: 1, bindings: old })).bindings).toEqual(DEFAULT_BINDINGS);
     const mine = parseControls(JSON.stringify({ v: 1, bindings: { ...old, sprint: ['ShiftLeft', 'Pad7'], jump: ['KeyF', 'KeyU', 'Pad0'], interact: ['KeyR', 'Pad11'] } })).bindings;
     expect(mine.sprint).toEqual(['ShiftLeft', 'Pad7']); expect(mine.jump).toContain('KeyF'); expect(mine.heavy).toEqual(['KeyT', 'Pad8']); expect(mine.lock).toContain('Mouse1'); expect(mine.lock).not.toContain('Pad11');
     const kept = parseControls(JSON.stringify({ v: 1, bindings: { ...DEFAULT_BINDINGS, heavy: ['KeyG'], lock: [] } })).bindings; expect(kept.heavy).toEqual(['KeyG']); expect(kept.lock).toEqual([]);
   });
   it('gives the hand the key the sight had, but only where the player had left it alone', () => {
-    const { hand: _h, judge: _j, arm: _a, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...now } = structuredClone(DEFAULT_BINDINGS), old = { ...now, sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], sense: ['KeyQ', 'Pad6'], forward: ['KeyW', 'Pad12'], back: ['KeyS', 'Pad13'], left: ['KeyA', 'Pad14'], right: ['KeyD', 'Pad15'] }, read = (o: object) => parseControls(JSON.stringify({ v: 1, bindings: { ...old, ...o } })).bindings;
+    const { hand: _h, judge: _j, arm: _a, armBack: _b, ask1: _1, ask2: _2, ask3: _3, ask4: _4, ...now } = structuredClone(DEFAULT_BINDINGS), old = { ...now, sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], sense: ['KeyQ', 'Pad6'], forward: ['KeyW', 'Pad12'], back: ['KeyS', 'Pad13'], left: ['KeyA', 'Pad14'], right: ['KeyD', 'Pad15'] }, read = (o: object) => parseControls(JSON.stringify({ v: 1, bindings: { ...old, ...o } })).bindings;
     const a = read({}); expect(a.hand).toEqual(DEFAULT_BINDINGS.hand); expect(a.sense).toEqual(['KeyV', 'Pad10']); expect(a.sprint).not.toContain('Pad10'); expect(a.forward).toEqual(['KeyW']); expect(a.ask1).toEqual(['Digit1', 'Pad12']);
     const b = read({ sense: ['KeyG', 'Pad6'], jump: ['KeyQ', 'Pad0'], dodge: ['KeyV', 'Pad1'] }); expect(b.sense).toEqual(['KeyG', 'Pad10']); expect(b.jump).toContain('KeyQ'); expect(b.hand).toEqual(['KeyI', 'Pad6']);
-    const c = read({ sense: ['KeyQ', 'Pad8'], forward: ['KeyT', 'Pad13'], jump: ['KeyV', 'Digit1', 'Pad0'] }); expect(c.sense).toEqual(['KeyG', 'Pad8']); expect(c.forward).toEqual(['KeyT', 'Pad13']); expect(c.ask1).not.toContain('Digit1'); expect(c.arm).toEqual(['KeyX']);
+    const c = read({ sense: ['KeyQ', 'Pad8'], forward: ['KeyT', 'Pad13'], jump: ['KeyV', 'Digit1', 'Pad0'] }); expect(c.sense).toEqual(['KeyG', 'Pad8']); expect(c.forward).toEqual(['KeyT', 'Pad13']); expect(c.ask1).not.toContain('Digit1'); expect(c.arm).toEqual(['KeyX', 'Wheel1']);
     for (const m of [a, b, c]) { const all = Object.entries(m).filter(([k]) => k !== 'skip').flatMap(([k, v]) => v.map(x => [x, k])); for (const [x, k] of all) if (!['forward', 'back'].includes(k)) expect(all.filter(([y]) => y === x).map(q => q[1]), x).toEqual([k]); }
   });
   it('sends the hand, the prayers and the next weapon', () => { const c = new Controls(el); expect(c.read(0, DT).ask).toBeUndefined(); key('keydown', 'KeyQ'); key('keydown', 'Digit3'); key('keydown', 'KeyX'); const i = c.read(0, DT); expect(i.hand).toBe(true); expect(i.ask).toBe(3); expect(i.arm).toBe(true); expect(i.sense).toBe(false); });

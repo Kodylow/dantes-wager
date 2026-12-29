@@ -125,7 +125,13 @@
    "author": "James Ray Cock, Jenelle van Heerden, Dario Barresi",
    "url": "https://polyhaven.com/a/cliff_side",
    "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rough Linen",
+   "author": "colormass, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "licence": "CC0-1.0"
   }
  ],
- "changes": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+ "changes": "Resized, repacked as WebP; meshes thinned, heaped, draped and shaded in Blender by tools/places/gluttony.py"
 }

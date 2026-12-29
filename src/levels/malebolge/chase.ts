@@ -20,6 +20,7 @@ export function chase(k: Build) {
   for (let i = 0; i < 15; i++) k.slab(-6, -14.4 - 0.4 * i, t.za - 14.55 - i * 1.1, 6, 1.1, 2.6);
   k.slab(-6, -17, t.za - 11, 4, 4, 20);
   k.go('run', -6, -14, -193); k.go('run', -6, y, -216);
+  k.rest('cp4b', -6, -14, -193, undefined, 6, 6);                                                                   // so that whoever the Ten catch need not walk here again
   k.scene('malebolge-malacoda', -6, y, z, 104, 14);
   // Dike 5 is whole only as far as the lie holds.
   k.dike(5, z, -66, 58);
@@ -61,7 +62,7 @@ export function chase(k: Build) {
     { id: 'cpA', zone: zone(-172, y + 6.5, z + 4, 14, 4, 6), after: 'malebranche.betrayed', actions: [{ do: 'checkpoint' }] },
     { id: 'cpB', zone: zone(-252, y + 5.5, z, 7, 4, 5), after: 'malebranche.betrayed', actions: [{ do: 'checkpoint' }] },
     { id: 'edge', after: 'malebranche.bank', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let him take you' }] },
-    { id: 'safe', after: 'malebranche.won', actions: [{ do: 'cutscene', id: 'malebolge-rim' }] },
+    { id: 'safe', after: 'malebranche.won', actions: [{ do: 'cutscene', id: 'malebolge-rim' }, { do: 'checkpoint' }] },
     { id: 'safe2', after: 'malebolge-rim', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Walk with the gilded people' }] },
   );
 }

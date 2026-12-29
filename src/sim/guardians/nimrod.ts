@@ -58,7 +58,7 @@ export class Nimrod extends Being<NimrodSpec> {
   /** Each flag: 0 whole, 1 cracked, 2 going, 3 gone. */ flags = new Map<string, { k: 0 | 1 | 2 | 3; t: number }>(FLAGS.map(f => [f.id, { k: 0, t: 0 }]));
   shafts: Shaft[] = []; /** How far the tower has risen, 0 to 1; stones of the ramp that have gone, counted from the foot. */ tower = 0; fallen = -8; /** Stones knocked out by his fist. */ holes = new Set<number>(); /** How far the ruin has gone, 0 to 1. */ ruin = 0;
   /** Pins so far: from the first he tears himself loose. */ baits = 0; /** Cuts in the fist that blocks the ramp, 0 to 1. */ fist = 0; /** The two stones of the crown that shelter: near, far. */ merlons = [true, true];
-  private inWindow = 0; private stage = 0; /** Volleys he owes, one upon the other. */ private rage = 0; private rounds = 0; private ducked = -9; private lull = 1.5; private n = 0; private volley = 0; private best = 0; private lost = 0; private gone = 0; private told = new Set<string>(); private cycle = 0; private sayRide = -1;
+  private inWindow = 0; private stage = 0; /** Not yet cut, when he last chose a blow. */ private hale = true; /** Volleys he owes, one upon the other. */ private rage = 0; private rounds = 0; private ducked = -9; private lull = 1.5; private n = 0; private volley = 0; private best = 0; private lost = 0; private gone = 0; private told = new Set<string>(); private cycle = 0; private sayRide = -1;
   constructor(s: NimrodSpec) { super(s); this.solids = this.build(); }
 
   /** `flay-tear`, `strap-cut` and so on (see RIDES); `held` while his fist is shut on Dante. */
@@ -150,8 +150,8 @@ export class Nimrod extends Being<NimrodSpec> {
   private hunt(h: Host, inp: Input) {
     const a = this.act; if (a) { this.deal(h, inp, a); return; } if ((this.lull -= DT) > 0) return;
     const P = this.mine(h.player.p), left = this.wounds.foreL2 < 1, whole = left && !this.severed, hands: Hand[] = whole ? ['L', 'R'] : left ? ['L'] : ['R'], hand = hands.length > 1 ? (P.x > 2 ? 'L' : P.x < -2 ? 'R' : hands[this.n % 2]) : hands[0];
-    // Every blow he has is seen, in an order that goes on from where it was.
-    const list = whole ? HUNT.first : HUNT.second, what = P.z > 48.5 ? 'cast' : list[this.stage++ % list.length], kind = what.replace(/\d/, '') as ActKind, b = this.begin(kind, kind === 'cast' ? 'L' : hand, this.reachable(P)); b.more = +(/\d/.exec(what)?.[0] ?? 0); this.inWindow = 0;
+    // Every blow he has is seen, however short the fight: once hurt he begins his second order from its beginning.
+    if (!whole && this.hale) this.stage = 0; this.hale = whole; const list = whole ? HUNT.first : HUNT.second, what = P.z > 48.5 ? 'cast' : list[this.stage++ % list.length], kind = what.replace(/\d/, '') as ActKind, b = this.begin(kind, kind === 'cast' ? 'L' : hand, this.reachable(P)); b.more = +(/\d/.exec(what)?.[0] ?? 0); this.inWindow = 0;
     h.cue(`${kind}-tell`, this.world(this.frame[hand].p));
   }
   private deal(h: Host, inp: Input, a: Act) {
