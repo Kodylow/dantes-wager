@@ -182,7 +182,10 @@ export class Matter {
     for (const q of this.host.marks()) { if (q.id === b.by || q.safe) continue; const d = Math.hypot(to.x - q.p.x, to.z - q.p.z); if (d < q.r + r && to.y > q.p.y - r && to.y < q.p.y + q.h + r) { const l = Math.hypot(b.v.x, b.v.z) || 1; this.tell({ t: 'hit', target: q.id, kind: b.kind, mass: b.m, speed: sp, dir: v(b.v.x / l, 0, b.v.z / l), by: b.by, lingers: false, body: b.id, p: { ...to } }); b.p = to; this.touched.set(`${b.id}:${q.id}`, this.now + 1); this.burst(b, q.p.y, true); return; } }
     for (const o of this.wells) if (o.s.p && o.s.kind === 'fire' && Math.hypot(to.x - o.s.p.x, to.y - o.s.p.y - 0.4, to.z - o.s.p.z) < 0.9 + r && b.by !== `spring:${o.s.id}`) { if (b.kind === 'fire' && !o.lit) { o.lit = true; o.m = Math.min(3, o.m + b.m + 0.5); this.tell({ t: 'kindled', id: o.s.id, p: { ...o.s.p } }); this.drop(b); return; } if ((b.kind === 'water' || b.kind === 'ice' || b.kind === 'earth') && o.lit) { o.lit = false; o.m = 0; this.tell({ t: 'quenched', id: o.s.id, p: { ...o.s.p } }); if (b.kind !== 'earth') { this.steam(b.m, v(o.s.p.x, o.s.p.y + 0.6, o.s.p.z)); this.tell({ t: 'react', a: 'water', b: 'fire', size: b.m, p: { ...o.s.p } }); this.drop(b); return; } } }
     const wet = b.v.y < 0 ? this.pool(to) : null; if (wet) { this.sink(b, wet); return; }
-    const g = W.ground(to.x, to.z, b.p.y + 0.3, 0.05); if (g && b.v.y <= 0 && to.y <= g.y + r * 0.5) { b.p = v(to.x, g.y, to.z); this.burst(b, g.y, false); return; }
+    const g = W.ground(to.x, to.z, b.p.y + 0.3, 0.05);
+    // On another stone it does not balance: it rolls off the side it struck.
+    if (g && b.v.y <= 0 && to.y <= g.y + r * 0.5 && (b.kind === 'earth' || b.kind === 'ice') && g.s.id.startsWith('matter-') && this.bodies.some(q => q.solid === g.s.id && !q.flat)) { const x = to.x - g.s.c.x, z = to.z - g.s.c.z, l = Math.hypot(x, z), f = l > 0.05 ? { x: x / l, z: z / l } : fwd(b.yaw); b.p = v(to.x, g.y + r * 0.5 + 0.01, to.z); b.v = v(f.x * 2.4, 1.2, f.z * 2.4); return; }
+    if (g && b.v.y <= 0 && to.y <= g.y + r * 0.5) { b.p = v(to.x, g.y, to.z); this.burst(b, g.y, false); return; }
     if (W.ray(b.p, to) < 1) { const y = W.ground(b.p.x, b.p.z, b.p.y, 0.05)?.y ?? b.p.y; this.burst(b, y, false); return; }
     b.p = to; if (to.y < -80 || b.t > 8 || b.m < M.least * 0.5) this.drop(b);
   }
