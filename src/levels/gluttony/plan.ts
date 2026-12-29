@@ -12,10 +12,13 @@ export const G = {
   granary: v(0, 0, -266),
   /** Cerberus's basilica: centre of the floor. */
   nave: v(0, -6, -309),
+  /** Mounds of earth, and pillar stubs at least 8 m apart, as offsets from the nave's centre. */
+  earth: [[-8, 19], [8, 19], [0, -25], [-14, -23], [14, -23]],
+  stubs: [[0, 13], [-10, 6], [10, 4], [-10, -9], [10, -14]],
   /** The field of shades. */
-  shades: { y: 0.4, near: -339, far: -412, half: 34 },
-  ciacco: v(3.4, 0.4, -369),
-  trumpet: v(-2, 0.4, -394),
+  shades: { y: 1, near: -339, far: -412, half: 34 },
+  ciacco: v(3.4, 1, -369),
+  trumpet: v(-2, 1, -394),
   /** The torrent out of the circle. */
   torrent: -412,
   lip: v(0, -9, -536),

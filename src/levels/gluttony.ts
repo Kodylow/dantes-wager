@@ -64,10 +64,11 @@ const beam = (x: number, y: number, z: number, w: number, d: number) => { put('t
 pier(-6, 0, -141, 3.6, 3, 8); k.go('climb', -6, 8, -141);
 beam(-6, 8, -148, 1.1, 7); beam(-9.5, 8.5, -155.4, 9, 1.1); beam(-12, 8.9, -162, 1.1, 7);
 pier(-14.2, 0, -161, 2.4, 3, 8.9);                                                       // back up, for whoever falls
-put('wall', L.x, L.y, L.z, 16, 10, 1.6); put('wall', L.x, L.y - 1.6, L.z, 3, 3, 7);
+put('wall', L.x, L.y, L.z, 20, 12, 1.6); put('wall', L.x, L.y - 1.6, L.z, 3, 3, 7);
+for (const [x, z, w, d] of [[L.x - 9.7, L.z, 0.6, 12], [L.x + 9.7, L.z, 0.6, 12], [L.x + 3, L.z + 5.7, 13, 0.6], [L.x + 4, L.z - 5.7, 11, 0.6]] as const) put('wall', x, L.y + 0.9, z, w, d, 1);
 k.go('fight', L.x, L.y, L.z + 1);
-pier(-8.5, 0, -179.4, 3.4, 2.6, 14.6); k.go('climb', -8.5, 14.6, -179.4);
-beam(-8.5, 14.6, -187.4, 1.1, 7); beam(-6.6, 13.8, -197.4, 1.1, 7);
+pier(-8.5, 0, -180.8, 3.4, 2.6, 14.6); k.go('climb', -8.5, 14.6, -180.8);
+beam(-8.5, 14.6, -188.5, 1.1, 7); beam(-6.6, 13.8, -198, 1.1, 6);
 for (const [x, z, h] of [[-19, -160, 17], [-19, -182, 13], [9, -166, 19], [9, -190, 15]] as const) put('wall', x, h, z, 2, 16, h + 1);
 
 // 4b. The broken aqueduct: hail in earnest, a cross-wind, and no floor worth falling to.
@@ -83,20 +84,22 @@ run(5.9, 16, g.z - 5.8, 0.7); run(0, 16, g.z - 6.3, 0.7);
 pier(0, 16, g.z - 5, 3.4, 1, 9); k.go('climb', 0, 25, g.z - 4);
 k.go('leap', 0, -6, G.nave.z + 21);
 
-// 6. The basilica. NEEDS: guardian cerberus. Three heads: one listens, one watches, one smells.
-// Today his paws are ground strikes and his body is a fixed hill of hide; the way through is already the real one.
+// 6. The basilica. NEEDS: guardian cerberus (docs/GUARDIANS.md): p (0, -6, c.z - 7), wake 'nave', earth G.earth, stubs below.
+// Until he comes his paws are ground strikes and his body is a fixed hill of hide, the only stair to the vault.
+// NEEDS: moving solid. With him in, the way out is a portcullis in the apse, raised on cerberus.won.
 const c = G.nave, W = 26, D = 28;
 put('stone', 0, c.y, c.z, W * 2 + 6, D * 2 + 4, 4);
 for (const s of [-1, 1]) put('wall', s * (W + 1.5), 6, c.z, 3, D * 2 + 4, 14);
 put('wall', 0, 0, c.z + D + 1.4, W * 2, 2, 8); put('wall', 0, 6, c.z - D - 1, W * 2, 2.4, 14);
 // The first throat, that hunts by sound: from the west gallery.
 k.go('interact', -8, c.y, c.z + 19);
+for (const [x, z] of G.stubs) put('wall', c.x + x, c.y + 4, c.z + z, 2.4, 2.4, 5);          // to hide from his eye and his howl
 pier(-16.4, c.y, c.z + 15, 3, 3, 5); put('wall', -21, -1, c.z + 11, 6.4, 18, 1.4); put('wall', -21, -1, c.z - 9.5, 6.4, 14, 1.4);
 for (const z of [18, 4, -5, -14]) put('wall', -21, -2.4, c.z + z, 2, 2, 4);
 k.go('climb', -17.4, -1, c.z + 15); run(-20.5, -1, c.z + 4); run(-20.5, -1, c.z - 6); k.go('interact', -19, -1, c.z - 9);
 // The second, that hunts by sight: up the broken columns of the east aisle.
-k.go('interact', 7, c.y, c.z + 17);
-for (const [x, y, z] of [[10, -4.4, 12], [14.5, -3.5, 8], [18, -2.6, 3], [20.5, -1.7, -2.6]] as const) { put('stone', x, y, c.z + z, 2.6, 2.6, y - c.y + 1); run(x, y, c.z + z); }
+k.go('interact', 8, c.y, c.z + 19);
+for (const [x, y, z] of [[15.5, -4.4, 13], [18.4, -3.5, 8], [20.8, -2.6, 3], [21, -1.7, -2.6]] as const) { put('stone', x, y, c.z + z, 2.6, 2.6, y - c.y + 1); run(x, y, c.z + z); }
 put('wall', 21, -0.8, c.z - 10.5, 7, 9, 1.4); put('wall', 21, -2.2, c.z - 10.5, 2.4, 2.4, 4); k.go('interact', 19, -0.8, c.z - 11);
 // The third, that hunts by smell: earth from behind him, up his haunch, along his spine, down into the throat.
 k.go('interact', 0, c.y, c.z - 25, 1.2);
@@ -110,7 +113,7 @@ run(-3, 6, c.z - D - 1);
 const S = G.shades;
 put('mire', 0, S.y, (S.near + S.far) / 2, S.half * 2, S.near - S.far, 3);
 for (const s of [-1, 1]) put('rock', s * (S.half + 5), 20, (S.near + S.far) / 2, 12, S.near - S.far + 20, 26);
-run(-1, S.y, -290); run(0, S.y, G.ciacco.z + 7); run(-3, S.y, G.trumpet.z + 4); run(0, S.y, S.far + 4);
+run(-1, S.y, S.near - 11); run(0, S.y, G.ciacco.z + 7); run(-3, S.y, G.trumpet.z + 4); run(0, S.y, S.far + 4);
 
 // 8. The torrent: every drain in the circle runs here. Gaps no still-air leap could cross.
 const T0 = G.torrent;
@@ -147,7 +150,7 @@ export default level(k, {
   enemies: [
     shadow('y1', -9, 0.5, -124, 'yard', [[-9, 0.5, -124], [-2, 0.5, -124]]), shadow('y2', -4, 0.5, -130, 'yard'),
     shadow('y3', -14, 0.5, -136, 'yard2', undefined, true), shadow('y4', 2, 0.5, -137, 'yard2', undefined, true),
-    { id: 'l1', kind: 'brute', p: at(-4, 8, -175), yaw: Math.PI, group: 'larder' }, shadow('l2', 0, 8, -172, 'larder'),
+    { id: 'l1', kind: 'brute', p: at(L.x, L.y, L.z - 1.5), yaw: Math.PI, group: 'larder' }, shadow('l2', L.x + 5, L.y, L.z, 'larder'),
     shadow('a1', -1, 9.4, -232.5, 'aqueduct'),
     shadow('g1', 8.8, 8, g.z + 4, 'granary', [[8.8, 8, g.z + 6], [8.8, 8, g.z - 7]]),
     shadow('t1', -4, -5, T0 - 62, 'sluice'), shadow('t2', 4, -5, T0 - 62, 'sluice'), shadow('t3', 0, -5, T0 - 67, 'sluice'),
@@ -169,13 +172,14 @@ export default level(k, {
     { id: 'nave', zone: zone(0, -5, c.z + 21, 20, 3, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'paws', on: true }, { do: 'objective', text: 'Three throats. Fill your fists with earth' }] },
     { id: 'earth-1', zone: zone(-8, -5, c.z + 19, 4, 3, 4), interact: 'Take up earth', actions: [{ do: 'objective', text: 'The first head listens. Cast from the west gallery' }] },
     { id: 'throat-1', after: 'earth-1', zone: zone(-19, 0, c.z - 9, 6, 3, 5), interact: 'Cast it into the throat', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Two throats. More earth, in the east aisle' }] },
-    { id: 'earth-2', after: 'throat-1', zone: zone(7, -5, c.z + 17, 4, 3, 4), interact: 'Take up earth', actions: [{ do: 'objective', text: 'The second head watches. Climb the broken columns' }] },
+    { id: 'earth-2', after: 'throat-1', zone: zone(8, -5, c.z + 19, 4, 3, 4), interact: 'Take up earth', actions: [{ do: 'objective', text: 'The second head watches. Climb the broken columns' }] },
     { id: 'throat-2', after: 'earth-2', zone: zone(19, 0.2, c.z - 11, 6, 3, 6), interact: 'Cast it into the throat', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'One throat. The last earth lies behind him' }] },
     { id: 'earth-3', after: 'throat-2', zone: zone(0, -5, c.z - 25, 6, 3, 4), interact: 'Take up earth', actions: [{ do: 'objective', text: 'The last head smells you. Climb his back' }] },
     { id: 'throat-3', after: 'earth-3', zone: zone(0, 4, c.z - 0.6, 5, 3, 4.4), interact: 'Cast it into the throat', actions: [{ do: 'strikes', id: 'paws', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-earth' }, { do: 'objective', text: 'Leave him to his food' }] },
     { id: 'shades', zone: zone(0, 2, S.near - 6, 60, 5, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: '' }] },
     { id: 'ciacco', zone: zone(0, 2, G.ciacco.z + 5, 68, 5, 6), actions: [{ do: 'cutscene', id: 'gluttony-ciacco' }] },
-    { id: 'trumpet', after: 'gluttony-ciacco', zone: zone(0, 2, G.trumpet.z + 3, 68, 5, 6), actions: [{ do: 'cutscene', id: 'gluttony-trumpet' }, { do: 'checkpoint' }, { do: 'objective', text: 'Find the way down' }] },
+    { id: 'bows', after: 'gluttony-ciacco', actions: [{ do: 'cutscene', id: 'gluttony-wakes-no-more' }, { do: 'checkpoint' }] },
+    { id: 'trumpet', after: 'gluttony-wakes-no-more', zone: zone(0, 2, G.trumpet.z + 3, 68, 5, 6), actions: [{ do: 'cutscene', id: 'gluttony-science' }, { do: 'checkpoint' }, { do: 'objective', text: 'Find the way down' }] },
     { id: 'torrent', zone: zone(0, 2, S.far + 5, 68, 5, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'It ran against you. Now it runs with you. Leap with it.' }] },
     { id: 'sluice', zone: zone(0, -4, T0 - 54, 20, 3, 8), actions: [{ do: 'checkpoint' }] },
     { id: 'sluice-done', cleared: 'sluice', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
