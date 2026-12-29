@@ -2,7 +2,7 @@ import { Box3, BufferAttribute, BufferGeometry, Group, LOD, Mesh, Vector3, type 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
-import { CLIFFS, ENDS, MOVED, PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
+import { CLIFFS, ENDS, MOVED, PLAIN, RISES, STONES } from '../../../levels/malebolge/dress-stone.ts';
 import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, STOLEN, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 import { cragMaterial, DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
@@ -78,7 +78,9 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     for (const f of [[0, 4, 5, 1], [1, 5, 2], [2, 5, 6, 3], [3, 6, 4, 0], [4, 6, 5]]) { const k = f.map(n => fine.vert(p[n][0], p[n][1], p[n][2], tone, 0.35, 0, 0, 0)); fine.idx.push(k[0], k[1], k[2]); if (k.length > 3) fine.idx.push(k[0], k[2], k[3]); }
   } }
 }
-const mesh = (g: BufferGeometry, cast = true, laid = false) => { const m = new Mesh(g, stoneMaterial(false, laid)); m.castShadow = cast; m.receiveShadow = true; return m; };
+/** What has a tick is never cut into lumps. A piece this light is dearer to call for twice than to draw whole. */
+const whole: Tick = () => {};
+const mesh = (g: BufferGeometry, cast = true, laid = false) => { const m = new Mesh(g, stoneMaterial(false, laid)); if (g.index!.count < 90000) m.userData.tick = whole; m.castShadow = cast; m.receiveShadow = true; return m; };
 /** Convex shard from loose points: every face is turned outward from the middle. */
 function shard(o: Soup, v: number[][], faces: number[][], wear: number[], deep: number) {
   const m = [0, 1, 2].map(i => v.reduce((a, p) => a + p[i], 0) / v.length), k = v.map((p, i) => o.vert(p[0], p[1], p[2], TINT.rock, wear[i], 0, 0, deep));
@@ -152,10 +154,13 @@ const watch: Tick = (_t, dt, sim) => {
 };
 /** Slabs that move are carried by the game, which cuts them plainly. They are given the same broken stone as all the rest, once, as the level is first drawn. */
 function moved() {
-  const cuts = MOVED.map((s, i) => { const o = new Soup(); carve(o, o, s, 500 + i, []); return { c: s.c, top: s.c.y + s.h.y, g: o.build() }; }), m = new Group(); let done = false;
-  m.userData.tick = () => {
+  const cuts = MOVED.map((s, i) => { const o = new Soup(); carve(o, o, s, 500 + i, []); return { id: s.id, c: s.c, top: s.c.y + s.h.y, g: o.build() }; }), m = new Group(); let done = false;
+  const kept: { k: Mesh; id: string; c: { x: number; y: number; z: number } }[] = [];
+  m.userData.tick = (_t: number, _dt: number, sim: Parameters<Tick>[2]) => {
+    // Those of the ditches behind and ahead are out of sight, and so are the stones that have not come up out of the mist yet.
+    const p = sim.player.p; for (const { k, id, c } of kept) { const m = sim.movers.find(q => q.solid === id), y = m?.c.y ?? c.y; k.visible = Math.hypot(c.x - p.x, c.z - p.z) < 105 && !(m && !m.on && y <= c.y + 0.1 && RISES.has(id) && p.y > y + 12); }
     if (done) return; done = true; let top: Object3D = m; while (top.parent) top = top.parent;
-    top.traverse(q => { const k = q as Mesh; if (!k.isMesh || !k.name.startsWith('solids:')) return; k.geometry.computeBoundingBox(); const b = k.geometry.boundingBox!, at = b.getCenter(new Vector3()), c = cuts.find(e => Math.hypot(e.c.x - at.x, e.c.z - at.z) < 0.5 && Math.abs(e.top - b.max.y) < 0.5); if (c) { k.geometry = c.g; k.material = stoneMaterial(false, true); } });
+    top.traverse(q => { const k = q as Mesh; if (!k.isMesh || !k.name.startsWith('solids:')) return; k.geometry.computeBoundingBox(); const b = k.geometry.boundingBox!, at = b.getCenter(new Vector3()), c = cuts.find(e => Math.hypot(e.c.x - at.x, e.c.z - at.z) < 0.5 && Math.abs(e.top - b.max.y) < 0.5); if (c) { k.geometry = c.g; k.material = stoneMaterial(false, true); kept.push({ k, id: c.id, c: c.c }); } });
   }; return m;
 }
 /** Tags every vertex with its lie: where it stands, and which it is. */
