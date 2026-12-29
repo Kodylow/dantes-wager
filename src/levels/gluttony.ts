@@ -1,7 +1,197 @@
-import { ASHEN, at, Kit, level, zone } from './kit.ts';
+import type {} from '../sim/guardians/types.ts';
+import type { EnemyKind, Mood, Solid, Trigger } from '../sim/types.ts';
+import { at, Kit, level, zone } from './kit.ts';
+import { G } from './gluttony/plan.ts';
+
+/**
+ * Inferno 6. A feast drowned: long tables, ovens and a granary sunk in filth under rain that never stops.
+ * Rule: the mire drags at you, and hail finds whoever stands still. Taught on the tables, tested on the aqueduct,
+ * turned round in the torrent, where the same filth throws you forward and stopping is what carries you off.
+ */
 const k = new Kit();
-k.slab(0, 0, 0, 14, 40, 2); k.go('run', 0, 0, 0); k.go('interact', 0, 0, -16);
+const RAIN: Mood = { sky: 0x3d4b4d, fog: 0x35423f, fogDensity: 0.0118, key: 0xb9d2d6, keyDir: at(-0.42, 0.62, -0.66), ambient: 0x7d9094, accent: 0x343824, weather: 'none', sun: 3.4 };
+
+// Solids are drawn by render/props/gluttony, which picks the stonework from the first word of the id.
+type Look = 'rock' | 'wall' | 'table' | 'mire' | 'pier' | 'timber' | 'stone';
+const SKIN: Record<Look, string> = { rock: 'rock', wall: 'masonry', table: 'marble', mire: 'earth', pier: 'masonry', timber: 'bark', stone: 'masonry' };
+let n = 0;
+const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, climb = false, yaw = 0): Solid =>
+  k.slab(x, top, z, w, d, h, { id: `${look}:${n++}`, skin: SKIN[look], hidden: true, climb, yaw });
+/** Climbable masonry, always drawn pale and broken so it reads as a way up. */
+const pier = (x: number, base: number, z: number, w: number, d: number, h: number) => put('pier', x, base + h, z, w, d, h, true);
+const run = (x: number, y: number, z: number, r?: number) => k.go('run', x, y, z, r);
+
+// 1. The shelter under the cliff: still, dry, the last of the storm above.
+put('rock', 0, 12, 3, 15, 22, 14);
+put('rock', -10.5, 21, 4, 7, 26, 24); put('rock', 10.5, 23, 3, 7, 24, 26); put('rock', 0, 24, 17, 28, 7, 27); put('rock', 0, 27, 5.5, 30, 20, 7);
+put('wall', 0, 13, -1.5, 9, 0.7, 1); run(0, 12, -5);
+put('rock', -3, 10.6, -14, 6, 7, 12); run(-3, 10.6, -14);
+put('rock', 2, 9, -23, 5, 6, 11); run(2, 9, -23);
+put('rock', -2.5, 7, -32.5, 6, 6, 9); run(-2.5, 7, -32.5);
+put('rock', 0, 4.4, -42, 8, 5, 6); run(0, 4.4, -42);
+
+// 2. The drowned tables. Off the path stand three meals still laid. Whoever eats one is made whole, and then sinks faster.
+const F = G.field, mid = (F.near + F.far) / 2, len = F.near - F.far;
+put('mire', 0, 0, mid, F.half * 2, len, 3);
+for (const s of [-1, 1]) { put('rock', s * (F.half + 5), 26, mid + 46, 12, len / 2 + 6, 30); put('rock', s * (F.half + 5), 20, mid - 46, 12, len / 2 + 6, 24); }
+for (const s of [-1, 1]) put('rock', s * 22, 22, F.near + 3, 30, 8, 26);
+run(0, 0, -51); run(0, 1.8, -58);
+put('table', 0, 1.8, -61.5, 3.4, 12, 2.4); run(0, 1.8, -65);
+put('table', 0.6, 1.8, -77.5, 3.4, 12, 2.4); run(0.6, 1.8, -80);
+put('table', 2.6, 2.2, -92, 3.4, 10, 2.8); run(2.6, 2.2, -92);
+// Tables off the path: a second line for those who look for one.
+put('table', -11, 1.8, -64, 3.4, 16, 2.4); put('table', -11.5, 1.8, -84, 3.4, 13, 2.4); put('table', 13, 1.8, -70, 3.4, 18, 2.4); put('table', 15, 1.8, -90, 3.4, 11, 2.4);
+put('table', -24, 1.6, -72, 3.4, 14, 2.2, false, 0.16); put('table', 26, 1.5, -78, 3.4, 13, 2.1, false, -0.2);
+// The hall's end wall. Its breach is the only way up; the way on is along its top.
+put('wall', 0, 6.6, -103, F.half * 2, 2.4, 8); pier(5, 0, -100.6, 3.2, 2.4, 6.6);
+pier(-6.6, 0, -100.6, 3.2, 2.4, 6.6);                                                     // a second breach, for whoever is knocked off the wall
+k.go('climb', 5, 6.6, -101.4); run(-6, 6.6, -103);
+
+// 3. The kitchens: a paved yard above the filth. One shadow, back turned under the wall: a lesson in falling on people. Then a dog.
+put('stone', G.yard.x, G.yard.y, G.yard.z - 1, 28, 26, 3); put('stone', G.yard.x, G.yard.y, -109.2, 28, 10.2, 3);   // dry footing: nobody should have to fight in the mire
+put('timber', -6, 5.2, -108.6, 0.9, 7.4, 0.6); run(-6, 5.2, -110.5);
+put('wall', -13, 1.5, -119, 6, 0.7, 1); put('wall', 1, 1.5, -121, 6, 0.7, 1); put('wall', -9, 1.5, -133, 6, 0.7, 1);
+put('stone', -16, 4.6, -128, 5, 6, 4.4); put('stone', 4, 4.6, -132, 5, 6, 4.4);        // ovens
+k.go('fight', -6, 0.5, -125); run(-6, 0.5, -136);
+// The great chimney: the hard way up, to two who shelter one another.
+{ const c = G.chimney;
+  put('stone', 12.5, 1.6, -124, 5, 5, 3); put('stone', 19, 2.6, -121, 3.4, 3.4, 5);
+  put('wall', c.x, 26, c.z, 7, 7, 27); pier(c.x - 4.1, 0, c.z, 1.2, 3.4, 11);
+  put('timber', c.x - 4.6, 11, c.z + 4.6, 2.2, 3, 0.6); pier(c.x, 11, c.z + 4.1, 3, 1.2, 8);
+  put('timber', c.x + 4.9, 19, c.z + 3.8, 2.6, 4, 0.6); pier(c.x + 4.1, 19, c.z - 1, 1.2, 3, 7);
+}
+
+// 4a. The larder: no floor left, only rafters and hooks, and the one who carved here still at his block.
+const L = G.larder;
+const beam = (x: number, y: number, z: number, w: number, d: number) => { put('timber', x, y, z, w, d, 0.7); if (d > w) { run(x, y, z + d / 2 - 1); run(x, y, z - d / 2 + 1); } else run(x, y, z); };
+pier(-6, 0, -141, 3.6, 3, 8); k.go('climb', -6, 8, -141);
+beam(-6, 8.6, -148, 1.1, 7); beam(-9.5, 9.5, -155.4, 9, 1.1); beam(-12, 10.4, -162, 1.1, 7);
+pier(-14.2, 0, -161, 2.4, 3, 10.4);                                                       // back up, for whoever falls
+put('wall', L.x, L.y, L.z, 20, 12, 1.6); put('wall', L.x, L.y - 1.6, L.z, 3, 3, 7);
+for (const [x, z, w, d] of [[L.x - 9.7, L.z, 0.6, 12], [L.x + 9.7, L.z, 0.6, 12], [L.x + 3, L.z + 5.7, 13, 0.6], [L.x + 4, L.z - 5.7, 11, 0.6]] as const) put('wall', x, L.y + 0.9, z, w, d, 1);
+k.go('fight', L.x, L.y, L.z + 1);
+pier(-8.5, 0, -181.5, 3.4, 2.6, 14.6); k.go('climb', -8.5, 14.6, -181.5);   // clear of the floor above, so it can be climbed from the filth too
+beam(-8.5, 14.6, -188.5, 1.1, 7); beam(-6.6, 13.8, -198, 1.1, 6);
+for (const [x, z, h] of [[-19, -160, 17], [-19, -182, 13], [9, -166, 19], [9, -190, 15]] as const) put('wall', x, h, z, 2, 16, h + 1);
+
+put('wall', 0, 8, -202.2, F.half * 2, 1.6, 9);                                           // the larder's far wall: the filth is no short cut
+
+// 4b. The broken aqueduct: hail in earnest, a cross-wind, and no floor worth falling to.
+const aq: [number, number, number, number][] = [[-5, 9, -207, 7], [-5, 9.4, -219.5, 8], [-1, 9.4, -231.5, 7], [1.5, 9, -243, 16]];
+for (const [x, y, z, d] of aq) { put('wall', x, y, z, 3.4, d, 2.2); put('wall', x, y - 2.2, z, 2.2, 2.6, y); run(x, y, z); }
+pier(4.2, 0, -243, 2, 3.4, 9);                                                             // back up, for whoever is shot off it
+
+// 5. The granary: three tiers wound round by their ledges, 25 m of it, and then nothing but air.
+const g = G.granary;
+put('wall', 0, 8, g.z, 20, 20, 10); put('wall', 0, 16, g.z, 14, 14, 9); put('wall', 0, 25, g.z, 9, 9, 10);
+for (const s of [-1, 1]) put('wall', s * 23.5, 7, g.z + 8.8, 27, 2.4, 8);                      // no wading round: the road is over
+pier(-6, 0, g.z - 10.9, 3.4, 1.8, 8);                                                    // back up, for whoever drops off behind
+for (const s of [-1, 1]) pier(s * 10.8, 0, g.z + 5.8, 1.6, 3.6, 8);                            // and at its corners
+run(3, 8, g.z + 8.4); run(8.8, 8, g.z + 8.4); run(9.1, 8, g.z, 0.7);
+pier(7.5, 8, g.z, 1, 3.4, 8); k.go('climb', 6.6, 16, g.z);
+run(5.9, 16, g.z - 5.8, 0.7); run(0, 16, g.z - 6.3, 0.7);
+pier(0, 16, g.z - 5, 3.4, 1, 9); k.go('climb', 0, 25, g.z - 4);
+k.go('leap', 0, -6, G.nave.z + 21);
+
+// 6. The basilica: his room, and nothing in it but him, five broken columns and the dirt he will be fed.
+// The way out is a stair shaft behind a grate in the apse, and the grate lifts when he is quiet.
+const c = G.nave, W = 26, D = 28;
+put('stone', 0, c.y, c.z, W * 2 + 6, D * 2 + 4, 4);
+for (const s of [-1, 1]) put('wall', s * (W + 1.5), 9.5, c.z, 3, D * 2 + 4, 17.5);        // too high to reach from the front wall: no walking round him
+put('wall', 0, 5, c.z + D + 1.4, W * 2 + 24, 2, 13); put('wall', 0, 6, c.z - D - 1, W * 2, 2.4, 14);
+for (const [x, z] of G.stubs) put('wall', c.x + x, c.y + 4, c.z + z, 2.4, 2.4, 5);          // to hide from his eye and his howl
+for (const x of [-6.2, 0.2]) put('wall', x, 6, c.z - 25.3, 1, 5, 12);
+put('wall', -3, 6, c.z - 24.1, 5.4, 0.7, 7.2);
+pier(-3, c.y, c.z - D + 0.5, 3.4, 1.6, 12); run(-3, c.y, c.z - 21.4); run(-3, c.y, c.z - 25.8, 0.6); k.go('climb', -3, 6, c.z - D - 1);
+const grate = k.slab(-3, -1, c.z - 23.3, 5.4, 0.4, 5, { id: 'grate', skin: 'iron', hidden: true });
+k.mover(grate, [at(0, 0, 0), at(0, 4.6, 0)], { id: 'grate-lift', mode: 'once', speed: 1.6, off: true });
+
+// 7. The field of shades. No enemies, no hail, nothing to do but cross them.
+const S = G.shades;
+put('mire', 0, S.y, (S.near + S.far) / 2, S.half * 2, S.near - S.far, 3);
+for (const s of [-1, 1]) put('rock', s * (S.half + 5), 20, (S.near + S.far) / 2, 12, S.near - S.far + 20, 26);
+run(-1, S.y, S.near - 11); run(0, S.y, G.ciacco.z + 7); run(-3, S.y, G.trumpet.z + 4); run(0, S.y, S.far + 4);
+
+// 8. The torrent: every drain in the circle runs here. Gaps no still-air leap could cross.
+const T0 = G.torrent;
+const weir = (x: number, y: number, z: number, w: number, d: number) => { put('table', x, y, z, w, d, 1.2); run(x, y, z); };
+weir(-2, -0.8, T0 - 11, 5, 6);            // 8 m of air behind it
+weir(1.5, -2, T0 - 26, 4.6, 6);           // 9
+weir(-2, -3.2, T0 - 41.5, 4.6, 6);        // 9.5
+put('stone', 0, -5, T0 - 60, 20, 20, 5); run(0, -5, T0 - 53); k.go('fight', 0, -5, T0 - 61);
+run(0, -5, T0 - 68); weir(2.4, -6, T0 - 81.5, 4.4, 5); weir(-2, -6.6, T0 - 96, 4.4, 5);
+put('stone', 0, -9, G.lip.z + 13, 24, 33, 6); run(0, -9, T0 - 105); k.go('fight', 0, -9, G.lip.z + 10); 
+pier(5, -9, G.lip.z + 0.4, 3.4, 2, 8); put('wall', 0, -1, G.lip.z - 2, 18, 2.8, 1.6); put('wall', -6, -2.6, G.lip.z - 1.6, 2.4, 2, 7); k.go('climb', 5, -1, G.lip.z);
+for (const s of [-1, 1]) put('rock', s * 24, 16, T0 - 64, 14, 134, 62);
+k.go('leap', 0, G.descent.y, G.descent.z);
+put('stone', 0, G.descent.y, G.descent.z - 1, 30, 44, 5); put('rock', 0, -12, G.descent.z + 23, 48, 4, 40); for (const s of [-1, 1]) put('rock', s * 21, -16, G.descent.z - 1, 12, 44, 36); k.go('interact', 0, G.descent.y, G.descent.z - 15);
+
+const z0 = (a: number, b: number) => ({ z: (a + b) / 2, d: Math.abs(a - b) });
+const mire = z0(-45, F.far), hail = z0(-52, g.z + 9), r1 = z0(S.far + 3, T0 - 50), r2 = z0(T0 - 69, T0 - 98);
+const foe = (id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, dormant = false) => ({ id, kind, p: at(x, y, z), yaw: Math.PI, group, dormant });
+const shadow = (id: string, x: number, y: number, z: number, group: string, patrol?: [number, number, number][], dormant = false) =>
+  ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw: Math.PI, group, dormant, patrol: patrol?.map(p => at(...p)) });
+k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'glut', slow: 0.34, sink: 2, off: true });   // the same filth, to a full belly
+k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'mire', slow: 0.55 });
+k.mire(zone(0, S.y, (S.near + S.far) / 2, S.half * 2, 0.8, S.near - S.far), { id: 'vanity', slow: 0.62, sink: 0 });  // shallow: only slow
+const feast = (i: number): Trigger[] => { const [x, y, z] = G.feasts[i]; return [
+  { id: `feast-${i}`, zone: zone(x, y + 1, z, 3.4, 2.4, 3), interact: 'Eat', actions: [{ do: 'heal' }, { do: 'switch', id: 'glut', on: true }, { do: 'verb', verb: 'sprint', on: false }, { do: 'hint', text: 'It fills you, and it weighs. The mire will take you sooner now.' }] },
+  { id: `feast-${i}-spent`, after: `feast-${i}`, delay: 6, actions: [{ do: 'verb', verb: 'sprint', on: true }] },
+  { id: `feast-${i}-gone`, after: `feast-${i}`, delay: 18, actions: [{ do: 'switch', id: 'glut', on: false }] },
+]; };
 export default level(k, {
-  id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: ASHEN, spawn: at(0, 0, 14), yaw: 0,
-  triggers: [{ id: 'exit', zone: zone(0, 1, -16, 8, 4, 5), interact: 'Descend', actions: [{ do: 'next', level: 'avarice' }] }],
+  id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
+  winds: [
+    { zone: zone(0, 11, g.z + 40, 14, 6, 44), dir: at(1, 0, 0), strength: 7, period: 5, on: 1.8, phase: 0 },
+    { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
+    { zone: zone(0, -4, r2.z, 40, 24, r2.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
+  ],
+  leaps: [{ zone: zone(0, 26, g.z - 2.8, 9, 3, 6), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
+  strikes: [
+    { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(0, 6, hail.z, F.half * 2, 26, hail.d) },
+    { id: 'hail2', every: 5, warn: 1.1, radius: 2, damage: 14, zone: zone(0, -6, G.lip.z + 40, 24, 16, 100) },
+  ],
+  enemies: [
+    { ...shadow('y1', -6, 0.5, -114.3, 'yard'), yaw: 0 },
+    foe('y3', 'hound', -14, 0.5, -136, 'yard2', true),
+    { id: 'l1', kind: 'brute', p: at(-11.8, L.y, -167.5), yaw: 0, group: 'larder' },
+    foe('a1', 'archer', 1.5, 9, -249, 'aqueduct'),
+    shadow('t1', -4, -5, T0 - 62, 'sluice'), foe('t2', 'hound', 4, -5, T0 - 62, 'sluice'),
+    { id: 'b1', kind: 'brute', p: at(-1.6, -9, T0 - 100.7), yaw: 0, group: 'lip' },
+  ],
+  guardians: [{ kind: 'cerberus', id: 'cerberus', wake: 'gluttony-earth', p: at(c.x, c.y, c.z + G.beast), yaw: Math.PI, arena: zone(c.x, c.y + 2, c.z + 2.75, W * 2, 6, 50.5), earth: G.earth.map(([x, z]) => at(c.x + x, c.y, c.z + z)) }],
+  triggers: [
+    { id: 'wake', actions: [{ do: 'cutscene', id: 'gluttony-wake' }, { do: 'objective', text: 'Go down into the rain' }] },
+    { id: 'edge', zone: zone(0, 5.6, -42, 8, 3, 5), actions: [{ do: 'checkpoint' }] },
+    { id: 'wade', zone: zone(0, 1.5, -48, 40, 3.4, 7), actions: [{ do: 'hint', text: 'The mire slows you. Stand still in it and it closes over you.' }, { do: 'objective', text: 'Cross the drowned hall by its tables' }] },
+    { id: 'hail-on', zone: zone(0, 3, -61, 60, 4, 14), actions: [{ do: 'strikes', id: 'hail', on: true }, { do: 'hint', text: 'Hail falls where you are. Be somewhere else.' }] },
+    { id: 'wall', zone: zone(0, 7.6, -103, 70, 3, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A shadow below, with its back to you. Fall on it.' }, { do: 'strikes', id: 'hail', on: false }] },
+    ...[0, 1, 2].flatMap(feast),
+    { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }] },
+    { id: 'yard-done', cleared: 'yard2', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Cross the larder by its rafters' }] },
+    { id: 'secret', zone: zone(G.chimney.x, 27, G.chimney.z, 6, 3, 6), actions: [{ do: 'cutscene', id: 'gluttony-shelter' }] },
+    { id: 'larder', zone: zone(-6, 9, -141, 4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The carver never looks up from his block. From the last rafter you could drop on his back.' }] },
+    { id: 'larder-done', cleared: 'larder', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
+    { id: 'aqueduct', zone: zone(-5, 10, g.z + 59, 6, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail', on: true }, { do: 'objective', text: 'Along the broken aqueduct, to the granary' }] },
+    { id: 'granary', zone: zone(0, 9, g.z + 8.5, 20, 3, 3), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail', on: false }, { do: 'objective', text: 'Climb. Something below is barking' }] },
+    { id: 'crown', zone: zone(0, 26, g.z - 1, 9, 3, 11), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-cerberus' }, { do: 'objective', text: 'Leap' }] },
+    { id: 'nave', zone: zone(0, -4.5, c.z - 4.5, W * 2, 4, D * 2 - 9), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-earth' }] },
+    { id: 'earth', after: 'cerberus.awake', delay: 4, actions: [{ do: 'hint', text: 'Heaps of earth lie about the floor. Fill your fists, and throw it down a throat when he has bitten and missed.' }] },
+    { id: 'fed-1', after: 'cerberus.fed1', actions: [{ do: 'heal' }, { do: 'objective', text: 'One throat is quiet. Two still hunt you' }] },
+    { id: 'fed-2', after: 'cerberus.fed2', actions: [{ do: 'heal' }, { do: 'objective', text: 'The last has learned. Climb him' }] },
+    { id: 'quiet', after: 'cerberus.won', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'grate-lift', on: true }, { do: 'objective', text: 'Leave him to his food. The grate in the apse is lifting' }] },
+    { id: 'over', after: 'cerberus.won', zone: zone(0, 7, c.z - D - 1, W * 2, 3, 3), actions: [{ do: 'cutscene', id: 'gluttony-quiet' }, { do: 'checkpoint' }] },
+    { id: 'shades', zone: zone(0, 2, S.near - 6, 60, 5, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: '' }] },
+    { id: 'ciacco', after: 'shades', zone: zone(0, 2, G.ciacco.z + 5, 68, 5, 6), actions: [{ do: 'cutscene', id: 'gluttony-ciacco' }] },
+    { id: 'bows', after: 'gluttony-ciacco', actions: [{ do: 'cutscene', id: 'gluttony-wakes-no-more' }, { do: 'checkpoint' }] },
+    { id: 'trumpet', after: 'gluttony-wakes-no-more', zone: zone(0, 2, G.trumpet.z + 3, 68, 5, 6), actions: [{ do: 'cutscene', id: 'gluttony-science' }, { do: 'checkpoint' }, { do: 'objective', text: 'Find the way down' }] },
+    { id: 'torrent', after: 'gluttony-science', zone: zone(0, 2, S.far + 5, 68, 5, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'It ran against you. Now it runs with you. Leap with it.' }] },
+    { id: 'sluice', zone: zone(0, -4, T0 - 54, 20, 3, 8), actions: [{ do: 'checkpoint' }] },
+    { id: 'sluice-done', cleared: 'sluice', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'strikes', id: 'hail2', on: true }, { do: 'hint', text: 'Another carver waits below the last stone, looking the wrong way.' }] },
+    { id: 'lip', zone: zone(0, -8, T0 - 104, 24, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail2', on: false }] },
+    { id: 'lip-done', cleared: 'lip', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb the sluice, and go over' }] },
+    { id: 'plutus', zone: zone(0, G.descent.y + 1, G.descent.z - 4, 30, 3, 13), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-descent' }] },
+    { id: 'exit', zone: zone(0, G.descent.y + 1, G.descent.z - 15, 12, 3, 6), interact: 'Descend', actions: [{ do: 'next', level: 'avarice' }] },
+  ],
 });
+k.prop('gluttony:world', 0, 0, 0);
