@@ -40,6 +40,7 @@ A great moment wants one long take, one blow that everything answers to, and slo
 
 ## Looking
 - `node src/render/cine/play.mjs heresy.farinata --from 2.1 --secs 10` films a scene as the player sees it. Use this for anything that moves. Photographs restart the scene every time, which makes cloth look as if it shivers.
+- With `--out film.mp4` it makes a film, and `node src/render/cine/sound.mjs film.mp4` gives that its sound. The two bars are cut off. `--dry` writes only what is heard, in seconds, so a sound can be tried without drawing.
 - `node src/render/cine/review.ts <level>` reads every shot against the solids: feet off the ground, speakers behind walls, faces too close, jump cuts. Each line is a thing to look at, not a verdict.
 - `node src/render/cine/sheet.mjs <level> [--scene id] [--u 0.1,0.5,0.9]` photographs every shot on contact sheets, with the player and the level as they are when the scene happens.
 
