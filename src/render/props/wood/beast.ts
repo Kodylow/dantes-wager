@@ -1,6 +1,7 @@
 import { Group, Mesh, SphereGeometry, type Material } from 'three/webgpu';
 import { Mesher, noise, type P3 } from './geo.ts';
 import { ember, pelt } from './mat.ts';
+import type { FourFooted, Gait } from '../../assets/beasts.ts';
 
 /** One cross-section of a body: z along the spine (-z is the head), centre height, half width, half height. */
 type Ring = [z: number, y: number, rx: number, ry: number];
@@ -16,9 +17,8 @@ function loft(m: Mesher, rings: Ring[], b: Build, sides = 18) {
 }
 const mesh = (f: (m: Mesher) => void, mat: Material) => { const m = new Mesher(); f(m); const o = new Mesh(m.build(), mat); o.castShadow = true; return o; };
 
-export type Gait = 'stand' | 'prowl' | 'run' | 'crouch' | 'roar' | 'sit';
-/** A four-footed beast, one unit from chest to rump, head towards -z. Scale the root. */
-export class Beast {
+/** Stands in for the sculpted beasts (../../assets/beasts.ts) when their files do not come. A four-footed beast, one unit from chest to rump, head towards -z. Scale the root. */
+export class Beast implements FourFooted {
   root = new Group(); private trunk = new Group(); private neck = new Group(); private head = new Group(); private jaw = new Group(); private legs: { up: Group; low: Group; foot: Group; front: boolean; side: number }[] = []; private tail: Group[] = []; private ph = 0; private b: Build; private w = { run: 0, prowl: 0, crouch: 0, roar: 0, up: 0 };
   constructor(b: Build) {
     this.b = b; const L = b.leg; this.root.add(this.trunk); this.trunk.position.y = L;
@@ -45,6 +45,7 @@ export class Beast {
   }
   /** `speed` in body lengths a second. `look` turns the head, in radians. */
   update(g: Gait, dt: number, t: number, speed = 0, look = 0) {
+    if (g === 'spring') { g = 'run'; speed = 1.2; }
     const w = this.w, to = (k: keyof typeof w, v: number) => { w[k] += (v - w[k]) * (1 - Math.exp(-dt * 5)); }, L = this.b.leg; to('run', +(g === 'run')); to('prowl', +(g === 'prowl')); to('crouch', g === 'crouch' ? 1 : g === 'prowl' ? 0.35 : 0); to('roar', +(g === 'roar')); to('up', +(g === 'roar' || g === 'stand'));
     this.ph += dt * (g === 'run' ? Math.max(1.6, speed * 0.75) : speed * 1.15) * 6.2832; const P = this.ph, br = Math.sin(t * 1.7) * 0.012, gal = Math.sin(P);
     this.trunk.position.y = L * (1 - w.crouch * 0.28) + br * 0.5 + w.run * (0.08 * Math.cos(P)); this.trunk.rotation.x = w.run * gal * 0.13 - w.crouch * 0.05 + w.roar * 0.07;
