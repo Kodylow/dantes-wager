@@ -4,6 +4,7 @@ import { T } from '../sim/tuning.ts';
 import type { Choice, Line } from '../story/types.ts';
 import { ACTIONS, type ControlAction } from './input.ts';
 import { Cues, type Eye } from './cues.ts';
+import { asVerse } from '../story/verse.ts';
 import { art, h } from './dom.ts';
 import { Flame } from './flame.ts';
 import { Nav } from './nav.ts';
@@ -59,12 +60,12 @@ export class Hud {
 
   update(s: Sim, dt: number) {
     if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
-    if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) t[k] -= dt;
+    if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
     if (this.wantCard && !scene && s.tick > 3) { this.wantCard = false; this.title(s); t.card = HOLD.card; } this.on(this.card, t.card > 0 && !dead);
     if (s.objective !== this.objective) { this.objective = s.objective; this.text(this.objText, s.objective); if (s.objective) this.say.textContent = `Objective: ${s.objective}`; t.obj = HOLD.objective + Math.max(0, t.card); }
-    this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always) && !dead); this.on(this.hint, t.hint > 0 && !dead); this.on(this.saved, t.saved > 0);
+    this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead); this.on(this.saved, t.saved > 0);
 
     // What you may do here. A lie seen through is struck out.
     const p = dead || scene ? null : s.prompt(), lie = p || dead || scene ? null : s.falsePrompt(), key = p ? `${this.label('interact')}|${p.interact}` : lie ? `lie|${lie.interact}` : '';
@@ -86,7 +87,7 @@ export class Hud {
   }
 
   subtitle(l: Line | null) {
-    this.sub.replaceChildren(); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, l.text)); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
+    this.sub.replaceChildren(); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
   }
   private closePick() { this.leave?.(); this.leave = null; this.pick.replaceChildren(); this.pick.classList.remove('on'); this.choosing = false; }
   /** Asks, and waits. The answer's note, if it has one, is shown as the game goes on. */

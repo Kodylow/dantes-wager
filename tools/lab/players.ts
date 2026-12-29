@@ -1,14 +1,14 @@
 /** Five kinds of player. Each presses the same Input a person does and never writes to the sim. */
 import { Bot, EXPERT, NOVICE } from '../../src/bot/bot.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import { NO_INPUT, type Input } from '../../src/sim/types.ts';
+import { NO_INPUT, type Input, type V3 } from '../../src/sim/types.ts';
 import { DT, hdist, rng } from '../../src/sim/math.ts';
 
 export const KINDS = ['expert', 'novice', 'sprinter', 'wanderer', 'masher'] as const;
 export type Kind = typeof KINDS[number];
 export const ABOUT: Record<Kind, string> = {
   expert: 'plays the route cleanly; must always finish',
-  novice: 'misses half its parries and answers threats 0.15 s late',
+  novice: 'misses half its parries and notices a coming blow 0.15 s late',
   sprinter: 'runs past every fight, and goes back only for one that locks the way',
   wanderer: 'strays from the route, drops off ledges, stands still to look',
   masher: 'follows the route while pressing random buttons',
@@ -20,12 +20,24 @@ class Expert implements Player {
   constructor(sim: Sim, seed: number) { this.bot = new Bot(sim, EXPERT, seed); }
   think() { return this.bot.think(); }
 }
+/** 0.15 s in ticks. */
+const LATE = 9;
 class Novice implements Player {
-  bot: Bot; private sim: Sim; private late: Input[] = [];
-  constructor(sim: Sim, seed: number) { this.sim = sim; this.bot = new Bot(sim, NOVICE, seed); }
+  bot: Bot; private sim: Sim; private began = new Map<string, number>(); private seen: Sim['enemies'] = [];
+  constructor(sim: Sim, seed: number) {
+    this.sim = sim; const self = this; this.seen = sim.enemies;
+    this.bot = new Bot(Object.create(sim, { enemies: { get: () => self.seen } }), NOVICE, seed);
+  }
+  /** What is late is the noticing, not the hand: a raised arm still looks like a plain advance for the first moments. Delaying the
+   *  buttons instead would put every parry after its blow, which is not a slow player but a blind one. */
   think() {
-    const now = this.bot.think(); if (!this.sim.inCombat) { this.late = []; return now; }
-    this.late.push(now); return this.late.length > 9 ? this.late.shift()! : NO_INPUT;
+    const now = this.sim.tick;
+    this.seen = this.sim.enemies.map(e => {
+      if (e.state !== 'windup') { this.began.delete(e.id); return e; }
+      if (!this.began.has(e.id)) this.began.set(e.id, now);
+      return now - this.began.get(e.id)! < LATE ? Object.create(e, { state: { value: 'chase' } }) as typeof e : e;
+    });
+    return this.bot.think();
   }
 }
 class Sprinter implements Player {
@@ -55,11 +67,13 @@ class Sprinter implements Player {
     return { ...inp, sprint: true };
   }
   private aim(i: number) { this.bot = new Bot(this.view, EXPERT, ++this.seed).resume(this.bot, i); }
-  /** Something is locked: retrace the route, point by point, towards a living enemy who holds a trigger shut. */
+  /** Something is locked: retrace the route, point by point, to the last fight run past that holds a trigger shut; one that holds a trigger here comes first. */
   private goBack() {
-    const s = this.sim, held = new Set(s.level.triggers.filter(t => t.cleared && !s.fired.has(t.id)).map(t => t.cleared)), foe = s.enemies.find(e => held.has(e.spawn.group) && e.state !== 'dead' && e.state !== 'dormant'); if (!foe) return;
-    const now = Math.min(this.bot.i, s.level.route.length - 1), d = (k: number) => { const w = s.level.route[k].p; return hdist(w, foe.p) + Math.abs(w.y - foe.p.y) * 4; }; let best = 0;
-    for (let k = 0; k <= now; k++) if (d(k) < d(best)) best = k;
+    const s = this.sim, now = Math.min(this.bot.i, s.level.route.length - 1), here = s.level.route[now].p, shut = s.level.triggers.filter(t => t.cleared && !t.lie && !s.fired.has(t.id));
+    const near = new Set(shut.filter(t => t.zone && hdist(t.zone.c, here) < 10).map(t => t.cleared)), held = new Set(shut.map(t => t.cleared));
+    const at = (p: V3) => { let best = 0, bd = Infinity; for (let k = 0; k <= now; k++) { const w = s.level.route[k].p, d = hdist(w, p) + Math.abs(w.y - p.y) * 4; if (d <= bd) { bd = d; best = k; } } return best; };
+    const found = s.enemies.filter(e => held.has(e.spawn.group) && e.state !== 'dead' && e.state !== 'dormant').map(foe => ({ foe, best: at(foe.p), rank: near.has(foe.spawn.group) ? 1 : 0 })).sort((a, b) => b.rank - a.rank || b.best - a.best)[0];
+    if (!found) return; const { foe, best } = found;
     this.hunts++; this.hunt = foe.spawn.group; this.goal = best; this.aim(Math.max(best, now - 1));
   }
 }
@@ -69,7 +83,8 @@ class Wanderer implements Player {
   think(): Input {
     const s = this.sim, P = s.player; this.t += DT;
     if (this.bot.i > this.far) { this.far = this.bot.i; this.retries = 0; }
-    if (s.inCombat || P.state === 'dead') { if (this.mode !== 'route') this.back(); return this.bot.think(); }
+    const wp = s.level.route[this.bot.i], aboard = wp?.mode === 'ride' && P.on?.id === wp.on; // nobody wanders off a boat under way
+    if (s.inCombat || aboard || P.state === 'dead') { if (this.mode !== 'route') this.back(); return this.bot.think(); }
     if (this.mode === 'route') {
       if (this.bot.stuck > 5 && P.state === 'ground' && this.retries < 6) { this.retries++; this.back(this.retries); }
       if (this.t > this.until && P.state === 'ground' && this.retries < 6) {
