@@ -64,6 +64,11 @@ describe('the director', () => {
   it('can be skipped through, and stopped dead, leaving nobody behind', () => {
     const o = set(); expect(o.run(film([wide, shot(), wide]), undefined, 20, true)).toBeLessThan(0.5); expect(o.log.filter(x => x === 'over')).toHaveLength(1); o.run(film([wide]), undefined, 1); o.d.stop(); expect(o.root.children.filter(c => c.visible)).toHaveLength(0); expect(o.veil.at(-1)).toBe(1);
   });
+  it('never catches someone standing still in the middle of a stride, after a cut or a long absence', () => {
+    const o = set(), at1 = (x: number, to?: number): Shot => shot({ from: at(9, 4, 9), cast: [{ who: 'virgil', p: at(x, 0, 0), yaw: x, to: to === undefined ? undefined : at(to, 0, 0) }] }), feet = () => { const f = (o.d as unknown as { troupe: Map<string, { rig: { feet: { f: { x: number; y: number; z: number }[] } } }> }).troupe.get('virgil')!.rig.feet.f; return f.map(q => ({ ...q })); };
+    let i = -1, was: ReturnType<typeof feet> = [], most = 0; o.run(film([at1(0, 2), at1(3.5), shot({ from: at(4, 3, -9) }), at1(1.5)]), () => { const n = o.d.onScreen?.shot ?? -1; if (n !== 1 && n !== 3) { i = n; return; } if (n !== i) { i = n; was = feet(); return; } feet().forEach((f, k) => { most = Math.max(most, Math.hypot(f.x - was[k].x, f.y - was[k].y, f.z - was[k].z)); }); });
+    expect(was.length).toBe(2); expect(most).toBeLessThan(0.02);
+  });
   it('plays every scene in the game to the end', () => {
     for (const s of Object.values(SCENES)) { const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const sim = new Sim(LEVELS[id], 1), rail = new Rail(); let over = 0; const d: Director = new Director(rail, new Stage(), sim, { line() {}, veil() {}, ask: () => d.finish(), over: () => { over++; } }); let t = 0; while (!over && t < 400) { d.play(s, 0.4, false); t += 0.4; expect(rail.cam.matrix.elements.every(Number.isFinite) && Number.isFinite(rail.cam.position.lengthSq() + rail.cam.quaternion.x), s.id).toBe(true); } expect(over, s.id).toBe(1); d.dispose(); }
   }, 60000);

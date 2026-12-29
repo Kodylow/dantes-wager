@@ -42,7 +42,7 @@ export class Game {
       else {
         this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.acc += dt;
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, dt), look: this.rail.yaw };
-        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else this.load(n); }); } } for (const e of s.guardians.events) this.guardians.event(e); }
+        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else this.load(n); }); } } for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
       }
     }
     const k = this.acc / DT, p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
