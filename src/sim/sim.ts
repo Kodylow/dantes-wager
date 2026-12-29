@@ -138,7 +138,7 @@ export class Sim {
   private coyote = 0; private regrab = 0; private lastWall: Solid | null = null; private stepDist = 0; gaze = 0; private mercy = 0; private stale = 0; private sure = 0; private tired = false; jarred = false; /** How long this dodge keeps the body from harm: one straight after another keeps it less. */ dodgeTo: number = T.iTo;
   private cp: { p: V3; yaw: number }; private strikeOn = new Map<string, number>(); private gusting = false;
   private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true; /** Speed of the deck last jumped from: steering in the air is against it, not the shore. */ private deck = v(); /** The weight an aimed leap was reckoned with, kept until it lands. */ private weight = 1; private lastGust = { w: v(), t: -9 }; private scenedBy = '';
-  private fallen = new Map<string, number>(); private solidIds = new Set<string>(); private siegeGroups: Set<string>; private bruised = 0; private burnBeat = 0; private shot = 0; private shots = 0;
+  private fallen = new Map<string, number>(); private solidIds = new Set<string>(); private siegeGroups: Set<string>; private bruised = 0; private burnBeat = 0; private bakeBeat = 0; private shot = 0; private shots = 0;
 
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}, rivals: Rival[] = []) {
     this.choices = { ...choices };
@@ -210,7 +210,7 @@ export class Sim {
   /** Share of the common weight that the player has here. */
   get gravity() { let g = 1; for (const z of this.level.gravities ?? []) if (z.g < g && this.isOn(z.id) && inZone(this.player.p, z.zone)) g = z.g; return g; }
   surfaceAt(p: V3): Surface | null { return this.level.surfaces.find(f => this.isOn(f.id) && inZone(p, f.zone)) ?? null; }
-  endCutscene() { const id = this.cutscene; if (!id) return; this.seenScenes.add(id); this.viewed.add(id); this.cutscene = null;
+  endCutscene() { const id = this.cutscene; if (!id) return; this.seenScenes.add(id); this.viewed.add(id); this.cutscene = null; this.hitstop = 0; /* a blow held still when the scene began is not taken up again after it */
     // A checkpoint saved as the scene began must remember it as seen, or nothing that waits on it could happen after a death.
     if (this.snap.fired.has(this.scenedBy)) this.snap.seen.add(id);
     this.triggers(); }
@@ -738,6 +738,9 @@ export class Sim {
       h.left = !on || all === z.on ? Infinity : h.phase === 'rest' ? z.rest - x : h.phase === 'warn' ? z.rest + z.warn - x : all - x;
       if (bite && h.phase !== was) this.emit({ t: 'hazard', p: { ...z.zone.c }, id: h.id, phase: h.phase });
       if (h.phase === 'on' && exposed(P.p, z) && (!z.ground || this.grounded) && z.dps > dps && (!z.from || this.world.ray(z.from, { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }) >= 1)) { dps = z.dps; by = z.kind === 'gaze' ? 'gaze' : 'burn'; }
+    }
+    if (bite && (this.bakeBeat -= DT) <= 0) { // What bites the rest as well as him, and bakes the mud they stand in.
+      const hot = this.hazards.filter(h => h.phase === 'on' && h.hazard.foes); if (hot.length) { this.bakeBeat = T.bake.every; for (const e of [...this.fight.live()]) { if (e.state === 'held' || e.state === 'vault' || !hot.some(h => exposed(e.p, h.hazard))) continue; const stuck = !!this.surfaceAt(e.p)?.foes; this.fight.smite(e, { dmg: e.spawn.kind === 'brute' ? T.bake.great : T.bake.dmg, poise: T.bake.poise, react: 'flinch', push: 0 }, fwd(e.yaw), 'cast'); if (e.hp > 0) { this.rites.arsenal.cling(e.id, 'fire', T.bake.charge); if (stuck) this.rites.arsenal.of(e.id).feel('earth', 1); } } }
     }
     if (bite && this.ground.patches.length) { this.ground.step(DT, p => this.windAt(p)); const hot = this.grounded ? this.ground.heat(P.p) : 0; if (hot > dps) { dps = hot; by = 'burn'; } }
     if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo) return;

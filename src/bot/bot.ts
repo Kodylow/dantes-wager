@@ -41,7 +41,9 @@ export class Bot {
     if (this.wing(inp)) return;
     const s = this.sim, P = s.player, wp = s.level.route[this.i], hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
-    if (!hunted && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
+    // What he was waiting for has come, and there is no end to those about him: out through them, also when he has woken further back.
+    for (let j = this.i; j < this.i + 6; j++) { const w = s.level.route[j]; if (w?.mode === 'wait' && s.fired.has(w.until!) && s.level.route[j + 1]?.past) { this.i = j; this.advance(); return this.hold(inp); } }
+    if (!hunted && !wp?.past && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
     if (!wp) return;
     // A rolling weight has carried him back along its lane: he takes it up again from the nearest place on his way, not straight up the middle.
     if (s.events.some(e => e.t === 'knock') && this.weights.some(m => m.on && hdist(m.c, P.p) < 6)) this.swept = this.n; if (this.swept && this.n - this.swept > 75 && P.state === 'ground') { this.swept = 0; let k = this.i; for (let j = Math.max(0, this.i - 6); j <= this.i; j++) if (hdist(s.level.route[j].p, P.p) < hdist(s.level.route[k].p, P.p) && Math.abs(s.level.route[j].p.y - P.p.y) < 1) k = j; if (k !== this.i) { this.i = k; this.best = Infinity; this.stuck = 0; return; } }

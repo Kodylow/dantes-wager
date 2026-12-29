@@ -60,6 +60,7 @@ export interface Hazard {
   ground?: boolean;
   /** Shelters inside `zone`: whoever stands in one is outside the hazard. */
   lee?: Zone[];
+  /** It burns whoever else stands in it, not only him. */ foes?: boolean;
   off?: boolean;
 }
 /** What the floor does to you inside `zone`, while your feet are on it. */
@@ -71,6 +72,7 @@ export interface Surface {
   sink?: number;
   /** River: current in metres per second. */
   flow?: V3;
+  /** What it leaves of a foe's pace. Unset, only he is slowed. Where a jet with `foes` breathes over it, it sets hard and holds them by the feet. */ foes?: number;
   off?: boolean;
 }
 /** Cold builds up in `zone` over `secs`, taking sprint, then attack, then the aimed leap. `warm` zones thaw. `max` caps it (0 to 1). */
@@ -133,7 +135,7 @@ export interface Trigger {
 /** ride: get onto solid `on` and stay until its top reaches `p`. fly: ride the wind past `p`, getting on where a stream is near; the first point of another kind after it is where to leap out to. wait: stand at `p` until trigger, siege or chase `until` has fired. warm: stand at `p` until thawed. */
 export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust' | 'ride' | 'wait' | 'warm' | 'fly';
 /** The authored critical path. The bot must finish the level by following it with ordinary input. */
-export interface RoutePoint { p: V3; mode: RouteMode; r?: number; on?: string; until?: string }
+export interface RoutePoint { p: V3; mode: RouteMode; /** Out through the midst of them: there is no end to these, and he does not stay to fight. */ past?: boolean; r?: number; on?: string; until?: string }
 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
 export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number }
