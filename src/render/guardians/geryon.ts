@@ -30,7 +30,7 @@ export function geryonRig(g: Geryon, _sim: Sim): GuardianRig {
   return {
     root,
     update(sim, dt) {
-      clock = sim.time; root.visible = !(g.state === 'won' && g.t > 6);
+      clock = sim.time; if (g.state === 'won' && g.t > 6) root.visible = false;
       for (let i = 0; i <= TRUNK; i++) { const p = g.spine(zAt(i)); pts[i].set(p.x, p.y, p.z); }
       // The tail hangs in the rider's frame, softly joined to the last of the trunk.
       const o = g.spine(G.seat), yaw = g.yaw + (g.look - g.yaw) * 0.6, O = V(o.x, o.y, o.z), K = [pts[TRUNK - 1].clone(), pts[TRUNK].clone(), ...tail(clock).map(p => frame(O, yaw, p.setZ(p.z - G.seat)))], gone = g.state === 'won' ? smooth(g.t / 1.4) : 0, N = 90; if (gone > 0) for (let i = 2; i < K.length; i++) { const p = g.spine(G.trunk + (i - 1) * 2.9); K[i].lerp(V(p.x, p.y, p.z), gone); }
