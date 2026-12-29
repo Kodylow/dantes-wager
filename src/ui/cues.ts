@@ -53,12 +53,15 @@ export class Cues {
   /** `seat`: where a foe is drawn, which is between two ticks, so that nothing here trembles against it. */
   update(s: Sim, eye: Eye | null, label: (a: ControlAction) => string, dt = 1 / 60, seat: (id: string) => V3 | null = () => null) {
     let n = 0, taught: boolean = false; const live = !!eye && !s.cutscene && s.player.state !== 'dead', at0 = (e: Enemy) => seat(e.id) ?? e.p;
+    // Of the many, only the one whose blow lands next is marked, and small: a crowd under signs is a crowd nobody can see.
+    let first: Enemy | null = null; if (live) for (const e of s.enemies) if (e.common && e.state === 'windup' && (!first || e.t < first.t)) first = e;
     if (eye && live) for (const e of s.enemies) {
+      if (e.common && e !== first) continue;
       if (n >= this.pool.length) break; const near = threat(e), up = !!near, wary = e.state === 'idle' && e.seen > 0.06, bad = !!near && (near.red || !this.parry(s));
       // Counted once a blow, however many hits it has.
       if (near && this.was.get(e.id) !== e.last) { this.told[bad ? 'dodge' : 'parry']++; this.was.set(e.id, e.last); } if (!up && !wary) continue;
       const o = at0(e), m = this.pool[n++], at = place(eye, { x: o.x, y: o.y + HEAD[e.spawn.kind], z: o.z }), u = near ? near.u : e.seen;
-      const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' soon' : ''}${up && !at.out && this.told[bad ? 'dodge' : 'parry'] > 5 ? ' known' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
+      const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' soon' : ''}${up && !at.out && (e.common || this.told[bad ? 'dodge' : 'parry'] > 5) ? ' known' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
       put(m.el, at.x, at.out ? at.y : Math.max(at.y, 104 / innerHeight)); m.el.style.setProperty('--turn', `${at.turn.toFixed(2)}rad`); m.el.style.setProperty('--u', u.toFixed(2)); m.ring.setAttribute('r', (13 + 24 * (1 - u)).toFixed(1));
       const teach: boolean = up && !taught && this.told[bad ? 'dodge' : 'parry'] <= 5, does = bad ? 'dodge' : 'parry', key = teach ? label(does) : '', text = teach ? key + (bad ? 'Dodge' : 'Parry') : '';
       taught ||= teach; if (m.key.textContent !== text) m.key.replaceChildren(...(text ? [h('kbd', {}, key), bad ? 'Dodge' : 'Parry'] : []));
@@ -78,8 +81,8 @@ export class Cues {
   }
   /** Life and poise of whoever was struck of late, is fixed on, or lies open to an end. Never more than three. */
   private read(s: Sim, eye: Eye | null, label: (a: ControlAction) => string, dt: number, at0: (e: Enemy) => V3) {
-    const P = s.player, end = eye ? doomed(s) : null, judged = eye && P.state !== 'finish' ? s.fight.kneeling() : null, rank = (e: Enemy) => e === end || e === judged ? -2 : e.id === P.lock ? -1 : e.calm;
-    const of = !eye ? [] : s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'held' && e.state !== 'fall' && (e.calm < 3 || e.state === 'broken' || e.state === 'kneel' || e === end || e.id === P.lock)).sort((a, b) => rank(a) - rank(b)).slice(0, this.plates.length);
+    const P = s.player, last = eye ? doomed(s) : null, end = last?.common ? null : last, judged = eye && P.state !== 'finish' ? s.fight.kneeling() : null, rank = (e: Enemy) => e === end || e === judged ? -2 : e.id === P.lock ? -1 : e.calm;
+    const of = !eye ? [] : s.enemies.filter(e => !e.common && e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'held' && e.state !== 'fall' && (e.calm < 3 || e.state === 'broken' || e.state === 'kneel' || e === end || e.id === P.lock)).sort((a, b) => rank(a) - rank(b)).slice(0, this.plates.length);
     // A plate stays with its foe, or the bars would jump between them.
     for (const p of this.plates) if (p.id && !of.some(e => e.id === p.id)) { p.id = ''; p.cls = p.el.className = 'foe'; }
     for (const e of of) {

@@ -1,5 +1,6 @@
 import { Sim } from '../sim/sim.ts';
 import { Bot } from '../bot/bot.ts';
+import { Turner } from '../bot/turner.ts';
 import { LEVELS } from '../levels/index.ts';
 import { ARENAS } from '../sim/guardians/arenas.ts';
 import { SCENES } from '../story/index.ts';
@@ -7,7 +8,8 @@ import type { Scene } from '../story/types.ts';
 import { Audio } from './audio.ts';
 import { Bank } from './sfx/bank.ts';
 import { FINISH, type FinishId } from '../sim/combat/moves.ts';
-import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, told, type Contact, type Layer, type Who } from './sfx/blows.ts';
+import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, spring, stir, told, type Contact, type Layer, type Who } from './sfx/blows.ts';
+import { answered, beset, meet, shatter, touch } from './sfx/hand.ts';
 import { Mixer } from './sfx/mixer.ts';
 import { measure, wav } from './score/check.dev.ts';
 
@@ -16,7 +18,7 @@ const SR = 48000;
 export interface Heard { t: number; what: string }
 export async function play(id: string, from: number, sec: number, o: { solo?: string; scenes?: Record<string, Scene> } = {}) {
   Object.assign(SCENES, o.scenes ?? {}); const arenas = ARENAS as unknown as Record<string, (typeof LEVELS)[string]>, level = LEVELS[id] ?? arenas[id]; if (!level) throw new Error('no level ' + id);
-  const sim = new Sim(level, 1), bot = new Bot(sim), log: Heard[] = [];
+  const sim = new Sim(level, 1), bot = new Bot(sim), turner = id === 'proving' ? new Turner(sim, bot) : bot, log: Heard[] = [];
   // Run ahead in silence to the part worth hearing: `from` is a route point.
   let n = 0; while (bot.i < from && n++ < 60 * 1500 && !sim.done) { if (sim.cutscene) { if (bot.i >= from - 1) break; sim.endCutscene(); } sim.step(bot.think()); }
   const c = new OfflineAudioContext(2, sec * SR, SR), a = new Audio(); a.level(level.id); a.start(c as unknown as AudioContext); const inside = a as unknown as { k: { music: { ready: Promise<void>; level(id: string): void }; mix: { bus: Record<string, GainNode>; wetBus: Record<string, GainNode>; play(n: string, o?: unknown): number } } }, k = inside.k;
@@ -25,7 +27,7 @@ export async function play(id: string, from: number, sec: number, o: { solo?: st
   let shot = -1, t = 0; const frame = 1 / 30;
   for (let u = 0; u < sec - 0.05; u += frame) void c.suspend(u).then(() => {
     now = u; if (sim.cutscene) { const s = SCENES[sim.cutscene]; if (!s) sim.endCutscene(); else { if (shot < 0) { shot = 0; t = 0; log.push({ t: now, what: 'SCENE ' + s.id }); if (s.shots[0].line) a.line(s.shots[0].line.who, s.shots[0].line.text); } t += frame; if (t >= s.shots[shot].dur) { t = 0; shot++; if (shot >= s.shots.length) { shot = -1; sim.endCutscene(); log.push({ t: now, what: 'SCENE ENDS' }); } else { const l = s.shots[shot].line; if (l) a.line(l.who, l.text); } } } }
-    else for (let i = 0; i < 2 && !sim.cutscene; i++) { for (const e of sim.step(bot.think())) a.event(e); for (const e of sim.guardians.events) a.guardian(e); }
+    else for (let i = 0; i < 2 && !sim.cutscene; i++) { for (const e of sim.step(turner.think())) a.event(e); for (const e of sim.guardians.events) a.guardian(e); }
     a.listen(sim.player.yaw); a.update(sim, frame);
   }).catch(e => console.error(String(e?.stack ?? e))).then(() => c.resume());
   const b = await c.startRendering(); return { b, log };
@@ -45,7 +47,11 @@ export async function reel(names: string[], each: number, drawn = false) {
 }
 /** Whole finishers and the rarer sounds of a fight, one after another, stops and all. Names: a finisher's id, or a key of ODD. */
 const R = Math.random;
-export const ODD: Record<string, () => Layer[]> = { parry: () => parried(false, R), 'parry brute': () => parried(true, R), opened: () => opened('umbra', R), 'opened brute': () => opened('brute', R), guardbreak: () => guardbreak(R), quake: () => quake(0.85, R), 'into a wall': () => crash('umbra', 'wall', 8, R), floor: () => crash('umbra', 'ground', 7, R), 'floor brute': () => crash('brute', 'ground', 9, R), ...Object.fromEntries((['hero', 'umbra', 'brute', 'hound'] as Who[]).flatMap(w => (['strike', 'pain', 'die', 'fall'] as const).map(x => [`${w} ${x}`, () => cry(w, x, 1, R)]))) };
+export const ODD: Record<string, () => Layer[]> = {
+  ...Object.fromEntries((['fire', 'water', 'ice', 'earth', 'wind'] as const).flatMap(k => (['take', 'keep', 'throw', 'land', 'burst'] as const).map(d => [`${k} ${d}`, () => touch(k, d, d === 'burst' ? 3 : 1.5, R)]))),
+  'water on fire': () => meet('water', 'fire', 2, R), 'water on ice': () => meet('water', 'ice', 2, R), 'fire on ice': () => meet('fire', 'ice', 2, R), frozen: () => beset('frozen', true, R), shatter: () => shatter(R), answered: () => answered(0, R), 'whip crack': () => air('hero', 12, 0.2, R, 'cord'), leap: () => spring('umbra', true, R), stir: () => stir('umbra', R),
+  'scourger cry': () => cry('scourger', 'strike', 1, R), 'cherub cry': () => cry('cherub', 'strike', 1, R),
+  parry: () => parried(false, R), 'parry brute': () => parried(true, R), opened: () => opened('umbra', R), 'opened brute': () => opened('brute', R), guardbreak: () => guardbreak(R), quake: () => quake(0.85, R), 'into a wall': () => crash('umbra', 'wall', 8, R), floor: () => crash('umbra', 'ground', 7, R), 'floor brute': () => crash('brute', 'ground', 9, R), ...Object.fromEntries((['hero', 'umbra', 'brute', 'hound'] as Who[]).flatMap(w => (['strike', 'pain', 'die', 'fall'] as const).map(x => [`${w} ${x}`, () => cry(w, x, 1, R)]))) };
 export async function tell(names: string[], each: number) {
   const sec = names.length * each + 1, c = new OfflineAudioContext(2, sec * SR, SR), bank = new Bank(false), mix = new Mixer(c, bank); mix.room({ t60: 1.6, pre: 0.02, damp: 0.4, wet: 0.25, early: 0.5 }, 3); await bank.record(c); mix.update(0.01);
   names.forEach((n, i) => { const t0 = 0.2 + i * each, F = FINISH[n as FinishId]; if (!F) { mix.blow(ODD[n](), { at: t0 + 0.3 }); return; } const f = finisher(n as FinishId, n === 'great' ? 'brute' : 'umbra', R);

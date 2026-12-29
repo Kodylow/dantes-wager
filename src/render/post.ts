@@ -8,7 +8,8 @@ import { Grade, luma } from './post/grade.ts';
 import { blurAt, coc } from './post/lens.ts';
 import { Eye, makeMeter, shaftAt, Shafts } from './post/light.ts';
 import { ENGRAVE, engrave, engraved, hatchPage } from './post/ink.ts';
-import { pass, texture, uniform } from 'three/tsl';
+import { Mist } from './post/mist.ts';
+import { abs, pass, texture, uniform } from 'three/tsl';
 import { tsl, type N } from './post/nodes.ts';
 import { readQuality, saveQuality, SETTINGS, type Quality } from './post/quality.ts';
 export type { Quality } from './post/quality.ts';
@@ -23,7 +24,7 @@ const METER = -4.25, DODGE = 0.26, CONTRAST = 0.16;
  * `split` shows the untouched render on the left of that screen fraction, for judging the look: 0 off, 1 all raw. Also `?post=split` and `?post=off`.
  */
 export class Post {
-  readonly feel: Feel; private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
+  readonly feel: Feel; readonly mist = new Mist(); private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
   /** Figures to keep clean of world-fixed ink in place of the player and foes: feet position and radius. Null: the sim's own. At most six are read. */
   figures: { x: number; y: number; z: number; r: number }[] | null = null;
   /** Sharp distance in metres and strength 0..1. Null, as in play, costs nothing. */
@@ -69,7 +70,8 @@ export class Post {
       if (ENGRAVE && s.contour) {
         // 1/z is linear across any flat face, so its second difference is zero except at an edge. Positive means the world falls away behind.
         const iz = (q: N): N => float(1).div(zAt(q)), o = px.mul(1.25), sum = iz(p.add(vec2(o.x, 0))).add(iz(p.sub(vec2(o.x, 0)))).add(iz(p.add(vec2(0, o.y)))).add(iz(p.sub(vec2(0, o.y))));
-        const drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = smoothstep(0.012, 0.12, drop).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
+        // A body has folds and plates, not ledges: it is drawn by its own light, and keeps the least line where it stands clear of what is behind.
+        const flesh = smoothstep(0.45, 0.2, abs(raw.a.sub(0.5))).toVar(), drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = mix(smoothstep(0.012, 0.12, drop), smoothstep(0.2, 0.5, drop).mul(0.16), flesh).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
         c.addAssign(mix(g.haze.mul(2), g.light.mul(0.05), 0.7).mul(lip).mul(mix(0.6, 0.3, body)).add(c.mul(lip).mul(mix(0.5, 0.25, body))));
       }
       // Depth pools below the traveller, so a drop reads as a drop. Capped: a landing must stay visible through it.
@@ -78,6 +80,7 @@ export class Post {
       c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air));
       // Shafts are the key light seen on the air itself, brightest looking towards it.
       if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.5).add(0.1)))); }
+      if (s.mist) { const veil = this.mist.at(eye, ray, dist, s.mist).mul(body.mul(0.55).oneMinus()).toVar(); c.assign(mix(c, this.mist.colour(g.haze, g.beam, ray, g.sun), veil)); }
       c.addAssign(glow.rgb);
       // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
       const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(held).mul(0.4).clamp(-0.7, 1.2).toVar();
@@ -110,10 +113,10 @@ export class Post {
     })();
   }
   render(sim: Sim, dt: number) {
-    const { u, feel: f, bodies: b } = this, P = sim.player; if (this.mood !== sim.level.mood) this.grade.set(this.mood = sim.level.mood);
+    const { u, feel: f, bodies: b } = this, P = sim.player; if (this.mood !== sim.level.mood) { this.grade.set(this.mood = sim.level.mood); this.mist.set(this.mood); } this.mist.clock.value += dt;
     f.update(sim, dt); for (const k of ['sullen', 'righteous', 'wrath', 'hurt', 'low', 'dead', 'pulse'] as const) u[k].value = f[k];
     // Haze follows the traveller's height slowly, so a jump does not pump the depths.
-    this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye;
+    this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye; this.mist.follow(P.p.y, P.state !== 'air' && P.state !== 'fly' && P.state !== 'dive', dt);
     this.time += dt; u.seed.value = Math.floor(this.time * 24) % 97 * 7919; // grain at 24 fps, like film
     for (const v of b) v.w = 0;
     if (!sim.cutscene && !this.figures) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8)); }

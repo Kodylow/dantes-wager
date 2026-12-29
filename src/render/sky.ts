@@ -24,6 +24,8 @@ export class Sky {
     this.scene = scene; this.env = env; let seed = 7; for (const c of level.id) seed = Math.imul(seed, 31) + c.charCodeAt(0);
     let low = Infinity; for (const s of level.solids) low = Math.min(low, s.c.y + s.h.y); if (!Number.isFinite(low)) low = level.spawn.y;
     const open = OPEN.has(level.id); this.meshes = [this.cliffs(rng(seed), open), this.smoke()]; this.meshes.push(open ? this.dawn() : this.abyss(low - 14)); if (!open && !EMPTY.has(level.id)) this.meshes.push(this.walkers(rng(seed + 5))); scene.add(...this.meshes);
+    // They stand round the eye, so three.js would draw them first, every pixel of them, and then the level over the top. Last, they cost only what is seen.
+    for (const m of this.meshes) if (!(m.material as MeshBasicNodeMaterial).transparent) m.renderOrder = 50;
   }
   dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
 

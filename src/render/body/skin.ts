@@ -4,24 +4,34 @@
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
 import { BoxGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, mx_noise_float, normalView, positionViewDirection, smoothstep, time, uniform, vec3 } from 'three/tsl';
-import { clipIds, makeRig, marksOf, type BodyId, type Marks, type Rig } from '../assets/index.ts';
+import { attribute, float, materialMetalness, materialRoughness, mx_noise_float, normalView, output, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { bloodied, FIGURE, bloodyWeapon, gore, TEE } from './sever.ts';
+import { clipIds, makeRig, marksOf, type BodyId, type Marks, type Rig, type WeaponId } from '../assets/index.ts';
 import type { Cue } from './cue.ts';
 import { Wounds, type Jar } from './wound.ts';
+import { Blend } from './blend.ts';
+import { BLOW_ACTS } from './blows.ts';
+import { DIE_ACTS } from './deaths.ts';
+import { EXECUTION_ACTS } from './executions/index.ts';
+import { QUICK_ACTS } from './quickcuts.ts';
+import { GRAPPLE_ACTS } from './grapple.ts';
+import { mapped, takeAt, wayAt, type Act } from './takes.ts';
 import type { Way } from '../../sim/combat/moves.ts';
 import { clockOf, mixOf, PARTS, type Cycle, type Gait } from './gait.ts';
 import type { Frame } from './cloth.ts';
-import type { Look } from './material.ts';
+import { VEIL, veiled, type Look } from './material.ts';
 import { B, limbQuat, P, side, type Pose, type Skel } from './skel.ts';
 
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const SIDES = ['Left', 'Right'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
-const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<BodyId, { id: 'sword' | 'corpse-sword' | 'axe'; base: number; tip: number }> = { 'umbra-skull': DEAD, 'umbra-hood': DEAD, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
+const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
 /** Between the eyes, and half the distance between them, in the body at rest. */
-const EYES: Record<BodyId, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], brute: [0, 2.275, -0.14, 0.045] };
-const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1), CYCLES = new Map<string, Cycle | null>(), ID = new Quaternion();
-const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
+const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], brute: [0, 2.275, -0.14, 0.045] };
+const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1), CYCLES = new Map<string, Cycle | null>();
+const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
+/** What several recordings show between them. */
+const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...GRAPPLE_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS };
 /** Clips that go somewhere they should not after this moment are held here instead. */
 const LAST: Record<string, number> = { 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
 /** How a body dies: the moment of the recording to show at each moment of the game. A killed man there takes half a second to believe it; here the legs go at once. */
@@ -51,7 +61,7 @@ export function named(id: string, nth = 0, has: (c: string) => boolean = c => ma
   if (what === 'death' && s) return who === 'brute' && (s === 'F' || s === 'B') ? own('deathF') : of(`umbra/death${s === 'F' ? nth % 3 ? 'B' : 'F' : s === 'B' ? 'F' : 'L'}`); if (id === `${who}/down/front`) return of('umbra/down'); if (what === 'getup' && !side || what === 'launch' || what === 'broken') return of(`umbra/${what}`); return null;
 }
 const LIES = [['Head', 0.11], ['Chest', 0.13], ['Spine1', 0.12], ['Hips', 0.12], ['LeftShin', 0.06], ['RightShin', 0.06], ['LeftArm', 0.07], ['RightArm', 0.07]] as const;
-const REEL = /\/(flinch|stagger)\//, EUL = new Euler();
+const RAD = Math.PI / 180, REEL = /\/(flinch|stagger)\//, EUL = new Euler();
 // --- when -----------------------------------------------------------------------
 /** The moment of a captured blow to show. A man winds up for longer than the game lets him, so the start of the clip is left out and not squeezed: the body is thrown into the wound pose while it blends in, then
  *  gathers slowly, whips through contact at the exact tick, and has the rest of the time to carry through at close to its own pace. */
@@ -73,12 +83,13 @@ const mats = new Map<BodyId, MeshStandardNodeMaterial>();
 function skinMaterial(id: BodyId, src: MeshStandardMaterial): MeshStandardNodeMaterial {
   const had = mats.get(id); if (had) return had; const m = new MeshStandardNodeMaterial({ side: DoubleSide }); m.map = src.map; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; m.roughness = src.roughness; m.metalness = src.metalness; m.color.copy(src.color); m.alphaTest = src.alphaTest;
   const of = (o: Object3D | null | undefined) => o?.userData.look as SkinLook | undefined, grain = attribute<'vec3'>('grain', 'vec3'), glow = uniform(new Color()).onObjectUpdate(({ object }, self) => { const l = of(object); if (l) self.value.copy(l.glow); });
-  const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), edge = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0), flash = uniform(0).onObjectUpdate(({ object }) => of(object)?.flash ?? 0);
-  const smoke = mx_noise_float(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).mul(0.62).add(mx_noise_float(grain.mul(27)).mul(0.3)).add(0.5).clamp(0.02, 0.98), rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), left = smoke.sub(gone); m.maskNode = left.greaterThan(0);
+  const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), edge = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0);
+  const smoke = mx_noise_float(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).mul(0.62).add(mx_noise_float(grain.mul(27)).mul(0.3)).add(0.5).clamp(0.02, 0.98), rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), left = smoke.sub(gone), cut = bloodied(grain, id === 'hero'), skin = src.map ? texture(src.map, uv()) : vec4(1), here = id === 'hero' ? left.greaterThan(0) : left.greaterThan(0).and(cut.here); m.maskShadowNode = here; m.maskNode = id === 'hero' ? here : here.and(veiled());
+  m.colorNode = vec4(cut.colour(skin.rgb.mul(uniform(src.color))), skin.a); m.roughnessNode = cut.rough(materialRoughness); m.metalnessNode = cut.metal(materialMetalness);
   const burn = smoothstep(0.12, 0.0, left).mul(smoothstep(0.0, 0.05, dis)), rim = float(1).sub(normalView.dot(positionViewDirection).abs()), thin = rim.pow(4), wide = rim.pow(2);
-  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.14)).add(wide.mul(heat).mul(0.2))).add(vec3(0.05, 0.055, 0.075).mul(id === 'hero' ? 1.7 : 1).mul(rim.pow(3))).add(vec3(1.0, 0.82, 0.62).mul(flash).mul(wide.mul(0.3).add(0.02)));
+  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.05)).add(wide.mul(heat).mul(0.2))).add(vec3(0.05, 0.055, 0.075).mul(id === 'hero' ? 1 : 0.4).mul(rim.pow(3))).add(cut.flash);
   const e = EYES[id]; if (e) { const big = id === 'brute' ? 0.7 : 1, p = vec3(grain.x.abs().sub(e[3]), grain.y.sub(e[1]), grain.z.sub(e[2])), d = p.mul(vec3(1, 1.5, 0.55)).length().mul(big); light = light.add(glow.mul(smoothstep(0.022, 0.004, d).mul(3.2).add(smoothstep(0.05, 0.0, d).mul(0.35)))); }
-  m.emissiveNode = light; m.envMapIntensity = src.envMapIntensity; mats.set(id, m); return m;
+  m.outputNode = vec4(output.rgb, FIGURE); m.emissiveNode = light; m.envMapIntensity = src.envMapIntensity; mats.set(id, m); return m;
 }
 /** Where each point is on the body at rest, in metres: the file packs positions into its own units. */
 function grain(m: SkinnedMesh) {
@@ -88,7 +99,7 @@ function grain(m: SkinnedMesh) {
 let leather: MeshStandardNodeMaterial | null = null;
 
 /** Where the left hand is to go, in body space, and how much of that to show. `twist` turns the shoulders to the left, `lean` tips them back. */
-export interface Reach { w: number; want: number; rate: number; x: number; y: number; z: number; palm: 'up' | 'down' | 'ahead'; curl: number; twist: number; lean: number; /** A clip of this name takes the arm over. */ id: string; t: number }
+export interface Reach { w: number; want: number; rate: number; x: number; y: number; z: number; palm: 'up' | 'down' | 'ahead'; curl: number; twist: number; lean: number; /** A clip of this name takes the arm over. */ id: string; t: number; /** Locked round a neck: the elbow comes up in front. */ hook?: boolean }
 const LEFT = ['Chest', 'Neck1', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', ...FINGERS.flatMap(f => [1, 2].map(j => `Left${f}${j}`))];
 // --- body -----------------------------------------------------------------------
 interface Part { o: Object3D; up: number; rest: Vector3 }
@@ -97,19 +108,19 @@ interface Shoe { on: boolean; x: number; z: number; dx: number; dz: number; /** 
 export class Skin {
   readonly model = new Group(); readonly mesh: SkinnedMesh; /** The sword. Its own -Z runs to the point. */ readonly blade = new Group();
   /** Name of the clip on show, or '' when the body follows the procedural pose. */ playing = '';
-  private id: BodyId; private rig: Rig; private parts: Part[] = []; private n = new Map<string, number>(); private q: Quaternion[] = []; private shown: Quaternion[] = []; private off: Quaternion[] = []; private gp: Vector3[] = []; private gq: Quaternion[] = [];
-  private hips = new Vector3(); private hipsShown = new Vector3(); private hipsOff = new Vector3(); private age = 1; private span = 0.1; private first = true; private clips = new Map<string, Track[]>(); private fist: Quaternion[] = []; private open: Quaternion[] = [];
+  private id: BodyId; private rig: Rig; private parts: Part[] = []; private n = new Map<string, number>(); private q: Quaternion[] = []; private shown: Quaternion[] = []; private gp: Vector3[] = []; private gq: Quaternion[] = [];
+  private hips = new Vector3(); private hipsShown = new Vector3(); private blend: Blend; private first = true; private clips = new Map<string, Track[]>(); private fist: Quaternion[] = []; private open: Quaternion[] = [];
   private shoe: Shoe[] = [0, 1].map(() => ({ on: false, x: 0, z: 0, dx: 0, dz: 0, sw: 0 })); private grip: { p: Vector3; q: Quaternion }[]; private len: { up: number; low: number; leg: number; ankle: number; thigh: number; shin: number }; private bindArm: Quaternion[]; private sheathQ = new Quaternion(); private under = LEFT.map(() => new Quaternion()); private look: SkinLook; private skip = 0; private wx = 0; private wz = 0; private cx = 0; private cz = 0;
   constructor(id: BodyId, k: Skel, look: SkinLook, unit = 1, nth = 0) {
     this.id = id; this.look = look; this.unit = unit; this.nth = nth; const rig = this.rig = makeRig(id); this.model.add(rig.root); rig.root.updateMatrixWorld(true); let mesh!: SkinnedMesh; rig.root.traverse(o => { if (o instanceof SkinnedMesh) mesh = o; }); this.mesh = mesh;
-    grain(mesh); mesh.material = skinMaterial(id, mesh.material as MeshStandardMaterial); mesh.userData.look = look; mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6); mesh.frustumCulled = true;
+    grain(mesh); mesh.material = skinMaterial(id, mesh.material as MeshStandardMaterial); mesh.userData.look = look; if (id === 'hero') VEIL.spare = look; mesh.userData.gore = gore(TEE); mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6); mesh.frustumCulled = true;
     const walk = (o: Object3D, up: number) => { if (/^(Cape|Skirt|Body)/.test(o.name) || /Grip$/.test(o.name)) return; const i = this.parts.length; this.parts.push({ o, up, rest: o.position.clone() }); this.n.set(o.name, i); for (const c of o.children) walk(c, i); }; walk(rig.bone('Root'), -1);
-    for (const _ of this.parts) { this.q.push(new Quaternion()); this.shown.push(new Quaternion()); this.off.push(new Quaternion()); this.gp.push(new Vector3()); this.gq.push(new Quaternion()); this.fist.push(new Quaternion()); this.open.push(new Quaternion()); }
-    this.grip = SIDES.map(s => { const g = rig.bone(`${s}Grip`); return { p: g.position.clone(), q: g.quaternion.clone() }; }); const L = (n: string) => this.parts[this.n.get(n)!].rest, shin = L('LeftShin').length(), low = L('LeftFoot').length(), ankle = rig.bone('LeftFoot').getWorldPosition(new Vector3()).y;
+    for (const _ of this.parts) { this.q.push(new Quaternion()); this.shown.push(new Quaternion()); this.gp.push(new Vector3()); this.gq.push(new Quaternion()); this.fist.push(new Quaternion()); this.open.push(new Quaternion()); }
+    this.blend = new Blend(this.parts.length); this.grip = SIDES.map(s => { const g = rig.bone(`${s}Grip`); return { p: g.position.clone(), q: g.quaternion.clone() }; }); const L = (n: string) => this.parts[this.n.get(n)!].rest, shin = L('LeftShin').length(), low = L('LeftFoot').length(), ankle = rig.bone('LeftFoot').getWorldPosition(new Vector3()).y;
     this.hipsUp = rig.bone('Hips').getWorldPosition(new Vector3()).y; this.len = { up: L('LeftForeArm').length(), low: L('LeftHand').length(), thigh: shin, shin: low, leg: (shin + low) / (k.thigh + k.shin), ankle };
     // Their arms rest straight out, ours half way down.
     this.bindArm = [0, 1].map(i => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side(i) * Math.PI / 4).multiply(k.bindQ[B.arm[i]]).invert());
-    const w = rig.hold('Right', SWORD[id].id); if (w) { w.removeFromParent(); this.blade.add(w); } this.model.add(this.blade);
+    const w = rig.hold('Right', SWORD[id].id); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } } this.model.add(this.blade);
     // How a hand closes is taken from one that is holding a sword.
     const any = clipIds().find(c => c === (id === 'hero' ? 'hero/light1' : id === 'brute' ? 'brute/idle' : 'umbra/cut')); if (any) { this.sample(any, marksOf(any)!.hit[0] ?? 0); FINGERS.forEach(f => SIDES.forEach(s => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`); if (i !== undefined) this.fist[i].copy(this.q[i]); }))); SIDES.forEach((s, h) => FINGERS.forEach(f => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`), o = this.n.get(`Right${f}${j}`); if (i !== undefined && o !== undefined && !h) { const q = this.fist[o]; this.fist[i].set(q.x, -q.y, -q.z, q.w); } }))); }
     const sh = k.b.sheath; if (sh) {
@@ -140,6 +151,8 @@ export class Skin {
     const s = SIDES[i], a = this.n.get(`${s}Leg`)!, b = this.n.get(`${s}Shin`)!, c = this.n.get(`${s}Foot`)!, root = this.gp[a].copy(this.parts[a].rest).applyQuaternion(this.gq[this.parts[a].up]).add(this.gp[this.parts[a].up]); pole.copy(knee);
     k.ik(root, at, this.len.thigh, this.len.shin, pole, mid, end); limbQuat(a1.copy(mid).sub(root), hinge, q1); this.set(a, q1, rot); limbQuat(a1.copy(end).sub(mid), hinge, q1); this.gp[b].copy(mid); this.set(b, q1, rot); this.gp[c].copy(end); this.set(c, foot, rot);
   }
+  /** 1 in the air of a rush, 0 from just before the blow lands: he strikes with his feet on the ground, or sliding along it. */ private skim = 1;
+  private gwx = 0; private gwz = 0; private gale = new Vector3();
   /** Where the feet were last seen, in the world: x and z of each. */ private trod: number[] | null = null; private px = 0; private pz = 0; private rush = 0;
   /** Feet that bear weight stay where they are in the world, however far the sim carries the body over them, and when it has gone too far one of them steps after it. A body thrown forward faster than legs can follow is in the air until it lands. */
   private plant(id: string, t: number, w: Frame, dt: number, k: Skel, begins: boolean) {
@@ -159,7 +172,7 @@ export class Skin {
     // Hips go half way with the feet, so that a long step is taken by the whole body and not by one knee.
     const [l, r] = this.shoe, bx = (l.dx + r.dx) * 0.25, bz = (l.dz + r.dz) * 0.25, body = (x: number, z: number, o: Vector3) => o.set((x * w.cos - z * w.sin) / w.s, 0, (x * w.sin + z * w.cos) / w.s); body(bx, bz, a1); this.hips.add(a1); this.fk(this.q, this.hips);
     for (let i = 0; i < 2; i++) {
-      const s = this.shoe[i], n = SIDES[i], h = this.n.get(`${n}Leg`)!, c = this.n.get(`${n}Foot`)!, at = body(s.dx - bx, s.dz - bz, new Vector3()).add(this.gp[c]), low = this.len.ankle * 0.9; if (at.y < low) at.y = low; if (s.sw > 0) at.y += Math.sin(Math.PI * Math.min(1, s.sw)) * 0.15 * this.hipsUp; else if (at.y > low && at.distanceToSquared(this.gp[c]) < 1e-6) continue;
+      const s = this.shoe[i], n = SIDES[i], h = this.n.get(`${n}Leg`)!, c = this.n.get(`${n}Foot`)!, at = body(s.dx - bx, s.dz - bz, new Vector3()).add(this.gp[c]), low = this.len.ankle * 0.9; if (at.y < low) at.y = low; if (s.sw > 0) at.y += Math.sin(Math.PI * Math.min(1, s.sw)) * 0.15 * this.hipsUp * (fast ? this.skim : 1); else if (at.y > low && at.distanceToSquared(this.gp[c]) < 1e-6) continue;
       const kn = this.gp[this.n.get(`${n}Shin`)!].clone().sub(this.gp[h]), hinge = new Vector3(1, 0, 0).applyQuaternion(this.gq[h]), toe = this.n.get(`${n}ToeBase`)!, tq = this.q[toe].clone(); this.leg(i, at, this.q, k, kn, hinge, this.gq[c].clone()); this.q[toe].copy(tq);
     }
   }
@@ -239,7 +252,7 @@ export class Skin {
     const r = this.shown, i = (n: string) => this.n.get(n)!, ch = i('Chest'), nk = i('Neck1'), arm = i('LeftArm'), fo = i('LeftForeArm'), ha = i('LeftHand'), keep = LEFT.map(n => { const j = this.n.get(n); return j === undefined ? null : [j, r[j].clone()] as [number, Quaternion]; }), done = () => { for (const q of keep) if (q) { q1.copy(r[q[0]]); r[q[0]].slerpQuaternions(q[1], q1, a.w); } };
     if (this.has(a.id)) { for (const t of this.tracks(a.id)) if (!t.hips && LEFT.includes(this.parts[t.bone].o.name)) { const v = t.at.evaluate(Math.min(a.t, marksOf(a.id)!.dur)); r[t.bone].set(v[0], v[1], v[2], v[3]); } done(); return; }
     r[ch].multiply(q1.setFromAxisAngle(UP, a.twist)).multiply(q1.setFromAxisAngle(X, a.lean)); r[nk].premultiply(q1.setFromAxisAngle(UP, -a.twist * 0.9)).premultiply(q1.setFromAxisAngle(X, -a.lean * 0.8)); this.fk(r, this.hipsShown);
-    const root = this.gp[arm].clone(), at = new Vector3(a.x, a.y, a.z); pole.set(-0.55, -0.75, 0.25).applyQuaternion(this.gq[ch]); k.ik(root, at, this.len.up, this.len.low, pole, mid, end); const el = mid.clone(), wr = end.clone(), aim = (j: number, d: Vector3) => { const from = new Vector3(-1, 0, 0).applyQuaternion(this.gq[j]); this.set(j, q1.setFromUnitVectors(from, d.normalize()).multiply(this.gq[j]).clone(), r); };
+    const root = this.gp[arm].clone(), at = new Vector3(a.x, a.y, a.z); (a.hook ? pole.set(-0.9, -0.15, -0.6) : pole.set(-0.55, -0.75, 0.25)).applyQuaternion(this.gq[ch]); k.ik(root, at, this.len.up, this.len.low, pole, mid, end); const el = mid.clone(), wr = end.clone(), aim = (j: number, d: Vector3) => { const from = new Vector3(-1, 0, 0).applyQuaternion(this.gq[j]); this.set(j, q1.setFromUnitVectors(from, d.normalize()).multiply(this.gq[j]).clone(), r); };
     aim(arm, el.clone().sub(root)); this.gp[fo].copy(el); this.gq[fo].copy(this.gq[arm]); aim(fo, wr.sub(el)); const f = new Vector3(-1, 0, 0).applyQuaternion(this.gq[fo]), palm = a.palm === 'up' ? new Vector3(0, 1, 0) : a.palm === 'down' ? new Vector3(0, -1, 0) : new Vector3(0, 0.1, -1).normalize(), fing = a.palm === 'ahead' ? new Vector3(0, 1, 0).addScaledVector(f, 0.35) : f;
     // Fingers run on from the arm, the palm faces what it works on; the forearm takes half the turn.
     a1.copy(fing).addScaledVector(palm, -fing.dot(palm)); if (a1.lengthSq() < 1e-3) a1.set(0, 0, -1); a1.normalize().negate(); a2.copy(palm).negate(); const h = new Quaternion().setFromRotationMatrix(m4.makeBasis(a1, a2, new Vector3().crossVectors(a1, a2))), bent = this.gq[fo].clone().invert().multiply(h), tw = 2 * Math.atan2(bent.x, bent.w); this.set(fo, this.gq[fo].clone().multiply(q2.setFromAxisAngle(X, clamp(Math.atan2(Math.sin(tw), Math.cos(tw)), -2, 2) * 0.6)), r); this.set(ha, h, r);
@@ -252,12 +265,23 @@ export class Skin {
   hurt(x: number, z: number, way: Way, amp: number, w: Frame) { this.wounds.take(x * w.cos - z * w.sin, x * w.sin + z * w.cos, way, amp); this.turn++; }
   private pick(c: Cue) { const id = this.find(c.id); return id === 'brute/staggerF' && this.turn > 1 && !(this.turn & 1) && this.has('umbra/staggerF') ? 'umbra/staggerF' : id; }
   /** The pose just sampled, seen in a glass. The fingers stay as they were: the sword is still in the right hand. */
+  private slow = false; private actOn = ''; private takeOn = 0; private path = [0, 0, 0, 0, 0, 0];
+  /** The whole body turned, thrown and carried, about its hips, over whatever pose was just sampled. */
+  /** The ground a recorded body covers, which the file keeps apart from the body: laid back in, to the inch, for two who were recorded together. */
+  private along(m: Marks, t: number, s: number) { const R = m.root, f = clamp(t * 30, 0, R.length - 1), i = Math.min(R.length - 2, Math.floor(f)), u = f - i; if (i < 0) return; this.hips.x += (R[i][0] + (R[i + 1][0] - R[i][0]) * u) / s; this.hips.z += (R[i][1] + (R[i + 1][1] - R[i][1]) * u) / s; }
+  private carry(a: Act, t: number) {
+    if (!a.go) return; const p = wayAt(a.go, t, this.path), U = this.hipsUp, h = this.n.get('Hips')!; this.hips.applyAxisAngle(UP, p[0] * RAD); q1.setFromAxisAngle(UP, p[0] * RAD).multiply(q2.setFromEuler(EUL.set(p[4] * RAD, 0, p[5] * RAD, 'YXZ'))); this.q[h].premultiply(q1); this.hips.x += p[1] * U; this.hips.y += p[2] * U; this.hips.z += p[3] * U;
+  }
   private flip() {
     this.pairs ??= this.parts.flatMap((p, i) => { const l = p.o.name; if (!l.startsWith('Left') || FINGERS.some(f => l.startsWith('Left' + f))) return []; const j = this.n.get('Right' + l.slice(4)); return j === undefined ? [] : [[i, j] as [number, number]]; });
     const Q = this.q; for (const [a, b] of this.pairs) { q1.copy(Q[a]); Q[a].copy(Q[b]); Q[b].copy(q1); } for (let i = 0; i < Q.length; i++) { const l = this.parts[i].o.name; if (FINGERS.some(f => l.slice(4).startsWith(f) || l.slice(5).startsWith(f))) continue; Q[i].set(Q[i].x, -Q[i].y, -Q[i].z, Q[i].w); } this.hips.x = -this.hips.x;
   }
   /** A body that has fallen lies on the ground, not in it. */
   private bed() { this.fk(this.q, this.hips); let under = 0; for (const [n, r] of LIES) { const i = this.n.get(n); if (i !== undefined) under = Math.max(under, r * this.hipsUp - this.gp[i].y); } this.hips.y += under; }
+  /** Nor do its feet go through it: the knee gives instead. */
+  private spare(k: Skel) {
+    this.fk(this.q, this.hips); const low = this.len.ankle * 0.85; SIDES.forEach((n, i) => { const c = this.n.get(`${n}Foot`)!, at = this.gp[c]; if (at.y >= low) return; const h = this.n.get(`${n}Leg`)!, up = at.clone(); up.y = low; const kn = this.gp[this.n.get(`${n}Shin`)!].clone().sub(this.gp[h]), hinge = new Vector3(1, 0, 0).applyQuaternion(this.gq[h]), toe = this.n.get(`${n}ToeBase`)!, tq = this.q[toe].clone(); this.leg(i, up, this.q, k, kn, hinge, this.gq[c].clone()); this.q[toe].copy(tq); });
+  }
   /** A share of another clip laid into the pose just sampled. */
   private stir(id: string, t: number, a: number) { if (!this.has(id)) return; const Q = this.q; while (this.sum.length < Q.length) this.sum.push(new Quaternion()); Q.forEach((q, i) => this.sum[i].copy(q)); a3.copy(this.hips); this.sample(id, t); Q.forEach((q, i) => q.slerpQuaternions(this.sum[i], q1.copy(q), a)); this.hips.lerpVectors(a3, this.hips, a); }
   /** Trunk and arms of a recording over the hips and legs of the pose. */
@@ -281,16 +305,20 @@ export class Skin {
   show(k: Skel, o: Pose, w: Frame, cue: Cue | null, dt: number, live: number, wind: Vector3, floor: number, shiver: number, far = false, left: Reach | null = null, gait: Gait | null = null) {
     if (this.unit !== 1) w = { ...w, s: w.s / this.unit };
     // The great one buckles, goes down on his axe and gets up off it, all with his own body; the lesser sink and rise by the pose.
-    const was = this.playing, broke = !!cue?.id.endsWith('/broken'), great = broke && this.id === 'brute' && this.has('brute/broken'), kneels = broke && !great && (cue!.t < 0.62 || cue!.dur - cue!.t < 0.6), two = cue && part(cue, id => this.has(id)), c = two ? two.cue : cue, on = cue && !kneels && (two ? two.id : great ? cue.t < 0.26 && this.has('brute/staggerF') ? 'brute/staggerF' : cue.dur - cue.t < 0.55 ? 'brute/idle' : 'brute/broken' : this.pick(cue)) || ''; let again = false;
+    const act = cue && ACTS[cue.id] || null, ti = act ? takeAt(act, cue!.t) : 0, tk = act?.takes[ti], was = this.playing, broke = !!cue?.id.endsWith('/broken'), great = broke && this.id === 'brute' && this.has('brute/broken'), kneels = broke && !great && (cue!.t < 0.62 || cue!.dur - cue!.t < 0.6), two = !act && cue ? part(cue, id => this.has(id)) : null, c = tk ? tk.hit ? { ...cue!, id: tk.clip ?? '', t: cue!.t - tk.at, dur: 9, hits: [tk.hit[0] - tk.at] } : tk.map ? { ...cue!, hits: [] } : { ...cue!, id: tk.clip ?? '', t: cue!.t - tk.at, dur: cue!.dur - tk.at, hits: cue!.hits.map(h => h - tk.at) } : two ? two.cue : cue;
+    const on = tk ? tk.clip && marksOf(tk.clip) ? tk.clip : '' : cue && !kneels && (two ? two.id : great ? cue.t < 0.26 && this.has('brute/staggerF') ? 'brute/staggerF' : cue.dur - cue.t < 0.55 ? 'brute/idle' : 'brute/broken' : this.pick(cue)) || ''; let again = (act ? cue!.id : '') !== this.actOn || !!act && ti !== this.takeOn; this.actOn = act ? cue!.id : ''; this.takeOn = ti; const over = again;
     if (on) {
-      const m = marksOf(on)!, r = REEL.test(cue!.id); again = on === was && cue!.t < this.then - 1e-4; const begins = on !== was || again; if (begins) this.mirror = /\/death\/right/.test(cue!.id) || this.id !== 'brute' && (r ? /[FB]$/.test(on) && !!(this.turn & 1) : /death[FB]$/.test(on) && !!(this.nth & 2)); this.then = cue!.t;
+      const m = marksOf(on)!, r = REEL.test(cue!.id); again ||= on === was && cue!.t < this.then - 1e-4; const begins = on !== was || again; if (begins) this.mirror = tk ? !!tk.mirror : /\/death\/right/.test(cue!.id) || this.id !== 'brute' && (r ? /[FB]$/.test(on) && !!(this.turn & 1) : /death[FB]$/.test(on) && !!(this.nth & 2)); this.then = cue!.t;
       // One already reeling is caught part of the way through the next one.
-      this.when = when(c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0); this.sample(on, Math.min(m.dur, this.when)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', this.when, 0.4); if (this.mirror) this.flip(); if (/death|down|launch/.test(on)) this.bed(); if (r) this.warm = 0.9; this.plant(on, this.when, w, dt, k, begins);
-    } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
+      const at = (ago: number) => tk ? mapped(tk, cue!.t - ago, m) ?? when({ ...c!, t: Math.max(0, c!.t - ago) }, tk.hit ? { ...m, hit: [tk.hit[1]] } : m, on) : when(ago ? { ...c!, t: Math.max(0, c!.t - ago) } : c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0), lay = (t: number, ago: number) => { this.sample(on, Math.min(m.dur, t)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', t, 0.4); if (this.mirror) this.flip(); if (tk?.whole) this.along(m, t, w.s); if (act) this.carry(act, cue!.t - ago); };
+      if (begins && live > 0 && !this.first && c!.t > live * 0.5) { lay(at(live), live); this.blend.before(this.q, this.hips); }
+      this.when = at(0); lay(this.when, 0); if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.loose) this.spare(k); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!tk?.loose && !tk?.whole) this.plant(on, this.when, w, dt, k, begins);
+    } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (act) this.carry(act, cue!.t); else if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
     if (!on || !REEL.test(cue!.id)) { this.warm -= dt; if (this.warm <= 0) this.turn = 0; }
-    const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || again, blows = !!on && c!.hits.length > 0, chained = this.idler < 0.6; this.idler = blows ? 0 : this.idler + live; if (cut) this.heft = blows && chained;
-    const cold = this.first; if (this.first) { this.first = false; this.age = 1; } else if (cut) { this.age = 0; this.span = great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte)/.test(on) ? chained ? 0.11 : 0.075 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.hipsOff.copy(this.hipsShown).sub(this.hips); this.off.forEach((q, i) => { q.copy(this.shown[i]).multiply(q1.copy(this.q[i]).invert()); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); }); }
-    this.age = Math.min(1, this.age + live / this.span); const u = this.age, e = 1 - u * u * (3 - 2 * u); this.parts.forEach((p, i) => { const s = this.shown[i].copy(this.q[i]); if (e > 0) s.premultiply(q1.slerpQuaternions(ID, this.off[i], e)); p.o.quaternion.copy(s); }); this.hipsShown.copy(this.hips); if (e > 0) this.hipsShown.addScaledVector(this.hipsOff, e);
+    const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || again || over, blows = !!on && c!.hits.length > 0 && c!.hits[0] > 0.04, chained = this.idler < 0.6; this.idler = blows ? 0 : this.idler + live; if (cut) this.heft = blows && chained;
+    const cold = this.first; if (this.first) { this.first = false; this.blend.stop(); } else if (cut) { const span = tk?.span ? tk.span : act && !BLOW_ACTS[cue!.id] ? 0.1 : great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte|wheel|rise|drive|heavy)/.test(on) ? chained ? Math.min(0.17, 0.02 + c!.hits[0] * 0.85) : 0.08 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.slow = this.id !== 'hero' && !!act && span >= 0.15; this.blend.cut(this.shown, this.hipsShown, this.q, this.hips, span, live); }
+    // The old motion dies away under the new one, and hands over the speed it had. A dying body does not go on falling through a hold.
+    this.blend.step(this.q, this.hips, this.shown, this.hipsShown, this.slow && dt <= 0 ? live * 0.15 : live); this.parts.forEach((p, i) => p.o.quaternion.copy(this.shown[i]));
     // What was done to it, and the weight it puts into what it does, go on top and leave no trace in the next blend.
     const jar = this.wounds.step(live, dt <= 0), bare = this.bare; let hy = 0, hz = 0; if (blows && this.id !== 'brute') { const u = c!.t / Math.max(0.05, c!.hits[0]), q = this.heft ? 1 : 0.45; hy = -0.055 * q * Math.sin(Math.PI * Math.min(1, u)); hz = u < 1 ? q * (0.075 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - 0.06 * u * u * u) : -0.06 * q * Math.max(0, 1 - (c!.t - c!.hits[0]) / 0.3); }
     const hip = this.parts[this.n.get('Hips')!].o, moved = !!jar || hy !== 0 || hz !== 0; if (moved) { while (bare.length < this.shown.length) bare.push(new Quaternion()); this.shown.forEach((q, i) => bare[i].copy(q)); this.bareHips.copy(this.hipsShown); this.jarred(jar, hy, hz, k); }
@@ -304,7 +332,7 @@ export class Skin {
     if (left) LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) this.shown[j].copy(this.under[i]); });
     if (moved) { this.shown.forEach((q, i) => q.copy(bare[i])); this.hipsShown.copy(this.bareHips); }
     this.trod ??= [0, 0, 0, 0]; SIDES.forEach((n, i) => { const p = this.gp[this.n.get(`${n}Foot`)!]; this.trod![i * 2] = w.x + (p.x * w.cos + p.z * w.sin) * w.s; this.trod![i * 2 + 1] = w.z + (-p.x * w.sin + p.z * w.cos) * w.s; });
-    this.skip ^= 1; if (far && !this.skip) return; if (at) { at.x -= this.cx; at.z -= this.cz; } this.rig.update(far ? dt * 2 : dt, wind, floor); if (at) { at.x += this.cx; at.z += this.cz; }
+    this.skip ^= 1; if (far && !this.skip) return; if (this.id === 'hero') { const vx = live > 0 ? (w.x - this.gwx) / live : 0, vz = live > 0 ? (w.z - this.gwz) / live : 0, sp = Math.hypot(vx, vz), u = sp > 40 ? 0 : clamp((sp - 8) / 10), e = Math.exp(-live * 6); this.gwx = w.x; this.gwz = w.z; /* A rush tears at the cloak, and it goes on streaming a moment after he has stopped. */ if (sp * u > this.gale.length()) this.gale.set(-vx * u, 0, -vz * u); else this.gale.multiplyScalar(e); wind = GUST.copy(wind).add(this.gale); } if (at) { at.x -= this.cx; at.z -= this.cz; } this.rig.update(far ? dt * 2 : dt, wind, floor); if (at) { at.x += this.cx; at.z += this.cz; }
   }
   /** Tells the procedural pose where this body has its feet, so that it can take them over without a slip. */
   feet(o: Pose) { for (let i = 0; i < 2; i++) { const p = this.gp[this.n.get(`${SIDES[i]}Foot`)!], f = P.foot[i]; o[f] = p.x / this.unit; o[f + 1] = 0.08; o[f + 2] = p.z / this.unit; } }

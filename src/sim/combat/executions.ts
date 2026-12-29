@@ -1,0 +1,23 @@
+/** Long finishers, as data: what happens when, what stops, what slows, what comes off, what is said over it, and where the lens stands. The sim takes `dur`, `kill`, `gap`, `stops` and `end` from here;
+ *  `render/fight/execution.ts` plays the rest for any entry, so the end of a great foe can be one more file in `executions/`. Pure: no three.js, no clock, no dice of its own. */
+import { EXECUTIONS, type ExecutionId } from './executions/index.ts';
+import type { Execution, When } from './executions/types.ts';
+import type { FoeKind } from './moves.ts';
+export { EXECUTIONS, executionOf, LONG, type ExecutionId } from './executions/index.ts';
+export type { Beat, BeatKind, Execution, P3, Shot, Verdict, When } from './executions/types.ts';
+
+/** What the moment offers. `recent`: the long ones before, the latest last. `chance`: the sim's own seeded number. */
+export interface Moment { kind: FoeKind; /** One of the many: they are never worth so long. */ common: boolean; /** Metres of clear floor about the foe. */ room: number; /** 0 to 3. */ tier: number; has: ReadonlySet<When>; /** Foes still standing near, this one not counted. */ others: number; recent: readonly string[]; /** Seconds since the last one. */ since: number; chance: () => number }
+const LIST = Object.entries(EXECUTIONS) as [ExecutionId, Execution][];
+/** Those that fit here and now. */
+export const fitting = (m: Pick<Moment, 'kind' | 'room' | 'tier' | 'has'>, list: readonly [string, Execution][] = LIST) => list.filter(([, e]) => { const w = e.when ?? []; return e.on.includes(m.kind) && e.room <= m.room && (e.tier ?? 0) <= m.tier && w.every(x => m.has.has(x)) && (['behind', 'lying'] as const).every(x => !m.has.has(x) || w.includes(x)); });
+/** Which one, or null for a short finisher. The last of a crowd always gets one; in the thick of it they are rare, for nobody wants the fight taken from him. What the place offers is taken before what could be done anywhere, and what was seen lately comes last. */
+export function pick(m: Moment, list: readonly [string, Execution][] = LIST): ExecutionId | null {
+  if (m.common) return null; const fit = fitting(m, list); if (!fit.length) return null; const last = m.recent[m.recent.length - 1]; let from = fit.filter(([id]) => id !== last); if (!from.length) { if (m.since < 40) return null; from = fit; }
+  const want = m.others === 0 ? 1 : m.since < 12 ? 0 : Math.min(0.85, 0.3 + m.tier * 0.15 + (m.kind === 'brute' ? 0.3 : 0) - Math.min(0.2, m.others * 0.04)); if (m.chance() >= want) return null;
+  const weight = ([id, e]: readonly [string, Execution]) => (1 + 2 * (e.when?.length ?? 0)) * (m.recent.slice(-5).includes(id) ? 0.15 : 1); let r = m.chance() * from.reduce((n, e) => n + weight(e), 0); for (const e of from) if ((r -= weight(e)) < 0) return e[0] as ExecutionId; return from[from.length - 1][0] as ExecutionId;
+}
+/** Share of full speed at second `t` of an execution. In over a fiftieth of a second, out at once: a kill snaps. */
+export function pace(e: Execution, t: number): number {
+  let r = 1; for (const b of e.beats) if (b.slow && t >= b.at && t < b.at + b.slow[1]) { const into = Math.min(1, (t - b.at) / 0.02 + 0.25), out = Math.min(1, (b.at + b.slow[1] - t) / 0.02 + 0.25); r = Math.min(r, 1 - (1 - b.slow[0]) * Math.min(into, out)); } return r;
+}

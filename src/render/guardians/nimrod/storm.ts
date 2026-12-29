@@ -148,7 +148,7 @@ class Storm implements NimrodPart {
     this.spark *= Math.exp(-dt * 7.5); if (this.spark < 5) this.spark = 0; this.flash.intensity = this.spark; this.burnt = Math.max(0, this.burnt - dt * 1.3); const flick = 0.8 + 0.2 * Math.sin(this.clock * 23) * Math.sin(this.clock * 9.1); this.torch.intensity = this.burnt * 90 * flick;
     const lip = this.onChest(N.mouth.x, N.mouth.y - 2, N.mouth.z + 6, this.a); this.kiln.position.set(lip.x, lip.y, lip.z); this.kiln.intensity = g.phase === 'sleep' ? 0 : (150 + mouth * 600 + (a?.kind === 'spout' && a.t > K.spout.aim * 0.4 ? 5200 : 0) + (ride?.id === 'ruin' && ride.step >= 2 ? (ride.step === 2 ? 1400 : 5000) * (1 - g.ruin * 0.75) : 0)) * flick; if (a?.kind === 'spout') this.kiln.position.set(this.b.x, this.b.y, this.b.z);
 
-    this.shock.update(dt); this.bits.flush();
+    this.shock.update(dt, sim.player.p); this.bits.flush();
     // Drawn once while there is nothing in them, so that no blow has to wait for its shader.
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
   }

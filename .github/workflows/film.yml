@@ -42,7 +42,7 @@ jobs:
       - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
       - run: npx playwright install chromium
       - run: command -v ffmpeg || brew install ffmpeg
-      - run: node tools/film.mjs "$LEVEL" $ARGS --card --out "shots/film/$NAME.mp4"
+      - run: INFERNO_CARD=1 node tools/film.mjs "$LEVEL" $ARGS --out "shots/film/$NAME.mp4"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: "film-${{ matrix.film.name }}", path: shots/film, retention-days: 7, if-no-files-found: ignore }

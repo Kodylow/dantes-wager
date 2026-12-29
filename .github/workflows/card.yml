@@ -1,5 +1,6 @@
 # Films and times the game on a real graphics card: GitHub's Macs have an Apple chip, and are free for a public repository.
 # To ask for it, put the label "graphics card" on a pull request. It plays the levels that request touches.
+# The label "card elements styx" plays only the levels it names, and also says what each part of their picture costs.
 name: Graphics card
 on:
   pull_request:
@@ -17,7 +18,7 @@ env:
 jobs:
   choose:
     name: Choose the levels
-    if: ${{ github.event_name != 'pull_request' || github.event.label.name == 'graphics card' }}
+    if: ${{ github.event_name != 'pull_request' || github.event.label.name == 'graphics card' || startsWith(github.event.label.name, 'card ') }}
     runs-on: ubuntu-latest
     outputs:
       levels: ${{ steps.levels.outputs.levels }}
@@ -30,7 +31,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           ASKED: ${{ inputs.levels }}
+          LABEL: ${{ github.event.label.name }}
         run: |
+          case "$LABEL" in "card "*) ASKED=$(tr ' ' , <<< "${LABEL#card }"); BASE= ;; esac
           if [ -n "$BASE" ]; then levels=$(git diff --name-only --no-renames "$BASE...HEAD" | node tools/lab/affected.ts)
           elif [ -n "$ASKED" ] && [ "$ASKED" != all ]; then levels=$(jq -cn --arg l "$ASKED" '$l | split(",")')
           else levels=$(node tools/lab/affected.ts <<< package.json); fi
@@ -57,6 +60,12 @@ jobs:
       - run: npx playwright install chromium
       - run: system_profiler SPDisplaysDataType
       - run: node tools/gpu/run.mjs "$LEVEL"
+      - run: node tools/gpu/parts.mjs "$LEVEL"
+        if: ${{ !cancelled() && startsWith(github.event.label.name, 'card ') }}
+      - run: if [ -f shots/gpu/parts.md ]; then cat shots/gpu/parts.md >> "$GITHUB_STEP_SUMMARY"; fi
+        if: ${{ !cancelled() }}
+      - run: INFERNO_CARD=1 node tools/dooms.mjs --level slaughter --n 24 --w 1920 --out shots/gpu/wraths
+        if: ${{ !cancelled() && matrix.level == 'slaughter' && startsWith(github.event.label.name, 'card ') }}
       - run: cat shots/gpu/report.md >> "$GITHUB_STEP_SUMMARY"
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v7

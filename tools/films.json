@@ -1,4 +1,3 @@
 [
-  { "name": "nimrod", "level": "arena-nimrod", "args": "--from 1 --secs 132 --w 1280 --fps 30 --seed 4" },
-  { "name": "nimrod-webgpu", "level": "arena-nimrod", "args": "--from 60 --secs 25 --w 1280 --fps 30 --seed 4 --webgpu" }
+  { "name": "nimrod", "level": "arena-nimrod", "args": "--from 1 --secs 132 --w 1280 --fps 30 --seed 4" }
 ]

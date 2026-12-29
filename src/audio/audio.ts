@@ -77,6 +77,12 @@ export class Audio {
     this.intensity += (want - this.intensity) * (1 - Math.exp(-dt * (want > this.intensity ? 2.5 : 0.35))); music.update({ intensity: Math.max(w.floor, this.intensity), wrath: P.wrath > 0, cutscene: !!s.cutscene }, dt);
   }
 
+  /** Something that stood about a fight has burst. */
+  /** A dead weight meets stone. Only the hardest few in a moment are heard. */
+  thud(k: V3 & { speed: number }) { const q = this.k; if (!q || k.speed < 4 || q.ctx.currentTime - this.thudded < 0.07) return; this.thudded = q.ctx.currentTime; q.mix.play('knock', { p: { x: k.x, y: k.y, z: k.z }, ref: 5, rate: 0.55 + Math.random() * 0.15, db: Math.min(2, k.speed * 0.5 - 7), wet: 0.8 }); }
+  private thudded = 0;
+  smash(b: V3 & { kind: string; speed: number }) { const m = this.k?.mix; if (!m) return; const stone = b.kind === 'slab' || b.kind === 'urn', big = b.kind === 'cart' || b.kind === 'rack' || b.kind === 'slab', p = { x: b.x, y: b.y, z: b.z }; m.play(stone ? 'crumble' : 'knock', { p, ref: 7, rate: (big ? 0.8 : 1.15) * (0.92 + Math.random() * 0.16), db: Math.min(3, b.speed * 0.3 - 2), wet: 1.2 }); m.play('collapse', { p, ref: 6, rate: big ? 1.5 : 2.1, db: big ? -5 : -10 }); if (b.kind === 'rack' || b.kind === 'cage') m.play('clang', { p, ref: 6, rate: 0.8 + Math.random() * 0.3, db: -4 }); }
+
   private answer(e: SimEvent, s: Sim, { mix, beds, music, fight }: Rack) {
     if (this.bank?.recorded && fight.event(e, s)) return;
     const P = s.player, r = 0.95 + Math.random() * 0.1, me = (n: string, o: PlayOpt = {}) => mix.play(n, { bus: 'foley', rate: r, ...o }), at = (n: string, o: PlayOpt = {}) => mix.play(n, { p: e.p, rate: r, ...o }), sp = Math.hypot(P.vel.x, P.vel.z);
@@ -94,10 +100,21 @@ export class Audio {
       case 'dodge': me('dodge', { bus: 'sfx' }); break;
       case 'hit': { const o = s.enemies.find(x => x.id === e.target); at(e.heavy ? 'hit_heavy' : 'hit', { ref: 6 }); if (o?.spawn.kind === 'brute' && o.state !== 'stagger') at('clang', { ref: 6, db: -2 }); break; }
       case 'kill': at('kill', { ref: 6, db: P.state === 'move' ? -8 : 0 }); break;
+      case 'doom': {
+        if (e.phase === 'end') break; const big = (n: string, db: number, rate = 1) => mix.play(n, { bus: 'sfx', db, rate, wet: 1.6 }); if (e.phase === 'let') { mix.stun(0.5); big('horn', -4, 0.62); }
+        if (e.kind === 'wind') { big('gust', 9, 0.6); big('thunder', 2, 1.2); } if (e.kind === 'fire') { big('jet', 6, 0.7); big('burn', 4, 0.6); } if (e.kind === 'water') { big(e.phase === 'let' ? 'g_roar' : 'collide', 3, 0.55); big('splash_soft', 8, 0.5); }
+        if (e.kind === 'earth') { big('collapse', e.phase === 'fall' ? 9 : 4, e.phase === 'fall' ? 0.7 : 1); if (e.phase === 'fall') big('collide', 7, 0.6); } if (e.kind === 'ice') big(e.phase === 'fall' ? 'gust' : 'collide', e.phase === 'burst' ? 6 : 2, e.phase === 'burst' ? 1.3 : 1.1); break;
+      }
+      case 'unheard': me('verb_off', { bus: 'sfx', db: -6 }); break;
       case 'takedown': me('takedown', { bus: 'sfx', wet: 1.3 }); mix.stun(0.3); break;
       case 'parry': { this.streak = s.time - this.lastParry < 7 ? Math.min(this.streak + 1, CLIMB.length - 1) : 0; this.lastParry = s.time; mix.play('parry', { bus: 'sfx', rate: CLIMB[this.streak] * this.key, wet: 1.6, db: -this.streak * 0.4 }); mix.stun(0.4); break; }
       case 'hurt': me('hurt', { bus: 'sfx' }); break;
       case 'wrath': me('wrath', { bus: 'sfx', rate: 1, wet: 1.5 }); mix.stun(0.5); break;
+      // "The clangour of a sound with terror fraught" (9.65), like a wind; then hardly anything, for he makes no noise.
+      case 'sent': { const far = (n: string, db: number, rate: number) => mix.play(n, { bus: 'sfx', db, rate, wet: 2 }); if (e.cue === 'clangour') { mix.stun(1.2); far('gust', 10, 0.45); far('thunder', 3, 0.7); far('horn', -2, 0.5); } if (e.cue === 'seen') far('verb_on', 0, 0.5); if (e.cue === 'rod') { far('checkpoint', 4, 0.5); far('gust', 2, 1.3); } if (e.cue === 'open') far('collapse', -4, 1.2); if (e.cue === 'gone') far('verb_off', -2, 0.5); break; }
+      case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
+      case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;
+      case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;
       case 'alert': at('alert', { ref: 8 }); break;
       case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); break; }
       case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
