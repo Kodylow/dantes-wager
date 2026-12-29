@@ -34,7 +34,7 @@ export class Grasp {
     if (H.phase === 'take') { if (H.t < C.take) { this.bear(H); return; } H.phase = 'hold'; H.t = 0; this.more = C.more; }
     this.bear(H);
     // It does not like to be held. Anger feeds it.
-    H.heat = Math.min(1, H.heat + DT / (H.element === 'foe' ? C.foe : C.burns) * (P.wrath > 0 ? 2.2 : 1)); if (s.level.ire && P.wrath <= 0 && H.element !== 'foe') P.ire = Math.min(99, P.ire + C.ire * H.size * DT);
+    H.heat = Math.min(1, H.heat + DT / (H.element === 'foe' ? this.victim(H)?.common ? T.shield.secs : C.foe : C.burns) * (P.wrath > 0 ? 2.2 : 1)); if (s.level.ire && P.wrath <= 0 && H.element !== 'foe') P.ire = Math.min(99, P.ire + C.ire * H.size * DT);
     if (H.heat >= 1) { this.turnOn(H); return; }
     if (H.carried) return; if (!on) { this.throw(H); return; }
     if ((this.more -= DT) <= 0 && H.size < 3 && H.element !== 'arrow' && H.element !== 'foe') { this.more = C.more; if (s.source.take(P.p, P.yaw, undefined, H.element)) { H.size++; H.heat *= 0.5; s.emit({ t: 'grasp', p: { ...P.p }, element: H.element, size: H.size }); } }
@@ -46,6 +46,9 @@ export class Grasp {
     if (shot) { s.arrows = s.arrows.filter(a => a !== shot); s.hitstop = T.stop.evade; P.yaw = yawOf(shot.from.x - P.p.x, shot.from.z - P.p.z); this.hold('arrow', shot.p, { shot }); s.fight.answer(s.enemies.find(e => e.id === shot.shooter), 'catch'); return; }
     const up = s.fight.live().filter(e => e.state === 'launch' && e.spawn.kind !== 'brute' && before(e.p, C.body)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
     if (up) { up.act = null; up.state = 'held'; up.push.x = up.push.z = 0; up.hurled = 0; P.yaw = yawOf(up.p.x - P.p.x, up.p.z - P.p.z); this.hold('foe', up.p, { foe: up.id }); return; }
+    // One of the many within arm's length: he takes it by the throat and turns it to face its friends.
+    const near = s.fight.live().filter(e => e.common && e.spawn.kind !== 'hound' && e.state !== 'kneel' && e.state !== 'fall' && e.state !== 'idle' && Math.abs(e.p.y - P.p.y) < 0.9 && before(e.p, T.shield.reach)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
+    if (near) { near.act = null; near.trod = []; near.state = 'held'; near.push.x = near.push.z = 0; near.hurled = 0; near.hp = Math.max(near.hp, 20); P.yaw = yawOf(near.p.x - P.p.x, near.p.z - P.p.z); this.hold('foe', near.p, { foe: near.id }); return; }
     const m = s.source, r = m.reach(P.p, s.gaze), got = r && m.take(P.p, s.gaze); if (!r || !got) { m.fan(P.p, s.gaze); return; }
     P.yaw = yawOf(r.p.x - P.p.x, r.p.z - P.p.z); if (r.flying) s.hitstop = T.stop.evade; this.hold(got.element, r.p, { warm: got.heat, size: got.mass });
   }
@@ -53,12 +56,17 @@ export class Grasp {
     const P = this.s.player; if (P.state === 'attack' || P.state === 'dodge') { P.act = null; this.s.set('ground'); }
     P.hand = { element, size: 1, heat: 0, t: 0, phase: 'take', from: { ...from }, foe: null, carried: false, shot: null, warm: 0, ...o }; this.s.emit({ t: 'grasp', p: { ...from }, element, size: P.hand.size });
   }
+  /** A blow that would have met him meets the body he holds. */
+  shield(dmg: number): boolean {
+    const s = this.s, H = s.player.hand, e = H?.element === 'foe' && H.phase === 'hold' ? this.victim(H) : undefined; if (!e?.common) return false; e.hp -= dmg * 0.5; s.emit({ t: 'hit', p: { ...e.p }, target: e.id, heavy: false, move: 'brute', dmg, react: 'flinch', way: 'thrust' });
+    if (e.hp <= 0) { s.player.hand = null; e.state = 'down'; s.fight.slay(e, 'brute', dmg, 'stagger', fwd(s.player.yaw + Math.PI), 0.6); } return true;
+  }
   private victim(H: Hand): Enemy | undefined { return H.foe ? this.s.enemies.find(e => e.id === H.foe && e.state === 'held') : undefined; }
   /** A foe in the hand hangs before him. */
   private bear(H: Hand) {
     if (H.element !== 'foe') return; const s = this.s, P = s.player, e = this.victim(H); if (!e) { P.hand = null; return; }
     const f = fwd(P.yaw), to = v(P.p.x + f.x * 0.85, P.p.y + 0.25, P.p.z + f.z * 0.85), k = 1 - Math.exp(-14 * DT), n = { x: e.p.x + (to.x - e.p.x) * k, y: e.p.y + (to.y - e.p.y) * k, z: e.p.z + (to.z - e.p.z) * k };
-    if (s.world.ray(v(P.p.x, P.p.y + 1.2, P.p.z), v(n.x, P.p.y + 1.2, n.z)) >= 1) e.p = n; e.yaw = P.yaw + Math.PI;
+    if (s.world.ray(v(P.p.x, P.p.y + 1.2, P.p.z), v(n.x, P.p.y + 1.2, n.z)) >= 1) e.p = n; e.yaw = P.yaw + (e.common ? 0 : Math.PI);
   }
   /** Whom a throw would meet: the foe fixed on, or the one nearest the middle of the view. */
   aim(): Enemy | null {
@@ -77,7 +85,7 @@ export class Grasp {
     if (H.shot) s.arrows.push({ ...H.shot, p, vel: v(to.x * k, to.y * k, to.z * k), t: 0, returned: true });
   }
   private fling(H: Hand, yaw: number) {
-    const e = this.victim(H); if (!e) return; const f = fwd(yaw); e.state = 'launch'; e.t = 9; e.lifted = 99; e.vy = T.hand.toss; this.s.fight.drive(e, f, T.hand.hurl); e.push.x = f.x * T.hand.hurl * T.push.fade; e.push.z = f.z * T.hand.hurl * T.push.fade; e.hurled = 1;
+    const e = this.victim(H); if (!e) return; const f = fwd(yaw); e.state = 'launch'; e.t = 9; e.lifted = 99; e.vy = T.hand.toss; this.s.fight.drive(e, f, T.hand.hurl); e.push.x = f.x * T.hand.hurl * T.push.fade; e.push.z = f.z * T.hand.hurl * T.push.fade; e.hurled = 1; e.trod = []; e.thrown = e.common;
   }
   /** A blow has begun: what the hand holds goes onto the blade. */
   carry() { const H = this.s.player.hand; if (H && (H.phase === 'hold' || H.phase === 'take')) { H.phase = 'hold'; H.carried = true; } }
