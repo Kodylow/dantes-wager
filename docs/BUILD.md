@@ -32,15 +32,21 @@ The shared systems (moving solids, mire, ice, fire, false ledges, archers, hound
 3. Where a coming mechanic belongs, leave a plain route through and a comment `// NEEDS: <mechanic>`. Fit it after the push.
 4. Dress it in `props`, starting with silhouettes and scale.
 
+## Shared changes that are in
+- **Animated props get the sim and the shot.** `userData.tick` is a `Tick` (`src/render/props/types.ts`): `(time, dt, sim, scene)`. Use `sim.time` for any rhythm the player must read. It stops in pauses and cutscenes, so use `time` for idle motion and for motion inside a scene. `scene` is `{ id, shot, u }` while a cutscene plays, else null. Read the sim, never write to it.
+- **Hidden solids.** `hidden: true` keeps collision and `skin` (for footsteps) and draws nothing, for levels that draw their own merged stone.
+- **Sun strength.** `mood.sun`, 2.6 if left out.
+- **Sense.** `sim.sensing` is true while the button is held.
+- **Answers carry over.** `sim.choices[sceneId]` is the option picked in a scene, kept between levels and visits. `chose: { scene, option }` on a trigger opens it only for that answer; `option: null` means never asked. Always give the never-asked player a way through: the bot is one.
+- **Checkpoints land.** One reached in mid-air, on a wall or in a scripted move is saved where the player next stands. If they die first, it is saved when they reach the zone again.
+
 ## Agreed shared changes
 Build against these now, with a fallback. The integration thread adds them right after the systems push.
-- **Animated props get the sim.** `userData.tick` becomes `tick(time, dt, sim?)`. Two-argument ticks keep working. Use `sim.time` for any rhythm the player must read, because it stops with the game; use `time` for idle motion such as smoke. `sim.cutscene` is the scene playing now, `sim.seenScenes` the ones already seen. `sim.time` does not advance during a cutscene, so time motion inside a scene with `time`. Read the sim, never write to it.
-
-- **Hidden solids.** `Solid.hidden?: boolean` keeps collision and `skin` (for footsteps) but draws nothing, for levels that draw their own merged stone. Until it lands, use `skin: 'none'`.
-- **Moving solids that wait for a trigger.** The systems push brings solids that travel a path on a schedule and carry the player. The integration thread adds a start on trigger, with easing, for lifts, boats and a giant's hand.
-- **Verbs given and taken by triggers.** The systems push brings a trigger action for this, so a level can take sprint, attack and the great leap one at a time.
-
+- **Moving solids that wait for a trigger.** The push brings solids that travel a path on a schedule and carry the player. The integration thread adds a start on trigger, with easing, for lifts, boats and a giant's hand.
+- **Verbs given and taken by triggers.** The push brings a trigger action for this, so a level can take sprint, attack and the great leap one at a time.
 - **Causes of harm.** The sim's `hurt` and `death` events carry `cause` (such as `fall`, `cold`, an enemy kind or a hazard id), so playtest reports can name it.
+
+Prefix every scene id with its level (`lust-francesca`): two scenes with one id silently become one, and the lab reports it as broken.
 
 ## Limits that keep twelve levels fixable
 - Flat gaps on the main route: 6 m at most in still air, 10 m on a tailwind of strength 12. The bot's tested limits are 7 m and 11 m.
@@ -49,7 +55,7 @@ Build against these now, with a fallback. The integration thread adds them right
 - At most 300 draw calls and 1.2M triangles in any view.
 
 ## Before you ask for a merge
-1. `npm run check` passes, and the bot finishes your level on 20 of 20 seeds.
+1. `npm run check` passes, and the bot finishes your level on 20 of 20 seeds. Run the playtest lab on your level (`tools/lab/README.md`): nothing broken, and an answer for each thing it says to look at. The same checks run on every pull request.
 2. You looked at screenshots of at least six route points and every shot of every scene, and fixed what looked like plastic, a primitive or a template.
 3. An agent who built none of it has played it by bot and picture and tried to break it. Give its findings, including what you did not fix.
 4. The pull request says what is weakest. "Looks good" is not evidence.
