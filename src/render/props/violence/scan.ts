@@ -1,4 +1,4 @@
-import { BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, type Light, type Object3D, type Scene, type Texture } from 'three/webgpu';
+import { Box3, BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferGeometry, BufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Light, type Object3D, type Scene, type Texture } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { noiseTexture } from '../../fx/noise.ts';
@@ -38,7 +38,7 @@ const picture = (n: string) => { let p = pictures.get(n); if (!p) pictures.set(n
  * frame: once the place is up it gives the stone its lamps, which are the key and every point light, but not the sky, since that is baked.
  */
 export function stand(name: string, own: Record<string, (m: MeshStandardNodeMaterial, tex: Pick) => void>, baked: Baked, ground: number, extra: string[] = [], stain?: (base: N, rough: N, w: N) => [N, N]) {
-  const root = new Group(), mats: MeshStandardNodeMaterial[] = [], far: Object3D[] = [], parts = new Map<string, Mesh>(); let lit = false;
+  const root = new Group(), mats: MeshStandardNodeMaterial[] = [], far: Object3D[] = [], pieces: Mesh[] = [], parts = new Map<string, Mesh>(); let lit = false;
   const ready = (async () => {
     const names = ['boulder-c', 'boulder-n', 'cliff-c', 'cliff-n', `${name}-lm`, `${name}-fire`, ...extra], [glb, ...pics] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${name}.glb`), ...names.map(picture)]), tex: Pick = n => pics[names.indexOf(n)];
     glb.scene.updateMatrixWorld(true); glb.scene.traverse(q => {
@@ -46,13 +46,23 @@ export function stand(name: string, own: Record<string, (m: MeshStandardNodeMate
       if (id === 'shade') { const g = new MeshBasicNodeMaterial(); g.colorWrite = g.depthWrite = g.depthTest = false; g.shadowSide = DoubleSide; m.material = g; m.castShadow = true; m.receiveShadow = false; return; }
       const s = new MeshStandardNodeMaterial(); s.name = `violence:${name}:${id}`; s.metalness = 0; s.aoNode = float(0.12); mats.push(s); if (own[id]) own[id](s, tex); else stone(s, SKINS[id] ?? SKINS.rock, tex, baked, ground, stain); m.material = s;
     }); root.add(glb.scene);
+    for (const m of [...parts.values()]) if (m.geometry.index!.count > 30000) for (const p of split(m)) { m.parent!.add(p); pieces.push(p); m.visible = false; }
   })();
+  /** Draws only what is near enough to be made out through the air there is. */
+  const within = (eye: Vector3, reach: number) => { for (const p of pieces) p.visible = p.userData.box.distanceToPoint(eye) < reach; };
   const light = (o: Object3D, more: MeshStandardNodeMaterial[] = []) => {
     if (lit || !mats.length) return; let top: Object3D = o; while (top.parent) top = top.parent; const L: Light[] = []; (top as Scene).traverse(q => { const l = q as Light & { isPointLight?: boolean; isDirectionalLight?: boolean }; if (l.isPointLight || l.isDirectionalLight && l.castShadow) L.push(l); });
     far.push(...top.children.filter(q => { const g = (q as Mesh).isMesh && (q as Mesh).geometry.attributes.position ? (q as Mesh).geometry : null; g?.computeBoundingBox(); const b = g?.boundingBox; return !!b && b.max.x - b.min.x > 900; }));
     for (const m of [...mats, ...more]) { m.lightsNode = lights(L); m.needsUpdate = true; } lit = true;
   };
-  return { root, ready, light, /** The far cliffs of Hell, for places whose own smoke hides them. */ far, parts };
+  return { root, ready, light, within, /** The far cliffs of Hell, for places whose own smoke hides them. */ far, parts };
+}
+const PIECE = 34;
+/** One mesh cut into pieces of ground, sharing its vertices, so that what is behind you is not drawn. */
+function split(m: Mesh): Mesh[] {
+  m.updateWorldMatrix(true, false); const g = m.geometry, at = g.attributes.position, ix = g.index!, cells = new Map<string, number[]>(), v = new Vector3(), box = new Map<string, Box3>();
+  for (let i = 0; i < ix.count; i += 3) { v.fromBufferAttribute(at, ix.getX(i)).applyMatrix4(m.matrixWorld); const k = `${Math.floor(v.x / PIECE)},${Math.floor(v.z / PIECE)}`; let c = cells.get(k); if (!c) { cells.set(k, c = []); box.set(k, new Box3()); } for (let j = 0; j < 3; j++) { const n = ix.getX(i + j); c.push(n); box.get(k)!.expandByPoint(v.fromBufferAttribute(at, n).applyMatrix4(m.matrixWorld)); } }
+  const back = m.matrixWorld.clone().invert(); return [...cells].map(([k, list]) => { const q = new BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) q.setAttribute(n, a); q.setIndex(new BufferAttribute(at.count > 65535 ? new Uint32Array(list) : new Uint16Array(list), 1)); q.boundingBox = box.get(k)!.clone().applyMatrix4(back); q.boundingSphere = q.boundingBox.getBoundingSphere(new Sphere()); const o = new Mesh(q, m.material); o.name = m.name; o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.userData.box = box.get(k)!; return o; });
 }
 /** One card, many times over; the shader says where each stands. */
 export function card(n: number) { const q = new PlaneGeometry(1, 1), g = new InstancedBufferGeometry(); g.setIndex(q.index); g.setAttribute('position', q.attributes.position as BufferAttribute); g.setAttribute('uv', q.attributes.uv as BufferAttribute); g.instanceCount = n; return g; }
