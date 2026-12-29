@@ -37,18 +37,18 @@ export class Ring extends Kit {
   }
   box(x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}): Solid { const s = this.slab(x, top, z, w, d, h, { climb: o.climb, skin: SKIN[o.m ?? 'rock'] }); s.hidden = true; matter.set(s.id, o.m ?? 'rock'); return s; }
   /** A wall of ice along the ring that cannot be climbed. */
-  ridge(a0: number, a1: number, r: number, h = 7) { const n = Math.max(1, Math.round((a1 - a0) * rad * r / 9)); for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * (a1 - a0) / n; this.arc(a, r, LAKE + h, (a1 - a0) / n * rad * r + 1.4, 3, { m: 'ice', h: h + 1 }); } }
-  spoke(a: number, r0: number, r1: number, h = 7) { this.arc(a, (r0 + r1) / 2, LAKE + h, 3, r1 - r0, { m: 'ice', h: h + 1 }); }
+  ridge(a0: number, a1: number, r: number, h = 13) { const n = Math.max(1, Math.round((a1 - a0) * rad * r / 9)); for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * (a1 - a0) / n; this.arc(a, r, LAKE + h, (a1 - a0) / n * rad * r + 1.4, 3, { m: 'ice', h: h + 1 }); } }
+  spoke(a: number, r0: number, r1: number, h = 13) { this.arc(a, (r0 + r1) / 2, LAKE + h, 3, r1 - r0, { m: 'ice', h: h + 1 }); }
   to(mode: Parameters<Kit['go']>[0], a: number, r: number, y: number, rr?: number) { const p = polar(a, r); this.go(mode, p.x, y, p.z, rr); }
 }
-/** The hollow behind the margin where Tityus sleeps on his back (31.124). `a` is its frame; he lies along the rim, his feet toward the way in. */
+/** The hollow behind the margin where one of the giants "round about" (31.43) sleeps on his back; nobody names him. Ours. `a` is its frame; he lies along the rim, his feet toward the way in. */
 export const SLEEPER = { a: 80, r: 156 };
 /** How far belly and breast rise, and over how long. */
 export const BREATH = { belly: 1.4, breast: 2.6, secs: 3.2, hold: 1.4 };
 /** The rolling block in Caina: the frame it rolls in, and how big it is. */
 export const ROLL = { a: 140, r: 105.3, size: 4.2 };
-/** Standing shards that can be pushed over to make a road, by the block each stands on. `to` is the ring angle it falls toward; the one without falls outward, to the wall. */
-export const FALLS: { id: string; a: number; r: number; to?: number }[] = [{ id: 'fall0', a: 274, r: 65.5, to: 285 }, { id: 'fall1', a: 285, r: 65.5, to: 296 }, { id: 'fall2', a: 296, r: 65.5, to: 307 }, { id: 'fallb', a: 296, r: 65.5 }];
+/** Standing shards that can be pushed over to make a road, by the block each stands on. `to` is the ring angle it falls toward; the one without falls outward, to the wall. One is rotten and breaks to `road` metres. */
+export const FALLS: { id: string; a: number; r: number; to?: number; road?: number }[] = [{ id: 'fall0', a: 274, r: 65.5, to: 285 }, { id: 'fall1', a: 285, r: 65.5, to: 296 }, { id: 'fall2', a: 296, r: 65.5, to: 307, road: 6.6 }, { id: 'fallb', a: 296, r: 65.5 }];
 export const FALL = { top: 6, length: 9.6 };
 /** Ser Branca d'Oria, behind Alberigo in the poem and here behind a wall (33.134-141). */
 export const BRANCA = { a: 296, r: 81.5 };

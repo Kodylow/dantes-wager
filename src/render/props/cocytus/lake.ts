@@ -15,7 +15,7 @@ export function lakeworks(rand: () => number): Group {
   // Broad and split at the head, so that it reads as something that wants to fall.
   const l = FALL.length, slab = skinField(hide(join([add(block([0, l * 0.46, 0], [1.15, l * 0.47, 0.42], 0.3), 0.3), add(block([0.3, l * 0.82, 0], [0.7, l * 0.2, 0.36], 0.25), 0.4), cut(limb([-1.4, l * 0.98, 0], [-0.4, l * 0.76, 0], 0.4), 0.3), cut(limb([-1.3, 0.8, 0], [-0.7, 1.4, 0], 0.4), 0.3)]), 0.1, 0.05), [-1.6, -0.3, -0.9], [1.6, l + 0.5, 0.9], 0.17);
   const shards = FALLS.map(f => {
-    const from = polar(f.a, f.r, LAKE + FALL.top), road = level.solids.find(s => s.id === `${f.id}-road`)!, dx = road.c.x - from.x, dz = road.c.z - from.z, d = Math.hypot(dx, dz), len = f.to ? FALL.length : 11, back = d - len / 2, root = new Group(), hinge = new Group();
+    const from = polar(f.a, f.r, LAKE + FALL.top), road = level.solids.find(s => s.id === `${f.id}-road`)!, dx = road.c.x - from.x, dz = road.c.z - from.z, d = Math.hypot(dx, dz), len = f.to ? f.road ?? FALL.length : 11, back = d - len / 2, root = new Group(), hinge = new Group();
     root.position.set(from.x + dx / d * back, from.y, from.z + dz / d * back); root.rotation.y = Math.atan2(dx, dz); const m = solid(slab, berg); m.scale.y = len / l; m.position.z = -0.42; hinge.add(m); root.add(hinge); G.add(root); return { id: f.id, hinge, t: 0 };
   });
   const ring = new TorusGeometry(0.55, 0.11, 8, 20), locks = LOCKS.map((q, i) => {

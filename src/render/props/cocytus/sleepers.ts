@@ -9,7 +9,7 @@ import { add, block, cut, egg, join, limb, type Part, skinField } from './sculpt
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type P3 = [number, number, number];
 
-/** Tityus asleep on his back, carved to the boxes that are walked. In his frame: x toward his feet, z out from the well. */
+/** The giant asleep on his back, carved to the boxes that are walked. In his frame: x toward his feet, z out from the well. */
 export function sleepers(rand: () => number): Group {
   const G = new Group(), body = new Group(), o = polar(SLEEPER.a, SLEEPER.r); body.position.set(o.x, 0, o.z); body.rotation.y = yawAt(SLEEPER.a); G.add(body);
   const legs: Part[] = [-1, 1].flatMap(s => { const z = s * 3.5; return [
@@ -26,7 +26,7 @@ export function sleepers(rand: () => number): Group {
   const arm = new Arm([-15.4, 4.4, -8.4], [0, 1, -0.5]), hand = solid(skinField(hide(join([add(block([0, 0, 0], [1.9, 0.75, 1.9], 0.7)), ...[-1.35, -0.45, 0.45, 1.35].map((x, i) => add(limb([x, 0, 1.4], [x * 1.12, -0.75, 3.1 - Math.abs(i - 1.5) * 0.25], 0.5, 0.36), 0.25)), add(limb([1.7, 0, -0.4], [2.6, -0.6, 1.1], 0.5, 0.4), 0.4)]), 0.05, 0.03), [-3.2, -1.8, -2.8], [3.6, 1.4, 4], 0.17));
   hand.rotation.y = 0; arm.hand.add(hand); body.add(still, head, belly, breast, arm.root);
 
-  // Vents: a throat of broken stone, and under it what is left of Typhoeus.
+  // Vents: a throat of broken stone.
   const jets = level.hazards.filter(h => /^[tv]\d$/.test(h.id)), stones = new Group(), glows: { id: string; heat: N; plug?: Mesh | Group }[] = [];
   for (const h of jets) {
     const c = h.zone.c, y = c.y - 2, r = h.zone.h.x, ring = F.rubble(rand, { r: r * 0.95, count: 12, size: 0.42 }) as Mesh; ring.position.set(c.x, y, c.z); stones.add(ring);

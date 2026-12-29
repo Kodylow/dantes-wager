@@ -98,7 +98,7 @@ const wall = M(0, 1.5, -3);
 const ugolino: Scene = {
   id: 'cocytus-ugolino', canto: 'Cantos XXXII–XXXIII', teach: { point: 'He asks for tears and gets silence. He was betrayed, and he was a traitor; his children were neither. Notice that they spoke to him, and he never answered.', source: 'Inferno 33.1–90' },
   shots: [
-    shot(8, ice(HOLE.a - 7, HOLE.r + 1.6, 1.9), ice(HOLE.a - 6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', ice(HOLE.a - 2.4, HOLE.r - 1.7), h0), cast('virgil', ice(HOLE.a - 3.6, HOLE.r - 2.6), h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
+    shot(8, ice(HOLE.a - 5.2, HOLE.r + 1.6, 1.9), ice(HOLE.a - 4.6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', ice(HOLE.a - 2.4, HOLE.r - 1.7), h0), cast('virgil', ice(HOLE.a - 3.6, HOLE.r - 2.6), h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
     shot(8, ice(HOLE.a - 1.9, HOLE.r + 1.5, 1.5), ice(HOLE.a - 1.6, HOLE.r + 1.4, 1.35), h0, h0, { fov: 32, line: say('Ugolino', 33, 4, 6, 'Thou wilt that I renew The desperate grief, which wrings my heart already To think of only, ere I speak of it;') }),
     shot(7, ice(HOLE.a - 1.2, HOLE.r - 2, 0.7), ice(HOLE.a - 1, HOLE.r - 1.8, 0.75), h0, h0, { fov: 32, line: say('Ugolino', 33, 13, 14, 'Thou hast to know I was Count Ugolino, And this one was Ruggieri the Archbishop;') }),
     shot(8, M(0.7, 1.2, 2.3), M(0.4, 1.4, 1.7), M(0, 3.9, -3), M(0, 4.1, -3), { film: { cut: 'dip' }, fov: 44, line: say('Ugolino', 33, 22, 23, 'A narrow perforation in the mew, Which bears because of me the title of Famine,') }),
@@ -119,8 +119,10 @@ const q0 = ice(BRANCA.a, BRANCA.r + 1.2, FALL.top + 0.2), qD = ice(BRANCA.a - 0.
 const branca: Scene = {
   id: 'cocytus-branca', canto: 'Canto XXXIII', teach: { point: 'His body still walks about in Genoa. Treachery can empty a man before he dies, and nobody at his table would know.', source: 'Inferno 33.124–147' },
   shots: [
-    shot(8, ice(BRANCA.a - 2.6, BRANCA.r - 2.6, FALL.top + 2.2), ice(BRANCA.a - 2.2, BRANCA.r - 2, FALL.top + 1.8), q0, q0, { fov: 40, cast: [cast('dante', qD, q0, 'kneel'), cast('virgil', qV, q0)], line: say('Alberigo', 33, 134, 135, 'And still perchance above appears the body Of yonder shade, that winters here behind me.') }),
-    shot(8, ice(BRANCA.a + 1.4, BRANCA.r - 0.6, FALL.top + 0.9), ice(BRANCA.a + 1.1, BRANCA.r - 0.3, FALL.top + 0.8), q0, q0, { fov: 34, line: say('Dante', 33, 140, 141, 'For Branca d’ Oria is not dead as yet, And eats, and drinks, and sleeps, and puts on clothes.') }),
+    // From low beside the way they came: two living men and one who is only thought to be.
+    shot(8, ice(BRANCA.a - 1.7, BRANCA.r - 2.6, FALL.top + 0.9), ice(BRANCA.a - 1.5, BRANCA.r - 2.2, FALL.top + 0.8), ice(BRANCA.a + 0.3, BRANCA.r, FALL.top + 0.9), ice(BRANCA.a + 0.3, BRANCA.r, FALL.top + 0.8), { fov: 46, cast: [cast('dante', qD, q0, 'kneel'), cast('virgil', qV, q0)], line: say('Alberigo', 33, 134, 135, 'And still perchance above appears the body Of yonder shade, that winters here behind me.') }),
+    // Over his shoulder, out to the lake: what he looks at while someone else wears his clothes.
+    shot(8, ice(BRANCA.a + 0.7, BRANCA.r + 2.6, FALL.top + 0.9), ice(BRANCA.a + 0.45, BRANCA.r + 2.9, FALL.top + 1), ice(BRANCA.a - 0.3, BRANCA.r - 4, FALL.top + 0.7), ice(BRANCA.a - 0.3, BRANCA.r - 4, FALL.top + 0.7), { fov: 40, cast: [cast('dante', qD, q0, 'kneel')], line: say('Dante', 33, 140, 141, 'For Branca d’ Oria is not dead as yet, And eats, and drinks, and sleeps, and puts on clothes.') }),
   ],
 };
 
