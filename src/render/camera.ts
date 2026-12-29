@@ -29,12 +29,14 @@ const C = {
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
   fovFight: -7, fovDuel: -14,
   /** Pitch the view settles at; slack added to the follow so that a lunge does not drag the lens; and where a fixed foe stands, as a share of half the picture right of its middle. */
-  fightPitch: -0.17, loose: 0.05, aside: 0.2, /** The diagonal of a fight. How far off the line from hero to foe the view may be asked to stand, how far round it may be left, beyond which angle on the wrong side the other shoulder is nearer, and how far off a foe must be for the right one to be taken again. */ slant: 0.54, slantMax: 1.25, cross: 1.35, part: 3, turnFight: 4.2, turnLock: 6.5, turnDuel: 5,
+  fightPitch: -0.17, loose: 0.05, /** The same on an open road: he pulls away a little, and it catches him up. */ stroll: 0.04, aside: 0.2, /** The diagonal of a fight. How far off the line from hero to foe the view may be asked to stand, how far round it may be left, beyond which angle on the wrong side the other shoulder is nearer, and how far off a foe must be for the right one to be taken again. */ slant: 0.54, slantMax: 1.25, cross: 1.35, part: 3, turnFight: 4.2, turnLock: 6.5, turnDuel: 5,
   /** Metres of boom given up per radian by which an obstacle misses the boom. Higher keeps more distance, lower pulls in earlier. */
   soft: 7, softPivot: 0.7,
   /** Seconds of the player's own motion the boom looks into, so it is already moving when a pillar arrives. */
   foresee: [0.04, 0.08, 0.13, 0.2, 0.28],
   fovRun: 7, fovDive: 20, fovFall: 9,
+  /** The weight of the lens, none of it on the player's own hand, which turns the view at once. Radians and metres at most, for a hard turn, start or stop: `lean` into the turn, `nod` back as he sets off and forward as he stops, `trail` more boom as he sets off. `at` is the push, m/s², that gives three quarters of it. Then how stiff and how damped the swing back is, and what is left of it all in a fight and with a foe fixed. */
+  heft: { lean: 0.042, nod: 0.02, trail: 0.5, at: 17, stiff: 6.5, damp: 0.5, fight: 0.5, lock: 0.3 },
   /** Height of the body's middle: what the picture turns about when a guardian rolls it. */
   hub: 0.95,
 };
@@ -138,6 +140,9 @@ export class Rail {
   opts: CameraOptions;
   /** 0 to 1: how much the player's body should fade because the camera is pressed up against it. */
   fade = 0;
+  /** True for the one frame on which the picture was cut to another place, so that nothing smears or carries over from the last one. */
+  jumped = true; private filming: number | null = null;
+  private lean = new Heave(); private nod = new Heave(); private trail = new Spring(); private went2 = { x: 0, z: 0 }; private pull = { x: new Spring(), z: new Spring() };
   private probe = new Probe(); private near = 9; private fresh = true; private idle = 9; private time = 0;
   private x = new Spring(); private y = new Spring(); private z = new Spring(); private leadX = new Spring(); private leadZ = new Spring(); private focX = new Spring(); private focZ = new Spring();
   private loose = new Spring(); private cut = new Spring(); private give = [new Spring(), new Spring(), new Spring()]; private was: V3[] = []; private wasDt = 0; /** The foe the view is fixed on, or the pair in a finisher. */ private held = false; private duel: { yaw: number } | null = null; private taking = new Spring(); private mass = new Spring(); private push = new Spring(); private bank = new Spring(); private rush = new Spring(); private leanTo = 1; /** The way the most of them are, from the hero, or null. */ private throng: number | null = null; /** Where follow last put the lens: when it is elsewhere a film is running, and nobody is faded. */ private placed = new Vector3(1e9, 0, 0); private want = new Spring(C.run.dist); private side = new Spring(C.run.side); private up = new Spring(); private lift = new Spring(); private tilt = new Spring(); private fov = new Spring(62); private len = new Spring(C.run.dist); private reach = new Spring(1); private rise = new Spring(C.rise);
@@ -209,6 +214,7 @@ export class Rail {
 
   follow(sim: Sim, p: V3, dt: number) {
     if (SHOW.film(this, sim, dt, SUB.fin)) return;
+    this.jumped = this.fresh && !this.home; this.filming = null;
     const real = Math.min(dt, 0.1), P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera ?? this.view(sim), rolling = hint?.roll !== undefined;
     // While the picture rolls, a jump is the change of place at the bottom of the turn: face the new wall, level, so that this picture is the last one turned over.
     if (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) > 4) { this.fresh = true; if (rolling) { this.yaw = P.yaw; this.pitch = 0; this.yawV = this.pitchV = 0; } }
@@ -248,7 +254,8 @@ export class Rail {
     const F = diving ? C.dive : climbing ? C.climb : pair ? C.duel : mark ? C.lock : fighting ? C.fight : st === 'fly' ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
     const held = S(this.taking, P.hand && (P.hand.phase === 'take' || P.hand.phase === 'hold') && !pair && F !== C.climb && F !== C.dive && F !== C.fly ? P.hand.element === 'foe' ? 0 : 1 - crowd : 0, 0.22);
     const near = pair ? F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0) : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
-    const asked = lerp(S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), 2.7, after) + held * C.aim.dist - push * C.push.dist * (1 - 0.35 * crowd), want = Math.max(asked, C.crowd.least * smooth(crowd * 5)), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame) * (1 - after), side = (S(this.side, F.side * (F === C.fight ? this.hand * smooth((this.len.x + 0.6) / 3) : 1), C.frame) + (held * C.aim.side + crowd * C.crowd.side) * this.hand) * hold, up = lerp(S(this.up, F.up, C.frame) + crowd * C.crowd.up * (1 - push * 0.4) + high, C.hub - C.height, grip);
+    const weight = this.heft(P.vel, st === 'ground' || st === 'air' ? (1 - held) * hold * (mark ? C.heft.lock : fighting ? C.heft.fight : 1) : 0, calm, dt);
+    const asked = lerp(S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), 2.7, after) + held * C.aim.dist + weight.trail - push * C.push.dist * (1 - 0.35 * crowd), want = Math.max(asked, C.crowd.least * smooth(crowd * 5)), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame) * (1 - after), side = (S(this.side, F.side * (F === C.fight ? this.hand * smooth((this.len.x + 0.6) / 3) : 1), C.frame) + (held * C.aim.side + crowd * C.crowd.side) * this.hand) * hold, up = lerp(S(this.up, F.up, C.frame) + crowd * C.crowd.up * (1 - push * 0.4) + high, C.hub - C.height, grip);
     // In a dive the view tips over the edge, holds on the drop, then lifts to meet the ground.
     const tilt = S(this.tilt, (calm ? 0.4 : 1) * (diving ? -0.95 * smooth(u / 0.3) * (1 - 0.6 * smooth((u - 0.75) / 0.25)) : -0.4 * smooth((this.fallV - 8) / 12)), diving ? 0.2 : 0.32);
     const fall = diving ? smooth(u / 0.5) : 0, base = this.opts.fov, open = calm ? 0 : pair ? C.fovDuel : diving ? C.fovDive * (0.25 + 0.75 * fall) : Math.max(own * C.fovRun * smooth((sp - 4.4) / 3.2), C.fovFall * smooth((this.fallV - 7) / 12)) + (fighting || mark ? C.fovFight + crowd * C.crowd.fov : 0);
@@ -260,7 +267,7 @@ export class Rail {
     const lx = S(this.leadX, own * go * clamp(P.vel.x * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease), lz = S(this.leadZ, own * go * clamp(P.vel.z * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease);
     const fk = fw ? pair ? 0.5 / fw : Math.min(0.4, C.focus / (Math.hypot(fx, fz) / fw + 1e-6)) / fw : 0, ox = S(this.focX, fx * fk, 0.45), oz = S(this.focZ, fz * fk, 0.45);
  /* A rush across the floor may outrun the lens by so much and no more. */ const tail = fighting && !pair && !this.fresh ? lerp(6, C.crowd.tail, crowd) : 99;
-    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
+    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : st === 'ground' && !calm ? C.stroll : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
     const lift = hold * S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
     const press = -0.75 * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That
@@ -317,7 +324,7 @@ export class Rail {
     this.fade = smooth((1.25 - Math.hypot(this.cam.position.x - p.x, this.cam.position.y - p.y - C.head, this.cam.position.z - p.z)) / 0.75);
     // Squeezed up against the player the lens rides over the shoulder: it never aims so high that the body leaves the picture.
     const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * Math.max(smooth((2.2 - l) / 0.6), hint?.look && hint.dist !== undefined && !climbing && !diving ? 1 : 0) * hold + C.crowd.tilt * smooth(crowd * 1.6) * smooth((l - 1.4) / 1.6) * hold;
-    this.shakeAndAim(sim, p, aim, dt, fov, fall, (calm ? 0 : hint?.roll ?? 0) + bank * hold); this.cornered(hint, p, at, l, dt); this.arrive(p, dt); this.staged(sim, p, hint?.shot ?? null, real); this.placed.copy(this.cam.position);
+    this.shakeAndAim(sim, p, aim + weight.nod, dt, fov, fall, (calm ? 0 : hint?.roll ?? 0) + bank * hold + weight.lean); this.cornered(hint, p, at, l, dt); this.arrive(p, dt); this.staged(sim, p, hint?.shot ?? null, real); this.placed.copy(this.cam.position);
     this.fresh = false;
   }
 
@@ -346,7 +353,7 @@ export class Rail {
     if (s) {
       // Dante is drawn between two ticks and the shot is given at the last of them: what follows him closely takes the same step back.
       const P = sim.player.p, w = clamp(1 - (Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z) - 12) / 25, 0, 1), dx = (p.x - P.x) * w, dy = (p.y - P.y) * w, dz = (p.z - P.z) * w; F.e.set(s.eye.x + dx, s.eye.y + dy, s.eye.z + dz); F.a.set(s.at.x + dx, s.at.y + dy, s.at.z + dz); if (s.rider) { const A = SADDLE.at; F.e.x += A.x; F.e.y = Math.max(F.e.y + A.y, F.e.y - 1.5); F.e.z += A.z; F.a.x += A.x; F.a.y += A.y; F.a.z += A.z; }
-      const cut = F.live && s.cut !== F.cut, first = !F.live || cut; if (this.fresh && !F.live || cut || s.glance) F.k = 1; F.cut = s.cut;
+      const cut = F.live && s.cut !== F.cut; if (cut) this.jumped = true; const first = !F.live || cut; if (this.fresh && !F.live || cut || s.glance) F.k = 1; F.cut = s.cut;
       const near = lerp(300, Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z), w * w); this.join(F.e, F.eye, F.ve, F.eo, first, dt, 0.4 * near); this.join(F.a, F.at, F.va, F.ao, first, dt, 0.12 * near); F.fov = first ? s.fov : F.fov + (s.fov - F.fov) * (1 - Math.exp(-dt * 6)); F.roll = this.opts.reducedMotion ? 0 : first ? s.roll ?? 0 : F.roll + ((s.roll ?? 0) - F.roll) * (1 - Math.exp(-dt * 2.6)); F.live = true; F.glance = !!s.glance; F.k = Math.min(1, F.k + dt / 0.35);
       // The play camera comes round behind it, so that giving back is a step and not a spin, and the stick means what the eye sees.
       if (F.k >= 1 && (!s.glance || s.turn)) { const fx = F.at.x - F.eye.x, fz = F.at.z - F.eye.z, d = angDiff(yawOf(fx, fz), this.yaw); this.yaw += d; this.turned += d; this.yawV = this.pitchV = 0; this.pitch = clamp(Math.atan2(F.at.y - F.eye.y, Math.hypot(fx, fz)) * 0.5, -0.4, 0.3); this.idle = 9; }
@@ -475,6 +482,14 @@ export class Rail {
     for (let i = 0; i < n; i++) { this.yawV += (w * w * clamp(yaw, -0.95, 0.95) * wy - 2 * w * this.yawV) * h; this.pitchV += (w * w * 0.4 * clamp(pitch, -0.6, 0.6) * wp - 2 * w * this.pitchV) * h; yaw -= this.yawV * h; pitch -= this.pitchV * h; this.yaw += this.yawV * h; this.turned += this.yawV * h; this.pitch += this.pitchV * h; }
   }
 
+  /** What the hero's own push does to the lens that follows him: it is thrown back as he sets off, leans into his turns, and swings once past level when he stops. Turning the view by hand is not a push and does none of this. */
+  private heft(vel: V3, share: number, calm: boolean, dt: number) {
+    const H = C.heft, o = this.went2, a = this.pull; if (this.fresh || calm) { o.x = vel.x; o.z = vel.z; a.x.set(0); a.z.set(0); this.trail.set(0); this.lean.x = this.lean.v = this.nod.x = this.nod.v = 0; return { lean: 0, nod: 0, trail: 0 }; }
+    if (dt > 0) { a.x.to((vel.x - o.x) / dt, 0.11, dt); a.z.to((vel.z - o.z) / dt, 0.11, dt); o.x = vel.x; o.z = vel.z; }
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), right = Math.tanh((a.x.x * c - a.z.x * s) / H.at) * share, ahead = Math.tanh(-(a.x.x * s + a.z.x * c) / H.at) * share;
+    this.lean.to(-right * H.lean, H.stiff, H.damp, dt); this.nod.to(ahead * H.nod, H.stiff, H.damp, dt); if (dt > 0) this.trail.to(Math.max(0, ahead) * H.trail, 0.22, dt);
+    return { lean: this.lean.x, nod: this.nod.x, trail: this.trail.x };
+  }
   /** Shake turns the camera and never moves it, so it cannot push the lens through a wall. */
   private shakeAndAim(sim: Sim, p: V3, vp: number, dt: number, fov: number, fall: number, roll: number) {
     const amount = this.opts.reducedMotion ? 0 : this.opts.shake, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
@@ -508,7 +523,7 @@ export class Rail {
   shot(s: Shot, u: number) { const f = frame(s, u); this.film(f.eye, f.look, s.fov ?? 42, u * s.dur, s.from.x * 1.7 + s.from.z * 2.3 + s.look.y); }
   /** Point the film camera: an operator breathing behind the move. `tilt` is extra headroom in radians, `hand` how unsteady the operator is. */
   film(eye: V3, look: V3, fov: number, t: number, seed: number, tilt = 0, hand = 1) {
-    seed = Math.abs(seed) % 10; const k = this.opts.reducedMotion ? 0 : hand, at = this.cam.position.set(eye.x, eye.y, eye.z), to = new Vector3(look.x, look.y, look.z), near = Math.min(1, at.distanceTo(to) / 3);
+    this.jumped = this.filming !== seed; this.filming = seed; seed = Math.abs(seed) % 10; const k = this.opts.reducedMotion ? 0 : hand, at = this.cam.position.set(eye.x, eye.y, eye.z), to = new Vector3(look.x, look.y, look.z), near = Math.min(1, at.distanceTo(to) / 3);
     at.x += sway(t * 0.9, seed) * 0.018 * k * near; at.y += (Math.sin(t * 1.55 + seed) * 0.013 + sway(t * 0.7, seed + 1) * 0.008) * k * near; at.z += sway(t * 0.8, seed + 2) * 0.012 * k * near;
     this.lens(fov); this.cam.rotation.order = 'YXZ'; this.cam.lookAt(to);
     const r = 0.0055 * k * fov / 42; this.cam.rotateX(sway(t * 1.1, seed + 3) * r + tilt); this.cam.rotateY(sway(t * 0.95, seed + 4) * r); this.cam.rotateZ(sway(t * 0.6, seed + 5) * r * 0.8);
@@ -525,6 +540,11 @@ export class Rail {
     const a = { x: p.x, y: p.y + C.head, z: p.z }, d = cam.position.clone().sub(a as Vector3), l = d.length() || 1; d.divideScalar(l); const free = this.probe.hard(a, d, l, C.pad); if (free < l) cam.position.set(a.x + d.x * free, a.y + d.y * free, a.z + d.z * free);
     this.lens(lerp(h.fov, fov, k)); this.fade = Math.max(this.fade * k, smooth((1.1 - Math.min(l, free)) / 0.6));
   }
+}
+/** Underdamped spring toward a goal: it swings once past it and settles. `w` is how stiff, `z` how damped. */
+class Heave {
+  x = 0; v = 0;
+  to(goal: number, w: number, z: number, dt: number) { const n = Math.ceil(dt / 0.006), h = dt / (n || 1); for (let i = 0; i < n; i++) { this.v += (w * w * (goal - this.x) - 2 * z * w * this.v) * h; this.x += this.v * h; } }
 }
 /** Underdamped spring back to zero: a jolt that overshoots once and dies. */
 class Bounce {
