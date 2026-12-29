@@ -2,8 +2,9 @@ import { bell, Biquad, Clip, finish, hash, seamless, seeded, VOWEL, type Buf } f
 import { FOLEY, type Recipe } from './foley.ts';
 import { COMBAT } from './combat.ts';
 import { WORLD } from './world.ts';
+import { BEASTS } from './beasts.ts';
 
-export const RECIPES: Record<string, Recipe> = { ...FOLEY, ...COMBAT, ...WORLD };
+export const RECIPES: Record<string, Recipe> = { ...FOLEY, ...COMBAT, ...WORLD, ...BEASTS };
 export type LoopName = 'pink' | 'brown' | 'white' | 'crackle' | 'rain' | 'boil' | 'grind' | 'pant';
 /** Loop bodies: seconds, loudness, and one channel of sound. Left and right are drawn separately, which is what makes them wide. */
 const LOOPS: Record<LoopName, { dur: number; db: number; make: (c: Clip) => void }> = {
