@@ -35,7 +35,7 @@ export function tower(p: Plan, end: V3) {
   p.check('cp-crown', X + 10, 4, Z - 9.5, 4, 5, [{ do: 'heal' }, { do: 'spawn', group: 'crown' }, { do: 'switch', id: 'rise1', on: true }, { do: 'switch', id: 'risen1', on: true }, { do: 'switch', id: 'risen2', on: true }, { do: 'switch', id: 'risen3', on: true }, { do: 'hint', text: 'The carried dive. Cut as they pass, or parry them out of the air' }]);
   crown(p, X, Z);
   // Whoever is thrown from the crown lands on the setback below it. Holds come up there with the fight, one to a side, or he would have the gusts to cross again.
-  k.slab(X + 4.5, 4, Z + 13.4, 5, 1.6, 7, { id: 'risen1', climb: true, off: true, ...m }); k.slab(X - 13.4, 4, Z + 4.5, 1.6, 5, 7, { id: 'risen2', climb: true, off: true, ...m }); k.slab(X + 3, 4, Z - 13.4, 5, 1.6, 7, { id: 'risen3', climb: true, off: true, ...m });
+  k.slab(X + 4.5, 4, Z + 13.4, 5, 1.6, 7, { id: 'risen1', climb: true, off: true, ...m }); k.slab(X - 13.4, 4, Z + 4.5, 1.6, 5, 7, { id: 'risen2', climb: true, off: true, ...m }); /* Its west end stands clear of the pulpit, or whoever climbs that side comes up under it. */ k.slab(X + 3.6, 4, Z - 13.4, 3.8, 1.6, 7, { id: 'risen3', climb: true, off: true, ...m });
   for (const [x, z] of [[-12.6, 12.6], [0, 12.6], [12.6, 12.6], [12.6, 2]]) k.slab(X + x, 5.1, Z + z, 1.6, 1.6, 1.1, { ...m });
   k.go('fight', X + 4, 4, Z + 2); k.go('fight', X, 4, Z + 2);
   // The keep stands on the north-west corner of the crown.
