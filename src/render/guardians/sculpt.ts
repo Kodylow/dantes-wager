@@ -21,11 +21,19 @@ export interface Sculpt { mesh: SkinnedMesh; bone: Record<string, Bone>; tris: n
 
 const smin = (a: number, b: number, k: number) => { if (k <= 0) return Math.min(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 const smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
-function capsule(o: Blob, x: number, y: number, z: number) {
-  const f = o.flat ?? [1, 1, 1], a = o.a, b = o.b ?? o.a, rb = o.rb ?? o.ra;
-  const bx = (b[0] - a[0]) / f[0], by = (b[1] - a[1]) / f[1], bz = (b[2] - a[2]) / f[2], px = (x - a[0]) / f[0], py = (y - a[1]) / f[1], pz = (z - a[2]) / f[2];
-  const l = bx * bx + by * by + bz * bz, t = l > 0 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / l)) : 0;
-  return (Math.hypot(px - bx * t, py - by * t, pz - bz * t) - (o.ra + (rb - o.ra) * t)) * Math.min(f[0], f[1], f[2]);
+/** Signed distance to a blob, with everything that does not depend on the point worked out once. */
+function capsule(o: Blob) {
+  const [fx, fy, fz] = o.flat ?? [1, 1, 1], [ax, ay, az] = o.a, b = o.b ?? o.a, ra = o.ra, dr = (o.rb ?? o.ra) - ra, m = Math.min(fx, fy, fz);
+  const bx = (b[0] - ax) / fx, by = (b[1] - ay) / fy, bz = (b[2] - az) / fz, l = bx * bx + by * by + bz * bz;
+  return (x: number, y: number, z: number) => {
+    const px = (x - ax) / fx, py = (y - ay) / fy, pz = (z - az) / fz; let t = l > 0 ? (px * bx + py * by + pz * bz) / l : 0; if (t < 0) t = 0; else if (t > 1) t = 1;
+    const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t; return (Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + dr * t)) * m;
+  };
+}
+/** Box outside which a blob is further than `cut` away. */
+function reach(o: Blob, cut: number) {
+  const f = o.flat ?? [1, 1, 1], b = o.b ?? o.a, r = Math.max(o.ra, o.rb ?? o.ra), m = Math.min(...f);
+  return [0, 1, 2].flatMap(i => { const q = (r + cut / m) * f[i]; return [Math.min(o.a[i], b[i]) - q, Math.max(o.a[i], b[i]) + q]; });
 }
 const hex = (c: number): P3 => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255].map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) as P3;
 
@@ -44,8 +52,9 @@ export function sculpt(c: Clay): Sculpt {
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 1), sx = 1, sy = n[0], sz = n[0] * n[1], F = new Float32Array(sz * n[2]).fill(1e3);
   for (const o of [...c.blobs.filter(b => !b.cut), ...c.blobs.filter(b => b.cut)]) {
     const k = o.k ?? 0.2, b = o.b ?? o.a, rb = o.rb ?? o.ra, r: number[][] = [0, 1, 2].map(i => { const m = Math.max(o.ra, rb) * (o.flat?.[i] ?? 1) + k + cell * 3; return [Math.max(0, Math.floor((Math.min(o.a[i], b[i]) - m - lo[i]) / cell)), Math.min(n[i] - 1, Math.ceil((Math.max(o.a[i], b[i]) + m - lo[i]) / cell))]; });
+    const dist = capsule(o);
     for (let z = r[2][0]; z <= r[2][1]; z++) for (let y = r[1][0]; y <= r[1][1]; y++) for (let x = r[0][0]; x <= r[0][1]; x++) {
-      const i = x + y * sy + z * sz, d = capsule(o, lo[0] + x * cell, lo[1] + y * cell, lo[2] + z * cell);
+      const i = x + y * sy + z * sz, d = dist(lo[0] + x * cell, lo[1] + y * cell, lo[2] + z * cell);
       F[i] = o.cut ? smax(F[i], -d, k) : smin(F[i], d, k);
     }
   }
@@ -68,12 +77,16 @@ export function sculpt(c: Clay): Sculpt {
   const at = (x: number, y: number, z: number) => { const gx = Math.max(0, Math.min(n[0] - 1.001, (x - lo[0]) / cell)), gy = Math.max(0, Math.min(n[1] - 1.001, (y - lo[1]) / cell)), gz = Math.max(0, Math.min(n[2] - 1.001, (z - lo[2]) / cell)), xi = gx | 0, yi = gy | 0, zi = gz | 0, u = gx - xi, v = gy - yi, w = gz - zi, i = xi + yi * sy + zi * sz, L = (p: number, q: number, t: number) => p + (q - p) * t; return L(L(L(F[i], F[i + sx], u), L(F[i + sy], F[i + sx + sy], u), v), L(L(F[i + sz], F[i + sx + sz], u), L(F[i + sy + sz], F[i + sx + sy + sz], u), v), w); };
   // Normals from the field, shade from how closed-in a point is, weights from the nearest limbs.
   const boneId = new Map(c.bones.map((b, i) => [b.name, i])), nv = pos.length / 3, nor: number[] = [], col: number[] = [], si: number[] = [], sw: number[] = [], base = hex(c.colour);
-  const solids = c.blobs.filter(b => !b.cut);
+  const solids = c.blobs.filter(b => !b.cut).map(o => { const soft = (o.k ?? 0.2) * 0.5 + cell, bi = boneId.get(o.bone); if (bi === undefined) throw new Error(`no bone ${o.bone}`); return { bi, soft, d: capsule(o), box: reach(o, soft * 3.04), t: o.tint === undefined ? base : hex(o.tint) }; });
   for (let v = 0; v < nv; v++) {
     const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], e = cell; let nx = at(x + e, y, z) - at(x - e, y, z), ny = at(x, y + e, z) - at(x, y - e, z), nz = at(x, y, z + e) - at(x, y, z - e); const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; nor.push(nx, ny, nz);
     let ao = 1; for (const q of [cell * 2, cell * 5, cell * 10]) { const f = at(x + nx * q, y + ny * q, z + nz * q); ao -= Math.max(0, Math.min(1, 1 - f / q)) * 0.3; }
     const w = new Map<number, number>(); let tr = 0, tg = 0, tb = 0, tw = 0;
-    for (const o of solids) { const d = Math.max(0, capsule(o, x, y, z)), g = Math.exp(-((d / ((o.k ?? 0.2) * 0.5 + cell)) ** 2)); if (g < 1e-4) continue; const bi = boneId.get(o.bone); if (bi === undefined) throw new Error(`no bone ${o.bone}`); w.set(bi, Math.max(w.get(bi) ?? 0, g)); const t = o.tint === undefined ? base : hex(o.tint); tr += t[0] * g; tg += t[1] * g; tb += t[2] * g; tw += g; }
+    for (const o of solids) {
+      const B = o.box; if (x < B[0] || x > B[1] || y < B[2] || y > B[3] || z < B[4] || z > B[5]) continue;
+      const q = Math.max(0, o.d(x, y, z)) / o.soft, g = Math.exp(-(q * q)); if (g < 1e-4) continue;
+      w.set(o.bi, Math.max(w.get(o.bi) ?? 0, g)); const t = o.t; tr += t[0] * g; tg += t[1] * g; tb += t[2] * g; tw += g;
+    }
     if (!w.size) { w.set(0, 1); tr = base[0]; tg = base[1]; tb = base[2]; tw = 1; }
     const s = 0.25 + 0.75 * Math.max(0, ao); col.push(tr / tw * s, tg / tw * s, tb / tw * s);
     const top = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, b) => a + b[1], 0); for (let q = 0; q < 4; q++) { si.push(top[q]?.[0] ?? 0); sw.push((top[q]?.[1] ?? 0) / sum); }
