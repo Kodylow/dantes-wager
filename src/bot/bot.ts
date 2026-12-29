@@ -1,5 +1,5 @@
 import { actOf, helpless, impact } from '../sim/combat/fight.ts';
-import type { Input, V3 } from '../sim/types.ts';
+import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
 import { DT, hdist, inZone, rng } from '../sim/math.ts';
@@ -37,6 +37,7 @@ export class Bot {
   private hold(inp: Input, limit = 60) { inp.mx = inp.mz = 0; inp.sprint = inp.jump = false; this.waited += DT; if (this.waited < limit) this.stuck = 0; else this.stuck += DT; }
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
+    if (this.wing(inp)) return;
     const s = this.sim, P = s.player, wp = s.level.route[this.i], hunted = s.chases.some(c => c.on);
     if (!hunted && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < 14 && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
     if (!wp) return;
@@ -118,7 +119,10 @@ export class Bot {
   }
   /** Board a mover when it comes within reach, and stay near its middle until its top gets to `to`. */
   private ride(inp: Input, solid: string, to: V3, r: number) {
-    const s = this.sim, P = s.player, o = s.world.solid(solid)!, top = o.c.y + o.h.y, dx = o.c.x - P.p.x, dz = o.c.z - P.p.z, d = Math.hypot(dx, dz) || 1;
+    const s = this.sim, P = s.player, mine = P.on && P.on.id !== solid ? s.moverOf(P.on.id) : undefined;
+    // Any car of a wheel or a chain of boats will do, so long as it too goes by the place to get off.
+    if (mine?.on) { const c = s.level.solids.find(q => q.id === mine.solid)!; if (mine.mover.path.some(q => Math.hypot(c.c.x + q.x - to.x, c.c.y + q.y + c.h.y - to.y, c.c.z + q.z - to.z) < 0.6)) solid = mine.solid; }
+    const o = s.world.solid(solid)!, top = o.c.y + o.h.y, dx = o.c.x - P.p.x, dz = o.c.z - P.p.z, d = Math.hypot(dx, dz) || 1;
     if (P.state === 'climb') { const c = P.climb!; inp.mx = -c.nx; inp.mz = -c.nz; inp.sprint = true; this.stuck += DT; return; }
     if (P.state !== 'ground') { inp.mx = dx / d; inp.mz = dz / d; return; }
     if (P.on?.id === solid) {
@@ -132,6 +136,31 @@ export class Bot {
       this.hold(inp); if (walk) { inp.mx = dx / d; inp.mz = dz / d; } return;
     }
     this.stuck += DT; inp.mx = dx / d; inp.mz = dz / d; inp.sprint = gap > 1; if (climbs) { const g = s.world.ground(P.p.x + dx / d * 0.5, P.p.z + dz / d * 0.5, P.p.y + 0.5, 0.05); inp.sprint = true; inp.jump = (!g || gap < 1.6) && this.n % 4 < 2; }
+  }
+  /** On the wind, or on the way to it. */
+  private wing(inp: Input): boolean {
+    const s = this.sim, P = s.player, F = s.flight; let wp = s.level.route[this.i]; if (!wp || wp.mode !== 'fly' && P.state !== 'fly') return false;
+    const mid = { x: P.p.x, y: P.p.y + 0.9, z: P.p.z };
+    if (P.state !== 'fly') {
+      // Go to where a stream passes nearest, favouring one that goes on to the point, and press.
+      let to: V3 | null = null, bs = Infinity; for (const a of F.airs) if (s.isOn(a.st.id)) { const q = a.near(mid); if (!q) continue; const on = a.near({ ...wp.p, y: wp.p.y + 0.9 }, Infinity, q.s), k = q.d + (on ? on.d : 30) * 2; if (k < bs) { bs = k; to = a.point(q.s); } }
+      if (!to) return false; const dx = to.x - P.p.x, dz = to.z - P.p.z, d = Math.hypot(dx, dz) || 1;
+      if (P.state === 'ground') { const g = s.world.ground(P.p.x + dx / d * 0.7, P.p.z + dz / d * 0.7, P.p.y + 0.5, 0.05), near = !!F.reach(mid, T.fly.reach - 0.2); this.stuck += DT; if (near) { inp.jump = this.n % 6 < 2; return true; } if (!g || g.y < P.p.y - 5) inp.jump = this.n % 30 < 2; }
+      inp.mx = dx / d; inp.mz = dz / d; inp.sprint = d > 2; return true;
+    }
+    const a = F.air!, back = (w: RoutePoint) => { const q = a.near({ ...w.p, y: w.p.y + 0.9 }, Infinity, F.s); return !q || q.s <= F.s + 0.5; };
+    // Points flown past are done with.
+    while (wp?.mode === 'fly' && (Math.hypot(wp.p.x - P.p.x, wp.p.y - P.p.y, wp.p.z - P.p.z) < (wp.r ?? 2.5))) { this.advance(); wp = s.level.route[this.i]; } if (!wp) return true;
+    const dx = wp.p.x - P.p.x, dz = wp.p.z - P.p.z, d = Math.hypot(dx, dz) || 1, dy = wp.p.y - P.p.y, m = d + Math.abs(dy); if (m < this.best - 0.05) { this.best = m; this.stuck = 0; } else this.stuck += DT;
+    if (wp.mode !== 'fly') {
+      const got = d < T.fly.leap.far && F.aim(dx / d, dz / d); if (got && got.ledge && hdist(got.to, wp.p) < 2.5 && Math.abs(got.to.y - wp.p.y) < 1) { inp.mx = dx / d; inp.mz = dz / d; inp.jump = this.n % 4 < 2; return true; }
+    }
+    const q = a.near({ ...wp.p, y: wp.p.y + 0.9 }, Infinity, F.s);
+    if (wp.mode === 'fly' && (back(wp) || q!.d > a.radius + (wp.r ?? 2.5) * 0.8)) { const got = F.aim(dx / d, dz / d); if (got && !got.ledge && hdist(got.to, wp.p) < d) { inp.mx = dx / d; inp.mz = dz / d; inp.jump = this.n % 4 < 2; return true; } }
+    // Lean so as to be on the right side when the stream passes the point; hold back while it is far.
+    const at = a.point(q?.s ?? F.s), f = a.frame(q?.s ?? F.s, P.yaw), ox = wp.p.x - at.x, oy = wp.p.y + 0.9 - at.y, oz = wp.p.z - at.z, lim = a.radius - 1, fork = F.airs.some(o => o !== a && s.isOn(o.st.id) && (o.near({ ...wp.p, y: wp.p.y + 0.9 }, wp.r ?? 2.5)) && o.near(mid, a.radius)), cl = (x: number) => Math.max(-lim, Math.min(lim, x));
+    const side = cl(ox * f.r.x + oy * f.r.y + oz * f.r.z) - F.side, up = cl(ox * f.u.x + oy * f.u.y + oz * f.u.z) - F.up, now = a.frame(F.s, P.yaw), h = Math.hypot(now.t.x, now.t.z), gx = fork ? Math.sign(side) : Math.max(-1, Math.min(1, (side - F.vSide * 0.25) / 1.2)), gy = Math.max(-1, Math.min(1, (up - F.vUp * 0.25) / 1.2));
+    const hx = h > 0.05 ? now.t.x / h : -Math.sin(P.yaw), hz = h > 0.05 ? now.t.z / h : -Math.cos(P.yaw); inp.mx = now.r.x * gx + hx * gy; inp.mz = now.r.z * gx + hz * gy; return true;
   }
   private sway(inp: Input) { inp.mx = this.n % 90 < 45 ? 1 : -1; this.waited += DT; if (this.waited < 300) this.stuck = 0; }
   /** Parry an arrow about to land, whatever else is going on. */

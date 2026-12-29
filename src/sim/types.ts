@@ -1,5 +1,7 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
 import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/moves.ts';
+import type { Stream } from './flight.ts';
+export type { Stream };
 export interface V3 { x: number; y: number; z: number }
 
 /** A yaw-rotated box: the only collision primitive. `c` centre, `h` half extents. */
@@ -37,7 +39,8 @@ export interface Mover {
 }
 /** Timed damage: rest, then warn, then on, repeating. `rest: 0, warn: 0` burns always. */
 export interface Hazard {
-  id: string; zone: Zone; kind: 'jet' | 'sand'; warn: number; on: number; rest: number; phase: number; dps: number;
+  /** gaze: hurts whoever can be seen from `from`, or everyone in the zone without it. The level draws it. */
+  id: string; zone: Zone; kind: 'jet' | 'sand' | 'gaze'; from?: V3; warn: number; on: number; rest: number; phase: number; dps: number;
   /** Only hurts feet on the floor: leaping and climbing are safe. */
   ground?: boolean;
   off?: boolean;
@@ -70,6 +73,8 @@ export interface Chase {
 /** Things that can be taken from the player by the story or by cold. `assist` is the aimed freerun leap. */
 export type Verb = 'sprint' | 'attack' | 'assist' | 'jump' | 'parry' | 'dodge' | 'climb' | 'sense';
 
+/** How heavy the player is in the air inside `zone`: `g` from 0.25 to 1. The lightest zone wins. Runs and jumps start as fast as ever, so leaps go higher and further. */
+export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
 export interface Wind { zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
@@ -103,8 +108,8 @@ export interface Trigger {
   actions: Action[];
 }
 
-/** ride: get onto solid `on` and stay until its top reaches `p`. wait: stand at `p` until trigger, siege or chase `until` has fired. warm: stand at `p` until thawed. */
-export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust' | 'ride' | 'wait' | 'warm';
+/** ride: get onto solid `on` and stay until its top reaches `p`. fly: ride the wind past `p`, getting on where a stream is near; the first point of another kind after it is where to leap out to. wait: stand at `p` until trigger, siege or chase `until` has fired. warm: stand at `p` until thawed. */
+export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust' | 'ride' | 'wait' | 'warm' | 'fly';
 /** The authored critical path. The bot must finish the level by following it with ordinary input. */
 export interface RoutePoint { p: V3; mode: RouteMode; r?: number; on?: string; until?: string }
 
@@ -115,7 +120,7 @@ export interface Level {
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
-  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[];
+  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
 }
 
 /** Player intent for one tick. Move is in world space, so replays do not depend on the camera. Buttons are held state. */
@@ -131,12 +136,12 @@ export interface Input {
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
-export type PlayerState = 'ground' | 'air' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'finish' | 'hurt' | 'dead';
+export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'finish' | 'hurt' | 'dead';
 export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'held' | 'fall' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade';
+export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge';
 export type SimEvent = { p: V3 } & (
@@ -154,4 +159,4 @@ export type SimEvent = { p: V3 } & (
   | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean }
   | { t: 'siege'; id: string; phase: 'start' | 'wave' | 'over' } | { t: 'chase'; id: string; phase: 'start' | 'caught' | 'escaped' });
 export type HazardPhase = 'rest' | 'warn' | 'on';
-export type DeathCause = '' | 'fall' | 'blow' | 'crush' | 'burn' | 'mire' | 'caught' | 'script';
+export type DeathCause = '' | 'fall' | 'blow' | 'crush' | 'burn' | 'mire' | 'caught' | 'gaze' | 'script';

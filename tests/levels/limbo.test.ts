@@ -29,14 +29,15 @@ describe('limbo', () => {
   });
   it('lets anyone who comes down in the wrong part of a court walk round to its obstacle', () => {
     const start = [0, 14, 70, 145, 212, 293], r = [0, 142, 122, 100, 79, 53];
-    for (const [i, back] of SPURS.filter((_, j) => j % 2)) {
-      const from = back > start[i] ? back - 360 : back, route: Level['route'] = []; for (let a = from + 3; a < start[i] - 4; a += 6) route.push({ p: pol(a, r[i], 0, H[i]), mode: 'run', r: 2.5 }); route.push({ p: pol(start[i], r[i], 0, H[i]), mode: 'run' });
+    for (const [i, back] of SPURS.filter((_, j) => j % 3 === 1)) {
+      const from = back > start[i] ? back - 360 : back, route: Level['route'] = []; for (let a = from + 3; a < start[i] - 2; a += 4) route.push({ p: pol(a, r[i], 0, H[i]), mode: 'run', r: 2.5 }); route.push({ p: pol(start[i], r[i], 0, H[i]), mode: 'run' });
       const l: Level = { ...limbo, spawn: route[0].p, route, triggers: [{ id: 'there', zone: { c: route.at(-1)!.p, h: { x: 3, y: 3, z: 3 } }, actions: [{ do: 'next', level: 'end' }] }] }, q = play(new Sim(l, 1), EXPERT, 1, 300);
       expect(q.ok, `court ${i} ${JSON.stringify(q)}`).toBe(true);
     }
   }, 60_000);
   it('has no enemies and no anger', () => { expect(limbo.enemies).toHaveLength(0); expect(limbo.ire).toBe(false); });
   it('needs the wind: the organ cannot be crossed in still air', () => { const r = play(new Sim({ ...limbo, winds: [] }, 1), EXPERT, 1, 400); expect(r.ok).toBe(false); }, 60_000);
+  it('needs the lines: no leap joins the points of the star', () => { const r = play(new Sim({ ...limbo, triggers: limbo.triggers.map(t => t.id.startsWith('point') ? { ...t, actions: [{ do: 'checkpoint' as const }] } : t) }, 1), EXPERT, 1, 400); expect(r.ok).toBe(false); expect(limbo.route[r.reached].p.y).toBe(H[4] + 10); }, 60_000);
   it('has a secret that can be climbed to', () => {
     const l: Level = { ...limbo, spawn: secret.route[0].p, route: secret.route, triggers: upTo('none', [{ id: 'top', zone: { c: pol(APART.a, APART.r + 1, 0, APART.y + 1), h: { x: 3, y: 1.5, z: 3 } }, actions: [{ do: 'next', level: 'end' }] }]) };
     for (let s = 1; s <= 5; s++) { const r = play(new Sim(l, s), EXPERT, s, 200); expect(r.ok, JSON.stringify(r)).toBe(true); }

@@ -58,4 +58,30 @@ describe('lust', () => {
     const s = begin(); expect(s.player.p.y).toBeCloseTo(SUMMIT.y); for (let i = 0; i < 60 * 30; i++) s.step(NO_INPUT); expect(Math.hypot(s.player.p.x - gone.x, s.player.p.z - gone.z)).toBeLessThan(1); expect(s.deaths).toBe(0);
     const q = begin(); let dives = 0; for (let i = 0; i < 60 * 40; i++) { const up = q.player.p.y > 40; for (const e of q.step(up ? { ...NO_INPUT, mx: -1, jump: i % 20 === 0 && q.player.p.x < SUMMIT.x - 6 } : NO_INPUT)) if (e.t === 'dive') dives++; } expect(dives).toBe(1);
   });
+  it('gives shadow from Minos at every stele, and none between', () => {
+    const lit = lust.hazards.filter(h => h.id.startsWith('gaze')), inside = (x: number, y: number, z: number) => lit.some(h => Math.abs(x - h.zone.c.x) < h.zone.h.x && Math.abs(y - h.zone.c.y) < h.zone.h.y && Math.abs(z - h.zone.c.z) < h.zone.h.z);
+    const stelae = lust.solids.filter(s => s.id.startsWith('stele')); expect(stelae.length).toBe(5); for (const s of stelae) expect(inside(s.c.x, -36, -121.5)).toBe(false);
+    for (let i = 1; i < stelae.length; i++) expect(inside((stelae[i].c.x + stelae[i - 1].c.x) / 2, -36, -121.5)).toBe(true);
+  });
+  it('lets a player stand behind every stele, and on the nape, for a minute', () => {
+    for (const s of [...lust.solids.filter(q => q.id.startsWith('stele')).map(q => ({ x: q.c.x, y: -37, z: -121.4 })), ...lust.solids.filter(q => q.id === 'plate2').map(q => ({ x: q.c.x, y: q.c.y + q.h.y, z: q.c.z }))]) { const sim = new Sim({ ...lust, spawn: s, enemies: [], triggers: [] }, 1); for (let i = 0; i < 3600; i++) sim.step(NO_INPUT); expect(sim.player.hp).toBe(100); }
+  });
+  it('sends the tail back for whoever falls from it', () => {
+    const tip = lust.solids.find(q => q.id === 'tail-tip')!, sim = new Sim({ ...lust, spawn: { x: tip.c.x, y: tip.c.y + tip.h.y, z: tip.c.z }, enemies: [], triggers: lust.triggers.filter(t => t.id === 'tail-wakes') }, 1);
+    for (let i = 0; i < 60 * 5; i++) sim.step(NO_INPUT); expect(sim.player.p.z).toBeGreaterThan(-140); for (let i = 0; i < 60 * 3; i++) sim.step({ ...NO_INPUT, mz: -1 }); for (let i = 0; i < 60 * 30 && !sim.deaths; i++) sim.step(NO_INPUT); expect(sim.deaths).toBe(1);
+    for (let i = 0; i < 180; i++) sim.step(NO_INPUT); expect(sim.isOn('tail-ride') || Math.abs(sim.movers[0].c.z - tip.c.z) < 1).toBe(true);
+  });
+  it('has no short way from the tail to his shoulders', () => {
+    const past = (id?: string) => !!id && /^(plate|behind|band|pauldron)/.test(id), from = lust.solids.filter(q => /^(capital|tail2\d|tail3\d|tail-tip)$/.test(q.id));
+    for (const q of from) for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, sim = new Sim({ ...lust, spawn: { x: q.c.x, y: q.c.y + q.h.y, z: q.c.z }, enemies: [], hazards: [], triggers: [] }, 1); for (let i = 0; i < 200 && !sim.deaths; i++) { sim.step({ ...NO_INPUT, mx: Math.sin(r), mz: Math.cos(r), sprint: true, jump: i % 40 === 39 }); expect(past(sim.player.on?.id), `${q.id} ${a}`).toBe(false); } }
+  });
+  it('does not let a runner through under his eye', () => {
+    let clean = 0; const n = 28; for (let k = 0; k < n; k++) { const sim = new Sim({ ...lust, spawn: { x: -21.5, y: -37, z: -121.4 }, enemies: [], triggers: [] }, 1); for (let i = 0; i < k * 12; i++) sim.step(NO_INPUT); for (let i = 0; i < 480 && sim.player.p.x < 17; i++) sim.step({ ...NO_INPUT, mx: 1, sprint: true }); if (sim.player.p.x >= 17 && !sim.deaths && sim.player.hp > 90) clean++; } expect(clean / n).toBeLessThan(0.2);
+  });
+  it('lets a player on the gallery drop on the watch below', () => {
+    const e = lust.enemies.find(q => q.id === 'watch1')!, g = lust.solids.find(q => q.id === 'gallery')!;
+    const s = new Sim({ ...lust, spawn: { x: e.p.x, y: g.c.y + g.h.y, z: g.c.z + g.h.z - 0.5 }, enemies: [e], hazards: [], triggers: [] }, 1); let hit = 0;
+    for (let i = 0; i < 60 * 20 && !hit; i++) for (const q of s.step({ ...NO_INPUT, attack: !!s.takedown() })) if (q.t === 'takedown') hit++;
+    for (let i = 0; i < 90; i++) s.step(NO_INPUT); expect(hit).toBe(1); expect(s.enemies[0].state).toBe('dead'); expect(s.player.p.y).toBeCloseTo(e.p.y, 1); expect(s.deaths).toBe(0);
+  });
 });

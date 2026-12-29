@@ -32,7 +32,7 @@ export const T = {
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** Driven into stone or a friend faster than `speed`. */
-  slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7 },
+  slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },
   hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
   hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
@@ -57,7 +57,7 @@ export const T = {
   hp: 100, regenDelay: 5, regen: 9, senseR: 40,
   ire: { clean: 2, swing: 9, whiff: 8, blocked: 14, hurt: 12, parry: 55, evade: 0.35, idle: 5, sullen: 15, low: 35, high: 78, wrathDur: 5 },
   enemy: {
-    umbra: { hp: 188, poise: 150, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
+    umbra: { hp: 194, poise: 150, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
     brute: { hp: 300, poise: 230, r: 0.65, speed: 3.1, reach: 2.9, dmg: 26, windup: 0.95, recover: 1.1, unblockable: true, sight: 15 },
     archer: { hp: 44, poise: 40, r: 0.4, speed: 3, reach: 18, dmg: 16, windup: 0.95, recover: 1.5, unblockable: false, sight: 26 },
     hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
@@ -69,6 +69,10 @@ export const T = {
   cold: { sprint: 0.3, attack: 0.55, assist: 0.8, slow: 0.4, thaw: 0.25, fade: 0.1 },
   /** Below this headroom under something closing on you, you are crushed. */
   crush: 1.1,
+  /** Riding a stream of air. `reach`: how far beyond its edge a press on the ground takes hold. `lean`: speed across it. `sticky`: how much nearer another stream must be to take you. `head`: cosine beyond which stone is met head on. */
+  fly: { radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
+  /** A press this long after a gust has died still counts as made on it. */
+  lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
   rhythm: { first: 1.1, beat: 0.5, lull: 1.2, vary: 1, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5 },

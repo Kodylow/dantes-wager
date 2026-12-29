@@ -7,7 +7,7 @@
 import { at, Kit } from '../kit.ts';
 import type { RouteMode, Solid, V3, Zone } from '../../sim/types.ts';
 
-export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'stair' | 'relic' | 'spur' | 'line' | 'true' | 'false' | 'stump' | 'bead' | 'solid' | 'step' | 'unseen';
+export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'panel' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'ray' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'stair' | 'relic' | 'spur' | 'line' | 'true' | 'false' | 'stump' | 'bead' | 'solid' | 'step' | 'unseen';
 export interface Look { s: Solid; style: Style; ring: number }
 
 /** Outer radius of each wall, and the height of the court inside it. Index 0 is the ground outside. */
@@ -26,13 +26,15 @@ export const looks: Look[] = [];
 let ring = 0;
 type Opt = { climb?: boolean; id?: string; yaw?: number; off?: boolean };
 /** What it sounds like underfoot. The level draws its own stone, so every solid is hidden. */
-const SKIN: Partial<Record<Style, string>> = { ground: 'earth', verge: 'rock', apart: 'rock', tree: 'bark', dead: 'bark', prow: 'bark', letter: 'marble', prism: 'marble', number: 'marble', planet: 'iron', stone: 'iron', pipe: 'iron' };
+const SKIN: Partial<Record<Style, string>> = { ground: 'earth', verge: 'rock', apart: 'rock', tree: 'bark', dead: 'bark', prow: 'bark', letter: 'marble', panel: 'marble', prism: 'marble', ray: 'iron', number: 'marble', planet: 'iron', stone: 'iron', pipe: 'iron' };
 /** Block whose top is `y`, `w` along the ring by `d` across it, reaching down `h`. */
 export function block(style: Style, a: number, r: number, t: number, y: number, w: number, d: number, h: number, o: Opt = {}): Solid {
   const p = pol(a, r, t, y), s = k.slab(p.x, y, p.z, w, d, h, { climb: o.climb, id: o.id, off: o.off, yaw: rad(a) + (o.yaw ?? 0), skin: SKIN[style] ?? 'masonry' });
   s.hidden = true; looks.push({ s, style, ring }); return s;
 }
 const go = (mode: RouteMode, a: number, r: number, t: number, y: number, rr?: number) => { const p = pol(a, r, t, y); k.go(mode, p.x, y, p.z, rr); };
+/** The floor just inside gate `i`: where you come down, and where a stray goes back to. */
+const landing = (i: number, t: number) => go('run', G[i], R[i] - THICK - 4, t, H[i], 2);
 export const zoneAt = (a: number, r: number, t: number, y: number, w: number, h: number): Zone => ({ c: pol(a, r, t, y + h / 2 - 0.3), h: at(w / 2, h / 2, w / 2) });
 
 // ---------------------------------------------------------------- the hill, its courts and its walls
@@ -81,12 +83,15 @@ export const BEADS: { a: number; r: number; y: number }[] = [];
 export const LETTERS: [string, number][] = [['L', -29], ['I', -21.6], ['T', -15.6], ['t', -6], ['E', 4], ['R', 13], ['A', 20.4]];
 ring = 1;
 block('wall', 0, 148.25, 0, wallTop(1), 66, 3.5, wallTop(1));
+/** A dark ground behind each letter, a little lower and shallower: a slip lands on it, and there is no pocket under an arm to be caught in. */
+for (const [g, x] of LETTERS) { const G = GLYPH[g], top = Math.max(...G.map(s => s[3])), right = Math.max(...G.map(s => s[1])); block('panel', 0, 151.3, x + right / 2, g === 'L' ? 1.5 : top - 1.4, right - 0.5, 2.6, g === 'L' ? 1.5 : top - 1.4, { climb: g !== 'L' }); }
 for (const [g, x] of LETTERS) for (const [l, r, b, t] of GLYPH[g]) block('letter', 0, 151.6, x + (l + r) / 2, t, r - l, 3.2, t - b, { climb: t > 1.6 });
 go('run', 0, 157, -28, 0); go('climb', 0, 151.6, -28, 8.6);
 go('run', 0, 151.6, -20.5, 7.6); go('run', 0, 151.6, -14.6, 8.6); go('run', 0, 151.6, -10.6, 8.6); go('run', 0, 151.6, -5, 7.8); go('run', 0, 151.6, -1, 7.8);
 go('run', 0, 151.6, 5, 9.2); go('run', 0, 151.6, 8.6, 9.2); go('run', 0, 151.6, 14, 10); go('run', 0, 151.6, 17, 10); go('run', 0, 151.6, 23.6, 10.5);
-go('run', 0, 148.2, 23.6, wallTop(1));
+go('run', 0, 148.2, 23.6, wallTop(1)); landing(1, 23.6);
 
+/** Each court is closed by three: behind where you come in, before the gate it leads to, and just past that gate. A slip never costs a walk round the ring. */
 /** A wall across a court from ring to ring, as high as the outer wall: the only way on is up what stands before it. Its tower closes the wall walk too. */
 export const SPURS: [number, number][] = [];
 const spur = (i: number, a: number) => {
@@ -99,8 +104,8 @@ const gap = (r: number, m: number) => m / r / Math.PI * 180;
 {
   // Lines of writing, each a little higher on the page, with the spaces between the words left open
   const r = 139; let a = 21; go('run', 14, r, 0, H[1]);
-  for (const [up, w, d] of [[1.1, 6, 1.8], [1.9, 9, 1.6], [2.7, 4, 1.6], [3.4, 11, 1.5], [3.9, 5, 1.8]]) { a += gap(r, w / 2); block('line', a, r, 0, H[1] + up, w, d, up); go('run', a - gap(r, w / 2 - 1), r, 0, H[1] + up); go('run', a + gap(r, w / 2 - 1), r, 0, H[1] + up); a += gap(r, w / 2 + 3.6); }
-  spur(1, a + 0.4); over(1, a + 0.4, r); spur(1, 300);
+  for (const [up, w, d] of [[1.1, 6, 1.8], [1.9, 9, 1.6], [2.7, 4, 1.6], [3.4, 11, 1.5], [3.9, 5, 1.8]]) { a += gap(r, w / 2); block('line', a, r, 0, H[1] + up, w, d, up, { climb: up > 2.6 }); go('run', a - gap(r, w / 2 - 1), r, 0, H[1] + up); go('run', a + gap(r, w / 2 - 1), r, 0, H[1] + up); a += gap(r, w / 2 + 3.6); }
+  spur(1, a + 0.4); over(1, a + 0.4, r); spur(1, 346); spur(1, 72);
 }
 
 // ---------------------------------------------------------------- II. Logic: the tree that divides by two. One limb bears; one is cut
@@ -115,7 +120,7 @@ ring = 2;
   go('climb', a, r - 5.4, 0.4, b + 11.6);
   block('tree', a, r - 5.6, -6.8, wallTop(2) + 0.3, 2.8, 2.8, 6.6, { climb: true }); block('dead', a, r - 5.2, 7.6, b + 14.6, 2.6, 2.6, 3);
   go('climb', a, r - 5.6, -6.8, wallTop(2) + 0.3);
-  go('run', a, R[2] - 1.5, -6.8, wallTop(2));
+  go('run', a, R[2] - 1.5, -6.8, wallTop(2)); landing(2, -6.8);
 }
 {
   // Propositions, in pairs: the true one stands on its ground, the false one on a pillar that has been cut through. Its stump will not take you on.
@@ -127,7 +132,7 @@ ring = 2;
     const lie = block('false', a, r - side * 2.3, 0, y, w, w, 0.9, { id: `false${i}` }); lie.lie = { delay: 0.55, back: 5 }; block('stump', a, r - side * 2.3, 0, y - 1.7, w * 0.8, w * 0.8, y - 1.7 - H[2]);
     go('run', a, r + side * 2.3, 0, y);
   });
-  a += gap(r, 6.4); spur(2, a); over(2, a, r); spur(2, 10);
+  a += gap(r, 6.4); spur(2, a); over(2, a, r); spur(2, 50); spur(2, 149);
 }
 
 // ---------------------------------------------------------------- III. Rhetoric: ships' beaks from the speakers' platform, then a leap on trust
@@ -145,7 +150,7 @@ export const ROSTRA = { a: G[3], r: 112.5, t: 14, y: H[2] + 23 };
   // The benches of an assembly, empty: four tiers, taken at a run.
   const r = 95, a = 160; go('run', 145, r, 0, H[3]);
   for (let i = 0; i < 4; i++) { const t = -12.2 + i * 3; block('step', a, r, t, H[3] + 1.1 * (i + 1), 3, 10, 1.1 * (i + 1)); go('run', a, r, t, H[3] + 1.1 * (i + 1)); }
-  spur(3, a); over(3, a, r); spur(3, 100); go('run', 186, 97.5, 0, H[3]); go('run', 194, 97, 0, H[3]);
+  spur(3, a); over(3, a, r); spur(3, 132); spur(3, 226); go('run', 186, 97.5, 0, H[3]); go('run', 194, 97, 0, H[3]);
 }
 
 // ---------------------------------------------------------------- IV. Arithmetic: gaps of two, three, four, five, six; then back again
@@ -157,7 +162,7 @@ ring = 4;
   t -= w + 7;
   y += 0.1; block('number', a, 91, t, y, w, w, y - b); go('run', a, 91, t, y);
   for (let n = 6; n >= 2; n--) { t -= w + n; y += n > 3 ? 0.85 : 1; block('number', a, 91, t, y, w, w, y - b); go('run', a, 91, t, y); }
-  go('run', a, R[4] - 1.5, t, wallTop(4));
+  go('run', a, R[4] - 1.5, t, wallTop(4)); landing(4, t);
 }
 {
   // An abacus: three beads that never stop being counted across.
@@ -168,27 +173,32 @@ ring = 4;
     a += gap(r, 7.6); y += 0.4; const s = block('bead', a, r, 0, y, 4, 6.4, 1.2, { id: `bead${i}` }), c = pol(a, r), p = (q: number) => { const e = pol(a, r + q); return at(e.x - c.x, 0, e.z - c.z); };
     BEADS.push({ a, r, y }); k.ride(k.mover(s, i % 2 ? [p(-2), p(2)] : [p(2), p(-2)], { id: `count${i}`, speed: 0.7 + i * 0.1, pause: 0.5 }), i === 1 ? 0 : 1, 2.2);
   }
-  a += gap(r, 6.6); spur(4, a); over(4, a, r); spur(4, 160);
+  a += gap(r, 6.6); spur(4, a); over(4, a, r); spur(4, 191); spur(4, 294);
 }
 
-// ---------------------------------------------------------------- V. Geometry: five pillars, visited in the order that draws a star
+// ---------------------------------------------------------------- V. Geometry: five points, and the lines between them, drawn as you reach each one
 ring = 5;
-export const STAR = { a: G[5], r: 75, rho: 4.4 };
+export const STAR = { a: G[5], r: 74.7, rho: 6.4 };
+/** The five points in the order that draws a star, and the line that each one draws. No leap is long enough to do without it. */
+export const POINTS: { t: number; r: number; y: number }[] = [];
+export const RAYS: { id: string; from: V3; to: V3 }[] = [];
 {
-  const { a, r, rho } = STAR, b = H[4], tops = [9, 10, 11, 12, 13], P = [0, 1, 2, 3, 4].map(i => { const q = rad(90 + 72 * ((i * 2) % 5) - 36); return { t: Math.cos(q) * rho, r: r + Math.sin(q) * rho }; });
-  go('run', a, r + 6.5, -7, b);
-  P.forEach((p, i) => {
-    const q = i ? P[i - 1] : { t: -7, r: r + 6.5 }, yaw = Math.atan2(q.t - p.t, q.r - p.r);
-    block('prism', a, p.r, p.t, b + tops[i], 2.6, 2.6, tops[i], { climb: i === 0, yaw }); go(i ? 'run' : 'climb', a, p.r, p.t, b + tops[i]);
+  const { a, r, rho } = STAR, b = H[4];
+  [9, 10, 11, 12, 13].forEach((up, i) => { const q = rad(54 + 144 * i); POINTS.push({ t: Math.cos(q) * rho, r: r + Math.sin(q) * rho, y: b + up }); });
+  go('run', a, r - 0.4, -13, b); go('run', a, r + 3.4, 0, b);
+  POINTS.forEach((p, i) => {
+    const q = i ? POINTS[i - 1] : { t: 0, r: r + 3.4 }, n = POINTS[(i + 1) % 5], L = Math.hypot(n.t - p.t, n.r - p.r) - 2.4, id = `ray${i}`;
+    block('prism', a, p.r, p.t, p.y, 2.6, 2.6, p.y - b, { climb: i === 0, yaw: Math.atan2(q.t - p.t, q.r - p.r) }); go(i ? 'run' : 'climb', a, p.r, p.t, p.y);
+    block('ray', a, (p.r + n.r) / 2, (p.t + n.t) / 2, p.y, 0.8, L, 0.3, { id, off: true, yaw: Math.atan2(n.t - p.t, n.r - p.r) }); RAYS.push({ id, from: pol(a, p.r, p.t, p.y), to: pol(a, n.r, n.t, p.y) });
   });
-  go('run', a, R[5] - 1.5, P[4].t, wallTop(5));
+  go('run', a, R[5] - 1.5, POINTS[4].t, wallTop(5)); landing(5, POINTS[4].t);
 }
 {
   // The first of the solids, cut to be climbed: a pyramid of four courses, halved.
   const r = 56.5, a = 306; go('run', 293, r, 0, H[5]);
   for (let i = 0; i < 4; i++) { const w = 9.4 - i * 1.7; block('solid', a, r, 4.7 - w / 2, H[5] + 1 + i, w, 9.4 - i * 2, 1 + i); }
   for (let i = 0; i < 4; i++) go('run', a + gap(r, i === 3 ? 3 : i * 1.7 - 3.8), r, 0, H[5] + 1 + i);
-  const b = a + gap(r, 6.6); spur(5, b); over(5, b, r); spur(5, 240);
+  const b = a + gap(r, 6.6); spur(5, b); over(5, b, r); spur(5, 276); spur(5, 378);
 }
 
 // ---------------------------------------------------------------- VI. Music: the pipes, and the sighs that sound them

@@ -3,7 +3,9 @@ import type { GuardianEvent } from '../sim/guardians/types.ts';
 import { SCENES } from '../story/index.ts';
 import { direct, scoresOf } from './score/director.ts';
 import { beatOf, clipsOf } from './sfx/beasts.ts';
+import { air, contact, room, WEIGHTS, type Contact, type Who } from './sfx/blows.ts';
 import type { EnemyKind, SimEvent, V3 } from '../sim/types.ts';
+import { HERO, type HeroMoveId } from '../sim/combat/moves.ts';
 import { T } from '../sim/tuning.ts';
 import { Music } from './music.ts';
 import { scoreOf } from './score/scores.ts';
@@ -25,7 +27,7 @@ const CLIMB = [1, 9 / 8, 4 / 3, 3 / 2, 16 / 9, 2];
 /** The bells are cast in D; this retunes them to the level's score, by at most a tritone. */
 const tune = (id: string) => { const d = ((scoreOf(id).tonic - 38) % 12 + 12) % 12; return 2 ** ((d > 6 ? d - 12 : d) / 12); };
 
-/** All sound is synthesised with WebAudio. `start` must run inside a user gesture. Reads the sim; never changes it. */
+/** Sound is synthesised with WebAudio, except the blows of a fight, which are built from recordings (see sfx/blows.ts and takes/). `start` must run inside a user gesture. Reads the sim; never changes it. */
 export class Audio {
   private bank: Bank | null = null; private k: Rack | null = null; private id = 'gym'; private vol = 1; private key = 1; private queue: SimEvent[] = []; private look: { yaw: number; p?: V3 } | null = null;
   private tick = -1; private still = 0; private state = ''; private foes = new Map<string, { state: string; walk: number }>(); private streak = 0; private lastParry = -99; private heart = 0; private yaw = 0; private intensity = 0; private clothAt = 0; private shiver = 0; private rolling = new Map<string, boolean>();
@@ -34,11 +36,11 @@ export class Audio {
   /** Safe to call again: resumes after the browser has suspended us. A context can be passed in for offline rendering. */
   start(ctx?: AudioContext) {
     if (this.k) { if (this.k.ctx.state === 'suspended') void this.k.ctx.resume(); return; }
-    const own = !ctx; ctx ??= new AudioContext({ latencyHint: 'interactive' }); const bank = this.bank = own ? this.bank ?? new Bank() : new Bank(false), mix = new Mixer(ctx, bank), beds = new Beds(mix), voices = new Voices(mix), music = new Music(ctx, mix.bus.music); this.k = { ctx, mix, beds, voices, music }; mix.volume(this.vol); this.enter();
+    const own = !ctx; ctx ??= new AudioContext({ latencyHint: 'interactive' }); const bank = this.bank = own ? this.bank ?? new Bank() : new Bank(false), mix = new Mixer(ctx, bank), beds = new Beds(mix), voices = new Voices(mix), music = new Music(ctx, mix.bus.music); this.k = { ctx, mix, beds, voices, music }; mix.volume(this.vol); void bank.record(ctx); this.enter();
     if (!own) return; const live = ctx; if (live.state === 'suspended') void live.resume(); document.addEventListener('visibilitychange', () => void (document.hidden ? live.suspend() : live.resume()));
   }
   level(id: string) { this.id = id; this.key = tune(id); this.queue = []; this.foes.clear(); this.rolling.clear(); this.state = ''; this.streak = 0; this.tick = -1; this.beasts = []; this.film = null; this.fought = 0; this.lastDanger = -99; this.warmed = ''; this.bank ??= new Bank(); this.enter(); }
-  private enter() { const k = this.k; if (k) { k.voices.hush(); k.beds.set(this.id); k.music.scene(null); k.music.level(this.id); } this.bank?.warm([ 'parry', ...['step_rock', 'step_stone', `step_${surfaceOf(undefined, this.id)}`].filter((x, i, l) => l.indexOf(x) === i), ...COMMON, SPLASH[this.id] ?? '', ...bedNames(this.id), ...RARE]); }
+  private enter() { const k = this.k; if (k) { k.voices.hush(); k.beds.set(this.id); k.music.scene(null); k.music.level(this.id); } this.bank?.warm([ 'parry', ...['step_rock', 'step_stone', `step_${surfaceOf(undefined, this.id)}`].filter((x, i, l) => l.indexOf(x) === i), ...COMMON, ...Object.keys(WEIGHTS), SPLASH[this.id] ?? '', ...bedNames(this.id), ...RARE]); }
   /** Events are answered in `update`, in the same frame, once the listener is known. */
   event(e: SimEvent) { if (this.k && this.queue.length < 64) this.queue.push(e); }
   /** Guardians speak through here: pass every entry of `sim.guardians.events` after each step. Until somebody does, `update` reads them itself and may miss some when a frame holds several steps. */
@@ -87,13 +89,13 @@ export class Audio {
       case 'grab': me('grab', { db: P.state === 'climb' && P.t > 0.1 ? -4 : 2 }); break;
       case 'land': this.land(e.speed, s, mix); break;
       case 'splash': me(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', wet: 1.4 }); break;
-      case 'swing': me(`swing_${P.combo}`, { bus: 'sfx', db: P.wrath > 0 ? 3 : 0 }); me('cloth'); break;
+      case 'swing': if (this.bank?.recorded) { const h = HERO[(e as { move?: HeroMoveId }).move ?? 'light1']?.hits[0]; mix.blow(air('hero', h?.dmg ?? 14, h?.from ?? 0.1, Math.random), { bus: 'sfx', db: P.wrath > 0 ? 2 : 0 }); me('cloth'); break; } me(`swing_${P.combo % 3}`, { bus: 'sfx', db: P.wrath > 0 ? 3 : 0 }); me('cloth'); break;
       case 'dodge': me('dodge', { bus: 'sfx' }); break;
-      case 'hit': { const o = s.enemies.find(x => x.id === e.target); at(e.heavy ? 'hit_heavy' : 'hit', { ref: 6 }); if (o?.spawn.kind === 'brute' && o.state !== 'stagger') at('clang', { ref: 6, db: -2 }); break; }
-      case 'kill': at('kill', { ref: 6, db: P.state === 'move' ? -8 : 0 }); break;
+      case 'hit': { if (this.bank?.recorded) { const o = s.enemies.find(x => x.id === e.target), by: Who = e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero'; this.landed({ by, on: o?.spawn.kind ?? 'umbra', react: e.blocked ? 'turned' : e.heavy ? 'stagger' : 'flinch', dmg: e.dmg ?? 14, stop: s.hitstop / 60 }, e.p, mix); break; } const o = s.enemies.find(x => x.id === e.target); at(e.heavy ? 'hit_heavy' : 'hit', { ref: 6 }); if (o?.spawn.kind === 'brute' && o.state !== 'stagger') at('clang', { ref: 6, db: -2 }); break; }
+      case 'kill': if (this.bank?.recorded && e.move !== 'takedown') { const o = s.enemies.find(x => x.id === e.target); this.landed({ by: e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', on: o?.spawn.kind ?? 'umbra', react: 'down', dmg: Math.max(26, e.dmg ?? 0), kill: true, stop: s.hitstop / 60 }, e.p, mix); at('kill', { ref: 6, db: -9, rate: r * 0.9, wet: 1.5 }); break; } at('kill', { ref: 6, db: P.state === 'move' ? -8 : 0 }); break;
       case 'takedown': me('takedown', { bus: 'sfx', wet: 1.3 }); mix.stun(0.3); break;
-      case 'parry': { this.streak = s.time - this.lastParry < 7 ? Math.min(this.streak + 1, CLIMB.length - 1) : 0; this.lastParry = s.time; mix.play('parry', { bus: 'sfx', rate: CLIMB[this.streak] * this.key, wet: 1.6, db: -this.streak * 0.4 }); mix.stun(0.4); break; }
-      case 'hurt': me('hurt', { bus: 'sfx' }); break;
+      case 'parry': { if (this.bank?.recorded) { mix.clear(8, 0.2); mix.blow([{ n: 't_steel', db: 0, rate: 0.9 }, { n: 't_great', db: -7, rate: 0.8 }, { n: 't_scrape', db: -13, at: 0.03 }, { n: 'b_deep', db: -6 }]); } this.streak = s.time - this.lastParry < 7 ? Math.min(this.streak + 1, CLIMB.length - 1) : 0; this.lastParry = s.time; mix.play('parry', { bus: 'sfx', rate: CLIMB[this.streak] * this.key, wet: 1.6, db: -this.streak * 0.4 }); mix.stun(0.4); break; }
+      case 'hurt': if (this.bank?.recorded && e.by) { const by = s.enemies.find(x => x.id === e.by)?.spawn.kind ?? 'umbra'; this.landed({ by, on: 'hero', react: (e.dmg ?? 12) > 20 ? 'stagger' : 'flinch', dmg: e.dmg ?? 12, stop: s.hitstop / 60 }, undefined, mix); me('hurt', { bus: 'sfx', db: -7 }); break; } me('hurt', { bus: 'sfx' }); break;
       case 'wrath': me('wrath', { bus: 'sfx', rate: 1, wet: 1.5 }); mix.stun(0.5); break;
       case 'alert': at('alert', { ref: 8 }); break;
       case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); break; }
@@ -109,7 +111,7 @@ export class Audio {
       case 'burn': me('burn', { bus: 'sfx' }); break;
       case 'knock': me('knock', { bus: 'sfx', wet: 1.3 }); mix.stun(0.25); break;
       case 'crumble': at(e.gone ? 'collapse' : 'crumble', { ref: 7, wet: 1.3 }); break;
-      case 'hazard': { const h = s.hazards.find(x => x.id === e.id); if (!h || e.phase === 'rest') break; const z = h.hazard.zone, q = { x: Math.min(z.c.x + z.h.x, Math.max(z.c.x - z.h.x, P.p.x)), y: e.p.y, z: Math.min(z.c.z + z.h.z, Math.max(z.c.z - z.h.z, P.p.z)) }; at(e.phase === 'warn' ? 'jet_warn' : 'jet', { p: q, ref: 4, rate: e.phase === 'warn' ? 1 / Math.max(0.35, h.hazard.warn) : r }); break; }
+      case 'hazard': { const h = s.hazards.find(x => x.id === e.id); if (!h || e.phase === 'rest') break; if (h.hazard.kind === 'gaze') { if (e.phase === 'warn') me('horn', { bus: 'sfx', db: -10, rate: 0.5, wet: 1.8 }); break; } const z = h.hazard.zone, q = { x: Math.min(z.c.x + z.h.x, Math.max(z.c.x - z.h.x, P.p.x)), y: e.p.y, z: Math.min(z.c.z + z.h.z, Math.max(z.c.z - z.h.z, P.p.z)) }; at(e.phase === 'warn' ? 'jet_warn' : 'jet', { p: q, ref: 4, rate: e.phase === 'warn' ? 1 / Math.max(0.35, h.hazard.warn) : r }); break; }
       case 'verb': me(e.on ? 'verb_on' : 'verb_off', { bus: 'sfx', rate: 1, wet: 1.5 }); break;
       case 'switch': if (s.time > 0.5 && s.level.movers.some(m => m.id === e.id)) me('drum', { bus: 'sfx', db: -8, rate: 0.7 }); break;
       case 'siege': if (e.phase === 'wave') me('drum', { bus: 'sfx', rate: 1, wet: 2 }); else me(e.phase === 'start' ? 'horn' : 'release', { bus: 'sfx', rate: 1, wet: 1.8 }); break;
@@ -122,6 +124,8 @@ export class Audio {
     for (let b = beatOf(e); b; b = b.also) { const gap = CROWD[b.n]; if (gap) { const now = mix.ctx.currentTime; if (now - (this.crowd.get(b.n) ?? -9) < gap) continue; this.crowd.set(b.n, now); }
       mix.play(b.n, { p: b.near ? undefined : e.p, ref: 11, db: (b.db ?? 0) + (b.near ? 0 : 2) - (e.kind === 'lucifer' && mix.air < 1 ? 14 : 0), rate: (b.rate ?? 1) * (0.95 + Math.random() * 0.1), wet: b.wet ?? 1.1 }); if (b.stun) mix.stun(b.stun); }
   }
+  /** A blow has landed. Whoever is struck, the ear is beside the sword. */
+  private landed(c: Contact, p: V3 | undefined, mix: Mixer) { const q = room(c); if (c.by === 'hero' || c.on === 'hero') mix.clear(q.db, q.sec); mix.blow(contact(c, Math.random), { p, ref: 6 }); }
   private under(s: Sim) { const { p, surface: f, on } = s.player; if (f) return f === 'mire' ? 'mud' : f === 'river' ? 'water' : 'ice'; return on ? surfaceOf(on.skin, this.id) : surfaceOf(s.world.ground(p.x, p.z, p.y + 0.1)?.s.skin, this.id); }
   private at(s: Sim, p: V3): Enemy | undefined { let b: Enemy | undefined, bd = 1; for (const e of s.enemies) { const d = Math.hypot(e.p.x - p.x, e.p.y - p.y, e.p.z - p.z); if (e.state === 'windup' && d < bd) { bd = d; b = e; } } return b; }
   /** A drop off a kerb, a jump, a hurtful fall and a fatal one are four different sounds. */
@@ -140,7 +144,7 @@ export class Audio {
   private others(s: Sim, mix: Mixer, dt: number) {
     for (const e of s.enemies) {
       let f = this.foes.get(e.id); if (!f) this.foes.set(e.id, f = { state: e.state, walk: 0 }); const big = e.spawn.kind === 'brute', rate = 0.93 + Math.random() * 0.14;
-      if (e.state !== f.state) { if (e.state === 'strike' && e.spawn.kind !== 'archer') mix.play(big ? 'swipe_big' : 'swipe', { p: e.p, ref: 6, rate }); f.state = e.state; }
+      if (e.state !== f.state) { if (e.state === 'strike' && e.spawn.kind !== 'archer') if (this.bank?.recorded) mix.blow(air(e.spawn.kind, 16, 0.06, Math.random), { bus: 'sfx', p: e.p, ref: 6, db: -2 }); else mix.play(big ? 'swipe_big' : 'swipe', { p: e.p, ref: 6, rate }); f.state = e.state; }
       if (e.state === 'dead' || e.state === 'dormant' || !e.speed) continue; f.walk += e.speed * dt; if (f.walk < (big ? 1.5 : 1.15)) continue; f.walk = 0;
       if (big) { mix.play('land_soft', { p: e.p, ref: 5, db: 3, rate: rate * 0.62 }); mix.play('step_rock', { p: e.p, ref: 5, rate: rate * 0.6 }); } else if (e.spawn.kind === 'hound') { mix.play('step_flesh', { p: e.p, ref: 5, db: 2, rate: rate * 1.5 }); mix.play('step_flesh', { p: e.p, ref: 5, db: -2, rate: rate * 1.7, at: mix.ctx.currentTime + 0.07 }); } else { mix.play('cloth', { p: e.p, ref: 4, db: 4, rate: rate * 0.8 }); mix.play('step_sand', { p: e.p, ref: 4, db: -5, rate: rate * 0.8 }); }
     }

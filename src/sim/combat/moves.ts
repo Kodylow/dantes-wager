@@ -100,14 +100,14 @@ export const FOE = {
     sweep: { tell: 'red', near: 0, far: 2.8, dur: 1.9, hits: [hit(0.88, 1.02, 'round', 25, 40, 'down', 2, 6, 2.2, 2.2)], go: { from: 0.7, to: 0.9, m: 0.6 }, warp: 1, track: 0.8, open: 1.2, weight: 0.8 },
   },
   brute: {
-    slam: { tell: 'red', near: 0, far: 4, dur: 2.3, hits: [hit(0.98, 1.08, 'down', 28, 70, 'down', 3, 9, 2.7, 0.7)], go: { from: 0.75, to: 1, m: 1.2 }, warp: 1.6, track: 0.82, open: 1.2, weight: 3 },
-    swipes: { tell: 'white', near: 0, far: 3.6, dur: 2.7, hits: [hit(0.8, 0.92, 'left', 20, 45, 'stagger', 2, 7, 2.6, 1.2), hit(1.45, 1.57, 'right', 22, 45, 'stagger', 2.4, 7, 2.6, 1.2)], go: { from: 0.6, to: 1.5, m: 2.2 }, warp: 1.6, track: 1.3, open: 1.75, weight: 2 },
+    slam: { tell: 'red', near: 0, far: 4, dur: 2.3, hits: [hit(0.98, 1.08, 'down', 32, 70, 'down', 3, 9, 2.7, 0.7)], go: { from: 0.75, to: 1, m: 1.2 }, warp: 1.6, track: 0.82, open: 1.2, weight: 3 },
+    swipes: { tell: 'white', near: 0, far: 3.6, dur: 2.7, hits: [hit(0.8, 0.92, 'left', 23, 45, 'stagger', 2, 7, 2.6, 1.2), hit(1.45, 1.57, 'right', 25, 45, 'stagger', 2.4, 7, 2.6, 1.2)], go: { from: 0.6, to: 1.5, m: 2.2 }, warp: 1.6, track: 1.3, open: 1.75, weight: 2 },
     charge: { tell: 'red', near: 5, far: 12, dur: 2.9, hits: [hit(0.95, 1.75, 'thrust', 24, 80, 'launch', 3.5, 8, 1.2, 0.9)], go: { from: 0.95, to: 1.75, m: 9.5 }, warp: 0, track: 0.9, open: 1.85, weight: 2 },
     stamp: { tell: 'red', near: 0, far: 2.2, dur: 1.6, hits: [hit(0.62, 0.7, 'round', 14, 50, 'stagger', 3, 6, 1.6, Math.PI)], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 0.4, open: 1.0, weight: 1 },
   },
   hound: {
-    leap: { tell: 'white', near: 2.4, far: 5.4, dur: 1.75, hits: [hit(0.42, 0.84, 'thrust', 21, 26, 'flinch', 1, 4, 0.85, 1)], go: { from: 0.42, to: 0.84, m: 5.2 }, warp: 0, track: 0.36, open: 0.86, weight: 3 },
-    snap: { tell: 'white', near: 0, far: 2.6, dur: 1.15, hits: [hit(0.34, 0.42, 'thrust', 15, 16, 'flinch', 0.6, 3, 1.1, 0.7)], go: { from: 0.24, to: 0.36, m: 1 }, warp: 0.8, track: 0.3, open: 0.5, weight: 1 },
+    leap: { tell: 'white', near: 2.4, far: 5.4, dur: 1.75, hits: [hit(0.42, 0.84, 'thrust', 25, 26, 'flinch', 1, 4, 0.85, 1)], go: { from: 0.42, to: 0.84, m: 5.2 }, warp: 0, track: 0.36, open: 0.86, weight: 3 },
+    snap: { tell: 'white', near: 0, far: 2.6, dur: 1.15, hits: [hit(0.34, 0.42, 'thrust', 18, 16, 'flinch', 0.6, 3, 1.1, 0.7)], go: { from: 0.24, to: 0.36, m: 1 }, warp: 0.8, track: 0.3, open: 0.5, weight: 1 },
   },
   archer: {
     shot: { tell: 'white', near: 5, far: 18, dur: 2.4, hits: [], go: { from: 0, to: 0, m: 0 }, warp: 0, track: 0.85, open: 1.1, weight: 3 },
