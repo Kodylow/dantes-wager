@@ -67,7 +67,7 @@ const archer = D('archer', {
 });
 const HIDE = 0x2b1c1c;
 const brute = D('brute', {
-  scale: 1.42, tip: [1.08, 0.11], lod: 0.72, glow: 0xff4a12, brute: true, build: { shoulder: 1.6, arm: 1.26, leg: 0.94, torso: 1.08, hip: 1.35, headFwd: 0.13, neck: 0.7 },
+  skin: 'brute', scale: 1.42, tip: [1.08, 0.11], lod: 0.72, glow: 0xff4a12, brute: true, build: { shoulder: 1.6, arm: 1.26, leg: 0.94, torso: 1.08, hip: 1.35, headFwd: 0.13, neck: 0.7 },
   sculpt: g => {
     const f: Flesh = { col: HIDE, girth: 1.4, chest: 1.3, muscle: 1.2, limb: 1.55, rough: 0.78, seg: 32, brawn: 1 }; nude(g, f, { claw: 0.7 }, { hoof: true });
     // Neck bull and trapezius so the head sits into the shoulders.
