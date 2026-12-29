@@ -46,4 +46,10 @@ describe('lust', () => {
       const { c, h } = t.zone, g = s.world.ground(c.x + h.x * x, c.z + h.z * z, c.y + h.y, 0.3); expect(g && g.y > c.y - h.y - 0.6, t.id).toBeTruthy();
     }
   });
+  it('keeps the way up the keep shut until the brute has fallen', () => {
+    const at = lust.route.findIndex(r => r.mode === 'climb' && r.p.y === 12), up = [lust.route[at - 1], lust.route[at]], from = lust.route[at - 2].p, open = { solids: lust.solids.filter(q => q.id !== 'seal') };
+    expect(play(new Sim(stretch(from, up), 1), EXPERT, 1, 40).ok, 'sealed').toBe(false);
+    expect(play(new Sim(stretch(from, up, open), 1), EXPERT, 1, 40).ok, 'open').toBe(true);
+    expect(lust.triggers.find(t => t.cleared === 'brute')!.actions).toContainEqual({ do: 'switch', id: 'seal', on: false });
+  });
 });

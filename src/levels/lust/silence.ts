@@ -12,7 +12,7 @@ export function silence(p: Plan) {
   );
   k.slab(x - 1.4, y + 0.42, z - 4.6, 1.3, 0.9, 0.6, { id: 'lectern', skin: 'masonry' });
   // Looking again: her three lines are cut in the floor about the book, and show only while sense is held (props/lust/place.ts).
-  // NEEDS: a trigger that starts a dive. The storm should take him straight from the faint.
+  // The fall stays the player's own act: a trigger cannot start a dive.
   leaps.push({ zone: zone(x - 8, y + 1, z, 5, 3, 12), to: land });
   k.slab(land.x, land.y, land.z, 16, 14, 10); k.go('leap', land.x, land.y, land.z);
   p.check('cp-land', land.x, land.y, land.z, 8, 8, [{ do: 'objective', text: 'Go on into the rain' }]);

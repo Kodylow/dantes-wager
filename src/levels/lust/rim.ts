@@ -19,6 +19,8 @@ class Rim {
   /** A standing stone at the far end, outward side: something that does not move, and a rag that shows the wind. */
   stone(w: number) { const d = this.dir, o = this.outward, k = w / 2 - 0.8; this.p.k.slab(this.edge.x - d.x * 1.5 + o.x * k, this.edge.y + 2.9, this.edge.z - d.z * 1.5 + o.z * k, 1.1, 0.9, 3.4, { id: `menhir${this.n++}`, yaw: Math.atan2(d.x, d.z) }); }
   private n = 0;
+  /** Low broken walls along both sides of the last ledge, `w` wide, so a blow or a dodge in a fight does not end in the abyss. */
+  parapet(w: number, from: number, to: number) { const d = this.dir, o = this.outward, c = this.along((from + to) / 2); for (const s of [-1, 1]) this.p.k.slab(c.x + o.x * s * (w / 2 - 0.4), c.y + 1.3, c.z + o.z * s * (w / 2 - 0.4), 0.8, to - from, 1.6, { id: `parapet${this.n++}`, yaw: Math.atan2(d.x, d.z), skin: 'masonry' }); }
   gap(g: number) { this.step(g); }
   /** Point `d` metres along from the near end of the last ledge. */
   along(d: number): V3 { const l = Math.hypot(this.edge.x - this.a.x, this.edge.z - this.a.z); return at(this.a.x + (this.edge.x - this.a.x) * d / l, this.a.y, this.a.z + (this.edge.z - this.a.z) * d / l); }
@@ -58,8 +60,9 @@ export function rim(p: Plan): V3 {
   p.gust(from, r.a, { dir: at(-r.dir.x, 0, -r.dir.z), period: 3.6, on: 1.3 }); go(p, 'run', r.along(3));
   r.ledge(5, 7, -18.2, 17, { climb: true, skin: 'masonry' }); go(p, 'climb', r.along(2)); r.ledge(6, 6, -18.2, 10); go(p, 'run', r.along(3));
   from = r.edge; r.stone(6); r.gap(9.6); c = r.ledge(15, 13, -20.6, 9); p.gust(from, r.a); go(p, 'gust', r.along(3));
-  p.check('cp-rim4', c.x, c.y, c.z, 5, 5, [{ do: 'heal' }]);
-  const f = r.outward; for (const s of [-1, 1]) enemies.push({ id: `rim${s}`, kind: 'umbra', p: at(c.x + r.dir.x * 4 + f.x * s * 3, c.y, c.z + r.dir.z * 4 + f.z * s * 3), yaw: Math.atan2(r.dir.x, r.dir.z), group: 'rim' });
+  p.check('cp-rim4', c.x, c.y, c.z, 5, 5, [{ do: 'heal' }, { do: 'hint', text: 'It turns your cuts aside. Parry its blow, then answer' }]);
+  // The first fight he cannot climb over: one shade, alone, on ground that forgives.
+  r.parapet(13, 1, 14); enemies.push({ id: 'rim1', kind: 'umbra', p: at(c.x + r.dir.x * 4, c.y, c.z + r.dir.z * 4), yaw: Math.atan2(r.dir.x, r.dir.z), group: 'rim' });
   go(p, 'fight', r.along(11));
   // "Upward": smooth rock no hand can climb, and a wind that rises.
   r.ledge(5, 6, -20.6, 9); c = r.along(3.2); winds.push({ zone: zone(c.x, c.y + 4.9, c.z, 7, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 0 }); const foot = r.along(3.6);
@@ -68,7 +71,7 @@ export function rim(p: Plan): V3 {
   // A watcher in the wind: gust to a face, climb it in the breaths between, and come over the lip behind them.
   from = r.edge; r.stone(6); r.gap(9.2); r.ledge(5, 6, -11, 12); p.gust(from, r.a, { phase: 1.5 }); go(p, 'gust', r.along(2), 1.6); c = r.along(4);
   winds.push({ zone: zone(c.x, c.y + 5.5, c.z, 4.5, 7, 4.5), dir: r.outward, strength: 9, period: 4, on: 1.5, phase: 0 });
-  r.ledge(4, 7, -2.6, 26, { climb: true, skin: 'masonry' }); go(p, 'climb', r.along(1.5)); c = r.ledge(12, 7, -2.6, 14); { const q = r.along(1.8); p.check('cp-watch', q.x, q.y, q.z, 3, 3); }
+  r.ledge(4, 11, -2.6, 26, { climb: true, skin: 'masonry' }); r.parapet(11, 0.6, 4); go(p, 'climb', r.along(1.5)); c = r.ledge(14, 11, -2.6, 14); r.parapet(11, 0, 12.6); { const q = r.along(1.8); p.check('cp-watch', q.x, q.y, q.z, 3, 3); }
   enemies.push({ id: 'lone1', kind: 'umbra', p: r.along(7), yaw: Math.atan2(-r.dir.x, -r.dir.z), group: 'lone', patrol: [r.along(4.5), r.along(9.5)] }); go(p, 'run', r.along(8)); go(p, 'fight', r.along(9));
   // Three in a row, timed so that whoever starts well is carried through without stopping.
   for (let i = 0; i < 3; i++) { from = r.edge; r.stone(i ? 5.5 : 7); r.gap(9.3); c = r.ledge(i < 2 ? 7.5 : 9, 5.5, -5.4 - i * 2.8, 10); p.gust(from, r.a, { phase: 4.5 - i * 1.9 % 4.5, on: 2.1 }); go(p, 'gust', r.along(2)); if (i < 2) go(p, 'run', r.along(4)); }
