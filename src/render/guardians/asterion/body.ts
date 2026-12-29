@@ -70,7 +70,7 @@ class Body {
   private spot = V(); /** A wound's place, in the fight's frame. */
   private wound(i: number) { const n = ['', 'LeftForeArm', 'Chest', 'RightShoulder', 'Head', 'Spine2'][i]; return this.form.swell(this.spot.set(...WOUND[i]!.c as [number, number, number])).applyMatrix4(this.seats.get(n)!).applyMatrix4(this.P.bone(n).matrixWorld).applyMatrix4(this.root); }
   /** `n`: how much of it. Sheets first, and what rains out of them. */
-  private spurt(n: number, v: number, i = 5) { if (this.g.cow.burst <= 0) return; const p = this.wound(i), o = a4.copy(p).sub(a.set(this.g.p.x, p.y, this.g.p.z)).setY(0).normalize(); for (let k = 0; k < Math.ceil(n / 2) + 1; k++) this.sheets.fling(p, c4.copy(this.bossV).multiplyScalar(0.6).addScaledVector(o, v * 0.55).add(b.set(0, v * (0.35 + 0.4 * hash(k + this.time)), 0)), v * 0.7, 0.05 + 0.022 * Math.min(n, 9)); for (let k = 0; k < n; k++) this.drops.add(p, a.copy(this.bossV).multiplyScalar(0.5).add(b.set(0, v * 0.5, 0)), v * 0.12, 0.02); }
+  private spurt(n: number, v: number, i = 5) { if (this.g.cow.burst <= 0) return; this.sheets.fine = this.g.ride ? 0.2 : 1; const p = this.wound(i), o = a4.copy(p).sub(a.set(this.g.p.x, p.y, this.g.p.z)).setY(0).normalize(); for (let k = 0; k < Math.ceil(n / 2) + 1; k++) this.sheets.fling(p, c4.copy(this.bossV).multiplyScalar(0.6).addScaledVector(o, v * 0.55).add(b.set(0, v * (0.35 + 0.4 * hash(k + this.time)), 0)), v * 0.7, 0.05 + 0.022 * Math.min(n, 9)); for (let k = 0; k < n; k++) this.drops.add(p, a.copy(this.bossV).multiplyScalar(0.5).add(b.set(0, v * 0.5, 0)), v * 0.12, 0.02); }
 
   // --- a frame ----
   update(sim: Sim) {

@@ -35,7 +35,8 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
       return shot(mix(v(6.5, 83, 30), v(6, 87.2, 27.5), S(t / 2)), mix(v(3.6, 84, 16.5), v(2.6, 88.6, 15), S(t / 2)), 50, 8);
     }
     // Where the thigh turns on the haunch (34.76-81): the horizon goes over once, slowly, and what it comes to rest on is the sky.
-    const up = R.step === 2 ? S(R.t / 1.9) : 0; return shot(off(d, 8.5, 1.4, 2.5), mix(off(d, 0, 0.9, 0), off(d, -9, 11, 5), up), lerp(54, 62, up), 9, true, Math.PI * 2 * S(g.roll));
+    // Then it goes in to the one point of light at the bottom, that is now overhead, until there is nothing else.
+    const to = R.step === 2 ? S(R.t / 2.1) : 0, star = v(E.flank.x - 0.8, E.hip - 4, E.flank.z); return shot(mix(off(d, 7, -0.2, 2), v(star.x + 1.5, star.y + 0.25, star.z + 0.3), to), mix(off(d, 0, 0.2, 0), star, S(to * 1.6)), 58, 9, true, Math.PI * 2 * S(g.roll));
   }
   switch (g.phase) {
     case 'mill': return { look: level(0, 0, 0.03), dist: 9.6, height: 0.2, fov: lerp(62, 50, S(g.pt / K.mill)) };
@@ -43,8 +44,8 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
     case 'eyes': {
       // A star that lies burning behind him would drive the lens on to his back: it goes over it.
       const behind = g.embers.some(e => e.p.z > d.z - 1 && e.p.z < d.z + 12 && Math.abs(e.p.x - d.x) < 4);
-      // The hand is down: it and Dante in one picture, from over the ice behind them both, with him above.
-      if (a?.kind === 'slam' && a.hit) { const h = g.hand.p, side = d.x >= h.x ? 1 : -1; return shot(v((d.x + h.x) / 2 + side * 5, 5.6, Math.max(d.z, h.z) + 11), v((d.x + h.x) / 2, 5.2, Math.min(d.z, h.z) - 3), 64); }
+      // The hand is down: over the back of it to Dante, wherever he has got to, and beyond him the face. To the side the arm does not come from.
+      if (a?.kind === 'slam' && a.hit) { const h = g.hand.p, near = S((d.z - h.z + 2) / 5), x = Math.min(d.x, h.x) - 2.5; return shot(v(x, lerp(8.6, 4.6, near), Math.max(h.z + 5.5, d.z + 8.5)), v(x + 1.5, lerp(7.4, 5.4, near), h.z - 24), 74); }
       // Under the hand as it comes: the lens goes to the ice and looks up at it.
       if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3 : lerp(0.4, 0.1, k), fov: lerp(76, 88, k) }; }
       if (a?.kind === 'sweep') return { look: level(g.hand.p.x * 0.3, 40, 0.06), dist: 9.6, height: behind ? 3 : 0.4, fov: 78 };
@@ -56,7 +57,7 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
       const down = mix(off(ahead, 9, -13, 6), off(a?.at ?? ahead, 0, -8, 0), claw), up = level(lerp(-16, a?.at.x ?? 0, claw), lerp(-6, a?.at.z ?? 0, claw), 0.23); return { dist: lerp(10.5, 9.4, on), height: lerp(2.6, 0.5, on), fov: lerp(68, 76, on), look: mix(g.world(down), up, on) };
     }
     case 'wound': return { dist: 8, height: 0.5, fov: 70, look: g.world(v(E.brow.c.x, E.brow.c.y + g.heave + 3, E.brow.c.z)) };
-    case 'descent': return shot(off(d, 7.6, 5, 0.8), off(d, -0.6, -2.6, 0), 66, 10, true);
+    case 'descent': { const t = 1 - S((g.pt - 2.5) / 2); return shot(off(d, 7.6, 5 + 0.8 * t, 0.8), off(d, -0.6 + 1.2 * t, -2.6 - 2.2 * t, 0), 66 + 6 * t, 10, true); } // It looks down first, at what is under him.
   }
   return null;
 }

@@ -53,13 +53,13 @@ function look(g: Asterion, at: V3): CameraHint | null {
     const end = a.kind === 'unhorn', k = S(a.t / (end ? 0.6 : 4)), side = (head.x - g.p.x) * Math.cos(g.yaw) - (head.z - g.p.z) * Math.sin(g.yaw) < 0 ? 1 : -1, c = beside(g, d, shot)(end ? lerp(-2.2, -2.9, k) : lerp(-2.6, -2.2, k), (end ? lerp(4, 4.6, k) : lerp(4.9, 4.3, k)) * side, 0.9, 1.4, end ? 64 : 65, 1 + side); c.shot!.at = g.world(mix(v(d.x, 1.3, d.z), v(head.x, 3.4, head.z), end ? 0.5 : 0.55)); return c;
   }
   // It comes up out of the ground: once, from the edge of the court and above it, all of it, with the two of them in the middle.
-  if (g.phase === 'maze' && g.risen > 0.52 && g.risen < 1) { const u = (g.risen - 0.5) * 2, l = Math.hypot(d.x, d.z), x = l > 3 ? d.x / l : 0, z = l > 3 ? d.z / l : 1, r = Math.min(k, Math.max(l + 7, 14)), c = shot(v(x * r - z * lerp(5, 2, u), lerp(8.6, 10, u), z * r + x * lerp(5, 2, u)), mix(v(d.x, 1, d.z), v(0, 0.5, 0), clamp(0.5 + (l - 10) / 20, 0.5, 1)), 72, 9); c.shot!.glance = true; return c; }
+  if (g.phase === 'maze' && g.risen > 0.52 && g.risen < 1) { const u = (g.risen - 0.5) * 2, l = Math.hypot(d.x, d.z), x = l > 3 ? d.x / l : 0, z = l > 3 ? d.z / l : 1, r = Math.min(k, Math.max(l + 7, 14)), c = shot(v(x * r - z * lerp(5, 2, u), lerp(8.6, 10, u), z * r + x * lerp(5, 2, u)), mix(v(d.x, 1, d.z), v(0, 0.5, 0), clamp(0.5 + (l - 10) / 20, 0.5, 1)), 72, 9); /* At the end of it the lens comes down to Dante's back, turned the way it was looking: into the maze, and not at the cliff he had before him. */ c.shot!.glance = g.risen < 0.9; return c; }
   const heap = heaps(g, d);
   if (a?.kind === 'tear') return { dist: 9, height: 2.4, fov: 78, look: g.world(v(g.p.x, 3.4, g.p.z)) };
   if (g.heard.hidden && hdist(d, g.p) > 7) return { dist: 6.4, height: lerp(0.5, 2.6, heap), fov: 72 };
   // Seen at last, across a cell, among the condemned: the lens leans in to him.
   if (a?.kind === 'roam' || a?.kind === 'feed') return { dist: 7, height: lerp(0.6, 2.8, heap), fov: 62, look: g.world(v(g.p.x, 2.4, g.p.z)) };
-  const run = g.speed > 8; return { dist: run ? 8.6 : 7.4, height: lerp(run ? 0.4 : 0.6, 3.1, heap), fov: run ? 80 : 73, look: g.world(v(g.p.x, lerp(2.8, 2, heap), g.p.z)) };
+  const run = g.speed > 8; return { dist: lerp(run ? 8.6 : 7.4, 6, heap), height: lerp(run ? 0.4 : 0.6, 2.5, heap), fov: lerp(run ? 80 : 73, 64, heap), look: g.world(v(g.p.x, lerp(2.8, 2, heap), g.p.z)) };
 }
 
 /** Metres the lens can go back from Dante along a way before it comes to a pier or the edge of the court. */

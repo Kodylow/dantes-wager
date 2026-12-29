@@ -9,7 +9,7 @@ export class Soup {
   sheet(nu: number, nv: number, at: At, say: Record<string, number[] | ((u: number, v: number, p: Vector3) => number[])>, flip = false) {
     const base = this.X.length / 3, { a, b, c } = this, e = 1e-3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv; at(u, v, a); this.X.push(a.x, a.y, a.z); const u2 = u > 0.5 ? u - e : u + e, v2 = v > 0.5 ? v - e : v + e; at(u2, v, b); b.sub(a).multiplyScalar(u > 0.5 ? -1 : 1); at(u, v2, c); c.sub(a).multiplyScalar(v > 0.5 ? -1 : 1);
-      if (b.lengthSq() < 1e-14) { at(u2, v > 0.5 ? v - 0.05 : v + 0.05, b); const d = V(); at(u, v > 0.5 ? v - 0.05 : v + 0.05, d); b.sub(d).multiplyScalar(u > 0.5 ? -1 : 1); } b.cross(c).normalize(); const s = flip ? 1 : -1; this.O.push(b.x * s, b.y * s, b.z * s); for (const [k, m] of Object.entries(this.more)) { const f = say[k]; m.d.push(...(typeof f === 'function' ? f(u, v, a) : f)); }
+      if (b.lengthSq() < 1e-14) { at(u2, v > 0.5 ? v - 0.05 : v + 0.05, b); const d = V(); at(u, v > 0.5 ? v - 0.05 : v + 0.05, d); b.sub(d).multiplyScalar(u > 0.5 ? -1 : 1); } b.cross(c).normalize(); const s = flip ? 1 : -1; this.O.push(b.x * s, b.y * s, b.z * s); for (const [k, m] of Object.entries(this.more)) { const f = say[k]; m.d.push(...(typeof f === 'function' ? f(u, v, a) : f ?? new Array<number>(m.n).fill(0))); }
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = base + j * (nu + 1) + i, q = p + nu + 1; if (flip) this.I.push(p, p + 1, q, p + 1, q + 1, q); else this.I.push(p, q, p + 1, p + 1, q, q + 1); } return this;
   }
