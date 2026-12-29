@@ -157,6 +157,8 @@ export class Bot {
     const open = (e: Enemy) => e.state === 'stagger' || e.state === 'recover' && e.t > 0.15;
     const tgt = foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
+    // Out of reach on a ledge above: climb up to it rather than swing at the stone.
+    if (tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
     // Knocking on a guard draws an answer that can be parried, but it stirs the blood: near wrath, wait instead. A brute is only worth hitting while it rests.
     if (wise && !open(tgt) && (tgt.spawn.kind === 'brute' ? d < 4.6 : tgt.spawn.kind === 'umbra' && P.ire > 66 && P.wrath <= 0 && d < 4)) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
     if (d < 3.4) { if (this.r() < 0.35 * this.pr.aggression) inp.attack = this.n % 2 === 0; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; }

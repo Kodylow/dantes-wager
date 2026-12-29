@@ -14,8 +14,8 @@ describe('dying after a scene', () => {
     s.player.p.x = 20; run(s, 0.1); expect(s.fired.has('door')).toBe(true);
   });
 });
-describe('dying again and again', () => it('softens blows from the third death, until the next checkpoint', () => {
+describe('dying again and again', () => it('softens blows from the second death, and a checkpoint takes one step back', () => {
   const s = make([{ id: 'cp', zone: zone(20, 1, 0, 4, 9, 4), actions: [{ do: 'checkpoint' }] }]); run(s, 0.2);
-  for (const want of [1, 1, 0.88, 0.76]) { s.kill('blow'); run(s, 2); expect(s.ease).toBeCloseTo(want); }
-  s.player.p.x = 20; run(s, 0.2); expect(s.ease).toBe(1);
+  for (const want of [1, 0.82, 0.64]) { s.kill('blow'); run(s, 2); expect(s.ease).toBeCloseTo(want); }
+  s.player.p.x = 20; run(s, 0.2); expect(s.ease).toBeCloseTo(0.82);
 }));
