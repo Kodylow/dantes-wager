@@ -12,13 +12,19 @@ Kody played the first preview and said: *"this looks like RuneScape not AAA. We 
 | Tools | `tools/assets/**`, `public/assets/**` apart from places, `src/render/assets/**`, `docs/research/` | Research, source to game-ready file, loader, licences, the hero and one foe as skinned models with real clips |
 | Hero and foes | `src/render/characters.ts`, `src/render/body/**`, `src/render/fight/**`, combat in `src/sim/sim.ts` and `tuning.ts`, `tools/combat.ts` | How a fight plays and reads: hits, weight, animation choice and blending, enemy minds |
 | World and light | `src/levels/arena.ts`, `src/render/arena/**`, `src/render/{materials,stage,moving,post,fx,sky,forms}.ts` and folders, `public/assets/places/**` | The place, its materials, light and air |
+| Elements | `src/render/elements/**`, the `elements` showcase level, its part of `src/render/fx.ts` as agreed with World and light | Fire, snow, water, air, earth, heat and cold that behave and that the player disturbs. Kody: *"unbelievably impressive things with fire and snow and cold and heat"* |
+| Powers | `src/sim/arsenal/**` (what weapons, powers, statuses, demons and angels are, as data), `docs/POWERS.md` | Dante's powers and weapons, enemy powers, angels and demons, all drawn from the poem and its Christian frame. Combat runs them in `src/sim/combat/**`; Elements draws and simulates them |
 | Cinematics | `src/render/cine/**`, `src/render/camera.ts` | The fight camera, and scenes with the new figures |
 | Sound | `src/audio/**` | Blows, cloth, armour and voices that land with the picture |
 | Integration | everything else in `src/`, `docs/`, `package.json` | Loading, joining, merging, roll-out |
 
+**One interface for blows.** Weapons, powers and elements meet in `src/sim/combat/`: a blow carries `{ damage, element?, status?, push, source }`, and a status is a named, timed state on a body with fixed ticks. Powers defines them as data, Combat applies them, Elements shows them. If the three disagree, Combat's file wins until Integration settles it.
+
 Combat in `src/sim` stays deterministic and in fixed ticks. Animation may never decide a hit; the tuning table does, and the clips are fitted to it.
 
 ## For the level threads until the roll-out
+Plan one moment in your level where an element is the star, and say what it must do in `NEEDS`: fire that spreads and is outrun, snow that keeps your tracks and buries, water that carries, wind you can see, breath and frost, heat that bends the view.
+
 Work on what will survive: **layout, routes, encounters, pacing, set pieces, scenes, the use of height and space**. Hold off on detailed props, materials, and balancing fights by number. Name what each place needs in one list at the top of the level's file, `NEEDS: broken arch 6 m, iron gate, 3 kinds of tomb`, so that the roll-out can bring it.
 
 ## The bar for a level

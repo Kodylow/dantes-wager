@@ -29,6 +29,7 @@ function closeEnds(k: Build) {
 export function dressStone(k: Build) {
   closeEnds(k);
   STONES.length = 0; PLAIN.clear(); for (const p of k.props) if (p.kind === 'malebolge:lie-plain') PLAIN.add(`${p.p.x},${p.p.z}`);
-  for (const s of k.solids) { if (s.hidden || s.skin === 'none') continue; if (!ENDS.includes(s)) STONES.push({ ...s }); s.hidden = true; }
+  const live = new Set(k.movers.map(m => m.solid));                          // what moves is drawn by the game, where it is
+  for (const s of k.solids) { if (live.has(s.id) || s.hidden || s.skin === 'none') continue; if (!ENDS.includes(s)) STONES.push({ ...s }); s.hidden = true; }
   k.prop('malebolge:stone', 0, 0, 0); k.prop('malebolge:vista', 0, 0, 0); k.prop('malebolge:sinks', 0, 0, 0);
 }

@@ -35,13 +35,14 @@ function lattice(f: number, fy: number, r: () => number) {
     return (g[y0 + x0] * (1 - a) + g[y0 + x1] * a) * (1 - b) + (g[y1 + x0] * (1 - a) + g[y1 + x1] * a) * b;
   };
 }
-/** Tileable cell borders: returns distance to the nearest border and the cell's own random value. */
+/** Tileable cells: distance to the nearest border, the cell's own random value, and the height of a plane tilted its own way, so stone breaks in flat chips. */
 function cells(f: number, fy: number, r: () => number) {
   const px = new Float32Array(f * fy), py = new Float32Array(f * fy), id = new Float32Array(f * fy); for (let i = 0; i < px.length; i++) { px[i] = r(); py[i] = r(); id[i] = r(); }
-  return (u: number, v: number): [number, number] => {
-    const x = u * f, y = v * fy, xi = Math.floor(x), yi = Math.floor(y); let d1 = 9, d2 = 9, w = 0;
-    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const k = ((yi + j + fy) % fy) * f + (xi + i + f) % f, d = Math.hypot(xi + i + px[k] - x, yi + j + py[k] - y); if (d < d1) { d2 = d1; d1 = d; w = id[k]; } else if (d < d2) d2 = d; }
-    return [d2 - d1, w];
+  const lean = id.map(q => q * 40503.7 % 1 * 6.2832);
+  return (u: number, v: number): [number, number, number] => {
+    const x = u * f, y = v * fy, xi = Math.floor(x), yi = Math.floor(y); let d1 = 9, d2 = 9, w = 0, tilt = 0;
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const k = ((yi + j + fy) % fy) * f + (xi + i + f) % f, ex = xi + i + px[k] - x, ey = yi + j + py[k] - y, d = Math.hypot(ex, ey); if (d < d1) { d2 = d1; d1 = d; w = id[k]; tilt = ex * Math.cos(lean[k]) + ey * Math.sin(lean[k]); } else if (d < d2) d2 = d; }
+    return [d2 - d1, w, tilt];
   };
 }
 /** World height (metres, for a tile one metre wide) is `AMP * h`; slopes are stored as 0.5 + slope / (2 * SLOPE). */
@@ -50,13 +51,13 @@ const sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max
 function bake(kind: 'stone' | 'fibre'): DataTexture {
   const r = rng(kind === 'stone' ? 71 : 1307), h = new Float32Array(N * N), c = new Float32Array(N * N), fib = kind === 'fibre';
   const oct = (fib ? [[7, 2], [17, 4], [41, 7], [97, 19]] : [[4, 4], [9, 9], [19, 19], [43, 43], [101, 101]]).map(([a, b]) => lattice(a, b, r)), wx = lattice(5, 5, r), wy = lattice(5, 5, r), wf = lattice(23, 23, r), wg = lattice(23, 23, r);
-  const big = fib ? cells(9, 3, r) : cells(4, 4, r), small = fib ? cells(19, 5, r) : cells(11, 11, r), gate = lattice(4, 4, r);
+  const big = fib ? cells(9, 3, r) : cells(4, 4, r), small = fib ? cells(19, 5, r) : cells(11, 11, r), gate = lattice(4, 4, r), chips = cells(27, 27, r);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u0 = x / N, v0 = y / N, u = u0 + (wx(u0, v0) - 0.5) * 0.12 + (wf(u0, v0) - 0.5) * 0.022, v = v0 + (wy(u0, v0) - 0.5) * 0.12 + (wg(u0, v0) - 0.5) * 0.022;
-    let s = 0, a = 0.5, t = 0; for (const o of oct) { const n = o(u, v); s += a * (fib ? 1 - Math.abs(n * 2 - 1) : n); t += a; a *= 0.52; } s /= t;
-    const [d, id] = big(u, v), [e, ie] = small(u, v), g = sm(0.35, 0.65, gate(u0, v0));
+    let s = 0, a = fib ? 0.5 : 0.26, t = 0; for (const o of oct) { const n = o(u, v); s += a * (fib ? 1 - Math.abs(n * 2 - 1) : n); t += a; a *= fib ? 0.52 : 0.72; } s /= t;
+    const [d, id, tb] = big(u, v), [e, ie, ts] = small(u, v), [, , tc] = chips(u0 + (u - u0) * 1.6, v0 + (v - v0) * 1.6), g = sm(0.35, 0.65, gate(u0, v0));
     const k = fib ? Math.max((1 - sm(0, 0.05, d)) * (0.45 + 0.55 * g), (1 - sm(0, 0.07, e)) * g * 0.6) : Math.max((1 - sm(0, 0.022, d)) * sm(0.5, 0.8, gate(u0, v0)), (1 - sm(0, 0.04, e)) * sm(0.68, 0.9, gate(v0, u0)) * 0.6);
-    h[y * N + x] = s * (fib ? 0.62 : 0.95) + id * (fib ? 0.2 : 0.09) + ie * 0.05 * g - k * (fib ? 0.3 : 0.13); c[y * N + x] = k;
+    h[y * N + x] = s * (fib ? 0.62 : 0.5) + (fib ? 0 : tb * 0.26 + ts * 0.17 * (0.4 + 0.6 * g) + tc * 0.07) + id * (fib ? 0.2 : 0.16) + ie * 0.05 * g - k * (fib ? 0.3 : 0.13); c[y * N + x] = k;
   }
   let lo = 9, hi = -9; for (const q of h) { if (q < lo) lo = q; if (q > hi) hi = q; }
   const out = new Uint8Array(N * N * 4), at = (x: number, y: number) => h[((y + N) % N) * N + (x + N) % N], enc = (q: number) => Math.max(0, Math.min(255, Math.round((0.5 + q * AMP * N / 2 / (2 * SLOPE)) * 255)));

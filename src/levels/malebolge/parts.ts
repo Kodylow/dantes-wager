@@ -12,7 +12,9 @@ export class Build extends Kit {
   override prop(kind: string, x: number, y: number, z: number, yaw = 0, s = 1) { super.prop(kind, x + this.dx, y, z, yaw, s); }
   triggers: Trigger[] = []; leaps: Leap[] = []; strikes: Strikes[] = [];
   /** A block on the critical path: build it and walk onto it. */
-  step(x: number, top: number, z: number, w = 3, d = 3, h = 14, skin = 'rock', mode: RouteMode = 'run') { this.slab(x, top, z, w, d, h, { skin }); this.go(mode, x, top, z); }
+  step(x: number, top: number, z: number, w = 3, d = 3, h = 14, skin = 'rock', mode: RouteMode = 'run') { const deep = h > 3; this.slab(x, top, z, w, d, deep ? Math.max(h, top - this.low) : h, { skin, climb: deep }); this.go(mode, x, top, z); }
+  /** Floor of the ditch being built. Every stepping stone stands on it and can be climbed, so that a fall costs time and never the way on. */
+  low = 0;
   /** A tower on the critical path, climbed to its top. */
   up(x: number, top: number, z: number, w: number, d: number, h: number, skin = 'masonry') { this.slab(x, top, z, w, d, h, { climb: true, skin }); this.go('climb', x, top, z); }
   /** A ledge that lies: it bears you for a breath and is gone. Fair until the tenth ditch, where the plain ones lie. The level draws it itself. */
@@ -26,6 +28,7 @@ export class Build extends Kit {
   scene(id: string, x: number, y: number, z: number, w = 8, d = 8, o: Partial<Trigger> = {}) { this.triggers.push({ id: 't-' + id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'cutscene', id }], ...o }); }
   /** Ditch bed, plus a climbable rib up each bank so nobody who survives a fall is trapped. */
   bed(t: Ditch, ribs: [number, number] | null) {
+    this.low = t.floor;
     this.slab((t.x0 + t.x1) / 2, t.floor, (t.za + t.zb) / 2, t.x1 - t.x0, t.za - t.zb, 3, { skin: 'earth' });
     if (ribs) { this.slab(ribs[0], t.outer, t.za - 0.5, 4, 1, t.outer - t.floor, { climb: true }); this.slab(ribs[1], t.inner, t.zb + 0.5, 4, 1, t.inner - t.floor, { climb: true }); }
   }
