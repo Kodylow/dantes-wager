@@ -31,11 +31,15 @@ describe('the lab catches a bad level', () => {
 });
 describe('what bots walk past', () => {
   const field = (l: Partial<Level>) => { const k = new Kit(); k.slab(0, 0, -20, 10, 60, 1); for (const z of [-5, -12, -20, -28, -36]) k.go('run', 0, 0, z); return build(k, l); }, scene = (id: string, shots: object[] = [{}]) => ({ id, shots }) as never;
-  it('a checkpoint in mid-air is broken, though the expert never dies', () => {
+  it('a checkpoint reached in mid-air is saved on the far side, and can be played on from', () => {
     const k = new Kit(); k.slab(0, 0, 0, 4, 10, 1); k.slab(0, 0, -16, 4, 10, 1); k.go('run', 0, 0, -14);
     const l = build(k, { triggers: [{ id: 'cp', zone: zone(0, 1, -8, 4, 6, 1), actions: [{ do: 'checkpoint' }] }, exit(-20)] }); k.go('run', 0, 0, -20);
-    const plain = observe(l, 'expert', 1), drill = observe(l, 'expert', 1, 240, undefined, true); expect(plain.ok).toBe(true); expect(says(l, [plain])).toContain('a checkpoint was saved over a drop');
-    expect(drill.faults.map(f => f.why)).toContain('dying again and again on return to a checkpoint');
+    const plain = observe(l, 'expert', 1), drill = observe(l, 'expert', 1, 240, undefined, true); expect(plain.ok).toBe(true); expect(says(l, [plain])).not.toContain('a checkpoint was saved over a drop');
+    expect(drill.ok, drill.why).toBe(true); expect(drill.faults).toEqual([]);
+  });
+  it('a checkpoint nobody can live at is broken', () => {
+    const l = field({ strikes: [{ id: 's', zone: zone(0, 1, -16, 10, 6, 14), every: 0.2, warn: 0.2, radius: 9, damage: 999 }], triggers: [{ id: 'cp', zone: zone(0, 1, -16, 4, 4, 2), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 's', on: true }] }, exit(-36)] });
+    expect(observe(l, 'expert', 1, 240, undefined, true).faults.map(f => f.why)).toContain('dying again and again on return to a checkpoint');
   });
   it('a sound checkpoint survives the drill', () => { const l = field({ triggers: [{ id: 'cp', zone: zone(0, 1, -12, 4, 4, 2), actions: [{ do: 'checkpoint' }] }, exit(-36)] }), d = observe(l, 'expert', 1, 240, undefined, true); expect(d.ok, d.why).toBe(true); expect(problems(l, [observe(l, 'expert', 1)], undefined, d).filter(p => p.severity === 'broken')).toEqual([]); });
   it('an exit that fires at the start is broken', () => { const l = field({ triggers: [{ id: 'x', actions: [{ do: 'next', level: 'end' }] }] }); expect(says(l, [observe(l, 'expert', 1)])).toContain('long before the route does'); });
