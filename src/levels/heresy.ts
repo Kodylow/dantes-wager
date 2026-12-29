@@ -1,7 +1,80 @@
-import { ASHEN, at, Kit, level, zone } from './kit.ts';
-const k = new Kit();
-k.slab(0, 0, 0, 14, 40, 2); k.go('run', 0, 0, 0); k.go('interact', 0, 0, -16);
-export default level(k, {
-  id: 'heresy', title: 'The Burning Tombs', canto: 'Cantos X–XI', mood: ASHEN, spawn: at(0, 0, 14), yaw: 0,
-  triggers: [{ id: 'exit', zone: zone(0, 1, -16, 8, 4, 5), interact: 'Descend', actions: [{ do: 'next', level: 'violence' }] }],
+import type { Mood } from '../sim/types.ts';
+import { at, level, zone } from './kit.ts';
+import { BREATHS, PLAN } from './heresy/plan.ts';
+
+/** One pale, dead light from above and fire from below: the stone stays stone, and orange belongs to the fire alone. */
+const FURNACE: Mood = { sky: 0x0b0608, fog: 0x2b0f0a, fogDensity: 0.0085, key: 0xc9c2bd, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0xff4a12, weather: 'ash' };
+const umbra = (id: string, x: number, y: number, z: number, yaw: number, group: string, o: object = {}) => ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw, group, ...o });
+
+export default level(PLAN, {
+  id: 'heresy', title: 'The Burning Tombs', canto: 'Cantos IX–XI', mood: FURNACE, spawn: at(0, 0, 12), yaw: 0, killY: -12,
+  winds: BREATHS,
+  leaps: [
+    { zone: zone(-10, 30, -244.6, 4, 3, 6.6), to: at(-10, 2, -262) },
+    { zone: zone(-10, 22, -304.5, 18, 3, 3), to: at(-10, 2, -262) },
+    { zone: zone(-99, 39, -313, 4, 3, 6), to: at(-115.5, 10, -283) },
+  ],
+  enemies: [
+    // One alone, with a ledge above him: here the parry is taught, or not needed at all.
+    umbra('w1', -3, 3, -99, 0, 'watch', { patrol: [at(-1, 3, -99), at(-11, 3, -99)] }),
+    umbra('h1', -11, 2.5, -142.5, Math.PI, 'house'), umbra('h2', -1, 2.5, -143.5, Math.PI, 'house'),
+    { id: 'h4', kind: 'brute', p: at(-13, 2.5, -156), yaw: Math.PI, group: 'house2', dormant: true },
+    umbra('l1', -14, 17, -217, -1.57, 'lids'),
+    // "Two several times I scattered them" / "they returned on all sides" (10.48-49).
+    umbra('f1', -22, 2, -285, -1.57, 'first', { dormant: true }), umbra('f2', 2, 2, -285, 1.57, 'first', { dormant: true }),
+    umbra('s1', -22, 2, -288, -1.57, 'second', { dormant: true }), umbra('s2', 2, 2, -288, 1.57, 'second', { dormant: true }),
+    { id: 's3', kind: 'archer', p: at(-19, 2, -284), yaw: Math.PI, group: 'second', dormant: true },
+    umbra('t1', -141, 24.6, -302, -1.57, 'sects'), umbra('t2', -141, 24.6, -310, -1.57, 'sects'),
+    { id: 'u1', kind: 'archer', p: at(-94.5, 26, -347.5), yaw: 1.57, group: 'thousand', dormant: true }, umbra('u2', -98, 26, -343, 1.57, 'thousand', { dormant: true }),
+    { id: 'u3', kind: 'hound', p: at(-96, 26, -339), yaw: 1.57, group: 'thousand', dormant: true }, 
+    // Throw the name at him and one more shadow answers it. Never needed to go on.
+    { id: 'p1', kind: 'brute', p: at(-10, 2, -276), yaw: 0, group: 'pride', dormant: true },
+    // Out of the dark, where what is near cannot be seen.
+    { id: 'b1', kind: 'hound', p: at(-78, 3, -278), yaw: -1.57, group: 'blind' }, { id: 'b2', kind: 'hound', p: at(-78, 3, -288), yaw: -1.57, group: 'blind' },
+  ],
+  triggers: [
+    { id: 'open', actions: [{ do: 'cutscene', id: 'heresy.plain' }] },
+    { id: 'road', after: 'heresy.plain', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Follow the road between the tombs and the wall' }] },
+    { id: 'cp-climb', zone: zone(0, 1, -52, 9, 5, 8), actions: [{ do: 'checkpoint' }] },
+    { id: 'roofs', zone: zone(0, 10, -66, 9, 4, 8), actions: [{ do: 'objective', text: 'Cross the roofs of the tombs' }, { do: 'hint', text: 'He turns cuts from the front. Parry and answer, or fall on him from above' }] },
+    { id: 'cp-breath', zone: zone(-6, 4, -106, 16, 4, 5), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The tombs breathe. Jump at the edge while the breath is behind you' }] },
+    { id: 'house', zone: zone(-6, 4, -130, 10, 5, 4), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Pass through the house of Epicurus' }] },
+    { id: 'house2', cleared: 'house', actions: [{ do: 'spawn', group: 'house2' }] },
+    { id: 'house-out', cleared: 'house2', actions: [{ do: 'objective', text: 'Climb out through the broken roof' }, { do: 'heal' }, { do: 'checkpoint' }] },
+    { id: 'cp-lids', zone: zone(-10, 21, -161, 16, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The lids are your road' }, { do: 'hint', text: 'A tomb burns, goes dark, then breathes. Go as the fire dies, and jump on the breath' }] },
+    { id: 'cp-lids2', zone: zone(-2, 17, -199, 9, 4, 10), actions: [{ do: 'checkpoint' }] },
+    { id: 'cp-lids3', zone: zone(-10, 18, -221.5, 7, 4, 3), actions: [{ do: 'checkpoint' }] },
+    { id: 'height', zone: zone(-10, 30, -230, 6, 4, 5), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Leap' }, { do: 'hint', text: 'Jump from the end of the beam' }] },
+    { id: 'court', zone: zone(-10, 3, -264, 20, 6, 8), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Cross the great court' }] },
+    // "Upon a sudden issued forth this sound" (10.28): nobody asks to meet him.
+    { id: 'farinata', zone: zone(-10, 7, -290, 44, 12, 32), actions: [{ do: 'cutscene', id: 'heresy.farinata' }] },
+    { id: 'first', after: 'heresy.farinata', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The shades of the old quarrel rise. Hold your ground' }, { do: 'spawn', group: 'first' }] },
+    { id: 'proud', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'proud' }, actions: [{ do: 'spawn', group: 'pride' }, { do: 'hint', text: 'Pride answers pride' }] },
+    { id: 'all', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'all' }, actions: [{ do: 'hint', text: '“Whereat he raised his brows a little upward”' }] },
+    { id: 'second', cleared: 'first', actions: [{ do: 'objective', text: 'They return on every side' }, { do: 'heal' }, { do: 'spawn', group: 'second' }] },
+    // The loud part is over: a breath of nothing before anyone speaks.
+    { id: 'quiet', cleared: 'second', actions: [{ do: 'heal' }, { do: 'objective', text: '' }] },
+    { id: 'stand', after: 'quiet', delay: 1.8, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He has not moved. Go back to him' }] },
+    { id: 'cavalcante', zone: zone(-10, 3, -291.5, 10, 4, 6), after: 'stand', interact: 'Answer him', actions: [{ do: 'cutscene', id: 'heresy.cavalcante' }] },
+    { id: 'left', after: 'heresy.cavalcante', actions: [{ do: 'switch', id: 'road-left', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Turn left, away from the wall' }, { do: 'hint', text: 'What is far burns clear. What is near goes dark' }] },
+    { id: 'tell', zone: zone(-10, 22, -304.5, 18, 4, 3), after: 'heresy.cavalcante', interact: 'Lean down and tell him', actions: [{ do: 'cutscene', id: 'heresy.guido' }] },
+    { id: 'cp-blind', zone: zone(-74, 4, -283, 14, 4, 16), actions: [{ do: 'checkpoint' }] },
+    { id: 'sects', zone: zone(-111, 14, -295.5, 7, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb the tower of the sects' }] },
+    { id: 'cp-sects', zone: zone(-111, 27, -305.5, 6, 4, 5), actions: [{ do: 'checkpoint' }] },
+    { id: 'sects-out', cleared: 'sects', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Ride the drifting lid' }] },
+    { id: 'cp-adrift', zone: zone(-138.5, 26, -343, 9, 4, 9), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Two lids burn by turns. Go as the near one dies' }] },
+    { id: 'cp-thousand', zone: zone(-106, 27, -343, 4, 4, 15), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'The last of the thousand' }] },
+    // They wait until there is floor on every side of you: nobody is shot out of the air.
+    { id: 'thousand', zone: zone(-98, 28, -343, 11, 4, 15), actions: [{ do: 'spawn', group: 'thousand' }] },
+    { id: 'thousand-out', cleared: 'thousand', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb, and leap down to the ash' }] },
+    { id: 'closing', zone: zone(-118, 11, -283, 12, 4, 9), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Now they breathe in. Go when the wind dies' }] },
+    { id: 'portal-go', zone: zone(-135.6, 10, -283, 3.8, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'The portal is closing. Run' }, { do: 'switch', id: 'portal', on: true }] },
+    { id: 'cp-half', zone: zone(-161.2, 7.5, -283, 3.6, 4, 6), actions: [{ do: 'checkpoint' }] },
+    { id: 'cp-close', zone: zone(-175, 6, -279, 4, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
+    { id: 'cp-last', zone: zone(-205, 3.5, -279, 2.6, 4, 5), actions: [{ do: 'checkpoint' }] },
+    { id: 'bank', zone: zone(-236, 2, -279, 23, 5, 28), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Shelter behind the great tomb' }] },
+    { id: 'order', zone: zone(-235, 2, -274, 9, 4, 6), interact: 'Wait, and grow used to the air', actions: [{ do: 'cutscene', id: 'heresy.order' }] },
+    { id: 'descend', after: 'heresy.order', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Descend the crag' }] },
+    { id: 'exit', zone: zone(-270.5, -8.6, -280, 6, 2, 8), after: 'heresy.order', interact: 'Descend', actions: [{ do: 'next', level: 'violence' }] },
+  ],
 });
