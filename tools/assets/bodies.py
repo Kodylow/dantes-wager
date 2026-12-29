@@ -66,9 +66,33 @@ def cape(b, src, red):
     ragged = soft(rs.random((1, TILE)).repeat(8, 0), 3)[0]; ragged = (ragged - ragged.mean()) / ragged.std(); edge = .965 - .02 * np.abs(ragged) - .015 * np.abs(np.sin(np.arange(TILE) * .021)); col[..., 3] = (y < edge[None, :]).astype(np.float32); nm = rep(im('nor_gl'))
     b.add(d, b.tile(np.clip(col, 0, 1), np.clip(rep(im('rough'))[..., 0], .75, 1), np.zeros((TILE, TILE), np.float32), nm), tag='cape')
 
-def finish(b, J, out, who, skin):
-    rig = armature(J); body = next(q for q in b.parts if q['tag'] == skin)['ob']; low = body.copy(); low.data = body.data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low); bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); bm.to_mesh(low.data); bm.free(); heat(low, rig)
+def apart(me, pts, w, names, J):
+    """Bodies are often modelled with the arms against the ribs or thigh against thigh, and weights leak across the gap. A limb may only hold skin that you can walk to from it without going far out of the way."""
+    from scipy.sparse import csr_matrix; from scipy.sparse.csgraph import dijkstra, connected_components; from scipy.spatial import cKDTree
+    _, first, inv = np.unique(np.round(pts / .0006).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); P = pts[first]; e = np.array([[inv[x] for x in k.vertices] for k in me.edges]); e = e[e[:, 0] != e[:, 1]]; n = len(P)
+    g = lambda e: csr_matrix((np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1), (e[:, 0], e[:, 1])), (n, n)); _, lab = connected_components(g(e), directed=False); more = []; size = np.bincount(lab); mid = [l for l in np.unique(lab) if size[l] > 60]; held = np.where(lab == size.argmax())[0]; mid.remove(size.argmax())
+    while mid:   # pieces are strung together by their nearest points, the closest first; then each loose tooth or thorn by its own
+        k = cKDTree(P[held]); best = min(((lambda d, j, q: (d.min(), q[d.argmin()], held[j[d.argmin()]], l))(*k.query(P[np.where(lab == l)[0]]), np.where(lab == l)[0]) for l in mid)); more.append(best[1:3]); mid.remove(best[3]); held = np.r_[held, np.where(lab == best[3])[0]]
+    k = cKDTree(P[held])
+    for l in np.where(size <= 60)[0]: q = np.where(lab == l)[0]; d, j = k.query(P[q]); more.append((q[d.argmin()], held[j[d.argmin()]]))
+    G = g(np.concatenate([e, np.array(more, int).reshape(-1, 2)])); limb = lambda a, z, r: np.where((lambda s: (np.linalg.norm(P - (np.array(a) + s * (np.array(z) - a)), axis=1) < r))(np.clip((P - a) @ (np.array(z) - a) / ((np.array(z) - a) @ (np.array(z) - a)), 0, 1)[:, None]))[0]; out = w.copy()
+    sets = [([x for x in names if x.startswith(('Hips', 'Spine', 'Chest', 'Neck', 'Head'))], limb(J['Hips'], J['Neck2'], .17 * J['Neck1'][2] / 1.5))]
+    for s in ('Left', 'Right'): sets += [([x for x in names if x.startswith(s) and not any(y in x for y in ('Leg', 'Shin', 'Foot', 'Toe', 'Shoulder'))], limb(J[s + 'ForeArm'], J[s + 'Hand'], .09)), ([s + x for x in ('Leg', 'Shin', 'Foot', 'ToeBase')], limb(J[s + 'Shin'], J[s + 'Foot'], .1))]
+    for own, seed in sets:
+        far = dijkstra(G, directed=False, indices=seed, min_only=True); near, _ = cKDTree(P[seed]).query(P); ok = np.clip(((near * 1.55 + .09) - far) / .04, 0, 1)[inv]
+        for x in own: out[:, names.index(x)] *= ok
+    for s, k in (('Left', 1), ('Right', -1)):
+        for x in ('Leg', 'Shin', 'Foot', 'ToeBase'): out[:, names.index(s + x)] *= np.clip(pts[:, 0] * k / .05 + .5, 0, 1)
+    s = out.sum(1); bad = s < .3; out /= np.maximum(s, 1e-9)[:, None]; _, j = cKDTree(pts[~bad]).query(pts[bad]); out[bad] = out[~bad][j]; return out / np.maximum(out.sum(1, keepdims=True), 1e-9)
+def finish(b, J, out, who, skin, hull=0, fists=False):
+    """hull: weights come from a sealed shell of this coarseness, for sculptures made of many loose pieces. fists: the hand stays as it was modelled."""
+    rig = armature(J); body = next(q for q in b.parts if q['tag'] == skin)['ob']; low = body.copy(); low.data = body.data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low)
+    if hull: d = low.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 2600 / len(low.data.polygons)); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = hull; settle(low); low.vertex_groups.clear()
+    bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); bm.to_mesh(low.data); bm.free(); heat(low, rig)
     names = list(NAMES); parent = dict(PARENT); extra = {}; bw = weights(low, low.data, names); print('unweighted', int((bw.sum(1) < .01).sum()), 'of', len(bw)); bv = np.array([v.co for v in low.data.vertices]); ok = bw.sum(1) > .01; bv, bw = bv[ok], bw[ok]
+    if fists:
+        for i, n in enumerate(names):
+            if any(f in n for f in FINGERS): bw[:, names.index(n.split(next(f for f in FINGERS if f in n))[0] + 'Hand')] += bw[:, i]; bw[:, i] = 0
     cols, rowsn = 5, 5
     for c in range(cols):
         for r in range(rowsn):
@@ -76,6 +100,7 @@ def finish(b, J, out, who, skin):
     W = []
     for q in b.parts:
         me = arrays(q['ob'])[0]; pts = np.array([v.co for v in me.vertices]); w = np.zeros((len(pts), len(names)), np.float32); w[:, :len(NAMES)] = nearest(bv, None, bw, pts, 24 if q['tag'] in ('skirt', 'hood', 'rag') else 10, .06 if q['tag'] in ('skirt', 'rag') else .02)
+        if hull and q['tag'] == skin: w = apart(me, pts, w, names, J)
         if q['tag'] == 'hood':
             h = np.clip((pts[:, 2] - 1.47) / .1, 0, 1)[:, None]; w *= 1 - h; w[:, names.index('Head')] += h[:, 0]
         if q['tag'] == 'skirt':  # cloth over the thighs follows both of them and the hips
@@ -270,6 +295,34 @@ def shade(src, out, tris=9000):
     for q, n in zip(b.parts, (1500, 420)):   # the same man and the same textures, for a crowd
         m = q['ob'].modifiers.new('far', 'DECIMATE'); m.ratio = n / sum(len(p.vertices) - 2 for p in q['ob'].data.polygons); settle(q['ob'])
     finish(b, J, out.replace('.glb', '-far.glb'), 'shade', 'skin')
+def thinner(b, *n):
+    """The same body and the same textures, thinned for a crowd."""
+    for q, k in zip(b.parts, n): m = q['ob'].modifiers.new('far', 'DECIMATE'); m.ratio = min(1, k / sum(len(p.vertices) - 2 for p in q['ob'].data.polygons)); settle(q['ob'])
+def sealed(high, tris, grade, tag, voxel=.011):
+    """A far version for sculptures of many loose pieces: thinned as they are they come apart, so shrink one skin round them all and paint the fine one on it."""
+    low = high.copy(); low.data = high.data.copy(); bpy.context.scene.collection.objects.link(low); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = voxel; settle(low); m = low.modifiers.new('s', 'SHRINKWRAP'); m.target = high; m.wrap_method = 'NEAREST_SURFACEPOINT'; settle(low); m = low.modifiers.new('d', 'DECIMATE'); m.ratio = tris / sum(len(p.vertices) - 2 for p in low.data.polygons); settle(low)
+    [setattr(p, 'use_smooth', True) for p in low.data.polygons]; unwrap(low); n, col = bake_from(high, low, TILE, 'RELIEF', .03), bake_from(high, low, TILE, 'COAT', .03); ao = bake_from(high, low, TILE, 'AO', .03)[..., 0]; bpy.data.objects.remove(high); low.data.materials.clear()
+    col = np.clip(col, 0, 1) ** (1 / 2.2) * (.35 + .65 * np.clip(ao * 1.15, 0, 1))[..., None]; f = np.ones((TILE, TILE), np.float32); base, r = grade(np.dstack([col, f]).astype(np.float32), f * .62); b = Body(); b.add(low, b.tile(base, r, f * 0, n), tag=tag); return b
+def fists(J):
+    """Finger joints for a hand that was modelled closed: all that matters is which way it points."""
+    for s in ('Left', 'Right'):
+        h, m = np.array(J[s + 'Hand']), np.array(J[s + 'Middle1'])
+        for i, f in enumerate(FINGERS): J[s + f + '1'] = tuple(m + [0, (i - 2) * .012, 0]); J[s + f + '2'] = tuple(m + (m - h) * .3 + [0, (i - 2) * .012, 0])
+    return J
+def fiend(src, out):
+    """The common demon: hide like bark, ribs split open, a mouth of needles round one eye. It was modelled in mid stride with one arm out."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); G = Glb(f'{src}/600fabed.glb'); obs = [o for o in load(f'{src}/600fabed.glb') if o.type == 'MESH' and 'HellSoldier' in o.name]; S = .0093323
+    for o in obs: freeze(o, mat(S, (0, -.2, -.018)))
+    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); o = obs[0]
+    def grade(base, r):
+        red = np.clip((base[..., :1] - base[..., 1:2]) * 4, 0, 1); f = TILE / 1024; soot = cloud(5, (60 * f, 1), (14 * f, .6))[..., None]
+        base[..., :3] = np.clip(base[..., :3] * (1 - red) * np.array([1.12, .98, .86]) * (1 + soot * .16) + base[..., :3] * red * np.array([1.7, .9, .7]), 0, 1); return base, np.clip(r * (1 - red[..., 0] * .5), .22, 1)
+    base, r, m, n = G.maps(0, TILE); base, r = grade(base, r)
+    J = fists({'Hips': (0, 0, 1.0), 'Spine1': (0, .0, 1.08), 'Spine2': (0, .0, 1.17), 'Chest': (0, .01, 1.28), 'Neck1': (0, .05, 1.6), 'Neck2': (0, .03, 1.66), 'Head': (0, .0, 1.71),
+        'LeftShoulder': (.03, .02, 1.53), 'LeftArm': (.2, .07, 1.5), 'LeftForeArm': (.285, .15, 1.21), 'LeftHand': (.385, .13, 1.01), 'LeftMiddle1': (.425, .12, .92), 'RightShoulder': (-.03, .02, 1.53), 'RightArm': (-.22, .02, 1.5), 'RightForeArm': (-.48, .03, 1.365), 'RightHand': (-.755, .0, 1.3), 'RightMiddle1': (-.85, .0, 1.27),
+        'LeftLeg': (.1, .02, .95), 'LeftShin': (.12, .03, .57), 'LeftFoot': (.13, .18, .12), 'LeftToeBase': (.2, .05, .03), 'RightLeg': (-.1, -.03, .95), 'RightShin': (-.16, -.13, .6), 'RightFoot': (-.19, -.13, .12), 'RightToeBase': (-.23, -.28, .03)})
+    high = o.copy(); high.data = o.data.copy(); bpy.context.scene.collection.objects.link(high); b.add(o, b.tile(base, r, m, n), 14000, tag='hide'); finish(b, J, out, 'fiend', 'hide', hull=.016, fists=True)
+    finish(sealed(high, 3000, grade, 'hide'), J, out.replace('.glb', '-far.glb'), 'fiend', 'hide', hull=.016, fists=True)
 HS = .83; HM = lambda y, z, x=0: (x * HS, -(y + .38) * HS, (z + 1.262) * HS)   # the horse's own measures to ours: it faced +Y
 HORSE = {'Horse': ('Root', HM(-.45, .22)), 'Rump': ('Horse', HM(-.62, .28)), 'Withers': ('Horse', HM(-.05, .22))}
 for s_, x_ in (('L', 1), ('R', -1)):
@@ -348,4 +401,4 @@ def tail(b, n=90, seed=5):
         for j in range(4): W[:, names.index(f'SkirtT_{j}')] = np.clip(1 - np.abs(np.clip(s, 0, 3) - j), 0, 1)
         r = np.clip(1 - al_ / .1, 0, 1); W *= (1 - r)[:, None]; W[:, names.index('Rump')] += r; return W
     b.parts[-1]['w'] = w
-if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute, 'shade': shade, 'centaur': centaur}[sys.argv[1]](sys.argv[2], sys.argv[3])
+if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute, 'fiend': fiend, 'shade': shade, 'centaur': centaur}[sys.argv[1]](sys.argv[2], sys.argv[3])
