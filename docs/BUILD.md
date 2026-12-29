@@ -40,6 +40,8 @@ Build against these now, with a fallback. The integration thread adds them right
 - **Moving solids that wait for a trigger.** The systems push brings solids that travel a path on a schedule and carry the player. The integration thread adds a start on trigger, with easing, for lifts, boats and a giant's hand.
 - **Verbs given and taken by triggers.** The systems push brings a trigger action for this, so a level can take sprint, attack and the great leap one at a time.
 
+- **Causes of harm.** The sim's `hurt` and `death` events carry `cause` (such as `fall`, `cold`, an enemy kind or a hazard id), so playtest reports can name it.
+
 ## Limits that keep twelve levels fixable
 - Flat gaps on the main route: 6 m at most in still air, 10 m on a tailwind of strength 12. The bot's tested limits are 7 m and 11 m.
 - Never copy a number out of `tuning.ts` into a level.

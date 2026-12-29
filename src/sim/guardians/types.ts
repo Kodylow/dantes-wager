@@ -17,8 +17,17 @@ export interface MinotaurSpec extends Base { kind: 'minotaur'; p: V3; yaw: numbe
 export interface MalebrancheSpec extends Base { kind: 'malebranche'; /** Dike the escort walks and the chase runs: player-height ground points, in order. */ path: V3[]; /** Index in `path` where they turn on you. */ betray: number; /** The last bank, where Virgil takes Dante up. */ ledge: Zone; /** Where the slide ends, down in the next ditch. */ foot: V3 }
 /** Violence into Malebolge. You ride him down in circles; his face lies and his tail does not. */
 export interface GeryonSpec extends Base { kind: 'geryon'; /** Where the player stands to mount. */ mount: Zone; /** Where he lies along the brink. */ p: V3; yaw: number; /** Axis of the spiral, at the bottom. */ centre: V3; radius: number; turns: number; /** Where the player is set down. */ land: V3 }
-/** The Emperor. He does nothing. He is the ground, and his wings are the only clock (34.46-81). */
-export interface LuciferSpec extends Base { kind: 'lucifer'; /** Where his breast leaves the ice, at ice level. Leave a hole there: see docs/GUARDIANS.md. */ p: V3; yaw: number; /** The place where the wind is felt, on the ice before him. */ lake: Zone; /** Centre of the second chamber, where his legs stand upward. Its floor is `up.y`. */ up: V3 }
+/** The Emperor. He does nothing. The level builds his body; this is only his wind, the holding fast, and the turn (34.46-81). */
+export interface LuciferSpec extends Base {
+  kind: 'lucifer';
+  /** Seconds of stillness, of the wings opening (the warning), and of wind. */
+  clock: { still: number; opening: number; wind: number };
+  gusts: { zone: Zone; /** Unit vector the wind blows toward. */ dir: V3; /** Metres per second it drives whoever stands in the open. */ strength: number }[];
+  /** At the hip, where down becomes up: inside `zone` the player turns round and comes out at `to`. */
+  turn: { zone: Zone; to: V3; yaw: number };
+  /** Reaching this after the turn ends it. */
+  end: Zone;
+}
 export type GuardianSpec = CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
@@ -51,6 +60,8 @@ export interface Host {
   /** Hold the player at a place, out of their own control, this tick. Call every tick; `release` ends it. */
   seat(p: V3, yaw: number): void;
   release(vx?: number, vy?: number, vz?: number): void;
+  /** Take hold of the climbable face the player looks at, within arm's reach. False if there is none. */
+  cling(): boolean;
   /** Move the player elsewhere, still seated or standing. */
   place(p: V3, yaw?: number): void;
   /** Move a solid, taking along whoever stands on it or clings to it. */
