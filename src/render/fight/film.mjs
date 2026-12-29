@@ -45,6 +45,8 @@ const film = async ({ want, mood, every, view, cols, span, wrap }) => {
     burst: { n: 40, foes: [[U, 5]], pre: s => { hold(s, 'fire', 'hold'); s.player.hand.heat = 0.8; s.player.hand.size = 3; }, run: (n, s) => { if (n === 14 && s.player.hand) s.player.hand.heat = 1; return { hand: true }; } },
     spare: { n: 200, foes: [[U, 2]], pre: s => { break_(s); s.enemies[0].poise = 0; }, run: (n, s) => { const e = s.enemies[0]; if (n < 100) { e.state = 'kneel'; e.act = null; e.t = 9; e.mercy = Math.max(0, (n - 40) / 60); } if (n === 0) window.__g.fx.event({ t: 'kneel', target: e.id, p: { ...e.p } }); if (n === 100) { e.mercy = 1; e.spared = true; e.hp = 0; e.state = 'dead'; e.t = 0; window.__g.fx.event({ t: 'spare', target: e.id, p: { ...e.p } }); } return {}; } },
     judge: { n: 130, foes: [[U, 1.6]], pre: break_, run: (n, s) => { const e = s.enemies[0]; if (n < 20) e.state = 'kneel'; if (n === 20) { e.state = 'broken'; e.t = 3; } return { attack: tap(n, 21) }; } },
+    // The shock off a strong blow at the third step, with the many round him.
+    roar: { n: 56, skip: 16, foes: Array.from({ length: 12 }, (_, i) => [U, Math.cos(i * 2.4) * (1.9 + i * 0.14), Math.sin(i * 2.4) * (1.9 + i * 0.14)]), free: true, pre: s => { s.player.act = null; s.player.streak = { n: 26, t: 5, tier: 3, best: 26 }; for (const e of s.enemies) { e.common = true; e.hp = Math.min(e.hp, 30); } s.fight.play('heavy', s.enemies[0]); }, run: () => ({}) },
     guard: { n: 34, skip: 4, foes: [[U, 1.9]], pre: s => { foe('high', 0.8)(s); s.player.guard = 10; }, run: () => ({ parry: true }) },
   };
   g.r.setAnimationLoop?.(null); g.paused = true; const res = {}, W = innerWidth, H = innerHeight;

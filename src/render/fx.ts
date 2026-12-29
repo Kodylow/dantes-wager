@@ -72,7 +72,7 @@ export class Fx {
   // --- continuous: dive streamers and the state of Dante's anger ---
   private trail(sim: Sim, dt: number) {
     const P = sim.player, q = this.bits.p, r = this.bits.rand, falling = P.state === 'air' && P.vel.y < -11, band = sim.level.ire && P.state !== 'dead' ? sim.band : 'calm';
-    this.owed = Math.min(12, this.owed + dt * (P.state === 'dive' ? 95 : falling ? 45 : band === 'wrath' ? 85 : band === 'righteous' ? 26 : band === 'sullen' ? 9 : 0));
+    this.owed = Math.min(12, this.owed + dt * (P.state === 'dive' ? 95 : falling ? 45 : band === 'wrath' ? 85 : band === 'righteous' ? 7 : band === 'sullen' ? 9 : 0));
     for (; this.owed >= 1; this.owed--) {
       this.reset(); const a = r() * 6.283, c = Math.cos(a), s = Math.sin(a);
       if (P.state === 'dive' || falling) { const m = P.state === 'dive' && P.move ? P.move : null, k = m ? 1 / m.dur : 0, vx = m ? (m.to.x - m.from.x) * k : P.vel.x, vz = m ? (m.to.z - m.from.z) * k : P.vel.z, vy = m ? (m.to.y - m.from.y) * k * 2 * Math.min(1, P.t * k) : P.vel.y; q.kind = KIND.spark; q.x = P.p.x + c * (0.35 + r() * 0.5) + vx * 0.12; q.y = P.p.y + 0.9 + r() * 0.8 + vy * 0.1; q.z = P.p.z + s * (0.35 + r() * 0.5) + vz * 0.12; q.vx = vx * 0.3; q.vy = vy * 0.3 - 0.5; q.vz = vz * 0.3; q.size = 0.05; q.grow = 0.02; q.stretch = 0.3; q.life = 0.5; this.tint([0.75, 0.82, 0.95], 0.45); }
@@ -80,7 +80,7 @@ export class Fx {
         const hot = r() < 0.72, w = 0.16 + r() * 0.16, h = hot ? r() * 1.6 : 0.55 + r() * 0.85; q.kind = hot ? KIND.spark : KIND.flame; q.x = P.p.x + c * w; q.y = P.p.y + h; q.z = P.p.z + s * w; q.vx = c * 0.4 + P.vel.x * 0.35; q.vy = 1.4 + r() * (hot ? 2.6 : 1); q.vz = s * 0.4 + P.vel.z * 0.35; q.drag = 1.6; q.life = hot ? 0.4 + r() * 0.7 : 0.26 + r() * 0.26;
         q.size = hot ? 0.03 : 0.1; q.grow = hot ? 0.012 : 0.2 + r() * 0.16; q.stretch = 0.05; this.tint(this.fire, hot ? 1.6 : 0.8);
       }
-      else if (band === 'righteous') { q.kind = KIND.spark; q.x = P.p.x + c * 0.45; q.y = P.p.y + r() * 0.8; q.z = P.p.z + s * 0.45; q.vx = -s * 0.7; q.vy = 0.9 + r() * 1.1; q.vz = c * 0.7; q.drag = 0.6; q.life = 0.8 + r() * 0.6; q.size = 0.035; q.grow = 0.015; q.stretch = 0.05; this.tint(GRACE, 1.3); }
+      else if (band === 'righteous') { q.kind = KIND.spark; q.x = P.p.x + c * 0.45; q.y = P.p.y + r() * 0.8; q.z = P.p.z + s * 0.45; q.vx = -s * 0.7; q.vy = 0.9 + r() * 1.1; q.vz = c * 0.7; q.drag = 0.6; q.life = 0.8 + r() * 0.6; q.size = 0.014; q.grow = 0.006; q.stretch = 0.03; this.tint(GRACE, 0.6); }
       else { q.x = P.p.x + c * 0.25; q.y = P.p.y + 0.7 + r() * 0.8; q.z = P.p.z + s * 0.25; q.vx = c * 0.15; q.vy = -0.5; q.vz = s * 0.15; q.life = 1.3; q.size = 0.25; q.grow = 0.8; q.floor = P.p.y; this.tint(INK, 0.4); }
       this.bits.emit();
     }

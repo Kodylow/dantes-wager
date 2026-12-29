@@ -1,0 +1,152 @@
+/** What a blade takes off a body, and the blood on what is left. A body is never rebuilt: its surface is thrown away beyond a plane laid through it at rest, and the part beyond that plane is drawn again as a thing of its own,
+ *  from the same vertices, held in the pose the blow found it in. */
+import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, Bone, type MeshStandardMaterial, type Node, type Object3D, type Scene } from 'three/webgpu';
+import { attribute, float, frontFacing, max, min, mix, mx_noise_float, positionLocal, texture, uniform, uv, vec3 } from 'three/tsl';
+import type { Lost, V3 } from '../../sim/types.ts';
+import { B } from './skel.ts';
+
+export const PARTS: Lost[] = ['head', 'armL', 'armR', 'legL', 'legR', 'half'];
+/** Where a body of this make is cut, in metres at rest. `along`: which way the arms lie. `arm`: how far out along them. `axis`: how high they lie across that. */
+export interface Cuts { neck: number; waist: number; leg: number; arm: number; axis: number; along: [number, number] }
+/** Recorded bodies rest with their arms straight out, the hand-built ones with them half way down. */
+export const TEE: Cuts = { neck: 1.585, waist: 1.13, leg: 0.72, arm: 0.325, axis: 1.461, along: [1, 0] }, SLOPE: Cuts = { neck: 1.5, waist: 1.1, leg: 0.68, arm: -0.76, axis: 1.15, along: [Math.SQRT1_2, -Math.SQRT1_2] };
+/** What is on one body. `lost`: 1 gone, -1 all that there is, 0 whole. `wound`: where it was last struck, at rest, and how wide. `hot`: the flash there, a frame or two. `soak`: 0 to 1, how much blood is on it. `wet`: 1 fresh, 0 dry. */
+export interface Gore { lost: number[]; wound: Vector4; hot: number; soak: number; wet: number; cuts: Cuts }
+export const gore = (cuts: Cuts): Gore => ({ lost: [0, 0, 0, 0, 0, 0], wound: new Vector4(0, 0, 0, 0), hot: 0, soak: 0, wet: 1, cuts });
+const CLEAN = gore(TEE), of = (o: Object3D | null | undefined): Gore => (o?.userData.gore as Gore | undefined) ?? CLEAN;
+/** How far inside a part a point at rest lies; below 0 it belongs to what stays. The shader's `beyond` says the same. */
+export function inside(part: number, x: number, y: number, z: number, c: Cuts): number {
+  const a = Math.abs(x), s = part === 1 || part === 3 ? -1 : 1, [nx, ny] = c.along, arm = (side: number) => Math.min(a * nx + y * ny - c.arm, 0.3 - Math.abs(y * nx - a * ny - c.axis), side ? x * side : 9);
+  switch (part) { case 0: return Math.min(y - c.neck + x * 0.3 + z * 0.12, 0.2 - a); case 1: case 2: return arm(s); case 3: case 4: return Math.min(c.leg - y + x * s * 0.35, x * s); default: return Math.max(y - c.waist + x * 0.32, arm(0)); }
+}
+type F = Node<'float'>; type V = Node<'vec3'>;
+const ramp = (a: number, b: number, x: F) => { const t = x.sub(a).div(b - a).clamp(0, 1); return t.mul(t).mul(t.mul(-2).add(3)); };
+const FRESH = vec3(0.046, 0.0016, 0.0018), DRY = vec3(0.017, 0.0032, 0.0026);
+/** For a body's material: what is gone from it, and how blood changes the rest. `hero`: it gathers on the arms, the breast, the edge of the hood and the hem. */
+export function bloodied(g: V, hero = false) {
+  const n3 = (f: (x: Gore) => number[]) => uniform(new Vector3()).onObjectUpdate(({ object }, self) => { const v = f(of(object)); self.value.set(v[0], v[1], v[2]); }), n4 = (f: (x: Gore) => number[]) => uniform(new Vector4()).onObjectUpdate(({ object }, self) => { const v = f(of(object)); self.value.set(v[0], v[1], v[2], v[3]); });
+  const A = n3(x => x.lost), L = n3(x => [x.lost[3], x.lost[4], x.lost[5]]), C = n4(x => [x.cuts.neck, x.cuts.waist, x.cuts.leg, x.cuts.axis]), N = n3(x => [...x.cuts.along, x.cuts.arm]), W = uniform(new Vector4()).onObjectUpdate(({ object }, self) => { self.value.copy(of(object).wound); }), H = n3(x => [x.hot, x.soak, x.wet]);
+  const a = g.x.abs(), reach = min(a.mul(N.x).add(g.y.mul(N.y)).sub(N.z), float(0.3).sub(g.y.mul(N.x).sub(a.mul(N.y)).sub(C.w).abs()));
+  const parts: [F, F][] = [[A.x, min(g.y.sub(C.x).add(g.x.mul(0.3)).add(g.z.mul(0.12)), float(0.2).sub(a))], [A.y, min(reach, g.x.negate())], [A.z, min(reach, g.x)], [L.x, min(C.z.sub(g.y).sub(g.x.mul(0.35)), g.x.negate())], [L.y, min(C.z.sub(g.y).add(g.x.mul(0.35)), g.x)], [L.z, max(g.y.sub(C.y).add(g.x.mul(0.32)), reach)]];
+  // The edge is torn by a finger's breadth, not ruled.
+  const tear = mx_noise_float(g.mul(38)).mul(0.012), all = (f: (flag: F, d: F) => F) => parts.map(([k, d]) => f(k, d)).reduce((x, y) => max(x, y)), here = all((k, d) => k.mul(d.add(tear.mul(k.abs())))).lessThanEqual(0.0005);
+  const lip = all((k, d) => k.abs().mul(ramp(0.028, 0.004, d.abs()))), near = all((k, d) => k.abs().mul(ramp(0.36, 0, d.abs()))), inner = all((k, d) => k.abs().mul(ramp(0.3, 0.2, d.abs())));
+  const blot = mx_noise_float(g.mul(vec3(13, 6, 13))).mul(0.6).add(mx_noise_float(g.mul(vec3(41, 17, 41))).mul(0.4)).mul(0.5).add(0.5), runs = mx_noise_float(g.mul(vec3(46, 3.2, 46))).mul(0.5).add(0.5);
+  const hurt = g.sub(W.xyz).mul(vec3(1, 0.8, 1)).length().div(W.w.max(0.001)), gash = ramp(1, 0.25, hurt.add(blot.sub(0.5).mul(0.9))).mul(W.w.greaterThan(0.001).select(1, 0)), below = ramp(0.42, 0.62, runs).mul(ramp(1.6, 0.3, g.x.sub(W.x).abs().add(g.z.sub(W.z).abs().mul(0.5)).div(W.w.max(0.001)))).mul(ramp(-0.75, 0, g.y.sub(W.y))).mul(ramp(0.02, -0.08, g.y.sub(W.y))).mul(W.w.greaterThan(0.001).select(1, 0));
+  const where = hero ? ramp(0.42, 0.66, a).mul(0.5).add(ramp(0.05, -0.12, g.z).mul(0.22)).add(ramp(1.62, 1.72, g.y).mul(0.12)).add(ramp(0.55, 0.15, g.y).mul(0.3)).add(0.12) : float(0.3);
+  const splash = ramp(0.02, 0.16, H.y.mul(where.add(0.5)).sub(blot.mul(0.95)).add(runs.sub(0.5).mul(0.16))), much = max(max(gash, below), max(ramp(0.3, 0.62, near.mul(0.95).add(blot.mul(0.5)).sub(0.22)).mul(near.greaterThan(0.001).select(1, 0)), splash)).clamp(0, 1).toVar(), wet = max(H.z, max(lip, gash)).toVar();
+  const cloth = mix(DRY, FRESH, wet).mul(blot.mul(0.7).add(0.65)), meat = mix(vec3(0.075, 0.004, 0.004), vec3(0.018, 0.0008, 0.001), ramp(0.35, 0.7, blot)), raw = max(lip, frontFacing.select(float(0), inner)).toVar();
+  return {
+    here, colour: (c: V): V => mix(mix(c, cloth, much.mul(0.94)), meat, raw) as unknown as V, rough: (r: F): F => mix(mix(r, mix(float(0.7), float(0.34), wet), much), float(0.32), raw), metal: (k: F): F => k.mul(much.oneMinus()).mul(raw.oneMinus()),
+    /** Light at the wound and nowhere else. */ flash: vec3(1, 0.42, 0.24).mul(H.x).mul(ramp(1.3, 0.1, hurt)).mul(1.1),
+  };
+}
+const steels = new Map<MeshStandardMaterial, MeshStandardNodeMaterial>();
+/** Lets a weapon carry blood. Its `userData.gore` says how much. */
+export function bloodyWeapon(o: Object3D) {
+  o.traverse(q => { const w = q as Mesh; if (!w.isMesh) return; const src = w.material as MeshStandardMaterial; if ((src as unknown as { isNodeMaterial?: boolean }).isNodeMaterial) return; let m = steels.get(src);
+    if (!m) { m = new MeshStandardNodeMaterial(); m.side = src.side; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.envMapIntensity = src.envMapIntensity; const H = uniform(new Vector3()).onObjectUpdate(({ object }, self) => { const x = of(object); self.value.set(x.hot, x.soak, x.wet); }), p = positionLocal, n = mx_noise_float(p.mul(vec3(30, 30, 9))).mul(0.6).add(mx_noise_float(p.mul(70)).mul(0.4)).mul(0.5).add(0.5), k = ramp(0, 0.14, H.y.mul(1.05).sub(n)).toVar(), tone = src.map ? texture(src.map, uv()).rgb : vec3(1);
+      m.colorNode = mix(tone.mul(uniform(src.color)), mix(DRY, FRESH, H.z), k.mul(0.95)); m.roughnessNode = mix(src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness), mix(float(0.55), float(0.16), H.z), k); m.metalnessNode = (src.metalnessMap ? texture(src.metalnessMap, uv()).b.mul(src.metalness) : float(src.metalness)).mul(k.mul(0.9).oneMinus()); steels.set(src, m); }
+    w.material = m; });
+}
+
+// --- what comes off --------------------------------------------------------------
+/** The bone a cut goes through, by both sets of names; the point a part turns about, and the bone that carries it; how wide the cut is, x and z; half its length and its thickness. */
+const SPOTS: Record<Lost, { cut: [string, number]; at: (c: Cuts) => V3; mid: [string, number]; hub: (c: Cuts) => V3; wide: [number, number]; long: number; thick: number; up: number }> = {
+  head: { cut: ['Neck2', B.neck], at: c => ({ x: 0, y: c.neck, z: -0.02 }), mid: ['Head', B.head], hub: c => ({ x: 0, y: c.neck + 0.14, z: -0.04 }), wide: [0.062, 0.07], long: 0.06, thick: 0.1, up: 1 },
+  ...Object.fromEntries((['L', 'R'] as const).flatMap((s, i) => { const k = i ? 1 : -1, out = (d: number) => (c: Cuts): V3 => { const [x, y] = c.along, u = c.arm + d; return { x: k * (x * u - y * c.axis), y: y * u + x * c.axis, z: -0.02 }; }; return [
+    [`arm${s}`, { cut: [i ? 'RightArm' : 'LeftArm', B.arm[i]], at: out(0), mid: [i ? 'RightForeArm' : 'LeftForeArm', B.fore[i]], hub: out(0.22), wide: [0.058, 0.058], long: 0.22, thick: 0.055, up: 0.5 }],
+    [`leg${s}`, { cut: [i ? 'RightLeg' : 'LeftLeg', B.thigh[i]], at: (c: Cuts) => ({ x: k * 0.104, y: c.leg + 0.03, z: -0.01 }), mid: [i ? 'RightShin' : 'LeftShin', B.shin[i]], hub: (c: Cuts) => ({ x: k * 0.104, y: c.leg - 0.3, z: -0.01 }), wide: [0.085, 0.09], long: 0.3, thick: 0.07, up: 0.35 }]]; })) as Record<'armL' | 'armR' | 'legL' | 'legR', never>,
+  half: { cut: ['Spine1', B.spine], at: c => ({ x: 0, y: c.waist, z: -0.02 }), mid: ['Chest', B.chest], hub: c => ({ x: 0, y: c.waist + 0.26, z: -0.02 }), wide: [0.15, 0.115], long: 0.28, thick: 0.13, up: 0.55 },
+};
+/** How each make stands at rest, for finding where a point at rest is now. */
+interface Rest { inv: Matrix4[]; index: (n: [string, number]) => number }
+interface Piece {
+  part: number; hold: Group; mesh: SkinnedMesh; sword: Object3D | null; gore: Gore; p: Vector3; v: Vector3; q: Quaternion; w: Vector3; axis: Vector3; t: number; rest: boolean; bounced: number; /** Where the cut is and which way it faces, in the piece's own space. */ wound: Matrix4; look: { glow: Color; dissolve: number; edge: number; heat: number }; bleed: number;
+}
+interface Kit { rest: Rest; pieces: Piece[]; cuts: Cuts }
+/** A body that has lost something, for as long as it is seen. */
+interface Stump { mesh: SkinnedMesh; kit: Kit; part: number }
+const m1 = new Matrix4(), m2 = new Matrix4(), m3 = new Matrix4(), v1 = new Vector3(), v2 = new Vector3(), q1 = new Quaternion(), ONE = new Vector3(1, 1, 1), NIL = new Matrix4().makeScale(0, 0, 0), UP = new Vector3(0, 1, 0);
+const LIFE = 24, CAPS = 48, SHARE: Record<Lost, number> = { head: 4, armL: 1, armR: 3, legL: 1, legR: 0, half: 2 };
+/** Everything that has been cut off, and the raw end of every cut. */
+export class Severed {
+  caps: InstancedMesh; private kits = new Map<BufferGeometry, Kit>(); private flying: Piece[] = []; private stumps: Stump[] = []; private scene: Scene; private warm = 4;
+  /** A cut end struck the ground, or bleeds as it flies. */ onBleed: (p: V3, v: V3, hard: number) => void = () => {}; ground: (x: number, z: number, y: number) => number = () => 0; wall: (a: V3, b: V3) => number = () => 1;
+  constructor(scene: Scene) { this.scene = scene; this.caps = new InstancedMesh(endOf(), rawFlesh(), CAPS); this.caps.frustumCulled = false; this.caps.castShadow = false; for (let i = 0; i < CAPS; i++) this.caps.setMatrixAt(i, NIL); scene.add(this.caps); }
+  /** Make ready everything that a body of this make can lose. Call for each at load; the second of a kind costs nothing. */
+  ready(mesh: SkinnedMesh, blade: Object3D | null) {
+    const g = mesh.geometry as BufferGeometry; if (this.kits.has(g) || !g.getAttribute('grain') || !g.index) return; const names = new Map(mesh.skeleton.bones.map((b, i) => [b.name, i])), tee = names.has('Neck2'), cuts = tee ? TEE : SLOPE, gr = g.getAttribute('grain'), ix = g.index.array;
+    // At rest every recorded bone stands unturned, so its place there is enough; the hand-built keep theirs in metres already.
+    const inv = mesh.skeleton.bones.map((_, i) => tee ? new Matrix4().makeTranslation(-(REST[mesh.skeleton.bones[i].name]?.[0] ?? 0), -(REST[mesh.skeleton.bones[i].name]?.[1] ?? 0), -(REST[mesh.skeleton.bones[i].name]?.[2] ?? 0)) : mesh.skeleton.boneInverses[i]), kit: Kit = { cuts, pieces: [], rest: { inv, index: n => tee ? names.get(n[0]) ?? 0 : n[1] } };
+    PARTS.forEach((name, part) => {
+      if (!SHARE[name]) return; const keep: number[] = [], d = (i: number) => inside(part, gr.getX(i), gr.getY(i), gr.getZ(i), cuts); for (let i = 0; i < ix.length; i += 3) if (Math.max(d(ix[i]), d(ix[i + 1]), d(ix[i + 2])) > -0.03) keep.push(ix[i], ix[i + 1], ix[i + 2]); if (!keep.length) return;
+      const sub = new BufferGeometry(); for (const k of Object.keys(g.attributes)) sub.setAttribute(k, g.attributes[k]); sub.setIndex(new BufferAttribute(new Uint32Array(keep), 1));
+      for (let n = 0; n < SHARE[name]; n++) {
+        const own = gore(cuts), look = { glow: new Color(0), dissolve: 0, edge: 0, heat: 0 }; own.lost[part] = -1; own.soak = 0.55; const s = new SkinnedMesh(sub, mesh.material), bones = mesh.skeleton.bones.map(b => { const q = new Bone(); q.name = b.name; return q; }); s.bindMode = 'detached'; s.bind(new Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix.clone()); s.userData.look = look; s.userData.gore = own; s.castShadow = s.receiveShadow = true; s.boundingSphere = new Sphere(new Vector3(), 1e3); s.frustumCulled = false; s.matrixAutoUpdate = false; s.matrix.copy(mesh.bindMatrix);
+        const hold = new Group(); hold.add(s); hold.position.y = -50; let sword: Object3D | null = null; if (blade && (name === 'armR' || name === 'half')) { sword = blade.clone(); sword.matrixAutoUpdate = false; hold.add(sword); } this.scene.add(hold);
+        kit.pieces.push({ part, hold, mesh: s, sword, gore: own, look, p: new Vector3(), v: new Vector3(), q: new Quaternion(), w: new Vector3(), axis: new Vector3(0, 1, 0), t: LIFE + 9, rest: true, bounced: 0, wound: new Matrix4(), bleed: 0 });
+      }
+    }); this.kits.set(g, kit);
+  }
+  /** Where a point at rest is on a living body now: a frame there, y along the bone out of the cut. */
+  private spot(mesh: SkinnedMesh, kit: Kit, bone: [string, number], at: V3, out: Matrix4) { const i = kit.rest.index(bone); return out.multiplyMatrices(m3.multiplyMatrices(mesh.skeleton.bones[i].matrixWorld, kit.rest.inv[i]), m2.makeTranslation(at.x, at.y, at.z)); }
+  /** Takes parts off a drawn body. `push`: metres a second along the blade's way. Returns where the blood comes from, and which way. */
+  cut(mesh: SkinnedMesh, lost: readonly Lost[], push: V3, rand: () => number, blade: Object3D | null): { p: V3; d: V3 }[] {
+    const kit = this.kits.get(mesh.geometry), own = mesh.userData.gore as Gore | undefined; if (!kit || !own) return []; const out: { p: V3; d: V3 }[] = []; mesh.updateWorldMatrix(true, false); for (const b of mesh.skeleton.bones) b.updateWorldMatrix(true, false);
+    for (const name of lost) {
+      const part = PARTS.indexOf(name), S = SPOTS[name]; if (own.lost[part]) continue; own.lost[part] = 1; this.stumps.push({ mesh, kit, part }); this.spot(mesh, kit, S.cut, S.at(kit.cuts), m1); const from = new Vector3().setFromMatrixPosition(m1), dir = faceOf(part, kit.cuts, v1).transformDirection(m1).clone(); out.push({ p: { x: from.x, y: from.y, z: from.z }, d: { x: dir.x, y: dir.y, z: dir.z } });
+      const gone = name === 'armR' || name === 'half'; const all = kit.pieces.filter(q => q.part === part), P = all.reduce<Piece | null>((a, b) => !a || b.t > a.t ? b : a, null); if (!P) { if (gone && blade) blade.visible = false; continue; }
+      const c = P.p.setFromMatrixPosition(this.spot(mesh, kit, S.mid, S.hub(kit.cuts), new Matrix4())), back = new Matrix4().makeTranslation(-c.x, -c.y, -c.z); P.mesh.skeleton.bones.forEach((b, i) => { b.matrixWorld.multiplyMatrices(back, mesh.skeleton.bones[i].matrixWorld); });
+      P.wound.copy(back).multiply(m1.multiply(turn(part, kit.cuts, -1, S.wide))); P.axis.copy(c).sub(from).normalize(); if (P.sword && blade) { blade.updateWorldMatrix(true, false); P.sword.visible = true; P.sword.matrix.multiplyMatrices(back, blade.matrixWorld); } if (gone && blade) blade.visible = false;
+      const k = name === 'half' ? 0.62 : name === 'head' ? 1.15 : 1; P.v.set(push.x * k + (rand() - 0.5) * 1.2, Math.max(0, push.y) * k + (name === 'half' ? 2.1 : 3.1 + rand() * 1.6) * (0.6 + S.up * 0.4), push.z * k + (rand() - 0.5) * 1.2); P.q.identity();
+      // It turns about the line across its flight, as a thing struck off does, and not about any axis.
+      P.w.set(P.v.z, 0, -P.v.x).normalize().multiplyScalar(name === 'half' ? 3.6 : 9 + rand() * 6); P.w.y += (rand() - 0.5) * 7; P.t = 0; P.rest = false; P.bounced = 0; P.bleed = 0; P.look.dissolve = 0; const was = mesh.userData.look as { glow: Color } | undefined; if (was) P.look.glow.copy(was.glow); if (!this.flying.includes(P)) this.flying.push(P);
+    }
+    return out;
+  }
+  /** Whole again, after a return to the last checkpoint. */
+  mend(mesh: SkinnedMesh, blade: Object3D | null) { const g = mesh.userData.gore as Gore | undefined; if (!g || !g.lost.some(Boolean)) return; g.lost.fill(0); g.soak = 0; g.wound.w = 0; this.stumps = this.stumps.filter(s => s.mesh !== mesh); if (blade) blade.visible = true; }
+  /** The end of a cut on a body still standing or falling: where it is now and which way it points. False when it has gone. */
+  stump(mesh: SkinnedMesh, part: number, p: V3, d: V3): boolean { const s = this.stumps.find(q => q.mesh === mesh && q.part === part); if (!s) return false; const S = SPOTS[PARTS[part]]; this.spot(mesh, s.kit, S.cut, S.at(s.kit.cuts), m1); v2.setFromMatrixPosition(m1); faceOf(part, s.kit.cuts, v1).transformDirection(m1); p.x = v2.x; p.y = v2.y; p.z = v2.z; d.x = v1.x; d.y = v1.y; d.z = v1.z; return true; }
+  update(dt: number) {
+    const warm = this.warm > 0; if (warm) this.warm--; let n = 0;
+    for (const kit of this.kits.values()) for (const P of kit.pieces) if (P.t > LIFE) P.hold.visible = warm;
+    for (const P of this.flying) {
+      P.t += dt; if (P.t > LIFE) continue; P.hold.visible = true; P.look.dissolve = Math.min(1, Math.max(0, (P.t - LIFE + 1.6) / 1.6)); P.gore.wet = Math.max(0.15, 1 - P.t / 20);
+      if (!P.rest) this.fly(P, dt); P.hold.position.copy(P.p); P.hold.quaternion.copy(P.q); P.hold.updateMatrixWorld(true); if (n < CAPS && P.look.dissolve < 0.3) this.caps.setMatrixAt(n++, m1.multiplyMatrices(P.hold.matrixWorld, P.wound));
+    }
+    this.flying = this.flying.filter(P => P.t <= LIFE); this.stumps = this.stumps.filter(s => s.mesh.parent && shown(s.mesh));
+    for (const s of this.stumps) { const l = s.mesh.userData.look as { dissolve: number } | undefined; if (n >= CAPS || l && l.dissolve > 0.3) continue; const S = SPOTS[PARTS[s.part]]; this.spot(s.mesh, s.kit, S.cut, S.at(s.kit.cuts), m1); this.caps.setMatrixAt(n++, m1.multiply(turn(s.part, s.kit.cuts, 1, S.wide))); }
+    this.caps.count = Math.max(1, n); if (!n) this.caps.setMatrixAt(0, NIL); this.caps.instanceMatrix.needsUpdate = true; this.caps.visible = n > 0 || warm;
+  }
+  private fly(P: Piece, dt: number) {
+    const S = SPOTS[PARTS[P.part]]; P.v.y -= 15 * dt; v1.copy(P.v).multiplyScalar(dt); const to = { x: P.p.x + v1.x, y: P.p.y + v1.y, z: P.p.z + v1.z }; if (this.wall({ x: P.p.x, y: P.p.y + 0.1, z: P.p.z }, { x: to.x + v1.x * 2, y: P.p.y + 0.1, z: to.z + v1.z * 2 }) < 1) { P.v.x *= -0.3; P.v.z *= -0.3; this.onBleed(P.p, P.v, 1); } else { P.p.x = to.x; P.p.z = to.z; } P.p.y = to.y;
+    const a = P.w.length(); if (a > 1e-3) P.q.premultiply(q1.setFromAxisAngle(v2.copy(P.w).divideScalar(a), a * dt)).normalize();
+    v2.copy(P.axis).applyQuaternion(P.q); const h = Math.abs(v2.y) * S.long + S.thick * 0.85, g = this.ground(P.p.x, P.p.z, P.p.y + 0.4); P.bleed += dt; if (P.bounced < 1 && P.bleed > 0.05) { P.bleed = 0; this.onBleed(P.p, P.v, 0); }
+    if (P.p.y < g + h) {
+      const hit = -P.v.y; P.p.y += (g + h - P.p.y) * Math.min(1, dt * 24); if (hit > 0) { if (hit > 2.2) this.onBleed({ x: P.p.x, y: g, z: P.p.z }, P.v, Math.min(1, hit / 7)); P.v.y = hit > 1.6 ? hit * 0.3 : 0; P.bounced++; const f = P.part === 0 ? 0.72 : 0.5; P.v.x *= hit > 1.6 ? f : 1; P.v.z *= hit > 1.6 ? f : 1; P.w.multiplyScalar(hit > 1.6 ? 0.55 : 1); }
+      // Laid flat by its own weight; a head rolls on.
+      const k = Math.exp(-dt * (P.part === 0 ? 2.4 : 6)); P.v.x *= k; P.v.z *= k; P.w.multiplyScalar(Math.exp(-dt * 5)); if (P.part === 0) { const r = 1 / 0.11; P.w.x += (P.v.z * r - P.w.x) * Math.min(1, dt * 14); P.w.z += (-P.v.x * r - P.w.z) * Math.min(1, dt * 14); } else if (Math.abs(v2.y) > 0.04) { v1.crossVectors(v2, UP).normalize().multiplyScalar(-Math.sign(v2.y || 1) * Math.abs(v2.y) * 34 * dt); P.w.sub(v1.multiplyScalar(-1)); }
+      if (P.bounced > 2 && P.v.lengthSq() < 0.01 && P.w.lengthSq() < 0.06 || P.t > 6) { P.rest = true; }
+    }
+  }
+  dispose(scene: Scene) { scene.remove(this.caps); this.caps.dispose(); for (const k of this.kits.values()) for (const P of k.pieces) { scene.remove(P.hold); P.mesh.skeleton.dispose(); } }
+}
+const shown = (o: Object3D | null): boolean => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+/** Out of the body, square to the cut. */
+function faceOf(part: number, c: Cuts, out: Vector3) { switch (part) { case 0: return out.set(0.25, 1, 0.1).normalize(); case 1: return out.set(-c.along[0], c.along[1], 0); case 2: return out.set(c.along[0], c.along[1], 0); case 3: return out.set(-0.3, -1, 0).normalize(); case 4: return out.set(0.3, -1, 0).normalize(); default: return out.set(0.3, 1, 0).normalize(); } }
+function turn(part: number, c: Cuts, way: number, wide: [number, number]) { return m2.compose(v2.set(0, 0, 0), q1.setFromUnitVectors(UP, faceOf(part, c, new Vector3()).multiplyScalar(way)), ONE).multiply(m3.makeScale(wide[0], 0.1, wide[1])); }
+/** Joints of the recorded bodies at rest: only those a cut asks for. */
+const REST: Record<string, [number, number, number]> = { Neck2: [0, 1.56, -0.017], Head: [0, 1.641, -0.052], RightArm: [0.201, 1.461, -0.024], LeftArm: [-0.201, 1.461, -0.024], RightForeArm: [0.411, 1.461, -0.024], LeftForeArm: [-0.411, 1.461, -0.024], LeftLeg: [-0.104, 0.931, -0.007], RightLeg: [0.104, 0.931, -0.007], LeftShin: [-0.104, 0.601, -0.007], RightShin: [0.104, 0.601, -0.007], Spine1: [0, 1.085, -0.022], Chest: [0, 1.385, -0.017] };
+/** The end of a cut: a ragged round of muscle a little drawn in, and the bone in it standing proud. Unit wide, y out of the body. */
+function endOf(): BufferGeometry {
+  const p: number[] = [0, 0.12, 0], c: number[] = [0.12, 0.006, 0.006], ix: number[] = [], N = 18, RINGS: [number, number, number[]][] = [[0.3, 0.15, [0.16, 0.008, 0.007]], [0.62, -0.1, [0.085, 0.003, 0.004]], [0.9, 0.1, [0.2, 0.014, 0.011]], [1.08, -0.12, [0.05, 0.003, 0.003]]], h = (i: number, j: number) => { const s = Math.sin(i * 12.99 + j * 78.2) * 43758.5; return s - Math.floor(s); };
+  RINGS.forEach(([r, y, col], j) => { for (let i = 0; i < N; i++) { const a = i / N * 6.2832, k = r * (0.9 + 0.2 * h(i, j)); p.push(Math.cos(a) * k, y + (h(i, j + 9) - 0.5) * 0.5, Math.sin(a) * k); const t = 0.7 + 0.6 * h(i, j + 4); c.push(col[0] * t, col[1] * t, col[2] * t); } });
+  for (let i = 0; i < N; i++) { const b = 1 + (i + 1) % N, a = 1 + i; ix.push(0, b, a); for (let j = 0; j < RINGS.length - 1; j++) { const q = j * N; ix.push(a + q, b + q, a + q + N, b + q, b + q + N, a + q + N); } }
+  const s = p.length / 3, M = 8; for (const [r, y] of [[0.2, 0], [0.19, 0.55], [0.1, 0.6]] as const) for (let i = 0; i < M; i++) { const a = i / M * 6.2832; p.push(Math.cos(a) * r, y + (y > 0.5 ? (h(i, 30) - 0.5) * 0.2 : 0), Math.sin(a) * r); const w = y > 0.58 ? [0.12, 0.012, 0.01] : [0.36, 0.23, 0.16]; c.push(...w); }
+  for (let j = 0; j < 2; j++) for (let i = 0; i < M; i++) { const a = s + j * M + i, b = s + j * M + (i + 1) % M; ix.push(a, a + M, b, b, a + M, b + M); } const o = p.length / 3; p.push(0, 0.42, 0); c.push(0.09, 0.005, 0.005); for (let i = 0; i < M; i++) ix.push(o, s + 2 * M + (i + 1) % M, s + 2 * M + i);
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('tone', new BufferAttribute(new Float32Array(c), 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+let flesh: MeshStandardNodeMaterial | null = null;
+function rawFlesh() { if (flesh) return flesh; const m = flesh = new MeshStandardNodeMaterial({ side: 2, roughness: 0.2, metalness: 0 }); m.colorNode = attribute<'vec3'>('tone', 'vec3').mul(vec3(0.42, 0.34, 0.34)); return m; }

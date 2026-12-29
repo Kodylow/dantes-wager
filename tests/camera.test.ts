@@ -258,3 +258,30 @@ describe('controls', () => {
   it('does not lose a tap in slow motion', () => { const c = new Controls(el); key('keydown', 'Space'); key('keyup', 'Space'); let game = 0; for (let i = 0; i < 60; i++) if (c.read(0, DT * 0.2, DT).jump) game += DT * 0.2; expect(game).toBeGreaterThanOrEqual(DT); });
   it('names codes and shapes the stick', () => { expect(codeName('KeyE')).toBe('E'); expect(codeName('ShiftLeft')).toBe('Left Shift'); expect(codeName('Pad7')).toBe('RT'); expect(stick(0.1, 0, 0.14)).toEqual([0, 0]); expect(stick(1, 0, 0.14)[0]).toBe(1); });
 });
+describe('a crowd', () => {
+  /** The bot wades in, filmed; every frame with four or more upon him is given to `see`. */
+  const wade = (seed: number, see: (s: Sim, r: Rail, P: Vector3) => void, on: (e: ReturnType<Sim['step']>[number], s: Sim, r: Rail) => void = () => {}) => {
+    const s = new Sim(LEVELS.slaughter, seed), b = new Bot(s, EXPERT, seed), r = new Rail(); r.cam.aspect = 16 / 9; r.cam.updateProjectionMatrix(); r.snap(s.player.p, s.level.yaw); let n = 0;
+    for (let i = 0; i < 60 * 45 && !s.done; i++) {
+      while (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) { r.feel(e, s); on(e, s, r); if (e.t === 'respawn') r.snap(s.player.p, s.player.yaw); }
+      const p = s.player.p; r.follow(s, new Vector3(p.x, p.y, p.z), DT); r.cam.updateMatrixWorld(); if (s.fight.many() >= 4) { n++; see(s, r, new Vector3(p.x, p.y, p.z)); }
+    }
+    expect(n).toBeGreaterThan(300);
+  };
+  it('never lets a foe stand between the lens and the hero, keeps him in the picture and off its middle', () => {
+    let bare = 0, between = 0, lost = 0, frames = 0; const feet: number[] = [];
+    for (const seed of [1, 2]) wade(seed, (s, r, p) => {
+      frames++; const c = r.cam.position, dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz), a = p.clone().setY(p.y + 1.1).project(r.cam); if (Math.abs(a.x) > 1 || Math.abs(a.y) > 1) lost++; feet.push(p.clone().project(r.cam).y);
+      for (const e of s.enemies) { if (e.state === 'dead' || e.state === 'dormant') continue; const x = e.p.x - c.x, z = e.p.z - c.z, t = (x * dx + z * dz) / l, off = Math.abs(x * dz - z * dx) / l; if (t > 0 && t < l - 0.8 && off < 0.4) { between++; if (r.veil(e.p.x, e.p.z) < 0.6) bare++; } }
+    });
+    expect(between).toBeGreaterThan(0); expect(bare).toBe(0); expect(lost / frames).toBeLessThan(0.005); expect(feet.sort((a, b) => a - b)[feet.length >> 1]).toBeLessThan(-0.5);
+  });
+  it('does not fade the hero, nor anyone beyond him', () => {
+    const s = new Sim(LEVELS.slaughter, 1), r = new Rail(); r.snap(s.player.p, 0); const p = s.player.p; for (let i = 0; i < 60; i++) r.follow(s, new Vector3(p.x, p.y, p.z), DT); const c = r.cam.position, k = 1.5;
+    expect(r.veil(p.x, p.z)).toBe(0); expect(r.veil(p.x + (p.x - c.x) * k, p.z + (p.z - c.z) * k)).toBe(0); expect(r.veil((p.x + c.x) / 2, (p.z + c.z) / 2)).toBeGreaterThan(0.9);
+  });
+  it('slows for a step of the streak and the last of a fight, not for each death', () => {
+    let kills = 0, slow = 0, steps = 0; for (const seed of [1, 2]) wade(seed, () => {}, (e, s, r) => { const v = r.savour(e, s); if (e.t === 'kill') kills++; if (v) slow++; if (e.t === 'streak' && e.n > e.was && e.tier > 0) { steps++; expect(v).not.toBeNull(); } });
+    expect(kills).toBeGreaterThan(30); expect(steps).toBeGreaterThan(0); expect(slow / kills).toBeLessThan(0.4);
+  });
+});

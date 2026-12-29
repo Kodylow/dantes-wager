@@ -1,5 +1,6 @@
 import type { Key, Stance } from './anim.ts';
 import { FACED, KNEES, SLUMP, UMB, BRU, BACKED, type Set } from './foecuts.ts';
+import { EXECUTION_CUTS } from './executioncuts.ts';
 import { GUARD, READY } from './herocuts.ts';
 import { Motion, type Beat, type Opts } from './motion.ts';
 
@@ -11,7 +12,7 @@ const DOWN_KNEE: Key = { FL: [-0.13, 0.12, 0.42], FR: [0.17, 0.08, -0.36], fp: [
 /** Face down from the knees; feet in body space. */
 const PRONE: Beat = { ...FACED, z: -0.42, FL: [-0.15, 0.1, 0.34], FR: [0.16, 0.1, 0.38], fp: [1.35, 1.35] };
 
-export const FINISH_CUTS: Set = {
+export const FINISH_CUTS: Set = { ...EXECUTION_CUTS,
   // Across the hood to open it; then he takes it by the shoulder and puts the blade in slowly enough to be seen.
   'finish/front1/hero': H([
     [0, {}], [0.2, { y: 0.8, pr: [0, -0.3, 0], ch: [0.04, -0.85, -0.1], a: [-108, -172, 0.44], u: [-1, -0.15], L: [-0.2, 1.36, -0.44] }],

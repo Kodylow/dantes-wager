@@ -63,8 +63,8 @@ export class Game {
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
     const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
-    if (e.t === 'kill') { const last = !s.inCombat; if (last || e.move === 'finish') this.slow.begin(last ? 0.22 : 0.35, last ? 0.42 : 0.2); }
-    else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
+    const slow = this.rail.savour(e, s); if (slow) this.slow.begin(...slow);
+    if (e.t === 'evade') this.slow.begin(0.3, 0.26);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
   }
