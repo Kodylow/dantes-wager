@@ -75,7 +75,7 @@ def finish(b, J, out, who, skin):
             u = (c / (cols - 1) * 2 - 1); n = f'Cape{c}_{r}'; names.append(n); parent[n] = 'Chest' if r == 0 else f'Cape{c}_{r - 1}'
     W = []
     for q in b.parts:
-        me = arrays(q['ob'])[0]; pts = np.array([v.co for v in me.vertices]); w = np.zeros((len(pts), len(names)), np.float32); w[:, :len(NAMES)] = nearest(bv, None, bw, pts, 24 if q['tag'] in ('skirt', 'hood') else 10, .06 if q['tag'] == 'skirt' else .02)
+        me = arrays(q['ob'])[0]; pts = np.array([v.co for v in me.vertices]); w = np.zeros((len(pts), len(names)), np.float32); w[:, :len(NAMES)] = nearest(bv, None, bw, pts, 24 if q['tag'] in ('skirt', 'hood', 'rag') else 10, .06 if q['tag'] in ('skirt', 'rag') else .02)
         if q['tag'] == 'hood':
             h = np.clip((pts[:, 2] - 1.47) / .1, 0, 1)[:, None]; w *= 1 - h; w[:, names.index('Head')] += h[:, 0]
         if q['tag'] == 'skirt':  # cloth over the thighs follows both of them and the hips
@@ -201,4 +201,151 @@ def brute(src, out):
             else: g = w[k].mean(0) ** 3; w[k] = g / g.sum()
         W.append(w)
     write(out, b, J, W, names, parent, extra, {'who': 'brute'})
-if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute}[sys.argv[1]](sys.argv[2], sys.argv[3])
+def bake_from(high, low, size, what, dist=.02):
+    """What the fine sculpture shows (its relief, its shadowed hollows, its sharp edges), painted on the thin copy's texture."""
+    S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = {'NORMAL': 4, 'AO': 48, 'EMIT': 4, 'POS': 1, 'COAT': 1, 'RELIEF': 4}[what]; S.cycles.use_denoising = False; im = bpy.data.images.new('b' + what, size, size, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
+    m = bpy.data.materials.new('low'); m.use_nodes = True; t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = im; m.node_tree.nodes.active = t; low.data.materials.clear(); low.data.materials.append(m)
+    h = bpy.data.materials.new('high'); h.use_nodes = True; n = h.node_tree; e = n.nodes.new('ShaderNodeEmission'); g = n.nodes.new('ShaderNodeNewGeometry')
+    if what == 'EMIT': n.links.new(g.outputs['Pointiness'], e.inputs[0]); n.links.new(e.outputs[0], n.nodes['Material Output'].inputs[0])
+    if what == 'POS': v = n.nodes.new('ShaderNodeVectorMath'); v.inputs[1].default_value = (4, 4, 4); n.links.new(g.outputs['Position'], v.inputs[0]); n.links.new(v.outputs[0], e.inputs[0]); n.links.new(e.outputs[0], n.nodes['Material Output'].inputs[0])
+    if what in ('COAT', 'RELIEF'):   # its own material: the colour laid bare, or the relief it had painted on
+        h = high.data.materials[0]; n = h.node_tree; p = next(x for x in n.nodes if x.type == 'BSDF_PRINCIPLED'); out = next(x for x in n.nodes if x.type == 'OUTPUT_MATERIAL')
+        if what == 'COAT': e = n.nodes.new('ShaderNodeEmission'); n.links.new(p.inputs['Base Color'].links[0].from_socket, e.inputs[0]); old = out.inputs[0].links[0].from_socket; n.links.new(e.outputs[0], out.inputs[0])
+    else: high.data.materials.clear(); high.data.materials.append(h)
+    low.visible_shadow = low.visible_diffuse = False; [setattr(o, 'hide_render', o not in (high, low)) for o in S.objects]
+    bpy.ops.object.select_all(action='DESELECT'); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
+    bpy.ops.object.bake(type={'POS': 'EMIT', 'COAT': 'EMIT', 'RELIEF': 'NORMAL'}.get(what, what), use_selected_to_active=True, cage_extrusion=dist, max_ray_distance=dist * 2, margin=max(size // 128, 4))
+    if what == 'COAT': n.links.new(old, out.inputs[0])
+    a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(size, size, 4)[::-1, :, :3].copy()
+def unwrap(ob):
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    if not ob.data.uv_layers: ob.data.uv_layers.new()
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=.004, area_weight=.3); bpy.ops.object.mode_set(mode='OBJECT')
+def man(src):
+    """The bare man of the damned and of the centaurs: a sculpture of half a million triangles and a thin copy that wears its relief."""
+    ms = [o for o in load(f'{src}/9311f4f8.glb') if o.type == 'MESH']; s = 1.8 / 7.31
+    for o in ms: freeze(o, mat(s, (0, .09, 5.47 * s)))
+    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in ms]; bpy.context.view_layer.objects.active = ms[0]; bpy.ops.object.join(); high = ms[0]
+    bm = bmesh.new(); bm.from_mesh(high.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(high.data); bm.free(); [setattr(p, 'use_smooth', True) for p in high.data.polygons]; return high
+MAN = {'Hips': (0, -.005, .94), 'Spine1': (0, -.012, 1.0), 'Spine2': (0, -.005, 1.09), 'Chest': (0, .0, 1.18), 'Neck1': (0, .04, 1.475), 'Neck2': (0, .015, 1.53), 'Head': (0, .005, 1.585),
+    'LeftShoulder': (.025, .0, 1.43), 'LeftArm': (.205, .045, 1.4), 'LeftForeArm': (.372, .03, 1.135), 'LeftHand': (.475, -.094, .96), 'LeftThumb1': (.456, -.166, .924), 'LeftThumb2': (.452, -.188, .892),
+    'LeftIndex1': (.5, -.166, .896), 'LeftIndex2': (.501, -.178, .852), 'LeftMiddle1': (.511, -.14, .892), 'LeftMiddle2': (.512, -.15, .84), 'LeftRing1': (.508, -.114, .89), 'LeftRing2': (.51, -.122, .844), 'LeftPinky1': (.502, -.09, .888), 'LeftPinky2': (.5, -.095, .844),
+    'LeftLeg': (.095, .0, .9), 'LeftShin': (.135, -.002, .5), 'LeftFoot': (.155, .075, .09), 'LeftToeBase': (.187, -.06, .03)}
+def grain(P, seed, *sizes):
+    """Noise in the room, not in the texture, so no seam shows. sizes: (metres, weight)."""
+    from scipy.ndimage import map_coordinates; rs = np.random.default_rng(seed); x = 0
+    for m, w in sizes: x = x + map_coordinates(rs.standard_normal((32, 32, 32)), (P / m).reshape(-1, 3).T % 32, order=3, mode='grid-wrap').reshape(P.shape[:2]) * w
+    return (x - x.mean()) / x.std()
+def skin(high, low, size, seed=3):
+    """Drowned skin: pale over the bone, bruised in the soft parts, soil in every hollow, veins on the arms."""
+    n = bake_from(high, low, size, 'NORMAL'); ao = bake_from(high, low, size, 'AO', .03)[..., 0]; k = bake_from(high, low, size, 'EMIT')[..., 0]; f = size / 1024; k = soft(k, 5 * f); k = (k - np.median(k)) / max(k.std(), 1e-6)
+    P = bake_from(high, low, size, 'POS') - 4; z = P[..., 2]; up = bake(low, [max(v.normal.z, 0) for v in low.data.vertices]); a, b, c = grain(P, seed, (.09, 1), (.03, .6)), grain(P, seed + 1, (.05, 1), (.016, .6), (.005, .3)), grain(P, seed + 2, (.008, 1), (.003, .8))
+    vein = np.exp(-(grain(P, seed + 5, (.05, 1), (.014, .25)) / .05) ** 2); col = np.array([.50, .43, .37]) * (1 + a[..., None] * .10 + c[..., None] * .035); bruise = np.clip(b * .5 - .35, 0, 1)[..., None]; col = col * (1 - bruise * .55) + np.array([.24, .14, .16]) * bruise * .55
+    col = col * (1 - vein[..., None] * .16) + np.array([.22, .26, .32]) * vein[..., None] * .16; col *= (1 + np.clip(k, -2, 2) * .09)[..., None]; hollow = np.clip(1 - ao, 0, 1) ** .8
+    dirt = np.clip(hollow * 1.1 + a * .12 + b * .14 - .18, 0, 1); soil = np.clip((.55 - z) * 1.3 + b * .22, 0, 1) * .8; grime = np.clip(np.maximum(dirt, soil), 0, .92)[..., None]; col = col * (1 - grime) + np.array([.085, .066, .052]) * (1 + c[..., None] * .15) * grime
+    ash = np.clip(up * .7 + a * .15 - .3, 0, 1)[..., None] * .45; col = col * (1 - ash) + np.array([.42, .40, .375]) * ash; r = np.clip(.56 + grime[..., 0] * .3 + ash[..., 0] * .3 + c * .04 - np.clip(k, 0, 2) * .04, .35, .97)
+    gy, gx = np.gradient(grain(P, seed + 9, (.0035, 1), (.009, 1))); n = n * 2 - 1; n[..., 0] -= gx * .05; n[..., 1] += gy * .05; n = n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5
+    return np.concatenate([np.clip(col, 0, 1) ** (1 / 1.0), np.ones((size, size, 1))], -1).astype(np.float32), r.astype(np.float32), np.zeros((size, size), np.float32), n.astype(np.float32)
+def rag(b, src, body, seed=4, long=.42):
+    """A strip of linen knotted at the hips, hung by a cloth simulation, torn at the hem."""
+    nu, nv = 64, 20; v = np.array([x.co for x in body.data.vertices]); v = v[abs(v[:, 0]) < .25]; top = .965; co = []; at = v[abs(v[:, 2] - top) < .03]; mid = (at[:, 1].min() + at[:, 1].max()) / 2; rs = np.random.default_rng(seed); A = np.arange(nu) / (nu - 1) * 2 * np.pi - np.pi / 2 - .5; R = np.zeros(nu)
+    ang = np.arctan2(v[:, 0], mid - v[:, 1]); rad = np.hypot(v[:, 0], v[:, 1] - mid)
+    for j in range(nv):
+        t = j / (nv - 1); z = top - t * long; near = abs(v[:, 2] - max(z, .8)) < .025; q = np.array([rad[near & (np.abs((ang - a + np.pi) % (2 * np.pi) - np.pi) < .22)].max(initial=0) for a in A]); q = np.convolve(np.r_[q[-6:], q, q[:6]], np.ones(5) / 5, 'same')[6:-6]; R = np.maximum(R, q)
+        for i in range(nu): k = R[i] + .009 + .012 * i / (nu - 1) + (.02 + .012 * np.sin(A[i] * 9)) * t; co.append((np.sin(A[i]) * k, mid - np.cos(A[i]) * k, z + .02 * np.sin(A[i] + 1)))
+    me = bpy.data.meshes.new('rag'); me.from_pydata(co, [], [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu - 1)]); uv = me.uv_layers.new()
+    for l in me.loops: uv.data[l.index].uv = ((l.vertex_index % nu) / (nu - 1) * .96 + .02, 1 - (l.vertex_index // nu) / (nv - 1) * .96 - .02)
+    sc = bpy.context.scene; ob = bpy.data.objects.new('rag', me); sc.collection.objects.link(ob); g = ob.vertex_groups.new(name='pin'); g.add(list(range(nu * 2)), 1, 'REPLACE'); hull = body.copy(); hull.data = body.data.copy(); hull.modifiers.clear(); sc.collection.objects.link(hull); r = hull.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = .018; settle(hull); hull.modifiers.new('c', 'COLLISION'); hull.collision.thickness_outer = .006
+    c = ob.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 6; s.mass = .3; s.tension_stiffness = 20; s.compression_stiffness = 20; s.shear_stiffness = 6; s.bending_stiffness = .25; s.vertex_group_mass = 'pin'; c.collision_settings.collision_quality = 3; c.collision_settings.distance_min = .006; c.collision_settings.use_self_collision = True; c.collision_settings.self_distance_min = .004; c.point_cache.frame_end = 60
+    for f in range(1, 46): sc.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get(); d = bpy.data.objects.new('cloth', bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)); sc.collection.objects.link(d); bpy.data.objects.remove(ob); bpy.data.objects.remove(hull); [setattr(p, 'use_smooth', True) for p in d.data.polygons]
+    k = 2; im = lambda n: np.tile(np.asarray(Image.open(f'{src}/linen_{n}.jpg').convert('RGB').resize((TILE // k,) * 2, Image.LANCZOS), np.float32) / 255, (k, k, 1)); y = np.linspace(0, 1, TILE)[:, None]; f = TILE / 1024; n = cloud(seed, (50 * f, 1), (14 * f, .6), (3 * f, .3))
+    col = tint(np.concatenate([im('diff'), np.ones((TILE, TILE, 1), np.float32)], -1), (.17, .145, .115), .05, 1.); dirt = np.clip((y - .45) * 1.3 + n * .3, 0, 1)[..., None] * .8; col[..., :3] = col[..., :3] * (1 + n[..., None] * .14) * (1 - dirt) + np.array([.045, .034, .026]) * dirt
+    e = cloud(seed + 1, (26 * f, 1), (6 * f, .5)); hem = .8 + .07 * cloud(seed + 2, (60 * f, 1))[0] + .02 * cloud(seed + 3, (4 * f, 1))[0]; col[..., 3] = ((y < np.minimum(hem, .975)[None]) & (e > -2.6 + (y - .3) * 1.5)).astype(np.float32); b.add(d, b.tile(np.clip(col, 0, 1), np.full((TILE, TILE), .9, np.float32), np.zeros((TILE, TILE), np.float32), im('nor_gl')), tag='rag')
+def shade(src, out, tris=9000):
+    """One of the damned. A sculpted man with a blank face, a rag about the hips."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); high = man(src); low = high.copy(); low.data = high.data.copy(); low.name = 'low'; bpy.context.scene.collection.objects.link(low)
+    m = low.modifiers.new('d', 'DECIMATE'); m.ratio = tris / len(low.data.polygons); m.use_symmetry = False; settle(low); [setattr(p, 'use_smooth', True) for p in low.data.polygons]; unwrap(low); t = b.tile(*skin(high, low, TILE)); bpy.data.objects.remove(high); low.data.materials.clear()
+    J = sides(dict(MAN)); b.add(low, t, tag='skin'); rag(b, src, low); finish(b, J, out, 'shade', 'skin')
+    for q, n in zip(b.parts, (1500, 420)):   # the same man and the same textures, for a crowd
+        m = q['ob'].modifiers.new('far', 'DECIMATE'); m.ratio = n / sum(len(p.vertices) - 2 for p in q['ob'].data.polygons); settle(q['ob'])
+    finish(b, J, out.replace('.glb', '-far.glb'), 'shade', 'skin')
+HS = .83; HM = lambda y, z, x=0: (x * HS, -(y + .38) * HS, (z + 1.262) * HS)   # the horse's own measures to ours: it faced +Y
+HORSE = {'Horse': ('Root', HM(-.45, .22)), 'Rump': ('Horse', HM(-.62, .28)), 'Withers': ('Horse', HM(-.05, .22))}
+for s_, x_ in (('L', 1), ('R', -1)):
+    for n_, p_, at_ in ((f'Fore{s_}1', 'Withers', (.12, .36, .15)), (f'Fore{s_}2', f'Fore{s_}1', (.42, -.2, .22)), (f'Fore{s_}3', f'Fore{s_}2', (.43, -.62, .24)), (f'Fore{s_}4', f'Fore{s_}3', (.40, -1.0, .24)), (f'Hind{s_}1', 'Rump', (-.93, .22, .17)), (f'Hind{s_}2', f'Hind{s_}1', (-.86, -.14, .22)), (f'Hind{s_}3', f'Hind{s_}2', (-1.28, -.57, .21)), (f'Hind{s_}4', f'Hind{s_}3', (-1.34, -1.0, .22))):
+        HORSE[n_] = (p_, HM(at_[0], at_[1], at_[2] * x_))
+for i_, at_ in enumerate(((-1.25, .48), (-1.52, .34), (-1.62, .0), (-1.64, -.38))): HORSE[f'SkirtT_{i_}'] = ('Rump' if i_ == 0 else f'SkirtT_{i_ - 1}', HM(*at_))
+HOOF = {'Fore': HM(.50, -1.262), 'Hind': HM(-1.26, -1.262)}; WAIST = (0, -(.50 + .38) * HS, 1.34); GIANT = 1.1   # where the man grows out of the horse, and by how much he is larger than a man
+def loft(trunk, half, a, nrm, n=64, m=14):
+    """The flesh between them: from the edge of the cut it rises and narrows until it lies on the man's hips."""
+    t = np.array([x.co for x in trunk.data.vertices]); t = t[np.abs((t - a) @ nrm) < .004]; h = np.array([x.co for x in half.data.vertices]); h = h[np.abs(h[:, 0]) < .27]; ax = np.array([0, WAIST[1]]); A = np.arange(n) / n * 2 * np.pi; dirs = np.stack([np.sin(A), -np.cos(A)], 1); co = []
+    def far(p, z=None):
+        q = p[:, :2] - ax; g = np.arctan2(q[:, 0], -q[:, 1]); R = np.hypot(q[:, 0], q[:, 1]); o = []
+        for i, w in enumerate(A): k = np.abs((g - w + np.pi) % (2 * np.pi) - np.pi) < .1; k = k if z is None else k & (np.abs(p[:, 2] - z[i]) < .02); o.append(R[k].max() if k.any() else np.nan)
+        o = np.array(o); bad = np.isnan(o); o[bad] = np.interp(A[bad], A[~bad], o[~bad], period=2 * np.pi); return np.convolve(np.r_[o[-3:], o, o[:3]], np.ones(5) / 5, 'same')[3:-3]
+    R1 = far(t); P1 = np.stack([ax[0] + dirs[:, 0] * R1, ax[1] + dirs[:, 1] * R1], 1); z1 = a[2] - ((P1[:, 0] - a[0]) * nrm[0] + (P1[:, 1] - a[1]) * nrm[1]) / nrm[2]; front = (1 + np.cos(A)) / 2; z0 = z1 + .10 + .16 * front; R0 = far(h, z0) - .012; R1 = R1 - .006
+    for j in range(m):
+        u = j / (m - 1); e = u ** 2.1; R = R0 * (1 - e) + R1 * e; z = z0 + (z1 - .01 - z0) * u ** .85
+        co += [(dirs[i, 0] * R[i], ax[1] + dirs[i, 1] * R[i], z[i]) for i in range(n)]
+    co += [(0, ax[1], z0.mean()), (0, ax[1], z1.mean() - .05)]; fs = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m - 1) for i in range(n)] + [(m * n, (i + 1) % n, i) for i in range(n)] + [(m * n + 1, (m - 1) * n + i, (m - 1) * n + (i + 1) % n) for i in range(n)]
+    me = bpy.data.meshes.new('loft'); me.from_pydata([tuple(map(float, c)) for c in co], [], fs); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('loft', me); bpy.context.scene.collection.objects.link(o); return o
+def centaur(src, out, tris=26000):
+    """VapTor's draft horse up to the withers, and out of its chest the sculpted man, grown together in voxels and dressed again in fur and skin."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); sc = bpy.context.scene; f = TILE / 1024; T = mathutils.Matrix.Translation(HM(0, 0)) @ mathutils.Matrix.Rotation(np.pi, 4, 'Z') @ mathutils.Matrix.Scale(HS, 4)
+    obs = [o for o in load(f'{src}/72506539.glb') if o.type == 'MESH']; coat = next(o for o in obs if o.name.startswith('BASE LOW')); freeze(coat, T); coat.modifiers.clear()
+    for o in obs:
+        if o is not coat: bpy.data.objects.remove(o)
+    man_ = man(src); up = mathutils.Matrix.Translation(WAIST) @ mathutils.Matrix.Scale(GIANT, 4) @ mathutils.Matrix.Translation((0, .01, -.96)); freeze(man_, up)
+    a, c = np.array(HM(.0, .53)), np.array(HM(.78, -.02)); d = c - a; nrm = np.array([0, -d[2], d[1]]); nrm = nrm / np.linalg.norm(nrm) * np.sign(nrm @ (np.array(HM(.6, .9)) - a))   # the neck is cut from the withers to the breast
+    def cut(o, co, no):   # and every hole closed, or the voxels leak
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bmesh.ops.holes_fill(bm, edges=[x for x in bm.edges if x.is_boundary], sides=0); g = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=co, plane_no=no, clear_outer=True); e = [x for x in g['geom_cut'] if isinstance(x, bmesh.types.BMEdge)]; bmesh.ops.holes_fill(bm, edges=[x for x in bm.edges if x.is_boundary], sides=0); print('open', sum(x.is_boundary for x in bm.edges)); bmesh.ops.triangulate(bm, faces=[x for x in bm.faces if len(x.verts) > 4]); bm.to_mesh(o.data); bm.free()
+    trunk = coat.copy(); trunk.data = coat.data.copy(); sc.collection.objects.link(trunk); trunk.modifiers.new('s', 'SUBSURF').levels = 1; settle(trunk); cut(trunk, a, nrm); half = man_.copy(); half.data = man_.data.copy(); sc.collection.objects.link(half); cut(half, (0, 0, WAIST[2] - .13), (0, 0, -1))
+    neck = loft(trunk, half, a, nrm); bpy.ops.object.select_all(action='DESELECT'); trunk.select_set(True); half.select_set(True); neck.select_set(True); bpy.context.view_layer.objects.active = trunk; bpy.ops.object.join(); r = trunk.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = .0085; settle(trunk); v = np.array([x.co for x in trunk.data.vertices]); print('grown', len(v))
+    away = np.abs((v - a) @ nrm); q = np.abs(v[:, 2] - (WAIST[2] + .02)); seam = np.clip(1.25 - np.minimum(away, 9) / .13, 0, 1) * np.clip(1.3 - np.linalg.norm((v - [0, WAIST[1] - .03, WAIST[2] - .02]) * [1, 1, 1], axis=1) / .42, 0, 1); under = np.abs(v - np.array(HM(-.72, -.12))) / [.13, .22, .14]; seam = np.maximum(seam, np.clip((1 - under.max(1)) * 3, 0, 1)); g = trunk.vertex_groups.new(name='seam')
+    for i in np.flatnonzero(seam > .02): g.add([int(i)], float(min(seam[i], 1)), 'REPLACE')
+    m = trunk.modifiers.new('m', 'SMOOTH'); m.iterations = 45; m.factor = .5; m.vertex_group = 'seam'; m = trunk.modifiers.new('n', 'SMOOTH'); m.iterations = 2; m.factor = .4; settle(trunk); [setattr(p, 'use_smooth', True) for p in trunk.data.polygons]; trunk.vertex_groups.clear()
+    low = trunk.copy(); low.data = trunk.data.copy(); sc.collection.objects.link(low); m = low.modifiers.new('d', 'DECIMATE'); m.ratio = tris / sum(len(p.vertices) - 2 for p in low.data.polygons); settle(low); [setattr(p, 'use_smooth', True) for p in low.data.polygons]; unwrap(low)
+    base, r1, me1, n1 = skin(trunk, low, TILE, 8); P = bake_from(trunk, low, TILE, 'POS') - 4; ao = bake_from(trunk, low, TILE, 'AO', .05)[..., 0]
+    fur, fn, hit = bake_from(coat, low, TILE, 'COAT', .02), bake_from(coat, low, TILE, 'RELIEF', .02), None
+    side = (P - a) @ nrm; wob = grain(P, 5, (.07, 1), (.018, .35), (.005, .25)); hair = np.clip((-side - .03 + wob * .03) / .16, 0, 1); own = np.clip(hair + (fur.sum(-1) < .01) * -9, 0, 1)
+    x_ = np.abs(P[..., 0]); arm = (x_ > .36) & (P[..., 2] > 1.1) & (P[..., 1] < WAIST[1] + .2); line = np.clip((np.maximum(WAIST[2] + .05 - P[..., 2] + np.clip(x_ - .1, 0, .2) * .3 + np.clip(P[..., 1] - WAIST[1], 0, .22) * .9, np.minimum(P[..., 1] - WAIST[1] - .15, WAIST[2] + .27 - P[..., 2] + np.clip(P[..., 1] - WAIST[1] - .3, 0, 1) * 2)) + wob * .028) / .035, 0, 1) * ~arm; streak = grain(P * [1, 1, .22], 11, (.004, 1), (.0018, .6)); big = grain(P, 12, (.12, 1), (.04, .5))
+    made = np.array([.37, .235, .16]) * (1 + streak[..., None] * .16 + big[..., None] * .10); lum = fur.mean(-1, keepdims=True); far = np.clip((lum - .02) / .3, 0, 1) * (1 - .6 * np.clip((.75 - P[..., 2]) / .35, 0, 1)[..., None]); real = np.array([.44, .275, .185]) * (.35 + far * 1.1) * (1 + streak[..., None] * .10 + big[..., None] * .08)
+    white = np.clip((.30 - P[..., 2] + wob * .03) / .06, 0, 1)[..., None]; real = real * (1 - white * .75) + np.array([.10, .078, .065]) * white * .75; col = made * (1 - own[..., None]) + real * own[..., None]; col *= (.25 + .75 * ao ** 1.3)[..., None]
+    mud = np.clip((.75 - P[..., 2]) * 1.1 + wob * .22, 0, 1)[..., None] * .55; col = col * (1 - mud) + np.array([.12, .092, .07]) * mud; hoof = np.clip((.085 - P[..., 2]) / .012, 0, 1)[..., None]; col = col * (1 - hoof) + np.array([.13, .11, .095]) * (1 + streak[..., None] * .2) * hoof
+    gy, gx = np.gradient(streak); y = n1 * 2 - 1; z = fn * 2 - 1; k = (own * (np.abs(fn).sum(-1) > .1))[..., None]; y = y * (1 - k) + z * k; y[..., 0] -= gx * .07 * line; y[..., 1] += gy * .07 * line; y /= np.linalg.norm(y, axis=-1, keepdims=True)
+    base[..., :3] = base[..., :3] * (1 - line[..., None]) + np.clip(col, 0, 1) * line[..., None]; rough = r1 * (1 - line) + np.clip(.68 + mud[..., 0] * .3 + streak * .04 - hoof[..., 0] * .15, .45, .97) * line; [bpy.data.objects.remove(o) for o in (trunk, coat, man_)]; low.data.materials.clear()
+    b.add(low, b.tile(base, rough.astype(np.float32), me1, (y * .5 + .5).astype(np.float32)), tag='body'); tail(b)
+    J = {k: tuple(up @ mathutils.Vector(p)) for k, p in sides(dict(MAN)).items()}; names = list(NAMES) + list(HORSE); parent = dict(PARENT) | {k: p for k, (p, _) in HORSE.items()}; A = bpy.data.objects.new('rig', bpy.data.armatures.new('rig')); sc.collection.objects.link(A); bpy.context.view_layer.objects.active = A; bpy.ops.object.mode_set(mode='EDIT'); E = A.data.edit_bones
+    man_tip = {'Hips': 'Spine1', 'Spine1': 'Spine2', 'Spine2': 'Chest', 'Chest': 'Neck1', 'Neck1': 'Neck2', 'Neck2': 'Head'}
+    for n, p in TREE:
+        if n == 'Root' or any(q in n for q in ('Leg', 'Shin', 'Foot', 'Toe')): continue
+        e = E.new(n); e.head = J[n]; c = man_tip.get(n) or ({'Hand': n[:-4] + 'Middle1', 'Head': None}.get('Hand' if n.endswith('Hand') else n) or next((c for c, q in TREE if q == n), None)); e.tail = J[c] if c else (mathutils.Vector(J[n]) + (mathutils.Vector((0, 0, .2)) if n == 'Head' else (mathutils.Vector(J[n]) - mathutils.Vector(J[PARENT[n]])) * .8)); e.parent = E.get(p)
+    ends = {'Horse': HM(-.05, .22), 'Rump': HM(-1.1, .3), 'Withers': HM(.45, .15)}
+    for n, (p, at) in HORSE.items():
+        if n.startswith('Skirt'): continue
+        e = E.new(n); e.head = at; kid = n[:-1] + str(int(n[-1]) + 1) if n[-1].isdigit() else None; e.tail = ends.get(n) or (HORSE[kid][1] if kid in HORSE else (at[0], *HOOF[n[:4]][1:])); e.parent = E.get(p)
+    bpy.ops.object.mode_set(mode='OBJECT'); w = low.copy(); w.data = low.data.copy(); sc.collection.objects.link(w); bm = bmesh.new(); bm.from_mesh(w.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(w.data); bm.free(); heat(w, A); bw = weights(w, w.data, names); print('unweighted', int((bw.sum(1) < .01).sum()), 'of', len(bw)); bv = np.array([x.co for x in w.data.vertices]); ok = bw.sum(1) > .01; W = []
+    for q in b.parts:
+        pts = np.array([x.co for x in arrays(q['ob'])[0].vertices])
+        if q['tag'] == 'body': W.append(nearest(bv[ok], None, bw[ok], pts, 6, .004)); continue
+        W.append(q['w'](pts, names))
+    write(out, b, J, W, names, parent, {n: (p, at) for n, (p, at) in HORSE.items()}, {'who': 'centaur'})
+def tail(b, n=90, seed=5):
+    """Hair for a horse's tail: strips that hang along the tail joints, each a lock."""
+    rs = np.random.default_rng(seed); path = np.array([HORSE[f'SkirtT_{i}'][1] for i in range(4)] + [HM(-1.62, -.78)]); u = np.linspace(0, 1, 9); K = np.linspace(0, 1, 5); co, fs, uv, along = [], [], [], []
+    for i in range(n):
+        a, k, long = rs.random() * 2 * np.pi, rs.random() ** .5, .72 + .28 * rs.random(); w = .012 + .016 * rs.random(); col = rs.integers(0, 4); t0 = rs.random() * .12
+        for j, t in enumerate(u):
+            s = t0 + t * (long - t0); c = np.array([np.interp(s, K, path[:, x]) for x in range(3)]); R = (.035 + .075 * np.sin(np.pi * min(s * 1.1, 1)) ** .8) * k; o = c + [np.cos(a) * R * .9, np.sin(a) * R, 0]; o = o + [.01 * np.sin(s * 9 + i), 0, 0]; ax = np.array([-np.sin(a + .5), np.cos(a + .5), 0]) * w * (1.15 - .7 * t)
+            for g in (-1, 1): co.append(o + ax * g); uv.append(((col + .5 + g * .47) / 4, 1 - t * .98 - .01)); along.append(s)
+            if j: q = len(co) - 4; fs.append((q, q + 1, q + 3, q + 2))
+    me = bpy.data.meshes.new('tail'); me.from_pydata([tuple(c) for c in co], [], fs); l = me.uv_layers.new(); [setattr(l.data[x.index], 'uv', uv[x.vertex_index]) for x in me.loops]; o = bpy.data.objects.new('tail', me); bpy.context.scene.collection.objects.link(o); [setattr(p, 'use_smooth', True) for p in me.polygons]
+    y = np.linspace(0, 1, TILE)[:, None]; h = np.random.default_rng(seed + 1).random((1, TILE)); s = ImageFilter; x = np.clip((np.repeat(h, TILE, 0) - .5) * 1 + .5, 0, 1); wob = cloud(seed, (30 * TILE / 1024, 1), (8 * TILE / 1024, .5)); lane = np.abs((np.arange(TILE) / TILE * 4) % 1 - .5) * 2; dens = 1.25 - y * .75 - np.clip(lane - .72, 0, 1)[None] * 3.2
+    col = np.array([.035, .025, .02]) * (.5 + x[..., None] * 1.3) * (1 + wob[..., None] * .15); al = (x < dens).astype(np.float32); gx = np.gradient(x, axis=1); nm = np.stack([-gx * .8, gx * 0, np.ones_like(gx)], -1); nm /= np.linalg.norm(nm, axis=-1, keepdims=True); b.add(o, b.tile(np.concatenate([np.clip(col, 0, 1), al[..., None]], -1).astype(np.float32), np.full((TILE, TILE), .5, np.float32), np.zeros((TILE, TILE), np.float32), (nm * .5 + .5).astype(np.float32)), tag='tail'); al_ = np.array(along)
+    def w(pts, names):
+        W = np.zeros((len(pts), len(names)), np.float32); s = al_ * 4 - .5
+        for j in range(4): W[:, names.index(f'SkirtT_{j}')] = np.clip(1 - np.abs(np.clip(s, 0, 3) - j), 0, 1)
+        r = np.clip(1 - al_ / .1, 0, 1); W *= (1 - r)[:, None]; W[:, names.index('Rump')] += r; return W
+    b.parts[-1]['w'] = w
+if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute, 'shade': shade, 'centaur': centaur}[sys.argv[1]](sys.argv[2], sys.argv[3])
