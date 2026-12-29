@@ -17,7 +17,7 @@ export const K = {
   rage: { cuts: 5, open: 0.9, blow: 1.3, push: 8 },
   /** Those who fell with him get up and drag themselves to the one living man: seconds they lie, seconds to rise, speed, reach; what their hold costs a second, presses to break it, and how long it lasts. */
   fallen: { lie: 2.4, rise: 0.9, go: 2.2, reach: 1.35, wear: 5, press: 4, hold: 3.2, rest: 3, hp: 2 },
-  /** What he must have tried, once the hand is whole, before the other arm begins to tear loose. */ torn: 6,
+  /** What he must have tried, once the hand is whole, before the other arm begins to tear loose. */ torn: 7,
   open: 8, window: 4, lull: 0.55, linger: 4.5,
   road: { every: 2.5, claw: 1.05, r: 3, dmg: 26, shake: 1, hold: 1.1, back: 7, ahead: 5, /** Steps before the shoulder from which he can leap to the faces, on the heave of the arm. */ up: 13 },
   answer: 2, slip: 12, bite: { t: 1.1, dmg: 28 },
