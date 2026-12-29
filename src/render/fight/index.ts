@@ -207,7 +207,7 @@ export class Fight {
     const w = this.wall(chest); if (!w) { S.puff(this.low(p), UP, 4, 2.6, 2, 0.5, 0.6, 0.36, p.y); return; } const { at, n } = w, up = { x: n.x, y: 0.5, z: n.z };
     S.skirt(at, n, Math.round(18 + 18 * k), 4.5 + 4 * k, 0.65, 1.2, 0.5, p.y, 0.3); S.chips(at, up, Math.round(16 + 22 * k), 4 + 4.5 * k, 0.8, p.y, 0.09); S.puff(at, n, 7, 3.5 + 3 * k, 0.7, 0.7, 0.8, 0.3, p.y); if (!this.theirs(o)) this.gore.blood.wall(at, n, 0.9 + k * 0.8); this.spill(o, chest, n, 0.4 + k * 0.6, p.y);
     // Dust shaken loose from above comes down after.
-    S.puff({ x: at.x + n.x * 0.2, y: at.y + 1.6, z: at.z + n.z * 0.2 }, { x: 0, y: -1, z: 0 }, 7, 1.6, 0.4, 0.5, 1.6, 0.3, p.y, undefined, 0.45); this.scuffs.put(MARK.crack, at, 0, 1, 0, n.x, n.y, n.z, 1.5 + k * 1.3, 1.5 + k * 1.3, 14); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.3 + 0.25 * k);
+    S.puff({ x: at.x + n.x * 0.2, y: at.y + 1.6, z: at.z + n.z * 0.2 }, { x: 0, y: -1, z: 0 }, 7, 1.6, 0.4, 0.5, 1.6, 0.3, p.y, undefined, 0.45); for (let q = 1.5 + k * 1.3; q > 0.5; q *= 0.7) if (this.backed(at, n, q * 0.45)) { this.scuffs.put(MARK.crack, at, 0, 1, 0, n.x, n.y, n.z, q, q, 14); break; } if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.3 + 0.25 * k);
   }
 
   // --- judgment -------------------------------------------------------------
@@ -257,6 +257,8 @@ export class Fight {
   private crack(p: V3, size: number, life: number) { const g = this.ground(p); if (!g) return; if (field.lie) { this.touch.shatter(g, size); return; } /* there the stone itself breaks, for good */ for (let s = size; s > 0.5; s *= 0.6) if (this.firm(g, s * 0.42)) { this.scuffs.put(MARK.crack, g, 1, 0, 0, 0, 1, 0, s, s, life); return; } }
   private wave(p: V3, size: number) { const g = this.ground(p); if (g && this.firm(g, size * 0.4)) this.scuffs.put(MARK.wave, g, 1, 0, 0, 0, 1, 0, size, size, 0.6); }
   private scrape(p: V3, x: number, z: number, long: number, wide: number) { const g = this.ground(p); if (g && this.firm(g, 0.35)) this.scuffs.put(MARK.scrape, g, x, 0, z, 0, 1, 0, long, wide, 7, 0.8); }
+  /** Whether there is flat stone behind all of a mark on a wall: over the edge of a block or above it the mark would stand in the air. What the sim takes for a box may be drawn as living rock, a hand or a metre behind the box's face, and there none is put. */
+  private backed(p: V3, n: V3, r: number) { const W = this.sim.world, x = -n.z, z = n.x; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) { const q = { x: p.x + x * a * r, y: p.y + b * r, z: p.z + z * a * r }; if (W.ray({ x: q.x + n.x * 0.3, y: q.y, z: q.z + n.z * 0.3 }, { x: q.x - n.x * 0.12, y: q.y, z: q.z - n.z * 0.12 }) >= 1) return false; } return !this.sim.level.solids.some(s => (s.round || s.hidden && (s.skin === 'rock' || s.skin === 'earth')) && Math.abs(p.x - s.c.x) < Math.hypot(s.h.x, s.h.z) + 0.1 && Math.abs(p.z - s.c.z) < Math.hypot(s.h.x, s.h.z) + 0.1 && Math.abs(p.y - s.c.y) < s.h.y); }
   /** The nearest stone round a body, and which way it faces. */
   private wall(p: V3): { at: V3; n: V3 } | null {
     const W = this.sim.world, L = 1.9, hit = (a: number) => W.ray(p, { x: p.x + Math.cos(a) * L, y: p.y, z: p.z + Math.sin(a) * L }); let best = 1, dir = 0; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, d = hit(a); if (d < best) { best = d; dir = a; } } if (best >= 1) return null;

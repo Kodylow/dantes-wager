@@ -24,6 +24,8 @@ export interface Solid {
   id: string; c: V3; h: V3; yaw: number;
   /** Whole face can be climbed. Otherwise only its top lip can be grabbed. */
   climb?: boolean;
+  /** Drawn round, so the dead slide off it as off a pillar. Only for them: the living walk on the box. */
+  round?: boolean;
   /** Visual material key; no effect on simulation. */
   skin?: string;
   /** Collides and keeps its `skin` for footsteps, but the level draws it itself. */

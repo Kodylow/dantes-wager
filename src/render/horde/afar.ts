@@ -4,7 +4,7 @@ import { BODY_LONG, Bones, KNOCK_LONG, N, PIECE_LONG, type Fall, type Frame, typ
 
 /** Something to be done to the world over there: a method of `Wreck`, and what to give it. */
 export type Order = [name: 'fall' | 'loose' | 'slow' | 'clear' | 'drop' | 'shove' | 'mover' | 'stand' | 'unstand', ...args: unknown[]];
-export type ToFar = { open: { solids: Solid[]; frame: Frame; most: number } } | { orders: Order[]; dt: number; p: V3; v: V3; sheet: Float32Array<ArrayBuffer> };
+export type ToFar = { open: { solids: Solid[]; frame: Frame; most: number; water?: number } } | { orders: Order[]; dt: number; p: V3; v: V3; sheet: Float32Array<ArrayBuffer> };
 export type FromFar = 'ready' | { sheet: Float32Array<ArrayBuffer> } | { failed: string };
 /** What it needs of a worker. */
 export interface Post { postMessage(m: ToFar, give: Transferable[]): void; onmessage: ((e: MessageEvent<FromFar>) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void }
@@ -16,9 +16,9 @@ export class Afar implements Tumbler {
   knocks: Knock[] = []; readonly him = { p: { x: 0, y: -1e9, z: 0 } as V3, v: { x: 0, y: 0, z: 0 } as V3 };
   private far: Post; private bones: Bones; private most: number; private bodies: (Body | null)[]; private bits = new Map<number, Bit>(); private gen = 0; private ids = 0; private orders: Order[] = []; private due = 0; private sent = 1 / 60; private busy = false; private heard: Knock[] = []; private sheet: Float32Array<ArrayBuffer> = new Float32Array(8192); private seven = new Float64Array(N * 7);
   /** Null when this browser, or the page it is shown in, allows no worker. Then the caller works them out itself. */
-  static async open(solids: Solid[], frame: Frame, most: number, make: () => Post = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) as unknown as Post): Promise<Afar | null> {
+  static async open(solids: Solid[], frame: Frame, most: number, make: () => Post = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) as unknown as Post, water?: number): Promise<Afar | null> {
     let far: Post | null = null; try {
-      const w = far = make(); await new Promise<void>((ok, no) => { const late = setTimeout(() => no(new Error('no answer')), PATIENCE); w.onmessage = e => { clearTimeout(late); if (e.data === 'ready') ok(); else no(new Error(JSON.stringify(e.data))); }; w.onerror = e => { clearTimeout(late); no(new Error(e.message || 'refused')); }; w.postMessage({ open: { solids: solids.map(s => ({ id: s.id, c: { ...s.c }, h: { ...s.h }, yaw: s.yaw, off: s.off }) as Solid), frame, most } }, []); });
+      const w = far = make(); await new Promise<void>((ok, no) => { const late = setTimeout(() => no(new Error('no answer')), PATIENCE); w.onmessage = e => { clearTimeout(late); if (e.data === 'ready') ok(); else no(new Error(JSON.stringify(e.data))); }; w.onerror = e => { clearTimeout(late); no(new Error(e.message || 'refused')); }; w.postMessage({ open: { solids: solids.map(s => ({ id: s.id, c: { ...s.c }, h: { ...s.h }, yaw: s.yaw, off: s.off, round: s.round }) as Solid), frame, most, water } }, []); });
       return new Afar(w, frame, most);
     } catch (e) { far?.terminate(); console.info('the dead are worked out by the game itself:', (e as Error).message); return null; }
   }
@@ -31,7 +31,7 @@ export class Afar implements Tumbler {
     let i = 3; const D = o[0]!, B = o[1]!, K = o[2]!;
     for (let k = 0; k < D; k++, i += BODY_LONG) { const h = o[i]!, b = this.bodies[h % this.most]; if (!b || b.handle !== h) continue; const w = b.was; b.was = b.now; b.now = w; for (let j = 0; j < N * 7; j++) w[j] = o[i + 2 + j]!; b.held = o[i + 1] === 1; b.told = false; }
     for (let k = 0; k < B; k++, i += PIECE_LONG) { const b = this.bits.get(o[i]!); if (!b) continue; for (let j = 0; j < 7; j++) b.now[j] = o[i + 2 + j]!; b.held = o[i + 1] === 1; b.fresh = true; b.v = { x: o[i + 9]!, y: o[i + 10]!, z: o[i + 11]! }; }
-    for (let k = 0; k < K; k++, i += KNOCK_LONG) this.heard.push({ x: o[i]!, y: o[i + 1]!, z: o[i + 2]!, speed: o[i + 3]!, handle: o[i + 4]!, on: (['world', 'body', 'rubble'] as const)[o[i + 5]!]! });
+    for (let k = 0; k < K; k++, i += KNOCK_LONG) this.heard.push({ x: o[i]!, y: o[i + 1]!, z: o[i + 2]!, speed: o[i + 3]!, handle: o[i + 4]!, on: (['world', 'body', 'rubble', 'water'] as const)[o[i + 5]!]! });
   }
   update(dt: number): void { this.knocks = this.heard; this.heard = []; this.due = Math.min(this.due + dt, 0.1); if (!this.busy && this.due > 0) this.post(); }
   private body(handle: number): Body | null { const b = this.bodies[handle % this.most]; return b && b.handle === handle ? b : null; }

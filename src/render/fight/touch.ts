@@ -62,8 +62,10 @@ export class Touch {
     if (this.bare(p, on)) { S.sparks(p, d, Math.round(8 + 18 * hard), 6 + 8 * hard, 0.45, 0.5, PALE, y); S.sparks(p, d, Math.round(4 + 8 * hard), 3 + 4 * hard, 0.8, 0.7, STEEL, y); S.flare(p, 0.35 + 0.4 * hard, 0.07, PALE, 1.2); S.chips(p, { x: on.x + d.x * 0.4, y: on.y + 0.4, z: on.z + d.z * 0.4 }, Math.round(2 + 5 * hard), 2.5 + 3 * hard, 0.6, y, 0.035); this.rang.push({ ...p, k: hard }); }
     else this.throwUp(p, 0.4 + 0.4 * hard, d);
   }
+  /** On a thrown stone, which may roll away or break the next moment: a scratch left there would hang in the air. */
+  private loose(p: V3) { return this.sim.matter.blocks.some(b => p.y > b.p.y + 0.06 && p.y < b.top + 0.3 && Math.hypot(p.x - b.p.x, p.z - b.p.z) < b.r + 0.3); }
   private score(a: V3, b: V3, d: V3, l: number, on: V3) {
-    if (this.bare(b, on)) this.scuffs.put(MARK.score, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, d.x, d.y, d.z, on.x, on.y, on.z, l * 1.12 + 0.01, 0.045, 50);
+    if (this.loose(b)) return; if (this.bare(b, on)) this.scuffs.put(MARK.score, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, d.x, d.y, d.z, on.x, on.y, on.z, l * 1.12 + 0.01, 0.045, 50);
     if (on === UP) field.stamp({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: 0.09, long: Math.max(1, l * 6), yaw: Math.atan2(d.x, d.z), press: 0.9, ripple: -0.04 });
   }
 

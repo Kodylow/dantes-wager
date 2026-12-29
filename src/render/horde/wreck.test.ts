@@ -56,4 +56,9 @@ describe('the dead', () => {
     console.log(`45 bodies, ms a tick with poses: first half second ${part(0, 30)}, to 1 s ${part(30, 60)}, to 2 s ${part(60, 120)}, to 3 s ${part(120, 180)}, last second ${part(240, 300)}; ${knocks} knocks`);
     for (const h of hs) { expect(w.asleep(h)).toBe(true); const p = bones(w, h); expect(p[at('Head')]!.y).toBeGreaterThan(0); expect(p[at('LeftFoot')]!.y).toBeGreaterThan(-0.03); } expect(knocks).toBeGreaterThan(20); w.dispose();
   });
+  test('thrown up, he turns in the air and comes down: he is never held at the top of it', () => { const w = new Wreck([FLOOR], frame), h = w.fall({ bones: pose(2, 0, 1), vel: { x: 0, y: 6, z: 0 }, blow: null, lost: [], size: 1 }); const ys: number[] = []; for (let i = 0; i < 90; i++) { w.update(1 / 60); ys.push(bones(w, h)[at('Hips')]!.y); } const top = ys.indexOf(Math.max(...ys)); expect(top).toBeGreaterThan(15); expect(ys[top]! - ys[Math.min(89, top + 24)]!).toBeGreaterThan(0.4); w.dispose(); });
+  test('in the blood he strikes it once, slows, and goes under', () => {
+    const w = new Wreck([], frame, { water: 0 }), h = w.fall({ bones: pose(2, 0, 2), vel: { x: 3, y: 0, z: 0 }, blow: null, lost: [], size: 1 }); let hits = 0, y1 = 0; for (let i = 0; i < 480; i++) { w.update(1 / 60); hits += w.knocks.filter(k => k.on === 'water' && k.handle === h).length; if (i === 90) y1 = bones(w, h)[at('Hips')]!.y; }
+    expect(hits).toBe(1); expect(y1).toBeGreaterThan(-2); expect(bones(w, h)[at('Hips')]!.y).toBeLessThan(-0.5); w.dispose();
+  });
 });
