@@ -20,7 +20,7 @@ import { corner, LOZENGE, rule } from './ornament.ts';
 import { cite, EPIGRAPH } from './verses.ts';
 import { RivalUi } from './rivals.ts';
 import { Gloss } from './teach.ts';
-import { Guide } from '../teach/guide.ts';
+import { Guide, momentOf } from '../teach/guide.ts';
 import { SCENES } from '../story/index.ts';
 const el = (cls: string, p: HTMLElement, attrs: Record<string, string> = {}) => { const d = h('div', { class: cls, ...attrs }); p.append(d); return d; };
 const DEATH: Record<DeathCause, [string, string]> = {
@@ -142,7 +142,7 @@ export class Hud {
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
     this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.streak(s, dead || scene); this.rivals.update(s, dt, dead || scene); this.lessons(s, dead || scene || t.hint > 0);
-    this.cues.update(s, this.eye, this.label, dt, this.seat); this.guide.update({ level: s.level.id, fired: s.fired, scene: s.cutscene, busy: fight || dead || !!s.guardians.active || s.chases.some(c => c.on) || s.sieges.some(x => x.on) || t.card > 0 || t.hint > 0 }, dt); this.gloss.update(this.guide, scene || dead || !this.cards);
+    this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || !this.cards);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b), h('p', { class: 'rise' }, this.key('jump', 'Jump'), h('span', {}, 'Rise'))); } this.on(this.death, dead && this.cards);
     const sk = scene && !this.choosing && t.skip > 0 ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Skip')); } this.on(this.skip, !!sk && sk !== 'Skip scene');
