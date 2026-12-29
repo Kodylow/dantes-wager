@@ -117,7 +117,7 @@ const flow = (x0: number, x1: number, z0: number, z1: number, dir: number): Wind
 
 export default level(k, {
   id: 'gate', title: 'The Gate and Acheron', canto: 'Canto III', mood: LIVID, spawn: at(0, 0, 160), yaw: 0, killY: -58,
-  leaps: [{ zone: zone(0, 62, -5, 12, 6, 8), to: at(0, -46, -80) }, { zone: zone(75, -2, -165, 10, 6, 8), to: at(72, R, -182) }, { zone: zone(-60, -18, -299, 14, 6, 10), to: at(-60, -50, -334) }],
+  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 4.6), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 4.8), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }],
   // Stops short of the climbable walls, so the flow never drags on a climb.
   winds: [flow(-40, 104, -121, -103, 1), flow(-124, 90, -191, -173, -1)],
   // The gadflies and hornets of 3.66: they land where you will be if you do not keep moving. The oar of 3.111 does the same.
@@ -129,7 +129,7 @@ export default level(k, {
   enemies: [
     { id: 'a1', kind: 'umbra', p: at(88, -42, -134), yaw: 0, group: 'first' },
     { id: 'a2', kind: 'umbra', p: at(82, -42, -139), yaw: 3, group: 'pair', dormant: true }, { id: 'a3', kind: 'umbra', p: at(96, -42, -138), yaw: 3, group: 'pair', dormant: true },
-    { id: 'm1', kind: 'umbra', p: at(9, -44, -142), yaw: 1.5, group: 'hall', patrol: [at(9, -44, -141), at(7, -44, -151)] }, { id: 'm2', kind: 'umbra', p: at(-8, -44, -148), yaw: 1.5, group: 'hall' },
+    { id: 'm1', kind: 'umbra', p: at(9, -44, -142), yaw: 1.5, group: 'watch', patrol: [at(9, -44, -141), at(7, -44, -151)] }, { id: 'm2', kind: 'umbra', p: at(-8, -44, -150), yaw: 1.5, group: 'hall', dormant: true }, { id: 'm3', kind: 'umbra', p: at(-4, -44, -134), yaw: 1.5, group: 'hall', dormant: true },
     { id: 'm4', kind: 'brute', p: at(-9, -44, -136), yaw: -1, group: 'hall2', dormant: true }, { id: 'm5', kind: 'umbra', p: at(-10, -44, -160), yaw: -1, group: 'hall2', dormant: true },
     { id: 't1', kind: 'umbra', p: at(50, -34, -163), yaw: 0, group: 'tower' }, { id: 't2', kind: 'umbra', p: at(50, -34, -155), yaw: 3.1, group: 'tower' },
     { id: 'c1', kind: 'umbra', p: at(-66, -50, -350), yaw: 3.1, group: 'crew1', dormant: true }, { id: 'c2', kind: 'umbra', p: at(-54, -50, -350), yaw: 3.1, group: 'crew1', dormant: true },
@@ -149,6 +149,7 @@ export default level(k, {
     { id: 'pair', cleared: 'first', actions: [{ do: 'spawn', group: 'pair' }] },
     { id: 'west', cleared: 'pair', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go west along the ridge, above the running' }] },
     { id: 'perch', zone: zone(12, -37, -146, 5, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Attack from above, before you are seen' }] },
+    { id: 'hall', cleared: 'watch', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'hall' }, { do: 'objective', text: 'Hold the floor' }] },
     { id: 'hall2', cleared: 'hall', actions: [{ do: 'spawn', group: 'hall2' }, { do: 'hint', text: 'You cannot parry the great ones. Dodge, then strike' }] },
     { id: 'hall3', cleared: 'hall2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the tower in the pit' }] },
     { id: 'tower', cleared: 'tower', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },

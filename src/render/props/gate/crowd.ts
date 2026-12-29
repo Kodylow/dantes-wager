@@ -48,9 +48,9 @@ const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<s
 const flesh = (seed: N): N => { const p = positionGeometry as N, blood: N = smoothstep(0.25, 0.75, sin(p.y.mul(13).add(seed.w.mul(60)).add(p.x.mul(19))).mul(0.5).add(0.5)).mul(smoothstep(0.7, 1.6, p.y)).mul(step(0.35, fract(seed.w.mul(7.7)))); const grime: N = mx_noise_float(vec3(p.x.mul(7), p.y.mul(5), p.z.mul(7)).add(seed.w.mul(50))).mul(0.5).add(0.5), sc: N = mix(vec3(0.17, 0.165, 0.155), vec3(0.075, 0.066, 0.058), fract(seed.w.mul(13.3))); return mix(sc.mul(grime.mul(0.9).add(0.35)), vec3(0.075, 0.006, 0.004), blood.mul(grime.add(0.25)).clamp(0, 1).mul(0.85)).mul(attribute('ao', 'float') as N).mul(smoothstep(-0.1, 0.9, p.y).mul(0.8).add(0.2)); };
 
 /** Thousands, in two draw calls: the whole run is a function of place in line and time, so the CPU only chooses who is worth drawing, and how finely. */
-const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.20, 0.22, 0.23).mul(smoothstep(45, 190, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
+const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.52, 0.55, 0.55).mul(smoothstep(35, 170, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
 export function runners(n: number, rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
-  const d = new Float32Array(n * 4), near = 520, a = runner(wretch(), near), b = runner(wretch(true), n, true), p = new Vector3();
+  const d = new Float32Array(n * 4), near = 360, a = runner(wretch(), near), b = runner(wretch(true), n, true), p = new Vector3();
   for (let i = 0; i < n; i++) { const u = rand(); d.set([-(RING * 0.009 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
   const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
   return { o: [a, b], tick: (eye, dir) => {
@@ -91,7 +91,7 @@ export function waiting(spots: [number, number, number, number, number][], rand:
 /** Gadflies and hornets: specks that hang about the running heads. */
 export function hornets(n: number, rand: () => number): Mesh {
   const d = new Float32Array(n * 4); for (let i = 0; i < n; i++) d.set([-rand() * RING, (rand() - 0.5) * 19, rand(), rand()], i * 4);
-  const g = inst(new TetrahedronGeometry(0.035), n, d), seed: N = attribute('seed', 'vec4'), { p } = pathNode(seed.x.add(U.run.mul(0.93)), seed.y), t: N = U.time.mul(seed.z.mul(3).add(3)).add(seed.w.mul(90));
+  const g = inst(new TetrahedronGeometry(0.02), n, d), seed: N = attribute('seed', 'vec4'), { p } = pathNode(seed.x.add(U.run.mul(0.93)), seed.y), t: N = U.time.mul(seed.z.mul(3).add(3)).add(seed.w.mul(90));
   const m = new MeshStandardNodeMaterial({ color: 0x0c0a06, roughness: 0.3 }); m.emissiveNode = vec3(0.5, 0.26, 0.05).mul(step(0.6, seed.w)).mul(0.5) as N;
   m.positionNode = (positionGeometry as N).mul(vec3(1, 1, 2.2)).add(p).add(vec3(sin(t).mul(0.9).add(sin(t.mul(2.7)).mul(0.3)), sin(t.mul(1.7)).mul(0.5).add(seed.z.mul(1.6)).add(1.2), cos(t.mul(1.3)).mul(0.9))) as N;
   const o = new Mesh(g, m); o.frustumCulled = false; return o;

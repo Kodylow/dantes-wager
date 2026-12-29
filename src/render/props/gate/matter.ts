@@ -25,7 +25,7 @@ const DEFS: Record<string, Def> = {
   masonry: { c: 0xa6a59e, d: 0x1d2023, rough: 0.9, block: [1.9, 0.95], bump: 0.3 },
   gate: { c: 0x9a9b9c, d: 0x0d0e11, rough: 0.72, block: [4.3, 2.55], bump: 0.4 },
   iron: { c: 0x4c4440, d: 0x120d0b, rough: 0.6, grain: 'rust', bump: 0.15 },
-  road: { c: 0x5d5a55, d: 0x17130f, rough: 1, grain: 'mud', bump: 0.5 },
+  road: { c: 0x47443f, d: 0x17130f, rough: 1, grain: 'mud', bump: 0.5 },
   bone: { c: 0xb9b2a0, d: 0x3d362c, rough: 0.8, grain: 'bone', bump: 0.15 },
   hull: { c: 0x3d3833, d: 0x080807, rough: 0.85, grain: 'plank', bump: 0.22 },
 };

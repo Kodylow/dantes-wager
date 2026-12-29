@@ -17,7 +17,10 @@ export function water(): Mesh {
   const under: N = smoothstep(0, 14, RU.travel), dx: N = abs(P.x.sub(H.x)), aft: N = P.z.sub(H.z0), wake: N = smoothstep(3.5, 0, abs(dx.sub(H.half + 1.4).sub(max(0, aft.sub(30)).mul(0.22)))).mul(smoothstep(-6, 8, aft)).mul(smoothstep(170, 40, aft)).mul(under), foam: N = wake.mul(smoothstep(-0.1, 0.5, mx_noise_float(q.mul(vec3(1.1, 1, 0.7))).add(0.15)));
   m.colorNode = mix(mix(vec3(0.006, 0.009, 0.010), vec3(0.028, 0.040, 0.034), smoothstep(-0.2, 0.6, slow)), vec3(0.30, 0.32, 0.29), foam.mul(0.55)) as N;
   m.normalNode = bump(slow.mul(1.1).add(fine.mul(0.16)).add(foam.mul(0.2)), 0.7) as N; m.roughnessNode = float(0.2).add(foam.mul(0.7)) as N;
-  m.emissiveNode = vec3(0.35, 0.025, 0.008).mul(RU.flash).mul(smoothstep(-0.1, 0.8, slow.add(fine.mul(0.4)))) as N;
+  const lit: N = smoothstep(-0.1, 0.8, slow.add(fine.mul(0.4)));
+  // The far fire lies along the water in a broken path.
+  const path: N = smoothstep(150, 0, abs(P.x.sub(H.x).add(slow.mul(60)))).mul(smoothstep(-360, -640, P.z)).mul(lit);
+  m.emissiveNode = vec3(0.35, 0.025, 0.008).mul(RU.flash).mul(lit).add(vec3(0.13, 0.03, 0.011).mul(path)) as N;
   return new Mesh(g, m);
 }
 /** Teeth of rock and drowned pillars that come out of the dark, pass, and are gone. */

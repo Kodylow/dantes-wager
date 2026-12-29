@@ -37,7 +37,7 @@ function banner(): { g: Group; tick: (s: number) => void } {
 const world = (rand: () => number): Object3D => {
   const root = new Group(), shore = new Group(), above = new Group(), plain = new Group(), ferry = new Group(); root.add(shore, ferry); shore.add(above, plain);
   const { shore: built, boat } = masonry(rand); shore.add(built); above.add(canyon(), portal(rand)); plain.add(land(rand));
-  const flag = banner(), wasps = hornets(1500, rand), run = runners(8500, rand); plain.add(...run.o, wasps, flag.g);
+  const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); plain.add(...run.o, wasps, flag.g);
 
   const spots: [number, number, number, number, number][] = [], b = PLAN.bank, clear = (x: number, z: number) => x > -75 && x < -45 && z < -272;
   for (let i = 0; i < 900; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8), z = b.z0 + 0.8 + rand() ** 1.7 * 40; if (!clear(x, z)) spots.push([x, b.y, z, (rand() - 0.5) * 1.6, -1]); }
@@ -52,7 +52,7 @@ const world = (rand: () => number): Object3D => {
   const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
 
   // Wasps settling where the player will be if they do not move: one swarm for each strike the sim has called.
-  const sting = new MeshStandardNodeMaterial({ color: 0x1a1206, emissive: 0x8a4a10, emissiveIntensity: 0.9 }), swarm = Array.from({ length: 3 }, () => { const m = new Mesh(merge(Array.from({ length: 260 }, () => { const t = new TetrahedronGeometry(0.018 + rand() * 0.022), a = rand() * 6.28, r = 2.3 * Math.sqrt(rand()); t.scale(1, 1, 2); t.rotateY(a); t.translate(Math.cos(a) * r, rand() * 0.9, Math.sin(a) * r); return finish(t); })), sting); m.visible = false; m.frustumCulled = false; root.add(m); return m; });
+  const sting = new MeshStandardNodeMaterial({ color: 0x1a1206, emissive: 0x8a4a10, emissiveIntensity: 0.9 }), swarm = Array.from({ length: 3 }, () => { const m = new Mesh(merge(Array.from({ length: 260 }, () => { const t = new TetrahedronGeometry(0.009 + rand() * 0.009), a = rand() * 6.28, r = 2.3 * Math.sqrt(rand()); t.scale(0.7, 0.7, 2.2); t.rotateY(a); t.translate(Math.cos(a) * r, rand() * 0.9, Math.sin(a) * r); return finish(t); })), sting); m.visible = false; m.frustumCulled = false; root.add(m); return m; });
 
   const eye = new Vector3(0, 10, 160), dir = new Vector3(0, 0, -1), hero = new Vector3(); let quiet = 0, near = 0, offset = 150, clock = 0, runS = RING * 0.12;
   dome.onBeforeRender = (_r, _s, c: Camera) => { eye.setFromMatrixPosition(c.matrixWorld); dir.set(0, 0, -1).transformDirection(c.matrixWorld); };
@@ -69,7 +69,7 @@ const world = (rand: () => number): Object3D => {
     let blow: Blow | null = null, w = 0; for (const s of scene ? [] : sim?.strikes ?? []) { const u = s.t / s.dur; if (P.z < -326) blow = { x: s.p.x, y: s.p.y, z: s.p.z, u }; else if (w < 3) { const m = swarm[w++], r = s.r / 2.3 * (1.8 - 0.8 * u); m.visible = true; m.position.set(s.p.x, s.p.y + (1 - u) * 5, s.p.z); m.scale.set(r, 1 + (1 - u) * 3, r); m.rotation.y = clock * 9; } } for (; w < 3; w++) swarm[w].visible = false;
     near += ((ferry.visible ? 1 : 0) - near) * Math.min(1, dt * 2); quiet += ((swoon && at > 1 ? 1 : 0) - quiet) * Math.min(1, dt); old.tick(clock, dt, near, quiet, blow); rocks.tick(); dome.position.copy(eye);
     const quake = swoon ? smooth(at, 2, 2.5) * (1 - smooth(at, 4.3, 5) * 0.7) : 0, f = RU.flash.value = swoon ? smooth(at, 2.9, 3.6) * (1 - smooth(at, 4.2, 5) * 0.8) : 0; verm.intensity = f * 5; const q = quake * 0.14; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
-    above.visible = eye.z > -262; plain.visible = eye.z < 70 && shore.visible; crowd.visible = eye.z < -190; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; sea.visible = rocks.o.visible = eye.z < -170;
+    above.visible = eye.z > -262; plain.visible = eye.z < 70 && shore.visible; crowd.visible = eye.z < -190; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; sea.visible = eye.z < 8; rocks.o.visible = eye.z < -170;
   };
   let rideT = 0; root.userData.tick = tick;
   return root;
