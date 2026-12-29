@@ -61,7 +61,8 @@ fin(-2, 0, 243); k.go('run', -5, 0, 241.6);
 put('a', 'ice', 31, 5, 242.4, 9, 5, 7, { climb: true }); put('a', 'ice', 31, 7.4, 245.5, 9, 1.2, 9, { climb: true }); put('a', 'ice', WALL.x, 0, WALL.z + 13.5, 13, 10, 24, { climb: true }); put('a', 'ice', WALL.x, WALL.top, WALL.z, 14, 7, 34, { climb: true });
 put('a', 'ice', 27, 10, 193.4, 5, 5.6, 14, { climb: true });
 triggers.push({ id: 'eddy', zone: zone(31, 6.5, 242.4, 9, 4, 5), actions: [{ do: 'hint', text: 'Behind the wall his wind turns back. Leap as it rises.' }] });
-for (const [x, y, z, w, d] of [[-7, 0.5, 232.6, 6, 6], [-1, -0.6, 223.4, 6, 5.4], [6, 0.7, 214.4, 6, 5.6]]) { put('a', 'ice', x, y, z, w, d, 24, { climb: true }); k.go('run', x, y, z); }
+for (const [x, y, z, w, d] of [[-7, 0.5, 232.6, 6, 6], [-1, -0.6, 223.4, 6, 5.4], [6, 0.7, 214.4, 6, 5.6]]) { put('a', 'ice', x, y, z, w, d, 24, { climb: true }); k.go('run', x === -7 ? -8.4 : x, y, z); }
+put('a', 'ice', -8.6, 2.6, 230.5, 2.6, 1.1, 4, { climb: true });
 put('a', 'ice', 1, 2.4, 221.6, 1.8, 1.2, 4, { climb: true });
 plain(207.4, 37); k.go('run', 5, 0, 206); fin(4, 0, 203.4); k.go('run', 7.6, 0, 203);
 put('a', 'void', 0, -22, 252, 84, 100, 3);   // the crevasses have a floor, and it is not kind
