@@ -64,9 +64,14 @@ const TABLE: Record<GuardianKind, Record<string, Beat>> = {
     bank: B('g_wing', { rate: 0.6, db: 4 }), still: B('sigh', { near: true }), stab: B('hit', { near: true }), taken: B('cloak', { near: true, db: 6 }), slide: B('g_slide', { near: true }), balk: B('g_snarl', { also: B('g_gnash', { db: 5 }) }), foot: B('land_hard', { near: true }),
   },
   geryon: {
-    mounted: B('g_growl', { near: true, rate: 0.6 }), wingbeat: B('g_wing', { rate: 0.6 }), beat: B('g_wing', { rate: 0.6 }), look: B('g_growl', { rate: 0.8, db: -3 }), tail: B('g_scrape', { rate: 0.7 }), stoop: B('g_wing', { near: true, rate: 0.5, db: 8 }), scrape: B('g_scrape', { near: true, db: 4 }), hit: B('knock', { near: true }), struck: B('knock', { near: true }), lost: B('g_howl', { rate: 1.2 }), circle: B('g_wing', { rate: 0.5, db: 4 }), land: B('g_step', { near: true }), leave: B('g_wing', { rate: 0.8, db: 6 }),
+    quiver: B('g_scrape', { rate: 1.4, db: -4 }), mount: B('g_growl', { near: true, rate: 0.6, db: 4 }), shove: B('g_slide', { rate: 1.3 }), afloat: B('gust', { near: true, wet: 1.6 }), stroke: B('g_wing', { near: true, rate: 0.6, db: -2 }), sign: B('g_growl', { rate: 1.1 }), flick: B('swipe_big', { rate: 0.9, db: 2 }),
+    'break-rock': B('g_shatter', { db: -5 }), 'break-water': B('splash_water', { db: 4 }), 'break-fire': B('jet', { db: 4 }), 'hit-rock': B('knock', { near: true, stun: 0.3, also: B('g_shatter', { db: -6, near: true }) }), 'hit-water': B('splash_water', { near: true, stun: 0.3 }), 'hit-fire': B('jet', { near: true, db: 3, also: B('burn', { near: true }) }), pass: B('swipe_big', { near: true, rate: 0.7 }),
+    'stoop-tell': B('g_inhale', { near: true, rate: 0.8 }), stoop: B('g_mill', { near: true, rate: 1.5, wet: 1.5 }), slip: B('g_scrape', { near: true, db: 4 }), lost: B('cloak', { near: true, db: 6 }), caught: B('g_wing', { near: true, rate: 0.7, db: 4 }), circle: B('g_whine', { rate: 0.4, wet: 2 }), whirlpool: B('g_slide', { near: true, rate: 0.5, wet: 1.8 }), laments: B('wail', { near: true, db: 4, wet: 2 }),
+    sting: B('g_hook', { db: 4 }), turned: B('g_steel', { db: -3 }), landing: B('g_wing', { near: true, rate: 0.5, db: 5 }), setdown: B('g_step', { near: true }), away: B('g_mill', { rate: 1.8, db: 3 }),
   },
-  lucifer: { opening: B('g_unfold', { near: true, wet: 1.6 }), wind: B('g_mill', { near: true, wet: 1.6 }), turn: B('g_turn', { near: true, wet: 1.4, stun: 3 }), turned: B('verb_on', { near: true, wet: 2, rate: 0.53 }), torn: B('knock', { near: true, db: -4 }) },
+  lucifer: { opening: B('g_unfold', { near: true, wet: 1.6 }), wind: B('g_mill', { near: true, wet: 1.6 }), turn: B('g_turn', { near: true, wet: 1.4, stun: 3 }), heave: B('hurt', { near: true, db: -6, rate: 0.8, also: B('g_scrape', { near: true, rate: 0.6 }) }), sink: B('g_scrape', { near: true, rate: 0.5, db: -4 }), turned: B('verb_on', { near: true, wet: 2, rate: 0.53 }), torn: B('knock', { near: true, db: -4 }) },
 };
-export const beatOf = (e: Pick<GuardianEvent, 'kind' | 'what'>): Beat | undefined => TABLE[e.kind][e.what];
+/** Beats whose `k` says how hard they fell. */
+const WEIGHED = /^(step|hoof|wingbeat|slam|splash|gnash|hit-.*)$/;
+export function beatOf(e: Pick<GuardianEvent, 'kind' | 'what' | 'k'>): Beat | undefined { const b = TABLE[e.kind][e.what]; return b && e.k !== undefined && WEIGHED.test(e.what) ? { ...b, db: (b.db ?? 0) + 10 * (Math.min(1, Math.max(0.2, e.k)) - 1) } : b; }
 export const clipsOf = (kind: GuardianKind) => [...new Set(Object.values(TABLE[kind]).flatMap(b => [b.n, ...(b.also ? [b.also.n] : [])]))];

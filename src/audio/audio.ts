@@ -18,6 +18,8 @@ const COMMON = ['warn_steel', 'warn_doom', 'warn_bow', 'warn_hound', 'shoot', 'h
 const RARE = ['burn', 'jet_warn', 'jet', 'knock', 'crumble', 'collapse', 'verb_off', 'verb_on', 'sense', 'horn', 'drum', 'release', 'sink', 'roar', 'collide'];
 const WINDUP: Partial<Record<EnemyKind, string>> = { umbra: 'warn_steel', brute: 'warn_doom', archer: 'warn_bow', hound: 'warn_hound' };
 const SPLASH: Record<string, string> = { gate: 'splash_water', styx: 'splash_water', gluttony: 'splash_mud' };
+/** Ten devils have twenty hooves. Least seconds between two of a kind, so a pack is a patter and not a wall. */
+const CROWD: Record<string, number> = { g_hoof: 0.12, g_wing: 0.22, g_gnash: 0.35, g_jeer: 0.5 };
 /** Parries in a row climb this scale, which has no third and so fits major and minor alike. */
 const CLIMB = [1, 9 / 8, 4 / 3, 3 / 2, 16 / 9, 2];
 /** The bells are cast in D; this retunes them to the level's score, by at most a tritone. */
@@ -27,7 +29,7 @@ const tune = (id: string) => { const d = ((scoreOf(id).tonic - 38) % 12 + 12) % 
 export class Audio {
   private bank: Bank | null = null; private k: Rack | null = null; private id = 'gym'; private vol = 1; private key = 1; private queue: SimEvent[] = []; private look: { yaw: number; p?: V3 } | null = null;
   private tick = -1; private still = 0; private state = ''; private foes = new Map<string, { state: string; walk: number }>(); private streak = 0; private lastParry = -99; private heart = 0; private yaw = 0; private intensity = 0; private clothAt = 0; private shiver = 0; private rolling = new Map<string, boolean>();
-  private beasts: GuardianEvent[] = []; private heardAt: GuardianEvent[] | null = null; private told = false; private film: { id: string; i: number; t: number } | null = null; private lastDanger = -99; private fought = 0; private warmed = '';
+  private beasts: GuardianEvent[] = []; private heardAt: GuardianEvent[] | null = null; private told = false; private film: { id: string; i: number; t: number } | null = null; private lastDanger = -99; private fought = 0; private warmed = ''; private crowd = new Map<string, number>();
 
   /** Safe to call again: resumes after the browser has suspended us. A context can be passed in for offline rendering. */
   start(ctx?: AudioContext) {
@@ -116,7 +118,8 @@ export class Audio {
   }
   private beast(e: GuardianEvent, { mix, music }: Rack) {
     if (e.what === 'won') { if (e.kind !== 'lucifer') music.sting('guardian'); return; }
-    for (let b = beatOf(e); b; b = b.also) { mix.play(b.n, { p: b.near ? undefined : e.p, ref: 11, db: (b.db ?? 0) + (b.near ? 0 : 2), rate: (b.rate ?? 1) * (0.95 + Math.random() * 0.1), wet: b.wet ?? 1.1 }); if (b.stun) mix.stun(b.stun); }
+    for (let b = beatOf(e); b; b = b.also) { const gap = CROWD[b.n]; if (gap) { const now = mix.ctx.currentTime; if (now - (this.crowd.get(b.n) ?? -9) < gap) continue; this.crowd.set(b.n, now); }
+      mix.play(b.n, { p: b.near ? undefined : e.p, ref: 11, db: (b.db ?? 0) + (b.near ? 0 : 2), rate: (b.rate ?? 1) * (0.95 + Math.random() * 0.1), wet: b.wet ?? 1.1 }); if (b.stun) mix.stun(b.stun); }
   }
   private under(s: Sim) { const { p, surface: f, on } = s.player; if (f) return f === 'mire' ? 'mud' : f === 'river' ? 'water' : 'ice'; return on ? surfaceOf(on.skin, this.id) : surfaceOf(s.world.ground(p.x, p.z, p.y + 0.1)?.s.skin, this.id); }
   private at(s: Sim, p: V3): Enemy | undefined { let b: Enemy | undefined, bd = 1; for (const e of s.enemies) { const d = Math.hypot(e.p.x - p.x, e.p.y - p.y, e.p.z - p.z); if (e.state === 'windup' && d < bd) { bd = d; b = e; } } return b; }
