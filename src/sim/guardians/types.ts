@@ -96,6 +96,8 @@ export interface Host {
   strike(p: V3, r: number, dur: number, dmg: number): void;
   /** Kills whoever of the level's foes stands within `r`: a guardian's weight spares nobody. */
   crush(p: V3, r: number): void;
+  /** Calls up as many of a sleeping group as there are places, and sets them there. */
+  raise(group: string, at: V3[]): void;
   /** Wears health away without a blow. */
   wear(dmg: number): void;
   /** Nothing can touch the player now: a dodge, a leap, a finisher. */

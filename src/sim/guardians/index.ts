@@ -1,7 +1,7 @@
 import type { Input, Level, Solid, Trigger, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import type { Sim } from '../sim.ts';
-import { angDiff, DT, hdist, rng, v } from '../math.ts';
+import { angDiff, DT, hdist, rng, v, yawOf } from '../math.ts';
 import type { Guardian, GuardianEvent, GuardianSpec, Host } from './types.ts';
 import { Cerberus } from './cerberus.ts';
 import { Minotaur } from './minotaur.ts';
@@ -82,6 +82,7 @@ export class Guardians implements Host {
   strike(p: V3, r: number, dur: number, dmg: number) { this.falling.push({ p: { ...p }, t: dur, r, dmg }); this.sim.events.push({ t: 'warn', p: { ...p }, r, dur }); }
   /** His own weight falls on his own people. */
   crush(p: V3, r: number) { const s = this.sim; for (const e of s.enemies) if (e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 3 && hdist(e.p, p) < r) { const d = hdist(e.p, p) || 1; s.fight.slay(e, 'slam', e.hp, 'launch', { x: (e.p.x - p.x) / d, z: (e.p.z - p.z) / d }, 7); } }
+  raise(group: string, at: V3[]) { const s = this.sim, up = s.enemies.filter(e => e.spawn.group === group && e.state === 'dormant'); at.forEach((p, i) => { const e = up[i]; if (!e) return; e.p = { ...p }; e.from = p.y; e.state = 'chase'; e.t = 0; e.seen = 1; e.yaw = yawOf(s.player.p.x - p.x, s.player.p.z - p.z); s.emit({ t: 'alert', p: { ...p } }); }); }
   /** Health worn away without a blow: wind, heat. It can kill. */
   wear(d: number) { const P = this.player; if (P.state === 'dead') return; P.hp -= d * this.sim.ease; P.sinceHurt = Math.min(P.sinceHurt, 1); if (P.hp <= 0) this.kill(); }
   /** What was won from a guardian outlasts death, though the triggers that follow from it fire again. */
