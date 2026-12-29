@@ -29,6 +29,8 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       // He is heard from inside it, for as long as he has any breath.
       case 'drown': { const n = x.beats.find(q => q.ticks > 0 && q.at > b.at), hold = n ? wait(x, b.at, n.at) : 1.5; return [...L(add => { for (let t = 0.1, i = 0; t < hold - 0.4; i++) { add('t_water', -12 - 1.5 * (i % 3), { at: t, rate: 1.5 + rnd() * 0.8, dull: 1400 }); t += 0.09 + 0.02 * i + rnd() * 0.07; } }), ...[0.15, 0.95].flatMap((at, i) => cry(on, 'pain', 1, rnd, at).map(l => ({ ...l, dull: 520 - 150 * i, wet: 0.4, db: l.db + 4 - 3 * i })))]; }
       // Steel drawn along a palm full of fire.
+      // One clap, near, and what rolls away after it.
+      case 'thunder': return L(add => { add('thunder', 6, { rate: 1.1 }); add('gust', -4, { rate: 1.3 }); add('b_low', -6); });
       case 'kindle': return L(add => { add('t_scrape', -11, { rate: 0.8 }); add('t_fire', -2, { at: 0.03 }); add('b_low', -7, { at: 0.05 }); add('t_blaze', -5, { at: 0.12, rate: 0.9 }); });
       case 'spill': return [...touch('water', 'burst', 2, rnd), ...L(add => { add('t_water', 0, { rate: 0.6 }); add('t_wet', -3, { at: 0.1, rate: 0.6 }); })];
       // The floor breaks open, and goes on coming.
@@ -39,7 +41,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'flail': { const n = x.beats.find(q => q.at > b.at); return flail(n ? wait(x, b.at, n.at) : 0.6, rnd); }
       case 'pluck': return [...plucked(rnd).map(l => ({ ...l, db: l.db - 1.5 })), ...pain(1, 0.05)]; // the killing blow stays the heaviest
       case 'hold': return [...L(add => { add('b_sub', -7, { rate: 0.8 }); add('t_scrape', -16, { rate: 0.4 }); }), ...cry(on, 'pain', 0.25, rnd, 0.1)];
-      case 'cut': return [...contact({ by: 'hero', on, react: 'stagger', dmg: 40 }, rnd), ...(b.at === x.kill ? [] : [...(b.lost ? severed(b.lost, rnd) : []), ...pain(1)])];
+      case 'cut': return [...contact({ by: 'hero', on, react: 'stagger', dmg: 40 }, rnd), ...(b.at === x.kill ? [] : [...(b.lost ? severed(b.lost, rnd) : []), ...pain(1)]), ...(x.beats.some(q => q.kind === 'kindle' && q.at < b.at) ? touch('fire', 'throw', 2, rnd) : [])];
       case 'slice': return [...L(add => { add('t_flesh', 1, { rate: 0.9 }); add('t_rip', -1, { rate: 1.05 }); add('t_wet', -5, { at: 0.06 }); add('t_swish', -8, { rate: 0.9 }); }), ...pain(0.7)];
       case 'boot': return [...L(add => { add('t_punch', 2, { rate: 0.75 * big }); add('t_leather', -5); add('b_deep', -2); }), ...pain(0.6)];
       case 'fall': return crash(on, 'ground', 7, rnd).map(l => ({ ...l, db: l.db - 3 }));
