@@ -10,7 +10,7 @@ const { cameraPosition, float, Fn, If, interleavedGradientNoise, min, normalize,
 export class Blaze {
   readonly fluid: Fluid; readonly mesh: Mesh; private clock = uniform(0); private owed = 0;
   constructor(fine = true, steps = fine ? 44 : 30) {
-    const f = this.fluid = new Fluid(fine ? FINE : COARSE, fine ? 10 : 8), m = glaze(), g = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0), go = march(f, steps), size = f.size, at = f.at; m.side = BackSide; m.depthTest = false; m.name = 'el:blaze';
+    const f = this.fluid = new Fluid(fine ? FINE : COARSE, 8), m = glaze(), g = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0), go = march(f, steps), size = f.size, at = f.at; m.side = BackSide; m.depthTest = false; m.name = 'el:blaze';
     m.positionNode = tsl.positionLocal.mul(size).add(at);
     m.colorNode = Fn(() => {
       const eye = cameraPosition, d = normalize(positionWorld.sub(eye)).toVar(), half = vec3(size.x.mul(0.5), 0, size.z.mul(0.5)), t = crosses(eye, d, at.sub(half), at.add(half).add(vec3(0, size.y, 0))).toVar(), far = min(t.y, sceneDistance(eye)).toVar(), out = vec4(0).toVar();

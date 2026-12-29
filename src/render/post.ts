@@ -2,11 +2,12 @@ import { DataTexture, HalfFloatType, NoToneMapping, RenderPipeline, RGBAFormat, 
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Sim } from '../sim/sim.ts';
 import type { Mood } from '../sim/types.ts';
-import { aoAt, makeAo } from './post/ao.ts';
+import { enlarged, small, smoothed } from './post/air.ts';
+import { occlusion } from './post/ao.ts';
 import { Feel } from './post/feel.ts';
 import { Grade, luma } from './post/grade.ts';
 import { blurAt, coc } from './post/lens.ts';
-import { Eye, makeMeter, shaftAt, Shafts } from './post/light.ts';
+import { Eye, makeMeter, Shafts } from './post/light.ts';
 import { ENGRAVE, engrave, engraved, hatchPage } from './post/ink.ts';
 import { Mist } from './post/mist.ts';
 import { abs, pass, texture, uniform } from 'three/tsl';
@@ -51,13 +52,17 @@ export class Post {
     const s = SETTINGS[this.q], { u, grade: g, cam } = this, sp = pass(this.scene, cam); sp.setResolutionScale(s.scale); this.parts.push(sp);
     const colour = sp.getTextureNode('output') as N, depth = this.depth = sp.getTextureNode('depth') as N;
     const inv = uniform(cam.projectionMatrixInverse), world = uniform(cam.matrixWorld) as N, projY = uniform(1).onRenderUpdate(() => cam.projectionMatrix.elements[5]) as N, far = uniform(1).onRenderUpdate(() => cam.far) as N, aspect = screenSize.x.div(screenSize.y) as N;
-    const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate();
+    const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate(), eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N;
     const glow = bloom(colour, 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
     // Half-size pixels lie on the corners between depth's own. Read one of the four, always the same one, or flat ground seen aslant comes out in bands.
     const grid = vec2(tsl.textureSize(depth) as N), still = (p: N): N => viewAt(tsl.floor(p.mul(grid).add(0.25)).add(0.5).div(grid));
-    const ao = s.ao ? makeAo(s.ao, still, far, projY, aspect, float(1.1)) : null; if (ao) this.parts.push(ao);
+    // Occlusion (r) and mist (b) are slow to change across a surface, so both are worked out at half size, side by side.
+    const thin = s.ao || s.mist ? small(p => {
+      const c = still(p).toVar(), d = world.mul(vec4(c, 1)).xyz.sub(eyeAt).toVar();
+      return vec4(s.ao ? occlusion(s.ao, p, c, still, far, projY, aspect, float(1.1)) : 1, c.z.negate(), s.mist ? this.mist.at(eyeAt, tsl.normalize(d), length(d).toVar(), s.mist) : 0, 1);
+    }, 0.5) : null, veils = thin && smoothed(thin, 0.5, 40); if (thin) this.parts.push(thin, veils);
     const meter = makeMeter(colour), pupil = this.pupil = new Eye(meter.whole), held = pupil.level; this.parts.push(...meter.parts, pupil);
-    const eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N, shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, (p: N): N => world.mul(vec4(viewAt(p), 1)).xyz, eyeAt) : null; if (shafts) this.parts.push(shafts);
+    const shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, still, world, eyeAt) : null; if (shafts) this.parts.push(shafts);
     const bodies = uniformArray(this.bodies, 'vec4') as N;
     this.rp.outputNode = Fn(() => {
       const p = screenUV.add(this.bend.sample(screenUV).xy).clamp(0.0005, 0.9995).toVar(), px = vec2(1).div(screenSize), raw = colour.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
@@ -66,12 +71,13 @@ export class Post {
       for (let i = 0; i < BODIES; i++) { const b = bodies.element(i), d = w.sub(b.xyz); body.assign(max(body, (float(1).sub(smoothstep(b.w.mul(0.85), b.w, length(d.xz)))).mul(smoothstep(0.03, 0.1, d.y)).mul(float(1).sub(smoothstep(b.w.mul(2.9), b.w.mul(3.1), d.y))).mul(b.w.greaterThan(0).select(1, 0)))); }
       const c = raw.rgb.max(0).toVar(), soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(colour, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect)); const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
       // Occlusion touches only what is dim: flame and sky keep their light.
-      if (ao) c.mulAssign(mix(1, mix(aoAt(ao, zAt, p, z, px), 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(crisp).mul(0.85)));
+      const over = veils ? enlarged(veils, p, z, 40) : null;
+      if (s.ao) c.mulAssign(mix(1, mix(over.x, 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(crisp).mul(0.85)));
       if (ENGRAVE && s.contour) {
         // 1/z is linear across any flat face, so its second difference is zero except at an edge. Positive means the world falls away behind.
         const iz = (q: N): N => float(1).div(zAt(q)), o = px.mul(1.25), sum = iz(p.add(vec2(o.x, 0))).add(iz(p.sub(vec2(o.x, 0)))).add(iz(p.add(vec2(0, o.y)))).add(iz(p.sub(vec2(0, o.y))));
         // A body has folds and plates, not ledges: it is drawn by its own light, and keeps the least line where it stands clear of what is behind.
-        const flesh = smoothstep(0.45, 0.2, abs(raw.a.sub(0.5))).toVar(), drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = mix(smoothstep(0.012, 0.12, drop), smoothstep(0.2, 0.5, drop).mul(0.16), flesh).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
+        const flesh = smoothstep(0.45, 0.2, abs(raw.a.sub(0.5))).toVar(), drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = mix(smoothstep(0.012, 0.12, drop), smoothstep(0.3, 0.7, drop).mul(0.1), flesh).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
         c.addAssign(mix(g.haze.mul(2), g.light.mul(0.05), 0.7).mul(lip).mul(mix(0.6, 0.3, body)).add(c.mul(lip).mul(mix(0.5, 0.25, body))));
       }
       // Depth pools below the traveller, so a drop reads as a drop. Capped: a landing must stay visible through it.
@@ -79,8 +85,8 @@ export class Post {
       const toward = pow(dot(ray, g.sun).max(0), 10), air = (float(1).sub(exp(dist.mul(g.density).mul(-0.7)))).mul(solid);
       c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air));
       // Shafts are the key light seen on the air itself, brightest looking towards it.
-      if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.5).add(0.1)))); }
-      if (s.mist) { const veil = this.mist.at(eye, ray, dist, s.mist).mul(body.mul(0.55).oneMinus()).toVar(); c.assign(mix(c, this.mist.colour(g.haze, g.beam, ray, g.sun), veil)); }
+      if (shafts) { const sh = enlarged(shafts.node, p, z, 14, 2).x; c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.5).add(0.1)))); }
+      if (s.mist) { const veil = over.y.mul(body.mul(0.55).oneMinus()).toVar(); c.assign(mix(c, this.mist.colour(g.haze, g.beam, ray, g.sun), veil)); }
       c.addAssign(glow.rgb);
       // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
       const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(held).mul(0.4).clamp(-0.7, 1.2).toVar();

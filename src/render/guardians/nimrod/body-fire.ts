@@ -1,7 +1,8 @@
 import { AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector4 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { rng } from '../../../sim/math.ts';
-type N = any; const { attribute, cameraWorldMatrix, clamp, float, Fn, fract, mix, modelWorldMatrixInverse, mx_noise_float, positionGeometry, sin, smoothstep, step, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
+import { mx_noise_float } from '../../noise.ts';
+type N = any; const { attribute, cameraWorldMatrix, clamp, float, Fn, fract, mix, modelWorldMatrixInverse, positionGeometry, sin, smoothstep, step, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 /** The kiln, wherever it gets out of him: tongues of flame and sparks from up to `MOUTHS` openings at once, in one draw. */
 export const MOUTHS = 14; const TONGUES = 17, SPARKS = 12;

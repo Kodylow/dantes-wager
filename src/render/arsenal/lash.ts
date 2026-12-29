@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, Mesh, MeshStandardNodeMaterial, Quaternion, TorusGeometry, Vector3 } from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, smoothstep, vec3 } from 'three/tsl';
+import { attribute, float, mix, smoothstep, vec3 } from 'three/tsl';
 import type { V3 } from '../../sim/types.ts';
 import { Strand, type Crack } from './strand.ts';
+import { mx_noise_float } from '../noise.ts';
 
 const AROUND = 12, ALONG = 5;
 /** What a lash is made of. The cord is flax, pale and frayed; a devil's scourge is black hide with iron in it. */

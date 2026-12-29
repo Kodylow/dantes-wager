@@ -1,8 +1,9 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, LOD, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Sphere, SphereGeometry, Vector2, Vector3, Object3D } from 'three/webgpu';
-import { attribute, cameraPosition, cos, mx_noise_float, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, normalView, time, transformNormalToView, uv, varying, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cos, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, normalView, time, transformNormalToView, uv, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import level from '../../../levels/malebolge.ts';
 import type { Tick } from '../types.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 /** TSL's own types are too narrow for swizzled arithmetic, so shader nodes are loose in these files. */
 export type N = any;

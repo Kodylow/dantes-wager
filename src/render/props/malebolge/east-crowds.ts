@@ -1,10 +1,11 @@
 import { AdditiveBlending, BufferGeometry, CircleGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, Vector2 } from 'three/webgpu';
-import { color, float, mix, mx_noise_float, normalWorld, positionGeometry, positionWorld, time as clock, vec3 } from 'three/tsl';
+import { color, float, mix, normalWorld, positionGeometry, positionWorld, time as clock, vec3 } from 'three/tsl';
 import { dikeTop, dikeZ, ditch, FILTH_Y, PITCH_Y, SHIFT } from '../../../levels/malebolge/layout.ts';
 import level from '../../../levels/malebolge.ts';
 import { Demons, STAND } from './malebranche.ts';
 import type { Tick } from '../types.ts';
 import { hide, join, loft, many, mirror, tag } from './east-forms.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 /** The people of the first five ditches. Shrouded, seen from above, never made a spectacle of. */
 type Rand = () => number;

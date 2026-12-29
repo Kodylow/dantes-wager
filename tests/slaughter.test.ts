@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { fwd, hdist } from '../src/sim/math.ts';
+import { executionOf } from '../src/sim/combat/executions.ts';
 import { Bot, EXPERT, NOVICE, type Profile } from '../src/bot/bot.ts';
 import { LEVELS } from '../src/levels/index.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -22,7 +24,7 @@ describe('wading in', () => {
     for (const seed of [1, 2, 3]) { const { kills, awake, s } = wade(EXPERT, seed, 40), rate = kills.length / s.time * 60; expect(kills[0].at).toBeLessThan(3); expect(rate).toBeGreaterThan(45); expect(awake).toBeGreaterThanOrEqual(9); }
   });
   it('lets someone new to it do the same', () => { const { kills, s } = wade(NOVICE, 1, 30); expect(kills.length / s.time * 60).toBeGreaterThan(35); });
-  it('does not kill them all the same way', () => { const { kills, log } = wade(EXPERT, 1, 45); expect(new Set(kills.map(k => k.t === 'kill' && k.move)).size).toBeGreaterThanOrEqual(6); expect(kills.filter(k => k.t === 'kill' && k.lost?.length).length / kills.length).toBeGreaterThan(0.4); expect(log.some(e => e.t === 'finish' && e.also)).toBe(true); });
+  it('does not kill them all the same way', () => { const { kills, log } = wade(EXPERT, 1, 45); /* each finisher is a death of its own */ const ways = new Set([...kills.flatMap(k => k.t === 'kill' && k.move !== 'finish' ? [k.move] : []), ...log.flatMap(e => e.t === 'finish' ? [e.id] : [])]); expect(ways.size, [...ways].join()).toBeGreaterThanOrEqual(12); expect(kills.filter(k => k.t === 'kill' && k.lost?.length).length / kills.length).toBeGreaterThan(0.4); expect(log.some(e => e.t === 'finish' && e.also)).toBe(true); });
   it('takes no more than three light blows, and one strong one', () => {
     const light = beside(); let n = 0; for (let i = 0; i < 150 && light.enemies[0].state !== 'dead'; i++) for (const e of light.step({ ...NO_INPUT, attack: i % 4 === 0 })) if (e.t === 'swing') n++; expect(light.enemies[0].state).toBe('dead'); expect(n).toBeLessThanOrEqual(3);
     const strong = beside(); ticks(strong, 2, { heavy: true }); ticks(strong, 60); expect(strong.enemies[0].state).toBe('dead');
@@ -35,5 +37,14 @@ describe('wading in', () => {
     const s = beside(1), e = s.enemies[0]; e.p = { x: 0, y: 0, z: 2.6 }; ticks(s, 20, { hand: true, look: 0 }); expect(s.player.hand?.element).toBe('foe'); expect(e.state).toBe('held'); expect(s.grasp.shield(10)).toBe(true); expect(s.player.hp).toBe(T.hp);
     const o = s.enemies[1]; o.state = 'chase'; o.p = { x: 0, y: 0, z: -1 }; const log = ticks(s, 90, { look: 0 }); expect(e.state).toBe('dead'); expect(log.some(x => x.t === 'slam' && x.on === 'foe' && x.target === o.id)).toBe(true); expect(o.state).toBe('dead');
   });
-  it('builds a streak, and loses it by standing still', () => { const { s, log } = wade(EXPERT, 2, 14); expect(log.some(e => e.t === 'streak' && e.tier >= 2)).toBe(true); s.enemies.forEach(e => { if (e.state !== 'dead') e.state = 'dormant'; }); const out = ticks(s, Math.ceil(T.streak.hold * 60) + 60); expect(s.player.streak.n).toBe(0); expect(out.some(e => e.t === 'streak' && e.n === 0)).toBe(true); });
+  it('builds a streak, and loses it by standing still', () => { const { s, log } = wade(EXPERT, 2, 14); expect(log.some(e => e.t === 'streak' && e.tier >= 2)).toBe(true); s.enemies.forEach(e => { if (e.state !== 'dead') e.state = 'dormant'; }); s.level = { ...s.level, horde: undefined }; /* nobody is left, and nobody comes */ for (let i = 0; i < 600 && s.player.state === 'finish'; i++) s.step(NO_INPUT); /* a finisher holds it */ const out = ticks(s, Math.ceil(T.streak.hold * 60) + 60); expect(s.player.streak.n).toBe(0); expect(out.some(e => e.t === 'streak' && e.n === 0)).toBe(true); });
+  it('whoever is thrown out over the wall comes in again', () => {
+    const s = new Sim(LEVELS.slaughter); for (let i = 0; i < 60; i++) s.step(NO_INPUT); const e = s.enemies.find(o => o.common && o.state === 'chase' || o.state === 'circle')!; e.p = { x: -18.9, y: 0, z: -5.5 }; e.act = null; for (let i = 0; i < 60 * 5; i++) { s.player.hp = 100; s.step(NO_INPUT); } expect(Math.abs(e.p.x)).toBeLessThan(14.6);
+    });
+  it('ends the last of a fight with a long finisher, leaves him where it took him, and lets him break off once the man is dead', () => {
+    for (const early of [false, true]) {
+      const s = beside(1), e = s.enemies[0]; e.common = false; e.hp = T.enemy.umbra.hp; e.p = { x: 0, y: 0, z: 1.4 }; s.fight.shatter(e); ticks(s, 2, { attack: true }); expect(executionOf(s.player.fin!.id)).not.toBeNull(); const L = executionOf(s.player.fin!.id)!, to = s.player.fin!.to, f = fwd(s.player.yaw);
+      let n = 0; while (s.player.state === 'finish' && n++ < 600) ticks(s, 1, { dodge: early && n % 2 === 0 }); expect(e.state).toBe('dead'); expect(e.lost).toEqual(L.beats.find(b => b.at === L.kill)!.lost ?? []); if (early) expect(n / 60).toBeLessThan(L.dur); else expect(hdist(s.player.p, { x: to.x - f.z * L.end[0] - f.x * L.end[1], y: 0, z: to.z + f.x * L.end[0] - f.z * L.end[1] })).toBeLessThan(0.2);
+    }
+  });
 });

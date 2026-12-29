@@ -5,7 +5,8 @@ import type { Shaft } from '../../../sim/guardians/nimrod/plan.ts';
 import { rng } from '../../../sim/math.ts';
 import { BRONZE, burnt, CORE, Mason, now, put, STONE, T, turn, wob, WOOD, type Q } from './place-stuff.ts';
 import type { Spray } from './place-spray.ts';
-const { attribute, color, cos, float, max, mix, mx_noise_float, normalize, positionGeometry, select, sin, smoothstep, varyingProperty, vec3, Fn } = T, SLOTS = 11;
+import { mx_noise_float } from '../../noise.ts';
+const { attribute, color, cos, float, max, mix, normalize, positionGeometry, select, sin, smoothstep, varyingProperty, vec3, Fn } = T, SLOTS = 11;
 
 /** A mast for an arrow: bronze head below, rope and bronze bands up the stem for hands to find, three vanes at the top. Cut in lengths that part when it breaks. */
 function arrow() {

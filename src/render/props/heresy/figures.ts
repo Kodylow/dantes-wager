@@ -1,10 +1,11 @@
 import { CanvasTexture, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry, type Material, type Object3D } from 'three/webgpu';
-import { abs, float, mix, mx_noise_float, normalWorld, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
+import { abs, float, mix, normalWorld, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
 import { clamp, rng } from '../../../sim/math.ts';
 import { ANASTASIUS, FARINATA } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
 import { Bag, block, boulder, loft, noise, tube } from './geo.ts';
 import { EMBER, MATTER, U, VOID } from './matter.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 /** Cloth that falls in deep vertical folds, breaking as it nears the ground. */
 const drape = (n: number, deep: number, seed: number) => (a: number, u: number) => { const k = 1 - u; return (Math.abs(Math.sin(a * n * 0.5 + Math.sin(u * 3 + seed) * 0.8 + noise(a * 1.3, u * 2, seed) * 2.2)) - 0.55) * deep * (0.25 + k) + noise(Math.cos(a) * 2, u * 5, Math.sin(a) * 2 + seed) * deep * 0.5; };

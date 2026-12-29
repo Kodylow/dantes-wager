@@ -1,5 +1,5 @@
 import { BoxGeometry, Group, Mesh, MeshStandardNodeMaterial, PointLight, Vector3, type BufferGeometry } from 'three/webgpu';
-import { mx_noise_float, positionWorld, uniform, vec3 } from 'three/tsl';
+import { positionWorld, uniform, vec3 } from 'three/tsl';
 import gate, { BARS, LAMPS, PLAN } from '../../../levels/gate.ts';
 import { BAY } from '../../../levels/gate/shore.ts';
 import type { Sim } from '../../../sim/sim.ts';
@@ -7,6 +7,7 @@ import { hooded } from './bodies.ts';
 import { matter } from './matter.ts';
 import { chain, RU } from './river.ts';
 import { finish, merge, noise, sheet, tube } from './shape.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 /** A drowned boat going round for ever: a raft of planks on broken ribs, and two who have stopped looking up. Its own origin is the middle of the deck. */
 function hulk(rand: () => number): Group {

@@ -1,18 +1,20 @@
 /** Draws the many. Each of them is read as any foe is (body/cue.ts says which motion, body/skin.ts which moment of it), but all are drawn together: near ones whole, far ones plain, the dead wherever they have tumbled.
  *  A body that Dante has in his hands is a full figure until it is done with. */
-import { Group, Matrix4, Object3D, Quaternion, Vector3, type Mesh, type MeshStandardMaterial, type Scene, type SkinnedMesh } from 'three/webgpu';
+import { BufferAttribute, Group, Matrix4, Object3D, Quaternion, Vector3, type Light, type Mesh, type MeshStandardMaterial, type MeshStandardNodeMaterial, type Scene, type SkinnedMesh } from 'three/webgpu';
+import { lights } from 'three/tsl';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { Lost, V3 } from '../../sim/types.ts';
 import { angDiff, clamp, hdist } from '../../sim/math.ts';
 import { makeRig, marksOf, ready, type BodyId } from '../assets/index.ts';
 import { paceOf } from '../assets/crowd.ts';
-import { BY_FIRE } from '../arena/place.ts';
+import { BY_FIRE, UNSEEN } from '../arena/place.ts';
 import { Actor } from '../body/actor.ts';
 import { CAST } from '../body/cast.ts';
 import { FoeReader } from '../body/cue.ts';
 import { DUEL } from '../body/scene.ts';
 import { named, when } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
+import { SHOW } from '../fight/execution.ts';
 import type { Burst, Scenery } from './scenery.ts';
 import type { Knock, Wreck } from './wreck.ts';
 import { film, read, rows, sheet, skinOf, type Film } from './film.ts';
@@ -25,29 +27,39 @@ const STAND_IN: [RegExp, string, number?][] = [[/\/(held|kneel|spared)$/, 'broke
 /** The bone at each cut, and the one behind it: that way it spurts. */
 const STUMP: Record<Lost, [string, string]> = { head: ['Neck1', 'Chest'], armL: ['LeftShoulder', 'Chest'], armR: ['RightShoulder', 'Chest'], legL: ['LeftLeg', 'Spine2'], legR: ['RightLeg', 'Spine2'], half: ['Spine1', 'Hips'] };
 class One {
-  read = new FoeReader(); clip = ''; t = 0; was = 0; now = 0; fade = 0; over = 0.1; phase = Math.random(); gait = ''; x = 0; z = 0; vx = 0; vz = 0; seen = false; wet = 0; flash = 0; hp = 0; root = new Object3D(); row = -1; wreck = -1; lying = 0; actor: Actor | null = null; size: number; seed: number; e: Enemy; dt = 0; shown = false; live = false; tilt = 0; /** Seconds it goes on bleeding, where it last left a smear, and whether it lies in its own blood. */ bleed = 0; scare = 0; sx = 0; sz = 0; pooled = false;
+  read = new FoeReader(); clip = ''; t = 0; was = 0; now = 0; fade = 0; over = 0.1; phase = Math.random(); gait = ''; x = 0; z = 0; vx = 0; vz = 0; seen = false; wet = 0; flash = 0; hp = 0; root = new Object3D(); row = -1; wreck = -1; lying = 0; actor: Actor | null = null; size: number; seed: number; e: Enemy; dt = 0; shown = false; live = false; tilt = 0; /** Seconds it goes on bleeding, where it last left a smear, and whether it lies in its own blood. */ bleed = 0; scare = 0; sx = 0; sz = 0; pooled = false; /** He died in a long finisher: it has bled him, and he lies as it left him. */ told = false;
   constructor(e: Enemy) { this.e = e; this.seed = hash(e.id); this.size = 0.9 + 0.3 * hash(e.id + 'h') ** 1.5; this.phase = hash(e.id + 'p'); this.hp = e.hp; }
 }
 export class Legion {
-  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private swords: Host; private deadSwords: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Wreck | null = null; private scenery: Scenery | null = null; private smashed = 0; private gore: Gore; /** Where the bones are in the resting pose. */ private rest: Vector3[]; private over = false; private pushed = new Set<number>(); private actors: Actor[] = []; private box = new Group();
+  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private veil: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private swords: Host; private deadSwords: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Wreck | null = null; private scenery: Scenery | null = null; private smashed = 0; private gore: Gore; /** Where the bones are in the resting pose. */ private rest: Vector3[]; private over = false; private lit: ReturnType<typeof lights> | null = null; private pushed = new Set<number>(); private actors: Actor[] = []; private box = new Group();
   static fits(sim: Sim) { return !!sim.level.horde && ready('fiend-far'); }
   constructor(scene: Scene, sim: Sim) {
     this.scene = scene; this.sim = sim; const close = ready('fiend') ? 'fiend' : 'fiend-far', a = skinOf(close), b = skinOf('fiend-far'), F = this.F = film('fiend-far', c => WANT.test(c)), rig = makeRig('fiend-far'), w = rig.hold('Right', 'cleaver')!, find = (q: Object3D) => { let m!: Mesh; q.traverse(o => { if ((o as Mesh).isMesh) m = o as Mesh; }); return m; }, steel = find(w);
     rig.root.updateMatrixWorld(true); const inHand = (m: Mesh) => { rig.root.updateMatrixWorld(true); return new Matrix4().copy(rig.bone('RightHand').matrixWorld).invert().multiply(m.matrixWorld); }, at = inHand(steel), blade = find(rig.hold('Right', 'corpse-sword')!), held2 = { bone: 'RightHand', at: inHand(blade) }, wide = F.wide; this.down = new Float32Array(wide * LITTER * 2 * 4); this.bones = sheet(this.down, wide, LITTER * 2); for (let i = LITTER - 1; i >= 0; i--) this.free.push(i);
-    const M = (o: Mesh | SkinnedMesh) => o.material as MeshStandardMaterial, held = { bone: 'RightHand', at }; this.near = new Host(a.geometry, M(a), F, F.tex, NEAR + 4, 'horde-near'); this.shade = new Host(b.geometry, M(b), F, F.tex, NEAR + 4, 'horde-shade', null, true); this.far = new Host(b.geometry, M(b), F, F.tex, 160, 'horde-far'); this.arms = new Host(steel.geometry, M(steel), F, F.tex, 160, 'horde-arms', held);
-    this.dead = new Host(b.geometry, M(b), F, this.bones, LITTER * 3, 'horde-dead'); this.deadArms = new Host(steel.geometry, M(steel), F, this.bones, LITTER, 'horde-dead-arms', held); this.swords = new Host(blade.geometry, M(blade), F, F.tex, 80, 'horde-arms-2', held2); this.deadSwords = new Host(blade.geometry, M(blade), F, this.bones, LITTER, 'horde-dead-arms-2', held2); this.gore = new Gore(scene, sim.world); this.rest = F.binds.map(b => new Vector3().setFromMatrixPosition(b)); this.shade.mesh.layers.enable(BY_FIRE); this.box.name = 'horde'; for (const h of this.hosts()) this.box.add(h.mesh); scene.add(this.box); this.coming = this.tumble().catch(e => { console.error('the dead will not tumble', e); });
+    const M = (o: Mesh | SkinnedMesh) => o.material as MeshStandardMaterial, held = { bone: 'RightHand', at }; this.near = new Host(a.geometry, M(a), F, F.tex, NEAR + 4, 'horde-near'); this.veil = new Host(a.geometry, M(a), F, F.tex, 8, 'horde-veil', null, false, true); this.shade = new Host(b.geometry, M(b), F, F.tex, 168, 'horde-shade', null, true); this.far = new Host(b.geometry, M(b), F, F.tex, 160, 'horde-far'); this.arms = new Host(steel.geometry, M(steel), F, F.tex, 160, 'horde-arms', held);
+    this.dead = new Host(b.geometry, M(b), F, this.bones, LITTER * 3, 'horde-dead'); this.deadArms = new Host(steel.geometry, M(steel), F, this.bones, LITTER, 'horde-dead-arms', held); this.swords = new Host(blade.geometry, M(blade), F, F.tex, 80, 'horde-arms-2', held2); this.deadSwords = new Host(blade.geometry, M(blade), F, this.bones, LITTER, 'horde-dead-arms-2', held2); this.gore = new Gore(scene, sim.world); this.rest = F.binds.map(b => new Vector3().setFromMatrixPosition(b)); this.shade.mesh.layers.set(UNSEEN); this.shade.mesh.layers.enable(BY_FIRE); this.box.name = 'horde'; for (const h of this.hosts()) this.box.add(h.mesh);
+    // The far, the fallen, their steel and their blood are lit by the sky and the two great fires alone. Every further lamp costs each of their pixels, and is not seen there.
+    const few: Light[] = []; scene.traverse(o => { const l = o as Light; if (l.isLight && ((l as { isDirectionalLight?: boolean }).isDirectionalLight || l.castShadow)) few.push(l); }); if (few.length) { const lit = this.lit = lights(few); for (const h of this.hosts()) if (h !== this.near && h !== this.veil && h !== this.shade) (h.mesh.material as MeshStandardNodeMaterial).lightsNode = lit; for (const m of this.gore.meshes) (m.material as MeshStandardNodeMaterial).lightsNode = lit; }
+    scene.add(this.box); this.coming = this.tumble().catch(e => { console.error('the dead will not tumble', e); });
   }
-  private hosts() { return [this.near, this.shade, this.far, this.arms, this.swords, this.dead, this.deadArms, this.deadSwords]; }
+  /** Well out of the picture, to the side or behind. The eye is taken to look at him. */
+  private unseen(x: number, z: number, eye: V3): boolean { const P = this.sim.player.p, fx = P.x - eye.x, fz = P.z - eye.z, f = Math.hypot(fx, fz), dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return f > 1 && d > 5 && (dx * fx + dz * fz) / (d * f) < 0.2; }
+  private hosts() { return [this.near, this.veil, this.shade, this.far, this.arms, this.swords, this.dead, this.deadArms, this.deadSwords]; }
   /** Two in five carry a sword from some old field, and one in ten nothing but its claws. */
   private armed(o: One, dead: boolean): Host | null { const k = o.seed * 5.77 % 1; return k < 0.1 ? null : k < 0.5 ? dead ? this.deadSwords : this.swords : dead ? this.deadArms : this.arms; }
   /** How far a body has to be seen through because it stands between the eye and Dante. */
-  private through(p: V3, eye: V3): number { const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; return u < 0 || u > l - 0.5 ? 0 : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
+  private through(p: V3, eye: V3): number { const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; const show = this.sim.horde.awed; /* Nobody stands before a long finisher. */ return u < 0 || u > l - (show ? -0.6 : 0.5) ? 0 : show ? clamp((1.7 - off) / 0.4, 0, 1) : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
   /** Settled once the dead can tumble. */ readonly coming: Promise<void>;
   /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
   /** What stood about and burst in the last frame, for dust and noise. */ get bursts(): readonly Burst[] { return this.scenery?.bursts ?? []; }
+  /** Shorter lists of triangles over the same corners (tools/horde/thin.mjs): for those close by, those further off, the fallen, and what only throws a shadow. */
+  private async thin() {
+    const r = await fetch(new URL('assets/horde/thin.bin', new URL(import.meta.env.BASE_URL, globalThis.document?.baseURI ?? 'http://localhost/')).href); if (!r.ok) throw new Error(String(r.status)); const d = new Uint16Array(await r.arrayBuffer()), L: Uint16Array[] = []; for (let o = 0; o < d.length;) { const n = d[o]! + d[o + 1]! * 65536; L.push(d.slice(o + 2, o + 2 + n)); o += 2 + n; } if (this.over) return;
+    const [near, far, dead, shade] = L; for (const [h, l] of [[ready('fiend') ? this.near : null, near], [ready('fiend') ? this.veil : null, near], [this.far, far], [this.dead, dead], [this.shade, shade]] as const) if (h && l) h.mesh.geometry.setIndex(new BufferAttribute(l, 1));
+  }
   /** What tumbles the dead is a megabyte of its own and comes a moment later. Until then they fall as statues do. */
-  private async tumble() { const m = await import('./wreck.ts'); await m.Wreck.load(); if (!this.over) this.wreck = new m.Wreck(this.sim.level.solids, { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, { most: 48 });
-    const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) this.scenery = new q.Scenery(this.scene, this.wreck!, things); }
+  private async tumble() { await this.thin().catch((e: unknown) => console.warn('horde: the simpler bodies could not be fetched', e)); const m = await import('./wreck.ts'); await m.Wreck.load(); if (this.over) return; const w = this.wreck = new m.Wreck(this.sim.level.solids, { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, { most: 48 }); w.patience = 3;
+    const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) { this.scenery = new q.Scenery(this.scene, this.wreck!, things); if (this.lit) for (const m of this.scenery.meshes.values()) { const k = m.material as MeshStandardNodeMaterial; k.lightsNode = this.lit; k.needsUpdate = true; } } }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */
   rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; const o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => { o.e = q; o.dt = dt; o.live = true; }, pose: () => {} }; }
 
@@ -88,8 +100,8 @@ export class Legion {
   /** Down it goes: from here on it is a thing. */
   private drop(o: One) {
     const e = o.e; if (!this.free.length) { let k = this.laid.findIndex(l => l.wreck < 0 || this.wreck!.asleep(l.wreck)); if (k < 0) k = 0; this.lift(this.laid.splice(k, 1)[0]!); } o.row = this.free.pop()!; this.laid.push(o); const bones = this.stand(o);
-    const hard = clamp((e.blow?.force ?? 1) / 4, 0.3, 1.6), torn = e.lost.length; this.cut(o, torn ? 60 : 26, hard + (torn ? 0.6 : 0)); if (e.blow) this.gore.wall({ x: o.root.position.x, y: o.root.position.y + 1.2, z: o.root.position.z }, e.blow.x, e.blow.z, torn ? 1.5 : 0.9); o.bleed = torn ? 1.7 : 0; o.pooled = false; o.sx = o.root.position.x; o.sz = o.root.position.z;
-    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, blow: e.blow && { ...e.blow, force: clamp(2 + e.blow.force * 2, 3, 13) }, lost: e.lost, size: o.size }); }
+    const hard = clamp((e.blow?.force ?? 1) / 4, 0.3, 1.6), torn = e.lost.length; if (!o.told) this.cut(o, torn ? 60 : 26, hard + (torn ? 0.6 : 0)); if (e.blow && !o.told) this.gore.wall({ x: o.root.position.x, y: o.root.position.y + 1.2, z: o.root.position.z }, e.blow.x, e.blow.z, torn ? 1.5 : 0.9); o.bleed = torn ? 1.7 : 0; o.pooled = false; o.sx = o.root.position.x; o.sz = o.root.position.z;
+    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, blow: o.told ? null : e.blow && { ...e.blow, force: clamp(2 + e.blow.force * 2, 3, 13) }, lost: e.lost, size: o.size }); }
     const F = this.F, inv = new Matrix4(), b = new Matrix4(); if (o.wreck < 0) for (let i = 0; i < F.names.length; i++) { b.fromArray(bones, i * 16); inv.fromArray(F.inverses, i * 16); rows(b.multiply(inv), this.down, (o.row * F.wide + i * 3) * 4); }
   }
   private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; this.all.delete(o.e.id); }
@@ -105,10 +117,10 @@ export class Legion {
     const s = this.sim, H = this.hosts(); this.box.visible = !hidden; for (const h of H) h.begin(); const live: [number, One][] = [];
     for (const o of this.all.values()) {
       const e = o.e; if (o.row >= 0) continue; if (e.state === 'dormant' || !o.live && !o.shown) { o.seen = false; o.clip = ''; continue; }
-      const held = e.state === 'held' && ready('fiend') || !!o.actor && e.state === 'dead' && e.t < 0.3 && s.player.fin?.foe === e.id; if (held) { this.figure(o); if (o.actor) { o.read.read(e, o.dt, DUEL.bout); o.live = false; o.shown = true; continue; } }
+      const held = e.state === 'held' && ready('fiend') || !!o.actor && e.state === 'dead' && (e.t < 0.3 && s.player.fin?.foe === e.id || SHOW.owns(s, e.id)); if (held && SHOW.owns(s, e.id)) o.told = true; if (held) { this.figure(o); if (o.actor) { o.read.read(e, o.dt, DUEL.bout); o.live = false; o.shown = true; continue; } }
       if (e.state === 'dead') { if (o.live || o.shown) { o.wet = 0.38 + 0.16 * o.seed; this.drop(o); this.gone(o); } continue; } this.gone(o); if (o.live) this.act(o); o.shown = true; live.push([hdist(o.root.position, eye), o]); o.live = false;
     }
-    live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; L.gone = -this.through(o.root.position, eye); h.put(L); arm?.put(L); if (h === this.near) this.shade.put(L); });
+    live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye)) return; const k = this.through(o.root.position, eye); L.gone = -k; if (k > 0.02 && this.veil.n < 8) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); this.shade.put(L); });
     if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); } this.scenery.update(dt); } }
     let moved = false; for (const o of this.laid) {
       if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; if (dt > 0 && (o.bleed > 0 || !o.pooled || o.wreck >= 0 && !this.wreck!.asleep(o.wreck))) this.leak(o, dt); const L = this.look(o, shards(o.e.lost)[0]!); L.x = L.y = L.z = L.yaw = L.mix = 0; L.size = 1; L.a = L.b = o.row; L.gone = Math.min(1, o.lying);

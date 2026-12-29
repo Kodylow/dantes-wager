@@ -1,5 +1,5 @@
 import { AdditiveBlending, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, SphereGeometry, TetrahedronGeometry, Vector3 } from 'three/webgpu';
-import { float, mx_noise_float, positionWorld, uv, vec3 } from 'three/tsl';
+import { float, positionWorld, uv, vec3 } from 'three/tsl';
 import type { Sim } from '../../sim/sim.ts';
 import { rng } from '../../sim/math.ts';
 import type { Cerberus, Head } from '../../sim/guardians/cerberus.ts';
@@ -7,6 +7,7 @@ import type { GuardianEvent } from '../../sim/guardians/index.ts';
 import type { GuardianRig } from './index.ts';
 import type { Sculpt } from './sculpt.ts';
 import { bodyClay, claws, clot, EYE, headClay, LEG, NECK, neckEnd, neckRoot, OPEN, TAIL, tailAt, teeth } from './cerberus/clay.ts';
+import { mx_noise_float } from '../noise.ts';
 
 const V = (p: readonly number[]) => new Vector3(p[0], p[1], p[2]), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), mix = (a: number, b: number, t: number) => a + (b - a) * t;

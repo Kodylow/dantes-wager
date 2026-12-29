@@ -1,0 +1,6 @@
+{
+ "sources": [
+  { "title": "Wings, feather by feather", "author": "Inferno", "url": "", "licence": "ours" }
+ ],
+ "changes": "Drawn by tools/assets/wings.py; no model or picture was used."
+}
