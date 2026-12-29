@@ -61,7 +61,7 @@ export class Bot {
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
     if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
-    if (wp.mode === 'gust' && P.state === 'ground') { const w = s.windAt(P.p); if (w.x * dx + w.z * dz <= 0 && !s.world.ground(P.p.x + inp.mx * 2, P.p.z + inp.mz * 2, P.p.y + 0.5)) { this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; } }
+    if (wp.mode === 'gust' && P.state === 'ground') { const w = s.windAt(P.p); if (w.x * dx + w.z * dz <= 0 && !s.world.ground(P.p.x + inp.mx * 2, P.p.z + inp.mz * 2, P.p.y + 0.5)) { this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; } if (w.x * dx + w.z * dz > 0 && !s.world.ground(P.p.x + inp.mx * 1.7, P.p.z + inp.mz * 1.7, P.p.y + 0.5)) inp.jump = this.n % 10 === 0; }
     inp.sprint = d > 2.2 || dy > 0.5 || (next !== undefined && wp.mode === 'climb');
     if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
     this.footing(inp);
@@ -157,6 +157,8 @@ export class Bot {
     const open = (e: Enemy) => e.state === 'stagger' || e.state === 'recover' && e.t > 0.15;
     const tgt = foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
+    // Out of reach on a ledge above: climb up to it rather than swing at the stone.
+    if (tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
     // Knocking on a guard draws an answer that can be parried, but it stirs the blood: near wrath, wait instead. A brute is only worth hitting while it rests.
     if (wise && !open(tgt) && (tgt.spawn.kind === 'brute' ? d < 4.6 : tgt.spawn.kind === 'umbra' && P.ire > 66 && P.wrath <= 0 && d < 4)) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
     if (d < 3.4) { if (this.r() < 0.35 * this.pr.aggression) inp.attack = this.n % 2 === 0; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; }

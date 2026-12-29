@@ -83,6 +83,8 @@ export type Action =
   | { do: 'cutscene'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
   | { do: 'hint'; text: string } | { do: 'spawn'; group: string } | { do: 'strikes'; id: string; on: boolean }
   | { do: 'next'; level: string } | { do: 'heal' }
+  /** Takes the player off their feet in a long fall to `to`, as a leap of faith does. */
+  | { do: 'dive'; to: V3 }
   /** Turns anything with an `id` on or off: solid, mover, hazard, surface, cold, siege or chase. */
   | { do: 'switch'; id: string; on: boolean }
   | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } | { do: 'hurt'; damage: number }
