@@ -1,10 +1,12 @@
 import type { FireMark } from '../elements/index.ts';
-import { BufferAttribute, Object3D, MirroredRepeatWrapping, NodeMaterial, QuadMesh, RenderTarget, Color, CubeCamera, DataTexture, DirectionalLight, DoubleSide, Group, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
+import { BufferAttribute, Object3D, MirroredRepeatWrapping, NodeMaterial, QuadMesh, RenderTarget, Color, CubeCamera, DataTexture, DirectionalLight, DoubleSide, Group, FloatType, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
 
 import { split } from '../split.ts';
+import { shatterTexture } from '../fx/shatter.ts';
+import { field, liquidAt, surfaceAt } from '../elements/field.ts';
 /*
  * The court of Dis. Geometry and textures are CC0 scans from Poly Haven, assembled by tools/places/arena.py, which also bakes every
  * bounce of light after the first. The first strike of the sun and of the fires is cast live, so whoever moves through it throws a shadow.
@@ -79,16 +81,26 @@ export class Place {
   private dress(m: MeshStandardNodeMaterial, L: Look, atlas: string | undefined, live: Light[], tex: (n: string) => Texture) {
     const c = tex(`${L.map}-c`), n = tex(`${L.map}-n`), cold = atlas ? tex(`${atlas}-lm`) : null, fire = atlas ? tex(`${atlas}-fire`) : null, ac = tex('ash-c'), an = tex('ash-n');
     const p = uv().div(L.scale), tint = vec3(...(L.tint ?? [1, 1, 1])), nr = texture(n, p), w = positionWorld;
-    let base = texture(c, p).rgb.mul(tint), slope = nr.xy.mul(2).sub(1).mul(L.bump ?? 1), rough = nr.z;
+    let ember: N = null, base = texture(c, p).rgb.mul(tint), slope = nr.xy.mul(2).sub(1).mul(L.bump ?? 1), rough = nr.z;
     // Large, slow change across every surface breaks the repeat of the tile: soot climbing from below, paler where weather has washed it.
     const slow = texture(this.clouds.texture, w.xz.add(w.y.mul(vec2(1.1, 0.7))).div(2 * WIDE).add(0.5)).z;
     base = base.mul(slow.mul(0.45).add(0.95)); 
     if (L.floor) {
-      const q = w.xz, cloud = texture(this.clouds.texture, q.div(2 * WIDE).add(0.5)), heap = cloud.x, edge = smoothstep(9.5, 14.5, max(q.x.abs(), q.y.abs())), dust = smoothstep(0.02, 0.42, heap.add(edge.mul(0.55)).add(luminance(texture(c, p).rgb).oneMinus().sub(0.72).mul(1.1))), t = q.div(2.4), a = texture(an, t);
-      base = mix(base, texture(ac, t).rgb.mul(vec3(0.5, 0.47, 0.48)), dust.mul(0.92)); slope = mix(slope, a.xy.mul(2).sub(1).mul(1.3), dust); rough = mix(rough, a.z, dust);
+      const q = w.xz, cloud = texture(this.clouds.texture, q.div(2 * WIDE).add(0.5)), heap = cloud.x, edge = smoothstep(9.5, 14.5, max(q.x.abs(), q.y.abs())), lain = smoothstep(0.02, 0.42, heap.add(edge.mul(0.55)).add(luminance(texture(c, p).rgb).oneMinus().sub(0.72).mul(1.1))).toVar(), S = surfaceAt(q).toVar(), Q = liquidAt(q).toVar(), e = 0.07,
+        // Ash is as deep as it lay, less what feet, bodies and blasts have pressed and thrown aside. What was thrown aside stands round the hole.
+        dust = lain.mul(S.y.clamp(0, 1)).toVar(), lean = vec2(S.y.sub(surfaceAt(q.add(vec2(e, 0))).y), S.y.sub(surfaceAt(q.add(vec2(0, e))).y)).mul(lain).mul(2.2).toVar(), hole = S.y.oneMinus().clamp(0, 1).mul(lain).toVar(), t = q.div(2.4), a = texture(an, t);
+      const fluff = texture(this.clouds.texture, q.div(3.1)).z;
+      // Ash: pale, soft, and nearly even. Pressed down it goes dark and close.
+      base = mix(base, mix(vec3(luminance(texture(ac, t).rgb)).mul(0.5), vec3(0.128, 0.117, 0.108), 0.55).mul(fluff.mul(0.35).add(0.95)), dust.mul(0.94)); slope = mix(slope, a.xy.mul(2).sub(1).mul(0.8), dust); rough = mix(rough, a.z, dust);
       // Standing water, black as the marsh it seeped from, lies where the floor sinks and the joints drain to it.
-      const pool = smoothstep(0.1, 0.24, cloud.y.sub(edge.mul(0.5)).sub(dust.mul(0.12))), damp = smoothstep(-0.12, 0.2, cloud.y);
-      base = base.mul(mix(1, 0.5, damp)).mul(mix(1, 0.55, pool)); slope = slope.mul(mix(1, 0.05, pool)); rough = mix(rough.mul(mix(1, 0.62, damp)), 0.05, pool);
+      base = base.mul(hole.mul(0.5).oneMinus()); slope = slope.add(lean);
+      // Where something great came down the slabs are broken: they lean each its own way, the cracks between stand open, and at the heart it is all splinters and pale dust.
+      const torn = S.z.negate().max(0).toVar(), G = texture(shatterTexture(), q.div(4.2)).toVar(), big = smoothstep(torn.mul(0.2).add(0.001), torn.mul(0.05), G.x.add(smoothstep(0.02, 0.3, torn).oneMinus())), fine = smoothstep(torn.sub(0.4).max(0).mul(0.6).add(0.001), 0, G.y.add(smoothstep(0.45, 0.6, torn).oneMinus())), gap = max(big, fine.mul(0.8)).toVar(), dusty = smoothstep(0.25, 0.9, torn).mul(gap.oneMinus()).mul(0.3);
+      base = mix(base, vec3(0.11, 0.1, 0.095), dusty).mul(gap.mul(0.93).oneMinus()); slope = slope.add(G.zw.sub(0.5).mul(smoothstep(0.1, 0.6, torn)).mul(1.3)); rough = mix(rough, 0.92, max(gap, smoothstep(0.1, 0.5, torn).mul(0.8)));
+      const wetted = smoothstep(0.1, 0.7, S.x), wave = vec2(Q.x.sub(liquidAt(q.add(vec2(e, 0))).x), Q.x.sub(liquidAt(q.add(vec2(0, e))).x)).mul(6);
+      const pool = smoothstep(0.1, 0.24, cloud.y.sub(edge.mul(0.5)).sub(dust.mul(0.12))), damp = smoothstep(-0.12, 0.2, cloud.y).max(wetted);
+      base = base.mul(mix(1, 0.5, damp)).mul(mix(1, 0.55, pool)); slope = slope.mul(mix(1, 0.05, pool)); slope = slope.add(wave.mul(pool)); rough = mix(rough.mul(mix(1, 0.62, damp)), 0.05, pool.max(wetted.mul(0.7)));
+      ember = smoothstep(0.45, 1.5, S.w).mul(smoothstep(0.45, 0.8, a.z)).mul(lain.mul(0.7).add(0.3));
     }
     const bn = vec3(slope, sqrt(float(1).sub(dot(slope, slope).min(0.95)))).normalize(), N0 = normalMap(bn.mul(0.5).add(0.5));
     m.colorNode = base; m.normalNode = N0; m.roughnessNode = clamp(rough, 0.2, 1); /* Still water mirrors the court sharply below, but not the lamps, which would stand in it as white discs. */ m.envNode = vec3(0); m.metalnessNode = float(L.metal ?? 0); m.lightsNode = lights(live); m.side = L.map === 'gate' ? DoubleSide : 0; m.shadowSide = DoubleSide;
@@ -97,7 +109,7 @@ export class Place {
     // Reflections come from one capture at the middle of the court, corrected for where the walls stand.
     const V = normalize(w.sub(cameraPosition)), Nw = normalize(cameraViewMatrix.transpose().mul(vec4(normalView, 0)).xyz), Rr = reflect(V, Nw), box = vec3(14.6, 9, 14.6), k1 = box.mul(Rr.sign()).sub(w.sub(vec3(0, 2.6, 1))).div(Rr), hit = k1.x.min(k1.y).min(k1.z).max(0), dirn = w.add(Rr.mul(hit)).sub(vec3(0, 2.6, 1));
     const f0 = mix(vec3(0.04), base, L.metal ?? 0), fres = f0.add(vec3(1).sub(f0).max(0).mul(pow(float(1).sub(dot(Nw, V.negate()).max(0)), 5)).mul(float(1).sub(rough.mul(0.85)))), open = clamp(luminance(sum).mul(9), 0.15, 1);
-    m.emissiveNode = (base.mul(float(1).sub(L.metal ?? 0)).mul(sum).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(open))); m.needsUpdate = true;
+    m.emissiveNode = (base.mul(float(1).sub(L.metal ?? 0)).mul(sum).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(open))); if (ember) m.emissiveNode = (m.emissiveNode as N).add(vec3(2.6, 0.62, 0.1).mul(ember)); m.needsUpdate = true;
   }
   /** Fire in the bowls: crossed cards whose shape is cut out of rising noise. A stand-in until the simulated fire is ready. */
   /** What burns in the bowls. The elements draw it, and in a level where the bowls are springs it sinks as fire is taken and dies when put out. */
@@ -115,7 +127,15 @@ export class Place {
   private gather(r: WebGPURenderer) {
     const q = uv().sub(0.5).mul(2 * WIDE), m = new NodeMaterial(), quad = new QuadMesh(m), was = r.getRenderTarget();
     m.fragmentNode = vec4(mx_fractal_noise_float(vec3(q.mul(0.28), 3), 4), mx_fractal_noise_float(vec3(q.mul(0.17).add(5.3), 9), 3), mx_fractal_noise_float(vec3(q.mul(0.23), 0), 3), 1);
-    r.setRenderTarget(this.clouds); quad.render(r as never); r.setRenderTarget(was); m.dispose();
+    r.setRenderTarget(this.clouds); quad.render(r as never); r.setRenderTarget(was);
+    void this.survey(r, quad, q).finally(() => m.dispose());
   }
-  dispose() { this.dead = true; this.clouds.dispose(); for (const l of this.lamps) l.dispose(); for (const b of this.bin) b.dispose(); this.env.dispose(); }
+  /** The same noises, small, for whatever comes down on the floor and must know what it lands in. Which end the rows begin at differs between machines, so each says where it is. */
+  private async survey(r: WebGPURenderer, quad: QuadMesh, q: N) {
+    const n = 96, t = new RenderTarget(n, n, { type: FloatType, depthBuffer: false }), m = new NodeMaterial(), was = r.getRenderTarget(); m.fragmentNode = vec4(mx_fractal_noise_float(vec3(q.mul(0.28), 3), 4), mx_fractal_noise_float(vec3(q.mul(0.17).add(5.3), 9), 3), uv());
+    quad.material = m; r.setRenderTarget(t); quad.render(r as never); r.setRenderTarget(was); const d = await r.readRenderTargetPixelsAsync(t, 0, 0, n, n) as Float32Array, wide = d.length / n / 4 >= n ? Math.floor(d.length / n / 4) : n; t.dispose(); m.dispose(); if (this.dead) return;
+    const up = d[3] < d[(n - 1) * wide * 4 + 3], step = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    field.lie = (x, z) => { const i = Math.min(n - 1, Math.max(0, Math.floor((x / (2 * WIDE) + 0.5) * n))), k = Math.min(n - 1, Math.max(0, Math.floor((z / (2 * WIDE) + 0.5) * n))), o = ((up ? k : n - 1 - k) * wide + i) * 4, edge = step(9.5, 14.5, Math.max(Math.abs(x), Math.abs(z))), ash = step(0.02, 0.42, d[o] + edge * 0.55); return { ash, water: step(0.1, 0.24, d[o + 1] - edge * 0.5 - ash * 0.12) }; };
+  }
+  dispose() { this.dead = true; field.lie = null; this.clouds.dispose(); for (const l of this.lamps) l.dispose(); for (const b of this.bin) b.dispose(); this.env.dispose(); }
 }
