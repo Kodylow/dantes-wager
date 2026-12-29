@@ -2,42 +2,24 @@ import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, DoubleS
 import { attribute, cameraPosition, color, cos, cross, float, mix, mod, normalLocal, positionLocal, positionWorld, sin, smoothstep, step, transformNormalToView, uniform, varying, vec3, vec4 } from 'three/tsl';
 import level from '../../../levels/lust.ts';
 import { MINOS } from '../../../levels/lust/plan.ts';
-import { limb, sculpt, smin } from './sculpt.ts';
+import { Crowd, Many, paceOf, type Skin, type Soul as Soul2 } from '../../assets/crowd.ts';
+import { ready } from '../../assets/index.ts';
 import type { Tick } from '../types.ts';
 import { rim } from './matter.ts';
 import { carried, load, type Soul } from './souls.ts';
-type P = [number, number, number]; type R = () => number; type N = Node<'vec3'>; type F = Node<'float'>;
+type R = () => number; type N = Node<'vec3'>; type F = Node<'float'>;
 /** Shared clocks. `flow` is how far the storm has turned; `gust` is sim time, so what warns the player never drifts from the wind. */
 export const flow = uniform(0), idle = uniform(0), gust = uniform(0);
 /** Seconds of warning before a gust arrives. The brief asks for one full second. */
 export const LEAD = 1.15;
 
-/** A naked, draped body as one skin. Local +Z is headward. Faces are only a turn of the head into shadow. */
-function shade(kind: number, cell: number, fat = 0): BufferGeometry {
-  const f = (x: number, y: number, z: number) => {
-    // Pelvis, waist, ribs: a long, arched back.
-    let d = limb(x, y, z, [0, -0.02, 0], [0, 0.05, 0.2], 0.115, 0.085); const L = (a: P, b: P, r: number, q: number, k = 0.05) => { d = smin(d, limb(x, y, z, a, b, r, q), k); };
-    L([0, 0.05, 0.2], [0, 0.02, 0.44], 0.09, 0.14, 0.08); L([-0.16, 0.02, 0.5], [0.16, 0.02, 0.5], 0.065, 0.065, 0.06); L([0, 0.02, 0.52], [0, [0.1, -0.1, 0.14][kind], 0.66], 0.05, 0.05, 0.03); L([0, [0.1, -0.1, 0.14][kind], 0.7], [0, [0.13, -0.15, 0.17][kind], 0.78], 0.085, 0.075, 0.02);
-    for (const s of [-1, 1]) {
-      const A: P[] = kind === 0 ? [[s * 0.21, 0.02, 0.5], [s * 0.46, 0.12 * s, 0.34], [s * 0.66, 0.1, 0.08]] : kind === 1 ? [[s * 0.2, 0, 0.5], [s * 0.3, -0.24, 0.6], [s * 0.05, -0.23, 0.8]] : [[s * 0.21, 0.02, 0.5], [s * 0.34, 0.12, 0.78], [s > 0 ? 0.42 : -0.2, 0.26, 1.08]];
-      L(A[0], A[1], 0.055, 0.042); L(A[1], A[2], 0.042, 0.03);
-      const K: P = kind === 1 ? [s * 0.14, -0.34, -0.12] : kind === 2 ? [s * 0.13, -0.16 * s, -0.42] : [s * 0.17, -0.12 - 0.08 * s, -0.4], H: P = kind === 1 ? [s * 0.12, -0.2, -0.56] : kind === 2 ? [s * 0.12, 0.04, -0.88] : [s * 0.2, 0.1 + 0.08 * s, -0.8];
-      L([s * 0.085, -0.02, -0.02], K, 0.09, 0.06); L(K, H, 0.058, 0.034); L(H, [H[0], H[1] - 0.03, H[2] - 0.13], 0.034, 0.028);
-    }
-    L([0, [0.16, -0.08, 0.2][kind], 0.72], [0.1, 0.24, 0.34], 0.05, 0.022, 0.03); // hair, blown back
-    return d - fat;
-  };
-  return sculpt(f, [-0.8, -0.55, -1.15], [0.8, 0.42, 1.25], cell);
-}
-/** Upright, for the queue. */
-function waiting(cell: number): BufferGeometry {
-  return sculpt((x, y, z) => { let d = limb(x, y, z, [0, 0.1, 0], [0, 1.25, 0], 0.27, 0.17); d = smin(d, limb(x, y, z, [-0.17, 1.3, 0], [0.17, 1.3, 0], 0.08), 0.1); d = smin(d, limb(x, y, z, [0, 1.4, 0], [0, 1.56, -0.1], 0.07, 0.115), 0.05); for (const s of [-1, 1]) d = smin(d, limb(x, y, z, [s * 0.2, 1.28, 0], [s * 0.1, 0.95, -0.24], 0.06, 0.05), 0.06); return d - 0.02; }, [-0.5, -0.05, -0.55], [0.5, 1.85, 0.45], cell);
-}
+/** Naked and bloodless, in the violet of that air. */
+const PALE: Skin = { light: 3.6, tint: 0xb4b2ec }, WAITS = ['shade/plod', 'shade/monk', 'shade/old', 'shade/stoop', 'shade/weep', 'shade/plead', 'shade/pilgrim', 'shade/shun'];
 const ghost = (glow = 0.5) => { const m = new MeshStandardNodeMaterial({ color: 0xb0a9b8, roughness: 0.9 }); m.emissiveNode = rim(0x8f88b8, glow * 0.22, 2.2); return m; };
 /** The judged, on their way down: each follows the mover that strikes the player, head first and turning, with a shadow on whatever lies below. */
 export function flung(): Group {
-  const g = new Group(), m = ghost(1.1), movers = level.movers.filter(q => q.solid.startsWith('flung')).map((q, i) => { const o = new Mesh(shade(i % 3, 0.13, 0.02), m); o.scale.setScalar(1.25); g.add(o); return { id: q.solid, o }; });
-  const tick: Tick = (time, _dt, sim) => { for (const [i, q] of movers.entries()) { const s = sim.movers.find(x => x.solid === q.id); if (!s) continue; q.o.position.set(s.c.x, s.c.y, s.c.z); q.o.rotation.set(Math.PI / 2 + Math.sin(time * 1.7 + i) * 0.5, time * 2.6 + i * 2, 0); } }; g.userData.tick = tick; return g;
+  const g = new Group(), movers = level.movers.filter(q => q.solid.startsWith('flung')).map((q, i) => { const o = new Group(); if (ready('shade-far')) { const c = new Crowd([{ x: 0, y: -1.05, z: 0, clip: 'shade/fall', at: i * 1.1, rate: 1.3 }], { body: 'shade-far', ...PALE }); o.add(c.mesh); o.userData.live = (t: number) => c.update(t); } o.scale.setScalar(1.25); g.add(o); return { id: q.solid, o }; });
+  const tick: Tick = (time, _dt, sim) => { for (const [i, q] of movers.entries()) { const s = sim.movers.find(x => x.solid === q.id); if (!s) continue; q.o.position.set(s.c.x, s.c.y, s.c.z); q.o.rotation.set(Math.PI + Math.sin(time * 1.7 + i) * 0.5, time * 2.6 + i * 2, 0); q.o.userData.live?.(time); } }; g.userData.tick = tick; return g;
 }
 /** Many copies of one body. `place` gives each its position, heading, roll and size on the GPU. */
 function flock(base: BufferGeometry, data: Record<string, number[]>, m: MeshStandardNodeMaterial | MeshBasicNodeMaterial, place: (a: (k: string) => Node<'vec4'>) => { p: N; f: N; roll: F; size: F }): Mesh {
@@ -66,9 +48,12 @@ export function river(r: R): Group {
 }
 /** Before Minos: thousands, waiting, moving up one place at a time. */
 export function queue(r: R): Group {
-  const g = new Group(), A: number[] = [], B: number[] = [], n = 1700, L = 62;
-  for (let i = 0; i < n; i++) { const w = 5 + 12 * r(), x = (r() + r() - 1) * w; A.push(MINOS.x + x, MINOS.y, -88 + 4, r() * L); B.push(r() * 6.28, 1.05 + r() * 0.35, x, 0); }
-  g.add(flock(waiting(0.19), { aA: A, aB: B }, ghost(0.55), at => { const a = at('aA'), b = at('aB'), d = mod(a.w.add(idle.mul(0.42)), L), sway = sin(idle.mul(1.1).add(b.x)).mul(0.07), pinch = float(1).sub(smoothstep(35, 60, d).mul(0.6)); return { p: vec3(float(MINOS.x).add(b.z.mul(pinch)).add(sway), a.y, float(-80).sub(d)), f: vec3(sin(b.x.mul(5)).mul(0.25), 0, -1).negate(), roll: sway, size: b.y }; }));
+  const n = 1700, L = 62, pace = 0.42, who: Soul2[] = [], own: { w: number; x: number; k: number }[] = [];
+  for (let i = 0; i < n; i++) { const w = 5 + 12 * r(), clip = WAITS[Math.floor(r() * WAITS.length)]; own.push({ w: r() * L, x: (r() + r() - 1) * w, k: r() * 6.28 }); who.push({ x: 0, y: MINOS.y, z: 0, clip, size: 0.98 + r() * 0.12, rate: (paceOf(clip) > 0.05 ? pace / paceOf(clip) : 1) * (0.9 + r() * 0.2) }); }
+  // Nearest to the judge they press together. The river of them has no end that anyone can see.
+  const many = new Many(who, { ...PALE, fine: 0.55 }), g = many.root; g.userData.tick = ((time) => {
+    own.forEach((o, i) => { const d = (o.w + idle.value * pace) % L, u = Math.min(1, Math.max(0, (d - 35) / 25)), pinch = 1 - u * u * (3 - 2 * u) * 0.6, s = many.souls[i]; s.x = MINOS.x + o.x * pinch + Math.sin(idle.value * 0.5 + o.k) * 0.1; s.z = -80 - d; s.yaw = Math.sin(o.k * 5) * 0.25; }); many.live(time);
+  }) satisfies Tick;
   return g;
 }
 /** Everything that tells the player when to leap: shades and streaks that come ahead of the wind, and rags on the standing stones. */
@@ -82,7 +67,7 @@ export function gusts(r: R): Group {
   }
   // u runs from -BACK to +BACK metres along the wind. A body crosses the gap's near edge just as the wind arrives.
   const place = (at: (k: string) => Node<'vec4'>) => { const a = at('aA'), b = at('aB'), t = mod(gust.add(a.w).add(LEAD), b.z), u = t.mul(SPEED).sub(BACK), h = vec3(sin(b.x), 0, cos(b.x)), dir = mix(h, vec3(0, 1, 0), b.y), on = step(u, BACK).mul(smoothstep(-BACK, -BACK + 5, u)).mul(smoothstep(BACK, BACK - 7, u)); return { p: vec3(a.x, a.y, a.z).add(dir.mul(u.mul(mix(float(1), float(0.45), b.y)))), f: dir.add(vec3(0, sin(a.x.mul(3)).mul(0.2), 0.001)), roll: a.x.mul(3).add(u.mul(0.05)), size: b.w.mul(on) }; };
-  g.add(flock(shade(2, 0.14, 0.024), S, ghost(0.9), place));
+  g.userData.ready = load().then(b => { g.add(flock(b.mid[2], S, ghost(0.9), place)); });
   const sm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }); sm.colorNode = color(0x8d84c4).mul(smoothstep(3, 14, positionWorld.distance(cameraPosition)).mul(0.22));
   const streak = new BoxGeometry(0.012, 0.012, 3.4); g.add(flock(streak, W, sm, place)); g.add(rags(r)); return g;
 }

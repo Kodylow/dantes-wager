@@ -1,10 +1,12 @@
 import { CylinderGeometry, Group, InstancedMesh, LatheGeometry, Mesh, Object3D, PlaneGeometry, PointLight, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector2, type BufferGeometry, type Material } from 'three/webgpu';
 import level, { SEA } from '../../../levels/styx.ts';
 import { ID, noise, Soup, V } from './build.ts';
-import { bodyMat, reekMat, flameMat, ironMat, mistMat, murkMat, shades, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
-import { shade } from './bodies.ts';
+import { reekMat, flameMat, ironMat, mistMat, murkMat, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
+import { Many } from '../../assets/crowd.ts';
+import { GLOOM, MIRE, RAGE } from './souls.ts';
 import { rock } from './world.ts';
 import type { Cue } from './cue.ts';
+import type { Sim } from '../../../sim/sim.ts';
 
 type Rand = () => number;
 /** Distance in plan from the nearest solid that stands out of the water. */
@@ -53,13 +55,14 @@ export function marsh(r: Rand, cue: Cue): Group {
   knot(-13, -62, 26, 4.4); knot(-8, -220, 24, 3.6);
   for (const [x, z] of [[1, -254], [28, -262], [-1, -272], [29, -284], [-1, -300], [30, -312], [30, -327], [31, -358], [-2, -368], [27, -380], [1, -388]]) knot(x, z, 7, 2.6);   // they crowd the course of the boat
   for (let i = 0; i < 76; i++) { const x = -60 + r() * 180, z = -34 - r() * 380, d = clearOf(x, z); if (d > 3.5 && d < 26) knot(x, z, 4 + Math.floor(r() * 5), 1.8 + r()); }
-  // Cut into stretches of the road, so that only those near enough to be seen through the fog are drawn.
-  wild.forEach((w, k) => { const mat = shades(0.2, 1.5), geo = shade(k === 2 ? 3 : k); for (let z = 0; z > -420; z -= 60) { const part = w.filter(q => q[2] <= z && q[2] > z - 60); if (!part.length) continue; const m = many(geo, mat, part); g.add(m); m.userData.tick = () => { m.visible = Math.abs(cue.z - (z - 30)) < 130; }; } });
+  // Hips deep in it, and never two of them in time.
+  const angry = new Many(wild.flat().map(([x, y, z, yaw, s], i) => ({ x, y: y - 0.86 * s, z, yaw, size: s, clip: RAGE[i % RAGE.length], rate: 0.8 + r() * 0.5 })), { ...MIRE, end: 130 }); g.add(angry.root); angry.root.userData.tick = (t: number) => angry.live(t);
 
   // Sullenness beneath it: fixed in the mire, upright, going nowhere (7.121).
   const under: [number, number, number, number, number][] = []; for (let i = 0; i < 150; i++) { const x = 50 + r() * 26, z = -100 - r() * 26; if (Math.hypot(x - 53, z + 101) < 3.4 || Math.hypot(x - 59.4, z + 105.5) < 1.5) continue; under.push([x, -9 - r() * 0.45, z, r() * 6.28, 1 + r() * 0.2]); }
   under.push([61, -8.7, -108.6, 2.6, 1.2], [62.9, -8.8, -110.4, 1.9, 1.2], [59.6, -8.8, -111, 3.4, 1.15]);
-  g.add(many(shade(2), shades(0.035, 0.35), under)); const bed = new Soup(); rock(bed, [40, -11, -138], [88, -8.6, -88], 1.6, 2, 0x5c524d); g.add(still(bed.geometry(), stoneMat));
+  const sunk = new Many(under.map(([x, y, z, yaw, s], i) => ({ x, y: y - 0.72, z, yaw, size: s, clip: GLOOM[i % GLOOM.length], rate: 0.5 + r() * 0.3 })), { ...MIRE, light: 0.9 }); g.add(sunk.root); sunk.root.userData.tick = (t: number, _dt: number, sim: Sim) => { /* The water hides them, so they are drawn only for an eye beneath it. */ sunk.root.visible = cue.id === 'styx.sullen' || sim.player.p.y < -3; if (sunk.root.visible) sunk.live(t); };
+  const bed = new Soup(); rock(bed, [40, -11, -138], [88, -8.6, -88], 1.6, 2, 0x5c524d); g.add(still(bed.geometry(), stoneMat));
   const murk = new Mesh(new CylinderGeometry(30, 30, 12, 24, 1, true), murkMat); murk.position.set(60, -6.05, -113); g.add(murk); murk.userData.tick = () => { murk.visible = cue.id === 'styx.sullen' && (cue.shot === 1 || cue.shot === 2); };
   const lamp = new PointLight(0xa9c0ae, 420, 34, 1.7); lamp.position.set(66, -1.2, -116); g.add(lamp);
   const inHold = new PointLight(0x93b2a4, 26, 9, 1.4); inHold.position.set(30, -2.4, -121); g.add(inHold);
@@ -77,6 +80,6 @@ export function marsh(r: Rand, cue: Cue): Group {
   const fire = new PointLight(0xff7a34, 130, 60, 1.5); fire.position.set(12, 38.5, -209); g.add(fire); fire.userData.tick = (t: number) => { fire.intensity = 130 + Math.sin(t * 11) * 12 + Math.sin(t * 23.7) * 9; };
   // The drowned king, off the road: a throne on a spire and what is left on it.
   const king = new Soup(); king.box(ID, -6, 27.5, -100, 0.75, 0.5, 0.6, 0x958a83, 0.8); king.box(ID, -6, 29, -100.5, 0.75, 1.9, 0.14, 0x958a83, 0.7); for (const s of [-1, 1]) { king.box(ID, -6 + s * 0.68, 28.3, -100, 0.1, 0.3, 0.55, 0x958a83, 0.9); king.bar(V(-6 + s * 0.6, 30.8, -100.5), V(-6 + s * 0.75, 31.7, -100.5), 0.12, 0.02, 0x958a83, 0.9, 5); } for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; king.bar(V(-6 + Math.cos(a) * 0.12, 29.02, -99.84 + Math.sin(a) * 0.13), V(-6 + Math.cos(a) * 0.17, 29.3, -99.84 + Math.sin(a) * 0.18), 0.035, 0.006, 0xa88a45, 1, 4); }
-  g.add(still(king.geometry(), stoneMat)); const him = still(shade(2), bodyMat); him.position.set(-6, 27.95, -100); him.rotation.y = Math.PI; g.add(him);
+  g.add(still(king.geometry(), stoneMat)); const him = new Many([{ x: -6, y: 27.98, z: -99.95, yaw: Math.PI, clip: 'shade/seat', rate: 0.5 }], { ...MIRE, shadow: true, end: 60 }); g.add(him.root); him.root.userData.tick = (t: number) => him.live(t);
   return g;
 }

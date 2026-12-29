@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, type BufferGeometry, type Material } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lots } from '../../split.ts';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
 import { FIRE_Y, LOOK, MOVING, PLAN, SIGHT } from '../../../levels/heresy/plan.ts';
@@ -86,7 +87,7 @@ export function lids(): Object3D {
       const t = b.top + up; bag.add(MATTER.slab, block(b.w, 0.5, b.d, 0.1), b.x, t - 0.25, b.z); bag.add(EMBER, block(b.w - 0.8, 0.3, b.d - 0.8, 0.02), b.x, t - 0.6, b.z, 0, false); bag.add(MATTER.tomb, block(b.w - 0.5, 0.5, b.d - 0.5, 0.15), b.x, t - 0.95, b.z); rim(bag, { ...b, top: t });
     } else tomb(bag, { ...b, top: b.top + up }, rng(i * 97 + 3));
     bag.into(o);
-    o.traverse(q => { if (q instanceof Mesh) { q.material = TRAVEL.get(q.material) ?? q.material; q.frustumCulled = false; } }); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
+    o.traverse(q => { if (q instanceof Mesh) { q.material = TRAVEL.get(q.material) ?? q.material; } }); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
   });
   g.userData.tick = ((_time, _dt, sim) => { for (const { id, o, c, up } of parts) { const m = sim.movers.find(q => q.id === id); if (m) { o.position.set(m.c.x - c.x, m.c.y - c.y - up, m.c.z - c.z); o.visible = m.c.y - c.y > 0.2 || up < 5; } } }) satisfies Tick;
   return g;
@@ -98,7 +99,8 @@ export function sight(): Object3D {
     bag.add(EMBER, block(1.5, 0.03, 1.5, 0.01), 0, 0.07, 0, Math.PI / 4, false); // a lozenge of light on top, to be read from the seer's stone
     const part = bag.into(new Group()); return part.children.map(c => {
       const m = c as Mesh, mat = m.material === EMBER || m.material === RIM ? sound ? SEEN : VOID : m.material, q = new InstancedMesh(m.geometry, mat as Material, spots.length);
-      q.castShadow = m.castShadow; q.receiveShadow = true; q.frustumCulled = false; g.add(q); return { q, spots };
+      q.castShadow = m.castShadow; q.receiveShadow = true;
+      spots.forEach((s, i) => q.setMatrixAt(i, new Matrix4().setPosition(s.x, s.top, s.z))); q.computeBoundingSphere(); g.add(q); return { q, spots }; // they only sink a little from here, so these bounds hold
     });
   };
   const sets = [...pick(true), ...pick(false)], M = new Matrix4(); let was = '';
@@ -160,6 +162,6 @@ export function field(): Object3D {
     if (near < 4) continue; const k = 1 + r() * 1.7 + Math.min(1, near / 80) * 1.6;
     o.position.set(x, near < 15 ? FIRE_Y + 0.5 + r() * 2.5 : FIRE_Y + 1 + r() * Math.min(9, near * 0.16), z); o.rotation.set((r() - 0.5) * 0.12, Math.round(r() * 3) * Math.PI / 2 + (r() - 0.5) * 0.35, (r() - 0.5) * 0.12); o.scale.setScalar(k); o.updateMatrix(); spots.push(o.matrix.clone());
   }
-  const g = new Group(); const lay = (geo: BufferGeometry, m: Material, at: Matrix4[]) => { const q = new InstancedMesh(geo, m, at.length); at.forEach((s, i) => q.setMatrixAt(i, s)); q.frustumCulled = false; g.add(q); };
-  lay(mergeGeometries(body), MATTER.dead, spots); lay(mergeGeometries(fire), EMBER, spots); LIDS.forEach((l, i) => lay(l, MATTER.dead, spots.filter((_, j) => j % 4 === i))); return g;
+  const g = new Group(); const lay = (geo: BufferGeometry, m: Material, at: Matrix4[], cuts: number) => { for (const lot of lots(at, cuts)) { const q = new InstancedMesh(geo, m, lot.length); lot.forEach((s, i) => q.setMatrixAt(i, s)); q.computeBoundingSphere(); g.add(q); } };
+  LIDS.forEach((l, i) => lay(mergeGeometries([...body, l]), MATTER.dead, spots.filter((_, j) => j % 4 === i), 2)); lay(mergeGeometries(fire), EMBER, spots, 1); return g;
 }
