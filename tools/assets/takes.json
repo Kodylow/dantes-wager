@@ -66,5 +66,7 @@
 "umbra/flee": 9,
 "hero/leap": 0,
 "hero/behind": 1,
-"umbra/charge": 0
+"umbra/charge": 0,
+"finish/scissors/hero": 7,
+"finish/scissors/foe": 7
 }
