@@ -11,6 +11,8 @@ export const T = {
   hop: { cut: 4.2, least: 0.07, fall: 1.5, floor: 1 },
   /** A dash in the air, once until his feet or his hands find something. `safe`: seconds for which nothing touches him. `after`: speed kept. */
   dash: { v: 14, secs: 0.16, safe: 0.15, after: 3, from: 0.06 },
+  /** Height. `leap`: how hard the second leap in the air throws him up. `near`: this close above a floor a press waits for the floor. `lost`: falling faster than this, nothing helps. On a wall within `reach` he runs `along` it for `time` seconds, rising at first by `lift`, or straight up from `up` for `climb` seconds; a jump throws him `off` it (or, from a run up, `kick`) and `rise` up. `spring`: a leap up a wall he climbs. */
+  soar: { leap: 8.4, lost: 17, reach: 1, along: 7.4, time: 0.95, lift: 2.6, up: 7.6, climb: 0.5, off: 6.6, kick: 6.6, rise: 7.8, /** `hitch`: what that was before he learned to. */ hitch: 6.5, /** So long after a leap off a wall he can't steer. */ free: 0.72, spring: 9 },
   /** Seconds after the last hit of a cut that landed before a dodge or a parry may cut in: long enough to see it land. */ landed: 0.05,
   /** Half his breadth where a blow or an arrow is concerned: what brushes the cloak has missed. */
   hurtR: 0.3, arrowR: 0.35, /** What a proper foe's blow does now, as a share of what its move says: the slimmer mark and the last chance are paid for here. */ elite: 1.12,
@@ -46,6 +48,10 @@ export const T = {
   poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35, /** Seconds after the death from which he may break off a long one. */ leave: 0.5 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
+  /** The fight in the air. `high`: metres he goes up with the foe he has thrown, if he asks within `after` seconds of the cut. `pop`: each cut lifts them both a little, and for `hang` seconds both fall at `g`. `leap`: metres to the next one, at `fast` metres a second, at most `leaps` times. `down`: the speed at which he sends one into the ground. */
+  sky: { high: 2.7, apart: 2.6, after: 0.2, pop: 1.5, hang: 0.42, g: 5, gap: 1.35, leap: 6.5, leaps: 4, fast: 19, down: 25 },
+  /** One driven into the ground from above: whoever stands within `r` is thrown, the many upward at `up`. */
+  crash: { r: 3.6, dmg: 40, many: 16, great: 14, poise: 50, push: 4.5, up: 7 },
   /** How far down a foe on the hunt will step. */
   stepDown: 1.3,
   /** Metres a second at which a rolling weight sheds a man it is pushing off its side. */ shoulder: 4, /** Metres of foot in front of the ankle: how far from a brink a foe stops that is shoved toward it. */ foot: 0.12,
@@ -90,7 +96,7 @@ export const T = {
     ember: kind('ember'), scourger: kind('scourger'), cherub: kind('cherub'),
   },
   /** The crowd. `hp`: a common body's health, by kind; it never guards, and any blow interrupts it. `dmg`: share of an elite's blow. `strong`: how much more a strong blow does to one. `reel`: seconds it staggers from a cut. */
-  common: { hp: { umbra: 36, hound: 22, archer: 20 } as Partial<Record<string, number>>, dmg: 0.42, strong: 1.6, reel: 0.75, shot: 0.5, /** How many may strike at once, by how many are there, and seconds between. */ press: [1, 1, 2, 2, 3, 3, 4], lull: 0.3, vary: 0.35, apart: 0.14, ring: 2.5 },
+  common: { hp: { umbra: 36, hound: 22, archer: 20 } as Partial<Record<string, number>>, dmg: 0.42, strong: 1.6, /** With no more life than this, coming down kills him. */ weak: 9, reel: 0.75, shot: 0.5, /** How many may strike at once, by how many are there, and seconds between. */ press: [1, 1, 2, 2, 3, 3, 4], lull: 0.3, vary: 0.35, apart: 0.14, ring: 2.5 },
   /** From body to body. `range`: how far a press reaches for the next. `warp`: further a blow travels to it. `dash`: beyond this the approach is a rush. `free`: seconds after a killing contact when the next press may cut in. */
   flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07, /** Metres a second at most, however far the foe. */ top: 32 },
   /** Kills without a pause. `tiers`: kills for each step. `hold`: seconds allowed between them. `bite`: damage by step. `reach`: metres added. `heal`: health for a kill. `wave`: radius of the shock off a strong blow at the third step. */

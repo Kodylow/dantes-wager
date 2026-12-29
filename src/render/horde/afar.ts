@@ -3,7 +3,7 @@ import type { Solid, V3 } from '../../sim/types.ts';
 import { BODY_LONG, Bones, KNOCK_LONG, N, PIECE_LONG, type Fall, type Frame, type Knock, type Laid, type Piece, type Tumbler } from './limp.ts';
 
 /** Something to be done to the world over there: a method of `Wreck`, and what to give it. */
-export type Order = [name: 'fall' | 'loose' | 'slow' | 'clear' | 'drop' | 'shove' | 'mover' | 'stand' | 'unstand', ...args: unknown[]];
+export type Order = [name: 'fall' | 'loose' | 'slow' | 'unpin' | 'clear' | 'drop' | 'shove' | 'mover' | 'stand' | 'unstand', ...args: unknown[]];
 export type ToFar = { open: { solids: Solid[]; frame: Frame; most: number; water?: number } } | { orders: Order[]; dt: number; p: V3; v: V3; sheet: Float32Array<ArrayBuffer> };
 export type FromFar = 'ready' | { sheet: Float32Array<ArrayBuffer> } | { failed: string };
 /** What it needs of a worker. */
@@ -45,6 +45,7 @@ export class Afar implements Tumbler {
   /** Not before somebody has asked where he came to rest: that news and his last movement come in the same letter. */
   asleep(handle: number): boolean { const b = this.body(handle); return b ? b.held && b.told : true; }
   drop(handle: number): void { if (!this.body(handle)) return; this.bodies[handle % this.most] = null; this.orders.push(['drop', handle]); }
+  unpin(handle: number): void { this.orders.push(['unpin', handle]); }
   slow(handle: number, k: number): void { this.orders.push(['slow', handle, k]); }
   moving(f: (c: V3, v: V3, handle: number) => void): void { const s = Math.max(this.sent, 1 / 120); for (const b of this.bodies) if (b && !b.held) for (const k of AT) { const i = k * 7, n = b.now, w = b.was; f({ x: n[i]!, y: n[i + 1]!, z: n[i + 2]! }, { x: (n[i]! - w[i]!) / s, y: (n[i + 1]! - w[i + 1]!) / s, z: (n[i + 2]! - w[i + 2]!) / s }, b.handle); } }
   get awake(): number { let n = 0; for (const b of this.bodies) if (b && !b.held) n++; for (const b of this.bits.values()) if (!b.held) n++; return n; }

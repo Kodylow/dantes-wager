@@ -29,7 +29,7 @@ export function unpack(x: unknown, level: Level, base: Snap): { snap: Snap; rest
   if (!x || typeof x !== 'object') return null; const k = x as Partial<Record<keyof Kept, unknown>>, p = k.p as number[]; if (k.v !== KEEP || k.level !== level.id || !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return null;
   const by = (q: unknown) => (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, movers = by(k.movers), sieges = by(k.sieges), has = new Set(level.triggers.map(t => t.id)), wells = Array.isArray(k.wells) ? k.wells : [], burnt = by(k.burnt), patches = Array.isArray(burnt.patches) ? burnt.patches : [];
   // What the level no longer has is dropped.
-  const known = [...level.solids, ...level.movers, ...level.hazards, ...level.surfaces, ...level.colds, ...level.gravities ?? [], ...level.streams ?? [], ...level.sieges, ...level.chases, ...level.tinder ?? []], names = new Set(known.map(o => o.id));
+  const known = [...level.solids, ...level.movers, ...level.hazards, ...level.surfaces, ...level.colds, ...level.gravities ?? [], ...level.streams ?? [], ...level.winds.flatMap(w => w.id ? [{ id: w.id }] : []), ...level.sieges, ...level.chases, ...level.tinder ?? []], names = new Set(known.map(o => o.id));
   const forms = by(k.forms), form = (w: keyof Snap['forms']) => Math.max(base.forms[w], Math.min(3, Math.floor(num(forms[w], 0))));
   const snap: Snap = {
     ...base, forms: { blade: form('blade'), spear: form('spear'), chain: form('chain') }, p: { x: p[0]!, y: p[1]!, z: p[2]! }, yaw: num(k.yaw, base.yaw), clock: num(k.clock, 0), fired: new Set(strings(k.fired)), seen: new Set(strings(k.seen)), armed: new Map(pairs(k.armed).filter(q => has.has(q[0]))), off: new Set(strings(k.off).filter(q => names.has(q))),

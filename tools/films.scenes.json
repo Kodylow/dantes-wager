@@ -1,0 +1,11 @@
+[
+  {"name": "farinata", "scene": "heresy.farinata", "args": "--from 0.6 --secs 32 --fps 30 --w 1600"},
+  {"name": "cerberus", "scene": "gluttony-earth", "args": "--from 0 --secs 26 --fps 30 --w 1600"},
+  {"name": "plutus", "scene": "avarice-plutus-falls", "args": "--from 2.3 --secs 14 --fps 30 --w 1600"},
+  {"name": "charon", "scene": "gate.charon", "args": "--from 5.7 --secs 14 --fps 30 --w 1600"},
+  {"name": "angel", "scene": "styx.opened", "args": "--from 0 --secs 16 --fps 30 --w 1600"},
+  {"name": "wolf", "scene": "wood.wolf", "args": "--from 1 --secs 26 --fps 30 --w 1600"},
+  {"name": "malacoda", "scene": "malebolge-malacoda", "args": "--from 0 --secs 18 --fps 30 --w 1600"},
+  {"name": "minos", "scene": "lust-minos", "args": "--from 1.4 --secs 21 --fps 30 --w 1600"},
+  {"name": "limbo", "scene": "limbo.summit", "args": "--from 2.6 --secs 17 --fps 30 --w 1600"}
+]

@@ -41,6 +41,9 @@ const choir: Shot[] = [
   { dur: 8, from: v(-262.5, -14.6, -67), to: v(-256, -9, -80), look: v(-266.4, -16.6, -59), fov: 50, line: L('Virgil', 39, 39, 'Nor faithful were to God, but were for self.'), cast: [{ who: 'dante', p: v(-265.6, -18, -61.6), yaw: Math.PI }] },
 ];
 
+/** Where the oar falls on the deck, the first time and the second, and when. */
+export const OAR = v(-64.5, -39, -377), OAR2 = v(-57.5, -39, -375.6), LAND = [0.36, 0.78];
+const shade = (who: string, x: number, z: number, pose: Cast['pose']): Cast => ({ who, p: v(x, -39, z), yaw: Math.PI + x * 0.3, pose });
 const charon: Shot[] = [
   { dur: 6, from: v(-84, -40, -258), to: v(-88, -38.6, -262), look: v(-122, -48, -302), lookTo: v(-116, -50, -304), fov: 56, line: L('Dante', 71, 71, 'People I saw on a great river’s bank;') },
   { dur: 8, from: v(-56.4, -16.6, -291), to: v(-57, -17, -293), look: v(-60, -30, -345), lookTo: v(-60, -40, -360), fov: 42, line: L('Dante', 82, 83, 'And lo! towards us coming in a boat\nAn old man, hoary with the hair of eld,'), cast: pair(-60, -20, -298) },
@@ -48,6 +51,13 @@ const charon: Shot[] = [
   { dur: 7, from: v(-92, -44, -316), to: v(-104, -43.5, -315), look: v(-128, -46.6, -300), fov: 50, line: L('Charon', 86, 87, 'I come to lead you to the other shore,\nTo the eternal shades in heat and frost.') },
   { dur: 7, from: v(-60, -27, -352), to: v(-60, -28, -360), look: v(-60, -32.5, -384), fov: 44, line: L('Charon', 88, 89, 'And thou, that yonder standest, living soul,\nWithdraw thee from these people, who are dead!') },
   { dur: 7, from: v(-55, -18, -303.6), to: v(-56, -18.2, -303.6), look: v(-61, -18.7, -296), fov: 40, line: L('Charon', 91, 92, 'By other ways, by other ports\nThou to the shore shalt come, not here, for passage;'), cast: pair(-60.6, -20, -298) },
+  // The oar: up, and it waits, and down; and then again (props/gate.ts lifts it on the same count).
+  { dur: 9, from: v(-49.6, -35.2, -363), to: v(-51.2, -36.2, -366.4), look: v(-60.6, -35.8, -382), lookTo: v(-60.2, -36, -381), fov: 60, line: L('Dante', 109, 111, 'Charon the demon, with the eyes of glede,\nBeckoning to them, collects them all together,\nBeats with his oar whoever lags behind.'), cast: [shade('shade', -66.4, -375.6, 'weep'), shade('shade beneath', -62.4, -376, 'kneel'), shade('shade of the east', -59.6, -374.4, 'weep'), shade('shade of the west', -55.8, -377.4, 'kneel'), shade('shade that lags', -60.6, -378.4, 'fallen')], film: { path: 'line', hand: 1.6, exact: true, focus: v(-60, -34, -383), beats: [
+    { at: 0.12, sound: [{ name: 'creak', p: OAR, db: 2 }, { name: 'n_breath', p: v(-60, -28, -384) }] },
+    { at: LAND[0] - 0.02, slow: [0.35, 0.35], sound: { name: 'gust', p: OAR, db: 4 } },
+    { at: LAND[0], shake: 1.7, secs: 1.3, burst: [{ p: OAR, what: 'dust', size: 7, n: 24, wide: 4, deep: 6 }, { p: OAR, what: 'spray', size: 6, n: 60, wide: 5, deep: 6 }], rubble: { p: OAR, n: 34, size: 0.6, speed: 7, wide: 3, deep: 5, floor: OAR.y, tone: 'earth' }, sound: [{ name: 'land_crush', p: OAR, db: 5 }, { name: 'timber', p: OAR, db: 3 }, { name: 'wail', p: OAR, db: 0, after: 0.2 }] },
+    { at: LAND[1], shake: 2.3, secs: 1.8, slow: [0.3, 0.6], burst: [{ p: OAR2, what: 'dust', size: 9, n: 28, wide: 5, deep: 6 }, { p: OAR2, what: 'spray', size: 8, n: 80, wide: 5, deep: 6 }], rubble: { p: OAR2, n: 50, size: 0.7, speed: 8, wide: 3, deep: 5, floor: OAR.y, tone: 'earth' }, sound: [{ name: 'land_crush', p: OAR2, db: 6 }, { name: 'collapse', p: OAR2, db: 1 }, { name: 'moan', p: OAR2, db: 2, after: 0.3 }] },
+  ] } },
   { dur: 9, from: v(-112, -46.4, -311), to: v(-104, -47, -313), look: v(-96, -46.6, -301), lookTo: v(-88, -47.6, -303), fov: 46, line: L('Dante', 112, 114, 'As in the autumn-time the leaves fall off,\nFirst one and then another, till the branch\nUnto the earth surrenders all its spoils;') },
 ];
 

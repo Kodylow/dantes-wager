@@ -96,7 +96,7 @@ for (const [id, z, seal, secs, wall] of [['ram-rim', around(29.6, 104, 0, 5), 's
   { id: `burst-${id}`, after: `wedge-${id}`, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: seal, on: false }, { do: 'checkpoint' }, { do: 'hint', text: `The ${wall} wall is down` }] });
 triggers.push({ id: 'unwalled', after: ['burst-ram-rim', 'burst-ram-hub'], actions: [{ do: 'objective', text: 'Climb the tower' }] }, { id: 'walled', zone: zone(17, 1.5, -14, 34, 3, 38), actions: [{ do: 'hint', text: 'The tower is walled up twice over. Two weights here stand wedged' }] });
 for (const [r, a] of [[12, -14], [11, 10]]) foe('spent', 'umbra', polar(r, a), Math.PI, { dormant: true });
-foe('watch', 'umbra', polar(14, 172), 0.6, { patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6);
+/* `miser`: he stoops for a coin (`executions/coin.ts`). */ foe('watch', 'umbra', polar(14, 172), 0.6, { name: 'miser', patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6, { name: 'miser' });
 foe('gleaner', 'hound', polar(28, 88), 2.5); foe('gleaner', 'hound', polar(14, 84), 1);
 checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Break into the tower under the high flame' });
 k.go('fight', -3, 0, 14); goArc(k, 'run', 15, 327, 0);
@@ -156,7 +156,7 @@ checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'objective', text
 west.seg(3.5, 6, 34); west.seg(0, 3.5, 39, { climb: true, d: 8, mode: 'climb' });
 const c1 = west.seg(0, 17, 34, { d: 13 });                                                        // first strongroom: take them from the wall
 arc(k, 51.1, c1.mid, 35, 16, 0.8, 1, { skin: 'masonry' });
-foe('keep', 'umbra', polar(57, c1.a0 + 4.5, 34), 0, {}); foe('keep', 'umbra', polar(59, c1.mid + 4, 34), c1.mid * D + Math.PI / 2, {});
+foe('keep', 'umbra', polar(57, c1.a0 + 4.5, 34), 0, { name: 'miser' }); foe('keep', 'umbra', polar(59, c1.mid + 4, 34), c1.mid * D + Math.PI / 2, { name: 'miser' });
 west.seg(0, 3.5, 39.5, { climb: true, d: 13, mode: 'climb' });
 checkpoint(around(57, west.a - 2, 39.5, 6));
 // The deep vault: up its tower, then down through the open roof into what they saved.
