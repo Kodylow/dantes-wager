@@ -8,7 +8,7 @@ export const BLOW_ACTS: Record<string, Act> = {
   // From twice as far: the whole of him goes in behind the point, as low as a man can go, and it is the point that arrives.
   'hero/dash/far': { takes: [{ at: 0, clip: 'hero/sprint', map: [[0, 0.06], [0.1, 0.18]], span: 0.06, loose: true }, { at: 0.1, clip: 'hero/leap', map: [[0.1, 0.3], [0.22, 0.52], [0.34, 0.78], [0.6, 1.12]], span: 0.09 }], go: [[0, 0, 0, -0.06, 0, -12], [0.05, 10, 0, 0.04, 0, -38], [0.12, 6, 0, 0.04, 0, -26], [0.22, 0, 0, -0.04, -0.1, -8], [0.36, 0, 0, -0.06, -0.12, -4], [0.6, 0]] },
   // The other way of answering one at his back: the point goes first, under his own arm, and he comes round after it. The clip turns him itself (see `about` in skin.ts).
-  'hero/turn/behind': { takes: [{ at: 0, clip: 'hero/behind', map: [[0, 0.17], [0.08, 0.28], [0.16, 0.42], [0.3, 0.6], [0.6, 0.95]], span: 0.13 }], go: [[0, 0, 0, -0.04], [0.16, 0, 0, -0.06, -0.06], [0.6, 0]] },
+  'hero/turn/behind': { takes: [{ at: 0, clip: 'hero/behind', map: [[0, 0.17], [0.08, 0.3], [0.16, 0.46], [0.3, 0.68], [0.6, 1]], span: 0.13 }], go: [[0, 0, 0, -0.04], [0.16, 0, 0, -0.06, -0.06], [0.6, 0]] },
   'hero/turn': { takes: [{ at: 0, clip: 'hero/turn' }], go: [[0, 0, 0, -0.06], [0.1, 0, 0, -0.1, 0, -8, 8], [0.16, -2, 0, -0.09, -0.1, -6, 5], [0.3, -30, 0, -0.08, -0.14], [0.6, -8]] },
   'hero/light1': { takes: [{ at: 0, clip: 'hero/light1' }], go: [[0, -8], [0.07, -18, 0, -0.05, 0.04], [0.15, 4, 0, -0.12, -0.12, -5], [0.28, 30, 0, -0.1, -0.14, -4], [0.55, 6]] },
   'hero/light2': { takes: [{ at: 0, clip: 'hero/light2' }], go: [[0, 10], [0.07, 18, 0, -0.06, 0.03], [0.14, -4, 0, -0.14, -0.12, -5], [0.28, -30, 0, -0.1, -0.14, -4], [0.55, -6]] },

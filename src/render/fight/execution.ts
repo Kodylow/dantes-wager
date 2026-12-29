@@ -1,6 +1,6 @@
 /** Plays a long finisher on the screen: the lens, the cuts, the slowing, what flies and what bleeds, and the hands that hold. Any row of `sim/combat/executions.ts` will do, so the end of a great foe is one more row there and one more set of keys.
  *  Reads the sim, writes nothing in it. Three calls a frame, in this order: `rate` before the sim is stepped, `film` when the bodies have been posed, `play` with the other effects. */
-import { type Color, Object3D, Quaternion, Vector3, type PerspectiveCamera, type Scene } from 'three/webgpu';
+import { type Color, type Mesh, Object3D, Quaternion, Sphere, Vector3, type PerspectiveCamera, type Scene } from 'three/webgpu';
 import { executionOf, pace, type Beat, type Execution, type ExecutionId, type P3, type Shot } from '../../sim/combat/executions.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { V3 } from '../../sim/types.ts';
@@ -45,6 +45,7 @@ export class Show {
     const X = sim.player.fin!, foe = sim.enemies.find(e => e.id === X.foe), P = sim.player.p; if (!foe || !this.tools) return; const b = this.find(foe.p.x, foe.p.y, foe.p.z), h = this.find(P.x, P.y, P.z, b); if (!b || !h) return;
     const e2 = X.also ? sim.enemies.find(e => e.id === X.also) ?? null : null, b2 = e2 && x.second ? this.find(e2.p.x, e2.p.y, e2.p.z, b, h) : null, bind = new Binder(h, b, X.to, sim.player.yaw, b2); bind.keep = (who, part, k) => { const o = who === 'foe2' ? e2 : foe; return !!o && !!this.tools?.gore.keep(o.id, part, k); };
     this.now = { nth: ++this.count, id: X.id as unknown as ExecutionId, x, foe, foe2: e2, bind, t: 0, fired: 0, shot: -1, from: new Vector3(), jolt: 0, clock: 0, over: false, after: 0, lit: 0, seen: null, speed: Z(), off: Z(), gone: Z(), since: 0, span: 0.5, bias: 0, free: 1, outs: new Set() }; this.tools.gore.adopt(foe.id, b);
+    /* A recording may walk a body metres away from its own root, and it lies there afterwards: it must not be left out of the picture because the root is out of it. */ for (const r of [h, b, b2]) r?.traverse(o => { const m = o as Mesh & { boundingSphere?: Sphere }; if (m.isMesh) m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 10); });
   }
   /** Joins the bodies, then points the camera. True while the picture is ours. */
   film(rail: Lens, sim: Sim, dt: number, sub = 0): boolean {

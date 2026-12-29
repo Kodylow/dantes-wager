@@ -75,5 +75,16 @@
 "finish/colossus/foe": 7,
 "fiend/leap": 1,
 "fiend/claw": 1,
-"hero/hurl": 1
+"hero/hurl": 1,
+"finish/lantern/hero": 7,
+"finish/lantern/foe": 7,
+"finish/onward/hero": 7,
+"finish/onward/foe": 7,
+"finish/lifted/hero": 7,
+"finish/lifted/foe": 7,
+"finish/shears/hero": 7,
+"finish/shears/foe": 7,
+"finish/shears/foe2": 7,
+"finish/pazzi/hero": 7,
+"finish/pazzi/foe": 7
 }
