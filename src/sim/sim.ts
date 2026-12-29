@@ -284,6 +284,7 @@ export class Sim {
       } else this.shove(m, oldTop, d);
     }
   }
+  /** What last struck him in passing, and when it last touched him. */ private swept = { id: '' as MoverState['solid'], t: -9 };
   /** A mover the player is not riding may scoop, press, hit or push them. */
   private shove(m: MoverState, oldTop: number, d: V3) {
     const P = this.player, h = this.world.solid(m.solid)!.h, top = m.c.y + h.y, bot = m.c.y - h.y;
@@ -296,8 +297,10 @@ export class Sim {
     const hit = m.mover.hit, sp = Math.hypot(m.vel.x, m.vel.z), ox = P.p.x - m.c.x, oz = P.p.z - m.c.z, ol = Math.hypot(ox, oz) || 1;
     const toward = m.vel.x * ox + m.vel.z * oz > 0 || m.vel.y < -0.5;
     if (P.state === 'climb') this.letGo();
-    if (hit && toward && this.bruised <= 0 && Math.hypot(sp, m.vel.y) > 0.4 && this.hurt(hit.damage, null, 'crush')) {
-      this.bruised = 0.8; this.at('knock'); if ((P.state as PlayerState) === 'dead') return;
+    // One pass is one wound: until it has been off him for a second it only carries him along.
+    const again = this.swept.id === m.solid && this.time - this.swept.t < 1; if (again) this.swept.t = this.time;
+    if (hit && toward && !again && this.bruised <= 0 && Math.hypot(sp, m.vel.y) > 0.4 && this.hurt(hit.damage, null, 'crush')) {
+      this.bruised = 0.8; this.swept = { id: m.solid, t: this.time }; this.at('knock'); if ((P.state as PlayerState) === 'dead') return;
       const x = ox / ol + (sp ? m.vel.x / sp : 0), z = oz / ol + (sp ? m.vel.z / sp : 0), l = Math.hypot(x, z) || 1;
       P.vel = v(x / l * hit.knock, hit.knock * 0.45, z / l * hit.knock); P.assisted = false; this.set('air');
     }

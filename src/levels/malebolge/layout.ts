@@ -15,6 +15,8 @@ export const ditch = (n: number): Ditch => {
 export const DITCHES = Array.from({ length: 10 }, (_, i) => ditch(i + 1));
 /** Surfaces you sink through: there is no solid under them, only the fall. */
 export const PITCH_Y = ditch(5).floor + 4, FILTH_Y = ditch(2).floor + 4;
+/** How high the breath of the second ditch stands, stage by stage. It waits before stage REEK_REST until the balcony is won. */
+export const REEK = [-2, 0.4, 2.6, 4.6, 6.4, 8.8, 11, 13.2, 15.4, 17.4], REEK_REST = 5;
 /** False stone: drawn by set dressing, solid for a breath. Its solid's id is lieId(x, z). Always [x, top, z, width, depth]. The tell: too fair, too even, and it throws no rubble. */
 export const lieId = (x: number, z: number) => `lie:${x}:${z}`;
 export const LIES: [number, number, number, number, number][] = [];

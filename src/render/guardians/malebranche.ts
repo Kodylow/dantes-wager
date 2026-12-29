@@ -11,7 +11,7 @@ import { boiling, Marks, Motes } from './malebranche/air.ts';
 
 /** The ten and the guide. Sixteen draws at most. */
 export function malebrancheRig(g: Malebranche, sim: Sim): GuardianRig {
-  const root = new Group(), mat = tar(), ten = g.devils.map((d, i) => new DevilRig(TEN[d.name], i + 1, mat)), guide = new Guide(), motes = new Motes(), marks = new Marks(), last = g.devils.map(d => new Vector3(d.p.x, d.p.y, d.p.z)), look = new Vector3(); root.add(...ten.map(t => t.mesh), guide.mesh, motes.mesh, marks.rim, marks.fill);
+  const root = new Group(), mat = tar(), ten = g.devils.map((d, i) => new DevilRig(TEN[d.name], i + 1, mat)), guide = new Guide(), motes = new Motes(), marks = new Marks(), last = g.devils.map(d => new Vector3(d.p.x, d.p.y, d.p.z)), look = new Vector3(); root.add(...ten.map(t => t.mesh), guide.root, motes.mesh, marks.rim, marks.fill);
   const L = g.spec.ledge.c, F = g.spec.foot, slope = Math.atan2(L.y - 1 - F.y, Math.hypot(F.x - L.x, F.z - L.z) - 3);
   // The proving ground has no pitch of its own.
   let sea: ReturnType<typeof boiling> | null = null; if (sim.level.id === 'arena-malebranche') { const back = Math.max(...g.spec.path.map(p => p.z)) + 60, front = L.z - 3.3; sea = boiling(PITCH_Y, L.x * 0.5, (back + front) / 2, 260, back - front); root.add(sea.sea, sea.bub); }

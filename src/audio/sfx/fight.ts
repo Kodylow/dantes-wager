@@ -5,6 +5,8 @@ import { movesOf } from '../../sim/arsenal/keeper.ts';
 import type { EnemyKind, SimEvent } from '../../sim/types.ts';
 import { air, contact, crash, cry, finisher, force, guardbreak, opened, parried, quake, room, roar, severed, spring, step, stir, thin, twofold, type Arm, type Contact, type Cue, type Layer, type Who } from './blows.ts';
 import { HandSound, touch } from './hand.ts';
+import { marks, mouth, RivalVoices } from './rivals.ts';
+import { SHOTS } from '../../sim/rivals/forms.ts';
 import type { Grip, Mixer, PlayOpt } from './mixer.ts';
 
 const R = Math.random;
@@ -22,8 +24,9 @@ export class Fight {
   private mix: Mixer; private foes = new Map<string, Seen>(); private act: HeroAct | null = null; private n = -1; private gathering = false; private grip: Grip = []; private fin: { id: FinishId; foe: string; cues: Cue[]; stops: Layer[][]; i: number; stop: number; rate: number } | null = null; private time = 0; private last = 0; private hand: HandSound; private omen: string | null = null;
   /** The pace of the killing: when each of the last few fell, and when each kind of sound was last let through. */
   private felled: number[] = []; private let = new Map<string, number>(); private gore: Grip = [];
+  private men = new RivalVoices((ls, o) => this.put(ls, o, true), R);
   constructor(mix: Mixer) { this.mix = mix; this.hand = new HandSound(mix, (ls, o) => this.put(ls, o)); }
-  reset() { this.hand.reset(); this.omen = null; this.felled = []; this.let.clear(); this.gore = []; this.foes.clear(); this.act = null; this.n = -1; this.fin = null; this.grip.length = 0; }
+  reset() { this.hand.reset(); this.men.reset(); this.omen = null; this.felled = []; this.let.clear(); this.gore = []; this.foes.clear(); this.act = null; this.n = -1; this.fin = null; this.grip.length = 0; }
   private lately: number[] = [];
   /** When a wave throws a whole crowd down in one instant, the ear gets the first of it whole and only the heart of the rest: more than this at once is not louder, it is only noise. */
   private put(ls: Layer[], o: PlayOpt = {}, must = false) {
@@ -34,7 +37,7 @@ export class Fight {
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }, !!c.kill); }
   /** A voice, unless this one has only just used it. */
-  private voice(e: Enemy, what: 'strike' | 'pain' | 'die' | 'fall', w: number, at = 0) { const f = this.seen(e); if (what !== 'die' && what !== 'fall' && this.time - f.cried < 0.45) return; f.cried = this.time; this.put(cry(e.spawn.kind, what, w, R, at), { p: e.p, ref: 7 }); }
+  private voice(e: Enemy, what: 'strike' | 'pain' | 'die' | 'fall', w: number, at = 0) { if (what === 'strike' && marks(e)) return; /* He has his own for this. */ const f = this.seen(e); if (what !== 'die' && what !== 'fall' && this.time - f.cried < 0.45) return; f.cried = this.time; this.put(cry(e.spawn.kind, what, w, R, at), { p: mouth(e), ref: 7 }); }
   private seen(e: Enemy) { let f = this.foes.get(e.id); if (!f) this.foes.set(e.id, f = { state: e.state, hurled: e.hurled, t: 9, falls: [], act: null, n: -1, hit: -1, cried: -9, grip: [], cast: 0 }); return f; }
 
   /** So much sounds already that a mere blow among it would not be heard. Deaths always are. */
@@ -69,8 +72,9 @@ export class Fight {
       case 'windup': {
         const o = foe(e.by); if (!o) return false; const k = o.spawn.kind, red = e.tell === 'red', q: PlayOpt = { p: e.p, ref: 9, wet: 0.6 };
         // One sound means one thing: doom is `get out of the way`, whoever it comes from. Steel can be met.
-        if (red) { mix.play('warn_doom', { ...q, rate: k === 'brute' ? 1 : 1.3 }); this.voice(o, 'strike', 0.6, 0.06); } else if (k === 'archer') { if (e.move === 'shot') mix.play('warn_bow', q); } else if (k === 'hound') mix.play('warn_hound', q); else { mix.play('warn_steel', { ...q, rate: k === 'brute' ? 0.72 : 1 }); if (k === 'brute') this.voice(o, 'strike', 0, 0.1); } return true;
+        if (red) { mix.play('warn_doom', { ...q, rate: k === 'brute' ? 1 : 1.3 }); this.voice(o, 'strike', 0.6, 0.06); } else if (k === 'archer') { if (e.move && SHOTS[e.move]) mix.play('warn_bow', q); } else if (k === 'hound') mix.play('warn_hound', q); else { mix.play('warn_steel', { ...q, rate: k === 'brute' ? 0.72 : 1 }); if (k === 'brute') this.voice(o, 'strike', 0, 0.1); } return true;
       }
+      case 'rival': this.men.phase(e.phase, foe(e.target)); return true;
       case 'cease': mix.drop(e.by === 'hero' ? this.grip : this.foes.get(e.by)?.grip ?? []); return true;
       case 'hit': {
         const o = foe(e.target), on = kind(e.target); if (e.move === 'finish') { const X = this.fin; if (X) { const F = FINISH[X.id], ls = X.stops[X.stop++]; if (ls) { const last = X.stop === F.stops.length, quick = X.rate > 1; if (quick) { mix.drop(this.gore, 0.05); this.gore = []; } mix.clear(last ? 16 : 11, s.hitstop / 60 + (last ? 0.4 : 0.12) / X.rate); this.put(quick ? thin(ls, last ? 10 : 6) : ls, { p: e.p, db: quick ? -3.5 : 0, grip: quick ? this.gore : undefined }); } } return true; }
@@ -119,13 +123,14 @@ export class Fight {
     for (const e of s.enemies) {
       const f = this.seen(e), p = e.p; if (e.still <= 0) f.t += past;
       if (e.act !== f.act) { f.act = e.act; f.n = f.hit = -1; f.grip = []; f.cast = 0; }
-      if (e.act && !(e.spawn.kind === 'archer' && e.act.id === 'shot')) {
+      if (e.act && !(e.spawn.kind === 'archer' && SHOTS[e.act.id])) {
         const m = movesOf(e)[e.act.id], h = m.hits[e.act.n], lead = h ? h.from - e.act.t : 9, k = m.casts?.[f.cast];
         if (k && e.act.t >= k.at - 0.12) { f.cast++; this.voice(e, 'strike', 0.9); this.put(air(e.spawn.kind, 30, 0.12, R), { bus: 'sfx', p, grip: f.grip }); }
         if (h && e.act.n !== f.n && lead <= LEAD) { f.n = e.act.n; if (lead > -0.02) { this.put(air(e.spawn.kind, h.dmg, Math.max(0, lead), R, armOf(e.act.id)), { bus: 'sfx', p, db: e.common ? -5 : -1, grip: f.grip }); if (h.dmg > 24 || R() < 0.7) this.voice(e, 'strike', force(h.dmg) * 0.6 + 0.4, Math.max(0, lead - 0.12)); } }
         // What comes down hard comes down on something, met or not.
-        if (h && lead <= 0 && f.hit !== e.act.n) { f.hit = e.act.n; if (e.spawn.kind === 'brute' && (e.act.id === 'slam' || e.act.id === 'stamp')) this.put(quake(e.act.id === 'slam' ? 0.85 : 0.5, R), { p }); }
+        if (h && lead <= 0 && f.hit !== e.act.n) { f.hit = e.act.n; if (e.spawn.kind === 'brute' && (e.act.id === 'slam' || e.act.id === 'stamp' || e.act.id === 'quake')) this.put(quake(e.act.id === 'quake' ? 1 : e.act.id === 'slam' ? 0.85 : 0.5, R), { p }); }
       }
+      this.men.update(e, s.time, f.grip);
       if (e.state !== f.state) {
         const from = f.state; f.state = e.state; f.t = 0; f.falls = []; const held = this.fin?.foe === e.id, air = from === 'launch' || from === 'fall', side = e.pain?.side ?? 'front';
         if (held || from === 'down' || from === 'broken' && e.state === 'down') { /* It is on the floor already, or the finisher tells it. */ }
