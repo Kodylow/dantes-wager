@@ -12,3 +12,4 @@ const [, , id, how] = process.argv; await fetch(srv.resolvedUrls.local[0] + 'src
 // The Mac keeps built shaders, so only the first of these is what a new player waits for.
 for (let k = 0; k < 2; k++) await once(id, 'webgpu', how);
 await srv.close();
+

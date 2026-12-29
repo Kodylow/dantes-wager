@@ -3,7 +3,7 @@ on: { push: { branches: [claude/project-thread-pghlyj], paths: [tools/gpu/trial.
 permissions: { contents: read }
 jobs:
   trial:
-    strategy: { fail-fast: false, max-parallel: 5, matrix: { level: [lust, malebolge], how: [single, abreast], n: [1, 2] } }
+    strategy: { fail-fast: false, max-parallel: 5, matrix: { level: [arena, lust, malebolge], how: [single, abreast], n: [1, 2] } }
     runs-on: macos-15
     timeout-minutes: 25
     steps:
