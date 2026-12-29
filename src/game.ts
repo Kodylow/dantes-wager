@@ -1,3 +1,5 @@
+import { Pace } from './render/pace.ts';
+import { readQuality } from './render/post/quality.ts';
 import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type LOD, type Mesh, type Object3D } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
@@ -43,8 +45,9 @@ export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
+  /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace();
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
-  resize() { this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
+  resize() { this.r.setPixelRatio(this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, this.post?.quality ?? readQuality())); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
   async load(id: string, seed = 1) {
@@ -128,7 +131,7 @@ export class Game {
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
       g.enemy?.(e, held || e.still > 0 ? 0 : run); }
-    this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); }
+    this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } if (this.legion && !this.paused) for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k);
     if (!s.cutscene) this.rail.follow(s, p, dt); this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen);
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p);

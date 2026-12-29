@@ -13,7 +13,7 @@ export const SENT = {
   bow: 0.8,
   source: { ref: '9.90', line: 'He opened it, for there was no resistance.', ours: 'That it may be met in a fight. What it does there is what it does at Dis.' },
 } as const;
-export interface Passage { id: string; path: V3[]; /** Metres along the path where it stops and lifts the rod, and for how long. */ rod?: { at: number; secs: number } }
+export interface Passage { id: string; /** He comes when so many of the horde are dead. Unset: when `begin` is called. */ dead?: number; path: V3[]; /** Metres along the path where it stops and lifts the rod, and for how long. */ rod?: { at: number; secs: number } }
 export type SentPhase = 'far' | 'sound' | 'walk' | 'rod' | 'gone';
 export type SentCue = 'clangour' | 'seen' | 'rod' | 'open' | 'bow' | 'gone';
 
@@ -24,6 +24,8 @@ export class Sent {
   begin() { if (this.phase === 'far') { this.phase = 'sound'; this.t = 0; return 'clangour' as SentCue; } return null; }
   get here() { return this.phase === 'walk' || this.phase === 'rod'; }
   get length() { return this.len.reduce((a, b) => a + b, 0); }
+  /** Not yet come, whatever happened before. */
+  reset() { this.phase = 'far'; this.t = this.still = 0; this.bowed = this.opened = false; this.put(0); }
   flees(p: V3) { return this.here && hdist(p, this.p) < SENT.dread; }
   /** `moving`: Dante is doing anything at all. */
   tick(moving: boolean): SentCue[] {

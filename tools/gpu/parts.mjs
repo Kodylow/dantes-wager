@@ -17,7 +17,7 @@ const weigh = async brief => {
   const done = () => { if (gpu) return gpu.queue.onSubmittedWorkDone(); const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was); return Promise.resolve(); };
   g.paused = true; const batch = async () => { const a = performance.now(), F = brief ? 1 : 6; let cpu = 0; for (let k = 0; k < F; k++) { g.r._nodes.nodeFrame.update(); const c = performance.now(); g.frame(1 / 60); cpu += performance.now() - c; } await done(); return [(performance.now() - a) / F, cpu / F]; };
   /** Each part: how to leave it out, handing back how to put it in again. */
-  const parts = new Map(), swap = (o, k, v) => { const own = Object.hasOwn(o, k), was = o[k]; o[k] = v; return () => { if (own) o[k] = was; else delete o[k]; }; }, none = () => {};
+  const parts = new Map([['nothing (how far the timing wanders)', () => () => {}]]), swap = (o, k, v) => { const own = Object.hasOwn(o, k), was = o[k]; o[k] = v; return () => { if (own) o[k] = was; else delete o[k]; }; }, none = () => {};
   if (e) {
     if (!field.steps) throw Error('the ground field is not where this tool expects it');
     parts.set('work: ground field', () => { const back = field.steps.map(s => swap(s, 'into', none)); return () => back.forEach(f => f()); });
@@ -37,5 +37,5 @@ const weigh = async brief => {
 };
 const said = []; for (const i of at) { if (!(await page.evaluate(playTo, [i, false])).ok) { errors.push(`the bot could not reach point ${i}`); break; } const r = await page.evaluate(weigh, software); said.push({ point: i, ...r }); console.log(`${id} ${i}: ${r.frame} ms a frame, ${r.cpu} of it CPU\n${r.rows.slice(0, 16).map(x => `  ${String(x.saves).padStart(6)}  ${String(x.cpu).padStart(6)}  ${x.name}`).join('\n')}`); }
 mkdirSync(out, { recursive: true }); writeFileSync(`${out}/parts.json`, JSON.stringify({ level: id, api, points: said, errors }, null, 1));
-writeFileSync(`${out}/parts.md`, `# What each part costs: ${id}, ${api}\n${software ? 'Drawn in software: these numbers say nothing about the game.' : 'Milliseconds a frame saved by leaving the part out, on the card and on the processor.'}\n${said.map(p => `\n**Point ${p.point}: ${p.frame} ms a frame, ${p.cpu} ms CPU**\n\n| Part | Saves | CPU |\n| --- | --- | --- |\n${p.rows.slice(0, 20).map(x => `| ${x.name} | ${x.saves} | ${x.cpu} |`).join('\n')}\n`).join('')}`);
+writeFileSync(`${out}/parts.md`, `# What each part costs: ${id}, ${api}\n${software ? 'Drawn in software: these numbers say nothing about the game.' : 'Milliseconds a frame saved by leaving the part out, on the card and on the processor.'}\n${said.map(p => `\n**Point ${p.point}: ${p.frame} ms a frame, ${p.cpu} ms CPU**\n\n| Part | Saves | CPU |\n| --- | --- | --- |\n${p.rows.filter((x, i) => i < 20 || x.name.startsWith('nothing')).map(x => `| ${x.name} | ${x.saves} | ${x.cpu} |`).join('\n')}\n`).join('')}`);
 for (const e of errors) console.log(`  ! ${e}`); if (errors.length) process.exitCode = 1; await browser.close(); await srv.close();

@@ -36,7 +36,7 @@ function settings(): Group[] {
       { kind: 'toggle', label: 'Dark plate behind subtitles', get: () => prefs.plate, set: v => set({ plate: v }) },
       { kind: 'pick', label: 'Health, ire and objective', options: [['fade', 'When needed'], ['always', 'Always']], get: () => prefs.hud, set: v => set({ hud: v as Prefs['hud'] }) }) },
     { name: 'Picture', rows: on(
-      typeof post?.setQuality === 'function' && { kind: 'pick', label: 'Quality', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], get: () => g.post.quality, set: v => { g.post.setQuality(v as 'low'); show(); } },
+      typeof post?.setQuality === 'function' && { kind: 'pick', label: 'Quality', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], get: () => g.post.quality, set: v => { g.post.setQuality(v as 'low'); g.resize(); show(); } },
       !!cam && !!rail && { kind: 'toggle', label: 'Reduced motion', note: 'No shake, sway or flicker.', get: still, set: v => { cam({ reducedMotion: v }); show(); } },
       !!cam && !!rail && { kind: 'range', label: 'Field of view', min: 50, max: 85, step: 1, get: () => g.rail.opts.fov, set: v => cam({ fov: v }), show: v => `${v}°` },
       !!cam && !!rail && { kind: 'range', label: 'Camera shake', min: 0, max: 1, step: 0.1, get: () => g.rail.opts.shake, set: v => cam({ shake: v }), show: percent },
@@ -79,6 +79,6 @@ else {
     await g.init(); let start = q.get('level') ?? ''; if (!start) try { start = localStorage.getItem('inferno.level') ?? 'wood'; } catch { start = 'wood'; }
     // Saves from before there was a list of cantos.
     if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(start); await g.load(start in LEVELS ? start : 'wood'); menus.title(); hud.cover(false); let last = performance.now(), start9 = false;
-    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; g.frame((t - last) / 1000); last = t; });
+    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (!g.paused && !g.stage?.loading && g.pace.frame(t - last)) g.resize(); g.frame((t - last) / 1000); last = t; });
   } catch (e) { console.error(e); hud.cover(true, 'This browser could not open the way down. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on.'); }
 }

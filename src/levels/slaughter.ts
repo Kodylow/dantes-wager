@@ -1,5 +1,6 @@
 import { at, level, zone } from './kit.ts';
 import type { Prop, PropKind } from '../sim/horde/horde.ts';
+import { BOWLS } from './proving/plan.ts';
 import arena, { court } from './arena.ts';
 /** The court of Dis with a horde in it. They stand before him when it opens, and come over the walls as fast as he can kill them, until the walls are empty. Not part of the story order. Open it with ?level=slaughter. */
 const k = court(), MANY = 360, FIRST = 32;
@@ -21,14 +22,16 @@ const P = Math.PI, T = (kind: PropKind, x: number, z: number, yaw = 0, size = 1)
 ];
 const z1 = { x: 0, z: 1 }, x1 = { x: 1, z: 0 };
 export default level(k, {
-  id: 'slaughter', place: 'arena', title: 'The Slaughter', canto: 'Cantos VIII–IX', spawn: at(0, 0, 8.5), yaw: 0, foes: 'common', mood: arena.mood,
+  id: 'slaughter', place: 'arena', title: 'The Slaughter', canto: 'Cantos VIII–IX', spawn: at(0, 0, 8.5), yaw: 0, foes: 'common', mood: arena.mood, turners: true, /* When it is thickest, in at the iron gate and up through the midst of them to the steps. */ sent: { id: 'sent', dead: 200, path: [at(0, 0, 14), at(0.8, 0, 7), at(-0.6, 0, 0), at(0, 0, -5.4), at(0, 0, -6)], rod: { at: 19.3, secs: 3.4 } },
+  // The four bowls burn for whoever takes the fire first, and the fallen tower gives stone.
+  springs: [...BOWLS.map(([x, y, z], i) => ({ id: `bowl${i}`, kind: 'fire' as const, p: at(x, y - 0.3, z) })), { id: 'fallen-stone', kind: 'earth', p: at(-10.6, 0.4, -7.4), full: 5 }],
   horde: { group: 'horde', start: FIRST, most: 64, grow: 0.8, things, beats: [{ at: 40, group: 'first-giant' }, { at: 90, group: 'captain' }, { at: 150, group: 'giants' }], mouths: [
     { from: at(15, 5, -6.5), to: at(10.5, 0, -5.5), wide: 5, along: z1 }, { from: at(-14.8, 8.5, 1), to: at(-11.2, 0, 1), wide: 5, along: z1 },
     { from: at(9.8, 8.5, -14.8), to: at(9.6, 0, -10.2), wide: 1.8, along: x1 }, { from: at(-8.6, 8.5, -14.8), to: at(-8.6, 0, -10), wide: 1.2, along: x1 }, { from: at(14.8, 8.5, 8), to: at(11.4, 0, 8), wide: 2, along: z1 },
   ] },
   triggers: [
     { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Wade in' }, { do: 'hint', text: 'Press {judge} to call down the wrath of God. Killing earns the next' }] },
-    { id: 'throat', after: 'start', delay: 16, actions: [{ do: 'hint', text: 'Hold {hand} beside a man to take him by the throat' }] },
+    { id: 'throat', after: 'start', delay: 16, actions: [{ do: 'hint', text: 'Hold {hand} beside a demon to take it by the throat, or near a fire to take that up' }] },
     { id: 'again', zone: zone(0, 1, 0, 20, 4, 20), cleared: 'horde', interact: 'Fight again', actions: [{ do: 'next', level: 'slaughter' }] },
   ],
 });
