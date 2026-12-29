@@ -106,6 +106,12 @@ describe('camera with guardians', () => {
     expect(s.done).toBe(true); expect(asked).toBeGreaterThan(7); expect(far).toBeGreaterThan(asked - 0.6); expect(far).toBeLessThan(asked + 2);
     s.player.vel = { x: 0, y: 0, z: 0 }; s.guardians.all.length = 0; for (let i = 0; i < 180; i++) rail.follow(s, new Vector3(s.player.p.x, s.player.p.y, s.player.p.z), DT); after = rail.cam.position.distanceTo(new Vector3(s.player.p.x, s.player.p.y + 1.45, s.player.p.z)); expect(after).toBeLessThan(5.5);
   });
+  it('finds room to see the whole world turn, when it is the world that turns', () => {
+    const k = new Kit(); k.slab(0, 0, 0, 14, 8, 1, { yaw: 0 }); k.slab(0, 60, -12, 60, 16, 90, { yaw: 0 }); k.slab(-9, 3, 0, 4, 8, 6); const z = { c: at(0, 1, 0), h: at(4, 2, 4) };
+    const l = { ...level(k, { id: 'w', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 1.4, triggers: [] }), guardians: [{ kind: 'lucifer' as const, id: 'l', clock: { still: 9, opening: 2, wind: 2 }, gusts: [], turn: { zone: z, to: at(0, 0, 0), yaw: 0, world: true as const, seconds: 7, dist: 45 }, end: { c: at(0, -99, 0), h: at(1, 1, 1) } }] };
+    const s = new Sim(l), rail = new Rail(); rail.snap(s.player.p, 1.4); let far = 0, z1 = 0, last = 0, jerk = 0, was = 0; for (let i = 0; i < 60 * 9; i++) { s.step({ ...NO_INPUT, interact: i > 20 && i < 26 }); rail.follow(s, new Vector3(s.player.p.x, s.player.p.y, s.player.p.z), DT); const d = rail.cam.position.length(); if (i > 25) jerk = Math.max(jerk, Math.abs(d - last - was)); was = d - last; last = d; if (d > far) { far = d; z1 = rail.cam.position.z; } }
+    expect(far).toBeGreaterThan(40); expect(z1).toBeGreaterThan(35); expect(last).toBeLessThan(6); expect(jerk).toBeLessThan(0.1);
+  });
   it('never puts the lens inside a guardian', () => { for (const k of ['cerberus', 'minotaur'] as const) { let inside = 0, n = 0; face(k, (s, r) => { const c = r.cam.position; n++; for (const g of s.guardians.all) for (const b of g.solids) if (s.world.present(b.id)) { const dx = c.x - b.c.x, dz = c.z - b.c.z, q = Math.cos(b.yaw), w = Math.sin(b.yaw); if (Math.abs(dx * q - dz * w) < b.h.x && Math.abs(c.y - b.c.y) < b.h.y && Math.abs(dx * w + dz * q) < b.h.z) { inside++; break; } } }); expect(inside / n, `${k}: ${inside} of ${n}`).toBeLessThan(0.002); } }, 30000);
 });
 describe('camera manners', () => {

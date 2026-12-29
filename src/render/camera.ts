@@ -197,7 +197,8 @@ export class Rail {
     }
 
     // Boom: ease in ahead of trouble, ease out slowly, and never pass a surface whatever the spring says.
-    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, want, C.pad), soft = Math.min(hard, foresee(at, d, want, C.pad + 0.03, C.soft));
+    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, want, C.pad), easy = Math.min(hard, foresee(at, d, want, C.pad + 0.03, C.soft)), soft = lerp(easy, hard, grip);
+    // Nobody walks during a roll, so there is nothing to be swept into and the boom may use all the room there is.
     // The goal is never more than a stride away, which caps how sharply the pull can start.
     S(this.len, Math.max(soft, this.fresh ? 0 : this.len.x - 1.4), soft < this.len.x ? C.pullIn : C.easeOut); this.len.limit(0.02, hard); const l = this.len.x;
     // Pinned with nobody steering: look for the more open side and swing that way.
@@ -213,7 +214,11 @@ export class Rail {
   private steer(sim: Sim, dt: number, sp: number, fight: number | null, hint: CameraHint | null, p: V3) {
     const P = sim.player; let yaw = 0, pitch = 0, wy = 0, wp = 0;
     if (sp > 1) this.heading = yawOf(P.vel.x, P.vel.z);
-    if (hint?.roll !== undefined) { this.turnTo(angDiff(P.yaw, this.yaw), -this.pitch, 1, 2.5, dt); return; }
+    if (hint?.roll !== undefined) {
+      // The world itself is turning and wants to be seen whole: find where the camera can stand that far off, once.
+      if (hint.roll === 0 && (hint.dist ?? 0) > 9) this.vista ??= this.farthest(sim, p); this.turnTo(angDiff(this.vista ?? P.yaw, this.yaw), -this.pitch, 1, 2.5, dt); return;
+    }
+    this.vista = null;
     // A thing worth looking at, but never one behind the view: that would whip the player round.
     if (hint?.look && this.opts.autoAlign && this.idle > 0.4) {
       const dx = hint.look.x - p.x, dz = hint.look.z - p.z, d = Math.hypot(dx, dz), off = angDiff(yawOf(dx, dz), this.yaw);
@@ -229,6 +234,13 @@ export class Rail {
     }
     if (this.idle > 0.35 && Math.abs(this.avoid.x) > 0.02) { const k = Math.min(1, Math.abs(this.avoid.x)); yaw = yaw * wy * (1 - k) + this.avoid.x; wy = 1; }
     this.turnTo(yaw, pitch, wy, wp, dt);
+  }
+  private vista: number | null = null;
+  /** The yaw that leaves most room behind the camera and has something standing close in front of it. */
+  private farthest(sim: Sim, p: V3) {
+    const a = { x: p.x, y: p.y + C.hub, z: p.z }, room = (y: number, el: number, l: number) => l * sim.world.ray(a, { x: a.x + Math.sin(y) * Math.cos(el) * l, y: a.y + Math.sin(el) * l, z: a.z + Math.cos(y) * Math.cos(el) * l }, 0.3); let best = this.yaw, top = -1e9;
+    for (let i = 0; i < 32; i++) { const y = i / 32 * Math.PI * 2, s = Math.min(room(y, 0, 60), room(y - 0.3, 0, 60), room(y + 0.3, 0, 60)) - [-0.3, 0, 0.3].reduce((n, o) => n + room(y + Math.PI + o, 0.35, 25), 0) - Math.abs(angDiff(y, this.yaw)); if (s > top) { top = s; best = y; } }
+    return best;
   }
   /** Swing the view by an angle, critically damped, with a cap on how hard it may pull. */
   private turnTo(yaw: number, pitch: number, wy: number, wp: number, dt: number) {

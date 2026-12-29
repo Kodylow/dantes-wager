@@ -6,7 +6,7 @@ import { angDiff, clamp } from '../../sim/math.ts';
 import { makeFigure, type Rig } from '../characters.ts';
 import type { Rail } from '../camera.ts';
 import type { OnScreen } from '../props/types.ts';
-import { alike, frame, type Frame, headOf, headroom, mixV, placeOf, project, shotLength, speaker } from './film.ts';
+import { alike, frame, type Frame, headOf, headroom, mixV, placeOf, project, shotLength, speaker, unbroken } from './film.ts';
 import { CastLights } from './lights.ts';
 
 /** What the director may ask of the rest of the game. */
@@ -100,7 +100,7 @@ export class Director {
 
   private cut(i: number) {
     const b = this.phase === 'roll' && i === this.i + 1 ? this.shot : null, x = this.s!.shots[i], step = this.step, end = b ? frame(b, Math.min(1, this.t / shotLength(b))) : null;
-    this.joined = b && end && !x.film?.cut && alike(b, x) ? { eye: mixV(end.eye, end.look, step), look: end.look, fov: b.fov ?? 42 } : null;
+    this.joined = b && end && !x.film?.cut && unbroken(b, x) && alike(b, x) ? { eye: mixV(end.eye, end.look, step), look: end.look, fov: b.fov ?? 42 } : null;
     this.i = i; this.t = 0; this.phase = 'roll'; const s = this.shot, f = frame(s, 0); if (!this.joined) this.lights.set(f.eye, f.look, s.film);
     for (const a of this.troupe.values()) a.rig.root.visible = false;
     for (const c of s.cast ?? []) {

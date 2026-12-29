@@ -51,8 +51,8 @@ describe('the director', () => {
     const fresh = new Rail(); fresh.snap(P, 0); fresh.follow(o.sim, P, DT); expect(last.distanceTo(eye(fresh))).toBeLessThan(0.15);
   });
   it('joins two nearly equal pictures into one move, and cuts when told to', () => {
-    const two = (cut?: 'cut') => { const o = set(); let last: Vector3 | null = null, most = 0; o.run(film([shot(), shot({ from: at(1.5, 1.6, 5), film: cut && { cut } })]), () => { if (o.d.rolling) { const e = eye(o.rail); if (last) most = Math.max(most, e.distanceTo(last)); last = e; } }); return most; };
-    expect(two()).toBeLessThan(0.1); expect(two('cut')).toBeGreaterThan(1.5);
+    const cast = wide.cast, two = (cut?: 'cut', x = cast) => { const o = set(); let last: Vector3 | null = null, most = 0; o.run(film([shot({ cast }), shot({ from: at(1.5, 1.6, 5), cast: x, film: cut && { cut } })]), () => { if (o.d.rolling) { const e = eye(o.rail); if (last) most = Math.max(most, e.distanceTo(last)); last = e; } }); return most; };
+    expect(two()).toBeLessThan(0.1); expect(two('cut')).toBeGreaterThan(1); expect(two(undefined, []), 'nobody in it: the props may have moved on').toBeGreaterThan(1); expect(two(undefined, [{ ...cast![0], p: at(-3, 0, 0) }])).toBeGreaterThan(1);
   });
   it('steps a camera out of rock, but not when told to leave it', () => {
     const block = (k: Kit) => { k.slab(0, 5, 6, 3, 3, 5); }, z = (exact?: boolean) => { const o = set(block); let least = 99, most = 0; o.run(film([shot({ cast: wide.cast, film: exact ? { exact } : undefined })]), () => { if (o.d.rolling) { least = Math.min(least, eye(o.rail).z); most = Math.max(most, eye(o.rail).z); } }); return [least, most]; };

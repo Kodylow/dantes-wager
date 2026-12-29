@@ -4,7 +4,7 @@
 - **Light.** A key from the side and a rim from behind that only the cast can feel. They are set per shot, on the side the level's own light comes from.
 - **Pace.** A shot lasts `dur`, or as long as its line needs at 2.9 words a second, whichever is longer. Props get `scene.u` for the real length.
 - **Moves.** A move round one subject follows an arc. Heads the top bar would shave get air. A camera inside a visible solid steps out along its own view.
-- **Cuts.** Two shots in a row with nearly the same picture are joined into one long take. Anyone who stands still between shots turns on their feet; walkers are in stride and cloth has settled when the shot begins.
+- **Cuts.** Two shots in a row with nearly the same picture, and the same people in the same places, are joined into one long take. Anyone who stands still between shots turns on their feet; walkers are in stride and cloth has settled when the shot begins.
 - **In and out.** Play closes to black and the scene opens. If Dante ends the scene where the player stands, the camera walks back to the shoulder with no cut.
 - **Questions.** The last shot goes on creeping in until the player answers.
 

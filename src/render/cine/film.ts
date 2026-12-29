@@ -5,7 +5,8 @@ import { angDiff, clamp, lerp } from '../../sim/math.ts';
 /** What a shot may ask of the camera crew. All of it is optional: a plain shot is already lit, paced and kept out of the rock. */
 export interface Film {
   /** How this shot is reached. `dip` goes through black, for a change of time or place. `cut` is a straight cut whatever the pictures are.
-   *  Left out: a straight cut, unless the new picture is nearly the old one. That would look like a mistake, so the camera moves across and it becomes one long take. */
+   *  Left out: a straight cut, unless the new picture is nearly the old one with the same people standing in the same places.
+   *  That would look like a mistake, so the camera moves across and it becomes one long take. */
   cut?: 'cut' | 'dip';
   /** Hand-held sway: 0 a tripod, 1 the usual breath, 2 to 3 fear. */
   hand?: number;
@@ -50,6 +51,10 @@ export function alike(b: Shot, x: Shot): { turn: number; size: number } | null {
   const turn = Math.abs(angDiff(Math.atan2(g.eye.x - g.look.x, g.eye.z - g.look.z), Math.atan2(f.eye.x - f.look.x, f.eye.z - f.look.z))) * 180 / Math.PI, size = rb * z(x) / (ra * z(b) || 1);
   return len(f.look, g.look) < 0.25 * Math.min(ra, rb) && turn < 25 && size < 1.4 && size > 1 / 1.4 ? { turn, size } : null;
 }
+
+/** True when the same people are in both shots and stand at the second's start where the first left them, so nothing gives a hidden change of time away.
+ *  A shot with no cast is the props' own, and they may have changed everything at the cut. */
+export function unbroken(b: Shot, x: Shot) { const n = x.cast?.length; return !!n && n === b.cast?.length && x.cast!.every(c => { const o = b.cast!.find(q => same(q.who, c.who)); return !!o && len(placeOf(o, 1), c.p) < 0.6; }); }
 
 /** Head height of those who are not the size of a man, or whose head is no use to frame by. */
 const HEAD: Record<string, number> = { minos: 4.6, charon: 2.2, plutus: 3.3, malacoda: 2.6, geryon: 0, vigna: 0, pier: 0, ulysses: 0, diomed: 0, hound: 0, antaeus: 0, lucifer: 0, satan: 0, dis: 0, bertran: 0 };

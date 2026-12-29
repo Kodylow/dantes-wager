@@ -4,7 +4,7 @@ import type { Scene } from '../../story/types.ts';
 import type { Level, V3 } from '../../sim/types.ts';
 import { World } from '../../sim/world.ts';
 import { angDiff } from '../../sim/math.ts';
-import { alike, frame, headOf, PAGE, placeOf, project, shotLength, speaker } from './film.ts';
+import { alike, frame, headOf, PAGE, placeOf, project, shotLength, speaker, unbroken } from './film.ts';
 
 export interface Note { scene: string; shot: number; what: string }
 const FLOAT = new Set(['francesca', 'paolo', 'geryon', 'semiramis', 'lucifer', 'antaeus', 'pier', 'vigna', 'ulysses', 'diomed']), MASKED = new Set(['dante', 'charon', 'hound', 'geryon', 'pier', 'vigna', 'ulysses', 'diomed', 'lucifer', 'plutus', 'malacoda', 'minos', 'shade', 'umbra', 'brute', 'archer', 'bertran']);
@@ -29,7 +29,7 @@ export function review(l: Level, scenes: Scene[]): Note[] {
     }
     if (x.cast?.length && !x.cast.some(c => { const p = placeOf(c, 0.5), v = project(mid, fov, asp, { x: p.x, y: p.y + (headOf(c) ?? 1), z: p.z }); return v.z > 0 && Math.abs(v.x) < 1.05 && v.y < 1.05 && v.y > -1; })) say('none of the cast is in the picture');
     const b = s.shots[i - 1], j = b && x.film?.cut !== 'dip' ? alike(b, x) : null;
-    if (j && (Math.hypot(frame(b, 1).eye.x - x.from.x, frame(b, 1).eye.y - x.from.y, frame(b, 1).eye.z - x.from.z) > 0.4)) say(`nearly the same picture as shot ${i - 1} (${Math.round(j.turn)} degrees round, ${j.size.toFixed(2)} times the size); ${x.film?.cut === 'cut' ? 'it will jump' : 'the director joins them into one take'}`);
+    if (j && (Math.hypot(frame(b, 1).eye.x - x.from.x, frame(b, 1).eye.y - x.from.y, frame(b, 1).eye.z - x.from.z) > 0.4)) say(`nearly the same picture as shot ${i - 1} (${Math.round(j.turn)} degrees round, ${j.size.toFixed(2)} times the size); ${x.film?.cut === 'cut' || !unbroken(b, x) ? "it will jump: change the angle or size, or use cut: 'dip' if time has passed" : 'the director joins them into one take'}`);
   });
   return out;
 }
