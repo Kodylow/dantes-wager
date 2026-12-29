@@ -1,5 +1,7 @@
 # Guardians
 
+> The bar changed on 29 December 2026: see [BOSSES.md](BOSSES.md) for the great fights, and [NIMROD.md](NIMROD.md) for the first. What follows describes the five as they stand now; their rules hold until each is remade.
+
 Five beings met as the poem meets them. None has a health bar. Each is won by **the right act**, and each asks the player to unlearn hitting things.
 
 | Guardian | Level | Hitting him | The right act | Length |
