@@ -125,7 +125,7 @@ export class Guardians implements Host {
   }
   /** The guardian being faced now, if any. */
   get active(): Guardian | null { return this.all.find(g => this.awake.has(g) && !g.won) ?? null; }
-  get pose() { return this.active?.pose ?? null; }
+  get carry() { return this.active?.carry ?? null; }
   get camera() { return this.active?.camera ?? null; }
   prompt(): Trigger | null { const g = this.active, t = g?.prompt(this); return g && t ? { id: `${g.spec.id}.prompt`, interact: t, actions: [] } : null; }
   advise(skill: number, n: number): Input | null { return this.player.state === 'dead' ? { ...NO_INPUT } : this.active?.advise(this, skill, n) ?? null; }

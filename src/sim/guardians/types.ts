@@ -56,7 +56,7 @@ export interface CameraHint { dist?: number; height?: number; fov?: number; roll
   /** A staged shot: where the lens is and what it looks at, in the world. While given, it takes the picture from the play camera and gives it back smoothly. `cut`: a new number is a hard cut. */
   shot?: { eye: V3; at: V3; fov: number; cut?: number } }
 /** What the player's body is doing while a guardian carries it: the id of a beat, seconds into it, how long it runs, and whether it still waits for a button. */
-export interface Pose { id: string; t: number; dur: number; waits: boolean }
+export interface Carry { id: string; t: number; dur: number; waits: boolean }
 /** Beats for sound, effects and picture. `what` is listed per guardian in docs/GUARDIANS.md. */
 export interface GuardianEvent { id: string; kind: GuardianKind; what: string; p: V3; k?: number }
 
@@ -114,7 +114,7 @@ export interface Guardian {
   won: boolean;
   camera: CameraHint | null;
   /** Set while it carries the player through a staged beat. */
-  pose?: Pose | null;
+  carry?: Carry | null;
   /** Its body as collision. Skin 'none': the rig draws it. Present even while it sleeps. */
   solids: Solid[];
   /** One tick, after the player has moved. Only called while awake, and not during cutscenes, hit-stop or death. */

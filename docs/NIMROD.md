@@ -23,7 +23,7 @@ He stands sixty metres tall, waist-deep in the well of Inferno 31, and he is als
 4. **babel**. The tower erupts out of the well round him (`g.tower`, 0 to 1). Dante runs the ramp (`RAMP`) while it falls away behind (`g.fallen`, in stones) and a new fist of burning brick punches through the wall.
 5. **horn**. The unfinished crown, face to face with him. Dante shelters from the blast, leaps to the strap and cuts it (`strap`), swings on the horn and turns it into Nimrod's own mouth as he draws breath (`ruin`). The blast goes in. Every wound bursts. The tower falls (`g.ruin`, 0 to 1). What is left is buried to the breast, babbling.
 
-`g.frame` is where his body should be this tick (both wrists, breast, gaze, jaw, horn); `g.wounds` how far each wound is open; `g.act` the blow in progress; `g.ride` and `g.pose` what Dante is doing on him.
+`g.frame` is where his body should be this tick (both wrists, breast, gaze, jaw, horn); `g.wounds` how far each wound is open; `g.act` the blow in progress; `g.ride` and `g.carry` (also `sim.guardians.carry`) what Dante is doing on him.
 Events (`GuardianEvent.what`) are every `h.cue(...)` in the rules, plus `<ride>-<beat>`, `<act>-tell` and `phase-<name>`.
 
 ## Seeing it
