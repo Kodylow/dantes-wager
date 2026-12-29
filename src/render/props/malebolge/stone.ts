@@ -6,7 +6,7 @@ import { CLIFFS, ENDS, MOVED, PLAIN, STONES } from '../../../levels/malebolge/dr
 import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, STOLEN, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 import { cragMaterial, DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
-import { cliff, crags } from './stone-cliff.ts';
+import { cliff, crags, face } from './stone-cliff.ts';
 import { CORE, courses } from './stone-climb.ts';
 import { bend, vista } from './stone-vista.ts';
 
@@ -25,24 +25,33 @@ const fair = (s: Solid) => s.skin === 'marble' && s.c.z < ditch(10).za;
 /** One solid. `far` gives the same rock in a tenth of the triangles, without holds or rubble. */
 function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = false) {
   const { x: hx, y: hy, z: hz } = s.h, H = hy * 2, top = s.c.y + hy, bot = s.c.y - hy, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), small = Math.min(hx, hz);
-  const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb && !far ? 1 : 0, cut = !far && (climb || skin === 'masonry' && H >= 1.4 && small >= 0.55 || skin === 'rock' && H >= 0.5 && H < 4.5 && small >= 0.55), course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
+  const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb && !far ? 1 : 0, cut = !far && (climb || skin === 'masonry' && H >= 0.6 && small >= 0.55 || skin === 'rock' && H >= 0.5 && H < 4.5 && small >= 0.55), course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
   const held = near.some(q => q !== s && Math.abs(q.c.y + q.h.y - bot) < 0.7 && inside(q, s.c.x, q.c.y, s.c.z, 0.3)), keel = !cut && H < 4 && !held && small >= 1 && skin !== 'earth' ? Math.min(3, small * 1.1) : 0;
-  const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.3 : 0.95, gx = lines(hx, cell, far), gz = lines(hz, cell, far);
+  const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.3 : 0.95, dike = H > 20 && small > 5 && !climb && skin === 'rock' && hx > 5, living = skin === 'rock' && !climb && H > 5, gx = lines(hx, dike ? 1.05 : cell, far), gz = dike && !far ? lines(hz, cell).flatMap((v, i, l) => i === 2 ? [v, -hz + 0.9] : i === l.length - 3 ? [hz - 0.9, v] : [v]) : lines(hz, cell, far);
   const gy: number[] = [0]; for (let d = far ? 0.5 : 0.13, st = far ? 3 : 0.24; d < H; d += st, st = Math.min(st * 1.6, far ? 7 : small > 20 ? 4 : small > 6 ? 2.8 : 2.2)) gy.push(d); if (H - gy[gy.length - 1] < 0.1) gy.pop(); gy.push(H);
   // How far a point is pushed in from the box: lips are chipped, beds jut and recede, and old piers are gnawed thin far below.
+  const blocked = (x: number, z: number, y: number) => near.some(q => q !== s && inside(q, x, y, z, 0.5));
   const inset = (x: number, d: number, z: number) => {
     const y = top - d, lip = smooth(0.5, 0, d), chip = Math.max(0, noise(x * 1.7, y * 0.8 + 9, z * 1.7) - 0.42) * 0.62, bed = Math.floor((y + noise(x * 0.3, 0, z * 0.3) * 1.1) * 1.6);
     const jut = (hash(bed, H < 6 ? 0 : id, 5) - 0.55) * 0.34 + (noise(x * 0.8, y * 0.7, z * 0.8) - 0.5) * 0.3, big = climb || H < 6 ? 0 : smooth(2.2, 9, d) * Math.pow(noise(x * 0.21, y * 0.09, z * 0.21), 1.5) * Math.min(2.6, small * 0.42);
     return clamp((lip * (0.02 + chip) + (1 - lip) * jut) * rough, -0.2, 0.32) + big + (cut && d > 0.01 ? CORE : 0);
   };
+  /** A dike's long edge is no ruled line: bitten in at the lip, and under it shoulders of rock stand out. Living rock has clefts and beds, as the cliffs have. */
+  const shape = (u: number, d: number, side: number, out: boolean) => {
+    let i = living ? smooth(0.8, 3.4, d) * Math.min(1.1, face(u, top - d, id + side, 0.28) * 0.36) : 0; if (!dike || side > 1 || !out) return i;
+    const q = noise(u * 0.23, id, side + 3), k = noise(u * 0.9, id, side); i += smooth(1.5, 0, d) * (smooth(0.42, 0.8, k) * 0.42 + smooth(0.6, 0.8, noise(u * 2.3, side, id)) * 0.12);
+    return i - smooth(0.2, 0.55, d) * smooth(4.5, 1.3, d) * smooth(0.45, 0.66, q) * (0.35 + k * 1.1);
+  };
   const put = (lx: number, d: number, lz: number, wear: number) => {
     const bx = s.c.x + lx * cos + lz * sin, bz = s.c.z - lx * sin + lz * cos; let y = top - d, k = 1;
     if (d > H) { const t = (d - H) / keel; k = 1 - 0.78 * Math.pow(t, 1.4); y -= t * noise(bx * 0.6, 3, bz * 0.6) * keel * 0.5; }
-    const ex = hx - Math.abs(lx) < 1e-4, ez = hz - Math.abs(lz) < 1e-4, i = ex || ez ? inset(bx, Math.min(d, H + 1), bz) : 0, py = Math.min(y, top) - 0.5, meet = (ax: number, az: number) => H < 6 && near.some(q => q !== s && inside(q, bx + (ax * cos + az * sin) * 0.12, py, bz + (-ax * sin + az * cos) * 0.12));
+    const ex = hx - Math.abs(lx) < 1e-4, ez = hz - Math.abs(lz) < 1e-4, i0 = ex || ez ? inset(bx, Math.min(d, H + 1), bz) : 0, py = Math.min(y, top) - 0.5, meet = (ax: number, az: number) => H < 6 && near.some(q => q !== s && inside(q, bx + (ax * cos + az * sin) * 0.12, py, bz + (-ax * sin + az * cos) * 0.12)), i = i0 + (ex !== ez ? shape(ex ? bz : bx, d, ez ? (lz > 0 ? 0 : 1) : lx > 0 ? 2 : 3, ez && !blocked(bx, bz + Math.sign(lz) * 0.9, top - Math.min(d, 2))) : 0);
     // Corners of living rock have fallen away below the lip.
     const bite = (from: number, sx: number, sz: number) => H > 5 && small > 1.2 && !cut && skin === 'rock' ? smooth(1, 3.2, d) * smooth(0.42, 0.75, noise(s.c.x + sx * 7.3, y * 0.24, s.c.z + sz * 5.1)) * smooth(2.4, 0, from) * Math.min(2, small * 0.45) : 0, by = ex || ez ? bite(ex && ez ? 0 : ex ? hz - Math.abs(lz) : hx - Math.abs(lx), Math.sign(lx), Math.sign(lz)) : 0; if (by) { if (ex) lx -= Math.sign(lx) * by; if (ez) lz -= Math.sign(lz) * by; }
     if (ex && !meet(Math.sign(lx), 0)) lx -= Math.sign(lx) * i; if (ez && !meet(0, Math.sign(lz))) lz -= Math.sign(lz) * i;
     if (d === 0) y += ex || ez ? -0.045 * noise(bx * 1.3, 1, bz * 1.3) : (noise(bx * 0.9, 2, bz * 0.9) - 0.55) * 0.075;
+    // Pieces of the lip have broken off, a hand deep at the very edge and nothing a stride in from it.
+    if (dike && d < 0.5 && !ex) { const from = hz - Math.abs(lz); if (from < 0.95 && !blocked(bx, bz + Math.sign(lz) * 0.9, top - 1)) y -= smooth(1, 0, from) * (smooth(0.46, 0.7, noise(bx * 0.42, id, lz > 0 ? 7 : 8)) * 0.42 + smooth(0.5, 0.8, noise(bx * 1.6, id, lz > 0 ? 4 : 5)) * 0.14); }
     // Deep faces lose their grid, so the facets break like stone and not like tiles.
     if (d > 1 && d < H - 0.5 && !climb && ex !== ez) { const j = (hash(Math.round(bx * 9), Math.round(d * 9), Math.round(bz * 9)) - 0.5) * cell * 0.75; if (ez) lx += j; else lz += j; y += (hash(Math.round(bz * 9), Math.round(d * 9), Math.round(bx * 9)) - 0.5) * Math.min(1.5, d * 0.45); }
     lx *= k; lz *= k; return o.vert(s.c.x + lx * cos + lz * sin, y, s.c.z - lx * sin + lz * cos, tint, wear, climb, course, Math.max(0, d - 1) * (skin === 'earth' ? 0 : 1));
@@ -91,7 +100,7 @@ function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: 
   for (const e of [-1, 1]) for (let x = s.c.x - s.h.x + 1.5, i = 0; x < s.c.x + s.h.x - 3; i++) {
     const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 3 + a * a * 11, z = s.c.z + e * s.h.z, m = x + w * (0.12 + b * 0.76), out = (0.35 + c * 1.3) * Math.min(1.15, 0.5 + w / 9), d = 0.35 + b * 1.1, foot = 7 + a * 8 + b * 5;
     if (clear(m, z + e * out, 1.3) && c > 0.18) buttress(o, x, w, z, e, out, top - d, foot, hash(i, id, 41 + e) * 900 | 0, far);
-    if (!far && a > 0.35) { const l = 0.9 + b * 2.6, h = 0.09 + c * 0.13, z1 = z - e * (0.1 + c * 0.12), z2 = z - e * (0.6 + a * 0.6), x1 = x + b * 0.8; if (clear(x1 + l / 2, z, 0.8)) shard(fine, [[x1, top - 0.1, z1], [x1 + l, top - 0.1, z1], [x1 + l * 0.94, top - 0.1, z2], [x1 + 0.15, top - 0.1, z2], [x1 + 0.12, top + h, z1 - e * 0.05], [x1 + l * 0.9, top + h * 0.75, z1 - e * 0.05], [x1 + l * 0.86, top + h * 0.8, z2 + e * 0.07], [x1 + 0.25, top + h * 0.9, z2 + e * 0.07]], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [0, 0, 0, 0, 0.9, 0.9, 0.6, 0.6], 0); }
+    if (!far && a > 0.35) { const l = 0.9 + b * 2.6, h = 0.09 + c * 0.13 + (b > 0.6 ? 0.22 * a : 0), z1 = z - e * (0.1 + c * 0.12), z2 = z - e * (0.6 + a * 0.6), x1 = x + b * 0.8; if (clear(x1 + l / 2, z, 0.8)) shard(fine, [[x1, top - 0.1, z1], [x1 + l, top - 0.1, z1], [x1 + l * 0.94, top - 0.1, z2], [x1 + 0.15, top - 0.1, z2], [x1 + 0.12, top + h, z1 - e * 0.05], [x1 + l * 0.9, top + h * 0.75, z1 - e * 0.05], [x1 + l * 0.86, top + h * 0.8, z2 + e * 0.07], [x1 + 0.25, top + h * 0.9, z2 + e * 0.07]], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [0, 0, 0, 0, 0.9, 0.9, 0.6, 0.6], 0); }
     x += w * (0.45 + c * 1.3);
   }
 }
@@ -124,8 +133,6 @@ export const stone: PropSet = {
   'malebolge:lie': () => new Group(), 'malebolge:lie-plain': () => new Group(),
   'malebolge:vista': () => { const g = new Group(); for (const o of vista([...STONES, ...ENDS])) if (o.n) g.add(mesh(o.build(), false));
     const far = new Mesh(crags().build(), cragMaterial()); far.name = 'malebolge:crags'; g.add(far);
-    // They stand in front of the plainer ones that every level has, which need not be drawn then.
-    let found = false; far.userData.tick = () => { if (found) return; found = true; let top: Object3D = far; while (top.parent) top = top.parent; for (const q of top.children) { const b = (q as Mesh).geometry?.boundingBox; if (b && b.max.x - b.min.x > 900) q.visible = false; } };
     return g; },
   'malebolge:sinks': () => {
     const g = new Group();
