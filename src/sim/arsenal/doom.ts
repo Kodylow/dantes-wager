@@ -8,7 +8,7 @@ import { T } from '../tuning.ts';
 export type DoomKind = 'wind' | 'fire' | 'water' | 'earth' | 'ice';
 export type DoomPhase = 'let' | 'fall' | 'burst' | 'end';
 export const DOOM = {
-  /** Out of 100. Righteous or not it is God's wrath: in his own, it takes that instead and leaves him calm. */ cost: 45, start: 60,
+  /** Out of 100. Righteous or not it is God's wrath: in his own, it takes that instead and leaves him calm. */ cost: 50, start: 60,
   /** Seconds: when it is let go, how long he stands, when he may guard and strike again. */ at: 0.36, dur: 0.95, guard: 0.62, light: 0.7,
   /** How far off a source of its element may lie. */ far: 6,
   wind: { len: 19, speed: 34, arc: 0.95, dmg: 26, out: 21, up: 6.5, secs: 1.3 },
