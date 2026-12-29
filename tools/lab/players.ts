@@ -9,7 +9,7 @@ export type Kind = typeof KINDS[number];
 export const ABOUT: Record<Kind, string> = {
   expert: 'plays the route cleanly; must always finish',
   novice: 'misses half its parries and answers threats 0.15 s late',
-  sprinter: 'runs past every fight it can',
+  sprinter: 'runs past every fight, and goes back only for one that locks the way',
   wanderer: 'strays from the route, drops off ledges, stands still to look',
   masher: 'follows the route while pressing random buttons',
 };
@@ -29,15 +29,33 @@ class Novice implements Player {
   }
 }
 class Sprinter implements Player {
-  bot: Bot; private sim: Sim;
+  bot: Bot; private sim: Sim; private view: Sim; private seed: number; private hunt: string | null = null; private hunts = 0;
   constructor(sim: Sim, seed: number) {
-    this.sim = sim; const self = this;
+    this.sim = sim; this.seed = seed; const self = this;
     // The bot sees the real sim, minus enemies, until something bars the way.
-    const view: Sim = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] } });
-    this.bot = new Bot(view, EXPERT, seed);
+    this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] } });
+    this.bot = new Bot(this.view, EXPERT, seed);
   }
-  private fights() { return !this.bot || this.bot.stuck > 2.5 || this.sim.level.route[this.bot.i]?.mode === 'fight'; }
-  think() { return { ...this.bot.think(), sprint: true }; }
+  /** Nowhere further to run: the bot stops counting itself stuck once its route is done. */
+  private get arrived() { return this.bot.i >= this.sim.level.route.length; }
+  private fights() { return !!this.bot && (!!this.hunt || this.bot.stuck > 2.5 || this.arrived); }
+  think() {
+    const s = this.sim; if (this.hunt && s.groupCleared(this.hunt)) this.hunt = null;
+    if ((this.bot.stuck > 5 || this.arrived && !s.inCombat) && s.player.state === 'ground' && this.hunts < 8) this.goBack();
+    const last = s.level.route.at(-1); // a fight can carry it off the last point, and the bot stops there for good
+    if (last && this.arrived && !s.inCombat && s.player.state === 'ground' && hdist(last.p, s.player.p) > 1.5) { this.bot = new Bot(this.view, EXPERT, ++this.seed); this.bot.i = s.level.route.length - 1; }
+    // The bot ignores a sleeping enemy, so walk up to the one being hunted.
+    const P = s.player, prey = this.hunt && P.state === 'ground' ? s.enemies.find(e => e.spawn.group === this.hunt && e.state === 'idle' && hdist(e.p, P.p) < 12 && Math.abs(e.p.y - P.p.y) < 1) : undefined;
+    if (prey) { const d = hdist(prey.p, P.p) || 1; return { ...NO_INPUT, mx: (prey.p.x - P.p.x) / d, mz: (prey.p.z - P.p.z) / d, attack: d < 2 && s.tick % 4 < 2 }; }
+    return { ...this.bot.think(), sprint: true };
+  }
+  /** Something is locked: return to the route point nearest a living enemy who holds a trigger shut. */
+  private goBack() {
+    const s = this.sim, held = new Set(s.level.triggers.filter(t => t.cleared && !s.fired.has(t.id)).map(t => t.cleared)), foe = s.enemies.find(e => held.has(e.spawn.group) && e.state !== 'dead' && e.state !== 'dormant'); if (!foe) return;
+    const far = this.bot.i, d = (k: number) => { const w = s.level.route[k].p; return hdist(w, foe.p) + Math.abs(w.y - foe.p.y) * 4; }; let best = 0;
+    for (let k = 0; k <= Math.min(far, s.level.route.length - 1); k++) if (d(k) < d(best)) best = k;
+    this.hunts++; this.hunt = foe.spawn.group; this.bot = new Bot(this.view, EXPERT, ++this.seed); this.bot.i = best;
+  }
 }
 class Wanderer implements Player {
   bot: Bot; private sim: Sim; private seed: number; private r: () => number; private t = 0; private until = 5; private mode: 'route' | 'stray' | 'rest' = 'route'; private dx = 0; private dz = 0; private retries = 0; private far = 0;
@@ -48,7 +66,7 @@ class Wanderer implements Player {
     if (s.inCombat || P.state === 'dead') { if (this.mode !== 'route') this.back(); return this.bot.think(); }
     if (this.mode === 'route') {
       if (this.bot.stuck > 5 && P.state === 'ground' && this.retries < 6) { this.retries++; this.back(this.retries); }
-      if (this.t > this.until && P.state === 'ground') {
+      if (this.t > this.until && P.state === 'ground' && this.retries < 6) {
         this.t = 0; if (this.r() < 0.3) { this.mode = 'rest'; this.until = 2 + this.r() * 5; }
         else { this.mode = 'stray'; this.until = 0.6 + this.r() * 1.8; const a = this.r() * Math.PI * 2; this.dx = Math.cos(a); this.dz = Math.sin(a); }
       } else return this.bot.think();

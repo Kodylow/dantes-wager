@@ -5,6 +5,7 @@ import type { Level } from '../../src/sim/types.ts';
 import { KINDS } from '../../tools/lab/players.ts';
 import { observe, type Run } from '../../tools/lab/observe.ts';
 import { problems, spots, standIn, type Pictures } from '../../tools/lab/problems.ts';
+import { wiring } from '../../tools/lab/wiring.ts';
 import { affected } from '../../tools/lab/affected.ts';
 
 const exit = (z: number, more = {}) => ({ id: 'x', zone: zone(0, 1, z, 4, 4, 4), actions: [{ do: 'next' as const, level: 'end' }], ...more });
@@ -27,6 +28,35 @@ describe('the lab catches a bad level', () => {
   it('a trigger nobody can reach is named', () => { const l = arena(1); expect(says(l, all(l, 1))).toContain('no player ever set off: never'); });
   it('a crash in the sim is broken, not a crash of the lab', () => { const l = gap(); Object.defineProperty(l, 'winds', { get() { throw new Error('boom'); } }); const r = observe(l, 'expert', 1); expect(r.why).toBe('crash'); expect(says(l, [r])).toContain('broken: crash: boom'); });
   it('an impossible number is broken', () => { const l = gap(); l.winds.push({ zone: zone(0, 0, 0, 99, 99, 99), dir: at(NaN, 0, 0), strength: 1, period: 1, on: 1, phase: 0 }); expect(says(l, [observe(l, 'expert', 1)])).toContain('broken: player state is not a number'); });
+});
+describe('what bots walk past', () => {
+  const field = (l: Partial<Level>) => { const k = new Kit(); k.slab(0, 0, -20, 10, 60, 1); for (const z of [-5, -12, -20, -28, -36]) k.go('run', 0, 0, z); return build(k, l); }, scene = (id: string, shots: object[] = [{}]) => ({ id, shots }) as never;
+  it('a checkpoint in mid-air is broken, though the expert never dies', () => {
+    const k = new Kit(); k.slab(0, 0, 0, 4, 10, 1); k.slab(0, 0, -16, 4, 10, 1); k.go('run', 0, 0, -14);
+    const l = build(k, { triggers: [{ id: 'cp', zone: zone(0, 1, -8, 4, 6, 1), actions: [{ do: 'checkpoint' }] }, exit(-20)] }); k.go('run', 0, 0, -20);
+    const plain = observe(l, 'expert', 1), drill = observe(l, 'expert', 1, 240, undefined, true); expect(plain.ok).toBe(true); expect(says(l, [plain])).toContain('a checkpoint was saved over a drop');
+    expect(drill.faults.map(f => f.why)).toContain('dying again and again on return to a checkpoint');
+  });
+  it('a sound checkpoint survives the drill', () => { const l = field({ triggers: [{ id: 'cp', zone: zone(0, 1, -12, 4, 4, 2), actions: [{ do: 'checkpoint' }] }, exit(-36)] }), d = observe(l, 'expert', 1, 240, undefined, true); expect(d.ok, d.why).toBe(true); expect(problems(l, [observe(l, 'expert', 1)], undefined, d).filter(p => p.severity === 'broken')).toEqual([]); });
+  it('an exit that fires at the start is broken', () => { const l = field({ triggers: [{ id: 'x', actions: [{ do: 'next', level: 'end' }] }] }); expect(says(l, [observe(l, 'expert', 1)])).toContain('long before the route does'); });
+  it('an exit to nowhere, and missing, empty or doubled scenes, are named', () => {
+    const l = field({ triggers: [{ id: 'x', actions: [{ do: 'cutscene', id: 'a' }, { do: 'cutscene', id: 'b' }, { do: 'cutscene', id: 'c' }, { do: 'next', level: 'glutony' }] }] }), w = wiring(l, { lust: [scene('a'), scene('b', [])], dis: [scene('a')] }).join('\n');
+    expect(w).toContain('"glutony", which is not a level'); expect(w).toContain('"a" is written 2 times (lust, dis)'); expect(w).toContain('"b" has no shots'); expect(w).toContain('"c" does not exist');
+  });
+  it('a route that stops before the exit, and wind that never blows, are named without running out the clock', () => {
+    expect(observe(field({}), 'expert', 1).why).toBe('the route ends before the exit');
+    const k = new Kit(); k.slab(0, 0, 0, 4, 10, 1); k.slab(0, 0, -20, 4, 10, 1); k.go('gust', 0, 0, -20); expect(observe(build(k, { triggers: [exit(-20)] }), 'expert', 1).why).toBe('waited for wind that never came');
+  });
+  it('a wall stops the wanderer, not the clock', () => { const l = field({ triggers: [exit(-36)] }); l.solids.push({ id: 'w', c: at(0, 5, -16), h: at(9, 6, 1), yaw: 0 }); expect(observe(l, 'wanderer', 1).why).toBe('stuck'); });
+  it('a run that ends in a fall is placed where the player last stood', () => { const l = gap(); expect(observe(l, 'expert', 1, 240).end.y).toBeGreaterThan(-1); });
+  it('a place that kills only one kind of player is still a death spot', () => {
+    const l = field({ triggers: [exit(-36)] }), base = observe(l, 'expert', 1), runs = KINDS.flatMap(kind => Array.from({ length: kind === 'expert' ? 20 : 10 }, (_, i): Run => ({ ...base, kind, seed: i, deaths: kind === 'novice' ? [{ p: at(0, 0, -9), time: 1, point: 1, why: 'w' }] : [] })));
+    expect(says(l, runs)).toContain('death spot near (0, 0, -9)');
+  });
+  it('the sprinter leaves an optional fight alone and returns for a gate', () => {
+    const foes = (z: number) => [{ id: 'e', kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: 'g' }], free = observe(field({ enemies: foes(-14), triggers: [exit(-36)] }), 'sprinter', 1), held = observe(field({ enemies: foes(-14), triggers: [exit(-36, { cleared: 'g' })] }), 'sprinter', 1);
+    expect(free.ok && free.kills === 0).toBe(true); expect(held.ok, held.why).toBe(true); expect(held.kills).toBe(1);
+  });
 });
 describe('pictures', () => {
   const ok = observe(LEVELS.gym, 'expert', 1), view = { name: 'point-1', calls: 10, tris: 10, reached: true, spread: 30 };

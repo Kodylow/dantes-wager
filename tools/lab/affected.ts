@@ -1,4 +1,4 @@
-/** git diff --name-only <base>... | node tools/lab/affected.ts : prints the levels a change can affect, as a JSON list.
+/** git diff --name-only --no-renames <base>... | node tools/lab/affected.ts : prints the levels a change can affect, as a JSON list.
  *  A file that belongs to one level picks that level; prose picks none; anything else picks them all. */
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

@@ -14,11 +14,14 @@ export async function openGame({ port = 5300, width = 960, webgpu = false } = {}
   };
 }
 /** Runs in the page. Plays on from wherever the bot is now to route point `n`, unrendered. Game.ff starts a new bot at point 0 on every call,
- *  which walks back through one-way drops, so one bot is kept for the whole visit. Returns false if it cannot get there. */
-export const playTo = n => {
+ *  which walks back through one-way drops, so one bot is kept for the whole visit. With `stop`, it halts
+ *  at the start of each cutscene, so that it can be photographed with the player where the scene really happens.
+ *  Returns { scene } there, { ok: true } on arrival, or { ok: false } if it cannot get there. */
+export const playTo = ([n, stop]) => {
   const g = window.__g, s = g.sim; if (!window.__bot || window.__botSim !== s) { g.ff(0); window.__bot = g.bot; window.__botSim = s; }
   const bot = window.__bot, end = s.tick + 60 * 1800;
-  while (bot.i < n && s.tick < end && bot.stuck <= 14 && s.deaths <= 25 && !s.done) { if (s.cutscene) { s.endCutscene(); continue; } s.step(bot.think()); }
-  while (s.cutscene) s.endCutscene();
-  g.ff(0); g.bot = bot; return bot.i >= n;
+  let scene = null;
+  while (bot.i < n && s.tick < end && bot.stuck <= 14 && s.deaths <= 25 && !s.done) { if (s.cutscene) { if (stop) { scene = s.cutscene; break; } s.endCutscene(); continue; } s.step(bot.think()); }
+  if (stop && s.cutscene) scene = s.cutscene; else while (s.cutscene) s.endCutscene();
+  g.ff(0); g.bot = bot; return scene ? { scene } : { ok: bot.i >= n };
 };

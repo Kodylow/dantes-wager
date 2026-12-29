@@ -23,10 +23,11 @@ function deathCause(sim: Sim, events: SimEvent[]): string {
   const foe = sim.enemies.filter(e => e.state === 'strike').sort((a, b) => hdist(a.p, P) - hdist(b.p, P))[0];
   return foe && hdist(foe.p, P) < 8 ? `killed by ${foe.spawn.kind}` : 'other hazard';
 }
-export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.seconds, trace?: (s: string) => void): Run {
+/** With `drill`, the player is killed once after every checkpoint, to prove that each one can be played on from. */
+export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.seconds, trace?: (s: string) => void, drill = false): Run {
   const sim = new Sim(level, seed), pl = new PLAYERS[kind](sim, seed);
   const run: Run = { level: level.id, kind, seed, ok: false, why: 'time limit', time: 0, reached: 0, total: level.route.length, end: pos(level.spawn), hash: '', deaths: [], stalls: [], faults: [], hurts: 0, kills: 0, parries: 0, wrath: 0, fired: [], scenes: [], woken: [] };
-  const woken = new Set<string>(), faulty = new Set<string>(); let stood = pos(level.spawn), stalled = false, buried = 0, airborne = 0, last = -1, cuts = 0;
+  const woken = new Set<string>(), faulty = new Set<string>(); let stood = pos(level.spawn), stalled = false, buried = 0, airborne = 0, last = -1, cuts = 0, since = 0, armed = false, forced = 0, felled = false, reborn = -99, again = 0;
   const mark = (why: string, p = pos(sim.player.p)): Mark => ({ p, time: rd(sim.time), point: pl.bot.i, why });
   const say = (m: Mark, what: string) => trace?.(`${m.time.toFixed(1).padStart(7)}s  point ${m.point}  ${what}: ${m.why}  at ${m.p.x}, ${m.p.y}, ${m.p.z}`);
   const fault = (why: string) => { if (faulty.has(why)) return; faulty.add(why); const m = mark(why); run.faults.push(m); say(m, 'FAULT'); };
@@ -40,16 +41,23 @@ export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.s
       }
       if (sim.done) { run.why = 'finished'; run.ok = true; break; }
       if (pl.bot.stuck > LIMITS.stuck) { run.why = 'stuck'; break; }
-      if (sim.deaths > LIMITS.deaths) { run.why = 'too many deaths'; break; }
+      // Waiting where nothing will ever come: say so rather than run out the clock.
+      const here = level.route[pl.bot.i], idle = sim.inCombat ? 0 : sim.time - since;
+      if (!here && idle > 20) { run.why = 'the route ends before the exit'; break; }
+      if (here?.mode === 'gust' && idle > 30 + 3 * Math.max(0, ...level.winds.map(w => w.period))) { run.why = 'waited for wind that never came'; break; }
+      if (sim.deaths - forced > LIMITS.deaths) { run.why = 'too many deaths'; break; }
+      if (armed && sim.player.state === 'ground' && sim.player.t > 0.5) { armed = false; felled = true; forced++; sim.player.p.y = level.killY - 5; }
       const events = sim.step(pl.think()), P = sim.player;
-      if (pl.bot.i !== last) { last = pl.bot.i; run.reached = Math.max(run.reached, last); say(mark(level.route[last]?.mode ?? 'end of route'), 'next'); }
+      if (pl.bot.i !== last) { last = pl.bot.i; since = sim.time; run.reached = Math.max(run.reached, last); say(mark(level.route[last]?.mode ?? 'end of route'), 'next'); }
       for (const e of events) {
-        if (e.t === 'death') { const m = mark(deathCause(sim, events), stood); run.deaths.push(m); say(m, 'DEATH'); }
+        if (e.t === 'checkpoint') { armed = drill; again = 0; const c = sim.checkpoint, g = sim.world.ground(c.x, c.z, c.y + 0.5); if (!g || g.y < c.y - 3) fault('a checkpoint was saved over a drop'); } if (e.t === 'respawn') { reborn = since = sim.time; }
+        if (e.t === 'death' && felled) felled = false;
+        else if (e.t === 'death') { if (sim.time - reborn < 3 && ++again > 1) fault('dying again and again on return to a checkpoint'); const m = mark(deathCause(sim, events), stood); run.deaths.push(m); say(m, 'DEATH'); }
         else if (e.t === 'hurt') run.hurts++; else if (e.t === 'kill') run.kills++; else if (e.t === 'parry') run.parries++; else if (e.t === 'wrath') run.wrath++;
       }
       for (const e of sim.enemies) if (e.state !== 'dormant' && e.state !== 'idle') woken.add(e.id);
       if (P.state === 'ground') stood = pos(P.p);
-      if (pl.bot.stuck > LIMITS.stall) { if (!stalled) { stalled = true; const m = mark(`no progress to ${level.route[pl.bot.i]?.mode ?? 'the exit'}`); run.stalls.push(m); say(m, 'STALL'); } } else stalled = false;
+      if (pl.bot.stuck > LIMITS.stall && here?.mode !== 'gust') { if (!stalled) { stalled = true; const m = mark(`no progress to ${level.route[pl.bot.i]?.mode ?? 'the exit'}`); run.stalls.push(m); say(m, 'STALL'); } } else stalled = false;
       if (![P.p.x, P.p.y, P.p.z, P.vel.x, P.vel.y, P.vel.z, P.hp, P.ire, P.yaw].every(Number.isFinite)) { fault('player state is not a number'); run.why = 'fault'; break; }
       if (sim.enemies.some(e => !Number.isFinite(e.p.x + e.p.y + e.p.z + e.hp))) { fault('enemy state is not a number'); run.why = 'fault'; break; }
       if (P.hp > T.hp + 1e-6) fault('health above the maximum');
@@ -57,6 +65,6 @@ export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.s
       airborne = P.state === 'air' ? airborne + DT : 0; if (airborne > 10) fault('in the air for ten seconds');
     }
   } catch (e) { fault(`crash: ${e instanceof Error ? e.message : e}`); run.why = 'crash'; }
-  run.time = rd(sim.tick * DT); run.end = pos(sim.player.p); run.hash = sim.hash(); run.fired = [...sim.fired]; run.woken = [...woken]; run.scenes = [...new Set(run.scenes)];
+  run.time = rd(sim.tick * DT); run.end = ['air', 'dead'].includes(sim.player.state) ? stood : pos(sim.player.p); run.hash = sim.hash(); run.fired = [...sim.fired]; run.woken = [...woken]; run.scenes = [...new Set(run.scenes)];
   trace?.(`${run.why} after ${run.time}s, ${run.deaths.length} deaths, point ${run.reached}/${run.total}`); return run;
 }

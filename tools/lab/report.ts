@@ -1,12 +1,12 @@
 /** node tools/lab/report.ts [level,level|all] [--in shots/lab]
- *  Reads runs-*.json and pictures-*.json and writes report.md, problems.json and a self-contained index.html beside them.
+ *  Reads runs-*.json, drill-*.json and pictures-*.json and writes report.md, problems.json and a self-contained index.html beside them.
  *  Exits 1 when anything is broken or when a level asked for has no results: missing evidence is not a pass. */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { LEVELS } from '../../src/levels/index.ts';
 import type { Level } from '../../src/sim/types.ts';
 import { ABOUT, KINDS } from './players.ts';
 import type { Run } from './observe.ts';
-import { BUDGET, problems, spots, standIn, type Pictures, type Problem } from './problems.ts';
+import { BUDGET, NEED, problems, spots, standIn, type Pictures, type Problem } from './problems.ts';
 import { flag, levelsFrom } from './args.ts';
 
 const ids = levelsFrom(process.argv[2]?.startsWith('--') ? 'all' : process.argv[2]), dir = flag('in', 'shots/lab');
@@ -26,9 +26,11 @@ function map(l: Level, runs: Run[]): string {
 const all: Problem[] = [], rows: string[] = [], cards: string[] = [], bits: string[] = [];
 for (const id of ids) {
   const l = LEVELS[id], runs = read<Run[]>(`runs-${id}.json`) ?? [], pics = read<Pictures>(`pictures-${id}.json`), mine: Problem[] = [];
-  for (const k of KINDS) if (!runs.some(r => r.kind === k)) mine.push({ level: id, severity: 'broken', text: `no ${k} runs were recorded, so this level is not proven` });
+  const drill = read<Run>(`drill-${id}.json`);
+  for (const k of KINDS) { const n = runs.filter(r => r.kind === k).length; if (n < NEED[k]) mine.push({ level: id, severity: 'broken', text: `only ${n} ${k} runs were recorded, and ${NEED[k]} are needed to prove a level` }); }
+  if (!drill) mine.push({ level: id, severity: 'broken', text: 'the checkpoints were not tested' });
   if (!pics) mine.push({ level: id, severity: 'broken', text: 'no pictures were recorded, so draw calls are unknown' });
-  mine.push(...problems(l, runs, pics)); all.push(...mine);
+  mine.push(...problems(l, runs, pics, drill)); all.push(...mine);
   const worst = pics ? Math.max(0, ...pics.views.map(v => v.calls)) : null, broken = mine.some(p => p.severity === 'broken'), stub = standIn(l);
   rows.push(`| ${broken ? '❌' : stub ? '⬜ not built:' : mine.length ? '⚠️' : '✅'} ${id} | ${KINDS.map(k => { const c = card(runs, k); return `${c.ok}/${c.n}`; }).join(' | ')} | ${clock(card(runs, 'expert').time)} | ${runs.reduce((a, r) => a + r.deaths.length, 0)} | ${worst ?? '?'} |`);
   bits.push(`<a href="#${id}" class="${broken ? 'bad' : stub ? 'stub' : mine.length ? 'look' : 'ok'}">${esc(id)}</a>`);

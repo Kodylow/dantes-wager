@@ -12,14 +12,14 @@ Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--p
 |---|---|
 | expert | the route, cleanly; must finish on every seed |
 | novice | misses half the parries, answers threats 0.15 s late |
-| sprinter | runs past every fight it can |
+| sprinter | runs past every fight, and goes back only for one that locks the way |
 | wanderer | strays, drops off ledges under 4 m, stands still to look |
 | masher | the route, with random buttons |
 
-**Broken** fails the checks: an expert run that does not finish, a crash, a bad number, a player inside stone or falling for ten seconds, a run that does not repeat exactly, an error in the browser, or missing results.
-**To look at** never fails: other players giving up, places where a fifth of runs die or lose five seconds, triggers and enemies nobody meets, views over 300 draw calls or 1.2M triangles, blank pictures, points the camera could not reach.
+**Broken** fails the checks: an expert run that does not finish, a crash, a bad number, a player inside stone or falling for ten seconds, a run that does not repeat exactly, an error in the browser, an exit to a level that does not exist or that fires long before the route ends, a cutscene that is missing, empty or written twice, a checkpoint the expert cannot play on from after dying there, or fewer runs than it takes to prove a level.
+**To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 300 draw calls or 1.2M triangles, blank pictures, points the camera could not reach.
 
-Every problem carries a command that replays that exact run with a timeline. Coordinates are where the player last stood, not where they landed.
+A problem found by a bot carries a command that replays that exact run with a timeline. A level with under five route points is shown as not built. Coordinates are where the player last stood, not where they landed.
 
 On GitHub, a pull request that touches one level plays that level; a shared change plays all of them. The table is in the run's summary, and `playtest-report` holds the page.
 

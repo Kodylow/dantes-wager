@@ -30,7 +30,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -n "$BASE" ]; then git diff --name-only "$BASE...HEAD" > /tmp/changed; else echo package.json > /tmp/changed; fi
+          if [ -n "$BASE" ]; then git diff --name-only --no-renames "$BASE...HEAD" > /tmp/changed; else echo package.json > /tmp/changed; fi
           levels=$(node tools/lab/affected.ts < /tmp/changed); echo "levels=$levels" | tee -a "$GITHUB_OUTPUT"
       - run: npm run check
       - run: npm run build
