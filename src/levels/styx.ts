@@ -145,7 +145,7 @@ k.go('fight', -84, 3, -304); k.go('interact', -93.6, 3, -294); k.go('run', -90, 
 // --- dressing ------------------------------------------------------------------------------------------------------
 k.prop('styx.world', 0, 0, 0);
 
-const MOOD: Mood = { sky: 0x0b0a0f, fog: 0x17141b, fogDensity: 0.0105, key: 0xb9b4d2, keyDir: v(0.55, 0.62, 0.35), ambient: 0x4b4a60, accent: 0x2a1512, weather: 'none' };
+const MOOD: Mood = { sky: 0x0b0a0f, fog: 0x17141b, fogDensity: 0.0095, key: 0xf2ecff, keyDir: v(-0.55, 0.8, 0.2), ambient: 0x7c80a6, accent: 0x4a2a24, weather: 'none' };
 const say = (text: string) => ({ do: 'hint' as const, text }), goal = (text: string) => ({ do: 'objective' as const, text }), save = { do: 'checkpoint' as const };
 export default level(k, {
   id: 'styx', title: 'The Styx and the Walls of Dis', canto: 'Cantos VII–IX', mood: MOOD, spawn: at(0, 42, 60), yaw: 0, killY: -12, enemies,

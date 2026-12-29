@@ -21,7 +21,7 @@ const hold = [on('dante', 29.3, -5.2, -119.5, NORTH), on('virgil', 31.2, -5.2, -
 const sullen: Shot[] = [
   { dur: 8, from: v(27, -2.6, -110.5), to: v(28, -3.1, -112.5), look: v(30.4, -4.2, -121), fov: 44, cast: hold, line: say('virgil', 7, 118, 119, 'Beneath the water people are who sigh And make this water bubble at the surface,') },
   { dur: 9, from: v(52, -5.4, -99), to: v(54.5, -5.8, -102.5), look: v(63, -6.2, -112), fov: 46, line: say('the sullen', 7, 121, 122, 'We sullen were In the sweet air, which by the sun is gladdened,') },
-  { dur: 9, from: v(59, -7.6, -105), to: v(59.6, -7, -106), look: v(62, -4.4, -111), lookTo: v(62, -1, -111), fov: 42, line: say('the sullen', 7, 123, 124, 'Bearing within ourselves the sluggish reek; Now we are sullen in this sable mire.') },
+  { dur: 9, from: v(59.2, -8, -105), to: v(59.5, -7.7, -105.4), look: v(61.2, -7.5, -109.5), lookTo: v(61.4, -5.8, -109.5), fov: 48, line: say('the sullen', 7, 123, 124, 'Bearing within ourselves the sluggish reek; Now we are sullen in this sable mire.') },
   { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 36, cast: [on('dante', 29.3, -5.2, -119.5, NORTH, 'kneel'), hold[1]], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
 ];
 
@@ -29,16 +29,16 @@ const crown = [on('dante', 11.2, 34, -213.6, NORTH), on('virgil', 12.9, 34, -212
 const phlegyas: Shot[] = [
   { dur: 8, from: v(21, 37.4, -198), to: v(19.6, 37.2, -199.5), look: v(-14, 31, -246), fov: 48, cast: [on('dante', 10.6, 34, -207, face(-1, -1)), on('virgil', 12.4, 34, -208, face(-1, -1), 'point')], line: say('dante', 8, 4, 5, 'By reason of two flamelets we saw placed there, And from afar another answer them,') },
   { dur: 7, from: v(3, 2.6, -221), to: v(4, 2.8, -222), look: v(12, 1.5, -290), lookTo: v(12, 2, -238), fov: 40, line: say('dante', 8, 13, 14, 'Cord never shot an arrow from itself That sped away athwart the air so swift,') },
-  { dur: 5, from: v(18.6, 1.7, -233.5), to: v(18, 1.9, -232.6), look: v(12, 4.4, -226), fov: 40, line: say('phlegyas', 8, 18, 18, 'Now art thou arrived, fell soul?') },
+  { dur: 5, from: v(9.2, 2.5, -231.4), to: v(9.6, 2.5, -230.4), look: v(12.3, 4.5, -225), fov: 40, line: say('phlegyas', 8, 18, 18, 'Now art thou arrived, fell soul?') },
   { dur: 7, from: v(14.6, 37.4, -207.6), to: v(14, 37, -208.4), look: v(11.6, 30, -226), fov: 42, cast: crown, line: say('virgil', 8, 19, 20, 'Phlegyas, Phlegyas, thou criest out in vain For this once,') },
 ];
 
 const D = on('dante', 10.6, 1.2, -238, WEST), V = on('virgil', 12.4, 1.2, -236.6, WEST);
 const argenti: Shot[] = [
   { dur: 8, from: v(-9, 4.6, -252), to: v(-6, 3.8, -249), look: v(12, 2, -236), fov: 42, cast: [D, V], line: say('dante', 8, 31, 32, 'While we were running through the dead canal, Uprose in front of me one full of mire,') },
-  { dur: 6, from: v(14.4, 3.6, -240.6), to: v(13.8, 3.5, -240.2), look: v(6.6, 2, -237.6), fov: 40, cast: [D, V, on('argenti', 6.2, -0.9, -237.8, EAST, 'reach', v(6.35, 0.75, -237.8))], line: say('argenti', 8, 33, 33, 'Who ’rt thou that comest ere the hour?') },
-  { dur: 7, from: v(2.6, 1.3, -240.4), to: v(3, 1.4, -240), look: v(10.4, 2.4, -237.6), fov: 38, cast: [D, V, on('argenti', 6.35, 0.75, -237.8, EAST, 'reach')], line: say('dante', 8, 37, 38, 'With weeping and with wailing, Thou spirit maledict, do thou remain;') },
-  { dur: 5, from: v(13.6, 3.4, -234.2), to: v(13, 3.3, -234.4), look: v(6.6, 1.8, -238), fov: 38, cast: [on('dante', 10.9, 1.2, -238.6, WEST), on('virgil', 10.4, 1.2, -237.2, WEST, 'reach', v(8.7, 1.2, -237.6)), on('argenti', 6.35, 0.75, -237.8, EAST, 'reach', v(5, -1.6, -237.8))], line: say('virgil', 8, 42, 42, 'Away there with the other dogs!') },
+  { dur: 6, from: v(13.6, 4.3, -240.4), to: v(13, 4.1, -240), look: v(6.4, 2.5, -237.4), fov: 40, cast: [D, V, on('argenti', 6.2, 0.1, -237, EAST, 'reach', v(6.45, 1.5, -237))], line: say('argenti', 8, 33, 33, 'Who ’rt thou that comest ere the hour?') },
+  { dur: 7, from: v(1.4, 4.4, -240.6), to: v(2, 4.3, -240), look: v(9.6, 2.5, -237.4), fov: 38, cast: [D, V, on('argenti', 6.45, 1.5, -237, EAST, 'reach')], line: say('dante', 8, 37, 38, 'With weeping and with wailing, Thou spirit maledict, do thou remain;') },
+  { dur: 5, from: v(13.4, 4, -233.8), to: v(12.8, 3.9, -234), look: v(6.6, 2.4, -238), fov: 38, cast: [on('dante', 10.9, 1.2, -238.6, WEST), on('virgil', 10.4, 1.2, -237.2, WEST, 'reach', v(8.7, 1.2, -237.6)), on('argenti', 6.35, 1.4, -237.4, EAST, 'reach', v(4.4, -1.4, -237.8))], line: say('virgil', 8, 42, 42, 'Away there with the other dogs!') },
   { dur: 8, from: v(15.6, 3.1, -233.2), to: v(15, 3, -233.8), look: v(10.4, 2.3, -238), fov: 34, cast: [on('dante', 10.3, 1.2, -238, face(0.7, 0.4), 'embrace'), on('virgil', 11, 1.2, -237.6, face(-0.7, -0.4), 'embrace')], line: say('virgil', 8, 44, 45, 'Disdainful soul, Blessed be she who bore thee in her bosom.') },
   { dur: 7, from: v(4, 3.6, -230), to: v(4.4, 4, -231), look: v(-8, 0.4, -220), fov: 40, cast: [on('argenti', -8, -0.2, -220, EAST, 'reach', v(-8, -1.3, -220))], line: say('dante', 8, 58, 59, 'A little after that, I saw such havoc Made of him by the people of the mire,') },
 ];
