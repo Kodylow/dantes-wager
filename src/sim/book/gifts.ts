@@ -1,6 +1,7 @@
+import { ARTS, type ArtId } from '../warrior/arts.ts';
+import type { WeaponId } from '../arsenal/types.ts';
 /** What the lines he has written buy. A gift adds something he can do or a choice he has to make; none of them only makes a number larger. */
 export type Lady = 'gentle' | 'lucia' | 'beatrice';
-export type Weapon = 'blade' | 'spear' | 'chain';
 export type BoonId = 'before' | 'mercy' | 'broken' | 'eyes' | 'third' | 'cruel' | 'moved' | 'ardour' | 'swift';
 export interface Boon { id: BoonId; from: Lady; name: string; says: string; line: string; ref: [number, number, number] }
 /** The three Ladies who care for him in the court of Heaven (2.124). Each gives hers in order, so there are never more than three to choose between. That they give them to be fought with is ours. */
@@ -25,4 +26,8 @@ export const WORN = 3;
 /** The first thing he buys costs 27 lines, the second 54, and so on. With nine gifts and nine skills of the three weapons, eighteen things, all of it comes to 4,617 of the 4,720 lines there are. */
 export const cost = (n: number) => 27 * (n + 1);
 export const paid = (n: number) => 27 * n * (n + 1) / 2;
+/** Techniques, three to a weapon, in the order they are taught (src/sim/warrior/arts.ts): each weapon has one to teach at a time, and only once he has won it. What he has learned is always his: only the gifts have to be worn. */
+export const TAUGHT: Record<WeaponId, readonly ArtId[]> = { blade: ['style', 'upright', 'answer'], spear: ['boon', 'homeward', 'nailed'], chain: ['reach', 'unquiet', 'serpent'] };
+export const art = (id: string) => ARTS.find(a => a.id === id);
+export type Bought = BoonId | ArtId;
 export const boon = (id: string) => BOONS.find(b => b.id === id);

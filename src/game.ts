@@ -78,7 +78,7 @@ export class Game {
   /** Given by the page: shows what the canto came to, and goes on from there. Without it the next level opens at once. */ onWritten: ((level: string, was: Record<string, number>, next: string) => void) | null = null;
   /** Cantos whose question has had its one try since he last came into a level. */ readonly tried = new Set<number>();
   private look: Look = (g => ({ get time() { return g.sim.time; }, common: id => !!g.sim.enemies.find(e => e.id === id)?.common, back: id => !!g.sim.enemies.find(e => e.id === id)?.rival }))(this);
-  /** Puts on what he has chosen to wear. */ dress() { this.sim?.boons.wear(this.book.worn); }
+  /** Puts on what he has chosen to wear. */ dress() { if (!this.sim) return; this.sim.boons.wear(this.book.worn); const A = this.sim.warrior.arts; A.clear(); for (const id of this.book.learned) A.add(id); }
   /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
   /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
   shelve(dt = 9) { this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
@@ -154,7 +154,7 @@ export class Game {
   save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
   private build(l: Level, seed: number, kept: unknown = null) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.help = this.want; this.book.open(l.id); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready; this.dress();
+    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.help = this.want; this.book.open(l.id); this.book.hold(this.sim.warrior.arms); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready || this.book.apt; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
@@ -180,7 +180,7 @@ export class Game {
     else if (e.t === 'verse' && e.r) { this.slow.begin(...(e.kind === 'canto' ? [0.22, 0.55] : [0.4, 0.1 + e.n * 0.01]) as [number, number], e.kind !== 'canto'); this.ctl.rumble(this.rail.opts.shake * (e.kind === 'canto' ? 1 : 0.5)); } else if (e.t === 'evade') this.slow.begin(0.3, 0.26, true); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
-    else if (e.t === 'checkpoint') this.owed = true;
+    else if (e.t === 'checkpoint') this.owed = true; else if (e.t === 'set') this.book.win(e.id); else if (e.t === 'won') this.book.hold([e.weapon]);
     else if (e.t === 'next') { const n = e.level; if (this.saves && ORDER.includes(n)) writeSave({ level: n, kept: null }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (this.onWritten && s.level.id in CANTOS) this.onWritten(s.level.id, this.stood, n); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
   }
   /** One of the men who come back has done something. */
@@ -230,7 +230,7 @@ export class Game {
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
     if (!this.paused) this.speak(dt); this.audio.update(s, dt);
     this.hud.update(s, dt); this.hud.ink.update(this.paused ? 0 : dt, s.inCombat || !!s.guardians.active, !!s.cutscene); this.shelve(dt);
-    if (!this.offered && this.book.ready && !s.inCombat && !s.cutscene && !this.paused) { this.offered = true; this.hud.tell('You have written enough for a gift. The three Ladies are in the pause menu.', 6); }
+    if (!this.offered && (this.book.ready || this.book.apt) && !s.inCombat && !s.cutscene && !this.paused) { this.offered = true; this.hud.tell('You have written enough for a gift or a technique. Both are in the pause menu.', 6); }
     film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.classList.toggle('killing', SHOW.on);
     this.steady.during(() => this.post.render(s, dt));
   }
