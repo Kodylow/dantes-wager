@@ -5,6 +5,7 @@ import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
 import type { Way } from '../combat/moves.ts';
+import { DOOM, Dooms, type DoomKind } from './doom.ts';
 import { moved, sinOf } from './sins.ts';
 import type { Answer } from '../combat/fight.ts';
 import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
@@ -22,7 +23,7 @@ const SPEED = { fire: 19, water: 16, ice: 22, earth: 15 } as const;
 const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 1.4, to: 3.4, len: 5 }, dmg: 0, poise: 6, react: 'turned', push: 1.6, charge: 0.2, meets: { fire: 'back', dark: 'back', ice: 'back', earth: 'back' } };
 
 /** What a level lets him carry. Without it he has the blade, and asks for nothing. */
-export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponId[]; /** Grace to begin with. */ grace?: number }
+export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponId[]; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
 
 const worn = new Map<GuiseId, Record<string, CastMove>>();
 /** The moves of this foe: its kind's, and the one its circle lends it. */
@@ -32,10 +33,10 @@ export function movesOf(e: Enemy): Record<string, CastMove> {
 }
 /** The arsenal, joined to the fight: who can be reached, what reaching them does, and what a body in this state may still do. The sim calls it; it changes health and reactions only through the fight's own doors. */
 export class Rites implements Keeper {
-  world; rand: () => number; arsenal: Arsenal; private s: Sim;
+  world; rand: () => number; arsenal: Arsenal; readonly dooms: Dooms; private s: Sim;
   constructor(s: Sim) {
     this.s = s; this.world = s.world; this.rand = () => s.rand(); this.arsenal = new Arsenal(this, s.level.wells);
-    s.fight.virtue = (e, how) => this.virtue(e, how); const g = s.level.gifts; if (g?.grace) this.arsenal.grace.have = g.grace;
+    s.fight.virtue = (e, how) => this.virtue(e, how); const g = s.level.gifts; this.dooms = new Dooms(s); if (g?.grace !== undefined) this.arsenal.grace.have = g.grace; else if (g?.wrath !== false) this.arsenal.grace.have = DOOM.start;
   }
   // --- what the arsenal asks of the sim ----------------------------------------
   targets(): readonly Target[] {
@@ -109,7 +110,7 @@ export class Rites implements Keeper {
     P.still = e.still = 4; s.emit({ t: 'clash', p: { ...P.p }, by: e.id, way: h.way }); if (k === 'ice') this.shards({ x: P.p.x, y: P.p.y + 0.6, z: P.p.z }, 0.3 * size + 0.4, 'hero', yawOf(e.p.x - P.p.x, e.p.z - P.p.z)); s.fight.answer(e, k); return true;
   }
   /** Ice breaks and its splinters fly: all round, or within a fan about `yaw`. */
-  private shards(p: V3, mass: number, by: string, yaw?: number) {
+  shards(p: V3, mass: number, by: string, yaw?: number) {
     const n = 6, near = yaw === undefined ? this.s.fight.live().filter(o => { const d = hdist(o.p, p); return d > 0.3 && d < 4.5; }).map(o => yawOf(o.p.x - p.x, o.p.z - p.z)) : []; // one for each who stands near, the rest anywhere
     for (let i = 0; i < n; i++) { const f = fwd(yaw === undefined ? near[i] ?? (i + this.rand() * 0.5) / n * Math.PI * 2 : yaw + (i / (n - 1) - 0.5) * 1.1), sp = 10 + this.rand() * 4; this.s.matter.spawn('ice', mass / n, { x: p.x + f.x * 0.7, y: p.y + 0.6, z: p.z + f.z * 0.7 }, { x: f.x * sp, y: 1.5 + this.rand() * 1.5, z: f.z * sp }, by); }
   }
@@ -117,7 +118,7 @@ export class Rites implements Keeper {
   private slipped = new Map<string, number>();
   /** Once a tick: what he holds stays in his hand, the rest flies, burns, melts, and meets bodies. */
   private loose() {
-    const s = this.s, P = s.player, M = s.matter, H = P.hand, h = M.held('hero'); if (!M.wells.length && !M.bodies.length) return;
+    const s = this.s, P = s.player, M = s.matter, H = P.hand, h = M.held('hero'); if (!M.wells.length && !M.bodies.length && !M.courses.length) return;
     if (h) { if (H && (H.phase === 'take' || H.phase === 'hold') && H.element === h.kind) { h.m = H.size; M.carry('hero', P.p, P.yaw); } else M.throwIt('hero', { x: P.vel.x * 0.5, y: -2.5, z: P.vel.z * 0.5 }); }
     M.step(P.state === 'dead' ? undefined : P.p); for (const m of M.drain()) { s.emit({ t: 'matter', p: { ...m.p }, m }); if (m.t === 'hit') this.met(m); }
     // Whoever burns sets light to what he runs through.
@@ -128,7 +129,7 @@ export class Rites implements Keeper {
   /** A loose piece has reached a body. The numbers are those of the throw in take.ts, less for less of it. */
   private met(m: MatterEvent & { t: 'hit' }) {
     if (m.kind === 'steam') return; const s = this.s, k = m.kind, by = m.by ?? '';
-    if (m.lingers) { const hero = m.target === 'hero', d = (hero ? 2 : 3.2) * Math.min(1.4, Math.sqrt(m.mass)); if (hero) this.sear(d, by, k); else { const e = this.foe(m.target), n = this.nature(m.target, k); if (e && n > 0 && e.state !== 'held') s.fight.wear(e, d * n, 4 * n); } this.arsenal.cling(m.target, k, 0.22); return; }
+    if (m.lingers) { if (m.target === 'hero' && by === 'wrath') return; const hero = m.target === 'hero', d = (hero ? 2 : 3.2) * Math.min(1.4, Math.sqrt(m.mass)); if (hero) this.sear(d, by, k); else { const e = this.foe(m.target), n = this.nature(m.target, k); if (e && n > 0 && e.state !== 'held') s.fight.wear(e, d * n, 4 * n); } this.arsenal.cling(m.target, k, 0.22); return; }
     if (m.speed < 3.5) return; const c = GIVES[k].throw(Math.max(1, m.mass)), q = Math.min(1, m.mass) ** 0.7, cast: Cast = { ...c, dmg: c.dmg * q, poise: c.poise * q, push: c.push * q, react: q < 0.55 ? 'flinch' : c.react };
     if (m.target === 'hero') { const P = s.player, from = { x: P.p.x - m.dir.x, y: P.p.y, z: P.p.z - m.dir.z }; if (P.state === 'parry' && P.t <= s.parryWindow && Math.abs(angDiff(yawOf(-m.dir.x, -m.dir.z), P.yaw)) < T.block.arc) { s.parried(from); this.home(m); return; } }
     if (this.struck(m.target, { ...cast, dmg: m.target === 'hero' ? cast.dmg * 0.7 : cast.dmg }, by, m.dir, false, 'matter')) { this.arsenal.cling(m.target, k, c.charge * q); }
@@ -179,14 +180,29 @@ export class Rites implements Keeper {
   }
   /** One tick of asking. */
   asking() {
-    const s = this.s, P = s.player, A = P.ask; if (!A) { s.set('ground'); return; } const W = POWERS[A.id]; A.t += DT; P.vel.x *= 0.8; P.vel.z *= 0.8;
+    const s = this.s, P = s.player, A = P.ask; if (!A) { s.set('ground'); return; } if (A.id === 'wrath') { this.wrath(); return; } const W = POWERS[A.id]; A.t += DT; P.vel.x *= 0.8; P.vel.z *= 0.8;
     if (!A.let && A.t >= W.at) { A.let = true; this.arsenal.release(A.id, P.p, P.yaw); if (A.id === 'hand') s.matter.gust(P.p, P.yaw, 2, 'hero'); } if (A.t >= W.dur) { P.ask = null; s.set('ground'); }
   }
-  gain(what: 'parry' | 'evade' | 'spare') { this.arsenal.grace.gain(what, this.arsenal.of('hero').has('dread')); }
+  // --- the wrath of God ---------------------------------------------------------
+  /** Call it down. In his own wrath it takes that instead of grace, and leaves him calm: the anger was never his to keep. */
+  judge(): boolean {
+    const s = this.s, P = s.player, kind = this.dooms.kind(), G = this.arsenal.grace; if (!kind || this.dooms.busy) return false; const rage = P.wrath > 0;
+    if (!rage && G.have < DOOM.cost) { s.emit({ t: 'unheard', p: { ...P.p } }); return false; } if (rage) { P.wrath = 0; P.ire = 40; } else { G.have -= DOOM.cost; if (s.level.ire) P.ire = Math.max(P.ire, 50); /* it wakes him: this anger is righteous */ }
+    const foe = P.hand?.element === 'foe' ? P.hand.foe : null; if (P.hand) { if (!foe) s.matter.split('hero', 0, 0, 0, 0); P.hand = null; }
+    P.act = null; P.pain = null; if (P.state === 'air') { this.falling = true; P.vel.x *= 0.3; P.vel.z *= 0.3; P.vel.y = -20; P.plunge = true; return true; }
+    const near = s.fight.foe(P.lock); P.yaw = near ? yawOf(near.p.x - P.p.x, near.p.z - P.p.z) : s.gaze; P.ask = { id: 'wrath', t: 0, let: false, kind, foe }; s.set('ask'); return true;
+  }
+  /** He called it in the air, and comes down with it. */ falling = false;
+  private wrath() {
+    const s = this.s, P = s.player, A = P.ask!; A.t += DT; P.vel.x *= 0.8; P.vel.z *= 0.8; if (A.foe) { const e = s.enemies.find(q => q.id === A.foe); if (e) { e.state = 'held'; } }
+    if (!A.let && A.t >= DOOM.at) { A.let = true; this.dooms.let(A.kind!, P.p, P.yaw, A.foe); } if (A.t >= DOOM.dur) { P.ask = null; s.set('ground'); }
+  }
+  gain(what: 'parry' | 'evade' | 'spare' | 'kill' | 'finish' | 'common') {
+    if ((what === 'kill' || what === 'common') && this.dooms.live.length) { this.arsenal.grace.gain('swept'); return; } this.arsenal.grace.gain(what, this.arsenal.of('hero').has('dread')); }
   /** Once a tick, after everyone has moved. */
   step() {
     const s = this.s, P = s.player, A = this.arsenal; if (P.state === 'dodge') A.casts.stamp(P.p, 0.35);
-    A.step(); this.loose(); for (const e of A.drain()) s.emit(e);
+    if (this.falling && P.state !== 'air') { this.falling = false; if (P.state === 'ground' || P.state === 'attack') this.dooms.let('earth', P.p, P.yaw); } this.dooms.step(); A.step(); this.loose(); for (const e of A.drain()) s.emit(e);
     // Fire catches in what is dry, and water puts it out.
     if (s.ground.patches.length) for (const o of A.live) { const k = o.cast.shape.kind, e = o.cast.element; if (e !== 'fire' && e !== 'water' || k !== 'field' && k !== 'wave') continue; const f = fwd(o.yaw), m = k === 'wave' ? o.t * (o.cast.shape as { speed: number }).speed : 0, at = { x: o.p.x + f.x * m, y: o.p.y, z: o.p.z + f.z * m }; if (e === 'fire') s.ground.ignite(at, o.r); else s.ground.douse(at, o.r); }
   }
