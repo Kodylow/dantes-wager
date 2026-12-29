@@ -8,7 +8,7 @@ import { LIVE, helpless } from '../combat/fight.ts';
 export const HORDE = {
   /** Metres between two bodies pressed together, and how far apart they would like to be. */ body: 0.62, room: 1.05,
   /** How close the front stands, and how much closer in a surge. */ front: 2.15, surge: 0.95,
-  /** Running speed as a share of the kind's own; in a surge; in flight. */ run: 1.25, rush: 1.5, flee: 1.3,
+  /** Running speed as a share of the kind's own; in a surge; in flight. */ run: 1.25, rush: 1.5, flee: 1.3, /** With fewer than this about him, the rest come at the run. */ thick: 12,
   /** Seconds between surges, how long one lasts, and how wide it is to each side (radians). */ every: [3.2, 3], lasts: 1.5, wide: 0.8,
   /** Behind the camera's shoulder they keep clear, or they would hide him. */ blind: 2.45, near: 6.5,
   /** Leaps over the front rank. `from`, `to`: at what distance; `rest`: seconds between two; `arc`: metres above the straight line. */ leap: { near: 3.6, far: 8, rest: [0.9, 1.6], arc: 1.5, secs: 0.72 },
@@ -32,7 +32,7 @@ export class Horde {
   private s: Sim; private minds = new Map<string, Mind>(); private cells = new Map<number, Enemy[]>(); private wait = 2.5; private rest = 1; private pour = 0; private mouth = 0; private called = new Set<string>(); private met = false;
   /** The surge now running: its bearing from him, and seconds left. */ wave: { a: number; t: number } = { a: 0, t: 0 };
   /** What has been broken, in order: which of `things`, where it was struck and how fast. */ readonly smashed: { i: number; p: V3; v: V3 }[] = []; private things: { o: Prop; whole: boolean }[];
-  /** How many of the many are awake, and how many are running from him. */ awake = 0; routed = 0; dead = 0;
+  /** How many of the many are awake, and how many are running from him. */ awake = 0; routed = 0; /** How many are within five metres of him. */ close = 0; dead = 0;
   constructor(s: Sim) { this.s = s; this.things = (s.level.horde?.things ?? []).map(o => ({ o, whole: true })); }
   reset() { this.minds.clear(); this.wait = 2.5; this.rest = 1; this.pour = 0; this.wave.t = 0; this.called.clear(); this.met = false; }
   mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false }); } return m; }
@@ -49,8 +49,8 @@ export class Horde {
 
   /** Once a tick, before any of them moves. */
   tick() {
-    const s = this.s, P = s.player, H = HORDE, spec = s.level.horde; for (const c of this.cells.values()) c.length = 0; this.awake = this.routed = 0;
-    for (const e of s.enemies) { if (!LIVE(e) || e.state === 'held') continue; const k = this.key(e.p.x, e.p.z), c = this.cells.get(k); if (c) c.push(e); else this.cells.set(k, [e]); if (e.common) { this.awake++; if (this.flees(e)) this.routed++; } }
+    const s = this.s, P = s.player, H = HORDE, spec = s.level.horde; for (const c of this.cells.values()) c.length = 0; this.awake = this.routed = this.close = 0;
+    for (const e of s.enemies) { if (!LIVE(e) || e.state === 'held') continue; const k = this.key(e.p.x, e.p.z), c = this.cells.get(k); if (c) c.push(e); else this.cells.set(k, [e]); if (e.common) { this.awake++; if (hdist(e.p, P.p) < 5) this.close++; if (this.flees(e)) this.routed++; } }
     if (this.things.length) this.trample(); if (spec) this.fill(spec); if (!this.awake || P.state === 'dead') return;
     if (this.wave.t > 0) this.wave.t -= DT; else if ((this.wait -= DT) <= 0 && this.awake > 5) { // Whichever side is thickest comes on.
       let best = 0, n = -1; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.75; let c = s.rand() * 3; for (const e of s.enemies) if (e.common && LIVE(e) && hdist(e.p, P.p) < 10 && Math.abs(angDiff(this.at(e), a)) < H.wide) c++; if (c > n) { n = c; best = a; } }
@@ -69,8 +69,9 @@ export class Horde {
     if (!this.met) { // The first of them already stand there.
       this.met = true; let n = 0; for (const e of s.enemies) if (e.spawn.group === o.group && e.state === 'dormant' && n < o.start) { n++; e.state = 'chase'; e.t = 0; e.seen = 1; } return;
     }
-    const m = o.mouths[this.mouth = (this.mouth + 1 + Math.floor(s.rand() * 2)) % o.mouths.length], w = (s.rand() * 2 - 1) * m.wide, e = left, from = { x: m.from.x + m.along.x * w, y: m.from.y, z: m.from.z + m.along.z * w }, k = w + (s.rand() - 0.5) * 2, to = { x: m.to.x + m.along.x * k, y: m.to.y, z: m.to.z + m.along.z * k };
-    e.p = { ...from }; e.yaw = yawOf(to.x - from.x, to.z - from.z); e.seen = 1; this.leap(e, to, 0.7 + Math.max(0, from.y - to.y) * 0.05, 0.62 + Math.abs(from.y - to.y) * 0.055); this.pour = (here < o.start * 0.7 ? 0.03 : 0.09) + s.rand() * 0.12;
+    for (let i = 0; i < 3; i++) { this.mouth = (this.mouth + 1 + Math.floor(s.rand() * 2)) % o.mouths.length; const q = o.mouths[this.mouth]!.to; /* Most come where he can see them come. */ if (Math.abs(angDiff(yawOf(q.x - s.player.p.x, q.z - s.player.p.z), s.gaze)) < 0.9 || s.rand() < 0.35) break; }
+    const m = o.mouths[this.mouth]!, w = (s.rand() * 2 - 1) * m.wide, e = left, from = { x: m.from.x + m.along.x * w, y: m.from.y, z: m.from.z + m.along.z * w }, k = w + (s.rand() - 0.5) * 2, to = { x: m.to.x + m.along.x * k, y: m.to.y, z: m.to.z + m.along.z * k };
+    e.p = { ...from }; e.yaw = yawOf(to.x - from.x, to.z - from.z); e.seen = 1; this.leap(e, to, 0.7 + Math.max(0, from.y - to.y) * 0.05, 0.62 + Math.abs(from.y - to.y) * 0.055); this.pour = here < o.most * 0.7 ? 0.02 + s.rand() * 0.06 : 0.08 + s.rand() * 0.12;
   }
   private leap(e: Enemy, to: V3, arc: number, secs: number) { e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to, arc, secs }; e.push.x = e.push.z = 0; this.s.emit({ t: 'pounce', p: { ...e.p }, by: e.id, to: { ...to }, secs }); }
   /** One tick of a leap through the air. True once it has landed. */
@@ -91,7 +92,7 @@ export class Horde {
       M.rout -= DT; const away = to + Math.PI + Math.sin(M.rout * 5 + M.heart * 9) * 0.5; e.yaw = turn(e.yaw, away, 11 * DT); e.state = 'chase'; const r = walk(away, sp * H.flee); if (r !== 'ok') { M.rout = Math.min(M.rout, 0.25); } if (M.rout <= 0) { M.fear = 0; M.heart = Math.min(1, M.heart + 0.2); } return;
     }
     if (e.p.y - s.player.p.y > 1.5 && s.player.state === 'ground' && this.down(e, d, out)) return;
-    const hold = this.hold(e), gap = d - hold, w = this.wave, on = w.t > 0 && Math.abs(angDiff(this.at(e), w.a)) < H.wide, fast = sp * (on ? H.rush : H.run), /* the way his gaze turns to the right of it */ side = fwd(to - Math.PI / 2); let radial = gap > 0 ? Math.min(fast, 0.6 + gap * 3) : Math.max(-2.6, gap * 3), x = 0, z = 0, slip = 0;
+    const hold = this.hold(e), gap = d - hold, w = this.wave, on = w.t > 0 && Math.abs(angDiff(this.at(e), w.a)) < H.wide, fast = sp * (on || d > 5 && this.close < H.thick ? H.rush : H.run), /* the way his gaze turns to the right of it */ side = fwd(to - Math.PI / 2); let radial = gap > 0 ? Math.min(fast, 0.6 + gap * 3) : Math.max(-2.6, gap * 3), x = 0, z = 0, slip = 0;
     // Shoulder to shoulder: each makes room, and whoever finds a back before him goes round it.
     let ahead = 0, left = 0, right = 0; for (const o of this.round(e.p, 1.5, this.near)) if (o !== e) {
       const q = Math.max(0.05, hdist(o.p, e.p)), ax = (e.p.x - o.p.x) / q, az = (e.p.z - o.p.z) / q; if (q < H.room) { const k = (H.room - q) / H.room * (q < H.body ? 9 : 4.5) * (o.common ? 1 : 1.6); x += ax * k; z += az * k; }
