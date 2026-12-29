@@ -18,7 +18,7 @@ const BODIES = 6;
 /** Printing depth: mean log2 brightness the frame is brought towards, how hard light parts from its surroundings, and from the frame as a whole. */
 const METER = -4.25, DODGE = 0.26, CONTRAST = 0.16;
 /**
- * Final image: a Doré engraving inside a cinematic frame. One pipeline per level.
+ * Final image. One pipeline per level.
  * scene -> lens (scenes only) -> occlusion -> abyss haze -> shafts, bloom -> metering, dodge and burn -> filmic curve and mood grade -> engraving -> ire and injury -> vignette, grain.
  * `split` shows the untouched render on the left of that screen fraction, for judging the look: 0 off, 1 all raw. Also `?post=split` and `?post=off`.
  */
