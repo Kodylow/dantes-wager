@@ -100,5 +100,5 @@ export const T = {
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
-  rhythm: { first: 1.1, beat: 0.5, lull: 1.2, vary: 1, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5, omen: 0.45 },
+  rhythm: { first: 1.1, beat: 0.5, lull: 1.2, vary: 1, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5, omen: 0.45, /** In a mob, how far the great ones are put ahead of the common for the next blow. */ great: 6 },
 } as const;
