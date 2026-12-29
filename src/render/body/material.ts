@@ -1,0 +1,37 @@
+import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Object3D } from 'three/webgpu';
+import { attribute, float, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
+
+/** Per-figure look, read by the one shared material through mesh.userData.look. */
+export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number }
+export const look = (glow = 0): Look => ({ glow: new Color(glow), dissolve: 0, edge: 0, heat: 0 });
+const of = (o: Object3D | null | undefined) => o?.userData.look as Look | undefined;
+
+let shared: MeshStandardNodeMaterial | null = null;
+/** One material, one pipeline, every body. Attributes: tint = colour, surf = (roughness, metalness, glow, fray), grain = stable surface coordinate. */
+export function bodyMaterial() {
+  if (shared) return shared;
+  const m = new MeshStandardNodeMaterial({ side: DoubleSide }), tint = attribute<'vec3'>('tint', 'vec3'), surf = attribute<'vec4'>('surf', 'vec4'), grain = attribute<'vec3'>('grain', 'vec3');
+  const glow = uniform(new Color()).onObjectUpdate(({ object }, self) => { const l = of(object); if (l) self.value.copy(l.glow); });
+  const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), ember = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0);
+  const fibre = mx_noise_float(grain.mul(vec3(95, 22, 95))).mul(0.5).add(0.5), blot = mx_noise_float(grain.mul(6.5)).mul(0.5).add(0.5);
+  // Fabric, skin and stone all want broken-up value, never a flat fill.
+  m.colorNode = tint.mul(mix(float(0.62), float(1.22), blot)).mul(mix(float(0.8), float(1.12), fibre));
+  m.roughnessNode = surf.x.mul(mix(float(0.86), float(1.1), fibre)).clamp(0.12, 1); m.metalnessNode = surf.y;
+  const smoke = mx_noise_float(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.7), time.mul(0.25)))).mul(0.62).add(mx_noise_float(grain.mul(27).add(vec3(0, time.mul(-1.1), 0))).mul(0.3)).add(0.5).max(0.02);
+  const edge = smoke.sub(surf.w.add(dis.mul(1.25)));
+  m.maskNode = edge.greaterThan(0);
+  // A thin cold rim keeps black figures readable against black; heat runs along cracks when a brute winds up.
+  const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3), crack = mx_noise_float(grain.mul(vec3(11, 7, 11))).add(mx_noise_float(grain.mul(31)).mul(0.25)).abs(), core = smoothstep(0.62, 0.12, grain.sub(vec3(0, 1.36, 0)).mul(vec3(0.9, 1, 1)).length()), vein = smoothstep(0.045, 0.0, crack).add(smoothstep(0.3, 0.0, crack).mul(0.16)).mul(core).mul(heat);
+  const burn = smoothstep(0.12, 0.0, edge).mul(smoothstep(0.0, 0.05, dis).add(ember.mul(surf.w.clamp(0, 1)).mul(1.2)));
+  m.emissiveNode = glow.mul(surf.z.mul(4).add(vein.mul(1.05)).add(burn)).add(mix(vec3(0.03, 0.032, 0.045), tint, 0.35).mul(rim).mul(0.32));
+  return shared = m;
+}
+let fire: MeshBasicNodeMaterial | null = null;
+/** Tongue of flame for souls that are fire. `grain.y` runs 0 at the root to 1 at the tip. */
+export function flameMaterial() {
+  if (fire) return fire;
+  const m = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false }), g = attribute<'vec3'>('grain', 'vec3'), n = mx_noise_float(vec3(g.x.mul(3), g.y.mul(3.2).sub(time.mul(1.7)), g.z.mul(3)));
+  m.positionNode = positionLocal.add(vec3(n.mul(0.3).add(sin(time.mul(2.3).add(g.y.mul(5))).mul(0.12)), 0, n.mul(0.22)).mul(g.y.mul(g.y)));
+  const face = normalView.dot(positionViewDirection).abs(), core = face.mul(float(1.2).sub(g.y.mul(0.9))).add(n.mul(0.5));
+  m.colorNode = mix(vec3(1.3, 0.16, 0.02), vec3(2.6, 1.35, 0.4), smoothstep(0.35, 1.35, core)); m.opacityNode = smoothstep(0.1, 1.0, core).mul(0.62).mul(smoothstep(0.0, 0.1, g.y)); fire = m; return m;
+}

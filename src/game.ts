@@ -35,15 +35,15 @@ export class Game {
       if (s.cutscene) this.play(dt);
       else {
         this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.acc += dt;
-        const inp = this.bot ? null : this.ctl.read(this.rail.yaw, dt);
+        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, dt), look: this.rail.yaw };
         while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else this.load(n); }); } } }
       }
     }
     const k = this.acc / DT, p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
-    this.me.root.position.copy(p); this.me.root.rotation.y = s.player.yaw; this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !s.cutscene;
+    this.me.root.position.copy(p); this.me.root.rotation.y = s.player.yaw; this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !s.cutscene && this.rail.fade < 0.9;
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !s.cutscene && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); g.root.position.set(e.p.x, e.p.y, e.p.z); g.root.rotation.y = e.yaw; g.enemy?.(e, dt); }
     if (!s.cutscene) this.rail.follow(s, p, dt);
-    this.stage.update(s.player.p, s.level, performance.now() / 1000, dt); this.fx.update(s, dt); this.audio.update(s, dt); this.hud.update(s, dt); this.post.render(s, dt);
+    this.stage.update(s.player.p, s.level, performance.now() / 1000, dt); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); this.post.render(s, dt);
   }
   onEnd() { this.paused = true; }
   private play(dt: number) {
@@ -57,7 +57,7 @@ export class Game {
   private cue() { const shot = this.scene!.s.shots[this.scene!.i]; for (const g of this.cast.values()) g.root.visible = false; for (const a of shot.cast ?? []) { let g = this.cast.get(a.who); if (!g) { g = makeFigure(a.who); this.cast.set(a.who, g); this.stage.scene.add(g.root); } g.root.visible = true; } this.hud.subtitle(shot.line ?? null); if (shot.line) this.audio.line(shot.line.who, shot.line.text); }
   // --- test hooks ---
   /** Let the bot play, unrendered, until it reaches route point `n`. */
-  ff(n: number) { const s = this.sim; this.bot = new Bot(s); while (this.bot.i < n && s.tick < 60 * 900) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.prev.copy(s.player.p as Vector3); this.rail.snap(s.player.p, s.player.yaw); }
+  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 900) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.prev.copy(s.player.p as Vector3); this.rail.snap(s.player.p, s.player.yaw); }
   showShot(id: string, i: number) { this.sim.cutscene = id; this.scene = { s: SCENES[id], i, t: SCENES[id].shots[i].dur / 2, choosing: false }; this.cue(); }
   info() { const i = this.r.info; return { level: this.id, state: this.sim.player.state, p: this.sim.player.p, hp: this.sim.player.hp, objective: this.sim.objective, calls: i.render.drawCalls, tris: i.render.triangles, tick: this.sim.tick }; }
 }
