@@ -49,6 +49,8 @@ export function tower(p: Plan, end: V3) {
   // Out from the keep on the gust to a broken limb of it, up on a second throw, and back on a third wind, higher.
   k.slab(KX + 2.5, 24, KZ - 7.5, 6, 5, 3, { id: 'sill', ...m }); k.go('run', KX + 3, 24, KZ - 7);
   k.slab(KX + 16.5, 23.4, KZ - 8, 4.2, 6, 60, { id: 'limb' }); k.slab(KX + 20.4, 35.6, KZ - 8, 4, 6, 72, { id: 'limb2', skin: 'ice' });
+  // A bold leap out of the rising wind can land here and miss the shoulder: it counts.
+  p.check('cp-limb', KX + 16.5, 23.4, KZ - 8, 3, 4, [{ do: 'objective', text: 'Climb to the silence' }]);
   p.gust(at(KX + 5.5, 24, KZ - 7.5), at(KX + 14.4, 23.4, KZ - 8), { phase: 1.3 }); k.go('gust', KX + 15.6, 23.4, KZ - 8);
   winds.push({ zone: zone(KX + 16.6, 28.4, KZ - 8, 4.4, 10.6, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 2 }); k.go('run', KX + 17, 23.4, KZ - 8, 0.8); k.go('run', KX + 20.2, 35.6, KZ - 8, 1.3);
   k.slab(KX + 5.4, 35, KZ - 5, 7.6, 6.5, 1.4, { id: 'lip', ...m }); p.gust(at(KX + 18.4, 35.6, KZ - 8), at(KX + 9.2, 35, KZ - 6), { phase: 3.1 }); k.go('gust', KX + 7, 35, KZ - 5.4); p.check('cp-lip', KX + 4.2, 35, KZ - 5, 3, 4);
