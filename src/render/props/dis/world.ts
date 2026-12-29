@@ -6,7 +6,7 @@ import type { Sim } from '../../../sim/sim.ts';
 import type { Tick as StageTick } from '../types.ts';
 import { makeFigure } from '../../characters.ts';
 import DIS, { armU, MILL, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.ts';
-import { armAt, beyond, CENTRE, CHASM, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
+import { armAt, beyond, CENTRE, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
 import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
 import { air, carved, deadStuff, clearStuff, CUTS, lakeStuff, type Carved } from './carved.ts';
@@ -24,6 +24,8 @@ const parse = (s: Solid) => { const [side, what] = s.id.split(':'); return { sid
 const inIce = (s: Solid) => { const top = s.c.y + s.h.y; return s.id.startsWith('a:ice') && !DIS.movers.some(m => m.solid === s.id) && top > 0.9 && !(s.c.z > 246 && s.c.z < 263.4 && s.c.y - s.h.y < -3 && Math.abs(s.c.x) < 39); };
 /** Ice in the cuts across the lake, carved too. Must agree with low() there. */
 const inRift = (s: Solid) => s.id.startsWith('a:ice') && !DIS.movers.some(m => m.solid === s.id) && !inIce(s) && s.c.y + s.h.y > -14 && s.c.z + s.h.z > 200 && s.c.z - s.h.z < 303;
+/** Rock carved with the cave and the shaft. Must agree with cave() and shaft() there. */
+const inRock = (s: Solid) => s.id.startsWith('b:rock') && !DIS.movers.some(m => m.solid === s.id) && (s.c.x >= 100 || s.c.y + s.h.y > -52);
 /** All collision, drawn: merged by matter and by place so that views stay cheap. */
 function stones(r: Rand) {
   const m = matter(), a = new Group(), b = new Group(), axle = new Group(), bins = new Map<string, BufferGeometry[]>(), tufts: { x: number; y: number; z: number; ox: number; oz: number; s: number; side: string }[] = [];
@@ -32,7 +34,7 @@ function stones(r: Rand) {
     if (s.id.startsWith('a:fell') && s.c.y > 0) continue;   // carved into the arm
     const { side, what, b: q } = parse(s), home = DIS.movers.some(m => m.solid === s.id) ? s.id : side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (!what || what === 'void' || what === 'hide') continue;
     if (what === 'ice' && q.w > 80 && q.h > 20) { for (const e of [-1, 1]) if (q.z + e * q.d / 2 < 200 || q.z + e * q.d / 2 > 303) bin(home, 'ice', q, facet(chisel({ ...q, z: q.z + e * (q.d / 2 - 0.7), d: 1.4 }, 0.8, 2.2))); continue; }
-    if (inIce(s) || inRift(s)) continue;
+    if (inIce(s) || inRift(s) || inRock(s)) continue;
     const small = Math.min(q.w, q.d) < 2;
     if (what === 'fell') { bin(home, 'fell', q, small ? chisel(q, 0.9, 0.45, 0.25) : chisel(q, 0.6, 0.6, 0.12)); const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), shy = side === 'c' || q.top < 0 ? 0.55 : 1, n = Math.round((q.w + q.d) * 2.4 * shy); for (let i = 0; i < n; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.5 : -0.5) * q.w, lz = f < 2 ? (f ? 0.5 : -0.5) * q.d : u * q.d, nx = f < 2 ? 0 : f === 2 ? 1 : -1, nz = f < 2 ? (f ? 1 : -1) : 0; tufts.push({ x: q.x + lx * c + lz * sn, z: q.z - lx * sn + lz * c, y: q.top - 0.12 - r() * Math.max(0.1, q.h - 2.6), ox: nx * c + nz * sn, oz: -nx * sn + nz * c, s: (0.55 + r() * 0.75) * shy, side: home }); } continue; }
     if (what === 'ice' && q.w < 6 && q.d < 1.5 && q.h > 3) { bin(home, 'ice', q, facet(chisel(q, 0.9, 0.7, 0.1))); for (let i = 0; i < 4; i++) { const w = 0.7 + r() * 1.1; bin(home, 'ice', q, plate(q.x + (i - 1.5) * q.w / 3.4, q.top - 0.9 - r() * 1.6, q.z - 0.5, 1.6 + w, 2.6 + r() * 1.8, 0.5, r)); } continue; }
@@ -97,26 +99,9 @@ function pit(m: Matter, r: Rand) {
 }
 
 // ---- The other side ---------------------------------------------------------------------------------------------------------
-const DOOR = new Vector3(79, TOMB.foot + 5, 48);
-/** "Not any palace corridor ... but dungeon natural" (34.97-98): the cave his legs stand up into. */
-const inChasm = (x: number, z: number) => z < -34 && x > CHASM[0] - 2 && x < CHASM[1] + 2;
-const near = (x: number, z: number, a: V3, b: V3) => { const dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a.x - dx * u, z - a.z - dz * u); };
-function cavern(m: Matter, r: Rand) {
-  const on = DIS.route.map(q => q.p).filter(q => q.y > TOMB.foot - 4 && q.y < TOMB.foot + 8 && q.x < 100 && q.z > -62 && (q.z > 38 || q.x > 40 || q.x < -44 || q.z < -40) && beyond(q)), road = on.slice(1).map((q, i) => [on[i], q] as const);
-  const g = new Group(), rad = (t: number) => { const c = Math.cos(t); return 15 * c + Math.sqrt(225 * c * c - 225 + 80 * 80); };
-  const shell = sheet(110, 46, (u, v) => { const t = u * Math.PI * 2, { a, b } = trunk(-42), hole = section(a + 5.5, b + 7, t), far = rad(t); let q: number, y: number; if (v < 0.35) { const k = v / 0.35; q = hole + (far - hole) * k; y = TOMB.foot - 2.2 + (k < 0.03 ? 0 : 0.3 * fbm(Math.cos(t) * q * 0.07, 0, Math.sin(t) * q * 0.07) + 4.5 * smooth(0.88, 1, k)) - 34 * smooth(-37, -41, Math.sin(t) * q) * smooth(CHASM[0] - 1, CHASM[0] + 2, Math.cos(t) * q) * smooth(CHASM[1] + 1, CHASM[1] - 2, Math.cos(t) * q); } else { const k = (v - 0.35) / 0.65; q = far * Math.cos(k * Math.PI / 2) ** 0.55; y = TOMB.foot + 3 + 116 * Math.sin(k * Math.PI / 2); q += 5 * fbm(Math.cos(t) * 4, y * 0.06, Math.sin(t) * 4) + 2.6 * ridge(Math.cos(t) * 9, y * 0.1, Math.sin(t) * 9); } return [Math.cos(t) * q, y, Math.sin(t) * q]; }, { closed: true, flat: true, keep: (x, y, z) => Math.hypot(x - DOOR.x, y - DOOR.y, z - DOOR.z) > 9.5 });
-  g.add(mesh(shell, m.rock));
-  const teeth: BufferGeometry[] = []; for (let i = 0; i < 120; i++) { const t = r() * 6.283, { a, b } = trunk(-42), h = section(a + 14, b + 14, t), q = h + r() * Math.max(2, rad(t) - h - 6), x = Math.cos(t) * q, z = Math.sin(t) * q; if (road.some(([a, b]) => near(x, z, a, b) < 8.5) || inChasm(x, z) || z > 34 && z < 62 && x > 18 && x < 60) continue; const tall = 5 + r() ** 2 * 17; teeth.push(shard(x, TOMB.foot - 3, z, Math.min(3 + r() * 6, tall * 0.42), tall, r)); } g.add(mesh(join(teeth), m.rock));
-  const tunnel = sheet(26, 16, (u, v) => { const t = u * Math.PI * 2, x = 74 + v * 31, q = 9 + 1.4 * ridge(Math.cos(t) * 2, x * 0.2, Math.sin(t) * 2) + 7 * Math.abs(2 * v - 1) ** 5; return [x, TOMB.foot + 4.4 + Math.sin(t) * q * (Math.sin(t) < 0 ? 0.9 : 0.85), 48 + Math.cos(t) * q]; }, { closed: true, flat: true }); const t2 = new Mesh(tunnel, sided(m.rock)); t2.receiveShadow = true; g.add(t2);
-  return g;
-}
-const twoSided = new Map<object, object>(); const sided = <T extends Material>(m: T): T => { let q = twoSided.get(m) as T | undefined; if (!q) { q = m.clone() as T; q.side = 2; twoSided.set(m, q); } return q; };
 /** "A place there is below ... Which not by sight is known, but by the sound / Of a small rivulet" (34.127-130). */
 function tomb(m: Matter) {
-  const g = new Group(), { x: X, z: Z, foot, lip } = TOMB, top = lip - 3;
-  const shaft = sheet(72, 84, (u, v) => { const t = u * Math.PI * 2, y = foot - 4 + (top + 2.4 - foot + 4) * v, r0 = tombR(y) + 0.6, flute = 1.1 * Math.max(0, ridge(t * 4 / 6.283 * 6 + y * 0.07, y * 0.05, 3)), end = v > 0.985 ? 0 : 1, q = Math.max(v > 0.97 ? 8.4 : r0, r0 + end * (flute + 1.1 * fbm(Math.cos(t) * 5, y * 0.12, Math.sin(t) * 5))); return [X + Math.cos(t) * (v === 1 ? 8.6 : q), y, Z + Math.sin(t) * (v === 1 ? 8.6 : q)]; }, { closed: true, flat: true, keep: (x, y) => !(x < X - 20 && y < foot + 13 && inDoor(x, y)) });
-  function inDoor(x: number, y: number) { return x < X - 24.5 && y > foot - 2 && y < foot + 11; }
-  const s = new Mesh(shaft, sided(m.rock)); s.receiveShadow = true; g.add(s);
+  const g = new Group(), { x: X, z: Z, foot, lip } = TOMB;
   const pool = mesh(new SphereGeometry(27, 40, 8, 0, 6.3, 0, 0.5).scale(1, 0.0001, 1).translate(X, foot - 2.9, Z), m.pool, false); g.add(pool);
   // The stream: it "winds about and slightly falls", down the wall, from the rim to the pool.
   const fall = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 }); { const f = mx_noise_float(vec3(uv().x.mul(9), uv().y.mul(70).add(time.mul(2.6)), 0)).mul(0.5).add(0.5); fall.colorNode = mix(color(0x24343d), color(0xaec6cf), f); fall.opacityNode = f.mul(0.55).mul(sin(uv().x.mul(3.1416))); }
@@ -204,7 +189,7 @@ export function world(rand: Rand): Object3D {
   setRents(rents.map(([a, b]) => [armAt(armU(a - 0.004)), armAt(armU(b + 0.004))].map(q => new Vector3(q.p.x, q.p.y, q.p.z)) as [Vector3, Vector3]));
   const m = matter(), root = new Group(), hub = new Group(); hub.position.y = CENTRE; root.add(hub);
   const him = lucifer(rand), st = stones(rand), pt = pit(m, rand), upper = new Group(), cave = new Group(), end = new Group();
-  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice, art.rift); pt.ice.add(art.pit); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven); const brook = end.getObjectByName('stream')!;
+  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice, art.rift); pt.ice.add(art.pit); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(art.cave); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), art.shaft, shr, heaven); const brook = end.getObjectByName('stream')!;
   const farStone = new Group(); farStone.add(st.b, cave, end);
   root.add(st.axle); hub.add(before(st.a), before(upper), before(pt.ice), before(him.below), before(pt.stone), before(pt.chips), after(farStone));
   // The curtain of matted hair that hangs across the way on, in two halves that draw apart while the world rolls.
@@ -229,13 +214,13 @@ export function world(rand: Rand): Object3D {
     const c = time % 9.4, spread = (shown?.id === 'dis-behold' ? [0.12 + 0.8 * smooth(0.1, 1, shown.u), 0.95, 0.9, 0.5][shown.shot] : shown ? undefined : rule?.spread) ?? (c < 5.2 ? 0 : c < 7.2 ? (c - 5.2) / 2 : (9.4 - c) / 2.2 * (0.55 + 0.45 * Math.cos((c - 7.2) * 8.5)));
     for (const t of ticks) t(time, dt, spread);
     // Hell's own cliffs, smoke and snow belong to the lake. Under the ice there is nothing to see them by, and past the centre there is no Hell.
-    if (!hell.length || !hell[0].parent) { const own = (...at: number[]) => scene!.children.filter(q => !q.frustumCulled && at.includes(q.renderOrder)); hell = own(-10, -8, -6, 50); snow = own(12, 13, 14); if (!hell.some(q => (q as Mesh).material && !((q as Mesh).material as Material).transparent)) console.error('dis: the common cliffs of Hell were not found, so they will stand behind Lucifer; see renderOrder in src/render/sky.ts'); }
-    for (const q of hell) q.visible = false; if (banks ??= scene!.getObjectByName('ground') ?? null) banks.visible = P.y < -45 || P.x > 60;   // laid for square blocks; the carved ice has snow of its own
+    if (!hell.length || !hell[0].parent) { const own = (...at: number[]) => scene!.children.filter(q => !q.frustumCulled && at.includes(q.renderOrder)); hell = own(-10, -8, -6, 50); snow = own(12, 13, 14); const drift = scene!.getObjectByName('el:spindrift'); if (drift) snow.push(drift); if (!hell.some(q => (q as Mesh).material && !((q as Mesh).material as Material).transparent)) console.error('dis: the common cliffs of Hell were not found, so they will stand behind Lucifer; see renderOrder in src/render/sky.ts'); }
+    for (const q of hell) q.visible = false; if (banks ??= scene!.getObjectByName('ground') ?? null) banks.visible = P.x > 60 && P.y > TOMB.lip - 8;   // laid for square blocks; what is carved has its own snow and dust
     for (const q of snow) q.visible = turn < 0.5 && P.x < 60;
     for (const q of sim.movers) st.alive.get(q.solid)?.position.set(q.c.x - built.get(q.solid)!.x, q.c.y - built.get(q.solid)!.y, q.c.z - built.get(q.solid)!.z);
     pt.chips.rotation.y = time * 0.006; for (const d of cocytus.userData.dead as { o: Object3D; z: number }[]) d.o.visible = Math.abs(d.z - P.z) < 56;
     // Draw only the half of the world that can be seen.
-    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; art.rift.visible = P.z < 325 && P.z > 185; pt.ice.visible = !inCave && (P.z < 60 || low); farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
+    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; for (const q of art.head.children) q.visible = (q.name === 'headfar') === (P.z > 200 && !shown); art.rift.visible = P.z < 325 && P.z > 185; pt.ice.visible = !inCave && (P.z < 60 || low); farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
     const wind = shown ? 0 : rule?.wind ?? 0; air.gale.value = wind; air.run.value = (air.run.value + dt * 24 * wind) % 4000; air.scour.value += ((wind > 0.3 ? 1 : 0) - air.scour.value) * (1 - Math.exp(-dt * (wind > 0.3 ? 1.6 : 0.16))); him2.step(sim, time, dt, wind, jump, !!shown || P.z < 292 || P.y < -4); blown.step(P, dt, wind, turn < 0.5 && P.x < 60 && P.y > -4 && !shown, sim);
     let met = false, hung = false; for (const g of guides) {
       if (shown) { g.visible = false; continue; } const near = g.position.distanceTo(P); if (near < 3.4) g.visible = false;
