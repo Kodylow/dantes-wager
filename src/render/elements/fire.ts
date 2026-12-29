@@ -19,8 +19,8 @@ export class Blaze {
     })();
     const q = this.mesh = new Mesh(g, m); q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.renderOrder = 18; q.matrixAutoUpdate = false;
   }
-  /** `wait`: another fire was worked out in this frame. Then this one gives way for a frame, if it is not late already. */
-  step(r: WebGPURenderer, dt: number, wait = false) { this.clock.value = (this.clock.value + dt) % 1000; this.owed += dt; if (this.owed < BEAT || wait && this.owed + dt <= LONG + 0.01) return; this.fluid.step(r, Math.min(this.owed, LONG)); this.owed = 0; }
+  /** One longer step each thirtieth of a second, never two in one frame: a slow frame must not make the next one slower. */
+  step(r: WebGPURenderer, dt: number) { this.clock.value = (this.clock.value + dt) % 1000; this.owed += dt; if (this.owed < BEAT) return; this.fluid.step(r, Math.min(this.owed, LONG)); this.owed = 0; }
   dispose() { this.fluid.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as { dispose(): void }).dispose(); }
 }
 void float; export type { N };
