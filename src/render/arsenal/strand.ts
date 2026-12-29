@@ -28,7 +28,7 @@ export class Strand {
     if (strike) this.swing(blow!, t, hand, yaw, floor, caught ?? null); else this.over = 0;
   }
   private dt = 0;
-  /** The loop: every link turns from behind the hand to straight ahead, the first link first, the last one as the blow lands. */
+  /** The loop: every link turns from behind the hand to straight ahead, the first link first and ever faster, the last one as the blow lands. */
   private swing(b: Crack, t: number, hand: V3, yaw: number, floor: (x: number, z: number) => number, caught: V3 | null) {
     const { p, q, n } = this, L = this.link, fx = -Math.sin(yaw), fz = -Math.cos(yaw), sx = -fz, sz = fx;
     // Held behind until the last third of a second, so that a long tell is a long threat and not a slow whip.
@@ -36,7 +36,7 @@ export class Strand {
     this.over = Math.min(1, this.over + this.dt * 14); const k = this.over; let x = hand.x, y = hand.y, z = hand.z;
     const hold = b.pulls && caught && t > b.at ? smooth((t - b.at) / 0.06) : 0, turns = 9;
     for (let i = 1; i < n; i++) {
-      const s = i / (n - 1), begin = wind + run * 0.62 * s, u = snap((t - begin) / (run * 0.38 + 1e-4)); let dx: number, dy: number, dz: number;
+      const s = i / (n - 1), span = run * 0.42 * (1 - 0.5 * s), begin = wind + run * 0.79 * s ** 0.65, u = snap((t - begin) / (span + 1e-4)); let dx: number, dy: number, dz: number;
       if (round) { const a = (1 - smooth((t - wind * 0.6 - 0.1 * s) / (run + 0.1))) * 2 * Math.PI * -dir; dx = fx * Math.cos(a) + sx * Math.sin(a); dz = fz * Math.cos(a) + sz * Math.sin(a); dy = -0.16 * (1 - s) - 0.02; }
       else if (up) { const a = (1 - u) * Math.PI * 0.94; dx = fx * Math.cos(a); dz = fz * Math.cos(a); dy = Math.sin(a) - (1 - u) * 0.15; }
       else { const a = (1 - u) * 2.5 * dir - 0.12 * dir; dx = fx * Math.cos(a) + sx * Math.sin(a); dz = fz * Math.cos(a) + sz * Math.sin(a); dy = 0.3 * Math.sin((1 - u) * Math.PI) - 0.04; }
