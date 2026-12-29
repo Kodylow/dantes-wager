@@ -8,7 +8,8 @@ import { ends, heard, scoresOf } from './score/director.ts';
 import { CUES, score } from './score/scenes.ts';
 import { SCORES } from './score/scores.ts';
 import { beatOf } from './sfx/beasts.ts';
-import { RECIPES } from './sfx/bank.ts';
+import { CUTS, RECIPES } from './sfx/bank.ts';
+import { air, contact, crash, type Layer, type React, type Who } from './sfx/blows.ts';
 
 const fine = (n: Note[], dur: number, id: string) => { for (const x of n) { expect(Number.isFinite(x.t + x.d + x.m + x.v), id).toBe(true); expect(x.m, id).toBeGreaterThanOrEqual(26); expect(x.m, id).toBeLessThanOrEqual(88); expect(x.t, id).toBeGreaterThanOrEqual(0); expect(x.t, id).toBeLessThan(dur + 0.1); } };
 describe('cues', () => {
@@ -30,4 +31,13 @@ describe('cues', () => {
     for (const x of Object.keys(CUES)) if (Object.keys(SCENES).some(s => s.split(/[.-]/)[0] === x.split(/[.-]/)[0]) && !SCENES[x]) lost.push(`scene ${x}`);
     for (const s of Object.keys(SCENES)) if (!CUES[s]) lost.push(`unscored ${s}`); if (lost.length) console.warn('music has lost track of', lost.join(', ')); expect(CUES['dis-stars']).toBeDefined();
   });
+});
+describe('blows', () => {
+  const kinds: Who[] = ['hero', 'umbra', 'brute', 'hound', 'archer'], reacts: React[] = ['turned', 'flinch', 'stagger', 'launch', 'down', 'broken'], half = () => 0.5;
+  const sum = (l: Layer[]) => 10 * Math.log10(l.reduce((a, x) => a + 10 ** (x.db / 10), 0));
+  it('is built only from sounds that exist', () => { for (const by of kinds) for (const on of kinds) for (const react of reacts) for (const dmg of [5, 20, 80]) for (const kill of [false, true]) for (const l of [...contact({ by, on, react, dmg, kill }, half), ...air(by, dmg, 0.2, half), ...crash(on, 'wall', 6, half)]) expect(RECIPES[l.n] ?? CUTS[l.n], l.n).toBeDefined(); });
+  it('sounds stronger the more it does, and strongest when it kills', () => { for (const on of kinds) { let was = -99; for (const dmg of [8, 14, 22, 34, 50]) { const v = sum(contact({ by: 'hero', on, react: 'stagger', dmg }, half)); expect(v, `${on} ${dmg}`).toBeGreaterThan(was); was = v; } expect(sum(contact({ by: 'hero', on, react: 'stagger', dmg: 50, kill: true }, half))).toBeGreaterThan(was); } });
+  it('has no flesh in a blow that was stopped', () => { for (const on of kinds) expect(contact({ by: 'umbra', on, react: 'turned', dmg: 30 }, half).some(l => /flesh|meat|bone|wet/.test(l.n))).toBe(false); });
+  it('moves its air before it lands', () => { for (const by of kinds) for (const lead of [0.13, 0.3, 0.9]) for (const l of air(by, 20, lead, half)) expect(l.at ?? 0).toBeLessThan(lead); });
+  it('starts every struck take at once', () => { for (const [n, cuts] of Object.entries(CUTS)) { expect(cuts.length, n).toBeGreaterThan(3); for (const [, d] of cuts) expect(d, n).toBeGreaterThan(0.04); } });
 });
