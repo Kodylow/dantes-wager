@@ -1,0 +1,59 @@
+import type { V3 } from '../../sim/types.ts';
+import { at, zone } from '../kit.ts';
+import { AXIS, type Plan } from './plan.ts';
+const R0 = 62, R1 = 37, LEN = 205;
+/** A path wound about the storm's axis. `s` is distance walked; the radius shrinks as the storm draws you in. */
+class Rim {
+  s = -6; th = 0; r = R0; edge: V3 = at(0, 0, 0); a: V3 = at(0, 0, 0);
+  private p: Plan; constructor(p: Plan) { this.p = p; }
+  private step(d: number) { this.s += d; this.r = R0 + (R1 - R0) * Math.max(0, this.s) / LEN; this.th += d / this.r; }
+  point(y: number, out = 0) { return at(AXIS.x + Math.sin(this.th) * (this.r + out), y, AXIS.z + Math.cos(this.th) * (this.r + out)); }
+  get dir() { return at(Math.cos(this.th), 0, -Math.sin(this.th)); }
+  get outward() { return at(Math.sin(this.th), 0, Math.cos(this.th)); }
+  /** A ledge of the given length. Leaves `edge` at its far end. Returns its centre. */
+  ledge(len: number, w: number, y: number, h = 8, o: { climb?: boolean; skin?: string; id?: string } = {}) {
+    this.step(len / 2); const c = this.point(y), d = this.dir;
+    this.p.k.slab(c.x, y, c.z, w, len, h, { yaw: Math.atan2(d.x, d.z), ...o });
+    this.a = at(c.x - d.x * len / 2, y, c.z - d.z * len / 2); this.edge = at(c.x + d.x * len / 2, y, c.z + d.z * len / 2); this.step(len / 2); return c;
+  }
+  gap(g: number) { this.step(g); }
+  /** Point `d` metres along from the near end of the last ledge. */
+  along(d: number): V3 { const l = Math.hypot(this.edge.x - this.a.x, this.edge.z - this.a.z); return at(this.a.x + (this.edge.x - this.a.x) * d / l, this.a.y, this.a.z + (this.edge.z - this.a.z) * d / l); }
+}
+const go = (p: Plan, mode: 'run' | 'gust' | 'climb', v: V3, r?: number) => p.k.go(mode, v.x, v.y, v.z, r);
+/** 3. The precipice. Wait against stone, leap when it blows. Then the winds oppose, and the lull is the way. */
+export function rim(p: Plan): V3 {
+  const { k, triggers, enemies, winds, leaps } = p, r = new Rim(p); let from: V3, c: V3;
+  // Taught safely: a shelf waits below the first gust, and both banks can be climbed.
+  r.ledge(12, 9, -23.4, 13, { climb: true }); go(p, 'run', r.along(8)); from = r.edge;
+  triggers.push({ id: 'storm', zone: zone(AXIS.x, -22, AXIS.z + 62, 9, 4, 6), actions: [{ do: 'cutscene', id: 'lust-storm' }, { do: 'objective', text: 'Reach the tower at the heart of the storm' }, { do: 'hint', text: 'The gap is too wide. Wait for the gust, then leap with it' }] });
+  r.gap(9.2); c = r.ledge(9, 7, -24, 13, { climb: true }); p.gust(from, r.a, { on: 2.4 }); go(p, 'gust', r.along(2)); p.check('cp-rim1', c.x, c.y, c.z);
+  k.slab((from.x + r.a.x) / 2, -33.6, (from.z + r.a.z) / 2, 12, 12, 4, { id: 'shelf', yaw: Math.atan2(r.dir.x, r.dir.z) });
+  from = r.edge; r.gap(9.6); c = r.ledge(8, 7, -24.6, 12); p.gust(from, r.a); go(p, 'gust', r.along(2)); go(p, 'run', r.along(6)); p.check('cp-rim2', c.x, c.y, c.z);
+  // Secret: a harder gust blows straight out over the abyss, to a spire and the queen who wrote desire into law.
+  const o = r.outward, sh = at(c.x + o.x * 15.6, -24.6, c.z + o.z * 15.6), spire = at(c.x + o.x * 20.6, 0, c.z + o.z * 20.6), yaw = Math.atan2(o.x, o.z), home = { ...c };
+  k.slab(sh.x, sh.y, sh.z, 5, 5, 9, { id: 'secret-shelf', yaw }); k.slab(spire.x, -8, spire.z, 6, 5, 40, { id: 'spire', climb: true, skin: 'masonry', yaw });
+  p.gust(at(c.x + o.x * 3.5, -24.6, c.z + o.z * 3.5), at(sh.x - o.x * 2.5, -24.6, sh.z - o.z * 2.5), { phase: 2.2, on: 1.6, pad: 0.8 });
+  triggers.push({ id: 'secret', zone: zone(spire.x, -7, spire.z, 5, 3, 5), interact: 'Look upon the empress', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'lust-semiramis' }, { do: 'hint', text: 'Jump from the inner edge to dive back' }] });
+  leaps.push({ zone: zone(spire.x, -7, spire.z, 9, 3, 9), to: home });
+  SECRET.at = at(spire.x, -8, spire.z);
+  // A crosswind over a rib of stone: lean into it.
+  r.ledge(15, 2, -24.6, 2.5); c = r.along(7.5); winds.push({ zone: zone(c.x, c.y + 3, c.z, 12, 9, 12), dir: r.outward, strength: 7, period: 4, on: 1.8, phase: 1 }); go(p, 'run', r.along(13));
+  c = r.ledge(7, 6, -24.6, 10); go(p, 'run', r.along(5)); p.check('cp-rim3', c.x, c.y, c.z, 4, 4, [{ do: 'hint', text: 'Now the wind opposes you. Leap in the lull' }]);
+  // Turned on its head: an ordinary leap, but only in still air.
+  from = r.edge; r.gap(5); r.ledge(8, 6, -24.8, 10);
+  p.gust(from, r.a, { dir: at(-r.dir.x, 0, -r.dir.z), period: 3.6, on: 1.3 }); go(p, 'run', r.along(3));
+  r.ledge(5, 7, -18.2, 17, { climb: true, skin: 'masonry' }); go(p, 'climb', r.along(2)); r.ledge(6, 6, -18.2, 10); go(p, 'run', r.along(3));
+  from = r.edge; r.gap(9.6); c = r.ledge(15, 13, -20.6, 9); p.gust(from, r.a); go(p, 'gust', r.along(3));
+  p.check('cp-rim4', c.x, c.y, c.z, 5, 5, [{ do: 'heal' }]);
+  const f = r.outward; for (const s of [-1, 1]) enemies.push({ id: `rim${s}`, kind: 'umbra', p: at(c.x + r.dir.x * 4 + f.x * s * 3, c.y, c.z + r.dir.z * 4 + f.z * s * 3), yaw: Math.atan2(r.dir.x, r.dir.z), group: 'rim' });
+  go(p, 'fight', r.along(11));
+  // "Upward": smooth rock no hand can climb, and a wind that rises.
+  r.ledge(5, 6, -20.6, 9); c = r.along(3.2); winds.push({ zone: zone(c.x, c.y + 4.9, c.z, 7, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 0 }); const foot = r.along(3.6);
+  triggers.push({ id: 'up-hint', zone: zone(c.x, c.y + 1, c.z, 6, 3, 6), actions: [{ do: 'hint', text: 'Jump as the wind rises, and lean toward the ledge' }] }); go(p, 'run', foot);
+  c = r.ledge(9, 6, -8.6, 22, { skin: 'ice' }); go(p, 'run', r.along(2.5), 1.6); go(p, 'run', r.along(6)); p.check('cp-rim5', c.x, c.y, c.z, 4, 4, [{ do: 'heal' }]);
+  // Three in a row, timed so that whoever starts well is carried through without stopping.
+  for (let i = 0; i < 3; i++) { from = r.edge; r.gap(9.3); c = r.ledge(i < 2 ? 5.5 : 9, 5.5, -9.6 - i * 1.4, 10); p.gust(from, r.a, { phase: 4.5 - i * 1.9 % 4.5, on: 2.1 }); go(p, 'gust', r.along(2)); if (i < 2) go(p, 'run', r.along(4)); }
+  p.check('cp-rim6', c.x, c.y, c.z, 4, 4); go(p, 'run', r.along(6)); return r.along(6);
+}
+export const SECRET = { at: at(0, 0, 0) };

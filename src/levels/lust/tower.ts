@@ -1,0 +1,45 @@
+import type { V3 } from '../../sim/types.ts';
+import { at, zone } from '../kit.ts';
+import { AXIS, SUMMIT, type Plan } from './plan.ts';
+/** 4. The tower: three setbacks, a fight on the crown, then a throw and a last climb into silence. */
+export function tower(p: Plan, end: V3) {
+  const { k, enemies, triggers, winds } = p, X = AXIS.x, Z = AXIS.z, m = { skin: 'masonry' };
+  // Setbacks: tops at -8, -2 and 4.
+  k.slab(X, -8, Z, 36, 36, 52, { id: 'tierA', ...m }); k.slab(X, -2, Z, 31, 31, 8, { id: 'tierB', ...m }); k.slab(X, 4, Z, 26, 26, 8, { id: 'tierC', ...m });
+  const W = X - 18, S = Z + 18;
+  // From the rim to the western foot: still air, a breath.
+  k.slab(W - 2, -14, Z, 4, 24, 6, { id: 'foot', ...m });
+  const goal = at(W - 2, -14, Z - 8), dx = goal.x - end.x, dz = goal.z - end.z, l = Math.hypot(dx, dz), n = Math.max(1, Math.round(l / 8.5) - 1);
+  for (let i = 1; i <= n; i++) { const u = i / (n + 1), x = end.x + dx * u, z = end.z + dz * u, y = end.y + (goal.y - end.y) * u; k.slab(x, y, z, 3.6, 3.6, 14, { yaw: i }); k.go('run', x, y, z); }
+  k.go('run', goal.x, goal.y, goal.z, 1.5); p.check('cp-foot', W - 2, -14, Z - 4, 3, 12, [{ do: 'objective', text: 'Climb out of the wind' }]);
+  // First climb, west side.
+  k.slab(W - 0.6, -8, Z + 6, 1.6, 5, 7, { id: 'rungs1', climb: true, ...m }); k.go('run', W - 2.6, -14, Z + 6); k.go('climb', W + 1, -8, Z + 6);
+  k.wall(W + 1.3, -8, Z + 11, 2.6, 0.6, 1); k.go('run', W + 1.3, -8, Z + 15); k.go('run', W + 1.3, -8, S - 1.3); k.go('run', X - 6, -8, S - 1.3);
+  k.slab(X - 1, -6.2, S - 1.3, 3, 2.6, 2.5, { ...m }); k.go('run', X - 1, -6.2, S - 1.3); k.go('run', X + 6, -8, S - 1.3);
+  // Second climb, south side: the storm presses you to the wall, so climb between breaths.
+  k.slab(X + 6, -2, Z + 15.8, 5, 1.6, 7, { id: 'rungs2', climb: true, ...m }); winds.push({ zone: zone(X + 6, -3, S - 1.5, 7, 9, 6), dir: at(1, 0, 0), strength: 8, period: 4.5, on: 1.7, phase: 0 });
+  k.go('climb', X + 6, -2, Z + 14.4); k.go('run', X + 14.2, -2, Z + 14.2); k.go('run', X + 14.2, -2, Z + 7);
+  p.check('cp-east', X + 14.2, -2, Z + 11, 2, 3, [{ do: 'hint', text: 'The way is broken. Look outward' }]);
+  // The way is walled off: out on the gust to a broken pinnacle, and back on another.
+  k.slab(X + 14.4, 4.4, Z + 2.5, 3.4, 2, 12, { id: 'block' }); const L = X + 15.5;
+  k.slab(X + 27.4, -2.4, Z + 2, 5, 6, 40, { id: 'pinnacle' }); p.gust(at(L, -2, Z + 6), at(X + 24.9, -2.4, Z + 4), { pad: 1.8 }); k.go('gust', X + 26, -2.4, Z + 2.6);
+  k.go('run', X + 27, -2.4, Z + 0.4); p.gust(at(X + 25, -2.4, Z - 1), at(L, -2, Z - 5), { phase: 2.2, pad: 1.6 }); k.go('gust', X + 14.4, -2, Z - 5.5);
+  k.slab(X + 13.4, 4, Z - 10, 1.6, 5, 7, { id: 'rungs3', climb: true, ...m }); k.go('run', X + 14.8, -2, Z - 10); k.go('climb', X + 12, 4, Z - 10);
+  // The crown: 26 m across. Three umbrae, then a brute while the sky strikes. NEEDS: guardian for the crown, if one is made for this circle.
+  p.check('cp-crown', X + 10, 4, Z - 9.5, 4, 5, [{ do: 'heal' }, { do: 'spawn', group: 'crown' }, { do: 'hint', text: 'Parry late, and be the still point' }]);
+  for (const [i, x, z] of [[1, -2, 3], [2, 3, 7], [3, -6, 8]]) enemies.push({ id: `crown${i}`, kind: 'umbra', p: at(X + x, 4, Z + z), yaw: -1, group: 'crown', dormant: true });
+  enemies.push({ id: 'brute', kind: 'brute', p: at(X - 8, 4, Z + 8), yaw: -0.8, group: 'brute', dormant: true });
+  p.strikes.push({ id: 'sky', every: 2.6, warn: 1.1, radius: 2.4, damage: 22, zone: zone(X, 6, Z, 26, 8, 26) });
+  triggers.push({ id: 'brute-in', cleared: 'crown', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'brute' }, { do: 'strikes', id: 'sky', on: true }] }, { id: 'brute-out', cleared: 'brute', actions: [{ do: 'strikes', id: 'sky', on: false }, { do: 'checkpoint' }, { do: 'heal' }] });
+  for (const [x, z] of [[-12.6, 12.6], [0, 12.6], [12.6, 12.6], [12.6, 2]]) k.slab(X + x, 5.1, Z + z, 1.6, 1.6, 1.1, { ...m });
+  k.go('fight', X + 4, 4, Z + 2); k.go('fight', X, 4, Z + 2);
+  // The keep stands on the north-west corner of the crown.
+  const KX = X - 8, KZ = Z - 8; k.slab(KX, 24, KZ, 10, 10, 20, { id: 'keep', skin: 'ice' });
+  k.slab(KX + 5.6, 12, KZ + 3.4, 1.8, 3.2, 8, { id: 'rungs4', climb: true, ...m }); k.slab(KX + 6.7, 12, KZ - 1.6, 4, 7, 1.4, { id: 'pulpit', ...m });
+  k.go('run', KX + 9.5, 4, KZ + 3.4); k.go('climb', KX + 5.6, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'hint', text: 'Let it lift you. Lean toward the ledge' }]);
+  winds.push({ zone: zone(KX + 7.5, 17, KZ - 1.6, 5.2, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 1 });
+  k.slab(KX - 1.5, 30, KZ, 7, 10, 7, { id: 'head', climb: true, ...m }); k.go('run', KX + 3.4, 24, KZ - 0.6, 1.2); p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7);
+  winds.push({ zone: zone(KX + 3.4, 28, KZ, 3, 8, 10), dir: at(0, 0, -1), strength: 6, period: 4.5, on: 1.6, phase: 0 });
+  k.go('climb', KX, 30, KZ);
+  k.slab(SUMMIT.x, 30, SUMMIT.z, 18, 18, 2, { id: 'summit', ...m }); k.go('run', SUMMIT.x + 5, 30, SUMMIT.z + 3);
+}
