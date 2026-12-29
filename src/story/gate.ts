@@ -74,8 +74,8 @@ const refusal: Shot[] = [
 /** The hard secret of the wheels. They have no faces to show, and no line of their own: Virgil names them, and that is all they get. */
 const PIN = v(-265.4, -15, -58);
 const choir: Shot[] = [
-  { dur: 7, from: v(-271.5, -15.4, -64.5), to: v(-270, -15.8, -64), look: v(-265.5, -16.6, -58.5), fov: 44, line: L(V, 37, 38, 'Commingled are they with that caitiff choir\nOf Angels, who have not rebellious been,', 'These are the angels who did not rebel,'), cast: [son(-265.6, -18, -61.6, S, { eyes: PIN })] },
-  { dur: 8, from: v(-262.5, -14.6, -67), to: v(-256, -9, -80), look: v(-266.4, -16.6, -59), fov: 50, line: L(V, 39, 39, 'Nor faithful were to God, but were for self.', 'and were not faithful. They stood for themselves.'), cast: [son(-265.6, -18, -61.6, S, { eyes: PIN, then: [{ at: 0.6, eyes: v(-265.6, -18, -60.6) }] })] },
+  { dur: 7, from: v(-271.5, -15.4, -64.5), to: v(-270, -15.8, -64), look: v(-265.5, -16.6, -58.5), fov: 44, line: L(V, 40, 40, 'The heavens expelled them, not to be less fair;', 'Heaven drove them out, to keep its beauty whole.'), cast: [son(-265.6, -18, -61.6, S, { eyes: PIN })] },
+  { dur: 8, from: v(-262.5, -14.6, -67), to: v(-256, -9, -80), look: v(-266.4, -16.6, -59), fov: 50, line: L(V, 41, 42, 'Nor them the nethermore abyss receives,\nFor glory none the damned would have from them.', 'And deep Hell will not take them in, or the damned would have someone to look down on.'), cast: [son(-265.6, -18, -61.6, S, { eyes: PIN, then: [{ at: 0.6, eyes: v(-265.6, -18, -60.6) }] })] },
 ];
 
 /** Where the oar falls on the deck, the first time and the second, and when; where it is held out across the water; and the shots of each, and of his coming (props/gate.ts). */
@@ -133,7 +133,7 @@ const scenes: Scene[] = [
   { id: 'gate.inscription', canto: 'Canto III, 1–21', teach: { point: 'The Gate says who made it: justice, power, wisdom and love. Hell has no hope in it because hope is what orders a life towards God.', source: LUKEWARM }, shots: inscription },
   { id: 'gate.neutrals', canto: 'Canto III, 22–57', teach: { point: 'They would not choose, so neither Heaven nor Hell will have them, and now they can never stop running after a sign that means nothing.', source: LUKEWARM }, shots: neutrals },
   { id: 'gate.refusal', canto: 'Canto III, 58–64', teach: { point: 'Refusing to choose is a choice. The poem leaves him unnamed, so we do too.', source: 'Inferno 3.58–64' }, shots: refusal },
-  { id: 'gate.choir', canto: 'Canto III, 37–39', teach: { point: 'Among the runners are angels who took neither side. Standing aside from God and from his enemies, they stood for themselves.', source: 'Inferno 3.37–39' }, shots: choir },
+  { id: 'gate.choir', canto: 'Canto III, 37–42', teach: { point: 'Among the runners are angels who took neither side. Standing aside from God and from his enemies, they stood for themselves.', source: 'Inferno 3.37–42' }, shots: choir },
   { id: 'gate.charon', canto: 'Canto III, 71–117', teach: { point: 'The damned press to cross: “their fear is turned into desire” (3.126). Dante is told he does not belong among them.', source: 'Inferno 3.82–129' }, shots: charon },
   { id: 'gate.swoon', canto: 'Canto III, 94–136', teach: { point: 'Charon is not beaten; he is told whose will it is. Dante does not walk into Hell by his own strength.', source: 'Inferno 3.94–136' }, shots: swoon },
 ];
