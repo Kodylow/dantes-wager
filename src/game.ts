@@ -2,6 +2,7 @@ import { Pace } from './render/pace.ts';
 import { readQuality } from './render/post/quality.ts';
 import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type InstancedMesh, type Light, type LOD, type Mesh, type Object3D, type PointLight } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
+import { T } from './sim/tuning.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
@@ -71,6 +72,7 @@ const BOOK = 'inferno.book', shelved = (): string | null => { try { return local
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
+  /** How fast the world goes for a throw held back. */ private poise = 1;
   private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); shorten(this.r); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   /** What he has written of the poem, and what it bought him. */ readonly book: Book = new Book(shelved(), () => { this.blot = true; }); private blot = false; private dried = 0;
@@ -195,7 +197,7 @@ export class Game {
     if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
-        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); run = dt * this.slow.rate(dt, s.hitstop > 0) * SHOW.rate(s) * this.calm; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
+        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); this.poise += ((s.warrior.aiming ? T.far.aim.slow : 1) - this.poise) * Math.min(1, dt * (s.warrior.aiming ? 14 : 22)); run = dt * Math.min(this.slow.rate(dt, s.hitstop > 0), s.hitstop > 0 ? 1 : this.poise) * SHOW.rate(s) * this.calm; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
           if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once

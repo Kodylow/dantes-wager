@@ -183,7 +183,7 @@ export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | 'v
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
+export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent

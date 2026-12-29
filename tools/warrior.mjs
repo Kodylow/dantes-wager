@@ -6,6 +6,7 @@ const { page: p, errors, load, close } = await openGame({ port: +opt('port', 538
 const LINE = [[4, 0], [5.6, 0.2], [7.4, -0.15], [9.5, 0.1], [7, 2.6], [8, -2.4]], RING = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = i * 2 * Math.PI / 7; return [Math.cos(t) * 3, Math.sin(t) * 3]; });
 const SHOTS = {
   hurl: { arm: 'spear', men: LINE, keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [1.5, 2.1, 'parry'], [1.7, 1.8, 'attack']], at: [0.3, 0.44, 0.52, 0.62, 0.8, 1.4, 1.95, 2.1], side: 0.9, len: 3 },
+  aim: { arm: 'spear', men: LINE, keys: [[0, 0.6, 'parry'], [0.2, 0.8, 'attack']], at: [0.64, 0.7, 0.75, 0.85], side: 0.35, len: 1.8 },
   follow: { arm: 'spear', men: [[9, 0, 'big']], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [0.9, 1.5, 'parry'], [1.1, 1.2, 'heavy']], at: [0.6, 1, 1.14, 1.2, 1.28, 1.36, 1.5, 1.7], side: 0.9, len: 2.6 },
   pierce: { arm: 'spear', men: LINE, keys: [[0.1, 0.16, 'attack'], [0.5, 0.56, 'attack'], [0.95, 1, 'heavy']], at: [0.2, 0.34, 0.5, 0.65, 0.8, 1.2, 1.4], side: 1.1, len: 2.4 },
   hook: { arm: 'chain', men: [[8, 0], [9, 1], [9, -1.1]], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [1, 1.06, 'heavy']], at: [0.3, 0.44, 0.56, 0.7, 0.85, 1.1, 1.6], side: 1.1, len: 3 },

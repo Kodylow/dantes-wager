@@ -47,6 +47,9 @@ Dante built the poem out of threes: rhymes that overlap (aba bcb cdc), three boo
 
 The star is drawn on the ground about him and in the corner of the screen, where the next side shows, in its colour, what would rhyme. Someone who never looks at it loses nothing: it is a reward for fighting well.
 
+## Holding a throw back
+Guard and strike, and keep strike held: with the arm drawn back he waits, the world goes at a fifth of its speed, and the weapon's line lies on the floor with a ring round everyone it will meet. He turns with the lens. Let go and it flies; a spear held back wounds half as much again. It lasts about three real seconds (`T.far.aim`). A quick press throws at once, exactly as before.
+
 ## What he may learn
 Nine techniques, three to a weapon, in `src/sim/warrior/arts.ts` with their lines. Each changes what a press already does; none adds a button. `sim.warrior.arts` holds the ones he has, and the book of lines fills it.
 
@@ -66,5 +69,5 @@ The chain reaches 11 m, for the eleven miles across of the ninth ditch (30.86); 
 
 ## Owed
 - Clips of its own for the chain, the throw and the catch. `src/render/arsenal/strokes.py` has the lengths, contacts and sentences; until then standin.ts lends a sword's.
-- Aiming a throw in slow time. Techniques bought with lines of the poem.
+- An aimed throw at one part of a body: a hand, a knee.
 - Nobody has played it by hand.
