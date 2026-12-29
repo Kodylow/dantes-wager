@@ -240,7 +240,7 @@ export class Wreck {
   /** Bodies and pieces that are being worked out now. */
   get awake(): number { let n = 0; this.every(h => { if (!h.held) n++; }); return n; }
   private tick(): void {
-    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60); if (t <= 32 && t % 4 === 0) this.muscle(h, h.age); } this.world.numSolverIterations = live > 24 ? 2 : 4;
+    this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60); if (t <= 32 && t % 4 === 0) this.muscle(h, h.age); } this.world.numSolverIterations = live > 24 ? 2 : live > 10 ? 4 : 6;
     if (!live && !this.bits.some(b => b && !b.held)) { this.world.step(); return; }
     this.world.step(this.events, this.hooks as never);
     this.events.drainCollisionEvents((a, b, on) => { if (on) this.meet(a, b); });
