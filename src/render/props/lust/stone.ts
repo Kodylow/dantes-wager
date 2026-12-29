@@ -1,10 +1,10 @@
 import { UNSEEN } from '../../arena/place.ts';
 import type { Tick } from '../types.ts';
-import { Box3, BufferGeometry, Camera, DoubleSide, Group, LOD, Mesh, MeshBasicNodeMaterial, PerspectiveCamera, Vector3, type Material } from 'three/webgpu';
+import { BufferGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, type Material } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import level from '../../../levels/lust.ts';
-import { ashlar, core, crag, headers } from './mason.ts';
+import { ashlar, core, crag, headers, Near } from './mason.ts';
 import { fbm, sculpt, tint } from './sculpt.ts';
 import { masonry, rock, slick } from './matter.ts';
 const FLOOR = -84, ROCK = 0xd6dae4, WALL = 0xd2d3d8, HOLD = 0xf2ebdf;
@@ -42,13 +42,6 @@ function roots(s: Solid, r: () => number): BufferGeometry[] {
 }
 /** Draws only a shadow. */
 export const ghost = (() => { const m = new MeshBasicNodeMaterial({ side: DoubleSide }); m.colorWrite = m.depthWrite = m.depthTest = false; m.shadowSide = DoubleSide; return m; })();
-/** Drawn in full from near by and plainly from afar, by how far the eye is from its box. */
-class Near extends LOD {
-  private box: Box3; private reach: number; private beyond: boolean; private eye = new Vector3();
-  /** `beyond`: past the hall's back wall, and not to be seen until he nears it. */
-  constructor(near: Mesh, far: Mesh, reach: number, beyond: boolean) { super(); this.beyond = beyond; this.addLevel(near, 0); this.addLevel(far, 1); near.geometry.computeBoundingBox(); this.box = near.geometry.boundingBox!; this.reach = reach; }
-  update(c: Camera) { if (!(c as PerspectiveCamera).isPerspectiveCamera || (c as PerspectiveCamera).fov === 90) return; const d = this.box.distanceToPoint(this.eye.setFromMatrixPosition(c.matrixWorld)), near = d < this.reach, shut = this.beyond && this.eye.z > -150; this.levels[0].object.visible = near && !shut; this.levels[1].object.visible = !near && !shut; }
-}
 /** What casts a rock's shadow: a plainer rock, a little inside it. */
 function shadow(s: Solid, floor: number) {
   const whole = s.h.y < 1.3 || s.id === 'cliff' || s.id.startsWith('portal') || s.id === 'lintel' || s.id === 'keep', isle = s.id.startsWith('isle-'), q = Math.min(0.22, s.h.x * 0.2, s.h.z * 0.2, s.h.y * 0.2);

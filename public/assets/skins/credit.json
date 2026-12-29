@@ -53,6 +53,18 @@
    "author": "colormass, Rico Cilliers",
    "url": "https://polyhaven.com/a/rough_linen",
    "licence": "CC0-1.0"
+  },
+  {
+   "title": "Ice 003",
+   "author": "ambientCG (Lennart Demes)",
+   "url": "https://ambientcg.com/a/Ice003",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Snow 010 A",
+   "author": "ambientCG (Lennart Demes)",
+   "url": "https://ambientcg.com/a/Snow010A",
+   "licence": "CC0-1.0"
   }
  ],
  "changes": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"

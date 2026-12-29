@@ -1,5 +1,6 @@
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
+import { BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Tick } from '../types.ts';
 import * as TSL from 'three/tsl';
 import { mx_noise_float } from '../../noise.ts';
 import { readScan } from '../../skins/scans.ts';
@@ -38,8 +39,8 @@ export function strip(rows: Vector3[][]): BufferGeometry {
 }
 const mats = new Map<string, MeshStandardNodeMaterial>();
 export function mat(key: string, make: () => MeshStandardNodeMaterial) { let m = mats.get(key); if (!m) mats.set(key, m = make()); return m; }
-/** There is no sky to reflect down here, so gold carries a little light of its own. */
-export const GOLD = () => mat('gold', () => new MeshStandardNodeMaterial({ color: 0xc08a2e, roughness: 0.42, metalness: 0.45, emissive: 0x3a2205, emissiveIntensity: 0.9 }));
+/** Struck gold, worn. There is no sky to reflect down here, so it carries a little light of its own. */
+export const GOLD = () => mat('gold', () => new MeshStandardNodeMaterial({ color: 0xc9913a, roughness: 0.34, metalness: 0.6, emissive: 0x2a1804, emissiveIntensity: 0.5 }));
 type N = any; const { cross, dFdx, dFdy, dot, mix, normalGeometry, normalView, positionGeometry, positionView, sign, smoothstep, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 /** Scanned rock that turns with the thing it is on. `size`: how many metres one unit of the shape stands for. */
 export const WEIGHT = (size: number) => mat(`weight${size}`, () => {
@@ -50,3 +51,11 @@ export const WEIGHT = (size: number) => mat(`weight${size}`, () => {
   const x = dFdx(positionView), y = dFdy(positionView), n = normalView, a = cross(y, n), b = cross(n, x), det = dot(x, a); m.normalNode = n.mul(det.abs()).sub(a.mul(dot(q.g, dFdx(p))).add(b.mul(dot(q.g, dFdy(p)))).mul(sign(det)).mul(1.1)).normalize(); return m;
 });
 export const CLOTH = () => mat('cloth', () => new MeshStandardNodeMaterial({ color: 0x6a4312, roughness: 0.95, side: 2 }));
+/** One coin, 9 cm across: larger than any mint made them, so that they still read from a leap away. */
+export const coin = () => join([put(new CylinderGeometry(0.045, 0.045, 0.009, 9, 1, true), 0, 0, 0), put(new CircleGeometry(0.045, 9), 0, 0.0045, 0, 0, -Math.PI / 2)]);
+/** Many small things in patches of ground, so that only the patches near the player are drawn. Turn it by `userData.tick`. */
+export function scatter(g: BufferGeometry, m: MeshStandardNodeMaterial, at: Matrix4[], reach: number, shadow = 0): Group {
+  const root = new Group(), cells = new Map<string, Matrix4[]>(), size = 26; for (const t of at) { const k = `${Math.floor(t.elements[12] / size)},${Math.floor(t.elements[14] / size)}`; const l = cells.get(k); if (l) l.push(t); else cells.set(k, [t]); }
+  const all = [...cells.values()].map(l => { const o = new InstancedMesh(g, m, l.length), c = new Vector3(); l.forEach((t, i) => { o.setMatrixAt(i, t); c.x += t.elements[12] / l.length; c.y += t.elements[13] / l.length; c.z += t.elements[14] / l.length; }); o.computeBoundingSphere(); o.receiveShadow = true; root.add(o); return { o, c }; });
+  const tick: Tick = (_t, _dt, sim) => { const p = sim.player.p; for (const { o, c } of all) { const d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z); o.visible = d < reach; o.castShadow = d < shadow; } }; root.userData.tick = tick; return root;
+}

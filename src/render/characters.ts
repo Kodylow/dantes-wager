@@ -1,4 +1,4 @@
-import type { Object3D } from 'three/webgpu';
+import { Group, type Object3D } from 'three/webgpu';
 import type { Enemy, Player } from '../sim/sim.ts';
 import type { EnemyKind } from '../sim/types.ts';
 import type { Pose } from '../story/types.ts';
@@ -7,6 +7,8 @@ import { CAST } from './body/cast.ts';
 import { Hound } from './body/hound.ts';
 import { DUEL } from './body/scene.ts';
 import { ready, UMBRAS, type BodyId } from './assets/index.ts';
+import { cavalcante } from './body/cavalcante.ts';
+import { lovers } from './body/lovers.ts';
 import { geryon, ulysses, vigna } from './body/odd.ts';
 
 /** Every body on screen is a Rig. Animation is a pure function of sim state, so it can never change gameplay.
@@ -28,4 +30,4 @@ const ALIAS: Record<string, string> = { pier: 'vigna', 'pier della vigna': 'vign
 export const FIGURES = [...Object.keys(CAST).filter(k => k !== 'player'), ...Object.keys(ODD)];
 /** Cutscene cast by name. Unknown names give a hooded shade.
  *  Origin is the ground under the feet, except lucifer, whose origin is the ice at his breast. Rough heights in metres: minos 4.9, charon 2.4, plutus 3.6, malacoda 2.9, antaeus 12.5, lucifer 20 above the ice, geryon 12 long. */
-export const makeFigure = (who: string): Rig => { const id = who.toLowerCase(), n = ALIAS[id] ?? id; return ODD[n]?.() ?? new Actor((n !== 'player' && CAST[n] || CAST.shade)()); };
+export const makeFigure = (who: string): Rig => { const id = who.toLowerCase(), n = ALIAS[id] ?? id; const two = n === 'francesca' ? lovers() : n === 'paolo' && ready('lovers') ? { root: new Group(), pose: () => {} } : n === 'cavalcante' ? cavalcante() : null; /* He is in her figure. */ return two ?? ODD[n]?.() ?? new Actor((n !== 'player' && CAST[n] || CAST.shade)()); };
