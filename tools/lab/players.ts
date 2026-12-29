@@ -45,7 +45,8 @@ class Sprinter implements Player {
   constructor(sim: Sim, seed: number) {
     this.sim = sim; this.seed = seed; const self = this;
     // The bot sees the real sim, minus enemies, until something bars the way.
-    this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] } });
+    // What a button would do here is asked of the real sim: with every enemy hidden, no group counts as beaten.
+    this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] }, prompt: { value: () => sim.prompt() } });
     this.bot = new Bot(this.view, EXPERT, seed);
   }
   /** On a boat under way, or told to hold a place, there is nowhere to run; and the bot, waiting on purpose, never counts itself stuck. */
@@ -76,6 +77,8 @@ class Sprinter implements Player {
   private goBack() {
     const s = this.sim, now = Math.min(this.bot.i, s.level.route.length - 1), here = s.level.route[now].p, shut = s.level.triggers.filter(t => t.cleared && !t.lie && !s.fired.has(t.id));
     const near = new Set(shut.filter(t => t.zone && hdist(t.zone.c, here) < 10).map(t => t.cleared)), held = new Set(shut.map(t => t.cleared));
+    // A second wave that has not come yet is held back by the first: go for the first.
+    for (const g of near) if (g) for (const t of shut) if (t.actions.some(a => a.do === 'spawn' && a.group === g)) near.add(t.cleared!);
     const at = (p: V3) => { let best = 0, bd = Infinity; for (let k = 0; k <= now; k++) { const w = s.level.route[k].p, d = hdist(w, p) + Math.abs(w.y - p.y) * 4; if (d <= bd) { bd = d; best = k; } } return best; };
     const found = s.enemies.filter(e => held.has(e.spawn.group) && e.state !== 'dead' && e.state !== 'dormant').map(foe => ({ foe, best: at(foe.p), rank: near.has(foe.spawn.group) ? 1 : 0 })).sort((a, b) => b.rank - a.rank || b.best - a.best)[0];
     if (!found) return; const { foe, best } = found;
