@@ -7,7 +7,7 @@ import { Feel } from './post/feel.ts';
 import { Grade, luma } from './post/grade.ts';
 import { blurAt, coc } from './post/lens.ts';
 import { Eye, makeMeter, shaftAt, Shafts } from './post/light.ts';
-import { engrave, engraved, hatchPage } from './post/ink.ts';
+import { ENGRAVE, engrave, engraved, hatchPage } from './post/ink.ts';
 import { pass, texture, uniform } from 'three/tsl';
 import { tsl, type N } from './post/nodes.ts';
 import { readQuality, saveQuality, SETTINGS, type Quality } from './post/quality.ts';
@@ -64,7 +64,7 @@ export class Post {
       const c = raw.rgb.max(0).toVar(), soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(colour, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect)); const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
       // Occlusion touches only what is dim: flame and sky keep their light.
       if (ao) c.mulAssign(mix(1, mix(aoAt(ao, zAt, p, z, px), 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(crisp).mul(0.85)));
-      if (s.contour) {
+      if (ENGRAVE && s.contour) {
         // 1/z is linear across any flat face, so its second difference is zero except at an edge. Positive means the world falls away behind.
         const iz = (q: N): N => float(1).div(zAt(q)), o = px.mul(1.25), sum = iz(p.add(vec2(o.x, 0))).add(iz(p.sub(vec2(o.x, 0)))).add(iz(p.add(vec2(0, o.y)))).add(iz(p.sub(vec2(0, o.y))));
         const drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = smoothstep(0.012, 0.12, drop).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
@@ -83,11 +83,11 @@ export class Post {
 
       const y = g.tone(c).toVar(), tone = sqrt(luma(y)).toVar(), near = sqrt(luma(g.tone(vec3(exp2(wide.add(lift)))))).max(0.06).toVar(), t = mix(tone, tone.div(near).mul(0.46), 0.6).clamp(0, 1).toVar(), r = length((p.sub(0.5)).mul(vec2(1.42, 1.3))).toVar();
       // The engraving. Ink minus its own average: lines model the shade without darkening it.
-      const pitch = max(3.2, screenSize.y.mul(0.005)), least = dist.div(projY).mul(px.y).mul(0.6), cut = mix(engrave(w, least, t, pitch, s.cross), hatchPage(screenCoordinate.xy, t, pitch), body).toVar();
+      const pitch = max(3.2, screenSize.y.mul(0.005)), least = dist.div(projY).mul(px.y).mul(0.6), cut = (ENGRAVE ? mix(engrave(w, least, t, pitch, s.cross), hatchPage(screenCoordinate.xy, t, pitch), body) : vec2(0.6)).toVar();
       const amount = u.ink.mul(crisp).mul(mix(mix(0.5, 0.78, smoothstep(0.5, 0.2, t)), 0.3, body)).mul(solid).mul(mix(1, 0.35, smoothstep(25, 120, dist))).mul(smoothstep(230, 140, dist)).toVar();
-      const line = cut.x.sub(cut.y).mul(amount).toVar(); y.mulAssign(float(1).sub(line));
+      const line = cut.x.sub(cut.y).mul(amount).toVar(); if (ENGRAVE) y.mulAssign(float(1).sub(line));
       // In true black there is nothing to darken, so the burin lifts light out of it.
-      const pit = smoothstep(0.16, 0.0, tone).mul(solid).toVar(); y.addAssign(g.shadow.mul(0.006).mul(pit).mul(float(1).sub(cut.x)).mul(u.ink)); y.addAssign(g.shadow.mul(0.003).mul(body).mul(smoothstep(0.25, 0.0, tone)));
+      const pit = smoothstep(0.16, 0.0, tone).mul(solid).toVar(); if (ENGRAVE) y.addAssign(g.shadow.mul(0.006).mul(pit).mul(float(1).sub(cut.x)).mul(u.ink)); y.addAssign(g.shadow.mul(0.003).mul(body).mul(smoothstep(0.25, 0.0, tone)));
 
       const l = () => luma(y);
       // Sullen: the colour goes out of the world, less so on figures.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import dis, { POSTS } from '../../src/levels/dis.ts';
-import { CENTRE } from '../../src/levels/dis/shape.ts';
+import { CENTRE, TOMB, tombR } from '../../src/levels/dis/shape.ts';
 import { trial } from '../../src/sim/guardians/trial.ts';
 import { GuardedSim } from '../../src/sim/guardians/index.ts';
 import { Bot, EXPERT } from '../../src/bot/bot.ts';
@@ -51,5 +51,12 @@ describe('dis', () => {
     const far = dis.route.findIndex(q => q.p.x === 24 && q.p.z === 72), out = trial({ ...dis, route: [...dis.route.slice(0, far + 1), { mode: 'run', p: { x: 27, y: -68.4, z: 85 }, r: 1.5 }, ...dis.route.slice(far + 1)] }, 1); expect(far).toBeGreaterThan(0); expect(out.ok, JSON.stringify(out)).toBe(true);
     const F = CENTRE + 0.5, Z = 29, p = (mode: 'run' | 'climb', x: number, y: number, z: number) => ({ mode, p: { x, y, z }, r: 1.2 }), a = dis.route.findIndex(q => q.p.x === 30.4), b = dis.route.findIndex((q, i) => i > a && q.p.x === 30 && q.p.z === Z - 0.2); expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a);
     const r = trial({ ...dis, route: [...dis.route.slice(0, a), p('run', 30.4, F + 1.6, Z + 2.6), p('climb', 30.4, F + 10, Z - 0.2), p('run', 23.4, F + 10.6, Z), p('climb', 17, F + 20, Z - 0.2), p('run', 23.6, F + 20.8, Z), ...dis.route.slice(b)] }, 1); expect(r.ok, JSON.stringify(r)).toBe(true);
+  });
+  it('has a mill in the tomb that the bot rides, with every stone in step', () => {
+    const r = trial(dis, 3); expect(r.ok).toBe(true); const stones = dis.movers.filter(m => m.mode === 'loop' && dis.solids.find(q => q.id === m.solid)!.c.x > 100); expect(stones.length).toBe(4);
+    const s = new GuardedSim(dis, 1); for (let i = 0; i < 1200; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); } const ys = stones.map(m => s.movers.find(q => q.id === m.id)!.c); for (const [i, j] of [[0, 2], [1, 3]]) { expect(ys[i].x + ys[j].x).toBeCloseTo(256, 0); expect(ys[i].y + ys[j].y).toBeCloseTo(ys[0].y + ys[2].y, 0); }
+  });
+  it('has a shaft wall that stands where it is drawn', () => {
+    const w = new GuardedSim(dis, 1).world; for (let y = TOMB.foot + 13; y < TOMB.lip - 9; y += 1.5) for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, r = tombR(y) - 1, x = TOMB.x + Math.cos(a), z = TOMB.z + Math.sin(a), p = { x: TOMB.x + (x - TOMB.x) * r, y, z: TOMB.z + (z - TOMB.z) * r }; expect(w.ray(p, { x: TOMB.x + (x - TOMB.x) * (r + 3), y, z: TOMB.z + (z - TOMB.z) * (r + 3) }), `${y} ${i}`).toBeLessThan(1); }
   });
 });

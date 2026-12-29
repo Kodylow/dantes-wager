@@ -1,3 +1,4 @@
+import { heroMove } from '../src/sim/combat/moves.ts';
 import { describe, expect, it } from 'vitest';
 import { LEVELS, ORDER } from '../src/levels/index.ts';
 import { SCENES } from '../src/story/index.ts';
@@ -5,7 +6,6 @@ import { Sim } from '../src/sim/sim.ts';
 import { EXPERT, play } from '../src/bot/bot.ts';
 import { NO_INPUT, type Input, type Level } from '../src/sim/types.ts';
 import { at, ASHEN, Kit, level } from '../src/levels/kit.ts';
-import { T } from '../src/sim/tuning.ts';
 import poem from '../content/poem/longfellow.json';
 
 const flat = (s: string) => s.replace(/[“”"‘’'—–-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -22,7 +22,7 @@ describe('replays', () => it('same inputs give the same world', () => {
 describe('feel contract', () => {
   const settled = () => { const s = new Sim(LEVELS.gym); for (let i = 0; i < 30; i++) s.step(NO_INPUT); return s; };
   it('jump, attack, parry and dodge answer on the next tick', () => { for (const [b, st] of [['jump', 'air'], ['attack', 'attack'], ['parry', 'parry'], ['dodge', 'dodge']] as const) { const s = settled(); s.step({ ...NO_INPUT, [b]: true }); expect(s.player.state).toBe(st); } });
-  it('buffers an attack pressed early', () => { const s = settled(); s.step({ ...NO_INPUT, attack: true }); while (s.player.t < T.attack[0].cancel - 0.1) s.step(NO_INPUT); s.step({ ...NO_INPUT, attack: true }); for (let i = 0; i < 8; i++) s.step(NO_INPUT); expect(s.player.combo).toBe(1); });
+  it('buffers an attack pressed early', () => { const s = settled(); s.step({ ...NO_INPUT, attack: true }); while (s.player.t < heroMove('light1').light - 0.1) s.step(NO_INPUT); s.step({ ...NO_INPUT, attack: true }); for (let i = 0; i < 8; i++) s.step(NO_INPUT); expect(s.player.act?.id).toBe('light2'); });
 });
 describe.each(ORDER)('level %s', id => {
   it('is finished by the bot on 5 seeds', () => { for (let s = 1; s <= 5; s++) { const r = play(new Sim(LEVELS[id], s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });

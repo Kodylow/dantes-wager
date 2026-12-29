@@ -1,0 +1,59 @@
+{
+ "sources": [
+  {
+   "title": "Rock Face 03",
+   "author": "Dario Barresi, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rock_face_03",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rock Boulder Dry",
+   "author": "Dimitrios Savva, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Burned Ground 01",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/burned_ground_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Coast Sand 05",
+   "author": "Rob Tuytel, Dario Barresi",
+   "url": "https://polyhaven.com/a/coast_sand_05",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Bark Brown 02",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/bark_brown_02",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rock Surface",
+   "author": "Amal Kumar",
+   "url": "https://polyhaven.com/a/rock_surface",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rust Coarse 01",
+   "author": "Dimitrios Savva, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rust_coarse_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rough Wood",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/rough_wood",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rough Linen",
+   "author": "colormass, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+}

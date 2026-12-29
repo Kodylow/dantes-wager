@@ -1,4 +1,5 @@
-import type { Sim } from '../sim/sim.ts';
+import type { Enemy, Sim } from '../sim/sim.ts';
+import { actOf } from '../sim/combat/fight.ts';
 import type { ControlAction } from './input.ts';
 import type { V3 } from '../sim/types.ts';
 import { T } from '../sim/tuning.ts';
@@ -11,31 +12,76 @@ export function place(eye: Eye, p: V3): { x: number; y: number; out: boolean; tu
   const w = Math.max(0.05, Math.abs(z)), nx = (q[0] * x - q[8] * w) / w, ny = (q[5] * y - q[9] * w) / w;
   if (z < 0 && Math.abs(nx) < 0.92 && Math.abs(ny) < 0.86) return { x: 0.5 + nx / 2, y: 0.5 - ny / 2, out: false, turn: 0 };
   // Behind you reads as the foot of the screen, whatever the camera's pitch.
-  const a = z >= 0 ? Math.atan2(-w, x) : Math.atan2(ny, nx); return { x: 0.5 + Math.cos(a) * 0.41, y: 0.5 - Math.sin(a) * 0.36, out: true, turn: -a };
+  const a = z >= 0 ? Math.atan2(-w, x) : Math.atan2(ny, nx); return { x: 0.5 + Math.cos(a) * 0.435, y: 0.5 - Math.sin(a) * 0.39, out: true, turn: -a };
 }
-const HEAD = { umbra: 2.35, brute: 3.25, archer: 2.3, hound: 1.45 } as const;
+/** Metres from the feet to just over the head, and to the middle of the chest. */
+const HEAD = { umbra: 2.1, brute: 2.95, archer: 2.05, hound: 1.2, ember: 2.1, scourger: 2.3, cherub: 2.2 } as const, CHEST = { umbra: 1.25, brute: 1.9, archer: 1.25, hound: 0.65, ember: 1.25, scourger: 1.4, cherub: 1.3 } as const;
+/** Bodies on the ground or on their knees are lower than bodies on their feet. */
+const stoop = (e: Enemy) => e.state === 'down' ? 0.4 : e.state === 'broken' ? 0.75 : 1;
+/** The blow a foe is about to land: how near it is, 0 to 1, and whether it can be parried. Null when none is coming. */
+export function threat(e: Enemy): { u: number; red: boolean } | null {
+  const m = actOf(e); if (!m || e.state !== 'windup') return null; const n = e.act!.n, h = m.hits[n], span = h ? h.from - (n ? m.hits[n - 1].to : 0) : T.archer.loose;
+  return { u: Math.min(1, Math.max(0, 1 - e.t / span)), red: m.tell === 'red' };
+}
+/** The foe a press of the attack would finish: near, helpless, and not behind the hero. */
+export function doomed(s: Sim): Enemy | null {
+  const P = s.player; if (P.state === 'finish' || P.state === 'dead' || !s.can('attack')) return null; const e = s.fight.target(0, 0, T.finish.range); return e && s.fight.finishable(e) ? e : null;
+}
+const put = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${(x * innerWidth).toFixed(1)}px,${(y * innerHeight).toFixed(1)}px)`; };
 interface Mark { el: HTMLElement; ring: SVGElement; key: HTMLElement; cls: string }
-/** Marks over whoever is about to strike. A pale ring closing on a lozenge can be turned: parry as they meet. A red cross cannot: get out of the way. Shape says it as well as colour. */
+interface Plate { el: HTMLElement; word: HTMLElement; id: string; cls: string; text: string; up: number }
+/** Everything drawn over a foe.
+ *  Whoever is about to strike: a pale ring closing on a lozenge can be turned, so parry as they meet; a red cross cannot, so get out of the way. Shape says it as well as colour. From out of sight the same mark waits at the edge of the picture, with a blade pointing to where the blow comes from.
+ *  Once a mark has been taught, one in plain sight is only its small lozenge or cross: the blade itself then tells the time.
+ *  Whoever is fixed on: a small lozenge at the chest. Whoever was struck of late: how much life and poise is left, and the word when it is broken. */
 export class Cues {
-  root = h('div', { class: 'cues', 'aria-hidden': 'true' }); private pool: Mark[] = []; private told = { parry: 0, dodge: 0 }; private was = new Map<string, string>();
+  root = h('div', { class: 'cues', 'aria-hidden': 'true' }); private pool: Mark[] = []; private told = { parry: 0, dodge: 0 }; private was = new Map<string, number>();
+  private plates: Plate[] = []; private lock = art('fix', '<svg viewBox="-12 -12 24 24"><path class="rim" d="M0-9L9 0 0 9-9 0z"/><path class="pip" d="M0-2.6L2.6 0 0 2.6-2.6 0z"/></svg>'); private locked: string | null = null; private lockUp = 0;
   constructor() {
+    this.root.append(this.lock);
+    for (let i = 0; i < 3; i++) {
+      const el = art('foe', '<svg viewBox="0 0 92 15" class="bars2"><path class="bed" d="M0 4.5L4 1H88L92 4.5 88 8H4z"/><path class="ghost" d="M1.6 4.5L4.6 2H87.4L90.4 4.5 87.4 7H4.6z"/><path class="blood" d="M1.6 4.5L4.6 2H87.4L90.4 4.5 87.4 7H4.6z"/><path class="rail" d="M12 12H80"/><path class="poise" d="M12 12H80"/></svg>');
+      const word = h('span', {}); el.append(word); this.root.append(el); this.plates.push({ el, word, id: '', cls: 'foe', text: '', up: 0 });
+    }
     for (let i = 0; i < 6; i++) {
-      const el = art('cue', '<svg viewBox="-40 -40 80 80"><circle class="shut" r="13"/><circle class="seat" r="13"/><path class="turnable" d="M0-7L5 0 0 7-5 0z"/><path class="never" d="M-9-12L0-3 9-12 12-9 3 0 12 9 9 12 0 3-9 12-12 9-3 0-12-9z"/><path class="way" d="M21-8L34 0 21 8 25 0z"/><path class="eye" d="M-15 0Q0-13 15 0 0 13-15 0zM0-4a4 4 0 1 0 .01 0z"/></svg>');
+      const el = art('cue', '<svg viewBox="-40 -40 80 80"><circle class="shut" r="13"/><circle class="seat" r="13"/><path class="turnable" d="M0-7L5 0 0 7-5 0z"/><path class="never" d="M-9-12L0-3 9-12 12-9 3 0 12 9 9 12 0 3-9 12-12 9-3 0-12-9z"/><path class="way" d="M16-34Q46 0 16 34 34 0 16-34zM30-5L41 0 30 5z"/><path class="eye" d="M-15 0Q0-13 15 0 0 13-15 0zM0-4a4 4 0 1 0 .01 0z"/></svg>');
       const key = h('span', {}); el.append(key); this.root.append(el); this.pool.push({ el, ring: el.querySelector('.shut')!, key, cls: '' });
     }
   }
-  update(s: Sim, eye: Eye | null, label: (a: ControlAction) => string) {
-    let n = 0, taught: boolean = false;
-    if (eye && !s.cutscene && s.player.state !== 'dead') for (const e of s.enemies) {
-      if (n >= this.pool.length) break; const K = T.enemy[e.spawn.kind], up = e.state === 'windup', wary = e.state === 'idle' && e.seen > 0.06;
-      if (up && this.was.get(e.id) !== 'windup') this.told[K.unblockable || !this.parry(s) ? 'dodge' : 'parry']++; this.was.set(e.id, e.state); if (!up && !wary) continue;
-      const m = this.pool[n++], at = place(eye, { x: e.p.x, y: e.p.y + HEAD[e.spawn.kind], z: e.p.z }), bad = K.unblockable || !this.parry(s), u = up ? 1 - Math.max(0, e.t) / K.windup : e.seen;
-      const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' now' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
-      m.el.style.transform = `translate(${(at.x * innerWidth).toFixed(1)}px,${(at.y * innerHeight).toFixed(1)}px)`; m.el.style.setProperty('--turn', `${at.turn.toFixed(2)}rad`); m.el.style.setProperty('--u', u.toFixed(2)); m.ring.setAttribute('r', (13 + 24 * (1 - u)).toFixed(1));
+  /** `seat`: where a foe is drawn, which is between two ticks, so that nothing here trembles against it. */
+  update(s: Sim, eye: Eye | null, label: (a: ControlAction) => string, dt = 1 / 60, seat: (id: string) => V3 | null = () => null) {
+    let n = 0, taught: boolean = false; const live = !!eye && !s.cutscene && s.player.state !== 'dead', at0 = (e: Enemy) => seat(e.id) ?? e.p;
+    if (eye && live) for (const e of s.enemies) {
+      if (n >= this.pool.length) break; const near = threat(e), up = !!near, wary = e.state === 'idle' && e.seen > 0.06, bad = !!near && (near.red || !this.parry(s));
+      // Counted once a blow, however many hits it has.
+      if (near && this.was.get(e.id) !== e.last) { this.told[bad ? 'dodge' : 'parry']++; this.was.set(e.id, e.last); } if (!up && !wary) continue;
+      const o = at0(e), m = this.pool[n++], at = place(eye, { x: o.x, y: o.y + HEAD[e.spawn.kind], z: o.z }), u = near ? near.u : e.seen;
+      const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' soon' : ''}${up && !at.out && this.told[bad ? 'dodge' : 'parry'] > 5 ? ' known' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
+      put(m.el, at.x, at.out ? at.y : Math.max(at.y, 104 / innerHeight)); m.el.style.setProperty('--turn', `${at.turn.toFixed(2)}rad`); m.el.style.setProperty('--u', u.toFixed(2)); m.ring.setAttribute('r', (13 + 24 * (1 - u)).toFixed(1));
       const teach: boolean = up && !taught && this.told[bad ? 'dodge' : 'parry'] <= 5, does = bad ? 'dodge' : 'parry', key = teach ? label(does) : '', text = teach ? key + (bad ? 'Dodge' : 'Parry') : '';
       taught ||= teach; if (m.key.textContent !== text) m.key.replaceChildren(...(text ? [h('kbd', {}, key), bad ? 'Dodge' : 'Parry'] : []));
     }
     for (; n < this.pool.length; n++) if (this.pool[n].cls) this.pool[n].el.className = 'cue', this.pool[n].cls = '';
+    this.fix(s, live ? eye : null, dt, at0); this.read(s, live ? eye : null, label, dt, at0);
+  }
+  private fix(s: Sim, eye: Eye | null, dt: number, at0: (e: Enemy) => V3) {
+    const e = eye && s.player.state !== 'finish' && s.player.lock ? s.enemies.find(o => o.id === s.player.lock) : null, id = e?.id ?? null, want = e ? CHEST[e.spawn.kind] * stoop(e) : 0;
+    if (id !== this.locked) { this.locked = id; this.lockUp = want; this.lock.classList.remove('on'); if (id) { void this.lock.offsetWidth; this.lock.classList.add('on'); } } if (!e || !eye) return;
+    this.lockUp += (want - this.lockUp) * (1 - Math.exp(-dt * 12)); const o = at0(e), at = place(eye, { x: o.x, y: o.y + this.lockUp, z: o.z }); this.lock.style.visibility = at.out ? 'hidden' : ''; put(this.lock, at.x, at.y);
+  }
+  /** Life and poise of whoever was struck of late, is fixed on, or lies open to an end. Never more than three. */
+  private read(s: Sim, eye: Eye | null, label: (a: ControlAction) => string, dt: number, at0: (e: Enemy) => V3) {
+    const P = s.player, end = eye ? doomed(s) : null, rank = (e: Enemy) => e === end ? -2 : e.id === P.lock ? -1 : e.calm;
+    const of = !eye ? [] : s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'held' && e.state !== 'fall' && (e.calm < 3 || e.state === 'broken' || e === end || e.id === P.lock)).sort((a, b) => rank(a) - rank(b)).slice(0, this.plates.length);
+    // A plate stays with its foe, or the bars would jump between them.
+    for (const p of this.plates) if (p.id && !of.some(e => e.id === p.id)) { p.id = ''; p.cls = p.el.className = 'foe'; }
+    for (const e of of) {
+      let p = this.plates.find(q => q.id === e.id); const K = T.enemy[e.spawn.kind], want = HEAD[e.spawn.kind] * stoop(e); const fresh = !p; if (!p) { p = this.plates.find(q => !q.id)!; p.id = e.id; p.up = want; }
+      p.up += (want - p.up) * (1 - Math.exp(-dt * 9)); const o = at0(e), at = place(eye!, { x: o.x, y: o.y + p.up, z: o.z }), broken = e.state === 'broken', text = e === end ? 'finish' : broken ? 'broken' : '';
+      const cls = `foe${at.out ? '' : ' on'}${broken ? ' broken' : ''}${e === end ? ' doom' : ''}${fresh ? ' new' : ''}`; if (cls !== p.cls) p.el.className = p.cls = cls; put(p.el, at.x, Math.max(at.y, 40 / innerHeight));
+      const st = p.el.style; st.setProperty('--v', `${(e.hp / K.hp * 100).toFixed(1)}%`); st.setProperty('--p', `${((broken ? 1 - e.t / T.broken : 1 - Math.max(0, e.poise) / K.poise) * 50).toFixed(1)}%`);
+      const key = text === 'finish' ? label('attack') : ''; if (p.text !== text + key) { p.text = text + key; p.word.replaceChildren(...(text === 'finish' ? [h('kbd', {}, key), 'Finish'] : text ? ['Broken'] : [])); }
+    }
   }
   /** Wrath and cold both take the parry away, so nothing is shown as turnable then. */
   private parry(s: Sim) { return s.player.wrath <= 0 && s.can('parry'); }
