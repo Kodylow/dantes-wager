@@ -6,6 +6,7 @@
  *
  *  Names: `<who>/<move>` from moves.ts; `<who>/flinch|stagger|down|death/<side struck>`; `<who>/block|launch|fall|land|getup|getup/face|broken|held|kneel|spared`;
  *  `hero/guard|guardHit|parry|parryL|parryR|hang`; `finish/<finisher>/hero|foe`, `quick/<finisher>/hero|foe`. Where a set lacks a side it may fall back to `<who>/flinch/front`. */
+import { DOOM } from '../../sim/arsenal/doom.ts';
 import type { Enemy, Player } from '../../sim/sim.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { bodyOf, clipOf, HERO_LIKE } from '../arsenal/standin.ts';
@@ -50,6 +51,8 @@ export class HeroReader {
     if (st === 'attack' && p.act) { const m = heroMove(p.act.id); c = { id: 'hero/' + (HERO_LIKE[p.act.id] ?? p.act.id), t: p.act.t, dur: m.dur, hits: begins(m), gather: p.act.id === 'heavy' ? Math.max(0, Math.min(1, p.act.gather / T.gather2.full)) : 0 }; }
     else if (st === 'finish' && p.fin) { const F = FINISH[p.fin.id]; c = { id: `${cutOf(p.fin.id)}/hero`, t: p.t + SUB.t, dur: F.dur, hits: F.stops.map(s => s.at) }; }
     else if (st === 'hurt') { const w = p.pain, r: React = w?.react ?? 'flinch'; c = { id: `hero/${r === 'flinch' || r === 'turned' ? 'flinch' : r === 'stagger' ? 'stagger' : 'down'}/${w?.side ?? 'front'}`, t: p.t, dur: w?.dur ?? T.hurtDur, hits: NONE }; }
+    // The sword goes up while he calls, and what he called comes down with it.
+    else if (st === 'ask' && p.ask?.id === 'wrath') c = { id: 'hero/gathered', t: p.ask.t < DOOM.at ? p.ask.t / DOOM.at * 0.13 : 0.13 + p.ask.t - DOOM.at, dur: 1.05, hits: [0.14] };
     else if (st === 'ask') c = { id: 'hero/guard', t: p.t, dur: 1, hits: NONE };
     else if (st === 'parry') c = { id: 'hero/parry', t: p.t, dur: T.parryDur, hits: NONE };
     else if (st === 'guard') c = p.sinceGuard < 0.3 ? { id: 'hero/guardHit', t: p.sinceGuard, dur: 0.3, hits: NONE } : { id: 'hero/guard', t: p.t, dur: 1, hits: NONE };

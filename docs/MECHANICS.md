@@ -183,6 +183,9 @@ Route: `go('fly', ...)` for points to pass while flying, then an ordinary point 
 ## 12. A gaze
 `k.gaze(zone, from, { rest: 2, warn: 1, on: 2, dps: 90 })` keeps time like a jet, but with `from` it hurts only whoever can be seen from that point, so real stone is real cover. It has no fire and no picture of its own.
 
+## 13. Something worth looking at
+`k.view(zone, point, after?)`: while the player stands in the zone and is not steering the camera, it turns gently to the point. It never turns to something behind the view, and respects the setting for automatic aiming. Use it for one thing at a time: a boat coming, a lantern across a gulf.
+
 ## Route modes
 `run`, `climb`, `leap`, `fight`, `interact`, `gust` as before. New: `k.ride(mover, node, r)`, `k.wait(x, y, z, until, r)`, `k.go('warm', …)`. Put a point just before and just after anything difficult.
 The bot times jets, reads weights, brakes on ice, leans into rivers, parries arrows and keeps moving in mire. It does **not** find its own way: it goes straight for the next point.

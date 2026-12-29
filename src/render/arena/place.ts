@@ -1,4 +1,5 @@
-import { Color, CubeCamera, DataTexture, DirectionalLight, DoubleSide, Group, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PlaneGeometry, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
+import type { FireMark } from '../elements/index.ts';
+import { Object3D, Color, CubeCamera, DataTexture, DirectionalLight, DoubleSide, Group, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
@@ -9,7 +10,7 @@ import * as TSL from 'three/tsl';
  */
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
-const { attribute, cameraPosition, clamp, color, dot, float, lights, luminance, max, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalMap, normalView, pmremTexture, positionWorld, pow, reflect, smoothstep, sqrt, texture, time, uniform, uv, vec3, vec4, cameraViewMatrix } = T;
+const { attribute, cameraPosition, clamp, color, dot, float, lights, luminance, max, mix, mx_fractal_noise_float, normalize, normalMap, normalView, pmremTexture, positionWorld, pow, reflect, smoothstep, sqrt, texture, uniform, uv, vec3, vec4, cameraViewMatrix } = T;
 
 const DIR = 'assets/places/arena/', COLD = 1, FIRE = 0.5;
 /** Fires in metres: x, y of the bowl's mouth, z, size, strength. Must agree with FIRES in tools/places/arena.py. */
@@ -88,15 +89,12 @@ export class Place {
     m.emissiveNode = (base.mul(float(1).sub(L.metal ?? 0)).mul(sum).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(open))); m.needsUpdate = true;
   }
   /** Fire in the bowls: crossed cards whose shape is cut out of rising noise. A stand-in until the simulated fire is ready. */
-  private flames() {
-    const m = new MeshBasicNodeMaterial(); m.transparent = true; m.depthWrite = false; m.side = DoubleSide; m.blending = 2; m.fog = false; const u = uv(), t = time, id = T.modelWorldMatrix.element(3).x;
-    const rise = vec3(u.x.mul(2.2), u.y.mul(1.5).sub(t.mul(1.7)), t.mul(0.45).add(id)), sway = mx_noise_float(vec3(u.y.mul(1.4).sub(t.mul(1.2)), id, t.mul(0.3))).mul(u.y).mul(0.22), x = u.x.sub(0.5).add(sway).abs().mul(2), body = float(1).sub(x.div(mix(0.62, 0.12, u.y.pow(0.8)))), n = mx_fractal_noise_float(rise, 3), d = smoothstep(0, 0.5, body.add(n.mul(0.75)).sub(u.y.mul(0.55))).mul(smoothstep(0, 0.07, u.y)).mul(smoothstep(1, 0.7, u.y));
-    const heat = d.mul(float(1.15).sub(u.y.mul(0.75))); m.colorNode = mix(vec3(1.2, 0.12, 0.01), mix(vec3(5, 1.3, 0.16), vec3(9, 4.6, 1.3), smoothstep(0.6, 1, heat)), smoothstep(0.15, 0.7, heat)).mul(d); m.opacityNode = d;
-    const g = new PlaneGeometry(1.5, 2.3); g.translate(0, 1.05, 0); this.bin.push(m, g); for (const [x, y, z, s] of FIRES) for (const a of [0, 1.05, 2.1]) { const q = new Mesh(g, m); q.position.set(x, y + 0.98 * s, z); q.rotation.y = a; q.scale.setScalar(s); q.renderOrder = 5; this.root.add(q); }
-  }
+  /** What burns in the bowls. The elements draw it, and in a level where the bowls are springs it sinks as fire is taken and dies when put out. */
+  private burn: FireMark[] = FIRES.map(([, , , s], i) => ({ size: 1.05 * s, power: 1, great: i < 2, unlit: true, spring: `bowl${i}` }));
+  private flames() { FIRES.forEach(([x, y, z, s], i) => { const o = new Object3D(); o.position.set(x, y + 1.02 * s, z); o.userData.fire = this.burn[i]; this.root.add(o); }); }
   /** Called each frame. The reflections are taken once, when everything stands. */
   update(t: number, r?: WebGPURenderer) {
-    FIRES.forEach(([, , , , e], i) => { const f = 1 + 0.13 * Math.sin(t * 9.1 + i * 2.1) + 0.1 * Math.sin(t * 14.7 + i * 4.3) + 0.09 * Math.sin(t * 23.3 + i); this.flicker[i].value = f; this.lamps[i].intensity = 72 * e * f; });
+    FIRES.forEach(([, , , , e], i) => { const f = 1 + 0.13 * Math.sin(t * 9.1 + i * 2.1) + 0.1 * Math.sin(t * 14.7 + i * 4.3) + 0.09 * Math.sin(t * 23.3 + i); this.flicker[i].value = f; this.lamps[i].intensity = 72 * e * f * this.burn[i].power; });
     // The two great fires redraw their shadows by turns: six faces a frame in place of twelve.
     this.turn ^= 1; this.lamps[this.turn].shadow.needsUpdate = true;
     if (!this.seen && r && this.stands) { this.seen = true; this.cube.update(r as never, this.scene); this.scene.environment = this.env.texture; }

@@ -2,6 +2,7 @@ import { SINS } from '../sim/arsenal/sins.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { DeathCause, SimEvent, Verb } from '../sim/types.ts';
 import { POWERS } from '../sim/arsenal/powers.ts';
+import { DOOM, DOOMS } from '../sim/arsenal/doom.ts';
 import { G } from '../sim/arsenal/grace.ts';
 import { WEAPONS } from '../sim/arsenal/weapons.ts';
 import { guiseOf } from '../sim/arsenal/guises.ts';
@@ -76,6 +77,7 @@ export class Hud {
       // Its sin, and what has just opened it. Said once for each sin: the fight is behind the words.
       case 'answered': if (e.left <= 0 && !this.named.has(e.sin)) { this.named.add(e.sin); const S = SINS[e.sin]; this.sin.replaceChildren(h('p', { class: 'big' }, S.name), art('rule', rule()), h('p', {}, `Answered with ${S.virtue.toLowerCase()}`)); this.t.sin = HOLD.sin; } break;
       case 'ask': if (e.answer !== 'given') { const m = this.asks[this.sim?.level.gifts?.powers?.indexOf(e.power) ?? -1]; if (m) { m.classList.remove('refused'); void m.offsetWidth; m.classList.add('refused'); } this.t.idle = HOLD.idle; } break;
+      case 'unheard': if (this.doom) { this.doom.classList.remove('refused'); void this.doom.offsetWidth; this.doom.classList.add('refused'); } this.t.idle = HOLD.idle; break;
       case 'arm': this.tell(WEAPONS[e.weapon].name, 1.6); break;
       case 'verb': this.tell(LOST[e.verb][e.on ? 1 : 0], 5); break;
       case 'respawn': this.t.obj = HOLD.objective; break;
@@ -141,10 +143,12 @@ export class Hud {
     this.held.style.setProperty('--h', clamp(H.heat, 0, 1).toFixed(3)); this.held.style.setProperty('--z', (0.8 + 0.2 * H.size).toFixed(2)); this.held.classList.toggle('hot', H.heat > 0.7);
   }
   /** What he may ask for here, what it costs, and whether he has been given enough. Nothing where nothing is given. */
+  private doom!: HTMLElement; private doomName!: HTMLElement;
   private prayers(s: Sim) {
-    const have = s.level.gifts?.powers ?? [], key = have.map((id, i) => id + this.label(`ask${i + 1}` as ControlAction)).join(); this.gifts.classList.toggle('on', !!have.length);
-    if (this.memo.get(this.gifts) !== key) { this.memo.set(this.gifts, key); this.asks = have.map((id, i) => h('div', { class: 'ask' }, this.key(`ask${i + 1}` as ControlAction, String(i + 1)), h('span', {}, POWERS[id].name), h('em', {}, String(POWERS[id].cost)))); this.gifts.replaceChildren(...(have.length ? [this.grace, ...this.asks] : [])); }
-    if (!have.length) return; const g = s.arsenal.grace.have; this.grace.style.setProperty('--g', `${(100 - g / G.max * 100).toFixed(1)}%`); have.forEach((id, i) => this.asks[i].classList.toggle('able', g >= POWERS[id].cost));
+    const have = s.level.gifts?.powers ?? [], wrath = s.level.gifts?.wrath !== false, key = have.map((id, i) => id + this.label(`ask${i + 1}` as ControlAction)).join() + (wrath ? this.label('judge') : ''); this.gifts.classList.toggle('on', !!have.length || wrath);
+    if (this.memo.get(this.gifts) !== key) { this.memo.set(this.gifts, key); this.asks = have.map((id, i) => h('div', { class: 'ask' }, this.key(`ask${i + 1}` as ControlAction, String(i + 1)), h('span', {}, POWERS[id].name), h('em', {}, String(POWERS[id].cost)))); this.gifts.replaceChildren(...(have.length || wrath ? [this.grace] : []), ...(wrath ? [this.doom = h('div', { class: 'ask doom' }, this.key('judge', 'G'), this.doomName = h('span', {}, ''), h('em', {}, String(DOOM.cost)))] : []), ...this.asks); }
+    if (wrath) { const k = s.rites.dooms.kind(); if (k) this.text(this.doomName, DOOMS[k].name); this.doom.classList.toggle('able', s.arsenal.grace.have >= DOOM.cost || s.player.wrath > 0); }
+    if (!have.length && !wrath) return; const g = s.arsenal.grace.have; this.grace.style.setProperty('--g', `${(100 - g / G.max * 100).toFixed(1)}%`); have.forEach((id, i) => this.asks[i].classList.toggle('able', g >= POWERS[id].cost));
   }
   private on(e: HTMLElement, v: boolean) { if (e.classList.contains('on') !== v) e.classList.toggle('on', v); }
   private text(e: HTMLElement, v: string) { if (this.memo.get(e) !== v) { this.memo.set(e, v); e.textContent = v; } }

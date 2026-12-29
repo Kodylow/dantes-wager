@@ -34,7 +34,7 @@ const PEACE: RGB = [1, 0.8, 0.52], ASHES: RGB = [0.5, 0.46, 0.4], REST = 2.6;
 /** Every effect of a fight. Reads the sim's state and events, never writes. Ten draws at most, all pooled and warmed as the level loads. */
 export class Fight {
   meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private spot = new Vector3(); private tone = new Color(); private glow = 0; private fade = 1; private warm = 3;
-  private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private rose = 0;
+  private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private next = ''; private rose = 0;
   private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private bow: V3 = { x: 0, y: 0, z: 0 }; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; /** Steel shows as much as there is light to show it by. */ private day = 1; private slid = 0;
   constructor(scene: Scene, env: Env, sim: Sim, bits: Particles, dust: RGB) {
     this.sim = sim; this.trails = new Trails(env); this.tells = new Tells(env); this.shine = new Tells(env, true); this.openings = new Openings(env); this.scuffs = new Scuffs(env); this.spray = new Spray(env, bits, dust); this.blades = new Blades(scene); this.cores = new Cores(env); this.hold = new Holding(this.cores, this.spray); this.gore = new Carnage(scene, env, sim, dust); const m = env.mood, c = new Color(m.key); this.day = Math.min(1.1, 0.5 + 0.5 * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1) * (m.sun ?? 3.4) / 3.4);
@@ -54,7 +54,7 @@ export class Fight {
       case 'kneel': { const o = this.foe(e.target), s = o ? this.size(o) : 1; this.spray.skirt(this.low(p), UP, 10, 1.8, 0.5, 0.9, 0.34, p.y, 0.3); this.spray.ink({ x: p.x, y: p.y + 0.9 * s, z: p.z }, { x: 0, y: -1, z: 0 }, 6, 1.4, 0.8, 0.6, p.y, 0.7, 0.25 * s, 0.22); break; }
       case 'wrath': this.wave(this.low(p), 6.5); this.shock.hit({ x: p.x, y: p.y + 1.1, z: p.z }, 0.7, 0.26); this.flash({ x: p.x, y: p.y + 1.3, z: p.z }, HOT, 45, 0.3); break;
       case 'spare': { const o = this.foe(e.target); this.gone.push({ p: { ...p }, t: 0, s: o ? this.size(o) : 1, owed: 0 }); if (this.gone.length > 3) this.gone.shift(); break; }
-      case 'cast': { const el = e.element === 'arrow' || e.element === 'foe' ? 'wind' : e.element, at = this.hold.cast(S, el, e.size, e.how, this.armed ? this.mine : null, P.p.y), c = HUE[el], m = Math.max(...c); if (el === 'fire' || el === 'light' || el === 'ice') this.flash(at, [c[0] / m, c[1] / m, c[2] / m], (e.how === 'burst' ? 40 : 20) + 6 * e.size, 0.16); if (e.how === 'burst') this.shock.hit(at, 0.4, 0.18); break; }
+      case 'cast': { const el = e.element === 'arrow' || e.element === 'foe' ? 'wind' : e.element, at = this.hold.cast(S, el, e.size, e.how, this.armed ? this.mine : null, P.p.y), c = HUE[el], m = Math.max(...c); if (el === 'fire' || el === 'light' || el === 'ice') this.flash(at, [c[0] / m, c[1] / m, c[2] / m], (e.how === 'burst' ? 40 : 20) + 6 * e.size, 0.16); break; }
       case 'hit': case 'kill': {
         const o = this.foe(e.target), dies = e.t === 'kill', mv = e.move; if (!o) break;
         if (mv === 'finish' && SHOW.owns(S, o.id)) { if (dies) this.gore.fall(o, SHOW.way(S), 1, o.lost); break; }
@@ -70,15 +70,15 @@ export class Fight {
         if (e.t === 'hit' && e.blocked) this.steel(at, { x: d.x - this.facing(o).x * -0.6, y: d.y + 0.25, z: d.z - this.facing(o).z * -0.6 }, 0.25 + w * 0.5, p.y);
         else if (o.spawn.kind === 'brute' && !dies && e.t === 'hit' && e.react !== 'broken') this.hide(at, d, w, p.y, e.react === 'turned');
         else this.shade(o, at, d, w, dies, h.way);
-        if (w > 0.72) this.shock.hit(at, w * 0.5, 0.17);
+        if (w > 0.72 && o.spawn.kind === 'brute') this.shock.hit(at, w * 0.5, 0.17);
         if (e.t === 'hit' && e.react === 'launch') { this.spray.skirt(this.low(o.p), UP, 12, 2.6, 0.5, 0.8, 0.4, p.y); }
         break;
       }
       case 'parry': { const f = this.look(), o = e.by ? this.foe(e.by) : undefined, w = e.way ?? 'thrust', at = this.between(o, 1.35), a = o ? along(w, o.yaw) : { x: -f.x, y: 0.3, z: -f.z };
-        this.steel(at, { x: a.x - f.x * 0.2, y: a.y * 0.6 + 0.35, z: a.z - f.z * 0.2 }, 1, p.y); this.spray.sparks(at, { x: -a.x + f.x * 0.6, y: 0.5, z: -a.z + f.z * 0.6 }, 18, 9, 0.5, 0.5, PALE, p.y); this.flash(at, HOT, 34, 0.16); this.shock.hit(at, 0.42, 0.2); this.scrape(P.p, -f.x, -f.z, 0.9, 0.5); break; }
+        this.steel(at, { x: a.x - f.x * 0.2, y: a.y * 0.6 + 0.35, z: a.z - f.z * 0.2 }, 1, p.y); this.spray.sparks(at, { x: -a.x + f.x * 0.6, y: 0.5, z: -a.z + f.z * 0.6 }, 18, 9, 0.5, 0.5, PALE, p.y); this.flash(at, HOT, 34, 0.16); this.scrape(P.p, -f.x, -f.z, 0.9, 0.5); break; }
       case 'clash': { const o = this.foe(e.by), at = this.between(o, 1.25), a = along(e.way, o?.yaw ?? P.yaw + Math.PI), h = o && this.landing(o), w = h ? weight(h.stop, h.push) : 0.4; this.steel(at, { x: a.x, y: a.y * 0.5 + 0.3, z: a.z }, 0.35 + w * 0.5, p.y); const f = this.look(); this.scrape(P.p, -f.x, -f.z, 1, 0.45); this.spray.puff(this.low(P.p), { x: -f.x, y: 0.15, z: -f.z }, 6, 2.6, 0.5, 0.45, 0.7, 0.32, p.y); break; }
-      case 'guardbreak': { const f = this.look(), at = this.between(undefined, 1.25), back = { x: -f.x, y: 0.45, z: -f.z }; this.steel(at, back, 1, p.y); this.spray.sparks(at, { x: 0, y: 1, z: 0 }, 26, 10, 1.4, 0.7, PALE, p.y); this.flash(at, COLD, 50, 0.22); this.shock.hit(at, 0.6, 0.24); this.scrape(P.p, back.x, back.z, 1.6, 0.6); this.spray.puff(this.low(P.p), back, 12, 4, 0.6, 0.6, 0.9, 0.42, p.y); break; }
-      case 'broken': { const o = this.foe(e.target), s = o ? this.size(o) : 1, at = { x: p.x, y: p.y + 1.25 * s, z: p.z }; this.gore.burst(at, UP, 0.5, p.y); this.spray.sparks(at, UP, 24, 8, 3, 0.45, STEEL, p.y); this.spray.skirt(this.low(p), UP, 16, 4.2, 0.55, 0.9, 0.4, p.y); this.shock.hit(at, 0.45, 0.22); break; }
+      case 'guardbreak': { const f = this.look(), at = this.between(undefined, 1.25), back = { x: -f.x, y: 0.45, z: -f.z }; this.steel(at, back, 1, p.y); this.spray.sparks(at, { x: 0, y: 1, z: 0 }, 26, 10, 1.4, 0.7, PALE, p.y); this.flash(at, COLD, 50, 0.22); this.scrape(P.p, back.x, back.z, 1.6, 0.6); this.spray.puff(this.low(P.p), back, 12, 4, 0.6, 0.6, 0.9, 0.42, p.y); break; }
+      case 'broken': { const o = this.foe(e.target), s = o ? this.size(o) : 1, at = { x: p.x, y: p.y + 1.25 * s, z: p.z }; this.gore.burst(at, UP, 0.5, p.y); this.spray.sparks(at, UP, 24, 8, 3, 0.45, STEEL, p.y); this.spray.skirt(this.low(p), UP, 16, 4.2, 0.55, 0.9, 0.4, p.y); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.45); break; }
       case 'roar': this.roar(p); break;
       case 'streak': if (e.tier > this.tier) this.rose = 1; this.tier = e.tier; break;
       case 'slam': this.slam(e.target, p, e.on, e.speed); break;
@@ -92,11 +92,11 @@ export class Fight {
   // --- what is watched -----------------------------------------------------
   update(sim: Sim, dt: number) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin();
-    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); for (const e of sim.enemies) this.watch(sim, e, dt); }
+    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) this.watch(sim, e, dt); }
     SHOW.play(sim, dt);
     this.gore.update(sim, dt);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
-    this.tells.end(); this.shine.end(); this.openings.end(); this.cores.end(); this.scuffs.update(); this.shock.update(dt); this.spray.debris.flush();
+    this.tells.end(); this.shine.end(); this.openings.end(); this.cores.end(); this.scuffs.update(); this.shock.update(dt, P.p); this.spray.debris.flush();
     this.glow *= Math.exp(-dt * this.fade); this.lit(quiet);
     // The first frames draw every pool once, empty, so that no pipeline is built in the middle of a fight.
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
@@ -109,7 +109,7 @@ export class Fight {
     // A held heavy draws light in along the blade, and rings once when it is full.
     if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, this.bow, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }
     const h = m.hits[m.hits.length - 1], f = this.look();
-    if (A.id === 'plunge' && this.plunged !== A) { this.plunged = A; const g = this.low(P.p); this.crack(g, 2.7, 9); this.spray.skirt(g, UP, 28, 7.5, 0.7, 1.1, 0.5, P.p.y, 0.4); this.spray.chips(g, UP, 22, 7, 0.9, P.p.y, 0.09); this.wave(g, 5); this.shock.hit(g, 0.22, 0.16); }
+    if (A.id === 'plunge' && this.plunged !== A) { this.plunged = A; const g = this.low(P.p); this.crack(g, 2.7, 9); this.spray.skirt(g, UP, 28, 7.5, 0.7, 1.1, 0.5, P.p.y, 0.4); this.spray.chips(g, UP, 22, 7, 0.9, P.p.y, 0.09); this.wave(g, 5); }
     // A great downward blow goes on into the ground.
     if (h.way === 'down' && A.id !== 'plunge' && A.t >= h.to && this.struck !== A) { this.struck = A; const w = weight(h.stop, h.push), g = this.ground({ x: P.p.x + f.x * 1.75, y: P.p.y, z: P.p.z + f.z * 1.75 }); if (g) { this.crack(g, 0.7 + w * 1.5, 8); this.spray.skirt(g, UP, 6 + Math.round(w * 14), 2 + w * 4, 0.35 + w * 0.3, 0.8, 0.4, g.y); this.spray.chips(g, { x: f.x * 0.5, y: 1, z: f.z * 0.5 }, 5 + Math.round(w * 14), 3.5 + w * 4, 0.6, g.y, 0.06); this.spray.sparks(g, { x: f.x, y: 0.7, z: f.z }, 6 + Math.round(w * 12), 7, 0.5, 0.4, STEEL, g.y); } }
     // Feet dragged by the travel of a blow.
@@ -136,13 +136,17 @@ export class Fight {
     if (e.state === 'broken') { const left = Math.max(0, e.t / T.broken), beat = left < 0.3 ? 0.72 + 0.28 * Math.sin(e.t * 22) : 0.9 + 0.1 * Math.sin(e.t * 6); this.openings.open(e.p, 1.7 * s, (0.5 + 0.5 * left) * beat, left); k.leak += dt * 12 * s; for (; k.leak >= 1; k.leak--) { this.spray.coals({ x: e.p.x, y: e.p.y + 0.7 * s, z: e.p.z }, 1, 0.32 * s, 0.9 * s, 0.9, EMBER, 1.2); } }
     k.state = e.state; k.x = e.p.x; k.y = e.p.y; k.z = e.p.z;
   }
+  /** Of the many, only the one whose blow lands first may show a star to be parried. */
+  private soonest(sim: Sim) {
+    this.next = ''; let best = 1e9; const P = sim.player.p; for (const e of sim.enemies) { const A = e.act, m = A && e.common ? actOf(e) : null; if (!A || !m || m.tell === 'red') continue; const h = m.hits[A.n], left = h ? h.from - A.t : e.spawn.kind === 'archer' && A.id === 'shot' && !A.n ? T.archer.loose - A.t : -1; if (left <= 0 || left >= best || Math.hypot(e.p.x - P.x, e.p.z - P.z) > 45) continue; if (sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, { x: e.p.x, y: e.p.y + 1.3, z: e.p.z }) >= 0.98) { best = left; this.next = e.id; } }
+  }
   /** The glint, timed to the answer and not to the wind-up. Nothing is shown for a foe that stone hides. */
   private warnOf(e: Enemy, k: Shade, red: boolean) {
     const A = e.act!, m = actOf(e)!, h = m.hits[A.n], left = h ? h.from - A.t : e.spawn.kind === 'archer' && A.id === 'shot' && !A.n ? T.archer.loose - A.t : -1; if (left <= 0) return;
     const g = glint(left, red ? 'red' : 'white'), P = this.sim.player.p, s = this.size(e), chest = { x: e.p.x, y: e.p.y + 1.3 * s, z: e.p.z }; if (g <= 0 && !red) return; if (this.sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, chest) < 0.98) return;
     const sword = k.has && e.spawn.kind !== 'archer' && A.id !== 'charge' && A.id !== 'stamp', f = this.facing(e), q = k.edge, x = sword ? q[0] + (q[3] - q[0]) * 0.55 : chest.x + f.x * 0.5, y = sword ? Math.min(e.p.y + 1.6 * s, Math.max(e.p.y + 0.7, q[1] + (q[4] - q[1]) * 0.55)) : e.p.y + (e.spawn.kind === 'hound' ? 0.8 : 1.45 * s), z = sword ? q[2] + (q[5] - q[2]) * 0.55 : chest.z + f.z * 0.5;
     // A red blade smoulders from the start, so that it is known early; the moment is told by the cross alone.
-    if (sword) this.tells.gleam(q, k.mid, red ? Math.min(0.3, A.t * 0.6) + g * 0.35 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 1.7 : 1.35) * (s > 1.2 ? 1.25 : 1));
+    if (sword) this.tells.gleam(q, k.mid, red ? Math.min(0.3, A.t * 0.6) + g * 0.35 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); if (red || !e.common || this.next === e.id) this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 1.7 : 1.35) * (s > 1.2 ? 1.25 : 1));
   }
   /** A foe's blow comes down, whether or not it finds anyone. */
   private lands(e: Enemy, id: string, h: Hit, s: number) {
@@ -161,13 +165,13 @@ export class Fight {
   private hide(p: V3, d: V3, k: number, floor: number, turned: boolean) { const S = this.spray, back = { x: -d.x * 0.5, y: 0.55, z: -d.z * 0.5 }; S.chips(p, turned ? back : d, Math.round(8 + 20 * k), 3.5 + 3.5 * k, 0.8, floor, 0.055, [0.075, 0.062, 0.055]); S.puff(p, turned ? back : d, 4 + Math.round(6 * k), 2.2 + 2 * k, 0.8, 0.38 + 0.2 * k, 0.6, 0.45, floor); if (turned) S.sparks(p, back, Math.round(5 + 8 * k), 6, 0.6, 0.28, STEEL, floor, 1.1); else this.gore.burst(p, d, 0.2 + k * 0.4, floor); }
   private hurt(p: V3, by: string | undefined, way: Way | undefined, stop: number) {
     const o = by ? this.foe(by) : undefined, d = o && way ? along(way, o.yaw) : { x: 0, y: 0.6, z: 0 }, k = Math.min(1, 0.3 + (stop - 3) / 8), at = { x: p.x, y: p.y + 1.15, z: p.z }; // Cloth and dust are beaten out of him, never more than that.
-    this.spray.puff(at, d, Math.round(5 + 7 * k), 3 + 3 * k, 0.6, 0.42, 0.6, 0.4, p.y); this.gore.burst(at, d, k * 0.35, p.y); if (k > 0.8) this.shock.hit(at, 0.35, 0.16);
+    this.spray.puff(at, d, Math.round(5 + 7 * k), 3 + 3 * k, 0.6, 0.42, 0.6, 0.4, p.y); this.gore.burst(at, d, k * 0.35, p.y); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.35);
   }
   /** Each stop of a finisher is a harder contact than the last; the one that kills is the whole effect. */
   private finisher(o: Enemy, dies: boolean) {
-    const P = this.sim.player, X = P.fin, f = this.look(), s = this.size(o), at = { x: o.p.x - f.x * 0.2, y: o.p.y + (X?.id === 'ground' ? 0.45 : 1.25 * s), z: o.p.z - f.z * 0.2 }; if (dies && this.foes.get(o.id)?.knelt) { this.struckDown(o, f, s); return; } if (dies) { this.shade(o, at, X?.id === 'ground' ? { x: f.x * 0.4, y: 1, z: f.z * 0.4 } : { x: f.x, y: 0.3, z: f.z }, 1, true, 'round'); this.gore.burst(at, UP, 0.9, o.p.y); this.shock.hit(at, 0.7, 0.22); return; }
+    const P = this.sim.player, X = P.fin, f = this.look(), s = this.size(o), at = { x: o.p.x - f.x * 0.2, y: o.p.y + (X?.id === 'ground' ? 0.45 : 1.25 * s), z: o.p.z - f.z * 0.2 }; if (dies && this.foes.get(o.id)?.knelt) { this.struckDown(o, f, s); return; } if (dies) { this.shade(o, at, X?.id === 'ground' ? { x: f.x * 0.4, y: 1, z: f.z * 0.4 } : { x: f.x, y: 0.3, z: f.z }, 1, true, 'round'); this.gore.burst(at, UP, 0.9, o.p.y); if (o.spawn.kind === 'brute') this.shock.hit(at, 0.7); return; }
     const F = FINISH[(X?.id ?? 'front1') as FinishId], last = !X || X.stop >= F.stops.length, d = last ? { x: f.x, y: 0.25, z: f.z } : along((X!.stop % 2 ? 'left' : 'right'), P.yaw); this.shade(o, at, d, last ? 1 : 0.65, last); if (X?.id === 'wall') this.slam(o.id, o.p, 'wall', last ? 16 : 10);
-    if (last) this.shock.hit(at, 0.9, 0.26); else this.shock.hit(at, 0.3, 0.14);
+    if (o.spawn.kind === 'brute') this.shock.hit(at, last ? 0.9 : 0.3);
   }
   /** One that dies with no blade in it: thrown, burnt or fallen. */
   private unmake(o: Enemy, d: V3, k: number) { const s = this.size(o); this.gore.burst({ x: o.p.x, y: o.p.y + 1.1 * s, z: o.p.z }, { x: d.x, y: d.y + 0.2, z: d.z }, Math.min(1, k), o.p.y); }
@@ -180,7 +184,7 @@ export class Fight {
     const w = this.wall(chest); if (!w) { S.puff(chest, UP, 12, 3.5, 2, 0.6, 0.9, 0.45, p.y); return; } const { at, n } = w, up = { x: n.x, y: 0.5, z: n.z };
     S.skirt(at, n, Math.round(18 + 18 * k), 4.5 + 4 * k, 0.65, 1.2, 0.5, p.y, 0.3); S.chips(at, up, Math.round(16 + 22 * k), 4 + 4.5 * k, 0.8, p.y, 0.09); S.puff(at, n, 7, 3.5 + 3 * k, 0.7, 0.7, 0.8, 0.3, p.y); this.gore.blood.wall(at, n, 0.9 + k * 0.8); this.gore.burst(chest, n, 0.4 + k * 0.6, p.y);
     // Dust shaken loose from above comes down after.
-    S.puff({ x: at.x + n.x * 0.2, y: at.y + 1.6, z: at.z + n.z * 0.2 }, { x: 0, y: -1, z: 0 }, 7, 1.6, 0.4, 0.5, 1.6, 0.3, p.y, undefined, 0.45); this.scuffs.put(MARK.crack, at, 0, 1, 0, n.x, n.y, n.z, 1.5 + k * 1.3, 1.5 + k * 1.3, 14); this.shock.hit(at, 0.3 + 0.25 * k, 0.2);
+    S.puff({ x: at.x + n.x * 0.2, y: at.y + 1.6, z: at.z + n.z * 0.2 }, { x: 0, y: -1, z: 0 }, 7, 1.6, 0.4, 0.5, 1.6, 0.3, p.y, undefined, 0.45); this.scuffs.put(MARK.crack, at, 0, 1, 0, n.x, n.y, n.z, 1.5 + k * 1.3, 1.5 + k * 1.3, 14); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.3 + 0.25 * k);
   }
 
   // --- judgment -------------------------------------------------------------

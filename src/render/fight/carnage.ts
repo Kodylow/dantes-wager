@@ -17,7 +17,7 @@ interface Corpse { e: Enemy; w: Worn; t: number; done: boolean; x: number; z: nu
 /** Everything red. Reads the sim, moves nothing in it. */
 export class Carnage {
   blood: Blood; severed: Severed; quake: Quake; private sim: Sim; private scene: Scene; private worn = new Map<string, Worn | null>(); private me: Worn | null = null; private edge: Gore | null = null; private opened: Open[] = []; private corpses: Corpse[] = []; private due: { e: Enemy; lost: Lost[]; push: V3 }[] = [];
-  private flashed: Gore[] = []; private sought = 0;
+  private flashed: Gore[] = []; private sought = 0; private legged: object | null = null;
   constructor(scene: Scene, env: Env, sim: Sim, tone: readonly [number, number, number]) {
     this.sim = sim; this.scene = scene; this.blood = new Blood(env, { floor: (x, y, z) => this.floor(x, y, z), stone: (a, b) => this.stone(a, b), backed: (at, n) => this.sim.world.ray({ x: at.x + n.x * 0.12, y: at.y, z: at.z + n.z * 0.12 }, { x: at.x - n.x * 0.12, y: at.y, z: at.z - n.z * 0.12 }) < 1 }); this.quake = new Quake(env, tone); this.severed = new Severed(scene);
     this.severed.ground = (x, z, y) => this.floor(x, y, z) ?? -1e3; this.severed.wall = (a, b) => this.sim.world.ray(a, b);
@@ -63,8 +63,10 @@ export class Carnage {
     this.sim = sim; if (this.sought < 22) this.seek(); const H = this.me?.gore, S = this.blood;
     for (const g of this.flashed) g.hot = Math.max(0, g.hot - Math.max(dt, 1 / 120) * 34); this.flashed = this.flashed.filter(g => g.hot > 0);
     if (H) { H.soak = Math.max(0, H.soak - dt * 0.007); H.wet *= Math.exp(-dt / 16); } if (this.edge) { this.edge.soak = Math.max(0, this.edge.soak - dt * 0.018); this.edge.wet *= Math.exp(-dt / 12); }
+    // The low cut that takes the leg comes before the one that kills.
+    const F = sim.player.fin; if (F && (F.id as string) === 'reap' && F.stop >= 1 && this.legged !== F) { this.legged = F; const e = sim.enemies.find(q => q.id === F.foe); if (e) { const y = sim.player.yaw; this.due.push({ e, lost: ['legL'], push: { x: -Math.cos(y) * 3, y: 0.6, z: Math.sin(y) * 3 } }); } }
     for (const c of this.due) {
-      const w = this.worn.get(c.e.id); if (!w) continue; const cuts = this.severed.cut(w.mesh, c.lost, c.push, S.rand, w.blade); cuts.forEach((q, i) => { this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(c.lost[i]), t: 0, next: 0, last: c.lost[i] === 'head' ? 1.9 : c.lost[i] === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, c.lost[i] === 'half' ? 0.36 : 0.22, c.e.p.y); if (c.lost[i] === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); });
+      const w = this.worn.get(c.e.id); if (!w) continue; for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade)) { this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, part === 'half' ? 0.36 : 0.22, c.e.p.y); if (part === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); }
     } this.due.length = 0;
     const p = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
     for (const o of this.opened) { o.t += dt; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);

@@ -157,7 +157,7 @@ export default level(k, {
     { id: 'start', actions: [{ do: 'objective', text: 'Follow the horn' }] },
     { id: 'towers', zone: zone(0, 3, 154, 30, 8, 12), actions: [{ do: 'cutscene', id: 'cocytus-towers' }, { do: 'checkpoint' }] },
     { id: 'rampart', zone: zone(0, 9.4, 138.4, 44, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'They are not towers. Dive to the snow below.' }] },
-    { id: 'court', zone: zone(-3, 2, 129, 30, 6, 10), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Clear the margin of the well' }] },
+    { id: 'court', zone: zone(-3, 2, 129, 30, 6, 10), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Clear the margin of the well' }, { do: 'hint', text: 'Everything here is ice. Hold {hand} to tear it up, and let go to throw it' }] },
     { id: 'babel', zone: zone(-10.5, 1, 115, 9, 6, 11), actions: [{ do: 'cutscene', id: 'cocytus-nimrod' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go left along the rim' }, { do: 'hint', text: 'He can only blow his horn. Leap when it carries you.' }] },
     { id: 'court2', cleared: 'court', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'court2' }] },
     { id: 'rage', after: 'babel', cleared: 'court2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'strikes', id: 'nimrod', on: true }] },

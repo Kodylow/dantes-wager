@@ -68,7 +68,7 @@ interface Kit { rest: Rest; pieces: Piece[]; cuts: Cuts }
 /** A body that has lost something, for as long as it is seen. */
 interface Stump { mesh: SkinnedMesh; kit: Kit; part: number }
 const m1 = new Matrix4(), m2 = new Matrix4(), m3 = new Matrix4(), v1 = new Vector3(), v2 = new Vector3(), q1 = new Quaternion(), ONE = new Vector3(1, 1, 1), NIL = new Matrix4().makeScale(0, 0, 0), UP = new Vector3(0, 1, 0);
-const LIFE = 24, CAPS = 48, SHARE: Record<Lost, number> = { head: 4, armL: 1, armR: 3, legL: 1, legR: 0, half: 2 };
+const LIFE = 24, CAPS = 48, SHARE: Record<Lost, number> = { head: 4, armL: 1, armR: 3, legL: 3, legR: 0, half: 2 };
 /** Everything that has been cut off, and the raw end of every cut. */
 export class Severed {
   caps: InstancedMesh; private kits = new Map<BufferGeometry, Kit>(); private flying: Piece[] = []; private stumps: Stump[] = []; private scene: Scene; private warm = 4;
