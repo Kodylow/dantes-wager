@@ -1,8 +1,9 @@
 import { Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
-import { abs, color, float, floor, fract, length, max, min, mix, mx_noise_float, positionLocal, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { abs, color, float, floor, fract, length, max, min, mix, positionLocal, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { MEW } from '../../../levels/cocytus/plan.ts';
 import type { Tick } from '../types.ts';
 import { FAMINE } from '../../../story/cocytus.ts';
+import { mx_noise_float } from '../../noise.ts';
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** The prison of Famine (33.22–75). One room, one slit, one patch of light on a wall, and the shadows of five who sit in it.
  *  What happens is told by which shadows are still upright. Nothing else is ever shown. */

@@ -1,9 +1,10 @@
 import { BoxGeometry, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PointLight, Quaternion, TorusGeometry, Vector3, type BufferGeometry } from 'three/webgpu';
-import { abs, float, max, mix, mx_fractal_noise_float, mx_noise_float, positionGeometry, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
+import { abs, float, max, mix, positionGeometry, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
 import { bump, matter } from './matter.ts';
 import { finish, merge, noise, sheet, tube } from './shape.ts';
 import { hooded } from './bodies.ts';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
 const H = PLAN.boat, W = PLAN.water;

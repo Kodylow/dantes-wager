@@ -1,9 +1,10 @@
 /** What a blade takes off a body, and the blood on what is left. A body is never rebuilt: its surface is thrown away beyond a plane laid through it at rest, and the part beyond that plane is drawn again as a thing of its own,
  *  from the same vertices, held in the pose the blow found it in. */
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, Bone, type MeshStandardMaterial, type Node, type Object3D, type Scene } from 'three/webgpu';
-import { attribute, float, frontFacing, max, min, mix, mx_noise_float, positionLocal, texture, uniform, uv, vec3 } from 'three/tsl';
+import { attribute, float, frontFacing, max, min, mix, positionLocal, texture, uniform, uv, vec3 } from 'three/tsl';
 import type { Lost, V3 } from '../../sim/types.ts';
 import { B } from './skel.ts';
+import { mx_noise_float } from '../noise.ts';
 
 export const PARTS: Lost[] = ['head', 'armL', 'armR', 'legL', 'legR', 'half'];
 /** Where a body of this make is cut, in metres at rest. `along`: which way the arms lie. `arm`: how far out along them. `axis`: how high they lie across that. */

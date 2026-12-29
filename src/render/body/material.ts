@@ -1,7 +1,8 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, fract, screenCoordinate, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
+import { attribute, float, fract, screenCoordinate, mix, normalView, output, positionLocal, positionViewDirection, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
 
 import { bloodied, FIGURE } from './sever.ts';
+import { mx_noise_float } from '../noise.ts';
 
 /** Per-figure look, read by the one shared material through mesh.userData.look. */
 export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number; /** 1: it goes from the ground up, as smoke does, and not all over. */ rise?: number }
