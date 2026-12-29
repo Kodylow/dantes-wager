@@ -1,5 +1,6 @@
 /** Takes a sculpted body apart where a blade did, and closes the ends. The parts and their bones are those of the crowd (horde/host.ts), so that a man comes back without just what he lost. */
 import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Vector3, type SkinnedMesh } from 'three/webgpu';
+import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import type { Cut } from '../../sim/rivals/record.ts';
 
 const PART = (n: string) => /Neck2|Head/.test(n) ? 1 : /^Left(Arm|Fore|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(n) ? 2 : /^Right(Arm|Fore|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(n) ? 3 : /^Left(Leg|Shin|Foot|Toe)/.test(n) ? 4 : /^Right(Leg|Shin|Foot|Toe)/.test(n) ? 5 : /Spine2|Chest|Neck1|Shoulder/.test(n) ? 6 : 0;
@@ -11,11 +12,15 @@ export const CUTS = ['head', 'armL', 'armR', 'leg', 'half'] as const;
 /** The bone a loose piece turns about. */
 export const JOINT: Record<Exclude<Cut, 'whole'>, string> = { head: 'Neck2', armL: 'LeftArm', armR: 'RightArm', leg: 'LeftLeg', half: 'Spine2' };
 
+let ready = false; void MeshoptSimplifier.ready.then(() => { ready = true; });
+/** The same surface in about `most` triangles. Its points stay as they are, so bones, colours and wounds are not touched. It may cross the seams of the picture he wears, which run along nearly every edge of him. */
+const fewer = (tri: ArrayLike<number>, at: Float32Array, most: number): ArrayLike<number> => tri.length <= most * 3 || !ready ? tri : MeshoptSimplifier.simplify(Uint32Array.from(tri), at, 3, most * 3, 0.02, ['Permissive'])[0];
+
 export class Carver {
   private mesh: SkinnedMesh; private own: Uint8Array; private tri: ArrayLike<number>; private weld: Uint32Array; private made = new Map<string, BufferGeometry>(); private rest: Float32Array;
   /** `mesh` must carry `grain`, where each of its points is on the body at rest, in metres. */
-  constructor(mesh: SkinnedMesh, dog = false) {
-    this.mesh = mesh; const g = mesh.geometry, n = g.getAttribute('position').count, ji = g.getAttribute('skinIndex'), jw = g.getAttribute('skinWeight'), names = mesh.skeleton.bones.map(b => (dog ? DOG : PART)(b.name)), P = this.rest = g.getAttribute('grain').array as Float32Array; this.own = new Uint8Array(n); this.tri = g.index!.array; this.weld = new Uint32Array(n);
+  constructor(mesh: SkinnedMesh, dog = false, most = Infinity) {
+    this.mesh = mesh; const g = mesh.geometry, n = g.getAttribute('position').count, ji = g.getAttribute('skinIndex'), jw = g.getAttribute('skinWeight'), names = mesh.skeleton.bones.map(b => (dog ? DOG : PART)(b.name)), P = this.rest = g.getAttribute('grain').array as Float32Array; this.own = new Uint8Array(n); this.tri = fewer(g.index!.array, P, most); this.weld = new Uint32Array(n);
     const at = new Map<string, number>(); for (let i = 0; i < n; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (jw.getComponent(i, k) > w) { w = jw.getComponent(i, k); b = ji.getComponent(i, k); } this.own[i] = names[b]!; const key = `${Math.round(P[i * 3]! * 2000)},${Math.round(P[i * 3 + 1]! * 2000)},${Math.round(P[i * 3 + 2]! * 2000)}`, had = at.get(key); if (had === undefined) at.set(key, i); this.weld[i] = had ?? i; }
     this.scars(n);
   }

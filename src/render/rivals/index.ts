@@ -61,6 +61,8 @@ class Bow {
   dispose() { for (const o of [this.wood, ...this.strings, this.arrow]) { o.geometry.dispose(); (o.material as MeshStandardNodeMaterial).dispose(); } }
 }
 /** How large each stands, and how large his head is once it is off him. */
+/** Triangles in one of them, whatever his size: what a fiend has. A giant is made with twice that, and the arena has none to spare. */
+const MOST = 14000;
 const MAKE: Record<Exclude<Kind, 'hound'>, { size: number; head: number; /** See Hide. Iron keeps more of its colour than skin. */ pale: number }> = { umbra: { size: SIZE, head: 1.3, pale: 0.8 }, brute: { size: 1.56, head: 1.75, pale: 0.36 }, archer: { size: 1.24, head: 1.3, pale: 0.5 } };
 
 /** One place for a man to stand. */
@@ -70,7 +72,7 @@ class Man implements Rig {
   /** The arm he carries, along the blade it takes the place of. */ private arm = new Group(); private armHide = hide(); private armLen = 0.6; private bear: Reach = { w: 0, want: 0, rate: 9, x: -0.4, y: 1.3, z: -0.4, palm: 'down', curl: 1, twist: 0, lean: 0, id: 'none', t: 0 };
   private at = new Vector3(); private v = new Vector3(); private hand: Object3D; private grip: Object3D; private pieces = new Map<Loss, Mesh>(); private flying: { o: Mesh; v: Vector3; spin: Vector3; floor: number }[] = []; private mat: MeshStandardNodeMaterial; private scarf: Mesh; private chest: Object3D;
   constructor(id: BodyId, nth: number, kind: Exclude<Kind, 'hound'> = 'umbra') {
-    this.kind = kind; for (const h of [this.skin, this.upperHide, this.headHide, this.armHide]) h.pale = MAKE[kind].pale; const A = this.actor = new Actor({ ...CAST[kind]!(), skin: id, scale: MAKE[kind].size }, nth), body = A.body; this.root = A.root; this.carver = new Carver(body); this.mat = surface(body.material as unknown as MeshStandardMaterial); this.steel = [...A.skin!.blade.children];
+    this.kind = kind; for (const h of [this.skin, this.upperHide, this.headHide, this.armHide]) h.pale = MAKE[kind].pale; const A = this.actor = new Actor({ ...CAST[kind]!(), skin: id, scale: MAKE[kind].size }, nth), body = A.body; this.root = A.root; this.carver = new Carver(body, false, MOST); this.mat = surface(body.material as unknown as MeshStandardMaterial); this.steel = [...A.skin!.blade.children];
     // The skin the actor wears has already been made its own; what the sculptor gave it is still on it.
     body.material = this.mat; body.userData.hide = this.skin; this.upper = body.clone() as unknown as Mesh; this.upper.userData = { look: A.look, hide: this.upperHide }; this.upper.visible = false; body.parent!.add(this.upper); this.hand = A.root.getObjectByName('LeftHand')!; this.grip = A.skin!.blade; this.chest = A.root.getObjectByName('Chest')!;
     const h = this.carver.loose('head'), top = new Vector3(0, 0, 0); { const P = h.geometry.getAttribute('position'); for (let i = 0; i < P.count; i++) if (P.getY(i) > top.y) top.fromBufferAttribute(P, i); } this.crown.copy(top); this.head.add(this.piece('head', h.geometry, this.headHide)); this.head.children[0]!.position.copy(top).negate(); this.head.scale.setScalar(MAKE[kind].head); /* Larger than it was on him, so that it reads from where the player stands. */ this.head.add(this.lamp.o); this.lamp.o.position.y = -0.14; this.lamp.o.scale.setScalar(1.5);
