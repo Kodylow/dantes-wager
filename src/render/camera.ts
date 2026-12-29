@@ -27,7 +27,7 @@ const C = {
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
   crowd: { full: 6, dist: 1.4, up: 1, side: 0.3, fov: 6, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 0.9, turn: 0.7, /** With three or more standing before him the lens goes up by this much, and looks down on them by this much. */ over: 0.6, down: -0.11 },
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
-  fightMax: 5.3, lockMax: 4.8, threatR: 13, focus: 1.1,
+  fightMax: 4.5, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
   fovFight: -7, fovDuel: -14,
   /** Pitch the view settles at; slack added to the follow so that a lunge does not drag the lens; and where a fixed foe stands, as a share of half the picture right of its middle. */
