@@ -88,7 +88,7 @@ def write(path, body, J, W, names, parent, extra, meta):
     q8 = np.round(w4 * 255).astype(np.int32); q8[:, 0] += 255 - q8.sum(1); top[q8 == 0] = 0
     sheet = [np.zeros((rows * TILE, cols * TILE, 4), np.float32), np.zeros((rows * TILE, cols * TILE, 3), np.float32), np.zeros((rows * TILE, cols * TILE, 3), np.float32)]; sheet[2][:] = (.5, .5, 1)
     for i, (b, r, m, n) in enumerate(body.tiles):
-        y, x = i // cols * TILE, i % cols * TILE; s = (slice(y, y + TILE), slice(x, x + TILE)); sheet[0][s] = b; sheet[1][s] = np.stack([np.ones_like(r), r, m], -1); sheet[2][s] = n
+        y, x = i // cols * TILE, i % cols * TILE; s = (slice(y, y + TILE), slice(x, x + TILE)); sheet[0][s] = b; sheet[1][s] = np.stack([1 - body.sign[i] if getattr(body, 'sign', None) is not None else np.ones_like(r), r, m], -1); sheet[2][s] = n   # red: 0 where the sign is that lights with his anger
     order = names; 
     for i, n in enumerate(order): idx[n] = i; o.g['nodes'].append({'name': n, 'translation': np.round(T[n] - (T[parent[n]] if parent[n] else 0), 5).tolist()})
     for n in order:

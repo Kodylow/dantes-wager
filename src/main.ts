@@ -26,7 +26,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () 
 function show() {
   ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.chart.mode = prefs.map; hud.chart.turns = prefs.turns; hud.coach.on = prefs.hints; hud.lessons.on = prefs.hints || g.id === 'yard'; if (g.sim) g.sim.calling.wear(prefs.slots); hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
   // The image keeps its heartbeat still when the system asks for it; carry the in-game switch across too.
-  const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still();
+  const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still(); if (g.post) g.post.sweep = !still();
 }
 hud.coach = new Coach(test ? [] : prefs.known, () => { if (!test) { prefs.known = [...hud.coach.known]; savePrefs(prefs); } });
 const learned = () => { if (!test) { prefs.known = [...hud.coach.known]; savePrefs(prefs); } };

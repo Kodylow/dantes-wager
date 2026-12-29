@@ -102,7 +102,7 @@ export class Director {
     let at = typeof want === 'object' ? want : f.look; if (who) { const p = placeOf(who, u), q = { x: p.x, y: p.y + (headOf(who) ?? 1), z: p.z }, v = project(f, s.fov ?? 42, this.rail.cam.aspect, q); if (v.z > 0.5 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1.1) at = q; }
     const dist = Math.hypot(at.x - f.eye.x, at.y - f.eye.y, at.z - f.eye.z);
     // A long lens on something near throws the rest soft; a wide view of a valley is sharp all through.
-    lens.focus = { dist, amount: clamp((1 - (dist - 2) / 12) * (50 / (s.fov ?? 42)), 0, 1) }; lens.figures = (s.cast ?? []).map(c => ({ ...placeOf(c, u), r: Math.max(0.75, (headOf(c) ?? 1.6) * 0.45) }));
+    lens.focus = { dist, amount: clamp((1 - (dist - 2) / 12) * (50 / (s.fov ?? 42)), 0, 1) * (s.film?.soft ?? 1) }; lens.figures = (s.cast ?? []).map(c => ({ ...placeOf(c, u), r: Math.max(0.75, (headOf(c) ?? 1.6) * 0.45) }));
     // The image reads only the first few, so the nearest come first.
     const far = (p: V3) => Math.hypot(p.x - f.eye.x, p.y - f.eye.y, p.z - f.eye.z); lens.figures.sort((a, b) => far(a) - far(b));
   }

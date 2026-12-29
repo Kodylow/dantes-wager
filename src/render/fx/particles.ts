@@ -4,9 +4,16 @@ import { rng } from '../../sim/math.ts';
 import { camRight, camUp, drawn, Env, glaze, noise, ramp, strip } from './env.ts';
 
 /** What a particle looks like. Motion is the same ballistic formula for all of them. */
-export const KIND = { smoke: 0, spark: 1, flare: 2, ring: 3, chip: 4, flame: 5 } as const;
+export const KIND = { smoke: 0, spark: 1, flare: 2, ring: 3, chip: 4, flame: 5, pool: 6 } as const;
 const STRIDE = 20, CAP = 2048;
-/** `size` grows to `grow` over life. `floor` is the ground height that hides smoke below it. `stretch` lengthens sparks by speed; for smoke it is softness, 0 a hard billow, 1 thin dust. */
+/** What a spark keeps of its speed when it skips off stone: along it, and up from it. */
+const SKID = 0.6, SKIP = 0.4, NEVER = 1e3;
+/** Seconds until a spark comes down on its floor, by the formula the card moves it with. */
+export function lands(p: Pick<Puff, 'y' | 'vy' | 'floor' | 'gravity' | 'drag' | 'life'>): number {
+  if (p.floor < -9e3 || p.gravity >= 0) return NEVER; const k = Math.max(0.01, p.drag), n = 24, f = p.floor + 0.012, y = (t: number) => p.y + p.vy * (1 - Math.exp(-k * t)) / k + p.gravity * t * t / 2; let was = p.y;
+  for (let i = 1; i <= n; i++) { const t = i / n * p.life, now = y(t); if (now <= f && now < was) return (i - 1 + Math.min(1, Math.max(0, (was - f) / (was - now)))) / n * p.life; was = now; } return NEVER;
+}
+/** A spark that has a floor skips off it once and dies where it next comes down; for those `grow` is not read. `size` grows to `grow` over life. `floor` is the ground height that hides smoke below it. `stretch` lengthens sparks by speed; for smoke it is softness, 0 a hard billow, 1 thin dust. */
 export interface Puff {
   kind: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; size: number; grow: number;
   r: number; g: number; b: number; a: number; floor: number; gravity: number; drag: number; stretch: number; delay: number;
@@ -17,8 +24,8 @@ export interface Puff {
 export class Particles {
   mesh: Mesh; readonly rand = rng(9091);
   readonly p: Puff = { kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, size: 1, grow: 1, r: 1, g: 1, b: 1, a: 1, floor: -1e4, gravity: 0, drag: 0.01, stretch: 0, delay: 0 };
-  private cap: number; private data: Float32Array; private buf: InstancedInterleavedBuffer; private head = 0; private from = 0; private fresh = 0; private until = 0; private env: Env;
-  constructor(env: Env, cap = CAP, order = 20, material: (env: Env) => MeshBasicNodeMaterial = paint) {
+  private cap: number; private data: Float32Array; private buf: InstancedInterleavedBuffer; private head = 0; private from = 0; private fresh = 0; private until = 0; private env: Env; /** Its own paint, whose sparks skip. */ private own: boolean;
+  constructor(env: Env, cap = CAP, order = 20, material: (env: Env) => MeshBasicNodeMaterial = paint) { this.own = material === paint;
     this.cap = cap; this.data = new Float32Array(cap * STRIDE); this.buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); this.env = env; for (let i = 0; i < cap; i++) this.data[i * STRIDE + 3] = -1e4;
     this.buf.setUsage(DynamicDrawUsage); const g = strip(); g.instanceCount = cap;
     ['pBorn', 'pVel', 'pForm', 'pTint', 'pBody'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4)));
@@ -30,6 +37,10 @@ export class Particles {
     d[i + 8] = p.size; d[i + 9] = p.grow; d[i + 10] = p.kind; d[i + 11] = this.rand(); d[i + 12] = p.r; d[i + 13] = p.g; d[i + 14] = p.b; d[i + 15] = p.a;
     d[i + 16] = p.floor; d[i + 17] = p.gravity; d[i + 18] = Math.max(0.01, p.drag); d[i + 19] = p.stretch;
     this.head = (this.head + 1) % this.cap; this.fresh++; this.until = Math.max(this.until, born + p.life);
+    if (!this.own || p.kind !== KIND.spark) return; const t = d[i + 9] = lands(p); if (t >= NEVER || d[i + 11] > 0.4 || p.a < 0.9) return;
+    // Some of them light the stone where they come down.
+    const o = this.head * STRIDE, k = Math.exp(-d[i + 18] * t), far = (1 - k) / d[i + 18]; d.fill(0, o, o + STRIDE); d[o] = p.x + p.vx * far; d[o + 1] = p.floor; d[o + 2] = p.z + p.vz * far; d[o + 3] = born + t; d[o + 7] = 0.22; d[o + 8] = d[o + 9] = 0.34 + d[i + 11] * 0.5; d[o + 10] = KIND.pool; d[o + 11] = d[i + 11] * 2.5; d[o + 12] = p.r; d[o + 13] = p.g; d[o + 14] = p.b; d[o + 15] = p.a * 0.06 * (1 - t / p.life); d[o + 16] = p.floor; d[o + 18] = 1;
+    this.head = (this.head + 1) % this.cap; this.fresh++; this.until = Math.max(this.until, born + t + 0.22);
   }
   /** Upload only what was written since last frame, and draw nothing when nothing is alive. */
   flush() {
@@ -46,17 +57,21 @@ function paint(E: Env): MeshBasicNodeMaterial {
     m.positionNode = Fn(() => {
       const t = max(age, 0).toVar(), k = body.z, damp = exp(k.mul(t).negate()).toVar(), pull = vec3(0, body.y, 0);
       const at = born.xyz.add(vel.xyz.mul(damp.oneMinus()).div(k)).add(pull.mul(t.mul(t).mul(0.5))).toVar(), now = vel.xyz.mul(damp).add(pull.mul(t)).toVar();
-      // Sparks and chips skip off the floor, each time lower, and chips come to rest on it.
-      const hard = form.z.greaterThan(0.5).and(form.z.lessThan(1.5)).or(form.z.greaterThan(3.5).and(form.z.lessThan(4.5))).and(body.x.greaterThan(-9e3)), under = body.x.add(0.03).sub(at.y).max(0).toVar(), hop = under.mul(2.4).sin().abs().mul(exp(under.mul(-0.55))).mul(0.3);
+      // A spark strikes the floor at a time worked out when it was made (`form.y`), and flies on from there, slower and to one side.
+      const isSpark = form.z.greaterThan(0.5).and(form.z.lessThan(1.5)), T = form.y, s = t.sub(T).toVar(), skips = isSpark.and(s.greaterThan(0)), d0 = exp(k.mul(T).negate()), hits = vel.xyz.mul(d0).add(pull.mul(T)).toVar(), way = form.w.mul(43.98), off = hits.y.abs().mul(0.3);
+      const out = vec3(hits.x.mul(SKID).add(way.cos().mul(off)), hits.y.abs().mul(form.w.mul(0.5).add(SKIP - 0.2)), hits.z.mul(SKID).add(way.sin().mul(off))).toVar(), d1 = exp(k.mul(s).negate()), from = born.xyz.add(vel.xyz.mul(d0.oneMinus()).div(k)), next = vec3(from.x, body.x.add(0.012), from.z).add(out.mul(d1.oneMinus()).div(k)).add(pull.mul(s.mul(s).mul(0.5))).toVar();
+      at.assign(select(skips, next, at)); now.assign(select(skips, out.mul(d1).add(pull.mul(s)), now)); const spent = skips.and(next.y.lessThan(body.x));
+      // Chips hop, each time lower, and come to rest.
+      const hard = form.z.greaterThan(3.5).and(form.z.lessThan(4.5)).and(body.x.greaterThan(-9e3)), under = body.x.add(0.03).sub(at.y).max(0).toVar(), hop = under.mul(2.4).sin().abs().mul(exp(under.mul(-0.55))).mul(0.3);
       at.y.assign(select(hard.and(under.greaterThan(0)), body.x.add(0.03).add(hop), at.y)); now.y.assign(select(hard.and(under.greaterThan(0)), under.mul(2.4).cos().mul(1.5), now.y));
-      const size = mix(form.x, form.y, exp(t.div(vel.w).mul(-3.2)).oneMinus()).toVar(), q = positionGeometry.xy, thick = max(size, cameraPosition.distance(at).mul(0.0024));
+      const size = mix(form.x, select(isSpark, form.x.mul(0.35), form.y), exp(t.div(vel.w).mul(-3.2)).oneMinus()).toVar(), q = positionGeometry.xy, fine = isSpark.and(form.x.lessThan(0.05)), thick = max(select(fine, size.mul(0.3), size), cameraPosition.distance(at).mul(0.0022));
       // Sparks lie along their own velocity. Everything else faces the eye; smoke turns slowly and chips tumble.
       const axis = normalize(now.add(vec3(0, 0.0001, 0))), side = normalize(axis.cross(cameraPosition.sub(at)).add(vec3(0.0001, 0, 0)));
-      const streak = axis.mul(q.x.mul(size.add(now.length().mul(body.w)).min(size.mul(3).add(0.3)))).add(side.mul(q.y.mul(thick).mul(0.75)).mul(q.x.add(0.5).max(0).pow(0.6)));
-      const spin = form.w.sub(0.5).mul(t).mul(select(form.z.greaterThan(3.5).and(form.z.lessThan(4.5)), float(24), float(0.9))).add(form.w.mul(6.283)), a = select(form.z.greaterThan(1.5).and(form.z.lessThan(3.5)).or(form.z.greaterThan(4.5)), float(0), spin).toVar(), tall = select(form.z.greaterThan(4.5), float(2.1), float(1));
+      const streak = axis.mul(q.x.mul(size.add(now.length().mul(body.w)).min(select(fine, size.mul(3).add(0.09), size.mul(3).add(0.3))))).add(side.mul(q.y.mul(thick).mul(0.75)).mul(q.x.add(0.5).max(0).pow(0.6)));
+      const spin = form.w.sub(0.5).mul(t).mul(select(form.z.greaterThan(3.5).and(form.z.lessThan(4.5)), float(24), float(0.9))).add(form.w.mul(6.283)), a = select(form.z.greaterThan(1.5).and(form.z.lessThan(3.5)).or(form.z.greaterThan(4.5)), float(0), spin).toVar(), tall = select(form.z.greaterThan(4.5), float(2.1), float(1)), flat = vec3(q.x, 0, q.y).mul(size).add(vec3(0, 0.05, 0));
       const board = camRight().mul(q.x.mul(a.cos()).sub(q.y.mul(a.sin()))).add(camUp().mul(q.x.mul(a.sin()).add(q.y.mul(a.cos()).mul(tall)))).mul(size);
-      const alive = step(0, age).mul(step(age, vel.w));
-      return at.add(select(form.z.greaterThan(0.5).and(form.z.lessThan(1.5)), streak, board).mul(alive));
+      const alive = step(0, age).mul(step(age, vel.w)).mul(select(spent, 0, 1));
+      return at.add(select(isSpark, streak, select(form.z.greaterThan(5.5), flat, board)).mul(alive));
     })();
     m.colorNode = Fn(() => {
       const p = uv().sub(0.5).mul(2).toVar(), r = p.length().toVar(), left = u.oneMinus().toVar(), clear = E.clear().toVar(), lens = ramp(0.3, 1.5, positionWorld.distance(cameraPosition));
@@ -70,12 +85,14 @@ function paint(E: Env): MeshBasicNodeMaterial {
       const girth = v.max(0.001).pow(0.4).mul(v.oneMinus().max(0.001).pow(0.9)).mul(1.15), reach = girth.sub(p.x.add(bend.mul(v).mul(2.2)).abs()).sub(bite.sub(0.38).max(0).mul(v.mul(2.2).add(0.7))).sub(u.mul(u).mul(0.45)).toVar();
       const hot = ramp(0, 0.62, reach).mul(ramp(1, 0.8, p.x.abs())).mul(ramp(0, 0.12, u)).toVar(), tongue = ramp(0, 0.16, hot).mul(left.mul(2).min(1)).mul(lens).mul(clear).toVar();
       const flame = vec4(col.rgb.mul(vec3(1, 0.5, 0.35)).mul(hot.mul(0.9).add(0.12)).add(vec3(1.5, 0.95, 0.42).mul(ramp(0.42, 1, hot).pow(1.6)).mul(left)).mul(tongue).mul(col.a), tongue.mul(hot).mul(0.35).mul(col.a.min(1)));
-      // A spark burns white at the head and dies back to its colour. A flare is a four-point star.
-      const heat = ramp(1, 0.1, p.y.abs()).mul(ramp(0, 0.9, uv().x)).mul(ramp(1, 0.84, uv().x)).mul(left.pow(0.7)).mul(col.a).mul(clear), spark = vec4(mix(col.rgb, vec3(1), ramp(0.55, 1, uv().x).mul(left).mul(0.6)).mul(heat), 0);
+      // A spark burns white at the head and dies back to its colour; hot metal goes on through orange to red. A flare is a four-point star.
+      const heat = ramp(1, 0.1, p.y.abs()).mul(ramp(0, 0.9, uv().x)).mul(ramp(1, 0.84, uv().x)).mul(left.pow(0.7)).mul(col.a).mul(clear), cools = ramp(1.3, 1.8, col.r.div(col.b.max(0.01))).mul(ramp(0.1, 0.9, u)), spark = vec4(mix(col.rgb, vec3(1), ramp(0.55, 1, uv().x).mul(left).mul(0.6)).mul(mix(vec3(1), vec3(0.85, 0.3, 0.06), cools)).mul(heat), 0);
       const star = p.x.abs().mul(p.y.abs()).mul(26).add(1).reciprocal().pow(2).mul(ramp(1, 0.05, r)), flare = vec4(col.rgb.mul(star.add(ramp(0.7, 0, r).pow(2).mul(0.8))).mul(left.mul(left)).mul(col.a).mul(clear), 0);
       const hoop = ramp(0.78, 0.92, r).mul(ramp(1, 0.93, r)).add(ramp(0.35, 0.92, r).mul(ramp(1, 0.93, r)).mul(0.12)), ring = vec4(col.rgb.mul(hoop).mul(left.mul(left)).mul(col.a).mul(clear), 0);
       const shard = step(p.x.abs().mul(0.9).add(p.y.abs().mul(seed.mul(0.8).add(0.9))), 0.72).mul(left.mul(6).min(1)).mul(step(0, positionWorld.y.sub(floor))), chip = vec4(mix(E.fog, col.rgb.mul(p.y.mul(0.35).add(0.65)), clear).mul(shard), shard);
-      return select(kind.lessThan(0.5), smoke, select(kind.lessThan(1.5), spark, select(kind.lessThan(2.5), flare, select(kind.lessThan(3.5), ring, select(kind.lessThan(4.5), chip, flame)))));
+      // The light of a spark on the stone it falls on: strongest right under it, and broken by the stone's own grain.
+      const grain = noise().sample(positionWorld.xz.mul(1.7)).r, glow = r.mul(r).mul(30).add(1).reciprocal().sub(0.033).max(0).mul(grain.mul(1.5).add(0.25)), pool = vec4(col.rgb.mul(vec3(1, 0.62, 0.34)).mul(glow).mul(left.mul(left)).mul(col.a).mul(clear), 0);
+      return select(kind.lessThan(0.5), smoke, select(kind.lessThan(1.5), spark, select(kind.lessThan(2.5), flare, select(kind.lessThan(3.5), ring, select(kind.lessThan(4.5), chip, select(kind.lessThan(5.5), flame, pool))))));
     })();
     return m;
   }

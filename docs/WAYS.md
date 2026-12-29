@@ -1,0 +1,41 @@
+# Eleven ways to move, won going down
+Kody, 21:06 UTC on 29 December: "Dante needs more interesting and better ways to move that he unlocks as he moves deeper and deeper into hell".
+
+## Rules
+1. **One a circle, and kept.** Each is won once, on the road, and works everywhere below. Dis is the exception: what is won there is for there.
+2. **A joy with nobody about, and a weapon with somebody.** If it isn't fun on an empty floor it isn't done. Each has a use in a fight.
+3. **They join.** Any one runs into any other with the speed kept: wall, leap, storm, chain, slide. The best way through a place uses three.
+4. **Same buttons.** Jump, dodge, throw and the stick; the place says which way is meant. No new keys.
+5. **Taught in the place, tested by the boss.** First where a miss costs nothing, then over a drop, then with foes, then by the next guardian.
+6. **An older way round.** Until the bot can use a way, the critical path has another road past it. Afterwards the older road stays as the slow one.
+7. The verse is the poem's. What Dante can do with it is ours.
+
+## The list
+Metres are what a level may ask of a player on the critical path; a good player gets more. "Has" is in the game now, "new" isn't.
+
+| Circle | Way | The verse | What he does | Reaches | In a fight | State | Tested by |
+|---|---|---|---|---|---|---|---|
+| Gate | **The Lighter Vessel** | "A lighter vessel needs must carry thee" (3.93) | A second leap in the air | a lip at 5 m, a gap of 9 m | Over a ring of them; onto a flier | has, no level uses it | Charon |
+| Limbo | **The Seven Walls** | "Seven times encompassed with lofty walls" (4.107) | Runs along a wall, up it, and kicks off to the one opposite | 6 m along; a lip at 4.5 m; walls 4 to 6 m apart | Kicks off the wall into a blow | has, no level uses it | Minos |
+| Lust | **The Starlings** | "It hither, thither, downward, upward, drives them" (5.43) | Rides the storm, steers in it, leaps from one wind to the next, and is flung out at its full speed | any length at 11 m/s; 11 m from wind to wind; 14 m flung | Takes a foe by the throat into the wind; dives out of it | riding has; the fling and the dive on a foe are new | Cerberus |
+| Gluttony | **The Hail** | "Huge hail ... pour down amain" (6.10-12) | Falls like a stone from any height unhurt, breaks a crust, and bounds up again | down 25 m; the bound 3 m | Scatters all within 5 m | the plunge has; crust, bound and safe fall are new | Plutus |
+| Avarice | **Main Force** | "Rolling weights forward by main force of chest" (7.27) | Runs over things that roll and swing, and springs off a man or a weight, which flies the other way | 3.5 m up, 7 m on; keeps the pace of what he stood on | From head to head through a crowd | new | Argenti |
+| Styx | **The Chain** | "Your Cerberus ... still bears his chin and gullet peeled" (9.98-99) | Throws the hook to a ring: swings, lets go at the top, or is pulled straight to it | a ring within 14 m; a swing of 16 m; let go, 10 m on | Pulls a flier down, or himself to a giant | the throw has; swing and pull are new | the Furies |
+| Heresy | **Through the Flame** | "For flames between the sepulchres were scattered" (9.118) | The dash goes through fire, and he comes out of it burning | 7 m, and again from each fire | The next blow burns; a trail of fire behind him | new | the Minotaur |
+| Violence | **Geryon's Wheel** | "Wheels and descends" (17.116) | Spreads the cloak and glides; a rising wind lifts him | 4 m across for each down; up as high as the wind goes | Drops on whoever he likes; wheels over a crowd | new | Geryon, then the Malebranche with the chain |
+| Malebolge | **The Pendent Rock** | "Supine he gave him to the pendent rock" (23.44) | Slides down banks on his back or on his feet, steers, and leaps out of it | any slope over 15 degrees at up to 14 m/s; a leap of 12 m | Cuts the legs from a line of them | new | the giants of the well |
+| Cocytus | **The Glass** | "The semblance had of glass, and not of water" (32.24) | Skates, brakes on the sword, breaks through the ice, goes under it and bursts up elsewhere | 12 m/s; under for 15 m; bursts up 4 m | Up through the floor beneath a man | new | Lucifer |
+| Dis | **The Turning** | "Turned round his head where he had had his legs" (34.79) | Down turns to up, and he falls to what was the roof | wherever the place marks it | On Lucifer only | new | Lucifer |
+
+The slide is won in flight from the Malebranche, as Virgil does it, so it is the giants who test it. Farinata is fought with both feet on the ground, on purpose. The Dark Wood gives nothing: there the beasts are quicker than he is, and he loses.
+
+## How a level marks a place
+Drawn by the place and not by a sign: pale scuffs on a wall to run, a ring of the gate's iron for the chain, a dull crust that has cracked once, ash rising where the wind does.
+The fields will come with each way. Now: `soar: true` for the first two, `streams` for the storm. To come: `rings`, `crust`, `glide` winds as streams that go up, `slides` on any solid's slope, `ice`, `turn`.
+
+## Order of work
+1. What a level grants and he keeps (`WAYS` beside `WON` in `descent.ts`), the Lighter Vessel and the Seven Walls switched on in their levels.
+2. The Starlings: the fling and the dive. Lust is the next circle to be built.
+3. The Chain, then Geryon's Wheel. These two change the most, in places and in fights.
+4. The Hail, Main Force, Through the Flame, the Pendent Rock, the Glass.
+5. The Turning is made in Lucifer's fight by the boss thread; the ending of Dis then uses the same.

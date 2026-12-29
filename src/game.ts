@@ -182,6 +182,7 @@ export class Game {
   private tell(e: SimEvent) {
     const s = this.sim; this.fx.event(e); if (e.t === 'plunge') this.legion?.plunge(e.p, e.by); this.arms.event(e); this.audio.event(e); this.hud.event(e); this.wrote(this.book.read(e, this.look)); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
     const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow, s.inCombat);
+    if (e.t === 'meet' && (e.phase === 'let' || e.kind === 'bolt' && e.n === 1)) this.slow.begin(e.kind === 'bolt' ? 0.3 : 0.4, e.kind === 'bolt' ? 0.3 : 0.26, true);
     if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1], true); }
     else if (e.t === 'verse' && e.r) { this.slow.begin(...(e.kind === 'canto' ? [0.22, 0.55] : [0.4, 0.1 + e.n * 0.01]) as [number, number], e.kind !== 'canto'); this.ctl.rumble(this.rail.opts.shake * (e.kind === 'canto' ? 1 : 0.5)); } else if (e.t === 'evade') this.slow.begin(0.3, 0.26, true); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
     else if (e.t === 'rival') this.man(e.phase, e.p);

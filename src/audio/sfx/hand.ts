@@ -76,6 +76,15 @@ export function doom(kind: DoomKind, phase: DoomPhase, rnd: () => number): Layer
     if (kind === 'ice') { if (go) { put('t_freeze', 3, { rate: 0.62 }); put('t_ice', -4, { at: 0.25, rate: 0.7 }); put('t_ice', -5, { at: 0.48, rate: 0.9 }); } else if (phase === 'fall') { put('t_swish', 2, { rate: 0.34 }); put('gust', -4, { rate: 1.3 }); } else put('b_sub', -3); }
   }), ...(kind === 'earth' && phase === 'fall' ? roar(rnd) : []), ...(kind === 'ice' && phase === 'burst' ? shatter(rnd) : [])];
 }
+/** What the wind becomes. The whirlwind is one long roar, laid out for as long as it walks; the lightning is a crack for each leap, the first with the whole sky behind it. */
+export function became(kind: 'whirl' | 'bolt', phase: 'let' | 'strike' | 'end', n: number, rnd: () => number): Layer[] {
+  return layers(rnd, put => {
+    if (kind === 'whirl') {
+      if (phase === 'let') { put('t_blaze', 5, { rate: 0.6 }); put('b_vast', 0); put('thunder', -4, { rate: 0.7 }); for (let i = 0; i < 9; i++) { put('gust', 1 - i * 0.3, { at: 0.1 + i * 0.52, rate: 0.62 + (i % 3) * 0.13 }); put('t_blaze', -1 - i * 0.25, { at: 0.3 + i * 0.5, rate: 0.7 + (i % 2) * 0.2 }); } }
+      if (phase === 'strike') { put('t_fire', -4, { rate: 0.9 }); put('t_swish', -3, { rate: 0.4 }); } if (phase === 'end') { put('t_blaze', 4, { rate: 0.85 }); put('b_vast', 1); put('gust', 3, { rate: 0.9 }); }
+    } else if (phase === 'strike') { if (n % 6 === 1) { put('thunder', n === 1 ? 7 : 2, { rate: 1.25 }); put('t_snap', 3, { rate: 0.6 }); put('b_sub', 0); put('thunder', 0, { at: 0.18, rate: 0.7, wet: 2 }); } else { put('t_snap', -1 - n * 0.3, { rate: 1.1 + (n % 4) * 0.16 }); put('t_steel', -13, { rate: 2.2 }); } }
+  });
+}
 /** Pure fifths brought within an octave: 1, 9/8, 81/64, 4/3, 3/2, 27/16, 16/9, 2, and the ninth above. */
 const NOTES = [1, 3 / 2, 9 / 8, 27 / 16, 2, 81 / 64, 4 / 3, 16 / 9, 9 / 4].map(x => x * 0.72);
 /** The elements, the hand that turns them, the things he asks for, and mercy. Reads events and the hand; answers what fight.ts does not. */
@@ -102,6 +111,7 @@ export class HandSound {
       case 'quell': if (this.few('quell', 0.12)) this.put(meet(e.element, e.by, 1.2, R), { p }); return true;
       case 'spot': if (this.few('spot', 0.1)) mix.play('warn', { p, ref: 8, db: -6, rate: 1 }); return true;
       case 'status': if (this.few(`${e.kind}${e.on}${e.target}`, 0.6)) this.put(beset(e.kind, e.on, R), { p, db: e.target === 'hero' ? 0 : -3 }); return true;
+      case 'meet': if (e.phase === 'strike' && e.kind === 'whirl' && !this.few('whirl', 0.12)) return true; if (e.phase !== 'strike' || e.n === 1 && e.kind === 'bolt') mix.clear(14, 0.5); this.put(became(e.kind, e.phase, e.n, R), { p, ref: e.kind === 'bolt' && e.n === 1 || e.kind === 'whirl' && e.phase !== 'strike' ? 16 : 8 }); return true;
       case 'doom': { const l = doom(e.kind, e.phase, R); if (l) { mix.clear(16, e.phase === 'let' ? 0.7 : 0.4); this.put(l, e.phase === 'let' ? {} : { p, ref: 14 }); if (e.phase === 'let') this.put(cry('hero', 'strike', 1, R)); } return true; }
       case 'shatter': mix.clear(12, 0.35); this.put(shatter(R), { p }); return true;
       case 'answered': this.put(answered(e.left, R), { p }); return true;

@@ -19,6 +19,7 @@ export { WEAPONS, ARMS, type ArmsMoveId } from './weapons.ts';
 export { FOES, FLAKE } from './foes.ts';
 export { GUISES, guiseOf, type Guise, type GuiseId } from './guises.ts';
 export { DOOM, DOOMS, Dooms, type Doom, type DoomKind, type DoomPhase } from './doom.ts';
+export { MEET, MEETS, Meets, type Leap, type Meet, type MeetKind } from './meet.ts';
 export { Sent, SENT, type Passage, type SentCue, type SentPhase } from './sent.ts';
 
 /** The sim's side. It keeps health, poise, parries, reactions and death; the arsenal keeps what is in the air and what clings to bodies. */
