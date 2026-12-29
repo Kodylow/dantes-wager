@@ -31,7 +31,7 @@ export interface Prop { kind: PropKind; x: number; y: number; z: number; yaw: nu
 const PROP: Record<PropKind, { l: number; r: number; h: number } | null> = { rack: { l: 0.95, r: 0.4, h: 1.7 }, barrel: { l: 0, r: 0.38, h: 1 }, cart: { l: 0.6, r: 0.7, h: 1.2 }, cage: null, urn: { l: 0, r: 0.35, h: 0.9 }, slab: { l: 0.6, r: 0.42, h: 0.5 }, stake: { l: 0, r: 0.2, h: 1.7 }, barricade: { l: 0.95, r: 0.5, h: 1.3 } };
 
 /** How much faster than for a barrel a body must fly to go through it. */
-const STOUT: Partial<Record<Prop['kind'], number>> = { slab: 6, cart: 4.4, barricade: 3.6, rack: 3 };
+const STOUT: Partial<Record<Prop['kind'], number>> = { slab: 6, cart: 4.4, barricade: 3.4, rack: 2.2 };
 export class Horde {
   private s: Sim; private minds = new Map<string, Mind>(); private cells = new Map<number, Enemy[]>(); private wait = 2.5; private rest = 1; private pour = 0; private mouth = 0; private called = new Set<string>(); private met = false;
   /** The surge now running: its bearing from him, and seconds left. */ wave: { a: number; t: number } = { a: 0, t: 0 };
