@@ -19,7 +19,7 @@ export interface Tools { scene: Scene; spray: Spray; gore: Carnage; shock: Shock
 interface Lens { cam: PerspectiveCamera; fade: number; opts: { reducedMotion: boolean; shake: number }; film(eye: V3, look: V3, fov: number, t: number, seed: number, tilt?: number, hand?: number): void; snap(p: V3, yaw: number, close?: boolean): void }
 interface Now { edge?: { h: V3; t: V3 }; /** The how manieth this is. */ nth: number; id: ExecutionId; x: Execution; foe: Enemy; bind: Binder; t: number; fired: number; shot: number; from: Vector3; jolt: number; clock: number; over: boolean; after: number; lit: number; size?: number; size2?: number; eye?: Vector3; /** What of the foe can be lit from within. */ skins?: { fire?: number }[]; foe2: Enemy | null }
 /** No nearer the lens than this stands anybody who has no part in it. */ const NEAR = 2.6;
-const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, two = (e: P3 | readonly [P3, P3]): [P3, P3] => typeof e[0] === 'number' ? [e as P3, e as P3] : e as [P3, P3], BONE: RGB = [0.5, 0.45, 0.36], STEEL: RGB = [2.4, 1.5, 0.62], EMBER: RGB = [2.5, 0.8, 0.2], FROST: RGB = [0.62, 0.78, 0.9], RIME: RGB = [0.9, 1.6, 2.2], MUD: RGB = [0.045, 0.031, 0.02], UP: V3 = { x: 0, y: 1, z: 0 };
+const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, two = (e: P3 | readonly [P3, P3]): [P3, P3] => typeof e[0] === 'number' ? [e as P3, e as P3] : e as [P3, P3], BONE: RGB = [0.5, 0.45, 0.36], STEEL: RGB = [2.4, 1.5, 0.62], EMBER: RGB = [2.5, 0.8, 0.2], BOLT: RGB = [1.7, 2.1, 2.9], FROST: RGB = [0.62, 0.78, 0.9], RIME: RGB = [0.9, 1.6, 2.2], MUD: RGB = [0.045, 0.031, 0.02], UP: V3 = { x: 0, y: 1, z: 0 };
 export class Show {
   private count = 0;
   /** Every beat as it lands, for the ear: what it is, where, and how long the world is held for it. */ beat: (b: Beat, p: V3, id: ExecutionId) => void = () => {};
@@ -77,10 +77,10 @@ export class Show {
     this.world = sim.world; const n = this.now; if (!n || !this.tools) return;
     // A lamp of their own, on the side of the lens, or the two are lost in a crowd as dark as they are.
     if (n.eye) { const p = this.at(n, 'foe.Chest'), l = Math.hypot(n.eye.x - p.x, n.eye.z - p.z) || 1; this.tools.flash({ x: p.x + (n.eye.x - p.x) / l * 1.5, y: p.y + 1.1, z: p.z + (n.eye.z - p.z) / l * 1.5 }, [1, 0.72, 0.46], n.foe.spawn.kind === 'brute' ? 7 : 5, 0.25); }
-    const B = n.x.beats; while (n.fired < B.length && n.t >= B[n.fired].at) this.fire(n, B[n.fired++]); this.pour(n); if (n.id === 'colossus' && n.t > 2.56 && n.t < 2.82) this.gleam(n);
+    const B = n.x.beats; while (n.fired < B.length && n.t >= B[n.fired].at) this.fire(n, B[n.fired++]); this.pour(n); if (n.id === 'colossus' && n.t > 2.56 && n.t < 2.82) this.gleam(n); if (n.id === 'lightning' && n.t > 1.88 && n.t < 2.72) this.gleam(n, BOLT);
   }
   /** Firelight runs along his blade while it is behind the neck and in it: dark steel against a dark giant would not be seen. */
-  private gleam(n: Now) { if (n.clock - n.lit < 0.03) return; n.lit = n.clock; const h = this.at(n, 'hero.hilt'), t = this.at(n, 'hero.tip'), l = Math.hypot(t.x - h.x, t.y - h.y, t.z - h.z) || 1; this.tools!.spray.slash(h, { x: (t.x - h.x) / l, y: (t.y - h.y) / l, z: (t.z - h.z) / l }, l, 0.022, 0.05, STEEL, 0.9); }
+  private gleam(n: Now, c = STEEL) { if (n.clock - n.lit < 0.03) return; n.lit = n.clock; const h = this.at(n, 'hero.hilt'), t = this.at(n, 'hero.tip'), l = Math.hypot(t.x - h.x, t.y - h.y, t.z - h.z) || 1; this.tools!.spray.slash(h, { x: (t.x - h.x) / l, y: (t.y - h.y) / l, z: (t.z - h.z) / l }, l, 0.022, 0.05, c, 0.9); }
   /** Fire on the edge of his sword: tongues all along what has caught, laid over the whole way the steel went since the last picture, so that a stroke leaves a sheet of flame and no row of dots. */
   private brand(n: Now, B: { from: number; all: number; out: number }) {
     if (n.t < B.from || n.t > B.out) { n.edge = undefined; return; } const { spray: S, flash } = this.tools!, k = Math.min(1, (n.t - B.from) / (B.all - B.from)), left = Math.min(1, (B.out - n.t) / 0.4), h = this.at(n, 'hero.hilt'), t = this.at(n, 'hero.tip'), was = n.edge ?? { h, t }; n.edge = { h, t };
@@ -118,7 +118,7 @@ S.flames({ x: c.x, y: c.y + 0.1, z: c.z }, 7, 0.2, 2.5 + 5 * u, 0.34 * (0.5 + u)
       // Light runs along both edges.
       case 'hold': if (n.id === 'scissors') for (const w of ['foe', 'hero'] as const) { const t = this.at(n, `${w}.tip`), h = this.at(n, `${w}.hilt`), l = Math.hypot(t.x - h.x, t.y - h.y, t.z - h.z) || 1; S.slash(h, { x: (t.x - h.x) / l, y: (t.y - h.y) / l, z: (t.z - h.z) / l }, l, 0.012, 0.5, STEEL, 0.8); if (w === 'foe') S.flare(t, 0.16, 0.3, STEEL, 0.7); } break;
       case 'boot': S.puff(p, dir([0, 0.2, 1]), 7, 2.6, 0.7, 0.3, 0.5, 0.32, y); blood.spray(p, dir([0, 0.5, 1]), 8, 4, 0.6, y, 1.1, 0.3); shock.hit(p, 0.35, 0.16); jolt(0.7); break;
-      case 'fall': case 'slam': case 'land': { const big = n.foe.spawn.kind === 'brute' ? 2 : 1, hard = b.kind === 'slam' ? 1.5 : 1, k = big * hard; S.skirt(g, UP, Math.round(14 * k), 3.4 * Math.sqrt(k), 0.5 * big, 0.95, 0.44, y, 0.4 * big); S.chips(g, UP, Math.round(8 * k), 4 * Math.sqrt(k), 0.8, y, 0.06); if (k > 1) { crack(g, 1.4 * k, 14); shock.hit(p, 0.35 * k, 0.24); } jolt(0.45 * k); blood.spray(p, UP, 8, 3, 0.8, y, 1, 0.3); break; }
+      case 'fall': case 'slam': case 'land': { if (n.x.ring && b.at === n.x.kill) this.tools!.wave(g, n.x.ring.r); const big = n.foe.spawn.kind === 'brute' ? 2 : 1, hard = b.kind === 'slam' ? 1.5 : 1, k = big * hard; S.skirt(g, UP, Math.round(14 * k), 3.4 * Math.sqrt(k), 0.5 * big, 0.95, 0.44, y, 0.4 * big); S.chips(g, UP, Math.round(8 * k), 4 * Math.sqrt(k), 0.8, y, 0.06); if (k > 1) { crack(g, 1.4 * k, 14); shock.hit(p, 0.35 * k, 0.24); } jolt(0.45 * k); blood.spray(p, UP, 8, 3, 0.8, y, 1, 0.3); break; }
       case 'climb': S.puff(p, UP, 6, 1.6, 0.8, 0.25, 0.5, 0.3, y); jolt(0.4); break;
       // The blade works in the wound.
       case 'wrench': blood.gush(p, dir([0.35, 0.8, 0.7]), 1.3, y); blood.spray(p, dir([-0.5, 0.7, 0.6]), 12, 4.4, 0.6, y, 1.2, 0.3); jolt(0.55); break;
@@ -137,6 +137,7 @@ S.flames({ x: c.x, y: c.y + 0.1, z: c.z }, 7, 0.2, 2.5 + 5 * u, 0.34 * (0.5 + u)
       case 'swing': S.skirt(g, UP, 12, 3.2, 0.5, 0.7, 0.3, y); blood.spray(p, UP, 10, 3.5, 0.9, y, 1.1, 0.3); jolt(0.35); break;
       case 'splash': S.puff(p, way, 6, 2.4, 0.8, 0.25, 0.4, 0.2, y, [0.6, 0.7, 0.75], 0.2); shock.hit(p, 0.35, 0.18); jolt(0.6); break;
       case 'drown': jolt(0.2); break;
+      case 'thunder': /* The sky is behind him, and he is the bolt. */ flash({ x: p.x + way.x, y: p.y + 1.2, z: p.z + way.z }, [0.7, 0.82, 1], 90, 0.5); S.flare(p, 1.6, 0.14, [1.6, 1.9, 2.4], 1); jolt(0.6); break;
       case 'kindle': S.flare(p, 0.8, 0.16, EMBER, 0.8); S.sparks(p, UP, 14, 3, 0.9, 0.5, EMBER, y); jolt(0.3); break;
       case 'spill': S.skirt(g, UP, 10, 2.4, 0.4, 0.5, 0.25, y); blood.pool(g, 1.3, 1.2); for (let i = 0; i < 6; i++) { const u = i * 1.047; blood.spray({ x: p.x + Math.cos(u) * 0.2, y: p.y - 0.05, z: p.z + Math.sin(u) * 0.2 }, { x: Math.cos(u) * 0.5, y: -0.6, z: Math.sin(u) * 0.5 }, 12, 2.6, 0.5, y, 1.5, 0.4); } blood.sheet(p, { x: 0, y: -1, z: 0 }, { x: 1, y: 0, z: 0 }, 2.6, 0.5, y); jolt(0.6); break;
       case 'grind': case 'sink': S.chips({ x: p.x, y: y + 2.1, z: p.z }, UP, 12, 1.4, 1, y, 0.035); S.skirt(g, UP, 12, 1.8, 0.6, 1, 0.45, y); jolt(0.5); break;

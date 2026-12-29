@@ -15,6 +15,7 @@ import { gullet } from './gullet.ts';
 import { jaws } from './jaws.ts';
 import { lantern } from './lantern.ts';
 import { lifted } from './lifted.ts';
+import { lightning } from './lightning.ts';
 import { mire } from './mire.ts';
 import { nailed } from './nailed.ts';
 import { onward } from './onward.ts';
@@ -27,7 +28,7 @@ import { threshed } from './threshed.ts';
 import { tomb } from './tomb.ts';
 import type { Execution } from './types.ts';
 
-export const EXECUTIONS = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming } satisfies Record<string, Execution>;
+export const EXECUTIONS = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming, lightning } satisfies Record<string, Execution>;
 export type ExecutionId = keyof typeof EXECUTIONS;
 /** What the fight needs of them, for `FINISH`. */
 export const LONG = EXECUTIONS as Record<ExecutionId, Pick<Execution, 'dur' | 'kill' | 'gap' | 'stops'>>;
