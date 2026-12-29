@@ -11,7 +11,7 @@ import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
  */
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
-const { attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, float, luminance, max, mix, normalize, normalMap, normalWorldGeometry, positionWorld, pmremTexture, pow, reflect, smoothstep, sqrt, texture, time, uniform, uv, vec2, vec3, vec4 } = T;
+const { attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, float, Fn, If, luminance, mat3, max, mix, normalize, normalMap, normalWorldGeometry, positionWorld, pmremTexture, pow, reflect, smoothstep, sqrt, texture, time, uniform, uv, vec2, vec3, vec4 } = T;
 const DIR = 'assets/places/wood/';
 
 // ---- pictures ----
@@ -60,16 +60,25 @@ function barked(kit: boolean) {
 }
 export const bark = barked(false), barkKit = barked(true);
 /** The floor of the wood. Vertex colour carries shadow (r), wet (g) and moss (b). */
-const lain = (wet: N, green: N) => {
-  const nw = normalWorldGeometry, p = vec2(pw.x, pw.z.negate()), M = pic('mud'), L = pic('litter'), V = pic('leaves'), turn = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8)));
-  const vary = smoothstep(-0.15, 0.2, patch(3, 0.6, 2)), two = (t: N, a: number, b: number) => mix(t.sample(p.div(a)), t.sample(turn.div(b)), vary), mud = two(M.c, 2.1, 2.9), mudN = two(M.n, 2.1, 2.9), lit = two(L.c, 1.6, 2.3), litN = two(L.n, 1.6, 2.3), lea = two(V.c, 1.5, 2.2), leaN = two(V.n, 1.5, 2.2);
-  // Fallen leaves lie in drifts over black earth, thickest where nothing disturbs them, and the higher leaf shows first at each edge.
-  const kL = smoothstep(0.36, 0.6, patch(11, 0.23, 4).mul(0.8).add(lit.a.mul(0.42)).add(0.44).sub(wet.mul(0.5))), kV = smoothstep(0.4, 0.62, patch(29, 0.31, 3).mul(0.9).add(lea.a.mul(0.45)).add(0.17).sub(wet.mul(0.35)));
-  let c = mix(mud.rgb.mul(vec3(1.15, 1.05, 1)), lit.rgb.mul(vec3(1.0, 0.82, 0.64)), kL), s = mix(slopes(mudN, 1.3), slopes(litN, 1.5), kL), r = mix(mudN.z, litN.z, kL);
-  c = mix(c, lea.rgb.mul(vec3(0.95, 0.72, 0.5)), kV); s = mix(s, slopes(leaN, 1.5), kV); r = mix(r, leaN.z, kV);
-  const ms = mossOn(nw, green.add(patch(47, 0.35, 4).mul(0.6)), lit.a), all = mix(c, ms.c, ms.k), off = smoothstep(14, 60, pw.sub(cameraPosition).length()).mul(0.8);
-  // From a height the patches run together, as they do to the eye; left alone they look painted on.
-  return { c: mix(all, mix(luminance(all), float(0.035), 0.5).mul(vec3(1.12, 1, 0.78)), off), s: mix(s, ms.n, ms.k), r: mix(r, 0.95, ms.k), high: lit.a.mul(kL).mul(0.12).add(lea.a.mul(kV).mul(0.16)) };
+const lain = (wetIn: N, greenIn: N) => {
+  // Each picture is read only where some of it shows: most of the floor is one thing or the other. `mat3` carries the three answers out together: colour; slope and roughness; height.
+  const M = pic('mud'), L = pic('litter'), V = pic('leaves'), O = pic('moss'); // Asked for here and now, so that they are fetched with the rest.
+  const laid = Fn(() => {
+    const nw = normalWorldGeometry.toVar(), at = pw.toVar(), wet = float(wetIn).toVar(), green = float(greenIn).toVar(), p = vec2(at.x, at.z.negate()).toVar(), turn = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).toVar();
+    const vary = smoothstep(-0.15, 0.2, patch(3, 0.6, 2)).toVar(), dry = patch(11, 0.23, 3).mul(0.8).add(0.44).sub(wet.mul(0.5)).toVar(), high = patch(29, 0.31, 3).mul(0.9).add(0.17).sub(wet.mul(0.35)).toVar();
+    // Two sizes and two directions of each, so that no repeat is seen.
+    const two = (q: Pic, a: number, b: number, c: N, n: N) => { If(vary.lessThan(0.98), () => { c.assign(q.c.sample(p.div(a))); n.assign(q.n.sample(p.div(a)).xyz); }); If(vary.greaterThan(0.02), () => { const u = turn.div(b); c.assign(mix(c, q.c.sample(u), vary)); n.assign(mix(n, q.n.sample(u).xyz, vary)); }); };
+    const c = vec3(0).toVar(), C = vec4(0).toVar(), G = vec3(0).toVar(), s = vec2(0).toVar(), r = float(0.9).toVar(), kL = float(0).toVar(), kV = float(0).toVar(), up = float(0).toVar();
+    // Fallen leaves lie in drifts over black earth, thickest where nothing disturbs them, and the higher leaf shows first at each edge.
+    If(dry.greaterThan(-0.06), () => { two(L, 1.6, 2.3, C, G); kL.assign(smoothstep(0.36, 0.6, dry.add(C.a.mul(0.42)))); c.assign(C.rgb.mul(vec3(1.0, 0.82, 0.64))); s.assign(slopes(G, 1.5)); r.assign(G.z); up.assign(C.a.mul(kL).mul(0.12)); });
+    If(kL.lessThan(0.99), () => { two(M, 2.1, 2.9, C, G); c.assign(mix(C.rgb.mul(vec3(1.15, 1.05, 1)), c, kL)); s.assign(mix(slopes(G, 1.3), s, kL)); r.assign(mix(G.z, r, kL)); });
+    If(high.greaterThan(-0.05), () => { two(V, 1.5, 2.2, C, G); kV.assign(smoothstep(0.4, 0.62, high.add(C.a.mul(0.45)))); c.assign(mix(c, C.rgb.mul(vec3(0.95, 0.72, 0.5)), kV)); s.assign(mix(s, slopes(G, 1.5), kV)); r.assign(mix(r, G.z, kV)); up.addAssign(C.a.mul(kV).mul(0.16)); });
+    const damp = nw.y.mul(0.55).add(green).add(patch(47, 0.35, 3).mul(0.6)).add(up.mul(2)).toVar();
+    If(damp.greaterThan(0.35), () => { const q = p.mul(vec2(1, -1)).div(0.9), t = O.c.sample(q).toVar(), k = smoothstep(0.6, 0.92, damp.add(t.a.mul(0.25))).toVar(); c.assign(mix(c, t.rgb.mul(vec3(0.25, 0.225, 0.155)), k)); s.assign(mix(s, slopes(O.n.sample(q), 1.2), k)); r.assign(mix(r, 0.95, k)); });
+    // From a height the patches run together, as they do to the eye; left alone they look painted on.
+    const off = smoothstep(14, 60, at.sub(cameraPosition).length()).mul(0.8); c.assign(mix(c, mix(luminance(c), float(0.035), 0.5).mul(vec3(1.12, 1, 0.78)), off));
+    return mat3(c, vec3(s, r), vec3(up, 0, 0)); })().toVar();
+  return { c: laid.element(0), s: laid.element(1).xy, r: laid.element(1).z, high: laid.element(2).x };
 };
 export const soil = (() => {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), nw = normalWorldGeometry, top = smoothstep(0.5, 0.8, nw.y), M = pic('mud'), wet = vc.g, l = lain(wet, vc.b.mul(0.62).sub(0.57)), side = M.c.sample(vec2(pw.x.add(pw.z), pw.y).div(1.7)), sideN = M.n.sample(vec2(pw.x.add(pw.z), pw.y).div(1.7)); let { c, s, r } = l;
