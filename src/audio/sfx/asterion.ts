@@ -29,7 +29,7 @@ const every = (a: number, b: number, s: number) => Array.from({ length: Math.cei
 export interface Said { ls: Layer[]; /** Heard as if beside him, wherever it is. */ near?: boolean; /** Everything else steps back: dB, seconds. */ hush?: [number, number] }
 
 /** What happens once is as loud as he gets. The rest stays under it, and his feet and voice a little less so, for they are what Dante steers by. */
-const ONCE = /^(burst|gored|horn-breaks|fury|bite|tear|neck-(drive|home|sword)|bout-(rib|jaw|mortal|hurl)|gate|phase-.*|taken-.*)$/, GUIDE = /^(hoof|snort|burst-tell|charge.*|creak|lunge-tell)$/;
+const ONCE = /^(burst|gored|horn-breaks|fury|bite|tear|neck-(drive|home|sword)|bout-(rib|jaw|mortal|hurl)|gate|phase-.*|taken-.*)$/, GUIDE = /^(hoof|snort|burst-tell|charge.*|creak|lunge-tell|bound-tell)$/;
 /** What one of his cues sounds like. `k` is the cue's own number. Undefined: nothing to hear. */
 export function asterion(what: string, k: number | undefined, rnd: () => number): Said | undefined { const x = said(what, k, rnd); return x && !ONCE.test(what) ? { ...x, ls: x.ls.map(l => ({ ...l, db: l.db - (GUIDE.test(what) ? 2 : 5) })) } : x; }
 function said(what: string, k: number | undefined, rnd: () => number): Said | undefined {
@@ -48,6 +48,7 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'charge-tell': return there(add => { add('m_bellow', 0, { rate: 1.25, wet: 1.6 }); add('t_scrape', -3, { at: 0.12, rate: 0.5 }); add('t_scrape', -2, { at: 0.5, rate: 0.5 }); add('t_rocks', -8, { at: 0.52, rate: 0.9 }); });
     case 'charge': return there(add => { add('m_grunt', 3, { rate: 0.8 }); add('t_rocks', -3, { rate: 0.8 }); add('b_deep', 0); });
     case 'lunge-tell': return there(add => { add('m_grunt', 4, { rate: 0.75, wet: 1.6 }); add('t_scrape', -3, { at: 0.2, rate: 0.5 }); });
+    case 'bound-tell': return there(add => { add('m_in', 5, { rate: 0.9 }); add('m_bellow', 0, { at: 0.4, rate: 1.1, wet: 1.6 }); add('t_rocks', -2, { at: 0.48, rate: 0.7 }); add('t_swish', 0, { at: 0.75, rate: 0.22 }); });
     case 'gore-tell': return there(add => { add('m_grunt', 1); add('t_scrape', -7, { at: 0.08, rate: 0.55 }); });
     case 'rear-tell': return there(add => { add('m_in', 5, { rate: 1.1 }); add('m_grunt', 0, { at: 0.5, rate: 0.7 }); add('t_swish', -5, { at: 0.9, rate: 0.3 }); });
     case 'slam-tell': return there(add => { add('m_in', 4, { rate: 1.3 }); add('m_grunt', 1, { at: 0.35, rate: 0.75 }); });
