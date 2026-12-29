@@ -40,7 +40,7 @@ describe('the margin of the book', () => {
 });
 
 describe('the guide', () => {
-  const m = (o = {}) => ({ level: 'styx', fired: new Set<string>(), scene: null as string | null, busy: false, ...o }), run = (g: Guide, x: ReturnType<typeof m>, s: number) => { for (let t = 0; t < s; t += 1 / 60) g.update(x, 1 / 60); };
+  const m = (o = {}) => ({ level: 'styx', fired: new Set<string>(), scene: null as string | null, fight: false, busy: false, ...o }), run = (g: Guide, x: ReturnType<typeof m>, s: number) => { for (let t = 0; t < s; t += 1 / 60) g.update(x, 1 / 60); };
   it('says what a scene was about, once it is over', () => {
     const got: string[] = [], g = new Guide(SCENES, id => got.push(id)); g.update(m({ scene: 'styx.argenti' }), 1 / 60); expect(g.now).toBeNull(); run(g, m(), WAIT.calm + 0.1);
     expect(g.now).toMatchObject({ kind: 'reading', id: 'styx.argenti', ascend: true }); expect(got).toEqual(['styx.argenti']); run(g, m(), 30); expect(g.now).toBeNull();
@@ -48,6 +48,9 @@ describe('the guide', () => {
   });
   it('never speaks in a fight', () => {
     const g = new Guide(SCENES); g.update(m({ scene: 'styx.argenti' }), 1 / 60); run(g, m({ busy: true }), 10); expect(g.now).toBeNull(); run(g, m(), 1.5); expect(g.now).not.toBeNull(); g.update(m({ busy: true }), 1 / 60); expect(g.now).toBeNull(); run(g, m(), 1.5); expect(g.now).not.toBeNull();
+  });
+  it('may name a canto while he is hunted, but not while he trades blows', () => {
+    const fired = new Set(['crown2']), a = new Guide(SCENES), b = new Guide(SCENES); run(a, m(), 1); run(a, m({ fired, busy: true }), 1); expect(a.now).toMatchObject({ kind: 'canto' }); run(b, m(), 1); run(b, m({ fired, fight: true }), 5); expect(b.now).toBeNull();
   });
   it('names each new canto, and not the one a level opens with', () => {
     const g = new Guide(SCENES); run(g, m(), 3); expect(g.now).toBeNull(); run(g, m({ fired: new Set(['crown2']) }), 1.5); expect(g.now).toMatchObject({ kind: 'canto', canto: { n: 8 } }); run(g, m({ fired: new Set(['crown2']) }), 20); run(g, m(), 3); expect(g.now).toBeNull();
