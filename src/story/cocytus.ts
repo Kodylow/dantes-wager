@@ -64,7 +64,7 @@ const mast: Scene = {
   id: 'cocytus-mast', canto: 'Canto XXXI', teach: { point: 'The strongest thing in the pit is gentle for a moment, and leaves at once. Nobody down here stays.', source: 'Inferno 31.142–145' },
   shots: [
     shot(6, polar(SET_DOWN.a + 7, SET_DOWN.r - 7, L + 1.5), polar(SET_DOWN.a + 6.4, SET_DOWN.r - 6.4, L + 1.4), { ...low, y: L + 2 }, { ...low, y: L + 2.4 }, { fov: 50, cast: [cast('dante', { ...low, y: L + 0.5 }, polar(SET_DOWN.a + 8, SET_DOWN.r)), cast('virgil', { ...low, x: low.x - 1.2, y: L + 0.5 }, polar(SET_DOWN.a + 8, SET_DOWN.r))], line: say('Dante', 31, 142, 143, 'But lightly in the abyss, which swallows up Judas with Lucifer, he put us down;') }),
-    shot(7, polar(SET_DOWN.a + 7, SET_DOWN.r - 6, L + 1.2), polar(SET_DOWN.a + 6, SET_DOWN.r - 5.5, L + 1), A(-10, 93, -22), A(-2, 95, 8), { fov: 62, cast: [cast('dante', low, brow), cast('virgil', { ...low, x: low.x - 1.2 }, brow)], line: say('Dante', 31, 145, 145, 'But, as a mast does in a ship, uprose.') }),
+    shot(7, polar(SET_DOWN.a + 7, SET_DOWN.r - 6, L + 1.2), polar(SET_DOWN.a + 6, SET_DOWN.r - 5.5, L + 1), A(-10, 93, -22), A(-2, 95, 8), { fov: 62, cast: [cast('dante', { ...low, y: L + 0.4 }, brow), cast('virgil', { ...low, x: low.x - 1.2, y: L + 0.4 }, brow)], line: say('Dante', 31, 145, 145, 'But, as a mast does in a ship, uprose.') }),
   ],
 };
 
@@ -101,16 +101,16 @@ const ugolino: Scene = {
     shot(8, ice(HOLE.a - 7, HOLE.r + 1.6, 1.9), ice(HOLE.a - 6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', ice(HOLE.a - 2.4, HOLE.r - 1.7), h0), cast('virgil', ice(HOLE.a - 3.6, HOLE.r - 2.6), h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
     shot(8, ice(HOLE.a - 1.9, HOLE.r + 1.5, 1.5), ice(HOLE.a - 1.6, HOLE.r + 1.4, 1.35), h0, h0, { fov: 32, line: say('Ugolino', 33, 4, 6, 'Thou wilt that I renew The desperate grief, which wrings my heart already To think of only, ere I speak of it;') }),
     shot(7, ice(HOLE.a - 1.2, HOLE.r - 2, 0.7), ice(HOLE.a - 1, HOLE.r - 1.8, 0.75), h0, h0, { fov: 32, line: say('Ugolino', 33, 13, 14, 'Thou hast to know I was Count Ugolino, And this one was Ruggieri the Archbishop;') }),
-    shot(8, M(0.7, 1.2, 2.3), M(0.4, 1.4, 1.7), M(0, 3.9, -3), M(0, 4.1, -3), { fov: 44, line: say('Ugolino', 33, 22, 23, 'A narrow perforation in the mew, Which bears because of me the title of Famine,') }),
+    shot(8, M(0.7, 1.2, 2.3), M(0.4, 1.4, 1.7), M(0, 3.9, -3), M(0, 4.1, -3), { film: { cut: 'dip' }, fov: 44, line: say('Ugolino', 33, 22, 23, 'A narrow perforation in the mew, Which bears because of me the title of Famine,') }),
     shot(9, M(-1, 1.7, -1.6), M(-0.8, 1.6, -0.9), M(1.6, 0.9, 3), M(1.6, 0.9, 3), { fov: 40, line: say('Ugolino', 33, 46, 48, 'And I heard locking up the under door Of the horrible tower; whereat without a word I gazed into the faces of my sons.') }),
     shot(8, M(0.2, 1.5, 2.6), M(0.1, 1.5, 2.3), wall, wall, { fov: 46, line: say('Ugolino', 33, 49, 50, 'I wept not, I within so turned to stone; They wept;') }),
-    shot(6, M(-0.4, 1.4, 2.1), M(-0.5, 1.4, 1.9), M(-0.6, 1.3, -3), M(-0.6, 1.3, -3), { fov: 40, line: say('Anselm', 33, 51, 51, 'Thou dost gaze so, father, what doth ail thee?') }),
-    shot(8, M(0.25, 1.6, 2.6), M(0.2, 1.6, 2.55), wall, wall, { fov: 46, line: say('Ugolino', 33, 65, 65, 'That day we all were silent, and the next.') }),
-    shot(6, M(0.5, 1.3, 2.2), M(0.5, 1.3, 2.1), M(0.5, 1.1, -3), M(0.5, 1.1, -3), { fov: 42, line: say('Gaddo', 33, 69, 69, 'My father, why dost thou not help me?') }),
-    shot(8, M(0.05, 1.6, 2.7), M(0, 1.6, 2.65), wall, wall, { fov: 46, line: say('Ugolino', 33, 71, 72, 'I saw the three fall, one by one, between The fifth day and the sixth;') }),
-    shot(7, M(0, 2.6, 2.2), M(0, 2.8, 2.3), M(0, 0, -1), M(0, 0, -1), { fov: 48, line: say('Ugolino', 33, 74, 74, 'And three days called them after they were dead;') }),
+    shot(6, M(0.7, 0.9, 0.9), M(0.6, 0.95, 0.6), M(-0.7, 1.3, -3), M(-0.7, 1.3, -3), { fov: 40, line: say('Anselm', 33, 51, 51, 'Thou dost gaze so, father, what doth ail thee?') }),
+    shot(8, M(0.25, 1.6, 2.6), M(0.2, 1.6, 2.55), wall, wall, { film: { cut: 'dip' }, fov: 46, line: say('Ugolino', 33, 65, 65, 'That day we all were silent, and the next.') }),
+    shot(6, M(0.5, 1.3, 2.2), M(0.5, 1.3, 2.1), M(0.5, 1.1, -3), M(0.5, 1.1, -3), { film: { cut: 'dip' }, fov: 42, line: say('Gaddo', 33, 69, 69, 'My father, why dost thou not help me?') }),
+    shot(8, M(0.05, 1.6, 2.7), M(0, 1.6, 2.65), wall, wall, { film: { cut: 'dip' }, fov: 46, line: say('Ugolino', 33, 71, 72, 'I saw the three fall, one by one, between The fifth day and the sixth;') }),
+    shot(7, M(0, 2.6, 2.2), M(0, 2.8, 2.3), M(0, 0, -1), M(0, 0, -1), { film: { cut: 'dip' }, fov: 48, line: say('Ugolino', 33, 74, 74, 'And three days called them after they were dead;') }),
     shot(7, M(0, 1.2, 2.5), M(0, 1.2, 2.45), M(0, 3.9, -3), M(0, 3.9, -3), { fov: 40, line: say('Ugolino', 33, 75, 75, 'Then hunger did what sorrow could not do.') }),
-    shot(6, ice(HOLE.a + 9, HOLE.r + 5, 2.6), ice(HOLE.a + 11, HOLE.r + 5.6, 3.2), h0, h0, { fov: 34, cast: [cast('dante', hD, h0), cast('virgil', hV, h0)] }),
+    shot(6, ice(HOLE.a + 9, HOLE.r + 5, 2.6), ice(HOLE.a + 11, HOLE.r + 5.6, 3.2), h0, h0, { film: { cut: 'dip' }, fov: 34, cast: [cast('dante', hD, h0), cast('virgil', hV, h0)] }),
   ],
 };
 
