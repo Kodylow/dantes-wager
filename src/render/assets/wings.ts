@@ -1,7 +1,8 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, Group, MeshStandardNodeMaterial, Quaternion, Vector3, type MeshStandardMaterial, type Node, type Object3D, type SkinnedMesh } from 'three/webgpu';
-import { attribute, color, float, interleavedGradientNoise, mix, mx_noise_float, normalView, normalWorld, output, positionGeometry, positionViewDirection, screenCoordinate, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { attribute, color, float, interleavedGradientNoise, mix, normalView, normalWorld, output, positionGeometry, positionViewDirection, screenCoordinate, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { FIGURE } from '../body/sever.ts';
 import { part } from './index.ts';
+import { mx_noise_float } from '../noise.ts';
 
 /** black: burnt, blue where the light grazes them, and their ends still alight. white: their own light, too bright to read. */
 export type Plumage = 'black' | 'white';

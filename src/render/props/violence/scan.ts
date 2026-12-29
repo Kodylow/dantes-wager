@@ -37,7 +37,7 @@ const picture = (n: string) => { let p = pictures.get(n); if (!p) pictures.set(n
  * Fetches a place and dresses it. `own` paints the groups that are not stone; `ready` settles when it stands. `light(o)` must be called each
  * frame: once the place is up it gives the stone its lamps, which are the key and every point light, but not the sky, since that is baked.
  */
-export function stand(name: string, own: Record<string, (m: MeshStandardNodeMaterial, tex: Pick) => void>, baked: Baked, ground: number, extra: string[] = [], stain?: (base: N, rough: N, w: N) => [N, N]) {
+export function stand(name: string, own: Record<string, (m: MeshStandardNodeMaterial, tex: Pick) => void>, baked: Baked, ground: number, extra: string[] = [], stain?: (base: N, rough: N, w: N) => [N, N], /** Parts to cut into pieces; all of them if left out. */ cut?: string[]) {
   const root = new Group(), mats: MeshStandardNodeMaterial[] = [], far: Object3D[] = [], pieces: Mesh[] = [], parts = new Map<string, Mesh>(); let lit = false;
   const ready = (async () => {
     const names = ['boulder-c', 'boulder-n', 'cliff-c', 'cliff-n', `${name}-lm`, `${name}-fire`, ...extra], [glb, ...pics] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${name}.glb`), ...names.map(picture)]), tex: Pick = n => pics[names.indexOf(n)];
@@ -46,7 +46,7 @@ export function stand(name: string, own: Record<string, (m: MeshStandardNodeMate
       if (id === 'shade') { const g = new MeshBasicNodeMaterial(); g.colorWrite = g.depthWrite = g.depthTest = false; g.shadowSide = DoubleSide; m.material = g; m.castShadow = true; m.receiveShadow = false; return; }
       const s = new MeshStandardNodeMaterial(); s.name = `violence:${name}:${id}`; s.metalness = 0; s.aoNode = float(0.12); mats.push(s); if (own[id]) own[id](s, tex); else stone(s, SKINS[id] ?? SKINS.rock, tex, baked, ground, stain); m.material = s;
     }); root.add(glb.scene);
-    for (const m of [...parts.values()]) if (m.geometry.index!.count > 30000) for (const p of split(m)) { m.parent!.add(p); pieces.push(p); m.visible = false; }
+    for (const [id, m] of [...parts]) if ((!cut || cut.includes(id)) && m.geometry.index!.count > 30000) for (const p of split(m)) { m.parent!.add(p); pieces.push(p); m.visible = false; }
   })();
   /** Draws only what is near enough to be made out through the air there is. */
   const within = (eye: Vector3, reach: number) => { for (const p of pieces) p.visible = p.userData.box.distanceToPoint(eye) < reach; };

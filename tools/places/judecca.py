@@ -1,0 +1,196 @@
+"""Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
+Not called dis.py, because Python has a module of that name.
+
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|far|dead> ..."""
+import bpy, sys, json, math, os
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.ndimage import map_coordinates, gaussian_filter
+from skimage.measure import marching_cubes
+SRC, LEVEL, OUT = sys.argv[1:4]; L = json.load(open(LEVEL)); os.makedirs(OUT, exist_ok=True); SUN = np.array([0.42, 0.46, -0.8]); SUN /= np.linalg.norm(SUN)
+# ---- noise and fields
+G = np.random.default_rng(34).random((64, 64, 64)).astype('f4')
+def noise(x, y, z, f):
+    """Smooth value noise, -1 to 1, one lattice step every 1/f metres."""
+    s = np.broadcast(x, y, z).shape; q = [np.broadcast_to(a, s).ravel() * k + o for a, k, o in zip((x, y, z), f if hasattr(f, '__len__') else (f,) * 3, (11.3, 5.1, 7.7))]
+    r = []; w = []
+    for a in q: i = np.floor(a); t = a - i; r.append(i.astype('i4') & 63); w.append((t * t * (3 - 2 * t)).astype('f4'))
+    g = lambda a, b, c: G[(r[0] + a) & 63, (r[1] + b) & 63, (r[2] + c) & 63]; m = lambda a, b, t: a + (b - a) * t
+    return (2 * m(m(m(g(0, 0, 0), g(1, 0, 0), w[0]), m(g(0, 1, 0), g(1, 1, 0), w[0]), w[1]), m(m(g(0, 0, 1), g(1, 0, 1), w[0]), m(g(0, 1, 1), g(1, 1, 1), w[0]), w[1]), w[2]) - 1).reshape(s)
+def fbm(x, y, z, f, o=4, ridged=False):
+    s = 0; a = 1; n = 0; f = np.array(f if hasattr(f, '__len__') else (f,) * 3, float)
+    for i in range(o): v = noise(x + i * 17, y + i * 9, z - i * 13, f); s = s + a * ((1 - 2 * np.abs(v)) if ridged else v); n += a; a *= 0.5; f = f * 2.03
+    return s / n
+def smin(a, b, k): h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k * 0.25
+def limb(x, y, z, a, b, r0, r1):
+    a, b = np.array(a, float), np.array(b, float); d = b - a; t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d @ d), 0, 1)
+    return np.sqrt((x - a[0] - d[0] * t) ** 2 + (y - a[1] - d[1] * t) ** 2 + (z - a[2] - d[2] * t) ** 2) - r0 - (r1 - r0) * t
+def ball(x, y, z, c, r): m = min(r); return (np.sqrt(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2) - 1) * m
+def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+class Grid:
+    def __init__(s, lo, hi, cell): s.lo = np.array(lo, float); s.cell = cell; s.ax = [np.arange(a, b + cell, cell) for a, b in zip(lo, hi)]; s.x, s.y, s.z = (a.astype('f4') for a in np.meshgrid(*s.ax, indexing='ij', sparse=True)); s.shape = tuple(len(a) for a in s.ax)
+    def at(s, F, p): return map_coordinates(F, ((p - s.lo) / s.cell).T, order=1, mode='nearest')
+    def skin(s, F, whole=False):
+        v, f, _, _ = marching_cubes(F, 0, spacing=(s.cell,) * 3)
+        if whole:   # drop the crumbs
+            _, c = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(v),) * 2), directed=False); n = np.bincount(c); f = f[n[c[f[:, 0]]] > 4000]; u, i = np.unique(f, return_inverse=True); v = v[u]; f = i.reshape(-1, 3)
+        return v + s.lo, f
+# ---- scans
+def scan(i, keep=None):
+    """Vertices, normals and triangles of a source, in game axes."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{SRC}/{i}.glb'); bpy.context.view_layer.update(); V, N, F, n = [], [], [], 0
+    for o in bpy.context.scene.objects:
+        if o.type != 'MESH' or keep and not keep(o): continue
+        m = o.data; m.transform(o.matrix_world); m.calc_loop_triangles(); k = len(m.vertices); v = np.empty(k * 3, 'f4'); m.vertices.foreach_get('co', v); q = np.empty(k * 3, 'f4'); m.vertices.foreach_get('normal', q); t = np.empty(len(m.loop_triangles) * 3, 'i4'); m.loop_triangles.foreach_get('vertices', t)
+        c = lambda a: a.reshape(-1, 3)[:, [0, 2, 1]] * [1, 1, -1]
+        V.append(c(v)); N.append(c(q)); F.append(t.reshape(-1, 3) + n); n += k
+    return np.concatenate(V), np.concatenate(N), np.concatenate(F)
+def field_of(g, v, n, reach=9.0, near=1):
+    """Distance to a scan, signed by its normals. Exact enough close to the skin, and capped at `reach` outside its box."""
+    F = np.full(g.shape, reach, 'f4'); lo = v.min(0) - reach; hi = v.max(0) + reach; s = [slice(max(0, int((a - l) / g.cell)), max(0, int((b - l) / g.cell) + 2)) for a, b, l in zip(lo, hi, g.lo)]; sub = [g.ax[k][s[k]] for k in range(3)]
+    if not all(len(a) for a in sub): return F
+    p = np.stack(np.meshgrid(*sub, indexing='ij'), -1).reshape(-1, 3); d, i = cKDTree(v).query(p, k=4, workers=-1); w = 1 / (d + 1e-3); q = p[:, None] - v[i]; s2 = ((q * n[i]).sum(-1) * w).sum(-1); F[tuple(s)] = np.minimum(np.where(s2 < 0, -d[:, 0], d[:, 0]), reach).reshape([len(a) for a in sub]); return F
+# ---- light that does not move
+def halton(n): 
+    f = lambda i, b: sum(((i // b ** k) % b) / b ** (k + 1) for k in range(12)); return np.array([[f(i + 1, 2), f(i + 1, 3)] for i in range(n)])
+def rays(v, n, tris, rays=26, far=60.0, eps=0.35):
+    """Open sky around each vertex, and whether the key light reaches it. The ice below is a floor that gives light back, so only what he and the ice themselves hide counts."""
+    t = BVHTree.FromPolygons([Vector(p) for p in v], [tuple(map(int, q)) for q in tris]); H = halton(rays); sky = np.zeros(len(v), 'f4'); sun = np.zeros(len(v), 'f4'); S = Vector(SUN); r = np.sqrt(H[:, 0]); h = np.stack([r * np.cos(6.28318 * H[:, 1]), r * np.sin(6.28318 * H[:, 1]), np.sqrt(1 - H[:, 0])], 1)
+    for i in range(len(v)):
+        m = Vector(n[i]); a = Vector((0, 1, 0)) if abs(m.y) < 0.9 else Vector((1, 0, 0)); b = m.cross(a).normalized(); c = b.cross(m); o = Vector(v[i]) + m * eps; k = 0
+        for x, y, z in h:
+            if t.ray_cast(o, b * x + c * y + m * z, far)[0] is None: k += 1
+        sky[i] = k / rays
+        if m.dot(S) > -0.1: sun[i] = sum(t.ray_cast(o, (S + Vector(j) * 0.03).normalized(), 400)[0] is None for j in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1))) / 4
+    return sky, sun
+def thin(v, f, tris):
+    """Fewer triangles, spent where the shape needs them."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); m = bpy.data.meshes.new('m'); m.from_pydata(v, [], f.tolist()); o = bpy.data.objects.new('m', m); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, tris / len(f)); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles()
+    a = np.empty(len(e.vertices) * 3, 'f4'); e.vertices.foreach_get('co', a); t = np.empty(len(e.loop_triangles) * 3, 'i4'); e.loop_triangles.foreach_get('vertices', t); return a.reshape(-1, 3), t.reshape(-1, 3)
+def normals(v, f): n = np.zeros_like(v); c = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); [np.add.at(n, f[:, k], c) for k in range(3)]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+PARTS = {}
+def keep(name, v, n, f, c):
+    """`c`: four numbers a vertex, 0 to 1."""
+    PARTS[name] = (v.astype('f4'), n.astype('f4'), f, np.clip(c, 0, 1)); print(name, len(v), 'vertices', len(f), 'triangles', flush=True)
+def export(name):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for k, (v, n, f, c) in PARTS.items():
+        m = bpy.data.meshes.new(k); m.from_pydata((v[:, [0, 2, 1]] * [1, -1, 1]).tolist(), [], f.tolist()); a = m.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); a.data.foreach_set('color', c.astype('f4').ravel()); m.color_attributes.active_color = a; m.shade_smooth(); m.normals_split_custom_set_from_vertices((n[:, [0, 2, 1]] * [1, -1, 1]).tolist()); o = bpy.data.objects.new(k, m); bpy.context.scene.collection.objects.link(o)
+    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{name}.glb', export_format='GLB', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_materials='NONE', export_yup=True); PARTS.clear()
+def cavity(g, F, v, r=1.6): return g.at(gaussian_filter(F, r / g.cell) - F, v)   # above 0 in hollows
+
+# ---- him
+def him():
+    g = Grid((-80, -3, -40), (104, 74, 190), 0.62); x, y, z = g.x, g.y, g.z
+    v, n, _ = scan('ae140200'); s = 59.0; v = (v - [2.56, 0, 0]) * [s, s, s * 1.02]; mid = (v[:, 2].max() + v[:, 2].min()) / 2; v = v - [0, 2.16 * s - 40.5, mid + 3]; cut = np.abs(v[:, 0]) < 78; body = field_of(g, v[cut & (v[:, 1] > -8)], n[cut & (v[:, 1] > -8)]); body = np.maximum(body, np.abs(x) - 69 - 0.12 * y)
+    core = np.sqrt((x / 36) ** 2 + ((z + 6) / 13) ** 2); d = smin(body, np.maximum((core - 1) * 13, y - 26), 7)
+    d = smin(d, limb(x, y, z, (0, 34, -7), (0, 66, 2), 15, 13), 9)
+    for k in (-1, 1): d = smin(d, limb(x, y, z, (k * 7, 42, 11), (k * 11, 68, 5), 3.6, 3.4), 2.4); d = smin(d, limb(x, y, z, (k * 34, 40, -8), (k * 6, 60, -8), 7, 8), 7)   # cords of the neck
+    # The arm that is climbed: its crest is ground, so flesh is laid along both sides of the line the collision follows and planed off above it.
+    arm = L['arm']; P = [np.array(a[:3]) for a in arm]; W = [a[3] for a in arm]; e = np.full(g.shape, 60., 'f4'); crest = np.zeros(g.shape, 'f4'); best = np.full(g.shape, 1e9, 'f4')
+    for (a, r0), (b, r1) in zip(zip(P, W), zip(P[1:], W[1:])):
+        e = smin(e, limb(x, y, z, a - [0, r0 * .9, 0], b - [0, r1 * .9, 0], r0 * 1.2, r1 * 1.2), 4); dd = b - a; t = np.clip(((x - a[0]) * dd[0] + (z - a[2]) * dd[2]) / (dd[0] ** 2 + dd[2] ** 2), 0, 1); q = np.hypot(x - a[0] - dd[0] * t, z - a[2] - dd[2] * t); u = np.broadcast_to(q, g.shape) < best; best = np.where(u, q, best); crest = np.where(u, a[1] + dd[1] * t, crest)
+    for a, b, r0, r1 in [((-66, 9, 74), (-49, 7, 128), 7.5, 3.4), ((-48, 8, 80), (-38, 6, 126), 7, 3), ((-68, 21, 40), (-68, 11, 64), 8, 6), ((-47, 20, 42), (-52, 11, 64), 7.5, 5.5), ((-66, 30, 14), (-67, 21, 42), 10, 7), ((-43, 24, 18), (-47, 18, 44), 9, 6), ((-31, 3, 150), (-27, 1, 168), 4, 3.4), ((-40, 4, 150), (-37, 1, 168), 4, 3.4)]: e = smin(e, limb(x, y, z, a, b, r0, r1), 2.2)
+    side = smooth(-0.4, -3.5, y - crest); cords = np.where(best < 26, 1, 0) * side; e = e + cords * (2.2 * fbm(x, y, z, (.1, .16, .022), 3, True) - 0.5)
+    e = np.maximum(e, y - crest - 0.1)
+    for a, b, r0, r1 in [((-19, 1.6, 162), (-22.5, 1.5, 178), 3.1, 2.4), ((-27.5, 2.2, 166), (-27.5, 2.1, 182), 3.1, 2.4), ((-34.8, 2, 166), (-33.2, 1.9, 181), 3.1, 2.3), ((-42.5, 1.6, 162), (-37.6, 1.5, 177), 3, 2.2)]:
+        top = r0 + a[1] - 1.6; e = smin(e, np.maximum(limb(x, y, z, a, b, r0, r1), y - (3.0 if a[1] < 1.9 else 3.6 if a[1] > 2.1 else 3.4) - 0.04), 1.4)
+        tip = np.array(b); e = smin(e, limb(x, y, z, tip + [0, -.2, 1], tip + [0, -2.4, 6.5], 1.7, .35), .8)
+    d = smin(d, e, 5)
+    # Rolls of hide across the arm, which are steps to whoever climbs it.
+    for b in L['solids']:
+        if b['m'] != 'fell' or b['c'][1] < 0: continue
+        c, h = b['c'], b['h']; cs, sn = math.cos(b['yaw']), math.sin(b['yaw']); p, w = x - c[0], z - c[2]; lx, lz = p * cs - w * sn, p * sn + w * cs; k = min(.45, min(h) * .5); wob = .35 * fbm(x, y, z, .35, 3); q = np.sqrt(np.maximum(np.abs(lx) - h[0] + k + wob, 0) ** 2 + np.maximum(np.abs(y - c[1]) - h[1] + k, 0) ** 2 + np.maximum(np.abs(lz) - h[2] + k + wob, 0) ** 2) - k; d = smin(d, q, .9)
+    # The other arm goes down through the ice at the elbow, and its hand has broken out again.
+    o = limb(x, y, z, (52, 30, 2), (84, 9, 30), 14.5, 11.5); o = smin(o, limb(x, y, z, (58, 32, 10), (80, 14, 34), 7, 6), 2.5); o = smin(o, limb(x, y, z, (62, 24, -6), (86, 8, 20), 9, 7), 2.5); o = smin(o, limb(x, y, z, (84, 9, 30), (80, -10, 62), 11.5, 9), 5); d = smin(d, o, 6)
+    vh, nh, _ = scan('0d04d12d'); lo, hi = np.percentile(vh, [1, 99], axis=0); k = 46 / (hi[1] - lo[1]); c, q = math.cos(2.5), math.sin(2.5); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]]); vh = ((vh - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * k) @ R.T + [64, -13, 90]; nh = nh @ R.T; d = np.minimum(d, field_of(g, vh, nh, 6.0))
+    # Where he is walked on, he is what the collision says he is.
+    on = (x < -36.6) & (x > -63.6) & (z > -11) & (z < 9.2); q = np.maximum(np.maximum(np.abs(x + 50) - 11.5, np.abs(z + 1) - 8), 0 * y); box = np.sqrt(np.maximum(np.abs(x + 50) - 11.5, 0) ** 2 + np.maximum(np.abs(z + 1) - 8, 0) ** 2 + np.maximum(np.abs(y - 28) - 10, 0) ** 2) - 2.2
+    d = smin(d, ball(x, y, z, (-51, 27, -1), (19, 16, 17)), 5); d = smin(d, box, 2.5); d = np.where((np.abs(x + 50) < 24) & (np.abs(z + 1) < 22), np.maximum(d, y - 40.05), d)
+    weather = 0.6 * fbm(x, y, z, .16, 4) + 1.0 * np.maximum(0, fbm(x, y, z, (.09, .05, .09), 4, True) - .35); free = np.where(best < 26, side, 1.); free = np.where(on | (np.abs(x + 50) < 15) & (np.abs(z + 1) < 12) & (y > 37), 0, free); free = np.where((z > 160) & (x < -14), 0.15, free); d = d + weather * free
+    d = np.maximum(d, np.maximum(y - 71, -2.4 - y)); vv, ff = g.skin(d.astype('f4'), True); vv, ff = thin(vv, ff, 165000); nn = normals(vv, ff); return g, d, vv, ff, nn
+def finish(name, g, d, v, f, n, eps=.45):
+    sky, sun = rays(v, n, f, eps=eps); keep(name, v, n, f, np.stack([sky, sun, 0.5 + cavity(g, d, v) * 0.9, np.ones(len(v))], 1))
+
+def head():
+    """The god Dis himself, from Morgantina: three of his faces joined at the crest, and his mouth broken open."""
+    v, n, _ = scan('25172e63'); lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; k = 50 / (hi[1] - lo[1]); v = (v - c) * k; g = Grid((-38, -36, -34), (38, 38, 34), 0.36); x, y, z = g.x, g.y, g.z; out = np.full(g.shape, 20., 'f4')
+    tint = []
+    for i, (yaw, off, s) in enumerate([(0, (0, 0, 5), 1.0), (-1.95, (-7.5, -1, -4), .95), (1.95, (7.5, -1, -4), .95)]):
+        w = v.copy(); t = smooth(-4.0, -4.8, w[:, 1]) * smooth(-10, 4, w[:, 2]); a = 0.4 * t; dy, dz = w[:, 1] + 3, w[:, 2] + 8; w[:, 1] = -3 + dy * np.cos(a) - dz * np.sin(a); w[:, 2] = -8 + dz * np.cos(a) + dy * np.sin(a) * 1.0   # the jaw dropped about its hinge
+        q, r = math.cos(yaw), math.sin(yaw); R = np.array([[q, 0, r], [0, 1, 0], [-r, 0, q]]); e = field_of(g, w @ R.T * s + off, n @ R.T, 6.0); e = np.where(y < -26, 6.0, e); X = (x - off[0]) / s; Z = (z - off[2]) / s; lx = X * q - Z * r; lz = X * r + Z * q; ly = (y - off[1]) / s
+        e = smin(e, ball(lx, ly, lz, (0, 2, -4), (15, 20, 12)), 2)
+        maw = ball(lx, ly, lz, (0, -8.6, 13), (5.6, 4.4, 9)); e = -smin(-e, maw, 1.2); out = smin(out, e, 3.0); tint.append((yaw, off))
+    out = smin(out, limb(x, y, z, (0, -36, -5), (0, -8, -4), 13.5, 13), 5); out = out + 0.28 * np.maximum(0, fbm(x, y, z, (.3, .16, .3), 4, True) - .3) + .1 * fbm(x, y, z, .7, 3)
+    vv, ff = g.skin(out.astype('f4'), True); vv, ff = thin(vv, ff, 100000); nn = normals(vv, ff); finish('head', g, out, vv, ff, nn, .3)
+
+# ---- the ice
+def boxes(): return [s for s in L['solids'] if s['m'] == 'ice' and s['c'][1] + s['h'][1] > 0.9 and not (246 < s['c'][2] < 263.4 and s['c'][1] - s['h'][1] < -3 and abs(s['c'][0]) < 39) and not (s['h'][0] > 40 and s['c'][1] + s['h'][1] < .1)]
+def ice():
+    g = Grid((-62, -1.6, 30), (62, 27, 402), 0.42); x, y, z = g.x, g.y, g.z; F = np.full(g.shape, 6., 'f4'); R = np.random.default_rng(9); jobs = []
+    for s in boxes(): jobs.append((s['c'], s['h'], s['yaw'], 0, 0, abs(s['c'][0]) == 45 or s['c'][2] > 393))
+    # Slabs that the pressure has thrown up along the shores, and heaped at the feet of everything that stands.
+    for i in range(330):
+        e = 1 if i % 2 else -1; r = R.random(8); d = r[0] ** 1.8 * 13; big = 2 + r[1] ** 2 * 5.5; zz = 38 + r[2] * 356
+        if e < 0 and 36 < zz < 176 and r[3] < .8: continue
+        jobs.append(((e * (46.2 + d), .3 + r[4] * (8.2 if d < 5 else 3.5), zz), (big * .8, big * .55, .35 + r[5] * .6), r[6] * 6.28, (r[7] - .5) * 1.7, (R.random() - .5) * 1.2, False))
+    # Broken plates lean on everything that stands, and lie about its foot.
+    for b in boxes():
+        c, h, yaw = b['c'], b['h'], b['yaw']; top = c[1] + h[1]
+        if abs(c[0]) == 45 or c[2] > 393: continue
+        cs, sn = math.cos(yaw), math.sin(yaw); per = 4 * (h[0] + h[2]); tall = min(top + 1, 2 * h[1])
+        for i in range(int(per / 1.25)):
+            f = i % 4; u = R.random() * 2 - 1; r = R.random(6); lx, lz, a = [(u * h[0], h[2], 0), (u * h[0], -h[2], 0), (h[0], u * h[2], 1.57), (-h[0], u * h[2], 1.57)][f]; sz = .45 + r[0] ** 2 * min(2.6, tall * .42); y0 = max(-.4, top - tall) + r[1] ** 1.7 * max(.1, tall - sz * 1.5 - .5); out_ = .1 * sz
+            lx += out_ * (f == 2) - out_ * (f == 3); lz += out_ * (f == 0) - out_ * (f == 1); jobs.append(((c[0] + lx * cs + lz * sn, y0 + sz * .3, c[2] - lx * sn + lz * cs), (sz * (.6 + r[2] * .5), sz, .14 + r[3] * .22), yaw + a + (r[4] - .5) * .9, (r[5] - .5) * 1.0, (R.random() - .5) * .7, False))
+    for i in range(48): r = R.random(6); jobs.append(((-46 + i * 2, r[0] * 8, 396 + r[1] * 3), (2.4, 1.6, .7), r[2] * 6.28, (r[3] - .5) * 1.7, r[4] - .5, False))
+    for c, h, yaw, tilt, lean, ridge in jobs:
+        reach = math.hypot(*h) + 1.6 if tilt or lean else max(math.hypot(h[0], h[2]), 0) + 1.6; ry = reach if tilt or lean else h[1] + 1.6
+        s = tuple(slice(max(0, int((c[k] - q - g.lo[k]) / g.cell)), max(0, int((c[k] + q - g.lo[k]) / g.cell) + 2)) for k, q in enumerate((reach, ry, reach))); 
+        if any(a.start >= a.stop or a.start >= g.shape[k] for k, a in enumerate(s)): continue
+        X, Y, Z = (np.asarray(a) for a in np.meshgrid(g.ax[0][s[0]], g.ax[1][s[1]], g.ax[2][s[2]], indexing='ij', sparse=True)); p, q, w = X - c[0], Y - c[1], Z - c[2]; cs, sn = math.cos(yaw), math.sin(yaw); lx, lz = p * cs - w * sn, p * sn + w * cs; ly = q
+        if tilt or lean: a, b = math.cos(tilt), math.sin(tilt); lx, ly = lx * a + ly * b, ly * a - lx * b; a, b = math.cos(lean), math.sin(lean); ly, lz = ly * a + lz * b, lz * a - ly * b
+        small = min(h) < .8; r = .07 if small else .3
+        # Broken along planes: each face leans its own way from one break to the next, and breaks deeper towards the foot.
+        k = .3 if min(h) < .5 else .5 if small else 1.15; cell = lambda f, o: noise(np.floor(X * f + .35 * noise(X, Y, Z, .5)) * 7.3 + o, np.floor(Y * f * .55 + .3 * noise(X + 9, Y, Z, .4)) * 5.9, np.floor(Z * f + .35 * noise(X, Y, Z + 5, .5)) * 6.7, 1.37); rough = k * (.34 * cell(.38, 0) + .2 * cell(.9, 4) + .34 * fbm(X, Y, Z, (.35, .22, .35), 4) + .3 * np.maximum(0, fbm(X, Y * .5, Z, .5, 3, True)) - .06); top = ly - h[1]
+        gone = np.maximum(0, cell(.27, 8) - .25) * smooth(-2.6, 0, top) * smooth(1.1, 0, np.minimum(h[0] - np.abs(lx), h[2] - np.abs(lz))) * (0 if small else 1.5); rough = rough + gone + (0 if small else .35 * smooth(.9, .1, Y) * (Y < .9)); ax, az = np.abs(lx) - h[0] + rough, np.abs(lz) - h[2] + rough; ay = np.abs(ly) - h[1] if not ridge else np.abs(ly) - h[1] + .5 + 1.1 * np.maximum(0, cell(.3, 2)) * 1.0
+        if not ridge: ay = np.where(top > -h[1], ay + .03 * fbm(X, Y, Z, .6, 2) - .0, ay)
+        qx, qy, qz = np.maximum(ax + r, 0), np.maximum(ay + r, 0), np.maximum(az + r, 0); b = np.sqrt(qx * qx + qy * qy + qz * qz) + np.minimum(np.maximum(np.maximum(ax, ay), az) + r, 0) - r; F[s] = smin(F[s], b.astype('f4'), .5)
+    # Snow lies in the lee of whatever stands, away from him, and thinly round the rest.
+    lie = 0 * (x + z)
+    for b in boxes():
+        c, h = b['c'], b['h']
+        if abs(c[0]) == 45: lim = np.abs(np.abs(x) - 41.2); lie = np.maximum(lie, (.55 + .5 * fbm(x, 0, z, .12, 3)) * np.exp(-(lim / 1.7) ** 2)); continue
+        if c[1] - h[1] > 1 or c[2] > 393: continue
+        q = np.maximum(np.maximum(np.abs(x - c[0]) - h[0], 0) / .9, np.maximum(np.abs(z - c[2] - .8) - h[2] - .3, 0) / 1.9); lie = np.maximum(lie, .42 * np.exp(-q * q * 1.4) * (1 + .5 * fbm(x, 0, z, .4, 3)))
+    F = smin(F, (y + .12 - lie).astype('f4'), .3)
+    vv, ff = g.skin(F); ff = ff[(vv[ff][:, :, 1] > -.06).any(1)]; u, ff = np.unique(ff, return_inverse=True); vv, ff = vv[u], ff.reshape(-1, 3); vv, ff = thin(vv, ff, 210000); nn = normals(vv, ff); sky, sun = rays(vv, nn, ff, 32, 40, .25)
+    # How much ice the light behind him must come through to reach each point: thin edges glow.
+    t = np.zeros(len(vv), 'f4'); D = np.array([.2, .35, -.92]); D /= np.linalg.norm(D)
+    for i in range(1, 25): t += (g.at(F, vv - nn * .12 + D * i * .3) < 0) * .3
+    edge = -cavity(g, F, vv, .8); C = np.stack([sky, sun, np.exp(-t / 1.5), np.clip(.5 + edge * 1.6, 0, 1)], 1)
+    q = np.floor((vv[ff].mean(1)[:, 2] - 30) / 62).astype(int)
+    for b in range(q.max() + 1):
+        t2 = ff[q == b]
+        if len(t2): u, inv = np.unique(t2, return_inverse=True); keep(f'ice{b}', vv[u], nn[u], inv.reshape(-1, 3), C[u])
+def far():
+    """The wall of the pit, hung with frozen falls. Never nearer than 260 m."""
+    a = np.linspace(0, 2 * np.pi, 361)[:-1]; h = np.linspace(0, 1, 61) ** 1.1; A, H = np.meshgrid(a, h, indexing='ij'); X, Z = np.sin(A), np.cos(A); r = 330 + 60 * fbm(X * 3, 0 * H, Z * 3, 1.0, 3) + 70 * H; y = -8 + 330 * H; px, pz = X * r, Z * r
+    fl = 34 * fbm(px, y * .16, pz, .016, 5, True) + 16 * np.floor(3 * (H * 3 + .5 * fbm(px, 0 * y, pz, .01, 2)) % 3) / 3 + 7 * fbm(px, y * .1, pz, .07, 4, True); r = r - fl; v = np.stack([X * r, y + 12 * fbm(px, y, pz, .012, 3), Z * r], -1).reshape(-1, 3); m = len(h); i = np.arange(360)[:, None]; j = np.arange(m - 1)[None]; p = lambda di, dj: ((i + di) % 360 * m + j + dj).ravel()
+    f = np.concatenate([np.stack([p(0, 0), p(0, 1), p(1, 0)], 1), np.stack([p(1, 0), p(0, 1), p(1, 1)], 1)]); n = normals(v, f)
+    if (n * v)[:, [0, 2]].sum() > 0: f = f[:, ::-1]; n = -n
+    fl = fl.ravel(); q = gaussian_filter(fl.reshape(360, m), 4).ravel(); keep('far', v, n, f, np.stack([np.clip(.5 + (fl - q) / 30, 0, 1), np.ones(len(v)), np.zeros(len(v)), np.ones(len(v))], 1))
+def dead():
+    """"Some prone are lying, others stand erect ... Another, bow-like, face to feet inverts" (34.13-15). Rodin's Adam and a dying Seneca, thinned, folded, and never seen but through ice."""
+    for k, (i, h, foot, bend) in enumerate([('7622f84a', 1.8, .1, 0), ('7622f84a', 1.8, .1, 1.7), ('1b14fe06', 1.7, .1, 0), ('ab11ebff', 1.8, 0, .5), ('7622f84a', 1.8, .1, 0)]):   # the last is for his mouths, seen from near
+        v, n, f = scan(i); lo, hi = np.percentile(v, [.1, 99.9], axis=0); v = (v - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * (h / (hi[1] - lo[1])); g = Grid(v.min(0) - .08, v.max(0) + .08, .022); d = field_of(g, v, n, .2); d = np.maximum(d, foot - g.y); vv, ff = g.skin(d); vv, ff = thin(vv, ff, 1000 if k < 4 else 9000)
+        if bend: a = np.clip((vv[:, 1] - .7) / .5, 0, 1) * bend; y0 = np.minimum(vv[:, 1], .7); u = np.clip(vv[:, 1] - .7, 0, .5); w = np.maximum(vv[:, 1] - 1.2, 0); q = .5 / bend; vv = np.stack([vv[:, 0], y0 + q * np.sin(a) + w * np.cos(a) - vv[:, 2] * np.sin(a), q * (1 - np.cos(a)) + w * np.sin(a) + vv[:, 2] * np.cos(a)], 1)
+        vv[:, 1] -= vv[:, 1].mean(); nn = normals(vv, ff); keep(f'dead{k}', vv, nn, ff, np.ones((len(vv), 4)))
+if __name__ == '__main__':
+    for w in sys.argv[4:]:
+        if w == 'him': finish('him', *him()[:5])
+        else: globals()[w]()
+        export(w)
