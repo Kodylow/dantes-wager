@@ -9,7 +9,7 @@ import DIS, { armU, MILL, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.
 import { armAt, beyond, CENTRE, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
 import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
-import { air, carved, deadStuff, clearStuff, CUTS, lakeStuff, type Carved } from './carved.ts';
+import { air, carved, deadStuff, clearStuff, CUTS, lakeStuff, rockStuff, type Carved } from './carved.ts';
 import { BackSide, matter, type Matter } from './matter.ts';
 import { mx_noise_float } from '../../noise.ts';
 
@@ -26,6 +26,8 @@ const inIce = (s: Solid) => { const top = s.c.y + s.h.y; return s.id.startsWith(
 const inRift = (s: Solid) => s.id.startsWith('a:ice') && !DIS.movers.some(m => m.solid === s.id) && !inIce(s) && s.c.y + s.h.y > -14 && s.c.z + s.h.z > 200 && s.c.z - s.h.z < 303;
 /** Rock carved with the cave and the shaft. Must agree with cave() and shaft() there. */
 const inRock = (s: Solid) => s.id.startsWith('b:rock') && !DIS.movers.some(m => m.solid === s.id) && (s.c.x >= 100 || s.c.y + s.h.y > -52);
+/** Hide and rock carved below the ice. Must agree with flank() and hollow() there. */
+const inHim = (s: Solid) => /^[ac]:fell/.test(s.id) && s.c.y < 0, inCrust = (s: Solid) => s.id.startsWith('a:ice') && s.c.y + s.h.y <= -14 && s.c.z < 200 && !DIS.movers.some(m => m.solid === s.id), inHollow = (s: Solid) => s.id.startsWith('b:rock') && s.c.x < 100 && s.c.y + s.h.y <= -52;
 /** All collision, drawn: merged by matter and by place so that views stay cheap. */
 function stones(r: Rand) {
   const m = matter(), a = new Group(), b = new Group(), axle = new Group(), bins = new Map<string, BufferGeometry[]>(), tufts: { x: number; y: number; z: number; ox: number; oz: number; s: number; side: string }[] = [];
@@ -34,7 +36,7 @@ function stones(r: Rand) {
     if (s.id.startsWith('a:fell') && s.c.y > 0) continue;   // carved into the arm
     const { side, what, b: q } = parse(s), home = DIS.movers.some(m => m.solid === s.id) ? s.id : side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (!what || what === 'void' || what === 'hide') continue;
     if (what === 'ice' && q.w > 80 && q.h > 20) { for (const e of [-1, 1]) if (q.z + e * q.d / 2 < 200 || q.z + e * q.d / 2 > 303) bin(home, 'ice', q, facet(chisel({ ...q, z: q.z + e * (q.d / 2 - 0.7), d: 1.4 }, 0.8, 2.2))); continue; }
-    if (inIce(s) || inRift(s) || inRock(s)) continue;
+    if (inIce(s) || inRift(s) || inCrust(s) || inRock(s) || inHim(s) || inHollow(s)) continue;
     const small = Math.min(q.w, q.d) < 2;
     if (what === 'fell') { bin(home, 'fell', q, small ? chisel(q, 0.9, 0.45, 0.25) : chisel(q, 0.6, 0.6, 0.12)); const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), shy = side === 'c' || q.top < 0 ? 0.55 : 1, n = Math.round((q.w + q.d) * 2.4 * shy); for (let i = 0; i < n; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.5 : -0.5) * q.w, lz = f < 2 ? (f ? 0.5 : -0.5) * q.d : u * q.d, nx = f < 2 ? 0 : f === 2 ? 1 : -1, nz = f < 2 ? (f ? 1 : -1) : 0; tufts.push({ x: q.x + lx * c + lz * sn, z: q.z - lx * sn + lz * c, y: q.top - 0.12 - r() * Math.max(0.1, q.h - 2.6), ox: nx * c + nz * sn, oz: -nx * sn + nz * c, s: (0.55 + r() * 0.75) * shy, side: home }); } continue; }
     if (what === 'ice' && q.w < 6 && q.d < 1.5 && q.h > 3) { bin(home, 'ice', q, facet(chisel(q, 0.9, 0.7, 0.1))); for (let i = 0; i < 4; i++) { const w = 0.7 + r() * 1.1; bin(home, 'ice', q, plate(q.x + (i - 1.5) * q.w / 3.4, q.top - 0.9 - r() * 1.6, q.z - 0.5, 1.6 + w, 2.6 + r() * 1.8, 0.5, r)); } continue; }
@@ -88,13 +90,13 @@ function rift(r: Rand, m: Matter, art: Carved) {
 
 // ---- The pit, the hollow at the centre ------------------------------------------------------------------------------------
 /** "Between the thick hair and the frozen crust": crust down to the hollow, then the hollow itself, the same shape above and below the centre. */
-function pit(m: Matter, r: Rand) {
-  const ice = new Group(), stone = new Group(), wall = (sgn: 1 | -1) => { const top = sgn > 0 ? 0.1 : CENTRE - 42; return sheet(110, 44, (u, v) => { const t = u * Math.PI * 2, k = v < 0.45 ? 0 : (v - 0.45) / 0.55, y = v < 0.45 ? -42 * v / 0.45 : -42 - 42 * (1 - Math.cos(k * Math.PI / 2)); const yy = v < 0.45 ? y : CENTRE + 42 * Math.cos(k * Math.PI / 2), { a, b } = trunk(Math.max(yy, -46)); const pad = 9 + 4.8 * Math.min(1, v * 6), s = section(a + pad, b + pad, t), wide = s + (118 - s) * Math.sin(k * Math.PI / 2) ** 0.8, q = wide + (v < 0.03 ? 0 : 1.7 * ridge(Math.cos(t) * 5, yy * 0.11, Math.sin(t) * 5) + 0.9 * fbm(Math.cos(t) * 12, yy * 0.3, Math.sin(t) * 12) + k * 6 * fbm(Math.cos(t) * 4, yy * 0.05, Math.sin(t) * 4)); const Y = sgn > 0 ? yy : 2 * CENTRE - yy; return [Math.cos(t) * q, sgn < 0 && v < 0.45 ? Math.min(Y, top) : Y, Math.sin(t) * q]; }, { closed: true, flip: sgn > 0, flat: true, keep: sgn < 0 ? (_x, y) => y > CENTRE - 37.8 : undefined }); };
-  stone.add(mesh(wall(-1), m.rock));
+function pit(m: Matter, r: Rand, art: Carved) {
+  const ice = new Group(), stone = new Group();
   // Icicles under the crust. After the turn they stand like spears.
   const drops: BufferGeometry[] = []; for (let i = 0; i < 210; i++) { const t = r() * 6.283, k = r() ** 0.7 * 0.8, { a, b } = trunk(-42), s = section(a + 16, b + 16, t), q = s + (112 - s) * k, y = -43 - (1 - Math.sqrt(1 - (k * 0.94) ** 2)) * 26, l = 3 + r() ** 2 * 15; const g = shard(0, 0, 0, 1 + l * 0.13, l, r); g.rotateX(Math.PI); g.translate(Math.cos(t) * q, y + 2, Math.sin(t) * q); drops.push(g); } ice.add(mesh(join(drops), m.ice, false));
   // "The point to which things heavy draw from every side" (34.110-111): what has fallen here has nowhere further to fall.
-  const chips = new InstancedMesh(plate(0, 0, 0, 1.2, 1, 0.7, r), m.rock, 520), M = new Matrix4(), Q = new Quaternion(); let n = 0; for (let i = 0; i < 520; i++) { const t = r() * 6.283, q = 46 + r() ** 0.7 * 52, x = Math.cos(t) * q, z = Math.sin(t) * q * 0.95, y = CENTRE + (r() - 0.5) * (r() - 0.5) * 60; if (z > 20 && Math.abs(x) < 34 + (z - 30) * 0.3) continue; Q.setFromAxisAngle(new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), r() * 6); chips.setMatrixAt(n++, M.compose(new Vector3(x, y, z), Q, new Vector3(0.7 + r(), 0.6 + r() * 0.8, 0.6 + r()).multiplyScalar(0.25 + r() ** 4 * 4))); } chips.count = n; chips.computeBoundingSphere();
+  const chips = new Group(), M = new Matrix4(), Q = new Quaternion(), lay = (geo: BufferGeometry) => { const o = new InstancedMesh(geo, rockStuff(), 110); let n = 0; for (let i = 0; i < 110; i++) { const t = r() * 6.283, q = 46 + r() ** 0.7 * 52, x = Math.cos(t) * q, z = Math.sin(t) * q * 0.95, y = CENTRE + (r() - 0.5) * (r() - 0.5) * 60; if (z > 20 && Math.abs(x) < 34 + (z - 30) * 0.3) continue; Q.setFromAxisAngle(new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), r() * 6); o.setMatrixAt(n++, M.compose(new Vector3(x, y, z), Q, new Vector3(0.7 + r(), 0.6 + r() * 0.8, 0.6 + r()).multiplyScalar(0.2 + r() ** 4 * 2.6))); } o.count = n; o.computeBoundingSphere(); chips.add(o); };
+  void art.ready.then(() => art.loose.forEach(lay));
   return { ice, stone, chips };
 }
 
@@ -188,10 +190,10 @@ const airAt = (p: V3, turned: number) => p.z > 200 && p.y < -3 ? 'rift' : p.x > 
 export function world(rand: Rand): Object3D {
   setRents(rents.map(([a, b]) => [armAt(armU(a - 0.004)), armAt(armU(b + 0.004))].map(q => new Vector3(q.p.x, q.p.y, q.p.z)) as [Vector3, Vector3]));
   const m = matter(), root = new Group(), hub = new Group(); hub.position.y = CENTRE; root.add(hub);
-  const him = lucifer(rand), st = stones(rand), pt = pit(m, rand), upper = new Group(), cave = new Group(), end = new Group();
-  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice, art.rift); pt.ice.add(art.pit); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(art.cave); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), art.shaft, shr, heaven); const brook = end.getObjectByName('stream')!;
+  const him = lucifer(rand), st = stones(rand), upper = new Group(), cave = new Group(), end = new Group();
+  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const pt = pit(m, rand, art); void art.ready.then(() => art.hung.forEach((o, id) => st.alive.get(id)?.add(o))); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice, art.rift); pt.ice.add(art.pit); him.below.add(art.flank); st.axle.add(art.axle); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(art.cave); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), art.shaft, shr, heaven); const brook = end.getObjectByName('stream')!;
   const farStone = new Group(); farStone.add(st.b, cave, end);
-  root.add(st.axle); hub.add(before(st.a), before(upper), before(pt.ice), before(him.below), before(pt.stone), before(pt.chips), after(farStone));
+  root.add(st.axle); hub.add(before(st.a), before(upper), before(pt.ice), before(him.below), after(pt.stone), before(pt.chips), after(farStone)); pt.stone.add(art.hollow);
   // The curtain of matted hair that hangs across the way on, in two halves that draw apart while the world rolls.
   const veil = [23, 37].map((z, e) => { const g = new Group(), half = z === 23 ? 9 : -9; g.position.set(6.7, 0, z); g.add(locks(150, rand, i => ({ p: new Vector3((rand() - 0.5) * 1.1, CENTRE + 10.5 - (i % 10) * 1.35 + rand(), (Math.floor(i / 10) + rand()) / 15 * half), out: new Vector3(-1, 0, (rand() - 0.5) * 0.8), s: 1.1 + rand() * 0.7 }))); root.add(g); return { g, e }; });
   const guides = guide(); for (const g of guides) root.add(g);
@@ -220,7 +222,7 @@ export function world(rand: Rand): Object3D {
     for (const q of sim.movers) st.alive.get(q.solid)?.position.set(q.c.x - built.get(q.solid)!.x, q.c.y - built.get(q.solid)!.y, q.c.z - built.get(q.solid)!.z);
     pt.chips.rotation.y = time * 0.006; for (const d of cocytus.userData.dead as { o: Object3D; z: number }[]) d.o.visible = Math.abs(d.z - P.z) < 56;
     // Draw only the half of the world that can be seen.
-    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; const afar = P.z > 200 && (!shown || shown.id === 'dis-mill'); for (const q of [...art.head.children, ...art.him.children]) q.visible = q.name.endsWith('far') === afar; art.rift.visible = P.z < 325 && P.z > 185; pt.ice.visible = !inCave && (P.z < 60 || low); farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
+    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; const afar = P.z > 200 && (!shown || shown.id === 'dis-mill'); for (const q of [...art.head.children, ...art.him.children]) q.visible = q.name.endsWith('far') === afar; art.rift.visible = P.z < 325 && P.z > 185; pt.ice.visible = !inCave && (P.z < 60 || low); farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
     const wind = shown ? 0 : rule?.wind ?? 0; air.gale.value = wind; air.run.value = (air.run.value + dt * 24 * wind) % 4000; air.scour.value += ((wind > 0.3 ? 1 : 0) - air.scour.value) * (1 - Math.exp(-dt * (wind > 0.3 ? 1.6 : 0.16))); him2.step(sim, time, dt, wind, jump, !!shown || P.z < 292 || P.y < -4); blown.step(P, dt, wind, turn < 0.5 && P.x < 60 && P.y > -4 && !shown, sim);
     let met = false, hung = false; for (const g of guides) {
       if (shown) { g.visible = false; continue; } const near = g.position.distanceTo(P); if (near < 3.4) g.visible = false;

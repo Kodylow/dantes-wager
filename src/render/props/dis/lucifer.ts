@@ -1,7 +1,6 @@
 /** The Emperor (34.28-57): trunk, arms, three faces joined at the crest, six wings of a bat, and the legs that hang the other way. */
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3, type Material } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import DIS from '../../../levels/dis.ts';
 import { CENTRE, section, trunk } from '../../../levels/dis/shape.ts';
 import { ball, fbm, join, limb, noise, ridge, sheet, skinOf, smin, type Field } from './geo.ts';
 import { FACES, hideStuff, webStuff, type Wrist } from './carved.ts';
@@ -95,15 +94,7 @@ export function lucifer(r: Rand) {
   const m = matter(), above = new Group(), below = new Group(), ticks: Tick[] = [];
   const { g: heads, jaws, open: gape } = mouths(ticks); above.add(heads, wings(ticks));
   below.add(mesh(join(lower()), m.fell), mesh(feet(), m.fell));
-  // Fell on the flanks: thick where the player goes down him and up him, thinner elsewhere.
-  // Keep the hair back from the ledges near the centre, on both sides of the turn, so the player can always be seen.
-  const ledges = DIS.solids.filter(q => q.id.startsWith('c:fell')), clear = (p: Vector3) => !ledges.some(q => Math.abs(p.x - q.c.x) < q.h.x + 0.5 && p.y - q.c.y < 5.5 && p.y - q.c.y > -5.5) || r() < 0.22,
-    tufted = DIS.solids.filter(q => q.id.startsWith('a:fell') && q.c.y < 0), open = (p: Vector3) => !tufted.some(q => Math.abs(p.z - q.c.z) < q.h.z + 5 && Math.abs(p.x - q.c.x) < q.h.x + 5 && p.y - q.c.y < 8 && p.y - q.c.y > -3);
-  const onTrunk = (y0: number, y1: number, t0: number, t1: number, s0: number) => () => { const y = y0 + (y1 - y0) * r(), t = t0 + (t1 - t0) * r(), { a, b } = trunk(y), s = section(a, b, t) + 0.1, p = new Vector3(Math.cos(t) * s, y, Math.sin(t) * s); return p.z > 12 && p.y < -60 && !clear(p) || (p.x < -28 || p.z > 12) && p.y > -60 && !open(p) ? null : { p, out: new Vector3(Math.cos(t) / a, 0, Math.sin(t) / b), s: s0 * (0.7 + r() * 0.9) }; };
-  const flank = new Group(), hip = new Group();
-  flank.add(locks(1500, r, onTrunk(4, -46, Math.PI * 0.72, Math.PI * 1.12, 1.35)), locks(260, r, onTrunk(4, -46, Math.PI * 0.4, Math.PI * 0.72, 2.2)));
-  hip.add(locks(1300, r, onTrunk(-44, -90, Math.PI * 0.45, Math.PI * 1.02, 1.5)), locks(1000, r, onTrunk(-34, -90, 0.05, Math.PI * 0.5, 1.7))); below.add(flank, hip);
-  const onThigh = (n: number) => locks(n, r, i => { const s = i % 4 ? -1 : 1, y = CENTRE - 2 - r() * 74, k = (CENTRE - y) / 76, R = 20.5 - k * 7.6, D = 27.4 - k * 12, t = Math.PI * (r() * 1.2 - 0.1), q = section(R, D, t, 2.7) + 0.1, p = new Vector3(s * (19.7 + k * 6.6) + Math.cos(t) * q, y, k * 5 + Math.sin(t) * q); return p.z > 12 && !clear(p) ? null : { p, out: new Vector3(Math.cos(t), 0, Math.sin(t)), s: 1.5 + r() * 1.4 }; });
-  hip.add(onThigh(1500));
-  return { above, below, heads, jaws, gape, flank, hip, ticks };
+  // Hair on the shanks. Higher up, and on the flanks, it is carved (flank() in tools/places/judecca.py).
+  const hip = new Group(); below.add(hip); hip.add(locks(800, r, i => { const s = i % 4 ? -1 : 1, y = CENTRE - 38 - r() * 38, k = (CENTRE - y) / 76, t = Math.PI * (r() * 1.2 - 0.1), q = section(20.5 - k * 7.6, 27.4 - k * 12, t, 2.7) + 0.1; return { p: new Vector3(s * (19.7 + k * 6.6) + Math.cos(t) * q, y, k * 5 + Math.sin(t) * q), out: new Vector3(Math.cos(t), 0, Math.sin(t)), s: 1.5 + r() * 1.4 }; }));
+  return { above, below, heads, jaws, gape, hip, ticks };
 }
