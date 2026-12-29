@@ -17,7 +17,8 @@ const card = async api => {
   if (api === 'webgpu') { const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!a) return null; const i = a.info; return { name: [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(' '), soft: !!i.isFallbackAdapter }; }
   const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return null; const x = gl.getExtension('WEBGL_debug_renderer_info'); return { name: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), soft: false };
 };
-/** In the page: plays on with the bot. First at the screen's own pace, for smoothness; then as fast as the card can finish each frame, for the true cost. */
+/** In the page: plays on with the bot. First at the screen's own pace, for smoothness; then six frames at a time as fast as the card can finish them, for the true cost: asking after each single frame
+ *  would mostly time how often the browser listens for the answer. */
 const measure = async seconds => {
   const g = window.__g, s = g.sim, gpu = g.r.backend.device, gl = gpu ? null : document.getElementById('view').getContext('webgl2'), px = new Uint8Array(4);
   // Reading the screen waits for the card. The game may have left another target bound, where this read would fail and wait for nothing.
@@ -26,7 +27,7 @@ const measure = async seconds => {
   const clear = () => { while (s.cutscene) s.endCutscene(); }; g.paused = false; clear();
   g.frame(1 / 60); const t0 = performance.now(); await done(); const first = performance.now() - t0; let last = await next(); const gaps = [], cpu = [], cost = []; let calls = 0, tris = 0; const end = last + seconds * 1000;
   while (last < end) { clear(); const a = performance.now(); g.frame(Math.min(0.1, (gaps.at(-1) ?? 16.7) / 1000)); cpu.push(performance.now() - a); const i = g.info(); calls = Math.max(calls, i.calls); tris = Math.max(tris, i.tris); const t = await next(); gaps.push(t - last); last = t; }
-  await done(); const stop = performance.now() + seconds * 500; while (performance.now() < stop) { clear(); const a = performance.now(); g.frame(1 / 60); await done(); cost.push(performance.now() - a); if (cost.length % 20 === 0) await next(); }
+  await done(); const stop = performance.now() + seconds * 500; while (performance.now() < stop) { clear(); const a = performance.now(); for (let k = 0; k < 6; k++) g.frame(1 / 60); await done(); cost.push((performance.now() - a) / 6); if (cost.length % 5 === 0) await next(); }
   const at = (l, q) => { const o = [...l].sort((x, y) => x - y); return o.length ? +o[Math.min(o.length - 1, Math.floor(o.length * q))].toFixed(2) : null; };
   return { fps: +(1000 * gaps.length / gaps.reduce((a, v) => a + v, 0)).toFixed(1), gap50: at(gaps, 0.5), gap99: at(gaps, 0.99), hitches: gaps.filter(x => x > 50).length, cpu50: at(cpu, 0.5), cpu99: at(cpu, 0.99), cost50: at(cost, 0.5), cost95: at(cost, 0.95), first: +first.toFixed(1), frames: gaps.length, calls, tris };
 };
@@ -45,13 +46,13 @@ for (const api of apis) {
     const browser = await pw.chromium.launch({ headless: linux || software, channel: channel ?? (software ? undefined : 'chromium'), args }), errors = [], row = { api, level: id, points: [], errors }; results.push(row);
     try {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 }); page.setDefaultTimeout(180000);
-      page.on('console', m => { if (m.type() === 'error' || /unknown prop|missing scene|WebGPU|WGSL|GL_INVALID|device lost/i.test(m.text())) errors.push(m.text().slice(0, 600)); }); page.on('pageerror', e => errors.push(String(e.stack ?? e).slice(0, 600)));
+      page.on('console', m => { if (/Failed to load resource/.test(m.text())) return; if (m.type() === 'error' || /unknown prop|missing scene|WebGPU|WGSL|GL_INVALID|device lost/i.test(m.text())) errors.push(m.text().slice(0, 600)); }); page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); }); page.on('pageerror', e => errors.push(String(e.stack ?? e).slice(0, 600)));
       await page.addInitScript(q => { try { localStorage.setItem('inferno.quality', q); } catch { /* private mode */ } }, quality);
-      const t0 = Date.now(); await page.goto(`${srv.resolvedUrls.local[0]}?test&level=${id}${api === 'webgl' ? '&gl' : ''}`);
+      const t0 = Date.now(); await page.goto(`${srv.resolvedUrls.local[0]}?test&warm&level=${id}${api === 'webgl' ? '&gl' : ''}`);
       const seen = await page.evaluate(card, api); row.card = seen?.name ?? 'none';
       if (!seen) { errors.push(`this browser offers no ${api}`); continue; }
       if (!software && (seen.soft || /swiftshader|llvmpipe|software|basic render/i.test(seen.name))) { console.error(`${api} is drawn in software here (${seen.name}). Run this where there is a graphics card, or pass --software to check the tool.`); process.exitCode = 1; continue; }
-      await page.waitForFunction(() => window.__g && !window.__g.stage.loading, null, { timeout: 180000 });
+      await page.waitForFunction(() => window.__g && !window.__g.stage.loading && !window.__g.opening, null, { timeout: 180000 });
       row.used = await page.evaluate(() => window.__g.r.backend.isWebGPUBackend ? 'webgpu' : 'webgl'); if (row.used !== api) errors.push(`asked for ${api}, the game drew with ${row.used}`);
       row.quality = await page.evaluate(q => { const p = window.__g.post; p.setQuality(q); return p.quality; }, quality);
       const n = LEVELS[id].route.length, at = [...new Set(Array.from({ length: Math.min(most, n) }, (_, k) => Math.round(k * (n - 1) / Math.max(1, Math.min(most, n)))))]; row.load = Date.now() - t0;

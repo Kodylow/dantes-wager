@@ -1,4 +1,4 @@
-import { Vector3, WebGPURenderer } from 'three/webgpu';
+import { Vector3, WebGPURenderer, type Object3D } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { DT } from './sim/math.ts';
 import { LEVELS } from './levels/index.ts';
@@ -35,9 +35,23 @@ export class Game {
   async load(id: string, seed = 1) {
     const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
-    if (me === this.wanted) { this.build(l, seed); this.opening = false; }
+    if (me === this.wanted) { this.build(l, seed); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
   private opening = false;
+  /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
+  warms = true;
+  /** Draws one frame with everything in the level showing, and waits for the card to finish it. A card builds each shader the first time it is seen:
+   *  ten to twenty seconds for a whole level, which would otherwise freeze the first moments of play, and a hitch at each new enemy. */
+  private async warm() {
+    const s = this.sim, scene = this.stage.scene, me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); if (me !== this.wanted) return;
+    // One plain frame first, which places everything. Lights must stay as they are: how many shine is part of every shader.
+    const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; }
+    const kept: [Object3D, boolean, boolean][] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
+    try { this.post.render(s, 0); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } }
+    const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+    if (b.device) await b.device.queue.onSubmittedWorkDone();
+    else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
+  }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
     this.id = l.id; this.sim = new Sim(l, seed, recall());

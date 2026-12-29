@@ -13,7 +13,7 @@ For each level, in WebGPU and in WebGL, the bot plays to four route points. At e
 | Figure | Meaning |
 |---|---|
 | fps | at the screen's own pace, so never above the screen's rate |
-| Frame ms | one frame from start to finished drawing, with nothing else in flight. The honest cost: under 16.7 is 60 a second |
+| Frame ms | one frame from start to finished drawing, as fast as the card can go. The honest cost: under 16.7 is 60 a second |
 | CPU ms | the part spent in our own code and three.js. When this is close to Frame ms, the card is not what is slow |
 | Hitches | frames over 50 ms, often a shader being built the first time it is seen |
 
