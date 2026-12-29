@@ -8,6 +8,7 @@ import { CORD, Lash, SCOURGE } from './lash.ts';
 import { spear, SPEAR } from './spear.ts';
 import { kindle, type Burning } from './ember.ts';
 import type { Crack } from './strand.ts';
+import { Herald } from './herald.ts';
 
 /** The one hit of a lash's move as a throw of the rope. */
 const crackOf = (h: Hit): Crack => ({ way: h.way, at: (h.from + h.to) / 2, reach: h.reach, pulls: h.push < 0 && h.way !== 'round' });
@@ -20,10 +21,10 @@ const at = new Vector3(), HAND: V3 = { x: 0, y: 0, z: 0 };
 
 /** Puts the other weapons in the hands that carry them, and fire in the bodies that are made of it. It only reads the sim, and touches bodies from outside: it hides the sword they were made with and hangs its own thing on the same grip. */
 export class Arms {
-  private scene: Scene; private hero: Fist | null = null; private worn = 'blade'; private spear = spear(); private cord: Lash | null = null;
+  private scene: Scene; private hero: Fist | null = null; private worn = 'blade'; private herald: Herald | null = null; private spear = spear(); private cord: Lash | null = null;
   private foes = new Map<string, { fist: Fist | null; lash: Lash | null; fire: Burning | null }>();
   constructor(scene: Scene, sim: Sim, me: Object3D, foes: ReadonlyMap<string, { root: Object3D }>) {
-    this.scene = scene; this.hero = fistOf(me); if (sim.level.gifts?.weapons?.includes('cord')) { this.cord = new Lash(CORD); this.cord.root.visible = false; scene.add(this.cord.root); }
+    this.scene = scene; if (Herald.fits(sim)) this.herald = new Herald(scene, sim); this.hero = fistOf(me); if (sim.level.gifts?.weapons?.includes('cord')) { this.cord = new Lash(CORD); this.cord.root.visible = false; scene.add(this.cord.root); }
     let n = 0; for (const e of sim.enemies) {
       const root = foes.get(e.id)?.root; if (!root) continue; const k = e.spawn.kind; if (k !== 'scourger' && k !== 'ember') continue; const fist = fistOf(root), lash = k === 'scourger' && fist ? new Lash(SCOURGE) : null; let fire: Burning | null = null;
       if (k === 'ember' && fist) fire = kindle(root, ++n); if (lash) { this.bare(fist!, true); root.userData.blade = undefined; scene.add(lash.root); } this.foes.set(e.id, { fist, lash, fire });
@@ -37,7 +38,7 @@ export class Arms {
   }
   private palm(f: Fist): V3 { f.grip.updateWorldMatrix(true, false); at.setFromMatrixPosition(f.grip.matrixWorld); HAND.x = at.x; HAND.y = at.y; HAND.z = at.z; return HAND; }
   update(sim: Sim, dt: number) {
-    const P = sim.player, w = P.weapon; if (w !== this.worn) this.swap(w); const away = !!sim.cutscene, floor = (y: number) => (x: number, z: number) => sim.world.ground(x, z, y + 0.6, 0)?.y ?? y - 6;
+    this.herald?.update(dt, !!sim.cutscene); const P = sim.player, w = P.weapon; if (w !== this.worn) this.swap(w); const away = !!sim.cutscene, floor = (y: number) => (x: number, z: number) => sim.world.ground(x, z, y + 0.6, 0)?.y ?? y - 6;
     if (this.cord && this.hero && w === 'cord') {
       this.cord.root.visible = this.hero.root.visible && !away; const A = P.act, m = A && A.id in ARMS ? heroMove(A.id) : null, h = m?.hits[0], pull = h && h.push < 0 && A!.t >= h.from ? this.hauled(sim, h) : null;
       this.cord.update(P.still > 0 || sim.hitstop > 0 ? 0 : dt, this.palm(this.hero), P.yaw, floor(P.p.y), h ? crack(h) : null, A?.t ?? 0, pull);
@@ -54,5 +55,5 @@ export class Arms {
     // The light in the cracks is the warning: it rises through the wind-up. Water shuts it from the feet up.
     if (f.fire) { const a = sim.arsenal.ails.get(e.id), hot = e.state === 'windup' ? 1 : e.state === 'strike' ? 0.8 : 0.12, k = 1 - Math.exp(-dt * (e.state === 'windup' ? 3 : 5)); f.fire.heat += (hot - f.fire.heat) * k; const wet = e.state === 'dead' ? 1 : a?.amount('soaked') ?? 0; f.fire.quench += (wet - f.fire.quench) * (1 - Math.exp(-dt * 4)); f.fire.update(dt); }
   }
-  dispose() { this.spear.removeFromParent(); for (const l of [this.cord, ...[...this.foes.values()].map(f => f.lash)]) if (l) { this.scene.remove(l.root); l.dispose(); } for (const f of this.foes.values()) f.fire?.dispose(); this.foes.clear(); }
+  dispose() { this.herald?.dispose(); this.spear.removeFromParent(); for (const l of [this.cord, ...[...this.foes.values()].map(f => f.lash)]) if (l) { this.scene.remove(l.root); l.dispose(); } for (const f of this.foes.values()) f.fire?.dispose(); this.foes.clear(); }
 }
