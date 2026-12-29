@@ -22,7 +22,7 @@ const WIDE = 4;
 export class Host {
   readonly mesh: Mesh; n = 0; private souls: DataTexture; private d: Float32Array; private most: number;
   /** `from`: the film, or the rows of the fallen. `held`: this geometry is carried by one bone and not skinned. */
-  constructor(geo: BufferGeometry, src: MeshStandardMaterial, F: Film, from: DataTexture, most: number, name: string, held?: { bone: string; at: Matrix4 }) {
+  constructor(geo: BufferGeometry, src: MeshStandardMaterial, F: Film, from: DataTexture, most: number, name: string, held?: { bone: string; at: Matrix4 } | null, shade = false) {
     this.most = most; this.d = new Float32Array(WIDE * most * 4); this.souls = sheet(this.d, WIDE, most); const g = new InstancedBufferGeometry(); g.instanceCount = 0; g.setIndex(geo.index); for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) { const a = geo.getAttribute(k); if (a) g.setAttribute(k, a as never); }
     if (held) { const p = geo.getAttribute('position'), n = p.count, i = F.names.indexOf(held.bone), v = new Vector3(), P = new Float32Array(n * 3), N = new Float32Array(n * 3), q = geo.getAttribute('normal'), to = F.binds[i]!.clone().multiply(held.at); for (let k = 0; k < n; k++) { v.fromBufferAttribute(p, k).applyMatrix4(to).toArray(P, k * 3); v.fromBufferAttribute(q, k).transformDirection(to).toArray(N, k * 3); } g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(N, 3)); }
     const one = held ? F.names.indexOf(held.bone) : -1, count = g.getAttribute('position').count, own = new Float32Array(count), ji = g.getAttribute('skinIndex'), jw = g.getAttribute('skinWeight'); if (held) own.fill(part(held.bone)); else for (let i = 0; i < count; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (jw!.getComponent(i, k) > w) { w = jw!.getComponent(i, k); b = ji!.getComponent(i, k); } own[i] = part(F.names[b]!); } g.setAttribute('part', new Float32BufferAttribute(own, 1));
@@ -41,13 +41,13 @@ export class Host {
     })();
     // --- the surface: hide, blood, cinders, ice ---
     const base = src.map ? texture(src.map, uv()).rgb : vec3(0.3), n1 = mx_noise_float(rest.mul(11).add(seed.mul(17))).mul(0.5).add(0.5), n2 = mx_noise_float(rest.mul(34).add(seed.mul(5))).mul(0.5).add(0.5), cut = smoothstep(0.02, 0.25, gore), wet = smoothstep(float(1.02).sub(look), float(1.12).sub(look), n1.mul(0.75).add(n2.mul(0.35))).max(cut), char = state.y, frost = state.z, rim = float(1).sub(normalView.dot(positionViewDirection).abs());
-    const tint = mix(vec3(1), vec3(0.62, 0.56, 0.6), fract(seed.mul(7.3))).mul(mix(float(0.72), float(1.25), fract(seed.mul(3.1)))), hide = base.mul(tint), blood = mix(vec3(0.16, 0.005, 0.004), vec3(0.3, 0.02, 0.012), n2);
+    const tint = mix(vec3(1), vec3(0.62, 0.56, 0.6), fract(seed.mul(7.3))).mul(mix(float(0.72), float(1.25), fract(seed.mul(3.1)))), hide = base.mul(tint), blood = mix(vec3(0.055, 0.002, 0.002), vec3(0.15, 0.008, 0.006), n2);
     m.colorNode = mix(mix(mix(hide, blood, wet.mul(0.92)), vec3(0.018, 0.014, 0.012), char.mul(0.9)), mix(vec3(0.36, 0.55, 0.7), vec3(0.85, 0.94, 1), n2), frost.mul(0.8));
-    const rough = src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness); m.roughnessNode = mix(mix(rough, float(0.22), wet.mul(0.8)), float(0.16), frost.mul(0.7));
+    const rough = src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness); m.roughnessNode = mix(mix(rough, float(0.34), wet.mul(0.75)), float(0.16), frost.mul(0.7));
     // The red eye in the sculpture gives light.
     const eye = smoothstep(0.25, 0.5, base.r.sub(base.g.max(base.b).mul(2.2))), ember = smoothstep(0.55, 0.8, mx_noise_float(rest.mul(18).add(vec3(0, time.mul(0.4), 0))).mul(0.5).add(0.5));
-    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(1.6, 0.22, 0.06).mul(eye).mul(float(1).sub(state.w))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.35))).add(vec3(0.05, 0.06, 0.09).mul(rim.mul(rim).mul(rim)));
-    this.mesh = new Mesh(g, m); this.mesh.name = name; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false;
+    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.16))).add(vec3(0.05, 0.06, 0.09).mul(rim.mul(rim).mul(rim)));
+    this.mesh = new Mesh(g, m); this.mesh.name = name; this.mesh.castShadow = shade || !/near|arms/.test(name); this.mesh.receiveShadow = !shade; /* The near ones throw the shadow of a plain one. */ if (shade) m.colorWrite = m.depthWrite = false; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
   put(o: Look) {
