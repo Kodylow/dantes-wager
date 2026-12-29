@@ -10,7 +10,7 @@ import { T } from '../tuning.ts';
 import { ANSWER, BAR, DEEP, DRAG, MILL, NINE, SPECIALS, TEN, type SpecialId } from './specials.ts';
 
 export type Slots = (SpecialId | null)[];
-export type SpecialPhase = 'call' | 'refused' | /** It lands: now. */ 'open' | 'answer' | /** Too soon: this one is spoilt. */ 'early' | 'over';
+export type SpecialPhase = 'call' | 'refused' | /** It lands: now. */ 'open' | 'answer' | /** Too soon: this one is spoilt. */ 'early' | /** The moment had gone. */ 'late' | 'over';
 /** The one now going. `open`: seconds since it landed, or -1. `pressed`: seconds since the key was pressed again before that, or -1. */
 export interface Going { id: SpecialId; t: number; open: number; pressed: number; answered: boolean; spoilt: boolean; paid: boolean; /** The star: strokes made, whom he goes to, and whom he has been to. */ n: number; foe: string | null; been: string[]; cut: boolean }
 /** Which weapon, and how far he must have come with it. */
@@ -21,7 +21,7 @@ const STROKES: readonly HeroMoveId[] = ['turn', 'light1', 'light2'];
 export class Calling {
   slots: Slots = [null, null, null, null]; going: Going | null = null; /** Prayers he has been given. */ readonly prayers = new Set<PowerId>();
   /** How many times he has answered in time since he came in, for whoever teaches it. */ answered = 0;
-  private s: Sim; private wants: Slots = []; private was = 0; private judged = false; private had: WeaponId | null = null; private seen: Set<SpecialId> | null = null; private ate = 0;
+  private s: Sim; private wants: Slots = []; private was = 0; private judged = false; private judge0 = false; private had: WeaponId | null = null; private seen: Set<SpecialId> | null = null; private ate = 0; /** One whose moment has just gone: its key means nothing for a little longer, or a late press would pay for another. */ private lag: { id: SpecialId; t: number } | null = null;
   constructor(s: Sim) { this.s = s; for (const p of s.level.gifts?.powers ?? []) this.prayers.add(p); this.fill(); this.seen = new Set(this.own); }
   // --- what he has, and what he carries ----------------------------------------
   has(id: SpecialId) { const n = NEEDS[id]; return id === 'wrath' ? this.s.level.gifts?.wrath !== false : n ? this.s.warrior.forms[n.weapon] >= n.form : this.prayers.has(id as PowerId); }
@@ -32,12 +32,12 @@ export class Calling {
   put(i: number, id: SpecialId) { if (id === 'wrath' || !this.has(id)) return; const from = this.slots.indexOf(id), old = this.slots[i] ?? null; this.slots[i] = id; if (from >= 0 && from !== i) this.slots[from] = old; this.wants = [...this.slots]; }
   private fill() {
     const S = this.slots; S.forEach((id, i) => { if (id && !this.has(id)) S[i] = null; }); this.wants.forEach((id, i) => { if (id && id !== 'wrath' && i < 4 && this.has(id) && S[i] !== id && !S.includes(id)) S[i] = id; });
-    const free = [...(this.s.level.gifts?.powers ?? []), ...this.own].filter(id => id !== 'wrath'); for (let i = 0; i < 4; i++) if (!S[i]) S[i] = free.find(id => !S.includes(id)) ?? null;
+    const g = this.s.level.gifts, free = [...(g?.slots ?? g?.powers ?? []), ...this.own].filter(id => id !== 'wrath'); for (let i = 0; i < 4; i++) if (!S[i]) S[i] = free.find(id => !S.includes(id) && this.has(id)) ?? null;
   }
   /** He is given a prayer. */
   grant(id: PowerId) { this.prayers.add(id); }
   /** Back from the dead. */
-  reset(prayers: readonly PowerId[]) { this.going = null; this.had = null; this.ate = 0; this.prayers.clear(); for (const p of prayers) this.prayers.add(p); this.fill(); this.seen = new Set(this.own); }
+  reset(prayers: readonly PowerId[]) { this.going = this.lag = null; this.had = null; this.ate = 0; this.prayers.clear(); for (const p of prayers) this.prayers.add(p); this.fill(); this.seen = new Set(this.own); }
   price(id: SpecialId) { return SPECIALS[id].bars * BAR; }
   able(id: SpecialId) { return this.s.arsenal.grace.have >= this.price(id) || id === 'wrath' && this.s.player.wrath > 0; }
   /** Nothing can touch him on his way through the star. */
@@ -48,12 +48,13 @@ export class Calling {
   // --- presses ---------------------------------------------------------------
   /** Reads the keys before anything else does. The key of the one now going means the answer, and nothing else. Returns what is left for the rest of the sim. */
   hear(ask: number, judge: boolean): number {
-    const G = this.going, down = ask && ask !== this.was, again = G && (G.id === 'wrath' ? judge && !this.judged : down && this.slots[ask - 1] === G.id); this.was = ask; this.judged = judge; if (this.ate && ask !== this.ate) this.ate = 0;
+    const G = this.going, down = ask && ask !== this.was, again = G && (G.id === 'wrath' ? judge && !this.judged : down && this.slots[ask - 1] === G.id); this.was = ask; this.judged = judge; if (this.lag && (this.lag.t -= DT) <= 0) this.lag = null; if (this.ate && ask !== this.ate) this.ate = 0;
+    const L = this.lag; if (!G && L && (L.id === 'wrath' ? judge && !this.judge0 : down && this.slots[ask - 1] === L.id)) { this.ate = ask; this.lag = null; this.say('late', L.id); } this.judge0 = judge;
     if (again && G) { this.ate = ask; if (!G.answered && !G.spoilt) { if (G.open >= 0) this.answer(); else if (G.pressed >= 0) this.spoil(); else G.pressed = 0; } }
     return this.ate ? 0 : ask;
   }
   /** The answer is only his while one is going, so the second press of the wrath is never a second wrath. */
-  get mine() { return this.going?.id === 'wrath'; }
+  get mine() { return (this.going ?? this.lag)?.id === 'wrath'; }
   /** Begin one of the five done with a weapon, or one of the four prayers. False: not now. */
   call(id: SpecialId, dx: number, dz: number): boolean {
     const s = this.s, P = s.player, W = s.warrior, S = SPECIALS[id]; if (this.going || !this.has(id) || id === 'wrath') return false;
@@ -87,7 +88,7 @@ export class Calling {
     if (this.landed(G)) this.open(); if (G.id === 'nine') { this.star(G); return; }
     if (G.open > ANSWER.late || G.answered && G.open >= 0) { if (G.id === 'cast' && W.spear.phase === 'stuck') W.home(); this.end(); } else if (G.t > 4 || P.state === 'hurt') this.end();
   }
-  private end() { const G = this.going; this.going = null; if (G) this.s.emit({ t: 'special', p: { ...this.s.player.p }, id: G.id, phase: 'over', n: G.n }); }
+  private end() { const G = this.going; this.going = null; if (G && G.open >= 0 && !G.answered && !G.spoilt && G.id !== 'nine') this.lag = { id: G.id, t: ANSWER.after }; if (G) this.s.emit({ t: 'special', p: { ...this.s.player.p }, id: G.id, phase: 'over', n: G.n }); }
   /** Has the thing just happened that he has to answer? */
   private landed(G: Going): boolean {
     const s = this.s, P = s.player, A = P.act, W = s.warrior; if (G.open >= 0) return false;

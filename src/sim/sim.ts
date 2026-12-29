@@ -277,7 +277,7 @@ export class Sim {
     if (P.p.y < this.level.killY) this.kill('fall');
     for (const [id, t] of this.armed) this.armed.set(id, t - DT);
     this.reprieve();
-    if ((P.state as PlayerState) !== 'dead') { this.triggers(); this.settle(); }
+    if ((P.state as PlayerState) !== 'dead') { if (this.teaches) this.count(); this.triggers(); this.settle(); }
     return this.events;
   }
   /** The story has left the sword behind, but the place still offers something to lift. The cold, when it takes the sword arm, takes the hand too. */
@@ -846,16 +846,26 @@ export class Sim {
   prompt(): Trigger | null { return this.guardians.prompt() ?? this.level.triggers.find(t => t.interact && this.ready(t)) ?? null; }
   /** A false prompt here that sense has seen through. `prompt` skips it; draw it as a lie if you like. */
   falsePrompt(): Trigger | null { return this.sensing ? this.level.triggers.find(t => t.lie && t.interact && !this.fired.has(t.id) && (!t.zone || inZone(this.player.p, t.zone))) ?? null : null; }
+  /** What he has done since the last step of a lesson, and what is asked of him now. */ readonly tally: Record<string, number> = {}; private lastCut: unknown = null;
+  /** The step he is at, for the page and the bot: what is to be done, how often, and how often he has. */
+  get step1(): { did: string[]; times: number; done: number } | null { const t = this.level.triggers.find(t => t.did && !this.fired.has(t.id)); if (!t) return null; const did = [t.did!].flat(); return { did, times: t.times ?? 1, done: Math.min(t.times ?? 1, did.reduce((n, d) => n + (this.tally[d] ?? 0), 0)) }; }
+  private count() {
+    const one = (k: string) => { this.tally[k] = (this.tally[k] ?? 0) + 1; }, P = this.player;
+    for (const e of this.events) { if (e.t === 'hit' || e.t === 'kill') { if (e.t === 'kill') one('kill'); const m = e.move, act = P.act ?? P.fin; if (m && act && act !== this.lastCut && !(e.t === 'hit' && e.blocked)) { this.lastCut = act; one(`hit:${m}`); } } else if (e.t === 'special') one(`special:${e.phase}`); else if (e.t === 'spear') one(`spear:${e.phase}`); else if (e.t === 'doom') { if (e.phase === 'let') one('doom'); } else one(e.t); }
+    if (this.level.yard) { const G = this.arsenal.grace; G.have = Math.min(100, G.have + 9 * DT); if (P.hp < 30 && P.state !== 'dead') P.hp = 30; }
+  }
   private ready(t: Trigger) {
+    if (t.did && [t.did].flat().reduce((n, d) => n + (this.tally[d] ?? 0), 0) < (t.times ?? 1)) return false;
     return !this.fired.has(t.id) && !this.armed.has(t.id) && !(t.lie && this.sensing) && (!t.zone || inZone(this.player.p, t.zone)) && (!t.cleared || this.groupCleared(t.cleared)) && (!t.slain || this.horde.dead >= t.slain) && (!t.chose || (this.choices[t.chose.scene] ?? null) === t.chose.option) && (!t.after || [t.after].flat().every(a => this.seenScenes.has(a) || this.fired.has(a)));
   }
+  private get teaches() { return this.level.yard; }
   private triggers() {
     for (const t of this.level.triggers) {
       if (this.cutscene || this.done || this.player.state === 'dead') return;
       if (this.armed.has(t.id)) { if (this.armed.get(t.id)! > 0) continue; this.armed.delete(t.id); }
       else if (!this.ready(t) || t.interact && !this.take('interact')) continue;
       else if (t.delay) { this.armed.set(t.id, t.delay); continue; }
-      this.fired.add(t.id); for (const a of t.actions) this.act(a, t);
+      this.fired.add(t.id); if (t.did) for (const k in this.tally) delete this.tally[k]; for (const a of t.actions) this.act(a, t);
     }
   }
   private act(a: Action, by: Trigger) {

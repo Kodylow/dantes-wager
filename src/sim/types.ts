@@ -131,6 +131,7 @@ export interface Trigger {
   id: string; zone?: Zone; cleared?: string; /** So many of the horde are dead. */ slain?: number; after?: string | string[]; interact?: string;
   /** Holds when the player gave this answer in a scene, in this level or an earlier one. `option: null`: never asked. */
   chose?: { scene: string; option: string | null };
+  /** He has done this so many times since the last such trigger: 'parry', 'finish', 'hit:rise', 'special:answer'. Any of several. See `Sim.count`. */ did?: string | string[]; times?: number;
   /** Seconds to wait once the other conditions have been met. They need not go on holding. */
   delay?: number;
   /** A false prompt: vanishes while sense is held. Its actions are the punishment. */
@@ -148,7 +149,7 @@ export interface Mood { sky: number; fog: number; fogDensity: number; key: numbe
 /** Standing here with the view at rest, the camera turns to look at `at`, once the player stops steering it. Only in front: it never whips round. `after`: nothing to see before then. The first that fits wins. */
 export interface View { id: string; zone: Zone; at: V3; after?: string }
 export interface Level {
-  id: string; title: string; canto: string; mood: Mood; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
+  id: string; title: string; canto: string; mood: Mood; /** A place to learn in: grace comes back by itself, and nobody dies of it. */ yard?: boolean; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];

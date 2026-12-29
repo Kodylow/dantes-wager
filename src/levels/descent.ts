@@ -1,6 +1,8 @@
 import type { Gifts } from '../sim/arsenal/keeper.ts';
 import type { PowerId, WeaponId } from '../sim/arsenal/types.ts';
 import type { Trigger } from '../sim/types.ts';
+import { NEEDS } from '../sim/warrior/calling.ts';
+import type { SpecialId } from '../sim/warrior/specials.ts';
 import { SETS } from '../sim/warrior/sets.ts';
 import { ORDER } from './order.ts';
 
@@ -39,7 +41,7 @@ export const GIVEN: Record<string, { power: PowerId; after: string }> = {
 /** Everything won before he comes to this level. At the bottom, in Dis, he has nothing but what he came with. */
 export function carried(id: string): Gifts | undefined {
   const n = ORDER.indexOf(id); if (n < 0) return undefined; const forms: Partial<Record<WeaponId, number>> = { blade: 1 }; if (id !== 'dis') for (const l of ORDER.slice(0, n)) { const w = WON[l]; if (w) forms[w.weapon] = w.form; }
-  const powers = id === 'dis' ? [] : ORDER.slice(0, n).flatMap(l => GIVEN[l] ? [GIVEN[l]!.power] : []); return { weapons: Object.keys(forms) as WeaponId[], forms, ...powers.length ? { powers } : {} };
+  const powers = id === 'dis' ? [] : ORDER.slice(0, n).flatMap(l => GIVEN[l] ? [GIVEN[l]!.power] : []); return { weapons: Object.keys(forms) as WeaponId[], forms, ...powers.length ? { powers } : {}, slots: ['rise', ...ORDER.slice(0, id === 'dis' ? 0 : n).flatMap(l => { const w = WON[l], a = w && (Object.keys(NEEDS) as SpecialId[]).find(s => NEEDS[s]!.weapon === w.weapon && NEEDS[s]!.form === w.form); return [...GIVEN[l] ? [GIVEN[l]!.power] : [], ...a ? [a] : []]; })] };
 }
 /** His armour comes from SETS, the same way: whatever gives it, once. */
 const wearing = (id: string): Trigger[] => SETS.flatMap(s => s.at?.level === id ? s.at.after.map((after, i) => ({ id: `set-${s.id}${i || ''}`, after, actions: [{ do: 'wear' as const, set: s.id }] })) : []);

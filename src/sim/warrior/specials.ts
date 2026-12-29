@@ -11,7 +11,7 @@ export interface Special {
 }
 /** A bar of grace. */ export const BAR = 25;
 /** Seconds: how long after the moment a press still answers it, and how long before it already does. The second half of the skill is not to hurry. */
-export const ANSWER = { late: 0.17, early: 0.07, /** Whoever sees his answer land is stopped for as many ticks. */ still: 5 } as const;
+export const ANSWER = { late: 0.17, early: 0.07, /** For so long after that its key does nothing. */ after: 0.4, /** Whoever sees his answer land is stopped for as many ticks. */ still: 5 } as const;
 /** The star of nine: how far one stroke may be from the last, seconds between them at most, and what each adds to the cut. */
 export const NINE = { far: 9, part: 3, all: 9, wait: 0.3, hit: { dmg: 18, poise: 16, react: 'stagger', push: 0.4 } } as const;
 
