@@ -368,7 +368,7 @@ export class Fight {
       switch (e.state) {
         case 'launch': case 'fall': this.aloft(e); break;
         case 'vault': this.vaulting(e); break;
-        case 'chase': case 'circle': if (this.ledge(e, d, to)) break; this.stalk(e, d, to, K.speed, walk); break;
+        case 'chase': case 'circle': if (this.ledge(e, d, to)) break; this.stalk(e, d, to, K.speed, walk); this.stranded(e, d, to); break;
         case 'down': if (e.t <= 0) { e.state = 'recover'; e.t = T.rise; e.landed = true; e.pain = null; } break;
         case 'kneel': case 'broken': if (e.t <= 0) { e.poise = K.poise * 0.6; this.regroup(e); } break;
         default: if (e.t <= 0) this.regroup(e);
@@ -378,7 +378,7 @@ export class Fight {
   private regroup(e: Enemy) { e.state = 'chase'; e.taken = 0; e.lifted = 0; e.landed = false; e.guard = T.guard.hits; }
   /** He stands on a ledge over it, or has dropped off one: it goes after him, once it has looked. */
   private ledge(e: Enemy, d: number, to: number): boolean {
-    const s = this.s, P = s.player, V = T.vault; if (!V.kinds.includes(e.spawn.kind) || Math.abs(P.p.y - e.p.y) < 0.9 || d > 9) { e.eye = 0; return false; }
+    const s = this.s, P = s.player, V = T.vault; if (!V.kinds.includes(e.spawn.kind) || Math.abs(P.p.y - e.p.y) < 0.9 || d > 16) { e.eye = 0; return false; }
     // Where he stands, or is about to: a hop does not save him.
     const at = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1, 0.1), dy = (at?.y ?? Infinity) - e.p.y; if (!at || P.p.y - at.y > 1.6 || Math.abs(dy) < 1 || dy > V.up || dy < -V.down) { e.eye = 0; return false; }
     const f = fwd(to), r = T.enemy[e.spawn.kind].r; let q: V3 | null = null;
@@ -392,10 +392,20 @@ export class Fight {
     const top = Math.max(q.y, e.p.y), roof = s.world.ground(e.p.x, e.p.z, top + 1.8, r * 0.5); if (roof && roof.y > e.p.y + T.step || this.live().some(o => o.state === 'vault' && hdist(o.p, e.p) < 2)) return false;
     e.eye = 0; e.state = 'vault'; e.t = V.secs; e.vault = { from: { ...e.p }, to: q }; e.yaw = to; e.push.x = e.push.z = 0; return true;
   }
+  /** The ground between them is gone. It leaps the gap; if nothing is near enough to leap to, it goes into the dark. */
+  private stranded(e: Enemy, d: number, to: number) {
+    if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.common && this.s.level.horde || e.state !== 'chase' || e.speed > 0.2 || d < 5 || e.act) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
+    const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; if ((e.marooned += DT) < V.maroon) return;
+    for (const turned of [0, 0.4, -0.4, 0.8, -0.8]) { const f = fwd(to + turned); for (let l = 2; l <= Math.min(d - 1, V.gap); l += 0.5) {
+      const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
+      if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; e.marooned = 0; const secs = V.secs + l * 0.06; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: n, secs }; e.yaw = to + turned; return;
+    } }
+    if (e.marooned > V.maroon * 2.5) this.slay(e, 'ledge', e.hp, 'down');
+  }
   /** Up and then over, or out and then down. */
   private vaulting(e: Enemy) {
-    const v = e.vault; if (!v) { this.regroup(e); return; } if (v.secs) { if (this.s.horde.flying(e)) this.regroup(e); return; } const u = clamp(1 - e.t / T.vault.secs, 0, 1), up = v.to.y > v.from.y, h = up ? clamp((u - 0.35) / 0.65, 0, 1) : clamp(u / 0.6, 0, 1), y = up ? 1 - (1 - clamp(u / 0.7, 0, 1)) ** 2 : clamp((u - 0.25) / 0.75, 0, 1) ** 2;
-    e.p.x = v.from.x + (v.to.x - v.from.x) * h; e.p.z = v.from.z + (v.to.z - v.from.z) * h; e.p.y = v.from.y + (v.to.y - v.from.y) * y + (up ? 0.12 * Math.sin(Math.PI * u) : 0);
+    const v = e.vault; if (!v) { this.regroup(e); return; } if (v.arc) { if (this.s.horde.flying(e)) this.regroup(e); return; } const u = clamp(1 - e.t / (v.secs ?? T.vault.secs), 0, 1), up = v.to.y > v.from.y, h = v.secs ? u : up ? clamp((u - 0.35) / 0.65, 0, 1) : clamp(u / 0.6, 0, 1), y = up ? 1 - (1 - clamp(u / 0.7, 0, 1)) ** 2 : clamp((u - 0.25) / 0.75, 0, 1) ** 2;
+    e.p.x = v.from.x + (v.to.x - v.from.x) * h; e.p.z = v.from.z + (v.to.z - v.from.z) * h; e.p.y = v.from.y + (v.to.y - v.from.y) * y + (v.secs ? 1.1 : up ? 0.12 : 0) * Math.sin(Math.PI * u);
     if (e.t <= 0) { e.p.y = v.to.y; e.vault = null; this.regroup(e); }
   }
   /** Waiting for its turn: close in, then keep its place around the player. */

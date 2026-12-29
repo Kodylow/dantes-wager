@@ -5,7 +5,7 @@ const k = court(), MANY = 300, FIRST = 32;
 for (let i = 0; i < MANY; i++) {
   // The first of them stand in ranks, a horde and not a line; the rest wait beyond the walls.
   const row = Math.floor(i / 9), n = i % 9 - 4, first = i < FIRST, x = first ? n * 1.25 + (row % 2) * 0.6 : 0, z = first ? 2.2 - row * 1.5 - Math.abs(n) * 0.25 : -3;
-  k.enemy(`h${i}`, i > 30 && i % 9 === 4 ? 'hound' : 'umbra', x, 0, z, 'horde', { dormant: true });
+  k.enemy(`h${i}`, 'umbra', x, 0, z, 'horde', { dormant: true });
 }
 k.enemy('big1', 'brute', 0, 0, -5.6, 'first-giant', { dormant: true }); k.enemy('captain', 'umbra', -9, 0, 1, 'captain', { dormant: true, rank: 'elite' });
 k.enemy('big2', 'brute', -9, 0, -8, 'giants', { dormant: true }); k.enemy('big3', 'brute', 10, 0, -8, 'giants', { dormant: true });
