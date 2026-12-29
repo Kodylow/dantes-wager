@@ -85,6 +85,8 @@ export const T = {
   quick: { rate: 1.9, free: 0.06, range: 4, also: 2.3 },
   /** A body in the hand: seconds before it slips, blows it stops, and what it does to whoever it is thrown at. */
   shield: { reach: 2.1, secs: 8, dmg: 40, bowl: 1 },
+  /** The open hand: how far, how wide (cosine), and seconds before it can be done again. */
+  rebuke: { far: 7.5, cone: 0.55, rest: 4, dmg: 10, push: 6.5, lift: 5.5 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },

@@ -216,7 +216,7 @@ export class Sim {
   private advance(inp: Input): SimEvent[] {
     this.events = []; this.tick++; this.sensing = inp.sense && !this.cutscene && this.player.state !== 'dead' && this.can('sense');
     for (const b of BTNS) {
-      const on = !!inp[b]; if (on && !this.held[b]) this.buf[b] = (b === 'attack' || b === 'heavy') && this.player.act ? T.queue : T.buffer; else if (this.hitstop <= 0 && this.player.still <= 0) this.buf[b] = Math.max(0, this.buf[b] - DT);
+      const on = !!inp[b]; if (on && !this.held[b]) this.buf[b] = (b === 'attack' || b === 'heavy' || b === 'hand') && this.player.act ? T.queue : T.buffer; else if (this.hitstop <= 0 && this.player.still <= 0) this.buf[b] = Math.max(0, this.buf[b] - DT);
       this.held[b] = on;
     }
     if (this.cutscene || this.done) return this.events;
@@ -244,7 +244,7 @@ export class Sim {
     return this.events;
   }
   /** Is there a gap for the hand? The same one a cut would have. */
-  private freehand() { const P = this.player, m = P.state === 'attack' && P.act ? heroMove(P.act.id) : null; return this.can('attack') && (P.state === 'ground' || P.state === 'guard' || P.state === 'air' || P.state === 'dodge' && P.t >= T.dodgeCut || !!m && !P.hand && P.act!.t >= m.light); }
+  private freehand() { const P = this.player, m = P.state === 'attack' && P.act ? heroMove(P.act.id) : null; return this.can('attack') && (this.fight.freed && P.state === 'attack' || P.state === 'ground' || P.state === 'guard' || P.state === 'air' || P.state === 'dodge' && P.t >= T.dodgeCut || !!m && !P.hand && P.act!.t >= m.light); }
   private take(b: Btn) { if (this.buf[b] > 0) { this.buf[b] = 0; return true; } return false; }
   set(s: PlayerState) { this.player.state = s; this.player.t = 0; }
 

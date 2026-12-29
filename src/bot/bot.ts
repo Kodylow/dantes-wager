@@ -190,7 +190,8 @@ export class Bot {
     const d = away(tgt) || 1; inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 5; inp.look = yawOf(inp.mx, inp.mz);
     const throng = few.filter(e => away(e) < 5).length, H = P.hand;
     if (H?.element === 'foe') { inp.hand = H.phase !== 'hold' || H.t < 0.45; if (H.phase === 'hold' && H.t > 0.25 && Math.floor(s.time) % 2) { inp.hand = true; inp.attack = this.n % 2 === 0; } return; }
-    if (wise && throng > 2 && d < 2 && P.state !== 'finish' && Math.floor(s.time * 0.5) % 4 === 0) { inp.hand = this.n % 24 < 18; if (inp.hand) return; }
+    const beat = P.streak.n % 9; if (wise && throng > 1 && d < 4.5 && P.state !== 'finish' && beat > 2 && beat < 6) { inp.hand = this.n % 14 < 11; if (d < 1.9) inp.mx = inp.mz = 0; return; }
+    if (wise && throng > 2 && d > 2 && beat > 6 && P.state !== 'finish' && s.grasp.ready) { inp.hand = this.n % 24 < 12; return; }
     if (d > s.player.streak.tier * 0.8 + 7) return; if (!wise && this.r() > 0.35) return;
     const strong = wise ? throng > 3 && Math.floor(s.time * 1.3) % 3 === 0 || P.streak.tier > 0 && Math.floor(s.time * 1.1) % 3 === 1 : Math.floor(s.time) % 4 === 0;
     if (strong) inp.heavy = this.n % 3 === 0; else inp.attack = this.n % 2 === 0;
