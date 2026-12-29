@@ -1,7 +1,8 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
 import { TRUST, WOOD } from '../../../levels/wood.ts';
-import { leopard, lion, wolf, type Gait } from './beast.ts';
+import { beast, type FourFooted, type Gait } from '../../assets/beasts.ts';
+import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
@@ -33,7 +34,7 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
 export class Life {
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private fill: HemisphereLight | AmbientLight | null = null;
-  private leo = leopard(); private leon = lion(); private she = wolf(); private grey = wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
+  private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
@@ -87,7 +88,7 @@ export class Life {
     if (hunting) {
       const blow = sim.strikes[sim.strikes.length - 1]; if (blow && blow !== this.blow) { this.blow = blow; this.spring = { from: at0.clone(), to: new Vector3(blow.p.x, blow.p.y, blow.p.z), t: 0, dur: blow.dur }; }
       const q = this.spring, home = new Vector3(Math.max(23, Math.min(49, f.x + 1)), 17.4, -211.8); let yaw = Math.atan2(-(f.x - at0.x), -(f.z - at0.z)), gait: Gait = 'crouch', pace = 0;
-      if (q) { q.t += dt; const back = q.t > q.dur + 0.45, u = back ? Math.min(1, (q.t - q.dur - 0.45) / 0.75) : Math.min(1, Math.max(0, q.t / q.dur - 0.35) / 0.65), a = back ? q.to : q.from, b = back ? home : q.to; at0.lerpVectors(a, b, u); at0.y += Math.sin(u * Math.PI) * 4; if (u > 0 && u < 1) { yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); gait = 'run'; pace = 1.2; } if (back && u >= 1) this.spring = null; }
+      if (q) { q.t += dt; const back = q.t > q.dur + 0.45, u = back ? Math.min(1, (q.t - q.dur - 0.45) / 0.75) : Math.min(1, Math.max(0, q.t / q.dur - 0.35) / 0.65), a = back ? q.to : q.from, b = back ? home : q.to; at0.lerpVectors(a, b, u); at0.y += Math.sin(u * Math.PI) * 4; if (u > 0 && u < 1) { yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); gait = 'spring'; pace = u; } if (back && u >= 1) this.spring = null; }
       else if (walk.on) { const go = Math.hypot(walk.vel.x, walk.vel.z) > 0.6; at0.lerp(new Vector3(walk.c.x, walk.c.y - 0.9, walk.c.z), 1 - Math.exp(-dt * 12)); if (go) { yaw = Math.atan2(-walk.vel.x, -walk.vel.z); gait = 'prowl'; pace = 1.7; } }
       else { const d = home.clone().sub(at0), far = d.length(); at0.addScaledVector(d, Math.min(1, dt * (far > 12 ? 5 : 3))); if (Math.abs(d.x) > 0.8) { yaw = d.x > 0 ? -Math.PI / 2 : Math.PI / 2; gait = 'prowl'; pace = 1.4; } }
       L.root.rotation.y += Math.atan2(Math.sin(yaw - L.root.rotation.y), Math.cos(yaw - L.root.rotation.y)) * (1 - Math.exp(-dt * 8)); L.update(gait, dt, t, pace); this.leoX = 7;

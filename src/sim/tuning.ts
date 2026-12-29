@@ -78,11 +78,11 @@ export const T = {
   /** The crowd. `hp`: a common body's health, by kind; it never guards, and any blow interrupts it. `dmg`: share of an elite's blow. `strong`: how much more a strong blow does to one. `reel`: seconds it staggers from a cut. */
   common: { hp: { umbra: 36, hound: 22, archer: 20 } as Partial<Record<string, number>>, dmg: 0.42, strong: 1.6, reel: 0.75, shot: 0.5, /** How many may strike at once, by how many are there, and seconds between. */ press: [1, 1, 2, 2, 3, 3, 4], lull: 0.3, vary: 0.35, apart: 0.14, ring: 2.5 },
   /** From body to body. `range`: how far a press reaches for the next. `warp`: further a blow travels to it. `dash`: beyond this the approach is a rush. `free`: seconds after a killing contact when the next press may cut in. */
-  flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07 },
+  flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07, /** Metres a second at most, however far the foe. */ top: 32 },
   /** Kills without a pause. `tiers`: kills for each step. `hold`: seconds allowed between them. `bite`: damage by step. `reach`: metres added. `heal`: health for a kill. `wave`: radius of the shock off a strong blow at the third step. */
   streak: { tiers: [5, 12, 25], hold: 5.5, bite: [1, 1.3, 1.6, 2.2], reach: [0, 0.15, 0.4, 0.7], heal: [0, 1, 2.5, 4], range: [0, 0.5, 1.5, 2.5], wave: 3.6, awe: 5.5 },
   /** Finishers on common bodies: how much faster, how soon after the kill the next press may cut in, and how near another must stand to die on the same blade. */
-  quick: { rate: 1.9, free: 0.06, range: 4, also: 2.3, run: 1.4, /** By tier: after so many other kills the next cut at one of the many takes him apart, whatever it was going to be. */ every: [4, 3, 2, 1] },
+  quick: { rate: 1.9, brisk: 1.25, free: 0.06, range: 4, also: 2.3, run: 1.4, /** By tier: after so many other kills the next cut at one of the many takes him apart, whatever it was going to be. */ every: [7, 6, 5, 4], /** After how many the end of a chain, or a strong blow, does it sooner. Most of a slaughter is swinging; each of these is earned. */ ends: 3 },
   /** A body in the hand: seconds before it slips, blows it stops, and what it does to whoever it is thrown at. */
   shield: { reach: 2.1, secs: 8, dmg: 40, bowl: 1 },
   /** The open hand: how far, how wide (cosine), and seconds before it can be done again. */

@@ -103,7 +103,7 @@ export function place(boxes: () => Object3D): Group {
   const at = new Vector3(); let seen = false, w0 = 1, w1 = 1;
   o.userData.tick = ((t: number, dt: number, sim: Sim, eye: Vector3) => {
     at.copy(eye); seen = at.z < -340 && at.z > -640; o.visible = seen; for (const f of [...bank[0], ...bank[1], ...under, ...open]) f.power = 0; if (!seen) return;
-    built.light(o); const { far } = built;
+    built.light(o); built.within(eye, eye.z > -384 ? 58 : 400); const { far } = built;
     const h = sim.hazards.find(q => q.id === 'fall'), k = sim.hazards.find(q => q.id.startsWith('kindle')), ease = (v: number, to: number, s: number) => v + (to - v) * (1 - Math.exp(-dt * s)), here = h?.phase === 'on' ? Math.min(1, (ALL.on - h.left) * 3, h.left * 3) : h?.phase === 'warn' ? 0.14 : 0;
     U.time.value = t % 4096; U.shut.value = Math.min(1, Math.max(0, (-382 - at.z) / 12)) * Math.min(1, Math.max(0, (at.z + 546) / 14)); U.storm.value = here; U.kindle.value = ease(U.kindle.value, k?.phase === 'on' ? 1 : k?.phase === 'warn' ? 0.35 : 0, 6); w0 = ease(w0, sim.isOn('wall0') ? 1 : 0, 1.6); w1 = ease(w1, sim.isOn('wall1') ? 1 : 0, 1.6); U.wall0.value = w0; U.wall1.value = w1; U.run0.value = ease(U.run0.value, sim.fired.has('sluiceW') ? 1 : 0, 1.2); U.run1.value = ease(U.run1.value, sim.fired.has('sluiceE') ? 1 : 0, 1.2);
     for (const q of far) q.visible = U.shut.value < 1; // the far cliffs of Hell, which the smoke here hides

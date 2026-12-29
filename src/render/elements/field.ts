@@ -18,7 +18,7 @@ export interface Stamp { x: number; z: number; r: number; /** Length over width,
  * each other: heat melts snow to water, cold turns water to frost, water puts out heat, snow slumps, wind and snowfall fill old tracks.
  */
 class Field {
-  private surf!: Twin; private liq!: Twin; private steps!: Step[]; private n = 0; readonly grid: DataTexture; private cells = new Float32Array(GRID * GRID * 4); private keys = new Float64Array(GRID * GRID).fill(NaN); private scan = 0;
+  private surf!: Twin; private liq!: Twin; private steps!: Step[]; private n = 0; readonly grid: DataTexture; private cells = new Float32Array(GRID * GRID * 4); private blank = Float32Array.from({ length: GRID * GRID * 4 }, (_, i) => [-60, -9, 0, 0][i % 4]); private clear = false;
   private u = { at: uniform(new Vector3()), was: uniform(new Vector3()), dt: uniform(1 / 60), fresh: uniform(1), rest: uniform(new Vector4()), cold: uniform(0), snowing: uniform(0), rain: uniform(0), time: uniform(0), count: uniform(0, 'int') };
   private a = Array.from({ length: STAMPS }, () => new Vector4()); private b = Array.from({ length: STAMPS }, () => new Vector4()); private c = Array.from({ length: STAMPS }, () => new Vector4()); private queue: Stamp[] = []; private slow: Stamp[] = []; /** Where the square stood, and the time gone by, since each step last ran. */ private from = [new Vector3(), new Vector3()]; private owed = 0; private turn = false; private beds = Array.from({ length: 4 }, () => new Vector4(0, 0, -1, -1)); private bedNode = uniformArray(this.beds, 'vec4') as N;
   /** The state of ground nothing has touched. Snow lies only in its beds. */
@@ -70,21 +70,24 @@ class Field {
   reset(o: { wet?: number; snow?: number; frost?: number; cold?: number; snowing?: number; rain?: number; /** Where snow lies: x, z and half sizes. Everywhere if left out. */ beds?: [number, number, number, number][] }) {
     this.beds.forEach((b, i) => { const q = o.beds ? o.beds[i] : i ? undefined : [0, 0, 1e6, 1e6]; if (q) b.set(q[0], q[1], q[2], q[3]); else b.set(0, 0, -1, -1); });
     if (this.n !== SIZE()) { this.surf.dispose(); this.liq.dispose(); for (const s of this.steps) s.dispose(); this.make(); SURF.value = this.surf.texture; LIQ.value = this.liq.texture; }
-    this.u.rest.value.set(o.wet ?? 0, o.snow ?? 0, o.frost ?? 0, 0); this.u.cold.value = o.cold ?? 0; this.u.snowing.value = o.snowing ?? 0; this.u.rain.value = o.rain ?? 0; this.u.fresh.value = 1; this.keys.fill(NaN); this.queue.length = this.slow.length = 0; this.scan = 0; this.owed = 0; this.turn = false;
+    this.u.rest.value.set(o.wet ?? 0, o.snow ?? 0, o.frost ?? 0, 0); this.u.cold.value = o.cold ?? 0; this.u.snowing.value = o.snowing ?? 0; this.u.rain.value = o.rain ?? 0; this.u.fresh.value = 1; this.clear = false; this.queue.length = this.slow.length = 0; this.owed = 0; this.turn = false;
   }
-  private survey(sim: Sim, all: boolean) {
-    const P = sim.player.p, cx = Math.floor(P.x / CELL), cz = Math.floor(P.z / CELL), G = GRID, C = this.cells, now = sim.ground.now, busy = sim.ground.patches.length > 0; const count = all ? G * G : 900;
-    const cell = (i: number, k: number, look: boolean) => {
-      const wx = cx + ((i - cx + G / 2) % G + G) % G - G / 2, wz = cz + ((k - cz + G / 2) % G + G) % G - G / 2, o = (k * G + i) * 4, key = wx * 65536 + wz, x = (wx + 0.5) * CELL, z = (wz + 0.5) * CELL;
-      if (look || this.keys[k * G + i] !== key) { this.keys[k * G + i] = key; C[o] = sim.world.ground(x, z, P.y + 2.2, 0.05)?.y ?? P.y - 60; }
-      C[o + 1] = -9; C[o + 2] = 0; if (busy) for (const q of sim.ground.patches) { const j = q.index(x, z); if (j < 0) continue; C[o + 2] = 1; C[o + 3] = q.burns; C[o + 1] = Math.max(-3, Math.min(200, q.age(j, now) ?? -3)); C[o] = q.y; }
-    };
-    // Heights are read a strip at a time; fire is read whole, since it moves.
-    if (busy || all) for (let k = 0; k < G; k++) for (let i = 0; i < G; i++) cell(i, k, false);
-    for (let q = 0; q < count; q++) { const j = (this.scan + q) % (G * G); cell(j % G, Math.floor(j / G), true); } this.scan = (this.scan + count) % (G * G); this.grid.needsUpdate = true;
+  /** Copies the burning ground from the rules: when each cell caught, whether it can burn at all, and how high it lies. Only patches near enough are walked, and a level with none costs nothing. */
+  private survey(sim: Sim) {
+    const { patches, now } = sim.ground; if (!patches.length && this.clear) return; this.clear = !patches.length;
+    const P = sim.player.p, G = GRID, C = this.cells, x0 = Math.floor(P.x / CELL) - G / 2, z0 = Math.floor(P.z / CELL) - G / 2; C.set(this.blank);
+    for (const q of patches) {
+      // One cell more on every side, at the same height, for flames that lean out over the edge.
+      const a = Math.max(x0, Math.floor(q.x0 / CELL) - 1), b = Math.min(x0 + G - 1, Math.ceil(q.x0 / CELL) + q.w), c = Math.max(z0, Math.floor(q.z0 / CELL) - 1), e = Math.min(z0 + G - 1, Math.ceil(q.z0 / CELL) + q.d);
+      for (let k = c; k <= e; k++) for (let i = a; i <= b; i++) {
+        const o = (((k % G) + G) % G * G + ((i % G) + G) % G) * 4, j = q.index((i + 0.5) * CELL, (k + 0.5) * CELL); if (j < 0) { if (!C[o + 2]) C[o] = q.y; continue; }
+        C[o] = q.y; C[o + 1] = Math.max(-3, Math.min(200, q.age(j, now) ?? -3)); C[o + 2] = 1; C[o + 3] = q.burns;
+      }
+    }
+    this.grid.needsUpdate = true;
   }
   step(r: WebGPURenderer, sim: Sim, dt: number) {
-    const u = this.u, P = sim.player.p, first = u.fresh.value > 0.5; u.at.value.set(P.x, P.y, P.z); this.survey(sim, first); u.time.value = (u.time.value + dt) % 1000;
+    const u = this.u, P = sim.player.p, first = u.fresh.value > 0.5; u.at.value.set(P.x, P.y, P.z); this.survey(sim); u.time.value = (u.time.value + dt) % 1000;
     // Ripples run every frame. Snow, wet and heat change slowly: every other frame does for them, and that is the dearer half of the work.
     this.slow.push(...this.queue); this.owed += dt; this.go(r, 1, this.liq, this.queue, dt); if (first || (this.turn = !this.turn)) { this.go(r, 0, this.surf, this.slow, this.owed); this.owed = 0; }
     u.fresh.value = 0; SURF.value = this.surf.texture; LIQ.value = this.liq.texture;

@@ -101,7 +101,7 @@ export const FINISH = {
 export type FinishId = keyof typeof FINISH;
 export const quickOf = (id: FinishId): Quick | null => (id in QUICK ? QUICK[id as QuickId] : null);
 /** The n-th kill of the many. `far`: how far behind this man the next one stands along the thrust, if he stands there; `beside`: one is within the blade's round; `past`: there is floor to go by him. */
-export const quick = (n: number, at: { back: boolean; down: boolean; far: boolean; beside: boolean; past: boolean }): QuickId => { if (at.down) return 'pin'; if (at.back) return 'throat'; if (n % 3 !== 2) { if (at.far) return 'skewer'; if (at.beside && n % 3) return 'whirl'; } const id = PLAIN[n % PLAIN.length]; return id === 'pass' && !at.past ? 'break' : id; };
+export const quick = (n: number, at: { back: boolean; down: boolean; far: boolean; beside: boolean; past: boolean }): QuickId => { if (at.down) return 'pin'; if (n % 3 !== 2) { if (at.far) return 'skewer'; if (at.beside) return 'whirl'; } if (at.back) return 'throat'; const id = PLAIN[n % PLAIN.length]; return id === 'pass' && !at.past ? 'break' : id; };
 
 export interface FoeMove extends Base {
   tell: Tell;

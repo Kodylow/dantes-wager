@@ -14,33 +14,40 @@ import type { RGB, Spray } from './spray.ts';
 export interface Tools { scene: Scene; spray: Spray; gore: Carnage; shock: Shock; crack(p: V3, size: number, life: number): void; wave(p: V3, size: number): void; flash(p: V3, c: RGB, power: number, secs: number): void }
 /** What it needs of the camera. */
 interface Lens { cam: PerspectiveCamera; fade: number; opts: { reducedMotion: boolean; shake: number }; film(eye: V3, look: V3, fov: number, t: number, seed: number, tilt?: number, hand?: number): void; snap(p: V3, yaw: number): void }
-interface Now { id: ExecutionId; x: Execution; foe: Enemy; bind: Binder; t: number; fired: number; shot: number; from: Vector3; jolt: number; clock: number; over: boolean; after: number; lit: number; size?: number; /** What of the foe can be lit from within. */ skins?: { fire?: number }[] }
-const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, two = (e: P3 | readonly [P3, P3]): [P3, P3] => typeof e[0] === 'number' ? [e as P3, e as P3] : e as [P3, P3], BONE: RGB = [0.5, 0.45, 0.36], STEEL: RGB = [2.4, 1.5, 0.62], EMBER: RGB = [2.5, 0.8, 0.2], UP: V3 = { x: 0, y: 1, z: 0 };
+interface Now { id: ExecutionId; x: Execution; foe: Enemy; bind: Binder; t: number; fired: number; shot: number; from: Vector3; jolt: number; clock: number; over: boolean; after: number; lit: number; size?: number; size2?: number; eye?: Vector3; /** What of the foe can be lit from within. */ skins?: { fire?: number }[]; foe2: Enemy | null }
+const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, two = (e: P3 | readonly [P3, P3]): [P3, P3] => typeof e[0] === 'number' ? [e as P3, e as P3] : e as [P3, P3], BONE: RGB = [0.5, 0.45, 0.36], STEEL: RGB = [2.4, 1.5, 0.62], EMBER: RGB = [2.5, 0.8, 0.2], FROST: RGB = [0.62, 0.78, 0.9], RIME: RGB = [0.9, 1.6, 2.2], UP: V3 = { x: 0, y: 1, z: 0 };
 export class Show {
   /** Every beat as it lands, for the ear: what it is, where, and how long the world is held for it. */ beat: (b: Beat, p: V3, id: ExecutionId) => void = () => {};
+  /** Ice breaking where a body stood. */ ice: (p: V3) => void = () => {};
   tools: Tools | null = null; /** What is sharp, for the image, or null. */ focus: { dist: number; amount: number } | null = null; private now: Now | null = null; private left: Now[] = []; private a = new Vector3(); private b = new Vector3();
   get on() { return !!this.now && !this.now.over; } /** By how much each bind missed, for whoever writes the keys. */ get miss() { return this.now?.bind.miss ?? []; } get second() { return this.now?.t ?? 0; }
   private of(sim: Sim) { const X = sim.player.fin; return X ? executionOf(X.id) : null; }
   rows(sim: Sim) { return !!this.of(sim); }
   /** Whether what happens to this foe is told here and not by the common finisher. */
-  owns(sim: Sim, id: string) { return !!this.of(sim) && sim.player.fin!.foe === id; }
+  owns(sim: Sim, id: string) { return !!this.of(sim) && (sim.player.fin!.foe === id || this.now?.foe2?.id === id); }
   /** Which way what is struck off should fly, in the world. */
-  way(sim: Sim): V3 { const x = this.of(sim), b = x?.beats.find(q => q.at === x.kill), n = this.now; if (!b?.way || !n) return UP; n.bind.dir(b.way, this.a); /* Its length counts: 1 is a common blow. */ return { x: this.a.x, y: this.a.y, z: this.a.z }; }
+  way(sim: Sim, id?: string): V3 { const x = this.of(sim), n = this.now, two = !!id && n?.foe2?.id === id, b = x?.beats.find(q => q.at === (two ? x.second!.dies : x.kill)); if (!b?.way || !n) return UP; n.bind.dir(b.way, this.a); /* Its length counts: 1 is a common blow. */ return { x: this.a.x, y: this.a.y, z: this.a.z }; }
   /** Share of full speed. The game multiplies its own by it. */
   rate(sim: Sim) { const x = this.of(sim); return x && sim.hitstop <= 0 ? pace(x, sim.player.t) : 1; }
-  private find(x: number, y: number, z: number, but: Object3D | null = null): Object3D | null { let best: Object3D | null = null, d = 1.2; for (const o of this.tools!.scene.children) { if (o === but || !o.userData.blade) continue; const q = Math.hypot(o.position.x - x, o.position.y - y, o.position.z - z); if (q < d) { d = q; best = o; } } return best; }
+  private find(x: number, y: number, z: number, ...but: (Object3D | null)[]): Object3D | null { let best: Object3D | null = null, d = 1.2; for (const o of this.tools!.scene.children) { if (but.includes(o) || !o.userData.blade) continue; const q = Math.hypot(o.position.x - x, o.position.y - y, o.position.z - z); if (q < d) { d = q; best = o; } } return best; }
   private begin(sim: Sim, x: Execution) {
     const X = sim.player.fin!, foe = sim.enemies.find(e => e.id === X.foe), P = sim.player.p; if (!foe || !this.tools) return; const b = this.find(foe.p.x, foe.p.y, foe.p.z), h = this.find(P.x, P.y, P.z, b); if (!b || !h) return;
-    this.now = { id: X.id as unknown as ExecutionId, x, foe, bind: new Binder(h, b, X.to, sim.player.yaw), t: 0, fired: 0, shot: -1, from: new Vector3(), jolt: 0, clock: 0, over: false, after: 0, lit: 0 }; this.tools.gore.adopt(foe.id, b);
+    const e2 = X.also ? sim.enemies.find(e => e.id === X.also) ?? null : null, b2 = e2 && x.second ? this.find(e2.p.x, e2.p.y, e2.p.z, b, h) : null, bind = new Binder(h, b, X.to, sim.player.yaw, b2); bind.keep = (who, part, k) => { const o = who === 'foe2' ? e2 : foe; return !!o && !!this.tools?.gore.keep(o.id, part, k); };
+    this.now = { id: X.id as unknown as ExecutionId, x, foe, foe2: e2, bind, t: 0, fired: 0, shot: -1, from: new Vector3(), jolt: 0, clock: 0, over: false, after: 0, lit: 0 }; this.tools.gore.adopt(foe.id, b);
   }
   /** Joins the bodies, then points the camera. True while the picture is ours. */
   film(rail: Lens, sim: Sim, dt: number, sub = 0): boolean {
     const x = this.of(sim), N = this.now; for (const l of this.left) l.bind.rest(); if (x && (!N || N.over || N.x !== x || N.foe.id !== sim.player.fin!.foe)) this.begin(sim, x); const n = this.now; if (!n) return false;
     if (!x) { if (!n.over) { n.over = true; this.focus = null; /* A cut: he is set down where the recording left him, and nothing is to be seen moving there. */ rail.snap(sim.player.p, sim.player.yaw); if (this.tools?.gore.release(n.foe.id)) { /* One of the many: his body was lent. */ for (const l of n.skins ?? []) l.fire = 0; } else this.left.push(n); if (this.left.length > 4) this.left.shift(); this.now = null; } return false; }
-    n.t = sim.player.t + (sim.hitstop > 0 ? 0 : sub); n.clock += dt; if (CUTS[n.id].takes && n.foe.spawn.kind !== 'brute') this.fit(n); n.bind.run(CUTS[n.id].binds, n.t); this.aim(rail, n, dt); return true;
+    n.t = sim.player.t + (sim.hitstop > 0 ? 0 : sub); n.clock += dt; if (CUTS[n.id].takes && n.foe.spawn.kind !== 'brute') this.fit(n); n.bind.run(CUTS[n.id].binds, n.t); const F = CUTS[n.id].frost; if (F) { let i = 0; while (i < F.length - 2 && n.t > F[i + 1][0]) i++; const [a, b] = [F[i], F[i + 1]], u = Math.min(1, Math.max(0, (n.t - a[0]) / (b[0] - a[0] || 1))); this.tools?.gore.rime(n.foe.id, a[1] + (b[1] - a[1]) * u); } this.aim(rail, n, dt); return true;
+  }
+  /** In a crowd there is always somebody before the lens. Says who must not be drawn: whoever stands by it, between it and the two, or on top of them, over the whole of the shot, so that nobody comes and goes within one. */
+  crowd(sim: Sim): ((p: V3) => boolean) | null {
+    const x = this.of(sim), n = this.now; if (!x || !n || n.over || n.x !== x || !x.shots.length) return null; const S = x.shots, t = sim.player.t; let i = 0; while (i < S.length - 1 && t >= S[i + 1].from) i++; const s = S[i], from = i === n.shot ? n.from.clone() : n.bind.point(s.on, new Vector3()).clone(), at = (e: P3) => n.bind.dir(e, new Vector3()).add(from), P = sim.player.fin!.to, F = n.foe.p, mid = { x: (P.x + F.x) / 2, z: (P.z + F.z) / 2 }, eyes = two(s.eye).map(at);
+    return p => Math.hypot(p.x - P.x, p.z - P.z) < 1.5 || Math.hypot(p.x - F.x, p.z - F.z) < 1.5 || eyes.some(e => { const dx = mid.x - e.x, dz = mid.z - e.z, l = Math.hypot(dx, dz) || 1, u = ((p.x - e.x) * dx + (p.z - e.z) * dz) / l, off = Math.abs((p.x - e.x) * dz - (p.z - e.z) * dx) / l; return Math.hypot(p.x - e.x, p.z - e.z) < 2.3 || u > -0.5 && u < l && off < 1.5; });
   }
   /** Foes are of several sizes, and a recording of two fits only one: it is brought to that size as the blow is caught, when nobody can see it. */
-  private fit(n: Now) { const r = n.bind.foe.root; n.size ??= r.scale.x; r.scale.setScalar(n.size + (1 - n.size) * smooth(n.t / 0.3)); }
+  private fit(n: Now) { const r = n.bind.foe.root; n.size ??= r.scale.x; r.scale.setScalar(n.size + (1 - n.size) * smooth(n.t / 0.3)); const r2 = n.bind.foe2?.root; if (r2) { n.size2 ??= r2.scale.x; r2.scale.setScalar(n.size2 + (1 - n.size2) * smooth(n.t / 0.3)); } }
   private aim(rail: Lens, n: Now, dt: number) {
     const calm = rail.opts.reducedMotion, S = n.x.shots; let i = 0; while (i < S.length - 1 && n.t >= S[i + 1].from) i++; if (!S.length) return;
     // For those whom cuts make ill there are fewer, and between them the lens is still.
@@ -49,12 +56,15 @@ export class Show {
     // Never in the stone: it comes in along its own line until it is clear.
     const k = this.clear(look, eye); if (k < 1) eye.lerp(look, 1 - k); const f = typeof s.fov === 'number' ? s.fov : s.fov[0] + (s.fov[1] - s.fov[0]) * u; rail.fade = 0; rail.film(eye, look, f, n.clock, i * 1.7, 0, calm ? 0 : 0.6);
     if (!calm) { const a = (0.12 * (s.shake ?? 0) * 0.02 + n.jolt * n.jolt * 0.05) * rail.opts.shake, t = n.clock * 31, c = rail.cam; c.rotateX((Math.sin(t) + Math.sin(t * 1.73 + 1)) * a * 0.5); c.rotateY((Math.sin(t * 1.21 + 2) + Math.sin(t * 0.83)) * a * 0.5); c.rotateZ((s.roll ?? 0) + Math.sin(t * 0.91 + 4) * a * 0.6); } n.jolt = Math.max(0, n.jolt - dt * 4.5);
-    this.focus = s.blur && !calm ? { dist: eye.distanceTo(look), amount: s.blur } : null;
+    n.eye = eye; this.focus = s.blur && !calm ? { dist: eye.distanceTo(look), amount: s.blur } : null;
   }
   private clear(a: Vector3, b: Vector3) { const w = this.world; if (!w) return 1; const k = w.ray(a, b); return k < 1 ? Math.max(0.2, k - 0.12) : 1; } private world: { ray(a: V3, b: V3): number } | null = null;
   /** What the beats throw about. Call after the bodies are joined. */
   play(sim: Sim) {
-    this.world = sim.world; const n = this.now; if (!n || !this.tools) return; const B = n.x.beats; while (n.fired < B.length && n.t >= B[n.fired].at) this.fire(n, B[n.fired++]); this.pour(n);
+    this.world = sim.world; const n = this.now; if (!n || !this.tools) return;
+    // A lamp of their own, on the side of the lens, or the two are lost in a crowd as dark as they are.
+    if (n.eye) { const p = this.at(n, 'foe.Chest'), l = Math.hypot(n.eye.x - p.x, n.eye.z - p.z) || 1; this.tools.flash({ x: p.x + (n.eye.x - p.x) / l * 1.5, y: p.y + 1.1, z: p.z + (n.eye.z - p.z) / l * 1.5 }, [1, 0.72, 0.46], n.foe.spawn.kind === 'brute' ? 7 : 5, 0.25); }
+    const B = n.x.beats; while (n.fired < B.length && n.t >= B[n.fired].at) this.fire(n, B[n.fired++]); this.pour(n);
   }
   /** Fire going down inside a body: from its `pour` until it bursts. It is lit from within, it lights whoever kneels on it, and coals come out of the hood. */
   private pour(n: Now) {
@@ -92,6 +102,10 @@ S.flames({ x: c.x, y: c.y + 0.1, z: c.z }, 7, 0.2, 2.5 + 5 * u, 0.34 * (0.5 + u)
       case 'lift': S.puff(g, UP, 8, 1.8, 0.8, 0.28, 0.5, 0.3, y); jolt(0.3); break;
       case 'press': S.flare(p, 0.7, 0.16, EMBER, 1.1); S.sparks(p, UP, 16, 4.5, 0.9, 0.4, EMBER, y); flash(p, [1, 0.45, 0.12], 14, 0.3); shock.hit(p, 0.25, 0.16); jolt(0.5); break;
       case 'pour': S.flare(p, 1.1, 0.25, EMBER, 0.7); jolt(0.4); break;
+      case 'freeze': S.puff(p, UP, 9, 0.9, 1.3, 0.3, 1.1, 0.35, y, FROST, 0.35); S.sparks(p, UP, 14, 2.2, 1.4, 0.7, RIME, y); flash(p, [0.45, 0.8, 1], 16, 0.35); shock.hit(p, 0.12, 0.2); jolt(0.25); break;
+      case 'shatter': flash(p, [0.5, 0.85, 1], 34, 0.22); for (let i = 0; i < 4; i++) S.chips({ x: p.x, y: y + 0.35 + i * 0.4, z: p.z }, way, 26, 7.5, 1.1, y, 0.05 + i * 0.012, i & 1 ? FROST : RIME); S.sparks(p, way, 40, 8, 1.2, 0.6, RIME, y); S.puff(p, way, 14, 4.2, 1.1, 0.42, 0.9, 0.4, y, FROST, 0.3); this.ice(n.foe.p); shock.hit(p, 1, 0.3); jolt(1); break;
+      case 'raise': S.flare(p, 0.3, 0.4, STEEL, 0.5); break;
+      case 'toss': S.puff(p, way, 4, 2, 0.6, 0.2, 0.4, 0.2, y); break;
       case 'burst': flash({ x: p.x, y: p.y + 0.9, z: p.z }, [1, 0.5, 0.16], 80, 0.6); S.flare({ x: p.x, y: p.y + 0.5, z: p.z }, 5, 0.28, EMBER, 1.6); S.ash(p, UP, 26, 7, 0.9, 1.6, 1, y); for (const d of [[0.5, 1, 0.2], [-0.5, 1, 0], [0, 1, -0.6]] as const) blood.gush(p, dir(d), 1.6, y); S.coals(p, 46, 0.4, 0.8, 1.5, EMBER, 4); S.sparks(p, UP, 60, 11, 1.1, 0.8, EMBER, y); crack(g, 2.6, 14); wave(g, 6); shock.hit(p, 1, 0.34); blood.spray(p, UP, 30, 7, 1, y, 1.5, 0.4); jolt(1); break;
     }
   }
