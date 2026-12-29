@@ -11,8 +11,8 @@ export type Bindings = Record<ControlAction, string[]>;
 export const DEFAULT_BINDINGS: Bindings = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], jump: ['Space', 'Pad0'], attack: ['Mouse0', 'KeyJ', 'Pad2'], heavy: ['KeyF', 'KeyU', 'Pad7'], parry: ['Mouse2', 'KeyK', 'Pad4'], dodge: ['KeyC', 'KeyL', 'Pad1'],
-  lock: ['KeyR', 'Mouse1', 'Pad11'], hand: ['KeyQ', 'Pad6'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad13'], ask4: ['Digit4', 'Pad14'], arm: ['KeyX', 'Pad8'],
-  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'KeyT'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
+  lock: ['KeyR', 'Mouse1', 'Pad11'], hand: ['KeyQ', 'Pad6'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad14'], ask4: ['Digit4'], arm: ['KeyX'],
+  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad13'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
 };
 export interface ControlOptions { /** 1 is normal. */ mouseSensitivity: number; padSensitivity: number; touchSensitivity: number; invertX: boolean; invertY: boolean; /** Stick dead zone, 0.05 to 0.4. */ deadzone: number; /** Tap sprint to keep running until you stop. */ toggleSprint: boolean }
 export const DEFAULT_OPTIONS: ControlOptions = { mouseSensitivity: 1, padSensitivity: 1, touchSensitivity: 1, invertX: false, invertY: false, deadzone: 0.14, toggleSprint: false };
@@ -31,7 +31,7 @@ function welcome(b: Bindings, saved: Record<string, unknown>) {
   if (b.sprint.filter(c => c.startsWith('Pad')).join() === 'Pad5,Pad7,Pad10') b.sprint = b.sprint.filter(c => c !== 'Pad7');
   const used = (c: string, but: string) => ACTIONS.some(a => a !== but && a !== 'skip' && b[a].includes(c));
   for (const a of LATER) if (!Object.hasOwn(saved, a)) {
-    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of [false, true]) if (!mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine;
+    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of [false, true]) if (DEFAULT_BINDINGS[a].some(c => c.startsWith('Pad') === pad) && !mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine;
   }
 }
 

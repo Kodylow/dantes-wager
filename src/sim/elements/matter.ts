@@ -176,17 +176,18 @@ export class Matter {
   private mingle() {
     const L = this.bodies; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j]; if (a.kind === b.kind && a.kind !== 'fire' || a.kind === 'steam' || b.kind === 'steam') continue; if (a.at === 'held' && b.at === 'held') continue;
-      const ra = a.at === 'lying' ? spread(a) : girth(a.m), rb = b.at === 'lying' ? spread(b) : girth(b.m); if (Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) > (ra + rb) * 0.85 || Math.abs(a.p.y - b.p.y) > (a.at === 'lying' && b.at === 'lying' ? 0.6 : Math.max(0.5, girth(a.m) + girth(b.m)))) continue;
+      const ra = a.at === 'lying' ? spread(a) : girth(a.m), rb = b.at === 'lying' ? spread(b) : girth(b.m); if (Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) > (ra + rb) * 0.85 || a.p.y > this.top(b) + 0.35 || b.p.y > this.top(a) + 0.35) continue;
       this.meet(a, b);
     }
     for (const b of [...L]) if (b.m < 0.05) this.drop(b);
   }
+  private top(b: Body) { return b.p.y + (b.at !== 'lying' ? girth(b.m) : b.flat || b.kind === 'water' ? 0.05 : spread(b) * (b.kind === 'ice' ? 2 : b.kind === 'earth' ? 1.9 : 0.8)); }
   private meet(a: Body, b: Body) {
     if (a.kind === 'fire' && b.kind === 'fire') { if (a.at !== 'lying' || b.at !== 'lying' || a.t < 1 && b.t < 1) return; const big = a.m >= b.m ? a : b, less = big === a ? b : a; big.m = Math.min(M.most, big.m + less.m); less.m = 0; return; }
     if (b.kind === 'fire') [a, b] = [b, a]; const p = v((a.p.x + b.p.x) / 2, Math.max(a.p.y, b.p.y), (a.p.z + b.p.z) / 2), both = Math.min(a.m, b.m);
     if (a.kind === 'fire' && b.kind === 'water') { a.m -= both; b.m -= both; this.steam(both, p); this.tell({ t: 'react', a: 'water', b: 'fire', size: both, p }); }
     else if (a.kind === 'fire' && b.kind === 'ice') { const k = Math.min(a.m, b.m); a.m -= k * 0.6; b.m -= k; if (b.m < 0.05 && b.solid) this.drop(b); if (!this.pool(p)) { const w = this.spawn('water', k, p); if (b.at === 'lying') this.land(w, b.p.y); } this.tell({ t: 'react', a: 'fire', b: 'ice', size: k, p }); }
     else if (a.kind === 'fire' && b.kind === 'earth') { if (b.t < 0.3 && a.at === 'lying') { a.m = 0; this.tell({ t: 'react', a: 'earth', b: 'fire', size: both, p }); } }
-    else { if (b.kind === 'water') [a, b] = [b, a]; if (a.kind === 'water' && b.kind === 'ice') { if (a.at !== 'lying' && b.at !== 'lying' || a.at === 'held' || b.at === 'held') return; const lying = a.at === 'lying' ? a : b, other = lying === a ? b : a; lying.kind = 'ice'; lying.flat = true; lying.m = Math.min(M.most, lying.m + (other.at === 'loose' ? other.m : 0)); if (other.at === 'loose') other.m = 0; this.tell({ t: 'react', a: 'ice', b: 'water', size: lying.m, p }); } }
+    else { if (b.kind === 'water') [a, b] = [b, a]; if (a.kind === 'water' && b.kind === 'ice') { if ((a.at === 'lying') === (b.at === 'lying') || a.at === 'held' || b.at === 'held') return; const lying = a.at === 'lying' ? a : b, other = lying === a ? b : a; lying.kind = 'ice'; lying.flat = true; lying.m = Math.min(M.most, lying.m + (other.at === 'loose' ? other.m : 0)); if (other.at === 'loose') other.m = 0; this.tell({ t: 'react', a: 'ice', b: 'water', size: lying.m, p }); } }
   }
 }
