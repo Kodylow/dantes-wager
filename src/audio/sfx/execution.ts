@@ -41,6 +41,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'shatter': return [...touch('ice', 'burst', 3, rnd), ...L(add => { add('t_punch', 1, { rate: 0.7 }); add('t_snap', 0, { rate: 0.7 }); add('t_rubble', -4, { at: 0.05, rate: 1.4 }); add('t_rattle', -9, { at: 0.16, rate: 1.5 }); })];
       case 'raise': return L(add => { add('t_leather', -8, { rate: 0.7 }); add('t_wet', -9, { at: 0.12, rate: 0.6 }); add('b_low', -9, { rate: 0.8 }); });
       case 'toss': return L(add => { add('t_swish', -8, { rate: 0.6 }); add('t_leather', -9); add('t_flesh', -10, { at: 0.42, rate: 0.7 }); });
+      case 'gale': return [...touch('wind', b.ticks ? 'throw' : 'take', 3, rnd), ...L(add => { add('b_sub', -7, { rate: 0.7 }); add('t_rattle', -13, { at: 0.08, rate: 0.7 }); }), ...pain(0.4, 0.2)];
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];
     }
   };

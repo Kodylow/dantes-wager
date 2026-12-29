@@ -9,6 +9,7 @@ import type { SimEvent, V3 } from '../../sim/types.ts';
 import type { Env } from '../fx/env.ts';
 import type { Particles } from '../fx/particles.ts';
 import { Blades } from './blades.ts';
+import { executionOf } from '../../sim/combat/executions.ts';
 import { SHOW } from './execution.ts';
 import { Carnage } from './carnage.ts';
 import { Cores, EMBERS, SHAFT } from './cores.ts';
@@ -145,6 +146,7 @@ export class Fight {
   }
   /** The glint, timed to the answer and not to the wind-up. Nothing is shown for a foe that stone hides. */
   private warnOf(e: Enemy, k: Shade, red: boolean) {
+    const F = this.sim.player.fin, X = F && executionOf(F.id); if (X && X.dur - this.sim.player.t > 0.6) return; // Nobody can touch him yet, and there is nothing to answer.
     const A = e.act!, m = actOf(e)!, h = m.hits[A.n], left = h ? h.from - A.t : e.spawn.kind === 'archer' && A.id === 'shot' && !A.n ? T.archer.loose - A.t : -1; if (left <= 0) return;
     const g = glint(left, red ? 'red' : 'white'), P = this.sim.player.p, s = this.size(e), chest = { x: e.p.x, y: e.p.y + 1.3 * s, z: e.p.z }; if (g <= 0 && !red) return; if (this.sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, chest) < 0.98) return;
     const sword = k.has && e.spawn.kind !== 'archer' && A.id !== 'charge' && A.id !== 'stamp', f = this.facing(e), q = k.edge, x = sword ? q[0] + (q[3] - q[0]) * 0.55 : chest.x + f.x * 0.5, y = sword ? Math.min(e.p.y + 1.6 * s, Math.max(e.p.y + 0.7, q[1] + (q[4] - q[1]) * 0.55)) : e.p.y + (e.spawn.kind === 'hound' ? 0.8 : 1.45 * s), z = sword ? q[2] + (q[5] - q[2]) * 0.55 : chest.z + f.z * 0.5;
