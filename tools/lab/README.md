@@ -1,0 +1,26 @@
+# The playtest lab
+Plays every level as five kinds of person, photographs it, and says where it goes wrong. It reports; it never changes the game, and no number here may be loosened to get a pass.
+
+```
+node tools/lab/run.ts lust            # five players, 20 expert seeds and 10 of each other
+node tools/lab/pictures.mjs lust      # draw calls four ways at 12 route points, a sheet of pictures, every cutscene shot
+node tools/lab/report.ts lust         # writes shots/lab/index.html, report.md, problems.json
+```
+Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--port` for pictures), and point `report.ts --in` at the folder.
+
+| Player | How they play |
+|---|---|
+| expert | the route, cleanly; must finish on every seed |
+| novice | misses half the parries, answers threats 0.15 s late |
+| sprinter | runs past every fight it can |
+| wanderer | strays, drops off ledges under 4 m, stands still to look |
+| masher | the route, with random buttons |
+
+**Broken** fails the checks: an expert run that does not finish, a crash, a bad number, a player inside stone or falling for ten seconds, a run that does not repeat exactly, an error in the browser, or missing results.
+**To look at** never fails: other players giving up, places where a fifth of runs die or lose five seconds, triggers and enemies nobody meets, views over 300 draw calls or 1.2M triangles, blank pictures, points the camera could not reach.
+
+Every problem carries a command that replays that exact run with a timeline. Coordinates are where the player last stood, not where they landed.
+
+On GitHub, a pull request that touches one level plays that level; a shared change plays all of them. The table is in the run's summary, and `playtest-report` holds the page.
+
+Limits: a level the bot cannot see how to play looks broken; frame rate is not measured, because the browser here draws in software; nothing can say it is fun.
