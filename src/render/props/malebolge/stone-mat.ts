@@ -24,6 +24,15 @@ function doom(m: MeshStandardNodeMaterial, colour: any) {
   m.colorNode = mix(colour.mul(split.mul(0.9).oneMinus()), vec3(0.5, 0.52, 0.55), SENSE.mul(0.7));
   const smoke = smoothstep(-0.25, 0.6, curl).mul(0.3).add(0.03); m.opacityNode = fate.z.mul(mix(1, smoke, SENSE)); m.alphaTest = 0.01;
 }
+/** What the ditch it stands in throws up on a stone. `air`: how open to it each point is. */
+export const bedGlow = (stone: any, air: any): any => Fn(() => {
+  const p: any = positionWorld, n: any = normalWorldGeometry, t: any = float(FIRST + 6).sub(p.z), i: any = clamp(floor(t.div(DITCH + DIKE)), 0, 9).toInt();
+  const deepIn: any = t.sub(floor(t.div(DITCH + DIKE)).mul(DITCH + DIKE)), inn = step(0, t).mul(smoothstep(0, 3, deepIn)).mul(smoothstep(DITCH + 12, DITCH + 9, deepIn)).mul(smoothstep(-470, -380, p.x)).mul(smoothstep(170, 80, p.x)), up: any = p.y.sub((beds as any).element(i));
+  const waver = mx_noise_float(vec3(p.x.mul(0.12), time.mul(0.35), p.z.mul(0.12))).mul(0.35).add(0.85), reach = up.max(0).div(4.6).negate().exp().mul(step(-2.5, up));
+  // It comes from the middle of the bed, low down, so it rakes over the relief of the walls and does not get into their corners.
+  const mid = FIRST - DITCH / 2, from: any = vec3(0, up.negate().add(1.2), float(mid).sub(clamp(floor(t.div(DITCH + DIKE)), 0, 9).mul(DITCH + DIKE)).sub(p.z)).add(vec3(0.01)).normalize(), rake: any = dot(normalWorld, from).mul(0.62).add(0.38).max(0).pow(1.6).mul(1.45).mul(mix(0.25, 1, air));
+  return stone.add(0.012).mul(rake).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(mix(0.6, 1.25, mx_noise_float(p.mul(0.6)).mul(0.5).add(0.5))).mul(1.35));
+})();
 const made = new Map<string, MeshStandardNodeMaterial>();
 /** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
 /** `lie`: the same stone, not there. */
@@ -57,14 +66,7 @@ export function stoneMaterial(lie = false, laid = false) {
     return c;
   })().toVar();
   m.colorNode = stone;
-  m.emissiveNode = Fn(() => {
-    const p: any = positionWorld, n: any = normalWorldGeometry, t: any = float(FIRST + 6).sub(p.z), i: any = clamp(floor(t.div(DITCH + DIKE)), 0, 9).toInt();
-    const deepIn: any = t.sub(floor(t.div(DITCH + DIKE)).mul(DITCH + DIKE)), inn = step(0, t).mul(smoothstep(0, 3, deepIn)).mul(smoothstep(DITCH + 12, DITCH + 9, deepIn)).mul(smoothstep(-470, -380, p.x)).mul(smoothstep(170, 80, p.x)), up: any = p.y.sub((beds as any).element(i));
-    const waver = mx_noise_float(vec3(p.x.mul(0.12), time.mul(0.35), p.z.mul(0.12))).mul(0.35).add(0.85), reach = up.max(0).div(4.6).negate().exp().mul(step(-2.5, up));
-    // It comes from the middle of the bed, low down, so it rakes over the relief of the walls and does not get into their corners.
-    const mid = FIRST - DITCH / 2, from: any = vec3(0, up.negate().add(1.2), float(mid).sub(clamp(floor(t.div(DITCH + DIKE)), 0, 9).mul(DITCH + DIKE)).sub(p.z)).add(vec3(0.01)).normalize(), rake: any = dot(normalWorld, from).mul(0.62).add(0.38).max(0).pow(1.6).mul(1.45).mul(mix(0.25, 1, attribute('wear', 'vec4').z));
-    return stone.add(0.012).mul(rake).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(mix(0.6, 1.25, mx_noise_float(p.mul(0.6)).mul(0.5).add(0.5))).mul(1.35));
-  })();
+  m.emissiveNode = bedGlow(stone, attribute('wear', 'vec4').z);
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
   if (laid) overlay(m, 'masonry', { deep: 1.15, strong: 0.95, size: 2.4, shaped: true, worn: 0.7, dirt: 0.6 }); else overlay(m, 'rock', { deep: 1, strong: 0.9, size: 4.2, shaped: true, worn: 0.6, dirt: 0.55 }); if (lie) { doom(m, stone); m.emissiveNode = null; }
   made.set(key, m); return m;
