@@ -1,0 +1,103 @@
+import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
+import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fractal_noise_float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
+
+/** Shared dials turned by the story. */
+export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
+const SEA = 110;
+
+/** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
+function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1, bump = 1) {
+  const m = new MeshStandardNodeMaterial({ roughness: rough, metalness: metal, vertexColors: true }), p = positionWorld;
+  const n = mx_fractal_noise_float(p.mul(scale), 4, 2.4, 0.6, 1), wet = smoothstep(1.3, -0.1, p.y.add(n.mul(0.8))).mul(smoothstep(-2.5, -0.5, p.y)).mul(damp);
+  const streak = mx_noise_float(vec3(p.x.mul(2.4), p.y.mul(0.22), p.z.mul(2.4))).add(mx_noise_float(vec3(p.x.mul(0.8), p.y.mul(7), p.z.mul(0.8))).mul(0.6));
+  m.colorNode = vertexColor().rgb.mul(n.mul(grain).add(0.95).max(0.12)).mul(streak.mul(0.35).add(0.92)).mul(mix(float(1), float(0.4), wet));
+  m.roughnessNode = mix(float(rough).add(n.mul(0.12)), float(0.46), wet);
+  m.normalNode = normalView.add(mx_noise_vec3(p.mul(scale * 1.7)).mul(0.3 * bump)).add(mx_noise_vec3(p.mul(scale * 5.3)).mul(0.26 * bump)).normalize();
+  return m;
+}
+export const stoneMat = matter(0.94, 0.62, 1.9), woodMat = matter(0.88, 0.6, 2.4), ironMat = matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
+
+/** Iron with the fire eternal behind it (8.73–75). Close to, it shows only through the joints of the plates; far off the
+ *  joints are finer than a pixel, so the light passes to the plates themselves and the walls glow "vermilion". */
+export const hotMat = new MeshBasicNodeMaterial({ fog: false });
+/** The city's own plate. It ignores the fog, because the poem sees it from the far side of the marsh. */
+export const cityMat = matter(0.62, 0.35, 1.2, 0.35, 1, 0.4); cityMat.fog = false;
+{
+  const p = positionWorld, n = mx_fractal_noise_float(p.mul(0.35).add(vec3(0, time.mul(-0.12), 0)), 2, 2, 0.5, 1).mul(0.5).add(0.6), far = smoothstep(25, 130, p.sub(cameraPosition).length());
+  hotMat.colorNode = mix(color(0x4a0802), color(0xff5a1c), n.clamp(0, 1)).mul(n.mul(1.5).add(0.25)).mul(far.mul(-0.88).add(1));
+  const lick = mx_fractal_noise_float(vec3(p.x.mul(0.11), p.y.mul(0.03).sub(time.mul(0.03)), p.z.mul(0.11)), 4, 2.3, 0.6, 1).mul(0.5).add(0.5);
+  const height = smoothstep(30, 6, p.y).mul(0.5).add(smoothstep(46, 100, p.y).mul(0.85)).add(0.1), heat = lick.mul(height).clamp(0, 1);
+  cityMat.emissiveNode = mix(color(0x140304), color(0xd8380f), heat.pow(1.5)).mul(vertexColor().rgb.x.mul(9).add(0.2)).mul(mix(float(0.12), float(0.85), far));
+}
+
+const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 3.2], [14, 37.5, -208, 0xff9a4a, 3.2], [-84, 20, -322 - SEA, 0xff3a12, 5], [-45, 14, -268 - SEA, 0xff3a12, 2.2], [40, 30, -320 - SEA, 0xff3a12, 3], [-150, 34, -320 - SEA, 0xff3a12, 3], [-20, 34, -320 - SEA, 0xff3a12, 2.4]];
+/** Black water. The long broken reflections are what sells the distance. */
+export const waterMat = new MeshBasicNodeMaterial({ side: DoubleSide });
+{
+  const p = positionWorld, t = time, q = p.xz, wob = mx_noise_vec3(vec3(q.x.mul(0.55), t.mul(0.22), q.y.mul(0.55))).mul(0.055).add(mx_noise_vec3(vec3(q.x.mul(2.3), t.mul(0.5), q.y.mul(2.3))).mul(0.03));
+  const N = vec3(wob.x, 1, wob.z).normalize(), eye = p.sub(cameraPosition).normalize(), r = reflect(eye, N);
+  const scum = smoothstep(0.12, 0.6, mx_fractal_noise_float(vec3(q.x.mul(0.16), t.mul(0.015), q.y.mul(0.1)), 3, 2.1, 0.55, 1)).mul(smoothstep(-0.25, 0.35, mx_noise_float(vec3(q.x.mul(1.9), 7, q.y.mul(1.9)))));
+  // Darker than perse (7.103), with a skin of scum and a grazing breath of cold sky.
+  const graze = pow(eye.dot(N).abs().oneMinus(), 5), base = mix(color(0x050409), color(0x1b1816), scum.mul(0.8)).add(color(0x23222f).mul(graze).mul(scum.mul(-0.6).add(1)));
+  let glow: Node<'vec3'> = vec3(0);
+  const add = (at: Node<'vec3'>, c: Node<'vec3'>, tight: number, far: number) => {
+    const L = at.sub(p), d = L.length(), l = L.div(d), a = vec2(r.x, r.z).normalize().sub(vec2(l.x, l.z).normalize()), dy = r.y.sub(l.y);
+    glow = glow.add(c.mul(exp(a.dot(a).mul(-tight).sub(dy.mul(dy).mul(22)))).mul(exp(d.mul(-1 / far))));
+  };
+  for (const [x, y, z, c, k] of lights) add(vec3(x, y, z), color(c).mul(k), 260, 170);
+  add(dial.lamp, vec3(1, 0.93, 0.78).mul(dial.lampOn).mul(4), 90, 60);
+  waterMat.colorNode = base.add(glow.mul(scum.mul(-0.75).add(1)).mul(smoothstep(-0.2, 0.2, cameraPosition.y)).mul(0.42));
+}
+
+/** Reek of the morass (8.12): low sheets that break over the water. */
+export const mistMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+{
+  const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.045).add(time.mul(0.02)), p.y, p.z.mul(0.06).add(time.mul(0.03))), 4, 2.1, 0.55, 1), near = p.sub(cameraPosition).length(), clear = smoothstep(2, 16, p.xz.sub(dial.lamp.xz).length());
+  mistMat.colorNode = mix(color(0x2c2935), color(0x5a3b34), smoothstep(-250, -430, p.z)); mistMat.opacityNode = smoothstep(-0.05, 0.55, n).mul(0.34).mul(smoothstep(3, 14, near)).mul(mix(float(1), clear, dial.lampOn)).mul(smoothstep(390, 260, p.sub(vec3(0, 0, -190)).length()));
+}
+/** Water torn by the hull. It lies where it was torn, and the hull runs on through it. */
+export const wakeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+{
+  const p = positionWorld, z = p.z.sub(dial.flow), n = mx_noise_float(vec3(p.x.mul(1.5), z.mul(0.14), 3)).add(mx_noise_float(vec3(p.x.mul(4), z.mul(0.4), 9)).mul(0.5)), side = p.x.sub(12).abs();
+  wakeMat.colorNode = color(0x8f8b96); wakeMat.opacityNode = smoothstep(0.18, 0.7, n).mul(smoothstep(17, 4.5, side)).mul(uv().y.mul(3).clamp(0, 1)).mul(uv().y.oneMinus().mul(3).clamp(0, 1)).mul(0.36).mul(dial.run);
+}
+/** The mire in the drowned hull: thick, slow, and never quite still. */
+export const reekMat = new MeshStandardNodeMaterial({ roughness: 0.4 });
+{ const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.8), time.mul(0.07), p.z.mul(0.8)), 4, 2.2, 0.55, 1); reekMat.colorNode = mix(color(0x0b0c08), color(0x3b3a26), smoothstep(-0.25, 0.6, n)); reekMat.roughnessNode = smoothstep(-0.2, 0.5, n).mul(0.25).add(0.62); reekMat.normalNode = normalView.add(mx_noise_vec3(vec3(p.x.mul(1.3), time.mul(0.15), p.z.mul(1.3))).mul(0.35)).normalize(); }
+/** Boiling water in the gully. */
+export const spillMat = new MeshStandardNodeMaterial({ roughness: 0.62, side: DoubleSide });
+{ const u = uv(), n = mx_fractal_noise_float(vec3(u.x.mul(75).sub(time.mul(2.6)), u.y.mul(16), time.mul(0.4)), 4, 2.3, 0.62, 1); spillMat.colorNode = mix(color(0x08070c), color(0x5c5966), smoothstep(0.12, 0.75, n)); spillMat.normalNode = normalView.add(mx_noise_vec3(vec3(u.x.mul(150).sub(time.mul(5)), u.y.mul(20), time)).mul(0.5)).normalize(); }
+
+export const flameMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false });
+{
+  const y = positionGeometry.y, k = y.mul(y), t = time.mul(3.2).add(positionWorld.x.mul(0.7)); flameMat.positionNode = positionLocal.add(vec3(mx_noise_float(vec3(t, y.mul(1.6).sub(t), 1)).mul(k).mul(0.42), 0, mx_noise_float(vec3(4, y.mul(1.6).sub(t), t)).mul(k).mul(0.42)));
+  flameMat.colorNode = mix(color(0xffa648), color(0xe02a04), smoothstep(0, 0.9, y)).mul(mx_noise_float(vec3(t, y.mul(3).sub(t.mul(1.4)), 5)).mul(0.5).add(0.72)); flameMat.opacityNode = smoothstep(1.55, 0.2, y).mul(0.8);
+}
+/** The glow of the city on the reek above it. */
+export const hazeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
+{ const u = uv(), n = mx_fractal_noise_float(vec3(u.x.mul(14), u.y.mul(3).sub(time.mul(0.03)), 2), 3, 2, 0.55, 1).mul(0.5).add(0.6); hazeMat.colorNode = color(0xb02a10).mul(n); hazeMat.opacityNode = pow(u.y.oneMinus(), 2.2).mul(smoothstep(0, 0.45, u.x)).mul(smoothstep(1, 0.55, u.x)).mul(0.5); }
+/** Light standing in the open gate. */
+export const beyondMat = new MeshBasicNodeMaterial({ fog: false });
+{ const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.3), p.y.mul(0.2).sub(time.mul(0.35)), 1), 3, 2, 0.5, 1).mul(0.5).add(0.6); beyondMat.colorNode = mix(color(0xff7a2a), color(0x5a0c03), smoothstep(2, 17, p.y)).mul(n.mul(1.6)); }
+
+/** The damned in the mire. Each body has its own time; `reach` is how wildly it moves. */
+export function shades(reach: number, speed: number) {
+  const m = bodyMat.clone(), y = positionGeometry.y, h = hash(instanceIndex), t = time.mul(speed).mul(h.mul(0.7).add(0.65)).add(h.mul(50)), k = y.mul(y).mul(reach);
+  m.positionNode = positionLocal.add(vec3(sin(t.mul(2.3)).add(sin(t.mul(5.1)).mul(0.4)).mul(k), sin(t.mul(1.7)).mul(reach * 0.35), sin(t.mul(1.9).add(h.mul(9))).mul(k)));
+  return m;
+}
+/** The thousand on the wall (8.82): shapes with a coal where the eyes would be. They drop out of sight when the messenger comes. */
+export const hostMat = new MeshBasicNodeMaterial({ vertexColors: true, fog: false });
+{ const h = hash(instanceIndex), t = time.mul(h.add(0.6)).add(h.mul(40)); hostMat.positionNode = positionLocal.add(vec3(sin(t).mul(positionGeometry.y).mul(0.07), dial.crowd.sub(1).mul(4).mul(h.add(0.7)).add(max(sin(t.mul(1.7)), 0).mul(0.18)), 0)); hostMat.colorNode = vertexColor().rgb; }
+/** The one light in Hell that is not fire. */
+export const graceMat = new MeshBasicNodeMaterial({ fog: false });
+{ const side = normalWorld.dot(vec3(-0.45, 0.75, 0.48)).mul(0.5).add(0.5), rim = pow(normalWorld.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus(), 2.2); graceMat.colorNode = mix(color(0x4d4538), color(0xe8dcc4), side.mul(side)).add(color(0xfff0d2).mul(rim).mul(0.55)); }
+export const haloMat = new SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
+{ const d = uv().sub(0.5).length().mul(2); haloMat.colorNode = color(0xffe6bd); haloMat.opacityNode = pow(d.oneMinus().clamp(0, 1), 3).mul(0.2); }
+export const ringMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
+{ const d = uv().sub(0.5).length().mul(2), w = sin(d.mul(26).sub(time.mul(5))); ringMat.colorNode = color(0xfff0d4); ringMat.opacityNode = smoothstep(0.55, 1, w).mul(pow(d.oneMinus().clamp(0, 1), 1.5)).mul(0.7); }
+/** Snakes for hair. */
+export const furyMat = bodyMat.clone();
+{ const p = positionGeometry, k = smoothstep(1.72, 2.6, p.y.add(vec2(p.x, p.z).length().mul(0.8))), t = time.mul(2.2).add(positionWorld.x); furyMat.positionNode = positionLocal.add(vec3(sin(t.add(p.y.mul(7))), sin(t.mul(1.3).add(p.x.mul(8))), sin(t.mul(0.8).add(p.y.mul(6)))).mul(k).mul(0.1)); }
+/** What the sullen see when they look up and out. */
+export const murkMat = new MeshBasicNodeMaterial({ side: BackSide, fog: false }); murkMat.colorNode = mix(color(0x040605), color(0x18211d), smoothstep(-9, 0, positionWorld.y));
