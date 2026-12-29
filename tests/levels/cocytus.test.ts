@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cocytus from '../../src/levels/cocytus.ts';
-import { ALBERIGO, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, polar, yawAt } from '../../src/levels/cocytus/plan.ts';
+import { ALBERIGO, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, polar, SLEEPER, yawAt } from '../../src/levels/cocytus/plan.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
 import { type Level, NO_INPUT, type RoutePoint, type V3 } from '../../src/sim/types.ts';
@@ -34,5 +34,10 @@ describe('cocytus', () => {
     const s = new Sim(cocytus, 1), b = new Bot(s, EXPERT, 1), seen = { run: true, cut: true, back: false };
     while (!s.done && s.tick < 36000) { if (s.cutscene) s.endCutscene(); s.step(b.think()); const low = s.player.p.y < LAKE + 1; if (low && !s.can('sprint') && s.can('attack')) seen.run = false; if (low && !s.can('attack')) seen.cut = false; if (!seen.cut && s.player.p.y > LAKE + 4 && s.can('sprint') && s.can('attack')) seen.back = true; }
     expect(seen).toEqual({ run: false, cut: false, back: true });
+  });
+  it('keeps the road from the hollow shut until all three vents are open, whatever the order', () => {
+    const q = (x: number, r: number) => local(SLEEPER.a, x, r), way = { p: q(-29.5, 119), mode: 'run' as const }, sheets = [0, 1, 2].map(i => `sheet${i}`);
+    for (let open = 0; open < 8; open++) { const s = from(q(-29.5, 140), yawAt(SLEEPER.a), [way]); sheets.forEach((id, i) => { if (open >> i & 1) s.level.solids = s.level.solids.filter(x => x.id !== id); }); const again = from(q(-29.5, 140), yawAt(SLEEPER.a), [way], { solids: s.level.solids }); expect(reach(again, 20) < 1.6, `${open}`).toBe(open === 7); }
+    expect(cocytus.triggers.filter(t => t.actions.some(a => a.do === 'switch' && sheets.includes(a.id) && !a.on)).every(t => t.interact && !t.after)).toBe(true);
   });
 });

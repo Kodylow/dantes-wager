@@ -6,6 +6,8 @@ import type { OnScreen, Tick } from './props/types.ts';
 import { clamp, rng } from '../sim/math.ts';
 import { settled, settledColor, SKINS, solidSkin, wetness } from './materials.ts';
 import { PROPS } from './props/index.ts';
+import { positionWorld } from 'three/tsl';
+import { aimGobo, driftGobo, throughGobo } from './stage/gobo.ts';
 
 // ---- noise for shaping ----
 const h3 = (x: number, y: number, z: number) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -196,7 +198,7 @@ export class Stage {
     wetness.value = m.weather === 'storm' ? 0.7 : 0; settled.value = m.weather === 'snow' ? 0.8 : m.weather === 'ash' ? 0.3 : 0; settledColor.value.setHex(m.weather === 'snow' ? 0xc6d6e2 : 0x857a74);
     // Cool fill from above and a breath of accent from the pit; the key does the drawing.
     this.scene.add(new HemisphereLight(m.ambient, new Color(m.accent).multiplyScalar(0.35), 1.25));
-    this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; this.scene.add(this.sun, this.sun.target);
+    this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; throughGobo(this.sun, positionWorld); aimGobo(m.keyDir, l.id === 'wood' ? 0.35 : 0.6); this.scene.add(this.sun, this.sun.target);
     // Accent rim from behind the key, low, unshadowed: separates silhouettes from the dark.
     const rim = new DirectionalLight(m.accent, 0.55); rim.position.set(-m.keyDir.x, 0.12, -m.keyDir.z); this.scene.add(rim);
     const g = new Group(); const live = movingIds(l); g.add(buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) }), this.moving.root);
@@ -208,7 +210,7 @@ export class Stage {
     const k = l.mood.keyDir, d = this.dir.set(k.x, k.y, k.z).normalize(), r = this.right.set(Math.abs(d.y) > 0.99 ? 1 : 0, Math.abs(d.y) > 0.99 ? 0 : 1, 0).cross(d).normalize(), u = this.upv.crossVectors(d, r), a = this.at.set(p.x, p.y, p.z), tx = 72 / 3072;
     // Move the shadow frustum in whole texels so edges do not crawl as the player runs.
     const x = a.dot(r), y = a.dot(u); a.addScaledVector(r, Math.round(x / tx) * tx - x).addScaledVector(u, Math.round(y / tx) * tx - y);
-    this.sun.target.position.copy(a); this.sun.position.copy(a).addScaledVector(d, 110); for (const t of this.ticks) t(time, dt, sim, scene);
+    driftGobo(time); this.sun.target.position.copy(a); this.sun.position.copy(a).addScaledVector(d, 110); for (const t of this.ticks) t(time, dt, sim, scene);
   }
   dispose() { this.scene.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose(); }); this.env.dispose(); this.sun.dispose(); }
 }
