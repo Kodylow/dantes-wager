@@ -65,20 +65,20 @@ export function coil(): Object3D {
   };
   const m = new Mesh(once('coil', () => join([mk(0.75, 2.4, 0.8, 0.1, 1), mk(0.55, 1.7, 0.45, 0.075, 4).translate(0.35, 0.05, 0.3)])), matte()); m.castShadow = true; return m;
 }
-/** The one who burns to ash and draws together again (24.97-105). A ten second round. */
-export function phoenix(rand: () => number): Object3D {
+/** The one who burns to ash and draws together again (24.97-105). A ten second round, or wherever `when` says he is in it: whole to 0.42, ash from 0.6 to 0.72, whole again at 0.9. */
+export function phoenix(rand: () => number, when: N = fract(clock.div(10)), key = ''): Object3D {
   const g = new Group(), src = shade({ hip: [0, 0.95, 0], chest: [0, 1.32, 0.03], neck: [0, 1.52, 0], head: [0.02, 1.7, 0.03], arms: [[[-0.2, 1.42, 0], [-0.34, 1.62, -0.05], [-0.2, 1.88, -0.08]], [[0.2, 1.42, 0], [0.4, 1.55, 0], [0.3, 1.84, -0.1]]], legs: [[[-0.1, 0.92, 0], [-0.14, 0.5, -0.08], [-0.16, 0.03, 0.05]], [[0.1, 0.92, 0], [0.18, 0.5, 0.02], [0.22, 0.03, 0.16]]] });
   const sm = new MeshSurfaceSampler(new Mesh(src)) as N; sm.setRandomGenerator?.(rand); sm.build(); const p = new Vector3(), a: number[][] = [], b: number[][] = [];
   for (let i = 0; i < 1100; i++) { sm.sample(p); const r = 0.75 * Math.sqrt(rand()), t = rand() * 6.283; a.push([p.x, p.y, p.z, rand()]); b.push([Math.cos(t) * r, 0.02 + (0.75 - r) * 0.42 * rand(), Math.sin(t) * r, rand() * 6.28]); }
-  const m = once('ash', () => {
-    const k = new MeshStandardNodeMaterial({ roughness: 1 }), c = fract(clock.div(10));
+  const m = once('ash' + key, () => {
+    const k = new MeshStandardNodeMaterial({ roughness: 1 }), c = when;
     const fall = smoothstep(0.42, 0.52, c.sub(A.y.mul(0.05)).sub(A.w.mul(0.05)).add(0.05)), rise = smoothstep(0.72, 0.9, c.sub(A.w.mul(0.06))), down = fall.mul(rise.oneMinus()), air = down.mul(down.oneMinus()).mul(4);
     const drift = vec3(sin(B.w.add(clock)).mul(0.35), A.w.mul(0.5), cos(B.w.mul(2).add(clock)).mul(0.35)).mul(air), burn = smoothstep(0.26, 0.42, c.add(A.w.mul(0.04))).mul(smoothstep(0.66, 0.5, c)).add(air.mul(0.8));
-    k.positionNode = spin(geo.mul(down.mul(0.3).add(0.85)), B.w).add(mix(A.xyz, B.xyz, down)).add(drift);
+    k.positionNode = spin(geo.mul(down.mul(0.3).add(0.85).mul(key ? 0.6 : 1)), B.w).add(mix(A.xyz, B.xyz, down)).add(drift);
     k.colorNode = mix(vec3(0.3, 0.25, 0.22), vec3(0.1, 0.095, 0.1), down); k.emissiveNode = vec3(1, 0.34, 0.06).mul(burn.mul(A.w.mul(1.6).add(0.5))); return k;
   });
   g.add(crowd(new IcosahedronGeometry(0.036, 0), m, a, b, [0, 1, 0], 2.5));
-  g.add(new Mesh(once('ash-tear', () => teardrop(0.6, 2.4, 14)), once('ash-fire', () => { const k = new MeshBasicNodeMaterial(), h = geo.y.div(2.4), c = fract(clock.div(10)); flameLook(k, h, num(0), 0.45); k.positionNode = lick(geo.mul(smoothstep(0.28, 0.4, c).mul(smoothstep(0.58, 0.5, c))), h, num(0), num(0.16)); return k; }))); return g;
+  g.add(new Mesh(once('ash-tear', () => teardrop(0.6, 2.4, 14)), once('ash-fire' + key, () => { const k = new MeshBasicNodeMaterial(), h = geo.y.div(2.4), c = when; flameLook(k, h, num(0), 0.45); k.positionNode = lick(geo.mul(smoothstep(0.28, 0.4, c).mul(smoothstep(0.58, 0.5, c))), h, num(0), num(0.16)); return k; }))); return g;
 }
 /** Those who run with hands bound behind them (24.92-96). A = [start, lane, direction, gait]. */
 export function runners(rand: () => number): Object3D {
@@ -103,7 +103,7 @@ const speaks = (o: Object3D, wave: N, id: string, rest: number, shots: number[])
 /** One flame with a soul in it: bright core, dim mantle, light at its foot. */
 export function flame(): Object3D { const g = new Group(), p = pool(0xff7a24, 6, 0.55); p.position.y = 0.06; g.add(tongue(1, 0.42, 2.3, 0.1), tongue(2.2, 0.2, 1.4, 0, 1.4), p); return g; }
 /** Guido's flame. It says it would stand still if it thought we could carry word back, and does; then it talks (27.58-66). */
-export function lonely(): Object3D { const g = new Group(), w = uniform(0.35) as N, p = pool(0xff7a24, 6, 0.55); p.position.y = 0.06; g.add(tongue(1, 0.42, 2.5, 0.05, 1, w), tongue(2.2, 0.2, 1.5, 0, 1.4, w), p); speaks(g, w, 'malebolge-guido', 0.35, [0.02, 1.7, 0.35]); return g; }
+export function lonely(scene = 'malebolge-guido'): Object3D { const g = new Group(), w = uniform(0.35) as N, p = pool(0xff7a24, 6, 0.55); p.position.y = 0.06; g.add(tongue(1, 0.42, 2.5, 0.05, 1, w), tongue(2.2, 0.2, 1.5, 0, 1.4, w), p); speaks(g, w, scene, 0.35, [0.02, 1.7, 0.35]); return g; }
 /** Ulysses and Diomed: "so cleft / At top" (26.52-53). The greater horn stands over the lesser. */
 export function horned(): Object3D {
   const g = new Group(), big = tongue(3, 0.62, 4.6, -0.75, 1.1), small = tongue(5.1, 0.5, 3.1, 0.85), p = pool(0xff7a24, 11, 0.55); big.position.x = -0.22; small.position.x = 0.26; p.position.y = 0.06; g.add(big, small, tongue(7, 0.4, 1.7, 0, 1.5), p); return g;

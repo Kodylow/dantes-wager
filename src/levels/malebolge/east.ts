@@ -10,7 +10,7 @@ export const REEKS = '“And with the eyes and nostrils wages war.”', ALESSIO 
 /** 19.19-20: why Dante knows how. */
 export const FONT_BROKEN = '“And one of which, not many years ago, I broke for some one, who was drowning in it”';
 /** What is heard from under each broken font: 19.53, 19.69, 19.80. */
-export const FONTS: Record<number, string> = { 1: '“Dost thou stand there already, Boniface?”', 2: '“Know that I vested was with the great mantle”', 3: '“And here have been in this way upside down”' };
+export const FONTS: Record<number, string> = { 2: '“Know that I vested was with the great mantle”', 3: '“And here have been in this way upside down”' };
 /** What is left of the arcade the arch once carried, along the lip of the second dike. Nothing on it can be climbed: the way on is over it. */
 function arcade(k: Build) {
   const tops = [6.4, 9.6, 8.2, 11.4, 9.2, 9.2, 10.6, 8.4, 9.8, 12.2, 7.6, 5.2, 8.8], w = 116 / tops.length;
@@ -96,14 +96,14 @@ export function east(k: Build) {
   k.jet(zone(-3, fl + 2.5, -112, 2.4, 5, 2.4), { rest: 1.8, warn: 0.9, on: 1.1, phase: 0.9, id: 'soles1' });
   // An open field, solved in any order. Three fonts, each held in its own way: by a guard, by burning oil, by height.
   // To break one stops its fire and lifts one of three stones on the far side. The way out is all three.
-  const broke = (n: number, x: number, y: number, z: number, text: string, o: { cleared?: string } = {}, quench: string[] = []) => {
-    k.triggers.push({ id: `font${n}`, zone: zone(x, y + 1.5, z, 4, 4, 4), interact: 'Break the font', ...o, actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text }, { do: 'switch', id: `stone${n}`, on: true }, ...quench.map(id => ({ do: 'switch', id, on: false } as const))] }); k.go('interact', x, y, z, 1.2);
+  const broke = (n: number, x: number, y: number, z: number, text: string | null, o: { cleared?: string } = {}, quench: string[] = []) => {
+    k.triggers.push({ id: `font${n}`, zone: zone(x, y + 1.5, z, 4, 4, 4), interact: 'Break the font', ...o, actions: [{ do: 'checkpoint' }, { do: 'heal' }, text ? { do: 'hint', text } : { do: 'cutscene', id: 'malebolge-nicholas' }, { do: 'switch', id: `stone${n}`, on: true }, ...quench.map(id => ({ do: 'switch', id, on: false } as const))] }); k.go('interact', x, y, z, 1.2);
   };
   // The guarded font: a fight on a stone table, with an archer over it.
   k.slab(8.5, fl + 2.6, -112, 12.4, 13, 2.6, { climb: true, skin: 'masonry' }); k.slab(8.5, fl + 7, -121.4, 4, 3, 7, { climb: true, skin: 'masonry' });
   k.foe('simony1', 'umbra', 6.5, fl + 2.6, -115, 'simony'); k.foe('simony2', 'umbra', 12.5, fl + 2.6, -115, 'simony2', { dormant: true }); k.triggers.push({ id: 'simony2', cleared: 'simony', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'simony2' }] }); k.foe('simony3', 'archer', 8.5, fl + 7, -121.4, 'simony');
   k.go('run', 0.4, fl, -109.5); k.go('climb', 4.1, fl + 2.6, -110); k.go('fight', 8.5, fl + 2.6, -113); k.go('climb', 8.5, fl + 7, -121); k.go('fight', 8.5, fl + 2.6, -114);
-  broke(1, 8.5, fl + 2.6, -112, FONTS[1], { cleared: 'simony2' });
+  broke(1, 8.5, fl + 2.6, -112, null, { cleared: 'simony2' });
   // The drowned font: "the flame of unctuous things" (19.28) lies on the floor. Two stones sink almost into it and come up.
   k.slab(29.2, fl + 0.9, -110, 1.6, 2.8, 1.4); k.slab(31, fl + 1.8, -110, 2, 2.8, 2.2); k.go('run', 29, fl + 0.9, -110); k.go('run', 30.8, fl + 1.8, -110); k.sand(zone(46, fl + 0.4, -110, 24, 1.2, 25), { id: 'oil', dps: 22 });
   const l1 = k.lift(35.6, fl + 1.3, -110, 3.4, 3.4, 2, { h: 1.6, speed: 1.5, pause: 1.3, climb: true }), l2 = k.lift(47, fl + 1.3, -110, 3.4, 3.4, 2.2, { h: 1.6, speed: 1.5, pause: 1.3, phase: 0.5, climb: true });

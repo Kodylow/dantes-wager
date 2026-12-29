@@ -16,17 +16,16 @@ The game should leave a player knowing the *Inferno*: what is in each canto, why
 - **Ascend is told in our words**, with the episode and the time. Its talk was written down by a machine, so nothing spoken is ever set in quotation marks: only words the show printed in its own notes are, in `quote`. A test holds every one of them to `docs/research/ascend-inferno-episodes.md`.
 - **The poem is Longfellow's, 1867**, out of copyright. Do not quote a modern translation: the repository is public.
 
-## What was missing on 2026-12-29
-905 of the poem's 4,720 lines were heard somewhere in the game. Cantos 19, 22 and 24 had none. `node tools/lab/cantos.ts` counts again.
+## What is there and what is missing
+On 2026-12-29 the game first held 905 of the poem's 4,720 lines, and Cantos 19, 22 and 24 had none. Every canto now has a scene on the road.
 
-| Canto | Worth adding first | Lines |
+- `node tools/lab/tale.ts` prints the whole story in the order a player meets it, scene by scene. Read it from end to end before and after moving anything: it shows a person named before they appear, a prophecy with no answer, or a stretch with nobody in it.
+- `node tools/lab/cantos.ts` counts the lines and names the scenes of each canto.
+- Dante tells his own story: lines the poem gives to no speaker are said by `dante`, never by a narrator.
+- One thread runs through the whole descent: his exile is foretold by Ciacco (6.64-66), by Farinata and Virgil (10.79-81, 10.130-132), by Brunetto (15.61-64) and by Vanni Fucci (24.140-151). Keep the four in that order.
+
+| Canto | Worth adding next | Lines |
 |---|---|---|
-| 19 | Pope Nicholas takes Dante for Boniface; Dante's answer to him | 19.52–57, 19.90–93 |
-| 22 | The grafter who cheats the demons, on the road with the Ten | 22.97–123, 22.133–144 |
-| 24 | "Now it behoves thee thus to put off sloth"; the thief who burns to ash and stands up | 24.46–57, 24.97–105 |
-| 18 | Jason, who still walks like a king | 18.83–96 |
-| 27 | The black Cherub: "Thou didst not think that I was a logician!" | 27.112–123 |
-| 29 | Geri del Bello, unavenged, pointing | 29.18–36 |
-| 30 | Master Adam and the drop of water | 30.58–69 |
-| 14 | The Old Man of Crete, where the rivers come from | 14.103–120 |
-| 32 | The hair torn out: better than pity, and still not right (Ascend, episode 7, 0:40:03) | 32.97–105 |
+| 18 | Jason, who still walks like a king | 18.83-96 |
+| 20 | Manto and the founding of Mantua, told short | 20.52-60 |
+| 28 | Pier da Medicina's warning, or Curio with his tongue cut out | 28.70-102 |

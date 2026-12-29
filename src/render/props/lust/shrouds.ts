@@ -18,7 +18,7 @@ export function shrouds(r: () => number): Mesh {
   mesh.userData.tick = ((time, dt, sim) => {
     if (ids.size !== sim.enemies.length) ids = new Map(sim.enemies.map((e, i) => [e.id, i])); let any = false; const T = sim.time;
     who.forEach((spawn, w) => {
-      const e = sim.enemies[ids.get(spawn.id) ?? -1], here = !!e && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 40); if (!here) { if (on[w]) { on[w] = 0; pos.fill(0, w * PER * N * 6, (w + 1) * PER * N * 6); any = true; } return; } any = true;
+      const e = sim.enemies[ids.get(spawn.id) ?? -1], /* In a finisher his body is drawn where the hands are, not where he stands: no cloth is left behind in the air. */ here = !!e && e.state !== 'dormant' && e.state !== 'held' && !(e.state === 'dead' && e.t > 40); if (!here) { if (on[w]) { on[w] = 0; pos.fill(0, w * PER * N * 6, (w + 1) * PER * N * 6); any = true; } return; } any = true;
       const up = !!e.wing?.up, dead = e.state === 'dead' || e.state === 'down', yaw = e.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), v = e.wing?.v ?? { x: 0, y: 0, z: 0 }, floor = sim.world.ground(e.p.x, e.p.z, e.p.y + 0.6, 0)?.y ?? -99;
       for (let k = 0; k < PER; k++) {
         const q = (w * PER + k) * N, sd = seeds[w * PER + k]!, side = (k - 1) * 0.17, ax = e.p.x - fz * side - fx * (up ? 0.05 : 0.16), ay = e.p.y + (dead ? 0.22 : up ? 1.05 : 1.38) - Math.abs(k - 1) * 0.06, az = e.p.z + fx * side - fz * (up ? 0.05 : 0.16), len = LEN * (up ? 1 : 0.42) * (0.85 + (sd % 1) * 0.4);

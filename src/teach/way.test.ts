@@ -33,7 +33,7 @@ describe('what he is told', () => {
   it('names only keys that there are', () => { const tips = ORDER.flatMap(id => { const s = new Sim(LEVELS[id]!, 1), w = new Way(s.level); return s.level.route.map((r, i) => { w.i = i; s.player.p = { x: r.p.x + 5, y: r.p.y, z: r.p.z }; return w.tip(s); }); }); for (const t of [...tips, ...SKILLS.map(k => k.say)]) { expect(t.length).toBeGreaterThan(10); for (const [, a] of t.matchAll(/\{(\w+)\}/g)) expect(ACTIONS as readonly string[]).toContain(a); } });
   it('is nothing when he wants no hints, or something else is being said', () => { const { s, way } = played('wood', 10), c = new Coach(); c.on = false; expect(idle(s, way, 40, c)).toEqual([]); for (let k = 0; k < 600; k++) { way.update(s, DT); expect(new Coach().update(s, way, false, DT)).toBe(''); } });
   it('is never what he has shown that he can do', () => {
-    let kept = 0; const c = new Coach([], () => { kept++; }), s = new Sim(LEVELS.wood!, 1), tell = (e: Partial<SimEvent> & { t: string }) => c.event({ p: s.player.p, ...e } as SimEvent, s); tell({ t: 'parry' }); tell({ t: 'dash' }); tell({ t: 'parry' }); expect([...c.known]).toEqual(['parry', 'dash']); expect(kept).toBe(2);
+    let kept = 0; const c = new Coach([], () => { kept++; }), s = new Sim(LEVELS.wood!, 1), tell = (e: Partial<SimEvent> & { t: string }) => c.event({ p: s.player.p, ...e } as SimEvent, s); c.mapped(); tell({ t: 'dash' }); c.mapped(); expect([...c.known]).toEqual(['map', 'dash']); expect(kept).toBe(2);
   });
   it('is said twice at the most', () => { const { s, way } = played('wood', 10), said = idle(s, way, 400); for (const k of SKILLS) expect(said.filter(t => t === k.say).length).toBeLessThanOrEqual(COACH.times); });
 });
