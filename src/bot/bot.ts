@@ -45,6 +45,8 @@ export class Bot {
     if (!wp) return;
     // A fight can end on the very thing the way goes on by, already under way: nobody would leap off it to walk back to where the fight began.
     if (P.state === 'ground' && P.on && wp.mode !== 'ride') for (let j = this.i + 1; j <= this.i + 3; j++) { const w = s.level.route[j]; if (w?.mode === 'ride' && w.on === P.on.id && s.movers.some(m => m.solid === w.on && m.on && hdist(P.p, wp.p) > 8)) { this.i = j - 1; this.advance(); return this.hold(inp); } }
+    // He missed the leap from what was carrying him and lies far below: he goes back and rides again.
+    if (this.stuck > 3 && P.state === 'ground' && wp.p.y - P.p.y > 4 && s.level.route[this.i - 1]?.mode === 'ride') { this.i = Math.max(0, this.i - 2); this.best = Infinity; this.stuck = 0; return inp; }
     if (wp.mode === 'ride') return this.ride(inp, wp.on!, wp.p, wp.r ?? 1);
     const dx = wp.p.x - P.p.x, dz = wp.p.z - P.p.z, d = Math.hypot(dx, dz), dy = wp.p.y - P.p.y, next = s.level.route[this.i + 1];
     if (d < (wp.r ?? 0.9) && Math.abs(dy) < 0.8 && P.state === 'ground') {

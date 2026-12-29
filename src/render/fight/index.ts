@@ -59,7 +59,7 @@ export class Fight {
       case 'cast': { const el = e.element === 'arrow' || e.element === 'foe' ? 'wind' : e.element, at = this.hold.cast(S, el, e.size, e.how, this.armed ? this.mine : null, P.p.y), c = HUE[el], m = Math.max(...c); if (el === 'fire' || el === 'light' || el === 'ice') this.flash(at, [c[0] / m, c[1] / m, c[2] / m], (e.how === 'burst' ? 40 : 20) + 6 * e.size, 0.16); break; }
       case 'hit': case 'kill': {
         const o = this.foe(e.target), dies = e.t === 'kill', mv = e.move; if (!o) break;
-        if (mv === 'finish' && SHOW.owns(S, o.id)) { if (dies) this.gore.fall(o, SHOW.way(S), 1, o.lost); break; }
+        if (mv === 'finish' && SHOW.owns(S, o.id)) { if (dies) this.gore.fall(o, SHOW.way(S, o.id), 1, o.lost); break; }
         if (dies && !this.theirs(o)) { const way = (e.t === 'kill' ? e.way : undefined) ?? 'thrust'; this.gore.fall(o, mv === 'finish' || mv === 'slam' || mv === 'cast' ? this.away(o) : along(way, P.yaw), mv === 'finish' ? 1 : 0.6, mv === 'ledge' ? [] : o.lost); }
         if (mv === 'slam') { if (dies) this.unmake(o, this.away(o), 0.6); break; } // the slam itself has been drawn
         if (mv === 'finish') { this.finisher(o, dies); break; }
@@ -95,7 +95,7 @@ export class Fight {
   // --- what is watched -----------------------------------------------------
   update(sim: Sim, dt: number) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin();
-    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) this.watch(sim, e, dt); }
+    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); }
     SHOW.play(sim);
     this.gore.update(sim, dt);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
@@ -187,8 +187,8 @@ export class Fight {
   private slam(id: string, p: V3, on: 'wall' | 'foe' | 'floor', speed: number) {
     const o = this.foe(id), s = o ? this.size(o) : 1, k = Math.min(1, speed / 18), S = this.spray;
     if (on === 'floor') { const g = this.low(p); S.skirt(g, UP, Math.round(14 + 14 * k), 3 + 4 * k, 0.6 * s, 1, 0.46, p.y, 0.35 * s); S.chips(g, UP, Math.round(6 + 14 * k), 3 + 4 * k, 0.8, p.y, 0.06); if (k > 0.35) this.crack(g, 1.1 + k * 1.2, 9); else this.scrape(p, 1, 0, 1.4, 0.8); this.spill(o, { x: p.x, y: p.y + 0.35, z: p.z }, UP, 0.25 + k * 0.4, p.y); return; }
-    const chest = { x: p.x, y: p.y + 1.1 * s, z: p.z }; if (on === 'foe') { S.puff(chest, UP, 6, 3, 2, 0.5, 0.7, 0.36, p.y); this.spill(o, chest, UP, 0.3 + k * 0.5, p.y); return; }
-    const w = this.wall(chest); if (!w) { S.puff(chest, UP, 12, 3.5, 2, 0.6, 0.9, 0.45, p.y); return; } const { at, n } = w, up = { x: n.x, y: 0.5, z: n.z };
+    const chest = { x: p.x, y: p.y + 1.1 * s, z: p.z }; if (on === 'foe') { S.puff(this.low(p), UP, 2, 2, 2, 0.4, 0.5, 0.3, p.y); this.spill(o, chest, UP, 0.3 + k * 0.5, p.y); return; }
+    const w = this.wall(chest); if (!w) { S.puff(this.low(p), UP, 4, 2.6, 2, 0.5, 0.6, 0.36, p.y); return; } const { at, n } = w, up = { x: n.x, y: 0.5, z: n.z };
     S.skirt(at, n, Math.round(18 + 18 * k), 4.5 + 4 * k, 0.65, 1.2, 0.5, p.y, 0.3); S.chips(at, up, Math.round(16 + 22 * k), 4 + 4.5 * k, 0.8, p.y, 0.09); S.puff(at, n, 7, 3.5 + 3 * k, 0.7, 0.7, 0.8, 0.3, p.y); if (!this.theirs(o)) this.gore.blood.wall(at, n, 0.9 + k * 0.8); this.spill(o, chest, n, 0.4 + k * 0.6, p.y);
     // Dust shaken loose from above comes down after.
     S.puff({ x: at.x + n.x * 0.2, y: at.y + 1.6, z: at.z + n.z * 0.2 }, { x: 0, y: -1, z: 0 }, 7, 1.6, 0.4, 0.5, 1.6, 0.3, p.y, undefined, 0.45); this.scuffs.put(MARK.crack, at, 0, 1, 0, n.x, n.y, n.z, 1.5 + k * 1.3, 1.5 + k * 1.3, 14); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.3 + 0.25 * k);

@@ -39,7 +39,7 @@ export class Staged extends Motion {
   override free() { return true; }
 }
 /** One long finisher's bodies. With a recording, `takes`; otherwise keys. */
-export interface Cut { hero?: Motion; foe?: Motion; takes?: { hero: Act; foe: Act }; /** What holds what, in the order it is made true. With recordings, only the swords. */ binds: readonly Bind[] }
+export interface Cut { hero?: Motion; foe?: Motion; /** The other foe, keyed from its own place and yaw. */ foe2?: Motion; takes?: { hero: Act; foe: Act; foe2?: Act }; /** How far ice has crept over the foe: [second, 0 to 1]. */ frost?: readonly (readonly [number, number])[]; /** What holds what, in the order it is made true. With recordings, only the swords. */ binds: readonly Bind[] }
 /** The two recordings called `finish/<id>/hero` and `/foe`, played on the one clock and left exactly as they were made. `map`: [second of the finisher, second of the clip], so that a slow stretch can be run faster; both bodies go by it. A number is how long it runs, at its own speed. `fallen`: from this second of the finisher the foe is kept touching the ground. */
 export const takes = (id: string, map: number | readonly (readonly [number, number])[], fallen?: number): NonNullable<Cut['takes']> => { const of = (who: string, fallen?: number): Act => ({ takes: [{ at: 0, clip: `finish/${id}/${who}`, map: typeof map === 'number' ? [[0, 0], [map, map]] : map, whole: true, fallen }] }); return { hero: of('hero'), foe: of('foe', fallen) }; };
 /** Several recordings one after the other, and keyed poses (`clip: null`) between them. */

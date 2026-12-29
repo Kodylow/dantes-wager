@@ -35,3 +35,12 @@ A foe whose poise breaks with under 40% of its health left kneels. A blow carrie
 
 ## The group
 `fight.omen` names who strikes next in the last 0.45 s before it begins, and the body shows it. Umbrae and hounds follow him up a ledge of 3.2 m or down one of 5 m (state `vault`, after half a second of looking at it), so no height is a refuge from them; brutes stay where they are. Whoever fears what he holds in his hand waits further off and gives up its turn; whoever craves it presses in and goes first (`rites.minds`). In a siege, fewer come at once at whoever keeps falling there.
+
+## The slaughter
+A foe is one of the many (`common`: one to three blows) or stands out (`common: false`: guards, kneels, has to be read). A level says which by `foes: 'common'`; a group can say otherwise.
+- **Flow.** Every blow at the many finds its man: `T.flow` says how far and how wide, `T.streak.range` adds to it. A light blow from one of them hurts and doesn't stop him. A press made too early is remembered, and a parry or a dodge always takes it back.
+- **Streak.** Each death adds one and holds the count (`T.streak`). Three tiers: longer reach, a harder bite, a little life back, and those who see it start back. A blow from a great foe costs a tier.
+- **Quick kills** (`QUICK` in moves.ts). After 4, 3, 2 or 1 plain deaths, by tier, the next cut takes a man apart in under a second. Any press breaks off after it.
+- **Long finishers** (`executions/`, docs/FINISHERS.md). The last of a fight gets one, unless there was one within 45 s. Among the many they crown a streak: tier 1 or more, 10 to 14 s apart. A row says what it needs: a wall, a drop, a back, a man on the ground, a second foe. The sim moves the foe up to 0.8 m so that it fits. He can break off half a second after the man is dead. Meanwhile the many stand off at `HORDE.floor` and watch.
+- **The throat.** Held, a man is a shield; let go, he is a missile, and takes down whoever he meets.
+- Who owns what: the crowd's steering, fear and surges are in `src/sim/horde`; what a blow does to one of them is in `combat/fight.ts`.
