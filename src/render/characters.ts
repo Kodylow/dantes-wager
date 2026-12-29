@@ -13,7 +13,7 @@ import { geryon, ulysses, vigna } from './body/odd.ts';
 
 /** Every body on screen is a Rig. Animation is a pure function of sim state, so it can never change gameplay.
  *  Game code moves `root` (position, yaw) first, then calls player, enemy or pose once a frame. `root` must sit directly in the scene. */
-export interface Rig { root: Object3D; player?(p: Player, dt: number): void; enemy?(e: Enemy, dt: number): void; pose(p: Pose, time: number): void }
+export interface Rig { root: Object3D; player?(p: Player, dt: number): void; enemy?(e: Enemy, dt: number): void; pose(p: Pose, time: number): void; /** He has reached a checkpoint. */ pray?(): void; /** He has killed one of them. */ slew?(): void }
 
 export const makePlayer = (): Rig => new Actor(CAST.player());
 /** Umbrae come in three makes, chosen by their name in the level so that each is always itself; without one they are dealt in turn. The sim knows only the one kind. */
