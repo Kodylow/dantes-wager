@@ -50,10 +50,18 @@ describe('gluttony', () => {
   it('carries a rider over the carver, within reach of his back', () => {
     const s = new Sim({ ...gluttony, spawn: { x: -9.6, y: 10.8, z: -153.6 }, triggers: [], strikes: [], chases: [] }), l1 = s.enemies.find(e => e.id === 'l1')!, y = s.player.p.y;
     for (let i = 0; i < 6; i++) (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id: `rail-${i}`, on: true });
-    for (let i = 0; i < 1200 && s.player.p.z > -166.4; i++) s.step(NO_INPUT); expect(s.player.p.y).toBeGreaterThan(y - 0.5); expect(l1.state).toBe('idle');
+    for (let i = 0; i < 1200 && s.player.p.z > -167.6; i++) s.step(NO_INPUT); expect(s.player.p.y).toBeGreaterThan(y - 0.5); expect(l1.state).toBe('idle');
     s.step({ ...NO_INPUT, attack: true }); for (let i = 0; i < 90; i++) s.step(NO_INPUT); expect(l1.state).toBe('dead');
   });
   it('holds the hooks still until the damper is open', () => { expect(play(new Sim({ ...gluttony, strikes: [], triggers: gluttony.triggers.filter(t => t.id !== 'damper') }, 1), EXPERT, 1).ok).toBe(false); });
+  it('cannot be waded past the carver, nor past the dam', () => {
+    for (const p of [[[-17, -143], [-17, -176], [-8.5, -185.5], [-8.5, -181]], [[-17, -150], [-13, -165], [-8.5, -176], [-8.5, -181]]] as [number, number][][]) { const s = placed(-6, 0.5, -138); force(s, p, 60, 3); expect(s.player.p.y).toBeLessThan(6); expect(s.player.p.z).toBeGreaterThan(-190); }
+    const s = new Sim({ ...gluttony, spawn: { x: -14, y: 0, z: -204 }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'aqueduct') }); force(s, [[-14, -216]], 3); expect(s.chases[0].on).toBe(true);
+  });
+  it('brings both tables back for whoever is left ashore', () => {
+    const s = new Sim({ ...gluttony, spawn: { x: 0, y: -5, z: G.torrent - 60 }, enemies: [], strikes: [], triggers: [] }), at = (id: string) => s.movers.find(m => m.solid === id)!, act = (id: string) => (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id, on: true });
+    act('raft-a-run'); for (let i = 0; i < 312; i++) s.step(NO_INPUT); act('raft-b-run'); const apart: number[] = []; for (let i = 0; i < 9000; i++) { s.step(NO_INPUT); const a = at('raft-a').c, b = at('raft-b').c; if (Math.abs(a.y - b.y) < 1.2 && Math.abs(a.z - b.z) < 7 && a.z < -505 && a.z > -540) apart.push(i); } expect(apart[apart.length - 1] - apart[0]).toBeGreaterThan(5000);
+  });
   it('sends the dam after whoever stops on the aqueduct, and spares whoever runs', () => {
     const s = new Sim({ ...gluttony, spawn: { x: -5, y: 9.2, z: -206 }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'aqueduct') }); for (let i = 0; i < 600; i++) s.step(NO_INPUT); expect(s.chases[0].on || s.player.state === 'dead').toBe(true); expect(s.cause).toBe('caught');
   });

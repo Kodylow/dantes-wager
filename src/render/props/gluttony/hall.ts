@@ -37,6 +37,8 @@ export function hall(r: R): { o: Object3D; tick: Tick } {
   // The meat-rail: a track in the dark, and six sides of something on trays under it.
   for (let i = 0; i < 6; i++) { const iron = new Soup(), bone = new Soup(), wood = new Soup(); wood.box([0, 0.2, 0], 1.28, 0.09, 1.28, 0, 0.9); for (const x of [-1.24, 1.24]) iron.box([x, 0.08, 0], 0.06, 0.2, 1.3); for (const z of [-1.24, 1.24]) iron.box([0, 0.08, z], 1.28, 0.2, 0.06); for (const x of [-1, 1]) for (const z of [-1, 1]) chain(iron, [x * 1.2, 0.2, z * 1.2], [0, 4.6, 0]); chain(iron, [0, 4.6, 0], [0, 9.4, 0]); carcass(bone, 0.75, 0.3, 0, 0, 0.62, r); ride(`hook-${i}`, mesh(iron, M.iron()), mesh(wood, M.wood()), mesh(bone, M.bone())); }
   { const s = new Soup(); for (const y of [19.9, 20.3]) s.tube([[-9.6, y, -153.6], [-9.6, y, -174.6], [0.4, y, -174.6], [0.4, y, -153.6], [-9.6, y, -153.6]], () => 0.12, 5); g.add(mesh(s, M.iron())); }
+  // The chain ladder on the far pier, let down when the carver's floor has been reached.
+  const ladder = new Group(); { const s = new Soup(), z = -179.92; for (const x of [-9.4, -7.6]) chain(s, [x, 0, z], [x, 14.7, z]); for (let y = 0.5; y < 14.5; y += 0.7) s.tube([[-9.45, y, z], [-8.5, y - 0.05, z + 0.02], [-7.55, y, z]], () => 0.045, 5); ladder.add(mesh(s, M.iron())); g.add(ladder); }
   // The ovens: two black mouths with fire at the back. The jets of the sim come out of them.
   { const bed = new Soup(), dark = new Soup(); for (const [x, z, s] of [[-13.5, -131, 1], [1.5, -136.2, -1]] as const) { dark.box([x - s * 0.9, 1.9, z], 0.9, 1.45, 1.35, 0, 0.12); for (let i = 0; i < 16; i++) bed.box([x + s * 0.02, 0.7 + r() * 0.7, z + (r() * 2 - 1) * 1.1], 0.1 + r() * 0.1, 0.1 + r() * 0.14, 0.12 + r() * 0.16, r() * 6, 0.7 + r() * 0.6); } g.add(mesh(dark, M.masonry()), new Mesh(bed.geometry(), M.ember())); }
   // The flood: a wall of filth as high as a house, hidden until the dam goes.
@@ -76,6 +78,7 @@ export function hall(r: R): { o: Object3D; tick: Tick } {
     const seat = sim?.movers.find(q => q.solid === 'spit-0'); if (seat) spin.rotation.z = Math.atan2(seat.c.y - W.y, seat.c.x - W.x);
     for (const c of casks) c.rotation.x = c.parent!.position.z / 1.04;
     H.blocks.forEach((_, i) => { const m = sim?.movers.find(q => q.solid === `block-${i}`); slack[i].visible = !m || m.c.y > box(`block-${i}`).c.y + 6.95; });
+    ladder.visible = !sim || sim.isOn('ladder');
     const flood = sim?.chases.find(c => c.id === 'flood'); wave.visible = !!flood?.on; if (flood?.on) { wave.position.set(flood.p.x, flood.p.y - 1.5 + Math.sin(t * 5) * 0.3, flood.p.z); wave.rotation.y = flood.yaw; wave.rotation.z = Math.sin(t * 2.3) * 0.02; }
     const f = 1 + Math.sin(t * 7.1) * 0.05 + Math.sin(t * 12.7 + 1) * 0.04 + Math.sin(t * 1.9) * 0.07; const k = !!sim && sim.player.p.z < -109, lit = !!sim?.isOn('oven-a');
     // Three lamps, moved on ahead of the player: hearth, cellar and table first; then the two ovens and the carver's block.
