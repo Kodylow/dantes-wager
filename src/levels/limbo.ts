@@ -37,7 +37,7 @@ export default level(k, {
     cp('g6a', zoneAt(ORGAN.a, ORGAN.r + 5, ORGAN.t[0] - 0.5, H[5], 5, 4), undefined, 'The air sighs and is still. Leap while it breathes.'),
     ...[1, 2].map(i => cp(`g6b${i}`, zoneAt(ORGAN.a, ORGAN.r, ORGAN.t[i], ORGAN.y[i], 2, 2))),
     cp('c6', zoneAt(376, 37, 0, H[6], 10, 4), 'The seventh gate: Astronomy'),
-    ...[0, 2, 3, 5].map(i => cp(`planet-${i}`, zoneAt(ORBIT[i].a, ORBIT[i].r, 0, ORBIT[i].y, 2.4, 2))),
+    ...[0, 2, 3, 5].map(i => cp(`planet-${i}`, zoneAt(ORBIT[i].a, ORBIT[i].r, 0, ORBIT[i].y, 5, 3))),
     cp('g7', zoneAt(LAST.a, R[7] - 1.5, 0, wallTop(7), 4, 3), 'Go in to the light'),
     { id: 'summit', zone: zoneAt(LAST.a, 11, 0, H[7], 9, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.summit' }, { do: 'objective', text: 'The way on is not here. Leave the light' }] },
     { id: 'edge', after: 'limbo.summit', zone: zoneAt(0, BALCONY.r, 0, BALCONY.y, 8, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Seven walls. Jump.' }] },

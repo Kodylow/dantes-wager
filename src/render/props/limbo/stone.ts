@@ -1,16 +1,17 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
 import { Group, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import { float, length, mix, mx_noise_float, output, positionWorld, smoothstep, vertexColor, vec3, vec4 } from 'three/tsl';
-import { H, LIP, looks, ORBIT, ORGAN, pol, R, ROSTRA, STAIR, STAR, wallTop, type Look } from '../../../levels/limbo/castle.ts';
+import { float, length, mix, mx_noise_float, output, positionLocal, positionWorld, smoothstep, vertexColor, vec3, vec4 } from 'three/tsl';
+import { H, LIP, looks, ORBIT, ORGAN, pol, R, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 import { open } from './view.ts';
+import type { Tick } from '../types.ts';
 
 const STONE = rgb(0x8d8478), PALE = rgb(0xc9bda6), DARK = rgb(0x4b4a50), MORTAR = rgb(0x24242a), BRONZE = rgb(0x7d5c34), BARK = rgb(0x5d5048), ASH = rgb(0x3b3a3e), ROCK = rgb(0x54525a), GROUND = rgb(0x3f3f46), LAMP: RGB = [1, 0.62, 0.26];
 const rad = (d: number) => d * Math.PI / 180;
 
 /** One material for all dry stone: vertex colour broken up by soot and weather. */
-export const stoneMat = () => {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.94 }), n = mx_noise_float(positionWorld.mul(0.22)).mul(0.5).add(0.5), f = mx_noise_float(positionWorld.mul(vec3(3.1, 1.3, 3.1))).mul(0.5).add(0.5), g = mx_noise_float(positionWorld.mul(vec3(1.1, 0.12, 1.1))).mul(0.5).add(0.5);
+export const stoneMat = (at: typeof positionWorld = positionWorld) => {
+  const m = new MeshStandardNodeMaterial({ roughness: 0.94 }), n = mx_noise_float(at.mul(0.22)).mul(0.5).add(0.5), f = mx_noise_float(at.mul(vec3(3.1, 1.3, 3.1))).mul(0.5).add(0.5), g = mx_noise_float(at.mul(vec3(1.1, 0.12, 1.1))).mul(0.5).add(0.5);
   // The plain gives out: past the reach of the light there is no ground to see.
   const far = float(1).sub(smoothstep(mix(float(205), float(162), open), mix(float(330), float(226), open), length(positionWorld.xz)));
   m.colorNode = vertexColor().rgb.mul(far).mul(mix(float(0.55), float(1.15), n)).mul(mix(float(0.78), float(1.12), f)).mul(mix(float(0.7), float(1.05), smoothstep(0.25, 0.6, g)));
@@ -23,12 +24,16 @@ const lampMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, rough
 const ARCHES = [0, 0, 2, 1, 4, 5, 3, 1];
 
 export function castle(rand: Rand) {
-  const back = new Mass(), face = new Mass(), bronze = new Mass(), lamp = new Mass(), round = new Mass();
+  let back = new Mass(), face = new Mass(), bronze = new Mass(), lamp = new Mass(), round = new Mass(); const turning: { id: string; x: number; y: number; z: number; flat: Mass; lamp: Mass; round: Mass }[] = [];
   const near = (i: number, a: number) => Math.abs(((a - GATES[i]) % 360 + 540) % 360 - 180) < (i === 1 ? 20 : 13) || i === 7 && Math.abs((a + 540) % 360 - 180) < 13; // and the balcony
   const G: [number, number, number, number][] = [[1, 0, R[1] - 2.1, 25], [2, 60, R[2] - 1.6, -6.8], [4, 210, R[4] - 1.6, looksT(4)], [5, 285, R[5] - 1.6, starT()], [6, 345, R[6] - 1.6, 20], [7, ORBIT[6].a, R[7] - 1.6, 0]];
   /** Bearing at which each wall is actually crossed. */
   const GATES: number[] = [0, 0, 0, 135, 0, 0, 0, 0]; for (const [n, a, r, t] of G) GATES[n] = a + Math.atan2(t, r) * 180 / Math.PI;
-  for (const l of looks) draw(l);
+  for (const l of looks) {
+    if (l.style !== 'planet' || l.s.id === 'planet0') { draw(l); continue; }
+    // The planets move, so each is a small mesh of its own.
+    const kept = [back, face, bronze, lamp, round] as const, flat = new Mass(); back = face = bronze = flat; lamp = new Mass(); round = new Mass(); draw(l); turning.push({ id: l.s.id, ...l.s.c, flat, lamp, round }); [back, face, bronze, lamp, round] = kept;
+  }
 
   function draw({ s, style, ring }: Look) {
     const { x: hx, y: hy, z: hz } = s.h, top = hy, W = hx * 2, D = hz * 2;
@@ -166,7 +171,9 @@ export function castle(rand: Rand) {
 
   // ---------------------------------------------------------------- crown: the spheres, and one ring that was made for stars and has none
   {
-    const pts: number[][] = []; const a0 = ORBIT[0].a, a1 = ORBIT[6].a, y0 = ORBIT[0].y, y1 = ORBIT[6].y; for (let j = 0; j <= 120; j++) { const u = j / 120, p = pol(a0 + (a1 - a0) * u, 41.2, 0, y0 + (y1 - y0) * u - 2.6); pts.push([p.x, p.y, p.z]); } bronze.at(0, 0, 0).tube(pts, 0.28, 0.28, 7, shade(BRONZE, 0.9));
+    const pts: number[][] = []; const a0 = ORBIT[0].a, a1 = ORBIT[6].a, y0 = ORBIT[0].y, y1 = ORBIT[6].y; for (let j = 0; j <= 140; j++) { const u = j / 140, p = pol(a0 + (a1 - a0) * u, 41.2, 0, y0 + (y1 - y0) * u - 2.6); pts.push([p.x, p.y, p.z]); }
+    // The Sun's own track, under it: you can see where it will take you before you step on.
+    const sun: number[][] = []; for (let j = 0; j <= 40; j++) { const u = j / 40, p = pol(ORBIT[3].a + SUN.arc * u, ORBIT[3].r, 0, ORBIT[3].y - 4.6 + SUN.rise * u); sun.push([p.x, p.y, p.z]); } bronze.at(0, 0, 0).tube(sun, 0.16, 0.16, 6, shade(BRONZE, 1.3)); bronze.at(0, 0, 0).tube(pts, 0.28, 0.28, 7, shade(BRONZE, 0.9));
     for (const [tilt, turn, r, w] of [[1.22, 0.4, 47, 0.42], [0.72, 2.1, 49.5, 0.42], [1.5, 1.2, 52, 0.62]]) { const q: number[][] = []; for (let j = 0; j <= 128; j++) { const u = j / 128 * Math.PI * 2, x = Math.cos(u) * r, y = Math.sin(u) * r * Math.sin(tilt), z = Math.sin(u) * r * Math.cos(tilt); q.push([x * Math.cos(turn) - z * Math.sin(turn), H[7] + 6 + y, x * Math.sin(turn) + z * Math.cos(turn)]); } bronze.at(0, 0, 0).tube(q, w, w, 7, BRONZE); if (w > 0.5) for (let j = 0; j < 128; j += 4) { const p = q[j]; bronze.at(p[0], p[1], p[2], turn); bronze.lathe(0, 0, [[0.05, -0.95], [0.95, 0], [0.05, 0.95]], 6, shade(BRONZE, 0.55)); } }
   }
   // Great pipes behind the ones you cross: the length of each is a note.
@@ -179,7 +186,17 @@ export function castle(rand: Rand) {
   { const { x, z0, w } = STAIR; back.at(x, 0, z0); back.box(0, -2, 0.04, w / 2, 2, 0.05, [0, 0, 0]); face.at(x, 0, z0); for (const q of [-1, 1]) { face.box(q * (w / 2 + 0.45), 0.35, 5.8, 0.45, 0.35, 6.2, shade(DARK, 0.9), 'y'); face.box(q * (w / 2 - 0.35), -2.2, 0.3, 0.4, 1.8, 0.35, shade(DARK, 1.2)); } face.box(0, 0.35, -0.45, w / 2 + 0.9, 0.35, 0.45, shade(DARK, 0.9), 'y'); face.box(0, -0.3, 0.3, w / 2, 0.3, 0.38, shade(DARK, 1.2)); }
 
   const g = new Group(), stone = stoneMat(), add = (m: Mass, mat: MeshStandardNodeMaterial, cast: boolean, smooth = false) => { const o = new Mesh(m.build(smooth), mat); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; g.add(o); };
-  add(back, stone, true); add(face, stone, false); add(bronze, bronzeMat(), true, true); add(round, stone, true, true); add(lamp, lampMat(), false, true); return g;
+  add(back, stone, true); add(face, stone, false); add(bronze, bronzeMat(), true, true); add(round, stone, true, true); add(lamp, lampMat(), false, true);
+  const own = stoneMat(positionLocal), glow = lampMat(), parts = turning.map(t => {
+    const o = new Group(); for (const [m, mat, smooth] of [[t.flat, own, false], [t.round, own, true], [t.lamp, glow, true]] as const) if (m.triangles) { const q = new Mesh(m.build(smooth), mat); q.castShadow = mat === own; q.receiveShadow = true; o.add(q); }
+    g.add(o); return { ...t, o };
+  });
+  // The part of a tick since the last one, recovered from the clocks, so a planet and whoever rides it move as one.
+  let last = 0, part = 0; const tick: Tick = (_t, dt, sim) => {
+    const gone = sim.time - last; last = sim.time; part = Math.max(0, Math.min(1, part + (dt - gone) * 60)); if (gone < 0) part = 0;
+    for (const p of parts) { const m = sim.movers.find(q => q.solid === p.id); if (m) p.o.position.set(m.prev.x + (m.c.x - m.prev.x) * part - p.x, m.prev.y + (m.c.y - m.prev.y) * part - p.y, m.prev.z + (m.c.z - m.prev.z) * part - p.z); }
+  };
+  g.userData.tick = tick; return g;
 
   function looksT(ring: number) { const n = looks.filter(l => l.ring === ring && l.style === 'number').at(-1)!.s.c; return tangent(210, n); }
   function starT() { return tangent(285, looks.filter(l => l.style === 'prism').at(-1)!.s.c); }

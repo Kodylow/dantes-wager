@@ -166,16 +166,30 @@ court(6, [[375, 37, 0, 0, 0]]);
 
 // ---------------------------------------------------------------- VII. Astronomy: seven planets round the last wall, and no stars above them
 ring = 7;
-// NEEDS: moving solids. Each planet should turn slowly on its circle, carrying the player; the stones between them stay.
 export const PLANETS = ['Moon', 'Mercury', 'Venus', 'Sun', 'Mars', 'Jupiter', 'Saturn'];
+/** Where each planet starts. They keep to a schedule: small circles upon the great circle, as Dante's astronomers had it. */
 export const ORBIT: { name: string; a: number; r: number; y: number; size: number }[] = [];
+/** Radius of the small circles, and the arc of the great one along which the Sun carries whoever stands on it. */
+export const EPICYCLE = 1.2, SUN = { arc: 46, rise: 3, speed: 3.6 };
 {
   let a = 392, y = H[6] + 4;
   go('run', 382, 36, 0, H[6]);
   PLANETS.forEach((name, i) => {
     const size = [3.4, 3, 3.4, 5, 3.4, 4.6, 4.2][i], r = i % 2 ? 37 : 35, up = i === 4 || i === 6 ? 3 : 0; y += up;
-    block('planet', a, r, 0, y, size, size, i === 0 ? 4 : up ? 4.4 : 1.6, { climb: i === 0 || !!up, id: `planet${i}` }); go(i === 0 || up ? 'climb' : 'run', a, r, 0, y);
+    const s = block('planet', a, r, 0, y, size, size, i === 0 ? 4 : up ? 4.4 : 1.6, { climb: i === 0 || !!up, id: `planet${i}` });
     ORBIT.push({ name, a, r, y, size });
+    const c = pol(a, r, 0, 0), N = 12, turn = (a1: number, dy: number, from: number, n = N): V3[] => Array.from({ length: n }, (_, j) => { const q = rad(from + 360 * j / N), p = pol(a1, r + Math.cos(q) * EPICYCLE - EPICYCLE, Math.sin(q) * EPICYCLE); return at(p.x - c.x, dy, p.z - c.z); });
+    if (i === 3) {
+      // The fourth heaven, where he will meet Thomas and Solomon, is the only one here that takes you anywhere.
+      const n = 23, arc = Array.from({ length: n - 1 }, (_, j) => { const u = (j + 1) / n, p = pol(a + SUN.arc * u, r); return at(p.x - c.x, SUN.rise * u, p.z - c.z); });
+      const path = [...turn(a, 0, 0), at(0, 0, 0), ...arc, ...turn(a + SUN.arc, SUN.rise, 0, N + 1)], m = k.mover(s, path, { id: 'sun', speed: SUN.speed, ease: false });
+      a += SUN.arc; y += SUN.rise; k.ride(m, path.length - 1, 1.2);
+    } else {
+      if (!i) go('climb', a, r, 0, y);
+      // Mars and Saturn have to be climbed, so they only go forward and back again along the way you come, as the outer planets seem to.
+      else if (up) { k.mover(s, [-0.9, 0.9].map(q => { const p = pol(a, r, q); return at(p.x - c.x, 0, p.z - c.z); }), { id: `turn${i}`, speed: 0.6, pause: 0.6, phase: i * 1.7 }); go('climb', a, r, 0, y, 1.8); }
+      else k.ride(k.mover(s, turn(a, 0, 0), { id: `turn${i}`, mode: 'loop', speed: 0.9 + i * 0.05, phase: i * 1.7 }), 2, 1.5);
+    }
     if (i < 6) for (let n = 1; n <= 2; n++) { a += n === 1 ? 10.4 : 9.4; y += 0.5; const q = r + (n === 1 ? 1.4 : -0.6); block('stone', a, q, 0, y, 2.4, 2.4, 1.1); go('run', a, q, 0, y); }
     a += 10.6; y += i < 6 && i !== 3 && i !== 5 ? 0.5 : 0;
   });
