@@ -1,7 +1,7 @@
 /** The one fire in the first circle, and what it falls on: the meadow, the stream, the air. */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, type Scene } from 'three/webgpu';
-import { abs, acos, cameraPosition, clamp, dot, exp, float, instanceIndex, length, mix, mx_noise_float, normalWorld, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
-import { H, ORGAN, pol } from '../../../levels/limbo/castle.ts';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, Sprite, SpriteNodeMaterial, type Scene } from 'three/webgpu';
+import { abs, cameraPosition, dot, exp, float, instanceIndex, length, mix, mx_noise_float, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { EMPTY, H, ORGAN, pol } from '../../../levels/limbo/castle.ts';
 import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { stoneMat } from './stone.ts';
@@ -16,7 +16,7 @@ export function fire(rand: Rand) {
   const c = pol(315, 15.5); m.at(c.x, y, c.z, 315 * Math.PI / 180); m.box(0, 0.25, 0, 1.5, 0.25, 1.4, shade(P, 0.7), 'y'); m.box(0, 0.72, 0.15, 0.55, 0.36, 0.5, P, 'y'); m.box(0, 1.5, 0.62, 0.55, 1.1, 0.1, shade(P, 0.85), 'y'); for (const q of [-1, 1]) m.box(q * 0.55, 1.25, 0.15, 0.08, 0.2, 0.5, P, 'y');
   for (let i = 0; i < 13; i++) if (i % 3 !== 1 && i !== 5 && i !== 6 && i !== 7) { const q = i / 12 * Math.PI * 1.25 - Math.PI * 0.625, f = pol(315, 15.5 - Math.cos(q) * 4.2, Math.sin(q) * 5); m.at(f.x, y, f.z, Math.atan2(-(c.x - f.x), -(c.z - f.z))); m.box(0, 0.2, 0.1, 0.55, 0.2, 0.3, shade(P, 0.65), 'y'); }
   // A place left empty: a wide seat, worn, nobody on it, and the grass has not grown back (4.55-61).
-  const e = pol(256, 19); m.at(e.x, y, e.z, 256 * Math.PI / 180); for (let i = -3; i <= 3; i++) m.box(i * 0.86, 0.3 + rand() * 0.03, Math.abs(i) * -0.12, 0.41, 0.3, 0.42, shade(P, 0.55 + rand() * 0.2), 'y');
+  const e = pol(EMPTY.a, EMPTY.r); m.at(e.x, y, e.z, EMPTY.a * Math.PI / 180); for (let i = -3; i <= 3; i++) m.box(i * 0.86, 0.3 + rand() * 0.03, Math.abs(i) * -0.12, 0.41, 0.3, 0.42, shade(P, 0.55 + rand() * 0.2), 'y');
   const bowl = new Mesh(m.build(), stoneMat()); bowl.castShadow = bowl.receiveShadow = true; bowl.frustumCulled = false; watch(bowl); g.add(bowl);
 
   const flame = (r: number, h: number, lift: number, hot: number, k: number) => {
@@ -40,7 +40,7 @@ export function meadow(rand: Rand) {
   blade.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); blade.setAttribute('normal', new BufferAttribute(new Float32Array(P.map((_, i) => i % 3 === 1 ? 1 : 0)), 3));
   const mat = new MeshStandardNodeMaterial({ roughness: 0.8, side: DoubleSide }), up = positionGeometry.y.mul(2.5), i = float(instanceIndex); mat.positionNode = positionLocal.add(vec3(sin(time.mul(1.05).add(i.mul(0.01))).mul(0.05).mul(up), 0, sin(time.mul(0.7).add(i.mul(0.013))).mul(0.04).mul(up)));
   mat.colorNode = mix(vec3(0.03, 0.075, 0.03), vec3(0.2, 0.36, 0.1), up).mul(mx_noise_float(positionWorld.mul(0.5)).mul(0.5).add(0.9));
-  const im = new InstancedMesh(blade, mat, n), o = new Object3D(), e = pol(256, 19); let c = 0; while (c < n) { const a = rand() * 6.2832, r = 4.8 + Math.sqrt(rand()) * 19.6; if (r > 24.4) continue; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.hypot(x - e.x, z - e.z) < 2.6 * rand() + 0.8) continue; o.position.set(x, y, z); o.rotation.y = rand() * 6.28; o.scale.setScalar(0.55 + rand() * 0.75); o.updateMatrix(); im.setMatrixAt(c++, o.matrix); }
+  const im = new InstancedMesh(blade, mat, n), o = new Object3D(), e = pol(EMPTY.a, EMPTY.r); let c = 0; while (c < n) { const a = rand() * 6.2832, r = 4.8 + Math.sqrt(rand()) * 19.6; if (r > 24.4) continue; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.hypot(x - e.x, z - e.z) < 2.6 * rand() + 0.8) continue; o.position.set(x, y, z); o.rotation.y = rand() * 6.28; o.scale.setScalar(0.55 + rand() * 0.75); o.updateMatrix(); im.setMatrixAt(c++, o.matrix); }
   im.frustumCulled = false; im.receiveShadow = true; g.add(im); return g;
 }
 
@@ -70,16 +70,21 @@ export function stream(_rand: Rand) {
  * The air, and the vault of rock over it. In play the air is close enough to hide how small the circle is.
  * When the summit scene draws back it thins and the fire is let out, so that the whole castle can be seen at once: a candle, and dark all round it.
  */
+/** Index of that shot in `limbo.summit`; a test keeps it the last. */
+export const FAR = 8;
 export function air(_rand: Rand) {
-  const g = new Group(), haze = new Color(); let base = -1, ready = false;
-  // The hemisphere the fire overcomes (4.69): lit air round the summit, with the roof of Hell just showing in it.
-  const vault = () => { const d = normalize(normalWorldGeometry), to = vec3(0, H[7] + 10, 0).sub(cameraPosition), far = length(to), ang = acos(clamp(dot(d, normalize(to)), -1, 1)), m = ang.mul(far), rock = mx_noise_float(d.mul(vec3(5, 9, 5))).mul(0.5).add(0.5), cut = mx_noise_float(d.mul(vec3(23, 11, 23))).mul(0.5).add(0.5), r = rock.mul(0.7).add(cut.mul(0.45));
-    const sky = smoothstep(-0.12, 0.02, d.y), inside = smoothstep(20, 70, far).mul(0.6).add(0.4), halo = exp(m.div(-26)).mul(r.mul(0.6).add(0.5)).mul(0.42).mul(inside).mul(float(1).sub(open.mul(0.93))).add(exp(m.div(-95)).mul(r).mul(0.12).mul(sky).mul(float(1).sub(open.mul(0.9)))), mist = sky.mul(0.75).add(0.25).mul(exp(abs(d.y.sub(0.02)).mul(-9)).mul(rock.mul(0.6).add(0.4)).mul(float(1).sub(open))); return vec3(1, 0.5, 0.17).mul(halo).add(vec3(0.03, 0.042, 0.065).mul(mist)).add(vec3(0.0025, 0.0035, 0.006).add(vec3(0.008, 0.01, 0.016).mul(r).mul(smoothstep(0, 0.7, d.y))).mul(float(1).sub(open))); };
-  g.userData.tick = () => {
+  const g = new Group(), haze = new Color(); let base = -1, bare = false;
+  // The hemisphere the fire overcomes (4.69): lit air round the summit, seen from everywhere below and gone once you stand in it.
+  const mat = new SpriteNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), p = uv().sub(0.5).mul(2), m = length(p), n = mx_noise_float(vec3(p.mul(2.2), time.mul(0.05))).mul(0.25).add(0.9), gone = smoothstep(30, 120, length(vec3(0, H[7] + 8, 0).sub(cameraPosition)));
+  mat.colorNode = vec3(1, 0.5, 0.17); mat.opacityNode = exp(m.mul(-5)).mul(0.55).add(exp(m.mul(-2.2)).mul(0.16)).mul(float(1).sub(smoothstep(0.35, 1, m))).mul(n).mul(gone).mul(float(1).sub(smoothstep(66, 90, cameraPosition.y)));
+  const halo = new Sprite(mat); halo.position.set(0, H[7] + 8, 0); halo.scale.setScalar(260); halo.frustumCulled = false; g.add(halo);
+  const tick: Tick = (_t, _dt, _sim, scene) => {
     let r: Object3D = g; while (r.parent) r = r.parent; const s = r as Scene, fog = s.fog as { density?: number; color?: Color } | null; if (!s.isScene) return;
-    if (!ready) { ready = true; if (!s.backgroundNode) s.backgroundNode = vault(); }
+    // The last shot of the summit is taken from further off than the cliffs of the shared sky stand, and is meant to have nothing round it.
+    const alone = scene?.id === 'limbo.summit' && scene.shot === FAR; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0) o.visible = !alone; }
     if (!fog || fog.density === undefined || !fog.color) return; if (base < 0) { base = fog.density; haze.copy(fog.color); }
     fog.density = base * (1 - open.value * 0.72); fog.color.copy(haze).multiplyScalar(1 - open.value);
   };
+  g.userData.tick = tick;
   return g;
 }

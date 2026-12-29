@@ -1,5 +1,5 @@
 import { at } from '../levels/kit.ts';
-import { APART, H, LAST, pol, STAIR } from '../levels/limbo/castle.ts';
+import { APART, EMPTY, H, LAST, pol, STAIR } from '../levels/limbo/castle.ts';
 import type { Cast, Scene } from './types.ts';
 
 const V = 'Virgil', D = 'Dante';
@@ -14,35 +14,34 @@ const scenes: Scene[] = [
     id: 'limbo.wake', canto: '4.1-22',
     teach: { point: 'Virgil goes pale. Dante takes it for fear; it is pity, for the place is his own.', source: 'Inferno 4.13-21, 4.39' },
     shots: [
-      { dur: 6, from: at(1.6, 12.5, 309.4), to: at(1.1, 12.7, 308.6), look: at(-0.4, 12.3, 305), fov: 38, line: { who: D, text: 'Broke the deep lethargy within my head A heavy thunder,', ref: [4, 1, 2] }, cast: [dante(0, 12, 306.5, 2.2, 'fallen')] },
-      { dur: 8, from: at(3.5, 14.4, 297), to: at(2.4, 16, 299), look: at(0, 14, 250), lookTo: at(0, 26, 100), fov: 48, line: { who: D, text: 'True is it, that upon the verge I found me Of the abysmal valley dolorous,', ref: [4, 7, 8] }, cast: [dante(0, 12, 283, 0)] },
-      { dur: 6, from: at(5.2, 13.2, 288.4), look: at(0.5, 13.3, 283), fov: 36, line: { who: V, text: 'Let us descend now into the blind world,', ref: [4, 13, 13] }, cast: [dante(-0.6, 12, 284.4, -0.3), virgil(1, 12, 282.6, 0.2)] },
-      { dur: 6.5, from: at(-3.6, 13.5, 286.6), look: at(0.4, 13.2, 283), fov: 34, line: { who: D, text: 'How shall I come, if thou art afraid, Who’rt wont to be a comfort to my fears?', ref: [4, 17, 18] }, cast: [dante(-0.6, 12, 284.4, -0.6), virgil(1, 12, 282.6, 0)] },
-      { dur: 8.5, from: at(3.4, 13.4, 285.4), to: at(2.8, 13.5, 284.8), look: at(0.6, 13.4, 281), lookTo: at(0, 12.6, 260), fov: 34, line: { who: V, text: 'The anguish of the people Who are below here in my face depicts That pity which for terror thou hast taken.', ref: [4, 19, 21] }, cast: [virgil(1, 12, 282.6, 0.1)] },
-      { dur: 5.5, from: at(0, 17, 294), to: at(0, 18.5, 296), look: at(0, 10, 268), fov: 50, line: { who: V, text: 'Let us go on, for the long way impels us.', ref: [4, 22, 22] }, cast: [virgil(0.8, 12, 283.6, 0, 'stand', at(0.4, 12, 281)), dante(-0.6, 12, 286, 0, 'stand', at(-0.4, 12, 283.5))] },
+      { dur: 5, from: at(1.6, 12.5, 309.4), to: at(1.1, 12.7, 308.6), look: at(-0.4, 12.3, 305), fov: 38, line: { who: D, text: 'Broke the deep lethargy within my head A heavy thunder,', ref: [4, 1, 2] }, cast: [dante(0, 12, 306.5, 2.2, 'fallen')] },
+      { dur: 6.5, from: at(3.5, 14.4, 297), to: at(2.4, 16, 299), look: at(0, 14, 250), lookTo: at(0, 26, 100), fov: 48, line: { who: D, text: 'True is it, that upon the verge I found me Of the abysmal valley dolorous,', ref: [4, 7, 8] }, cast: [dante(0, 12, 283, 0)] },
+      { dur: 6, from: at(3.9, 13.6, 287.2), look: at(0, 13.2, 283), fov: 34, line: { who: D, text: 'How shall I come, if thou art afraid, Who’rt wont to be a comfort to my fears?', ref: [4, 17, 18] }, cast: [dante(-0.6, 12, 284.4, -0.6), virgil(1, 12, 282.6, 0)] },
+      { dur: 7.5, from: at(3, 13.5, 285.6), to: at(2.5, 13.6, 285.1), look: at(0.9, 13.2, 282), lookTo: at(0.5, 12.8, 278), fov: 34, line: { who: V, text: 'The anguish of the people Who are below here in my face depicts That pity which for terror thou hast taken.', ref: [4, 19, 21] }, cast: [virgil(1, 12, 282.6, 0.1)] },
+      { dur: 4.5, from: at(0, 17, 294), to: at(0, 18.5, 296), look: at(0, 10, 268), fov: 50, line: { who: V, text: 'Let us go on, for the long way impels us.', ref: [4, 22, 22] }, cast: [virgil(0.8, 12, 283.6, 0, 'stand', at(0.4, 12, 281)), dante(-0.6, 12, 286, 0, 'stand', at(-0.4, 12, 283.5))] },
     ],
   },
   {
     id: 'limbo.sighs', canto: '4.25-45',
     teach: { point: 'No torment, no fault, only the lack of one thing: to want the good for ever, and to know it will not come. Virgil is one of them.', source: 'Inferno 4.25-42' },
     shots: [
-      { dur: 8, from: at(-14, 1.7, 238), to: at(-7, 2, 233), look: at(4, 1.6, 218), lookTo: at(6, 1.6, 212), fov: 40, line: { who: D, text: 'Were lamentations none, but only sighs, That tremble made the everlasting air.', ref: [4, 26, 27] } },
-      { dur: 9, from: at(0, 5, 246), to: at(0, 15, 250), look: at(0, 2, 222), lookTo: at(0, 6, 200), fov: 50, line: { who: D, text: 'And this arose from sorrow without torment, Which the crowds had, that many were and great,', ref: [4, 28, 29] }, cast: [dante(-0.7, 0, 241), virgil(0.9, 0, 239.8)] },
-      { dur: 8, from: at(-3.4, 1.7, 243.6), look: at(0.6, 1.5, 239), fov: 34, line: { who: V, text: 'they sinned not; and if they merit had, ’Tis not enough, because they had not baptism', ref: [4, 34, 35] }, cast: [dante(-0.7, 0, 241.4, -0.6), virgil(0.9, 0, 239.6, 0.1)] },
-      { dur: 6.5, from: at(2.9, 1.6, 241.6), to: at(2.4, 1.6, 241), look: at(0.8, 1.5, 238), fov: 30, line: { who: V, text: 'And among such as these am I myself.', ref: [4, 39, 39] }, cast: [virgil(0.9, 0, 239.6, 0)] },
-      { dur: 9, from: at(1.6, 2.2, 243), to: at(1.3, 3.6, 247), look: at(0.8, 1.6, 236), lookTo: at(0, 8, 200), fov: 38, line: { who: V, text: 'Lost are we and are only so far punished, That without hope we live on in desire.', ref: [4, 41, 42] }, cast: [virgil(0.9, 0, 239.6, 0), dante(-0.9, 0, 241.4, -0.3)] },
-      { dur: 6, from: at(-2.6, 1.2, 239), look: at(-0.8, 1.2, 241.4), fov: 34, line: { who: D, text: 'Great grief seized on my heart when this I heard,', ref: [4, 43, 43] }, cast: [dante(-0.9, 0, 241.4, 2.4, 'weep')] },
+      { dur: 7, from: at(-14, 1.7, 238), to: at(-7, 2, 233), look: at(4, 1.6, 218), lookTo: at(6, 1.6, 212), fov: 40, line: { who: D, text: 'Were lamentations none, but only sighs, That tremble made the everlasting air.', ref: [4, 26, 27] } },
+      { dur: 6.5, from: at(4, 1.8, 242.8), look: at(0.4, 1.5, 239.6), fov: 38, line: { who: V, text: 'they sinned not; and if they merit had, ’Tis not enough, because they had not baptism', ref: [4, 34, 35] }, cast: [dante(-0.7, 0, 241.4, -0.6), virgil(0.9, 0, 239.6, 0.1)] },
+      { dur: 7, from: at(0.4, 3.4, 247), to: at(0.2, 5, 248), look: at(0, 1.6, 230), lookTo: at(0, 2.4, 216), fov: 44, line: { who: V, text: 'And if they were before Christianity, In the right manner they adored not God;', ref: [4, 37, 38] }, cast: [dante(-0.9, 0, 241.4), virgil(0.9, 0, 239.6)] },
+      { dur: 5, from: at(2.9, 1.6, 241.6), to: at(2.4, 1.6, 241), look: at(0.8, 1.5, 238), fov: 30, line: { who: V, text: 'And among such as these am I myself.', ref: [4, 39, 39] }, cast: [virgil(0.9, 0, 239.6, 0)] },
+      { dur: 8, from: at(1.6, 2.2, 243), to: at(1.3, 3.6, 247), look: at(0.8, 1.6, 236), lookTo: at(0, 8, 200), fov: 38, line: { who: V, text: 'Lost are we and are only so far punished, That without hope we live on in desire.', ref: [4, 41, 42] }, cast: [virgil(0.9, 0, 239.6, 0), dante(-0.9, 0, 241.4, -0.3)] },
+      { dur: 5, from: at(-3.4, 1.7, 244.4), look: at(-0.5, 1.1, 240.6), fov: 34, line: { who: D, text: 'Great grief seized on my heart when this I heard,', ref: [4, 43, 43] }, cast: [dante(-0.9, 0, 241.4, -0.5, 'weep')] },
     ],
   },
   {
     id: 'limbo.poets', canto: '4.68-108',
     teach: { point: 'The highest honour the world can give, given to Dante, by men who cannot leave.', source: 'Inferno 4.80-102' },
     shots: [
-      { dur: 7.5, from: at(5, 1.2, 190), to: at(3.5, 1.4, 187), look: at(0, 14, 150), lookTo: at(0, 40, 60), fov: 52, line: { who: D, text: 'I saw a fire That overcame a hemisphere of darkness.', ref: [4, 68, 69] }, cast: [dante(-0.6, 0, 181), virgil(1.1, 0, 180)] },
-      { dur: 8, from: at(-4.6, 1.1, 180.5), to: at(-4, 1.2, 179), look: at(0, 1.8, 166), fov: 36, line: { who: 'A voice', text: 'All honour be to the pre-eminent Poet; His shade returns again, that was departed.', ref: [4, 80, 81] }, cast: [...four(158, 166), virgil(1.3, 0, 177.5)] },
-      { dur: 7, from: at(3.6, 1.3, 172.4), look: at(-0.4, 1.8, 166), fov: 34, line: { who: V, text: 'That one is Homer, Poet sovereign; He who comes next is Horace, the satirist;', ref: [4, 88, 89] }, cast: four(167, 168.6) },
-      { dur: 8, from: at(-9, 2.2, 180), to: at(-4, 2, 182.5), look: at(0.5, 1.4, 171), fov: 42, line: { who: D, text: 'they made me one of their own band; So that the sixth was I, ’mid so much wit.', ref: [4, 101, 102] }, cast: six(173, 171.6) },
-      { dur: 9, from: at(0, 2.4, 184), to: at(0, 13, 200), look: at(0, 6, 150), lookTo: at(0, 34, 60), fov: 50, line: { who: D, text: 'We came unto a noble castle’s foot, Seven times encompassed with lofty walls,', ref: [4, 106, 107] }, cast: six(171.6) },
+      { dur: 6, from: at(5, 1.2, 190), to: at(3.5, 1.4, 187), look: at(0, 14, 150), lookTo: at(0, 40, 60), fov: 52, line: { who: D, text: 'I saw a fire That overcame a hemisphere of darkness.', ref: [4, 68, 69] }, cast: [dante(-0.6, 0, 181), virgil(1.1, 0, 180)] },
+      { dur: 7, from: at(-4.6, 1.1, 180.5), to: at(-4, 1.2, 179), look: at(0, 1.8, 166), fov: 36, line: { who: 'A voice', text: 'All honour be to the pre-eminent Poet; His shade returns again, that was departed.', ref: [4, 80, 81] }, cast: [...four(158, 166), virgil(1.3, 0, 177.5)] },
+      { dur: 6, from: at(3.6, 1.3, 172.4), look: at(-0.4, 1.8, 166), fov: 34, line: { who: V, text: 'That one is Homer, Poet sovereign; He who comes next is Horace, the satirist;', ref: [4, 88, 89] }, cast: four(167, 168.6) },
+      { dur: 7, from: at(-9, 2.2, 180), to: at(-4, 2, 182.5), look: at(0.5, 1.4, 171), fov: 42, line: { who: D, text: 'they made me one of their own band; So that the sixth was I, ’mid so much wit.', ref: [4, 101, 102] }, cast: six(173, 171.6) },
+      { dur: 8, from: at(0, 2.4, 184), to: at(0, 13, 200), look: at(0, 6, 150), lookTo: at(0, 34, 60), fov: 50, line: { who: D, text: 'We came unto a noble castle’s foot, Seven times encompassed with lofty walls,', ref: [4, 106, 107] }, cast: six(171.6) },
     ],
   },
   {
@@ -54,9 +53,10 @@ const scenes: Scene[] = [
       { dur: 8, from: off(318, 4.6, 5, 1.5), to: off(316, 5.4, 3.6, 1.7), look: off(315, 15.5, 0, 2.2), fov: 44, line: { who: D, text: 'The Master I beheld of those who know, Sit with his philosophic family.', ref: [4, 131, 132] } },
       { dur: 7.5, from: off(back, 17, -3, 1.7), look: off(back, 12, 0.4, 1.5), fov: 36, line: { who: D, text: 'Came any one by his own merit hence, Or by another’s, who was blessed thereafter?', ref: [4, 49, 50] }, cast: [{ who: 'dante', p: off(back, 13.2, -0.8), yaw: back * Math.PI / 180 - 0.6 }, { who: 'virgil', p: off(back, 11.8, 0.9), yaw: back * Math.PI / 180 + 0.2 }] },
       { dur: 9, from: off(back, 15, 3, 1.5), to: off(back, 14.4, 2.6, 1.5), look: off(back, 11, 0.6, 1.6), fov: 32, line: { who: V, text: 'I was a novice in this state, When I saw hither come a Mighty One, With sign of victory incoronate.', ref: [4, 52, 54] }, cast: [{ who: 'virgil', p: off(back, 11.8, 0.9), yaw: back * Math.PI / 180 + 0.1 }] },
-      { dur: 7, from: off(256, 14.5, 3.4, 1.4), to: off(256, 14.2, 2.4, 1.4), look: off(256, 18.4, -1, 0.8), fov: 40, line: { who: V, text: 'And others many, and he made them blessed;', ref: [4, 61, 61] } },
-      { dur: 11, from: off(0, 34, 0, 16), to: at(0, 170, 190), look: off(0, 0, 0, 3), lookTo: at(0, 30, 0), fov: 50 },
-      { dur: 12, from: at(0, 170, 190), to: at(0, 330, 470), look: at(0, 30, 0), lookTo: at(0, 60, 0), fov: 50, line: { who: V, text: 'without hope we live on in desire.', ref: [4, 42, 42] } },
+      { dur: 8, from: off(EMPTY.a, 11.5, 4.4, 1.5), to: off(EMPTY.a, 12, 3.6, 1.4), look: off(EMPTY.a, 18.6, -0.6, 0.9), fov: 40, line: { who: V, text: 'Hence he drew forth the shade of the First Parent, And that of his son Abel, and of Noah,', ref: [4, 55, 56] } },
+      { dur: 5, from: off(EMPTY.a, 15, 2.6, 1.2), to: off(EMPTY.a, 15, 1.6, 1.2), look: off(EMPTY.a, 18.6, -0.8, 0.6), fov: 34, line: { who: V, text: 'And others many, and he made them blessed;', ref: [4, 61, 61] } },
+      { dur: 9, from: off(0, 34, 0, 16), to: at(0, 170, 190), look: off(0, 0, 0, 3), lookTo: at(0, 30, 0), fov: 50 },
+      { dur: 11, from: at(0, 210, 300), to: at(0, 270, 350), look: at(0, 25, 0), lookTo: at(0, 50, 0), fov: 68, line: { who: V, text: 'without hope we live on in desire.', ref: [4, 42, 42] } },
     ],
   },
   {
@@ -64,14 +64,14 @@ const scenes: Scene[] = [
     teach: { point: 'Saladin, an enemy of Dante’s own side, is honoured here with Hector and Caesar, and sits by himself.', source: 'Inferno 4.121-129' },
     shots: [
       { dur: 7, from: pol(APART.a, APART.r + 10, 7, APART.y + 3), to: pol(APART.a, APART.r + 9, 5, APART.y + 2.4), look: pol(APART.a, APART.r + 1, 0, APART.y + 1), fov: 40, line: { who: D, text: 'And saw alone, apart, the Saladin.', ref: [4, 129, 129] } },
-      { dur: 8, from: pol(APART.a, APART.r - 1.4, 2.6, APART.y + 1.7), to: pol(APART.a, APART.r - 2, 3.4, APART.y + 2.2), look: pol(APART.a, APART.r + 12, -6, APART.y - 1), fov: 46, line: { who: D, text: 'They spake but seldom, and with gentle voices.', ref: [4, 114, 114] } },
+      { dur: 8, from: pol(APART.a, APART.r - 1.4, 2.6, APART.y + 1.7), to: pol(APART.a, APART.r - 2, 3.4, APART.y + 2.2), look: pol(APART.a, APART.r + 12, -6, APART.y - 1), fov: 46 },
     ],
   },
   {
     id: 'limbo.leave', canto: '4.149-151',
     teach: { point: 'The way on begins where the light ends.', source: 'Inferno 4.150-151' },
     shots: [
-      { dur: 8, from: at(STAIR.x + 1.6, 2.6, 201), to: at(STAIR.x + 1, 2.1, 199.6), look: at(-8, 22, 120), fov: 50, line: { who: D, text: 'Another way my sapient Guide conducts me Forth from the quiet to the air that trembles;', ref: [4, 149, 150] }, cast: [virgil(STAIR.x + 0.8, 0, 196, 0), dante(STAIR.x - 1, 0, 197.4, -0.5)] },
+      { dur: 8, from: at(STAIR.x + 5.5, 1.5, 206), to: at(STAIR.x + 4.5, 1.7, 204), look: at(STAIR.x, 2.4, 192), lookTo: at(STAIR.x + 1, 3, 180), fov: 46, line: { who: D, text: 'Another way my sapient Guide conducts me Forth from the quiet to the air that trembles;', ref: [4, 149, 150] }, cast: [virgil(STAIR.x + 0.8, 0, 197, 0, 'stand', at(STAIR.x + 0.6, 0, 195.6)), dante(STAIR.x - 0.8, 0, 200, 0, 'stand', at(STAIR.x - 0.6, 0, 198.2))] },
       { dur: 7.5, from: at(STAIR.x + 0.4, 3.4, 198), to: at(STAIR.x, -0.6, 191), look: at(STAIR.x, -2.6, 185), lookTo: at(STAIR.x, -2.9, 182), fov: 44, line: { who: D, text: 'And to a place I come where nothing shines.', ref: [4, 151, 151] }, cast: [virgil(STAIR.x, -4, 186.2, 0, 'stand', at(STAIR.x, -4, 184.4))] },
     ],
   },
