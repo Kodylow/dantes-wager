@@ -2,28 +2,28 @@ import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, G
 import { attribute, cameraPosition, color, float, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import type { OnScreen } from '../types.ts';
 import { FLOWER, HER, LADIES, LAWN } from '../../../story/wood/canto2.ts';
-import { fbm, noise } from './geo.ts';
+import { fbm } from './geo.ts';
+import { loadKit } from './kit.ts';
 
 const ease = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 /** Where her light falls and how far it has spread over the grass; how sure it is, for it trembles when she weeps. */
 const LIGHT = { at: uniform(new Vector3()), wide: uniform(0), power: uniform(1), open: uniform(0) };
 
-/** A woman under a long veil, seen only as the light she is made of: she is brightest at the breast, and the folds are what is left of shape. Her face is under the veil, and nobody sees it. */
+/** A woman under a long veil (beatrice.glb), seen only as the light she is made of: she is brightest at the breast, and the folds are what is left of shape. Her face is under the veil, and nobody sees it. */
 function lady() {
-  const G = 96, H = 120, p: number[] = [], f: number[] = [], ix: number[] = [], TALL = 1.74;
-  // Half widths across and through, from the hem up: gown, hips, waist, breast, shoulders, neck, brow, crown. The veil hangs from the head and carries the outline past the shoulders.
-  const K: [number, number, number, number][] = [[0, 0.46, 0.5, 0.09], [0.08, 0.36, 0.4, 0.06], [0.3, 0.27, 0.28, 0.03], [0.55, 0.215, 0.19, 0.01], [0.66, 0.2, 0.165, 0], [0.74, 0.215, 0.165, -0.01], [0.8, 0.2, 0.14, -0.005], [0.845, 0.145, 0.115, 0], [0.88, 0.118, 0.118, -0.01], [0.93, 0.112, 0.128, -0.012], [0.97, 0.088, 0.105, -0.006], [0.992, 0.045, 0.058, 0], [1, 0.002, 0.002, 0]];
-  const mid = (t: number) => { let i = 0; while (i < K.length - 2 && K[i + 1][0] < t) i++; const a = K[i], b = K[i + 1], u = ease((t - a[0]) / (b[0] - a[0])); return [1, 2, 3].map(k => a[k] + (b[k] - a[k]) * u); };
-  for (let j = 0; j <= H; j++) for (let i = 0; i <= G; i++) {
-    const t = j / H, a = i / G * Math.PI * 2, [w, d, z] = mid(t), low = 1 - ease((t - 0.2) / 0.6), fold = (Math.abs(Math.sin(a * 8 + noise(Math.cos(a) * 1.7, t * 1.6, Math.sin(a) * 1.7) * 2.6)) - 0.5) * (0.018 + 0.05 * low) * (t > 0.86 ? 0.25 : 1), back = Math.max(0, Math.cos(a)), veil = back * ease((0.9 - t) / 0.12) * ease((t - 0.3) / 0.25) * 0.05;
-    p.push(Math.sin(a) * (w + fold), t * TALL, Math.cos(a) * (d + fold + veil) + z); f.push(fold * 14);
-  }
-  for (let j = 0; j < H; j++) for (let i = 0; i < G; i++) { const a = j * (G + 1) + i, b = a + G + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
-  const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(p, 3)); g.setAttribute('fold', new Float32BufferAttribute(f, 1)); g.setIndex(ix); g.computeVertexNormals();
+  const TALL = 1.75, g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(9, 3)); g.setAttribute('normal', new Float32BufferAttribute(9, 3)); g.setAttribute('fold', new Float32BufferAttribute(3, 1)); // One empty triangle, until she is fetched.
   const m = new MeshBasicNodeMaterial({ fog: false }), h = positionLocal.y.div(TALL), sway = float(1).sub(h).pow(2), to = cameraPosition.sub(positionWorld).normalize(), face = normalWorld.dot(to).abs(), fo = attribute<'float'>('fold', 'float');
   m.positionNode = positionLocal.add(vec3(sin(time.mul(0.9).add(positionLocal.y.mul(3)).add(positionLocal.z.mul(4))).mul(0.03), 0, sin(time.mul(0.7).add(positionLocal.x.mul(5))).mul(0.03)).mul(sway));
   const heart = smoothstep(0.62, 0, h.sub(0.78).abs()), shape = normalWorld.y.mul(0.22).add(normalWorld.x.mul(0.2)).add(0.62).add(fo.mul(0.42));
   m.colorNode = mix(color(0xffc98a), color(0xfff3dc), heart).mul(shape.clamp(0.12, 1.4)).mul(heart.mul(1.15).add(0.5)).mul(mix(float(1.25), float(0.85), face)).mul(LIGHT.power); return new Mesh(g, m);
+}
+/** How far each point of the cloth stands out of its neighbours or lies in behind them, from -1 to 1: the depth of a fold, which no lamp is there to show. */
+function folds(g: BufferGeometry) {
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), ix = g.index!, N = p.count; let v = new Float32Array(N);
+  const near: Set<number>[] = Array.from({ length: N }, () => new Set()); for (let i = 0; i < ix.count; i += 3) for (let k = 0; k < 3; k++) { const a = ix.getX(i + k), b = ix.getX(i + (k + 1) % 3); near[a].add(b); near[b].add(a); }
+  for (let i = 0; i < N; i++) { let s = 0, l = 0; for (const q of near[i]) { const x = p.getX(i) - p.getX(q), y = p.getY(i) - p.getY(q), z = p.getZ(i) - p.getZ(q); s += x * n.getX(i) + y * n.getY(i) + z * n.getZ(i); l += Math.hypot(x, y, z); } v[i] = l ? s / l : 0; }
+  for (let r = 0; r < 3; r++) v = v.map((x, i) => { let s = x, k = 1; for (const q of near[i]) { s += v[q]; k++; } return s / k; });
+  g.setAttribute('fold', new Float32BufferAttribute(v.map(x => Math.max(-1, Math.min(1, x * 5))), 1)); return g;
 }
 /** Air that has caught her light. */
 function halo(size: number, k: number) {
@@ -55,7 +55,8 @@ function flower() {
 /** The two things Canto 2 needs that the wood has not: the place she came down to, and one flower. */
 export class Lawn {
   readonly root = new Group(); private field: Object3D; private she = lady(); private second = lady(); private airs = [halo(5.5, 0.5), halo(2.2, 0.35), halo(3.4, 0.4)]; private bloom = flower(); private turn = Math.PI / 2;
-  constructor(rand: () => number) { this.field = meadow(rand); this.field.position.set(LAWN.x, LAWN.y, LAWN.z); this.bloom.position.set(FLOWER.x, FLOWER.y, FLOWER.z); this.root.add(this.field, this.she, this.second, ...this.airs, this.bloom); this.tick(0, 0, null, new Vector3()); }
+  constructor(rand: () => number) { this.field = meadow(rand); this.field.position.set(LAWN.x, LAWN.y, LAWN.z); this.bloom.position.set(FLOWER.x, FLOWER.y, FLOWER.z); this.root.add(this.field, this.she, this.second, ...this.airs, this.bloom); this.tick(0, 0, null, new Vector3()); 
+    /* Lucy is the same figure the other way about. */ this.second.scale.set(-1, 1, 1); void loadKit().then(k => { const g = k.shapes.get('lady'); if (g) this.she.geometry = this.second.geometry = folds(g); }); }
   /** The second light comes to stand by the first from the shot in which Beatrice names it. */
   tick(t: number, dt: number, scene: OnScreen | null, cam: Vector3) {
     const n = (scene?.shot ?? 0) + (scene?.id === 'wood.ladies' ? LADIES : 0), on = (scene?.id === 'wood.errand' || scene?.id === 'wood.ladies') && n !== 13 && n !== 15, u = scene?.u ?? 0, two = on && n === 12; for (const o of [this.field, this.she, this.airs[0], this.airs[1]]) o.visible = on; this.second.visible = this.airs[2].visible = two;

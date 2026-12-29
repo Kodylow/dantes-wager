@@ -33,6 +33,7 @@ export function loadKit(): Promise<Kit> {
     jobs.push(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}kit.glb`).then(g => {
       g.scene.updateMatrixWorld(true); g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set((m.geometry.name || m.name || m.parent!.name).replace(/\./g, ''), plain(m)); });
     }, e => console.error('the trees of the wood could not be fetched', e)));
+    jobs.push(new GLTFLoader().loadAsync(`${DIR}beatrice.glb`).then(g => { g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set('lady', m.geometry); }); }, e => console.error('Beatrice could not be fetched', e)));
     await Promise.all(jobs); return { shapes };
   })();
 }
