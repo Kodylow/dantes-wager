@@ -1,16 +1,16 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
-import { WOOD } from '../../../levels/wood.ts';
-import { leopard, lion, wolf } from './beast.ts';
+import { TRUST, WOOD } from '../../../levels/wood.ts';
+import { leopard, lion, wolf, type Gait } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
-import { bark, flare, hill, sky, U } from './mat.ts';
+import { bark, flare, hill, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
 import type { Land } from './land.ts';
 import type { OnScreen } from '../types.ts';
 
 const ease = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }, damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-dt * k));
 /** Where the lion's weight is built, and half its height. */
-const LION = WOOD.forms.find(q => q.s.id === WOOD.lion)!.s.c, LION_H = 1.5;
+const LION_H = 1.5;
 /** The light of each region. The first whose test passes wins. */
 interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number }
 const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }) => boolean, Air][] = [
@@ -33,8 +33,8 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
 export class Life {
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private fill: HemisphereLight | AmbientLight | null = null;
-  private leo = leopard(); private leon = lion(); private she = wolf(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
-  private leoX = 0; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
+  private leo = leopard(); private leon = lion(); private she = wolf(); private grey = wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
+  private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
@@ -43,11 +43,13 @@ export class Life {
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
     for (const [w, h, a] of [[7, 7, 0], [1.1, 26, 0], [26, 1.1, 0], [0.8, 13, 0.785], [0.8, 13, -0.785]]) { const o = new Mesh(new PlaneGeometry(w, h).rotateZ(a), flare); this.star.add(o); }
-    this.root.add(this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
+    { const m = new Mesher(); m.surf(20, 14, (u, v) => { const a = u * 6.2832, b = (v - 0.5) * 3.1416, x = Math.cos(b) * Math.cos(a), y = Math.sin(b), z = -Math.cos(b) * Math.sin(a), r = 1.35 + fbm(x * 1.7, y * 1.7, z * 1.7) * 0.5; return [x * r, y * r, z * r]; }, (_u, _v, p) => [0x8d8170, 0.75 + noise(p[0] * 3, p[1] * 3, p[2] * 3) * 0.25], true); const g = m.build(); for (const i of [0, 1]) for (const n of [0, 1]) { const o = new Mesh(g, stone); o.castShadow = o.receiveShadow = true; this.root.add(o); this.boulders.set(`shed-${i}${n}`, o); } }
+    this.grey.root.scale.setScalar(2.1); this.grey.root.position.set(111, 26, -401.4); this.grey.root.rotation.y = Math.PI; this.grey.root.traverse(o => { const m = o as Mesh; if (m.isMesh) { m.material = stone; m.castShadow = true; } }); for (let i = 0; i < 40; i++) this.grey.update('sit', 0.1, 0);
+    this.root.add(this.grey.root, this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
     for (const f of WOOD.falls) { const o = land.falling.get(f.id)!, s = WOOD.forms.find(q => q.s.id === f.id)!.s; this.hinge(o, s.yaw, s.h.z, s.h.y, f.near, s.c.x - Math.sin(s.yaw) * s.h.z, s.c.z - Math.cos(s.yaw) * s.h.z, 1.45, false); }
     // Trees that come down across the banks overhead as the player runs beneath.
     const m = new Mesher(), pts: P3[] = []; for (let i = 0; i <= 8; i++) pts.push([noise(i, 0, 3) * 0.5, noise(i, 5, 3) * 0.3, 15 - i * 4]); m.tube(pts, t => 1.1 - t * 0.65, 10, 0x3b3128); for (let i = 0; i < 8; i++) limb(m, pts[4 + i % 5], [rand() - 0.5, rand() - 0.3, -0.5], 6, 0.3, rand, 2, 0x2c251f, 4); for (let i = 0; i < 9; i++) limb(m, [0, 0, 14.6], [rand() - 0.5, rand() - 0.5, 0.7], 3, 0.28, rand, 1, 0x3a2f26, 4);
-    const g = m.build(); for (let i = 0; i < 12; i++) { const a = along(22 + i * 40), sd = i % 2 ? 1 : -1, o = new Mesh(g, bark), yaw = Math.atan2(a.dx, a.dz) + sd * 1.5708 + (rand() - 0.5) * 0.5; o.castShadow = true; o.position.set(a.p[0], a.up + 0.9, a.p[2]); o.rotation.y = yaw; this.root.add(o); this.hinge(o, yaw, 14, 0.9, 30, a.p[0], a.p[2], 1.5, true); }
+    const g = m.build(); for (let i = 0; i < 12; i++) { const a = along(22 + i * 40); if (a.p[2] > -276 && a.p[2] < -250) continue; const sd = i % 2 ? 1 : -1, o = new Mesh(g, bark), yaw = Math.atan2(a.dx, a.dz) + sd * 1.5708 + (rand() - 0.5) * 0.5; o.castShadow = true; o.position.set(a.p[0], a.up + 0.9, a.p[2]); o.rotation.y = yaw; this.root.add(o); this.hinge(o, yaw, 14, 0.9, 30, a.p[0], a.p[2], 1.5, true); }
   }
   /** Hang `o` from its far foot so it can stand up and fall into place. */
   private hinge(o: Object3D, yaw: number, half: number, down: number, near: number, x: number, z: number, dur: number, decor: boolean) {
@@ -59,41 +61,66 @@ export class Life {
     this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 1 + near * 0.35; this.mount.scale.setScalar(big); this.mount.position.set(this.cam.x, this.cam.y - 58 * big, this.cam.z - 430); this.mount.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer'); this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
-    this.close(sim, jump ? 99 : dt); this.air(f, { fled, met }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
+    this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
+    this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
   }
   /** Thorns that shut a way draw down into the ground when it opens. */
-  private close(sim: Sim, dt: number) { for (const [id, o] of this.land.gates) { const open = sim.hidden.has(id); if (dt > 9) o.scale.y = open ? 0 : 1; else o.scale.y = open ? Math.max(0, o.scale.y - dt / 2.6) : 1; o.visible = o.scale.y > 0.01 && Math.hypot(o.position.x - this.cam.x, o.position.z - this.cam.z) < 130; if (o.scale.y < 0.01) o.scale.y = 0.001; } }
+  private close(sim: Sim, dt: number) { for (const [id, o] of this.land.gates) { const open = sim.hidden.has(id); if (dt > 9) o.scale.y = open ? 0 : 1; else o.scale.y = open ? Math.max(0, o.scale.y - dt / (id.startsWith('wall') ? 0.45 : 2.6)) : 1; o.visible = o.scale.y > 0.01 && Math.hypot(o.position.x - this.cam.x, o.position.z - this.cam.z) < 130; if (o.scale.y < 0.01) o.scale.y = 0.001; } }
+  /** Boughs where the sim has them; each crown's dead bough falls once, and its light stays. */
+  private glade(sim: Sim, dt: number) {
+    const near = (x: number, z: number, d: number) => Math.hypot(x - this.cam.x, z - this.cam.z) < d;
+    for (const c of WOOD.crowns) { const o = this.land.gates.get(c[0])!; o.visible = o.scale.y > 0.01 && near(o.position.x, o.position.z, 75); }
+    for (const m of sim.movers) { const o = this.land.boughs.get(m.solid); if (o) { o.position.set(m.c.x, m.c.y, m.c.z); o.visible = near(m.c.x, m.c.z, 90); } }
+    for (const [id, o] of this.land.boughs) if (id.startsWith('step')) { const gone = sim.hidden.has(id), k = sim.crumbling.get(id) ?? 0; o.visible = !gone && near(o.position.x, o.position.z, 60); o.rotation.z = k ? Math.sin(k * 40) * 0.04 : 0; }
+    for (const [id, o] of this.boulders) { const m = sim.movers.find(q => q.mover.id === id)!; o.visible = near(m.c.x, m.c.z, 110); o.position.set(m.c.x, m.c.y, m.c.z); o.rotation.x = m.travel / 1.3; }
+    for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); c.leak.visible = !open && near(86, -250, 80) && this.cam.y < 45; }
+  }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
-    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, 1.62 / a.d));
+    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.1 : 1.62) / a.d));
     if (!this.scene) return; const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if ((o as Mesh).isMesh && [-10, -8, -6].includes(o.renderOrder)) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) this.sun ??= o; if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) this.sun.intensity = damp(this.sun.intensity, a.sun * 2.1, k, dt); if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 2.6, k, dt);
   }
   private beasts(t: number, dt: number, f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, sim: Sim) {
-    // The leopard: "never moved she from before my face" (1.34).
-    const L = this.leo, want = Math.max(-7.5, Math.min(7.5, s.on('leopard') ? Math.sin(t * 0.45) * 4 : f.x)), v = Math.max(-1, Math.min(1, (want - this.leoX) * 1.2)) * 3.4; L.root.visible = f.z > -262 && f.x < 60 && !s.fled; if (Math.abs(want - this.leoX) > 0.15) this.leoX += v * dt;
-    const held = s.on('leopard') && this.shot?.shot === 1; if (held) this.leoX = 1.4; const go = !held && Math.abs(v) > 0.7, yaw = go ? (v > 0 ? -Math.PI / 2 - 0.25 : Math.PI / 2 + 0.25) : held ? Math.PI + 0.95 : Math.PI; L.root.rotation.y = damp(L.root.rotation.y < 0 && yaw === Math.PI ? L.root.rotation.y + 2 * Math.PI : L.root.rotation.y, yaw, 5, dt); L.root.position.set(this.leoX, 17.5, -210.6); L.update(go ? 'prowl' : 'crouch', dt, t, Math.abs(v) / 2.3, go ? (v > 0 ? 0.9 : -0.9) : 0);
-    // The lion: his breath is the wind in the ravine (1.48), so he roars exactly when it blows.
-    const N = this.leon, at = N.root.position, M = sim.movers.find(m => m.id === 'lion')!; N.root.visible = f.z < -330 && f.x > 0 && !s.fled; const blow = sim.level.winds.some(w => sim.blowing(w));
-    if (N.root.visible) {
-      const path = M.mover.path, x = M.c.x - LION.x, z = M.c.z - LION.z, leg = path.reduce((b, p, i) => Math.hypot(p.x - x, p.z - z) < Math.hypot(path[b].x - x, path[b].z - z) ? i : b, 0), next = path[(leg + 1) % path.length], going = Math.hypot(M.vel.x, M.vel.z) > 1, home = Math.hypot(x, z) < 0.5;
-      const dx = going ? M.vel.x : next.x - x, dz = going ? M.vel.z : next.z - z, yaw = M.on && !home ? Math.atan2(-dx, -dz) : Math.PI + Math.max(-0.5, Math.min(0.5, (f.x - 86) * 0.02)), turn = Math.atan2(Math.sin(yaw - N.root.rotation.y), Math.cos(yaw - N.root.rotation.y));
-      const u = Math.max(0, Math.min(1, (27 - (M.c.y - LION_H)) / 7)); at.set(M.c.x, M.c.y - LION_H + Math.sin(u * Math.PI) * 3.4, M.c.z); N.root.rotation.y += turn * (1 - Math.exp(-dt * 7));
-      N.update(s.on('lion') ? (t % 5 > 2.6 ? 'roar' : 'stand') : going ? 'run' : M.on && !home ? 'crouch' : blow ? 'roar' : 'stand', dt, t, going ? 2.6 : 0);
+    // The leopard: "never moved she from before my face" (1.34). On the ledges she keeps level with you, springs, and then walks the last log herself.
+    const L = this.leo, at0 = L.root.position, walk = sim.movers.find(m => m.id === 'leopard-walk')!, hunting = s.seen('leopard') && !s.on('leopard') && f.x > 9 && f.z < -176 && f.y > 8; L.root.visible = f.z > -262 && f.x < 60 && !s.fled;
+    if (hunting) {
+      const blow = sim.strikes[sim.strikes.length - 1]; if (blow && blow !== this.blow) { this.blow = blow; this.spring = { from: at0.clone(), to: new Vector3(blow.p.x, blow.p.y, blow.p.z), t: 0, dur: blow.dur }; }
+      const q = this.spring, home = new Vector3(Math.max(23, Math.min(49, f.x + 1)), 17.4, -211.8); let yaw = Math.atan2(-(f.x - at0.x), -(f.z - at0.z)), gait: Gait = 'crouch', pace = 0;
+      if (q) { q.t += dt; const back = q.t > q.dur + 0.45, u = back ? Math.min(1, (q.t - q.dur - 0.45) / 0.75) : Math.min(1, Math.max(0, q.t / q.dur - 0.35) / 0.65), a = back ? q.to : q.from, b = back ? home : q.to; at0.lerpVectors(a, b, u); at0.y += Math.sin(u * Math.PI) * 4; if (u > 0 && u < 1) { yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); gait = 'run'; pace = 1.2; } if (back && u >= 1) this.spring = null; }
+      else if (walk.on) { const go = Math.hypot(walk.vel.x, walk.vel.z) > 0.6; at0.lerp(new Vector3(walk.c.x, walk.c.y - 0.9, walk.c.z), 1 - Math.exp(-dt * 12)); if (go) { yaw = Math.atan2(-walk.vel.x, -walk.vel.z); gait = 'prowl'; pace = 1.7; } }
+      else { const d = home.clone().sub(at0), far = d.length(); at0.addScaledVector(d, Math.min(1, dt * (far > 12 ? 5 : 3))); if (Math.abs(d.x) > 0.8) { yaw = d.x > 0 ? -Math.PI / 2 : Math.PI / 2; gait = 'prowl'; pace = 1.4; } }
+      L.root.rotation.y += Math.atan2(Math.sin(yaw - L.root.rotation.y), Math.cos(yaw - L.root.rotation.y)) * (1 - Math.exp(-dt * 8)); L.update(gait, dt, t, pace); this.leoX = 7;
+    } else {
+      this.spring = null; const want = Math.max(-7.5, Math.min(7.5, s.on('leopard') ? Math.sin(t * 0.45) * 4 : f.x)), v = Math.max(-1, Math.min(1, (want - this.leoX) * 1.2)) * 3.4; if (Math.abs(want - this.leoX) > 0.15) this.leoX += v * dt;
+      const held = s.on('leopard') && this.shot?.shot === 1; if (held) this.leoX = 1.4; const go = !held && Math.abs(v) > 0.7, yaw = go ? (v > 0 ? -Math.PI / 2 - 0.25 : Math.PI / 2 + 0.25) : held ? Math.PI + 0.95 : Math.PI; L.root.rotation.y = damp(L.root.rotation.y < 0 && yaw === Math.PI ? L.root.rotation.y + 2 * Math.PI : L.root.rotation.y, yaw, 5, dt); at0.set(this.leoX, 17.5, -210.6); L.update(go ? 'prowl' : 'crouch', dt, t, Math.abs(v) / 2.3, go ? (v > 0 ? 0.9 : -0.9) : 0);
     }
-    this.hunt(t, dt, sim, s);
+    // The lion: his breath is the wind in the ravine (1.48), so he roars exactly when it blows. He is wherever his last charge has him.
+    const N = this.leon, at = N.root.position; N.root.visible = f.z < -330 && f.x > 0 && !s.fled; const blow = sim.level.winds.some(w => sim.blowing(w));
+    if (N.root.visible) {
+      const id = [...WOOD.lions].reverse().find(q => sim.movers.find(m => m.id === q)!.on) ?? WOOD.lions[0], M = sim.movers.find(m => m.id === id)!, built = WOOD.forms.find(q => q.s.id === M.solid)!.s.c, top = built.y - LION_H, y = M.c.y - LION_H;
+      const path = M.mover.path, x = M.c.x - built.x, z = M.c.z - built.z, leg = path.reduce((b, p, i) => Math.hypot(p.x - x, p.z - z) < Math.hypot(path[b].x - x, path[b].z - z) ? i : b, 0), next = path[(leg + 1) % path.length], going = Math.hypot(M.vel.x, M.vel.z) > 1, high = y > 25.5;
+      const toMe = Math.atan2(-(f.x - M.c.x), -(f.z - M.c.z)), yaw = going ? Math.atan2(-M.vel.x, -M.vel.z) : high || !M.on ? toMe : Math.atan2(-(next.x - x), -(next.z - z)), turn = Math.atan2(Math.sin(yaw - N.root.rotation.y), Math.cos(yaw - N.root.rotation.y));
+      const u = Math.max(0, Math.min(1, (top - y) / (top - 20))); at.set(M.c.x, y + Math.sin(u * Math.PI) * 3.4, M.c.z); N.root.rotation.y += turn * (1 - Math.exp(-dt * 7));
+      N.update(s.on('lion') ? (t % 5 > 2.6 ? 'roar' : 'stand') : going ? 'run' : high ? (blow ? 'roar' : 'stand') : 'crouch', dt, t, going ? 2.6 : 0);
+    }
+    this.hunt(t, dt, sim, s, f);
   }
   /** The she-wolf comes over the crest by degrees, then runs down whoever flees: she is drawn exactly where the chase has her. */
-  private hunt(t: number, dt: number, sim: Sim, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }) {
+  private hunt(t: number, dt: number, sim: Sim, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, f: { x: number; z: number }) {
     const W = this.she, r = W.root; r.visible = true; this.gap = 99; r.scale.setScalar(6);
     if (s.on('wolf')) { // First the light alone; then she tops the rise behind it.
       const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = q < 1 ? -600 : q < 2 ? -596 + ease(q - 1) * 12 : q < 3 ? -584 + (q - 2) : q < 4 ? -583 + (q - 3) * 3.5 : -579.5, moving = q < 2.6 || q > 3 && q < 4; r.visible = q >= 1; r.position.set(4, 76 - Math.max(0, -588 - z) * 0.75, z); r.rotation.y = Math.PI; W.update(moving ? 'prowl' : 'crouch', dt, t, 0.3); return;
     }
+    if (s.on('ahead')) { const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = -239 - q * 6.5, w = (-236 - z) / 18; r.scale.setScalar(4.6); r.position.set(-49.3 - 4.2 * w, Math.min(25.5, 21.8 + 3.6 * w), z); r.rotation.y = 0.23; W.update('prowl', dt, t, 0.5); return; }
     if (s.met || s.on('virgil')) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
-    const c = sim.chases[0]; if (!c?.on) { r.visible = false; return; }
+    // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
+    const c = sim.chases.find(q => q.on);
+    if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
+    if (!c) { r.visible = false; return; }
     this.gap = c.u - c.s; r.scale.setScalar(4.2); const jump = Math.hypot(r.position.x - c.p.x, r.position.z - c.p.z) > 14, turn = Math.atan2(Math.sin(c.yaw - r.rotation.y), Math.cos(c.yaw - r.rotation.y));
     if (jump) { r.position.set(c.p.x, c.p.y, c.p.z); r.rotation.y = c.yaw; } else { r.position.x = damp(r.position.x, c.p.x, 14, dt); r.position.z = damp(r.position.z, c.p.z, 14, dt); r.position.y = damp(r.position.y, c.p.y, 7, dt); r.rotation.y += turn * (1 - Math.exp(-dt * 6)); }
-    W.update('run', dt, t, 1.9);
+    const slow = c.id === 'wolf-ahead' || c.id === 'wolf-up'; W.update(slow ? 'prowl' : 'run', dt, t, slow ? 0.6 : 1.9);
   }
   /** Trees stand until the flight reaches them, then come down in front of the player. */
   private fall(f: { x: number; y: number; z: number }, dt: number, fled: boolean, jump: boolean) {
@@ -103,9 +130,12 @@ export class Life {
   /** Virgil goes ahead, and waits. "Then he moved on, and I behind him followed." (1.136) */
   private lead(t: number, dt: number, f: { x: number; y: number; z: number }, met: boolean, sworn: boolean, sim: Sim, jump: boolean) {
     const g = this.guide; g.visible = met && !sim.cutscene; if (!g.visible) return; if (this.scene && g.parent !== this.scene) this.scene.add(g); const max = sworn ? 111.5 : 70, to = Math.min(max, Math.max(this.guideP.z, f.z + 7)), sp = Math.min(6.5, Math.max(0, to - this.guideP.z) * 2); if (jump) this.guideP.z = Math.max(this.guideP.z, Math.min(max, to)); this.guideP.z += sp * dt; const z = this.guideP.z;
-    g.position.set(Math.sin(z * 0.08) * 1.2, z < 42.4 ? 0 : z > 100 ? -9 : -9 * (z - 42.4) / 57.6, z); g.rotation.y = damp(g.rotation.y, sp > 0.5 ? Math.PI : 0.25, 4, dt); this.virgil.pose('stand', this.clock += Math.min(dt, 0.1));
+    const [gx, gy] = tread(z); g.position.set(gx, gy, z); g.rotation.y = damp(g.rotation.y, sp > 0.5 ? Math.PI : 0.25, 4, dt); this.virgil.pose('stand', this.clock += Math.min(dt, 0.1));
   }
 }
+/** Where Virgil walks: down the slope, then from one sound bough to the next. */
+const WALK: [number, number, number][] = [[42.4, 0, 0], [78, 0, -5.4], ...TRUST.map(([z, y, c]) => [z, c * 3.9, y] as [number, number, number]), [98.5, 0, -8.8], [101, 0, -9]];
+function tread(z: number): [number, number] { if (z <= 42.4) return [Math.sin(z * 0.08) * 1.2, 0]; let i = 0; while (i < WALK.length - 2 && WALK[i + 1]![0] < z) i++; const a = WALK[i]!, b = WALK[i + 1]!, u = Math.min(1, (z - a[0]) / (b[0] - a[0])); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u + (z > 78 && z < 98 ? Math.sin(u * Math.PI) * 0.3 : 0)]; }
 /** Far shoulders in the light, foot in the dark. Built once, never approached. */
 function mountain() {
   const m = new Mesher(), H = 235, ridge = (x: number, z: number) => {

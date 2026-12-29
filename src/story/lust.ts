@@ -14,11 +14,21 @@ const minos: Scene = {
   id: 'lust-minos', canto: 'Canto V', teach: { point: 'Judgement here is exact: the soul tells everything, and the tail counts the circles.', source: 'Inferno 5.4–12; https://www.theascent.io/p/the-spiritual-harm-of-lust (free preview)' },
   shots: [
     { dur: 7, from: V(9, -24, -84), to: V(6, -27, -90), look: V(-6, -36, -140), lookTo: V(M.x, -27, M.z), fov: 54, cast: court, line: say('dante', 4, 5, 'There standeth Minos horribly, and snarls; Examines the transgressions at the entrance;') },
-    { dur: 6.5, from: V(-6, -56, -92), to: V(-8, -56, -97), look: V(M.x, -44, M.z), lookTo: V(M.x, -41, M.z), fov: 62, line: say('dante', 13, 14, 'Always before him many of them stand; They go by turns each one unto the judgment;') },
+    { dur: 6.5, from: V(0, -56, -94), to: V(-1, -56, -99), look: V(M.x + 1, -44, M.z), lookTo: V(M.x, -41, M.z), fov: 62, line: say('dante', 13, 14, 'Always before him many of them stand; They go by turns each one unto the judgment;') },
     { dur: 7, from: V(34, -30, -138), to: V(32, -25, -134), look: V(14, -32, -150), lookTo: V(13, -27, -150), fov: 46, line: say('dante', 11, 12, 'Girds himself with his tail as many times As grades he wishes it should be thrust down.') },
     { dur: 7.5, from: V(M.x + 9, -14, M.z - 19), to: V(M.x + 8, -15, M.z - 16), look: V(-1, -31, -98), fov: 44, cast: court, line: say('minos', 19, 20, 'Look how thou enterest, and in whom thou trustest; Let not the portal’s amplitude deceive thee.') },
     { dur: 5.5, from: V(3.2, -31.9, -94.2), to: V(2.6, -32.1, -94.8), look: V(-5.4, -30.4, -118), fov: 54, cast: court, line: say('virgil', 21, 22, 'Why criest thou too? Do not impede his journey fate-ordained;') },
     { dur: 6.5, from: V(-1, -31.4, -91.4), to: V(-1, -30.6, -90), look: V(M.x, -28, M.z), fov: 50, cast: [court[0], { ...court[1], pose: 'point' }], line: say('virgil', 23, 24, 'It is so willed there where is power to do That which is willed; and ask no further question.') },
+  ],
+};
+
+// The slow road, under the lip of the gallery: near enough to the queue to hear it.
+const under: Cast[] = [{ who: 'dante', p: V(5.6, -41.6, -114.4), yaw: 2.2 }];
+const judged: Scene = {
+  id: 'lust-judged', canto: 'Canto V', teach: { point: 'Nobody accuses them. Each soul says the whole of it aloud, and that is the trial.', source: 'Inferno 5.7–15' },
+  shots: [
+    { dur: 7, from: V(9.6, -38.4, -118.4), to: V(9, -38.6, -117.8), look: V(-4, -52, -104), fov: 58, cast: under, line: say('dante', 7, 8, 'I say, that when the spirit evil-born Cometh before him, wholly it confesses;') },
+    { dur: 6.5, from: V(3, -52, -116), to: V(2, -50, -118), look: V(M.x, -50, -140), lookTo: V(M.x, -40, M.z), fov: 60, line: say('dante', 15, 15, 'They speak, and hear, and then are downward hurled.') },
   ],
 };
 
@@ -98,5 +108,5 @@ const settle = (c: Scene): Scene => ({ ...c, shots: c.shots.map(q => {
   if (!q.line) return q; const low = (l: V3, f: V3) => ({ ...l, y: l.y - 0.17 * Math.tan((q.fov ?? 42) * Math.PI / 360) * Math.hypot(l.x - f.x, l.y - f.y, l.z - f.z) });
   return { ...q, look: low(q.look, q.from), lookTo: low(q.lookTo ?? q.look, q.to ?? q.from) };
 }) });
-const scenes: Scene[] = [minos, storm, semiramis, francesca, book].map(settle);
+const scenes: Scene[] = [minos, judged, storm, semiramis, francesca, book].map(settle);
 export default scenes;

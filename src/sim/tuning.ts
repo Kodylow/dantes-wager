@@ -13,7 +13,7 @@ export const T = {
   parryRest: 0.4, parryStale: 0.07,
   /** `cancel`: next cut. `guard`: parry or dodge, as soon as the cut has landed. */
   attack: [{ dur: 0.44, hit: 0.15, dmg: 14, cancel: 0.25, guard: 0.16 }, { dur: 0.44, hit: 0.15, dmg: 16, cancel: 0.25, guard: 0.16 }, { dur: 0.66, hit: 0.26, dmg: 30, cancel: 0.46, guard: 0.38 }],
-  /** After this many deaths, each further one takes `per` off every enemy blow, down to `least`. Once no more than `guard` of a blow lands, foes no longer turn cuts aside. Each checkpoint reached forgives one death. */
+  /** After this many deaths, each further one takes `per` off every enemy blow and all falling fire, down to `least`. Once no more than `guard` of a blow lands, foes no longer turn cuts aside. Each checkpoint reached forgives one death. */
   pity: { after: 1, per: 0.18, least: 0.25, guard: 0.65 },
   /** A jump pressed this long before a following gust waits for it. */
   gather: 0.4,
@@ -27,7 +27,9 @@ export const T = {
   /** An umbra facing you turns cuts aside and a hound slips them (by `slip` metres); after `hits` of them they answer at once. `armour`: share of damage taken once their own blow has begun. */
   guard: { chip: 0.15, hits: 2, arc: 1.4, slip: 1.5, armour: 0.5 },
   /** Seconds an opened foe reels after each kind of blow; after `max` blows it slips away. */
-  reel: { cut: 0.42, finisher: 0.3, riposte: 0.75, max: 3 },
+  reel: { cut: 0.42, finisher: 0.3, riposte: 0.75, max: 2 },
+  /** An umbra that has been cut breaks off while another covers it: for `secs` it does not take a turn and comes no nearer than `room` metres further out than usual. It gives ground at `speed` for the first `back` seconds only, so a fight never drifts into the next one. Knock on its guard and it still answers. */
+  wary: { secs: 6, back: 0.8, room: 2.2, speed: 4.6 },
   riposte: { umbra: 34, brute: 60, archer: 60, hound: 40 },
   /** Share of damage a brute takes when it is not recovering; health at which it starts to swing twice; what its blow does to its own side. */
   brute: { hide: 0.3, rage: 100, again: 0.35, bystander: 40 },
@@ -35,7 +37,7 @@ export const T = {
   hp: 100, regenDelay: 5, regen: 9, senseR: 40,
   ire: { clean: 2, swing: 5, whiff: 7, blocked: 10, hurt: 12, parry: 55, evade: 0.35, idle: 5, sullen: 15, low: 35, high: 78, wrathDur: 5 },
   enemy: {
-    umbra: { hp: 165, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
+    umbra: { hp: 145, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
     brute: { hp: 200, r: 0.65, speed: 3.1, reach: 2.9, dmg: 26, windup: 0.95, recover: 1.1, unblockable: true, sight: 15 },
     archer: { hp: 36, r: 0.4, speed: 3, reach: 18, dmg: 12, windup: 0.95, recover: 1.5, unblockable: false, sight: 26 },
     hound: { hp: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
@@ -47,7 +49,11 @@ export const T = {
   cold: { sprint: 0.3, attack: 0.55, assist: 0.8, slow: 0.4, thaw: 0.25, fade: 0.1 },
   /** Below this headroom under something closing on you, you are crushed. */
   crush: 1.1,
+  /** Riding a stream of air. `reach`: how far beyond its edge a press on the ground takes hold. `lean`: speed across it. `sticky`: how much nearer another stream must be to take you. `head`: cosine beyond which stone is met head on. */
+  fly: { radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
+  /** A press this long after a gust has died still counts as made on it. */
+  lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
-  rhythm: { first: 0.7, beat: 0.5, lull: 0.95, vary: 0.8, pairOf3: 0.5, pairOf2: 0.25, behind: 2, view: 1.9, wrath: 0.5, spread: 1.15 },
+  rhythm: { first: 0.7, beat: 0.5, lull: 1.2, vary: 0.8, pairOf3: 0.5, pairOf2: 0.25, behind: 2, view: 1.9, wrath: 0.5, spread: 1.15 },
 } as const;

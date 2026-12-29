@@ -13,7 +13,7 @@ import { cite, EPIGRAPH } from './verses.ts';
 const el = (cls: string, p: HTMLElement, attrs: Record<string, string> = {}) => { const d = h('div', { class: cls, ...attrs }); p.append(d); return d; };
 const DEATH: Record<DeathCause, [string, string]> = {
   '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Look for a ledge, and hold sprint to reach it.'], blow: ['Struck down', 'Parry as the pale ring closes. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
-  burn: ['Burned', 'The fire gives warning before it comes.'], mire: ['The mire closed over you', 'Never stand still in it.'], caught: ['Overtaken', 'Do not look back. Run.'],
+  burn: ['Burned', 'The fire gives warning before it comes.'], mire: ['The mire closed over you', 'Never stand still in it.'], gaze: ['You were seen', 'Keep stone between you and those eyes.'], caught: ['Overtaken', 'Do not look back. Run.'],
 };
 const LOST: Record<Verb, [string, string]> = { sprint: ['You can no longer run.', 'You can run again.'], attack: ['Your sword arm is taken from you.', 'You can strike again.'], assist: ['Your sure leap is gone. Judge the gap yourself.', 'Your leap is sure again.'], jump: ['You can no longer jump.', 'You can jump again.'], parry: ['You can no longer parry.', 'You can parry again.'], dodge: ['You can no longer dodge.', 'You can dodge again.'], climb: ['Your hands will not hold.', 'You can climb again.'], sense: ['Your sight is clouded.', 'Your sight is clear again.'] };
 /** Seconds each passing thing stays. */
@@ -57,6 +57,9 @@ export class Hud {
   private key(a: ControlAction, or = '') { return h('kbd', {}, this.label(a) || or); }
   /** Black, with words on it if there is something to wait for. */
   cover(on: boolean, text = '') { this.curtain.replaceChildren(...(text ? [art('rule', rule()), h('p', { role: 'status' }, text)] : [])); this.curtain.classList.toggle('on', on); }
+
+  /** How much of what a level needs has come, 0 to 1, under the words on the black. */
+  progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
     if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }

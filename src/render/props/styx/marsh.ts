@@ -1,5 +1,5 @@
 import { CylinderGeometry, Group, InstancedMesh, LatheGeometry, Mesh, Object3D, PlaneGeometry, PointLight, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector2, type BufferGeometry, type Material } from 'three/webgpu';
-import level from '../../../levels/styx.ts';
+import level, { SEA } from '../../../levels/styx.ts';
 import { ID, noise, Soup, V } from './build.ts';
 import { bodyMat, reekMat, flameMat, ironMat, mistMat, murkMat, shades, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
 import { shade } from './bodies.ts';
@@ -8,7 +8,7 @@ import type { Cue } from './cue.ts';
 
 type Rand = () => number;
 /** Distance in plan from the nearest solid that stands out of the water. */
-const clearOf = (x: number, z: number) => { let d = 99; for (const s of level.solids) if (s.c.y + s.h.y > -1) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(x - s.c.x) - s.h.x), Math.max(0, Math.abs(z - s.c.z) - s.h.z))); return z < -222 && z > -366 ? Math.min(d, Math.max(0, Math.abs(x - 12) - 6)) : d; };   // the last part keeps the boat's course open
+const clearOf = (x: number, z: number) => { let d = 99; for (const s of level.solids) if (s.c.y + s.h.y > -1) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(x - s.c.x) - s.h.x), Math.max(0, Math.abs(z - s.c.z) - s.h.z))); return z < -222 && z > -256 - SEA ? Math.min(d, Math.max(0, Math.abs(x - 15) - 10)) : d; };   // the last part keeps the boat's course open
 const still = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = shadow; return o; };
 export function many(g: BufferGeometry, m: Material, at: [number, number, number, number, number][], shadow = false) { const o = new InstancedMesh(g, m, at.length), d = new Object3D(); at.forEach(([x, y, z, yaw, s], i) => { d.position.set(x, y, z); d.rotation.y = yaw; d.scale.setScalar(s); d.updateMatrix(); o.setMatrixAt(i, d.matrix); }); o.castShadow = shadow; o.receiveShadow = true; o.computeBoundingSphere(); if (o.boundingSphere) o.boundingSphere.radius += 3; return o; }
 
@@ -33,7 +33,7 @@ export function marsh(r: Rand, cue: Cue): Group {
 
   // Reeds, stakes and drowned rigging along the road, so the water has a scale.
   const reeds = new Soup(), junk = new Soup();
-  for (let i = 0; i < 780; i++) { const x = -70 + r() * 200, z = -28 - r() * 335, d = clearOf(x, z); if (d < 1.2 || d > 13 || noise(x * 0.09, 2, z * 0.09) < 0.5) continue; for (let j = 0; j < 7; j++) { const a = V(x + r() * 1.3, -0.2, z + r() * 1.3), h = 0.7 + r() * 1.5, q = a.clone().add(V((r() - 0.5) * 0.6, h * 0.7, (r() - 0.5) * 0.6)); reeds.bar(a, q, 0.018, 0.014, 0xa3977a, 0.7 + r() * 0.5, 3); reeds.bar(q, q.clone().add(V((r() - 0.5) * 0.9, h * (r() * 0.5 - 0.12), (r() - 0.5) * 0.9)), 0.014, 0.003, 0xa3977a, 0.7, 3); } }
+  for (let i = 0; i < 780; i++) { const x = -70 + r() * 200, z = -28 - r() * 375, d = clearOf(x, z); if (d < 1.2 || d > 13 || noise(x * 0.09, 2, z * 0.09) < 0.5) continue; for (let j = 0; j < 7; j++) { const a = V(x + r() * 1.3, -0.2, z + r() * 1.3), h = 0.7 + r() * 1.5, q = a.clone().add(V((r() - 0.5) * 0.6, h * 0.7, (r() - 0.5) * 0.6)); reeds.bar(a, q, 0.018, 0.014, 0xa3977a, 0.7 + r() * 0.5, 3); reeds.bar(q, q.clone().add(V((r() - 0.5) * 0.9, h * (r() * 0.5 - 0.12), (r() - 0.5) * 0.9)), 0.014, 0.003, 0xa3977a, 0.7, 3); } }
   g.add(still(reeds.geometry(), woodMat, false));
   // Wrecks nobody will reach: ribs, masts, rags of sail. Placed clear of every leap.
   const wreck = (x: number, z: number, yaw: number, L: number, lean: number) => {
@@ -44,15 +44,15 @@ export function marsh(r: Rand, cue: Cue): Group {
   };
   for (const [x, z, a, L, q] of [[-24, -74, 0.7, 26, 0.2], [90, -74, -0.5, 30, -0.25], [108, -112, 0.9, 24, 0.3], [-20, -132, 2.2, 34, -0.2], [118, -140, 0.3, 30, 0.2], [70, -212, 1.2, 32, -0.3], [-42, -178, 0.2, 28, 0.25], [-60, -226, 1.4, 30, 0.2], [48, -240, 0.6, 26, -0.2], [104, -205, 2, 28, 0.2], [8, -122, 1.1, 18, 0.35], [-16, -282, 0.5, 26, 0.3], [46, -296, 2.4, 32, -0.25], [-34, -322, 1.7, 28, 0.2], [58, -352, 0.9, 30, 0.25]]) wreck(x, z, a, L, q);
   // Masts and a broken stern over the hulls we do walk on.
-  for (const [x, y, z, h, dx, dz] of [[27, 1.7, -58, 15, -2, 1], [53, 1.7, -155, 12, 2, 0], [92, 4.5, -174, 19, -2, -1.5], [104.6, 4.5, -163, 14, 2.6, 1], [60, 4.6, -187.4, 13, -2, -1]]) { const a = V(x, y - 1, z), t = V(x + dx, y + h, z + dz); junk.bar(a, t, 0.24, 0.09, 0x6d5a4b, 0.85, 7); junk.bar(a.clone().lerp(t, 0.72).add(V(-3, 0.3, 0)), a.clone().lerp(t, 0.72).add(V(3, -0.4, 0)), 0.09, 0.07, 0x6d5a4b, 0.8, 5); junk.bar(t, V(x + 4, y, z + 2.4), 0.02, 0.02, 0x8d7f70, 0.7, 3); }
+  for (const [x, y, z, h, dx, dz] of [[27, 1.7, -58, 15, -2, 1], [53, 1.7, -155, 12, 2, 0], [60, 6.6, -187.4, 13, -2, -1]]) { const a = V(x, y - 1, z), t = V(x + dx, y + h, z + dz); junk.bar(a, t, 0.24, 0.09, 0x6d5a4b, 0.85, 7); junk.bar(a.clone().lerp(t, 0.72).add(V(-3, 0.3, 0)), a.clone().lerp(t, 0.72).add(V(3, -0.4, 0)), 0.09, 0.07, 0x6d5a4b, 0.8, 5); junk.bar(t, V(x + 4, y, z + 2.4), 0.02, 0.02, 0x8d7f70, 0.7, 3); }
   g.add(still(junk.geometry(), woodMat));
 
   // Wrath above the water: knots of them, each tearing the next (7.112–114).
   const wild: [number, number, number, number, number][][] = [[], [], []];
   const knot = (x: number, z: number, n: number, R: number) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * R, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (clearOf(px, pz) < 1.1 || Math.hypot(px - 60, pz + 113) < 30) continue; wild[i % 3 === 2 ? 1 : i % 3].push([px, -0.12 - r() * 0.5, pz, Math.atan2(px - x, pz - z) + (r() - 0.5) * 1.6, 0.95 + r() * 0.25]); } };
   knot(-13, -62, 26, 4.4); knot(-8, -220, 24, 3.6);
-  for (const [x, z] of [[1, -254], [24, -262], [-1, -272], [25, -284], [0, -300], [23, -312], [2, -322], [26, -334]]) knot(x, z, 7, 2.6);   // they crowd the course of the boat
-  for (let i = 0; i < 76; i++) { const x = -60 + r() * 180, z = -34 - r() * 340, d = clearOf(x, z); if (d > 3.5 && d < 26) knot(x, z, 4 + Math.floor(r() * 5), 1.8 + r()); }
+  for (const [x, z] of [[1, -254], [28, -262], [-1, -272], [29, -284], [-1, -300], [30, -312], [30, -327], [31, -358], [-2, -368], [27, -380], [1, -388]]) knot(x, z, 7, 2.6);   // they crowd the course of the boat
+  for (let i = 0; i < 76; i++) { const x = -60 + r() * 180, z = -34 - r() * 380, d = clearOf(x, z); if (d > 3.5 && d < 26) knot(x, z, 4 + Math.floor(r() * 5), 1.8 + r()); }
   // Cut into stretches of the road, so that only those near enough to be seen through the fog are drawn.
   wild.forEach((w, k) => { const mat = shades(0.2, 1.5), geo = shade(k === 2 ? 3 : k); for (let z = 0; z > -420; z -= 60) { const part = w.filter(q => q[2] <= z && q[2] > z - 60); if (!part.length) continue; const m = many(geo, mat, part); g.add(m); m.userData.tick = () => { m.visible = Math.abs(cue.z - (z - 30)) < 130; }; } });
 
@@ -64,7 +64,7 @@ export function marsh(r: Rand, cue: Cue): Group {
   const lamp = new PointLight(0xa9c0ae, 420, 34, 1.7); lamp.position.set(66, -1.2, -116); g.add(lamp);
   const inHold = new PointLight(0x93b2a4, 26, 9, 1.4); inHold.position.set(30, -2.4, -121); g.add(inHold);
   // The bubbles they make (7.119).
-  const at: [number, number, number, number, number][] = []; for (let i = 0; i < 360; i++) { const x = -20 + r() * 130, z = -30 - r() * 330; if (clearOf(x, z) > 0.6 && clearOf(x, z) < 9) at.push([x, 0, z, 0, 0.05 + r() * 0.13]); }
+  const at: [number, number, number, number, number][] = []; for (let i = 0; i < 360; i++) { const x = -20 + r() * 130, z = -30 - r() * 370; if (clearOf(x, z) > 0.6 && clearOf(x, z) < 9) at.push([x, 0, z, 0, 0.05 + r() * 0.13]); }
   for (let i = 0; i < 70; i++) at.push([24.6 + r() * 10.8, -5.07, -109 - r() * 21, 0, 0.05 + r() * 0.12]);
   const reek = new Mesh(new PlaneGeometry(12, 25.4).rotateX(-Math.PI / 2), reekMat); reek.position.set(30, -5.07, -119.8); reek.receiveShadow = true; g.add(reek);   // ankle deep, and it keeps what stops
   const bub = many(new SphereGeometry(1, 9, 5, 0, 6.3, 0, 1.6), waterMat, at), d = new Object3D(); g.add(bub); let turn = 0;
