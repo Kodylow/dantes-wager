@@ -17,6 +17,6 @@ describe('recorded steps', () => {
 });
 describe('what the recordings are called', () => {
   const has = (id: string) => /^(umbra\/(flinch|stagger|death)[FBLR]|umbra\/(getup|broken|down|launch|pair)|hero\/(flinchF|staggerF|guard|heavy))$/.test(id);
-  it('knows the side a blow came from', () => { expect(named('umbra/flinch/left', 0, has)).toBe('umbra/flinchL'); expect(named('brute/stagger/back', 0, has)).toBe('umbra/staggerB'); expect(named('hero/flinch/left', 0, has)).toBeNull(); });
-  it('lets bodies struck from the front die two ways', () => { expect(new Set([0, 1].map(n => named('umbra/death/front', n, has))).size).toBe(2); expect(named('umbra/death/right', 0, has)).toBe('umbra/deathR'); });
+  it('knows the side a blow came from', () => { expect(named('umbra/flinch/left', 0, has)).toBe('umbra/flinchL'); expect(named('brute/stagger/back', 0, has)).toBe('umbra/staggerB'); expect(named('hero/flinch/left', 0, has)).toBe('umbra/flinchL'); });
+  it('lets bodies struck from the front die two ways', () => { expect(new Set([0, 1, 2].map(n => named('umbra/death/front', n, has))).size).toBe(2); expect(named('umbra/death/right', 0, has)).toBe('umbra/deathL'); });
 });

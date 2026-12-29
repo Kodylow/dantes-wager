@@ -94,10 +94,19 @@ export class Audio {
       case 'dodge': me('dodge', { bus: 'sfx' }); break;
       case 'hit': { const o = s.enemies.find(x => x.id === e.target); at(e.heavy ? 'hit_heavy' : 'hit', { ref: 6 }); if (o?.spawn.kind === 'brute' && o.state !== 'stagger') at('clang', { ref: 6, db: -2 }); break; }
       case 'kill': at('kill', { ref: 6, db: P.state === 'move' ? -8 : 0 }); break;
+      case 'doom': {
+        if (e.phase === 'end') break; const big = (n: string, db: number, rate = 1) => mix.play(n, { bus: 'sfx', db, rate, wet: 1.6 }); if (e.phase === 'let') { mix.stun(0.5); big('horn', -4, 0.62); }
+        if (e.kind === 'wind') { big('gust', 9, 0.6); big('thunder', 2, 1.2); } if (e.kind === 'fire') { big('jet', 6, 0.7); big('burn', 4, 0.6); } if (e.kind === 'water') { big(e.phase === 'let' ? 'g_roar' : 'collide', 3, 0.55); big('splash_soft', 8, 0.5); }
+        if (e.kind === 'earth') { big('collapse', e.phase === 'fall' ? 9 : 4, e.phase === 'fall' ? 0.7 : 1); if (e.phase === 'fall') big('collide', 7, 0.6); } if (e.kind === 'ice') big(e.phase === 'fall' ? 'gust' : 'collide', e.phase === 'burst' ? 6 : 2, e.phase === 'burst' ? 1.3 : 1.1); break;
+      }
+      case 'unheard': me('verb_off', { bus: 'sfx', db: -6 }); break;
       case 'takedown': me('takedown', { bus: 'sfx', wet: 1.3 }); mix.stun(0.3); break;
       case 'parry': { this.streak = s.time - this.lastParry < 7 ? Math.min(this.streak + 1, CLIMB.length - 1) : 0; this.lastParry = s.time; mix.play('parry', { bus: 'sfx', rate: CLIMB[this.streak] * this.key, wet: 1.6, db: -this.streak * 0.4 }); mix.stun(0.4); break; }
       case 'hurt': me('hurt', { bus: 'sfx' }); break;
       case 'wrath': me('wrath', { bus: 'sfx', rate: 1, wet: 1.5 }); mix.stun(0.5); break;
+      case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
+      case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;
+      case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;
       case 'alert': at('alert', { ref: 8 }); break;
       case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); break; }
       case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;

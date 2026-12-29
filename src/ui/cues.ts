@@ -79,7 +79,7 @@ export class Cues {
   /** Life and poise of whoever was struck of late, is fixed on, or lies open to an end. Never more than three. */
   private read(s: Sim, eye: Eye | null, label: (a: ControlAction) => string, dt: number, at0: (e: Enemy) => V3) {
     const P = s.player, end = eye ? doomed(s) : null, judged = eye && P.state !== 'finish' ? s.fight.kneeling() : null, rank = (e: Enemy) => e === end || e === judged ? -2 : e.id === P.lock ? -1 : e.calm;
-    const of = !eye ? [] : s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'held' && e.state !== 'fall' && (e.calm < 3 || e.state === 'broken' || e.state === 'kneel' || e === end || e.id === P.lock)).sort((a, b) => rank(a) - rank(b)).slice(0, this.plates.length);
+    const of = !eye ? [] : s.enemies.filter(e => !e.common && e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'held' && e.state !== 'fall' && (e.calm < 3 || e.state === 'broken' || e.state === 'kneel' || e === end || e.id === P.lock)).sort((a, b) => rank(a) - rank(b)).slice(0, this.plates.length);
     // A plate stays with its foe, or the bars would jump between them.
     for (const p of this.plates) if (p.id && !of.some(e => e.id === p.id)) { p.id = ''; p.cls = p.el.className = 'foe'; }
     for (const e of of) {

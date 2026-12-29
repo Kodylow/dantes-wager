@@ -26,7 +26,7 @@ const measure = async seconds => {
   // Six frames go out between two screen refreshes, and three.js would draw the scene only for the first unless told that each is a new one.
   const done = () => gpu ? gpu.queue.onSubmittedWorkDone() : (settle(), Promise.resolve()), next = () => new Promise(requestAnimationFrame);
   const clear = () => { while (s.cutscene) s.endCutscene(); }; g.paused = false; clear();
-  g.frame(1 / 60); const t0 = performance.now(); await done(); const first = performance.now() - t0; let last = await next(); const gaps = [], cpu = [], cost = []; let calls = 0, tris = 0; const end = last + seconds * 1000;
+  const t0 = performance.now(); g.frame(1 / 60); await done(); const first = performance.now() - t0; let last = await next(); const gaps = [], cpu = [], cost = []; let calls = 0, tris = 0; const end = last + seconds * 1000;
   while (last < end) { clear(); const a = performance.now(); g.frame(Math.min(0.1, (gaps.at(-1) ?? 16.7) / 1000)); cpu.push(performance.now() - a); const i = g.info(); calls = Math.max(calls, i.calls); tris = Math.max(tris, i.tris); const t = await next(); gaps.push(t - last); last = t; }
   await done(); const stop = performance.now() + seconds * 500; while (performance.now() < stop) { clear(); const a = performance.now(); for (let k = 0; k < 6; k++) { g.r._nodes.nodeFrame.update(); g.frame(1 / 60); } await done(); cost.push((performance.now() - a) / 6); if (cost.length % 5 === 0) await next(); }
   const at = (l, q) => { const o = [...l].sort((x, y) => x - y); return o.length ? +o[Math.min(o.length - 1, Math.floor(o.length * q))].toFixed(2) : null; };

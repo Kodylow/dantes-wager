@@ -65,9 +65,11 @@ function paint(E: Env): MeshBasicNodeMaterial {
       const mass = r.oneMinus().add(n.sub(0.5).mul(1.1)).sub(u.mul(0.5)), dens = ramp(0.04, soft.clamp(0, 1).mul(0.75).add(0.42), mass).mul(ramp(1, 0.7, r));
       const cover = dens.mul(col.a).mul(ramp(0, 0.05, u)).mul(left.mul(1.8).min(1)).mul(lens).mul(ramp(-0.02, 0.45, positionWorld.y.sub(floor)));
       const lit = n.sub(shade).mul(2.4).add(0.6).clamp(0.12, 1.5), edge = mix(E.ambient, E.key, 0.5).mul(ramp(0.7, 1.4, lit).mul(0.16).mul(soft.clamp(0, 1).mul(-0.75).add(1))), smoke = vec4(mix(E.fog, col.rgb.mul(lit).add(edge), clear).mul(cover), cover);
-      // Flame stands upright: broad at the foot, licked to a point, with the noise running up through it.
-      const lick = noise().sample(vec2(uv().x.mul(0.3).add(seed.mul(9)), uv().y.mul(0.22).sub(u.mul(0.35)).add(seed.mul(4)))).r, girth = ramp(-1.05, -0.1, p.y).mul(ramp(1.05, -0.6, p.y)).mul(1.15), reach = girth.sub(p.x.add(lick.sub(0.5).mul(p.y.add(1)).mul(0.7)).abs()).add(lick.sub(0.55).mul(0.5));
-      const tongue = ramp(0, 0.6, reach).mul(ramp(1, 0.75, p.x.abs())).mul(ramp(0, 0.1, u)).mul(left).mul(lens).mul(clear).toVar(), flame = vec4(mix(col.rgb, vec3(1, 0.85, 0.6), tongue.mul(left).pow(3).mul(0.8)).mul(tongue).mul(col.a), tongue.mul(0.3));
+      // Flame is a rounded foot torn into tongues: broad noise bends it as it climbs, fine noise bites it from the edges and the tip, and what is left is coloured by its heat.
+      const v = uv().y, bend = noise().sample(vec2(uv().x.mul(0.16).add(seed.mul(9)), v.mul(0.2).sub(u.mul(0.5)).add(seed.mul(4)))).r.sub(0.5), bite = noise().sample(vec2(uv().x.mul(0.5).add(seed.mul(5)), v.mul(0.42).sub(u.mul(1.1)).add(seed.mul(2)))).r;
+      const girth = v.max(0.001).pow(0.4).mul(v.oneMinus().max(0.001).pow(0.9)).mul(1.15), reach = girth.sub(p.x.add(bend.mul(v).mul(2.2)).abs()).sub(bite.sub(0.38).max(0).mul(v.mul(2.2).add(0.7))).sub(u.mul(u).mul(0.45)).toVar();
+      const hot = ramp(0, 0.62, reach).mul(ramp(1, 0.8, p.x.abs())).mul(ramp(0, 0.12, u)).toVar(), tongue = ramp(0, 0.16, hot).mul(left.mul(2).min(1)).mul(lens).mul(clear).toVar();
+      const flame = vec4(col.rgb.mul(vec3(1, 0.5, 0.35)).mul(hot.mul(0.9).add(0.12)).add(vec3(1.5, 0.95, 0.42).mul(ramp(0.42, 1, hot).pow(1.6)).mul(left)).mul(tongue).mul(col.a), tongue.mul(hot).mul(0.35).mul(col.a.min(1)));
       // A spark burns white at the head and dies back to its colour. A flare is a four-point star.
       const heat = ramp(1, 0.1, p.y.abs()).mul(ramp(0, 0.9, uv().x)).mul(ramp(1, 0.93, uv().x)).mul(left.pow(0.7)).mul(col.a).mul(clear), spark = vec4(mix(col.rgb, vec3(1), ramp(0.55, 1, uv().x).mul(left).mul(0.6)).mul(heat), 0);
       const star = p.x.abs().mul(p.y.abs()).mul(26).add(1).reciprocal().pow(2).mul(ramp(1, 0.05, r)), flare = vec4(col.rgb.mul(star.add(ramp(0.7, 0, r).pow(2).mul(0.8))).mul(left.mul(left)).mul(col.a).mul(clear), 0);
