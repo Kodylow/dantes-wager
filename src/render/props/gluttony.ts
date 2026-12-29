@@ -59,6 +59,10 @@ function world(): Group {
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const z = N.z - 25 + i * 10, x = s * 25.6, h = 13 + 6 * r(); c.tube([[x, N.y, z], [x, N.y + 0.5, z], [x, N.y + 0.51, z], [x, N.y + h, z]], t => t < 0.4 ? 0.95 : 0.7, 12); const reach = 0.35 + r() * 0.4; c.tube(Array.from({ length: 12 }, (_, k) => { const a = k / 11 * reach * 1.57; return [x - s * (1 - Math.cos(a)) * 20, N.y + h + Math.sin(a) * 11, z] as P3; }), () => 0.42, 7); }
     for (const [x, z] of G.stubs) { c.lathe([N.x + x, -2.02, N.z + z], [0, 1, 0], [[1.15, 0], [1.05, 0.5], [0.75, 0.9]], 14, 0.9); c.tube([[N.x + x, -1.2, N.z + z], [N.x + x + 0.1, 0.6 + 2.5 * noise(x, 1, z), N.z + z]], () => 0.72, 14); }
     rubble(w, -14, N.y, N.z - 20, 14, 40, r); rubble(w, 15, N.y, N.z + 22, 12, 36, r); }
+  // The grate, drawn where the sim has it.
+  const gate = level.solids.find(q => q.id === 'grate')!, bars = new Soup(), lift = new Group();
+  { const x0 = gate.c.x - gate.h.x, y0 = gate.c.y - gate.h.y, y1 = gate.c.y + gate.h.y, z = gate.c.z; for (let i = 0; i < 9; i++) { const x = x0 + 0.3 + i * 0.6; bars.tube([[x, y0 - 0.05, z], [x, y0 + 0.4, z], [x + (r() - 0.5) * 0.05, (y0 + y1) / 2, z], [x, y1, z]], t => t < 0.05 ? 0.01 : 0.055, 6); }
+    for (let j = 0; j < 6; j++) bars.box([gate.c.x, y0 + 0.6 + j * 0.85, z + 0.05], gate.h.x, 0.05, 0.035); const o = new Mesh(bars.geometry(), M.iron()); o.castShadow = true; lift.add(o); g.add(lift); }
   // The dead. Thin in the hall, where the tables stand on them; then nothing else.
   const lie: Lying[][] = []; const put = (x: number, h: number, z: number, s = 1) => { const k = Math.floor(z / 40); (lie[-k] ??= []).push({ x, y: h + 0.05 - r() * 0.05, z, yaw: r() * 6.283, s: s * (0.92 + r() * 0.2), roll: (r() - 0.5) * 0.5, pose: Math.floor(r() * 4) }); };
   for (let i = 0; i < 210; i++) { const z = -52 - r() * 225, x = (r() * 2 - 1) * 30; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }
@@ -72,7 +76,7 @@ function world(): Group {
   // The way down, and the first gold.
   { const e = G.descent, h = y.in(M.gold, e.z - 40); for (let i = 0; i < 12; i++) heap(h, (r() - 0.5) * 40, e.y - 16, e.z - 38 - r() * 34, 4 + r() * 7, 2 + r() * 6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crag(y.in(M.rock, e.z), { id: 'c', c: { x: s * (20 + i * 1.5), y: e.y + 6 - i * 5, z: e.z - 8 - i * 14 }, h: { x: 5, y: 24, z: 9 }, yaw: 0 }); sheet(g, M.gold(), 0, e.y - 16, e.z - 58, 90, 74, 3, 1.6); const l = new PointLight(0xffb043, 380, 70, 1.8); l.position.set(0, e.y - 9, e.z - 40); g.add(l); }
   // One of them will sit up. Before and after, he is one of the prone.
-  { const [him] = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.04, z: G.ciacco.z, yaw: 0.9, s: 1.04, roll: 0.06, pose: 0 }]); g.add(him); g.userData.tick = ((_t, _dt, _s, on) => { him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
+  { const [him] = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.04, z: G.ciacco.z, yaw: 0.9, s: 1.04, roll: 0.06, pose: 0 }]); g.add(him); g.userData.tick = ((_t, _dt, sim, on) => { lift.position.y = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y; him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
   g.add(hail()); y.into(g); g.add(weather('rain', 5200, r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
 }
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */

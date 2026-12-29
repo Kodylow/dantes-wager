@@ -9,9 +9,16 @@ const placed = (x: number, y: number, z: number) => { const s = new Sim({ ...glu
 describe('gluttony', () => {
   it('is finished by the expert on 20 seeds', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(gluttony, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });
   it('is no trap for a novice', () => { let d = 0; for (let s = 1; s <= 10; s++) { const r = play(new Sim(gluttony, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); d += r.deaths; } expect(d / 10).toBeLessThan(4); });
-  it('drags at whoever stands in the mire, and lets go on a table', () => {
-    const low = placed(-4, 0, -70), z = low.player.p.z; for (let i = 0; i < 60; i++) low.step(NO_INPUT); expect(low.player.p.z).toBeGreaterThan(z + 1);
-    const high = placed(0, 1.8, -61), h = high.player.p.z; for (let i = 0; i < 60; i++) high.step(NO_INPUT); expect(high.player.p.z).toBeCloseTo(h, 3);
+  it('drowns whoever stands still in the mire, spares whoever stands on a table, and takes the full belly sooner', () => {
+    const drown = (x: number, y: number, z: number, fed = false) => { const s = placed(x, y, z); if (fed) (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id: 'glut', on: true }); for (let i = 0; i < 600; i++) { s.step(NO_INPUT); if (s.player.state === 'dead') return i; } return Infinity; };
+    const hungry = drown(-4, 0, -70); expect(hungry).toBeLessThan(400); expect(drown(0, 1.8, -61)).toBe(Infinity); expect(drown(-4, 0, -70, true)).toBeLessThan(hungry * 0.7);
+  });
+  it('heals whoever eats at the tables, and weighs on them for a while', () => {
+    G.feasts.forEach(([x, y, z], i) => {
+      const s = new Sim({ ...gluttony, spawn: { x, y, z }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id.startsWith('feast')) }); for (let t = 0; t < 30; t++) s.step(NO_INPUT); s.player.hp = 30;
+      expect(s.prompt()?.id).toBe(`feast-${i}`); s.step({ ...NO_INPUT, interact: true }); s.step(NO_INPUT); expect(s.player.hp).toBeGreaterThan(90); expect(s.can('sprint')).toBe(false); expect(s.isOn('glut')).toBe(true);
+      for (let t = 0; t < 60 * 27; t++) s.step(NO_INPUT); expect(s.can('sprint')).toBe(true); expect(s.isOn('glut')).toBe(false);
+    });
   });
   it('turns the rule round: the torrent cannot be crossed without its current', () => {
     expect(play(new Sim({ ...gluttony, winds: gluttony.winds.filter(w => w.dir.z >= 0) }, 1), EXPERT, 1).ok).toBe(false);
@@ -27,9 +34,9 @@ describe('gluttony', () => {
     for (const s of gluttony.solids) if (Math.abs(s.c.x - a.p.x) + s.h.x < 26 && Math.abs(s.c.z - G.nave.z) + s.h.z < 26) expect(s.c.y - s.h.y, s.id).toBeLessThan(a.p.y);
     for (const e of gluttony.enemies) expect(Math.hypot(e.p.x - a.p.x, e.p.z - a.p.z), e.id).toBeGreaterThan(30);
   });
-  it('is not over until all three throats are quiet, and offers whoever leaves early no rest beyond', () => {
-    const s = new Sim({ ...gluttony, spawn: { x: 0, y: 1, z: G.shades.near - 4 } }); for (let i = 0; i < 60; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
-    expect(s.fired.has('shades')).toBe(false); expect(s.fired.has('cerberus.won')).toBe(false);
-    const won = new Sim(gluttony, 1); play(won, EXPERT, 1); expect(won.fired.has('cerberus.won') && won.fired.has('shades') && won.fired.has('over')).toBe(true);
+  it('keeps the grate down until all three throats are quiet', () => {
+    const past = (won: boolean) => { const s = new Sim({ ...gluttony, spawn: { x: -3, y: -6, z: G.nave.z - 21 }, enemies: [], guardians: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'quiet') }); if (won) s.fired.add('cerberus.won');
+      for (let i = 0; i < 300; i++) s.step(NO_INPUT); for (let i = 0; i < 400; i++) s.step({ ...NO_INPUT, mz: -1, sprint: true, jump: i % 40 < 3 }); return s.player.p; };
+    expect(past(false).z).toBeGreaterThan(G.nave.z - 23.3); expect(past(true).z).toBeLessThan(G.nave.z - 25);
   });
 });
