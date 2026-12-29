@@ -1,4 +1,5 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
+import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/moves.ts';
 import type { Stream } from './flight.ts';
 export type { Stream };
 export interface V3 { x: number; y: number; z: number }
@@ -130,22 +131,30 @@ export interface Input {
   dodge: boolean; interact: boolean; sense: boolean;
   /** Camera yaw, if known. Only used for fairness: foes the player cannot see hold back. Falls back to the way the body faces. */
   look?: number;
+  /** The strong blow. Hold it to gather strength. */
+  heavy?: boolean;
+  /** Fix on a foe, or let go. `swap`: move to the next foe on the left (-1) or right (1), for one tick. */
+  lock?: boolean; swap?: number;
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
-export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'hurt' | 'dead';
+export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'finish' | 'hurt' | 'dead';
 export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
-export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'dead';
+export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'held' | 'fall' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
 export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly';
-/** Where a wound came from. riposte: into a staggered foe. brute: a brute's blow landing on its own side. */
-export type Blow = 'cut' | 'cross' | 'finisher' | 'riposte' | 'arrow' | 'takedown' | 'brute';
+/** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
+export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge';
 export type SimEvent = { p: V3 } & (
   /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */
-  | { t: SimpleEvent; by?: string; dmg?: number } | { t: 'land'; speed: number }
+  | { t: SimpleEvent; by?: string; dmg?: number; move?: string; n?: number; tell?: Tell; way?: Way; react?: React; side?: Side; stop?: number }
+  /** Turned by the hero's guard; the guard gives way; a foe loses its poise; a finisher begins; a body meets stone or another body. */
+  | { t: 'clash'; by: string; way: Way } | { t: 'guardbreak' } | { t: 'broken'; target: string } | { t: 'slam'; target: string; on: 'wall' | 'foe' | 'floor'; speed: number }
+  /** A blow cut off before its next hit could land. `by`: a foe's id, or 'hero'. */
+  | { t: 'cease'; by: string; move: string } | { t: 'finish'; target: string; id: FinishId } | { t: 'land'; speed: number }
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
-  | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; dmg?: number } | { t: 'kill'; target: string; move?: Blow; dmg?: number }
+  | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React }
   | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }

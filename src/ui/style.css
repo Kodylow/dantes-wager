@@ -19,11 +19,11 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .rule { color: #c9ae80 } .rule svg { display: block; width: min(340px, 70%); margin: auto }
 
 /* --- while playing ------------------------------------------------------- */
-#ui > :is(.status, .obj, .hint, .prompt, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
-#ui > :is(.status, .obj, .hint, .prompt, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
+#ui > :is(.status, .obj, .hint, .prompt, .ward, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
+#ui > :is(.status, .obj, .hint, .prompt, .ward, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
 #ui > .card.on { transition-duration: 1.4s }
 #ui.covered > :not(.menu, .curtain) { visibility: hidden }
-#ui.scene > :is(.status, .obj, .prompt, .hint, .cues, .card, .saved) { visibility: hidden }
+#ui.scene > :is(.status, .obj, .prompt, .ward, .hint, .cues, .card, .saved) { visibility: hidden }
 
 .status { position: absolute; left: var(--edge); bottom: var(--foot); width: 236px }
 .ire { position: relative; width: 128px; margin: 0 0 6px 6px } .plain .ire { display: none }
@@ -43,7 +43,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .tug .half { transform: scaleX(.88); transition-duration: .09s }
 .names { position: absolute; inset: 0 } .names span { position: absolute; left: 108%; transform: translateY(-50%); font-size: 17px; font-style: italic; white-space: nowrap; color: #d9ccb4; opacity: 0; transition: opacity .4s, color .3s }
 .learn .names span { opacity: .72 } .names span.on { opacity: 1 !important; font-size: 21px; color: #fff3da } [data-band=righteous] .names .on { color: var(--gold) } [data-band=wrath] .names .on { color: #ff9576 } [data-band=sullen] .names .on { color: #c3d5dc }
-.tell { position: absolute; left: 218px; bottom: 4px; width: 230px; font-size: 18px; line-height: 1.3; opacity: 0; transition: opacity .5s } .telling .tell { opacity: 1 }
+.tell { position: absolute; left: 0; bottom: calc(100% + 10px); width: 230px; font-size: 18px; line-height: 1.3; opacity: 0; transition: opacity .5s } .telling .tell { opacity: 1 }
 .life { position: relative } .life svg { display: block; width: 100%; height: 11px; filter: drop-shadow(0 0 3px #000) } .life .bed { fill: #0b0605cc; stroke: #d8c7a5; stroke-width: 1; vector-effect: non-scaling-stroke } .life .blood { fill: #e6d3ad; clip-path: inset(0 calc(100% - var(--v)) 0 0); transition: clip-path .18s, fill .3s } .life.low .blood { fill: #e8503d }
 .life.low { animation: beat 1s infinite } @keyframes beat { 20% { filter: brightness(1.5) } }
 .state { min-height: 1.4em; margin-top: 2px; font-size: 17px; font-style: italic }
@@ -59,11 +59,24 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 
 /* Marks over a foe about to strike */
 .cues { position: absolute; inset: 0; overflow: hidden } .cue { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; will-change: transform } .cue.on { visibility: visible }
-.cue svg { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; overflow: visible; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000) } .cue path { stroke: none; opacity: 0 } .cue circle { fill: none; opacity: 0 }
-.good svg { color: #fff3da } .bad svg { color: #ff5a45 } .good .turnable, .bad .never { opacity: 1; fill: currentColor } .cue:is(.good, .bad) .shut { opacity: .95; stroke: currentColor; stroke-width: 2.4 } .good .seat { opacity: .5; stroke: currentColor; stroke-width: 1.2 } .bad .shut { stroke-dasharray: 7 5 }
-.good.now .turnable { fill: var(--gold); transform: scale(1.7) } .good.now .shut { stroke: var(--gold); stroke-width: 4 } .bad.now .never { transform: scale(1.25) }
-.out .way { opacity: 1; fill: currentColor; transform: rotate(var(--turn)) } .wary svg { color: #e9dcc5 } .wary .eye { opacity: calc(.3 + .7 * var(--u)); fill: currentColor } .wary.out { visibility: hidden }
-.cue span { position: absolute; top: 26px; left: 0; translate: -50%; white-space: nowrap; font-size: 18px; text-shadow: var(--dark) } .cue.out span { top: -64px }
+.cue svg { position: absolute; left: -29px; top: -63px; width: 58px; height: 58px; overflow: visible; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000) } .cue path { stroke: none; opacity: 0 } .cue circle { fill: none; opacity: 0 }
+.good svg { color: #fff3da } .bad svg { color: #ff5a45 } .good .turnable, .bad .never { opacity: 1; fill: currentColor } .cue:is(.good, .bad) .shut { opacity: calc(.25 + .75 * var(--u)); stroke: currentColor; stroke-width: 2.4 } .good .seat { opacity: .5; stroke: currentColor; stroke-width: 1.2 } .bad .shut { stroke-dasharray: 7 5 }
+.good.soon .turnable { fill: var(--gold); transform: scale(1.7) } .good.soon .shut { stroke: var(--gold); stroke-width: 4 } .bad.soon .never { transform: scale(1.25) }
+.cue.out svg { left: -44px; top: -44px; width: 88px; height: 88px } .cue.out :is(.shut, .seat) { visibility: hidden } .cue.out :is(.turnable, .never) { transform: scale(.75) } .out .way { opacity: calc(.45 + .55 * var(--u)); fill: currentColor; transform: rotate(var(--turn)) } .wary svg { color: #e9dcc5 } .wary .eye { opacity: calc(.3 + .7 * var(--u)); fill: currentColor } .wary.out { visibility: hidden }
+.cue span { position: absolute; top: -94px; left: 0; translate: -50%; white-space: nowrap; font-size: 18px; text-shadow: var(--dark) } .cue.out span { top: -70px }
+.cue.out.soon svg { animation: near .22s infinite alternate } @keyframes near { to { opacity: .55 } }
+.cue.known :is(.shut, .seat) { visibility: hidden } .cue.known svg { opacity: calc(.35 + .65 * var(--u)) }
+/* The foe that is fixed on */
+.fix { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0 } .fix.on { opacity: 1 } .fix svg { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; overflow: visible; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 4px #000) } .fix .rim { fill: none; stroke: #fff3da; stroke-width: 1.5 } .fix .pip { fill: var(--ember) } .fix.on svg { animation: seize .2s ease-out } @keyframes seize { from { transform: scale(2.6) rotate(45deg); opacity: 0 } }
+/* Life and poise of a foe struck of late */
+.foe { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .4s } .foe.on { opacity: 1; transition-duration: .08s } .foe svg { position: absolute; left: -46px; top: -8px; width: 92px; height: 15px; overflow: visible; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 3px #000) }
+.foe path { vector-effect: non-scaling-stroke } .foe .bed { fill: #0b0605d9; stroke: #d8c7a5b0; stroke-width: .8 } .foe .blood { fill: #e6d3ad } .foe .ghost { fill: #b8402c } .foe :is(.blood, .ghost) { clip-path: inset(0 calc(100% - var(--v)) 0 0) } .foe .ghost { transition: clip-path .45s .28s ease-in } .foe.new .ghost { transition: none }
+.foe .rail { stroke: #000a; stroke-width: 3 } .foe .poise { stroke: #a9bac4; stroke-width: 1.6; clip-path: inset(-3px var(--p)); transition: clip-path .15s }
+.foe.broken .bed { stroke: var(--gold); stroke-width: 1.3 } .foe.broken .poise { stroke: var(--gold); stroke-width: 2.4; transition: none } .foe.broken svg { animation: crack .3s ease-out } @keyframes crack { from { transform: scale(1.35); filter: brightness(2.4) } }
+.foe span { position: absolute; left: 0; bottom: 12px; translate: -50%; white-space: nowrap; font-size: 18px; font-style: italic; color: var(--gold); text-shadow: var(--dark) } .foe.doom span { font-size: 21px; font-style: normal; color: #fff3da } .foe kbd { border-color: var(--gold); font-style: normal }
+/* The hero's guard: closes on its boss as it is worn */
+.ward { position: absolute; left: 50%; bottom: 11%; width: 190px; translate: -50% } .ward svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 0 3px #000) } .ward .bed { fill: #0b0605c0; stroke: #d8c7a5a0; stroke-width: .8 } .ward .fill { fill: #cfd8dc; clip-path: inset(0 var(--w)); transition: clip-path .14s } .ward .boss { fill: #1a1010; stroke: #d8c7a5; stroke-width: 1.2 } .ward.held .boss { fill: #f0e4cd } .ward.low .fill { fill: #ff7a4d }
+.ward.burst svg { animation: burst .55s ease-out } @keyframes burst { 0% { transform: scale(1.3); filter: brightness(3) } 30% { transform: scale(.96) translateX(5px) } 45% { transform: translateX(-4px) } }
 
 /* --- scenes --------------------------------------------------------------- */
 .bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s } .bars::before { top: 0 } .bars::after { bottom: 0 } .scene .bars::before { height: 9vh } .scene .bars::after { height: max(20vh, calc(var(--sub) * 6.1 + 2.6vh)) }
@@ -115,7 +128,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 @media (max-width: 1100px) { .title .pit { opacity: .5; right: -4vw } }
 @media (max-width: 760px) {
   /* Thumbs own the lower half, so the flame moves up beside the objective. */
-  .status { bottom: auto; top: calc(max(16px, env(safe-area-inset-top)) + 58px); width: 150px } .ire, .flame svg { width: 92px } .names span { font-size: 15px } .names span.on { font-size: 18px } .tell { left: 176px; width: min(170px, 42vw); font-size: 16px; bottom: auto; top: 10px } .obj { top: max(18px, env(safe-area-inset-top)); font-size: 18px; max-width: 64vw } .hint { top: 34%; font-size: 20px } .prompt { bottom: 36%; font-size: 21px } .saved { bottom: auto; top: 88px }
+  .status { bottom: auto; top: calc(max(16px, env(safe-area-inset-top)) + 58px); width: 150px } .ire, .flame svg { width: 92px } .names span { font-size: 15px } .names span.on { font-size: 18px } .tell { left: 176px; width: min(170px, 42vw); font-size: 16px; bottom: auto; top: 10px } .obj { top: max(18px, env(safe-area-inset-top)); font-size: 18px; max-width: 64vw } .hint { top: 34%; font-size: 20px } .prompt { bottom: 36%; font-size: 21px } .ward { bottom: 31%; width: 150px } .saved { bottom: auto; top: 88px }
   .sub { font-size: calc(var(--sub) * .82) } .verse { font-size: 18px } .page .q { font-size: 23px } #ui .answers button { font-size: 19px } .card { top: 12% }
   .title { align-items: end; background: linear-gradient(#08040599, #080405f2 62%) } .front { width: 100%; padding: 0 24px 7vh } .title .pit { height: 52vh; top: 2vh; right: 0; left: 0; display: grid; justify-content: center; opacity: .75 } .after { margin-bottom: 3vh !important; font-size: 19px } .title .item { flex-wrap: wrap; row-gap: 0 } .title .aside { flex-basis: 100%; padding-left: 1.7em }
   .corner { width: 52px } .sheet { padding: 40px 20px 26px } .row { flex-wrap: wrap; gap: 0 12px; padding: 4px 0 } .row .field { margin-left: auto } .binds .row { grid-template-columns: 1fr 1fr; row-gap: 2px } .binds .name { grid-column: 1 / -1; color: #ecc68c } .binds .head span:first-child { display: none } #ui .cap { min-width: 40px; min-height: 40px } .list .item { min-height: 44px; font-size: 19px !important } .roman { width: 6.2em }

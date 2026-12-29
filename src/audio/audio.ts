@@ -5,6 +5,7 @@ import { direct, scoresOf } from './score/director.ts';
 import { beatOf, clipsOf } from './sfx/beasts.ts';
 import { air, contact, room, WEIGHTS, type Contact, type Who } from './sfx/blows.ts';
 import type { EnemyKind, SimEvent, V3 } from '../sim/types.ts';
+import { HERO, type HeroMoveId } from '../sim/combat/moves.ts';
 import { T } from '../sim/tuning.ts';
 import { Music } from './music.ts';
 import { scoreOf } from './score/scores.ts';
@@ -88,7 +89,7 @@ export class Audio {
       case 'grab': me('grab', { db: P.state === 'climb' && P.t > 0.1 ? -4 : 2 }); break;
       case 'land': this.land(e.speed, s, mix); break;
       case 'splash': me(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', wet: 1.4 }); break;
-      case 'swing': if (this.bank?.recorded) { mix.blow(air('hero', T.attack[P.combo].dmg, T.attack[P.combo].hit, Math.random), { bus: 'sfx', db: P.wrath > 0 ? 2 : 0 }); me('cloth'); break; } me(`swing_${P.combo}`, { bus: 'sfx', db: P.wrath > 0 ? 3 : 0 }); me('cloth'); break;
+      case 'swing': if (this.bank?.recorded) { const h = HERO[(e as { move?: HeroMoveId }).move ?? 'light1']?.hits[0]; mix.blow(air('hero', h?.dmg ?? 14, h?.from ?? 0.1, Math.random), { bus: 'sfx', db: P.wrath > 0 ? 2 : 0 }); me('cloth'); break; } me(`swing_${P.combo % 3}`, { bus: 'sfx', db: P.wrath > 0 ? 3 : 0 }); me('cloth'); break;
       case 'dodge': me('dodge', { bus: 'sfx' }); break;
       case 'hit': { if (this.bank?.recorded) { const o = s.enemies.find(x => x.id === e.target), by: Who = e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero'; this.landed({ by, on: o?.spawn.kind ?? 'umbra', react: e.blocked ? 'turned' : e.heavy ? 'stagger' : 'flinch', dmg: e.dmg ?? 14, stop: s.hitstop / 60 }, e.p, mix); break; } const o = s.enemies.find(x => x.id === e.target); at(e.heavy ? 'hit_heavy' : 'hit', { ref: 6 }); if (o?.spawn.kind === 'brute' && o.state !== 'stagger') at('clang', { ref: 6, db: -2 }); break; }
       case 'kill': if (this.bank?.recorded && e.move !== 'takedown') { const o = s.enemies.find(x => x.id === e.target); this.landed({ by: e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', on: o?.spawn.kind ?? 'umbra', react: 'down', dmg: Math.max(26, e.dmg ?? 0), kill: true, stop: s.hitstop / 60 }, e.p, mix); at('kill', { ref: 6, db: -9, rate: r * 0.9, wet: 1.5 }); break; } at('kill', { ref: 6, db: P.state === 'move' ? -8 : 0 }); break;

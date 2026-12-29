@@ -43,7 +43,7 @@ export function bout(kinds: EnemyKind[], who: Who, seed: number, limit = 180): B
       if (e.t === 'parry') o.parries++; else if (e.t === 'evade') o.evades++; else if (e.t === 'wrath') o.wraths++; else if (e.t === 'swing') o.swings++;
       else if (e.t === 'windup') { const f = sim.enemies.find(q => q.state === 'windup' && hdist(q.p, e.p) < 0.01); if (f) { const P = sim.player, x = f.p.x - P.p.x, z = f.p.z - P.p.z; behind.set(f.id, (x * -Math.sin(P.yaw) + z * -Math.cos(P.yaw)) / (Math.hypot(x, z) || 1) < -0.3); } }
       else if (e.t === 'hurt' && e.by) { const kind = sim.enemies.find(q => q.id === e.by)!.spawn.kind; o.taken[kind] = (o.taken[kind] ?? 0) + (e.dmg ?? 0); o.blows++; if (behind.get(e.by)) o.unseen++; }
-      if (e.t === 'hit' || e.t === 'kill') { o.dealt[e.move!] = (o.dealt[e.move!] ?? 0) + (e.dmg ?? 0); if (e.t === 'hit' && e.blocked) o.blocked++; else if (sim.enemies.find(q => q.id === e.target)?.spawn.kind === 'umbra') { o.bites++; if (e.t === 'kill') o.felled++; } }
+      if (e.t === 'hit' || e.t === 'kill') { o.dealt[e.move!] = (o.dealt[e.move!] ?? 0) + (e.dmg ?? 0); if (e.t === 'hit' && e.blocked) o.blocked++; else if (!(e.t === 'hit' && e.move === 'finish') /* the beats of one finisher are not blows */ && sim.enemies.find(q => q.id === e.target)?.spawn.kind === 'umbra') { o.bites++; if (e.t === 'kill') o.felled++; } }
     }
     if (sim.inCombat) o.band[sim.band] += DT;
   }
