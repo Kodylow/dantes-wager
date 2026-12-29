@@ -11,7 +11,7 @@ import { G } from './gluttony/plan.ts';
 
  *
  * NEEDS: long feast table with rotted cloth, 3 lengths; iron spit-wheel 9 m; great hearth arch 13 m with hood; wine tun 4 m and rolling cask 2.4 m;
- * candle-ring 4 m; butcher's block 4 x 3 x 3 m on chains; hook with a tray; oven mouth; broken aqueduct span; standing wave of filth; table afloat 5 x 9 m;
+ * candle-ring 4 m; butcher's block 4 x 3 x 3 m on chains; hook with a tray; oven mouth; broken aqueduct span; standing wave of filth; table afloat 5 x 9 m; millstone 3 m with its arm and king-post; loose grain that slides, falls and takes a footprint; portcullis 9 x 4 m; sacks;
  * the prone dead, 4 poses.
  */
 const k = new Kit();
@@ -258,10 +258,9 @@ export default level(k, {
     { id: 'granary', after: 'flood', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Find the way up through the mill' }, { do: 'hint', text: 'The filth breaks on the granary, and sinks back. The stone in here has not stopped. Get on it, not under it.' }] },
     { id: 'silo', zone: zone(P.x, 9, P.z, 15.6, 4, 13.4), actions: [{ do: 'objective', text: 'Three gates hold back the grain. Open them, and let it lift you' }, { do: 'hint', text: 'Grain gives like water. Keep moving on it.' }] },
     ...P.gates.flatMap((p, i): Trigger[] => [
-      { id: `gate-${i + 1}`, ...(i === 2 ? { cleared: 'chaff' } : {}), zone: zone(p.x, p.y + 1, p.z, 3.6, 2.6, 3.6), interact: 'Open the gate', actions: [{ do: 'switch', id: `grain-${i + 1}`, on: true }, { do: 'switch', id: `grain-${i + 1}-rise`, on: true }, { do: 'switch', id: `sift-${i + 1}`, on: true }, { do: 'checkpoint' }, { do: 'hint', text: ['It pours. Wait, and the floor will come to you.', 'Higher. Something up there has seen you.', 'The last of it. It was not only grain in there.'][i] }] },
+      { id: `gate-${i + 1}`, zone: zone(p.x, p.y + 1, p.z, 3.6, 2.6, 3.6), interact: 'Open the gate', actions: [{ do: 'switch', id: `grain-${i + 1}`, on: true }, { do: 'switch', id: `grain-${i + 1}-rise`, on: true }, { do: 'switch', id: `sift-${i + 1}`, on: true }, { do: 'checkpoint' }, { do: 'hint', text: ['It pours. Wait, and the floor will come to you.', 'Higher. Something up there has seen you.', 'The last of it. It was not only grain in there.'][i] }] },
       { id: `poured-${i + 1}`, after: `gate-${i + 1}`, delay: (P.levels[i + 1] - P.levels[i] + 0.1) / 1.8 + 0.1, actions: [...(i === 1 ? [{ do: 'spawn' as const, group: 'tier' }, { do: 'spawn' as const, group: 'chaff' }] : i === 2 ? [{ do: 'spawn' as const, group: 'crop' }, { do: 'objective' as const, text: 'Quiet the hounds that were in the grain' }] : []), { do: 'hint', text: ['Across, to the gate in the east wall.', 'The posts will stop an arrow. The grain will not wait while you hide.', 'They were buried here with what they guarded.'][i] }] },
     ]),
-    { id: 'gate-held', after: 'poured-2', zone: zone(P.gates[2].x, P.gates[2].y + 1, P.gates[2].z, 3.6, 2.6, 3.6), actions: [{ do: 'hint', text: 'The wheel wants both hands. Not while a hound is loose.' }] },
     { id: 'bars', after: 'poured-3', cleared: 'crop', actions: [{ do: 'switch', id: 'crown-lift', on: true }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out. Something below is barking' }, { do: 'hint', text: 'The bars go up. Out over the edge.' }] },
     ...[2, 3].map((i): Trigger => ({ id: `shut-out-${i}`, after: `gate-${i}`, zone: zone(-8.4, 12, -266.8, 15, 8, 19), actions: [{ do: 'dive', to: at(3, P.levels[i], -266) }] })),   // the grain has closed the only door behind you: never leave anyone on the wrong side of it
     { id: 'crown', cleared: 'crop', zone: zone(0, 26, -276.1, 9.4, 3, 4.4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-cerberus' }, { do: 'objective', text: 'Leap' }] },
