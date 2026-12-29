@@ -37,7 +37,7 @@ k.arc(27.2, 115, 0, 6.4, 10); k.to('gust', 26.5, MID, 0); k.to('run', 28, MID, 0
 k.arc(38, 123, 0, 28, 26); k.to('run', 33.5, MID, 0);
 k.arc(34, 130, 6, 5, 5, { m: 'masonry', climb: true, h: 6 }); k.arc(42, 131, 3.4, 6, 4, { m: 'masonry', climb: true, h: 3.4 }); k.arc(38.5, 119, 1, 5, 0.7, { m: 'masonry', h: 1 }); k.arc(40.5, 124, 1, 0.7, 5, { m: 'masonry', h: 1 });
 k.arc(38, 139, 13, 34, 6); k.arc(29.6, 131, 12, 6, 18); k.arc(46.6, 131, 12, 6, 18);
-foe('b1', 'umbra', polar(37, 121), yawAt(38) + 1.4, 'bastion'); foe('b2', 'umbra', polar(41, 117), yawAt(38) - 0.6, 'bastion'); foe('b3', 'archer', polar(42, 131, 3.4), yawAt(38) + 1.4, 'bastion');
+foe('b1', 'umbra', polar(37, 121), yawAt(38) + 1.4, 'bastion'); foe('b2', 'umbra', polar(41, 117), yawAt(38) - 0.6, 'bastion'); foe('b3', 'archer', polar(42, 131, 3.4), yawAt(38) + 1.4, 'bow');
 foe('b4', 'brute', polar(42.5, 126), yawAt(42) + 1.6, 'warden', { dormant: true });
 k.to('fight', 38, 121.5, 0); k.to('run', 44, 113, 0);
 

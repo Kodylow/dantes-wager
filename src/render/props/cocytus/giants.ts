@@ -32,8 +32,8 @@ const armDown = (s: number): Part[] => [add(limb([s * 6.7, 10.6, 0], [s * 7.9, 3
 const cache = new Map<string, BufferGeometry>(); const once = (k: string, f: () => BufferGeometry) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };
 const solid = (g: BufferGeometry, m: Material = giant) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 
-const legs = () => once('legs', () => skinField(hide(join([-1, 1].flatMap(s => [add(limb([s * 2.7, -5, 0], [s * 3.2, -17, 0.9], 2.9, 2), 0.8), add(egg([s * 3.2, -17, 1.6], [1.9, 2.1, 1.7]), 0.8), add(limb([s * 3.2, -17, 0.9], [s * 3.4, -28, 0], 2.1, 1.35), 0.8), add(egg([s * 3.6, -21, -0.9], [1.7, 3.4, 1.5]), 0.8)])), 0.2), [-7, -29, -4], [7, -5, 5], 0.55));
-const body = (id: string, extra: Part[], bow = 0) => once('body' + id, () => skinField(hide(join([...trunk(), ...extra])), [-11, -9.5, -6], [11, 16, 7], 0.34));
+const legs = () => once('legs', () => skinField(hide(join([-1, 1].flatMap(s => [add(limb([s * 2.7, -5, 0], [s * 3.2, -17, 0.9], 2.9, 2), 0.8), add(egg([s * 3.2, -17, 1.6], [1.9, 2.1, 1.7]), 0.8), add(limb([s * 3.2, -17, 0.9], [s * 3.4, -28, 0], 2.1, 1.35), 0.8), add(egg([s * 3.6, -21, -0.9], [1.7, 3.4, 1.5]), 0.8)])), 0.2), [-7, -29, -4], [7, -5, 5], 0.72));
+const body = (id: string, extra: Part[], bow = 0) => once('body' + id, () => skinField(hide(join([...trunk(), ...extra])), [-11, -9.5, -6], [11, 16, 7], 0.37));
 const headOf = (id: string, seed: number, len: number, bow = 0) => once('head' + id, () => skinField(hide(join([add(limb([0, 13, -0.2], [0, 16, 0.3], 1.9, 1.7)), ...skull(bow), ...mane(seed, len)]), 0.06, 0.05), [-5.2, 7, -5], [5.2, 21.8, 6.4], 0.2, 0.9));
 
 /** Two bones that always reach their target. Geometry runs along +Y from the joint. */
