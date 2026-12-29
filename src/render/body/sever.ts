@@ -10,6 +10,9 @@ export const PARTS: Lost[] = ['head', 'armL', 'armR', 'legL', 'legR', 'half'];
 export interface Cuts { neck: number; waist: number; leg: number; arm: number; axis: number; along: [number, number] }
 /** Recorded bodies rest with their arms straight out, the hand-built ones with them half way down. */
 export const TEE: Cuts = { neck: 1.585, waist: 1.13, leg: 0.72, arm: 0.325, axis: 1.461, along: [1, 0] }, SLOPE: Cuts = { neck: 1.5, waist: 1.1, leg: 0.68, arm: -0.76, axis: 1.15, along: [Math.SQRT1_2, -Math.SQRT1_2] };
+/** The giant, and the many of the horde. */
+export const BIG: Cuts = { neck: 2.13, waist: 1.46, leg: 0.93, arm: 0.52, axis: 1.997, along: [1, 0] }, FIEND: Cuts = { neck: 1.68, waist: 1.12, leg: 0.74, arm: 0.32, axis: 1.525, along: [1, 0] };
+const wideOf = (c: Cuts) => Math.max(1, c.neck / TEE.neck);
 /** What is on one body. `lost`: 1 gone, -1 all that there is, 0 whole. `wound`: where it was last struck, at rest, and how wide. `hot`: the flash there, a frame or two. `soak`: 0 to 1, how much blood is on it. `wet`: 1 fresh, 0 dry. */
 export interface Gore { lost: number[]; wound: Vector4; hot: number; soak: number; wet: number; cuts: Cuts }
 export const gore = (cuts: Cuts): Gore => ({ lost: [0, 0, 0, 0, 0, 0], wound: new Vector4(0, 0, 0, 0), hot: 0, soak: 0, wet: 1, cuts });
@@ -17,7 +20,7 @@ const CLEAN = gore(TEE), of = (o: Object3D | null | undefined): Gore => (o?.user
 /** How far inside a part a point at rest lies; below 0 it belongs to what stays. The shader's `beyond` says the same. */
 export function inside(part: number, x: number, y: number, z: number, c: Cuts): number {
   const a = Math.abs(x), s = part === 1 || part === 3 ? -1 : 1, [nx, ny] = c.along, arm = (side: number) => Math.min(a * nx + y * ny - c.arm, 0.3 - Math.abs(y * nx - a * ny - c.axis), side ? x * side : 9);
-  switch (part) { case 0: return Math.min(y - c.neck + x * 0.3 + z * 0.12, 0.2 - a); case 1: case 2: return arm(s); case 3: case 4: return Math.min(c.leg - y + x * s * 0.35, x * s); default: return Math.max(y - c.waist + x * 0.32, arm(0)); }
+  switch (part) { case 0: return Math.min(y - c.neck + x * 0.3 + z * 0.12, 0.2 * wideOf(c) - a); case 1: case 2: return arm(s); case 3: case 4: return Math.min(c.leg - y + x * s * 0.35, x * s); default: return Math.max(y - c.waist + x * 0.32, arm(0)); }
 }
 type F = Node<'float'>; type V = Node<'vec3'>; type V4 = Node<'vec4'>;
 const ramp = (a: number, b: number, x: F) => { const t = x.sub(a).div(b - a).clamp(0, 1); return t.mul(t).mul(t.mul(-2).add(3)); };
@@ -31,7 +34,7 @@ export function bloodied(g: V, hero = false, from?: Bled) {
   const n3 = (f: (x: Gore) => number[]) => uniform(new Vector3()).onObjectUpdate(({ object }, self) => { const v = f(of(object)); self.value.set(v[0], v[1], v[2]); }), n4 = (f: (x: Gore) => number[]) => uniform(new Vector4()).onObjectUpdate(({ object }, self) => { const v = f(of(object)); self.value.set(v[0], v[1], v[2], v[3]); });
   const own = (): Bled => { const A = n3(x => x.lost), L = n3(x => [x.lost[3], x.lost[4], x.lost[5]]), C = n4(x => [x.cuts.neck, x.cuts.waist, x.cuts.leg, x.cuts.axis]), N = n3(x => [...x.cuts.along, x.cuts.arm]), W = uniform(new Vector4()).onObjectUpdate(({ object }, self) => { self.value.copy(of(object).wound); }), H = n3(x => [x.hot, x.soak, x.wet]); return { A, L, C, N, W, H } as unknown as Bled; }, { A, L, C, N, W, H } = from ?? own();
   const a = g.x.abs(), reach = min(a.mul(N.x).add(g.y.mul(N.y)).sub(N.z), float(0.3).sub(g.y.mul(N.x).sub(a.mul(N.y)).sub(C.w).abs()));
-  const parts: [F, F][] = [[A.x, min(g.y.sub(C.x).add(g.x.mul(0.3)).add(g.z.mul(0.12)), float(0.2).sub(a))], [A.y, min(reach, g.x.negate())], [A.z, min(reach, g.x)], [L.x, min(C.z.sub(g.y).sub(g.x.mul(0.35)), g.x.negate())], [L.y, min(C.z.sub(g.y).add(g.x.mul(0.35)), g.x)], [L.z, max(g.y.sub(C.y).add(g.x.mul(0.32)), reach)]];
+  const parts: [F, F][] = [[A.x, min(g.y.sub(C.x).add(g.x.mul(0.3)).add(g.z.mul(0.12)), C.x.div(TEE.neck).max(1).mul(0.2).sub(a))], [A.y, min(reach, g.x.negate())], [A.z, min(reach, g.x)], [L.x, min(C.z.sub(g.y).sub(g.x.mul(0.35)), g.x.negate())], [L.y, min(C.z.sub(g.y).add(g.x.mul(0.35)), g.x)], [L.z, max(g.y.sub(C.y).add(g.x.mul(0.32)), reach)]];
   // The edge is torn by a finger's breadth, not ruled.
   const tear = mx_noise_float(g.mul(38)).mul(0.012), all = (f: (flag: F, d: F) => F) => parts.map(([k, d]) => f(k, d)).reduce((x, y) => max(x, y)), here = all((k, d) => k.mul(d.add(tear.mul(k.abs())))).lessThanEqual(0.0005);
   const lip = all((k, d) => k.abs().mul(ramp(0.028, 0.004, d.abs()))), near = all((k, d) => k.abs().mul(ramp(0.36, 0, d.abs()))), inner = all((k, d) => k.abs().mul(ramp(0.3, 0.2, d.abs())));
@@ -70,7 +73,7 @@ interface Rest { inv: Matrix4[]; index: (n: [string, number]) => number }
 interface Piece {
   part: number; hold: Group; mesh: SkinnedMesh; sword: Object3D | null; gore: Gore; p: Vector3; v: Vector3; q: Quaternion; w: Vector3; axis: Vector3; t: number; rest: boolean; bounced: number; /** Where the cut is and which way it faces, in the piece's own space. */ wound: Matrix4; look: { glow: Color; dissolve: number; edge: number; heat: number }; bleed: number;
 }
-interface Kit { rest: Rest; pieces: Piece[]; cuts: Cuts }
+interface Kit { /** What this make can lose at all. */ only: readonly Lost[]; rest: Rest; pieces: Piece[]; cuts: Cuts }
 /** A body that has lost something, for as long as it is seen. */
 interface Stump { mesh: SkinnedMesh; kit: Kit; part: number }
 const m1 = new Matrix4(), m2 = new Matrix4(), m3 = new Matrix4(), v1 = new Vector3(), v2 = new Vector3(), q1 = new Quaternion(), ONE = new Vector3(1, 1, 1), NIL = new Matrix4().makeScale(0, 0, 0), UP = new Vector3(0, 1, 0);
@@ -81,12 +84,12 @@ export class Severed {
   /** A cut end struck the ground, or bleeds as it flies. */ onBleed: (p: V3, v: V3, hard: number) => void = () => {}; ground: (x: number, z: number, y: number) => number = () => 0; wall: (a: V3, b: V3) => number = () => 1;
   constructor(scene: Scene) { this.scene = scene; this.caps = new InstancedMesh(endOf(), rawFlesh(), CAPS); this.caps.frustumCulled = false; this.caps.castShadow = false; for (let i = 0; i < CAPS; i++) this.caps.setMatrixAt(i, NIL); scene.add(this.caps); }
   /** Make ready everything that a body of this make can lose. Call for each at load; the second of a kind costs nothing. */
-  ready(mesh: SkinnedMesh, blade: Object3D | null) {
-    const g = mesh.geometry as BufferGeometry; if (this.kits.has(g) || !g.getAttribute('grain') || !g.index) return; const names = new Map(mesh.skeleton.bones.map((b, i) => [b.name, i])), tee = names.has('Neck2'), cuts = tee ? TEE : SLOPE, gr = g.getAttribute('grain'), ix = g.index.array;
+  ready(mesh: SkinnedMesh, blade: Object3D | null, only: readonly Lost[] = PARTS) {
+    const g = mesh.geometry as BufferGeometry; if (this.kits.has(g) || !g.getAttribute('grain') || !g.index) return; const names = new Map(mesh.skeleton.bones.map((b, i) => [b.name, i])), tee = names.has('Neck2'), own = mesh.userData.rest as Record<string, [number, number, number]> | undefined, cuts = (mesh.userData.gore as Gore | undefined)?.cuts ?? (tee ? TEE : SLOPE), rest = (n: string) => own?.[n] ?? REST[n] ?? [0, 0, 0], gr = g.getAttribute('grain'), ix = g.index.array;
     // At rest every recorded bone stands unturned, so its place there is enough; the hand-built keep theirs in metres already.
-    const inv = mesh.skeleton.bones.map((_, i) => tee ? new Matrix4().makeTranslation(-(REST[mesh.skeleton.bones[i].name]?.[0] ?? 0), -(REST[mesh.skeleton.bones[i].name]?.[1] ?? 0), -(REST[mesh.skeleton.bones[i].name]?.[2] ?? 0)) : mesh.skeleton.boneInverses[i]), kit: Kit = { cuts, pieces: [], rest: { inv, index: n => tee ? names.get(n[0]) ?? 0 : n[1] } };
+    const inv = mesh.skeleton.bones.map((_, i) => tee ? (([x, y, z]) => new Matrix4().makeTranslation(-x, -y, -z))(rest(mesh.skeleton.bones[i].name)) : mesh.skeleton.boneInverses[i]), kit: Kit = { only, cuts, pieces: [], rest: { inv, index: n => tee ? names.get(n[0]) ?? 0 : n[1] } };
     PARTS.forEach((name, part) => {
-      if (!SHARE[name]) return; const keep: number[] = [], d = (i: number) => inside(part, gr.getX(i), gr.getY(i), gr.getZ(i), cuts); for (let i = 0; i < ix.length; i += 3) if (Math.max(d(ix[i]), d(ix[i + 1]), d(ix[i + 2])) > -0.03) keep.push(ix[i], ix[i + 1], ix[i + 2]); if (!keep.length) return;
+      if (!SHARE[name] || !only.includes(name)) return; const keep: number[] = [], d = (i: number) => inside(part, gr.getX(i), gr.getY(i), gr.getZ(i), cuts); for (let i = 0; i < ix.length; i += 3) if (Math.max(d(ix[i]), d(ix[i + 1]), d(ix[i + 2])) > -0.03) keep.push(ix[i], ix[i + 1], ix[i + 2]); if (!keep.length) return;
       const sub = new BufferGeometry(); for (const k of Object.keys(g.attributes)) sub.setAttribute(k, g.attributes[k]); sub.setIndex(new BufferAttribute(new Uint32Array(keep), 1));
       for (let n = 0; n < SHARE[name]; n++) {
         const own = gore(cuts), look = { glow: new Color(0), dissolve: 0, edge: 0, heat: 0 }; own.lost[part] = -1; own.soak = 0.55; const s = new SkinnedMesh(sub, mesh.material), bones = mesh.skeleton.bones.map(b => { const q = new Bone(); q.name = b.name; return q; }); s.bindMode = 'detached'; s.bind(new Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix.clone()); s.userData.look = look; s.userData.gore = own; s.castShadow = s.receiveShadow = true; s.boundingSphere = new Sphere(new Vector3(), 1e3); s.frustumCulled = false; s.matrixAutoUpdate = false; s.matrix.copy(mesh.bindMatrix);
@@ -101,7 +104,7 @@ export class Severed {
   cut(mesh: SkinnedMesh, lost: readonly Lost[], push: V3, rand: () => number, blade: Object3D | null): { p: V3; d: V3 }[] {
     const kit = this.kits.get(mesh.geometry), own = mesh.userData.gore as Gore | undefined; if (!kit || !own) return []; const out: { p: V3; d: V3 }[] = []; mesh.updateWorldMatrix(true, false); for (const b of mesh.skeleton.bones) b.updateWorldMatrix(true, false);
     for (const name of lost) {
-      const part = PARTS.indexOf(name), S = SPOTS[name]; if (own.lost[part]) continue; own.lost[part] = 1; this.stumps.push({ mesh, kit, part }); this.spot(mesh, kit, S.cut, S.at(kit.cuts), m1); const from = new Vector3().setFromMatrixPosition(m1), dir = faceOf(part, kit.cuts, v1).transformDirection(m1).clone(); out.push({ p: { x: from.x, y: from.y, z: from.z }, d: { x: dir.x, y: dir.y, z: dir.z } });
+      const part = PARTS.indexOf(name), S = SPOTS[name]; if (own.lost[part] || !kit.only.includes(name)) continue; own.lost[part] = 1; this.stumps.push({ mesh, kit, part }); this.spot(mesh, kit, S.cut, S.at(kit.cuts), m1); const from = new Vector3().setFromMatrixPosition(m1), dir = faceOf(part, kit.cuts, v1).transformDirection(m1).clone(); out.push({ p: { x: from.x, y: from.y, z: from.z }, d: { x: dir.x, y: dir.y, z: dir.z } });
       const gone = name === 'armR' || name === 'half'; const all = kit.pieces.filter(q => q.part === part), P = all.reduce<Piece | null>((a, b) => !a || b.t > a.t ? b : a, null); if (!P) { if (gone && blade) blade.visible = false; continue; }
       const c = P.p.setFromMatrixPosition(this.spot(mesh, kit, S.mid, S.hub(kit.cuts), new Matrix4())), back = new Matrix4().makeTranslation(-c.x, -c.y, -c.z); P.mesh.skeleton.bones.forEach((b, i) => { b.matrixWorld.multiplyMatrices(back, mesh.skeleton.bones[i].matrixWorld); });
       P.wound.copy(back).multiply(m1.multiply(turn(part, kit.cuts, -1, S.wide))); P.axis.copy(c).sub(from).normalize(); if (P.sword && blade) { blade.updateWorldMatrix(true, false); P.sword.visible = true; P.sword.matrix.multiplyMatrices(back, blade.matrixWorld); } if (gone && blade) blade.visible = false;
@@ -146,7 +149,7 @@ export class Severed {
 const shown = (o: Object3D | null): boolean => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 /** Out of the body, square to the cut. */
 function faceOf(part: number, c: Cuts, out: Vector3) { switch (part) { case 0: return out.set(0.25, 1, 0.1).normalize(); case 1: return out.set(-c.along[0], c.along[1], 0); case 2: return out.set(c.along[0], c.along[1], 0); case 3: return out.set(-0.3, -1, 0).normalize(); case 4: return out.set(0.3, -1, 0).normalize(); default: return out.set(0.3, 1, 0).normalize(); } }
-function turn(part: number, c: Cuts, way: number, wide: [number, number]) { return m2.compose(v2.set(0, 0, 0), q1.setFromUnitVectors(UP, faceOf(part, c, new Vector3()).multiplyScalar(way)), ONE).multiply(m3.makeScale(wide[0], 0.1, wide[1])); }
+function turn(part: number, c: Cuts, way: number, wide: [number, number]) { return m2.compose(v2.set(0, 0, 0), q1.setFromUnitVectors(UP, faceOf(part, c, new Vector3()).multiplyScalar(way)), ONE).multiply(m3.makeScale(wide[0] * wideOf(c), 0.1 * wideOf(c), wide[1] * wideOf(c))); }
 /** Joints of the recorded bodies at rest: only those a cut asks for. */
 const REST: Record<string, [number, number, number]> = { Neck2: [0, 1.56, -0.017], Head: [0, 1.641, -0.052], RightArm: [0.201, 1.461, -0.024], LeftArm: [-0.201, 1.461, -0.024], RightForeArm: [0.411, 1.461, -0.024], LeftForeArm: [-0.411, 1.461, -0.024], LeftLeg: [-0.104, 0.931, -0.007], RightLeg: [0.104, 0.931, -0.007], LeftShin: [-0.104, 0.601, -0.007], RightShin: [0.104, 0.601, -0.007], Spine1: [0, 1.085, -0.022], Chest: [0, 1.385, -0.017] };
 /** The end of a cut: a ragged round of muscle a little drawn in, and the bone in it standing proud. Unit wide, y out of the body. */
