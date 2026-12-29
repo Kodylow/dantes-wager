@@ -35,3 +35,5 @@ It runs in the arena through the real game, whether or not the sim offers it yet
 - The rest is weight: a stop on each contact, dust where a knee lands, blood that goes the way the blade went.
 - No human faces close: hoods, helms, hands, backs.
 - With reduced motion the player drops the shortest cuts, the shake, the roll and the soft focus by itself.
+
+Two effects reach past their own beat. `pour` lights the foe from within (`look.fire` in `skin.ts`): it runs from the throat to the belly in 0.75 s, and lasts until the `burst`. A kill beat's `way` is a throw as well as a direction: length 1 is a common blow, and `furnace` throws half a body with 2.6.

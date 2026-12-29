@@ -25,7 +25,7 @@ export class Show {
   /** Whether what happens to this foe is told here and not by the common finisher. */
   owns(sim: Sim, id: string) { return !!this.of(sim) && sim.player.fin!.foe === id; }
   /** Which way what is struck off should fly, in the world. */
-  way(sim: Sim): V3 { const x = this.of(sim), b = x?.beats.find(q => q.at === x.kill), n = this.now; if (!b?.way || !n) return UP; n.bind.dir(b.way, this.a).normalize(); return { x: this.a.x, y: this.a.y, z: this.a.z }; }
+  way(sim: Sim): V3 { const x = this.of(sim), b = x?.beats.find(q => q.at === x.kill), n = this.now; if (!b?.way || !n) return UP; n.bind.dir(b.way, this.a); /* Its length counts: 1 is a common blow. */ return { x: this.a.x, y: this.a.y, z: this.a.z }; }
   /** Share of full speed. The game multiplies its own by it. */
   rate(sim: Sim) { const x = this.of(sim); return x && sim.hitstop <= 0 ? pace(x, sim.player.t) : 1; }
   private find(x: number, y: number, z: number, but: Object3D | null = null): Object3D | null { let best: Object3D | null = null, d = 1.2; for (const o of this.tools!.scene.children) { if (o === but || !o.userData.blade) continue; const q = Math.hypot(o.position.x - x, o.position.y - y, o.position.z - z); if (q < d) { d = q; best = o; } } return best; }
@@ -60,7 +60,11 @@ export class Show {
   private pour(n: Now) {
     const from = n.x.beats.find(b => b.kind === 'pour')?.at, out = n.x.beats.find(b => b.kind === 'burst')?.at ?? n.x.dur; if (from === undefined || n.t < from) return; const { spray: S, flash } = this.tools!;
     if (!n.skins) { n.skins = []; n.bind.foe.root.traverse(o => { const l = (o as { isSkinnedMesh?: boolean }).isSkinnedMesh && o.userData.look as { fire?: number }; if (l) n.skins!.push(l); }); }
-    const k = n.t < out ? smooth((n.t - from) / 0.75) : Math.max(0, 1 - (n.t - out) / 0.4); for (const l of n.skins) l.fire = k; if (n.t >= out) return;
+    const k = n.t < out ? smooth((n.t - from) / 0.75) : Math.max(0, 1 - (n.t - out) / 0.4); for (const l of n.skins) l.fire = k; if (n.t >= out) {
+      // What was shut in comes out all at once, and goes on coming for half a second.
+      const c = this.at(n, 'foe.Hips'), u = 1 - (n.t - out) / 0.45; if (u <= 0) return; flash({ x: c.x, y: c.y + 0.9, z: c.z }, [1, 0.45, 0.12], 12 + 60 * u, 0.4); if (n.t < n.lit) return; n.lit = n.t + 0.02;
+      for (let i = 0; i < 16; i++) { const a = i * 2.4 + n.clock * 9, w = 0.5 + 2.2 * ((i * 0.618) % 1), up = 2.5 + 6.5 * u * ((i * 0.37) % 1); S.mote('fire', c.x + Math.cos(a) * 0.15, c.y + 0.1, c.z + Math.sin(a) * 0.15, Math.cos(a) * w, up, Math.sin(a) * w, 0.55, 4.2, n.foe.p.y); } return;
+    }
     const p = this.at(n, 'foe.Chest'), h = this.at(n, 'foe.Head'); flash({ x: p.x, y: p.y + 0.35, z: p.z }, [1, 0.42, 0.1], 5 + 13 * k + 2 * Math.sin(n.clock * 47), 0.35); if (n.t >= n.lit) { n.lit = n.t + 0.045; S.coals(h, 3, 0.12, 0.1, 0.8, EMBER, 1.9); if (k > 0.4) S.coals(p, 2, 0.2, 0.1, 0.7, EMBER, 1.2); }
   }
   private at(n: Now, f: string | undefined): V3 { const p = n.bind.point(f ?? 'foe.Chest', this.a); return { x: p.x, y: p.y, z: p.z }; }
@@ -84,7 +88,7 @@ export class Show {
       case 'lift': S.puff(g, UP, 8, 1.8, 0.8, 0.28, 0.5, 0.3, y); jolt(0.3); break;
       case 'press': S.flare(p, 0.7, 0.16, EMBER, 1.1); S.sparks(p, UP, 16, 4.5, 0.9, 0.4, EMBER, y); flash(p, [1, 0.45, 0.12], 14, 0.3); shock.hit(p, 0.25, 0.16); jolt(0.5); break;
       case 'pour': S.flare(p, 1.1, 0.25, EMBER, 0.7); jolt(0.4); break;
-      case 'burst': flash(p, [1, 0.5, 0.16], 60, 0.5); S.flare(p, 3.4, 0.2, EMBER, 1.4); S.coals(p, 46, 0.4, 0.8, 1.5, EMBER, 4); S.sparks(p, UP, 60, 11, 1.1, 0.8, EMBER, y); crack(g, 2.6, 14); wave(g, 6); shock.hit(p, 1, 0.34); blood.spray(p, UP, 30, 7, 1, y, 1.5, 0.4); jolt(1); break;
+      case 'burst': flash({ x: p.x, y: p.y + 0.9, z: p.z }, [1, 0.5, 0.16], 80, 0.6); S.flare({ x: p.x, y: p.y + 0.5, z: p.z }, 5, 0.28, EMBER, 1.6); S.ash(p, UP, 26, 7, 0.9, 1.6, 1, y); for (const d of [[0.5, 1, 0.2], [-0.5, 1, 0], [0, 1, -0.6]] as const) blood.gush(p, dir(d), 1.6, y); S.coals(p, 46, 0.4, 0.8, 1.5, EMBER, 4); S.sparks(p, UP, 60, 11, 1.1, 0.8, EMBER, y); crack(g, 2.6, 14); wave(g, 6); shock.hit(p, 1, 0.34); blood.spray(p, UP, 30, 7, 1, y, 1.5, 0.4); jolt(1); break;
     }
   }
 }

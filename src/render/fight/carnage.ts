@@ -51,8 +51,10 @@ export class Carnage {
     const w = this.worn.get(o.id); if (w) { const s = o.spawn.kind === 'brute' ? 1.32 : 1, f = -Math.sin(o.yaw) * out.x - Math.cos(o.yaw) * out.z, r = Math.cos(o.yaw) * out.x - Math.sin(o.yaw) * out.z, side = (S.rand() - 0.5) * 0.1; w.gore.wound.set((-r * 0.13 + side) * s, (way === 'down' ? 1.42 : way === 'up' ? 1.16 : way === 'round' ? 1.12 : 1.28) * s, -Math.sign(-f || 1) * 0.11 * s, (0.13 + 0.1 * k) * s); w.gore.hot = 1; w.gore.soak = Math.min(0.75, w.gore.soak + (dies ? 0.3 : 0.16)); w.gore.wet = 1; if (!this.flashed.includes(w.gore)) this.flashed.push(w.gore); }
     this.stain(l < 3.2 ? dies ? 0.05 + 0.03 * k : 0.018 : 0);
   }
+  /** What lands on Dante when another draws the wound. */
+  splashed(o: Enemy, k: number, dies: boolean) { const Q = this.sim.player.p; this.stain(Math.hypot(o.p.x - Q.x, o.p.z - Q.z) < 3.2 ? dies ? 0.03 + 0.02 * k : 0.01 : 0); }
   /** On him, and more on the blade. */
-  private stain(k: number) { if (!k) return; if (this.me) { this.me.gore.soak = Math.min(1, this.me.gore.soak + k); this.me.gore.wet = 1; } if (this.edge) { this.edge.soak = Math.min(0.92, this.edge.soak + k * 5); this.edge.wet = 1; } }
+  private stain(k: number) { if (!k) return; if (this.me) { this.me.gore.soak = Math.min(0.85, this.me.gore.soak + k); this.me.gore.wet = 1; } if (this.edge) { this.edge.soak = Math.min(0.92, this.edge.soak + k * 5); this.edge.wet = 1; } }
   /** A foe is dead. What came off is taken off when its body has been posed for this frame. */
   fall(o: Enemy, d: V3, k: number, lost: readonly Lost[]) {
     const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); w.gore.soak = Math.max(w.gore.soak, 0.42); }
@@ -92,7 +94,7 @@ export class Carnage {
   }
   /** Who lies here still, in his own body or among the rest, and who goes. */
   private lie(dt: number) {
-    const own = this.corpses.filter(c => c.sink < 0 && c.done && !this.dead.can(c.w.mesh)); if (own.length + this.dead.count > LYING && own.length) { const c = own.reduce((a, b) => this.dead.weight(a.e.p, a.t) > this.dead.weight(b.e.p, b.t) ? a : b); if (c.t > 12 || own.length > 8) c.sink = this.dead.seen(c.e.p) ? 0 : SINK; }
+    const own = this.corpses.filter(c => c.sink < 0 && c.done && !this.dead.can(c.w.mesh)); if (own.length + this.dead.count > LYING && own.length) { const c = own.reduce((a, b) => this.dead.weight(a.e.p, a.t) > this.dead.weight(b.e.p, b.t) ? a : b); if (c.t > 12) c.sink = this.dead.seen(c.e.p) ? 0 : SINK; }
     for (const c of this.corpses) if (c.sink >= 0 && c.sink < 90) { c.sink += dt; const u = Math.min(1, c.sink / SINK); c.w.root.position.y -= 0.9 * u * u; if (u >= 1) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; } }
     this.corpses = this.corpses.filter(c => c.sink < 90); this.dead.update(dt, own.length); if (this.sim.cutscene) this.dead.hidden = true;
   }
