@@ -13,11 +13,11 @@ const seen: { o: Object3D; near: number; far: number }[] = [];
 /** Draw a thing only while the player is within a stretch of the descent (by z). */
 const within = (o: Object3D, near: number, far: number) => { seen.push({ o, near, far }); return o; };
 /** Where each scene is set, so its shots show the right stretch. */
-const SET: Record<string, number> = { 'lust-minos': -94 }, CALM = ['lust-francesca', 'lust-book'];
+const SET: Record<string, number> = { 'lust-minos': -94, 'lust-judged': -114 }, CALM = ['lust-francesca', 'lust-book'];
 let pace = 1, light: PointLight | null = null;
 const storm: Tick = (time, dt, sim, scene) => {
   idle.value = time; gust.value = scene ? time : sim.time;
-  const P = sim.player.p, z = scene ? SET[scene.id] ?? -216 : P.z, high = scene ? scene.id !== 'lust-storm' && scene.id !== 'lust-semiramis' : P.y > 14;
+  const P = sim.player.p, z = scene ? SET[scene.id] ?? -216 : P.z, high = scene ? !['lust-storm', 'lust-semiramis', 'lust-judged'].includes(scene.id) : P.y > 14;
   for (const q of seen) q.o.visible = z < q.near && z > q.far; const near = z < -206; bodies.low.forEach((o, i) => o.visible = !high && (i > 2 || near)); bodies.high.forEach((o, i) => o.visible = high || i > 2 && !near);
   const talk = scene?.id === 'lust-francesca' || scene?.id === 'lust-book'; if (talk && (scene.id === 'lust-book' || scene.shot > 2)) bodies.high.slice(0, 3).forEach(o => o.visible = false); if (light) light.intensity = talk ? 9 : 0;
   cut.value += ((!scene && sim.sensing && sim.seenScenes.has('lust-book') ? 1 : 0) - cut.value) * (1 - Math.exp(-dt * 2.4));
