@@ -1,5 +1,7 @@
 # Building in parallel
 
+> **Ownership has moved on.** The table in `docs/WAVE2.md` is the current one where the two differ.
+
 For threads that each have their own machine and branch. `docs/SWARM.md` was written for agents sharing one folder; where the two differ, follow this page.
 
 ## Branches

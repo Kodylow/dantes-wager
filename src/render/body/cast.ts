@@ -1,7 +1,7 @@
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { B, limbQuat, side, Skel } from './skel.ts';
 import { n3, type Geo, type V } from './geo.ts';
-import { arm, beard, belt, boot, bracer, cape, crown, fall, gown, hair, hood, horn, laurel, leg, mantle, mask, mixW, pole, rag, sash, sleeve, sword, torso, wing, type Flesh } from './parts.ts';
+import { arm, beard, belt, boot, bracer, cape, crown, fall, gown, hair, hood, horn, laurel, leg, mantle, mask, mixW, pole, rag, sash, sleeve, sword, torso, wing, wreath, type Flesh } from './parts.ts';
 import type { Actor, Def } from './actor.ts';
 
 const LANT = new Euler(), NOCK = new Vector3(), AIM = new Vector3();
@@ -19,38 +19,55 @@ const D = (id: string, d: Omit<Def, 'id' | 'cloth'> & { cloth?: Maker }): (() =>
 
 // --- Dante --------------------------------------------------------------------------------
 const dante = (id: string, cut: boolean) => D(id, {
-  scale: 1.02, build: { shoulder: 1.06, sheath: { p: [-0.185, 1.0, -0.1], d: [-0.1, -0.74, 0.66] } },
+  scale: 1.02, tip: [1.0, 0.0], build: { shoulder: 1.06, sheath: { p: [-0.185, 1.0, -0.1], d: [-0.1, -0.74, 0.66] } },
   sculpt: g => {
     const f: Flesh = { col: 0x2a0c0b, trap: WINE, girth: 1.02, muscle: 0.3, rough: 0.85 }; torso(g, f); both(i => { arm(g, i, { ...f, limb: 1.02 }, { col: 0x2b1810 }); sleeve(g, i, WINE, { to: 0.4, r0: 0.069, r1: 0.055 }); bracer(g, i, 0x26150e, 0x8a6a30); leg(g, i, { col: 0x17100f, limb: 1.02, rough: 0.9 }, { col: 0x140c09 }); boot(g, i, 0x24150e, 0x070505); });
-    belt(g, 0x1d110b, 0xa07a34, 1.06); mantle(g, WINE, { len: 0.17, trim: 0x8c6a2c, wide: 1.04 }); hood(g, WINE, { peak: 0.06, tail: 0.24 });
+    belt(g, 0x1d110b, 0xa07a34, 1.06); mantle(g, WINE, { len: 0.17, trim: 0xa88238, wide: 1.04 }); wreath(g, 0xb8903f); hood(g, WINE, { peak: 0.06, tail: 0.24 });
     // Baldric, brooch, scabbard, satchel.
     g.paint(0x1d110b, 0.55).sheet(36, 2, (u, v, p) => { const a = u * Math.PI * 2, x = Math.sin(a), y = 1.2 + x * 0.2 + (v - 0.5) * 0.045; p.set(x * 0.196, y, 0.004 - Math.cos(a) * 0.137); }, p => p.y > 1.26 ? [B.chest, 1] : mixW(B.pelvis, B.chest, Math.max(0, (p.y - 1) / 0.26)), { wrap: true });
     g.paint(0xb48a3c, 0.3, 0.9).ball(B.chest, [0, 0.165, -0.158], [0.024, 0.024, 0.01], 12); const o: V = [-0.185, 0.04, -0.1], q = (t: number): V => [o[0] - 0.1 * t, o[1] - 0.74 * t, o[2] + 0.66 * t];
     g.paint(0x1a0f0b, 0.45).tube([0.07, 0.3, 0.7, 1.0].map((t, i) => ({ b: B.pelvis, p: q(t), r: [0.012, 0.031 - i * 0.003] as [number, number] })), { seg: 8, sub: 2 }); for (const t of [0.07, 0.98]) g.paint(0x9a7430, 0.35, 0.85).tube([{ b: B.pelvis, p: q(t), r: [0.015, 0.034] }, { b: B.pelvis, p: q(t + 0.05), r: [0.014, 0.03] }], { seg: 8 });
     g.paint(0x2c1a10, 0.6).tube([{ b: B.pelvis, p: [0.17, -0.1, 0.05], r: [0.028, 0.06] }, { b: B.pelvis, p: [0.18, -0.03, 0.05], r: [0.036, 0.068] }, { b: B.pelvis, p: [0.168, 0.04, 0.05], r: [0.028, 0.062] }], { seg: 10, sub: 2, sq: 0.4 }); sword(g);
   },
-  cloth: k => [gown(k, { col: WINE2, hem: 0x2a0505, trim: 0x6e5222, fray: 0.05 }, { y1: 0.5, r0: 0.165, r1: 0.27, cols: 16, rows: 7, drag: 0.8 }), cape(k, { col: WINE, hem: 0x380706, fray: cut ? 0.1 : 0.32 }, { len: 1.06, cols: 16, rows: 13, drag: 1.8 })],
+  cloth: k => [gown(k, { col: WINE2, hem: 0x2a0505, trim: 0x6e5222, fray: 0.05 }, { y1: 0.5, r0: 0.165, r1: 0.27, cols: 16, rows: 7, drag: 0.8 }), cape(k, { col: 0x5c0c0a, hem: 0x240404, side: 0x9a7430, fray: cut ? 0.1 : 0.32 }, { len: 1.06, cols: 16, rows: 13, drag: 1.8 })],
 });
 // --- umbra and brute ------------------------------------------------------------------------
 const SMOKE = 0x08080a;
-const umbra = D('umbra', {
-  scale: 1.05, lod: 0.78, glow: 0xff8844, build: { arm: 1.1, headFwd: 0.05, shoulder: 0.98 },
-  sculpt: g => { torso(g, { col: SMOKE, rough: 1, seg: 14 }); both(i => { arm(g, i, { col: 0x131116, limb: 0.82, muscle: 0.1 }, { claw: 0.8 }); sleeve(g, i, SMOKE, { to: 0.95, r1: 0.12, fray: 0.95, rough: 1 }); }); mantle(g, 0x0b0b0e, { len: 0.22, wide: 1.02, fray: 0.6 }); hood(g, 0x0b0b0e, { peak: 0.09, big: 1.06, seg: 20 }); g.paint(0, 1, 0, 1); for (const s of [-1, 1]) g.ball(B.head, [s * 0.031, 0.1, -0.094], [0.013, 0.0055, 0.006], 8); sword(g, { len: 1.02, steel: 0x23222a, hilt: 0x0c0b0e, grip: 0x080709, rag: 1, wide: 0.032, metal: 0.8, rough: 0.35 }); },
-  cloth: k => [gown(k, { col: SMOKE, hem: 0x08080b, fray: 1.05, rough: 1 }, { y0: 1.12, y1: 0.0, r0: 0.16, r1: 0.42, cols: 12, rows: 8, b: B.spine, drag: 0.9 }), cape(k, { col: 0x0b0b0e, hem: 0x09090c, fray: 1.0, rough: 1 }, { len: 1.2, cols: 11, rows: 9, flare: 0.4, drag: 2.2 })],
+/** A dead man's face, hollow, far back in the hood. It says which way the thing is looking. */
+const skull = (g: Geo, o: { col?: number; long?: number; scale?: number } = {}) => mask(g, { col: o.col ?? 0x9d9382, gaunt: 1.9, brow: 0.9, long: o.long ?? 0.5, jaw: -0.3, scale: o.scale ?? 0.98, eye: 0x010101, glow: 0.55, rough: 0.8, seg: 30 });
+/** Starved legs that thin to smoke at the ankle, so that a wraith running in blown rags is still a body. */
+const wisps = (g: Geo) => both(i => { const t = B.thigh[i], h = B.shin[i], f = B.foot[i], to = B.toe[i]; g.paint(0x100e12, 0.95).tube([{ b: t, p: [0, 0.04, 0], r: [0.07, 0.08], w: mixW(B.pelvis, t, 0.4) }, { b: t, p: [0, -0.15, 0], r: [0.058, 0.066] }, { b: t, p: [0, -0.36, 0], r: [0.036, 0.042] }, { b: h, p: [0, 0, -0.006], r: [0.036, 0.044], w: mixW(t, h, 0.5) }, { b: h, p: [0, -0.13, 0.01], r: [0.034, 0.04] }, { b: h, p: [0, -0.36, 0], r: [0.02, 0.024] }, { b: f, p: [0, 0, 0], r: [0.024, 0.032], w: mixW(h, f, 0.6) }, { b: f, p: [0, -0.04, -0.05], r: [0.03, 0.022] }, { b: to, p: [0, -0.01, -0.03], r: [0.024, 0.012] }], { seg: 9, sub: 4, mod: (a, t) => 1 + 0.13 * Math.sin(t * 95 + a * 2) * Math.sin(t * 23 + i), fray: t => 0.12 + 0.6 * Math.max(0, t - 0.55) }); });
+interface Kind { scale: number; arm: number; fwd: number; peak: number; wide: number; len: number; sculpt: (g: Geo) => void; cape: number }
+/** Three of them, told apart at a glance: the swordsman, the thorn-crowned headsman, the bent one with the hook. */
+const umbraOf = (id: string, u: Kind) => D(id, {
+  scale: u.scale, lod: 0.78, glow: 0xff8844, tip: [1.08, 0.01], build: { arm: u.arm, headFwd: u.fwd, shoulder: u.wide },
+  sculpt: g => { torso(g, { col: SMOKE, rough: 1, seg: 14, girth: 0.92 }); wisps(g); both(i => { arm(g, i, { col: 0x1b181d, limb: 0.82, muscle: 0.1 }, { claw: 0.9 }); sleeve(g, i, SMOKE, { to: 0.78, r1: 0.12, fray: 0.95, rough: 1 }); }); mantle(g, 0x0d0d11, { len: u.len, wide: u.wide * 1.04, fray: 0.6 }); hood(g, 0x0c0c10, { peak: u.peak, big: 1.06, seg: 20, face: false }); u.sculpt(g); },
+  cloth: k => [gown(k, { col: SMOKE, hem: 0x08080b, fray: 1.05, rough: 1 }, { y0: 1.12, y1: 0.0, r0: 0.16, r1: 0.42, cols: 12, rows: 8, b: B.spine, drag: 0.7 }), cape(k, { col: 0x0b0b0e, hem: 0x09090c, fray: 1.0, rough: 1 }, { len: u.cape, cols: 11, rows: 9, flare: 0.4, drag: 1.7 })],
 });
+const IRON = 0x2b2a33;
+const umbra = umbraOf('umbra', { scale: 1.05, arm: 1.1, fwd: 0.05, peak: 0.09, wide: 0.98, len: 0.22, cape: 1.2, sculpt: g => { skull(g); sword(g, { len: 1.02, steel: IRON, hilt: 0x0c0b0e, grip: 0x080709, rag: 1, wide: 0.034, metal: 0.85, rough: 0.3 }); } });
+const headsman = umbraOf('umbra-headsman', { scale: 1.12, arm: 1.06, fwd: 0.03, peak: 0.02, wide: 1.14, len: 0.16, cape: 1.24, sculpt: g => {
+  skull(g, { col: 0x857b6c, long: 0.2, scale: 1.02 }); for (let i = 0; i < 11; i++) { const a = (i / 10 - 0.5) * 4.4, h = 0.09 + 0.08 * n3(i * 3.1, 4, 2) + 0.05 * Math.cos(a); horn(g, B.head, [[Math.sin(a) * 0.115, 0.19, -0.01 - Math.cos(a) * 0.11], [Math.sin(a) * 0.15, 0.2 + h * 0.6, -0.01 - Math.cos(a) * 0.14], [Math.sin(a) * 0.14, 0.2 + h * 1.5, -0.01 - Math.cos(a) * 0.12]], 0.011, 0x1a171b, 5); }
+  // Cleaver: broad, square at the end.
+  const b = B.prop; g.paint(IRON, 0.32, 0.85).tube([{ b, p: [0, 0.0, -0.09], r: [0.006, 0.02] }, { b, p: [0, -0.03, -0.24], r: [0.0065, 0.05] }, { b, p: [0, -0.045, -0.6], r: [0.006, 0.072] }, { b, p: [0, -0.05, -0.9], r: [0.005, 0.088] }, { b, p: [0, -0.02, -1.0], r: [0.003, 0.05] }], { seg: 4, flat: true }); g.paint(0x0a090b, 0.8).tube([{ b, p: [0, 0, -0.1], r: 0.016 }, { b, p: [0, 0, 0.18], r: 0.014 }], { seg: 7 });
+} });
+const reaper = umbraOf('umbra-reaper', { scale: 1.0, arm: 1.24, fwd: 0.1, peak: 0.17, wide: 0.88, len: 0.34, cape: 1.05, sculpt: g => {
+  skull(g, { col: 0xa79c86, long: 1.1, scale: 0.94 }); const b = B.prop, P: [number, number, number][] = [[0.02, -0.08, 0.02], [0.03, -0.3, 0.024], [0.0, -0.55, 0.03], [-0.08, -0.78, 0.036], [-0.24, -0.95, 0.034], [-0.42, -0.98, 0.02], [-0.55, -0.92, 0.002]];
+  g.paint(IRON, 0.3, 0.85).tube(P.map(([y, z, r]) => ({ b, p: [0, y, z] as V, r: [0.006, r] as [number, number] })), { seg: 4, sub: 3, flat: true }); g.paint(0x0a090b, 0.8).tube([{ b, p: [0, 0.015, -0.12], r: 0.015 }, { b, p: [0, 0, 0.16], r: 0.013 }], { seg: 7 });
+  for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, y = 0.13 - i * 0.03; g.paint(0x0b0a0d, 1, 0, 0, 0.3).tube([{ b: B.chest, p: [s * (0.09 + i * 0.012), y + 0.05, -0.13], r: [0.016, 0.006] }, { b: B.chest, p: [s * (0.1 + i * 0.012), y - 0.14, -0.16], r: [0.014, 0.004] }, { b: B.spine, p: [s * (0.09 + i * 0.01), y - 0.2, -0.17], r: 0.001 }], { seg: 5, sub: 2 }); }
+} });
 /** Thin, tall-hooded, no cloak: a reed with a bow, told from the swordsman at forty metres. */
 const archer = D('archer', {
   scale: 1.1, lod: 0.78, glow: 0xff8844, bow: true, build: { arm: 1.12, headFwd: 0.04, shoulder: 0.88, extras: [{ parent: B.prop, at: [0, 0.2, 0], rot: [0, 0, 0] }, { parent: B.prop, at: [0, 0.2, 0], rot: [0, 0, 0] }] },
   extra: (k, _t, a) => { const s = k.bones[B.extra], shaft = k.bones[B.extra + 1], h = k.bones[B.hand[0]], p = k.bones[B.prop]; if (a.draw > 0) { NOCK.set(0, -0.09, -0.02).applyQuaternion(h.quaternion).add(h.position); s.position.lerp(NOCK, a.draw); AIM.copy(p.position).sub(s.position).normalize(); NOCK.set(1, 0, 0).applyQuaternion(p.quaternion); limbQuat(AIM, NOCK, s.quaternion); } shaft.position.copy(s.position); shaft.quaternion.copy(s.quaternion); shaft.scale.setScalar(a.spent ? 0.0001 : 1); },
-  sculpt: g => { torso(g, { col: SMOKE, rough: 1, seg: 14, girth: 0.88 }); both(i => { arm(g, i, { col: 0x131116, limb: 0.76, muscle: 0.1 }, { claw: 0.8 }); sleeve(g, i, SMOKE, { to: 0.5, r0: 0.066, r1: 0.075, fray: 0.95, rough: 1 }); }); mantle(g, 0x0b0b0e, { len: 0.3, wide: 0.86, fray: 0.8 }); hood(g, 0x0b0b0e, { peak: 0.16, big: 1.0, seg: 20 }); g.paint(0, 1, 0, 1); for (const s of [-1, 1]) g.ball(B.head, [s * 0.031, 0.1, -0.094], [0.013, 0.0055, 0.006], 8);
-    const tip = 0.72, st = B.extra, ar = B.extra + 1; g.paint(0x1c1613, 0.5).tube(Array.from({ length: 15 }, (_, i) => { const t = i / 14 * 2 - 1, a = Math.abs(t); return { b: B.prop, p: [0, 0.2 - 0.23 * (1 - t * t) - (a > 0.85 ? (a - 0.85) * 0.5 : 0), t * tip] as V, r: 0.017 - a * 0.009 }; }), { seg: 7 });
+  sculpt: g => { torso(g, { col: SMOKE, rough: 1, seg: 14, girth: 0.88 }); both(i => { arm(g, i, { col: 0x131116, limb: 0.76, muscle: 0.1 }, { claw: 0.8 }); sleeve(g, i, SMOKE, { to: 0.5, r0: 0.066, r1: 0.075, fray: 0.95, rough: 1 }); }); mantle(g, 0x0b0b0e, { len: 0.3, wide: 0.86, fray: 0.8 }); hood(g, 0x0b0b0e, { peak: 0.16, big: 1.0, seg: 20, face: false }); skull(g, { long: 0.7, scale: 0.94 }); const tip = 0.72, st = B.extra, ar = B.extra + 1; g.paint(0x1c1613, 0.5).tube(Array.from({ length: 15 }, (_, i) => { const t = i / 14 * 2 - 1, a = Math.abs(t); return { b: B.prop, p: [0, 0.2 - 0.23 * (1 - t * t) - (a > 0.85 ? (a - 0.85) * 0.5 : 0), t * tip] as V, r: 0.017 - a * 0.009 }; }), { seg: 7 });
     g.paint(0x8a8272, 0.6).tube([{ b: B.prop, p: [0, 0.14, -tip], r: 0.0028 }, { b: st, p: [0, 0, 0], r: 0.0028 }, { b: B.prop, p: [0, 0.14, tip], r: 0.0028 }], { seg: 4 });
     g.paint(0x3a332c, 0.6).tube([{ b: ar, p: [0, 0, 0], r: 0.005 }, { b: ar, p: [0, -0.8, 0], r: 0.005 }], { seg: 4 }); g.paint(0, 1, 0, 0.7).tube([{ b: ar, p: [0, -0.8, 0], r: 0.014 }, { b: ar, p: [0, -0.89, 0], r: 0.001 }], { seg: 4 }); quiver(g); },
   cloth: k => [gown(k, { col: SMOKE, hem: 0x050506, fray: 1.1, rough: 1 }, { y0: 1.12, y1: 0.0, r0: 0.14, r1: 0.3, cols: 11, rows: 9, b: B.spine, drag: 0.9 })],
 });
 const HIDE = 0x2b1c1c;
 const brute = D('brute', {
-  scale: 1.42, lod: 0.72, glow: 0xff4a12, brute: true, build: { shoulder: 1.6, arm: 1.26, leg: 0.94, torso: 1.08, hip: 1.35, headFwd: 0.13, neck: 0.7 },
+  scale: 1.42, tip: [1.08, 0.11], lod: 0.72, glow: 0xff4a12, brute: true, build: { shoulder: 1.6, arm: 1.26, leg: 0.94, torso: 1.08, hip: 1.35, headFwd: 0.13, neck: 0.7 },
   sculpt: g => {
     const f: Flesh = { col: HIDE, girth: 1.4, chest: 1.3, muscle: 1.2, limb: 1.55, rough: 0.78, seg: 32, brawn: 1 }; nude(g, f, { claw: 0.7 }, { hoof: true });
     // Neck bull and trapezius so the head sits into the shoulders.
@@ -72,7 +89,7 @@ const sway = (from: number, n: number, rate: number, amp: number, curl = 0.08) =
 const beat = (idx: [number, number, number][], rate: number, amp: number, open: number) => (k: Skel, t: number) => { for (const [a, s, ph] of idx) { const w = Math.sin(t * rate + ph), e = k.b.extras!; e[a].rot = [0, -s * (open + w * amp), s * (0.15 + w * amp * 0.6)]; e[a + 1].rot = [0, -s * (open * 0.6 + Math.sin(t * rate + ph - 0.7) * amp), 0]; } };
 
 export const CAST: Record<string, () => Def> = {
-  player: dante('dante', false), dante: dante('danteCut', true), umbra, brute, archer,
+  player: dante('dante', false), dante: dante('danteCut', true), umbra, 'umbra-headsman': headsman, 'umbra-reaper': reaper, brute, archer,
   /** Reason: marble-pale toga, laurel, one arm bare, utterly still. */
   virgil: D('virgil', { scale: 1.04, breath: 0.8, stand: { ch: [0.02, 0.05, 0], hd: [-0.04, 0, 0], L: [-0.1, 1.17, -0.27], R: [0.26, 0.94, -0.06], sw: [0.35, 0], curl: [0.55, 0.3] },
     sculpt: g => { robed(g, STONE, { cloth: 0xa8a294, sleeve: { to: 0, r0: 0.082 }, foot: 0x4a3a2a }); sash(g, 0xc9c3b2, { trim: 0x5d2430, w: 0.27 }); mask(g, { col: STONE }); hair(g, 0x8d867a, { curl: 1, line: 0.55 }); laurel(g, 0x55612c); },

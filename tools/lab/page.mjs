@@ -25,3 +25,14 @@ export const playTo = ([n, stop]) => {
   if (stop && s.cutscene) scene = s.cutscene; else while (s.cutscene) s.endCutscene();
   g.ff(0); g.bot = bot; return scene ? { scene } : { ok: bot.i >= n };
 };
+/** Runs in the page. Waits until everything asked of the graphics card is really drawn: a software renderer can fall many seconds behind,
+ *  and a screenshot taken meanwhile waits in the same queue and times out. */
+const drawn = () => { const gl = document.getElementById('view').getContext('webgl2'); if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
+/** Photographs the page. When the browser cannot (seen only on GitHub's machines), takes the game's own canvas instead, which has no captions. */
+export async function photograph(page, type = 'jpeg') {
+  const t = Date.now(); await page.evaluate(drawn); const waited = Date.now() - t;
+  if (waited > 5000) console.log(`  drawing was ${(waited / 1000).toFixed(0)}s behind`);
+  try { return await page.screenshot({ type, ...type === 'jpeg' && { quality: 80 }, timeout: 15000 }); } catch (e) { if (e?.name !== 'TimeoutError') throw e; console.log('  the browser gave no screenshot in 15s; taking the canvas instead, without captions'); }
+  const url = await page.evaluate(type => { const g = window.__g, was = g.paused; g.paused = true; g.frame(0); g.paused = was; return document.getElementById('view').toDataURL(`image/${type}`, 0.8); }, type);
+  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+}

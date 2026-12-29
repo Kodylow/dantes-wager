@@ -10,11 +10,11 @@ const grey = (c: Color) => c.r * LUMA[0] + c.g * LUMA[1] + c.b * LUMA[2];
 function tint(c: Color, k: number): Color { const l = Math.max(grey(c), 1e-4), f = (v: number) => 1 + (Math.min(2.2, v / l) - 1) * k, t = new Color(f(c.r), f(c.g), f(c.b)); return t.multiplyScalar(1 / Math.max(0.2, grey(t))); }
 /** Per-level grade, derived from Level.mood so authors set colours in one place. */
 export class Grade {
-  shadow = uniform(new Color(1, 1, 1)); light = uniform(new Color(1, 1, 1)); haze = uniform(new Color(0, 0, 0)); glow = uniform(new Color(0, 0, 0)); sun = uniform(new Vector3(0, 1, 0)); density = uniform(0); exposure = uniform(1);
+  shadow = uniform(new Color(1, 1, 1)); light = uniform(new Color(1, 1, 1)); haze = uniform(new Color(0, 0, 0)); glow = uniform(new Color(0, 0, 0)); beam = uniform(new Color(0, 0, 0)); sun = uniform(new Vector3(0, 1, 0)); density = uniform(0); exposure = uniform(1);
   set(m: Mood) {
     const fog = new Color(m.fog), key = new Color(m.key);
     this.shadow.value.copy(tint(new Color(m.ambient), 0.08)); this.light.value.copy(tint(key, 0.05)); this.haze.value.copy(fog); this.glow.value.copy(key).multiplyScalar(0.12);
-    this.sun.value.set(m.keyDir.x, m.keyDir.y, m.keyDir.z).normalize(); this.density.value = m.fogDensity;
+    const air = fog.clone().lerp(key, 0.55); this.beam.value.copy(air).multiplyScalar(0.34 * Math.min(1, m.fogDensity / 0.007 + 0.35) * Math.min(1.3, (m.sun ?? 3.4) / 3.4)); this.sun.value.set(m.keyDir.x, m.keyDir.y, m.keyDir.z).normalize(); this.density.value = m.fogDensity;
   }
   /** Linear HDR in, linear display 0..1 out: film-like shoulder and a short toe (these scenes live near black, a deep toe would eat the ledges), partly corrected back to the source hue, then split toning. */
   tone(c: N): N {
