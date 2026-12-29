@@ -17,7 +17,7 @@ For each level, in WebGPU and in WebGL, the bot plays to four route points. At e
 | CPU ms | the part spent in our own code and three.js. When this is close to Frame ms, the card is not what is slow |
 | Hitches | frames over 50 ms, often a shader being built the first time it is seen |
 
-**Without a card of your own:** put the label `graphics card` on a pull request. GitHub plays the levels it touches on a Mac with an Apple chip and puts the table in the run's summary. The Macs are virtual and shared: trust them for "does WebGPU work", for errors and for comparing two builds, not for what a player's computer will reach.
+**Without a card of your own:** put the label `graphics card` on a pull request. GitHub plays the levels it touches on a Mac with an Apple chip and puts the table in the run's summary. The Macs are virtual and shared: trust them for "does WebGPU work", for errors and for comparing two builds, not for what a player's computer will reach. To run it again after a change, take the label off and put it back.
 
 ## Shaders built during play
 `node tools/gpu/variants.mjs <level>` plays the route in software and lists every shader built after loading, with the lights that came or went. There should be none. `Game.warm` draws everything once behind the loading cover, and `src/render/steady.ts` keeps hidden lights in the count. What can still break it: a material, mesh or light made after the level has loaded. Make it at load and hide it.

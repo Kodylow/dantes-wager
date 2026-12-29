@@ -1,1 +1,12 @@
-<!doctype html><meta charset="utf-8"><title>Duel</title><base href="/"><style>html,body{margin:0;height:100%;background:#050304;overflow:hidden}canvas{display:block}</style><script type="module" src="/tools/assets/duel.ts"></script>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Duel in the court of Dis</title>
+<meta name="claude:search" content="A 3D sword fight between a hooded man in a red cloak and a helmed dead knight, in a ruined stone court lit by fire. It plays by itself; drag to walk round it, pinch or scroll to come closer, and press a button to choose the next blow.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#0b0708;color:#efe2d2;font:16px/1.4 Georgia,"Times New Roman",serif;overflow:hidden;color-scheme:dark}
+canvas{display:block;touch-action:none;cursor:grab}
+#wait{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#0b0708;transition:opacity 1s;font-size:22px}
+#wait i{display:block;width:240px;height:2px;background:#3a2620;margin:auto}#wait b{display:block;height:2px;width:0;background:#ff7a35;transition:width .3s}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;padding:14px 16px 18px;background:linear-gradient(transparent,#0b0708d0);scrollbar-width:none}
+nav button{flex:none;font:inherit;color:inherit;background:#0b070880;border:1px solid #efe2d238;border-radius:3px;padding:0 14px;min-height:44px;cursor:pointer}nav button:hover{border-color:#ff7a35}nav button[aria-pressed=true]{background:#ff7a35;color:#160a06;border-color:#ff7a35}nav button:focus-visible{outline:2px solid #ffc79a;outline-offset:2px}
+</style>
+<div id="wait"><span>Opening the court of Dis</span><i><b></b></i></div><nav hidden></nav><script type="module" src="./duel.ts"></script></html>

@@ -2,16 +2,17 @@ import type { Input } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 
 /** Everything the player can bind, in menu order. */
-export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'parry', 'dodge', 'interact', 'sense', 'hand', 'heavy', 'skip', 'pause'] as const;
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'heavy', 'parry', 'dodge', 'lock', 'hand', 'ask1', 'ask2', 'ask3', 'ask4', 'arm', 'interact', 'sense', 'skip', 'pause'] as const;
 export type ControlAction = typeof ACTIONS[number];
-export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', parry: 'Parry', dodge: 'Dodge or let go', interact: 'Interact', sense: 'Sight', hand: 'Left hand (hold to take, tap to push)', heavy: 'Heavy strike', skip: 'Skip scene', pause: 'Pause' };
+export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', heavy: 'Heavy strike (hold)', parry: 'Parry (hold to guard)', dodge: 'Dodge or let go', lock: 'Fix on a foe', hand: 'Left hand (hold to take, let go to throw)', ask1: 'First prayer', ask2: 'Second prayer', ask3: 'Third prayer', ask4: 'Fourth prayer', arm: 'Change weapon', interact: 'Interact', sense: 'Sight', skip: 'Skip scene', pause: 'Pause' };
 /** Codes are `KeyboardEvent.code`, `Mouse0` to `Mouse4`, or `Pad0` to `Pad16` (standard gamepad layout). */
 export type Bindings = Record<ControlAction, string[]>;
 /** Control and Tab are left out on purpose: Ctrl+W closes the tab and cannot be stopped. */
 export const DEFAULT_BINDINGS: Bindings = {
-  forward: ['KeyW', 'ArrowUp', 'Pad12'], back: ['KeyS', 'ArrowDown', 'Pad13'], left: ['KeyA', 'ArrowLeft', 'Pad14'], right: ['KeyD', 'ArrowRight', 'Pad15'],
-  sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], jump: ['Space', 'Pad0'], attack: ['Mouse0', 'KeyJ', 'Pad2'], parry: ['Mouse2', 'KeyK', 'Pad4'], dodge: ['KeyC', 'KeyL', 'Pad1'],
-  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad8'], hand: ['KeyQ', 'Pad6'], heavy: ['KeyF', 'Pad7'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
+  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], jump: ['Space', 'Pad0'], attack: ['Mouse0', 'KeyJ', 'Pad2'], heavy: ['KeyF', 'KeyU', 'Pad7'], parry: ['Mouse2', 'KeyK', 'Pad4'], dodge: ['KeyC', 'KeyL', 'Pad1'],
+  lock: ['KeyR', 'Mouse1', 'Pad11'], hand: ['KeyQ', 'Pad6'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad14'], ask4: ['Digit4'], arm: ['KeyX'],
+  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad13'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
 };
 export interface ControlOptions { /** 1 is normal. */ mouseSensitivity: number; padSensitivity: number; touchSensitivity: number; invertX: boolean; invertY: boolean; /** Stick dead zone, 0.05 to 0.4. */ deadzone: number; /** Tap sprint to keep running until you stop. */ toggleSprint: boolean }
 export const DEFAULT_OPTIONS: ControlOptions = { mouseSensitivity: 1, padSensitivity: 1, touchSensitivity: 1, invertX: false, invertY: false, deadzone: 0.14, toggleSprint: false };
@@ -21,12 +22,26 @@ const KEY = 'inferno.controls', isCode = (c: unknown): c is string => typeof c =
 /** Two things may share a code only when they are never live together. */
 const clash = (a: ControlAction, b: ControlAction) => a !== b && a !== 'skip' && b !== 'skip';
 
+/** Actions that came after people had begun to save their bindings. */
+const LATER = ['heavy', 'lock', 'hand', 'ask1', 'ask2', 'ask3', 'ask4', 'arm'] as const, SPARE = ['KeyF', 'KeyR', 'KeyT', 'KeyG', 'KeyV', 'Pad7', 'Pad11', 'Pad8'];
+/** Give each new action its usual codes, but never one the player already uses for something else: then the first spare one instead. */
+function welcome(b: Bindings, saved: Record<string, unknown>) {
+  if (LATER.every(a => Object.hasOwn(saved, a))) return;
+  // Sprint used to sit on both right shoulder buttons. Whoever never changed that gets the trigger for the heavy blow, as a new player does.
+  if (b.sprint.filter(c => c.startsWith('Pad')).join() === 'Pad5,Pad7,Pad10') b.sprint = b.sprint.filter(c => c !== 'Pad7');
+  const used = (c: string, but: string) => ACTIONS.some(a => a !== but && a !== 'skip' && b[a].includes(c));
+  for (const a of LATER) if (!Object.hasOwn(saved, a)) {
+    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of [false, true]) if (DEFAULT_BINDINGS[a].some(c => c.startsWith('Pad') === pad) && !mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine;
+  }
+}
+
 /** Rebuild settings from untrusted text. Anything missing, corrupt or from an older version falls back to its default. */
 export function parseControls(text: string | null): { bindings: Bindings; options: ControlOptions } {
   const bindings = structuredClone(DEFAULT_BINDINGS), options = { ...DEFAULT_OPTIONS }; let o: unknown = null; try { o = JSON.parse(text ?? 'null'); } catch { /* corrupt */ }
   if (!o || typeof o !== 'object') return { bindings, options };
   const { bindings: b, options: p } = o as { bindings?: Record<string, unknown>; options?: Record<string, unknown> };
   if (b && typeof b === 'object') for (const a of ACTIONS) { const v = b[a]; if (Object.hasOwn(b, a) && Array.isArray(v)) { const c = [...new Set(v.filter(isCode))].slice(0, 6); if (c.length || !v.length) bindings[a] = c; } }
+  if (b && typeof b === 'object') welcome(bindings, b);
   if (p && typeof p === 'object') Object.assign(options, cleanOptions(p));
   return { bindings, options };
 }
@@ -54,6 +69,17 @@ class Latch {
 export function stick(x: number, y: number, dead: number, curve = 1): [number, number] {
   const m = Math.hypot(x, y); if (m <= dead) return [0, 0]; const k = Math.min(1, (m - dead) / (0.96 - dead)) ** curve / m; return [x * k, y * k];
 }
+/** Tells a flick from a slow turn, so that with a foe fixed the look control picks the next one. One flick, one step: a stick must come back, and a hand must rest, before the next. */
+export class Flick {
+  private armed = true; private sum = 0; private rest = 0;
+  /** `x`: the look stick, -1 to 1. Returns -1, 0 or 1. */
+  stick(x: number) { if (Math.abs(x) < 0.35) this.armed = true; if (!this.armed || Math.abs(x) < 0.75) return 0; this.armed = false; return Math.sign(x); }
+  /** `x`: radians the mouse or finger would have turned the view in the last `dt` seconds. */
+  hand(x: number, dt: number) {
+    this.rest -= dt; this.sum = this.sum * Math.exp(-dt / 0.07) + x; if (this.rest > 0) { if (Math.abs(x) > 0.004) this.rest = Math.max(this.rest, 0.12); this.sum = 0; return 0; }
+    if (Math.abs(this.sum) < 0.17) return 0; const s = Math.sign(this.sum); this.sum = 0; this.rest = 0.3; return s;
+  }
+}
 const MOUSE = 0.0023, TOUCH = 0.0062, now = () => performance.now() / 1000;
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable]');
 const pressing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('button,a,summary,[role=button]');
@@ -62,6 +88,8 @@ const pressing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest
 export class Controls {
   /** Radians of camera turn waiting to be used. Positive is right and down. */
   lookX = 0; lookY = 0;
+  /** Set by the game while a foe is fixed: sideways looking then chooses another. `swap` waits here until a tick has taken it. */
+  fixed = false; swap = 0; private flick = new Flick(); private hand = 0;
   bindings: Bindings; options: ControlOptions;
   /** What the player touched last, for choosing prompts. */
   device: 'keyboard' | 'pad' | 'touch' = 'keyboard';
@@ -140,7 +168,7 @@ export class Controls {
   }
   private turn(x: number, y: number) {
     if (now() - this.seen > 0.4) { this.lookX = this.lookY = 0; return; } // paused or in a scene
-    this.lookX += this.options.invertX ? -x : x; this.lookY += this.options.invertY ? -y : y;
+    this.hand += x; this.lookX += this.options.invertX ? -x : x; this.lookY += this.options.invertY ? -y : y;
   }
   /** The gamepad last touched, and buttons that went down since the last look. */
   private pads(): { g: Gamepad | null; fresh: number[] } {
@@ -148,9 +176,16 @@ export class Controls {
     const on = g ? g.buttons.map(b => b.pressed || b.value > 0.35) : [], fresh = on.flatMap((x, i) => x && !this.pad[i] ? [i] : []); this.pad = on; return { g, fresh };
   }
 
-  /** The player's intent for this frame, turned from camera space into world space. */
-  read(yaw: number, dt: number): Input {
-    this.seen = now(); this.touch?.mode('play'); const O = this.options, i: Input = { ...NO_INPUT }, { g, fresh } = this.pads();
+  /** A blow, felt in the hands: 0 to 1. */
+  rumble(k: number) {
+    if (this.device !== 'pad' || k <= 0.04) return; k = Math.min(1, k); const v = (this.pads0 as unknown as { vibrationActuator?: { playEffect?(t: string, o: object): Promise<unknown> } } | null)?.vibrationActuator;
+    try { void v?.playEffect?.('dual-rumble', { duration: 60 + 160 * k, strongMagnitude: k, weakMagnitude: Math.min(1, 0.25 + k * 0.6) })?.catch?.(() => {}); } catch { /* not offered */ }
+  }
+  private pads0: Gamepad | null = null;
+
+  /** The player's intent for this frame, turned from camera space into world space. `dt` is the time the game will move on by, `real` the time the hand had. They differ in slow motion. */
+  read(yaw: number, dt: number, real = dt): Input {
+    this.seen = now(); this.touch?.mode('play'); const O = this.options, i: Input = { ...NO_INPUT }, { g, fresh } = this.pads(); this.pads0 = g; let way = 0;
     if (fresh.length) this.use('pad');
     // Only new presses count, so the button that skipped a scene does not also dodge.
     for (let n = 0; n < 20; n++) { const c = `Pad${n}`; if (fresh.includes(n)) this.get(c).press(); else if (!this.pad[n]) this.latch.get(c)?.release(); }
@@ -159,12 +194,13 @@ export class Controls {
     let x = +k('right') - +k('left'), y = +k('forward') - +k('back');
     if (g) {
       const [ax, ay] = stick(g.axes[0], g.axes[1], O.deadzone), [lx, ly] = stick(g.axes[2] ?? 0, g.axes[3] ?? 0, O.deadzone, 1.7); x += ax; y -= ay; if (ax || ay || lx || ly) this.use('pad');
-      this.lookX += lx * 3.4 * O.padSensitivity * dt * (O.invertX ? -1 : 1); this.lookY += ly * 2.3 * O.padSensitivity * dt * (O.invertY ? -1 : 1);
+      way = this.flick.stick(g.axes[2] ?? 0); this.lookX += lx * 3.4 * O.padSensitivity * real * (O.invertX ? -1 : 1); this.lookY += ly * 2.3 * O.padSensitivity * real * (O.invertY ? -1 : 1);
     }
     let sprint = k('sprint'); const t = this.touch?.stick; if (t && this.device === 'touch') { x += t.x; y -= t.y; sprint ||= Math.hypot(t.x, t.y) > 0.92; }
     const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
     if (O.toggleSprint) { if (sprint && !this.sprintWas) this.running = !this.running; if (m < 0.1) this.running = false; this.sprintWas = sprint; sprint = this.running; }
-    i.sprint = sprint; i.jump = k('jump'); i.attack = k('attack'); i.parry = k('parry'); i.dodge = k('dodge'); i.interact = k('interact'); i.sense = k('sense'); i.hand = k('hand'); i.heavy = k('heavy');
+    i.sprint = sprint; i.jump = k('jump'); i.attack = k('attack'); i.heavy = k('heavy'); i.lock = k('lock'); i.parry = k('parry'); i.dodge = k('dodge'); i.interact = k('interact'); i.sense = k('sense'); i.hand = k('hand'); i.arm = k('arm'); i.ask = k('ask1') ? 1 : k('ask2') ? 2 : k('ask3') ? 3 : k('ask4') ? 4 : 0;
+    way ||= this.flick.hand(this.hand / (this.device === 'touch' ? O.touchSensitivity : O.mouseSensitivity), real); this.hand = 0; if (!this.fixed) this.swap = 0; else if (way) this.swap = way; i.swap = this.swap;
     const pause = k('pause'); if (pause && !this.pauseWas) this.onPause?.(); this.pauseWas = pause;
     const s = Math.sin(yaw), c = Math.cos(yaw); i.mx = x * c - y * s; i.mz = -x * s - y * c; return i;
   }
@@ -185,7 +221,7 @@ class Touch {
     const round = (r: number, x: number, y: number, size: number) => `position:absolute;right:calc(${x}px + env(safe-area-inset-right));bottom:calc(${y}px + env(safe-area-inset-bottom));width:${r * 2}px;height:${r * 2}px;border-radius:50%;display:grid;place-items:center;border:1px solid #e9dcc566;background:#1a0f1066;font-size:${size}px;transition:background .08s`;
     this.root.style.cssText = 'position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#e9dcc5;font-family:inherit'; this.root.setAttribute('aria-hidden', 'true');
     this.play = mk(this.root, 'position:absolute;inset:0'); this.ring = mk(this.play, `position:absolute;width:${R * 2}px;height:${R * 2}px;margin:-${R}px;border-radius:50%;border:1px solid #e9dcc566;background:#1a0f1044;display:none;pointer-events:none`); this.nub = mk(this.ring, `position:absolute;left:${R - 24}px;top:${R - 24}px;width:48px;height:48px;border-radius:50%;background:#e9dcc588`);
-    for (const [a, r, x, y, t] of [['jump', 40, 26, 34, 'Jump'], ['attack', 34, 116, 26, 'Strike'], ['parry', 32, 104, 108, 'Parry'], ['dodge', 32, 22, 128, 'Dodge'], ['interact', 26, 190, 40, 'Use'], ['sense', 26, 30, 204, 'Sight'], ['hand', 30, 190, 104, 'Hand']] as const) mk(this.play, round(r, x, y, 14), t).dataset.act = a;
+    for (const [a, r, x, y, t] of [['jump', 40, 26, 34, 'Jump'], ['attack', 34, 116, 26, 'Strike'], ['parry', 32, 104, 108, 'Parry'], ['dodge', 32, 22, 128, 'Dodge'], ['interact', 26, 190, 40, 'Use'], ['sense', 26, 30, 204, 'Sight'], ['heavy', 32, 96, 184, 'Heavy'], ['lock', 24, 250, 52, 'Fix'], ['hand', 32, 178, 108, 'Hand'], ['ask1', 24, 172, 190, 'Pray'], ['arm', 22, 250, 118, 'Arm']] as const) mk(this.play, round(r, x, y, 14), t).dataset.act = a;
     const corner = 'position:absolute;top:calc(20px + env(safe-area-inset-top));right:calc(20px + env(safe-area-inset-right));padding:12px 18px;border:1px solid #e9dcc566;background:#1a0f1099;font-size:16px'; mk(this.play, corner, 'Pause').dataset.act = 'pause'; this.skip = mk(this.root, corner + ';display:none', 'Skip'); this.skip.dataset.act = 'skip';
     const on = (n: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', f: (e: PointerEvent) => void) => this.root.addEventListener(n, e => { if (e.pointerType === 'mouse') return; e.preventDefault(); f(e); });
     on('pointerdown', e => {
