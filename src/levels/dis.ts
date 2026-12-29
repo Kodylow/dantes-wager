@@ -1,6 +1,7 @@
 import type { Mood, Trigger, V3 } from '../sim/types.ts';
 import type { GuardianSpec } from '../sim/guardians/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
+import { World } from '../sim/world.ts';
 import { ARM, armAt, CENTRE, HAUNCH_Z, TOMB, tombR, trunk } from './dis/shape.ts';
 
 /** Canto 34. No enemies: Lucifer is the ground. He is crossed, climbed down, and at his hip down becomes up.
@@ -14,6 +15,8 @@ const UNDERFOOT: Record<Matter, string> = { ice: 'ice', fell: 'earth', rock: 'ro
 const put = (side: Side, m: Matter, x: number, top: number, z: number, w: number, d: number, h: number, o: { climb?: boolean; yaw?: number } = {}) => Object.assign(k.slab(x, top, z, w, d, h, { ...o, skin: UNDERFOOT[m], id: `${side}:${m}:${n++}` }), { hidden: true });
 /** Ground near the centre: the same half turn that carries the world over carries each piece onto its twin, so what is seen is what is solid both before and after. */
 const twin: typeof put = (_, m, x, top, z, w, d, h, o = {}) => { put('c', m, -x, 2 * CENTRE - top + h, z, w, d, h, { ...o, yaw: -(o.yaw ?? 0) }); return put('c', m, x, top, z, w, d, h, o); };
+/** Ground that is not there until he has turned round, so that it cannot catch anyone on the way down. */
+const later: string[] = [], unborn: typeof put = (...a) => { const s = Object.assign(put(...a), { off: true }); later.push(s.id); return s; };
 const triggers: Trigger[] = [];
 const save = (id: string, x: number, y: number, z: number, w: number, h: number, d: number, hint?: string, objective?: string) => triggers.push({ id, zone: zone(x, y, z, w, h, d), actions: [{ do: 'checkpoint' }, ...(hint ? [{ do: 'hint' as const, text: hint }] : []), ...(objective ? [{ do: 'objective' as const, text: objective }] : [])] });
 const scene = (id: string, x: number, y: number, z: number, w: number, h: number, d: number, objective?: string) => triggers.push({ id: `t-${id}`, zone: zone(x, y, z, w, h, d), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id }, ...(objective ? [{ do: 'objective' as const, text: objective }] : [])] });
@@ -35,7 +38,7 @@ put('a', 'ice', -4, 1, 270, 12, 0.9, 1.2, { yaw: 0.1 }); put('a', 'ice', 15, 4, 
 plain(257.2, 240); save('cp-floes', 0, 1, 252, 84, 6, 8); fin(-1, 0, 250.6); k.go('run', -5, 0, 249); fin(-9, 0, 243); k.go('run', -5.6, 0, 242);
 for (const [x, y, z, w, d] of [[-7, 0.5, 232.6, 6, 6], [-1, -0.6, 223.4, 6, 5.4], [6, 0.7, 214.4, 6, 5.6]]) { put('a', 'ice', x, y, z, w, d, 24, { climb: true }); k.go('run', x, y, z); }
 put('a', 'ice', 1, 2.4, 221.6, 1.8, 1.2, 4, { climb: true });
-plain(207.4, 37); k.go('run', 5, 0, 204.5); fin(4, 0, 203.4);
+plain(207.4, 37); k.go('run', 5, 0, 206); fin(4, 0, 203.4); k.go('run', 7.6, 0, 203);
 put('a', 'void', 0, -22, 252, 84, 100, 3);   // the crevasses have a floor, and it is not kind
 for (const x of [-45, 45]) put('a', 'ice', x, 9, 196, 7, 320, 12); put('a', 'ice', 0, 9, 355, 90, 6, 12);   // pressure ridges shut in the plain
 // The lake goes on past the ridges and past the arm: whoever jumps down there can walk, and climb back.
@@ -60,8 +63,9 @@ let total = 0; const acc = [0]; for (let i = 1; i <= 400; i++) { const a = armAt
 export const armU = (f: number) => { const L = f * total; let i = 0; while (i < 399 && acc[i + 1] < L) i++; return (i + (L - acc[i]) / Math.max(1e-6, acc[i + 1] - acc[i])) / 400; };
 for (let f = 0; f < 0.9999;) { const u = armU(f), rise = Math.abs(armAt(Math.min(1, u + 0.02)).p.y - armAt(u).p.y) / Math.max(0.5, hyp(armAt(u).p, armAt(Math.min(1, u + 0.02)).p)); const step = Math.min(3, 0.36 / Math.max(0.05, rise)) / total, g = Math.min(1, f + step); if (!rents.some(([a, b]) => g > a && f < b)) strip(u, armU(g)); f = g; }
 function hyp(a: V3, b: V3) { return Math.hypot(a.x - b.x, a.z - b.z); }
-const arm = (mode: 'run' | 'climb', f: number, r?: number) => { const p = armAt(armU(f)).p; k.go(mode, p.x, p.y, p.z, r ?? 1.6); };
-{ const h = ARM[0].p; k.go('climb', h.x, h.y, h.z - 2); }
+const floorAt = (p: V3) => new World(k.solids).ground(p.x, p.z, p.y + 1)?.y ?? p.y;
+const arm = (mode: 'run' | 'climb', f: number, r?: number) => { const p = armAt(armU(f)).p; k.go(mode, p.x, floorAt(p), p.z, r ?? 1.6); };
+{ const h = ARM[0].p; k.go('climb', h.x, floorAt({ ...h, z: h.z - 2 }), h.z - 2); }
 for (const f of [0.115, 0.15, 0.187, 0.25, 0.272, 0.325, 0.4, 0.427, 0.5, 0.547, 0.62, 0.667, 0.74, 0.787, 0.85, 0.887, 0.96]) arm('run', f);
 const LEE = [0.13, 0.285, 0.44, 0.56, 0.68, 0.8, 0.9];
 /** Matted fell and frost across the arm: things to vault without breaking stride, or to crouch behind when the wings open. */
@@ -73,7 +77,7 @@ scene('dis-mouths', -50, 42, 5, 26, 6, 12, 'Leap when the wings stand open');
 // ---- 3. "From fell to fell descended downward then / Between the thick hair and the frozen crust" (34.74-75) -------------
 // NEEDS: moving solids. Here the ledges of hair should lift and settle with his breath.
 for (let y = 38; y > CENTRE + 2; y -= 8) { const { a, b } = trunk(y - 4); twin('c', 'void', 0, y, 0, a * 1.86, b * 1.2, 8); twin('c', 'void', 0, y, 0, a * 1.36, b * 1.82, 8); }
-for (let y = 0; y > -40; y -= 8) { const { a, b } = trunk(y - 4); put('a', 'void', -a - 17.5, y, 4, 8, 66, 8); put('a', 'void', -22, y, b + 17.5, 60, 8, 8); }   // the frozen crust
+{ const { a, b } = trunk(-4); put('a', 'void', -a - 16.7, 0, 4, 8, 66, 40); put('a', 'void', -22, 0, b + 16.9, 60, 8, 40); }   // the frozen crust
 /** A tuft of matted hair to stand on, `out` metres proud of the trunk, facing left (-X) or front (+Z). */
 const tuft = (face: 'left' | 'front', along: number, y: number, w = 5, out = 4, h = 3, make = put) => { const { a, b } = trunk(y); return face === 'left' ? make('a', 'fell', -a - out / 2 + 1.6, y, along, out + 3, w, h, { climb: true })   : make('a', 'fell', along, y, b + out / 2 - 1.6, w, out + 3, h, { climb: true }); };
 const on = (s: { c: V3; h: V3 }, r?: number, mode: 'run' | 'leap' = 'run') => k.go(mode, s.c.x, s.c.y + s.h.y, s.c.z, r ?? 1.2);
@@ -94,7 +98,10 @@ const FACE = CENTRE + 0.5;
 put('c', 'fell', 0, FACE, HAUNCH_Z + 1, 12, 7.4, 1, { climb: true }); k.go('run', -3, FACE, HAUNCH_Z + 2);
 save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, for by such stairs as these” (34.82)', 'There is no further down');
 const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
-triggers.push({ id: 'turned', after: 'lucifer.turned', actions: [{ do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb' }] });
+// Matted hair hangs across the way on until he has turned: there is no leaping past the centre.
+put('b', 'void', 6.7, FACE + 11, HAUNCH_Z + 3.5, 1.2, 18, 16).id = 'bar';
+const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb' }] };
+triggers.push(turned);
 
 // ---- 5. Up the thigh, through "the opening of a rock" (34.85) ------------------------------------------------------------
 for (const [x, y] of [[9.6, 0.7], [16.6, 1.2], [23.6, 0.8]]) { twin('c', 'fell', x, FACE + y, HAUNCH_Z + 1.5, 4.6, 6, 2.4, { climb: true }); k.go('run', x, FACE + y, HAUNCH_Z + 1.8); }
@@ -108,12 +115,13 @@ thigh(30, FACE + 31, 10); k.go('climb', 30, FACE + 31, HAUNCH_Z - 0.2);
 // The rock closes round the thigh. Leap away from him, for the first time, onto stone.
 const FLOOR = TOMB.foot;
 put('b', 'rock', 30, FLOOR, 41, 22, 11, 12, { climb: true }); k.go('climb', 30, FLOOR, 38.5); k.go('run', 31, FLOOR, 43);
-scene('dis-legs', 31, FLOOR + 1, 42, 22, 5, 8, 'Follow the sound of water');
+scene('dis-legs', 31, FLOOR + 1, 42, 22, 5, 8, 'Follow the sound of water'); triggers.at(-1)!.after = 'turned';
 
 // The whole floor of the cave is ground, with the hole he comes up through left open, and its walls are walls.
-put('b', 'void', 71, FLOOR - 2, 0, 50, 164, 4); put('b', 'void', -25, FLOOR - 2, 59, 142, 46, 4); put('b', 'void', -25, FLOOR - 2, -59, 142, 46, 4); put('b', 'void', -71, FLOOR - 2, 1, 50, 70, 4);
-for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2, x = 15 + Math.cos(a) * 81, z = Math.sin(a) * 81; if (Math.hypot(x - 79, z - 48) > 14) put('b', 'void', x, FLOOR + 14, z, 6, 22, 18, { yaw: -a }); }
-for (const e of [-1, 1]) put('b', 'void', 89, FLOOR + 14, 48 + e * 11.5, 28, 5, 18);
+// None of it exists until the world has turned: before that, this height is where he descends between the hair and the ice.
+unborn('b', 'void', 71, FLOOR - 2, 0, 50, 164, 4); unborn('b', 'void', -25, FLOOR - 2, 59, 142, 46, 4); unborn('b', 'void', -25, FLOOR - 2, -59, 142, 46, 4); unborn('b', 'void', -71, FLOOR - 2, 1, 50, 70, 4);
+for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2, x = 15 + Math.cos(a) * 81, z = Math.sin(a) * 81; if (Math.hypot(x - 79, z - 48) > 14) unborn('b', 'void', x, FLOOR + 14, z, 6, 22, 18, { yaw: -a }); }
+for (const e of [-1, 1]) unborn('b', 'void', 89, FLOOR + 14, 48 + e * 11.5, 28, 5, 18);
 
 // ---- 6. "Not any palace corridor ... with floor uneven and unease of light" (34.97-99) -----------------------------------
 put('b', 'rock', 47, FLOOR + 0.8, 45, 9, 11, 8, { climb: true }); k.go('run', 47, FLOOR + 0.8, 45);
@@ -149,6 +157,7 @@ const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 
   gusts: [{ zone: zone(0, 6, 262, 84, 14, 146), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
   turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, seconds: 7.5, dist: 52 }, end: SHELF };
 
+turned.actions.unshift(...later.map(id => ({ do: 'switch' as const, id, on: true })));
 k.prop('dis.world', 0, 0, 0);
 export default level(k, {
   id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, 344), yaw: 0, ire: false, killY: CENTRE - 56,
