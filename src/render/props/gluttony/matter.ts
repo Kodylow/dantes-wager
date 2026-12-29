@@ -1,0 +1,56 @@
+import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Material } from 'three/webgpu';
+import { attribute, cameraPosition, color, cross, float, fract, mix, mx_noise_float, normalize, normalWorld, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, time, transformNormalToView, vec3 } from 'three/tsl';
+import { G } from '../../../levels/gluttony/plan.ts';
+
+/* Everything here is wet. Stone is near-black where water runs, and pale only where hail has settled on top, so the tops you can stand on are the brightest thing in the dark. */
+const n1 = (k: number) => mx_noise_float(positionWorld.mul(k));
+const cache = new Map<string, Material>();
+const once = <T extends Material>(k: string, f: () => T): T => { let m = cache.get(k); if (!m) cache.set(k, m = f()); return m as T; };
+
+const wet = (key: string, dark: number, light: number, frost: number, rough = 0.62) => once(key, () => {
+  const m = new MeshStandardNodeMaterial(), grain = n1(0.55).mul(0.6).add(n1(2.3).mul(0.4)).mul(0.5).add(0.5), up = normalWorld.y;
+  const run = smoothstep(0.1, 0.6, mx_noise_float(vec3(positionWorld.x.mul(2.2), positionWorld.y.mul(0.16), positionWorld.z.mul(2.2)))).mul(float(1).sub(up.abs()));
+  const ice = smoothstep(0.55, 0.9, up).mul(smoothstep(-0.35, 0.45, n1(0.9).add(n1(5).mul(0.45)))).mul(frost);
+  const stone = mix(color(dark), color(light), grain).mul(attribute('tint', 'float')).mul(float(1).sub(run.mul(0.55)));
+  m.colorNode = mix(stone, color(0x9aa8a8), ice); m.roughnessNode = mix(mix(float(rough), float(0.24), run), float(0.8), ice); m.metalnessNode = float(0); return m;
+});
+export const rock = () => wet('rock', 0x141919, 0x4b5352, 0.75);
+export const masonry = () => wet('masonry', 0x20241f, 0x66695e, 0.8);
+/** Handholds: limewashed, so a way up reads from across the field. */
+export const pale = () => wet('pale', 0x5d5d4c, 0xb1ab8f, 0.5, 0.75);
+export const marble = () => wet('marble', 0x3b403f, 0x7d8279, 0.85, 0.45);
+export const wood = () => wet('wood', 0x120d0a, 0x3a2c20, 0.6);
+export const bone = () => wet('bone', 0x4a4536, 0x99917a, 0.3, 0.5);
+export const cloth = () => { const m = wet('cloth', 0x1c1a14, 0x5e553f, 0.35, 0.8); m.side = DoubleSide; return m; };
+export const iron = () => once('iron', () => { const m = new MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.75 }); m.colorNode = mix(color(0x15100d), color(0x4b2f20), smoothstep(-0.1, 0.5, n1(3))); return m; });
+export const pelt = () => wet('pelt', 0x080807, 0x211d19, 0.25, 0.9);
+/** The dead: ash-grey where the rain washes them, filth where they lie in it. Their backs rise and fall. */
+export const flesh = () => once('flesh', () => {
+  const m = new MeshStandardNodeMaterial(), lift = positionGeometry.y, grime = smoothstep(-0.2, 0.5, n1(3.5).add(float(0.09).sub(lift).mul(4)));
+  m.colorNode = mix(mix(color(0x6d726a), color(0xa3a596), n1(1.7).mul(0.5).add(0.5)), color(0x0f110d), grime); m.roughnessNode = mix(float(0.62), float(0.4), grime);
+  m.positionNode = positionLocal.add(vec3(0, sin(time.mul(1.1).add(positionLocal.x.floor().mul(2.7)).add(positionLocal.z.floor().mul(1.9))).mul(0.018).mul(smoothstep(0.05, 0.3, lift)), 0)); return m;
+});
+
+/** The filth. It creeps toward the player in the hall, which is the way it pushes. */
+export const mire = (flow: number) => once('mire' + flow, () => {
+  const m = new MeshStandardNodeMaterial(), at = positionWorld.xz, h = (dx: number, dz: number) => { const p = vec3(at.x.add(dx), time.mul(0.12), at.y.add(dz).sub(time.mul(flow))); return mx_noise_float(p.mul(0.5)).mul(0.6).add(mx_noise_float(p.mul(vec3(2.4, 1, 1.5))).mul(0.16)); };
+  const o = h(0, 0), e = 0.12; m.normalNode = transformNormalToView(normalize(vec3(o.sub(h(e, 0)).mul(1.6), 1, o.sub(h(0, e)).mul(1.6))));
+  const slush = smoothstep(0.12, 0.42, mx_noise_float(vec3(at.x.mul(0.35), 0, at.y.sub(time.mul(flow)).mul(0.22))).add(mx_noise_float(vec3(at.x.mul(3), 0, at.y.sub(time.mul(flow)).mul(3))).mul(0.35)));
+  m.colorNode = mix(mix(color(0x0b0d08), color(0x1f2115), o.add(0.5)), color(0x59635f), slush.mul(0.7)); m.roughnessNode = mix(float(0.2), float(0.75), slush); return m;
+});
+/** Falling filth: sheets that run downwards and are torn at the edges. */
+export const fall = () => once('fall', () => {
+  const m = new MeshStandardNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.3 }), s = mx_noise_float(vec3(positionWorld.x.add(positionWorld.z).mul(1.6), positionWorld.y.mul(0.13).add(time.mul(1.3)), 3));
+  m.colorNode = mix(color(0x14180f), color(0x7d8a86), smoothstep(-0.1, 0.6, s)); m.opacityNode = smoothstep(-0.45, 0.25, s).mul(0.85); return m;
+});
+export const gold = () => once('gold', () => { const m = new MeshStandardNodeMaterial({ metalness: 0.9, roughness: 0.35, color: 0xb8832a }); m.emissiveNode = color(0xc98a24).mul(smoothstep(0, 0.5, n1(2)).mul(0.9).add(0.15)); return m; });
+
+/** Weather lives in a box that follows the camera and wraps round it. Past the torrent the rain leans the way the current runs. */
+export const drops = (kind: 'rain' | 'hail' | 'snow') => once('w' + kind, () => {
+  const [box, speed, long, wide, tint, alpha] = kind === 'rain' ? [vec3(30, 20, 30), 23, 0.62, 0.0045, 0xa9bcc0, 0.34] : kind === 'hail' ? [vec3(26, 18, 26), 19, 0.045, 0.011, 0xdde8e8, 0.8] : [vec3(24, 14, 24), 2.1, 0.016, 0.014, 0x050607, 0.8];
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), seed = attribute('seed', 'vec3'), side = attribute('side', 'vec2'), lean = step(cameraPosition.z, float(G.torrent + 4));
+  const fallDir = normalize(vec3(kind === 'snow' ? sin(time.mul(0.7).add(seed.x.mul(20))).mul(0.5) : float(0.1), -1, mix(float(0.16), float(-0.75), lean))), v = fallDir.mul(speed);
+  const p = fract(seed.add(v.mul(time.mul(fract(seed.x.mul(97.31).add(seed.z.mul(53.7))).mul(0.25).add(0.9))).div(box)).sub(cameraPosition.div(box))).sub(0.5).mul(box).add(cameraPosition);
+  const across = normalize(cross(fallDir, p.sub(cameraPosition)));
+  m.positionNode = p.add(fallDir.mul(side.y.mul(long))).add(across.mul(side.x.mul(wide))); m.colorNode = color(new Color(tint)); m.opacityNode = float(alpha).mul(smoothstep(1.2, 4.5, p.sub(cameraPosition).length())); m.fog = kind !== 'snow'; return m;
+});

@@ -8,7 +8,7 @@ import { G } from './gluttony/plan.ts';
  * turned round in the torrent, where the same filth throws you forward and stopping is what carries you off.
  */
 const k = new Kit();
-const RAIN: Mood = { sky: 0x1a2224, fog: 0x1f292b, fogDensity: 0.0135, key: 0xb9d2d6, keyDir: at(-0.42, 0.62, -0.66), ambient: 0x59686c, accent: 0x343824, weather: 'none' };
+const RAIN: Mood = { sky: 0x3d4b4d, fog: 0x35423f, fogDensity: 0.0118, key: 0xb9d2d6, keyDir: at(-0.42, 0.62, -0.66), ambient: 0x7d9094, accent: 0x343824, weather: 'none' };
 
 // Solids are drawn by render/props/gluttony, which picks the stonework from the first word of the id.
 type Look = 'rock' | 'wall' | 'table' | 'mire' | 'pier' | 'timber' | 'stone' | 'hide';
