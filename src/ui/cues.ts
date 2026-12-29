@@ -51,6 +51,11 @@ export class Cues {
       const key = h('span', {}); el.append(key); this.root.append(el); this.pool.push({ el, face: el.querySelector('.face')!, ring: el.querySelector('.shut')!, way: el.querySelector('.way')!, key, cls: '' });
     }
   }
+  /** One of each mark, for the browser to draw once before it matters. */
+  rehearse(on: boolean) {
+    ['good', 'bad', 'good soon', 'bad out', 'wary'].forEach((c, i) => { const m = this.pool[i]!; m.el.className = on ? `cue on ${c}` : 'cue'; m.cls = ''; if (on) { put(m.el, 0.3 + i * 0.1, 0.4); m.key.replaceChildren(h('kbd', {}, 'E'), 'Parry'); } else m.key.replaceChildren(); });
+    const p = this.plates[0]!; p.el.className = on ? 'foe on broken' : 'foe'; p.cls = p.id = p.text = ''; p.word.replaceChildren(...(on ? ['Broken'] : [])); if (on) put(p.el, 0.5, 0.6); this.lock.classList.toggle('on', on); this.sight.classList.toggle('on', on);
+  }
   /** `seat`: where a foe is drawn, which is between two ticks, so that nothing here trembles against it. */
   update(s: Sim, eye: Eye | null, label: (a: ControlAction) => string, dt = 1 / 60, seat: (id: string) => V3 | null = () => null) {
     let n = 0, taught: boolean = false; const live = !!eye && !s.cutscene && s.player.state !== 'dead', at0 = (e: Enemy) => seat(e.id) ?? e.p;

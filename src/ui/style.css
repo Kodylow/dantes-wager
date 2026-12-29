@@ -23,6 +23,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 #ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
 #ui > .card.on { transition-duration: 1.4s }
 #ui.covered > :not(.menu, .curtain) { visibility: hidden }
+#ui.rehearse > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .cues) { visibility: visible !important; opacity: 1 !important; transition: none } #ui.rehearse .toll p { opacity: 1 } #ui.rehearse > .curtain { opacity: .996 !important; transition: none }
 #ui.scene > :is(.status, .obj, .prompt, .ward, .held, .sin, .toll, .lesson, .hint, .cues, .card, .saved) { visibility: hidden }
 
 .status { position: absolute; left: var(--edge); bottom: var(--foot); width: 236px }
