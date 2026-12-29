@@ -73,3 +73,30 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: "card-${{ matrix.level }}", path: shots/gpu, retention-days: 7, if-no-files-found: ignore }
+  # Two minutes, and a machine of its own, so that nothing before it has readied the shaders: what somebody gets who opens the level for the first time.
+  fight:
+    name: A fight in ${{ matrix.level }}, ${{ matrix.api }}
+    needs: choose
+    if: ${{ needs.choose.outputs.levels != '' && needs.choose.outputs.levels != '[]' && startsWith(github.event.label.name, 'card ') }}
+    runs-on: macos-15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        level: ${{ fromJSON(needs.choose.outputs.levels) }}
+        api: [webgpu, webgl]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: node tools/gpu/live.mjs "$LEVEL" --api "$API"
+        env: { LEVEL: "${{ matrix.level }}", API: "${{ matrix.api }}" }
+      - run: cat shots/gpu/live-*.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "fight-${{ matrix.level }}-${{ matrix.api }}", path: shots/gpu, retention-days: 7, if-no-files-found: ignore }
