@@ -3,7 +3,7 @@ import { Group, MeshStandardNodeMaterial, Quaternion, Vector3, Vector4, type Buf
 import { K, RIDES, type Emperor } from '../../../sim/guardians/emperor.ts';
 import { E } from '../../../sim/guardians/emperor/plan.ts';
 import type { Sim } from '../../../sim/sim.ts';
-import { FACES } from '../../props/dis/lucifer.ts';
+import { FACES } from '../../props/dis/carved.ts';
 import { noise } from '../../props/dis/geo.ts';
 import { breathing, flesh, mouths, sinners, wet } from './body-mouth.ts';
 import { front, GAPE, HEAD, jawed, Jaws, NAMES, out, turnY } from './body-face.ts';

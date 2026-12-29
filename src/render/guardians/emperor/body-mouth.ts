@@ -1,6 +1,6 @@
 /** Inside his mouths: teeth, torn lips, a throat with the wind's light at the bottom of it, ropes of spittle, and the three men (34.55-67). */
 import { AdditiveBlending, BufferGeometry, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
-import { FACES } from '../../props/dis/lucifer.ts';
+import { FACES } from '../../props/dis/carved.ts';
 import { ball, limb, noise, skinOf, smin, type Field } from '../../props/dis/geo.ts';
 import { out, type Jaws } from './body-face.ts';
 import { calm, cl, dice, fog, mixn, pic, ramp, sm, spin, told, tsl, V, type N } from './body-kit.ts';

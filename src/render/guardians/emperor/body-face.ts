@@ -1,7 +1,7 @@
 /** The measures of the three faces, and how their jaws turn. */
 import { BufferAttribute, Vector3, Vector4, type BufferGeometry } from 'three/webgpu';
 import type { Face } from '../../../sim/guardians/emperor/plan.ts';
-import { FACES } from '../../props/dis/lucifer.ts';
+import { FACES } from '../../props/dis/carved.ts';
 import { cl, mixn, sm, spin, tsl, UP, V, type N, type Warp } from './body-kit.ts';
 const { attribute, cos, sin, uniformArray, vec4 } = tsl;
 

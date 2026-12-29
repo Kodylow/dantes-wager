@@ -1,7 +1,7 @@
 /** What makes him known from far off: the scowl, the beards hung with ice, the locks between the faces, the ruin of the crown, and the neck that bears it all. "Thou sealest up the sum... every precious stone was thy covering" (Ezekiel 28.12-13): of that the sockets are left. */
 import { BufferAttribute, type BufferGeometry, type Mesh, type Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FACES } from '../../props/dis/lucifer.ts';
+import { FACES } from '../../props/dis/carved.ts';
 import { ball, fbm, limb, noise, ridge, skinOf, smin, type Field } from '../../props/dis/geo.ts';
 import { inn, out } from './body-face.ts';
 import { cl, dice, fog, hide, mesh, mixn, pic, ramp, sm, told, tsl, V, type N } from './body-kit.ts';
