@@ -71,7 +71,7 @@ export interface Enemy {
   /** Going round something: -1 or 1 by which hand, 0 when the way is open; and how long it has been held up. */
   skirt: number; balk: number;
   /** Leaping up or down a ledge after him: where from, where to, and since when. `eye`: how long it has had that ledge before it. */
-  vault: { from: V3; to: V3; /** Metres above the straight line, and how long. */ arc?: number; secs?: number } | null; eye: number; /** Seconds it has wanted to come and had no way. */ marooned: number;
+  vault: { from: V3; to: V3; /** Metres above the straight line, and how long. */ arc?: number; secs?: number; /** It is not seen again. */ gone?: boolean } | null; eye: number; /** Seconds it has wanted to come and had no way. */ marooned: number;
   /** Blows taken in the present opening, when it last attacked, which way it circles, and how fast it is being driven back. */
   taken: number; last: number; side: number; push: { x: number; z: number };
 }
@@ -795,7 +795,7 @@ export class Sim {
   /** A false prompt here that sense has seen through. `prompt` skips it; draw it as a lie if you like. */
   falsePrompt(): Trigger | null { return this.sensing ? this.level.triggers.find(t => t.lie && t.interact && !this.fired.has(t.id) && (!t.zone || inZone(this.player.p, t.zone))) ?? null : null; }
   private ready(t: Trigger) {
-    return !this.fired.has(t.id) && !this.armed.has(t.id) && !(t.lie && this.sensing) && (!t.zone || inZone(this.player.p, t.zone)) && (!t.cleared || this.groupCleared(t.cleared)) && (!t.chose || (this.choices[t.chose.scene] ?? null) === t.chose.option) && (!t.after || [t.after].flat().every(a => this.seenScenes.has(a) || this.fired.has(a)));
+    return !this.fired.has(t.id) && !this.armed.has(t.id) && !(t.lie && this.sensing) && (!t.zone || inZone(this.player.p, t.zone)) && (!t.cleared || this.groupCleared(t.cleared)) && (!t.slain || this.horde.dead >= t.slain) && (!t.chose || (this.choices[t.chose.scene] ?? null) === t.chose.option) && (!t.after || [t.after].flat().every(a => this.seenScenes.has(a) || this.fired.has(a)));
   }
   private triggers() {
     for (const t of this.level.triggers) {
