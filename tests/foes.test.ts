@@ -40,3 +40,11 @@ describe('bodies far from the hero', () => {
     HERO.on = false;
   });
 });
+it('a sprint carries over a gap that the feet span, and still stops at a wide drop', () => {
+  for (const [gap, crosses] of [[0.5, true], [0.65, true], [12, false]] as const) {
+    const k = new Kit(); k.slab(0, 0, 0, 4, 4, 1); k.slab(0, 0, -4 - gap, 4, 4, 1);
+    const s = new Sim(level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [] })); for (let n = 0; n < 30; n++) s.step(NO_INPUT);
+    // From rest at the brink, where the freerun leap does not help.
+    s.player.p.z = -1.5; for (let n = 0; n < 40; n++) s.step({ ...NO_INPUT, mz: -1, sprint: true }); expect(s.player.p.z < -2.5, `gap ${gap}`).toBe(crosses); expect(s.player.p.y).toBeGreaterThan(-0.5);
+  }
+});

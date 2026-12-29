@@ -301,7 +301,9 @@ export class Sim {
       else if (this.take('jump')) { this.jump(dx, dz, inp.sprint); }
       else if (inp.sprint && P.sink <= T.mire.held && (dx || dz)) {
         const g = this.world.ground(P.p.x + dx * 0.55, P.p.z + dz * 0.55, P.p.y + T.step, 0.05);
-        if (!g || g.y < P.p.y - 1.3) { if (!this.assist(dx, dz) && !ice && (!g || g.y < P.p.y - 5)) { P.vel.x = P.vel.z = 0; } }
+        if (!g || g.y < P.p.y - 1.3) { // A gap that the feet span, such as the one round a lift, is run across.
+          const far = this.world.ground(P.p.x + dx * 1.15, P.p.z + dz * 1.15, P.p.y + T.step, 0.05), over = !!far && far.y > P.p.y - T.step;
+          if (!this.assist(dx, dz) && !ice && !over && (!g || g.y < P.p.y - 5)) { P.vel.x = P.vel.z = 0; } }
       }
     } else if (P.state === 'air') {
       if (!P.assisted) {
