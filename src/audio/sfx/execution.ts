@@ -41,6 +41,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       // Nothing in him is wet any more. He goes like a window, and comes down in pieces for a second after, each smaller than the last.
       case 'shatter': return [...touch('ice', 'burst', 3, rnd), ...L(add => { add('t_punch', 1, { rate: 0.7 }); add('t_snap', 2, { rate: 0.7 }); add('t_bone', 0, { at: 0.012, rate: 1.7 }); add('t_rubble', -3, { at: 0.05, rate: 1.4 }); for (let i = 0; i < 9; i++) add(i % 3 ? 't_snap' : 't_rocks', -8 - i * 1.3, { at: 0.16 + 0.05 * i + 0.009 * i * i, rate: 1.5 + 0.11 * i }); })];
       case 'raise': return L(add => { add('t_leather', -8, { rate: 0.7 }); add('t_wet', -9, { at: 0.12, rate: 0.6 }); add('b_low', -9, { rate: 0.8 }); });
+      case 'gale': return [...touch('wind', b.ticks ? 'throw' : 'take', 3, rnd), ...L(add => { add('b_sub', -7, { rate: 0.7 }); add('t_rattle', -13, { at: 0.08, rate: 0.7 }); }), ...pain(0.4, 0.2)];
       // A blade leaves the hand and turns in the air; a head is only weight, and lands.
       case 'toss': return b.on === 'hero.RightHand' ? L(add => { add('t_leather', -8); add('t_swish', -4, { rate: 1.1 }); add('t_swish', -8, { at: 0.13, rate: 1.25 }); add('t_ring', -18, { at: 0.02, rate: 1.2 }); }) : L(add => { add('t_swish', -8, { rate: 0.6 }); add('t_leather', -9); add('t_flesh', -7, { at: 0.42, rate: 0.7 }); add('t_bone', -13, { at: 0.42, rate: 0.7 }); });
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];

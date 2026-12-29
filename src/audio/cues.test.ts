@@ -17,6 +17,9 @@ import { Fight } from './sfx/fight.ts';
 import { answered, beset, doom, meet, shatter, touch, type Deed, type Stuff } from './sfx/hand.ts';
 import { nimrod } from './sfx/nimrod.ts';
 import { RIDES } from '../sim/guardians/nimrod.ts';
+import { RIDES as ON_HIM } from '../sim/guardians/asterion.ts';
+import { asterion, Stalker, type Prey } from './sfx/asterion.ts';
+import { bull } from './score/director.ts';
 import { Turner } from '../bot/turner.ts';
 import { roar, severed, spring, step, stir, thin, twofold } from './sfx/blows.ts';
 import type { Mixer, PlayOpt } from './sfx/mixer.ts';
@@ -81,6 +84,16 @@ describe('blows', () => {
     const src = readFileSync('src/sim/guardians/nimrod.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-z-]+)'/g)].map(m => m[1])); for (const [id, beats] of Object.entries(RIDES)) { said.add(`${id}-mount`); for (const b of beats) said.add(`${id}-${b.cue}`); } for (const x of ['slam-tell', 'sweep-tell', 'grab-tell', 'phase-babel']) said.add(x);
     said.delete('shade'); /* A shadow has no sound. */ expect(said.size).toBeGreaterThan(40); const loud = (w: string) => sum(nimrod(w, 1, half)!.ls);
     for (const w of said) { const x = nimrod(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); if (!/ruin|phase|spout$/.test(w)) expect(loud(w), w).toBeLessThan(loud('ruin-burst')); } expect(nimrod('horn', 0, half)!.hush![0]).toBeGreaterThan(nimrod('slam', 4, half)!.hush![0]);
+  });
+  it('gives the Minotaur a sound for everything he does, and nothing louder than his death blow', () => {
+    const src = readFileSync('src/sim/guardians/asterion.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-zA-Z0-9-]+)'/g)].map(m => m[1])), blows = src.slice(src.indexOf('const BLOWS = {'), src.indexOf('} as const;', src.indexOf('const BLOWS = {'))); for (const m of blows.matchAll(/([a-zA-Z]+): \{ rate/g)) said.add(`${m[1]}-tell`); for (const [id, beats] of Object.entries(ON_HIM)) for (const b of beats) said.add(`${id}-${b.cue}`); for (const x of ['fist', 'cut', 'stagger1', 'stagger2', 'stagger3', 'phase-horns', 'phase-slide']) said.add(x);
+    expect(said.size).toBeGreaterThan(60); const loud = (w: string) => sum(asterion(w, 1, half)!.ls); for (const w of said) { const x = asterion(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); expect(x!.ls.length, w).toBeLessThan(22); if (!/^(bout-mortal|phase-slide|taken-gone)$/.test(w)) expect(loud(w), w).toBeLessThan(loud('bout-mortal')); }
+  });
+  it('lets the Minotaur be heard before he is seen', () => {
+    const ear = { x: 0, y: 1.5, z: 0 }, go = (at: number, o: Partial<Prey['heard']> = {}, kind = 'roam') => { const st = new Stalker(), g: Prey = { phase: 'maze', heard: { p: { x: at, y: 3, z: 0 }, loud: Math.min(1, Math.max(0.1, 0.6 - at / 45)), what: 'breath', hidden: true, ...o }, act: { kind }, souls: [], ride: null }, out: { t: number; db: number }[] = []; for (let i = 0; i < 60 * 20; i++) for (const x of st.update(g, ear, 1 / 60, half)) { expect(x.p).toEqual(g.heard.p); known(x.ls); out.push({ t: i / 60, db: x.ls[0].db }); } return out; }, longest = (l: { t: number }[]) => Math.max(...l.map((x, i) => x.t - (l[i - 1]?.t ?? 0)));
+    const far = go(24), by = go(6); expect(longest(far)).toBeLessThan(2.2); expect(by.length).toBeGreaterThan(far.length); expect(Math.max(...by.map(x => x.db))).toBeGreaterThan(Math.max(...far.map(x => x.db))); expect(go(12, {}, 'open').length).toBeGreaterThan(go(12).length * 1.3);
+    expect(go(12)[0].db).toBeGreaterThan(go(12, { hidden: false })[0].db); expect(go(12, { what: 'none' })).toEqual([]); expect(go(12, { what: 'hooves' }, 'charge')).toEqual([]);
+    const g = (o: object) => bull({ phase: 'maze', risen: 1, cow: { burst: 1 }, ride: null, heard: { what: 'breath', hidden: true }, ...o } as Parameters<typeof bull>[0]); expect(g({})[1]).toBeLessThan(0.1); expect(g({ heard: { what: 'hooves', hidden: true } })[1]).toBeGreaterThan(0.9);
   });
   /** What the ear can follow: every death heard, and never so many layers in one instant that they are only noise. */
   it('keeps a slaughter clear', () => {
