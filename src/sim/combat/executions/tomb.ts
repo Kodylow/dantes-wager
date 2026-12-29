@@ -2,7 +2,7 @@ import { make } from './types.ts';
 /** The earth opens her mouth. He kicks it back and stamps, and the floor comes up in two halves on either side of it; it holds them off with both arms for as long as he takes to shut his hand. Its face and one hand are left out of the seam, and go down with the rest. */
 export const tomb = make({
   dur: 5.4, kill: 3.2, gap: 1.2, end: [0, -0.3, 0], on: ['umbra'], room: 3.2, when: ['earth'],
-  verdict: { says: ['nailed.1'], blow: 3 },
+  verdict: { says: ['swallowed.1', 'swallowed.2'], blow: 3 },
   beats: [
     { at: 0, kind: 'start', ticks: 0 }, { at: 0.34, kind: 'catch', ticks: 5, slow: [0.5, 0.08], on: 'foe.tip' }, { at: 0.76, kind: 'boot', ticks: 5, slow: [0.5, 0.08], on: 'foe.Hips', way: [0, 0.3, -1] },
     { at: 1.28, kind: 'quake', ticks: 6, slow: [0.45, 0.15], on: 'hero.RightFoot' }, { at: 1.75, kind: 'grind', ticks: 0, slow: [0.5, 0.6], on: 'foe.Chest' },
