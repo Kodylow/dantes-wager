@@ -14,6 +14,11 @@ import malebolge from './malebolge.ts';
 import cocytus from './cocytus.ts';
 import dis from './dis.ts';
 import arena from './arena.ts';
+import slaughter from './slaughter.ts';
+import proving from './proving.ts';
+import nimrod from '../sim/guardians/arenas/nimrod.ts';
+import asterion from '../sim/guardians/arenas/asterion.ts';
+import emperor from '../sim/guardians/arenas/emperor.ts';
 /** Play order. */
 export const ORDER = ['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'heresy', 'violence', 'malebolge', 'cocytus', 'dis'];
-export const LEVELS: Record<string, Level> = { gym, elements, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis, arena };
+export const LEVELS: Record<string, Level> = { gym, elements, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis, arena, slaughter, proving, 'arena-nimrod': nimrod, 'arena-asterion': asterion, 'arena-emperor': emperor };

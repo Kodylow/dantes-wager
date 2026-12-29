@@ -2,7 +2,7 @@ import { type DirectionalLight, Group, HemisphereLight, type Light, Mesh, MeshSt
 import { float, positionGeometry, sin, step, vec3 } from 'three/tsl';
 import type { PropSet, Tick } from './types.ts';
 import type { Sim } from '../../sim/sim.ts';
-import { PLAN, YARDS } from '../../levels/gate.ts';
+import { BARS, PLAN, YARDS } from '../../levels/gate.ts';
 import gate from '../../levels/gate.ts';
 import { holds, finish, merge, ruin, sheet, stone, tube } from './gate/shape.ts';
 import { matter } from './gate/matter.ts';
@@ -10,12 +10,16 @@ import { BRIDGE, STOPS } from '../../levels/gate/barge.ts';
 import { GYRE, polar } from '../../levels/gate/gyre.ts';
 import { hornets, ring, RING, runners, SPEED, U, waiting } from './gate/crowd.ts';
 import { portal } from './gate/portal.ts';
-import { barge, chain, drift, ferryman, lantern, RU, water, type Blow } from './gate/river.ts';
+import { barge, chain, drift, lantern, RU, water } from './gate/river.ts';
+import { ferryman, type Blow } from './gate/charon.ts';
+import { bay, inBay } from './gate/bay.ts';
 import { canyon, land, lid } from './gate/land.ts';
 import { hooded } from './gate/bodies.ts';
 
 const H = PLAN.boat, smooth = (x: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const AFLOAT = new Set(gate.movers.filter(m => m.id.startsWith('sail')).map(m => m.solid)), HUNG = new Map([...gate.movers.filter(m => !AFLOAT.has(m.solid)).map(m => [m.solid, m.id] as const), [YARDS.lashed, 'lashed'], [YARDS.stub, 'stub'], [YARDS.ladder, 'ladder']]);
+const AFLOAT = new Set(gate.movers.filter(m => m.id.startsWith('sail')).map(m => m.solid)), HUNG = new Map([...gate.movers.filter(m => !AFLOAT.has(m.solid) && !m.id.startsWith('hulk')).map(m => [m.solid, m.id] as const), [YARDS.lashed, 'lashed'], [YARDS.stub, 'stub'], [YARDS.ladder, 'ladder']]);
+/** Drawn by `gate/bay.ts`. */
+const BAY = new Set([BARS, ...gate.movers.filter(m => m.id.startsWith('hulk')).map(m => m.solid)]);
 /** The leaves of the doors and the loose yard: each with its chains, following the sim. */
 function hung(): { doors: Group; yard: Group; aboard: Group; tick: (sim: Sim | null) => void } {
   const doors = new Group(), yard = new Group(), aboard = new Group(), parts = new Map<string, Mesh>();
@@ -32,7 +36,7 @@ function hung(): { doors: Group; yard: Group; aboard: Group; tick: (sim: Sim | n
 function masonry(rand: () => number): { shore: Group; boat: Group } {
   const shore = new Group(), boat = new Group(), bins = new Map<string, BufferGeometry[]>();
   for (const s of gate.solids) {
-    if (s.id.startsWith('ward') || HUNG.has(s.id)) continue;
+    if (s.id.startsWith('ward') || HUNG.has(s.id) || BAY.has(s.id)) continue;
     const look = s.id.split('.')[0], hull = look === 'hull', big = look === 'rock' && s.h.x > 30, k = hull ? 'boat' : s.c.z > 40 ? 'a' : s.c.z > -20 ? 'b' : s.c.x < -178 ? 'g' : s.c.z < -400 ? 'f' : s.c.z < -195 ? 'e' : s.c.x > 38 ? 'c' : 'd';
     const add = (n: string, g: BufferGeometry) => { const q = `${k}|${n}`; if (!bins.has(q)) bins.set(q, []); bins.get(q)!.push(g); };
     add(look, stone(s, look, { drop: k === 'a' && s.h.y * 2 > 7 ? 48 : k === 'b' && look === 'masonry' && s.h.x > 20 && s.h.z > 5 ? 48 : 0, inward: big && s.c.z > -20 ? 9 : 0 }));
@@ -54,13 +58,13 @@ function banner(): { g: Group; tick: (s: number) => void } {
 const world = (rand: () => number): Object3D => {
   const root = new Group(), shore = new Group(), above = new Group(), plain = new Group(), ferry = new Group(); root.add(shore, ferry); shore.add(above, plain);
   const { shore: built, boat } = masonry(rand), swing = hung(); shore.add(built); above.add(canyon(), portal(rand), swing.doors); boat.add(swing.aboard); root.add(swing.yard); plain.add(land(rand));
-  const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); const lost = runners(900, rand, 'lost'), wheelOut = runners(2500, rand, 'out'), into = runners(1050, rand, 'in'); plain.add(...run.o, ...lost.o, ...wheelOut.o, ...into.o, wasps, flag.g);
+  const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); const lost = runners(900, rand, 'lost'), wheelOut = runners(2300, rand, 'out'), into = runners(960, rand, 'in'); plain.add(...run.o, ...lost.o, ...wheelOut.o, ...into.o, wasps, flag.g);
 
   const spots: [number, number, number, number, number][] = [], b = PLAN.bank, clear = (x: number, z: number) => x > -75 && x < -45 && z < -272;
-  for (let i = 0; i < 900; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8), z = b.z0 + 0.8 + rand() ** 1.7 * 40; if (!clear(x, z)) spots.push([x, b.y, z, (rand() - 0.5) * 1.6, -1]); }
-  for (let i = 0; i < 260; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8); if (!clear(x, -300)) spots.push([x, b.y, b.z0 + 0.4, (rand() - 0.5) * 0.4, rand()]); }
+  for (let i = 0; i < 900; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8), z = b.z0 + 0.8 + rand() ** 1.7 * 40; if (!clear(x, z) && !inBay(x, z)) spots.push([x, b.y, z, (rand() - 0.5) * 1.6, -1]); }
+  for (let i = 0; i < 260; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8); if (!clear(x, -300) && !inBay(x, -300)) spots.push([x, b.y, b.z0 + 0.4, (rand() - 0.5) * 0.4, rand()]); }
   for (let i = 0; i < 26; i++) spots.push([-25 + rand() * 18, -42.5, -249.5 + rand() * 4, (rand() - 0.5) * 2, -1]);
-  const crowd = waiting(spots, rand); plain.add(...crowd.o);
+  const crowd = waiting(spots, rand), eddy = bay(rand); root.add(eddy.g); plain.add(...crowd.o);
   // Passengers, pressed against the ribs, out of the fight.
   const seats: typeof spots = []; for (let i = 0; i < 150; i++) { const s = rand() < 0.5 ? -1 : 1; seats.push([H.x + s * (H.half - 0.15 - rand() * 0.7), H.deck, H.z1 - 1 - rand() * 42, s * Math.PI / 2 + (rand() - 0.5) * 1.6, -1]); }
   const crew = waiting(seats, rand), old = ferryman(), rocks = drift(rand), sea = water(), lamp = lantern(); ferry.add(boat, barge(rand), ...crew.o, old.g, lamp.g); root.add(sea, rocks);
@@ -87,7 +91,7 @@ const world = (rand: () => number): Object3D => {
     hero.set(P.x, P.y + 0.9, P.z); if (scene) hero.copy(eye); U.eye.value.copy(eye); U.hero.value.copy(hero);
     // The barge sails in the sim. Between two ticks it is drawn where it will be, on the same count of time as the player is, or the deck would shake underfoot.
     const swoon = id === 'gate.swoon', hull = sim?.movers.find(m => m.id === 'sail0'), t0 = sim?.tick ?? 0; if (hull) late = Math.min(1 / 60, Math.max(0, late + (scene ? 0 : dt) - (t0 - last) / 60)); last = t0;
-    const a = scene ? 1 : late * 60, ship = swoon ? STOPS[3] : hull ? hull.prev.z + (hull.c.z - hull.prev.z) * a - home : 0; RU.ship.value = ship; RU.way.value = Math.min(1, Math.abs(hull?.vel.z ?? 0) / 4);
+    const a = scene ? 1 : late * 60, ship = swoon ? STOPS[3] : hull ? hull.prev.z + (hull.c.z - hull.prev.z) * a - home : 0; RU.ship.value = ship; eddy.g.visible = eye.z < -190 && shore.visible; eddy.tick(sim, a, dt, !!scene); RU.way.value = Math.min(1, Math.abs(hull?.vel.z ?? 0) / 4);
     shore.visible = eye.z > -690; for (const c of taut) c.m.visible = !sim?.fired.has(c.id); for (const c of snag) c.m.visible = !sim?.fired.has(c.id) && eye.z < -300;
     // The wind takes the lantern in mid-leg, and the light goes out of the whole river until somebody lights it again.
     const out = !!sim?.fired.has('free') && !sim.fired.has('lantern') && ship < STOPS[1] - 28; dark += ((out ? 1 : 0) - dark) * Math.min(1, dt * (out ? 1.6 : 3)); lamp.tick(clock, 1 - dark); if (!sky.length) { let o: Object3D | null = root; while (o?.parent) o = o.parent; o?.traverse(q => { const l = q as Light; if (l !== verm && ((l as DirectionalLight).isDirectionalLight || (l as HemisphereLight).isHemisphereLight)) sky.push([l, l.intensity]); }); } for (const [l, full] of sky) l.intensity = full * (1 - dark * 0.85);
@@ -98,7 +102,7 @@ const world = (rand: () => number): Object3D => {
     const quake = swoon ? smooth(at, 2, 2.5) * (1 - smooth(at, 4.3, 5) * 0.7) : 0, f = RU.flash.value = swoon ? smooth(at, 2.9, 3.6) * (1 - smooth(at, 4.2, 5) * 0.8) : 0; verm.intensity = f * 5; const q = quake * 0.14; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
     // The bodies in the jambs are all on the outer face.
     for (const o of jambs) o.visible = eye.z > 2;
-    above.visible = eye.z > -262; plain.visible = eye.z < 70 && shore.visible; if (eye.z < -190 && shore.visible) crowd.tick(eye, dir); else for (const o of crowd.o) o.visible = false; if (eye.z < -200) crew.tick(local.copy(eye).setZ(eye.z - ferry.position.z), dir); if (eye.z < -120 && eye.z > -300) lost.tick(eye, dir); else for (const o of lost.o) o.visible = false; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; for (const w of [wheelOut, into]) if (ringing && eye.x < -95) w.tick(eye, dir); else for (const o of w.o) o.visible = false; sea.visible = eye.z < 8; rocks.visible = eye.z < -170;
+    above.visible = eye.z > -262; plain.visible = eye.z < 70 && eye.y < 40 && shore.visible; if (eye.z < -190 && shore.visible) crowd.tick(eye, dir); else for (const o of crowd.o) o.visible = false; if (eye.z < -200) crew.tick(local.copy(eye).setZ(eye.z - ferry.position.z), dir); if (eye.z < -120 && eye.z > -300) lost.tick(eye, dir); else for (const o of lost.o) o.visible = false; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; for (const w of [wheelOut, into]) if (ringing && eye.x < -95) w.tick(eye, dir); else for (const o of w.o) o.visible = false; sea.visible = eye.z < 8; rocks.visible = eye.z < -170;
   };
   root.userData.tick = tick;
   return root;

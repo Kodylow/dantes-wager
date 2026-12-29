@@ -27,3 +27,20 @@ No source gives hitstop lengths. Ours are guesses, tuned in motion.
 A clip is named `<who>/<id>` with the ids of `moves.ts`: `hero/light1`, `umbra/lunge`, `finish/wall/hero` and `finish/wall/foe`. Marks give the contact moment; the renderer stretches time before and after it so that contact on screen is contact in the sim. Travel comes from the sim, so a clip's own root motion is only a guide.
 
 Beyond the blows: `walk8`, `run8`, `start`, `stop`, `turn90`, `turn180`, `dodge4`, `roll`, `guard`, `guardHit`, `parryL`, `parryR`; `flinch`, `stagger` from four sides; `launch`, `fall`, `down`, `getup`, `broken`, `death` from four sides.
+
+## The hand and the sentence
+Dante never makes fire. He takes up what is already there and turns it (`src/sim/combat/grasp.ts`). Hold `hand` to draw a thing in, let go to throw it, cut to send it off the blade (a strong blow splits it in three), parry to set it down between you; the parry is still a parry. It can be taken in the same gap as the next cut, so blade and hand are one chain. It takes, in this order: an arrow coming at him, a foe in the air, then whatever `sim.matter` says lies in reach. Held too long, it turns on him; anger makes that sooner.
+
+A foe whose poise breaks with under 40% of its health left kneels. A blow carries out the sentence and heals; holding `interact` beside it for a second names its sin and lets it go, and leaves him open while he does it. `fight.answer(foe, how)` is called when a foe is parried, evaded, borne on the guard, or has its shot caught; `fight.virtue` says whether that answers its sin, and the right answer breaks it at a stroke.
+
+## The group
+`fight.omen` names who strikes next in the last 0.45 s before it begins, and the body shows it. Umbrae and hounds follow him up a ledge of 3.2 m or down one of 5 m (state `vault`, after half a second of looking at it), so no height is a refuge from them; brutes stay where they are. Whoever fears what he holds in his hand waits further off and gives up its turn; whoever craves it presses in and goes first (`rites.minds`). In a siege, fewer come at once at whoever keeps falling there.
+
+## The slaughter
+A foe is one of the many (`common`: one to three blows) or stands out (`common: false`: guards, kneels, has to be read). A level says which by `foes: 'common'`; a group can say otherwise.
+- **Flow.** Every blow at the many finds its man: `T.flow` says how far and how wide, `T.streak.range` adds to it. A light blow from one of them hurts and doesn't stop him. A press made too early is remembered, and a parry or a dodge always takes it back.
+- **Streak.** Each death adds one and holds the count (`T.streak`). Three tiers: longer reach, a harder bite, a little life back, and those who see it start back. A blow from a great foe costs a tier.
+- **Quick kills** (`QUICK` in moves.ts). After 4, 3, 2 or 1 plain deaths, by tier, the next cut takes a man apart in under a second. Any press breaks off after it.
+- **Long finishers** (`executions/`, docs/FINISHERS.md). The last of a fight gets one, unless there was one within 45 s. Among the many they crown a streak: tier 1 or more, 10 to 14 s apart. A row says what it needs: a wall, a drop, a back, a man on the ground, a second foe. The sim moves the foe up to 0.8 m so that it fits. He can break off half a second after the man is dead. Meanwhile the many stand off at `HORDE.floor` and watch.
+- **The throat.** Held, a man is a shield; let go, he is a missile, and takes down whoever he meets.
+- Who owns what: the crowd's steering, fear and surges are in `src/sim/horde`; what a blow does to one of them is in `combat/fight.ts`.

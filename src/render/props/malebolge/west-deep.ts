@@ -1,8 +1,10 @@
-import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
 import type { Tick } from '../types.ts';
-const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
+import { BEACONS, FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
+import { mx_noise_float } from '../../noise.ts';
+const { atan, attribute, cameraPosition, float, floor, fract, mix, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
 // --- Ditch 9: rust, and everything in two -----------------------------------
@@ -119,8 +121,8 @@ export function gate(): Object3D {
 }
 /** Sick air, open over the hole in the floor, where the cold of the well shines up. Offsets match the two pieces of bed in west.ts. */
 export const plague = (): Object3D => {
-  const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { for (const [x, w] of [[-38, 34], [31.8, 48.4]]) { const m = vapour('plague' + i, 0x4d5226, w, 30, d, { scale: 0.1, speed: 0.04 }); m.position.set(x, y, 0); g.add(m); } });
-  for (const [y, d] of [[-7, 0.5], [-13, 0.85]]) { const m = vapour('wellshine' + y, 0x5f8fb8, 28, 21, d, { scale: 0.12, speed: 0.06 }); m.position.set(-7, y, -4.5); g.add(m); }
+  const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { for (const [x, w] of [[-38, 34], [38.5, 35]]) { const m = vapour('plague' + i, 0x4d5226, w, 30, d, { scale: 0.1, speed: 0.04 }); m.position.set(x, y, 0); g.add(m); } });
+  for (const [y, d] of [[-7, 0.5], [-13, 0.85]]) { const m = vapour('wellshine' + y, 0x5f8fb8, 42, 21, d, { scale: 0.12, speed: 0.06 }); m.position.set(0, y, -4.5); g.add(m); }
   return g;
 };
 
@@ -177,3 +179,27 @@ export function oil(): Object3D {
   const g = new Group(); for (const [y, hex, d] of [[0.08, 0xff6a1c, 0.9], [0.45, 0xffa040, 0.55], [0.95, 0xd8480c, 0.35]]) { const m = vapour('oil' + y, hex, 25, 26, d, { glow: true, scale: 0.55, speed: 0.55 }); m.position.y = y; g.add(m); }
   g.userData.tick = (_t: number, _dt: number, sim: { isOn(id: string): boolean }) => { g.visible = sim.isOn('oil'); }; return g;
 }
+
+/** The breath of the second ditch, "that with the eyes and nostrils wages war" (18.108), round the last pier of the arch. Its top is where it starts to hurt. */
+export function reek(): Object3D {
+  const g = new Group(), low = FILTH_Y + 1.5; let y = low, was = 0;
+  for (const [dy, hex, w, d] of [[0.3, 0x6e6a40, 40, 0.45], [-0.6, 0x55502c, 44, 0.65], [-1.7, 0x3c391d, 47, 0.85], [-3.2, 0x282612, 50, 0.95], [-6, 0x1b190b, 52, 1]]) { const m = vapour('reek' + dy, hex, w, w * 0.7, d, { scale: 0.26, speed: 0.4 }); m.position.y = dy; g.add(m); }
+  g.position.y = y; g.userData.tick = (_t: number, _dt: number, sim: { time: number; isOn(id: string): boolean; player: { p: { z: number } } }) => {
+    const dt = Math.max(0, sim.time - was); was = sim.time;
+    const n = REEK.findLastIndex((_, i) => sim.isOn('reek' + i)), to = n < 0 ? low : REEK[n]; y += Math.sign(to - y) * Math.min(Math.abs(to - y), dt * (to < y ? 30 : n < 1 ? 6 : 1.6)); g.position.y = y; g.visible = Math.abs(sim.player.p.z + 65) < 60;
+  }; return g;
+}
+
+/** Iron baskets of fire: the one warm thing on the cold dikes. The elements draw and light them. */
+export function beacons(): Object3D {
+  const g = new Group(), parts: BufferGeometry[] = [new LatheGeometry([[0, -0.62], [0.16, -0.6], [0.36, -0.44], [0.42, -0.4], [0.36, -0.36], [0, -0.42]].map(([x, y]) => new Vector2(x, y)), 14), new TorusGeometry(0.62, 0.035, 5, 20).rotateX(Math.PI / 2), new TorusGeometry(0.52, 0.025, 5, 18).rotateX(Math.PI / 2).translate(0, -0.22, 0), new CylinderGeometry(0.09, 0.16, 0.34, 8).translate(0, -0.76, 0)];
+  for (let i = 0; i < 9; i++) { const a = i * 0.698; parts.push(new CylinderGeometry(0.022, 0.028, 0.56, 5).rotateZ(-0.42).translate(0.5, -0.16, 0).rotateY(a)); }
+  const iron = join(parts.map(q => tint(q, 0x1d1b1a))), m = new InstancedMesh(iron, once('beacon-iron', () => new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.7 })), BEACONS.length); m.castShadow = true;
+  BEACONS.forEach(([x, y, z, s], i) => { m.setMatrixAt(i, new Matrix4().makeScale(s * 1.25, s * 1.25, s * 1.25).setPosition(x, y, z)); const o = new Object3D(); o.position.set(x, y - 0.3 * s, z); o.userData.fire = { size: s, power: 1 }; g.add(o); });
+  m.computeBoundingSphere(); g.add(m);
+  // The elements let a fire go past 75 m. From there on it is a plain tongue of light, so that the next one can be seen from the last.
+  const far = new InstancedMesh(teardrop(0.5, 2.4, 9), once('beacon-far', () => { const k = new MeshBasicNodeMaterial({ fog: false }); flameLook(k, geo.y.div(2.4).clamp(0, 1), A_(positionWorld), 1.3); return k; }), BEACONS.length), M = new Matrix4(); far.frustumCulled = false; g.add(far);
+  g.userData.tick = (t: number, _dt: number, sim: { player: { p: { x: number; y: number; z: number } } }) => BEACONS.forEach(([x, y, z, s], i) => { const p = sim.player.p, d = Math.hypot(x - p.x, y - p.y, z - p.z), k = d > 73 && d < 190 ? s * (1 + 0.12 * Math.sin(t * 9 + i * 5) + 0.08 * Math.sin(t * 23 + i)) : 0; far.setMatrixAt(i, M.makeScale(s && k ? s * 1.1 : 0, k, s && k ? s * 1.1 : 0).setPosition(x, y - 0.3 * s, z)); far.instanceMatrix.needsUpdate = true; });
+  return g;
+}
+const A_ = (p: N): N => p.x.add(p.z);

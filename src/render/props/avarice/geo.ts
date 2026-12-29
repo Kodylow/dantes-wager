@@ -1,6 +1,9 @@
-import { BoxGeometry, CircleGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
+import { BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Tick } from '../types.ts';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as TSL from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
+import { readScan } from '../../skins/scans.ts';
 
 export type Rand = () => number;
 /** Smooth value noise in -1..1, by position, so shared edges move together. */
@@ -24,6 +27,11 @@ export const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d)
 export function boulder(r: number, detail: number, seed: number, rough = 0.22): BufferGeometry {
   return facet(warp(new IcosahedronGeometry(r, detail), p => { const n = p.clone().normalize(), k = 1 + rough * fbm(n.x * 1.7 + seed, n.y * 1.7, n.z * 1.7 - seed); p.multiplyScalar(k); }));
 }
+/** The same boulder, worn round: for the weights, which have been rolled since the world began. Unit size, pitted, its skin from `WEIGHT`. */
+export function worn(detail: number, seed: number, rough = 0.2): BufferGeometry {
+  const raw = new IcosahedronGeometry(1, detail); raw.deleteAttribute('uv'); raw.deleteAttribute('normal'); const g = warp(mergeVertices(raw, 1e-4), p => { const n = p.clone().normalize(), f = fbm(n.x * 1.7 + seed, n.y * 1.7, n.z * 1.7 - seed), pit = Math.max(0, fbm(n.x * 5 - seed, n.y * 5, n.z * 5) - 0.12); p.multiplyScalar(1 + rough * f - 0.09 * pit); });
+  g.computeVertexNormals(); const out = g.toNonIndexed(); out.setAttribute('uv', new Float32BufferAttribute(new Float32Array(out.getAttribute('position').count * 2), 2)); return out;
+}
 export function strip(rows: Vector3[][]): BufferGeometry {
   const pos: number[] = [], uv: number[] = [];
   for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < rows[i].length; j++) { const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], d = rows[i + 1][j + 1]; for (const q of [a, c, b, b, c, d]) { pos.push(q.x, q.y, q.z); uv.push(0, 0); } }
@@ -33,7 +41,16 @@ const mats = new Map<string, MeshStandardNodeMaterial>();
 export function mat(key: string, make: () => MeshStandardNodeMaterial) { let m = mats.get(key); if (!m) mats.set(key, m = make()); return m; }
 /** Struck gold, worn. There is no sky to reflect down here, so it carries a little light of its own. */
 export const GOLD = () => mat('gold', () => new MeshStandardNodeMaterial({ color: 0xc9913a, roughness: 0.34, metalness: 0.6, emissive: 0x2a1804, emissiveIntensity: 0.5 }));
-export const PALE = () => mat('pale', () => new MeshStandardNodeMaterial({ color: 0x8d8478, roughness: 1 }));
+type N = any; const { cross, dFdx, dFdy, dot, mix, normalGeometry, normalView, positionGeometry, positionView, sign, smoothstep, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
+/** Scanned rock that turns with the thing it is on. `size`: how many metres one unit of the shape stands for. */
+export const WEIGHT = (size: number) => mat(`weight${size}`, () => {
+  const m = new MeshStandardNodeMaterial({ metalness: 0.12 }), p = positionGeometry.mul(size), k = normalGeometry.abs().pow(4), q = readScan('rock', p, k.div(k.x.add(k.y).add(k.z).max(1e-4)), mx_noise_float(p.mul(0.19)).mul(0.5).add(0.5)), lum = dot(q.c, vec3(0.3, 0.59, 0.11));
+  // Gold leaf, where hands and chests have not yet worn it away.
+  const leaf = smoothstep(0.12, 0.34, mx_noise_float(p.mul(0.55).add(4)).add(lum.mul(0.16)).sub(0.1)); m.colorNode = mix(vec3(0.115, 0.088, 0.062).mul(mix(q.c, vec3(lum), 0.5)), vec3(0.30, 0.185, 0.062).mul(lum.mul(0.5).add(0.5)), leaf); m.roughnessNode = mix(q.r, q.r.mul(0.6), leaf); m.metalnessNode = leaf.mul(0.4).add(0.05);
+  // The slope is known in the shape's own space, so it is read off the screen, where the shape is already turned.
+  const x = dFdx(positionView), y = dFdy(positionView), n = normalView, a = cross(y, n), b = cross(n, x), det = dot(x, a); m.normalNode = n.mul(det.abs()).sub(a.mul(dot(q.g, dFdx(p))).add(b.mul(dot(q.g, dFdy(p)))).mul(sign(det)).mul(1.1)).normalize(); return m;
+});
+export const CLOTH = () => mat('cloth', () => new MeshStandardNodeMaterial({ color: 0x6a4312, roughness: 0.95, side: 2 }));
 /** One coin, 9 cm across: larger than any mint made them, so that they still read from a leap away. */
 export const coin = () => join([put(new CylinderGeometry(0.045, 0.045, 0.009, 9, 1, true), 0, 0, 0), put(new CircleGeometry(0.045, 9), 0, 0.0045, 0, 0, -Math.PI / 2)]);
 /** Many small things in patches of ground, so that only the patches near the player are drawn. Turn it by `userData.tick`. */

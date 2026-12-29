@@ -1,23 +1,24 @@
 import { type BufferGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three/webgpu';
 import { DAM, WHEEL } from '../../../levels/avarice.ts';
 import type { MoverState } from '../../../sim/sim.ts';
-import { GILT, scanned, shapes, soul } from './place.ts';
+import { GILT, scanned } from './place.ts';
 import type { Tick } from '../types.ts';
-import { boulder, box, join, put, type Rand } from './geo.ts';
+import { Many, paceOf } from '../../assets/crowd.ts';
+import { HEAVE, MISER } from './crowds.ts';
+import { boulder, box, join, put, WEIGHT, worn, type Rand } from './geo.ts';
 
-const UP = new Vector3(0, 1, 0), ZERO = new Vector3(0, 0, 0);
 /** The weights that are really there: each rolls where the sim has it, with souls at its back who change ends when it turns. */
 export function rollers(rand: Rand): Object3D {
-  const root = new Group(), MEN = 7, FRONT = 16, m = new Matrix4(), q = new Quaternion(), q2 = new Quaternion(), p = new Vector3(), s = new Vector3(), ax = new Vector3();
-  const stoneGeo = boulder(1, 4, 3.1, 0.16), hoopGeo = join([0, 1.25, 2.3].map((a, i) => put(new TorusGeometry(1.06, 0.045, 4, 24), 0, 0, 0, a, 0.3 * i)));
-  let stones: InstancedMesh, hoops: InstancedMesh, bodies: BufferGeometry[] = []; const men: InstancedMesh[] = []; root.userData.ready = shapes('souls').then(all => { bodies = [0, 1].map(n => all.get(`push${n}`)![0].geometry.clone()); }); let round: MoverState[] = [], pushed: MoverState[] = []; const turned: Quaternion[] = [], heading: number[] = [];
-  const front = new InstancedMesh(stoneGeo, scanned('cliff', 0.36, [0.8, 0.74, 0.7]), FRONT); front.castShadow = true; front.frustumCulled = false; front.visible = false; root.add(front);
+  const root = new Group(), MEN = 7, FRONT = 16, m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), ax = new Vector3();
+  const stoneGeo = worn(7, 3.1, 0.16), hoopGeo = join([0, 1.25, 2.3].map((a, i) => put(new TorusGeometry(1.06, 0.045, 4, 24), 0, 0, 0, a, 0.3 * i)));
+  let stones: InstancedMesh, hoops: InstancedMesh, men: Many, round: MoverState[] = [], pushed: MoverState[] = []; const turned: Quaternion[] = [], heading: number[] = [], stride: number[] = [];
+  const front = new InstancedMesh(stoneGeo, WEIGHT(2), FRONT); front.castShadow = true; front.frustumCulled = false; front.visible = false; root.add(front);
   const wave = Array.from({ length: FRONT }, (_, i) => ({ back: 1.5 + (i % 8) * 1.5 + rand() * 2, r: (i % 5 - 2) * 2.6 + rand(), size: 1.3 + rand() * 1.8, hop: 1.5 + rand() * 2.6, k: rand() * 6 }));
   const tick: Tick = (time, dt, sim) => {
     if (!stones) {
       round = sim.movers.filter(o => sim.world.solid(o.solid)!.skin === 'weight'); pushed = sim.movers.filter(o => { const w = sim.world.solid(o.solid)!; return w.skin === 'weight' || w.skin === 'iron'; });
-      stones = new InstancedMesh(stoneGeo, scanned('cliff', 0.36, [0.8, 0.74, 0.7]), round.length); hoops = new InstancedMesh(hoopGeo, scanned('iron'), round.length); hoops.instanceMatrix = stones.instanceMatrix; stones.castShadow = stones.receiveShadow = true;
-      for (const g of bodies) { const o = new InstancedMesh(g, soul('pusher', 0x9a8a7c), Math.ceil(pushed.length * MEN / 2)); o.castShadow = o.receiveShadow = true; men.push(o); } for (const o of [stones, hoops, ...men]) { o.frustumCulled = false; root.add(o); } round.forEach(() => turned.push(new Quaternion())); pushed.forEach(() => heading.push(0));
+      stones = new InstancedMesh(stoneGeo, WEIGHT(2), round.length); hoops = new InstancedMesh(hoopGeo, scanned('iron'), round.length); hoops.instanceMatrix = stones.instanceMatrix; stones.castShadow = stones.receiveShadow = true;
+      men = new Many(Array.from({ length: pushed.length * MEN }, () => ({ x: 0, y: 0, z: 0, clip: HEAVE, size: 0, rate: 0 })), { ...MISER, shadow: true }); root.add(men.root); for (const o of [stones, hoops]) { o.frustumCulled = false; root.add(o); } round.forEach(() => turned.push(new Quaternion())); pushed.forEach(() => { heading.push(0); stride.push(0); });
     }
     round.forEach((o, i) => {
       const r = sim.world.solid(o.solid)!.h.y, v = Math.hypot(o.vel.x, o.vel.z); if (v > 0.01) { ax.set(o.vel.z / v, 0, -o.vel.x / v); turned[i].premultiply(q.setFromAxisAngle(ax, v * dt / r)); }
@@ -25,13 +26,13 @@ export function rollers(rand: Rand): Object3D {
     });
     pushed.forEach((o, i) => {
       const w = sim.world.solid(o.solid)!, v = Math.hypot(o.vel.x, o.vel.z), narrow = w.skin === 'iron' && w.h.x < 2.25; if (v > 0.2) heading[i] = Math.atan2(-o.vel.z, o.vel.x);
-      const a = heading[i], cx = Math.cos(a), cz = -Math.sin(a), n = sim.hidden.has(o.solid) || o.id.startsWith('ram') || o.id === 'jam' && !o.on ? 0 : narrow ? 2 : MEN; q2.setFromAxisAngle(UP, a);
+      const a = heading[i], cx = Math.cos(a), cz = -Math.sin(a), n = sim.hidden.has(o.solid) || o.id.startsWith('ram') || o.id === 'jam' && !o.on ? 0 : narrow ? 2 : MEN; stride[i] += dt * Math.min(2.6, v / paceOf(HEAVE));
       for (let j = 0; j < MEN; j++) {
-        const back = w.h.x + 0.62 + Math.floor(j / (narrow ? 1 : 4)) * 0.8 + Math.sin(time * 6 + j) * 0.03, side = narrow ? 0 : ((j % 4) - 1.5 + (j > 3 ? 0.5 : 0)) * w.h.x * 0.5;
-        const who = i * MEN + j; men[who % 2].setMatrixAt(who >> 1, m.compose(p.set(o.c.x - cx * back - cz * side, o.c.y - w.h.y + Math.abs(Math.sin(time * 5 + j * 2)) * 0.05 * Math.min(1, v), o.c.z - cz * back + cx * side), q2, j < n ? s.setScalar(1) : ZERO));
+        const back = w.h.x + 0.62 + Math.floor(j / (narrow ? 1 : 4)) * 0.8, side = narrow ? 0 : ((j % 4) - 1.5 + (j > 3 ? 0.5 : 0)) * w.h.x * 0.5;
+        men.move(i * MEN + j, { x: o.c.x - cx * back - cz * side, y: o.c.y - w.h.y, z: o.c.z - cz * back + cx * side, yaw: a - Math.PI / 2, at: stride[i] + j * 0.37, size: j < n ? 0.94 + (i * 5 + j * 3) % 7 * 0.02 : 0 });
       }
     });
-    stones.instanceMatrix.needsUpdate = true; for (const o of men) o.instanceMatrix.needsUpdate = true;
+    stones.instanceMatrix.needsUpdate = true; men.live(time);
     // What runs behind you on the high road: the crowd's own weights, let go and bounding from pier to pier.
     const c = sim.chases[0]; front.visible = !!c?.on; if (c?.on) {
       const a0 = Math.atan2(c.p.x, c.p.z), R = Math.hypot(c.p.x, c.p.z);

@@ -17,7 +17,24 @@ def blade(src, out, file, mesh, mat_i, tris, length, grip):
     n = sum(len(p.vertices) - 2 for p in o.data.polygons); at = c + z * (guard - grip / S)
     if n > tris: o.modifiers.new('t', 'DECIMATE').ratio = tris / n; settle(o)
     write_plain(out, o, G.maps(mat_i, 1024), R, S, at)
+def axe(src, out, length=1.95, grip=.42):
+    """The knight's great axe. The haft runs forwards from the right hand; the two edges lie along X."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); G = Glb(f'{src}/002a90cb.glb'); o = next(x for x in load(f'{src}/002a90cb.glb') if x.type == 'MESH' and x.name.startswith('Axe')); freeze(o, mat(1)); v = np.array([x.co for x in o.data.vertices]); c = v.mean(0); _, _, V = np.linalg.svd(v - c, full_matrices=False); z = V[0]; a = (v - c) @ z; wide = np.abs((v - c) @ V[1])
+    if a[wide > wide.max() * .8].mean() < 0: z = -z; a = -a
+    # the haft itself, not the average of the whole axe, is the line the hands hold
+    h = wide < wide.max() * .3; h &= a < a.max() - (a.max() - a.min()) * .4; hc = (v[h].min(0) + v[h].max(0)) / 2; _, _, H = np.linalg.svd(v[h] - v[h].mean(0), full_matrices=False); z = H[0] * np.sign(H[0] @ z); a = (v - hc) @ z; x = V[1] - z * (V[1] @ z); x /= np.linalg.norm(x); y = np.cross(z, x); R = np.stack([x, y, -z]); S = length / (a.max() - a.min())
+    if np.linalg.det(R) < 0: R[1] *= -1
+    write_plain(out, o, G.maps(4, 1024), R, S, v[h].mean(0) + z * ((a.min() + grip / S) - (v[h].mean(0) - hc) @ z))
+def cleaver(src, out, length=.86, grip=.16):
+    """The demon's jagged hand axe, one edge, along +X: the way a right hand strikes."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); G = Glb(f'{src}/600fabed.glb'); o = next(x for x in load(f'{src}/600fabed.glb') if x.type == 'MESH' and 'SufferingAxe' in x.name); freeze(o, mat(.0093323)); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x > 0], context='VERTS'); bm.to_mesh(o.data); bm.free()
+    v = np.array([x.co for x in o.data.vertices]); c = v.mean(0); _, _, V = np.linalg.svd(v - c, full_matrices=False); a = (v - c) @ V[0]; w = np.array([np.ptp(((v - c) @ V[1])[k]) for k in (a < a.min() * .5, a > a.max() * .5)]); s = 1 if w[1] > w[0] else -1; z = V[0] * s; a = a * s; h = a < a.min() + np.ptp(a) * .45; hc = v[h].mean(0); x = V[1]; head = (v[a > a.max() * .4] - hc) @ x; x = x * np.sign(head.max() + head.min()); y = np.cross(z, x); R = np.stack([x, y, -z]); S = length / np.ptp(a)
+    if np.linalg.det(R) < 0: R[1] *= -1
+    n = sum(len(p.vertices) - 2 for p in o.data.polygons); o.modifiers.new('t', 'DECIMATE').ratio = min(1, 2500 / n); settle(o); print('hand', (np.array([-.86, .2, 1.27]) - hc) @ z * S, 'butt', ((v - hc) @ z).min() * S)
+    write_plain(out, o, G.maps(2, 1024), R, S, hc + z * (((v - hc) @ z).min() + grip / S))
 if __name__ == '__main__':
     k, src, out = sys.argv[1:4]
     if k == 'sword': blade(src, out, '80fa91fc.glb', 'Object_0', 0, 6000, .98, .06)
+    elif k == 'cleaver': cleaver(src, out)
+    elif k == 'axe': axe(src, out)
     else: blade(src, out, 'a3f7b442.glb', 'sword_sword', 3, 2000, 1.12, .07)

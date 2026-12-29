@@ -1,6 +1,8 @@
 """Every blow drawn as the path of a blade. Read by motion.py, which has a learned model fill in the rest of the body round it.
 A key is (seconds, hand, blade): where the sword hand is and where the blade points, as (right, up, forward) from the point on the ground under the body, in metres.
 `hit`: moments of contact. `two`: from when to when the left hand holds the hilt too. `go`: travel in metres and when. `yaw`: turns of the body, anticlockwise from above. `edge`: which way the true edge faces, for thrusts; for cuts it follows the path. `hips`: height of the hips where it matters.
+`free`: from when to when the hands do as they like; for being hit, falling and running. `fore`: the left hand holds that many metres in front of the right, along the shaft, as on a spear or an axe. `left`: a path for a free left hand: (seconds, hand, the way the palm faces). `say`: a sentence of its own for the motion model; encode.py learns it.
+`loop`: a stride that repeats. `go` may give (right, forward) metres.
 The blow is played at the speed of a man; the game bends its time to the numbers in src/sim/combat/moves.ts."""
 G = ((.28, 1.12, .40), (-.25, .75, .6)); LEFT = ((-.40, 1.02, .24), (-.72, .0, -.6)); RIGHT = ((.60, 1.10, .05), (.7, -.1, -.7)); U = ((.36, .98, .24), (-.1, -.45, .9))
 DOWN = (0, -1, 0)
@@ -24,3 +26,133 @@ S = {
  'umbra/lunge': dict(sec=2.5, hit=[1.2], go=(.6, 1.4, 2.2), text='hero-drive', edge=DOWN, hips=[(.8, .7), (1.3, .64), (1.6, .66)], keys=[(0, *U), (.6, (.38, 1.15, -.14), (.05, .05, 1)), (1.02, (.38, 1.12, -.18), (.04, .03, 1)), (1.2, (.10, 1.16, .74), (0, 0, 1)), (1.4, (.10, 1.12, .75), (0, -.04, 1)), (1.75, (.14, 1.0, .62), (0, -.3, .95)), (2.5, *U)]),
  'umbra/sweep': dict(sec=2.6, hit=[1.25], go=(.95, 1.3, .7), yaw=[(0, 0), (.6, -.7), (1.0, -.8), (1.25, .5), (1.6, 1.0), (2.6, 0)], text='hero-wheel', hips=[(.9, .62), (1.3, .6), (1.7, .64)], keys=[(0, *U), (.6, (.55, .85, -.05), (.7, -.2, -.65)), (1.0, (.56, .82, -.1), (.65, -.25, -.7)), (1.14, (.50, .75, .36), (.85, -.25, .45)), (1.25, (.16, .72, .60), (.1, -.25, .97)), (1.36, (-.2, .72, .52), (-.8, -.25, .55)), (1.65, (-.42, .82, .2), (-.75, -.3, -.55)), (2.0, (-.36, .84, .26), (-.6, -.6, -.3)), (2.6, *U)]),
 }
+
+import math
+def loose(sec, text, go=(0, 1, 0), ends=(G, G), free=None, **k): S_ = dict(sec=sec, hit=k.pop('hit', []), go=go, text=text, keys=[(0, *ends[0]), (sec, *ends[1])], free=free or (.1, sec - .15)); S_.update(k); return S_
+def gait(sec, text, right, fwd, **k): return dict(sec=sec, hit=[], go=(0, sec, (right * sec, fwd * sec)), steady=True, text=text, keys=[(0, *G), (sec, *G)], free=(0, sec + 1), loop=True, **k)
+SIDE = ((.42, .95, .12), (.15, -.25, .95)); LOW = ((.40, .86, .10), (.1, -.5, .85)); D = .7071
+TRAIL = ((.42, .98, -.02), (.18, -.38, -.90))
+S.update({
+ 'hero/dodgeF': loose(1.2, 'hero-dodgeF', (.08, .62, (0, 2.4)), hips=[(.3, .66), (.62, .74)]), 'hero/dodgeB': loose(1.2, 'hero-dodgeB', (.08, .6, (0, -2.4)), hips=[(.3, .76), (.6, .72)]),
+ 'hero/dodgeL': loose(1.2, 'hero-dodgeL', (.08, .6, (-2.4, 0)), hips=[(.3, .7), (.6, .72)]), 'hero/dodgeR': loose(1.2, 'hero-dodgeR', (.08, .6, (2.4, 0)), hips=[(.3, .7), (.6, .72)]),
+ 'hero/roll': loose(1.5, 'hero-roll', (.05, .95, (0, 3.6)), hips=[(.3, .5), (.5, .34), (.7, .45), (1.0, .72)]),
+ 'hero/guard': dict(sec=2.4, hit=[], go=(0, 1, 0), text='hero-guard', loop=True, lean=14, two=(-1, 9), keys=[(0, (.16, 1.12, .44), (-.55, .78, .28)), (1.2, (.16, 1.10, .45), (-.55, .78, .30)), (2.4, (.16, 1.12, .44), (-.55, .78, .28))], hips=[(0, .84), (1.2, .83), (2.4, .84)]),
+ 'hero/guardHit': dict(sec=1.1, hit=[.12], go=(.1, .5, -.6), text='hero-guardHit', two=(-1, 9), hips=[(0, .84), (.25, .76), (.7, .8), (1.1, .84)], keys=[(0, (.16, 1.12, .44), (-.55, .78, .28)), (.12, (.15, 1.14, .46), (-.6, .75, .2)), (.24, (.18, 1.16, .26), (-.7, .7, -.1)), (.5, (.17, 1.13, .34), (-.6, .76, .15)), (1.1, (.16, 1.12, .44), (-.55, .78, .28))]),
+ 'hero/parryL': dict(sec=1.0, hit=[.16], go=(.05, .25, .25), text='hero-parryL', keys=[(0, *G), (.08, (.34, 1.15, .36), (.25, .85, .45)), (.16, (.10, 1.25, .56), (-.15, .75, .65)), (.26, (-.20, 1.28, .48), (-.6, .7, .35)), (.5, (-.24, 1.2, .42), (-.5, .75, .4)), (1.0, *G)]),
+ 'hero/parryR': dict(sec=1.0, hit=[.16], go=(.05, .25, .25), text='hero-parryR', keys=[(0, *G), (.08, (-.02, 1.18, .42), (-.6, .7, .4)), (.16, (.24, 1.25, .56), (.1, .75, .65)), (.26, (.50, 1.28, .40), (.6, .7, .3)), (.5, (.48, 1.2, .38), (.45, .78, .4)), (1.0, *G)]),
+ 'hero/idle': dict(sec=4, hit=[], go=(0, 1, 0), text='hero-idle', loop=True, lean=8, keys=[(0, *G), (1, (.29, 1.10, .39), (-.25, .74, .62)), (2, *G), (3, (.28, 1.11, .41), (-.27, .75, .6)), (4, *G)], hips=[(0, .88), (1, .875), (2, .88), (3, .87), (4, .88)]),
+ 'umbra/idle': dict(sec=4, hit=[], go=(0, 1, 0), text='umbra-idle', loop=True, lean=14, keys=[(0, *U), (1.3, (.37, .97, .22), (-.05, -.5, .86)), (2.6, (.35, .98, .26), (-.12, -.42, .9)), (4, *U)]),
+ 'hero/flinchF': loose(1.0, 'umbra-flinchF', (.02, .3, -.35), hit=[.05]), 'umbra/flinchF': loose(1.1, 'umbra-flinchF', (.02, .32, -.45), (U, U), hit=[.05]), 'umbra/flinchB': loose(1.1, 'umbra-flinchB', (.02, .32, .45), (U, U), hit=[.05]),
+ 'umbra/flinchL': loose(1.1, 'umbra-flinchL', (.02, .32, (.4, -.1)), (U, U), hit=[.05]), 'umbra/flinchR': loose(1.1, 'umbra-flinchR', (.02, .32, (-.4, -.1)), (U, U), hit=[.05]),
+ 'umbra/staggerF': loose(1.9, 'umbra-staggerF', (.02, 1.0, -1.5), (U, U), hit=[.05]), 'umbra/staggerB': loose(1.9, 'umbra-staggerB', (.02, 1.0, 1.5), (U, U), hit=[.05]),
+ 'umbra/staggerL': loose(1.9, 'umbra-staggerL', (.02, 1.0, (1.4, -.2)), (U, U), hit=[.05]), 'umbra/staggerR': loose(1.9, 'umbra-staggerR', (.02, 1.0, (-1.4, -.2)), (U, U), hit=[.05]),
+ 'hero/staggerF': loose(1.7, 'umbra-staggerF', (.02, .9, -1.5), hit=[.05]),
+ 'umbra/launch': loose(2.2, 'umbra-launch', (.05, .8, -1.6), (U, U), (.1, 9), hit=[.05], hips=[(.25, 1.25), (.42, 1.4), (.65, .7), (.85, .16), (2.2, .14)]), 'umbra/down': loose(1.6, 'umbra-deathB', (.02, .8, -1.2), (U, U), (.1, 9), hit=[.05], hips=[(.3, .8), (.75, .16), (1.6, .14)]),
+ 'umbra/deathF': loose(3.0, 'umbra-deathF', (.4, 1.8, .3), (U, U), (.1, 9), hit=[.05], hips=[(.6, .85), (1.3, .5), (2.0, .2), (3.0, .13)]), 'umbra/deathB': loose(2.2, 'umbra-deathB', (.02, .9, -1.1), (U, U), (.1, 9), hit=[.05], hips=[(.4, .75), (.9, .16), (2.2, .13)]),
+ 'umbra/deathL': loose(2.4, 'umbra-deathL', (.02, .9, (.8, -.3)), (U, U), (.1, 9), hit=[.05], hips=[(.5, .8), (1.2, .2), (2.4, .13)]), 'umbra/deathR': loose(2.6, 'umbra-deathR', (.02, 1.0, (-.8, -.2)), (U, U), (.1, 9), hit=[.05], hips=[(.6, .8), (1.4, .2), (2.6, .13)]),
+ 'umbra/getup': loose(2.6, 'umbra-getup', (1.0, 2.0, .3), (U, U), (-1, 2.2), hips=[(0, .14), (.5, .2), (1.4, .5), (2.1, .85)]), 'umbra/broken': loose(3.0, 'umbra-broken', (0, 1, 0), (U, U), (-1, 9), loop=True, hips=[(0, .52), (1.5, .5), (3, .52)]),
+ 'hero/run0': gait(2.4, 'loco-runF', 0, 4.6, bare=True, lean=12, hold=TRAIL), 'hero/run90': gait(2.4, 'loco-jogR', 3.4, 0, bare=True, lean=12, hold=G), 'hero/run270': gait(2.4, 'loco-jogL', -3.4, 0, bare=True, lean=12, hold=G), 'hero/run180': gait(2.4, 'loco-jogB', 0, -3.4, bare=True, lean=10, hold=G), 'hero/sprint': gait(2.2, 'loco-sprint', 0, 6.4, bare=True, lean=18, hold=TRAIL), 'hero/stop': loose(1.5, 'loco-stop', (0, .55, (0, 1.6)), free=(-1, 1.2)),
+})
+# The brute: a great axe held in both hands, the right at the butt and the left up the haft. Heavy, late, and hard to stop. Drawn at a man's size and played on a body half as big again.
+B = ((.30, .92, .22), (-.62, .62, .48)); SLAM = ((.04, .84, .34), (0, -.66, .75)); FAR = ((-.02, 1.02, .32), (-.85, .15, -.40)); AX = dict(two=(-1, 9), fore=.42)
+S.update({
+ 'brute/over': dict(sec=3.2, hit=[1.5], go=(1.1, 1.52, 1.0), say='a huge heavy man heaves a great axe over his head with both hands and smashes it down into the ground, stepping in', hips=[(0, .86), (1.1, .92), (1.6, .66), (2.3, .68), (3.2, .86)], keys=[(0, *B), (.55, (.26, 1.12, .24), (.15, .85, -.3)), (1.0, (.14, 1.50, .34), (.12, .62, -.78)), (1.22, (.12, 1.54, .32), (.1, .5, -.86)), (1.39, (.09, 1.42, .48), (.03, .85, .5)), (1.5, (.06, 1.02, .42), (0, -.02, 1)), (1.58, *SLAM), (2.2, *SLAM), (3.2, *B)], **AX),
+ 'brute/again': dict(sec=2.6, hit=[.95], go=(.6, .97, .9), say='a huge heavy man wrenches a great axe out of the ground, swings it round overhead and smashes it down again', hips=[(0, .68), (.6, .9), (1.05, .64), (1.7, .68), (2.6, .86)], keys=[(0, *SLAM), (.3, (.20, .95, .30), (.75, -.1, .5)), (.55, (.26, 1.30, .20), (.75, .4, -.5)), (.72, (.16, 1.52, .32), (.2, .6, -.78)), (.85, (.09, 1.42, .48), (.03, .85, .5)), (.95, (.06, 1.02, .42), (0, -.02, 1)), (1.03, *SLAM), (1.6, *SLAM), (2.6, *B)], **AX),
+ 'brute/sweep': dict(sec=3.0, hit=[1.3], go=(.95, 1.4, .8), yaw=[(0, 0), (.6, -.55), (1.05, -.7), (1.3, .15), (1.55, .8), (2.0, .7), (3.0, 0)], say='a huge heavy man winds a great axe back to his right and swings it round level at waist height with both hands', hips=[(0, .86), (.9, .76), (1.4, .72), (2.0, .76), (3.0, .86)], keys=[(0, *B), (.6, (.28, 1.06, .20), (.75, .45, -.4)), (1.05, (.30, 1.06, .18), (.80, .30, -.5)), (1.2, (.24, 1.04, .34), (.85, .05, .5)), (1.3, (.12, 1.02, .42), (.1, -.02, 1)), (1.41, (.02, 1.0, .40), (-.85, -.02, .5)), (1.65, *FAR), (2.0, *FAR), (3.0, *B)], **AX),
+ 'brute/back': dict(sec=2.6, hit=[.85], go=(.5, .95, .7), yaw=[(0, .7), (.45, .8), (.85, -.1), (1.1, -.7), (1.6, -.6), (2.6, 0)], say='a huge heavy man swings a great axe back the other way, level, from left to right with both hands', hips=[(0, .76), (.9, .72), (1.6, .76), (2.6, .86)], keys=[(0, *FAR), (.5, (-.04, 1.06, .30), (-.8, .3, -.5)), (.74, (.02, 1.04, .38), (-.85, .05, .5)), (.85, (.12, 1.02, .42), (0, -.02, 1)), (.96, (.24, 1.02, .34), (.85, 0, .5)), (1.2, (.30, 1.05, .18), (.8, .25, -.5)), (1.6, (.30, 1.04, .2), (.75, .3, -.45)), (2.6, *B)], **AX),
+ 'brute/shove': dict(sec=2.0, hit=[.7], go=(.45, .74, 1.3), say='a huge heavy man rams forward with the shaft of a great axe held across the chest in both hands', hips=[(0, .86), (.45, .76), (.75, .8), (2.0, .86)], keys=[(0, *B), (.42, (.30, 1.12, .14), (-.95, .25, .1)), (.58, (.28, 1.16, .30), (-.96, .2, .1)), (.7, (.24, 1.26, .52), (-.97, .15, .1)), (.95, (.24, 1.26, .50), (-.97, .15, .1)), (2.0, *B)], **AX),
+ 'brute/idle': dict(sec=4, hit=[], go=(0, 1, 0), say='a huge heavy man stands breathing slowly, a great axe held ready in both hands', loop=True, keys=[(0, *B), (2, (.30, .90, .23), (-.60, .60, .52)), (4, *B)], hips=[(0, .87), (2, .86), (4, .87)], **AX),
+ 'brute/broken': dict(sec=4.0, hit=[], go=(0, 1, 0), loop=True, say='an exhausted man kneels on one knee, leaning with both hands on a staff planted in the ground, breathing hard', hips=[(0, .50), (2, .48), (4, .50)], keys=[(0, (.05, 1.02, .48), (0, -1, .08)), (2, (.05, 1.00, .48), (0, -1, .08)), (4, (.05, 1.02, .48), (0, -1, .08))], two=(-1, 9), fore=.14, edge=(1, 0, 0), keep=3),
+ 'brute/deathF': loose(3.4, 'brute-deathF', (.6, 2.2, .3), (B, B), (.15, 9), hit=[.05], say='a huge heavy man staggers, sinks to both knees, sways and falls forward on his face, dead', hips=[(.9, .8), (1.5, .48), (2.3, .42), (2.9, .16), (3.4, .14)]),
+ 'brute/staggerF': loose(2.0, 'brute-staggerF', (.02, 1.1, -1.0), (B, B), hit=[.05], say='a huge heavy man is struck hard in the chest and reels back two heavy steps, then steadies himself'),
+})
+# Walks come from stride.py, which has recordings of them. `hold` keeps the weapon up while the legs go.
+READY = ((.30, 1.16, .34), (-.18, .84, .52)); EASY = ((.36, .96, .16), (.12, -.42, .90))
+for d in (0, 45, 90, 135, 180, 225, 270, 315): S[f'hero/walk{d}'] = gait(2, 'loco-walkF', 0, 1.2, hold=EASY)
+for d in (0, 90, 180, 270): S[f'umbra/walk{d}'] = gait(2, 'loco-walkF', 0, 1, hold=READY); S[f'brute/walk{d}'] = gait(2, 'loco-walkF', 0, 1, hold=B, fore=.42)
+S['umbra/run0'] = gait(2, 'loco-walkF', 0, 3, hold=READY); S['umbra/shamble'] = gait(2, 'loco-walkF', 0, 1, hold=((.40, .92, .06), (.1, -.55, .83))); S['cherub/walk0'] = gait(2, 'loco-walkF', 0, 1, hold=EASY); S['brute/run0'] = gait(2, 'loco-walkF', 0, 3, hold=B, fore=.42)
+for a, b in (('run45', 'run0'), ('run315', 'run0'), ('run135', 'run180'), ('run225', 'run180')): S['hero/' + a] = S['hero/' + b]
+def stand(**k): return dict(sec=5, hit=[], go=(0, 5, 0), text='loco-walkF', keys=[(0, *G), (5, *G)], free=(0, 9), loop=True, **k)
+S.update({'hero/idle': stand(hold=G, lean=10), 'umbra/idle': stand(hold=U, lean=16), 'brute/idle': stand(hold=B, fore=.42), 'cherub/idle': stand(hold=EASY)})
+# The damned: empty hands. What nobody recorded is said in a sentence.
+def soul(sec, say, go=0, **k): return dict(sec=sec, hit=[], go=(0, sec, (0, go * sec)), steady=bool(go), say=say, keys=[(0, *G), (sec, *G)], free=(-1, 99), loop=k.pop('loop', True), empty=True, told=True, **k)
+for w in ('walk', 'old', 'blind', 'drag', 'bent', 'monk', 'drunk', 'gaze', 'plod', 'limp', 'clutch', 'surrender'): S[f'shade/{w}'] = gait(2, 'loco-walkF', 0, 1, empty=True)
+for w in ('run', 'flee', 'shun'): S[f'shade/{w}'] = gait(2, 'loco-walkF', 0, 3, empty=True)
+for w in ('idle', 'stoop', 'sway', 'grope', 'dazed', 'watch', 'folded', 'pilgrim'): S[f'shade/{w}'] = stand(empty=True)
+S.update({
+ 'shade/sunk': soul(6, 'a person stands in deep water up to the chest, arms spread out on the surface, slowly looking around'),
+ 'shade/drown': soul(6, 'a drowning person treads water with the head tipped back, both hands reaching up out of the water'),
+ 'shade/seat': soul(6, 'a person sits on the ground with knees drawn up, hunched forward, slowly brushing their arms and the ground with their hands'),
+ 'shade/prop': soul(6, 'a person lies on their back on the ground, propped up on one elbow, still and defiant'),
+ 'shade/crawl': soul(5, 'a person crawls slowly forward on hands and knees', .3),
+ 'shade/plead': soul(6, 'a person kneels on both knees and lifts both arms to the sky, begging for mercy'),
+ 'shade/kneel': soul(6, 'a person kneels on both knees with the head bowed, sobbing'),
+ 'shade/weep': soul(6, 'a person stands with the head bowed and the face buried in both hands, weeping'),
+ 'shade/push': soul(5, 'a person leans far forward and pushes a huge heavy boulder with both hands, step by step', .35),
+ 'shade/writhe': soul(6, 'a person lies on their back on the ground, twisting and writhing in pain'),
+ 'shade/lie': soul(6, 'a person lies face down in the mud, slowly lifts the head and lets it fall again'),
+ 'shade/reach': soul(6, 'a person stands reaching up with both arms, crying for help'),
+ 'shade/back': soul(4, 'a person jogs forward while looking back over the left shoulder', 2.6),
+ 'shade/trip': soul(4, 'a running person trips, falls flat on the ground and scrambles to get up again', loop=False),
+ 'centaur/beard': soul(6, 'a person stands still, slowly raises the right hand to the chin and strokes the beard, thinking, then lowers it'), 'centaur/draw': soul(5, 'an archer stands with the left arm stretched out holding a bow and the right hand drawing the string back to the cheek, aiming'), 'centaur/loose': soul(2.4, 'an archer draws a bow quickly, releases the arrow and lowers the bow', loop=False),
+ 'shade/fall': soul(5, 'a person falls slowly through the air, arms and legs trailing, turning over'),
+})
+# The slaughter: quick, violent, and most of it told in a sentence.
+def told(sec, say, go=(0, 0), **k): return dict(sec=sec, hit=k.pop('hit', [.05]), go=(k.pop('a', .02), k.pop('z', sec * .7), go), say=say, keys=[(0, *U), (sec, *U)], free=(-1, 99), loop=k.pop('loop', False), told=True, **k)
+HIGH = ((.46, 1.52, .02), (.25, .8, -.55))
+S.update({
+ 'umbra/sprint': gait(2, 'loco-walkF', 0, 4.8, hold=HIGH), 'umbra/rush': gait(2, 'loco-walkF', 0, 4.4, hold=TRAIL), 'umbra/flee': gait(2, 'loco-walkF', 0, 4, bare=True, hold=((.44, 1.2, -.02), (.2, .5, -.8))),
+ 'fiend/scramble': dict(told(3, 'a person runs forward on all fours like an ape, hands and feet pounding the ground', (0, 7.5), a=0, z=3, loop=True), empty=True, steady=True),
+ 'fiend/leap': dict(told(1.8, 'a person runs, leaps high through the air with both arms raised to pounce, and lands in a low crouch', (0, 4.2)), empty=True, hit=[1.0]),
+ 'fiend/claw': dict(told(1.8, 'a wild attacker swings the right arm in a huge clawing hook, then the left arm, lunging forward', (0, 1.4)), empty=True, hit=[.6, 1.1]),
+ 'umbra/charge': dict(sec=2.0, hit=[1.25], go=(0, 1.45, 5.2), text='hero-dash', hips=[(1.1, .8), (1.6, .7)], keys=[(0, *HIGH), (.7, (.48, 1.55, -.02), (.3, .7, -.65)), (1.05, (.5, 1.62, -.08), (.3, .5, -.8)), (1.17, (.42, 1.5, .36), (.6, .6, .5)), (1.25, (.12, 1.2, .64), (.05, 0, 1)), (1.34, (-.2, .9, .52), (-.7, -.45, .5)), (1.55, (-.42, .78, .2), (-.65, -.6, -.4)), (2.0, (-.36, .84, .26), (-.6, -.6, -.3))]),
+ 'umbra/fear': told(1.8, 'a terrified person recoils, throws both arms up in front of the face and stumbles backwards', (0, -1.4)),
+ 'umbra/dieSpin': told(1.5, 'a person is hit hard by a sword from the side, spins all the way round and crashes to the ground', (.6, -.4)),
+ 'umbra/dieFold': told(1.5, 'a person is stabbed in the stomach, doubles over, and drops to the ground on their side', (0, -.4)),
+ 'umbra/dieDrop': told(1.7, 'a person suddenly goes limp, drops straight down onto both knees, then falls forward flat on the ground', (0, .3)),
+ 'hero/leap': dict(sec=1.5, hit=[.52], go=(.12, .56, 4.2), text='hero-drive', edge=DOWN, hips=[(.12, .62), (.5, .66), (.8, .6)], keys=[(0, *RIGHT), (.15, (.36, .95, -.16), (.05, .05, 1)), (.36, (.34, 1.0, -.1), (.03, .03, 1)), (.52, (.08, 1.15, .78), (0, 0, 1)), (.75, (.08, 1.13, .78), (0, -.02, 1)), (.95, (.2, 1.05, .5), (.2, -.1, .95)), (1.5, *G)]),
+ 'hero/behind': dict(sec=1.4, hit=[.42], go=(.1, .5, -.7), text='hero-turn', yaw=[(0, 0), (.12, -.4), (.48, -3.1416), (1.4, -3.1416)], hips=[(.3, .7), (.6, .66)], keys=[(0, *G), (.14, (.52, 1.12, .12), (.75, .1, -.5)), (.3, (.55, 1.12, .28), (.9, .05, .3)), (.42, (.40, 1.1, .5), (.45, 0, .9)), (.54, (-.05, 1.05, .58), (-.75, -.05, .65)), (.75, (-.42, .98, .22), (-.75, -.1, -.55)), (1.0, *LEFT), (1.4, *G)]),
+ # both hands under a man, up over the head, back, and away with the whole body behind it
+ 'hero/hurl': dict(sec=2.2, hit=[1.3], empty=True, text='hero-hurl', go=(1.0, 1.45, .8), lean=50, hips=[(0, .93), (.35, .62), (.8, .95), (1.05, .93), (1.3, .86), (1.6, .74), (2.2, .93)],
+  keys=[(0, *G), (.35, (.26, .52, .50), (0, .3, .95)), (.8, (.24, 1.98, .06), (0, .95, -.3)), (1.05, (.24, 1.86, -.28), (0, .5, -.87)), (1.3, (.22, 1.72, .60), (0, .5, .87)), (1.55, (.24, .80, .66), (0, -.6, .8)), (2.2, (.36, .85, .2), (.3, -.5, .8))],
+  off=[(0, (-.38, .95, .05), (-.3, -.6, .7)), (.35, (-.26, .52, .50), (0, .3, .95)), (.8, (-.24, 1.98, .06), (0, .95, -.3)), (1.05, (-.24, 1.86, -.28), (0, .5, -.87)), (1.3, (-.22, 1.72, .60), (0, .5, .87)), (1.55, (-.24, .80, .66), (0, -.6, .8)), (2.2, (-.36, .85, .2), (-.3, -.5, .8))]),
+})
+# Two bodies on one clock. The hero stands at the origin; the foe faces him from `gap` metres away and is drawn in its own measures. pairs.py locks them together afterwards.
+K = 3.1416
+S.update({
+ 'finish/scissors/hero': dict(sec=4.6, hit=[1.5, 3.4], go=(0, 1, 0), text='pair-scissors-hero', lean=30,
+  path=[(0, 0, 0), (.3, -.02, .22), (.7, .06, .34), (1.1, .12, .34), (1.5, .14, .42), (1.75, .52, .78), (1.95, .62, 1.3), (2.2, .24, 1.72), (2.5, .02, 1.74), (3.3, 0, 1.72), (3.9, 0, 1.78), (4.6, 0, 2.0)],
+  yaw=[(0, 0), (.3, 0), (.7, -.55), (1.1, -.25), (1.5, -.1), (1.75, .5), (1.95, 1.5), (2.2, 2.7), (2.5, K), (4.6, K)], hips=[(0, .93), (.7, .88), (1.35, .92), (1.55, .74), (1.9, .85), (2.6, .86), (3.4, .84), (4.6, .93)],
+  keys=[(0, *G), (.3, (.42, 1.0, .1), (.4, .3, .75)), (.7, (.46, 1.05, .05), (.5, .4, .6)), (1.1, (.46, 1.05, .1), (.4, .3, .8)), (1.5, (.5, 1.1, .0), (.5, .4, .3)), (2.0, (.45, 1.15, .15), (.3, .8, .4)), (2.55, (.42, 1.42, .16), (-.1, .8, .55)), (2.85, (.30, 1.22, .34), (-.72, .1, .68)), (3.32, (.27, 1.2, .36), (-.76, .06, .64)), (3.42, (.52, 1.18, .30), (.2, .0, .97)), (3.55, (.72, 1.2, .02), (.9, .1, -.3)), (4.0, (.62, 1.05, .05), (.7, -.2, -.4)), (4.6, (.45, .95, .2), (.3, -.45, .8))],
+  off=[(0, (-.30, 1.02, .28), (-.2, .3, .9)), (.18, (-.34, 1.36, .5), (.2, .9, .1)), (.3, (-.32, 1.42, .52), (.15, .95, .0)), (.7, (-.10, 1.20, .38), (.6, .5, -.2)), (1.1, (-.34, 1.28, .30), (-.1, .9, .2)), (1.3, (-.26, 1.55, .32), (0, .3, .9)), (1.5, (-.16, 1.06, .46), (.05, -.96, .2)), (1.75, (-.3, 1.05, .40), (.0, -.9, .3)), (2.1, (-.38, 1.05, .30), (.1, -.5, .8)), (2.55, (-.42, 1.40, .16), (.1, .8, .55)), (2.85, (-.30, 1.22, .34), (.72, .1, .68)), (3.32, (-.27, 1.2, .36), (.76, .06, .64)), (3.42, (-.52, 1.18, .30), (-.2, .0, .97)), (3.55, (-.72, 1.2, .02), (-.9, .1, -.3)), (4.0, (-.62, 1.05, .05), (-.7, -.2, -.4)), (4.6, (-.45, .95, .2), (-.3, -.45, .8))]),
+ 'finish/scissors/foe': dict(sec=4.6, hit=[], go=(0, 1, 0), text='pair-scissors-foe', free=(1.0, 99), lean=60,
+  path=[(0, 0, 0), (.3, 0, .1), (.7, .04, .2), (1.5, .02, .1), (1.9, 0, .06), (3.6, 0, .06), (4.0, 0, .15), (4.6, 0, .35)], hips=[(0, .93), (.7, .86), (1.4, .86), (1.8, .52), (3.7, .50), (4.1, .34), (4.6, .13)],
+  keys=[(0, *U), (.16, (.42, 1.45, .3), (.2, .9, .1)), (.3, (.33, 1.42, .52), (.1, .9, .3)), (.7, (.10, 1.2, .72), (.5, .3, .7)), (.95, (.2, 1.1, .5), (.5, 0, .8)), (4.6, *U)]),
+})
+# colossus: up the brute's back and down through it. He is drawn on level ground; pairs.py lifts him on to the back he climbs.
+S.update({
+ 'finish/colossus/hero': dict(sec=5.2, hit=[.4, 1.6, 3.42], go=(0, 1, 0), text='pair-colossus-hero', lean=40, two=(1.2, 3.55),
+  path=[(0, 0, 0), (.15, 0, .25), (.5, .02, 1.55), (.75, .02, 1.85), (1.0, 0, 1.88), (1.25, 0, 1.75), (1.6, 0, 1.50), (2.8, 0, 1.50), (3.05, 0, 1.15), (3.4, 0, .25), (3.7, 0, .2), (4.35, .8, .1), (5.2, .85, .1)],
+  yaw=[(0, 0), (.45, 0), (.95, K), (5.2, K)], hips=[(0, .93), (.18, .45), (.5, .38), (.85, .75), (1.1, .85), (1.4, .8), (1.62, .6), (2.8, .6), (3.0, .75), (3.2, .8), (3.42, .45), (3.9, .46), (4.6, .9), (5.2, .93)],
+  keys=[(0, *G), (.2, (.48, .72, .2), (.85, .1, .5)), (.33, (.35, .62, .55), (.5, 0, .87)), (.42, (.0, .60, .60), (-.55, 0, .83)), (.55, (-.35, .66, .30), (-.95, .1, -.2)), (.95, (.35, 1.05, .15), (.3, .7, .6)), (1.3, (.10, 1.62, .22), (0, -.85, .5)), (1.45, (.06, 1.66, .28), (0, -.95, .3)), (1.6, (.04, 1.0, .42), (0, -.97, .22)), (2.8, (.04, 1.0, .42), (0, -.97, .22)), (3.02, (.05, 1.25, .32), (0, -.8, -.6)), (3.18, (.06, 1.68, .02), (0, .1, -1)), (3.3, (.06, 1.62, .40), (0, .75, .65)), (3.42, (.06, .80, .66), (0, -.15, .98)), (3.55, (.12, .56, .55), (.1, -.6, .8)), (4.0, (.42, .62, .25), (.75, -.4, .5)), (4.6, (.5, .85, .1), (.6, -.6, .5)), (5.2, (.48, .9, .08), (.5, -.65, .55))]),
+ 'finish/colossus/foe': dict(sec=5.2, hit=[], go=(0, 1, 0), text='pair-colossus-foe', lean=70,
+  path=[(0, 0, 0), (.9, 0, .05), (4.1, 0, .05), (4.6, 0, .2), (5.2, 0, .45)], hips=[(0, .93), (.42, .92), (.9, .52), (1.6, .50), (2.1, .66), (2.8, .62), (3.4, .60), (3.9, .62), (4.4, .45), (4.9, .16), (5.2, .13)],
+  keys=[(0, (.36, 1.1, .3), (-.3, .6, .7)), (.45, (.42, .95, .35), (.2, .2, .9)), (.95, (.34, .45, .55), (0, -.7, .7)), (1.55, (.32, .5, .5), (0, -.6, .8)), (1.95, (.34, 1.30, .02), (-.3, .9, -.3)), (2.3, (.18, 1.34, -.16), (-.3, .3, -.9)), (2.6, (.30, 1.32, -.10), (-.5, .4, -.7)), (2.9, (.2, 1.3, -.05), (-.3, .8, -.4)), (3.5, (.4, .7, .25), (0, -.8, .5)), (4.2, (.38, .5, .15), (0, -.9, .3)), (5.2, (.4, .1, .4), (.2, 0, 1))]),
+ 'finish/furnace/hero': dict(sec=4.6, hit=[1.4, 1.9], go=(0, 1, 0), text='pair-furnace-hero', lean=45,
+  path=[(0, 0, 0), (.3, 0, .42), (.8, 0, .55), (1.1, 0, .6), (1.4, 0, .82), (3.6, 0, .82), (4.0, .05, .5), (4.6, .1, -.4)], yaw=[(0, 0), (3.6, 0), (4.15, K), (4.6, K)], hips=[(0, .93), (.3, .9), (.8, .96), (1.1, .95), (1.4, .5), (1.65, .46), (3.55, .46), (3.95, .9), (4.6, .93)],
+  keys=[(0, *G), (.3, (.45, .95, .05), (.3, -.3, .9)), (.8, (.48, .98, -.08), (.4, -.5, -.6)), (1.4, (.55, 1.0, .1), (.3, .6, .5)), (1.7, (.58, 1.12, .42), (.05, -.9, .3)), (1.9, (.62, .74, .52), (.08, -.98, .1)), (3.5, (.62, .74, .52), (.08, -.98, .1)), (3.7, (.55, 1.1, .3), (.2, -.8, .3)), (4.0, (.5, 1.05, .1), (.4, .3, .8)), (4.6, (.45, .9, .1), (.3, -.6, .6))],
+  off=[(0, (-.30, 1.02, .28), (-.2, .3, .9)), (.18, (-.2, 1.3, .45), (.1, .6, .8)), (.3, (-.05, 1.42, .56), (.1, .75, .65)), (.8, (-.04, 1.66, .60), (.1, .75, .65)), (1.1, (-.04, 1.70, .52), (.1, .7, .7)), (1.4, (-.02, .24, .62), (.3, .2, .9)), (2.1, (-.02, .26, .60), (.3, .2, .9)), (2.25, (-.16, .62, .45), (.2, .6, .7)), (2.45, (0, .30, .66), (.2, .3, .9)), (3.55, (0, .30, .66), (.2, .3, .9)), (3.9, (-.4, .95, .1), (-.3, -.5, .8)), (4.6, (-.38, .95, .05), (-.3, -.6, .7))]),
+ 'finish/furnace/foe': dict(sec=4.6, hit=[], go=(0, 1, 0), text='pair-furnace-foe', free=(-1, 99), lean=99,
+  path=[(0, 0, 0), (1.0, 0, 0), (1.4, 0, .22), (4.6, 0, .22)], hips=[(0, .93), (.3, .95), (1.0, .97), (1.2, .6), (1.4, .15), (4.6, .13)],
+  keys=[(0, *U), (.25, (.3, 1.25, .35), (.1, .9, .3)), (.45, (.08, 1.34, .34), (-.3, .8, .4)), (1.05, (.08, 1.34, .34), (-.3, .8, .4)), (1.4, (.55, .12, -.42), (.7, .3, -.6)), (1.8, (.62, .06, -.40), (.8, .1, -.6)), (4.6, (.62, .06, -.40), (.8, .1, -.6))]),
+})
+def arsenal():
+    """The powers thread's blows live beside the weapons they belong to."""
+    import os
+    f = os.environ.get('ARSENAL') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/render/arsenal/strokes.py')
+    if not os.path.exists(f): return {}
+    g = {}; exec(compile(open(f).read(), f, 'exec'), g); g['S'].get('sent/walk', {}).update(gait(4.0, 'sent-walk', 0, .9)); g['S']['sent/idle'] = stand(); return g['S']
+S.update(arsenal())
+try: from finishers import S as FINISHERS; S.update(FINISHERS)   # the other finishers, drawn and locked in finishers.py
+except ModuleNotFoundError: pass
+for k, v in S.items(): v.setdefault('text', k.replace('/', '-'))

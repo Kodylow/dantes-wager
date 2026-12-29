@@ -1,8 +1,9 @@
 import { type Node, AdditiveBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Float32BufferAttribute } from 'three/webgpu';
-import { attribute, cameraPosition, color, mix, mx_fractal_noise_float, mx_noise_float, positionGeometry, positionWorld, sin, smoothstep, time, uniform, uv, vec3, vec2 } from 'three/tsl';
+import { attribute, cameraPosition, color, mix, positionGeometry, positionWorld, sin, smoothstep, time, uniform, uv, vec3, vec2 } from 'three/tsl';
 import level, { BURN, SEA } from '../../../levels/styx.ts';
 import { Path } from '../../../sim/path.ts';
 import type { Tick } from '../types.ts';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 
 /** The burning under the wall. The simulation owns one number, how far along the road the fire has come, and everything here is lit by it:
  *  each flame knows how far along the road it stands, and wakes, towers and settles as the front goes by. */
@@ -16,7 +17,7 @@ export function burn(r: () => number): Group {
   const along = (x: number, z: number) => { const p = { x, y: 1.6, z }, s = path.near(p), off = path.off(p, s), wall = Math.min(1, Math.max(0, (path.at(s).z - z - 5) / 11)); return s + off * 0.32 - wall * wall * (3 - 2 * wall) * 62; };   // It spreads from the wall, so it is ahead of him on that side and closing.
 
   // The scum on the moat, alight: a sheet that glows in cracks.
-  const W = 116, D = 64, cx = -122, cz = -292 - SEA, sheet = new PlaneGeometry(W, D, 58, 32).rotateX(-Math.PI / 2), pos = sheet.attributes.position, at = new Float32Array(pos.count);
+  const W = 124, D = 64, cx = -126, cz = -292 - SEA, sheet = new PlaneGeometry(W, D, 58, 32).rotateX(-Math.PI / 2), pos = sheet.attributes.position, at = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) at[i] = along(pos.getX(i) + cx, pos.getZ(i) + cz);
   sheet.setAttribute('aS', new Float32BufferAttribute(at, 1));
   const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
@@ -36,7 +37,7 @@ export function burn(r: () => number): Group {
   const A = attribute<'vec4'>('a', 'vec4'), B = attribute<'vec3'>('b', 'vec3'), eye = cameraPosition.xz.sub(A.xz).normalize(), side = vec3(eye.y, 0, eye.x.negate());
 
   // Flames over the water: they leap as the front arrives, twice a man's height and more, then burn low and steady.
-  while (field.length < 460) { const x = cx + (r() - 0.5) * (W - 8), z = cz + (r() - 0.5) * (D - 10); const s = along(x, z); if (z < FACE + 1 || x < -166 && z > -282 - SEA) continue; field.push({ x, z, s }); }
+  while (field.length < 460) { const x = cx + (r() - 0.5) * (W - 8), z = cz + (r() - 0.5) * (D - 10); const s = along(x, z); if (z < FACE + 1 || x < -164 && z > -284 - SEA) continue; field.push({ x, z, s }); }
   const fire = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: 2, blending: AdditiveBlending });
   {
     const d = past(A.w), up = smoothstep(-0.5, 2, d), tall = up.mul(smoothstep(16, 2, d).mul(0.75).add(0.25)).mul(power), y = positionGeometry.y, t = time.mul(1.5).add(B.z.mul(40));

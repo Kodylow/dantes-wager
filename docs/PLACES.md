@@ -12,6 +12,17 @@ What made the difference, most first: baked bounce light; wet stone that mirrors
 
 Every source has its line in `public/assets/CREDITS.json`.
 
+## Scanned skins for every level
+Nine scans in `public/assets/skins` (rock, masonry, earth, sand, bark, marble, iron, wood, cloth), 6.3 MB in all, load once behind the loading screen. `skin()` in `materials.ts` already uses them. A material of your own takes one line from `src/render/skins/scans.ts`:
+
+`overlay(material, 'masonry', { size, deep, strong, travels })`
+
+It keeps your colours and lays the scan's light and dark, relief and roughness over them. `size` is metres a tile, `deep` how much of the colour, `strong` how much relief, `travels: true` for a mesh that moves or is instanced (it reads object space). `tools/places/skins.py` makes the files.
+
+## Ground and mist
+- `src/render/ground/` heaps dirt against every wall that stands on a floor and strews stones, from the collision alone, so a level gets it without asking. Colours and amounts for each circle are the `KINDS` table in its `index.ts`. Decks, plates and flesh stay bare; so does whatever moves.
+- `src/render/post/mist.ts` lays mist on the floor the traveller stands on. It follows the level's `fogDensity`.
+
 ## A whole level (`avarice`), and what it taught
 `tools/places/avarice.py` builds 300 m of level from the level's own boxes: `node tools/places/avarice-level.ts > level.json`, then `render`, then `bake`. The full bake takes three minutes on four processor cores, so bake often.
 - **Do not place scans by hand; dress the boxes.** Every still box gets a chipped shell, set stones, holds and copings by its `skin`, inside 8 cm of the box. UVs are in metres, so one tiled scan fits any size. Then mark those boxes `hidden`, and the shared renderer stops drawing them.
@@ -26,6 +37,6 @@ Every source has its line in `public/assets/CREDITS.json`.
 - **A creature can be modelled in code:** `tools/places/avarice_plutus.py` blends rounded shapes into one skin, adds folds, hair, teeth and claws, and bakes how open each fold is. 25 seconds a try.
 
 ## Hooks for effects
-- `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world.
+- `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world (two in the arena, which has four of its own).
 - `post.warp`: a half-float texture of screen offsets, for heat and shock.
 - `post.depth`: the scene's depth node.

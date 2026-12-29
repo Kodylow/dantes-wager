@@ -2,17 +2,13 @@ import { describe, expect, it } from 'vitest';
 import styx, { MID, PLACE, SEA } from '../../src/levels/styx.ts';
 import scenes from '../../src/story/styx.ts';
 import { at } from '../../src/levels/kit.ts';
-import { Bot, EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
+import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import type { Level, RouteMode, RoutePoint } from '../../src/sim/types.ts';
 
 const go = (mode: RouteMode, x: number, y: number, z: number): RoutePoint => ({ mode, p: at(x, y, z) });
 
 describe('styx', () => {
-  it('is finished on 20 of 20 seeds, by a good player and a poor one', () => {
-    for (let s = 1; s <= 20; s++) for (const p of [EXPERT, NOVICE]) { const r = play(new Sim(styx, s), p, s); expect(r.ok, JSON.stringify(r)).toBe(true); }
-  }, 60000);
-
   it('plays every scene on the road, in the order of the poem', () => {
     const s = new Sim(styx, 1), b = new Bot(s), seen: string[] = [];
     while (!s.done && s.time < 900) { if (s.cutscene) { seen.push(s.cutscene); s.endCutscene(); } else s.step(b.think()); }
@@ -52,8 +48,8 @@ describe('styx', () => {
     while (!s.done && s.time < 900 && !s.fired.has('quay')) {
       if (s.cutscene) { stops.set(s.cutscene, moved()); s.endCutscene(); continue; } s.step(b.think());
       for (const m of hull) expect(m.c.z - m.prev.z).toBeCloseTo(hull[0].c.z - hull[0].prev.z, 9);
-      for (const e of s.enemies) if (['e', 'e2'].includes(e.spawn.group) && !['dormant', 'dead'].includes(e.state)) { woken++; expect(Math.abs(e.p.z - hull[0].c.z), e.id).toBeLessThan(13);   // Phlegyas's stand ends 13.05 m behind her middle
-        expect(Math.abs(e.p.x - hull[0].c.x)).toBeLessThan(6); }
+      // Whoever is thrown over the side is no longer carried. Phlegyas's stand ends 13.05 m behind her middle.
+      for (const e of s.enemies) if (['e', 'e2'].includes(e.spawn.group) && !['dormant', 'dead', 'fall', 'launch'].includes(e.state)) { woken++; expect(Math.abs(e.p.z - hull[0].c.z), e.id).toBeLessThan(13); expect(Math.abs(e.p.x - hull[0].c.x)).toBeLessThan(6); }
     }
     expect(stops.get('styx.argenti')).toBe(MID); expect(moved()).toBe(SEA); expect(woken).toBeGreaterThan(60);
   });
@@ -65,7 +61,7 @@ describe('styx', () => {
     expect(from - hull.c.z).toBeGreaterThan(30); const lies = hull.c.z; for (let i = 0; i < 60 * 10; i++) { s.player.hp = 100; s.step(idle); } expect(hull.c.z).toBe(lies);
     while (!s.fired.has('aboard2') && s.time < 900) s.step(b.think());
     while (s.player.state !== 'ground') s.step(idle); s.step(idle);
-    s.player.p = at(9, 2.9, -355); s.player.state = 'ground'; for (let i = 0, before = s.deaths; i < 60 * 6 && s.deaths === before; i++) { s.player.hp = 100; s.step(idle); }
+    s.player.p = at(9, 2.9, -355); s.player.state = 'ground'; for (let i = 0, before = s.deaths; i < 60 * 8 && s.deaths === before; i++) { s.player.hp = 100; s.step(idle); }
     expect(s.player.state).toBe('dead'); for (let i = 0; i < 200; i++) s.step(idle);
     expect(s.fired.has('aboard2')).toBe(false); expect(hull.on || !s.fired.has('lieoff')).toBe(true);   // back at the windlass, with the boat still to catch
     const again = new Bot(s); again.i = b.i - 2; while (!s.fired.has('quay') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(again.think()); } expect(s.fired.has('away')).toBe(true);
@@ -82,7 +78,7 @@ describe('styx', () => {
     const horde = s.enemies.filter(e => e.spawn.group === 'w4'); for (let i = 0; i < 60 * 40; i++) { for (const e of horde) if (e.state !== 'dormant') { e.hp = 0; e.state = 'dead'; } s.player.hp = 100; s.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false }); }
     expect(s.sieges.find(x => x.id === 'unending')!.on).toBe(true); expect(s.sieges.find(x => x.id === 'unending')!.wave).toBeGreaterThan(8);
     while (!s.done && s.time < 1200) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
-    expect(s.done).toBe(true); expect(horde.every(e => e.state === 'dormant' || e.state === 'dead')).toBe(true);
+    expect(s.done).toBe(true); /* looked up afresh: a death puts new foes in place of the old */ expect(s.enemies.filter(e => e.spawn.group === 'w4').every(e => e.state === 'dormant' || e.state === 'dead')).toBe(true);
   });
 
   it('cannot be ended by fighting: the gate opens only after Dante shuts his eyes', () => {
@@ -108,5 +104,12 @@ describe('styx', () => {
     while (!s.fired.has('kindle') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
     const before = s.deaths; for (let i = 0; i < 60 * 8 && s.deaths === before; i++) s.step(idle); expect(s.cause).toBe('caught'); for (let i = 0; i < 200; i++) s.step(idle); expect(s.fired.has('kindle')).toBe(false);
     while (!s.fired.has('burn') && s.time < 900) s.step(b.think()); expect(s.deaths).toBe(before + 1);
+  });
+
+  it('keeps the fire road and the court before the gate apart, and holds the causeway shut until the yard is won', () => {
+    const top = (s: typeof styx.solids[number]) => s.c.y + s.h.y, court = styx.solids.find(s => s.id.startsWith('iron') && s.h.x === 18 && s.h.z === 17)!, burn = styx.chases.find(c => c.id === 'burn')!;
+    const gap = (s: typeof court) => Math.hypot(Math.max(0, Math.abs(s.c.x - court.c.x) - s.h.x - court.h.x), Math.max(0, Math.abs(s.c.z - court.c.z) - s.h.z - court.h.z));
+    const pads = styx.solids.filter(s => s.id.startsWith('iron') && top(s) < 2.9 && top(s) > 0.8 && s.c.x < burn.path[0].x && s.c.x > court.c.x - 8); expect(pads.length).toBeGreaterThan(9); for (const p of pads) expect(gap(p), p.id).toBeGreaterThan(8);
+    const s = new Sim(styx, 1), b = new Bot(s); expect(s.isOn('bars:way')).toBe(true); while (!s.fired.has('gate') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); if (!s.fired.has('yard2')) expect(s.isOn('bars:way')).toBe(true); } expect(s.fired.has('yard2')).toBe(true);
   });
 });

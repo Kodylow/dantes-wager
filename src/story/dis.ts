@@ -22,8 +22,8 @@ const scenes: Scene[] = [
     id: 'dis-behold', canto: 'Canto XXXIV',
     teach: { point: 'At the bottom there is cold, not fire: the farthest place from the love that moves everything is the place where nothing moves.', source: NARNIA },
     shots: [
-      { dur: 5.5, from: at(-4.6, 13.7, 197), to: at(-3.8, 13.6, 195.6), look: at(-1.4, 14.2, 180), lookTo: at(-1, 18, 160), fov: 52, cast: [virgil(-3, 12, 187.4, 0.1, 'point'), dante(-0.6, 12, 190, 0)], line: say('Virgil', 'Behold Dis, and behold the place', 20) },
-      { dur: 4.5, from: at(74, 7, 118), to: at(66, 9, 108), look: at(8, 34, 10), lookTo: at(2, 78, 4), fov: 50, line: say('Virgil', 'Where thou with fortitude must arm thyself.', 21) },
+      { dur: 5.5, from: at(-4.4, 13.5, 198.4), to: at(-3.6, 13.4, 197), look: at(-1.4, 17.4, 176), lookTo: at(-0.6, 19.6, 164), fov: 62, film: { focus: at(0, 80, 20) }, cast: [virgil(-3, 12, 187.4, 0.1, 'point'), dante(-0.6, 12, 190, 0)], line: say('Virgil', 'Behold Dis, and behold the place', 20) },
+      { dur: 4.5, from: at(88, 5, 142), to: at(81, 6, 134), look: at(38, 26, 40), lookTo: at(22, 46, 10), fov: 54, line: say('Virgil', 'Where thou with fortitude must arm thyself.', 21) },
       { dur: 8, from: at(0, 26, 128), to: at(0, 64, 104), look: at(0, 50, 0), lookTo: at(0, 80, 0), fov: 52, line: say('Dante', 'The Emperor of the kingdom dolorous from his mid-breast forth issued from the ice', 28, 29) },
       { dur: 7, from: at(1.4, 13.4, 193.6), to: at(0.6, 13.6, 192), look: at(-0.8, 13.3, 188.5), lookTo: at(-0.7, 13.4, 188), fov: 34, cast: [dante(-0.7, 12, 188.6, 0, 'kneel')], line: say('Dante', 'I did not die, and I alive remained not', 25) },
     ],

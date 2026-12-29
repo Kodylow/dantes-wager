@@ -1,7 +1,8 @@
 import { BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Color, Group, Mesh, MeshStandardNodeMaterial, type BufferGeometry, type Node } from 'three/webgpu';
-import { Fn, attribute, cos, float, fract, mix as tmix, mx_noise_float, normalLocal, normalize, positionGeometry, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cos, float, fract, mix as tmix, normalLocal, normalize, positionGeometry, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
 import { Build, finish, merge, mix, noise, place, range, slab, sphere, tone, tube, type P3, type Rand } from './core.ts';
 import { spireGeo } from './stone.ts';
+import { mx_noise_float } from '../noise.ts';
 
 type F = Node<'float'>; type V = Node<'vec3'>; type V4 = Node<'vec4'>;
 /** Walled Gothic city on the horizon facing -Z: towers, needles, broken walls, burning windows. No domes and no minarets. Curves round the viewer when `arc` (radians) is set. Two draw calls. */

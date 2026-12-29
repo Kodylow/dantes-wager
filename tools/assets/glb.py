@@ -18,7 +18,7 @@ class Glb:
         if sg:
             d = r(sg.get('diffuseTexture'), 'RGBA'); sp = r(sg.get('specularGlossinessTexture'), 'RGBA'); k = np.clip((sp[..., :3].max(-1) - .1) / .35, 0, 1)
             base = d.copy(); base[..., :3] = d[..., :3] * (1 - k[..., None]) + np.maximum(sp[..., :3], d[..., :3]) * k[..., None]; return base, 1 - sp[..., 3], k, N
-        p = m['pbrMetallicRoughness']; d = r(p.get('baseColorTexture'), 'RGBA'); mr = r(p.get('metallicRoughnessTexture'), 'RGB'); return d, mr[..., 1] * p.get('roughnessFactor', 1), mr[..., 2] * p.get('metallicFactor', 1), N
+        p = m['pbrMetallicRoughness']; d = r(p.get('baseColorTexture'), 'RGBA'); mr = r(p.get('metallicRoughnessTexture'), 'RGB'); mr = np.ones((size, size, 3), np.float32) if mr is None else mr; return d, mr[..., 1] * p.get('roughnessFactor', 1), mr[..., 2] * p.get('metallicFactor', 1), N
 class Out:
     def __init__(s): s.g = {'asset': {'version': '2.0', 'generator': 'inferno tools/assets'}, 'scene': 0, 'scenes': [{'nodes': []}], 'nodes': [], 'accessors': [], 'bufferViews': []}; s.b = bytearray()
     def view(s, data, target=None):

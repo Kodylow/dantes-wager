@@ -49,7 +49,7 @@ const table = (x: number, t: [number, number][]) => { for (let i = 1; i < t.leng
 interface Foot { x: number; y: number; z: number; yaw: number; s: number; rate: number; fx: number; fy: number; fz: number; fyaw: number; lift: number; pitch: number }
 const foot = (): Foot => ({ x: 0, y: 0, z: 0, yaw: 0, s: 1, rate: 4, fx: 0, fy: 0, fz: 0, fyaw: 0, lift: 0, pitch: 0 });
 /** Where the feet want to be, body space. */
-export interface Stance { l: [number, number, number]; r: [number, number, number]; quick?: number }
+export interface Stance { l: [number, number, number]; r: [number, number, number]; quick?: number; /** Seconds ahead of the body that a stepping foot aims, for one that shuffles on guard. */ lead?: number }
 export const EVEN: Stance = { l: [-0.11, 0.02, 0.14], r: [0.11, -0.02, -0.14] };
 /** Foot planting in world space. A planted foot does not move until it steps. */
 export class Stepper {
@@ -67,7 +67,7 @@ export class Stepper {
     for (let i = 0; i < 2; i++) {
       const F = this.f[i], t = i ? st.r : st.l, ph = (this.phase + i * 0.5) % 1; let tx = t[0] * w.s, tz = t[1] * w.s, ty = t[2]; if (go) { tx *= mix(0.8, 0.45, run); tz = 0; ty *= 0.3; }
       let wx = w.x + tx * w.cos + tz * w.sin, wz = w.z - tx * w.sin + tz * w.cos; // A runner lands nearly under the hips and pushes off far behind them; a walker is even.
-      const lead = go ? d / f * mix(0.5, 0.34, run) : 0;
+      const lead = go ? d / f * mix(0.5, 0.34, run) : st.lead ?? 0;
       if (F.s >= 1) {
         const dx = F.x - wx, dz = F.z - wz, dist = Math.hypot(dx, dz) / w.s;
         if (go) { if (ph > d || dist > 0.72 && dx * vx + dz * vz < 0) this.lift(F, f / Math.max(0.14, 1 - Math.max(ph, d)), mix(0.07, 0.3, run)); }
@@ -76,8 +76,8 @@ export class Stepper {
       if (F.s < 1) {
         F.s = Math.min(1, F.s + F.rate * dt); const left = (1 - F.s) / F.rate; wx += vx * (left + lead); wz += vz * (left + lead);
         const e = go ? mix(ease(F.s), F.s, 0.35) : ease(F.s), big = F.lift > 0.15; F.x = mix(F.fx, wx, e); F.z = mix(F.fz, wz, e); F.yaw = F.fyaw + Math.atan2(Math.sin(yaw + ty - F.fyaw), Math.cos(yaw + ty - F.fyaw)) * e;
-        F.y = mix(F.fy, w.y, ease(F.s * 1.6)) + Math.sin(Math.PI * F.s ** (big ? 0.72 : 0.9)) * F.lift * w.s; F.pitch = big ? mix(1.25, 0, ease(F.s * 1.5)) * mix(0.6, 1, run) - Math.sin(Math.PI * clamp(F.s * 2 - 1)) * 0.35 : Math.sin(Math.PI * F.s) * 0.35 - (go ? ease(F.s * 2 - 1) * 0.3 : 0); if (F.s >= 1) F.pitch = 0;
-      } else { const back = -((F.x - w.x) * vx + (F.z - w.z) * vz) / (sp * w.s || 1) / w.s; const want = go ? clamp((back - 0.06) / 0.4) * 0.95 : 0; F.pitch += (want - F.pitch) * clamp(dt * 25); }
+        F.y = mix(F.fy, w.y, ease(F.s * 1.6)) + Math.sin(Math.PI * F.s ** (big ? 0.72 : 0.9)) * F.lift * w.s; const heel = go ? ease(F.s * 2 - 0.9) * mix(0.42, 0.2, ease((sp - 4) / 3)) * Math.max(0, -(vx * w.sin + vz * w.cos) / (sp * w.s || 1)) : 0; F.pitch = big ? mix(1.25, 0, ease(F.s * 1.5)) * mix(0.6, 1, run) - heel : Math.sin(Math.PI * F.s) * 0.35 * (1 - ease(F.s * 2 - 1)) - heel;
+      } else { const back = -((F.x - w.x) * vx + (F.z - w.z) * vz) / (sp * w.s || 1) / w.s; const want = go ? clamp((back - 0.06) / 0.4) * 0.95 : 0; F.pitch += (want - F.pitch) * clamp(dt * (F.pitch < 0 ? 16 : 25)); }
       const dx = (F.x - w.x) / w.s, dz = (F.z - w.z) / w.s, a = P.foot[i], pp = Math.max(0, F.pitch); let lz = dx * w.sin + dz * w.cos, lx = dx * w.cos - dz * w.sin; const fy = Math.atan2(Math.sin(F.yaw - yaw), Math.cos(F.yaw - yaw));
       // Heel lift rolls about the ball of the foot, so the toes stay put.
       const k = 0.125 * (1 - Math.cos(pp)) + 0.05 * Math.sin(pp); lx -= Math.sin(fy) * k; lz -= Math.cos(fy) * k; o[a] = lx; o[a + 1] = (F.y - w.y) / w.s + 0.08 * Math.cos(pp) + 0.125 * Math.sin(pp) + 0.04 * Math.max(0, -F.pitch); o[a + 2] = lz; o[P.fpitch[i]] = F.pitch; o[P.fyaw[i]] = fy;

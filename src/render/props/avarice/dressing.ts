@@ -1,9 +1,10 @@
-import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector3, Object3D, type BufferGeometry } from 'three/webgpu';
+import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector2, Vector3, Object3D, type BufferGeometry } from 'three/webgpu';
+import { throng, type Mourner } from '../../assets/throng.ts';
 import { positionLocal, sin, time, vec3 } from 'three/tsl';
 import { DEEP, STONE } from '../../../levels/avarice.ts';
 import type { Tick } from '../types.ts';
 import { GILT, scanned, shapes, wrapped } from './place.ts';
-import { boulder, box, coin, facet, fbm, GOLD, join, mat, noise, PALE, put, scatter, strip, warp, type Rand } from './geo.ts';
+import { boulder, box, coin, facet, fbm, GOLD, join, mat, noise, put, scatter, strip, warp, type Rand } from './geo.ts';
 
 const solid = (g: BufferGeometry, m: Mesh['material']) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 /** The gate in the notch: two cyclopean jambs and a lintel with a purse-mouth of iron teeth. Origin at the sill. */
@@ -90,15 +91,19 @@ export function spring(rand: Rand): Object3D {
   const puffs = Array.from({ length: 9 }, (_, i) => { const m = new MeshBasicNodeMaterial({ color: 0x4a4048, transparent: true, opacity: 0.1, depthWrite: false }), o = new Mesh(new SphereGeometry(1, 12, 8), m); root.add(o); return { o, m, k: i / 9 }; });
   root.userData.tick = (t: number) => { for (const p of puffs) { const u = (t * 0.16 + p.k) % 1; p.o.position.set(-3.2 + Math.sin(p.k * 40 + t * 0.3) * 1.3, 0.3 + u * 7, 3.2 + Math.cos(p.k * 31) * 1.3); p.o.scale.setScalar(0.6 + u * 2.6); p.m.opacity = 0.13 * Math.sin(u * Math.PI); } }; return root;
 }
-/** The soul on the mast. Worn as smooth as an old coin: there is nothing left to know them by (7.53-54). */
-export function shade(): Object3D {
-  const cloak = facet(warp(new CylinderGeometry(0.2, 0.62, 1.5, 22, 14, true), p => { const y = p.y / 1.5 + 0.5, a = Math.atan2(p.z, p.x), k = 1 + (0.1 * Math.sin(a * 6 + y * 2) + 0.05 * Math.sin(a * 11)) * (1 - y) + (y > 0.7 ? 0.28 * Math.sin((y - 0.7) / 0.3 * Math.PI) : 0); p.x *= k * 1.12; p.z *= k; p.z += y * y * 0.16; p.y += 0.75; }));
-  const hood = facet(warp(new SphereGeometry(0.25, 16, 14), p => { p.y *= 1.18; if (p.z > 0.05) p.z = 0.05 + (p.z - 0.05) * 0.35; }));
-  return solid(join([cloak, put(hood, 0, 1.62, 0.2, 0, 0.35)]), PALE());
-}
-/** Popes and cardinals (7.46-48): three worn cloaks, each under what is left of a tall or a broad hat. */
+/** The soul on the mast. A hood with nobody to be seen in it: there is nothing left to know them by (7.53-54). */
+export const shade = (): Object3D => throng([{ x: 0, y: 0, z: 0, yaw: Math.PI, pose: 'bowed' }], { cloth: WORN, dark: WORN, shadow: true });
+const WORN = 0xb8ab98;
+/** Popes and cardinals (7.46-48): three worn mourners, each under what is left of a tall or a broad hat. */
 export function clerks(): Object3D {
-  // Modelled by tools/places/avarice_souls.py: bowed under the weight of the office, faces gone into the cowl.
-  const root = new Group(), RED: [number, number, number] = [0.62, 0.17, 0.2];
-  root.userData.ready = shapes('souls').then(all => { ([[-0.1, -1.5, 0.25, RED], [0.25, 0, -0.1, [1.7, 1.9, 2.6]], [-0.05, 1.45, -0.3, RED]] as const).forEach(([x, z, turn, tint], i) => { for (const { geometry } of all.get(`cleric${i}`) ?? []) root.add(solid(put(geometry.clone(), x, 0, z, turn + Math.PI), scanned('cloth', 0.7, [...tint], true))); }); }); return root;
+  const g = new Group(), who: Mourner[] = [], hats: BufferGeometry[] = []; ([[-0.1, -1.5, 0.25, 'bowed'], [0.25, 0, -0.1, 'stand'], [-0.05, 1.45, -0.3, 'bowed']] as const).forEach(([x, z, turn, pose], i) => {
+    who.push({ x, y: 0, z, yaw: Math.PI / 2 + turn, pose, size: 1.06 }); const [y, fwd, tip] = CROWN[pose];
+    const hat = i === 1
+      ? [put(new LatheGeometry([...[0, 0.05, 0.1, 0.16, 0.22, 0.28, 0.34, 0.39, 0.42, 0.44].map(h => new Vector2(0.176 + 0.05 * Math.sin(h / 0.44 * 2.2) - 0.19 * (h / 0.44) ** 3.2, h)), new Vector2(0.001, 0.452)], 32), 0, 0, 0, 0, 0, 0, 1, 1, 0.86), ...[0.02, 0.14, 0.26].map(h => put(new TorusGeometry(0.178 + 0.05 * Math.sin(h / 0.44 * 2.2) - 0.19 * (h / 0.44) ** 3.2, 0.013, 6, 32), 0, h, 0, 0, Math.PI / 2, 0, 1, 1, 0.86)), put(new SphereGeometry(0.026, 10, 8), 0, 0.47, 0)]
+      : [put(warp(new CylinderGeometry(0.44, 0.45, 0.03, 40, 2), p => { const r = Math.hypot(p.x, p.z); p.y -= r * r * (0.35 + 0.3 * noise(p.x * 3, i, p.z * 3)); }), 0, 0.02, 0), put(warp(new CylinderGeometry(0.15, 0.185, 0.13, 28, 3), p => { p.y -= 0.03 * Math.max(0, p.y) * 10 * Math.max(0, 0.1 - Math.hypot(p.x, p.z)); }), 0, 0.08, 0), put(new TorusGeometry(0.187, 0.012, 6, 28), 0, 0.025, 0, 0, Math.PI / 2)];
+    for (const o of hat) { if (!o.index) o.setIndex([...Array(o.attributes.position.count).keys()]); hats.push(put(put(o, 0, y * 1.06, -fwd * 1.06, 0, -tip), x, 0, z, 0)); hats[hats.length - 1].translate(-x, 0, -z).rotateY(Math.PI / 2 + turn).translate(x, 0, z); }
+  });
+  const crowd = throng(who, { cloth: WORN, dark: WORN, shadow: true }), felt = new Mesh(join(hats), mat('felt', () => new MeshStandardNodeMaterial({ color: 0x381612, roughness: 0.95, side: 2 }))); felt.castShadow = true; g.add(crowd, felt); g.userData.tick = crowd.userData.tick; return g;
 }
+/** Where the top of the hood is for each pose, how far forward, and how far it is bent down. */
+const CROWN = { bowed: [1.6, 0.25, 0.5], stand: [1.64, 0.03, 0.1] } as const;

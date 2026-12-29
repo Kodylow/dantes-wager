@@ -1,6 +1,8 @@
-import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, type Mesh, type Scene } from 'three/webgpu';
+import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, Vector3, type Mesh, type Scene } from 'three/webgpu';
 import { attribute, cameraPosition, float, Fn, max, mix, dFdx, dFdy, normalize, normalGeometry, positionGeometry, positionWorld, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { engraved, lines } from './post/ink.ts';
+import { readScan } from './skins/scans.ts';
+import { split } from './split.ts';
+import { ENGRAVE, engraved, lines } from './post/ink.ts';
 import type { Level } from '../sim/types.ts';
 import { rng } from '../sim/math.ts';
 import { camRight, drawn, Env, glaze, noise, ramp, strip } from './fx/env.ts';
@@ -24,8 +26,18 @@ export class Sky {
     this.scene = scene; this.env = env; let seed = 7; for (const c of level.id) seed = Math.imul(seed, 31) + c.charCodeAt(0);
     let low = Infinity; for (const s of level.solids) low = Math.min(low, s.c.y + s.h.y); if (!Number.isFinite(low)) low = level.spawn.y;
     const open = OPEN.has(level.id); this.meshes = [this.cliffs(rng(seed), open), this.smoke()]; this.meshes.push(open ? this.dawn() : this.abyss(low - 14)); if (!open && !EMPTY.has(level.id)) this.meshes.push(this.walkers(rng(seed + 5))); scene.add(...this.meshes);
+    // They stand round the eye, so three.js would draw them first, every pixel of them, and then the level over the top. Last, they cost only what is seen.
+    // A level that hides them finds them by `common`: their order has changed once and may again.
+    for (const m of this.meshes) m.userData.common = true;
+    for (const m of this.meshes) if (!(m.material as MeshBasicNodeMaterial).transparent) m.renderOrder = 50;
+    this.lots(this.meshes[0]);
   }
-  dispose() { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
+  /** The cliffs in lumps, each left out when the camera looks elsewhere. Their shader carries them along with the eye, so where they stand has to be told before each picture. */
+  private lots(m: Mesh) {
+    const parts = split(m, 5500, 60), at = parts.map(q => q.geometry.boundingSphere!.center.clone()), eye = new Vector3(); if (!parts.length) return; for (const q of parts) q.frustumCulled = true;
+    this.scene.onBeforeRender = (_r, _s, c) => { if (!(c as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) return; eye.setFromMatrixPosition(c.matrixWorld).multiplyScalar(FOLLOW); parts.forEach((q, i) => q.geometry.boundingSphere!.center.copy(at[i]).add(eye)); };
+  }
+  dispose() { this.scene.onBeforeRender = () => {}; for (const q of this.meshes[0].children) (q as Mesh).geometry.dispose(); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
 
   private cliffs(rand: () => number, open: boolean) {
     const pos: number[] = [], ao: number[] = [], ix: number[] = [], P = 64, cell = Float32Array.from({ length: P * P }, rand);
@@ -69,12 +81,14 @@ export class Sky {
       const onX = nrm.z.abs().sub(nrm.x.abs()).mul(2.5).add(0.5).clamp(0, 1).toVar();
       const cut = (kx: number, ky: number) => mix(noise().sample(vec2(l.z.mul(kx), l.y.mul(ky))), noise().sample(vec2(l.x.mul(kx).add(0.5), l.y.mul(ky))), onX);
       const grain = cut(0.0085, 0.0062).toVar(), beds = cut(0.0022, 0.019).toVar(), fine = cut(0.034, 0.027).toVar();
-      const n = normalize(nrm.add(vec3(grain.r.add(fine.r).sub(1), beds.r.sub(0.5).mul(1.1), grain.g.add(fine.g).sub(1)).mul(0.55))), sun = max(n.dot(E.keyDir), 0).toVar(), under = max(n.y.negate().mul(0.5).add(0.45), 0);
+      // Real broken rock, scanned a few metres wide and laid on at the size of cliffs. Its slopes are what the light strikes, so no facet of the mesh shows.
+      const side3 = nrm.abs().pow(4), w3 = side3.div(side3.x.add(side3.y).add(side3.z)).toVar(), broad = readScan('rock', l, w3, grain.r, 74), near = readScan('rock', l, w3, grain.g, 21), slope = broad.g.add(near.g.mul(0.55)).toVar(), face = slope.sub(nrm.mul(slope.dot(nrm))).mul(0.95) as any, stain = float((broad.c.g as any).mul((near.c.g as any).mul(0.5).add(0.5)).clamp(0.35, 1.7));
+      const n = normalize(nrm.add(vec3(grain.r.add(fine.r).sub(1), beds.r.sub(0.5).mul(1.1), grain.g.add(fine.g).sub(1)).mul(0.3)).add(face)).toVar(), sun = float(max(n.dot(E.keyDir), 0)).toVar(), under = float(max(n.y.negate().mul(0.5).add(0.45), 0));
       const crack = ramp(0.62, 0.95, cut(0.019, 0.0042).b.mul(0.7).add(fine.b.mul(0.35)));
       // Form first, in broad light and shade; then the same burin that cuts the near stone, following the beds round every buttress.
-      const tone = sun.mul(cave.mul(0.75).add(0.25)).mul(1.1).add(cave.mul(0.12)).mul(beds.b.mul(0.5).add(0.6)).mul(float(1).sub(crack.mul(0.7))).add(0.03).toVar();
-      const run = l.y.mul(0.93).add(l.x.mul(0.2)).add(l.z.mul(0.24)).add(grain.g.sub(0.5).mul(9)).toVar(), foot = max(vec2(dFdx(run), dFdy(run)).length(), 0.12), ink = lines(run, foot, ramp(0.8, 0.05, tone.add(fine.r.sub(0.5).mul(0.22))), float(4.6)).toVar();
-      const rock = mix(E.sky.mul(0.22).add(E.fog.mul(0.1)), E.fog.mul(0.55).add(E.key.mul(0.24)), tone).mul(float(1).sub(ink.x.sub(ink.y).mul(0.75).mul(engraved)));
+      const tone = sun.mul(cave.mul(0.75).add(0.25)).mul(1.1).add(cave.mul(0.12)).mul(beds.b.mul(0.5).add(0.6)).mul(float(1).sub(crack.mul(0.35))).mul(stain).add(0.03).toVar();
+      const cuts = () => { const run = l.y.mul(0.93).add(l.x.mul(0.2)).add(l.z.mul(0.24)).add(grain.g.sub(0.5).mul(9)).toVar(), foot = max(vec2(dFdx(run), dFdy(run)).length(), 0.12), ink = lines(run, foot, ramp(0.8, 0.05, tone.add(fine.r.sub(0.5).mul(0.22))), float(4.6)).toVar(); return float(1).sub(ink.x.sub(ink.y).mul(0.75).mul(engraved)); };
+      const rock = mix(E.sky.mul(0.22).add(E.fog.mul(0.1)), E.fog.mul(0.55).add(E.key.mul(0.24)), tone).mul(ENGRAVE ? cuts() : 1);
       const fire = E.accent.mul(under).mul(ramp(-60, -205, l.y)).mul(cave).mul(grain.b.mul(0.8).add(0.35)).mul(0.5);
       // Air between: thicker with distance and depth, and lying in banks. The vault goes to black.
       const d = positionWorld.distance(cameraPosition), haze = d.div(400).pow(2).negate().exp().oneMinus().mul(ramp(240, -60, l.y).mul(0.65).add(0.35)), dark = open ? float(0) : ramp(90, 330, l.y);

@@ -2,6 +2,7 @@ import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, DirectionalLight, D
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
+import { mx_fractal_noise_float } from '../../noise.ts';
 import level, { STONE } from '../../../levels/avarice.ts';
 import type { Tick } from '../types.ts';
 import { join } from './geo.ts';
@@ -12,7 +13,7 @@ import { join } from './geo.ts';
  */
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
-const { attribute, clamp, cross, dot, float, length, lights, luminance, max, mix, mx_fractal_noise_float, normalGeometry, normalMap, normalWorldGeometry, positionGeometry, positionWorld, sin, smoothstep, sqrt, texture, time, transformNormalToView, uniform, uv, vec3 } = T;
+const { attribute, clamp, cross, dot, float, length, lights, luminance, max, mix, normalGeometry, normalMap, normalWorldGeometry, positionGeometry, positionWorld, sin, smoothstep, sqrt, texture, time, transformNormalToView, uniform, uv, vec3 } = T;
 
 const DIR = 'assets/places/avarice/', COLD = 2, FIRE = 1.25;
 type RGB = [number, number, number];
@@ -77,11 +78,6 @@ export function wrapped(name: string, o: { metal?: number; tint?: RGB; repeat?: 
     if (o.torn) { const h = mx_fractal_noise_float(vec3(uv().mul(vec3(9, 5, 0).xy), 2), 4), hem = smoothstep(0.34, 0, uv().y); m.opacityNode = smoothstep(0.02, 0.06, float(0.36).sub(h).sub(hem.mul(0.55))); m.alphaTest = 0.5; m.colorNode = m.colorNode!.mul(mix(0.45, 1.1, smoothstep(-0.3, 0.4, h.negate()))); }
     m.needsUpdate = true;
   }).catch(e => console.error('A scan could not be loaded', name, e))); return m;
-}
-/** Skin or cloth of the souls: one plain colour each, darker where the body folds. They stand by the hundred, so nothing more. */
-export function soul(key: string, colour: number, position?: N): MeshStandardNodeMaterial {
-  const id = `soul:${key}`, had = made.get(id); if (had) return had; const m = new MeshStandardNodeMaterial({ roughness: 0.62 }), o = attribute('color', 'vec4').r; made.set(id, m);
-  m.colorNode = T.color(colour).mul(mix(0.18, 1, o.mul(o))).mul(mx_fractal_noise_float(positionGeometry.mul(4), 2).mul(0.35).add(0.95)); m.aoNode = o; if (position) m.positionNode = position; return m;
 }
 /** The shapes in a model file, by name. A shape of several materials comes back in as many pieces, named by material. */
 const files = new Map<string, Promise<Map<string, { look: string; geometry: BufferGeometry }[]>>>();

@@ -56,6 +56,11 @@ export class Cloth {
     this.mesh = new Mesh(g, bodyMaterial()); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.userData.look = look;
   }
   reset() { this.fresh = true; }
+  /** Shakes out the folds a roll leaves: draws every thread `k` of the way to where it would hang. */
+  unfurl(f: Frame, k: number) {
+    const { cols } = this.s, x = this.x, o = this.o, l = this.off; if (this.fresh) return;
+    for (let a = cols; a < this.n; a++) { const p = (a % cols) * 3, e = a * 3, X = l[e] * f.s, Z = l[e + 2] * f.s, d = [x[p] + X * f.cos + Z * f.sin - x[e], x[p + 1] + l[e + 1] * f.s - x[e + 1], x[p + 2] - X * f.sin + Z * f.cos - x[e + 2]]; for (let q = 0; q < 3; q++) { x[e + q] += d[q] * k; o[e + q] += d[q] * k; } }
+  }
   private pins(k: Skel, f: Frame, out: Float32Array) { this.pin.forEach((p, i) => { const b = k.bones[p.b]; V0.copy(p.l).applyQuaternion(b.quaternion).add(b.position); toWorld(f, V0.x, V0.y, V0.z, out, i * 3); }); }
   /** `floor` is world height the cloth may not pass; wind is world m/s. */
   step(k: Skel, f: Frame, caps: Caps, dt: number, wind: Vector3, floor: number, time: number) {
@@ -68,7 +73,7 @@ export class Cloth {
         const under = floor + 0.02 * f.s - x[e + 1]; if (under > 0) { const dx = x[e] - f.x, dz = x[e + 2] - f.z, m = under / (Math.hypot(dx, dz) || 1); x[e] = o[e] = x[e] + dx * m; x[e + 2] = o[e + 2] = x[e + 2] + dz * m; x[e + 1] = o[e + 1] = floor + 0.02 * f.s; } }
       for (let q = 0; q < 45; q++) this.sub(1 / 60, caps, wind, floor, time + q / 60, f.s, 1);
     } else { this.acc = Math.min(this.acc + dt, 4 / 60); steps = Math.floor(this.acc / h + 1e-6); this.acc -= steps * h; for (let q = 1; q <= steps; q++) this.sub(h, caps, wind, floor, time, f.s, q / steps); if (steps) this.pp.set(this.pq); }
-    this.draw(f);
+    this.draw(f, floor);
   }
   private sub(h: number, caps: Caps, wind: Vector3, floor: number, time: number, sc: number, u: number) {
     const { cols, rows, closed, stiff = 0.35, pad = 0.012 } = this.s, x = this.x, o = this.o, n = this.n, dr = Math.min(0.9, (this.s.drag ?? 2) * h), g = 9.8 * (this.s.weight ?? 1) * h * h, ph = this.phase;
@@ -101,6 +106,7 @@ export class Cloth {
     }
     // Tethers: however hard the body moves, no thread is longer than itself.
     for (let a = cols; a < n; a++) { const p = (a % cols) * 3, e = a * 3, dx = x[e] - x[p], dy = x[e + 1] - x[p + 1], dz = x[e + 2] - x[p + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz), m = this.reach[a] * 1.03 * sc; if (d > m) { const k = m / d; x[e] = x[p] + dx * k; x[e + 1] = x[p + 1] + dy * k; x[e + 2] = x[p + 2] + dz * k; } }
+    for (let a = cols; a < n; a++) { const e = a * 3 + 1, low = floor + pad * sc; if (x[e] < low) x[e] = low; }
   }
   private collide(caps: Caps, floor: number, pad: number) {
     const x = this.x, o = this.o, d = caps.d, { cols } = this.s;
@@ -115,13 +121,14 @@ export class Cloth {
     }
   }
   /** Smooth the coarse simulation into the fine mesh, in body space. */
-  private draw(f: Frame) {
+  private draw(f: Frame, floor: number) {
     const { cols, rows, closed } = this.s, L = this.loc, x = this.x, { fu, fv } = this, P = this.pos.array as Float32Array, N = this.nor.array as Float32Array, inv = 1 / f.s;
     for (let a = 0; a < this.n * 3; a += 3) { const dx = (x[a] - f.x) * inv, dz = (x[a + 2] - f.z) * inv; L[a] = dx * f.cos - dz * f.sin; L[a + 1] = (x[a + 1] - f.y) * inv; L[a + 2] = dx * f.sin + dz * f.cos; }
     const ci = (i: number) => closed ? (i + cols) % cols : i < 0 ? 0 : i >= cols ? cols - 1 : i, cj = (j: number) => j < 0 ? 0 : j >= rows ? rows - 1 : j;
     // Even fine vertices copy a particle, odd ones sit on the Catmull-Rom midpoint.
     for (let j = 0; j < fv; j += UP) for (let i = 0; i < fu; i++) { const J = (j >> 1) * cols, I = i >> 1, e = (j * fu + i) * 3; if (i & 1) { const a = (J + ci(I - 1)) * 3, b = (J + ci(I)) * 3, c = (J + ci(I + 1)) * 3, d = (J + ci(I + 2)) * 3; for (let q = 0; q < 3; q++) P[e + q] = (9 * (L[b + q] + L[c + q]) - L[a + q] - L[d + q]) / 16; } else { const b = (J + ci(I)) * 3; P[e] = L[b]; P[e + 1] = L[b + 1]; P[e + 2] = L[b + 2]; } }
     for (let j = 1; j < fv; j += UP) for (let i = 0; i < fu; i++) { const J = j >> 1, a = (cj(J - 1) * 2 * fu + i) * 3, b = (J * 2 * fu + i) * 3, c = (cj(J + 1) * 2 * fu + i) * 3, d = (cj(J + 2) * 2 * fu + i) * 3, e = (j * fu + i) * 3; for (let q = 0; q < 3; q++) P[e + q] = (9 * (P[b + q] + P[c + q]) - P[a + q] - P[d + q]) / 16; }
+    if (floor > -1e5) { const low = (floor - f.y) * inv + 0.006; for (let a = 1; a < P.length; a += 3) if (P[a] < low) P[a] = low; }
     for (let j = 0; j < fv; j++) for (let i = 0; i < fu; i++) {
       const l = i ? i - 1 : closed ? fu - 2 : 0, r = i < fu - 1 ? i + 1 : closed ? 1 : i, a = (j * fu + l) * 3, b = (j * fu + r) * 3, c = (Math.max(0, j - 1) * fu + i) * 3, d = (Math.min(fv - 1, j + 1) * fu + i) * 3, e = (j * fu + i) * 3;
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[c], vy = P[d + 1] - P[c + 1], vz = P[d + 2] - P[c + 2]; let nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux; const m = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); N[e] = nx * m; N[e + 1] = ny * m; N[e + 2] = nz * m;
