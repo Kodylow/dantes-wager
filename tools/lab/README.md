@@ -23,4 +23,6 @@ A problem found by a bot carries a command that replays that exact run with a ti
 
 On GitHub, a pull request that touches one level plays that level; a shared change plays all of them. The table is in the run's summary, and `playtest-report` holds the page.
 
+When a run ends stuck, the lab goes back to that moment and tries to walk to each nearby route point already passed. "Trapped" means none could be reached, so a person would have to reload. "Could get back" means only the bot was lost.
+
 Limits: a level the bot cannot see how to play looks broken; frame rate is not measured, because the browser here draws in software; nothing can say it is fun.
