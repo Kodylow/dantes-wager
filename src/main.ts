@@ -12,7 +12,7 @@ import { newId, Post, type Note, type Pictures, type Shelf, type Store } from '.
 import { attic } from './notes/attic.ts';
 import { NotePad } from './ui/note.ts';
 import { codeName } from './ui/input.ts';
-import { readSave, writeSave } from './save.ts';
+import { readSave, writeKnown, writeSave } from './save.ts';
 import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
 const q = new URLSearchParams(location.search), test = q.has('test'), ui = document.getElementById('ui')!, view = document.getElementById('view') as HTMLCanvasElement;
@@ -81,7 +81,7 @@ const host: Host = {
   quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
 };
 /** The page is painted black before the work of building a level holds up the browser. */
-function begin(id: string, kept: unknown = null) { reaching = !test; g.saves = !test; menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, kept); hud.cover(false); play(false); }, 60); }
+function begin(id: string, kept: unknown = null) { reaching = !test; g.saves = !test; if (g.saves && id === ORDER[0] && !kept) writeKnown(null); /* a new story: nobody has been met */ menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, kept); hud.cover(false); play(false); }, 60); }
 /** Loads a canto where the story left it, if this is the one it stands in. */
 const upon = (id: string) => { const s = readSave(); return g.load(id, 1, s?.level === id ? s.kept : null); };
 /** The speed test, and the way back from it to the canto he was in. */

@@ -43,7 +43,8 @@ import { standing } from './ui/book.ts';
 import { Hud } from './ui/hud.ts';
 import { Controls } from './ui/input.ts';
 import { Bot } from './bot/bot.ts';
-import { writeSave } from './save.ts';
+import { readKnown, writeKnown, writeSave } from './save.ts';
+import { Known as Toll } from './sim/known.ts';
 
 /** What the player has answered in earlier circles, by scene. */
 const recall = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem('inferno.choices') ?? '{}'); } catch { return {}; } };
@@ -155,9 +156,11 @@ export class Game {
   /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false;
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
   save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
+  /** What he has met and killed goes with him from canto to canto, and is written down as it happens. */
+  private know() { const k = this.sim.known = new Toll(this.saves ? readKnown() : null); if (this.saves) k.onChange = () => writeKnown(k.keep()); }
   private build(l: Level, seed: number, kept: unknown = null) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.help = this.want; this.book.open(l.id); this.book.hold(this.sim.warrior.arms); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready || this.book.apt; this.dress();
+    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.know(); this.help = this.want; this.book.open(l.id); this.book.hold(this.sim.warrior.arms); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready || this.book.apt; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);

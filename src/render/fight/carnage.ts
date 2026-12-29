@@ -123,7 +123,7 @@ export class Carnage {
   }
   /** Once it has stopped moving, and stopped bleeding out, it is set down among the dead, and its own body is put away. */
   private settle(sim: Sim, c: Corpse, dt: number) {
-    if (!this.dead.can(c.w.mesh) || !c.w.root.visible) return; const b = c.w.mesh.skeleton.bones.find(q => q.name === 'Head'); if (!b) return; v.setFromMatrixPosition(b.matrixWorld); const far = Math.hypot(v.x - c.head.x, v.y - c.head.y, v.z - c.head.z); c.head.x = v.x; c.head.y = v.y; c.head.z = v.z; if (dt > 0) c.calm = far / dt < 0.06 ? c.calm + dt : 0;
+    const F = sim.player.fin; if (!this.dead.can(c.w.mesh) || !c.w.root.visible || F && (F.foe === c.e.id || F.also === c.e.id) /* still in his hands, however quiet */) return; const b = c.w.mesh.skeleton.bones.find(q => q.name === 'Head'); if (!b) return; v.setFromMatrixPosition(b.matrixWorld); const far = Math.hypot(v.x - c.head.x, v.y - c.head.y, v.z - c.head.z); c.head.x = v.x; c.head.y = v.y; c.head.z = v.z; if (dt > 0) c.calm = far / dt < 0.06 ? c.calm + dt : 0;
     // A siege raises its dead again after two seconds: there it is set down before that, whatever it is doing.
     const again = !!sim.level.sieges?.length, ripe = c.t > 1.95 && c.calm > QUIET && !this.opened.some(o => o.mesh === c.w.mesh); if (!ripe && !(again && c.e.t > 1.88) && c.t < 6) return;
     if (this.dead.lay(c.w.mesh, c.w.blade, c.w.gore, c.e.p, this.severed.ends(c.w.mesh))) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; }

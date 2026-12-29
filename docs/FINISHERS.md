@@ -57,6 +57,15 @@ What the most admired finishers of other games have in common, and ours are held
 - A cut whose `way` points down lets the head drop where it is instead of flying up.
 - A new recorded clip needs its two or three lines in `tools/assets/takes.json`, or the raw take is packed.
 
+## The first of its sort
+- `first: ['brute']` in a row keeps it for the first of that sort he ever kills (`typeOf` in `src/sim/known.ts`: a name, a guise, `throng` for one of the many, or the kind). The blow that would have killed holds the foe on its feet instead (`Fight.due`), and the finisher begins a tick later. No room, off the ground or out of reach: it dies as usual, and the debt stands. Who has been met and killed is kept beside the save.
+- Every finisher asked for by name runs at its own pace, also on one of the many. Before, those ran at 1.9 times the speed.
+
+## Drawn in Blender
+- Two bodies in one room: `tools/blender/pair.py` shows key poses, or takes, of Dante and the foe together, with the sword in his hand (it needs `stage.py`, `pose.py` and `act.py` of the Blender studio beside it). `felled_hero.py` and `felled_foe.py` are such key poses. The motion model acts between them, and `finishers.py` locks hands, steel and boots.
+- `node tools/steel.mjs <id|all> --log`: is the edge in the body at each cut, and where does it pass? Run it on every finisher that is touched.
+- `wield`: a severed arm whose hand still holds its sword, used by Dante (`torn`). The sword is always the weapon in a finisher, whatever he holds otherwise.
+
 ## To film one
 Open the pictures and look at them; port, folder and size are options.
 - `node tools/execution.mjs <id> --at 0.3,0.7,1.5`: moments through its own camera, on one sheet.
