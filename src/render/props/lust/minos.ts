@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, ConeGeometry, Group, Mesh, TorusGeometry, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { COILS, MINOS, PILLAR } from '../../../levels/lust/plan.ts';
+import { COILS, coilY, MINOS, PILLAR } from '../../../levels/lust/plan.ts';
 import { fbm, limb, sculpt, smin, tint } from './sculpt.ts';
 import { hide } from './matter.ts';
 type P = [number, number, number];
@@ -32,8 +32,8 @@ export function tail(): Group {
   const pts: Vector3[] = [], M = MINOS, n = COILS.per * COILS.turns, top: number[] = [];
   const lead: [number, number, number, number][] = [[M.x + 1, M.y + 7, M.z - 8, 2.2], [M.x + 9, M.y + 5, M.z - 13, 2], [M.x + 22, M.y + 7, M.z - 11, 1.9], [M.x + 33, M.y + 13, M.z - 4, 1.85], [M.x + 37.5, M.y + 19.5, M.z + 5, 1.8], [M.x + 34.5, M.y + 23.6, M.z + 11, 1.8]];
   for (const [x, y, z] of lead) { pts.push(new Vector3(x, y, z)); }
-  for (let i = 0; i < n; i++) { const a = COILS.from + i * 2 * Math.PI / COILS.per; pts.push(new Vector3(PILLAR.x + Math.sin(a) * COILS.r, PILLAR.y + 0.3 + i * COILS.rise - 1.02, PILLAR.z + Math.cos(a) * COILS.r)); }
-  const a = COILS.from + (n + 1.6) * 2 * Math.PI / COILS.per; pts.push(new Vector3(PILLAR.x + Math.sin(a) * (COILS.r + 1.5), PILLAR.y + 0.3 + n * COILS.rise + 0.2, PILLAR.z + Math.cos(a) * (COILS.r + 1.5))); pts.push(new Vector3(PILLAR.x + Math.sin(a + 0.35) * (COILS.r + 3.5), PILLAR.y + 0.3 + n * COILS.rise - 2, PILLAR.z + Math.cos(a + 0.35) * (COILS.r + 3.5)));
+  for (let i = 0; i < n; i++) { const a = COILS.from + i * 2 * Math.PI / COILS.per, loose = COILS.slack.includes(i), R = COILS.r + (loose ? 3 : 0); pts.push(new Vector3(PILLAR.x + Math.sin(a) * R, coilY(i) - 1.02 - (loose ? 1.9 : 0), PILLAR.z + Math.cos(a) * R)); }
+  const a = COILS.from + (n + 1.6) * 2 * Math.PI / COILS.per; pts.push(new Vector3(PILLAR.x + Math.sin(a) * (COILS.r + 1.5), coilY(n) + 0.2, PILLAR.z + Math.cos(a) * (COILS.r + 1.5))); pts.push(new Vector3(PILLAR.x + Math.sin(a + 0.35) * (COILS.r + 3.5), coilY(n) - 2, PILLAR.z + Math.cos(a + 0.35) * (COILS.r + 3.5)));
   const curve = new CatmullRomCurve3(pts), N = 560, R = 18, pos: number[] = [], idx: number[] = [], up = new Vector3(0, 1, 0), T = new Vector3(), S = new Vector3(), U = new Vector3(), q = new Vector3();
   for (let i = 0; i <= N; i++) {
     const u = i / N; curve.getPoint(u, q); curve.getTangent(u, T); S.crossVectors(T, up).normalize(); U.crossVectors(S, T); const tip = Math.min(1, (1 - u) * 16), root = 1 + Math.max(0, 0.12 - u) * 7, scale = 0.5 + 0.5 * Math.abs(Math.sin(i * 0.56)), ridge = 1 - 0.07 * (1 - scale);

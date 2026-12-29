@@ -23,10 +23,10 @@ export function tower(p: Plan, end: V3) {
   k.slab(X + 16.2, -2, Z + 7.5, 1.5, 4, 7, { id: 'rungs2b', climb: true, ...m });
   p.check('cp-east', X + 14.2, -2, Z + 11, 2, 3, [{ do: 'hint', text: 'The way is broken. Look outward' }]);
   // The way is walled off: out on the gust to a broken pinnacle, and back on another.
-  k.slab(X + 14.4, 4.4, Z + 2.5, 3.4, 2, 12, { id: 'block' }); const L = X + 21;
+  k.slab(X + 14.4, 4.4, Z + 2.5, 3.4, 2, 12, { id: 'block' }); k.slab(X - 3, 4.4, Z + 14.4, 2, 3.4, 12, { id: 'block2' }); const L = X + 21;
   k.slab(X + 18, -2, Z + 6, 6, 2.6, 1.6, { id: 'stub1', ...m }); k.slab(X + 18, -2, Z - 5.5, 6, 3, 1.6, { id: 'stub2', ...m }); k.slab(X + 33, -2.4, Z, 5, 10, 40, { id: 'pinnacle' });
-  p.gust(at(L, -2, Z + 6), at(X + 30.5, -2.4, Z + 4), { pad: 2.8 }); k.go('gust', X + 32, -2.4, Z + 3.4); k.go('run', X + 32, -2.4, Z - 3.4);
-  p.gust(at(X + 30.5, -2.4, Z - 4), at(L, -2, Z - 5.5), { phase: 2.2, pad: 2.8 }); k.go('gust', X + 19.5, -2, Z - 5.5); k.go('run', X + 14.4, -2, Z - 5.5);
+  p.gust(at(L, -2, Z + 6), at(X + 30.5, -2.4, Z + 4)); k.go('gust', X + 32, -2.4, Z + 3.4); k.go('run', X + 32, -2.4, Z - 3.4);
+  p.gust(at(X + 30.5, -2.4, Z - 4), at(L, -2, Z - 5.5), { phase: 2.2 }); k.go('gust', X + 19.5, -2, Z - 5.5); k.go('run', X + 14.4, -2, Z - 5.5);
   k.slab(X + 13.4, 4, Z - 10, 1.6, 5, 7, { id: 'rungs3', climb: true, ...m }); k.go('run', X + 14.8, -2, Z - 10); k.go('climb', X + 12, 4, Z - 10);
   // The crown: 26 m across. Three umbrae, then a brute while the sky strikes. NEEDS: guardian for the crown, if one is made for this circle.
   p.check('cp-crown', X + 10, 4, Z - 9.5, 4, 5, [{ do: 'heal' }, { do: 'spawn', group: 'crown' }, { do: 'hint', text: 'Parry late, and be the still point' }]);
@@ -35,14 +35,23 @@ export function tower(p: Plan, end: V3) {
   p.strikes.push({ id: 'sky', every: 2.6, warn: 1.1, radius: 2.4, damage: 22, zone: zone(X, 6, Z, 26, 8, 26) });
   triggers.push({ id: 'brute-in', cleared: 'crown', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'brute' }, { do: 'strikes', id: 'sky', on: true }] }, { id: 'brute-out', cleared: 'brute', actions: [{ do: 'strikes', id: 'sky', on: false }, { do: 'checkpoint' }, { do: 'heal' }] });
   for (const [x, z] of [[-12.6, 12.6], [0, 12.6], [12.6, 12.6], [12.6, 2]]) k.slab(X + x, 5.1, Z + z, 1.6, 1.6, 1.1, { ...m });
+  // NEEDS: a way up that opens when the brute falls. Until then this fight can be run past.
   k.go('fight', X + 4, 4, Z + 2); k.go('fight', X, 4, Z + 2);
   // The keep stands on the north-west corner of the crown.
   const KX = X - 8, KZ = Z - 8; k.slab(KX, 24, KZ, 10, 10, 20, { id: 'keep', skin: 'ice' });
   k.slab(KX + 5.6, 12, KZ + 3.4, 1.8, 3.2, 8, { id: 'rungs4', climb: true, ...m }); k.slab(KX + 6.7, 12, KZ - 1.6, 4, 7, 1.4, { id: 'pulpit', ...m });
   k.go('run', KX + 9.5, 4, KZ + 3.4); k.go('climb', KX + 5.6, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'hint', text: 'Let it lift you. Lean toward the ledge' }]);
   winds.push({ zone: zone(KX + 7.5, 17, KZ - 1.6, 5.2, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 1 });
-  k.slab(KX - 1.5, 30, KZ, 7, 10, 7, { id: 'head', climb: true, ...m }); k.go('run', KX + 3.4, 24, KZ - 0.6, 1.2); p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7);
-  winds.push({ zone: zone(KX + 3.4, 28, KZ, 3, 8, 10), dir: at(0, 0, -1), strength: 6, period: 4.5, on: 1.6, phase: 0 });
-  k.go('climb', KX, 30, KZ);
-  k.slab(SUMMIT.x - 2, 30, SUMMIT.z, 14, 18, 2, { id: 'summit', ...m }); k.go('run', SUMMIT.x + 5, 30, SUMMIT.z + 3);
+  k.go('run', KX + 3.4, 24, KZ - 0.6, 1.2); p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7);
+  // Out from the keep on the gust to a broken limb of it, up on a second throw, and back on a third wind, higher.
+  k.slab(KX + 2.5, 24, KZ - 7.5, 6, 5, 3, { id: 'sill', ...m }); k.go('run', KX + 3, 24, KZ - 7);
+  k.slab(KX + 16.5, 23.4, KZ - 8, 4.2, 6, 60, { id: 'limb' }); k.slab(KX + 20.4, 35.6, KZ - 8, 4, 6, 72, { id: 'limb2', skin: 'ice' });
+  p.gust(at(KX + 5.5, 24, KZ - 7.5), at(KX + 14.4, 23.4, KZ - 8), { phase: 0.6 }); k.go('gust', KX + 15.6, 23.4, KZ - 8);
+  winds.push({ zone: zone(KX + 16.6, 28.4, KZ - 8, 4.4, 10.6, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 2 }); k.go('run', KX + 17, 23.4, KZ - 8, 0.8); k.go('run', KX + 20.2, 35.6, KZ - 8, 1.3);
+  k.slab(KX + 5.4, 35, KZ - 5, 7.6, 6.5, 1.4, { id: 'lip', ...m }); p.gust(at(KX + 18.4, 35.6, KZ - 8), at(KX + 9.2, 35, KZ - 6), { phase: 3.1 }); k.go('gust', KX + 7, 35, KZ - 5.4); p.check('cp-lip', KX + 4.2, 35, KZ - 5, 3, 4);
+  // The last climb, in the open.
+  k.slab(KX - 1.5, 35, KZ, 7, 10, 11, { id: 'neck', skin: 'ice' }); k.slab(KX - 1.5, 44, KZ, 7, 10, 9, { id: 'head', climb: true, ...m });
+  winds.push({ zone: zone(KX + 3.4, 40, KZ - 4, 3, 7, 5), dir: at(0, 0, -1), strength: 6, period: 4.5, on: 1.6, phase: 0 });
+  k.go('run', KX + 3.4, 35, KZ - 3.6); k.go('climb', KX, 44, KZ - 3.4);
+  k.slab(SUMMIT.x - 2, SUMMIT.y, SUMMIT.z, 14, 18, 2, { id: 'summit', ...m }); k.go('run', SUMMIT.x + 5, SUMMIT.y, SUMMIT.z + 3);
 }

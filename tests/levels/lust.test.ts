@@ -4,7 +4,7 @@ import { SECRET } from '../../src/levels/lust/rim.ts';
 import { SUMMIT } from '../../src/levels/lust/plan.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
-import type { Level, RoutePoint } from '../../src/sim/types.ts';
+import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
 
 /** The level cut down to one stretch of route, finished on arrival. */
 const stretch = (from: RoutePoint['p'], route: RoutePoint[], over: Partial<Level> = {}): Level => {
@@ -27,10 +27,20 @@ describe('lust', () => {
   });
   it('lets a climber reach the secret and dive home', () => {
     const l = lust.leaps.find(q => Math.hypot(q.zone.c.x - SECRET.at.x, q.zone.c.z - SECRET.at.z) < 1)!, a = l.to, b = SECRET.at, dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz), P = (d: number, y: number) => ({ x: a.x + dx / n * d, y, z: a.z + dz / n * d });
-    const r = play(new Sim(stretch(a, [{ p: P(15, a.y), mode: 'gust' }, { p: b, mode: 'climb' }]), 1), EXPERT, 1, 60); expect(r.ok, JSON.stringify(r)).toBe(true);
+    const r = play(new Sim(stretch(a, [{ p: P(18, a.y), mode: 'gust' }, { p: b, mode: 'climb' }]), 1), EXPERT, 1, 60); expect(r.ok, JSON.stringify(r)).toBe(true);
     const home = play(new Sim(stretch(b, [{ p: a, mode: 'leap' }]), 1), EXPERT, 1, 30); expect(home.ok, JSON.stringify(home)).toBe(true);
   });
-  it('has no wind where Francesca speaks', () => { const s = new Sim(lust); for (let i = 0; i < 600; i++) { s.time = i / 60; for (const x of [-7, -3, 0, 3]) for (const z of [-7, 0, 7]) { const w = s.windAt({ x: SUMMIT.x + x, y: SUMMIT.y + 1, z: SUMMIT.z + z }); expect(Math.hypot(w.x, w.y, w.z)).toBe(0); } } });
+  it('has no wind anywhere on the summit', () => { const s = new Sim(lust); for (let i = 0; i < 600; i++) { s.time = i / 60; for (const x of [-7, -3, 0, 3]) for (const z of [-7, 0, 7]) { const w = s.windAt({ x: SUMMIT.x + x, y: SUMMIT.y + 1, z: SUMMIT.z + z }); expect(Math.hypot(w.x, w.y, w.z)).toBe(0); } } });
+  it('lets a player rest at every checkpoint for a minute', () => {
+    for (const t of lust.triggers) if (t.zone && t.actions.some(a => a.do === 'checkpoint')) for (const phase of [0, 1.1, 2.2, 3.3]) {
+      const c = t.zone.c, s = new Sim({ ...lust, spawn: { x: c.x, y: c.y + 0.5, z: c.z }, enemies: [], triggers: [], strikes: [], winds: lust.winds.map(w => ({ ...w, phase: w.phase + phase })) }, 1); for (let i = 0; i < 3600; i++) s.step(NO_INPUT); expect(s.deaths, `${t.id} phase ${phase}`).toBe(0);
+      const y = s.player.p.y; expect(Math.abs(y - c.y + 1), `${t.id} kept its height`).toBeLessThan(1.6);
+    }
+  });
+  it('gives no way to the edge that does not pass Francesca', () => {
+    const f = lust.triggers.find(t => t.id === 'francesca')!.zone!, top = lust.solids.find(q => q.id === 'summit')!, edge = lust.leaps[lust.leaps.length - 1].zone;
+    expect(f.c.z - f.h.z).toBeLessThan(top.c.z - top.h.z); expect(f.c.z + f.h.z).toBeGreaterThan(top.c.z + top.h.z); expect(f.c.x - f.h.x).toBeGreaterThan(edge.c.x + edge.h.x);
+  });
   it('starts every checkpoint on stone', () => {
     const s = new Sim(lust); for (const t of lust.triggers) if (t.zone && t.actions.some(a => a.do === 'checkpoint')) for (const x of [-0.9, 0, 0.9]) for (const z of [-0.9, 0, 0.9]) {
       const { c, h } = t.zone, g = s.world.ground(c.x + h.x * x, c.z + h.z * z, c.y + h.y, 0.3); expect(g && g.y > c.y - h.y - 0.6, t.id).toBeTruthy();

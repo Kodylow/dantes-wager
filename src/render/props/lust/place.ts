@@ -1,6 +1,7 @@
-import { BackSide, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector2, type Object3D } from 'three/webgpu';
+import poem from '../../../../content/poem/longfellow.json' with { type: 'json' };
+import { AdditiveBlending, BackSide, CanvasTexture, PointLight, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector2, type Object3D } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { atan, color, cos, float, fract, mix, mx_noise_float, positionWorld, sin, smoothstep, step, uv, vec3 } from 'three/tsl';
+import { atan, color, cos, float, fract, mix, mx_noise_float, positionWorld, sin, smoothstep, step, texture, uniform, uv, vec3 } from 'three/tsl';
 import { AXIS, SUMMIT } from '../../../levels/lust/plan.ts';
 import { masonry, rock } from './matter.ts';
 import { carve, small } from './stone.ts';
@@ -57,3 +58,18 @@ export function book(): Group {
   const cover = new MeshStandardNodeMaterial({ color: 0x3a1716, roughness: 0.7 }); const pages = new Mesh(mergeGeometries([leaf(1), leaf(-1)]), page), back = new Mesh(new PlaneGeometry(0.92, 0.66).rotateX(-Math.PI / 2), cover); pages.position.y = 0.44; back.position.y = 0.435; const o = new Group(); o.add(pages, back); o.rotation.y = 0.5; pages.castShadow = true; g.add(o); return g;
 }
 void float;
+/** How brightly the carved words show, 0 to 1. */
+export const seen = uniform(0);
+/** Three of her lines, cut in the floor about the book. In each, Love does the deed; that word is cut deepest. Nothing else is said. */
+export function words(): Group {
+  const g = new Group(); if (typeof document === 'undefined') return g;
+  [100, 103, 106].forEach((n, i) => {
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 160; const x = c.getContext('2d')!, line = (poem as Record<string, string[]>)['5'][n - 1].replace(/[“”]/g, ''), rest = line.slice(4);
+    x.textBaseline = 'middle'; const big = 'italic 108px Georgia, "Times New Roman", serif', small = 'italic 84px Georgia, "Times New Roman", serif'; x.font = big; const a = x.measureText('Love').width; x.font = small; const w = a + x.measureText(rest).width, o = (2048 - w) / 2;
+    x.fillStyle = 'rgb(255,0,0)'; x.font = big; x.fillText('Love', o, 80); x.fillStyle = 'rgb(105,0,0)'; x.font = small; x.fillText(rest, o + a, 84);
+    const t = new CanvasTexture(c); t.anisotropy = 8; const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }), k = texture(t).r; m.colorNode = color(0xd9ceff).mul(k.pow(1.4)).mul(seen).mul(1.7);
+    const p = new Mesh(new PlaneGeometry(7.4, 0.58).rotateX(-Math.PI / 2), m); p.position.set(-0.2, 0.05, 1.5 + i * 0.95); p.renderOrder = 2; g.add(p);
+  }); return g;
+}
+/** A cold light that belongs to the two alone, so they stand clear of the crowd that hangs behind them. */
+export function halo(): PointLight { const l = new PointLight(0xcfd8ff, 0, 7, 1.6); l.position.set(-6.4, 4.2, -5); return l; }

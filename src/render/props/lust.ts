@@ -1,9 +1,9 @@
-import { Group, type Object3D } from 'three/webgpu';
+import { Group, type Object3D, type PointLight } from 'three/webgpu';
 import type { PropSet, Tick } from './types.ts';
 import { SCENES } from '../../story/index.ts';
 import { SUMMIT } from '../../levels/lust/plan.ts';
 import { minos, tail } from './lust/minos.ts';
-import { book, funnel, hall, spires } from './lust/place.ts';
+import { book, funnel, halo, hall, seen as cut, spires, words } from './lust/place.ts';
 import { bodies, flow, gust, gusts, idle, queue, rain, river } from './lust/shades.ts';
 import { stone } from './lust/stone.ts';
 
@@ -12,19 +12,21 @@ const seen: { o: Object3D; near: number; far: number }[] = [];
 /** Draw a thing only while the player is within a stretch of the descent (by z). */
 const within = (o: Object3D, near: number, far: number) => { seen.push({ o, near, far }); return o; };
 /** Where each scene is set, so its shots show the right stretch. */
-const SET: Record<string, number> = { 'lust-minos': -94 }, CALM = ['lust-francesca', 'lust-book', 'lust-again'];
-let pace = 1;
+const SET: Record<string, number> = { 'lust-minos': -94 }, CALM = ['lust-francesca', 'lust-book'];
+let pace = 1, light: PointLight | null = null;
 const storm: Tick = (time, dt, sim, scene) => {
   idle.value = time; gust.value = scene ? time : sim.time;
   const P = sim.player.p, z = scene ? SET[scene.id] ?? -216 : P.z, high = scene ? scene.id !== 'lust-storm' && scene.id !== 'lust-semiramis' : P.y > 14;
-  for (const q of seen) q.o.visible = z < q.near && z > q.far; bodies.low.forEach(o => o.visible = !high); bodies.high.forEach(o => o.visible = high);
+  for (const q of seen) q.o.visible = z < q.near && z > q.far; const near = z < -206; bodies.low.forEach((o, i) => o.visible = !high && (i > 2 || near)); bodies.high.forEach((o, i) => o.visible = high || i > 2 && !near);
+  const talk = scene?.id === 'lust-francesca' || scene?.id === 'lust-book'; if (talk && (scene.id === 'lust-book' || scene.shot > 2)) bodies.high.slice(0, 3).forEach(o => o.visible = false); if (light) light.intensity = talk ? 9 : 0;
+  cut.value += ((!scene && sim.sensing && sim.seenScenes.has('lust-book') ? 1 : 0) - cut.value) * (1 - Math.exp(-dt * 2.4));
   const calm = !!scene && CALM.includes(scene.id), last = scene?.id === 'lust-book' && scene.shot === SCENES['lust-book'].shots.length - 1, fell = sim.seenScenes.has('lust-book');
   const up = P.y > SUMMIT.y - 1.5 && Math.hypot(P.x - SUMMIT.x, P.z - SUMMIT.z) < 14, want = last ? 2.6 : calm || up && !fell ? 0 : fell ? 1.6 : 1;
   pace += (want - pace) * (1 - Math.exp(-dt * (want ? 1.6 : 1.1))); if (calm && !last) pace = Math.min(pace, 0.02); flow.value += dt * pace;
 };
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
 const props: PropSet = {
-  'lust-stone': r => { seen.length = 0; return stone(r); }, 'lust-hall': r => { const h = hall(r); within(h.getObjectByName('inner')!, 99, -214); return h; }, 'lust-spires': spires, 'lust-tail': () => within(tail(), 99, -214), 'lust-minos': () => within(minos(), 99, -214), 'lust-queue': r => within(queue(r), 99, -181), 'lust-gusts': r => within(gusts(r), -176, -999), 'lust-book': book,
+  'lust-stone': r => { seen.length = 0; return stone(r); }, 'lust-hall': r => { const h = hall(r); within(h.getObjectByName('inner')!, 99, -204); return h; }, 'lust-spires': spires, 'lust-tail': () => within(tail(), 99, -204), 'lust-minos': () => within(minos(), 99, -204), 'lust-queue': r => within(queue(r), 99, -181), 'lust-gusts': r => within(gusts(r), -176, -999), 'lust-book': () => { const g = book(); g.add(words()); return g; }, 'lust-halo': () => light = halo(),
   'lust-funnel': () => { const g = new Group(); g.add(funnel()); g.userData.tick = storm; return g; }, 'lust-rain': r => within(rain(r), -280, -999), 'lust-river': r => within(river(r), -176, -999),
 };
 export default props;

@@ -6,14 +6,13 @@ export function silence(p: Plan) {
   k.go('run', x, y, z); k.go('run', x - 4, y, z);
   triggers.push(
     { id: 'hush', zone: zone(x + 3, y + 1, z + 3, 3.6, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The wind is silent' }] },
-    { id: 'francesca', zone: zone(x, y + 1, z, 5, 3, 5), actions: [{ do: 'cutscene', id: 'lust-francesca' }] },
+    { id: 'francesca', zone: zone(x - 1, y + 2, z, 5.5, 6, 20), actions: [{ do: 'cutscene', id: 'lust-francesca' }] },
     { id: 'book', after: 'lust-francesca', actions: [{ do: 'cutscene', id: 'lust-book' }] },
-    { id: 'wake', after: 'lust-book', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The way down is open' }] },
-    // Looking again: the same words, with nothing added. NEEDS: a second viewing held in sense, after the level is finished.
-    { id: 'again', zone: zone(x + 1, y + 1, z - 5, 4, 3, 4), after: 'lust-book', interact: 'Look again', actions: [{ do: 'cutscene', id: 'lust-again' }] },
+    { id: 'wake', after: 'lust-book', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the storm take you' }, { do: 'hint', text: 'Jump from the open edge. Or hold sense, and look again' }] },
   );
   k.slab(x - 1.4, y + 0.42, z - 4.6, 1.3, 0.9, 0.6, { id: 'lectern', skin: 'masonry' });
-  // NEEDS: triggered wind. The storm should return here, at his back.
+  // Looking again: her three lines are cut in the floor about the book, and show only while sense is held (props/lust/place.ts).
+  // NEEDS: a trigger that starts a dive. The storm should take him straight from the faint.
   leaps.push({ zone: zone(x - 8, y + 1, z, 5, 3, 12), to: land });
   k.slab(land.x, land.y, land.z, 16, 14, 10); k.go('leap', land.x, land.y, land.z);
   p.check('cp-land', land.x, land.y, land.z, 8, 8, [{ do: 'objective', text: 'Go on into the rain' }]);

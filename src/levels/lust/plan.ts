@@ -3,11 +3,11 @@ import { Kit, at, zone } from '../kit.ts';
 /** Everything one level needs while its beats are being laid out. */
 export class Plan {
   k = new Kit(); winds: Wind[] = []; leaps: Leap[] = []; strikes: Strikes[] = []; enemies: EnemySpawn[] = []; triggers: Trigger[] = [];
-  /** Wind over the gap a->b, reaching `pad` metres past both edges. It always blows from a to b. */
-  gust(a: V3, b: V3, o: { strength?: number; period?: number; on?: number; phase?: number; pad?: number; dir?: V3 } = {}) {
-    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), pad = o.pad ?? 2.5;
-    this.winds.push({ zone: zone((a.x + b.x) / 2, (a.y + b.y) / 2 + 3, (a.z + b.z) / 2, Math.abs(dx) + pad * 2, Math.abs(a.y - b.y) + 14, Math.abs(dz) + pad * 2),
-      dir: o.dir ?? at(dx / l, 0, dz / l), strength: o.strength ?? 12, period: o.period ?? 4.5, on: o.on ?? 2, phase: o.phase ?? 0 });
+  /** Wind over the gap a->b, blowing from a to b. It reaches `back` metres onto the near ledge and stops at the far one, so the middle of every ledge is shelter. */
+  gust(a: V3, b: V3, o: { strength?: number; period?: number; on?: number; phase?: number; back?: number; dir?: V3 } = {}) {
+    const l = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / l, uz = (b.z - a.z) / l, back = o.back ?? 2.5, x = a.x - ux * back, z = a.z - uz * back, side = 1.4;
+    this.winds.push({ zone: zone((x + b.x) / 2, (a.y + b.y) / 2 + 3, (z + b.z) / 2, Math.abs(b.x - x) + Math.abs(uz) * side * 2, Math.abs(a.y - b.y) + 14, Math.abs(b.z - z) + Math.abs(ux) * side * 2),
+      dir: o.dir ?? at(ux, 0, uz), strength: o.strength ?? 12, period: o.period ?? 4.5, on: o.on ?? 2, phase: o.phase ?? 0 });
   }
   /** Checkpoints stay well inside a ledge, so nobody respawns over a gap. */
   check(id: string, x: number, y: number, z: number, w = 4, d = 4, more: Trigger['actions'] = []) { this.triggers.push({ id, zone: zone(x, y + 1, z, w, 3, d), actions: [{ do: 'checkpoint' }, ...more] }); }
@@ -15,9 +15,11 @@ export class Plan {
 /** The storm turns about this axis. The rim, the tower, the river of bodies and the funnel all share it. */
 export const AXIS = at(-4, 0, -272);
 /** Francesca speaks here, and nothing moves. */
-export const SUMMIT = at(-17, 30, -285);
+export const SUMMIT = at(-17, 44, -285);
 /** Minos, seated on the floor of his hall with his back to the way out. */
 export const MINOS = at(-10, -60, -158);
 /** The pillar his tail has wound itself around, twice: the second circle. */
 export const PILLAR = at(14, -34, -150);
-export const COILS = { r: 6.5, per: 16, turns: 2, rise: 0.38, from: 50 * Math.PI / 180 };
+export const COILS = { r: 7.1, per: 16, turns: 2, rise: 0.38, from: 50 * Math.PI / 180, /** Where a coil hangs slack, out of reach: two leaps. */ slack: [9, 10, 21, 22] };
+/** Height of coil step `i`. It dips a little past each slack stretch, so the leap up is fair. */
+export const coilY = (i: number) => PILLAR.y + 0.3 + i * COILS.rise - 0.2 * (+(i > 10) + +(i > 22));

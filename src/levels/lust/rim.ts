@@ -1,7 +1,7 @@
 import type { RouteMode, V3 } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
 import { AXIS, type Plan } from './plan.ts';
-const R0 = 62, R1 = 37, LEN = 205;
+const R0 = 62, R1 = 37, LEN = 272;
 /** A path wound about the storm's axis. `s` is distance walked; the radius shrinks as the storm draws you in. */
 class Rim {
   s = -6; th = 0; r = R0; edge: V3 = at(0, 0, 0); a: V3 = at(0, 0, 0);
@@ -33,17 +33,26 @@ export function rim(p: Plan): V3 {
   r.gap(9.2); c = r.ledge(9, 7, -24, 13); p.gust(from, r.a, { on: 2.4 }); go(p, 'gust', r.along(2)); p.check('cp-rim1', c.x, c.y, c.z);
   const sx = (from.x + r.a.x) / 2, sz = (from.z + r.a.z) / 2, fx = r.a.x - from.x, fz = r.a.z - from.z, fl = Math.hypot(fx, fz);
   k.slab(sx, -31.6, sz, 12, 12, 4, { id: 'shelf', yaw: Math.atan2(fx, fz) }); winds.push({ zone: zone(sx + fx * 0.1, -28.2, sz + fz * 0.1, 12, 7, 12), dir: at(fx / fl * 0.12, 1, fz / fl * 0.12), strength: 28, period: 4.5, on: 2.6, phase: 0 });
-  from = r.edge; r.stone(7); r.gap(9.6); c = r.ledge(8, 7, -24.6, 12); p.gust(from, r.a); go(p, 'gust', r.along(2)); go(p, 'run', r.along(6)); p.check('cp-rim2', c.x, c.y, c.z);
+  from = r.edge; r.stone(7); r.gap(9.6); c = r.ledge(8, 9, -24.6, 12); p.gust(from, r.a); go(p, 'gust', r.along(2)); go(p, 'run', r.along(6)); p.check('cp-rim2', c.x, c.y, c.z);
   // Secret: a harder gust blows straight out over the abyss, to a spire and the queen who wrote desire into law.
-  const o = r.outward, sh = at(c.x + o.x * 15.6, -24.6, c.z + o.z * 15.6), spire = at(c.x + o.x * 20.6, 0, c.z + o.z * 20.6), yaw = Math.atan2(o.x, o.z), home = { ...c };
+  const o = r.outward, sh = at(c.x + o.x * 16.6, -24.6, c.z + o.z * 16.6), spire = at(c.x + o.x * 21.6, 0, c.z + o.z * 21.6), yaw = Math.atan2(o.x, o.z), home = { ...c };
   k.slab(sh.x, sh.y, sh.z, 5, 5, 9, { id: 'secret-shelf', yaw }); k.slab(spire.x, -8, spire.z, 6, 5, 40, { id: 'spire', climb: true, skin: 'masonry', yaw });
-  p.gust(at(c.x + o.x * 3.5, -24.6, c.z + o.z * 3.5), at(sh.x - o.x * 2.5, -24.6, sh.z - o.z * 2.5), { phase: 2.2, on: 1.8, pad: 2.6 });
+  p.gust(at(c.x + o.x * 4.5, -24.6, c.z + o.z * 4.5), at(sh.x - o.x * 2.5, -24.6, sh.z - o.z * 2.5), { phase: 2.2, on: 1.8, back: 2.3 });
   triggers.push({ id: 'secret', zone: zone(spire.x, -7, spire.z, 3.4, 3, 3.4), interact: 'Look upon the empress', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'lust-semiramis' }, { do: 'hint', text: 'Jump from the inner edge to dive back' }] });
-  leaps.push({ zone: zone(spire.x, -7, spire.z, 9, 3, 9), to: home });
+  leaps.push({ zone: zone(spire.x, -7, spire.z, 9, 3, 9), to: at(home.x - o.x * 2, home.y, home.z - o.z * 2) });
   SECRET.at = at(spire.x, -8, spire.z);
   // A crosswind over a rib of stone: lean into it.
   r.ledge(15, 2, -24.6, 2.5); c = r.along(7.5); winds.push({ zone: zone(c.x, c.y + 3, c.z, 12, 9, 12), dir: r.outward, strength: 7, period: 4, on: 1.8, phase: 1 }); go(p, 'run', r.along(13));
-  c = r.ledge(7, 6, -24.6, 10); go(p, 'run', r.along(5)); p.check('cp-rim3', c.x, c.y, c.z, 4, 4, [{ do: 'hint', text: 'Now the wind opposes you. Leap in the lull' }]);
+  c = r.ledge(7, 6, -24.6, 10); go(p, 'run', r.along(5)); p.check('cp-rim3', c.x, c.y, c.z, 4, 4, [{ do: 'hint', text: 'Hold to stone while it blows' }]);
+  // Hold to stone. The wind rakes this shelf from the side; only the lee of each standing slab is still.
+  const lee = 4, bay = 8; for (let i = 0; i < 3; i++) {
+    r.ledge(bay, 4.6, -24.6, 9); const g = r.along(3), f = r.outward, d = r.dir; go(p, 'run', r.along(bay - 1.6));
+    winds.push({ zone: zone(g.x, g.y + 3, g.z, Math.abs(d.x) * (bay - lee) + Math.abs(f.x) * 6, 9, Math.abs(d.z) * (bay - lee) + Math.abs(f.z) * 6), dir: f, strength: 15, period: 4.2, on: 2, phase: i * 1.4 });
+    const w = r.along(bay - 1.6); k.slab(w.x - f.x * 2, w.y + 3.2, w.z - f.z * 2, 0.8, 2.8, 3.6, { id: `menhir-lee${i}`, yaw: Math.atan2(d.x, d.z) });
+    if (i < 2) { const v = r.along(3); k.wall(v.x, v.y, v.z, 4.6, 0.6, 0.9, { yaw: Math.atan2(d.x, d.z) }); }
+  }
+  c = r.along(bay - 1.6); p.check('cp-lee', c.x, c.y, c.z, 2.4, 2.4, [{ do: 'hint', text: 'Now the wind opposes you. Leap in the lull' }]);
+  r.ledge(3, 5, -24.6, 9); go(p, 'run', r.along(1.6));
   // Turned on its head: an ordinary leap, but only in still air.
   from = r.edge; r.stone(6); r.gap(5); r.ledge(8, 6, -24.8, 10);
   p.gust(from, r.a, { dir: at(-r.dir.x, 0, -r.dir.z), period: 3.6, on: 1.3 }); go(p, 'run', r.along(3));
@@ -56,8 +65,13 @@ export function rim(p: Plan): V3 {
   r.ledge(5, 6, -20.6, 9); c = r.along(3.2); winds.push({ zone: zone(c.x, c.y + 4.9, c.z, 7, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 0 }); const foot = r.along(3.6);
   triggers.push({ id: 'up-hint', zone: zone(c.x, c.y + 1, c.z, 6, 3, 6), actions: [{ do: 'hint', text: 'Jump as the wind rises, and lean toward the ledge' }] }); go(p, 'run', foot);
   c = r.ledge(9, 6, -8.6, 22, { skin: 'ice' }); go(p, 'run', r.along(2.5), 1.6); go(p, 'run', r.along(6)); p.check('cp-rim5', c.x, c.y, c.z, 4, 4, [{ do: 'heal' }]);
+  // A watcher in the wind: gust to a face, climb it in the breaths between, and come over the lip behind them.
+  from = r.edge; r.stone(6); r.gap(9.2); r.ledge(5, 6, -11, 12); p.gust(from, r.a, { phase: 1.5 }); go(p, 'gust', r.along(2), 1.6); c = r.along(4);
+  winds.push({ zone: zone(c.x, c.y + 5.5, c.z, 4.5, 7, 4.5), dir: r.outward, strength: 9, period: 4, on: 1.5, phase: 0 });
+  r.ledge(4, 7, -2.6, 26, { climb: true, skin: 'masonry' }); go(p, 'climb', r.along(1.5)); c = r.ledge(12, 7, -2.6, 14); { const q = r.along(1.8); p.check('cp-watch', q.x, q.y, q.z, 3, 3); }
+  enemies.push({ id: 'lone1', kind: 'umbra', p: r.along(7), yaw: Math.atan2(-r.dir.x, -r.dir.z), group: 'lone', patrol: [r.along(4.5), r.along(9.5)] }); go(p, 'run', r.along(8)); go(p, 'fight', r.along(9));
   // Three in a row, timed so that whoever starts well is carried through without stopping.
-  for (let i = 0; i < 3; i++) { from = r.edge; r.stone(i ? 5.5 : 6); r.gap(9.3); c = r.ledge(i < 2 ? 5.5 : 9, 5.5, -9.6 - i * 1.4, 10); p.gust(from, r.a, { phase: 4.5 - i * 1.9 % 4.5, on: 2.1 }); go(p, 'gust', r.along(2)); if (i < 2) go(p, 'run', r.along(4)); }
+  for (let i = 0; i < 3; i++) { from = r.edge; r.stone(i ? 5.5 : 7); r.gap(9.3); c = r.ledge(i < 2 ? 7.5 : 9, 5.5, -5.4 - i * 2.8, 10); p.gust(from, r.a, { phase: 4.5 - i * 1.9 % 4.5, on: 2.1 }); go(p, 'gust', r.along(2)); if (i < 2) go(p, 'run', r.along(4)); }
   p.check('cp-rim6', c.x, c.y, c.z, 4, 4); go(p, 'run', r.along(6)); return r.along(6);
 }
 export const SECRET = { at: at(0, 0, 0) };
