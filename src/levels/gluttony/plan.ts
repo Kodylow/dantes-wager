@@ -4,7 +4,7 @@ export const G = {
   /** Shelter under the cliff where Dante wakes. */
   wake: v(0, 12, 9),
   /** The drowned hall: mire at y 0 between the foot of the cliff and the granary. */
-  field: { near: -38, far: -284, half: 36 },
+  field: { near: -38, far: -279, half: 36 },
   /** Meals still laid, on tables off the path: where the eater stands. */
   feasts: [[-11, 1.8, -69], [13, 1.8, -75], [15, 1.8, -93]],
   yard: v(-6, 0.5, -127),

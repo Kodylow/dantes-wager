@@ -17,7 +17,7 @@ describe('gluttony', () => {
     G.feasts.forEach(([x, y, z], i) => {
       const s = new Sim({ ...gluttony, spawn: { x, y, z }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id.startsWith('feast')) }); for (let t = 0; t < 30; t++) s.step(NO_INPUT); s.player.hp = 30;
       expect(s.prompt()?.id).toBe(`feast-${i}`); s.step({ ...NO_INPUT, interact: true }); s.step(NO_INPUT); expect(s.player.hp).toBeGreaterThan(90); expect(s.can('sprint')).toBe(false); expect(s.isOn('glut')).toBe(true);
-      for (let t = 0; t < 60 * 27; t++) s.step(NO_INPUT); expect(s.can('sprint')).toBe(true); expect(s.isOn('glut')).toBe(false);
+      for (let t = 0; t < 60 * 19; t++) s.step(NO_INPUT); expect(s.can('sprint')).toBe(true); expect(s.isOn('glut')).toBe(false);
     });
   });
   it('turns the rule round: the torrent cannot be crossed without its current', () => {
@@ -25,6 +25,18 @@ describe('gluttony', () => {
   });
   it('has no way round the granary through the mire', () => {
     for (const x of [-34, -28, -15, 15, 28, 34]) { const s = placed(x, 0, -245); for (let i = 0; i < 900; i++) s.step({ ...NO_INPUT, mz: -1, sprint: true, jump: i % 40 < 3 }); expect(s.player.p.z).toBeGreaterThan(G.granary.z); }
+  });
+  /** Sprints through the points in order, jumping whenever it gets nowhere. */
+  const force = (s: Sim, path: [number, number][], secs: number, jumpAt?: number) => { let i = 0, still = 0; for (let t = 0; t < secs * 60 && i < path.length; t++) { if (s.cutscene) s.endCutscene(); const P = s.player.p, dx = path[i][0] - P.x, dz = path[i][1] - P.z, d = Math.hypot(dx, dz) || 1; if (d < 0.8) { i++; still = 0; continue; } still++; s.step({ ...NO_INPUT, mx: dx / d, mz: dz / d, sprint: true, jump: i === jumpAt ? still % 8 < 4 : still > 90 && t % 30 < 3 }); } return s.player.p; };
+  it('has no way over the walls round Cerberus', () => {
+    for (const x of [-1, 1]) { const s = placed(x * 9.2, 8, -270); const p = force(s, [[x * 9.2, -275.4], [x * 9.2, -279.6], [x * 26, -279.6], [x * 27.4, -285], [x * 27.4, -337.8], [x * 27.4, -342]], 40, 1); expect(p.z, `${x}`).toBeGreaterThan(G.nave.z - 28); }
+  });
+  it('has no way past the larder through the filth', () => { for (const x of [-34, -20, 4.2, 20, 34]) expect(force(placed(x, 0, -195), [[x, -240]], 20).z, `${x}`).toBeGreaterThan(-202.2); });
+  it('lets the first of each foe be dropped on from above', () => {
+    for (const [x, y, z, id] of [[-6, 5.2, -111.4, 'y1'], [-12, 10.4, -164.4, 'l1'], [-1.6, -6.6, -509.4, 'b1']] as const) {
+      const s = new Sim({ ...gluttony, spawn: { x, y, z }, triggers: [], strikes: [] }), foe = s.enemies.find(e => e.id === id)!; for (let i = 0; i < 180; i++) s.step(NO_INPUT); expect(foe.state, id).toBe('idle');
+      s.step({ ...NO_INPUT, attack: true }); for (let i = 0; i < 60; i++) s.step(NO_INPUT); expect(foe.state, id).toBe('dead');
+    }
   });
   it('gives Cerberus the ground docs/GUARDIANS.md asks for', () => {
     G.stubs.forEach(([x, z], i) => G.stubs.forEach(([a, b], j) => { if (i !== j) expect(Math.hypot(x - a, z - b)).toBeGreaterThanOrEqual(8); }));

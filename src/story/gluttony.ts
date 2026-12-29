@@ -42,7 +42,7 @@ const scenes: Scene[] = [
   { id: 'gluttony-quiet', canto: 'Inferno 6.28–33',
     teach: { point: 'Appetite does not care what it is given. Dirt will do, and he is quiet.', source: 'Inferno 6.25–33' },
     shots: [
-      { dur: 8.5, from: by(N, -7.4, 17.4, -31), to: by(N, -6.6, 16.6, -30), look: by(N, 1.5, 0, -9), fov: 60, line: { who: 'Dante', text: 'And quiet grows soon as his food he gnaws,\nFor to devour it he but thinks and struggles', ref: [6, 29, 30] }, cast: [who('virgil', by(N, -2.6, 12, -28.3), Pi), who('dante', by(N, -4.2, 12, -28.5), Pi)] },
+      { dur: 8.5, from: by(N, -7.4, 17.4, -31), to: by(N, -6.6, 16.6, -30), look: by(N, -0.6, 0.4, -14), fov: 62, line: { who: 'Dante', text: 'And quiet grows soon as his food he gnaws,\nFor to devour it he but thinks and struggles', ref: [6, 29, 30] }, cast: [who('virgil', by(N, -2.6, 12, -28.3), Pi), who('dante', by(N, -4.2, 12, -28.5), Pi)] },
     ] },
   { id: 'gluttony-ciacco', canto: 'Inferno 6.34–90',
     teach: { point: 'Dante pities again, and now he also asks. Pity is turning into a wish to understand; and he learns that being “worthy” on earth was not enough.', source: 'Inferno 6.58–63 and 6.79–87' },
