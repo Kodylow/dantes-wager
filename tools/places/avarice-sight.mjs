@@ -4,6 +4,7 @@
 import { openGame } from '../lab/page.mjs';
 const port = process.argv.indexOf('--port'), { page, load, close, errors } = await openGame({ port: port < 0 ? 5393 : +process.argv[port + 1], width: 320 });
 if (!await load('avarice')) { console.error(errors.join('\n')); await close(); process.exit(1); }
+await page.waitForFunction(() => { let n = 0; window.__g.stage.scene.traverse(o => { if (/^bowl-/.test(o.name)) n++; }); return n > 0 && !window.__g.stage.loading; }, null, { timeout: 120000 });
 const r = await page.evaluate(async()=>{const T=await import('/@id/three/webgpu');const g=window.__g,W=g.r.info?g.r:g.renderer;
  
  const sc=new T.Scene(),ms=[];g.stage.scene.updateMatrixWorld(true);g.stage.scene.traverse(m=>{if(m.isMesh&&/^avarice:(crag:)?\w+$/.test(m.material?.name||'')&&m.layers.mask===1)ms.push(m)});
