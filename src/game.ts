@@ -73,7 +73,7 @@ export class Game {
       if (s.cutscene) this.play(dt);
       else {
         this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; run = dt * this.slow.rate(dt, s.hitstop > 0); this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
-        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt), look: this.rail.yaw };
+        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.mark(); const free = s.hitstop <= 0; for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
           if (inp && free) inp.swap = this.ctl.swap = 0; // one flick, one tick; the sim is deaf while the world holds still
           for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
@@ -88,7 +88,7 @@ export class Game {
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
       g.enemy?.(e, held || e.still > 0 ? 0 : run); }
     if (!s.cutscene) this.rail.follow(s, p, dt); this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
-    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, run); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.post.render(s, dt);
+    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.still = this.rail.opts.reducedMotion; this.fx.update(s, run); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.post.render(s, dt);
   }
   onEnd() { this.paused = true; }
   private play(dt: number) {

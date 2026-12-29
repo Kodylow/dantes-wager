@@ -22,7 +22,7 @@ const UP: V3 = { x: 0, y: 1, z: 0 }, HOT: RGB = [1, 0.72, 0.4], COLD: RGB = [0.8
 /** How far each cut is rolled out of level, so that a chain does not lie in one plane. */
 const LEAN: Record<string, number> = { light1: 0.42, light2: 0.3, light3: 0.5, light4: 0.35, heavy: -0.3, gathered: 0.2, rise: 0.3, dash: -0.28, turn: 0.24, cut: 0.4, pair: 0.3, high: 0.15, swipes: 0.18 };
 /** What the renderer keeps of each foe between frames. `n`: the hit of its blow last seen landing. */
-interface Shade { act: object | null; n: number; state: string; walked: number; x: number; y: number; z: number; leak: number; edge: Edge; mid: V3; has: boolean; /** On its knees, waiting to be ended or let go. */ knelt: boolean }
+interface Shade { act: object | null; n: number; state: string; walked: number; x: number; y: number; z: number; leak: number; edge: Edge; mid: V3; has: boolean; /** On its knees, waiting to be ended or let go. */ knelt: boolean; /** Seconds on its knees. */ low: number }
 /** A body that has been let go: the light stays a breath or two. */
 interface Gone { p: V3; t: number; s: number; owed: number }
 const PEACE: RGB = [1, 0.8, 0.52], ASHES: RGB = [0.5, 0.46, 0.4], REST = 2.6;
@@ -43,16 +43,19 @@ export class Fight {
 
   // --- what is told --------------------------------------------------------
   event(e: SimEvent) {
-    const S = this.sim, P = S.player, p = e.p, told = e as unknown as { t: string; target?: string };
-    if (told.t === 'kneel') { const o = this.foe(told.target ?? ''), s = o ? this.size(o) : 1; this.spray.skirt(this.low(p), UP, 10, 1.8, 0.5, 0.9, 0.34, p.y, 0.3); this.spray.ink({ x: p.x, y: p.y + 0.9 * s, z: p.z }, { x: 0, y: -1, z: 0 }, 6, 1.4, 0.8, 0.8, p.y, 0.7, 0.25 * s, 0.26); return; }
-    if (told.t === 'spare') { const o = this.foe(told.target ?? ''); this.gone.push({ p: { ...p }, t: 0, s: o ? this.size(o) : 1, owed: 0 }); if (this.gone.length > 3) this.gone.shift(); return; }
+    const S = this.sim, P = S.player, p = e.p;
     switch (e.t) {
+      case 'kneel': { const o = this.foe(e.target), s = o ? this.size(o) : 1; this.spray.skirt(this.low(p), UP, 10, 1.8, 0.5, 0.9, 0.34, p.y, 0.3); this.spray.ink({ x: p.x, y: p.y + 0.9 * s, z: p.z }, { x: 0, y: -1, z: 0 }, 6, 1.4, 0.8, 0.6, p.y, 0.7, 0.25 * s, 0.22); break; }
+      case 'spare': { const o = this.foe(e.target); this.gone.push({ p: { ...p }, t: 0, s: o ? this.size(o) : 1, owed: 0 }); if (this.gone.length > 3) this.gone.shift(); break; }
+      case 'cast': { const el = e.element === 'arrow' || e.element === 'foe' ? 'wind' : e.element, at = this.hold.cast(S, el, e.size, e.how, this.armed ? this.mine : null, P.p.y), c = HUE[el], m = Math.max(...c); if (el === 'fire' || el === 'light' || el === 'ice') this.flash(at, [c[0] / m, c[1] / m, c[2] / m], (e.how === 'burst' ? 40 : 20) + 6 * e.size, 0.16); if (e.how === 'burst') this.shock.hit(at, 0.4, 0.18); break; }
       case 'hit': case 'kill': {
         const o = this.foe(e.target), dies = e.t === 'kill', mv = e.move; if (!o) break;
         if (mv === 'slam') { if (dies) this.unmake(o, this.away(o), 0.6); break; } // the slam itself has been drawn
         if (mv === 'finish') { this.finisher(o, dies); break; }
         if (mv === 'ledge') { if (!(p.y < S.level.killY + 2)) this.unmake(o, UP, 0.5); break; }
         if (mv === 'arrow' || mv === 'takedown' || !mv) { const d = this.away(o), at = this.point(o, 'thrust'); this.shade(o, at, d, 0.55); if (dies) this.unmake(o, d, 0.5); break; }
+        if (mv === 'burn') { this.spray.coals({ x: o.p.x, y: o.p.y + 0.4, z: o.p.z }, 10, 0.3, 1.1, 0.9, EMBER, 1.8); if (dies) this.unmake(o, UP, 0.5); break; }
+        if (mv === 'cast') { const d = this.away(o); this.shade(o, this.point(o, 'thrust'), { x: d.x, y: 0.25, z: d.z }, e.t === 'hit' && e.heavy ? 0.8 : 0.45); if (dies) this.unmake(o, d, 0.8); break; }
         if (mv === 'brute') { const d = this.away(o); this.shade(o, this.point(o, 'down'), { x: d.x * 0.6, y: 0.5, z: d.z * 0.6 }, 0.8); if (dies) this.unmake(o, d, 0.8); break; }
         const h = this.blow(mv, e.t === 'hit' ? e.n ?? 0 : P.act?.n ?? 0), w = weight(e.t === 'hit' ? e.stop ?? h.stop : h.stop, h.push), d = along(h.way, P.yaw), at = this.point(o, h.way);
         if (e.t === 'hit' && e.blocked) this.steel(at, { x: d.x - this.facing(o).x * -0.6, y: d.y + 0.25, z: d.z - this.facing(o).z * -0.6 }, 0.25 + w * 0.5, p.y);
@@ -92,28 +95,30 @@ export class Fight {
     // A held heavy draws light in along the blade, and rings once when it is full.
     if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, this.bow, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }
     const h = m.hits[m.hits.length - 1], f = this.look();
-    if (A.id === 'plunge' && this.plunged !== A) { this.plunged = A; const g = this.low(P.p); this.crack(g, 2.7, 9); this.spray.skirt(g, UP, 28, 7.5, 0.7, 1.1, 0.5, P.p.y, 0.4); this.spray.chips(g, UP, 22, 7, 0.9, P.p.y, 0.09); this.wave(g, 5); this.shock.hit(g, 0.5, 0.2); }
+    if (A.id === 'plunge' && this.plunged !== A) { this.plunged = A; const g = this.low(P.p); this.crack(g, 2.7, 9); this.spray.skirt(g, UP, 28, 7.5, 0.7, 1.1, 0.5, P.p.y, 0.4); this.spray.chips(g, UP, 22, 7, 0.9, P.p.y, 0.09); this.wave(g, 5); this.shock.hit(g, 0.22, 0.16); }
     // A great downward blow goes on into the ground.
     if (h.way === 'down' && A.id !== 'plunge' && A.t >= h.to && this.struck !== A) { this.struck = A; const w = weight(h.stop, h.push), g = this.ground({ x: P.p.x + f.x * 1.75, y: P.p.y, z: P.p.z + f.z * 1.75 }); if (g) { this.crack(g, 0.7 + w * 1.5, 8); this.spray.skirt(g, UP, 6 + Math.round(w * 14), 2 + w * 4, 0.35 + w * 0.3, 0.8, 0.4, g.y); this.spray.chips(g, { x: f.x * 0.5, y: 1, z: f.z * 0.5 }, 5 + Math.round(w * 14), 3.5 + w * 4, 0.6, g.y, 0.06); this.spray.sparks(g, { x: f.x, y: 0.7, z: f.z }, 6 + Math.round(w * 12), 7, 0.5, 0.4, STEEL, g.y); } }
     // Feet dragged by the travel of a blow.
     const sp = Math.hypot(P.vel.x, P.vel.z); this.slid = sp > 5 && !held ? this.slid + sp * dt : 0; if (this.slid > 0.9) { this.slid = 0; this.spray.puff(this.low(P.p), { x: -P.vel.x / sp, y: 0.2, z: -P.vel.z / sp }, 3, 1.6, 0.6, 0.4, 0.7, 0.3, P.p.y); }
   }
   private watch(sim: Sim, e: Enemy, dt: number) {
-    let k = this.foes.get(e.id); if (!k) this.foes.set(e.id, k = { act: null, n: 0, state: e.state, walked: 0, x: e.p.x, y: e.p.y, z: e.p.z, leak: 0, edge: [0, 0, 0, 0, 0, 0], mid: { x: 0, y: 0, z: 0 }, has: false, knelt: false }); const P = sim.player, s = this.size(e), kind = e.spawn.kind;
+    let k = this.foes.get(e.id); if (!k) this.foes.set(e.id, k = { act: null, n: 0, state: e.state, walked: 0, x: e.p.x, y: e.p.y, z: e.p.z, leak: 0, edge: [0, 0, 0, 0, 0, 0], mid: { x: 0, y: 0, z: 0 }, has: false, knelt: false, low: 0 }); const P = sim.player, s = this.size(e), kind = e.spawn.kind;
     if (e.state === 'dormant' || e.state === 'dead' && e.t > 0.6 || Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) > 45) { k.state = e.state; return; }
     const m = actOf(e), A = e.act; k.has = (kind !== 'hound' && !!A || e.state === 'held') && this.blades.foe(e, k.edge); if (k.has) Object.assign(k.mid, this.blades.mid); if (k.act !== A) { k.act = A; k.n = 0; }
     if (m && A) {
       const red = m.tell === 'red', bladed = kind === 'umbra' || kind === 'brute' && (A.id === 'slam' || A.id === 'swipes'), held = e.still > 0 || sim.hitstop > 0;
       if (bladed) m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: k.has ? k.edge : null }, () => { const w = weight(h.stop, h.push); return this.paint(red ? [2.3, 0.2, 0.06] : [0.72, 0.74, 0.8], red ? (1.15 + w * 0.4) / this.day : 0.6 + w * 0.4, 0.09 + w * 0.025, LEAN[A.id] ?? 0, s, w > 0.5 ? w * 0.7 : 0); }));
+      // A hound has no blade: its whole body is the stroke, and draws the dark out behind it.
+      if (kind === 'hound') { const h = m.hits[0]; this.trails.follow(A, 0, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: 0, edge: null }, () => this.paint([0.62, 0.7, 0.9], 0.7, 0.115, 0, s)); if (A.t > m.go.from && A.t < m.go.to && !held) { k.leak += dt * 80; const f = this.facing(e); for (; k.leak >= 1; k.leak--) this.spray.ink({ x: e.p.x - f.x * 0.3, y: e.p.y + 0.45 + 0.6 * Math.sin(Math.min(1, (A.t - m.go.from) / (m.go.to - m.go.from)) * Math.PI), z: e.p.z - f.z * 0.3 }, { x: f.x, y: 0.1, z: f.z }, 1, 3, 0.3, 0.32, e.p.y, 0.85, 0.16, 0.2); } }
       this.warnOf(e, k, red); while (k.n < m.hits.length && A.t >= m.hits[k.n].from) this.lands(e, A.id, m.hits[k.n++], s);
-      if (A.id === 'charge' && A.t > m.go.from && A.t < m.go.to && !held) { k.leak += dt * 60; const f = this.facing(e); for (; k.leak > 1; k.leak -= 1) { this.spray.puff(this.low(e.p), { x: -f.x * 0.5, y: 0.35, z: -f.z * 0.5 }, 1, 3, 0.7, 0.9, 1, 0.45, e.p.y, undefined, 0.5); if (k.leak < 1.5) this.spray.chips(this.low(e.p), { x: -f.x, y: 0.8, z: -f.z }, 1, 5, 0.7, e.p.y); } }
+      if (A.id === 'charge' && A.t > m.go.from && A.t < m.go.to && !held) { k.leak += dt * 110; const f = this.facing(e); for (; k.leak > 1; k.leak -= 1) { this.spray.puff(this.low(e.p), { x: -f.x * 0.5, y: 0.35, z: -f.z * 0.5 }, 1, 3, 0.7, 0.9, 1, 0.45, e.p.y, undefined, 0.5); if (k.leak < 2) this.spray.sparks(this.low(e.p), { x: -f.x, y: 0.5, z: -f.z }, 3, 7, 0.7, 0.4, EMBER, e.p.y); if (k.leak < 1.5) this.spray.chips(this.low(e.p), { x: -f.x, y: 0.8, z: -f.z }, 1, 5, 0.7, e.p.y); } }
     }
     // Weight on the ground: a brute's tread, and any body driven along it.
     const step = Math.hypot(e.p.x - k.x, e.p.z - k.z), push = Math.hypot(e.push.x, e.push.z), onFloor = e.state !== 'launch' && e.state !== 'fall' && e.hurled !== 2; if (step < 2) k.walked += step; else k.walked = 0;
     if (onFloor && push > 3 && k.walked > 0.55) { k.walked = 0; const x = e.push.x / push, z = e.push.z / push, w = Math.min(1, push / 16); this.scrape(e.p, x, z, 0.9 + w * 0.8, 0.4 * s); this.spray.puff(this.low(e.p), { x: x * 0.6, y: 0.3, z: z * 0.6 }, 2 + Math.round(w * 4), 1.5 + w * 3, 0.7, 0.45 * s, 0.8, 0.36, e.p.y, undefined, 0.2 * s); }
     else if (onFloor && kind === 'brute' && k.walked > 1.25) { k.walked = 0; this.spray.skirt(this.low(e.p), UP, 7, 1.7, 0.5, 0.8, 0.34, e.p.y, 0.35); }
     if (e.state === 'down' && k.state !== 'down' && k.state !== 'launch' && onFloor) { this.spray.skirt(this.low(e.p), UP, 14, 3, 0.55, 0.9, 0.42, e.p.y, 0.4); this.scrape(e.p, Math.cos(e.yaw), -Math.sin(e.yaw), 1.5, 0.7); }
-    if ((e.state as string) === 'kneel') this.kneeling(e, k, s, dt); else if (e.state !== 'held' && e.state !== 'dead') k.knelt = false;
+    if (e.state === 'kneel') this.kneeling(e, k, s, dt); else if (e.state !== 'held' && e.state !== 'dead') k.knelt = false;
     if (e.state === 'broken') { const left = Math.max(0, e.t / T.broken), beat = left < 0.3 ? 0.72 + 0.28 * Math.sin(e.t * 22) : 0.9 + 0.1 * Math.sin(e.t * 6); this.openings.open(e.p, 1.7 * s, (0.5 + 0.5 * left) * beat, left); k.leak += dt * 26 * s; for (; k.leak >= 1; k.leak--) { if (this.spray.debris.rand() < 0.5) this.spray.coals({ x: e.p.x, y: e.p.y + 0.7 * s, z: e.p.z }, 1, 0.32 * s, 0.9 * s, 0.9, EMBER, 1.2); else this.spray.ash({ x: e.p.x, y: e.p.y + 1.1 * s, z: e.p.z }, UP, 1, 0.8, 1, 1.3, 1.2, e.p.y, 0.3 * s, 0.07 * s); } }
     k.state = e.state; k.x = e.p.x; k.y = e.p.y; k.z = e.p.z;
   }
@@ -121,14 +126,15 @@ export class Fight {
   private warnOf(e: Enemy, k: Shade, red: boolean) {
     const A = e.act!, m = actOf(e)!, h = m.hits[A.n], left = h ? h.from - A.t : e.spawn.kind === 'archer' && A.id === 'shot' && !A.n ? T.archer.loose - A.t : -1; if (left <= 0) return;
     const g = glint(left, red ? 'red' : 'white'), P = this.sim.player.p, s = this.size(e), chest = { x: e.p.x, y: e.p.y + 1.3 * s, z: e.p.z }; if (g <= 0 && !red) return; if (this.sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, chest) < 0.98) return;
-    const sword = k.has && e.spawn.kind !== 'archer', f = this.facing(e), q = k.edge, x = sword ? q[0] + (q[3] - q[0]) * 0.55 : chest.x + f.x * 0.5, y = sword ? Math.min(e.p.y + 1.6 * s, Math.max(e.p.y + 0.7, q[1] + (q[4] - q[1]) * 0.55)) : e.p.y + (e.spawn.kind === 'hound' ? 0.8 : 1.45 * s), z = sword ? q[2] + (q[5] - q[2]) * 0.55 : chest.z + f.z * 0.5;
+    const sword = k.has && e.spawn.kind !== 'archer' && A.id !== 'charge' && A.id !== 'stamp', f = this.facing(e), q = k.edge, x = sword ? q[0] + (q[3] - q[0]) * 0.55 : chest.x + f.x * 0.5, y = sword ? Math.min(e.p.y + 1.6 * s, Math.max(e.p.y + 0.7, q[1] + (q[4] - q[1]) * 0.55)) : e.p.y + (e.spawn.kind === 'hound' ? 0.8 : 1.45 * s), z = sword ? q[2] + (q[5] - q[2]) * 0.55 : chest.z + f.z * 0.5;
     // A red blade smoulders from the start, so that it is known early; the moment is told by the cross alone.
     if (sword) this.tells.gleam(q, k.mid, red ? Math.min(0.3, A.t * 0.6) + g * 0.35 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 1.7 : 1.35) * (s > 1.2 ? 1.25 : 1));
   }
   /** A foe's blow comes down, whether or not it finds anyone. */
   private lands(e: Enemy, id: string, h: Hit, s: number) {
     const f = this.facing(e), w = weight(h.stop, h.push), y = e.p.y;
-    if (e.spawn.kind === 'brute' && (h.way === 'down' || h.way === 'round')) { const g = this.ground(h.way === 'down' ? { x: e.p.x + f.x * h.reach * 0.8, y, z: e.p.z + f.z * h.reach * 0.8 } : e.p); if (!g) return; const k = h.way === 'down' ? 1 : 0.65; this.crack(g, 3.4 * k, 12); this.spray.skirt(g, UP, Math.round(30 * k), 7.5 * k, 0.85, 1.3, 0.5, g.y, 0.4); this.spray.chips(g, UP, Math.round(30 * k), 8 * k, 0.8, g.y, 0.11); this.spray.coals(g, 12, 1.2, 0.3, 0.8, EMBER, 2.6); this.wave(g, 6 * k); this.shock.hit(g, 0.4 * k, 0.2); this.flash({ x: g.x, y: g.y + 0.5, z: g.z }, HOT, 14, 0.16); }
+    if (e.spawn.kind === 'brute' && (h.way === 'down' || h.way === 'round')) { const g = this.ground(h.way === 'down' ? { x: e.p.x + f.x * h.reach * 0.8, y, z: e.p.z + f.z * h.reach * 0.8 } : e.p); if (!g) return; const k = h.way === 'down' ? 1 : 0.82; this.crack(g, 3.4 * k, 12); this.spray.skirt(g, UP, Math.round(30 * k), 7.5 * k, 0.85, 1.3, 0.5, g.y, 0.4); this.spray.chips(g, UP, Math.round(30 * k), 8 * k, 0.8, g.y, 0.11); this.spray.coals(g, 12, 1.2, 0.3, 0.8, EMBER, 2.6); this.wave(g, 6 * k); this.shock.hit(g, 0.4 * k, 0.2); this.flash({ x: g.x, y: g.y + 0.5, z: g.z }, HOT, 14, 0.16); }
+    else if (id === 'charge') { const g = this.low(e.p), back = { x: -f.x, y: 0.4, z: -f.z }; this.spray.puff(g, back, 16, 6.5, 0.7, 0.9, 1, 0.5, y, undefined, 0.4); this.spray.chips(g, back, 18, 8, 0.7, y, 0.08); this.crack(g, 2.2, 10); }
     else if (id === 'sweep') this.spray.skirt(this.low(e.p), UP, 14, 3.6, 0.4, 0.6, 0.2, y, 1.1); else if (h.way === 'thrust' || w > 0.35) this.spray.puff(this.low(e.p), { x: -f.x, y: 0.2, z: -f.z }, 5, 2, 0.6, 0.4 * s, 0.7, 0.3, y);
   }
 
@@ -138,7 +144,7 @@ export class Fight {
   /** A blade through a shade: it is torn away along the cut, burns at the edges, and ink hangs on the wound. */
   private shade(o: Enemy, p: V3, d: V3, k: number) {
     const S = this.spray, y = o.p.y, s = this.size(o); S.slash(p, d, (1 + k * 1.5) * s, 0.05 + k * 0.07, 0.07 + k * 0.05, HOT, 1.7 + k * 1.3); S.ash(p, d, Math.round(12 + 40 * k), 5.5 + 8 * k, 0.5, 0.65 + k * 0.6, 0.9 + k * 0.8, y, 0.1 * s, 0.085 + 0.05 * k); S.ink(p, d, Math.round(4 + 10 * k), 5.5 + 5 * k, 0.42, 0.26 + k * 0.2, y, 0.95, 0.09 * s, 0.17 + k * 0.1); S.sparks(p, d, Math.round(8 + 24 * k), 7 + 6 * k, 0.45, 0.34, EMBER, y, 1.7);
-    S.ink(p, UP, 2 + Math.round(k * 4), 0.7, 1.5, 0.9, y, 0.8, 0.16 * s, 0.24); this.flash(p, HOT, 5 + 14 * k, 0.07);
+    S.ink(p, UP, 2 + Math.round(k * 3), 0.7, 1.5, 0.34, y, 0.7, 0.14 * s, 0.17); this.flash(p, HOT, 5 + 14 * k, 0.07);
   }
   /** A brute's hide: horn and dust, and no light. Turned aside, it rings a little. */
   private hide(p: V3, d: V3, k: number, floor: number, turned: boolean) { const S = this.spray, back = { x: -d.x * 0.5, y: 0.55, z: -d.z * 0.5 }; S.chips(p, turned ? back : d, Math.round(8 + 20 * k), 3.5 + 3.5 * k, 0.8, floor, 0.055, [0.075, 0.062, 0.055]); S.puff(p, turned ? back : d, 4 + Math.round(6 * k), 2.2 + 2 * k, 0.8, 0.38 + 0.2 * k, 0.6, 0.45, floor); if (turned) S.sparks(p, back, Math.round(5 + 8 * k), 6, 0.6, 0.28, STEEL, floor, 1.1); else S.ash(p, d, Math.round(6 + 16 * k), 4 + 4 * k, 0.6, 0.8, 1.1, floor, 0.14, 0.1); }
@@ -170,19 +176,19 @@ export class Fight {
   // --- judgment -------------------------------------------------------------
   /** All its fire has gone down to one coal at the breast. As it is let off, the black begins to leave it and the coal turns from red to gold. */
   private kneeling(e: Enemy, k: Shade, s: number, dt: number) {
-    k.knelt = true; const m = Math.min(1, Math.max(0, (e as unknown as { mercy?: number }).mercy ?? 0)), f = this.facing(e), beat = 0.8 + 0.2 * Math.sin(this.sim.time * 2.6 + e.p.x); this.cores.put({ x: e.p.x + f.x * 0.2 * s, y: e.p.y + 0.86 * s, z: e.p.z + f.z * 0.2 * s }, EMBERS, (0.15 + 0.07 * m) * s, beat * (0.75 + 0.5 * m), m);
+    k.low = k.knelt ? k.low + dt : 0; k.knelt = true; const sunk = Math.min(1, k.low / 0.45), m = Math.min(1, Math.max(0, e.mercy)), f = this.facing(e), beat = 0.8 + 0.2 * Math.sin(this.sim.time * 2.6 + e.p.x); this.cores.put({ x: e.p.x + f.x * 0.2 * s, y: e.p.y + (1.3 - 0.34 * sunk) * s, z: e.p.z + f.z * 0.2 * s }, EMBERS, 0.105 * s, beat * (1.6 - 0.75 * sunk + 0.1 * m), m);
     k.leak += dt * (4 + 75 * m * m); for (; k.leak >= 1; k.leak--) if (m > 0.02) this.spray.lift(e.p, 1, 0.3 * s, 1.15 * s, 0.9 + m, 1.5, ASHES); else this.spray.coals({ x: e.p.x, y: e.p.y + 0.75 * s, z: e.p.z }, 1, 0.12, 0.15, 0.8, EMBER, 0.5);
-    if (m > 0) this.cores.put(e.p, SHAFT, 4.2, m * m * 0.4);
+    if (m > 0) this.cores.put(e.p, SHAFT, 5, m * m * 0.3);
   }
   /** What was let go rises, and a warm light from above stays a breath or two. No blow, no noise. */
   private resting(dt: number) {
-    for (const g of this.gone) { g.t += dt; const u = g.t / REST, k = Math.min(1, 0.4 + g.t / 0.5) * Math.max(0, 1 - u) ** 0.8; this.cores.put(g.p, SHAFT, 4.6, k * 0.95); if (g.t < 1.3) { g.owed += dt * 130 * (1 - g.t / 1.3); for (; g.owed >= 1; g.owed--) this.spray.lift(g.p, 1, 0.32 * g.s, (1.3 + g.t * 0.5) * g.s, 1.7, 1.7, ASHES); } }
+    for (const g of this.gone) { g.t += dt; const u = g.t / REST, k = Math.min(1, 0.4 + g.t / 0.5) * Math.max(0, 1 - u) ** 0.8; this.cores.put(g.p, SHAFT, 5.4, k * 0.7); if (g.t < 1.3) { g.owed += dt * 260 * (1 - g.t / 1.3); for (; g.owed >= 1; g.owed--) this.spray.lift(g.p, 1, 0.32 * g.s, (1.3 + g.t * 0.5) * g.s, 1.7, 1.7, ASHES); } }
     while (this.gone.length && this.gone[0].t > REST) this.gone.shift();
   }
   /** One who might have been spared. The heaviest thing in the game to look at. */
   private struckDown(o: Enemy, f: V3, s: number) {
-    const S = this.spray, y = o.p.y, at = { x: o.p.x, y: y + 0.85 * s, z: o.p.z }, g = this.low(o.p); this.unmake(o, { x: f.x * 0.8, y: 0.35, z: f.z * 0.8 }, 1.5); S.slash({ x: at.x, y: at.y + 0.9, z: at.z }, { x: f.x * 0.25, y: -1, z: f.z * 0.25 }, 3, 0.15, 0.13, HOT, 2.6); S.flare(at, 2.8 * s, 0.17, HOT, 1.7);
-    S.sparks(at, UP, 44, 12, 1.3, 0.7, EMBER, y); S.coals(g, 26, 1.1, 0.5, 1.6, EMBER, 2.4); this.crack(g, 3.6, 14); this.wave(g, 6); S.skirt(g, UP, 30, 7.5, 0.8, 1.2, 0.5, y, 0.4); S.chips(g, UP, 26, 7.5, 0.9, y, 0.09); this.flash(at, HOT, 90, 0.42); this.shock.hit(at, 1, 0.32);
+    const S = this.spray, y = o.p.y, at = { x: o.p.x, y: y + 0.85 * s, z: o.p.z }, g = this.low(o.p); this.unmake(o, { x: f.x * 0.8, y: 0.35, z: f.z * 0.8 }, 1.5); S.slash({ x: at.x, y: at.y + 0.9, z: at.z }, { x: f.x * 0.25, y: -1, z: f.z * 0.25 }, 3, 0.15, 0.13, HOT, 2.6); S.flare(at, 2.6 * s, 0.13, HOT, 1.05);
+    S.sparks(at, UP, 44, 12, 1.3, 0.7, EMBER, y); S.coals(g, 26, 1.1, 0.5, 1.6, EMBER, 2.4); this.crack(g, 3.6, 14); this.wave(g, 6); S.skirt(g, UP, 30, 7.5, 0.8, 1.2, 0.5, y, 0.4); S.chips(g, UP, 26, 7.5, 0.9, y, 0.09); this.flash(at, HOT, 70, 0.34); this.shock.hit(at, 1, 0.32);
   }
   /** The one lamp: a contact takes it for a tenth of a second, then it goes back to what he holds, or to the light over the one he spared. */
   private lit(quiet: boolean) {

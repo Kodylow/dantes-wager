@@ -94,11 +94,11 @@ export class Trails {
       const { info, made, age, v, left, band } = this.shape(), kind = made.y, is = (n: number) => kind.sub(n).abs().lessThan(0.5);
       // Streaked along the travel, as film would streak it: fine across the blade, long along the cut. No line anywhere: the eye should get the arc and not a shape.
       const fine = noise().sample(vec2(info.w.mul(0.03), v.mul(0.55))).r, grain = noise().sample(vec2(info.w.mul(0.05).add(0.4), v.mul(1.5))).toVar(), streak = ramp(0.25, 0.8, fine.mul(0.6).add(grain.g.mul(0.4))).toVar();
-      const head = ramp(0.3, 0, age).toVar(), fall = left.pow(2.2), crest = ramp(0.62, 0.88, v).mul(ramp(1, 0.9, v)).mul(left.pow(3)), steel = band.mul(fall).mul(streak.mul(0.75).add(0.25)).mul(head.mul(0.75).add(0.4)).add(crest.mul(0.3)).toVar();
+      const head = ramp(0.3, 0, age).toVar(), fall = left.pow(2.2).mul(0.85), crest = ramp(0.62, 0.88, v).mul(ramp(1, 0.9, v)).mul(left.pow(3)), steel = band.mul(fall).mul(streak.mul(0.75).add(0.25)).mul(head.mul(0.75).add(0.4)).add(crest.mul(0.3)).toVar();
       // Fire is eaten into tongues, water into strings; frost glitters; earth covers and gives no light of its own.
       const lick = noise().sample(vec2(info.w.mul(0.11), v.mul(0.35).sub(E.clock.mul(0.9)))).r, tongue = ramp(age.mul(0.5).add(0.18), age.mul(0.5).add(0.6), lick.add(v.mul(0.15))).mul(1.5), glitter = ramp(0.72, 0.95, noise().sample(vec2(info.w.mul(0.7), v.mul(2.3))).a).mul(2.2).add(0.7), strings = ramp(0.45, 0.8, grain.b.add(grain.r.mul(0.3))).mul(1.4).add(0.3);
       const much = steel.mul(select(is(1), tongue, select(is(2), glitter, select(is(5), strings, float(1))))).toVar(), near = ramp(0.35, 1.3, positionWorld.distance(cameraPosition)), k = tint.w.mul(near).mul(E.clear());
-      const hue = select(is(1), mix(vec3(1.7, 0.95, 0.34), vec3(1.5, 0.2, 0.03), age.mul(1.6).min(1)), mix(tint.rgb, vec3(tint.r.max(tint.g).max(tint.b)), head.mul(0.35))), cover = select(is(4), float(1.5), select(is(5), float(0.6), select(is(7), float(2), float(0.3))));
+      const hue = select(is(1), mix(vec3(1.7, 0.95, 0.34), vec3(1.5, 0.2, 0.03), age.mul(1.6).min(1)), mix(tint.rgb, vec3(tint.r.max(tint.g).max(tint.b)), head.mul(0.35))), cover = select(is(4), float(1.5), select(is(5), float(0.6), select(is(7), float(2), float(0.2))));
       return vec4(hue.mul(much).mul(k), much.mul(cover).mul(k.min(1)).min(0.92));
     })();
     return m;

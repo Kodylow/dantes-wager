@@ -1,4 +1,3 @@
-import type { Level } from '../../sim/types.ts';
 import { AnimationClip, Group, Mesh, Vector3, VectorKeyframeTrack, type Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
