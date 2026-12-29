@@ -19,3 +19,12 @@ export function occlusion(taps: number, p: N, c: N, viewAt: (p: N) => N, far: N,
   const fade = exp(z.div(-90)).mul(z.lessThan(far.mul(0.95)).select(1, 0));
   return float(1).sub(sum.div(taps).mul(2.4).mul(fade)).clamp(0, 1);
 }
+/** Shadow where things touch: a short walk from what is seen towards the great light, finer than any shadow map. 1 clear, 0 covered. All in the eye's space. `toward`: the way to the light. */
+export function contact(steps: number, c: N, toward: N, zAt: (p: N) => N, project: (v: N) => N): N {
+  const z = c.z.negate().toVar(), reach = min(z.mul(0.09).add(0.12), 0.7).toVar(), seed = interleavedGradientNoise(screenCoordinate.xy).toVar(), dark = float(0).toVar();
+  Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }: N) => {
+    const k = float(i).add(seed.mul(0.9)).add(0.25).div(steps).toVar(), q = c.add(toward.mul(reach.mul(k).mul(k.mul(0.6).add(0.4)))).toVar(), behind = q.z.negate().sub(zAt(project(q))).toVar();
+    dark.assign(max(dark, tsl.smoothstep(z.mul(0.0025).add(0.008), z.mul(0.006).add(0.03), behind).mul(tsl.smoothstep(0.55, 0.3, behind)).mul(float(1).sub(k.mul(0.75)))));
+  });
+  return float(1).sub(dark.mul(exp(z.div(-28))));
+}

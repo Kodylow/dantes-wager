@@ -10,6 +10,7 @@ import { winds } from './lust/wind.ts';
 import { memory } from './lust/memory.ts';
 import { columns } from './lust/columns.ts';
 import { shrouds } from './lust/shrouds.ts';
+import { wreck } from './lust/pieces.ts';
 import { ruin, stair, stone, teeth } from './lust/stone.ts';
 
 /** How hard the storm turns. It stops, wholly, from the moment Dante stands on the summit until he falls. */
@@ -35,7 +36,7 @@ const storm: Tick = (time, dt, sim, scene) => {
 };
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
 const props: PropSet = {
-  'lust-stone': r => { seen.length = 0; return stone(r); }, 'lust-hall': r => { const h = hall(r); within(h.getObjectByName('inner')!, 99, -204); return h; }, 'lust-spires': r => within(spires(r), -150, -999), 'lust-stair': stair, 'lust-columns': columns, 'lust-shrouds': shrouds, 'lust-teeth': () => within(teeth(), -200, -999), 'lust-ruin': r => within(ruin(r), -200, -999), 'lust-gaze': () => within(gaze(), 99, -204), 'lust-restless': () => within(restless(), 99, -204), 'lust-tail': () => within(tail(), 99, -204), 'lust-minos': () => within(minos(), 99, -204), 'lust-queue': r => within(queue(r), 99, -181), 'lust-gusts': r => within(gusts(r), -176, -999), 'lust-flung': () => within(flung(), 99, -204), 'lust-winds': r => within(winds(r), -204, -999), 'lust-book': () => { const g = book(); g.add(words()); return g; }, 'lust-memory': memory, 'lust-halo': () => { const g = halo(); light = g.children[0] as PointLight; return g; },
+  'lust-stone': r => { seen.length = 0; const g = stone(r); within(g.getObjectByName('grown')!, -150, -999); return g; }, 'lust-hall': r => { const h = hall(r); within(h.getObjectByName('inner')!, 99, -204); return h; }, 'lust-spires': r => { const g = new Group(), w = wreck(r); g.add(spires(r), w); g.userData.tick = w.userData.tick; return within(g, -150, -999); }, 'lust-stair': stair, 'lust-columns': columns, 'lust-shrouds': shrouds, 'lust-teeth': () => within(teeth(), -200, -999), 'lust-ruin': r => within(ruin(r), -200, -999), 'lust-gaze': () => within(gaze(), 99, -204), 'lust-restless': () => within(restless(), 99, -204), 'lust-tail': () => within(tail(), 99, -204), 'lust-minos': () => within(minos(), 99, -204), 'lust-queue': r => within(queue(r), 99, -181), 'lust-gusts': r => within(gusts(r), -176, -999), 'lust-flung': () => within(flung(), 99, -204), 'lust-winds': r => within(winds(r), -204, -999), 'lust-book': () => { const g = book(); g.add(words()); return g; }, 'lust-memory': memory, 'lust-halo': () => { const g = halo(); light = g.children[0] as PointLight; return g; },
   'lust-funnel': () => { const g = new Group(); cloud = g; g.add(funnel()); g.userData.tick = storm; return g; }, 'lust-rain': r => within(rain(r), -280, -999), 'lust-river': r => within(river(r), -176, -999),
 };
 export default props;

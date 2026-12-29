@@ -2,6 +2,7 @@ import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandar
 import { attribute, cos, dFdx, dFdy, cross, dot, float, floor, fract, fwidth, max, min, mix, normalize, normalLocal, positionLocal, select, sin, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, vec4, abs } from 'three/tsl';
 import { rng } from '../sim/math.ts';
 import { readScan, SCANNED, type Scanned } from './skins/scans.ts';
+import { worn } from './skins/wear.ts';
 
 /*
  * One material per skin. All detail comes from two small tileable relief maps baked on the CPU at first use and read triplanar at
@@ -93,14 +94,14 @@ function build(name: string, climb: boolean, solid: boolean): Material {
   const A = triplanar(M, P, w, L.macro, 0.137), B = triplanar(M, P, w, L.fine, 0.611), rnd = loc.y;
   const slow = (texture(M, P.xz.add(vec2(P.y.mul(0.31), P.y.mul(0.17))).div(43)) as unknown as V4).x.toVar() as F;
   let g = A.g.add(B.g.mul(0.55)) as V, h = A.h.mul(0.55).add(B.h.mul(0.45)).toVar() as F, crack = max(A.k, B.k.mul(0.5)).mul(L.crack).toVar() as F;
-  let rough = float(L.rough) as F, metal = float(L.metal ?? 0) as F;
+  let mark: F | null = null, rough = float(L.rough) as F, metal = float(L.metal ?? 0) as F;
   // Broad light-to-dark sweep of the surface, then its own grain.
   let col = mix(rgb(L.dark), rgb(L.base), smoothstep(0.12, 0.55, h.add(slow.sub(0.5).mul(0.9)))) as V;
   col = mix(col, rgb(L.light), smoothstep(0.55, 0.95, h.add(slow.sub(0.5).mul(0.35))).mul(0.55)) as V;
   // The scan gives what noise cannot: the way real stone breaks, stains and catches light. The palette above keeps the hue each level was tuned to.
   if ((SCANNED as readonly string[]).includes(name)) {
-    const q = readScan(name as Scanned, P, w, slow) as { c: V; g: V; r: F }, lum = dot(q.c, vec3(0.3, 0.59, 0.11)); col = mix(rgb(L.dark), rgb(L.base), 0.72).mul(mix(q.c, vec3(lum), 0.45)).mul(slow.mul(0.7).add(0.85)) as V;
-    g = q.g.mul((L.deep ?? 1) / L.bump).add(A.g.mul(0.35)) as V; rough = mix(float(L.rough), q.r, 0.7) as F; h = mix(h, lum.mul(0.5).clamp(0, 1), 0.6).toVar() as F; crack = crack.mul(0.35).toVar() as F;
+    const q = readScan(name as Scanned, P, w, slow) as { c: V; g: V; r: F; mark: F }, lum = dot(q.c, vec3(0.3, 0.59, 0.11)); col = mix(rgb(L.dark), rgb(L.base), 0.72).mul(mix(q.c, vec3(lum), 0.45)).mul(slow.mul(0.7).add(0.85)) as V;
+    mark = q.mark; g = q.g.mul((L.deep ?? 1) / L.bump).add(A.g.mul(0.35)) as V; rough = mix(float(L.rough), q.r, 0.7) as F; h = mix(h, lum.mul(0.5).clamp(0, 1), 0.6).toVar() as F; crack = crack.mul(0.35).toVar() as F;
   }
   if (L.strata) { // Beds: the same relief stretched flat, so layers wander, thicken and pinch out.
     const s = texture(M, vec2(P.x.add(P.z).mul(0.021), P.y.mul(0.16).add(slow.mul(0.12)))) as unknown as V4, k = side.mul(L.strata);
@@ -126,6 +127,7 @@ function build(name: string, climb: boolean, solid: boolean): Material {
   col = mix(col, rgb(L.light).mul(h.mul(0.5).add(0.72)), wear.mul(0.78)) as V;
   if (!L.glassy) rough = mix(rough, float(L.rough * 0.8), wear) as F;
   col = col.mul(crack.mul(0.8).oneMinus()) as V;
+  let open = float(1) as F; if (mark) { const u = worn(col, rough, metal, { mark, slow, metal: name === 'iron', rubbed: 0.6, dirt: 0.7 }); col = u.base; rough = u.rough; metal = u.metal; open = u.open; }
   // Water runs down faces in streaks and lies in the hollows of floors.
   const run = (texture(M, vec2(P.x.add(P.z).mul(0.19), P.y.mul(0.012))) as unknown as V4).x, wet = mix(smoothstep(0.52, 0.34, h.mul(0.5).add(slow.mul(0.5))), smoothstep(0.5, 0.72, run), side).mul(wetness.mul(0.8).add(L.wet ?? 0).clamp(0, 1)).mul(wear.mul(0.7).oneMinus()).toVar();
   col = col.mul(wet.mul(0.5).oneMinus()) as V; rough = mix(rough, float(0.2), wet.mul(0.85)) as F;
@@ -134,7 +136,7 @@ function build(name: string, climb: boolean, solid: boolean): Material {
   const ao = fx.y.mul(crack.mul(0.6).oneMinus()).mul(h.mul(0.5).add(0.65).clamp(0, 1)).toVar() as F;
   const k = float(L.bump).mul(wet.mul(up.max(0)).mul(0.8).oneMinus()).mul(lie.mul(0.5).oneMinus()), t = g.sub(n.mul(dot(g, n)));
   m.colorNode = vec4(col.mul(fx.y.mul(0.6).add(0.4)).clamp(0, 1), 1); const N1 = normalize(n.sub(t.mul(k))).toVar(), dn = fwidth(N1); // Relief too fine for the pixel becomes roughness, not sparkle.
-  m.roughnessNode = rough.mul(rough).add(dot(dn, dn).mul(0.35).min(0.5)).sqrt().clamp(0.14, 1); m.metalnessNode = metal.clamp(0, 1); m.aoNode = ao.clamp(0, 1); m.normalNode = normalize(transformNormalToView(N1));
+  m.roughnessNode = rough.mul(rough).add(dot(dn, dn).mul(0.35).min(0.5)).sqrt().clamp(0.14, 1); m.metalnessNode = metal.clamp(0, 1); m.aoNode = ao.mul(open).clamp(0.02, 1); m.normalNode = normalize(transformNormalToView(N1));
   m.name = `${solid ? 'solid' : 'skin'}:${name}${climb ? ':climb' : ''}`; return m;
 }
 

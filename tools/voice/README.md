@@ -9,3 +9,8 @@ He speaks over a long finisher, so that his last heavy word is out as the blow f
 A line marked `low` is a prayer, said under the breath over the dead (`after` in a finisher): it is dressed without hardness, kept quieter and nearly dry, and the whole fight sinks under it until it is out. It names its `prayer` in place of a `verse`.
 
 To add a line: put it in `verdicts.json` and its verse in `verdicts.sources.json`, run `speak.py`, then name it in a finisher: `verdict: { says: ['<id>', ...], blow: <place in stops> }`, or `after: true` to say it over the body. It needs `land` + 0.16 s of real time before that blow; if none of its lines fits, the word comes late. Of those that fit, the one longest unheard is chosen.
+
+## Everyone else, in the scenes
+`src/story/spoken.ts` finds a line's recording by who says it and by its place in the poem: `9.91.96.angel` is `public/assets/sound/voices/9.91.96.angel.mp3`, and `src/story/spoken.times.json` holds its length in seconds. A line without one is hummed, as before. A shot is made as long as its recording by itself. The verses in `GREAT` have silence before and after them, and the music and the world almost gone.
+
+Every voice begins as a written description, so it copies nobody. VoxCPM2 (Apache-2.0) invents it; Fish Audio Drama 3 (Fish Audio Community License: the output is ours) then acts the lines with it. Only Dante's own Italian is spoken, never a line marked `ours`.

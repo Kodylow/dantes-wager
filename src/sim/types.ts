@@ -10,6 +10,7 @@ import type { MatterEvent, Spring } from './elements/matter.ts';
 import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
 import type { DoomKind, DoomPhase } from './arsenal/doom.ts';
+import type { MeetKind } from './arsenal/meet.ts';
 import type { SpecialPhase } from './warrior/calling.ts';
 import type { SpecialId } from './warrior/specials.ts';
 import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
@@ -202,6 +203,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   | { t: 'verse'; kind: 'line' | 'tercet' | 'canto' | 'broken'; n: number; was: number; voice?: Voice; voices: number; r: number }
   /** God's wrath falls on all of them. `let`: it begins. `fall`: the ground comes down, or the frozen one is thrown. `burst`: it breaks. */
   | { t: 'doom'; id: number; kind: DoomKind; phase: DoomPhase; yaw: number } | { t: 'unheard' }
+  /** The wind has crossed fire, or water. `strike`: one thrown out alight, or one leap of the lightning, the `n`th. */ | { t: 'meet'; id: number; kind: MeetKind; phase: 'let' | 'strike' | 'end'; n: number }
   /** A foe's sin has met its answer. `left`: how many more it needs. */
   | { t: 'answered'; target: string; sin: SinId; by: Answered; left: number }
   /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */
@@ -219,6 +221,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** One of the many goes under water. */ | { t: 'plunge'; by: string }
   /** One of them comes apart altogether. `n`: how many bursts lie between this one and the blow that began it. */ | { t: 'burst'; target: string; n: number }
   /** Thrown on to a stake, and he stays there. `i`: which of the horde's things. */ | { t: 'spit'; target: string; i: number } | /** He went into a brazier, and its fire flies on along `f`. */ { t: 'spill'; target: string; f: { x: number; z: number } }
+  /** A standing pier is struck and goes over along `f`, `long` metres of it; and again when it is `down`. */ | { t: 'topple'; f: { x: number; z: number }; long: number; down: boolean }
   /** The killing streak: it grew by a step, or it was lost. */
   /** The one sent from Heaven (9.64-105): the sound before him, his coming, the rod, and his going. */ | { t: 'sent'; cue: SentCue }
   | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' } /* The many: a side of them rushes in; one leaps; some lose heart. */ | { t: 'surge'; n: number } | { t: 'pounce'; by: string; to: V3; secs: number } | { t: 'rout'; by: string }

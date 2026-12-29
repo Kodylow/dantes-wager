@@ -19,9 +19,9 @@ export class Angel {
   /** 0 to 1: the rod is held out before him, level, towards what it touches. */ rod = 0;
   /** 0 shut to 1 at full stretch. Left out, they follow the rod. */ spread: number | null = null;
   private mixer: AnimationMixer; private walk: AnimationAction; private stand: AnimationAction; private still = 0; private own = 1; private wings: Wings | null = null; private face: Mesh; private glare: { value: number }; private heart: Vector3; private tip = new Object3D();
-  static fits() { return ready('lucan') || ready('hero'); }
+  static fits() { return ready('lucan') || ready('robed'); }
   constructor(scale = 1.36) {
-    const rig = this.rig = makeRig(ready('lucan') ? 'lucan' : 'hero'), H = this.here, L = this.lift, there = interleavedGradientNoise(screenCoordinate.xy).lessThan(H.mul(1.02));
+    const rig = this.rig = makeRig(ready('lucan') ? 'lucan' : 'robed'), H = this.here, L = this.lift, there = interleavedGradientNoise(screenCoordinate.xy).lessThan(H.mul(1.02));
     let robe: MeshStandardNodeMaterial | null = null;
     rig.root.traverse((o: Object3D) => {
       const m = o as Mesh; if (!m.isMesh) return; m.castShadow = false; if (robe) { m.material = robe; return; }
