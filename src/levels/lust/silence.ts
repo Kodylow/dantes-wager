@@ -5,12 +5,12 @@ export function silence(p: Plan) {
   const { k, triggers, leaps } = p, { x, y, z } = SUMMIT, land = at(-80, -48, -296);
   k.go('run', x, y, z); k.go('run', x - 4, y, z);
   triggers.push(
-    { id: 'hush', zone: zone(x + 6, y + 1, z + 6, 7, 3, 7), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The wind is silent' }] },
+    { id: 'hush', zone: zone(x + 1.5, y + 1, z + 5.5, 6, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The wind is silent' }] },
     { id: 'francesca', zone: zone(x, y + 1, z, 5, 3, 5), actions: [{ do: 'cutscene', id: 'lust-francesca' }] },
     { id: 'book', after: 'lust-francesca', actions: [{ do: 'cutscene', id: 'lust-book' }] },
     { id: 'wake', after: 'lust-book', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The way down is open' }] },
     // Looking again: the same words, with nothing added. NEEDS: a second viewing held in sense, after the level is finished.
-    { id: 'again', zone: zone(x + 5, y + 1, z - 5, 4, 3, 4), after: 'lust-book', interact: 'Look again', actions: [{ do: 'cutscene', id: 'lust-again' }] },
+    { id: 'again', zone: zone(x + 1, y + 1, z - 5, 4, 3, 4), after: 'lust-book', interact: 'Look again', actions: [{ do: 'cutscene', id: 'lust-again' }] },
   );
   // NEEDS: triggered wind. The storm should return here, at his back.
   leaps.push({ zone: zone(x - 8, y + 1, z, 5, 3, 12), to: land });

@@ -1,3 +1,100 @@
-import type { Scene } from './types.ts';
-const scenes: Scene[] = [];
+import type { V3 } from '../sim/types.ts';
+import type { Cast, Line, Scene, Shot } from './types.ts';
+import '../levels/lust.ts';
+import { SECRET } from '../levels/lust/rim.ts';
+import { AXIS, MINOS, SUMMIT } from '../levels/lust/plan.ts';
+const V = (x: number, y: number, z: number): V3 => ({ x, y, z });
+const say = (who: string, a: number, b: number, text: string): Line => ({ who, text, ref: [5, a, b] });
+const PREVIEW = 'https://www.theascent.io/p/the-saddest-story-in-hell (free preview)';
+
+// The court. Dante and Virgil stand on the first ledge, small against the hall.
+const court: Cast[] = [{ who: 'dante', p: V(0.6, -34, -98), yaw: 0.1 }, { who: 'virgil', p: V(-0.9, -34, -97.4), yaw: 0.1, pose: 'stand' }];
+const M = MINOS;
+const minos: Scene = {
+  id: 'lust-minos', canto: 'Canto V', teach: { point: 'Judgement here is exact: the soul tells everything, and the tail counts the circles.', source: 'Inferno 5.4–12; https://www.theascent.io/p/the-spiritual-harm-of-lust (free preview)' },
+  shots: [
+    { dur: 7, from: V(9, -24, -84), to: V(6, -27, -90), look: V(-6, -44, -140), lookTo: V(M.x, -36, M.z), fov: 50, cast: court, line: say('dante', 4, 5, 'There standeth Minos horribly, and snarls; Examines the transgressions at the entrance;') },
+    { dur: 6.5, from: V(-2, -57.6, -118), to: V(-5, -57.4, -126), look: V(M.x, -42, M.z), lookTo: V(M.x, -34, M.z), fov: 56, line: say('dante', 13, 14, 'Always before him many of them stand; They go by turns each one unto the judgment;') },
+    { dur: 7, from: V(34, -30, -138), to: V(32, -25, -134), look: V(14, -32, -150), lookTo: V(13, -27, -150), fov: 46, line: say('dante', 11, 12, 'Girds himself with his tail as many times As grades he wishes it should be thrust down.') },
+    { dur: 7.5, from: V(M.x + 13, -15, M.z - 20), to: V(M.x + 11, -16, M.z - 17), look: V(0, -34, -98), fov: 30, cast: court, line: say('minos', 19, 20, 'Look how thou enterest, and in whom thou trustest; Let not the portal’s amplitude deceive thee.') },
+    { dur: 5.5, from: V(3.2, -31.9, -94.2), to: V(2.6, -32.1, -94.8), look: V(-2, -32.6, -104), fov: 46, cast: court, line: say('virgil', 21, 22, 'Why criest thou too? Do not impede his journey fate-ordained;') },
+    { dur: 6.5, from: V(-1, -31.4, -91.4), to: V(-1, -30.6, -90), look: V(M.x, -36, M.z), fov: 44, cast: [court[0], { ...court[1], pose: 'point' }], line: say('virgil', 23, 24, 'It is so willed there where is power to do That which is willed; and ask no further question.') },
+  ],
+};
+
+const porch: Cast[] = [{ who: 'dante', p: V(-3.2, -23.4, -212.4), yaw: 0 }, { who: 'virgil', p: V(-5, -23.4, -211.6), yaw: -0.15 }];
+const T = V(AXIS.x, 2, AXIS.z);
+const storm: Scene = {
+  id: 'lust-storm', canto: 'Canto V', teach: { point: 'The storm is desire with nothing in it that holds still: “who reason subjugate to appetite”.', source: `Inferno 5.39; ${PREVIEW}` },
+  shots: [
+    { dur: 7, from: V(-6.5, -20.6, -203), to: V(-5, -20.8, -205.5), look: V(-4, -12, -240), lookTo: T, fov: 58, cast: porch, line: say('dante', 28, 29, 'I came into a place mute of all light, Which bellows as the sea does in a tempest,') },
+    { dur: 6.5, from: V(52, 8, -226), to: V(46, 14, -218), look: T, lookTo: V(-20, 8, -280), fov: 52, line: say('dante', 31, 32, 'The infernal hurricane that never rests Hurtles the spirits onward in its rapine;') },
+    { dur: 8, from: V(-50, 26, -230), to: V(-44, 34, -222), look: V(-4, 20, -272), lookTo: V(20, 24, -300), fov: 48, line: say('dante', 40, 42, 'And as the wings of starlings bear them on In the cold season in large band and full, So doth that blast the spirits maledict;') },
+    { dur: 8, from: V(-1.2, -21.6, -207.6), to: V(-1.6, -21.7, -208.6), look: V(-5, -20, -224), fov: 46, cast: porch, line: say('dante', 37, 39, 'I understood that unto such a torment The carnal malefactors were condemned, Who reason subjugate to appetite.') },
+  ],
+};
+
+const E = SECRET.at, ex = E.x - AXIS.x, ez = E.z - AXIS.z, el = Math.hypot(ex, ez), O = V(ex / el, 0, ez / el), out = (d: number, y: number, side = 0) => V(E.x + O.x * d - O.z * side, E.y + y, E.z + O.z * d + O.x * side);
+const faceOut = Math.atan2(-O.x, -O.z), empressAt: Cast = { who: 'semiramis', p: out(9, 2.6), to: out(10, 3.2, 1.4), yaw: faceOut, pose: 'reach' };
+const onSpire: Cast[] = [{ who: 'dante', p: out(0.6, 0, 0.5), yaw: faceOut }, { who: 'virgil', p: out(0, 0, -0.9), yaw: faceOut }];
+const semiramis: Scene = {
+  id: 'lust-semiramis', canto: 'Canto V', teach: { point: 'She did not master her desire. She rewrote the law until it was no longer a fault.', source: 'Inferno 5.52–60' },
+  shots: [
+    { dur: 6.5, from: out(-6, 3, 3), to: out(-5, 2.8, 2.4), look: out(8, 2.4), fov: 46, cast: [...onSpire, empressAt], line: say('virgil', 52, 54, 'The first of those, of whom intelligence Thou fain wouldst have, The empress was of many languages.') },
+    { dur: 8, from: out(4, 1.6, -4), to: out(4.6, 1.8, -3), look: out(9.6, 3.6), fov: 40, cast: [empressAt], line: say('virgil', 55, 57, 'To sensual vices she was so abandoned, That lustful she made licit in her law, To remove the blame to which she had been led.') },
+    { dur: 5.5, from: out(16, 6, 4), to: out(18, 7, 5), look: out(0, 1), fov: 42, cast: [...onSpire, { ...empressAt, p: out(10, 3.2, 1.4), to: out(24, 9, 16) }], line: say('virgil', 58, 58, 'She is Semiramis, of whom we read') },
+  ],
+};
+
+// The silence. Dante at S. The two hang a little above the stone, always from behind or as one dark shape.
+const S = SUMMIT, s = (x: number, y: number, z: number) => V(S.x + x, S.y + y, S.z + z);
+const D: Cast = { who: 'dante', p: s(0, 0, 0), yaw: 0.9 }, G: Cast = { who: 'virgil', p: s(2.4, 0, 1.6), yaw: 0.9 };
+const pair = (x = -4, y = 0.9, z = -3, yaw = Math.PI + 1.2): Cast[] => [{ who: 'francesca', p: s(x, y, z), to: s(x + 0.1, y + 0.12, z), yaw, pose: 'embrace' }, { who: 'paolo', p: s(x - 0.42, y + 0.12, z - 0.34), to: s(x - 0.32, y + 0.24, z - 0.34), yaw, pose: 'weep' }];
+const bowed: Cast = { ...D, pose: 'kneel' };
+const francesca: Scene = {
+  id: 'lust-francesca', canto: 'Canto V', teach: { point: 'She tells it beautifully, and Love is the subject of every verb.', source: `Inferno 5.100–106; ${PREVIEW}` },
+  shots: [
+    { dur: 5, from: s(9, 9, 15), to: s(8, 7, 13), look: s(-8, 8, -14), fov: 58, cast: [D, G] },
+    { dur: 7, from: s(3.4, 1.9, 3), to: s(2.8, 1.9, 2.6), look: s(-14, 7, -11), fov: 44, cast: [D, G, ...pair(-22, 9, -18)], line: say('dante', 73, 75, 'O Poet, willingly Speak would I to those two, who go together, And seem upon the wind to be so light.') },
+    { dur: 5, from: s(-3.2, 1.2, 2.6), to: s(-2.8, 1.2, 2.4), look: s(0.4, 1.5, -0.6), fov: 38, cast: [{ ...D, pose: 'reach' }, G], line: say('dante', 80, 81, 'O ye weary souls! Come speak to us, if no one interdicts it.') },
+    { dur: 8, from: s(4, 2.4, 4.4), to: s(3.2, 2.2, 3.6), look: s(-12, 6, -10), lookTo: s(-4, 1.8, -3), fov: 46, cast: [D, ...pair().map((c, i) => ({ ...c, p: s(-24 - i * 0.42, 11 + i * 0.12, -20 - i * 0.34), to: c.p }))], line: say('dante', 82, 84, 'As turtle-doves, called onward by desire, With open and steady wings to the sweet nest Fly through the air by their volition borne,') },
+    { dur: 7.5, from: s(-7.6, 2.3, -5.8), to: s(-7.2, 2.2, -5.4), look: s(-1, 1.5, -0.8), fov: 40, cast: [D, G, ...pair()], line: say('francesca', 94, 96, 'Of what it pleases thee to hear and speak, That will we hear, and we will speak to you, While silent is the wind, as it is now.') },
+    { dur: 8, from: s(1.6, 1.7, 2), to: s(0.9, 1.7, 1.4), look: s(-4, 2.1, -3), fov: 36, cast: [D, ...pair()], line: say('francesca', 100, 102, 'Love, that on gentle heart doth swiftly seize, Seized this man for the person beautiful That was ta’en from me, and still the mode offends me.') },
+    { dur: 8, from: s(-9, 1.1, 1.5), to: s(-8.4, 1.2, 1.2), look: s(-4, 2.2, -3), fov: 36, cast: [...pair()], line: say('francesca', 103, 105, 'Love, that exempts no one beloved from loving, Seized me with pleasure of this man so strongly, That, as thou seest, it doth not yet desert me;') },
+    { dur: 6, from: s(-4, 7, 9), to: s(-4, 8.5, 10), look: s(-2.6, 0.8, -2), fov: 38, cast: [bowed, G, ...pair()], line: say('francesca', 106, 106, 'Love has conducted us unto one death;') },
+    { dur: 5, from: s(-2.6, 1.1, 1.8), to: s(-2.2, 1.1, 1.6), look: s(1.2, 1.1, 0.6), fov: 40, cast: [bowed, { ...G, p: s(1.8, 0, 1) }], line: say('virgil', 111, 111, 'What thinkest?') },
+  ],
+  // Ours. None is wrong, and none is explained. `malebolge` recalls the answer when pity is rebuked (20.28).
+  choice: { prompt: 'What thinkest?', options: [
+    { id: 'same', text: 'That I would have done as they did.', ire: 25, note: 'He sees himself in her.' },
+    { id: 'weep', text: 'That no one should weep like this.', ire: 25, note: 'He feels her sorrow.' },
+    { id: 'more', text: 'I do not know. Let her go on.', ire: 25, note: 'He wants the rest of the story.' },
+  ] },
+};
+const BOOK = s(-1.4, 0, -4.6);
+const book: Scene = {
+  id: 'lust-book', canto: 'Canto V', teach: { point: 'Then it is the book’s fault. She never says that she chose. Dante is carried away too.', source: `Inferno 5.127–142; ${PREVIEW}` },
+  shots: [
+    { dur: 7, from: s(-3, 1.3, 2), to: s(-2.5, 1.3, 1.8), look: s(0.6, 1.2, -0.3), fov: 38, cast: [bowed, G], line: say('dante', 112, 114, 'Alas! How many pleasant thoughts, how much desire, Conducted these unto the dolorous pass!') },
+    { dur: 7.5, from: s(3, 1.9, 1.8), to: s(2.4, 1.9, 1.4), look: s(-4, 1.9, -3), fov: 40, cast: [{ ...D, pose: 'reach' }, ...pair()], line: say('dante', 118, 120, 'But tell me, at the time of those sweet sighs, By what and in what manner Love conceded, That you should know your dubious desires?') },
+    { dur: 6.5, from: s(-7.4, 1.8, -6), to: s(-7, 1.8, -5.4), look: s(-2.4, 2, -1.6), fov: 38, cast: [D, ...pair()], line: say('francesca', 121, 123, 'There is no greater sorrow Than to be mindful of the happy time In misery') },
+    { dur: 8, from: V(BOOK.x + 1.6, BOOK.y + 1.5, BOOK.z + 1.8), to: V(BOOK.x + 1.1, BOOK.y + 1.35, BOOK.z + 1.3), look: V(BOOK.x, BOOK.y + 0.55, BOOK.z), fov: 34, line: say('francesca', 127, 129, 'One day we reading were for our delight Of Launcelot, how Love did him enthral. Alone we were and without any fear.') },
+    { dur: 8, from: V(BOOK.x + 0.7, BOOK.y + 1.1, BOOK.z + 1), to: V(BOOK.x + 0.3, BOOK.y + 1.3, BOOK.z + 0.7), look: V(BOOK.x, BOOK.y + 0.6, BOOK.z - 0.1), lookTo: s(-4, 2, -3), fov: 40, cast: [...pair()], line: say('francesca', 130, 132, 'Full many a time our eyes together drew That reading, and drove the colour from our faces; But one point only was it that o’ercame us.') },
+    { dur: 6.5, from: s(-1, 1.5, 0.6), to: s(-1.6, 1.6, 0), look: s(-4.2, 2.3, -3.2), fov: 32, cast: [...pair()], line: say('francesca', 135, 136, 'This one, who ne’er from me shall be divided, Kissed me upon the mouth all palpitating.') },
+    { dur: 7.5, from: s(5, 4, 5), to: s(6, 5, 6), look: s(-3, 1.6, -2.6), fov: 40, cast: [D, G, ...pair()], line: say('francesca', 137, 138, 'Galeotto was the book and he who wrote it. That day no farther did we read therein.') },
+    { dur: 4, from: s(-3.4, 0.7, 1.8), to: s(-3.2, 0.6, 1.7), look: s(0, 1.1, 0), fov: 38, cast: [{ ...D, pose: 'weep' }], line: say('dante', 141, 141, 'I swooned away as if I had been dying,') },
+    { dur: 5, from: s(-3.2, 0.6, 1.7), to: s(-3.4, 0.35, 1.8), look: s(0, 0.4, 0), fov: 40, cast: [{ ...D, pose: 'fallen' }], line: say('dante', 142, 142, 'And fell, even as a dead body falls.') },
+    { dur: 6, from: s(2, 8, 5), to: s(4, 20, 9), look: s(0, 0, 0), lookTo: s(-10, 6, -8), fov: 50, cast: [{ ...D, pose: 'fallen' }, G, ...pair().map((c, i) => ({ ...c, to: s(-34 - i, 24, 14 + i) }))] },
+  ],
+};
+/** The same words, seen a second time. Nothing is added and nothing is explained. */
+const again: Scene = {
+  id: 'lust-again', canto: 'Canto V', teach: { point: 'Who is doing the choosing in each sentence?', source: PREVIEW },
+  shots: [
+    { dur: 6, from: s(-1, 1.6, 0.4), look: s(-4.2, 2.2, -3.2), fov: 26, cast: [...pair()], line: say('francesca', 100, 100, 'Love, that on gentle heart doth swiftly seize,') },
+    { dur: 6, from: s(-1, 1.6, 0.4), look: s(-4.2, 2.2, -3.2), fov: 22, cast: [...pair()], line: say('francesca', 103, 103, 'Love, that exempts no one beloved from loving,') },
+    { dur: 7, from: s(-1, 1.6, 0.4), look: s(-4.2, 2.2, -3.2), fov: 18, cast: [...pair()], line: say('francesca', 106, 106, 'Love has conducted us unto one death;') },
+  ],
+};
+const scenes: Scene[] = [minos, storm, semiramis, francesca, book, again];
 export default scenes;

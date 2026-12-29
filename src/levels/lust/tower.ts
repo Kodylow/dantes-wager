@@ -15,15 +15,16 @@ export function tower(p: Plan, end: V3) {
   // First climb, west side.
   k.slab(W - 0.6, -8, Z + 6, 1.6, 5, 7, { id: 'rungs1', climb: true, ...m }); k.go('run', W - 2.6, -14, Z + 6); k.go('climb', W + 1, -8, Z + 6);
   k.wall(W + 1.3, -8, Z + 11, 2.6, 0.6, 1); k.go('run', W + 1.3, -8, Z + 15); k.go('run', W + 1.3, -8, S - 1.3); k.go('run', X - 6, -8, S - 1.3);
-  k.slab(X - 1, -6.2, S - 1.3, 3, 2.6, 2.5, { ...m }); k.go('run', X - 1, -6.2, S - 1.3); k.go('run', X + 6, -8, S - 1.3);
+  k.slab(X - 1, -6.2, S - 1.3, 3, 2.6, 2.5, { ...m }); k.go('run', X - 1, -6.2, S - 1.3); k.go('run', X + 1.6, -8, S - 0.6); k.go('run', X + 6, -8, S - 0.6);
   // Second climb, south side: the storm presses you to the wall, so climb between breaths.
   k.slab(X + 6, -2, Z + 15.8, 5, 1.6, 7, { id: 'rungs2', climb: true, ...m }); winds.push({ zone: zone(X + 6, -3, S - 1.5, 7, 9, 6), dir: at(1, 0, 0), strength: 8, period: 4.5, on: 1.7, phase: 0 });
   k.go('climb', X + 6, -2, Z + 14.4); k.go('run', X + 14.2, -2, Z + 14.2); k.go('run', X + 14.2, -2, Z + 7);
   p.check('cp-east', X + 14.2, -2, Z + 11, 2, 3, [{ do: 'hint', text: 'The way is broken. Look outward' }]);
   // The way is walled off: out on the gust to a broken pinnacle, and back on another.
-  k.slab(X + 14.4, 4.4, Z + 2.5, 3.4, 2, 12, { id: 'block' }); const L = X + 15.5;
-  k.slab(X + 27.4, -2.4, Z + 2, 5, 6, 40, { id: 'pinnacle' }); p.gust(at(L, -2, Z + 6), at(X + 24.9, -2.4, Z + 4), { pad: 1.8 }); k.go('gust', X + 26, -2.4, Z + 2.6);
-  k.go('run', X + 27, -2.4, Z + 0.4); p.gust(at(X + 25, -2.4, Z - 1), at(L, -2, Z - 5), { phase: 2.2, pad: 1.6 }); k.go('gust', X + 14.4, -2, Z - 5.5);
+  k.slab(X + 14.4, 4.4, Z + 2.5, 3.4, 2, 12, { id: 'block' }); const L = X + 21;
+  k.slab(X + 18, -2, Z + 6, 6, 2.6, 1.6, { id: 'stub1', ...m }); k.slab(X + 18, -2, Z - 5.5, 6, 3, 1.6, { id: 'stub2', ...m }); k.slab(X + 33, -2.4, Z, 5, 10, 40, { id: 'pinnacle' });
+  p.gust(at(L, -2, Z + 6), at(X + 30.5, -2.4, Z + 4), { pad: 2.8 }); k.go('gust', X + 32, -2.4, Z + 3.4); k.go('run', X + 32, -2.4, Z - 3.4);
+  p.gust(at(X + 30.5, -2.4, Z - 4), at(L, -2, Z - 5.5), { phase: 2.2, pad: 2.8 }); k.go('gust', X + 19.5, -2, Z - 5.5); k.go('run', X + 14.4, -2, Z - 5.5);
   k.slab(X + 13.4, 4, Z - 10, 1.6, 5, 7, { id: 'rungs3', climb: true, ...m }); k.go('run', X + 14.8, -2, Z - 10); k.go('climb', X + 12, 4, Z - 10);
   // The crown: 26 m across. Three umbrae, then a brute while the sky strikes. NEEDS: guardian for the crown, if one is made for this circle.
   p.check('cp-crown', X + 10, 4, Z - 9.5, 4, 5, [{ do: 'heal' }, { do: 'spawn', group: 'crown' }, { do: 'hint', text: 'Parry late, and be the still point' }]);
@@ -41,5 +42,5 @@ export function tower(p: Plan, end: V3) {
   k.slab(KX - 1.5, 30, KZ, 7, 10, 7, { id: 'head', climb: true, ...m }); k.go('run', KX + 3.4, 24, KZ - 0.6, 1.2); p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7);
   winds.push({ zone: zone(KX + 3.4, 28, KZ, 3, 8, 10), dir: at(0, 0, -1), strength: 6, period: 4.5, on: 1.6, phase: 0 });
   k.go('climb', KX, 30, KZ);
-  k.slab(SUMMIT.x, 30, SUMMIT.z, 18, 18, 2, { id: 'summit', ...m }); k.go('run', SUMMIT.x + 5, 30, SUMMIT.z + 3);
+  k.slab(SUMMIT.x - 2, 30, SUMMIT.z, 14, 18, 2, { id: 'summit', ...m }); k.go('run', SUMMIT.x + 5, 30, SUMMIT.z + 3);
 }

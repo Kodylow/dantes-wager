@@ -1,4 +1,4 @@
-import type { V3 } from '../../sim/types.ts';
+import type { RouteMode, V3 } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
 import { AXIS, type Plan } from './plan.ts';
 const R0 = 62, R1 = 37, LEN = 205;
@@ -20,21 +20,21 @@ class Rim {
   /** Point `d` metres along from the near end of the last ledge. */
   along(d: number): V3 { const l = Math.hypot(this.edge.x - this.a.x, this.edge.z - this.a.z); return at(this.a.x + (this.edge.x - this.a.x) * d / l, this.a.y, this.a.z + (this.edge.z - this.a.z) * d / l); }
 }
-const go = (p: Plan, mode: 'run' | 'gust' | 'climb', v: V3, r?: number) => p.k.go(mode, v.x, v.y, v.z, r);
+const go = (p: Plan, mode: RouteMode, v: V3, r?: number) => p.k.go(mode, v.x, v.y, v.z, r);
 /** 3. The precipice. Wait against stone, leap when it blows. Then the winds oppose, and the lull is the way. */
 export function rim(p: Plan): V3 {
   const { k, triggers, enemies, winds, leaps } = p, r = new Rim(p); let from: V3, c: V3;
-  // Taught safely: a shelf waits below the first gust, and both banks can be climbed.
+  // Taught safely: a shelf waits below the first gust, and the near bank can be climbed.
   r.ledge(12, 9, -23.4, 13, { climb: true }); go(p, 'run', r.along(8)); from = r.edge;
   triggers.push({ id: 'storm', zone: zone(AXIS.x, -22, AXIS.z + 62, 9, 4, 6), actions: [{ do: 'cutscene', id: 'lust-storm' }, { do: 'objective', text: 'Reach the tower at the heart of the storm' }, { do: 'hint', text: 'The gap is too wide. Wait for the gust, then leap with it' }] });
-  r.gap(9.2); c = r.ledge(9, 7, -24, 13, { climb: true }); p.gust(from, r.a, { on: 2.4 }); go(p, 'gust', r.along(2)); p.check('cp-rim1', c.x, c.y, c.z);
+  r.gap(9.2); c = r.ledge(9, 7, -24, 13); p.gust(from, r.a, { on: 2.4 }); go(p, 'gust', r.along(2)); p.check('cp-rim1', c.x, c.y, c.z);
   k.slab((from.x + r.a.x) / 2, -33.6, (from.z + r.a.z) / 2, 12, 12, 4, { id: 'shelf', yaw: Math.atan2(r.dir.x, r.dir.z) });
   from = r.edge; r.gap(9.6); c = r.ledge(8, 7, -24.6, 12); p.gust(from, r.a); go(p, 'gust', r.along(2)); go(p, 'run', r.along(6)); p.check('cp-rim2', c.x, c.y, c.z);
   // Secret: a harder gust blows straight out over the abyss, to a spire and the queen who wrote desire into law.
   const o = r.outward, sh = at(c.x + o.x * 15.6, -24.6, c.z + o.z * 15.6), spire = at(c.x + o.x * 20.6, 0, c.z + o.z * 20.6), yaw = Math.atan2(o.x, o.z), home = { ...c };
   k.slab(sh.x, sh.y, sh.z, 5, 5, 9, { id: 'secret-shelf', yaw }); k.slab(spire.x, -8, spire.z, 6, 5, 40, { id: 'spire', climb: true, skin: 'masonry', yaw });
-  p.gust(at(c.x + o.x * 3.5, -24.6, c.z + o.z * 3.5), at(sh.x - o.x * 2.5, -24.6, sh.z - o.z * 2.5), { phase: 2.2, on: 1.6, pad: 0.8 });
-  triggers.push({ id: 'secret', zone: zone(spire.x, -7, spire.z, 5, 3, 5), interact: 'Look upon the empress', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'lust-semiramis' }, { do: 'hint', text: 'Jump from the inner edge to dive back' }] });
+  p.gust(at(c.x + o.x * 3.5, -24.6, c.z + o.z * 3.5), at(sh.x - o.x * 2.5, -24.6, sh.z - o.z * 2.5), { phase: 2.2, on: 1.8, pad: 2.6 });
+  triggers.push({ id: 'secret', zone: zone(spire.x, -7, spire.z, 3.4, 3, 3.4), interact: 'Look upon the empress', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'lust-semiramis' }, { do: 'hint', text: 'Jump from the inner edge to dive back' }] });
   leaps.push({ zone: zone(spire.x, -7, spire.z, 9, 3, 9), to: home });
   SECRET.at = at(spire.x, -8, spire.z);
   // A crosswind over a rib of stone: lean into it.
