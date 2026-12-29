@@ -23,7 +23,7 @@ export interface Noting { key: string; open(): void; /** Kept in the browser, an
 export interface Host {
   cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; /** The men who remember him, written out, or null where there are none. */ rivals(): HTMLElement | null; binder: Binder | null;
   /** The book he writes, and what it buys. */ shelf: Shelf;
-  resume(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong. What could not be sent waits in the browser, to be saved to a file. */ note?: Noting | null;
+  resume(): void; /** Wakes him at the last checkpoint. */ giveUp(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong. What could not be sent waits in the browser, to be saved to a file. */ note?: Noting | null;
   /** The canto the story stands in, if another one is open now, and the way back to it. */ story(): string | null; follow(): void;
 }
 const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
@@ -90,8 +90,8 @@ export class Menus {
   }
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective();
-    const again = this.sure('Restart this canto', 'Lose this canto’s progress?', () => H.begin(H.here()));
-    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), ...this.bookItems(), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), again, this.item('Leave to the title', () => this.title()))));
+    const fire = this.sure('Back to the last checkpoint', 'Lose what you did since?', () => H.giveUp()), again = this.sure('Restart this canto', 'Lose this canto’s progress?', () => H.begin(H.here()));
+    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), ...this.bookItems(), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), fire, again, this.item('Leave to the title', () => this.title()))));
   }
   private settingsPage(n: HTMLElement) {
     const wrap = h('div', { class: 'groups' }); let k = 0;
