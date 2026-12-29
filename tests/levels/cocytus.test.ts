@@ -73,4 +73,12 @@ describe('cocytus', () => {
     const hp = (p: V3, secs: number) => { const s = from(p, 0, [], { triggers: cocytus.triggers.filter(t => t.id === 'aboard').map(t => ({ ...t, after: undefined })), hazards: cocytus.hazards.map(h => h.id === 'blast' ? { ...h, off: false } : h) }); let died = false; for (let t = 0; t < secs * 60; t++) if (s.step(NO_INPUT).some(e => e.t === 'death')) died = true; return { hp: s.player.hp, p: s.player.p, died }; };
     expect(hp(out, 12).died).toBe(true); const ride = hp(home, 11), end = polar(...sail.to, LAKE + 0.4); expect(ride.hp).toBe(100); expect(Math.hypot(ride.p.x - end.x, ride.p.z - end.z)).toBeLessThan(1.5);
   });
+  it('has no way from Alberigo to the end but the open one, round the ridge', () => {
+    for (const r of [15, 22, 28]) for (let n = 0; n < 16; n++) {
+      const s = from(polar(262, r, LAKE), 0, []), d = Math.PI * (0.5 + n / 16); s.taken.add('assist');
+      for (let t = 0; t < 360; t++) { const p = s.player.p, a = Math.atan2(-p.x, p.z), c = Math.cos(d) * 1, o = Math.sin(d); s.step({ ...NO_INPUT, mx: Math.cos(a) * o - Math.sin(a) * c, mz: Math.sin(a) * o + Math.cos(a) * c, sprint: true, jump: t % 24 < 2 }); }
+      const p = s.player.p, a = (Math.atan2(-p.x, p.z) * 180 / Math.PI + 360) % 360; expect(a > 256 || Math.hypot(p.x, p.z) > 31, `${r} ${n}: ${a.toFixed(0)}`).toBe(true);
+    }
+    const exit = cocytus.triggers.find(t => t.id === 'exit')!; expect(exit.after).toBe('under');
+  });
 });

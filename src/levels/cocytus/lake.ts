@@ -60,7 +60,7 @@ export function bridges(k: Ring): Trigger[] {
 /** Ptolomea. The first voice tells the truth and the second lies; then two of three lie; then all of them do, and the way is one nobody mentions. */
 export function oaths(k: Ring): Trigger[] {
   const wall = (a: number, r0: number, r1: number, h = 13) => k.spoke(a, r0, r1, h);
-  wall(336, 8, 35.4); wall(336, 40.6, 52); pane(k, 'gate1', 336, 38, 1.4, 5.4, 12);
+  wall(6, 8, 52); wall(336, 8, 35.4); wall(336, 40.6, 52); pane(k, 'gate1', 336, 38, 1.4, 5.4, 12);
   wall(313, 8, 25.4); wall(313, 30.6, 52); pane(k, 'gate2', 313, 28, 1.4, 5.4, 12);
   wall(291, 8, 24.4); wall(291, 30.6, 52); k.arc(291, 27.5, L + 5.4, 3, 6.6, { m: 'ice', h: 6.4 }); k.arc(296.8, 27.5, L + 5.2, 3.4, 4, { m: 'ice', climb: true, h: 6.2 });
   k.to('run', 350, 60, L); k.to('run', 353, 49, L);

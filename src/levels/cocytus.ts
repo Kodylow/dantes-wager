@@ -4,7 +4,7 @@ import { at, level, zone } from './kit.ts';
 import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
 import { wings } from './cocytus/wings.ts';
 import { sleepers } from './cocytus/sleepers.ts';
-import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
+import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, EXIT, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
 /** Upright box zone centred on a ring point. */
@@ -191,9 +191,9 @@ export default level(k, {
     { id: 'bocca', zone: spot(bocca, 2.6), actions: [{ do: 'cutscene', id: 'cocytus-bocca' }] },
     { id: 'ugolino', zone: spot(hole, 13), after: 'quiet', actions: [{ do: 'cutscene', id: 'cocytus-ugolino' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on' }] },
     ...falls, ...sworn, ...beat,
-    { id: 'alberigo', zone: spot(polar(266, 32, L), 24), after: 'over', actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }, { do: 'objective', text: 'Walk into the wind' }] },
+    { id: 'alberigo', zone: spot(polar(266, 32, L), 24), after: 'over', actions: [{ do: 'cutscene', id: 'cocytus-alberigo' }, { do: 'checkpoint' }] },
     { id: 'unkept', after: 'cocytus-alberigo', actions: [{ do: 'cutscene', id: 'cocytus-unkept' }] },
-    { id: 'exit', zone: near(262, 17, L, 9), after: 'cocytus-unkept', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
+    { id: 'exit', zone: near(EXIT.a, EXIT.r, L, 5), after: 'under', interact: 'Go on', actions: [{ do: 'next', level: 'dis' }] },
   ],
 });
 export { RIM };
