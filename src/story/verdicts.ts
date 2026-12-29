@@ -14,12 +14,13 @@ export const SPOKEN = TIMES as unknown as Record<string, [at: number, length: nu
 
 /** The word is out this long before the steel is in: a sentence, then its execution. */
 const LEAD = 0.16;
-/** Real seconds from second `t` of a finisher to second `to`, with what is slowed and what is held counted in. */
+const TICK = 1 / 60;
+/** Real seconds from second `t` of a finisher to the blow at `to`, with what is slowed and what is held counted in. It steps as the sim steps, for deep in slow motion one tick is a tenth of a second and more. */
 export function wait(x: Execution, t: number, to: number): number {
-  let n = 0; for (let q = t; q < to; q += 1 / 120) n += Math.min(1 / 120, to - q) / pace(x, q); for (const s of x.stops) if (s.at > t + 1e-6 && s.at < to - 1e-6) n += s.ticks / 60; return n;
+  let n = 0, q = t; while (q < to) { n += TICK / pace(x, q); q += TICK; } for (const s of x.stops) if (s.at > t && s.at < to) n += s.ticks * TICK; return n;
 }
 export class Judge {
-  private fin: object | null = null; private id = ''; private due = Infinity; private after = false; private said: string[] = []; private left = 0;
+  private fin: object | null = null; private id = ''; private due = Infinity; private after = false; private said: string[] = []; private left = 0; private t = -1; private held = 0;
   /** What is being said, or null. */ now: string | null = null;
   /** Of the lines that suit it, one that there is time for, and the one longest unheard. */
   private choose(says: readonly string[], room: number) { const l = says.filter(k => SPOKEN[k]), fit = l.filter(k => SPOKEN[k][2] + LEAD <= room), age = (k: string) => this.said.lastIndexOf(k); return (fit.length ? fit : l).sort((a, b) => age(a) - age(b))[0] ?? ''; }
@@ -30,8 +31,10 @@ export class Judge {
     const v = x?.verdict; if (X && x && v && X !== this.fin) { this.fin = X; this.after = !!v.after || v.blow === undefined; this.due = this.after ? x.kill : x.stops[v.blow!].at; this.id = this.choose(v.says, this.after ? Infinity : wait(x, P.t, this.due)); }
     if (!X) { this.fin = null; if (!this.after) this.id = ''; }
     if (!this.id) return null; const [, len, land] = SPOKEN[this.id];
+    // Between two ticks the finisher stands still and time does not.
+    this.held = P.t === this.t && s.hitstop <= 0 ? this.held + dt : 0; this.t = P.t;
     // Over the fallen, once it is still; or so early that the word is out as the blow falls, and a frame early rather than a frame late.
-    if (this.after ? x && P.t < this.due + 0.35 : wait(x!, P.t, this.due) + s.hitstop / 60 - dt / 2 > land + LEAD) return null;
+    if (this.after ? x && P.t < this.due + 0.35 : wait(x!, P.t, this.due) + s.hitstop * TICK - this.held - dt / 2 > land + LEAD) return null;
     const id = this.id; this.id = ''; this.now = id; this.left = Math.max(len, 1.6) + 0.7; this.said = [...this.said.slice(-60), id]; return id;
   }
 }
