@@ -70,6 +70,7 @@ scene('dis-mouths', -50, 42, 5, 26, 6, 12, 'Leap when the wings stand open');
 // ---- 3. "From fell to fell descended downward then / Between the thick hair and the frozen crust" (34.74-75) -------------
 // NEEDS: moving solids. Here the ledges of hair should lift and settle with his breath.
 for (let y = 38; y > CENTRE + 2; y -= 8) { const { a, b } = trunk(y - 4); twin('c', 'void', 0, y, 0, a * 1.86, b * 1.2, 8); twin('c', 'void', 0, y, 0, a * 1.36, b * 1.82, 8); }
+for (let y = 0; y > -40; y -= 8) { const { a, b } = trunk(y - 4); put('a', 'void', -a - 17.5, y, 4, 8, 66, 8); put('a', 'void', -22, y, b + 17.5, 60, 8, 8); }   // the frozen crust
 /** A tuft of matted hair to stand on, `out` metres proud of the trunk, facing left (-X) or front (+Z). */
 const tuft = (face: 'left' | 'front', along: number, y: number, w = 5, out = 4, h = 3, make = put) => { const { a, b } = trunk(y); return face === 'left' ? make('a', 'fell', -a - out / 2 + 1.6, y, along, out + 3, w, h, { climb: true })   : make('a', 'fell', along, y, b + out / 2 - 1.6, w, out + 3, h, { climb: true }); };
 const on = (s: { c: V3; h: V3 }, r?: number, mode: 'run' | 'leap' = 'run') => k.go(mode, s.c.x, s.c.y + s.h.y, s.c.z, r ?? 1.2);

@@ -32,8 +32,8 @@ const scenes: Scene[] = [
     id: 'dis-straws', canto: 'Canto XXXIV',
     teach: { point: 'The poem gives no name to anyone in Judecca but the three in the mouths. To betray those who did you good is to end as a thing under glass.', source: 'Inferno 34.10-15; that the silence is deliberate is our reading.' },
     shots: [
-      { dur: 6, from: at(37.5, 31.4, 174.5), to: at(35.6, 31, 171.6), look: at(34, 29.4, 167.6), fov: 42, line: say('Dante', 'Some prone are lying, others stand erect, this with the head, and that one with the soles', 13, 14) },
-      { dur: 5.5, from: at(32.6, 31, 172), to: at(33.4, 30.4, 171), look: at(31.4, 28.6, 168.2), fov: 32, line: say('Dante', 'Another, bow-like, face to feet inverts.', 15) },
+      { dur: 6, from: at(39, 31.2, 161.5), to: at(36.5, 30.6, 161), look: at(34, 29.2, 168), fov: 42, line: say('Dante', 'Some prone are lying, others stand erect, this with the head, and that one with the soles', 13, 14) },
+      { dur: 5.5, from: at(35.6, 29.6, 162.4), to: at(34.6, 29.8, 163), look: at(34, 29.6, 168), fov: 36, line: say('Dante', 'Another, bow-like, face to feet inverts.', 15) },
       { dur: 6, from: at(37, 33, 178), to: at(38.6, 35, 181), look: at(24, 30, 120), lookTo: at(0, 48, 0), fov: 50, cast: [dante(34, 30, 173.6, 0.4)], line: { who: 'Dante', text: 'No one here told me a name. I did not ask.', ours: true } },
     ],
   },
@@ -56,7 +56,7 @@ const scenes: Scene[] = [
       { dur: 6, from: at(39, F + 2.6, 53), to: at(37, F + 2.2, 51), look: at(29, F + 1.4, 41), lookTo: at(27, F + 8, 30), fov: 46, cast: [dante(30, F, 43, 0, 'sit'), virgil(32.4, F, 44.4, 0.6)], line: say('Dante', 'I lifted up mine eyes and thought to see Lucifer in the same way I had left him', 88, 89) },
       { dur: 7, from: at(34, F + 2, 62), to: at(30, F + 3.4, 66), look: at(14, F + 14, 10), lookTo: at(0, F + 84, 0), fov: 62, line: say('Dante', 'And I beheld him upward hold his legs.', 90) },
       { dur: 7, from: at(26, F + 1.9, 47), to: at(26.6, F + 1.9, 46.4), look: at(32, F + 1.3, 43), fov: 38, cast: [dante(30, F, 43, -1.2, 'sit'), virgil(32.4, F, 44, 1.2)], line: say('Virgil', 'When round I turned me, thou didst pass the point to which things heavy draw from every side', 110, 111) },
-      { dur: 6.5, from: at(36, F + 2.4, 49), to: at(34, F + 2.2, 50), look: at(50, F + 2, 45), lookTo: at(74, F + 5, 47), fov: 44, cast: [virgil(38.6, F, 45, -1.5, 'point'), dante(36, F, 45.4, -1.5)], line: say('Virgil', 'Rise up upon thy feet; the way is long, and difficult the road', 94, 95) },
+      { dur: 6.5, from: at(36, F + 2.4, 49), to: at(34, F + 2.2, 50), look: at(50, F + 2, 45), lookTo: at(74, F + 5, 47), fov: 44, cast: [virgil(38.6, F, 45, -1.5, 'point'), dante(36, F, 45.4, -1.5)], line: say('Virgil', 'The way is long, and difficult the road', 95) },
     ],
   },
   {
