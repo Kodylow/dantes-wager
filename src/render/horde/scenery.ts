@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Prop, PropKind } from '../../sim/horde/horde.ts';
 import type { V3 } from '../../sim/types.ts';
 import { readScan, type Scanned } from '../skins/scans.ts';
-import type { Piece, Wreck } from './wreck.ts';
+import type { Piece, Tumbler } from './limp.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const { attribute, color, float, max, mix, positionLocal, select, smoothstep, texture, uv, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>, TBN = (TSL as unknown as { TBNViewMatrix: N }).TBNViewMatrix;
 
@@ -203,8 +203,8 @@ export class Scenery {
   static load(): Promise<void> { return asked ??= pour(); }
   /** What burst since the last `update`. */
   readonly bursts: Burst[] = [];
-  private things: Thing[] = []; readonly meshes = new Map<Mould, InstancedMesh>(); private chips: { thing: Thing; list: Chip[] }[] = []; private live = new Set<Chunk>(); private flying: Chip[] = []; private scene: Scene; private wreck: Wreck; private seven = new Float64Array(7); private r = rng(99); private pending: Burst[] = [];
-  constructor(scene: Scene, wreck: Wreck, places: Place[]) {
+  private things: Thing[] = []; readonly meshes = new Map<Mould, InstancedMesh>(); private chips: { thing: Thing; list: Chip[] }[] = []; private live = new Set<Chunk>(); private flying: Chip[] = []; private scene: Scene; private wreck: Tumbler; private seven = new Float64Array(7); private r = rng(99); private pending: Burst[] = [];
+  constructor(scene: Scene, wreck: Tumbler, places: Place[]) {
     if (!casts) throw new Error('scenery: await Scenery.load() first'); this.scene = scene; this.wreck = wreck; const rows = new Map<Mould, Bit[]>(), give = (b: Bit) => { const l = rows.get(b.mould) ?? []; rows.set(b.mould, l); b.row = l.length; l.push(b); };
     places.forEach((place, i) => {
       const { chunks, box, tough } = build(place.kind, i * 131 + 7), s = place.size ?? 1, m = M(place.x, place.y, place.z, 0, place.yaw, 0, s, s, s);
@@ -218,7 +218,9 @@ export class Scenery {
     const w = new Matrix4(); for (const t of this.things) for (const c of t.chunks) { c.at.multiplyMatrices(t.m, c.m); this.show(c, w); }
   }
   private world(t: Thing, p: V3): V3 { const v = new Vector3(p.x, p.y, p.z).applyMatrix4(t.m); return { x: v.x, y: v.y, z: v.z }; }
-  private show(c: Chunk, w = new Matrix4()): void { for (const b of c.bits) { const m = this.meshes.get(b.mould)!; m.setMatrixAt(b.row, w.multiplyMatrices(c.at, b.m)); m.instanceMatrix.needsUpdate = true; } }
+  /** Where the lens stands. What flies past it closer than this is left out: a stave a hand from the glass is a black wall. */ lens = new Vector3(0, -99, 0);
+  private near(m: Matrix4) { const e = m.elements, l = this.lens; return Math.hypot(e[12]! - l.x, e[13]! - l.y, e[14]! - l.z) < 1.4; }
+  private show(c: Chunk, w = new Matrix4(), loose = false): void { if (loose && this.near(c.at)) { for (const b of c.bits) { const m = this.meshes.get(b.mould)!; m.setMatrixAt(b.row, GONE); m.instanceMatrix.needsUpdate = true; } return; } for (const b of c.bits) { const m = this.meshes.get(b.mould)!; m.setMatrixAt(b.row, w.multiplyMatrices(c.at, b.m)); m.instanceMatrix.needsUpdate = true; } }
   /** How far a point is outside a thing that still stands. */
   private apart(t: Thing, p: V3): number { const s = t.place.size ?? 1, c = this.world(t, t.box.c), x = p.x - c.x, z = p.z - c.z, k = Math.cos(t.place.yaw), n = Math.sin(t.place.yaw), out = (a: number, h: number) => Math.max(0, Math.abs(a) - h * s); return Math.hypot(out(x * k - z * n, t.box.h.x), out(p.y - c.y, t.box.h.y), out(x * n + z * k, t.box.h.z)); }
   /** Whatever stands within `r` of `p` breaks and flies along `v`. Says how many did. */
@@ -250,8 +252,8 @@ export class Scenery {
     const q = this.seven, m = new Matrix4(), P = new Vector3(), Q = new Quaternion(), S = new Vector3();
     for (const t of this.things) if (t.state === 'falling') { this.wreck.where(t.body, q); t.age += dt; const k = t.place.size ?? 1, body = m.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)).clone().multiply(M(-t.box.c.x, -t.box.c.y, -t.box.c.z)), fall = this.wreck.fallOf(t.body); for (const c of t.chunks) if (c.id < 0) { c.at.multiplyMatrices(body, c.m); this.show(c, m); }
       const stopped = t.age > 0.08 && Math.hypot(fall.x, fall.y, fall.z) < t.was - 2; t.was = Math.hypot(fall.x, fall.y, fall.z); if (stopped || t.age > 2.5) { this.wreck.clear(t.body); t.place = { ...t.place, y: q[1]! - 1 }; this.burst(t, { x: q[0]!, y: q[1]! - 0.4, z: q[2]! }, { x: fall.x * 0.6, y: 1.5, z: fall.z * 0.6 }, body); } }
-    for (const c of this.live) if (this.wreck.where(c.id, q)) { const k = c.at.getMaxScaleOnAxis(); c.at.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)); this.show(c, m); }
-    for (let i = this.flying.length - 1; i >= 0; i--) { const h = this.flying[i]!, flat = h.s.y * 0.02 + 0.004; h.v.y -= 16 * dt; h.p.addScaledVector(h.v, dt); h.q.premultiply(Q.setFromAxisAngle(h.a, h.w * dt)).normalize(); if (h.p.y < h.floor + flat) { h.p.y = h.floor + flat; if (h.v.y < -2.5) { h.v.y *= -0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.w *= 0.5; } else { h.still = true; h.q.setFromAxisAngle(S.set(0, 1, 0), h.w * 7); this.flying.splice(i, 1); } } const mesh = this.meshes.get(h.bit.mould)!; mesh.setMatrixAt(h.bit.row, m.compose(h.p, h.q, h.s)); mesh.instanceMatrix.needsUpdate = true; }
+    for (const c of this.live) if (this.wreck.where(c.id, q)) { const k = c.at.getMaxScaleOnAxis(); c.at.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)); this.show(c, m, true); }
+    for (let i = this.flying.length - 1; i >= 0; i--) { const h = this.flying[i]!, flat = h.s.y * 0.02 + 0.004; h.v.y -= 16 * dt; h.p.addScaledVector(h.v, dt); h.q.premultiply(Q.setFromAxisAngle(h.a, h.w * dt)).normalize(); if (h.p.y < h.floor + flat) { h.p.y = h.floor + flat; if (h.v.y < -2.5) { h.v.y *= -0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.w *= 0.5; } else { h.still = true; h.q.setFromAxisAngle(S.set(0, 1, 0), h.w * 7); this.flying.splice(i, 1); } } const mesh = this.meshes.get(h.bit.mould)!; m.compose(h.p, h.q, h.s); mesh.setMatrixAt(h.bit.row, !h.still && this.near(m) ? GONE : m); mesh.instanceMatrix.needsUpdate = true; }
     this.bursts.push(...this.pending); this.pending.length = 0;
   }
   /** Triangles drawn, and draw calls. */

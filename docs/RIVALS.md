@@ -39,6 +39,8 @@ Each one that falls to him is remembered, one of a kind at a time, and comes onl
 | **Archer** | Arm | He draws with his teeth (12.77) and looses three abreast. |
 | | Closed | Three, one after another; once one has struck you he holds the rest. If his own arrow killed him, he catches the first you send back. |
 
+All three move in ways of their own: `tools/assets/rivals.py` draws the giant's and the archer's clips (`sh tools/assets/rivals.sh` makes both files), and `blow` in `src/render/rivals/index.ts` poses the hound. Fiends still borrow the nearest clips.
+
 An archer who is crowded, or kept from a clear shot, leaps away. He lets a comrade's blow go first, as every archer does, and in a story level he does not come while another archer is awake. Hounds have dogs' names and do not speak. The body is part of the record and never changes, so it is not a rank. The marks of fire, ice, water, earth and wind work on all of them.
 
 ## Compared with Shadow of War
@@ -58,6 +60,6 @@ Real doubts, for a lawyer before anything commercial:
 - Scourgers, embers and cherubs do not come back.
 - A hound is not seen to lose its head or leg when it falls: ordinary hounds cannot be cut through. The words say you cut its throat, or lamed it.
 - Their blows borrow the nearest clips. The weapon and pose are theirs, the footwork is not.
-- They have no voices.
+- Nobody has listened to their voices (`src/audio/sfx/rivals.ts`): they were set by measurement. A man who comes back still has the voice of any other.
 - The arena with its whole horde draws about 2.4 M triangles, twice the budget. One of these men is 20 k of them.
 

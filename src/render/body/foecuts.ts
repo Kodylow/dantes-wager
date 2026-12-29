@@ -1,3 +1,4 @@
+import { OWN } from '../arsenal/standin.ts';
 import { REST, type Key, type Stance } from './anim.ts';
 import { Motion, type Beat, type Opts } from './motion.ts';
 
@@ -231,4 +232,5 @@ const wounds = (who: string, base: Required<Key>, rest: Stance, k = 1) => {
 };
 Object.assign(FOE_CUTS, wounds('umbra', UMB, PROWL), wounds('archer', BOW, PROWL, 1.05), wounds('brute', BRU, HEFT, 0.5));
 FOE_CUTS['archer/block'] = FOE_CUTS['archer/flinch/front']; FOE_CUTS['brute/block'] = FOE_CUTS['brute/flinch/front'];
+for (const [id, like] of Object.entries(OWN)) FOE_CUTS[id] = FOE_CUTS[like];
 export { KNEES, SLUMP, BACKED, FACED };

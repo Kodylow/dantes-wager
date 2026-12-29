@@ -4,7 +4,7 @@ import { AdditiveBlending, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh
 import { mx_noise_float } from '../noise.ts';
 import { color, float, positionLocal, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { Enemy, Sim } from '../../sim/sim.ts';
-import type { Body } from '../../sim/rivals/rivals.ts';
+import { RIVAL, type Body } from '../../sim/rivals/rivals.ts';
 import type { Cut, Kind } from '../../sim/rivals/record.ts';
 import type { Lost } from '../../sim/types.ts';
 import { clamp } from '../../sim/math.ts';
@@ -16,7 +16,7 @@ import { BY_FIRE } from '../arena/place.ts';
 import type { Reach } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
 import { Carver } from './carve.ts';
-import { Hound } from '../body/hound.ts';
+import { CH, Hound } from '../body/hound.ts';
 import { hide, paint, surface, type Hide } from './surface.ts';
 
 type Loss = Exclude<Cut, 'whole'>;
@@ -109,7 +109,7 @@ class Man implements Rig {
 
   /** Where he holds the thing in his left hand. */
   private carry(B: Body, act: string, t: number, dead: boolean, dt: number) {
-    const R = this.bear, has = B.cut === 'head' && !B.head && !dead; let x = -0.5, y = 1.32, z = -0.42, w = 0.92; if (act === 'cry') { const u = smooth(t / 0.7) * (1 - smooth((t - 1.6) / 0.5)); /* Out to the side: in front of his neck it would only look like a head. */ x = -0.5 - 0.22 * u; y = 1.32 + 0.68 * u; z = -0.42 + 0.06 * u; w = 1; } else if (act === 'bowl') { /* Back behind the hip, and through, low. */ const u = smooth(t / 0.62) * (1 - smooth((t - 0.7) / 0.26)), v = smooth((t - 0.7) / 0.28); x = -0.55; y = 1.3 - 0.35 * u - 0.75 * v; z = -0.42 + 0.95 * u - 0.55 * v; w = 1; } else if (act === 'lantern') { const [, th] = this.orbit(t); const u = smooth(t / 0.3) * (1 - smooth((t - 1.75) / 0.5)); x = -0.5 * (1 - u) + Math.sin(th) * 0.55 * u - 0.12 * u; z = -0.42 * (1 - u) - Math.cos(th) * 0.5 * u; y = 1.32 + (t < 0.8 ? 0.75 : 0.2) * u; w = 1; } else if (act) w = 0.75;
+    const R = this.bear, has = B.cut === 'head' && !B.head && !dead; let x = -0.5, y = 1.32, z = -0.42, w = 0.92; if (act === 'cry') { const u = smooth(t / 0.7) * (1 - smooth((t - 1.6) / 0.5)); /* Out to the side: in front of his neck it would only look like a head. */ x = -0.5 - 0.22 * u; y = 1.32 + 0.68 * u; z = -0.42 + 0.06 * u; w = 1; } else if (act === 'bowl' || B.firm > RIVAL.blind.firm - 0.5) w = 0; /* The clip has the hand. */ else if (act === 'lantern') { const [, th] = this.orbit(t); const u = smooth(t / 0.3) * (1 - smooth((t - 1.75) / 0.5)); x = -0.5 * (1 - u) + Math.sin(th) * 0.55 * u - 0.12 * u; z = -0.42 * (1 - u) - Math.cos(th) * 0.5 * u; y = 1.32 + (t < 0.8 ? 0.75 : 0.2) * u; w = 1; } else if (act) w = 0.75;
     if (!has) w = 0; const k = 1 - Math.exp(-dt * 14); R.w += (w - R.w) * k; R.x += (x - R.x) * k * 1.6; R.y += (y - R.y) * k * 1.6; R.z += (z - R.z) * k * 1.6;
   }
   /** The head on its hair, swung: how long the hair is, and which way it lies, 0 ahead and growing to his right. Through the front as each of the two blows lands. */
@@ -139,16 +139,28 @@ class Man implements Rig {
 /** The sculptor's own surface of a dog: the one it wears has been made over already. */
 const pelt = () => { let m!: MeshStandardMaterial; makeRig('hound').root.traverse(o => { if (o instanceof SkinnedMesh) m = o.material as MeshStandardMaterial; }); return m; };
 /** The dog. Its head, once it has been cut, goes a little before its neck, and further when it is sent. */
+/** The blows only a dog that has come back has. `t`: seconds into it. The times are those of forms.ts. */
+function blow(id: string, t: number, w: Float32Array): boolean {
+  if (id === 'fetch') {
+    // It sinks onto its haunches with the neck drawn back like a sling, and all of it goes out through the stump. Then there is nothing on the end of the neck to balance it.
+    const u = smooth(t / 0.34), g = smooth((t - 0.38) / 0.12), q = 1 - smooth((t - 0.62) / 0.5), s = Math.sin((t - 0.5) * 17) * smooth((t - 0.55) / 0.1) * q; w[CH.thrust] = -0.3 * u * (1 - g) + 0.46 * g * q; w[CH.crouchH] = 0.32 * u * (1 - g); w[CH.crouchF] = 0.06 * u + 0.2 * g * q; w[CH.pitch] = 0.3 * u * (1 - g) - 0.22 * g * q; w[CH.neck] = 0.95 * u * (1 - g) - 0.75 * g * q; w[CH.bend] = 0.5 * u * (1 - g) - 0.6 * g * q; w[CH.roll] = 0.24 * s; w[CH.tail] = 0.6 * u - 0.9 * g * q; return true;
+  }
+  if (id === 'bay') {
+    // Down on its haunches, a breath, and the whole throat thrown open to the roof of Hell.
+    const sit = smooth(t / 0.45) * (1 - smooth((t - 1.55) / 0.4)), breath = smooth((t - 0.3) / 0.4) * (1 - smooth((t - 0.8) / 0.12)), cry = smooth((t - 0.82) / 0.13) * (1 - smooth((t - 1.45) / 0.35)); w[CH.crouchH] = 0.42 * sit; w[CH.pitch] = 0.42 * sit; w[CH.neck] = 0.35 * sit - 0.5 * breath + 0.7 * cry; w[CH.head] = -0.2 * breath + 0.62 * cry; w[CH.jaw] = 0.12 + 1.05 * cry + 0.08 * cry * Math.sin(t * 44); w[CH.crouchF] = 0.1 * breath; w[CH.bend] = 0.25 * sit - 0.35 * cry; w[CH.tail] = -0.6 * cry; w[CH.roll] = 0.03 * cry * Math.sin(t * 38); return true;
+  }
+  return false;
+}
 class Dog implements Rig {
   root: Object3D; private dog = new Hound(); private carver: Carver; private mesh: SkinnedMesh; private skin = hide(0.45); private headHide = hide(0.45); private head = new Group(); private extra = new Group(); private cords = new Cords(9, 0.012, 0x3a0604, 0x2a0400); private ring = new Ring(); private mat: MeshStandardNodeMaterial; private at = new Vector3(); private want = new Vector3(); private roll = 0; private t = 0; private key = ''; private neck: Object3D; private lamp = halo(0xff7a2a);
   constructor() {
     this.root = this.dog.root; this.root.scale.setScalar(1.62); let mesh!: SkinnedMesh; this.root.traverse(o => { if (o instanceof SkinnedMesh && o.geometry.getAttribute('grain')) mesh = o; }); this.mesh = mesh; this.carver = new Carver(mesh, true); const l = this.carver.loose('head'); this.mat = surface(pelt()); mesh.material = this.mat; mesh.userData.hide = this.skin; this.neck = this.root.getObjectByName('Neck2')!;
-    const o = new Mesh(l.geometry, this.mat); o.castShadow = true; o.userData = { hide: this.headHide, look: this.dog.look }; this.head.add(o, this.lamp.o); this.lamp.o.scale.setScalar(1.1); this.head.scale.setScalar(1.75); this.extra.add(this.head, this.cords.mesh, this.ring.mesh); this.extra.name = 'rival';
+    const o = new Mesh(l.geometry, this.mat); o.castShadow = true; o.userData = { hide: this.headHide, look: this.dog.look }; this.head.add(o, this.lamp.o); this.lamp.o.scale.setScalar(1.1); this.head.scale.setScalar(1.75); this.extra.add(this.head, this.cords.mesh, this.ring.mesh); this.extra.name = 'rival'; this.dog.own = blow;
   }
   join(scene: Scene) { scene.add(this.root, this.extra); this.extra.traverse(o => o.layers.enable(BY_FIRE)); }
   enemy(e: Enemy, dt: number) {
     const B = e.rival, on = this.root.visible && !!B; this.extra.visible = on; if (!on || !B) { this.key = ''; return; } this.t += dt; const key = B.r.id + B.r.met + B.out; if (key !== this.key) { const c = B.cut === 'head' || B.cut === 'leg' ? B.cut : null; this.key = key; this.mesh.geometry = c ? this.carver.cut([c]) : this.carver.cut([]); for (const h of [this.skin, this.headHide]) { paint(h, B.out ? null : B.brand); h.scars.set(0, 0, 0, 0); for (const d of B.r.deeds) if (d.cut !== B.cut) { if (d.cut === 'head') h.scars.x = 1; if (d.cut === 'leg') h.scars.w = 1; } } this.at.set(0, -99, 0); }
-    this.dog.enemy(e, dt); this.root.updateMatrixWorld(true); const act = e.act?.id, t = e.act?.t ?? 0; this.ring.run(e, act === 'bay' ? (t - 0.95) / 0.4 : 0, 5); const has = B.cut === 'head'; this.head.visible = has; this.cords.mesh.visible = has && !B.head && e.state !== 'dead'; if (!has) return;
+    this.dog.lame = B.cut === 'leg'; this.dog.enemy(e, dt); this.root.updateMatrixWorld(true); const act = e.act?.id, t = e.act?.t ?? 0; this.ring.run(e, act === 'bay' ? (t - 0.95) / 0.4 : 0, 5); const has = B.cut === 'head'; this.head.visible = has; this.cords.mesh.visible = has && !B.head && e.state !== 'dead'; if (!has) return;
     const yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), H = B.head; this.neck.getWorldPosition(c); let spin = 0; if (H) { this.want.set(H.p.x, H.p.y + 0.12, H.p.z); spin = Math.hypot(H.v.x, H.v.z); } else if (e.state === 'dead') this.want.set(this.at.x, Math.max(e.p.y + 0.18, this.at.y - 4 * dt), this.at.z); else { /* Drawn back before it is sent. */ const u = act === 'fetch' ? smooth(t / 0.4) : 0, f = 0.3 - 0.45 * u; this.want.set(c.x + fx * f, c.y + 0.1 + 0.05 * Math.sin(this.t * 5) + 0.3 * u, c.z + fz * f); }
     this.at.lerp(this.want, this.at.y < -50 || H ? 1 : 1 - Math.exp(-dt * 16)); this.head.position.copy(this.at); this.roll = spin > 0.3 && !B.sent ? this.roll + spin * dt * 5 : this.roll * 0.85; const way = H && B.sent ? Math.atan2(-H.v.x, -H.v.z) : yaw; this.head.quaternion.setFromAxisAngle(UP, way).multiply(q2.setFromAxisAngle(a.set(1, 0, 0), -this.roll)); this.headHide.eyes = B.sent ? 4 : 2; this.lamp.on.value = e.state === 'dead' ? 0 : B.sent ? 1 : 0.4; if (this.cords.mesh.visible) this.cords.lay(c.clone(), this.at.clone(), 0.05, 0.05, this.t);
   }

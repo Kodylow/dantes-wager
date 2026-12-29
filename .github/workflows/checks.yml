@@ -59,6 +59,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Five kinds of player, many seeds
         run: node tools/lab/run.ts "$LEVEL"
+      - name: Dante can be seen, in a crowd and in long finishers
+        if: ${{ !cancelled() && matrix.level == 'slaughter' }}
+        run: node tools/seen.mjs slaughter --secs 60 --seed 2 --hold 97,95 && node tools/seen.mjs slaughter --secs 60 --seed 4 --hold 97,95
       - name: Pictures and draw calls
         if: ${{ !cancelled() }}
         run: node tools/lab/pictures.mjs "$LEVEL"
