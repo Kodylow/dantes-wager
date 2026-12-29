@@ -8,6 +8,7 @@ import { Grade, luma } from './post/grade.ts';
 import { blurAt, coc } from './post/lens.ts';
 import { Eye, makeMeter, shaftAt, Shafts } from './post/light.ts';
 import { ENGRAVE, engrave, engraved, hatchPage } from './post/ink.ts';
+import { Mist } from './post/mist.ts';
 import { pass, texture, uniform } from 'three/tsl';
 import { tsl, type N } from './post/nodes.ts';
 import { readQuality, saveQuality, SETTINGS, type Quality } from './post/quality.ts';
@@ -23,7 +24,7 @@ const METER = -4.25, DODGE = 0.26, CONTRAST = 0.16;
  * `split` shows the untouched render on the left of that screen fraction, for judging the look: 0 off, 1 all raw. Also `?post=split` and `?post=off`.
  */
 export class Post {
-  readonly feel: Feel; private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
+  readonly feel: Feel; readonly mist = new Mist(); private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
   /** Figures to keep clean of world-fixed ink in place of the player and foes: feet position and radius. Null: the sim's own. At most six are read. */
   figures: { x: number; y: number; z: number; r: number }[] | null = null;
   /** Sharp distance in metres and strength 0..1. Null, as in play, costs nothing. */
@@ -76,6 +77,7 @@ export class Post {
       c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air));
       // Shafts are the key light seen on the air itself, brightest looking towards it.
       if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.5).add(0.1)))); }
+      if (s.mist) { const veil = this.mist.at(eye, ray, dist, u.level, s.mist).toVar(); c.assign(mix(c, this.mist.colour(g.haze, g.beam, ray, g.sun), veil)); }
       c.addAssign(glow.rgb);
       // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
       const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(held).mul(0.4).clamp(-0.7, 1.2).toVar();
@@ -108,7 +110,7 @@ export class Post {
     })();
   }
   render(sim: Sim, dt: number) {
-    const { u, feel: f, bodies: b } = this, P = sim.player; if (this.mood !== sim.level.mood) this.grade.set(this.mood = sim.level.mood);
+    const { u, feel: f, bodies: b } = this, P = sim.player; if (this.mood !== sim.level.mood) { this.grade.set(this.mood = sim.level.mood); this.mist.set(this.mood); } this.mist.clock.value += dt;
     f.update(sim, dt); for (const k of ['sullen', 'righteous', 'wrath', 'hurt', 'low', 'dead', 'pulse'] as const) u[k].value = f[k];
     // Haze follows the traveller's height slowly, so a jump does not pump the depths.
     this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye;
