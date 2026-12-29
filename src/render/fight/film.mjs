@@ -12,9 +12,9 @@ const film = async ({ want, mood, every, view, cols, span, wrap }) => {
   const CLIPS = {
     light: { n: 60, foes: [[U, 2]], pre: s => { s.enemies[0].state = 'stagger'; s.enemies[0].t = 9; s.player.act = null; }, run: n => ({ attack: tap(n, 2) || tap(n, 20) || tap(n, 38) }) },
     heavy: { n: 48, skip: 16, foes: [[U, 2.2]], run: n => ({ heavy: tap(n, 0) }) },
-    gathered: { n: 40, skip: 34, foes: [[U, 2.6]], run: n => ({ heavy: n < 46 }) },
+    gathered: { n: 60, skip: 40, foes: [[U, 2.6]], run: n => ({ heavy: n < 56 }) },
     miss: { n: 44, skip: 14, foes: [[U, 14]], run: n => ({ heavy: tap(n, 0) }) },
-    wheel: { n: 40, skip: 40, foes: [[U, 2], [U, 2, 1.6], [U, 1.6, -1.5]], run: n => ({ attack: tap(n, 0) || tap(n, 17), heavy: tap(n, 36) }) },
+    wheel: { n: 40, skip: 8, foes: [[U, 2], [U, 2, 1.6], [U, 1.6, -1.5]], pre: s => { s.player.act = null; s.fight.play('wheel', s.enemies[0]); }, run: () => ({}) },
     rise: { n: 50, skip: 18, foes: [[U, 2]], pre: s => { s.enemies[0].state = 'stagger'; s.enemies[0].t = 9; }, run: n => ({ attack: tap(n, 0), heavy: tap(n, 17) }) },
     block: { n: 26, foes: [[U, 2]], run: n => ({ attack: tap(n, 0) }) },
     parry: { n: 48, skip: 14, foes: [[U, 1.9]], pre: foe('cut'), run: n => ({ parry: tap(n, 31) }) },

@@ -12,7 +12,7 @@ export function place(eye: Eye, p: V3): { x: number; y: number; out: boolean; tu
   const w = Math.max(0.05, Math.abs(z)), nx = (q[0] * x - q[8] * w) / w, ny = (q[5] * y - q[9] * w) / w;
   if (z < 0 && Math.abs(nx) < 0.92 && Math.abs(ny) < 0.86) return { x: 0.5 + nx / 2, y: 0.5 - ny / 2, out: false, turn: 0 };
   // Behind you reads as the foot of the screen, whatever the camera's pitch.
-  const a = z >= 0 ? Math.atan2(-w, x) : Math.atan2(ny, nx); return { x: 0.5 + Math.cos(a) * 0.41, y: 0.5 - Math.sin(a) * 0.36, out: true, turn: -a };
+  const a = z >= 0 ? Math.atan2(-w, x) : Math.atan2(ny, nx); return { x: 0.5 + Math.cos(a) * 0.435, y: 0.5 - Math.sin(a) * 0.39, out: true, turn: -a };
 }
 /** Metres from the feet to just over the head, and to the middle of the chest. */
 const HEAD = { umbra: 2.1, brute: 2.95, archer: 2.05, hound: 1.2 } as const, CHEST = { umbra: 1.25, brute: 1.9, archer: 1.25, hound: 0.65 } as const;
@@ -57,7 +57,7 @@ export class Cues {
       if (near && this.was.get(e.id) !== e.last) { this.told[bad ? 'dodge' : 'parry']++; this.was.set(e.id, e.last); } if (!up && !wary) continue;
       const o = at0(e), m = this.pool[n++], at = place(eye, { x: o.x, y: o.y + HEAD[e.spawn.kind], z: o.z }), u = near ? near.u : e.seen;
       const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' soon' : ''}${up && !at.out && this.told[bad ? 'dodge' : 'parry'] > 5 ? ' known' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
-      put(m.el, at.x, at.y); m.el.style.setProperty('--turn', `${at.turn.toFixed(2)}rad`); m.el.style.setProperty('--u', u.toFixed(2)); m.ring.setAttribute('r', (13 + 24 * (1 - u)).toFixed(1));
+      put(m.el, at.x, at.out ? at.y : Math.max(at.y, 104 / innerHeight)); m.el.style.setProperty('--turn', `${at.turn.toFixed(2)}rad`); m.el.style.setProperty('--u', u.toFixed(2)); m.ring.setAttribute('r', (13 + 24 * (1 - u)).toFixed(1));
       const teach: boolean = up && !taught && this.told[bad ? 'dodge' : 'parry'] <= 5, does = bad ? 'dodge' : 'parry', key = teach ? label(does) : '', text = teach ? key + (bad ? 'Dodge' : 'Parry') : '';
       taught ||= teach; if (m.key.textContent !== text) m.key.replaceChildren(...(text ? [h('kbd', {}, key), bad ? 'Dodge' : 'Parry'] : []));
     }
@@ -78,7 +78,7 @@ export class Cues {
     for (const e of of) {
       let p = this.plates.find(q => q.id === e.id); const K = T.enemy[e.spawn.kind], want = HEAD[e.spawn.kind] * stoop(e); const fresh = !p; if (!p) { p = this.plates.find(q => !q.id)!; p.id = e.id; p.up = want; }
       p.up += (want - p.up) * (1 - Math.exp(-dt * 9)); const o = at0(e), at = place(eye!, { x: o.x, y: o.y + p.up, z: o.z }), broken = e.state === 'broken', text = e === end ? 'finish' : broken ? 'broken' : '';
-      const cls = `foe${at.out ? '' : ' on'}${broken ? ' broken' : ''}${e === end ? ' end' : ''}${fresh ? ' new' : ''}`; if (cls !== p.cls) p.el.className = p.cls = cls; put(p.el, at.x, at.y);
+      const cls = `foe${at.out ? '' : ' on'}${broken ? ' broken' : ''}${e === end ? ' doom' : ''}${fresh ? ' new' : ''}`; if (cls !== p.cls) p.el.className = p.cls = cls; put(p.el, at.x, Math.max(at.y, 40 / innerHeight));
       const st = p.el.style; st.setProperty('--v', `${(e.hp / K.hp * 100).toFixed(1)}%`); st.setProperty('--p', `${((broken ? 1 - e.t / T.broken : 1 - Math.max(0, e.poise) / K.poise) * 50).toFixed(1)}%`);
       const key = text === 'finish' ? label('attack') : ''; if (p.text !== text + key) { p.text = text + key; p.word.replaceChildren(...(text === 'finish' ? [h('kbd', {}, key), 'Finish'] : text ? ['Broken'] : [])); }
     }
