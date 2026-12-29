@@ -27,6 +27,12 @@ describe('Nimrod', () => {
   it('throws off whoever hesitates on the body, and keeps what was torn', () => {
     const { s, g } = until(g => g.ride?.id === 'flay' && g.ride.step === 2); expect(g.wounds.wristL + g.wounds.wristR).toBeGreaterThan(0); run(s, K.answer + 0.3); expect(g.ride).toBeNull(); expect(s.player.hp).toBeGreaterThan(0); expect(Math.max(g.cuts.L, g.cuts.R)).toBeGreaterThan(0); run(s, 0.5); expect(s.player.p.y).toBeGreaterThan(-1);
   });
+  it('leaves nobody inside a hand that lies down on a dodge', () => {
+    for (const mark of ['stuck', 'pinned'] as const) for (let k = 0; k < 24; k++) {
+      const { s, g } = until(g => g.act?.mark === mark && g.act.t === 0, 1 + k % 3), P = s.player, l = g.frame[g.act!.hand], r = 0.4 + k % 4 * 1.1, w = g.world({ x: l.p.x + Math.cos(k * 0.8) * r, y: 0.05, z: l.p.z + Math.sin(k * 0.8) * r });
+      P.p = w; P.state = 'dodge'; run(s, 0.6); if ((P.state as string) === 'dead') continue; const q = P.p; expect(s.world.blocked(q.x, q.y + 0.5, q.z, 0.1, 1), `${mark} ${k}: ${q.x}, ${q.y}, ${q.z}`).toBe(false);
+    }
+  }, 60000);
   it('gives back the foot of the tower to whoever falls from it', () => { const { s, g } = until(g => g.phase === 'babel' && g.pt > 9); s.player.p = { x: 60, y: 10, z: 0 }; s.player.state = 'air'; run(s, 6); expect(s.deaths).toBeGreaterThan(0); expect(g.phase).toBe('babel'); expect(s.player.hp).toBeGreaterThan(0); });
   it('builds a ramp a runner can climb', () => { for (let i = 1; i < RAMP.length; i++) expect(RAMP[i].p.y - RAMP[i - 1].p.y).toBeLessThan(0.45); let w = 0; for (const s of RAMP) { w = s.gap ? w + 1 : 0; expect(w * STRIDE).toBeLessThan(6); } });
   it('keeps his arms joined to him', () => { until(g => { for (const h of HANDS) { const a = shoulderOf(g.frame, h), e = elbowOf(g.frame, h), w = wristOf(g.frame[h]), d = (p: typeof a, q: typeof a) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); for (const n of [d(a, e) / N.size.upper, d(e, w) / N.size.fore]) { expect(n).toBeGreaterThan(0.9); expect(n, `${g.phase} ${g.act?.kind} ${h}`).toBeLessThan(1.75); } } return g.won; }); });
