@@ -56,7 +56,7 @@ function lake(r: Rand, m: Matter, art: Carved) {
   const plain = new Mesh(far, top); plain.receiveShadow = true; plain.renderOrder = 2; g.add(plain, mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(0, -46, 0), m.deep, false));
   // "Some prone are lying, others stand erect, / This with the head, and that one with the soles; / Another, bow-like, face to feet inverts" (34.13-15)
   const near2: { o: Object3D; z: number }[] = [], pale = deadStuff(), FOLD: [number, number, number][] = [[0.1, 0, 0.12], [0.75, 0.15, 0.12], [0.3, 1.25, 0.12], [0.05, 0.05, 0.02]], Q = new Quaternion(), M = new Matrix4(), S = new Vector3(), P = new Vector3();
-  void art.ready.then(() => art.dead.forEach(geo => { for (let z0 = 42; z0 < SHORE - 4; z0 += 58) { const n = 22, im = new InstancedMesh(geo, pale, n); let c = 0; for (let i = 0; i < n; i++) {
+  void art.ready.then(() => art.dead.forEach(geo => { for (let z0 = 42; z0 < SHORE - 4; z0 += 58) { const n = 17, im = new InstancedMesh(geo, pale, n); let c = 0; for (let i = 0; i < n; i++) {
     const z = z0 + r() * Math.min(58, SHORE - 4 - z0), x = (r() - 0.5) * (r() < 0.6 ? 36 : 80); if (holes(z)) continue; Q.setFromAxisAngle(P.set(0, 1, 0), r() * 6.28); const way = r(); if (way < 0.5) Q.multiply(new Quaternion().setFromAxisAngle(P.set(1, 0, 0), (r() < 0.5 ? 1 : -1) * (1.3 + r() * 0.4))); else if (way < 0.75) Q.multiply(new Quaternion().setFromAxisAngle(P.set(1, 0, 0.2).normalize(), Math.PI - 0.3 + r() * 0.6));
     const s = 1.05 + r() * 0.3, y = way < 0.5 ? -0.42 - r() ** 1.8 * 1.8 : -1.1 * s - r() ** 2 * 1.4; im.setMatrixAt(c++, M.compose(P.set(x, y, z), Q, S.setScalar(s))); } im.count = c; im.computeBoundingSphere(); near2.push({ o: im, z: z0 + 29 }); g.add(im); } }));
   g.userData.dead = near2;
@@ -186,7 +186,7 @@ const UP = new Vector3(0, 1, 0);
 
 interface Air { fog: number; dens: number; hemi: number; sun: number; lamp: number; tint: number }
 const AIR: Record<string, Air> = {
-  lake: { fog: 0x22313c, dens: 0.0052, hemi: 1.5, sun: 5.4, lamp: 0, tint: 0x9fc4dc },
+  lake: { fog: 0x22313c, dens: 0.0052, hemi: 1.5, sun: 5.4, lamp: 13, tint: 0x9fc4dc },
   rift: { fog: 0x1b3140, dens: 0.017, hemi: 5.2, sun: 3.8, lamp: 22, tint: 0x9fd0e6 },
   pit: { fog: 0x0c151d, dens: 0.011, hemi: 3.4, sun: 2.4, lamp: 72, tint: 0x9fc4dc },
   hollow: { fog: 0x2c3f4b, dens: 0.0058, hemi: 6.12, sun: 4.16, lamp: 82.8, tint: 0xa9c6d8 },

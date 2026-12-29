@@ -58,7 +58,7 @@ export function iceStuff(plain = false) {
   })().toVar();
   const bump = Fn(() => { const w = sides(n0, 8), g = relief(S, P.div(1.9), w).mul(mix(0.25, 1.1, look.w)), q = noise(P.xz.mul(0.11).add(P.yy.mul(0.17))); return g.add(vec3(q.r.sub(0.5), 0, q.g.sub(0.5)).mul(0.28)); })(), track = surfaceAt(positionWorld.xz).y.oneMinus().clamp(0, 1).mul(look.w).mul(n0.y.max(0));
   const dry = plain ? float(1) : ramp(0, 0.13, P.y.add(noise(P.xz.mul(0.9)).r.sub(0.5).mul(0.14)));   // what lies under the lake's face is the lake's
-  m.colorNode = vec4(mix(look.xyz.mul(0.35), vec3(0.72, 0.8, 0.87), look.w).mul(track.mul(0.45).oneMinus()).mul(dry), 1); m.emissiveNode = look.xyz.mul(look.w.oneMinus()).mul(B.r.mul(0.7).add(0.3)).mul(dry); m.specularIntensity = 0.6; m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.26), float(0.9), look.w); m.metalnessNode = float(0); m.ior = 1.31; m.aoNode = B.r; shaded(m, B.g); return calm(m);
+  m.colorNode = vec4(mix(look.xyz.mul(0.35), vec3(0.72, 0.8, 0.87), look.w).mul(track.mul(0.45).oneMinus()).mul(dry), 1); m.emissiveNode = look.xyz.mul(look.w.oneMinus()).mul(B.r.mul(0.7).add(0.3)).mul(dry); m.specularIntensity = 0.35; m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.26), float(0.9), look.w); m.metalnessNode = float(0); m.ior = 1.31; m.aoNode = B.r; shaded(m, B.g); return calm(m);
 }
 
 /** The lake: black glass with the winter's cracks in it at several depths, snow driven over it in long tongues, and whatever stands beneath, bent and going dark with depth. */
