@@ -31,7 +31,7 @@ describe('gluttony', () => {
     expect(G.stubs.length).toBeGreaterThanOrEqual(4); expect(G.earth.length).toBeGreaterThanOrEqual(4);
     for (const [x, z] of G.earth) expect(Math.hypot(x, z - G.beast)).toBeGreaterThanOrEqual(10);
     const a = gluttony.guardians![0]; if (a.kind !== 'cerberus') throw new Error('no dog');
-    for (const s of gluttony.solids) if (Math.abs(s.c.x - a.p.x) + s.h.x < 26 && Math.abs(s.c.z - G.nave.z) + s.h.z < 26) expect(s.c.y - s.h.y, s.id).toBeLessThan(a.p.y);
+    for (const s of gluttony.solids) if (Math.abs(s.c.x - a.arena.c.x) < a.arena.h.x && Math.abs(s.c.z - a.arena.c.z) < a.arena.h.z) expect(s.c.y - s.h.y, s.id).toBeLessThan(a.p.y);
     for (const e of gluttony.enemies) expect(Math.hypot(e.p.x - a.p.x, e.p.z - a.p.z), e.id).toBeGreaterThan(30);
   });
   it('keeps the grate down until all three throats are quiet', () => {

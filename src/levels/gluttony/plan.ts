@@ -18,7 +18,7 @@ export const G = {
   beast: -7,
   /** Mounds of earth, and pillar stubs at least 8 m apart, as offsets from the nave's centre. */
   earth: [[-8, 19], [8, 19], [7, -21], [-15, -21], [17, -20]],
-  stubs: [[0, 13], [-10, 6], [10, 4], [-10, -9], [10, -13]],
+  stubs: [[2.8, 13], [-10, 6], [10, 4], [-10, -9], [10, -13]],
   /** The field of shades. */
   shades: { y: 1, near: -339, far: -412, half: 34 },
   ciacco: v(3.4, 1, -369),
