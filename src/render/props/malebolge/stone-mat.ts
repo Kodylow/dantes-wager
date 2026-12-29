@@ -1,17 +1,21 @@
-import { Color, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
-import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionWorld, select, sin, smoothstep, sqrt, step, time, transformNormalToView, uniform, vec2, vec3, vertexColor } from 'three/tsl';
+import { Color, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
+import { DEPTH, DIKE, dikeTop, DITCH, FIRST } from '../../../levels/malebolge/layout.ts';
+import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionWorld, select, sin, smoothstep, sqrt, step, time, transformNormalToView, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
 
 /** The level's key light, for the engraver's hatching: lines thicken where a face turns from it. */
 const KEY = uniform(new Vector3(-0.55, 0.7, 0.35).normalize());
 /** Antialiased dark line where `d` (distance to a line, in metres) is under `w`; fades before it can shimmer. */
 const ink: any = Fn(([d, w]: any) => { const f = fwidth(d).mul(1.2).add(0.0005); return smoothstep(w.add(f), w.sub(f), d).mul(smoothstep(0.35, 0.08, f.div(w.mul(4)).mul(0.35))); });
 
+/** What each ditch throws on its own walls: colour, strength, and the height above the bed where it starts. There are no real lights here. */
+const THROW: [number, number, number][] = [[0x5a6a86, 0.5, 0], [0x8c8a1e, 1.5, 4], [0xb8501c, 0.8, 0], [0x3f7f96, 0.65, 0], [0xff4a12, 2.6, 4], [0xb08a3a, 0.55, 0], [0x3f7a48, 0.6, 0], [0xff8a2a, 1.3, 0], [0x9c2222, 1.0, 0], [0xa39a4e, 0.7, 0]];
+const throws = uniformArray(THROW.map(([c, k]) => { const q = new Color(c); return new Vector4(q.r * k, q.g * k, q.b * k, 0); })), beds = uniformArray(THROW.map(([, , h], i) => dikeTop(i) - DEPTH + h));
 let rock: MeshStandardNodeMaterial | null = null;
 /** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
 export function stoneMaterial() {
   if (rock) return rock;
   const m = rock = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0.05, flatShading: true }), aux: any = attribute('aux', 'vec4');
-  m.colorNode = Fn(() => {
+  const stone: any = Fn(() => {
     const p: any = positionWorld, n: any = normalWorldGeometry, wear = aux.x, climb = aux.y, course = aux.z, deep = aux.w;
     const up = smoothstep(0.6, 0.9, n.y), wide = mx_noise_float(p.mul(0.23)).mul(0.5).add(0.5), fine = mx_noise_float(p.mul(2.7)).mul(0.5).add(0.5);
     const c: any = vertexColor().rgb.mul(mix(0.6, 1.3, wide)).mul(mix(0.75, 1.2, fine)).toVar();
@@ -43,6 +47,13 @@ export function stoneMaterial() {
     // The ditches swallow light.
     c.mulAssign(mix(1, 0.42, smoothstep(2, 20, deep)));
     return c;
+  })().toVar();
+  m.colorNode = stone;
+  m.emissiveNode = Fn(() => {
+    const p: any = positionWorld, n: any = normalWorldGeometry, t: any = float(FIRST + 1.5).sub(p.z), i: any = clamp(floor(t.div(DITCH + DIKE)), 0, 9).toInt();
+    const inn = step(0, t).mul(step(t.sub(floor(t.div(DITCH + DIKE)).mul(DITCH + DIKE)), DITCH + 3)).mul(step(p.z, FIRST + 1.5)).mul(smoothstep(-470, -380, p.x)).mul(smoothstep(170, 80, p.x)), up: any = p.y.sub((beds as any).element(i));
+    const waver = mx_noise_float(vec3(p.x.mul(0.12), time.mul(0.35), p.z.mul(0.12))).mul(0.35).add(0.85), reach = up.max(0).div(5.5).negate().exp().mul(step(-2.5, up));
+    return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
   return m;

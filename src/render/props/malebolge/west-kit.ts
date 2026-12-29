@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Sphere, SphereGeometry, Vector2, Vector3 } from 'three/webgpu';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, LatheGeometry, LOD, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Sphere, SphereGeometry, Vector2, Vector3, Object3D } from 'three/webgpu';
 import { attribute, cameraPosition, cos, mx_noise_float, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, normalView, time, transformNormalToView, uv, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -88,3 +88,9 @@ export const lick = (p: N, h: N, ph: N, amp: N): N => p.add((vec3((sin(clock.mul
 export const poolLook = (hex: number, k: number) => once(`pool${hex}|${k}`, () => { const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }), r = (uv() as N).sub(0.5).length().mul(2); m.colorNode = vec3(...new Color(hex).toArray()); m.opacityNode = (smoothstep(1, 0, r) as N).pow(2).mul(k); return m; });
 export const pool = (hex: number, size: number, k = 0.5) => { const q = new Mesh(new PlaneGeometry(size, size).rotateX(-Math.PI / 2), poolLook(hex, k)); q.renderOrder = 1; return q; };
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number, r: V = [0, 0, 0]) => tint(new BoxGeometry(w, h, d).rotateX(r[0]).rotateY(r[1]).rotateZ(r[2]).translate(x, y, z), hex);
+/** Draw a prop only while the camera is within `far` metres of it, and let it cast shadows only within `near`. */
+export const within = (far: number, make: (rand: () => number) => Object3D, near = 0) => (rand: () => number): Object3D => {
+  const o = make(rand), l = new LOD(), quiet = (q: Object3D) => { q.traverse(m => { m.castShadow = false; }); return q; };
+  if (near) { l.addLevel(o, 0); l.addLevel(quiet(o.clone()), near); } else l.addLevel(quiet(o), 0);
+  l.addLevel(new Object3D(), far); return l;
+};

@@ -97,7 +97,7 @@ export class Demons {
   constructor(who: number[], tool: 'gaff' | 'whip' = 'gaff', shadow = true) {
     this.who = who; this.n = who.length; this.tool = tool; const g = shapes(), flesh = hide('demon', 0.7, 0xff8a50, 0.3, 0xff4a10), count: Record<string, number> = {};
     for (const w of who) { const h = MALEBRANCHE[w].head; this.slot.push(count[h] = (count[h] ?? -1) + 1); }
-    const add = (k: string, n: number) => { const i = this.m[k] = many(g[k], flesh, n, shadow); this.root.add(i); };
+    const add = (k: string, n: number) => { const i = this.m[k] = many(g[k], flesh, n, shadow && !(k in count) && !k.startsWith('arm')); this.root.add(i); };
     for (const k of ['body', 'armR', 'armL', 'wiR', 'wiL', 'woR', 'woL', tool]) add(k, this.n);
     add('leg', this.n * 2); for (const h in count) add(h, count[h] + 1);
     who.forEach((w, i) => { const c = new Color(MALEBRANCHE[w].tint); for (const k in this.m) { if (k === tool) continue; if (k === 'leg') { this.m.leg.setColorAt(i * 2, c); this.m.leg.setColorAt(i * 2 + 1, c); } else if (k in count) { if (k === MALEBRANCHE[w].head) this.m[k].setColorAt(this.slot[i], c); } else this.m[k].setColorAt(i, c); } });

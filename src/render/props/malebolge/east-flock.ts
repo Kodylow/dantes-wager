@@ -32,8 +32,8 @@ export function flock(): Object3D {
   };
   const parade = (i: number): Goal => {
     const t = clock, up = clamp((t - 4.4 - i * 0.12) / 1.6, 0, 1), face = { x: BRIDGE, z: MID + 4.6 };
-    if (i === CODA) return { x: BRIDGE - 0.2, y: TOP, z: MID + 0.2 - 1.2 * (1 - up), air: 1 - up, face, arm: t > 14 ? 0.5 : 0 };
-    const a = -1.28 + (i > CODA ? 10 : i) / 10 * 2.56, rad = 6.4 + (i % 2) * 1.1, g: Goal = { x: BRIDGE - 0.4 + Math.sin(a) * rad * 1.35, y: TOP, z: MID + 3.4 - Math.cos(a) * rad * 0.92, air: 0, face, arm: -0.75 * clamp(1 - (t - 14) / 2, 0, 1) - 0.15 * hash(i) };
+    if (i === CODA) return { x: BRIDGE - 0.2, y: TOP, z: MID - 0.6 - 1.2 * (1 - up), air: 1 - up, face, arm: t > 14 ? 0.5 : 0 };
+    const k = i > CODA ? 9.6 : i, g: Goal = { x: BRIDGE - 8.2 + k * 1.72, y: TOP, z: MID - 1.5 - (k % 2) * 1.6 - Math.abs(k - 4.8) * 0.05, air: 0, face, arm: -0.75 * clamp(1 - (t - 14) / 2, 0, 1) - 0.15 * hash(i) };
     if (up < 1) { g.y = TOP - 5 * (1 - ease(up)) + Math.sin(up * Math.PI) * 2.6; g.z -= 3 * (1 - up); g.air = 1 - up * up; g.quick = 9; }
     if (t > 33 && i < 6) { g.x = BRIDGE - 15 - i * 3.6 - (t - 33) * 1.5; g.z = MID + (i % 2 ? 2.4 : -2.4); g.face = undefined; g.yaw = Math.PI / 2; g.arm = 0; g.quick = 20; }
     return g;
@@ -52,8 +52,8 @@ export function flock(): Object3D {
       return { x: -58 + Math.cos(a) * 1.0, y: Math.max(TOP - 2 - u * u * 13 - sink * 1.6, PITCH_Y - 2.4), z: MID + 21 + Math.sin(a) * 1.0, air: 1, face: { x: -58, z: MID + 21 }, arm: -0.8, quick: 14 };
     }
     const k = i - 2, a = k / 10;
-    if (t < 10) return { x: -44 - (k % 5) * 2.4, y: TOP, z: MID + 5.6 - Math.floor(k / 5) * 2.2, air: 0, face: { x: -58, z: MID + 21 }, arm: -0.3 * hash(i) };
-    if (t < 15) return { x: -51.5 + (k % 5) * 2.1, y: TOP + Math.max(0, t - 12 - a) * 1.2, z: MID + 5 - (k % 4) * 2.7, air: clamp((t - 11.4 - a * 2) / 1.2, 0, 1), face: { x: -60, z: MID }, arm: -0.6 };
+    if (t < 10) return { x: -40 - (k % 5) * 2, y: TOP + (k > 6 ? (k - 6) * 1.9 : 0), z: MID + 5.4 - Math.floor(k / 5) * 2.4, air: k > 6 ? 1 : 0, face: { x: -58, z: MID + 21 }, arm: -0.3 * hash(i) };
+    if (t < 15) return { x: -51 + (k % 5) * 2.1, y: TOP + Math.max(0, t - 12 - a) * 1.2, z: MID + 5 - (k % 4) * 2.7, air: clamp((t - 11.4 - a * 2) / 1.2, 0, 1), face: { x: -60, z: MID }, arm: -0.6 };
     const u = clamp((t - 15) / 4, 0, 1); return { x: -26 - k * 1.1 - ease(u) * 25, y: TOP + 3 + (k * 7 % 5) * 1.25, z: MID - 6 + k * 1.35, air: 1, yaw: Math.PI / 2, arm: -0.9, quick: 12 };
   };
   /** A wheel of wings round whoever runs: low past the shoulders, high over the camera, ahead to cut across. */
@@ -76,7 +76,7 @@ export function flock(): Object3D {
       const P = sim.player; if (P.vel.x < -2) dirX += (-1 - dirX) * dt * 2; else if (P.vel.x > 2) dirX += (1 - dirX) * dt * 2; heroX = P.p.x; heroZ = P.p.z;
       // Once the guardian wakes he brings his own ten; this company keeps only the scenes.
       const g = (sim as unknown as { guardians?: { spec: { kind: string }; state: string }[] }).guardians;
-      root.visible = !((next === 'escort' || next === 'hunt') && g?.some(b => b.spec.kind === GUARD.kind)) && (!!cut || Math.abs(P.p.z - MID) < 130);
+      root.visible = !((next === 'escort' || next === 'hunt') && g?.some(b => b.spec.kind === GUARD.kind)) && (!!cut || Math.abs(P.p.z - MID) < 80);
       if (!root.visible) { phase = next; return; }
     }
     const jump = next !== phase; if (jump) { clock = 0; phase = next; } clock += dt;

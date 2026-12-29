@@ -48,7 +48,7 @@ export function flatterers(rand: Rand): Object3D {
 }
 function flameMaterial() {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }), y = positionGeometry.y.div(0.62).clamp(0, 1), n = mx_noise_float(positionWorld.mul(4).sub(vec3(0, clock.mul(3.2), 0)));
-  m.positionNode = positionGeometry; const rim = normalWorld.y.abs().oneMinus();
+  const rim = normalWorld.y.abs().oneMinus();
   m.colorNode = mix(color(0xffb050), color(0xe02a08), y.pow(0.7)).mul(1.5); m.opacityNode = float(1).sub(y).pow(1.1).mul(n.mul(0.9).add(0.75)).mul(rim.mul(0.5).add(0.4)).clamp(0, 1); return m;
 }
 /** Ditch 3. Round fonts, "all of one size", soles on fire "from heel to point" (19.13-30). One holds water. */

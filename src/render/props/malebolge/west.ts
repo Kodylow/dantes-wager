@@ -1,12 +1,13 @@
 import type { PropSet } from '../types.ts';
 import * as low from './west-low.ts';
 import * as deep from './west-deep.ts';
-/** Set dressing models: ditches 6-10 and the brink of the well. */
+import { within } from './west-kit.ts';
+/** Set dressing models: ditches 6-10 and the brink of the well. Each is drawn only near its own ditch. */
 export const west: PropSet = {
-  'malebolge:procession': low.procession, 'malebolge:friar': low.friar, 'malebolge:staked': low.staked,
-  'malebolge:serpents': low.serpents, 'malebolge:coil': low.coil, 'malebolge:phoenix': low.phoenix, 'malebolge:runners': low.runners, 'malebolge:darkness': low.darkness,
-  'malebolge:fireflies': low.fireflies, 'malebolge:flame': low.flame, 'malebolge:horned-flame': low.horned,
-  'malebolge:killing-floor': deep.killingFloor, 'malebolge:falchion': deep.falchion, 'malebolge:banner': deep.banner, 'malebolge:divided': deep.divided, 'malebolge:cask': deep.cask,
-  'malebolge:sick': deep.sick, 'malebolge:adam': deep.adam, 'malebolge:coins': deep.coins, 'malebolge:false-gate': deep.gate, 'malebolge:plague': deep.plague,
-  'malebolge:false-well': deep.falseWell, 'malebolge:true-well': deep.trueWell, 'malebolge:giant': deep.giant, 'malebolge:dusk': deep.dusk,
+  'malebolge:procession': within(75, low.procession, 40), 'malebolge:friar': within(50, low.friar, 30), 'malebolge:staked': within(45, low.staked, 25),
+  'malebolge:serpents': within(62, low.serpents), 'malebolge:coil': within(45, low.coil, 25), 'malebolge:phoenix': within(60, low.phoenix), 'malebolge:runners': within(62, low.runners, 30), 'malebolge:darkness': within(90, low.darkness),
+  'malebolge:fireflies': within(95, low.fireflies), 'malebolge:flame': within(130, low.flame), 'malebolge:horned-flame': within(130, low.horned),
+  'malebolge:killing-floor': within(75, deep.killingFloor), 'malebolge:falchion': within(90, deep.falchion, 45), 'malebolge:banner': within(75, deep.banner, 40), 'malebolge:divided': within(52, deep.divided), 'malebolge:cask': within(45, deep.cask, 25),
+  'malebolge:sick': within(55, deep.sick, 26), 'malebolge:adam': within(50, deep.adam, 25), 'malebolge:coins': within(35, deep.coins), 'malebolge:false-gate': within(60, deep.gate, 30), 'malebolge:plague': within(70, deep.plague),
+  'malebolge:false-well': within(80, deep.falseWell, 30), 'malebolge:true-well': within(50, deep.trueWell, 25), 'malebolge:giant': within(190, deep.giant), 'malebolge:dusk': within(170, deep.dusk),
 };

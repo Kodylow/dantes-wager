@@ -23,7 +23,7 @@ export function vista(stones: Solid[]): Soup[] {
       const ruin = Math.floor(smooth(0.55, 0.85, noise(x * 0.07, n * 3.1, 8) + hash(Math.round(x / 5), n, 9) * 0.12) * 5) * 1.9 + (end ? 5 : 0) + (busy(x, za, zb, 13) ? 9 : 0), top = dy > -2;                // stretches have fallen in
       return o.vert(x + (end ? 0 : (hash(j, Math.round(x), n) - 0.5) * 1.1), y + dy - (top ? ruin : 0) + (top ? 0 : (hash(Math.round(x), n, j) - 0.5) * 0.8), za + dz - b + (Math.abs(dy) > 0.5 ? k : k * 0.35), C, e * 0.7, 0, 0, Math.max(0, -dy - 1));
     }); } run = []; };
-    for (let x = WEST - FAR; x <= EAST + FAR; x += Math.abs(bend(x)) > 60 ? 6.5 : 3.4) { if (busy(x, za, zb, 1.5)) flush(); else run.push(x); } flush();
+    for (let x = WEST - FAR; x <= EAST + FAR; x += Math.abs(bend(x)) > 60 ? 9 : x > 80 || x < -380 ? 6 : 4.4) { if (busy(x, za, zb, 1.5)) flush(); else run.push(x); } flush();
   }
   // Ditch beds, a little below the playable ones, so nothing opens on empty air.
   for (let n = 1; n <= 10; n++) if (n !== 2 && n !== 5) { const za = zOf(n) + DITCH + 3, y = dikeTop(n - 1) - DEPTH - 1.6; for (let x = WEST - FAR; x < EAST + FAR; x += 14) pick(x).grid(1, 4, (a, j) => { const X = x + a * 14, z = za - j * 9 - bend(X); return pick(x).vert(X, y + (noise(X * 0.2, n, z * 0.2) - 0.5) * 1.8, z, [0.07, 0.068, 0.068], 0, 0, 0, 0); }, false); }

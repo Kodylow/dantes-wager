@@ -10,18 +10,20 @@ import { bend, vista } from './stone-vista.ts';
 /** Iron, not brown: "wholly of stone and of an iron colour" (18.2). */
 const TINT: Record<string, readonly number[]> = { rock: [0.125, 0.128, 0.142], masonry: [0.165, 0.16, 0.158], marble: [0.33, 0.325, 0.315], earth: [0.078, 0.074, 0.072], iron: [0.09, 0.095, 0.105] };
 /** Grid lines across a side of half-length h: tight at the edges, coarse between. */
-function lines(h: number, cell: number) {
+function lines(h: number, cell: number, far = false) {
+  if (far) { const n = Math.max(1, Math.round(2 * h / 7)); return Array.from({ length: n + 1 }, (_, i) => -h + 2 * h * i / n); }
   const e = h > 0.8 ? [0, 0.13, 0.42] : [0, Math.min(0.13, h * 0.4)], a = e.map(x => -h + x), b = e.map(x => h - x).reverse(), i = a[a.length - 1], j = b[0], n = Math.max(1, Math.round((j - i) / cell)), m: number[] = [];
   for (let k = 1; k < n; k++) m.push(i + (j - i) * k / n); return [...a, ...m, ...b];
 }
 const inside = (s: Solid, x: number, y: number, z: number, m = 0) => { if (Math.abs(y - s.c.y) > s.h.y + m) return false; const dx = x - s.c.x, dz = z - s.c.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw); return Math.abs(dx * c - dz * n) <= s.h.x + m && Math.abs(dx * n + dz * c) <= s.h.z + m; };
 
-function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[]) {
+/** One solid. `far` gives the same rock in a tenth of the triangles, without holds or rubble. */
+function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = false) {
   const { x: hx, y: hy, z: hz } = s.h, H = hy * 2, top = s.c.y + hy, bot = s.c.y - hy, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), small = Math.min(hx, hz);
   const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb ? 1 : 0, course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
   const held = near.some(q => q !== s && Math.abs(q.c.y + q.h.y - bot) < 0.7 && inside(q, s.c.x, q.c.y, s.c.z, 0.3)), keel = H < 4 && !held && small >= 1 && skin !== 'earth' ? Math.min(3, small * 1.1) : 0;
-  const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.15 : 0.85, gx = lines(hx, cell), gz = lines(hz, cell);
-  const gy: number[] = [0]; for (let d = 0.13, st = 0.24; d < H; d += st, st = Math.min(st * 1.6, small > 20 ? 4 : small > 6 ? 2.8 : 2.2)) gy.push(d); if (H - gy[gy.length - 1] < 0.1) gy.pop(); gy.push(H);
+  const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.15 : 0.85, gx = lines(hx, cell, far), gz = lines(hz, cell, far);
+  const gy: number[] = [0]; for (let d = far ? 0.5 : 0.13, st = far ? 3 : 0.24; d < H; d += st, st = Math.min(st * 1.6, far ? 7 : small > 20 ? 4 : small > 6 ? 2.8 : 2.2)) gy.push(d); if (H - gy[gy.length - 1] < 0.1) gy.pop(); gy.push(H);
   // How far a point is pushed in from the box: lips are chipped, beds jut and recede, and old piers are gnawed thin far below.
   const inset = (x: number, d: number, z: number) => {
     const y = top - d, lip = smooth(0.5, 0, d), chip = Math.max(0, noise(x * 1.7, y * 0.8 + 9, z * 1.7) - 0.42) * 0.62, bed = Math.floor((y + noise(x * 0.3, 0, z * 0.3) * 1.1) * 1.6);
@@ -45,6 +47,8 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[]) {
     if (H < 12) o.grid(1, 1, (i, j) => put(i ? hx : -hx, dn[nv], j ? hz : -hz, 0));
   }
   const free = (x: number, y: number, z: number) => !near.some(q => q !== s && inside(q, x, y, z, -0.02));
+  if (H > 20 && small > 5 && !climb && skin === 'rock' && hx > 5) crumble(o, fine, s, id, near, far);
+  if (far) return;
   // Holds: worn, pale, in staggered rows, wherever a hand can go.
   if (climb) for (const [ax, az, half, depth] of [[1, 0, hz, hx], [-1, 0, hz, hx], [0, 1, hx, hz], [0, -1, hx, hz]]) for (let r = 0, y = 0.55; y < Math.min(H, 24) - 0.2; y += 0.62, r++) for (let u = -half + 0.35 + (r % 2) * 0.42; u < half - 0.2; u += 0.86) {
     const r0 = hash(r, Math.round(u * 50), id * 7 + ax * 3 + az), v = u + (r0 - 0.5) * 0.3; if (r0 < 0.22) continue;
@@ -64,15 +68,31 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[]) {
   } }
 }
 const mesh = (g: BufferGeometry, cast = true) => { const m = new Mesh(g, stoneMaterial()); m.castShadow = cast; m.receiveShadow = true; return m; };
-/** Holds and rubble are drawn only near the eye. */
-function nearby(g: BufferGeometry) {
-  const c = g.boundingSphere!.center.clone(), l = new LOD(), m = mesh(g, false); l.position.copy(c); m.position.copy(c).negate(); l.addLevel(m, 0); l.addLevel(new Group(), g.boundingSphere!.radius + 22); return l;
+/** Convex shard from loose points: every face is turned outward from the middle. */
+function shard(o: Soup, v: number[][], faces: number[][], wear: number[], deep: number) {
+  const m = [0, 1, 2].map(i => v.reduce((a, p) => a + p[i], 0) / v.length), k = v.map((p, i) => o.vert(p[0], p[1], p[2], TINT.rock, wear[i], 0, 0, deep));
+  for (const f of faces) for (let i = 1; i + 1 < f.length; i++) { const a = v[f[0]], b = v[f[i]], c = v[f[i + 1]], u = [0, 1, 2].map(j => b[j] - a[j]), w = [0, 1, 2].map(j => c[j] - a[j]); const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], out = n[0] * (a[0] - m[0]) + n[1] * (a[1] - m[1]) + n[2] * (a[2] - m[2]) > 0; o.idx.push(k[f[0]], out ? k[f[i]] : k[f[i + 1]], out ? k[f[i + 1]] : k[f[i]]); }
+}
+/** A dike's long edges, broken: steep spurs shouldering out below the lip, and stumps of an old kerb along it. Neither changes where a foot can stand. */
+function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: boolean) {
+  const top = s.c.y + s.h.y, clear = (x: number, z: number, m: number) => !near.some(q => q !== s && q.c.y + q.h.y > top - 6 && q.c.y - q.h.y < top + 1 && inside(q, x, q.c.y, z, m));
+  for (const e of [-1, 1]) for (let x = s.c.x - s.h.x + 1.5, i = 0; x < s.c.x + s.h.x - 3; i++) {
+    const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 2.4 + a * 5, z = s.c.z + e * s.h.z, m = x + w * (0.3 + b * 0.4), out = 0.5 + c * 1.7, d = 0.35 + b * 1.3, foot = d + 5 + a * 9;
+    if (clear(m, z + e * out, 1.3) && c > 0.18) shard(o, [[x, top - d - a, z - e * 0.4], [m, top - d, z - e * 0.4], [x + w, top - d - c * 1.4, z - e * 0.4], [x + w * 0.25, top - d - 1.8 - a, z + e * out], [x + w * 0.8, top - d - 2.4 - b, z + e * out * 0.8], [x + w * 0.1, top - foot, z - e * 0.5], [x + w * 0.9, top - foot * 0.8, z - e * 0.5]], [[0, 1, 3], [1, 4, 3], [1, 2, 4], [0, 3, 5], [2, 6, 4], [3, 4, 6, 5]], [1, 1, 1, 0.7, 0.7, 0, 0], 1.5);
+    if (!far && a > 0.35) { const l = 0.9 + b * 2.6, h = 0.09 + c * 0.13, z1 = z - e * (0.1 + c * 0.12), z2 = z - e * (0.6 + a * 0.6), x1 = x + b * 0.8; if (clear(x1 + l / 2, z, 0.8)) shard(fine, [[x1, top - 0.1, z1], [x1 + l, top - 0.1, z1], [x1 + l * 0.94, top - 0.1, z2], [x1 + 0.15, top - 0.1, z2], [x1 + 0.12, top + h, z1 - e * 0.05], [x1 + l * 0.9, top + h * 0.75, z1 - e * 0.05], [x1 + l * 0.86, top + h * 0.8, z2 + e * 0.07], [x1 + 0.25, top + h * 0.9, z2 + e * 0.07]], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [0, 0, 0, 0, 0.9, 0.9, 0.6, 0.6], 0); }
+    x += w * (0.7 + c * 0.9);
+  }
+}
+/** Near: everything, with shadows. Far: the coarse cut. Beyond the fog: nothing. */
+function chunk(near: BufferGeometry, far: BufferGeometry) {
+  const { center: c, radius: r } = near.boundingSphere!, l = new LOD(); l.position.copy(c);
+  for (const [m, d] of [[mesh(near), 0], [mesh(far, false), r + 34]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
 export const stone: PropSet = {
   'malebolge:stone': () => {
     const g = new Group(), chunks = new Map<string, [Solid, number][]>();
     STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 23) / 92)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
-    for (const l of chunks.values()) { const o = new Soup(), fine = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2; carve(o, fine, s, i, STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z))); } g.add(mesh(o.build())); if (fine.n) g.add(nearby(fine.build())); }
+    for (const l of chunks.values()) { const o = new Soup(), f = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); carve(o, o, s, i, by); carve(f, f, s, i, by, true); } g.add(chunk(o.build(), f.build())); }
     if (LIES.length) g.add(lies());     return g;
   },
   // The stone prop draws every lie from the shared list; the marker itself has no shape.
