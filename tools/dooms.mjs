@@ -1,18 +1,18 @@
-/** node tools/dooms.mjs [--want wind,fire,water,earth,ice] [--level proving] [--n 18] [--port 53xx] [--out shots] [--w 960]: each wrath of God falling on a crowd in the running game, a strip of moments of each. */
+/** node tools/dooms.mjs [--want wind,fire,water,earth,ice] [--level slaughter] [--n 24] [--port 53xx] [--out shots] [--w 960]: each wrath of God falling on a crowd in the running game, a strip of moments of each. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { openGame, photograph } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, out = opt('out', 'shots'); mkdirSync(out, { recursive: true });
 const { page: p, errors: errs, load, close } = await openGame({ port: +opt('port', 5381), width: +opt('w', 960) });
 /** Seconds after the button, in the game's own time. */
 const AT = { wind: [0.3, 0.44, 0.56, 0.8, 1.15], fire: [0.3, 0.5, 0.75, 1.1, 1.7], water: [0.3, 0.6, 0.95, 1.5, 2.1], earth: [0.3, 0.55, 1, 1.38, 1.6], ice: [0.3, 0.8, 1.1, 1.3, 1.7] };
-if (await load(opt('level', 'proving'))) {
+if (await load(opt('level', 'slaughter'))) {
   await p.waitForFunction(() => { const g = window.__g; g.paused = true; g.frame(1 / 60); g.paused = false; return !g.stage.loading; }, null, { timeout: 120000, polling: 200 });
   for (const want of opt('want', 'wind,fire,water,earth,ice').split(',')) {
-    await p.evaluate(want => {
+    await p.evaluate(([want, N]) => {
       const g = window.__g, s = g.sim, P = s.player; while (s.cutscene) s.endCutscene(); s.level.gifts = { ...s.level.gifts, wrath: want, grace: 100 }; s.arsenal.grace.have = 100; s.rites.dooms.kind = () => want; s.rites.dooms.reset(); for (const b of s.matter.bodies) b.m = 0; s.matter.gust = () => {};
       P.p = { x: 0.5, y: 0, z: 5 }; P.yaw = 0; P.vel.x = P.vel.z = 0; P.state = 'ground'; P.act = null; P.hp = 100; P.ire = 50; for (const w of s.matter.wells) w.m = 0; P.weapon = 'blade'; P.lock = null; g.bot = { think: () => ({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false, look: 0, judge: window.__call }) }; window.__call = false;
-      s.enemies.forEach((e, i) => { const row = Math.floor(i / 5), k = i % 5 - 2; Object.assign(e, { state: 'chase', t: 0, act: null, calm: 0, hp: 194, poise: 150, yaw: Math.PI, pain: null, still: 0, vy: 0, hurled: 0, lifted: 0, spared: false }); e.push.x = e.push.z = 0; e.p = { x: k * 1.6 + (row % 2) * 0.7, y: 0, z: -0.5 - row * 1.9 }; e.home = { ...e.p }; s.arsenal.ails.delete(e.id); }); g.mark(); g.rail.snap(P.p, 0);
+      s.enemies.forEach((e, i) => { if (i >= N) { e.state = 'dormant'; return; } const row = Math.floor(i / 6), k = i % 6 - 2.5; Object.assign(e, { state: 'chase', t: 0, act: null, calm: 0, hp: e.common ? 36 : 194, poise: 150, lost: [], yaw: Math.PI, pain: null, still: 0, vy: 0, hurled: 0, lifted: 0, spared: false }); e.push.x = e.push.z = 0; e.p = { x: k * 1.6 + (row % 2) * 0.7, y: 0, z: 0.5 - row * 1.8 }; e.home = { ...e.p }; s.arsenal.ails.delete(e.id); }); g.mark(); g.rail.snap(P.p, 0);
       for (let i = 0; i < 40; i++) { s.fight.token = 99; for (const e of s.enemies) if (!e.act) { e.p.x = e.home.x; e.p.z = e.home.z; } g.rail.yaw = 0.25; g.frame(1 / 60); } window.__call = true; window.__t0 = s.time;
-    }, want);
+    }, [want, +opt('n', 24)]);
     for (const [i, t] of AT[want].entries()) {
       await p.evaluate(async t => { const g = window.__g, s = g.sim; for (let k = 0; k < 400 && s.time - window.__t0 < t; k++) { s.fight.token = 99; g.frame(1 / 60); if (s.player.state === 'ask') window.__call = false; } await new Promise(requestAnimationFrame); }, t);
       writeFileSync(`${out}/doom-${want}-${i}.png`, await photograph(p, 'png'));

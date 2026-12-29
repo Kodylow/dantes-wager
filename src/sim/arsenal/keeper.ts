@@ -197,8 +197,8 @@ export class Rites implements Keeper {
     const s = this.s, P = s.player, A = P.ask!; A.t += DT; P.vel.x *= 0.8; P.vel.z *= 0.8; if (A.foe) { const e = s.enemies.find(q => q.id === A.foe); if (e) { e.state = 'held'; } }
     if (!A.let && A.t >= DOOM.at) { A.let = true; this.dooms.let(A.kind!, P.p, P.yaw, A.foe); } if (A.t >= DOOM.dur) { P.ask = null; s.set('ground'); }
   }
-  gain(what: 'parry' | 'evade' | 'spare' | 'kill' | 'finish') {
-    if (what === 'kill' && this.dooms.live.length) { this.arsenal.grace.gain('swept'); return; } this.arsenal.grace.gain(what, this.arsenal.of('hero').has('dread')); }
+  gain(what: 'parry' | 'evade' | 'spare' | 'kill' | 'finish' | 'common') {
+    if ((what === 'kill' || what === 'common') && this.dooms.live.length) { this.arsenal.grace.gain('swept'); return; } this.arsenal.grace.gain(what, this.arsenal.of('hero').has('dread')); }
   /** Once a tick, after everyone has moved. */
   step() {
     const s = this.s, P = s.player, A = this.arsenal; if (P.state === 'dodge') A.casts.stamp(P.p, 0.35);

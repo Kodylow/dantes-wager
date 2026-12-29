@@ -98,7 +98,10 @@ export interface Strikes {
   what?: 'fire' | 'weight'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
-export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId }
+export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
+export type Rank = 'common' | 'elite';
+/** What a killing blow took off a body. 'half': cut through at the waist. */
+export type Lost = 'head' | 'armL' | 'armR' | 'legL' | 'legR' | 'half';
 
 export type Action =
   | { do: 'cutscene'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
@@ -131,7 +134,7 @@ export interface RoutePoint { p: V3; mode: RouteMode; r?: number; on?: string; u
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
 export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number }
 export interface Level {
-  id: string; title: string; canto: string; mood: Mood;
+  id: string; title: string; canto: string; mood: Mood; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank;
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
@@ -186,9 +189,11 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (
   /** A beaten foe kneels to be judged; its sin is named and it is let go. */
   | { t: 'kneel'; target: string } | { t: 'spare'; target: string }
   /** A blow cut off before its next hit could land. `by`: a foe's id, or 'hero'. */
-  | { t: 'cease'; by: string; move: string } | { t: 'finish'; target: string; id: FinishId } | { t: 'land'; speed: number }
+  | { t: 'cease'; by: string; move: string } | { t: 'finish'; target: string; id: FinishId; /** Times faster than for an elite, and a second foe caught by the same blade. */ rate?: number; also?: string } | { t: 'land'; speed: number }
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
-  | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React }
+  | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React; /** What came off, which way the blade went, and how many he has now killed in one breath. */ lost?: Lost[]; way?: Way; streak?: number }
+  /** The killing streak: it grew by a step, or it was lost. */
+  | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' }
   | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
   | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
