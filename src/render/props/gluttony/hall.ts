@@ -3,6 +3,7 @@ import level from '../../../levels/gluttony.ts';
 import { G } from '../../../levels/gluttony/plan.ts';
 import type { Tick } from '../types.ts';
 import { carcass, hook } from './clutter.ts';
+import { granary } from './granary.ts';
 import * as M from './matter.ts';
 import { add, noise, Soup, type P3 } from './mesh.ts';
 
@@ -13,7 +14,7 @@ const ring = (out: Soup, c: P3, rad: number, th: number, flat: boolean, n = 28) 
 const chain = (out: Soup, a: P3, b: P3) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.round(l / 0.55)); for (let i = 0; i < n; i++) { const q = (t: number): P3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; out.tube([q((i + 0.06) / n), q((i + 0.5) / n), q((i + 0.94) / n)], t => 0.03 + 0.05 * Math.sin(t * Math.PI), 4); } };
 
 /** The colour of the air, by where the player stands: [from z, fog]. The rain is grey; what was a kitchen is still warm; the open aqueduct is the coldest. */
-const AIR: [number, number][] = [[0, 0x35423f], [-48, 0x35423f], [-60, 0x40413a], [-100, 0x43402f], [-112, 0x57432a], [-136, 0x573f27], [-150, 0x49332a], [-196, 0x422f2b], [-212, 0x4c5d66], [-262, 0x506068], [-275, 0x35423f], [-336, 0x3a3d3c], [-345, 0x4b4f4c], [-408, 0x4b4f4c], [-420, 0x31403c], [-540, 0x31403c]];
+const AIR: [number, number][] = [[0, 0x35423f], [-48, 0x35423f], [-60, 0x40413a], [-100, 0x43402f], [-112, 0x57432a], [-136, 0x573f27], [-150, 0x49332a], [-196, 0x422f2b], [-212, 0x4c5d66], [-252, 0x506068], [-258, 0x5d4c2e], [-270, 0x5d4c2e], [-276, 0x35423f], [-336, 0x3a3d3c], [-345, 0x4b4f4c], [-408, 0x4b4f4c], [-420, 0x31403c], [-540, 0x31403c]];
 
 /** Everything in the drowned hall that moves, burns or runs. Follows the movers of the sim, never leads them. */
 export function hall(r: R): { o: Object3D; tick: Tick } {
@@ -72,8 +73,10 @@ export function hall(r: R): { o: Object3D; tick: Tick } {
   const lamp = (hex: number, power: number, reach: number, x: number, y: number, z: number) => { const l = new PointLight(hex, power, reach, 1.5); l.position.set(x, y, z); g.add(l); return l; };
   const fire = lamp(0xff7a2c, 210, 34, -31.5, 4.5, W.z - 1), cellar = lamp(0xff8a55, 46, 30, 27.5, 6.6, -76), board = lamp(0xffb765, 26, 16, H.high.x, H.high.y + 2.2, H.high.z);
 
+  const barn = granary(r); g.add(barn.o);
   let last = 0; const goal = new Color(), a = new Color(), warm = new Color(0x6b3a1c), wine = new Color(0x3d161b); let scene: Scene | null = null;
-  const tick: Tick = (t, dt, sim) => {
+  const tick: Tick = (t, dt, sim, on) => {
+    barn.tick(t, dt, sim, on);
     for (const { id, o } of follow) { const m = sim?.movers.find(q => q.solid === id); if (m) o.position.set(m.c.x, m.c.y, m.c.z); }
     const seat = sim?.movers.find(q => q.solid === 'spit-0'); if (seat) spin.rotation.z = Math.atan2(seat.c.y - W.y, seat.c.x - W.x);
     for (const c of casks) c.rotation.x = c.parent!.position.z / 1.04;
@@ -84,6 +87,7 @@ export function hall(r: R): { o: Object3D; tick: Tick } {
     // Three lamps, moved on ahead of the player: hearth, cellar and table first; then the two ovens and the carver's block.
     fire.position.set(k ? -11.5 : -31.5, k ? 2.4 : 4.5, k ? -131 : W.z - 1); cellar.position.set(k ? -0.5 : 27.5, k ? 2.4 : 6.6, k ? -136.2 : -76); board.position.set(k ? -10.5 : H.high.x, k ? 10.2 : H.high.y + 2.2, k ? -170.5 : H.high.z);
     fire.intensity = (k ? lit ? 90 : 26 : 210) * f; cellar.intensity = (k ? lit ? 90 : 26 : 46) * (2 - f); board.intensity = (k ? 60 : 26) * (2 - f);
+    if (sim && sim.player.p.z < -250) { const y = Math.max(8, Math.min(24.6, sim.player.p.y)); fire.position.set(G.mill.x, 14.5, G.mill.z); cellar.position.set(15, y + 4.2, -259); board.position.set(3, y + 4.6, -268.5); fire.intensity = 70 * f; cellar.intensity = 60 * (2 - f); board.intensity = 55 * f; }
     if (!scene) { let p: Object3D | null = g; while (p?.parent) p = p.parent; scene = p as Scene; } const fog = scene?.fog as FogExp2 | null; if (!fog || !sim) return;
     const { x, z } = sim.player.p; let i = 0; while (i < AIR.length - 2 && z < AIR[i + 1][0]) i++; const [z0, c0] = AIR[i], [z1, c1] = AIR[i + 1]; goal.set(c0).lerp(a.set(c1), Math.max(0, Math.min(1, (z0 - z) / (z0 - z1))));
     if (z < -52 && z > -101) { const s = (v: number) => Math.max(0, Math.min(1, v)); goal.lerp(warm, 0.75 * s((-14 - x) / 8)).lerp(wine, 0.85 * s((x - 17) / 4)); }

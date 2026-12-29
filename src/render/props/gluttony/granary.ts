@@ -1,0 +1,63 @@
+import { BufferAttribute, BufferGeometry, Group, Mesh, SphereGeometry, type Material, type Object3D } from 'three/webgpu';
+import level from '../../../levels/gluttony.ts';
+import { G } from '../../../levels/gluttony/plan.ts';
+import type { Tick } from '../types.ts';
+import * as M from './matter.ts';
+import { noise, Soup, type P3 } from './mesh.ts';
+
+type R = () => number;
+const box = (id: string) => level.solids.find(s => s.id === id)!, S = G.silo, W = G.mill;
+const mesh = (s: Soup, m: Material, shade = true) => { const o = new Mesh(s.geometry(), m); o.castShadow = shade; o.receiveShadow = true; return o; };
+/** Where the grain comes in: over each gate, from a chute in the wall down to the drift. */
+const CHUTES: P3[] = [[3, 28.4, -270.2], [15.6, 28.4, -266.4], [0.9, 28.4, -264.2]];
+
+/** The granary: the mill and its stone, the silo and what fills it, and the roof that fell in. */
+export function granary(r: R): { o: Object3D; tick: Tick } {
+  const g = new Group();
+  // The millstone: a drum of grit, dished on both faces, bound in iron, on an arm that reaches it from the king-post.
+  const drum = new Soup(), hoop = new Soup(), arm = new Soup(), roll = new Group(), sweep = new Group();
+  { const prof: [number, number][] = [[0, -0.7], [0.5, -0.7], [0.62, -0.92], [1.32, -1.04], [1.46, -0.92], [1.48, 0], [1.46, 0.92], [1.32, 1.04], [0.62, 0.92], [0.5, 0.7], [0, 0.7]]; for (let k = 0; k < 18; k++) drum.lathe([0, 0, 0], [1, 0, 0], prof, 2, 0.8 + r() * 0.55, k / 18, (k + 0.92) / 18);
+    for (const x of [-0.7, 0.7]) hoop.lathe([x, 0, 0], [1, 0, 0], [[1.4, -0.09], [1.53, -0.09], [1.53, 0.09], [1.4, 0.09]], 30); hoop.lathe([0, 0, 0], [1, 0, 0], [[0, -1.2], [0.24, -1.2], [0.24, 1.2], [0, 1.2]], 12);
+    // Across its back, a boarded saddle where the miller stood. It is what you ride.
+    arm.tube([[-W.r, 0, 0], [-W.r * 0.4, 0.04, 0], [1.4, 0, 0]], t => 0.17 - t * 0.04, 8, 1.1); for (const z of [-1.12, 1.12]) arm.box([0, 1.46, z], 1.16, 0.06, 0.08, 0, 1.1); for (let i = 0; i < 5; i++) arm.box([(i - 2) * 0.47, 1.545, 0], 0.21, 0.045, 1.16 - r() * 0.06, 0, 1.2 + r() * 0.9);
+    for (const x of [-1.24, 1.24]) { arm.tube([[x, 0, 0], [x * 0.96, 0.8, 0.75], [x * 0.9, 1.44, 1.1]], () => 0.07, 6, 1.1); arm.tube([[x, 0, 0], [x * 0.96, 0.8, -0.75], [x * 0.9, 1.44, -1.1]], () => 0.07, 6, 1.1); }
+    roll.add(mesh(drum, M.pale()), mesh(hoop, M.iron())); sweep.add(roll, mesh(arm, M.wood())); g.add(sweep); }
+  // The trough it has worn, and the meal it threw out.
+  { const rut = new Soup(), meal = new Soup(), n = 72, at = (i: number, q: number, y: number): P3 => { const a = i / n * Math.PI * 2; return [W.x + Math.sin(a) * q, 8 + y, W.z + Math.cos(a) * q]; };
+    for (let i = 0; i < n; i++) { rut.quad(at(i, W.r - 1.15, 0.035), at(i, W.r + 1.15, 0.035), at(i + 1, W.r + 1.15, 0.035), at(i + 1, W.r - 1.15, 0.035), 0.75); for (const s of [-1, 1]) { const q = W.r + s * 1.2, h = (j: number) => 0.12 + noise(j % n * 0.5, s, 3) * 0.3; meal.quad(at(i, q, 0.03), at(i, q + s * 0.28, h(i)), at(i + 1, q + s * 0.28, h(i + 1)), at(i + 1, q, 0.03)); meal.quad(at(i, q + s * 0.28, h(i)), at(i, q + s * 0.85, 0.01), at(i + 1, q + s * 0.85, 0.01), at(i + 1, q + s * 0.28, h(i + 1))); } }
+    const m = mesh(meal, M.grain(), false); g.add(mesh(rut, M.masonry(), false), m); (m.material as Material).side = 2; }
+  // Sacks, slumped where they were dropped.
+  { const s = new Soup(); for (const [x, z, y] of [[-15, -274.6, 8], [-13.7, -275, 8], [-14.4, -274.4, 8.75], [-3.4, -274.8, 8], [-2.3, -273.6, 8], [-15.1, -271.6, 8], [-2.4, -258.6, 8], [-3.6, -258.2, 8]]) { const a = r() * 6.28, l: P3 = [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4]; s.lathe([x, y - 0.05, z], l, [[0, 0], [0.5, 0.02], [0.62, 0.3], [0.52, 0.72], [0.2, 0.98], [0.12, 1.06], [0.26, 1.2], [0, 1.22]], 11, 0.8 + r() * 0.5); } g.add(mesh(s, M.cloth())); }
+  // The grain: one drift with a skirt that hides its sides, at whichever level the sim has it.
+  const drift = new Group(); { const s = new Soup(), c = box('grain-0'), nx = 26, nz = 22, top = (i: number, j: number): P3 => { const x = -c.h.x + i / nx * c.h.x * 2, z = -c.h.z + j / nz * c.h.z * 2, e = Math.min(c.h.x - Math.abs(x), c.h.z - Math.abs(z)); return [x, (noise(x * 0.4 + 9, 1, z * 0.4) - 0.5) * 0.24 + 0.05 + 0.3 * Math.exp(-e * 1.6), z]; };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) s.quad(top(i, j + 1), top(i + 1, j + 1), top(i + 1, j), top(i, j));
+    const o = mesh(s, M.grain(), false); drift.add(o); g.add(drift); }
+  // Chutes, and what comes down them.
+  const falls = CHUTES.map(([x, y, z]) => { const w = new Soup(), p = new Soup(), n = 9; for (const s of [-1, 1]) w.box([x + s * 0.62, y + 0.3, z], 0.07, 0.6, 0.62, 0, 1.2); w.box([x, y + 0.85, z], 0.7, 0.07, 0.62, 0, 1.2); w.box([x, y - 0.25, z], 0.7, 0.07, 0.62, 0, 1.2); g.add(mesh(w, M.wood()));
+    for (let q = 0; q < 3; q++) { const a = q / 3 * Math.PI, at = (u: number, k: number): P3 => { const t = k / n, b = 0.34 + t * 0.55; return [u * Math.cos(a) * b, -t, u * Math.sin(a) * b]; }; for (let k = 0; k < n; k++) p.quad(at(-1, k + 1), at(1, k + 1), at(1, k), at(-1, k)); }
+    const o = new Mesh(p.geometry(), M.pour()); o.position.set(x, y - 0.2, z); o.renderOrder = 4; o.visible = false; g.add(o); const pile = new Soup(); pile.lathe([0, -0.1, 0], [0, 1, 0], [[2.3, 0], [1.3, 0.35], [0.4, 0.95], [0, 1.05]], 18); const h = mesh(pile, M.grain(), false); h.visible = false; g.add(h); return { o, h }; });
+  // The gates: an iron wheel on the wall in each recess, limewashed behind, with a light.
+  { const iron = new Soup(), lime = new Soup(); S.gates.forEach((p, i) => { const n: P3 = i === 0 ? [0, 0, 1] : i === 1 ? [-1, 0, 0] : [1, 0, 0], u: P3 = [n[2], 0, -n[0]], c: P3 = i === 0 ? [p.x, p.y + 1.35, -276.3] : i === 1 ? [19.2, p.y + 1.35, p.z] : [-3.15, p.y + 1.35, p.z];
+      const at = (a: number, q: number, k: number): P3 => [c[0] + u[0] * Math.cos(a) * q + n[0] * k, c[1] + Math.sin(a) * q, c[2] + u[2] * Math.cos(a) * q + n[2] * k];
+      iron.tube(Array.from({ length: 25 }, (_, j) => at(j / 24 * 6.283, 0.62, 0.3)), () => 0.055, 6, 1, false); for (let j = 0; j < 6; j++) iron.tube([at(0, 0, 0.3), at(j / 6 * 6.283, 0.62, 0.3)], () => 0.035, 5); iron.tube([at(0, 0, -0.1), at(0, 0, 0.4)], () => 0.09, 7);
+      lime.box([c[0] - n[0] * 0.02, c[1] + 0.1, c[2] - n[2] * 0.02], n[0] ? 0.05 : 1.2, 1.25, n[2] ? 0.05 : 1.2, 0, 1.1); const f = new Mesh(new SphereGeometry(0.11, 8, 6).scale(0.8, 1.7, 0.8), M.tallow()); f.position.set(...at(0.6, 1.3, 0.2)); g.add(f); }); g.add(mesh(iron, M.iron()), mesh(lime, M.pale(), false)); }
+  // The roof: trusses that held, boards that did not. Two holes: one over the silo, a smaller over the stone.
+  { const w = new Soup(); for (let z = -257; z > -270; z -= 4) { w.box([1.2, 30, z], 18.4, 0.3, 0.24, 0, 1); w.tube([[-17, 30, z], [1.2, 37, z], [19.6, 30, z]], () => 0.2, 5); for (const x of [-10, -4, 6.4, 12.4]) w.tube([[x, 30.2, z], [x, 37 - Math.abs(x - 1.2) * 0.385, z]], () => 0.13, 5); }
+    const open = (x: number, z: number) => Math.hypot((x - 8.5) / 6.4, (z + 263.5) / 4.6) < 0.82 + noise(x * 0.9, 4, z * 0.9) * 0.45 || Math.hypot(x + 6.5, z + 262) < 2 + noise(x, 2, z) * 1.6;
+    for (let i = 0; i < 62; i++) for (let j = 0; j < 8; j++) { const x = -17.4 + i * 0.6, z = -256.4 - j * 1.9; if (open(x, z) || r() < 0.03) continue; const y = 37.3 - Math.abs(x - 1.2) * 0.385; w.box([x, y + r() * 0.06, z], 0.3, 0.2, 0.96, 0, 0.7 + r() * 0.6); }
+    g.add(mesh(w, M.wood())); }
+  // Light through both holes, leaning the way the rain-light leans, and the meal that shows it.
+  { const s = new Soup(), n = 20, lean: P3 = [0.42 / 0.62, 0, 0.66 / 0.62]; for (const [x, z, rx, rz, y0, len] of [[8.5, -266.4, 4.4, 3, 34, 14], [-6.2, -266, 1.6, 1.6, 33.5, 25]]) { const at = (i: number, t: number): P3 => { const a = i / n * 6.283; return [x + Math.cos(a) * rx + lean[0] * len * t * 0.25, y0 - len * t, z + Math.sin(a) * rz + lean[2] * len * t * 0.25]; };
+      for (let k = 0; k < 6; k++) for (let i = 0; i < n; i++) s.quad(at(i, (k + 1) / 6), at(i + 1, (k + 1) / 6), at(i + 1, k / 6), at(i, k / 6), 1 - (k + 0.5) / 6); } const o = new Mesh(s.geometry(), M.shaft()); o.renderOrder = 5; g.add(o); }
+  { const n = 1500, geo = new BufferGeometry(), seed = new Float32Array(n * 12), side = new Float32Array(n * 8), idx: number[] = []; for (let i = 0; i < n; i++) { const q = [r(), r(), r()]; for (let k = 0; k < 4; k++) { seed.set(q, (i * 4 + k) * 3); side.set([k & 1 ? 1 : -1, k & 2 ? 1 : -1], (i * 4 + k) * 2); } idx.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2); }
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(n * 12), 3)); geo.setAttribute('seed', new BufferAttribute(seed, 3)); geo.setAttribute('side', new BufferAttribute(side, 2)); geo.setIndex(idx); const o = new Mesh(geo, M.motes([-16, 8, -277], [32, 22, 20])); o.frustumCulled = false; o.renderOrder = 6; g.add(o); }
+
+  const tick: Tick = (t, _dt, sim) => {
+    g.visible = !sim || sim.player.p.z < -196 && sim.player.p.z > -345 || !!sim.cutscene; if (!g.visible) return;
+    const st = sim?.movers.find(m => m.solid === 'millstone'), c = st?.c ?? box('millstone').c, a = Math.atan2(c.x - W.x, c.z - W.z);
+    sweep.position.set(c.x, c.y - 0.02, c.z); sweep.rotation.y = a - Math.PI / 2; roll.rotation.x = (st?.travel ?? 0) / 1.48;
+    let y: number = S.levels[0]; for (const i of [1, 2, 3]) { const m = sim?.movers.find(q => q.solid === `grain-${i}`); const up = !!sim && sim.isOn(`grain-${i}`), now = m ? m.c.y + box(`grain-${i}`).h.y : 0; if (up) y = Math.max(y, now); const flows = up && now < S.levels[i] - 0.02, f = falls[i - 1]; f.o.visible = f.h.visible = flows; if (flows) { const q = CHUTES[i - 1]; f.o.scale.set(1, q[1] - 0.2 - now, 1); f.h.position.set(q[0], now, q[2]); f.h.scale.y = 1 + Math.sin(t * 9) * 0.04; } }
+    drift.position.set(S.x, y, S.z);
+  };
+  return { o: g, tick };
+}

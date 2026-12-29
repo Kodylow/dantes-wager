@@ -5,7 +5,7 @@ import type { Cast, Scene } from './types.ts';
 
 const by = (o: V3, x: number, y: number, z: number) => v(o.x + x, o.y + y, o.z + z);
 const who = (name: string, p: V3, yaw: number, pose: Cast['pose'] = 'stand', to?: V3): Cast => ({ who: name, p, yaw, pose, to });
-const W = G.wake, T = G.hall.high, C = G.ciacco, N = G.nave, K = G.granary, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z), S = G.clinging;
+const W = G.wake, T = G.hall.high, C = G.ciacco, N = G.nave, K = G.crown, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z), S = G.clinging;
 const Pi = Math.PI, preview = 'https://www.theascent.io/p/the-spiritual-harm-of-gluttony (free preview)';
 /** Dante and Virgil stand to one side of Ciacco, seen from behind; he faces them. */
 const danteC = who('dante', by(C, -2.6, 0, 1.6), -1.02), virgilC = who('virgil', by(C, -3.6, 0, 2.7), -1), sits = who('ciacco', C, 1.02 + Pi / 2, 'sit');
