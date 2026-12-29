@@ -191,10 +191,10 @@ export class Rail {
     if (fighting && !pair) for (const e of sim.enemies) {
       if (e.state === 'dead' || e.state === 'dormant' || e.state === 'idle') continue;
       const dx = e.p.x - p.x, dz = e.p.z - p.z, d = Math.hypot(dx, dz); if (d > C.threatR || Math.abs(e.p.y - p.y) > 5) continue;
-      const hot = e.state === 'windup' || e.state === 'strike', w = (hot ? 3 : 1) * smooth((C.threatR - d) / 5);
+      const hot = e.state === 'windup' || e.state === 'strike', w = (hot ? 3 : P.act?.foe === e.id ? 2.4 : d < 3.4 ? 1.6 : 1) * smooth((C.threatR - d) / 5);
       if (!mark) { fx += dx * w; fz += dz * w; fw += w; }
       const right = dx * cy - dz * sy, ahead = -dx * sy - dz * cy; need = Math.max(need, (Math.abs(right) / t - ahead) * smooth((C.threatR - d) / 4) * (hot || e.rank < 2 ? 1 : 0.7));
-      const off = Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.6; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; }
+      const off = Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.5; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; }
       // One that stands between the lens and the hero hides both what it does and what is done to it: swing out from behind it.
       if (ahead < 0) { const b = Math.atan2(right, -ahead), hid = (0.85 - Math.abs(b)) * smooth((this.len.x + 0.6 + ahead) / 1.2); if (hid > 0) { swing -= (b < 0 ? -1 : 1) * hid * w; swingW += w; } }
     }

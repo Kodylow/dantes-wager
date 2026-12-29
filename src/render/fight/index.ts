@@ -1,4 +1,4 @@
-import { PointLight, type Mesh, type Scene } from 'three/webgpu';
+import { Color, PointLight, type Mesh, type Scene } from 'three/webgpu';
 import { actOf } from '../../sim/combat/fight.ts';
 import { FINISH, foeMoves, heroMove, type FinishId, type Hit, type HeroMoveId, type Way } from '../../sim/combat/moves.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
@@ -23,9 +23,9 @@ interface Shade { act: object | null; n: number; state: string; walked: number; 
 export class Fight {
   meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private glow = 0; private fade = 1; private warm = 3;
   private trails: Trails; private tells: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private spray: Spray; private blades: Blades;
-  private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; private slid = 0;
+  private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; /** Steel shows as much as there is light to show it by. */ private day = 1; private slid = 0;
   constructor(scene: Scene, env: Env, sim: Sim, bits: Particles, dust: RGB) {
-    this.sim = sim; this.trails = new Trails(env); this.tells = new Tells(env); this.openings = new Openings(env); this.scuffs = new Scuffs(env); this.spray = new Spray(env, bits, dust); this.blades = new Blades(scene);
+    this.sim = sim; this.trails = new Trails(env); this.tells = new Tells(env); this.openings = new Openings(env); this.scuffs = new Scuffs(env); this.spray = new Spray(env, bits, dust); this.blades = new Blades(scene); const m = env.mood, c = new Color(m.key); this.day = Math.min(1.1, 0.5 + 0.5 * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1) * (m.sun ?? 3.4) / 3.4);
     this.meshes = [this.trails.mesh, this.tells.mesh, this.openings.mesh, this.scuffs.mesh, this.spray.debris.mesh, this.shock.mesh]; scene.add(this.lamp);
   }
   /** Reduced motion: no smear across the view. */
@@ -77,7 +77,7 @@ export class Fight {
   }
   private heroes(sim: Sim, dt: number) {
     const P = sim.player, A = P.act, held = P.still > 0 || sim.hitstop > 0; if (!A) { this.full = 0; return; } const m = heroMove(A.id), band = sim.level.ire ? sim.band : 'calm';
-    m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.45 : 0.75) + w * 0.85, 0.1 + w * 0.07, LEAN[A.id] ?? 0, 1); }));
+    m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.45 : 0.75) + w * 0.85, 0.1 + w * 0.06, LEAN[A.id] ?? 0, 1); }));
     // A held heavy draws light in along the blade, and rings once when it is full.
     if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }
     const h = m.hits[m.hits.length - 1], f = this.look();
@@ -93,7 +93,7 @@ export class Fight {
     const m = actOf(e), A = e.act; k.has = (kind !== 'hound' && !!A || e.state === 'held') && this.blades.foe(e, k.edge); if (k.act !== A) { k.act = A; k.n = 0; }
     if (m && A) {
       const red = m.tell === 'red', bladed = kind === 'umbra' || kind === 'brute' && (A.id === 'slam' || A.id === 'swipes'), held = e.still > 0 || sim.hitstop > 0;
-      if (bladed) m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: k.has ? k.edge : null }, () => { const w = weight(h.stop, h.push); return this.paint(red ? [2.3, 0.2, 0.06] : [0.72, 0.74, 0.8], red ? 0.8 + w * 0.35 : 0.5 + w * 0.4, 0.1 + w * 0.07, LEAN[A.id] ?? 0, s); }));
+      if (bladed) m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: k.has ? k.edge : null }, () => { const w = weight(h.stop, h.push); return this.paint(red ? [2.3, 0.2, 0.06] : [0.72, 0.74, 0.8], red ? (1.15 + w * 0.4) / this.day : 0.5 + w * 0.4, 0.1 + w * 0.05, LEAN[A.id] ?? 0, s); }));
       this.warnOf(e, k, red); while (k.n < m.hits.length && A.t >= m.hits[k.n].from) this.lands(e, A.id, m.hits[k.n++], s);
       if (A.id === 'charge' && A.t > m.go.from && A.t < m.go.to && !held) { k.leak += dt * 60; const f = this.facing(e); for (; k.leak > 1; k.leak -= 1) { this.spray.puff(this.low(e.p), { x: -f.x * 0.5, y: 0.35, z: -f.z * 0.5 }, 1, 3, 0.7, 0.9, 1, 0.45, e.p.y, undefined, 0.5); if (k.leak < 1.5) this.spray.chips(this.low(e.p), { x: -f.x, y: 0.8, z: -f.z }, 1, 5, 0.7, e.p.y); } }
     }
@@ -111,7 +111,7 @@ export class Fight {
     const g = glint(left, red ? 'red' : 'white'), P = this.sim.player.p, s = this.size(e), chest = { x: e.p.x, y: e.p.y + 1.3 * s, z: e.p.z }; if (g <= 0 && !red) return; if (this.sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, chest) < 0.98) return;
     const sword = k.has && e.spawn.kind !== 'archer', f = this.facing(e), q = k.edge, x = sword ? q[0] + (q[3] - q[0]) * 0.55 : chest.x + f.x * 0.5, y = sword ? Math.min(e.p.y + 1.6 * s, Math.max(e.p.y + 0.7, q[1] + (q[4] - q[1]) * 0.55)) : e.p.y + (e.spawn.kind === 'hound' ? 0.8 : 1.45 * s), z = sword ? q[2] + (q[5] - q[2]) * 0.55 : chest.z + f.z * 0.5;
     // A red blade smoulders from the start, so that it is known early; the moment is told by the cross alone.
-    if (sword) this.tells.gleam(q, red ? Math.min(0.4, A.t) + g * 0.9 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 1.7 : 1.35) * (s > 1.2 ? 1.25 : 1));
+    if (sword) this.tells.gleam(q, red ? Math.min(0.3, A.t * 0.6) + g * 0.35 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 1.7 : 1.35) * (s > 1.2 ? 1.25 : 1));
   }
   /** A foe's blow comes down, whether or not it finds anyone. */
   private lands(e: Enemy, id: string, h: Hit, s: number) {
@@ -156,7 +156,7 @@ export class Fight {
   }
 
   // --- where things are ------------------------------------------------------
-  private paint(c: RGB, gain: number, life: number, lean: number, size: number): Paint { return { r: c[0], g: c[1], b: c[2], gain, life, lean, size }; }
+  private paint(c: RGB, gain: number, life: number, lean: number, size: number): Paint { return { r: c[0], g: c[1], b: c[2], gain: gain * this.day, life, lean, size }; }
   private flash(p: V3, c: RGB, power: number, secs: number) { if (power < this.glow) return; this.lamp.position.set(p.x, p.y, p.z); this.lamp.color.setRGB(c[0], c[1], c[2]); this.glow = power; this.fade = 2.2 / secs; }
   private foe(id: string) { return this.sim.enemies.find(e => e.id === id); }
   private size(e: Enemy) { return e.spawn.kind === 'brute' ? 1.42 : e.spawn.kind === 'hound' ? 0.62 : 1; }
@@ -167,7 +167,7 @@ export class Fight {
   /** The hit a foe is landing now, or the first of its move. */
   private landing(e: Enemy): Hit | undefined { const m = e.act ? foeMoves(e.spawn.kind)[e.act.id] : null; return m?.hits[Math.min(e.act!.n, m.hits.length - 1)]; }
   /** Where an edge meets this body: on the near side, at the height that way of striking finds. */
-  private point(o: Enemy, way: Way): V3 { const a = this.away(o), s = this.size(o), r = T.enemy[o.spawn.kind].r * 1.15, y = way === 'down' ? 1.42 : way === 'up' ? 1.05 : way === 'round' ? 1.1 : 1.24; return { x: o.p.x - a.x * r, y: o.p.y + y * s * (this.foes.get(o.id)?.state === 'down' ? 0.35 : 1), z: o.p.z - a.z * r }; }
+  private point(o: Enemy, way: Way): V3 { const a = this.away(o), s = this.size(o), r = T.enemy[o.spawn.kind].r * 1.15, y = way === 'down' ? 1.42 : way === 'up' ? 1.05 : way === 'round' ? 1.1 : 1.24; return { x: o.p.x - a.x * r, y: o.p.y + Math.min(1.65, y * s) * (this.foes.get(o.id)?.state === 'down' ? 0.35 : 1), z: o.p.z - a.z * r }; }
   /** Where two blades cross: before the hero, towards whoever struck. */
   private between(o: Enemy | undefined, y: number): V3 { const P = this.sim.player.p, a = o ? this.away(o) : this.look(); return { x: P.x + a.x * 0.8, y: P.y + y, z: P.z + a.z * 0.8 }; }
   private low(p: V3, up = 0.06): V3 { return { x: p.x, y: p.y + up, z: p.z }; }
