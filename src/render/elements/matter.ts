@@ -15,10 +15,11 @@ const { attribute, cameraPosition, cameraViewMatrix, dot, float, Fn, length, max
 const DROPS = 260, PUFFS = 72, FLOES = 14, gold = 2.39996, UP = new Vector3(0, 1, 0);
 
 /** Water in the air: lumps that bulge and stretch along their way, bend what is behind them and carry one hard light. */
-class Water {
-  readonly mesh: Mesh; private n = 0; private a = [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(DROPS * 4), 4)); private g = new InstancedBufferGeometry();
+export class Water {
+  readonly mesh: Mesh; private n = 0; private most: number; private a: InstancedBufferAttribute[]; private g = new InstancedBufferGeometry();
   private drops: { p: Vector3; v: Vector3; r: number; t: number; life: number; floor: number }[] = []; private r = rng(77);
-  constructor() {
+  constructor(most = DROPS) {
+    this.most = most; this.a = [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(most * 4), 4));
     const ball = new IcosahedronGeometry(1, 5); this.g.index = ball.index; this.g.setAttribute('position', ball.getAttribute('position')); this.a.forEach((b, i) => { b.setUsage(DynamicDrawUsage); this.g.setAttribute(`wa${i}`, b); }); this.g.instanceCount = 0;
     const A = attribute('wa0', 'vec4') as N, B = attribute('wa1', 'vec4') as N, m = new MeshBasicNodeMaterial(); m.name = 'el:water-loose';
     // Slow swells run over the skin of a big lump; small drops stay round.
@@ -33,8 +34,8 @@ class Water {
     })(); m.transparent = true; m.depthWrite = true; this.mesh = new Mesh(this.g, m); this.mesh.name = m.name; this.mesh.frustumCulled = false; this.mesh.renderOrder = 17; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
-  put(p: V3, r: number, v: V3, milk = 0) { if (this.n >= DROPS || r < 0.004) return; const i = this.n++; this.a[0].setXYZW(i, p.x, p.y, p.z, r); this.a[1].setXYZW(i, v.x, v.y, v.z, milk); }
-  fling(p: V3, n: number, r: number, speed: number, floor: number, d: V3 = { x: 0, y: 0, z: 0 }) { for (let i = 0; i < n; i++) { if (this.drops.length > DROPS - 90) this.drops.shift(); const a = this.r() * 6.283, s = speed * (0.35 + this.r()), k = this.r(); this.drops.push({ p: new Vector3(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r), v: new Vector3(Math.cos(a) * s + d.x, s * (0.5 + this.r() * 0.9) + d.y, Math.sin(a) * s + d.z), r: r * (0.1 + k * k * 0.34), t: 0, life: 1.6, floor }); } }
+  put(p: V3, r: number, v: V3, milk = 0) { if (this.n >= this.most || r < 0.004) return; const i = this.n++; this.a[0].setXYZW(i, p.x, p.y, p.z, r); this.a[1].setXYZW(i, v.x, v.y, v.z, milk); }
+  fling(p: V3, n: number, r: number, speed: number, floor: number, d: V3 = { x: 0, y: 0, z: 0 }) { for (let i = 0; i < n; i++) { if (this.drops.length > this.most - 60) this.drops.shift(); const a = this.r() * 6.283, s = speed * (0.35 + this.r()), k = this.r(); this.drops.push({ p: new Vector3(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r), v: new Vector3(Math.cos(a) * s + d.x, s * (0.5 + this.r() * 0.9) + d.y, Math.sin(a) * s + d.z), r: r * (0.1 + k * k * 0.34), t: 0, life: 1.6, floor }); } }
   end(dt: number, H: Hands) {
     this.drops = this.drops.filter(o => { o.t += dt; o.v.y -= 12 * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < o.floor) { if (o.r > 0.03) H.stamp({ x: o.p.x, z: o.p.z, r: 0.12 + o.r * 2, wet: 0.7, ripple: -0.12 }); return false; } return o.t < o.life; }); for (const o of this.drops) this.put(o.p, o.r, o.v, 0.15);
     this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of this.a) a.needsUpdate = true;
@@ -43,10 +44,11 @@ class Water {
 }
 
 /** Steam, breath and dust: soft balls that curl, thin out, and are lit from whichever side is hot. */
-class Vapour {
-  readonly mesh: Mesh; private n = 0; private a = [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4)); private g = new InstancedBufferGeometry();
+export class Vapour {
+  readonly mesh: Mesh; private n = 0; private most: number; private a: InstancedBufferAttribute[]; private g = new InstancedBufferGeometry();
   private puffs: { p: Vector3; v: Vector3; r: number; grow: number; t: number; life: number; k: number; shade: number; seed: number }[] = []; private r = rng(91);
-  constructor() {
+  constructor(most = PUFFS) {
+    this.most = most; this.a = [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(most * 4), 4));
     const q = new PlaneGeometry(2, 2); this.g.index = q.index; this.g.setAttribute('position', q.getAttribute('position')); this.g.setAttribute('uv', q.getAttribute('uv')); this.a.forEach((b, i) => { b.setUsage(DynamicDrawUsage); this.g.setAttribute(`va${i}`, b); }); this.g.instanceCount = 0;
     const A = attribute('va0', 'vec4') as N, B = attribute('va1', 'vec4') as N, m = glaze(), k = varying(B.x), seed = varying(B.y), shade = varying(B.z), warm = varying(B.w), R = varying(A.w); m.name = 'el:vapour';
     m.positionNode = Fn(() => { const f = normalize(cameraPosition.sub(A.xyz)), r = normalize(vec3(0, 1, 0).cross(f)), u = f.cross(r); return A.xyz.add(r.mul(positionGeometry.x).add(u.mul(positionGeometry.y)).mul(A.w)); })();
@@ -57,8 +59,8 @@ class Vapour {
     })(); this.mesh = new Mesh(this.g, m); this.mesh.name = m.name; this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
-  put(p: V3, r: number, k: number, seed: number, shade = 1, warm = 0) { if (this.n >= PUFFS || k <= 0.01) return; const i = this.n++; this.a[0].setXYZW(i, p.x, p.y, p.z, r); this.a[1].setXYZW(i, k, seed, shade, warm); }
-  puff(p: V3, n: number, r: number, speed: number, k: number, shade: number, life = 1.4, d: V3 = { x: 0, y: 0, z: 0 }) { for (let i = 0; i < n; i++) { if (this.puffs.length > PUFFS - 20) this.puffs.shift(); const a = this.r() * 6.283, s = speed * (0.4 + this.r()); this.puffs.push({ p: new Vector3(p.x, p.y + this.r() * r * 0.5, p.z), v: new Vector3(Math.cos(a) * s + d.x, speed * 0.5 * this.r() + d.y, Math.sin(a) * s + d.z), r: r * (0.6 + this.r() * 0.6), grow: r * 1.2, t: 0, life: life * (0.7 + this.r() * 0.6), k, shade, seed: this.r() * 7 }); } }
+  put(p: V3, r: number, k: number, seed: number, shade = 1, warm = 0) { if (this.n >= this.most || k <= 0.01) return; const i = this.n++; this.a[0].setXYZW(i, p.x, p.y, p.z, r); this.a[1].setXYZW(i, k, seed, shade, warm); }
+  puff(p: V3, n: number, r: number, speed: number, k: number, shade: number, life = 1.4, d: V3 = { x: 0, y: 0, z: 0 }) { for (let i = 0; i < n; i++) { if (this.puffs.length > this.most - 20) this.puffs.shift(); const a = this.r() * 6.283, s = speed * (0.4 + this.r()); this.puffs.push({ p: new Vector3(p.x, p.y + this.r() * r * 0.5, p.z), v: new Vector3(Math.cos(a) * s + d.x, speed * 0.5 * this.r() + d.y, Math.sin(a) * s + d.z), r: r * (0.6 + this.r() * 0.6), grow: r * 1.2, t: 0, life: life * (0.7 + this.r() * 0.6), k, shade, seed: this.r() * 7 }); } }
   end(dt: number, wind: V3) {
     this.puffs = this.puffs.filter(o => (o.t += dt) < o.life); for (const o of this.puffs) { const f = Math.exp(-dt * 3); o.v.x = wind.x * 0.5 + (o.v.x - wind.x * 0.5) * f; o.v.z = wind.z * 0.5 + (o.v.z - wind.z * 0.5) * f; o.v.y *= f; o.p.addScaledVector(o.v, dt); const u = o.t / o.life; this.put(o.p, o.r + o.grow * Math.sqrt(u), o.k * Math.min(1, u * 8) * (1 - u) ** 1.3, o.seed, o.shade); }
     this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of this.a) a.needsUpdate = true;
@@ -79,6 +81,8 @@ export class MatterArt {
   private wells(M: Matter, H: Hands) {
     for (const [n, w] of M.wells.entries()) { const p = w.s.p; if (!p || this.shown.has(w.s.id)) continue; const full = w.s.full ?? 3, k = w.m / full;
       if (w.s.kind === 'fire') { if (!w.lit) continue; const s = 0.55 + 0.45 * Math.min(1, w.m / 2); for (let i = 0; i < 3; i++) H.flame({ x: p.x + Math.cos(i * 2.1 + n) * 0.2, y: p.y - 0.12, z: p.z + Math.sin(i * 2.1 + n) * 0.2, size: s * (0.95 - i * 0.16), power: 1, seed: 1 + n * 0.37 + i * 0.29 }); const near = w.s.hurls && w.next < 0.7 ? 1 + (0.7 - w.next) * 2.2 : 1; if (near > 1) H.flame({ ...p, size: s * near, power: 1, seed: 2 + n * 0.3 }); H.lamp({ ...p, y: p.y + 0.6 }, 0xff7a2c, 34 * s * near, 16); continue; }
+      if (w.s.kind === 'earth') { // two or three great ones that others lean on, and what has crumbled off them
+        const all = 14 + Math.round(full * 2), c = Math.max(1, Math.round(all * (0.2 + 0.8 * k))); for (let i = 0; i < c; i++) { const u = i / all, a = i * gold + n * 1.7, j = i * 0.618 % 1, h = i < 3 ? 0.74 - i * 0.1 : 0.16 + 0.34 * (1 - u) * (0.5 + j), d = i < 3 ? 0.3 * Math.sqrt(i) : 0.34 + 0.72 * Math.sqrt(u) * (0.75 + j * 0.4); this.art.rocks.put(p.x + Math.cos(a) * d, p.y + (i > 2 && i < 6 ? 0.2 : -0.07 * h - 0.02), p.z + Math.sin(a) * d, h * 1.1, h, h, a * 3, 0.35 * Math.sin(i * 5), 0.35 * Math.cos(i * 3), i + n); } continue; }
       const R = w.s.kind === 'ice' ? this.art.ice : this.art.rocks, all = Math.round(4 + full), c = Math.max(1, Math.round(all * (0.25 + 0.75 * k))); for (let i = 0; i < c; i++) { const a = i * gold + n, d = 0.24 * Math.sqrt(i) + 0.05, h = (0.62 - d * 0.35) * (0.8 + (i * 0.618 % 1) * 0.5); R.put(p.x + Math.cos(a) * d, p.y + (i < 5 ? 0.18 : -0.06), p.z + Math.sin(a) * d, h * 1.05, h * (w.s.kind === 'ice' ? 1.7 : 1), h, a * 3, 0.3 * Math.sin(i * 5), 0.3 * Math.cos(i * 3)); } }
   }
   draw(M: Matter, H: Hands, dt: number, wind: V3) {
@@ -104,10 +108,10 @@ export class MatterArt {
         this.water.put(b.p, r, still); const n = 3 + Math.round(b.m * 3); for (let i = 0; i < n; i++) { const a = T * (2.2 + i % 3 * 0.7) + i * gold + s, d = r * (1.25 + 0.3 * Math.sin(T * 3 + i)), y = Math.sin(a * 0.8 + i) * r * 0.9, u = held ? 0 : i * 0.012; this.water.put({ x: b.p.x + Math.cos(a) * d - b.v.x * u, y: b.p.y + y - b.v.y * u, z: b.p.z + Math.sin(a) * d - b.v.z * u }, r * (0.13 + (i * 0.618 % 1) * 0.2), still); } if (!held && this.fast) this.water.fling(b.p, 1, r, 0.6, H.floor(b.p.x, b.p.z, b.p.y), { x: b.v.x * 0.5, y: b.v.y * 0.4, z: b.v.z * 0.5 }); break;
       }
       case 'ice': case 'earth': {
-        const R = b.kind === 'ice' ? this.art.ice : this.art.rocks, ice = b.kind === 'ice'; if (b.at === 'lying') { const w = spread(b), h = w * 2 * (ice ? 1.15 : 1); R.put(b.p.x, b.p.y - 0.06, b.p.z, w * 2.1, h, w * 2.1, b.yaw); if (b.m > 0.4) for (let i = 0; i < 3; i++) { const a = b.yaw + i * 2.1; R.put(b.p.x + Math.cos(a) * w * 0.75, b.p.y - 0.08, b.p.z + Math.sin(a) * w * 0.75, w * 0.9, h * (0.45 + i * 0.12), w * 0.9, a, 0.25); } if (ice && this.fast) H.stamp({ x: b.p.x, z: b.p.z, r: w * 1.6, frost: 0.05 }); break; }
+        const R = b.kind === 'ice' ? this.art.ice : this.art.rocks, ice = b.kind === 'ice'; if (b.at === 'lying') { const w = spread(b), h = w * 2 * (ice ? 1.15 : 1); R.put(b.p.x, b.p.y - 0.06, b.p.z, w * 2.1, h, w * 2.1, b.yaw, 0, 0, b.id); if (b.m > 0.4) for (let i = 0; i < 3; i++) { const a = b.yaw + i * 2.1; R.put(b.p.x + Math.cos(a) * w * 0.75, b.p.y - 0.08, b.p.z + Math.sin(a) * w * 0.75, w * 0.9, h * (0.45 + i * 0.12), w * 0.9, a, 0.25, 0, b.id + i + 1); } if (ice && this.fast) H.stamp({ x: b.p.x, z: b.p.z, r: w * 1.6, frost: 0.05 }); break; }
         if (ice && b.m < 0.3) { R.put(b.p.x, b.p.y, b.p.z, r * 0.9, r * 4.2, r * 0.9, Math.atan2(-b.v.x, -b.v.z), -1.5708 + Math.atan2(b.v.y, Math.hypot(b.v.x, b.v.z))); if (this.fast) this.vapour.puff(b.p, 1, 0.1, 0.1, 0.25, 1.1, 0.5); break; }
         // A clutch of pieces that turn about one another and close as it grows.
-        const n = 3 + Math.round(b.m * 2), w = held ? T * 1.4 : T * 6; for (let i = 0; i < n; i++) { const a = i * gold + s + w, d = r * (i ? 0.78 : 0), y = i ? (i / n - 0.5) * r * 1.3 : 0, k = r * (i ? 0.8 + (i * 0.618 % 1) * 0.5 : 1.7); R.put(b.p.x + Math.cos(a) * d, b.p.y + y - k * 0.5, b.p.z + Math.sin(a) * d, k, k * (ice ? 1.5 : 1.05), k, a, w * 0.6 + i, i * 1.3); } if (this.fast) this.vapour.puff(b.p, 1, r * 0.8, 0.2, ice ? 0.3 : 0.18, ice ? 0.7 : 0.16, 0.7, { x: 0, y: ice ? -0.5 : -0.2, z: 0 }); break;
+        const n = 3 + Math.round(b.m * 2), w = held ? T * 1.4 : T * 6; for (let i = 0; i < n; i++) { const a = i * gold + s + w, d = r * (i ? 0.78 : 0), y = i ? (i / n - 0.5) * r * 1.3 : 0, k = r * (i ? 0.8 + (i * 0.618 % 1) * 0.5 : 1.7); R.put(b.p.x + Math.cos(a) * d, b.p.y + y - k * 0.5, b.p.z + Math.sin(a) * d, k, k * (ice ? 1.5 : 1.05), k, a, w * 0.6 + i, i * 1.3, i + b.id); } if (this.fast) this.vapour.puff(b.p, 1, r * 0.8, 0.2, ice ? 0.3 : 0.18, ice ? 0.7 : 0.16, 0.7, { x: 0, y: ice ? -0.5 : -0.2, z: 0 }); break;
       }
       case 'steam': { const R = spread(b), n = 7, k = Math.min(1, b.t * 3) * Math.min(1, b.m * 1.4); for (let i = 0; i < n; i++) { const a = i * gold + s + T * 0.12, d = R * 0.62 * Math.sqrt(i / n); this.vapour.put({ x: b.p.x + Math.cos(a) * d, y: b.p.y + 0.5 + (i * 0.618 % 1) * R * 0.9 + Math.min(1.2, b.t * 0.25), z: b.p.z + Math.sin(a) * d }, R * (0.62 + 0.25 * (i * 0.37 % 1)) * (0.5 + 0.5 * Math.min(1, b.t * 2.5)), k * 0.62, s + i * 0.7, 0.9); } }
     }
@@ -134,12 +138,12 @@ export class MatterArt {
       if (e.kind === 'water' && e.t === 'burst') { this.water.fling(p, Math.round(16 + 20 * k), 0.3 * k, 4 + k, y, d); this.vapour.puff(p, 2, 0.35 * k, 1, 0.3, 1.1, 0.7); H.stamp({ x: p.x, z: p.z, r: 1.1 * k, wet: 1, heat: -1.5, ripple: -0.35, press: 0.5 }); }
       if (e.kind === 'earth' && Math.hypot(e.v.x, e.v.y, e.v.z) > 1) { this.art.rocks.fling(p, Math.round(6 + 6 * k), 0.17 * k, 3.6, y, 0.4, d); this.vapour.puff({ ...p, y: y + 0.1 }, 5, 0.6 * k, 2, 0.5, 0.22, 1.8); H.stamp({ x: p.x, z: p.z, r: 0.8 * k, press: 0.95, mark: 0.9, ripple: -0.5 }); }
       if (e.kind === 'ice') { this.art.ice.fling(p, Math.round(5 + 9 * k), 0.16 * k, 4.4, y, 0.3, d); this.vapour.puff(p, 3, 0.4 * k, 1.2, 0.4, 1.3, 1.1); H.stamp({ x: p.x, z: p.z, r: 0.9 * k, frost: 0.7, ripple: -0.3 }); }
-      if (e.kind === 'fire') { this.art.after.push({ stuff: 'fire', kind: 'ring', p: { ...p, y: e.t === 'burst' ? p.y : y }, yaw: 0, r: 0.25 * k, h: 0.8 * k, t: 0, life: 0.28, power: 0.7 }); H.stamp({ x: p.x, z: p.z, r: 0.9 * k, heat: 1, mark: 0.6, ripple: -0.2 }); }
+      if (e.kind === 'fire') { H.stamp({ x: p.x, z: p.z, r: 0.9 * k, heat: 1, mark: 0.6, ripple: -0.2 }); }
     }
     if (e.t === 'caught') this.art.after.push({ stuff: e.kind === 'steam' ? 'wind' : e.kind, kind: 'ring', p: { ...p, y: p.y - 0.4 }, yaw: 0, r: 0.2, h: 0.7, t: 0, life: 0.25, power: 0.8 });
     if (e.t === 'react' && (e.b === 'fire' && (e.a === 'water' || e.a === 'earth') || e.a === 'fire')) { const k = Math.sqrt(e.size); this.vapour.puff(p, e.a === 'earth' ? 3 : 7, 0.55 * k + 0.15, 2.4, 0.7, e.a === 'earth' ? 0.35 : 1.15, 1.6, { x: 0, y: 1.6, z: 0 }); H.stamp({ x: p.x, z: p.z, r: 0.8 * k + 0.2, wet: 0.6, heat: -1.5 }); }
     if (e.t === 'quenched') this.vapour.puff({ ...p, y: p.y + 0.4 }, 6, 0.5, 1.4, 0.7, 0.9, 1.8, { x: 0, y: 2, z: 0 });
-    if (e.t === 'kindled') { this.art.after.push({ stuff: 'fire', kind: 'ring', p: { ...p, y: p.y + 0.2 }, yaw: 0, r: 0.3, h: 1.4, t: 0, life: 0.4, power: 1 }); }
+    if (e.t === 'kindled') { H.stamp({ x: p.x, z: p.z, r: 0.8, heat: 0.8 }); }
     void this.rand; void float;
   }
   dispose() { this.water.dispose(); this.vapour.dispose(); this.floes.geometry.dispose(); }
