@@ -1,0 +1,35 @@
+import type { Gifts } from '../sim/arsenal/keeper.ts';
+import type { WeaponId } from '../sim/arsenal/types.ts';
+import type { Trigger } from '../sim/types.ts';
+import { SETS } from '../sim/warrior/sets.ts';
+import { ORDER } from './order.ts';
+
+/** What he wins, and where: one new thing at a time, and always just before there is somebody to use it on. This table is the only place that says so; `level()` in kit.ts turns it into triggers, and gives every later level all that was won before it.
+ *  `when`: any of these will do. The moments are ours; the reasons are the poem's. */
+export interface Won { weapon: WeaponId; form: number; when: { after?: string; cleared?: string; delay?: number }[] }
+export const WON: Record<string, Won> = {
+  /** The five poets make him the sixth of their company (4.102), and his blows begin to rhyme. */
+  limbo: { weapon: 'blade', form: 2, when: [{ after: 'limbo.poets' }] },
+  /** Achilles, who at the last hour combated with Love (5.66). Whoever never finds his island is handed it when the last of the keepers is down. */
+  lust: { weapon: 'spear', form: 1, when: [{ cleared: 'achilles', delay: 0.8 }, { after: 'keepers-gone', delay: 0.8 }] },
+  /** Three throats fed: he goes after what he has thrown. */
+  gluttony: { weapon: 'spear', form: 2, when: [{ after: 'cerberus.won', delay: 1 }] },
+  /** Fortune turns her sphere (7.96), and the three triangles have a circle about them. */
+  avarice: { weapon: 'blade', form: 3, when: [{ after: 'avarice-fortune' }] },
+  /** The gate is shut in their faces. What Cerberus was dragged up by (9.99) lies broken before it. */
+  styx: { weapon: 'chain', form: 1, when: [{ after: 'styx.refused' }] },
+  /** Among the burning tombs it takes fire. */
+  heresy: { weapon: 'chain', form: 2, when: [{ after: 'heresy.farinata' }] },
+  /** Chiron, who reared Achilles (12.71), knows what that spear can do. */
+  violence: { weapon: 'spear', form: 3, when: [{ after: 'violence.chiron' }] },
+  /** The devils fish with hooks (22.139-150). Now he has three. */
+  malebolge: { weapon: 'chain', form: 3, when: [{ after: 'malebranche.won' }] },
+};
+/** Everything won before he comes to this level. At the bottom, in Dis, he has nothing but what he came with. */
+export function carried(id: string): Gifts | undefined {
+  const n = ORDER.indexOf(id); if (n < 0) return undefined; const forms: Partial<Record<WeaponId, number>> = { blade: 1 }; if (id !== 'dis') for (const l of ORDER.slice(0, n)) { const w = WON[l]; if (w) forms[w.weapon] = w.form; }
+  return { weapons: Object.keys(forms) as WeaponId[], forms };
+}
+/** His armour comes from SETS, the same way: whatever gives it, once. */
+const wearing = (id: string): Trigger[] => SETS.flatMap(s => s.at?.level === id ? s.at.after.map((after, i) => ({ id: `set-${s.id}${i || ''}`, after, actions: [{ do: 'wear' as const, set: s.id }] })) : []);
+export const winning = (id: string): Trigger[] => { const w = WON[id]; return [...wearing(id), ...w ? w.when.map((q, i) => ({ id: `won-${w.weapon}${i || ''}`, ...q, actions: [{ do: 'win' as const, weapon: w.weapon, form: w.form }] })) : []]; };

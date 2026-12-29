@@ -8,7 +8,7 @@ export function nearest(from: Box, list: Box[], dir: Dir): number {
 }
 export interface Scope { /** Escape, B, and the menu button. */ back?: () => void; /** Milliseconds before confirm works, so a held button cannot choose. */ guard?: number; focus?: HTMLElement | null }
 const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-const ITEMS = 'button,a[href],input:not([type=radio]),input[type=radio]:checked';
+const ITEMS = 'button,textarea,a[href],input:not([type=radio]),input[type=radio]:checked';
 
 /** Moves focus through whatever menu is on top, by arrow keys, Tab, or gamepad. While one is open the game does not see the keys. */
 export class Nav {
@@ -33,7 +33,7 @@ export class Nav {
     if (e.code === 'Escape') { e.preventDefault(); if (!early && !e.repeat) s.o.back?.(); return; }
     if (e.code === 'Tab') { e.preventDefault(); this.step(e.shiftKey ? -1 : 1); return; }
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { if (early || e.repeat) e.preventDefault(); else if (!s.root.contains(document.activeElement)) { e.preventDefault(); this.items(s.root)[0]?.focus(); } return; }
-    const d = KEYS[e.code]; if (!d) return; const t = document.activeElement as HTMLInputElement | null; if ((d === 'left' || d === 'right') && t?.tagName === 'INPUT' && t.type !== 'checkbox') return; // the browser moves sliders and radios
+    const d = KEYS[e.code]; if (!d) return; const t = document.activeElement as HTMLInputElement | null; if ((d === 'left' || d === 'right') && t?.tagName === 'INPUT' && t.type !== 'checkbox' || t?.tagName === 'TEXTAREA' && t.value) return; // the browser moves sliders and radios, and the caret among words
     e.preventDefault(); this.move(d);
   }
   private step(n: number) { const s = this.top!, l = this.items(s.root), i = l.indexOf(document.activeElement as HTMLElement); this.go(l[(i + n + l.length) % l.length]); }

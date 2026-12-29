@@ -390,9 +390,10 @@ export class Actor {
       if (l.s < 1) { l.s = Math.min(1, l.s + l.rate * dt); const e = ease(l.s), b = Math.sin(Math.PI * l.s) * (hand ? 0.1 : 0.09); l.x = mix(l.fx, tx, e) + nx * b; l.y = mix(l.fy, y, e); l.z = mix(l.fz, tz, e) + nz * b; } else if (hand) pull += s;
       const a = hand ? P.hand[i] : P.foot[i]; this.toLocal(l.x, l.y, l.z, o, a); if (hand) { o[P.palm[i]] = 1; o[P.curl[i]] = l.s < 1 ? 0.1 : 0.42; o[P.swiv[i]] = 0.55; } else { o[P.fpitch[i]] = -0.35; o[P.fyaw[i]] = -s * 0.25; o[P.splay[i]] = 0.75; }
     }
+    pull = this.pull += (pull - this.pull) * clamp(dt * 11); // his weight goes over to the hand that holds; it is not there at once
     o[1] = 0.93 + clamp(this.cvy * 0.012, -0.04, 0.05); o[0] = pull * 0.05 + this.cvs * 0.02; o[2] = 0.03; o[3] = -0.06; o[6] = -0.1; o[9] = clamp(0.28 + this.cvy * 0.06, -0.35, 0.5); o[5] = -pull * 0.05 - this.cvs * 0.045; o[8] = -pull * 0.07; o[7] = pull * 0.12; o[10] = clamp(-this.cvs * 0.25, -0.7, 0.7); if (!on) this.breathe(o, 1); this.k.torso(o);
   }
-  private flip = false; private cx = 0; private cy = 0; private cz = 0; private cvy = 0; private cvs = 0;
+  private flip = false; private pull = 0; private cx = 0; private cy = 0; private cz = 0; private cvy = 0; private cvs = 0;
   /** Hands stay on the real lip while the body goes up past them. */
   private mantle(o: Pose, p: Player, u: number) {
     const m = p.move!, h = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z) || 1, fx = (m.to.x - m.from.x) / h, fz = (m.to.z - m.from.z) / h, rx = -fz, rz = fx, lx = m.to.x - fx * 0.45, lz = m.to.z - fz * 0.45, y = m.to.y; write(o, REST);

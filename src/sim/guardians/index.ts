@@ -114,8 +114,9 @@ export class Guardians implements Host {
     for (const g of this.all) { const s = g.spec; if (this.awake.has(g) && !g.won && s.wake && !this.has(s.wake)) { this.cur = g; g.reset(this); this.awake.delete(g); this.flags.delete(`${s.id}.awake`); } }
     for (const f of this.flags) this.sim.fired.add(f);
   }
+  /** The checkpoint that stood when each was beaten. Some of them carry him a long way as they are, and none will carry him again: a save waits for the next one. */ private wonAt = new Map<Guardian, V3>();
   /** What to write down of each, or null while one of them is in the middle of something that cannot be. */
-  keep(): Record<string, object> | null { const out: Record<string, object> = {}; for (const g of this.all) if (this.awake.has(g)) { const x = g.keep(this); if (!x) return null; if (g.won || Object.keys(x).length) out[g.spec.id] = x; } return out; }
+  keep(): Record<string, object> | null { const out: Record<string, object> = {}; for (const g of this.all) if (this.awake.has(g)) { const x = this.wonAt.get(g) === this.checkpoint ? null : g.keep(this); if (!x) return null; if (g.won || Object.keys(x).length) out[g.spec.id] = x; } return out; }
   /** Just after the sim has gone back to a checkpoint from another day. One not yet beaten sleeps until what woke him wakes him again. */
   restore(was: Record<string, unknown>) {
     for (const g of this.all) { const x = was[g.spec.id]; if (!x || typeof x !== 'object') continue; this.cur = g; this.awake.add(g); this.flag(`${g.spec.id}.awake`); g.restore(this, x as Record<string, unknown>); if (g.won) this.flag(`${g.spec.id}.won`); }
@@ -129,6 +130,8 @@ export class Guardians implements Host {
       const c = Math.cos(s.yaw), n = Math.sin(s.yaw), dx = P.p.x - s.c.x, dz = P.p.z - s.c.z, x = dx * c - dz * n, z = dx * n + dz * c; if (Math.abs(x) > s.h.x + 0.15 || Math.abs(z) > s.h.z + 0.15 || s.c.y + s.h.y < P.p.y + up || s.c.y - s.h.y > P.p.y + up + 1) continue;
       for (const [a, b] of [[s.h.x + 0.5, z], [-s.h.x - 0.5, z], [x, s.h.z + 0.5], [x, -s.h.z - 0.5]]) { const q = v(s.c.x + a * c + b * n, P.p.y, s.c.z - a * n + b * c), d = hdist(q, P.p), y = this.world.ground(q.x, q.z, P.p.y + 0.5)?.y; if (d < far && y !== undefined && y > P.p.y - 1 && !this.world.blocked(q.x, P.p.y + up, q.z, 0.35, 1)) { best = q; far = d; } }
     }
+    // Pressed between the arm and the stone: the nearest open floor, at once.
+    if (!best) for (let r = 0.5; r < 6; r += 0.5) for (let i = 0; i < 16; i++) { const x = P.p.x + Math.cos(i * Math.PI / 8) * r, z = P.p.z + Math.sin(i * Math.PI / 8) * r, y = this.world.ground(x, z, P.p.y + 0.5)?.y; if (y !== undefined && y > P.p.y - 1 && !this.world.blocked(x, P.p.y + up, z, 0.35, 1)) { P.p.x = x; P.p.z = z; return; } }
     if (!best) return; const k = Math.min(1, 14 * DT / (far || 1)); P.p.x += (best.x - P.p.x) * k; P.p.z += (best.z - P.p.z) * k;
   }
   tick(inp: Input) {
@@ -144,7 +147,7 @@ export class Guardians implements Host {
       const s = g.spec; this.cur = g;
       if (!this.awake.has(g)) { if (s.wake && !this.has(s.wake)) continue; this.awake.add(g); this.flag(`${s.id}.awake`); this.cue('awake', this.player.p); }
       g.t += DT; const was = g.won; g.tick(this, inp);
-      if (g.won && !was) { this.flag(`${s.id}.won`); this.cue('won', this.player.p); }
+      if (g.won && !was) { this.wonAt.set(g, this.checkpoint); this.flag(`${s.id}.won`); this.cue('won', this.player.p); }
     }
     this.shove();
     for (const f of this.falling) { f.t -= DT; if (f.t <= 0) { this.sim.events.push({ t: 'strike', p: f.p, r: f.r }); const P = this.player; if (hdist(f.p, P.p) < f.r && Math.abs(P.p.y - f.p.y) < 2.5) this.hurt(f.dmg, f.p); } }

@@ -71,7 +71,7 @@ const dido: Scene = {
   ],
 };
 const cleopatra: Scene = {
-  id: 'lust-cleopatra', canto: 'Canto V', teach: { point: 'Three words, and no story. A queen of Egypt is given less room than the wind.', source: 'Inferno 5.63' },
+  id: 'lust-cleopatra', canto: 'Canto V', teach: { point: 'One line, and no story. A queen of Egypt is given less room than the wind.', source: 'Inferno 5.63' },
   shots: [
     { dur: 4, from: cl(-7, 9, 6), to: cl(-5.4, 7.4, 5.4), look: cl(7, 0, 0.9), fov: 56, cast: met(ISLES.cleopatra, 'cleopatra', cl(13.6, 0, 2.4)) },
     { dur: 5, from: cl(4.4, -2.6, 1.2), to: cl(5.4, -2, 1.4), look: cl(13.6, 0, 3.7), fov: 36, cast: met(ISLES.cleopatra, 'cleopatra', cl(13.6, 0, 2.4)), line: say('virgil', 63, 63, 'Then Cleopatra the voluptuous.') },

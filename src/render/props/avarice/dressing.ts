@@ -4,12 +4,12 @@ import { positionLocal, sin, time, vec3 } from 'three/tsl';
 import { DEEP, STONE } from '../../../levels/avarice.ts';
 import type { Tick } from '../types.ts';
 import { GILT, scanned, shapes, wrapped } from './place.ts';
-import { boulder, box, coin, facet, fbm, GOLD, join, mat, noise, put, scatter, strip, warp, type Rand } from './geo.ts';
+import { stirred, boulder, box, coin, facet, fbm, GOLD, join, mat, noise, put, scatter, strip, warp, type Rand } from './geo.ts';
 
 const solid = (g: BufferGeometry, m: Mesh['material']) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 /** The gate in the notch: two cyclopean jambs and a lintel with a purse-mouth of iron teeth. Origin at the sill. */
 export function gate(rand: Rand): Object3D {
-  const g: BufferGeometry[] = [], teeth: BufferGeometry[] = [], course = (x: number, y: number, w: number, h: number, d: number) => { g.push(put(facet(warp(box(w - 0.12, h - 0.1, d), p => { p.x += noise(p.x + x, p.y + y, p.z) * 0.16; p.z += noise(p.x + y, p.y + x, p.z * 2) * 0.22; })), x, y + h / 2, (rand() - 0.5) * 0.5)); };
+  const g: BufferGeometry[] = [], teeth: BufferGeometry[] = [], course = (x: number, y: number, w: number, h: number, d: number) => { g.push(put(facet(warp(box(w - 0.12, h - 0.1, d), p => { p.x += noise(p.x + x, p.y + y, p.z) * 0.16; p.z += noise(p.x + y, p.y + x, p.z * 2) * 0.22; })), x, y + h / 2, (rand() - 0.5) * 0.5)); g.push(put(box(w + 0.1, h + 0.1, d - 0.8), x, y + h / 2, 0)); }; // and a core, so that no daylight shows between them
   for (const s of [-1, 1]) for (let y = 0, i = 0; y < 20; y += 2.5, i++) { const inner = 12.8 - Math.max(0, y - 13) * 0.42; course(s * (inner + 2.4), y, 4.8, 2.5, 6); course(s * (inner + 8.2), y, 6.6, 2.5, 5.2); }
   for (let y = 20, i = 0; y < 38; y += 3, i++) for (let x = -20 + (i % 2) * 2.5; x < 21; x += 5) course(x, y, 5, 3, 5.4 - i * 0.25);
   for (let i = 0; i < 15; i++) teeth.push(put(new ConeGeometry(0.42, 3.4 + Math.abs(i - 7) * 0.22, 5), (i - 7) * 1.3, 18.4, 1.2, 0, Math.PI));
@@ -32,12 +32,12 @@ export function pyre(rand: Rand): Object3D {
 }
 /** Where the dive ends: a crater of coin, thrown up at the lip. */
 export function heap(rand: Rand): Object3D {
-  const rise = (r: number, x: number, z: number) => Math.max(0, Math.sin(Math.min(1, r) * Math.PI) ** 1.4 * 0.38 * (1 + 0.6 * fbm(x * 0.5, 0, z * 0.5))) + noise(x * 4, 0, z * 4) * 0.03;
-  const g = facet(warp(new SphereGeometry(8, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), p => { const r = Math.hypot(p.x, p.z) / 8, out = 0.94 + 0.16 * noise(p.x / (r + 0.01) * 0.35 + 5, 2, p.z / (r + 0.01) * 0.35); p.y = rise(r, p.x, p.z) - (r > 0.97 ? 0.05 : 0); p.x *= out; p.z *= out; })), root = new Group();
+  const rise = (r: number, x: number, z: number) => Math.max(0, (0.12 + 0.5 * Math.sin(Math.min(1, r * r) * Math.PI) ** 1.3) * (1 + 0.9 * fbm(x * 0.55, 0, z * 0.55)) * Math.min(1, (1 - Math.min(1, r)) * 5)) + noise(x * 4, 0, z * 4) * 0.03;
+  const g = warp(new SphereGeometry(8, 84, 18, 0, Math.PI * 2, 0, Math.PI / 2), p => { const r = Math.hypot(p.x, p.z) / 8, out = 0.88 + 0.34 * noise(p.x / (r + 0.01) * 0.6 + 5, 2, p.z / (r + 0.01) * 0.6); p.y = rise(r, p.x, p.z) - (r > 0.97 ? 0.05 : 0); p.x *= out; p.z *= out; }), root = new Group();
   root.add(solid(g, scanned('gold')));
   const n = 2600, heaped: Matrix4[] = [], m = new Matrix4(), q = new Quaternion(), e = new Euler();
   for (let i = 0; i < n; i++) { const a = rand() * 6.283, r = 8.4 * rand() ** 0.6, x = Math.cos(a) * r, z = Math.sin(a) * r; q.setFromEuler(e.set((rand() - 0.5) * 1.3, rand() * 6, (rand() - 0.5) * 1.3)); heaped.push(m.compose(new Vector3(x, rise(r / 8, x, z) + 0.03, z), q, new Vector3().setScalar(0.8 + rand() * 0.7)).clone()); }
-  const lie = scatter(coin(), GOLD(), heaped, 60); root.add(lie); root.userData.tick = lie.userData.tick; return root;
+  const lie = stirred(scatter(coin(), GOLD(), heaped, 60), (x, z) => rise(Math.hypot(x, z) / 8, x, z)); lie.name = 'loose coin'; root.add(lie); root.userData.tick = lie.userData.tick; return root;
 }
 /** The gold that drags at the knees in the deep vault: it lies exactly where the level slows you. */
 export function drift(rand: Rand): Object3D {
@@ -47,7 +47,7 @@ export function drift(rand: Rand): Object3D {
   root.add(solid(join(bank), scanned('gold')));
   const heaped: Matrix4[] = [];
   for (let i = 0; i < n; i++) { const u = rand(), r = DEEP.r - 2.9 + rand() * 5.4, a = (DEEP.a0 + (DEEP.a1 - DEEP.a0) * u) * D; q.setFromEuler(e.set((rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 1.4)); heaped.push(m.compose(new Vector3(r * Math.sin(a), DEEP.y + Math.max(0, high(u, r)) + 0.03, r * Math.cos(a)), q, new Vector3().setScalar(0.8 + rand() * 0.7)).clone()); }
-  const lie = scatter(coin(), GOLD(), heaped, 60); root.add(lie); root.userData.tick = lie.userData.tick; return root;
+  const lie = stirred(scatter(coin(), GOLD(), heaped, 60)); lie.name = 'loose coin'; root.add(lie); root.userData.tick = lie.userData.tick; return root;
 }
 /** Coin and wreckage over every ledge. The squanderers fling theirs; the hoarders stack and lock it. */
 export function litter(rand: Rand): Object3D {
@@ -69,7 +69,7 @@ export function litter(rand: Rand): Object3D {
       if (!west) for (let j = 0; j < 3; j++) wreck.push(put(box(0.09, 0.05, 0.8 + rand()), x + (rand() - 0.5) * 1.4, top + 0.06, z + (rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 0.3));
     }
   }
-  const parts = [scatter(coin(), GOLD(), coins, 46)]; root.add(parts[0]); root.add(solid(join(wreck), scanned('timber', 1, [0.6, 0.5, 0.42])));
+  const parts = [stirred(scatter(coin(), GOLD(), coins, 46))]; root.add(parts[0]); root.add(solid(join(wreck), scanned('timber', 1, [0.6, 0.5, 0.42])));
   const metal: Record<string, number> = { chest: 0.3, goblet: 0.75, vase: 0.7 };
   root.userData.ready = shapes('things').then(all => { for (const [name, list] of Object.entries(things)) for (const { geometry } of all.get(name) ?? []) { const o = scatter(geometry.clone(), wrapped(name, { metal: metal[name] }), list, name === 'chest' ? 95 : 42, name === 'chest' ? 32 : 0); o.name = name; parts.push(o); root.add(o); } });
   const tick: Tick = (...a) => { for (const q of parts) (q.userData.tick as Tick)(...a); }; root.userData.tick = tick;

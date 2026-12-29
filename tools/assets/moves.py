@@ -65,6 +65,19 @@ X.update({
  'recall': act(['A warrior holds out an open right hand and catches a spear flying to it, the arm pulled back by its weight.'], way=[(2, 0, 0)], face=0, loose=True, seeds=16),
  'hook': act(['A warrior casts a heavy chain forward with the right hand and then hauls it back hard with both hands, leaning back.'], way=[(3, 0, 0)], face=0, loose=True, seeds=20),
  'chain': act(['A warrior swings a long heavy chain in a wide circle around the body, turning with it.', 'A warrior whirls a chain overhead and lashes it down to the ground in front.', 'A warrior sweeps a long chain low across the ground from right to left, spinning around.', 'A warrior spins a chain in fast figure eights on both sides of the body.'], way=[(3, 0, 0)], face=0, loose=True, seeds=16),
+ # How he bears himself (Dante the Warrior): Heaven sent him, and Hell is in his way. Tall, chest open, in no hurry.
+ 'bear-idle': act(['A proud warrior stands tall with his chest out and his weight on one leg, arms hanging loose, breathing slowly.', 'A fearless man stands still with his shoulders back and slowly turns his head to look to one side, then the other.'], way=[(6, 0, 0)], face=0, loose=True, seeds=10),
+ 'bear-armed': act(['A confident swordsman stands tall and relaxed with a long sword hanging low from his right hand, breathing slowly.', 'A warrior stands with his legs apart and his chest out, sword held low at his side, and slowly looks around.'], way=[(6, 0, 0)], face=0, loose=True, seeds=10),
+ 'bear-guard': act(['A fearless swordsman stands upright facing an enemy, chest open, holding a long sword ready in his right hand, perfectly calm.'], way=[(6, 0, 0)], face=0, loose=True, seeds=12),
+ 'bear-walk': act(['A big confident man walks forward slowly and heavily with swagger, his shoulders rolling, arms loose.', 'A warrior strides forward with his chest out and his head high, holding a sword low in his right hand.', 'A boxer walks to the ring with rolling shoulders and total confidence.'], way=[(6, 1.5, 0)], start=1.5, seeds=12),
+ 'bear-run': act(['A strong man runs forward upright with his chest up, driving on heavily with rolling shoulders.', 'A warrior charges forward running tall, head up, a sword low in his right hand.'], way=[(2.7, 4.3, 0)], start=4.3, seeds=12),
+ 'bear-start': act(['A confident man standing still begins to walk forward slowly with swagger.'], way=[(1.2, 0, 0), (.7, 1.5, 0), (2.6, 1.5, 0)], seeds=10),
+ 'bear-stop': act(['A confident man walking with swagger stops and stands tall with his chest out.'], way=[(1.6, 1.5, 0), (.7, 0, 0), (2.2, 0, 0)], start=1.5, seeds=10),
+ 'flick': act(['A swordsman swings his sword down sharply to his side to flick the blood off it, and lets it hang.', 'A warrior walks forward and flicks his sword downward to the right with a turn of the wrist.'], way=[(3, 0, 0)], face=0, loose=True, seeds=16),
+ 'settle': act(['A swordsman finishes a heavy downward cut, then slowly straightens up to his full height and lowers the sword.', 'A warrior finishes a sideways sword cut, stands up tall, and turns his head to look at the next enemy.'], way=[(3.2, 0, 0)], face=0, loose=True, seeds=16),
+ 'wipe': act(['A warrior stands still, wipes the blade of his sword through the bend of his left elbow, then lowers the sword.'], way=[(4, 0, 0)], face=0, loose=True, seeds=16),
+ 'stare': act(['A fearless warrior tips his head back a little and looks up at a giant in front of him, chest out, arms loose.'], way=[(4, 0, 0)], face=0, loose=True, seeds=10),
+ 'kneel': act(['A knight goes down on one knee, holds his sword upright in front of him with both hands and bows his head, then stands up again.', 'A man kneels on one knee to pray with both hands together in front of his chest and his head bowed, then rises.'], way=[(8, 0, 0)], face=0, loose=True, seeds=16),
 })
 smooth = lambda u: u * u * (3 - 2 * u)
 def path(m, sign=1):

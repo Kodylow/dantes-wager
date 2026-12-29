@@ -214,7 +214,7 @@ export class Rail {
   snap(p: V3, yaw: number, close = false) { this.close = close ? 1 : 0; this.yaw = yaw; this.pitch = C.pitch; this.last.set(p.x, p.y, p.z); this.len.set(C.run.dist); this.fresh = true; this.idle = 9; this.home = null; }
 
   follow(sim: Sim, p: V3, dt: number) {
-    if (SHOW.film(this, sim, dt, SUB.fin)) return;
+    if (SHOW.film(this, sim, dt, SUB.t + SUB.fin)) return;
     this.jumped = this.fresh && !this.home; this.filming = null;
     const real = Math.min(dt, 0.1), P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera ?? this.view(sim), rolling = hint?.roll !== undefined;
     // While the picture rolls, a jump is the change of place at the bottom of the turn: face the new wall, level, so that this picture is the last one turned over.

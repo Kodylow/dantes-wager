@@ -19,6 +19,11 @@ Needs `pip install bpy numpy pillow scipy` (Blender as a Python module). Put the
 3. `clips.py` puts both hands exactly on the hilt, spares the wrists, lifts the head, and writes the clip and its marks (`hit`, `plant`, `travel`, `root`).
 4. Look: `look.mjs out.png "body=..&weapon=/assets/weapon/sword.glb&clips=/assets/anim/hero.glb&clip=hero/heavy&from=.3&to=1.2&n=8"`.
 
+**Better, and now the way to do it: several blows as one movement (`combo.py`).** With the blade drawn for every frame the body only follows the hand, and each cut starts and stops by itself. `combo.py` asks for much less: a sentence, the hand and blade at each hit, the wound pose before each hit, and the guard at both ends. Hips, feet, shoulders and the left arm are the model's own.
+- `make` a couple of dozen takes, `score` them (how surely each cut goes through what stands before him, and the right way), `wrists` holds the best to a man's limits, `score` again because that can weaken a cut, then `clip`.
+- One clip, `hero/combo`, holds all four cuts. `src/render/body/blows.ts` cuts it at the branch points with `cuts()`, and `flow: true` lets it run through them at an even pace, so that each recovery is the next wind-up. Every contact stays at the tick `moves.ts` gives it.
+- Look at it with `node tools/swings.mjs combo --slow 3`, and measure it with `--measure`: no wrist past 60 degrees, the point between 20 and 45 m/s.
+
 Walking, falling and being hit need no path: a sentence is enough. **Write it as a sentence: "A person falls to both knees."** With no capital or no full stop the model ignores it and the body just stands there.
 
 Walks and idles are recorded people instead: `stride.py` cuts loops from 100STYLE. The runs in it are too slow for a charge; those use a generated run.
