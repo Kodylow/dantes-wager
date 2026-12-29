@@ -60,7 +60,7 @@ export default level(PLAN, {
     { id: 'roofs', zone: zone(0, 10, -66, 9, 4, 8), actions: [{ do: 'objective', text: 'Cross the roofs of the tombs' }, { do: 'hint', text: 'He turns cuts from the front. Parry and answer, or fall on him from above' }] },
     { id: 'cp-breath', zone: zone(-6, 4, -106, 16, 4, 5), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The tombs breathe. Jump at the edge while the breath is behind you' }] },
     { id: 'house', zone: zone(-6, 4, -130, 10, 5, 4), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Pass through the house of Epicurus' }] },
-    { id: 'house2', cleared: 'house', actions: [{ do: 'spawn', group: 'house2' }] },
+    { id: 'house2', cleared: 'house', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'house2' }] },
     { id: 'house-out', cleared: 'house2', actions: [{ do: 'objective', text: 'Climb out through the broken roof' }, { do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'cp-lids', zone: zone(-10, 21, -161, 16, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The lids are your road' }, { do: 'hint', text: 'A tomb burns, goes dark, then breathes. Go as the fire dies, and jump on the breath' }] },
     { id: 'cp-lids2', zone: zone(-2, 17, -199, 9, 4, 10), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Run with the fire' }, { do: 'hint', text: 'It goes down the row as fast as you can run. Follow it' }] },
