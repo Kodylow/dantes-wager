@@ -32,7 +32,7 @@ function stones(r: Rand) {
     if (what === 'ice' && q.top > 0.9 && q.h < 40 && q.w * q.d < 400) { const per = 2 * (q.w + q.d), c = Math.cos(q.yaw), sn = Math.sin(q.yaw), nn = Math.round(per / 2.6); for (let i = 0; i < nn; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.52 : -0.52) * q.w, lz = f < 2 ? (f ? 0.52 : -0.52) * q.d : u * q.d, base = Math.max(q.top - q.h, q.top > 0 ? -0.3 : q.top - 5), room = Math.max(0.35, q.top - 0.7 - base), s = room < 0.5 ? 0.7 + r() * 0.5 : 0.9 + r() * Math.min(2, room * 0.5); bin(home, 'ice', q, plate(q.x + lx * c + lz * sn, base + r() ** 1.6 * (room - s * 0.5), q.z - lx * sn + lz * c, s * 1.3, s, 0.35 + r() * 0.3, r)); } }
     bin(home, what, q, facet(chisel(q, small ? 0.35 : what === 'rock' ? 1 : 0.85, what === 'sand' ? 2.4 : 0.8, what === 'rock' ? 0.15 : 0)));
   }
-  const alive = new Map(DIS.movers.map(q => { const g = new Group(); a.add(g); return [q.solid, g] as const; }));
+  const alive = new Map(DIS.movers.map(q => { const g = new Group(); (q.solid.startsWith('b:') ? b : a).add(g); return [q.solid, g] as const; }));
   for (const [k, gs] of bins) { const [side, what] = k.split('|'); (alive.get(side) ?? (side === 'b' ? b : side === 'axle' ? axle : a)).add(mesh(join(gs), m[what as 'ice'])); }
   for (const side of ['a', 'axle', ...alive.keys()]) { const t = tufts.filter(q => q.side === side); (alive.get(side) ?? (side === 'a' ? a : axle)).add(locks(t.length, r, i => ({ p: new Vector3(t[i].x, t[i].y, t[i].z), out: new Vector3(t[i].ox, 0, t[i].oz), s: t[i].s }))); }
   return { a, b, axle, alive };
@@ -134,16 +134,16 @@ function shore(m: Matter, r: Rand) {
 
 /** Virgil, always a little ahead, seen from behind. He is there until you reach him. */
 function guide() {
-  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [34, RIFT, 257, -1], [29, RIFT + 7.6, 249.6, 0.8], [17, 0, 243.6, 0.8], [-9, 0, 241.4, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
+  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [34, RIFT, 257, -1], [29, RIFT + 7.6, 249.6, 0.8], [17, 0, 243.6, 0.8], [-9, 0, 241.4, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [31.4, -81.9, 30.6, -0.4], [39, -79.6, 43.4, 0.6], [19.4, -74.4, 60.6, 0.8], [38, -70.6, 74, -0.8], [47, -66.2, 50.8, 0], [43, -57.4, 39.6, 0.5], [31, TOMB.foot, 43.6, 0], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
   return at.map(([x, y, z, yaw]) => { const f = makeFigure('virgil'), o = f.root; f.pose('stand', 0); o.position.set(x, y, z); o.rotation.y = yaw; return o; });
 }
 
 /** On the bare ice he goes from post to post, and stands with his cloak in the wind. The collision at each post is the level's. */
 function leader() {
-  const f = makeFigure('virgil'), root = f.root, cloth = (f as unknown as { def: { wind?: [number, number, number] } }).def, posts = [...POSTS.map(q => ({ ...q, z: q.z + 0.1 })), { id: '', x: -0.4, z: 301.6 }]; let i = 0;
+  const f = makeFigure('virgil'), root = f.root, cloth = (f as unknown as { def: { wind?: [number, number, number] } }).def, posts = POSTS.map(q => ({ ...q, z: q.z + 0.1 })); let i = 0;
   return { root, step(sim: Sim, time: number, dt: number, wind: number, snap: boolean, hide: boolean) {
-    const on = posts.findIndex(q => !q.id || sim.isOn(q.id)); if (on < i) snap = true; i = on; const to = posts[i], dx = to.x - root.position.x, dz = to.z - root.position.z, d = Math.hypot(dx, dz), go = Math.min(d, 9.5 * dt);
-    root.visible = !hide; if (hide) return; if (snap || d < 0.02) root.position.set(to.x, 0, to.z); else root.position.set(root.position.x + dx / d * go, 0, root.position.z + dz / d * go);
+    const on = posts.findIndex(q => sim.isOn(q.id)); if (on < 0) hide = true; if (on >= 0 && on < i) snap = true; i = Math.max(0, on); const to = posts[i], dx = to.x - root.position.x, dz = to.z - root.position.z, d = Math.hypot(dx, dz), go = Math.min(d, 9.5 * dt);
+    root.visible = !hide; if (hide) { i = 0; return; } if (snap || d < 0.02) root.position.set(to.x, 0, to.z); else root.position.set(root.position.x + dx / d * go, 0, root.position.z + dz / d * go);
     root.rotation.y = d > 0.3 && !snap ? Math.atan2(-dx, -dz) : root.rotation.y * Math.exp(-dt * 4); if (cloth) cloth.wind = [Math.sin(time * 9) * 2 * wind, 1.5 * wind, 15 * wind]; f.pose('stand', time);
   } };
 }
@@ -153,12 +153,12 @@ function spindrift(r: Rand) {
   mat.colorNode = color(0xb9d4e2); mat.opacityNode = smoothstep(0, 0.5, uv().x).mul(smoothstep(1, 0.7, uv().x)).mul(smoothstep(0.5, 0.05, uv().y.sub(0.5).abs())).mul(u2);
   const bits = Array.from({ length: N }, () => ({ x: (r() - 0.5) * 2 * A, z: (r() - 0.5) * 2 * A, y: r() ** 2.6, s: 0.7 + r() * 0.6, l: 1.6 + r() * 4 })); im.frustumCulled = false; im.renderOrder = 14; im.visible = false; let run = 0;
   const gusts = DIS.guardians!.flatMap(g => g.kind === 'lucifer' ? g.gusts : []), walls = DIS.solids.filter(q => q.id.startsWith('a:') && q.c.z > 170 && q.h.x < 20 && q.c.y + q.h.y > 0.9);
-  return { root: im, step(P: Vector3, dt: number, wind: number, on: boolean) {
+  return { root: im, step(P: Vector3, dt: number, wind: number, on: boolean, sim: Sim) {
     im.visible = on && wind > 0.02; if (!im.visible) return; run += dt * 26; u2.value = 0.3 * wind; const wrap = (v: number, c: number) => c - A + ((v - c + A) % (2 * A) + 2 * A) % (2 * A);
     for (let i = 0; i < N; i++) {
       const b = bits[i], g = gusts.find(q => Math.abs(P.x + b.x * 0.98 - q.zone.c.x) < q.zone.h.x && Math.abs(P.z - q.zone.c.z) < q.zone.h.z), d = g?.dir ?? { x: 0, z: 1 };
       let x = wrap(b.x + d.x * run * b.s, P.x), z = wrap(b.z + d.z * run * b.s, P.z); const y0 = P.y > 3 ? P.y - 3 + b.y * 8 : 0.12 + b.y * 4.5;
-      const lee = walls.some(q => { const ax = (x - q.c.x) * d.x + (z - q.c.z) * d.z, side = Math.abs((x - q.c.x) * d.z - (z - q.c.z) * d.x); return ax > -1 && ax < 5.5 && side < (Math.abs(d.z) > 0.5 ? q.h.x : q.h.z) + 0.1 && y0 < q.c.y + q.h.y; });
+      const lee = walls.some(q => { if (!sim.isOn(q.id)) return false; const ax = (x - q.c.x) * d.x + (z - q.c.z) * d.z, side = Math.abs((x - q.c.x) * d.z - (z - q.c.z) * d.x); return ax > -1 && ax < 5.5 && side < (Math.abs(d.z) > 0.5 ? q.h.x : q.h.z) + 0.1 && y0 < q.c.y + q.h.y; });
       if (lee) { im.setMatrixAt(i, M.compose(gone, Q.identity(), S.setScalar(0.001))); continue; }
       im.setMatrixAt(i, M.compose(T.set(x, y0 + 0.25 * Math.sin(z * 0.4 + b.s * 20), z), Q.setFromAxisAngle(UP, Math.atan2(-d.z, d.x)), S.set(b.l * (0.6 + 0.6 * wind), 0.05 + b.y * 0.12, 1)));
     }
@@ -213,11 +213,11 @@ export function world(rand: Rand): Object3D {
     pt.chips.rotation.y = time * 0.006;
     // Draw only the half of the world that can be seen.
     const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; pt.ice.visible = !inCave; farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
-    const wind = shown ? 0 : rule?.wind ?? 0; him2.step(sim, time, dt, wind, jump, !!shown || P.z < 292 || P.y < -4); blown.step(P, dt, wind, turn < 0.5 && P.x < 60 && P.y > -4 && !shown);
-    let met = false; for (const g of guides) {
+    const wind = shown ? 0 : rule?.wind ?? 0; him2.step(sim, time, dt, wind, jump, !!shown || P.z < 292 || P.y < -4); blown.step(P, dt, wind, turn < 0.5 && P.x < 60 && P.y > -4 && !shown, sim);
+    let met = false, hung = false; for (const g of guides) {
       if (shown) { g.visible = false; continue; } const near = g.position.distanceTo(P); if (near < 3.4) g.visible = false;
       if (jump || near > 30 || wasShown || g.position.z > 200) g.visible = near < 75 && near >= 3.4 && !(turn < 0.5 && (g.position.x > 60 || g.position.x > 30 && g.position.y < 0 && g.position.z < 200)) && !passed(P, g.position);
-      if (g.position.z > 200) { if (met || P.z > 303) g.visible = false; met ||= g.visible; }   // on the lake he is one man, and in one place
+      if (g.position.z > 200) { if (met || P.z > 303) g.visible = false; met ||= g.visible; } else if (among(P)) { g.visible = !hung && near >= 3.4 && turn > 0.5 && !passed(P, g.position); hung ||= g.visible; }   // on the lake he is one man, and in one place
     }
     wasShown = !!shown;
     const A = AIR[airAt(P, turn)], k = jump ? 1 : 1 - Math.exp(-dt * 1.4); cur.dens += (A.dens - cur.dens) * k; cur.hemi += (A.hemi - cur.hemi) * k; cur.sun += (A.sun - cur.sun) * k; cur.lamp += (A.lamp - cur.lamp) * k; fog.lerp(tint.setHex(A.fog), jump ? 1 : k); lamp.color.lerp(tint.setHex(A.tint), k);
@@ -232,4 +232,6 @@ export function world(rand: Rand): Object3D {
 const heave = (u: number) => { const e = u * u * u * (u * (u * 6 - 15) + 10); return Math.max(0, Math.min(1, e + 0.022 * Math.sin(u * Math.PI * 4) * u * (1 - u) * 4)); };
 /** Where the player stands when each scene plays, so a scene is lit and staged right however it is reached. */
 const STAND: Record<string, V3> = { 'dis-mill': { x: 0, y: 0, z: SHORE - 8 }, 'dis-hand': { x: -36, y: RIFT, z: 254 }, 'dis-behold': { x: 0, y: 12, z: 190 }, 'dis-straws': { x: 34, y: 30, z: 172 }, 'dis-mouths': { x: -50, y: 40, z: 5 }, 'dis-legs': { x: 31, y: TOMB.foot, z: 43 }, 'dis-stars': { x: TOMB.x + 38, y: TOMB.lip, z: TOMB.z - 2 } };
-const passed = (p: V3, g: Vector3) => p.x > 60 ? g.x < p.x - 6 : p.y < -4 ? g.y > p.y + 6 : g.z > p.z + 2 && p.y > -4;
+/** Among the hanging stones he is on the next one up. */
+const among = (p: V3) => p.x > 5 && p.x < 60 && p.y < -47;
+const passed = (p: V3, g: Vector3) => among(p) ? g.y < p.y + 0.6 || g.y > p.y + 14 || g.x > 52 : p.x > 60 ? g.x < p.x - 6 : p.y < -4 ? g.y > p.y + 6 : g.z > p.z + 2 && p.y > -4;

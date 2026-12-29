@@ -36,26 +36,26 @@ const guide = (x: number, z: number) => { const s = put('a', 'void', x, 1.95, z,
 plain(SHORE, 300); guide(3, 366); guide(-1, 334); k.go('run', 1, 0, 322); fin(3, 0, 318); k.go('run', -2, 0, 316);
 put('a', 'ice', -17, 3.4, 312, 9, 5, 5, { climb: true, yaw: 0.4 }); put('a', 'ice', 19, 5, 318, 8, 7, 7, { climb: true, yaw: -0.3 });
 triggers.push({ id: 'teach', zone: zone(0, 1, 372, 84, 6, 10), actions: [{ do: 'hint', text: 'His wings make the wind. There is no shelter here but your guide.' }] });
-fin(-4, 0, 305); k.go('run', 0, 0, 302.5);
+fin(-4, 0, 305); save('cp-near', 0, 1, 309, 84, 6, 5); guide(-0.4, 301.9);
 plain(295.6, 262); k.go('run', 0, 0, 292); fin(3, 0, 289.4); k.go('run', 0, 0, 287.4);                                                   // first crevasse: 4.4 m, in the lull
 put('a', 'ice', 0, 2.1, 283, 34, 4, 4); k.go('run', 0, 2.1, 283); k.go('run', -4, 0, 276);   // a pressure ridge to mantle
 put('a', 'ice', -4, 1, 270, 12, 0.9, 1.2, { yaw: 0.1 }); put('a', 'ice', 15, 4, 272, 9, 6, 6, { climb: true, yaw: 0.6 }); fin(-15, 0, 266.6); k.go('run', -19, 0, 264);
 
 // The rift: too wide to leap, so the way is down into it, out of the wind and in among them. The one quiet place on the lake.
-put('a', 'ice', 0, RIFT, 254.5, 84, 15, 9); for (const x of [-40.5, 40.5]) put('a', 'ice', x, 0.4, 254.5, 4, 15, 16);
+put('a', 'ice', 0, RIFT, 254.5, 84, 15, 9); for (const x of [-40.5, 40.5]) put('a', 'ice', x, 8, 254.5, 4, 17, 24);
 for (const [x, y, z, w, d] of [[-20, -4.4, 259.4, 6, 5], [-26.6, -8.8, 257.6, 5, 5]]) { put('a', 'ice', x, y, z, w, d, 12); k.go('run', x, y, z); }
 save('cp-rift', -21, RIFT + 1, 254.5, 6, 5, 15, undefined, 'Find the way up, on the far side'); k.go('run', -21.4, RIFT, 253);
-for (const [x, z, h] of [[-13, 257, 7], [-2, 251.6, 8], [20, 257, 7]]) put('a', 'ice', x, RIFT + h, z, 2.6, 10.4, h + 1);   // curtains of ice, by turns from either wall
+for (const [x, z, h] of [[-13, 257, 6], [-2, 251.6, 7], [20, 257, 4.6]]) put('a', 'ice', x, RIFT + h, z, 2.6, 10.4, h + 1);   // curtains of ice, by turns from either wall
 k.go('run', -13, RIFT, 249.4); k.go('run', -7.4, RIFT, 254); k.go('run', -2, RIFT, 259.4);
 put('a', 'ice', 9, RIFT + 4.6, 254.5, 3, 15, 6, { climb: true }); k.go('climb', 9, RIFT + 4.6, 254.6); k.go('run', 14, RIFT, 253);   // one that shuts the rift from wall to wall
 k.go('run', 20, RIFT, 249.4); k.go('run', 22.9, RIFT, 254); k.go('run', 29, RIFT, 258.6);
-put('a', 'ice', 35, RIFT + 4.4, 251, 7, 7, 6, { climb: true }); k.go('climb', 35, RIFT + 4.4, 252); put('a', 'ice', 28, RIFT + 7.6, 251, 6, 7, 10, { climb: true }); k.go('climb', 28, RIFT + 7.6, 251); put('a', 'ice', 20.6, -0.2, 247.8, 9, 3.4, 3.6, { climb: true }); k.go('climb', 21.4, -0.2, 247.4);
+put('a', 'ice', 35, RIFT + 4.4, 251, 7, 7, 6, { climb: true }); k.go('climb', 35, RIFT + 4.4, 252); put('a', 'ice', 28, RIFT + 7.6, 251, 6, 7, 10, { climb: true }); k.go('climb', 28, RIFT + 7.6, 251); put('a', 'ice', 20.6, -0.2, 247.8, 9, 3.4, 3.1, { climb: true }); k.go('climb', 21.4, -0.2, 247.4);
 put('a', 'void', 0, -0.02, 261.6, 84, 0.8, 11.5, { climb: true });   // whoever turns back can climb out the way he came
 // Secret: behind the last curtain at the shut end, one of them kept a hand free.
 put('a', 'ice', -31.4, RIFT + 5.4, 254.5, 2.4, 15, 7, { climb: true }); triggers.push({ id: 'brink', zone: zone(0, 1, 264.5, 84, 5, 5), actions: [{ do: 'objective', text: 'Go down into the rift, out of the wind' }] }); scene('dis-hand', -36, RIFT + 1, 254.5, 5, 4, 14);
 
-plain(247, 240); save('cp-floes', 0, 1, 242.6, 50, 6, 5, undefined, 'Go toward the thing that turns in the fog'); fin(21, 0, 243.4, 6); k.go('run', 15, 0, 243);
-for (const [x, w, h] of [[8, 14, 1.5], [-6, 13, 1.7], [-20, 14, 1.4], [-34, 13, 1.8]]) put('a', 'ice', x, h, 246.5, w, 0.9, h + 1);   // rubble along the brink, or his wind would sweep everyone back down
+plain(247, 240); save('cp-floes', 0, 3, 242.6, 84, 10, 5, undefined, 'Go toward the thing that turns in the fog'); fin(20.8, 0, 243.4, 8); k.go('run', 15.4, 0, 245.2); k.go('run', 15, 0, 243);
+for (const [x, w, h] of [[9, 15.6, 1.5], [-6, 13, 1.7], [-20, 14, 1.4], [-34, 13, 1.8]]) put('a', 'ice', x, h, 246.5, w, 0.9, h + 1);   // rubble along the brink, or his wind would sweep everyone back down
 fin(-2, 0, 243); k.go('run', -5, 0, 241.6);
 // The bold road: behind the great wall his wind turns back on itself. What drove you off now carries you on, over a gap no leap can cross.
 put('a', 'ice', 31, 5, 242.4, 9, 5, 7, { climb: true }); put('a', 'ice', 31, 7.4, 245.5, 9, 1.2, 9, { climb: true }); put('a', 'ice', WALL.x, 0, WALL.z + 13.5, 13, 10, 24, { climb: true }); put('a', 'ice', WALL.x, WALL.top, WALL.z, 14, 7, 34, { climb: true });
@@ -69,10 +69,13 @@ for (const x of [-45, 45]) put('a', 'ice', x, 9, 216, 7, 360, 12); put('a', 'ice
 // The lake goes on past the ridges and past the arm: whoever jumps down there can walk, and climb back.
 // On the right the ice stops sooner, because the tomb stands in that part of the dark.
 for (const [x0, x1, wall] of [[-132, -42, -136], [42, 94, 96]]) { put('a', 'void', (x0 + x1) / 2, -0.1, 218, x1 - x0, 362, 6); put('a', 'void', (x0 + x1) / 2 + Math.sign(x0) * 9, -0.1, -40, x1 - x0 - 18, 154, 6); put('a', 'void', wall, 30, 140, 4, 520, 34); }
-// The crest, where the fog opens.
+// Whoever leaps over a ridge can climb back; on this side nothing gives a hold.
+for (const x of [-48.9, 48.9]) put('a', 'void', x, 8.9, 216, 1, 360, 10, { climb: true });
+// The crest, where the fog opens. Heaped ice joins it to the ridges on either hand, so that nobody goes by without seeing him.
+put('a', 'ice', -25.4, 9, 195.5, 33, 6, 11); put('a', 'ice', 18, 8, 199, 10.4, 4, 10); put('a', 'ice', 39.6, 8, 203.4, 5.4, 5, 10);
 put('a', 'ice', 2, 5.5, 196, 22, 8, 7, { climb: true }); k.go('climb', 4, 5.5, 197.5);
 put('a', 'ice', -4, 12, 188.5, 26, 7, 14, { climb: true }); k.go('climb', 0, 12, 189); k.go('run', -6, 12, 188);
-scene('dis-behold', -2, 13, 188.5, 26, 5, 7.4, 'Climb his arm. It is the only road');
+scene('dis-behold', 0, 9, 188.5, 84, 20, 7.4, 'Climb his arm. It is the only road');
 // Secret: the spire of straws. Three hard leaps and two climbs to the souls no one names.
 put('a', 'ice', 15.4, 12.6, 187, 4, 4, 14, { climb: true }); put('a', 'ice', 23.6, 13.4, 184, 3.4, 3.4, 15, { climb: true }); put('a', 'ice', 31, 21, 180, 5, 5, 23, { climb: true }); put('a', 'ice', 34, 30, 172.5, 7, 7, 32, { climb: true });
 triggers.push({ id: 't-dis-straws', zone: zone(34, 31, 172.5, 8, 4, 8), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'dis-straws' }] });
@@ -131,18 +134,30 @@ save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, f
 const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
 // Matted hair hangs across the way on until he has turned: there is no leaping past the centre.
 put('b', 'void', 6.7, FACE + 11, HAUNCH_Z - 7, 1.2, 40, 31).id = 'bar';
-const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb' }] };
+const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb while you weigh so little' }] };
 triggers.push(turned);
 
 // ---- 5. Up the thigh, through "the opening of a rock" (34.85) ------------------------------------------------------------
 for (const [x, y] of [[9.6, 0.7], [16.6, 1.2], [23.6, 0.8]]) { twin('c', 'fell', x, FACE + y, HAUNCH_Z + 1.5, 4.6, 6, 2.4, { climb: true }); k.go('run', x, FACE + y, HAUNCH_Z + 1.8); }
 const thigh = (x: number, top: number, h: number, w = 5) => { twin('c', 'fell', x, top, HAUNCH_Z - 0.4, w, 5, h, { climb: true }); };
-twin('c', 'fell', 30.4, FACE + 1.6, HAUNCH_Z + 1.4, 5, 6.4, 3, { climb: true }); k.go('run', 30.4, FACE + 1.6, HAUNCH_Z + 2.6);
-thigh(30.4, FACE + 10, 9); k.go('climb', 30.4, FACE + 10, HAUNCH_Z - 0.2);
-thigh(23.4, FACE + 10.6, 3); k.go('run', 23.4, FACE + 10.6, HAUNCH_Z); twin('c', 'fell', 17, FACE + 11.2, HAUNCH_Z + 1, 4.6, 6.4, 3, { climb: true });
-thigh(17, FACE + 20, 9.4); k.go('climb', 17, FACE + 20, HAUNCH_Z - 0.2); save('cp-thigh', 17, FACE + 21, HAUNCH_Z, 5, 4, 5);
-thigh(23.6, FACE + 20.8, 3); k.go('run', 23.6, FACE + 20.8, HAUNCH_Z); twin('c', 'fell', 30, FACE + 21.4, HAUNCH_Z + 1, 4.8, 6.4, 3, { climb: true });
-thigh(30, FACE + 31, 10); k.go('climb', 30, FACE + 31, HAUNCH_Z - 0.2);
+// The slow road, a hand at a time up the thigh.
+twin('c', 'fell', 30.4, FACE + 1.6, HAUNCH_Z + 1.4, 5, 6.4, 3, { climb: true });
+thigh(30.4, FACE + 10, 9);
+thigh(23.4, FACE + 10.6, 3); twin('c', 'fell', 17, FACE + 11.2, HAUNCH_Z + 1, 4.6, 6.4, 3, { climb: true });
+thigh(17, FACE + 20, 9.4);
+thigh(23.6, FACE + 20.8, 3); twin('c', 'fell', 30, FACE + 21.4, HAUNCH_Z + 1, 4.8, 6.4, 3, { climb: true });
+thigh(30, FACE + 31, 10);
+/** Weight. "The point to which things heavy draw from every side" (34.110-111): there is almost none at the centre, and it comes back with every metre climbed.
+ *  Shown on the steps of the haunch, used on the stones that hang in the hollow, and gone by the time the rock closes in: the leap that was easy below is out of reach above, and hands must do it. */
+export const WEIGHT: [y: number, g: number][] = [[-76, 0.3], [-67, 0.42], [-58, 0.6], [-50, 0.8]];
+WEIGHT.forEach(([y, g], i) => { const y0 = i ? WEIGHT[i - 1][0] : CENTRE - 60; later.push(k.gravity(zone(-20, (y + y0) / 2, 10, 160, y - y0, 200), g, { id: `weight-${i}`, off: true }).id); });
+// The quick road: rock that fell to the middle of the earth and has nowhere further to fall. Two of the stones still rise and sink, looking for the place.
+const hung = (x: number, y: number, z: number, w = 6, d = 6, h = 3.4) => { const s = unborn('b', 'rock', x, y, z, w, d, h, { climb: true }); return s; };
+k.go('run', 30.4, FACE + 1.6, HAUNCH_Z + 3);
+on(hung(38.4, -79.6, 42)); { const q = hung(33.4, -76.2, 51.8, 6.4, 6.4); breath(q, 2.7, 0); } on(hung(20.4, -74.4, 59)); save('cp-hung', 20.4, -73.4, 59, 6, 5, 6, 'Weight is coming back.');
+on(hung(24, -72.6, 72)); on(hung(37, -70.6, 73, 5, 5)); { const q = hung(42.4, -67.8, 65.8, 5.4, 5.4); breath(q, 2.2, 1.2); } on(hung(46.4, -66.2, 52, 5, 5));
+{ hung(43, -57.4, 41, 6, 5, 12); k.go('climb', 43, -57.4, 41); save('cp-thigh', 43, -56.4, 41, 6, 4, 5); }
+on(hung(40, -56.4, 32.4, 4.6, 4.6)); k.go('climb', 30, FACE + 31, HAUNCH_Z - 0.2);
 // The rock closes round the thigh. Leap away from him, for the first time, onto stone.
 const FLOOR = TOMB.foot;
 put('b', 'rock', 30, FLOOR, 41, 22, 11, 12, { climb: true }); k.go('climb', 30, FLOOR, 38.5); k.go('run', 31, FLOOR, 43);
@@ -200,7 +215,7 @@ const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9
 /** His rule, from docs/GUARDIANS.md: one clock, three winds, and the turn. The body is drawn by src/render/props/dis. Past the centre there is no wind at all. */
 const S = Math.SQRT1_2;
 const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },
-  gusts: [{ zone: zone(WALL.x, 3, 226.8, 17, 20, 36.6), dir: at(0, 0, -1), strength: 13 }, { zone: zone(0, 6, 291, 84, 14, 204), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
+  gusts: [{ zone: zone(WALL.x, 3, 224.2, 17, 20, 31.4), dir: at(0, 0, -1), strength: 13 }, { zone: zone(31, 8, 242.4, 9, 7, 5), dir: at(0, 0, -1), strength: 13 }, { zone: zone(0, 6, 291, 84, 14, 204), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
   turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, hold: true, seconds: 7.5, dist: 52 }, end: SHELF };
 
 // Each side of the turn has its own ground: what he climbed down goes, and the cave comes.
