@@ -2,7 +2,7 @@ import { Box3, BufferAttribute, BufferGeometry, Group, LOD, Mesh, Vector3, type 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
-import { CLIFFS, ENDS, PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
+import { CLIFFS, ENDS, MOVED, PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
 import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, STOLEN, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 import { cragMaterial, DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
@@ -25,20 +25,22 @@ const fair = (s: Solid) => s.skin === 'marble' && s.c.z < ditch(10).za;
 /** One solid. `far` gives the same rock in a tenth of the triangles, without holds or rubble. */
 function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = false) {
   const { x: hx, y: hy, z: hz } = s.h, H = hy * 2, top = s.c.y + hy, bot = s.c.y - hy, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), small = Math.min(hx, hz);
-  const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb && !far ? 1 : 0, course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
-  const held = near.some(q => q !== s && Math.abs(q.c.y + q.h.y - bot) < 0.7 && inside(q, s.c.x, q.c.y, s.c.z, 0.3)), keel = H < 4 && !held && small >= 1 && skin !== 'earth' ? Math.min(3, small * 1.1) : 0;
+  const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb && !far ? 1 : 0, cut = !far && (climb || skin === 'masonry' && H >= 1.4 && small >= 0.55 || skin === 'rock' && H >= 0.5 && H < 4.5 && small >= 0.55), course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
+  const held = near.some(q => q !== s && Math.abs(q.c.y + q.h.y - bot) < 0.7 && inside(q, s.c.x, q.c.y, s.c.z, 0.3)), keel = !cut && H < 4 && !held && small >= 1 && skin !== 'earth' ? Math.min(3, small * 1.1) : 0;
   const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.3 : 0.95, gx = lines(hx, cell, far), gz = lines(hz, cell, far);
   const gy: number[] = [0]; for (let d = far ? 0.5 : 0.13, st = far ? 3 : 0.24; d < H; d += st, st = Math.min(st * 1.6, far ? 7 : small > 20 ? 4 : small > 6 ? 2.8 : 2.2)) gy.push(d); if (H - gy[gy.length - 1] < 0.1) gy.pop(); gy.push(H);
   // How far a point is pushed in from the box: lips are chipped, beds jut and recede, and old piers are gnawed thin far below.
   const inset = (x: number, d: number, z: number) => {
     const y = top - d, lip = smooth(0.5, 0, d), chip = Math.max(0, noise(x * 1.7, y * 0.8 + 9, z * 1.7) - 0.42) * 0.62, bed = Math.floor((y + noise(x * 0.3, 0, z * 0.3) * 1.1) * 1.6);
     const jut = (hash(bed, H < 6 ? 0 : id, 5) - 0.55) * 0.34 + (noise(x * 0.8, y * 0.7, z * 0.8) - 0.5) * 0.3, big = climb || H < 6 ? 0 : smooth(2.2, 9, d) * Math.pow(noise(x * 0.21, y * 0.09, z * 0.21), 1.5) * Math.min(2.6, small * 0.42);
-    return clamp((lip * (0.02 + chip) + (1 - lip) * jut) * rough, -0.2, 0.32) + big + (climb && d > 0.01 ? CORE : 0);
+    return clamp((lip * (0.02 + chip) + (1 - lip) * jut) * rough, -0.2, 0.32) + big + (cut && d > 0.01 ? CORE : 0);
   };
   const put = (lx: number, d: number, lz: number, wear: number) => {
     const bx = s.c.x + lx * cos + lz * sin, bz = s.c.z - lx * sin + lz * cos; let y = top - d, k = 1;
     if (d > H) { const t = (d - H) / keel; k = 1 - 0.78 * Math.pow(t, 1.4); y -= t * noise(bx * 0.6, 3, bz * 0.6) * keel * 0.5; }
     const ex = hx - Math.abs(lx) < 1e-4, ez = hz - Math.abs(lz) < 1e-4, i = ex || ez ? inset(bx, Math.min(d, H + 1), bz) : 0, py = Math.min(y, top) - 0.5, meet = (ax: number, az: number) => H < 6 && near.some(q => q !== s && inside(q, bx + (ax * cos + az * sin) * 0.12, py, bz + (-ax * sin + az * cos) * 0.12));
+    // Corners of living rock have fallen away below the lip.
+    const bite = (from: number, sx: number, sz: number) => H > 5 && small > 1.2 && !cut && skin === 'rock' ? smooth(1, 3.2, d) * smooth(0.42, 0.75, noise(s.c.x + sx * 7.3, y * 0.24, s.c.z + sz * 5.1)) * smooth(2.4, 0, from) * Math.min(2, small * 0.45) : 0, by = ex || ez ? bite(ex && ez ? 0 : ex ? hz - Math.abs(lz) : hx - Math.abs(lx), Math.sign(lx), Math.sign(lz)) : 0; if (by) { if (ex) lx -= Math.sign(lx) * by; if (ez) lz -= Math.sign(lz) * by; }
     if (ex && !meet(Math.sign(lx), 0)) lx -= Math.sign(lx) * i; if (ez && !meet(0, Math.sign(lz))) lz -= Math.sign(lz) * i;
     if (d === 0) y += ex || ez ? -0.045 * noise(bx * 1.3, 1, bz * 1.3) : (noise(bx * 0.9, 2, bz * 0.9) - 0.55) * 0.075;
     // Deep faces lose their grid, so the facets break like stone and not like tiles.
@@ -56,7 +58,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
   }
   if (H > 20 && small > 5 && !climb && skin === 'rock' && hx > 5) crumble(o, fine, s, id, near, far);
   if (far) return;
-  if (climb) courses(o, s, id, tint, free);
+  if (cut) courses(o, s, id, tint, free, !climb);
   // Rubble. True stone sheds; the lies do not.
   if (small > 0.5 && !fair(s)) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 260 : 260, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
     const a = hash(i, id, 11), b = hash(i, id, 12), e = hash(i, id, 13); let lx = (a * 2 - 1) * (hx - 0.12), lz = (b * 2 - 1) * (hz - 0.12); if (i % 3) { if (hash(i, id, 14) * (hx + hz) < hz) lx = Math.sign(lx) * (hx - 0.12 - e * e * 0.7); else lz = Math.sign(lz) * (hz - 0.12 - e * e * 0.7); }
@@ -93,12 +95,12 @@ function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: 
     x += w * (0.45 + c * 1.3);
   }
 }
-/** Near: everything. Holds and rubble are too small to throw a shadow worth its price. Far: the coarse cut, which throws the shadow of a middle distance. Beyond the fog: nothing. */
-function chunk(near: Cut, small: Cut, far: Cut) {
+/** Near: everything. Far: the coarse cut, which throws the shadow of a middle distance. Beyond the fog: nothing. */
+function chunk(near: Cut, far: Cut) {
   const g = near.map(q => q.build()), l = new LOD(), box = new Box3(); for (const q of g) if (q.index!.count) { q.computeBoundingBox(); box.union(q.boundingBox!); }
   const c = box.getCenter(new Vector3()), r = box.getSize(new Vector3()).length() / 2; l.position.copy(c);
   const set = (gs: BufferGeometry[], cast: boolean) => { const all = new Group(); gs.forEach((q, i) => { if (q.index!.count) all.add(mesh(q, cast, i === 1)); }); return all; };
-  const all = set(g, true), f = far.map(q => q.build()); for (const o of [...set(small.map(q => q.build()), false).children]) all.add(o);
+  const all = set(g, true), f = far.map(q => q.build());
   for (const [m, d] of [[all, 0], [set(f, true), r + 10], [mesh(f.length > 1 && f.every(q => q.index!.count) ? mergeGeometries(f)! : f.find(q => q.index!.count) ?? f[0], false), r + 40]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
 /** Living rock, and laid blocks. */
@@ -107,13 +109,14 @@ export const stone: PropSet = {
   'malebolge:stone': () => {
     const g = new Group(), chunks = new Map<string, [Solid, number][]>();
     STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 24) / 48)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
-    for (const l of chunks.values()) { const o = cut(), small = cut(), f = cut(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); const k = s.skin === 'masonry' || s.skin === 'marble' ? 1 : 0; carve(o[k], small[k], s, i, by); carve(f[k], f[k], s, i, by, true); } g.add(chunk(o, small, f)); }
+    for (const l of chunks.values()) { const o = cut(), f = cut(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); const k = s.skin === 'masonry' || s.skin === 'marble' ? 1 : 0; carve(o[k], o[k], s, i, by); carve(f[k], f[k], s, i, by, true); } g.add(chunk(o, f)); }
     for (const west of [false, true]) { const o = new Soup(); for (const c of CLIFFS) if (c.x < -200 === west) cliff(o, c); if (o.n) g.add(mesh(o.build())); }
     const lies = LIES.filter(l => !PLAIN.has(`${l[0]},${l[2]}`)), dull = LIES.filter(l => PLAIN.has(`${l[0]},${l[2]}`)), sure = STONES.filter(fair);
     if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3]), true), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell
     if (dull.length) g.add(plain(dull));
     // Stones the thieves move: cut like the lie that shares their place, so that nothing changes to the eye.
     for (const [id, x, top, z, w, d] of STOLEN) { const m = plain([[x, top, z, w, d]], false); m.userData.tick = (_t: number, _dt: number, sim: Parameters<Tick>[2]) => { m.visible = !sim.hidden.has(id); }; g.add(m); }
+    g.add(moved());
     if (sure.length) { const m = new Mesh(even(sure.map(s => [s.c.x, s.c.y + s.h.y, s.c.z, s.h.x * 2, s.h.z * 2, s.h.y * 2])), lieMaterial(true)); m.castShadow = m.receiveShadow = true; g.add(m); }
         return g;
   },
@@ -140,6 +143,14 @@ const watch: Tick = (_t, dt, sim) => {
   DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6);
   LIES.forEach(([x, , z], i) => { const id = lieId(x, z), f = FATE[i]; if (!sim.isOn(id)) { f.set(0, 0, 0, 0); return; } f.x = sim.crumbling.get(id) ?? (sim.hidden.has(id) ? 1 : 0); if (sim.hidden.has(id)) { f.y += dt / 0.9; f.z = Math.max(0, 1 - Math.max(0, f.y - 0.45) / 0.55); } else { f.y = 0; f.z = Math.min(1, f.z + dt * 2.5); } });
 };
+/** Slabs that move are carried by the game, which cuts them plainly. They are given the same broken stone as all the rest, once, as the level is first drawn. */
+function moved() {
+  const cuts = MOVED.map((s, i) => { const o = new Soup(); carve(o, o, s, 500 + i, []); return { c: s.c, top: s.c.y + s.h.y, g: o.build() }; }), m = new Group(); let done = false;
+  m.userData.tick = () => {
+    if (done) return; done = true; let top: Object3D = m; while (top.parent) top = top.parent;
+    top.traverse(q => { const k = q as Mesh; if (!k.isMesh || !k.name.startsWith('solids:')) return; k.geometry.computeBoundingBox(); const b = k.geometry.boundingBox!, at = b.getCenter(new Vector3()), c = cuts.find(e => Math.hypot(e.c.x - at.x, e.c.z - at.z) < 0.5 && Math.abs(e.top - b.max.y) < 0.5); if (c) { k.geometry = c.g; k.material = stoneMaterial(false, true); } });
+  }; return m;
+}
 /** Tags every vertex with its lie: where it stands, and which it is. */
 function tag(g: BufferGeometry, at: number[][]) {
   g.setAttribute('mid', new BufferAttribute(new Float32Array(at.flatMap(l => [l[0], l[1], l[2]])), 3)); g.setAttribute('lie', new BufferAttribute(new Float32Array(at.map(l => LIES.findIndex(q => q[0] === l[0] && q[2] === l[2]))), 1)); g.computeBoundingSphere(); g.boundingSphere!.radius += 14; return g;

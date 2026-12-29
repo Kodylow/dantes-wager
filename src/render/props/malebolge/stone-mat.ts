@@ -61,7 +61,7 @@ export function stoneMaterial(lie = false, laid = false) {
     const p: any = positionWorld, n: any = normalWorldGeometry, t: any = float(FIRST + 1.5).sub(p.z), i: any = clamp(floor(t.div(DITCH + DIKE)), 0, 9).toInt();
     const inn = step(0, t).mul(step(t.sub(floor(t.div(DITCH + DIKE)).mul(DITCH + DIKE)), DITCH + 3)).mul(step(p.z, FIRST + 1.5)).mul(smoothstep(-470, -380, p.x)).mul(smoothstep(170, 80, p.x)), up: any = p.y.sub((beds as any).element(i));
     const waver = mx_noise_float(vec3(p.x.mul(0.12), time.mul(0.35), p.z.mul(0.12))).mul(0.35).add(0.85), reach = up.max(0).div(4.6).negate().exp().mul(step(-2.5, up));
-    return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
+    return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(mix(0.6, 1.25, mx_noise_float(p.mul(0.6)).mul(0.5).add(0.5))).mul(1.35));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
   if (laid) overlay(m, 'masonry', { deep: 1.15, strong: 0.95, size: 2.4 }); else overlay(m, 'rock', { deep: 1, strong: 0.9, size: 4.2 }); if (lie) { doom(m, stone); m.emissiveNode = null; }
@@ -75,10 +75,13 @@ export function cragMaterial() { const m = new MeshStandardNodeMaterial({ roughn
 /** `real`: the same fair stone where, in the tenth ditch, it can be stood on. */
 export function lieMaterial(real = false) {
   const key = real ? 'fair' : 'lie', old = made.get(key); if (old) return old;
-  const m = new MeshStandardNodeMaterial({ roughness: 0.45, transparent: !real }), mid: any = real ? null : attribute('mid', 'vec3');
+  const m = new MeshStandardNodeMaterial({ roughness: 0.34, transparent: !real }), mid: any = real ? null : attribute('mid', 'vec3');
   const p: any = positionWorld, n: any = normalWorldGeometry, near: any = real ? null : distance(mid, DANTE), side = smoothstep(0.6, 0.9, n.y).oneMinus();
-  const slide: any = real ? float(0) : smoothstep(11, 5, near), rule = abs(fract(p.y.add(p.x.add(p.z).mul(0.5)).mul(5).add(time.mul(slide).mul(0.35))).sub(0.5)).div(5);
-  m.colorNode = mix(vec3(0.235, 0.228, 0.212), vec3(0.42, 0.35, 0.2), smoothstep(0.45, 1, sin(p.x.mul(1.9).add(p.z).add(time.mul(0.45))).mul(slide)).mul(0.7)).mul(ink(rule, float(0.011)).mul(side.mul(0.55).add(0.25)).oneMinus());
+  // Polished, unbroken, and veined with gold that creeps once you are near: too fair for this place.
+  const slide: any = real ? float(0) : smoothstep(11, 5, near), warp: any = mx_noise_float(p.mul(0.55)).mul(1.6), drift: any = time.mul(slide).mul(0.12);
+  const vein = (k: number, w: number): any => smoothstep(w, 0, abs(mx_noise_float(vec3(p.x.mul(k).add(warp), p.y.mul(k * 0.7).add(drift), p.z.mul(k).sub(warp))))), v1 = vein(0.5, 0.05), v2 = vein(1.3, 0.04).mul(0.45);
+  const body = mix(vec3(0.2, 0.196, 0.188), vec3(0.3, 0.29, 0.268), mx_noise_float(p.mul(0.35).add(warp)).mul(0.5).add(0.5)).mul(mix(0.8, 1, side.oneMinus()));
+  m.colorNode = mix(body, vec3(0.42, 0.31, 0.12), v1.max(v2).mul(slide.mul(0.45).add(0.4)));
   if (!real) doom(m, m.colorNode);
   made.set(key, m); return m;
 }
