@@ -4,11 +4,13 @@
 export interface Ditch { n: number; za: number; zb: number; outer: number; inner: number; floor: number; x0: number; x1: number }
 export const DITCH = 30, DIKE = 14, FALL = 4, DEPTH = 20, FIRST = -6, WEST = -300;
 export const dikeTop = (n: number) => -FALL * n;
+/** Crossings alternate from side to side, so every dike has to be travelled along as well as over. */
+export const SHIFT: Record<number, number> = { 1: 0, 2: 22, 3: 0, 4: 44, 5: 0, 6: 0, 7: 28, 8: 0, 9: -28, 10: 30 };
 /** Middle of the dike on the inner side of ditch n. */
 export const dikeZ = (n: number) => FIRST - n * (DITCH + DIKE) + DIKE / 2;
 export const ditch = (n: number): Ditch => {
   const za = FIRST - (n - 1) * (DITCH + DIKE);
-  return { n, za, zb: za - DITCH, outer: dikeTop(n - 1), inner: dikeTop(n), floor: dikeTop(n - 1) - DEPTH, x0: n < 5 ? -46 : -346, x1: n <= 5 ? 46 : WEST + 46 };
+  return { n, za, zb: za - DITCH, outer: dikeTop(n - 1), inner: dikeTop(n), floor: dikeTop(n - 1) - DEPTH, x0: n < 5 ? -58 : -358, x1: n <= 5 ? 58 : WEST + 74 };
 };
 export const DITCHES = Array.from({ length: 10 }, (_, i) => ditch(i + 1));
 /** Surfaces you sink through: there is no solid under them, only the fall. */
