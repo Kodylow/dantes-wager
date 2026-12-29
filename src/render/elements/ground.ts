@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Vector2, Vector3, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Vector2, Vector3, type Object3D } from 'three/webgpu';
 import { rng } from '../../sim/math.ts';
 import { noiseTexture } from '../fx/noise.ts';
 import { bounded, metresAt, solidAt } from './screen.ts';
@@ -97,11 +97,10 @@ export function icesheet(q: Rect, clear = 0.75, beneath = true): Object3D {
 
 /** Dry grass over a rectangle. It bends with the wind and round the player, catches from its neighbours, curls black and falls to ash. */
 export function grass(q: Rect, density = 26, tall = 0.75, tint = 0x8a7444): Object3D {
-  const n = Math.min(60000, Math.round(q.w * q.d * density)), r = rng(Math.round(q.x * 31 + q.z * 17) + 5), g = new InstancedBufferGeometry(), segs = 4, p: number[] = [], ix: number[] = [];
+  const n = Math.min(60000, Math.round(q.w * q.d * density)), r = rng(Math.round(q.x * 31 + q.z * 17) + 5), segs = 4, p: number[] = [], ix: number[] = [];
   for (let i = 0; i <= segs; i++) for (const s of [-1, 1]) p.push(s * (1 - i / segs * 0.86), i / segs, 0); for (let i = 0; i < segs; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-  g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix); const seed = new Float32Array(n * 4), root = new Float32Array(n * 2);
+  const blade = new BufferAttribute(new Float32Array(p), 3), index = new BufferAttribute(new Uint16Array(ix), 1), seed = new Float32Array(n * 4), root = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { const c = r() < 0.7, x = r(), z = r(); root[i * 2] = q.x + (x - 0.5) * q.w; root[i * 2 + 1] = q.z + (z - 0.5) * q.d; seed.set([r(), r(), r(), r()], i * 4); if (c && i) { const j = Math.floor(r() * i); root[i * 2] = root[j * 2] + (r() - 0.5) * 0.34; root[i * 2 + 1] = root[j * 2 + 1] + (r() - 0.5) * 0.34; } }
-  g.setAttribute('gRoot', new InstancedBufferAttribute(root, 2)); g.setAttribute('gSeed', new InstancedBufferAttribute(seed, 4)); g.instanceCount = n;
   const m = new MeshStandardNodeMaterial(); m.side = DoubleSide; const R = attribute('gRoot', 'vec2'), S = attribute('gSeed', 'vec4'), y = positionGeometry.y, burnt = varying(float(0), 'vBurnt'), hot = varying(float(0), 'vHot'), up = varying(positionGeometry.y), base = uniform(new Color(tint)), vs = varying(S);
   m.positionNode = Fn(() => {
     const l = liquidAt(R).toVar(), sf = surfaceAt(R), dead = l.w.toVar(), h = S.x.mul(0.6).add(0.55).mul(tall).mul(mix(1, S.y.mul(0.22).add(0.05), ramp(0.35, 0.95, dead))).mul(sf.y.mul(0.6).oneMinus().max(0.2)).toVar(), a = S.y.mul(6.283), w = breeze, gust = noise(R.mul(0.021).sub(w.mul(clock).mul(0.016))).r.sub(0.25);
@@ -112,7 +111,14 @@ export function grass(q: Rect, density = 26, tall = 0.75, tint = 0x8a7444): Obje
   m.colorNode = Fn(() => { const c = base.mul(vs.x.mul(0.7).add(0.5)).mul(up.mul(0.95).add(0.12)).toVar(); return vec4(mix(c, vec3(0.012, 0.01, 0.009), ramp(0.15, 0.7, burnt)), 1); })();
   // The burning edge creeps down each blade.
   m.emissiveNode = Fn(() => { const line = ramp(0.35, 0, abs(up.sub(ramp(0.1, 0.85, burnt).oneMinus()))).mul(hot.mul(1.4).min(1)); return vec3(5, 1.1, 0.12).mul(line).add(vec3(1.6, 0.25, 0.02).mul(hot).mul(up.oneMinus()).mul(0.35)); })();
-  const mesh = new Mesh(g, m); mesh.name = m.name = 'el:grass'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; return mesh;
+  // In squares of a dozen metres or so: those out of sight are left out, and a far one is drawn with fewer blades. A square's blades stand in no order, so any first few of them cover it.
+  m.name = 'el:grass'; const field = new Group(), nx = Math.max(1, Math.round(q.w / 12)), nz = Math.max(1, Math.round(q.d / 12)), w = q.w / nx, d = q.d / nz, bin: number[][] = Array.from({ length: nx * nz }, () => []);
+  for (let i = 0; i < n; i++) bin[Math.min(nz - 1, Math.max(0, Math.floor((root[i * 2 + 1] - q.z + q.d / 2) / d))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((root[i * 2] - q.x + q.w / 2) / w)))].push(i);
+  bin.forEach((l, k) => {
+    if (!l.length) return; const g = new InstancedBufferGeometry(), x = q.x - q.w / 2 + (k % nx + 0.5) * w, z = q.z - q.d / 2 + (Math.floor(k / nx) + 0.5) * d; g.setAttribute('position', blade); g.setIndex(index); g.instanceCount = l.length;
+    g.setAttribute('gRoot', new InstancedBufferAttribute(Float32Array.from(l.flatMap(i => [root[i * 2], root[i * 2 + 1]])), 2)); g.setAttribute('gSeed', new InstancedBufferAttribute(Float32Array.from(l.flatMap(i => [seed[i * 4], seed[i * 4 + 1], seed[i * 4 + 2], seed[i * 4 + 3]])), 4));
+    const mesh = new Mesh(g, m); mesh.name = m.name; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; bounded(mesh, x, q.y + tall / 2, z, w / 2 + 1, tall, d / 2 + 1); mesh.userData.thin = { n: l.length, x, z, r: Math.hypot(w, d) / 2 }; field.add(mesh);
+  }); return field;
 }
 /** Set every frame: the wind over the ground, m/s, and where the player treads. */
 export const breeze = uniform(new Vector2(1.5, 0.4)), tread = uniform(new Vector3());

@@ -39,3 +39,9 @@ No capture exists for a bull that walks on his fists. `keys.py` turns a few pose
 
 ## Four feet
 `beasts.py <leopard|lion|wolf> <source.glb> <out.glb>` puts three sculpted animals onto one skeleton (1 unit is chest to rump) and grows what they lack: a mane, a ruff, fangs, starved flanks. Simplify the source first, never the result, because simplifying eats locks of hair. `paws.py <beast> <raw.glb> <out.glb>` moves them from where the feet fall: `stand`, `prowl`, `run`, `crouch`, `roar`, `sit`, `pounce`, `skid`. In the game `beast(id)` in `src/render/assets/beasts.ts` picks the clip from the gait and speed, and returns null until the body has loaded.
+
+## Wings
+`wings.py <out.glb>` draws a pair of wings feather by feather, on the plan of an eagle's, with a bone in every flight feather; nothing is downloaded. `new Wings(rig.bone('Chest'), 'black' | 'white', reach)` in `src/render/assets/wings.ts` puts a pair on any body: set `open`, `lift`, `sweep` and `beat`, and call `update` after the pose.
+- `cherub.py` makes the Black Cherub's burnt body and his other three faces (Ezekiel 1:10) out of our own lion and Minotaur and an eagle. `src/render/assets/cherub.ts` dresses a body in them; `src/render/arsenal/cherub.ts` moves the wings by what the sim says he is doing. Any level with a `cherub` among its enemies loads him.
+- `src/render/assets/angel.ts` is the one sent from Heaven, for the arena and for the gate of Dis.
+- `PAGE=winged node tools/assets/look.mjs out.png "cherub=1&body=cherub&yaw=20&tall=3&poses=0,.5,1,b.2,c"` shows them shut, open, beating and wrapped round.

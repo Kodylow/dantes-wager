@@ -1,7 +1,8 @@
 import { DataTexture, RepeatWrapping, SRGBColorSpace, TextureLoader, type MeshStandardNodeMaterial, type Node, type Texture } from 'three/webgpu';
 import * as TSL from 'three/tsl';
+import { mx_noise_float } from '../noise.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { abs, dot, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalView, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, vec3, vec4, cameraViewMatrix } = TSL as unknown as Record<keyof typeof TSL, N>;
+type N = any; const { abs, dot, float, materialColor, materialRoughness, max, mix, normalView, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, vec3, vec4, cameraViewMatrix } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 /** Scanned surfaces, CC0 from Poly Haven, packed by tools/places/skins.py. Ice and flesh are still made by code. */
 export const SCANNED = ['rock', 'masonry', 'earth', 'sand', 'bark', 'marble', 'iron', 'wood', 'cloth'] as const;

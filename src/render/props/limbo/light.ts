@@ -1,12 +1,13 @@
 /** The one fire in the first circle, and what it falls on: the meadow, the stream, the air. */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, Sprite, SpriteNodeMaterial, type Scene } from 'three/webgpu';
-import { abs, cameraPosition, dot, exp, float, instanceIndex, length, mix, mx_noise_float, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { abs, cameraPosition, dot, exp, float, instanceIndex, length, mix, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import { DAIS, EMPTY, H, pol, SEAT } from '../../../levels/limbo/castle.ts';
 import { ORPHEUS } from '../../../levels/limbo/descent.ts';
 import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { stoneMat } from './stone.ts';
 import { open, watch } from './view.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 export function fire(rand: Rand) {
   const g = new Group(), y = H[7], flick = uniform(1);

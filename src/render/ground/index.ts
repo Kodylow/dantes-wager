@@ -4,7 +4,8 @@ import type { Level, Solid } from '../../sim/types.ts';
 import { rng } from '../../sim/math.ts';
 import { overlay, type Scanned } from '../skins/scans.ts';
 import { lay, type Amount, type Clear } from './lay.ts';
-type N = any; const { attribute, float, mix, mx_noise_float, positionWorld, smoothstep, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
+import { mx_noise_float } from '../noise.ts';
+type N = any; const { attribute, float, mix, positionWorld, smoothstep, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 /** What gathers in each circle: the colour and scan of the banks, the colour of the stones, and how much. */
 interface Kind extends Partial<Amount> { bank: number; scan: Scanned; stone: number; /** Solids, by id, that neither carry nor gather dirt. */ bare?: string[]; clear?: Clear }

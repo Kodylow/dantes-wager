@@ -1,8 +1,9 @@
 import { Bone, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three/webgpu';
-import { attribute, color, float, mx_noise_float, mx_noise_vec3, normalView, positionGeometry, positionWorld, smoothstep } from 'three/tsl';
+import { attribute, color, float, normalView, positionGeometry, positionWorld, smoothstep } from 'three/tsl';
 import type { Minotaur, Slab } from '../../../sim/guardians/minotaur.ts';
 import { rng } from '../../../sim/math.ts';
 import { noise3 } from '../sculpt.ts';
+import { mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 /** Broken rock: one material for all of it. `tone` darkens the faces that have only just seen light. */
 export function rockMaterial(tone = true) {

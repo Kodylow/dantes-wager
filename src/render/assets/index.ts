@@ -11,11 +11,11 @@ import { Springs } from './springs.ts';
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
 export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
-export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf';
+export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces';
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
-export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'] };
+export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['wings'] };
 /** Whose clips a creature moves with, where it is not its own name. */
-const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra', wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe' | 'cleaver';
@@ -50,12 +50,14 @@ const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
 export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {
-  const cast = CAST[level?.id ?? ''] ?? [], all = work([...Object.keys(BODIES), ...cast], [...new Set([...Object.values(BODIES), ...armsOf(cast)])], [...new Set([...SETS, ...movesOf(cast)])]); let n = 0;
+  const cast = [...CAST[level?.id ?? ''] ?? [], ...(level?.enemies.some(e => e.kind === 'cherub') ? ['cherub', 'cherub-faces', 'wings'] as const : level?.sent ? ['wings'] as const : [])], all = work([...Object.keys(BODIES), ...cast], [...new Set([...Object.values(BODIES), ...armsOf(cast)])], [...new Set([...SETS, ...movesOf(cast)])]); let n = 0;
   await Promise.all(all.map(w => w.then(() => progress(++n / all.length))));
 }
 export const ready = (b: BodyId | CreatureId) => got.has(`body/${b}.glb`) && clips.size > 0;
 export const clipIds = () => [...clips.keys()];
 export const marksOf = (id: string) => marks.get(id);
+/** Something with bones of its own that is worn by a body and has no clips: wings. */
+export function part(id: CreatureId): Group { const src = got.get(`body/${id}.glb`); if (!src) throw new Error(`${id} is not loaded: await prepare() first`); const g = new Group(); g.add(clone(src.scene)); return g; }
 export function makeRig(id: BodyId | CreatureId): Rig {
   const src = got.get(`body/${id}.glb`); if (!src) throw new Error(`body ${id} is not loaded: await prepare() first`);
   const root = new Group(); root.name = `body-${id}`; root.add(clone(src.scene)); const bones = new Map<string, Object3D>(); root.traverse(o => { if (o.name) bones.set(o.name, o); });

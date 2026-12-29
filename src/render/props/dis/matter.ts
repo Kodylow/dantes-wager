@@ -1,7 +1,8 @@
 /** Matter of Judecca. Patterns are cut from object space, so they turn with the world. */
 import { overlay } from '../../skins/scans.ts';
 import { AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, cameraPosition, color, dot, float, mix, mx_noise_float, normalize, normalLocal, normalWorld, oneMinus, positionLocal, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
+import { abs, cameraPosition, color, dot, float, mix, normalize, normalLocal, normalWorld, oneMinus, positionLocal, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
 
 const P = positionLocal, std = (o: object) => new MeshStandardNodeMaterial(o);
 const n = (s: number | [number, number, number], off = 0): Node<'float'> => mx_noise_float(Array.isArray(s) ? P.mul(vec3(...s)).add(off) : P.mul(s).add(off));

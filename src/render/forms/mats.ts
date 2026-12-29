@@ -1,6 +1,7 @@
 import { AdditiveBlending, Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { Fn, attribute, cameraPosition, cos, cross, exp, float, materialColor, mix, modelWorldMatrix, modelWorldMatrixInverse, mx_noise_float, normalLocal, normalize, positionGeometry, positionLocal, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, cos, cross, exp, float, materialColor, mix, modelWorldMatrix, modelWorldMatrixInverse, normalLocal, normalize, positionGeometry, positionLocal, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
 import { skin } from '../materials.ts';
+import { mx_noise_float } from '../noise.ts';
 
 type F = Node<'float'>; type V = Node<'vec3'>; type V4 = Node<'vec4'>;
 const form = () => attribute('form', 'vec3') as unknown as V;
