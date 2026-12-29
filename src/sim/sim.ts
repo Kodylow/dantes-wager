@@ -4,7 +4,7 @@ import { Guardians } from './guardians/index.ts';
 import { Track, type MoverState } from './movers.ts';
 import { Path } from './path.ts';
 export type { MoverState } from './movers.ts';
-import { angDiff, clamp, DT, fwd, hdist, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
+import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
 import { Flight } from './flight.ts';
 
@@ -760,7 +760,7 @@ export class Sim {
   /** Checkpoints are taken only on firm, safe ground, so a respawn can never loop. */
   private settle() {
     const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
-    if (this.hazards.some(h => this.isOn(h.id) && inZone(P.p, h.hazard.zone))) return;
+    if (this.hazards.some(h => this.isOn(h.id) && exposed(P.p, h.hazard))) return;
     this.cpWanted = false; this.struggle = Math.max(0, this.struggle - 1); this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.at('checkpoint');
   }
 
@@ -773,7 +773,7 @@ export class Sim {
       h.phase = !on || x < z.rest ? 'rest' : x < z.rest + z.warn ? 'warn' : 'on';
       h.left = !on || all === z.on ? Infinity : h.phase === 'rest' ? z.rest - x : h.phase === 'warn' ? z.rest + z.warn - x : all - x;
       if (bite && h.phase !== was) this.emit({ t: 'hazard', p: { ...z.zone.c }, id: h.id, phase: h.phase });
-      if (h.phase === 'on' && inZone(P.p, z.zone) && (!z.ground || this.grounded) && z.dps > dps && (!z.from || this.world.ray(z.from, { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }) >= 1)) { dps = z.dps; by = z.kind === 'gaze' ? 'gaze' : 'burn'; }
+      if (h.phase === 'on' && exposed(P.p, z) && (!z.ground || this.grounded) && z.dps > dps && (!z.from || this.world.ray(z.from, { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }) >= 1)) { dps = z.dps; by = z.kind === 'gaze' ? 'gaze' : 'burn'; }
     }
     if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo) return;
     P.hp -= dps * DT; P.sinceHurt = 0; if (this.burnBeat <= 0) { this.burnBeat = 0.4; this.at(by === 'gaze' ? 'hurt' : 'burn'); }
