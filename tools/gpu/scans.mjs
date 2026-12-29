@@ -1,5 +1,5 @@
 /** node tools/gpu/scans.mjs [--software]
- *  Milliseconds for four layers of scanned rock over a 1080p picture in WebGPU, on level, tilted and cornered faces, near and far: nothing, readScan as it is, and cheaper ways of reading it. */
+ *  Milliseconds for four layers of scanned rock over a 1080p picture in WebGPU, on level, tilted and cornered faces, near and far: nothing, every plane read, and readScan. */
 import { createRequire } from 'node:module'; import { createServer } from 'vite';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
 const software = process.argv.includes('--software'), srv = await createServer({ server: { port: 5572, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
