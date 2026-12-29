@@ -84,9 +84,9 @@ def apart(me, pts, w, names, J):
     for s, k in (('Left', 1), ('Right', -1)):
         for x in ('Leg', 'Shin', 'Foot', 'ToeBase'): out[:, names.index(s + x)] *= np.clip(pts[:, 0] * k / .05 + .5, 0, 1)
     s = out.sum(1); bad = s < .3; out /= np.maximum(s, 1e-9)[:, None]; _, j = cKDTree(pts[~bad]).query(pts[bad]); out[bad] = out[~bad][j]; return out / np.maximum(out.sum(1, keepdims=True), 1e-9)
-def finish(b, J, out, who, skin, hull=0, fists=False):
+def finish(b, J, out, who, skin, hull=0, fists=False, shell=None):
     """hull: weights come from a sealed shell of this coarseness, for sculptures made of many loose pieces. fists: the hand stays as it was modelled."""
-    rig = armature(J); body = next(q for q in b.parts if q['tag'] == skin)['ob']; low = body.copy(); low.data = body.data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low)
+    rig = armature(J); body = next(q for q in b.parts if q['tag'] == skin)['ob']; low = (shell or body).copy(); low.data = (shell or body).data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low)
     if hull: d = low.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 2600 / len(low.data.polygons)); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = hull; settle(low); low.vertex_groups.clear()
     bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); bm.to_mesh(low.data); bm.free(); heat(low, rig)
     names = list(NAMES); parent = dict(PARENT); extra = {}; bw = weights(low, low.data, names); print('unweighted', int((bw.sum(1) < .01).sum()), 'of', len(bw)); bv = np.array([v.co for v in low.data.vertices]); ok = bw.sum(1) > .01; bv, bw = bv[ok], bw[ok]
@@ -323,6 +323,19 @@ def fiend(src, out):
         'LeftLeg': (.1, .02, .95), 'LeftShin': (.12, .03, .57), 'LeftFoot': (.13, .18, .12), 'LeftToeBase': (.2, .05, .03), 'RightLeg': (-.1, -.03, .95), 'RightShin': (-.16, -.13, .6), 'RightFoot': (-.19, -.13, .12), 'RightToeBase': (-.23, -.28, .03)})
     high = o.copy(); high.data = o.data.copy(); bpy.context.scene.collection.objects.link(high); b.add(o, b.tile(base, r, m, n), 14000, tag='hide'); finish(b, J, out, 'fiend', 'hide', hull=.016, fists=True)
     finish(sealed(high, 3000, grade, 'hide'), J, out.replace('.glb', '-far.glb'), 'fiend', 'hide', hull=.016, fists=True)
+def scourger(src, out):
+    """The hooded torturer of the ditches, ram-horned, thorned at the shoulder and the arm: "Demon" by Daisy.Swart. He is taller than a man."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); b = Body(); G = Glb(f'{src}/57a7a026.glb'); obs = {o.name.split('_LP')[0]: o for o in load(f'{src}/57a7a026.glb') if o.type == 'MESH'}; S = .0036163426; k = 1.12
+    for o in obs.values(): freeze(o, mat(k) @ mat(S, (.0091, -.0263, .146)))
+    J = {'Hips': (0, .04, 1.0), 'Spine1': (0, .05, 1.08), 'Spine2': (0, .05, 1.18), 'Chest': (0, .05, 1.3), 'Neck1': (0, .06, 1.57), 'Neck2': (0, .03, 1.63), 'Head': (0, .0, 1.68), 'LeftShoulder': (.04, .06, 1.54), 'LeftArm': (.24, .08, 1.5), 'LeftForeArm': (.335, .06, 1.22), 'LeftHand': (.375, .0, .98), 'LeftMiddle1': (.385, -.02, .90),
+        'RightShoulder': (-.04, .06, 1.54), 'RightArm': (-.24, .08, 1.5), 'RightForeArm': (-.33, .06, 1.22), 'RightHand': (-.365, .0, .98), 'RightMiddle1': (-.36, -.02, .90), 'LeftLeg': (.11, .03, .97), 'LeftShin': (.16, .03, .5), 'LeftFoot': (.2, .07, .1), 'LeftToeBase': (.21, -.08, .03), 'RightLeg': (-.11, .03, .97), 'RightShin': (-.145, .03, .5), 'RightFoot': (-.185, .07, .1), 'RightToeBase': (-.2, -.08, .03)}
+    J = fists({n: tuple(np.array(v) * k) for n, v in J.items()}); near = lambda q: next(i for i, m in enumerate(G.g['materials']) if m['name'] == q) if hasattr(G, 'g') else {'Others': 0, 'Body': 1}[q]
+    base, r, m, n = G.maps(near('Others'), TILE); soot = cloud(3, (50 * TILE / 1024, 1), (12 * TILE / 1024, .6))[..., None]; blue = np.clip((base[..., 2:3] - base[..., :1]) * 5, 0, 1); base[..., :3] = np.clip(base[..., :3] * (1 - blue * .55) * (.82 + soot * .16) * np.array([1.0, .9, .82]), 0, 1); t0 = b.tile(base, r, m, n)
+    base, r, m, n = G.maps(near('Body'), TILE); base[..., :3] = np.clip(base[..., :3] * np.array([.86, .74, .68]) * (1 + soot * .12), 0, 1); t1 = b.tile(base, r, m, n); cs = []
+    for o in obs.values(): c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); cs.append(c)
+    bpy.ops.object.select_all(action='DESELECT'); [c.select_set(True) for c in cs]; bpy.context.view_layer.objects.active = cs[0]; bpy.ops.object.join()
+    for n_, tag in (('Body', 'skin'), ('Boot', 'boot'), ('Spikes', 'thorn'), ('Hood', 'hood'), ('Horn', 'hood'), ('Eyes', 'hood'), ('Skirt', 'skirt')): b.add(obs[n_], t1 if n_ in ('Body', 'Eyes') else t0, tag=tag)
+    finish(b, J, out, 'scourger', 'skin', hull=.03, fists=True, shell=cs[0])
 HS = .83; HM = lambda y, z, x=0: (x * HS, -(y + .38) * HS, (z + 1.262) * HS)   # the horse's own measures to ours: it faced +Y
 HORSE = {'Horse': ('Root', HM(-.45, .22)), 'Rump': ('Horse', HM(-.62, .28)), 'Withers': ('Horse', HM(-.05, .22))}
 for s_, x_ in (('L', 1), ('R', -1)):
@@ -401,4 +414,4 @@ def tail(b, n=90, seed=5):
         for j in range(4): W[:, names.index(f'SkirtT_{j}')] = np.clip(1 - np.abs(np.clip(s, 0, 3) - j), 0, 1)
         r = np.clip(1 - al_ / .1, 0, 1); W *= (1 - r)[:, None]; W[:, names.index('Rump')] += r; return W
     b.parts[-1]['w'] = w
-if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute, 'fiend': fiend, 'shade': shade, 'centaur': centaur}[sys.argv[1]](sys.argv[2], sys.argv[3])
+if __name__ == '__main__': {'hero': hero, 'umbra': umbra, 'umbra-skull': lambda s, o: umbra(s, o, 'skull', 5), 'umbra-hood': lambda s, o: umbra(s, o, 'hood', 11), 'brute': brute, 'fiend': fiend, 'scourger': scourger, 'shade': shade, 'centaur': centaur}[sys.argv[1]](sys.argv[2], sys.argv[3])
