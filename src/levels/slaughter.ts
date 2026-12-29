@@ -4,9 +4,9 @@ import arena, { court } from './arena.ts';
 /** The court of Dis with a horde in it. They stand before him when it opens, and come over the walls as fast as he can kill them, until the walls are empty. Not part of the story order. Open it with ?level=slaughter. */
 const k = court(), MANY = 360, FIRST = 32;
 for (let i = 0; i < MANY; i++) {
-  // The first of them stand in ranks, a horde and not a line; the rest wait beyond the walls.
-  const row = Math.floor(i / 9), n = i % 9 - 4, first = i < FIRST, x = first ? n * 1.25 + (row % 2) * 0.6 : 0, z = first ? 2.2 - row * 1.5 - Math.abs(n) * 0.25 : -3;
-  k.enemy(`h${i}`, 'umbra', x, 0, z, 'horde', { dormant: true });
+  // The first of them stand in four bows about the way in, with room to swing; the rest wait beyond the walls.
+  let row = 0, n = i; const rows = [6, 8, 9, 9]; while (row < 3 && n >= rows[row]!) n -= rows[row++]!; const first = i < FIRST, rough = (k: number) => { const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q) - 0.5; }, a = (n / (rows[row]! - 1) - 0.5) * 1.75 + rough(1) * 0.1, r = 5.6 + row * 1.75 + rough(2) * 0.7;
+  k.enemy(`h${i}`, 'umbra', first ? Math.sin(a) * r : 0, 0, first ? 8.5 - Math.cos(a) * r : -3, 'horde', { dormant: true });
 }
 k.enemy('big1', 'brute', 0, 0, -5.6, 'first-giant', { dormant: true }); k.enemy('captain', 'umbra', -9, 0, 1, 'captain', { dormant: true, rank: 'elite' });
 k.enemy('big2', 'brute', -9, 0, -8, 'giants', { dormant: true }); k.enemy('big3', 'brute', 10, 0, -8, 'giants', { dormant: true });
@@ -27,7 +27,8 @@ export default level(k, {
     { from: at(9.8, 8.5, -14.8), to: at(9.6, 0, -10.2), wide: 1.8, along: x1 }, { from: at(-8.6, 8.5, -14.8), to: at(-8.6, 0, -10), wide: 1.2, along: x1 }, { from: at(14.8, 8.5, 8), to: at(11.4, 0, 8), wide: 2, along: z1 },
   ] },
   triggers: [
-    { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Wade in' }, { do: 'hint', text: 'Hold {hand} beside a man to take him by the throat' }] },
+    { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Wade in' }, { do: 'hint', text: 'Press {judge} to call down the wrath of God. Killing earns the next' }] },
+    { id: 'throat', after: 'start', delay: 16, actions: [{ do: 'hint', text: 'Hold {hand} beside a man to take him by the throat' }] },
     { id: 'again', zone: zone(0, 1, 0, 20, 4, 20), cleared: 'horde', interact: 'Fight again', actions: [{ do: 'next', level: 'slaughter' }] },
   ],
 });
