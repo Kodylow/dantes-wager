@@ -398,7 +398,7 @@ export class Sim {
       case 'parry': if (inp.parry && P.t >= this.parryWindow + 0.05) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('guard'); } else if (P.t >= T.parryDur) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('ground'); } break;
       case 'guard': if (!inp.parry || P.wrath > 0 || !this.can('parry')) this.set('ground'); break;
       case 'hurt': if (P.t >= (P.pain?.dur ?? T.hurtDur)) { P.pain = null; this.set('ground'); } break;
-      case 'attack': this.fight.swing(dx, dz, !!inp.heavy); break;
+      case 'attack': this.fight.swing(dx, dz, !!inp.heavy, inp.attack); break;
     }
     const cut = P.state === 'attack' && P.act ? heroMove(P.act.id) as ArmsMove : null, at = P.act?.t ?? 0, free = P.state === 'ground' || P.state === 'guard' || P.state === 'ask' && P.ask!.t >= asking(P.ask!.id).guard, gathering = P.act?.id === 'heavy' && P.act.gather > 0;
     if (free || cut && (at >= cut.guard || P.act!.met && !cut.hits[P.act!.n] && at >= cut.hits[cut.hits.length - 1].to + T.landed /* it has landed and is over: he is free to go; a miss holds him longer */ || gathering || P.act!.late && at < cut.hits[0].from) || P.state === 'hurt' && P.t >= (P.pain ? P.pain.dur * T.recoverEarly : T.hurtGuard)) {

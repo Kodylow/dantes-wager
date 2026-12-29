@@ -124,7 +124,7 @@ export class Fight {
     if (!e && (dx || dz)) P.yaw = yawOf(dx, dz); this.s.set('attack'); this.s.grasp.carry(); this.s.emit({ t: 'swing', p: { ...P.p }, move: id });
   }
   /** One tick of the hero's blow. */
-  swing(dx: number, dz: number, holding: boolean) {
+  swing(dx: number, dz: number, holding: boolean, striking = false) {
     const s = this.s, P = s.player, A = P.act; if (!A) { s.set('ground'); return; }
     // A held heavy waits at the top of its swing and gathers.
     if (A.id === 'heavy' && A.gather >= 0) {
@@ -134,7 +134,7 @@ export class Fight {
         A.gather = -1;
       }
     }
-    A.t += DT; P.t = A.t;
+    if (s.warrior.hold(striking)) return; A.t += DT; P.t = A.t;
     const m = heroMove(A.id), e = this.foe(A.foe), first = m.hits[0].from, last = m.hits[m.hits.length - 1];
     if (A.t <= last.from && e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), (A.t < first ? 22 : 9) * DT);
     const f = fwd(P.yaw); let v = 0;
