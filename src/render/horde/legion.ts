@@ -20,7 +20,7 @@ import type { Burst, Scenery } from './scenery.ts';
 import type { Knock, Wreck } from './wreck.ts';
 import { film, read, rows, sheet, skinOf, type Film } from './film.ts';
 import { Gore } from './gore.ts';
-import { Host, shards, type Look, type Shard } from './host.ts';
+import { Host, PARTS, shards, type Look, type Shard } from './host.ts';
 
 /** Most bodies that can be in his hands at once. */ const FIGURES = 3;
 const NEAR = 15, /** How many can be seen through at once; past that, whoever is in the way is left out. */ VEIL = 12, xyz = (p: V3) => ({ x: p.x, y: p.y, z: p.z }), NEAR_M = 9, LITTER = 110, WANT = /^(umbra|fiend)\//, hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
@@ -30,6 +30,7 @@ const STAND_IN: [RegExp, string, number?][] = [[/\/(held|kneel|spared)$/, 'broke
 const STUMP: Record<Lost, [string, string]> = { head: ['Neck1', 'Chest'], armL: ['LeftShoulder', 'Chest'], armR: ['RightShoulder', 'Chest'], legL: ['LeftLeg', 'Spine2'], legR: ['RightLeg', 'Spine2'], half: ['Spine1', 'Hips'] };
 /** Where each kind of blow opens a whole body: a bone, and metres above it. */ const HIT: Record<Way, [string, number]> = { left: ['Chest', 0.05], right: ['Chest', 0.05], up: ['Chest', -0.12], down: ['Neck1', 0], thrust: ['Spine2', 0], round: ['Spine1', 0.05] };
 /** How far blood has run from the wound at the moment of death, and in the end. Metres. */ const SOAK = [0.16, 0.62] as const;
+/** The middle of each part, to tell how near the lens it flies. */ const LIMB: Record<typeof PARTS[number], string> = { hips: 'Hips', head: 'Head', armL: 'LeftForeArm', armR: 'RightForeArm', legL: 'LeftLeg', legR: 'RightLeg', chest: 'Chest' };
 class One { /** The shot of a finisher he is left out of. */ out = -2;
   read = new FoeReader(); clip = ''; t = 0; was = 0; now = 0; fade = 0; over = 0.1; phase = Math.random(); gait = ''; x = 0; z = 0; vx = 0; vz = 0; seen = false; wet = 0; flash = 0; hp = 0; root = new Object3D(); row = -1; wreck = -1; lying = 0; actor: Actor | null = null; size: number; seed: number; e: Enemy; dt = 0; shown = false; live = false; tilt = 0; /** Seconds it goes on bleeding, where it last left a smear, and whether it lies in its own blood. */ bleed = 0; scare = 0; sx = 0; sz = 0; pooled = false; /** Where he was opened, at rest. */ hx = 0; hy = 0; hz = 0; run = 0; /** He died in a long finisher: it has bled him, and he lies as it left him. */ told = false;
   constructor(e: Enemy) { this.e = e; this.seed = hash(e.id); this.size = 0.9 + 0.3 * hash(e.id + 'h') ** 1.5; this.phase = hash(e.id + 'p'); this.hp = e.hp; }
@@ -150,10 +151,10 @@ export class Legion {
   draw(dt: number, eye: V3, hidden = false) {
     const s = this.sim, H = this.hosts(), live = this.live; for (const h of H) h.begin(); for (const q of live) q[0] = hdist(q[1].root.position, eye);
     this.solid.length = 0; const shot = SHOW.shot, bars = hidden ? null : SHOW.crowd(s); live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye) || bars?.(o.root.position)) return; const k = bars ? 0 : d < 1.3 ? 0.82 : this.through(o.root.position, eye); L.gone = -k; if (k > 0.3 && this.veil.n >= VEIL) return; if (k > 0.02 && this.veil.n < VEIL) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); this.shade.put(L); this.solid.push({ ...xyz(o.root.position), h: 1.75 }); });
-    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); } this.scenery.update(dt); } }
+    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); } this.scenery.lens.copy(eye as Vector3); this.scenery.update(dt); } }
     let moved = false; for (const o of this.laid) {
       if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; o.run = SOAK[0] + (SOAK[1] - SOAK[0]) * (1 - Math.exp(-o.lying * 1.6)); if (dt > 0 && (o.bleed > 0 || !o.pooled || o.wreck >= 0 && !this.wreck!.asleep(o.wreck))) this.leak(o, dt); if (this.barred(o, bars, shot, eye)) continue; const L = this.look(o, shards(o.e.lost)[0]!); L.x = L.y = L.z = L.yaw = L.mix = 0; L.size = 1; L.a = L.b = o.row; L.gone = Math.min(1, o.lying);
-      for (const q of shards(o.e.lost)) { L.shard = q; this.dead.put(L); } if (!o.e.lost.includes('armR')) { L.shard = shards(o.e.lost)[0]!; this.armed(o, true)?.put(L); }
+      const near = (b: string) => this.bone(o, b, this.at).distanceTo(eye as Vector3) < 1.4; for (const q of shards(o.e.lost)) { if (q.piece >= 0 && near(LIMB[PARTS[q.piece]!])) continue; L.shard = q; this.dead.put(L); } if (!o.e.lost.includes('armR') && !near('RightHand')) { L.shard = shards(o.e.lost)[0]!; this.armed(o, true)?.put(L); }
     }
     for (const k of this.knocks) if (k.on === 'world' && k.speed > 4) this.gore.gush({ x: k.x, y: k.y + 0.1, z: k.z }, { x: 0, y: 1.6, z: 0 }, Math.min(12, Math.round(k.speed)), 2); this.gore.update(dt);
     if (moved) this.bones.needsUpdate = true; for (const h of H) h.end();
