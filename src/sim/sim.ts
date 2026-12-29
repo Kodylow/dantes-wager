@@ -34,7 +34,7 @@ export interface Player {
   /** 0 to 1. See T.cold for where each verb goes. */
   cold: number;
   /** The blow in progress, the finisher in progress, and the wound being suffered (state `hurt`). */
-  act: HeroAct | null; fin: { id: FinishId; foe: string; from: V3; to: V3; killed: boolean; stop: number; at: V3; rate: number; also: string | null; /** Who is moved over the first step, and where to, so that the place fits. */ slid?: { id: string; from: V3; to: V3 }[] } | null; pain: Pain | null;
+  act: HeroAct | null; fin: { id: FinishId; foe: string; from: V3; to: V3; killed: boolean; stop: number; at: V3; rate: number; also: string | null; /** Who is moved over the first step, and where to, so that the place fits. */ slid?: { id: string; from: V3; to: V3 }[]; /** How far a long one takes him from `to`, where its stage is. He is there when it ends. Null if the place is taken. */ far?: V3 | null } | null; pain: Pain | null;
   /** Id of the foe the player has fixed on. */
   lock: string | null;
   /** What is left of the guard, ticks this body holds still at contact, and seconds for which a foe just evaded lies open to a riposte. */
@@ -620,7 +620,7 @@ export class Sim {
     if (e.balk > 0.2) { e.balk = 0; e.skirt = e.skirt ? -e.skirt : e.side; }
     else if (e.skirt) {
       const r = T.enemy[e.spawn.kind].r + 0.1, l = Math.min(d, 3), free = (o: number) => { const a = { x: e.p.x + f.z * o, y: e.p.y + T.step + 0.05, z: e.p.z - f.x * o }; return this.world.ray(a, { x: a.x + f.x * l, y: a.y, z: a.z + f.z * l }) >= 1; };
-      if (free(r) && free(-r)) e.skirt = 0;
+      if (free(r) && free(-r) && free(0) /* a post may stand between the shoulders of a brute */) e.skirt = 0;
     }
   }
   /** A group that slept until now comes. */
