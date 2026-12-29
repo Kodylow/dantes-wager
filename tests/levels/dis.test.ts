@@ -21,6 +21,6 @@ describe('dis', () => {
   it('bars the way past the centre until he has turned, and keeps the cave from catching anyone on the way down', () => {
     const s = new GuardedSim(dis, 1), turned = dis.triggers.find(t => t.id === 'turned')!; expect(turned.after).toBe('lucifer.turned');
     expect(s.world.ray({ x: 3, y: CENTRE + 2, z: 31 }, { x: 11, y: CENTRE + 2, z: 31 })).toBeLessThan(1); expect(s.world.ground(-50, 0, -40)).toBeNull();
-    for (const a of turned.actions) if (a.do === 'switch') expect(a.on).toBe(a.id !== 'bar');
+    for (const a of turned.actions) if (a.do === 'switch') expect(a.on, a.id).toBe(a.id !== 'bar' && !a.id.startsWith('a:'));
   });
 });

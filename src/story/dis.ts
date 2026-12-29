@@ -56,7 +56,7 @@ const scenes: Scene[] = [
       { dur: 6, from: at(39, F + 2.6, 53), to: at(37, F + 2.2, 51), look: at(29, F + 1.4, 41), lookTo: at(27, F + 8, 30), fov: 46, cast: [dante(30, F, 43, 0, 'sit'), virgil(32.4, F, 44.4, 0.6)], line: say('Dante', 'I lifted up mine eyes and thought to see Lucifer in the same way I had left him', 88, 89) },
       { dur: 7, from: at(34, F + 2, 62), to: at(30, F + 3.4, 66), look: at(14, F + 14, 10), lookTo: at(0, F + 84, 0), fov: 62, line: say('Dante', 'And I beheld him upward hold his legs.', 90) },
       { dur: 7, from: at(26, F + 1.9, 47), to: at(26.6, F + 1.9, 46.4), look: at(32, F + 1.3, 43), fov: 38, cast: [dante(30, F, 43, -1.2, 'sit'), virgil(32.4, F, 44, 1.2)], line: say('Virgil', 'When round I turned me, thou didst pass the point to which things heavy draw from every side', 110, 111) },
-      { dur: 6.5, from: at(36, F + 2.4, 49), to: at(34, F + 2.2, 50), look: at(50, F + 2, 45), lookTo: at(74, F + 5, 47), fov: 44, cast: [virgil(38.6, F, 45, -1.5, 'point'), dante(36, F, 45.4, -1.5)], line: say('Virgil', 'The way is long, and difficult the road', 95) },
+      { dur: 6.5, from: at(29, F + 6.5, 44), to: at(28, F + 5, 43), look: at(60, F + 3.5, 46), lookTo: at(48, F + 3.4, 40), fov: 44, cast: [virgil(38.6, F, 45, -1.5, 'point'), dante(36, F, 45.4, -1.5)], line: say('Virgil', 'The way is long, and difficult the road', 95) },
     ],
   },
   {

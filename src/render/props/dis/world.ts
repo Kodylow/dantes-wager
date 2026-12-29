@@ -6,12 +6,13 @@ import type { Sim } from '../../../sim/sim.ts';
 import type { Tick as StageTick } from '../types.ts';
 import { makeFigure } from '../../characters.ts';
 import DIS, { armU, rents } from '../../../levels/dis.ts';
-import { armAt, beyond, CENTRE, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
+import { armAt, beyond, CENTRE, CHASM, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
 import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
 import { BackSide, matter, type Matter } from './matter.ts';
 
 type Rand = () => number;
+const smooth = (a: number, b: number, x: number) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Rotates with the pre-world, but is authored where the player will find it after the turn. */
 const after = (o: Object3D) => { const flip = new Group(), up = new Group(); up.position.y = -CENTRE; flip.rotation.z = Math.PI; up.add(o); flip.add(up); return flip; };
 const before = (o: Object3D) => { const g = new Group(); g.position.y = -CENTRE; g.add(o); return g; };
@@ -22,7 +23,7 @@ function stones(r: Rand) {
   const m = matter(), a = new Group(), b = new Group(), axle = new Group(), bins = new Map<string, BufferGeometry[]>(), tufts: { x: number; y: number; z: number; ox: number; oz: number; s: number; side: string }[] = [];
   const bin = (side: string, what: string, p: Block, g: BufferGeometry) => { const k = `${side}|${what}|${Math.round(p.x / 90)}|${Math.round(p.z / 110)}|${side === 'b' ? Math.round(p.top / 45) : 0}`; (bins.get(k) ?? bins.set(k, []).get(k)!).push(g); };
   for (const s of DIS.solids) {
-    const { side, what, b: q } = parse(s), home = side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (!what || what === 'void' || what === 'hide') continue;
+    const { side, what, b: q } = parse(s), home = DIS.movers.some(m => m.solid === s.id) ? s.id : side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (!what || what === 'void' || what === 'hide') continue;
     if (what === 'ice' && q.w > 80 && q.h > 20) { for (const e of [-1, 1]) bin(home, 'ice', q, facet(chisel({ ...q, z: q.z + e * (q.d / 2 - 0.7), d: 1.4 }, 0.8, 2.2))); continue; }
     const small = Math.min(q.w, q.d) < 2;
     if (what === 'fell') { bin(home, 'fell', q, small ? chisel(q, 0.9, 0.45, 0.25) : chisel(q, 0.6, 0.6, 0.12)); const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), shy = side === 'c' ? 0.55 : 1, n = Math.round((q.w + q.d) * 2.4 * shy); for (let i = 0; i < n; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.5 : -0.5) * q.w, lz = f < 2 ? (f ? 0.5 : -0.5) * q.d : u * q.d, nx = f < 2 ? 0 : f === 2 ? 1 : -1, nz = f < 2 ? (f ? 1 : -1) : 0; tufts.push({ x: q.x + lx * c + lz * sn, z: q.z - lx * sn + lz * c, y: q.top - 0.12 - r() * Math.max(0.1, q.h - 2.6), ox: nx * c + nz * sn, oz: -nx * sn + nz * c, s: (0.55 + r() * 0.75) * shy, side: home }); } continue; }
@@ -31,9 +32,10 @@ function stones(r: Rand) {
     if (what === 'ice' && q.top > 0.9 && q.h < 40 && q.w * q.d < 400) { const per = 2 * (q.w + q.d), c = Math.cos(q.yaw), sn = Math.sin(q.yaw), nn = Math.round(per / 2.6); for (let i = 0; i < nn; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.52 : -0.52) * q.w, lz = f < 2 ? (f ? 0.52 : -0.52) * q.d : u * q.d, base = Math.max(q.top - q.h, q.top > 0 ? -0.3 : q.top - 5), room = Math.max(0.35, q.top - 0.7 - base), s = room < 0.5 ? 0.7 + r() * 0.5 : 0.9 + r() * Math.min(2, room * 0.5); bin(home, 'ice', q, plate(q.x + lx * c + lz * sn, base + r() ** 1.6 * (room - s * 0.5), q.z - lx * sn + lz * c, s * 1.3, s, 0.35 + r() * 0.3, r)); } }
     bin(home, what, q, facet(chisel(q, small ? 0.35 : what === 'rock' ? 1 : 0.85, what === 'sand' ? 2.4 : 0.8, what === 'rock' ? 0.15 : 0)));
   }
-  for (const [k, gs] of bins) { const [side, what] = k.split('|'); (side === 'b' ? b : side === 'axle' ? axle : a).add(mesh(join(gs), m[what as 'ice'])); }
-  for (const side of ['a', 'axle']) { const t = tufts.filter(q => q.side === side); (side === 'a' ? a : axle).add(locks(t.length, r, i => ({ p: new Vector3(t[i].x, t[i].y, t[i].z), out: new Vector3(t[i].ox, 0, t[i].oz), s: t[i].s }))); }
-  return { a, b, axle };
+  const alive = new Map(DIS.movers.map(q => { const g = new Group(); a.add(g); return [q.solid, g] as const; }));
+  for (const [k, gs] of bins) { const [side, what] = k.split('|'); (alive.get(side) ?? (side === 'b' ? b : side === 'axle' ? axle : a)).add(mesh(join(gs), m[what as 'ice'])); }
+  for (const side of ['a', 'axle', ...alive.keys()]) { const t = tufts.filter(q => q.side === side); (alive.get(side) ?? (side === 'a' ? a : axle)).add(locks(t.length, r, i => ({ p: new Vector3(t[i].x, t[i].y, t[i].z), out: new Vector3(t[i].ox, 0, t[i].oz), s: t[i].s }))); }
+  return { a, b, axle, alive };
 }
 /** A splinter of ice, broad at the foot. */
 function shard(x: number, y: number, z: number, w: number, h: number, r: Rand) { const lean = (r() - 0.5) * 0.5, tw = r() * 3; return sheet(5, 3, (u, v) => { const a = u * Math.PI * 2 + tw, k = w * 0.5 * (1 - v) * (0.8 + 0.3 * noise(u * 5, x, z)); return [x + Math.cos(a) * k + lean * v * h, y + v * h, z - Math.sin(a) * k * 0.6]; }, { closed: true, flat: true }); }
@@ -75,11 +77,14 @@ function pit(m: Matter, r: Rand) {
 // ---- The other side ---------------------------------------------------------------------------------------------------------
 const DOOR = new Vector3(79, TOMB.foot + 5, 48);
 /** "Not any palace corridor ... but dungeon natural" (34.97-98): the cave his legs stand up into. */
+const inChasm = (x: number, z: number) => z < -34 && x > CHASM[0] - 2 && x < CHASM[1] + 2;
+const near = (x: number, z: number, a: V3, b: V3) => { const dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a.x - dx * u, z - a.z - dz * u); };
 function cavern(m: Matter, r: Rand) {
+  const on = DIS.route.map(q => q.p).filter(q => q.y > TOMB.foot - 4 && q.y < TOMB.foot + 8 && q.x < 100 && q.z > -62 && (q.z > 38 || q.x > 40 || q.x < -44 || q.z < -40) && beyond(q)), road = on.slice(1).map((q, i) => [on[i], q] as const);
   const g = new Group(), rad = (t: number) => { const c = Math.cos(t); return 15 * c + Math.sqrt(225 * c * c - 225 + 80 * 80); };
-  const shell = sheet(110, 46, (u, v) => { const t = u * Math.PI * 2, { a, b } = trunk(-42), hole = section(a + 5.5, b + 7, t), far = rad(t); let q: number, y: number; if (v < 0.35) { const k = v / 0.35; q = hole + (far - hole) * k; y = TOMB.foot - 2.2 + (k < 0.03 ? 0 : 0.55 * fbm(Math.cos(t) * q * 0.07, 0, Math.sin(t) * q * 0.07) + 5 * k ** 5); } else { const k = (v - 0.35) / 0.65; q = far * Math.cos(k * Math.PI / 2) ** 0.55; y = TOMB.foot + 3 + 116 * Math.sin(k * Math.PI / 2); q += 5 * fbm(Math.cos(t) * 4, y * 0.06, Math.sin(t) * 4) + 2.6 * ridge(Math.cos(t) * 9, y * 0.1, Math.sin(t) * 9); } return [Math.cos(t) * q, y, Math.sin(t) * q]; }, { closed: true, flat: true, keep: (x, y, z) => Math.hypot(x - DOOR.x, y - DOOR.y, z - DOOR.z) > 9.5 });
+  const shell = sheet(110, 46, (u, v) => { const t = u * Math.PI * 2, { a, b } = trunk(-42), hole = section(a + 5.5, b + 7, t), far = rad(t); let q: number, y: number; if (v < 0.35) { const k = v / 0.35; q = hole + (far - hole) * k; y = TOMB.foot - 2.2 + (k < 0.03 ? 0 : 0.55 * fbm(Math.cos(t) * q * 0.07, 0, Math.sin(t) * q * 0.07) + 5 * k ** 5) - 34 * smooth(-37, -41, Math.sin(t) * q) * smooth(CHASM[0] - 1, CHASM[0] + 2, Math.cos(t) * q) * smooth(CHASM[1] + 1, CHASM[1] - 2, Math.cos(t) * q); } else { const k = (v - 0.35) / 0.65; q = far * Math.cos(k * Math.PI / 2) ** 0.55; y = TOMB.foot + 3 + 116 * Math.sin(k * Math.PI / 2); q += 5 * fbm(Math.cos(t) * 4, y * 0.06, Math.sin(t) * 4) + 2.6 * ridge(Math.cos(t) * 9, y * 0.1, Math.sin(t) * 9); } return [Math.cos(t) * q, y, Math.sin(t) * q]; }, { closed: true, flat: true, keep: (x, y, z) => Math.hypot(x - DOOR.x, y - DOOR.y, z - DOOR.z) > 9.5 });
   g.add(mesh(shell, m.rock));
-  const teeth: BufferGeometry[] = []; for (let i = 0; i < 120; i++) { const t = r() * 6.283, { a, b } = trunk(-42), h = section(a + 14, b + 14, t), q = h + r() * Math.max(2, rad(t) - h - 6), x = Math.cos(t) * q, z = Math.sin(t) * q; if (z > 32 && x > 8) { if (r() < 0.75 || z < 58 && x > 16) continue; } teeth.push(shard(x, TOMB.foot - 3, z, 3 + r() * 6, 3 + r() ** 2 * 17, r)); } g.add(mesh(join(teeth), m.rock));
+  const teeth: BufferGeometry[] = []; for (let i = 0; i < 120; i++) { const t = r() * 6.283, { a, b } = trunk(-42), h = section(a + 14, b + 14, t), q = h + r() * Math.max(2, rad(t) - h - 6), x = Math.cos(t) * q, z = Math.sin(t) * q; if (road.some(([a, b]) => near(x, z, a, b) < 8.5) || inChasm(x, z)) continue; teeth.push(shard(x, TOMB.foot - 3, z, 3 + r() * 6, 3 + r() ** 2 * 17, r)); } g.add(mesh(join(teeth), m.rock));
   const tunnel = sheet(26, 16, (u, v) => { const t = u * Math.PI * 2, x = 74 + v * 31, q = 9 + 1.4 * ridge(Math.cos(t) * 2, x * 0.2, Math.sin(t) * 2) + 7 * Math.abs(2 * v - 1) ** 5; return [x, TOMB.foot + 4.4 + Math.sin(t) * q * (Math.sin(t) < 0 ? 0.9 : 0.85), 48 + Math.cos(t) * q]; }, { closed: true, flat: true }); const t2 = new Mesh(tunnel, sided(m.rock)); t2.receiveShadow = true; g.add(t2);
   return g;
 }
@@ -115,7 +120,7 @@ function shore(m: Matter, r: Rand) {
 
 /** Virgil, always a little ahead, seen from behind. He is there until you reach him. */
 function guide() {
-  const at: [number, number, number, number][] = [[-3, 0, 327, 0], [2.4, 0, 298.5, 0.1], [4, 2.1, 283, 0], [-8.5, 0, 247, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [40, TOMB.foot, 44, -1.6], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
+  const at: [number, number, number, number][] = [[-3, 0, 327, 0], [2.4, 0, 298.5, 0.1], [4, 2.1, 283, 0], [-8.5, 0, 247, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [12, TOMB.foot - 2, 48, 1.7], [-56, TOMB.foot - 2, 26, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
   return at.map(([x, y, z, yaw]) => { const f = makeFigure('virgil'), o = f.root; f.pose('stand', 0); o.position.set(x, y, z); o.rotation.y = yaw; return o; });
 }
 
@@ -143,7 +148,7 @@ export function world(rand: Rand): Object3D {
   const lamp = new PointLight(0xffffff, 0, 34, 1.6); root.add(lamp);
   const fill = new PointLight(0xb4cddd, 0, 260, 1); root.add(fill);
   const P = new Vector3(), last = new Vector3(1e9, 0, 0), tint = new Color(), fog = new Color(), ticks: Tick[] = him.ticks; let turn = 0, sun: DirectionalLight | null = null, hemi: HemisphereLight | null = null, scene: Scene | null = null;
-  const cur = { ...AIR.lake }; let hell: Object3D[] = [], snow: Object3D[] = []; let wasShown = false;
+  const cur = { ...AIR.lake }; const built = new Map(DIS.solids.map(q => [q.id, q.c])); let hell: Object3D[] = [], snow: Object3D[] = []; let wasShown = false;
   // One tick for the whole set.
   const probe = new Group(); const tick: StageTick = (time, dt, sim, shown) => {
     if (!scene) { let o: Object3D = root; while (o.parent) o = o.parent; scene = o as Scene; scene.traverse(q => { const l = q as DirectionalLight & HemisphereLight; if (l.isDirectionalLight && !sun) sun = l; if (l.isHemisphereLight && !hemi) hemi = l; }); }
@@ -159,6 +164,7 @@ export function world(rand: Rand): Object3D {
     // Hell's own cliffs, smoke and snow belong to the lake. Under the ice there is nothing to see them by, and past the centre there is no Hell.
     if (!hell.length || !hell[0].parent) { const own = (...at: number[]) => scene!.children.filter(q => !q.frustumCulled && at.includes(q.renderOrder)); hell = own(-10, -8, -6); snow = own(12, 13, 14); }
     for (const q of hell) q.visible = P.y > -6 && P.x < 60; for (const q of snow) q.visible = turn < 0.5 && P.x < 60;
+    for (const q of sim.movers) st.alive.get(q.solid)?.position.set(q.c.x - built.get(q.solid)!.x, q.c.y - built.get(q.solid)!.y, q.c.z - built.get(q.solid)!.z);
     pt.chips.rotation.y = time * 0.006;
     // Draw only the half of the world that can be seen.
     const low = P.y < -3 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8; pt.ice.visible = !inCave; farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
@@ -167,7 +173,7 @@ export function world(rand: Rand): Object3D {
     const A = AIR[airAt(P, turn)], k = jump ? 1 : 1 - Math.exp(-dt * 1.4); cur.dens += (A.dens - cur.dens) * k; cur.hemi += (A.hemi - cur.hemi) * k; cur.sun += (A.sun - cur.sun) * k; cur.lamp += (A.lamp - cur.lamp) * k; fog.lerp(tint.setHex(A.fog), jump ? 1 : k); lamp.color.lerp(tint.setHex(A.tint), k);
     const f = scene!.fog as FogExp2 | null; if (f && 'density' in f) { f.density = cur.dens; f.color.copy(fog); } if (scene!.background instanceof Color) scene!.background.copy(fog);
     if (sun) sun.intensity = cur.sun; if (hemi) hemi.intensity = cur.hemi; lamp.intensity = cur.lamp; // A second, far light to model him by: high before his faces on the lake, out in the void at the centre.
-    const caved = inCave && P.x < 60, low2 = P.y < -45 && P.x < 60; fill.intensity = P.x > 60 ? 0 : caved ? 260 : low2 ? 340 : P.y > -4 ? 80 : 0; if (caved) fill.position.set(48, TOMB.foot + 46, 62); else if (low2) fill.position.set(26, P.y + 34, 88); else fill.position.set(34, 112, 96); if (rolling) { const k = Math.sin(Math.PI * turn); fill.intensity *= 1 + 3.2 * k; if (hemi) hemi.intensity *= 1 + 0.5 * k; lamp.intensity *= 1 + 5 * k; }   // lit from far out, brightest when he lies level, so that the whole body reads as it wheels
+    const caved = inCave && P.x < 76, low2 = P.y < -45 && P.x < 60; fill.intensity = caved ? 260 : P.x > 60 ? 0 : low2 ? 340 : P.y > -4 ? 80 : 0; if (caved) fill.position.set(48, TOMB.foot + 46, 62); else if (low2) fill.position.set(26, P.y + 34, 88); else fill.position.set(34, 112, 96); if (rolling) { const k = Math.sin(Math.PI * turn); fill.intensity *= 1 + 3.2 * k; if (hemi) hemi.intensity *= 1 + 0.5 * k; lamp.intensity *= 1 + 5 * k; }   // lit from far out, brightest when he lies level, so that the whole body reads as it wheels
     lamp.position.set(P.x - 0.8, P.y + 4.2, P.z + 2.6);
   };
   probe.userData.tick = tick; root.add(probe); return root;

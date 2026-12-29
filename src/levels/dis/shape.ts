@@ -32,3 +32,6 @@ export const tombR = (y: number) => { const u = clamp((y - TOMB.foot) / (TOMB.li
 
 /** True when the player stands in the southern hemisphere, where up is the other way. Between x = ±9 at the centre itself, only the story can tell. */
 export const beyond = (p: V3) => p.x > 60 || p.y < -4 && p.x > 9;
+
+/** Where the cave floor has fallen in, behind his legs: from x to x, in the southern half. */
+export const CHASM: [number, number] = [-30, 18];
