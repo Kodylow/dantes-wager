@@ -49,6 +49,10 @@ export const T = {
   cold: { sprint: 0.3, attack: 0.55, assist: 0.8, slow: 0.4, thaw: 0.25, fade: 0.1 },
   /** Below this headroom under something closing on you, you are crushed. */
   crush: 1.1,
+  /** Riding a stream of air. `reach`: how far beyond its edge a press on the ground takes hold. `lean`: speed across it. `sticky`: how much nearer another stream must be to take you. `head`: cosine beyond which stone is met head on. */
+  fly: { radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
+  /** A press this long after a gust has died still counts as made on it. */
+  lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
   rhythm: { first: 0.7, beat: 0.5, lull: 1.2, vary: 0.8, pairOf3: 0.5, pairOf2: 0.25, behind: 2, view: 1.9, wrath: 0.5, spread: 1.15 },

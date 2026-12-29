@@ -109,7 +109,7 @@ export class Audio {
       case 'burn': me('burn', { bus: 'sfx' }); break;
       case 'knock': me('knock', { bus: 'sfx', wet: 1.3 }); mix.stun(0.25); break;
       case 'crumble': at(e.gone ? 'collapse' : 'crumble', { ref: 7, wet: 1.3 }); break;
-      case 'hazard': { const h = s.hazards.find(x => x.id === e.id); if (!h || e.phase === 'rest') break; const z = h.hazard.zone, q = { x: Math.min(z.c.x + z.h.x, Math.max(z.c.x - z.h.x, P.p.x)), y: e.p.y, z: Math.min(z.c.z + z.h.z, Math.max(z.c.z - z.h.z, P.p.z)) }; at(e.phase === 'warn' ? 'jet_warn' : 'jet', { p: q, ref: 4, rate: e.phase === 'warn' ? 1 / Math.max(0.35, h.hazard.warn) : r }); break; }
+      case 'hazard': { const h = s.hazards.find(x => x.id === e.id); if (!h || e.phase === 'rest') break; if (h.hazard.kind === 'gaze') { if (e.phase === 'warn') me('horn', { bus: 'sfx', db: -10, rate: 0.5, wet: 1.8 }); break; } const z = h.hazard.zone, q = { x: Math.min(z.c.x + z.h.x, Math.max(z.c.x - z.h.x, P.p.x)), y: e.p.y, z: Math.min(z.c.z + z.h.z, Math.max(z.c.z - z.h.z, P.p.z)) }; at(e.phase === 'warn' ? 'jet_warn' : 'jet', { p: q, ref: 4, rate: e.phase === 'warn' ? 1 / Math.max(0.35, h.hazard.warn) : r }); break; }
       case 'verb': me(e.on ? 'verb_on' : 'verb_off', { bus: 'sfx', rate: 1, wet: 1.5 }); break;
       case 'switch': if (s.time > 0.5 && s.level.movers.some(m => m.id === e.id)) me('drum', { bus: 'sfx', db: -8, rate: 0.7 }); break;
       case 'siege': if (e.phase === 'wave') me('drum', { bus: 'sfx', rate: 1, wet: 2 }); else me(e.phase === 'start' ? 'horn' : 'release', { bus: 'sfx', rate: 1, wet: 1.8 }); break;
