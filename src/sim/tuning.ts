@@ -28,8 +28,8 @@ export const T = {
   guard: { chip: 0.15, hits: 2, arc: 1.4, slip: 1.5, armour: 0.5 },
   /** Seconds an opened foe reels after each kind of blow; after `max` blows it slips away. */
   reel: { cut: 0.42, finisher: 0.3, riposte: 0.75, max: 2 },
-  /** An umbra that has been cut breaks off: for `secs` it keeps `room` metres further out, going back at `speed`, and does not take a turn. Knock on its guard and it still answers. */
-  wary: { secs: 3, room: 2.2, speed: 4.6 },
+  /** An umbra that has been cut breaks off: for `secs` it does not take a turn and comes no nearer than `room` metres further out than usual. It gives ground at `speed` for the first `back` seconds only, so a fight never drifts into the next one. Knock on its guard and it still answers. */
+  wary: { secs: 3, back: 0.7, room: 2.2, speed: 4.6 },
   riposte: { umbra: 34, brute: 60, archer: 60, hound: 40 },
   /** Share of damage a brute takes when it is not recovering; health at which it starts to swing twice; what its blow does to its own side. */
   brute: { hide: 0.3, rage: 100, again: 0.35, bystander: 40 },
@@ -51,5 +51,5 @@ export const T = {
   crush: 1.1,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
-  rhythm: { first: 0.7, beat: 0.5, lull: 1.4, vary: 0.8, pairOf3: 0.5, pairOf2: 0.25, behind: 2, view: 1.9, wrath: 0.5, spread: 1.15 },
+  rhythm: { first: 0.7, beat: 0.5, lull: 1.55, vary: 0.8, pairOf3: 0.5, pairOf2: 0.25, behind: 2, view: 1.9, wrath: 0.5, spread: 1.15 },
 } as const;

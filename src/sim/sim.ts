@@ -30,7 +30,7 @@ export interface Enemy {
   /** Umbra: cuts it will still turn aside before it answers. */
   guard: number;
   /** Blows taken in the present opening, when it last attacked, which way it circles, and how fast it is being driven back. */
-  taken: number; /** Seconds it will still hang back after being cut. */ wary: number; last: number; side: number; push: { x: number; z: number };
+  taken: number; /** Seconds it will still hang back after being cut. */ wary: number; /** Going round something: -1 or 1 by which hand, 0 when the way is open; and how long it has been held up. */ skirt: number; balk: number; last: number; side: number; push: { x: number; z: number };
 }
 /** A shot in flight. `returned` after being parried. */
 export interface Arrow { id: number; p: V3; vel: V3; from: V3; shooter: string; dmg: number; t: number; returned: boolean }
@@ -114,7 +114,7 @@ export class Sim {
     return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, sinceHurt: 99, inWind: false, on: null, surface: null, sink: 0, cold: 0 };
   }
   private freshEnemy(s: EnemySpawn): Enemy {
-    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, taken: 0, wary: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
+    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, taken: 0, wary: 0, skirt: 0, balk: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
   }
   private emit(e: SimEvent) { this.events.push(e); }
   private at(t: SimpleEvent) { this.emit({ t, p: { ...this.player.p } }); }
@@ -566,6 +566,16 @@ export class Sim {
     if (this.level.ire) { if (P.wrath > 0) { P.wrath -= DT; if (P.wrath <= 0) { P.wrath = 0; P.ire = 10; } } else P.ire = clamp(P.ire - (P.ire > T.ire.high ? 2 : 1) * T.ire.idle * DT * (this.inCombat ? 0.5 : 1), this.inCombat ? 0 : 16, 100); }
     if (P.state !== 'dead' && P.sinceHurt > T.regenDelay && !this.inCombat && P.hp < T.hp) P.hp = Math.min(T.hp, P.hp + T.regen * DT);
   }
+  /** Straight at the player, or round whatever is in the way: along it by one hand, and by the other if that is no good. */
+  private approach(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => void) {
+    const x = e.p.x, z = e.p.z, f = fwd(to); walk(to + e.skirt * 1.5, sp); const mx = e.p.x - x, mz = e.p.z - z, got = (e.skirt ? Math.hypot(mx, mz) : mx * f.x + mz * f.z) / (sp * DT);
+    e.balk = got < 0.3 ? e.balk + DT : 0;
+    if (e.balk > 0.2) { e.balk = 0; e.skirt = e.skirt ? -e.skirt : e.side; }
+    else if (e.skirt) {
+      const r = T.enemy[e.spawn.kind].r + 0.1, l = Math.min(d, 3), free = (o: number) => { const a = { x: e.p.x + f.z * o, y: e.p.y + 0.9, z: e.p.z - f.x * o }; return this.world.ray(a, { x: a.x + f.x * l, y: a.y, z: a.z + f.z * l }) >= 1; };
+      if (free(r) && free(-r)) e.skirt = 0;
+    }
+  }
   /** Where a melee fighter waits for its turn. */
   private hold(e: Enemy) { return e.spawn.kind === 'hound' ? T.hound.hold : T.enemy[e.spawn.kind].reach + 1.7; }
   private begin(e: Enemy) {
@@ -614,8 +624,8 @@ export class Sim {
           if (e.spawn.kind === 'archer') { this.aim(e, d, to, walk); break; }
           if (!this.siegeGroups.has(e.spawn.group) && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; break; }
           const hound = e.spawn.kind === 'hound', hold = this.hold(e) + (e.wary > 0 ? T.wary.room : 0); e.wary -= DT;
-          if (e.wary > 0 && d < hold - 0.4) { e.state = 'circle'; walk(to + Math.PI, T.wary.speed); }
-          else if (d > hold) walk(to, K.speed);
+          if (e.wary > T.wary.secs - T.wary.back && d < hold - 0.4) { e.state = 'circle'; walk(to + Math.PI, T.wary.speed); }
+          else if (d > hold) this.approach(e, d, to, K.speed, walk);
           else { e.state = 'circle'; const side = this.flank(e, to), tight = d < hold - 0.8; walk(to + side * (tight ? 2.47 : 1.57), hound ? 4.2 : tight ? 2.4 : 1.6); }
           for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.3 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2 * DT, (e.p.z - o.p.z) / q * 2 * DT); }
           break;
