@@ -44,6 +44,10 @@ const wolf: Shot[] = [
   { dur: 6, from: v(-9, 73.4, -556), to: v(-8, 73.2, -555.5), look: v(4, 76.8, -574), fov: 44, cast: [at('dante', 4, 72, -568, N, 'stand', v(4, 72, -565.5))], line: say(D, 1, 52, 53, 'She brought upon me so much heaviness,\nWith the affright that from her aspect came,') },
   { dur: 5, from: v(7.5, 84, -592), to: v(7, 83.4, -590.5), look: v(4, 73, -566), fov: 46, cast: [at('dante', 4, 72, -565.5, N, 'kneel')], line: say(D, 1, 54, 54, 'That I the hope relinquished of the height.') },
 ];
+const ahead: Shot[] = [
+  { dur: 5.5, from: v(-60.6, 28.2, -279.4), to: v(-59.8, 27.9, -277.6), look: v(-52.6, 26.6, -252), fov: 40, cast: [at('dante', -58, 26.2, -273, -2.8)], line: say(D, 1, 57, 58, 'Who weeps in all his thoughts and is despondent,\nE’en such made me that beast withouten peace,') },
+  { dur: 6, from: v(-49.6, 25.6, -258.6), to: v(-50, 25.8, -259.4), look: v(-52.6, 27.4, -250.6), fov: 44, line: say(D, 1, 59, 60, 'Which, coming on against me by degrees\nThrust me back thither where the sun is silent.') },
+];
 const him = at('virgil', 0, 0, 14, W), low = at('dante', -6.5, 0, 14, E, 'kneel'), up = at('dante', -4, 0, 14, E);
 const virgil: Shot[] = [
   { dur: 7, from: v(-13, 1.5, 16.6), to: v(-11, 1.4, 16.2), look: v(0, 1.5, 14), fov: 40, cast: [at('dante', -9, 0, 14, E, 'stand', v(-6.5, 0, 14)), him], line: say(D, 1, 62, 63, 'Before mine eyes did one present himself,\nWho seemed from long-continued silence hoarse.') },
@@ -90,6 +94,7 @@ const scenes: Scene[] = [
   { id: 'wood.hound', canto: '1', teach: { point: 'Two Trojans, a Latin and a girl of the Volsci. They died on both sides of one war, and the poem mourns them in one breath.', source: `${POEM} 1.100–111, words Virgil will say later` }, shots: hound },
   { id: 'wood.lion', canto: '1', teach: { point: 'The second beast frightens the air itself.', source: `${POEM} 1.44–48` }, shots: lion },
   { id: 'wood.wolf', canto: '1', teach: { point: 'It is the hungry one that breaks him. Ascend reads her as incontinence: desire without a bridle.', source: 'https://www.theascent.io/p/the-spiritual-harm-of-loving-money' }, shots: wolf },
+  { id: 'wood.ahead', canto: '1', teach: { point: 'She does not chase him down the hill. She only comes on, a step at a time, and he gives the ground himself.', source: `${POEM} 1.55–60` }, shots: ahead },
   { id: 'wood.virgil', canto: '1', teach: { point: 'Help comes at the bottom, not the top, and it points the other way. The way up is down.', source: `${POEM} 1.61–136` }, shots: virgil },
   { id: 'wood.refusal', canto: '2', teach: { point: 'He agrees, and then thinks better of it. Fear can sound exactly like humility.', source: `${POEM} 2.31–48` }, shots: refusal,
     choice: { prompt: 'What holds you?', options: [{ id: 'unworthy', text: 'I am not worthy of it.', ire: 18, note: 'He called it humility.' }, { id: 'afraid', text: 'I am afraid.', ire: 30, note: 'He called it by its name.' }, { id: 'sent', text: 'Who sent you to me?', ire: 24, note: 'He asked who cared.' }] } },

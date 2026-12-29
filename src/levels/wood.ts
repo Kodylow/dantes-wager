@@ -169,9 +169,11 @@ k.go('gust', 26, 18, -421, 1.6); k.go('run', 16, 18, -432);
 k.put('cliff', 10, 30, -450, 40, 10.2, 26, { climb: true }); k.go('climb', 16, 30, -447.5);
 k.go('run', 0, 30, -449);
 k.put('rock', 4, 41, -461, 46, 12, 36); k.tree(-6, 30, 41.3, -453.2, 3.4); k.go('climb', -6, 41.3, -453.2); k.go('run', -4, 41, -459);
-umbra('f1', 'f', 12, 41, -462.5, -1.57);
-k.go('fight', 10, 41, -462.5);
+umbra('f1', 'f', 15, 41, -462, -1.57);
+k.go('fight', 14, 41, -462);
 k.put('rock', 4, 52, -474, 46, 14.2, 40); k.tree(20, 41, 52.3, -465.2, 3.4); k.go('climb', 20, 52.3, -465.2); k.go('run', 18, 52, -471);
+// The hill sheds. Stones come down the shelves by the same two channels, one after another: cross while they are past.
+for (const [i, x] of [10, 1].entries()) for (const n of [0, 1]) k.mover(k.put('hidden', x, 67.2, -492, 2.6, 2.6, 2.6, { id: `stone-${i}${n}` }), [at(0, 0, 0), at(0, 0, 10.5), at(0, -12, 13), at(0, -12, 24), at(0, -23, 27), at(0, -23, 36), at(0, -34, 39), at(0, -34, 45), at(0, -48, 50), at(0, -62, 78)], { id: `shed-${i}${n}`, mode: 'reset', speed: 10, phase: i * 3.3 + n * 7.2, hit: { damage: 18, knock: 7 } });
 k.go('run', 6, 52, -477);
 k.put('cliff', 4, 64, -506, 48, 50, 50, { climb: true }); k.go('climb', 6, 64, -484); // the shoulder, z -481 .. -531
 k.put('bank', -18.6, 70, -506, 4, 50, 12);                               // shuts the shoulder off from the way down
@@ -199,7 +201,7 @@ k.log(-62, -312.5, -62, -290, 29.2, 3, 34, 'fall2'); k.go('run', -62, 29.2, -309
 k.run(-62, 29, -293.5, -57, 26, -271, W); k.go('run', -60.2, 27.9, -284, 2.3); k.go('run', -57.6, 26.2, -274, 2);
 k.put('slope', -54.5, 25.7, -262.6, 17, 17.6, 8); k.put('bank', -43.8, 33, -262.6, 4, 20, 16); k.put('bank', -65.4, 33, -270.6, 5, 5, 16); k.put('bank', -64.6, 33, -253.6, 5, 6, 16);
 k.slope(-53.5, 25.4, -254, -47, 17, -212, 9); k.put('bank', -56, 30, -232, 4, 40, 18, { yaw: 0.15 }); k.put('bank', -44.4, 30, -234, 4, 40, 18, { yaw: 0.15 }); k.put('rock', -46, 28, -206, 18, 10, 24); // her road
-k.mover(k.put('hidden', -47.6, 20.8, -216, 3, 3, 3, { id: 'she-body' }), [at(0, 0, 0), at(-5.4, 7.7, -38), at(-6.8, 7.9, -45)], { id: 'she-walk', mode: 'once', speed: 2.7, ease: false, off: true, hit: { damage: 60, knock: 10 } });
+k.mover(k.put('hidden', -49.3, 24.8, -236, 3, 3, 3, { id: 'she-body' }), [at(0, 0, 0), at(-4.2, 3.6, -18), at(-5.5, 3.9, -25.5)], { id: 'she-walk', mode: 'once', speed: 2.7, ease: false, off: true, hit: { damage: 60, knock: 10 } });
 k.log(-61.5, -263, -73.5, -260.5, 25.6, 1.9); k.go('run', -61.8, 25.7, -263, 1); k.go('run', -72.6, 25.6, -260.7, 1);
 k.put('slope', -78, 25.2, -258.6, 11, 11, 8); k.put('bank', -86, 33, -262, 5, 18, 16); k.put('bank', -79, 33, -266, 14, 4, 16); k.go('run', -78.4, 25.2, -257.4, 2);
 k.run(-78.5, 25, -253, -86, 18.5, -214, W); k.root(-82, 23, -236, 13, 0.9, 0.2); k.go('run', -82.2, 22.4, -230, 2.3); k.go('run', -85.8, 18.6, -215.4, 2.3);
@@ -221,10 +223,14 @@ k.chase('wolf-again', LANE.slice(TURN), { speed: 5.1, lead: 21, slack: 23, reach
 
 // --- VII. Dusk: the clearing again, and the deep and savage way ----------------------------------
 k.go('run', -8, 0, 15);
-k.thicket(0, 0, 41, 14, 2, 9, 'gate-mouth'); k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -9, 100, 12, 5, 'ground'); k.put('ground', 0, -9, 108, 16, 16.4, 5);
+k.thicket(0, 0, 41, 14, 2, 9, 'gate-mouth'); k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -5.4, 77.4, 12, 5, 'ground');
+// Where he walks, the way holds. Boughs lie across a drop, three abreast, and only one in each row will bear a man.
+k.put('cliff', 0, -5.4, 78.4, 13, 2.4, 9, { climb: true }); k.put('floor', 0, -12.6, 88, 13, 20, 3);
+export const TRUST = [[81.8, -5.8, 0], [86.2, -6.6, 1], [90.6, -7.4, 0], [95, -8.2, -1]] as const;
+for (const [n, [z, y, good]] of TRUST.entries()) for (const c of [-1, 0, 1]) { const s = k.put('bough', c * 3.9, y, z, 3.4, 3.2, 1.2, { id: `step-${n}-${c + 1}` }); if (c !== good) s.lie = { delay: 0.55, back: 5 }; } k.put('ground', 0, -9, 108, 16, 16.4, 5);
 for (const s of [-1, 1]) { k.put('bank', s * 8.6, 9, 38, 4, 22, 14); k.put('bank', s * 8, 5, 73, 4.4, 56, 22); k.put('rock', s * 9.6, 5, 108, 5, 20, 20); }
 k.put('rock', 0, 5, 119.5, 24, 5, 20);
-k.go('run', 0, 0, 32, 1.4); k.go('run', 0, -4.4, 70, 1.4); k.go('interact', 0, -9, 110);
+k.go('run', 0, 0, 32, 1.4); k.go('run', 0, -4.3, 70, 1.4); k.go('run', 0, -5.4, 78.2, 0.9); for (const [z, y, c] of TRUST) k.go('run', c * 3.9, y, z, 0.8); k.go('run', 0, -9, 101, 1.2); k.go('interact', 0, -9, 110);
 
 const cp = (id: string, x: number, y: number, z: number, w: number, d: number, after?: string, extra: Trigger['actions'] = []) => triggers.push({ id, zone: zone(x, y + 1.5, z, w, 4, d), after, actions: [{ do: 'checkpoint' }, ...extra] });
 const say = (id: string, x: number, y: number, z: number, w: number, d: number, text: string) => triggers.push({ id, zone: zone(x, y + 1.5, z, w, 4, d), actions: [{ do: 'hint', text }] });
@@ -268,13 +274,15 @@ triggers.push({ id: 'crest-side', zone: zone(-14, 72, -560, 16, 12, 34), actions
 triggers.push({ id: 'wolf-after', after: 'wood.wolf', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'Down. Back. Do not stop.' }] });
 cp('cp-f1', -54, 46, -420, 12, 8, 'wood.wolf'); cp('cp-f2', -62, 29.5, -320, 12, 8, 'wood.wolf'); cp('cp-f3', -83, 21, -225, 14, 8, 'again'); cp('cp-f4', -86, 14.4, -204, 14, 8, 'wood.wolf');
 triggers.push({ id: 'cut-off', after: 'wolf', zone: zone(-61.2, 30.4, -288, 16, 6, 8), actions: [{ do: 'strikes', id: 'fall', on: false }, { do: 'switch', id: 'fall2', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Home, while it is quiet' }] });
-triggers.push({ id: 'ahead', after: 'cut-off', zone: zone(-59, 28, -277.5, 18, 7, 9), actions: [{ do: 'switch', id: 'she-walk', on: true }, { do: 'objective', text: 'She is before you. Find another way' }] });
-triggers.push({ id: 'again', after: 'ahead', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'she-walk', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
+triggers.push({ id: 'ahead', after: 'cut-off', zone: zone(-59, 28, -277.5, 18, 7, 9), actions: [{ do: 'cutscene', id: 'wood.ahead' }] });
+triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'she-walk', on: true }, { do: 'objective', text: 'She is before you. Turn aside' }, { do: 'hint', text: 'A log lies over the drop, to the right.' }] });
+triggers.push({ id: 'again', after: 'wood.ahead', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'she-walk', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
 triggers.push({ id: 'virgil', zone: zone(-10, 1.5, 13, 34, 4, 26), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'cutscene', id: 'wood.virgil' }] });
 triggers.push({ id: 'virgil-after', after: 'wood.virgil', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
 triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
 for (const a of ['afraid', 'unworthy']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
 triggers.push({ id: 'answer', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
+say('h-trust', 0, -5.4, 77, 12, 4, 'Step where he steps.');
 triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }] });
 triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'next', level: 'gate' }] });
 

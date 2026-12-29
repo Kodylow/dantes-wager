@@ -1,6 +1,6 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
-import { WOOD } from '../../../levels/wood.ts';
+import { TRUST, WOOD } from '../../../levels/wood.ts';
 import { leopard, lion, wolf, type Gait } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, sky, stone, U } from './mat.ts';
@@ -33,7 +33,7 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
 export class Life {
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private fill: HemisphereLight | AmbientLight | null = null;
-  private leo = leopard(); private leon = lion(); private she = wolf(); private grey = wolf(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
+  private leo = leopard(); private leon = lion(); private she = wolf(); private grey = wolf(); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
@@ -43,6 +43,7 @@ export class Life {
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
     for (const [w, h, a] of [[7, 7, 0], [1.1, 26, 0], [26, 1.1, 0], [0.8, 13, 0.785], [0.8, 13, -0.785]]) { const o = new Mesh(new PlaneGeometry(w, h).rotateZ(a), flare); this.star.add(o); }
+    { const m = new Mesher(); m.surf(20, 14, (u, v) => { const a = u * 6.2832, b = (v - 0.5) * 3.1416, x = Math.cos(b) * Math.cos(a), y = Math.sin(b), z = -Math.cos(b) * Math.sin(a), r = 1.35 + fbm(x * 1.7, y * 1.7, z * 1.7) * 0.5; return [x * r, y * r, z * r]; }, (_u, _v, p) => [0x8d8170, 0.75 + noise(p[0] * 3, p[1] * 3, p[2] * 3) * 0.25], true); const g = m.build(); for (const i of [0, 1]) for (const n of [0, 1]) { const o = new Mesh(g, stone); o.castShadow = o.receiveShadow = true; this.root.add(o); this.boulders.set(`shed-${i}${n}`, o); } }
     this.grey.root.scale.setScalar(2.1); this.grey.root.position.set(111, 26, -401.4); this.grey.root.rotation.y = Math.PI; this.grey.root.traverse(o => { const m = o as Mesh; if (m.isMesh) { m.material = stone; m.castShadow = true; } }); for (let i = 0; i < 40; i++) this.grey.update('sit', 0.1, 0);
     this.root.add(this.grey.root, this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
     for (const f of WOOD.falls) { const o = land.falling.get(f.id)!, s = WOOD.forms.find(q => q.s.id === f.id)!.s; this.hinge(o, s.yaw, s.h.z, s.h.y, f.near, s.c.x - Math.sin(s.yaw) * s.h.z, s.c.z - Math.cos(s.yaw) * s.h.z, 1.45, false); }
@@ -70,6 +71,8 @@ export class Life {
     const near = (x: number, z: number, d: number) => Math.hypot(x - this.cam.x, z - this.cam.z) < d;
     for (const c of WOOD.crowns) { const o = this.land.gates.get(c[0])!; o.visible = o.scale.y > 0.01 && near(o.position.x, o.position.z, 75); }
     for (const m of sim.movers) { const o = this.land.boughs.get(m.solid); if (o) { o.position.set(m.c.x, m.c.y, m.c.z); o.visible = near(m.c.x, m.c.z, 90); } }
+    for (const [id, o] of this.land.boughs) if (id.startsWith('step')) { const gone = sim.hidden.has(id), k = sim.crumbling.get(id) ?? 0; o.visible = !gone && near(o.position.x, o.position.z, 60); o.rotation.z = k ? Math.sin(k * 40) * 0.04 : 0; }
+    for (const [id, o] of this.boulders) { const m = sim.movers.find(q => q.mover.id === id)!; o.visible = near(m.c.x, m.c.z, 110); o.position.set(m.c.x, m.c.y, m.c.z); o.rotation.x = m.travel / 1.3; }
     for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); c.leak.visible = !open && near(86, -250, 80) && this.cam.y < 45; }
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
@@ -109,6 +112,7 @@ export class Life {
     if (s.on('wolf')) { // First the light alone; then she tops the rise behind it.
       const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = q < 1 ? -600 : q < 2 ? -596 + ease(q - 1) * 12 : q < 3 ? -584 + (q - 2) : q < 4 ? -583 + (q - 3) * 3.5 : -579.5, moving = q < 2.6 || q > 3 && q < 4; r.visible = q >= 1; r.position.set(4, 76 - Math.max(0, -588 - z) * 0.75, z); r.rotation.y = Math.PI; W.update(moving ? 'prowl' : 'crouch', dt, t, 0.3); return;
     }
+    if (s.on('ahead')) { const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = -239 - q * 6.5, w = (-236 - z) / 18; r.scale.setScalar(4.6); r.position.set(-49.3 - 4.2 * w, Math.min(25.5, 21.8 + 3.6 * w), z); r.rotation.y = 0.23; W.update('prowl', dt, t, 0.5); return; }
     if (s.met || s.on('virgil')) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
     const walk = sim.movers.find(m => m.id === 'she-walk')!, c = sim.chases.find(q => q.on);
@@ -129,9 +133,12 @@ export class Life {
   /** Virgil goes ahead, and waits. "Then he moved on, and I behind him followed." (1.136) */
   private lead(t: number, dt: number, f: { x: number; y: number; z: number }, met: boolean, sworn: boolean, sim: Sim, jump: boolean) {
     const g = this.guide; g.visible = met && !sim.cutscene; if (!g.visible) return; if (this.scene && g.parent !== this.scene) this.scene.add(g); const max = sworn ? 111.5 : 70, to = Math.min(max, Math.max(this.guideP.z, f.z + 7)), sp = Math.min(6.5, Math.max(0, to - this.guideP.z) * 2); if (jump) this.guideP.z = Math.max(this.guideP.z, Math.min(max, to)); this.guideP.z += sp * dt; const z = this.guideP.z;
-    g.position.set(Math.sin(z * 0.08) * 1.2, z < 42.4 ? 0 : z > 100 ? -9 : -9 * (z - 42.4) / 57.6, z); g.rotation.y = damp(g.rotation.y, sp > 0.5 ? Math.PI : 0.25, 4, dt); this.virgil.pose('stand', this.clock += Math.min(dt, 0.1));
+    const [gx, gy] = tread(z); g.position.set(gx, gy, z); g.rotation.y = damp(g.rotation.y, sp > 0.5 ? Math.PI : 0.25, 4, dt); this.virgil.pose('stand', this.clock += Math.min(dt, 0.1));
   }
 }
+/** Where Virgil walks: down the slope, then from one sound bough to the next. */
+const WALK: [number, number, number][] = [[42.4, 0, 0], [78, 0, -5.4], ...TRUST.map(([z, y, c]) => [z, c * 3.9, y] as [number, number, number]), [98.5, 0, -8.8], [101, 0, -9]];
+function tread(z: number): [number, number] { if (z <= 42.4) return [Math.sin(z * 0.08) * 1.2, 0]; let i = 0; while (i < WALK.length - 2 && WALK[i + 1]![0] < z) i++; const a = WALK[i]!, b = WALK[i + 1]!, u = Math.min(1, (z - a[0]) / (b[0] - a[0])); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u + (z > 78 && z < 98 ? Math.sin(u * Math.PI) * 0.3 : 0)]; }
 /** Far shoulders in the light, foot in the dark. Built once, never approached. */
 function mountain() {
   const m = new Mesher(), H = 235, ridge = (x: number, z: number) => {
