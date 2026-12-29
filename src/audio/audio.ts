@@ -101,7 +101,7 @@ export class Audio {
       case 'alert': at('alert', { ref: 8 }); break;
       case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); break; }
       case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
-      case 'strike': at('strike', { ref: 9, db: Math.min(3, (e.r - 2.5) * 1.2), rate: r * Math.min(1.2, Math.max(0.75, 1.2 - e.r * 0.06)), wet: 1.3 }); break;
+      case 'strike': at(e.what === 'weight' ? 'collide' : 'strike', { ref: 9, db: Math.min(3, (e.r - 2.5) * 1.2), rate: r * Math.min(1.2, Math.max(0.75, 1.2 - e.r * 0.06)), wet: 1.3 }); break;
       case 'gust': me('gust', { bus: 'amb', rate: r * (0.85 + beds.gust * 0.25) }); break;
       case 'death': me('death', { bus: 'sfx', rate: 1, wet: 1.6 }); if (s.cause === 'mire') me('sink', { bus: 'sfx' }); if (s.cause === 'crush') me('collide', { bus: 'sfx' }); if (s.cause === 'burn') me('jet', { bus: 'sfx' }); if (s.cause === 'caught') me('roar', { bus: 'sfx', rate: 0.9 }); mix.stun(1.5); this.streak = 0; break;
       case 'respawn': me('respawn', { bus: 'sfx', rate: this.key, wet: 1.6 }); break;
