@@ -27,7 +27,7 @@ export function actors(r: () => number, cue: Cue): Group {
   // "With soles unwet" (9.81).
   const feet = [-1, 1].map(s => { const b = new Soup(); blob(b, V(0, 0.045, -0.05), 0.05, 0.045, 0.13, 0xffffff, 1, 10, 0.08); b.bar(V(0, 0.05, 0.03), V(0, 0.3, 0.05), 0.045, 0.05, 0xffffff, 1, 8); const m = new Mesh(b.geometry(true), graceMat); m.position.x = s * 0.12; sent.add(m); return m; });
   // The ruined souls who scatter before him like frogs before the snake (9.76–80).
-  const R = Array.from({ length: 170 }, (): [number, number, number, number, number] => { const a = r() * 6.28, d = 3.5 + Math.sqrt(r()) * 22; return [-114.5 + Math.cos(a) * d, 0, -249 + Math.sin(a) * d, 0, 1 + r() * 0.3]; }).filter(([x, , z]) => x < -97 && Math.hypot(x + 131, z + 263) > 4), frogs = many(shade(3), shades(0.22, 3.2), R), dummy = new Object3D(); g.add(frogs); frogs.frustumCulled = false;
+  const R = Array.from({ length: 125 }, (): [number, number, number, number, number] => { const a = r() * 6.28, d = 3.5 + Math.sqrt(r()) * 22; return [-114.5 + Math.cos(a) * d, 0, -249 + Math.sin(a) * d, 0, 1 + r() * 0.3]; }).filter(([x, , z]) => x < -97 && Math.hypot(x + 131, z + 263) > 4), frogs = many(shade(3), shades(0.22, 3.2), R), dummy = new Object3D(); g.add(frogs); frogs.frustumCulled = false;
   // Filippo Argenti, "one full of mire" (8.32).
   const mired = new Mesh(shade(3), bodyMat); mired.scale.setScalar(1.35); mired.castShadow = true; mired.visible = false; g.add(mired);
   /** Where he is in each shot of the scene: from, to. */
