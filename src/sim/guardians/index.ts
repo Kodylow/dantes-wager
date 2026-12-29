@@ -114,8 +114,9 @@ export class Guardians implements Host {
     for (const g of this.all) { const s = g.spec; if (this.awake.has(g) && !g.won && s.wake && !this.has(s.wake)) { this.cur = g; g.reset(this); this.awake.delete(g); this.flags.delete(`${s.id}.awake`); } }
     for (const f of this.flags) this.sim.fired.add(f);
   }
+  /** The checkpoint that stood when each was beaten. Some of them carry him a long way as they are, and none will carry him again: a save waits for the next one. */ private wonAt = new Map<Guardian, V3>();
   /** What to write down of each, or null while one of them is in the middle of something that cannot be. */
-  keep(): Record<string, object> | null { const out: Record<string, object> = {}; for (const g of this.all) if (this.awake.has(g)) { const x = g.keep(this); if (!x) return null; if (g.won || Object.keys(x).length) out[g.spec.id] = x; } return out; }
+  keep(): Record<string, object> | null { const out: Record<string, object> = {}; for (const g of this.all) if (this.awake.has(g)) { const x = this.wonAt.get(g) === this.checkpoint ? null : g.keep(this); if (!x) return null; if (g.won || Object.keys(x).length) out[g.spec.id] = x; } return out; }
   /** Just after the sim has gone back to a checkpoint from another day. One not yet beaten sleeps until what woke him wakes him again. */
   restore(was: Record<string, unknown>) {
     for (const g of this.all) { const x = was[g.spec.id]; if (!x || typeof x !== 'object') continue; this.cur = g; this.awake.add(g); this.flag(`${g.spec.id}.awake`); g.restore(this, x as Record<string, unknown>); if (g.won) this.flag(`${g.spec.id}.won`); }
@@ -146,7 +147,7 @@ export class Guardians implements Host {
       const s = g.spec; this.cur = g;
       if (!this.awake.has(g)) { if (s.wake && !this.has(s.wake)) continue; this.awake.add(g); this.flag(`${s.id}.awake`); this.cue('awake', this.player.p); }
       g.t += DT; const was = g.won; g.tick(this, inp);
-      if (g.won && !was) { this.flag(`${s.id}.won`); this.cue('won', this.player.p); }
+      if (g.won && !was) { this.wonAt.set(g, this.checkpoint); this.flag(`${s.id}.won`); this.cue('won', this.player.p); }
     }
     this.shove();
     for (const f of this.falling) { f.t -= DT; if (f.t <= 0) { this.sim.events.push({ t: 'strike', p: f.p, r: f.r }); const P = this.player; if (hdist(f.p, P.p) < f.r && Math.abs(P.p.y - f.p.y) < 2.5) this.hurt(f.dmg, f.p); } }
