@@ -6,6 +6,7 @@ import { KINDS } from '../../tools/lab/players.ts';
 import { observe, type Run } from '../../tools/lab/observe.ts';
 import { problems, spots, standIn, type Pictures } from '../../tools/lab/problems.ts';
 import { wiring } from '../../tools/lab/wiring.ts';
+import { arena as ring, FIGHTS } from '../../tools/combat.ts';
 import { affected } from '../../tools/lab/affected.ts';
 
 const exit = (z: number, more = {}) => ({ id: 'x', zone: zone(0, 1, z, 4, 4, 4), actions: [{ do: 'next' as const, level: 'end' }], ...more });
@@ -19,6 +20,9 @@ describe('the five players', () => {
   it.each(KINDS)('%s finishes the training ground, the same way each time', kind => {
     const a = observe(LEVELS.gym, kind, 4), b = observe(LEVELS.gym, kind, 4);
     expect(a.ok, a.why).toBe(true); expect(a.faults).toEqual([]); expect(b).toEqual(a);
+  });
+  it('the novice is slow, not blind: it wins most duels the plain novice bot wins', () => {
+    let won = 0; for (let s = 1; s <= 30; s++) { const r = observe(ring(FIGHTS.umbra), 'novice', s, 120); if (r.ok && !r.deaths.length) won++; } expect(won).toBeGreaterThan(22);
   });
   it('they really play differently', () => expect(new Set(KINDS.map(k => observe(LEVELS.gym, k, 2).hash)).size).toBe(KINDS.length));
 });
@@ -57,6 +61,11 @@ describe('what bots walk past', () => {
   it('a place that kills only one kind of player is still a death spot', () => {
     const l = field({ triggers: [exit(-36)] }), base = observe(l, 'expert', 1), runs = KINDS.flatMap(kind => Array.from({ length: kind === 'expert' ? 20 : 10 }, (_, i): Run => ({ ...base, kind, seed: i, deaths: kind === 'novice' ? [{ p: at(0, 0, -9), time: 1, point: 1, why: 'w' }] : [] })));
     expect(says(l, runs)).toContain('death spot near (0, 0, -9)');
+  });
+  it('the sprinter returns for the fight that locks the road, not for the first one it skipped', () => {
+    const foe = (id: string, z: number) => ({ id, kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: id });
+    const l = field({ enemies: [foe('spare', -8), foe('key', -24)], triggers: [{ id: 'bonus', cleared: 'spare', zone: zone(0, 1, -5, 4, 4, 4), actions: [] }, exit(-36, { cleared: 'key' })] }), r = observe(l, 'sprinter', 1);
+    expect(r.ok, r.why).toBe(true); expect(r.fired).not.toContain('bonus');
   });
   it('the sprinter leaves an optional fight alone and returns for a gate', () => {
     const foes = (z: number) => [{ id: 'e', kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: 'g' }], free = observe(field({ enemies: foes(-14), triggers: [exit(-36)] }), 'sprinter', 1), held = observe(field({ enemies: foes(-14), triggers: [exit(-36, { cleared: 'g' })] }), 'sprinter', 1);

@@ -4,6 +4,7 @@ import { T } from '../sim/tuning.ts';
 import type { Choice, Line } from '../story/types.ts';
 import { ACTIONS, type ControlAction } from './input.ts';
 import { Cues, type Eye } from './cues.ts';
+import { asVerse } from '../story/verse.ts';
 import { art, h } from './dom.ts';
 import { Flame } from './flame.ts';
 import { Nav } from './nav.ts';
@@ -86,7 +87,7 @@ export class Hud {
   }
 
   subtitle(l: Line | null) {
-    this.sub.replaceChildren(); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, l.text)); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
+    this.sub.replaceChildren(); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
   }
   private closePick() { this.leave?.(); this.leave = null; this.pick.replaceChildren(); this.pick.classList.remove('on'); this.choosing = false; }
   /** Asks, and waits. The answer's note, if it has one, is shown as the game goes on. */

@@ -101,7 +101,8 @@ class Rig implements GuardianRig {
     this.tail[0].copy(V(tailAt(0))).sub(r0).applyQuaternion(b.quaternion).add(b.position);
     for (let i = 1; i <= TAIL; i++) {
       const o = V(tailAt(i)).sub(r0).applyQuaternion(b.quaternion).add(b.position), k = i / TAIL; o.x += Math.sin(t * (g.won ? 0.7 : 2.3) - i * 0.65) * 0.55 * k * (g.won ? 0.2 : 1) - this.turnRate * 0.4 * k + shake * Math.sin(t * 24 - i) * 0.3 * k; o.y += (run * 0.7 + g.rear * 0.4) * k; if (g.heads.filter(q => q.fed).length === 2) o.y -= 0.3 * k; o.y = Math.max(0.12, o.y);
-      this.tail[i].lerp(o, jump ? 1 : 1 - Math.exp(-(14 - i * 1.6) * step)); const l = V(tailAt(i)).distanceTo(V(tailAt(i - 1))), d = this.tail[i].clone().sub(this.tail[i - 1]); this.tail[i].copy(this.tail[i - 1]).addScaledVector(d.normalize(), l); if (this.tail[i].y < 0.12) this.tail[i].y = 0.12;
+      if (g.lash) { const u = clamp(g.t / 0.95, 0, 1), hit = clamp((u - 0.86) / 0.14, 0, 1), spot = new Vector3(g.lash.x, g.lash.y + 0.12, g.lash.z).applyMatrix4(this.inv); o.y += Math.min(1, u * 1.8) * (1 - hit) * 3.4 * k; o.z -= Math.min(1, u * 1.8) * (1 - hit) * 1.6 * k; o.lerp(spot.lerp(this.tail[0], 1 - k), hit); }
+      this.tail[i].lerp(o, jump ? 1 : 1 - Math.exp(-(g.lash ? 26 : 14 - i * 1.6) * step)); const l = V(tailAt(i)).distanceTo(V(tailAt(i - 1))), d = this.tail[i].clone().sub(this.tail[i - 1]); this.tail[i].copy(this.tail[i - 1]).addScaledVector(d.normalize(), l); if (this.tail[i].y < 0.12) this.tail[i].y = 0.12;
     }
     for (let i = 0; i < TAIL; i++) this.limb(`t${i}`, this.tail[i], V(tailAt(i + 1)), this.tail[i + 1]);
   }
