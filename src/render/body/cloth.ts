@@ -12,6 +12,8 @@ export interface ClothSpec {
   rest: (u: number, v: number) => V;
   paint: (u: number, v: number, c: Color) => { rough?: number; metal?: number; fray?: number; glow?: number } | void;
   drag?: number; stiff?: number; pad?: number; weight?: number;
+  /** Hangs behind the line between its two front corners and never winds round past it. */
+  behind?: boolean;
 }
 export interface Cap { a: number; pa: V; b: number; pb: V; r: number }
 /** Maps body space to world: uniform scale, yaw, translation. */
@@ -73,6 +75,8 @@ export class Cloth {
     for (let i = 0; i < cols * 3; i++) { o[i] = x[i]; x[i] = this.pp[i] + (this.pq[i] - this.pp[i]) * u; }
     for (let a = cols; a < n; a++) {
       const e = a * 3, i = a % cols, gust = 0.55 + 0.45 * Math.sin(time * 5.3 + i * 0.9 + a * 0.13 + ph) + 0.25 * Math.sin(time * 11.7 + a * 0.71);
+      // A rolling shoulder cracks a cape like a whip; thread that has weight never leaves the body faster than this.
+      const c = i * 3, fly = Math.hypot(x[e] - o[e] - x[c] + o[c], x[e + 1] - o[e + 1] - x[c + 1] + o[c + 1], x[e + 2] - o[e + 2] - x[c + 2] + o[c + 2]), most = 5.5 * sc * h; if (fly > most) for (let q = 0; q < 3; q++) { const r = x[c + q] - o[c + q]; o[e + q] = x[e + q] - r - (x[e + q] - o[e + q] - r) * most / fly; }
       for (let q = 0; q < 3; q++) { const v = x[e + q] - o[e + q], w = (q === 0 ? wind.x : q === 1 ? wind.y : wind.z) * gust * h; o[e + q] = x[e + q]; x[e + q] += v * 0.992 + (w - v) * dr; }
       x[e + 1] -= g;
     }
@@ -87,6 +91,13 @@ export class Cloth {
         if (j > 1) link(a - 2 * cols, a, (this.lv[a] + this.lv[a - cols]) * sc * 0.9, 0.12, false);
       }
       if (it) this.collide(caps, floor, pad * sc);
+    }
+    // A turn of the shoulders may throw a cape out but not up over the head; only a fall lifts it that far.
+    const drop = (this.pp[1] - this.pq[1]) * 60, rise = Math.min(1, 0.06 + Math.max(0, drop) * 0.25) * sc;
+    for (let a = cols; a < n; a++) { const top = x[(a % cols) * 3 + 1] + this.reach[a] * rise, e = a * 3 + 1; if (x[e] > top) x[e] += (top - x[e]) * 0.5; }
+    if (this.s.behind) {
+      const l = (cols - 1) * 3, m = (cols >> 1) * 3, ox = (x[0] + x[l]) / 2, oz = (x[2] + x[l + 2]) / 2; let nx = x[m] - ox, nz = x[m + 2] - oz; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+      for (let a = cols; a < n; a++) { const e = a * 3, d = (x[e] - ox) * nx + (x[e + 2] - oz) * nz + (0.03 + 0.1 * this.reach[a]) * sc; if (d < 0) { x[e] -= nx * d * 0.4; x[e + 2] -= nz * d * 0.4; } }
     }
     // Tethers: however hard the body moves, no thread is longer than itself.
     for (let a = cols; a < n; a++) { const p = (a % cols) * 3, e = a * 3, dx = x[e] - x[p], dy = x[e + 1] - x[p + 1], dz = x[e + 2] - x[p + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz), m = this.reach[a] * 1.03 * sc; if (d > m) { const k = m / d; x[e] = x[p] + dx * k; x[e + 1] = x[p + 1] + dy * k; x[e + 2] = x[p + 2] + dz * k; } }

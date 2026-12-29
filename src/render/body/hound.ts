@@ -6,6 +6,7 @@ import { clamp, ease, mix } from './anim.ts';
 import { Geo, n3, type V } from './geo.ts';
 import { bodyMaterial, look } from './material.ts';
 import { mixW } from './parts.ts';
+import { away, FAR, HERO, near } from './scene.ts';
 import { B, euler, limbQuat, side, Skel } from './skel.ts';
 
 /** Gaunt black hunting-hound of the wood of suicides (13.124-126): deep chest, no belly, ridge of spines, smoke for a tail. */
@@ -36,14 +37,17 @@ const CH = { y: 0, pitch: 1, roll: 2, bend: 3, neck: 4, head: 5, jaw: 6, crouchF
 export class Hound {
   root: Object3D = new Group(); k = skel(); look = look(0xff8844); private inner = new Group(); private v = new Float32Array(NC); private ph = 0; private t = 0; private last = new Vector3(); private vx = 0; private vz = 0; private st = ''; private fresh = true; private yaw = 0; private tr = 0; private pt = 0;
   constructor() {
-    geo ??= sculpt(this.k); const m = new SkinnedMesh(geo, bodyMaterial()); m.bind(this.k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2); this.inner.add(...this.k.bones, m); this.root.add(this.inner); this.root.scale.setScalar(1.12);
+    geo ??= sculpt(this.k); const m = this.body = new SkinnedMesh(geo, bodyMaterial()); m.bind(this.k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2); this.inner.add(...this.k.bones, m); this.root.add(this.inner); this.root.scale.setScalar(1.12);
   }
   get tris() { return (geo!.index!.count) / 3; }
   private motion(dt: number) {
     const p = this.root.position, a = this.root.rotation.y; if (this.fresh || p.distanceTo(this.last) > 3) { this.last.copy(p); this.vx = this.vz = 0; this.yaw = a; this.fresh = true; }
     if (dt > 0) { const f = clamp(dt * 18), s = Math.sin(a), c = Math.cos(a), dx = (p.x - this.last.x) / dt, dz = (p.z - this.last.z) / dt; this.vx += (dx * c - dz * s - this.vx) * f; this.vz += (dx * s + dz * c - this.vz) * f; const d = Math.atan2(Math.sin(a - this.yaw), Math.cos(a - this.yaw)) / dt; this.tr += (clamp(d, -6, 6) - this.tr) * clamp(dt * 8); } this.last.copy(p); this.yaw = a; this.t += dt;
   }
+  private seen = true; private body: SkinnedMesh;
   enemy(e: Enemy, dt: number) {
+    const far = away(this.root.position); this.inner.visible = this.seen = this.root.visible && near(far, this.seen); if (!this.seen) { this.fresh = true; return; } this.body.castShadow = far < FAR.shadow;
+    if (e.state !== 'idle' && e.state !== 'dead' && far < HERO.next.d) { HERO.next.x = e.p.x; HERO.next.z = e.p.z; HERO.next.d = far; }
     this.motion(dt); const K = T.enemy.hound, st = e.state, w = new Float32Array(NC); let glow = 0xff7a1e, pow = 1, edge = 0, rate = 14; w[CH.tail] = 0.1;
     if (st === 'idle') { w[CH.neck] = -0.35; w[CH.head] = 0.1; glow = 0x9a5a22; pow = 0.6; w[CH.tail] = -0.5; rate = 5; }
     else if (st === 'windup') { const u = clamp(1 - e.t / K.windup); w[CH.crouchF] = 0.24 * ease(u * 2); w[CH.crouchH] = 0.3 * ease(u * 1.5); w[CH.pitch] = 0.05; w[CH.neck] = -0.5; w[CH.head] = 0.42; w[CH.jaw] = 0.35 + 0.25 * u; w[CH.bend] = 0.35 * u; glow = 0xffe9b0; pow = 1.2 + 1.8 * u; edge = 0.4 + u * 0.5; rate = 22; }
