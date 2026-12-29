@@ -2,7 +2,7 @@ import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, typ
 import { attribute, float, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
 
 /** Per-figure look, read by the one shared material through mesh.userData.look. */
-export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number }
+export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number; /** 1: it goes from the ground up, as smoke does, and not all over. */ rise?: number }
 export const look = (glow = 0): Look => ({ glow: new Color(glow), dissolve: 0, edge: 0, heat: 0 });
 const of = (o: Object3D | null | undefined) => o?.userData.look as Look | undefined;
 
