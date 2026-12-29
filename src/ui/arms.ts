@@ -1,3 +1,4 @@
+import { WAYS } from '../sim/ways.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { WEAPONS } from '../sim/arsenal/weapons.ts';
@@ -28,6 +29,7 @@ export class ArmsUi {
   event(e: SimEvent) {
     if (e.t === 'verse') { const c = e.kind === 'broken' ? 'lost' : e.kind; this.star.classList.remove('lost', 'line', 'tercet', 'canto'); void this.star.offsetWidth; this.star.classList.add(c); }
     if (e.t === 'set') { const S = SETS.find(q => q.id === e.id)!; this.card.replaceChildren(h('p', { class: 'big' }, S.name), h('p', { class: 'how' }, S.says)); this.left = 6; }
+    if (e.t === 'way') { const W = WAYS[e.way]; this.card.replaceChildren(h('p', { class: 'big' }, W.name), h('p', { class: 'verse' }, W.line), h('p', { class: 'ref' }, `Inferno ${W.ref[0]}.${W.ref[1]}`), h('p', { class: 'how' }, W.how)); this.left = 7; }
     if (e.t === 'won') { const W = WEAPONS[e.weapon], S = STEPS[e.weapon]![e.form - 1]!; this.card.replaceChildren(art('figure', `<svg viewBox="-12 -12 24 24">${FIGURE[e.weapon]}</svg>`), h('p', { class: 'big' }, e.form > 1 ? S[0] : W.name), h('p', { class: 'verse' }, W.source.line), h('p', { class: 'ref' }, `Inferno ${W.source.ref}`), h('p', { class: 'how' }, S[1])); this.left = 7; }
   }
   update(s: Sim, dt: number, off: boolean) {

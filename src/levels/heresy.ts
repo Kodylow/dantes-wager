@@ -22,7 +22,7 @@ const foe = (id: string, x: number, z: number, group: string, rank: 'common' | '
 PLAN.solids.push(...stands('heresy')); PLAN.prop('braziers:heresy', 0, 0, 0);
 export default level(PLAN, {
   springs: HERE.heresy,
-  id: 'heresy', title: 'The Burning Tombs', canto: 'Cantos IX–XI', mood: FURNACE, spawn: at(0, 0, 12), yaw: 0, killY: -12,
+  id: 'heresy', soar: false, title: 'The Burning Tombs', canto: 'Cantos IX–XI', mood: FURNACE, spawn: at(0, 0, 12), yaw: 0, killY: -12,
   winds: BREATHS,
   leaps: [
     { zone: zone(-10, 30, -244.6, 4, 3, 6.6), to: at(-10, 2, -262) },

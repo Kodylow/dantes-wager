@@ -27,7 +27,7 @@ const xyz = (p: V3) => `(${p.x}, ${p.y}, ${p.z})`;
 export const repro = (r: { level: string; kind: string; seed: number }) => `node tools/lab/run.ts ${r.level} --kind ${r.kind} --seed ${r.seed} --trace`;
 
 /** Runs that prove a level, by kind of player. */
-export const NEED: Record<Kind, number> = { expert: 20, novice: 10, sprinter: 10, wanderer: 10, masher: 10 };
+export const NEED: Record<Kind, number> = { expert: 20, novice: 10, sprinter: 10, wanderer: 10, masher: 10, leaper: 10 };
 
 export function problems(level: Level, runs: Run[], pics?: Pictures, drill?: Run): Problem[] {
   const id = level.id, out: Problem[] = [], add = (severity: Problem['severity'], text: string, r?: Run | { kind: string; seed: number }) => out.push({ level: id, severity, text, repro: r && repro({ level: id, kind: r.kind, seed: r.seed }) });

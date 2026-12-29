@@ -1,0 +1,44 @@
+/** node tools/ways.mjs storm [--fps 30] [--w 960] [--dry] [--port 5495] [--out shots/ways]
+ *  Films a new way to move where it is won: the real level, the game's own camera, and hands that know what they want. Each scene says where he stands, and then every tick what is pressed. Not a test: tests/air.test.ts and tests/soar.test.ts are.
+ *  `--dry` draws nothing and prints where he is, to get the timing right in seconds instead of minutes. */
+import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, dry = a.includes('--dry'), fps = +opt('fps', 30), out = opt('out', 'shots/ways'), want = a[0] && !a[0].startsWith('--') ? a[0].split(',') : ['storm'];
+const { page, errors, load, close } = await openGame({ port: +opt('port', 5495), width: +opt('w', 960) }); mkdirSync(out, { recursive: true });
+const LEVEL = { storm: 'lust', fling: 'lust' };
+for (const id of want) {
+  if (!await load(LEVEL[id])) break;
+  await page.evaluate(async id => {
+    const g = window.__g, s = g.sim, P = s.player, { NO_INPUT } = await import('/src/sim/types.ts'), { Bot, EXPERT } = await import('/src/bot/bot.ts'), G = await import('/src/levels/lust/gale.ts'); g.paused = true; await g.legion?.coming;
+    for (let i = 0; i < 90; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
+    const put = (p, yaw) => { Object.assign(P.p, p); P.p.y += 0.05; P.yaw = yaw; P.vel.x = P.vel.y = P.vel.z = 0; s.set('air'); for (let i = 0; i < 40; i++) s.step(NO_INPUT); }, rad = Math.PI / 180, F = s.flight, NO = { ...NO_INPUT };
+    // Leaning, said from where he lies: right and up.
+    const lean = (r, u = 0) => { const f = F.air.frame(F.s, P.yaw), h = Math.hypot(f.t.x, f.t.z) || 1; return { mx: f.r.x * r + f.t.x / h * u, mz: f.r.z * r + f.t.z / h * u }; };
+    s.ways.add('leap'); s.ways.add('walls'); s.ways.add('storm'); let flew = -1, fell = -1, bot = null; const wind = s.level.streams.map(q => q.id); s.off?.delete?.('ascent'); s.off?.delete?.('heart');
+    if (id === 'storm') {
+      put(G.on(G.ISLES.dido, 6.5), G.ISLES.dido.deg * rad); const e = s.enemies.find(q => q.id === 'keep-c3'), d = G.ISLES.dido.deg * rad; for (const q of s.enemies) if (q.spawn.group === 'dido') { q.state = 'dead'; q.hp = 0; q.p.y -= 90; }
+      window.__hands = () => {
+        const t = s.time - window.__t0; if (P.state === 'fly' && flew < 0) flew = t; if (P.state === 'air' && P.air.stoop && fell < 0) fell = t; const f = flew < 0 ? -1 : t - flew;
+        if (fell >= 0 && P.state !== 'air') { bot ??= new Bot(s, EXPERT, 3); const o = bot.think(); return o; }
+        if (P.state === 'ground' && flew < 0) { const l = Math.hypot(Math.sin(d), Math.cos(d)); return { ...NO, mx: t < 0.5 ? 0 : -Math.sin(d) / l, mz: t < 0.5 ? 0 : -Math.cos(d) / l, sprint: t > 0.5, jump: t > 1.15 && Math.round(t * 60) % 6 < 2 }; }
+        if (P.state === 'fly') {
+          const near = Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z); if (near < 15) return { ...NO, ...lean(0), attack: Math.round(t * 60) % 6 < 2 };
+          if (f < 1) return { ...NO, ...lean(0) }; if (f < 1.7) return { ...NO, ...lean(0.9, 0.5) }; if (f < 2.35) return { ...NO, ...lean(-1) }; if (f < 2.42) return { ...NO, ...lean(-1), dodge: true }; if (f < 3.1) return { ...NO, ...lean(0) };
+          return { ...NO, ...lean(0.3, 0.2), sprint: true };
+        }
+        return { ...NO };
+      };
+    }
+    window.__t0 = s.time; const read = g.ctl.read.bind(g.ctl); g.ctl.read = () => window.__hands(); void read; void wind;
+    window.__tell = () => `${(s.time - window.__t0).toFixed(2)} ${P.state}${P.air.fling > 0 ? '+fling' : ''}${P.air.stoop ? '+stoop' : ''} ${P.stream ?? ''} at ${P.p.x.toFixed(1)},${P.p.y.toFixed(1)},${P.p.z.toFixed(1)} v ${Math.hypot(P.vel.x, P.vel.y, P.vel.z).toFixed(1)} hp ${P.hp.toFixed(0)} foes ${s.enemies.filter(e => e.state !== 'dead' && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 20).map(e => e.id + ':' + e.state + ':' + e.hp.toFixed(0)).join(' ')}`;
+    if (!window.__calm) { window.__calm = true; g.r.setAnimationLoop?.(null); }
+  }, id);
+  const f = `${out}/${id}.mp4`, n = Math.round(+opt('secs', 13) * fps), ticks = []; const ff = dry ? null : spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', f], { stdio: ['pipe', 'inherit', 'inherit'] });
+  if (dry) await page.evaluate(() => { window.__g.post.render = () => {}; });
+  const start = await page.evaluate(() => window.__g.sim.tick);
+  for (let i = 0; i < n; i++) {
+    const [tick, tell, img] = await page.evaluate(([dt, dry]) => { const g = window.__g, s = g.sim; if (s.cutscene) s.endCutscene(); g.paused = false; g.frame(dt); g.paused = true; return [s.tick, window.__tell(), dry ? '' : g.r.domElement.toDataURL('image/jpeg', 0.93)]; }, [1 / fps, dry]);
+    ticks.push(tick); if (dry && i % 6 === 0) console.log(tell); if (ff && !ff.stdin.write(Buffer.from(img.split(',')[1], 'base64'))) await new Promise(r => ff.stdin.once('drain', r)); if (ff && i % 60 === 59) console.log(`${i + 1}/${n}`);
+  }
+  if (ff) { writeFileSync(f.replace('.mp4', '.json'), JSON.stringify({ level: LEVEL[id], from: 0, who: 'hands', seed: 1, fps, start, ticks })); ff.stdin.end(); await new Promise(r => ff.on('close', r)); spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-vf', 'fps=4,scale=400:-1,tile=5x11', '-frames:v', '1', f.replace('.mp4', '.jpg')]); console.log(f); }
+}
+await close(); if (errors.length) { console.error('ERRORS\n' + [...new Set(errors)].slice(0, 8).join('\n').slice(0, 3000)); process.exit(1); }

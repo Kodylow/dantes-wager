@@ -1,0 +1,50 @@
+/** A man with nothing under him: carried by a wind, thrown out of it, or falling on somebody. The body is written upright and in its own space, and the whole of it is then turned about the hips by `q`,
+ *  so that a roll or a somersault never goes through the limbs. Every part hangs on a spring in the air that goes past it: it is late into a turn, swings over, and is shaken by gusts.
+ *  Recorded takes were tried first (tools/assets/moves.py, `fly-` and `fall-`): off the ground, the model bends its men towards a floor. */
+import { Quaternion, Vector3 } from 'three/webgpu';
+import { attach, clamp, ease, mix, REST, write } from './anim.ts';
+import { P, type Pose, type Skel } from './skel.ts';
+
+export interface Air {
+  /** Metres a second in the frame he faces: right, up, back. */ x: number; y: number; z: number;
+  /** -1 to 1: how hard he leans to his left or right. */ lean: number;
+  /** Folded up to go faster. */ tuck: boolean; /** Thrown out: seconds left, 0 for not. */ fling: number; /** Falling on a man, blade first. */ stoop: boolean; /** Metres to the floor, if one is near. */ floor: number;
+  /** Which way is down for him. Unset: down. Turned round, he turns about his hips to follow it (Dis). */ down?: Vector3;
+}
+const TAU = Math.PI * 2, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), a = new Vector3(), b = new Quaternion(), c = new Quaternion();
+class Spring { x = 0; v = 0; to(goal: number, w: number, z: number, dt: number) { const n = Math.max(1, Math.ceil(dt * w / 0.25)), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((goal - this.x) * w * w - 2 * z * w * this.v) * h; this.x += this.v * h; } return this.x; } set(x: number) { this.x = x; this.v = 0; } }
+/** Where hands and feet are, for a man arched on the wind, one folded like an arrow, one thrown and one coming down with the sword over his head. Left hand, right hand, left foot, right foot. */
+type Shape = { at: number[]; chest: number; head: number; toe: number; curl: number };
+const ARCH: Shape = { at: [-0.62, 1.6, 0.16, 0.6, 1.56, 0.2, -0.2, 0.2, 0.36, 0.24, 0.27, 0.42], chest: 0.34, head: 0.5, toe: 1.25, curl: 0.1 };
+const ARROW: Shape = { at: [-0.3, 0.86, 0.2, 0.3, 0.84, 0.22, -0.07, 0.09, 0.06, 0.08, 0.13, 0.12], chest: 0.05, head: 0.42, toe: 1.35, curl: 0.55 };
+const THROWN: Shape = { at: [-0.66, 1.72, -0.06, 0.6, 1.5, 0.3, -0.14, 0.52, -0.3, 0.18, 0.2, 0.46], chest: 0.2, head: 0.24, toe: 0.9, curl: 0.12 };
+const LANDS: Shape = { at: [-0.56, 1.46, -0.2, 0.52, 1.3, 0.16, -0.13, 0.3, -0.24, 0.15, 0.2, 0.06], chest: -0.16, head: -0.05, toe: 0.2, curl: 0.2 };
+export class Aloft {
+  /** How the whole of him is turned about his hips, in the frame he faces. */ readonly q = new Quaternion(); /** 0 when he is only standing. */ on = 0;
+  private pitch = new Spring(); private bank = new Spring(); private limb = Array.from({ length: 12 }, () => new Spring()); private twist = new Spring(); private shape = [0, 0, 0, 0]; private was = { x: 0, y: 0, z: 0 };
+  private rolls = 0; private turned = 0; private t = 0; private cold = true; private had = { tuck: false, fling: false };
+  /** He goes over once about the way he flies: 1 to the right, -1 to the left. */ spin(way: number) { if (Math.abs(this.rolls - this.turned) < 2) this.rolls += Math.sign(way) * TAU; }
+  /** Down again: whatever turn is left dies away as he finds his feet. */
+  rest(dt: number) { if (!this.on) return this.q; this.on = Math.max(0, this.on - dt / 0.16); this.q.slerp(b.identity(), 1 - Math.exp(-dt * 26)); if (!this.on) { this.q.identity(); this.cold = true; } return this.q; }
+  step(k: Skel, o: Pose, A: Air, dt: number) {
+    const h = Math.hypot(A.x, A.z), sp = Math.hypot(h, A.y), first = this.cold; if (first) { this.cold = false; this.pitch.set(0); this.bank.set(0); this.twist.set(0); this.rolls = this.turned = 0; this.shape = [0, 0, 1, 0]; this.was = { x: A.x, y: A.y, z: A.z }; this.had.tuck = A.tuck; this.had.fling = A.fling > 0; } this.on = 1; this.t += dt;
+    // What he does with it: folding up and being thrown out of a race are done with a roll.
+    if (A.tuck && !this.had.tuck && Math.abs(A.lean) > 0.25) this.spin(A.lean); if (A.fling > 0 && !this.had.fling && this.shape[1] > 0.6) this.spin(A.lean || 1); this.had.tuck = A.tuck; this.had.fling = A.fling > 0;
+    const ax = dt > 0 ? (A.x - this.was.x) / dt : 0, ay = dt > 0 ? (A.y - this.was.y) / dt : 0, az = dt > 0 ? (A.z - this.was.z) / dt : 0; this.was = { x: A.x, y: A.y, z: A.z }; if (Math.abs(ax) > 90 && Math.abs(A.x) > 7.5 && !A.stoop && !A.fling) this.spin(ax);
+    // Which way he lies: along the way he goes, a little head up; thrown, he comes over from lying to standing as he begins to fall; on somebody, headlong, with his feet round again at the last.
+    const path = Math.atan2(A.y, Math.max(0.5, h)), near = A.stoop ? ease((3.6 - A.floor) / 2.6) : 0, falls = A.fling > 0 || !A.tuck && !A.stoop && A.lean === 0 && this.shape[2] > 0.5 ? ease((2 - A.y) / 9) : 0, lie = -Math.PI / 2 + path;
+    const want = A.stoop ? mix(Math.max(-2.3, lie + 0.25), -0.25, near) : A.fling > 0 ? mix(-0.95, -0.12, falls) : lie + (A.tuck ? 0.06 : 0.2), goal = [0, 0, 0, 0]; goal[A.stoop ? 3 : A.fling > 0 ? 2 : A.tuck ? 1 : 0] = 1; const e = 1 - Math.exp(-dt * (A.stoop ? 16 : 8)); goal.forEach((g, i) => { this.shape[i] += (g - this.shape[i]) * e; });
+    const turn = clamp(this.rolls - this.turned, -1e9, 1e9), rate = 9.5; if (Math.abs(turn) > 0.001) { const f = Math.min(1, Math.abs(turn) / 1.4, 0.35 + Math.abs(TAU - Math.abs(turn)) / 1.2); this.turned += Math.sign(turn) * Math.min(Math.abs(turn), rate * Math.max(0.12, f) * dt); }
+    this.pitch.to(want, A.stoop ? 13 : 7, 0.8, dt); this.bank.to(clamp(A.lean, -1, 1) * -0.95 - clamp(ax * 0.012, -0.35, 0.35), 7.5, 0.62, dt); this.twist.to(clamp(-A.lean, -1, 1) * 0.28, 9, 0.6, dt);
+    this.q.setFromAxisAngle(Z, this.bank.x).multiply(b.setFromAxisAngle(X, this.pitch.x)).multiply(c.setFromAxisAngle(Y, -this.turned)); if (A.down) { a.copy(A.down).negate().normalize(); this.q.premultiply(b.setFromUnitVectors(Y, a)); }
+    // The limbs.
+    const [fl, tk, th, st] = this.shape, land = ease(falls * 1.3 - 0.3), T = (f: (s: Shape) => number) => fl * f(ARCH) + tk * f(ARROW) + th * mix(f(THROWN), f(LANDS), land) + st * f(LANDS), wild = clamp(sp / 16) * (1 - 0.72 * tk), pull = a.set(ax, ay, az).clampLength(0, 45).applyQuaternion(b.copy(this.q).invert());
+    write(o, REST); o[P.pel + 1] = 0.95; o[P.ch] = T(s => s.chest); o[P.ch + 1] = this.twist.x; o[P.hd] = T(s => s.head); o[P.hd + 1] = -A.lean * 0.45 * (1 - tk); o[P.curl[0]] = o[P.curl[1]] = T(s => s.curl);
+    for (let i = 0; i < 12; i++) {
+      const n = Math.floor(i / 3), s = this.limb[i], hand = n < 2, j = i % 3, f = 5.1 + n * 1.3 + j * 0.7, gust = (Math.sin(this.t * f * 2.1 + i * 2.4) * 0.6 + Math.sin(this.t * f * 3.7 + i) * 0.4) * wild * (hand ? 0.034 : 0.045), lag = -(j === 0 ? pull.x : j === 1 ? pull.y : pull.z) * (hand ? 0.0042 : 0.0055);
+      // Leaning, the arm on the inside of the turn goes down and back, and the other reaches out over it.
+      const steer = n === 0 && j === 1 ? -A.lean * 0.16 : n === 1 && j === 1 ? A.lean * 0.16 : n === 0 && j === 2 ? Math.max(0, -A.lean) * 0.2 : n === 1 && j === 2 ? Math.max(0, A.lean) * 0.2 : 0; const w = T(q => q.at[i]) + gust + lag + steer * (1 - tk); if (first) s.set(w); else s.to(w, hand ? 15 : 12, 0.5, dt); o[(hand ? P.hand[n] : P.foot[n - 2]) + j] = s.x;
+    }
+    for (let i = 0; i < 2; i++) { o[P.fpitch[i]] = T(s => s.toe); o[P.splay[i]] = 0; } o[P.blade] = 0.16; o[P.blade + 1] = -0.98; o[P.blade + 2] = -0.08; attach(k, o, 3, true); return o;
+  }
+}

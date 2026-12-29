@@ -5,7 +5,7 @@ import { lint } from '../src/sim/lint.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { NO_INPUT, type Input, type Level, type SimEvent } from '../src/sim/types.ts';
 
-const make = (k: Kit, o: Partial<Level> = {}) => level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -40, ...o });
+const make = (k: Kit, o: Partial<Level> = {}) => level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -40, gifts: { ways: ['storm'] }, ...o });
 const out = (x: number, y: number, z: number) => ({ id: 'out', zone: zone(x, y + 2, z, 6, 4, 6), actions: [{ do: 'next' as const, level: 'x' }] });
 const run = (s: Sim, n: number, f: (i: number) => Partial<Input>) => { const ev: SimEvent[] = []; for (let i = 0; i < n; i++) ev.push(...s.step({ ...NO_INPUT, ...f(i) })); return ev; };
 
@@ -20,11 +20,29 @@ describe('riding the wind', () => {
     const k = start(); k.stream([at(0, -10, 10), at(0, -10, -80)], { id: 'a' }); const s = new Sim(make(k, { spawn: at(0, -5, 0), solids: undefined })); let n = 0; while (s.player.state !== 'fly' && n++ < 200) s.step(NO_INPUT);
     expect(s.player.state).toBe('fly'); run(s, 30, () => ({})); expect(s.player.state).toBe('fly'); run(s, 60, () => ({ mx: 1 })); expect(s.player.state).toBe('air'); expect(s.player.p.x).toBeGreaterThan(3);
   });
+  it('sprinting folds him up: faster down the wind, slower across it', () => {
+    const go = (sprint: boolean, mx = 0) => { const k = start(); north(k); const s = new Sim(make(k)); run(s, 30, () => ({})); run(s, 110, i => ({ jump: i === 0, sprint, mx: i > 80 ? mx : 0 })); return { z: s.player.p.z, x: s.player.p.x, v: Math.hypot(s.player.vel.x, s.player.vel.z) }; };
+    expect(go(true).v).toBeGreaterThan(go(false).v * 1.35); expect(go(true, 1).x).toBeLessThan(go(false, 1).x * 0.85);
+  });
+  it('the end of a stream flings him, further if folded, and he can bend his way but not turn it back', () => {
+    const off = (sprint: boolean, mx = 0, mz = 0) => { const k = start(); k.stream([at(0, 1.5, 0), at(0, 4, -20), at(0, 4, -40)], { id: 'a' }); k.slab(0, 1, -85, 90, 80, 1); const s = new Sim(make(k)); run(s, 30, () => ({})); let end: { x: number; z: number } | null = null, rode = false; for (let i = 0; i < 60 * 9; i++) { const free = rode && s.player.state === 'air'; s.step({ ...NO_INPUT, jump: i === 0, sprint, mx: free ? mx : 0, mz: free ? mz : 0 }); if (s.player.state === 'fly') { rode = true; end = { ...s.player.p }; } if (rode && s.player.state === 'ground') break; } return { along: end!.z - s.player.p.z, side: s.player.p.x }; };
+    const a = off(false), b = off(true), c = off(false, 1), d = off(false, 0, 1); expect(a.along).toBeGreaterThan(12); expect(b.along).toBeGreaterThan(16); expect(b.along).toBeLessThan(24); expect(c.side).toBeGreaterThan(3); expect(d.along).toBeGreaterThan(3); expect(d.along).toBeLessThan(a.along);
+  });
+  it('a blow asked for on the wind brings him down on the man below, and never through a floor', () => {
+    for (const roof of [false, true]) {
+      const k = start(); k.stream([at(0, 1.5, 0), at(0, 9, -20), at(0, 9, -80)], { id: 'a' }); k.slab(5, 0, -45, 12, 20, 1); if (roof) k.slab(5, 5, -45, 12, 20, 1); k.enemy('e', 'brute', 6, 0, -44, 'g'); const s = new Sim(make(k)); run(s, 30, () => ({})); const e = s.enemies[0], hp = e.hp;
+      const ev = run(s, 60 * 4, i => ({ jump: i === 0, attack: s.player.state === 'fly' && s.player.p.z < -30 && i % 4 < 2 })); if (roof) { expect(e.hp).toBe(hp); continue; }
+      expect(ev.some(q => q.t === 'dive')).toBe(true); expect(e.hp).toBeLessThan(hp); expect(Math.hypot(s.player.p.x - e.p.x, s.player.p.z - e.p.z)).toBeLessThan(5); expect(s.player.hp).toBeGreaterThan(60); expect(s.player.p.y).toBeCloseTo(0);
+    }
+  });
   it('leaning into a branch takes it', () => {
     for (const lean of [0, 1]) {
       const k = start(); k.stream([at(0, 1.5, 0), at(0, 4, -20), at(0, 4, -90)], { id: 'a' }); k.stream([at(2, 4, -18), at(6, 4, -35), at(30, 4, -70)], { id: 'b' });
       const s = new Sim(make(k)); run(s, 30, () => ({})); const seen = new Set<string>(); run(s, 60 * 6, i => { if (s.player.stream) seen.add(s.player.stream); return { jump: i === 0, mx: lean && s.player.stream === 'a' && s.player.p.z < -16 ? 1 : 0 }; }); expect(seen.has('b')).toBe(!!lean);
     }
+  });
+  it('before he has learnt it, the wind only carries him', () => {
+    const k = start(); k.stream([at(0, 1.5, 0), at(0, 4, -20), at(0, 4, -40)], { id: 'a' }); k.enemy('e', 'brute', 0, 0, -20, 'g'); const s = new Sim(make(k, { gifts: {} })); run(s, 30, () => ({})); let top = 0; run(s, 60 * 5, i => { top = Math.max(top, Math.hypot(s.player.vel.x, s.player.vel.z)); return { jump: i === 0, sprint: true, attack: i % 30 === 9 }; }); expect(top).toBeLessThan(11.6); expect(s.player.air.fling).toBe(0);
   });
   it('a jump finds a ledge ten metres aside', () => {
     const k = start(); k.stream([at(0, 1.5, 0), at(0, 4, -20), at(0, 4, -90)], { id: 'a' }); k.slab(10, 3, -45, 5, 40, 1); const s = new Sim(make(k)); run(s, 30, () => ({}));

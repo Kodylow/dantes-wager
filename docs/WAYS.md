@@ -17,7 +17,7 @@ Metres are what a level may ask of a player on the critical path; a good player 
 |---|---|---|---|---|---|---|---|
 | Gate | **The Lighter Vessel** | "A lighter vessel needs must carry thee" (3.93) | A second leap in the air | a lip at 5 m, a gap of 9 m | Over a ring of them; onto a flier | has, no level uses it | Charon |
 | Limbo | **The Seven Walls** | "Seven times encompassed with lofty walls" (4.107) | Runs along a wall, up it, and kicks off to the one opposite | 6 m along; a lip at 4.5 m; walls 4 to 6 m apart | Kicks off the wall into a blow | has, no level uses it | Minos |
-| Lust | **The Starlings** | "It hither, thither, downward, upward, drives them" (5.43) | Rides the storm, steers in it, leaps from one wind to the next, and is flung out at its full speed | any length at 11 m/s; 11 m from wind to wind; 14 m flung | Takes a foe by the throat into the wind; dives out of it | riding has; the fling and the dive on a foe are new | Cerberus |
+| Lust | **The Starlings** | "It hither, thither, downward, upward, drives them" (5.43) | Rides the storm, steers in it, leaps from one wind to the next, and is flung out at its full speed | any length at 11 m/s, 16 folded; 11 m from wind to wind; flung 14 m, or 20 out of a race; dives on a man within 20 m | Takes a foe by the throat into the wind; dives out of it | has, but for seizing a foe into the wind | Cerberus |
 | Gluttony | **The Hail** | "Huge hail ... pour down amain" (6.10-12) | Falls like a stone from any height unhurt, breaks a crust, and bounds up again | down 25 m; the bound 3 m | Scatters all within 5 m | the plunge has; crust, bound and safe fall are new | Plutus |
 | Avarice | **Main Force** | "Rolling weights forward by main force of chest" (7.27) | Runs over things that roll and swing, and springs off a man or a weight, which flies the other way | 3.5 m up, 7 m on; keeps the pace of what he stood on | From head to head through a crowd | new | Argenti |
 | Styx | **The Chain** | "Your Cerberus ... still bears his chin and gullet peeled" (9.98-99) | Throws the hook to a ring: swings, lets go at the top, or is pulled straight to it | a ring within 14 m; a swing of 16 m; let go, 10 m on | Pulls a flier down, or himself to a giant | the throw has; swing and pull are new | the Furies |
@@ -31,11 +31,16 @@ The slide is won in flight from the Malebranche, as Virgil does it, so it is the
 
 ## How a level marks a place
 Drawn by the place and not by a sign: pale scuffs on a wall to run, a ring of the gate's iron for the chain, a dull crust that has cracked once, ash rising where the wind does.
-The fields will come with each way. Now: `soar: true` for the first two, `streams` for the storm. To come: `rings`, `crust`, `glide` winds as streams that go up, `slides` on any solid's slope, `ice`, `turn`.
+The fields will come with each way. Now: `streams` for the storm; the first two need nothing but a wall or a gap. `soar: false` withholds those two in a level he could cheat with them. To come: `rings`, `crust`, `glide` winds as streams that go up, `slides` on any solid's slope, `ice`, `turn`.
 
 ## Order of work
-1. What a level grants and he keeps (`WAYS` beside `WON` in `descent.ts`), the Lighter Vessel and the Seven Walls switched on in their levels.
-2. The Starlings: the fling and the dive. Lust is the next circle to be built.
+1. Done: what a level grants and he keeps. `LEARNT` in `src/levels/descent.ts` says where, `src/sim/ways.ts` what each is called and how it is used, `sim.has(way)` asks. The Lighter Vessel comes with Charon, the Seven Walls at the top of the castle, the Starlings when the crown is won.
+2. Done: the Starlings. How his body lies in the air is `src/render/body/aloft.ts`; `node tools/ways.mjs storm` films it.
 3. The Chain, then Geryon's Wheel. These two change the most, in places and in fights.
 4. The Hail, Main Force, Through the Flame, the Pendent Rock, the Glass.
 5. The Turning is made in Lucifer's fight by the boss thread; the ending of Dis then uses the same.
+
+## Checking a new way
+`node tools/lab/run.ts <level> --kind leaper` strays through every later level at a run with all he has learnt by then. It dies often, because it leaps blind; what counts is "trapped", and then only if he couldn't walk on from there either (the lab tries the points behind him, not those ahead).
+
+**Still withheld:** Lust (from Minos' tail to his shoulders), Heresy (the winds over the fire, the dark lids), Gluttony (silo, larder, porch, hounds' leap), Violence (the spur past the cord), Malebolge (the arch, the ship's bank), Cocytus (the walls of the lake). Take `soar: false` out of the level and its own tests name every place he gets past; mend the place, never the test.

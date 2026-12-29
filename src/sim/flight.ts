@@ -1,5 +1,5 @@
 import type { Input, Solid, V3 } from './types.ts';
-import type { Sim } from './sim.ts';
+import type { Enemy, Sim } from './sim.ts';
 import { T } from './tuning.ts';
 import { DT, clamp, hdist, v, yawOf } from './math.ts';
 
@@ -96,20 +96,21 @@ export class Flight {
     const m = this.mid(), here = Math.hypot(this.side, this.up);
     for (const o of this.airs) if (o !== air && this.live(o)) { const q = o.near(m, Math.min(o.radius, here - F.sticky)); if (q && (o.st.loop || q.s < o.length - 1)) { this.left = air.st.id; this.rest = F.rest; this.board(o, q); air = o; break; } }
     let f = air.frame(this.s, P.yaw); const h = Math.hypot(f.t.x, f.t.z), hx = h > 0.05 ? f.t.x / h : -Math.sin(P.yaw), hz = h > 0.05 ? f.t.z / h : -Math.cos(P.yaw), ix = dx * f.r.x + dz * f.r.z, iy = dx * hx + dz * hz;
+    if (this.sim.has('storm') && (this.sim.buf.attack > 0 || this.sim.buf.heavy > 0)) { const e = this.prey(dx || hx, dz || hz); if (e) return this.stoop(e); }
     if (press('jump')) return this.out(dx || hx, dz || hz);
     if (this.again <= 0 && press('dodge')) { const l = Math.hypot(ix, iy); this.bx = l ? ix / l : 1; this.by = l ? iy / l : 0; this.burst = F.burst.secs; this.again = F.burst.every; sim.mark('dodge'); }
-    const ease = (want: number, now: number, acc: number = F.accel) => now < want ? Math.min(want, now + acc * DT) : Math.max(want, now - acc * DT);
+    const lean = F.lean * (inp.sprint && this.sim.has('storm') ? F.tuck.lean : 1), ease = (want: number, now: number, acc: number = F.accel) => now < want ? Math.min(want, now + acc * DT) : Math.max(want, now - acc * DT);
     if (this.burst > 0) { this.vSide = this.bx * F.burst.speed; this.vUp = this.by * F.burst.speed; }
     else {
-      this.vSide = ease(ix ? ix * F.lean : clamp(-this.side * 3, -F.settle, F.settle), clamp(this.vSide, -F.lean, F.lean)); this.vUp = ease(iy ? iy * F.lean : clamp(-this.up * 3, -F.settle, F.settle), clamp(this.vUp, -F.lean, F.lean));
+      this.vSide = ease(ix ? ix * lean : clamp(-this.side * 3, -F.settle, F.settle), clamp(this.vSide, -F.lean, F.lean)); this.vUp = ease(iy ? iy * lean : clamp(-this.up * 3, -F.settle, F.settle), clamp(this.vUp, -F.lean, F.lean));
     }
-    this.along = ease(air.speed, this.along, F.gain); this.s += this.along * DT; this.side += this.vSide * DT; this.up += this.vUp * DT;
+    this.tucked = inp.sprint && this.burst <= 0 && this.sim.has('storm'); this.along = ease(air.speed * (this.tucked ? F.tuck.more : 1), this.along, this.tucked ? F.tuck.gain : F.gain); this.s += this.along * DT; this.side += this.vSide * DT; this.up += this.vUp * DT;
     // Drawn in from outside the edge by a press: the stream closes round the body.
     if (this.slack > 0) { this.slack -= 5 * DT; const l = Math.hypot(this.side, this.up), max = air.radius + Math.max(0, this.slack); if (l > max) { this.side *= max / l; this.up *= max / l; } }
     // The edge holds. Only leaning on it, sideways and on purpose, goes through; no dodge, climb or dip ever does.
     else { const l = Math.hypot(this.side, this.up), max = air.radius - 0.2, out = ix * this.side > 0.3 && Math.abs(this.side) > max * 0.7 && this.burst <= 0; this.shove = l >= max && out ? this.shove + DT : 0;
       if (l > max && this.shove < F.shove) { const nx = this.side / l, ny = this.up / l, v = this.vSide * nx + this.vUp * ny; this.side = nx * max; this.up = ny * max; if (v > 0) { this.vSide -= nx * v; this.vUp -= ny * v; } } }
-    if (!air.st.loop && this.s >= air.length) { if (air.st.land) { const to = air.st.land; this.leave(v()); sim.dive(to); return; } return this.leave({ ...P.vel }); }
+    if (!air.st.loop && this.s >= air.length) { if (air.st.land) { const to = air.st.land; this.leave(v()); sim.dive(to); return; } return this.fling(); }
     this.s = air.wrap(this.s); f = air.frame(this.s, P.yaw); const c = air.point(this.s), was = { ...P.p }, q = v(c.x + f.r.x * this.side + f.u.x * this.up, c.y + f.r.y * this.side + f.u.y * this.up - MID, c.z + f.r.z * this.side + f.u.z * this.up);
     const vel = v((q.x - was.x) / DT, (q.y - was.y) / DT, (q.z - was.z) / DT), sp = Math.hypot(vel.x, vel.y, vel.z) || 1; P.p = q; P.vel = vel; if (Math.hypot(vel.x, vel.z) > 1) P.yaw = yawOf(f.t.x || vel.x, f.t.z || vel.z);
     P.lean = clamp(this.vSide / F.lean, -1, 1);
@@ -134,7 +135,36 @@ export class Flight {
   private secs(d: number, dy: number) { return clamp(Math.max(d / T.fly.speed, Math.sqrt(Math.max(0, 2 * -dy) / T.gravity)), 0.45, 1.3); }
   private out(dx: number, dz: number) {
     const P = this.sim.player, l = Math.hypot(dx, dz) || 1, got = this.aim(dx / l, dz / l);
-    if (!got) { const w = { ...P.vel }; w.y += T.fly.leap.v; this.leave(w); this.sim.mark('jump'); return; }
+    if (!got) { this.fling(dx / l, dz / l, T.fly.leap.v - T.fly.fling.up); this.sim.mark('leap'); return; }
     const t = this.secs(hdist(got.to, P.p), got.to.y - P.p.y); this.leave(v((got.to.x - P.p.x) / t, (got.to.y - P.p.y) / t + T.gravity * t / 2, (got.to.z - P.p.z) / t), true); this.sim.mark('leap');
+  }
+  /** Folded up, falling down the wind. */ tucked = false;
+  /** Out of it with all the speed it gave him, turned the way he leans. */
+  private fling(dx = 0, dz = 0, more = 0) {
+    const P = this.sim.player, F = T.fly.fling, w = { ...P.vel }; if (!this.sim.has('storm')) { if (more) w.y += T.fly.leap.v; return this.leave(w); }
+    const h = Math.hypot(w.x, w.z); if ((dx || dz) && h > 1) { const a = Math.atan2(w.x, w.z), d = Math.atan2(Math.sin(Math.atan2(dx, dz) - a), Math.cos(Math.atan2(dx, dz) - a)), b = a + clamp(d, -0.7, 0.7); w.x = Math.sin(b) * h; w.z = Math.cos(b) * h; }
+    w.x *= F.more; w.z *= F.more; w.y += F.up + more; this.leave(w); P.air.fling = F.secs;
+  }
+  /** In the air after it: he bends his way but does not lose it, and can still come down on somebody. True while a stoop has him. */
+  fall(dx: number, dz: number, buf: { attack: number; heavy: number }): boolean {
+    const s = this.sim, P = s.player, A = P.air, F = T.fly;
+    if (A.stoop !== null) {
+      const e = s.enemies.find(q => q.id === A.stoop); if (!e || e.state === 'dead') { A.stoop = null; return false; }
+      const x = e.p.x - P.p.x, z = e.p.z - P.p.z, h = Math.hypot(x, z), y = e.p.y - P.p.y, k = Math.max(0, h - 1.1) / (h || 1), l = Math.hypot(h * k, y) || 1; P.vel = v(x * k / l * F.stoop.speed, Math.min(h > 3 ? -1 : -6, y / l * F.stoop.speed) + T.gravity * DT, z * k / l * F.stoop.speed); P.yaw = yawOf(x, z); return P.t < 1.6;
+    }
+    if (A.fling <= 0) return false; A.fling -= DT; if (A.dash > 0 || P.act || P.sky) { A.fling = 0; return false; } P.vel.y += T.gravity * (1 - F.fling.weight) * DT;
+    if (buf.attack > 0 || buf.heavy > 0) { const h = Math.hypot(P.vel.x, P.vel.z) || 1, e = this.prey(dx || P.vel.x / h, dz || P.vel.z / h); if (e) { this.stoop(e); return true; } }
+    if (dx || dz) { const h = Math.hypot(P.vel.x, P.vel.z), a = Math.atan2(P.vel.x, P.vel.z), d = Math.atan2(dx, dz) - a, against = Math.cos(d) < -0.7, t = against ? 0 : clamp(Math.atan2(Math.sin(d), Math.cos(d)), -F.fling.bend * DT, F.fling.bend * DT), back = against ? 1 - 1.2 * DT : 1;/* leaning back only holds him up */ P.vel.x = Math.sin(a + t) * h * back; P.vel.z = Math.cos(a + t) * h * back; }
+    return false;
+  }
+  /** Whoever stands below and ahead, with nothing between. */
+  prey(dx: number, dz: number): Enemy | null {
+    const s = this.sim, P = s.player, S = T.fly.stoop, l = Math.hypot(dx, dz) || 1; let best: Enemy | null = null, bs = Infinity;
+    for (const e of s.enemies) { if (e.state === 'dead' || e.state === 'held') continue; const x = e.p.x - P.p.x, z = e.p.z - P.p.z, h = Math.hypot(x, z), y = P.p.y - e.p.y; if (y < S.least || h < 3 && y < 1.5 || Math.hypot(h, y) > S.far) continue;
+      const a = h < 1.5 ? 0 : Math.acos(clamp((x * dx + z * dz) / (h * l), -1, 1)); if (a > S.cone) continue; const k = h + y * 0.5 + a * 7; if (k < bs && s.world.ray(this.mid(), v(e.p.x, e.p.y + 1.2, e.p.z)) >= 0.98) { bs = k; best = e; } }
+    return best;
+  }
+  private stoop(e: Enemy) {
+    const s = this.sim, P = s.player; s.buf.attack = s.buf.heavy = 0; if (this.air) this.leave({ ...P.vel }); else s.drop({ ...P.vel }, false); P.plunge = true; P.air.stoop = e.id; s.mark('dive'); this.fall(0, 0, s.buf);
   }
 }

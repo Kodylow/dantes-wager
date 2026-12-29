@@ -17,7 +17,7 @@ export class Soar {
     const s = this.s, P = s.player, A = P.air; if (P.plunge || P.vel.y < -T.soar.lost) return false;
     // A press the floor will answer in time waits for it.
     if (P.vel.y < 0) { const g = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1); if (g && P.p.y - g.y < 0.05 - P.vel.y * T.buffer * 0.8) return false; }
-    if (this.wall(dx, dz)) return true; if (!A.leap) return false;
+    if (s.has('walls') && this.wall(dx, dz)) return true; if (!A.leap || !s.has('leap')) return false;
     const w = sprint ? T.sprint : T.walk, h = Math.hypot(P.vel.x, P.vel.z); A.leap = A.hand = false; A.dash = 0; P.assisted = false; P.vel.y = T.soar.leap; if (dx || dz) { const k = Math.max(w, Math.min(h, T.sprint)); P.vel.x = dx * k; P.vel.z = dz * k; P.yaw = yawOf(dx, dz); }
     A.soar = 'leap'; P.t = 0; s.at('soar'); return true;
   }

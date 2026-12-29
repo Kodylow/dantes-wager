@@ -1,3 +1,4 @@
+import type { WayId } from './ways.ts';
 import type { SetId } from './warrior/sets.ts';
 import type { Voice } from './warrior/canto.ts';
 import type { HordeSpec } from './horde/horde.ts';
@@ -125,7 +126,7 @@ export type Action =
   | { do: 'dive'; to: V3 }
   /** Turns anything with an `id` on or off: solid, mover, hazard, surface, cold, siege or chase. */
   | { do: 'switch'; id: string; on: boolean }
-  | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } /** He wins a weapon, or its next step. */ | { do: 'win'; weapon: WeaponId; form: number } /** He is given a prayer. */ | { do: 'pray'; power: PowerId } /** What he will wear, for ever. */ | { do: 'wear'; set: SetId } | { do: 'hurt'; damage: number }
+  | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } /** He wins a weapon, or its next step. */ | { do: 'win'; weapon: WeaponId; form: number } /** He is given a prayer. */ | { do: 'pray'; power: PowerId } /** He learns a new way to move. */ | { do: 'way'; way: WayId } /** What he will wear, for ever. */ | { do: 'wear'; set: SetId } | { do: 'hurt'; damage: number }
   /** The story is over. */
   | { do: 'ending'; id: string };
 /** Fires once when every stated condition holds. `after` names one thing or several that must all be done: a trigger, a finished cutscene, a survived siege or an escaped chase. */
@@ -153,7 +154,7 @@ export interface View { id: string; zone: Zone; at: V3; after?: string }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood; /** A place to learn in: grace comes back by itself, and nobody dies of it. */ yard?: boolean; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
   spawn: V3; yaw: number; killY: number; ire: boolean;
-  /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Only where nothing breaks if he gets 5 m up. */ soar?: boolean;
+  /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Unset: only what he has won by then (sim/ways.ts). False: no second leap and no walls here yet, because he could get past what holds the level together; a test says what. */ soar?: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
@@ -198,7 +199,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } /** One of the ten is called, lands, is answered in time or too soon. */ | { t: 'special'; id: SpecialId; phase: SpecialPhase; n: number } /** He has one more to choose from. `key`: where it went, or -1. */ | { t: 'given'; id: SpecialId; key: number } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
   /** A weapon is won, or a further step with it. The spear leaves him, stands in something, is called, comes home. The chain has hold of someone. */
-  | { t: 'won'; weapon: WeaponId; form: number } /** He has won a set of armour: the player's book keeps it. */ | { t: 'set'; id: SetId } | { t: 'spear'; phase: 'thrown' | 'stuck' | 'called' | 'caught'; in?: string } | { t: 'hooked'; target: string; draws: boolean }
+  | { t: 'way'; way: WayId } | { t: 'won'; weapon: WeaponId; form: number } /** He has won a set of armour: the player's book keeps it. */ | { t: 'set'; id: SetId } | { t: 'spear'; phase: 'thrown' | 'stuck' | 'called' | 'caught'; in?: string } | { t: 'hooked'; target: string; draws: boolean }
   /** The measure of his blows: a line rhymes; three close a triangle; ten are whole; or it is broken off. `voices`: how many different sounds are in it. `r`: how far it reaches. */
   | { t: 'verse'; kind: 'line' | 'tercet' | 'canto' | 'broken'; n: number; was: number; voice?: Voice; voices: number; r: number }
   /** God's wrath falls on all of them. `let`: it begins. `fall`: the ground comes down, or the frozen one is thrown. `burst`: it breaks. */

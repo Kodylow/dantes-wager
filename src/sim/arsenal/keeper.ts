@@ -1,3 +1,4 @@
+import type { WayId } from '../ways.ts';
 import { Arsenal, GUISES, POWERS, WEAPONS, foeOf, type Keeper } from './index.ts';
 import type { Cast, CastMove, Element, PowerId, Status, WeaponId } from './types.ts';
 import type { Target } from './casts.ts';
@@ -26,7 +27,7 @@ const SPEED = { fire: 19, water: 16, ice: 22, earth: 15 } as const;
 const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 1.4, to: 3.4, len: 5 }, dmg: 0, poise: 6, react: 'turned', push: 1.6, charge: 0.2, meets: { fire: 'back', dark: 'back', ice: 'back', earth: 'back' } };
 
 /** What a level lets him carry. Without it he has the blade, and asks for nothing. */
-export interface Gifts { powers?: readonly PowerId[]; /** In what order his four keys fill, until he chooses. */ slots?: readonly SpecialId[]; weapons?: readonly WeaponId[]; /** How far he has come with each, 1 to 3. The sword is his from the start. */ forms?: Partial<Record<WeaponId, number>>; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
+export interface Gifts { powers?: readonly PowerId[]; /** In what order his four keys fill, until he chooses. */ slots?: readonly SpecialId[]; weapons?: readonly WeaponId[]; /** How far he has come with each, 1 to 3. The sword is his from the start. */ forms?: Partial<Record<WeaponId, number>>; /** The ways he can move. */ ways?: readonly WayId[]; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
 
 const worn = new Map<string, Record<string, CastMove>>();
 /** The moves of this foe: its kind's, and the one its circle lends it. */

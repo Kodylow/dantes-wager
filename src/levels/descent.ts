@@ -1,5 +1,6 @@
 import type { Gifts } from '../sim/arsenal/keeper.ts';
 import type { PowerId, WeaponId } from '../sim/arsenal/types.ts';
+import type { WayId } from '../sim/ways.ts';
 import type { Trigger } from '../sim/types.ts';
 import { NEEDS } from '../sim/warrior/calling.ts';
 import type { SpecialId } from '../sim/warrior/specials.ts';
@@ -38,11 +39,21 @@ export const GIVEN: Record<string, { power: PowerId; after: string }> = {
   /** The one sent has passed through, fanning the air with his left hand (9.82). */
   styx: { power: 'hand', after: 'styx.messenger' },
 };
+/** New ways to move, one a circle, and his from then on (docs/WAYS.md). There is always an older way round for whoever does not see it. */
+export const LEARNT: Record<string, { way: WayId; after: string; delay?: number }> = {
+  /** Charon will not have him: 'A lighter vessel needs must carry thee' (3.93). */
+  gate: { way: 'leap', after: 'gate.charon', delay: 1.5 },
+  /** At the top of the castle seven times encompassed with lofty walls (4.107). */
+  limbo: { way: 'walls', after: 'limbo.summit', delay: 4 },
+  /** The crown of the tower is won, and the storm lies open that drives them hither, thither, downward, upward (5.43). */
+  lust: { way: 'storm', after: 'brute-out', delay: 2 },
+};
 /** Everything won before he comes to this level. At the bottom, in Dis, he has nothing but what he came with. */
 export function carried(id: string): Gifts | undefined {
   const n = ORDER.indexOf(id); if (n < 0) return undefined; const forms: Partial<Record<WeaponId, number>> = { blade: 1 }; if (id !== 'dis') for (const l of ORDER.slice(0, n)) { const w = WON[l]; if (w) forms[w.weapon] = w.form; }
-  const powers = id === 'dis' ? [] : ORDER.slice(0, n).flatMap(l => GIVEN[l] ? [GIVEN[l]!.power] : []); return { weapons: Object.keys(forms) as WeaponId[], forms, ...powers.length ? { powers } : {}, slots: ['rise', ...ORDER.slice(0, id === 'dis' ? 0 : n).flatMap(l => { const w = WON[l], a = w && (Object.keys(NEEDS) as SpecialId[]).find(s => NEEDS[s]!.weapon === w.weapon && NEEDS[s]!.form === w.form); return [...GIVEN[l] ? [GIVEN[l]!.power] : [], ...a ? [a] : []]; })] };
+  /* What his own body has learnt goes with him to the bottom. */ const ways = ORDER.slice(0, n).flatMap(l => LEARNT[l] ? [LEARNT[l]!.way] : []);
+  const powers = id === 'dis' ? [] : ORDER.slice(0, n).flatMap(l => GIVEN[l] ? [GIVEN[l]!.power] : []); return { weapons: Object.keys(forms) as WeaponId[], forms, ...powers.length ? { powers } : {}, ...ways.length ? { ways } : {}, slots: ['rise', ...ORDER.slice(0, id === 'dis' ? 0 : n).flatMap(l => { const w = WON[l], a = w && (Object.keys(NEEDS) as SpecialId[]).find(s => NEEDS[s]!.weapon === w.weapon && NEEDS[s]!.form === w.form); return [...GIVEN[l] ? [GIVEN[l]!.power] : [], ...a ? [a] : []]; })] };
 }
 /** His armour comes from SETS, the same way: whatever gives it, once. */
 const wearing = (id: string): Trigger[] => SETS.flatMap(s => s.at?.level === id ? s.at.after.map((after, i) => ({ id: `set-${s.id}${i || ''}`, after, actions: [{ do: 'wear' as const, set: s.id }] })) : []);
-export const winning = (id: string): Trigger[] => { const w = WON[id], g = GIVEN[id]; return [...wearing(id), ...g ? [{ id: `given-${g.power}`, after: g.after, actions: [{ do: 'pray' as const, power: g.power }] }] : [], ...w ? w.when.map((q, i) => ({ id: `won-${w.weapon}${i || ''}`, ...q, actions: [{ do: 'win' as const, weapon: w.weapon, form: w.form }] })) : []]; };
+export const winning = (id: string): Trigger[] => { const w = WON[id], g = GIVEN[id], l = LEARNT[id]; return [...wearing(id), ...l ? [{ id: `learnt-${l.way}`, after: l.after, ...l.delay ? { delay: l.delay } : {}, actions: [{ do: 'way' as const, way: l.way }] }] : [], ...g ? [{ id: `given-${g.power}`, after: g.after, actions: [{ do: 'pray' as const, power: g.power }] }] : [], ...w ? w.when.map((q, i) => ({ id: `won-${w.weapon}${i || ''}`, ...q, actions: [{ do: 'win' as const, weapon: w.weapon, form: w.form }] })) : []]; };

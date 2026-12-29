@@ -119,7 +119,10 @@ export const T = {
   /** Below this headroom under something closing on you, you are crushed. */
   crush: 1.1,
   /** Riding a stream of air. `reach`: how far beyond its edge a press on the ground takes hold. `lean`: speed across it. `sticky`: how much nearer another stream must be to take you. `head`: cosine beyond which stone is met head on. */
-  fly: { /** Share of the speed across a stream that is kept on entering it. */ carry: 0.4, radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, /** Seconds of leaning on the edge before it lets go. */ shove: 0.4, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 } },
+  fly: { /** Share of the speed across a stream that is kept on entering it. */ carry: 0.4, radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, /** Seconds of leaning on the edge before it lets go. */ shove: 0.4, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 },
+    /** Sprinting, he folds his arms and falls down the wind: so much faster, and so much slower across it. */ tuck: { more: 1.5, lean: 0.6, gain: 9 },
+    /** Thrown out of it he keeps what speed he had for so long, and can only bend his way: radians a second. The wind bears part of his weight till then. */ fling: { secs: 1.3, bend: 1.9, up: 5, more: 1.12, weight: 0.55 },
+    /** From the wind, or flung from it, blade first on to a man: how far off, how far to the side of where he goes, how fast, and how far below him they must stand at the least. */ stoop: { far: 20, up: 1.5, cone: 1.25, speed: 25, least: 0.4 } },
   /** A press this long after a gust has died still counts as made on it. */
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
