@@ -23,7 +23,7 @@ def rx(a): c, s = np.cos(a), np.sin(a); return np.array([[1, 0, 0], [0, c, -s], 
 def rz(a): c, s = np.cos(a), np.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 def convert(path, a=0, b=1e9, grip=('Right',), blow=None):
     d = np.load(path); G = d['rot']; p = d['pos']
-    if blow: p, G, said = settle(blow, p, G); print(os.path.basename(path), ' '.join(f'short {x:.2f} wrist {y:.0f}' for x, y in said))
+    if blow and 'settled' not in d: p, G, said = settle(blow, p, G); print(os.path.basename(path), ' '.join(f'short {x:.2f} wrist {y:.0f}' for x, y in said))
     i, j = int(round(a * 30)), min(int(round(b * 30)) + 1, len(G)); G, p = G[i:j], p[i:j]; G = Y @ G @ Y; hips = p[:, 0] @ Y
     root = hips.copy(); root[:, 1] = 0; k = 7; pad = np.pad(root, ((k, k), (0, 0)), 'edge'); w = np.hanning(2 * k + 3)[1:-1]; w /= w.sum(); root = np.stack([np.convolve(pad[:, c], w, 'valid') for c in range(3)], 1); start = root[0].copy(); root -= start; local = (hips - start - root) / HIP; R = {}
     for n in NAMES:
@@ -72,8 +72,10 @@ def spans(on):
         if v and s is None: s = i
         if not v and s is not None: r.append([round(s / 30, 3), round((i - 1) / 30, 3)]); s = None
     return r
+OWN = {'scissors': 'umbra', 'furnace': 'umbra', 'colossus': 'brute'}   # who dies in each finisher; its half goes in that body's file
+def whose(i): a = i.split('/'); return ('umbra' if a[0] == 'fiend' else a[0]) if a[0] != 'finish' else 'hero' if a[2] == 'hero' else OWN[a[1]]
 if __name__ == '__main__':
     if sys.argv[1] in {i.split('/')[0] for i in BLOWS}:   # python3 clips.py hero <takes dir> out.glb : every blow and stride of one fighter, each from the take chosen in takes.json
-        best = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'takes.json'))); L = [{'id': i, 'take': f"{i.replace('/', '-')}_{best.get(i, 0)}"} for i in BLOWS if i.startswith(sys.argv[1] + '/')]
+        best = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'takes.json'))); L = [dict(id=i, take=f"{i.replace('/', '-')}_{best.get(i, 0)}", **({'grip': ['Right', 'Left']} if i.startswith('finish/') and i.endswith('hero') else {})) for i in BLOWS if whose(i) == sys.argv[1]]
         gone = [c['id'] for c in L if not os.path.exists(f"{sys.argv[2]}/{c['take']}.npz")]; print('no take yet:', *gone); main([c for c in L if c['id'] not in gone], *sys.argv[2:4])
     else: main(*sys.argv[1:4])

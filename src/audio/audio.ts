@@ -77,6 +77,9 @@ export class Audio {
     this.intensity += (want - this.intensity) * (1 - Math.exp(-dt * (want > this.intensity ? 2.5 : 0.35))); music.update({ intensity: Math.max(w.floor, this.intensity), wrath: P.wrath > 0, cutscene: !!s.cutscene }, dt);
   }
 
+  /** Something that stood about a fight has burst. */
+  smash(b: V3 & { kind: string; speed: number }) { const m = this.k?.mix; if (!m) return; const stone = b.kind === 'slab' || b.kind === 'urn', big = b.kind === 'cart' || b.kind === 'rack' || b.kind === 'slab', p = { x: b.x, y: b.y, z: b.z }; m.play(stone ? 'crumble' : 'knock', { p, ref: 7, rate: (big ? 0.8 : 1.15) * (0.92 + Math.random() * 0.16), db: Math.min(3, b.speed * 0.3 - 2), wet: 1.2 }); m.play('collapse', { p, ref: 6, rate: big ? 1.5 : 2.1, db: big ? -5 : -10 }); if (b.kind === 'rack' || b.kind === 'cage') m.play('clang', { p, ref: 6, rate: 0.8 + Math.random() * 0.3, db: -4 }); }
+
   private answer(e: SimEvent, s: Sim, { mix, beds, music, fight }: Rack) {
     if (this.bank?.recorded && fight.event(e, s)) return;
     const P = s.player, r = 0.95 + Math.random() * 0.1, me = (n: string, o: PlayOpt = {}) => mix.play(n, { bus: 'foley', rate: r, ...o }), at = (n: string, o: PlayOpt = {}) => mix.play(n, { p: e.p, rate: r, ...o }), sp = Math.hypot(P.vel.x, P.vel.z);

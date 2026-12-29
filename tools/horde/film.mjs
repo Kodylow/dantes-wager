@@ -4,7 +4,7 @@ const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k)
 const { page: p, errors, load, close } = await openGame({ port: +opt('port', 5420), width: +opt('w', 960) });
 if (await load(opt('level', 'slaughter'))) {
   await p.waitForFunction(() => { const g = window.__g; g.paused = true; g.frame(1 / 60); g.paused = false; return !g.stage.loading; }, null, { timeout: 180000, polling: 500 });
-  await p.evaluate(() => { const g = window.__g, s = g.sim; while (s.cutscene) s.endCutscene(); g.ff(0); window.__bot = g.bot; window.__draw = g.steady.during.bind(g.steady); });
+  await p.evaluate(async () => { const g = window.__g, s = g.sim; await g.legion?.coming; while (s.cutscene) s.endCutscene(); g.ff(0); window.__bot = g.bot; window.__draw = g.steady.during.bind(g.steady); });
   for (const at of opt('at', '0.5,2,4,8,14').split(',')) for (let k = 0; k < strip; k++) {
     const info = await p.evaluate(async t => { const g = window.__g, s = g.sim; g.bot = window.__bot; g.steady.during = () => {}; for (let n = 0; n < 6000 && s.time < t; n++) g.frame(1 / 60); g.steady.during = window.__draw; g.r.info.reset(); const c0 = performance.now(); g.frame(0.0001); await new Promise(requestAnimationFrame); const i = g.r.info.render, al = s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant').length; return { t: +s.time.toFixed(2), awake: al, dead: s.enemies.filter(e => e.state === 'dead').length, calls: i.drawCalls, tris: Math.round(i.triangles / 1000) + 'k', state: s.player.state }; }, +at + k * every);
     const f = `${out}/horde-${at}-${String(k).padStart(2, '0')}.jpg`; writeFileSync(f, await photograph(p)); console.log(f, JSON.stringify(info));

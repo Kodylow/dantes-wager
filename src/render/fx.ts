@@ -57,6 +57,9 @@ export class Fx {
     }
   }
 
+  /** A thing of wood, clay or stone has burst: its dust, and splinters too small to be worked out. */
+  smash(b: { x: number; y: number; z: number; kind: string; speed: number }) { const k = Math.min(1, b.speed / 12), stone = b.kind === 'slab' || b.kind === 'urn'; this.puffs(b, Math.round((stone ? 16 : 9) * (0.5 + k)), 2 + 3 * k, stone ? 1.5 : 1, stone ? 0.6 : 0.42); if (stone) this.chips(b, 14, 3 + 4 * k); }
+
   update(sim: Sim, dt: number) {
     const E = this.env, P = sim.player; dt = Math.min(dt, 0.1); E.clock.value += dt; E.sim.value = sim.time; E.beat.value = sim.clock; E.eye.value.set(P.p.x, P.p.y + 1, P.p.z);
     if (!sim.cutscene && sim.time > 0) {
@@ -80,7 +83,7 @@ export class Fx {
         const hot = r() < 0.72, w = 0.16 + r() * 0.16, h = hot ? r() * 1.6 : 0.55 + r() * 0.85; q.kind = hot ? KIND.spark : KIND.flame; q.x = P.p.x + c * w; q.y = P.p.y + h; q.z = P.p.z + s * w; q.vx = c * 0.4 + P.vel.x * 0.35; q.vy = 1.4 + r() * (hot ? 2.6 : 1); q.vz = s * 0.4 + P.vel.z * 0.35; q.drag = 1.6; q.life = hot ? 0.4 + r() * 0.7 : 0.26 + r() * 0.26;
         q.size = hot ? 0.03 : 0.1; q.grow = hot ? 0.012 : 0.2 + r() * 0.16; q.stretch = 0.05; this.tint(this.fire, hot ? 1.6 : 0.8);
       }
-      else if (band === 'righteous') { q.kind = KIND.spark; q.x = P.p.x + c * 0.45; q.y = P.p.y + r() * 0.8; q.z = P.p.z + s * 0.45; q.vx = -s * 0.7; q.vy = 0.9 + r() * 1.1; q.vz = c * 0.7; q.drag = 0.6; q.life = 0.8 + r() * 0.6; q.size = 0.035; q.grow = 0.015; q.stretch = 0.05; this.tint(GRACE, 1.3); }
+      else if (band === 'righteous') { q.kind = KIND.spark; q.x = P.p.x + c * 0.45; q.y = P.p.y + r() * 0.8; q.z = P.p.z + s * 0.45; q.vx = -s * 0.7; q.vy = 0.9 + r() * 1.1; q.vz = c * 0.7; q.drag = 0.6; q.life = 0.8 + r() * 0.6; q.size = 0.009; q.grow = 0.004; q.stretch = 0.035; this.tint(GRACE, 1.6); }
       else { q.x = P.p.x + c * 0.25; q.y = P.p.y + 0.7 + r() * 0.8; q.z = P.p.z + s * 0.25; q.vx = c * 0.15; q.vy = -0.5; q.vz = s * 0.15; q.life = 1.3; q.size = 0.25; q.grow = 0.8; q.floor = P.p.y; this.tint(INK, 0.4); }
       this.bits.emit();
     }

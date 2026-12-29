@@ -10,6 +10,7 @@ import { clamp } from '../../sim/math.ts';
 import { ready, UMBRAS, type BodyId } from '../assets/index.ts';
 import { Actor } from '../body/actor.ts';
 import { CAST } from '../body/cast.ts';
+import { BY_FIRE } from '../arena/place.ts';
 import type { Reach } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
 import { Carver } from './carve.ts';
@@ -48,7 +49,7 @@ class Man implements Rig {
     this.scarf = new Mesh(new TorusGeometry(0.115, 0.042, 8, 20), new MeshStandardNodeMaterial({ color: 0x7c0d0b, roughness: 0.9 })); this.scarf.castShadow = true; for (const o of [this.head, this.hair.mesh, this.gut.mesh, this.ring]) { o.visible = false; this.extra.add(o); } this.extra.name = 'rival';
   }
   private piece(k: Loss, g: import('three/webgpu').BufferGeometry, h: Hide) { const o = new Mesh(g, this.mat); o.castShadow = true; o.userData = { hide: h, look: this.actor.look }; this.pieces.set(k, o); return o; }
-  join(scene: Scene) { scene.add(this.root, this.extra); }
+  join(scene: Scene) { scene.add(this.root, this.extra); this.extra.traverse(o => o.layers.enable(BY_FIRE)); this.arm.traverse(o => o.layers.enable(BY_FIRE)); }
 
   /** Made again for whoever this is, and as he is now. */
   private dress(e: Enemy, B: Body) {
