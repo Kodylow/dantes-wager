@@ -6,7 +6,7 @@ import { fwd } from '../../sim/math.ts';
 import { CELL } from '../../sim/elements/ground.ts';
 import { readQuality } from '../post/quality.ts';
 import { field, type Stamp } from './field.ts';
-import { CastArt, type Hands, type Shown } from './casts.ts';
+import { CastArt, view, type Hands, type Shown } from './casts.ts';
 import { Blaze } from './fire.ts';
 import { breeze, clock, tread } from './ground.ts';
 import { offscreen } from './gpu.ts';
@@ -34,6 +34,7 @@ const LAMPS = 4, HOT = 0xff7a2c;
 /** The elements as the player meets them. Reads the sim, never writes it. */
 export class Elements {
   readonly fires: Fire[] = []; private scene: Scene; private r: WebGPURenderer; private hearths: Hearths; private art = new CastArt(); private loose = new MatterArt(this.art); private dooms: DoomArt; private none: Shown[] = [];
+  /** The camera that will take the picture. */ eye: PerspectiveCamera | null = null;
   /** Casts to draw when the sim has none of its own yet: for previews. */ show: Shown[] | null = null;
   private hands: Hands; private blaze: Blaze | null; private turf: Mesh[] = []; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private rapids: Rapids[] = []; private embers = new Embers(); private spindrift: Spindrift | null = null; private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private first = true; private burning = false; private trailed = 0; private great: Object3D | null = null; private was = new Map<string, V3>();
   constructor(scene: Scene, sim: Sim, r: WebGPURenderer) {
@@ -77,7 +78,7 @@ export class Elements {
     this.fires.length = 0; this.hearths.begin(); for (const m of this.marks) if (m.f.spring) { const w = sim.matter.wells.find(q => q.s.id === m.f.spring); if (w) { m.f.power = w.lit ? Math.min(1, 0.45 + 0.55 * w.m / (w.s.full ?? 3)) : 0; this.loose.shown.add(w.s.id); } } const near = this.marks.map(m => ({ m, d: m.at.distanceToSquared(tread.value) })).filter(x => x.d < 75 * 75 && x.m.f.power > 0).sort((a, b) => a.d - b.d);
     const star = this.blaze ? near.find(x => x.m.f.great && x.d < 32 * 32)?.m ?? null : null; if (this.blaze) this.kindle(star, sim, dt);
     for (const { m } of near) { if (m !== star) for (let i = 0, n = m.f.great ? 4 : 1, z = n > 1 ? 0.24 * m.f.size : 0; i < n; i++) this.hearths.put({ x: m.at.x + Math.cos(i * 2.1 + m.seed) * z * (i ? 1 : 0), y: m.at.y, z: m.at.z + Math.sin(i * 2.1 + m.seed) * z * (i ? 1 : 0), size: m.f.size * (1 - i * 0.13), power: m.f.power, seed: m.seed + i * 0.31 }); this.fires.push({ own: m.f.unlit, p: m.at.clone().add(new Vector3(0, m.f.size * 0.9, 0)), colour: HOT, power: m.f.power * m.f.size ** 1.5 * 34, radius: 14 + m.f.size * 8, flicker: m.seed }); }
-    const live = this.show ?? (sim as { casts?: Shown[] }).casts ?? (sim as { arsenal?: { live: readonly Shown[] } }).arsenal?.live ?? this.none, ids = new Set<number>(); this.art.begin(); for (const o of live) { ids.add(o.id); this.art.cast(o, this.hands, dt); }
+    const live = this.show ?? (sim as { casts?: Shown[] }).casts ?? (sim as { arsenal?: { live: readonly Shown[] } }).arsenal?.live ?? this.none, ids = new Set<number>(); view.from(this.eye); this.art.begin(); for (const o of live) { ids.add(o.id); this.art.cast(o, this.hands, dt); }
     for (const e of [{ id: 'hero', p, status: this.ails(sim, 'hero'), h: 1.8 }, ...sim.enemies.filter(e => e.state !== 'dormant').map(e => ({ id: e.id, p: e.p, status: this.ails(sim, e.id), h: e.spawn.kind === 'brute' ? 2.6 : 1.85 }))]) if (e.status) for (const [k, a] of Object.entries(e.status)) if (a && a.k > 0.01) this.art.status(e.id, e.p, e.h, k as Status, a.k, this.hands);
     this.loose.draw(sim.matter, this.hands, dt, this.wind); this.dooms.draw(sim.rites.dooms.live, this.hands, dt, this.wind); this.art.end(ids, dt); this.wildfire(sim); this.hearths.end(this.burning); this.light();
     offscreen(this.r, () => { field.step(this.r, sim, Math.max(dt, 1e-4)); this.hearths.step(dt, this.wind); if (this.first) this.hearths.shoot(this.r); if (this.blaze && (star || this.first)) this.blaze.step(this.r, this.first ? 1 / 30 : dt); /* Once at the start whether or not anything burns, so that no shader is built in a fight. */ this.first = false; });
