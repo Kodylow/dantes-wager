@@ -1,5 +1,5 @@
 import { type BufferGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three/webgpu';
-import { WHEEL } from '../../../levels/avarice.ts';
+import { DAM, WHEEL } from '../../../levels/avarice.ts';
 import type { MoverState } from '../../../sim/sim.ts';
 import { skin } from '../../materials.ts';
 import type { Tick } from '../types.ts';
@@ -70,17 +70,23 @@ export function wheel(W: typeof WHEEL, name: string): Object3D {
 /** What the two loosed weights leave behind: the walls of the lit tower in pieces, and a wedge knocked flat. */
 export function wreck(rand: Rand): Object3D {
   const root = new Group(), T = 1.5, m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), ax = new Vector3(), D = Math.PI / 180;
-  const burst = ['ram-rim', 'ram-hub'].map((id, n) => {
-    const count = 46, stone = new InstancedMesh(boulder(1, 1, 4 + n, 0.35), n ? skin('marble') : skin('iron'), count); stone.castShadow = true; stone.frustumCulled = false; stone.visible = false; root.add(stone);
-    const a = 32 * D, out = [Math.sin(a), Math.cos(a)], bits = Array.from({ length: count }, () => { const side = (rand() - 0.5) * 8.6, up = rand() * 7.5, far = -3 - rand() * 7 + (n ? 2 : 0); return { x: 31.4 * out[0] + side * out[1], z: 31.4 * out[1] - side * out[0], y: up, dx: far * out[0] + side * 0.35 * out[1], dz: far * out[1] - side * 0.35 * out[0], size: 0.18 + rand() * 0.36, spin: 4 + rand() * 9, kick: 1 + rand() * 4 }; });
+  // Where each weight breaks through: the middle of the wall, and the way it was travelling.
+  const e = [Math.sin(32 * D), Math.cos(32 * D)], hits: [string, string, number, number, number, number, number][] = [
+    ['ram-rim', 'iron', 31.4 * e[0], 0, 31.4 * e[1], -e[0], -e[1]], ['ram-hub', 'marble', 31.4 * e[0], 0, 31.4 * e[1], e[0] * -0.7, e[1] * -0.7],
+    ['ram-east', 'masonry', 0, 20, DAM, 0, 1], ['ram-struck', 'iron', 0, 20, DAM - 1.4, 0, 1], ['ram-high', 'marble', 0, 20, DAM - 2.8, 0, 1], ['ram-vault', 'marble', 0, 20, -208.5, 0, -1], ['struck', 'weight', 0, 20, -214.7, 0, 1]];
+  const burst = hits.map(([id, look, x, y, z, ox, oz], n) => {
+    const count = 46, stone = new InstancedMesh(boulder(1, 1, 4 + n, 0.35), skin(look), count); stone.castShadow = true; stone.frustumCulled = false; stone.visible = false; root.add(stone);
+    const bits = Array.from({ length: count }, () => { const side = (rand() - 0.5) * 8.6, far = 3 + rand() * 7; return { x: x + side * oz, z: z - side * ox, floor: y, y: rand() * 7.5, dx: far * ox + side * 0.35 * oz, dz: far * oz - side * 0.35 * ox, size: 0.18 + rand() * 0.36, spin: 4 + rand() * 9, kick: 1 + rand() * 4 }; });
     return { id, stone, bits, t: -1 };
   });
-  const wedges = [['ram-rim', 29.6, 100.2, 0], ['ram-hub', 7.4, 48, 0]].map(([id, r, a, y]) => { const w = new Mesh(facetWedge(), skin('bark')); w.position.set((r as number) * Math.sin((a as number) * D), y as number, (r as number) * Math.cos((a as number) * D)); w.rotation.y = (a as number) * D + (id === 'ram-rim' ? 0 : Math.PI / 2); w.castShadow = true; root.add(w); return { id: id as string, w }; });
+  const at = (r: number, a: number) => [r * Math.sin(a * D), 0, r * Math.cos(a * D), a * D] as const, wedges = ([['ram-rim', ...at(29.6, 100.2)], ['ram-hub', 7.4 * Math.sin(48 * D), 0, 7.4 * Math.cos(48 * D), 138 * D], ['ram-east', 13.8, 20, -212, 0], ['ram-high', -13, 31, -209.4, 0], ['ram-vault', 0, 20, -203, 0]] as const).map(([id, x, y, z, yaw]) => {
+    const w = new Mesh(facetWedge(), skin('bark')); w.position.set(x, y, z); w.rotation.y = yaw; w.castShadow = true; root.add(w); return { id, w };
+  });
   const tick: Tick = (_t, dt, sim) => {
     for (const w of wedges) { const out = sim.fired.has(`wedge-${w.id}`); w.w.rotation.z += ((out ? 1.35 : 0) - w.w.rotation.z) * Math.min(1, dt * 9); }
     for (const b of burst) {
-      if (!sim.fired.has(`burst-${b.id}`)) { b.t = -1; b.stone.visible = false; continue; } if (b.t >= T) continue; b.t = b.t < 0 ? 0 : b.t + dt; b.stone.visible = true; const u = Math.min(1, b.t / T), e = 1 - (1 - u) ** 2;
-      b.bits.forEach((o, i) => b.stone.setMatrixAt(i, m.compose(p.set(o.x + o.dx * e, Math.max(o.size * 0.4, o.y + o.kick * b.t - 9 * b.t * b.t), o.z + o.dz * e), q.setFromAxisAngle(ax.set(1, 0.4, 0.3).normalize(), o.spin * e), s.setScalar(o.size)))); b.stone.instanceMatrix.needsUpdate = true;
+      if (!sim.fired.has(b.id === 'struck' ? b.id : `burst-${b.id}`)) { b.t = -1; b.stone.visible = false; continue; } if (b.t >= T) continue; b.t = b.t < 0 ? 0 : b.t + dt; b.stone.visible = true; const u = Math.min(1, b.t / T), e = 1 - (1 - u) ** 2;
+      b.bits.forEach((o, i) => b.stone.setMatrixAt(i, m.compose(p.set(o.x + o.dx * e, o.floor + Math.max(o.size * 0.4, o.y + o.kick * b.t - 9 * b.t * b.t), o.z + o.dz * e), q.setFromAxisAngle(ax.set(1, 0.4, 0.3).normalize(), o.spin * e), s.setScalar(o.size)))); b.stone.instanceMatrix.needsUpdate = true;
     }
   };
   root.userData.tick = tick; return root;

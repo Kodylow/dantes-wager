@@ -1,6 +1,10 @@
-import type { EnemyKind, EnemySpawn, Strikes, Trigger, V3, Zone } from '../sim/types.ts';
+import type { EnemyKind, EnemySpawn, RoutePoint, Strikes, Trigger, V3, Zone } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { arc, BOWL, course, crosser, face, goArc, Path, polar, roller, shell } from './avarice/layout.ts';
+
+// NEEDS: iron-bound stone weight 3.6 m; broken masonry wall 9 x 9 m and its rubble; timber wedge with a post; gilt wheel with
+// eight seats, 32 m and 24 m across; coins and treasure in drifts; locked chests, 1 m and 4 m; pushing figures, naked, seen from
+// behind; robed clerics in broad hats and a tiara, bowed; a dam of three courses; wet black rock for a gorge.
 
 /** The fourth circle (7.1-108). Down the crag, past Plutus, into the bowl, up its inside between the two crowds,
  *  and over the far bank to the boiling spring. Every fall inside the bowl is a death, so nobody is ever stranded low. */
@@ -233,13 +237,47 @@ const cars = turning(WHEEL, 'seat'); turning(HIGH, 'high');
 export const CLERKS = at(17, 73.6, -170); k.slab(CLERKS.x, CLERKS.y, CLERKS.z, 3.8, 7, 1.6);
 triggers.push({ id: 'clerks', zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z, 3.8, 4, 6), interact: 'Look under the hats', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-clerks' }] });
 k.ride(cars[0], 5, 1.6);
-for (const x of [-20.5, 20.5]) k.slab(x, 100, -172, 3, 132, 100, { skin: 'none' });
-const SHORE = at(0, 20, -190); k.slab(0, 20, -204.3, 40, 40, 6, { skin: 'earth' }); k.go('run', SHORE.x, SHORE.y, SHORE.z);
-k.go('interact', 0, 20, -214);
+for (const x of [-20.5, 20.5]) k.slab(x, 100, -202, 3, 192, 100, { skin: 'none' });
+const SHORE = at(0, 20, -190); k.slab(0, 20, -213, 40, 57.4, 6, { skin: 'earth' }); k.go('run', SHORE.x, SHORE.y, SHORE.z);
+// What went over the edge of the bowl ended here, and dammed the spring. Three weights, freed in any order, clear it.
+export const DAM = -236.6;
+for (const s of [-1, 1]) { k.slab(s * 12.2, 38, DAM - 2, 15.4, 6, 20, { skin: 'masonry' }); k.slab(s * 12.2, 38, DAM - 23, 15.4, 36, 40); }
+[4.6, 8.2, 12].forEach((h, i) => k.slab(0, 20 + h, DAM - i * 1.4, 9.4, 1.2, h, { skin: ['masonry', 'iron', 'marble'][i], id: `dam${i}` }));
+const TO = DAM + 2.4, loose = (id: string, x: number, floor: number, z: number, path: V3[], speed: number) => { k.mover(k.slab(x, floor + 3.6, z, 3.3, 3.3, 3.6, { skin: 'weight', hidden: true, id: `${id}-stone` }), path, { id, mode: 'once', speed, off: true, ease: false, hit: { damage: 45, knock: 10 } }); return path.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - path[i].x, q.y - path[i].y, q.z - path[i].z), 0) / speed; };
+const strike = (id: string, after: string, secs: number, wall: string) => triggers.push({ id: `burst-${id}`, after, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: wall, on: false }, { do: 'checkpoint' }] });
+const wedgeAt = (id: string, z: Zone) => triggers.push({ id: `wedge-${id}`, zone: z, interact: 'Knock out the wedge', actions: [{ do: 'switch', id, on: true }] });
+// One is held by those who will not let it go.
+strike('ram-east', 'wedge-ram-east', loose('ram-east', 13, 20, -214, [at(0, 0, 0), at(-13, 0, TO + 214)], 9), 'dam0'); wedgeAt('ram-east', zone(14, 21.5, -210.4, 5, 3, 4));
+foe('east', 'umbra', at(13, 20, -207), Math.PI, { dormant: true }); foe('east', 'umbra', at(9, 20, -211), Math.PI, { dormant: true });
+triggers.push({ id: 'east', zone: zone(12.5, 21.5, -203, 13, 4, 16), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'east' }] });
+// One is on the height, and has to be dropped.
+k.tower(-13, 20, -202, 5, 5, 5); k.tower(-13, 20, -209, 6, 9, 11); foe('height', 'archer', at(-13, 31, -207), Math.PI);
+strike('ram-high', 'wedge-ram-high', loose('ram-high', -13, 31, -211.5, [at(0, 0, 0), at(0, 0, -5), at(0, -11, -6.5), at(13, -11, TO + 211.5)], 9), 'dam2'); wedgeAt('ram-high', zone(-13, 32.5, -207, 6, 3, 4));
+// One is out of reach altogether. But there is another, locked in a vault behind it.
+for (const s of [-1, 1]) k.slab(s * 5.5, 24.5, -202.7, 1, 12.6, 4.5, { climb: true, skin: 'marble' });
+k.slab(0, 24.5, -196.9, 12, 1, 4.5, { climb: true, skin: 'marble' }); k.slab(0, 24.5, -208.5, 12, 1, 4.5, { climb: true, skin: 'marble', id: 'coffer' });
+foe('coffer', 'hound', at(-3, 20, -201), Math.PI, { dormant: true }); foe('coffer', 'hound', at(3, 20, -202), Math.PI, { dormant: true });
+const first = loose('ram-vault', 0, 20, -205, [at(0, 0, 0), at(0, 0, -9.7)], 9), second = loose('ram-struck', 0, 20, -218, [at(0, 0, 0), at(0, 0, TO + 218)], 9);
+for (const x of [-1.9, 1.9]) k.slab(x, 21, -219, 0.4, 0.8, 1, { skin: 'bark', id: `chock${x > 0 ? 1 : 0}` });
+wedgeAt('ram-vault', zone(0, 21.5, -201.5, 6, 3, 5));
+triggers.push({ id: 'locked', zone: zone(0, 21.5, -202.5, 10, 3, 10.5), actions: [{ do: 'spawn', group: 'coffer' }] },
+  { id: 'burst-ram-vault', after: 'wedge-ram-vault', delay: 1.8 / 9, actions: [{ do: 'switch', id: 'coffer', on: false }] },
+  { id: 'struck', after: 'wedge-ram-vault', delay: first, actions: [{ do: 'switch', id: 'ram-struck', on: true }, { do: 'switch', id: 'ram-vault-stone', on: false }, { do: 'switch', id: 'chock0', on: false }, { do: 'switch', id: 'chock1', on: false }] });
+strike('ram-struck', 'struck', second, 'dam1');
+/** The three ways to go, so that the tests can take them in every order. */
+export const YARD: RoutePoint[][] = [
+  [{ mode: 'run', p: at(9, 20, -198) }, { mode: 'fight', p: at(12, 20, -205) }, { mode: 'interact', p: at(14, 20, -210.4) }, { mode: 'wait', p: at(14, 20, -210.4), until: 'burst-ram-east' }],
+  [{ mode: 'run', p: at(-3.6, 20, -194) }, { mode: 'climb', p: at(-3.6, 24.5, -196.9) }, { mode: 'fight', p: at(-3.6, 20, -200) }, { mode: 'interact', p: at(0, 20, -201.5) }, { mode: 'wait', p: at(0, 20, -200), until: 'burst-ram-struck' }, { mode: 'run', p: at(0, 20, -210) }],
+  [{ mode: 'run', p: at(-10, 20, -196.5) }, { mode: 'climb', p: at(-13, 25, -202) }, { mode: 'climb', p: at(-13, 31, -206) }, { mode: 'fight', p: at(-13, 31, -206) }, { mode: 'interact', p: at(-13, 31, -206.6) }, { mode: 'wait', p: at(-13, 31, -206.6), until: 'burst-ram-high' }, { mode: 'run', p: at(-13, 25, -202) }, { mode: 'run', p: at(-13, 20, -196.5) }, { mode: 'run', p: at(-9, 20, -199) }, { mode: 'run', p: at(-9, 20, -216) }],
+];
+k.route.push(...YARD.flat());
+for (let i = 0; i < 5; i++) k.slab(0, 18.6 - i * 1.4, -244.5 - i * 6, 9.6, 6.2, 8, { skin: 'earth' });    // and down with the dark water
+k.go('run', 0, 20, -228); k.go('run', 0, 18.6, -244.5); k.go('run', 0, 15.8, -256.5); k.go('interact', 0, 13, -268);
 triggers.push(
   { id: 'wheel', zone: zone(0, 47.8, -150, 9, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the wheel carry you down' }] },
-  { id: 'shore', zone: zone(0, 21, -192, 40, 5, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Follow the dark water' }] },
-  { id: 'exit', zone: zone(0, 21, -214, 12, 5, 6), after: 'avarice-fortune', interact: 'Go down to the marsh', actions: [{ do: 'next', level: 'styx' }] },
+  { id: 'shore', zone: zone(0, 21, -192, 40, 5, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The spring is dammed. Loose the three weights' }, { do: 'hint', text: 'One is guarded, one is high, one is locked away. Take them as you like' }] },
+  { id: 'clear', zone: zone(0, 20.5, -245, 9, 5, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Follow the dark water' }] },
+  { id: 'exit', zone: zone(0, 14.5, -268, 9.6, 5, 5), after: 'avarice-fortune', interact: 'Go down to the marsh', actions: [{ do: 'next', level: 'styx' }] },
 );
 
 // --- The secret: a hard climb on the gate's own mast, to a soul nobody can recognise (7.49-54). --------------------
@@ -253,7 +291,7 @@ triggers.push({ id: 'secret', zone: zone(SECRET.x, 78, 64.4, 5, 4, 5), interact:
 
 // The bowl, the cliffs and the floor under them are drawn by props; these boxes keep only their collision.
 for (const s of k.solids) if (s.skin === 'none') { s.skin = 'rock'; s.hidden = true; }
-export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.solid === s.id) && !s.id.startsWith('seal')).map(s => ({ ...s }));
+export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.solid === s.id) && !/^(seal|dam|coffer|chock)/.test(s.id)).map(s => ({ ...s }));
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
 k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
