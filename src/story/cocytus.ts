@@ -1,6 +1,6 @@
 import type { V3 } from '../sim/types.ts';
 import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
-import { ALBERIGO, ANTAEUS, BOCCA, BRIAREUS, BROTHERS, EPHIALTES, HOLE, LAKE as L, local, MEW, PALM, polar, SET_DOWN } from '../levels/cocytus/plan.ts';
+import { ALBERIGO, ANTAEUS, BOCCA, BRANCA, BRIAREUS, FALL, BROTHERS, EPHIALTES, HOLE, LAKE as L, local, MEW, PALM, polar, SET_DOWN } from '../levels/cocytus/plan.ts';
 
 const at = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const say = (who: string, c: number, a: number, b: number, text: string): Line => ({ who, text, ref: [c, a, b] });
@@ -114,6 +114,16 @@ const ugolino: Scene = {
   ],
 };
 
+// --- Branca d'Oria, for those who push the wrong shard over ---
+const q0 = ice(BRANCA.a, BRANCA.r + 1.2, FALL.top + 0.2), qD = ice(BRANCA.a - 0.7, BRANCA.r - 1.3, FALL.top), qV = ice(BRANCA.a + 1, BRANCA.r - 2.2, FALL.top);
+const branca: Scene = {
+  id: 'cocytus-branca', canto: 'Canto XXXIII', teach: { point: 'His body still walks about in Genoa. Treachery can empty a man before he dies, and nobody at his table would know.', source: 'Inferno 33.124–147' },
+  shots: [
+    shot(8, ice(BRANCA.a - 2.6, BRANCA.r - 2.6, FALL.top + 2.2), ice(BRANCA.a - 2.2, BRANCA.r - 2, FALL.top + 1.8), q0, q0, { fov: 40, cast: [cast('dante', qD, q0, 'kneel'), cast('virgil', qV, q0)], line: say('Alberigo', 33, 134, 135, 'And still perchance above appears the body Of yonder shade, that winters here behind me.') }),
+    shot(8, ice(BRANCA.a + 1.4, BRANCA.r - 0.6, FALL.top + 0.9), ice(BRANCA.a + 1.1, BRANCA.r - 0.3, FALL.top + 0.8), q0, q0, { fov: 34, line: say('Dante', 33, 140, 141, 'For Branca d’ Oria is not dead as yet, And eats, and drinks, and sleeps, and puts on clothes.') }),
+  ],
+};
+
 // --- Alberigo ---
 const f0 = ice(ALBERIGO.a, ALBERIGO.r, 0.25), fD = ice(ALBERIGO.a - 2, ALBERIGO.r + 0.5), fV = ice(ALBERIGO.a - 6, ALBERIGO.r + 1.8), mid = ice(262, 2, 9);
 const alberigo: Scene = {
@@ -136,5 +146,5 @@ const unkept: Scene = {
     shot(7, ice(ALBERIGO.a + 6, ALBERIGO.r + 3, 1.2), ice(ALBERIGO.a + 6.6, ALBERIGO.r + 3.4, 1.4), ice(ALBERIGO.a - 8, ALBERIGO.r - 3, 1.4), ice(ALBERIGO.a - 12, ALBERIGO.r - 5, 1.6), { fov: 38, cast: [cast('dante', fD, mid, 'stand', ice(ALBERIGO.a - 9, ALBERIGO.r - 4)), cast('virgil', ice(ALBERIGO.a - 9, ALBERIGO.r - 2), mid, 'stand', ice(ALBERIGO.a - 14, ALBERIGO.r - 6))], line: say('Dante', 33, 150, 150, 'And to be rude to him was courtesy.') }),
   ],
 };
-const scenes: Scene[] = [towers, nimrod, briareus, antaeus, mast, brothers, bocca, ugolino, alberigo, unkept];
+const scenes: Scene[] = [towers, nimrod, briareus, antaeus, mast, brothers, bocca, ugolino, branca, alberigo, unkept];
 export default scenes;

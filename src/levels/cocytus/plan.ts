@@ -45,3 +45,18 @@ export class Ring extends Kit {
 export const SLEEPER = { a: 80, r: 156 };
 /** How far belly and breast rise, and over how long. */
 export const BREATH = { belly: 1.4, breast: 2.6, secs: 3.2, hold: 1.4 };
+/** The rolling block in Caina: the frame it rolls in, and how big it is. */
+export const ROLL = { a: 140, r: 105.3, size: 4.2 };
+/** Standing shards that can be pushed over to make a road, by the block each stands on. `to` is the ring angle it falls toward; the one without falls outward, to the wall. */
+export const FALLS: { id: string; a: number; r: number; to?: number }[] = [{ id: 'fall0', a: 274, r: 65.5, to: 285 }, { id: 'fall1', a: 285, r: 65.5, to: 296 }, { id: 'fall2', a: 296, r: 65.5, to: 307 }, { id: 'fallb', a: 296, r: 65.5 }];
+export const FALL = { top: 6, length: 9.6 };
+/** Ser Branca d'Oria, behind Alberigo in the poem and here behind a wall (33.134-141). */
+export const BRANCA = { a: 296, r: 81.5 };
+/** The wretches of Ptolomea who offer to open the ice for a promise. Only the honest have a `door`. */
+export const OATHS: { id: string; a: number; r: number; door?: string }[] = [
+  { id: 'o1', a: 349, r: 43, door: 'gate1' }, { id: 'o2', a: 352, r: 25 },
+  { id: 'o3', a: 326, r: 44 }, { id: 'o4', a: 319, r: 36 }, { id: 'o5', a: 327, r: 20, door: 'gate2' },
+  { id: 'o6', a: 306, r: 43 }, { id: 'o7', a: 298, r: 33 }, { id: 'o8', a: 305, r: 22 },
+];
+/** The two frozen locks in Antenora, each in the beat of a brute. */
+export const LOCKS = [{ a: 199, r: 58 }, { a: 217, r: 73.6 }];
