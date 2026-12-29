@@ -46,7 +46,7 @@ class Storm implements EmperorPart {
       case 'shelf': b.grit(p, 40, 9, 0.28, y - 30, this.snow, 0, 0.6, 0, 1); b.billow(p, 12, 2, 3, 0.9, 1, 0.5); this.quake(1.2, p); break;
       case 'shelf-passed': b.billow({ x: p.x, y: y - 1, z: p.z }, 5, 3, 5, 0.6, 0.6, 0.3); this.quake(0.2, p); break;
       case 'bone-stab': case 'bone-through': case 'cut': b.grit(p, 14, 6, 0.12, y - 1.5, this.snow); break;
-      case 'hand-burns': { const k = Math.min(1.6, 0.7 + (e.k ?? 1) * 0.3); b.star({ x: p.x, y, z: p.z }, 9, 0.4 * k, 2.2, 0, EMBER); b.sparks(p, 70, 17 * k, 0.1, 1.2, 0, 0.6, 0, 1, y - 9, 0, EMBER); b.billow(p, 14, 3, 7, 1.4, 1.8, 0.5, y - 3); b.grit(p, 30, 10, 0.24, y - 8, this.snow); this.quake(1.3, p, 40); this.shock.hit(p, 0.5); break; }
+      case 'hand-burns': { const k = Math.min(1.6, 0.7 + (e.k ?? 1) * 0.3); b.star({ x: p.x, y, z: p.z }, 9, 0.4 * k, 2.2, 0, EMBER); b.sparks(p, 70, 22 * k, 0.32, 1.3, 0, 0.6, 0, 1, y - 9, 0, EMBER); b.billow(p, 14, 3, 7, 1.4, 1.8, 0.5, y - 3); b.grit(p, 30, 10, 0.24, y - 8, this.snow); this.quake(1.3, p, 40); this.shock.hit(p, 0.5); break; }
       case 'lift-rise': this.quake(1.6, p); this.slabs.throw(E.laid.x, 0, E.laid.z - 6, 20, 9, 12, 1.7, R); for (let i = 0; i < 6; i++) b.billow(g.world({ x: E.laid.x + (i % 2 ? 9 : -9), y: 1, z: 150 + i * 5 }), 5, 4, 8, 2, 2.6, 0.55, 0); break;
       case 'jaws-cassius-wedge': case 'bitten': this.quake(0.8, p); break;
           }

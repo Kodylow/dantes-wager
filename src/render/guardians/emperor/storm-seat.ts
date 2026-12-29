@@ -24,9 +24,9 @@ const AT: Record<string, { i: number; keys: Key[] }> = {
   'jaws-brutus-again': { i: BLACK, keys: [[0, MINE, UP, 12.5, 0, 1]] },
   'jaws-brutus-tongue': { i: BLACK, keys: [[0, 0.4, -11.0, 8.8, 1, 1], [0.24, 0.4, -11.0, 8.8, 1, 1], [0.6, 0.9, LOW, 11.0, 1, 1], [1.1, 0.9, LOW, 13, 1, 0]] },
   'jaws-judas-claw': { i: RED, keys: [[0, 5.4, -8.6, 0.55, 2, 1], [0.06, 5.4, -8.6, 0.6, 2, 1], [0.34, 3.4, -7.6, 14.5, 0, 1], [0.56, MINE, LOW, 11.2, 1, 1]] },
-  'jaws-judas-climb': { i: RED, keys: [[0, MINE, -5.9, 12.35, 0, 1], [1.3, 2.6, -3.5, 0.5, 2, 1]] },
-  'jaws-judas-again': { i: RED, keys: [[0, 2.6, -3.7, 0.5, 2, 1]] },
-  'jaws-eye': { i: RED, keys: [[0, 2.6, -3.5, 0.5, 2, 1], [1.0, 2.2, 3.4, 0.5, 2, 1], [2, 2.2, 3.6, 0.5, 2, 1]] },
+  'jaws-judas-climb': { i: RED, keys: [[0, MINE, -5.9, 12.35, 0, 1], [1.05, 2.6, -2.3, 0.6, 2, 1]] },
+  'jaws-judas-again': { i: RED, keys: [[0, 2.6, -2.4, 0.6, 2, 1]] },
+  'jaws-eye': { i: RED, keys: [[0, 2.6, -2.3, 0.6, 2, 1], [1.0, 2.2, 3.4, 0.5, 2, 1], [2, 2.2, 3.6, 0.5, 2, 1]] },
   'jaws-crest': { i: RED, keys: [[0, 2.2, 3.6, 0.5, 2, 1], [0.1, 2.2, 3.8, 0.7, 2, 1], [0.6, 2.2, 6, 1, 2, 0]] },
 };
 /** Holds on the ladder of teeth, by how many times he has pulled. */
