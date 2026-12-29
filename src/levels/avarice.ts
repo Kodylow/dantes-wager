@@ -54,7 +54,9 @@ triggers.push(
   { id: 'meet', zone: zone(0, PY + 2, 112, 34, 6, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-plutus' }] },
   { id: 'hoard', after: 'avarice-plutus', actions: [{ do: 'spawn', group: 'hoard' }, { do: 'objective', text: 'His hoard has no end. Climb to his face' }, { do: 'hint', text: 'It turns your cuts. Parry its blow, then answer' }] },
   { id: 'wolves', cleared: 'hoard', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'wolves' }, { do: 'strikes', id: 'plutus', on: true }, { do: 'hint', text: 'His gold falls where you are about to be. Keep moving' }] },
-  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'guard' }, { do: 'hint', text: 'This blow cannot be turned. Step aside late, then cut' }] },
+  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'guard' }, { do: 'strikes', id: 'plutus', on: false }, { do: 'hint', text: 'This blow cannot be turned. Step aside late, then cut' }] },
+  // He holds his gold back while his guard fights, and throws it again at whoever climbs.
+  { id: 'spite', cleared: 'guard', delay: 1, actions: [{ do: 'strikes', id: 'plutus', on: true }] },
   { id: 'fall', zone: zone(0.75, GY + 1, 90, 30, 5, 7.5), after: 'avarice-plutus', actions: [{ do: 'strikes', id: 'plutus', on: false }, { do: 'cutscene', id: 'avarice-plutus-falls' }] },
   { id: 'fallen', after: 'avarice-plutus-falls', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Follow the gallery through the gate' }] },
 );
