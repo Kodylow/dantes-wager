@@ -40,7 +40,7 @@ export class Game {
   private opening = false;
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
+    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim, this.r); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
     this.stage.renderer = this.r;
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.was.clear(); this.yaw = l.yaw; this.bot = null; this.acc = 0;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import avarice, { BACK, SECRET, STONE } from '../../src/levels/avarice.ts';
+import avarice, { BACK, CLERKS, SECRET, STONE, YARD } from '../../src/levels/avarice.ts';
 import { polar } from '../../src/levels/avarice/layout.ts';
 import { Bot, EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
 import { Sim } from '../../src/sim/sim.ts';
@@ -35,5 +35,17 @@ describe('avarice', () => {
     const s = new Sim(avarice, 1), b = new Bot(s, EXPERT, 1); while (s.time < 900 && !s.seenScenes.has('avarice-clash')) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
     s.endCutscene(); const d = s.deaths; for (let i = 0; i < 900; i++) s.step(NO_INPUT); expect(s.deaths).toBe(d); expect(s.chases[0].on).toBe(false);
     expect(avarice.triggers.find(t => t.id === 'exit')!.after).toBe('avarice-fortune');
+  });
+  it('lets the player climb from one wheel to the other, to the clerks, and dive to the shore', () => {
+    const car = (id: string) => avarice.movers.find(m => m.id === id)!.solid, ride = (id: string, y: number): RoutePoint => ({ mode: 'ride', p: { x: id[0] === 'h' ? 9.5 : 0, y, z: -170 }, on: car(id), r: 1 });
+    const l = from({ x: 0, y: 46.55, z: -152 }, [pt('run', 0, 46.55, -154.3), ride('seat0', 52), ride('high4', 74), pt('interact', CLERKS.x, CLERKS.y, CLERKS.z)], 'clerks');
+    for (const s of [1, 2, 3]) { const r = play(new Sim(l, s), EXPERT, s, 200); expect(r.ok, JSON.stringify(r)).toBe(true); }
+    const sim = new Sim(from({ x: 17, y: 73.6, z: -170 }, [pt('leap', 9, 20, -191), pt('run', 5, 20, -195)], 'clerks'), 1); expect(play(sim, EXPERT, 1, 14).deaths).toBe(0); expect(sim.player.p.y).toBeLessThan(21);
+  });
+  it('lets the dam be broken in any order', () => {
+    for (const o of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+      const l: Level = { ...avarice, spawn: { x: 0, y: 20, z: -189 }, route: [...o.flatMap(i => YARD[i]), pt('run', 0, 20, -228), pt('run', 0, 18.6, -244.5)], triggers: avarice.triggers.map(t => t.id === 'clear' ? { ...t, actions: [{ do: 'next', level: 'end' }] } : t) };
+      const r = play(new Sim(l, 1), EXPERT, 1, 200); expect(r.ok, o + JSON.stringify(r)).toBe(true);
+    }
   });
 });

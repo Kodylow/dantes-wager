@@ -1,6 +1,7 @@
 // NEEDS, for the roll-out of real assets:
 //   everywhere: weathered dike masonry with parapets, broken arch bridges, natural cliff faces 20 m high, rubble; a marble "too fair" for the lies
 //   1: crowd of driven figures in two lanes, a horned driver with a scourge, a stone divider with one gate   2: filth surface, latrine walls   3: round stone fonts, burning soles
+//      ELEMENT, the star of this level: burning oil 24 by 25 m in the third ditch. It lies thin and moves "upon the outer surface only" (19.29), parts round the two sinking stones, laps higher as they go down, and goes out from the middle when the font is broken
 //   4: figures with heads turned back, a freestanding smooth marble wall   5: boiling pitch, ship ribs, the Ten   6: gilded lead cloaks, a rock slide   7: serpents, ash, dark columns
 //   8: broken spires and towers up to 24 m, free-standing flames, a prow   9: a killing floor in two halves, a giant falchion, torn banners   10: sickbeds, false gates, coins, a grey well
 import { ASHEN, at, level } from './kit.ts';

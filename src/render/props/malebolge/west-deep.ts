@@ -171,3 +171,9 @@ export function dusk(): Object3D {
   const g = new Group(), m = new Mesh(new CylinderGeometry(190, 190, 110, 40, 1, true, Math.PI * 0.55, Math.PI * 0.9).translate(0, 25, 0), once('dusk', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false }), y = uv().y, far = cameraPosition.sub(vec3(-300, -40, -470)).length(), drift = mx_noise_float(vec3(uv().x.mul(9).add(clock.mul(0.01)), y.mul(5), 1)); k.colorNode = mix(vec3(0.3, 0.33, 0.38), vec3(0.09, 0.1, 0.13), smoothstep(0.2, 0.75, y)); k.opacityNode = smoothstep(0, 0.22, y).mul(smoothstep(1, 0.4, y)).mul(drift.mul(0.35).add(0.8)).mul(smoothstep(0, 0.35, uv().x)).mul(smoothstep(1, 0.65, uv().x)).mul(smoothstep(170, 70, far)); return k; })); m.renderOrder = -2; g.add(m);
   [[-3, 0.8], [2, 0.6], [7, 0.4]].forEach(([y, d], i) => { const v = vapour('brink' + i, 0x59616d, 260, 120, d, { scale: 0.035, speed: 0.03 }); v.position.set(0, y, -60); g.add(v); }); return g;
 }
+
+/** Oil alight on the floor of the third ditch, "upon the outer surface only" (19.29). Out for good once its font is broken. */
+export function oil(): Object3D {
+  const g = new Group(); for (const [y, hex, d] of [[0.08, 0xff6a1c, 0.9], [0.45, 0xffa040, 0.55], [0.95, 0xd8480c, 0.35]]) { const m = vapour('oil' + y, hex, 25, 26, d, { glow: true, scale: 0.55, speed: 0.55 }); m.position.y = y; g.add(m); }
+  g.userData.tick = (_t: number, _dt: number, sim: { isOn(id: string): boolean }) => { g.visible = sim.isOn('oil'); }; return g;
+}
