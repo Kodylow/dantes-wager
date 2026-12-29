@@ -6,7 +6,7 @@ import type { Build } from './parts.ts';
 export const MALEBRANCHE: MalebrancheSpec = {
   kind: 'malebranche', id: 'malebranche', wake: 'malebolge-malacoda', betray: 5,
   path: [[-8, 0, 0], [-18, 0, 0], [-29, 0, 0], [-39, 0, 0], [-49, 0, 0], [-59, 0, 0], [-71, 0, 0], [-85, 0, 0], [-99, -0.6, 1], [-110, 0, 3], [-117, 0.6, 7], [-124, -0.4, 11], [-131, 0.2, 13], [-137.5, 1.1, 12], [-144, 2.1, 11], [-150.5, 3.1, 9], [-157, 4.1, 6], [-166, 5, 4], [-180, 5, 4], [-190, 3.4, 1], [-200, 0, 0], [-214, 0, 0], [-223, 0.7, -3], [-229.4, 1.6, 1], [-235.6, 2.5, -2], [-242.4, 3.4, 0], [-252, 4, 0], [-263, 3.4, 0], [-274, 0, 0], [-288, 0, -3]].map(([x, h, z]) => at(x, dikeTop(5) + h, dikeZ(5) + z)),
-  ledge: zone(-290, dikeTop(5) + 1.5, dikeZ(5) - 4, 7, 5, 7), foot: at(-290, ditch(6).floor, -240),
+  ledge: zone(-290, dikeTop(5) + 1.5, dikeZ(5) - 6.6, 7, 5, 7), foot: at(-290, ditch(6).floor, -240),
 };
 /** 22.140-141, checked against the poem in tests/levels/malebolge.test.ts. */
 export const GRAPPLED = '“And both of them fell in the middle of the boiling pond.”';
@@ -24,7 +24,7 @@ export function chase(k: Build) {
   // Dike 5 is whole only as far as the lie holds.
   k.dike(5, z, -66, 58);
   k.wall(-3, y, -223.5, 5, 2, 2.4); k.slab(12, y + 5, -221, 6, 8, 6, { climb: true, skin: 'masonry' });
-  k.go('run', -24, y, z); k.wall(-34, y, z, 0.7, 14, 0.9); k.go('run', -44, y, z);
+  k.go('run', -24, y, z); k.go('run', -44, y, z);
   k.triggers.push(
     { id: 'escort', after: 'malebolge-malacoda', actions: [{ do: 'objective', text: 'Go with the Ten to the bridge they promise' }] },
     // They promised an unbroken arch: the sixth arch lies shattered, here as everywhere (21.125-126, 23.139-141).
@@ -53,6 +53,8 @@ export function chase(k: Build) {
   k.slab(-286, y, z, 34, 14, 26); k.go('run', -274, y, z); k.wall(-279, y, z, 0.7, 14, 1);
   // The pendent rock (23.43-51).
   k.slab(-290, y + 0.4, z - 8.4, 6, 3.4, 1.4); k.go('run', -290, y + 0.4, z - 8.6);
+  // "the pendent rock": it slopes only part of the way, high over the gilded people's road, so nobody climbs back.
+  for (let i = 0; i < 10; i++) { const u = (i + 0.5) / 20; k.slab(-290 + (i % 3 - 1) * 0.4, y - 0.7 - u * 19.4, z - 10 - u * 11, 6.4 - i * 0.12 + (i * 7 % 3) * 0.5, 0.95, 3 + i % 3); }
   k.go('run', -290, low, -240);
   k.slab(-307, y + 9, z, 6, 14, 35);
   k.triggers.push(

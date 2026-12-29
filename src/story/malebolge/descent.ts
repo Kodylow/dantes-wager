@@ -17,14 +17,14 @@ const arrival: Shot[] = [
 const px = -20 + SHIFT[4], py = -12, pz = -147.6;                    // the smooth slab in the fourth ditch: "a peak of the hard crag"
 const pity: Shot[] = [
   { dur: 7, from: v(px + 9, py - 8, pz - 4), to: v(px + 6, py - 9.5, pz - 7), look: v(px + 22, ditch(4).floor + 1, pz - 8), fov: 38, line: q(N, 20, 7, 9, 'And people saw I through the circular valley, silent and weeping') },
-  { dur: 6.5, from: v(px + 4.4, py + 1.5, pz + 5.4), to: v(px + 3.4, py + 1.4, pz + 4.6), look: v(px + 0.9, py + 1.1, pz + 1), fov: 34, line: q(D, 20, 25, 26, 'Truly I wept, leaning upon a peak of the hard crag'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }, { who: V, p: v(px - 2.2, py, pz + 3.4), yaw: -0.8 }] },
-  { dur: 5, from: v(px - 1.2, py + 2.1, pz + 6.2), to: v(px - 0.9, py + 2, pz + 5.6), look: v(px + 0.3, py + 1.5, pz + 1.5), fov: 38, line: q(V, 20, 27, 27, 'Art thou, too, of the other fools?'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }, { who: V, p: v(px - 0.8, py, pz + 3.1), yaw: -0.7 }] },
-  { dur: 8, from: v(px + 7.5, py + 0.5, pz + 8), to: v(px + 6.4, py + 0.6, pz + 7), look: v(px, py + 3.2, pz + 1.6), fov: 40, line: q(V, 20, 28, 28, 'Here pity lives when it is wholly dead'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: S, pose: 'stand' }, { who: V, p: v(px - 0.8, py, pz + 3.1), yaw: -0.7, pose: 'point' }] },
+  { dur: 6.5, from: v(px + 4.4, py + 1.5, pz + 5.4), to: v(px + 3.4, py + 1.4, pz + 4.6), look: v(px + 0.9, py + 1.1, pz + 1), fov: 34, line: q(D, 20, 25, 26, 'Truly I wept, leaning upon a peak of the hard crag'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }, { who: V, p: v(px - 2.2, py - 0.4, pz + 3.4), yaw: -0.8 }] },
+  { dur: 5, from: v(px - 1.2, py + 2.1, pz + 6.2), to: v(px - 0.9, py + 2, pz + 5.6), look: v(px + 0.3, py + 1.5, pz + 1.5), fov: 38, line: q(V, 20, 27, 27, 'Art thou, too, of the other fools?'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }, { who: V, p: v(px - 0.8, py - 0.4, pz + 3.1), yaw: -0.7 }] },
+  { dur: 8, from: v(px + 7.5, py + 0.5, pz + 8), to: v(px + 6.4, py + 0.6, pz + 7), look: v(px, py + 3.2, pz + 1.6), fov: 40, line: q(V, 20, 28, 28, 'Here pity lives when it is wholly dead'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: S, pose: 'stand' }, { who: V, p: v(px - 0.8, py - 0.4, pz + 3.1), yaw: -0.7, pose: 'point' }] },
   { dur: 4, from: v(px + 1.6, py + 1.9, pz + 4.6), look: v(px + 20, ditch(4).floor + 1, pz - 9), lookTo: v(px + 24, ditch(4).floor + 5, pz - 8), fov: 40, line: q(V, 20, 31, 31, 'Lift up, lift up thy head') },
 ];
 
 const malacoda: Shot[] = [
-  { dur: 5, from: v(-6.4, -13, -192), to: v(-6.2, -14.4, -196), look: v(-6, -20, -212), fov: 40, line: q(V, 21, 23, 23, 'Beware, beware!'), cast: [{ who: V, p: v(-6, y5, -213.6), yaw: 0 }, { who: D, p: v(-4.6, -16.4, -203), yaw: 0, pose: 'kneel' }] },
+  { dur: 5, from: v(-3.2, -11.7, -197), to: v(-3.4, -12.2, -198), look: v(-6.2, -18, -210.5), fov: 40, line: q(V, 21, 23, 23, 'Beware, beware!'), cast: [{ who: V, p: v(-6, y5, -213.6), yaw: 0 }, { who: D, p: v(-7.2, -17.6, -205.4), yaw: 0, pose: 'kneel' }] },
   { dur: 5.5, from: v(-4.6, y5 + 3.2, -208.6), to: v(-4.9, y5 + 2.8, -209.6), look: v(-6.6, y5 + 1.6, -219), fov: 46, line: q(N, 21, 70, 71, 'They issued from beneath the little bridge, and turned against him all their grappling-irons'), cast: [{ who: V, p: v(-6, y5, -214), yaw: 0 }] },
   { dur: 5, from: v(-3.6, y5 + 1.7, -211.6), to: v(-4, y5 + 1.7, -212.2), look: v(-6.6, y5 + 1.9, -219), fov: 36, line: q(V, 21, 72, 72, 'Be none of you malignant!'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0, pose: 'point' }] },
   { dur: 7, from: v(-11, y5 + 1.4, -214.5), to: v(-10.4, y5 + 1.4, -215), look: v(-6.2, y5 + 2, -219.4), fov: 38, line: q('malacoda', 21, 106, 108, 'You can no farther go forward upon this crag, because is lying all shattered, at the bottom, the sixth arch.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }] },
@@ -34,8 +34,8 @@ const malacoda: Shot[] = [
 ];
 
 const rim: Shot[] = [
-  { dur: 6, from: v(-283, y6 + 4.5, -246), to: v(-284, y6 + 3.4, -244), look: v(-290, y5 - 4, -230), lookTo: v(-290, y6 + 2, -235), fov: 44, line: q(N, 23, 37, 40, 'My Leader on a sudden seized me up, even as a mother'), cast: [{ who: V, p: v(-290, y6, -234.4), yaw: 0, pose: 'embrace' }, { who: D, p: v(-290.1, y6 - 0.1, -234.95), yaw: S, pose: 'embrace' }] },
-  { dur: 6, from: v(-286.4, y6 + 1, -239), to: v(-287, y6 + 0.8, -238.6), look: v(-290, y6 + 1.2, -234.6), fov: 34, line: q(N, 23, 50, 51, 'Bearing me with him on his breast away, as his own son, and not as a companion.'), cast: [{ who: V, p: v(-290, y6, -234.4), yaw: 0, pose: 'embrace' }, { who: D, p: v(-290.1, y6 - 0.1, -234.95), yaw: S, pose: 'kneel' }] },
+  { dur: 6, from: v(-293.4, y6 + 1.9, -237.6), to: v(-292.8, y6 + 1.6, -237.2), look: v(-290, y6 + 1.7, -234.6), fov: 38, line: q(N, 23, 37, 40, 'My Leader on a sudden seized me up, even as a mother'), cast: [{ who: V, p: v(-290, y6, -234.4), yaw: 0, pose: 'embrace' }, { who: D, p: v(-290.1, y6 - 0.1, -234.95), yaw: S, pose: 'embrace' }] },
+  { dur: 6, from: v(-287.6, y6 + 3.4, -238), to: v(-287.8, y6 + 2.8, -237.6), look: v(-290, y6 + 1, -234.7), fov: 42, line: q(N, 23, 50, 51, 'Bearing me with him on his breast away, as his own son, and not as a companion.'), cast: [{ who: V, p: v(-290, y6, -234.4), yaw: 0, pose: 'embrace' }, { who: D, p: v(-290.1, y6 - 0.1, -234.95), yaw: S, pose: 'kneel' }] },
   { dur: 6.5, from: v(-288, y6 + 0.7, -243), to: v(-288, y6 + 0.7, -244), look: v(-291, y5 + 1.5, -226), fov: 40, line: q(N, 23, 57, 57, 'The power of thence departing took from all.') },
 ];
 
