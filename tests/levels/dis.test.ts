@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import dis, { POSTS } from '../../src/levels/dis.ts';
-import { CENTRE } from '../../src/levels/dis/shape.ts';
+import { CENTRE, TOMB, tombR } from '../../src/levels/dis/shape.ts';
 import { trial } from '../../src/sim/guardians/trial.ts';
 import { GuardedSim } from '../../src/sim/guardians/index.ts';
 import { Bot, EXPERT } from '../../src/bot/bot.ts';
@@ -55,5 +55,8 @@ describe('dis', () => {
   it('has a mill in the tomb that the bot rides, with every stone in step', () => {
     const r = trial(dis, 3); expect(r.ok).toBe(true); const stones = dis.movers.filter(m => m.mode === 'loop' && dis.solids.find(q => q.id === m.solid)!.c.x > 100); expect(stones.length).toBe(4);
     const s = new GuardedSim(dis, 1); for (let i = 0; i < 1200; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); } const ys = stones.map(m => s.movers.find(q => q.id === m.id)!.c); for (const [i, j] of [[0, 2], [1, 3]]) { expect(ys[i].x + ys[j].x).toBeCloseTo(256, 0); expect(ys[i].y + ys[j].y).toBeCloseTo(ys[0].y + ys[2].y, 0); }
+  });
+  it('has a shaft wall that stands where it is drawn', () => {
+    const w = new GuardedSim(dis, 1).world; for (let y = TOMB.foot + 13; y < TOMB.lip - 9; y += 1.5) for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, r = tombR(y) - 1, x = TOMB.x + Math.cos(a), z = TOMB.z + Math.sin(a), p = { x: TOMB.x + (x - TOMB.x) * r, y, z: TOMB.z + (z - TOMB.z) * r }; expect(w.ray(p, { x: TOMB.x + (x - TOMB.x) * (r + 3), y, z: TOMB.z + (z - TOMB.z) * (r + 3) }), `${y} ${i}`).toBeLessThan(1); }
   });
 });
