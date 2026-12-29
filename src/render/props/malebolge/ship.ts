@@ -2,13 +2,13 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Cylinde
 import * as TSL from 'three/tsl';
 import { A, B, clock, crowd, flameLook, geo, join, lick, num, once, pool, teardrop, tint, type N } from './west-kit.ts';
 import { overlay } from '../../skins/scans.ts';
-import { SHIP } from '../../../levels/malebolge/layout.ts';
+import { dikeTop, ditch, SHIP } from '../../../levels/malebolge/layout.ts';
 import level from '../../../levels/malebolge.ts';
 import type { Tick } from '../types.ts';
-const { attribute, positionLocal, sin, smoothstep, vec3 } = TSL as N;
+const { attribute, positionLocal, sin, uniform, smoothstep, vec3 } = TSL as N;
 
 /** Half her length, and her lines from stern (-1) to bow (1). Between them she has to hold the whole of the deck he stands on. */
-const L = 10.6, beam = (t: number) => 3.5 * Math.max(0, 1 - Math.abs(t) ** 4.4) ** 0.6, sheer = (t: number) => 0.42 + 2.5 * Math.abs(t) ** 4.5, keel = (t: number) => -2.7 + 3.1 * t ** 6;
+const L = 10.6, beam = (t: number) => 3.5 * Math.max(0, 1 - Math.abs(t) ** 4.4) ** 0.6, sheer = (t: number) => 0.24 + 2.5 * Math.abs(t) ** 4.5, keel = (t: number) => -2.7 + 3.1 * t ** 6;
 /** How far out her side stands at s, from the rail (0) to the keel (1). */
 const belly = (s: number) => (1 - s ** 2.6) ** 0.62 * (1 + 0.1 * Math.sin(s * Math.PI));
 type P3 = [number, number, number];
@@ -33,7 +33,7 @@ function hull(rand: () => number): BufferGeometry {
   }
   for (const o of [-1, 1]) {
     parts.push(tint(rope(Array.from({ length: 21 }, (_, i): P3 => { const t = i / 10 - 1; return [t * L, sheer(t) + 0.03, o * beam(t)]; }), 0.13, 70, 7), WORN));
-    for (let x = -8; x <= 8; x += 1.15) { const t = x / L, h = 0.55 + rand() * 0.25; parts.push(tint(new BoxGeometry(0.2, h, 0.17).translate(x, sheer(t) - 0.08, o * (beam(t) - 0.1)), DARK)); }
+    for (let x = -8; x <= 8; x += 1.15) { const t = x / L, h = 0.36 + rand() * 0.14; parts.push(tint(new BoxGeometry(0.2, h, 0.17).translate(x, sheer(t) - 0.08, o * (beam(t) - 0.1)), DARK)); }
   }
   // Boards, end to end in three lengths, each a little out of true.
   for (let i = 0; i < 13; i++) {
@@ -64,7 +64,7 @@ export function madShip(rand: () => number): Object3D {
   const root = new Group(), ship = new Group(), wide = new Group(), body = new Mesh(hull(rand), wood), sail = new Mesh(rags(rand), cloth); body.castShadow = body.receiveShadow = sail.castShadow = true; body.name = 'malebolge:ship'; wide.scale.set(SHIP.long / 14, 1, SHIP.wide / 6.4); wide.add(body, sail); ship.add(wide);
   const row = [-1, 1].map(o => { const m = new Mesh(oars(o), wood); m.position.set(0, 0.5, o * 3.55); wide.add(m); return m; });
   // Flames stand along her waterline, a lamp of the same at the stern. A = [x, y, z, phase], B.x = size.
-  const a: number[][] = [], b: number[][] = []; for (let i = 0; i < 34; i++) { const t = -0.94 + 1.88 * rand(), o = i % 2 ? 1 : -1; a.push([t * L, -2.5 + rand() * 0.7, o * (beam(t) * 0.86 + 0.25), rand() * 6.28]); b.push([0.7 + rand() * 0.8, 0, 0, 0]); } a.push([-9.3, 4.9, 0, 1]); b.push([0.55, 0, 0, 0]);
+  const a: number[][] = [], b: number[][] = []; for (let i = 0; i < 34; i++) { const t = -0.94 + 1.88 * rand(), o = i % 2 ? 1 : -1; a.push([t * L, -2.9 + rand() * 0.6, o * (beam(t) * 1.02 + 0.75), rand() * 6.28]); b.push([0.7 + rand() * 0.6, 0, 0, 0]); } a.push([-9.3, 4.9, 0, 1]); b.push([0.55, 0, 0, 0]);
   const fire = crowd(teardrop(0.42, 2.1, 8), once('ship-fire', () => { const k = new MeshBasicNodeMaterial(), h = geo.y.div(2.1); flameLook(k, h, A.w); k.positionNode = lick(geo, h, A.w, num(0.3)).mul(B.x).add(A.xyz); return k; }), a, b, [0, 0, 0], 14); fire.renderOrder = 3; wide.add(fire);
   const glow = pool(0xff6a1c, 26, 0.4); glow.position.y = -3; ship.add(glow); root.add(ship);
   const home = level.solids.find(s => s.id === SHIP.id)!; let part = null as Object3D | null, sunk = 0, raised = 1;
@@ -81,4 +81,18 @@ export function madShip(rand: () => number): Object3D {
     const up = !m.on && !sim.fired.has('aboard') || sim.fired.has('berth3') || sim.fired.has('cast2') && m.c.z < home.c.z - 0.5; raised += ((up ? 1 : 0) - raised) * Math.min(1, dt * 3);
     row.forEach((r, i) => { const o = i ? 1 : -1, k = i ? 0 : raised; r.rotation.x = o * ((0.3 + Math.sin(time * 2.4) * 0.13 * pull) * (1 - k) - 1.15 * k); r.rotation.y = Math.cos(time * 2.4) * 0.05 * pull * o; });
   }) as Tick; return root;
+}
+
+/** The valley once she has sailed: tall fires leaning round the place where she turns, and a hedge of them along the bank he came from, where there is no longer any way back. Origin: under the middle of the turn, on the bed. */
+export function whirl(rand: () => number): Object3D {
+  const rise = uniform(0) as N, a: number[][] = [], b: number[][] = [], base = dikeTop(7) - ditch(8).floor;
+  // A = [x, foot, z, phase], B = [thickness, height, lean in x, lean in z].
+  for (let i = 0; i < 64; i++) { const t = i / 64 * 6.283 + rand() * 0.08, R = 17 + rand() * 9, x = Math.cos(t) * R, z = Math.max(-10.6, Math.min(12.4, Math.sin(t) * R)); if (Math.abs(x) < 15 && Math.abs(z) < 9) continue; const h = 27 + rand() * 13; a.push([x, 0, z, rand() * 6.28]); b.push([1.7 + rand() * 1.3, h, -Math.sin(t) * 5, Math.cos(t) * 2.4]); }
+  for (let x = -96; x < 25; x += 1.7 + rand() * 0.8) { const h = 9 + rand() * 6; a.push([x, base - 4 - rand() * 2, 13.4 + rand() * 1.4, rand() * 6.28]); b.push([1 + rand() * 0.8, h, (rand() - 0.5) * 2, 0]); }
+  const fire = crowd(teardrop(1, 1, 9), once('whirl-fire', () => { const k = new MeshBasicNodeMaterial(), h = geo.y;
+    // So tall a fire tears as it climbs, and is red before it is gone. Laid over what is behind it, not added to it, or pale rock washes it out.
+    const n = TSL.mx_noise_float(vec3(geo.x.mul(1.6).add(A.w.mul(3)), geo.y.mul(B.y).mul(0.3).sub(clock.mul(2.2)), geo.z.mul(1.6))).mul(0.5).add(TSL.mx_noise_float(vec3(geo.x.mul(4), geo.y.mul(B.y).mul(0.9).sub(clock.mul(3.4)), geo.z.mul(4).add(A.w))).mul(0.28)) as N;
+    k.transparent = true; k.depthWrite = false; k.colorNode = TSL.mix(vec3(2.6, 1.15, 0.24), vec3(1.1, 0.13, 0.015), smoothstep(-0.1, 0.75, h.sub(n.mul(0.6)))); k.opacityNode = smoothstep(0, 0.4, n.add(0.95).sub(h.mul(1.05))).mul((TSL.normalView as N).z.abs().pow(1.3)).mul(0.9); const q = lick(vec3(geo.x.mul(B.x), geo.y.mul(B.y).mul(rise), geo.z.mul(B.x)), h, A.w, num(1.1)); k.positionNode = q.add(vec3(B.z, 0, B.w).mul(h.mul(h)).mul(rise)).add(A.xyz); return k; }), a, b, [-30, 12, 0], 80); fire.renderOrder = 3;
+  const root = new Group(); root.add(fire);
+  root.userData.tick = ((_t, _dt, sim) => { const on = sim.fired.has('aboard'), t = Math.min(1, Math.max(0, (sim.movers.find(q => q.solid === SHIP.id)!.clock - 5) / 2.6)); rise.value = on ? t * t * (3 - 2 * t) : 0; fire.visible = on && sim.player.p.z > -372; }) as Tick; return root;
 }
