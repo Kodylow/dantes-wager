@@ -133,7 +133,7 @@ export class Game {
   }
   /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false;
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
-  save() { if (!this.saves || this.bot || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
+  save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
   private build(l: Level, seed: number, kept: unknown = null) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
     this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.help = this.want;

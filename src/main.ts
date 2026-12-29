@@ -85,6 +85,7 @@ g.ctl.onPause = pause; hud.onBack = pause;
 g.warms = !test || q.has('warm'); g.fits = !test || q.has('fits');
 if (test) { hud.cover(false); await g.init(); await g.load(q.get('level') ?? 'wood'); Object.assign(window, { __g: g, __ui: { menus, hud, prefs, set } }); g.paused = false; }
 else {
+  if (q.has('open')) Object.assign(window, { __g: g }); // tools/journey.mjs plays the real page, menus and saves and all
   let held = false; // a refused request also reports a change, and must not pause
   document.addEventListener('pointerlockchange', () => { const was = held; held = !!document.pointerLockElement; if (held) { if (menus.page) document.exitPointerLock(); } else if (was && !hud.choosing) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); g.save(); } }); addEventListener('gamepaddisconnected', () => { if (g.ctl.device === 'pad') pause(); });
