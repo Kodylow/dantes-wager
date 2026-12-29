@@ -1,5 +1,9 @@
 import type { Sim } from '../sim/sim.ts';
 import type { DeathCause, SimEvent, Verb } from '../sim/types.ts';
+import { POWERS } from '../sim/arsenal/powers.ts';
+import { G } from '../sim/arsenal/grace.ts';
+import { WEAPONS } from '../sim/arsenal/weapons.ts';
+import { guiseOf } from '../sim/arsenal/guises.ts';
 import { T } from '../sim/tuning.ts';
 import { clamp } from '../sim/math.ts';
 import type { Choice, Line } from '../story/types.ts';
@@ -18,8 +22,15 @@ const DEATH: Record<DeathCause, [string, string]> = {
   burn: ['Burned', 'The fire gives warning before it comes.'], mire: ['The mire closed over you', 'Never stand still in it.'], gaze: ['You were seen', 'Keep stone between you and those eyes.'], caught: ['Overtaken', 'Do not look back. Run.'],
 };
 const LOST: Record<Verb, [string, string]> = { sprint: ['You can no longer run.', 'You can run again.'], attack: ['Your sword arm is taken from you.', 'You can strike again.'], assist: ['Your sure leap is gone. Judge the gap yourself.', 'Your leap is sure again.'], jump: ['You can no longer jump.', 'You can jump again.'], parry: ['You can no longer parry.', 'You can parry again.'], dodge: ['You can no longer dodge.', 'You can dodge again.'], climb: ['Your hands will not hold.', 'You can climb again.'], sense: ['Your sight is clouded.', 'Your sight is clear again.'] };
+/** What can be held, drawn small and named. */
+const HELD: Record<string, [string, string]> = {
+  fire: ['Fire', 'M0-15C3-8 10-4 10 4A10 10 0 0 1-10 4C-10-1-6-3-5-8-2-6-1-4 0-1 2-5 2-10 0-15z'], water: ['Water', 'M0-15C6-6 10-1 10 5A10 10 0 0 1-10 5C-10-1-6-6 0-15z'], ice: ['Ice', 'M0-15L8-4 5 12-5 12-8-4zM0-15V12M-8-4L0 1 8-4'], stone: ['Stone', 'M-6-11L6-12 13-2 9 10-7 12-13 1zM-6-11L-1-1 13-2M-1-1L-7 12'],
+  wind: ['Wind', 'M-13-4H4A5 5 0 1 0-1-9M-13 2H9A4.500 4.500 0 1 1 5 8M-10 8H-1'], light: ['Light', 'M0-6L6 0 0 6-6 0zM0-15V-10M0 15V10M-15 0H-10M15 0H10M-10-10L-7-7M10-10L7-7M-10 10L-7 7M10 10L7 7'], arrow: ['Arrow', 'M-12 12L11-11M4-12L12-12 12-4M-12 5V12H-5'], foe: ['Foe', 'M0-14A5 5 0 1 0 .01-14M-10 13L-6 0H6L10 13'],
+};
+/** What a foe is let go of. A shadow of a circle carries that circle's sin; the rest carry his own, by where he has come to. */
+const SIN: Record<string, string> = { wood: 'Despair', gate: 'Cowardice', limbo: 'Want of hope', lust: 'Lust', gluttony: 'Gluttony', avarice: 'Avarice', styx: 'Anger', dis: 'Pride', heresy: 'Heresy', violence: 'Violence', malebolge: 'Fraud', cocytus: 'Treachery', gym: 'Fear' };
 /** Seconds each passing thing stays. */
-const HOLD = { hint: 7, objective: 6, card: 7, saved: 2.6, idle: 3.5 };
+const HOLD = { sin: 3.2,  hint: 7, objective: 6, card: 7, saved: 2.6, idle: 3.5 };
 
 /** Everything drawn over the game while it is being played. It shows itself when it has something to say and fades when it has not. */
 export class Hud {
@@ -29,12 +40,13 @@ export class Hud {
   /** Given by the game: where a foe is drawn, between ticks. */ seat: (id: string) => V3 | null = () => null;
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
-  private flame = new Flame(); private cues = new Cues(); private status; private life; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say;
-  private t = { hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
+  private flame = new Flame(); private cues = new Cues(); private status; private life; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = [];
+  private t = { sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root);
-    this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.status.append(this.life); this.state = el('state', this.status);
+    this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.status.append(this.life); this.gifts = el('gifts', this.status); this.grace = art('grace', '<svg viewBox="0 0 220 5" preserveAspectRatio="none"><path class="bed" d="M2 2.500H218"/><path class="run" d="M2 2.500H218"/></svg>'); this.state = el('state', this.status);
+    this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held); this.sin = el('sin', root, { role: 'status' });
     this.obj = el('obj', root); this.obj.append(art('mark', LOZENGE)); this.objText = h('span'); this.obj.append(this.objText);
     this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), h('span', {}, 'Your place is kept'));
     this.card = el('card', root); this.death = el('death', root, { role: 'status' }); this.sub = el('sub', root, { 'aria-live': 'polite', 'aria-atomic': 'true' }); this.skip = el('skip', root); this.pick = el('pick', root); this.curtain = el('curtain', root); this.say = el('unseen', root, { 'aria-live': 'polite' });
@@ -50,6 +62,9 @@ export class Hud {
       case 'parry': this.flame.tug(); break;
       case 'guardbreak': this.ward.classList.remove('burst'); void this.ward.offsetWidth; this.ward.classList.add('burst'); break;
       case 'checkpoint': if (this.cards && (this.sim?.time ?? 0) > 1) { this.t.saved = HOLD.saved; this.say.textContent = 'Checkpoint'; } break;
+      case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || this.sim?.level.id || ''; this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
+      case 'ask': if (e.answer !== 'given') { const m = this.asks[this.sim?.level.gifts?.powers?.indexOf(e.power) ?? -1]; if (m) { m.classList.remove('refused'); void m.offsetWidth; m.classList.add('refused'); } this.t.idle = HOLD.idle; } break;
+      case 'arm': this.tell(WEAPONS[e.weapon].name, 1.6); break;
       case 'verb': this.tell(LOST[e.verb][e.on ? 1 : 0], 5); break;
       case 'respawn': this.t.obj = HOLD.objective; break;
     }
@@ -66,7 +81,7 @@ export class Hud {
   progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
-    if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
+    if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
@@ -84,10 +99,23 @@ export class Hud {
     this.text(this.state, P.sink > 0.12 ? 'Sinking. Keep moving.' : P.cold >= c.sprint ? ['', 'Cold: you cannot run', 'Colder: you cannot run or strike', 'Freezing: you cannot run, strike or leap far'][stage] : '');
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
+    this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s);
     this.cues.update(s, this.eye, this.label, dt, this.seat);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b)); } this.on(this.death, dead && this.cards);
     const sk = scene && !this.choosing && t.skip > 0 ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Skip')); } this.on(this.skip, !!sk && sk !== 'Skip scene');
+  }
+  /** What is held, and how long it will stand it: the ring runs round to the moment it turns on him. */
+  private hand(s: Sim, off: boolean) {
+    const H = s.player.hand, on = !off && !!H && (H.phase === 'take' || H.phase === 'hold'); this.on(this.held, on); if (!on || !H) return; const [name, d] = HELD[H.element] ?? HELD.stone;
+    if (this.memo.get(this.held) !== H.element) { this.memo.set(this.held, H.element); this.heldPath.setAttribute('d', d); this.held.dataset.what = H.element; } this.text(this.heldName, name);
+    this.held.style.setProperty('--h', clamp(H.heat, 0, 1).toFixed(3)); this.held.style.setProperty('--z', (0.8 + 0.2 * H.size).toFixed(2)); this.held.classList.toggle('hot', H.heat > 0.7);
+  }
+  /** What he may ask for here, what it costs, and whether he has been given enough. Nothing where nothing is given. */
+  private prayers(s: Sim) {
+    const have = s.level.gifts?.powers ?? [], key = have.map((id, i) => id + this.label(`ask${i + 1}` as ControlAction)).join(); this.gifts.classList.toggle('on', !!have.length);
+    if (this.memo.get(this.gifts) !== key) { this.memo.set(this.gifts, key); this.asks = have.map((id, i) => h('div', { class: 'ask' }, this.key(`ask${i + 1}` as ControlAction, String(i + 1)), h('span', {}, POWERS[id].name), h('em', {}, String(POWERS[id].cost)))); this.gifts.replaceChildren(...(have.length ? [this.grace, ...this.asks] : [])); }
+    if (!have.length) return; const g = s.arsenal.grace.have; this.grace.style.setProperty('--g', `${(100 - g / G.max * 100).toFixed(1)}%`); have.forEach((id, i) => this.asks[i].classList.toggle('able', g >= POWERS[id].cost));
   }
   private on(e: HTMLElement, v: boolean) { if (e.classList.contains('on') !== v) e.classList.toggle('on', v); }
   private text(e: HTMLElement, v: string) { if (this.memo.get(e) !== v) { this.memo.set(e, v); e.textContent = v; } }

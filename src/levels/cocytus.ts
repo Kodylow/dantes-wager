@@ -4,8 +4,8 @@ import { at, level, zone } from './kit.ts';
 import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
 import { wings } from './cocytus/wings.ts';
 import { sleepers } from './cocytus/sleepers.ts';
-import { HERE } from './springs.ts';
 import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, EXIT, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
+import { HERE } from './springs.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
 /** Upright box zone centred on a ring point. */
