@@ -48,7 +48,7 @@ k.tower(13, PY, 100, 5, 5, 5); k.go('climb', 13, PY + 5, 100);
 k.tower(13, PY, 95.2, 5, 4.6, 10); k.go('climb', 13, PY + 10, 95.2);
 const GY = PY + 10;
 k.slab(9.5, GY, 91, 5, 3.6, 1.4, { skin: 'bark' }); k.go('run', 9.7, GY, 91);                  // the pulpit, level with his jaw
-strikes.push({ id: 'plutus', every: 5.5, warn: 1.2, radius: 2.4, damage: 10, zone: zone(0, PY + 5, 102, 36, 16, 36) });
+strikes.push({ id: 'plutus', what: 'weight', every: 5.5, warn: 1.2, radius: 2.4, damage: 10, zone: zone(0, PY + 5, 102, 36, 16, 36) });
 triggers.push(
   { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the fourth circle' }] },
   { id: 'meet', zone: zone(0, PY + 2, 112, 34, 6, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-plutus' }] },
@@ -89,7 +89,7 @@ const long = (p: V3[]) => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[
 for (const [id, z, seal, secs, wall] of [['ram-rim', around(29.6, 104, 0, 5), 'seal-a', long(rimPath) / runs.rim, 'iron'], ['ram-hub', zone(polar(3.4, 48).x, 6, polar(3.4, 48).z, 5, 3, 5), 'seal-b', long(hubPath) / runs.hub, 'marble']] as const) triggers.push(
   { id: `wedge-${id}`, zone: z, interact: 'Knock out the wedge', actions: [{ do: 'switch', id, on: true }] },
   { id: `burst-${id}`, after: `wedge-${id}`, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: seal, on: false }, { do: 'checkpoint' }, { do: 'hint', text: `The ${wall} wall is down` }] });
-triggers.push({ id: 'walled', zone: zone(17, 1.5, -14, 34, 3, 38), actions: [{ do: 'hint', text: 'The tower is walled up twice over. Two weights here stand wedged' }] });
+triggers.push({ id: 'unwalled', after: ['burst-ram-rim', 'burst-ram-hub'], actions: [{ do: 'objective', text: 'Climb the tower' }] }, { id: 'walled', zone: zone(17, 1.5, -14, 34, 3, 38), actions: [{ do: 'hint', text: 'The tower is walled up twice over. Two weights here stand wedged' }] });
 for (const [r, a] of [[12, -14], [11, 10]]) foe('spent', 'umbra', polar(r, a), Math.PI, { dormant: true });
 foe('watch', 'umbra', polar(14, 172), 0.6, { patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6);
 foe('gleaner', 'hound', polar(28, 88), 2.5); foe('gleaner', 'hound', polar(14, 84), 1);
@@ -277,6 +277,7 @@ triggers.push(
   { id: 'wheel', zone: zone(0, 47.8, -150, 9, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the wheel carry you down' }] },
   { id: 'sight', zone: zone(0, 33, -184, 9, 8, 8), actions: [{ do: 'hint', text: 'The spring is dammed. One weight is guarded, one is high, one is locked away' }] },
   { id: 'shore', zone: zone(0, 21, -192, 40, 5, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Loose the three weights, and follow the water' }] },
+  { id: 'undammed', after: ['burst-ram-east', 'burst-ram-high', 'burst-ram-struck'], actions: [{ do: 'objective', text: 'Follow the water down' }] },
   { id: 'clear', zone: zone(0, 20.5, -245, 9, 5, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Follow the dark water' }] },
   { id: 'exit', zone: zone(0, 14.5, -268, 9.6, 5, 5), after: 'avarice-fortune', interact: 'Go down to the marsh', actions: [{ do: 'next', level: 'styx' }] },
 );
