@@ -134,7 +134,7 @@ export class Sim {
       const w = this.windAt(P.p); P.inWind = !!(w.x || w.z);
       P.p.x += (P.vel.x + w.x * 0.12) * DT; P.p.z += (P.vel.z + w.z * 0.12) * DT;
     } else { P.vel.y -= T.gravity * DT; P.p.x += P.vel.x * DT; P.p.z += P.vel.z * DT; P.p.y += P.vel.y * DT; }
-    if (this.world.push(P.p, T.radius, T.height, grounded ? T.step : 0.1) && P.assisted) P.assisted = false;
+    if (this.world.push(P.p, T.radius, T.height, grounded ? T.step : Math.max(0.1, prevY - P.p.y + 0.02)) && P.assisted) P.assisted = false;
     if (P.vel.y > 0 && this.world.blocked(P.p.x, P.p.y + 1.2, P.p.z, 0.2, 0.7)) P.vel.y = 0;
     const g = this.world.ground(P.p.x, P.p.z, (grounded ? P.p.y + T.step : prevY) + 0.02);
     if (grounded) {
