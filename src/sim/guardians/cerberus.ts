@@ -389,6 +389,8 @@ export class Cerberus extends Being<CerberusSpec> {
     for (let i = 0; i < 8 && new World(this.boxes.map(b => { const w = this.where(b, this.p, this.yaw); return { ...b.s, c: w.c, h: { ...b.s.h, y: w.half } }; })).push({ ...P.p }, T.radius, T.height, T.step); i++) { this.p = { ...this.p, x: this.p.x + x * 0.06, z: this.p.z + z * 0.06 }; }
   }
 
+  /** Fed, and laid out as he fell. */
+  override restore(h: Host, was: Record<string, unknown>) { if (!was.won) return; this.survey(h); for (const q of this.heads) { q.fed = true; q.filled = 1; q.state = 'quiet'; q.t = 99; } this.lay(1); for (const q of this.heads) q.at = this.layAt(q); this.win(); this.put(); }
   reset(h: Host) {
     this.survey(h); const a = this.spec.arena, P = h.player.p, spots = [this.spec.p, ...[[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [0, 0]].map(([x, z]) => ({ x: a.c.x + x * a.h.x, y: this.spec.p.y, z: a.c.z + z * a.h.z }))];
     // Back to his place, unless that is on top of whoever has just returned.

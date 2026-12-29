@@ -79,6 +79,9 @@ export class Lucifer extends Being<LuciferSpec> {
   private pull(u: number) { const d = this.spec.turn.dist; return d ? { dist: L.near + (d - L.near) * Math.sin(Math.PI * u) ** 2 } : {}; }
   /** Where the turn stands, 0 to 1, for anything in the level that should follow it. */
   get rolled() { return this.state === 'turning' ? this.part : this.turned ? 1 : 0; }
+  /** He has no fight: only the turn is remembered, once the checkpoint lies beyond it. */
+  override keep(h: Host): object | null { return this.won ? { won: true, turned: true } : this.state === 'turning' ? null : { turned: this.turned && h.checkpoint !== this.saved }; }
+  override restore(h: Host, was: Record<string, unknown>) { super.restore(h, was); this.turned = was.turned === true; this.solids = this.turned ? [] : this.bars; if (this.turned) h.flag(`${this.spec.id}.turned`); }
   /** Sent back to a checkpoint from before the turn, the player must turn again. */
   reset(h: Host) { if (this.turned && h.checkpoint === this.saved) this.turned = false; this.solids = this.turned ? [] : this.bars; this.done = false; this.part = 0; this.clock = 0; this.slip = 0; this.camera = null; this.from = null; this.to('rest'); }
   override prompt(h: Host) { const hold = this.spec.turn.hold; if (hold && this.state === 'turning' && !this.done) return 'Hold to turn round'; return this.state === 'rest' && inZone(h.player.p, this.spec.turn.zone) && h.player.state !== 'air' ? hold ? 'Hold to turn round' : 'Turn round' : null; }

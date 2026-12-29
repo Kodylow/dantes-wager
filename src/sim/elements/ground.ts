@@ -10,7 +10,7 @@ export interface Tinder {
   /** Where it catches when a `switch` action turns `id` on. */ spark?: V3;
   /** Already alight at the start. */ lit?: boolean;
 }
-const NEVER = 1e9, KINDS = { grass: { speed: 1.1, burns: 5 }, pitch: { speed: 2.2, burns: 14 } } as const;
+export const NEVER = 1e9; const KINDS = { grass: { speed: 1.1, burns: 5 }, pitch: { speed: 2.2, burns: 14 } } as const;
 /** Sixteen ways a flame can step, so that a front stays round. */
 const STEPS: [number, number, number][] = []; for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if ((x || z) && (Math.abs(x) !== 2 || Math.abs(z) !== 2) && !(x % 2 === 0 && z % 2 === 0)) STEPS.push([x, z, Math.hypot(x, z)]);
 export const CELL = 0.5;

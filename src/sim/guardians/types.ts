@@ -144,6 +144,10 @@ export interface Guardian {
   tick(h: Host, inp: Input): void;
   /** The player has just respawned at the level's checkpoint. Go back to a fair place, keeping what is honestly won. */
   reset(h: Host): void;
+  /** What a save from this moment has to hold of him, as plain JSON, or null if the fight could not be taken up from it. */
+  keep(h: Host): object | null;
+  /** Newly made, and read back from a save. */
+  restore(h: Host, was: Record<string, unknown>): void;
   /** Text for the interact button, when this guardian offers one here. */
   prompt(h: Host): string | null;
   /** Bot policy: how to win, by ordinary input. Reads only. Null hands control back to the route. `skill` 0..1; `n` counts ticks. */
