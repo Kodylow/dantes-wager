@@ -47,16 +47,18 @@ As big as a house: 9 m long, back 3.4 m high. One body, three minds.
 - **The eye** (right) hunts sight. Break its line with a ruin.
 - **The nose** (middle) follows your trail, slowly and always.
 
-Whichever is surest steers the body. A head that bites and misses lies open-mouthed for a breath. Take earth from a mound (*interact*), get to that mouth, throw it in (*interact*). A fed head gnaws and hangs quiet. The last head has learned: it rears out of reach and howls, and the howl knocks down anyone in the open. Climb his haunch, hold fast when he shakes, and feed it from his own shoulders.
+Whichever is surest steers the body. A head that bites and misses lies open-mouthed for a breath. Take earth from a mound (*interact*), get to that mouth, throw it in (*interact*). The first throat takes two handfuls, the second three. Striking with your hands full throws the earth away, as a noise for the ear to chase. A fed head gnaws and hangs quiet, and he turns slowly toward that side. The last head has learned: it rears out of reach and howls, and the howl knocks down anyone in the open. Climb his haunch, hold fast when he shakes, and feed it one handful from his own shoulders.
 
 | Needs | |
 |---|---|
-| `arena` | Flat, 40 × 40 m is right, 34 × 34 the least. Nothing overhead below 12 m |
+| `arena` | Flat, 40 × 40 m is right, 34 × 34 the least. Nothing overhead below 12 m. He can throw a player over a low wall: close it with walls of 9 m or a drop he is allowed to throw them into |
 | Ruins | 4 to 7 pillars or wall stubs in the arena, 1.5 to 3 m wide, at least 3 m high, at least 8 m apart. They break sight and shelter from the howl |
-| `earth` | 4 or more mounds, 10 m or more from `p`, spread out |
+| `earth` | 4 or more mounds, 10 m or more from `p`, spread out. He draws them himself. A used one fills again in 22 s |
 | `p`, `yaw` | Centre of his body, at ground level |
 
-Flags: `.fed1`, `.fed2`, `.won` (all three quiet; he lies down and can be walked past or over).
+Flags: `.fed1`, `.fed2`, `.won` (all three quiet; he lies down, 1.85 m high at the back, and can be passed or climbed over).
+
+Cues: `awake` `rise` `roar` `step` `snuffle` `lead` `rear` `lock` `bite` `stone` `caught` `wrench` `take` `spill` `cast` `thud` `steel` `throw` `gulp` `fed` `rage` `quiet` `heave` `slam` `inhale` `howl` `sheltered` `floored` `slump` `mounted` `gather` `shake` `held` `thrown` `turns` `settle` `fall` `won`.
 
 ### The Minotaur
 *"He bit himself, / Even as one whom anger racks within" (12.14–15).*
@@ -135,7 +137,7 @@ Nothing in `src/sim/sim.ts` has to change for these to run: `GuardedSim` in `src
 1. **sim.ts**: a field `guardians = new Guardians(this, seed)`; last thing in `step`, on every path out, `this.guardians.tick(inp)`; first thing in `prompt()`, `this.guardians.prompt() ??`. Add `guardians.hash()` to `hash()`.
 2. **bot.ts**: at the top of `think()`, `const g = s.guardians.advise(this.pr.skill, this.n); if (g) return g;` Also, when a guardian is won, move `i` to the nearest route point still ahead, as `GuardianBot` in `trial.ts` does, because he may have carried the player far.
 3. **game.ts**: `new GuardianRigs(scene, sim)` on load, `.update(sim, dt)` each frame, `.dispose()`, all from `src/render/guardians/index.ts`. After each sim step, pass every `sim.guardians.events` entry to `rigs.event`, to effects and to sound.
-4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`.
+4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. Ignore `look` when the point is behind the player, or the camera tips at the ground.
 
 When moving solids arrive in `World`, only `Guardians.move` and `rebuild` need to change. `Host` in `types.ts` is everything a guardian may touch.
 
