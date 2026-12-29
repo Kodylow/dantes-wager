@@ -14,10 +14,10 @@ export function west(k: Build) {
   k.slab(-292, dikeTop(5), f.za + 1, 132, 2, 24);                                                                    // the bank they slid down
   k.go('run', -300, g, -243); k.go('run', -314, g, -241); k.scene('malebolge-friars', -317, g, -241, 10, 30);
   // "The ruin, that sidelong slopes and at the bottom rises" (23.137-138).
-  // It is still coming down. Two courses of rock roll on the slope and leave no gap between them; change sides.
+  // It is still coming down. Two courses of rock cross the slope from corner to corner, one after the other, so no side is safe for long.
   for (let i = 0; i < 20; i++) k.slab(-322 - i * 1.2 - 0.6, g + 0.4 * (i + 1), -241.5, 1.2, 10, 0.4 * (i + 1) + 0.5);
   k.go('run', -319, g, -241.5); for (const i of [4, 9, 14]) k.go('run', -322 - i * 1.2, g + 0.4 * i, -241.5, 2.6);
-  for (const [i, z] of [[0, -244], [1, -239]]) k.weight(-346, g + 8, z, 2.2, 4.7, [at(0, 0, 0), at(24, -7.8, 0), at(31, -8, 0)], { id: `ruin${i}`, mode: 'reset', speed: 6.5, pause: 1.1, phase: i * 0.5, hit: { damage: 24, knock: 8 } });
+  for (const [i, z, o] of [[0, -244.4, 5.8], [1, -238.6, -5.8]]) k.weight(-346, g + 8, z, 2.2, 3.2, [at(0, 0, 0), at(24, -7.8, o * 0.8), at(31, -8, o)], { id: `ruin${i}`, mode: 'reset', speed: 6.5, pause: 1.1, phase: i * 0.5, hit: { damage: 24, knock: 8 } });
   k.slab(-360, g + 26, -229, 8, 9, 28);                                                                               // shuts the corner behind the ruin
   k.slab(-350, g + 8, -242, 8, 11, 9); k.go('run', -350, g + 8, -243);
   k.up(-350, g + 12.6, -250.4, 6, 4.4, 5, 'rock'); k.step(-343, g + 12, -251, 3.4, 3.4, 1.8); k.step(-337, g + 11.4, -250.6, 3, 3, 1.4);
@@ -32,7 +32,7 @@ export function west(k: Build) {
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
   k.go('run', -296, q, -286);
-  for (const [x, z, hh] of [[-288, -279, 5], [-284, -276, 7], [-308, -278, 6], [-276, -284, 4], [-314, -284, 8]]) k.slab(x, q + hh, z, 2.4, 2.4, hh + 1, { climb: true, skin: 'marble' });
+  for (const [x, z, hh] of [[-288, -279, 5], [-284, -276, 7], [-308, -278, 6], [-276, -284, 4], [-314, -284, 8]]) k.slab(x, q + hh, z, 2.4, 2.4, hh + 1, { climb: x > -300, skin: 'marble' });
   k.foe('thief1', 'hound', -290, q, -287, 'thieves'); k.foe('thief2', 'hound', -281, q, -288, 'thieves'); k.foe('thief3', 'hound', -293, q, -294, 'thieves2', { dormant: true }); k.foe('thief4', 'umbra', -280, q, -281, 'thieves2', { dormant: true });
   k.triggers.push({ id: 'thieves2', cleared: 'thieves', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'thieves2' }] }, { id: 't-thieves', zone: zone(-292, dikeTop(7) + 2, -302, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-thieves' }] });
   k.go('fight', -289, q, -286); k.go('run', -272, q, -287);
@@ -43,7 +43,7 @@ export function west(k: Build) {
   // Row by row: the side that is true when you come, and the side that is true when you get there.
   const seen = [N, S, N, N, S, S, N], got = [N, S, S, N, N, S, S], other = (z: number) => z === N ? S : N;
   k.hint('h-stolen', -242, q + 6.5, -294, 'Two stones, one face. Hold sense, and do not trust it for long: this is a ditch of thieves.');
-  got.forEach((z, i) => { for (const s of [N, S]) k.stolen(X(i), H(i), s, s === seen[i]); k.go('run', X(i), H(i), z, 1.1); });
+  got.forEach((z, i) => { for (const s of [N, S]) k.stolen(X(i), H(i), s, s === seen[i], i < 4); k.go('run', X(i), H(i), z, 1.1); });
   const theft = (id: string, at: number, rows: number[], text?: string) => k.triggers.push({ id, zone: zone(X(at), H(at) + 1.5, (N + S) / 2, 3, 5, 7.4), actions: [...rows.flatMap(r => [...k.steal(X(r), got[r], true), ...k.steal(X(r), other(got[r]), false)]), ...(text ? [{ do: 'hint', text } as const] : [])] });
   theft('theft1', 1, [2], 'The stones have changed places. Look again.'); theft('theft2', 3, [4, 6]);
   k.up(-296, q + 8, -291.5, 5, 6, 3.4, 'rock'); k.up(-303, q + 14, -297, 5, 5, 8, 'rock'); k.up(-303, dikeTop(7), -299.6, 5, 1, 7);
@@ -58,7 +58,7 @@ export function west(k: Build) {
   k.go('run', -318, r, -309); k.go('run', -340, r, -309); spire(-340, r + 0.8, -317.5, 4); k.up(-341, r + 6.5, -324.8, 5, 6, 7);
   k.rest('cp7a', -341, r + 6.5, -324, 'Cross over the flames', 5, 5);
   const spar = k.mover(k.slab(-336, r + 6.4, -323.5, 3.8, 3.8, 0.9, { skin: 'masonry' }), [at(0, 0, 0), at(22.4, 0, 0)], { speed: 3.2, pause: 1.6 });
-  k.foe('spire1', 'archer', -327, r + 9, -338, 'spires'); k.slab(-327, r + 9, -338, 4, 4, 29, { climb: true, skin: 'masonry' });
+  k.foe('spire1', 'archer', -327, r + 9, -338, 'spires'); k.slab(-327, r + 9, -338, 4, 4, 29, { skin: 'masonry' });
   k.foe('spire2', 'archer', -319, r + 5, -314.5, 'spires'); k.slab(-319, r + 5, -314.5, 3.4, 3.4, 26, { skin: 'masonry' });
   k.ride(spar, 1); spire(-309, r + 8.4, -323.5, 3); spire(-313, r + 7, -329, 3);
   k.up(-306, r + 13, -331, 6, 5, 8); k.step(-299, r + 12.4, -332, 4, 4, 1.4);
@@ -88,8 +88,8 @@ export function west(k: Build) {
   }).flat();
   // Under the seam runs the old footing. Whoever goes down the crack lands there and climbs either side.
   k.slab(-300, u - 5.2, -374.5, 7, 27, 5, { skin: 'masonry' });
-  // The far side is shut until the round is done.
-  k.mover(k.slab(-300, u + 8.6, -386.5, 60, 0.9, 12, { skin: 'masonry', id: 'bar' }), [at(0, 0, 0), at(0, -9.4, 0)], { id: 'bar', mode: 'once', speed: 6, off: true });
+  // The far side is shut until the round is done, down to the old footing. Sunk, the wall is the way over.
+  k.mover(k.slab(-300, u + 8.6, -386.5, 60, 2.8, 13.8, { skin: 'masonry', id: 'bar-wall' }), [at(0, 0, 0), at(0, -9.4, 0)], { id: 'bar', mode: 'once', speed: 6, off: true });
   k.go('run', -300, u, -364);
   k.foe('sword', 'umbra', -300, u, -380, 'discord');
   k.foe('half1', 'umbra', -309, u, -376, 'halves', { dormant: true }); k.foe('half2', 'umbra', -291, u, -376, 'half2', { dormant: true });
@@ -111,7 +111,7 @@ export function west(k: Build) {
   const p = ditch(10), w = p.floor; // Its floor has fallen through in the middle, and the well shows below.
   k.bed({ ...p, x0: -249 }, null); k.slab(-256, w, -411.5, 14, 19, 3, { skin: 'earth' }); k.bed({ ...p, x1: -291 }, null); k.slab(-277, w, -406.5, 28, 9, 3, { skin: 'earth' }); k.spans.push({ c: at((p.x0 + p.x1) / 2, w - 1.5, (p.za + p.zb) / 2), h: at((p.x1 - p.x0) / 2, 1.5, 15) }); k.wall(-262.6, w, -416, 0.7, 10, 1.2); k.wall(-256, w, -420.6, 14, 0.7, 1.2); k.wall(-291.4, w, -421.5, 0.7, 21, 1.2); k.dx = SHIFT[10];
   k.slab(-294, p.outer, p.za - 0.5, 4, 1, 20, { climb: true });
-  k.slab(-279 - k.dx, w + 17, -414, 22, 0.7, 17, { skin: 'marble' });                                                           // a fair wall, so that nobody leaps onto the coins from above
+  k.slab(-279 - k.dx, w + 25, -414, 22, 0.7, 25, { skin: 'marble' });                                                           // a fair wall, so that nobody leaps onto the coins from above
   k.go('run', -306, dikeTop(9), -399);
   k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.falseStone(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-294.5, -51, -410.5, 4, 4, 8, 'marble');
   k.go('run', -288, w, -415);

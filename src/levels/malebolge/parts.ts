@@ -18,9 +18,9 @@ export class Build extends Kit {
   step(x: number, top: number, z: number, w = 3, d = 3, h = 14, skin = 'rock', mode: RouteMode = 'run') { const deep = h > 3; this.slab(x, top, z, w, d, deep ? Math.max(h, top - this.low) : h, { skin, climb: deep }); this.go(mode, x, top, z); }
   /** Floor of the ditch being built. Every stepping stone stands on it and can be climbed, so that a fall costs time and never the way on. */
   low = 0;
-  /** A stone that lies under the mist until trigger `on`, then comes up to its place. Fired in groups by `rise`. */
+  /** A stone that lies under the mist, too deep to be a road, until trigger `on`, then comes up to its place. Fired in groups by `rise`. */
   private sunk: string[] = [];
-  sleeper(x: number, top: number, z: number, w = 3, d = 3) { const s = this.slab(x, top - 13, z, w, d, 3, { skin: 'masonry' }); this.sunk.push(this.mover(s, [at(0, 0, 0), at(0, 13, 0)], { id: `sleep${this.movers.length}`, mode: 'once', speed: 8, off: true }).id); }
+  sleeper(x: number, top: number, z: number, w = 3, d = 3) { const s = this.slab(x, top - 23, z, w, d, 3, { skin: 'masonry' }); this.sunk.push(this.mover(s, [at(0, 0, 0), at(0, 23, 0)], { id: `sleep${this.movers.length}`, mode: 'once', speed: 14, off: true }).id); }
   /** Raises every stone laid since the last call, once the player is inside the zone (and `after` and `cleared` hold). The route waits for them at p. */
   rise(id: string, p: V3, w: number, d: number, o: Partial<Trigger> = {}, more: Trigger['actions'] = []) {
     this.triggers.push({ id, zone: zone(p.x, p.y + 1.5, p.z, w, 4, d), ...o, actions: [...this.sunk.map(m => ({ do: 'switch', id: m, on: true } as const)), ...more] }, { id: id + '-up', after: id, delay: 1.7, actions: [] }); this.sunk = [];
@@ -32,9 +32,9 @@ export class Build extends Kit {
     LIES.push([x + this.dx, top, z, w, d]); this.lie(x, top, z, w, d, 1.2, { id: lieId(x + this.dx, z), skin: plain ? 'rock' : 'marble', hidden: true, delay }); this.prop(plain ? 'malebolge:lie-plain' : 'malebolge:lie', x, top, z);
   }
   /** A stone the thieves can move: true or false now, and the other after `steal`. Nothing to see but by sense. */
-  stolen(x: number, top: number, z: number, real: boolean, w = 3, d = 3) {
+  stolen(x: number, top: number, z: number, real: boolean, climb = false, w = 3, d = 3) {
     const id = `true:${x + this.dx}:${z}`; this.falseStone(x, top, z, w, d, true); if (real) this.solids.at(-1)!.off = true;
-    this.slab(x, top, z, w, d, Math.max(14, top - this.low), { id, hidden: true, off: !real }); STOLEN.push([id, x + this.dx, top, z, w, d]);
+    this.slab(x, top, z, w, d, Math.max(14, top - this.low), { id, hidden: true, off: !real, climb }); STOLEN.push([id, x + this.dx, top, z, w, d]);
   }
   /** Actions that make a stolen stone true or false. */
   steal(x: number, z: number, real: boolean) { return [{ do: 'switch', id: `true:${x + this.dx}:${z}`, on: real }, { do: 'switch', id: lieId(x + this.dx, z), on: !real }] as const; }

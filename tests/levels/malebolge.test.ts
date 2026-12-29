@@ -94,4 +94,17 @@ describe('malebolge', () => {
     const w = DITCHES[9].floor; expect(LIES.some(([x, y, z]) => x === -280 && y === w + 6 && z === -417)).toBe(true);
     expect(walk(go([-280, w, -417], [-285.5, w - 5, -414.5], [-279, w - 9.5, -406.5], [-276, w - 9.5, -409.6], [-276, w - 9.5, -413], [-272.6, w - 9.5, -413.6], [-272.6, w, -411.3, 'climb'], [-283, w, -410.2], [-288.5, w, -408]))).toMatchObject({ ok: true });
   });
+  // A critic found these: hold sprint, tap jump, and see nothing of the set piece.
+  it('cannot be rushed past its set pieces', () => {
+    const rush = (from: V3, gone: (p: V3) => boolean, secs = 14) => {
+      for (let a = -60; a <= 60; a += 7.5) for (const tap of [18, 31]) { const s = new Sim({ ...malebolge, spawn: from, guardians: [] }, 1), mx = Math.sin(a * Math.PI / 180), mz = -Math.cos(a * Math.PI / 180);
+        for (let n = 0; n < secs * 60; n++) { if (s.cutscene) { s.endCutscene(); continue; } s.step({ mx, mz, sprint: true, jump: n % tap < 2, attack: false, parry: false, dodge: false, interact: false, sense: false }); if (s.player.state === 'dead') break; if (s.player.state === 'ground' && gone(s.player.p)) return `${a} ${tap} ${JSON.stringify(s.player.p)}`; } }
+      return '';
+    };
+    expect(rush(at(31, -12, -131), p => p.z < -168.5 && p.y > -17), 'diviners').toBe('');
+    expect(rush(at(-328, -32, -353), p => p.z < -388.5 && p.y > -37), 'the ninth floor').toBe('');
+    expect(rush(at(-277.6, -41, -404.4), p => p.x < -286 && p.y > -51 && p.z < -420), 'the coins').toBe('');
+    expect(rush(at(0, 0, -2), p => p.z < -38 && p.y > -5), 'the high road of the first ditch, which is meant to be quick').not.toBe('');
+  }, 60_000);
+  it('gives no mover the name of its solid, or a death would hide what it moves', () => { for (const m of malebolge.movers) expect(m.id).not.toBe(m.solid); });
 });
