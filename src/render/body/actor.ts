@@ -1,5 +1,6 @@
 import { Color, Group, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import type { Enemy, Player } from '../../sim/sim.ts';
+import type { Carry } from '../../sim/guardians/types.ts';
 import type { Pose as PoseName } from '../../story/types.ts';
 import { T } from '../../sim/tuning.ts';
 import { angDiff } from '../../sim/math.ts';
@@ -17,6 +18,7 @@ import { AWE_CUTS } from './deaths.ts';
 import { GRAPPLE_CUTS } from './grapple.ts';
 import { GUARD, HERO_CUTS, READY } from './herocuts.ts';
 import type { Motion } from './motion.ts';
+import { RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { ready, type BodyId } from '../assets/index.ts';
 import { Skin, type Reach } from './skin.ts';
@@ -105,7 +107,7 @@ export class Actor {
   private gait: Gait | null = null; private steps: Gait = { who: 'hero', x: 0, z: 0, arms: 0, roll: 0, pitch: 0, gaze: 0, drop: 0, stand: null }; private going = false; private asleep = false; private brake = 0; private dash = 0; private cold = 0;
   private wear(floor: number) {
     const S = this.skin!, buzz = this.shiver && this.buzz < 0.25 ? (Math.floor(this.buzz * 120) & 1 ? 1 : -1) * 0.012 : 0; if (S.flash > 0) S.flash = Math.max(0, S.flash - this.live * 9); if (this.fresh) S.reset(); const wd = this.def.wind; this.wind.set(0.5 + this.gx + (wd?.[0] ?? 0), 0, 0.25 + this.gz + (wd?.[2] ?? 0));
-    S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : null, this.gait); this.skip ^= 1;
+    S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : this.bear, this.gait); this.skip ^= 1;
   }
   private idle: Cue | null = null; private dt = 0; private named = 0; private over1 = 0;
   /** If the clip on show is about to end, the feet go on from where it had them. */
@@ -114,7 +116,9 @@ export class Actor {
   private toLocal(x: number, y: number, z: number, o: Pose, i: number) { const w = this.w, dx = (x - w.x) / w.s, dz = (z - w.z) / w.s; o[i] = dx * w.cos - dz * w.sin; o[i + 1] = (y - w.y) / w.s; o[i + 2] = dx * w.sin + dz * w.cos; }
   /** Absorb teleports and snaps in the simulation so the visible body stays continuous. */
   private begin(dt: number, st: string) {
-    const r = this.root, p = r.position, yaw = r.rotation.y, L = this.last; let dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z; const jump = Math.hypot(dx, dy, dz);
+    const r = this.root, p = r.position, yaw = r.rotation.y, L = this.last; let dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z; let jump = Math.hypot(dx, dy, dz);
+    // Carried on a giant he is put from hold to hold at once: he is seen to throw himself across.
+    if (this.aboard && !this.fresh && jump > 0.7 && jump < 7) { this.ox -= dx * 0.92; this.oy -= dy * 0.92; this.oz -= dz * 0.92; jump = 0; }
     if (this.fresh || jump > (L.st === 'finish' && st !== L.st ? 0.35 : 3) * Math.max(1, this.w.s)) { this.fresh = true; this.yo = this.ox = this.oy = this.oz = this.vx = this.vz = this.lx = this.lz = this.ux = this.uz = this.sq = this.sv = this.tr = 0; dx = dy = dz = 0; this.inert.first = true; for (const c of this.cloth) c.reset(); }
     else {
       const d = angDiff(yaw, L.yaw), m = 18 * dt + 0.02; if (Math.abs(d) > m) this.yo -= d - Math.sign(d) * m;
@@ -215,7 +219,7 @@ export class Actor {
   // --- Dante --------------------------------------------------------------------
   player(p: Player, dt: number) {
     const L = this.last, o = this.o, w = this.w, was = L.st, st = p.state, fresh = this.fresh, H = HERO, at = this.root.position;
-    H.on = true; H.x = at.x; H.y = at.y; H.z = at.z; H.thrust = p.move?.kind === 'takedown' ? Math.max(0, p.move.dur * 0.82 - p.t) : 0; const foe = H.next; H.next = H.foe; H.foe = foe; H.next.d = Infinity; if (DUEL.grip.news > 0) DUEL.grip.news--; this.follow(p.climb?.s ?? p.on); this.sink += ((p.sink || 0) * 1.4 - this.sink) * clamp(dt * 8); this.begin(dt, st); DUEL.bout = p.fin ? { id: p.fin.id, foe: p.fin.foe, t: p.t } : null; const now = this.fresh, had = this.cue; let cue = this.hero.read(p, dt, DUEL.clash); if (cue && st === 'ground' && cue.id !== 'hero/hurl' && Math.hypot(p.vel.x, p.vel.z) > 1.5) cue = null; this.cue = cue; this.clock(dt, p.still > 0); this.cold = p.cold || 0; this.idle = cue ? null : this.roam('hero', st, dt, p.t, !!p.lock); if (cue) this.gait = null; this.hand(); this.deep = this.shiver = false; const enter = now || was !== st || p.t < L.t - 1e-4 || (p.move?.kind ?? '') !== L.kind;
+    H.on = true; H.x = at.x; H.y = at.y; H.z = at.z; H.thrust = p.move?.kind === 'takedown' ? Math.max(0, p.move.dur * 0.82 - p.t) : 0; const foe = H.next; H.next = H.foe; H.foe = foe; H.next.d = Infinity; if (DUEL.grip.news > 0) DUEL.grip.news--; this.follow(p.climb?.s ?? p.on); this.sink += ((p.sink || 0) * 1.4 - this.sink) * clamp(dt * 8); this.aboard = st === 'move' && !!SADDLE.now && (p.move?.dur ?? 0) > 1e8; this.begin(dt, st); DUEL.bout = p.fin ? { id: p.fin.id, foe: p.fin.foe, t: p.t } : null; const now = this.fresh, had = this.cue; let cue = this.hero.read(p, dt, DUEL.clash); if (cue && st === 'ground' && cue.id !== 'hero/hurl' && Math.hypot(p.vel.x, p.vel.z) > 1.5) cue = null; this.cue = cue; this.clock(dt, p.still > 0); this.cold = p.cold || 0; this.idle = cue ? null : this.roam('hero', st, dt, p.t, !!p.lock); if (cue) this.gait = null; this.hand(); this.deep = this.shiver = false; const enter = now || was !== st || p.t < L.t - 1e-4 || (p.move?.kind ?? '') !== L.kind;
     this.fight = Math.max(0, this.fight - dt * (p.state === 'ground' && Math.hypot(p.vel.x, p.vel.z) > 6 ? 3 : 1)); this.over = Math.max(0, this.over - dt); if (p.hand?.element === 'foe' || st === 'attack' || st === 'parry' || st === 'guard' || st === 'finish' || cue) this.fight = 3.5; if (st === 'climb' || st === 'dive' || st === 'dead' || st === 'move' && p.move?.kind !== 'takedown') this.fight = 0;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), lvx = p.vel.x * c - p.vel.z * s, lvz = p.vel.x * s + p.vel.z * c, hsp = Math.hypot(lvx, lvz), moving = st === 'move' || st === 'dive' || st === 'climb'; this.vel(moving ? 0 : p.vel.x, moving ? 0 : p.vel.z, dt);
     if (enter) {
@@ -229,9 +233,11 @@ export class Actor {
     if (cue?.fresh && !now && st === 'hurt' && this.skin && p.pain) { const [x, z] = FROM[p.pain.side], w = this.w; this.skin.hurt(x * w.cos + z * w.sin, -x * w.sin + z * w.cos, p.pain.way, 0.85 * ampOf(p.pain.react, false), w); }
     if (cue?.fresh && !now) this.inert.cut(HALF(cue.id)); else if (!cue && had) this.inert.cut(st === 'dodge' ? 0.045 : 0.1); if (!cue && st !== 'air' && st !== 'move') this.plant();
     this.drawn += ((this.fight > 0 || p.move?.kind === 'takedown' ? 1 : 0) - this.drawn) * clamp(dt * (this.fight > 0 || p.move ? 30 : 9)); if (fresh) this.drawn = this.fight > 0 ? 1 : 0;
+    const seat = this.aboard && SADDLE.now ? this.mount(SADDLE.now, dt) : null; if (seat) { this.fight = 3.5; this.drawn = 1; }
     let floor = w.y, grounded = true; const u = p.move ? clamp(p.t / p.move.dur) : 0;
     const m = cue && (HERO_CUTS[cue.id] ?? FINISH_CUTS[cue.id] ?? QUICK_CUTS[cue.id] ?? GRAPPLE_CUTS[cue.id]);
-    if (cue && m) {
+    if (seat) { this.saddle(o, seat, SADDLE.now!, dt); grounded = !!seat.foot; floor = seat.foot ? w.y : -1e6; }
+    else if (cue && m) {
       const wait = cue.id === 'hero/guard'; if (cue.id === 'hero/hang') floor = -1e6; grounded = this.play(m, cue, dt, READY, wait); if (wait) this.breathe(o, 0.8); if (st === 'hurt' && cue.dur > 1 && cue.t > 0.8) this.furl = 0.2;
       // Weight held at the top of a heavy: he sinks into it and it trembles.
       if (cue.gather) { const q = cue.gather; o[1] -= 0.05 * ease(q); o[7] -= 0.12 * ease(q); o[16] += Math.sin(this.time * 41) * 0.006 * q; o[30] += Math.sin(this.time * 37) * 0.02 * q; }
@@ -252,8 +258,31 @@ export class Actor {
         if (this.sink > 0.1) { const m = clamp(this.sink); o[12] = mix(o[12], -0.55, m); o[13] = mix(o[13], 1.52, m); o[15] = mix(o[15], 0.55, m); o[16] = mix(o[16], 1.56, m); o[6] += Math.sin(this.time * 3.1) * 0.1 * m; } attach(this.k, o);
       }
     }
-    const cl = p.climb; this.gx = p.inWind ? 7 : 0; this.gz = 0; if (cl) { this.gx *= cl.nz; }
+    if (!seat) this.beat = ''; const cl = p.climb; this.gx = p.inWind ? 7 : 0; this.gz = 0; if (cl) { this.gx *= cl.nz; } if (seat) { this.gx = clamp(-this.sx * 0.9, -14, 14); this.gz = clamp(-this.sz * 0.9, -14, 14); }
     this.left(p, dt); this.finish(dt, floor, grounded); L.st = st; L.t = p.t; L.vy = p.vel.y; L.kind = p.move?.kind ?? '';
+  }
+  // --- on the body of a giant ---
+  /** A guardian has him and says what he is doing. */ private aboard = false; private beat = ''; private again = 0; private sx = 0; private sz = 0; private seatAt = new Vector3();
+  /** The beat being played. A second one of the same name comes from the other side, where there is one. */
+  private mount(c: Carry, dt: number): Act | null {
+    const a = this.root.position, key = `${c.id}|${c.dur}`; if (this.beat === '') { this.again = 0; this.seatAt.copy(a); this.sx = this.sz = 0; }
+    if (dt > 0) { const k = 1 - Math.exp(-dt * 7); this.sx += (clamp((a.x - this.seatAt.x) / dt, -20, 20) - this.sx) * k; this.sz += (clamp((a.z - this.seatAt.z) / dt, -20, 20) - this.sz) * k; } this.seatAt.copy(a);
+    const waited = this.waited; this.waited = c.waits; if (key !== this.beat || c.waits && !waited && c.id !== 'held') { this.again = key === this.beat ? this.again + 1 : 0; this.beat = key; this.inert.cut(0.09); }
+    return RIDE_CUTS[this.again % 2 ? c.id + '2' : c.id] ?? RIDE_CUTS[c.id] ?? null;
+  }
+  private waited = false;
+  private saddle(o: Pose, a: Act, c: Carry, dt: number) {
+    const t = a.loop ? c.t % a.loop : c.waits ? 0 : Math.min(c.t * a.m.dur / Math.max(0.05, c.dur), a.m.dur), T = this.time; a.m.sample(t, o, this.k); this.deep = a.m.deep; this.loose = true;
+    if (a.run) {
+      // Flat out, on the same stride as over any ground; the climb is in the lean.
+      const w = this.w; this.vx = -w.sin * a.run; this.vz = -w.cos * a.run; if (this.skin) { Object.assign(this.steps, { who: 'hero', x: 0, z: -a.run, arms: 0, roll: Math.sin(T * 5) * 0.08, pitch: -0.1 - 0.3 * clamp(SADDLE.slope, 0, 0.9), gaze: 0, drop: 0.03, stand: null }); this.gait = this.steps; }
+      write(o, GUARD); this.stride(o, dt, READY, 1); attach(this.k, o); return;
+    }
+    // Held wound up, he is not still: the giant throws him about, and the breath goes in and out.
+    const s = a.sway ?? 0, x = Math.sin(T * 5.1) * 0.6 + Math.sin(T * 8.7 + 1) * 0.4, z = Math.sin(T * 4.3 + 2) * 0.6 + Math.sin(T * 9.9) * 0.4, side = clamp((this.sx * this.w.cos - this.sz * this.w.sin) * 0.018, -0.3, 0.3); o[5] += s * x + side * (s ? 1 : 0); o[3] += s * 0.6 * z; o[8] -= (s * x + side * (s ? 1 : 0)) * 0.6; o[0] += s * 0.4 * x; if (s) o[1] += Math.sin(T * 6.2) * 0.1 * s;
+    if (c.waits) { const b = Math.sin(T * 7.5); o[6] += b * 0.03; o[13] += b * 0.012; o[16] += b * 0.012; }
+    const e = a.strain; if (e && t >= e[0] && t < e[1]) { const q = e[2] * ease((t - e[0]) / 0.15 + 0.3), n = Math.sin(T * 61) + Math.sin(T * 47); o[16] += n * q; o[13] += n * q; o[8] += n * q * 1.5; o[9] += Math.sin(T * 53) * q * 2; o[1] += n * q * 0.3; }
+    if (a.foot) for (const f of [19, 22]) { const up = clamp(SADDLE.slope, -0.7, 0.8) * -o[f + 1]; o[f] += up; }
   }
   /** The left arm, laid over whatever legs and sword are doing: a power held in it, or a palm raised over a soul that kneels. */
   private left(p: Player, dt: number) {
@@ -277,6 +306,7 @@ export class Actor {
     else { A.want = 0; A.rate = A.palm === 'down' && A.id === 'hero/name' ? 5 : 11; }
     A.w += (A.want - A.w) * (1 - Math.exp(-this.live * A.rate)); if (A.w < 0.002) A.w = 0; if (this.skin || !A.w) return; const o = this.o, k = A.w; o[7] += A.twist * k; o[6] += A.lean * k; o[10] -= A.twist * k; o[P.two] *= 1 - k; o[12] = mix(o[12], A.x, k); o[13] = mix(o[13], A.y, k); o[14] = mix(o[14], A.z, k); o[P.curl[0]] = mix(o[P.curl[0]], A.curl, k);
   }
+  /** What a foe does with its left arm, whatever the rest of it is doing. Set from outside. */ bear: Reach | null = null;
   private phase = ''; private arm: Reach = { w: 0, want: 0, rate: 10, x: 0, y: 0, z: 0, palm: 'up', curl: 0, twist: 0, lean: 0, id: '', t: 0 }; private tmp = new Float32Array(3);
   private air(o: Pose, p: Player, hsp: number) {
     const vy = p.vel.y, long = ease((hsp - 2) / 4), up = ease((vy + 4.5) / 10), fall = ease((-vy - 11) / 8), fl = Math.sin(this.time * 13), left = this.feet.phase < 0.5, sg = left ? 1 : -1; write(o, REST);
