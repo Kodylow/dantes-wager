@@ -1,6 +1,6 @@
 /** Lucifer in pieces that move, for the fight (docs/LUCIFER.md). Carved by limbs() in tools/places/judecca.py. Whoever drives him turns the joints; nothing here moves by itself.
  *  The heads, with their jaws and the light in his brow, are in carved.ts (`headStuff`). */
-import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, Quaternion, Vector3, type Material, type Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { FACES, hideStuff, mien, type Mien } from './carved.ts';
@@ -11,6 +11,8 @@ interface Joint { from?: string; at: P; rest?: P; /** Where the piece was carved
 const W: P = [-34, 9, 146], E: P = [-62, 17, 66], S: P = [-50, 40, 8], less = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 /** Joint of each finger on the palm, thumb first, and the length of its first bone. */
 const KNUCKLES: [P, number][] = [[[-7.2, 6.8, 1.6], 7.4], [[-4.9, 14.2, -0.3], 8.4], [[-1.6, 15.2, -0.6], 9.4], [[1.8, 14.6, -0.4], 8.8], [[4.9, 13, 0.2], 6.8]];
+/** Which way the two bones of the thumb lie in a fist, in the axes of the palm. */
+const THUMB: [P, P] = [[-0.12, 0.2, 0.97], [0.94, 0.22, 0.24]];
 export const JOINTS: Record<string, Joint> = {
   torso: { at: [0, 0, 0] },
   'laid-upper': { at: S, carved: S }, 'laid-forearm': { from: 'laid-upper', at: less(E, S), carved: E }, 'laid-hand': { from: 'laid-forearm', at: less(W, E), carved: W },
@@ -25,7 +27,10 @@ export interface Limbs {
 export function limbs(stuff: Material = hideStuff({ moving: true })): Limbs {
   const root = new Group(), joints: Record<string, Group> = {};
   for (const [name, j] of Object.entries(JOINTS)) { const g = new Group(); g.name = name; g.position.set(...j.at); if (j.rest) g.rotation.set(...j.rest); (j.from ? joints[j.from] : root).add(g); joints[name] = g; }
-  const curl = (k: number) => { for (let i = 0; i < 5; i++) { joints[`free-${i}a`].rotation.x = 0.08 + k * (i ? 1.35 : 0.55); joints[`free-${i}b`].rotation.x = 0.12 + k * (i ? 1.6 : 0.9); } }; curl(0.15);
+  // The thumb does not turn on one axis: from standing off the palm it swings round, and lies across the fingers.
+  const rest = new Quaternion().setFromEuler(new Euler(0.08, ...(JOINTS['free-0a'].rest!.slice(1) as [number, number]))), shut = new Quaternion(), along = new Vector3(...THUMB[0]).normalize(), over = new Vector3(...THUMB[1]).normalize(), bend = along.angleTo(over);
+  const z = over.clone().addScaledVector(along, -over.dot(along)).normalize(); shut.setFromRotationMatrix(new Matrix4().makeBasis(along.clone().cross(z), along, z));
+  const curl = (k: number) => { joints['free-0a'].quaternion.slerpQuaternions(rest, shut, k); joints['free-0b'].rotation.x = 0.12 + k * (bend - 0.12); for (let i = 1; i < 5; i++) { joints[`free-${i}a`].rotation.x = 0.08 + k * 1.35; joints[`free-${i}b`].rotation.x = 0.12 + k * 1.6; } }; curl(0.15);
   const ready = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('assets/places/dis/limbs.glb').then(g => {
     g.scene.updateMatrixWorld(true); const all: Mesh[] = []; g.scene.traverse((o: Object3D) => { if ((o as Mesh).isMesh) all.push(o as Mesh); });
     for (const o of all) { const j = JOINTS[o.name]; if (!j) { console.error('limbs: a piece without a joint', o.name); continue; } const k = new Mesh(loose(o), stuff); k.name = o.name; k.receiveShadow = true; if (j.carved) k.position.set(-j.carved[0], -j.carved[1], -j.carved[2]); joints[o.name].add(k); }
