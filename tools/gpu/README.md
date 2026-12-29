@@ -1,0 +1,23 @@
+# On a real graphics card
+The playtest lab draws in software, so it cannot judge speed or WebGPU. This does.
+
+```
+node tools/gpu/run.mjs arena,elements                 # needs a machine with a graphics card; opens a browser window on Mac and Windows
+node tools/gpu/run.mjs lust --channel chrome          # the Chrome that is installed, instead of Playwright's Chromium
+node tools/gpu/run.mjs arena --software --points 1    # only checks that the tool works; its numbers mean nothing
+```
+It needs Playwright: `npm install --no-save --no-package-lock playwright && npx playwright install chromium`.
+
+For each level, in WebGPU and in WebGL, the bot plays to four route points. At each it measures, takes a still and films six seconds. Open `shots/gpu/index.html`.
+
+| Figure | Meaning |
+|---|---|
+| fps | at the screen's own pace, so never above the screen's rate |
+| Frame ms | one frame from start to finished drawing, as fast as the card can go. The honest cost: under 16.7 is 60 a second |
+| CPU ms | the part spent in our own code and three.js. When this is close to Frame ms, the card is not what is slow |
+| Hitches | frames over 50 ms, often a shader being built the first time it is seen |
+
+**Without a card of your own:** put the label `graphics card` on a pull request. GitHub plays the levels it touches on a Mac with an Apple chip and puts the table in the run's summary. The Macs are virtual and shared: trust them for "does WebGPU work", for errors and for comparing two builds, not for what a player's computer will reach. To run it again after a change, take the label off and put it back.
+
+## Shaders built during play
+`node tools/gpu/variants.mjs <level>` plays the route in software and lists every shader built after loading, with the lights that came or went. There should be none. `Game.warm` draws everything once behind the loading cover, and `src/render/steady.ts` keeps hidden lights in the count. What can still break it: a material, mesh or light made after the level has loaded. Make it at load and hide it.

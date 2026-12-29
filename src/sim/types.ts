@@ -129,6 +129,8 @@ export interface RoutePoint { p: V3; mode: RouteMode; r?: number; on?: string; u
 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
 export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number }
+/** Standing here with the view at rest, the camera turns to look at `at`, once the player stops steering it. Only in front: it never whips round. `after`: nothing to see before then. The first that fits wins. */
+export interface View { id: string; zone: Zone; at: V3; after?: string }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood;
   spawn: V3; yaw: number; killY: number; ire: boolean;
@@ -136,7 +138,7 @@ export interface Level {
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
-  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
+  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[];
   /** Elements that are there to be turned, and what he has been given by now. */
   wells?: Well[]; gifts?: Gifts;
   /** Drawn from scans and baked light instead of boxes: see docs/PLACES.md. */ place?: 'arena';

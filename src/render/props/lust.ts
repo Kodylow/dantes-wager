@@ -4,7 +4,7 @@ import { SCENES } from '../../story/index.ts';
 import { SUMMIT } from '../../levels/lust/plan.ts';
 import { minos, tail } from './lust/minos.ts';
 import { book, funnel, halo, hall, seen as cut, spires, words } from './lust/place.ts';
-import { bodies, flow, flung, gust, gusts, idle, queue, rain, river } from './lust/shades.ts';
+import { flow, flung, gust, gusts, idle, queue, rain, river } from './lust/shades.ts';
 import { gaze, restless } from './lust/watch.ts';
 import { winds } from './lust/wind.ts';
 import { ruin, stair, stone, teeth } from './lust/stone.ts';
@@ -18,9 +18,9 @@ const SET: Record<string, number> = { 'lust-minos': -94, 'lust-judged': -114 }, 
 let pace = 1, light: PointLight | null = null;
 const storm: Tick = (time, dt, sim, scene) => {
   idle.value = time; gust.value = scene ? time : sim.time;
-  const P = sim.player.p, z = scene ? SET[scene.id] ?? -216 : P.z, high = scene ? !['lust-storm', 'lust-semiramis', 'lust-judged'].includes(scene.id) : P.y > 22;
-  for (const q of seen) q.o.visible = z < q.near && z > q.far; const near = z < -206; bodies.low.forEach((o, i) => o.visible = !high && (i > 2 || near)); bodies.high.forEach((o, i) => o.visible = high || i > 2 && !near);
-  const talk = scene?.id === 'lust-francesca' || scene?.id === 'lust-book'; if (talk && (scene.id === 'lust-book' || scene.shot > 1)) bodies.high.slice(0, 3).forEach(o => o.visible = false); if (light) light.intensity = talk ? 9 : 0;
+  const P = sim.player.p, z = scene ? SET[scene.id] ?? -216 : P.z;
+  for (const q of seen) q.o.visible = z < q.near && z > q.far;
+  const talk = scene?.id === 'lust-francesca' || scene?.id === 'lust-book'; if (light) light.intensity = talk ? 9 : 0;
   cut.value += ((!scene && sim.sensing && sim.seenScenes.has('lust-book') ? 1 : 0) - cut.value) * (1 - Math.exp(-dt * 2.4));
   const calm = !!scene && CALM.includes(scene.id), last = scene?.id === 'lust-book' && scene.shot === SCENES['lust-book'].shots.length - 1, fell = sim.seenScenes.has('lust-book');
   const up = P.y > SUMMIT.y - 1.5 && Math.hypot(P.x - SUMMIT.x, P.z - SUMMIT.z) < 14, want = last ? 2.6 : calm || up && !fell ? 0 : fell ? 1.6 : 1;
