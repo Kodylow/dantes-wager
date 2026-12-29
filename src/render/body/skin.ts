@@ -3,10 +3,12 @@
  *
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
-import { BoxGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
+import { BoxGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
 import { attribute, float, mx_noise_float, normalView, positionViewDirection, smoothstep, time, uniform, vec3 } from 'three/tsl';
 import { clipIds, makeRig, marksOf, type BodyId, type Marks, type Rig } from '../assets/index.ts';
 import type { Cue } from './cue.ts';
+import { Wounds, type Jar } from './wound.ts';
+import type { Way } from '../../sim/combat/moves.ts';
 import { clockOf, mixOf, PARTS, type Cycle, type Gait } from './gait.ts';
 import type { Frame } from './cloth.ts';
 import type { Look } from './material.ts';
@@ -21,23 +23,40 @@ const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
 /** Clips that go somewhere they should not after this moment are held here instead. */
-const LAST: Record<string, number> = { /* The rest of this one goes through the floor. */ 'umbra/deathR': 0.96, 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
+const LAST: Record<string, number> = { 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
+/** How a body dies: the moment of the recording to show at each moment of the game. A killed man there takes half a second to believe it; here the legs go at once. */
+const FALL: Record<string, [number[], number[]]> = {
+  'umbra/deathF': [[0, 0.09, 0.3, 0.48, 0.75], [0.66, 0.9, 1.3, 1.62, 2.0]], 'umbra/deathB': [[0, 0.08, 0.36, 0.56], [0.13, 0.27, 0.68, 0.94]], 'umbra/deathL': [[0, 0.1, 0.42, 0.65], [0.1, 0.3, 0.84, 1.12]],
+  'brute/deathF': [[0, 0.12, 0.5, 0.72, 1.0], [0.72, 0.98, 1.6, 2.1, 2.62]],
+};
+/** Two recordings played as one blow: which, and the share of the time between their contacts at which the second takes over. */
+const PAIRS: Record<string, [string, string, number]> = { 'brute/swipes': ['brute/sweep', 'brute/back', 0.32] };
+/** Moves whose trunk and arms are recorded and whose hips and legs are worked out. */
+const ABOVE: Record<string, string> = { 'brute/stamp': 'brute/shove' };
+/** The clip and the cue as that clip sees it: a pair is two blows, each with its own contact. */
+export function part(c: Cue, has: (id: string) => boolean): { id: string; cue: Cue } | null {
+  const p = PAIRS[c.id]; if (!p || c.hits.length < 2 || !has(p[0]) || !has(p[1])) return null; const over = c.hits[0] + (c.hits[1] - c.hits[0]) * p[2];
+  return c.t < over ? { id: p[0], cue: { ...c, hits: [c.hits[0]] } } : { id: p[1], cue: { ...c, t: c.t - over, dur: c.dur - over, hits: [c.hits[1] - over] } };
+}
 /** The part of a long clip that is shown, stretched over the whole of its cue: a man takes a second and a half to roll, the game gives him less than half of one. */
 const PART: Record<string, [number, number]> = { 'hero/roll': [0.36, 1.36], 'hero/dodgeF': [0.2, 0.95], 'hero/dodgeB': [0.12, 0.85], 'hero/dodgeL': [0.12, 0.9], 'hero/dodgeR': [0.12, 0.9], 'hero/stop': [0.45, 1.35], 'umbra/getup': [1.15, 2.45] };
 const SIDE: Record<string, string> = { front: 'F', back: 'B', left: 'L', right: 'R' };
 /** What the recordings call it. The brute reels and dies as the umbrae do, and has two of his blows from the hero. `nth`: which body asks, so that two that die together do not die alike. */
 export function named(id: string, nth = 0, has: (c: string) => boolean = c => marksOf(c) !== undefined): string | null {
-  if (has(id)) return id; const [who, what, side] = id.split('/'), s = SIDE[side ?? ''], w = who === 'brute' ? 'umbra' : who, of = (c: string) => has(c) ? c : null;
+  if (has(id)) return id; const [who, what, side] = id.split('/'), s = SIDE[side ?? ''], of = (c: string) => has(c) ? c : null;
   /* The blade is up from the first frame of the press; which way it turns the blow is known only at contact. */ if (id === 'hero/parry') return of('hero/guard');
-  if (id === 'brute/slam') return of('hero/heavy'); if (id === 'brute/swipes') return of('umbra/pair');
-  if (s && !id.includes('thrown') && (what === 'flinch' || what === 'stagger')) return of(`${w}/${what}${s}`); if (who === 'hero' || who === 'archer') return null;
-  // A clip of dying is called by the way the body falls.
-  if (what === 'death' && s) return of(`umbra/death${side === 'front' ? nth % 2 ? 'B' : 'F' : side === 'back' ? 'F' : s}`); if (id === `${who}/down/front`) return of('umbra/down'); if (what === 'getup' && !side || what === 'launch' || what === 'broken') return of(`umbra/${what}`); return null;
+  if (id === 'brute/slam') return of('brute/over'); if (id === 'brute/swipes') return of('umbra/pair');
+  const own = (c: string) => of(`${who}/${c}`) ?? of(`umbra/${c}`); if (s && !id.includes('thrown') && (what === 'flinch' || what === 'stagger')) return own(what + s); if (who === 'hero' || who === 'archer') return null;
+  // A clip of dying is called by the way the body falls. The one to the left was spoilt in the recording and goes through the floor: `mirrored` turns the other round.
+  if (what === 'death' && s) return who === 'brute' && (s === 'F' || s === 'B') ? own('deathF') : of(`umbra/death${s === 'F' ? nth % 3 ? 'B' : 'F' : s === 'B' ? 'F' : 'L'}`); if (id === `${who}/down/front`) return of('umbra/down'); if (what === 'getup' && !side || what === 'launch' || what === 'broken') return of(`umbra/${what}`); return null;
 }
+const LIES = [['Head', 0.11], ['Chest', 0.13], ['Spine1', 0.12], ['Hips', 0.12], ['LeftShin', 0.06], ['RightShin', 0.06], ['LeftArm', 0.07], ['RightArm', 0.07]] as const;
+const REEL = /\/(flinch|stagger)\//, EUL = new Euler();
 // --- when -----------------------------------------------------------------------
 /** The moment of a captured blow to show. A man winds up for longer than the game lets him, so the start of the clip is left out and not squeezed: the body is thrown into the wound pose while it blends in, then
  *  gathers slowly, whips through contact at the exact tick, and has the rest of the time to carry through at close to its own pace. */
 export function when(c: Cue, m: Marks, id = c.id): number {
+  const fall = FALL[id]; if (fall) { const [X, Y] = fall, n = X.length - 1; if (c.t >= X[n]) return Math.min(m.dur, Y[n] + (c.t - X[n]) * 1.3); let i = 0; while (c.t >= X[i + 1]) i++; return Y[i] + (Y[i + 1] - Y[i]) * (c.t - X[i]) / (X[i + 1] - X[i]); }
   const n = Math.min(c.hits.length, m.hit.length), part = PART[id]; if (!n && part) return part[0] + (part[1] - part[0]) * clamp(c.t / Math.max(0.05, c.dur)); if (!n && m.hit.length) return Math.min(LAST[id] ?? m.dur, m.hit[0] + c.t * clamp(m.dur / Math.max(0.05, c.dur), /death/.test(id) ? 1.35 : 1, 1.7)); if (!n) return m.loop ? c.t % m.dur : Math.min(m.dur, c.t * clamp(m.dur / Math.max(0.05, c.dur), 1, 1.7));
   const h0 = c.hits[0], first = m.hit[0], start = Math.max(0, first - h0 * 1.75);
   if (c.t < h0) { const u = c.t / h0, rate = (first - start) / h0, k = clamp(rate * 1.55, 0, 2.9) * h0 / (first - start || 1); /* leaves at 0.6 of the mean pace, arrives at 1.5 */ const s0 = 0.6; return start + (first - start) * ((u ** 3 - 2 * u * u + u) * s0 + (3 * u * u - 2 * u ** 3) + (u ** 3 - u * u) * k); }
@@ -74,13 +93,13 @@ const LEFT = ['Chest', 'Neck1', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftH
 // --- body -----------------------------------------------------------------------
 interface Part { o: Object3D; up: number; rest: Vector3 }
 interface Track { bone: number; at: { evaluate(t: number): ArrayLike<number> }; hips: boolean }
-interface Shoe { on: boolean; x: number; z: number; dx: number; dz: number }
+interface Shoe { on: boolean; x: number; z: number; dx: number; dz: number; /** 0 on the ground, or how far through a step. */ sw: number }
 export class Skin {
   readonly model = new Group(); readonly mesh: SkinnedMesh; /** The sword. Its own -Z runs to the point. */ readonly blade = new Group();
   /** Name of the clip on show, or '' when the body follows the procedural pose. */ playing = '';
   private id: BodyId; private rig: Rig; private parts: Part[] = []; private n = new Map<string, number>(); private q: Quaternion[] = []; private shown: Quaternion[] = []; private off: Quaternion[] = []; private gp: Vector3[] = []; private gq: Quaternion[] = [];
   private hips = new Vector3(); private hipsShown = new Vector3(); private hipsOff = new Vector3(); private age = 1; private span = 0.1; private first = true; private clips = new Map<string, Track[]>(); private fist: Quaternion[] = []; private open: Quaternion[] = [];
-  private shoe: Shoe[] = [0, 1].map(() => ({ on: false, x: 0, z: 0, dx: 0, dz: 0 })); private grip: { p: Vector3; q: Quaternion }[]; private len: { up: number; low: number; leg: number; ankle: number; thigh: number; shin: number }; private bindArm: Quaternion[]; private sheathQ = new Quaternion(); private under = LEFT.map(() => new Quaternion()); private look: SkinLook; private skip = 0; private wx = 0; private wz = 0; private cx = 0; private cz = 0;
+  private shoe: Shoe[] = [0, 1].map(() => ({ on: false, x: 0, z: 0, dx: 0, dz: 0, sw: 0 })); private grip: { p: Vector3; q: Quaternion }[]; private len: { up: number; low: number; leg: number; ankle: number; thigh: number; shin: number }; private bindArm: Quaternion[]; private sheathQ = new Quaternion(); private under = LEFT.map(() => new Quaternion()); private look: SkinLook; private skip = 0; private wx = 0; private wz = 0; private cx = 0; private cz = 0;
   constructor(id: BodyId, k: Skel, look: SkinLook, unit = 1, nth = 0) {
     this.id = id; this.look = look; this.unit = unit; this.nth = nth; const rig = this.rig = makeRig(id); this.model.add(rig.root); rig.root.updateMatrixWorld(true); let mesh!: SkinnedMesh; rig.root.traverse(o => { if (o instanceof SkinnedMesh) mesh = o; }); this.mesh = mesh;
     grain(mesh); mesh.material = skinMaterial(id, mesh.material as MeshStandardMaterial); mesh.userData.look = look; mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6); mesh.frustumCulled = true;
@@ -105,7 +124,7 @@ export class Skin {
   /** The clip that shows a cue, or null. */
   find(id: string) { let n = this.names.get(id); if (n === undefined) this.names.set(id, n = named(id, this.nth)); return n; }
   /** After a teleport, or when it comes back into sight. */
-  reset() { this.first = true; this.rig.reset(); for (const s of this.shoe) { s.on = false; s.dx = s.dz = 0; } }
+  reset() { this.first = true; this.rig.reset(); for (const s of this.shoe) { s.on = false; s.dx = s.dz = s.sw = 0; } this.trod = null; this.wounds.clear(); }
 
   // --- a captured moment ---
   private tracks(id: string) {
@@ -121,16 +140,26 @@ export class Skin {
     const s = SIDES[i], a = this.n.get(`${s}Leg`)!, b = this.n.get(`${s}Shin`)!, c = this.n.get(`${s}Foot`)!, root = this.gp[a].copy(this.parts[a].rest).applyQuaternion(this.gq[this.parts[a].up]).add(this.gp[this.parts[a].up]); pole.copy(knee);
     k.ik(root, at, this.len.thigh, this.len.shin, pole, mid, end); limbQuat(a1.copy(mid).sub(root), hinge, q1); this.set(a, q1, rot); limbQuat(a1.copy(end).sub(mid), hinge, q1); this.gp[b].copy(mid); this.set(b, q1, rot); this.gp[c].copy(end); this.set(c, foot, rot);
   }
-  /** Feet that the clip says are down stay where they came down, however far the sim carries the body over them. */
-  private plant(id: string, t: number, w: Frame, dt: number, k: Skel) {
-    const M = marksOf(id)!; this.fk(this.q, this.hips); for (let i = 0; i < 2; i++) {
-      const s = this.shoe[i], c = this.n.get(`${SIDES[i]}Foot`)!, p = this.gp[c], down = M.plant[i ? 'right' : 'left'].some(r => t >= r[0] - 0.02 && t <= r[1]), wx = w.x + (p.x * w.cos + p.z * w.sin) * w.s, wz = w.z + (-p.x * w.sin + p.z * w.cos) * w.s;
-      if (down) { if (!s.on) { s.on = true; s.x = wx + s.dx; s.z = wz + s.dz; } s.dx = s.x - wx; s.dz = s.z - wz; const l = Math.hypot(s.dx, s.dz), max = 0.34; if (l > max) { s.dx *= max / l; s.dz *= max / l; s.x = wx + s.dx; s.z = wz + s.dz; } } else { s.on = false; const e = Math.exp(-dt * 13); s.dx *= e; s.dz *= e; }
+  /** Where the feet were last seen, in the world: x and z of each. */ private trod: number[] | null = null; private px = 0; private pz = 0; private rush = 0;
+  /** Feet that bear weight stay where they are in the world, however far the sim carries the body over them, and when it has gone too far one of them steps after it. A body thrown forward faster than legs can follow is in the air until it lands. */
+  private plant(id: string, t: number, w: Frame, dt: number, k: Skel, begins: boolean) {
+    const M = marksOf(id)!, act = M.hit.length > 0 && !/death|down|launch|getup/.test(id), low = this.len.ankle * 1.3; this.fk(this.q, this.hips); const vx = dt > 0 ? (w.x - this.px) / dt : 0, vz = dt > 0 ? (w.z - this.pz) / dt : 0, sp = Math.hypot(vx, vz); if (dt > 0) this.rush = sp < 25 ? sp : 0; const fast = this.rush > 4.8 * Math.sqrt(w.s);
+    for (let i = 0; i < 2; i++) {
+      const s = this.shoe[i], u = this.shoe[1 - i], c = this.n.get(`${SIDES[i]}Foot`)!, p = this.gp[c], left = (i === 0) !== this.mirror, down = M.plant[left ? 'left' : 'right'].some(r => t >= r[0] - 0.02 && t <= r[1]) || act && p.y < low, wx = w.x + (p.x * w.cos + p.z * w.sin) * w.s, wz = w.z + (-p.x * w.sin + p.z * w.cos) * w.s;
+      // The blow begins from the feet as they stand, so that getting to where it wants them is a step.
+      if (begins && act && this.trod) { s.dx = this.trod[i * 2] - wx; s.dz = this.trod[i * 2 + 1] - wz; const l = Math.hypot(s.dx, s.dz); if (l > 0.7) { s.dx *= 0.7 / l; s.dz *= 0.7 / l; } s.on = false; s.sw = 0; }
+      if (s.sw > 0) { s.sw += dt / 0.16; if (fast) s.sw = Math.min(s.sw, 0.6); const e = 1 - Math.exp(-dt * 22), lead = fast ? 0 : 0.05; s.dx += (vx * lead - s.dx) * e; s.dz += (vz * lead - s.dz) * e; if (s.sw >= 1) { s.sw = 0; s.on = down; s.x = wx + s.dx; s.z = wz + s.dz; } }
+      else if (down && !s.on && fast && act && !begins) s.sw = 0.5;
+      else if (down) {
+        if (!s.on) { s.on = true; s.x = wx + s.dx; s.z = wz + s.dz; } s.dx = s.x - wx; s.dz = s.z - wz; const l = Math.hypot(s.dx, s.dz), far = act ? 0.8 : 0.34;
+        if (act && dt > 0 && (fast && l > 0.1 || l > 0.5 || l > 0.17 && (u.sw === 0 || u.sw > 0.7))) { s.sw = 0.14; s.on = false; } if (l > far) { s.dx *= far / l; s.dz *= far / l; s.x = wx + s.dx; s.z = wz + s.dz; }
+      } else { s.on = false; const e = Math.exp(-dt * 13); s.dx *= e; s.dz *= e; }
     }
+    this.px = w.x; this.pz = w.z;
     // Hips go half way with the feet, so that a long step is taken by the whole body and not by one knee.
     const [l, r] = this.shoe, bx = (l.dx + r.dx) * 0.25, bz = (l.dz + r.dz) * 0.25, body = (x: number, z: number, o: Vector3) => o.set((x * w.cos - z * w.sin) / w.s, 0, (x * w.sin + z * w.cos) / w.s); body(bx, bz, a1); this.hips.add(a1); this.fk(this.q, this.hips);
     for (let i = 0; i < 2; i++) {
-      const s = this.shoe[i], n = SIDES[i], h = this.n.get(`${n}Leg`)!, c = this.n.get(`${n}Foot`)!, at = body(s.dx - bx, s.dz - bz, new Vector3()).add(this.gp[c]), low = this.len.ankle * 0.9; if (at.y < low) at.y = low; else if (at.distanceToSquared(this.gp[c]) < 1e-6) continue;
+      const s = this.shoe[i], n = SIDES[i], h = this.n.get(`${n}Leg`)!, c = this.n.get(`${n}Foot`)!, at = body(s.dx - bx, s.dz - bz, new Vector3()).add(this.gp[c]), low = this.len.ankle * 0.9; if (at.y < low) at.y = low; if (s.sw > 0) at.y += Math.sin(Math.PI * Math.min(1, s.sw)) * 0.15 * this.hipsUp; else if (at.y > low && at.distanceToSquared(this.gp[c]) < 1e-6) continue;
       const kn = this.gp[this.n.get(`${n}Shin`)!].clone().sub(this.gp[h]), hinge = new Vector3(1, 0, 0).applyQuaternion(this.gq[h]), toe = this.n.get(`${n}ToeBase`)!, tq = this.q[toe].clone(); this.leg(i, at, this.q, k, kn, hinge, this.gq[c].clone()); this.q[toe].copy(tq);
     }
   }
@@ -217,14 +246,55 @@ export class Skin {
     for (const g of FINGERS) for (const j of [1, 2]) { const n = this.n.get(`Left${g}${j}`); if (n !== undefined) r[n].slerpQuaternions(this.open[n], this.fist[n], a.curl); } done();
   }
 
+  // --- wounds and weight ---
+  readonly wounds = new Wounds(); private bare: Quaternion[] = []; private bareHips = new Vector3(); private mirror = false; private then = 0; private when = 0; /** Which of the reelings this is, in a run of them. */ private turn = 0; private warm = 0; /** Seconds since his last blow. */ private idler = 9; private heft = false; private pairs: [number, number][] | null = null;
+  /** Called at each wound. `x`, `z`: which way it drives the body, in the world. */
+  hurt(x: number, z: number, way: Way, amp: number, w: Frame) { this.wounds.take(x * w.cos - z * w.sin, x * w.sin + z * w.cos, way, amp); this.turn++; }
+  private pick(c: Cue) { const id = this.find(c.id); return id === 'brute/staggerF' && this.turn > 1 && !(this.turn & 1) && this.has('umbra/staggerF') ? 'umbra/staggerF' : id; }
+  /** The pose just sampled, seen in a glass. The fingers stay as they were: the sword is still in the right hand. */
+  private flip() {
+    this.pairs ??= this.parts.flatMap((p, i) => { const l = p.o.name; if (!l.startsWith('Left') || FINGERS.some(f => l.startsWith('Left' + f))) return []; const j = this.n.get('Right' + l.slice(4)); return j === undefined ? [] : [[i, j] as [number, number]]; });
+    const Q = this.q; for (const [a, b] of this.pairs) { q1.copy(Q[a]); Q[a].copy(Q[b]); Q[b].copy(q1); } for (let i = 0; i < Q.length; i++) { const l = this.parts[i].o.name; if (FINGERS.some(f => l.slice(4).startsWith(f) || l.slice(5).startsWith(f))) continue; Q[i].set(Q[i].x, -Q[i].y, -Q[i].z, Q[i].w); } this.hips.x = -this.hips.x;
+  }
+  /** A body that has fallen lies on the ground, not in it. */
+  private bed() { this.fk(this.q, this.hips); let under = 0; for (const [n, r] of LIES) { const i = this.n.get(n); if (i !== undefined) under = Math.max(under, r * this.hipsUp - this.gp[i].y); } this.hips.y += under; }
+  /** A share of another clip laid into the pose just sampled. */
+  private stir(id: string, t: number, a: number) { if (!this.has(id)) return; const Q = this.q; while (this.sum.length < Q.length) this.sum.push(new Quaternion()); Q.forEach((q, i) => this.sum[i].copy(q)); a3.copy(this.hips); this.sample(id, t); Q.forEach((q, i) => q.slerpQuaternions(this.sum[i], q1.copy(q), a)); this.hips.lerpVectors(a3, this.hips, a); }
+  /** Trunk and arms of a recording over the hips and legs of the pose. */
+  private above(c: Cue, id: string) {
+    const Q = this.q, h = this.hips.clone(), sp1 = this.n.get('Spine1')!; while (this.pro.length < Q.length) this.pro.push(new Quaternion()); Q.forEach((q, i) => this.pro[i].copy(q)); const pel = this.gq[this.n.get('Hips')!].clone(); this.sample(id, when(c, marksOf(id)!, id)); this.fk(Q, this.hips); this.proSpine.copy(this.gq[sp1]);
+    const share = this.pro[sp1].clone(); this.lower.forEach(i => { if (i >= 0) Q[i].copy(this.pro[i]); }); this.hips.copy(h); /* Half of the stoop is the stamp's own. */ Q[sp1].copy(pel).invert().multiply(this.proSpine).slerp(share, 0.4);
+  }
+  /** Adds the answer to a wound, and the shift of weight into a blow, over feet that stay where they are but for the one that is lifted. */
+  private jarred(j: Jar | null, hy: number, hz: number, k: Skel) {
+    const Q = this.shown, U = this.hipsUp, i = (n: string) => this.n.get(n)!; this.fk(Q, this.hipsShown); const feet = SIDES.map(s => ({ at: this.gp[i(`${s}Foot`)].clone(), q: this.gq[i(`${s}Foot`)].clone(), knee: this.gp[i(`${s}Shin`)].clone().sub(this.gp[i(`${s}Leg`)]), hinge: new Vector3(1, 0, 0).applyQuaternion(this.gq[i(`${s}Leg`)]) })), stands = this.hipsShown.y > 0.5 * U;
+    const turn = (n: string, x: number, y: number, z: number) => { const a = this.n.get(n); if (a === undefined) return; const u = this.parts[a].up; /* About the body's own axes, whatever the bone's. */ q2.setFromEuler(EUL.set(x, y, z, 'YXZ')).multiply(this.gq[a]); this.gq[a].copy(q2); Q[a].copy(this.gq[u]).invert().multiply(q2); this.fk(Q, this.hipsShown); };
+    this.hipsShown.y += hy * U; this.hipsShown.z += hz * U;
+    if (j) {
+      const m = stands ? 1 : 0.55; if (stands) { this.hipsShown.x += j.hx * U; this.hipsShown.y += j.hy * U; this.hipsShown.z += j.hz * U; } this.fk(Q, this.hipsShown); if (stands) turn('Hips', j.bend * 0.2, j.twist * 0.25, j.roll * 0.25); turn('Spine2', j.bend * 0.4 * m, j.twist * 0.4 * m, j.roll * 0.4 * m); turn('Chest', j.bend * 0.4 * m, j.twist * 0.35 * m, j.roll * 0.35 * m); turn('Neck1', j.nod * 0.45 * m, j.turn * 0.4 * m, j.tilt * 0.45 * m); turn('Head', j.nod * 0.55 * m, j.turn * 0.6 * m, j.tilt * 0.55 * m);
+      turn('LeftArm', -j.bend * 0.5, 0, -j.fling * m); if (this.id !== 'brute') turn('RightArm', -j.bend * 0.4, 0, j.fling * 0.5 * m);
+    }
+    if (!stands) return; feet.forEach((f, s) => { const up = j ? j.lift[s] * U : 0; if (f.at.y > this.len.ankle * 2.6 && !up) return; f.at.y += up; if (up) f.q.premultiply(q1.setFromAxisAngle(X, -up * 2.4)); const toe = i(`${SIDES[s]}ToeBase`), tq = Q[toe].clone(); this.leg(s, f.at, Q, k, f.knee, f.hinge, f.q); Q[toe].copy(tq); });
+  }
+
   /** One frame. `cue`: what is asked for, or null. `dt`: seconds of the game for cloth and feet. `live`: seconds that go on in a hold, for blending. */
   show(k: Skel, o: Pose, w: Frame, cue: Cue | null, dt: number, live: number, wind: Vector3, floor: number, shiver: number, far = false, left: Reach | null = null, gait: Gait | null = null) {
     if (this.unit !== 1) w = { ...w, s: w.s / this.unit };
-    const was = this.playing, kneels = cue?.id.endsWith('/broken') && (cue.t < 0.62 || cue.dur - cue.t < 0.6), on = cue && !kneels && this.find(cue.id) || ''; let t = 0; if (on) { t = when(cue!, marksOf(on)!, on); this.sample(on, t); if (on !== was || cue!.fresh) for (const s of this.shoe) s.on = false; this.plant(on, t, w, dt, k); } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else this.follow(k, o);
-    const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || !!on && cue!.fresh;
-    const cold = this.first; if (this.first) { this.first = false; this.age = 1; } else if (cut) { this.age = 0; this.span = !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : /^hero\/(light|turn|dash|riposte)/.test(on) ? 0.075 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.hipsOff.copy(this.hipsShown).sub(this.hips); this.off.forEach((q, i) => { q.copy(this.shown[i]).multiply(q1.copy(this.q[i]).invert()); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); }); }
+    // The great one buckles, goes down on his axe and gets up off it, all with his own body; the lesser sink and rise by the pose.
+    const was = this.playing, broke = !!cue?.id.endsWith('/broken'), great = broke && this.id === 'brute' && this.has('brute/broken'), kneels = broke && !great && (cue!.t < 0.62 || cue!.dur - cue!.t < 0.6), two = cue && part(cue, id => this.has(id)), c = two ? two.cue : cue, on = cue && !kneels && (two ? two.id : great ? cue.t < 0.26 && this.has('brute/staggerF') ? 'brute/staggerF' : cue.dur - cue.t < 0.55 ? 'brute/idle' : 'brute/broken' : this.pick(cue)) || ''; let again = false;
+    if (on) {
+      const m = marksOf(on)!, r = REEL.test(cue!.id); again = on === was && cue!.t < this.then - 1e-4; const begins = on !== was || again; if (begins) this.mirror = /\/death\/right/.test(cue!.id) || this.id !== 'brute' && (r ? /[FB]$/.test(on) && !!(this.turn & 1) : /death[FB]$/.test(on) && !!(this.nth & 2)); this.then = cue!.t;
+      // One already reeling is caught part of the way through the next one.
+      this.when = when(c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0); this.sample(on, Math.min(m.dur, this.when)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', this.when, 0.4); if (this.mirror) this.flip(); if (/death|down|launch/.test(on)) this.bed(); if (r) this.warm = 0.9; this.plant(on, this.when, w, dt, k, begins);
+    } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
+    if (!on || !REEL.test(cue!.id)) { this.warm -= dt; if (this.warm <= 0) this.turn = 0; }
+    const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || again, blows = !!on && c!.hits.length > 0, chained = this.idler < 0.6; this.idler = blows ? 0 : this.idler + live; if (cut) this.heft = blows && chained;
+    const cold = this.first; if (this.first) { this.first = false; this.age = 1; } else if (cut) { this.age = 0; this.span = great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte)/.test(on) ? chained ? 0.11 : 0.075 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.hipsOff.copy(this.hipsShown).sub(this.hips); this.off.forEach((q, i) => { q.copy(this.shown[i]).multiply(q1.copy(this.q[i]).invert()); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); }); }
     this.age = Math.min(1, this.age + live / this.span); const u = this.age, e = 1 - u * u * (3 - 2 * u); this.parts.forEach((p, i) => { const s = this.shown[i].copy(this.q[i]); if (e > 0) s.premultiply(q1.slerpQuaternions(ID, this.off[i], e)); p.o.quaternion.copy(s); }); this.hipsShown.copy(this.hips); if (e > 0) this.hipsShown.addScaledVector(this.hipsOff, e);
-    const hip = this.parts[this.n.get('Hips')!].o; hip.position.copy(this.hipsShown); if (shiver) hip.position.x += shiver; if (left) { const keep = this.under; LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) keep[i].copy(this.shown[j]); }); this.reach(left, k); LEFT.forEach(n => { const j = this.n.get(n); if (j !== undefined) this.parts[j].o.quaternion.copy(this.shown[j]); }); }
+    // What was done to it, and the weight it puts into what it does, go on top and leave no trace in the next blend.
+    const jar = this.wounds.step(live, dt <= 0), bare = this.bare; let hy = 0, hz = 0; if (blows && this.id !== 'brute') { const u = c!.t / Math.max(0.05, c!.hits[0]), q = this.heft ? 1 : 0.45; hy = -0.055 * q * Math.sin(Math.PI * Math.min(1, u)); hz = u < 1 ? q * (0.075 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - 0.06 * u * u * u) : -0.06 * q * Math.max(0, 1 - (c!.t - c!.hits[0]) / 0.3); }
+    const hip = this.parts[this.n.get('Hips')!].o, moved = !!jar || hy !== 0 || hz !== 0; if (moved) { while (bare.length < this.shown.length) bare.push(new Quaternion()); this.shown.forEach((q, i) => bare[i].copy(q)); this.bareHips.copy(this.hipsShown); this.jarred(jar, hy, hz, k); }
+    hip.position.copy(this.hipsShown); if (shiver) hip.position.x += shiver; if (left) { const keep = this.under; LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) keep[i].copy(this.shown[j]); }); this.reach(left, k); LEFT.forEach(n => { const j = this.n.get(n); if (j !== undefined) this.parts[j].o.quaternion.copy(this.shown[j]); }); }
     // The sword is in the hand, or on its way to the hip.
     this.fk(this.shown, hip.position); const rh = this.n.get('RightHand')!, g = this.grip[1]; this.blade.position.copy(g.p).applyQuaternion(this.gq[rh]).add(this.gp[rh]); this.blade.quaternion.copy(this.gq[rh]).multiply(g.q);
     const sh = k.b.sheath, d = on ? 1 : o[P.drawn]; if (sh && d < 0.999) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); }
@@ -232,6 +302,8 @@ export class Skin {
     const top = this.model.parent?.parent, at = top?.position; if (cold || Math.hypot(w.x - this.wx, w.z - this.wz) > 2) this.cx = this.cz = 0; else { this.cx += (w.x - this.wx) * 0.78; this.cz += (w.z - this.wz) * 0.78; } this.wx = w.x; this.wz = w.z;
     // The pose under the arm is what the next blend starts from.
     if (left) LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) this.shown[j].copy(this.under[i]); });
+    if (moved) { this.shown.forEach((q, i) => q.copy(bare[i])); this.hipsShown.copy(this.bareHips); }
+    this.trod ??= [0, 0, 0, 0]; SIDES.forEach((n, i) => { const p = this.gp[this.n.get(`${n}Foot`)!]; this.trod![i * 2] = w.x + (p.x * w.cos + p.z * w.sin) * w.s; this.trod![i * 2 + 1] = w.z + (-p.x * w.sin + p.z * w.cos) * w.s; });
     this.skip ^= 1; if (far && !this.skip) return; if (at) { at.x -= this.cx; at.z -= this.cz; } this.rig.update(far ? dt * 2 : dt, wind, floor); if (at) { at.x += this.cx; at.z += this.cz; }
   }
   /** Tells the procedural pose where this body has its feet, so that it can take them over without a slip. */
