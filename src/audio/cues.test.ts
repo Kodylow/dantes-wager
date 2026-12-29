@@ -22,6 +22,9 @@ import { asterion, Stalker, type Prey } from './sfx/asterion.ts';
 import { bull } from './score/director.ts';
 import { Turner } from '../bot/turner.ts';
 import { roar, severed, spring, step, stir, thin, twofold } from './sfx/blows.ts';
+import { AWAY, laugh, OWN, RIVALS, RivalVoices } from './sfx/rivals.ts';
+import { formOf, SHOTS, THROWN } from '../sim/rivals/forms.ts';
+import type { Enemy } from '../sim/sim.ts';
 import type { Mixer, PlayOpt } from './sfx/mixer.ts';
 
 const fine = (n: Note[], dur: number, id: string) => { for (const x of n) { expect(Number.isFinite(x.t + x.d + x.m + x.v), id).toBe(true); expect(x.m, id).toBeGreaterThanOrEqual(26); expect(x.m, id).toBeLessThanOrEqual(88); expect(x.t, id).toBeGreaterThanOrEqual(0); expect(x.t, id).toBeLessThan(dur + 0.1); } };
@@ -88,6 +91,16 @@ describe('blows', () => {
   it('gives the Minotaur a sound for everything he does, and nothing louder than his death blow', () => {
     const src = readFileSync('src/sim/guardians/asterion.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-zA-Z0-9-]+)'/g)].map(m => m[1])), blows = src.slice(src.indexOf('const BLOWS = {'), src.indexOf('} as const;', src.indexOf('const BLOWS = {'))); for (const m of blows.matchAll(/([a-zA-Z]+): \{ rate/g)) said.add(`${m[1]}-tell`); for (const [id, beats] of Object.entries(ON_HIM)) for (const b of beats) said.add(`${id}-${b.cue}`); for (const x of ['fist', 'cut', 'stagger1', 'stagger2', 'stagger3', 'phase-horns', 'phase-slide']) said.add(x);
     expect(said.size).toBeGreaterThan(60); const loud = (w: string) => sum(asterion(w, 1, half)!.ls); for (const w of said) { const x = asterion(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); expect(x!.ls.length, w).toBeLessThan(22); if (!/^(bout-mortal|phase-slide|taken-gone)$/.test(w)) expect(loud(w), w).toBeLessThan(loud('bout-mortal')); }
+  });
+  it('gives each giant, hound and archer who comes back his own voice, on the blow and where his mouth is', () => {
+    const used = new Set<string>(), note = (l: Layer[]) => { known(l); for (const x of l) used.add(x.n); return l; };
+    for (const kind of ['brute', 'hound', 'archer'] as const) for (const cut of ['head', 'armL', 'leg', 'half', 'whole'] as const) { const F = formOf({ kind, cut }), M = F.moves[F.own], l = OWN[kind][F.own]; if (THROWN[F.own]) expect(AWAY[kind], F.own).toBeDefined(); if (!l) { expect(F.own).toBe('fetch'); continue; }
+      const beats = SHOTS[F.own] ? [...new Set(SHOTS[F.own].map(x => x.at))] : M.hits.map(h => h.from); expect(l.map(m => m.to), F.own).toEqual(beats); for (const m of l) { note(m.ls(half)); expect(m.at, F.own).toBeGreaterThanOrEqual(0); expect(m.at, F.own).toBeLessThan(m.to); } }
+    note(laugh(half)); for (const a of Object.values(AWAY)) { note(a.turn(half)); note(a.blind(half)); if (a.body) note(a.body(half)); } expect(Object.keys(RIVALS).filter(n => !used.has(n))).toEqual([]);
+    // A head bowled past him is heard going past him, and once it lies still he hears it lie there.
+    const got: { x: number; n: string }[] = [], v = new RivalVoices((ls, o) => { for (const l of ls) got.push({ x: o.p!.x, n: l.n }); }, half), e = { id: 'a', p: { x: -9, y: 0, z: 0 }, act: null, state: 'chase', rival: { cut: 'head', r: { kind: 'brute' }, head: { p: { x: -8, y: 0, z: 0 } }, sent: {} } } as unknown as Enemy, H = e.rival!.head!;
+    for (let i = 0; i < 60; i++) { H.p.x += 13 / 60; v.update(e, i / 60, []); } const roll = got.filter(g => g.n === 'r_growl').map(g => g.x); expect(roll.length).toBeGreaterThan(3); expect(roll[0]).toBeLessThan(-6); expect(roll.at(-1)).toBeGreaterThan(2);
+    e.rival!.sent = null; for (let i = 60; i < 240; i++) v.update(e, i / 60, []); expect(got.filter(g => g.n === 'r_grope').every(g => g.x === H.p.x)).toBe(true); expect(got.some(g => g.n === 'r_grope')).toBe(true); e.rival!.head = null; const n = got.length; for (let i = 240; i < 300; i++) v.update(e, i / 60, []); expect(got.length).toBe(n);
   });
   it('lets the Minotaur be heard before he is seen', () => {
     const ear = { x: 0, y: 1.5, z: 0 }, go = (at: number, o: Partial<Prey['heard']> = {}, kind = 'roam') => { const st = new Stalker(), g: Prey = { phase: 'maze', heard: { p: { x: at, y: 3, z: 0 }, loud: Math.min(1, Math.max(0.1, 0.6 - at / 45)), what: 'breath', hidden: true, ...o }, act: { kind }, souls: [], ride: null }, out: { t: number; db: number }[] = []; for (let i = 0; i < 60 * 20; i++) for (const x of st.update(g, ear, 1 / 60, half)) { expect(x.p).toEqual(g.heard.p); known(x.ls); out.push({ t: i / 60, db: x.ls[0].db }); } return out; }, longest = (l: { t: number }[]) => Math.max(...l.map((x, i) => x.t - (l[i - 1]?.t ?? 0)));
