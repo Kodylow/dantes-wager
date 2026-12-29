@@ -43,7 +43,7 @@ export class Elements {
     scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) beds.push(o.userData.bed); });
     const w = sim.level.mood.weather, snow = beds.length > 0; field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
     if (snow || w === 'snow') { this.spindrift = new Spindrift(); scene.add(this.spindrift.mesh); }
-    this.dooms = new DoomArt(this.art, p => sim.world.ground(p.x, p.z, p.y + 0.6, 0.05)?.s.skin ?? 'rock'); scene.add(...this.dooms.objects);
+    this.dooms = new DoomArt(this.art, p => sim.world.ground(p.x, p.z, p.y + 0.6, 0.05)?.s.skin ?? 'rock', sim.player.p); scene.add(...this.dooms.objects);
     this.rapids = sim.matter.courses.map(c => new Rapids(c)); for (const r of this.rapids) scene.add(r.mesh);
     scene.add(this.embers.mesh, ...this.hearths.meshes, ...this.art.objects, ...this.loose.objects); if (this.blaze) { this.blaze.mesh.visible = false; scene.add(this.blaze.mesh); }
   }
