@@ -1,9 +1,10 @@
 import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
 import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fractal_noise_float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { overlay } from '../../skins/scans.ts';
 
 /** Shared dials turned by the story. */
 export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
-const SEA = 150, WEST = 90;
+const SEA = 150, WEST = 100;
 
 /** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
 function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1, bump = 1) {
@@ -15,7 +16,7 @@ function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1
   m.normalNode = normalView.add(mx_noise_vec3(p.mul(scale * 1.7)).mul(0.3 * bump)).add(mx_noise_vec3(p.mul(scale * 5.3)).mul(0.26 * bump)).normalize();
   return m;
 }
-export const stoneMat = matter(0.94, 0.62, 1.9), woodMat = matter(0.88, 0.6, 2.4), ironMat = matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
+export const stoneMat = overlay(matter(0.94, 0.62, 1.9), 'masonry'), woodMat = overlay(matter(0.88, 0.6, 2.4), 'wood'), ironMat = overlay(matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), 'iron'), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
 
 /** Iron with the fire eternal behind it (8.73–75). Close to, it shows only through the joints of the plates; far off the
  *  joints are finer than a pixel, so the light passes to the plates themselves and the walls glow "vermilion". */

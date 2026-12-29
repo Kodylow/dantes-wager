@@ -1,6 +1,6 @@
 import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, type Mesh, type Scene } from 'three/webgpu';
 import { attribute, cameraPosition, float, Fn, max, mix, dFdx, dFdy, normalize, normalGeometry, positionGeometry, positionWorld, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { engraved, lines } from './post/ink.ts';
+import { ENGRAVE, engraved, lines } from './post/ink.ts';
 import type { Level } from '../sim/types.ts';
 import { rng } from '../sim/math.ts';
 import { camRight, drawn, Env, glaze, noise, ramp, strip } from './fx/env.ts';
@@ -73,8 +73,8 @@ export class Sky {
       const crack = ramp(0.62, 0.95, cut(0.019, 0.0042).b.mul(0.7).add(fine.b.mul(0.35)));
       // Form first, in broad light and shade; then the same burin that cuts the near stone, following the beds round every buttress.
       const tone = sun.mul(cave.mul(0.75).add(0.25)).mul(1.1).add(cave.mul(0.12)).mul(beds.b.mul(0.5).add(0.6)).mul(float(1).sub(crack.mul(0.7))).add(0.03).toVar();
-      const run = l.y.mul(0.93).add(l.x.mul(0.2)).add(l.z.mul(0.24)).add(grain.g.sub(0.5).mul(9)).toVar(), foot = max(vec2(dFdx(run), dFdy(run)).length(), 0.12), ink = lines(run, foot, ramp(0.8, 0.05, tone.add(fine.r.sub(0.5).mul(0.22))), float(4.6)).toVar();
-      const rock = mix(E.sky.mul(0.22).add(E.fog.mul(0.1)), E.fog.mul(0.55).add(E.key.mul(0.24)), tone).mul(float(1).sub(ink.x.sub(ink.y).mul(0.75).mul(engraved)));
+      const cuts = () => { const run = l.y.mul(0.93).add(l.x.mul(0.2)).add(l.z.mul(0.24)).add(grain.g.sub(0.5).mul(9)).toVar(), foot = max(vec2(dFdx(run), dFdy(run)).length(), 0.12), ink = lines(run, foot, ramp(0.8, 0.05, tone.add(fine.r.sub(0.5).mul(0.22))), float(4.6)).toVar(); return float(1).sub(ink.x.sub(ink.y).mul(0.75).mul(engraved)); };
+      const rock = mix(E.sky.mul(0.22).add(E.fog.mul(0.1)), E.fog.mul(0.55).add(E.key.mul(0.24)), tone).mul(ENGRAVE ? cuts() : 1);
       const fire = E.accent.mul(under).mul(ramp(-60, -205, l.y)).mul(cave).mul(grain.b.mul(0.8).add(0.35)).mul(0.5);
       // Air between: thicker with distance and depth, and lying in banks. The vault goes to black.
       const d = positionWorld.distance(cameraPosition), haze = d.div(400).pow(2).negate().exp().oneMinus().mul(ramp(240, -60, l.y).mul(0.65).add(0.35)), dark = open ? float(0) : ramp(90, 330, l.y);

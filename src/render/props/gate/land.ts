@@ -21,7 +21,7 @@ function height(x: number, z: number): number {
   const pit = PLAN.pit + n * 0.6 - 0.5; let road = Math.max(0, Math.min(1, (13.5 - d) / 3));
   if (ax < 0) { const l = z > ZM ? A : B; for (const [a, b] of [...l.gaps, ...l.pits]) if (x > a - 0.5 && x < b + 0.5) road *= Math.max(0, 1 - Math.min(x - a + 0.5, b + 0.5 - x) / 2); }
   let y = pit + (PLAN.road - 0.45 - pit) * road * road * (3 - 2 * road);
-  const bank = Math.max(0, Math.min(1, (PLAN.bank.z1 + 4 - z) / 10)) * (z < PLAN.bank.z0 - 2 ? Math.max(0, 1 - (PLAN.bank.z0 - 2 - z) / 14) : 1); if (z < -240) y += (PLAN.bank.y - 1.2 + n * 0.5 - y) * bank;
+  const bank = Math.max(0, Math.min(1, (PLAN.bank.z1 + 4 - z) / 10)) * (z < PLAN.bank.z0 + 2.6 ? Math.max(0, 1 - (PLAN.bank.z0 + 2.6 - z) / 2.6) : 1); if (z < -240) y += (PLAN.bank.y - 1.2 + n * 0.5 - y) * bank;
   y = Math.max(y, pit + (GYRE.y - 0.45 - pit) * rim(x, z));
   // The plain climbs into crags at its edges, so it never simply ends.
   const edge = Math.min(1.7, Math.max(0, x > 0 ? x - 205 : -x - 352) / 60) + Math.min(0.75, Math.max(0, z + 42) / 20); return y + edge * edge * 34 + Math.min(1, edge) * Math.abs(n) * 5;

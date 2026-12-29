@@ -1,5 +1,5 @@
-import { CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3 } from 'three/webgpu';
-import { CAMP, FIELD, FIRE, LAKE, POOL, SNOW, TORCHES } from '../../levels/elements/plan.ts';
+import { CylinderGeometry, LatheGeometry, Vector2, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3 } from 'three/webgpu';
+import { BOWLS, CAMP, FIELD, FIRE, LAKE, POOL, SNOW, TORCHES, TROUGH } from '../../levels/elements/plan.ts';
 import { grass, icesheet, pool, scorch, snowfield, type FireMark } from '../elements/index.ts';
 import { skin } from '../materials.ts';
 import type { PropSet } from './types.ts';
@@ -16,10 +16,11 @@ function stones(x: number, y: number, z: number, s: number, r: () => number) {
   m.castShadow = m.receiveShadow = true; return m;
 }
 export default {
-  'el-fire': r => { const g = new Group(); for (const f of [FIRE, CAMP]) g.add(logs(f.x, f.y, f.z, f.size, r), stones(f.x, f.y, f.z, f.size, r), mark(f.x, f.y, f.z, { size: f.size, power: 1, great: true })); return g; },
+  'el-fire': r => { const g = new Group(); for (const f of [FIRE, CAMP]) g.add(logs(f.x, f.y, f.z, f.size, r), stones(f.x, f.y, f.z, f.size, r), mark(f.x, f.y, f.z, { size: f.size, power: 1, great: true, spring: f === FIRE ? 'bonfire' : 'camp' })); return g; },
   'el-torches': () => { const g = new Group(); for (const [x, y, z] of TORCHES) g.add(mark(x, y, z, { size: 0.55, power: 0.9 })); return g; },
   'el-grass': () => { const g = new Group(); g.add(scorch(FIELD), grass(FIELD)); return g; },
-  'el-pool': () => pool(POOL),
+  'el-pool': () => { const g = new Group(); g.add(pool(POOL), pool(TROUGH)); return g; },
+  'el-bowls': () => { const g = new LatheGeometry([[0, 0], [0.22, 0], [0.3, 0.06], [0.52, 0.3], [0.6, 0.38], [0.55, 0.39], [0.44, 0.28], [0, 0.16]].map(([x, y]) => new Vector2(x, y)), 20), m = new InstancedMesh(g, skin('iron'), BOWLS.length); BOWLS.forEach(([, x, y, z], i) => m.setMatrixAt(i, new Matrix4().makeTranslation(x, y - 0.36, z))); m.castShadow = m.receiveShadow = true; return m; },
   'el-snow': () => snowfield(SNOW, 0.42),
   'el-lake': () => icesheet(LAKE),
 } satisfies PropSet;

@@ -1,3 +1,7 @@
+import { FOES } from './arsenal/foes.ts';
+import type { FoeId } from './arsenal/types.ts';
+/** The demons keep their numbers with their moves. */
+const kind = (id: FoeId) => { const f = FOES[id], first = Object.values(f.moves)[0]; return { hp: f.hp, poise: f.poise, r: f.r, speed: f.speed, reach: first.hits[0]?.reach ?? 14, dmg: first.hits[0]?.dmg ?? 9, windup: first.track, recover: first.dur - first.open, unblockable: false, sight: 18 }; };
 /** Every gameplay number lives here, in metres and seconds. Tune feel here and nowhere else. */
 export const T = {
   radius: 0.35, height: 1.8, step: 0.45, gravity: 22,
@@ -8,42 +12,69 @@ export const T = {
   climbUp: 2.9, climbSide: 2.3, climbDown: 3.2, grabReach: 0.7, regrab: 0.35,
   hurtFall: 17, deathFall: 25,
   dodgeDur: 0.42, dodgeV: 10, iFrom: 0.03, iTo: 0.34,
+  /** A dodge begun this late before a blow opens the foe. One begun within `dodgeRest` of the last protects only until `iStale`. */
+  fine: 0.15, dodgeRest: 0.55, iStale: 0.14,
   parryDur: 0.42, parryWin: 0.2, parryWinRight: 0.27,
   /** A parry begun this soon after one that met nothing has only `parryStale` of window: guess once, not constantly. */
   parryRest: 0.4, parryStale: 0.07,
-  /** `cancel`: next cut. `guard`: parry or dodge, as soon as the cut has landed. */
-  attack: [{ dur: 0.44, hit: 0.15, dmg: 14, cancel: 0.25, guard: 0.16 }, { dur: 0.44, hit: 0.15, dmg: 16, cancel: 0.25, guard: 0.16 }, { dur: 0.66, hit: 0.26, dmg: 30, cancel: 0.46, guard: 0.38 }],
+  /** For this long after a parry that met its blow, one that meets nothing is forgiven: the blows of a pair can be answered in rhythm. */
+  sure: 0.6,
   /** After this many deaths, each further one takes `per` off every enemy blow and all falling fire, down to `least`. Once no more than `guard` of a blow lands, foes no longer turn cuts aside. Each checkpoint reached forgives one death. */
   pity: { after: 1, per: 0.18, least: 0.25, guard: 0.65 },
   /** A jump pressed this long before a following gust waits for it. */
   gather: 0.4,
+  /** Metres kept between bodies when a blow carries the hero in; seconds after a chain could go on until walking may break it off; when a dodge may turn into a cut. */
+  stand: 1, leave: 0.1, dodgeCut: 0.24,
+  /** A held heavy waits at `at`, is gathered after `full` more seconds, and goes of itself after `max`. */
+  gather2: { at: 0.24, full: 0.5, max: 1.3 },
+  /** Holding the parry blocks. `chip`: share of a blow that comes through. `most`: guard, worn by each blow's poise. */
+  block: { chip: 0.15, most: 100, back: 30, rest: 1.2, arc: 1.3, walk: 2 },
+  /** Poise a parry takes, and seconds for which a foe parried or evaded lies open to a riposte. */
+  parryPoise: 42, edge: 0.9,
+  /** Poise comes back this long after the last blow, at this share a second. */
+  poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
+  finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35 },
+  lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
+  /** How far down a foe on the hunt will step. */
+  stepDown: 1.3,
+  /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
+  vault: { up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
+  /** Driven into stone or a friend faster than `speed`. */
+  slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
+  lock: { range: 18, next: 11, walk: 3.9 },
+  /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
+  hand: { take: 0.18, more: 0.55, after: 0.28, burns: 6, foe: 1.6, ire: 2.2, burst: 9, far: 18, arrow: 6, body: 4.2, hurl: 7.5, toss: 3.2, pace: 0.8, /** A strong blow sends three, and together they are this much more than what was held. */ split: 1.35 },
+  /** A foe broken with less than `weak` of its health left kneels, for `secs`. Naming its sin takes `spare` seconds beside it. */
+  kneel: { weak: 0.4, secs: 6, spare: 1, range: 2.4 },
+  hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
   hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
   /** Ticks the world holds still for. */
-  stop: { block: 2, cut: 4, finisher: 7, riposte: 8, kill: 8, last: 14, parry: 7, evade: 3, hurt: 4 },
-  /** Metres a foe is driven back, and how fast the push dies away. */
-  push: { block: 0.25, cut: 0.4, finisher: 1.3, fade: 12 },
+  stop: { last: 14, parry: 7, evade: 3, hurt: 4 },
+  /** Metres a foe is driven back off its guard, and how fast any push dies away. */
+  push: { block: 0.25, fade: 9 },
   /** Damage by band, and what a wrathful player suffers. */
   band: { sullen: 0.7, calm: 1, righteous: 1.4, wrath: 1.6, wrathHurt: 1.5 },
-  /** An umbra facing you turns cuts aside and a hound slips them (by `slip` metres); after `hits` of them they answer at once. `armour`: share of damage taken once their own blow has begun. */
-  guard: { chip: 0.15, hits: 2, arc: 1.4, slip: 1.5, armour: 0.5 },
-  /** Seconds an opened foe reels after each kind of blow; after `max` blows it slips away. */
-  reel: { cut: 0.42, finisher: 0.3, riposte: 0.75, max: 2 },
-  /** An umbra that has been cut breaks off while another covers it: for `secs` it does not take a turn and comes no nearer than `room` metres further out than usual. It gives ground at `speed` for the first `back` seconds only, so a fight never drifts into the next one. Knock on its guard and it still answers. */
-  wary: { secs: 6, back: 0.8, room: 2.2, speed: 4.6 },
-  riposte: { umbra: 34, brute: 60, archer: 60, hound: 40 },
-  /** Share of damage a brute takes when it is not recovering; health at which it starts to swing twice; what its blow does to its own side. */
-  brute: { hide: 0.3, rage: 100, again: 0.35, bystander: 40 },
-  reach: 2.3, lunge: 4.2, takedownRange: 2.3,
+  /** An umbra facing you turns cuts aside and a hound slips them (by `slip` metres); after `hits` of them they answer at once. `poise`: share of poise lost through a guard. `breaks`: a blow of this much poise goes through, and stops a blow already begun. `armour`: share taken from lesser ones once their own blow has begun. */
+  guard: { chip: 0.15, hits: 2, slip: 1.5, poise: 0.6, breaks: 34, armour: 0.5 },
+  /** Seconds a foe reels from a cut and from a strong blow; after `max` cuts in one opening it springs away. */
+  reel: { cut: 0.5, stagger: 0.85, max: 4 },
+  /** How much further out those wait who do not press. */
+  ring: { back: 1.9 },
+  /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
+  shy: { odds: 0.8, at: 0.27, back: 2.2 },
+  /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */
+  brute: { hide: 0.35, bystander: 40, dash: 110, dazed: 2.4 },
+  archer: { loose: 0.95 },
+  lunge: 4.4, takedownRange: 2.3,
   hp: 100, regenDelay: 5, regen: 9, senseR: 40,
-  ire: { clean: 2, swing: 5, whiff: 7, blocked: 10, hurt: 12, parry: 55, evade: 0.35, idle: 5, sullen: 15, low: 35, high: 78, wrathDur: 5 },
+  ire: { clean: 2, swing: 9, whiff: 8, blocked: 14, hurt: 12, parry: 55, evade: 0.35, idle: 5, sullen: 15, low: 35, high: 78, wrathDur: 5 },
   enemy: {
-    umbra: { hp: 145, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
-    brute: { hp: 200, r: 0.65, speed: 3.1, reach: 2.9, dmg: 26, windup: 0.95, recover: 1.1, unblockable: true, sight: 15 },
-    archer: { hp: 36, r: 0.4, speed: 3, reach: 18, dmg: 12, windup: 0.95, recover: 1.5, unblockable: false, sight: 26 },
-    hound: { hp: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
+    umbra: { hp: 194, poise: 150, r: 0.4, speed: 4.4, reach: 2.0, dmg: 14, windup: 0.62, recover: 0.7, unblockable: false, sight: 15 },
+    brute: { hp: 300, poise: 230, r: 0.65, speed: 3.1, reach: 2.9, dmg: 26, windup: 0.95, recover: 1.1, unblockable: true, sight: 15 },
+    archer: { hp: 44, poise: 40, r: 0.4, speed: 3, reach: 18, dmg: 16, windup: 0.95, recover: 1.5, unblockable: false, sight: 26 },
+    hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
+    ember: kind('ember'), scourger: kind('scourger'), cherub: kind('cherub'),
   },
-  /** What loose elements do to a body, for one unit of mass. `reel`: share of a stagger. `push`: metres a second. `hero`: share the hero takes. `linger`: share of each touch of a fire that lies on the ground. */
-  matter: { dmg: { fire: 26, water: 0, ice: 24, earth: 38, steam: 0 }, reel: { fire: 0.7, water: 0.9, ice: 0.6, earth: 1.2, steam: 0 }, push: { fire: 6, water: 24, ice: 9, earth: 20, steam: 0 }, hero: 0.45, linger: 0.3 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },
@@ -57,5 +88,5 @@ export const T = {
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
-  rhythm: { first: 0.7, beat: 0.5, lull: 1.2, vary: 0.8, pairOf3: 0.5, pairOf2: 0.25, behind: 2, view: 1.9, wrath: 0.5, spread: 1.15 },
+  rhythm: { first: 1.1, beat: 0.5, lull: 1.2, vary: 1, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5, omen: 0.45 },
 } as const;

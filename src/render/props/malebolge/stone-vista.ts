@@ -26,7 +26,7 @@ export function vista(stones: Solid[]): Soup[] {
     for (let x = WEST - FAR; x <= EAST + FAR; x += Math.abs(bend(x)) > 60 ? 9 : x > 80 || x < -380 ? 6 : 4.4) { if (busy(x, za, zb, 1.5)) flush(); else run.push(x); } flush();
   }
   // Ditch beds, a little below the playable ones, so nothing opens on empty air. The tenth is open where its floor has fallen in.
-  for (let n = 1; n <= 10; n++) if (n !== 2 && n !== 5) { const za = zOf(n) + DITCH + 3, y = dikeTop(n - 1) - DEPTH - 1.6; for (let x = WEST - FAR; x < EAST + FAR; x += 14) if (n < 10 || x < -300 || x > -259) pick(x).grid(1, 4, (a, j) => { const X = x + a * 14, z = za - j * 9 - bend(X); return pick(x).vert(X, y + (noise(X * 0.2, n, z * 0.2) - 0.5) * 1.8, z, [0.07, 0.068, 0.068], 0, 0, 0, 0); }, false); }
+  for (let n = 1; n <= 10; n++) if (n !== 2 && n !== 5) { const za = zOf(n) + DITCH + 3, y = dikeTop(n - 1) - DEPTH - 1.6; for (let x = WEST - FAR; x < EAST + FAR; x += 14) if (n < 10 || x < -300 || x > -245) pick(x).grid(1, 4, (a, j) => { const X = x + a * 14, z = za - j * 9 - bend(X); return pick(x).vert(X, y + (noise(X * 0.2, n, z * 0.2) - 0.5) * 1.8, z, [0.07, 0.068, 0.068], 0, 0, 0, 0); }, false); }
   // Bridges, set like the spokes of a wheel. Every one that crosses the sixth ditch is down (23.136).
   for (const [i, x0] of [-560, -480, -408, -205, -150, -95, -10, 128, 200, 290].entries()) for (let n = 1; n <= 10; n++) {
     const za = zOf(n) + DITCH, zb = zOf(n), b = bend(x0); if (busy(x0, za + 8, zb - 8, 14)) continue;

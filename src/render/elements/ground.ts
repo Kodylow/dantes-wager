@@ -14,7 +14,7 @@ export interface Rect { x: number; z: number; w: number; d: number; y: number }
 let sheet: BufferGeometry | null = null;
 /** A square net in -1..1, shared by every sheet. Its lines are drawn close together in the middle, where the player is. */
 function net() {
-  if (sheet) return sheet; const n = 200, p = new Float32Array((n + 1) ** 2 * 3), ix: number[] = [], bend = (i: number) => { const t = i / n * 2 - 1; return t * (0.16 + 0.84 * t * t); };
+  if (sheet) return sheet; const n = 200, p = new Float32Array((n + 1) ** 2 * 3), ix: number[] = [], bend = (i: number) => { const t = i / n * 2 - 1; /* The last rings run far out, so that a field seen across a valley does not end at the player's feet. */ const far = Math.max(0, Math.abs(t) - 0.86) / 0.14; return t * (0.16 + 0.84 * t * t) + Math.sign(t) * far * far * 5; };
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) p.set([bend(i), 0, bend(j)], (j * (n + 1) + i) * 3);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
   sheet = new BufferGeometry(); sheet.setAttribute('position', new BufferAttribute(p, 3)); sheet.setAttribute('normal', new BufferAttribute(new Float32Array(p.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); sheet.setIndex(ix); return sheet;
@@ -32,8 +32,9 @@ export function snowfield(q: Rect, depth = 0.4): Object3D {
   const full = (p: N) => surfaceAt(p).y.mul(inland(q, p, 1.6)), height = (p: N) => { const f = full(p); return f.mul(depth).add(dunes(p).add(ridge(p)).mul(f.clamp(0, 1))).sub(0.03); };
   m.positionNode = Fn(() => { const p = spread(q).toVar(); return vec3(p.x, height(p).add(q.y), p.y); })();
   const look = Fn(() => {
-    const p = positionWorld.xz.toVar(), far = positionWorld.distance(cameraPosition), e = max(float(texel()), far.mul(0.004)).toVar(), h = height(p).toVar();
-    const gx = height(p.add(vec2(e, 0))).sub(height(p.sub(vec2(e, 0)))).div(e.mul(2)), gz = height(p.add(vec2(0, e))).sub(height(p.sub(vec2(0, e)))).div(e.mul(2)), near = ramp(18, 3, far), a = noise(p.mul(1.7)), b = noise(p.mul(5.1));
+    const p = positionWorld.xz.toVar(), far = positionWorld.distance(cameraPosition), e = max(float(texel() * 1.6), far.mul(0.004)).toVar(), h = height(p).toVar();
+    // The slow swell is read over a stride and the tracks over a cell: read finely, the swell would show the steps of the picture it comes from.
+    const slope = (fn: (p: N) => N, e: N) => vec2(fn(p.add(vec2(e, 0))).sub(fn(p.sub(vec2(e, 0)))), fn(p.add(vec2(0, e))).sub(fn(p.sub(vec2(0, e))))).div(e.mul(2)), f0 = full(p).clamp(0, 1), g = slope(q => full(q), e).mul(depth).add(slope(q => dunes(q).add(ridge(q)), max(float(0.45), e)).mul(f0)).toVar(), gx = g.x, gz = g.y, near = ramp(18, 3, far), /* Turned and stretched unlike each other, or the picture's own repeat shows as a weave. */ a = noise(vec2(p.x.mul(0.35).add(p.y.mul(0.21)), p.y.mul(0.33).sub(p.x.mul(0.19)))), b = noise(vec2(p.x.mul(0.71).sub(p.y.mul(0.47)), p.y.mul(0.79).add(p.x.mul(0.53))));
     const n = vec3(gx.negate().add(a.r.sub(0.5).mul(0.24).add(b.g.sub(0.5).mul(0.34).mul(near)).mul(0.55)), 1, gz.negate().add(a.g.sub(0.5).mul(0.24).add(b.r.sub(0.5).mul(0.34).mul(near)).mul(0.55)));
     // Snow sunk below its neighbours lies in their shade.
     const lap = height(p.add(vec2(0.35, 0))).add(height(p.sub(vec2(0.35, 0)))).add(height(p.add(vec2(0, 0.35)))).add(height(p.sub(vec2(0, 0.35)))).div(4).sub(h); return vec4(normalize(n), lap);
@@ -44,7 +45,7 @@ export function snowfield(q: Rect, depth = 0.4): Object3D {
   m.normalNode = normalize(transformNormalToView(look.xyz)); m.roughnessNode = mix(float(0.82), float(0.25), wet.max(s.z.mul(0.4)));
   // Light gets into snow and comes out blue; and here and there one crystal faces you.
   m.emissiveNode = Fn(() => { const spot = floor(p.mul(170)), r = chance(spot), facet = normalize(vec3(chance(spot, 1).sub(0.5), 0.7, chance(spot, 2).sub(0.5))), glint = dot(facet, normalize(eye.add(vec3(0.3, 1, 0.2)))).max(0).pow(90).mul(ramp(0.9, 0.99, r)).mul(ramp(7, 1, positionWorld.distance(cameraPosition))); return vec3(0.02, 0.045, 0.09).mul(hollow.mul(1.6).add(0.25)).add(vec3(0.8, 0.9, 1).mul(glint).mul(2.4)).mul(thin.oneMinus()); })();
-  m.maskNode = full(p).greaterThan(grain.mul(0.09).add(0.03)); const mesh = sheeted(m, 'snow'); mesh.userData.bed = [q.x, q.z, q.w / 2, q.d / 2]; return mesh;
+  /* Snow gives way to the ground a finger's breadth before the two would lie in one another and fight. */ m.maskNode = height(p).greaterThan(grain.mul(0.03).add(0.014)); const mesh = sheeted(m, 'snow'); mesh.userData.bed = [q.x, q.z, q.w / 2, q.d / 2]; return mesh;
 }
 
 /** Standing water or blood. It ripples round whatever wades in it, bends what lies beneath, and drinks the light with depth. */
@@ -54,7 +55,7 @@ export function pool(q: Rect, kind: 'water' | 'blood' | 'mire' = 'water', swell 
   m.positionNode = Fn(() => { const p = spread(q).toVar(); return vec3(p.x, height(p).add(q.y), p.y); })();
   const slope = Fn(() => {
     const p = positionWorld.xz.toVar(), far = positionWorld.distance(cameraPosition), e = max(float(texel()), far.mul(0.006)).toVar(), k = ramp(40, 4, far);
-    const g = vec2(height(p.add(vec2(e, 0))).sub(height(p.sub(vec2(e, 0)))), height(p.add(vec2(0, e))).sub(height(p.sub(vec2(0, e))))).div(e.mul(2)), a = noise(p.mul(0.31).add(vec2(clock.mul(0.05), clock.mul(0.031)))), b = noise(p.mul(0.83).sub(vec2(clock.mul(0.07), clock.mul(-0.05))));
+    const over = (fn: (p: N) => N, e: N) => vec2(fn(p.add(vec2(e, 0))).sub(fn(p.sub(vec2(e, 0)))), fn(p.add(vec2(0, e))).sub(fn(p.sub(vec2(0, e))))).div(e.mul(2)), g = over(q => liquidAt(q).x, e).add(over(wave, max(float(0.4), e))), a = noise(p.mul(0.31).add(vec2(clock.mul(0.05), clock.mul(0.031)))), b = noise(p.mul(0.83).sub(vec2(clock.mul(0.07), clock.mul(-0.05))));
     return g.add(vec2(a.r.sub(0.5), a.g.sub(0.5)).mul(0.11).add(vec2(b.g.sub(0.5), b.r.sub(0.5)).mul(0.09)).mul(k.mul(0.8).add(0.2)).mul(swell * 28 * (kind === 'water' ? 1 : 0.6)));
   })().toVar();
   const n = normalize(vec3(slope.x.negate(), 1, slope.y.negate())), metres = (c: N) => length(getViewPosition(c, viewportDepthTexture(c).r, cameraProjectionMatrixInverse));

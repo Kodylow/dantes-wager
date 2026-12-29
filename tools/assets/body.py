@@ -6,7 +6,7 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from canon import NAMES, TREE, PARENT, FINGERS, straighten
 from glb import Glb, Out
-TILE = 1024
+TILE = int(os.environ.get('TILE', 1024))
 g2 = lambda b: np.stack([-b[..., 0], b[..., 2], b[..., 1]], -1)   # Blender (faces -Y, Z up) to game (faces -Z, Y up)
 
 def settle(ob):
@@ -80,7 +80,7 @@ def write(path, body, J, W, names, parent, extra, meta):
     low = min(T['LeftFoot'][1] - Jg['LeftFoot'][1], T['RightFoot'][1] - Jg['RightFoot'][1])  # straight legs reach lower than bent ones
     for n in T:
         if n != 'Root': T[n] = T[n] - [0, low, 0]
-    o = Out(); idx = {}; P, N, U, WW, F = [], [], [], [], []; base = 0; cols = 4; rows = -(-len(body.tiles) // cols)
+    o = Out(); idx = {}; P, N, U, WW, F = [], [], [], [], []; base = 0; cols = 2 if len(body.tiles) < 5 else 4; rows = -(-len(body.tiles) // cols)
     for q, w in zip(body.parts, W):
         me, co, vi, nr, uv, tr = arrays(q['ob']); key = np.round(np.concatenate([vi[:, None], nr * 50, uv * 8192], 1)).astype(np.int64); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1)
         c, r = q['tile'] % cols, q['tile'] // cols; u = uv[first]; P.append(g2(co[vi[first]])); N.append(g2(nr[first])); U.append(np.stack([(u[:, 0] + c) / cols, (1 - u[:, 1] + r) / rows], 1)); WW.append(w[vi[first]]); F.append(inv[tr] + base); base += len(first)
