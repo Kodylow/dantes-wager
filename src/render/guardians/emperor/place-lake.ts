@@ -49,7 +49,7 @@ export class Lake {
       m.positionNode = q.pos;
       // The ice drinks him: by how much of it lies between, which on the flat is far more when it is seen aslant. So they are only met with underfoot.
       const eye = at.sub(T.modelWorldMatrixInverse.mul(vec4(T.cameraPosition, 1)).xyz), dir = normalize(eye), path = mix(at.y.negate().max(0.02).div(dir.y.negate().max(0.03)), float(1.9), smoothstep(0.2, 0.9, up)), left = T.exp(path.mul(-0.42)), blur = mx_noise_float(at.mul(1.7)).mul(0.25).add(0.8);
-      m.colorNode = vec3(0); m.emissiveNode = mix(vec3(0.02, 0.055, 0.07), vec3(0.2, 0.225, 0.22), left).mul(nor.y.mul(0.5).add(0.62)).mul(mix(float(1), glint.mul(0.35), dark)).add(vec3(0.015, 0.16, 0.15).mul(glint).mul(dark).mul(left)).mul(blur); m.blending = CustomBlending; m.blendSrc = SrcAlphaFactor; m.blendDst = OneMinusSrcAlphaFactor; m.roughnessNode = float(1); m.depthFunc = GreaterDepth; m.depthWrite = false; m.name = 'emperor:dead'; { const vq = T.varying(q.pos).xz.sub(T.vec2(HOLE.x, HOLE.z)).div(T.vec2(HOLE.a, HOLE.b)); m.opacityNode = select(T.length(vq).lessThan(torn.mul(1.12)).or(T.varying(q.s.y.add(q.t)).greaterThan(0.02)), float(0), left.mul(1.5).clamp(0, 0.85)); }
+      m.colorNode = vec3(0); m.emissiveNode = mix(vec3(0.02, 0.055, 0.07), vec3(0.1, 0.118, 0.12), left).mul(nor.y.mul(0.5).add(0.62)).mul(mix(float(1), glint.mul(0.35), dark)).add(vec3(0.015, 0.16, 0.15).mul(glint).mul(dark).mul(left)).mul(blur); m.blending = CustomBlending; m.blendSrc = SrcAlphaFactor; m.blendDst = OneMinusSrcAlphaFactor; m.roughnessNode = float(1); m.depthFunc = GreaterDepth; m.depthWrite = false; m.name = 'emperor:dead'; { const vq = T.varying(q.pos).xz.sub(T.vec2(HOLE.x, HOLE.z)).div(T.vec2(HOLE.a, HOLE.b)); m.opacityNode = select(T.length(vq).lessThan(torn.mul(1.12)).or(T.varying(q.s.y.add(q.t)).greaterThan(0.02)), float(0), left.mul(1.5).clamp(0, 0.85)); }
       const o: Mesh = put(G, m, false, false); o.renderOrder = -1; this.root.add(o); });
   }
   /** Here and there one was not covered: a back, a shoulder, rimed over, in the face of the ice (34.13). */
@@ -58,6 +58,8 @@ export class Lake {
     const I = attribute('iA', 'vec4'), C = attribute('iB', 'vec4'), pos = attribute('position', 'vec3').mul(1.1), face = (v: Q) => turn(turn(v, X1, float(1.45)), UP, C.w), o = put(g, ice(() => { const q = lie(I.z, I.xy, C.xyz.add(face(pos)), vec4(C.xyz, 0.4)), f = (v: Q) => { const w = face(v); return q.X.mul(w.x).add(q.Y.mul(w.y)).add(T.cross(q.X, q.Y).mul(w.z)); }; return { pos: q.pos, X: f(X1), Y: f(UP), P: pos.mul(2.2), seed: I.w }; }, { name: 'risen', lake: true, stone: 60, snow: 0.8, grain: 0.7 })); this.root.add(o);
   }
   update(g: Emperor, dt: number) {
+    // From his brow, ninety metres up, a man in the ice is smaller than a grain of the picture.
+    const near = g.phase !== 'beast' && g.phase !== 'wound'; for (const o of this.root.children) if (((o as Mesh).material as { name?: string } | undefined)?.name === 'emperor:dead') o.visible = near;
     const sm = (u: number) => u * u * (3 - 2 * u); FLOES.forEach((f, n) => { const s = g.floes.get(f.id)!; state[n].set(sm(s.up), sm(s.sunk), 0, s.will < 0 ? 0 : 1); });
     PLATES.forEach((p, i) => { const s = g.plates.get(p.id)!, down = s.k === 3; this.fell[i] = down ? this.fell[i] + dt : 0; state[NF + i].set(0, 0, s.k === 0 ? 0 : s.k === 1 ? 0.55 : Math.min(1, 0.7 + s.t), this.fell[i]); });
   }

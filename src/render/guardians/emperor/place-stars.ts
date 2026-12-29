@@ -20,8 +20,11 @@ function fallen() {
   for (const s of [-1, 1]) { const o = V(s * 0.11, 1.28, -0.28);
     wing(o, V(s * 0.75, s > 0 ? 1.0 : 0.62, -0.4), V(s * (s > 0 ? 0.95 : 0.5), s > 0 ? 0.8 : -0.75, -0.2), V(s * 0.8, -0.85, -0.3), 1.6, 13, s > 0 ? 0.12 : 0.4);
     wing(o.clone().add(V(0, -0.28, -0.02)), V(s * 0.7, 0.05, -0.4), V(s * 0.75, -0.3, -0.15), V(s * 0.4, -0.85, -0.3), 1.05, 10, 0.3); }
-  // The third pair: one comes round over the bowed head like a hood, the other is only its stump.
-  wing(V(0.16, 1.4, -0.18), V(0.1, 0.42, 0.2), V(-0.34, 0.02, 0.32), V(-0.03, -1, 0.3), 0.36, 9, 0); wing(V(-0.12, 1.36, -0.24), V(-0.3, 0.2, -0.15), V(-0.2, -0.15, 0), V(-0.2, -0.9, -0.3), 0.4, 5, 0.5); void rot; M.end(0.5); return M;
+  // The third pair: one is drawn up over the bowed head like a cowl, its feathers lying down over the brow and cheeks; the other is only its stump.
+  tube([[0.2, 1.34, -0.24, 0.05, 0.05], [0.24, 1.55, -0.22, 0.05, 0.045], [0.16, 1.78, -0.1, 0.04, 0.035], [0.04, 1.87, 0.04, 0.015, 0.015]], 6);
+  for (let k = 0; k < 15; k++) { const a = (k / 14 - 0.5) * 5.2 + wob(k, 1, 5) * 0.08, long = 1.75 + 0.3 * wob(k * 1.7, 2, 6) - Math.abs(a) * 0.05, out = 1 + (k % 2) * 0.07, P = (v: number, e: number) => { const q = v * long, w = e * (0.1 + 0.34 * Math.sin(Math.min(1, v * 1.25) * 2.2)) * (v > 0.95 ? 0.15 : 1), t = a + w / Math.max(0.5, Math.sin(q)), R = (e ? 1 : 1.07) * out + Math.max(0, q - 1.5) * 0.3; return V(0.05 + Math.sin(t) * Math.sin(q) * 0.165 * R, 1.66 + Math.cos(q) * 0.205 * R - Math.max(0, q - 1.4) * 0.12, 0.13 + Math.cos(t) * Math.sin(q) * 0.225 * R); };
+    for (let j = 0; j < 6; j++) for (const e of [-1, 0]) { const p = P(j / 6, e), q = P(j / 6, e + 1), u = P((j + 1) / 6, e + 1), w = P((j + 1) / 6, e); M.tri(p, u, q, 0); M.tri(p, w, u, 0); M.tri(p, q, u, 0); M.tri(p, u, w, 0); } }
+  wing(V(-0.12, 1.36, -0.24), V(-0.3, 0.2, -0.15), V(-0.2, -0.15, 0), V(-0.2, -0.9, -0.3), 0.4, 5, 0.5); void rot; M.end(0.5); return M;
 }
 /** The place it struck: a bowl of black melt, and round it the ice thrown up in petals, low enough to walk over. */
 function crater() { const M = new Mason(721); sheet(M, 40, 9, (i, j) => { const t = i / 40 * Math.PI * 2, q = i % 40, v = j / 9, R = v * 4.3 + (v > 0.4 ? wob(q * 0.9, 1, j * 0.4) * 0.5 : 0), y = v < 0.5 ? 0 : Math.sin((v - 0.5) / 0.5 * Math.PI) ** 0.8 * (0.3 + 0.24 * wob(q * 1.7, 3, 2)); return V(Math.cos(t) * R, y + 0.03, Math.sin(t) * R); }, { flip: true, crisp: 0.85, edge: (_, j) => j > 6 ? 0.85 : 0 }); M.end(0.4); return M; }
@@ -32,7 +35,7 @@ export class Stars {
     const ids = (n: number, o = 0) => ({ iN: { size: 1, data: Array.from({ length: n }, (_, i) => i + o) } }), n = attribute('iN', 'float'), d = spark.element(n.toInt()), pos = attribute('position', 'vec3'), lies = n.greaterThan(FALL - 0.5), h = fract(sin(n.mul(7.7).add(d.w)).mul(91.7)), none = vec3(0, -900, 0);
     this.root.add(put(fallen().geometry(ids(FALL + LIE)), ice(() => {
       const on = d.z.greaterThan(0), away = max(0, d.z), spin = select(lies, h.sub(0.5).mul(0.24), away.mul(5).add(2.6)), f = (v: Q) => turn(turn(v, X1, spin), UP, h.mul(6.28)), at = vec3(d.x, 0, d.y).add(select(lies, vec3(0, float(-0.12).sub(smoothstep(1.2, 0, d.z).mul(3.2)), 0), FROM.mul(away.mul(PACE)).add(vec3(0, 1, 0))));
-      return { pos: select(on, at.add(f(pos.sub(vec3(0, select(lies, float(0), float(1.2)), 0)).mul(1.42))), none), X: f(X1), Y: f(UP), P: pos.mul(1.3), seed: h, heat: select(lies, smoothstep(0.5, 11, d.z).mul(0.42), float(1.3)) };
+      return { pos: select(on, at.add(f(pos.sub(vec3(0, select(lies, float(0), float(1.2)), 0)).mul(1.42))), none), X: f(X1), Y: f(UP), P: pos.mul(1.3), seed: h, heat: select(lies, smoothstep(0.5, 11, d.z).mul(0.32), float(1.3)) };
     }, { name: 'fallen', stone: 1000, grain: 0.3, ash: true })));
     this.root.add(put(crater().geometry(ids(LIE, FALL)), ice(() => ({ pos: select(d.z.greaterThan(0), vec3(d.x, 0, d.y).add(turn(pos, UP, h.mul(6.28)).mul(vec3(1, smoothstep(0, 0.8, d.z), 1))), none), P: pos, seed: h, thin: float(0.5), heat: smoothstep(3.2, 0.8, length(pos.xz)).mul(smoothstep(3, 14, d.z)).mul(0.9) }), { name: 'crater', snow: -0.4, mirror: true, grain: 0.5 }), false));
     // The fire each draws after it down the whole height of Hell; and the steam that stands over those that lie.
