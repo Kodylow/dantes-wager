@@ -32,3 +32,7 @@ A finisher is two clips on one clock, `finish/<id>/hero` and `finish/<id>/foe`, 
 
 ## Giants
 `minotaur.py` makes a body in several meshes. The second UV set is (wound / 16, how deep), so one number opens a wound: hide skin where depth is over 1 minus how far it is open; what lies beneath is already there. `holds.py` lists places to climb. `PAGE=giant node tools/assets/look.mjs out.png "stand=1&scale=4.4&open=.6"` shows one at his true size.
+
+## Beasts and giants: motion drawn by hand
+No capture exists for a bull that walks on his fists. `keys.py` turns a few poses (where the hips, hands and feet are, how the hips, chest and head are turned) into a clip, with the limbs bent to reach and the weight ringing after a blow. `bull.py` is every move of the Minotaur in it: `python3 tools/assets/bull.py <minotaur raw.glb> <out.glb>`, then `pack.sh` as for any clips. A clip takes minutes to draw and a second to build, so use it wherever a body is held, helpless, huge or on four legs.
+`damned.py` is what the damned do when nobody is killing them (`shade/plead`, `crawl`, `weep`, `sunk`, `drown`, `seat`, `prop`, `kneel`, `push`, `writhe`, `lie`, `reach`, `back`, `trip`, `fall`), written to `anim/damned.glb` and loaded with any shade; it also holds the archers `hooves.py` sets on their horses.
