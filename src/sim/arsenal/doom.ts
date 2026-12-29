@@ -62,8 +62,8 @@ export class Dooms {
   /** The one lifted: the nearest that he faces. */
   private chosen(p: V3, yaw: number) { return this.foes().filter(e => hdist(e.p, p) < 11 && Math.abs(angDiff(yawOf(e.p.x - p.x, e.p.z - p.z), yaw)) < 1.1 && this.seen(p, e)).sort((a, b) => hdist(a.p, p) - hdist(b.p, p))[0] ?? null; }
   /** Hurts one, and sends it off with this speed. The brute is too heavy to fly far, but nothing stands. */
-  private hurl(e: Enemy, dmg: number, x: number, up: number, z: number) {
-    const s = this.s, heavy = e.spawn.kind === 'brute' ? 0.55 : 1, l = Math.hypot(x, z) || 1, f = { x: x / l, z: z / l }; s.fight.toss(e, { dmg, poise: 60, push: 1 }, f, up * heavy); this.air.set(e.id, { x: x * heavy, z: z * heavy, t: 0 });
+  private hurl(e: Enemy, dmg: number, x: number, up: number, z: number, tears = false) {
+    const s = this.s, heavy = e.spawn.kind === 'brute' ? 0.55 : 1, l = Math.hypot(x, z) || 1, f = { x: x / l, z: z / l }; s.fight.toss(e, { dmg, poise: 60, push: 1, tears, force: Math.max(1.4, l * 0.2) }, f, up * heavy); this.air.set(e.id, { x: x * heavy, z: z * heavy, t: 0 });
   }
   /** Bodies in the air fly on; the push of an ordinary blow would die in a step or two. */
   private flying() {
@@ -87,7 +87,7 @@ export class Dooms {
     const W = DOOM.wind; this.front(d, f, Math.min(W.len, 2 + d.t * W.speed));
     for (const e of this.foes(d.met)) {
       const x = e.p.x - d.from.x, z = e.p.z - d.from.z, l = Math.hypot(x, z); if (l > d.r || Math.abs(e.p.y - d.from.y) > 4 || l > 1.6 && Math.abs(angDiff(yawOf(x, z), d.yaw)) > W.arc || !this.seen(d.from, e)) continue;
-      d.met.push(e.id); const k = W.out * (1 - 0.4 * l / W.len), q = l > 0.4 ? { x: x / l * 0.5 + f.x * 0.5, z: z / l * 0.5 + f.z * 0.5 } : f; this.hurl(e, W.dmg, q.x * k, W.up + this.s.rand() * 3, q.z * k);
+      d.met.push(e.id); const k = W.out * (1 - 0.4 * l / W.len), q = l > 0.4 ? { x: x / l * 0.5 + f.x * 0.5, z: z / l * 0.5 + f.z * 0.5 } : f; this.hurl(e, W.dmg, q.x * k, W.up + this.s.rand() * 3, q.z * k, this.s.rand() < 0.4);
     }
     if (d.t >= W.secs) this.end(d);
   }
@@ -116,7 +116,7 @@ export class Dooms {
     if (d.t < E.falls) { for (const [i, e] of mine.entries()) { const l = hdist(e.p, d.at), up = d.at.y + (E.up * (1.15 - 0.45 * l / E.r) + (i * 0.618 % 1) * 0.9) * (e.spawn.kind === 'brute' ? 0.6 : 1); e.vy = (up - e.p.y) * 9 * Math.min(1, d.t * 5); } return; }
     if (!d.phase) { d.phase = 1; for (const e of mine) e.vy = -24; }
     if (d.phase === 1 && d.t >= E.falls + 0.14) {
-      d.phase = 2; this.tell(d, 'fall'); for (const e of s.fight.live()) if (d.met.includes(e.id) && e.state !== 'held') { const x = e.p.x - d.at.x, z = e.p.z - d.at.z, l = Math.hypot(x, z) || 1; e.p.y = Math.max(s.world.ground(e.p.x, e.p.z, e.p.y + 0.3, 0.1)?.y ?? e.p.y, d.at.y - 1); this.hurl(e, E.end, x / l * 4, 4 + s.rand() * 2.5, z / l * 4); }
+      d.phase = 2; this.tell(d, 'fall'); for (const e of s.fight.live()) if (d.met.includes(e.id) && e.state !== 'held') { const x = e.p.x - d.at.x, z = e.p.z - d.at.z, l = Math.hypot(x, z) || 1; e.p.y = Math.max(s.world.ground(e.p.x, e.p.z, e.p.y + 0.3, 0.1)?.y ?? e.p.y, d.at.y - 1); this.hurl(e, E.end, x / l * 4, 4 + s.rand() * 2.5, z / l * 4, true); }
       for (let i = 0; i < 3; i++) { const a = i * 2.1 + d.yaw, p = v(d.at.x + Math.sin(a) * 4.5, d.at.y + 2, d.at.z + Math.cos(a) * 4.5); if (hdist(p, s.player.p) > 2.5) s.matter.spawn('earth', 0.9, p, v(0, -6, 0), 'hero'); }
     }
     if (d.t >= E.secs) this.end(d);
@@ -131,12 +131,12 @@ export class Dooms {
       d.yaw = best; f = fwd(best); d.from = { ...d.at }; d.len = I.len * s.world.ray(v(a.x, d.at.y - 0.9 + 1, a.z), v(a.x + f.x * I.len, d.at.y + 0.1, a.z + f.z * I.len)); d.t = I.lift; this.tell(d, 'fall');
     }
     const m = Math.min(d.len - 0.4, (d.t - I.lift) * I.speed); d.at = v(d.from.x + f.x * m, d.from.y - 1.5 * Math.min(1, m / 4), d.from.z + f.z * m); d.r = m; const g = s.world.ground(d.at.x, d.at.z, d.at.y + 1.5, 0.1); if (g && d.at.y < g.y + 0.25) d.at.y = g.y + 0.25; if (e) { e.p = { ...d.at }; e.yaw += 11 * DT; }
-    for (const o of this.foes([...d.met, d.foe ?? ''])) { const x = o.p.x - d.at.x, z = o.p.z - d.at.z; if (Math.hypot(x, z) > I.r || Math.abs(o.p.y - d.at.y) > 2.4) continue; d.met.push(o.id); const side = Math.sign(x * f.z - z * f.x) || 1; this.hurl(o, I.dmg, f.x * 11 + f.z * side * 6, 5 + s.rand() * 2.5, f.z * 11 - f.x * side * 6); s.arsenal.cling(o.id, 'ice', 0.5); }
+    for (const o of this.foes([...d.met, d.foe ?? ''])) { const x = o.p.x - d.at.x, z = o.p.z - d.at.z; if (Math.hypot(x, z) > I.r || Math.abs(o.p.y - d.at.y) > 2.4) continue; d.met.push(o.id); const side = Math.sign(x * f.z - z * f.x) || 1; this.hurl(o, I.dmg, f.x * 11 + f.z * side * 6, 5 + s.rand() * 2.5, f.z * 11 - f.x * side * 6, s.rand() < 0.5); s.arsenal.cling(o.id, 'ice', 0.5); }
     if (m >= d.len - 0.45) this.shatter(d, e ?? null);
   }
   private shatter(d: Doom, e: Enemy | null) {
-    const s = this.s, I = DOOM.ice; d.phase = 2; this.tell(d, 'burst'); if (e) { e.state = 'launch'; e.t = 9; e.vy = 0; this.hurl(e, I.self, -Math.sin(d.yaw) * 2, 4, -Math.cos(d.yaw) * 2); }
-    for (const o of this.foes([d.foe ?? ''])) { const x = o.p.x - d.at.x, z = o.p.z - d.at.z, l = Math.hypot(x, z) || 1; if (l > I.burst || Math.abs(o.p.y - d.at.y) > 3) continue; this.hurl(o, I.end, x / l * 9, 5 + s.rand() * 2, z / l * 9); s.arsenal.cling(o.id, 'ice', 1); }
+    const s = this.s, I = DOOM.ice; d.phase = 2; this.tell(d, 'burst'); if (e) { e.state = 'launch'; e.t = 9; e.vy = 0; this.hurl(e, I.self, -Math.sin(d.yaw) * 2, 4, -Math.cos(d.yaw) * 2, true); }
+    for (const o of this.foes([d.foe ?? ''])) { const x = o.p.x - d.at.x, z = o.p.z - d.at.z, l = Math.hypot(x, z) || 1; if (l > I.burst || Math.abs(o.p.y - d.at.y) > 3) continue; this.hurl(o, I.end, x / l * 9, 5 + s.rand() * 2, z / l * 9, true); s.arsenal.cling(o.id, 'ice', 1); }
     s.rites.shards(d.at, 2, 'hero'); this.end(d);
   }
 }
