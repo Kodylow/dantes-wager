@@ -6,7 +6,7 @@ export interface Take {
   /** From this second of the cue. */ at: number; /** A recording, or null for the procedural pose of the same name. */ clip: string | null;
   /** The clip's contact falls here: [second of the cue, second of the clip]. With neither this nor `map`, contacts are the move's own. */ hit?: readonly [number, number];
   /** Or moment by moment: [second of the cue, second of the clip]; past the last it runs on at `rate`. */ map?: readonly (readonly [number, number])[]; rate?: number;
-  /** Seen in a glass. */ mirror?: boolean; /** Seconds the last pose takes to give way. */ span?: number; /** Feet bear nothing: it falls or flies. */ loose?: boolean;
+  /** Seen in a glass. */ mirror?: boolean; /** Seconds the last pose takes to give way. */ span?: number; /** Feet bear nothing: it falls or flies. */ loose?: boolean; /** One of two bodies recorded together: nothing about it is put right. */ whole?: boolean;
 }
 /** [second, degrees turned to its left, metres right, up, back, degrees thrown on its back, degrees rolled to its left] */
 export type Way = readonly [number, number, number?, number?, number?, number?, number?];

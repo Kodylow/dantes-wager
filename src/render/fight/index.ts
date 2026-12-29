@@ -45,6 +45,8 @@ export class Fight {
   set still(v: boolean) { this.shock.still = v; }
   /** Hands the drawing of what he holds to someone else. The joining of it to his body stays here. */
   set matter(m: Matter) { this.hold.matter = m; }
+  /** Whether this dead man's own body is no longer to be drawn: he lies among the rest, or has gone into the ground. */
+  buried(id: string) { return this.gore.buried(id); }
   dispose(scene: Scene) { this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
 
   // --- what is told --------------------------------------------------------
@@ -80,6 +82,7 @@ export class Fight {
       case 'guardbreak': { const f = this.look(), at = this.between(undefined, 1.25), back = { x: -f.x, y: 0.45, z: -f.z }; this.steel(at, back, 1, p.y); this.spray.sparks(at, { x: 0, y: 1, z: 0 }, 26, 10, 1.4, 0.7, PALE, p.y); this.flash(at, COLD, 50, 0.22); this.scrape(P.p, back.x, back.z, 1.6, 0.6); this.spray.puff(this.low(P.p), back, 12, 4, 0.6, 0.6, 0.9, 0.42, p.y); break; }
       case 'broken': { const o = this.foe(e.target), s = o ? this.size(o) : 1, at = { x: p.x, y: p.y + 1.25 * s, z: p.z }; this.gore.burst(at, UP, 0.5, p.y); this.spray.sparks(at, UP, 24, 8, 3, 0.45, STEEL, p.y); this.spray.skirt(this.low(p), UP, 16, 4.2, 0.55, 0.9, 0.4, p.y); if (o?.spawn.kind === 'brute') this.shock.hit(at, 0.45); break; }
       case 'roar': this.roar(p); break;
+      case 'respawn': this.gore.risen(); break;
       case 'streak': if (e.tier > this.tier) this.rose = 1; this.tier = e.tier; break;
       case 'slam': this.slam(e.target, p, e.on, e.speed); break;
       case 'finish': this.spray.puff(this.low(P.p), this.look(), 5, 2, 0.6, 0.4, 0.6, 0.3, P.p.y); break;
@@ -93,7 +96,7 @@ export class Fight {
   update(sim: Sim, dt: number) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin();
     if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) this.watch(sim, e, dt); }
-    SHOW.play(sim, dt);
+    SHOW.play(sim);
     this.gore.update(sim, dt);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
     this.tells.end(); this.shine.end(); this.openings.end(); this.cores.end(); this.scuffs.update(); this.shock.update(dt, P.p); this.spray.debris.flush();

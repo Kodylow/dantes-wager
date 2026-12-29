@@ -1,6 +1,6 @@
 import type { Key, Stance } from './anim.ts';
 import { FACED, KNEES, SLUMP, UMB, BRU, BACKED, type Set } from './foecuts.ts';
-import { EXECUTION_CUTS } from './executioncuts.ts';
+import { EXECUTION_CUTS } from './executions/index.ts';
 import { GUARD, READY } from './herocuts.ts';
 import { Motion, type Beat, type Opts } from './motion.ts';
 

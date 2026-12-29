@@ -2,6 +2,7 @@ import { Vector3, type InstancedMesh, type Mesh, type Object3D, type Scene, type
 import type { Way } from '../../sim/combat/moves.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { Lost, V3 } from '../../sim/types.ts';
+import { Corpses, LYING } from '../body/corpses.ts';
 import { gore, PARTS, Severed, SLOPE, type Gore } from '../body/sever.ts';
 import { B } from '../body/skel.ts';
 import type { Env } from '../fx/env.ts';
@@ -13,26 +14,28 @@ const v = new Vector3(), UP: V3 = { x: 0, y: 1, z: 0 };
 interface Worn { root: Object3D; mesh: SkinnedMesh; gore: Gore; blade: Object3D | null }
 /** A cut artery: it beats, weaker each time. A corpse: it bleeds where it lies. */
 interface Open { mesh: SkinnedMesh; part: number; t: number; next: number; last: number }
-interface Corpse { e: Enemy; w: Worn; t: number; done: boolean; x: number; z: number }
+interface Corpse { e: Enemy; w: Worn; t: number; done: boolean; x: number; z: number; /** How long the body has not stirred, and where its head was. */ calm: number; head: V3; /** Seconds it has been going into the ground, or -1. */ sink: number }
+/** Bones that show whether a body still moves. */
+const QUIET = 0.22, SINK = 2.2;
 /** Everything red. Reads the sim, moves nothing in it. */
 export class Carnage {
   blood: Blood; severed: Severed; quake: Quake; private sim: Sim; private scene: Scene; private worn = new Map<string, Worn | null>(); private me: Worn | null = null; private edge: Gore | null = null; private opened: Open[] = []; private corpses: Corpse[] = []; private due: { e: Enemy; lost: Lost[]; push: V3 }[] = [];
-  private flashed: Gore[] = []; private sought = 0; private legged: object | null = null;
+  private flashed: Gore[] = []; private sought = 0; private legged: object | null = null; /** The dead whose own bodies are no longer to be drawn. */ private gone = new Set<string>(); readonly dead: Corpses;
   constructor(scene: Scene, env: Env, sim: Sim, tone: readonly [number, number, number]) {
-    this.sim = sim; this.scene = scene; this.blood = new Blood(env, { floor: (x, y, z) => this.floor(x, y, z), stone: (a, b) => this.stone(a, b), backed: (at, n) => this.sim.world.ray({ x: at.x + n.x * 0.12, y: at.y, z: at.z + n.z * 0.12 }, { x: at.x - n.x * 0.12, y: at.y, z: at.z - n.z * 0.12 }) < 1 }); this.quake = new Quake(env, tone); this.severed = new Severed(scene);
+    this.sim = sim; this.scene = scene; this.blood = new Blood(env, { floor: (x, y, z) => this.floor(x, y, z), stone: (a, b) => this.stone(a, b), backed: (at, n) => this.sim.world.ray({ x: at.x + n.x * 0.12, y: at.y, z: at.z + n.z * 0.12 }, { x: at.x - n.x * 0.12, y: at.y, z: at.z - n.z * 0.12 }) < 1 }); this.quake = new Quake(env, tone); this.severed = new Severed(scene); this.dead = new Corpses(scene); this.severed.laid = put => this.dead.ends(put);
     this.severed.ground = (x, z, y) => this.floor(x, y, z) ?? -1e3; this.severed.wall = (a, b) => this.sim.world.ray(a, b);
     this.severed.onBleed = (p, w, hard) => { const s = Math.hypot(w.x, w.z) || 1; if (hard) { this.blood.stain(STAIN.splat, { x: p.x, y: this.floor(p.x, p.y + 0.2, p.z) ?? p.y, z: p.z }, w.x / s, 0, w.z / s, 0, 1, 0, 0.35 + 0.5 * hard, 0.3 + 0.2 * hard, 0, 0); this.blood.spray(p, { x: w.x / s * 0.5, y: 0.6, z: w.z / s * 0.5 }, 3 + Math.round(hard * 6), 2.4, 0.9, p.y - 0.3, 0.8, 0.2); } else this.blood.spray(p, { x: -w.x / s * 0.3, y: 0.1, z: -w.z / s * 0.3 }, 2, 1.6, 0.6, -1e3, 0.9, 0.35); };
   }
   get meshes(): Mesh[] { return [this.blood.jets, this.blood.stains, this.quake.mesh]; }
   get caps(): InstancedMesh { return this.severed.caps; }
-  dispose() { this.severed.dispose(this.scene); }
+  dispose() { this.dead.dispose(); this.severed.dispose(this.scene); }
 
   // --- who is who ---------------------------------------------------------------
   /** As the level opens everyone stands exactly where the sim has them, which is how the drawn bodies are told apart. */
   private meet(id: string, p: V3, yaw: number): Worn | null {
     let best: Object3D | null = null, d = 0.05; for (const o of this.scene.children) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } }
     if (!best) return null; let mesh: SkinnedMesh | null = null, most = 0; (best as Object3D).traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh && m.userData.look && m.geometry.getAttribute('grain')) { const n = m.geometry.getAttribute('position').count; if (n > most) { most = n; mesh = m; } } }); if (!mesh) return null;
-    const m = mesh as SkinnedMesh, g = (m.userData.gore ??= gore(SLOPE)) as Gore, w: Worn = { root: best, mesh: m, gore: g, blade: ((best as Object3D).userData.blade as { bone: Object3D } | undefined)?.bone ?? null }; if (id !== 'hero') { const k = this.sim.enemies.find(e => e.id === id)?.spawn.kind; if (k === 'umbra' || k === 'archer') this.severed.ready(m, w.blade); } return w;
+    const m = mesh as SkinnedMesh, g = (m.userData.gore ??= gore(SLOPE)) as Gore, w: Worn = { root: best, mesh: m, gore: g, blade: ((best as Object3D).userData.blade as { bone: Object3D } | undefined)?.bone ?? null }; if (id !== 'hero') { const k = this.sim.enemies.find(e => e.id === id)?.spawn.kind; if (k === 'umbra' || k === 'archer') { this.severed.ready(m, w.blade); this.dead.ready(m, w.blade); } } return w;
   }
   private seek() {
     this.sought++; const P = this.sim.player; if (!this.me) { this.me = this.meet('hero', P.p, P.yaw); if (this.me?.blade) { const g = this.edge = gore(this.me.gore.cuts); this.me.blade.traverse(o => { if ((o as Mesh).isMesh) o.userData.gore = g; }); } }
@@ -43,8 +46,8 @@ export class Carnage {
   /** `p`: where the edge met the body. `d`: the way it was going. `k`: 0 to 1, how heavy. */
   wound(o: Enemy, p: V3, d: V3, k: number, way: Way, dies: boolean) {
     const Q = this.sim.player.p, l = Math.hypot(o.p.x - Q.x, o.p.z - Q.z) || 1, out = { x: (o.p.x - Q.x) / l, y: 0, z: (o.p.z - Q.z) / l }, y = o.p.y, S = this.blood; if (dies) {
-      S.sheet(p, d, out, 6.4 + k * 2.4, 0.2 + k * 0.1, y); if (k > 0.3) S.sheet(p, { x: d.x, y: d.y + 0.35, z: d.z }, out, 4.6 + k * 2, 0.15 + k * 0.07, y, 0.025); S.spray(p, d, 17 + Math.round(k * 15), 6.2 + k * 3, 0.5, y, 1.25, 0.3); S.spray(p, { x: out.x, y: 0.5, z: out.z }, 7, 3.6, 0.6, y, 1.2, 0.3);
-    } else { S.spray(p, d, 9 + Math.round(k * 10), 5 + k * 2.6, 0.42, y, 0.95, 0.26); if (k > 0.35) S.sheet(p, d, out, 5 + k * 2, 0.11 + k * 0.08, y); }
+      S.sheet(p, d, out, 6.4 + k * 2.4, 0.3 + k * 0.14, y); if (k > 0.3) S.sheet(p, { x: d.x, y: d.y + 0.35, z: d.z }, out, 4.6 + k * 2, 0.24 + k * 0.1, y, 0.025); S.spray(p, d, 17 + Math.round(k * 15), 6.2 + k * 3, 0.5, y, 1.25, 0.3); S.spray(p, { x: out.x, y: 0.5, z: out.z }, 7, 3.6, 0.6, y, 1.2, 0.3);
+    } else { S.spray(p, d, 16 + Math.round(k * 14), 5 + k * 2.6, 0.42, y, 0.95, 0.26); S.sheet(p, d, out, 4.6 + k * 2, 0.15 + k * 0.1, y); }
     const w = this.worn.get(o.id); if (w) { const s = o.spawn.kind === 'brute' ? 1.32 : 1, f = -Math.sin(o.yaw) * out.x - Math.cos(o.yaw) * out.z, r = Math.cos(o.yaw) * out.x - Math.sin(o.yaw) * out.z, side = (S.rand() - 0.5) * 0.1; w.gore.wound.set((-r * 0.13 + side) * s, (way === 'down' ? 1.42 : way === 'up' ? 1.16 : way === 'round' ? 1.12 : 1.28) * s, -Math.sign(-f || 1) * 0.11 * s, (0.13 + 0.1 * k) * s); w.gore.hot = 1; w.gore.soak = Math.min(0.75, w.gore.soak + (dies ? 0.3 : 0.16)); w.gore.wet = 1; if (!this.flashed.includes(w.gore)) this.flashed.push(w.gore); }
     this.stain(l < 3.2 ? dies ? 0.05 + 0.03 * k : 0.018 : 0);
   }
@@ -52,7 +55,7 @@ export class Carnage {
   private stain(k: number) { if (!k) return; if (this.me) { this.me.gore.soak = Math.min(1, this.me.gore.soak + k); this.me.gore.wet = 1; } if (this.edge) { this.edge.soak = Math.min(0.92, this.edge.soak + k * 5); this.edge.wet = 1; } }
   /** A foe is dead. What came off is taken off when its body has been posed for this frame. */
   fall(o: Enemy, d: V3, k: number, lost: readonly Lost[]) {
-    const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z }); w.gore.soak = Math.max(w.gore.soak, 0.42); }
+    const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); w.gore.soak = Math.max(w.gore.soak, 0.42); }
   }
   /** Thrown against stone or a friend. */
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
@@ -71,12 +74,30 @@ export class Carnage {
     const p = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
     for (const o of this.opened) { o.t += dt; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
     for (const c of this.corpses) {
-      c.t += dt; if (c.e.state !== 'dead') { c.done = true; this.severed.mend(c.w.mesh, c.w.blade); c.w.gore.soak = 0; c.w.gore.wound.w = 0; continue; }
+      c.t += dt; if (c.e.state !== 'dead') { c.done = true; c.sink = 99; this.gone.delete(c.e.id); this.severed.mend(c.w.mesh, c.w.blade); c.w.gore.soak = 0; c.w.gore.wound.w = 0; continue; }
       const m = Math.hypot(c.e.p.x - c.x, c.e.p.z - c.z); if (m > 0.55 && m < 3 && c.e.hurled !== 2) { const f = this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z); if (f !== null && c.e.p.y - f < 0.2) S.stain(STAIN.smear, { x: (c.x + c.e.p.x) / 2, y: f, z: (c.z + c.e.p.z) / 2 }, (c.e.p.x - c.x) / m, 0, (c.e.p.z - c.z) / m, 0, 1, 0, m * 1.5, 0.5); c.x = c.e.p.x; c.z = c.e.p.z; } else if (m >= 3) { c.x = c.e.p.x; c.z = c.e.p.z; }
       if (c.t > 0.75 && !c.done && c.e.hurled !== 2) { c.done = true; const cut = c.w.gore.lost.findIndex(x => x === 1), b = c.w.mesh.skeleton.bones; if (cut < 0 || !this.severed.stump(c.w.mesh, cut, p, d)) { v.setFromMatrixPosition((b.find(q => q.name === 'Chest') ?? b[B.chest] ?? b[0]).matrixWorld); p.x = v.x; p.y = v.y; p.z = v.z; } S.pool({ x: p.x + d.x * 0.15, y: p.y, z: p.z + d.z * 0.15 }, cut >= 0 ? 1.5 + S.rand() * 0.6 : 1.15 + S.rand() * 0.4, 2.6); }
-    } if (this.corpses.length && this.corpses[0].done && (this.corpses[0].t > 12 || this.corpses[0].e.state !== 'dead')) this.corpses.shift();
+      if (c.sink < 0) this.settle(sim, c, dt);
+    } this.lie(dt);
     this.severed.update(dt); S.update(); this.quake.update();
   }
+  /** Once it has stopped moving, and stopped bleeding out, it is set down among the dead, and its own body is put away. */
+  private settle(sim: Sim, c: Corpse, dt: number) {
+    if (!this.dead.can(c.w.mesh) || !c.w.root.visible) return; const b = c.w.mesh.skeleton.bones.find(q => q.name === 'Head'); if (!b) return; v.setFromMatrixPosition(b.matrixWorld); const far = Math.hypot(v.x - c.head.x, v.y - c.head.y, v.z - c.head.z); c.head.x = v.x; c.head.y = v.y; c.head.z = v.z; if (dt > 0) c.calm = far / dt < 0.06 ? c.calm + dt : 0;
+    // A siege raises its dead again after two seconds: there it is set down before that, whatever it is doing.
+    const again = !!sim.level.sieges?.length, ripe = c.e.hurled !== 2 && c.t > 1.95 && c.calm > QUIET && !this.opened.some(o => o.mesh === c.w.mesh); if (!ripe && !(again && c.e.t > 1.88) && c.t < 6) return;
+    if (this.dead.lay(c.w.mesh, c.w.blade, c.w.gore, c.e.p, this.severed.ends(c.w.mesh))) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; }
+  }
+  /** Who lies here still, in his own body or among the rest, and who goes. */
+  private lie(dt: number) {
+    const own = this.corpses.filter(c => c.sink < 0 && c.done && !this.dead.can(c.w.mesh)); if (own.length + this.dead.count > LYING && own.length) { const c = own.reduce((a, b) => this.dead.weight(a.e.p, a.t) > this.dead.weight(b.e.p, b.t) ? a : b); if (c.t > 12 || own.length > 8) c.sink = this.dead.seen(c.e.p) ? 0 : SINK; }
+    for (const c of this.corpses) if (c.sink >= 0 && c.sink < 90) { c.sink += dt; const u = Math.min(1, c.sink / SINK); c.w.root.position.y -= 0.9 * u * u; if (u >= 1) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; } }
+    this.corpses = this.corpses.filter(c => c.sink < 90); this.dead.update(dt, own.length); if (this.sim.cutscene) this.dead.hidden = true;
+  }
+  /** Whether this one's own body is no longer to be drawn. */
+  buried(id: string) { return this.gone.has(id); }
+  /** Back at the last checkpoint: the floor is cleared of the dead, not of the blood. */
+  risen() { this.dead.clear(); this.gone.clear(); for (const c of this.corpses) this.severed.mend(c.w.mesh, c.w.blade); this.corpses.length = 0; this.opened.length = 0; }
   private floor(x: number, y: number, z: number): number | null { const g = this.sim.world.ground(x, z, y + 0.4, 0.05); return g && y - g.y < 40 && !this.sim.level.movers.some(m => m.solid === g.s.id) ? g.y : null; }
   /** What a drop meets on its way that is not floor. Two more lines, either side, tell which way the stone faces. */
   private stone(a: V3, b: V3): { at: V3; n: V3 } | null {
