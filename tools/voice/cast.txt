@@ -1,0 +1,171 @@
+# What each speaker says in the scenes, and where it stands in the poem: scene (in the script), voice, canto.verses, the words. A shortened verse says only what is written here.
+# elder is Dante remembering, young is Dante in the scene. s and h are the hidden star and hound.
+1|elder|1.1|Nel mezzo del cammin di nostra vita
+1|elder|1.2-3|mi ritrovai per una selva oscura, ché la diritta via era smarrita.
+1|elder|1.7|Tant'è amara, che poco è più morte.
+1|elder|1.10-12|Io non so ben ridir com'io v'intrai, tant'era pien di sonno a quel punto che la verace via abbandonai.
+2|elder|1.16-17|guardai in alto, e vidi le sue spalle vestite già de' raggi del pianeta
+2|elder|1.22-24|E come quei che con lena affannata, uscito fuor del pelago a la riva, si volge a l'acqua perigliosa e guata,
+2|elder|1.25-27|così l'animo mio, ch'ancor fuggiva, si volse a retro a rimirar lo passo che non lasciò già mai persona viva.
+3|elder|1.32-33|una lonza leggera e presta molto, che di pel macolato era coverta;
+3|elder|1.34|e non mi si partia dinanzi al volto.
+3|elder|1.37-40|Temp'era dal principio del mattino, e 'l sol montava 'n su con quelle stelle ch'eran con lui, quando l'amor divino mosse di prima quelle cose belle;
+3|elder|1.41-43|sì ch'a bene sperar m'era cagione di quella fiera a la gaetta pelle l'ora del tempo e la dolce stagione;
+4|elder|1.44-45|ma non sì, che paura non mi desse la vista che m'apparve d'un leone.
+4|elder|1.46-47|Questi parea che contra me venisse con la test'alta e con rabbiosa fame,
+4|elder|1.48|sì che parea che l'aere ne tremesse.
+5|elder|1.49-50|Ed una lupa, che di tutte brame sembiava carca nella sua magrezza,
+5|elder|1.51|e molte genti fé già viver grame,
+5|elder|1.52-53|Questa mi porse tanto di gravezza con la paura ch'uscia di sua vista,
+5|elder|1.54|ch'io perdei la speranza dell'altezza.
+5|elder|1.55-57|E qual è quei che volentieri acquista, e giugne 'l tempo che perder lo face, che 'n tutti suoi pensier piange e s'attrista;
+5|elder|1.58|Tal mi fece la bestia sanza pace,
+5|elder|1.59-60|che, venendomi 'ncontro, a poco a poco mi ripigneva là dove 'l sol tace.
+6|young|1.65-66|Miserere di me, qual che tu sii, od ombra od omo certo!
+6|virgil|1.67|Non omo. Omo già fui.
+6|virgil|1.73-75|Poeta fui, e cantai di quel giusto figliuol d'Anchise che venne di Troia, poi che 'l superbo Ilion fu combusto.
+6|virgil|1.76-78|Ma tu, perché ritorni a tanta noia? Perché non sali il dilettoso monte, ch'è principio e cagion di tutta gioia?
+6|young|1.79-80|Or se' tu quel Virgilio, e quella fonte che spandi di parlar sì largo fiume?
+6|young|1.85|Tu se' lo mio maestro, e 'l mio autore.
+6|young|1.88-90|Vedi la bestia per cui io mi volsi; aiutami da lei, famoso saggio, ch'ella mi fa tremar le vene e i polsi.
+6|virgil|1.91|A te convien tenere altro viaggio.
+6|virgil|1.94-96|ché questa bestia, per la qual tu gride, non lascia altrui passar per la sua via, ma tanto lo 'mpedisce che l'uccide;
+6|virgil|1.99|e dopo 'l pasto ha più fame che pria.
+h|virgil|1.101-102|E più saranno ancora, infin che 'l veltro verrà, che la farà morir con doglia.
+h|virgil|1.103-104|Questi non ciberà terra né peltro, ma sapienza, amore e virtute.
+h|virgil|1.106-108|Di quella umile Italia fia salute, per cui morì la vergine Cammilla, Eurialo e Turno e Niso di ferute.
+6|virgil|1.113-114|Che tu mi segui, e io sarò tua guida, e trarrotti di qui per loco etterno;
+6|virgil|1.115-117|ove udirai le disperate strida, vedrai li antichi spiriti dolenti, ch'a la seconda morte ciascun grida;
+6|virgil|1.118-120|e vederai color che son contenti nel foco, perché speran di venire, quando che sia, a le beate genti.
+6|virgil|1.121-123|Alle quai poi se tu vorrai salire, anima fia a ciò più di me degna: con lei ti lascerò nel mio partire;
+6|virgil|1.124-126|ché quello imperador che là su regna, non vuol che 'n sua città per me si vegna.
+6|young|1.130-133|Poeta, io ti richeggio, per quello Dio che tu non conoscesti, che tu mi meni là dov'or dicesti.
+6|elder|1.136|Allor si mosse, e io li tenni dietro.
+7|elder|2.1-3|Lo giorno se n'andava, e l'aere bruno toglieva li animai che sono in terra dalle fatiche loro;
+7|elder|2.3-5|e io sol uno m'apparecchiava a sostener la guerra, sì del cammino e sì della pietate.
+7|young|2.10-12|Poeta che mi guidi, guarda la mia virtù s'ell'è possente, prima ch'all'alto passo tu mi fidi.
+7|young|2.31-32|Ma io, perché venirvi? O chi 'l concede? Io non Enea, io non Paulo sono.
+7|young|2.33|Me degno a ciò né io né altri 'l crede.
+7|virgil|2.43-45|S'i' ho ben la parola tua intesa, l'anima tua è da viltade offesa.
+7|virgil|2.46-48|La qual molte fiate l'omo ingombra, sì che d'onrata impresa lo rivolve, come falso veder bestia quand'ombra.
+7|virgil|2.49-51|Da questa tema acciò che tu ti solve, dirotti perch'io venni, e quel ch'io 'ntesi nel primo punto che di te mi dolve.
+8|virgil|2.52|Io era tra color che son sospesi,
+8|virgil|2.53-54|e donna mi chiamò beata e bella, tal che di comandare io la richiesi.
+7|virgil|2.55|Lucevan li occhi suoi più che la stella.
+8|beatrice|2.58-60|O anima cortese mantoana, di cui la fama ancor nel mondo dura, e durerà quanto 'l mondo lontana,
+s|beatrice|2.61|L'amico mio, e non de la ventura,
+8|beatrice|2.61-63|l'amico mio, e non della ventura, nella diserta piaggia è impedito sì nel cammin, che volt'è per paura;
+s|beatrice|2.62-63|ne la diserta piaggia è impedito sì nel cammin, che vòlt'è per paura;
+s|beatrice|2.64-65|e temo che non sia già sì smarrito, ch'io mi sia tardi al soccorso levata.
+8|beatrice|2.64-65|E temo che non sia già sì smarrito, ch'io mi sia tardi al soccorso levata.
+8|beatrice|2.67-69|Or movi, e con la tua parola ornata l'aiuta, sì ch'io ne sia consolata.
+8|beatrice|2.70-72|I' son Beatrice, che ti faccio andare. Amor mi mosse, che mi fa parlare.
+s|beatrice|2.72|Amor mi mosse, che mi fa parlare.
+8|virgil|2.82-84|Ma dimmi la cagion che non ti guardi dello scender qua giuso in questo centro.
+8|beatrice|2.88-90|Temer si dee di sole quelle cose c'hanno potenza di fare altrui male; dell'altre no, ché non son paurose.
+8|beatrice|2.91-93|I' son fatta da Dio, sua mercé, tale, che la vostra miseria non mi tange, né fiamma d'esto incendio non m'assale.
+8|beatrice|2.94-96|Donna è gentil nel ciel, che si compiange di questo impedimento, sì che duro giudicio là su frange.
+8|beatrice|2.100-102|Lucia, nimica di ciascun crudele, si mosse, e venne al loco dov'i' era, che mi sedea con l'antica Rachele.
+8|lucy|2.103-107|Beatrice, loda di Dio vera, ché non soccorri quei che t'amò tanto, ch'uscì per te de la volgare schiera? Non odi tu la pièta del suo pianto? Non vedi tu la morte che 'l combatte?
+8|virgil|2.115-117|Poscia che m'ebbe ragionato questo, li occhi lucenti lagrimando volse, per che mi fece del venir più presto.
+9|virgil|2.121|Dunque, che è? Perché, perché restai?
+9|virgil|2.123-125|Perché ardire e franchezza non hai, poscia che tai tre donne benedette curan di te ne la corte del cielo?
+9|elder|2.127-129|Quali fioretti dal notturno gelo chinati e chiusi, poi che 'l sol li 'mbianca, si drizzan tutti aperti in loro stelo,
+9|elder|2.130-131|tal mi fec'io di mia virtude stanca.
+9|young|2.139|Or va, ch'un sol volere è d'ambedue:
+9|young|2.140|tu duca, tu segnore, e tu maestro.
+9|elder|2.141-142|Così li dissi; e poi che mosso fue, intrai per lo cammino alto e silvestro.
+10|gate|3.1|Per me si va nella città dolente,
+10|gate|3.2-3|Per me si va ne l'etterno dolore, per me si va tra la perduta gente.
+10|gate|3.4-5|Giustizia mosse il mio alto fattore; fecemi la divina podestate,
+10|gate|3.6|la somma sapienza, e 'l primo amore.
+10|gate|3.7-8|Dinanzi a me non fuor cose create, se non etterne, e io etterno duro.
+10|gate|3.9|Lasciate ogne speranza, voi ch'intrate.
+10|young|3.12|Maestro, il senso lor m'è duro.
+10|virgil|3.14-15|Qui si convien lasciare ogne sospetto; ogne viltà convien che qui sia morta.
+10|virgil|3.16-18|Noi siam venuti al loco ov'io t'ho detto, che tu vedrai le genti dolorose, c'hanno perduto il ben de l'intelletto.
+10|elder|3.19-20|E poi che la sua mano a la mia puose, con lieto volto, ond'io mi confortai,
+10|elder|3.21|mi mise dentro a le segrete cose.
+11|elder|3.22-24|Quivi sospiri, pianti e alti guai risonavan per l'aere sanza stelle, per ch'io al cominciar ne lagrimai.
+11|elder|3.28-30|Facevano un tumulto, il qual s'aggira sempre in quell'aura sanza tempo tinta, come la rena quando turbo spira.
+11|young|3.32-33|Maestro, che è quel ch'i' odo? E che gent'è, che par nel duol sì vinta?
+11|virgil|3.34-36|Questo misero modo tegnon l'anime triste di coloro che visser sanza infamia e sanza lodo.
+11|virgil|3.37-38|Mischiate sono a quel cattivo coro de li angeli che non furon ribelli,
+11|virgil|3.37-39|Mischiate sono a quel cattivo coro de li angeli che non furon ribelli, né fur fedeli a Dio, ma per sé fuoro.
+11|virgil|3.39|né fur fedeli a Dio, ma per sé fuoro.
+11|young|3.43-44|Maestro, che è tanto greve a lor, che lamentar li fa sì forte?
+11|virgil|3.46-48|Questi non hanno speranza di morte, e la lor cieca vita è tanto bassa, che invidiosi son d'ogne altra sorte.
+11|virgil|3.51|Non ragioniam di lor, ma guarda e passa.
+11|elder|3.52-54|E io, che riguardai, vidi una insegna, che girando correva tanto ratta, che d'ogne posa mi parea indegna;
+11|elder|3.55-57|e dietro le venìa sì lunga tratta di gente, ch'i' non averei creduto che morte tanta n'avesse disfatta.
+12|elder|3.58-60|Poscia ch'io v'ebbi alcun riconosciuto, vidi e conobbi l'ombra di colui che fece per viltade il gran rifiuto.
+12|elder|3.64|Questi sciaurati, che mai non fur vivi.
+13|elder|3.71|Vidi genti a la riva d'un gran fiume.
+13|young|3.72-74|Maestro, or mi concedi ch'i' sappia quali sono, e qual costume le fa di trapassar parer sì pronte.
+13|virgil|3.76-78|Le cose ti fier conte, quando noi fermerem li nostri passi su la trista riviera d'Acheronte.
+13|elder|3.79-81|Allor con li occhi vergognosi e bassi, temendo no 'l mio dir li fosse grave, infino al fiume del parlar mi trassi.
+13|elder|3.82-83|Ed ecco verso noi venir per nave un vecchio, bianco per antico pelo,
+13|charon|3.84-85|Guai a voi, anime prave! Non isperate mai veder lo cielo!
+13|charon|3.86-87|I' vegno per menarvi a l'altra riva, ne le tenebre etterne, in caldo e 'n gelo!
+13|charon|3.88-89|E tu che se' costì, anima viva, pàrtiti da cotesti, che son morti!
+13|charonlow|3.91-93|Per altra via, per altri porti verrai a piaggia, non qui, per passare. Più lieve legno convien che ti porti.
+13|virgil|3.94|Caron, non ti crucciare.
+13|virgil|3.95-96|Vuolsi così colà dove si puote ciò che si vuole, e più non dimandare.
+14|elder|3.97-99|Quinci fuor quete le lanose gote al nocchier de la livida palude, che 'ntorno a li occhi avea di fiamme rote.
+13|elder|3.103-105|Bestemmiavano Dio e lor parenti, l'umana spezie, e 'l loco, e 'l tempo, e 'l seme di lor semenza e di lor nascimenti.
+13|elder|3.109-111|Caron dimonio, con occhi di bragia, loro accennando, tutte le raccoglie; batte col remo qualunque s'adagia.
+13|elder|3.112-114|Come d'autunno si levan le foglie, l'una appresso de l'altra, fin che 'l ramo vede a la terra tutte le sue spoglie,
+13|elder|3.115-116|similemente il mal seme d'Adamo gittansi di quel lito ad una ad una.
+13|virgil|3.124-126|E pronti sono a trapassar lo rio, ché la divina giustizia li sprona, sì che la tema si volve in disio.
+14|elder|3.130-131|Finito questo, la buia campagna tremò sì forte,
+14|elder|3.133-134|La terra lagrimosa diede vento, che balenò una luce vermiglia.
+14|elder|3.136|e caddi, come l'uom cui sonno piglia.
+15|elder|4.1-2|Ruppemi l'alto sonno ne la testa un greve truono.
+15|elder|4.7-9|Vero è che 'n su la proda mi trovai de la valle d'abisso dolorosa, che 'ntrono accoglie d'infiniti guai.
+15|virgil|4.13|Or discendiam qua giù nel cieco mondo.
+15|virgil|4.15|Io sarò primo, e tu sarai secondo.
+15|young|4.17-18|Come verrò, se tu paventi, che suoli al mio dubbiare esser conforto?
+15|virgil|4.19-21|L'angoscia de le genti che son qua giù, nel viso mi dipigne quella pietà che tu per tema senti.
+15|virgil|4.22|Andiam, ché la via lunga ne sospigne.
+16|elder|4.25-27|Quivi, secondo che per ascoltare, non avea pianto mai che di sospiri, che l'aura etterna facevan tremare.
+16|virgil|4.31-32|Tu non dimandi che spiriti son questi che tu vedi?
+16|virgil|4.34-35|Ei non peccaro; e s'elli hanno mercedi, non basta, perché non ebber battesmo,
+16|virgil|4.39|e di questi cotai son io medesmo.
+16|virgil|4.41-42|Semo perduti, e sol di tanto offesi, che sanza speme vivemo in disio.
+19|virgil|4.42|Sanza speme vivemo in disio.
+16|elder|4.43|Gran duol mi prese al cor quando lo 'ntesi.
+18|young|4.46|Dimmi, maestro mio, dimmi, segnore:
+18|young|4.49-50|uscicci mai alcuno, o per suo merto o per altrui, che poi fosse beato?
+18|virgil|4.52-54|Io era nuovo in questo stato, quando ci vidi venire un possente, con segno di vittoria coronato.
+18|virgil|4.55-56|Trasseci l'ombra del primo parente, d'Abèl suo figlio e quella di Noè,
+18|virgil|4.61|e altri molti, e feceli beati.
+17|elder|4.68-69|Io vidi un foco ch'emisperio di tenebre vincia.
+17|voice|4.80-81|Onorate l'altissimo poeta; l'ombra sua torna, ch'era dipartita.
+17|virgil|4.86-88|Mira colui con quella spada in mano, che vien dinanzi ai tre sì come sire: quelli è Omero, poeta sovrano.
+17|elder|4.97-99|Da ch'ebber ragionato insieme alquanto, volsersi a me con salutevol cenno, e 'l mio maestro sorrise di tanto.
+17|elder|4.101-102|Sì mi fecer de la loro schiera, sì ch'io fui sesto tra cotanto senno.
+17|elder|4.103-104|Così andammo infino a la lumera, parlando cose che 'l tacere è bello.
+17|elder|4.106-107|Venimmo al piè d'un nobile castello, sette volte cerchiato d'alte mura,
+18|elder|4.111|giugnemmo in prato di fresca verdura.
+18|elder|4.112-113|Genti v'eran con occhi tardi e gravi, di grande autorità ne' lor sembianti.
+19|elder|4.115-117|Traemmoci così da l'un de' canti, in loco aperto, luminoso e alto, sì che veder si potien tutti quanti.
+19|elder|4.120|Che del vedere in me stesso m'essalto.
+19|elder|4.121-122|I' vidi Eletra con molti compagni, tra ' quai conobbi Ettòr ed Enea,
+19|elder|4.123|Cesare armato con li occhi grifagni.
+19|elder|4.124-126|Vidi Cammilla e la Pantasilea; da l'altra parte vidi 'l re Latino, che con Lavina sua figlia sedea.
+19|elder|4.129|E solo, in parte, vidi 'l Saladino.
+19|elder|4.131-132|Vidi 'l maestro di color che sanno seder tra filosofica famiglia.
+19|elder|4.136|Democrito, che 'l mondo a caso pone.
+19|elder|4.140|E vidi Orfeo.
+19|elder|4.142-144|Euclide geomètra e Tolomeo, Ipocràte, Avicenna e Galieno, Averoìs, che 'l gran comento feo.
+19|elder|4.145-146|Io non posso ritrar di tutti a pieno, però che sì mi caccia il lungo tema.
+20|elder|4.148|La sesta compagnia in due si scema:
+20|elder|4.149|per altra via mi mena il savio duca,
+20|elder|4.150|fuor de la queta, ne l'aura che trema.
+20|elder|4.151|E vegno in parte ove non è che luca.
+31|elder|9.85|Ben m'accorsi ch'elli era da ciel messo.
+31|elder|9.89-90|Venne a la porta, e con una verghetta l'aperse, che non v'ebbe alcun ritegno.
+31|angel|9.91|O cacciati del ciel, gente dispetta!
+31|angel|9.93-96|Ond'esta oltracotanza in voi s'alletta? Perché recalcitrate a quella voglia, a cui non puote il fin mai esser mozzo, e che più volte v'ha cresciuta doglia?
+31|elder|9.100-101|Poi si rivolse per la strada lorda, e non fé motto a noi.
+31|elder|9.104-105|E noi movemmo i piedi inver' la terra, sicuri appresso le parole sante.

@@ -4,7 +4,7 @@ import type { Form } from '../../../levels/wood/build.ts';
 import { WOOD } from '../../../levels/wood.ts';
 import { bole, brake, buttress, crag, cross, fallen, fbm, heave, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
 import { bark, earth, pit, ray, cold, shaft, stone, water } from './mat.ts';
-import { Beds, loadKit, sprays, type Plant } from './kit.ts';
+import { bares, Beds, loadKit, sprays, type Plant } from './kit.ts';
 
 const LOOK: Partial<Record<Form, Look>> = {
   // Of the ground, colour says shadow, wet and moss, not a hue: see `soil` in kit.ts.
@@ -25,7 +25,7 @@ interface Part { o: Object3D; x: number; z: number; r: number; reach: number }
 export class Land {
   root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh; leak: Mesh }[] = []; private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number; small: boolean }>();
-  private r: () => number; private live: Solid[] = [];
+  private r: () => number; private live: Solid[] = []; private stood: Record<'snag' | 'twisted' | 'boulder' | 'stump', Solid[]> = { stump: [], snag: [], twisted: [], boulder: [] }; /** Fallen trunks, in lengths laid end to end. */ private lain: Plant[] = [];
   constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.pale(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
   /** `small`: things too slight to be missed far off or to throw a shadow worth its cost. */
   private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
@@ -39,14 +39,19 @@ export class Land {
       const { x, z } = s.c, k = LOOK[form];
       if (form === 'ground') this.plot(s); else if (k) { hewn(this.at(stone, x, z), s, k, 34); if (form === 'bank' || form === 'rock') this.crest(s, form === 'bank'); if (s.climb) this.holds(s); if (form === 'cliff' || form === 'rock' || form === 'slope') this.lip(s, k); }
       else if (form === 'trunk') { bole(this.at(bark, x, z), this.at(earth, x, z), s, this.r, !!s.climb, s.c.y - s.h.y < 5 || s.c.x < 90); if (s.climb) this.crown(s); }
-      else if (form === 'giant') this.live.push(s);
-      else if (form === 'stump') bole(this.at(bark, x, z), this.at(earth, x, z), s, this.r, true);
-      else if (form === 'log') { if (drop.has(s.id)) { const m = new Mesher(); fallen(m, s, this.r, true); limb(m, [0, 0, s.h.z * 0.9], [0.5, 0.2, 1], 7, 0.35, this.r, 1); const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); o.rotation.y = s.yaw; this.root.add(o); this.falling.set(s.id, o); } else fallen(this.at(bark, x, z), s, this.r); }
+      else if (form === 'giant') this.live.push(s); else if (form === 'snag' || form === 'twisted' || form === 'boulder') this.stood[form].push(s);
+      else if (form === 'stump' && s.h.y < 2.1) this.stood.stump.push(s); else if (form === 'stump') bole(this.at(bark, x, z), this.at(earth, x, z), s, this.r, true);
+      else if (form === 'log') { if (drop.has(s.id)) { const m = new Mesher(); fallen(m, s, this.r, true); limb(m, [0, 0, s.h.z * 0.9], [0.5, 0.2, 1], 7, 0.35, this.r, 1); const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); o.rotation.y = s.yaw; this.root.add(o); this.falling.set(s.id, o); } else this.lay(s); }
       else if (form === 'root') this.root1(s);
       else if (form === 'bough') this.raft(s);
       else if (form === 'thicket') { if (!WOOD.gates.includes(s.id)) { this.thorns(s); continue; } this.into = new Mesher(); this.thorns(s); const o = new Mesh(this.into.build().translate(-s.c.x, s.h.y - s.c.y, -s.c.z), bark); this.into = null; o.castShadow = !s.id.startsWith('light'); o.position.set(s.c.x, s.c.y - s.h.y, s.c.z); this.root.add(o); this.gates.set(s.id, o); }
       else if (form === 'water') { const o = new Mesh(new PlaneGeometry(s.h.x * 2, s.h.z * 2).rotateX(-Math.PI / 2).translate(x, s.c.y + s.h.y + 0.12, z), water); o.geometry.computeBoundingSphere(); this.add(o, false); }
     }
+  }
+  /** One figure of a fallen oak is 10.6 m long, 2.84 wide and 2.6 high; a longer trunk is two or more, broken where they meet. */
+  private lay(s: Solid) {
+    const cross = s.h.x > s.h.z, W = cross ? s.h.z : s.h.x, L = cross ? s.h.x : s.h.z, k = W * 2 / 2.7, one = 10.4 * k, n = Math.max(1, Math.round(2 * L / (one * 0.88))), at = this.local(s), step = n > 1 ? (2 * L - one) / (n - 1) : 0;
+    for (let i = 0; i < n; i++) { const l = n > 1 ? -L + one / 2 + i * step : 0, p = at(cross ? l : 0, 0, cross ? 0 : l), g = k * (n > 1 ? 1 - 0.05 * (i % 2) : Math.max(0.8, 2 * L / one)); this.lain.push({ x: p[0], y: s.c.y + s.h.y - 2.44 * g, z: p[2], s: g, yaw: s.yaw + (cross ? Math.PI / 2 : 0) + (i % 2 ? Math.PI : 0), tilt: 0, roll: (this.r() - 0.5) * 0.05 }); }
   }
   private local(s: Solid) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return (x: number, y: number, z: number): P3 => [s.c.x + x * c + z * n, y, s.c.z - x * n + z * c]; }
   /** Dead boughs out of a climbable trunk, kept clear of the crown where feet go. */
@@ -102,7 +107,7 @@ export class Land {
     }
   }
   /** Trunks that stand in the open floor: x, z, half their width. */
-  private feet = WOOD.forms.filter(f => f.form === 'giant' || f.form === 'trunk' || f.form === 'stump').map(({ s }) => [s.c.x, s.c.z, Math.max(s.h.x, s.h.z)] as const);
+  private feet = WOOD.forms.filter(f => f.form === 'giant' || f.form === 'trunk' || f.form === 'stump' || f.form === 'twisted' || f.form === 'snag').map(({ s }) => [s.c.x, s.c.z, Math.max(s.h.x, s.h.z)] as const);
   /** The floor's small rise and fall above its solid's flat top, how wet it is there, and how much light reaches it. Never more than a hand's breadth, or feet would sink. */
   private lie(s: Solid, x: number, z: number, edge: number) {
     let near = 9; for (const f of this.feet) near = Math.min(near, Math.hypot(f[0] - x, f[1] - z) - f[2]); let wet = Math.max(0, -fbm(x * 0.11, 9 + s.c.y, z * 0.11) * 2.2 + 0.12); for (const [a, b, r] of POOLS) wet = Math.max(wet, 1.25 - Math.hypot(a - x, (b - z) * 1.3) / r * (0.95 + 0.35 * noise(x * 0.7, 2, z * 0.7)));
@@ -126,18 +131,18 @@ export class Land {
   /** What the wood repeats, set out now and drawn once the scans are here. */
   readonly beds = new Beds();
   private trees() {
-    const r = this.r, great: Plant[][] = [[], [], [], []], w = (n: number) => (r() - 0.5) * n;
+    const r = this.r, oak: Plant[][] = [[], []], great: Plant[][] = [[], [], [], []], /** Whole trees as pictures. */ far: Plant[][] = [[], [], [], []], bramble: Plant[][] = [[], [], [], []], pole: Plant[][] = [[], [], [], []], w = (n: number) => (r() - 0.5) * n;
     for (let z = -640; z < 170; z += 8.5) for (let x = -120; x < 170; x += 8.5) {
       const px = x + w(7), pz = z + w(7), { d, y: py } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (d < 13 && py > y + 5) continue; // no crown across a high path
-      if (high && r() < 0.75 || pz < -538 || pz < -30 && pz > -640 && Math.abs(px) < 16 - pz * 0.02 && y < 20 && pz > -110) continue; great[Math.floor(r() * 3)].push({ x: px, y: y - 0.1, z: pz, s: 0.62 + r() ** 2 * 0.6, yaw: r() * 6.28, tilt: w(0.09), roll: w(0.09) });
+      if (high && r() < 0.75 || pz < -538 || pz < -30 && pz > -640 && Math.abs(px) < 16 - pz * 0.02 && y < 20 && pz > -110) continue; const s = 0.62 + r() ** 2 * 0.6; if (d > 9) far[Math.floor(r() * 4)].push({ x: px, y: y - 0.25, z: pz, s: 27 * s, yaw: 0 }); if (d > 9 && d < 40) for (let j = 0; j < 2; j++) { const x = px + w(8), z = pz + w(8); if (this.near(x, z).d > 6) pole[Math.floor(r() * 4)].push({ x, y: this.height(x, z) - 0.3, z, s: 15 + r() * 9, yaw: 0 }); } else great[Math.floor(r() * 3)].push({ x: px, y: y - 0.1, z: pz, s, yaw: r() * 6.28, tilt: w(0.09), roll: w(0.09) });
     }
-    this.live.forEach((s, i) => { let foot = s.c.y - s.h.y; for (const q of WOOD.forms) if (q.form !== 'giant' && q.form !== 'thicket' && q.form !== 'water') { const t = q.s.c.y + q.s.h.y; if (t > foot && t < foot + 4 && Math.abs(q.s.c.x - s.c.x) < q.s.h.x && Math.abs(q.s.c.z - s.c.z) < q.s.h.z) foot = t; } great[i % 3].push({ x: s.c.x, y: foot - 0.04, z: s.c.z, s: Math.max(s.h.x, s.h.z) / 1.45, yaw: r() * 6.28 }); });
+    this.live.forEach((s, i) => { let foot = s.c.y - s.h.y; for (const q of WOOD.forms) if (q.form !== 'giant' && q.form !== 'thicket' && q.form !== 'water') { const t = q.s.c.y + q.s.h.y; if (t > foot && t < foot + 4 && Math.abs(q.s.c.x - s.c.x) < q.s.h.x && Math.abs(q.s.c.z - s.c.z) < q.s.h.z) foot = t; } oak[i % 2].push({ x: s.c.x, y: foot - 0.04, z: s.c.z, s: Math.max(s.h.x, s.h.z) / 1.45, yaw: r() * 6.28 }); });
     // Lean trees stand in the thorns, close enough to shut the sky.
-    const thorn: Plant[][] = [[], []]; this.walls.forEach((p, i) => { thorn[i % 2].push({ x: p.x, y: p.y - 0.1, z: p.z, s: 1.1 + r() * 0.45, yaw: p.yaw }); if (i % 3 === 0 && p.h > 7) great[i % 9 / 3].push({ x: p.x + w(0.6), y: p.y - 0.3, z: p.z + w(0.6), s: 0.26 + r() ** 2 * 0.3, yaw: r() * 6.28, tilt: w(0.16), roll: w(0.16) }); });
+    const thorn: Plant[][] = [[], []]; this.walls.forEach((p, i) => { thorn[i % 2].push({ x: p.x, y: p.y - 0.1, z: p.z, s: 1.1 + r() * 0.45, yaw: p.yaw }); if (i % 3 === 0 && p.h > 7) far[Math.floor(r() * 4)].push({ x: p.x + w(0.6), y: p.y - 0.3, z: p.z + w(0.6), s: 8 + r() ** 2 * 9, yaw: 0 }); if (p.h > 5) bramble[Math.floor(r() * 4)].push({ x: p.x + w(1), y: p.y - 0.1, z: p.z + w(1), s: 2.6 + r() * 1.9, yaw: 0 }); });
     // Where the way goes up among the branches, the crowns are kept out of it: the tree is bare, or if the road is hard by, one whose first bough is far above.
     for (const l of great.slice(0, 3)) for (let i = l.length - 1; i >= 0; i--) { const p = l[i]; let near = 99; for (const q of WOOD.route) if (q.y > p.y + 5 * p.s && q.y < p.y + 38 * p.s) near = Math.min(near, Math.hypot(q.x - p.x, q.z - p.z)); if (near < 15 * p.s + 4) p.bare = true; if (near < 9 * p.s + 3) { l.splice(i, 1); great[3].push(p); } }
     // Ferns crowd the feet of the trees; dead wood and mossed stones lie where nobody runs.
-    const fern: Plant[][] = [[], [], [], []], weed: Plant[][] = [[], [], []], rock: Plant[][] = [[], [], [], []], branch: Plant[][] = [[], [], []], stump: Plant[] = [], trunk: Plant[] = [], one = <T>(l: T[]) => l[Math.floor(r() * l.length)];
+    const fern: Plant[][] = [[], [], [], []], weed: Plant[][] = [[], [], []], rock: Plant[][] = [[], [], [], []], branch: Plant[][] = [[], [], []], fall: Plant[][] = [[], [], []], grass: Plant[][] = [[], [], []], sprout: Plant[][] = [[], [], []], stump: Plant[] = [], trunk: Plant[] = [], one = <T>(l: T[]) => l[Math.floor(r() * l.length)];
     const route = WOOD.route, clear = (x: number, z: number, d: number) => route.every(q => Math.hypot(q.x - x, q.z - z) > d);
     // Along the brink of every bank, things that hang over it, so that it ends in leaves and not in a line.
     for (const { s, form } of WOOD.forms) { if (form !== 'bank') continue; const at = this.local(s), top = s.c.y + s.h.y, K = LOOK.bank!.heave!; for (const e of [-1, 1]) for (let z = -s.h.z + 0.5; z < s.h.z; z += 0.5 + r() ** 2 * 2.6) { const q = at(e * (s.h.x - 0.5 - r() * 1.3), 0, z), y = top + heave(q[0], top, q[2]) * K - 0.1, k = r(); if (k < 0.62) one(fern).push({ x: q[0], y, z: q[2], s: 0.8 + r() * 1.1, yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else if (k < 0.8) one(weed).push({ x: q[0], y, z: q[2], s: 0.7 + r() * 0.7, yaw: r() * 6.28 }); else one(branch).push({ x: q[0], y: y + 0.1, z: q[2], s: 1 + r() * 1.4, yaw: r() * 6.28, tilt: w(0.4), roll: w(0.4) }); } }
@@ -147,17 +152,33 @@ export class Land {
       for (const f of this.feet) { if (Math.abs(f[0] - s.c.x) > s.h.x || Math.abs(f[1] - s.c.z) > s.h.z) continue; for (let i = 0; i < 7; i++) { const a = r() * 6.28, e = f[2] + 0.7 + r() ** 1.5 * 2.6, x = f[0] + Math.cos(a) * e, z = f[1] + Math.sin(a) * e, y = this.stand(x, z); if (y !== null && clear(x, z, 1)) one(fern).push({ x, y: y - 0.03, z, s: 0.8 + r() * 0.8, yaw: r() * 6.28, tilt: w(0.2), roll: w(0.2) }); } }
       // Clumps, not a sprinkling: a patch of ferns, then bare floor.
       for (let i = 0; i < area / 85; i++) { const [cx, cz] = spot(), n = 3 + Math.floor(r() * 8); for (let j = 0; j < n; j++) { const x = cx + w(4), z = cz + w(4), y = this.stand(x, z); if (y !== null && clear(x, z, 1.2)) one(fern).push({ x, y: y - 0.03, z, s: 0.55 + r() * 0.9, yaw: r() * 6.28, tilt: w(0.25), roll: w(0.25) }); } }
+      // Loose leaves, thick in the hollows and thin where feet go, and what grows up through them.
+      for (let i = 0; i < area * 2.6; i++) { const [x, z] = spot(), y = this.stand(x, z); if (y === null || fbm(x * 0.33, 7, z * 0.33) + r() * 0.6 < 0.02) continue; one(fall).push({ x, y: y - 0.012, z, s: 0.8 + r() * 0.6, yaw: r() * 6.28, tilt: w(0.12), roll: w(0.12) }); }
+      for (let i = 0; i < area / 9; i++) { const [cx, cz] = spot(), l = r() < 0.6 ? grass : sprout; for (let j = 0, n = 2 + r() * 5; j < n; j++) { const x = cx + w(1.5), z = cz + w(1.5), y = this.stand(x, z); if (y !== null && clear(x, z, 0.6)) one(l).push({ x, y: y - 0.02, z, s: 0.5 + r() * 0.7, yaw: r() * 6.28, tilt: w(0.3), roll: w(0.3) }); } }
       lay(area / 70, weed, () => 0.45 + r() * 0.4, 2.5, 0.03); lay(area / 14, branch, () => 0.6 + r() * 0.9, 0.5, 0.02, 0.1); lay(area / 26, rock, () => 0.07 + r() ** 2 * 0.17, 0.6, 0.01, 0.6);
       for (const e of [-1, 1]) for (let q = -s.h.x + 2; q < s.h.x - 2; q += 0.5 + r() ** 2 * 5) { const x = s.c.x + q, z = s.c.z + e * (s.h.z - 0.5 - r() * 0.8), y = this.stand(x, z); if (y !== null && clear(x, z, 1.6)) one(fern).push({ x, y: y - 0.03, z, s: 0.6 + r() * 0.9, yaw: r() * 6.28, tilt: e * 0.25 }); }
       // Against the thorns, where the way is shut anyway, things may be large.
       for (const e of [-1, 1]) for (let z = -s.h.z; z < s.h.z; z += 1.1) { const x = s.c.x + e * (s.h.x - 3.1 - r() * 1.6), q = s.c.z + z, y = this.stand(x, q); if (y === null) continue; const k = r(); if (k < 0.3) one(rock).push({ x: x + e, y: y - 0.12, z: q, s: 0.3 + r() * 0.55, yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else if (k < 0.36) stump.push({ x: x + e * 0.8, y: y - 0.1, z: q, s: 0.9 + r() * 0.7, yaw: r() * 6.28 }); else if (k < 0.42) trunk.push({ x: x + e * 1.2, y: y - 0.05, z: q, s: 0.8 + r() * 0.6, yaw: 1.57 + w(0.8), tilt: w(0.2) }); else if (k < 0.7) one(weed).push({ x: x + e * 0.8, y, z: q, s: 0.8 + r() * 0.6, yaw: r() * 6.28 }); else one(fern).push({ x, y: y - 0.03, z: q, s: 0.9 + r() * 0.9, yaw: r() * 6.28, tilt: w(0.2), roll: w(0.2) }); }
     }
+    // Under each giant its sculpted foot, a little sunk, for a skin of earth lies between the roots.
+    const feet = oak.flat().map(p => ({ ...p, y: p.y - 0.06 * p.s })), stood = (l: Solid[], size: (s: Solid) => number, sink: number): Plant[] => l.map(s => ({ x: s.c.x, y: (this.stand(s.c.x, s.c.z) ?? s.c.y - s.h.y + 0.4) - sink, z: s.c.z, s: size(s), yaw: r() * 6.28 }));
+    const twisted = stood(this.stood.twisted, s => s.h.x / 1.4, 0.15), snag = stood(this.stood.snag, s => s.h.x / 1.15, 0.12), stones: Plant[][] = [[], [], []]; stood(this.stood.boulder, s => s.h.x / 0.95, 0.12).forEach((p, i) => stones[i % 3].push(p));
+    // Thin trees crowd each broken trunk, so that it is one of many and not a post.
+    for (const { s, form } of WOOD.forms) if (form === 'trunk' && s.c.z > -120) for (const e of [-1, 1]) for (let i = 0; i < 2; i++) { const x = s.c.x + e * (s.h.x + 1 + r() * 2.4), z = s.c.z - 1 + w(3), y = s.c.y - s.h.y; pole[Math.floor(r() * 4)].push({ x, y: y - 0.2, z, s: 14 + r() * 7, yaw: 0 }); if (i) bramble[Math.floor(r() * 4)].push({ x, y: y - 0.1, z: z + 1, s: 1.8 + r(), yaw: 0 }); }
+    // Behind him as he wakes a lane runs into the dark, shut by thorns until the end: undergrowth hides the raw ends of its banks.
+    for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const x = e * (6.9 + i * 1.15 + r() * 0.6), z = 26.1 + w(0.9); bramble[i % 4].push({ x, y: -0.1, z, s: i < 5 ? 4 + r() * 1.6 : 2.8 + r() * 1.6, yaw: 0 }); if (i % 2 === 0) far[(i / 2) % 4].push({ x, y: -0.3, z: z - 0.5, s: 11 + r() * 7, yaw: 0 }); pole[i % 4].push({ x: x + w(1), y: -0.3, z: z + 0.6, s: 13 + r() * 8, yaw: 0 }); }
     const brakes = [0, 1].flatMap(i => [[`thorn${i}-near`, 34, 5, 9, true], [`thorn${i}-far`, 24, 3, 4, false]] as const).map(([n, a, b, c, d]) => { const m = new Mesher(); brake(m, r, a, b, c, d); return [n, m.build()] as const; });
-    const leaves = [0, 1, 2, 3].map(() => sprays(r, 96)), gaps = [0, 1, 2, 3].map(() => sprays(r, 26)); this.root.add(this.beds.root);
+    const leaves = [0, 1, 2, 3].map(() => sprays(r, 190)), gaps = [0, 1, 2, 3].map(() => sprays(r, 44)); this.root.add(this.beds.root);
     this.root.userData.ready = loadKit().then(({ shapes: k }) => {
-      for (const [n, g] of brakes) k.set(n, g); if (k.size < 9) return; thorn.forEach((l, i) => this.beds.plant(l, { near: `thorn${i}-near`, far: `thorn${i}-far`, swap: 10, reach: 68 }, k)); great.forEach((l, i) => this.beds.plant(l, { near: `tree${i}-near`, far: `tree${i}-far`, swap: 15, dim: `tree${i}-dim`, fade: 32, reach: 110, shade: 'far' }, k, leaves[i], gaps[i]));
+      for (const [n, g] of brakes) k.set(n, g); if (k.size < 9) return; thorn.forEach((l, i) => this.beds.plant(l, { near: `thorn${i}-near`, far: `thorn${i}-far`, swap: 10, reach: 40 }, k)); great.forEach((l, i) => this.beds.plant(l, { near: `tree${i}-near`, far: `tree${i}-far`, swap: 15, dim: `tree${i}-dim`, fade: 32, reach: 110, shade: 'far' }, k, leaves[i], gaps[i]));
+      bares().forEach(([n, g], i) => { k.set(n, g); this.beds.plant([far, bramble, pole][i >> 2][i % 4], { near: n, reach: i < 4 ? 130 : i < 8 ? 60 : 90, face: true }, k); });
+      oak.forEach((l, i) => this.beds.plant(l, { near: `tree${i}c-near`, far: `tree${i}c-far`, swap: 15, reach: 110, shade: 'far' }, k, leaves[i], gaps[i])); this.beds.plant(feet, { near: 'oakfoot-near', far: 'oakfoot-far', swap: 34, reach: 110, shade: 'far' }, k);
+      this.beds.plant(this.lain, { near: 'oaklog-near', far: 'oaklog-far', swap: 26, reach: 90, shade: 'far' }, k); this.beds.plant(twisted, { near: 'twisted-near', far: 'twisted-far', swap: 24, reach: 90, shade: 'far' }, k); this.beds.plant(snag, { near: 'snag-near', far: 'snag-far', swap: 24, reach: 70, shade: 'far' }, k); stones.forEach((l, i) => this.beds.plant(l, { near: `boulder${i}-near`, far: `boulder${i}-far`, swap: 18, reach: 60, shade: 'far' }, k));
       fern.forEach((l, i) => this.beds.plant(l, { near: `fern${i}`, far: i % 2 ? 'fern0' : 'fern3', swap: 9, reach: 24 }, k)); weed.forEach((l, i) => this.beds.plant(l, { near: `weed${i}`, reach: 20 }, k)); rock.forEach((l, i) => this.beds.plant(l, { near: `rock${i}`, reach: 42 }, k)); branch.forEach((l, i) => this.beds.plant(l, { near: `branch${i}`, reach: 26 }, k));
-      this.beds.plant(stump, { near: 'stump', reach: 45, shade: 'self' }, k); this.beds.plant(trunk, { near: 'trunk', reach: 45, shade: 'self' }, k);
+      fall.forEach((l, i) => this.beds.plant(l, { near: `fall${i}-near`, far: `fall${i}-far`, swap: 4.5, reach: 17, low: true }, k)); grass.forEach((l, i) => this.beds.plant(l, { near: `grass${i}`, reach: 12, low: true }, k)); sprout.forEach((l, i) => this.beds.plant(l, { near: `sprout${i}`, reach: 9, low: true }, k));
+      // The figure is cut nearly level 2.9 high; whatever is left of it goes down into water or earth.
+      for (const s of this.stood.stump) { const k = s.h.x / 0.98; stump.push({ x: s.c.x, y: s.c.y + s.h.y - 2.91 * k, z: s.c.z, s: k, yaw: s.c.x * 7.3 + s.c.z }); }
+      this.beds.plant(stump, { near: 'oakstump-near', far: 'oakstump-far', swap: 20, reach: 60, shade: 'far' }, k); this.beds.plant(trunk, { near: 'trunk', reach: 45, shade: 'self' }, k);
     });
   }
   /** The mouth of the deep and savage way: leaning stones round a dark with no back wall. */
