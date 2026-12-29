@@ -67,7 +67,7 @@ export class Fx {
   }
 
   /** A thing of wood, clay or stone has burst: its dust, and splinters too small to be worked out. */
-  smash(b: { x: number; y: number; z: number; kind: string; speed: number }) { const k = Math.min(1, b.speed / 12), stone = b.kind === 'slab' || b.kind === 'urn'; this.puffs(b, Math.round((stone ? 16 : 9) * (0.5 + k)), 2 + 3 * k, stone ? 1.5 : 1, stone ? 0.6 : 0.42); if (stone) this.chips(b, 14, 3 + 4 * k); }
+  smash(b: { x: number; y: number; z: number; kind: string; speed: number }) { const k = Math.min(1, b.speed / 12), stone = b.kind === 'slab' || b.kind === 'urn' || b.kind === 'pier'; this.puffs(b, Math.round((stone ? 16 : 9) * (0.5 + k)), 2 + 3 * k, stone ? 1.5 : 1, stone ? 0.6 : 0.42); if (stone) this.chips(b, 14, 3 + 4 * k); }
 
   /** The dead who burn. */ alight(at: readonly (V3 & { k: number })[]) { if (this.elements) this.elements.burnt = at; }
   /** The dead and the wreckage: how they struck the floor and where they slid. */

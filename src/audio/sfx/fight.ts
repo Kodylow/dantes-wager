@@ -70,6 +70,7 @@ export class Fight {
     switch (e.t) {
       // Each one along a chain is a little higher than the last, so that it is heard to run.
       case 'burst': if (this.few('burst', 0.05)) { const k = 1 + e.n * 0.09; this.put([{ n: 't_rip', db: 1, rate: 0.8 * k }, { n: 't_wet', db: 1, rate: 0.7 * k }, { n: 't_bone', db: -2, rate: 0.75 * k, at: 0.02 }, ...(e.n ? [] : [{ n: 'b_deep', db: 0, rate: 0.9 }]), { n: 't_wet', db: -8, rate: 1.15 * k, at: 0.28 }], { p: e.p }, true); } return true;
+      case 'topple': { const p = e.down ? { x: e.p.x + e.f.x * e.long * 0.6, y: e.p.y, z: e.p.z + e.f.z * e.long * 0.6 } : e.p; if (e.down) mix.clear(10, 0.35); this.put(e.down ? [{ n: 'b_sub', db: 2 }, { n: 't_stone', db: 3, rate: 0.45 }, { n: 't_punch', db: 1, rate: 0.45 }, { n: 't_rocks', db: 2, rate: 0.65 }, { n: 't_wet', db: -2, rate: 0.6, at: 0.03 }, { n: 't_rubble', db: 0, rate: 0.8, at: 0.12 }] : [{ n: 't_snap', db: 1, rate: 0.4 }, { n: 't_stone', db: -1, rate: 0.6 }, { n: 't_rubble', db: -5, rate: 0.7, at: 0.15 }], { p }, e.down); return true; }
       case 'spill': this.put(touch('fire', 'burst', 3, R), { p: e.p }, true); return true;
       case 'spit': this.put([{ n: 't_flesh', db: 2, rate: 0.7 }, { n: 't_snap', db: -1, rate: 0.7 }, { n: 't_wet', db: -1, rate: 0.8, at: 0.05 }], { p: e.p }, true); return true;
       case 'swing': mix.play('cloth', { bus: 'foley' }); if (e.move === 'plunge') this.put(quake(0.45, R)); return true;

@@ -5,7 +5,7 @@ import { plankHalf, Scenery, type Kind, type Place } from './scenery.ts';
 import { Wreck, type Frame } from './wreck.ts';
 
 beforeAll(async () => { vi.spyOn(console, 'warn').mockImplementation(() => {}); vi.spyOn(console, 'error').mockImplementation(() => {}); await Promise.all([Wreck.load(), Scenery.load()]); });
-const FLOOR: Solid = { id: 'floor', c: { x: 0, y: -1, z: 0 }, h: { x: 40, y: 1, z: 40 }, yaw: 0 }, KINDS: Kind[] = ['rack', 'barrel', 'cart', 'cage', 'urn', 'slab', 'stake', 'barricade'];
+const FLOOR: Solid = { id: 'floor', c: { x: 0, y: -1, z: 0 }, h: { x: 40, y: 1, z: 40 }, yaw: 0 }, KINDS: Kind[] = ['rack', 'barrel', 'cart', 'cage', 'urn', 'slab', 'stake', 'barricade', 'pier'];
 /** A man of sticks in the pose of our T, enough to throw. */
 const J: [string, string, number, number, number][] = [['Root', '', 0, 0, 0], ['Hips', 'Root', 0, 1.02, 0], ['Spine1', 'Hips', 0, 0.08, 0], ['Spine2', 'Spine1', 0, 0.09, 0], ['Chest', 'Spine2', 0, 0.11, 0], ['Neck1', 'Chest', 0, 0.32, 0], ['Neck2', 'Neck1', 0, 0.06, 0], ['Head', 'Neck2', 0, 0.05, 0], ...['Left', 'Right'].flatMap((s, i): [string, string, number, number, number][] => { const k = i ? 1 : -1; return [[`${s}Arm`, 'Chest', k * 0.2, 0.22, 0], [`${s}ForeArm`, `${s}Arm`, k * 0.31, 0, 0], [`${s}Hand`, `${s}ForeArm`, k * 0.24, 0, 0], [`${s}Leg`, 'Hips', k * 0.1, -0.05, 0], [`${s}Shin`, `${s}Leg`, 0, -0.4, 0], [`${s}Foot`, `${s}Shin`, 0, -0.44, 0], [`${s}ToeBase`, `${s}Foot`, 0, -0.08, -0.14]]; })];
 const at = new Map<string, Vector3>(); for (const [n, up, x, y, z] of J) at.set(n, new Vector3(x, y, z).add(at.get(up) ?? new Vector3()));
