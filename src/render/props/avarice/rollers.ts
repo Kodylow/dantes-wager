@@ -79,7 +79,7 @@ export function wreck(rand: Rand): Object3D {
     ['ram-rim', 'iron', 31.4 * e[0], 0, 31.4 * e[1], -e[0], -e[1]], ['ram-hub', 'marble', 31.4 * e[0], 0, 31.4 * e[1], e[0] * -0.7, e[1] * -0.7],
     ['ram-east', 'masonry', 0, 20, DAM, 0, 1], ['ram-struck', 'iron', 0, 20, DAM - 1.4, 0, 1], ['ram-high', 'marble', 0, 20, DAM - 2.8, 0, 1], ['ram-vault', 'marble', 0, 20, -208.5, 0, -1], ['struck', 'weight', 0, 20, -214.7, 0, 1]];
   const burst = hits.map(([id, look, x, y, z, ox, oz], n) => {
-    const count = 46, stone = new InstancedMesh(boulder(1, 1, 4 + n, 0.35), scanned(look === 'iron' ? 'iron' : look === 'marble' ? 'pale' : look === 'masonry' ? 'block' : 'cliff', 0.3), count); stone.castShadow = true; stone.frustumCulled = false; stone.visible = false; root.add(stone);
+    const count = 46, stone = new InstancedMesh(boulder(1, 1, 4 + n, 0.35), scanned(look === 'marble' ? 'pale' : look === 'masonry' ? 'block' : 'cliff', 0.3), count); stone.castShadow = true; stone.frustumCulled = false; stone.visible = false; root.add(stone);
     const bits = Array.from({ length: count }, () => { const side = (rand() - 0.5) * 8.6, far = 3 + rand() * 7; return { x: x + side * oz, z: z - side * ox, floor: y, y: rand() * 7.5, dx: far * ox + side * 0.35 * oz, dz: far * oz - side * 0.35 * ox, size: 0.18 + rand() * 0.36, spin: 4 + rand() * 9, kick: 1 + rand() * 4 }; });
     return { id, stone, bits, t: -1 };
   });
