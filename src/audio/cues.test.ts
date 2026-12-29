@@ -15,6 +15,8 @@ import { Sim } from '../sim/sim.ts';
 import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, type Layer, type React, type Who } from './sfx/blows.ts';
 import { Fight } from './sfx/fight.ts';
 import { answered, beset, doom, meet, shatter, touch, type Deed, type Stuff } from './sfx/hand.ts';
+import { nimrod } from './sfx/nimrod.ts';
+import { RIDES } from '../sim/guardians/nimrod.ts';
 import { Turner } from '../bot/turner.ts';
 import { roar, severed, spring, step, stir, thin, twofold } from './sfx/blows.ts';
 import type { Mixer, PlayOpt } from './sfx/mixer.ts';
@@ -74,6 +76,11 @@ describe('blows', () => {
   it('takes a body apart by what came off it, and in a crowd says it in fewer layers', () => {
     known([...roar(half), ...twofold(half), ...step(1, half), ...step(3, half), ...severed([], half), ...severed(['head'], half), ...severed(['half'], half)]); expect(sum(severed(['half'], half))).toBeGreaterThan(sum(severed(['head'], half))); expect(sum(severed(['head'], half))).toBeGreaterThan(sum(severed([], half))); expect(sum(step(3, half))).toBeGreaterThan(sum(step(1, half)) + 3);
     const all = contact({ by: 'hero', on: 'umbra', react: 'stagger', dmg: 34 }, half), few = thin(all, 5); expect(few.length).toBe(5); expect(sum(few)).toBeGreaterThan(sum(all) - 2);
+  });
+  it('gives Nimrod a sound for everything he does, and nothing louder than his horn and his end', () => {
+    const src = readFileSync('src/sim/guardians/nimrod.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-z-]+)'/g)].map(m => m[1])); for (const [id, beats] of Object.entries(RIDES)) { said.add(`${id}-mount`); for (const b of beats) said.add(`${id}-${b.cue}`); } for (const x of ['slam-tell', 'sweep-tell', 'grab-tell', 'phase-babel']) said.add(x);
+    said.delete('shade'); /* A shadow has no sound. */ expect(said.size).toBeGreaterThan(40); const loud = (w: string) => sum(nimrod(w, 1, half)!.ls);
+    for (const w of said) { const x = nimrod(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); if (!/ruin|phase|spout$/.test(w)) expect(loud(w), w).toBeLessThan(loud('ruin-burst')); } expect(nimrod('horn', 0, half)!.hush![0]).toBeGreaterThan(nimrod('slam', 4, half)!.hush![0]);
   });
   /** What the ear can follow: every death heard, and never so many layers in one instant that they are only noise. */
   it('keeps a slaughter clear', () => {

@@ -38,14 +38,16 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'rise': return touch('fire', 'take', 2, rnd);
       // Water going to stone inside a man: a hiss, and small cracks that run on.
       case 'freeze': return [...touch('ice', 'take', 2, rnd), ...L(add => { add('t_steam', -11, { rate: 0.6 }); add('t_snap', -12, { at: 0.05, rate: 1.7 }); add('t_snap', -15, { at: 0.19, rate: 2 }); add('t_bone', -13, { at: 0.31, rate: 1.8 }); add('b_sub', -8, { rate: 0.8 }); })];
-      case 'shatter': return [...touch('ice', 'burst', 3, rnd), ...L(add => { add('t_punch', 1, { rate: 0.7 }); add('t_snap', 0, { rate: 0.7 }); add('t_rubble', -4, { at: 0.05, rate: 1.4 }); add('t_rattle', -9, { at: 0.16, rate: 1.5 }); })];
+      // Nothing in him is wet any more. He goes like a window, and comes down in pieces for a second after, each smaller than the last.
+      case 'shatter': return [...touch('ice', 'burst', 3, rnd), ...L(add => { add('t_punch', 1, { rate: 0.7 }); add('t_snap', 2, { rate: 0.7 }); add('t_bone', 0, { at: 0.012, rate: 1.7 }); add('t_rubble', -3, { at: 0.05, rate: 1.4 }); for (let i = 0; i < 9; i++) add(i % 3 ? 't_snap' : 't_rocks', -8 - i * 1.3, { at: 0.16 + 0.05 * i + 0.009 * i * i, rate: 1.5 + 0.11 * i }); })];
       case 'raise': return L(add => { add('t_leather', -8, { rate: 0.7 }); add('t_wet', -9, { at: 0.12, rate: 0.6 }); add('b_low', -9, { rate: 0.8 }); });
-      case 'toss': return L(add => { add('t_swish', -8, { rate: 0.6 }); add('t_leather', -9); add('t_flesh', -10, { at: 0.42, rate: 0.7 }); });
       case 'gale': return [...touch('wind', b.ticks ? 'throw' : 'take', 3, rnd), ...L(add => { add('b_sub', -7, { rate: 0.7 }); add('t_rattle', -13, { at: 0.08, rate: 0.7 }); }), ...pain(0.4, 0.2)];
+      // A blade leaves the hand and turns in the air; a head is only weight, and lands.
+      case 'toss': return b.on === 'hero.RightHand' ? L(add => { add('t_leather', -8); add('t_swish', -4, { rate: 1.1 }); add('t_swish', -8, { at: 0.13, rate: 1.25 }); add('t_ring', -18, { at: 0.02, rate: 1.2 }); }) : L(add => { add('t_swish', -8, { rate: 0.6 }); add('t_leather', -9); add('t_flesh', -7, { at: 0.42, rate: 0.7 }); add('t_bone', -13, { at: 0.42, rate: 0.7 }); });
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];
     }
   };
-  const last = (b: Beat): Layer[] => [...voice(b), ...L(add => { add('b_vast', 4, { rate: 0.9 }); add('b_deep', 1); add('t_punch', 1, { rate: 0.55 }); add('t_snap', 1, { at: 0.004, rate: 0.78 }); add('t_great', -4, { rate: 0.4, wet: 2.2 }); }), ...(b.kind === 'burst' ? [] : severed(dead, rnd)), ...(dead.includes('head') ? [] : cry(on, x.edge === undefined ? 'die' : 'fall', 1, rnd, 0.1))];
+  const last = (b: Beat): Layer[] => [...voice(b), ...L(add => { add('b_vast', 4, { rate: 0.9 }); add('b_deep', 1); add('t_punch', 1, { rate: 0.55 }); add('t_snap', 1, { at: 0.004, rate: 0.78 }); add('t_great', -4, { rate: 0.4, wet: 2.2 }); }), ...(/^(burst|shatter)$/.test(b.kind) ? [] : severed(dead, rnd)), ...(dead.includes('head') ? [] : cry(on, x.edge === undefined ? 'die' : 'fall', 1, rnd, 0.1))];
   const cues: Cue[] = [], stops: Layer[][] = []; let was = -1;
   for (const b of x.beats) {
     const ls = b.at === x.kill ? last(b) : voice(b); if (b.ticks > 0) stops.push(ls); else cues.push({ t: b.at, ls });
@@ -54,6 +56,6 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
     was = b.at;
   }
   // He has to come down somewhere, unless it is off an edge, or he was struck down where he lies.
-  if (x.edge === undefined && !x.when?.includes('lying') && !x.beats.some(b => b.at >= x.kill && /^(fall|slam|land)$/.test(b.kind))) cues.push({ t: x.kill + 0.6, ls: crash(on, 'ground', 6, rnd).map(l => ({ ...l, db: l.db - 4 })) });
+  if (x.edge === undefined && !x.when?.includes('lying') && !x.beats.some(b => b.at >= x.kill && /^(fall|slam|land|shatter)$/.test(b.kind))) cues.push({ t: x.kill + 0.6, ls: crash(on, 'ground', 6, rnd).map(l => ({ ...l, db: l.db - 4 })) });
   cues.push({ t: x.kill - 0.12, ls: [], hush: [14, 0.2] }, { t: x.kill - 0.1, ls: cry('hero', 'strike', 1, rnd) }); return { cues, stops };
 }
