@@ -11,7 +11,9 @@ export const ARMS = {
   /** Straight down, at the end of its length: it breaks a guard. */
   peel: { dur: 1.1, hits: [hit(0.42, 0.5, 'down', 32, 48, 'stagger', 0.8, 9, 5.2, 0.34)], go: { from: 0.1, to: 0.3, m: 0.4 }, warp: 0.6, light: 0.7, heavy: 0.74, guard: 0.6, then: { light: 'ring2', heavy: 'noose' } },
   /** Round everyone before him, and home. They arrive open, at arm's length, wherever they stood. */
-  noose: { dur: 1.05, hits: [hit(0.34, 0.44, 'thrust', 10, 40, 'stagger', -6.2, 8, 7.2, 0.62)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.62, heavy: 0.66, guard: 0.56, then: { light: 'ring3', heavy: 'mill' } },
+  noose: { dur: 1.05, hits: [hit(0.34, 0.44, 'thrust', 10, 40, 'stagger', -6.2, 8, 7.2, 0.62)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.62, heavy: 0.66, guard: 0.56, then: { light: 'ring3', heavy: 'heave' } },
+  /** Those it has brought him go up. Held, he goes with them. */
+  heave: { dur: 0.95, hits: [hit(0.3, 0.4, 'up', 16, 28, 'launch', 0.2, 7, 3.6, 0.8)], go: { from: 0.08, to: 0.28, m: 0.3 }, warp: 0.6, light: 0.52, heavy: 0.54, guard: 0.48, then: { light: 'ring3', heavy: 'mill' } },
   /** Three circles, each wider than the last. */
   mill: { dur: 1.75, hits: [hit(0.34, 0.48, 'round', 14, 24, 'flinch', 0.3, 3, 2.8, Math.PI), hit(0.66, 0.8, 'round', 16, 28, 'stagger', 0.6, 4, 4.4, Math.PI), hit(0.98, 1.14, 'round', 22, 46, 'down', 3, 8, 6, Math.PI)], go: { from: 0.1, to: 1, m: 0.6 }, warp: 0.4, light: 1.34, heavy: 1.36, guard: 1.2, armour: { from: 0.3, to: 1.14 } },
   /** At a distance: it goes out, and somebody comes back with it. */
@@ -19,7 +21,9 @@ export const ARMS = {
 
   /** Thrusts: narrow, far, and each keeps its distance. */
   pierce1: { dur: 0.7, hits: [hit(0.2, 0.27, 'thrust', 14, 12, 'flinch', 0.7, 5, 3.4, 0.32)], go: { from: 0.05, to: 0.2, m: 0.7 }, warp: 1.6, light: 0.38, heavy: 0.38, guard: 0.28, then: { light: 'pierce2', heavy: 'haft' } },
-  pierce2: { dur: 0.82, hits: [hit(0.18, 0.24, 'thrust', 11, 10, 'flinch', 0.3, 4, 3.4, 0.32), hit(0.38, 0.45, 'thrust', 15, 14, 'flinch', 1, 6, 3.6, 0.32)], go: { from: 0.05, to: 0.38, m: 1.1 }, warp: 1.6, light: 0.58, heavy: 0.58, guard: 0.48, then: { heavy: 'haft' } },
+  pierce2: { dur: 0.82, hits: [hit(0.18, 0.24, 'thrust', 11, 10, 'flinch', 0.3, 4, 3.4, 0.32), hit(0.38, 0.45, 'thrust', 15, 14, 'flinch', 1, 6, 3.6, 0.32)], go: { from: 0.05, to: 0.38, m: 1.1 }, warp: 1.6, light: 0.58, heavy: 0.58, guard: 0.48, then: { heavy: 'vault' } },
+  /** The butt comes up under his chin with the whole shaft behind it. Held, the shaft is set in the ground and Dante goes up after him. */
+  vault: { dur: 0.95, hits: [hit(0.26, 0.34, 'up', 18, 30, 'launch', 0.3, 8, 2.9, 0.6)], go: { from: 0.05, to: 0.26, m: 0.7 }, warp: 2, light: 0.48, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
   /** The whole weight behind the point. This is the blow that wounds, and the blow that heals. */
   pelian: { dur: 1.15, hits: [hit(0.46, 0.56, 'thrust', 36, 40, 'stagger', 1.8, 11, 4.2, 0.3)], go: { from: 0.28, to: 0.5, m: 1.8 }, warp: 2.4, light: 0.78, heavy: 0.8, guard: 0.68, wound: 28 },
   /** Thrust, heavy: the butt, for those who have got inside the point. */
@@ -28,6 +32,16 @@ export const ARMS = {
   hurl: { dur: 0.8, hits: [hit(0.28, 0.31, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0.1, to: 0.3, m: 0.5 }, warp: 0, light: 0.46, heavy: 0.46, guard: 0.4, lets: true, wound: 28 },
   /** Called home: an open hand. What it wounded on the way out it can heal on the way back. */
   recall: { dur: 0.55, hits: [hit(0.12, 0.15, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.24, heavy: 0.24, guard: 0.2, lets: true, wound: 28 },
+
+  /** In the air (combat/sky.ts). The line: one thrust that holds him up there, one through him and whoever is behind him, and one straight down, which nails him to the ground. */
+  skewer1: { dur: 0.42, hits: [hit(0.11, 0.17, 'thrust', 11, 11, 'launch', 0.1, 4, 3, 0.35)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.25, heavy: 0.24, guard: 0.18 },
+  skewer2: { dur: 0.6, hits: [{ ...hit(0.2, 0.28, 'thrust', 19, 24, 'launch', 6, 8, 4, 0.35), fling: 2 }], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.38, heavy: 0.38, guard: 0.3 },
+  pin: { dur: 0.62, hits: [hit(0.24, 0.3, 'down', 26, 46, 'launch', 0, 11, 2.7, 0.7)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.56, heavy: 0.56, guard: 0.32 },
+  /** The circle: two rings that cross and hold everyone up, one that throws them all out, and one stood on end that takes them down. */
+  airring1: { dur: 0.42, hits: [hit(0.11, 0.17, 'left', 8, 9, 'launch', 0.1, 3, 3.3, 1.5)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.25, heavy: 0.24, guard: 0.18 },
+  airring2: { dur: 0.42, hits: [hit(0.11, 0.17, 'right', 8, 9, 'launch', 0.1, 3, 3.3, 1.5)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.25, heavy: 0.24, guard: 0.18 },
+  airring3: { dur: 0.62, hits: [{ ...hit(0.18, 0.34, 'round', 14, 20, 'launch', 4.5, 7, 4.2, Math.PI), fling: 3 }], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.42, heavy: 0.42, guard: 0.36 },
+  aircrash: { dur: 0.62, hits: [hit(0.24, 0.3, 'down', 20, 40, 'launch', 0, 10, 3.6, 1)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.56, heavy: 0.56, guard: 0.32 },
 } as const satisfies Record<string, Omit<ArmsMove, 'then'> & { then?: { light?: string; heavy?: string } }>;
 export type ArmsMoveId = keyof typeof ARMS;
 

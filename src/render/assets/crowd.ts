@@ -1,14 +1,15 @@
 import { AnimationMixer, BoxGeometry, Color, DataTexture, FloatType, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Sphere, type MeshStandardMaterial, type Node, type PerspectiveCamera, type SkinnedMesh } from 'three/webgpu';
-import { Fn, attribute, cos, dot, floor, fract, int, ivec2, mix, normalLocal, positionGeometry, normalGeometry, sin, texture, textureLoad, uniform, uv, varying, vec3, vec4, float } from 'three/tsl';
+import { Fn, attribute, color, cos, dot, floor, fract, int, ivec2, mix, normalLocal, positionGeometry, normalGeometry, sin, smoothstep, texture, textureLoad, uniform, uv, varying, vec3, vec4, float } from 'three/tsl';
+import { mx_noise_float } from '../noise.ts';
 import { makeRig, marksOf, ready, type BodyId, type CreatureId } from './index.ts';
 
-/** One of many. `at`: seconds into the clip to begin; left out, everyone gets their own moment. `rate`: 1 is as recorded. `dark`: 0 to 1, how much of their light is gone. */
-export interface Soul { x: number; y: number; z: number; clip: string; yaw?: number; size?: number; at?: number; rate?: number; dark?: number }
+/** One of many. `at`: seconds into the clip to begin; left out, everyone gets their own moment. `rate`: 1 is as recorded. `dark`: 0 to 1, how much of their light is gone. `burn`: in a crowd made with `ash`, 0 whole to 1 gone. */
+export interface Soul { x: number; y: number; z: number; clip: string; yaw?: number; size?: number; at?: number; rate?: number; dark?: number; burn?: number }
 const FPS = 15;
 /** The middle colour of the shade's skin, for the body too far off to carry a texture. */
 export const BARE = [0.071, 0.051, 0.036] as const;
 /** What lies over the skin. `tint` multiplies its colour, `light` too, and may be over 1; `coat` is a colour and how much of the skin it hides, 0 to 1; `rough` low is wet. */
-export interface Skin { tint?: number; light?: number; coat?: [number, number]; rough?: number }
+export interface Skin { tint?: number; light?: number; coat?: [number, number]; rough?: number; /** They can come apart: light opens them from the inside, and what is left goes to ash (`Soul.burn`). */ ash?: boolean }
 /** `a+b` is the legs of `a` under the arms and head of `b`: a man who sprints while he beats at the wasps. As many strides as fit one turn of the arms. A `~` at the end turns the head to look down the back (20.13). */
 const two = (c: string): [string, string | undefined] => c.replace('~', '').split('+') as [string, string | undefined], ARMS = /Shoulder|Arm|Hand|Neck|Head|Index|Middle|Pinky|Ring|Thumb/;
 const strides = (c: string, sec: (c: string) => number) => { const [a, b] = two(c); return b ? Math.max(1, Math.round(sec(b) / sec(a))) : 1; };
@@ -52,12 +53,19 @@ export class Crowd {
     const add = (k: string) => { const a = new InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute(k, a); return a; }; this.place = add('soulPlace'); this.act = add('soulAct'); this.look = add('soulLook');
     const old = src.material as MeshStandardMaterial, m = new MeshStandardNodeMaterial({ map: old.map, normalMap: old.normalMap, roughnessMap: old.roughnessMap, metalnessMap: old.metalnessMap, alphaTest: old.alphaTest, side: old.side });
     const { tex } = this.film, time = this.time, place = attribute<'vec4'>('soulPlace', 'vec4'), act = attribute<'vec4'>('soulAct', 'vec4'), look = attribute<'vec4'>('soulLook', 'vec4');
+    // Where on him the light has got to: 0 not yet, 1 this piece is gone. It begins in the breast and goes out to the hands, the feet and the horns.
+    const spot = positionGeometry, crumb = o.ash ? mx_noise_float(spot.mul(9).add(look.w.mul(40))).mul(0.5).add(mx_noise_float(spot.mul(31)).mul(0.22)).add(0.5) : float(0), open = look.z.mul(2.45).sub(crumb.mul(0.62)).sub(spot.sub(vec3(0, 1.25, 0)).length().mul(0.42)).toVarying();
+    if (o.ash) {
+      const vein = mx_noise_float(spot.mul(vec3(13, 8, 13)).add(look.w.mul(9))).abs().oneMinus(), crack = smoothstep(0.86, 0.985, vein).mul(smoothstep(0.02, 0.4, look.z)), edge = smoothstep(0.5, 0.98, open), lit = crack.mul(1.3).add(edge.mul(edge).mul(2.6)).add(smoothstep(0, 0.6, look.z).mul(0.12));
+      m.emissiveNode = mix(color(0xff9a3c), color(0xfff0cc), edge.max(crack.mul(0.6))).mul(lit); m.maskNode = open.lessThan(1);
+    }
     m.positionNode = Fn(() => {
       const f = fract(time.mul(act.w).add(act.z)).mul(act.y), a = floor(f), part = f.sub(a), row = int(act.x.add(a).add(.5)), ji = attribute<'uvec4'>('skinIndex', 'uvec4'), jw = attribute<'vec4'>('skinWeight', 'vec4');
       const line = (k: number) => { const sum = vec4(0).toVar(); for (const c of ['x', 'y', 'z', 'w'] as const) { const x = int(ji[c]).mul(3).add(k); sum.addAssign(mix(textureLoad(tex, ivec2(x, row)), textureLoad(tex, ivec2(x, row.add(1))), part).mul(jw[c])); } return sum; }, r = [line(0), line(1), line(2)] as const;
       const turn = (v: ReturnType<typeof vec3>) => { const c = cos(look.x), s = sin(look.x); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
       const p = vec4(positionGeometry, 1), q = vec4(normalGeometry, 0); normalLocal.assign(turn(vec3(dot(r[0], q), dot(r[1], q), dot(r[2], q))).normalize());
-      return turn(vec3(dot(r[0], p), dot(r[1], p), dot(r[2], p))).mul(place.w).add(place.xyz);
+      const at = turn(vec3(dot(r[0], p), dot(r[1], p), dot(r[2], p))); if (o.ash) { const loose = open.sub(0.72).max(0).mul(3.4); at.addAssign(normalLocal.mul(loose.mul(0.16)).add(vec3(0, loose.mul(loose).mul(0.3), 0))); }
+      return at.mul(place.w).add(place.xyz);
     })();
     const own: Node<'vec3'> = old.map ? texture(old.map, uv()).rgb : vec3(BARE[0], BARE[1], BARE[2]), tint = new Color(o.tint ?? 0xffffff).multiplyScalar(o.light ?? 1), coat = new Color(o.coat?.[0] ?? 0); if (o.tint !== undefined || o.light || o.coat || !old.map) m.colorNode = mix(own.mul(uniform(tint)), uniform(coat), o.coat?.[1] ?? 0); if (o.rough !== undefined) { m.roughnessMap = null; m.roughness = o.rough; m.metalnessMap = null; }
     m.aoNode = varying(float(1).sub(look.y)); this.mesh = new Mesh(g, m); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'crowd'; souls.forEach((_, i) => this.move(i, {}));
@@ -65,7 +73,7 @@ export class Crowd {
   /** Changes one of them. Cheap: call it every frame for the ones that walk. */
   move(i: number, to: Partial<Soul>): void {
     const s = Object.assign(this.souls[i]!, to), [row, n] = this.film.row.get(s.clip) ?? (() => { throw new Error(`crowd: name the clip ${s.clip} when you build it`); })(), sec = n / FPS;
-    this.place.setXYZW(i, s.x, s.y, s.z, s.size ?? 1); this.act.setXYZW(i, row, n, s.at === undefined ? (i * .61803) % 1 : s.at / sec % 1, (s.rate ?? 1) / sec); this.look.setXYZW(i, s.yaw ?? 0, s.dark ?? 0, 0, 0); this.place.needsUpdate = this.act.needsUpdate = this.look.needsUpdate = true;
+    this.place.setXYZW(i, s.x, s.y, s.z, s.size ?? 1); this.act.setXYZW(i, row, n, s.at === undefined ? (i * .61803) % 1 : s.at / sec % 1, (s.rate ?? 1) / sec); this.look.setXYZW(i, s.yaw ?? 0, s.dark ?? 0, s.burn ?? 0, i * .377 % 1); this.place.needsUpdate = this.act.needsUpdate = this.look.needsUpdate = true;
   }
   update(seconds: number): void { this.time.value = seconds; }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardNodeMaterial).dispose(); }

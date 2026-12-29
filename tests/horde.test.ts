@@ -40,4 +40,8 @@ describe('the horde', () => {
     e.p = { x: p.x - f.x * 1.9, y: 0, z: p.z - f.z * 1.9 }; e.state = 'launch'; e.vy = 2; e.t = 2; e.push = { ...e.push, x: f.x * 12, z: f.z * 12 }; const log: SimEvent[] = []; let flying = 0; for (let k = 0; k < 20; k++) { s.player.hp = 100; log.push(...s.step({ ...NO_INPUT, look: 0 })); flying = Math.max(flying, s.matter.bodies.filter(b => b.kind === 'fire').length); }
     expect(e.state).toBe('dead'); expect(log.some(q => q.t === 'kill' && q.target === e.id && q.move === 'burn')).toBe(true); expect(s.matter.fires.length).toBe(was - 1); expect(flying).toBeGreaterThanOrEqual(3);
   });
+  it('comes up on what is too high for a step, so that nobody is safe on the hem of the statue', () => {
+    const s = start(), here = { x: -0.64, y: 1.9, z: -10.45 }; for (let i = 0; i < 60; i++) s.step(NO_INPUT); const e = s.enemies.find(q => q.spawn.kind === 'brute')!; for (const o of s.enemies) if (o !== e) o.state = 'dormant'; e.p = { x: -4.5, y: 1.2, z: -13 }; e.state = 'chase'; e.seen = 1; s.player.p = { ...here };
+    let near = 99, struck = false; for (let i = 0; i < 60 * 12 && !struck; i++) { s.player.hp = 100; struck = s.step({ ...NO_INPUT, look: 0 }).some(q => q.t === 'hurt'); near = Math.min(near, hdist(e.p, s.player.p)); } expect(near).toBeLessThan(3); expect(struck).toBe(true);
+  });
 });

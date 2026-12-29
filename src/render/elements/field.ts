@@ -14,7 +14,7 @@ const STAMPS = 24, GRID = SPAN / CELL, SIZE = () => ({ low: 512, medium: 768, hi
 export interface Stamp { x: number; z: number; r: number; /** Length over width, along yaw. */ long?: number; yaw?: number; /** 0 to 1: how far snow is pressed down. */ press?: number; heat?: number; wet?: number; frost?: number; /** Push on a water surface, in metres; negative is down. */ ripple?: number; /** 0 to 1: how badly the stone is broken. It never mends. Only for a floor that shows it. */ crack?: number; /** Scorch, or cracks in ice. */ mark?: number }
 
 /** 0 to 1 each. */
-export interface Lie { ash: number; water: number }
+export interface Lie { /** How deep the loose stuff is, 0 to 1. */ ash: number; water: number; /** What it is; ash if left out. */ of?: 'ash' | 'snow' | 'mud' }
 /**
  * What the ground remembers around the player: wet, snow, frost and heat in one picture; ripples, flame and scorch in another. They act on
  * each other: heat melts snow to water, cold turns water to frost, water puts out heat, snow slumps, wind and snowfall fill old tracks.

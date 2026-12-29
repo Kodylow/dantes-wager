@@ -57,13 +57,18 @@ const reaper = umbraOf('umbra-reaper', { scale: 1.0, arm: 1.24, fwd: 0.1, peak: 
   g.paint(IRON, 0.3, 0.85).tube(P.map(([y, z, r]) => ({ b, p: [0, y, z] as V, r: [0.006, r] as [number, number] })), { seg: 4, sub: 3, flat: true }); g.paint(0x0a090b, 0.8).tube([{ b, p: [0, 0.015, -0.12], r: 0.015 }, { b, p: [0, 0, 0.16], r: 0.013 }], { seg: 7 });
   for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, y = 0.13 - i * 0.03; g.paint(0x0b0a0d, 1, 0, 0, 0.3).tube([{ b: B.chest, p: [s * (0.09 + i * 0.012), y + 0.05, -0.13], r: [0.016, 0.006] }, { b: B.chest, p: [s * (0.1 + i * 0.012), y - 0.14, -0.16], r: [0.014, 0.004] }, { b: B.spine, p: [s * (0.09 + i * 0.01), y - 0.2, -0.17], r: 0.001 }], { seg: 5, sub: 2 }); }
 } });
+/** Bow, string, arrow and quiver. A sculpted archer wears these over its own body. */
+const bow = (g: Geo) => {
+  const tip = 0.72, st = B.extra, ar = B.extra + 1; g.paint(0x1c1613, 0.5).tube(Array.from({ length: 15 }, (_, i) => { const t = i / 14 * 2 - 1, a = Math.abs(t); return { b: B.prop, p: [0, 0.2 - 0.23 * (1 - t * t) - (a > 0.85 ? (a - 0.85) * 0.5 : 0), t * tip] as V, r: 0.017 - a * 0.009 }; }), { seg: 7 });
+  g.paint(0x8a8272, 0.6).tube([{ b: B.prop, p: [0, 0.14, -tip], r: 0.0028 }, { b: st, p: [0, 0, 0], r: 0.0028 }, { b: B.prop, p: [0, 0.14, tip], r: 0.0028 }], { seg: 4 });
+  g.paint(0x3a332c, 0.6).tube([{ b: ar, p: [0, 0, 0], r: 0.005 }, { b: ar, p: [0, -0.8, 0], r: 0.005 }], { seg: 4 }); g.paint(0, 1, 0, 0.7).tube([{ b: ar, p: [0, -0.8, 0], r: 0.014 }, { b: ar, p: [0, -0.89, 0], r: 0.001 }], { seg: 4 }); quiver(g);
+};
 /** Thin, tall-hooded, no cloak: a reed with a bow, told from the swordsman at forty metres. */
 const archer = D('archer', {
   scale: 1.1, lod: 0.78, glow: 0xff8844, bow: true, build: { arm: 1.12, headFwd: 0.04, shoulder: 0.88, extras: [{ parent: B.prop, at: [0, 0.2, 0], rot: [0, 0, 0] }, { parent: B.prop, at: [0, 0.2, 0], rot: [0, 0, 0] }] },
   extra: (k, _t, a) => { const s = k.bones[B.extra], shaft = k.bones[B.extra + 1], h = k.bones[B.hand[0]], p = k.bones[B.prop]; if (a.draw > 0) { NOCK.set(0, -0.09, -0.02).applyQuaternion(h.quaternion).add(h.position); s.position.lerp(NOCK, a.draw); AIM.copy(p.position).sub(s.position).normalize(); NOCK.set(1, 0, 0).applyQuaternion(p.quaternion); limbQuat(AIM, NOCK, s.quaternion); } shaft.position.copy(s.position); shaft.quaternion.copy(s.quaternion); shaft.scale.setScalar(a.spent ? 0.0001 : 1); },
-  sculpt: g => { torso(g, { col: SMOKE, rough: 1, seg: 14, girth: 0.88 }); wisps(g); both(i => { arm(g, i, { col: 0x131116, limb: 0.76, muscle: 0.1 }, { claw: 0.8 }); sleeve(g, i, SMOKE, { to: 0.5, r0: 0.066, r1: 0.075, fray: 0.95, rough: 1 }); }); mantle(g, 0x0b0b0e, { len: 0.3, wide: 0.86, fray: 0.8 }); hood(g, 0x0b0b0e, { peak: 0.16, big: 1.0, seg: 20, face: false }); skull(g, { long: 0.7, scale: 0.94 }); const tip = 0.72, st = B.extra, ar = B.extra + 1; g.paint(0x1c1613, 0.5).tube(Array.from({ length: 15 }, (_, i) => { const t = i / 14 * 2 - 1, a = Math.abs(t); return { b: B.prop, p: [0, 0.2 - 0.23 * (1 - t * t) - (a > 0.85 ? (a - 0.85) * 0.5 : 0), t * tip] as V, r: 0.017 - a * 0.009 }; }), { seg: 7 });
-    g.paint(0x8a8272, 0.6).tube([{ b: B.prop, p: [0, 0.14, -tip], r: 0.0028 }, { b: st, p: [0, 0, 0], r: 0.0028 }, { b: B.prop, p: [0, 0.14, tip], r: 0.0028 }], { seg: 4 });
-    g.paint(0x3a332c, 0.6).tube([{ b: ar, p: [0, 0, 0], r: 0.005 }, { b: ar, p: [0, -0.8, 0], r: 0.005 }], { seg: 4 }); g.paint(0, 1, 0, 0.7).tube([{ b: ar, p: [0, -0.8, 0], r: 0.014 }, { b: ar, p: [0, -0.89, 0], r: 0.001 }], { seg: 4 }); quiver(g); },
+  sculpt: g => { torso(g, { col: SMOKE, rough: 1, seg: 14, girth: 0.88 }); wisps(g); both(i => { arm(g, i, { col: 0x131116, limb: 0.76, muscle: 0.1 }, { claw: 0.8 }); sleeve(g, i, SMOKE, { to: 0.5, r0: 0.066, r1: 0.075, fray: 0.95, rough: 1 }); }); mantle(g, 0x0b0b0e, { len: 0.3, wide: 0.86, fray: 0.8 }); hood(g, 0x0b0b0e, { peak: 0.16, big: 1.0, seg: 20, face: false }); skull(g, { long: 0.7, scale: 0.94 }); bow(g); },
+  gear: bow,
   cloth: k => [gown(k, { col: SMOKE, hem: 0x050506, fray: 1.1, rough: 1 }, { y0: 1.12, y1: 0.0, r0: 0.14, r1: 0.3, cols: 11, rows: 9, b: B.spine, drag: 0.9 })],
 });
 const HIDE = 0x2b1c1c;

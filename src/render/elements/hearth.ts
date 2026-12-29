@@ -35,12 +35,16 @@ export class Hearths {
     const p = positionGeometry.xy, flip = select(fract(seed.mul(7.31)).greaterThan(0.5), float(1), float(-1)), tall = p.y.add(0.5), side = normalize(vec3(camRight().x, 0, camRight().z)), sway = this.wind.mul(tall.mul(tall)).mul(size).mul(0.09);
     return at.add(side.mul(p.x.mul(size).mul(flip).mul(1.9))).add(vec3(0, tall.mul(size).mul(3).sub(size.mul(0.12)), 0)).add(sway);
   }
+  /** How much is left of a flame for an eye beside it or in it, by its own width, along its whole height. By each point's own distance the tongues above and beside the lens stayed, and were the whole picture. */
+  private clear(at: N, size: N): N {
+    const up = cameraPosition.y.sub(at.y), over = up.sub(size.mul(2.6)).max(up.negate()).max(0), away = tsl.length(vec3(cameraPosition.x.sub(at.x), over, cameraPosition.z.sub(at.z))), wide = size.mul(1.9); return varying(ramp(wide.mul(0.45), wide.mul(1.3), away));
+  }
   private burn(seed: N, power: N, high: N = float(0)): N {
     const e = tsl.length(positionWorld.sub(cameraPosition)), c = this.frameAt(uv(), this.head.mul(fract(seed.mul(5.13)).mul(0.24).add(0.88)).add(fract(seed.mul(3.77)).mul(LOOP))).toVar(), soft = ramp(0, 0.35, sceneDistance(cameraPosition).sub(e)).mul(0.75).add(0.25), foot = ramp(0, mix(float(0.05), float(0.34), high), uv().y), /* A flame right before the lens would be the whole picture. */ near = ramp(0.9, 2.6, e); return c.mul(power).mul(soft).mul(foot).mul(near);
   }
   private placed() {
     const g = strip(), m = glaze(), s = attribute('hSpot', 'vec4'), f = attribute('hForm', 'vec4'); this.spot.setUsage(DynamicDrawUsage); this.form.setUsage(DynamicDrawUsage); g.setAttribute('hSpot', this.spot); g.setAttribute('hForm', this.form); g.instanceCount = MAX;
-    m.positionNode = this.board(tsl.vec3(s.xyz), s.w, f.x); m.colorNode = this.burn(varying(f.x), varying(f.y), varying(f.z)); m.name = 'el:hearths'; const q = drawn(g, m, 17); q.name = m.name; return q;
+    m.positionNode = this.board(tsl.vec3(s.xyz), s.w, f.x); m.colorNode = this.burn(varying(f.x), varying(f.y), varying(f.z)).mul(this.clear(tsl.vec3(s.xyz), s.w)); m.name = 'el:hearths'; const q = drawn(g, m, 17); q.name = m.name; return q;
   }
   /** Flames on burning ground. No list: each stands on its own spot of a lattice round the player and asks the ground there whether it burns. */
   private running() {
