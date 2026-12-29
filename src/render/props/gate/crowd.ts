@@ -38,7 +38,9 @@ const rotX = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x,
 
 export const U = { run: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
 /** The dead make way for a living body, and for the eye behind it. */
-const part = (p: N): N => { let q = p; for (const [c, r] of [[U.hero, 1.7], [U.eye, 1.5]] as [N, number][]) { const d: N = q.xz.sub(c.xz), l = max(length(d), 0.01), k = max(0, float(r).sub(l)).mul(step(abs(q.y.sub(c.y)), 3)); q = q.add(vec3(d.x.div(l).mul(k), 0, d.y.div(l).mul(k))); } return q; };
+const part = (p: N): N => { const e: N = U.eye, h: N = U.hero, ab: N = h.xz.sub(e.xz), t: N = p.xz.sub(e.xz).dot(ab).div(max(ab.dot(ab), 0.01)).clamp(0, 1), d: N = p.xz.sub(e.xz.add(ab.mul(t))), l: N = max(length(d), 0.01), k: N = max(0, float(1.75).sub(l)).mul(step(abs(p.y.sub(h.y)), 3.5)); return p.add(vec3(d.x.div(l).mul(k), 0, d.y.div(l).mul(k))); };
+/** Ribs, sinew and grime break the light up, so skin does not read as clay. */
+const worn = (n: N, seed: N): N => { const p: N = positionGeometry, ribs: N = sin(p.y.mul(74)).mul(smoothstep(1.02, 1.12, p.y)).mul(smoothstep(1.4, 1.3, p.y)).mul(0.5), a: N = mx_noise_float(p.mul(vec3(26, 11, 26)).add(seed.w.mul(20))), b: N = mx_noise_float(p.mul(vec3(17, 9, 17)).add(7)); return n.add(vec3(a.mul(0.5), ribs.add(b.mul(0.3)), b.mul(0.45))); };
 const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<string, Float32Array> = {}) => {
   const g = new InstancedBufferGeometry(); for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.getAttribute(k)); if (src.index) g.setIndex(src.index);
   g.setAttribute('seed', new InstancedBufferAttribute(data, 4)); for (const k in more) g.setAttribute(k, new InstancedBufferAttribute(more[k], 4)); g.instanceCount = n; return g;
@@ -46,8 +48,9 @@ const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<s
 const flesh = (seed: N): N => { const p = positionGeometry as N, blood: N = smoothstep(0.25, 0.75, sin(p.y.mul(13).add(seed.w.mul(60)).add(p.x.mul(19))).mul(0.5).add(0.5)).mul(smoothstep(0.7, 1.6, p.y)).mul(step(0.35, fract(seed.w.mul(7.7)))); const grime: N = mx_noise_float(vec3(p.x.mul(7), p.y.mul(5), p.z.mul(7)).add(seed.w.mul(50))).mul(0.5).add(0.5), sc: N = mix(vec3(0.17, 0.165, 0.155), vec3(0.075, 0.066, 0.058), fract(seed.w.mul(13.3))); return mix(sc.mul(grime.mul(0.9).add(0.35)), vec3(0.075, 0.006, 0.004), blood.mul(grime.add(0.25)).clamp(0, 1).mul(0.85)).mul(attribute('ao', 'float') as N).mul(smoothstep(-0.1, 0.9, p.y).mul(0.8).add(0.2)); };
 
 /** Thousands, in two draw calls: the whole run is a function of place in line and time, so the CPU only chooses who is worth drawing, and how finely. */
+const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.20, 0.22, 0.23).mul(smoothstep(45, 190, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
 export function runners(n: number, rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
-  const d = new Float32Array(n * 4), near = 520, a = runner(wretch(), near), b = runner(wretch(true), n), p = new Vector3();
+  const d = new Float32Array(n * 4), near = 520, a = runner(wretch(), near), b = runner(wretch(true), n, true), p = new Vector3();
   for (let i = 0; i < n; i++) { const u = rand(); d.set([-(RING * 0.035 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
   const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
   return { o: [a, b], tick: (eye, dir) => {
@@ -58,7 +61,7 @@ export function runners(n: number, rand: () => number): { o: Mesh[]; tick: (eye:
     ga.instanceCount = i1; gb.instanceCount = i2; a.visible = i1 > 0; b.visible = i2 > 0; A4.needsUpdate = B4.needsUpdate = true;
   } };
 }
-function runner(body: BufferGeometry, n: number): Mesh {
+function runner(body: BufferGeometry, n: number, pale = false): Mesh {
   const g = inst(body, n, new Float32Array(n * 4)), seed: N = attribute('seed', 'vec4'), limb: N = attribute('limb', 'float');
   const s: N = seed.x.add(U.run).add(sin(U.time.mul(seed.z.mul(0.5).add(0.3)).add(seed.w.mul(40))).mul(1.6)), { p, yaw } = pathNode(s, seed.y.clamp(-9.3, 9.3));
   const ph: N = U.time.mul(seed.z.mul(2.2).add(9.2)).add(seed.w.mul(40)), sw: N = sin(ph);
@@ -69,20 +72,20 @@ function runner(body: BufferGeometry, n: number): Mesh {
   const g0: N = positionGeometry, fold: N = select(isL, max(0, float(0.46).sub(g0.y)).mul(max(0, cos(ph).mul(side)).mul(1.1)), float(0)), v0 = vec3(g0.x, g0.y.sub(pivot).add(fold.mul(0.5)), g0.z.add(fold));
   let v: N = turn(v0); v = v.add(vec3(0, pivot, 0)); v = rotX(v, lean).mul(sc); v = v.add(vec3(0, abs(cos(ph)).mul(0.09), 0));
   const y2: N = yaw.add(sin(U.time.add(seed.w.mul(30))).mul(0.14)), m = new MeshStandardNodeMaterial({ roughness: 0.75 });
-  m.positionNode = rotY(v, y2).add(part(p)); m.normalNode = normalize(varying(transformNormalToView(rotY(rotX(turn(normalGeometry), lean), y2)) as N)) as N; m.colorNode = flesh(seed) as N;
+  m.positionNode = rotY(v, y2).add(part(p)); m.normalNode = normalize(varying(transformNormalToView(rotY(rotX(turn(pale ? normalGeometry : worn(normalGeometry, seed)), lean), y2)) as N)) as N; m.colorNode = flesh(seed) as N; if (pale) far(m);
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
 }
 /** Those who wait: huddled, swaying, some throwing themselves down "one by one". `spots`: x, y, z, yaw; jump < 0 stays. */
 export function waiting(spots: [number, number, number, number, number][], rand: () => number): Mesh {
   const n = spots.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4); spots.forEach((s, i) => { a.set([s[3], s[4], rand(), rand()], i * 4); b.set([s[0], s[1], s[2], rand()], i * 4); });
-  const g = inst(wretch(), n, a, { spot: b }), seed: N = attribute('seed', 'vec4'), spot: N = attribute('spot', 'vec4'), limb: N = attribute('limb', 'float'), jump: N = step(0, seed.y);
+  const g = inst(wretch(n > 400), n, a, { spot: b }), seed: N = attribute('seed', 'vec4'), spot: N = attribute('spot', 'vec4'), limb: N = attribute('limb', 'float'), jump: N = step(0, seed.y);
   const cyc: N = fract(U.time.mul(0.075).add(seed.y)), t: N = max(0, cyc.sub(0.72)).mul(13.3).mul(jump), fly: N = min(1, t.mul(4));
   const isL = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isA = limb.greaterThan(2.5), sway: N = sin(U.time.mul(seed.z.mul(0.8).add(0.5)).add(seed.w.mul(40)));
   const pivot: N = select(isL, float(0.9), select(isA, float(1.38), float(0))), ang: N = select(isL, sway.mul(0.05).add(fly.mul(0.5)), select(isA, seed.z.mul(2.2).add(sway.mul(0.12)).add(fly.mul(1.2)), float(0)));
   const stoop: N = seed.w.mul(-0.38).add(sway.mul(0.05)).sub(fly.mul(0.6)), turn = (v: N): N => rotX(v, ang), g0: N = positionGeometry, low: N = smoothstep(0.7, 1, g0.y);
   let v: N = turn(vec3(g0.x, g0.y.sub(pivot), g0.z)).add(vec3(0, pivot, 0)); v = v.sub(vec3(0, 0.9, 0)); v = mix(v, rotX(v, stoop), low).add(vec3(0, 0.9, 0)); v = v.mul(seed.w.mul(0.18).add(0.9));
   const p = vec3(spot.x, spot.y.add(t.mul(3.2)).sub(t.mul(t).mul(5.2)), spot.z.sub(t.mul(4.6))), m = new MeshStandardNodeMaterial({ roughness: 0.75 });
-  m.positionNode = rotY(v, seed.x).add(part(p)); m.normalNode = normalize(varying(transformNormalToView(rotY(turn(normalGeometry), seed.x)) as N)) as N; m.colorNode = flesh(seed) as N;
+  m.positionNode = rotY(v, seed.x).add(part(p)); m.normalNode = normalize(varying(transformNormalToView(rotY(turn(worn(normalGeometry, seed)), seed.x)) as N)) as N; m.colorNode = flesh(seed) as N;
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
 }
 /** Gadflies and hornets: specks that hang about the running heads. */
