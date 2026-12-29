@@ -64,7 +64,7 @@ function pause() { if (g.paused || menus.page) return; if (document.pointerLockE
 g.onEnd = () => { g.paused = true; hud.halted = true; if (!test) set({ finished: true }); if (document.pointerLockElement) document.exitPointerLock(); hud.cover(true); setTimeout(() => { menus.end(); hud.cover(false); }, still() ? 100 : 1400); };
 g.ctl.onPause = pause; hud.onBack = pause;
 
-g.warms = !test || q.has('warm'); g.abreast = q.get('warm') !== 'single';
+g.warms = !test || q.has('warm');
 if (test) { hud.cover(false); await g.init(); await g.load(q.get('level') ?? 'wood'); Object.assign(window, { __g: g, __ui: { menus, hud, prefs, set } }); g.paused = false; }
 else {
   let held = false; // a refused request also reports a change, and must not pause
