@@ -1,6 +1,7 @@
 import type { Cast, Line, Scene, Shot } from '../../story/types.ts';
 import type { V3 } from '../../sim/types.ts';
 import { angDiff, clamp, lerp } from '../../sim/math.ts';
+import type { Beat } from './beats.ts';
 
 /** What a shot may ask of the camera crew. All of it is optional: a plain shot is already lit, paced and kept out of the rock. */
 export interface Film {
@@ -20,6 +21,8 @@ export interface Film {
   focus?: string | V3;
   /** Leave the framing exactly as written: no headroom, no stepping out of rock. */
   exact?: boolean;
+  /** What strikes, breaks and burns in this shot, and when (beats.ts). */
+  beats?: Beat[];
 }
 declare module '../../story/types.ts' { interface Shot { film?: Film } }
 
@@ -62,7 +65,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Top of the head and its middle, above the feet; null for a figure with no head to speak of. */
 export function headOf(c: Cast): number | null {
   const h = HEAD[c.who.toLowerCase()] ?? 1.62; if (!h) return null;
-  switch (c.pose) { case 'kneel': case 'weep': return h * 0.62; case 'sit': return h * 0.7; case 'fallen': case 'frozen': return null; default: return h; }
+  switch (c.pose) { case 'kneel': return h * 0.7; case 'weep': return h * (same(c.who, 'dante') ? 0.92 : 0.62); case 'sit': return h * 0.7; case 'fallen': case 'wake': case 'frozen': return null; default: return h; }
 }
 export const placeOf = (c: Cast, u: number): V3 => c.to ? mixV(c.p, c.to, u) : c.p;
 export const speaker = (s: Shot, l: Line | undefined = s.line) => l ? s.cast?.find(c => same(c.who, l.who)) : undefined;

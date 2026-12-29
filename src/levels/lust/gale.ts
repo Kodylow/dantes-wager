@@ -18,8 +18,8 @@ export const ISLES: Record<'dido' | 'cleopatra' | 'helen' | 'achilles', Isle> = 
 export const on = (s: Isle, out: number, side = 0, up = 0): V3 => { const a = s.deg * Math.PI / 180, r = s.r - s.d / 2 + out; return at(AXIS.x + Math.sin(a) * r - Math.cos(a) * side, s.y + up, AXIS.z + Math.cos(a) * r + Math.sin(a) * side); };
 export const STREAMS: { id: string; path: V3[]; radius: number; speed: number; loop?: boolean; off?: boolean; land?: V3 }[] = [
   { id: 'gale', path: Array.from({ length: 24 }, (_, i) => gale(180 - i * 15)), loop: true, radius: 3.2, speed: 11 },
-  /** From the pulpit into the ring. */
-  { id: 'mouth', path: [at(-5, 13.4, -284), at(-6, 13.8, -291), at(-4.6, 14, -299), gale(172)], radius: 3, speed: 11 },
+  /** From the pulpit into the ring. It opens when the crown is won. */
+  { id: 'mouth', off: true, path: [at(-5, 13.4, -284), at(-6, 13.8, -291), at(-4.6, 14, -299), gale(172)], radius: 3, speed: 11 },
   /** The harder way: a thread of faster air outside the ring, up to a stone that nothing points at; and the way home from it. */
   { id: 'thread', path: [gale(76, 36.4, ringY(76) + 0.6), gale(64, 37.2, ringY(64) + 1.6), gale(50, 40, 24), gale(32, 44, 28), gale(10, 45, 34), gale(345, 43, 37), gale(326, 47, 39.5), gale(312, 49, 38.6)], radius: 2, speed: 13 },
   { id: 'home', path: [gale(314, 40.4, 38.2), gale(303, 40, 38.2), gale(292, 38.6, 34), gale(280, 35.6, 25), gale(268, 33.4, ringY(268) + 1.4), gale(254, RING, ringY(254) + 0.2), gale(246, RING, ringY(246))], radius: 2.6, speed: 12 },

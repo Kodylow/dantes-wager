@@ -1,3 +1,6 @@
+import type { Cerberus } from '../../sim/guardians/cerberus.ts';
+import type { OnScreen } from '../props/types.ts';
+import { cerberusAct } from '../cine/acts/cerberus.ts';
 import type { Object3D, Scene } from 'three/webgpu';
 import type { V3 } from '../../sim/types.ts';
 import type { Sim } from '../../sim/sim.ts';
@@ -12,7 +15,9 @@ import { asterionRig } from './asterion.ts';
 import { emperorRig } from './emperor.ts';
 
 /** The picture of one guardian. Reads the sim, never writes to it. `root` stays at the world origin; the rig places its own parts. */
-export interface GuardianRig { root: Object3D; update(sim: Sim, dt: number): void; event?(e: GuardianEvent): void; dispose?(): void }
+/** Guardians who act in cutscenes. Each gives the rig a stand-in with the same body for as long as his scene lasts, or null when he is not in it. The guardian himself, and the fight, never know. */
+const ACTS: Partial<Record<GuardianKind, (g: never, scene: OnScreen) => Guardian | null>> = { cerberus: (g: Cerberus, scene) => cerberusAct(g, scene) };
+export interface GuardianRig { root: Object3D; update(sim: Sim, dt: number): void; /** Draw this one from now on. */ cast?(g: Guardian): void; event?(e: GuardianEvent): void; dispose?(): void }
 /** Metres from the middle of his arena at which a guardian is still drawn. */
 const SEEN = 110;
 export type Joined = Sim & { guardians: Guardians };
@@ -25,6 +30,6 @@ export class GuardianRigs {
   /** Call for each sim step's events, so that none is missed when a frame holds two steps. */
   event(e: GuardianEvent) { for (const { g, r } of this.rigs) if (g.spec.id === e.id) r.event?.(e); }
   /** `at` is what the picture is centred on. A guardian who keeps to an arena is not drawn from far away. */
-  update(sim: Sim, dt: number, at: V3 = sim.player.p) { for (const { g, r } of this.rigs) { r.update(sim, dt); if ('arena' in g.spec) r.root.visible = Math.hypot(at.x - g.spec.arena.c.x, at.z - g.spec.arena.c.z) < SEEN; } }
+  update(sim: Sim, dt: number, at: V3 = sim.player.p, scene: OnScreen | null = null, run = dt) { for (const { g, r } of this.rigs) { const actor = scene && r.cast ? ACTS[g.spec.kind]?.(g as never, scene) ?? null : null; r.cast?.(actor ?? g); r.update(sim, actor ? run : dt); if ('arena' in g.spec) r.root.visible = Math.hypot(at.x - g.spec.arena.c.x, at.z - g.spec.arena.c.z) < SEEN; } }
   dispose() { for (const { r } of this.rigs) { this.scene.remove(r.root); r.dispose?.(); } }
 }

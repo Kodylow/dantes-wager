@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Scene as Stage, Vector3 } from 'three/webgpu';
+import { type Quaternion, Scene as Stage, Vector3 } from 'three/webgpu';
 import { ASHEN, at, Kit, level } from '../../levels/kit.ts';
 import { LEVELS } from '../../levels/index.ts';
 import { SCENES } from '../../story/index.ts';
@@ -8,6 +8,8 @@ import { Sim } from '../../sim/sim.ts';
 import { DT } from '../../sim/math.ts';
 import { Rail } from '../camera.ts';
 import { Director, type Lens } from './director.ts';
+import { RECIPES } from '../../audio/sfx/bank.ts';
+import { list } from './beats.ts';
 import { alike, frame, headroom, shotLength } from './film.ts';
 
 const shot = (o: Partial<Shot> = {}): Shot => ({ dur: 2, from: at(0, 1.6, 6), look: at(0, 1.4, 0), ...o });
@@ -68,6 +70,27 @@ describe('the director', () => {
     const o = set(), at1 = (x: number, to?: number): Shot => shot({ from: at(9, 4, 9), cast: [{ who: 'virgil', p: at(x, 0, 0), yaw: x, to: to === undefined ? undefined : at(to, 0, 0) }] }), feet = () => { const f = (o.d as unknown as { troupe: Map<string, { rig: { feet: { f: { x: number; y: number; z: number }[] } } }> }).troupe.get('virgil')!.rig.feet.f; return f.map(q => ({ ...q })); };
     let i = -1, was: ReturnType<typeof feet> = [], most = 0; o.run(film([at1(0, 2), at1(3.5), shot({ from: at(4, 3, -9) }), at1(1.5)]), () => { const n = o.d.onScreen?.shot ?? -1; if (n !== 1 && n !== 3) { i = n; return; } if (n !== i) { i = n; was = feet(); return; } feet().forEach((f, k) => { most = Math.max(most, Math.hypot(f.x - was[k].x, f.y - was[k].y, f.z - was[k].z)); }); });
     expect(was.length).toBe(2); expect(most).toBeLessThan(0.02);
+  });
+  it('strikes every beat of a shot once, in order, whatever the frame rate, and none after the scene is cut short', () => {
+    for (const h of [1 / 60, 0.4]) {
+      const o = set(), heard: string[] = [], noise = (n: { name: string }) => { heard.push(n.name); }, beats = [0, 0.3, 0.31, 1].map((at, i) => ({ at, sound: { name: 'abcd'[i] } })); (o.d as unknown as { crew: { noise: typeof noise } }).crew.noise = noise; const s = film([shot({ film: { beats } }), shot({ film: { beats: [{ at: 0.5, sound: { name: 'e' } }] } })]);
+      o.sim.cutscene = 'x'; for (let t = 0; o.sim.cutscene && t < 20; t += h) o.d.play(s, h, false); expect(heard.join('')).toBe('abcde'); heard.length = 0; o.sim.cutscene = 'x'; for (let t = 0; t < 1; t += 1 / 60) o.d.play(s, 1 / 60, false); o.d.stop(); expect('abc'.startsWith(heard.join(''))).toBe(true);
+    }
+  });
+  it('stretches a shot by its slow motion, and is back at full speed after it', () => {
+    const slow = set(), plain = set(), s = (b: boolean) => film([shot({ film: b ? { beats: [{ at: 0.4, slow: [0.2, 1] }] } : {} })]); let least = 1, end = 0; const a = slow.run(s(true), () => { least = Math.min(least, slow.d.rate); end = slow.d.rate; }), b = plain.run(s(false));
+    expect(least).toBeCloseTo(0.2, 5); expect(end).toBe(1); expect(a - b).toBeGreaterThan(0.75); expect(a - b).toBeLessThan(1.15);
+  });
+  it('is shaken by a blow, dies down, and holds still for those who ask for less motion', () => {
+    const go = (still: boolean, beat: boolean) => { const o = set(), out: Quaternion[] = []; o.rail.opts.reducedMotion = still; o.run(film([shot({ dur: 4, film: { hand: 0, beats: beat ? [{ at: 0.25, shake: 1.5, secs: 1 }] : [] } })]), () => { if (o.d.rolling) out.push(o.rail.cam.quaternion.clone()); }); return out; };
+    const off = (still: boolean) => { const a = go(still, true), b = go(still, false); return a.map((q, i) => b[i] ? q.angleTo(b[i]) : 0); }, k = off(false); expect(Math.max(...k)).toBeGreaterThan(0.008); expect(Math.max(...k)).toBeLessThan(0.05); expect(Math.max(...k.slice(75))).toBeLessThan(1e-3); expect(Math.max(...off(true))).toBeLessThan(1e-3);
+  });
+  it('throws stone that lands on its floor, lies still there and is swept away with the scene', () => {
+    const o = set(), bits = () => (o.d as unknown as { rubble: { bits: { p: Vector3; v: Vector3 }[]; mesh: { count: number } } }).rubble; let last: Vector3[] = [], slid = 0; o.run(film([shot({ dur: 9, film: { beats: [{ at: 0.02, rubble: { p: at(0, 3, 0), n: 40, size: 1, speed: 8, floor: 0 } }] } })]), t => { const b = bits().bits; for (const q of b) { expect(q.p.y).toBeGreaterThan(0); expect(q.p.y).toBeLessThan(12); } if (t > 8.5) { if (last.length) slid = Math.max(slid, ...b.map((q, i) => q.p.distanceTo(last[i]))); last = b.map(q => q.p.clone()); } });
+    expect(last).toHaveLength(40); expect(Math.max(...last.map(p => p.y))).toBeLessThan(0.5); expect(slid).toBeLessThan(1e-3); expect(bits().mesh.count).toBe(0);
+  });
+  it('asks only for sounds that exist, and for beats inside their shot', () => {
+    for (const s of Object.values(SCENES)) for (const [i, q] of s.shots.entries()) for (const b of q.film?.beats ?? []) { const at = `${s.id} ${i} ${b.at}`; expect(b.at, at).toBeGreaterThanOrEqual(0); expect(b.at, at).toBeLessThanOrEqual(1); for (const n of list(b.sound)) expect(RECIPES[n.name], `${at} ${n.name}`).toBeDefined(); }
   });
   it('plays every scene in the game to the end', () => {
     for (const s of Object.values(SCENES)) { const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const sim = new Sim(LEVELS[id], 1), rail = new Rail(); let over = 0; const d: Director = new Director(rail, new Stage(), sim, { line() {}, veil() {}, ask: () => d.finish(), over: () => { over++; } }); let t = 0; while (!over && t < 400) { d.play(s, 0.4, false); t += 0.4; expect(rail.cam.matrix.elements.every(Number.isFinite) && Number.isFinite(rail.cam.position.lengthSq() + rail.cam.quaternion.x), s.id).toBe(true); } expect(over, s.id).toBe(1); d.dispose(); }

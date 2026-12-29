@@ -19,7 +19,7 @@ Dante the Warrior fights, Dante the Poet meets them, Dante the Teacher understan
 - **Teacher**: hear everyone out without skipping; answer what each canto asks (`src/teach/`, paid by `game.book.learn(canto)`, once for each canto); let the beaten go. Two rules: nothing in a fight stops for a lesson, and a question has one try a visit, so guessing does not pay. The questions are offered at the end of a canto and in the book, and can be left at any point.
 
 ## Lines
-- **Source**: deeds only, so nothing can be farmed without end. **Sink**: gifts now, and skills of the three weapons next.
+- **Source**: deeds only, so nothing can be farmed without end. **Sink**: gifts, and techniques of the three weapons (`src/sim/warrior/arts.ts`). A weapon teaches only once he has won it, one technique at a time; what is learned is always his, while gifts have to be worn.
 - The first thing costs 27 lines, the second 54, the `n`th 27 × n. Eighteen things come to 4,617 of the 4,720: three Ladies with three gifts, three weapons with three skills. So the whole poem just pays for everything, and nobody can buy all of it without writing nearly all of it.
 - Lines spent are still written. He never has to choose between reading and growing.
 
@@ -38,5 +38,9 @@ Rules and saving: `src/sim/book/`. Pages: `src/ui/book.ts`. Joined in `src/game.
 
 ## Next
 - Nine circles of slaughter: the arena as a run, with a choice of one in three after each circle, that ends when he falls.
-- The weapons' nine skills (Warrior thread).
+- The armour's looks on Dante himself (tools thread): a set can be won and chosen, and `book.dress` says which.
+- The four prayers, given on the way down.
 - The four prayers are written but no story level gives them yet. They go into the table of what is won on the way down.
+
+## Armour
+Ten sets (`src/sim/warrior/sets.ts`): three are his from the start, the others come from whoever is beaten. They are won, never bought, and none is stronger than another, so they are a trophy and a look and never a sum. The book keeps them for ever: `book.sets`, `book.dress`, `win`, `don`. The page to choose is in the pause menu and on the title.

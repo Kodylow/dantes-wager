@@ -20,8 +20,27 @@
 | `path: 'line'` | Straight from `from` to `to`, however far round |
 | `focus` | A name from the cast, or a point |
 | `exact` | Leave the framing as written |
+| `beats` | What strikes, breaks and burns, and when: see below |
+
+## Action
+A shot's `beats` (`beats.ts`) each happen once, `at` so far through the shot. That is the same clock a prop reads as `scene.u`, so a fist and the floor it breaks stay together.
+
+| | |
+|---|---|
+| `shake`, `secs` | The camera is struck. 1 is a giant's footfall, 2 the end of a wall. Nothing for those who asked for less motion |
+| `slow: [0.3, 0.9]` | The scene drops to three tenths of its speed for 0.9 real seconds, fire and falling stone with it |
+| `fire` | Tongues of real flame, which also light the place. They burn across cuts until `secs` is up or the scene ends |
+| `burst` | `dust`, `smoke`, `sparks`, `embers`, `spray` or a `flash`, sized in metres |
+| `rubble` | Broken stone that flies, bounces and lies where it stops. Give the height of the floor. Keep it from flying at the lens |
+| `shaft` | A column of light from above that breaks in and stays; `sign` hangs a cross of light that many metres tall in it |
+| `glow` | A light without a flame, for a boss who would else be a black shape |
+| `sound` | Names from `src/audio/sfx`. They are fetched with the level |
+
+A great moment wants one long take, one blow that everything answers to, and slow motion once. Fire in front of a figure hides it: let the tall flames die and keep low ones.
 
 ## Looking
+- `node src/render/cine/play.mjs heresy.farinata --from 2.1 --secs 10` films a scene as the player sees it. Use this for anything that moves. Photographs restart the scene every time, which makes cloth look as if it shivers.
+- With `--out film.mp4` it makes a film, and `node src/render/cine/sound.mjs film.mp4` gives that its sound. The two bars are cut off. `--dry` writes only what is heard, in seconds, so a sound can be tried without drawing.
 - `node src/render/cine/review.ts <level>` reads every shot against the solids: feet off the ground, speakers behind walls, faces too close, jump cuts. Each line is a thing to look at, not a verdict.
 - `node src/render/cine/sheet.mjs <level> [--scene id] [--u 0.1,0.5,0.9]` photographs every shot on contact sheets, with the player and the level as they are when the scene happens.
 

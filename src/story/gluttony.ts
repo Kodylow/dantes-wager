@@ -10,12 +10,15 @@ const Pi = Math.PI, preview = 'https://www.theascent.io/p/the-spiritual-harm-of-
 /** Dante and Virgil stand to one side of Ciacco, seen from behind; he faces them. */
 const danteC = who('dante', by(C, -2.6, 0, 1.6), -1.02), virgilC = who('virgil', by(C, -3.6, 0, 2.7), -1), sits = who('ciacco', C, 1.02 + Pi / 2, 'sit');
 
+/** Cerberus, for the ear; and the mud each head throws as it comes up, `x` metres across the picture. */
+const B = by(N, 0, 2, -5), MUD = 0x1d1712, mud = (x: number, size: number) => [{ p: by(N, x, 0.1, -3), what: 'spray' as const, size, n: 80, wide: 1.4, deep: 1.4, tint: MUD }, { p: by(N, x, 0.1, -3), what: 'dust' as const, size: size * 0.6, n: 8, wide: 1.4, deep: 1.4, tint: 0x3a3a36 }], clods = (x: number, n: number) => ({ p: by(N, x, 0.2, -3), n, size: 0.45, speed: 6, wide: 1.4, deep: 1.4, floor: N.y, tone: 'earth' as const });
+
 const scenes: Scene[] = [
   { id: 'gluttony-wake', canto: 'Inferno 6.1–12',
     teach: { point: 'Pity felled him at the end of the last circle. He wakes already in the next: he did not walk here, he was carried.', source: 'Inferno 5.139–142 and 6.1–6' },
     shots: [
-      { dur: 6.5, from: by(W, 3.4, 0.5, -4.5), to: by(W, 2.8, 0.7, -4), look: by(W, 0, 0.4, 0), fov: 36, line: { who: 'Dante', text: 'At the return of consciousness, that closed\nBefore the pity of those two relations', ref: [6, 1, 2] }, cast: [who('dante', W, 0.4, 'fallen'), who('virgil', by(W, -1.6, 0, 2), -0.6)] },
-      { dur: 6, from: by(W, 1.2, 1.9, 3.4), to: by(W, 1, 1.9, 2.6), look: by(W, 0, 1.2, -8), fov: 46, line: { who: 'Dante', text: 'New torments I behold, and new tormented\nAround me, whichsoever way I move', ref: [6, 4, 5] }, cast: [who('dante', by(W, 0, 0, -1), 0, 'kneel'), who('virgil', by(W, -1.7, 0, -1.6), -0.3)] },
+      { dur: 6.5, from: by(W, 3.4, 0.5, -4.5), to: by(W, 2.8, 0.7, -4), look: by(W, 0, 0.4, 0), fov: 36, line: { who: 'Dante', text: 'At the return of consciousness, that closed\nBefore the pity of those two relations', ref: [6, 1, 2] }, cast: [who('dante', W, 0.4, 'wake'), who('virgil', by(W, -1.6, 0, 2), -0.6)] },
+      { dur: 6, from: by(W, 1.2, 1.9, 3.4), to: by(W, 1, 1.9, 2.6), look: by(W, 0, 1.2, -8), fov: 46, line: { who: 'Dante', text: 'New torments I behold, and new tormented\nAround me, whichsoever way I move', ref: [6, 4, 5] }, cast: [who('dante', by(W, 0, 0, -1), 0), who('virgil', by(W, -1.7, 0, -1.6), -0.3)] },
       { dur: 8, from: v(2, 15.5, -8), to: v(0, 13, -20), look: v(0, 0, -72), lookTo: v(0, 1, -90), fov: 52, line: { who: 'Dante', text: 'In the third circle am I of the rain\nEternal, maledict, and cold, and heavy', ref: [6, 7, 8] } },
       { dur: 7, from: v(-7.5, 2.6, -62), to: v(-7.5, 2.4, -70), look: v(0, 1, -84), lookTo: v(0, 1.4, -96), fov: 44, line: { who: 'Dante', text: 'Huge hail, and water sombre-hued, and snow,\nAthwart the tenebrous air pour down amain', ref: [6, 10, 11] } },
     ] },
@@ -50,9 +53,24 @@ const scenes: Scene[] = [
   { id: 'gluttony-earth', canto: 'Inferno 6.22–27',
     teach: { point: 'Virgil does not fight him. He bends down, and takes up what is lying there.', source: 'Inferno 6.25–27' },
     shots: [
-      { dur: 7, from: by(N, 2.6, 0.8, 2.2), to: by(N, 1.7, 0.7, 0.9), look: by(N, 0, 1, -5), fov: 46, line: { who: 'Dante', text: 'When Cerberus perceived us, the great worm!\nHis mouths he opened, and displayed his tusks', ref: [6, 22, 23] } },
+      // One take, low, between the two of them. He wakes a head at a time: nose, ears, eyes (render/cine/acts/cerberus.ts keeps the same time).
+      { dur: 9.5, from: by(N, 0.2, 1.5, 8.6), to: by(N, 0, 0.6, 3.2), look: by(N, 0, 1.5, -4), lookTo: by(N, 0, 3, -2), fov: 60, line: { who: 'Dante', text: 'When Cerberus perceived us, the great worm!\nHis mouths he opened, and displayed his tusks', ref: [6, 22, 23] },
+        cast: [who('dante', by(N, 2, 0, 4.4), 0.25, 'stand', by(N, 2.5, 0, 5)), who('virgil', by(N, -2.3, 0, 4.8), -0.2)], film: { path: 'line', hand: 1.8, exact: true, focus: B, beats: [
+          { at: 0.05, sound: { name: 'g_snuffle', p: B } },
+          { at: 0.17, shake: 0.7, secs: 0.8, burst: mud(0, 6), rubble: clods(0, 12), sound: [{ name: 'growl', p: B, db: 2 }, { name: 'land_crush', p: B, db: -4 }] },
+          { at: 0.34, shake: 0.8, secs: 0.8, burst: mud(-2.4, 6), rubble: clods(-2.4, 12), sound: { name: 'land_crush', p: B, db: -3 } },
+          { at: 0.26, shake: 0.6, secs: 0.8, burst: mud(2.4, 6), rubble: clods(2.4, 12), sound: [{ name: 'g_growl', p: B }, { name: 'land_crush', p: B, db: -4 }] },
+          { at: 0.41, shake: 0.5, secs: 1, burst: { p: by(N, 0, 0, -6), what: 'dust', size: 6, n: 14, wide: 5, deep: 6, tint: 0x3a3a36 }, sound: { name: 'g_earth', p: B, db: -2 } },
+          { at: 0.54, shake: 2.4, secs: 2, slow: [0.28, 0.9], burst: [{ p: by(N, 0, 0, -3), what: 'spray', size: 12, n: 160, wide: 7, deep: 3, tint: MUD }, { p: by(N, 0, 0, -3), what: 'dust', size: 9, n: 22, wide: 6, deep: 3, tint: 0x3a3a36 }, ...[-1.7, 0, 1.8].map(x => ({ p: by(N, x, 3.4, -0.2), what: 'spray' as const, size: 2.2, n: 26, wide: 0.6, deep: 0.4, tint: 0x7d8a8c }))], rubble: { ...clods(0, 40), speed: 8, wide: 7, p: by(N, 0, 0.3, -3) }, sound: [{ name: 'g_slam', p: B, db: 3 }, { name: 'g_roar', p: B, db: 5, after: 0.05 }, { name: 'roar', p: B, db: 2, rate: 0.7, after: 0.12 }] },
+        ] } },
       { dur: 7, from: by(N, -4.4, 1, 22.6), to: by(N, -4.8, 1.3, 21.6), look: by(N, -8, 0.9, 18), fov: 40, line: { who: 'Dante', text: 'And my Conductor, with his spans extended,\nTook of the earth, and with his fists well filled', ref: [6, 25, 26] }, cast: [who('virgil', by(N, -6.4, 0, 19.4), 1.2, 'kneel'), who('dante', by(N, -4.2, 0, 17.6), 1.2)] },
-      { dur: 6, from: by(N, -7.4, 1.9, 12), to: by(N, -7, 1.8, 11), look: by(N, -1.4, 1.2, -1), fov: 46, line: { who: 'Dante', text: 'He threw it into those rapacious gullets', ref: [6, 27, 27] }, cast: [who('virgil', by(N, -4.3, 0, 7.4), -0.4, 'reach')] },
+      { dur: 6.5, from: by(N, -6.9, 1.4, 10), to: by(N, -6.1, 1.3, 8.8), look: by(N, -2.6, 2.3, -1), lookTo: by(N, -2.3, 2, 0.6), fov: 50, line: { who: 'Dante', text: 'He threw it into those rapacious gullets', ref: [6, 27, 27] }, cast: [who('virgil', by(N, -4.3, 0, 7.4), -0.4, 'reach')],
+        film: { hand: 1.8, exact: true, focus: by(N, -2.4, 2, 1), beats: [
+          { at: 0.12, sound: { name: 'g_growl', p: B, db: 2 } }, { at: 0.3, shake: 0.6, secs: 0.8, burst: { p: by(N, -1, 0, -4), what: 'spray', size: 6, n: 40, wide: 5, deep: 2, tint: MUD }, sound: { name: 'g_roar', p: B, db: 3 } },
+          { at: 0.37, slow: [0.25, 0.7], sound: { name: 'gust', p: by(N, -4, 1.5, 7), db: 2 } },
+          { at: 0.48, shake: 1.3, secs: 1, burst: { p: by(N, -2.4, 2.4, 2.6), what: 'spray', size: 4, n: 90, wide: 4, deep: 1, tint: MUD }, rubble: { p: by(N, -2.4, 2.4, 2.6), n: 34, size: 0.22, speed: 3.5, wide: 4, deep: 0.8, dir: v(-0.2, 0.7, 0.5), floor: N.y, tone: 'earth' }, sound: [{ name: 'land_crush', p: B, db: 2 }, { name: 'g_bite', p: B, db: 3 }] },
+          { at: 0.88, shake: 0.4, sound: { name: 'g_growl', p: B, db: 3 } },
+        ] } },
     ] },
   { id: 'gluttony-quiet', canto: 'Inferno 6.28–33',
     teach: { point: 'Appetite does not care what it is given. Dirt will do, and he is quiet.', source: 'Inferno 6.25–33' },
