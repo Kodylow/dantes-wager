@@ -77,7 +77,7 @@ export class Carnage {
   private stain(k: number) { if (!k) return; if (this.me) { this.me.gore.soak = Math.min(0.85, this.me.gore.soak + k); this.me.gore.wet = 1; } if (this.edge) { this.edge.soak = Math.min(0.92, this.edge.soak + k * 5); this.edge.wet = 1; } }
   /** A foe is dead. What came off is taken off when its body has been posed for this frame. */
   fall(o: Enemy, d: V3, k: number, lost: readonly Lost[]) {
-    const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w && !this.lent.has(o.id)) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); this.soaks(w.gore, 0, 0.5); }
+    const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: d.y < 0 ? d.y : d.y * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w && !this.lent.has(o.id)) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); this.soaks(w.gore, 0, 0.5); }
   }
   /** Whoever has hold of what came off this one. */
   keep(id: string, part: Lost, k: Kept) { const w = this.worn.get(id); return !!w && this.severed.keep(w.mesh, part, k); }
