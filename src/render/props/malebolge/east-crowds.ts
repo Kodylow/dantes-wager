@@ -6,6 +6,7 @@ import { Demons, STAND } from './malebranche.ts';
 import type { Tick } from '../types.ts';
 import { Many, paceOf } from '../../assets/crowd.ts';
 import { hide, join, loft, many, tag } from './east-forms.ts';
+import { fonts } from './pieces.ts';
 import { FONT } from '../../../story/malebolge/ditches.ts';
 import { mx_noise_float } from '../../noise.ts';
 
@@ -55,8 +56,8 @@ export function simonists(rand: Rand): Object3D {
   let broken = false;                                                                                                // the first font, once Dante has broken it
   root.userData.tick = ((_t, dt, sim, scene) => { const on = scene?.id === 'malebolge-nicholas' ? scene : null; broken = on ? on.shot === 6 && on.u > 0.62 : sim.seenScenes.has('malebolge-nicholas'); heat[0] += ((on ? on.shot === 6 ? 2.6 : on.shot === 0 || on.shot === 2 ? 1.5 : 0.8 : 1) - heat[0]) * (1 - Math.exp(-dt * 6)); for (let i = 1; i < spots.length; i++) { const h = jet[i] && sim.hazards.find(x => x.id === jet[i]); if (h) heat[i] += ((h.phase === 'on' ? 3.6 : h.phase === 'warn' ? 2.3 - Math.min(1, h.left) : 0.6) - heat[i]) * (1 - Math.exp(-dt * 12)); } }) as Tick;
   const phase = spots.map(() => ({ a: rand() * 6.3, p: rand() * 9, k: 0.8 + rand() * 0.6 }));
-  const lip = tag(new LatheGeometry([[0.52, -0.02], [0.54, 0.16], [0.62, 0.22], [0.78, 0.19], [0.86, 0.06], [0.98, -0.02]].map(([a, b]) => new Vector2(a, b)), 22), 0x8f887c), hole = tag(new CircleGeometry(0.54, 20).rotateX(-Math.PI / 2).translate(0, 0.05, 0), 0x050303);
-  root.add(crowd(join([lip, hole]), hide('font', 0.95, 0xb8c4d0, 0.04), spots.length, i => { const q = spots[i]; dummy.position.set(q.x, q.y, q.z); dummy.rotation.y = phase[i].a; }, 1));
+  const hole = tag(new CircleGeometry(0.62, 16).rotateX(-Math.PI / 2).translate(0, -0.12, 0), 0x050303); root.add(fonts(spots.map((q, i) => [q.x, q.y, q.z, phase[i].a])));
+  root.add(crowd(join([hole]), hide('font', 0.95, 0xb8c4d0, 0.04), spots.length, i => { const q = spots[i]; dummy.position.set(q.x, q.y, q.z); dummy.rotation.y = phase[i].a; }, 1));
   const shin = (x: number, l: number) => [loft([[x, -0.1, 0.02, 0.085], [x, 0.24, 0.05, 0.09, 0.1], [x, 0.52 + l, 0, 0.05], [x, 0.66 + l, -0.02, 0.055, 0.05], [x, 0.72 + l, 0.06, 0.03]], 0xc4a690, { seg: 8, rough: 0.08, glow: 0.05 }), loft([[x, 0.68 + l, 0.08, 0.03], [x, 0.69 + l, 0, 0.045, 0.05], [x, 0.7 + l, -0.14, 0.055, 0.035], [x, 0.69 + l, -0.24, 0.05, 0.02], [x, 0.68 + l, -0.29, 0.01]], 0xc4a690, { seg: 7, glow: 0.14 })];
   const kick = (i: number, t: number) => { const q = spots[i], f = phase[i], w = Math.sin(t * 5.2 * f.k + f.p) * Math.sin(t * 1.7 + f.p) * (i ? 1 : heat[0]); dummy.position.set(q.x, i || !broken ? q.y : q.y - 9, q.z); dummy.rotation.set(w * 0.16, f.a, Math.cos(t * 4.4 * f.k + f.p) * 0.11); };
   root.add(crowd(join([...shin(0.13, 0), ...shin(-0.13, 0.07)]), hide('cloth', 0.92, 0xb8c4d0, 0.4), spots.length, kick, 1));

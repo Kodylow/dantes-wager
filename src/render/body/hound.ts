@@ -106,7 +106,7 @@ export class Hound {
     if (on) { const G = DUEL.grip; G.x = HERO.x + x * 0.6; G.y = HERO.y + 1.6; G.z = HERO.z + z * 0.6; G.news = 3; }
   }
   /** `pace`: metres a second, where the scene knows it better than its places tell. */
-  pose(p: Pose, time: number, pace?: number) {
+  pose(p: Pose, time: number, _how?: unknown, pace?: number) {
     let dt = time - this.pt; if (dt < 0 || dt > 0.5) dt = 0; this.pt = time; this.motion(dt); const w = new Float32Array(NC); w[CH.neck] = -0.2; w[CH.head] = 0.15; w[CH.jaw] = 0.25; if (p === 'sit') { w[CH.crouchH] = 0.45; w[CH.pitch] = 0.45; } else if (p === 'fallen' || p === 'frozen') w[CH.lie] = p === 'fallen' ? 1 : 0; else if (p === 'reach' || p === 'point') { w[CH.crouchF] = 0.22; w[CH.jaw] = 0.7; w[CH.neck] = -0.4; } const sp = pace !== undefined ? pace / 1.12 : Math.hypot(this.vx, this.vz) / 1.12; this.step = { clip: p === 'sit' || p === 'fallen' || p === 'reach' || p === 'point' ? 0 : 1, go: sp > 2.7 ? 'run' : sp > 0.3 ? 'prowl' : 'stand', speed: sp, at: 0 }; this.settle(w, 8, dt);
   }
   private settle(w: Float32Array, rate: number, dt: number) {

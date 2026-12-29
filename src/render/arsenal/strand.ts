@@ -3,6 +3,8 @@ import type { Way } from '../../sim/combat/moves.ts';
 
 /** A blow for a lash to make. `at`: seconds into the move when the tip is out at full length and fastest: the middle of the hit. */
 export interface Crack { way: Way; at: number; reach: number; /** Drawn home after contact: who it has caught, or null if it caught nothing. */ pulls?: boolean }
+/** A line of points somebody else has worked out, x y z each, about its holder's feet and facing as he does. */
+export interface Led { p: Float32Array; n: number }
 const smooth = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 /** Slow to start and still quick when it arrives: that is what cracks. */
 const snap = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (2 - x); };
@@ -28,6 +30,16 @@ export class Strand {
     this.since = strike ? 0 : this.since + dt; this.out += (want - this.out) * (1 - Math.exp(-dt * (want > this.out ? 26 : this.since < 0.4 ? 0.6 : 3.2)));
     this.dt = dt; for (let left = Math.min(dt, 0.05); left > 1e-6; left -= STEP) this.free(Math.min(STEP, left), hand, floor);
     if (strike) this.swing(blow!, t, hand, yaw, floor, caught ?? null); else this.over = 0;
+  }
+  private grasp = 0; private want = new Float32Array(0);
+  /** One frame of a line worked out beforehand. `at`: its holder's feet, `yaw`: the way he faces. It begins where the fist is and is wherever it was meant to be at its end; what it held before gives way in a moment. */
+  led(dt: number, hand: V3, at: V3, yaw: number, L: Led, floor: (x: number, z: number) => number) {
+    const { p, q, n } = this, c = Math.cos(yaw), s = Math.sin(yaw), W = this.want.length === n * 3 ? this.want : this.want = new Float32Array(n * 3); let long = 0;
+    for (let i = 0; i < n; i++) { const f = i / (n - 1) * (L.n - 1), a = Math.min(L.n - 2, Math.floor(f)), u = f - a, j = a * 3, x = L.p[j]! + (L.p[j + 3]! - L.p[j]!) * u, y = L.p[j + 1]! + (L.p[j + 4]! - L.p[j + 1]!) * u, z = L.p[j + 2]! + (L.p[j + 5]! - L.p[j + 2]!) * u; W[i * 3] = at.x + x * c + z * s; W[i * 3 + 1] = at.y + y; W[i * 3 + 2] = at.z - x * s + z * c; }
+    const dx = hand.x - W[0]!, dy = hand.y - W[1]!, dz = hand.z - W[2]!; for (let i = 0; i < n; i++) { const k = (1 - i / (n - 1)) ** 2, j = i * 3; W[j] += dx * k; W[j + 1] = Math.max(W[j + 1]! + dy * k, floor(W[j]! + dx * k, W[j + 2]! + dz * k) + 0.03); W[j + 2] += dz * k; }
+    if (!this.seeded) { this.seeded = true; p.set(W); q.set(W); this.grasp = 1; } if (this.since > 0) { if (this.since > 0.02) this.grasp = 0; this.since = 0; } this.grasp = Math.min(1, this.grasp + dt / 0.11); const g = smooth(this.grasp), v = dt > 0 ? Math.min(1, STEP / dt) : 0;
+    for (let j = 0; j < n * 3; j++) { const was = p[j]!; p[j] = was + (W[j]! - was) * g; if (dt > 0) q[j] = p[j]! - (p[j]! - was) * v; }
+    p[0] = hand.x; p[1] = hand.y; p[2] = hand.z; for (let i = 1; i < n; i++) long += Math.hypot(p[i * 3]! - p[i * 3 - 3]!, p[i * 3 + 1]! - p[i * 3 - 2]!, p[i * 3 + 2]! - p[i * 3 - 1]!); this.out = Math.min(1, long / this.len);
   }
   /** Thrown out: a line from the hand to where its end has got to, with a wave in it that dies as it draws tight. */
   taut(dt: number, hand: V3, to: V3, floor: (x: number, z: number) => number) {

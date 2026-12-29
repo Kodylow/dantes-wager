@@ -144,7 +144,7 @@ export function west(k: Build) {
   k.slab(-300, u - 5.2, -374.5, 7, 27, 5, { skin: 'masonry' });
   // The far side is shut until the round is done, down to the old footing. Sunk, the wall is the way over.
   k.mover(k.slab(-300, u + 8.6, -386.5, 60, 2.8, 13.8, { skin: 'masonry', id: 'bar-wall' }), [at(0, 0, 0), at(0, -9.4, 0)], { id: 'bar', mode: 'once', speed: 6, off: true });
-  k.go('run', -300, u, -364);
+  k.go('run', -306, u, -364);                                                                                          // on one half, not on the seam: nobody can come back to a point in the air
   k.foe('sword', 'umbra', -300, u, -380, 'discord');
   k.foe('half1', 'umbra', -309, u, -376, 'halves', { dormant: true }); k.foe('half2', 'umbra', -291, u, -376, 'half2', { dormant: true });
   k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...sides, { do: 'objective', text: 'What was one is two' }] });

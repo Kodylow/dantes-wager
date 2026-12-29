@@ -4,6 +4,9 @@ import type { Act, Take } from './takes.ts';
 const L1 = 0.77, L2 = 1.3, L3 = 1.88, L4 = 2.2, L5 = 3.07, B1 = 1.04, B2 = 1.59, B4 = 2.5;
 const cuts = (map: [number, number][], span: number): Take => ({ at: 0, clip: 'hero/combo', map, flow: true, span });
 
+const CRASH: [number, number][] = [[0, 2.9], [0.42, 3.32], [0.7, 3.6], [1.05, 3.95], [1.6, 4.5]];
+const chain = (map: [number, number][], span: number, one = ''): Take => ({ at: 0, clip: 'hero/chain' + one, map, flow: true, span });
+
 /** What his own blows need that no recording has: the hips that go down into a cut and the shoulders that go on round after it, so that each leaves him wound for the next. The clips are the plain ones and keep their contacts.
  *  Keys are against the move's own clock (moves.ts); the blade has passed when the turn is in its middle. */
 export const BLOW_ACTS: Record<string, Act> = {
@@ -24,5 +27,14 @@ export const BLOW_ACTS: Record<string, Act> = {
   'hero/sky2': { takes: [{ at: 0, clip: 'hero/combo', map: [[0, B1], [0.11, L2], [0.24, B2], [0.42, B2 + 0.06]], flow: true, span: 0.07, loose: true, legs: [[0, -0.1, -0.8, 0.3, 0.12, -0.55, -0.2], [0.11, -0.12, -0.5, -0.32, 0.12, -0.78, 0.2], [0.3, -0.12, -0.52, -0.2, 0.12, -0.82, 0.3], [0.42, -0.12, -0.6, -0.1, 0.12, -0.78, 0.24]] }], go: [[0, 0, 0, 0, 0, -8, 8], [0.11, 0, 0, 0, 0, -14, -10], [0.3, 0, 0, 0, 0, -6, -10], [0.42, 0]] },
   'hero/sky3': { takes: [{ at: 0, clip: 'hero/combo', map: [[0, L4 - 0.16], [0.1, L4 - 0.06], [0.24, L4 + 0.03], [0.4, B4], [0.6, B4 + 0.05]], flow: true, span: 0.08, loose: true, legs: [[0, -0.12, -0.55, -0.1, 0.12, -0.8, 0.25], [0.16, -0.12, -0.4, -0.12, 0.14, -0.62, 0.3], [0.32, -0.16, -0.62, 0.3, 0.2, -0.45, -0.25], [0.6, -0.12, -0.8, 0.25, 0.12, -0.62, -0.1]] }], go: [[0, -30, 0, 0, 0, -10, 0], [0.14, 60, 0, 0.02, 0, -18, 14], [0.3, 320, 0, 0.02, 0, -14, 8], [0.42, 380, 0, 0, 0, -6], [0.6, 360]] },
   'hero/smash': { takes: [{ at: 0, clip: 'hero/combo', map: [[0, L5 - 0.38], [0.14, L5 - 0.2], [0.23, L5], [0.32, L5 + 0.12], [0.6, L5 + 0.2]], flow: true, span: 0.08, loose: true, legs: [[0, -0.12, -0.6, -0.1, 0.12, -0.7, 0.1], [0.13, -0.14, -0.5, 0.5, 0.14, -0.42, 0.52], [0.23, -0.14, -0.55, -0.3, 0.14, -0.62, -0.1], [0.6, -0.14, -0.6, -0.25, 0.14, -0.72, 0]] }], go: [[0, 0, 0, 0, 0, 6], [0.13, 0, 0, 0.12, 0, 24], [0.23, 0, 0, 0.04, 0, -34], [0.34, 0, 0, 0, 0, -30], [0.6, 0, 0, 0, 0, -12]] },
+  // The chain of the gate: one performance from end to end (tools/blender/chain.py), at the game's own clock, so a second of the blow is a second of the clip. Each blow is a stretch of it, and where one ends the next has begun.
+  'hero/ring1': { takes: [chain([[0, 0], [0.29, 0.29], [0.42, 0.42], [0.76, 0.5]], 0.13)] },
+  'hero/ring2': { takes: [chain([[0, 0.42], [0.29, 0.71], [0.42, 0.84], [0.8, 0.92]], 0.11)] },
+  'hero/ring3': { takes: [chain([[0, 0.84], [0.42, 1.26], [0.7, 1.54], [1.05, 1.64]], 0.13)] },
+  'hero/mill': { takes: [chain([[0, 1.54], [0.41, 1.95], [0.73, 2.27], [1.06, 2.6], [1.36, 2.9], [1.75, 3]], 0.13)] },
+  'hero/crash': { takes: [chain(CRASH, 0.13), { ...chain(CRASH, 0.04), at: 0.25, loose: true }, { ...chain(CRASH, 0.05), at: 0.66 }] },
+  'hero/peel': { takes: [chain([[0, 0], [0.46, 0.46], [0.74, 0.74], [1.1, 1.1]], 0.13, '/peel')] },
+  'hero/noose': { takes: [chain([[0, 0], [0.39, 0.39], [0.68, 0.68], [1.05, 1.05]], 0.13, '/noose')] },
+  'hero/hook': { takes: [chain([[0, 0], [0.25, 0.25], [0.6, 0.6], [0.95, 0.95]], 0.12, '/hook')] },
   'hero/wheel': { takes: [{ at: 0, clip: 'hero/wheel' }], go: [[0, 0], [0.14, 0, 0, -0.16, 0, -6, -6], [0.28, 0, 0, -0.14, -0.1, -5], [0.6, 0]] },
 };
