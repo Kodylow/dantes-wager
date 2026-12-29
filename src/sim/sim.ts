@@ -650,8 +650,11 @@ export class Sim {
       }
     }
   }
-  /** An opening is over. An umbra that was cut in it breaks off for a while; a siege never lets up. */
-  private regroup(e: Enemy) { e.state = 'chase'; e.wary = e.spawn.kind === 'umbra' && e.taken > 0 && !this.siegeGroups.has(e.spawn.group) ? T.wary.secs : 0; e.taken = 0; e.guard = T.guard.hits; }
+  /** An opening is over. An umbra that was cut in it breaks off for a while if another is there to cover it; the last one fights on, and a siege never lets up. */
+  private regroup(e: Enemy) {
+    const covered = e.spawn.kind === 'umbra' && !this.siegeGroups.has(e.spawn.group) && this.live().some(o => o !== e && o.spawn.kind === 'umbra' && o.state !== 'idle' && hdist(o.p, e.p) < 12);
+    e.state = 'chase'; e.wary = covered && e.taken > 0 ? T.wary.secs : 0; e.taken = 0; e.guard = T.guard.hits;
+  }
   /** A brute does not look where its hammer falls. Stand so that it falls on someone else. */
   private trample(b: Enemy, reach: number) {
     for (const o of this.live()) {

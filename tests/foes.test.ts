@@ -8,9 +8,9 @@ import { T } from '../src/sim/tuning.ts';
 import { NO_INPUT, type EnemyKind } from '../src/sim/types.ts';
 
 /** A wall `half` metres to each side stands between the player and one waking foe. */
-const walled = (kind: EnemyKind, half: number, x = 0, siege = false) => {
-  const k = new Kit(); k.slab(0, 0, 0, 60, 60, 1); if (half) k.slab(0, 2, -5, half * 2, 1, 2); k.enemy('e', kind, x, 0, -10, 'g'); if (siege) k.siege('s', 'g', 60);
-  const s = new Sim(level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [] })), e = s.enemies[0]; for (let n = 0; n < 30; n++) s.step(NO_INPUT); Object.assign(e, { state: 'chase', seen: 1 }); return { s, e };
+const walled = (kind: EnemyKind, half: number, x = 0, siege = false, others = 0) => {
+  const k = new Kit(); k.slab(0, 0, 0, 60, 60, 1); if (half) k.slab(0, 2, -5, half * 2, 1, 2); k.enemy('e', kind, x, 0, -10, 'g'); for (let i = 0; i < others; i++) k.enemy('o' + i, kind, 6, 0, -8, 'g'); if (siege) k.siege('s', 'g', 60);
+  const s = new Sim(level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [] })), e = s.enemies[0]; for (let n = 0; n < 30; n++) s.step(NO_INPUT); for (const q of s.enemies) Object.assign(q, { state: 'chase', seen: 1 }); return { s, e };
 };
 const hurry = (s: Sim, e: Enemy, secs: number, near: number) => { for (let n = 0; n < secs * 60; n++) { s.player.hp = 100; s.step(NO_INPUT); if (hdist(e.p, s.player.p) < near) return n / 60; } return Infinity; };
 
@@ -19,16 +19,16 @@ describe('a foe on its way', () => {
   it('is not slowed when nothing is in the way', () => { const { s, e } = walled('umbra', 0); expect(hurry(s, e, 5, 3.8)).toBeLessThan(2); });
 });
 describe('a beaten umbra', () => {
-  const beaten = (siege = false) => { const w = walled('umbra', 0, 0, siege); Object.assign(w.e, { p: { x: 0, y: 0, z: -1.8 }, state: 'stagger', t: 0.02, taken: 2 }); return w; };
+  const beaten = (siege = false, others = 1) => { const w = walled('umbra', 0, 0, siege, others); Object.assign(w.e, { p: { x: 0, y: 0, z: -1.8 }, state: 'stagger', t: 0.02, taken: 2 }); return w; };
   it('gives a few steps of ground and takes no turn for a while', () => {
-    const { s, e } = beaten(); let far = 0, began = Infinity; for (let n = 0; n < 60 * 8 && began === Infinity; n++) { s.step(NO_INPUT); far = Math.max(far, hdist(e.p, s.player.p)); if (e.state === 'windup') began = n / 60; }
-    expect(far).toBeGreaterThan(3.5); expect(far).toBeLessThan(6.5); expect(began).toBeGreaterThan(T.wary.secs - 0.1); expect(began).toBeLessThan(8);
+    const { s, e } = beaten(); let far = 0, began = Infinity; for (let n = 0; n < 60 * 14 && began === Infinity; n++) { s.player.hp = 100; s.step(NO_INPUT); far = Math.max(far, hdist(e.p, s.player.p)); if (e.state === 'windup') began = n / 60; }
+    expect(far).toBeGreaterThan(3.5); expect(far).toBeLessThan(6.5); expect(began).toBeGreaterThan(T.wary.secs - 0.1); expect(began).toBeLessThan(14);
   });
   it('is driven no further by a player who runs at it than a fresh one is, but for the ground it gives', () => {
     const chased = (cut: boolean) => { const { s, e } = beaten(); if (!cut) e.taken = 0; for (let n = 0; n < 60 * T.wary.secs; n++) { s.player.hp = 100; s.step({ ...NO_INPUT, mz: -1, sprint: true }); } return Math.abs(e.p.z + 1.8); };
     expect(chased(true) - chased(false)).toBeLessThan(T.wary.back * T.wary.speed + 0.5);
   });
-  it('does not hang back in a siege', () => { const { s, e } = beaten(true); let began = Infinity; for (let n = 0; n < 60 * 4 && began === Infinity; n++) { s.step(NO_INPUT); if (e.state === 'windup') began = n / 60; } expect(began).toBeLessThan(T.wary.secs); });
+  it('does not hang back in a siege, or when it is the last', () => { for (const [siege, others] of [[true, 1], [false, 0]] as const) { const { s, e } = beaten(siege, others); let began = Infinity; for (let n = 0; n < 60 * 4 && began === Infinity; n++) { s.step(NO_INPUT); if (e.state === 'windup') began = n / 60; } expect(began).toBeLessThan(T.wary.secs); } });
 });
 describe('bodies far from the hero', () => {
   it('are not drawn, and come back', () => {
