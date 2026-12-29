@@ -1,24 +1,14 @@
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
-import { hdist } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
-import { DOOM } from '../sim/arsenal/doom.ts';
 import { LOST, type Way } from './way.ts';
 
 /** What the coach has counted since the level began. Seconds, and times. */
 export interface Seen { walked: number; fought: number; swings: number; kills: number; bled: number; great: number; fell: number; quiet: number }
 /** One thing his body can do. It is told when it would help, and never again once he has done it. */
 export interface Skill { id: string; say: string; /** In the middle of a fight, or only outside of one. */ fight: boolean; when(s: Sim, n: Seen): boolean; did(e: SimEvent, s: Sim): boolean }
-const near = (s: Sim, r: number) => s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - s.player.p.y) < 2.5 && hdist(e.p, s.player.p) < r);
-/** In the order in which he needs them. Ours, all of it. `{jump}` and the like become the key or button in use. */
+/** What belongs to a fight is taught in the fight, by lessons.ts. In the order in which he needs them. Ours, all of it. `{jump}` and the like become the key or button in use. */
 export const SKILLS: Skill[] = [
-  { id: 'strike', fight: true, say: 'Strike with {attack}. Press it again as each blow lands, and they run together.', when: (s, n) => n.fought > 2.5 && n.swings === 0 && near(s, 6).length > 0, did: e => e.t === 'swing' },
-  { id: 'parry', fight: true, say: 'Press {parry} as the pale ring closes: his blow is turned, and he lies open.', when: (_, n) => n.bled >= 2, did: e => e.t === 'parry' },
-  { id: 'dodge', fight: true, say: 'A red mark cannot be turned. Press {dodge}, and be elsewhere.', when: (_, n) => n.great >= 1, did: e => e.t === 'dodge' || e.t === 'evade' },
-  { id: 'guard', fight: true, say: 'Hold {parry} to keep your guard up. It wears, so do not hide behind it long.', when: (_, n) => n.bled >= 5, did: (_, s) => s.player.state === 'guard' && s.player.t > 0.4 },
-  { id: 'heavy', fight: true, say: 'Hold {heavy} for the strong blow. It breaks a guard that light ones cannot.', when: (_, n) => n.kills >= 3 && n.swings > 14, did: (e, s) => e.t === 'swing' && !!s.player.act?.id.startsWith('heavy') },
-  { id: 'judge', fight: true, say: 'You are heard. Press {judge}, and the ground, the fire or the wind answers for you.', when: (s, n) => n.fought > 4 && s.level.gifts?.wrath !== false && s.arsenal.grace.have >= DOOM.cost && near(s, 9).length > 1, did: e => e.t === 'doom' },
-  { id: 'lock', fight: true, say: '{lock} fixes your eyes on one of them, however many there are.', when: (s, n) => n.kills >= 6 && near(s, 12).length > 2, did: (_, s) => !!s.player.lock },
   { id: 'sprint', fight: false, say: 'Hold {sprint} to run. You climb, vault and leap by running at things.', when: (_, n) => n.walked > 9, did: (_, s) => s.player.state === 'ground' && Math.hypot(s.player.vel.x, s.player.vel.z) > T.walk + 1.5 },
   { id: 'map', fight: false, say: 'Press {map} to see all the ground you have covered.', when: (_, n) => n.quiet > 70, did: () => false },
   { id: 'sense', fight: false, say: 'Hold {sense} to see where the way leads, and to be told again what you were told.', when: (s, n) => n.quiet > 30 && s.can('sense'), did: (_, s) => s.sensing },

@@ -128,6 +128,8 @@ export class Audio {
         if (e.kind === 'wind') { big('gust', 9, 0.6); big('thunder', 2, 1.2); } if (e.kind === 'fire') { big('jet', 6, 0.7); big('burn', 4, 0.6); } if (e.kind === 'water') { big(e.phase === 'let' ? 'g_roar' : 'collide', 3, 0.55); big('splash_soft', 8, 0.5); }
         if (e.kind === 'earth') { big('collapse', e.phase === 'fall' ? 9 : 4, e.phase === 'fall' ? 0.7 : 1); if (e.phase === 'fall') big('collide', 7, 0.6); } if (e.kind === 'ice') big(e.phase === 'fall' ? 'gust' : 'collide', e.phase === 'burst' ? 6 : 2, e.phase === 'burst' ? 1.3 : 1.1); break;
       }
+      // It lands on a high clear note, and the answer is the same bell an octave under it: the ear can keep the time when the eye is busy.
+      case 'special': if (e.phase === 'open') me('checkpoint', { bus: 'sfx', rate: this.key * 2, db: -7, wet: 0.6 }); else if (e.phase === 'answer') { mix.stun(0.3); me('checkpoint', { bus: 'sfx', rate: this.key, db: 3, wet: 1.8 }); me('hit_heavy', { bus: 'sfx', db: 1, rate: 0.7 }); } else if (e.phase === 'early' || e.phase === 'late' || e.phase === 'refused') me('verb_off', { bus: 'sfx', db: -5 }); break;
       case 'unheard': me('verb_off', { bus: 'sfx', db: -6 }); break;
       case 'takedown': me('takedown', { bus: 'sfx', wet: 1.3 }); mix.stun(0.3); break;
       case 'parry': { this.streak = s.time - this.lastParry < 7 ? Math.min(this.streak + 1, CLIMB.length - 1) : 0; this.lastParry = s.time; mix.play('parry', { bus: 'sfx', rate: CLIMB[this.streak] * this.key, wet: 1.6, db: -this.streak * 0.4 }); mix.stun(0.4); break; }
