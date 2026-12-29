@@ -11,6 +11,11 @@ const weapon = q.get('weapon') ? (await L.loadAsync(q.get('weapon')!)).scene : n
 for (let i = 0; i < n; i++) {
   const g = await L.loadAsync(s('body', '/assets/body/hero.glb')), o = g.scene; o.traverse(c => { c.castShadow = c.receiveShadow = true; c.frustumCulled = false; }); const turn = new T.Group(); turn.position.x = (n / 2 - i - .5) * step; turn.rotation.y = yaw + (q.get('spin') ? i / n * Math.PI * 2 : 0); turn.add(o); scene.add(turn);
   if (weapon) o.getObjectByName('RightGrip')?.add(weapon.clone());
+  if (q.get('foe')) {   // the other body, face to face at `gap` metres, on the same clock: foe=body&fclip=id&gap=1.2&fweapon=
+    const f = (await L.loadAsync(q.get('foe')!)).scene, c = clips.find(x => x.name === q.get('fclip')); f.traverse(x => { x.castShadow = x.receiveShadow = true; x.frustumCulled = false; }); const at = new T.Group(); at.position.z = -+s('gap', '1.2'); at.rotation.y = Math.PI; at.add(f); turn.add(at);
+    const t = +s('from', '0') + (+s('to', '' + clip!.duration * .9999) - +s('from', '0')) * (n > 1 ? i / (n - 1) : 0); if (q.get('fweapon')) { const w = (await L.loadAsync(q.get('fweapon')!)).scene; if (t < +s('took', '99')) f.getObjectByName('RightGrip')?.add(w); else o.getObjectByName('LeftGrip')?.add(w); }
+    if (c) { const hip = f.getObjectByName('Hips')!, rest = hip.position.y, m = new T.AnimationMixer(f); m.clipAction(c).play(); m.setTime(Math.min(t, c.duration * .9999)); hip.position.multiplyScalar(rest); }
+  }
   if (clip) { const hip = o.getObjectByName('Hips')!, rest = hip.position.clone(), m = new T.AnimationMixer(o); m.clipAction(clip).play(); m.setTime(+s('from', '0') + (+s('to', '' + clip.duration * .9999) - +s('from', '0')) * (n > 1 ? i / (n - 1) : 0)); hip.position.multiplyScalar(rest.y); if (!q.get('root')) o.getObjectByName('Root')!.position.set(0, 0, 0); }
 }
 await r.compileAsync(scene, cam); r.render(scene, cam); await new Promise(f => setTimeout(f, 300)); r.render(scene, cam); (window as any).ready = clip?.name ?? 'rest';
