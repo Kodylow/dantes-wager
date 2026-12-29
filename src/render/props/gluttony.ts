@@ -2,7 +2,8 @@ import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, Object3D, PlaneGeome
 import level from '../../levels/gluttony.ts';
 import { G } from '../../levels/gluttony/plan.ts';
 import { rng } from '../../sim/math.ts';
-import type { PropSet } from './types.ts';
+import type { PropSet, Tick } from './types.ts';
+import { hail } from './gluttony/hail.ts';
 import { carcass, heap, hook, jar, leavings, root, rubble } from './gluttony/clutter.ts';
 import { dead, type Lying } from './gluttony/dead.ts';
 import { build, crag, floorAt, table, timber } from './gluttony/masonry.ts';
@@ -70,7 +71,9 @@ function world(): Group {
     const o = new Mesh(f.geometry(), M.fall()); o.renderOrder = 3; g.add(o); }
   // The way down, and the first gold.
   { const e = G.descent, h = y.in(M.gold, e.z - 40); for (let i = 0; i < 12; i++) heap(h, (r() - 0.5) * 40, e.y - 16, e.z - 38 - r() * 34, 4 + r() * 7, 2 + r() * 6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crag(y.in(M.rock, e.z), { id: 'c', c: { x: s * (20 + i * 1.5), y: e.y + 6 - i * 5, z: e.z - 8 - i * 14 }, h: { x: 5, y: 24, z: 9 }, yaw: 0 }); sheet(g, M.gold(), 0, e.y - 16, e.z - 58, 90, 74, 3, 1.6); const l = new PointLight(0xffb043, 380, 70, 1.8); l.position.set(0, e.y - 9, e.z - 40); g.add(l); }
-  y.into(g); g.add(weather('rain', 5200, r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
+  // One of them will sit up. Before and after, he is one of the prone.
+  { const [him] = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.04, z: G.ciacco.z, yaw: 0.9, s: 1.04, roll: 0.06, pose: 0 }]); g.add(him); g.userData.tick = ((_t, _dt, _s, on) => { him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
+  g.add(hail()); y.into(g); g.add(weather('rain', 5200, r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
 }
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
 const props: PropSet = { 'gluttony:world': world };

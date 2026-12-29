@@ -8,13 +8,14 @@ import { G } from './gluttony/plan.ts';
  * turned round in the torrent, where the same filth throws you forward and stopping is what carries you off.
  */
 const k = new Kit();
-const RAIN: Mood = { sky: 0x3d4b4d, fog: 0x35423f, fogDensity: 0.0118, key: 0xb9d2d6, keyDir: at(-0.42, 0.62, -0.66), ambient: 0x7d9094, accent: 0x343824, weather: 'none' };
+const RAIN: Mood = { sky: 0x3d4b4d, fog: 0x35423f, fogDensity: 0.0118, key: 0xb9d2d6, keyDir: at(-0.42, 0.62, -0.66), ambient: 0x7d9094, accent: 0x343824, weather: 'none', sun: 3.4 };
 
 // Solids are drawn by render/props/gluttony, which picks the stonework from the first word of the id.
 type Look = 'rock' | 'wall' | 'table' | 'mire' | 'pier' | 'timber' | 'stone' | 'hide';
+const SKIN: Record<Look, string> = { rock: 'rock', wall: 'masonry', table: 'marble', mire: 'earth', pier: 'masonry', timber: 'bark', stone: 'masonry', hide: 'flesh' };
 let n = 0;
 const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, climb = false, yaw = 0): Solid =>
-  k.slab(x, top, z, w, d, h, { id: `${look}:${n++}`, skin: 'none', climb, yaw });
+  k.slab(x, top, z, w, d, h, { id: `${look}:${n++}`, skin: SKIN[look], hidden: true, climb, yaw });
 /** Climbable masonry, always drawn pale and broken so it reads as a way up. */
 const pier = (x: number, base: number, z: number, w: number, d: number, h: number) => put('pier', x, base + h, z, w, d, h, true);
 const run = (x: number, y: number, z: number, r?: number) => k.go('run', x, y, z, r);
@@ -42,6 +43,7 @@ put('table', -11, 1.8, -64, 3.4, 16, 2.4); put('table', -11.5, 1.8, -84, 3.4, 13
 put('table', -24, 1.6, -72, 3.4, 14, 2.2, false, 0.16); put('table', 26, 1.5, -78, 3.4, 13, 2.1, false, -0.2);
 // The hall's end wall. Its breach is the only way up; the way on is along its top.
 put('wall', 0, 6.6, -103, F.half * 2, 2.4, 8); pier(5, 0, -100.6, 3.2, 2.4, 6.6);
+pier(-6.6, 0, -100.6, 3.2, 2.4, 6.6);                                                     // a second breach, for whoever is knocked off the wall
 k.go('climb', 5, 6.6, -101.4); run(-6, 6.6, -103);
 
 // 3. The kitchens: a paved yard above the filth. Two shadows, best met from the wall.
