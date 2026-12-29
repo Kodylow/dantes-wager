@@ -1,4 +1,5 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
+import type { Element } from './combat/elements.ts';
 import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/moves.ts';
 import type { Stream } from './flight.ts';
 export type { Stream };
@@ -137,12 +138,14 @@ export interface Input {
   heavy?: boolean;
   /** Fix on a foe, or let go. `swap`: move to the next foe on the left (-1) or right (1), for one tick. */
   lock?: boolean; swap?: number;
+  /** The hand. Hold it to take up fire, stone, water, an arrow or a foe in the air; let go to throw it. */
+  hand?: boolean;
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
 export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'finish' | 'hurt' | 'dead';
 export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
-export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'held' | 'fall' | 'dead';
+export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
 export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly';
@@ -153,6 +156,10 @@ export type SimEvent = { p: V3 } & (
   | { t: SimpleEvent; by?: string; dmg?: number; move?: string; n?: number; tell?: Tell; way?: Way; react?: React; side?: Side; stop?: number }
   /** Turned by the hero's guard; the guard gives way; a foe loses its poise; a finisher begins; a body meets stone or another body. */
   | { t: 'clash'; by: string; way: Way } | { t: 'guardbreak' } | { t: 'broken'; target: string } | { t: 'slam'; target: string; on: 'wall' | 'foe' | 'floor'; speed: number }
+  /** Something is taken into the hand, or leaves it. `sweep`: off the blade. `burst`: it turned on him. */
+  | { t: 'grasp'; element: Element | 'arrow' | 'foe'; size: number } | { t: 'cast'; element: Element | 'arrow' | 'foe'; size: number; how: 'throw' | 'sweep' | 'set' | 'burst' }
+  /** A beaten foe kneels to be judged; its sin is named and it is let go. */
+  | { t: 'kneel'; target: string } | { t: 'spare'; target: string }
   /** A blow cut off before its next hit could land. `by`: a foe's id, or 'hero'. */
   | { t: 'cease'; by: string; move: string } | { t: 'finish'; target: string; id: FinishId } | { t: 'land'; speed: number }
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
