@@ -7,7 +7,7 @@ import { surfaceAt } from './field.ts';
 import { ramp } from './gpu.ts';
 import { breeze, clock, tread } from './ground.ts';
 import type { Shimmer } from './haze.ts';
-const { attribute, cameraPosition, float, Fn, mod, normalize, positionGeometry, positionWorld, select, texture, uniformArray, uv, varying, vec2, vec3, vec4 } = tsl;
+const { attribute, cameraPosition, float, Fn, mix, mod, normalize, positionGeometry, positionWorld, select, texture, uniformArray, uv, varying, vec2, vec3, vec4 } = tsl;
 const SPARKS = 420, FIRES = 6, GRAINS = 1500, BOX = 26;
 const seeds = (n: number, g: InstancedBufferGeometry, k: number) => { const r = rng(k); g.instanceCount = n; g.setAttribute('mSeed', new InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, r), 4)); return attribute('mSeed', 'vec4') as N; };
 /** A thin strip from `a` along `way`, always turned to the eye. */
@@ -20,8 +20,10 @@ export class Embers {
     const g = strip() as InstancedBufferGeometry, s = seeds(SPARKS, g, 311), m = glaze(), F = uniformArray(this.at, 'vec4') as N, cool = varying(float(0)) as N; void cool;
     const f = F.element(s.x.mul(FIRES).floor().toInt()), age = clock.mul(s.y.mul(0.28).add(0.22)).add(s.z.mul(7)).fract(), life = varying(age), size = f.w, lit = varying(size);
     const path = (t: N): N => { const turn = s.z.mul(40).add(t.mul(s.w.mul(9).add(5))), out = t.mul(1.1).add(0.18).mul(size), up = t.mul(s.w.mul(2.2).add(2.2)).mul(size.add(0.5)); return f.xyz.add(vec3(turn.cos().mul(out).mul(0.55).add(s.w.sub(0.5).mul(size)), up, turn.mul(0.83).sin().mul(out).mul(0.55).add(s.y.sub(0.5).mul(size)))).add(vec3(breeze.x, 0, breeze.y).mul(t.mul(t)).mul(0.9)); };
-    m.positionNode = Fn(() => { const a = path(age).toVar(), way = path(age.add(0.012)).sub(a), far = cameraPosition.distance(a); return streak(a, way.mul(1.6), far.mul(0.0016).max(0.007).mul(s.w.mul(1.4).add(0.6)).mul(select(size.greaterThan(0.01), 1, 0))); })();
-    m.colorNode = Fn(() => { const k = ramp(1, 0.25, life).mul(ramp(0, 0.05, life)).mul(ramp(1, 0.2, uv().y.sub(0.5).abs().mul(2))).mul(clock.mul(17).add(life.mul(60)).sin().mul(0.3).add(0.7)).mul(ramp(0, 0.1, lit)).toVar(); return vec4(vec3(6, 1.9, 0.35).mul(k).mul(k), k.mul(0.15)); })();
+    m.positionNode = Fn(() => { const a = path(age).toVar(), way = path(age.add(0.012)).sub(a).toVar(), far = cameraPosition.distance(a), l = way.length().max(1e-4);
+      // A hair, never a bar: a hand's breadth at the most, two dots of the screen thick at the head and nothing at the tail, however near the eye.
+      const thin = far.mul(0.0011).mul(s.w.mul(0.8).add(0.6)).mul(positionGeometry.x.add(0.5).max(0).pow(0.7)).mul(select(size.greaterThan(0.01).and(far.greaterThan(0.5)), 2, 0)); return streak(a, way.div(l).mul(l.clamp(0.02, 0.085).min(far.mul(0.035))), thin); })();
+    m.colorNode = Fn(() => { const head = uv().x, k = ramp(1, 0.25, life).mul(ramp(0, 0.05, life)).mul(ramp(1, 0.2, uv().y.sub(0.5).abs().mul(2))).mul(head.mul(head)).mul(ramp(1, 0.86, head)).mul(clock.mul(17).add(life.mul(60)).sin().mul(0.3).add(0.7)).mul(ramp(0, 0.1, lit)).toVar(); return vec4(mix(vec3(6, 1.5, 0.2), vec3(9, 5.5, 2.4), head.pow(6)).mul(k), k.mul(0.15)); })();
     this.mesh = drawn(g, m, 21); this.mesh.name = m.name = 'el:embers';
   }
   /** `hot`: what burns, the nearest first. */

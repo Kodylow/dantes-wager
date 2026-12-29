@@ -5,6 +5,7 @@ Third-person action-adventure through Dante's Hell, in the browser. TypeScript, 
 - `npm run check`: types and tests. Must pass before any commit.
 - `node tools/bot.ts <level|all> [seeds]`: the bot plays it. This is how you prove a level can be finished.
 - `node tools/shot.mjs <level> --at 0,3 --port 53xx --out shots/<you>`: bot-plays to those route points and photographs them. `--scene id:shot` photographs a cutscene. Open the images and look at them.
+- `node tools/resume.ts <level|all>`: goes on from every save of a level, as after closing the page. State a guardian or a system must keep past a checkpoint goes in `src/sim/keep.ts`.
 - `node tools/lab/run.ts <level>`: five kinds of player find where a level breaks. See `tools/lab/README.md`.
 
 ## Architecture
