@@ -306,7 +306,7 @@ for (let i = 0; i < 8; i++) { const q = polar(45, i * 45 + 14, -12), t = polar(7
 export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
 export default level(k, {
   id: 'avarice', title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
-  mood: { sky: 0x28303c, fog: 0x232a34, fogDensity: 0.0042, key: 0xb4ccff, sun: 5.2, keyDir: at(0.55, 0.72, -0.42), ambient: 0x4a5a72, accent: 0xb0561c, weather: 'ash' },
+  mood: { sky: 0x28303c, fog: 0x232a34, fogDensity: 0.0042, key: 0xb4ccff, sun: 5.2, keyDir: at(0.55, 0.72, -0.42), ambient: 0x4a5a72, accent: 0x94602f, weather: 'ash' },
   leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.4), to: at(9, 20, -191) }],
   enemies, triggers, strikes,
 });

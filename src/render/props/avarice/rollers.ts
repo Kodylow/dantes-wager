@@ -1,15 +1,15 @@
 import { type BufferGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three/webgpu';
 import { DAM, WHEEL } from '../../../levels/avarice.ts';
 import type { MoverState } from '../../../sim/sim.ts';
-import { scanned } from './place.ts';
+import { GILT, scanned } from './place.ts';
 import type { Tick } from '../types.ts';
-import { boulder, box, GOLD, join, PALE, pusher, put, type Rand } from './geo.ts';
+import { boulder, box, join, PALE, pusher, put, type Rand } from './geo.ts';
 
 const UP = new Vector3(0, 1, 0), ZERO = new Vector3(0, 0, 0);
 /** The weights that are really there: each rolls where the sim has it, with souls at its back who change ends when it turns. */
 export function rollers(rand: Rand): Object3D {
   const root = new Group(), MEN = 7, FRONT = 16, m = new Matrix4(), q = new Quaternion(), q2 = new Quaternion(), p = new Vector3(), s = new Vector3(), ax = new Vector3();
-  const stoneGeo = boulder(1, 5, 3.1, 0.16), hoopGeo = join([0, 1.25, 2.3].map((a, i) => put(new TorusGeometry(1.06, 0.045, 4, 24), 0, 0, 0, a, 0.3 * i)));
+  const stoneGeo = boulder(1, 4, 3.1, 0.16), hoopGeo = join([0, 1.25, 2.3].map((a, i) => put(new TorusGeometry(1.06, 0.045, 4, 24), 0, 0, 0, a, 0.3 * i)));
   let stones: InstancedMesh, hoops: InstancedMesh, men: InstancedMesh, round: MoverState[] = [], pushed: MoverState[] = []; const turned: Quaternion[] = [], heading: number[] = [];
   const front = new InstancedMesh(stoneGeo, scanned('cliff', 0.36, [0.8, 0.74, 0.7]), FRONT); front.castShadow = true; front.frustumCulled = false; front.visible = false; root.add(front);
   const wave = Array.from({ length: FRONT }, (_, i) => ({ back: 1.5 + (i % 8) * 1.5 + rand() * 2, r: (i % 5 - 2) * 2.6 + rand(), size: 1.3 + rand() * 1.8, hop: 1.5 + rand() * 2.6, k: rand() * 6 }));
@@ -53,12 +53,12 @@ export function wheel(W: typeof WHEEL, name: string): Object3D {
     gilt.push(put(new CylinderGeometry(0.62, 0.62, 0.5, 8), x, Math.sin(a) * R, Math.cos(a) * R, 0, 0, Math.PI / 2), put(new TorusGeometry(R * 0.55, 0.09, 5, 6, 2 * Math.PI / N), x, 0, 0, Math.PI / 2, 0, a));
   }
   bars.push(put(new CylinderGeometry(1.5, 1.5, H * 2 + 1.4, 12), 0, 0, 0, 0, 0, Math.PI / 2)); for (const x of [-H - 0.5, H + 0.5]) gilt.push(put(new CylinderGeometry(2.2, 2.2, 0.4, 16), x, 0, 0, 0, 0, Math.PI / 2));
-  for (const [g, w] of [[bars, iron], [gilt, GOLD()]] as const) { const o = new Mesh(join([...g]), w); o.castShadow = true; turn.add(o); }
+  for (const [g, w] of [[bars, iron], [gilt, GILT()]] as const) { const o = new Mesh(join([...g]), w); o.castShadow = true; turn.add(o); }
   // The axle runs into the rock: from wall to wall for the great wheel, from the nearer wall for the high one.
   const x0 = W.x ? 0 : -21, x1 = 21 - W.x, piers = W.x ? [x1 - 3] : [-17, 17], hold: BufferGeometry[] = [put(new CylinderGeometry(0.9, 0.9, x1 - x0, 10), (x0 + x1) / 2, 0, 0, 0, 0, Math.PI / 2)];
   for (const x of piers) hold.push(put(box(5, 3, 5), x, -2.2, 0), put(box(2.4, 14, 2.4), x, -8, 0, 0, 0, Math.sign(x) * 0.45)); const axle = new Mesh(join(hold), iron); axle.castShadow = true;
   root.add(turn, axle);
-  const pile = new InstancedMesh(join([put(boulder(0.8, 3, 9, 0.3), 0, 0, 0, 0, 0, 0, 1, 0.55, 1), ...Array.from({ length: 14 }, (_, i) => put(new CylinderGeometry(0.15, 0.15, 0.05, 8), Math.sin(i * 2.4) * (0.5 + i * 0.035), 0.42 - i * 0.03, Math.cos(i * 2.4) * (0.5 + i * 0.035), i, 0.5))]), GOLD(), N); pile.frustumCulled = false; root.add(pile);
+  const pile = new InstancedMesh(join([put(boulder(0.8, 3, 9, 0.3), 0, 0, 0, 0, 0, 0, 1, 0.55, 1), ...Array.from({ length: 14 }, (_, i) => put(new CylinderGeometry(0.15, 0.15, 0.05, 8), Math.sin(i * 2.4) * (0.5 + i * 0.035), 0.42 - i * 0.03, Math.cos(i * 2.4) * (0.5 + i * 0.035), i, 0.5))]), scanned('gold', 0.6), N); pile.frustumCulled = false; root.add(pile);
   let seats: MoverState[] | undefined; const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
   const tick: Tick = (_t, _dt, sim) => {
     seats ??= sim.movers.filter(o => o.id.startsWith(name)); if (!seats.length) return; const c = seats[0].c, y = c.y - W.y, z = c.z - W.z;

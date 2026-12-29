@@ -49,7 +49,7 @@ export function crowds(rand: Rand): Object3D {
   // The lurid circle (7.31): light with no fire under it.
   const heat = uniform(1), g = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); g.colorNode = vec3(0.95, 0.47, 0.1).mul(heat); g.opacityNode = positionWorld.sub(cameraPosition).length().mul(0.0022).clamp(0.03, 0.16);
   const ring = new Mesh(new RingGeometry(31.5, 62, 96), g); ring.rotation.x = -Math.PI / 2; ring.position.y = BOWL.moat + 0.6; root.add(ring);
-  const lamp = new PointLight(0xff9a3a, 1500, 120, 1.45); lamp.position.set(0, 26, 0); root.add(lamp);
+  const lamp = new PointLight(0xff9a3a, 500, 120, 1.45); lamp.position.set(0, 26, 0); root.add(lamp);
   // The heap in the north: weights jammed there by every meeting before this one.
   const jammed: BufferGeometry[] = []; for (const [a, r, y, k] of [[175.4, 81.5, 41, 5.4], [186, 81.8, 42, 5.6], [178, 84, 49, 4.6], [191.6, 82, 40, 4.4], [170.8, 83.5, 47, 3.8], [184, 84, 52, 4], [172, 79.5, 38.6, 3]] as const) { const [x, z] = [r * Math.sin(a * D), r * Math.cos(a * D)]; jammed.push(put(boulder(k, 5, a), x, y, z)); }
   const heap = new Mesh(join(jammed), scanned('cliff', 0.36, [0.8, 0.74, 0.7])); heap.castShadow = heap.receiveShadow = true; root.add(heap);
@@ -57,6 +57,8 @@ export function crowds(rand: Rand): Object3D {
   const dust = Array.from({ length: 18 }, (_, i) => { const m = new MeshBasicNodeMaterial({ color: 0x7a5230, transparent: true, opacity: 0, depthWrite: false }), o = new Mesh(new SphereGeometry(1, 12, 9), m), s = i % 2 ? 1 : -1; o.visible = false; root.add(o); return { o, m, a: s * (0.06 + rand() * 0.1), r: 73 + rand() * 13, v: 4 + rand() * 9, k: rand() * 0.3 }; });
   let front = 96, jam = 0, since = -1;
   const tick: Tick = (time, dt, sim, scene) => {
+    // From the crag and the gorge the crowds are out of sight.
+    const seen = sim.player.p.z < 96 && sim.player.p.z > -150 || !!scene; for (const c of [...low, ...high]) c.root.visible = seen;
     const P = sim.player.p, id = scene?.id, shot = scene?.shot ?? 0, u = scene?.u ?? 0; let L = dance(sim.time, 46, 34, 172) + 5;
     if (id === 'avarice-dance') L = shot === 2 ? 100 + 8 * u : 84 + 12 * u;
     for (const c of low) c.set(L); heat.value = 0.85 + 0.15 * Math.sin(time * 0.7);

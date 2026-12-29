@@ -47,7 +47,37 @@
       "author": "Jenelle van Heerden and Rico Cilliers",
       "url": "https://polyhaven.com/a/namaqualand_cliff_01",
       "licence": "CC0-1.0"
+    },
+    {
+      "title": "Brown Leather",
+      "author": "Rob Tuytel",
+      "url": "https://polyhaven.com/a/brown_leather",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Hessian 230",
+      "author": "colormass and Rico Cilliers",
+      "url": "https://polyhaven.com/a/hessian_230",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Treasure Chest",
+      "author": "Rico Cilliers",
+      "url": "https://polyhaven.com/a/treasure_chest",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Brass Goblets",
+      "author": "Tina",
+      "url": "https://polyhaven.com/a/brass_goblets",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Brass Vase 02",
+      "author": "Rico Cilliers",
+      "url": "https://polyhaven.com/a/brass_vase_02",
+      "licence": "CC0-1.0"
     }
   ],
-  "changes": "Built into the fourth circle in Blender by tools/places/avarice.py, with baked light; textures repacked by tools/places/avarice_pack.py. The field of coin is our own, made by tools/places/coins.py."
+  "changes": "Built into the fourth circle in Blender by tools/places/avarice.py, with baked light; textures repacked by tools/places/avarice_pack.py. The field of coin is our own, made by tools/places/coins.py. Treasure cut down by avarice_things.py. Plutus is our own model, made by avarice_plutus.py."
 }
