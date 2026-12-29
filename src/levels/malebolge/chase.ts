@@ -18,7 +18,9 @@ function claws(k: Build) {
   k.slab(-0.2, y + 1.7, -191.5, 1.6, 2.4, 1.8, { skin: 'masonry' }); k.slab(2.9, y + 3.5, -191.5, 4.4, 4.4, 25, { climb: true, skin: 'masonry' });
   k.slab(2.9, y + 5.2, -188.2, 2.4, 1.5, 1.8, { skin: 'masonry' }); k.slab(2.9, y + 7, -185, 4.4, 4.4, 29, { climb: true, skin: 'masonry' });
   k.slab(-6, y + 5.5, -196.7, 8, 0.4, 5.5, { id: GAFFS, skin: 'none', hidden: true, off: true }); k.prop('malebolge:gaffs', -6, y, -196.7);
-  for (let i = 0; i < 4; i++) k.enemies.push({ id: `claw${i}`, kind: 'umbra', breed: 'claw', p: at(-10 + i * 4, y + 6, -204), yaw: Math.PI, group: 'claws', dormant: true });
+  // They wait in pairs on what is left of two old piers, one at each side of the way down.
+  for (const x of [-12.5, 3.5]) k.slab(x, y + 6, -204, 3, 3, 27, { skin: 'masonry' });
+  for (let i = 0; i < 4; i++) k.enemies.push({ id: `claw${i}`, kind: 'umbra', breed: 'claw', p: at((i < 2 ? -12.5 : 3.5) + (i % 2 ? 0.7 : -0.7), y + 6, -204), yaw: Math.PI, group: 'claws', dormant: true });
   k.foe('claw-bow', 'archer', 2.9, y + 7, -185, 'claw-bow', { dormant: true, yaw: Math.PI / 2 });
   k.triggers.push({ id: 'claws', zone: zone(-6, y + 1.5, -193, 5, 4, 4), actions: [{ do: 'checkpoint' }, { do: 'switch', id: GAFFS, on: true }, { do: 'spawn', group: 'claws' }] },
     { id: 'claw-bow', after: 'claws', delay: 9, actions: [{ do: 'spawn', group: 'claw-bow' }] }, { id: 'claws-down', after: 'claw-bow', cleared: 'claws', actions: [] },
