@@ -27,6 +27,8 @@ export interface Keeper {
   struck(target: string, cast: Cast, by: string, dir: V3, beat: boolean, power: string): boolean | 'home';
   /** Health lost to a status this tick, already scaled. */
   ail(target: string, dmg: number, kind: Status): void;
+  /** Something is let go where a cast ended. True if the place has taken it up as loose matter, and no cast is needed. */
+  leave?(cast: Cast, by: string, p: V3): boolean;
   /** Where the holder of a beam stands and what it looks at, or null if it is dead, broken or has let go. */
   holds(by: string): { p: V3; aim: V3 } | null;
   /** How a body takes an element: its kind's `takes`. 1 is plain. */
@@ -40,7 +42,7 @@ export class Arsenal {
   taking: Taking;
   constructor(k: Keeper, wells: readonly Well[] = []) {
     this.k = k;
-    this.casts = new Casts({ world: k.world, rand: k.rand, targets: () => k.targets(), emit: e => { this.events.push(e); }, struck: (q, o, c, dir, beat) => { const got = k.struck(q.id, c, o.by, dir, beat, o.power); if (got === 'home') return got; if (got) this.cling(q.id, c.element, c.charge); } });
+    this.casts = new Casts({ world: k.world, rand: k.rand, targets: () => k.targets(), emit: e => { this.events.push(e); }, leave: (c, by, p) => k.leave?.(c, by, p) ?? false, struck: (q, o, c, dir, beat) => { const got = k.struck(q.id, c, o.by, dir, beat, o.power); if (got === 'home') return got; if (got) this.cling(q.id, c.element, c.charge); } });
     this.taking = new Taking(this.casts, k.world, wells);
   }
   get live(): readonly Out[] { return this.casts.live; }
@@ -66,7 +68,7 @@ export class Arsenal {
   /** A blow that staggers or worse has landed. On a frozen body it shatters: add this. */
   shatter(id: string) { return this.ails.get(id)?.shatter() ? S.shatter : null; }
   /** A foe is dead: what it held ends, and an ember bursts where it falls. */
-  dead(id: string, kind = '', p?: V3) { this.casts.loose(id); this.ails.get(id)?.clear(); this.ails.delete(id); if (p && foeOf(kind)?.trait === 'embers') this.casts.let(FLAKE, 'burst', id, p, 0); }
+  dead(id: string, kind = '', p?: V3) { this.casts.loose(id); this.ails.get(id)?.clear(); this.ails.delete(id); if (p && foeOf(kind)?.trait === 'embers') this.casts.leave(FLAKE, 'burst', id, p, 0); }
   /** The Cherub turns the same move twice running. `last`: what landed or was turned before this. */
   static answers(foe: Foe, move: string, last: string | null) { return foe.trait === 'logician' && move === last; }
   /** What has happened since this was last asked. */

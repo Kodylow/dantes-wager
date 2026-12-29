@@ -10,6 +10,7 @@ import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, ya
 import { T } from './tuning.ts';
 import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fight.ts';
 import { POWERS } from './arsenal/powers.ts';
+import { Grasp, type Hand, type Source } from './combat/grasp.ts';
 import { heroMove, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
 import { Flight } from './flight.ts';
 import { Rites } from './arsenal/keeper.ts';
@@ -33,7 +34,7 @@ export interface Player {
   /** Id of the foe the player has fixed on. */
   lock: string | null;
   /** What is left of the guard, ticks this body holds still at contact, and seconds for which a foe just evaded lies open to a riposte. */
-  guard: number; still: number; edge: number; /** The way the last blow parried was coming. */ met: Hit['way'] | null; sinceGuard: number; sinceDodge: number; plunge: boolean;
+  guard: number; still: number; edge: number; /** The way the last blow parried was coming. */ met: Hit['way'] | null; /** What he has taken up. */ hand: Hand | null; sinceGuard: number; sinceDodge: number; plunge: boolean;
   /** What he fights with, what he is asking for, and the last move that met a foe. */
   weapon: WeaponId; ask: { id: PowerId; t: number; let: boolean } | null; lastHit: string | null;
 }
@@ -49,6 +50,8 @@ export interface Enemy {
   act: FoeAct | null; lastMove: string; pain: Pain | null;
   /** At none it is broken. `calm`: seconds since it was last struck. */
   poise: number; calm: number;
+  /** How far its sin has been named, 0 to 1. `spared`: let go, not struck down. */
+  mercy: number; spared: boolean;
   /** Ticks this body holds still at contact. */
   still: number;
   /** In the air: upward speed, times lifted, where a fall began. `hurled`: 1 driven hard enough to go over an edge, 2 a body falling. */
@@ -72,8 +75,8 @@ interface Snap {
   woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>;
 }
 export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what'] }
-type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact' | 'heavy' | 'lock';
-const BTNS: Btn[] = ['jump', 'attack', 'parry', 'dodge', 'interact', 'heavy', 'lock'];
+type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact' | 'heavy' | 'lock' | 'hand';
+const BTNS: Btn[] = ['jump', 'attack', 'parry', 'dodge', 'interact', 'heavy', 'lock', 'hand'];
 
 export class Sim {
   level: Level; world: World; player: Player; enemies: Enemy[]; strikes: Strike[] = [];
@@ -109,13 +112,15 @@ export class Sim {
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
   /** Blows, foes and how they answer. */
-  fight: Fight;
+  fight: Fight; grasp: Grasp;
   /** Elements, prayers and what clings to bodies. `sim.arsenal.live`, `arsenal.of(id)`, `arsenal.grace`. */
   rites: Rites;
   get arsenal() { return this.rites.arsenal; }
+  /** What the hand takes from and gives to. */
+  source: Source;
   rand: () => number;
-  private held: Record<Btn, boolean> = { jump: false, attack: false, parry: false, dodge: false, interact: false, heavy: false, lock: false };
-  private buf: Record<Btn, number> = { jump: 0, attack: 0, parry: 0, dodge: 0, interact: 0, heavy: 0, lock: 0 };
+  private held: Record<Btn, boolean> = { jump: false, attack: false, parry: false, dodge: false, interact: false, heavy: false, lock: false, hand: false };
+  private buf: Record<Btn, number> = { jump: 0, attack: 0, parry: 0, dodge: 0, interact: 0, heavy: 0, lock: 0, hand: 0 };
   private coyote = 0; private regrab = 0; private lastWall: Solid | null = null; private stepDist = 0; gaze = 0; private mercy = 0; private stale = 0; private sure = 0; private tired = false; jarred = false; /** How long this dodge keeps the body from harm: one straight after another keeps it less. */ dodgeTo: number = T.iTo;
   private cp: { p: V3; yaw: number }; private strikeOn = new Map<string, number>(); private gusting = false;
   private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true; /** Speed of the deck last jumped from: steering in the air is against it, not the shore. */ private deck = v(); /** The weight an aimed leap was reckoned with, kept until it lands. */ private weight = 1; private lastGust = { w: v(), t: -9 }; private scenedBy = '';
@@ -123,7 +128,7 @@ export class Sim {
 
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}) {
     this.choices = { ...choices };
-    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.rites = new Rites(this);
+    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.grasp = new Grasp(this);
     this.cp = { p: { ...level.spawn }, yaw: level.yaw };
     this.player = this.freshPlayer();
     this.enemies = level.enemies.map(s => this.freshEnemy(s));
@@ -137,7 +142,8 @@ export class Sim {
       this.movers.push(st); this.tracks.set(m.solid, { track, m: st }); this.world.place(m.solid, c);
     }
     this.ground = new Ground(level.tinder, seed);
-    this.matter = new Matter({ world: this.world, ground: this.ground, windAt: p => this.windAt(p), cold: p => level.colds.some(z => this.isOn(z.id) && inZone(p, z.zone) && !z.warm.some(w => inZone(p, w))), marks: () => { const P = this.player, safe = P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo; return [{ id: 'hero', p: P.p, r: T.radius, h: T.height, safe }, ...this.live().map(e => ({ id: e.id, p: e.p, r: T.enemy[e.spawn.kind].r, h: T.height }))]; } }, level.springs, seed);
+    this.matter = new Matter({ world: this.world, ground: this.ground, windAt: p => this.windAt(p), cold: p => level.colds.some(z => this.isOn(z.id) && inZone(p, z.zone) && !z.warm.some(w => inZone(p, w))), marks: () => { const P = this.player, safe = P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo; return [{ id: 'hero', p: P.p, r: T.radius, h: T.height, safe }, ...this.fight.live().map(e => ({ id: e.id, p: e.p, r: T.enemy[e.spawn.kind].r, h: T.height }))]; } }, level.springs, seed);
+    this.rites = new Rites(this); this.source = this.rites;
     this.hazards = level.hazards.map(h => ({ id: h.id, hazard: h, phase: 'rest', left: 0 })); this.burn(false);
     this.sieges = level.sieges.map(x => ({ id: x.id, siege: x, on: false, t: 0, wave: 0, next: 0 }));
     this.chases = level.chases.map(x => { const path = new Path(x.path); return { id: x.id, chase: x, on: false, s: 0, u: 0, p: { ...x.path[0] }, yaw: path.yaw(0), path }; });
@@ -151,10 +157,10 @@ export class Sim {
     };
   }
   private freshPlayer(): Player {
-    return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, sinceGuard: 99, sinceDodge: 99, plunge: false, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
+    return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
   }
   private freshEnemy(s: EnemySpawn): Enemy {
-    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
+    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, mercy: 0, spared: false, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
   }
   emit(e: SimEvent) { this.events.push(e); }
   at(t: SimpleEvent) { this.emit({ t, p: { ...this.player.p } }); }
@@ -215,7 +221,7 @@ export class Sim {
     this.moveSolids(); if ((P.state as PlayerState) === 'dead') return this.events;
     if (this.level.winds.length) { const w = this.windAt(P.p); if (w.x || w.z) this.lastGust = { w, t: this.time }; }
     if (P.sinceGuard > T.block.rest) P.guard = Math.min(T.block.most, P.guard + T.block.back * DT); if (P.lock && !this.fight.foe(P.lock)) P.lock = null; if (this.take('lock')) this.fight.lock(); if (inp.swap && P.lock) this.fight.shift(inp.swap);
-    if (!frozen) this.movePlayer(inp);
+    if (!frozen) { this.movePlayer(inp); this.grasp.tick(!!inp.hand, () => this.freehand() && this.take('hand')); if (this.held.interact && this.fight.kneeling()) this.buf.interact = 0; this.fight.judge(this.held.interact); }
     this.terrain();
     this.anger();
     this.fight.foes(); this.rites.step();
@@ -229,6 +235,8 @@ export class Sim {
     if ((P.state as PlayerState) !== 'dead') { this.triggers(); this.settle(); }
     return this.events;
   }
+  /** Is there a gap for the hand? The same one a cut would have. */
+  private freehand() { const P = this.player, m = P.state === 'attack' && P.act ? heroMove(P.act.id) : null; return this.can('attack') && (P.state === 'ground' || P.state === 'guard' || P.state === 'air' || P.state === 'dodge' && P.t >= T.dodgeCut || !!m && !P.hand && P.act!.t >= m.light); }
   private take(b: Btn) { if (this.buf[b] > 0) { this.buf[b] = 0; return true; } return false; }
   set(s: PlayerState) { this.player.state = s; this.player.t = 0; }
 
@@ -340,16 +348,16 @@ export class Sim {
     if (free || cut && (at >= cut.guard || gathering) || P.state === 'hurt' && P.t >= (P.pain ? P.pain.dur * T.recoverEarly : T.hurtGuard)) {
       const asks = this.rites.press(inp.ask ?? 0, !!inp.arm); if (asks && P.state !== 'ask' && this.rites.ask(asks)) { /* he asks */ }
       else if (this.take('dodge')) {
-        P.ask = null;        const f = dx || dz ? { x: dx, z: dz } : { x: -fwd(P.yaw).x, z: -fwd(P.yaw).z };
+        P.ask = null; const f = dx || dz ? { x: dx, z: dz } : { x: -fwd(P.yaw).x, z: -fwd(P.yaw).z };
         P.vel.x = f.x * T.dodgeV; P.vel.z = f.z * T.dodgeV; P.act = null; P.pain = null; this.dodgeTo = P.sinceDodge < T.dodgeRest ? T.iStale : T.iTo; this.set('dodge'); this.at('dodge');
-      } else if (P.wrath <= 0 && P.state !== 'guard' && this.take('parry')) { this.tired = this.stale > 0; P.act = null; P.pain = null; const e = this.fight.foe(P.lock) ?? this.fight.target(dx, dz, 5); if (e) P.yaw = yawOf(e.p.x - P.p.x, e.p.z - P.p.z); this.set('parry'); }
+      } else if (P.wrath <= 0 && P.state !== 'guard' && this.take('parry')) { this.grasp.set(); this.tired = this.stale > 0; P.act = null; P.pain = null; const e = this.fight.foe(P.lock) ?? this.fight.target(dx, dz, 5); if (e) P.yaw = yawOf(e.p.x - P.p.x, e.p.z - P.p.z); this.set('parry'); }
     }
     if ((P.state as PlayerState) === 'ground' || (P.state as PlayerState) === 'guard' || P.state === 'dodge' && P.t >= T.dodgeCut || P.state === 'ask' && P.ask!.t >= POWERS[P.ask!.id].light || P.state === 'attack' && cut) {
       const late = this.jarred && cut ? cut.dur - DT * 1.5 : 0, heavy = this.buf.heavy > 0 && (!cut || at >= Math.max(cut.heavy, late)), light = !heavy && this.buf.attack > 0 && (!cut || at >= Math.max(cut.light, late));
       if (heavy || light) { this.buf.heavy = this.buf.attack = 0; const sneak = P.state === 'ground' ? this.takedown() : null; if (sneak) this.pounce(sneak); else this.fight.begin(heavy, dx, dz, inp.sprint); if ((P.state as PlayerState) === 'move') return; }
     }
     if (P.state === 'ground') {
-      const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * this.rites.arsenal.slow('hero');
+      const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * (P.hand ? T.hand.pace : 1) * this.rites.arsenal.slow('hero');
       const held = inp.sprint ? undefined : this.fight.foe(P.lock), sp = (inp.sprint ? T.sprint : held ? T.lock.walk : T.walk) * slow, acc = (ice ? dx || dz ? T.ice.accel : T.ice.brake : T.accel) * DT;
       P.vel.x = approach(P.vel.x, dx * sp * mag, acc); P.vel.z = approach(P.vel.z, dz * sp * mag, acc);
       if (held) P.yaw = turn(P.yaw, yawOf(held.p.x - P.p.x, held.p.z - P.p.z), T.turn * DT); else if (dx || dz) P.yaw = turn(P.yaw, yawOf(dx, dz), T.turn * DT);
@@ -661,7 +669,7 @@ export class Sim {
     // Strong blows of his own carry him through a light one.
     const armour = P.state === 'attack' && P.act ? heroMove(P.act.id).armour : undefined; if (armour && P.act!.t >= armour.from && P.act!.t <= armour.to && (h?.react ?? 'flinch') === 'flinch') return true;
     if (P.act && heroMove(P.act.id).hits[P.act.n]) this.emit({ t: 'cease', p: { ...P.p }, by: 'hero', move: P.act.id });
-    const react: React = h?.react ?? 'flinch', side: Side = from ? sideOf(from, P.p, P.yaw) : 'front'; P.act = null; P.ask = null; P.plunge = false; P.pain = { react, side, way: h?.way ?? 'left', t: 0, dur: react === 'flinch' ? T.hurtDur : react === 'stagger' ? T.hurtLong : T.hurtDown };
+    const react: React = h?.react ?? 'flinch', side: Side = from ? sideOf(from, P.p, P.yaw) : 'front'; if (react !== 'flinch') this.grasp.drop(); P.act = null; P.ask = null; P.plunge = false; P.pain = { react, side, way: h?.way ?? 'left', t: 0, dur: react === 'flinch' ? T.hurtDur : react === 'stagger' ? T.hurtLong : T.hurtDown };
     if (P.state !== 'air' && P.state !== 'fly') this.set('hurt');
     if (from) { const d = hdist(from, P.p) || 1, k = h ? 3 + h.push * 2 : 6; P.vel.x = (P.p.x - from.x) / d * k; P.vel.z = (P.p.z - from.z) / d * k; }
     return true;

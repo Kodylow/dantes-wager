@@ -40,6 +40,10 @@ export const T = {
   /** Driven into stone or a friend faster than `speed`. */
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },
+  /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
+  hand: { take: 0.18, more: 0.55, after: 0.28, burns: 6, foe: 1.6, ire: 2.2, burst: 9, far: 18, arrow: 6, body: 4.2, hurl: 7.5, toss: 3.2, pace: 0.8, /** A strong blow sends three, and together they are this much more than what was held. */ split: 1.35 },
+  /** A foe broken with less than `weak` of its health left kneels, for `secs`. Naming its sin takes `spare` seconds beside it. */
+  kneel: { weak: 0.4, secs: 6, spare: 1, range: 2.4 },
   hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
   hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
   /** Ticks the world holds still for. */

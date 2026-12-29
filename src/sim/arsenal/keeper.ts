@@ -4,9 +4,17 @@ import type { GuiseId } from './guises.ts';
 import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
-import { angDiff, DT, fwd, hdist, yawOf } from '../math.ts';
+import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
+import type { MatterEvent } from '../elements/matter.ts';
+import { angDiff, clamp, DT, fwd, hdist, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
 import { foeMoves } from '../combat/moves.ts';
+
+/** The elements that are loose matter in the world (`sim/elements/matter.ts`). Wind, light and dark are not: they stay casts. */
+const LOOSE: Partial<Record<Element, 'fire' | 'water' | 'ice' | 'earth'>> = { fire: 'fire', water: 'water', ice: 'ice', earth: 'earth' };
+const SPEED = { fire: 19, water: 16, ice: 22, earth: 15 } as const;
+/** An empty hand passes through the air. It hurts nobody: what it moves does. */
+const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 1.4, to: 3.4, len: 5 }, dmg: 0, poise: 6, react: 'turned', push: 1.6, charge: 0.2, meets: { fire: 'back', dark: 'back', ice: 'back', earth: 'back' } };
 
 /** What a level lets him carry. Without it he has the blade, and asks for nothing. */
 export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponId[]; /** Grace to begin with. */ grace?: number }
@@ -58,6 +66,47 @@ export class Rites implements Keeper {
   nature(target: string, element: Element) {
     if (target === 'hero') return 1; const e = this.foe(target); if (!e) return 1; const g = e.spawn.guise && GUISES[e.spawn.guise].takes[element]; return g ?? foeOf(e.spawn.kind)?.takes[element] ?? (e.spawn.kind === 'brute' && element === 'earth' ? 0.5 : 1);
   }
+  // --- the hand: what grasp.ts takes from and gives to ---------------------------
+  /** What could be taken: loose matter and springs first, then the wind and light that only the arsenal knows. */
+  reach(p: V3, yaw: number, far: number = H.far): Reach | null {
+    const m = this.s.matter.reach(p, yaw, far, undefined, 'hero')[0], a = this.arsenal.reach(p, yaw, far); if (!m) return a;
+    if (a && !m.flying && hdist(a.p, p) < hdist(m.p, p)) return a; return { element: m.kind as Held['element'], p: m.p, mass: m.amount, from: String(m.id), flying: m.flying };
+  }
+  take(p: V3, yaw: number, far: number = H.far, only?: Held['element']): Held | null {
+    const M = this.s.matter, r = this.reach(p, yaw, far); if (!r) return null; if (only && r.element !== only) return null; if (r.element === 'wind' || r.element === 'light' || !M.reach(p, yaw, far, undefined, 'hero').length) return this.arsenal.take(p, yaw, far, only);
+    const before = M.held('hero')?.m ?? 0; if (!M.draw('hero', p, yaw, far, 1 / DT)) return null; const h = M.held('hero')!, got = h.m - before; if (got < 0.12) { if (!before) M.split('hero', 0, 0, 0, 0); return null; }
+    return { element: h.kind as Held['element'], mass: clamp(Math.round(got), 1, H.max), heat: h.kind === 'fire' ? 1 : 0 };
+  }
+  give(h: Held, how: Give, by: string, p: V3, yaw: number, aim?: V3 | null) {
+    const M = this.s.matter, k = LOOSE[h.element], f = fwd(yaw), hot = this.s.player.wrath > 0 ? 1.3 : 1; if (!k) return this.arsenal.give(h, how, by, p, yaw, aim); let b = M.held(by); const sp = SPEED[k] * hot;
+    if (how === 'set') { if (!b) { b = M.spawn(k, h.mass, M.palm(p, yaw), undefined, by); b.at = 'held'; } b.m = h.mass; return M.set(by, { x: p.x + f.x * 1.5, y: p.y, z: p.z + f.z * 1.5 }); }
+    if (how === 'throw') { if (!b) { b = M.spawn(k, h.mass, M.palm(p, yaw), undefined, by); b.at = 'held'; } b.m = h.mass; return M.throwIt(by, M.aim(k, b.p, aim ? { x: aim.x, y: aim.y + 1, z: aim.z } : { x: p.x + f.x * 13, y: p.y, z: p.z + f.z * 13 }, sp)); }
+    if (b) M.split(by, 0, 0, 0, 0); return M.spawn(k, h.mass, { x: p.x + f.x * 0.9, y: p.y + 1.15, z: p.z + f.z * 0.9 }, { x: f.x * sp, y: 1.2, z: f.z * sp }, by);
+  }
+  fan(p: V3, yaw: number) { this.s.matter.gust(p, yaw, 1, 'hero'); this.arsenal.casts.let(BREATH, 'breath', 'hero', p, yaw); }
+  /** A strong blow meets what lies there: ice bursts into splinters. */
+  smash(p: V3, yaw: number) { const f = fwd(yaw); this.s.matter.smash({ x: p.x + f.x * 1.4, y: p.y, z: p.z + f.z * 1.4 }, 1.1, 'hero', yaw); }
+  leave(c: Cast, by: string, p: V3) { const k = LOOSE[c.element]; if (!k || c.shape.kind !== 'field') return false; this.s.matter.spawn(k, (c.shape.r / 1.05) ** 2, { x: p.x, y: p.y + 0.1, z: p.z }, undefined, by); return true; }
+  private slipped = new Map<string, number>();
+  /** Once a tick: what he holds stays in his hand, the rest flies, burns, melts, and meets bodies. */
+  private loose() {
+    const s = this.s, P = s.player, M = s.matter, H = P.hand, h = M.held('hero'); if (!M.wells.length && !M.bodies.length) return;
+    if (h) { if (H && (H.phase === 'take' || H.phase === 'hold') && H.element === h.kind) { h.m = H.size; M.carry('hero', P.p, P.yaw); } else M.throwIt('hero', { x: P.vel.x * 0.5, y: 0, z: P.vel.z * 0.5 }); }
+    M.step(P.state === 'dead' ? undefined : P.p); for (const m of M.drain()) { s.emit({ t: 'matter', p: { ...m.p }, m }); if (m.t === 'hit') this.met(m); }
+    // Thin ice takes the feet from under whoever runs on it.
+    for (const e of s.enemies) if (e.state === 'chase' && e.speed > 2.4 && (this.slipped.get(e.id) ?? -9) < s.time - 4 && M.slick(e.p)) { this.slipped.set(e.id, s.time); const f = fwd(e.yaw); s.fight.smite(e, { dmg: 2, poise: 22, react: 'down', push: 1.2 }, f, 'cast'); }
+  }
+  /** A loose piece has reached a body. The numbers are those of the throw in take.ts, less for less of it. */
+  private met(m: MatterEvent & { t: 'hit' }) {
+    if (m.kind === 'steam') return; const s = this.s, k = m.kind, by = m.by ?? '';
+    if (m.lingers) { const hero = m.target === 'hero', d = (hero ? 2 : 3.2) * Math.min(1.4, Math.sqrt(m.mass)); if (hero) this.sear(d, by, k); else { const e = this.foe(m.target), n = this.nature(m.target, k); if (e && n > 0 && e.state !== 'held') s.fight.wear(e, d * n, 4 * n); } this.arsenal.cling(m.target, k, 0.22); return; }
+    if (m.speed < 3.5) return; const c = GIVES[k].throw(Math.max(1, m.mass)), q = Math.min(1, m.mass) ** 0.7, cast: Cast = { ...c, dmg: c.dmg * q, poise: c.poise * q, push: c.push * q, react: q < 0.55 ? 'flinch' : c.react };
+    if (m.target === 'hero') { const P = s.player, from = { x: P.p.x - m.dir.x, y: P.p.y, z: P.p.z - m.dir.z }; if (P.state === 'parry' && P.t <= s.parryWindow && Math.abs(angDiff(yawOf(-m.dir.x, -m.dir.z), P.yaw)) < T.block.arc) { s.parried(from); this.home(m); return; } }
+    if (this.struck(m.target, { ...cast, dmg: m.target === 'hero' ? cast.dmg * 0.7 : cast.dmg }, by, m.dir, false, 'matter')) { this.arsenal.cling(m.target, k, c.charge * q); }
+    const e = m.target !== 'hero' && by === 'hero' ? this.foe(m.target) : null; if (e && cast.poise >= 20 && (k === 'earth' || k === 'ice')) { const x = this.arsenal.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); s.fight.wear(e, x.dmg, x.poise); } }
+  }
+  /** Turned on the blade, it goes back to whoever threw it. */
+  private home(m: MatterEvent & { t: 'hit' }) { const M = this.s.matter, b = M.bodies.find(x => x.id === m.body), e = this.foe(m.by ?? ''), P = this.s.player, a = { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }; if (b) b.m = 0; const f = fwd(P.yaw); M.spawn(m.kind, m.mass, a, M.aim(m.kind, a, e ? { x: e.p.x, y: e.p.y + 1, z: e.p.z } : { x: a.x + f.x * 12, y: P.p.y, z: a.z + f.z * 12 }, m.speed * 1.2), 'hero'); }
   // --- what the fight asks of the arsenal ----------------------------------------
   /** The hero's move for this press, with the weapon in his hand. */
   move(slot: 'light' | 'heavy' | 'dash' | 'turn', plain: string) { return WEAPONS[this.s.player.weapon].moves[slot] ?? plain; }
@@ -70,12 +119,14 @@ export class Rites implements Keeper {
   /** A foe's blow has bitten him: what it carried goes with it. */
   bitten(e: Enemy, m: CastMove) { const g = e.spawn.guise && GUISES[e.spawn.guise]; if (m.element && m.charge) this.arsenal.cling('hero', m.element, m.charge); else if (g && g.charge) this.arsenal.cling('hero', g.element, g.charge); }
   /** A foe lets go what its move has ready. */
-  let(e: Enemy, c: Cast, id: string) { const P = this.s.player; this.arsenal.foe(c, id, e.id, e.p, e.yaw, { x: P.p.x + P.vel.x * 0.4, y: P.p.y, z: P.p.z + P.vel.z * 0.4 }); }
+  let(e: Enemy, c: Cast, id: string) {
+    const P = this.s.player, k = LOOSE[c.element]; if (k && c.shape.kind === 'bolt') { const f = fwd(e.yaw), a = { x: e.p.x + f.x * 0.7, y: e.p.y + 1.4, z: e.p.z + f.z * 0.7 }, M = this.s.matter, sp = c.shape.speed, t = hdist(a, P.p) / sp * 0.6; M.spawn(k, 0.7 + c.poise / 40, a, M.aim(k, a, { x: P.p.x + P.vel.x * t, y: P.p.y + 1, z: P.p.z + P.vel.z * t }, sp), e.id); return; }
+    this.arsenal.foe(c, id, e.id, e.p, e.yaw, { x: P.p.x + P.vel.x * 0.4, y: P.p.y, z: P.p.z + P.vel.z * 0.4 }); }
   /** May this foe take a turn? The dazzled and the frozen do not. */
-  able(e: Enemy) { const a = this.arsenal.ails.get(e.id); return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
+  able(e: Enemy) { const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
   pace(e: Enemy) { return this.arsenal.slow(e.id) * (e.spawn.guise ? GUISES[e.spawn.guise].speed : 1); }
   /** A foe's great blow meets a raised wall. */
-  batter(e: Enemy, reach: number, poise: number) { for (const o of [...this.arsenal.live]) if (o.solid && o.hero && hdist(o.p, e.p) < reach + o.r && poise >= T.guard.breaks) this.arsenal.casts.batter(o.solid, poise); }
+  batter(e: Enemy, reach: number, poise: number) { if (poise >= T.guard.breaks) this.s.matter.smash(e.p, reach, e.id, e.yaw); for (const o of [...this.arsenal.live]) if (o.solid && o.hero && hdist(o.p, e.p) < reach + o.r && poise >= T.guard.breaks) this.arsenal.casts.batter(o.solid, poise); }
   /** The Cherub has already answered this. */
   refutes(e: Enemy, move: string, last: string | null) { const f = foeOf(e.spawn.kind); return !!f && Arsenal.answers(f, move, last); }
   // --- prayer ----------------------------------------------------------------
@@ -95,16 +146,16 @@ export class Rites implements Keeper {
   /** One tick of asking. */
   asking() {
     const s = this.s, P = s.player, A = P.ask; if (!A) { s.set('ground'); return; } const W = POWERS[A.id]; A.t += DT; P.vel.x *= 0.8; P.vel.z *= 0.8;
-    if (!A.let && A.t >= W.at) { A.let = true; this.arsenal.release(A.id, P.p, P.yaw); } if (A.t >= W.dur) { P.ask = null; s.set('ground'); }
+    if (!A.let && A.t >= W.at) { A.let = true; this.arsenal.release(A.id, P.p, P.yaw); if (A.id === 'hand') s.matter.gust(P.p, P.yaw, 2, 'hero'); } if (A.t >= W.dur) { P.ask = null; s.set('ground'); }
   }
   gain(what: 'parry' | 'evade' | 'spare') { this.arsenal.grace.gain(what, this.arsenal.of('hero').has('dread')); }
   /** Once a tick, after everyone has moved. */
   step() {
     const s = this.s, P = s.player, A = this.arsenal; if (P.state === 'dodge') A.casts.stamp(P.p, 0.35);
-    A.step(); for (const e of A.drain()) s.emit(e);
+    A.step(); this.loose(); for (const e of A.drain()) s.emit(e);
     // Fire catches in what is dry, and water puts it out.
     if (s.ground.patches.length) for (const o of A.live) { const k = o.cast.shape.kind, e = o.cast.element; if (e !== 'fire' && e !== 'water' || k !== 'field' && k !== 'wave') continue; const f = fwd(o.yaw), m = k === 'wave' ? o.t * (o.cast.shape as { speed: number }).speed : 0, at = { x: o.p.x + f.x * m, y: o.p.y, z: o.p.z + f.z * m }; if (e === 'fire') s.ground.ignite(at, o.r); else s.ground.douse(at, o.r); }
   }
   /** Numbers for the replay fingerprint. */
-  hash() { const A = this.arsenal; return A.live.length || A.grace.have ? [A.grace.have, ...A.live.flatMap(o => [o.p.x, o.p.z, o.r])] : []; }
+  hash() { const A = this.arsenal; return A.live.length || A.grace.have || this.s.matter.bodies.length ? [A.grace.have, ...this.s.matter.bodies.flatMap(b => [b.p.x, b.p.z, b.m]), ...A.live.flatMap(o => [o.p.x, o.p.z, o.r])] : []; }
 }

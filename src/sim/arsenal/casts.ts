@@ -8,6 +8,7 @@ export interface Target { id: string; hero: boolean; p: V3; r: number; h: number
 export interface Host {
   world: World; rand: () => number; targets(): readonly Target[];
   /** Something reached a body. `dir`: the way it was going, unit length, flat. `beat`: one beat of a thing that lasts, so it does not stagger by itself. */
+  leave?(cast: Cast, by: string, p: V3): boolean;
   struck(target: Target, by: Out, cast: Cast, dir: V3, beat: boolean): void | 'home';
   emit(e: CastEvent): void;
 }
@@ -65,7 +66,9 @@ export class Casts {
   private tell(t: 'let' | 'end' | 'break' | 'join' | 'turned' | 'taken', o: Out) { this.host.emit({ t, p: { ...o.p }, id: o.id, element: o.cast.element }); }
   private floor(p: V3): V3 { const g = this.host.world.ground(p.x, p.z, p.y + C.climb); return g ? v(p.x, g.y, p.z) : p; }
   private drop(o: Out) { const i = this.live.indexOf(o); if (i < 0) return false; this.live.splice(i, 1); this.met.delete(o.id); if (o.solid) this.host.world.remove(o.solid); return true; }
-  private end(o: Out, bare = false) { if (!this.drop(o)) return; this.tell('end', o); if (o.cast.leaves && !bare && o.cast.shape.kind !== 'rain') this.let(o.cast.leaves, o.power, o.by, o.p, o.yaw); }
+  private end(o: Out, bare = false) { if (!this.drop(o)) return; this.tell('end', o); if (o.cast.leaves && !bare && o.cast.shape.kind !== 'rain') this.leave(o.cast.leaves, o.power, o.by, o.p, o.yaw); }
+  /** Let go of what is left where something ended. */
+  leave(c: Cast, power: string, by: string, p: V3, yaw: number) { if (!this.host.leave?.(c, by, p)) this.let(c, power, by, p, yaw); }
   private quell(o: Out, by: Element) { if (this.drop(o)) this.host.emit({ t: 'quell', p: { ...o.p }, id: o.id, element: o.cast.element, by }); }
   /** `follow`: where the caster of a beam now stands and what it looks at, or null if gone. */
   tick(follow: (by: string) => { p: V3; aim: V3 } | null = () => null) {
@@ -120,7 +123,7 @@ export class Casts {
           const due = warn + i * every, at = o.spots![i]; if (o.t < due || o.t - DT >= due) continue;
           this.host.emit({ t: 'spot', p: { ...at }, id: o.id, element: c.element, r: s.spot });
           for (const q of this.foes(o)) if (!q.safe && hdist(q.p, at) < s.spot + q.r * 0.5 && Math.abs(q.p.y - at.y) < 1) this.host.struck(q, o, c, this.from(at, q.p), false);
-          if (c.leaves) this.let(c.leaves, o.power, o.by, at, 0);
+          if (c.leaves) this.leave(c.leaves, o.power, o.by, at, 0);
         }
         if (o.t > warn + s.secs + DT) this.end(o);
       }
