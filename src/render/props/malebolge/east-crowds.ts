@@ -59,8 +59,8 @@ export function simonists(rand: Rand): Object3D {
   const spots = rims.map(s => ({ x: s.c.x, y: s.c.y + s.h.y, z: s.c.z })); for (let gx = d.x0 + 5; gx < d.x1 - 4; gx += 4.1) for (let gz = d.zb + 3; gz < d.za - 2; gz += 4.1) { const x = gx + rand() * 1.2, z = gz + rand() * 1.2; if (spots.length < 72 && clear(x, z)) spots.push({ x, y: d.floor, z }); }
   const phase = spots.map(() => ({ a: rand() * 6.3, p: rand() * 9, k: 0.8 + rand() * 0.6 }));
   const lip = tag(new LatheGeometry([[0.52, -0.02], [0.54, 0.16], [0.62, 0.22], [0.78, 0.19], [0.86, 0.06], [0.98, -0.02]].map(([a, b]) => new Vector2(a, b)), 22), 0x8f887c), hole = tag(new CircleGeometry(0.54, 20).rotateX(-Math.PI / 2).translate(0, 0.05, 0), 0x050303);
-  root.add(crowd(join([lip, hole]), cloth(), spots.length, i => { const q = spots[i]; dummy.position.set(q.x, q.y, q.z); dummy.rotation.y = phase[i].a; }, 1));
-  const shin = (x: number, l: number) => [loft([[x, -0.1, 0.02, 0.085], [x, 0.24, 0.05, 0.09, 0.1], [x, 0.52 + l, 0, 0.05], [x, 0.66 + l, -0.02, 0.055, 0.05], [x, 0.72 + l, 0.06, 0.03]], 0xc4a690, { seg: 8, rough: 0.08 }), loft([[x, 0.68 + l, 0.08, 0.03], [x, 0.69 + l, 0, 0.045, 0.05], [x, 0.7 + l, -0.14, 0.055, 0.035], [x, 0.69 + l, -0.24, 0.05, 0.02], [x, 0.68 + l, -0.29, 0.01]], 0xc4a690, { seg: 7 })];
+  root.add(crowd(join([lip, hole]), hide('font', 0.95, 0xb8c4d0, 0.04), spots.length, i => { const q = spots[i]; dummy.position.set(q.x, q.y, q.z); dummy.rotation.y = phase[i].a; }, 1));
+  const shin = (x: number, l: number) => [loft([[x, -0.1, 0.02, 0.085], [x, 0.24, 0.05, 0.09, 0.1], [x, 0.52 + l, 0, 0.05], [x, 0.66 + l, -0.02, 0.055, 0.05], [x, 0.72 + l, 0.06, 0.03]], 0xc4a690, { seg: 8, rough: 0.08, glow: 0.05 }), loft([[x, 0.68 + l, 0.08, 0.03], [x, 0.69 + l, 0, 0.045, 0.05], [x, 0.7 + l, -0.14, 0.055, 0.035], [x, 0.69 + l, -0.24, 0.05, 0.02], [x, 0.68 + l, -0.29, 0.01]], 0xc4a690, { seg: 7, glow: 0.14 })];
   const kick = (i: number, t: number) => { const q = spots[i], f = phase[i], w = Math.sin(t * 5.2 * f.k + f.p) * Math.sin(t * 1.7 + f.p); dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(w * 0.16, f.a, Math.cos(t * 4.4 * f.k + f.p) * 0.11); };
   root.add(crowd(join([...shin(0.13, 0), ...shin(-0.13, 0.07)]), hide('cloth', 0.92, 0xb8c4d0, 0.4), spots.length, kick, 1));
   const tongue = (x: number, y: number, z: number, h: number) => loft([[x, y, z, 0.05, 0.13], [x, y + h * 0.3, z, 0.075, 0.15], [x + 0.02, y + h * 0.7, z + 0.02, 0.035, 0.07], [x, y + h, z + 0.05, 0.004]], 0xffffff, { seg: 7, sub: 3 }).translate(0, 0, 0);
@@ -99,5 +99,5 @@ export function hulls(rand: Rand): Object3D {
     const m = new Mesh(join(g), wood); m.position.set(cx, 0, cz); m.rotation.set(roll, yaw, 0, 'YXZ'); m.receiveShadow = true; m.castShadow = true; return m;
   };
   const mean = (a: number, b: number, k: 'x' | 'z') => { const s = run.filter(p => p.x < a && p.x > b); return s.length ? s.reduce((q, p) => q + p[k], 0) / s.length : k === 'x' ? (a + b) / 2 : dikeZ(5) + 11; };
-  root.add(ship(mean(-122, -139, 'x'), mean(-122, -139, 'z') + 0.6, 26, 5.6, stone - 0.6, 0.06, 0.02)); root.add(ship(-176, ditch(5).za - 9, 24, 5, stone - 5, -0.35, 0.3)); root.add(ship(-70, ditch(5).za - 13, 22, 4.6, stone - 6.5, 0.3, -0.35)); return root;
+  root.add(ship(mean(-122, -139, 'x'), mean(-122, -139, 'z') + 0.6, 26, 5.6, stone - 0.6, 0.06, 0.02)); root.add(ship(-176, ditch(5).za - 9, 24, 5, stone - 5, -0.35, 0.3)); root.add(ship(-96, ditch(5).za - 13, 22, 4.6, stone - 6.5, 0.3, -0.35)); return root;
 }

@@ -37,8 +37,8 @@ export function vista(stones: Solid[]): Soup[] {
   }
   // The high hard bank that shuts the whole place in (18.8): buttresses, ledges, and no top in sight.
   const o = [out[0], out[1], out[2], out[3]], zc = FIRST + 44;
-  for (let x = WEST - FAR; x < EAST + FAR; x += 9) { const s = pick(x), play = Math.abs(x + 4.5) < 84; s.grid(1, 16, (a, j) => {
-    const X = x + a * 9, y = -28 + j * 8.5, but = Math.pow(noise(X * 0.045, 1, 4), 2) * 26, z = zc + (play ? 16 : 6) - bend(X) - (play ? 0 : but * (1 - j / 26)) + j * 1.1 + (hash(j, Math.round(X), 2) - 0.5) * 3 + (hash(j, 77, 1) - 0.5) * 4;
+  for (let x = WEST - FAR; x < EAST + FAR; x += 9) { const s = pick(x); s.grid(1, 16, (a, j) => {
+    const X = x + a * 9, away = smooth(82, 100, Math.abs(X)), y = -28 + j * 8.5, but = Math.pow(noise(X * 0.045, 1, 4), 2) * 26, z = zc + 16 - away * 10 - bend(X) - away * but * (1 - j / 26) + j * 1.1 + (hash(j, Math.round(X), 2) - 0.5) * 3 + (hash(j, 77, 1) - 0.5) * 4;
     return s.vert(X, y + (hash(Math.round(X), j, 6) - 0.5) * 3, z, C, 0, 0, 0, clamp(0, 0, 1));
   }, true); }
   return o;

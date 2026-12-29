@@ -24,7 +24,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
   const { x: hx, y: hy, z: hz } = s.h, H = hy * 2, top = s.c.y + hy, bot = s.c.y - hy, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), small = Math.min(hx, hz);
   const skin = s.skin ?? 'rock', tint = TINT[skin] ?? TINT.rock, climb = s.climb ? 1 : 0, course = skin === 'masonry' || skin === 'marble' ? 1 : 0, rough = small < 1 && H < 4 ? 0.12 : climb ? 0.35 : course ? 0.55 : 1;
   const held = near.some(q => q !== s && Math.abs(q.c.y + q.h.y - bot) < 0.7 && inside(q, s.c.x, q.c.y, s.c.z, 0.3)), keel = H < 4 && !held && small >= 1 && skin !== 'earth' ? Math.min(3, small * 1.1) : 0;
-  const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.15 : 0.85, gx = lines(hx, cell, far), gz = lines(hz, cell, far);
+  const cell = small > 20 ? 4 : small > 6 ? 2.1 : small > 2.2 ? 1.3 : 0.95, gx = lines(hx, cell, far), gz = lines(hz, cell, far);
   const gy: number[] = [0]; for (let d = far ? 0.5 : 0.13, st = far ? 3 : 0.24; d < H; d += st, st = Math.min(st * 1.6, far ? 7 : small > 20 ? 4 : small > 6 ? 2.8 : 2.2)) gy.push(d); if (H - gy[gy.length - 1] < 0.1) gy.pop(); gy.push(H);
   // How far a point is pushed in from the box: lips are chipped, beds jut and recede, and old piers are gnawed thin far below.
   const inset = (x: number, d: number, z: number) => {
@@ -42,6 +42,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     if (d > 1 && d < H - 0.5 && !climb && ex !== ez) { const j = (hash(Math.round(bx * 9), Math.round(d * 9), Math.round(bz * 9)) - 0.5) * cell * 0.75; if (ez) lx += j; else lz += j; y += (hash(Math.round(bz * 9), Math.round(d * 9), Math.round(bx * 9)) - 0.5) * Math.min(1.5, d * 0.45); }
     lx *= k; lz *= k; return o.vert(s.c.x + lx * cos + lz * sin, y, s.c.z - lx * sin + lz * cos, tint, wear, climb, course, Math.max(0, d - 1) * (skin === 'earth' ? 0 : 1));
   };
+  const free = (x: number, y: number, z: number) => !near.some(q => q !== s && inside(q, x, y, z, -0.02));
   if (!fair(s)) {
   o.grid(gx.length - 1, gz.length - 1, (i, j) => put(gx[i], 0, gz[j], Math.max(smooth(0.6, 0, hx - Math.abs(gx[i])), smooth(0.6, 0, hz - Math.abs(gz[j]))) * 0.8), true);
   const dn = [...gy]; if (keel) for (const t of [0.25, 0.55, 1]) dn.push(H + keel * t); const nv = dn.length - 1, wear = (d: number) => smooth(0.45, 0, d);
@@ -49,12 +50,11 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     for (const sg of [1, -1]) { o.grid(gx.length - 1, nv, (i, j) => put(gx[i], dn[j], sg * hz, wear(dn[j])), sg > 0); o.grid(gz.length - 1, nv, (i, j) => put(sg * hx, dn[j], gz[i], wear(dn[j])), sg < 0); }
     if (H < 12) o.grid(1, 1, (i, j) => put(i ? hx : -hx, dn[nv], j ? hz : -hz, 0));
   }
-  const free = (x: number, y: number, z: number) => !near.some(q => q !== s && inside(q, x, y, z, -0.02));
   }
   if (H > 20 && small > 5 && !climb && skin === 'rock' && hx > 5) crumble(o, fine, s, id, near, far);
   if (far) return;
   // Holds: worn, pale, in staggered rows, wherever a hand can go.
-  if (climb) for (const [ax, az, half, depth] of [[1, 0, hz, hx], [-1, 0, hz, hx], [0, 1, hx, hz], [0, -1, hx, hz]]) for (let r = 0, y = 0.55; y < Math.min(H, 24) - 0.2; y += 0.62, r++) for (let u = -half + 0.35 + (r % 2) * 0.42; u < half - 0.2; u += 0.86) {
+  if (climb) for (const [ax, az, half, depth] of [[1, 0, hz, hx], [-1, 0, hz, hx], [0, 1, hx, hz], [0, -1, hx, hz]]) for (let r = 0, y = 0.55; y < Math.min(H, 24) - 0.2; y += 0.62, r++) for (let u = -half + 0.35 + (r % 2) * 0.42; u < half - 0.2; u += 1) {
     const r0 = hash(r, Math.round(u * 50), id * 7 + ax * 3 + az), v = u + (r0 - 0.5) * 0.3; if (r0 < 0.22) continue;
     const out = depth + 0.02, lx = ax ? ax * out : v, lz = az ? az * out : v, wx = s.c.x + lx * cos + lz * sin, wz = s.c.z - lx * sin + lz * cos, wy = top - y; if (!free(wx + (ax * cos + az * sin) * 0.3, wy, wz + (-ax * sin + az * cos) * 0.3)) continue;
     const w = 0.17 + r0 * 0.16, t = 0.05 + r0 * 0.04, dp = 0.1 + hash(r, id, Math.round(u * 9)) * 0.08, c = [0.31, 0.29, 0.255];
@@ -63,7 +63,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     for (const [a, b, e, g] of [[0, 1, 2, 3], [3, 2, 6, 7], [7, 6, 5, 4], [1, 5, 6, 2], [0, 3, 7, 4]]) f ? fine.quad(p[a], p[b], p[e], p[g]) : fine.quad(p[a], p[g], p[e], p[b]);
   }
   // Rubble. True stone sheds; the lies do not.
-  if (small > 0.5 && !fair(s)) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 500 : 420, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
+  if (small > 0.5 && !fair(s)) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 260 : 260, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
     const a = hash(i, id, 11), b = hash(i, id, 12), e = hash(i, id, 13); let lx = (a * 2 - 1) * (hx - 0.12), lz = (b * 2 - 1) * (hz - 0.12); if (i % 3) { if (hash(i, id, 14) * (hx + hz) < hz) lx = Math.sign(lx) * (hx - 0.12 - e * e * 0.7); else lz = Math.sign(lz) * (hz - 0.12 - e * e * 0.7); }
     const x = s.c.x + lx * cos + lz * sin, z = s.c.z - lx * sin + lz * cos; if (!free(x, top + 0.08, z)) continue;
     const rim = i % 3 && small > 5 ? 0.2 : 0.11, r = 0.04 + e * e * (skin === 'earth' ? 0.3 : rim), h = r * (0.5 + a * 0.6), v = (t: number, q: number, y: number) => fine.vert(x + Math.cos(t + a * 6) * r * q, top + y, z + Math.sin(t + a * 6) * r * q, tint, 0.35, 0, 0, 0);
@@ -81,8 +81,8 @@ function shard(o: Soup, v: number[][], faces: number[][], wear: number[], deep: 
 function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: boolean) {
   const top = s.c.y + s.h.y, clear = (x: number, z: number, m: number) => !near.some(q => q !== s && q.c.y + q.h.y > top - 6 && q.c.y - q.h.y < top + 1 && inside(q, x, q.c.y, z, m));
   for (const e of [-1, 1]) for (let x = s.c.x - s.h.x + 1.5, i = 0; x < s.c.x + s.h.x - 3; i++) {
-    const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 2 + a * a * 11, z = s.c.z + e * s.h.z, m = x + w * (0.12 + b * 0.76), out = (0.4 + c * 1.5) * Math.min(1.15, 0.5 + w / 9), d = 0.3 + (c > 0.55 ? b * 7 : b * 1.1), foot = d + 3 + a * 10 + b * 4;
-    if (clear(m, z + e * out, 1.3) && c > 0.18) shard(o, [[x, top - d - a * 3, z - e * 0.4], [m, top - d, z - e * 0.4], [x + w, top - d - c * 3.2, z - e * 0.4], [x + w * (0.1 + b * 0.35), top - d - 2.2 - a * 2.5, z + e * out], [x + w * (0.6 + a * 0.35), top - d - 3 - b * 2.5, z + e * out * 0.8], [x + w * 0.1, top - foot, z - e * 0.5], [x + w * 0.9, top - foot * 0.8, z - e * 0.5]], [[0, 1, 3], [1, 4, 3], [1, 2, 4], [0, 3, 5], [2, 6, 4], [3, 4, 6, 5]], [1, 1, 1, 0.7, 0.7, 0, 0], 1.5);
+    const a = hash(i, id, 21 + e), b = hash(i, id, 25 + e), c = hash(i, id, 31 + e), w = 2 + a * a * 10, z = s.c.z + e * s.h.z, m = x + w * (0.12 + b * 0.76), out = (0.35 + c * 1.3) * Math.min(1.15, 0.5 + w / 9), d = 0.25 + b * 0.5, foot = 7 + a * 8 + b * 5;
+    if (clear(m, z + e * out, 1.3) && c > 0.18) shard(o, [[x, top - d - a * 2, z - e * 0.4], [m, top - d, z - e * 0.4], [x + w, top - d - c * 2.4, z - e * 0.4], [x + w * (0.1 + b * 0.35), top - d - 2.6 - a * 3, z + e * out], [x + w * (0.6 + a * 0.35), top - d - 3.4 - b * 3, z + e * out * 0.75], [x + w * 0.1, top - foot, z - e * 0.5], [x + w * 0.9, top - foot * 0.8, z - e * 0.5]], [[0, 1, 3], [1, 4, 3], [1, 2, 4], [0, 3, 5], [2, 6, 4], [3, 4, 6, 5]], [0.5, 0.6, 0.5, 0, 0, 0, 0], 4);
     if (!far && a > 0.35) { const l = 0.9 + b * 2.6, h = 0.09 + c * 0.13, z1 = z - e * (0.1 + c * 0.12), z2 = z - e * (0.6 + a * 0.6), x1 = x + b * 0.8; if (clear(x1 + l / 2, z, 0.8)) shard(fine, [[x1, top - 0.1, z1], [x1 + l, top - 0.1, z1], [x1 + l * 0.94, top - 0.1, z2], [x1 + 0.15, top - 0.1, z2], [x1 + 0.12, top + h, z1 - e * 0.05], [x1 + l * 0.9, top + h * 0.75, z1 - e * 0.05], [x1 + l * 0.86, top + h * 0.8, z2 + e * 0.07], [x1 + 0.25, top + h * 0.9, z2 + e * 0.07]], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [0, 0, 0, 0, 0.9, 0.9, 0.6, 0.6], 0); }
     x += w * (0.45 + c * 1.3);
   }
@@ -90,14 +90,18 @@ function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: 
 /** Near: everything, with shadows. Far: the coarse cut. Beyond the fog: nothing. */
 function chunk(near: BufferGeometry, far: BufferGeometry) {
   const { center: c, radius: r } = near.boundingSphere!, l = new LOD(); l.position.copy(c);
-  for (const [m, d] of [[mesh(near), 0], [mesh(far, false), r + 34]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
+  for (const [m, d] of [[mesh(near), 0], [mesh(far, false), r + 12]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
 export const stone: PropSet = {
   'malebolge:stone': () => {
     const g = new Group(), chunks = new Map<string, [Solid, number][]>();
     STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 70) / 140)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
     for (const l of chunks.values()) { const o = new Soup(), f = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); carve(o, o, s, i, by); carve(f, f, s, i, by, true); } g.add(chunk(o.build(), f.build())); }
-    if (LIES.length) g.add(lies());     return g;
+    const lies = LIES.filter(l => !PLAIN.has(`${l[0]},${l[2]}`)), dull = LIES.filter(l => PLAIN.has(`${l[0]},${l[2]}`)), sure = STONES.filter(fair);
+    if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3])), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell
+    if (dull.length) g.add(plain(dull));
+    if (sure.length) { const m = new Mesh(even(sure.map(s => [s.c.x, s.c.y + s.h.y, s.c.z, s.h.x * 2, s.h.z * 2, s.h.y * 2])), lieMaterial(true)); m.castShadow = m.receiveShadow = true; g.add(m); }
+        return g;
   },
   // The stone prop draws every lie from the shared list; the marker itself has no shape.
   'malebolge:lie': () => new Group(), 'malebolge:lie-plain': () => new Group(),

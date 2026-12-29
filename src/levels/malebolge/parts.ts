@@ -44,7 +44,7 @@ export class Build extends Kit {
         this.go('run', X(1), y, z);
         this.slab(X(5.5), y + 5.4, z + 0.6, 6, 8, 6.4, { climb: true, skin: 'masonry' }); this.go('climb', X(5), y + 5.4, z + 0.6);
         this.slab(X(15), y + 4.8, z - 0.8, 5, 7, 5.8, { climb: true, skin: 'masonry' }); this.go('run', X(15.6), y + 4.8, z - 0.8);
-        this.slab(X(21), y + 2.4, z + 1, 3, 5, 3.4, { skin: 'masonry' }); this.go('run', X(21), y + 2.4, z + 1); this.go('run', X(25.5), y, z);
+        this.slab(X(22), y + 2.4, z + 1, 3, 5, 3.4, { skin: 'masonry' }); this.go('run', X(22), y + 2.4, z + 1); this.go('run', X(25.5), y, z);
         if (foes) { this.foe(id + 'a', 'umbra', X(11), y, z + 5, id, { patrol: [at(X(11), y, z + 5), at(X(11), y, z - 5)] }); }
         q = X(27);
       } else if (m === 'a') {

@@ -52,7 +52,7 @@ export function flock(): Object3D {
   const sport = (i: number): Goal => {
     const t = clock;
     if (i === ALI || i === CALC) {                                    // "And grappled with him right above the moat" (22.138)
-      const u = clamp((t - 4.4) / 4.4, 0, 1), a = t * 3.1 + (i ? Math.PI : 0), sink = clamp((t - 8.6) / 5, 0, 1);
+      const u = clamp((t - 5.2) / 4.6, 0, 1), a = t * 3.1 + (i ? Math.PI : 0), sink = clamp((t - 9.6) / 5, 0, 1);
       return { x: -58 + Math.cos(a) * 1.0, y: Math.max(TOP - 2 - u * u * 13 - sink * 1.6, PITCH_Y - 2.4), z: MID + 21 + Math.sin(a) * 1.0, air: 1, face: { x: -58, z: MID + 21 }, arm: -0.8, quick: 14 };
     }
     const k = i - 2, a = k / 10;

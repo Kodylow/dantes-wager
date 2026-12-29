@@ -84,7 +84,7 @@ export function gate(): Object3D {
   const pic = new Mesh(new ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false, curveSegments: 16 }), once('painted', () => { const k = new MeshBasicNodeMaterial(), y = geo.y.div(4.85), t = fract(y.mul(11).pow(0.9)), w = smoothstep(float(1.35).sub(y.mul(0.75)), float(1.25).sub(y.mul(0.75)), geo.x.abs()), day = smoothstep(0.35, 1, y); k.colorNode = mix(vec3(0.07, 0.035, 0.015), mix(vec3(0.35, 0.17, 0.05), vec3(1, 0.78, 0.42), day).mul(t.mul(0.55).add(0.45)), w.mul(0.85).add(0.15)); return k; })); pic.position.z = 0.04; g.add(pic);
   const l = pool(0xffa850, 8, 0.4); l.position.set(0, 0.07, 1.6); g.add(l); return g;
 }
-export const plague = (): Object3D => { const g = new Group(); [[0.7, 0.5], [2.6, 0.34], [6, 0.22]].forEach(([y, d], i) => { const m = vapour('plague' + i, 0x4d5226, 112, 30, d, { scale: 0.1, speed: 0.04 }); m.position.y = y; g.add(m); }); return g; };
+export const plague = (): Object3D => { const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { const m = vapour('plague' + i, 0x4d5226, 112, 30, d, { scale: 0.1, speed: 0.04 }); m.position.y = y; g.add(m); }); return g; };
 
 // --- The brink ----------------------------------------------------------------
 /** The counterfeit well: lamps, a carved kerb, a stair of light going down. All of it lies flat on solid stone. */
