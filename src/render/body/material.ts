@@ -2,6 +2,7 @@ import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, typ
 import { attribute, float, fract, screenCoordinate, mix, normalView, output, positionLocal, positionViewDirection, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
 
 import { bloodied, FIGURE } from './sever.ts';
+import { onlyIf, speck } from './speck.ts';
 import { mx_noise_float } from '../noise.ts';
 
 /** Per-figure look, read by the one shared material through mesh.userData.look. */
@@ -20,15 +21,15 @@ export function bodyMaterial() {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), tint = attribute<'vec3'>('tint', 'vec3'), surf = attribute<'vec4'>('surf', 'vec4'), grain = attribute<'vec3'>('grain', 'vec3');
   const glow = uniform(new Color()).onObjectUpdate(({ object }, self) => { const l = of(object); if (l) self.value.copy(l.glow); });
   const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), ember = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0);
-  const fibre = mx_noise_float(grain.mul(vec3(95, 22, 95))).mul(0.5).add(0.5), blot = mx_noise_float(grain.mul(6.5)).mul(0.5).add(0.5);
+  const fibre = speck(grain.mul(vec3(95, 22, 95))).x.mul(0.5).add(0.5), blot = speck(grain.mul(6.5)).y.mul(0.5).add(0.5);
   // Fabric, skin and stone all want broken-up value, never a flat fill.
   m.colorNode = tint.mul(mix(float(0.62), float(1.22), blot)).mul(mix(float(0.8), float(1.12), fibre));
   const cut = bloodied(grain); m.colorNode = cut.colour(m.colorNode as never); m.roughnessNode = cut.rough(surf.x.mul(mix(float(0.86), float(1.1), fibre)).clamp(0.12, 1)); m.metalnessNode = cut.metal(surf.y);
-  const smoke = mx_noise_float(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.7), time.mul(0.25)))).mul(0.62).add(mx_noise_float(grain.mul(27).add(vec3(0, time.mul(-1.1), 0))).mul(0.3)).add(0.5).max(0.02);
+  const smoke = speck(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.7), time.mul(0.25)))).x.mul(0.62).add(speck(grain.mul(27).add(vec3(0, time.mul(-1.1), 0))).y.mul(0.3)).add(0.5).max(0.02);
   const edge = smoke.sub(surf.w.add(dis.mul(1.25)));
   m.maskShadowNode = edge.greaterThan(0).and(cut.here); m.maskNode = edge.greaterThan(0).and(cut.here).and(veiled());
   // A thin cold rim keeps black figures readable against black; heat runs along cracks when a brute winds up.
-  const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3), crack = mx_noise_float(grain.mul(vec3(11, 7, 11))).add(mx_noise_float(grain.mul(31)).mul(0.25)).abs(), core = smoothstep(0.62, 0.12, grain.sub(vec3(0, 1.36, 0)).mul(vec3(0.9, 1, 1)).length()), vein = smoothstep(0.045, 0.0, crack).add(smoothstep(0.3, 0.0, crack).mul(0.16)).mul(core).mul(heat);
+  const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3), vein = onlyIf(heat.greaterThan(0), float(0), () => { const crack = speck(grain.mul(vec3(11, 7, 11))).x.add(speck(grain.mul(31)).y.mul(0.25)).abs(), core = smoothstep(0.62, 0.12, grain.sub(vec3(0, 1.36, 0)).mul(vec3(0.9, 1, 1)).length()); return smoothstep(0.045, 0.0, crack).add(smoothstep(0.3, 0.0, crack).mul(0.16)).mul(core).mul(heat); });
   const burn = smoothstep(0.12, 0.0, edge).mul(smoothstep(0.0, 0.05, dis).add(ember.mul(surf.w.clamp(0, 1)).mul(1.2)));
   m.emissiveNode = glow.mul(surf.z.mul(4).add(vein.mul(1.05)).add(burn)).add(mix(vec3(0.03, 0.032, 0.045), tint, 0.35).mul(rim).mul(0.12)).add(cut.flash);
   m.outputNode = vec4(output.rgb, FIGURE); return shared = m;

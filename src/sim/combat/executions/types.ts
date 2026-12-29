@@ -2,11 +2,12 @@
  *
  *  Places are on a stage: the hero begins at the origin and looks along -Z, his right is +X, and the foe stands `gap` metres before him looking back. */
 import type { Lost } from '../../types.ts';
+import type { SinId } from '../../arsenal/sins.ts';
 import type { FoeKind } from '../moves.ts';
 
 export type P3 = readonly [number, number, number];
 /** What a beat is, which says how it looks and sounds. */
-export type BeatKind = 'start' | 'catch' | 'crack' | 'take' | 'stab' | 'pierce' | 'knee' | 'step' | 'tear' | 'lay' | 'hold' | 'cut' | 'slice' | 'boot' | 'fall' | 'slide' | 'climb' | 'wrench' | 'leap' | 'land' | 'lift' | 'slam' | 'press' | 'jaw' | 'pour' | 'rise' | 'burst';
+export type BeatKind = 'start' | 'catch' | 'crack' | 'take' | 'stab' | 'pierce' | 'knee' | 'step' | 'tear' | 'lay' | 'hold' | 'cut' | 'slice' | 'boot' | 'fall' | 'slide' | 'climb' | 'wrench' | 'leap' | 'land' | 'lift' | 'slam' | 'press' | 'jaw' | 'pour' | 'rise' | 'burst' | 'freeze' | 'shatter' | 'raise' | 'toss';
 export interface Beat {
   at: number; kind: BeatKind; /** Sim ticks for which both are held. */ ticks: number;
   /** Share of full speed, and for how many of the game's own seconds from here. */ slow?: readonly [number, number];
@@ -21,8 +22,8 @@ export interface Shot {
   /** One point, or a move from the first to the second. */ eye: P3 | readonly [P3, P3]; look: P3 | readonly [P3, P3]; fov: number | readonly [number, number];
   /** 0 to 1: how the hand holds the camera. */ shake?: number; /** Radians the horizon leans. */ roll?: number; /** How soft the picture is before and behind what is looked at. */ blur?: number;
 }
-/** What the place and the moment must offer. `fire`: a bowl, a pool, or a flame in his hand. `wall`: stone at the foe's back. `ledge`: a drop there. `pair`: a second foe within reach. `behind`: he has its back. `last`: none is left standing but this one. `lying`: it is on the ground. */
-export type When = 'fire' | 'wall' | 'ledge' | 'pair' | 'behind' | 'last' | 'lying';
+/** What the place and the moment must offer. The five elements: what he holds in his hand. `wall`: stone at the foe's back. `ledge`: a drop there. `pair`: a second foe within reach. `behind`: he has its back. `last`: none is left standing but this one. `lying`: it is on the ground. */
+export type When = 'fire' | 'ice' | 'earth' | 'water' | 'wind' | 'wall' | 'ledge' | 'pair' | 'behind' | 'last' | 'lying';
 /** What Dante says over it. `says`: lines by their ids in `story/verdicts.ts`. `blow`: the place in `stops` of the blow that ends the sentence, so that its last heavy word lands with it. `after`: it is spoken over the fallen body. */
 export interface Verdict { says: readonly string[]; blow?: number; after?: true }
 export interface Execution {
@@ -30,6 +31,7 @@ export interface Execution {
   /** Where the hero has got to, on the stage, and degrees he has turned to his left. */ end: P3;
   /** How far behind the foe's starting place the stone, or the drop, must be. The sim slides the foe a little so that it is. */ wall?: number; edge?: number;
   /** Another foe held through it: where on the stage and which way it is turned, degrees to its left from facing him, and when it dies. It plays `finish/<id>/foe2`. */ second?: { at: P3; dies: number };
+  /** Only for those guilty of one of these. */ sin?: readonly SinId[];
   on: readonly FoeKind[]; /** Clear floor needed about the foe, in metres. */ room: number; /** All of these, or it is not offered. `behind` and `lying` are never offered to those that do not ask for them. */ when?: readonly When[]; /** The streak must stand at least so high, 0 to 3. */ tier?: number;
 }
 /** The stops are the beats that have `ticks`. */

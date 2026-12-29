@@ -10,3 +10,11 @@ Kody, 04:06: "I want this as cool as the force unleashed or shadow of war or Joh
 - **Picture**: `src/render/horde/`. `film.ts` bakes every recorded motion into one texture, 30 moments a second. `host.ts` draws many bodies in one call from it, blends two motions, hides lost limbs, and shows blood, fire and ice. `legion.ts` decides what each is doing, through the same `FoeReader` as any foe. The nearest 15 are the full sculpture; the shadows are always the plain one's.
 - **The dead**: `wreck.ts` (Rapier) from the exact pose they died in; the sim reads nothing of it. A severed limb is a second instance of the same body with everything else hidden.
 - **Watch it**: `node tools/horde/film.mjs --at 4,8 --strip 6 --every 0.1`.
+- **What stands about**: `horde.things` in the level: barrels, racks, carts, cages, urns, slabs, stakes, barricades. Dante, giants, wraths and flying bodies break them; `STOUT` says how fast a body must fly. `scenery.ts` draws each as the pieces it will break into.
+- **Nobody is lost**: `horde.within` is the court. Whoever is outside it for two seconds comes in again at a mouth.
+- **The elements in their hands**: `src/sim/arsenal/turners.ts`, for a level with `turners`. One of the many draws from a fire, a pool or loose stone, holds it overhead and throws. Strike him down with full hands and it bursts among his own.
+- **Keeping it fast** (goal: 16.7 ms a frame on the Apple chip with 60 awake; put the label `card slaughter` on a pull request to time it):
+  - `tools/horde/thin.mjs` writes shorter lists of triangles for near, far, fallen and shadow, over the same corners. Run it again when `fiend.glb`, `fiend-far.glb` or `arena.glb` changes.
+  - All noise comes from one small volume, `grain.ts`. Do not work noise out in a shader here.
+  - Far, fallen, blood and broken things are lit by the sun and the two great fires alone (`few` in `legion.ts`). Only the few bodies between the eye and Dante can be seen through (`veil`): a mask costs a card its early depth test.
+  - What only throws shadows is on the layer `UNSEEN`, so the eye never draws it.
