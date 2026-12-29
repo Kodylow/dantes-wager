@@ -17,7 +17,7 @@ Isaiah 14:13-14 gives his fall as five boasts. Each is a phase, and in each he h
 Then verse 15: "Yet thou shalt be brought down to hell, to the sides of the pit."
 
 ## Three faces, three winds
-The gate of Hell was made by "divine Omnipotence, the highest Wisdom and the primal Love" (3.5-6). His faces are the three turned inside out, as the old commentators read them, and each wind does to Dante what its face is.
+The gate of Hell was made by "divine Omnipotence, the highest Wisdom and the primal Love" (3.5-6). His faces are the three turned inside out, as Dorothy Sayers and others read them (danteworlds, dantecomedy.com note 6), and each wind does to Dante what its face is.
 - **Pale, on his right (34.43): impotence.** Rime grows on Dante. He slows, then stops. Break out by struggling; whoever keeps moving in a lee freezes slower.
 - **Red, in front (34.39): hatred.** Sleet the colour of embers. It drives Dante's anger up by itself. At full anger every blow he strikes goes into his own hands as ice. Guard and let it pass.
 - **Black, on his left (34.44-45): ignorance.** The light goes. Only the glint of the shades "like unto straws in glass" (34.12) marks the ice that bears.

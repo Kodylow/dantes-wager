@@ -10,7 +10,7 @@ export function court() {
   const k = new Kit();
   k.slab(0, 0, 0, 44, 44, 4, { skin: 'masonry', id: 'floor' });
   // Walls stand 8.5 m and cannot be climbed.
-  k.slab(-H - 2, 8.5, 0, 4, 2 * H + 8, 8.5, { skin: 'masonry', id: 'west' }); k.slab(0, 8.5, -H - 2, 2 * H, 4, 8.5, { skin: 'masonry', id: 'north' });
+  k.slab(-H - 2, 8.5, 0, 4, 2 * H + 8, 8.5, { skin: 'masonry', id: 'west' }); k.slab(0, 8.5, -H - 2, 2 * H + 8, 4, 8.5, { skin: 'masonry', id: 'north' });
   k.slab(-9, 8.5, H + 1.3, 11, 2.6, 8.5, { skin: 'masonry', id: 'south-w' }); k.slab(9, 8.5, H + 1.3, 11, 2.6, 8.5, { skin: 'masonry', id: 'south-e' }); k.slab(0, 8.5, H + 1.3, 7, 1.4, 8.5, { skin: 'iron', id: 'gate' });
   k.slab(H + 2, 8.5, 8, 4, 13, 8.5, { skin: 'masonry', id: 'east' }); k.slab(H + 3.6, 5, -6.5, 5, 16, 5, { skin: 'rock', id: 'breach' });
   // The dais, its steps, and the seat.

@@ -11,13 +11,13 @@ import { Springs } from './springs.ts';
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
 export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
-export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil';
+export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan';
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
-export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['wings'], 'arena-asterion': ['minotaur', 'shade-far'] };
+export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['wings'], limbo: ['homer', 'horace', 'ovid', 'lucan'], 'arena-asterion': ['minotaur', 'shade-far'] };
 /** Virgil goes with him through all of Hell. */
 const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
 /** Whose clips a creature moves with, where it is not its own name. */
-const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra', virgil: [], wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe' | 'cleaver';
