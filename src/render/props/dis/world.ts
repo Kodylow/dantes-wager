@@ -22,7 +22,7 @@ function stones(r: Rand) {
   const m = matter(), a = new Group(), b = new Group(), axle = new Group(), bins = new Map<string, BufferGeometry[]>(), tufts: { x: number; y: number; z: number; ox: number; oz: number; s: number; side: string }[] = [];
   const bin = (side: string, what: string, p: Block, g: BufferGeometry) => { const k = `${side}|${what}|${Math.round(p.x / 90)}|${Math.round(p.z / 110)}|${side === 'b' ? Math.round(p.top / 45) : 0}`; (bins.get(k) ?? bins.set(k, []).get(k)!).push(g); };
   for (const s of DIS.solids) {
-    const { side, what, b: q } = parse(s), home = side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (what === 'void' || what === 'hide') continue;
+    const { side, what, b: q } = parse(s), home = side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (!what || what === 'void' || what === 'hide') continue;
     if (what === 'ice' && q.w > 80 && q.h > 20) { for (const e of [-1, 1]) bin(home, 'ice', q, facet(chisel({ ...q, z: q.z + e * (q.d / 2 - 0.7), d: 1.4 }, 0.8, 2.2))); continue; }
     const small = Math.min(q.w, q.d) < 2;
     if (what === 'fell') { bin(home, 'fell', q, small ? chisel(q, 0.9, 0.45, 0.25) : chisel(q, 0.6, 0.6, 0.12)); const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), shy = side === 'c' ? 0.55 : 1, n = Math.round((q.w + q.d) * 2.4 * shy); for (let i = 0; i < n; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.5 : -0.5) * q.w, lz = f < 2 ? (f ? 0.5 : -0.5) * q.d : u * q.d, nx = f < 2 ? 0 : f === 2 ? 1 : -1, nz = f < 2 ? (f ? 1 : -1) : 0; tufts.push({ x: q.x + lx * c + lz * sn, z: q.z - lx * sn + lz * c, y: q.top - 0.12 - r() * Math.max(0.1, q.h - 2.6), ox: nx * c + nz * sn, oz: -nx * sn + nz * c, s: (0.55 + r() * 0.75) * shy, side: home }); } continue; }
@@ -134,9 +134,11 @@ export function world(rand: Rand): Object3D {
   setRents(rents.map(([a, b]) => [armAt(armU(a - 0.004)), armAt(armU(b + 0.004))].map(q => new Vector3(q.p.x, q.p.y, q.p.z)) as [Vector3, Vector3]));
   const m = matter(), root = new Group(), hub = new Group(); hub.position.y = CENTRE; root.add(hub);
   const him = lucifer(rand), st = stones(rand), pt = pit(m, rand), upper = new Group(), cave = new Group(), end = new Group();
-  const brook = end.getObjectByName('stream')!, surface = lake(rand, m); upper.add(surface, him.above); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven);
+  const surface = lake(rand, m); upper.add(surface, him.above); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven); const brook = end.getObjectByName('stream')!;
   const farStone = new Group(); farStone.add(st.b, cave, end);
   root.add(st.axle); hub.add(before(st.a), before(upper), before(pt.ice), before(him.below), before(pt.stone), before(pt.chips), after(farStone));
+  // The curtain of matted hair that hangs across the way on, in two halves that draw apart while the world rolls.
+  const veil = [23, 37].map((z, e) => { const g = new Group(), half = z === 23 ? 9 : -9; g.position.set(6.7, 0, z); g.add(locks(150, rand, i => ({ p: new Vector3((rand() - 0.5) * 1.1, CENTRE + 10.5 - (i % 10) * 1.35 + rand(), (Math.floor(i / 10) + rand()) / 15 * half), out: new Vector3(-1, 0, (rand() - 0.5) * 0.8), s: 1.1 + rand() * 0.7 }))); root.add(g); return { g, e }; });
   const guides = guide(); for (const g of guides) root.add(g);
   const lamp = new PointLight(0xffffff, 0, 34, 1.6); root.add(lamp);
   const fill = new PointLight(0xb4cddd, 0, 260, 1); root.add(fill);
@@ -151,7 +153,7 @@ export function world(rand: Rand): Object3D {
     // Which way up the world is: his rule says so; without it, the first steps to the right of the shelf do.
     const want = beyond(P) ? 1 : P.y > -4 ? 0 : rule?.rolled !== undefined ? heave(rule.rolled) : Math.max(0, Math.min(1, P.x / 8)), rolling = rule?.state === 'turning';
     turn = jump || rolling ? want : turn + (want - turn) * (1 - Math.exp(-dt * 5)); if (Math.abs(want - turn) < 0.0005) turn = want;
-    hub.rotation.z = Math.PI * turn;
+    hub.rotation.z = Math.PI * turn; for (const { g } of veil) { g.visible = turn < 0.95 && P.y < -60 && P.x < 60; g.scale.z = Math.max(0.03, 1 - turn * 1.05); }
     const c = time % 9.4, spread = (shown ? undefined : rule?.spread) ?? (c < 5.2 ? 0 : c < 7.2 ? (c - 5.2) / 2 : (9.4 - c) / 2.2 * (0.55 + 0.45 * Math.cos((c - 7.2) * 8.5)));
     for (const t of ticks) t(time, dt, spread);
     pt.chips.rotation.y = time * 0.006;

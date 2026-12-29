@@ -66,7 +66,7 @@ function hyp(a: V3, b: V3) { return Math.hypot(a.x - b.x, a.z - b.z); }
 const floorAt = (p: V3) => new World(k.solids).ground(p.x, p.z, p.y + 1)?.y ?? p.y;
 const arm = (mode: 'run' | 'climb', f: number, r?: number) => { const p = armAt(armU(f)).p; k.go(mode, p.x, floorAt(p), p.z, r ?? 1.6); };
 { const h = ARM[0].p; k.go('climb', h.x, floorAt({ ...h, z: h.z - 2 }), h.z - 2); }
-for (const f of [0.115, 0.15, 0.187, 0.25, 0.272, 0.325, 0.4, 0.427, 0.5, 0.547, 0.62, 0.667, 0.74, 0.787, 0.85, 0.887, 0.96]) arm('run', f);
+for (const f of [0.115, 0.15, 0.18, 0.25, 0.272, 0.325, 0.4, 0.427, 0.5, 0.547, 0.62, 0.667, 0.74, 0.787, 0.85, 0.887, 0.96]) arm('run', f);
 const LEE = [0.13, 0.285, 0.44, 0.56, 0.68, 0.8, 0.9];
 /** Matted fell and frost across the arm: things to vault without breaking stride, or to crouch behind when the wings open. */
 for (const f of LEE) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01); put('a', 'fell', a.p.x, a.p.y + 1.15, a.p.z, a.w * 1.05, 0.9, 1.6, { yaw: 0.25 * Math.sin(f * 40) + Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) }); }
@@ -77,6 +77,7 @@ scene('dis-mouths', -50, 42, 5, 26, 6, 12, 'Leap when the wings stand open');
 // ---- 3. "From fell to fell descended downward then / Between the thick hair and the frozen crust" (34.74-75) -------------
 // NEEDS: moving solids. Here the ledges of hair should lift and settle with his breath.
 for (let y = 38; y > CENTRE + 2; y -= 8) { const { a, b } = trunk(y - 4); twin('c', 'void', 0, y, 0, a * 1.86, b * 1.2, 8); twin('c', 'void', 0, y, 0, a * 1.36, b * 1.82, 8); }
+{ const { a, b } = trunk(CENTRE); put('c', 'void', 0, CENTRE + 4, 0, a * 1.86, b * 1.2, 8); put('c', 'void', 0, CENTRE + 4, 0, a * 1.36, b * 1.82, 8); }   // his middle, whole
 { const { a, b } = trunk(-4); put('a', 'void', -a - 16.7, 0, 4, 8, 66, 40); put('a', 'void', -22, 0, b + 16.9, 60, 8, 40); }   // the frozen crust
 /** A tuft of matted hair to stand on, `out` metres proud of the trunk, facing left (-X) or front (+Z). */
 const tuft = (face: 'left' | 'front', along: number, y: number, w = 5, out = 4, h = 3, make = put) => { const { a, b } = trunk(y); return face === 'left' ? make('a', 'fell', -a - out / 2 + 1.6, y, along, out + 3, w, h, { climb: true })   : make('a', 'fell', along, y, b + out / 2 - 1.6, w, out + 3, h, { climb: true }); };
@@ -99,7 +100,7 @@ put('c', 'fell', 0, FACE, HAUNCH_Z + 1, 12, 7.4, 1, { climb: true }); k.go('run'
 save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, for by such stairs as these” (34.82)', 'There is no further down');
 const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
 // Matted hair hangs across the way on until he has turned: there is no leaping past the centre.
-put('b', 'void', 6.7, FACE + 11, HAUNCH_Z + 3.5, 1.2, 18, 16).id = 'bar';
+put('b', 'void', 6.7, FACE + 11, HAUNCH_Z - 7, 1.2, 40, 31).id = 'bar';
 const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb' }] };
 triggers.push(turned);
 
