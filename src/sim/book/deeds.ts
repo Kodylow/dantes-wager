@@ -52,10 +52,10 @@ const MET: Record<string, { road: string[]; hidden: string[] }> = {
   avarice: { road: ['avarice-plutus', 'avarice-plutus-falls', 'avarice-dance', 'avarice-clash', 'avarice-fortune'], hidden: ['avarice-clerks', 'avarice-secret'] },
   styx: { road: ['styx.fen', 'styx.sullen', 'styx.phlegyas', 'styx.argenti', 'styx.refused', 'styx.furies', 'styx.messenger', 'styx.opened'], hidden: ['styx.kings', 'styx.hymn'] },
   heresy: { road: ['heresy.plain', 'heresy.farinata', 'heresy.cavalcante', 'heresy.frederick', 'heresy.nameless', 'heresy.cardinal', 'heresy.order'], hidden: ['heresy.guido', 'heresy.epicurus'] },
-  violence: { road: ['violence.minotaur', 'violence.chiron', 'violence.pier', 'violence.hounds', 'violence.leaves', 'violence.brunetto', 'violence.wheel', 'violence.cord', 'violence.usurers', 'violence.mount', 'violence.flight', 'violence.landed'], hidden: ['violence.guy', 'violence.capaneus'] },
-  malebolge: { road: ['malebolge-arrival', 'malebolge-malacoda', 'malebolge-rim', 'malebolge-friars', 'malebolge-thieves', 'malebolge-ulysses', 'malebolge-bertran'], hidden: ['malebolge-guido', 'malebolge-capocchio'] },
+  violence: { road: ['violence.minotaur', 'violence.chiron', 'violence.pier', 'violence.hounds', 'violence.leaves', 'violence.crete', 'violence.brunetto', 'violence.wheel', 'violence.cord', 'violence.usurers', 'violence.mount', 'violence.flight', 'violence.landed'], hidden: ['violence.guy', 'violence.capaneus'] },
+  malebolge: { road: ['malebolge-arrival', 'malebolge-nicholas', 'malebolge-malacoda', 'malebolge-grafter', 'malebolge-rim', 'malebolge-friars', 'malebolge-rise', 'malebolge-thieves', 'malebolge-ashes', 'malebolge-fucci', 'malebolge-ulysses', 'malebolge-logician', 'malebolge-bertran', 'malebolge-geri'], hidden: ['malebolge-guido', 'malebolge-capocchio'] },
   cocytus: { road: ['cocytus-towers', 'cocytus-nimrod', 'cocytus-antaeus', 'cocytus-mast', 'cocytus-ugolino', 'cocytus-alberigo'], hidden: ['cocytus-briareus', 'cocytus-brothers', 'cocytus-bocca', 'cocytus-branca'] },
-  dis: { road: ['dis-mill', 'dis-behold', 'dis-mouths', 'dis-legs', 'dis-stars'], hidden: ['dis-hand', 'dis-straws', 'dis-fall'] },
+  dis: { road: ['dis-mill', 'dis-behold', 'dis-mouths', 'dis-turn', 'dis-legs', 'dis-stars'], hidden: ['dis-hand', 'dis-straws', 'dis-fall'] },
 };
 /** The nine deeds of each canto, three for each hand. The Teacher hears them all out, answers what each canto asks (src/teach), and lets the beaten go. */
 export const DEEDS: Record<string, readonly Deed[]> = Object.fromEntries(Object.keys(CANTOS).map(level => {
