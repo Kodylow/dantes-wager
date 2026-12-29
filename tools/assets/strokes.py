@@ -109,7 +109,6 @@ S.update({
  'umbra/fear': told(1.8, 'a terrified person recoils, throws both arms up in front of the face and stumbles backwards', (0, -1.4)),
  'umbra/dieSpin': told(1.5, 'a person is hit hard by a sword from the side, spins all the way round and crashes to the ground', (.6, -.4)),
  'umbra/dieFold': told(1.5, 'a person is stabbed in the stomach, doubles over, and drops to the ground on their side', (0, -.4)),
- 'umbra/dieFling': told(1.4, 'a person is blasted backwards off their feet by an explosion and slams down on their back', (0, -3.2), hips=[(.2, 1.1), (.45, 1.0), (.7, .25), (1.4, .13)]),
  'umbra/dieDrop': told(1.7, 'a person suddenly goes limp, drops straight down onto both knees, then falls forward flat on the ground', (0, .3)),
  'hero/leap': dict(sec=1.5, hit=[.52], go=(.12, .56, 4.2), text='hero-drive', edge=DOWN, hips=[(.12, .62), (.5, .66), (.8, .6)], keys=[(0, *RIGHT), (.15, (.36, .95, -.16), (.05, .05, 1)), (.36, (.34, 1.0, -.1), (.03, .03, 1)), (.52, (.08, 1.15, .78), (0, 0, 1)), (.75, (.08, 1.13, .78), (0, -.02, 1)), (.95, (.2, 1.05, .5), (.2, -.1, .95)), (1.5, *G)]),
  'hero/behind': dict(sec=1.4, hit=[.42], go=(.1, .5, -.7), text='hero-turn', yaw=[(0, 0), (.12, -.4), (.48, -3.1416), (1.4, -3.1416)], hips=[(.3, .7), (.6, .66)], keys=[(0, *G), (.14, (.52, 1.12, .12), (.75, .1, -.5)), (.3, (.55, 1.12, .28), (.9, .05, .3)), (.42, (.40, 1.1, .5), (.45, 0, .9)), (.54, (-.05, 1.05, .58), (-.75, -.05, .65)), (.75, (-.42, .98, .22), (-.75, -.1, -.55)), (1.0, *LEFT), (1.4, *G)]),
