@@ -1,4 +1,5 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
+import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
 export type { Stream };
 export interface V3 { x: number; y: number; z: number }
@@ -123,6 +124,7 @@ export interface Level {
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
+  /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
 }
 

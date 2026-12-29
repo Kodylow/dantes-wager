@@ -66,5 +66,13 @@ const scenes: Scene[] = [
       { dur: 8, from: v(-18.6, 78.7, 66.2), to: v(-18, 78.5, 65.6), look: v(-15.8, 77.8, 62.6), fov: 38, line: { who: 'Virgil', text: 'The undiscerning life which made them sordid Now makes them unto all discernment dim.', ref: [7, 53, 54] }, cast: [dante(-15.4, 77, 65.2, 0.2)] },
     ],
   },
+  {
+    id: 'avarice-clerks', canto: '7.46-48',
+    teach: { point: 'A high office is lent as much as gold is. Here the hats are all that is left of it.', source: 'Inferno 7.36-48' },
+    shots: [
+      { dur: 7, from: v(12.6, 75.6, -167.4), to: v(13.2, 75.4, -168), look: v(17.8, 74.7, -170.2), fov: 44, line: { who: 'Virgil', text: 'Clerks those were who no hairy covering Have on the head, and Popes and Cardinals,', ref: [7, 46, 47] }, cast: [dante(16, 73.6, -168.2, -2.2)] },
+      { dur: 6, from: v(14.4, 75.2, -172.6), to: v(14.8, 75.1, -172.2), look: v(17.9, 74.8, -170), fov: 40, line: { who: 'Virgil', text: 'In whom doth Avarice practise its excess.', ref: [7, 48, 48] }, cast: [dante(16, 73.6, -168.2, -2.2, 'weep')] },
+    ],
+  },
 ];
 export default scenes;
