@@ -2,7 +2,7 @@ import type { V3 } from '../../types.ts';
 import { clamp, hdist, lerp, v } from '../../math.ts';
 import type { CameraHint } from '../types.ts';
 import { K, RIDES, type Asterion } from '../asterion.ts';
-import { A, alongOf, PASSAGE, STEPS, wayAt } from './plan.ts';
+import { A, alongOf, PASSAGE, PIERS, STEPS, wayAt } from './plan.ts';
 
 /** Where the camera would stand. In play it only leans on the player's own view, low and wide, and in the Labyrinth it does not say where he is: that is for the ear.
  *  While Dante is on his horns, in his fist or on his neck the lens is staged: one moving shot for each, and a cut only where the story turns. */
@@ -43,8 +43,8 @@ function look(g: Asterion, at: V3): CameraHint | null {
   if (g.phase === 'cow' && g.cow.burst < 1) { const u = a?.kind === 'birth' ? a.t / 3 : 0; return { dist: lerp(6.4, 7.6, u), height: lerp(-0.4, 0, u), fov: lerp(58, 72, S(u)), look: g.world(v(g.p.x, lerp(2.5, 4, u), g.p.z)) }; }
   if (g.phase === 'fists') {
     // Not straight behind Dante but a third of a quarter turn round from it, towards the open court, so that the two of them stand side by side; and high enough to see him over a slab.
-    const big = g.stage, x = g.p.x - d.x, z = g.p.z - d.z, l = Math.hypot(x, z) || 1, s = clamp((x * -d.z + z * d.x) / l / 4, -1, 1) || 1, t = 0.6 * (Math.abs(s) < 0.4 ? Math.sign(s) * 0.4 : s), c = Math.cos(t), n = Math.sin(t);
-    return { dist: 11.2 - big * 0.4, height: 1.9, fov: 66 - big, look: g.world(v(d.x + x * c - z * n, 4.2, d.z + x * n + z * c)) };
+    const big = g.stage, x = g.p.x - d.x, z = g.p.z - d.z, l = Math.hypot(x, z) || 1, t = g.swing = swing(d, x / l, z / l, g.swing), c = Math.cos(t), n = Math.sin(t);
+    return { dist: 12.5 - big * 0.4, height: 2.4, fov: 72 - big, look: g.world(v(d.x + x * c - z * n, 0.2, d.z + x * n + z * c)) };
   }
   if (a?.kind === 'fury') return { dist: 6.8, height: -0.3, fov: 58, look: g.world(head) };
   // Wedged between him and the stone no lens can follow Dante about, so it stands off on the open side of the court, close to Dante.
@@ -62,6 +62,10 @@ function look(g: Asterion, at: V3): CameraHint | null {
   const run = g.speed > 8; return { dist: run ? 8.6 : 7.4, height: lerp(run ? 0.4 : 0.6, 3.1, heap), fov: run ? 80 : 73, look: g.world(v(g.p.x, lerp(2.8, 2, heap), g.p.z)) };
 }
 
+/** Metres the lens can go back from Dante along a way before it comes to a pier or the edge of the court. */
+const clear = (d: V3, x: number, z: number) => { const k = A.court.half - 2; let s = 11; for (const [p, q] of [[d.x, x], [d.z, z]]) if (Math.abs(q) > 0.01) s = Math.min(s, (Math.sign(q) * k - p) / q); for (const { p } of PIERS) { const a = p.x - d.x, b = p.z - d.z, t = a * x + b * z; if (t > 0 && Math.abs(a * z - b * x) < A.pier.half * 1.42 + 0.7) s = Math.min(s, t - A.pier.half - 0.7); } return Math.max(0, s); };
+/** Which way round to stand: where there is most room, and there it stays until another way is much better. */
+function swing(d: V3, x: number, z: number, now: number) { const worth = (t: number) => { const c = Math.cos(t), n = Math.sin(t); return clear(d, -(x * c - z * n), -(x * n + z * c)) - Math.abs(t) * 2.4; }; let best = now, b = worth(now) + 2; for (const t of [0.4, -0.4, 0.75, -0.75, 1.1, -1.1]) if (worth(t) > b) { b = worth(t); best = t; } return best; }
 /** The side of him on which the court is open. */
 const open = (g: Asterion) => -g.p.x * Math.cos(g.yaw) + g.p.z * Math.sin(g.yaw) < 0 ? -1 : 1;
 /** How far out from under him Dante is drawn while they fight it out: ahead of the beast, and to the beast's right, metres. For each step of `bout`. */

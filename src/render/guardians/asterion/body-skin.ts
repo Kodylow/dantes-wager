@@ -8,17 +8,22 @@ type N = any; const mx_noise_float = noise as unknown as (p: N) => N; const { ab
 /** What the shaders are told each frame. */
 export interface Told {
   time: { value: number }; /** Breath, -1 out to 1 in, times how hard. */ breath: { value: number }; /** 0 to 1: blood of others, and his own, that has dried on him. */ gore: { value: number }; /** Wet from the cow, then from sweat. */ wet: { value: number }; /** Light in each eye. */ eyeL: { value: number }; eyeR: { value: number };
-  /** What hangs on him trails behind: metres on the sculpture, in his own frame. */ lag: { value: Vector3 }; foam: { value: number };
+  /** What hangs on him trails behind: metres on the sculpture, in his own frame. */ lag: { value: Vector3 }; foam: { value: number }; /** Metres before the lens in which he is let through. */ veil: { value: number };
   /** For each wound (1 to 5): how far open, seconds since. */ open: Vector4[]; /** 1 on two legs: blood runs down his back and not to his breast. */ up: { value: number };
 }
-export const told = (): Told => ({ time: uniform(0), breath: uniform(0), gore: uniform(0), wet: uniform(1), eyeL: uniform(1), eyeR: uniform(1), lag: uniform(new Vector3()), foam: uniform(0), open: Array.from({ length: 6 }, () => new Vector4()), up: uniform(0) } as unknown as Told);
+export const told = (): Told => ({ time: uniform(0), breath: uniform(0), gore: uniform(0), wet: uniform(1), eyeL: uniform(1), eyeR: uniform(1), lag: uniform(new Vector3()), foam: uniform(0), veil: uniform(3.4), open: Array.from({ length: 6 }, () => new Vector4()), up: uniform(0) } as unknown as Told);
 /** Where each wound is on the sculpture, its half sizes, and which way it bleeds: along the arm, or to the breast on four legs. */
 export const WOUND = [null, { c: [-0.602, 0.902, -0.049], r: [0.1, 0.1, 0.075], f: [-0.58, -0.7, -0.41] }, { c: [0, 1.44, 0.215], r: [0.075, 0.1, 0.075], f: [0, -0.35, -0.94] }, { c: [0.33, 1.405, 0.02], r: [0.08, 0.062, 0.055], f: [0.49, -0.87, 0] }, { c: [-0.08, 1.535, -0.25], r: [0.05, 0.05, 0.07], f: [-0.05, -0.85, -0.5] }, { c: [0.215, 1.07, 0.02], r: [0.06, 0.055, 0.09], f: [-0.2, -0.5, -0.84] }] as const;
 
 const smooth = (a: number, b: number, x: N): N => smoothstep(a, b, x);
 export type Part = 'skin' | 'flesh' | 'horn' | 'coat' | 'hoof';
-/** One material for one share of him. `Q`: from the mesh's packed numbers to the sculpture. All patterns live on the sculpture, so they do not swim when he moves. */
+/** He goes through the lens now and then, being what he is. What is nearer to it than `veil` metres is let through in grain, so that the picture never closes on his hide. */
 export function dress(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
+  const m = made(part, src, Q, T), S = (TSL as unknown as Record<string, N>), at = S.screenCoordinate.xy, grain = S.fract(S.fract(at.x.mul(0.06711056).add(at.y.mul(0.00583715))).mul(52.9829189)), far = S.positionView.z.negate(), seen = far.greaterThan((T.veil as unknown as N).mul(grain.mul(0.45).add(0.55)));
+  m.maskNode = m.maskNode ? (m.maskNode as N).and(seen) : seen; return m;
+}
+/** One material for one share of him. `Q`: from the mesh's packed numbers to the sculpture. All patterns live on the sculpture, so they do not swim when he moves. */
+function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, side: part === 'coat' ? DoubleSide : src.side, alphaTest: 0 }), u = T as unknown as Record<keyof Told, N>, open = uniformArray(T.open, 'vec4') as N;
   const P0 = part === 'coat' ? (attribute('aRoot', 'vec4') as N).xyz : part === 'skin' || part === 'flesh' ? attribute('aWas', 'vec3') as N : (uniform(Q) as N).mul(TSL.vec4(positionGeometry, 1)).xyz, P = varying(P0) as N, plain = part === 'coat' || part === 'hoof', base = plain ? vec3(0.1) : (texture(src.map!) as N).sample(uv()), orm = plain ? vec3(0.6) : (texture(src.roughnessMap!) as N).sample(uv());
 

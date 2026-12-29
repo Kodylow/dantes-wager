@@ -183,7 +183,7 @@ class Body {
   // --- what hangs on him ----
   private hang(dt: number, gap: boolean) {
     const P = this.P, g = this.g, hump = b.setFromMatrixPosition(P.bone('Neck1').matrixWorld).applyMatrix4(this.root); if (gap || dt <= 0) { this.tip.copy(hump); this.wayL.set(0, 0, 0); this.tipV.set(0, 0, 0); } else { a.copy(hump).sub(this.tip).divideScalar(dt); if (a.length() > 40) a.set(0, 0, 0); c.copy(a).sub(this.wayL).divideScalar(dt).clampLength(0, 160); this.tipV.lerp(c, 1 - Math.exp(-dt * 25)); this.wayL.copy(a); this.tip.copy(hump); this.lag.v.addScaledVector(c.applyAxisAngle(UP, -g.yaw), -dt / S * 0.55); }
-    const L = this.lag.step(c.set(0, 0, 0), dt); L.clampLength(0, 0.075); this.T.lag.value.copy(L);
+    const L = this.lag.step(c.set(0, 0, 0), dt); L.clampLength(0, 0.075); this.T.lag.value.copy(L); { const want = g.camera?.shot ? 0.9 : 3.4; this.T.veil.value += (want - this.T.veil.value) * Math.min(1, dt * 8); }
     const tail = this.form.swell(a.set(0, 0.945, 0.19)).applyMatrix4(this.toHip).applyMatrix4(P.bone('Hips').matrixWorld).applyMatrix4(this.root), out = b.set(0, mix(0.1, -1.1, this.four), 1).normalize().transformDirection(P.bone('Hips').matrixWorld).transformDirection(this.root); this.tail.update(tail, out, this.time, dt, 0.25 + this.rage + cl(g.speed / 14) * 0.6, this.floor(tail.x, tail.z));
   }
   /** Drops from what is open, more when he is thrown about; and lather from his jaws. */
