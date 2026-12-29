@@ -29,7 +29,7 @@ class Novice implements Player {
   }
 }
 class Sprinter implements Player {
-  bot: Bot; private sim: Sim; private view: Sim; private seed: number; private hunt: string | null = null; private hunts = 0;
+  bot: Bot; private sim: Sim; private view: Sim; private seed: number; private hunt: string | null = null; private hunts = 0; private far = 0; private goal = -1;
   constructor(sim: Sim, seed: number) {
     this.sim = sim; this.seed = seed; const self = this;
     // The bot sees the real sim, minus enemies, until something bars the way.
@@ -40,21 +40,27 @@ class Sprinter implements Player {
   private get arrived() { return this.bot.i >= this.sim.level.route.length; }
   private fights() { return !!this.bot && (!!this.hunt || this.bot.stuck > 2.5 || this.arrived); }
   think() {
-    const s = this.sim; if (this.hunt && s.groupCleared(this.hunt)) this.hunt = null;
+    const s = this.sim; this.far = Math.max(this.far, this.bot.i);
+    if (this.hunt && s.groupCleared(this.hunt)) this.hunt = null;
+    // After a death the bot rejoins near its checkpoint, but only at points it already counts as passed.
+    if (s.player.state === 'dead' && this.bot.i < this.far) { this.hunt = null; this.aim(this.far); }
     if ((this.bot.stuck > 5 || this.arrived && !s.inCombat) && s.player.state === 'ground' && this.hunts < 8) this.goBack();
     const last = s.level.route.at(-1); // a fight can carry it off the last point, and the bot stops there for good
     if (last && this.arrived && !s.inCombat && s.player.state === 'ground' && hdist(last.p, s.player.p) > 1.5) { this.bot = new Bot(this.view, EXPERT, ++this.seed); this.bot.i = s.level.route.length - 1; }
     // The bot ignores a sleeping enemy, so walk up to the one being hunted.
     const P = s.player, prey = this.hunt && P.state === 'ground' ? s.enemies.find(e => e.spawn.group === this.hunt && e.state === 'idle' && hdist(e.p, P.p) < 12 && Math.abs(e.p.y - P.p.y) < 1) : undefined;
     if (prey) { const d = hdist(prey.p, P.p) || 1; return { ...NO_INPUT, mx: (prey.p.x - P.p.x) / d, mz: (prey.p.z - P.p.z) / d, attack: d < 2 && s.tick % 4 < 2 }; }
-    return { ...this.bot.think(), sprint: true };
+    const i = this.bot.i, inp = this.bot.think();
+    if (this.goal >= 0 && this.bot.i > i) { if (i > this.goal && this.hunt) this.aim(i - 1); else this.goal = -1; }
+    return { ...inp, sprint: true };
   }
-  /** Something is locked: return to the route point nearest a living enemy who holds a trigger shut. */
+  private aim(i: number) { this.bot = new Bot(this.view, EXPERT, ++this.seed); this.bot.i = i; }
+  /** Something is locked: retrace the route, point by point, towards a living enemy who holds a trigger shut. */
   private goBack() {
     const s = this.sim, held = new Set(s.level.triggers.filter(t => t.cleared && !s.fired.has(t.id)).map(t => t.cleared)), foe = s.enemies.find(e => held.has(e.spawn.group) && e.state !== 'dead' && e.state !== 'dormant'); if (!foe) return;
-    const far = this.bot.i, d = (k: number) => { const w = s.level.route[k].p; return hdist(w, foe.p) + Math.abs(w.y - foe.p.y) * 4; }; let best = 0;
-    for (let k = 0; k <= Math.min(far, s.level.route.length - 1); k++) if (d(k) < d(best)) best = k;
-    this.hunts++; this.hunt = foe.spawn.group; this.bot = new Bot(this.view, EXPERT, ++this.seed); this.bot.i = best;
+    const now = Math.min(this.bot.i, s.level.route.length - 1), d = (k: number) => { const w = s.level.route[k].p; return hdist(w, foe.p) + Math.abs(w.y - foe.p.y) * 4; }; let best = 0;
+    for (let k = 0; k <= now; k++) if (d(k) < d(best)) best = k;
+    this.hunts++; this.hunt = foe.spawn.group; this.goal = best; this.aim(Math.max(best, now - 1));
   }
 }
 class Wanderer implements Player {
