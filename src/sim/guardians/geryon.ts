@@ -213,12 +213,12 @@ export class Geryon extends Being<GeryonSpec> {
         this.s += this.v * DT; if (this.t >= G.fall) { this.to('fly'); this.tries++; P.hp = Math.max(P.hp, G.reseatHp); this.seatAt(h); h.cue('caught', P.p); } break;
       }
       case 'land': {
-        this.lean(NO_INPUT, 0); this.x *= 0.97; this.y *= 0.97; this.signs(h); const left = this.spiral + this.glide - this.s; this.v += (clamp(left / G.slow * 1.6, 0.6, G.speed[4]) - this.v) * DT * 3; this.s = Math.min(this.spiral + this.glide, this.s + this.v * DT); this.keep(); h.seat(this.seat(), this.look); this.film(0);
+        this.lean(NO_INPUT, 0); this.x *= 0.97; this.y *= 0.97; this.signs(h); const left = this.spiral + this.glide - this.s; this.v += (clamp(left / G.slow * 1.6, 0.6, G.speed[4]) - this.v) * DT * 3; this.s = Math.min(this.spiral + this.glide, this.s + this.v * DT); this.track(); h.seat(this.seat(), this.look); this.film(0);
         if (left < 0.12) { h.release(); h.place(this.spec.land, this.endYaw); P.state = 'ground'; h.cue('setdown', this.spec.land); this.win(); }
         break;
       }
       // "He sped away as arrow from the string" (17.136).
-      case 'won': if (this.t > G.settle && this.t < 9) { if (this.t - DT <= G.settle) h.cue('away', this.spine(0)); this.s += (4 + (this.t - G.settle) ** 2 * 30) * DT; this.keep(); } this.face.x *= 0.95; this.face.y *= 0.95; this.sting.x *= 0.95; this.sting.y *= 0.95; break;
+      case 'won': if (this.t > G.settle && this.t < 9) { if (this.t - DT <= G.settle) h.cue('away', this.spine(0)); this.s += (4 + (this.t - G.settle) ** 2 * 30) * DT; this.track(); } this.face.x *= 0.95; this.face.y *= 0.95; this.sting.x *= 0.95; this.sting.y *= 0.95; break;
     }
   }
   private begin(s: number) { this.s = s; this.x = this.y = this.dx = this.dy = this.leanX = this.leanY = 0; this.grip = 1; this.held = 0; this.stall = this.stoop = this.hidden = this.strike = 0; this.face = v(); this.sting = v(); this.log = [{ s: s - 60, x: 0, y: 0 }, { s, x: 0, y: 0 }]; this.next = this.obstacles.findIndex(o => o.s > s); if (this.next < 0) this.next = this.obstacles.length; this.obstacles.forEach((o, i) => { o.passed = i < this.next; }); this.trueFor = 0; this.v = G.speed[Math.min(4, this.circle)]; this.jolt = 9; }
@@ -231,7 +231,7 @@ export class Geryon extends Being<GeryonSpec> {
     this.dx += (this.leanX * G.vx - this.dx) * b; this.dy += (this.leanY * G.vy - this.dy) * b; this.x += this.dx * DT; this.y += this.dy * DT;
     if (Math.abs(this.x) > G.tubeX) { this.x = Math.sign(this.x) * G.tubeX; this.dx = 0; } if (Math.abs(this.y) > G.tubeY) { this.y = Math.sign(this.y) * G.tubeY; this.dy = 0; }
   }
-  private keep() { this.log.push({ s: this.s, x: this.x, y: this.y }); while (this.log.length > 2 && this.log[1].s < this.s - 34) this.log.shift(); }
+  private track() { this.log.push({ s: this.s, x: this.x, y: this.y }); while (this.log.length > 2 && this.log[1].s < this.s - 34) this.log.shift(); }
   private fly(h: Host, inp: Input) {
     const tau = Math.PI * 2 * this.spec.radius, turn = this.s / tau, P = h.player; this.afloat = Math.min(1, this.afloat + DT / G.join); this.holding = inp.parry;
     // Wounds do not close in this wind; only a circle finished gives breath back.
@@ -250,7 +250,7 @@ export class Geryon extends Being<GeryonSpec> {
     if (tired) this.grip -= G.tireLoss * DT; else if (inStoop && !this.holding) this.grip -= G.gripLoss * DT * clamp(this.stoop * 1.4, 0, 1); else this.grip = Math.min(1, this.grip + (this.holding ? G.gripHeld : G.gripBack) * DT);
     if (this.grip < 0.5 && was >= 0.5) h.cue('slip', P.p);
     this.lean(inp, this.holding ? G.holdLean : 1);
-    const s0 = this.s; this.s += this.v * DT; this.keep(); this.signs(h);
+    const s0 = this.s; this.s += this.v * DT; this.track(); this.signs(h);
     if ((this.stroke += DT * (1 - this.stoop)) > 1.5) { this.stroke = 0; h.cue('stroke', this.spine(0)); }
     // What he meets.
     const o = this.obstacles[this.next];
@@ -287,6 +287,10 @@ export class Geryon extends Being<GeryonSpec> {
     const flying = this.afloat, ahead = flying > 0 ? this.tube(this.s + 15 + this.stoop * 4, this.x * 0.75 + 3.2, this.y * 0.8 + 1.4) : local(this.spine(0), this.yaw, 0, 1.4, -12), e = clamp(this.state === 'mount' ? this.t / G.mount : 1, 0, 1);
     this.camera = { dist: lerp(5, lerp(10.4, 8.2, this.stoop), e), height: lerp(0, lerp(1.6, 6.5, this.stoop), e), fov: lerp(62, lerp(72, 88, this.stoop) + this.stall * -5, e), roll: k * (0.05 - this.leanX * 0.1 + (this.jolt < 0.5 ? Math.sin(this.jolt * 40) * 0.05 * (1 - this.jolt * 2) : 0) + this.stoop * Math.sin(this.clock * 9) * 0.012), look: ahead };
   }
+  /** No save is made in the air. */
+  override keep() { return this.won ? { won: true } : this.state === 'rest' ? {} : null; }
+  /** Long gone. */
+  override restore(_h: Host, was: Record<string, unknown>) { if (!was.won) return; this.solids = []; this.s = this.spiral + this.glide + 9000; this.win(); this.t = 99; }
   override reset(h: Host) {
     if (this.state === 'rest') return; this.tries++;
     if (this.state === 'mount' || this.state === 'shove') { this.lay(); this.to('rest'); this.camera = null; return; }

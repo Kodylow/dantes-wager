@@ -114,6 +114,13 @@ export class Guardians implements Host {
     for (const g of this.all) { const s = g.spec; if (this.awake.has(g) && !g.won && s.wake && !this.has(s.wake)) { this.cur = g; g.reset(this); this.awake.delete(g); this.flags.delete(`${s.id}.awake`); } }
     for (const f of this.flags) this.sim.fired.add(f);
   }
+  /** What to write down of each, or null while one of them is in the middle of something that cannot be. */
+  keep(): Record<string, object> | null { const out: Record<string, object> = {}; for (const g of this.all) if (this.awake.has(g)) { const x = g.keep(this); if (!x) return null; if (g.won || Object.keys(x).length) out[g.spec.id] = x; } return out; }
+  /** Just after the sim has gone back to a checkpoint from another day. One not yet beaten sleeps until what woke him wakes him again. */
+  restore(was: Record<string, unknown>) {
+    for (const g of this.all) { const x = was[g.spec.id]; if (!x || typeof x !== 'object') continue; this.cur = g; this.awake.add(g); this.flag(`${g.spec.id}.awake`); g.restore(this, x as Record<string, unknown>); if (g.won) this.flag(`${g.spec.id}.won`); }
+    this.rebuild(); this.last = this.sim.time;
+  }
   /** An arm or a body that has come down where Dante stands pushes him aside: out by the nearest side that is free and has a floor. */
   private shove() {
     const P = this.player, up = T.step + 0.1; if (this.seated || P.move || P.state === 'dead' || P.state === 'climb' || P.state === 'dive' || !this.world.blocked(P.p.x, P.p.y + up, P.p.z, 0.1, 1)) return;

@@ -1,11 +1,11 @@
 {
  "sources": [
   {
-   "title": "Demon Warrior & Axes of Agony",
-   "author": "Pebegou",
-   "url": "https://sketchfab.com/3d-models/600fabed95e74d0ab17c2900f6df92da",
-   "licence": "CC-BY-4.0"
+   "title": "Demon with a dog's head",
+   "author": "Inferno",
+   "url": "tools/assets/grown.py",
+   "licence": "ours"
   }
  ],
- "changes": "Thinned, recoloured, its eye lens removed, bound to our skeleton."
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed, thinned, worn and bound to our skeleton by our own code."
 }

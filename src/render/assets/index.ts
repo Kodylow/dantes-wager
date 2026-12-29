@@ -12,26 +12,31 @@ import { Springs } from './springs.ts';
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
 export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
-export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan' | 'throng' | 'charon' | 'farinata' | 'ciacco' | 'phlegyas' | 'lovers' | 'cavalcante' | 'bertran' | 'bertran-head' | 'shade-mid' | 'shade-dot';
+export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan' | 'throng' | 'charon' | 'farinata' | 'ciacco' | 'phlegyas' | 'lovers' | 'cavalcante' | 'bertran' | 'bertran-head' | 'horned' | 'boar' | 'dog' | 'shade-mid' | 'shade-dot';
+/** The Malebranche, grown for us (tools/assets/grown.py). Where a level brings them, they stand in for its armoured dead. */
+export const DEVILS = ['horned', 'boar', 'dog'] as const satisfies readonly CreatureId[];
+/** Foes in the ditches who are sinners and not their keepers, by the start of their names: Vanni Fucci, the thieves, those cut in two, the falsifiers. They stay men. */
+export const SINNERS = /^(fucci|thief|half|false)\d/;
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
 export const CAST: Record<string, CreatureId[]> = {
   heresy: ['farinata', 'cavalcante'],
   violence: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'centaur', 'fiend', 'fiend-far'],
-  slaughter: ['fiend', 'fiend-far'],
+  slaughter: ['fiend', 'fiend-far', ...DEVILS],
+  arena: [...DEVILS],
   wood: ['leopard', 'lion', 'wolf'],
   styx: ['fiend', 'fiend-far', 'phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
   gluttony: ['ciacco', 'fiend', 'fiend-far', 'shade-far', 'shade-mid', 'shade-dot'],
   lust: ['lovers', 'shade-far', 'shade-mid', 'shade-dot'],
   limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'],
   gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'],
-  malebolge: ['bertran', 'bertran-head', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
+  malebolge: [...DEVILS, 'bertran', 'bertran-head', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
   avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'],
   cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot'],
 };
 /** Virgil goes with him through all of Hell. */
 const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
 /** Whose clips a creature moves with, where it is not its own name. */
-const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe' | 'cleaver';
@@ -49,7 +54,7 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'umbra', 'brute', 'finish'];
+const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'umbra', 'brute', 'finish'];
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
