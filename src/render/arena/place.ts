@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
 
 import { split } from '../split.ts';
+import { fetchScratches, scratches, worn } from '../skins/wear.ts';
 /*
  * The court of Dis. Geometry and textures are CC0 scans from Poly Haven, assembled by tools/places/arena.py, which also bakes every
  * bounce of light after the first. The first strike of the sun and of the fires is cast live, so whoever moves through it throws a shadow.
@@ -43,7 +44,7 @@ export function fetchPlace(progress: (share: number) => void = () => {}): Promis
     const thin = new Map<string, Uint32Array>(); jobs.push(late(fetch(`${DIR}thin.bin`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(async b => { await MeshoptDecoder.ready; for (let o = 0, k = 0; o < b.byteLength; k++) { const [n, size] = new Uint32Array(b, o, 2) as unknown as [number, number], to = new Uint32Array(n); MeshoptDecoder.decodeGltfBuffer(new Uint8Array(to.buffer), n, 4, new Uint8Array(b, o + 8, size), 'TRIANGLES'); thin.set(THIN[k]!, to); o += 8 + Math.ceil(size / 4) * 4; } }, e => console.error('the thinner stones could not be fetched', e)).then(step));
     jobs.push(late(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}arena.glb`)).then(g => { scene = g.scene; }, e => console.error('the court could not be fetched', e)).then(step));
     for (const n of SRGB) { get(`${n}-c`, true, true, [110, 105, 105]); get(`${n}-n`, false, true, [128, 128, 217]); } for (const n of BAKED) { get(`${n}-lm`, false, false, [60, 60, 70]); get(`${n}-fire`, false, false, [60, 60, 60]); }
-    await Promise.all(jobs); if (!scene) fetched = null; return { scene, shade, thin, tex: (n: string) => got.get(n)!, all: [...got.values()] };
+    await Promise.all([...jobs, fetchScratches()]); if (!scene) fetched = null; return { scene, shade, thin, tex: (n: string) => got.get(n)!, all: [...got.values()] };
   })();
 }
 export class Place {
@@ -82,26 +83,28 @@ export class Place {
   /** One material: scanned colour, slopes and roughness, the baked light, and a reflection of the court that the baked light dims where little reaches. */
   private dress(m: MeshStandardNodeMaterial, L: Look, atlas: string | undefined, live: Light[], tex: (n: string) => Texture) {
     const c = tex(`${L.map}-c`), n = tex(`${L.map}-n`), cold = atlas ? tex(`${atlas}-lm`) : null, fire = atlas ? tex(`${atlas}-fire`) : null, ac = tex('ash-c'), an = tex('ash-n');
-    const p = uv().div(L.scale), tint = vec3(...(L.tint ?? [1, 1, 1])), nr = texture(n, p), w = positionWorld;
-    let base = texture(c, p).rgb.mul(tint), slope = nr.xy.mul(2).sub(1).mul(L.bump ?? 1), rough = nr.z;
+    const p = uv().div(L.scale), hue = texture(c, p), tint = vec3(...(L.tint ?? [1, 1, 1])), nr = texture(n, p), w = positionWorld;
+    let base = hue.rgb.mul(tint), slope = nr.xy.mul(2).sub(1).mul(L.bump ?? 1), rough = nr.z;
     // Large, slow change across every surface breaks the repeat of the tile: soot climbing from below, paler where weather has washed it.
     const slow = texture(this.clouds.texture, w.xz.add(w.y.mul(vec2(1.1, 0.7))).div(2 * WIDE).add(0.5)).z;
     base = base.mul(slow.mul(0.45).add(0.95)); 
+    // Wear first, then what has since fallen on it: ash and water lie over rubbed stone as over any other.
+    const fresh = scratches(uv()), used = worn(base, rough, float(L.metal ?? 0), { mark: hue.a, slow: slow.mul(0.5).add(0.5), metal: !!L.metal, rubbed: L.map === 'queen' ? 0.45 : 0.85, dirt: 0.8 }); base = used.base; rough = used.rough.add(fresh.rough.mul(L.metal ? 0.3 : 0.14)); slope = slope.add(fresh.slope.mul(L.metal ? 0.4 : 0.1)); let open = used.open;
     if (L.floor) {
-      const q = w.xz, cloud = texture(this.clouds.texture, q.div(2 * WIDE).add(0.5)), heap = cloud.x, edge = smoothstep(9.5, 14.5, max(q.x.abs(), q.y.abs())), dust = smoothstep(0.02, 0.42, heap.add(edge.mul(0.55)).add(luminance(texture(c, p).rgb).oneMinus().sub(0.72).mul(1.1))), t = q.div(2.4), a = texture(an, t);
+      const q = w.xz, cloud = texture(this.clouds.texture, q.div(2 * WIDE).add(0.5)), heap = cloud.x, edge = smoothstep(9.5, 14.5, max(q.x.abs(), q.y.abs())), dust = smoothstep(0.02, 0.42, heap.add(edge.mul(0.55)).add(luminance(hue.rgb).oneMinus().sub(0.72).mul(1.1))), t = q.div(2.4), a = texture(an, t);
       base = mix(base, texture(ac, t).rgb.mul(vec3(0.5, 0.47, 0.48)), dust.mul(0.92)); slope = mix(slope, a.xy.mul(2).sub(1).mul(1.3), dust); rough = mix(rough, a.z, dust);
       // Standing water, black as the marsh it seeped from, lies where the floor sinks and the joints drain to it.
       const pool = smoothstep(0.1, 0.24, cloud.y.sub(edge.mul(0.5)).sub(dust.mul(0.12))), damp = smoothstep(-0.12, 0.2, cloud.y);
-      base = base.mul(mix(1, 0.5, damp)).mul(mix(1, 0.55, pool)); slope = slope.mul(mix(1, 0.05, pool)); rough = mix(rough.mul(mix(1, 0.62, damp)), 0.05, pool);
+      base = base.mul(mix(1, 0.5, damp)).mul(mix(1, 0.55, pool)); slope = slope.mul(mix(1, 0.05, pool)); rough = mix(rough.mul(mix(1, 0.62, damp)), 0.05, pool); open = mix(open, 1, max(dust, pool));
     }
     const bn = vec3(slope, sqrt(float(1).sub(dot(slope, slope).min(0.95)))).normalize(), N0 = normalMap(bn.mul(0.5).add(0.5));
-    m.colorNode = base; m.normalNode = N0; m.roughnessNode = clamp(rough, 0.2, 1); /* Still water mirrors the court sharply below, but not the lamps, which would stand in it as white discs. */ m.envNode = vec3(0); m.metalnessNode = float(L.metal ?? 0); m.lightsNode = lights(live); m.side = L.map === 'gate' ? DoubleSide : 0; m.shadowSide = DoubleSide;
+    m.colorNode = base; m.normalNode = N0; m.roughnessNode = clamp(rough, 0.2, 1); /* Still water mirrors the court sharply below, but not the lamps, which would stand in it as white discs. */ m.envNode = vec3(0); m.metalnessNode = used.metal; m.lightsNode = lights(live); m.side = L.map === 'gate' ? DoubleSide : 0; m.shadowSide = DoubleSide;
     const B = atlas ? null : attribute('color', 'vec4'), lc = cold ? texture(cold, uv(1)).rgb : B.rgb, lf = fire ? texture(fire, uv(1)).r : B.a;
-    const flick = this.flicker[0].add(this.flicker[1]).mul(0.5), chill = lc.mul(lc).mul(COLD), glow = color(WARM).mul(lf.mul(lf).mul(FIRE)).mul(flick), sum = chill.add(glow);
+    const flick = this.flicker[0].add(this.flicker[1]).mul(0.5), chill = lc.mul(lc).mul(COLD), glow = color(WARM).mul(lf.mul(lf).mul(FIRE)).mul(flick), sum = chill.add(glow).mul(open);
     // Reflections come from one capture at the middle of the court, corrected for where the walls stand.
     const V = normalize(w.sub(cameraPosition)), Nw = normalize(cameraViewMatrix.transpose().mul(vec4(normalView, 0)).xyz), Rr = reflect(V, Nw), box = vec3(14.6, 9, 14.6), k1 = box.mul(Rr.sign()).sub(w.sub(vec3(0, 2.6, 1))).div(Rr), hit = k1.x.min(k1.y).min(k1.z).max(0), dirn = w.add(Rr.mul(hit)).sub(vec3(0, 2.6, 1));
-    const f0 = mix(vec3(0.04), base, L.metal ?? 0), fres = f0.add(vec3(1).sub(f0).max(0).mul(pow(float(1).sub(dot(Nw, V.negate()).max(0)), 5)).mul(float(1).sub(rough.mul(0.85)))), open = clamp(luminance(sum).mul(9), 0.15, 1);
-    m.emissiveNode = (base.mul(float(1).sub(L.metal ?? 0)).mul(sum).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(open))); m.needsUpdate = true;
+    const f0 = mix(vec3(0.04), base, used.metal), fres = f0.add(vec3(1).sub(f0).max(0).mul(pow(float(1).sub(dot(Nw, V.negate()).max(0)), 5)).mul(float(1).sub(rough.mul(0.85)))), seen = clamp(luminance(sum).mul(9), 0.15, 1).mul(open);
+    m.emissiveNode = (base.mul(used.metal.oneMinus()).mul(sum).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(seen))); m.needsUpdate = true;
   }
   /** Fire in the bowls: crossed cards whose shape is cut out of rising noise. A stand-in until the simulated fire is ready. */
   /** What burns in the bowls. The elements draw it, and in a level where the bowls are springs it sinks as fire is taken and dies when put out. */

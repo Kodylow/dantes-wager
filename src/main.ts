@@ -17,7 +17,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () 
 function show() {
   ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.still = still(); g.audio.setVolume?.(prefs.volume);
   // The image keeps its heartbeat still when the system asks for it; carry the in-game switch across too.
-  const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still();
+  const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still(); if (g.post) g.post.sweep = !still();
 }
 let reaching = !test && !q.has('level'); const load = g.load.bind(g);
 g.load = async (id, seed) => { await load(id, seed); if (reaching) { const n = ORDER.indexOf(id); if (n > prefs.reached) { prefs.reached = n; savePrefs(prefs); } } show(); };

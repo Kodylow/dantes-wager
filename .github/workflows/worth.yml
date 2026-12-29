@@ -1,0 +1,31 @@
+# What the parts of the picture in src/render/without.ts look like and cost on a real graphics card (see card.yml). To ask for it, put the label "worth" on a pull request, or "worth gate:20 dis:10" for other moments.
+name: Worth
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: worth-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  PLAYWRIGHT: "1.63.0"
+jobs:
+  worth:
+    if: ${{ github.event.label.name == 'worth' || startsWith(github.event.label.name, 'worth ') }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: |
+          at=$(tr ' ' , <<< "${LABEL#worth}"); at=${at#,}; INFERNO_CARD=1 node tools/worth.mjs --time --turn 0.05 --w 1920 --at "${at:-slaughter:12}" --out shots/worth
+        env: { LABEL: "${{ github.event.label.name }}" }
+      - run: cat shots/worth/worth.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: worth, path: shots/worth, retention-days: 7, if-no-files-found: ignore }

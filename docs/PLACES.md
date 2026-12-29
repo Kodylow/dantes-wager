@@ -19,6 +19,15 @@ Nine scans in `public/assets/skins` (rock, masonry, earth, sand, bark, marble, i
 
 It keeps your colours and lays the scan's light and dark, relief and roughness over them. `size` is metres a tile, `deep` how much of the colour, `strong` how much relief, `travels: true` for a mesh that moves or is instanced (it reads object space). `tools/places/skins.py` makes the files.
 
+## Wear: rubbed edges, dirt in the hollows, fine scratches
+`src/render/skins/wear.ts`. Everything that uses `skin()` or `overlay()` has it already; `worn` and `dirt` (0 to 1) in `overlay`'s options turn it down.
+- **Where it comes from.** `tools/places/wear.py <folder>` reads each scan's relief and writes into the fourth channel of its colour what stands proud and what lies low (128 low, 191 level, 255 proud). It costs no further read. Run it last, on freshly packed pictures.
+- **In a material of your own:** `worn(base, rough, metal, { mark, slow, metal, shape })` returns colour, roughness, metal and `open`. `mark` is that fourth channel, `slow` any noise that changes over metres. Multiply baked light and reflections by `open`. Do this before water, ash or snow, which lie over rubbed stone as over any other.
+- **On the shape itself:** one vertex attribute, `wear`, four normalised bytes: x a sharp edge, y a deep hollow, z how much open air it sees, the last free. Bake it in Blender, or call `bakeWear(geometry)` once at load for things built in code (it needs a bevel to find an edge). Then `shaped: true` in `overlay`, or `shape: baked()` in `worn`.
+- **`scratches(uv in metres)`** gives a slope and a change of roughness that fade out eight metres away. One read. Iron takes it best; keep it faint on stone.
+
+Contact shadows, motion blur and the soft distance are in the shared picture (`post/ao.ts`, `post/lens.ts`) and need nothing from a level. `?without=wear,contact,blur,depth` leaves parts out; `node tools/worth.mjs` photographs and times them, and so does the label `worth` on a pull request.
+
 ## Ground and mist
 - `src/render/ground/` heaps dirt against every wall that stands on a floor and strews stones, from the collision alone, so a level gets it without asking. Colours and amounts for each circle are the `KINDS` table in its `index.ts`. Decks, plates and flesh stay bare; so does whatever moves.
 - `src/render/post/mist.ts` lays mist on the floor the traveller stands on. It follows the level's `fogDensity`.
