@@ -80,6 +80,7 @@ def apart(me, pts, w, names, J):
     sets = [([x for x in names if x.startswith(('Hips', 'Spine', 'Chest', 'Neck', 'Head'))], limb(J['Hips'], J['Neck2'], .17 * J['Neck1'][2] / 1.5))]
     for s in ('Left', 'Right'): sets += [([x for x in names if x.startswith(s) and not any(y in x for y in ('Leg', 'Shin', 'Foot', 'Toe', 'Shoulder'))], limb(J[s + 'ForeArm'], J[s + 'Hand'], .09)), ([s + x for x in ('Leg', 'Shin', 'Foot', 'ToeBase')], limb(J[s + 'Shin'], J[s + 'Foot'], .1))]
     for own, seed in sets:
+        if not len(seed): out[:, [names.index(x) for x in own]] = 0; continue   # a figure cut off at the waist has no shins
         far = dijkstra(G, directed=False, indices=seed, min_only=True); near, _ = cKDTree(P[seed]).query(P); ok = np.clip(((near * 1.55 + .09) - far) / .04, 0, 1)[inv]
         for x in own: out[:, names.index(x)] *= ok
     for s, k in (('Left', 1), ('Right', -1)):
