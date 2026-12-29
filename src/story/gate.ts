@@ -1,4 +1,5 @@
 import type { Cast, Line, Scene, Shot } from './types.ts';
+import { STOPS } from '../levels/gate/barge.ts';
 import { v } from '../sim/math.ts';
 
 /** Canto III, in the poem's order except where the player's own act stands between two lines. */
@@ -34,6 +35,12 @@ const refusal: Shot[] = [
   { dur: 6, from: v(-60, -9.6, -146), to: v(-61, -9.4, -148), look: v(-52, -9, -137), fov: 36, line: L('Dante', 64, 64, 'These miscreants, who never were alive,') },
 ];
 
+/** The hard secret of the wheels. They have no faces to show, and no line of their own: Virgil names them, and that is all they get. */
+const choir: Shot[] = [
+  { dur: 7, from: v(-271.5, -15.4, -64.5), to: v(-270, -15.8, -64), look: v(-265.5, -16.6, -58.5), fov: 44, line: L('Virgil', 37, 38, 'Commingled are they with that caitiff choir\nOf Angels, who have not rebellious been,'), cast: [{ who: 'dante', p: v(-265.6, -18, -61.6), yaw: Math.PI }] },
+  { dur: 8, from: v(-262.5, -14.6, -67), to: v(-256, -9, -80), look: v(-266.4, -16.6, -59), fov: 50, line: L('Virgil', 39, 39, 'Nor faithful were to God, but were for self.'), cast: [{ who: 'dante', p: v(-265.6, -18, -61.6), yaw: Math.PI }] },
+];
+
 const charon: Shot[] = [
   { dur: 6, from: v(-84, -40, -258), to: v(-88, -38.6, -262), look: v(-122, -48, -302), lookTo: v(-116, -50, -304), fov: 56, line: L('Dante', 71, 71, 'People I saw on a great river’s bank;') },
   { dur: 8, from: v(-56.4, -16.6, -291), to: v(-57, -17, -293), look: v(-60, -30, -345), lookTo: v(-60, -40, -360), fov: 42, line: L('Dante', 82, 83, 'And lo! towards us coming in a boat\nAn old man, hoary with the hair of eld,'), cast: pair(-60, -20, -298) },
@@ -44,20 +51,23 @@ const charon: Shot[] = [
   { dur: 9, from: v(-112, -46.4, -311), to: v(-104, -47, -313), look: v(-96, -46.6, -301), lookTo: v(-88, -47.6, -303), fov: 46, line: L('Dante', 112, 114, 'As in the autumn-time the leaves fall off,\nFirst one and then another, till the branch\nUnto the earth surrenders all its spoils;') },
 ];
 
-const D = v(-60, -39, -374.4), V = v(-58.6, -39, -375.6);
+/** Everything here happens aboard, at the end of the crossing: places are given as if the barge were at its berth. */
+const a = (x: number, y: number, z: number) => v(x, y, z + STOPS[3]);
+const D = a(-60, -39, -374.4), V = a(-58.6, -39, -375.6);
 const swoon: Shot[] = [
-  { dur: 9, from: v(-55.6, -36.2, -366.4), to: v(-56.6, -36.4, -368), look: v(-60, -36.2, -384), fov: 58, line: L('Virgil', 94, 96, 'Vex thee not, Charon;\nIt is so willed there where is power to do\nThat which is willed; and farther question not.'), cast: [{ who: 'dante', p: D, yaw: 0 }, { who: 'virgil', p: V, yaw: 0.2, pose: 'point' }] },
-  { dur: 7, from: v(-58, -30, -364), to: v(-57, -29.5, -360), look: v(-60, -32.5, -384), fov: 44, line: L('Dante', 97, 99, 'Thereat were quieted the fleecy cheeks\nOf him the ferryman of the livid fen,\nWho round about his eyes had wheels of flame.') },
+  { dur: 9, from: a(-55.6, -36.2, -366.4), to: a(-56.6, -36.4, -368), look: a(-60, -36.2, -384), fov: 58, line: L('Virgil', 94, 96, 'Vex thee not, Charon;\nIt is so willed there where is power to do\nThat which is willed; and farther question not.'), cast: [{ who: 'dante', p: D, yaw: 0 }, { who: 'virgil', p: V, yaw: 0.2, pose: 'point' }] },
+  { dur: 7, from: a(-58, -30, -364), to: a(-57, -29.5, -360), look: a(-60, -32.5, -384), fov: 44, line: L('Dante', 97, 99, 'Thereat were quieted the fleecy cheeks\nOf him the ferryman of the livid fen,\nWho round about his eyes had wheels of flame.') },
   // From here the camera stands off the port side; the dressing reads that and lets the light in.
-  { dur: 6, from: v(-92, -44, -340), to: v(-95, -43, -338), look: v(-60, -42, -366), fov: 54, line: L('Dante', 130, 131, 'This being finished, all the dusk champaign\nTrembled so violently,') },
-  { dur: 8, from: v(-104, -47, -330), to: v(-112, -40, -318), look: v(-56, -38, -384), fov: 56, line: L('Dante', 133, 134, 'The land of tears gave forth a blast of wind,\nAnd fulminated a vermilion light,'), cast: [{ who: 'dante', p: D, yaw: 0 }, { who: 'virgil', p: V, yaw: 0 }] },
-  { dur: 7, from: v(-62, -35, -370.6), to: v(-61, -30, -370), look: v(-60, -39, -374.6), fov: 44, line: L('Dante', 136, 136, 'And as a man whom sleep hath seized I fell.'), cast: [{ who: 'dante', p: D, yaw: 0, pose: 'fallen' }] },
+  { dur: 6, from: a(-92, -44, -340), to: a(-95, -43, -338), look: a(-60, -42, -366), fov: 54, line: L('Dante', 130, 131, 'This being finished, all the dusk champaign\nTrembled so violently,') },
+  { dur: 8, from: a(-104, -47, -330), to: a(-112, -40, -318), look: a(-56, -38, -384), fov: 56, line: L('Dante', 133, 134, 'The land of tears gave forth a blast of wind,\nAnd fulminated a vermilion light,'), cast: [{ who: 'dante', p: D, yaw: 0 }, { who: 'virgil', p: V, yaw: 0 }] },
+  { dur: 7, from: a(-62, -35, -370.6), to: a(-61, -30, -370), look: a(-60, -39, -374.6), fov: 44, line: L('Dante', 136, 136, 'And as a man whom sleep hath seized I fell.'), cast: [{ who: 'dante', p: D, yaw: 0, pose: 'fallen' }] },
 ];
 
 const scenes: Scene[] = [
   { id: 'gate.inscription', canto: 'Canto III, 1–21', teach: { point: 'The Gate says who made it: justice, power, wisdom and love. Hell has no hope in it because hope is what orders a life towards God.', source: LUKEWARM }, shots: inscription },
   { id: 'gate.neutrals', canto: 'Canto III, 22–57', teach: { point: 'They would not choose, so neither Heaven nor Hell will have them, and now they can never stop running after a sign that means nothing.', source: LUKEWARM }, shots: neutrals },
   { id: 'gate.refusal', canto: 'Canto III, 58–64', teach: { point: 'Refusing to choose is a choice. The poem leaves him unnamed, so we do too.', source: 'Inferno 3.58–64' }, shots: refusal },
+  { id: 'gate.choir', canto: 'Canto III, 37–39', teach: { point: 'Among the runners are angels who took neither side. Standing aside from God and from his enemies, they stood for themselves.', source: 'Inferno 3.37–39' }, shots: choir },
   { id: 'gate.charon', canto: 'Canto III, 71–117', teach: { point: 'The damned press to cross: “their fear is turned into desire” (3.126). Dante is told he does not belong among them.', source: 'Inferno 3.82–129' }, shots: charon },
   { id: 'gate.swoon', canto: 'Canto III, 94–136', teach: { point: 'Charon is not beaten; he is told whose will it is. Dante does not walk into Hell by his own strength.', source: 'Inferno 3.94–136' }, shots: swoon },
 ];

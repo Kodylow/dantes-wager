@@ -21,6 +21,8 @@ import { Bot } from './bot/bot.ts';
 
 /** What the player has answered in earlier circles, by scene. */
 const recall = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem('inferno.choices') ?? '{}'); } catch { return {}; } };
+/** From one heading to another, the short way. */
+const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
@@ -38,27 +40,35 @@ export class Game {
   private opening = false;
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
-    this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0;
+    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim, this.r); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
+    this.stage.renderer = this.r;
+    this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.was.clear(); this.yaw = l.yaw; this.bot = null; this.acc = 0;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
     this.rail.snap(this.sim.player.p, l.yaw); this.prev.copy(this.sim.player.p as Vector3); try { if (l.id !== 'gym') localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
+  }
+  /** Where every body stood a tick ago, so screens faster than the sim see them glide and not step. */
+  private was = new Map<string, { x: number; y: number; z: number; yaw: number }>();
+  private yaw = 0;
+  private remember() {
+    this.yaw = this.sim.player.yaw;
+    for (const e of this.sim.enemies) { let w = this.was.get(e.id); if (!w) this.was.set(e.id, w = { x: 0, y: 0, z: 0, yaw: 0 }); w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; }
   }
   /** One display frame. */
   frame(dt: number) {
     if (this.opening || !this.sim) return;
     dt = Math.min(dt, 0.1); const s = this.sim, film = this.director; this.r.info.reset();
-    if (!this.paused) {
+    if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
         this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.acc += dt;
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, dt), look: this.rail.yaw };
-        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); } } for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
+        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); this.remember(); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); } } for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
       }
     }
     const k = this.acc / DT, p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
-    this.me.root.position.copy(p); this.me.root.rotation.y = s.player.yaw; this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
-    for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); g.root.position.set(e.p.x, e.p.y, e.p.z); g.root.rotation.y = e.yaw; g.enemy?.(e, dt); }
+    this.me.root.position.copy(p); this.me.root.rotation.y = turn(this.yaw, s.player.yaw, s.cutscene ? 1 : k); this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); const w = this.was.get(e.id), b = !w || s.cutscene || Math.hypot(w.x - e.p.x, w.y - e.p.y, w.z - e.p.z) > 1.5 ? 1 : k; g.root.position.set(e.p.x, e.p.y, e.p.z); if (w) { g.root.position.lerpVectors(w, g.root.position, b); g.root.rotation.y = turn(w.yaw, e.yaw, b); } else g.root.rotation.y = e.yaw; g.enemy?.(e, dt); }
     if (!s.cutscene) this.rail.follow(s, p, dt);
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.post.render(s, dt);
   }

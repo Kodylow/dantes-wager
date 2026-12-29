@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import lust from '../../src/levels/lust.ts';
+import { ISLES, on, STREAMS, gale } from '../../src/levels/lust/gale.ts';
 import { SECRET } from '../../src/levels/lust/rim.ts';
 import { SUMMIT } from '../../src/levels/lust/plan.ts';
+import { Air } from '../../src/sim/flight.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
 import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
@@ -83,5 +85,28 @@ describe('lust', () => {
     const s = new Sim({ ...lust, spawn: { x: e.p.x, y: g.c.y + g.h.y, z: g.c.z + g.h.z - 0.5 }, enemies: [e], hazards: [], triggers: [] }, 1); let hit = 0;
     for (let i = 0; i < 60 * 20 && !hit; i++) for (const q of s.step({ ...NO_INPUT, attack: !!s.takedown() })) if (q.t === 'takedown') hit++;
     for (let i = 0; i < 90; i++) s.step(NO_INPUT); expect(hit).toBe(1); expect(s.enemies[0].state).toBe('dead'); expect(s.player.p.y).toBeCloseTo(e.p.y, 1); expect(s.deaths).toBe(0);
+  });
+  // The storm from inside.
+  const near = (p: RoutePoint['p']) => ({ ...p, y: p.y - 0.9 }), thread = STREAMS.find(q => q.id === 'thread')!.path, three = ['dido', 'cleopatra', 'helen'] as const;
+  it('opens the way up only when all three have been freed, in any order', () => {
+    for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+      const s = new Sim({ ...lust, spawn: on(ISLES.dido, 3), triggers: lust.triggers.filter(t => /^(free|keepers)/.test(t.id)), hazards: [] }, 1);
+      for (const [n, k] of order.entries()) { for (const e of s.enemies) if ((e.spawn.group === 'gate' ? 'helen' : e.spawn.group) === three[k]) { e.hp = 0; e.state = 'dead'; } for (let i = 0; i < 150; i++) { s.player.hp = 100; s.step(NO_INPUT); } expect(s.isOn('ascent'), `${order} after ${n + 1}`).toBe(n === 2); expect(s.isOn('heart')).toBe(n === 2); }
+    }
+  });
+  it('takes whoever jumps at the inner edge of a stone, and carries them on', () => {
+    for (const id of three) { const s = new Sim({ ...lust, spawn: on(ISLES[id], 1), enemies: [], triggers: [], hazards: [] }, 1), a = ISLES[id].deg * Math.PI / 180; for (let i = 0; i < 40; i++) s.step(NO_INPUT); for (let i = 0; i < 60; i++) s.step({ ...NO_INPUT, mx: -Math.sin(a), mz: -Math.cos(a), jump: i < 4 }); expect(s.player.state, id).toBe('fly'); expect(s.player.stream).toBe('gale'); }
+  });
+  it('lets a flier who only leans go round the ring without a wound', () => {
+    const s = new Sim({ ...lust, spawn: on(ISLES.dido, 1), enemies: [], triggers: [], hazards: [], route: [82, 50, 20, 350, 310, 262, 230, 195, 160, 125].map(d => ({ p: near(gale(d)), mode: 'fly' as const, r: 3.4 })) }, 1), r = play(s, EXPERT, 1, 40); expect(r.reached, JSON.stringify(r)).toBeGreaterThanOrEqual(9); expect(r.deaths).toBe(0); expect(s.player.hp).toBe(100);
+  });
+  it('hides Achilles up a thinner wind, and brings the finder home', () => {
+    const A = ISLES.achilles, r = play(new Sim(stretch(on(ISLES.dido, 2), [...thread.slice(0, -1).map(p => ({ p: near(p), mode: 'fly' as const, r: 1.8 })), { p: on(A, 3), mode: 'run' as const }]), 1), EXPERT, 1, 60); expect(r.ok, JSON.stringify(r)).toBe(true);
+    const home = play(new Sim(stretch(on(A, 2), [...STREAMS.find(q => q.id === 'home')!.path.slice(1, 5).map(p => ({ p: near(p), mode: 'fly' as const })), { p: on(ISLES.helen, 3), mode: 'run' as const }]), 1), EXPERT, 1, 60); expect(home.ok, JSON.stringify(home)).toBe(true);
+    // Nobody is swept onto it by keeping still in the ring.
+    const s = new Sim({ ...lust, spawn: on(ISLES.dido, 1), enemies: [], triggers: [], hazards: [] }, 1), seen = new Set<string>(); for (let i = 0; i < 60 * 8; i++) { s.step({ ...NO_INPUT, mx: i < 60 ? -1 : 0, jump: i > 40 && i < 44 }); if (s.player.stream) seen.add(s.player.stream); } expect(seen.has('thread')).toBe(false); expect(seen.has('gale')).toBe(true);
+  });
+  it('keeps the winds clear of everything but the teeth', () => {
+    for (const st of STREAMS) if (st.id !== 'mouth') { const a = new Air(st); for (let q = 0; q < a.length - 3; q += 1) { const c = a.point(q); for (const o of lust.solids) if (!o.id.startsWith('tooth') && !o.id.startsWith('shield')) { const dx = c.x - o.c.x, dz = c.z - o.c.z, C = Math.cos(o.yaw), S = Math.sin(o.yaw), d = Math.hypot(Math.max(Math.abs(dx * C - dz * S) - o.h.x, 0), Math.max(Math.abs(c.y - o.c.y) - o.h.y, 0), Math.max(Math.abs(dx * S + dz * C) - o.h.z, 0)); expect(d, `${st.id} at ${q}, ${o.id}`).toBeGreaterThan(a.radius); } } }
   });
 });

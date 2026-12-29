@@ -1,4 +1,4 @@
-import { Color, type Mesh, type Scene } from 'three/webgpu';
+import { Color, type Mesh, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Enemy, HazardState, Sim } from '../sim/sim.ts';
 import type { SimEvent, V3 } from '../sim/types.ts';
 import { exposed, fwd } from '../sim/math.ts';
@@ -11,6 +11,7 @@ import { Rings } from './fx/rings.ts';
 import { Sense } from './fx/sense.ts';
 import { Weather } from './fx/weather.ts';
 import { Sky } from './sky.ts';
+import { Elements } from './elements/index.ts';
 
 type RGB = readonly [number, number, number];
 const STEEL: RGB = [0.75, 0.82, 0.95], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015];
@@ -19,15 +20,17 @@ const STEEL: RGB = [0.75, 0.82, 0.95], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB 
 export class Fx {
   sky: Sky; private env: Env; private bits: Particles; private rings: Rings; private arcs: Arcs; private arrows: Arrows; private sense: Sense; private weather: Weather;
   private sim: Sim; private scene: Scene; private meshes: Mesh[]; private fire: RGB; private dust: RGB; private struck: boolean[]; private owed = 0; private smoulder: number[];
-  constructor(scene: Scene, sim: Sim) {
+  /** Fire, snow, water and earth that behave. Needs the renderer, because it paints its own state between frames. */
+  elements: Elements | null = null;
+  constructor(scene: Scene, sim: Sim, r?: WebGPURenderer) {
     this.scene = scene; this.sim = sim; const env = this.env = new Env(sim.level.mood), m = sim.level.mood, a = new Color(m.accent), d = new Color(m.ambient).lerp(new Color(m.key), 0.25);
     this.fire = [a.r * 2.2, a.g * 2.2, a.b * 2.2]; this.dust = [d.r * 1.1 + 0.02, d.g * 1.1 + 0.02, d.b * 1.1 + 0.02]; this.struck = sim.enemies.map(() => false); this.smoulder = sim.hazards.map(() => 0);
     this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arcs = new Arcs(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim);
-    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arcs.mesh, this.arrows.mesh, this.sense.walls, this.sense.foes]; scene.add(...this.meshes);
+    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arcs.mesh, this.arrows.mesh, this.sense.walls, this.sense.foes]; scene.add(...this.meshes); if (r) this.elements = new Elements(scene, sim, r);
   }
 
   event(e: SimEvent) {
-    const p = e.p, P = this.sim.player;
+    const p = e.p, P = this.sim.player; this.elements?.event(e, this.sim);
     switch (e.t) {
       case 'step': this.puffs(p, 2, 0.5, 0.3, 0.22); break;
       case 'jump': case 'leap': this.puffs(p, 5, 1.2, 0.45, 0.32); break;
@@ -49,7 +52,7 @@ export class Fx {
       case 'wrath': this.flare(p.x, p.y + 1.1, p.z, KIND.ring, 5, 0.45, this.fire, 1.4); this.flare(p.x, p.y + 1.1, p.z, KIND.flare, 3.6, 0.35, this.fire, 1.2); this.sparks(p.x, p.y + 1, p.z, 46, 8, this.fire, 0.8); this.puffs(p, 14, 5, 0.9, 0.4); break;
       case 'checkpoint': this.rings.grace(this.sim.checkpoint); this.motes(p, 40, GRACE, 2.6); break;
       case 'alert': this.flare(p.x, p.y + 2.15, p.z, KIND.flare, 0.9, 0.4, this.fire, 1.1); break;
-      case 'strike': this.erupt(p, e.r); break;
+      case 'strike': if (e.what === 'weight') { this.puffs(p, 26, e.r * 2.4, 1.5, 0.6); this.chips(p, 22, 6); } else this.erupt(p, e.r); break;
       case 'shoot': this.flare(p.x, p.y, p.z, KIND.flare, 1, 0.18, this.fire, 1.2); break;
       case 'burn': this.sparks(p.x, p.y + 0.5, p.z, 8, 3, this.fire, 0.5); this.burst(p, 0.5, 3, INK, 0.8, 0.5, 0.8); break;
       case 'knock': this.puffs(p, 12, 4, 0.7, 0.45); this.chips(p, 8, 4); break;
@@ -64,9 +67,9 @@ export class Fx {
       for (let i = 0; i < sim.enemies.length; i++) { const e = sim.enemies[i], on = e.state === 'strike'; if (on && !this.struck[i]) this.foeCut(e); this.struck[i] = on; }
       for (let i = 0; i < sim.hazards.length; i++) this.burning(sim.hazards[i], i, dt);
     }
-    this.weather.update(sim, dt); this.rings.update(sim); this.arcs.update(); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.bits.flush();
+    this.weather.update(sim, dt); this.rings.update(sim); this.arcs.update(); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.bits.flush(); this.elements?.update(sim, dt);
   }
-  dispose() { this.sky.dispose(); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
+  dispose() { this.elements?.dispose(); this.sky.dispose(); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
 
   // --- continuous: dive streamers and the state of Dante's anger ---
   private trail(sim: Sim, dt: number) {

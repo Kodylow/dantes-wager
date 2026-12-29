@@ -9,7 +9,7 @@ const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
   const bad: string[] = [], say = (s: string) => bad.push(`${l.id}: ${s}`), at = (p: V3) => `(${p.x}, ${p.y}, ${p.z})`;
-  const things = [...l.solids, ...l.movers, ...l.hazards, ...l.surfaces, ...l.colds, ...l.sieges, ...l.chases, ...l.gravities ?? [], ...l.streams ?? []], ids = new Set<string>();
+  const things = [...l.solids, ...l.movers, ...l.hazards, ...l.surfaces, ...l.colds, ...l.sieges, ...l.chases, ...l.gravities ?? [], ...l.streams ?? [], ...l.tinder ?? []], ids = new Set<string>();
   for (const o of [...things, ...l.triggers]) { if (ids.has(o.id)) say(`id "${o.id}" is used twice`); ids.add(o.id); }
   const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
   const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
@@ -58,7 +58,7 @@ export function lint(l: Level): string[] {
     if (r.mode === 'ride' && !moved.has(r.on ?? '')) say(`route ${i} rides "${r.on}", which does not move`);
     if (r.mode === 'wait' && !ends.has(r.until ?? '')) say(`route ${i} waits for unknown "${r.until}"`);
     if (r.mode === 'fly' && !l.streams?.length) say(`route ${i} flies, but there is no stream`);
-    if (r.mode !== 'ride' && r.mode !== 'fly' && !stands(r.p, 0.8)) say(`route ${i} (${r.mode}) ${at(r.p)} is not on ground: use the height of the floor`);
+    if (r.mode !== 'ride' && r.mode !== 'fly' && !stands(r.p, 0.8) && !aboard(r.p)) say(`route ${i} (${r.mode}) ${at(r.p)} is not on ground: use the height of the floor`);
   });
   return bad;
 }

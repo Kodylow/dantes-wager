@@ -60,9 +60,9 @@ export class Flight {
   readonly airs: Air[]; air: Air | null = null; s = 0;
   /** Offset from the middle, to the right and up, and its speed; speed along. */
   side = 0; up = 0; vSide = 0; vUp = 0; along = 0;
-  private sim: Sim; private left = ''; private rest = 0; private slack = 0; private burst = 0; private again = 0; private calm = 0.3; private bx = 0; private by = 0;
+  private sim: Sim; private left = ''; private rest = 0; private slack = 0; private burst = 0; private again = 0; /** How long the rider has leaned on the edge. */ private shove = 0; private calm = 0.3; private bx = 0; private by = 0;
   constructor(sim: Sim, streams: Stream[]) { this.sim = sim; this.airs = streams.map(s => new Air(s)); }
-  reset() { this.air = null; this.left = ''; this.calm = 0.3; this.rest = this.slack = this.burst = this.again = 0; }
+  reset() { this.air = null; this.left = ''; this.calm = 0.3; this.shove = this.rest = this.slack = this.burst = this.again = 0; }
   /** Untouchable for a moment, as in any dodge. */
   get safe() { return this.burst > 0; }
   hash() { return this.air ? [this.s, this.side, this.up, this.along] : []; }
@@ -76,13 +76,14 @@ export class Flight {
   }
   /** Take hold of whatever stream the body is in. From the ground it takes a press, and reaches a little further. */
   enter(pressed: boolean): boolean {
+    if (pressed) this.calm = 0;
     if (!this.airs.length || !pressed && this.calm > 0) return false; // nobody wakes at a checkpoint already flying
     const got = this.reach(this.mid(), pressed ? T.fly.reach : 0); if (!got) return false;
     this.board(got.air, got.spot); this.again = 0; this.sim.soar(); return true;
   }
   private board(air: Air, spot: Spot) {
     const P = this.sim.player, F = air.frame(spot.s, P.yaw), c = air.point(spot.s), m = this.mid(), dot = (a: V3, b: V3) => a.x * b.x + a.y * b.y + a.z * b.z, off = v(m.x - c.x, m.y - c.y, m.z - c.z);
-    this.air = air; this.s = spot.s; this.side = dot(off, F.r); this.up = dot(off, F.u); this.along = dot(P.vel, F.t); this.vSide = clamp(dot(P.vel, F.r), -T.fly.lean, T.fly.lean); this.vUp = clamp(dot(P.vel, F.u), -T.fly.lean, T.fly.lean);
+    this.air = air; this.s = spot.s; this.side = dot(off, F.r); this.up = dot(off, F.u); this.along = dot(P.vel, F.t); this.vSide = clamp(dot(P.vel, F.r) * T.fly.carry, -T.fly.lean, T.fly.lean); this.vUp = clamp(dot(P.vel, F.u) * T.fly.carry, -T.fly.lean, T.fly.lean);
     this.slack = Math.max(0, Math.hypot(this.side, this.up) - air.radius) + 0.05; P.stream = air.st.id;
   }
   private leave(vel: V3, aimed = false) { const P = this.sim.player; this.left = this.air!.st.id; this.rest = T.fly.rest; this.air = null; this.burst = 0; this.sim.drop(vel, aimed); P.stream = null; P.lean = 0; }
@@ -105,6 +106,9 @@ export class Flight {
     this.along = ease(air.speed, this.along, F.gain); this.s += this.along * DT; this.side += this.vSide * DT; this.up += this.vUp * DT;
     // Drawn in from outside the edge by a press: the stream closes round the body.
     if (this.slack > 0) { this.slack -= 5 * DT; const l = Math.hypot(this.side, this.up), max = air.radius + Math.max(0, this.slack); if (l > max) { this.side *= max / l; this.up *= max / l; } }
+    // The edge holds. Only leaning on it, sideways and on purpose, goes through; no dodge, climb or dip ever does.
+    else { const l = Math.hypot(this.side, this.up), max = air.radius - 0.2, out = ix * this.side > 0.3 && Math.abs(this.side) > max * 0.7 && this.burst <= 0; this.shove = l >= max && out ? this.shove + DT : 0;
+      if (l > max && this.shove < F.shove) { const nx = this.side / l, ny = this.up / l, v = this.vSide * nx + this.vUp * ny; this.side = nx * max; this.up = ny * max; if (v > 0) { this.vSide -= nx * v; this.vUp -= ny * v; } } }
     if (!air.st.loop && this.s >= air.length) { if (air.st.land) { const to = air.st.land; this.leave(v()); sim.dive(to); return; } return this.leave({ ...P.vel }); }
     this.s = air.wrap(this.s); f = air.frame(this.s, P.yaw); const c = air.point(this.s), was = { ...P.p }, q = v(c.x + f.r.x * this.side + f.u.x * this.up, c.y + f.r.y * this.side + f.u.y * this.up - MID, c.z + f.r.z * this.side + f.u.z * this.up);
     const vel = v((q.x - was.x) / DT, (q.y - was.y) / DT, (q.z - was.z) / DT), sp = Math.hypot(vel.x, vel.y, vel.z) || 1; P.p = q; P.vel = vel; if (Math.hypot(vel.x, vel.z) > 1) P.yaw = yawOf(f.t.x || vel.x, f.t.z || vel.z);
