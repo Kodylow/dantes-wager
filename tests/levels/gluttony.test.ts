@@ -85,6 +85,13 @@ describe('gluttony', () => {
     const s = new Sim({ ...gluttony, spawn: { x: 0, y: -5, z: G.torrent - 60 }, enemies: [], strikes: [], triggers: [] }), at = (id: string) => s.movers.find(m => m.solid === id)!, act = (id: string) => (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id, on: true });
     act('raft-a-run'); for (let i = 0; i < 312; i++) s.step(NO_INPUT); act('raft-b-run'); const apart: number[] = []; for (let i = 0; i < 9000; i++) { s.step(NO_INPUT); const a = at('raft-a').c, b = at('raft-b').c; if (Math.abs(a.y - b.y) < 1.2 && Math.abs(a.z - b.z) < 7 && a.z < -505 && a.z > -540) apart.push(i); } expect(apart[apart.length - 1] - apart[0]).toBeGreaterThan(5000);
   });
+  it('stops the grain pulling once the last hounds are down, so nobody drowns reading the way out', () => {
+    const bars = gluttony.triggers.find(t => t.id === 'bars')!; expect(bars.actions).toContainEqual({ do: 'switch', id: 'sift-3', on: false });
+  });
+  it('gives whoever has crossed half the aqueduct that half for good', () => {
+    const half = gluttony.triggers.find(t => t.id === 'aqueduct-half')!, z = half.zone!; expect(half.actions).toContainEqual({ do: 'checkpoint' });
+    const s = new Sim({ ...gluttony, spawn: { x: z.c.x, y: z.c.y - 0.8, z: z.c.z }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'aqueduct-half').map(t => ({ ...t, after: undefined })) }); for (let i = 0; i < 60; i++) s.step(NO_INPUT); s.kill('caught'); for (let i = 0; i < 400; i++) s.step(NO_INPUT); expect(s.fired.has('aqueduct-half')).toBe(true); expect(Math.hypot(s.player.p.x - z.c.x, s.player.p.z - z.c.z)).toBeLessThan(2);
+  });
   it('sends the dam after whoever stops on the aqueduct, and spares whoever runs', () => {
     const s = new Sim({ ...gluttony, spawn: { x: -5, y: 9.2, z: -206 }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'aqueduct') }); for (let i = 0; i < 600; i++) s.step(NO_INPUT); expect(s.chases[0].on || s.player.state === 'dead').toBe(true); expect(s.cause).toBe('caught');
   });

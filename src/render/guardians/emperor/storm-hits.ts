@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Matrix4, type Mesh, MeshStandardNodeMaterial, Quaternion, Vector3, Vector4 } from 'three/webgpu';
+import { ConeGeometry, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Matrix4, type Mesh, MeshStandardNodeMaterial, Quaternion, Vector3, Vector4 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { drawn, glaze, noise, ramp, strip } from '../../fx/env.ts';
 type N = any; const { atan, Fn, instanceIndex, positionGeometry, sin, step, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
@@ -11,6 +11,17 @@ export class Slabs {
   }
   throw(x: number, y: number, z: number, n: number, r: number, speed: number, size: number, R: () => number) { for (let k = 0; k < n; k++) { const s = this.s[this.i = (this.i + 1) % this.s.length], t = R() * 6.283, c = Math.cos(t), e = Math.sin(t), v = speed * (0.45 + R() * 0.7), b = size * (0.12 + R() ** 2 * 0.4); s.t = 0; s.y = y; s.p.set(x + c * r * (0.6 + R() * 0.5), y, z + e * r * (0.6 + R() * 0.5)); s.v.set(c * v * 0.6, v, e * v * 0.6); s.ax.set(R() - 0.5, (R() - 0.5) * 0.4, R() - 0.5).normalize(); s.w = 2 + R() * 5; s.a = R() * 6; s.h.set(b * (0.8 + R() * 0.7), b * (0.18 + R() * 0.2), b * (0.7 + R() * 0.6)); } }
   update(dt: number, eye: { x: number; y: number; z: number }) { let any = false; for (let i = 0; i < this.s.length; i++) { const s = this.s[i]; if (s.t > 4) continue; any = true; s.t += dt; s.v.y -= 19 * dt; s.p.addScaledVector(s.v, dt); s.a += s.w * dt; if (s.p.y < s.y + s.h.y && s.v.y < 0) { s.p.y = s.y + s.h.y; s.v.y *= -0.18; s.v.x *= 0.5; s.v.z *= 0.5; s.w *= 0.3; } /* None of them comes to stand before the lens. */ const near = Math.hypot(s.p.x - eye.x, s.p.y - eye.y, s.p.z - eye.z), k = Math.min(1, (4 - s.t) / 0.8, Math.max(0, (near - 4.5) / 4)); this.m.compose(s.p, this.q.setFromAxisAngle(s.ax, s.a), s.t > 4 ? this.z : this.z.copy(s.h).multiplyScalar(Math.max(0, k))); this.z.set(s.h.x, s.h.y, s.h.z).multiplyScalar(Math.max(0, k)); this.mesh.setMatrixAt(i, this.m); } this.mesh.visible = any; if (any) this.mesh.instanceMatrix.needsUpdate = true; }
+}
+/** Ice that shuts round a man, blade by blade, to the chest. One draw, and gone when he breaks it. */
+export class Cage {
+  readonly mesh: InstancedMesh; private m = new Matrix4(); private q = new Quaternion(); private p = new Vector3(); private s = new Vector3(); private up = new Vector3(0, 1, 0); private d = new Vector3();
+  constructor() { const m = new MeshStandardNodeMaterial({ color: 0x7fa6b8, roughness: 0.3, metalness: 0.05, flatShading: true, emissive: 0x0c2a36 }); m.name = 'emperor:cage'; this.mesh = new InstancedMesh(new ConeGeometry(1, 1, 5, 1).translate(0, 0.5, 0), m, 22); this.mesh.instanceMatrix.setUsage(DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = 'emperor-cage'; }
+  /** `k`: 0 open to 1 shut. */
+  update(k: number, x: number, y: number, z: number) {
+    if (!(this.mesh.visible = k > 0.01)) return;
+    for (let i = 0; i < 22; i++) { const h = (i * 0.618034) % 1, t = i / 22 * 6.283 + h * 0.5, r = 0.46 + ((i * 0.754878) % 1) * 0.34, g = Math.min(1, Math.max(0, k * 1.5 - h * 0.5)), up = (0.55 + ((i * 0.56984) % 1) * 0.85) * g; this.d.set(-Math.cos(t) * (0.25 + h * 0.35), 1, -Math.sin(t) * (0.25 + h * 0.35)).normalize(); this.q.setFromUnitVectors(this.up, this.d); const w = (0.11 + h * 0.12) * Math.min(1, g * 2); this.m.compose(this.p.set(x + Math.cos(t) * r, y - 0.1, z + Math.sin(t) * r), this.q, this.s.set(w, Math.max(0.001, up), w)); this.mesh.setMatrixAt(i, this.m); }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
 }
 /** A blow goes through the ice as light: a ring that runs out under the surface, and the flaws in it catching as it passes. */
 export class Ripples {

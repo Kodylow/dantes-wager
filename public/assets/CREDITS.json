@@ -1,5 +1,13 @@
 [
   {
+    "file": "places/heresy/*",
+    "title": "Cracked Concrete (relief of the carved tombs)",
+    "author": "Dimitrios Savva",
+    "source": "https://polyhaven.com/a/cracked_concrete",
+    "licence": "CC0-1.0",
+    "changed": "Its relief laid on tombs we carved, broke and lit in Blender with tools/places/heresy.py"
+  },
+  {
     "file": "places/arena/*",
     "title": "Monastery Stone Floor (paving)",
     "author": "Amal Kumar",
@@ -150,6 +158,30 @@
     "source": "https://polyhaven.com/a/rough_linen",
     "licence": "CC0-1.0",
     "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/ice-*.webp",
+    "title": "Ice 003",
+    "author": "ambientCG (Lennart Demes)",
+    "source": "https://ambientcg.com/a/Ice003",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/snow-*.webp",
+    "title": "Snow 010 A",
+    "author": "ambientCG (Lennart Demes)",
+    "source": "https://ambientcg.com/a/Snow010A",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "places/cocytus/*",
+    "title": "Human Base Meshes 1.4.1: Body Male - Realistic",
+    "author": "Dan Ulrich, for Blender Studio",
+    "source": "https://www.blender.org/download/demo-files/#assets",
+    "licence": "CC0-1.0",
+    "changed": "Cut in pieces, aged, simplified and shaded in Blender by tools/places/giants.py; hair and beards are ours"
   },
   {
     "file": "sound/takes.flac",
