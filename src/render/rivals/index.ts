@@ -13,6 +13,7 @@ import { makeRig, ready, UMBRAS, type BodyId } from '../assets/index.ts';
 import { Actor } from '../body/actor.ts';
 import { CAST } from '../body/cast.ts';
 import { BY_FIRE } from '../arena/place.ts';
+import { standIn } from '../body/shade.ts';
 import type { Reach } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
 import { Carver } from './carve.ts';
@@ -74,7 +75,7 @@ class Man implements Rig {
   constructor(id: BodyId, nth: number, kind: Exclude<Kind, 'hound'> = 'umbra') {
     this.kind = kind; for (const h of [this.skin, this.upperHide, this.headHide, this.armHide]) h.pale = MAKE[kind].pale; const A = this.actor = new Actor({ ...CAST[kind]!(), skin: id, scale: MAKE[kind].size }, nth), body = A.body; this.root = A.root; this.carver = new Carver(body, false, MOST); this.mat = surface(body.material as unknown as MeshStandardMaterial); this.steel = [...A.skin!.blade.children];
     // The skin the actor wears has already been made its own; what the sculptor gave it is still on it.
-    body.material = this.mat; body.userData.hide = this.skin; this.upper = body.clone() as unknown as Mesh; this.upper.userData = { look: A.look, hide: this.upperHide }; this.upper.visible = false; body.parent!.add(this.upper); this.hand = A.root.getObjectByName('LeftHand')!; this.grip = A.skin!.blade; this.chest = A.root.getObjectByName('Chest')!;
+    body.material = this.mat; body.userData.hide = this.skin; this.upper = body.clone(false) as unknown as Mesh; this.upper.userData = { look: A.look, hide: this.upperHide }; standIn(this.upper, 0.06); this.upper.visible = false; body.parent!.add(this.upper); this.hand = A.root.getObjectByName('LeftHand')!; this.grip = A.skin!.blade; this.chest = A.root.getObjectByName('Chest')!;
     const h = this.carver.loose('head'), top = new Vector3(0, 0, 0); { const P = h.geometry.getAttribute('position'); for (let i = 0; i < P.count; i++) if (P.getY(i) > top.y) top.fromBufferAttribute(P, i); } this.crown.copy(top); this.head.add(this.piece('head', h.geometry, this.headHide)); this.head.children[0]!.position.copy(top).negate(); this.head.scale.setScalar(MAKE[kind].head); /* Larger than it was on him, so that it reads from where the player stands. */ this.head.add(this.lamp.o); this.lamp.o.position.y = -0.14; this.lamp.o.scale.setScalar(1.5);
     const l = this.carver.loose('armL'), arm = this.piece('armL', l.geometry, this.armHide); this.armLen = l.far.length(); /* Held by the wrist, the shoulder is the club. */ arm.quaternion.setFromUnitVectors(a.copy(l.far).normalize(), b.set(0, 0, 1)); arm.position.set(0, 0, -this.armLen + 0.12); this.arm.add(arm);
     if (kind === 'archer') { this.bow = new Bow(); this.grip.add(this.bow.wood); this.extra.add(this.bow.loose); }
@@ -154,7 +155,7 @@ function blow(id: string, t: number, w: Float32Array): boolean {
 class Dog implements Rig {
   root: Object3D; private dog = new Hound(); private carver: Carver; private mesh: SkinnedMesh; private skin = hide(0.45); private headHide = hide(0.45); private head = new Group(); private extra = new Group(); private cords = new Cords(9, 0.012, 0x3a0604, 0x2a0400); private ring = new Ring(); private mat: MeshStandardNodeMaterial; private at = new Vector3(); private want = new Vector3(); private roll = 0; private t = 0; private key = ''; private neck: Object3D; private lamp = halo(0xff7a2a);
   constructor() {
-    this.root = this.dog.root; this.root.scale.setScalar(1.62); let mesh!: SkinnedMesh; this.root.traverse(o => { if (o instanceof SkinnedMesh && o.geometry.getAttribute('grain')) mesh = o; }); this.mesh = mesh; this.carver = new Carver(mesh, true); const l = this.carver.loose('head'); this.mat = surface(pelt()); mesh.material = this.mat; mesh.userData.hide = this.skin; this.neck = this.root.getObjectByName('Neck2')!;
+    this.root = this.dog.root; this.root.scale.setScalar(1.62); let mesh!: SkinnedMesh; this.root.traverse(o => { if (o instanceof SkinnedMesh && !o.name.startsWith('stand') && o.name !== 'from-afar' && o.geometry.getAttribute('grain')) mesh = o; }); this.mesh = mesh; this.carver = new Carver(mesh, true); const l = this.carver.loose('head'); this.mat = surface(pelt()); mesh.material = this.mat; mesh.userData.hide = this.skin; this.neck = this.root.getObjectByName('Neck2')!;
     const o = new Mesh(l.geometry, this.mat); o.castShadow = true; o.userData = { hide: this.headHide, look: this.dog.look }; this.head.add(o, this.lamp.o); this.lamp.o.scale.setScalar(1.1); this.head.scale.setScalar(1.75); this.extra.add(this.head, this.cords.mesh, this.ring.mesh); this.extra.name = 'rival'; this.dog.own = blow;
   }
   join(scene: Scene) { scene.add(this.root, this.extra); this.extra.traverse(o => o.layers.enable(BY_FIRE)); }

@@ -5,6 +5,7 @@ import { girth, spread, type Body, type Kind, type Matter, type MatterEvent } fr
 import { glaze } from '../fx/env.ts';
 import { noiseTexture } from '../fx/noise.ts';
 import { tsl, type N } from '../post/nodes.ts';
+import { Mud } from './mud.ts';
 import { crystal, type CastArt, type Hands } from './casts.ts';
 import { clock } from './ground.ts';
 import { chance, ramp } from './gpu.ts';
@@ -71,28 +72,28 @@ export class Vapour {
 
 /** Draws every loose piece the rules hold, and what happens as they are taken, thrown and meet. */
 export class MatterArt {
-  private art: CastArt; private water = new Water(); private vapour = new Vapour(); private floes: InstancedMesh; readonly objects: Object3D[]; private time = 0; private beat = 0; private fast = false; private born = new Map<number, number>();
+  private art: CastArt; private water = new Water(); private vapour = new Vapour(); private mud = new Mud(); private floes: InstancedMesh; readonly objects: Object3D[]; private time = 0; private beat = 0; private fast = false; private born = new Map<number, number>();
   private gusts: { p: V3; yaw: number; t: number; k: number }[] = []; private m = new Matrix4(); private q = new Quaternion(); private rand = rng(13);
   constructor(art: CastArt) {
     this.art = art; const g = new CylinderGeometry(1, 0.94, 1, 11, 1).toNonIndexed(), p = g.getAttribute('position'), wob = (a: number) => 1 + 0.09 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5 + 2.6); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), w = wob(Math.atan2(z, x)); p.setXYZ(i, x * w, p.getY(i), z * w); } g.computeVertexNormals();
-    this.floes = new InstancedMesh(g, crystal(), FLOES); this.floes.name = 'el:floes'; this.floes.instanceMatrix.setUsage(DynamicDrawUsage); this.floes.frustumCulled = false; this.floes.receiveShadow = this.floes.castShadow = true; this.objects = [this.water.mesh, this.vapour.mesh, this.floes];
+    this.floes = new InstancedMesh(g, crystal(), FLOES); this.floes.name = 'el:floes'; this.floes.instanceMatrix.setUsage(DynamicDrawUsage); this.floes.frustumCulled = false; this.floes.receiveShadow = this.floes.castShadow = true; this.objects = [this.water.mesh, this.vapour.mesh, this.mud.mesh, this.floes];
   }
   /** Springs that a level's own props already show. */ readonly shown = new Set<string>();
   /** Bowls of fire, and heaps that shrink as they are taken from. */
   private wells(M: Matter, H: Hands) {
-    for (const [n, w] of M.wells.entries()) { const p = w.s.p; if (!p || this.shown.has(w.s.id)) continue; const full = w.s.full ?? 3, k = w.m / full;
+    for (const [n, w] of M.wells.entries()) { const p = w.s.p; if (!p || w.s.unseen || this.shown.has(w.s.id)) continue; const full = w.s.full ?? 3, k = w.m / full;
       if (w.s.kind === 'fire') { if (!w.lit) continue; const s = 0.55 + 0.45 * Math.min(1, w.m / 2); for (let i = 0; i < 3; i++) H.flame({ x: p.x + Math.cos(i * 2.1 + n) * 0.2, y: p.y - 0.12, z: p.z + Math.sin(i * 2.1 + n) * 0.2, size: s * (0.95 - i * 0.16), power: 1, seed: 1 + n * 0.37 + i * 0.29 }); const near = w.s.hurls && w.next < 0.7 ? 1 + (0.7 - w.next) * 2.2 : 1; if (near > 1) H.flame({ ...p, size: s * near, power: 1, seed: 2 + n * 0.3 }); H.lamp({ ...p, y: p.y + 0.6 }, 0xff7a2c, 34 * s * near, 16); continue; }
       if (w.s.kind === 'earth') { // two or three great ones that others lean on, and what has crumbled off them
         const all = 14 + Math.round(full * 2), c = Math.max(1, Math.round(all * (0.2 + 0.8 * k))); for (let i = 0; i < c; i++) { const u = i / all, a = i * gold + n * 1.7, j = i * 0.618 % 1, h = i < 3 ? 0.74 - i * 0.1 : 0.16 + 0.34 * (1 - u) * (0.5 + j), d = i < 3 ? 0.3 * Math.sqrt(i) : 0.34 + 0.72 * Math.sqrt(u) * (0.75 + j * 0.4); this.art.rocks.put(p.x + Math.cos(a) * d, p.y + (i > 2 && i < 6 ? 0.2 : -0.07 * h - 0.02), p.z + Math.sin(a) * d, h * 1.1, h, h, a * 3, 0.35 * Math.sin(i * 5), 0.35 * Math.cos(i * 3), i + n); } continue; }
       const R = w.s.kind === 'ice' ? this.art.ice : this.art.rocks, all = Math.round(4 + full), c = Math.max(1, Math.round(all * (0.25 + 0.75 * k))); for (let i = 0; i < c; i++) { const a = i * gold + n, d = 0.24 * Math.sqrt(i) + 0.05, h = (0.62 - d * 0.35) * (0.8 + (i * 0.618 % 1) * 0.5); R.put(p.x + Math.cos(a) * d, p.y + (i < 5 ? 0.18 : -0.06), p.z + Math.sin(a) * d, h * 1.05, h * (w.s.kind === 'ice' ? 1.7 : 1), h, a * 3, 0.3 * Math.sin(i * 5), 0.3 * Math.cos(i * 3)); } }
   }
   draw(M: Matter, H: Hands, dt: number, wind: V3) {
-    this.time += dt; this.fast = (this.beat -= dt) <= 0; if (this.fast) this.beat = 0.06; this.water.begin(); this.vapour.begin(); let floes = 0; this.wells(M, H);
-    for (const b of M.bodies) { let t = this.born.get(b.id); if (t === undefined) this.born.set(b.id, t = this.time); const age = this.time - t; if (b.flat && b.at === 'lying') { if (floes < FLOES) { const r = spread(b) * Math.min(1, 0.25 + age * 0 + b.t * 3.5), h = b.solid ? 0.2 : 0.05; this.m.compose(new Vector3(b.p.x, b.p.y - h * 0.5 + (b.solid ? Math.sin(this.time * 1.3 + b.id) * 0.012 : 0.03), b.p.z), this.q.setFromAxisAngle(UP, b.yaw), new Vector3(r, h, r)); this.floes.setMatrixAt(floes++, this.m); } if (this.fast) H.stamp({ x: b.p.x, z: b.p.z, r: spread(b) * 1.15, frost: 0.12 }); } else this.body(b, H); }
+    this.time += dt; this.fast = (this.beat -= dt) <= 0; if (this.fast) this.beat = 0.06; this.water.begin(); this.vapour.begin(); this.mud.begin(); let floes = 0; this.wells(M, H);
+    for (const b of M.bodies) { let t = this.born.get(b.id); if (t === undefined) this.born.set(b.id, t = this.time); const age = this.time - t; if (b.kind === 'earth' && b.flat) { const k = Math.min(1, b.t * 2.5); this.mud.put(b.p, spread(b) * (0.35 + 0.65 * Math.sqrt(k)) * 1.5, Math.min(1, b.t * 6) * Math.min(1, b.m * 3), b.id * 0.317 % 5); if (this.fast) H.stamp({ x: b.p.x, z: b.p.z, r: spread(b), wet: 0.3 }); } else if (b.flat && b.at === 'lying') { if (floes < FLOES) { const r = spread(b) * Math.min(1, 0.25 + age * 0 + b.t * 3.5), h = b.solid ? 0.2 : 0.05; this.m.compose(new Vector3(b.p.x, b.p.y - h * 0.5 + (b.solid ? Math.sin(this.time * 1.3 + b.id) * 0.012 : 0.03), b.p.z), this.q.setFromAxisAngle(UP, b.yaw), new Vector3(r, h, r)); this.floes.setMatrixAt(floes++, this.m); } if (this.fast) H.stamp({ x: b.p.x, z: b.p.z, r: spread(b) * 1.15, frost: 0.12 }); } else this.body(b, H); }
     if (this.born.size > 200) { const live = new Set(M.bodies.map(b => b.id)); for (const id of this.born.keys()) if (!live.has(id)) this.born.delete(id); }
     for (const [by, f] of M.flow) { const h = M.held(by); if (h && M.clock - f.at < 0.05) this.stream(f.kind, f.p, h, H); }
     this.gusts = this.gusts.filter(g => (g.t += dt) < 0.5); for (const g of this.gusts) this.blow(g, H);
-    this.floes.count = floes; this.floes.visible = floes > 0; this.floes.instanceMatrix.needsUpdate = true; this.water.end(dt, H); this.vapour.end(dt, wind);
+    this.floes.count = floes; this.floes.visible = floes > 0; this.floes.instanceMatrix.needsUpdate = true; this.water.end(dt, H); this.vapour.end(dt, wind); this.mud.end();
   }
   private body(b: Body, H: Hands) {
     const r = girth(b.m), s = b.id * 0.317 % 5, T = this.time, held = b.at === 'held', sp = Math.hypot(b.v.x, b.v.y, b.v.z), still = held ? { x: b.v.x * 0.5, y: b.v.y * 0.5, z: b.v.z * 0.5 } : b.v;
@@ -144,8 +145,10 @@ export class MatterArt {
     if (e.t === 'caught') this.art.after.push({ stuff: e.kind === 'steam' ? 'wind' : e.kind, kind: 'ring', p: { ...p, y: p.y - 0.4 }, yaw: 0, r: 0.2, h: 0.7, t: 0, life: 0.25, power: 0.8 });
     if (e.t === 'react' && (e.b === 'fire' && (e.a === 'water' || e.a === 'earth') || e.a === 'fire')) { const k = Math.sqrt(e.size); this.vapour.puff(p, e.a === 'earth' ? 3 : 7, 0.55 * k + 0.15, 2.4, 0.7, e.a === 'earth' ? 0.35 : 1.15, 1.6, { x: 0, y: 1.6, z: 0 }); H.stamp({ x: p.x, z: p.z, r: 0.8 * k + 0.2, wet: 0.6, heat: -1.5 }); }
     if (e.t === 'quenched') this.vapour.puff({ ...p, y: p.y + 0.4 }, 6, 0.5, 1.4, 0.7, 0.9, 1.8, { x: 0, y: 2, z: 0 });
+    if (e.t === 'react' && e.a === 'earth' && e.b === 'water') { const k = Math.sqrt(e.size); this.water.fling(p, 14, 0.2 * k, 3, y, { x: 0, y: 1, z: 0 }); this.art.rocks.fling(p, 6, 0.1 * k, 2.2, y, 0.4, { x: 0, y: 1, z: 0 }); H.stamp({ x: p.x, z: p.z, r: 1.4 * k, wet: 1, press: 0.6, ripple: -0.3 }); }
+    if (e.t === 'set') { this.vapour.puff(p, 9, e.r * 0.5, 1.6, 0.6, e.by === 'fire' ? 0.5 : 1.2, 1.8, { x: 0, y: 1.2, z: 0 }); this.art[e.by === 'fire' ? 'rocks' : 'ice'].fling(p, 10, 0.09, 2.6, y, 0.3, { x: 0, y: 1, z: 0 }); H.stamp(e.by === 'fire' ? { x: p.x, z: p.z, r: e.r, heat: 1, mark: 0.8, wet: -1 } : { x: p.x, z: p.z, r: e.r, frost: 1 }); }
     if (e.t === 'kindled') { H.stamp({ x: p.x, z: p.z, r: 0.8, heat: 0.8 }); }
     void this.rand; void float;
   }
-  dispose() { this.water.dispose(); this.vapour.dispose(); this.floes.geometry.dispose(); }
+  dispose() { this.water.dispose(); this.vapour.dispose(); this.mud.dispose(); this.floes.geometry.dispose(); }
 }

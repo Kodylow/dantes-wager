@@ -3,6 +3,7 @@ import type { GuardianSpec } from '../sim/guardians/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { World } from '../sim/world.ts';
 import { ARM, armAt, CENTRE, CHASM, HAUNCH_Z, TOMB, tombR, trunk } from './dis/shape.ts';
+import { HERE } from './springs.ts';
 
 /** Canto 34. No enemies: Lucifer is the ground. He is crossed, climbed down, and at his hip down becomes up.
  *
@@ -36,6 +37,7 @@ const guide = (x: number, z: number) => { const s = put('a', 'void', x, 1.95, z,
 plain(SHORE, 300); guide(3, 366); guide(-1, 334); k.go('run', 1, 0, 322); fin(3, 0, 318); k.go('run', -2, 0, 316);
 put('a', 'ice', -17, 3.4, 312, 9, 5, 5, { climb: true, yaw: 0.4 }); put('a', 'ice', 19, 5, 318, 8, 7, 7, { climb: true, yaw: -0.3 });
 triggers.push({ id: 'teach', zone: zone(0, 1, 372, 84, 6, 10), actions: [{ do: 'hint', text: 'His wings make the wind. There is no shelter here but your guide.' }] });
+triggers.push({ id: 'lift', zone: zone(0, 1, 350, 84, 6, 8), actions: [{ do: 'hint', text: 'Or make your own. Hold {hand} to lift ice from the lake till it is heavy, set it down with {parry}, and stand behind it' }] });
 fin(-4, 0, 305); save('cp-near', 0, 1, 309, 84, 6, 5); guide(-0.4, 301.9);
 plain(295.6, 262); k.go('run', 0, 0, 292); fin(3, 0, 289.4); k.go('run', 0, 0, 287.4);                                                   // first crevasse: 4.4 m, in the lull
 put('a', 'ice', 0, 2.1, 283, 34, 4, 4); k.go('run', 0, 2.1, 283); k.go('run', -4, 0, 276);   // a pressure ridge to mantle
@@ -240,6 +242,6 @@ const left = k.solids.filter(q => q.id.startsWith('a:') && q.c.y + q.h.y < -10).
 turned.actions.unshift(...[...crust.map(q => q.id), ...left].map(id => ({ do: 'switch' as const, id, on: false })), ...later.map(id => ({ do: 'switch' as const, id, on: true })));
 k.prop('dis.world', 0, 0, 0); for (const x of [56, 80, TOMB.x - 22]) k.prop('dis.stream', x, FLOOR + 1, TOMB.z);
 export default level(k, {
-  id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, SHORE - 8), yaw: 0, ire: false, killY: CENTRE - 56,
+  id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, SHORE - 8), yaw: 0, ire: false, killY: CENTRE - 56, springs: HERE.dis,
   guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
 });

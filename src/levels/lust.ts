@@ -9,12 +9,14 @@ import { court } from './lust/court.ts';
 import { rim } from './lust/rim.ts';
 import { tower } from './lust/tower.ts';
 import { silence } from './lust/silence.ts';
+import { HERE, RUNS, stands } from './springs.ts';
 /** One light: a cold, bruised violet from far off. "A place mute of all light" (5.28). */
 const STORM: Mood = { sky: 0x0b0911, fog: 0x231f31, fogDensity: 0.0085, key: 0xd6cdf6, keyDir: at(-0.55, 0.62, 0.45), ambient: 0x4a4862, accent: 0x262034, weather: 'storm', sun: 3 };
 const p = new Plan(); stair(p); court(p); tower(p, rim(p)); silence(p);
 // The level draws its own merged stone, in src/render/props/lust/stone.ts.
 for (const s of p.k.solids) s.hidden = true;
+p.k.solids.push(...stands('lust')); p.k.prop('braziers:lust', 0, 0, 0);
 const place = (kind: string, q: { x: number; y: number; z: number }) => p.k.prop(kind, q.x, q.y, q.z);
 for (const kind of ['lust-stone', 'lust-teeth', 'lust-ruin', 'lust-stair', 'lust-gaze', 'lust-restless', 'lust-flung', 'lust-hall', 'lust-spires', 'lust-tail', 'lust-queue', 'lust-river', 'lust-winds', 'lust-gusts', 'lust-funnel', 'lust-rain']) p.k.prop(kind, 0, 0, 0);
 place('lust-minos', MINOS); place('lust-halo', SUMMIT); place('lust-book', { x: SUMMIT.x - 1.4, y: SUMMIT.y, z: SUMMIT.z - 4.6 });
-export default level(p.k, { id: 'lust', title: 'The Infernal Hurricane', canto: 'Canto V', mood: STORM, spawn: at(0, 0, 7), yaw: 0, killY: -76, winds: p.winds, leaps: p.leaps, strikes: p.strikes, enemies: p.enemies, triggers: p.triggers });
+export default level(p.k, { id: 'lust', title: 'The Infernal Hurricane', canto: 'Canto V', mood: STORM, spawn: at(0, 0, 7), yaw: 0, killY: -76, springs: HERE.lust, water: RUNS.lust, winds: p.winds, leaps: p.leaps, strikes: p.strikes, enemies: p.enemies, triggers: p.triggers });
