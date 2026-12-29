@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 #ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
 #ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
 #ui > .card.on { transition-duration: 1.4s }
-#ui.covered > :not(.menu, .curtain) { visibility: hidden }
+#ui.covered > :not(.menu, .curtain, .note, .noted) { visibility: hidden }
 #ui.rehearse > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .cues) { visibility: visible !important; opacity: 1 !important; transition: none } #ui.rehearse .toll p { opacity: 1 } #ui.rehearse .life .blood { transform: scaleX(.5) } #ui.rehearse > .curtain { opacity: .996 !important; transition: none }
 #ui.scene > :is(.status, .obj, .prompt, .ward, .held, .sin, .toll, .lesson, .hint, .cues, .card, .saved) { visibility: hidden }
 
@@ -182,3 +182,10 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .sees { top: 4.5%; left: 50%; transform: translateX(-50%); display: flex; gap: .9em; align-items: baseline; font-size: 18px; color: var(--dim); white-space: nowrap; padding: 6px 26px; background: radial-gradient(closest-side, #000a, #0000) } .sees .move { color: #ffd9a8; font-size: 21px } .sees i { display: inline-flex; gap: 3px; margin-left: .45em } .sees .mark svg { width: 8px; height: 8px }
 #ui.still .come.on .big { animation: none }
 .roll { list-style: none; margin: 14px 0; padding: 0 10px 0 0; max-height: 52vh; overflow: auto; pointer-events: auto } .roll li { padding: 10px 0; border-top: 1px solid #c9ae8033 } .roll .name { font-size: 25px } .roll .name span { font-size: 18px; font-style: italic; color: var(--dim) } .roll .state { color: var(--ember); font-size: 16px } .roll .quit .state, .roll .ended .state { color: var(--dim) } .roll .deeds, .roll .reads { font-size: 16px; color: var(--dim) } .roll .reads { color: var(--ink); font-style: italic }
+
+/* --- a note made while playing ------------------------------------------- */
+.note { position: absolute; left: 50%; bottom: var(--foot); transform: translateX(-50%); width: min(680px, calc(100% - 32px)); padding: 18px 20px 14px; background: #0d0808; border: 1px solid #c9ae8088; pointer-events: auto; font-size: 18px }
+.note .tags { display: flex; flex-wrap: wrap; gap: 6px } #ui .note .tag { padding: 5px 12px 6px 4px; border: 1px solid #c9ae8044 } #ui .note .tag[aria-pressed=true] { border-color: var(--ember); background: #ff9a4d2e }
+.note textarea { display: block; width: 100%; margin: 12px 0 10px; padding: 10px 12px; font: inherit; font-size: 20px; line-height: 1.35; color: var(--ink); background: #0006; border: 1px solid #c9ae8055; border-radius: 0; resize: none; pointer-events: auto } .note textarea::placeholder { color: var(--dim); font-style: italic }
+.note .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px } #ui .note .foot button { min-height: 36px } .note :is(button, textarea):focus-visible { outline: 2px solid var(--ember); outline-offset: 1px }
+.noted { position: absolute; top: var(--foot); left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 18px; font-size: 18px; background: #0d0808e6; border: 1px solid #c9ae8055; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s } .noted.on { opacity: 1; visibility: visible } #ui .noted button { margin-left: 14px; text-decoration: underline; text-underline-offset: 3px }

@@ -17,7 +17,7 @@ export interface Canto { id: string; /** Which ring of the pit it is, or -1. */ 
 /** What the menus may ask of the game. */
 export interface Host {
   cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; /** The men who remember him, written out, or null where there are none. */ rivals(): HTMLElement | null; binder: Binder | null;
-  resume(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void;
+  resume(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong, where the build has somewhere to send it. */ note?: { key: string; open(): void } | null;
 }
 const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
 type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals' | 'speed';
@@ -46,13 +46,14 @@ export class Menus {
     const at = focus ? n.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`) : n.querySelector<HTMLElement>('[data-first]'); this.leave = this.nav.enter(n, { back: p === 'title' || p === 'end' ? undefined : () => this.back(), guard: p === 'pause' ? 350 : 150, focus: at }); at?.scrollIntoView({ block: 'nearest' });
   }
   private item(label: string, act: () => void, note = '', first = false) { return h('button', { type: 'button', class: 'item', 'data-key': label, 'data-first': first, click: act }, art('mark', LOZENGE), h('span', { class: 'word' }, label), note ? h('span', { class: 'aside' }, note) : null); }
+  private noting() { const n = this.host.note; return n ? this.item('Report something', () => n.open(), n.key ? `Or press ${n.key} at any time` : '') : null; }
   private sheet(name: string, ...kids: (HTMLElement | null)[]) { return h('section', { class: 'sheet' }, ...[0, 1, 2, 3].map(i => art(`corner c${i}`, corner())), h('h1', { id: 'menu-name' }, name), art('rule', rule()), ...kids); }
 
   private titlePage(n: HTMLElement) {
     const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here;
     n.append(art('pit', pit()), h('div', { class: 'front' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Inferno' }, art('', wordmark())), h('p', { class: 'after' }, 'after the poem of Dante Alighieri'), h('nav', {},
       going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
-      H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.item('Begin again', () => H.begin('wood')) : null, this.item('Settings', () => this.open('settings')), this.item('Test the speed', () => H.gauge(), 'Forty seconds'), this.item('Credits', () => this.open('credits')))));
+      H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.item('Begin again', () => H.begin('wood')) : null, this.item('Settings', () => this.open('settings')), this.item('Test the speed', () => H.gauge(), 'Forty seconds'), this.noting(), this.item('Credits', () => this.open('credits')))));
     this.light(n, H.cantos().find(c => c.id === H.here())?.tier ?? -1);
   }
   private speedPage(n: HTMLElement) {
@@ -62,7 +63,7 @@ export class Menus {
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective(); let sure = false;
     const again = this.item('Restart this canto', () => { if (sure) return H.begin(H.here()); sure = true; again.querySelector('.word')!.textContent = 'Lose this canto’s progress?'; again.classList.add('sure'); again.addEventListener('blur', () => { sure = false; again.classList.remove('sure'); again.querySelector('.word')!.textContent = 'Restart this canto'; }, { once: true }); });
-    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), again, this.item('Leave to the title', () => this.title()))));
+    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, this.noting(), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), again, this.item('Leave to the title', () => this.title()))));
   }
   private settingsPage(n: HTMLElement) {
     const wrap = h('div', { class: 'groups' }); let k = 0;

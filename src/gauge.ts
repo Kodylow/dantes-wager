@@ -19,6 +19,8 @@ export const written = (v: Verdict) => [`Inferno speed test. ${v.machine}`, ...v
 function card() {
   try { const gl = document.createElement('canvas').getContext('webgl'), e = gl?.getExtension('WEBGL_debug_renderer_info'), n = gl && e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return /Apple M\d+(?: \w+)?|(?:NVIDIA|AMD|Radeon|GeForce|Intel)[^,(]*/.exec(n)?.[0].trim() ?? (n || 'unknown card'); } catch { return 'unknown card'; }
 }
+/** The computer and how it draws, in a line. */
+export const machine = (g: Game) => { const c = g.r.domElement; return `${card()}, ${(g.r.backend as unknown as { device?: unknown }).device ? 'WebGPU' : 'WebGL'}, ${c.width} by ${c.height}, quality ${g.post.quality}`; };
 export class Gauge {
   private g: Game; private done: (v: Verdict) => void; private got = new Map<Way, [number, number][]>(KEYS.map(k => [k, []])); private order: Way[] = []; private way: Way = 'whole'; private since = 0; private n = 0; private own = 0; private back: () => void = () => {}; over = false;
   constructor(g: Game, done: (v: Verdict) => void) {
@@ -42,6 +44,6 @@ export class Gauge {
   /** Puts everything back. Only a test that ran to its end says anything. */
   stop(told = false) {
     if (this.over) return; this.over = true; this.back(); const g = this.g; g.bot = null; g.pace.open(0); g.resize(); g.paused = true; if (!told) return;
-    const gpu = (g.r.backend as unknown as { device?: unknown }).device, c = g.r.domElement; this.done({ machine: `${card()}, ${gpu ? 'WebGPU' : 'WebGL'}, ${c.width} by ${c.height}, quality ${g.post.quality}`, tallies: KEYS.map(k => tally(k, this.got.get(k)!)) });
+    this.done({ machine: machine(g), tallies: KEYS.map(k => tally(k, this.got.get(k)!)) });
   }
 }
