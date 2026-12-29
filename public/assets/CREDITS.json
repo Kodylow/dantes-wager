@@ -160,78 +160,6 @@
     "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
   },
   {
-    "file": "sound/takes.flac",
-    "title": "15 vocal male strain/hurt/pain/jump sounds",
-    "author": "qubodup",
-    "source": "https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "16 Monster Growls",
-    "author": "StarNinjas",
-    "source": "https://opengameart.org/content/16-monster-growls",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "5 Hit Sounds + Dying",
-    "author": "TinyWorlds",
-    "source": "https://opengameart.org/content/5-hit-sounds-dying",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Dog Snarl Grunt Grumble",
-    "author": "qubodup",
-    "source": "https://opengameart.org/content/dog-snarl-grunt-grumble",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "grunts of male death and pain",
-    "author": "thebardofblasphemy",
-    "source": "https://opengameart.org/content/grunts-male-death-and-pain",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Big scary troll sounds",
-    "author": "Darsycho",
-    "source": "https://opengameart.org/content/big-scary-troll-sounds",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Monster snarls",
-    "author": "Darsycho",
-    "source": "https://opengameart.org/content/monster-snarls",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Fleshy Bone Break/Snap SFX",
-    "author": "Zane Little Music",
-    "source": "https://opengameart.org/content/fleshy-bone-breaksnap-sfx",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
-    "file": "sound/takes.flac",
-    "title": "Deep Bone Crack/Break SFX",
-    "author": "Zane Little Music",
-    "source": "https://opengameart.org/content/deep-bone-crackbreak-sfx",
-    "licence": "CC0-1.0",
-    "changed": "Short takes cut out, levelled and joined into one file."
-  },
-  {
     "file": "skins/rock-*.webp",
     "title": "Rock Face 03",
     "author": "Dario Barresi, Rico Cilliers",
@@ -302,5 +230,77 @@
     "source": "https://polyhaven.com/a/rough_linen",
     "licence": "CC0-1.0",
     "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "15 vocal male strain/hurt/pain/jump sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "16 Monster Growls",
+    "author": "StarNinjas",
+    "source": "https://opengameart.org/content/16-monster-growls",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "5 Hit Sounds + Dying",
+    "author": "TinyWorlds",
+    "source": "https://opengameart.org/content/5-hit-sounds-dying",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Dog Snarl Grunt Grumble",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/dog-snarl-grunt-grumble",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "grunts of male death and pain",
+    "author": "thebardofblasphemy",
+    "source": "https://opengameart.org/content/grunts-male-death-and-pain",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Big scary troll sounds",
+    "author": "Darsycho",
+    "source": "https://opengameart.org/content/big-scary-troll-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Monster snarls",
+    "author": "Darsycho",
+    "source": "https://opengameart.org/content/monster-snarls",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Fleshy Bone Break/Snap SFX",
+    "author": "Zane Little Music",
+    "source": "https://opengameart.org/content/fleshy-bone-breaksnap-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Deep Bone Crack/Break SFX",
+    "author": "Zane Little Music",
+    "source": "https://opengameart.org/content/deep-bone-crackbreak-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
   }
 ]

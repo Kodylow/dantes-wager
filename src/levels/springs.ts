@@ -16,7 +16,7 @@ export const HERE = {
   // Everything here is ice.
   cocytus: [flat('court-ice', 'ice', -16, 16, 110, 136, 0), flat('bastion-ice', 'ice', -84, -68, 89, 105, 0), flat('pack-ice', 'ice', -164, -132, 6, 40, 0), flat('mirror-ice', 'ice', -43, -25, -100, -72, -34), flat('lake-ice', 'ice', -58, 58, -58, 58, -34), heap('bastion-stones', 'earth', -78, 0, 98)],
   // Under the wall of Dis the iron is still hot (8.70-75).
-  styx: [flat('marsh-water', 'water', 16, 44, -163, -139, 0.2), flat('wreck-water', 'water', 64, 90, -179, -161, -0.4), heap('foundry-stones', 'earth', -64, 11, -427), fire('forge-1', -182, 3, -411), fire('yard-1', -189, 3, -441), fire('yard-2', -159, 3, -441), fire('yard-3', -189, 3, -469), fire('yard-4', -159, 3, -469), heap('yard-stones', 'earth', -181, 3, -456)],
+  styx: [flat('marsh-water', 'water', 16, 44, -163, -139, 0.2), flat('wreck-water', 'water', 64, 90, -179, -161, -0.4), heap('foundry-stones', 'earth', -64, 11, -427), fire('forge-1', -182, 3, -411), fire('yard-1', -198, 3, -442), fire('yard-2', -169, 3, -442), fire('yard-3', -198, 3, -468), fire('yard-4', -169, 3, -468), heap('yard-stones', 'earth', -188, 3, -454)],
   // "Huge hail, and water sombre-hued, and snow" (6.10).
   gluttony: [flat('yard-water', 'water', -36, 36, -141, -104, 0.3), heap('yard-hail-1', 'ice', -13, 0.5, -110), heap('yard-hail-2', 'ice', -5, 0.5, -131), heap('sluice-hail', 'ice', -8, -5, -466), heap('lip-hail', 'ice', 9, -9, -584)],
 } satisfies Record<string, Spring[]>;

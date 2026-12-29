@@ -24,7 +24,7 @@ const SKIN: Record<Kind, string> = { rock: 'rock', mud: 'earth', stone: 'masonry
  *  Everything past the boat is written in the old numbers and shifted by `down`. The dressing and the story shift by it too. */
 export const SEA = 150;
 /** The gate stands this many metres further west than it was laid out, so that the road there runs under the wall. Same idea, on x. */
-export const WEST = 90;
+export const WEST = 100;
 /** How far the boat has run when Filippo Argenti rises. */
 export const MID = 50;
 const k = new Kit(); let n = 0, down = 0, west = 0;
@@ -117,7 +117,7 @@ foe('g2', 102.2, 4.5, -164, { dormant: true }); foe('g2', 99.8, 4.5, -173, { dor
 const LATE = 15; for (const x of [94.5, 101.5]) foe('g3', x, 8, -181.6, { dormant: true, yaw: 0 });   // over her taffrail, on the one part of her that will not move again
 k.ride(strakes[6], 1); go('climb', 98, 8, -176.5); k.wait(98, 8, -177.2, 'list2'); go('fight', 98, 8, -179); go('interact', 98, 8, -179);
 // III. The mast: three metres of footing over open water. No side to step to, so the parry is all there is.
-put('wood', 81, 7.6, -180, 18.4, 3, 0.9); put('wood', 64, 6.6, -184, 12, 9, 11, true);
+put('wood', 81, 7.6, -180, 18.4, 3, 0.9); for (const z of [-178.6, -181.4]) put('wood', 81, 8.2, z, 18.4, 0.25, 0.9); put('wood', 64, 6.6, -184, 12, 9, 11, true);
 foe('m', 80, 7.6, -180, { yaw: -Math.PI / 2 });
 for (const x of [73.2, 88.8]) foe('m2', x, 7.6, -180, { dormant: true, yaw: x > 80 ? Math.PI / 2 : -Math.PI / 2 });         // then from both ends
 go('run', 93, 8, -180); go('fight', 81, 7.6, -180); go('climb', 69, 6.6, -181); go('interact', 62, 6.6, -185);
@@ -185,10 +185,10 @@ k.jet(far(-40.9, 12.4, -272, 1.6, 1.8, 7), { id: 'breath2', rest: 2.6, warn: 0.9
 // The grate: a furnace lid, breathing one half at a time. The ground that is safe keeps changing sides, and they fight for it too.
 put('iron', -65.5, 11, -270, 12, 17, 18, true); go('run', -61.5, 11, -270);
 for (const z of [-261.75, -278.25]) put('iron', -65.5, 11.9, z, 12, 0.5, 1.4); for (const z of [-264.7, -275.3]) put('iron', -59.75, 11.9, z, 0.5, 5.4, 1.4);   // a kerb, so that a dodge is not a drowning
-foe('v', -67, 11, -266); foe('v', -68.5, 11, -274); for (const z of [-264, -276]) foe('v2', -69, 11, z, { dormant: true, kind: 'hound' });
-for (const [i, z] of [[4, -265.8], [5, -274.2]]) k.jet(far(-65.5, 12, z, 11.4, 2, 7.6), { id: `breath${i}`, rest: 3.6, warn: 1.2, on: 1.4, phase: i === 4 ? 0 : 3.1, dps: 34 });
+foe('v', -67, 11, -268); foe('v2', -69, 11, -264, { dormant: true }); foe('v2', -69, 11, -276, { dormant: true, kind: 'hound' });
+for (const [i, z] of [[4, -265.8], [5, -274.2]]) k.jet(far(-65.5, 12, z, 11.4, 2, 7.6), { id: `breath${i}`, rest: 4.6, warn: 1.8, on: 1.2, phase: i === 4 ? 0 : 3.8, dps: 26 });
 go('fight', -65.5, 11, -270); go('run', -70, 11, -269);
-put('iron', -74, 6.8, -270.5, 5, 17, 14); go('run', -74, 6.8, -268);
+put('iron', -74, 6.8, -270.5, 5, 17, 14, true); go('run', -74, 6.8, -268);
 
 // --- 7b. The burning (8.73–75): fire is the star. The wall opens seam by seam behind him, and the scum on the moat catches. -----
 // One road, and halfway along it two: straight over the broken piers, or round by the lake, which is whole but longer.
@@ -198,15 +198,17 @@ put('iron', -103, 1.6, -299, 17, 9, 6); go('run', -109, 1.6, -299);
 put('iron', -117, 1.4, -299, 5, 5, 6); go('leap', -117, 1.4, -299); put('iron', -125.5, 1.8, -300, 5, 5, 6); go('leap', -125.5, 1.8, -300);
 put('iron', -109, 1.3, -292, 5, 6, 5); put('iron', -121, 0.9, -289, 26, 5, 5); put('iron', -133.5, 1.3, -292.5, 5, 6, 5);
 put('iron', -141, 1.6, -299, 20, 9, 6); go('leap', -133.5, 1.6, -299); go('run', -148, 1.6, -297);
-put('iron', -154, 1.9, -289, 11, 14, 6); go('run', -154, 1.9, -288);
-put('iron', -162, 2.4, -278, 9, 12, 6); go('run', -162, 2.4, -278);
-export const BURN = k.chase('burn', ([[-80, 2, -272], [-85, 1.6, -287], [-93, 1.6, -296], [-108, 1.6, -299], [-134, 1.6, -299], [-149, 1.6, -297], [-155, 1.9, -287], [-162, 2.4, -278], [-167, 2.7, -272]] as const).map(([x, y, z]) => at(x, y, z - SEA)), { kind: 'wall', speed: 5.3, lead: 17, slack: 22, width: 16 });
+put('iron', -152.5, 1.9, -289, 8, 14, 6); go('run', -152.5, 1.9, -286);     // well short of the court before the gate: nobody leaps there from here
+put('iron', -161.5, 2.2, -274, 10, 10, 6); go('run', -161.5, 2.2, -275);
+put('iron', -171.25, 2.6, -273, 9.5, 10, 6); go('run', -171, 2.6, -272);
+export const BURN = k.chase('burn', ([[-80, 2, -272], [-85, 1.6, -287], [-93, 1.6, -296], [-108, 1.6, -299], [-134, 1.6, -299], [-149, 1.6, -297], [-153, 1.9, -287], [-161, 2.2, -275], [-172, 2.6, -272]] as const).map(([x, y, z]) => at(x, y, z - SEA)), { kind: 'wall', speed: 5.3, lead: 17, slack: 22, width: 16 });
 
 west = WEST;
 put('iron', -85, 3, -268, 18, 18, 9);                                     // the outer yard
+put('iron', -93.8, 3.8, -268, 0.4, 18, 1); put('iron', -85, 3.8, -259.2, 18, 0.4, 1); put('iron', -92, 3.8, -276.8, 4, 0.4, 1); put('iron', -76.2, 3.8, -262, 0.4, 6, 1);   // a kerb round the yard
 put('iron', -89, 4, -271, 5, 0.8, 1); put('iron', -82, 6.4, -274.5, 3, 3, 4, true);
-foe('f', -86, 3, -270, { yaw: -Math.PI / 2 }); foe('f', -90, 3, -266, { yaw: -Math.PI / 2 }); foe('f', -82, 6.4, -274.5, { yaw: -Math.PI / 2, kind: 'archer' });
-for (const [x, z] of [[-90, -262], [-91, -268]]) foe('f2', x, 3, z, { dormant: true, yaw: -Math.PI / 2 }); foe('f2', -88, 3, -274, { dormant: true, kind: 'brute', yaw: -Math.PI / 2 });
+foe('f', -86, 3, -270, { yaw: -Math.PI / 2 }); foe('f', -90, 3, -266, { yaw: -Math.PI / 2 }); foe('fa', -82, 6.4, -274.5, { yaw: -Math.PI / 2, kind: 'archer' });
+foe('f2', -91, 3, -268, { dormant: true, yaw: -Math.PI / 2 }); foe('f2', -88, 3, -274, { dormant: true, kind: 'brute', yaw: -Math.PI / 2 });
 go('run', -80, 3, -268); go('fight', -86, 3, -268);
 put('iron', -86, 3, -282.5, 8, 11, 9); go('run', -86, 3, -282);
 
@@ -217,8 +219,8 @@ put('iron', -79.5, 4, -299, 5, 0.9, 1); put('iron', -76, 4, -309, 0.9, 5, 1);
 put('iron', -84, 3, -326, 10, 8, 9);
 put('wall', -145.5, 48, -329, 113, 14, 60); put('wall', 83, 48, -329, 324, 14, 60);
 put('wall', -84, 48, -329, 10, 14, 29); put('door', -84, 19, -325.4, 10, 2, 17);
-// Iron comes up behind him when the siege begins, and goes down when the Furies have been seen: nobody waits it out beside Virgil.
-k.slab(-86 - WEST, 9.5, -286.6 - SEA, 9.4, 0.5, 7.5, { id: 'bars:way', skin: 'iron', hidden: true, off: true });
+// Iron holds the causeway until the yard is won. It comes up behind him when the siege begins, and goes down when the Furies have been seen: nobody waits it out beside Virgil.
+k.slab(-86 - WEST, 9.5, -286.6 - SEA, 9.4, 0.5, 7.5, { id: 'bars:way', skin: 'iron', hidden: true });
 // If Dante falls, the wave that killed him comes looking: hence the patrols.
 const hunt: [number, number][] = [[-84, -300], [-91, -296], [-76, -297]];
 for (const [x, z] of [[-88, -314], [-80, -314]]) foe('w1', x, 3, z, { dormant: true, patrol: hunt });
@@ -281,6 +283,7 @@ export default level(k, {
     { id: 'hulk', zone: zone(99, 6, -168, 16, 4, 14), actions: [save] },
     { id: 'list', cleared: 'g', actions: [save, { do: 'spawn', group: 'g2' }, ...strakes.map(m => ({ do: 'switch' as const, id: m.id, on: true })), say('She is going down. Get up on her stern.')] },
     { id: 'list2', after: 'list', delay: LATE, actions: [{ do: 'spawn', group: 'g3' }, say('They have come over her stern.')] },
+    { id: 'castle', zone: zone(98, 9, -179, 12, 3, 8), after: 'list', actions: [save, { do: 'heal' }] },
     { id: 'list3', cleared: 'g3', actions: [{ do: 'heal' }] },
     { id: 'mast', zone: zone(81, 9, -180, 25, 4, 3.4), actions: [save, say('No room to step aside. Turn the blow or take it.')] },
     { id: 'mast2', cleared: 'm', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'm2' }] },
@@ -312,18 +315,20 @@ export default level(k, {
     { id: 'stern2', after: 'aboard2', delay: 0.5, actions: [{ do: 'spawn', group: 'e2' }, goal('Ride her in, then leap ashore from the prow')] },
     { id: 'quay', zone: far(12, 2, -262, 20, 4, 12), actions: [save, goal('Go round the moat to the gate of Dis'), say('The towers burn from within, and breathe. Climb between breaths.')] },
     { id: 'red', zone: far(-45, 20, -272, 7, 4, 7), actions: [save] },
-    { id: 'grate', zone: far(-65.5, 13, -270, 12, 4, 17), actions: [save, say('Half the floor breathes, then the other half. Fight them where it has just gone out.')] },
+    { id: 'grate', zone: far(-67.5, 13, -270, 8, 4, 12), actions: [save, say('Half the floor breathes, then the other half. Fight them where it has just gone out.')] },
     { id: 'grate2', cleared: 'v', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'v2' }] },
     { id: 'grate3', cleared: 'v2', actions: [save, { do: 'heal' }] },
     { id: 'foot', zone: far(-82, 3, -276, 9, 4, 12), actions: [save, goal('Take the road under the wall'), say('It is quiet here. Look at the wall.')] },
     { id: 'kindle', zone: far(-88, 3, -291, 13, 4, 14), after: 'foot', actions: [{ do: 'switch', id: 'burn', on: true }, goal('The wall is opening. Outrun the fire'), say('Straight over the piers, or round by the lake.')] },
     { id: 'cooled', after: 'burn', actions: [save, { do: 'heal' }, goal('Go round the moat to the gate of Dis')] },
-    { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'f2' }, say('The great one does not look where his hammer falls. Stand so that it falls on them.')] },
-    { id: 'yard2', cleared: 'f2', actions: [save, { do: 'heal' }] },
+    { id: 'barred', zone: gate(-85, 5, -268, 18, 5, 18), actions: [say('Iron bars the way to the gate. They will not raise it while they stand.')] },
+    { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'f2' }, say('The great one does not look where his hammer falls. Stand so that it falls on the other.')] },
+    { id: 'yard2', cleared: 'f2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'bars:way', on: false }, say('The iron is up. Go on to the gate.')] },
     { id: 'gate', zone: gate(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },
     { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, { do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Hold before the gate')] },
     { id: 'siege2', cleared: 'w1', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'w2' }] },
     { id: 'siege3', cleared: 'w2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'thousand', on: true }, goal('They do not end. Stand')] },
+    { id: 'siege4', after: 'siege3', delay: 16, actions: [save, { do: 'heal' }] },
     { id: 'furies', after: 'thousand', actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.furies' }] },
     { id: 'flee', after: 'styx.furies', actions: [{ do: 'strikes', id: 'wallfire', on: true }, { do: 'switch', id: 'bars:way', on: false }, goal('This cannot be won. Go back to Virgil in the outer yard'), say('The fire falls where you are going. Do not run straight.')] },
     { id: 'flood', after: 'flee', delay: 3, actions: [{ do: 'switch', id: 'unending', on: true }] },
