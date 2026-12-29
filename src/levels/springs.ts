@@ -29,7 +29,7 @@ export const HERE = {
 } satisfies Record<string, Spring[]>;
 /** Water that runs, by the circle it runs in. The rain of the storm pours down the keep and over the crown of the tower, and what is set in it turns it. */
 export const RUNS = {
-  lust: [{ id: 'crown-rain', zone: { c: { x: -4, y: 4.4, z: -267 }, h: { x: 13, y: 1.2, z: 8 } }, from: [{ p: { x: -11, y: 4, z: -273.5 }, rate: 8, r: 1.2 }], settled: 40 }],
+  lust: [{ id: 'crown-rain', zone: { c: { x: -4, y: 4.4, z: -267 }, h: { x: 13, y: 1.2, z: 8 } }, from: [{ p: { x: -11, y: 4, z: -273.5 }, rate: 8, r: 1.2 }], settled: 40, wakes: 10 }],
 } satisfies Record<string, Brook[]>;
 export type Furnished = keyof typeof HERE;
 export const braziers = (id: Furnished): Spring[] => HERE[id].filter((s: Spring) => s.kind === 'fire' && s.p);

@@ -130,7 +130,7 @@ export class Matter {
   }
   /** Water runs; stones and ice stand in its way; it drowns fire, and a flood takes the legs from under people. */
   private run(seek?: V3) {
-    const near = this.courses.filter(c => !seek || Math.hypot(Math.max(0, Math.abs(seek.x - c.s.zone.c.x) - c.s.zone.h.x), Math.max(0, Math.abs(seek.z - c.s.zone.c.z) - c.s.zone.h.z)) < F.near); if (!near.length) return;
+    const near = this.courses.filter(c => !seek || Math.hypot(Math.max(0, Math.abs(seek.x - c.s.zone.c.x) - c.s.zone.h.x), Math.max(0, Math.abs(seek.z - c.s.zone.c.z) - c.s.zone.h.z)) < (c.s.wakes ?? F.near) && (!c.s.wakes || Math.abs(seek.y - c.s.zone.c.y) < c.s.wakes)); if (!near.length) return;
     const blocks = this.bodies.filter(b => b.solid && b.at === 'lying').map(b => ({ p: b.p, r: spread(b) * 0.95 + 0.2, top: b.flat ? b.p.y + 0.05 : this.top(b) })), k = blocks.map(b => `${b.p.x.toFixed(1)},${b.p.z.toFixed(1)},${b.top.toFixed(1)},${b.r.toFixed(1)}`).join(); if (k !== this.damless) { this.damless = k; for (const c of this.courses) c.dam(blocks); }
     for (const c of near) c.step(); const beat = Math.round(this.now / DT) % 15 === 0;
     if (beat) {
