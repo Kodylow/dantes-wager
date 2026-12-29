@@ -362,6 +362,7 @@ export class Fight {
       if (P.guard > 0) { s.bruise(h.dmg * T.block.chip, e.id); s.emit({ t: 'clash', p: { ...P.p }, by: e.id, way: h.way }); this.answer(e, 'endure'); return; }
       P.guard = T.block.most * 0.5; s.emit({ t: 'guardbreak', p: { ...P.p } }); e.landed = s.hurt(h.dmg * 0.6, e.p, 'blow', e.id, { ...h, react: 'stagger' }) || e.landed; return;
     }
+    if (m.tell === 'white' && face && s.rites.ward(e, h)) return;
     if (s.hurt(h.dmg, e.p, 'blow', e.id, h, { move: e.act!.id, n: e.act!.n })) { e.landed = true; e.still = h.stop; s.rites.bitten(e, m); }
   }
   /** A great blow does not look whom it falls on. Stand so that it falls on someone else. */
