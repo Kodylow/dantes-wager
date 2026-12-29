@@ -29,7 +29,7 @@ We fight demons, guardians and *umbrae* (shadows of Dante's own disorder, our in
 | lust | 5 | Wind carries you: leaps work only with the gust | Storm tower climb; Minos judges with his tail | Francesca (5.100–142) with a choice |
 | gluttony | 6 | Mire slows you; stillness sinks you | Cerberus, sated with earth as Virgil does (6.25–27) | Ciacco |
 | avarice | 7 | Great weights roll in opposed half-circles; ride and dodge them | Climb through colliding boulders | Plutus collapses (7.13–15) |
-| styx | 7–9 | Ire is the level: wrath above the water, sullenness beneath | Siege at Dis you cannot win; the messenger opens it with a wand (9.89–90) | Filippo Argenti; "Now we are sullen" (7.123) |
+| styx | 7–9 | Ire is the level: wrath above the water, sullenness beneath | Siege at Dis you cannot win; the messenger opens it with a wand (9.89–90) | Filippo Argenti; "Now we are sullen" (7.124) |
 | heresy | 10–11 | Tombs of fire open and shut on a rhythm | Rooftop run over burning sarcophagi | Farinata, "as if Hell he had in great despite" (10.36) |
 | violence | 12–17 | River, thorn, burning sand: three terrains, three rules | Geryon's flight down | Pier della Vigna (13.70–72); Brunetto (15.82–85) |
 | malebolge | 18–30 | Things lie: false ledges, false prompts, false allies. Look twice | Ten-ditch bridge run from the Malebranche | Ulysses (26.112–120); "Here pity lives" (20.28) |
@@ -52,9 +52,10 @@ We fight demons, guardians and *umbrae* (shadows of Dante's own disorder, our in
 ## Phases
 1. Core, contracts, tester. *Done.*
 2. Systems swarm: mechanics, combat, bodies, materials, sky, effects, camera and image, sound, interface.
-3. Circle swarm: for each level, build, then scenes and set dressing, then a fresh critic who plays and fixes.
-4. Whole-game pass: continuity, pacing, performance, bugs.
-5. Human playtests, real-GPU profiling, then art upgrades (rigged characters, motion capture, voices) if we choose to pay for them.
+3. First circle: `lust`, finished and played by people before any other level starts. See `docs/FIRST-CIRCLE.md`.
+4. Circle swarm: for each level, build, then scenes and set dressing, then a fresh critic who plays and files faults. See `docs/WORK.md`.
+5. Whole-game pass: continuity, pacing, performance, bugs.
+6. Wider human playtests, real-GPU profiling, then art upgrades (rigged characters, motion capture, voices) if we choose to pay for them.
 
 ## What "AAA" means here
-Assassin's Creed is thousands of person-years. We aim for its *feel* in a narrow, dense game with one strong art direction: Gustave Doré's engravings, lit by fire and ice. Code-only bodies and synthesised sound are the visible ceiling; phase 5 is where that is raised.
+Assassin's Creed is thousands of person-years. We aim for its *feel* in a narrow, dense game with one strong art direction: Gustave Doré's engravings, lit by fire and ice. Code-only bodies and synthesised sound are the visible ceiling; phase 6 is where that is raised.
