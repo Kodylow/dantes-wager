@@ -36,9 +36,9 @@ export function problems(level: Level, runs: Run[], pics?: Pictures, drill?: Run
   if (early) add('broken', `the level ends at ${xyz(early.end)}, on route point ${early.reached} of ${early.total}, long before the route does`, early);
   if (drill) {
     const cmd = `${repro(drill)} --drill`; for (const f of drill.faults) if (!runs.some(r => r.faults.some(x => x.why === f.why))) out.push({ level: id, severity: 'broken', text: `${f.why}, near ${xyz(f.p)}`, repro: cmd });
-    if (!drill.ok && !drill.faults.length && runs.some(r => r.kind === 'expert' && r.ok)) out.push(drill.fresh > 2 && drill.why === 'stuck'
-      // Well past the checkpoint: the respawn was sound, but arriving at another moment was enough to go wrong.
-      ? { level: id, severity: 'look', text: `the expert only gets past ${xyz(drill.end)} at some timings: arriving later, it gets stuck`, repro: cmd }
+    if (!drill.ok && !drill.faults.length && runs.some(r => r.kind === 'expert' && r.ok)) out.push(drill.why.includes('could get back')
+      // The checkpoint was sound, but arriving at another moment was enough to miss something the bot cannot retry.
+      ? { level: id, severity: 'look', text: `the expert only gets past ${xyz(drill.end)} at some timings: arriving at another moment, it misses and has to go back`, repro: cmd }
       : { level: id, severity: 'broken', text: `the expert cannot finish after dying once at each checkpoint: ${drill.why} near ${xyz(drill.end)}`, repro: cmd });
   }
   const faults = new Map<string, Run[]>(); for (const r of runs) for (const f of r.faults) faults.set(f.why, [...faults.get(f.why) ?? [], r]);
