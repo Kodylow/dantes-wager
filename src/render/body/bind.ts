@@ -64,6 +64,8 @@ export class Binder {
   frame(f: string, p: Vector3, q: Quaternion) { if (f === 'stage') { p.copy(this.stage.p); q.copy(this.stage.q); return; } const [w, b] = f.split('.'), d = this.doll(w as Who); if (b === 'blade') { const s = this.steel[w as Who]; p.copy(s.p); q.setFromUnitVectors(AHEAD, v3.copy(s.d).applyQuaternion(q2.copy(this.stage.q).invert())).premultiply(this.stage.q); return; } if (b === 'tip' || b === 'hilt') { const s = this.steel[w as Who]; p.copy(s.p); if (b === 'tip') p.addScaledVector(s.d, d.tip * d.s); q.copy(this.stage.q); return; } d.rot(b, q); d.pos(b, p); }
   /** Where a point on the stage is in the world. */
   world(a: P3, out: Vector3) { return out.set(a[0], a[1], a[2]).applyQuaternion(this.stage.q).add(this.stage.p); }
+  /** Which way the stage faces. */
+  turn(out: Quaternion) { return out.copy(this.stage.q); }
   dir(a: P3, out: Vector3) { return out.set(a[0], a[1], a[2]).applyQuaternion(this.stage.q); }
   /** Two bones brought to a point. Returns by how much they fell short. */
   private limb(d: Doll, a: string, b: string, c: string, to: Vector3, pole: Vector3 | null, w: number): number {

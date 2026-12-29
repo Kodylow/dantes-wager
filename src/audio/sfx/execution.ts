@@ -23,6 +23,8 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'tear': return [...L(add => { add('t_rip', 3, { rate: 0.6 }); add('t_rip', -1, { at: 0.12, rate: 0.8 }); add('t_wet', 0, { at: 0.09, rate: 0.62 }); add('t_bone', -4, { at: 0.05, rate: 1.1 }); }), ...pain(1, 0.05)];
       // Steel laid on steel, and it goes on speaking while nothing moves.
       case 'lay': return L(add => { add('t_steel', -5, { rate: 0.8 }); add('t_scrape', -7, { at: 0.02, rate: 0.6 }); add('t_ring', -13, { at: 0.03, rate: 0.55, wet: 1.6 }); });
+      case 'flail': { const n = x.beats.find(q => q.at > b.at); return flail(n ? wait(x, b.at, n.at) : 0.6, rnd); }
+      case 'pluck': return [...plucked(rnd), ...pain(1.2, 0.05)];
       case 'hold': return [...L(add => { add('b_sub', -7, { rate: 0.8 }); add('t_scrape', -16, { rate: 0.4 }); }), ...cry(on, 'pain', 0.25, rnd, 0.1)];
       case 'cut': return [...contact({ by: 'hero', on, react: 'stagger', dmg: 40 }, rnd), ...(b.at === x.kill ? [] : [...(b.lost ? severed(b.lost, rnd) : []), ...pain(1)])];
       case 'slice': return [...L(add => { add('t_flesh', 1, { rate: 0.9 }); add('t_rip', -1, { rate: 1.05 }); add('t_wet', -5, { at: 0.06 }); add('t_swish', -8, { rate: 0.9 }); }), ...pain(0.7)];
@@ -44,9 +46,15 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       // Nothing in him is wet any more. He goes like a window, and comes down in pieces for a second after, each smaller than the last.
       case 'shatter': return [...touch('ice', 'burst', 3, rnd), ...L(add => { add('t_punch', 1, { rate: 0.7 }); add('t_snap', 2, { rate: 0.7 }); add('t_bone', 0, { at: 0.012, rate: 1.7 }); add('t_rubble', -3, { at: 0.05, rate: 1.4 }); for (let i = 0; i < 9; i++) add(i % 3 ? 't_snap' : 't_rocks', -8 - i * 1.3, { at: 0.16 + 0.05 * i + 0.009 * i * i, rate: 1.5 + 0.11 * i }); })];
       case 'raise': return L(add => { add('t_leather', -8, { rate: 0.7 }); add('t_wet', -9, { at: 0.12, rate: 0.6 }); add('b_low', -9, { rate: 0.8 }); });
-      // Wet earth takes a body whole: the weight, the slap, and what is sucked back in after it.
-      case 'mire': return L(add => { add('b_sub', -3, { rate: 0.8 }); add('t_flesh', -2, { rate: 0.6 }); add('t_wet', 0, { rate: 0.5 }); add('t_wet', -5, { at: 0.07, rate: 0.75 }); add('t_wet', -9, { at: 0.26, rate: 0.42 }); add('t_wet', -13, { at: 0.5, rate: 0.6 }); });
-      case 'claw': return L(add => { add('t_wet', -5, { rate: 0.8 }); add('t_wet', -10, { at: 0.12, rate: 1.1 }); add('t_bone', -14, { at: 0.38, rate: 1.4 }); });
+      // Wet earth takes a body whole: the weight, the slap, and what is sucked back in after it. Then it is over his mouth, and he goes on in there for as long as he is held: all you get of it is the bottom of his voice, and what comes up through the mud.
+      case 'mire': { const n = x.beats.find(q => q.at > b.at), kill = b.at === x.kill, hold = kill || !n ? 0 : wait(x, b.at, n.at); return [...L(add => {
+        add('b_sub', -2, { rate: 0.8 }); add('t_flesh', 1, { rate: 0.55 }); add('t_wet', 2, { rate: 0.5 }); add('t_water', -4, { rate: 0.6, dull: 2400 }); add('t_fall', -6, { rate: 0.7, dull: 1200 }); add('t_wet', -4, { at: 0.07, rate: 0.75 }); add('t_wet', -7, { at: 0.24, rate: 0.4, slide: 0.7 });
+        if (kill) { add('t_bone', 0, { at: 0.02, rate: 0.6, dull: 1800 }); add('t_wet', -6, { at: 0.55, rate: 0.36, slide: 0.6 }); }
+        for (let t = 0.36, i = 0; t < hold - 0.1; i++) { add('t_wet', -11 - 1.2 * (i % 3), { at: t, rate: 1.5 + rnd() * 0.7, dull: 1500 }); t += 0.1 + 0.03 * i + rnd() * 0.08; }
+      }), ...(hold > 0.35 ? cry(on, 'pain', 1, rnd, 0.16).map(l => ({ ...l, dull: 420, wet: 0.4, db: l.db + 5 })) : [])]; }
+      // Something comes up out of it. A head, for the one breath he is let have; or a hand, slowly, that shuts on nothing.
+      case 'claw': return b.on === 'foe.Head' ? [...L(add => { add('t_wet', 0, { rate: 0.55, slide: 1.7 }); add('t_water', -6, { at: 0.06, rate: 0.9 }); add('t_wet', -8, { at: 0.2, rate: 1.2 }); add('t_leather', -9, { rate: 0.7 }); }), ...cry(on, 'pain', 1, rnd, 0.14).map(l => ({ ...l, db: l.db + 3, dull: 7000, slide: 1.25 }))]
+        : L(add => { add('t_wet', -5, { rate: 0.5, slide: 1.5 }); add('t_wet', -10, { at: 0.2, rate: 0.9 }); for (let i = 0; i < 4; i++) add('t_bone', -14 - i, { at: 0.42 + 0.09 * i, rate: 1.5 + 0.12 * i }); add('t_leather', -13, { at: 0.5, rate: 0.8 }); add('t_wet', -12, { at: 0.95, rate: 0.4, slide: 0.7 }); });
       // Wind, with a man in it. The first takes him off his feet, and every one after climbs for as long as it holds him and stops dead at whatever it was for: his spine, or the floor.
       case 'gale': { const n = x.beats.find(q => q.at > b.at), hold = n ? wait(x, b.at, n.at) : 0.5; return b.ticks ? [...touch('wind', 'throw', 3, rnd), ...L(add => { add('gust', 2, { rate: 0.8 }); add('b_sub', -5, { rate: 0.7 }); add('t_leather', -4, { at: 0.04, rate: 0.6 }); add('t_rattle', -10, { at: 0.08, rate: 0.7 }); add('t_rocks', -13, { at: 0.1, rate: 1.5 }); }), ...pain(0.6, 0.14)]
         : [...L(add => { const k = Math.max(2, Math.min(5, Math.round(hold / 0.16))); for (let i = 0; i < k; i++) { const u = i / (k - 1); add('t_swish', -9 + 8 * u, { at: hold * 0.8 * u, rate: 0.34 + 0.34 * u }); } add('gust', -3, { rate: 0.85, slide: 1.5 }); add('t_leather', -8, { at: hold * 0.3, rate: 0.55 }); add('t_leather', -5, { at: hold * 0.7, rate: 0.7 }); if (n?.kind === 'crack') add('t_bone', -13, { at: hold * 0.6, rate: 1.3 }); add('b_low', -8, { at: hold * 0.5, rate: 0.6 }); }), ...pain(0.5, hold * 0.35)]; }
@@ -55,7 +63,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];
     }
   };
-  const last = (b: Beat): Layer[] => [...voice(b), ...L(add => { add('b_vast', 4, { rate: 0.9 }); add('b_deep', 1); add('t_punch', 1, { rate: 0.55 }); add('t_snap', 1, { at: 0.004, rate: 0.78 }); add('t_great', -4, { rate: 0.4, wet: 2.2 }); }), ...(/^(burst|shatter)$/.test(b.kind) ? [] : severed(dead, rnd)), ...(dead.includes('head') ? [] : cry(on, x.edge === undefined ? 'die' : 'fall', 1, rnd, 0.1))];
+  const last = (b: Beat): Layer[] => [...voice(b), ...L(add => { add('b_vast', 4, { rate: 0.9 }); add('b_deep', 1); add('t_punch', 1, { rate: 0.55 }); add('t_snap', 1, { at: 0.004, rate: 0.78 }); add('t_great', -4, { rate: 0.4, wet: 2.2 }); }), ...(/^(burst|shatter)$/.test(b.kind) ? [] : severed(dead, rnd)), ...(dead.includes('head') ? [] : cry(on, x.edge === undefined ? 'die' : 'fall', 1, rnd, 0.1).map(l => b.kind === 'mire' ? { ...l, dull: 600, wet: 0.5 } : l))];
   const cues: Cue[] = [], stops: Layer[][] = []; let was = -1;
   for (const b of x.beats) {
     const ls = b.at === x.kill ? last(b) : voice(b); if (b.ticks > 0) stops.push(ls); else cues.push({ t: b.at, ls });
@@ -64,6 +72,14 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
     was = b.at;
   }
   // He has to come down somewhere, unless it is off an edge, or he was struck down where he lies.
-  if (x.edge === undefined && !x.when?.includes('lying') && !x.beats.some(b => b.at >= x.kill && /^(fall|slam|land|shatter)$/.test(b.kind))) cues.push({ t: x.kill + 0.6, ls: crash(on, 'ground', 6, rnd).map(l => ({ ...l, db: l.db - 4 })) });
+  if (x.edge === undefined && x.beats.find(b => b.at === x.kill)?.kind !== 'mire' && !x.when?.includes('lying') && !x.beats.some(b => b.at >= x.kill && /^(fall|slam|land|shatter)$/.test(b.kind))) cues.push({ t: x.kill + 0.6, ls: crash(on, 'ground', 6, rnd).map(l => ({ ...l, db: l.db - 4 })) });
   cues.push({ t: x.kill - 0.12, ls: [], hush: [14, 0.2] }, { t: x.kill - 0.1, ls: cry('hero', 'strike', 1, rnd) }); return { cues, stops };
+}
+/** A great wing held by the root, beating to be let go. Each beat is a down and an up, and they come faster and miss their time as the fear gets into it. `hold`: real seconds until it tears. */
+export function flail(hold: number, rnd: () => number): Layer[] {
+  return layers(rnd, add => { let t = 0; for (let i = 0; t < hold - 0.08; i++) { const u = Math.min(1, t / hold), step = (0.3 - 0.13 * u) * (0.85 + rnd() * 0.3); add('gust', -5 + 4 * u, { at: t, rate: 1.1 + 0.3 * u }); add('t_swish', -4 + 4 * u, { at: t, rate: 0.36 + 0.12 * u }); add('t_leather', -5 + 3 * u, { at: t + 0.02, rate: 0.5 + 0.2 * u }); add('b_low', -9 + 3 * u, { at: t, rate: 0.7 }); add('t_swish', -11 + 3 * u, { at: t + step * 0.5, rate: 0.75 }); if (i % 2) add('t_stone', -14, { at: t + step * 0.4, rate: 0.9 }); t += step; } add('t_bone', -9, { at: hold * 0.55, rate: 0.7 }); add('t_rip', -7, { at: hold * 0.8, rate: 0.5 }); }).map(l => ({ ...l, db: l.db - 6 })); // Under the tear it comes to.
+}
+/** And out it comes: the skin first, then the joint, then the sinews one after another; and the wing gives two more beats that belong to nobody. */
+export function plucked(rnd: () => number): Layer[] {
+  return layers(rnd, add => { add('t_rip', 4, { rate: 0.42 }); add('t_bone', 4, { at: 0.05, rate: 0.5 }); add('t_snap', 1, { at: 0.055, rate: 0.5 }); add('t_leather', 1, { at: 0.02, rate: 0.4 }); [0.13, 0.2, 0.29].forEach((at, i) => add('t_rip', -1 - 2 * i, { at, rate: 0.75 + 0.15 * i })); add('t_wet', 1, { at: 0.09, rate: 0.55 }); add('t_wet', -5, { at: 0.34, rate: 0.7 }); add('b_deep', 0); [0.55, 0.92].forEach((at, i) => { add('t_swish', -6 - 5 * i, { at, rate: 0.4 }); add('t_leather', -8 - 5 * i, { at, rate: 0.55 }); }); });
 }

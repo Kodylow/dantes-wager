@@ -1,17 +1,18 @@
 /** Plays a long finisher on the screen: the lens, the cuts, the slowing, what flies and what bleeds, and the hands that hold. Any row of `sim/combat/executions.ts` will do, so the end of a great foe is one more row there and one more set of keys.
  *  Reads the sim, writes nothing in it. Three calls a frame, in this order: `rate` before the sim is stepped, `film` when the bodies have been posed, `play` with the other effects. */
-import { Object3D, Vector3, type PerspectiveCamera, type Scene } from 'three/webgpu';
+import { Object3D, Quaternion, Vector3, type PerspectiveCamera, type Scene } from 'three/webgpu';
 import { executionOf, pace, type Beat, type Execution, type ExecutionId, type P3, type Shot } from '../../sim/combat/executions.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { V3 } from '../../sim/types.ts';
 import { Binder } from '../body/bind.ts';
 import { CUTS } from '../body/executions/index.ts';
 import type { Carnage } from './carnage.ts';
+import type { Plume } from './plume.ts';
 import type { Shock } from './shock.ts';
 import type { RGB, Spray } from './spray.ts';
 
 /** What the fight's effects lend it. */
-export interface Tools { scene: Scene; spray: Spray; gore: Carnage; shock: Shock; crack(p: V3, size: number, life: number): void; /** Ground gone to mud, at this height, struck so hard. */ mire(p: V3, y: number, k: number): void; wave(p: V3, size: number): void; flash(p: V3, c: RGB, power: number, secs: number): void }
+export interface Tools { scene: Scene; spray: Spray; gore: Carnage; shock: Shock; crack(p: V3, size: number, life: number): void; /** Ground gone to mud, at this height, struck so hard. */ mire(p: V3, y: number, k: number): void; wave(p: V3, size: number): void; /** A wing in his fist. */ plume: Plume; flash(p: V3, c: RGB, power: number, secs: number): void }
 /** What it needs of the camera. */
 interface Lens { cam: PerspectiveCamera; fade: number; opts: { reducedMotion: boolean; shake: number }; film(eye: V3, look: V3, fov: number, t: number, seed: number, tilt?: number, hand?: number): void; snap(p: V3, yaw: number): void }
 interface Now { id: ExecutionId; x: Execution; foe: Enemy; bind: Binder; t: number; fired: number; shot: number; from: Vector3; jolt: number; clock: number; over: boolean; after: number; lit: number; size?: number; size2?: number; eye?: Vector3; /** What of the foe can be lit from within. */ skins?: { fire?: number }[]; foe2: Enemy | null }
@@ -38,8 +39,8 @@ export class Show {
   /** Joins the bodies, then points the camera. True while the picture is ours. */
   film(rail: Lens, sim: Sim, dt: number, sub = 0): boolean {
     const x = this.of(sim), N = this.now; for (const l of this.left) l.bind.rest(); if (x && (!N || N.over || N.x !== x || N.foe.id !== sim.player.fin!.foe)) this.begin(sim, x); const n = this.now; if (!n) return false;
-    if (!x) { if (!n.over) { n.over = true; this.focus = null; if (CUTS[n.id].taken) this.tools?.gore.swallow(n.foe.id); /* A cut: he is set down where the recording left him, and nothing is to be seen moving there. */ rail.snap(sim.player.p, sim.player.yaw); if (this.tools?.gore.release(n.foe.id)) { /* One of the many: his body was lent. */ for (const l of n.skins ?? []) l.fire = 0; } else this.left.push(n); if (this.left.length > 4) this.left.shift(); this.now = null; } return false; }
-    n.t = sim.player.t + (sim.hitstop > 0 ? 0 : sub); n.clock += dt; if (CUTS[n.id].takes && n.foe.spawn.kind !== 'brute') this.fit(n); n.bind.run(CUTS[n.id].binds, n.t); const F = CUTS[n.id].frost; if (F) { let i = 0; while (i < F.length - 2 && n.t > F[i + 1][0]) i++; const [a, b] = [F[i], F[i + 1]], u = Math.min(1, Math.max(0, (n.t - a[0]) / (b[0] - a[0] || 1))); this.tools?.gore.rime(n.foe.id, a[1] + (b[1] - a[1]) * u); } this.aim(rail, n, dt); return true;
+    if (!x) { if (!n.over) { n.over = true; this.focus = null; n.bind.foe.root.userData.pinion = undefined; if (CUTS[n.id].taken) this.tools?.gore.swallow(n.foe.id); /* A cut: he is set down where the recording left him, and nothing is to be seen moving there. */ rail.snap(sim.player.p, sim.player.yaw); if (this.tools?.gore.release(n.foe.id)) { /* One of the many: his body was lent. */ for (const l of n.skins ?? []) l.fire = 0; } else this.left.push(n); if (this.left.length > 4) this.left.shift(); this.now = null; } return false; }
+    n.t = sim.player.t + (sim.hitstop > 0 ? 0 : sub); n.clock += dt; if (CUTS[n.id].takes && n.foe.spawn.kind !== 'brute' && n.foe.spawn.kind !== 'cherub') this.fit(n); n.bind.run(CUTS[n.id].binds, n.t); const W = CUTS[n.id].wings; if (W) this.tools?.plume.hold(W, n.t, n.bind.foe.root, s => n.bind.point(`hero.${s === 'L' ? 'Left' : 'Right'}Grip`, new Vector3()), n.bind.turn(new Quaternion())); const F = CUTS[n.id].frost; if (F) { let i = 0; while (i < F.length - 2 && n.t > F[i + 1][0]) i++; const [a, b] = [F[i], F[i + 1]], u = Math.min(1, Math.max(0, (n.t - a[0]) / (b[0] - a[0] || 1))); this.tools?.gore.rime(n.foe.id, a[1] + (b[1] - a[1]) * u); } this.aim(rail, n, dt); return true;
   }
   /** In a crowd there is always somebody before the lens. Says who must not be drawn: whoever stands by it, between it and the two, or on top of them, over the whole of the shot, so that nobody comes and goes within one. */
   crowd(sim: Sim): ((p: V3) => boolean) | null {
@@ -88,7 +89,8 @@ S.flames({ x: c.x, y: c.y + 0.1, z: c.z }, 7, 0.2, 2.5 + 5 * u, 0.34 * (0.5 + u)
         const tip = this.at(n, b.kind === 'stab' && n.id === 'scissors' ? 'foe.tip' : 'hero.tip'), f = { x: tip.x, y: y + 0.03, z: tip.z }, low = tip.y < y + 0.35; if (low) { crack(f, 0.9, 12); S.sparks(f, UP, 22, 7, 0.8, 0.35, STEEL, y); S.chips(f, UP, 12, 4.5, 0.8, y, 0.05); S.skirt(f, UP, 9, 2.4, 0.3, 0.6, 0.35, y); }
         blood.spray(p, UP, 16, 4.6, 0.55, y, 1.2, 0.35); blood.spray(p, dir([-0.6, 0.5, 0.7]), 14, 5.4, 0.5, y, 1.2, 0.35); blood.spray({ x: p.x, y: y + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }, 8, 2.4, 0.5, y, 1.2, 0.8); blood.pool(g, 0.7, 2.4); shock.hit(p, 0.6, 0.2); jolt(1); break; }
       case 'knee': S.skirt(g, UP, 13, 2.8, 0.4 * (n.foe.spawn.kind === 'brute' ? 2 : 1), 0.8, 0.42, y); if (n.foe.spawn.kind === 'brute') { crack(g, 2, 10); jolt(1); } else jolt(0.5); break;
-      case 'tear': case 'slide': case 'slice': blood.sheet(p, b.way ? way : dir([0.3, 1, -0.2]), dir([0, 0, 1]), 5.6, 0.2, y); blood.spray(p, UP, 18, 5.6, 0.4, y, 1.3, 0.35); blood.spray(p, dir([-0.5, 0.4, 0.9]), 9, 4, 0.5, y, 1, 0.3); shock.hit(p, 0.3, 0.16); jolt(0.6); break;
+      case 'flail': S.puff(g, UP, 14, 3.4, 1.4, 0.5, 0.9, 0.3, y); break;
+      case 'pluck': blood.gush(p, way, 2.2, y); case 'tear': case 'slide': case 'slice': blood.sheet(p, b.way ? way : dir([0.3, 1, -0.2]), dir([0, 0, 1]), 5.6, 0.2, y); blood.spray(p, UP, 18, 5.6, 0.4, y, 1.3, 0.35); blood.spray(p, dir([-0.5, 0.4, 0.9]), 9, 4, 0.5, y, 1, 0.3); shock.hit(p, 0.3, 0.16); jolt(0.6); break;
       case 'cut': G.wound(n.foe, p, dir([-1, 0.15, 0.5]), 1, 'down', true); blood.sheet(p, dir([1, 0.2, 0.5]), dir([0, 0, 1]), 7.5, 0.28, y); blood.sheet(p, dir([-1, 0.2, 0.5]), dir([0, 0, 1]), 7.5, 0.28, y); blood.spray(p, dir([0, 0.8, 0.6]), 30, 6.5, 0.6, y, 1.7, 0.4); for (const d of [[0.15, 1, 0.1], [-0.3, 0.9, 0.35], [0.5, 0.8, 0.3]] as const) blood.gush(p, dir(d), 1.5, y); flash({ x: p.x, y: p.y + 0.6, z: p.z }, STEEL, 6, 0.4); shock.hit(p, 0.8, 0.24); jolt(1); break;
       case 'lay': S.sparks(p, dir([0, 0.5, 1]), 12, 4, 0.8, 0.3, STEEL, y); shock.hit(p, 0.15, 0.14); jolt(0.35); break;
       // Light runs along both edges.

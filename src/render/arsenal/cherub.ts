@@ -19,7 +19,7 @@ export class Cherub {
       case 'dead': open = 0.75; low = 0.6; cover = 10; lift = -46; sweep = 20; rate = 2.2; hot = 0; break;
     }
     if (e.state !== 'dead' && e.state !== 'windup' && e.state !== 'strike' && e.state !== 'chase' && e.state !== 'dormant' && e.state !== 'idle') { open = 0.8; low = 0.7; cover = 0; lift = 10; beat = 0.8; rate = 11; }   // struck: they fling out to keep him on his feet
-    Object.assign(hi, { open, sweep, lift, beat, rate }); Object.assign(lo, { open: low, sweep: cover, lift: lift * 0.6, beat: beat * 0.8, rate }); const step = still ? 0 : dt; this.hot += (hot - this.hot) * (1 - Math.exp(-step * (hot > this.hot ? 6 : 3))); this.dress.heat(this.hot); this.dress.update(step);
+    Object.assign(hi, { open, sweep, lift, beat, rate }); Object.assign(lo, { open: low, sweep: cover, lift: lift * 0.6, beat: beat * 0.8, rate }); const by = this.root.userData.pinion as [object, object] | undefined; if (by) { Object.assign(hi, by[0], { rate: 16 }); Object.assign(lo, by[1], { rate: 16 }); hot = 1; } const step = still ? 0 : dt; this.hot += (hot - this.hot) * (1 - Math.exp(-step * (hot > this.hot ? 6 : 3))); this.dress.heat(this.hot); this.dress.update(step);
   }
   dispose() { this.dress.dispose(); }
 }
