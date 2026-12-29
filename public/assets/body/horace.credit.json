@@ -1,0 +1,23 @@
+{
+ "sources": [
+  {
+   "title": "Male body base mesh (highpoly)",
+   "author": "mandrake_3d",
+   "url": "https://sketchfab.com/3d-models/9311f4f8fa1a4fe4bb0027ff7e8fd795",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Portrait of a man",
+   "author": "Daniel Pett (danielpett)",
+   "url": "https://sketchfab.com/3d-models/9c148f09ec5e4b95835ef34e15f2acc0",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "hessian_380",
+   "author": "Poly Haven",
+   "url": "https://polyhaven.com/a/hessian_380",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Body thinned and painted as marble by script; head turned, recoloured and joined to it. The tunic, the mantle and the laurel are ours, made and draped in Blender. Bound to our skeleton."
+}
