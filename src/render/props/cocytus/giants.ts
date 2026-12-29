@@ -79,8 +79,8 @@ function ephialtes(ticks: Tick[]) {
     cut(limb([0, 12.6, r(108)], [0, 9.4, r(108)], 0.4), 0.7),
   ];
   g.add(solid(once('eph', () => skinField(hide(join(parts), 0.13, 0.06), [-10.4, -11, -6.5], [10.4, 16, 8.4], 0.3)))); wear(g, ['legs']);
-  // A foot must find the crown of his head and a hand the front of it where the level has them, so his hair is beaten flat there with ice.
-  const flat = (v: number, from: number, k: number) => v < from ? v : from + (v - from) * k, h = wear(new Group(), ['head', 'crop'], v => { v.set(v.x, flat(v.y - 1.6, 20.3, 0.12), flat(v.z - 2.4, 1.2, 0.2)); }); g.add(h);
+  // A foot must find the crown of his head and a hand the front of it where the level has them, and the way across his shoulders runs close by, so his hair is beaten flat there with ice.
+  const flat = (v: number, from: number, k: number) => v < from ? v : from + (v - from) * k, h = wear(new Group(), ['head', 'crop'], v => { v.set(Math.sign(v.x) * flat(Math.abs(v.x) * 0.74, 1.9, 0.12), flat(v.y - 1.6, 20.3, 0.12), flat(v.z * 0.7 - 2.3, 0.8, 0.4)); }); g.add(h);
   // "about with chains, that held him so begirt … as far as the fifth gyre" (31.88–90): five turns, each a handhold.
   const gyre = (y: number, hx: number, z0: number, z1: number, tilt: number) => { const p: Vector3[] = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2); p.push(new Vector3(c * q * hx, y + c * tilt, (z0 + z1) / 2 + s * q * (z1 - z0) / 2)); } return p; };
   const bound = chain([gyre(-1.2, 7, -5, 6.5, 0.5), gyre(2.3, 7.7, -4.6, 6.6, -0.5), gyre(7, 7, -4.2, 4.5, 0.35), gyre(8.4, 7.1, -4.2, 4.5, -0.35), gyre(11.2, 9.1, -4, 3.2, 0.55)]); g.add(bound);
