@@ -35,7 +35,7 @@ export function west(k: Build) {
   k.go('run', -314, dikeTop(6), -262);
 
   // --- 7. Thieves: down into the dark, and what you stood on is taken. ---
-  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way'); k.enemies.at(-1)!.guise = 'gilded';
+  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way'); k.enemies.at(-1)!.guise = 'gilded'; k.enemies.at(-1)!.name = 'miser';
   k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-293]);
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);

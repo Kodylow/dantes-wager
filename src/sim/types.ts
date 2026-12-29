@@ -14,6 +14,7 @@ import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal
 import type { Answer } from './arsenal/grace.ts';
 import type { SinId } from './arsenal/sins.ts';
 import type { Answer as Answered } from './combat/fight.ts';
+import type { BreedId } from './breeds/moves.ts';
 import type { GuiseId } from './arsenal/guises.ts';
 import type { Passage, SentCue } from './arsenal/sent.ts';
 import type { Well } from './arsenal/take.ts';
@@ -99,7 +100,7 @@ export type Verb = 'sprint' | 'attack' | 'assist' | 'jump' | 'parry' | 'dodge' |
 /** How heavy the player is in the air inside `zone`: `g` from 0.25 to 1. The lightest zone wins. Runs and jumps start as fast as ever, so leaps go higher and further. */
 export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
-export interface Wind { zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
+export interface Wind { /** With a name it can be switched, and may begin `off`. */ id?: string; off?: boolean; zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
 export interface Leap { zone: Zone; to: V3 }
 /** Repeating ground strikes aimed at the player while enabled. */
@@ -108,7 +109,7 @@ export interface Strikes {
   what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
-export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
+export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** Who he was, if one finisher is kept for him (`named`). */ name?: string; /** Not one of the many, but he goes back with them when they do (`horde.ebb`). */ ebbs?: true; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** One of those met in this circle and nowhere else: src/sim/breeds. `pair`: the two who share it go together. */ breed?: BreedId; pair?: string; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
 export type Rank = 'common' | 'elite';
 /** What a killing blow took off a body. 'half': cut through at the waist. */
 export type Lost = 'head' | 'armL' | 'armR' | 'legL' | 'legR' | 'half';
@@ -139,7 +140,7 @@ export interface Trigger {
 /** ride: get onto solid `on` and stay until its top reaches `p`. fly: ride the wind past `p`, getting on where a stream is near; the first point of another kind after it is where to leap out to. wait: stand at `p` until trigger, siege or chase `until` has fired. warm: stand at `p` until thawed. */
 export type RouteMode = 'run' | 'climb' | 'leap' | 'fight' | 'interact' | 'gust' | 'ride' | 'wait' | 'warm' | 'fly';
 /** The authored critical path. The bot must finish the level by following it with ordinary input. */
-export interface RoutePoint { p: V3; mode: RouteMode; /** Out through the midst of them: there is no end to these, and he does not stay to fight. */ past?: boolean; r?: number; on?: string; until?: string }
+export interface RoutePoint { p: V3; mode: RouteMode; /** Out through the midst of them: there is no end to these, and he does not stay to fight. */ past?: boolean; /** Too wide for a leap alone: he dashes in the air on the way here. */ dash?: boolean; r?: number; on?: string; until?: string }
 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
 export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number }
@@ -148,6 +149,7 @@ export interface View { id: string; zone: Zone; at: V3; after?: string }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
   spawn: V3; yaw: number; killY: number; ire: boolean;
+  /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Only where nothing breaks if he gets 5 m up. */ soar?: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
@@ -183,10 +185,11 @@ export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | 'v
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
+export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | /** He goes up after a foe he has thrown. */ 'soar' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
+  /** The wind and those who ride it: up from the ground, thrown by the giant, parted, whole again, and taken by the storm. */ | { t: 'wing'; by: string; as: 'up' | 'thrown' | 'parted' | 'whole' | 'taken' }
  
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }

@@ -62,7 +62,7 @@ export class Horde {
   /** Running for its life: it takes no turn. */
   flees(e: Enemy) { return e.common && (this.minds.get(e.id)?.rout ?? 0) > 0; }
   /** This one no longer fights. A level's own foes, met after the many have gone, do. */
-  yields(e: Enemy) { return e.common && (this.still || this.ebbing && e.spawn.group === this.s.level.horde!.group); }
+  yields(e: Enemy) { return !!e.spawn.ebbs && this.ebbing || e.common && (this.still || this.ebbing && e.spawn.group === this.s.level.horde!.group); }
   /** One of the great ones who came with the many. He does not lose sight of him while they fight, however wide the place. */
   leads(e: Enemy) { return !e.common && this.called.has(e.spawn.group) && !this.spent; }
   /** It has seen something it will not forget, and has not got over it yet. */

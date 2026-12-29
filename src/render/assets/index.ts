@@ -8,6 +8,7 @@ import { fetchKing } from '../guardians/nimrod/body-rig.ts';
 import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
 import { Springs } from './springs.ts';
+import { open as openBook, Search, type Pages } from '../body/moves.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
 export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
@@ -63,11 +64,15 @@ export async function prepare(level?: Level, progress: (share: number) => void =
   const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
+/** How Dante gets about: one book of movement, opened once for his height. */
+let pages: { json: Pages; bin: ArrayBuffer } | null = null, finder: Search | null = null;
+const fetchMoves = async () => { const [json, bin] = await Promise.all([fetch(at('anim/move.json')).then(r => r.json() as Promise<Pages>), fetch(at('anim/move.bin')).then(r => r.arrayBuffer())]); pages = { json, bin }; };
+export const search = (tall: number): Search | null => finder ??= pages && new Search(openBook(pages.json, pages.bin, tall));
 const under = new Map<string, Promise<void>>();
 /** One file, fetched once however many ask. */
 const once = (p: string, how: () => Promise<unknown>): Promise<void> => { let w = under.get(p); if (!w) under.set(p, w = how().then(() => {}, e => { console.warn('asset', p, e); })); return w; };
 async function clipSet(s: string): Promise<void> { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); }
-const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(`body/${b}.glb`, () => load(`body/${b}.glb`))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x)))];
+const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(`body/${b}.glb`, () => load(`body/${b}.glb`))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : [])];
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
 export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {
