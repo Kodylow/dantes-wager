@@ -47,3 +47,5 @@ To see any foe in any state: `PAGE=foes node tools/assets/look.mjs out.png "kind
 - `cherub.py` makes the Black Cherub's burnt body and his other three faces (Ezekiel 1:10) out of our own lion and Minotaur and an eagle. `src/render/assets/cherub.ts` dresses a body in them; `src/render/arsenal/cherub.ts` moves the wings by what the sim says he is doing. Any level with a `cherub` among its enemies loads him.
 - `src/render/assets/angel.ts` is the one sent from Heaven, for the arena and for the gate of Dis.
 - `PAGE=winged node tools/assets/look.mjs out.png "cherub=1&body=cherub&yaw=20&tall=3&poses=0,.5,1,b.2,c"` shows them shut, open, beating and wrapped round.
+
+The cutscene cast can wear a sculpted body too: give its entry in `src/render/body/cast.ts` a `skin` and it keeps every pose it has. Virgil is the first (`bodies.py virgil`). See one in any pose: `PAGE=foes node tools/assets/look.mjs out.png "who=virgil&poses=stand,point,reach,kneel,weep,stand~1.2"`.
