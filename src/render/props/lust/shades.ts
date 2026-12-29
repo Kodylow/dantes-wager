@@ -56,7 +56,7 @@ export function river(r: R): Group {
   // radius, height, thickness across, thickness up, how many, clumps, tilt, speed, which part of the climb passes close to it
   const bands: [number, number, number, number, number, number, number, number, 'low' | 'high' | ''][] = [
     [26.5, 13, 2.2, 3.2, 170, 5, 3, 1.15, 'low'], [47, 2, 5, 3.5, 230, 6, 5, 1, 'low'], [31, 55, 6, 3, 300, 4, 6, 0.95, 'high'], [52, -44, 7, 5, 420, 5, 5, 0.9, ''],
-    [74, 16, 8, 6, 660, 7, 10, 0.72, ''], [88, 48, 10, 9, 680, 6, 14, 0.6, ''], [80, -38, 9, 8, 560, 6, 8, 0.66, ''], [66, 84, 14, 8, 600, 5, 12, 0.55, ''], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
+    [74, 16, 8, 6, 600, 7, 10, 0.72, ''], [88, 48, 10, 9, 560, 6, 14, 0.6, ''], [80, -38, 9, 8, 560, 6, 8, 0.66, ''], [66, 84, 14, 8, 600, 5, 12, 0.55, ''], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
   ];
   bands.forEach(([R0, y, w, h, n, clumps, tilt, sp, close], b) => { for (let i = 0; i < n; i++) {
     const line = b === bands.length - 1, a = line ? i / n * 3.4 : (Math.floor(r() * clumps) / clumps) * Math.PI * 2 + (r() + r() * r() * 1.4) * 1.1 / clumps * 6, gx = (r() + r() + r() - 1.5) / 1.5, gy = (r() + r() + r() - 1.5) / 1.5;

@@ -70,7 +70,7 @@ function rubble(s: Solid, r: () => number): BufferGeometry[] {
 /** What hangs under a stone in the storm: broken masses torn off with it, and pieces still leaving. */
 function roots(s: Solid, r: () => number): BufferGeometry[] {
   const out: BufferGeometry[] = [], bot = s.c.y - s.h.y, C = Math.cos(s.yaw), S = Math.sin(s.yaw);
-  for (let i = 0; i < 16; i++) { const a = r() * 6.28, far = i > 9, k = far ? 0.25 + r() * 0.6 : 0.9 + r() * 1.3, q = far ? 0.8 + r() * 0.55 : r() * 0.35, lx = Math.sin(a) * s.h.x * q, lz = Math.cos(a) * s.h.z * q, h = far ? k : k * (1 + r() * 1.6); out.push(carve(small('root', [s.c.x + lx * C + lz * S, far ? bot + r() * 5 - 3 : bot - h * 0.4 + 1, s.c.z - lx * S + lz * C], [k, h, k], r() * 6), { cell: far ? 0.5 : 0.9, rough: k * 0.35, taper: 0.8, down: 0, tint: 0xa49cb2, bevel: 0.2 })); }
+  for (let i = 0; i < 12; i++) { const a = r() * 6.28, far = i > 7, k = far ? 0.25 + r() * 0.6 : 0.9 + r() * 1.3, q = far ? 0.8 + r() * 0.55 : r() * 0.35, lx = Math.sin(a) * s.h.x * q, lz = Math.cos(a) * s.h.z * q, h = far ? k : k * (1 + r() * 1.6); out.push(carve(small('root', [s.c.x + lx * C + lz * S, far ? bot + r() * 5 - 3 : bot - h * 0.4 + 1, s.c.z - lx * S + lz * C], [k, h, k], r() * 6), { cell: far ? 0.5 : 0.9, rough: k * 0.35, taper: 0.8, down: 0, tint: 0xa49cb2, bevel: 0.2 })); }
   return out;
 }
 /** Every walkable stone in the level, merged by stretch and by matter so each view draws few of them. */
@@ -80,7 +80,7 @@ export function stone(r: () => number): Group {
   for (const s of level.solids) {
     const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
     add(s, kind, m, [s.id.startsWith('menhir') ? menhir(s) : carve(s, dressOf(s))]); if (s.climb) add(s, 'mx', masonry(), holds(s, rng(s.id.length * 77 + Math.round(s.c.z * 9))));
-    if (s.id.startsWith('tooth')) add(s, 'rx', rock(), [carve(small('cap', [s.c.x, s.c.y + s.h.y + 1.8, s.c.z], [0.2, 1.95, 0.2], s.yaw), { cell: 0.6, rough: 0.14, taper: -3.9, down: 0, tint: 0xb4acc2, bevel: 0.05 })]);
+    if (s.id.startsWith('tooth')) add(s, 'rx', rock(), [carve(small('cap', [s.c.x, s.c.y + s.h.y + 1.8, s.c.z], [0.2, 1.95, 0.2], s.yaw), { cell: 0.6, rough: 0.14, taper: -3.2, down: 0, tint: 0xb4acc2, bevel: 0.05 })]);
     if (s.id.startsWith('isle-')) add(s, 'rx', rock(), roots(s, r));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) add(s, 'rx', rock(), rubble(s, r));
   }
