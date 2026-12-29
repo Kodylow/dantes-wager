@@ -92,9 +92,9 @@ const book: Scene = {
 const again: Scene = {
   id: 'lust-again', canto: 'Canto V', teach: { point: 'Who is doing the choosing in each sentence?', source: PREVIEW },
   shots: [
-    { dur: 6, from: s(-1, 1.6, 0.4), look: s(-4.2, 2.2, -3.2), fov: 26, cast: [...pair()], line: say('francesca', 100, 100, 'Love, that on gentle heart doth swiftly seize,') },
-    { dur: 6, from: s(-1, 1.6, 0.4), look: s(-4.2, 2.2, -3.2), fov: 22, cast: [...pair()], line: say('francesca', 103, 103, 'Love, that exempts no one beloved from loving,') },
-    { dur: 7, from: s(-1, 1.6, 0.4), look: s(-4.2, 2.2, -3.2), fov: 18, cast: [...pair()], line: say('francesca', 106, 106, 'Love has conducted us unto one death;') },
+    { dur: 6, from: s(-0.6, 1.7, 0.8), look: s(-4.2, 2.5, -3.2), fov: 34, cast: [...pair()], line: say('francesca', 100, 100, 'Love, that on gentle heart doth swiftly seize,') },
+    { dur: 6, from: s(-0.6, 1.7, 0.8), look: s(-4.2, 2.5, -3.2), fov: 30, cast: [...pair()], line: say('francesca', 103, 103, 'Love, that exempts no one beloved from loving,') },
+    { dur: 7, from: s(-0.6, 1.7, 0.8), look: s(-4.2, 2.5, -3.2), fov: 26, cast: [...pair()], line: say('francesca', 106, 106, 'Love has conducted us unto one death;') },
   ],
 };
 /** Subtitles and bars cover the foot of the frame, so every spoken shot is aimed a little low: its subject then sits clear above them. */
