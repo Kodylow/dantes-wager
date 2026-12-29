@@ -4,10 +4,11 @@ import { Motion } from './motion.ts';
 import { GUARD } from './herocuts.ts';
 
 /** What Dante does on the body of a giant. Seconds are the sim's own beats, see RIDES in `sim/guardians/nimrod.ts`. The first key of a beat that asks for a button is the wind-up, and is held until it comes. */
-export const SADDLE: { /** Set every frame by the picture of the guardian that carries him; null when nothing does. */ now: Carry | null; /** Rise per metre of what he stands on, ahead of him. */ slope: number } = { now: null, slope: 0 };
+export const SADDLE: { /** Set every frame by the picture of the guardian that carries him; null when nothing does. */ now: Carry | null; /** Rise per metre of what he stands on, ahead of him. */ slope: number; /** Which step of the ride it is, and how many of the presses it takes have been given. */ step: number; n: number; of: number; /** Seconds since he threw himself out of the way of the other hand, or under 0. */ duck: number } = { now: null, slope: 0, step: 0, n: 0, of: 1, duck: -1 };
 export interface Act {
   m: Motion; /** He stands on something, and his feet follow its slope. */ foot?: boolean; /** Metres per second he runs. */ run?: number;
   /** How hard he is thrown about while he holds on: whole body, radians. */ sway?: number; /** Trembling with effort: from, to, how much. */ strain?: [number, number, number]; /** Repeats every so many seconds. */ loop?: number;
+  /** How far into the cut each press before the last wrenches him, in seconds of it. `slash`: every press is a whole blow. */ heave?: number; slash?: boolean;
 }
 const M = (beats: [number, Beat][], o: Opts = {}) => new Motion(beats, { base: GUARD, own: true, ...o });
 /** Wide and low over a moving floor. */
@@ -46,7 +47,19 @@ export const RIDE_CUTS: Record<string, Act> = {
     [0.58, { y: 0.56, z: 0.5, pr: [0.34, 0.05, 0], ch: [0.3, 0, 0], hd: [-0.2, 0, 0], R: [0.03, 1.5, -0.44], b: [0, 0.5, -0.86], two: 1, FL: [-0.2, 0.3, -0.3], FR: [0.28, 0.08, 0.55], fp: [-0.5, 0], fy: [0.1, -0.5] }],
     [0.7, { y: 0.74, z: 0.5, pr: [0.4, -0.35, 0], ch: [0.5, -0.5, -0.1], hd: [-0.2, 0.3, 0], R: [0.24, 1.92, -0.02], b: [0.25, 0.75, 0.6], two: 0.8, FL: [-0.22, 0.36, 0.1], FR: [0.3, 0.08, 0.72], fp: [0.2, 0.3] }],
     [0.88, { y: 0.78, z: 0.42, pr: [0.1, -0.8, 0], ch: [0.1, -0.8, -0.1], hd: [0, 0.9, 0], R: [0.52, 1.4, 0.24], b: [0.6, -0.1, 0.8], two: 0, L: [-0.12, 1.44, -0.46], FL: [-0.24, 0.08, 0.5], FR: [0.34, 0.08, 0.74], fp: [0, 0.4] }],
-    [1.3, { ...WIDE, y: 0.68, z: 0.1, pr: [-0.3, 0.05, 0], ch: [-0.35, 0, 0], hd: [0.5, 0, 0], R: [0.36, 1.12, -0.3], b: [0.1, -0.4, -0.9], L: [-0.42, 1.1, -0.36] }]], { deep: true }), foot: true, sway: 0.11, strain: [0.02, 0.56, 0.018] },
+    [1.3, { ...WIDE, y: 0.68, z: 0.1, pr: [-0.3, 0.05, 0], ch: [-0.35, 0, 0], hd: [0.5, 0, 0], R: [0.36, 1.12, -0.3], b: [0.1, -0.4, -0.9], L: [-0.42, 1.1, -0.36] }]], { deep: true }), foot: true, sway: 0.11, strain: [0.02, 0.56, 0.018], heave: 0.5 },
+  // The other hand. He knows by the shadow: still on his knee over the blade, the head goes round over the shoulder, and he looks for somewhere to be.
+  'flay-duck': { m: M([
+    [0, { ...SUNK, y: 0.5 }],
+    [0.16, { ...SUNK, y: 0.58, pr: [-0.36, 0.25, 0], ch: [-0.24, 0.6, 0.1], hd: [0.2, 1.0, 0.1] }],
+    [0.42, { ...SUNK, y: 0.56, pr: [-0.36, 0.3, 0], ch: [-0.2, 0.7, 0.12], hd: [0.0, 1.1, 0.12] }],
+    [1.05, { ...SUNK, y: 0.44, pr: [-0.46, 0.3, 0], ch: [-0.34, 0.66, 0.12], hd: [0.0, 1.1, 0.12] }]]), foot: true, sway: 0.12 },
+  // Flat. Cheek on the clay, both arms out along it, and the cloak goes with the wind of the thing.
+  'flay-duck2': { m: M([
+    [0, { ...SUNK, y: 0.44, hd: [0, 0.8, 0] }],
+    [0.13, { y: 0.24, z: -0.05, pr: [-1.36, 0.1, 0.06], ch: [-0.1, 0.1, 0], hd: [0.3, 0.7, 0], L: [-0.34, 0.24, -0.72], R: [0.3, 0.26, -0.66], b: [0.15, 0.02, -0.98], palm: [1, 0], FL: [-0.24, 0.1, 0.72], FR: [0.3, 0.1, 0.62], fp: [1.4, 1.4], splay: [0.5, 0.6] }],
+    [0.5, { y: 0.22, z: 0, pr: [-1.42, 0.05, 0.03], ch: [-0.06, 0.05, 0], hd: [0.2, 0.8, 0], L: [-0.36, 0.2, -0.74], R: [0.32, 0.22, -0.68], b: [0.12, 0.02, -0.98], palm: [1, 0], FL: [-0.26, 0.1, 0.78], FR: [0.3, 0.1, 0.7], fp: [1.45, 1.45], splay: [0.6, 0.7] }],
+    [0.7, { ...SUNK, y: 0.5 }]]), foot: true },
   // Off him, over the edge, arms out, then everything under him for the ground.
   'flay-leave': { m: M([
     [0, { ...WIDE, y: 0.62, pr: [-0.45, 0, 0], ch: [-0.4, 0, 0], L: [-0.42, 1.0, 0.2], R: [0.44, 1.0, 0.24], b: [0.2, -0.1, 0.97] }],
@@ -104,14 +117,26 @@ export const RIDE_CUTS: Record<string, Act> = {
     [0.17, { ...HUNG, z: 0.1, ch: [-0.1, -0.1, 0], hd: [0.1, 0.1, 0], R: [0.16, 1.6, -0.56], b: [-0.1, 0.35, -0.93] }],
     [0.22, { ...HUNG, z: 0.06, ch: [-0.26, 0.4, 0.1], hd: [0.1, -0.2, 0], R: [-0.16, 1.2, -0.5], b: [-0.7, -0.5, -0.5] }],
     [0.34, { ...HUNG, z: 0.14, ch: [-0.2, 0.7, 0.15], hd: [0.1, -0.5, 0], R: [-0.3, 1.04, -0.24], b: [-0.85, -0.45, 0.2], FR: [0.3, 0.12, 0.05], fp: [-0.8, 0.8] }],
-    [0.9, { ...HUNG, ch: [0, 0.3, 0] }]]), sway: 0.12 },
+    [0.9, { ...HUNG, ch: [0, 0.3, 0] }]]), sway: 0.12, slash: true },
+  // By one hand over nothing, and something the size of a cart coming at his back.
+  'strap-duck': { m: M([
+    [0, { ...HUNG }],
+    [0.16, { ...HUNG, ch: [0.05, -0.5, -0.1], hd: [0, -1.0, 0] }],
+    [0.6, { ...HUNG, y: 0.88, ch: [0.0, -0.6, -0.12], hd: [0, -1.1, 0], R: [0.44, 1.3, 0.1] }],
+    [1.05, { ...HUNG, y: 0.86, ch: [0.0, -0.6, -0.12], hd: [0, -1.1, 0], R: [0.44, 1.3, 0.1] }]]), sway: 0.12 },
+  // He kicks off the breast and swings out sideways on the one arm, legs flung level, and comes back on the same rope.
+  'strap-duck2': { m: M([
+    [0, { ...HUNG, y: 0.84, hd: [0, -0.8, 0] }],
+    [0.14, { ...HUNG, x: 0.5, y: 1.02, z: 0.1, pr: [0.1, 0.2, 1.05], ch: [0, 0.1, 0.3], hd: [0, -0.5, -0.4], L: [-0.08, 2.04, -0.16], R: [0.74, 1.3, 0.1], b: [0.8, 0.2, 0.5], FL: [0.72, 0.62, -0.1], FR: [0.96, 0.86, 0.06], fp: [0.8, 1] }],
+    [0.42, { ...HUNG, x: 0.56, y: 1.06, z: 0.08, pr: [0.05, 0.1, 1.2], ch: [0, 0.1, 0.35], hd: [0, -0.4, -0.5], L: [-0.08, 2.04, -0.16], R: [0.8, 1.44, 0.06], b: [0.8, 0.3, 0.4], FL: [0.84, 0.8, 0], FR: [1.02, 1.04, 0.1], fp: [1, 1.1] }],
+    [0.72, { ...HUNG }]]) },
   'strap-cut2': { m: M([
     [0, { ...HUNG, ch: [0, 0.75, 0.15], hd: [0, -0.5, 0], R: [-0.3, 1.24, -0.2], b: [-0.75, -0.1, 0.66] }],
     [0.08, { ...HUNG, z: 0.22, ch: [0.06, 0.9, 0.2], hd: [0, -0.6, 0], R: [-0.32, 1.2, -0.12], b: [-0.6, -0.2, 0.8] }],
     [0.17, { ...HUNG, z: 0.1, ch: [0, 0.1, 0], hd: [0.2, -0.1, 0], R: [0.14, 1.5, -0.6], b: [0, 0.2, -0.98] }],
     [0.23, { ...HUNG, z: 0.1, ch: [0.15, -0.5, -0.15], hd: [0.1, 0.4, 0], R: [0.56, 1.7, -0.3], b: [0.75, 0.6, -0.2] }],
     [0.36, { ...HUNG, z: 0.18, ch: [0.2, -0.8, -0.2], hd: [0, 0.6, 0], R: [0.62, 1.74, 0.02], b: [0.7, 0.5, 0.5], FL: [-0.34, 0.2, 0.05], fp: [0.7, -0.6] }],
-    [0.9, { ...HUNG, ch: [0.05, -0.2, 0] }]]), sway: 0.12 },
+    [0.9, { ...HUNG, ch: [0.05, -0.2, 0] }]]), sway: 0.12, slash: true },
   // Soles against the breast, sword straight back over the head, and all of him goes into the last of the leather. Then there is nothing to stand on.
   'strap-part': { m: M([
     [0, { ...HUNG, y: 0.86, z: 0.26, pr: [0.3, 0, 0], ch: [0.42, -0.2, -0.1], hd: [-0.4, 0, 0], R: [0.24, 2.0, 0.1], b: [0.05, 0.1, 0.99] }],
@@ -135,7 +160,7 @@ export const RIDE_CUTS: Record<string, Act> = {
     [0.75, { y: 0.6, z: -0.08, pr: [-0.76, -0.4, 0.05], ch: [-0.2, -0.35, 0.1], L: [-0.26, 1.42, -0.4], R: [0.34, 1.46, -0.34], b: [0.3, 0.75, 0.5], FL: [-0.14, 0.08, 0.72], FR: [0.17, 0.08, -0.06], fp: [0.8, 0], splay: [0.3, 0.3] }],
     [1.0, { y: 0.63, z: -0.1, pr: [-0.72, -0.5, 0.05], ch: [-0.16, -0.35, 0.1], L: [-0.26, 1.42, -0.44], R: [0.34, 1.46, -0.38], b: [0.3, 0.75, 0.5], FL: [-0.14, 0.2, 0.2], FR: [0.17, 0.08, 0.46], fp: [0.6, 0.5], splay: [0.3, 0.3] }],
     [1.2, { y: 0.62, z: -0.12, pr: [-0.74, -0.45, 0], ch: [-0.1, -0.3, 0], L: [-0.26, 1.44, -0.5], R: [0.32, 1.46, -0.46], b: [0.3, 0.75, 0.5], FL: [-0.14, 0.08, -0.1], FR: [0.17, 0.08, 0.72], fp: [0, 0.8], splay: [0.3, 0.3] }],
-    [1.6, { y: 0.76, z: -0.16, pr: [-0.6, -0.1, 0], ch: [0.05, 0, 0], hd: [0.3, 0, 0], L: [-0.24, 1.5, -0.56], R: [0.26, 1.48, -0.54], b: [0.4, 0.8, 0.2], FL: [-0.14, 0.08, -0.2], FR: [0.17, 0.08, 0.74], fp: [0, 0.8] }]]), strain: [0, 1.25, 0.02], sway: 0.03 },
+    [1.6, { y: 0.76, z: -0.16, pr: [-0.6, -0.1, 0], ch: [0.05, 0, 0], hd: [0.3, 0, 0], L: [-0.24, 1.5, -0.56], R: [0.26, 1.48, -0.54], b: [0.4, 0.8, 0.2], FL: [-0.14, 0.08, -0.2], FR: [0.17, 0.08, 0.74], fp: [0, 0.8] }]]), strain: [0, 1.25, 0.02], sway: 0.03, heave: 0.8 },
   'ruin-breath': { m: M([
     [0, { ...WIDE, y: 0.62, pr: [-0.3, 0, 0], ch: [-0.2, 0.2, 0], hd: [0.3, 0, 0], L: [-0.1, 1.7, -0.44], R: [0.46, 1.1, 0.14], b: [0.3, -0.2, 0.93], curl: [1, 1] }],
     [1.5, { ...WIDE, y: 0.54, z: 0.16, pr: [0.1, 0, 0], ch: [0, 0.25, 0], hd: [-0.1, 0, 0], L: [-0.1, 1.62, -0.52], R: [0.5, 1.2, -0.2], b: [0.2, 0.3, -0.9], curl: [1, 1] }]]), sway: 0.07, strain: [0, 1.5, 0.012] },

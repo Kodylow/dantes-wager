@@ -9,7 +9,7 @@ for name, src, N in (('boulder', 'namaqualand_boulder_06', 1536), ('marble', 'ma
 def blur(a):
     for ax in (0, 1): a = sum(np.roll(a, s, ax) * w for s, w in zip(range(-2, 3), (.1, .24, .32, .24, .1)))
     return a
-for place in ('sand', 'river'):
+for place in ('sand', 'river', 'wood'):
     if not os.path.exists(f'{BAKE}/lm-{place}.npz'): continue
     d = np.load(f'{BAKE}/lm-{place}.npz'); q = np.sqrt(np.clip(blur(np.concatenate([d['cold'], d['fire'][..., None] / .5], 2)), 0, 1)); q = np.clip(q * 255 + rng.random(q.shape), 0, 255).astype('u1')[::-1]
     Image.fromarray(q[..., :3]).resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/{place}-lm.webp', quality=88, method=5); Image.fromarray(q[..., 3]).convert('RGB').resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/{place}-fire.webp', quality=86, method=5)

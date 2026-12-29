@@ -31,6 +31,7 @@ See [NIMROD.md](NIMROD.md).
 - **III. The horns.** Bait him into the piers; one horn breaks off in the stone. Dante leaps the bull by the other, as the bull leapers on the wall at Knossos, and drives the broken horn into the hump. He bites his own arm to the bone in fury: each time, that arm is worse.
 - **IV. Fists.** The sword is gone in his shoulder. As Theseus did, bare hands. Close, brutal, a counter for every swing.
 - **End.** He has his death blow and breaks loose. "Run to the passage" (12.26): he comes staggering and unstoppable, the mountain lets go under him as it did on the day of the earthquake, and the slide takes him, Labyrinth and all, with Dante riding the stones ahead of it.
+- **To the ear.** `src/audio/sfx/asterion.ts`. `Stalker` reads `g.heard` each frame: breath in and out, quicker near by and when he is spent, louder through stone; `hoof` cues are his run; the damned nearest him cry out and give him away. While stone hides him and he only breathes, the music steps back 13 dB (`bull` in `score/director.ts`). A cue without a sound fails `src/audio/cues.test.ts`.
 
 ## 3. Lucifer (the greatest scene in the game)
 He cannot be killed. *"The Emperor of the kingdom dolorous / From his mid-breast forth issued from the ice" (34.28-29).* Isaiah 14:12-15, "How art thou fallen"; Ezekiel 28:12-17; Revelation 12:3-9 and 20:1-3; Luke 10:18.

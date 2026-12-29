@@ -29,8 +29,9 @@ export function hew(s: Solid, matter: string): BufferGeometry {
 }
 /** Stone that is drawn from scans instead: everything standing on the sand. */
 const within = (s: Solid, a: number, b: number, ...m: string[]) => s.c.z < a && s.c.z > b && m.includes(OF.get(s.id)!);
-export const ON_SAND = (s: Solid) => within(s, -395, -553, 'sand', 'butte', 'margin', 'masonry'), IN_RIVER = (s: Solid) => within(s, -165, -300, 'earth', 'rock', 'king', 'masonry');
-const scanned = (s: Solid) => ON_SAND(s) || IN_RIVER(s);
+export const ON_SAND = (s: Solid) => within(s, -395, -553, 'sand', 'butte', 'margin', 'masonry', 'rock'), IN_RIVER = (s: Solid) => within(s, -165, -300, 'earth', 'rock', 'king', 'masonry');
+export const IN_WOOD = (s: Solid) => within(s, -291, -393, 'loam');
+const scanned = (s: Solid) => ON_SAND(s) || IN_RIVER(s) || IN_WOOD(s);
 /** Every solid of the level, merged by land and by stone so that a view costs a few dozen calls. */
 export function land(pick = (s: Solid) => !scanned(s)): Group {
   const bins = new Map<string, BufferGeometry[]>(), out = new Group();

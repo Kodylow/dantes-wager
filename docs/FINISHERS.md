@@ -3,7 +3,7 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
 
 ## To add one
 1. `src/sim/combat/executions/<id>.ts`: `export const <id> = make({ ... })`, and a line in `index.ts` there. The id is that name everywhere. Copy `scissors.ts`.
-   - `gap`: metres between them at the start, face to face. `dur`, `kill`: seconds. `end`: where he has got to when it is over, on the stage, and degrees turned to his left.
+   - `gap`: metres between them at the start, face to face. `dur`, `kill`: seconds. `end`: where he has got to when it is over, on the stage, and degrees turned to his left. The simulation walks him there while it runs (if the place is free), so the crowd and the waiting camera follow; his body stays on the stage, where the keys move it.
    - `beats`: what happens when. `kind` picks the effect and the sound; `ticks` holds both bodies that many 1/60 s; `slow: [share of speed, seconds of the clip]`; `on` is a bone (`foe.Neck2`) or a sword's point (`hero.tip`); `way` is where the blood goes. The beat at `kill` says what is `lost`.
    - `on`, `room`, `when`, `tier`: which foe, how much floor, what the place must offer (`fire`, `wall`, `ledge`, `pair`, `behind`, `last`, `lying`). `pick()` knows no names.
    - `verdict`: what Dante says. `says` are line ids of `src/story/verdicts.ts`; `blow` is the place in `stops` of the blow that ends the sentence; `after: true` is said over the body.
@@ -17,6 +17,7 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
    - Two foes: `second: { at: [x, z, turn], dies }` in the sim row, `foe2: F(...)` in the body file, `lost2` on the beat at `dies`. It is keyed from its own place, facing its own way, and binds may name `foe2.Chest`.
    - What came off, in somebody's hand: `{ do: 'trophy', who: 'foe', part: 'head', by: 'hero.LeftGrip', off, turn, v }`; at `to` it is let go at `v`.
    - Ice: `frost: [[second, 0 to 1], ...]`. Over half, a body does not bleed. Beats `freeze` and `shatter` go with it.
+   - Wind: beat `gale` (a ring of dust, a swirl and its sound). `toss` flings what was in a hand, `raise` lifts a trophy.
    - Only for some: `sin: ['mired']`, by the ids of `src/sim/arsenal/sins.ts`; `when: ['fire' | 'ice' | 'earth' | 'water' | 'wind']` is what he holds in his hand.
    - A body of another size is cut where `GREAT` in `sever.ts` says, by its own joints.
 3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`, and a sound in `src/audio/sfx/execution.ts`.
