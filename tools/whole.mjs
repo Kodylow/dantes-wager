@@ -16,7 +16,7 @@ if (!await load(level)) { console.error(errors); await close(); process.exit(1);
 await page.evaluate(async ({ fps, seed, answers, quality, draws }) => {
   const g = window.__g, { Bot, EXPERT } = await import('/src/bot/bot.ts'), s = g.sim, frame = g.frame.bind(g), render = g.post.render, W = window.__w = { n: 0, over: 0, log: [], scene: '' };
   g.paused = true; await g.legion?.coming; for (let n = 0; g.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50));
-  if (quality) g.post.setQuality(quality); g.frame = () => {}; g.load = async () => {}; const bot = new Bot(s, EXPERT, seed); bot.lies = []; g.bot = bot; g.meets.on = true; g.hud.wantCard = true;
+  if (quality) g.post.setQuality(quality); g.frame = () => {}; g.load = async () => {}; const bot = new Bot(s, EXPERT, seed); bot.lies = []; g.bot = bot; g.meets.on = true;
   // The clock of wind, water and cloth goes with the film and not with the machine.
   let clock = performance.now(); performance.now = () => clock; const nodes = g.r._nodes?.nodeFrame, dt = 1 / fps; let asked = null; const choose = g.hud.choose.bind(g.hud);
   g.hud.choose = (c, done) => { choose(c, done); asked = { id: s.cutscene, at: W.n }; };
@@ -27,7 +27,7 @@ await page.evaluate(async ({ fps, seed, answers, quality, draws }) => {
     if (W.over > 1.8 * fps) return null; clock += dt * 1000; g.post.render = draw ? render : () => {}; if (draw) nodes?.update();
     if (asked) { const i = Math.max(0, SCENE(asked.id).choice.options.findIndex(o => o.id === answers[asked.id])), b = document.querySelectorAll('.pick .answers button')[i], t = (W.n - asked.at) / fps; if (t > 3.2) b?.focus(); if (t > 4.4) { asked = null; b?.click(); } }
     g.paused = false; if (!s.done) frame(dt); else { W.over++; g.audio.update(s, dt); } if (!s.cutscene && !s.done) { const m = g.meets.look(); if (m) s.cutscene = m.id; } g.paused = true; g.post.render = render;
-    const id = s.done ? 'end' : g.director.scene?.id ?? ''; if (id !== W.scene) { W.scene = id; W.log.push([W.n, id, s.tick, +s.time.toFixed(2), bot.i, s.deaths]); } W.n++; return s.tick;
+    const id = s.done ? 'end' : g.director.scene?.id ?? ''; if (id !== W.scene) { W.scene = id; W.log.push([W.n, id, s.tick, +s.time.toFixed(2), bot.i, s.deaths]); } if (W.n++ === 1) g.hud.wantCard = true; return s.tick;
   };
   const { SCENES } = await import('/src/story/index.ts'); const SCENE = id => SCENES[id];
   W.pic = () => { const c = g.r.domElement, v = +(c.style.opacity || 1) * (W.over ? Math.max(0, 1 - W.over / (1.2 * fps)) : 1); if (v >= 1) return c.toDataURL('image/jpeg', 0.93); const b = W.b ??= document.createElement('canvas'); b.width = c.width; b.height = c.height; const x = b.getContext('2d', { alpha: false }); x.globalAlpha = v; x.drawImage(c, 0, 0); return b.toDataURL('image/jpeg', 0.93); };
@@ -45,7 +45,7 @@ if (mode === 'dry' || mode === 'film') {
 }
 if (mode === 'words') {
   const dir = `${out}.words`; mkdirSync(dir, { recursive: true });
-  await page.addStyleTag({ content: 'html,body{background:transparent!important}#view{visibility:hidden!important}*,*::before,*::after{transition:none!important;animation:none!important}#ui>*{visibility:hidden!important}#ui>:is(.bars,.sub,.pick.on,.meet.on,.card,.obj){visibility:visible!important}.skip{display:none!important}' });
+  await page.addStyleTag({ content: 'html,body{background:transparent!important}#view{visibility:hidden!important}*,*::before,*::after{transition:none!important;animation:none!important}#ui>:not(.bars,.sub,.pick,.meet,.card,.obj),.skip,#ui.scene>:is(.card,.obj){opacity:0!important}' });
   const look = () => page.evaluate(n => { const q = c => document.querySelector('#ui>.' + c), on = e => e && e.classList.contains('on') ? e.innerHTML : '', key = () => { const k = document.querySelector('.pick.on button:focus'); return [document.getElementById('ui').classList.contains('scene'), q('sub').className + q('sub').innerHTML, on(q('pick')) && (k?.textContent ?? '-'), on(q('meet')), on(q('card')), on(q('obj'))].join('|'); }; for (let k = 0; k < n; k++) { if (window.__w.step(false) === null) return null; const now = key(); if (now !== window.__was) { window.__was = now; return { n: window.__w.n - 1, now }; } } return {}; }, 300);
   const list = []; for (let got; (got = await look()) && !(got.n >= to);) if (got.n !== undefined) { const file = `${String(got.n).padStart(6, '0')}.png`; await page.screenshot({ path: `${dir}/${file}`, omitBackground: true, animations: 'disabled' }); list.push({ at: got.n, file }); if (list.length % 25 === 0) console.log(`${list.length} captions, frame ${got.n}, ${spent()} s`); }
   writeFileSync(`${dir}/list.json`, JSON.stringify({ fps, frames: await page.evaluate(() => window.__w.n), list }));
@@ -54,10 +54,10 @@ if (mode === 'sound') {
   const frames = to; if (frames > 1e8) throw new Error('--to: how many frames, from the dry run'); const got = await page.evaluate(async ({ frames, fps, every }) => {
     const g = window.__g, SR = 48000, c = new OfflineAudioContext(2, Math.ceil(frames / fps * SR), SR), au = g.audio, W = window.__w, now = performance.now; au.level(g.id); au.start(c); au.update(g.sim, 1 / 60); await au.k.music.ready; await au.bank.record(c); await new Promise(r => setTimeout(r, 6000));
     let failed = 0; for (let i = 0; i < frames; i += every) void c.suspend(i / fps).then(async () => { for (let k = 0; k < every; k++) W.step(false); await new Promise(r => setTimeout(r)); if (i % 3600 === 0) console.log(`whole: ${i} frames heard`); }).catch(e => { if (failed++ < 5) console.error(String(e?.stack ?? e)); }).then(() => c.resume());
-    const b = await c.startRendering(), { measure } = await import('/src/audio/score/check.dev.ts'), m = measure(b, 0), L = b.getChannelData(0), R = b.getChannelData(1); window.__pcm = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { window.__pcm[i * 2] = Math.max(-1, Math.min(1, L[i])) * 32767; window.__pcm[i * 2 + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; } return { bytes: window.__pcm.byteLength, lufs: m.lufs, peak: m.peak, played: W.n, log: W.log };
+    const b = await c.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1); window.__pcm = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { window.__pcm[i * 2] = Math.max(-1, Math.min(1, L[i])) * 32767; window.__pcm[i * 2 + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; } return { bytes: window.__pcm.byteLength, played: W.n, log: W.log };
   }, { frames, fps, every: 2 });
   const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + got.bytes, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(48000, 24); h.writeUInt32LE(192000, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(got.bytes, 40); const parts = [h], size = 3 << 22;
   for (let i = 0; i < got.bytes; i += size) parts.push(Buffer.from(await page.evaluate(([i, n]) => { const u = new Uint8Array(window.__pcm.buffer, i, Math.min(n, window.__pcm.byteLength - i)); let s = ''; for (let k = 0; k < u.length; k += 32768) s += String.fromCharCode.apply(null, u.subarray(k, k + 32768)); return btoa(s); }, [i, size]), 'base64'));
-  writeFileSync(`${out}.wav`, Buffer.concat(parts)); writeFileSync(`${out}.sound.json`, JSON.stringify(got)); console.log(`${out}.wav: ${got.lufs.toFixed(1)} LUFS, peak ${got.peak.toFixed(1)}, ${got.played} frames`);
+  writeFileSync(`${out}.wav`, Buffer.concat(parts)); writeFileSync(`${out}.sound.json`, JSON.stringify(got)); console.log(`${out}.wav: ${got.played} frames`);
 }
 console.log(`${mode} done in ${spent()} s`); await close(); if (errors.length) { console.error('ERRORS\n' + [...new Set(errors)].slice(0, 8).join('\n').slice(0, 4000)); process.exit(1); }
