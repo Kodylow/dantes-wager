@@ -4,6 +4,8 @@ import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, onc
 import type { Tick } from '../types.ts';
 import { BEACONS, FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
 import { mx_noise_float } from '../../noise.ts';
+import { overlay } from '../../skins/scans.ts';
+import { noise as worn3 } from './stone-geo.ts';
 const { atan, attribute, cameraPosition, float, floor, fract, mix, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
@@ -158,14 +160,15 @@ export function giant(): Object3D {
     const torso = new LatheGeometry([[5.3, -14], [5.2, 0], [5, 5], [5.05, 10], [5.3, 13], [5.2, 15], [4.9, 16.4], [4.3, 17.6], [3.7, 18.6], [3.35, 19.6], [3.1, 21], [3.15, 23.2], [3.4, 23.3], [3.4, 24.3], [2.7, 24.35], [0.001, 24.2]].map(([r, y]) => new Vector2(r, y)), 40), p = torso.attributes.position;
     // Circles pressed toward squares: a keep's plan, and a chest's.
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 / Math.pow(Math.pow(Math.abs(Math.sin(a)), 6) + Math.pow(Math.abs(Math.cos(a)), 6), 1 / 6), f = 1 + (k - 1) * 0.75; p.setX(i, p.getX(i) * f * 0.93); p.setZ(i, p.getZ(i) * f * (y < 18 ? 0.8 : 0.93) + (y > 18 ? 0.5 : 0)); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (worn3(x * 0.55, y * 0.5, z * 0.55) - 0.5) * 0.11 - Math.max(0, worn3(x * 0.3 + 9, y * 0.22, z * 0.3) - 0.62) * 0.5; p.setX(i, x * k); p.setZ(i, z * k); }
     torso.computeVertexNormals(); const g: BufferGeometry[] = [torso];
     // Arms bound hard to the sides read as corner buttresses.
     for (const s of [-1, 1]) g.push(...limb([s * 5, 13.6, 0.2], [s * 5.1, 6, 0.5], 1.15, 1, 8), ...limb([s * 5.1, 6, 0.5], [s * 4.2, -4, 2], 1, 0.9, 8));
-    for (let i = 0; i < 12; i++) { const e = (i % 3 - 1) * 2.15, o = 2.95, [x, z] = [[e, o], [o, -e], [-e, -o], [-o, e]][Math.floor(i / 3)], h = i % 5 === 3 ? 0.6 : 1.35; g.push(new BoxGeometry(1.15, h, 1.15).translate(x, 24.3 + h / 2, z + 0.5)); } return tint(join(g), 0x3d3f45);
+    for (let i = 0; i < 12; i++) { const e = (i % 3 - 1) * 2.15, o = 2.95, [x, z] = [[e, o], [o, -e], [-e, -o], [-o, e]][Math.floor(i / 3)], h = [1.35, 1.1, 0.35, 1.5, 0.8, 1.3, 0.2, 1.4, 1.2, 0.55, 1.45, 0.9][i]; g.push(new BoxGeometry(1.2 - (i % 4) * 0.1, h, 1.1).rotateY((i % 3 - 1) * 0.06).translate(x, 24.2 + h / 2, z + 0.5)); } return tint(join(g), 0x3d3f45);
   }), once('giant-skin', () => {
     const k = new MeshStandardNodeMaterial({ roughness: 1 }), y = geo.y, row = floor(y.div(1.1)), a = atan(geo.x, geo.z).mul(4.5).add(row.mod(2).mul(0.5)), seam = smoothstep(0.07, 0.02, fract(y.div(1.1)).min(fract(y.div(1.1)).oneMinus())).max(smoothstep(0.05, 0.015, fract(a).min(fract(a).oneMinus()))), n = mx_noise_float(geo.mul(0.5));
-    const w = positionWorld, drift = mx_noise_float(vec3(w.x.mul(0.05).add(clock.mul(0.03)), w.y.mul(0.13), w.z.mul(0.05))), bank = smoothstep(8, 13, y.add(drift.mul(3))).mul(smoothstep(20.5, 16.5, y.add(drift.mul(3)))).mul(0.96).max(smoothstep(6, -2, y).mul(0.8)).max(0.5);
-    k.colorNode = mix(vec3(0.07, 0.073, 0.083), vec3(0.03, 0.031, 0.037), seam.mul(0.7)).mul(n.mul(0.4).add(1)).mul(bank.oneMinus()); k.emissiveNode = vec3(0.125, 0.14, 0.166).mul(bank); return k;
+    const w = positionWorld, drift = mx_noise_float(vec3(w.x.mul(0.05).add(clock.mul(0.03)), w.y.mul(0.13), w.z.mul(0.05))), bank = smoothstep(8, 13, y.add(drift.mul(3))).mul(smoothstep(20.5, 16.5, y.add(drift.mul(3)))).mul(0.9).max(smoothstep(6, -2, y).mul(0.75)).max(0.26);
+    k.colorNode = mix(vec3(0.07, 0.073, 0.083), vec3(0.03, 0.031, 0.037), seam.mul(0.7)).mul(n.mul(0.4).add(1)).mul(bank.oneMinus()); k.emissiveNode = vec3(0.125, 0.14, 0.166).mul(bank); return overlay(k, 'masonry', { size: 7, deep: 1.4 });
   })); m.castShadow = false; return m;
 }
 /** "Less than night, and less than day" (31.10): a grey band behind the giants. It fades out for anyone still far up the ditches. */
