@@ -1,7 +1,8 @@
 import { AdditiveBlending, Color, Vector3, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, cameraPosition, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, mx_noise_float, normalView, normalWorld, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, normalView, normalWorld, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
 import { overlay } from '../../skins/scans.ts';
 import { FIRE_Y } from '../../../levels/heresy/plan.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 /** One clock for every fire in the circle, so that all of it can stop at once when Farinata rises. */
 export const U = { fire: uniform(0), still: uniform(0), blind: uniform(0), flare: uniform(0), shut: uniform(1e4), seer: uniform(0), awake: uniform(0), me: uniform(new Vector3()) };

@@ -1,5 +1,6 @@
 import { Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, Vector3 } from 'three/webgpu';
-import { color, float, mx_fractal_noise_float, mx_noise_float, positionLocal, smoothstep, time } from 'three/tsl';
+import { color, float, positionLocal, smoothstep, time } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 /** Dust, sparks and gouts of pitch: one instanced mesh, short lives. */
 type V = { x: number; y: number; z: number };
 const M = new Matrix4(), Q = new Quaternion(), S = new Vector3(), Pt = new Vector3();

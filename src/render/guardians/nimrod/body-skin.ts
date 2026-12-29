@@ -1,8 +1,9 @@
 import { DoubleSide, MeshStandardNodeMaterial, Vector4, type Matrix4, type Texture } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { readScan } from '../../skins/scans.ts';
+import { mx_noise_float } from '../../noise.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { abs, attribute, clamp, cos, cross, dot, exp, faceDirection, float, Fn, fract, max, min, mix, mx_noise_float, normalGeometry, positionGeometry, pow, sin, smoothstep, step, texture, transformNormalToView, uniform, uniformArray, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
+type N = any; const { abs, attribute, clamp, cos, cross, dot, exp, faceDirection, float, Fn, fract, max, min, mix, normalGeometry, positionGeometry, pow, sin, smoothstep, step, texture, transformNormalToView, uniform, uniformArray, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 /** What the shaders are told each frame. */
 export interface Told {

@@ -1,8 +1,9 @@
 /** The hide of a man who has come back: the sculptor's own, with what he died of in it and a line of fire where each older wound has closed. */
 import { Color, DoubleSide, MeshStandardNodeMaterial, Vector3, Vector4, type MeshStandardMaterial, type Node, type Object3D } from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3 } from 'three/tsl';
+import { attribute, float, mix, normalView, positionLocal, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3 } from 'three/tsl';
 import type { Brand } from '../../sim/rivals/record.ts';
 import type { SkinLook } from '../body/skin.ts';
+import { mx_noise_float } from '../noise.ts';
 
 /** Hung on every mesh of his as `userData.hide`. */
 export interface Hide { /** Which scars burn: head, left arm, right arm, leg. */ scars: Vector4; half: number; /** Metres this mesh is drawn away from where its bones put it. */ off: Vector3; eyes: number; fire: number; ice: number; wet: number; stone: number; air: number }
@@ -15,7 +16,7 @@ export function surface(src: MeshStandardMaterial): MeshStandardNodeMaterial {
   const scars = uniform(new Vector4()).onObjectUpdate(({ object }, self) => { const h = of(object); if (h) self.value.copy(h.scars); }), off = uniform(new Vector3()).onObjectUpdate(({ object }, self) => { const h = of(object); if (h) self.value.copy(h.off); else self.value.set(0, 0, 0); });
   const flash = uniform(0).onObjectUpdate(({ object }) => look(object)?.flash ?? 0), glow = uniform(new Color()).onObjectUpdate(({ object }, self) => { const l = look(object); if (l) self.value.copy(l.glow); }), dis = uniform(0).onObjectUpdate(({ object }) => look(object)?.dissolve ?? 0);
   m.positionNode = positionLocal.add(off);
-  const grain = attribute<'vec3'>('grain', 'vec3'), gore = attribute<'float'>('gore', 'float'), scar = attribute<'vec4'>('scar', 'vec4'), scarHalf = attribute<'float'>('scarHalf', 'float'), n1 = mx_noise_float(grain.mul(11)).mul(0.5).add(0.5), n2 = mx_noise_float(grain.mul(37)).mul(0.5).add(0.5), n3 = mx_noise_float(grain.mul(19).add(vec3(0, time.mul(-0.7), 0))).mul(0.5).add(0.5);
+  const grain = attribute<'vec3'>('grain', 'vec3'), torn = attribute<'vec2'>('gore', 'vec2'), gore = torn.x, scar = attribute<'vec4'>('scar', 'vec4'), scarHalf = torn.y, n1 = mx_noise_float(grain.mul(11)).mul(0.5).add(0.5), n2 = mx_noise_float(grain.mul(37)).mul(0.5).add(0.5), n3 = mx_noise_float(grain.mul(19).add(vec3(0, time.mul(-0.7), 0))).mul(0.5).add(0.5);
   const base = src.map ? texture(src.map, uv()).rgb : vec3(0.3), rim = float(1).sub(normalView.dot(positionViewDirection).abs()), raw = smoothstep(0.02, 0.4, gore), grey = base.dot(vec3(0.3, 0.6, 0.1));
   /* Pale, as something that has been dead: he has to be found at a glance among a hundred dark ones. */ const pale = mix(vec3(0.2, 0.175, 0.155), vec3(0.62, 0.57, 0.5), n2.mul(0.5).add(grey.mul(1.6)).min(1));
   let c = mix(mix(base, pale, 0.8), vec3(0.02, 0.014, 0.012), fire.mul(0.93)); c = mix(c, mix(vec3(0.3, 0.46, 0.6), vec3(0.86, 0.94, 1), n2), ice.mul(smoothstep(0.25, 0.7, n1.add(rim.mul(0.4))).mul(0.75).add(0.2))); c = mix(c, base.mul(vec3(0.26, 0.4, 0.38)), wet.mul(0.85)); c = mix(c, mix(vec3(0.16, 0.14, 0.12), vec3(0.42, 0.39, 0.34), n2).mul(grey.mul(1.5).add(0.5)), stone.mul(smoothstep(0.3, 0.5, n1)));

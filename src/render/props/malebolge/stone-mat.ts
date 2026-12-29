@@ -1,7 +1,8 @@
 import { overlay } from '../../skins/scans.ts';
 import { Color, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import { DEPTH, DIKE, dikeTop, DITCH, FIRST } from '../../../levels/malebolge/layout.ts';
-import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, time, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_worley_noise_vec2, normalWorldGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, time, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
 
 /** The level's key light, for the engraver's hatching: lines thicken where a face turns from it. */
 const KEY = uniform(new Vector3(-0.55, 0.7, 0.35).normalize());
