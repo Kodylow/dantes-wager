@@ -69,10 +69,12 @@ const TAU = Math.PI * 2, RAD = Math.PI / 180, REEL = /\/(flinch|stagger)\//, EUL
 // --- when -----------------------------------------------------------------------
 /** The moment of a captured blow to show. A man winds up for longer than the game lets him, so the start of the clip is left out and not squeezed: the body is thrown into the wound pose while it blends in, then
  *  gathers slowly, whips through contact at the exact tick, and has the rest of the time to carry through at close to its own pace. */
+/** How much of the recording goes before a blow lands, against the time there is: 1.75 and it runs up to it at that pace. Cuts that were quick when they were recorded are shown nearer to their own pace, or the point of the sword goes faster than any arm could drive it. */
+const LEAD: Record<string, number> = { 'hero/dash': 1.05, 'hero/turn': 1.1, 'hero/light2': 1.35, 'hero/gathered': 1.4, 'hero/rise': 1.5, 'hero/wheel': 1.5 };
 export function when(c: Cue, m: Marks, id = c.id): number {
   const fall = FALL[id]; if (fall) { const [X, Y] = fall, n = X.length - 1; if (c.t >= X[n]) return Math.min(m.dur, Y[n] + (c.t - X[n]) * 1.3); let i = 0; while (c.t >= X[i + 1]) i++; return Y[i] + (Y[i + 1] - Y[i]) * (c.t - X[i]) / (X[i + 1] - X[i]); }
   const n = Math.min(c.hits.length, m.hit.length), part = PART[id]; if (!n && part) return part[0] + (part[1] - part[0]) * clamp(c.t / Math.max(0.05, c.dur)); if (!n && m.hit.length) return Math.min(LAST[id] ?? m.dur, m.hit[0] + c.t * clamp(m.dur / Math.max(0.05, c.dur), /death/.test(id) ? 1.35 : 1, 1.7)); if (!n) return m.loop ? c.t % m.dur : Math.min(m.dur, c.t * clamp(m.dur / Math.max(0.05, c.dur), 1, 1.7));
-  const h0 = c.hits[0], first = m.hit[0], start = Math.max(0, first - h0 * 1.75);
+  const h0 = c.hits[0], first = m.hit[0], start = Math.max(0, first - h0 * (LEAD[id] ?? 1.75));
   if (c.t < h0) { const u = c.t / h0, rate = (first - start) / h0, k = clamp(rate * 1.55, 0, 2.9) * h0 / (first - start || 1); /* leaves at 0.6 of the mean pace, arrives at 1.5 */ const s0 = 0.6; return start + (first - start) * ((u ** 3 - 2 * u * u + u) * s0 + (3 * u * u - 2 * u ** 3) + (u ** 3 - u * u) * k); }
   let i = 0; while (i < n - 1 && c.t >= c.hits[i + 1]) i++;
   if (i < n - 1) { const u = (c.t - c.hits[i]) / (c.hits[i + 1] - c.hits[i]); return m.hit[i] + (m.hit[i + 1] - m.hit[i]) * (u + 0.16 * Math.sin(2 * Math.PI * u) / Math.PI); }
@@ -308,7 +310,7 @@ export class Skin {
   private along(m: Marks, t: number, s: number) { const R = m.root, f = clamp(t * 30, 0, R.length - 1), i = Math.min(R.length - 2, Math.floor(f)), u = f - i; if (i < 0) return; this.hips.x += (R[i][0] + (R[i + 1][0] - R[i][0]) * u) / s; this.hips.z += (R[i][1] + (R[i + 1][1] - R[i][1]) * u) / s; }
   /** A recorded turn begins in the way he was facing and ends in the new one, whatever the game has made of the turning in between. */
   private about(w: Frame, t: number) {
-    if (this.from === null) return; const e = clamp((t - 0.05) / 0.11), u = e * e * (3 - 2 * e), d = this.from - Math.atan2(w.sin, w.cos), back = ((d % TAU) - TAU) % TAU, a = back * (1 - u) - Math.PI * u; q1.setFromAxisAngle(UP, a); this.hips.applyAxisAngle(UP, a); this.q[this.n.get('Hips')!].premultiply(q1);
+    if (this.from === null) return; const e = clamp((t - 0.01) / 0.17), u = e * e * (3 - 2 * e), d = this.from - Math.atan2(w.sin, w.cos), back = ((d % TAU) - TAU) % TAU, a = back * (1 - u) - Math.PI * u; q1.setFromAxisAngle(UP, a); this.hips.applyAxisAngle(UP, a); this.q[this.n.get('Hips')!].premultiply(q1);
   }
   private from: number | null = null; private other = false; private away = false; /** How fast he is going, in metres a second. */ private pace = 0;
   private carry(a: Act, t: number) {
