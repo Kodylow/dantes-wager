@@ -29,9 +29,7 @@ export class Fight {
   private put(ls: Layer[], o: PlayOpt = {}, must = false) {
     const t = this.mix.ctx.currentTime; this.lately = this.lately.filter(x => x > t - 0.1 && x < t + 3); const n = this.lately.filter(x => x < t + 0.05).length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2);
     // No tenth of a second, now or still to come, is given more than can be told apart. The loudest are seated first, and for a death there is always room.
-    // Thirty deaths at a blow are spread over the next moment, as a rack of plates goes down: each is heard, none on top of all the others.
-    if (must) { const top = Math.min(...ls.filter(l => l.db > -12).map(l => l.at ?? 0)); let late = 0; while (late < 0.5 && this.lately.filter(x => Math.abs(x - t - top - late) < 0.1).length >= 24) late += 0.05; if (late) ls = ls.map(l => ({ ...l, at: (l.at ?? 0) + late })); }
-    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 13) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
+    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 20) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
   }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }, !!c.kill); }
@@ -50,7 +48,7 @@ export class Fight {
     /** The long low note is for when there is room for it. */
     const tight = (ls: Layer[]) => busy > 2 ? ls.map(l => l.n === 'b_vast' ? { ...l, n: 'b_deep', rate: 0.9 } : l) : ls;
     // The first of them is as loud as any death; after that, there will be another.
-    const less = busy > 1 ? -1.5 : 0; if (two) { if (this.few('two', 0.3)) { this.mix.clear(14, 0.22); this.put(twofold(R), { p: e.p }); } this.put(thin(severed(lost, R), 3), { p: e.p, db: -2, grip: this.gore }, true); }
+    const less = busy > 1 ? -1.5 : 0; if (two) { if (this.few('two', 0.3)) { this.mix.clear(14, 0.22); this.put(twofold(R), { p: e.p }); } /* A wrath can end thirty in one instant. Thirty sounds at once are one bad one; so they are heard as a wave that runs out through them. */ const late = Math.max(0, this.felled.filter(x => t - x < 0.02).length - 2) * 0.045; this.put(thin(severed(lost, R), late ? 2 : 3).map(l => ({ ...l, at: (l.at ?? 0) + late })), { p: e.p, db: -2 - Math.min(4, late * 4), grip: this.gore }, true); }
     else {
       const c: Contact = { arm: e.move === 'cast' ? 'thrown' : armOf(s.player.act?.id), by: e.move === 'arrow' ? 'archer' : e.move === 'brute' ? 'brute' : 'hero', on: o.spawn.kind, react: 'stagger', dmg: Math.max(24, Math.min(44, e.dmg ?? 24)), stop: Math.max(s.hitstop, s.player.still) / 60 }, q = room(c); this.mix.clear(q.db + 2, Math.min(0.16, q.sec));
       const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [{ n: 't_snap', db: -3, rate: 0.8 + R() * 0.1 }, { n: 't_bone', db: -4, rate: 0.85 }, { n: 't_wet', db: -7, at: 0.03 }] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }, true); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
