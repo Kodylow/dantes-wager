@@ -1,6 +1,6 @@
 import { at, level, zone } from './kit.ts';
 import type { Mood, Trigger } from '../sim/types.ts';
-import { APART, BALCONY, FALL, H, k, ORBIT, ORGAN, POINTS, pol, R, RAYS, ROSTRA, STAIR, STAR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
+import { APART, BALCONY, COMPANIES, DAIS, MARK, SEAT, FALL, H, k, ORBIT, ORGAN, POINTS, pol, R, RAYS, ROSTRA, STAIR, STAR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
 
 /** Cold and nearly lightless. All the warmth in this level comes from the fire on the summit (4.68-69). */
 const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x7089ad, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
@@ -9,13 +9,15 @@ const cp = (id: string, z: Trigger['zone'], objective?: string, hint?: string): 
 for (const kind of ['castle', 'souls', 'fire', 'meadow', 'stream', 'sigh', 'air']) k.prop(`limbo.${kind}`, 0, 0, 0);
 const wind = pol(ORGAN.a, 0, 1), mid = pol(ORGAN.a, ORGAN.r, -3.5, H[5] + 12.5);
 
+const SEEN = { heroes: 'You have seen the heroes. A stone is set toward the lookout.', others: 'You have seen the queens and the old king. A stone is set.', makers: 'You have seen the measurers and the healers. A stone is set.', family: 'You have seen the family of those who know. A stone is set.' };
+
 export default level(k, {
   id: 'limbo', title: 'The Noble Castle', canto: 'Canto IV', mood, spawn: at(0, 12, 312), yaw: 0, ire: false, killY: -30,
   // The sighs of 4.26-27, given a rhythm. Three seconds of breath, then just long enough a silence to doubt it.
   winds: [{ zone: { c: mid, h: at(26, 5, 20) }, dir: wind, strength: 12, period: 4.4, on: 3, phase: 0 }],
   leaps: [
     { zone: zoneAt(ROSTRA.a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 6, 4), to: pol(ROSTRA.a, 94, ROSTRA.t - 4, H[3]) },
-    { zone: zoneAt(0, BALCONY.r + 1.5, 0, BALCONY.y, 6, 4), to: FALL },
+    { zone: zoneAt(0, BALCONY.r + 4, 0, BALCONY.y, 6, 4), to: FALL },
     { zone: zoneAt(APART.a, APART.r + 1, 0, APART.y, 5, 4), to: pol(APART.a, 95, 21, H[3]) },
   ],
   triggers: [
@@ -32,7 +34,7 @@ export default level(k, {
     cp('c3', zoneAt(ROSTRA.a, 94, ROSTRA.t - 4, H[3], 6, 4), 'The fourth gate: Arithmetic'),
     cp('g4a', zoneAt(210, 98, -21.5, H[3], 7, 4), undefined, 'Two, three, four, five, six. Then back.'),
     cp('c4', zoneAt(212, 76, 0, H[4], 12, 4), 'The fifth gate: Geometry'),
-    cp('g5a', zoneAt(285, STAR.r + 3.4, 0, H[4], 5, 4), undefined, 'A point is where a line begins.'),
+    cp('g5a', zoneAt(285, STAR.r + 4, 5, H[4], 9, 4), undefined, 'A point is where a line begins.'),
     // Each point draws the line to the next but one.
     ...POINTS.map((p, i) => ({ id: `point${i}`, zone: zoneAt(STAR.a, p.r, p.t, p.y, 2.4, 2.4), actions: [{ do: 'checkpoint' as const }, { do: 'switch' as const, id: RAYS[i].id, on: true }] })),
     cp('c5', zoneAt(293, 56, 0, H[5], 10, 4), 'The sixth gate: Music'),
@@ -41,8 +43,12 @@ export default level(k, {
     cp('c6', zoneAt(376, 37, 0, H[6], 10, 4), 'The seventh gate: Astronomy'),
     ...[0, 2, 3, 5].map(i => cp(`planet-${i}`, zoneAt(ORBIT[i].a, ORBIT[i].r, 0, ORBIT[i].y, 5, 3))),
     cp('g7', zoneAt(LAST.a, R[7] - 1.5, 0, wallTop(7), 4, 3), 'Go in to the light'),
-    { id: 'summit', zone: zoneAt(LAST.a, 11, 0, H[7], 9, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.summit' }, { do: 'switch', id: 'balcony', on: true }, { do: 'objective', text: 'The way on is not here. Leave the light' }] },
-    { id: 'edge', after: 'limbo.summit', zone: zoneAt(0, BALCONY.r, 0, BALCONY.y, 8, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Seven walls. Jump.' }] },
+    { id: 'summit', zone: zoneAt(LAST.a, 11, 0, H[7], 9, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.summit' }, { do: 'objective', text: 'Four companies of the great, in any order' }, { do: 'hint', text: 'A small heaven turns about the fire, past every one of them. Or climb to each from the grass.' }] },
+    { id: 'mark', zone: zoneAt(MARK.a, MARK.r, 0, SEAT.y, 2.4, 2.4), actions: [{ do: 'switch', id: 'ray5', on: true }] },
+    // To have seen them lifts you (4.120): each company sets one stone of the lookout, so it needs all four and no order.
+    ...COMPANIES.map(c => ({ id: c, after: 'limbo.summit', zone: zoneAt(DAIS[c], SEAT.r, 0, SEAT.y, c === 'family' ? 6.4 : 4.6, 3), actions: [{ do: 'checkpoint' as const }, { do: 'cutscene' as const, id: `limbo.${c}` }, { do: 'switch' as const, id: `stone-${c}`, on: true }, { do: 'hint' as const, text: SEEN[c] }] })),
+    { id: 'lofty', after: 'limbo.summit', zone: zoneAt(0, 27, 0, BALCONY.y, 5, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.lofty' }, { do: 'objective', text: 'The way on is not here. Leave the light' }] },
+    { id: 'edge', after: 'limbo.lofty', zone: zoneAt(0, BALCONY.r, 0, BALCONY.y, 12, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Seven walls. Jump.' }] },
     { id: 'fallen', after: 'edge', zone: zone(0, 1, 166, 12, 5, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The unlit stair, between two bare posts by the road in' }] },
     { id: 'saladin', zone: zoneAt(APART.a, APART.r + 1, 0, APART.y, 6, 4), interact: 'Sit a while', actions: [{ do: 'cutscene', id: 'limbo.apart' }, { do: 'hint', text: 'Jump, and let go.' }] },
     { id: 'leave', after: 'fallen', zone: zone(STAIR.x, -3, 187, 6, 4, 8), actions: [{ do: 'cutscene', id: 'limbo.leave' }] },

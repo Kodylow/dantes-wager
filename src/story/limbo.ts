@@ -1,11 +1,13 @@
 import { at } from '../levels/kit.ts';
-import { APART, EMPTY, H, LAST, pol, STAIR } from '../levels/limbo/castle.ts';
+import { APART, BALCONY, DAIS, EMPTY, H, LAST, pol, SEAT, STAIR } from '../levels/limbo/castle.ts';
 import type { Cast, Scene } from './types.ts';
 
 const V = 'Virgil', D = 'Dante';
 const dante = (x: number, y: number, z: number, yaw = 0, pose?: Cast['pose'], to?: Cast['to']): Cast => ({ who: 'dante', p: at(x, y, z), yaw, pose, to });
 const virgil = (x: number, y: number, z: number, yaw = 0, pose?: Cast['pose'], to?: Cast['to']): Cast => ({ who: 'virgil', p: at(x, y, z), yaw, pose, to });
 const S = H[7], back = LAST.a, off = (a: number, r: number, t = 0, y = 0) => pol(a, r, t, S + y);
+/** On a company's dais: `out` metres outward from its middle, `t` along it, `y` above it. */
+const up = (c: keyof typeof DAIS, out: number, t: number, y: number) => pol(DAIS[c], SEAT.r + out, t, SEAT.y + y);
 const six = (z: number, to?: number): Cast[] => [['homer', -4], ['horace', -2.4], ['ovid', -0.8], ['dante', 0.8], ['virgil', 2.4], ['lucan', 4]].map(([who, x]) => ({ who: who as string, p: at(x as number, 0, z + Math.abs((x as number) - 0.4) * 0.35), yaw: 0, to: to === undefined ? undefined : at(x as number, 0, to + Math.abs((x as number) - 0.4) * 0.35) }));
 const four = (z: number, to: number): Cast[] => [['homer', 0, 0], ['horace', -1.9, -2], ['ovid', 1.7, -2.6], ['lucan', -0.2, -4.4]].map(([who, x, dz]) => ({ who: who as string, p: at(x as number, 0, z + (dz as number)), yaw: Math.PI, to: at(x as number, 0, to + (dz as number)) }));
 
@@ -45,17 +47,50 @@ const scenes: Scene[] = [
     ],
   },
   {
-    id: 'limbo.summit', canto: '4.111-134, 4.49-61, 4.42',
+    id: 'limbo.summit', canto: '4.111-113, 4.49-61',
     teach: { point: 'All that reason and virtue can build is here, and it is truly good, and it is not enough. Souls have left this place, but none by climbing.', source: 'Inferno 4.49-63, 4.111-134. We move the question of 4.49 to the summit; the walls as the seven liberal arts are an old gloss, not in the text' },
     shots: [
       { dur: 7, from: off(back, 21, 1.4, 1.5), to: off(back, 17, 1, 1.9), look: off(back, 0, 0, 4), fov: 54, line: { who: D, text: 'We came into a meadow of fresh verdure.', ref: [4, 111, 111] } },
       { dur: 8, from: off(120, 21, -4, 1.3), to: off(112, 20, -2, 1.4), look: off(60, 14, 0, 1.6), lookTo: off(48, 14, 0, 1.6), fov: 38, line: { who: D, text: 'People were there with solemn eyes and slow, Of great authority in their countenance;', ref: [4, 112, 113] } },
-      { dur: 8, from: off(318, 4.6, 5, 1.5), to: off(316, 5.4, 3.6, 1.7), look: off(315, 15.5, 0, 2.2), fov: 44, line: { who: D, text: 'The Master I beheld of those who know, Sit with his philosophic family.', ref: [4, 131, 132] } },
       { dur: 7.5, from: off(back, 17, -3, 1.7), look: off(back, 12, 0.4, 1.5), fov: 36, line: { who: D, text: 'Came any one by his own merit hence, Or by another’s, who was blessed thereafter?', ref: [4, 49, 50] }, cast: [{ who: 'dante', p: off(back, 13.2, -0.8), yaw: back * Math.PI / 180 - 0.6 }, { who: 'virgil', p: off(back, 11.8, 0.9), yaw: back * Math.PI / 180 + 0.2 }] },
       { dur: 9, from: off(back, 15, 3, 1.5), to: off(back, 14.4, 2.6, 1.5), look: off(back, 11, 0.6, 1.6), fov: 32, line: { who: V, text: 'I was a novice in this state, When I saw hither come a Mighty One, With sign of victory incoronate.', ref: [4, 52, 54] }, cast: [{ who: 'virgil', p: off(back, 11.8, 0.9), yaw: back * Math.PI / 180 + 0.1 }] },
       { dur: 8, from: off(EMPTY.a, 11.5, 4.4, 1.5), to: off(EMPTY.a, 12, 3.6, 1.4), look: off(EMPTY.a, 18.6, -0.6, 0.9), fov: 40, line: { who: V, text: 'Hence he drew forth the shade of the First Parent, And that of his son Abel, and of Noah,', ref: [4, 55, 56] } },
       { dur: 5, from: off(EMPTY.a, 15, 2.6, 1.2), to: off(EMPTY.a, 15, 1.6, 1.2), look: off(EMPTY.a, 18.6, -0.8, 0.6), fov: 34, line: { who: V, text: 'And others many, and he made them blessed;', ref: [4, 61, 61] } },
-      { dur: 9, from: off(0, 34, 0, 16), to: at(0, 170, 190), look: off(0, 0, 0, 3), lookTo: at(0, 30, 0), fov: 50 },
+    ],
+  },
+  {
+    id: 'limbo.heroes', canto: '4.121-123',
+    teach: { point: 'Troy and Rome, the line that Virgil sang. Electra is mother of them all.', source: 'Inferno 4.121-123' },
+    shots: [
+      { dur: 6.5, from: up('heroes', -5.6, -3.4, 2.4), to: up('heroes', -5.2, -2, 2.2), look: up('heroes', 1.2, 0.2, 1.2), fov: 40, line: { who: D, text: 'I saw Electra with companions many, ’Mongst whom I knew both Hector and Aeneas,', ref: [4, 121, 122] } },
+      { dur: 4.5, from: up('heroes', -1.4, 2.6, 0.7), to: up('heroes', -1.2, 2.2, 0.8), look: up('heroes', 1.4, -1.2, 1.6), fov: 34, line: { who: D, text: 'Caesar in armour with gerfalcon eyes;', ref: [4, 123, 123] } },
+    ],
+  },
+  {
+    id: 'limbo.others', canto: '4.124-126',
+    teach: { point: 'On the other side: those who fought against Aeneas sit in the same light as he does.', source: 'Inferno 4.124-126' },
+    shots: [{ dur: 8, from: up('others', -5.4, 3.2, 1.6), to: up('others', -4.8, 1.4, 1.5), look: up('others', 1.2, -0.2, 1.1), fov: 40, line: { who: D, text: 'I saw Camilla and Penthesilea On the other side, and saw the King Latinus, Who with Lavinia his daughter sat;', ref: [4, 124, 126] } }],
+  },
+  {
+    id: 'limbo.makers', canto: '4.139-144',
+    teach: { point: 'Measurers and healers, Greek and Arab together. Avicenna and Averroes are set among the wise.', source: 'Inferno 4.142-144' },
+    shots: [{ dur: 8, from: up('makers', -5.2, -3.4, 1.8), to: up('makers', -5.2, -1.6, 1.6), look: up('makers', 1.2, 0.3, 1.1), fov: 40, line: { who: D, text: 'Euclid, geometrician, and Ptolemy, Galen, Hippocrates, and Avicenna, Averroes, who the great Comment made.', ref: [4, 142, 144] } }],
+  },
+  {
+    id: 'limbo.family', canto: '4.130-136',
+    teach: { point: 'Dante never names Aristotle here. He is only the Master of those who know.', source: 'Inferno 4.131' },
+    shots: [
+      { dur: 7, from: up('family', -5.4, 3.6, 0.9), to: up('family', -4.4, 2.6, 1.1), look: up('family', 1.6, 0, 1.9), fov: 42, line: { who: D, text: 'The Master I beheld of those who know, Sit with his philosophic family.', ref: [4, 131, 132] } },
+      { dur: 5, from: up('family', -2, 0.2, 1.4), to: up('family', -1.8, 0.8, 1.4), look: up('family', 1.2, 2.7, 1.15), fov: 38, line: { who: D, text: 'Democritus, who puts the world on chance,', ref: [4, 136, 136] } },
+    ],
+  },
+  {
+    id: 'limbo.lofty', canto: '4.115-120, 4.42',
+    teach: { point: 'Every one of the great can be seen from here, and so can the edge of the light.', source: 'Inferno 4.116-120, 4.42' },
+    shots: [
+      { dur: 8, from: at(0, BALCONY.y + 2.6, 34), to: at(0, BALCONY.y + 3.4, 35.5), look: off(0, 6, 0, 3), fov: 58, line: { who: D, text: 'Thus we withdrew ourselves upon one side Into an opening luminous and lofty, So that they all of them were visible.', ref: [4, 115, 117] }, cast: [dante(-0.8, BALCONY.y, 27.4, 0), virgil(1, BALCONY.y, 28, 0.2)] },
+      { dur: 6, from: at(4.6, BALCONY.y + 0.7, 32), to: at(4, BALCONY.y + 0.8, 32.6), look: at(-0.2, BALCONY.y + 1, 26), fov: 40, line: { who: D, text: 'Whom to have seen I feel myself exalted.', ref: [4, 120, 120] }, cast: [dante(-0.6, BALCONY.y, 27.4, 0.1), virgil(1, BALCONY.y, 28.4, -0.2)] },
+      { dur: 8, from: off(0, 38, 0, 24), to: at(0, 170, 190), look: off(0, 0, 0, 3), lookTo: at(0, 30, 0), fov: 50 },
       { dur: 11, from: at(0, 210, 300), to: at(0, 270, 350), look: at(0, 25, 0), lookTo: at(0, 50, 0), fov: 68, line: { who: V, text: 'without hope we live on in desire.', ref: [4, 42, 42] } },
     ],
   },

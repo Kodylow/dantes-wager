@@ -1,7 +1,7 @@
 /** The people of the first circle. None of them ever turns to look at you. */
 import { BufferGeometry, Group, InstancedMesh, MeshStandardNodeMaterial, Object3D } from 'three/webgpu';
 import { float, instanceIndex, mix, positionGeometry, positionLocal, positionWorld, mx_noise_float, sin, smoothstep, time, vec3, vertexColor } from 'three/tsl';
-import { APART, H, LAST, looks, pol, STAIR } from '../../../levels/limbo/castle.ts';
+import { APART, H, LAST, SEAT, DAIS, looks, pol, STAIR } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 
 const CLOTH = rgb(0x8f919b);
@@ -40,10 +40,13 @@ export function souls(rand: Rand) {
     if (ring === 5 && Math.abs(((a - 346) % 360 + 540) % 360 - 180) < 30) continue;
     const yaw = a * Math.PI / 180 + (rand() - 0.5) * 1.5; put(p.x, H[ring], p.z, yaw); if (rand() < 0.6) { const q = pol(a, r, 1.05); put(q.x, H[ring], q.z, yaw + 0.5, rand() < 0.4 ? 'bowed' : 'stand'); }
   }
-  // The meadow: the philosophic family seated round the Master (315 degrees), others in slow groups.
-  const c = pol(315, 15.5), S = H[7]; put(c.x, S + 1.05, c.z, 315 * Math.PI / 180 + Math.PI + Math.PI, 'seated', 1.12);
-  for (let i = 0; i < 13; i++) { const q = i / 12 * Math.PI * 1.25 - Math.PI * 0.625, f = pol(315, 15.5 - Math.cos(q) * 4.2, Math.sin(q) * 5), yaw = Math.atan2(-(c.x - f.x), -(c.z - f.z)); if (i === 6) continue; if (i === 5 || i === 7) put(c.x + (f.x - c.x) * 0.55, S, c.z + (f.z - c.z) * 0.55, yaw, 'stand'); else put(f.x, S, f.z, yaw, i % 3 === 1 ? 'stand' : 'seated'); }
-  for (const [a, r, n] of [[48, 14, 5], [62, 18, 4], [118, 17, 5], [150, 19, 3], [178, 15, 4], [292, 21.5, 2], [345, 20.5, 3], [80, 21.5, 2]]) for (let i = 0; i < n; i++) { const q = i / n * Math.PI * 2 + rand(), p = pol(a, r), x = p.x + Math.sin(q) * (0.9 + rand() * 0.4), z = p.z + Math.cos(q) * (0.9 + rand() * 0.4); put(x, S, z, q, rand() < 0.75 ? 'stand' : 'seated'); }
+  // The meadow: four companies, each on its dais, and between them others in slow groups.
+  const S = H[7], place = (c: keyof typeof DAIS, out: number, t: number, turn: number, kind: Kind = 'stand', size = 1, up = 0) => { const p = pol(DAIS[c], SEAT.r + out, t); put(p.x, SEAT.y + up, p.z, DAIS[c] * Math.PI / 180 + turn, kind, size); };
+  place('heroes', 1.1, 0.1, 0.2, 'stand', 1.02); place('heroes', 1, -1.1, -0.5, 'stand', 1.1); place('heroes', 1.3, 1.2, 0.7, 'stand', 1.08); place('heroes', 0.4, -1.9, 0.1, 'stand', 1.1);
+  place('others', 1.6, 0, 0, 'seated', 1.05); place('others', 1.6, 1.05, 0.15, 'seated', 0.92); place('others', 1.5, -1.6, -0.5, 'stand', 1.08); place('others', 0.6, -2, 0.4, 'stand', 1.04);
+  place('makers', 1.4, -1.1, -1.2); place('makers', 1.5, 1.1, 1.3); place('makers', 0.5, -1.7, -0.9, 'bowed'); place('makers', 0.6, 1.9, 1.1); place('makers', 2.1, 0.3, 2.9);
+  place('family', 1.5, 0, 0, 'seated', 1.12, 0.26); place('family', 0.9, -1.35, -2.1); place('family', 0.9, 1.35, 2.1); place('family', 1.2, -2.5, -1.9, 'seated'); place('family', 1.2, 2.6, 1.2, 'stand'); place('family', -0.1, -2.7, -2.4, 'seated');
+  for (const [a, r, n] of [[20, 7.5, 4], [84, 21.8, 3], [112, 22, 3], [160, 22, 3], [235, 14, 4], [282, 8, 3], [346, 21.8, 3], [100, 7.5, 3]]) for (let i = 0; i < n; i++) { const q = i / n * Math.PI * 2 + rand(), p = pol(a, r), x = p.x + Math.sin(q) * (0.9 + rand() * 0.4), z = p.z + Math.cos(q) * (0.9 + rand() * 0.4); put(x, S, z, q, rand() < 0.75 ? 'stand' : 'seated'); }
   { const p = pol(APART.a, APART.r + 1.9, -0.9); put(p.x, APART.y, p.z, APART.a * Math.PI / 180 + Math.PI, 'seated', 1.05); } void LAST;
   const o = new Object3D(), mat = soulMat(1); const close = (s: Spot) => s.y > 50 || s.z > 226 && Math.abs(s.x) < 16 || s.z > 0 && Math.abs(s.x) < 6;
   for (const k of ['stand', 'bowed', 'child', 'seated'] as Kind[]) for (const fine of [true, false]) { const list = spots.filter(s => s.k === k && close(s) === fine); if (!list.length) continue; const im = new InstancedMesh(robe(k, rand, CLOTH, fine), mat, list.length); list.forEach((s, i) => { o.position.set(s.x, s.y - 0.02, s.z); o.rotation.y = s.yaw; o.scale.set(s.s, s.s * (0.97 + rand() * 0.07), s.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = im.receiveShadow = false; im.frustumCulled = false; g.add(im); }

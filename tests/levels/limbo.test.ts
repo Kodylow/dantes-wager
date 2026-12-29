@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import limbo from '../../src/levels/limbo.ts';
-import { APART, H, looks, LETTERS, pol, R, secret, SPURS, wallTop } from '../../src/levels/limbo/castle.ts';
+import { APART, BALCONY, COMPANIES, DAIS, H, HEAVEN, LAST, LEGS, SEAT, looks, LETTERS, pol, R, secret, SPURS, wallTop } from '../../src/levels/limbo/castle.ts';
 import { SCENES } from '../../src/story/index.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
@@ -23,7 +23,7 @@ describe('limbo', () => {
     }
   }, 120_000);
   it('will not let you leave over the walls, or meet the poets, out of order', () => {
-    const s = new Sim(limbo, 1); expect(s.hidden.has('balcony')).toBe(true); expect(limbo.triggers.find(t => t.id === 'poets')!.after).toBe('sighs');
+    const s = new Sim(limbo, 1); for (const c of COMPANIES) expect(s.hidden.has(`stone-${c}`)).toBe(true); expect(limbo.triggers.find(t => t.id === 'poets')!.after).toBe('sighs');
     for (const id of ['sighs', 'poets']) expect(limbo.triggers.find(t => t.id === id)!.zone!.h.x).toBeGreaterThanOrEqual(230);
     expect(looks.filter(l => l.style === 'dead' || l.style === 'spur').some(l => l.s.climb)).toBe(false);
   });
@@ -50,5 +50,16 @@ describe('limbo', () => {
     expect(R.slice(1)).toHaveLength(7); for (let i = 1; i <= 7; i++) { expect(H[i]).toBeGreaterThan(H[i - 1]); expect(looks.filter(l => l.style === 'wall' && l.ring === i).length).toBeGreaterThanOrEqual(24); expect(wallTop(i)).toBeGreaterThan(H[i]); }
     expect(LETTERS.map(l => l[0]).join('').toUpperCase()).toBe('LITTERA');
   });
-  it('plays every scene it owns', () => { const used = new Set(limbo.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'cutscene' ? [a.id] : [])); for (const id of Object.keys(SCENES).filter(i => i.startsWith('limbo.'))) expect(used.has(id), id).toBe(true); expect(used.size).toBe(6); expect(SCENES['limbo.summit'].shots).toHaveLength(9); });
+  const inside = (route: Level['route'], less = ''): Level => ({ ...limbo, spawn: pol(LAST.a, 20, 0, H[7]), route, triggers: [...limbo.triggers.filter(t => t.id === 'mark' || COMPANIES.includes(t.id as 'heroes')).map(t => ({ ...t, after: undefined, actions: t.actions.filter(a => a.do !== 'cutscene' && !(a.do === 'switch' && a.id === `stone-${less}`)) })), { id: 'top', zone: { c: pol(0, 27, 0, BALCONY.y + 1), h: { x: 3, y: 1.5, z: 3 } }, actions: [{ do: 'next', level: 'end' }] }] });
+  const legs = (order: readonly string[]) => [...order, 'end'].flatMap(c => limbo.route.slice(...LEGS[c]));
+  it('lets the four companies be met in any order', () => {
+    const orders = (l: readonly string[]): string[][] => l.length < 2 ? [[...l]] : l.flatMap((x, i) => orders([...l.slice(0, i), ...l.slice(i + 1)]).map(o => [x, ...o]));
+    for (const o of orders(COMPANIES)) { const q = play(new Sim(inside(legs(o)), 1), EXPERT, 1, 300); expect(q.ok, `${o} ${JSON.stringify(q)}`).toBe(true); }
+  }, 60_000);
+  it('will not let you up to the lookout until all four have been met', () => { for (const c of COMPANIES) expect(play(new Sim(inside(legs(COMPANIES), c), 1), EXPERT, 1, 300).ok, c).toBe(false); }, 60_000);
+  it('has a second road: the turning heaven carries you from company to company', () => {
+    const on = (c: keyof typeof DAIS): Level['route'] => [{ mode: 'ride', p: pol(DAIS[c], HEAVEN.r, 0, SEAT.y - 0.3), r: 0.5, on: 'heaven0' }, { mode: 'run', p: pol(DAIS[c], SEAT.r, 0, SEAT.y) }];
+    let ok = 0; for (let q = 0; q < 12; q++) { const l = inside([...limbo.route.slice(...LEGS.family), ...on('heroes'), ...on('others'), ...on('makers'), ...limbo.route.slice(...LEGS.end)]); if (play(new Sim({ ...l, movers: l.movers.map(m => ({ ...m, phase: (m.phase ?? 0) + q * 2.3 })) }, 1), EXPERT, 1, 300).ok) ok++; } expect(ok).toBeGreaterThanOrEqual(9);
+  }, 60_000);
+  it('plays every scene it owns', () => { const used = new Set(limbo.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'cutscene' ? [a.id] : [])); for (const id of Object.keys(SCENES).filter(i => i.startsWith('limbo.'))) expect(used.has(id), id).toBe(true); expect(used.size).toBe(11); expect(SCENES['limbo.lofty'].shots).toHaveLength(4); });
 });

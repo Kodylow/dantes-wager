@@ -1,7 +1,7 @@
 /** The one fire in the first circle, and what it falls on: the meadow, the stream, the air. */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, Sprite, SpriteNodeMaterial, type Scene } from 'three/webgpu';
 import { abs, cameraPosition, dot, exp, float, instanceIndex, length, mix, mx_noise_float, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
-import { EMPTY, H, ORGAN, pol } from '../../../levels/limbo/castle.ts';
+import { DAIS, EMPTY, H, ORGAN, pol, SEAT } from '../../../levels/limbo/castle.ts';
 import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { stoneMat } from './stone.ts';
@@ -12,9 +12,14 @@ export function fire(rand: Rand) {
   // Decays with distance rather than its square: a painter's light, able to reach the first wall and still not reach past it.
   const lamp = new PointLight(0xffb96e, 95, 0, 1); lamp.position.set(0, y + 9, 0); g.add(lamp);
   const m = new Mass(), P = rgb(0xc9bda6); m.at(0, y, 0).lathe(0, 0, [[4.6, 0], [4.6, 0.35], [3.9, 0.35], [3.9, 0.7], [3.2, 0.7], [3.2, 1.05], [1.5, 1.05], [1.1, 1.5], [0.95, 2.6], [1.5, 3.1], [2.5, 3.5], [2.6, 3.8], [2.2, 3.7], [0, 3.4]], 24, i => shade(P, 0.6 + rand() * 0.2 + (i % 2) * 0.1));
-  // The Master's seat (4.131) and low benches about it.
-  const c = pol(315, 15.5); m.at(c.x, y, c.z, 315 * Math.PI / 180); m.box(0, 0.25, 0, 1.5, 0.25, 1.4, shade(P, 0.7), 'y'); m.box(0, 0.72, 0.15, 0.55, 0.36, 0.5, P, 'y'); m.box(0, 1.5, 0.62, 0.55, 1.1, 0.1, shade(P, 0.85), 'y'); for (const q of [-1, 1]) m.box(q * 0.55, 1.25, 0.15, 0.08, 0.2, 0.5, P, 'y');
-  for (let i = 0; i < 13; i++) if (i % 3 !== 1 && i !== 5 && i !== 6 && i !== 7) { const q = i / 12 * Math.PI * 1.25 - Math.PI * 0.625, f = pol(315, 15.5 - Math.cos(q) * 4.2, Math.sin(q) * 5); m.at(f.x, y, f.z, Math.atan2(-(c.x - f.x), -(c.z - f.z))); m.box(0, 0.2, 0.1, 0.55, 0.2, 0.3, shade(P, 0.65), 'y'); }
+  // What each company has about it. The heroes: spears stacked, shields leaning. The others: a bow, and one bench for a father and his daughter. The makers: a sphere of rings. The Master: a seat (4.131).
+  const top = SEAT.y, on = (c: keyof typeof DAIS, out: number, t: number, turn = 0) => { const p = pol(DAIS[c], SEAT.r + out, t); return m.at(p.x, top, p.z, DAIS[c] * Math.PI / 180 + turn); }, B = rgb(0x7d5c34);
+  on('heroes', 1.9, 0); for (const q of [-1, 0, 1]) m.tube([[q * 0.5, 0, 0], [q * -0.12, 2.9, 0.1]], 0.035, 0.02, 5, B); for (const q of [-1.9, 1.9]) { on('heroes', 2.1, q); m.lathe(0, 0, [[0.55, 0], [0.6, 0.1], [0.3, 0.2], [0, 0.26]], 14, B); }
+  on('others', 1.6, 0.5); m.box(0, 0.24, 0, 1.15, 0.24, 0.34, shade(P, 0.9), 'y'); on('others', 2.2, -1.9); m.tube([[0, 0, 0], [0.32, 0.7, 0], [0.3, 1.1, 0], [0, 1.8, 0]], 0.03, 0.03, 5, B);
+  on('makers', 1.5, 0); m.lathe(0, 0, [[0.4, 0], [0.4, 0.15], [0.14, 0.25], [0.12, 1]], 12, shade(P, 0.9)); for (const e of [0, 1, 2]) { const q: number[][] = []; for (let i = 0; i <= 28; i++) { const u = i / 28 * Math.PI * 2, x = Math.cos(u) * 0.62, v = Math.sin(u) * 0.62; q.push(e === 0 ? [x, 1.62, v] : e === 1 ? [x, 1.62 + v, 0] : [x * 0.5, 1.62 + v, x * 0.86]); } m.tube(q, 0.028, 0.028, 5, B); }
+  on('family', 1.4, 0); m.box(0, 0.12, 0, 1.3, 0.12, 0.9, shade(P, 0.8), 'y'); m.box(0, 0.42, 0.1, 0.55, 0.3, 0.45, P, 'y'); m.box(0, 1.15, 0.52, 0.55, 1.05, 0.1, shade(P, 0.9), 'y'); for (const q of [-1, 1]) m.box(q * 0.55, 0.86, 0.1, 0.08, 0.16, 0.45, P, 'y');
+  // The post the balance hangs from.
+  { const p = pol(DAIS.makers - 5.2 / SEAT.r * 180 / Math.PI, SEAT.r), o = pol(DAIS.makers - 5.2 / SEAT.r * 180 / Math.PI, SEAT.r + 4); m.at(0, 0, 0).tube([[o.x, y, o.z], [o.x, y + 10, o.z], [o.x + (p.x - o.x) * 0.3, y + 11.4, o.z + (p.z - o.z) * 0.3], [p.x, y + 11.6, p.z]], 0.24, 0.12, 7, B); }
   // A place left empty: a wide seat, worn, nobody on it, and the grass has not grown back (4.55-61).
   const e = pol(EMPTY.a, EMPTY.r); m.at(e.x, y, e.z, EMPTY.a * Math.PI / 180); for (let i = -3; i <= 3; i++) m.box(i * 0.86, 0.3 + rand() * 0.03, Math.abs(i) * -0.12, 0.41, 0.3, 0.42, shade(P, 0.55 + rand() * 0.2), 'y');
   const bowl = new Mesh(m.build(), stoneMat()); bowl.castShadow = bowl.receiveShadow = true; bowl.frustumCulled = false; watch(bowl); g.add(bowl);
@@ -68,10 +73,10 @@ export function stream(_rand: Rand) {
 
 /**
  * The air, and the vault of rock over it. In play the air is close enough to hide how small the circle is.
- * When the summit scene draws back it thins and the fire is let out, so that the whole castle can be seen at once: a candle, and dark all round it.
+ * When the scene on the lookout draws back it thins and the fire is let out, so that the whole castle can be seen at once: a candle, and dark all round it.
  */
-/** Index of that shot in `limbo.summit`; a test keeps it the last. */
-export const FAR = 8;
+/** Index of that shot in `limbo.lofty`; a test keeps it the last. */
+export const FAR = 3;
 export function air(_rand: Rand) {
   const g = new Group(), haze = new Color(); let base = -1, bare = false;
   // The hemisphere the fire overcomes (4.69): lit air round the summit, seen from everywhere below and gone once you stand in it.
@@ -81,7 +86,7 @@ export function air(_rand: Rand) {
   const tick: Tick = (_t, _dt, _sim, scene) => {
     let r: Object3D = g; while (r.parent) r = r.parent; const s = r as Scene, fog = s.fog as { density?: number; color?: Color } | null; if (!s.isScene) return;
     // The last shot of the summit is taken from further off than the cliffs of the shared sky stand, and is meant to have nothing round it.
-    const alone = scene?.id === 'limbo.summit' && scene.shot === FAR; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0) o.visible = !alone; }
+    const alone = scene?.id === 'limbo.lofty' && scene.shot === FAR; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0) o.visible = !alone; }
     if (!fog || fog.density === undefined || !fog.color) return; if (base < 0) { base = fog.density; haze.copy(fog.color); }
     fog.density = base * (1 - open.value * 0.72); fog.color.copy(haze).multiplyScalar(1 - open.value);
   };
