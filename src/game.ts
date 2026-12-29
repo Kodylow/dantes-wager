@@ -33,6 +33,10 @@ import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.t
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
 import { Judge, VERDICTS } from './story/verdicts.ts';
+import { Book, type Won } from './sim/book/book.ts';
+import type { Look } from './sim/book/count.ts';
+import { CANTOS } from './sim/book/deeds.ts';
+import { standing } from './ui/book.ts';
 import { Hud } from './ui/hud.ts';
 import { Controls } from './ui/input.ts';
 import { Bot } from './bot/bot.ts';
@@ -58,13 +62,23 @@ class Slow {
 }
 /** How deep and how long time drops as the wrath of God falls: long enough to see bodies hang in the air. */
 const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.28, 0.34] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.22, 0.34] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
+/** The book he writes, as it was left. */
+const BOOK = 'inferno.book', shelved = (): string | null => { try { return localStorage.getItem(BOOK); } catch { return null; } };
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); shorten(this.r); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
+  /** What he has written of the poem, and what it bought him. */ readonly book: Book = new Book(shelved(), () => { this.blot = true; }); private blot = false; private dried = 0;
+  /** What each deed of this canto had written when he came in. */ private stood: Record<string, number> = {}; private offered = false;
+  /** Given by the page: shows what the canto came to, and goes on from there. Without it the next level opens at once. */ onWritten: ((level: string, was: Record<string, number>, next: string) => void) | null = null;
+  private look: Look = (g => ({ get time() { return g.sim.time; }, common: id => !!g.sim.enemies.find(e => e.id === id)?.common, back: id => !!g.sim.enemies.find(e => e.id === id)?.rival }))(this);
+  /** Puts on what he has chosen to wear. */ dress() { this.sim?.boons.wear(this.book.worn); }
+  /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
+  /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
+  shelve(dt = 9) { this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace();
-  async init() { void loadPoem(); await this.r.init(); mail(this.r); this.resize(); addEventListener('resize', () => this.resize()); }
+  async init() { void loadPoem(); await this.r.init(); mail(this.r); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.shelve()); }
   resize() { this.r.setPixelRatio(this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, this.post?.quality ?? readQuality())); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
@@ -132,7 +146,7 @@ export class Game {
   }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals()); this.help = this.want;
+    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals()); this.help = this.want; this.book.open(l.id); this.stood = standing(this.book, l.id); this.offered = this.book.ready; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
@@ -142,7 +156,7 @@ export class Game {
     this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     for (const g of [this.me, ...this.foes.values()]) g.root.traverse(o => o.layers.enable(BY_FIRE));
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
-    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
+    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.passed) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
     this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
   /** Remember where everyone stands, before a tick moves them. */
@@ -152,13 +166,13 @@ export class Game {
   private want = { hurt: 1, aim: 1, pace: 1 }; private calm = 1;
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
-    const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
+    const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.wrote(this.book.read(e, this.look)); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
     const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow);
     if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
     else if (e.t === 'evade') this.slow.begin(0.3, 0.26); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
-    else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
+    else if (e.t === 'next') { const n = e.level; this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (this.onWritten && s.level.id in CANTOS) this.onWritten(s.level.id, this.stood, n); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
   }
   /** One of the men who come back has done something. */
   private man(what: RivalPhase, p: V3) {
@@ -203,16 +217,18 @@ export class Game {
     this.fx.update(s, run, dt);
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
     if (!this.paused) this.speak(dt); this.audio.update(s, dt);
-    this.hud.update(s, dt);
+    this.hud.update(s, dt); this.hud.ink.update(this.paused ? 0 : dt, s.inCombat || !!s.guardians.active, !!s.cutscene); this.shelve(dt);
+    if (!this.offered && this.book.ready && !s.inCombat && !s.cutscene && !this.paused) { this.offered = true; this.hud.tell('You have written enough for a gift. The three Ladies are in the pause menu.', 6); }
     film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.classList.toggle('killing', SHOW.on);
     this.steady.during(() => this.post.render(s, dt));
   }
   /** Dante's words over the foe he is ending, heard and read. */
   private speak(dt: number) { const id = this.judge.update(this.sim, dt); if (id) this.audio.verdict(id); if (this.judge.now === this.saying) return; this.saying = this.judge.now; if (this.saying) this.hud.verdict(VERDICTS[this.saying]); else { this.audio.verdict(null); if (!this.sim.cutscene) this.hud.verdict(null); } }
   onEnd() { this.paused = true; }
+  /** He passed over some of this scene. */ private passed = false;
   private play(dt: number) {
     const id = this.sim.cutscene!, s = SCENES[id]; if (!s) { console.warn('missing scene', id); this.sim.endCutscene(); return; }
-    if (this.director.scene !== s) this.ctl.skip = false; const skip = this.ctl.skip; this.ctl.skip = false; this.director.play(s, dt, skip);
+    if (this.director.scene !== s) this.ctl.skip = this.passed = false; const skip = this.ctl.skip; if (skip) this.passed = true; this.ctl.skip = false; this.director.play(s, dt, skip);
   }
   private ask(s: Story) {
     document.exitPointerLock();

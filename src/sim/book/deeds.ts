@@ -65,9 +65,9 @@ export const DEEDS: Record<string, readonly Deed[]> = Object.fromEntries(Object.
     { id: 'p1', hand: 'poet', by: 'end', of: 1, says: 'Go down to the end of it' },
     { id: 'p2', hand: 'poet', by: 'scene', of: m.road.length, ids: m.road, says: 'Meet everyone on the road' },
     { id: 'p3', hand: 'poet', by: 'scene', of: m.hidden.length, ids: m.hidden, says: 'Find those who are off the road' },
-    fights ? { id: 't1', hand: 'teacher', by: 'spare', of: 3, says: SAYS.spare!(3) } : { id: 't1', hand: 'teacher', by: 'heard', of: m.hidden.length, ids: m.hidden, says: 'Hear out those who are off the road' },
-    { id: 't2', hand: 'teacher', by: 'heard', of: half, ids: m.road.slice(0, half), says: 'Hear out the first of them, and pass over nothing' },
-    { id: 't3', hand: 'teacher', by: 'heard', of: m.road.length - half, ids: m.road.slice(half), says: 'Hear out the last of them, and pass over nothing' },
+    fights ? { id: 't1', hand: 'teacher', by: 'spare', of: 3, says: SAYS.spare!(3) } : { id: 't1', hand: 'teacher', by: 'heard', of: m.hidden.length, ids: m.hidden, says: 'Hear those off the road to the end' },
+    { id: 't2', hand: 'teacher', by: 'heard', of: half, ids: m.road.slice(0, half), says: 'Hear the first of them to the end' },
+    { id: 't3', hand: 'teacher', by: 'heard', of: m.road.length - half, ids: m.road.slice(half), says: 'Hear the last of them to the end' },
   ];
   return [level, rows];
 }));

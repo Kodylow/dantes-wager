@@ -10,14 +10,14 @@ export const LADIES: Record<Lady, { name: string; line: string; ref: [number, nu
   beatrice: { name: 'Beatrice', line: 'Beatrice am I, who do bid thee go;', ref: [2, 70, 70] },
 };
 export const BOONS: readonly Boon[] = [
-  { id: 'before', from: 'gentle', name: 'Grace before blood', says: 'While you have grace, half of every wound is taken from it instead. Spend it, or keep it as your armour.', line: 'Of thee, and unto thee I recommend him.', ref: [2, 99, 99] },
+  { id: 'before', from: 'gentle', name: 'Grace before blood', says: 'While you have grace enough for the wrath of God, it takes a quarter of every wound, and wears away. Call the wrath, and you are bare.', line: 'Of thee, and unto thee I recommend him.', ref: [2, 99, 99] },
   { id: 'mercy', from: 'gentle', name: 'The open hand', says: 'To let a kneeling foe go takes a third of the time and makes you whole.', line: 'O she compassionate, who succoured me,', ref: [2, 133, 133] },
   { id: 'broken', from: 'gentle', name: 'Judgment broken', says: 'The blow that should have killed you throws everyone back, and fills your grace.', line: 'So that stern judgment there above is broken.', ref: [2, 96, 96] },
   { id: 'eyes', from: 'lucia', name: 'Too bright to look on', says: 'A dodge at the last moment blinds everyone near.', line: 'Her eyes where shining brighter than the Star;', ref: [2, 55, 55] },
   { id: 'cruel', from: 'lucia', name: 'Foe of the cruel', says: 'A parry opens everyone who is striking at you, not only the one you met.', line: 'Lucia, foe of all that cruel is,', ref: [2, 100, 100] },
   { id: 'third', from: 'lucia', name: 'The third time', says: 'Every third parry without a wound between them brings down her light, unasked.', line: 'Seeing that three such Ladies benedight', ref: [2, 124, 124] },
   { id: 'moved', from: 'beatrice', name: 'Moved by love', says: 'A dodge or a dash goes through them, and throws aside whoever it passes.', line: 'Love moved me, which compelleth me to speak.', ref: [2, 72, 72] },
-  { id: 'ardour', from: 'beatrice', name: 'Daring and hardihood', says: 'When you finish one of the great, or take one of the many apart, all who stand near are thrown down. Not oftener than every nine seconds.', line: 'Daring and hardihood why hast thou not,', ref: [2, 123, 123] },
+  { id: 'ardour', from: 'beatrice', name: 'Daring and hardihood', says: 'A finisher throws down all who stand near. Not oftener than once in nine seconds.', line: 'Daring and hardihood why hast thou not,', ref: [2, 123, 123] },
   { id: 'swift', from: 'beatrice', name: 'Swifter in the coming', says: 'Every twenty-seventh death without a pause fills your grace.', line: 'Whereby she made me swifter in my coming;', ref: [2, 117, 117] },
 ];
 /** How many he wears at once. */

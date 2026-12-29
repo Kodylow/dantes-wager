@@ -1,12 +1,13 @@
 import type { Enemy, Sim } from '../sim.ts';
 import type { BoonId } from './gifts.ts';
 import { G } from '../arsenal/grace.ts';
+import { DOOM } from '../arsenal/doom.ts';
 import { hdist } from '../math.ts';
 import { T } from '../tuning.ts';
 
 /** Every number of the gifts. Metres and seconds. */
 export const B = {
-  before: { share: 0.5 }, mercy: { haste: 3 },
+  /** The share of a wound that grace takes, what a point of health costs it, and how much of it there must be: as much as the wrath of God asks. */ before: { share: 1 / 4, price: 3, least: DOOM.cost }, mercy: { haste: 3 },
   broken: { r: 6, push: 4.5 }, eyes: { r: 5.5 }, cruel: { r: 5 }, third: 3,
   moved: { r: 1.25, dmg: 14, poise: 40, push: 2.6 }, ardour: { r: 4.5, dmg: 12, poise: 45, push: 3.4, rest: 9 }, swift: 27,
 } as const;
@@ -17,7 +18,7 @@ export class Boons {
   wear(ids: readonly BoonId[]) { this.worn = new Set(ids); this.parries = 0; }
   has(id: BoonId) { return this.worn.has(id); }
   /** What is left of a wound once grace has taken its share. */
-  soften(dmg: number) { const g = this.s.arsenal.grace; if (!this.has('before') || g.have <= 0) return dmg; const k = Math.min(g.have, dmg * B.before.share); g.have -= k; return dmg - k; }
+  soften(dmg: number) { const g = this.s.arsenal.grace; if (!this.has('before') || g.have < B.before.least) return dmg; const k = Math.min(g.have / B.before.price, dmg * B.before.share); g.have -= k * B.before.price; return dmg - k; }
   /** How many times faster he names a sin and lets it go. */
   get haste() { return this.has('mercy') ? B.mercy.haste : 1; }
   private near(r: number) { const s = this.s, P = s.player; return s.fight.live().filter(e => e.state !== 'held' && e.state !== 'vault' && e.state !== 'kneel' && Math.abs(e.p.y - P.p.y) < 2 && hdist(e.p, P.p) < r); }
