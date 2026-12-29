@@ -6,7 +6,7 @@ import { EXECUTIONS, pace, type BeatKind, type Execution } from '../src/sim/comb
 import type { Sim } from '../src/sim/sim.ts';
 import { CUTS, RECIPES } from '../src/audio/sfx/bank.ts';
 import { long } from '../src/audio/sfx/execution.ts';
-import { Judge, SPOKEN, VERDICTS } from '../src/story/verdicts.ts';
+import { Judge, SPOKEN, VERDICTS, wait } from '../src/story/verdicts.ts';
 
 const bare = (s: string) => s.toLowerCase().replace(/[‘’']/g, '’').replace(/[^\p{L}’]+/gu, ' ').replace(/’ /g, '’').trim(), poem = POEM as Record<string, string[]>;
 describe('what he says', () => {
@@ -32,6 +32,7 @@ function run(x: Execution, id: string, fps = 60) {
 describe('when he says it', () => {
   const sayable = (Object.entries(EXECUTIONS) as [string, Execution][]).filter(([, e]) => e.verdict && !e.verdict.after && e.stops[e.verdict.blow!].at === e.kill);
   it.each(sayable)('%s: the last word is out just before the steel is in', (id, x) => { for (const fps of [30, 60, 144]) { const r = run(x, id, fps), gap = r.kill - (r.said + SPOKEN[r.line][2]); expect(gap, `${fps}`).toBeGreaterThan(0.08); expect(gap, `${fps}`).toBeLessThan(0.26); expect(r.quiet).toBeGreaterThan(r.said + SPOKEN[r.line][1]); } });
+  it.each(Object.entries(EXECUTIONS) as [string, Execution][])('%s leaves room for each of its lines before its blow', (_, x) => { const v = x.verdict; if (v?.blow === undefined) return; const room = wait(x, 0, x.stops[v.blow].at); for (const l of v.says) expect(SPOKEN[l][2] + 0.16, `${l} in ${room.toFixed(2)} s`).toBeLessThanOrEqual(room); });
   it('waits for the body, if it is told to', () => { const x = { ...EXECUTIONS.scissors, verdict: { says: ['pass'], after: true } } as Execution, was = EXECUTIONS.scissors.verdict; (EXECUTIONS.scissors as Execution).verdict = x.verdict; const r = run(x, 'scissors'); (EXECUTIONS.scissors as Execution).verdict = was; expect(r.line).toBe('pass'); expect(r.said).toBeGreaterThan(r.kill + 0.3); });
   it('says nothing over the short ones', () => expect(run({ ...EXECUTIONS.scissors }, 'front1').line).toBe(''));
 });

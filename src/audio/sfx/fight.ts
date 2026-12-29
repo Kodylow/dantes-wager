@@ -1,11 +1,9 @@
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { FoeAct, HeroAct } from '../../sim/combat/fight.ts';
 import { FINISH, heroMove, type FinishId, type Hit } from '../../sim/combat/moves.ts';
-import { executionOf } from '../../sim/combat/executions.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import type { EnemyKind, SimEvent } from '../../sim/types.ts';
 import { air, contact, crash, cry, finisher, force, guardbreak, opened, parried, quake, room, roar, severed, spring, step, stir, thin, twofold, type Arm, type Contact, type Cue, type Layer, type Who } from './blows.ts';
-import { long } from './execution.ts';
 import { HandSound, touch } from './hand.ts';
 import type { Grip, Mixer, PlayOpt } from './mixer.ts';
 
@@ -95,7 +93,7 @@ export class Fight {
       case 'evade': mix.clear(9, 0.3); mix.play('t_swish', { bus: 'blow', db: -4, rate: 0.36, wet: 1.8 }); mix.play('swing_2', { bus: 'blow', db: -8, rate: 0.6, wet: 1.4 }); return true;
       case 'broken': { const o = foe(e.target); mix.clear(8, 0.18); this.put(opened(kind(e.target), R), { p: e.p }); if (o) this.voice(o, 'pain', 1, 0.08); return true; }
       case 'slam': { if (foe(e.target)?.common && !this.few('slam', 0.07)) return true; const v = e.on === 'floor' ? Math.min(12, e.speed) : Math.min(12, e.speed * 0.8); mix.clear(6, 0.12); this.put(crash(kind(e.target), e.on === 'floor' ? 'ground' : e.on, v, R), { p: e.p }); return true; }
-      case 'finish': { const x = executionOf(e.id), F = x ? long(x, kind(e.target), R) : finisher(e.id, kind(e.target), R); this.fin = { id: e.id, foe: e.target, cues: F.cues.sort((a, b) => a.t - b.t), stops: F.stops, i: 0, stop: 0, rate: e.rate ?? 1 }; mix.clear(7, 0.5); return true; }
+      case 'finish': { const F = finisher(e.id, kind(e.target), R); this.fin = { id: e.id, foe: e.target, cues: F.cues.sort((a, b) => a.t - b.t), stops: F.stops, i: 0, stop: 0, rate: e.rate ?? 1 }; mix.clear(7, 0.5); return true; }
       case 'roar': mix.clear(16, 0.4); this.put(roar(R), { p: e.p }); this.put(cry('hero', 'strike', 1, R)); this.fear(s, 3, 0.3); return true;
       // Each step in is heard, by him and by them. Losing it is only a breath let go.
       case 'streak': if (e.n > e.was) { mix.clear(6, 0.25); this.put(step(e.tier, R)); this.fear(s, e.tier + 1, 0.35); } else if (e.was > 4 && P.state !== 'dead') mix.play('verb_off', { bus: 'sfx', db: -10, wet: 1.4 }); return true;

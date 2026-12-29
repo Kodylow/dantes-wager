@@ -42,6 +42,8 @@ export class Staged extends Motion {
 export interface Cut { hero?: Motion; foe?: Motion; takes?: { hero: Act; foe: Act }; /** What holds what, in the order it is made true. With recordings, only the swords. */ binds: readonly Bind[] }
 /** The two recordings called `finish/<id>/hero` and `/foe`, played on the one clock and left exactly as they were made. */
 export const takes = (id: string, dur: number): NonNullable<Cut['takes']> => { const of = (who: string): Act => ({ takes: [{ at: 0, clip: `finish/${id}/${who}`, map: [[0, 0], [dur, dur]], whole: true }] }); return { hero: of('hero'), foe: of('foe') }; };
+/** Several recordings one after the other, and keyed poses (`clip: null`) between them. */
+export const act = (takes: Act['takes'], go?: Act['go']): Act => ({ takes, go });
 /** Keys, left foot, right foot. */
 export const H = (b: readonly [number, Bar][], l: readonly Step[], r: readonly Step[]) => new Staged(b, [l, r], { base: GUARD, size: 1.02, lead: 0.02 }), F = (b: readonly [number, Bar][], l: readonly Step[], r: readonly Step[], big = false) => new Staged(b, [l, r], { base: big ? BRU : UMB, size: big ? 1.37 : 1, lead: 0 });
 /** Flat on its face; the feet are set down on their toes behind. */

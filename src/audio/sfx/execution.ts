@@ -21,7 +21,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       // Steel laid on steel, and it goes on speaking while nothing moves.
       case 'lay': return L(add => { add('t_steel', -5, { rate: 0.8 }); add('t_scrape', -7, { at: 0.02, rate: 0.6 }); add('t_ring', -13, { at: 0.03, rate: 0.55, wet: 1.6 }); });
       case 'hold': return [...L(add => { add('b_sub', -7, { rate: 0.8 }); add('t_scrape', -16, { rate: 0.4 }); }), ...cry(on, 'pain', 0.25, rnd, 0.1)];
-      case 'cut': return [...contact({ by: 'hero', on, react: 'stagger', dmg: 40 }, rnd), ...(dead.includes('head') && b.at === x.kill ? [] : pain(1))];
+      case 'cut': return [...contact({ by: 'hero', on, react: 'stagger', dmg: 40 }, rnd), ...(b.at === x.kill ? [] : [...(b.lost ? severed(b.lost, rnd) : []), ...pain(1)])];
       case 'slice': return [...L(add => { add('t_flesh', 1, { rate: 0.9 }); add('t_rip', -1, { rate: 1.05 }); add('t_wet', -5, { at: 0.06 }); add('t_swish', -8, { rate: 0.9 }); }), ...pain(0.7)];
       case 'boot': return [...L(add => { add('t_punch', 2, { rate: 0.75 * big }); add('t_leather', -5); add('b_deep', -2); }), ...pain(0.6)];
       case 'fall': return crash(on, 'ground', 7, rnd).map(l => ({ ...l, db: l.db - 3 }));
@@ -39,7 +39,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];
     }
   };
-  const last = (b: Beat): Layer[] => [...voice(b), ...L(add => { add('b_vast', 4, { rate: 0.9 }); add('b_deep', 1); add('t_punch', 1, { rate: 0.55 }); add('t_snap', 1, { at: 0.004, rate: 0.78 }); add('t_great', -4, { rate: 0.4, wet: 2.2 }); }), ...(b.kind === 'burst' ? [] : severed(dead, rnd)), ...(dead.includes('head') ? [] : cry(on, 'die', 1, rnd, 0.09))];
+  const last = (b: Beat): Layer[] => [...voice(b), ...L(add => { add('b_vast', 4, { rate: 0.9 }); add('b_deep', 1); add('t_punch', 1, { rate: 0.55 }); add('t_snap', 1, { at: 0.004, rate: 0.78 }); add('t_great', -4, { rate: 0.4, wet: 2.2 }); }), ...(b.kind === 'burst' ? [] : severed(dead, rnd)), ...(dead.includes('head') ? [] : cry(on, x.edge === undefined ? 'die' : 'fall', 1, rnd, 0.1))];
   const cues: Cue[] = [], stops: Layer[][] = []; let was = -1;
   for (const b of x.beats) {
     const ls = b.at === x.kill ? last(b) : voice(b); if (b.ticks > 0) stops.push(ls); else cues.push({ t: b.at, ls });
@@ -47,5 +47,7 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
     if (/^(stab|pierce|cut|slice|boot|slam|tear)$/.test(b.kind) && b.at - was > 0.2) cues.push({ t: Math.max(0, b.at - 0.16), ls: air('hero', b.at === x.kill ? 62 : 34, 0.16, rnd) });
     was = b.at;
   }
+  // He has to come down somewhere, unless it is off an edge, or he was struck down where he lies.
+  if (x.edge === undefined && !x.when?.includes('lying') && !x.beats.some(b => b.at >= x.kill && /^(fall|slam|land)$/.test(b.kind))) cues.push({ t: x.kill + 0.6, ls: crash(on, 'ground', 6, rnd).map(l => ({ ...l, db: l.db - 4 })) });
   cues.push({ t: x.kill - 0.12, ls: [], hush: [14, 0.2] }, { t: x.kill - 0.1, ls: cry('hero', 'strike', 1, rnd) }); return { cues, stops };
 }

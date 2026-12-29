@@ -1,3 +1,4 @@
+import { long } from './execution.ts';
 import { executionOf, type ExecutionId } from '../../sim/combat/executions.ts';
 import { FINISH, QUICK, type FinishId } from '../../sim/combat/moves.ts';
 import type { EnemyKind, Lost } from '../../sim/types.ts';
@@ -40,7 +41,8 @@ export function contact(c: Contact, rnd: () => number): Layer[] {
   const w = force(c.dmg), out: Layer[] = [], slow = 1.08 - 0.26 * w, big = c.by === 'brute', under = c.kill ? 0 : (w - 1) * 5 - (c.react === 'turned' ? 2 : 0); // A flick has to leave room above it, or a fight is one long roar.
   const add = (n: string, db: number, o: Partial<Layer> = {}) => out.push({ n, ...o, db: db + under + (rnd() - 0.5) * 2, rate: (o.rate ?? 1) * (0.96 + rnd() * 0.08) });
   if (c.react === 'turned') {
-    if (c.arm === 'thrown') { add('t_block', -3 + 4 * w, { rate: 0.8 }); add('t_leather', -8); add(low(w * 0.7), -9 + 5 * w); return out; }
+    // Fire or stone caught on a shield: the knock of the shield, and no blade in it.
+    if (c.arm === 'thrown') { add('t_block', -2 + 4 * w, { rate: 0.8 }); add('t_rattle', -10 + 3 * w, { at: 0.01, rate: 0.9 }); add(low(w * 0.7), -7 + 5 * w); return out; }
     // Steel stops steel. No flesh in it at all: the ear must know at once that this one did nothing.
     add('t_steel', -2 + 2 * w, { rate: big ? 0.72 : 0.95 }); add('t_iron', -4 + 3 * w, { rate: big ? 0.7 : 0.92 }); add('t_block', -6 + 4 * w, { rate: 0.85 }); add('t_ring', -13 + 3 * w, { rate: 0.9, wet: 1.5 }); add('t_scrape', -15, { at: 0.02, rate: 1.1 }); add(low(w * 0.7), -9 + 5 * w); return out;
   }
@@ -131,10 +133,8 @@ export function finisher(id: FinishId, on: Who, rnd: () => number): Finisher {
   const grip = (t: number, db = -7) => q(t, add => { add('t_leather', db, { rate: 0.85 }); add('t_flesh', db - 9, { rate: 0.7 }); }), draw = (t: number) => q(t, add => { add('t_scrape', -12, { rate: 0.8, dull: 5000 }); add('t_leather', -13); }), out = (t: number) => q(t, add => { add('t_wet', -5, { rate: 1.05 }); add('t_rip', -11, { rate: 1.25 }); add('t_scrape', -14, { rate: 1.15 }); }), flick = (t: number) => q(t, add => { add('t_swish', -10, { rate: 0.9 }); add('t_leather', -15); });
   const falls = (t: number, v: number, what: 'ground' | 'wall' = 'ground'): Cue => ({ t, ls: crash(on, what, v, rnd).map(l => ({ ...l, db: l.db - 5 })) }), knees = (t: number) => q(t, add => { add('t_fall', -9, { rate: 1.15 }); add('b_low', -9); add('t_rattle', -17); });
   const breath = (t: number, w: number): Cue => ({ t, ls: cry('hero', 'strike', w, rnd) }), hush: Cue = { t: F.kill - 0.15, ls: [], hush: [14, 0.2] };
-  const long = executionOf(id); if (long) { // Any of the long ones, from its own beats, until it has a voice written for it. Each contact is a blow, the death the heaviest.
-    const stops = F.stops.map(s => s.at === F.kill ? end(add => { add('t_flesh', 2, { rate: 0.75 }); add('t_rip', 1, { rate: 0.9 }); add('t_steel', -6, { rate: 0.75 }); add('t_bone', 1, { rate: 0.8 }); }) : cut()), body = long.beats.find(b => b.kind === 'fall')?.at ?? F.dur;
-    return { cues: [...long.beats.flatMap(b => b.kind === 'catch' ? [grip(Math.max(0, b.at - 0.04), -5)] : b.kind === 'crack' ? [q(b.at, add => { add('t_bone', 1, { rate: 0.95 }); add('t_snap', -2); })] : b.kind === 'tear' || b.kind === 'take' ? [draw(b.at)] : b.kind === 'knee' ? [knees(b.at)] : []), sweep(F.kill, 62), hush, breath(F.kill - 0.1, 1), falls(body + 0.2, 7)], stops };
-  }
+  // The long ones are scored from their own beats.
+  const x = executionOf(id); if (x) return long(x, on, rnd);
   switch (id as Exclude<FinishId, ExecutionId>) {
     // The quick kills: a rush of cloth and steel, a grip or a cut to open him, and the end of him almost at once. Those that take something off crack; those that go through him tear.
     case 'reap': case 'spit': case 'throat': case 'break': case 'skewer': case 'pass': case 'whirl': case 'hook': case 'pin': { const Q = QUICK[id as keyof typeof QUICK], crack = Q.lost.length > 0 || id === 'break', first = F.stops[0].at; return { cues: [q(0, add => { add('t_leather', -9); add('t_swish', -13, { rate: 0.6 }); }), sweep(first, 34), { ...hush, t: Math.max(0, F.kill - 0.15) }, breath(Math.max(0, F.kill - 0.08), 0.7), ...(crack ? [] : [out(F.kill + 0.12)]), falls(F.kill + 0.5, 5)],

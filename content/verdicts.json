@@ -3,7 +3,7 @@
   "lifted.1": {"text": "Deposuit potentes de sede.", "say": "Depòsuit potèntes de sede.", "en": "He hath put down the mighty from their seats.", "verse": "Luke 1:52", "for": ["pride"]},
   "nailed.1": {"text": "Però ti sta, ché tu se’ ben punito.", "say": "Però ti sta, ché tu se' ben punito.", "en": "Therefore stay here, for thou art justly punished.", "ref": [19, 97, 97], "for": ["fraud"]},
   "cast.1": {"text": "Contritionem præcedit superbia.", "say": "Contrizionem precèdit supèrbia.", "en": "Pride goeth before destruction.", "verse": "Proverbs 16:18", "for": ["pride"]},
-  "found.1": {"text": "Scitote quoniam peccatum vestrum apprehendet vos.", "say": "Scitòte quòniam peccàtum vestrum apprehèndet vos.", "en": "Be sure your sin will find you out.", "verse": "Numbers 32:23", "for": ["fraud", "stealth"]},
+  "found.1": {"text": "Peccatum vestrum apprehendet vos.", "say": "Peccàtum vestrum apprehèndet vos.", "en": "Your sin will find you out.", "verse": "Numbers 32:23", "for": ["fraud", "stealth"]},
   "dust.1": {"text": "Quia pulvis es, et in pulverem reverteris.", "say": "Quia pulvis es, et in pùlverem revertèris.", "en": "For dust thou art, and unto dust shalt thou return.", "verse": "Genesis 3:19", "for": ["any"]},
   "blind.1": {"text": "Cæcus autem si cæco ducatum præstet, ambo in foveam cadunt.", "say": "Cecus àutem si ceco ducàtum prestet, ambo in fòveam càdunt.", "en": "If the blind lead the blind, both shall fall into the ditch.", "verse": "Matthew 15:14", "for": ["heresy"]},
   "sheaf.1": {"text": "Quæ enim seminaverit homo, hæc et metet.", "say": "Que ènim seminàverit omo, ec et metet.", "en": "Whatsoever a man soweth, that shall he also reap.", "verse": "Galatians 6:7", "for": ["any"]},

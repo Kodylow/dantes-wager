@@ -57,6 +57,7 @@ export class Show {
   private at(n: Now, f: string | undefined): V3 { const p = n.bind.point(f ?? 'foe.Chest', this.a); return { x: p.x, y: p.y, z: p.z }; }
   private fire(n: Now, b: Beat) {
     const { spray: S, gore: G, shock, crack, wave, flash } = this.tools!, p = this.at(n, b.on), y = n.foe.p.y, g = { x: p.x, y: y + 0.05, z: p.z }, dir = (d: P3): V3 => { const v = n.bind.dir(d, this.b).normalize(); return { x: v.x, y: v.y, z: v.z }; }, way = b.way ? dir(b.way) : UP, blood = G.blood, jolt = (k: number) => { n.jolt = Math.min(1, Math.max(n.jolt, k)); }; this.beat(b, p, n.id);
+    if (b.lost?.length && b.at !== n.x.kill) { const d = dir(b.way ?? [0.7, 0.4, 0]); G.sever(n.foe, b.lost, { x: d.x * 3.2, y: d.y * 3.2, z: d.z * 3.2 }); };
     switch (b.kind) {
       case 'catch': S.puff(p, UP, 5, 1.6, 1, 0.22, 0.4, 0.25, y); shock.hit(p, 0.2, 0.14); jolt(0.45); break;
       case 'crack': S.chips(p, UP, 9, 3.2, 0.9, y, 0.032, BONE); blood.spray(p, dir([-0.7, 0.4, 0.4]), 11, 4.2, 0.7, y, 0.9, 0.3); blood.spray(p, UP, 6, 3, 0.8, y, 0.8, 0.2); shock.hit(p, 0.55, 0.2); jolt(0.85); break;
