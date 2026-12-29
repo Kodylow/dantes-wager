@@ -7,7 +7,7 @@ import { berg } from './matter.ts';
 import type { Tick } from '../types.ts';
 import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const FOG = 0x25313b;
+const FOG = 0x20262c;
 /** "Seeing the cause which raineth down the blast" (33.108). Only a mass in the murk and two sails that beat with the wind: his face belongs to the next level. */
 export function cause(): Group {
   const root = new Group(), G = new Group(), p = polar(CAUSE.a, 0), S = 2.4; root.add(G); G.position.set(p.x, LAKE - 20, p.z); G.rotation.y = yawAt(CAUSE.a);

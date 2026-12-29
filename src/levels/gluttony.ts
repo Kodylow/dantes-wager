@@ -60,7 +60,7 @@ put('table', -23, 1.6, -62, 3.4, 12, 2.2, false, 0.16);
   k.go('interact', H.levers.race.x, H.levers.race.y, H.levers.race.z); run(x0 + 1.4, 3.4, -95.5); run(x0 - 0.5, 4.6, -92, 0.8); }
 // The candle-rings, swinging over the tables from the minstrels' tower to the bell-ringer's.
 pier(H.loft.x, 0, H.loft.z, 6, 6, H.loft.y); k.go('climb', H.loft.x, H.loft.y, H.loft.z);
-H.rings.forEach(([x, z], i) => { const m = k.mover(k.slab(x, H.loft.y, z, 3.4, 3.4, 0.6, { id: `ring-${i}`, skin: 'iron', hidden: true }), [at(0, 0, -2.4), at(0, 0, 2.4)], { id: `ring-swing-${i}`, speed: 1.7, phase: i * 1.7 }); k.route.push({ p: at(x, H.loft.y, z), mode: 'ride', on: m.solid, r: 6 }); });
+H.rings.forEach(([x, z], i) => { const m = k.mover(k.slab(x, H.loft.y, z, 3.4, 3.4, 0.6, { id: `ring-${i}`, skin: 'iron', hidden: true }), [at(0, 0, -2.4), at(0, 0, 2.4)], { id: `ring-swing-${i}`, speed: 1.7, phase: i * 0.9 }); k.route.push({ p: at(x, H.loft.y, z), mode: 'ride', on: m.solid, r: 6 }); });
 put('wall', H.ringer.x, H.ringer.y, H.ringer.z, 4, 4, 11); k.go('interact', H.ringer.x, H.ringer.y, H.ringer.z);
 put('stone', H.ringer.x - 4.6, 5, H.ringer.z + 1, 3.4, 4, 6); run(H.ringer.x - 4.6, 5, H.ringer.z + 1);
 // The spit-wheel, that still turns with nothing on it.
@@ -127,7 +127,7 @@ put('wall', 0, 8, -202.2, F.half * 2, 1.6, 9);                                  
 // 4b. The broken aqueduct, and the dam behind it. The circle's whole weight of filth comes down it after you: the rule that waited now hunts.
 const aq: [number, number, number, number, number][] = [[-5, 9, -207, 3.4, 7], [-5, 9.4, -217, 3.4, 5], [-12.5, 9.4, -222, 5, 3.4], [-20.5, 9, -226, 4, 4], [-21, 8.6, -234.5, 3.4, 5.4], [-13, 9, -239, 5, 3.4], [-4.5, 9.4, -237, 4.6, 3.4], [4, 9, -233.5, 4.4, 3.4], [12.4, 8.6, -236, 4.6, 4], [14.5, 8.2, -245, 3.4, 5.4], [9.5, 8, -251.6, 4.6, 3.4]];
 for (const [x, y, z, w, d] of aq) { put('wall', x, y, z, w, d, 2); put('wall', x, y - 2, z, 2.2, 2.2, y); run(x, y, z); }
-k.chase('flood', [at(-6.6, 11, -196), ...aq.map(([x, y, z]) => at(x, y, z)), at(6, 8, -254), at(-7, 8, -254.2), at(-7, 8, -258.6)], { kind: 'wall', speed: 4.8, lead: 11, slack: 14, width: 14 });
+k.chase('flood', [at(-6.6, 11, -196), ...aq.map(([x, y, z]) => at(x, y, z)), at(6, 8, -254), at(-7, 8, -254.2), at(-7, 8, -258.6)], { kind: 'wall', speed: 4.8, lead: 12, slack: 20, width: 14 });   // a clean run earns four seconds to look where the next stone is
 pier(-1.6, 0, -243, 2.4, 3.4, 9.2);                                                        // back up, for the few who fall and outrun it
 
 // 5. The granary. Outside, a wall; inside, two rooms under a roof that has fallen in. In the mill a stone still goes round on nothing:
@@ -149,7 +149,7 @@ put('wall', -0.4, 12.5, -266.85, 1.2, 19.3, 13); put('wall', -0.4, 16.8, -259.35
 // The silo: walls, three gates each in its own recess, and the floor that climbs to them.
 { const w = 15.6, d = 13.4, sheaf = (id: string, top: number, from?: number) => { const s = k.slab(P.x, top, P.z, w, d, 4.2, { id, skin: 'earth', hidden: true, off: from !== undefined }); if (from !== undefined) k.mover(s, [at(0, from - top, 0), at(0, 0, 0)], { id: `${id}-rise`, mode: 'once', speed: 1.8, off: true }); };
   sheaf('grain-0', Y0); sheaf('grain-1', Y1, Y0 - 0.1); sheaf('grain-2', Y2, Y1 - 0.1); sheaf('grain-3', Y3, Y2 - 0.1);
-  P.levels.forEach((y, i) => k.mire(zone(P.x, y, P.z, w, 0.8, d), { id: `sift-${i}`, slow: 0.62, sink: 2.6, off: i > 0 }));
+  P.levels.forEach((y, i) => k.mire(zone(P.x, y, P.z, w, 0.8, d), { id: `sift-${i}`, slow: 0.62, sink: [5, 4, 4, 4][i], off: i > 0 }));
   put('wall', 8.2, 13, -273.55, 16, 5.9, 14); put('wall', 0, 25, -274.4, 9.8, 7.6, 2.6); put('wall', 2.55, 25, -273.55, 4.7, 5.9, 12.2); put('wall', 12.9, TOP, -273.55, 6.6, 5.9, 16.6); put('wall', 7.25, TOP, -273.55, 4.7, 5.9, 12); put('wall', -4.6, TOP, -274, 0.5, 6.6, 4.9); put('wall', -2.4, TOP, -270.8, 4.4, 0.5, 4.9);
   k.mover(k.slab(0.2, 29.4, -273.4, 9.4, 0.4, 4.4, { id: 'crown-bars', skin: 'iron', hidden: true }), [at(0, 0, 0), at(0, 4.6, 0)], { id: 'crown-lift', mode: 'once', speed: 2.4, off: true });   // shut until the hounds are dead: the leap is their price
   put('wall', 17.8, Y2, -266.9, 3.2, 19.4, 19); put('wall', 19.8, TOP, -266.9, 1, 19.4, 12); put('wall', 17.6, TOP, -258.1, 3.2, 1.8, 11.6); put('wall', 17.6, TOP, -270.3, 3.2, 12.6, 11.6); put('wall', 17.6, TOP, -261.5, 3.2, 5, 7);
@@ -258,13 +258,14 @@ export default level(k, {
     { id: 'dam', zone: zone(-6.6, 14.8, -198, 4, 3, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The dam behind you is groaning. When you drop, do not stop.' }] },
     { id: 'rinsed', after: 'ate', zone: zone(-6.6, 14.8, -198, 4, 3, 6), actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'hint', text: 'The rain has washed the weight from your legs. The dam behind you is groaning: run.' }] },
     { id: 'aqueduct', zone: zone(0, 5, -207.4, F.half * 2, 13, 6.2), actions: [{ do: 'switch', id: 'flood', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'The dam has gone. It is coming down the aqueduct behind you.' }] },
+    { id: 'aqueduct-half', after: 'aqueduct', zone: zone(aq[5][0], aq[5][1] + 1, aq[5][2], 5, 2.4, 3.4), actions: [{ do: 'checkpoint' }] },
     { id: 'granary', after: 'flood', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Find the way up through the mill' }, { do: 'hint', text: 'The filth breaks on the granary, and sinks back. The stone in here has not stopped. Get on it, not under it.' }] },
     { id: 'silo', zone: zone(P.x, 9, P.z, 15.6, 4, 13.4), actions: [{ do: 'objective', text: 'Three gates hold back the grain. Open them, and let it lift you' }, { do: 'hint', text: 'Grain gives like water. Keep moving on it.' }] },
     ...P.gates.flatMap((p, i): Trigger[] => [
       { id: `gate-${i + 1}`, zone: zone(p.x, p.y + 1, p.z, 3.6, 2.6, 3.6), interact: 'Open the gate', actions: [{ do: 'switch', id: `grain-${i + 1}`, on: true }, { do: 'switch', id: `grain-${i + 1}-rise`, on: true }, { do: 'switch', id: `sift-${i + 1}`, on: true }, { do: 'checkpoint' }, { do: 'hint', text: ['It pours. Wait, and the floor will come to you.', 'Higher. Something up there has seen you.', 'The last of it. It was not only grain in there.'][i] }] },
       { id: `poured-${i + 1}`, after: `gate-${i + 1}`, delay: (P.levels[i + 1] - P.levels[i] + 0.1) / 1.8 + 0.1, actions: [...(i === 1 ? [{ do: 'spawn' as const, group: 'tier' }, { do: 'spawn' as const, group: 'chaff' }] : i === 2 ? [{ do: 'spawn' as const, group: 'crop' }, { do: 'objective' as const, text: 'Quiet the hounds that were in the grain' }] : []), { do: 'hint', text: ['Across, to the gate in the east wall.', 'The posts will stop an arrow. The grain will not wait while you hide.', 'They were buried here with what they guarded.'][i] }] },
     ]),
-    { id: 'bars', after: 'poured-3', cleared: 'crop', actions: [{ do: 'switch', id: 'crown-lift', on: true }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out. Something below is barking' }, { do: 'hint', text: 'The bars go up. Out over the edge.' }] },
+    { id: 'bars', after: 'poured-3', cleared: 'crop', actions: [{ do: 'switch', id: 'sift-3', on: false }, { do: 'switch', id: 'crown-lift', on: true }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out. Something below is barking' }, { do: 'hint', text: 'The bars go up. Out over the edge.' }] },
     ...[2, 3].map((i): Trigger => ({ id: `shut-out-${i}`, after: `gate-${i}`, zone: zone(-8.4, 12, -266.8, 15, 8, 19), actions: [{ do: 'dive', to: at(3, P.levels[i], -266) }] })),   // the grain has closed the only door behind you: never leave anyone on the wrong side of it
     { id: 'crown', cleared: 'crop', zone: zone(0, 26, -276.1, 9.4, 3, 4.4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-cerberus' }, { do: 'objective', text: 'Leap' }] },
     { id: 'nave', zone: zone(0, -4.5, c.z - 4.5, W * 2, 4, D * 2 - 9), actions: [{ do: 'switch', id: 'glut', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-earth' }] },

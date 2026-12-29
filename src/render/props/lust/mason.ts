@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Vector3 } from 'three/webgpu';
+import { Box3, BufferAttribute, BufferGeometry, type Camera, Color, LOD, type Mesh, type PerspectiveCamera, Vector3 } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
 import { fbm, noise } from './sculpt.ts';
@@ -85,7 +85,7 @@ export function column(x: number, z: number, y0: number, y1: number, rad: number
   return m.geometry();
 }
 
-export interface Worn { /** Metres between points. */ cell: number; /** How deep the weather has bitten. */ rough: number; /** Narrowing under the ledge; below nought it widens. */ taper: number; /** How far it runs on below its box. */ down: number; tint: number; /** How round its plan becomes, 0 square to 1. */ round?: number }
+export interface Worn { /** Metres between points. */ cell: number; /** How deep the weather has bitten. */ rough: number; /** Narrowing under the ledge; below nought it widens. */ taper: number; /** How far it runs on below its box. */ down: number; tint: number; /** How round its plan becomes, 0 square to 1. */ round?: number; /** What stands out from the mean in place of `weather`: ice breaks, it does not wear. */ cut?: (x: number, y: number, z: number, fine: boolean) => number }
 const sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How storm-cut rock stands out from its mean, about -1 to 1: slow bulges, beds of hard and soft stone that shelve, upright cracks. */
 export function weather(x: number, y: number, z: number, fine: boolean) {
@@ -108,7 +108,7 @@ export function crag(s: Solid, d: Worn): BufferGeometry {
   for (let j = 0; j < rows; j++) {
     const depth = depths[j], y = s.c.y + hy - depth, near = Math.min(1, depth / 2.6), t = depth / H, waist = big ? 1 - d.taper * Math.sin(Math.min(1, depth / (H * 0.55)) * Math.PI * 0.5) + Math.max(0, t - 0.55) * 1.5 : 1 - d.taper * t, rc = lo * Math.min(0.98, 0.1 + (round - 0.1) * sm(0, 5, depth));
     for (let i = 0; i <= per; i++) {
-      const [px, pz, nx, nz] = plan(i, rc); let lx = px * waist, lz = pz * waist; const wx = s.c.x + lx * cos + lz * sin, wz = s.c.z - lx * sin + lz * cos, w = weather(wx, y, wz, fine), amp = d.rough * (0.3 + near * (big ? 2.1 : 0.75));
+      const [px, pz, nx, nz] = plan(i, rc); let lx = px * waist, lz = pz * waist; const wx = s.c.x + lx * cos + lz * sin, wz = s.c.z - lx * sin + lz * cos, w = (d.cut ?? weather)(wx, y, wz, fine), amp = d.rough * (0.3 + near * (big ? 2.1 : 0.75));
       let k = (w - 0.12) * amp; if (near < 1) k = Math.min(0.04, k - d.rough * 0.16 * (1 - near)); if (j === 0) k -= Math.min(0.24, 0.05 + d.rough * 0.16 + Math.abs(noise(wx * 1.4, 3, wz * 1.4)) * 0.2 * Math.min(1, d.rough * 2)); const give = Math.min(lo * 0.55, Math.max(-lo * 0.4, k)); lx += nx * give; lz += nz * give;
       const open = sm(-0.75, 0.3, w); if (j === 0) edge.push([lx, lz]); if (j === rows - 1) foot.push([lx, lz]); lay(lx, y, lz, j < 2 ? 1 : 0.25 + open * 0.75, j < 2 ? 0.25 : 0);
     }
@@ -126,4 +126,11 @@ export function crag(s: Solid, d: Worn): BufferGeometry {
 export function core(s: Solid, inset = 0.13): BufferGeometry {
   const m = new Mould(), hx = Math.max(0.05, s.h.x - inset), hy = Math.max(0.05, s.h.y - 0.06), hz = Math.max(0.05, s.h.z - inset), cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), v = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const x = (i & 1 ? 1 : -1) * hx, y = (i & 2 ? 1 : -1) * hy - 0.04, z = (i & 4 ? 1 : -1) * hz; return m.put(P.set(s.c.x + x * cos + z * sin, s.c.y + y, s.c.z - x * sin + z * cos), Q.set(0, 1, 0), 0, 0, [0, 0, 0]); });
   for (const [a, b, c, d] of [[0, 4, 6, 2], [5, 1, 3, 7], [0, 1, 5, 4], [2, 6, 7, 3], [1, 0, 2, 3], [4, 5, 7, 6]]) m.idx.push(v[a], v[b], v[c], v[a], v[c], v[d]); return m.geometry();
+}
+/** Drawn in full from near by and plainly from afar, by how far the eye is from its box. */
+export class Near extends LOD {
+  private box: Box3; private reach: number; private beyond: boolean; private eye = new Vector3();
+  /** `beyond`: past the hall's back wall, and not to be seen until he nears it. */
+  constructor(near: Mesh, far: Mesh, reach: number, beyond: boolean) { super(); this.beyond = beyond; this.addLevel(near, 0); this.addLevel(far, 1); near.geometry.computeBoundingBox(); this.box = near.geometry.boundingBox!; this.reach = reach; }
+  update(c: Camera) { if (!(c as PerspectiveCamera).isPerspectiveCamera || (c as PerspectiveCamera).fov === 90) return; const d = this.box.distanceToPoint(this.eye.setFromMatrixPosition(c.matrixWorld)), near = d < this.reach, shut = this.beyond && this.eye.z > -150; this.levels[0].object.visible = near && !shut; this.levels[1].object.visible = !near && !shut; }
 }
