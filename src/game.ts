@@ -57,7 +57,7 @@ export class Game {
   /** Draws one frame with everything in the level showing, and waits for the card to finish it. A card builds each shader the first time it is seen:
    *  ten to twenty seconds for a whole level, which would otherwise freeze the first moments of play, and a hitch at each new enemy. */
   private async warm() {
-    const s = this.sim, scene = this.stage.scene, me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); if (me !== this.wanted) return;
+    const s = this.sim, scene = this.stage.scene, me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); /* What tumbles and what shatters has to be there to be drawn. */ await this.legion?.coming; if (me !== this.wanted) return;
     // One plain frame first, which places everything. Lights must stay as they are: how many shine is part of every shader.
     const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; }
     // An effect not used yet has no count of its own, which WebGPU will not draw.

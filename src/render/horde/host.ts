@@ -1,6 +1,6 @@
 /** Many fighting bodies in one draw call. Each has two moments of recorded motion laid over one another, may have lost limbs, and may be on fire, frozen or wet with blood. */
 import { DataTexture, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, Float32BufferAttribute, type BufferGeometry, type MeshStandardMaterial } from 'three/webgpu';
-import { Fn, If, attribute, cos, dot, float, floor, fract, instanceIndex, int, ivec2, mix, mx_noise_float, normalGeometry, normalLocal, normalView, positionGeometry, positionViewDirection, select, sin, smoothstep, texture, textureLoad, time, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, If, attribute, cos, dot, float, floor, fract, instanceIndex, int, ivec2, mix, mx_noise_float, normalGeometry, normalLocal, normalView, normalWorld, positionGeometry, positionViewDirection, select, sin, smoothstep, texture, textureLoad, time, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
 import type { Lost } from '../../sim/types.ts';
 import { sheet, type Film } from './film.ts';
 
@@ -46,7 +46,7 @@ export class Host {
     const rough = src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness); m.roughnessNode = mix(mix(rough, float(0.34), wet.mul(0.75)), float(0.16), frost.mul(0.7));
     // The red eye in the sculpture gives light.
     const eye = smoothstep(0.25, 0.5, base.r.sub(base.g.max(base.b).mul(2.2))), ember = smoothstep(0.55, 0.8, mx_noise_float(rest.mul(18).add(vec3(0, time.mul(0.4), 0))).mul(0.5).add(0.5));
-    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.16))).add(vec3(0.13, 0.16, 0.24).mul(rim.mul(rim).mul(rim)));
+    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(3.4, 0.4, 0.08).mul(eye).mul(float(1).sub(state.w))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.16)))/* The night sky on whatever is turned up and away: soft, or they are drawn in white lines. */.add(vec3(0.034, 0.043, 0.066).mul(rim.mul(rim)).mul(normalWorld.y.mul(0.65).add(0.35).max(0)));
     this.mesh = new Mesh(g, m); this.mesh.name = name; this.mesh.castShadow = shade || !/near|arms/.test(name); this.mesh.receiveShadow = !shade; /* The near ones throw the shadow of a plain one. */ if (shade) m.colorWrite = m.depthWrite = false; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
