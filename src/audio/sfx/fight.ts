@@ -26,15 +26,19 @@ export class Fight {
   reset() { this.hand.reset(); this.omen = null; this.felled = []; this.let.clear(); this.gore = []; this.foes.clear(); this.act = null; this.n = -1; this.fin = null; this.grip.length = 0; }
   private lately: number[] = [];
   /** When a wave throws a whole crowd down in one instant, the ear gets the first of it whole and only the heart of the rest: more than this at once is not louder, it is only noise. */
-  private put(ls: Layer[], o: PlayOpt = {}) { const t = this.time; this.lately = this.lately.filter(x => x <= t && t - x < 0.1); const n = this.lately.length; if (n > 8) ls = thin(ls, n > 11 ? 1 : 2); for (const l of ls) if (l.db + (o.db ?? 0) > -12 && (l.at ?? 0) < 0.1) this.lately.push(t); this.mix.blow(ls, { ref: 6, ...o }); }
+  private put(ls: Layer[], o: PlayOpt = {}, must = false) {
+    const t = this.mix.ctx.currentTime; this.lately = this.lately.filter(x => x > t - 0.1 && x < t + 3); const n = this.lately.filter(x => x < t + 0.05).length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2);
+    // No tenth of a second, now or still to come, is given more than can be told apart. The loudest are seated first, and for a death there is always room.
+    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 13) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
+  }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
-  private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }); }
+  private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }, !!c.kill); }
   /** A voice, unless this one has only just used it. */
   private voice(e: Enemy, what: 'strike' | 'pain' | 'die' | 'fall', w: number, at = 0) { const f = this.seen(e); if (what !== 'die' && what !== 'fall' && this.time - f.cried < 0.45) return; f.cried = this.time; this.put(cry(e.spawn.kind, what, w, R, at), { p: e.p, ref: 7 }); }
   private seen(e: Enemy) { let f = this.foes.get(e.id); if (!f) this.foes.set(e.id, f = { state: e.state, hurled: e.hurled, t: 9, falls: [], act: null, n: -1, hit: -1, cried: -9, grip: [], cast: 0 }); return f; }
 
   /** So much sounds already that a mere blow among it would not be heard. Deaths always are. */
-  private get full() { const t = this.time; return this.lately.filter(x => x <= t && t - x < 0.1).length > 14; }
+  private get full() { const t = this.mix.ctx.currentTime; return this.lately.filter(x => x <= t && t - x < 0.1).length > 14; }
   private pack = 0;
   private few(key: string, gap: number) { if (this.time - (this.let.get(key) ?? -9) < gap && this.time >= (this.let.get(key) ?? -9)) return false; this.let.set(key, this.time); return true; }
   /** One of the many falls. A dozen in ten seconds have to be a dozen, so each cuts short what was left of the last, the busier it is the fewer layers each has, and only some of them have time to scream. */
@@ -44,10 +48,10 @@ export class Fight {
     /** The long low note is for when there is room for it. */
     const tight = (ls: Layer[]) => busy > 2 ? ls.map(l => l.n === 'b_vast' ? { ...l, n: 'b_deep', rate: 0.9 } : l) : ls;
     // The first of them is as loud as any death; after that, there will be another.
-    const less = busy > 1 ? -1.5 : 0; if (two) { if (this.few('two', 0.3)) { this.mix.clear(14, 0.22); this.put(twofold(R), { p: e.p }); } this.put(thin(severed(lost, R), 3), { p: e.p, db: -2, grip: this.gore }); }
+    const less = busy > 1 ? -1.5 : 0; if (two) { if (this.few('two', 0.3)) { this.mix.clear(14, 0.22); this.put(twofold(R), { p: e.p }); } this.put(thin(severed(lost, R), 3), { p: e.p, db: -2, grip: this.gore }, true); }
     else {
       const c: Contact = { arm: e.move === 'cast' ? 'thrown' : armOf(s.player.act?.id), by: e.move === 'arrow' ? 'archer' : e.move === 'brute' ? 'brute' : 'hero', on: o.spawn.kind, react: 'stagger', dmg: Math.max(24, Math.min(44, e.dmg ?? 24)), stop: Math.max(s.hitstop, s.player.still) / 60 }, q = room(c); this.mix.clear(q.db + 2, Math.min(0.16, q.sec));
-      const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [{ n: 't_snap', db: -3, rate: 0.8 + R() * 0.1 }, { n: 't_bone', db: -4, rate: 0.85 }, { n: 't_wet', db: -7, at: 0.03 }] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
+      const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [{ n: 't_snap', db: -3, rate: 0.8 + R() * 0.1 }, { n: 't_bone', db: -4, rate: 0.85 }, { n: 't_wet', db: -7, at: 0.03 }] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }, true); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
     }
     // No head, no voice. The rest take turns.
     if (!lost.includes('head')) { if (this.few('die', 0.7)) this.voice(o, 'die', 1, 0.06); else if (!this.full && R() < 0.5 && this.few('ache', 0.4)) this.put(cry(o.spawn.kind, 'pain', 0.5, R, 0.03), { p: e.p }); }
@@ -79,9 +83,9 @@ export class Fight {
       }
       case 'kill': {
         const o = foe(e.target); if (e.move === 'takedown') return false; if (e.move === 'finish') { if (o && this.fin && this.fin.foe !== e.target) { this.put(twofold(R), { p: e.p }); this.put(thin(severed(e.lost ?? [], R), 5), { p: e.p }); this.felled.push(s.time); } else if (o?.common) { this.felled.push(s.time); if (this.few('fear', 1.2)) this.fear(s, 2, 0.25); } return true; }
-        if (e.move === 'ledge' && o && o.p.y < s.player.p.y - 8) return true; // Its voice has gone on ahead of it.
+        if (e.move === 'ledge' && o && o.p.y < s.player.p.y - 8) { this.put([{ n: 't_fall', db: -2, rate: 0.7, dull: 900 }, { n: 'b_low', db: -5 }], { p: e.p, ref: 9 }, true); return true; } // Its voice has gone on ahead of it. This is the floor, a long way down.
         if (o?.common) { this.reap(e, o, s); return true; }
-        if (e.move === 'burn') this.put(touch('fire', 'land', 2, R), { p: e.p }); else if (e.move !== 'slam' && e.move !== 'ledge') { this.land({ arm: e.move === 'cast' ? 'thrown' : armOf(P.act?.id), by: e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', on: kind(e.target), react: 'down', dmg: Math.max(26, e.dmg ?? 0), kill: true, stop: Math.max(s.hitstop, P.still) / 60 }, e.p); }
+        if (e.move === 'burn') this.put(touch('fire', 'land', 2, R), { p: e.p }, true); else if (e.move !== 'slam' && e.move !== 'ledge') { this.land({ arm: e.move === 'cast' ? 'thrown' : armOf(P.act?.id), by: e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', on: kind(e.target), react: 'down', dmg: Math.max(26, e.dmg ?? 0), kill: true, stop: Math.max(s.hitstop, P.still) / 60 }, e.p); }
         if (o) this.voice(o, 'die', 1, 0.07); mix.play('kill', { p: e.p, ref: 6, db: -11, rate: 0.85 + R() * 0.08, wet: 1.5 }); return true;
       }
       case 'hurt': { if (!e.by) return false; const dmg = e.dmg ?? 12, o = foe(e.by); this.land({ arm: o && o.spawn.kind !== 'archer' && !this.blow(o) ? 'thrown' : armOf(o?.act?.id), by: kind(e.by), on: 'hero', react: e.react ?? (dmg > 20 ? 'stagger' : 'flinch'), dmg, stop: (e.stop ?? s.hitstop) / 60 }, undefined); if (P.hp > 0 && (dmg > 14 || R() < 0.5)) this.put(cry('hero', 'pain', force(dmg), R, 0.05)); mix.play('hurt', { bus: 'sfx', db: -11 }); return true; }

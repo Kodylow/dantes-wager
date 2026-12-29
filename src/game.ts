@@ -23,6 +23,7 @@ import { Legion } from './render/horde/legion.ts';
 import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
+import { Judge, VERDICTS } from './story/verdicts.ts';
 import { Hud } from './ui/hud.ts';
 import { Controls } from './ui/input.ts';
 import { Bot } from './bot/bot.ts';
@@ -42,7 +43,7 @@ class Slow {
 const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.28, 0.34] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.22, 0.34] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
-  r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
+  r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
@@ -139,11 +140,13 @@ export class Game {
     this.fx.still = this.rail.opts.reducedMotion;
     this.fx.update(s, run);
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
-    this.audio.update(s, dt);
+    if (!this.paused) this.speak(dt); this.audio.update(s, dt);
     this.hud.update(s, dt);
-    film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.style.opacity = SHOW.on ? '0' : '';
+    film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.classList.toggle('killing', SHOW.on);
     this.steady.during(() => this.post.render(s, dt));
   }
+  /** Dante's words over the foe he is ending, heard and read. */
+  private speak(dt: number) { const id = this.judge.update(this.sim, dt); if (id) this.audio.verdict(id); if (this.judge.now === this.saying) return; this.saying = this.judge.now; if (this.saying) this.hud.verdict(VERDICTS[this.saying]); else { this.audio.verdict(null); if (!this.sim.cutscene) this.hud.verdict(null); } }
   onEnd() { this.paused = true; }
   private play(dt: number) {
     const id = this.sim.cutscene!, s = SCENES[id]; if (!s) { console.warn('missing scene', id); this.sim.endCutscene(); return; }
