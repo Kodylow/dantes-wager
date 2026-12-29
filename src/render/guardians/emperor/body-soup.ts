@@ -19,5 +19,6 @@ export class Soup {
   }
   /** Something made elsewhere, laid where `move` puts it. */
   add(g: BufferGeometry, move: (p: Vector3, isNormal: boolean) => void, say: Parameters<Soup['sheet']>[3]) { const base = this.X.length / 3, p = g.getAttribute('position'), n = g.getAttribute('normal'), { a, b } = this; for (let i = 0; i < p.count; i++) { a.fromBufferAttribute(p, i); const l = a.clone(); move(a, false); this.X.push(a.x, a.y, a.z); b.fromBufferAttribute(n, i); move(b, true); b.normalize(); this.O.push(b.x, b.y, b.z); for (const [k, m] of Object.entries(this.more)) { const f = say[k]; m.d.push(...(typeof f === 'function' ? f(0, 0, l) : f)); } } const ix = g.index; for (let i = 0; i < (ix?.count ?? p.count); i++) this.I.push(base + (ix ? ix.getX(i) : i)); return this; }
+  /** Length of the index so far. */ get size() { return this.I.length; }
   done() { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.X), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(this.O), 3)); for (const [k, m] of Object.entries(this.more)) g.setAttribute(k, new BufferAttribute(new Float32Array(m.d), m.n)); g.setIndex(this.I); return g; }
 }

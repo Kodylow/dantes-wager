@@ -3,7 +3,7 @@ import { rng } from '../../../sim/math.ts';
 import type { Emperor } from '../../../sim/guardians/emperor.ts';
 import { E, FLOES, PLATES } from '../../../sim/guardians/emperor/plan.ts';
 import { cells } from '../asterion/place-stuff.ts';
-import { dark, HOLE, ice, Marks, Mason, mx_noise_float, now, put, rock, T, torn, turn, V, X1, UP, Z1, type Q } from './place-stuff.ts';
+import { blows, dark, HOLE, ice, Marks, Mason, mx_noise_float, now, put, rock, T, torn, turn, V, X1, UP, Z1, type Q } from './place-stuff.ts';
 const { abs, attribute, float, fract, max, mix, normalize, select, sin, smoothstep, uniformArray, vec3, vec4 } = T, NF = FLOES.length, ALL = [...FLOES, ...PLATES];
 
 /** For every plate of the lake: how far it stands up, how far it is under, how cracked, and seconds since it fell; the last is the light in it for a floe. */
@@ -23,7 +23,11 @@ function plates() {
   const M = new Mason(700), own = new Marks(3), r = rng(70);
   ALL.forEach((f, n) => {
     const court = n >= NF, w = (court ? E.court.w : E.floe.w) / 2, d = (court ? E.court.d : E.floe.d) / 2, k = court ? 6 : 3, done = () => { M.end(r()); own.to(M, f.p.x, f.p.z, n); }, pts = Array.from({ length: k }, (_, i) => [((i % 3 + 0.5 + (r() - 0.5) * 0.7) / 3 * 2 - 1) * w, (((Math.floor(i / 3) + 0.5) / Math.ceil(k / 3)) * 2 - 1) * d + (r() - 0.5) * (court ? 3 : 8)]);
-    for (const o of cells(w - 0.06, d - 0.06, pts)) { const cx = o.reduce((q, p) => q + p[0], 0) / o.length, cz = o.reduce((q, p) => q + p[1], 0) / o.length; M.plate(o.map(([x, z]) => [cx + (x - cx) * 0.993, cz + (z - cz) * 0.993]), -E.floe.thick + r() * 1.4, 0.015 - r() * 0.03, { mat: 0, side: 0, bevel: 0.13, worn: court ? 0.1 : 0.2, step: court ? 1.6 : 1.2, back: false }); done(); }
+    for (const o of cells(court ? w : w - 0.06, court ? d : d - 0.06, pts)) { const cx = o.reduce((q, p) => q + p[0], 0) / o.length, cz = o.reduce((q, p) => q + p[1], 0) / o.length; const from = M.p.length;
+      // The court lies whole, with no seam to show where it will part. A floe is two beds, the lower eaten back under the upper, and its rim is chipped.
+      if (court) { M.plate(o.map(([x, z]) => [cx + (x - cx) * 1.014, cz + (z - cz) * 1.014]), -E.floe.thick + r() * 1.4, 0, { mat: 0, side: 0, bevel: 0, worn: 0, step: 3, back: false }); done(); continue; }
+      const at = (k: number) => o.map(([x, z]) => [cx + (x - cx) * k, cz + (z - cz) * k]), y1 = -0.9 - r() * 0.9; M.plate(at(0.993), y1, 0.015 - r() * 0.03, { mat: 0, side: 0, bevel: 0.2, worn: 0.3, step: 1.35, back: false }); M.plate(at(0.955), -E.floe.thick + r() * 1.4, y1 + 0.02, { mat: 0, side: 0, bevel: 0.3, worn: 0.4, step: 2, back: false });
+      for (let i = from; i < M.p.length; i += 3) { const y = M.p[i + 1], q = 1 - Math.min(0.13, Math.max(0, -y - 0.3) * 0.045); M.p[i] = cx + (M.p[i] - cx) * q; M.p[i + 2] = cz + (M.p[i + 2] - cz) * q; } done(); }
     if (court) return;
     // Slabs that its neighbours broke off it lean at its corners, under the water until it rises.
     for (const s of [-1, 1]) { const x = s * (w - 0.6 - r()), q = 1.1 + r() * 0.8, from = M.p.length; M.cut([[-q, -2.2], [q, -2.2], [q * (0.4 + r() * 0.5), 0.6 + r()], [-q * 0.8, 0.1 + r() * 0.8]], -0.35, 0.35, { mat: 0, side: 0, bevel: 0.09, worn: 0.12, step: 1 }); const a = s * (0.5 + r() * 0.5), c = Math.cos(a), z = Math.sin(a); for (let i = from; i < M.p.length; i += 3) for (const [A, ox, oy, oz] of [[M.p, x, -1.6, d + 0.1], [M.n, 0, 0, 0]] as const) { const u = A[i], v = A[i + 1], e = A[i + 2] + v * -0.42; A[i] = u * c + e * z + ox; A[i + 1] = v + oy; A[i + 2] = -u * z + e * c + oz; } done(); }
@@ -35,7 +39,7 @@ function plates() {
 export class Lake {
   root = new Group(); private fell = PLATES.map(() => 0);
   constructor() {
-    this.root.add(put(plates(), ice(() => { const o = attribute('aO', 'vec3'), pc = attribute('aPc', 'vec4'), pos = attribute('position', 'vec3'), q = lie(o.z, o.xy, pos, pc); return { pos: q.pos, X: q.X, Y: q.Y, P: pos.add(vec3(o.x, 0, o.y)), seed: float(0.13), glint: select(q.court, float(1), q.s.w), crack: select(q.court, q.s.z.mul(0.9), float(0)), thin: q.s.x.mul(0.8) }; }, { name: 'floes', lake: true, dead: true, snow: 0.2, mirror: true, frost: 0.42 }))); this.root.children[0].renderOrder = -3;
+    this.root.add(put(plates(), ice(() => { const o = attribute('aO', 'vec3'), pc = attribute('aPc', 'vec4'), pos = attribute('position', 'vec3'), q = lie(o.z, o.xy, pos, pc); return { pos: q.pos, X: q.X, Y: q.Y, P: pos.add(vec3(o.x, 0, o.y)), seed: float(0.13), glint: select(q.court, float(1), q.s.w), crack: select(q.court, q.s.z.mul(0.9), float(0)), thin: q.s.x.mul(0.8) }; }, { name: 'floes', lake: true, dead: true, snow: 0.2, mirror: true, frost: 0.42, beds: 0.8, struck: true }))); this.root.children[0].renderOrder = -3;
     // Black water: it lies low between the floes, and where one goes down it wells up over the place.
     const W = new Mason(701), a: number[] = [], N = 7; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const p = (u: number, v: number) => V((u / N * 2 - 1) * 7.6, 0, (v / N * 2 - 1) * 6.7), A = p(i, j), B = p(i, j + 1), C = p(i + 1, j + 1), D = p(i + 1, j); W.tri(A, B, C, 0); W.tri(A, C, D, 0); } W.end(0.5); ALL.forEach((f, n) => a.push(f.p.x, f.p.z, n));
     const m = new MeshStandardNodeMaterial(), I = attribute('iA', 'vec3'), p = attribute('position', 'vec3'), s = S.element(I.z.toInt()), at = p.add(vec3(I.x, 0, I.y)), wave = (q: Q) => mx_noise_float(vec3(q.x.mul(0.5), now.mul(0.7), q.z.mul(0.5))).mul(0.07).add(sin(T.length(q.sub(vec3(I.x, 0, I.y))).mul(2.2).sub(now.mul(6))).mul(s.y).mul(0.06)); const vw = T.varying(at), n0 = vec3(mx_noise_float(vec3(vw.x.mul(1.3), now.mul(0.8), vw.z.mul(1.3))), 5, mx_noise_float(vec3(vw.z.mul(1.3).add(9), now.mul(0.8), vw.x.mul(1.3)))); m.positionNode = at.add(vec3(0, wave(at).add(select(I.z.lessThan(NF - 0.5), mix(float(-0.72), float(0.03), smoothstep(0.1, 0.7, s.y).mul(smoothstep(7.6, 6, abs(p.x)))), select(s.w.greaterThan(0), float(-1.1), float(-2.5)))), 0)); m.colorNode = vec3(0.002, 0.005, 0.008); m.roughnessNode = float(0.08); m.metalnessNode = float(0); m.normalNode = T.transformNormalToView(normalize(n0)); m.envMapIntensity = 0.5; m.name = 'emperor:water';
@@ -44,7 +48,7 @@ export class Lake {
   }
   /** The dead themselves, "wholly covered" (34.11), standing, bent and head down (34.13-15). They are drawn only where ice is before them, right after the ice and before all else, so nothing but ice can hide or show them. */
   shut(bodies: BufferGeometry[]) {
-    const r = rng(71); this.risen(bodies[1]); bodies.forEach((b, k) => { const a: number[] = [], c: number[] = []; ALL.forEach((f, n) => { if (n % bodies.length !== k) return; a.push(f.p.x, f.p.z, n, r()); c.push((r() * 2 - 1) * 5, -1.1 - r() ** 1.4 * 2.6, (r() * 2 - 1) * 4.4, r() * 6.28); });
+    const r = rng(71); this.risen(bodies[1]); bodies.forEach((b, k) => { const a: number[] = [], c: number[] = []; ALL.forEach((f, n) => { if (n % bodies.length !== k || n % 4 === 3) return; a.push(f.p.x, f.p.z, n, r()); c.push((r() * 2 - 1) * 5, -1.1 - r() ** 1.4 * 2.6, (r() * 2 - 1) * 4.4, r() * 6.28); });
       const G = into(b, a, c), I = attribute('iA', 'vec4'), C = attribute('iB', 'vec4'), pos = attribute('position', 'vec3').mul(1.18), flip = select(I.w.greaterThan(0.7), float(3.14), float(0)).add(select(I.w.lessThan(0.3), float(1.5), float(0))), face = (v: Q) => turn(turn(v, X1, flip), UP, C.w), q = lie(I.z, I.xy, C.xyz.add(face(pos)), vec4(C.xyz, 0.4)), m = new MeshStandardNodeMaterial(), nor = T.varying(q.Y.mul(face(attribute('normal', 'vec3')).y).add(q.X.mul(face(attribute('normal', 'vec3')).x))), at = T.varying(q.pos), up = T.varying(q.s.x), glint = T.varying(select(q.court, float(1), q.s.w));
       m.positionNode = q.pos;
       // The ice drinks him: by how much of it lies between, which on the flat is far more when it is seen aslant. So they are only met with underfoot.
@@ -57,7 +61,10 @@ export class Lake {
     const r = rng(77), a: number[] = [], c: number[] = []; ALL.forEach((f, n) => { if (n % 7 !== 3) return; a.push(f.p.x, f.p.z, n, r()); c.push((r() * 2 - 1) * 5.4, -0.36 - r() * 0.12, (r() * 2 - 1) * 4.6, r() * 6.28); }); const g = into(b, a, c); g.setAttribute('aMt', new BufferAttribute(new Float32Array(b.getAttribute('position').count * 3).map((_, i) => i % 3 === 1 ? 0.9 : i % 3 === 2 ? 0.35 : 0), 3));
     const I = attribute('iA', 'vec4'), C = attribute('iB', 'vec4'), pos = attribute('position', 'vec3').mul(1.1), face = (v: Q) => turn(turn(v, X1, float(1.45)), UP, C.w), o = put(g, ice(() => { const q = lie(I.z, I.xy, C.xyz.add(face(pos)), vec4(C.xyz, 0.4)), f = (v: Q) => { const w = face(v); return q.X.mul(w.x).add(q.Y.mul(w.y)).add(T.cross(q.X, q.Y).mul(w.z)); }; return { pos: q.pos, X: f(X1), Y: f(UP), P: pos.mul(2.2), seed: I.w }; }, { name: 'risen', lake: true, stone: 60, snow: 0.8, grain: 0.7 })); this.root.add(o);
   }
+  /** The ice parts from where the hand last fell. It fell once before he came. */
+  private blow: object | null = null; private turn = 0; private reach: number[] = blows.map((b, i) => { b.set(-9, 131, i ? 0 : 46, i * 1.37 + 0.6); return i ? 0 : 46; });
   update(g: Emperor, dt: number) {
+    if (g.act?.kind === 'slam' && g.act.hit && this.blow !== g.act) { this.blow = g.act; this.turn = this.turn % 3 + 1; blows[this.turn].set(g.act.at.x, g.act.at.z, 0, g.act.at.x * 0.37 + g.act.at.z); this.reach[this.turn] = 34; } blows.forEach((b, i) => { b.z += (this.reach[i] - b.z) * Math.min(1, dt * 6); });
     // From his brow, ninety metres up, a man in the ice is smaller than a grain of the picture.
     const near = g.phase !== 'beast' && g.phase !== 'wound'; for (const o of this.root.children) if (((o as Mesh).material as { name?: string } | undefined)?.name === 'emperor:dead') o.visible = near;
     const sm = (u: number) => u * u * (3 - 2 * u); FLOES.forEach((f, n) => { const s = g.floes.get(f.id)!; state[n].set(sm(s.up), sm(s.sunk), 0, s.will < 0 ? 0 : 1); });
