@@ -726,7 +726,7 @@ export class Sim {
     // Groups already cleared stay cleared; everyone else resets.
     this.enemies = this.enemies.map(e => {
       if (this.groupCleared(e.spawn.group)) return e;
-      const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) n.state = 'idle'; return n;
+      const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }

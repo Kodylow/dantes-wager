@@ -1,6 +1,7 @@
 import type { Level, V3, Zone } from './types.ts';
 import type { GuardianKind } from './guardians/types.ts';
 import { World } from './world.ts';
+import { Track } from './movers.ts';
 
 /** Flags a guardian raises besides `awake` and `won`: see docs/GUARDIANS.md. */
 const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'] };
@@ -45,7 +46,10 @@ export function lint(l: Level): string[] {
 
   const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
-  for (const e of l.enemies) if (!stands(e.p, 0.3)) say(`enemy "${e.id}" ${at(e.p)} is not standing on anything`); else if (w.blocked(e.p.x, e.p.y + 0.35, e.p.z, 0.3, 1.2)) say(`enemy "${e.id}" ${at(e.p)} is inside a solid`);
+  // A sleeping enemy may be placed where a boat or lift will carry its deck.
+  const decks = l.movers.map(m => { const s = l.solids.find(o => o.id === m.solid); return s && { s, t: new Track(m, s) }; }).filter(x => !!x);
+  const aboard = (p: V3) => decks.some(({ s, t }) => { for (let k = 0; k < 3600; k++) { const c = t.at(k / 4); if (Math.abs(c.x - p.x) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.z - p.z) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.y + s.h.y - p.y) < 0.3) return true; } return false; });
+  for (const e of l.enemies) if (!stands(e.p, 0.3) && !(e.dormant && aboard(e.p))) say(`enemy "${e.id}" ${at(e.p)} is not standing on anything`); else if (w.blocked(e.p.x, e.p.y + 0.35, e.p.z, 0.3, 1.2)) say(`enemy "${e.id}" ${at(e.p)} is inside a solid`);
   for (const p of l.leaps) if (!stands(p.to, 1)) say(`leap lands at ${at(p.to)}, where there is no ground`);
   if (!l.route.length) say('has no route');
   l.route.forEach((r, i) => {
