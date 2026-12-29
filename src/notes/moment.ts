@@ -49,7 +49,7 @@ export class Moment {
       dante: { p: at3(P.p), yaw: r2(P.yaw), state: P.state, t: r2(P.t), hp: r2(P.hp), ire: r2(P.ire), weapon: P.weapon, act: P.act?.id ?? null, finisher: P.fin?.id ?? null, lock: P.lock, on: P.on?.id ?? null, cold: r2(P.cold), sink: r2(P.sink) },
       camera: { p: at3(cam.position), yaw: r2(g.rail.yaw), fov: cam.fov },
       foes: s.enemies.filter(e => e.state !== 'dormant').sort((a, b) => away(a.p) - away(b.p)).slice(0, 14).map(e => ({ id: e.id, kind: e.spawn.kind, state: e.state, move: e.act?.id ?? null, hp: r2(e.hp), p: at3(e.p), metres: r2(away(e.p)) })), foesAwake: s.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').length,
-      speed: { ...pace(this.frames), scale: r2(g.pace.scale), calls: i.render.drawCalls, triangles: i.render.triangles },
+      speed: { ...pace(this.frames), /* milliseconds, newest last: an even rate can still stutter */ frames: this.frames.slice(-150).map(r2), scale: r2(g.pace.scale), calls: i.render.drawCalls, triangles: i.render.triangles },
       machine: { card: machine(g), screen: `${innerWidth} by ${innerHeight} at ${devicePixelRatio}`, browser: navigator.userAgent, device: g.ctl.device, mouse: o.mouseSensitivity, reducedMotion: g.rail.opts.reducedMotion },
       /* tick, x, y, z, yaw, what he does, health, milliseconds of the frame */ trail: [...this.trail], events: [...this.events], errors: [...this.errors],
     };

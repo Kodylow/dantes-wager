@@ -81,7 +81,7 @@ function notes(taker: Moment) {
   const post = new Post(use<Store>('db'), use<Shelf>('assets'), keep ?? { getItem: () => null, setItem: () => {} }); let back: (() => void) | null = null, moment: unknown, pictures: Promise<Pictures> = Promise.resolve({});
   const pad = new NotePad(ui, hud.nav, {
     open: () => {
-      if (gauge || g.opening || !g.sim) return false; const was = { paused: g.paused, halted: hud.halted }; g.paused = hud.halted = true; // stopped first, or letting go of the mouse would open the pause page
+      if (gauge || g.opening || !g.sim) { pad.tell(gauge ? 'Notes can be made when the speed test is over.' : 'The level is still opening. Press again in a moment.'); return false; } const was = { paused: g.paused, halted: hud.halted }; g.paused = hud.halted = true; // stopped first, or letting go of the mouse would open the pause page
       moment = taker.taken(menus.page); pictures = taker.pictures().catch(() => ({})); if (document.pointerLockElement) document.exitPointerLock(); g.ctl.release();
       back = () => { if (was.paused) hud.halted = was.halted; else play(); }; return true;
     },
