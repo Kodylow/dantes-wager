@@ -11,7 +11,7 @@ const WORLD = 1, TRUNK = 2, BIT = 4, LIMB = 8, BODY = TRUNK | LIMB, meets = (is:
 const UNFOLD = 60;
 /** Anything that tumbles: a body of eleven parts, or one piece of rubble. */
 interface Heap {
-  handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean; /** In the water. */ wet: boolean; /** Metres a second upward at the last tick. */ vy: number; dense: number;
+  handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean; /** In the water. */ wet: boolean; /** Metres a second upward at the last tick. */ vy: number; dense: number; /** What he hangs from. */ post?: RigidBody; /** Seconds his boots have been in it without a break: he kicks a body aside once and then steps over it. */ shoved?: number;
 }
 interface Doll extends Laid {
   joints: (ImpulseJoint | null)[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; /** How he sprawls once he lets go: the same angles. */ sprawl: number[][]; tone: number; loose: boolean;
@@ -70,6 +70,7 @@ export class Wreck implements Tumbler {
       if (!d.hangs[k]) { d.joints.push(null); return; }
       const joint = this.world.createImpulseJoint(RAPIER.JointData.spherical(d.a1[k]!, d.a2[k]!), bodies[p.up]!, b, false); joint.setContactsEnabled(false); d.joints.push(joint);
     });
+    if (f.pin) { const post = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(f.pin.x, f.pin.y, f.pin.z)); h.post = post; this.world.createImpulseJoint(RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, { x: 0, y: 0.1 * s, z: 0 }), post, bodies[1]!, true); }
     d.loose = lost.has('half') || lost.has('head'); this.muscle(h, 0); this.dolls[slot] = h; return handle;
   }
   /** How each part leaves the blow. The whole of it is one turning, travelling body, and then the part that was struck goes first. */
@@ -86,9 +87,10 @@ export class Wreck implements Tumbler {
     else more([0], { x: this.rand() * 0.8, y: -0.6, z: this.rand() * 0.8 }, 1);
     const wl = len(w), most = 18; if (wl > most) w = { x: w.x / wl * most, y: w.y / wl * most, z: w.z / wl * most };
     const out = PARTS.map((_, k) => ({ v: add(add(v, cross(w, sub(at(k), mid))), extra[k]!), w: { ...w } }));
+    /* Burst: every part goes its own way. */ const all = lost.size > 3 ? 1.9 : 1;
     const send = (ks: number[], e: V3, turn: V3) => { for (const k of ks) { out[k]!.v = add(add(out[k]!.v, e), cross(turn, sub(at(k), at(ks[0]!)))); out[k]!.w = add(out[k]!.w, turn); } }, wild = (m: number): V3 => ({ x: this.rand() * m, y: this.rand() * m, z: this.rand() * m });
     if (lost.has('half')) { send(TOP, add({ x: -d.x * F * 0.12, y: 0.5 + F * 0.05, z: -d.z * F * 0.12 }, R, b?.way === 'left' ? -0.6 : 0.6), add(wild(1.5), over, 2)); for (const k of [0, 7, 8, 9, 10]) { const o = out[k]!; o.v = add(f.vel, sub(o.v, f.vel), 0.22); o.w = add({ x: 0, y: 0, z: 0 }, o.w, 0.2); } }
-    for (const [limb, ks] of [['head', [2]], ['armL', [3, 4]], ['armR', [5, 6]], ['legL', [7, 8]], ['legR', [9, 10]]] as [Lost, number[]][]) if (lost.has(limb)) { const away = sub(at(ks[ks.length - 1]!), mid), l = Math.max(len(away), 0.1), k = 2.2 + F * 0.16; send(ks, { x: away.x / l * k + d.x * F * 0.3, y: 3 + F * 0.22, z: away.z / l * k + d.z * F * 0.3 }, wild(limb === 'head' ? 11 : 14)); }
+    for (const [limb, ks] of [['head', [2]], ['armL', [3, 4]], ['armR', [5, 6]], ['legL', [7, 8]], ['legR', [9, 10]]] as [Lost, number[]][]) if (lost.has(limb)) { const away = sub(at(ks[ks.length - 1]!), mid), l = Math.max(len(away), 0.1), k = (2.2 + F * 0.16) * all; send(ks, { x: away.x / l * k + d.x * F * 0.3, y: (3 + F * 0.22) * (all > 1 ? 1.25 : 1), z: away.z / l * k + d.z * F * 0.3 }, wild(limb === 'head' ? 11 : 14)); }
     return out;
   }
   /** What is left of his strength holds the pose he died in, and lets go. Joints that were bent too far at that moment are eased back to what a body can do. */
@@ -130,7 +132,9 @@ export class Wreck implements Tumbler {
   has(handle: number): boolean { return !!this.doll(handle); }
   asleep(handle: number): boolean { return this.doll(handle)?.held ?? true; }
   drop(handle: number): void { const h = this.doll(handle); if (!h) return; this.dolls[handle % this.most] = null; this.gone(h); }
-  private gone(h: Heap): void { this.measure(h); this.lift(h); for (const c of h.cols) this.owner.delete(c.handle); for (const b of h.bodies) this.world.removeRigidBody(b); h.bodies = []; }
+  /** What held him is gone, and he drops. */
+  unpin(handle: number): void { const h = this.doll(handle); if (!h?.post) return; this.world.removeRigidBody(h.post); h.post = undefined; this.wake(h); }
+  private gone(h: Heap): void { this.measure(h); this.lift(h); if (h.post) this.world.removeRigidBody(h.post); for (const c of h.cols) this.owner.delete(c.handle); for (const b of h.bodies) this.world.removeRigidBody(b); h.bodies = []; }
 
   private measure(h: Heap): void { const n = h.now, k = n.length / 7, c = { x: 0, y: 0, z: 0 }; for (let i = 0; i < n.length; i += 7) { c.x += n[i]! / k; c.y += n[i + 1]! / k; c.z += n[i + 2]! / k; } h.c = c; if (h.doll) { h.r = 0; for (let i = 0; i < n.length; i += 7) h.r = Math.max(h.r, Math.hypot(n[i]! - c.x, n[i + 1]! - c.y, n[i + 2]! - c.z)); h.r += 0.3 * h.doll.scale; } }
   /** Held: as good as part of the ground, so a heap costs nothing while nobody touches it. */
@@ -146,12 +150,14 @@ export class Wreck implements Tumbler {
   private kick(): void {
     const { p, v } = this.him, s = Math.hypot(v.x, v.z); if (s < 0.4) return; const reach = 0.42, ux = v.x / s, uz = v.z / s;
     this.every(h => {
+      if (h.shoved && Math.hypot(h.c.x - p.x, h.c.z - p.z) > h.r + 1.8) h.shoved = 0; if ((h.shoved ?? 0) > 0.3) return; let met = false;
       if (h.held && Math.hypot(h.c.x - p.x, h.c.z - p.z) > h.r + reach || h.age < 0.12 && !!h.doll) return;
       for (let k = 0; k < h.bodies.length; k++) {
         const i = k * 7, x = h.now[i]! - p.x, y = h.now[i + 1]! - p.y, z = h.now[i + 2]! - p.z, l = Math.hypot(x, z); if (l > reach + (h.doll ? 0.08 : Math.min(h.r * 0.5, 0.3)) || y < -0.3 || y > 1.7 || x * ux + z * uz < -0.15) continue;
         // Out of his way, and along with him: a boot under a body, not a wall.
-        const side = Math.sign(x * -uz + z * ux) || 1, n = { x: ux * 0.75 - uz * side * 0.65, z: uz * 0.75 + ux * side * 0.65 }, want = Math.min(s, 8) * 0.8 + 0.5; this.wake(h); const b = h.bodies[k]!, u = b.linvel(tmpV), have = u.x * n.x + u.z * n.z; if (have < want) { const add = (want - have) * 0.7; b.setLinvel({ x: u.x + n.x * add, y: Math.max(u.y, want * 0.28), z: u.z + n.z * add }, true); }
+        const side = Math.sign(x * -uz + z * ux) || 1, out = h.doll ? 0.96 : 0.65, on = h.doll ? 0.28 : 0.75, n = { x: ux * on - uz * side * out, z: uz * on + ux * side * out }, want = Math.min(s, 8) * 0.8 + 0.5; met = true; this.wake(h); const b = h.bodies[k]!, u = b.linvel(tmpV), have = u.x * n.x + u.z * n.z; if (have < want) { const add = (want - have) * 0.7; b.setLinvel({ x: u.x + n.x * add, y: Math.max(u.y, want * (h.doll ? 0.2 : 0.28)), z: u.z + n.z * add }, true); }
       }
+      if (met) h.shoved = (h.shoved ?? 0) + this.h;
     });
   }
   /** A blast, a wave, a gale: whatever lies within `r` of `p` goes with `v`, and up by `lift`. */
