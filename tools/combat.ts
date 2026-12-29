@@ -25,7 +25,7 @@ export type Who = (typeof PLAYERS)[number];
 export function arena(kinds: EnemyKind[]): Level {
   const k = new Kit(); k.slab(0, 0, 0, 44, 44, 2); for (const [x, z, w, d] of [[0, 22.5, 46, 1], [0, -22.5, 46, 1], [22.5, 0, 1, 46], [-22.5, 0, 1, 46]]) k.slab(x, 6, z, w, d, 8);
   kinds.forEach((kind, i) => { const a = (i - (kinds.length - 1) / 2) * 0.6, r = kind === 'archer' ? 14 : 9; k.enemy(`e${i}`, kind, Math.sin(a) * r, 0, -Math.cos(a) * r, 'g', { dormant: true }); }); k.go('fight', 0, 0, -3);
-  return level(k, { id: 'arena', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }, { id: 'won', cleared: 'g', actions: [{ do: 'next', level: 'end' }] }] });
+  return level(k, { id: 'arena', title: '', canto: '', mood: ASHEN, gifts: { wrath: false } /* this measures the blade alone */, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }, { id: 'won', cleared: 'g', actions: [{ do: 'next', level: 'end' }] }] });
 }
 /** Players that never read the enemy. They push the stick at the nearest foe and press on a fixed beat (7.5 a second). */
 function reflex(sim: Sim, who: Who): Input {
