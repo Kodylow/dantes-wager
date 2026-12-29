@@ -87,8 +87,8 @@ export class Matter {
     const h = this.held(by); if (!h) return []; this.drop(h); const out: Body[] = [];
     for (let i = 0; i < n; i++) { const f = fwd(yaw + (n > 1 ? i / (n - 1) - 0.5 : 0) * arc), b = this.spawn(h.kind, h.m / n, v(h.p.x + f.x * 0.3, h.p.y, h.p.z + f.z * 0.3), v(f.x * speed, up, f.z * speed), by); out.push(b); } this.tell({ t: 'thrown', kind: h.kind, mass: h.m, p: { ...h.p }, v: v() }); return out;
   }
-  /** Puts it down at `p`: a stone stands there, water is poured, fire lies burning. */
-  set(by: string, p: V3): Body | null { const h = this.held(by); if (!h) return null; const y = this.host.world.ground(p.x, p.z, p.y + 0.6)?.y ?? p.y; h.p = v(p.x, y + 0.02, p.z); h.v = v(); h.at = 'loose'; h.t = 0; this.land(h, y); return h; }
+  /** Puts it down at `p`: a stone or a block of ice stands there, water is poured, fire lies burning. */
+  set(by: string, p: V3): Body | null { const h = this.held(by); if (!h) return null; const y = this.host.world.ground(p.x, p.z, p.y + 0.6)?.y ?? p.y; h.p = v(p.x, y + 0.02, p.z); h.v = v(); h.at = 'loose'; h.t = 0; this.land(h, y); if (h.kind === 'ice' && !h.solid && this.bodies.includes(h)) this.stand(h); return h; }
   /** The velocity that carries a piece from `a` to `b` at about `speed`. */
   aim(kind: Kind, a: V3, b: V3, speed: number): V3 { const d = Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z)), t = d / speed; return v((b.x - a.x) / t, (b.y - a.y) / t + M.fall[kind] * t / 2, (b.z - a.z) / t); }
   /** A push of air from `p`. It feeds fire and carries it on, turns back what is thrown, clears steam and drives burning grass. */
@@ -194,7 +194,7 @@ export class Matter {
     b.m -= Math.max(0.03, b.m) * M.waste[b.kind] * DT * (b.kind === 'fire' && this.host.cold(b.p) ? 3 : b.kind === 'ice' ? (b.m < 0.25 ? 8 : this.host.cold(b.p) ? 0 : 1) : 1); if (b.m < 0.09) { this.drop(b); return; }
     if (b.kind === 'steam') { const w = this.host.windAt(b.p), k = Math.exp(-DT * 0.8); b.v.x = b.v.x * k + w.x * DT; b.v.z = b.v.z * k + w.z * DT; b.p.x += b.v.x * DT; b.p.z += b.v.z * DT; b.p.y += 0.12 * DT; return; }
     // Its footing is gone: a floe melted, a block fell away.
-    if (b.flat && b.solid && b.m < 0.4) { this.drop(b); return; }
+    if (b.kind === 'ice' && b.solid && b.m < 0.4) { this.drop(b); return; }
     if (b.kind === 'fire') for (const q of this.host.marks()) if (!q.safe && Math.abs(q.p.y - b.p.y) < 0.8 && hdist(q.p, b.p) < spread(b) + q.r * 0.5) this.sear(q, `${b.id}`, b.id, b.m, b.by);
   }
   /** What meets what. */

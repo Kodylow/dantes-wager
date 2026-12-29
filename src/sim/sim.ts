@@ -251,8 +251,10 @@ export class Sim {
     if ((P.state as PlayerState) !== 'dead') { this.triggers(); this.settle(); }
     return this.events;
   }
+  /** The story has left the sword behind, but the place still offers something to lift. The cold, when it takes the sword arm, takes the hand too. */
+  private get unarmed() { return this.taken.has('attack') && this.player.cold < T.cold.attack && this.matter.wells.length > 0; }
   /** Is there a gap for the hand? The same one a cut would have. */
-  private freehand() { const P = this.player, m = P.state === 'attack' && P.act ? heroMove(P.act.id) : null; return this.can('attack') && (this.fight.freed && P.state === 'attack' || P.state === 'ground' || P.state === 'guard' || P.state === 'air' || P.state === 'dodge' && P.t >= T.dodgeCut || !!m && !P.hand && P.act!.t >= m.light); }
+  private freehand() { const P = this.player, m = P.state === 'attack' && P.act ? heroMove(P.act.id) : null; return (this.can('attack') || this.unarmed) && (this.fight.freed && P.state === 'attack' || P.state === 'ground' || P.state === 'guard' || P.state === 'air' || P.state === 'dodge' && P.t >= T.dodgeCut || !!m && !P.hand && P.act!.t >= m.light); }
   private take(b: Btn) { if (this.buf[b] > 0) { this.buf[b] = 0; return true; } return false; }
   set(s: PlayerState) { this.player.state = s; this.player.t = 0; }
 

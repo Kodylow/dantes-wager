@@ -1,5 +1,6 @@
 import type { Solid, Zone } from '../sim/types.ts';
 import type { Spring } from '../sim/elements/matter.ts';
+import type { Brook } from '../sim/elements/flow.ts';
 
 /** What Dante's hand finds to take in each circle. The rules, the picture and the solids under the bowls all read this one list. */
 const fire = (id: string, x: number, floor: number, z: number, o: Partial<Spring> = {}): Spring => ({ id, kind: 'fire', full: 5, p: { x, y: floor + RIM, z }, ...o });
@@ -19,7 +20,17 @@ export const HERE = {
   styx: [flat('marsh-water', 'water', 16, 44, -163, -139, 0.2), flat('wreck-water', 'water', 64, 90, -179, -161, -0.4), heap('foundry-stones', 'earth', -64, 11, -427), fire('forge-1', -192, 3, -411), fire('yard-1', -199, 3, -441), fire('yard-2', -169, 3, -441), fire('yard-3', -199, 3, -469), fire('yard-4', -169, 3, -469), heap('yard-stones', 'earth', -191, 3, -456)],
   // "Huge hail, and water sombre-hued, and snow" (6.10).
   gluttony: [flat('yard-water', 'water', -36, 36, -141, -104, 0.3), heap('yard-hail-1', 'ice', -13, 0.5, -110), heap('yard-hail-2', 'ice', -5, 0.5, -131), heap('sluice-hail', 'ice', -8, -5, -466), heap('lip-hail', 'ice', 9, -9, -584)],
+  // Dido's pyre, for one who "broke faith with the ashes of Sichaeus" (5.62); the fire of Troy on Helen's tower (5.64); and what the storm has torn down, "the ruin" (5.34).
+  // The circle is mute of light, so outside the hall of Minos the fires are few and small.
+  lust: [fire('watch-fire-1', -20.6, -41.6, -116), fire('watch-fire-2', -16.6, -28.4, -171.4), heap('rim-stones', 'earth', 26.8, -20.6, -316), heap('watch-stones', 'earth', -19.9, -2.6, -310.8), heap('crown-stones-1', 'earth', 4, 4, -262), heap('crown-stones-2', 'earth', -14, 4, -262), fire('crown-fire', 6.5, 4, -273, { full: 4 }),
+    fire('dido-pyre', 37, 14.8, -278.6, { full: 3 }), heap('nile-stones-1', 'earth', -4.1, 18.6, -228.3), heap('nile-stones-2', 'earth', -16, 18.6, -230), heap('helen-stones', 'earth', -41.9, 14.3, -284.2), fire('troy', -48, 23.3, -292.4, { full: 3 }), heap('pelides-stones', 'earth', -47.4, 37, -250.8)],
+  // The lake "had the semblance of glass, and not of water" (32.24). There is nobody to throw it at: he stands behind it when the wings beat.
+  dis: [flat('lake-ice', 'ice', -38, 38, 306, 383, 0)],
 } satisfies Record<string, Spring[]>;
+/** Water that runs, by the circle it runs in. The rain of the storm pours down the keep and over the crown of the tower, and what is set in it turns it. */
+export const RUNS = {
+  lust: [{ id: 'crown-rain', zone: { c: { x: -4, y: 4.4, z: -267 }, h: { x: 13, y: 1.2, z: 8 } }, from: [{ p: { x: -11, y: 4, z: -273.5 }, rate: 8, r: 1.2 }], settled: 40 }],
+} satisfies Record<string, Brook[]>;
 export type Furnished = keyof typeof HERE;
 export const braziers = (id: Furnished): Spring[] => HERE[id].filter((s: Spring) => s.kind === 'fire' && s.p);
 /** A brazier cannot be walked through. */
