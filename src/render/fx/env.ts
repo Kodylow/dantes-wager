@@ -1,4 +1,4 @@
-import { type Node, AddEquation, BufferAttribute, Color, CustomBlending, DoubleSide, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector3, type BufferGeometry } from 'three/webgpu';
+import { type Material, type Node, AddEquation, BufferAttribute, Color, CustomBlending, DoubleSide, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector3, type BufferGeometry } from 'three/webgpu';
 import { cameraPosition, cameraWorldMatrix, exp, float, positionWorld, texture, uniform, vec4 } from 'three/tsl';
 import type { Mood } from '../../sim/types.ts';
 import { noiseTexture } from './noise.ts';
@@ -38,6 +38,6 @@ export function strip(nx = 1, ny = 1): InstancedBufferGeometry {
   g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(ix); return g;
 }
 /** Effect meshes are placed by their shaders in world space, so they never move, cull or cast. */
-export function drawn(g: BufferGeometry, m: MeshBasicNodeMaterial, order: number): Mesh {
+export function drawn(g: BufferGeometry, m: Material, order: number): Mesh {
   const q = new Mesh(g, m); q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.matrixAutoUpdate = false; q.renderOrder = order; return q;
 }

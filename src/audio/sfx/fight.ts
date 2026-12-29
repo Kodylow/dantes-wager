@@ -1,9 +1,11 @@
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { FoeAct, HeroAct } from '../../sim/combat/fight.ts';
 import { FINISH, heroMove, type FinishId, type Hit } from '../../sim/combat/moves.ts';
+import { executionOf } from '../../sim/combat/executions.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import type { EnemyKind, SimEvent } from '../../sim/types.ts';
 import { air, contact, crash, cry, finisher, force, guardbreak, opened, parried, quake, room, roar, severed, spring, step, stir, thin, twofold, type Arm, type Contact, type Cue, type Layer, type Who } from './blows.ts';
+import { long } from './execution.ts';
 import { HandSound, touch } from './hand.ts';
 import type { Grip, Mixer, PlayOpt } from './mixer.ts';
 
@@ -26,7 +28,11 @@ export class Fight {
   reset() { this.hand.reset(); this.omen = null; this.felled = []; this.let.clear(); this.gore = []; this.foes.clear(); this.act = null; this.n = -1; this.fin = null; this.grip.length = 0; }
   private lately: number[] = [];
   /** When a wave throws a whole crowd down in one instant, the ear gets the first of it whole and only the heart of the rest: more than this at once is not louder, it is only noise. */
-  private put(ls: Layer[], o: PlayOpt = {}) { const t = this.time; this.lately = this.lately.filter(x => x <= t && t - x < 0.1); const n = this.lately.length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2); for (const l of ls) if (l.db + (o.db ?? 0) > -12 && (l.at ?? 0) < 0.1) this.lately.push(t); this.mix.blow(ls, { ref: 6, ...o }); }
+  private put(ls: Layer[], o: PlayOpt = {}, must = false) {
+    const t = this.mix.ctx.currentTime; this.lately = this.lately.filter(x => x > t - 0.1 && x < t + 3); const n = this.lately.filter(x => x < t + 0.05).length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2);
+    // No tenth of a second, now or still to come, is given more than can be told apart. The loudest are seated first, and for a death there is always room.
+    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 26) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
+  }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }); }
   /** A voice, unless this one has only just used it. */
@@ -42,10 +48,10 @@ export class Fight {
     /** The long low note is for when there is room for it. */
     const tight = (ls: Layer[]) => busy > 2 ? ls.map(l => l.n === 'b_vast' ? { ...l, n: 'b_deep', rate: 0.9 } : l) : ls;
     // The first of them is as loud as any death; after that, there will be another.
-    const less = busy > 1 ? -1.5 : 0; if (two) { if (this.few('two', 0.3)) { this.mix.clear(14, 0.22); this.put(twofold(R), { p: e.p }); } this.put(thin(severed(lost, R), 3), { p: e.p, db: -2, grip: this.gore }); }
+    const less = busy > 1 ? -1.5 : 0; if (two) { if (this.few('two', 0.3)) { this.mix.clear(14, 0.22); this.put(twofold(R), { p: e.p }); } this.put(thin(severed(lost, R), 3), { p: e.p, db: -2, grip: this.gore }, true); }
     else {
       const c: Contact = { arm: e.move === 'cast' ? 'thrown' : armOf(s.player.act?.id), by: e.move === 'arrow' ? 'archer' : e.move === 'brute' ? 'brute' : 'hero', on: o.spawn.kind, react: 'stagger', dmg: Math.max(24, Math.min(44, e.dmg ?? 24)), stop: Math.max(s.hitstop, s.player.still) / 60 }, q = room(c); this.mix.clear(q.db + 2, Math.min(0.16, q.sec));
-      const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [{ n: 't_snap', db: -3, rate: 0.8 + R() * 0.1 }, { n: 't_bone', db: -4, rate: 0.85 }, { n: 't_wet', db: -7, at: 0.03 }] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
+      const slam = e.move === 'slam' || e.move === 'ledge', burn = e.move === 'burn'; this.put(slam ? [{ n: 't_snap', db: -3, rate: 0.8 + R() * 0.1 }, { n: 't_bone', db: -4, rate: 0.85 }, { n: 't_wet', db: -7, at: 0.03 }] : burn ? touch('fire', 'land', 2, R) : tight(thin(contact(c, R), busy > 3 ? 5 : 8)), { p: e.p, db: less, grip: this.gore }, true); if (!slam && !burn && e.move !== 'cast') this.put(tight(thin(severed(lost, R), busy > 3 ? 4 : 7)), { p: e.p, db: less, grip: this.gore });
     }
     // No head, no voice. The rest take turns.
     if (!lost.includes('head')) { if (this.few('die', 0.7)) this.voice(o, 'die', 1, 0.06); else if (R() < 0.5 && this.few('ache', 0.4)) this.put(cry(o.spawn.kind, 'pain', 0.5, R, 0.03), { p: e.p }); }
@@ -89,7 +95,7 @@ export class Fight {
       case 'evade': mix.clear(9, 0.3); mix.play('t_swish', { bus: 'blow', db: -4, rate: 0.36, wet: 1.8 }); mix.play('swing_2', { bus: 'blow', db: -8, rate: 0.6, wet: 1.4 }); return true;
       case 'broken': { const o = foe(e.target); mix.clear(8, 0.18); this.put(opened(kind(e.target), R), { p: e.p }); if (o) this.voice(o, 'pain', 1, 0.08); return true; }
       case 'slam': { if (foe(e.target)?.common && !this.few('slam', 0.07)) return true; const v = e.on === 'floor' ? Math.min(12, e.speed) : Math.min(12, e.speed * 0.8); mix.clear(6, 0.12); this.put(crash(kind(e.target), e.on === 'floor' ? 'ground' : e.on, v, R), { p: e.p }); return true; }
-      case 'finish': { const F = finisher(e.id, kind(e.target), R); this.fin = { id: e.id, foe: e.target, cues: F.cues.sort((a, b) => a.t - b.t), stops: F.stops, i: 0, stop: 0, rate: e.rate ?? 1 }; mix.clear(7, 0.5); return true; }
+      case 'finish': { const x = executionOf(e.id), F = x ? long(x, kind(e.target), R) : finisher(e.id, kind(e.target), R); this.fin = { id: e.id, foe: e.target, cues: F.cues.sort((a, b) => a.t - b.t), stops: F.stops, i: 0, stop: 0, rate: e.rate ?? 1 }; mix.clear(7, 0.5); return true; }
       case 'roar': mix.clear(16, 0.4); this.put(roar(R), { p: e.p }); this.put(cry('hero', 'strike', 1, R)); this.fear(s, 3, 0.3); return true;
       // Each step in is heard, by him and by them. Losing it is only a breath let go.
       case 'streak': if (e.n > e.was) { mix.clear(6, 0.25); this.put(step(e.tier, R)); this.fear(s, e.tier + 1, 0.35); } else if (e.was > 4 && P.state !== 'dead') mix.play('verb_off', { bus: 'sfx', db: -10, wet: 1.4 }); return true;

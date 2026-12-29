@@ -61,7 +61,7 @@ export class Rings {
     m.positionNode = Fn(() => {
       const q = positionGeometry.xy, to = cameraPosition.sub(place.xyz), side = normalize(vec3(to.z, 0, to.x.negate())), blast = state.y.lessThan(2.5);
       const wide = select(blast, place.w.mul(1.5), float(1.5)), high = select(blast, place.w.mul(2.2).add(4), float(7)), on = select(state.y.greaterThan(1.5), float(1), float(0));
-      return place.xyz.add(side.mul(q.x.mul(wide)).add(vec3(0, q.y.add(0.5).mul(high), 0)).mul(on));
+      return place.xyz.sub(/* behind whoever stands in it, so that he stays the dark shape in the light */ normalize(vec3(to.x, 0, to.z)).mul(select(blast, float(0), float(1.1)))).add(side.mul(q.x.mul(wide)).add(vec3(0, q.y.add(0.5).mul(high), 0)).mul(on));
     })();
     m.colorNode = Fn(() => {
       const x = uv().x.sub(0.5).mul(2).toVar(), y = uv().y.toVar(), clear = E.clear(), n = noise().sample(vec2(x.mul(0.22).add(seed), y.mul(0.35).sub(u.mul(1.6)))).r.toVar();

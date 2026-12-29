@@ -1,4 +1,4 @@
-import { FINISH, type FinishId } from '../../sim/combat/moves.ts';
+import { FINISH, QUICK, type FinishId } from '../../sim/combat/moves.ts';
 import type { EnemyKind, Lost } from '../../sim/types.ts';
 import type { Clip } from './dsp.ts';
 import type { Recipe } from './foley.ts';
@@ -73,7 +73,7 @@ export function air(by: Who, dmg: number, lead: number, rnd: () => number, arm?:
 }
 /** How far, in dB, and for how long everything else steps back, so that a heavy blow is alone for an instant. */
 export const room = (c: Contact) => { const w = c.kill ? Math.max(0.7, force(c.dmg)) : force(c.dmg); return c.react === 'flinch' && w < 0.25 && !c.kill ? { db: 2, sec: 0.06 } : { db: 3 + 7 * w, sec: 0.05 + (c.stop ?? 0.08 + 0.1 * w) }; };
-type Add = (n: string, db: number, o?: Partial<Layer>) => void;
+export type Add = (n: string, db: number, o?: Partial<Layer>) => void;
 export const layers = (rnd: () => number, f: (add: Add) => void) => { const out: Layer[] = []; f((n, db, o = {}) => out.push({ n, ...o, db: db + (rnd() - 0.5) * 2, rate: (o.rate ?? 1) * (0.96 + rnd() * 0.08) })); return out; };
 /** A foe's poise is gone: something in it gives, and it rings like a struck door. It has to be heard through anything, since it is what the player has been working for. */
 export const opened = (on: Who, rnd: () => number) => layers(rnd, add => { add('t_snap', 0, { rate: 0.75 }); add('t_great', IRON.has(on) ? 0 : -3, { rate: IRON.has(on) ? 0.46 : 0.62, wet: 1.8 }); add('t_ring', -10, { rate: 0.6, wet: 2 }); add('t_stone', -10, { at: 0.03, rate: 0.8 }); add('b_vast', 0); });
@@ -118,9 +118,10 @@ export function cry(who: Who, what: 'strike' | 'pain' | 'die' | 'fall', w: numbe
 
 /** One thing heard in a finisher. `t` is on the finisher's own clock, the one its two clips run on, which stands still at each stop. */
 export interface Cue { t: number; ls: Layer[]; /** Everything else steps back by this many dB for this many seconds. */ hush?: [number, number] }
+export interface Finisher { cues: Cue[]; stops: Layer[][] }
 /** A finisher as it is heard. `stops[i]` sounds with the i-th stop, the last of them the death; `cues` are the hands, cloth, breath and steel between.
  *  Just before the last blow the world draws its breath in, so that the heaviest sound in the game falls into silence. The marks are those of render/body/finishcuts.ts. */
-export function finisher(id: FinishId, on: Who, rnd: () => number): { cues: Cue[]; stops: Layer[][] } {
+export function finisher(id: FinishId, on: Who, rnd: () => number): Finisher {
   const F = FINISH[id], q = (t: number, f: (add: Add) => void, more: Layer[] = []): Cue => ({ t, ls: [...layers(rnd, f), ...more] }), sweep = (t: number, dmg: number): Cue => { const lead = Math.min(t, 0.26); return { t: t - lead, ls: air('hero', dmg, lead, rnd) }; };
   const cut = (more: Layer[] = []) => [...contact({ by: 'hero', on, react: 'stagger', dmg: 38 }, rnd).map(l => ({ ...l, db: l.db - 2 })), ...more, ...cry(on, 'pain', 1, rnd, 0.05)];
   /** The weight under every last blow. */
@@ -130,6 +131,9 @@ export function finisher(id: FinishId, on: Who, rnd: () => number): { cues: Cue[
   const falls = (t: number, v: number, what: 'ground' | 'wall' = 'ground'): Cue => ({ t, ls: crash(on, what, v, rnd).map(l => ({ ...l, db: l.db - 5 })) }), knees = (t: number) => q(t, add => { add('t_fall', -9, { rate: 1.15 }); add('b_low', -9); add('t_rattle', -17); });
   const breath = (t: number, w: number): Cue => ({ t, ls: cry('hero', 'strike', w, rnd) }), hush: Cue = { t: F.kill - 0.15, ls: [], hush: [14, 0.2] };
   switch (id) {
+    // The quick kills: a rush of cloth and steel, a grip or a cut to open him, and the end of him almost at once. Those that take something off crack; those that go through him tear.
+    case 'reap': case 'spit': case 'throat': case 'break': case 'skewer': case 'pass': case 'whirl': case 'hook': case 'pin': { const Q = QUICK[id], crack = Q.lost.length > 0 || id === 'break', first = F.stops[0].at; return { cues: [q(0, add => { add('t_leather', -9); add('t_swish', -13, { rate: 0.6 }); }), sweep(first, 34), { ...hush, t: Math.max(0, F.kill - 0.15) }, breath(Math.max(0, F.kill - 0.08), 0.7), ...(crack ? [] : [out(F.kill + 0.12)]), falls(F.kill + 0.5, 5)],
+      stops: F.stops.map((_, i) => i < F.stops.length - 1 ? cut() : crack ? end(add => { add('t_flesh', 1, { rate: 0.78 }); add('t_rip', 0, { rate: 0.95 }); add('t_bone', 1, { rate: 0.85 }); }) : thrust()) }; }
     // Across the hood; a hand on the shoulder; the blade in, and out.
     case 'front1': return { cues: [grip(0.02, -12), sweep(0.35, 34), grip(0.6), draw(0.8), hush, breath(0.98, 1), out(1.3), flick(1.44), falls(1.82, 6)], stops: [cut(), thrust()] };
     // A rising cut, right round, and the head-high answer.

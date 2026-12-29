@@ -60,5 +60,13 @@
 "shade/dazed": 9,
 "shade/watch": 9,
 "shade/folded": 9,
-"shade/pilgrim": 9
+"shade/pilgrim": 9,
+"umbra/sprint": 8,
+"umbra/rush": 8,
+"umbra/flee": 9,
+"hero/leap": 0,
+"hero/behind": 1,
+"umbra/charge": 0,
+"finish/scissors/hero": 7,
+"finish/scissors/foe": 7
 }

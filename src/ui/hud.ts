@@ -31,8 +31,12 @@ const HELD: Record<string, [string, string]> = {
 };
 /** What a foe is let go of. A shadow of a circle carries that circle's sin; the rest carry his own, by where he has come to. */
 const SIN: Record<string, string> = { wood: 'Despair', gate: 'Cowardice', limbo: 'Want of hope', lust: 'Lust', gluttony: 'Gluttony', avarice: 'Avarice', styx: 'Anger', dis: 'Pride', heresy: 'Heresy', violence: 'Violence', malebolge: 'Fraud', cocytus: 'Treachery', gym: 'Fear' };
+/** The killing streak, in the numerals that are cut over gates. */
+export const roman = (n: number) => { let s = ''; for (const [v, r] of [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']] as const) while (n >= v) { s += r; n -= v; } return s; };
+/** What each step of the streak is called. Ours, not Dante's. */
+const STEP = ['', 'Unbowed', 'Unsparing', 'Unstoppable'];
 /** Seconds each passing thing stays. */
-const HOLD = { sin: 3.2,  hint: 7, objective: 6, card: 7, saved: 2.6, idle: 3.5 };
+const HOLD = { word: 1.9, sin: 3.2,  hint: 7, objective: 6, card: 7, saved: 2.6, idle: 3.5 };
 
 /** Everything drawn over the game while it is being played. It shows itself when it has something to say and fades when it has not. */
 export class Hud {
@@ -42,14 +46,15 @@ export class Hud {
   /** Given by the game: where a foe is drawn, between ticks. */ seat: (id: string) => V3 | null = () => null;
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
-  private flame = new Flame(); private cues = new Cues(); private status; private life; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = [];
+  private flame = new Flame(); private cues = new Cues(); private status; private life; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = []; private toll; private count: HTMLElement; private blood: HTMLElement; private word: HTMLElement; private lesson; private taught = { seize: 0, use: 0 }; private near = ''; private won = 0;
   private named = new Set<string>();
-  private t = { sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
+  private t = { word: 0, sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root);
     this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.status.append(this.life); this.gifts = el('gifts', this.status); this.grace = art('grace', '<svg viewBox="0 0 220 5" preserveAspectRatio="none"><path class="bed" d="M2 2.500H218"/><path class="run" d="M2 2.500H218"/></svg>'); this.state = el('state', this.status);
-    this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held); this.sin = el('sin', root, { role: 'status' });
+    this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held); this.sin = el('sin', root, { role: 'status' }); this.lesson = el('lesson', root);
+    this.count = h('span', { class: 'cut' }); this.blood = h('span', { class: 'blood' }); this.word = h('p', {}); this.toll = el('toll', root, { 'aria-hidden': 'true' }); this.toll.append(h('div', { class: 'num' }, this.count, this.blood), h('i', { class: 'drip' }), this.word);
     this.obj = el('obj', root); this.obj.append(art('mark', LOZENGE)); this.objText = h('span'); this.obj.append(this.objText);
     this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), h('span', {}, 'Your place is kept'));
     this.card = el('card', root); this.death = el('death', root, { role: 'status' }); this.sub = el('sub', root, { 'aria-live': 'polite', 'aria-atomic': 'true' }); this.skip = el('skip', root); this.pick = el('pick', root); this.curtain = el('curtain', root); this.say = el('unseen', root, { 'aria-live': 'polite' });
@@ -65,6 +70,9 @@ export class Hud {
       case 'parry': this.flame.tug(); break;
       case 'guardbreak': this.ward.classList.remove('burst'); void this.ward.offsetWidth; this.ward.classList.add('burst'); break;
       case 'checkpoint': if (this.cards && (this.sim?.time ?? 0) > 1) { this.t.saved = HOLD.saved; this.say.textContent = 'Checkpoint'; } break;
+      case 'kill': if (this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
+      case 'streak': if (e.n > e.was && e.tier) { this.word.textContent = STEP[e.tier] ?? ''; this.t.word = HOLD.word; this.again(this.toll, 'step'); this.say.textContent = `${STEP[e.tier]}: ${e.n}`; } else if (e.n < e.was) { this.t.word = 0; if (e.n) this.strike(e.n); else this.again(this.toll, 'lost'); } break;
+      case 'grasp': if (e.element === 'foe') this.taught.seize++; break;
       case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || this.sim?.level.id || ''; this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
       // Its sin, and what has just opened it. Said once for each sin: the fight is behind the words.
       case 'answered': if (e.left <= 0 && !this.named.has(e.sin)) { this.named.add(e.sin); const S = SINS[e.sin]; this.sin.replaceChildren(h('p', { class: 'big' }, S.name), art('rule', rule()), h('p', {}, `Answered with ${S.virtue.toLowerCase()}`)); this.t.sin = HOLD.sin; } break;
@@ -78,6 +86,23 @@ export class Hud {
   /** Show a hint. `{jump}`, `{sprint}` and the other action names become the key or button in use. */
   tell(text: string, secs = HOLD.hint) {
     this.hint.replaceChildren(...text.split(/(\{\w+\})/).map(s => { const a = s.slice(1, -1) as ControlAction; if (!s.startsWith('{') || !ACTIONS.includes(a)) return document.createTextNode(s); return this.key(a, a); })); this.t.hint = secs;
+  }
+  private again(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
+  /** One more: the numeral is cut again, a little harder than it was. */
+  private strike(n: number) { const r = roman(n); this.count.textContent = this.blood.textContent = r; this.toll.style.setProperty('--n', String(r.length)); this.toll.classList.remove('lost'); this.again(this.toll, 'struck'); }
+  /** The count, and the blood that runs out of it while nobody dies. */
+  private streak(s: Sim, off: boolean) {
+    const S = s.player.streak, on = !off && S.n > 1; if (on) { const left = clamp(S.t / T.streak.hold, 0, 1); this.toll.style.setProperty('--left', left.toFixed(3)); this.toll.classList.toggle('ebb', left < 0.35); this.toll.dataset.tier = String(S.tier); if (this.count.textContent !== roman(S.n)) this.strike(S.n); }
+    this.on(this.toll, on); this.word.classList.toggle('on', on && this.t.word > 0);
+  }
+  /** Taught where it can be done, and only until it has been: the throat, the blade, the throw. */
+  private lessons(s: Sim, off: boolean) {
+    const P = s.player, H = P.hand, foe = H?.element === 'foe' && H.phase !== 'throw' ? s.enemies.find(e => e.id === H.foe) : null; let what = '';
+    if (!off && foe?.common) { if (this.taught.seize <= 4) what = 'use'; }
+    else if (!off && !H && this.taught.seize < 2 && (P.state === 'ground' || P.state === 'guard') && s.fight.many(3) > 0) { const f = { x: -Math.sin(P.yaw), z: -Math.cos(P.yaw) }; if (s.fight.live().some(e => { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z); return e.common && e.spawn.kind !== 'hound' && d < T.shield.reach && (x * f.x + z * f.z) / (d || 1) > 0.2; })) what = 'seize'; }
+    if (what) this.won = 0.9; else this.won -= 1 / 60; const show = what || (this.won > 0 && !off && this.near === 'seize' && !H ? 'seize' : '');
+    const key = show && `${show}|${this.label('hand')}|${this.label('attack')}`; if (key && this.memo.get(this.lesson) !== key) { this.memo.set(this.lesson, key); this.near = show; this.lesson.replaceChildren(...(show === 'use' ? [this.key('attack', 'Strike'), h('span', {}, 'Run him through'), h('em', {}, 'Let go'), this.key('hand', 'Hand'), h('span', {}, 'Throw him')] : [h('em', {}, 'Hold'), this.key('hand', 'Hand'), h('span', {}, 'Take him by the throat')])); }
+    this.on(this.lesson, !!show && !this.prompt.classList.contains('on'));
   }
   private key(a: ControlAction, or = '') { return h('kbd', {}, this.label(a) || or); }
   /** Black, with words on it if there is something to wait for. */
@@ -105,7 +130,7 @@ export class Hud {
     this.text(this.state, P.sink > 0.12 ? 'Sinking. Keep moving.' : P.cold >= c.sprint ? ['', 'Cold: you cannot run', 'Colder: you cannot run or strike', 'Freezing: you cannot run, strike or leap far'][stage] : '');
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
-    this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s);
+    this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.streak(s, dead || scene); this.lessons(s, dead || scene || t.hint > 0);
     this.cues.update(s, this.eye, this.label, dt, this.seat);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b)); } this.on(this.death, dead && this.cards);
@@ -132,8 +157,10 @@ export class Hud {
   }
 
   subtitle(l: Line | null) {
-    this.sub.replaceChildren(); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
+    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; el('txt', this.sub).append(h('span', {}, asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
   }
+  /** What Dante says over a foe: the English, small, and where it is written. */
+  verdict(v: { en: string; ref?: [number, number, number]; verse?: string } | null) { this.sub.replaceChildren(); this.sub.classList.toggle('verdict', !!v); if (!v) return; el('txt', this.sub).append(h('span', {}, asVerse({ who: '', text: v.en, ref: v.ref }))); el('ref', this.sub).textContent = v.ref ? cite(v.ref) : v.verse ?? ''; }
   private closePick() { this.leave?.(); this.leave = null; this.pick.replaceChildren(); this.pick.classList.remove('on'); this.choosing = false; }
   /** Asks, and waits. The answer's note, if it has one, is shown as the game goes on. */
   choose(c: Choice, done: (id: string) => void) {
