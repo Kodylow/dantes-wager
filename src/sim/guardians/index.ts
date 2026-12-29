@@ -8,6 +8,7 @@ import { Minotaur } from './minotaur.ts';
 import { Malebranche } from './malebranche.ts';
 import { Geryon } from './geryon.ts';
 import { Lucifer } from './lucifer.ts';
+import { Nimrod } from './nimrod.ts';
 export type * from './types.ts';
 
 function make(s: GuardianSpec): Guardian {
@@ -17,6 +18,7 @@ function make(s: GuardianSpec): Guardian {
     case 'malebranche': return new Malebranche(s);
     case 'geryon': return new Geryon(s);
     case 'lucifer': return new Lucifer(s);
+    case 'nimrod': return new Nimrod(s);
   }
 }
 const BTNS = ['jump', 'attack', 'parry', 'dodge', 'interact'] as const;
@@ -76,6 +78,10 @@ export class Guardians implements Host {
   /** Put every guardian's body in the world as it is now. */
   rebuild() { for (const id of this.bodies) this.world.remove(id); this.bodies.clear(); for (const s of this.all.flatMap(g => g.solids)) { this.world.add(s); this.bodies.add(s.id); } }
   strike(p: V3, r: number, dur: number, dmg: number) { this.falling.push({ p: { ...p }, t: dur, r, dmg }); this.sim.events.push({ t: 'warn', p: { ...p }, r, dur }); }
+  /** His own weight falls on his own people. */
+  crush(p: V3, r: number) { const s = this.sim; for (const e of s.enemies) if (e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 3 && hdist(e.p, p) < r) { const d = hdist(e.p, p) || 1; s.fight.slay(e, 'slam', e.hp, 'launch', { x: (e.p.x - p.x) / d, z: (e.p.z - p.z) / d }, 7); } }
+  /** Health worn away without a blow: wind, heat. It can kill. */
+  wear(d: number) { const P = this.player; if (P.state === 'dead') return; P.hp -= d * this.sim.ease; P.sinceHurt = Math.min(P.sinceHurt, 1); if (P.hp <= 0) this.kill(); }
   /** What was won from a guardian outlasts death, though the triggers that follow from it fire again. */
   flag(name: string) { this.flags.add(name); this.sim.fired.add(name); }
   has(name: string) { return this.sim.fired.has(name) || this.sim.seenScenes.has(name); }

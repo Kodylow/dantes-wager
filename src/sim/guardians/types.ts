@@ -40,7 +40,13 @@ export interface LuciferSpec extends Base {
   /** Reaching this after the turn ends it. */
   end: Zone;
 }
-export type GuardianSpec = CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The builder of Babel, risen from the well to the waist. Rules and measures: `nimrod/plan.ts`. */
+export interface NimrodSpec extends Base {
+  kind: 'nimrod';
+  /** Where his spine meets the floor of the court, and the way he faces: at yaw 0 he looks to +Z. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
@@ -84,6 +90,10 @@ export interface Host {
   rebuild(): void;
   /** Ring telegraph, then the blow lands: hurts the player inside unless they dodge. */
   strike(p: V3, r: number, dur: number, dmg: number): void;
+  /** Kills whoever of the level's foes stands within `r`: a guardian's weight spares nobody. */
+  crush(p: V3, r: number): void;
+  /** Wears health away without a blow. */
+  wear(dmg: number): void;
   flag(name: string): void;
   has(name: string): boolean;
   say(e: 'hint' | 'objective', text: string): void;
