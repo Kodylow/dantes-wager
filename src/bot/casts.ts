@@ -1,9 +1,15 @@
 import type { Sim } from '../sim/sim.ts';
 import type { Input } from '../sim/types.ts';
-import { C, type Out } from '../sim/arsenal/index.ts';
-import { fwd, hdist } from '../sim/math.ts';
+import { C, DOOM, type Out } from '../sim/arsenal/index.ts';
+import { fwd, hdist, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 
+/** When a crowd is close enough and grace has come, he calls down the wrath of God on it. A careful player waits for three of them, a slower one for four. */
+export function wrath(s: Sim, inp: Input, n: number, few: number): boolean {
+  const P = s.player; if (P.state !== 'ground' || !s.inCombat || s.rites.dooms.busy || s.arsenal.grace.have < DOOM.cost && P.wrath <= 0 || !s.rites.dooms.kind()) return false;
+  const near = s.fight.live().filter(e => e.state !== 'idle' && hdist(e.p, P.p) < 9 && Math.abs(e.p.y - P.p.y) < 2); if (near.length < few) return false;
+  const x = near.reduce((k, e) => k + e.p.x, 0) / near.length - P.p.x, z = near.reduce((k, e) => k + e.p.z, 0) / near.length - P.p.z; inp.look = yawOf(x, z); inp.judge = n % 2 === 0; inp.attack = inp.heavy = false; return true;
+}
 /** What a player does about things thrown, raised and spread: parry what flies, dodge what sweeps, step off what burns. `will`: does he see it in time? */
 export function ward(s: Sim, inp: Input, n: number, will: (key: string) => boolean): boolean {
   const P = s.player, tap = n % 2 === 0; if (P.state === 'dead') return false; let away: { x: number; z: number } | null = null, near = Infinity;

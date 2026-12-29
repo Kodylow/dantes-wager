@@ -15,6 +15,7 @@ import { prepare } from './render/assets/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
+import type { DoomKind, DoomPhase } from './sim/arsenal/index.ts';
 import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Audio } from './audio/audio.ts';
 import { Hud } from './ui/hud.ts';
@@ -32,6 +33,8 @@ class Slow {
   /** Share of normal speed for a frame of `dt` real seconds. */
   rate(dt: number, frozen: boolean) { if (frozen) return 1; this.t += dt; const u = this.t < this.hold ? clamp(this.t / 0.05, 0, 1) : 1 - clamp((this.t - this.hold) / this.out, 0, 1); return lerp(1, this.depth, u * u * (3 - 2 * u)); }
 }
+/** How deep and how long time drops as the wrath of God falls: long enough to see bodies hang in the air. */
+const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.28, 0.34] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.22, 0.34] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
@@ -66,6 +69,7 @@ export class Game {
   private tell(e: SimEvent) {
     const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
     if (e.t === 'kill') { const last = !s.inCombat; if (last || e.move === 'finish') this.slow.begin(last ? 0.22 : 0.35, last ? 0.42 : 0.2); }
+    else if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
     else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }

@@ -95,7 +95,7 @@ export class Dooms {
   private fire(d: Doom, f: { x: number; z: number }) {
     const s = this.s, F = DOOM.fire, m = 1.2 + d.t * F.speed; this.front(d, f, Math.min(d.len, m));
     for (const e of this.foes(d.met)) { const { on, off } = this.lane(d, f, e); if (on > d.r + 0.6 || on < d.r - 2.2 || Math.abs(off) > F.half || Math.abs(e.p.y - d.at.y) > 2.6 || !this.seen(d.from, e)) continue; d.met.push(e.id); const n = (s.rites.nature(e.id, 'fire') > 0 ? 1 : 0.4); this.hurl(e, F.dmg * n, f.x * F.out + f.z * off * 0.7, F.up + s.rand() * 2, f.z * F.out - f.x * off * 0.7); s.arsenal.cling(e.id, 'fire', 1); }
-    s.ground.ignite(d.at, 2.4); if (d.r >= d.phase * F.every + 2) { d.phase++; for (const o of [-3.4, 0, 3.4]) { const p = v(d.at.x + f.z * o, d.at.y, d.at.z - f.x * o); if (s.world.ground(p.x, p.z, p.y + 0.5, 0.05)) s.matter.spawn('fire', 0.75, v(p.x, p.y + 0.2, p.z), v(0, 0, 0), 'hero'); } }
+    s.ground.ignite(d.at, 2.4); if (d.r >= d.phase * F.every + 2) { d.phase++; for (const o of [-3.4, 0, 3.4]) { const p = v(d.at.x + f.z * o, d.at.y, d.at.z - f.x * o); if (s.world.ground(p.x, p.z, p.y + 0.5, 0.05)) s.matter.spawn('fire', 0.75, v(p.x, p.y + 0.2, p.z), v(0, 0, 0), 'wrath') /* it does not burn whoever called it */; } }
     if (m >= d.len) this.end(d);
   }
   /** A wave sweeps the hall and takes them with it, to the wall or the edge. */

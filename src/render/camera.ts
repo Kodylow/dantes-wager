@@ -163,6 +163,8 @@ export class Rail {
         const by = sim.enemies.find(o => o.id === e.by); if (!by) return e.t === 'hurt' ? go(0.4, null) : 0; const d = along(e.way ?? 'thrust', by.yaw);
         return e.t === 'hurt' ? go(Math.max(0.35, size(e.stop ?? 4) * 1.5), d) : e.t === 'parry' ? go(0.34, { x: -d.x, y: -d.y, z: -d.z }) : go(0.2, d);
       }
+      // The wrath of God is felt wherever it falls.
+      case 'doom': { const f = fwd(e.yaw), k = e.phase === 'let' ? 0.75 : e.phase === 'fall' ? 1 : e.phase === 'burst' ? 0.95 : 0; if (k) this.kick(k, e.kind === 'earth' ? { x: 0, y: e.phase === 'let' ? 1 : -1, z: 0 } : { x: f.x, y: -0.25, z: f.z }); return k; }
       case 'broken': return go(0.25, null);
       case 'strike': return go(0.35, { x: 0, y: -1, z: 0 });
       default: return 0;

@@ -129,7 +129,7 @@ export class Rites implements Keeper {
   /** A loose piece has reached a body. The numbers are those of the throw in take.ts, less for less of it. */
   private met(m: MatterEvent & { t: 'hit' }) {
     if (m.kind === 'steam') return; const s = this.s, k = m.kind, by = m.by ?? '';
-    if (m.lingers) { const hero = m.target === 'hero', d = (hero ? 2 : 3.2) * Math.min(1.4, Math.sqrt(m.mass)); if (hero) this.sear(d, by, k); else { const e = this.foe(m.target), n = this.nature(m.target, k); if (e && n > 0 && e.state !== 'held') s.fight.wear(e, d * n, 4 * n); } this.arsenal.cling(m.target, k, 0.22); return; }
+    if (m.lingers) { if (m.target === 'hero' && by === 'wrath') return; const hero = m.target === 'hero', d = (hero ? 2 : 3.2) * Math.min(1.4, Math.sqrt(m.mass)); if (hero) this.sear(d, by, k); else { const e = this.foe(m.target), n = this.nature(m.target, k); if (e && n > 0 && e.state !== 'held') s.fight.wear(e, d * n, 4 * n); } this.arsenal.cling(m.target, k, 0.22); return; }
     if (m.speed < 3.5) return; const c = GIVES[k].throw(Math.max(1, m.mass)), q = Math.min(1, m.mass) ** 0.7, cast: Cast = { ...c, dmg: c.dmg * q, poise: c.poise * q, push: c.push * q, react: q < 0.55 ? 'flinch' : c.react };
     if (m.target === 'hero') { const P = s.player, from = { x: P.p.x - m.dir.x, y: P.p.y, z: P.p.z - m.dir.z }; if (P.state === 'parry' && P.t <= s.parryWindow && Math.abs(angDiff(yawOf(-m.dir.x, -m.dir.z), P.yaw)) < T.block.arc) { s.parried(from); this.home(m); return; } }
     if (this.struck(m.target, { ...cast, dmg: m.target === 'hero' ? cast.dmg * 0.7 : cast.dmg }, by, m.dir, false, 'matter')) { this.arsenal.cling(m.target, k, c.charge * q); }
@@ -187,7 +187,7 @@ export class Rites implements Keeper {
   /** Call it down. In his own wrath it takes that instead of grace, and leaves him calm: the anger was never his to keep. */
   judge(): boolean {
     const s = this.s, P = s.player, kind = this.dooms.kind(), G = this.arsenal.grace; if (!kind || this.dooms.busy) return false; const rage = P.wrath > 0;
-    if (!rage && G.have < DOOM.cost) { s.emit({ t: 'unheard', p: { ...P.p } }); return false; } if (rage) { P.wrath = 0; P.ire = 40; } else G.have -= DOOM.cost;
+    if (!rage && G.have < DOOM.cost) { s.emit({ t: 'unheard', p: { ...P.p } }); return false; } if (rage) { P.wrath = 0; P.ire = 40; } else { G.have -= DOOM.cost; if (s.level.ire) P.ire = Math.max(P.ire, 50); /* it wakes him: this anger is righteous */ }
     const foe = P.hand?.element === 'foe' ? P.hand.foe : null; if (P.hand) { if (!foe) s.matter.split('hero', 0, 0, 0, 0); P.hand = null; }
     P.act = null; P.pain = null; if (P.state === 'air') { this.falling = true; P.vel.x *= 0.3; P.vel.z *= 0.3; P.vel.y = -20; P.plunge = true; return true; }
     const near = s.fight.foe(P.lock); P.yaw = near ? yawOf(near.p.x - P.p.x, near.p.z - P.p.z) : s.gaze; P.ask = { id: 'wrath', t: 0, let: false, kind, foe }; s.set('ask'); return true;
