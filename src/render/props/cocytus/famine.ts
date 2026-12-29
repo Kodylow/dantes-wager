@@ -1,7 +1,8 @@
-import { type Camera, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type PerspectiveCamera } from 'three/webgpu';
+import { Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import { abs, color, float, floor, fract, length, max, min, mix, mx_noise_float, positionLocal, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { MEW } from '../../../levels/cocytus/plan.ts';
-import scenes, { FAMINE } from '../../../story/cocytus.ts';
+import type { Tick } from '../types.ts';
+import { FAMINE } from '../../../story/cocytus.ts';
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** The prison of Famine (33.22–75). One room, one slit, one patch of light on a wall, and the shadows of five who sit in it.
  *  What happens is told by which shadows are still upright. Nothing else is ever shown. */
@@ -27,14 +28,11 @@ export function famine(): Group {
   const dx: N = u.x.mul(5.4).sub(1.1), dy: N = u.y.mul(5), door: N = smoothstep(0.01, -0.01, max(abs(dx).sub(0.55), abs(dy.sub(1)).sub(1))), plank: N = smoothstep(0, 0.05, fract(dx.mul(4.5))).mul(0.7).add(0.3).mul(mx_noise_float(vec3(dx.mul(14), dy.mul(1.2), 0)).mul(0.3).add(0.8)), bar: N = smoothstep(0.075, 0.055, min(abs(dy.sub(0.45)), abs(dy.sub(1.6)))).mul(0.5), under: N = smoothstep(0.05, 0.0, dy).mul(smoothstep(0.55, 0.45, abs(dx)));
   const back: N = mix(mix(color(0x0d1117), color(0x39424c), 0.35).mul(stones(5.4, 5)), mix(color(0x241d18), color(0x0c0d10), bar.mul(2)).mul(plank).mul(1.5), door);
   panel(5.4, 5, back.add(color(0xffd9a0).mul(under.mul(sill)).mul(2)).add(color(0xffd9a0).mul(smoothstep(0.6, 0, dy)).mul(smoothstep(1, 0.2, abs(dx))).mul(sill).mul(0.12)), 0, 2.5, 3, 0, Math.PI);
-  let cam: Camera | null = null; const eye = new Mesh(new PlaneGeometry(0.001, 0.001), new MeshBasicNodeMaterial()); eye.frustumCulled = false; eye.onBeforeRender = (_r, _s, c) => { if ((c as PerspectiveCamera).isPerspectiveCamera) cam = c; }; G.add(eye);
-  const shots = scenes.find(s => s.id === 'cocytus-ugolino')!.shots;
   // [shadows upright, light, where the patch has crept to]
   const state: Record<number, [number[], number, number]> = { [FAMINE.first]: [[1, 1, 1, 1, 1], 0.35, 0.3], [FAMINE.door]: [[1, 1, 1, 1, 1], 0.5, 0], [FAMINE.five]: [[1, 1, 1, 1, 1], 1, 0], [FAMINE.asks]: [[1, 1.18, 1, 1, 1], 0.95, 0.12], [FAMINE.silent]: [[0.94, 0.96, 0.97, 0.95, 0.94], 0.8, 0.5], [FAMINE.gaddo]: [[0.9, 0.9, 0.94, 0, 0.9], 0.75, 0.35], [FAMINE.three]: [[0, 0, 0.88, 0, 0], 0.62, 0.15], [FAMINE.empty]: [[0, 0, 0.4, 0, 0], 0.6, 0], [FAMINE.dark]: [[0, 0, 0.3, 0, 0], 0.5, 0] };
-  G.userData.tick = (time: number) => {
-    G.visible = true; if (!cam) return; const c = cam.position; if (Math.abs(c.x - MEW.x) > 30) return; sway.value = Math.sin(time * 0.7);
-    let bi = FAMINE.first, bu = 0, bd = 9; for (const k of Object.keys(state)) { const s = shots[+k], f = s.from, t = s.to ?? f, dx = t.x - f.x, dy = t.y - f.y, dz = t.z - f.z, w = Math.max(0, Math.min(1, ((c.x - f.x) * dx + (c.y - f.y) * dy + (c.z - f.z) * dz) / (dx * dx + dy * dy + dz * dz || 1))), d = Math.hypot(c.x - f.x - dx * w, c.y - f.y - dy * w, c.z - f.z - dz * w); if (d < bd) { bd = d; bi = +k; bu = w; } }
+  G.visible = false; G.userData.tick = ((time, _dt, _sim, scene) => {
+    G.visible = scene?.id === 'cocytus-ugolino' && scene.shot in state; if (!G.visible) return; const bi = scene!.shot, bu = scene!.u; sway.value = Math.sin(time * 0.7);
     const [k, l, x] = state[bi]; k.forEach((v, i) => { up[i].value = v; }); day.value = bi === FAMINE.dark ? l * (1 - bu) ** 2 : l; slide.value = x + (bu - 0.5) * 0.12; sill.value = bi === FAMINE.door ? (bu < 0.45 ? 1 : 0) : 0;
-  };
+  }) as Tick;
   return G;
 }

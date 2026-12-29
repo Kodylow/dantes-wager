@@ -19,19 +19,21 @@ export const yawAt = (a: number) => -a * rad;
 export const local = (a: number, x: number, r: number, y = 0): V3 => { const c = Math.cos(a * rad), s = Math.sin(a * rad); return v(x * c - r * s, y, x * s + r * c); };
 
 export type Matter = 'rock' | 'masonry' | 'ice' | 'drift' | 'unseen';
-/** Everything in this level is drawn by its own merged geometry, so solids carry skin 'none' and their matter lives here. */
+/** Everything in this level is drawn by its own merged geometry, so solids are hidden, and what they are drawn as lives here. */
 export const matter = new Map<string, Matter>();
+/** What each matter sounds like underfoot. */
+const SKIN: Record<Matter, string> = { rock: 'rock', masonry: 'masonry', ice: 'ice', drift: 'snow', unseen: 'flesh' };
 type O = { climb?: boolean; m?: Matter; h?: number };
 export class Ring extends Kit {
   /** Box placed on the ring: w along it, d across it, standing `h` tall under `top`. */
   arc(a: number, r: number, top: number, w: number, d: number, o: O = {}): Solid {
-    const p = polar(a, r), s = this.slab(p.x, top, p.z, w, d, o.h ?? 44 + top, { yaw: yawAt(a), climb: o.climb, skin: 'none' }); matter.set(s.id, o.m ?? 'rock'); return s;
+    const p = polar(a, r), s = this.slab(p.x, top, p.z, w, d, o.h ?? 44 + top, { yaw: yawAt(a), climb: o.climb, skin: SKIN[o.m ?? 'rock'] }); s.hidden = true; matter.set(s.id, o.m ?? 'rock'); return s;
   }
   /** Box in a giant's own frame, from x0..x1, r0..r1, y0..y1. */
   part(a: number, x0: number, x1: number, r0: number, r1: number, y0: number, y1: number, o: O = {}): Solid {
-    const p = local(a, (x0 + x1) / 2, (r0 + r1) / 2), s = this.slab(p.x, y1, p.z, x1 - x0, r1 - r0, y1 - y0, { yaw: yawAt(a), climb: o.climb, skin: 'none' }); matter.set(s.id, o.m ?? 'unseen'); return s;
+    const p = local(a, (x0 + x1) / 2, (r0 + r1) / 2), s = this.slab(p.x, y1, p.z, x1 - x0, r1 - r0, y1 - y0, { yaw: yawAt(a), climb: o.climb, skin: SKIN[o.m ?? 'unseen'] }); s.hidden = true; matter.set(s.id, o.m ?? 'unseen'); return s;
   }
-  box(x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}): Solid { const s = this.slab(x, top, z, w, d, h, { climb: o.climb, skin: 'none' }); matter.set(s.id, o.m ?? 'rock'); return s; }
+  box(x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}): Solid { const s = this.slab(x, top, z, w, d, h, { climb: o.climb, skin: SKIN[o.m ?? 'rock'] }); s.hidden = true; matter.set(s.id, o.m ?? 'rock'); return s; }
   /** A wall of ice along the ring that cannot be climbed. */
   ridge(a0: number, a1: number, r: number, h = 7) { const n = Math.max(1, Math.round((a1 - a0) * rad * r / 9)); for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * (a1 - a0) / n; this.arc(a, r, LAKE + h, (a1 - a0) / n * rad * r + 1.4, 3, { m: 'ice', h: h + 1 }); } }
   spoke(a: number, r0: number, r1: number, h = 7) { this.arc(a, (r0 + r1) / 2, LAKE + h, 3, r1 - r0, { m: 'ice', h: h + 1 }); }

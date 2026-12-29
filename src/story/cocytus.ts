@@ -55,8 +55,8 @@ const antaeus: Scene = {
     shot(7, A(-5.5, 99.5, 19), A(-4.6, 100, 17.4), A(0, 106.6, 1.4), A(0, 106.6, 1.4), { fov: 36, cast: onPalm(), line: say('Virgil', 31, 127, 128, 'Still in the world can he restore thy fame; Because he lives, and still expects long life,') }),
     shot(6, A(4.4, 109.6, 2.9), A(3.8, 109.2, 2.6), A(0, 106.4, 1.7), A(0, 106.3, 1.5), { fov: 40, cast: [cast('dante', A(1.8, 107.4, PALM.y), pV, 'stand', A(0.3, 106.5, PALM.y)), cast('virgil', pV, pD, 'embrace')], line: say('Virgil', 31, 134, 134, 'Draw nigh, that I may take thee;') }),
     shot(11, A(1.2, 108.4, 1.3), A(0.9, 108.2, 1.2), A(0, 98, 12), A(0, 101, 14), { fov: 66, line: say('Dante', 31, 139, 141, 'Such did Antaeus seem to me, who stood Watching to see him stoop, and then it was I could have wished to go some other way.') }),
-    shot(9, A(-34, 97, 2), A(-32, 96, -12), A(-6, 95, 4), A(-15, 93, -24), { fov: 50, line: say('Dante', 31, 142, 143, 'But lightly in the abyss, which swallows up Judas with Lucifer, he put us down;') }),
-    shot(7, { ...low, x: low.x + 3, y: L + 1.2, z: low.z + 3 }, { ...low, x: low.x + 2.6, y: L + 1.4, z: low.z + 2.6 }, A(-4, 96, -14), A(0, 95, 14), { fov: 64, cast: [cast('dante', low, brow), cast('virgil', { ...low, x: low.x - 1.2 }, brow)], line: say('Dante', 31, 145, 145, 'But, as a mast does in a ship, uprose.') }),
+    shot(9, A(-54, 72, -24), A(-46, 74, -29), A(-6, 97, 2), A(-14, 94, -20), { fov: 50, line: say('Dante', 31, 142, 143, 'But lightly in the abyss, which swallows up Judas with Lucifer, he put us down;') }),
+    shot(7, polar(SET_DOWN.a + 7, SET_DOWN.r - 6, L + 1.2), polar(SET_DOWN.a + 6, SET_DOWN.r - 5.5, L + 1), A(-10, 93, -22), A(-2, 95, 8), { fov: 62, cast: [cast('dante', low, brow), cast('virgil', { ...low, x: low.x - 1.2 }, brow)], line: say('Dante', 31, 145, 145, 'But, as a mast does in a ship, uprose.') }),
   ],
 };
 
@@ -76,7 +76,7 @@ const bocca: Scene = {
   shots: [
     shot(6, ice(BOCCA.a + 4, BOCCA.r - 1.8, 1.1), ice(BOCCA.a + 3.4, BOCCA.r - 1.6, 1), k0, k0, { fov: 40, cast: [cast('dante', kD, k0, 'kneel'), cast('virgil', kV, k0)], line: say('Bocca', 32, 79, 79, 'Why dost thou trample me?') }),
     shot(7, ice(BOCCA.a - 1.8, BOCCA.r + 0.2, 1.9), ice(BOCCA.a - 1.6, BOCCA.r + 0.2, 1.6), ice(BOCCA.a + 0.8, BOCCA.r + 0.3, 0.8), k0, { fov: 40, cast: [cast('dante', kD, k0, 'reach')], line: say('Dante', 32, 98, 99, 'It must needs be thou name thyself, Or not a hair remain upon thee here.') }),
-    shot(7, ice(BOCCA.a + 3, BOCCA.r + 1.4, 0.8), ice(BOCCA.a + 2.6, BOCCA.r + 1.2, 0.75), k0, k0, { fov: 32, cast: [cast('dante', kD, k0, 'kneel')], line: say('Bocca', 32, 100, 101, 'Though thou strip off my hair, I will not tell thee who I am, nor show thee,') }),
+    shot(7, ice(BOCCA.a - 1.4, BOCCA.r - 1.9, 0.8), ice(BOCCA.a - 1.2, BOCCA.r - 1.7, 0.75), k0, k0, { fov: 32, cast: [cast('dante', kD, k0, 'kneel')], line: say('Bocca', 32, 100, 101, 'Though thou strip off my hair, I will not tell thee who I am, nor show thee,') }),
     shot(5, ice(BOCCA.a + 12, BOCCA.r - 3, 2.2), ice(BOCCA.a + 11, BOCCA.r - 2.6, 2), ice(BOCCA.a + 1, BOCCA.r, 0.6), ice(BOCCA.a + 1, BOCCA.r, 0.6), { fov: 36, cast: [cast('dante', kD, k0, 'kneel'), cast('virgil', kV, k0)], line: say('Another in the ice', 32, 106, 106, 'What doth ail thee, Bocca?') }),
   ],
   choice: { prompt: 'Another traitor has given you his name.', options: [{ id: 'tell', text: 'Carry it up into the world', ire: 45, note: 'What Dante does (32.110–111).' }, { id: 'keep', text: 'Leave it under the ice', ire: 16, note: 'What Bocca asked for.' }] },
@@ -92,7 +92,7 @@ const ugolino: Scene = {
   shots: [
     shot(8, ice(HOLE.a - 7, HOLE.r + 1.6, 1.9), ice(HOLE.a - 6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', hD, h0), cast('virgil', hV, h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
     shot(8, ice(HOLE.a + 2.2, HOLE.r + 0.9, 0.75), ice(HOLE.a + 2, HOLE.r + 0.8, 0.8), h0, ice(HOLE.a - 0.6, HOLE.r, 0.5), { fov: 30, cast: [cast('dante', hD, h0)], line: say('Ugolino', 33, 4, 6, 'Thou wilt that I renew The desperate grief, which wrings my heart already To think of only, ere I speak of it;') }),
-    shot(7, ice(HOLE.a - 0.9, HOLE.r - 1.7, 1.2), ice(HOLE.a - 0.6, HOLE.r - 1.5, 1), h0, h0, { fov: 32, line: say('Ugolino', 33, 13, 14, 'Thou hast to know I was Count Ugolino, And this one was Ruggieri the Archbishop;') }),
+    shot(7, ice(HOLE.a + 1.7, HOLE.r - 2.2, 1.25), ice(HOLE.a + 1.4, HOLE.r - 2, 1.1), h0, h0, { fov: 34, line: say('Ugolino', 33, 13, 14, 'Thou hast to know I was Count Ugolino, And this one was Ruggieri the Archbishop;') }),
     shot(8, M(0.7, 1.2, 2.3), M(0.4, 1.4, 1.7), M(0, 3.9, -3), M(0, 4.1, -3), { fov: 44, line: say('Ugolino', 33, 22, 23, 'A narrow perforation in the mew, Which bears because of me the title of Famine,') }),
     shot(9, M(-1, 1.7, -1.6), M(-0.8, 1.6, -0.9), M(1.6, 0.9, 3), M(1.6, 0.9, 3), { fov: 40, line: say('Ugolino', 33, 46, 48, 'And I heard locking up the under door Of the horrible tower; whereat without a word I gazed into the faces of my sons.') }),
     shot(8, M(0.2, 1.5, 2.6), M(0.1, 1.5, 2.3), wall, wall, { fov: 46, line: say('Ugolino', 33, 49, 50, 'I wept not, I within so turned to stone; They wept;') }),
@@ -102,7 +102,7 @@ const ugolino: Scene = {
     shot(8, M(0.05, 1.6, 2.7), M(0, 1.6, 2.65), wall, wall, { fov: 46, line: say('Ugolino', 33, 71, 72, 'I saw the three fall, one by one, between The fifth day and the sixth;') }),
     shot(7, M(0, 2.6, 2.2), M(0, 2.8, 2.3), M(0, 0, -1), M(0, 0, -1), { fov: 48, line: say('Ugolino', 33, 74, 74, 'And three days called them after they were dead;') }),
     shot(7, M(0, 1.2, 2.5), M(0, 1.2, 2.45), M(0, 3.9, -3), M(0, 3.9, -3), { fov: 40, line: say('Ugolino', 33, 75, 75, 'Then hunger did what sorrow could not do.') }),
-    shot(6, ice(HOLE.a - 13, HOLE.r + 4, 3.4), ice(HOLE.a - 15, HOLE.r + 4.6, 4), h0, h0, { fov: 34, cast: [cast('dante', hD, h0), cast('virgil', hV, h0)] }),
+    shot(6, ice(HOLE.a + 9, HOLE.r + 5, 2.6), ice(HOLE.a + 11, HOLE.r + 5.6, 3.2), h0, h0, { fov: 34, cast: [cast('dante', hD, h0), cast('virgil', hV, h0)] }),
   ],
 };
 
@@ -112,7 +112,7 @@ const alberigo: Scene = {
   id: 'cocytus-alberigo', canto: 'Canto XXXIII', teach: { point: 'A traitor asks for one kindness, and is given a promise worded to deceive. The poem calls the refusal courtesy. Whether it was is left with you.', source: `Inferno 33.91–150; on cold as the image of evil, ${NARNIA}` },
   shots: [
     shot(7, ice(ALBERIGO.a + 9, ALBERIGO.r + 7, 2.6), ice(ALBERIGO.a + 7, ALBERIGO.r + 6, 2.2), ice(ALBERIGO.a - 6, ALBERIGO.r - 4, 1), ice(ALBERIGO.a - 6, ALBERIGO.r - 4, 1.2), { fov: 40, cast: [cast('dante', fD, mid), cast('virgil', fV, mid)], line: say('Dante', 33, 104, 104, 'My Master, who sets this in motion?') }),
-    shot(7, ice(ALBERIGO.a + 3, ALBERIGO.r + 5, 2), ice(ALBERIGO.a + 2, ALBERIGO.r + 4.4, 2), ice(262, 4, 4), mid, { fov: 38, cast: [cast('dante', fD, mid), cast('virgil', fV, mid, 'point')], line: say('Virgil', 33, 106, 107, 'Full soon shalt thou be where Thine eye shall answer make to thee of this,') }),
+    shot(7, ice(ALBERIGO.a - 1, ALBERIGO.r + 9.5, 1.7), ice(ALBERIGO.a - 1.4, ALBERIGO.r + 8.6, 1.6), ice(262, 4, 7), mid, { fov: 38, cast: [cast('dante', fD, mid), cast('virgil', fV, mid, 'point')], line: say('Virgil', 33, 106, 107, 'Full soon shalt thou be where Thine eye shall answer make to thee of this,') }),
     shot(9, ice(ALBERIGO.a + 2.6, ALBERIGO.r - 1.1, 1.3), ice(ALBERIGO.a + 2.2, ALBERIGO.r - 1, 1), f0, f0, { fov: 34, line: say('Alberigo', 33, 112, 114, 'Lift from mine eyes the rigid veils, that I May vent the sorrow which impregns my heart A little,') }),
     shot(8, ice(ALBERIGO.a + 3.4, ALBERIGO.r - 0.6, 0.5), ice(ALBERIGO.a + 3.2, ALBERIGO.r - 0.6, 0.55), ice(ALBERIGO.a - 1.6, ALBERIGO.r + 0.4, 1.1), ice(ALBERIGO.a - 1.6, ALBERIGO.r + 0.4, 1.1), { fov: 40, cast: [cast('dante', fD, f0, 'kneel')], line: say('Dante', 33, 116, 117, 'Say who thou wast; and if I free thee not, May I go to the bottom of the ice.') }),
     shot(8, ice(ALBERIGO.a - 0.4, ALBERIGO.r + 1.9, 1.6), ice(ALBERIGO.a - 0.4, ALBERIGO.r + 1.6, 1.4), f0, f0, { fov: 32, cast: [cast('dante', fD, f0, 'kneel')], line: say('Alberigo', 33, 125, 126, 'That oftentimes the soul descendeth here Sooner than Atropos in motion sets it.') }),

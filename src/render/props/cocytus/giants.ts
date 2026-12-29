@@ -1,15 +1,14 @@
-import { type BufferGeometry, type Camera, CatmullRomCurve3, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, type PerspectiveCamera, PlaneGeometry, Quaternion, TorusGeometry, TubeGeometry, Vector3 } from 'three/webgpu';
+import { type BufferGeometry, CatmullRomCurve3, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
 import { MeshBasicNodeMaterial, DoubleSide } from 'three/webgpu';
 import { smoothstep as ss, uv } from 'three/tsl';
-import type { Sim } from '../../../sim/sim.ts';
+import type { OnScreen, Tick } from '../types.ts';
 import type { V3 } from '../../../sim/types.ts';
 import { ANTAEUS, EPHIALTES, LAKE, local, NIMROD, PALM, polar, RIM, SET_DOWN, yawAt } from '../../../levels/cocytus/plan.ts';
-import antScenes, { STOOP } from '../../../story/cocytus.ts';
+import { STOOP } from '../../../story/cocytus.ts';
 import { add, block, cut, egg, fbm, type Field, join, limb, noise, type Part, skinField } from './sculpt.ts';
 import { giant, horn, iron } from './matter.ts';
 
 type P3 = [number, number, number];
-export type Tick = (time: number, dt: number, sim?: Sim) => void;
 const clamp = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
 /** Weathered hide: slow swells, then pits. */
 const hide = (f: Field, big = 0.16, fine = 0.06): Field => (x, y, z) => { const d = f(x, y, z); return d > 1.2 ? d : d + big * fbm(x * 0.5, y * 0.9, z * 0.5, 2) + fine * noise(x * 2.1, y * 2.6, z * 2.1); };
@@ -72,7 +71,7 @@ function nimrod(ticks: Tick[]) {
   g.add(chain([[[-5.6, 11.8, 2.4], [-3, 9.4, 4.8], [0, 6.6, 5], [3, 3.2, 4.4], [5, 0, 2.6]].map(p => new Vector3(...(p as P3)))], 0.5));
   const mouth = new Vector3(0, 16.7, 3.2), rest = new Vector3(-1.4, 5.4, 5.4); let k = 0;
   ticks.push((time, dt, sim) => {
-    const w = sim?.level.winds[0], t = sim?.time ?? time, period = w?.period ?? 6, on = w?.on ?? 2.6, ph = (t + (w?.phase ?? 0)) % period, want = ph < on || ph > period - 1.1 ? 1 : 0; // raised a full second before it sounds
+    const w = sim.level.winds[0], t = sim.time, period = w?.period ?? 6, on = w?.on ?? 2.6, ph = (t + (w?.phase ?? 0)) % period, want = ph < on || ph > period - 1.1 ? 1 : 0; // raised a full second before it sounds
     k += (want - k) * (1 - Math.exp(-dt * 5)); const m = rest.clone().lerp(mouth, ease(k)); hornMesh.position.copy(m); hornMesh.rotation.set(-0.25 * k + 0.7 * (1 - k), -0.15 + 0.7 * (1 - k), 0.1);
     const h = m.clone().add(new Vector3(-0.9, -1.3, 1.6)); arm.hand.position.copy(h); arm.reach(h); g.position.y = Math.sin(time * 0.6) * 0.08;
   });
@@ -96,7 +95,7 @@ function ephialtes(ticks: Tick[]) {
   const bound = chain([gyre(-1.2, 7, -5, 6.5, 0.5), gyre(2.3, 7.7, -4.6, 6.6, -0.5), gyre(6.6, 7, -4.2, 4.75, 0.5), gyre(8.3, 7.1, -4.2, 4.75, -0.45), gyre(11.2, 9.1, -4, 3.2, 0.55)]); g.add(bound);
   g.add(chain([[[19, -0.4, 7], [15.5, 0.5, 7.4], [12, 0.6, 7.2], [10, 0.4, 7.6], [7.6, 1.6, 6.6]], [[19, 5, 11], [13, 5.5, 7], [8, 8.4, 3]], [[-19, 4, 11], [-13, 5.2, 6], [-8.4, 8.4, 2]]].map(p => p.map(q => new Vector3(...(q as P3)))), 1.15));
   // "There never was an earthquake of such might" (31.106). Small, or feet would leave the stone.
-  ticks.push((time, _dt, sim) => { const on = sim ? sim.fired.has('quake') && !sim.fired.has('past') : true, b = Math.max(0, Math.sin(time * 1.55)) ** 10; h.rotation.set(0.05 + Math.sin(time * 0.5) * 0.02, on ? Math.sin(time * 31) * 0.04 * b : 0, on ? Math.sin(time * 23) * 0.05 * b : 0); const s = on ? b * 0.07 : 0; bound.position.set(Math.sin(time * 47) * s, Math.sin(time * 39) * s, 0); });
+  ticks.push((time, _dt, sim) => { const on = sim.fired.has('quake') && !sim.fired.has('past'), b = Math.max(0, Math.sin(time * 1.55)) ** 10; h.rotation.set(0.05 + Math.sin(time * 0.5) * 0.02, on ? Math.sin(time * 31) * 0.04 * b : 0, on ? Math.sin(time * 23) * 0.05 * b : 0); const s = on ? b * 0.07 : 0; bound.position.set(Math.sin(time * 47) * s, Math.sin(time * 39) * s, 0); });
   return g;
 }
 
@@ -107,25 +106,20 @@ const KEYS = [0, 0.2, 0.45, 0.72, 1], PATH = [HOME, new Vector3(-1, 2.4, 10.8), 
 const key = (u: number) => { let i = 0; while (i < KEYS.length - 2 && u > KEYS[i + 1]) i++; return { i, t: clamp((u - KEYS[i]) / (KEYS[i + 1] - KEYS[i])) }; };
 /** The palm's path in the world, for the moving solid that will carry the player. */
 export const palmAt = (u: number): V3 => { const p = new CatmullRomCurve3(PATH, false, 'centripetal').getPoint((key(u).i + key(u).t) / 4); return local(ANTAEUS.a, p.x, p.z + ANTAEUS.r, p.y); };
-function antaeus(ticks: Tick[], cam: () => Camera | null) {
+function antaeus(ticks: Tick[]) {
   const g = new Group(), waist = new Group(), core = new Group(); g.add(solid(legs()), waist); waist.add(core); core.position.y = 4;
   const head = new Group(), hm = solid(headOf('a', 41, 3.8)); head.position.y = 14; hm.position.y = -14; head.add(hm); core.add(solid(body('a', [...armDown(1), add(egg([0, 11, -3], [5, 3, 2]), 1)])), head);
   const arm = new Arm([0, 0, 0], [-0.9, 0.2, -0.5]); g.add(arm.root);
   const palm = solid(once('palm', () => skinField(hide(join([add(block([0, -0.85, 0], [3.35, 0.85, 3.3], 0.75)), add(limb([-4.6, -0.9, 0], [-2.8, -0.9, 0], 1.05, 1.5), 1.2), add(egg([-1.6, -0.7, 2.7], [1.9, 0.95, 1.3]), 0.6), add(limb([-1.7, -0.4, 3.2], [0.6, -0.1, 4.9], 0.95, 0.72), 0.7), add(limb([0.6, -0.1, 4.9], [2.3, 0.6, 5.3], 0.72, 0.5), 0.3), cut(limb([-2, 0.35, 1.6], [2.4, 0.35, 2.2], 0.36, 0.2), 0.3), cut(limb([-2.2, 0.4, -0.8], [2.8, 0.36, 0.2], 0.4, 0.22), 0.3)]), 0.05, 0.03), [-6, -3, -4.4], [4.4, 1.6, 6.4], 0.19, 0.8)));
   const finger = once('finger', () => skinField(hide(join([add(limb([0, 0, 0], [2.3, 0, 0], 0.78, 0.7)), add(limb([2.3, 0, 0], [3.9, 0.85, 0], 0.7, 0.62), 0.25), add(limb([3.9, 0.85, 0], [4.7, 1.9, 0], 0.62, 0.45), 0.25), add(egg([2.3, 0.05, 0], [0.8, 0.8, 0.8]), 0.2)]), 0.04, 0.03), [-1.2, -1.4, -1.2], [5.8, 3, 1.2], 0.17, 0.6));
   const fingers = [-2.5, -0.85, 0.85, 2.45].map((z, i) => { const f = solid(finger); f.position.set(2.9, -0.8, z); f.scale.setScalar([0.8, 0.95, 1, 0.93][i]); f.rotation.y = -z * 0.045; return f; }); arm.hand.add(palm, ...fingers);
-  const curve = new CatmullRomCurve3(PATH, false, 'centripetal'), scene = antScenes.find(s => s.id === 'cocytus-antaeus')!; let live = 0;
-  /** While a scene plays, the pose is read back from where the camera is on its rail, so cuts and skips always match. */
-  const cue = (): { u: number; curl: number } | null => {
-    const c = cam() as PerspectiveCamera | null; if (!c) return null; const p = new Vector3(), a = new Vector3(), b = new Vector3(); c.getWorldPosition(p);
-    for (let i = 0; i < scene.shots.length; i++) { const s = scene.shots[i]; a.copy(s.from as Vector3); b.copy((s.to ?? s.from) as Vector3); const d = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(d) / Math.max(1e-6, d.lengthSq())); if (p.distanceTo(a.addScaledVector(d, t)) > 0.5) continue; return i === STOOP.lean ? { u: t * 0.2, curl: 0.6 } : i === STOOP.lower ? { u: 0.24 + t * 0.7, curl: 0.6 } : i === STOOP.rise ? { u: 0.86 * (1 - t), curl: 0.1 } : { u: 0, curl: i === 2 ? t * 0.6 : 0 }; }
-    return null;
-  };
+  const curve = new CatmullRomCurve3(PATH, false, 'centripetal');
+  const cue = ({ shot, u }: OnScreen) => shot === STOOP.lean ? { u: ease(u) * 0.2, curl: 0.6 } : shot === STOOP.lower ? { u: 0.24 + ease(u) * 0.76, curl: 0.6 } : shot === STOOP.rise ? { u: 0.92 * (1 - ease(u)), curl: 0.1 } : { u: 0, curl: shot === 2 ? u * 0.6 : 0 };
   const lerp3 = (u: number) => { const { i, t } = key(u), e = ease(t) * 0.5 + t * 0.5; return POSE[i].map((v, j) => v + (POSE[i + 1][j] - v) * e); };
-  ticks.push((time, dt, sim) => {
-    const solidHand = sim?.world && sim.level.solids.find(s => s.id === 'antaeus-hand'); let c = !sim || sim.cutscene === 'cocytus-antaeus' ? cue() : null;
+  ticks.push((time, _dt, sim, scene) => {
+    const solidHand = sim.level.solids.find(s => s.id === 'antaeus-hand'); let c: { u: number; curl: number } | null = scene?.id === 'cocytus-antaeus' ? cue(scene) : null;
     if (!c && solidHand) { const y = solidHand.c.y + solidHand.h.y, u = y > 0 ? 0 : clamp((PALM.y - y) / (PALM.y - LAKE - 0.5)); c = { u: u <= 0 ? 0 : 0.3 + 0.7 * u, curl: 0.35 }; }
-    live = c?.u ?? 0; const { i, t } = key(live), pose = lerp3(live), hand = curve.getPoint((i + t) / 4), breath = Math.sin(time * 0.55);
+    const live = c?.u ?? 0, { i, t } = key(live), pose = lerp3(live), hand = curve.getPoint((i + t) / 4), breath = Math.sin(time * 0.55);
     waist.position.y = -4 + pose[2]; waist.rotation.set(pose[0] + breath * 0.008, 0, pose[1], 'ZXY'); head.rotation.set(0.2 + (live < 0.3 ? 0.12 : -0.3), -0.12 + breath * 0.02, live > 0.3 ? -0.5 : 0);
     waist.updateMatrix(); const s = new Vector3(-6.4, 15, 0.4).applyMatrix4(waist.matrix); arm.hand.position.copy(hand); arm.reach(hand.clone().add(new Vector3(-4.7, -0.8, 0)), s);
     const curl = c?.curl ?? 0; fingers.forEach((f, j) => { f.rotation.z = 0.1 + curl * (1 + j * 0.06) + breath * 0.012; });
@@ -145,16 +139,15 @@ function breath(ticks: Tick[]) {
   const mat = new MeshBasicNodeMaterial(); mat.transparent = true; mat.depthWrite = false; mat.side = DoubleSide; mat.color = new Color(0x9fb8c8); mat.opacityNode = ss(0, 0.5, uv().x).mul(ss(1, 0.7, uv().x)).mul(ss(0, 0.5, uv().y)).mul(ss(1, 0.5, uv().y)).mul(0.22);
   const N = 90, m = new InstancedMesh(new PlaneGeometry(5.5, 0.22), mat, N); m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; const o = new Matrix4(), q = new Quaternion(); let k = 0;
   ticks.push((time, dt, sim) => {
-    const w = sim?.level.winds[0], ph = ((sim?.time ?? time) + (w?.phase ?? 0)) % (w?.period ?? 6); k += ((ph < (w?.on ?? 2.6) ? 1 : 0) - k) * (1 - Math.exp(-dt * 7)); m.visible = k > 0.02; if (!m.visible) return;
+    const w = sim.level.winds[0], ph = (sim.time + (w?.phase ?? 0)) % (w?.period ?? 6); k += ((ph < (w?.on ?? 2.6) ? 1 : 0) - k) * (1 - Math.exp(-dt * 7)); m.visible = k > 0.02; if (!m.visible) return;
     for (let i = 0; i < N; i++) { const h = (i * 0.618034) % 1, h2 = (i * 0.7548) % 1, a = 6 + ((h + time * (0.38 + h2 * 0.2)) % 1) * 25, p = polar(a, RIM - 1 + h2 * 13, 0.4 + ((i * 0.43) % 1) * 7); q.setFromEuler(new Euler(h * 0.6, yawAt(a), 0)); m.setMatrixAt(i, o.compose(p as Vector3, q, new Vector3(k, 1, 1))); } m.instanceMatrix.needsUpdate = true;
   });
   return m;
 }
 
 export function giants(): Group {
-  const all = new Group(), ticks: Tick[] = []; let cam: Camera | null = null;
+  const all = new Group(), ticks: Tick[] = [];
   const place = (o: Group, g: { a: number; r: number }) => { const p = polar(g.a, g.r), w = new Group(); w.position.set(p.x, 0, p.z); w.rotation.y = yawAt(g.a); w.add(o); all.add(w); };
-  place(nimrod(ticks), NIMROD); place(ephialtes(ticks), EPHIALTES); place(antaeus(ticks, () => cam), ANTAEUS); all.add(crowd(), breath(ticks));
-  const eye = new Mesh(new TorusGeometry(0.001, 0.0005, 3, 3), giant); eye.frustumCulled = false; eye.onBeforeRender = (_r, _s, c) => { if ((c as PerspectiveCamera).isPerspectiveCamera) cam = c; }; all.add(eye);
-  all.userData.tick = ((t, dt, sim) => { for (const f of ticks) f(t, dt, sim); }) as Tick; return all;
+  place(nimrod(ticks), NIMROD); place(ephialtes(ticks), EPHIALTES); place(antaeus(ticks), ANTAEUS); all.add(crowd(), breath(ticks));
+  all.userData.tick = ((t, dt, sim, scene) => { for (const f of ticks) f(t, dt, sim, scene); }) as Tick; return all;
 }

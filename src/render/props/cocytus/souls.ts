@@ -24,7 +24,7 @@ const mesh = (g: BufferGeometry, m: Material = shade) => { const o = new Mesh(g,
 const set = (o: Mesh, a: number, r: number, y: number, yaw = 0, pitch = 0, roll = 0, s = 1) => { const p = polar(a, r, LAKE + y); o.position.set(p.x, p.y, p.z); o.rotation.set(pitch, yaw, roll, 'YXZ'); o.scale.setScalar(s); return o; };
 
 export function souls(): Group {
-  const G = new Group(), rand = rng(3133), kinds = [figure({ bow: 0.85, hair: 9, seed: 1, arms: 'cross' }), figure({ bow: 0.6, hair: 0, seed: 2, arms: 'down' }), figure({ bow: 0.15, hair: 7, seed: 3, arms: 'wide' })], coarse = kinds.map((f, i) => cast(`c${i}`, f, 0.05));
+  const G = new Group(), rand = rng(3133), kinds = [figure({ bow: 0.85, hair: 9, seed: 1, arms: 'cross' }), figure({ bow: 0.6, hair: 0, seed: 2, arms: 'down' }), figure({ bow: 0.15, hair: 7, seed: 3, arms: 'wide' })], coarse = kinds.map((f, i) => cast(`c${i}`, f, 0.072));
   const put = new Map<string, Matrix4[]>(), stone = level.solids.filter(s => matter.get(s.id) === 'ice' || matter.get(s.id) === 'rock');
   const inside = (x: number, z: number) => stone.some(s => { const dx = x - s.c.x, dz = z - s.c.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw); return Math.abs(dx * c - dz * n) < s.h.x + 0.5 && Math.abs(dx * n + dz * c) < s.h.z + 0.5; });
   const drop = (zone: string, k: number, x: number, y: number, z: number, e: Euler, s: number) => { const id = `${zone}:${k}`; (put.get(id) ?? put.set(id, []).get(id)!).push(new Matrix4().compose(new Vector3(x, LAKE + y, z), new Quaternion().setFromEuler(e), new Vector3(s, s, s))); };

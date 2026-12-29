@@ -78,7 +78,8 @@ for (const g of [NIMROD, EPHIALTES, ANTAEUS]) k.arc(g.a, g.r, L + 7, 17, 15, { h
 for (let a = 112; a < 356; a += 8) k.arc(a, 118, a % 24 ? 0 : 3, 18, 16);
 
 // ---- 7. Caina: look how thou steppest (32.19) -----------------------------------------------------------------------
-k.box(0, L, 0, 118, 118, 6, { m: 'unseen' }); for (let a = 0; a < 360; a += 12) k.arc(a, 83, L, 24, 58, { m: 'unseen', h: 6 });
+const sheet = [k.box(0, L, 0, 118, 118, 6, { m: 'unseen' })]; for (let a = 0; a < 360; a += 12) sheet.push(k.arc(a, 83, L, 24, 58, { m: 'unseen', h: 6 }));
+for (const s of sheet) s.skin = 'ice';
 k.spoke(80, 78, 112, 9); k.ridge(80, 168, 79); k.spoke(184, 77, 112, 9);
 export const heads: { a: number; r: number }[] = [];
 const head = (a: number, r: number) => { heads.push({ a, r }); k.arc(a, r, L + 0.8, 0.55, 0.55, { m: 'unseen', h: 1 }); };
