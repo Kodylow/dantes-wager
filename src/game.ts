@@ -14,7 +14,7 @@ import type { Level } from './sim/types.ts';
 import { prepare } from './render/assets/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
-import { makeEnemy, makePlayer, type Rig } from './render/characters.ts';
+import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Audio } from './audio/audio.ts';
 import { Hud } from './ui/hud.ts';
 import { Controls } from './ui/input.ts';
@@ -51,7 +51,7 @@ export class Game {
     this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim, this.r); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
     this.stage.renderer = this.r;
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
-    for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
+    for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind, e.id); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
     this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (l.id !== 'gym') localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
@@ -83,6 +83,7 @@ export class Game {
     this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
     const held = this.paused || !s.cutscene && s.hitstop > 0; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    foretell((s.fight as { omen?: { id: string; in: number } | null }).omen);
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;

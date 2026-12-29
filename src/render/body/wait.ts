@@ -1,10 +1,7 @@
 import type { Enemy } from '../../sim/sim.ts';
-import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { clamp, ease, mix, pose, type Key, type Stance } from './anim.ts';
 import { UMB } from './foecuts.ts';
-import { DUEL, HERO } from './scene.ts';
-import { angDiff } from '../../sim/math.ts';
-import { T } from '../../sim/tuning.ts';
+import { DUEL } from './scene.ts';
 import type { Pose } from './skel.ts';
 
 /** How an umbra waits. A ring of them must look like so many swordsmen, not one of them six times: each has a guard, a foot forward, a clock and a temper of its own, and the one that is about to come is plain before it lifts its blade. */
@@ -27,18 +24,12 @@ export const GUARDS: Guard[] = [
 const CALL = G({ y: 0.68, pr: [-0.32, -0.5, 0], ch: [-0.34, -0.34, 0.04], hd: [0.56, 0.78, 0], L: [-0.1, 1.38, -0.52], R: [0.5, 1.3, 0.16], b: [0.3, 0.5, 0.8], curl: [0.25, 1], sw: [0.1, 0.7] }, [-0.18, -0.42, 0.1], [0.22, 0.36, -0.8], [0, 0, 0]);
 const KEYS = GUARDS.map(g => pose(g.k)), CALLED = pose(CALL.k); let born = 0;
 
-/** Every waking foe says once a frame how near its turn is, by the rule the sim chooses by: how close, how long since it last struck, whether it stands in the inner ring. */
-export function claim(e: Enemy, d: number) {
-  const C = DUEL.calling, last = e.last ?? 0; if (last > C.last) C.last = last; if (e.act) { const m = movesOf(e)[e.act.id]; if (m && e.act.t < (m.hits[m.hits.length - 1]?.to ?? m.casts?.[m.casts.length - 1]?.at ?? m.open)) C.busy = true; return; }
-  if (e.state !== 'chase' && e.state !== 'circle') return; if (d > (e.rank > 1 ? 6.7 : 4.8) || Math.abs(angDiff(Math.atan2(-(e.p.x - HERO.x), -(e.p.z - HERO.z)), HERO.yaw)) > T.rhythm.view) return; const k = d * 0.3 + Math.max(-8, last - DUEL.call.last) + (e.rank > 1 ? 4 : 0); if (k < C.k) { C.k = k; C.id = e.id; }
-}
 export class Wait {
   /** 0 to 1: how plainly it shows that its turn has come. */ call = 0;
   private n = born++; private g = this.n % GUARDS.length; private was = this.g; private turn = 1; private t = this.n * 2.39; private next = 1.5 + (this.n * 1.618) % 2.6; private feint = 9; private hold = 5 + (this.n * 2.618) % 5; private st: Stance = { l: [0, 0, 0], r: [0, 0, 0] };
   /** Writes the guard into `o` and gives back where the feet belong. `d`: metres to the hero. */
   show(o: Pose, e: Enemy, dt: number, d: number, sp: number): Stance {
-    // While another's blow is on its way the next one is already half gathered, since they often come in twos.
-    const next = d < 7.5 && DUEL.call.id === e.id, called = d < 7.5 && !!e.eager || next && !DUEL.call.busy && DUEL.lull <= 0; this.call += ((called ? 1 : next && DUEL.call.busy ? 0.6 : 0) - this.call) * (1 - Math.exp(-dt * (called ? 9 : 5))); this.t += dt * mix(1, 1.5, this.n * 0.618 % 1); this.feint += dt; const c = ease(this.call);
+    const called = DUEL.omen?.id === e.id, near = d < 7.5 && !!e.eager; this.call += ((called ? 1 : near ? 0.5 : 0) - this.call) * (1 - Math.exp(-dt * (called ? 14 : 6))); this.t += dt * mix(1, 1.5, this.n * 0.618 % 1); this.feint += dt; const c = ease(this.call);
     if (!called) { if ((this.next -= dt) < 0 && sp < 1.4) { this.feint = 0; this.next = 1.9 + (this.t * 7.3) % 3.2; } if ((this.hold -= dt) < 0 && this.feint > 0.6) { this.hold = 6 + (this.t * 3.7) % 5; this.was = this.g; this.g = (this.g + 1 + this.n % 3) % GUARDS.length; this.turn = 0; } }
     this.turn = Math.min(1, this.turn + dt / 0.55); const u = ease(this.turn), a = KEYS[this.was], b = KEYS[this.g], A = GUARDS[u < 0.4 ? this.was : this.g], J = GUARDS[this.g].jab; for (let i = 0; i < o.length; i++) o[i] = mix(mix(a[i], b[i], u), CALLED[i], c);
     // Weight goes from foot to foot, the point draws small circles, nothing on it is ever quite still. The one that is called stops all that.
