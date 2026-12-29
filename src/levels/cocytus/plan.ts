@@ -11,7 +11,7 @@ export const HOLE = { a: 243, r: 66 }, ALBERIGO = { a: 274, r: 33 }, BOCCA = { a
 /** What beats the air at the centre. `a` is the way it faces. */
 export const CAUSE = { a: 262 };
 /** The way the palm goes, as points in Antaeus' own frame (x, height, r): up off the rim, then out over the dark. */
-export const STOOP_PATH: [number, number, number][] = [[-1, 2.4, 105.8], [-10, 0.6, 103.6]];
+export const STOOP_PATH: [number, number, number][] = [[-1, 2.4, 105.8], [-12, 0.6, 103.4]];
 /** The prison of Famine, built far outside the well where only the camera goes. */
 export const MEW = v(900, 0, 0);
 const rad = Math.PI / 180;

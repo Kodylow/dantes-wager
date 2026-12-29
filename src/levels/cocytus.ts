@@ -52,7 +52,7 @@ k.part(E, -6, 6, 103, 109.4, 0, 9.4, { climb: true }); eph(-3.8, 108.7, 9.4, 'cl
 eph(4.2, 108.7, 9.4);
 k.part(E, -7.5, 7.5, 102, 107.8, 4, 13.2, { climb: true }); eph(4.6, 107, 13.2, 'climb');       // his shoulders
 eph(0, 107, 13.2); eph(-6.2, 105.4, 13.2);
-k.part(E, -1.7, 1.7, 102, 105.9, 13, 19.4, { climb: true }); k.part(E, -1.25, 1.25, 102.4, 104.9, 19, 20.5);                                   // his head: the hard climb
+k.part(E, -2.3, 2.3, 102, 106.2, 13, 19.4, { climb: true }); k.part(E, -1.25, 1.25, 102.4, 104.9, 19, 20.5);                                   // his head: the hard climb
 k.arc(55, 126, L - 5, 40, 26, { h: 8 }); k.arc(55, 137, 11, 44, 8); k.arc(23, 128, L - 5, 46, 20, { h: 8 }); k.arc(22, 135, 11, 44, 8);
 const drift2 = local(E, -23.6, MID, 0.9);
 k.arc(67.6, 117, 0, 13, 14); k.part(E, -27, -20.4, 111.6, 117.6, 0, 0.9, { m: 'drift' }); k.go('leap', drift2.x, 0.9, drift2.z);
@@ -131,7 +131,7 @@ k.part(CAUSE.a, -10, 10, -8, 9.5, L - 2, L + 40); for (const s of [-1, 1]) k.par
 const low = zone(0, L + 0.8, 0, 236, 3.6, 236);
 k.cold(low, [], { id: 'caina', secs: 34, max: 0.5, off: true }); k.cold(low, [], { id: 'antenora', secs: 40, max: 0.79, off: true });
 const out = polar(275, 1), gust = polar(262, 24);
-const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x5f7488, accent: 0x141d26, weather: 'snow' };
+const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x7590a8, accent: 0x141d26, weather: 'snow', sun: 4.3 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
 for (const kind of ['heaven', 'terrain', 'giants', 'souls', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {

@@ -89,7 +89,7 @@ function ephialtes(ticks: Tick[]) {
     cut(limb([0, 12.6, r(108)], [0, 9.4, r(108)], 0.4), 0.7),
   ];
   g.add(solid(once('eph', () => skinField(hide(join(parts), 0.13, 0.06), [-10.4, -11, -6.5], [10.4, 16, 8.4], 0.3))), solid(legs()));
-  const h = solid(headOf('e', 17, 3.2)); h.position.set(0, -0.2, -1.4); g.add(h);
+  const h = solid(headOf('e', 17, 1.7)); h.position.set(0, -0.2, -1.4); g.add(h);
   // "about with chains, that held him so begirt … as far as the fifth gyre" (31.88–90): five turns, each a handhold.
   const gyre = (y: number, hx: number, z0: number, z1: number, tilt: number) => { const p: Vector3[] = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2); p.push(new Vector3(c * q * hx, y + c * tilt, (z0 + z1) / 2 + s * q * (z1 - z0) / 2)); } return p; };
   const bound = chain([gyre(-1.2, 7, -5, 6.5, 0.5), gyre(2.3, 7.7, -4.6, 6.6, -0.5), gyre(7, 7, -4.2, 4.5, 0.35), gyre(8.4, 7.1, -4.2, 4.5, -0.35), gyre(11.2, 9.1, -4, 3.2, 0.55)]); g.add(bound);
@@ -102,7 +102,7 @@ function ephialtes(ticks: Tick[]) {
 // ---- Antaeus: the leaning tower -------------------------------------------------------------------------------------------
 const toLocal = (p: V3): Vector3 => { const c = Math.cos(ANTAEUS.a * Math.PI / 180), s = Math.sin(ANTAEUS.a * Math.PI / 180); return new Vector3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c - ANTAEUS.r); };
 const HOME = toLocal(polar(PALM.a, PALM.r, PALM.y)), DOWN = toLocal(polar(SET_DOWN.a, SET_DOWN.r, LAKE + 0.4));
-const PATH = [HOME, ...STOOP_PATH.map(([x, y, r]) => new Vector3(x, y, r - ANTAEUS.r)), DOWN], POSE = [[0.05, 0, 0], [0.62, 0.1, 0], [0.5, 0.62, -2], [0.2, 1.42, -9.5]];
+const PATH = [HOME, ...STOOP_PATH.map(([x, y, r]) => new Vector3(x, y, r - ANTAEUS.r)), DOWN], POSE = [[0.05, 0, 0], [0.5, 0.05, 0], [0.12, 0.5, -2], [0.12, 1.42, -9.5]];
 /** How far along the stoop a hand is, as leg and fraction. */
 const along = (p: Vector3): number => { let best = 0, near = Infinity; for (let i = 0; i < PATH.length - 1; i++) { const d = PATH[i + 1].clone().sub(PATH[i]), t = clamp(p.clone().sub(PATH[i]).dot(d) / d.lengthSq()), m = PATH[i].clone().addScaledVector(d, t).distanceTo(p); if (m < near) { near = m; best = i + t; } } return best; };
 function antaeus(ticks: Tick[]) {
