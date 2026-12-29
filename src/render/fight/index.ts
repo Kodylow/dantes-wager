@@ -10,6 +10,8 @@ import type { Env } from '../fx/env.ts';
 import type { Particles } from '../fx/particles.ts';
 import { Bog } from './bog.ts';
 import { Plume } from './plume.ts';
+import { Vise } from './vise.ts';
+import { Globe } from './globe.ts';
 import { Blades } from './blades.ts';
 import { executionOf } from '../../sim/combat/executions.ts';
 import { SHOW } from './execution.ts';
@@ -37,12 +39,12 @@ const PEACE: RGB = [1, 0.8, 0.52], ASHES: RGB = [0.5, 0.46, 0.4], REST = 2.6;
 /** Every effect of a fight. Reads the sim's state and events, never writes. Ten draws at most, all pooled and warmed as the level loads. */
 export class Fight {
   meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private spot = new Vector3(); private tone = new Color(); private glow = 0; private fade = 1; private warm = 3;
-  private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private bog = new Bog(); private plume: Plume; private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private next = ''; private rose = 0;
+  private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private bog = new Bog(); private plume: Plume; private vise: Vise; private globe: Globe; private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private next = ''; private rose = 0;
   private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private bow: V3 = { x: 0, y: 0, z: 0 }; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; /** Steel shows as much as there is light to show it by. */ private day = 1; private slid = 0;
   constructor(scene: Scene, env: Env, sim: Sim, bits: Particles, dust: RGB) {
     this.sim = sim; this.trails = new Trails(env); this.tells = new Tells(env); this.shine = new Tells(env, true); this.openings = new Openings(env); this.scuffs = new Scuffs(env); this.spray = new Spray(env, bits, dust); this.blades = new Blades(scene); this.cores = new Cores(env); this.hold = new Holding(this.cores, this.spray); this.gore = new Carnage(scene, env, sim, dust); const m = env.mood, c = new Color(m.key); this.day = Math.min(1.1, 0.5 + 0.5 * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1) * (m.sun ?? 3.4) / 3.4);
     this.meshes = [this.trails.warp, this.trails.mesh, this.cores.mesh, this.tells.mesh, this.shine.mesh, this.openings.mesh, this.scuffs.mesh, this.spray.debris.mesh, this.shock.mesh, this.bog.mesh, ...this.gore.meshes]; scene.add(this.lamp);
-    this.plume = new Plume(scene); SHOW.tools = { scene, plume: this.plume, spray: this.spray, gore: this.gore, shock: this.shock, mire: (p, y, k) => this.bog.strike(p, y, k), crack: (p, size, life) => this.crack(p, size, life), wave: (p, size) => this.wave(p, size), flash: (p, c, power, secs) => this.flash(p, c, power, secs) };
+    this.plume = new Plume(scene); this.vise = new Vise(scene); this.globe = new Globe(scene); SHOW.tools = { scene, plume: this.plume, vise: this.vise, globe: this.globe, spray: this.spray, gore: this.gore, shock: this.shock, mire: (p, y, k) => this.bog.strike(p, y, k), crack: (p, size, life) => this.crack(p, size, life), wave: (p, size) => this.wave(p, size), flash: (p, c, power, secs) => this.flash(p, c, power, secs) };
   }
   /** Reduced motion: no smear across the view. */
   set still(v: boolean) { this.shock.still = v; }
@@ -50,7 +52,7 @@ export class Fight {
   set matter(m: Matter) { this.hold.matter = m; }
   /** Whether this dead man's own body is no longer to be drawn: he lies among the rest, or has gone into the ground. */
   buried(id: string) { return this.gore.buried(id); }
-  dispose(scene: Scene) { this.plume.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
+  dispose(scene: Scene) { this.plume.drop(); this.vise.drop(); this.globe.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
 
   // --- what is told --------------------------------------------------------
   event(e: SimEvent) {
@@ -102,7 +104,7 @@ export class Fight {
     SHOW.play(sim);
     this.gore.update(sim, dt);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
-    this.tells.end(); this.shine.end(); this.openings.end(); this.cores.end(); this.scuffs.update(); this.bog.update(dt); this.plume.update(dt, q => sim.world.ground(q.x, q.z, q.y + 0.5, 0)?.y ?? P.p.y); this.shock.update(dt, P.p); this.spray.debris.flush();
+    this.tells.end(); this.shine.end(); this.openings.end(); this.cores.end(); this.scuffs.update(); this.bog.update(dt); this.vise.update(dt); this.globe.update(dt); this.plume.update(dt, q => sim.world.ground(q.x, q.z, q.y + 0.5, 0)?.y ?? P.p.y); this.shock.update(dt, P.p); this.spray.debris.flush();
     this.glow *= Math.exp(-dt * this.fade); this.lit(quiet);
     // The first frames draw every pool once, empty, so that no pipeline is built in the middle of a fight.
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
