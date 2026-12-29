@@ -5,6 +5,7 @@ Third-person action-adventure through Dante's Hell, in the browser. TypeScript, 
 - `npm run check`: types and tests. Must pass before any commit.
 - `node tools/bot.ts <level|all> [seeds]`: the bot plays it. This is how you prove a level can be finished.
 - `node tools/shot.mjs <level> --at 0,3 --port 53xx --out shots/<you>`: bot-plays to those route points and photographs them. `--scene id:shot` photographs a cutscene. Open the images and look at them.
+- `node tools/lab/run.ts <level>`: five kinds of player find where a level breaks. See `tools/lab/README.md`.
 
 ## Architecture
 - `src/sim/` is the game. Pure, deterministic, fixed 1/60 s ticks. No three.js, DOM, `Date` or `Math.random`. All feel numbers are in `tuning.ts`.
