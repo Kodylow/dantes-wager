@@ -2,13 +2,14 @@ import { Box3, BufferAttribute, BufferGeometry, Group, LOD, Mesh, Vector3, type 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
-import { CLIFFS, ENDS, MOVED, PLAIN, RISES, STONES } from '../../../levels/malebolge/dress-stone.ts';
+import { CLIFFS, ENDS, MOVED, PENDENT, PLAIN, RISES, STONES } from '../../../levels/malebolge/dress-stone.ts';
 import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, STOLEN, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 import { cragMaterial, DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
-import { cliff, crags, face } from './stone-cliff.ts';
+import { cliff, crags, face, pendent } from './stone-cliff.ts';
 import { CORE, courses } from './stone-climb.ts';
 import { bend, vista } from './stone-vista.ts';
+import { airAmong, type Air } from './stone-air.ts';
 
 /** Iron, not brown: "wholly of stone and of an iron colour" (18.2). */
 const TINT: Record<string, readonly number[]> = { rock: [0.125, 0.128, 0.142], masonry: [0.165, 0.16, 0.158], marble: [0.33, 0.325, 0.315], earth: [0.078, 0.074, 0.072], iron: [0.09, 0.095, 0.105] };
@@ -107,21 +108,21 @@ function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: 
   }
 }
 /** Near: everything. Far: the coarse cut, which throws the shadow of a middle distance. Beyond the fog: nothing. */
-function chunk(near: Cut, far: Cut) {
-  const g = near.map(q => q.build()), l = new LOD(), box = new Box3(); for (const q of g) if (q.index!.count) { q.computeBoundingBox(); box.union(q.boundingBox!); }
+function chunk(near: Cut, far: Cut, air: Air) {
+  const g = near.map(q => q.build(air)), l = new LOD(), box = new Box3(); for (const q of g) if (q.index!.count) { q.computeBoundingBox(); box.union(q.boundingBox!); }
   const c = box.getCenter(new Vector3()), r = box.getSize(new Vector3()).length() / 2; l.position.copy(c);
   const set = (gs: BufferGeometry[], cast: boolean) => { const all = new Group(); gs.forEach((q, i) => { if (q.index!.count) all.add(mesh(q, cast, i === 1)); }); return all; };
-  const all = set(g, true), f = far.map(q => q.build());
+  const all = set(g, true), f = far.map(q => q.build(air));
   for (const [m, d] of [[all, 0], [set(f, true), r + 4], [mesh(f.length > 1 && f.every(q => q.index!.count) ? mergeGeometries(f)! : f.find(q => q.index!.count) ?? f[0], false), r + 34]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
 /** Living rock, and laid blocks. */
 type Cut = [Soup, Soup]; const cut = (): Cut => [new Soup(), new Soup()];
 export const stone: PropSet = {
   'malebolge:stone': () => {
-    const g = new Group(), chunks = new Map<string, [Solid, number][]>();
+    const g = new Group(), chunks = new Map<string, [Solid, number][]>(), air = airAmong([...STONES, ...ENDS]), open = airAmong(STONES);                 // the cliffs lean back into the boxes that stand for them
     STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 24) / 48)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
-    for (const l of chunks.values()) { const o = cut(), f = cut(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); const k = s.skin === 'masonry' || s.skin === 'marble' ? 1 : 0; carve(o[k], o[k], s, i, by); carve(f[k], f[k], s, i, by, true); } g.add(chunk(o, f)); }
-    for (const west of [false, true]) { const o = new Soup(); for (const c of CLIFFS) if (c.x < -200 === west) cliff(o, c); if (o.n) g.add(mesh(o.build())); }
+    for (const l of chunks.values()) { const o = cut(), f = cut(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); const k = s.skin === 'masonry' || s.skin === 'marble' ? 1 : 0; carve(o[k], o[k], s, i, by); carve(f[k], f[k], s, i, by, true); if (s.c.z > PENDENT.z - 3 && s.c.z < PENDENT.z && Math.abs(s.c.x - PENDENT.x) < 0.1 && s.h.x === 3) { pendent(o[0]); pendent(f[0], true); } } g.add(chunk(o, f, air)); }
+    for (const west of [false, true]) { const o = new Soup(); for (const c of CLIFFS) if (c.x < -200 === west) cliff(o, c); if (o.n) g.add(mesh(o.build(open))); }
     const lies = LIES.filter(l => !PLAIN.has(`${l[0]},${l[2]}`)), dull = LIES.filter(l => PLAIN.has(`${l[0]},${l[2]}`)), sure = STONES.filter(fair);
     if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3]), true), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell
     if (dull.length) g.add(plain(dull));

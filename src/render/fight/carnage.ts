@@ -47,7 +47,7 @@ export class Carnage {
   }
   private seek() {
     this.sought++; const P = this.sim.player, taken = new Set<Object3D>(); if (this.me) taken.add(this.me.root); for (const w of this.worn.values()) if (w) taken.add(w.root); if (!this.me) { this.me = this.meet('hero', P.p, P.yaw, taken); if (this.me?.blade) { const g = this.edge = gore(this.me.gore.cuts); this.me.blade.traverse(o => { if ((o as Mesh).isMesh) o.userData.gore = g; }); } }
-    for (const e of this.sim.enemies) if (!this.worn.get(e.id)) { const w = this.meet(e.id, e.p, e.yaw, taken); if (w || this.sought > 20) this.worn.set(e.id, w); }
+    for (const e of this.sim.enemies) if (!e.common && !this.worn.get(e.id)) { /* One of the many is only ever lent a body: given one for good, he was laid down twice, and once bare of his skin. */ const w = this.meet(e.id, e.p, e.yaw, taken); if (w || this.sought > 20) this.worn.set(e.id, w); }
   }
 
   // --- what a blade does ----------------------------------------------------------
