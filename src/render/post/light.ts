@@ -20,7 +20,7 @@ export function makeMeter(colour: N) {
 /** Light standing in the air: marches each ray through the sun's own shadow map and the cloud pattern, at quarter resolution. */
 export class Shafts {
   readonly node: N; private map: N; private sun: DirectionalLight | null = null; private blank = new DepthTexture(1, 1);
-  constructor(scene: Scene, steps: number, worldAt: (p: N) => N, eye: N, far: N) {
+  constructor(scene: Scene, steps: number, worldAt: (p: N) => N, eye: N) {
     scene.traverse(o => { const l = o as DirectionalLight; if (l.isDirectionalLight && l.castShadow) this.sun = l; });
     this.blank.compareFunction = LessEqualCompare; this.blank.minFilter = this.blank.magFilter = LinearFilter; const map = this.map = texture(this.blank) as N, mat = uniform(new Matrix4()).onRenderUpdate((_: unknown, self: N) => { if (this.sun) self.value.copy(this.sun.shadow.matrix); }) as N;
     this.node = rtt(Fn(() => {
@@ -31,8 +31,8 @@ export class Shafts {
         const off = max(abs(s.x.sub(0.5)), abs(s.y.sub(0.5))), lit = mix(map.sample(q.xy.clamp(0.001, 0.999)).compare(q.z.clamp(0, 1)).r, float(0.6), smoothstep(0.42, 0.5, off));
         sum.addAssign(lit.mul(gobo(p).sub(0.4).max(0).mul(1.5)).mul(k.mul(1.2).add(0.4)));
       });
-      // Beyond the march the air is evenly lit.
-      return vec4(sum.div(steps).mul(clamp(reach.div(58), 0, 1)).mul(dist.greaterThan(far.mul(0.95)).select(0.8, 1)), 0, 0, 1);
+      // Steepened, so a shaft stands apart from the dark beside it instead of greying the whole air.
+      const s = sum.div(steps).toVar(); return vec4(s.mul(smoothstep(0.12, 0.75, s)).mul(clamp(reach.div(58), 0, 1)), 0, 0, 1);
     })(), null, null, { depthBuffer: false, resolutionScale: 0.25 } as never) as N;
   }
   /** The shadow map exists only after the first frame, so it is swapped in when it does. */

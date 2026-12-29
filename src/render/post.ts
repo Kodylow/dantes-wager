@@ -15,8 +15,8 @@ export type { Quality } from './post/quality.ts';
 const { dot, exp, exp2, float, Fn, getViewPosition, hash, length, log2, max, min, mix, normalize, pow, screenCoordinate, screenSize, screenUV, smoothstep, sqrt, uniformArray, vec2, vec3, vec4 } = tsl;
 /** Figures kept clean of world-fixed ink: the player and the nearest foes. */
 const BODIES = 6;
-/** Printing depth: mean log2 brightness the frame is brought towards, and how hard light parts from its surroundings. */
-const METER = -3.6, DODGE = 0.22;
+/** Printing depth: mean log2 brightness the frame is brought towards, how hard light parts from its surroundings, and from the frame as a whole. */
+const METER = -4.25, DODGE = 0.26, CONTRAST = 0.16;
 /**
  * Final image: a Doré engraving inside a cinematic frame. One pipeline per level.
  * scene -> lens (scenes only) -> occlusion -> abyss haze -> shafts, bloom -> metering, dodge and burn -> filmic curve and mood grade -> engraving -> ire and injury -> vignette, grain.
@@ -49,7 +49,7 @@ export class Post {
     const glow = bloom(colour, 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
     const ao = s.ao ? makeAo(s.ao, viewAt, far, projY, aspect, float(1.1)) : null; if (ao) this.parts.push(ao);
     const meter = makeMeter(colour); this.parts.push(...meter.parts);
-    const eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N, shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, (p: N): N => world.mul(vec4(viewAt(p), 1)).xyz, eyeAt, far) : null; if (shafts) this.parts.push(shafts);
+    const eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N, shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, (p: N): N => world.mul(vec4(viewAt(p), 1)).xyz, eyeAt) : null; if (shafts) this.parts.push(shafts);
     const bodies = uniformArray(this.bodies, 'vec4') as N;
     this.rp.outputNode = Fn(() => {
       const p = screenUV, px = vec2(1).div(screenSize), raw = colour.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
@@ -70,11 +70,11 @@ export class Post {
       const toward = pow(dot(ray, g.sun).max(0), 10), air = (float(1).sub(exp(dist.mul(g.density).mul(-0.7)))).mul(solid);
       c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air));
       // Shafts are the key light seen on the air itself, brightest looking towards it.
-      if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(1.1).add(0.22)))); }
+      if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.62).add(0.2)))); }
       c.addAssign(glow.rgb);
       // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
       const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(meter.whole).mul(0.55).clamp(-0.7, 1.7).toVar();
-      c.mulAssign(exp2(lift.add(lum.sub(wide).clamp(-2.5, 2.5).mul(DODGE))));
+      c.mulAssign(exp2(lift.add(lum.sub(wide).clamp(-2.5, 2.5).mul(DODGE)).add(lum.sub(meter.whole).clamp(-4, 3).mul(CONTRAST))));
 
       const y = g.tone(c).toVar(), tone = sqrt(luma(y)).toVar(), near = sqrt(luma(g.tone(vec3(exp2(wide.add(lift)))))).max(0.06).toVar(), t = mix(tone, tone.div(near).mul(0.46), 0.6).clamp(0, 1).toVar(), r = length((p.sub(0.5)).mul(vec2(1.42, 1.3))).toVar();
       // The engraving. Ink minus its own average: lines model the shade without darkening it.
