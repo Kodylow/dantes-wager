@@ -26,6 +26,12 @@ const star: Shot[] = [
   { dur: 7, from: v(96, 52, -254), to: v(94, 56, -250), look: v(99.5, 41, -266), fov: 46, cast: [at('dante', 99.5, 40, -266, N)], line: say('A voice', 2, 64, 65, 'And may, I fear, already be so lost,\nThat I too late have risen to his succour,') },
   { dur: 5.5, from: v(99.5, 43, -263), look: v(99.5, 78, -302), fov: 26, line: say('A voice', 2, 72, 72, 'Love moved me, which compelleth me to speak.') },
 ];
+const bough = [at('shade', 107, 25, -400.2, 2.2, 'kneel'), at('shade', 108.5, 25, -400.8, 2.8), at('shade', 113.2, 25, -400.6, -2.8), at('shade', 114.2, 25, -399.2, -2.2, 'kneel')];
+const hound: Shot[] = [
+  { dur: 6, from: v(106.6, 26.4, -393.8), to: v(107, 26.5, -394.4), look: v(111, 27.4, -402), fov: 44, cast: [at('dante', 109.6, 25, -396.6, N), ...bough], line: say('A voice', 1, 101, 102, 'And more they shall be still, until the Greyhound\nComes, who shall make her perish in her pain.') },
+  { dur: 6, from: v(114.4, 27, -397), to: v(113.8, 27.4, -397.4), look: v(111, 27.8, -402), fov: 40, cast: bough, line: say('A voice', 1, 103, 104, 'He shall not feed on either earth or pelf,\nBut upon wisdom, and on love and virtue;') },
+  { dur: 7, from: v(108.2, 27.2, -392), to: v(108.6, 26.9, -392.8), look: v(110.8, 26.6, -401), fov: 54, cast: [at('dante', 109.6, 25, -396.6, N, 'kneel'), ...bough], line: say('A voice', 1, 106, 108, 'Of that low Italy shall he be the saviour,\nOn whose account the maid Camilla died,\nEuryalus, Turnus, Nisus, of their wounds;') },
+];
 const lion: Shot[] = [
   { dur: 6, from: v(88.2, 21.4, -409), to: v(87.8, 21.3, -410.4), look: v(86, 28.5, -438), fov: 40, cast: [at('dante', 86, 20, -414, N)], line: say(D, 1, 44, 45, 'But not so much, that did not give me fear\nA lion’s aspect which appeared to me.') },
   { dur: 6.5, from: v(91.5, 27.6, -431), to: v(90.3, 27.8, -431.6), look: v(86, 30.3, -439), fov: 44, line: say(D, 1, 46, 47, 'He seemed as if against me he were coming\nWith head uplifted, and with ravenous hunger,') },
@@ -81,6 +87,7 @@ const scenes: Scene[] = [
   { id: 'wood.waking', canto: '1', teach: { point: 'He did not choose the wood. He was asleep when he left the way, and the light was there the whole time.', source: `${POEM} 1.10–18` }, shots: waking },
   { id: 'wood.leopard', canto: '1', teach: { point: 'The first beast does no harm. She is only always in front of him.', source: `${POEM} 1.31–36` }, shots: leopard },
   { id: 'wood.star', canto: '2', teach: { point: 'Someone saw him turn back before he knew he was seen.', source: `${POEM} 2.61–72, words Virgil will report later` }, shots: star },
+  { id: 'wood.hound', canto: '1', teach: { point: 'Two Trojans, a Latin and a girl of the Volsci. They died on both sides of one war, and the poem mourns them in one breath.', source: `${POEM} 1.100–111, words Virgil will say later` }, shots: hound },
   { id: 'wood.lion', canto: '1', teach: { point: 'The second beast frightens the air itself.', source: `${POEM} 1.44–48` }, shots: lion },
   { id: 'wood.wolf', canto: '1', teach: { point: 'It is the hungry one that breaks him. Ascend reads her as incontinence: desire without a bridle.', source: 'https://www.theascent.io/p/the-spiritual-harm-of-loving-money' }, shots: wolf },
   { id: 'wood.virgil', canto: '1', teach: { point: 'Help comes at the bottom, not the top, and it points the other way. The way up is down.', source: `${POEM} 1.61–136` }, shots: virgil },
