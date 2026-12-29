@@ -64,5 +64,22 @@ describe('The Minotaur, Asterion', () => {
     const l: Level = { ...L, killY: L.killY + 5, spawn: move(L.spawn), yaw: L.yaw + yaw, solids: L.solids.map(s => ({ ...s, c: move(s.c), yaw: s.yaw + yaw })), route: L.route.map(r => ({ ...r, p: move(r.p) })), triggers: L.triggers.map(t => t.zone ? { ...t, zone: z(t.zone) } : t), guardians: [{ kind: 'asterion', id: 'asterion', wake: 'slope', p: move({ x: 0, y: 0, z: 0 }), yaw }] };
     for (const seed of [1, 2, 3]) { const r = trial(l, seed); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBeLessThan(2); }
   });
+  it('is one take: no cut, no leap and no spin of the lens, and nobody moved farther in a tick than he could go', () => {
+    for (const seed of [1, 2, 3]) { const s = new GuardedSim(L, seed), b = new GuardianBot(s, undefined, seed), g = of(s); let was: { eye: V3; at: V3; d: V3; p: V3; ride: string } | null = null, shots = 0;
+      while (!s.done && s.time < 400) { s.step(b.think()); const c = s.guardians.camera?.shot, d = { ...g.mine(s.player.p) }, ride = g.ride?.id ?? '', p = { ...g.p }, far = (a: V3, b: V3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), at = `${seed} ${s.time.toFixed(2)} ${g.phase} ${ride}`; if (!c) { was = null; continue; } shots++; expect(c.cut, at).toBe(0);
+        if (was) { expect(far(was.eye, c.eye) - far(was.d, d), at).toBeLessThan(1.5); const turn = angDiff(yawOf(c.at.x - c.eye.x, c.at.z - c.eye.z), yawOf(was.at.x - was.eye.x, was.at.z - was.eye.z)); expect(Math.abs(turn), at).toBeLessThan(0.16);
+          expect(far(was.d, d), at).toBeLessThan(0.66); if (ride && ride === was.ride && g.hornL) expect(far(was.p, p), at).toBeLessThan(0.45); } was = { eye: { ...c.eye }, at: { ...c.at }, d, p, ride }; }
+      expect(shots).toBeGreaterThan(1000); }
+  }, 60000);
+  it('lets neither of them stand still while a hand is asked for', () => {
+    for (const [id, step] of [['bout', 1], ['bout', 2], ['bout', 3], ['bout', 4], ['taken', 1]] as const) { const { s, g } = until(g => g.ride?.id === id && g.ride.step === step), P: V3[] = [], B: V3[] = []; for (let k = 0; k < 40 && g.ride?.step === step && !g.ride.go; k++) { s.step(NO_INPUT); P.push({ ...s.player.p }); B.push({ ...g.p }); }
+      const way = (q: V3[]) => q.slice(1).reduce((n, a, i) => n + hdist(a, q[i]), 0); expect(P.length, `${id}${step}`).toBeGreaterThan(20); expect(way(P), `${id}${step}`).toBeGreaterThan(0.1); if (id === 'bout') expect(way(B), `${id}${step}`).toBeGreaterThan(0.05); }
+  });
+  it('is held at the lip by the left horn until it breaks, and falls, and Dante stands up with it', () => {
+    const { s, g, b } = until(g => g.ride?.id === 'taken'), t0 = s.time, seen: string[] = []; expect(g.hornL).toBe(true); expect(g.trophy).toBe(false); let broke = 0;
+    while (!g.won && s.time - t0 < 12) { s.step(b.think()); for (const e of s.guardians.events) if (['taken-leap', 'taken-lip', 'horn-cracks', 'horn-breaks', 'taken-gone', 'won'].some(w => e.what.endsWith(w))) seen.push(e.what.replace('asterion.', '')); if (!g.hornL && !broke) { broke = s.time; expect(g.trophy).toBe(true); expect(g.won).toBe(false); } }
+    expect(seen.filter(w => w !== 'taken-leap').join(' ')).toMatch(/^taken-lip horn-cracks (horn-breaks taken-gone|taken-gone horn-breaks)( won)?$/); expect(g.won).toBe(true); expect(g.trophy).toBe(true); expect(s.time - t0).toBeGreaterThan(3.2); expect(s.time - t0).toBeLessThan(5.2); expect(s.time - broke).toBeLessThan(2.2);
+  });
+  it('makes whoever will not pull at the lip pay, and asks again', () => { const { s, g } = until(g => g.ride?.id === 'taken' && g.ride.step === 1), hp = s.player.hp; run(s, K.answer + 0.3); expect(s.player.hp).toBeLessThan(hp); expect(g.ride?.id).toBe('taken'); expect(g.ride?.step).toBe(1); expect(g.hornL).toBe(true); expect(g.won).toBe(false); });
   it('asks for a button in every ride that he can still win', () => { for (const id of ['neck', 'bout'] as const) expect(RIDES[id].filter(b => b.ask).length).toBeGreaterThan(3); });
 });
