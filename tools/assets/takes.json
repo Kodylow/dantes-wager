@@ -68,5 +68,7 @@
 "hero/behind": 1,
 "umbra/charge": 0,
 "finish/scissors/hero": 7,
-"finish/scissors/foe": 7
+"finish/scissors/foe": 7,
+"finish/furnace/hero": 7,
+"finish/furnace/foe": 7
 }
