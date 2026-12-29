@@ -4,7 +4,7 @@ import { overlay } from '../../skins/scans.ts';
 import { mx_fractal_noise_float, mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 /** Shared dials turned by the story. */
-export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
+export const dial = { /** Metres from the gate out to which the host on the walls has gone up in light. */ reach: uniform(0), /** How much of the three over the lintel is gone, 0 to 1. */ undone: uniform(0), /** Seconds since the gate went; the seams of the whole wall flash as it runs along them. */ blast: uniform(-1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
 const SEA = 150, WEST = 100;
 
 /** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
@@ -19,6 +19,8 @@ function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1
 }
 export const stoneMat = overlay(matter(0.94, 0.62, 1.9), 'masonry'), woodMat = overlay(matter(0.88, 0.6, 2.4), 'wood'), ironMat = overlay(matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), 'iron'), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
 
+/** The blow that broke the gate, going out through the iron at forty-five metres a second as white light in every joint. */
+const shock = (p: Node<'vec3'>) => { const d = p.sub(vec3(-84 - WEST, 9, -322 - SEA)).length(), w = d.sub(dial.blast.mul(45)).div(11); return color(0xffe2a8).mul(exp(w.mul(w).negate()).mul(14).add(smoothstep(0, -3, w).mul(exp(dial.blast.mul(-0.9))).mul(1.1))).mul(smoothstep(-0.01, 0.01, dial.blast)).mul(smoothstep(6, 1.5, dial.blast)); };
 /** Iron with the fire eternal behind it (8.73–75). Close to, it shows only through the joints of the plates; far off the
  *  joints are finer than a pixel, so the light passes to the plates themselves and the walls glow "vermilion". */
 export const hotMat = new MeshBasicNodeMaterial({ fog: false });
@@ -26,10 +28,10 @@ export const hotMat = new MeshBasicNodeMaterial({ fog: false });
 export const cityMat = matter(0.62, 0.35, 1.2, 0.35, 1, 0.4); cityMat.fog = false;
 {
   const p = positionWorld, n = mx_fractal_noise_float(p.mul(0.35).add(vec3(0, time.mul(-0.12), 0)), 2, 2, 0.5, 1).mul(0.5).add(0.6), far = smoothstep(25, 130, p.sub(cameraPosition).length());
-  hotMat.colorNode = mix(color(0x4a0802), color(0xff5a1c), n.clamp(0, 1)).mul(n.mul(1.5).add(0.25)).mul(far.mul(-0.88).add(1));
+  hotMat.colorNode = mix(color(0x4a0802), color(0xff5a1c), n.clamp(0, 1)).mul(n.mul(1.5).add(0.25)).mul(far.mul(-0.88).add(1)).add(shock(p));
   const lick = mx_fractal_noise_float(vec3(p.x.mul(0.11), p.y.mul(0.03).sub(time.mul(0.03)), p.z.mul(0.11)), 4, 2.3, 0.6, 1).mul(0.5).add(0.5);
   const height = smoothstep(30, 6, p.y).mul(0.5).add(smoothstep(46, 100, p.y).mul(0.85)).add(0.1), heat = lick.mul(height).clamp(0, 1);
-  cityMat.emissiveNode = mix(color(0x140304), color(0xd8380f), heat.pow(1.5)).mul(vertexColor().rgb.x.mul(9).add(0.2)).mul(mix(float(0.12), float(0.85), far));
+  cityMat.emissiveNode = mix(color(0x140304), color(0xd8380f), heat.pow(1.5)).mul(vertexColor().rgb.x.mul(9).add(0.2)).mul(mix(float(0.12), float(0.85), far)).add(shock(p).mul(vertexColor().rgb.x).mul(0.5));
 }
 
 const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 3.2], [14, 37.5, -208, 0xff9a4a, 3.2], [-84 - WEST, 20, -322 - SEA, 0xff3a12, 5], [-45, 14, -268 - SEA, 0xff3a12, 2.2], [40, 30, -320 - SEA, 0xff3a12, 3], [-110, 34, -320 - SEA, 0xff3a12, 3], [-20, 34, -320 - SEA, 0xff3a12, 2.4]];
@@ -80,21 +82,28 @@ export const hazeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite
 { const u = uv(), n = mx_fractal_noise_float(vec3(u.x.mul(14), u.y.mul(3).sub(time.mul(0.03)), 2), 3, 2, 0.55, 1).mul(0.5).add(0.6); hazeMat.colorNode = color(0xb02a10).mul(n); hazeMat.opacityNode = pow(u.y.oneMinus(), 2.2).mul(smoothstep(0, 0.45, u.x)).mul(smoothstep(1, 0.55, u.x)).mul(0.5); }
 /** Light standing in the open gate. */
 export const beyondMat = new MeshBasicNodeMaterial({ fog: false });
-{ const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.3), p.y.mul(0.2).sub(time.mul(0.35)), 1), 3, 2, 0.5, 1).mul(0.5).add(0.6); beyondMat.colorNode = mix(color(0xff7a2a), color(0x5a0c03), smoothstep(2, 17, p.y)).mul(n.mul(1.6)); }
+{ const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.3), p.y.mul(0.2).sub(time.mul(0.35)), 1), 3, 2, 0.5, 1).mul(0.5).add(0.6); beyondMat.colorNode = mix(color(0xff7a2a), color(0x5a0c03), smoothstep(2, 17, p.y)).mul(n.mul(1.6)).add(color(0xffe3b0).mul(n.mul(0.5).add(0.7)).mul(exp(dial.blast.max(0).mul(-0.28))).mul(smoothstep(-0.01, 0.01, dial.blast)).mul(3.2)); }
 
 /** The thousand on the wall (8.82): shapes with a coal where the eyes would be. They drop out of sight when the messenger comes. */
 export const hostMat = new MeshBasicNodeMaterial({ vertexColors: true, fog: false });
-{ const h = hash(instanceIndex), t = time.mul(h.add(0.6)).add(h.mul(40)); hostMat.positionNode = positionLocal.add(vec3(sin(t).mul(positionGeometry.y).mul(0.07), dial.crowd.sub(1).mul(4).mul(h.add(0.7)).add(max(sin(t.mul(1.7)), 0).mul(0.18)), 0)); hostMat.colorNode = vertexColor().rgb; }
+{
+  // The light opens them where they stand, one after another outward from him, and nothing falls.
+  const h = hash(instanceIndex), t = time.mul(h.add(0.6)).add(h.mul(40)), d = positionLocal.sub(vec3(-84, 24, -321)).length(), gone = smoothstep(0, 5, dial.reach.sub(d).sub(h.mul(9))), k = gone.toVarying(), n = mx_noise_float(positionGeometry.mul(7).add(h.toVarying().mul(30))).mul(0.5).add(0.5);
+  hostMat.positionNode = positionLocal.add(vec3(sin(t).mul(positionGeometry.y).mul(0.07), max(sin(t.mul(1.7)), 0).mul(0.18).add(gone.mul(gone).mul(positionGeometry.y.mul(0.9).add(0.4))), 0));
+  hostMat.maskNode = k.mul(1.3).lessThan(n.add(0.28)); hostMat.colorNode = vertexColor().rgb.add(mix(color(0xffb45a), color(0xfff1cc), k).mul(smoothstep(0, 0.35, k)).mul(8));
+}
 /** The one light in Hell that is not fire. */
 export const graceMat = new MeshBasicNodeMaterial({ fog: false });
 { const side = normalWorld.dot(vec3(-0.45, 0.75, 0.48)).mul(0.5).add(0.5), rim = pow(normalWorld.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus(), 2.2); graceMat.colorNode = mix(color(0x4d4538), color(0xe8dcc4), side.mul(side)).add(color(0xfff0d2).mul(rim).mul(0.55)); }
 export const haloMat = new SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
 { const d = uv().sub(0.5).length().mul(2); haloMat.colorNode = color(0xffe6bd); haloMat.opacityNode = pow(d.oneMinus().clamp(0, 1), 3).mul(smoothstep(0.35, 0.6, uv().y)).mul(0.2); }   // Gone by his feet, or the water cuts it in a hard line.
 export const ringMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });
-{ const d = uv().sub(0.5).length().mul(2), w = sin(d.mul(26).sub(time.mul(5))); ringMat.colorNode = color(0xfff0d4); ringMat.opacityNode = smoothstep(0.55, 1, w).mul(pow(d.oneMinus().clamp(0, 1), 1.5)).mul(0.7); }
+{ const d = uv().sub(0.5).length().mul(2), w = sin(d.mul(26).sub(time.mul(5))); ringMat.colorNode = color(0xfff0d4); ringMat.opacityNode = smoothstep(0.1, 1, w).mul(pow(d.oneMinus().clamp(0, 1), 1.8)).mul(0.26); }
+/** The three over the gate, when the light reaches them. */
+function dissolve(m: MeshStandardNodeMaterial) { const n = mx_noise_float(positionGeometry.mul(8)).mul(0.5).add(0.5).add(positionGeometry.y.mul(0.12)), k = dial.undone.mul(1.45); m.maskNode = k.lessThan(n.add(0.2)); m.emissiveNode = mix(color(0xffa040), color(0xfff0cc), smoothstep(0.3, 0, n.add(0.2).sub(k))).mul(smoothstep(0.45, 0, n.add(0.2).sub(k))).mul(smoothstep(0, 0.1, k)).mul(5); }
 /** Snakes for hair. */
 export const furyMat = bodyMat.clone();
-{ const p = positionGeometry, k = smoothstep(1.72, 2.6, p.y.add(vec2(p.x, p.z).length().mul(0.8))), t = time.mul(2.2).add(positionWorld.x); furyMat.positionNode = positionLocal.add(vec3(sin(t.add(p.y.mul(7))), sin(t.mul(1.3).add(p.x.mul(8))), sin(t.mul(0.8).add(p.y.mul(6)))).mul(k).mul(0.1)); }
+{ const p = positionGeometry, k = smoothstep(1.72, 2.6, p.y.add(vec2(p.x, p.z).length().mul(0.8))), t = time.mul(2.2).add(positionWorld.x); furyMat.positionNode = positionLocal.add(vec3(sin(t.add(p.y.mul(7))), sin(t.mul(1.3).add(p.x.mul(8))), sin(t.mul(0.8).add(p.y.mul(6)))).mul(k).mul(0.1)); dissolve(furyMat); }
 /** What the sullen see when they look up and out. */
 export const murkMat = new MeshBasicNodeMaterial({ side: BackSide, fog: false }); murkMat.colorNode = mix(color(0x040605), color(0x18211d), smoothstep(-9, 0, positionWorld.y));
 
@@ -102,5 +111,5 @@ let gored: MeshStandardNodeMaterial | null = null;
 /** The Furies' cloth, "stained with blood" (9.38): black wool, wet red down the front of it. */
 export function gore(from: MeshStandardMaterial): MeshStandardNodeMaterial {
   if (gored) return gored; const m = gored = new MeshStandardNodeMaterial({ side: DoubleSide, normalMap: from.normalMap }), p = positionGeometry, run = mx_noise_float(vec3(p.x.mul(9), p.y.mul(1.3), p.z.mul(9))).add(mx_noise_float(p.mul(3.1)).mul(0.8)), wet = smoothstep(-0.05, 0.4, run.add(p.y.mul(0.35)).sub(0.3)), wool = texture(from.map!, uv()).rgb;
-  m.colorNode = mix(wool.mul(vec3(0.07, 0.055, 0.055)), vec3(0.055, 0.002, 0.0015), wet).mul(vertexColor().r.mul(0.99).add(0.01)); m.roughnessNode = mix(float(0.95), float(0.62), wet); return m;
+  m.colorNode = mix(wool.mul(vec3(0.07, 0.055, 0.055)), vec3(0.055, 0.002, 0.0015), wet).mul(vertexColor().r.mul(0.99).add(0.01)); m.roughnessNode = mix(float(0.95), float(0.62), wet); dissolve(m); return m;
 }
