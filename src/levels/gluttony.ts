@@ -128,10 +128,10 @@ weir(-2, -3.2, T0 - 41.5, 4.6, 6);        // 9.5
 put('stone', 0, -5, T0 - 60, 20, 20, 5); run(0, -5, T0 - 53); k.go('fight', 0, -5, T0 - 61);
 run(0, -5, T0 - 68); weir(2.4, -6, T0 - 81.5, 4.4, 5); weir(-2, -7.4, T0 - 96, 4.4, 5);
 put('stone', 0, -9, G.lip.z + 10, 24, 27, 6); run(0, -9, T0 - 105); k.go('fight', 0, -9, G.lip.z + 10); 
-pier(5, -9, G.lip.z + 0.4, 3.4, 2, 8); put('wall', 0, -1, G.lip.z - 2, 18, 2.8, 1.6); put('wall', -6, -2.6, G.lip.z - 1.6, 2.4, 2, 7); k.go('climb', 5, -1, G.lip.z); run(1, -1, G.lip.z - 1.6);
+pier(5, -9, G.lip.z + 0.4, 3.4, 2, 8); put('wall', 0, -1, G.lip.z - 2, 18, 2.8, 1.6); put('wall', -6, -2.6, G.lip.z - 1.6, 2.4, 2, 7); k.go('climb', 5, -1, G.lip.z);
 for (const s of [-1, 1]) put('rock', s * 24, 16, T0 - 64, 14, 134, 62);
 k.go('leap', 0, G.descent.y, G.descent.z);
-put('stone', 0, G.descent.y, G.descent.z - 6, 30, 34, 5); k.go('interact', 0, G.descent.y, G.descent.z - 15);
+put('stone', 0, G.descent.y, G.descent.z - 1, 30, 44, 5); put('rock', 0, -12, G.descent.z + 23, 48, 4, 40); for (const s of [-1, 1]) put('rock', s * 21, -16, G.descent.z - 1, 12, 44, 36); k.go('interact', 0, G.descent.y, G.descent.z - 15);
 
 const z0 = (a: number, b: number) => ({ z: (a + b) / 2, d: Math.abs(a - b) });
 const mire = z0(-45, F.far), hail = z0(-52, g.z + 9), nave = zone(0, 0, c.z, W * 2, 14, D * 2), r1 = z0(S.far + 3, T0 - 50), r2 = z0(T0 - 69, T0 - 98);
@@ -189,7 +189,7 @@ export default level(k, {
     { id: 'sluice-done', cleared: 'sluice', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'lip', zone: zone(0, -8, T0 - 104, 24, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail2', on: true }] },
     { id: 'lip-done', cleared: 'lip', actions: [{ do: 'strikes', id: 'hail2', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb the sluice, and go over' }] },
-    { id: 'plutus', zone: zone(0, G.descent.y + 1, G.descent.z, 20, 3, 10), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-descent' }] },
+    { id: 'plutus', zone: zone(0, G.descent.y + 1, G.descent.z - 4, 30, 3, 13), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-descent' }] },
     { id: 'exit', zone: zone(0, G.descent.y + 1, G.descent.z - 15, 12, 3, 6), interact: 'Descend', actions: [{ do: 'next', level: 'avarice' }] },
   ],
 });
