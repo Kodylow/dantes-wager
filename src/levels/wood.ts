@@ -302,10 +302,10 @@ triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.an
 
 k.prop('wood.world', 0, 0, 0);
 
-export const WOOD = { lane: LANE, lions: [...LION, 'lion'], gates: ['gate-hill', 'gate-mouth', 'wall-1', 'wall-2', 'wall-3', 'light-stair', 'light-king', 'light-breath'], crowns: [['light-stair', 91, 16, -267], ['light-king', 62.2, 15.4, -271.4], ['light-breath', 111, 16, -236]] as [string, number, number, number][], forms: k.forms, falls: k.falls, ramps: k.ramps };
+export const WOOD = { lane: LANE, lions: [...LION, 'lion'], gates: ['gate-hill', 'gate-mouth', 'wall-1', 'wall-2', 'wall-3', 'light-stair', 'light-king', 'light-breath'], crowns: [['light-stair', 91, 16, -267], ['light-king', 62.2, 15.4, -271.4], ['light-breath', 111, 16, -236]] as [string, number, number, number][], forms: k.forms, falls: k.falls, ramps: k.ramps, route: k.route.map(q => q.p) };
 export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
-  mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffe0bd, keyDir: at(0.25, 0.5, -0.83), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
+  mood: { sky: 0x0b1218, fog: 0x1c2a30, fogDensity: 0.013, key: 0xcfdde8, keyDir: at(-0.34, 0.6, -0.72), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) },
     { zone: zone(85.6, 16, -264.6, 2.2, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) },
     { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.2), to: at(92, -8, -277) }],

@@ -2,6 +2,7 @@ import type {} from '../sim/guardians/types.ts';
 import type { EnemyKind, Mood, Solid, Trigger, V3 } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { G } from './gluttony/plan.ts';
+import { HERE } from './springs.ts';
 
 /**
  * Inferno 6. A feast drowned: long tables, ovens and a granary sunk in filth under rain that never stops.
@@ -82,7 +83,7 @@ put('stone', H.spout.x, H.spout.y, H.spout.z, 2.6, 2.6, 3);
 
 // 3. The kitchens: a paved yard above the filth. One shadow, back turned under the wall: a lesson in falling on people. Then a dog.
 put('stone', G.yard.x, G.yard.y, G.yard.z - 1, 28, 26, 3); put('stone', G.yard.x, G.yard.y, -109.2, 28, 10.2, 3);   // dry footing: nobody should have to fight in the mire
-put('timber', -6, 5.2, -108.6, 0.9, 7.4, 0.6); run(-6, 5.2, -110.5); pier(-1, 0.5, -106.6, 3, 1, 6.1);   // back up, for whoever slips off it
+put('timber', -6, 5.2, -110.2, 0.9, 4.4, 0.6); run(-6, 5.2, -110.5); pier(-10, 0.5, -106.4, 27, 0.6, 6.1);   // the wall's whole foot is rough enough to climb: a second go at falling on him
 put('wall', -13, 1.5, -119, 6, 0.7, 1); put('wall', 1, 1.5, -121, 6, 0.7, 1); put('wall', -9, 1.5, -133, 6, 0.7, 1);
 put('stone', -16, 4.6, -128, 5, 6, 4.4); put('stone', 4, 4.6, -132, 5, 6, 4.4);        // ovens
 put('stone', -11, 2.4, -129.6, 3, 3, 2.4);
@@ -116,6 +117,7 @@ for (const [x, z, w, d] of [[L.x - 9.7, L.z, 0.6, 12], [L.x + 9.7, L.z, 0.6, 12]
 k.go('fight', L.x, L.y, L.z + 1);
 // Hooks and chain let down once you have stood on his floor: the way back up for whoever is knocked off it, and no use to anyone before.
 k.slab(-8.5, 14.6, -180.1, 3.4, 0.3, 14.6, { id: 'ladder', skin: 'iron', hidden: true, climb: true, off: true });
+k.slab(-6.6, 13.8, -201.2, 3.4, 0.4, 13.8, { id: 'ladder-end', skin: 'iron', hidden: true, climb: true, off: true });   // and one at the last rafter, for the last leap
 put('wall', -8.5, 7.6, -181.5, 3.4, 2.6, 8.6); pier(-8.5, 7.6, -181.5, 3.4, 2.6, 7); k.go('climb', -8.5, 14.6, -181.5);   // only from the carver's floor: there is no wading past him
 beam(-8.5, 14.6, -188.5, 1.1, 7); beam(-6.6, 13.8, -198, 1.1, 6);
 for (const [x, z, h] of [[-19, -160, 17], [-19, -182, 13], [9, -166, 19], [9, -190, 15]] as const) put('wall', x, h, z, 2, 16, h + 1);
@@ -211,6 +213,7 @@ k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'glut', slow: 0.34, si
 k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'mire', slow: 0.55 });
 k.mire(zone(0, S.y, (S.near + S.far) / 2, S.half * 2, 0.8, S.near - S.far), { id: 'vanity', slow: 0.62, sink: 0 });  // shallow: only slow
 export default level(k, {
+  springs: HERE.gluttony,
   id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
@@ -245,12 +248,12 @@ export default level(k, {
     { id: 'left', after: 'gluttony-table', chose: { scene: 'gluttony-table', option: 'leave' }, actions: [{ do: 'checkpoint' }] },
     { id: 'weigh', after: 'ate', zone: zone(H.pan.x, H.pan.y + 1, H.pan.z, 3, 2.4, 3), actions: [{ do: 'switch', id: 'pan-sink', on: true }, { do: 'switch', id: 'block-drop-1', on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'The pan goes down. Water would wash the weight out of your legs.' }] },
     { id: 'spout', after: 'ate', zone: zone(H.spout.x, H.spout.y + 1, H.spout.z, 2.8, 2.6, 2.8), interact: 'Stand under the spout', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'hint', text: 'You can run. But what you ate is in you, and the mire knows it.' }] },
-    { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }] },
+    { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }, { do: 'hint', text: 'Hail lies in heaps here. Hold {hand} beside one to take it up. Let go to throw it.' }] },
     { id: 'yard-done', cleared: 'yard2', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'damper', zone: zone(G.damper.x, G.damper.y + 1, G.damper.z, 4, 2.6, 4), interact: 'Open the damper', actions: [{ do: 'switch', id: 'oven-a', on: true }, { do: 'switch', id: 'oven-b', on: true }, ...[0, 1, 2, 3, 4, 5].map(i => ({ do: 'switch' as const, id: `rail-${i}`, on: true })), { do: 'checkpoint' }, { do: 'hint', text: 'The ovens wake, one and then the other. Cross behind the flame.' }, { do: 'objective', text: 'Ride the hooks through the larder' }] },
     { id: 'secret', zone: zone(G.chimney.x, 27, G.chimney.z, 6, 3, 6), actions: [{ do: 'cutscene', id: 'gluttony-shelter' }] },
     { id: 'larder', zone: zone(-6, 9, -141, 4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The hooks pass over the carver, who never looks up. Fall on him, or stay on and let him work.' }] },
-    { id: 'larder-in', zone: zone(L.x, L.y + 1, L.z, 19, 2.6, 12), actions: [{ do: 'switch', id: 'ladder', on: true }] },
+    { id: 'larder-in', zone: zone(L.x, L.y + 1, L.z, 19, 2.6, 12), actions: [{ do: 'switch', id: 'ladder', on: true }, { do: 'switch', id: 'ladder-end', on: true }] },
     { id: 'larder-done', cleared: 'larder', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'dam', zone: zone(-6.6, 14.8, -198, 4, 3, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The dam behind you is groaning. When you drop, do not stop.' }] },
     { id: 'rinsed', after: 'ate', zone: zone(-6.6, 14.8, -198, 4, 3, 6), actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'hint', text: 'The rain has washed the weight from your legs. The dam behind you is groaning: run.' }] },

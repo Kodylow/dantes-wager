@@ -3,11 +3,12 @@ import * as TSL from 'three/tsl';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { A, B, clock, cloak, crowd, flameLook, geo, join, lick, matte, num, once, pool, poolLook, shade, spin, spunNormal, teardrop, tint, vapour, type N } from './west-kit.ts';
 import type { Tick } from '../types.ts';
-const { uniform, atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
+import { mourner } from '../../assets/throng.ts';
+const { Fn, normalGeometry, normalLocal, texture, uniform, uv, atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
 
 /** Gold that dazzles without a sky to reflect: a painted glint that slides as they walk. */
 const giltGlow = (): N => { const v = cameraPosition.sub(positionWorld).normalize(), n = normalWorld, rim = n.dot(v).oneMinus().clamp(0, 1).pow(3), glint = n.dot(vec3(-0.4, 0.62, 0.67).add(v.mul(0.6)).normalize()).clamp(0, 1).pow(26); return vec3(1, 0.62, 0.17).mul(smoothstep(0.1, 0.3, attribute('color', 'vec3').x)).mul(glint.mul(1.3).add(rim.mul(0.14)).add(0.015)); };
-const gilt = () => { const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.45 }); m.emissiveNode = giltGlow(); return m; };
+const gilt = () => { const m = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.45 }), w = mourner('bowed'); if (w) { m.side = 2; m.normalMap = w.paint.normalMap; m.colorNode = mix(vec3(0.012, 0.01, 0.01), vec3(0.95, 0.42, 0.045).mul(texture(w.paint.map!, uv()).rgb.mul(1.9)), attribute('color', 'vec3').x); } m.emissiveNode = giltGlow(); return m; };
 /** Ditch 6. The slow round of the hypocrites. Origin: middle of the round, on the floor. A = [phase, lane, gait, height]. */
 export function procession(rand: () => number): Object3D {
   const L = 44, R = 8.2, H = Math.PI * R, per = 2 * L + 2 * H, count = 44, a: number[][] = [];
@@ -19,12 +20,13 @@ export function procession(rand: () => number): Object3D {
     const pos = select(on(L), vec3(float(L / 2).sub(s), 0, r), select(on(L + H), vec3(sin(a2).mul(r).negate().sub(L / 2), 0, cos(a2).mul(r)), select(on(2 * L + H), vec3(u3.sub(L / 2), 0, r.negate()), vec3(sin(a4).mul(r).add(L / 2), 0, cos(a4).mul(r).negate()))));
     const yaw = select(on(L), float(Math.PI / 2), select(on(L + H), a2.add(Math.PI / 2), select(on(2 * L + H), float(-Math.PI / 2), a4.sub(Math.PI / 2))));
     const q = geo.mul(A.w), step = sin(beat), sway = vec3(q.x.add(step.mul(q.y).mul(0.035)), q.y.add(step.abs().mul(0.025)), q.z.sub(q.y.mul(q.y).mul(cos(beat)).mul(0.018)));
-    k.positionNode = spin(sway, yaw).add(pos); k.normalNode = spunNormal(yaw); return k;
+    if (mourner('bowed')) k.positionNode = Fn(() => { normalLocal.assign(spin(normalGeometry, yaw)); return spin(sway, yaw).add(pos); })(); else { k.positionNode = spin(sway, yaw).add(pos); k.normalNode = spunNormal(yaw); } return k;
   });
-  return crowd(cloak(0xc98a24, 0x4a4c52), m, a, null, [0, 1, 0], 36, true);
+  const g = new Group(), poses = ['bowed', 'grieving', 'stand'] as const, worn = poses.map(p => mourner(p, '-mid')); if (!worn[0]) return crowd(cloak(0xc98a24, 0x4a4c52), m, a, null, [0, 1, 0], 36, true);
+  worn.forEach((w, i) => g.add(crowd(w!.geometry, m, a.filter((_, j) => [0, 1, 0, 2, 1][j % 5] === i), null, [0, 1, 0], 36, true))); return g;
 }
 /** One gilded friar standing still, for scenes and for the roadside. Faces -Z. */
-export const friar = (): Object3D => { const m = new Mesh(once('friar', () => cloak(0xc98a24, 0x4a4c52)), once('gilt', gilt)); m.castShadow = true; return m; };
+export const friar = (): Object3D => { const m = new Mesh(once('friar', () => mourner('bowed')?.geometry ?? cloak(0xc98a24, 0x4a4c52)), once('gilt', gilt)); m.castShadow = true; return m; };
 /** Caiaphas: staked across the path, head turned from us (23.111-120). */
 export function staked(): Object3D {
   const body = shade({ hip: [0, 0.16, 0.1], chest: [0, 0.2, -0.42], neck: [0.03, 0.2, -0.66], head: [0.13, 0.2, -0.8], arms: [[[-0.2, 0.2, -0.5], [-0.52, 0.15, -0.56], [-0.84, 0.1, -0.52]], [[0.2, 0.2, -0.5], [0.52, 0.15, -0.56], [0.84, 0.1, -0.52]]], legs: [[[-0.09, 0.15, 0.1], [-0.1, 0.24, 0.5], [-0.03, 0.12, 0.92]], [[0.09, 0.15, 0.1], [0.12, 0.2, 0.52], [0.04, 0.17, 0.94]]] }, 0x9a8a7c, 8);

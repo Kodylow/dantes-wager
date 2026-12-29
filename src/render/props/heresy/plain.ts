@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
 import { FIRE_Y, PLAN } from '../../../levels/heresy/plan.ts';
 import { rng } from '../../../sim/math.ts';
+import { mx_noise_float as soft } from '../../noise.ts';
 import { readScan } from '../../skins/scans.ts';
 import { noise } from './geo.ts';
 import { LAND, U, alive, loadStone } from './matter.ts';
@@ -14,7 +15,8 @@ import { LAND, U, alive, loadStone } from './matter.ts';
  */
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
-const { attribute, cameraPosition, cameraViewMatrix, cross, dot, float, luminance, mix, mx_noise_float, normalize, normalWorldGeometry, positionGeometry, positionWorld, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = T;
+const { attribute, cameraPosition, cameraViewMatrix, cross, dot, float, luminance, mix, normalize, normalWorldGeometry, positionGeometry, positionWorld, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = T;
+const mx_noise_float = soft as N;
 const DIR = 'assets/places/heresy/', KINDS = 6;
 /** The plain, in metres, and how finely the light on its ash is drawn. */
 const X0 = LAND.x, Z0 = LAND.z, WIDE = LAND.w, DEEP = LAND.d, PX = 0.32, PIT = { x: -318, z: -281, r: 74 };

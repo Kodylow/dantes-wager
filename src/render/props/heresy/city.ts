@@ -88,7 +88,7 @@ export function lids(): Object3D {
       const t = b.top + up; bag.add(MATTER.slab, block(b.w, 0.5, b.d, 0.1), b.x, t - 0.25, b.z); bag.add(EMBER, block(b.w - 0.8, 0.3, b.d - 0.8, 0.02), b.x, t - 0.6, b.z, 0, false); bag.add(MATTER.tomb, block(b.w - 0.5, 0.5, b.d - 0.5, 0.15), b.x, t - 0.95, b.z); rim(bag, { ...b, top: t });
     } else tomb(bag, { ...b, top: b.top + up }, rng(i * 97 + 3));
     bag.into(o);
-    o.traverse(q => { if (q instanceof Mesh) { q.material = TRAVEL.get(q.material) ?? q.material; q.frustumCulled = false; } }); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
+    o.traverse(q => { if (q instanceof Mesh) { q.material = TRAVEL.get(q.material) ?? q.material; } }); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
   });
   g.userData.tick = ((_time, _dt, sim) => { for (const { id, o, c, up } of parts) { const m = sim.movers.find(q => q.id === id); if (m) { o.position.set(m.c.x - c.x, m.c.y - c.y - up, m.c.z - c.z); o.visible = m.c.y - c.y > 0.2 || up < 5; } } }) satisfies Tick;
   return g;
@@ -100,7 +100,8 @@ export function sight(): Object3D {
     bag.add(EMBER, block(1.5, 0.03, 1.5, 0.01), 0, 0.07, 0, Math.PI / 4, false); // a lozenge of light on top, to be read from the seer's stone
     const part = bag.into(new Group()); return part.children.map(c => {
       const m = c as Mesh, mat = m.material === EMBER || m.material === RIM ? sound ? SEEN : VOID : m.material, q = new InstancedMesh(m.geometry, mat as Material, spots.length);
-      q.castShadow = m.castShadow; q.receiveShadow = true; q.frustumCulled = false; g.add(q); return { q, spots };
+      q.castShadow = m.castShadow; q.receiveShadow = true;
+      spots.forEach((s, i) => q.setMatrixAt(i, new Matrix4().setPosition(s.x, s.top, s.z))); q.computeBoundingSphere(); g.add(q); return { q, spots }; // they only sink a little from here, so these bounds hold
     });
   };
   const sets = [...pick(true), ...pick(false)], M = new Matrix4(); let was = '';

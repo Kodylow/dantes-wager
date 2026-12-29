@@ -1,42 +1,23 @@
-import { CanvasTexture, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry, type Material, type Object3D } from 'three/webgpu';
-import { abs, float, mix, mx_noise_float, normalWorld, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
+import { CanvasTexture, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from 'three/webgpu';
+import { abs, float, mix, normalWorld, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
 import { clamp, rng } from '../../../sim/math.ts';
 import { ANASTASIUS, FARINATA } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
 import { Bag, block, boulder, loft, noise, tube } from './geo.ts';
 import { EMBER, MATTER, U, VOID } from './matter.ts';
+import { mx_noise_float } from '../../noise.ts';
+import { part, ready } from '../../assets/index.ts';
 
 /** Cloth that falls in deep vertical folds, breaking as it nears the ground. */
 const drape = (n: number, deep: number, seed: number) => (a: number, u: number) => { const k = 1 - u; return (Math.abs(Math.sin(a * n * 0.5 + Math.sin(u * 3 + seed) * 0.8 + noise(a * 1.3, u * 2, seed) * 2.2)) - 0.55) * deep * (0.25 + k) + noise(Math.cos(a) * 2, u * 5, Math.sin(a) * 2 + seed) * deep * 0.5; };
 
-/** Farinata, from the waist upward, twelve metres of him: a captain of his party in helm and surcoat, arms folded. He never bends. */
+/** Farinata, from the waist upward, twelve metres of him: a captain of his party in the harness of 1260, great helm, mail and surcoat, arms folded (tools/assets/farinata.py). He never bends. */
 function giant(): Object3D {
-  const bag = new Bag(), C = MATTER.char, P = MATTER.plate, one = 'f', add = (m: Material, g: BufferGeometry, x = 0, y = 0, z = 0) => bag.add(m, g, x, y, z, 0, m !== VOID && m !== EMBER, one);
-  const cloth = (n: number, deep: number) => (a: number, u: number) => (Math.abs(Math.sin(a * n * 0.5 + noise(a * 2, u * 1.5, n) * 2.4)) - 0.6) * deep * (1.15 - u * 0.75);
-  // Surcoat, straight-backed, drawn in by a belt.
-  add(C, loft([{ y: -8, rx: 3.6, rz: 2.7, sq: 2.3 }, { y: -0.4, rx: 2.95, rz: 2.05, sq: 2.3 }, { y: 0.8, rx: 2.7, rz: 1.8, sq: 2.3 }, { y: 2.4, rx: 3.05, rz: 1.95, z: 0.1, sq: 2.4 }, { y: 4.4, rx: 3.6, rz: 2.2, z: 0.25, sq: 2.6 }, { y: 6, rx: 3.55, rz: 2.05, z: 0.15, sq: 2.6 }, { y: 6.9, rx: 2.7, rz: 1.6, sq: 2.3 }, { y: 7.5, rx: 1.5, rz: 1.25 }, { y: 8.2, rx: 1.15, rz: 1.1 }], 144, 9, cloth(34, 0.07)));
-  add(P, loft([{ y: 0.35, rx: 2.86, rz: 1.96, sq: 2.3 }, { y: 0.55, rx: 2.98, rz: 2.08, sq: 2.3 }, { y: 1.05, rx: 2.98, rz: 2.08, sq: 2.3 }, { y: 1.25, rx: 2.86, rz: 1.96, sq: 2.3 }], 64, 3)); add(P, block(1.1, 1.05, 0.3, 0.12), 0, 0.8, 2.1);
-  // The eagle's colours are gone; only the cross-strap and a plain gorget remain.
-  add(P, loft([{ y: 6.7, rx: 2.75, rz: 1.75, sq: 2.3 }, { y: 7.1, rx: 2.35, rz: 1.72, sq: 2.2 }, { y: 7.8, rx: 1.5, rz: 1.45 }, { y: 8.5, rx: 1.35, rz: 1.35 }], 64, 5));
-  // Cloak, hung from the shoulders and falling behind him into the fire.
-  add(C, loft([{ y: -8, rx: 5.4, rz: 1.9, z: -2, sq: 2.2 }, { y: 0, rx: 4.75, rz: 1.65, z: -1.7, sq: 2.3 }, { y: 4, rx: 4.3, rz: 1.4, z: -1.25, sq: 2.5 }, { y: 6.2, rx: 3.9, rz: 1.25, z: -0.75, sq: 2.5 }, { y: 7.2, rx: 2.7, rz: 1.1, z: -0.5, sq: 2.3 }, { y: 7.7, rx: 1.2, rz: 0.8, z: -0.4 }], 144, 9, cloth(40, 0.16)));
-  // Pauldrons in three lames, plate arms, elbows out.
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) add(P, dome(1.62 - i * 0.12, 1.25 - i * 0.05, 1.55 - i * 0.1).rotateZ(-s * (0.35 + i * 0.36)), s * (3.55 + i * 0.36), 5.75 - i * 0.62, 0.05);
-  const arm = (s: number, y: number, z: number, reach: number) => {
-    add(P, tube([[s * 3.95, 5.8, 0, 0.86], [s * 4.5, 4.7, 0.25, 0.9], [s * 4.65, 3.6, 0.85, 0.8]], 36, 10)); add(P, dome(0.98, 0.8, 0.98).rotateZ(-s * 1.25), s * 4.6, 3.45, 0.95); add(P, dome(0.5, 0.95, 0.5).rotateZ(-s * 1.35), s * 5.1, 3.35, 0.95);
-    add(P, tube([[s * 4.5, 3.45, 1.05, 0.78], [s * 3.1, y - 0.15, z - 0.25, 0.86], [s * 1.3, y, z, 0.74], [s * -0.4, y + 0.1, z, 0.6]], 36, 10)); for (const u of [2.9, 1.5]) add(P, tube([[s * (u + 0.13), y - 0.1, z - 0.12, 0.92], [s * (u - 0.13), y - 0.1, z - 0.1, 0.92]], 36, 2));
-    add(P, tube([[s * -0.2, y + 0.1, z, 0.78], [s * -0.7, y + 0.12, z, 0.66], [s * -reach, y + 0.2, z - 0.35, 0.5], [s * (-reach - 0.6), y + 0.15, z - 0.8, 0.3]], 28, 6));
-    for (let f = 0; f < 4; f++) add(P, tube([[s * (-reach + 0.3), y + 0.52 - f * 0.31, z + 0.22, 0.19], [s * (-reach - 0.45), y + 0.55 - f * 0.31, z + 0.05, 0.18], [s * (-reach - 0.95), y + 0.5 - f * 0.3, z - 0.55, 0.13]], 12, 5));
-  };
-  arm(1, 3.45, 2.95, 1.7); arm(-1, 4.2, 2.65, 1.5);
-  // The great helm. Nothing behind the sight but a low fire.
-  const H = 8.15; add(P, loft([{ y: H - 0.55, rx: 1.38, rz: 1.5, z: 0.12, sq: 2.2 }, { y: H + 0.4, rx: 1.42, rz: 1.6, z: 0.12, sq: 2.3 }, { y: H + 1.7, rx: 1.46, rz: 1.62, z: 0.08, sq: 2.4 }, { y: H + 2.7, rx: 1.36, rz: 1.5, z: 0.04, sq: 2.4 }, { y: H + 3.25, rx: 1.1, rz: 1.22, z: 0, sq: 2.4 }, { y: H + 3.45, rx: 0.55, rz: 0.6, sq: 2.2 }], 80, 8, (a, u) => Math.max(0, Math.sin(a)) ** 14 * 0.09 * (1 - u * 0.5)));
-  for (const [y, k] of [[H - 0.5, 1.03], [H + 1.72, 1.035], [H + 2.72, 1.03]]) add(P, loft([{ y: y - 0.13, rx: 1.42 * k, rz: 1.58 * k, z: 0.1, sq: 2.35 }, { y: y + 0.13, rx: 1.42 * k, rz: 1.58 * k, z: 0.1, sq: 2.35 }], 80, 2));
-  add(P, block(0.3, 3.2, 0.24, 0.07), 0, H + 1.05, 1.83); for (const s of [-1, 1]) { add(VOID, block(1.02, 0.2, 0.5, 0.05).rotateY(s * 0.3), s * 0.68, H + 2, 1.42); add(EMBER, block(0.5, 0.05, 0.5, 0.02).rotateY(s * 0.3), s * 0.62, H + 1.99, 1.435); for (let i = 0; i < 9; i++) add(VOID, block(0.09, 0.2, 0.3, 0.02).rotateY(s * 0.3), s * (0.42 + i % 3 * 0.24), H + 0.95 - Math.floor(i / 3) * 0.36, 1.58 - i % 3 * 0.07); }
-  const g = new Group(); bag.into(g); g.traverse(o => { o.frustumCulled = false; }); return g;
+  const g = new Group(); if (!ready('farinata')) return g;
+  const man = part('farinata'); man.scale.setScalar(12); man.position.y = -11.5; g.add(man);
+  // Nothing behind the sights but a low fire.
+  const bag = new Bag(); for (const s of [-1, 1]) bag.add(EMBER, block(1.2, 0.5, 0.05, 0.01).rotateY(s * 0.2), s * 0.74, 9.8, 1.1, 0, false, 'f'); bag.into(g); g.traverse(o => { o.frustumCulled = false; o.receiveShadow = false; /* one point of the shadow map is as wide as his belt */ }); return g;
 }
-/** Half an ellipsoid with a rolled edge: one lame of a pauldron, or the cup of an elbow. */
-const dome = (rx: number, ry: number, rz: number) => loft([{ y: -ry * 0.55, rx: rx * 0.96, rz: rz * 0.96 }, { y: -ry * 0.5, rx: rx * 1.05, rz: rz * 1.05 }, { y: -ry * 0.3, rx, rz }, { y: ry * 0.2, rx: rx * 0.97, rz: rz * 0.97 }, { y: ry * 0.65, rx: rx * 0.74, rz: rz * 0.74 }, { y: ry * 0.92, rx: rx * 0.38, rz: rz * 0.38 }, { y: ry, rx: 0.03, rz: 0.03 }], 40, 4);
 const smooth = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 const DOWN = -15;

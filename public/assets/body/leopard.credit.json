@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "jaguar",
+   "author": "Ear.Rodriguez",
+   "url": "https://sketchfab.com/3d-models/91c61c329d2a4668816f81f08dfcd492",
+   "licence": "CC-BY-4.0"
+  }
+ ],
+ "changes": "Given our skeleton; its own walk is not used."
+}

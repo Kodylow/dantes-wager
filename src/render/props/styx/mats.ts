@@ -1,10 +1,11 @@
-import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
-import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fractal_noise_float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { type MeshStandardMaterial, type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
+import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
 import { overlay } from '../../skins/scans.ts';
+import { mx_fractal_noise_float, mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 /** Shared dials turned by the story. */
 export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
-const SEA = 150, WEST = 90;
+const SEA = 150, WEST = 100;
 
 /** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
 function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1, bump = 1) {
@@ -81,12 +82,6 @@ export const hazeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite
 export const beyondMat = new MeshBasicNodeMaterial({ fog: false });
 { const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.3), p.y.mul(0.2).sub(time.mul(0.35)), 1), 3, 2, 0.5, 1).mul(0.5).add(0.6); beyondMat.colorNode = mix(color(0xff7a2a), color(0x5a0c03), smoothstep(2, 17, p.y)).mul(n.mul(1.6)); }
 
-/** The damned in the mire. Each body has its own time; `reach` is how wildly it moves. */
-export function shades(reach: number, speed: number) {
-  const m = bodyMat.clone(), y = positionGeometry.y, h = hash(instanceIndex), t = time.mul(speed).mul(h.mul(0.7).add(0.65)).add(h.mul(50)), k = y.mul(y).mul(reach);
-  m.positionNode = positionLocal.add(vec3(sin(t.mul(2.3)).add(sin(t.mul(5.1)).mul(0.4)).mul(k), sin(t.mul(1.7)).mul(reach * 0.35), sin(t.mul(1.9).add(h.mul(9))).mul(k)));
-  return m;
-}
 /** The thousand on the wall (8.82): shapes with a coal where the eyes would be. They drop out of sight when the messenger comes. */
 export const hostMat = new MeshBasicNodeMaterial({ vertexColors: true, fog: false });
 { const h = hash(instanceIndex), t = time.mul(h.add(0.6)).add(h.mul(40)); hostMat.positionNode = positionLocal.add(vec3(sin(t).mul(positionGeometry.y).mul(0.07), dial.crowd.sub(1).mul(4).mul(h.add(0.7)).add(max(sin(t.mul(1.7)), 0).mul(0.18)), 0)); hostMat.colorNode = vertexColor().rgb; }
@@ -102,3 +97,10 @@ export const furyMat = bodyMat.clone();
 { const p = positionGeometry, k = smoothstep(1.72, 2.6, p.y.add(vec2(p.x, p.z).length().mul(0.8))), t = time.mul(2.2).add(positionWorld.x); furyMat.positionNode = positionLocal.add(vec3(sin(t.add(p.y.mul(7))), sin(t.mul(1.3).add(p.x.mul(8))), sin(t.mul(0.8).add(p.y.mul(6)))).mul(k).mul(0.1)); }
 /** What the sullen see when they look up and out. */
 export const murkMat = new MeshBasicNodeMaterial({ side: BackSide, fog: false }); murkMat.colorNode = mix(color(0x040605), color(0x18211d), smoothstep(-9, 0, positionWorld.y));
+
+let gored: MeshStandardNodeMaterial | null = null;
+/** The Furies' cloth, "stained with blood" (9.38): black wool, wet red down the front of it. */
+export function gore(from: MeshStandardMaterial): MeshStandardNodeMaterial {
+  if (gored) return gored; const m = gored = new MeshStandardNodeMaterial({ side: DoubleSide, normalMap: from.normalMap }), p = positionGeometry, run = mx_noise_float(vec3(p.x.mul(9), p.y.mul(1.3), p.z.mul(9))).add(mx_noise_float(p.mul(3.1)).mul(0.8)), wet = smoothstep(-0.05, 0.4, run.add(p.y.mul(0.35)).sub(0.3)), wool = texture(from.map!, uv()).rgb;
+  m.colorNode = mix(wool.mul(vec3(0.07, 0.055, 0.055)), vec3(0.055, 0.002, 0.0015), wet).mul(vertexColor().r.mul(0.99).add(0.01)); m.roughnessNode = mix(float(0.95), float(0.62), wet); return m;
+}

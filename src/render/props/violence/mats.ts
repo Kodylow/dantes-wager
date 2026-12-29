@@ -1,6 +1,7 @@
 import { overlay } from '../../skins/scans.ts';
 import { AdditiveBlending, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, max, mix, mx_noise_float, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3, vertexColor } from 'three/tsl';
+import { abs, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, max, mix, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, time, uniform, uv, vec3, vertexColor } from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
 /** Normal from a height written as a formula, so stone and bark need no textures. Fades with distance, where it would only shimmer. */
@@ -50,20 +51,10 @@ export const bark = (k = 1) => once(`bark${k}`, () => { const p: N = positionLoc
 export const hide = (k = 'hide', o: { rough?: number; grain?: number; glow?: number } = {}) => once(k, () => { const p: N = positionLocal, g = n3(p.mul(o.grain ?? 9)), b = n3(p.mul((o.grain ?? 9) * 0.3)); return std({ color: tint.mul(g.mul(0.25).add(b.mul(0.3)).add(0.9)), rough: float(o.rough ?? 0.8), bump: g.mul(0.018).add(b.mul(0.04)), glow: o.glow ? tint.mul(o.glow) : undefined }); });
 export const flat = (hex: number, k: string, glow = 0) => once(k, () => std({ color: color(hex), glow: glow ? color(hex).mul(glow) : undefined }));
 
-/** "Dilated flakes of fire, as of the snow on Alp without a wind" (14.29-30). A box of flakes that travels with the camera, and falls only over the sand. */
-export const snowMat = (size: [number, number, number], land: { x: number; z0: number; z1: number; y0: number; y1: number }) => once('snow', () => {
-  const m = new MeshBasicNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false }), i: N = instanceIndex, r = (k: number) => hash(i.add(k * 7919)), L: N = vec3(...size), c: N = cameraPosition;
-  const seed = vec3(r(1), r(2), r(3)).mul(L).add(vec3(sin(T.mul(0.5).add(r(4).mul(6.28))).mul(0.5), T.mul(r(5).mul(0.7).add(1.5)).negate(), sin(T.mul(0.4).add(r(6).mul(6.28))).mul(0.5))), rel = seed.sub(c).div(L), at = rel.sub(floor(rel)).sub(0.5).mul(L).add(c);
-  const inside = step(abs(at.x), land.x).mul(step(land.z0, at.z)).mul(step(at.z, land.z1)).mul(step(land.y0, at.y)), hot = r(8), a = T.mul(r(7).add(0.6)).add(r(9).mul(6.28)), p: N = positionLocal.mul(r(10).mul(0.09).add(0.06)).mul(inside);
-  const q = vec3(p.x.mul(a.cos()).sub(p.y.mul(a.sin())), p.x.mul(a.sin()).add(p.y.mul(a.cos())), p.x.mul(a.mul(1.3).sin())); m.positionNode = at.add(q);
-  const far = positionView.z.negate(); m.colorNode = mix(color(0xff4a10), color(0xffc060), hot).mul(sin(T.mul(9).add(hot.mul(40))).mul(0.25).add(1)).mul(smoothstep(size[0] * 0.5, size[0] * 0.3, far)).mul(smoothstep(1.2, 3.2, far)).mul(1.7); const u: N = uv().sub(0.5); m.opacityNode = smoothstep(0.5, 0.12, dot(u, u).sqrt()); return m;
-});
 /** Soft vapour on a card. */
 export const vapour = (hex: number, k: string, strength: number, rise = 0.12) => once(k, () => { const u: N = uv(), m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), s = hash(instanceIndex).mul(40), d = n3(vec3(u.x.mul(3).add(s), u.y.mul(2).sub(T.mul(rise)), T.mul(0.06).add(s))).mul(0.6).add(n3(vec3(u.x.mul(7).add(s), u.y.mul(5).sub(T.mul(rise * 2)), s)).mul(0.3)).add(0.45), e = smoothstep(0, 0.35, u.x).mul(smoothstep(1, 0.65, u.x)).mul(smoothstep(0, 0.2, u.y)).mul(smoothstep(1, 0.35, u.y)); m.colorNode = color(hex); m.opacityNode = clamp(d, 0, 1).mul(e).mul(strength).mul(smoothstep(1.5, 9, positionView.z.negate())); return m; });
 /** Tongues of fire, narrowing as they rise. */
 export const flame = () => once('flames', () => { const u: N = uv(), m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending }), s = hash(instanceIndex).mul(40), sway = n3(vec3(s, u.y.mul(2.2).sub(T.mul(1.5)), T.mul(0.5))).mul(u.y).mul(0.32), x: N = abs(u.x.sub(0.5).add(sway)), lick = n3(vec3(u.x.mul(7).add(s), u.y.mul(3).sub(T.mul(2.3)), s)).mul(0.5).add(0.62), body = smoothstep(0, 0.2, float(0.36).mul(float(1).sub(u.y)).sub(x).add(lick.mul(0.12))).mul(lick); m.colorNode = mix(color(0xc02004), color(0xffa040), body.mul(body)).mul(body).mul(1.4); m.opacityNode = body.mul(smoothstep(4, 12, positionView.z.negate())); return m; });
-/** Seething bubbles; each swells and bursts on its own clock. */
-export const bubble = () => once('bubble', () => { const m = std({ color: color(0x5a0604), rough: float(0.15), glow: color(0xff2a08).mul(0.12) }), h: N = hash(instanceIndex), u = fract(T.mul(h.mul(0.5).add(0.35)).add(h.mul(31))); m.positionNode = positionLocal.mul(smoothstep(0, 0.85, u).mul(step(u, 0.93))).mul(attribute('seat', 'vec4').w).add((attribute('seat', 'vec4') as N).xyz); return m; });
 export const rim = (hex: number, k: string) => once(k, () => { const m = std({ color: color(0x0a0809) }); m.emissiveNode = color(hex).mul(pow(float(1).sub(abs(normalView.z)), 2.5).mul(0.6)); return m; });
 export { hash, instanceIndex, mix, normalLocal, positionLocal, uniform, vec3, time, sin, float };
 export type { Node };

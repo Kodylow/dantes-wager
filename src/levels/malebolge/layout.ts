@@ -15,6 +15,8 @@ export const ditch = (n: number): Ditch => {
 export const DITCHES = Array.from({ length: 10 }, (_, i) => ditch(i + 1));
 /** Surfaces you sink through: there is no solid under them, only the fall. */
 export const PITCH_Y = ditch(5).floor + 4, FILTH_Y = ditch(2).floor + 4;
+/** How high the breath of the second ditch stands, stage by stage. It waits before stage REEK_REST until the balcony is won. */
+export const REEK = [-2, 0.4, 2.6, 4.6, 6.4, 8.8, 11, 13.2, 15.4, 17.4], REEK_REST = 5;
 /** False stone: drawn by set dressing, solid for a breath. Its solid's id is lieId(x, z). Always [x, top, z, width, depth]. The tell: too fair, too even, and it throws no rubble. */
 export const lieId = (x: number, z: number) => `lie:${x}:${z}`;
 export const LIES: [number, number, number, number, number][] = [];
@@ -22,3 +24,7 @@ export const LIES: [number, number, number, number, number][] = [];
 export const STOLEN: [string, number, number, number, number, number][] = [];
 /** Scenes that need their own stage are built far outside the level, where fog hides them. */
 export const SETS = { thieves: { x: 600, y: 0, z: 0 }, sea: { x: 600, y: 0, z: -600 }, whirl: { x: 1200, y: 0, z: -600 }, bertran: { x: 600, y: 0, z: 600 } };
+
+/** Fires that say where people have been driven: [x, y of the bowl's rim, z, width]. The first three stand on the arcade, out of reach; the rest on pedestals beside the road, one to a dike, so that the next is always in sight. */
+export const BEACONS: [number, number, number, number][] = [[-22.3, 13.3, -80.6, 0.95], [4.5, 12.5, -80.6, 0.95], [31.2, 14.1, -80.6, 0.95],
+  ...([[1, 42, 5], [2, 10, 5], [3, -33, -5], [4, 40, 5.2], [6, -322, -5], [7, -325, -5], [8, -281, -5], [9, -334, 5], [10, -308, 5]] as const).map(([n, x, o]): [number, number, number, number] => [x, dikeTop(n) + 2.3, FIRST - n * 44 + 7 + o, 0.7])];

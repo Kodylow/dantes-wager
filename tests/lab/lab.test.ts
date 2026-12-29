@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../../src/levels/index.ts';
 import { at, ASHEN, Kit, level, zone } from '../../src/levels/kit.ts';
 import type { Level } from '../../src/sim/types.ts';
-import { KINDS } from '../../tools/lab/players.ts';
+import { KINDS, PLAYERS } from '../../tools/lab/players.ts';
+import { Sim } from '../../src/sim/sim.ts';
+import { NO_INPUT } from '../../src/sim/types.ts';
+import { Bot } from '../../src/bot/bot.ts';
 import { observe, type Run } from '../../tools/lab/observe.ts';
 import { problems, spots, standIn, type Pictures } from '../../tools/lab/problems.ts';
 import { facts, pace, quiet } from '../../tools/lab/pace.ts';
@@ -68,6 +71,31 @@ describe('what bots walk past', () => {
     const l = field({ enemies: [foe('spare', -8), foe('key', -24)], triggers: [{ id: 'bonus', cleared: 'spare', zone: zone(0, 1, -5, 4, 4, 4), actions: [] }, exit(-36, { cleared: 'key' })] }), r = observe(l, 'sprinter', 1);
     expect(r.ok, r.why).toBe(true); expect(r.fired).not.toContain('bonus');
   });
+  it('the wanderer remembers a checkpoint it crossed while straying', () => {
+    const l = field({ triggers: [exit(-36)] }), sim = new Sim(l, 1), old = new Bot(sim); old.think(); old.i = 3; Object.defineProperty(sim, 'checkpoint', { value: at(3, 0, -20) }); // crossed while the bot was not looking
+    const b = new Bot(sim).resume(old, 2); b.think(); sim.player.state = 'dead'; b.i = 4; b.think(); expect(b.i).toBe(2);
+  });
+  it('a bot that takes over does not count an old victory as new and skip ahead', () => {
+    const l = field({ triggers: [exit(-36)] }), sim = new Sim(l, 1), old = new Bot(sim); Object.defineProperty(sim.guardians, 'all', { value: [{ won: true }] }); Object.defineProperty(sim.guardians, 'advise', { value: () => null });
+    sim.player.p = at(0, 0, -30); old.think(); const b = new Bot(sim).resume(old, 1); b.think(); expect(b.i).toBe(1);
+  });
+  it('the wanderer does not hang for good on a wall it strays onto', () => {
+    const l = field({ triggers: [exit(-36)] }); l.solids.push({ id: 'cliff', c: at(0, 10, -45), h: at(9, 10, 1), yaw: 0, climb: true });
+    const sim = new Sim(l, 1), w = new PLAYERS.wanderer(sim, 1), inside = w as unknown as { mode: string; t: number; until: number }; sim.player.p = at(0, 0, -43.6);
+    for (let i = 0; i < 90 && sim.player.state !== 'climb'; i++) sim.step({ ...NO_INPUT, mz: -1, sprint: true, jump: i % 20 < 2 }); expect(sim.player.state).toBe('climb');
+    for (let i = 0; i < 90; i++) sim.step({ ...NO_INPUT, mz: -1, sprint: true }); expect(sim.player.p.y).toBeGreaterThan(3);
+    w.bot.i = 4; inside.mode = 'stray'; inside.t = 0; inside.until = 1; for (let i = 0; i < 600 && !sim.done; i++) sim.step(w.think()); expect(sim.done).toBe(true);
+  });
+  it('the sprinter sees a prompt that waits for a fight it has won', () => {
+    const l = field({ enemies: [{ id: 'e', kind: 'umbra', p: at(0, 0, -14), yaw: 0, group: 'g' }], triggers: [{ id: 'lever', zone: zone(0, 1, -36, 4, 4, 4), cleared: 'g', interact: 'Pull', actions: [] }, exit(-44, { after: 'lever' })] }); l.route.at(-1)!.mode = 'interact'; l.route.push({ p: at(0, 0, -44), mode: 'run' });
+    const r = observe(l, 'sprinter', 1, 240), pl = new PLAYERS.sprinter(new Sim(l, 1), 1), s = (pl as unknown as { sim: Sim; view: Sim }); expect(r.ok, r.why).toBe(true); expect(r.kills).toBe(1);
+    for (const e of s.sim.enemies) e.state = 'dead'; expect(s.view.enemies).toEqual([]); s.sim.player.p = at(0, 0, -36); expect(s.view.prompt()?.id).toBe('lever');
+  });
+  it('the sprinter goes for the fight that calls up the one it needs', () => {
+    const foe = (id: string, z: number, dormant = false) => ({ id, kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: id, dormant });
+    const l = field({ enemies: [{ ...foe('first', 5), yaw: Math.PI }, foe('second', 3, true), { ...foe('high', -34), p: at(7, 12, -34) }], triggers: [{ id: 'call', cleared: 'first', actions: [{ do: 'spawn', group: 'second' }] }, { id: 'side', cleared: 'high', zone: zone(0, 1, 5, 2, 2, 2), actions: [] }, exit(-36, { cleared: 'second' })] }); l.solids.push({ id: 'roost', c: at(7, 11, -34), h: at(2, 1, 2), yaw: 0 }); const r = observe(l, 'sprinter', 1, 240); // someone out of reach overhead is no use
+    expect(r.ok, r.why).toBe(true); expect(r.fired).toContain('call'); expect(r.kills).toBe(2);
+  });
   it('the sprinter leaves an optional fight alone and returns for a gate', () => {
     const foes = (z: number) => [{ id: 'e', kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: 'g' }], free = observe(field({ enemies: foes(-14), triggers: [exit(-36)] }), 'sprinter', 1), held = observe(field({ enemies: foes(-14), triggers: [exit(-36, { cleared: 'g' })] }), 'sprinter', 1);
     expect(free.ok && free.kills === 0).toBe(true); expect(held.ok, held.why).toBe(true); expect(held.kills).toBe(1);
@@ -84,6 +112,11 @@ describe('where there is nowhere to run', () => {
     const k = new Kit(); k.slab(0, 0, 0, 20, 40, 1); k.route.push({ p: at(0, 0, -5), mode: 'wait', until: 'won' }); k.go('run', 0, 0, -16);
     const r = observe(build(k, { enemies: [{ id: 'e', kind: 'umbra', p: at(0, 0, -9), yaw: Math.PI, group: 'g' }], triggers: [{ id: 'won', cleared: 'g', actions: [] }, exit(-17, { after: 'won' })] }), 'sprinter', 1, 240);
     expect(r.ok, r.why).toBe(true); expect(r.kills).toBe(1);
+  });
+  it('and where the place to hold is a whole deck, however far off its middle is', () => {
+    const k = new Kit(); k.slab(0, 0, -20, 20, 90, 1); k.route.push({ p: at(0, 0, -45), mode: 'wait', until: 'won', r: 100 }); k.go('run', 0, 0, -50);
+    const l = build(k, { enemies: [-1, 1].map(x => ({ id: `e${x}`, kind: 'umbra', p: at(x * 3, 0, -4), yaw: Math.PI, group: 'g' })), triggers: [{ id: 'won', cleared: 'g', actions: [] }, exit(-50, { after: 'won' })] }), sim = new Sim(l, 1), p = new PLAYERS.sprinter(sim, 1);
+    expect((p as unknown as { view: Sim }).view.enemies).toHaveLength(2);
   });
 });
 describe('pacing', () => {

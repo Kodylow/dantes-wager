@@ -15,6 +15,9 @@ export const FIGHTS: Record<string, EnemyKind[]> = {
   '2 hounds': ['hound', 'hound'], '3 hounds': ['hound', 'hound', 'hound'],
   'archer, 2 umbrae': ['archer', 'umbra', 'umbra'], 'archer, umbra, 2 hounds': ['archer', 'umbra', 'hound', 'hound'],
 };
+/** The demons of the arsenal, fought with the blade alone. Reported beside the standard fights and held to the first target; the other targets are about the standard ones. */
+export const DEMONS: Record<string, EnemyKind[]> = { 'ember': ['ember'], '2 embers': ['ember', 'ember'], 'ember, umbra': ['ember', 'umbra'], 'scourger': ['scourger'], 'scourger, umbra': ['scourger', 'umbra'], 'cherub': ['cherub'] };
+const ALL = { ...FIGHTS, ...DEMONS };
 /** Adept: reads three blows in four. After passive come three that look for exploits. */
 export const PLAYERS = ['expert', 'adept', 'novice', 'masher', 'passive', 'parry spam', 'roll spam', 'circler'] as const;
 export type Who = (typeof PLAYERS)[number];
@@ -22,7 +25,7 @@ export type Who = (typeof PLAYERS)[number];
 export function arena(kinds: EnemyKind[]): Level {
   const k = new Kit(); k.slab(0, 0, 0, 44, 44, 2); for (const [x, z, w, d] of [[0, 22.5, 46, 1], [0, -22.5, 46, 1], [22.5, 0, 1, 46], [-22.5, 0, 1, 46]]) k.slab(x, 6, z, w, d, 8);
   kinds.forEach((kind, i) => { const a = (i - (kinds.length - 1) / 2) * 0.6, r = kind === 'archer' ? 14 : 9; k.enemy(`e${i}`, kind, Math.sin(a) * r, 0, -Math.cos(a) * r, 'g', { dormant: true }); }); k.go('fight', 0, 0, -3);
-  return level(k, { id: 'arena', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }, { id: 'won', cleared: 'g', actions: [{ do: 'next', level: 'end' }] }] });
+  return level(k, { id: 'arena', title: '', canto: '', mood: ASHEN, gifts: { wrath: false } /* this measures the blade alone */, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }, { id: 'won', cleared: 'g', actions: [{ do: 'next', level: 'end' }] }] });
 }
 /** Players that never read the enemy. They push the stick at the nearest foe and press on a fixed beat (7.5 a second). */
 function reflex(sim: Sim, who: Who): Input {
@@ -43,7 +46,7 @@ export function bout(kinds: EnemyKind[], who: Who, seed: number, limit = 180): B
       if (e.t === 'parry') o.parries++; else if (e.t === 'evade') o.evades++; else if (e.t === 'wrath') o.wraths++; else if (e.t === 'swing') o.swings++;
       else if (e.t === 'windup') { const f = sim.enemies.find(q => q.state === 'windup' && hdist(q.p, e.p) < 0.01); if (f) { const P = sim.player, x = f.p.x - P.p.x, z = f.p.z - P.p.z; behind.set(f.id, (x * -Math.sin(P.yaw) + z * -Math.cos(P.yaw)) / (Math.hypot(x, z) || 1) < -0.3); } }
       else if (e.t === 'hurt' && e.by) { const kind = sim.enemies.find(q => q.id === e.by)!.spawn.kind; o.taken[kind] = (o.taken[kind] ?? 0) + (e.dmg ?? 0); o.blows++; if (behind.get(e.by)) o.unseen++; }
-      if (e.t === 'hit' || e.t === 'kill') { o.dealt[e.move!] = (o.dealt[e.move!] ?? 0) + (e.dmg ?? 0); if (e.t === 'hit' && e.blocked) o.blocked++; else if (sim.enemies.find(q => q.id === e.target)?.spawn.kind === 'umbra') { o.bites++; if (e.t === 'kill') o.felled++; } }
+      if (e.t === 'hit' || e.t === 'kill') { o.dealt[e.move!] = (o.dealt[e.move!] ?? 0) + (e.dmg ?? 0); if (e.t === 'hit' && e.blocked) o.blocked++; else if (!(e.t === 'hit' && e.move === 'finish') /* the beats of one finisher are not blows */ && sim.enemies.find(q => q.id === e.target)?.spawn.kind === 'umbra') { o.bites++; if (e.t === 'kill') o.felled++; } }
     }
     if (sim.inCombat) o.band[sim.band] += DT;
   }
@@ -55,7 +58,7 @@ const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1), me
 export function summary(b: Bout[]): Row {
   const won = b.filter(x => x.won); return { win: won.length / b.length, time: median((won.length ? won : b).map(x => x.time)), hp: mean(won.map(x => x.hp)), parries: mean(b.map(x => x.parries)), evades: mean(b.map(x => x.evades)), wraths: mean(b.map(x => x.wraths)), blocked: b.reduce((n, x) => n + x.blocked, 0) / (b.reduce((n, x) => n + x.swings, 0) || 1), unseen: b.reduce((n, x) => n + x.unseen, 0) / (b.reduce((n, x) => n + x.blows, 0) || 1), bites: won.reduce((n, x) => n + x.bites, 0) / (won.reduce((n, x) => n + x.felled, 0) || 1), dealt: share(b.map(x => x.dealt)), taken: share(b.map(x => x.taken)), band: share(b.map(x => x.band)) };
 }
-if (!isMainThread && workerData?.job === 'bouts') parentPort!.on('message', ([name, who, from, to]: [string, Who, number, number]) => { const b: Bout[] = []; for (let s = from; s <= to; s++) b.push(bout(FIGHTS[name], who, s)); parentPort!.postMessage(b); });
+if (!isMainThread && workerData?.job === 'bouts') parentPort!.on('message', ([name, who, from, to]: [string, Who, number, number]) => { const b: Bout[] = []; for (let s = from; s <= to; s++) b.push(bout(ALL[name], who, s)); parentPort!.postMessage(b); });
 /** Every pairing over seeds 1 to `seeds`, spread over the processor's cores. The result does not depend on how many there are. */
 async function fightAll(names: string[], seeds: number) {
   const jobs = names.flatMap(n => PLAYERS.flatMap(w => { const o: [string, Who, number, number][] = []; for (let s = 1; s <= seeds; s += 25) o.push([n, w, s, Math.min(seeds, s + 24)]); return o; })), out: Bout[][] = []; let next = 0;
@@ -67,10 +70,10 @@ async function fightAll(names: string[], seeds: number) {
 }
 if (isMainThread && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const seeds = +(process.argv[2] ?? 100), only = process.argv[3], pc = (x: number) => `${Math.round(x * 100)}%`, list = (r: Record<string, number>) => Object.entries(r).filter(e => e[1] > 0.005).sort((a, b) => b[1] - a[1]).map(([k, x]) => `${k} ${pc(x)}`).join(', ') || '-';
-  const names = Object.keys(FIGHTS).filter(n => !only || only === n), fought = await fightAll(names, seeds), all = new Map<Who, Bout[]>(PLAYERS.map(w => [w, []])), cell = new Map<string, Row>();
+  const names = Object.keys(ALL).filter(n => !only || only === n), fought = await fightAll(names, seeds), all = new Map<Who, Bout[]>(PLAYERS.map(w => [w, []])), cell = new Map<string, Row>();
   for (const name of names) {
     console.log(`\n${name}\n  player      win  median s  hp left  parries  evades  wraths  blocked  from behind  blows/umbra`);
-    for (const w of PLAYERS) { const b = fought.get(`${name}/${w}`)!; all.get(w)!.push(...b); const r = summary(b); cell.set(`${name}/${w}`, r); console.log(`  ${w.padEnd(10)}${pc(r.win).padStart(5)}${r.time.toFixed(1).padStart(10)}${r.hp.toFixed(0).padStart(9)}${r.parries.toFixed(1).padStart(9)}${r.evades.toFixed(1).padStart(8)}${r.wraths.toFixed(1).padStart(8)}${pc(r.blocked).padStart(9)}${pc(r.unseen).padStart(13)}${(r.bites ? r.bites.toFixed(1) : '-').padStart(13)}`); }
+    for (const w of PLAYERS) { const b = fought.get(`${name}/${w}`)!; if (name in FIGHTS) all.get(w)!.push(...b); const r = summary(b); cell.set(`${name}/${w}`, r); console.log(`  ${w.padEnd(10)}${pc(r.win).padStart(5)}${r.time.toFixed(1).padStart(10)}${r.hp.toFixed(0).padStart(9)}${r.parries.toFixed(1).padStart(9)}${r.evades.toFixed(1).padStart(8)}${r.wraths.toFixed(1).padStart(8)}${pc(r.blocked).padStart(9)}${pc(r.unseen).padStart(13)}${(r.bites ? r.bites.toFixed(1) : '-').padStart(13)}`); }
   }
   console.log('\nAll fights together');
   const sum = new Map(PLAYERS.map(w => [w, summary(all.get(w)!)])); for (const [w, r] of sum) console.log(`  ${w}: wins ${pc(r.win)}\n    deals ${list(r.dealt)}\n    takes ${list(r.taken)}\n    ire   ${list(r.band)}`);

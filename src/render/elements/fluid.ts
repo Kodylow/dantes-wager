@@ -5,7 +5,9 @@ import { ramp, Step, Twin } from './gpu.ts';
 const { cross, exp, float, floor, Fn, length, max, min, mix, mod, normalize, select, texture, uniform, uniformArray, uv, vec2, vec3, vec4 } = tsl;
 
 export interface Grid { x: number; y: number; z: number; /** Layers of the volume side by side in its picture. */ cols: number }
-export const FINE: Grid = { x: 56, y: 88, z: 56, cols: 11 }, COARSE: Grid = { x: 36, y: 60, z: 36, cols: 10 };
+export const FINE: Grid = { x: 48, y: 76, z: 48, cols: 10 }, COARSE: Grid = { x: 36, y: 60, z: 36, cols: 10 };
+/** Fires are worked out thirty times a second. A little under, so that at sixty frames it is every other one. */
+export const BEAT = 1 / 33, /** The longest step that still looks right. */ LONG = 1 / 24;
 const SOURCES = 8, BODIES = 5;
 
 /**
@@ -40,7 +42,7 @@ export class Fluid {
       v.y.addAssign(s.x.mul(this.lift).sub(s.y.mul(0.25)).mul(dt));
       const w0 = this.world(p).toVar(), g1 = grain(w0, 0.23), g2 = grain(w0.add(7.7), 0.61); v.addAssign(vec3(g1.r.sub(g2.g), g2.r.sub(g1.g).mul(0.4), g1.g.sub(g2.r)).mul(this.unrest).mul(34).mul(dt).mul(s.x.min(1)));
       // The air outside keeps moving through, a little slower near the ground.
-      const edge = ramp(0.14, 0, min(min(p.x, p.x.oneMinus()), min(p.z, p.z.oneMinus()))); v.assign(mix(v, this.wind.mul(p.y.mul(0.8).add(0.35)), max(edge, 0.022)));
+      const edge = ramp(0.14, 0, min(min(p.x, p.x.oneMinus()), min(p.z, p.z.oneMinus()))); v.assign(mix(v, this.wind.mul(p.y.mul(0.8).add(0.35)), max(edge, dt.mul(1.32))));
       for (let i = 0; i < SOURCES; i++) { const q = src.element(i), k = pow.element(i), o = w0.sub(q.xyz).toVar(), r = max(q.w, 0.001), d2 = length(vec3(o.x, o.y.mul(1.6), o.z)).div(r); v.y.assign(mix(v.y, k.y, ramp(1, 0.4, d2).mul(k.x.greaterThan(0).select(0.35, 0)))); }
       for (let i = 0; i < BODIES; i++) { const q = bod.element(i), m = mot.element(i), o = w0.sub(q.xyz).toVar(); o.y.mulAssign(m.w); const r = max(q.w, 0.001), d2 = length(o).div(r); v.assign(mix(v, m.xyz.add(normalize(o.add(0.0001)).mul(0.6)), ramp(1.35, 0.7, d2).mul(q.w.greaterThan(0).select(1, 0)))); }
       return vec4(v.clamp(-18, 18), 0);

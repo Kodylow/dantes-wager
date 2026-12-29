@@ -1,6 +1,7 @@
 import type { Mood } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { BREATHS, PLAN } from './heresy/plan.ts';
+import { HERE, stands } from './springs.ts';
 
 /** The Burning Tombs. One rule: the lids keep time. Burn, go dark, breathe, on one clock of four beats.
  *
@@ -15,7 +16,9 @@ import { BREATHS, PLAN } from './heresy/plan.ts';
 const FURNACE: Mood = { sky: 0x07060a, fog: 0x1c0c0a, fogDensity: 0.0075, key: 0x6d83a6, sun: 6.2, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0xb23a12, weather: 'ash' };
 const umbra = (id: string, x: number, y: number, z: number, yaw: number, group: string, o: object = {}) => ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw, group, ...o });
 
+PLAN.solids.push(...stands('heresy')); PLAN.prop('braziers:heresy', 0, 0, 0);
 export default level(PLAN, {
+  springs: HERE.heresy,
   id: 'heresy', title: 'The Burning Tombs', canto: 'Cantos IX–XI', mood: FURNACE, spawn: at(0, 0, 12), yaw: 0, killY: -12,
   winds: BREATHS,
   leaps: [
@@ -69,7 +72,7 @@ export default level(PLAN, {
     { id: 'first', after: 'heresy.farinata', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The shades of the old quarrel rise. Hold your ground' }, { do: 'spawn', group: 'first' }] },
     { id: 'proud', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'proud' }, actions: [{ do: 'spawn', group: 'pride' }, { do: 'hint', text: 'Pride answers pride' }] },
     { id: 'all', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'all' }, actions: [{ do: 'hint', text: '“Whereat he raised his brows a little upward”' }] },
-    { id: 'second', cleared: 'first', actions: [{ do: 'objective', text: 'They return on every side' }, { do: 'heal' }, { do: 'spawn', group: 'second' }] },
+    { id: 'second', cleared: 'first', actions: [{ do: 'objective', text: 'They return on every side' }, { do: 'hint', text: 'Hold {hand} by a brazier to take its fire. Let go to throw it, or strike and it leaves the blade' }, { do: 'heal' }, { do: 'spawn', group: 'second' }] },
     // The loud part is over: a breath of nothing before anyone speaks.
     { id: 'quiet', cleared: 'second', actions: [{ do: 'heal' }, { do: 'objective', text: '' }] },
     { id: 'stand', after: 'quiet', delay: 1.8, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He has not moved. Go back to him' }] },

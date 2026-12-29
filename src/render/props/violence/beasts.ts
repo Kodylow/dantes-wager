@@ -1,70 +1,30 @@
-import { BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, type Material } from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { KINGS } from '../../../levels/violence/places.ts';
-import { block, chain, cut, egg, limb, mirror, sculpt, type Lump } from './sculpt.ts';
-import { hide, MATTER } from './mats.ts';
+import { BufferGeometry, Color, Group, InstancedMesh, Matrix4 } from 'three/webgpu';
+import { chain, egg, limb, mirror, sculpt, type Lump } from './sculpt.ts';
+import { hide } from './mats.ts';
+import { Hound } from '../../body/hound.ts';
 const C = (h: number) => new Color(h), mixc = (a: Color, b: Color, t: number) => a.clone().lerp(b, Math.min(1, Math.max(0, t)));
-const mesh = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = shadow; o.receiveShadow = true; return o; };
 
-const CENTAUR = (): Lump[] => { const leg = (x: number, z: number, b: number): Lump[] => [limb([x, 1.15, z], [x * 1.05, 0.62, z + b], 0.18, 0.09, 0.1), limb([x * 1.05, 0.62, z + b], [x * 1.05, 0.12, z + b * 0.3], 0.085, 0.06, 0.05), limb([x * 1.05, 0.12, z + b * 0.3], [x * 1.05, 0.03, z + b * 0.3 - 0.07], 0.075, 0.09, 0.03)];
-  return [limb([0, 1.42, -0.55], [0, 1.38, 0.95], 0.4, 0.43, 0.2), egg([0, 1.4, 0.2], [0.4, 0.42, 0.75], 0.2), ...leg(0.22, -0.65, -0.08), ...leg(-0.22, -0.65, 0.12), ...leg(0.24, 1, 0.16), ...leg(-0.24, 1, 0.05), limb([0, 1.45, -0.65], [0, 2.05, -0.82], 0.36, 0.27, 0.2), limb([0, 2.05, -0.82], [0, 2.4, -0.84], 0.28, 0.33, 0.15), limb([0, 2.5, -0.84], [0, 2.72, -0.86], 0.12, 0.11, 0.06), egg([0, 2.88, -0.9], [0.15, 0.2, 0.18], 0.05), egg([0, 2.92, -0.82], [0.18, 0.21, 0.18], 0.05), limb([0, 2.75, -1.02], [0, 2.5, -1.06], 0.09, 0.03, 0.06), ...chain([[0, 1.6, 1.3], [0, 1.45, 1.62], [0, 0.85, 1.72]], [0.09, 0.1, 0.03]),
-    limb([0.32, 2.42, -0.84], [0.62, 2.22, -1.12], 0.12, 0.085, 0.06), limb([0.62, 2.22, -1.12], [0.6, 2.35, -1.55], 0.08, 0.06, 0.04), limb([-0.32, 2.42, -0.84], [-0.62, 2.28, -0.72], 0.12, 0.085, 0.06), limb([-0.62, 2.28, -0.72], [-0.12, 2.35, -1.05], 0.08, 0.06, 0.04), limb([0.1, 2.5, -0.55], [-0.28, 1.95, -0.52], 0.09, 0.08, 0.02)]; };
-export const centaurGeo = () => { const bow: Lump[] = [...chain([[0.6, 3.15, -1.28], [0.6, 2.85, -1.56], [0.6, 2.35, -1.64], [0.6, 1.85, -1.56], [0.6, 1.55, -1.28]], [0.02, 0.035, 0.04, 0.035, 0.02], 0.01), limb([-0.1, 2.36, -1.05], [0.66, 2.36, -1.8], 0.018, 0.018, 0.005)]; const d = C(0x1a1210), l = C(0x6a5140); return mergeGeometries([sculpt(CENTAUR(), 0.075, (_x, y, _z, ny) => mixc(d, l, (y - 1.3) * 0.55 + ny * 0.3)), sculpt(bow, 0.028, () => C(0x241a14))]); };
-export const centaurs = (at: [number, number, number, number][]) => { const m = new InstancedMesh(centaurGeo(), hide(), at.length); at.forEach(([x, y, z, r], i) => m.setMatrixAt(i, new Matrix4().makeRotationY(r).scale({ x: 1.25, y: 1.25, z: 1.25 } as never).setPosition(x, y, z))); m.castShadow = true; m.computeBoundingSphere(); return m; };
-
-/** Stone kings. Their crowns are the crossing: the flat top is the collision box, the rest hangs from it. */
-export function kings(): Group {
-  const out = new Group(), stone = MATTER.king();
-  const crown = (h: number, top: number): Lump[] => [block([0, top - 0.55, 0], [h, 0.55, h], 0.16), ...[-1, -0.33, 0.33, 1].flatMap(a => ([[a * (h - 0.3), h], [a * (h - 0.3), -h], [h, a * (h - 0.3)], [-h, a * (h - 0.3)]] as [number, number][]).map(([x, z]) => egg([x, top - 0.55, z], [0.3, 0.42, 0.3], 0.06)))];
-  // Stone faces, worn nearly blank: brow, sunken lids, broken nose, beard running into the blood. `e` is the hair line.
-  const visage = (h: number, top: number, drop: number): Lump[] => { const e = top - 1, f = h * 0.97, at = (q: number) => e - drop * q; return [block([0, at(0.55), -h * 0.08], [f, drop * 0.55, f * 0.9], h * 0.45, 0.3), limb([-f * 0.72, at(0.17), f * 0.86], [f * 0.72, at(0.17), f * 0.86], h * 0.13, h * 0.13, 0.12), limb([0, at(0.18), f * 0.9], [0, at(0.5), f * 1.13], h * 0.09, h * 0.17, 0.14), egg([0, at(0.51), f * 1.02], [h * 0.27, h * 0.1, h * 0.17], 0.1),
-    ...[-1, 1].flatMap(s => [cut(egg([s * f * 0.43, at(0.29), f * 1.02], [h * 0.3, drop * 0.085, h * 0.34]), 0.15), egg([s * f * 0.43, at(0.3), f * 0.74], [h * 0.23, drop * 0.055, h * 0.12], 0.05), cut(limb([s * f * 0.32, at(0.5), f * 1.05], [s * f * 0.5, at(0.68), f * 1.02], h * 0.05), 0.12), egg([s * f * 0.62, at(0.44), f * 0.72], [h * 0.26, h * 0.2, h * 0.2], 0.2)]), cut(limb([-f * 0.33, at(0.645), f * 1.02], [f * 0.33, at(0.645), f * 1.02], h * 0.055), 0.08), ...[-0.75, -0.45, -0.15, 0.15, 0.45, 0.75].map((s, i) => limb([s * f * 0.7, at(0.72), f * 0.86], [s * f * (0.8 + (i % 2) * 0.1), at(1.12), f * 0.94], h * 0.15, h * 0.08, 0.1))]; };
-  const add = (g: BufferGeometry, x: number, z: number, yaw = 0) => { const m = mesh(g, stone); m.position.set(x, 0, z); m.rotation.y = yaw; out.add(m); }, tone = (x: number, y: number, z: number, ny: number) => { const w = Math.min(1, Math.max(0.12, (y + 48) * 0.45)); return new Color(0.95 * w + 0.12 * (1 - w), 0.92 * w, 0.88 * w).multiplyScalar(0.85 + ny * 0.2 + 0.06 * Math.sin(x * 9 + z * 7)); };
-  const [a, b, c, d, e] = KINGS;
-  add(sculpt([...crown(a[2], a[3]), ...visage(a[2], a[3], 6.5)], 0.25, tone), a[0], a[1]); add(sculpt([...crown(b[2], b[3]), ...visage(b[2], b[3], 6)], 0.24, tone), b[0], b[1]);
-  // The one sunk to the throat: his whole face is the climb.
-  add(sculpt([...crown(c[2], c[3]), ...visage(c[2], c[3], 10.5)], 0.17, tone), c[0], c[1]);
-  add(sculpt([block([0, -42.3, 0], [3.5, 0.55, 2.5], 0.3), egg([0, -45, 0], [3.9, 3, 3], 0.6), limb([-3, -43.6, 0], [-4.6, -48.5, 0.6], 1.5, 1.2, 0.8), limb([1.5, -42.7, -1.5], [3, -42.7, 1.8], 0.35, 0.3, 0.4), limb([0, -42.8, -2], [2.4, -43.2, 2.2], 0.3, 0.3, 0.4)], 0.25, tone), -1.5, -235.5);
-  // Sunk to the chest: one lifts a hand out of it, one still holds up his sceptre-stump.
-  const hand = (h: number, top: number): Lump[] => [block([0, top - 0.5, 0], [h, 0.5, h], 0.35), egg([0, top - 1.6, 0], [h * 0.85, 1.6, h * 0.9], 0.6), limb([0, top - 1.4, 0.4], [0.4, top - 7, 1], 1.5, 1.2, 0.8), ...[-1.05, -0.35, 0.35, 1.05].flatMap(q => [limb([-h + 0.3, top - 0.55, q * h * 0.72], [-h - 1.3, top + 0.35, q * h * 0.8], 0.46, 0.42, 0.2), limb([-h - 1.3, top + 0.35, q * h * 0.8], [-h - 1.15, top + 1.9, q * h * 0.78], 0.41, 0.33, 0.12)]), limb([0.6, top - 0.6, h - 0.2], [-0.4, top + 0.1, h + 1.3], 0.5, 0.42, 0.25), limb([-0.4, top + 0.1, h + 1.3], [-1.3, top + 1.3, h + 1.2], 0.41, 0.34, 0.12)];
-  add(sculpt(hand(d[2], d[3]), 0.2, tone), d[0], d[1], Math.PI); add(sculpt([...crown(e[2], e[3]), limb([0, e[3] - 1, 0], [0, e[3] - 6, 0], 2, 2.6, 0.5), egg([0, e[3] - 2.2, 0], [2.7, 1.2, 2.7], 0.4)], 0.24, tone), e[0], e[1], 0.0);
-  add(sculpt([block([0, -45.75, 0], [3, 0.35, 2], 0.25), egg([0, -46.6, 0], [3.2, 1.3, 2.2], 0.5), ...[-0.8, -0.4, 0, 0.4, 0.8].map((q, i) => egg([3.3 - Math.abs(q) * 0.3, -46.2 - i * 0.06, q * 2.1], [0.6, 0.42 + i * 0.03, 0.4], 0.15)), limb([-2.4, -46.2, 0], [-3.6, -48.5, 0], 1.6, 1.5, 0.7)], 0.2, tone), -2, -287);
-  return out;
-}
-/** A drowned head, its crown worn flat: 3.4 m across, origin at the top. It heaves up and sinks (12.103). */
-export const headGeo = () => sculpt([block([0, -0.5, 0], [1.7, 0.5, 1.7], 0.3), egg([0, -1.9, 0], [1.75, 2, 1.75], 0.4), egg([0, -2.3, 1.3], [0.5, 0.9, 0.7], 0.3), cut(egg([-0.7, -1.9, 1.75], [0.42, 0.3, 0.45]), 0.12), cut(egg([0.7, -1.9, 1.75], [0.42, 0.3, 0.45]), 0.12), limb([-1.2, -1.45, 1.35], [1.2, -1.45, 1.35], 0.26, 0.26, 0.2), limb([0, -3, 0], [0, -6, 0], 1.4, 1.7, 0.4)], 0.17, (_x, y) => { const k = 0.65 + Math.max(0, 1 + y * 0.3) * 0.45; return new Color(k, k, k); });
-const PALE = C(0x8a7466), DARK = C(0x3a2a24);
-/** A shade, seen from behind or from far off. Bare, bent, without a face. */
-const shadeBody = (lean: number): Lump[] => [limb([0, 0, 0], [0, 0.28, -lean * 0.3], 0.13, 0.12, 0.1), limb([0, 0.28, -lean * 0.3], [0, 0.55, -lean * 0.62], 0.13, 0.17, 0.12), egg([0, 0.5, -lean * 0.58], [0.21, 0.13, 0.12], 0.08), limb([0, 0.62, -lean * 0.7], [0, 0.74, -lean * 0.88], 0.055, 0.05, 0.05), egg([0, 0.86, -lean * 1.02], [0.09, 0.125, 0.11], 0.04)];
-const painted = (l: Lump[], cell: number) => sculpt(l, cell, (_x, y, _z, ny) => mixc(DARK, PALE, 0.45 + ny * 0.4 + y * 0.1));
-/** A running or walking crowd: trunk, two-jointed limbs, all instanced. Four draw calls for any number of them. */
-export class Crowd {
-  root = new Group(); private body; private thigh; private shin; private arm; private m = new Matrix4(); private q = new Matrix4(); private r = new Matrix4();
-  private n: number; private dog: boolean;
-  constructor(n: number, dog = false, lean = 0.35, /** Larger is cheaper: for figures never seen close. */ coarse = 1) {
-    this.n = n; this.dog = dog;
-    const mat = dog ? hide('hound', { rough: 0.55 }) : hide('shade'), ink = (l: Lump[], c: number) => dog ? sculpt(l, c * coarse, (_x, _y, _z, ny) => mixc(C(0x050505), C(0x24201f), ny * 0.7 + 0.2)) : painted(l, c * coarse), inst = (g: BufferGeometry, k: number) => { const m = new InstancedMesh(g, mat, k); m.frustumCulled = false; m.castShadow = false; this.root.add(m); return m; };
-    this.body = inst(ink(dog ? [limb([0, 0, 0.42], [0, 0.03, -0.28], 0.13, 0.19, 0.12), limb([0, 0.05, -0.35], [0, 0.24, -0.66], 0.13, 0.09, 0.1), egg([0, 0.28, -0.74], [0.09, 0.09, 0.13], 0.05), limb([0, 0.27, -0.82], [0, 0.2, -1.02], 0.065, 0.04, 0.03), ...mirror([limb([0.06, 0.34, -0.68], [0.09, 0.44, -0.6], 0.035, 0.01, 0.02)]), ...chain([[0, 0.05, 0.5], [0, 0.1, 0.75], [0, 0.24, 0.95]], [0.045, 0.025, 0.012])] : shadeBody(lean), dog ? 0.04 : 0.05), n);
-    this.thigh = inst(ink([limb([0, 0, 0], [0, dog ? -0.27 : -0.44, 0], dog ? 0.09 : 0.095, 0.055, 0.03)], 0.045), n * (dog ? 4 : 2)); this.shin = inst(ink([limb([0, 0, 0], [0, dog ? -0.3 : -0.42, 0], 0.052, 0.034, 0.03), egg([0, dog ? -0.31 : -0.44, -0.05], [0.04, 0.03, 0.1], 0.03)], 0.036), n * (dog ? 4 : 2)); this.arm = dog ? null : inst(painted([limb([0, 0, 0], [0.02, -0.27, 0.05], 0.05, 0.04, 0.03), limb([0.02, -0.27, 0.05], [0, -0.42, -0.14], 0.038, 0.026, 0.03)], 0.036 * coarse), n * 2);
+/** What runs after them (13.124-126): trunk and two-jointed legs, instanced. Seen only in their passing. */
+export class Dogs {
+  root = new Group(); private body; private thigh; private shin; private n: number;
+  constructor(n: number) {
+    this.n = n; const mat = hide('hound', { rough: 0.55 }), ink = (l: Lump[], c: number) => sculpt(l, c, (_x, _y, _z, ny) => mixc(C(0x050505), C(0x24201f), ny * 0.7 + 0.2)), inst = (g: BufferGeometry, k: number) => { const m = new InstancedMesh(g, mat, k); m.frustumCulled = false; m.castShadow = false; this.root.add(m); return m; };
+    this.body = inst(ink([limb([0, 0, 0.42], [0, 0.03, -0.28], 0.13, 0.19, 0.12), limb([0, 0.05, -0.35], [0, 0.24, -0.66], 0.13, 0.09, 0.1), egg([0, 0.28, -0.74], [0.09, 0.09, 0.13], 0.05), limb([0, 0.27, -0.82], [0, 0.2, -1.02], 0.065, 0.04, 0.03), ...mirror([limb([0.06, 0.34, -0.68], [0.09, 0.44, -0.6], 0.035, 0.01, 0.02)]), ...chain([[0, 0.05, 0.5], [0, 0.1, 0.75], [0, 0.24, 0.95]], [0.045, 0.025, 0.012])], 0.04), n);
+    this.thigh = inst(ink([limb([0, 0, 0], [0, -0.27, 0], 0.09, 0.055, 0.03)], 0.045), n * 4); this.shin = inst(ink([limb([0, 0, 0], [0, -0.3, 0], 0.052, 0.034, 0.03), egg([0, -0.31, -0.05], [0.04, 0.03, 0.1], 0.03)], 0.036), n * 4);
   }
-  /** For those who stand in something up to the waist. */
-  legless() { this.thigh.visible = this.shin.visible = false; return this; }
-  /** Place one figure. `ph` is how far it has run, in strides; `run` 0..1 is how hard. */
-  set(i: number, x: number, y: number, z: number, yaw: number, ph: number, run: number, s = 1) {
-    const { m, q, r, dog } = this, a = ph * Math.PI * 2, hip = dog ? 0.58 : 0.9 - run * 0.05, bob = Math.abs(Math.sin(a)) * 0.07 * run; m.makeRotationY(yaw).scale({ x: s, y: s, z: s } as never).setPosition(x, y, z);
-    q.makeRotationX(dog ? Math.sin(a) * 0.16 * run : 0).setPosition(0, hip + bob, 0); this.body.setMatrixAt(i, q.premultiply(m)); const base = r.copy(q).clone();
-    const legs = dog ? [[-0.1, 0.36, 0], [0.1, 0.36, 0.12], [-0.11, -0.3, 0.5], [0.11, -0.3, 0.62]] : [[-0.09, 0, 0], [0.09, 0, 0.5]];
-    legs.forEach(([lx, lz, off], k) => { const w = a + off * Math.PI * 2, sw = Math.sin(w) * (0.28 + run * 0.65), kn = -Math.max(0, Math.cos(w)) * (0.5 + run * 1.2) - 0.08, L = dog ? -0.27 : -0.44; const t = new Matrix4().makeRotationX(sw + (dog ? 0 : run * 0.15)).setPosition(lx, 0, lz).premultiply(base); this.thigh.setMatrixAt(i * legs.length + k, t); this.shin.setMatrixAt(i * legs.length + k, new Matrix4().makeRotationX(kn).setPosition(0, L, 0).premultiply(t)); });
-    if (this.arm) [-1, 1].forEach((sd, k) => this.arm!.setMatrixAt(i * 2 + k, new Matrix4().makeRotationX(-Math.sin(a + k * Math.PI) * (0.25 + run * 0.8) + run * 0.3).setPosition(sd * 0.23, 0.54, -0.2).premultiply(base)));
+  /** Place one. `ph` is how far it has run, in strides; `run` 0..1 is how hard. */
+  set(i: number, x: number, y: number, z: number, yaw: number, ph: number, run: number) {
+    if (i >= this.n) return; const a = ph * Math.PI * 2, base = new Matrix4().makeRotationX(Math.sin(a) * 0.16 * run).setPosition(0, 0.58 + Math.abs(Math.sin(a)) * 0.07 * run, 0).premultiply(new Matrix4().makeRotationY(yaw).setPosition(x, y, z)); this.body.setMatrixAt(i, base);
+    [[-0.1, 0.36, 0], [0.1, 0.36, 0.12], [-0.11, -0.3, 0.5], [0.11, -0.3, 0.62]].forEach(([lx, lz, off], k) => { const w = a + off * Math.PI * 2, t = new Matrix4().makeRotationX(Math.sin(w) * (0.28 + run * 0.65)).setPosition(lx, 0, lz).premultiply(base); this.thigh.setMatrixAt(i * 4 + k, t); this.shin.setMatrixAt(i * 4 + k, new Matrix4().makeRotationX(-Math.max(0, Math.cos(w)) * (0.5 + run * 1.2) - 0.08).setPosition(0, -0.27, 0).premultiply(t)); });
   }
-  flush() { for (const m of [this.body, this.thigh, this.shin, this.arm]) if (m) m.instanceMatrix.needsUpdate = true; }
-  hideAll() { for (let i = 0; i < this.n; i++) this.set(i, 0, -400, 0, 0, 0, 0, 0.001); this.flush(); }
+  flush() { for (const m of [this.body, this.thigh, this.shin]) m.instanceMatrix.needsUpdate = true; }
 }
-/** One who sits at the edge with his eyes on the purse at his neck (17.55-57). Faces -Z. */
-export const usurerGeo = () => { const purse = [C(0xb8902a), C(0x9a1c14), C(0xd8d2c4)]; void purse; return mergeGeometries([painted([egg([0, 0.16, 0.05], [0.24, 0.16, 0.2], 0.1), limb([0, 0.2, 0.05], [0, 0.55, -0.06], 0.16, 0.18, 0.12), limb([0, 0.55, -0.06], [0, 0.72, -0.2], 0.16, 0.08, 0.1), egg([0, 0.82, -0.32], [0.1, 0.13, 0.12], 0.05), ...mirror([limb([0.13, 0.16, 0], [0.24, 0.5, -0.45], 0.1, 0.075, 0.06), limb([0.24, 0.5, -0.45], [0.18, 0.06, -0.55], 0.07, 0.05, 0.04), limb([0.2, 0.62, -0.1], [0.32, 0.32, -0.22], 0.055, 0.045, 0.04), limb([0.32, 0.32, -0.22], [0.12, 0.3, -0.46], 0.042, 0.03, 0.03)])], 0.048), sculpt([egg([0, 0.4, -0.4], [0.085, 0.1, 0.05], 0.03), limb([0, 0.48, -0.38], [0.05, 0.68, -0.18], 0.012, 0.012, 0.01), limb([0, 0.48, -0.38], [-0.05, 0.68, -0.18], 0.012, 0.012, 0.01)], 0.018, () => C(0xffffff))]); };
-/** Capaneus, on his back under the fire, taking no notice of it (14.46-48). Lies along X, head to -X, 10 m long. */
-export const capaneus = () => { const a = C(0x2c211d), b = C(0x7d6656); return mesh(sculpt([egg([-2.1, 0.95, 0], [1.45, 0.72, 1.05], 0.4), limb([-1.2, 0.8, 0], [0.4, 0.68, 0], 0.78, 0.66, 0.4), egg([0.5, 0.65, 0], [0.8, 0.6, 0.85], 0.3), limb([0.7, 0.62, 0.4], [2.6, 1.55, 0.55], 0.52, 0.4, 0.25), limb([2.6, 1.55, 0.55], [4, 0.3, 0.6], 0.36, 0.22, 0.15), egg([4.3, 0.26, 0.6], [0.5, 0.24, 0.24], 0.12), limb([0.7, 0.6, -0.4], [2.8, 0.48, -0.6], 0.52, 0.36, 0.25), limb([2.8, 0.48, -0.6], [4.7, 0.3, -0.62], 0.33, 0.2, 0.15), egg([5, 0.42, -0.62], [0.22, 0.44, 0.24], 0.12),
-  limb([-2.8, 1.05, 1], [-1.6, 0.42, 1.75], 0.42, 0.3, 0.2), limb([-1.6, 0.42, 1.75], [-0.4, 1.2, 1], 0.28, 0.2, 0.12), egg([-0.2, 1.3, 0.85], [0.32, 0.18, 0.26], 0.1), limb([-2.9, 1, -1], [-4.1, 0.4, -1.8], 0.42, 0.3, 0.2), limb([-4.1, 0.4, -1.8], [-4.9, 0.75, -0.5], 0.28, 0.2, 0.12), limb([-3.2, 1, 0], [-3.8, 1.1, 0], 0.4, 0.36, 0.2), egg([-4.35, 1.2, 0], [0.62, 0.46, 0.44], 0.12), limb([-4.62, 1.22, -0.44], [-4.62, 1.22, 0.44], 0.17, 0.17, 0.06), ...[-0.24, 0, 0.24].map(z => limb([-4, 1.52, z], [-3.35, 1.62, z * 1.5], 0.17, 0.07, 0.1)), ...[-0.9, -0.45, 0, 0.45, 0.9].map((z, i) => limb([-0.5 + i * 0.08, 1.24 - Math.abs(z) * 0.35, z], [1.5, 1.28 - Math.abs(z) * 0.45, z * 1.15], 0.24, 0.2, 0.1)), limb([-4.05, 1.5, 0], [-3.75, 1.3, 0], 0.22, 0.3, 0.12)], 0.12, (_x, _y, _z, ny) => mixc(a, b, ny * 0.6 + 0.35)), hide('giant', { grain: 3 })); };
+/** The same pack in the sculpted hound's own body, each running on its own feet. */
+export class Pack {
+  root = new Group(); private dogs: Hound[];
+  constructor(n: number) { this.dogs = Array.from({ length: n }, (_, i) => { const h = new Hound(); h.root.scale.multiplyScalar(0.94 + (i * 0.37 % 1) * 0.16); this.root.add(h.root); return h; }); }
+  set(i: number, x: number, y: number, z: number, yaw: number, t: number) { const h = this.dogs[i]; h.root.position.set(x, y, z); h.root.rotation.y = yaw; h.pose('stand', t, 8); }
+}
 /** Harpies, high up, with their backs to you (13.10-15). */
 export const harpyGeo = () => sculpt([egg([0, 0.45, 0.05], [0.27, 0.42, 0.26], 0.12), limb([0, 0.75, 0], [0, 1.02, -0.08], 0.12, 0.08, 0.1), egg([0, 1.13, -0.13], [0.1, 0.13, 0.12], 0.05), limb([0, 1.18, -0.06], [0, 0.8, 0.12], 0.1, 0.05, 0.06), ...mirror([...chain([[0.18, 0.8, 0.1], [0.62, 1.12, 0.22], [0.78, 0.55, 0.32], [0.55, -0.25, 0.42]], [0.1, 0.09, 0.13, 0.03], 0.08), ...[0, 1, 2, 3, 4].map(i => limb([0.72 - i * 0.12, 0.85 - i * 0.02, 0.27 + i * 0.02], [0.72 - i * 0.14, -0.35 + i * 0.12, 0.46], 0.075, 0.025, 0.03)), limb([0.1, 0.1, 0], [0.12, -0.12, -0.08], 0.05, 0.035, 0.03)]), limb([0, 0.2, 0.2], [0, -0.35, 0.5], 0.14, 0.05, 0.1)], 0.065, (_x, y, _z, ny) => mixc(C(0x0c0b0b), C(0x3b3634), ny * 0.4 + y * 0.35));
 /** A broken stub and a dark run of sap. */

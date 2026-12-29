@@ -1,6 +1,6 @@
 import type { FoeMove, HeroMove } from '../combat/moves.ts';
 import type { Cast as Base, Element, Live, Nature, Power as BasePower, Status, Weapon as BaseWeapon } from '../combat/elements.ts';
-export type { Element, Status } from '../combat/elements.ts';
+export type { Element, Nature, Status } from '../combat/elements.ts';
 import type { V3 } from '../types.ts';
 
 /** The contract in `combat/elements.ts`, with the few things the runtime needs beyond it. Every radius is a true edge: what is drawn must match it. */
@@ -53,11 +53,13 @@ export interface Foe {
   /** Metres it likes to keep. */ keep: number;
   moves: Record<string, CastMove>; trait?: Trait;
   takes: Nature;
+  /** Ready and facing him, it turns light cuts aside as an umbra does, and after two of them answers with one of these. */
+  guards?: readonly string[];
   source: Source; asks: string; levels: readonly string[];
 }
 export type FoeId = 'ember' | 'scourger' | 'cherub';
 
 /** For effects and sound. `turned`: sent back at whoever threw it. */
 export type CastEvent = { p: V3; id: number; element: Element } & (
-  | { t: 'let' | 'end' | 'break' | 'join' | 'turned' } | { t: 'quell'; by: Element } | { t: 'spot'; r: number });
+  | { t: 'let' | 'end' | 'break' | 'join' | 'turned' | 'taken' } | { t: 'quell'; by: Element } | { t: 'spot'; r: number });
 export type StatusEvent = { t: 'status'; target: string; kind: Status; on: boolean; p: V3 };
