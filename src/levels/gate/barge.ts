@@ -54,7 +54,8 @@ export function barge(k: Kit, box: Box) {
 
   const enemies: EnemySpawn[] = [
     { id: 'c1', kind: 'umbra', p: at(-66, -50, -350), yaw: 3.1, group: 'crew1', dormant: true }, { id: 'c2', kind: 'umbra', p: at(-54, -50, -350), yaw: 3.1, group: 'crew1', dormant: true },
-    { id: 'c3', kind: 'umbra', p: at(-70, -50, -362), yaw: 3.1, group: 'crew2', dormant: true }, { id: 'c8', kind: 'archer', p: at(-54, -50, -367), yaw: 3.1, group: 'crew2', dormant: true },
+    // Two bowmen in the stern while he rows: they never lose sight of a man at the masthead, as a swordsman would.
+    { id: 'c3', kind: 'archer', p: at(-69, -50, -369), yaw: 3.1, group: 'crew2', dormant: true }, { id: 'c8', kind: 'archer', p: at(-54, -50, -367), yaw: 3.1, group: 'crew2', dormant: true },
     { id: 'c4', kind: 'umbra', p: at(-66, -50, -334 + D1), yaw: 0, group: 'board1', dormant: true }, { id: 'c5', kind: 'archer', p: at(-57, -50, -369 + D1), yaw: 3.1, group: 'board1', dormant: true },
     { id: 'c6', kind: 'brute', p: at(-60, -50, -342 + D1), yaw: 0, group: 'board2', dormant: true },
     { id: 'c7', kind: 'brute', p: at(-60, -39, -379.6 + D2), yaw: 3.1, group: 'crew3', dormant: true },
@@ -64,7 +65,7 @@ export function barge(k: Kit, box: Box) {
     { id: 'aboard', zone: zone(H.x, H.deck + 1, -335, 26, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew1' }, { do: 'objective', text: 'Hold the deck' }] },
     { id: 'cast', zone: onDeck(0), cleared: 'crew1', actions: [{ do: 'heal' }, { do: 'spawn', group: 'crew2' }, ...sail(true), { do: 'objective', text: 'Hold the deck while he rows' }] },
     // It fouls on its own, but the bridge matters only once the deck is held: nobody waits out the leg at a masthead.
-    { id: 'arrive', after: 'cast', delay: t[0], actions: sail(false) },
+    { id: 'arrive', after: 'cast', delay: t[0], actions: [...sail(false), { do: 'objective', text: 'Clear the deck' }] },
     { id: 'fouled', after: 'arrive', cleared: 'crew2', actions: [{ do: 'switch', id: Lashed.id, on: false }, { do: 'switch', id: loose.id, on: true }, { do: 'switch', id: yard.id, on: true }, { do: 'strikes', id: 'oar', on: true }, { do: 'objective', text: 'Free the barge: two chains, one on each pier' }, { do: 'hint', text: 'He beats with his oar whoever lags behind. Get off the deck: the masts lead to the piers' }] },
     // Set down only with both feet on the planks: whoever wakes at a masthead has a long fall in front of them.
     { id: 'cast2', after: 'cast', zone: zone(H.x, H.deck, -400, 26, 0.3, 150), actions: [{ do: 'checkpoint' }] }, { id: 'fouled2', after: 'fouled', zone: planks(D1), actions: [{ do: 'checkpoint' }] }, { id: 'dark2', after: 'dark', zone: planks(D2), actions: [{ do: 'checkpoint' }] },
