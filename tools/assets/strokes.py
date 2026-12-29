@@ -101,7 +101,7 @@ S.update({
 def told(sec, say, go=(0, 0), **k): return dict(sec=sec, hit=k.pop('hit', [.05]), go=(k.pop('a', .02), k.pop('z', sec * .7), go), say=say, keys=[(0, *U), (sec, *U)], free=(-1, 99), loop=k.pop('loop', False), told=True, **k)
 HIGH = ((.46, 1.52, .02), (.25, .8, -.55))
 S.update({
- 'umbra/sprint': dict(gait(2, 'umbra-sprint', 0, 4.8), say='a person sprints forward as fast as possible, charging into battle, holding a sword up in the right hand'),
+ 'umbra/sprint': gait(2, 'loco-walkF', 0, 4.8, hold=HIGH), 'umbra/rush': gait(2, 'loco-walkF', 0, 4.4, hold=TRAIL), 'umbra/flee': gait(2, 'loco-walkF', 0, 4, bare=True, hold=((.44, 1.2, -.02), (.2, .5, -.8))),
  'fiend/scramble': dict(told(3, 'a person runs forward on all fours like an ape, hands and feet pounding the ground', (0, 7.5), a=0, z=3, loop=True), empty=True, steady=True),
  'fiend/leap': dict(told(1.8, 'a person runs, leaps high through the air with both arms raised to pounce, and lands in a low crouch', (0, 4.2)), empty=True, hit=[1.0]),
  'fiend/claw': dict(told(1.8, 'a wild attacker swings the right arm in a huge clawing hook, then the left arm, lunging forward', (0, 1.4)), empty=True, hit=[.6, 1.1]),
