@@ -3,6 +3,7 @@ import { Game } from './game.ts';
 import { Gauge, WAYS, written } from './gauge.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
 import { OPTION_RANGE } from './ui/input.ts';
+import { Coach } from './teach/coach.ts';
 import { Menus, type Group, type Host, type Row } from './ui/menus.ts';
 import { roll } from './ui/rivals.ts';
 import { Moment } from './notes/moment.ts';
@@ -22,10 +23,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () 
 
 /** Put the saved choices into effect. Safe at any time, and needed again after a level loads, because the image is rebuilt with it. */
 function show() {
-  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
+  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.chart.mode = prefs.map; hud.chart.turns = prefs.turns; hud.coach.on = prefs.hints; hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
   // The image keeps its heartbeat still when the system asks for it; carry the in-game switch across too.
   const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still();
 }
+hud.coach = new Coach(test ? [] : prefs.known, () => { if (!test) { prefs.known = [...hud.coach.known]; savePrefs(prefs); } });
 let reaching = !test && !q.has('level'); const load = g.load.bind(g);
 g.load = async (id, seed, kept) => { await load(id, seed, kept); if (reaching) { const n = ORDER.indexOf(id); if (n > prefs.reached) { prefs.reached = n; savePrefs(prefs); } } show(); };
 
@@ -40,6 +42,9 @@ function settings(): Group[] {
       { kind: 'toggle', label: 'Invert up and down', get: () => o.invertY, set: v => c({ invertY: v }) } as Row, { kind: 'toggle', label: 'Invert left and right', get: () => o.invertX, set: v => c({ invertX: v }) } as Row,
       { kind: 'toggle', label: 'Tap to sprint', note: 'Tap once and keep running until you stop.', get: () => o.toggleSprint, set: v => c({ toggleSprint: v }) } as Row] : [])) },
     { name: 'Help', rows: on(
+      { kind: 'pick', label: 'Small map', options: [['way', 'With the way'], ['map', 'Without it'], ['off', 'Off']], get: () => prefs.map, set: v => set({ map: v as Prefs['map'] }) },
+      { kind: 'toggle', label: 'Small map turns with you', get: () => prefs.turns, set: v => set({ turns: v }) },
+      { kind: 'toggle', label: 'Hints', note: 'How to do a thing, and how to get on when you are held up.', get: () => prefs.hints, set: v => set({ hints: v }) },
       { kind: 'pick', label: 'How hard blows land', options: [['0.5', 'Gently'], ['1', 'As made'], ['1.4', 'Harder']], get: () => String(prefs.hurt), set: v => set({ hurt: +v }) },
       { kind: 'pick', label: 'Speed of a fight', options: [['0.7', 'Slow'], ['0.85', 'A little slower'], ['1', 'Full']], get: () => String(prefs.pace), set: v => set({ pace: +v }) },
       { kind: 'pick', label: 'Help with aiming a throw', options: [['0', 'Off'], ['1', 'Some'], ['1.8', 'More']], get: () => String(prefs.aim), set: v => set({ aim: +v }) }) },
@@ -66,6 +71,7 @@ const host: Host = {
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
   resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
+  map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id),
 };
@@ -78,7 +84,7 @@ let gauge: Gauge | null = null, whence = 'wood';
 const behind = (words: string, work: () => Promise<void>) => { menus.close(); hud.halted = true; hud.cover(true, words); setTimeout(async () => { await work(); hud.cover(false); }, 60); };
 function measure() {
   whence = g.sim.level.id; g.audio.start();
-  behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`]), written(v)); }); });
+  behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`] as [string, string, string]).concat([['How smoothly he moves', `${(100 - v.flow.still * 100).toFixed(0)}%`, `${v.flow.leaps.toFixed(0)} leaps a minute, ${(v.flow.late * 100).toFixed(1)}% of frames late`]]), written(v)); }); });
 }
 const menus = new Menus(ui, host, hud.nav); menus.onCover = open => { if (open) { g.save(); gauge?.stop(); gauge = null; g.paused = true; hud.halted = true; } };
 
@@ -118,7 +124,10 @@ function play(take = true) { menus.close(); g.ctl.release?.(); g.ctl.lookX = g.c
 function pause() { if (g.paused || menus.page) return; if (document.pointerLockElement) document.exitPointerLock(); menus.pause(); }
 g.onEnd = () => { if (g.saves) writeSave({ level: 'wood', kept: null }); g.paused = true; hud.halted = true; if (!test) set({ finished: true }); if (document.pointerLockElement) document.exitPointerLock(); hud.cover(true); setTimeout(() => { menus.end(); hud.cover(false); }, still() ? 100 : 1400); };
 if (!test) g.onWritten = (level, was, next) => { reaching = true; const n = ORDER.indexOf(next); if (n > prefs.reached) set({ reached: n }); if (document.pointerLockElement) document.exitPointerLock(); menus.written(level, was, next); };
-g.ctl.onPause = pause; hud.onBack = pause;
+/** The great map, from the middle of play. The key that opened it closes it. */
+function map() { if (g.paused || menus.page || g.sim.cutscene || g.sim.player.state === 'dead') return; if (document.pointerLockElement) document.exitPointerLock(); menus.map(); }
+addEventListener('keydown', e => { if (menus.page === 'map' && !e.repeat && !hud.nav.idle && !pad?.up && g.ctl.bindings.map.includes(e.code)) { e.preventDefault(); menus.back(); } }, true);
+hud.chart.root.addEventListener('click', map); g.ctl.onMap = map; g.ctl.onPause = pause; hud.onBack = pause;
 
 g.warms = !test || q.has('warm'); g.fits = !test || q.has('fits');
 if (test) { hud.cover(false); await g.init(); await g.load(q.get('level') ?? 'wood'); Object.assign(window, { __g: g, __ui: { menus, hud, prefs, set, post, pad, taker } }); g.paused = false; }
