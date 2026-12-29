@@ -1,3 +1,4 @@
+import { overlay } from '../../skins/scans.ts';
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Material } from 'three/webgpu';
 import { attribute, cameraPosition, color, cross, float, fract, mix, mx_noise_float, normalize, normalWorld, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, time, transformNormalToView, vec3 } from 'three/tsl';
 import { G } from '../../../levels/gluttony/plan.ts';
@@ -12,7 +13,8 @@ const wet = (key: string, dark: number, light: number, frost: number, rough = 0.
   const run = smoothstep(0.1, 0.6, mx_noise_float(vec3(positionWorld.x.mul(2.2), positionWorld.y.mul(0.16), positionWorld.z.mul(2.2)))).mul(float(1).sub(up.abs()));
   const ice = smoothstep(0.55, 0.9, up).mul(smoothstep(-0.35, 0.45, n1(0.9).add(n1(5).mul(0.45)))).mul(frost);
   const stone = mix(color(dark), color(light), grain).mul(attribute('tint', 'float')).mul(float(1).sub(run.mul(0.55)));
-  m.colorNode = mix(stone, color(0x9aa8a8), ice); m.roughnessNode = mix(mix(float(rough), float(0.24), run), float(0.8), ice); m.metalnessNode = float(0); return m;
+  m.colorNode = mix(stone, color(0x9aa8a8), ice); m.roughnessNode = mix(mix(float(rough), float(0.24), run), float(0.8), ice); m.metalnessNode = float(0);
+  const scan = ({ rock: 'rock', masonry: 'masonry', pale: 'marble', marble: 'marble', wood: 'wood', cloth: 'cloth' } as const)[key as 'rock']; return scan ? overlay(m, scan) : m;
 });
 export const rock = () => wet('rock', 0x141919, 0x4b5352, 0.75);
 export const masonry = () => wet('masonry', 0x20241f, 0x66695e, 0.8);

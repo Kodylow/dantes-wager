@@ -1,3 +1,4 @@
+import { overlay } from '../../skins/scans.ts';
 import { DoubleSide, MeshStandardNodeMaterial, type Material } from 'three/webgpu';
 import { abs, attribute, dFdx, dFdy, float, floor, fract, fwidth, length, max, min, mix, mx_fractal_noise_float, mx_noise_float, normalGeometry, normalView, positionGeometry, positionView, sin, smoothstep, step, vec3 } from 'three/tsl';
 // TSL's own types fight composition; everything here is a shader node.
@@ -47,6 +48,7 @@ export function matter(name: string): Material {
   m.normalNode = bump(h, d.bump) as N;
   // Wet where water runs: darker stone, broken highlights.
   m.roughnessNode = float(d.rough).sub(smoothstep(0.1, 0.5, f1).mul(0.25)) as N;
+  const scan = ({ rock: 'rock', masonry: 'masonry', gate: 'masonry', iron: 'iron', road: 'earth', hull: 'wood' } as const)[name as 'rock']; if (scan || !DEFS[name]) overlay(m, scan ?? 'rock', { travels: true });
   cache.set(name, m); return m;
 }
 let em: MeshStandardNodeMaterial | null = null;
