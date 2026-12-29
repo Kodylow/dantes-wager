@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, type Material } from 'three/webgpu';
+import { Box3, BufferAttribute, BufferGeometry, Group, LOD, Mesh, Vector3, type Material } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
 import { CLIFFS, ENDS, PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
@@ -56,12 +56,12 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
   if (far) return;
   // Holds: worn, pale, in staggered rows, wherever a hand can go.
   if (climb) for (const [ax, az, half, depth] of [[1, 0, hz, hx], [-1, 0, hz, hx], [0, 1, hx, hz], [0, -1, hx, hz]]) for (let r = 0, y = 0.55; y < Math.min(H, 24) - 0.2; y += 0.62, r++) for (let u = -half + 0.35 + (r % 2) * 0.42; u < half - 0.2; u += 1) {
-    const r0 = hash(r, Math.round(u * 50), id * 7 + ax * 3 + az), v = u + (r0 - 0.5) * 0.3; if (r0 < 0.22) continue;
+    const r0 = hash(r, Math.round(u * 50), id * 7 + ax * 3 + az), v = u + (r0 - 0.5) * 0.3; if (r0 < 0.3) continue;
     const out = depth + 0.02, lx = ax ? ax * out : v, lz = az ? az * out : v, wx = s.c.x + lx * cos + lz * sin, wz = s.c.z - lx * sin + lz * cos, wy = top - y; if (!free(wx + (ax * cos + az * sin) * 0.3, wy, wz + (-ax * sin + az * cos) * 0.3)) continue;
-    const w = 0.17 + r0 * 0.16, t = 0.05 + r0 * 0.04, dp = 0.1 + hash(r, id, Math.round(u * 9)) * 0.08, c = [0.31, 0.29, 0.255];
-    const q = (a: number, b: number, e: number) => { const X = ax ? ax * (depth + e) : v + a, Z = az ? az * (depth + e) : v + a; return fine.vert(s.c.x + X * cos + Z * sin, wy + b, s.c.z - X * sin + Z * cos, c, 0.8, 0, 0, Math.min(5, y)); };
-    const p = [q(-w, t, -0.15), q(w, t, -0.15), q(w * 0.85, t * 0.7, dp), q(-w * 0.9, t * 0.6, dp), q(-w, -t * 1.6, -0.15), q(w, -t * 1.6, -0.15), q(w * 0.7, -t, dp * 0.7), q(-w * 0.7, -t, dp * 0.7)], f = ax > 0 || az < 0;
-    for (const [a, b, e, g] of [[0, 1, 2, 3], [3, 2, 6, 7], [7, 6, 5, 4], [1, 5, 6, 2], [0, 3, 7, 4]]) f ? fine.quad(p[a], p[b], p[e], p[g]) : fine.quad(p[a], p[g], p[e], p[b]);
+    const r1 = hash(r, id, Math.round(u * 9)), w = 0.13 + r1 * 0.2, t = 0.07 + r0 * 0.05, dp = 0.13 + r1 * 0.09, c = tint.map(q => q * 1.25);
+    const q = (a: number, b: number, e: number) => { const X = ax ? ax * (depth + e) : v + a, Z = az ? az * (depth + e) : v + a; return [s.c.x + X * cos + Z * sin, wy + b, s.c.z - X * sin + Z * cos] as const; };
+    const p = [q(-w, t, -0.15), q(w, t, -0.15), q(w * 0.93, t * 0.8, dp * 0.8), q(-w * 0.9, t * 0.86, dp * 0.74), q(-w, -t * 1.6, -0.15), q(w, -t * 1.6, -0.15), q(w * 0.88, -t * 1.1, dp), q(-w * 0.92, -t * 1.2, dp * 0.97)], f = ax > 0 || az < 0;
+    for (const face of [[0, 1, 2, 3], [3, 2, 6, 7], [7, 6, 5, 4], [1, 5, 6, 2], [0, 3, 7, 4]]) { const [a, b, e, g] = face.map(n => fine.vert(p[n][0], p[n][1], p[n][2], c, 0.35, 0, 1, Math.min(5, y))); f ? fine.quad(a, b, e, g) : fine.quad(a, g, e, b); }
   }
   // Rubble. True stone sheds; the lies do not.
   if (small > 0.5 && !fair(s)) { const area = hx * hz * 4, n = Math.min(skin === 'earth' ? 260 : 260, Math.round(area * 0.7)); for (let i = 0; i < n; i++) {
@@ -72,7 +72,7 @@ function carve(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far = f
     fine.idx.push(p[0], p[4], p[1], p[1], p[4], p[5], p[1], p[5], p[2], p[2], p[5], p[6], p[2], p[6], p[3], p[3], p[6], p[4], p[3], p[4], p[0], p[4], p[6], p[5]);
   } }
 }
-const mesh = (g: BufferGeometry, cast = true) => { const m = new Mesh(g, stoneMaterial()); m.castShadow = cast; m.receiveShadow = true; return m; };
+const mesh = (g: BufferGeometry, cast = true, laid = false) => { const m = new Mesh(g, stoneMaterial(false, laid)); m.castShadow = cast; m.receiveShadow = true; return m; };
 /** Convex shard from loose points: every face is turned outward from the middle. */
 function shard(o: Soup, v: number[][], faces: number[][], wear: number[], deep: number) {
   const m = [0, 1, 2].map(i => v.reduce((a, p) => a + p[i], 0) / v.length), k = v.map((p, i) => o.vert(p[0], p[1], p[2], TINT.rock, wear[i], 0, 0, deep));
@@ -99,15 +99,20 @@ function crumble(o: Soup, fine: Soup, s: Solid, id: number, near: Solid[], far: 
   }
 }
 /** Near: everything. Holds and rubble are too small to throw a shadow worth its price. Far: the coarse cut, which throws the shadow of a middle distance. Beyond the fog: nothing. */
-function chunk(near: BufferGeometry, small: BufferGeometry, far: BufferGeometry) {
-  const { center: c, radius: r } = near.boundingSphere!, l = new LOD(), all = new Group(); l.position.copy(c); all.add(mesh(near)); if (small.index!.count) all.add(mesh(small, false));
-  for (const [m, d] of [[all, 0], [mesh(far), r + 10], [mesh(far, false), r + 40]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
+function chunk(near: Cut, small: Cut, far: Cut) {
+  const g = near.map(q => q.build()), l = new LOD(), box = new Box3(); for (const q of g) if (q.index!.count) { q.computeBoundingBox(); box.union(q.boundingBox!); }
+  const c = box.getCenter(new Vector3()), r = box.getSize(new Vector3()).length() / 2; l.position.copy(c);
+  const set = (gs: BufferGeometry[], cast: boolean) => { const all = new Group(); gs.forEach((q, i) => { if (q.index!.count) all.add(mesh(q, cast, i === 1)); }); return all; };
+  const all = set(g, true), f = far.map(q => q.build()); for (const o of [...set(small.map(q => q.build()), false).children]) all.add(o);
+  for (const [m, d] of [[all, 0], [set(f, true), r + 10], [set(f, false), r + 40]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
+/** Living rock, and laid blocks. */
+type Cut = [Soup, Soup]; const cut = (): Cut => [new Soup(), new Soup()];
 export const stone: PropSet = {
   'malebolge:stone': () => {
     const g = new Group(), chunks = new Map<string, [Solid, number][]>();
     STONES.forEach((s, i) => { const key = `${Math.floor((s.c.x + 24) / 48)}:${Math.floor((s.c.z - FIRST + DITCH + DIKE) / (DITCH + DIKE))}`, l = chunks.get(key) ?? []; l.push([s, i]); chunks.set(key, l); });
-    for (const l of chunks.values()) { const o = new Soup(), small = new Soup(), f = new Soup(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); carve(o, small, s, i, by); carve(f, f, s, i, by, true); } g.add(chunk(o.build(), small.build(), f.build())); }
+    for (const l of chunks.values()) { const o = cut(), small = cut(), f = cut(); for (const [s, i] of l) { const r = Math.hypot(s.h.x, s.h.z) + 2, by = STONES.filter(q => Math.hypot(q.c.x - s.c.x, q.c.z - s.c.z) < r + Math.hypot(q.h.x, q.h.z)); const k = s.skin === 'masonry' || s.skin === 'marble' ? 1 : 0; carve(o[k], small[k], s, i, by); carve(f[k], f[k], s, i, by, true); } g.add(chunk(o, small, f)); }
     for (const west of [false, true]) { const o = new Soup(); for (const c of CLIFFS) if (c.x < -200 === west) cliff(o, c); if (o.n) g.add(mesh(o.build())); }
     const lies = LIES.filter(l => !PLAIN.has(`${l[0]},${l[2]}`)), dull = LIES.filter(l => PLAIN.has(`${l[0]},${l[2]}`)), sure = STONES.filter(fair);
     if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3]), true), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell
