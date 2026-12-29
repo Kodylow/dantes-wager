@@ -1,4 +1,4 @@
-"""python3 tools/assets/paws.py <leopard|lion|wolf> <raw body.glb> <out.glb>
+"""python3 tools/assets/paws.py <leopard|lion|wolf|hound> <raw body.glb> <out.glb>
 How the three beasts go, worked out from their feet: each paw stands still while it bears weight, then folds and swings; legs, shoulder blades, back, neck and tail follow.
 One length is chest to rump. Pitch is nose up, yaw left, roll right side down, in degrees, all of the bone in the world and not against its parent."""
 import sys, os, json, struct, numpy as np
@@ -31,7 +31,7 @@ class Beast:
                 want = an - top; a = np.degrees(np.arctan2(-want[2] - .06, -want[1])); R[j(1)] = R[b] * Q.from_euler('X', np.clip(a * .42, -26, 26), degrees=True); top = top + R[j(1)].apply(o[j(2)]) - [0, .0, 0]; i = 2
             else: i = 1
             pole = np.array([0, 0, 1.]) if fore else np.array([0, 0, -1.]); b1, b2 = o[j(i + 1)], o[j(i + 2)]; l1, l2 = np.linalg.norm(b1), np.linalg.norm(b2); v = an - top; d = np.linalg.norm(v); m = np.clip(d, abs(l1 - l2) * 1.05, (l1 + l2) * .995); short = max(short, d - m); u = v / d; q = unit(pole - u * (pole @ u)); c = (l1 * l1 + m * m - l2 * l2) / (2 * l1 * m); k = top + u * l1 * c + q * l1 * np.sqrt(max(0, 1 - c * c))
-            R[j(i)] = aim(b1, k - top, pole); R[j(i + 1)] = aim(b2, top + u * m - k, pole)
+            side = np.array([1., 0, 0]); R[j(i)] = aim(b1, k - top, side); R[j(i + 1)] = aim(b2, top + u * m - k, side)   # turned about the line across the body: a thigh may point straight ahead, but never straight out
         return R, P['Hips'], short
 key = lambda t, T, xs, ys: PchipInterpolator(np.array(xs) * T, np.array(ys, float), axis=0)(t)
 def step(u, phase, duty, stride, lift, fore, reach=0., fling=0.):
@@ -44,7 +44,7 @@ TAU = 2 * np.pi; sn = lambda x: np.sin(TAU * x)
 def tail(u, base, curl, sway, k=1, lag=.12): return [[base + curl * i for i in range(6)], [sway * (.4 + .25 * i) * sn(k * u - lag * i) for i in range(6)]]
 class Way:
     """What each does its own way. shut: how far its jaw stands open at rest."""
-    def __init__(s, who): s.who = who; s.shut = {'leopard': 0, 'lion': 24, 'wolf': 5}[who]; s.cat = who != 'wolf'; s.head = {'leopard': 22, 'lion': 0, 'wolf': 0}[who]; s.tl = {'leopard': 10, 'lion': 4, 'wolf': 0}[who]
+    def __init__(s, who): s.who = who; s.shut = {'leopard': 0, 'lion': 24, 'wolf': 5, 'hound': 5}[who]; s.cat = who not in ('wolf', 'hound'); s.head = {'leopard': 22, 'lion': 0, 'wolf': 0, 'hound': 0}[who]; s.tl = {'leopard': 10, 'lion': 4, 'wolf': 0, 'hound': 6}[who]
     def stand(s, u):
         b = sn(3 * u); w = .5 - .5 * np.cos(TAU * u); return rest(hip=[.018 * sn(u), -.012 + .003 * b, 0], H=[0, 0, 2.5 * sn(u)], C=[.6 * b, 3 * sn(u + .1), -1.5 * sn(u)], N=[4 + 1.2 * b, 10 * sn(u + .05), 0], D=[s.head + 2 * sn(2 * u), 20 * sn(u), 3 * sn(u + .2)], jaw=6 + 3 * b - s.shut, ears=6 * max(0, sn(2 * u + .3)) ** 8, tail=tail(u, s.tl, 1.5, 9, 2), paw={'ForeL': [0, 0, -.05, 0, 0], 'ForeR': [0, 0, .04, 2, 0], 'HindL': [0, 0, .06, 4, 0], 'HindR': [0, 0, -.05, 0, 0]})
     def prowl(s, u):
@@ -54,11 +54,12 @@ class Way:
         dip = -8 if s.cat else -20; return rest(hip=[.012 * sn(u + .1), -low + .010 * sn(2 * u + .1), 0], H=[-2 + 1.2 * sn(2 * u), 4 * sn(u + .15), 5 * sn(u + .05)], C=[1 + 1.4 * sn(2 * u + .3), -4 * sn(u + .15), -5 * sn(u + .30)], N=[dip + 1.5 * sn(2 * u + .3), 2 * sn(u), 0], D=[s.head - 4 + (4 if s.cat else -2), 1.5 * sn(u), 0], jaw=(3 if s.cat else 10) - s.shut, ears=-8, tail=tail(u, s.tl + (4 if s.cat else 8), 3 if s.cat else 0, 7), paw=paw)
     def run(s, u):
         """Gathered with the hind feet past the fore, then flung out at full length."""
-        paw = {}; st = 2.05; g = sn(u + .06)
-        for L, o, d in (('ForeR', .0, .25), ('ForeL', .13, .25), ('HindL', .52, .26), ('HindR', .62, .26)):
-            fore = L[0] == 'F'; z, y, h, t = step(u, o, d, st, .30 if fore else .26, fore, .10 if fore else .04, .13); q = ((u - o) % 1 - d) / (1 - d); y += 0 if q < 0 else .05 * np.sin(np.pi * q); paw[L] = [(.035 if L[-1] == 'L' else -.035), y, z, h, t]
-        c = np.cos(TAU * (u - .33)); up = .05 * np.cos(TAU * (u - .40)) + .015 * np.cos(2 * TAU * (u - .1))   # c: 1 when gathered under himself
-        return rest(hip=[0, -.055 + up, -.02 * c], H=[(17 if s.cat else 13) * c + 1, 0, 3 * g], C=[-(13 if s.cat else 9) * c, 0, -3 * g], N=[(-6 if s.cat else -4) + 6 * c, 0, 0], D=[s.head - 5 - 2 * c, 0, 0], jaw=(20 if s.cat else 26) + 6 * c - s.shut, ears=-26, tail=[[-(38 if s.cat else 42) + 3 * i + 14 * np.cos(TAU * (u - .45 - .07 * i)) for i in range(6)], [6 * sn(u - .1 * i) for i in range(6)]], paw=paw)
+        far = s.who == 'hound'; paw = {}; st = 2.7 if far else 2.05; g = sn(u + .06)   # a courser is twice in the air: once gathered, once flung out
+        for L, o, d in ((('ForeR', .0, .19), ('ForeL', .09, .19), ('HindL', .47, .20), ('HindR', .54, .20)) if far else (('ForeR', .0, .25), ('ForeL', .13, .25), ('HindL', .52, .26), ('HindR', .62, .26))):
+            fore = L[0] == 'F'; z, y, h, t = step(u, o, d, st, .30 if fore else .26, fore, (.16 if fore else .02) if far else .10 if fore else .04, .24 if far else .13); q = ((u - o) % 1 - d) / (1 - d); y += 0 if q < 0 else (.09 if far else .05) * np.sin(np.pi * q); paw[L] = [(.035 if L[-1] == 'L' else -.035), y, z, h, t]
+        k = 1.65 if far else 1; c = np.cos(TAU * (u - (.29 if far else .33))); up = .05 * np.cos(TAU * (u - .40)) + .015 * np.cos(2 * TAU * (u - .1))   # c: 1 when gathered under himself
+        if far: up = .055 * np.cos(2 * TAU * (u - .31)) - .02
+        return rest(hip=[0, -.055 + up, -.02 * c], H=[(17 if s.cat else 13) * c * k + 1, 0, 3 * g], C=[-(13 if s.cat else 9) * c * k, 0, -3 * g], N=[(-6 if s.cat else -4) + 6 * c * k, 0, 0], D=[s.head - 5 - 2 * c, 0, 0], jaw=(20 if s.cat else 26) + 6 * c - s.shut, ears=-26, tail=[[-(38 if s.cat else 42) + 3 * i + 14 * np.cos(TAU * (u - .45 - .07 * i)) for i in range(6)], [6 * sn(u - .1 * i) for i in range(6)]], paw=paw)
     def crouch(s, u):
         """Flat to the ground, elbows up past the back, everything still but the end of the tail."""
         b = sn(3 * u); q = max(0, sn(2 * u)) ** 6 * np.sin(TAU * 9 * u); w = .004 * np.sin(TAU * 8 * u) * max(0, sn(u + .5)) ** 4
@@ -90,7 +91,7 @@ def once(w):
 def main(who, body, out):
     b = Beast(body); w = Way(who); o = Out(); idx = {n: i for i, n in enumerate(b.names)}; marks = {}; o.g['animations'] = []; o.g['nodes'] = [{'name': n} for n in b.names]; o.g['scenes'][0]['nodes'] = [0]
     for n in b.names[1:]: o.g['nodes'][idx[b.par[n]]].setdefault('children', []).append(idx[n])
-    S = {'stand': (6., w.stand, 0, []), 'prowl': (1.2, w.prowl, 1.12 / 1.2, []), 'run': (.5, w.run, 2.05 / .5, []), 'crouch': (5., w.crouch, 0, []), 'roar': (2., w.roar, 0, []), 'sit': (6., w.sit, 0, []), **once(w)}
+    S = {'stand': (6., w.stand, 0, []), 'prowl': (1.2, w.prowl, 1.12 / 1.2, []), 'run': (.5, w.run, (2.7 if who == 'hound' else 2.05) / .5, []), 'crouch': (5., w.crouch, 0, []), 'roar': (2., w.roar, 0, []), 'sit': (6., w.sit, 0, []), **once(w)}
     for name, (sec, at, go, hit) in S.items():
         n = int(round(sec * FPS)) + 1; F = [b.pose(at(i / (n - 1))) for i in range(n)]; t = np.arange(n) / FPS; k = f'{who}/{name}'; z = np.zeros((n, 3)); z[:, 2] = -(t * go if not isinstance(go, list) else PchipInterpolator(*np.array(go).T)(t)); ch, sm = [], []; T = o.acc(t.astype('f4'), 'SCALAR', mm=True)
         def add(node, path, a, kind): sm.append({'input': T, 'output': o.acc(np.asarray(a, 'f4'), kind), 'interpolation': 'LINEAR'}); ch.append({'sampler': len(sm) - 1, 'target': {'node': idx[node], 'path': path}})

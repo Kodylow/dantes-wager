@@ -1,9 +1,10 @@
 /** The people of the first circle. None of them ever turns to look at you. */
 import { BufferGeometry, Group, InstancedMesh, MeshStandardNodeMaterial, Object3D } from 'three/webgpu';
-import { float, instanceIndex, mix, positionGeometry, positionLocal, positionWorld, mx_noise_float, sin, smoothstep, time, vec3, vertexColor } from 'three/tsl';
+import { float, instanceIndex, mix, positionGeometry, positionLocal, positionWorld, sin, smoothstep, time, vec3, vertexColor } from 'three/tsl';
 import { APART, H, LAST, SEAT, DAIS, looks, pol, STAIR } from '../../../levels/limbo/castle.ts';
 import { ORPHEUS } from '../../../levels/limbo/descent.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 const CLOTH = rgb(0x8f919b);
 type Kind = 'stand' | 'bowed' | 'child' | 'seated';

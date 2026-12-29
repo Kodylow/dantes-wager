@@ -1,5 +1,6 @@
 import { BufferAttribute, Color, FrontSide, MeshStandardMaterial, MeshStandardNodeMaterial, SkinnedMesh, type Node, type Object3D } from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, mx_worley_noise_vec2, positionGeometry, pow, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { attribute, float, mix, mx_worley_noise_vec2, positionGeometry, pow, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../noise.ts';
 
 /** Ember: a shadow of Dante's own that has taken the fire. The armour is burnt black over a body that is still alight, and shows it at every crack, seam and eye.
  *  A material over the umbra's body, so it costs what an umbra costs: one mesh, one draw. */

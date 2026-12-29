@@ -1,5 +1,5 @@
-"""python3 tools/assets/beasts.py <leopard|lion|wolf> <source.glb> <out.glb>
-The three beasts of the Dark Wood, off three different benches, given one skeleton (paws.py moves it), one length from chest to rump, and hair that stands off the body where theirs was only painted.
+"""python3 tools/assets/beasts.py <leopard|lion|wolf|hound> <source.glb> <out.glb>
+The three beasts of the Dark Wood, off three different benches, and the hell-hound (the wolf again, flayed of her coat and spiked down the back), given one skeleton (paws.py moves it), one length from chest to rump, and hair that stands off the body where theirs was only painted.
 Bones rest unturned; the beast faces -Z with its feet on the ground."""
 import sys, os, re, io, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +17,7 @@ SRC = {
  'lion': dict(credit='84d56e6c', map={'Coluna1': 'Hips', 'Coluna2': 'Spine1', 'Coluna3': 'Spine2', 'Coluna4': 'Chest', 'Pescoco1': 'Neck1', 'Pescoco3': 'Neck2', 'Cabeca': 'Head', 'Maxilar': 'Jaw', 'Orelha.L': 'EarL', 'Orelha.R': 'EarR', 'Rabo1': 'Tail1', 'Rabo3': 'Tail2', 'Rabo5': 'Tail3', 'Rabo7': 'Tail4', 'Rabo8': 'Tail5', 'Rabo9': 'Tail6', **sides({'Clavicula.@': 'Fore@1', 'Braco.@': 'Fore@2', 'Antebraco.@': 'Fore@3', 'Mao1.@': 'Fore@4', 'Mao2.@': 'Fore@5', 'Femur.@': 'Hind@1', 'Canela.@': 'Hind@2', 'Metatarso.@': 'Hind@3', 'Pe.@': 'Hind@4'})}),
  'wolf': dict(credit='9e7aceac', map={'Spine_06': 'Hips', 'Spine_05': 'Spine1', 'Spine_04': 'Spine2', 'Spine_02': 'Chest', 'Spine_01': 'Neck1', 'Neck': 'Neck2', 'Head': 'Head', 'JawnUp': 'Head', 'JawnDown': 'Jaw', 'Ear_L': 'EarL', 'Ear_R': 'EarR', 'Root': 'Hips', 'Tail_01': 'Tail1', 'Tail_03': 'Tail2', 'Tail_05': 'Tail3', 'Tail_07': 'Tail4', 'Tail_08': 'Tail5', 'Tail_09': 'Tail6', **sides({'ShoulderFront_@': 'Fore@1', 'UperArmFront_@': 'Fore@2', 'LowerArmFront_@': 'Fore@3', 'WristFront_@': 'Fore@4', 'PawFront_@': 'Fore@5', 'ShoulderBack_@': 'Hips', 'UperArmBack_@': 'Hind@1', 'LowerArmBack_@': 'Hind@3', 'WristBack_@': 'Hind@3', 'PawBack_@': 'Hind@4'})}),
 }
+SRC['hound'] = SRC['wolf']; CUR = ('wolf', 'hound')
 smooth = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)); unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 def load(who, src):
     """Vertices as they were bound, weights on our bones, and where our bones stand."""
@@ -94,7 +95,7 @@ def write(out, parts, J, mats, imgs):
     for name, m in zip(mats, mats.values()):
         ps = [p for p in parts if p['to'] == name]
         if not ps: continue
-        off = np.cumsum([0] + [len(p['v']) for p in ps]); v = np.concatenate([p['v'] for p in ps]); W = np.concatenate([p['w'] for p in ps]); j = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, j, 1); w /= w.sum(1, keepdims=True); f = np.concatenate([p['f'] + a for p, a in zip(ps, off)]); tris += len(f)
+        off = np.cumsum([0] + [len(p['v']) for p in ps]); v = np.concatenate([p['v'] for p in ps]); W = np.concatenate([p['w'] for p in ps]); W = np.pad(W, ((0, 0), (0, max(0, 4 - W.shape[1])))); j = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, j, 1); w /= w.sum(1, keepdims=True); j = np.where(w > 0, j, 0); f = np.concatenate([p['f'] + a for p, a in zip(ps, off)]); tris += len(f)
         at = {'POSITION': o.acc(v.astype('f4'), 'VEC3', 34962, True), 'NORMAL': o.acc(np.concatenate([p['n'] for p in ps]).astype('f4'), 'VEC3', 34962), 'TEXCOORD_0': o.acc(np.concatenate([p['uv'] for p in ps]).astype('f4'), 'VEC2', 34962), 'JOINTS_0': o.acc(j.astype('u1'), 'VEC4', 34962), 'WEIGHTS_0': o.acc(w.astype('f4'), 'VEC4', 34962)}
         if 'c' in ps[0]: at['COLOR_0'] = o.acc(np.concatenate([p['c'] for p in ps]).astype('f4'), 'VEC3', 34962)
         o.g['meshes'].append({'name': name, 'primitives': [{'attributes': at, 'indices': o.acc(f.reshape(-1).astype('u4'), 'SCALAR', 34963), 'material': list(mats).index(name)}]}); o.g['nodes'].append({'name': name, 'mesh': len(o.g['meshes']) - 1, 'skin': 0}); root.append(len(o.g['nodes']) - 1)
@@ -115,7 +116,7 @@ def main(who, src, out):
     imgs['coat'] = picture(G, base)
     if nrm is not None: imgs['relief'] = picture(G, nrm)
     eye = dict(pbr={'baseColorFactor': [.02, .012, .006, 1], 'roughnessFactor': .12})
-    if who == 'wolf':
+    if who in CUR:
         for s, x in (('L', -1), ('R', 1)):   # hers had no knee: the thigh is cut where the bend is seen
             h, k = J[f'Hind{s}1'], J[f'Hind{s}3']; J[f'Hind{s}2'] = np.array([(h[0] + k[0]) / 2, h[1] + (k[1] - h[1]) * .56, h[2] - .035]); kn = J[f'Hind{s}2']
             for p in parts: move(p, f'Hind{s}1', f'Hind{s}2', smooth((kn[1] + .11 - p['v'][:, 1]) / .22))
@@ -123,17 +124,22 @@ def main(who, src, out):
         for p in parts:   # the corners of her mouth were turned up
             y, z, m = p['v'][:, 1], p['v'][:, 2], p['w'][:, [ix['Head'], ix['Jaw']]].sum(1); p['v'][:, 1] -= .042 * m * smooth((z - tip - .06) / .13) * smooth((lip + .075 - y) / .06)
         for p in parts:   # all hunger: the flanks fall in, the belly is up against the spine
-            z, y = p['v'][:, 2], p['v'][:, 1]; tr = p['w'][:, [ix[b] for b in ('Hips', 'Spine1', 'Spine2', 'Chest')]].sum(1); w = tr * np.exp(-((z - .16) / .17) ** 2); p['v'][:, 0] *= 1 - .20 * w; back = J['Spine1'][1]; p['v'][:, 1] += np.maximum(back - .08 - y, 0) * .42 * w
-        imgs['coat'] = np.clip(.5 + (imgs['coat'].mean(-1, keepdims=True) - .5) * 1.15, 0, 1) ** 1.5 * np.array([.30, .262, .235]) + .010
+            z, y = p['v'][:, 2], p['v'][:, 1]; tr = p['w'][:, [ix[b] for b in ('Hips', 'Spine1', 'Spine2', 'Chest')]].sum(1); thin = who == 'hound'; w = tr * np.exp(-((z - .16) / (.20 if thin else .17)) ** 2); p['v'][:, 0] *= 1 - (.34 if thin else .20) * w; back = J['Spine1'][1]; p['v'][:, 1] += np.maximum(back - .08 - y, 0) * (.62 if thin else .42) * w
+        if who == 'hound':   # a courser's: deep in the keel, narrow in the neck and the loin, a whip for a tail, ears cut back to stubs
+            for p in parts:
+                q, W = p['v'], p['w']; t = W[:, [ix[f'Tail{i}'] for i in range(1, 7)]].sum(1); a, c = J['Tail1'], J['Tail6']; d = unit(c - a); on = a + np.outer((q - a) @ d, d); q += (on - q) * (t * .55)[:, None]
+                nk = W[:, [ix['Neck1'], ix['Neck2']]].sum(1); a, c = J['Neck1'], J['Head']; d = unit(c - a); on = a + np.outer((q - a) @ d, d); q += (on - q) * (nk * .20)[:, None] * [1, .8, 1]; keel = W[:, [ix['Chest'], ix['Spine2']]].sum(1) * np.exp(-((q[:, 2] - J['Chest'][2] - .02) / .14) ** 2) * smooth((J['Chest'][1] - .06 - q[:, 1]) / .12); q[:, 1] -= .055 * keel; q[:, 0] *= 1 - .15 * keel
+                for s in 'LR': e = W[:, ix['Ear' + s]]; q += (J['Ear' + s] - q) * (e * .38)[:, None]
+        imgs['coat'] = np.clip(.5 + (imgs['coat'].mean(-1, keepdims=True) - .5) * 1.15, 0, 1) ** 1.5 * (np.array([.30, .262, .235]) if who == 'wolf' else np.array([.21, .20, .215])) + .010
     if who == 'lion': imgs['coat'] = np.clip((imgs['coat'] * .72 + imgs['coat'].mean(-1, keepdims=True) * .28) * [1.02, .98, .92], 0, 1)
-    mats['coat'] = dict(base='coat', **({'normal': 'relief'} if nrm is not None else {}), pbr={'roughnessFactor': .95 if who == 'wolf' else .82})
+    mats['coat'] = dict(base='coat', **({'normal': 'relief'} if nrm is not None else {}), pbr={'roughnessFactor': .95 if who == 'wolf' else .5 if who == 'hound' else .82})
     for p in parts:
         nm = p['name']
         if p is body or (who == 'lion' and nm == 'Leao' and p['mat'] == body['mat']): p['to'] = 'coat'
-        elif nm in ('Glass', 'Globo_Ocular'): p['to'] = 'eye' if who == 'wolf' else 'glass'; mats[p['to']] = eye if who == 'wolf' else dict(pbr={'baseColorFactor': [.40, .17, .02, 1], 'roughnessFactor': .12}, emissiveFactor=[.10, .04, .004])
+        elif nm in ('Glass', 'Globo_Ocular'): p['to'] = 'eye' if who in CUR else 'glass'; mats[p['to']] = eye if who in CUR else dict(pbr={'baseColorFactor': [.40, .17, .02, 1], 'roughnessFactor': .12}, emissiveFactor=[.10, .04, .004])
         elif nm == 'Iris': p['to'] = 'iris'; m = picture(G, T(p['mat'], 'baseColorTexture'))[::4, ::4]; l = m.mean(-1, keepdims=True); l = np.clip((l - np.percentile(l, 4)) / (np.percentile(l, 90) - np.percentile(l, 4)), 0, 1); print('iris', l.min(), l.mean()); imgs['iris'] = l ** 1.4 * np.array([.85, .50, .12]); mats['iris'] = dict(base='iris', glow='iris', emissiveFactor=[.75, .55, .4], pbr={'roughnessFactor': .15})
         elif nm == 'Bigodes': p['to'] = 'drop'
-        else: k = nm.lower(); b = T(p['mat'], 'baseColorTexture'); mats[k] = dict(pbr={'roughnessFactor': .35 if nm != 'dientes' else .4}); p['to'] = k; imgs[k] = picture(G, b)[::2, ::2] * ([.42, .26, .24] if who == 'wolf' else 1) if b is not None else np.ones((8, 8, 3)) * .5; mats[k]['base'] = k
+        else: k = nm.lower(); b = T(p['mat'], 'baseColorTexture'); mats[k] = dict(pbr={'roughnessFactor': .35 if nm != 'dientes' else .4}); p['to'] = k; imgs[k] = picture(G, b)[::2, ::2] * ([.42, .26, .24] if who in CUR else 1) if b is not None else np.ones((8, 8, 3)) * .5; mats[k]['base'] = k
     parts = [p for p in parts if p['to'] != 'drop']; col = colours(imgs['coat'], body['uv'])
     C, H, N1 = J['Chest'], J['Head'], J['Neck1']; wt = lambda *b: body['w'][:, [ix[x] for x in b]].sum(1)
     if who == 'lion':
@@ -146,17 +152,31 @@ def main(who, src, out):
         z, y = v[:, 2], v[:, 1]; ridge = smooth((body['n'][:, 1] - .35) / .4); locks = []
         for d, n, lo, hi, lift in ((wt('Neck1', 'Neck2', 'Chest', 'Spine2') * ridge * smooth((z - H[2] - .03) / .05), 1100, .07, .15, .8), (wt('Neck1', 'Neck2', 'Chest', 'ForeL1', 'ForeR1') * (1 - ridge) * smooth((z - H[2] - .02) / .05) * smooth((C[2] + .10 - z) / .1), 1100, .05, .10, .35), (wt('Spine1', 'Spine2', 'Hips') * ridge, 600, .035, .07, .4), (wt('Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6'), 700, .06, .11, .4), (wt('HindL1', 'HindR1') * smooth(body['n'][:, 2] - .1), 320, .035, .07, .35), (wt('ForeL2', 'ForeR2', 'ForeL3', 'ForeR3') * smooth(body['n'][:, 2] - .2) * smooth((y - .34) / .1), 220, .035, .06, .35)):
             P, N, W, U = scatter(body, d, n, R); tail = W[:, [ix[f'Tail{i}'] for i in range(1, 7)]].sum(1); a = unit(J['Tail5'] - J['Tail2']); F = np.where(tail[:, None] > .5, a, np.array([0, -.25, 1.])); D = unit(N * lift + F * .8 + R.normal(0, .13, P.shape)); t = lin(colours(imgs['coat'], U)) * R.uniform(.6, 1.5, (n, 1)) + .006; locks.append(hair(P, N, W, D, R.uniform(lo, hi, n), R.uniform(.007, .013, n), t, R, droop=.25))
-    if who == 'wolf':   # hers were painted on
+    if who in CUR:   # hers were painted on
         mats['tooth'] = dict(pbr={'baseColorFactor': [.62, .53, .36, 1], 'roughnessFactor': .35}); up, lo = wt('Head') > .6, wt('Jaw') > .6; tip = v[lo][:, 2].min()
         for sx in (-1, 1):
             for dz, r, l, b in ((.035, .0085, .062, 'Head'), (.018, .0075, .050, 'Jaw'), (.075, .005, .024, 'Head'), (.100, .006, .028, 'Head'), (.060, .005, .022, 'Jaw'), (.090, .006, .026, 'Jaw'), (.120, .006, .028, 'Jaw')):
                 z = tip + dz; m = (up if b == 'Head' else lo) & (np.abs(v[:, 2] - z) < .02); x = np.abs(v[m][:, 0]).max() * .62; q = v[m & (np.abs(v[:, 0] - sx * x) < .018)]
                 if not len(q) or b == 'Head' and q[:, 1].min() > J['Jaw'][1] + .02: print('no gum', b, dz); continue
-                y = q[:, 1].min() + .012 if b == 'Head' else q[:, 1].max() - .014; g_ = 1 if b == 'Jaw' else -1; parts.append(fang(np.array([sx * x, y, z]), np.array([sx * x * 1.02, y + g_ * l, z]), r, b))
-    if who != 'leopard':
+                y = q[:, 1].min() + .012 if b == 'Head' else q[:, 1].max() - .014; g_ = 1 if b == 'Jaw' else -1; parts.append(fang(np.array([sx * x, y, z]), np.array([sx * x * 1.02, y + g_ * l * (1.25 if who == 'hound' else 1), z]), r, b))
+    if who == 'hound':   # the ends of her own backbone, come through
+        r = wt('Neck1', 'Neck2', 'Chest', 'Spine1', 'Spine2', 'Hips') > .7
+        for i, z in enumerate(np.linspace(J['Neck2'][2] - .01, J['Hips'][2] + .10, 19)):
+            m = r & (np.abs(v[:, 2] - z) < .03) & (np.abs(v[:, 0]) < .04); q = v[m]
+            if not len(q): continue
+            y = q[:, 1].max(); w = body['w'][m][q[:, 1].argmax()]; l = (.105 * np.exp(-((z - J['Chest'][2]) / .20) ** 2) + .034) * R.uniform(.7, 1.25); f = fang(np.array([R.normal(0, .004), y - .02, z]), np.array([R.normal(0, .012), y + l * .72, z + l * .85]), .013 + l * .05, 'Chest', 7, 4); f['w'] = np.tile(w, (len(f['v']), 1)); parts.append(f)
+        H_ = 1 / 32; tint = {'boca_interna': [.075, .016, .015], 'lingua': [.13, .022, .02], 'eye': [.01, .008, .006], 'iris': [.55, .30, .07], 'tooth': [.50, .42, .28]}   # one skin, one draw: what is not hide takes its colour from its points, off a white strip under the picture
+        for k in ('coat', 'relief'):
+            m = imgs[k]; n = m.shape[0]; e = int(n * H_ / (1 - H_)); imgs[k] = np.concatenate([m, np.ones((e, m.shape[1], 3)) * ([1, 1, 1] if k == 'coat' else [.5, .5, 1])])
+        for p in parts:
+            c = tint.get(p['to']); p['uv'] = np.stack([p['uv'][:, 0] % 1, p['uv'][:, 1] % 1 * (1 - H_)], 1) if c is None else np.tile([.5, 1 - H_ / 2], (len(p['v']), 1)); p['c'] = np.tile(c or [1, 1, 1], (len(p['v']), 1))
+            if p['to'] == 'iris': print('iris at', p['v'].mean(0), p['v'][p['v'][:, 0] > 0].mean(0))
+            p['to'] = 'coat'
+        mats = {'coat': mats['coat']}
+    if who in ('lion', 'wolf'):
         for l in locks: l['to'] = 'hair'
         parts += locks; imgs['hair'] = tuft(); mats['hair'] = dict(base='hair', alphaMode='MASK', alphaCutoff=.4, pbr={'roughnessFactor': 1})
-    if any('c' in p for p in parts):
+    if who != 'hound' and any('c' in p for p in parts):
         for p in parts:
             if p['to'] != 'hair': p.pop('c', None)
     for n in NAMES:

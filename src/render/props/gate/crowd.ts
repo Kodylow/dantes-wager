@@ -3,9 +3,10 @@ import * as TSL from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
 import { GYRE } from '../../../levels/gate/gyre.ts';
 import { wretch } from './bodies.ts';
+import { mx_noise_float } from '../../noise.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
-const { abs, attribute, cos, float, fract, length, max, min, mix, mx_noise_float, normalize, positionGeometry, normalGeometry, select, sin, smoothstep, step, transformNormalToView, uniform, varying, vec3 } = TSL as unknown as Record<string, N>;
+const { abs, attribute, cos, float, fract, length, max, min, mix, normalize, positionGeometry, normalGeometry, select, sin, smoothstep, step, transformNormalToView, uniform, varying, vec3 } = TSL as unknown as Record<string, N>;
 
 /** The ring: lane 1 runs +X, a bend, lane 2 runs -X, a bend. */
 const [A, B] = PLAN.lanes, X = PLAN.bend, ZA = (A.z0 + A.z1) / 2, ZB = (B.z0 + B.z1) / 2, RAD = (ZA - ZB) / 2, ZM = (ZA + ZB) / 2, ARC = Math.PI * RAD;

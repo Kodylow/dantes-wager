@@ -183,7 +183,7 @@ def compact(V, F, *more): u, i = np.unique(F, return_inverse=True); return (V[u]
 def occl(f, P, N): return np.clip(1 - sum(np.maximum(0, d - f.at(P + N * d)) / d * w for d, w in ((.5, .5), (1.4, .45), (3., .35))), .12, 1)
 
 CLAY = .42
-def bricks_on(f, mesh, rings, inset, size, pick, W=None, kind=0, taper=True, jit=.05):
+def bricks_on(f, mesh, rings, inset, size, pick, W=None, kind=0, taper=True, jit=.05, rough=False):
     """Lays courses round an axis. rings: (middle, u, v, axis, clamp) for each course; every brick is found on the field by going outwards from the axis."""
     th = np.linspace(0, 2 * np.pi, 361)[:-1]; r = np.arange(0, 14, .1, np.float32); L, H, D = size; made = 0
     for ri, (c, u, v, ax, ok) in enumerate(rings):
@@ -200,10 +200,12 @@ def bricks_on(f, mesh, rings, inset, size, pick, W=None, kind=0, taper=True, jit
             if abs(N @ ax) > .3: h2 = min(h / max(.45, np.sqrt(1 - (N @ ax) ** 2)), h * 1.7)
             wound = pick(p, N)
             if wound is None: continue
-            turn = rnd.normal(0, .035, 3); o = rnd.normal(0, jit); R3 = np.stack([T, Y, N], 1); a, b2, c2 = turn; M = R3 @ np.array([[1, -c2, b2], [c2, 1, -a], [-b2, a, 1]]); brick(mesh, p + N * o, M, (w2, h2, D), wound, kind, W); made += 1
+            turn = rnd.normal(0, .075 if rough else .035, 3); o = rnd.normal(0, jit); R3 = np.stack([T, Y, N], 1); a, b2, c2 = turn; M = R3 @ np.array([[1, -c2, b2], [c2, 1, -a], [-b2, a, 1]]); brick(mesh, p + N * o, M, (w2, h2, D), wound, kind, W, rough); made += 1
     return made
-def brick(mesh, p, M, s, wound, kind, W=None, fine=True):
+def brick(mesh, p, M, s, wound, kind, W=None, rough=False):
     w, h, d = s; e = min(.09, h * .22); q = rnd.normal(0, .025, (4, 2)); base = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)], float); top = base * (w - e, h - e) + q; mid = base * (w, h) + q; tz = rnd.normal(0, .02, 4)
+    # Struck and burnt: every corner a little gone, one of them right off.
+    if rough: k = rnd.integers(0, 4); g = rnd.random((4, 2)) * A(.07, .05); g[k] += rnd.random(2) * A(.3 * w, .5 * h) * (rnd.random() < .6); top = top * 1 - base * g; mid = mid - base * g * .45; tz -= g.sum(1) * .55
     V = [np.c_[top, tz], np.c_[mid, tz - e], np.c_[mid, np.full(4, -d)]]; P, N, F, Z = [], [], [], []
     def face(a): v = np.array(a); n = np.cross(v[1] - v[0], v[2] - v[0]); n /= np.linalg.norm(n) + 1e-9; k = len(P); P.extend(v); N.extend([n] * 4); Z.extend(1 + v[:, 2] / d); F.extend([(k, k + 1, k + 2), (k, k + 2, k + 3)])
     face(V[0])
@@ -263,31 +265,56 @@ def main():
     class P2:   # small faces for what is always seen, a plain box for the rest
         pass
     n1 = bricks_on(FF, vis, rings, CLAY + .16, (1.62, H, .62), one(True)); n2 = bricks_on(FF, hid, rings, CLAY + .16, (1.62, H, .62), one(False)); say('bricks', n1, n2)
-    hr = [(A(s * x, 17, zz), Y, Z, X, lambda p: True) for s in (1, -1) for zz in (-1.1, .9) for x in np.arange(38.6, 43, .55)]; bricks_on(FF, vis, hr, .3, (.8, .55, .4), lambda p, N: 1 if p[0] > 0 and np.hypot(p[0] - 41.3, p[2]) < 2.2 else None)
+    hr = [(A(s * x, 17, zz), Y, Z, X, lambda p: True) for s in (1, -1) for zz in (-1.1, .9) for x in np.arange(38.6, 43, .55)]; bricks_on(FF, vis, hr, .3, (.8, .55, .4), lambda p, N: 1 if p[0] > 0 and 1.2 < np.hypot(p[0] - 41.3, p[2]) < 2.2 else None)
+    # An arrow goes through the palm of the left. The hole is walled like a chimney, and charred.
+    for j in range(7):
+        for i in range(9): a = (i + .5 * (j % 2)) / 9 * 2 * np.pi; d = A(np.cos(a), 0, np.sin(a)); c = A(41.3, 15.72 + j * .4, 0) + d * (1.12 + rnd.normal() * .06); m = float(FF.at(c + d * .15)); m > -.12 or brick(vis, c.astype(np.float32), np.stack([np.cross(Y, -d), Y, -d], 1).astype(np.float32), (.4, .18, .4), 1, 8, None, rough=True)
     # His teeth are bricks as well.
     for up in (1, -1):
         for a in np.linspace(-1, 1, 7): c = A(1.5 * np.sin(a), 21.95 + up * .62, 4.6 + 1.75 * np.cos(a)); N1 = unit(A(np.sin(a), 0, np.cos(a))); T1 = np.cross(Y, N1); brick(vis, c, np.stack([T1, Y, N1], 1), (.27, .4, .35), 0, 4, lambda n, b=('Head' if up > 0 else 'Jaw'): np.repeat(bones(np.zeros((1, 3)), b), n, 0))
     # The heat behind the bricks: what is seen between them.
     V2, F2 = nets(gaussian_filter(F1[::4, ::4, ::4], .8) + CLAY + .85, lo, CELL * 4); V2, F2 = dec(V2, F2, 4500); k = (V2[F2][:, :, 1] > -11.5).all(1); V2, F2, _ = compact(V2, F2[k]); vis.add(V2, F2, vnorm(V2, F2), weights(V2, False), 1, 0, 0, 5); say('core', len(F2))
+    # At the last he heaves himself out of the well: under what is ever seen otherwise the tower goes on down, in great rough courses.
+    class Deep:
+        up = staticmethod(lambda p: np.where(np.arange(3) == 1, np.maximum(p, -11.8), p).astype(np.float32))
+        def at(s, p): return FF.at(s.up(np.asarray(p, np.float32)))
+        def grad(s, p, e=None): return unit(FF.grad(s.up(np.asarray(p, np.float32)), e) * A(1, 0, 1))
+    LB = lambda n: np.repeat(bones(np.zeros((1, 3)), 'Hips'), n, 0); say('deep', bricks_on(Deep(), vis, [(A(0, y, -.6), X, Z, Y, lambda p: True) for y in np.arange(-13.4, -32, -1.3)], CLAY + .1, (2.7, 1.3, .9), lambda p, N: 0, LB, jit=.12, rough=True))
+    t = np.linspace(0, 2 * np.pi, 25)[:-1]; ro = [next(r for r in np.arange(1, 12, .1) if FF.at(A(np.sin(q) * r, -11.8, -.6 + np.cos(q) * r)) > 0) - 1.1 for q in t]; dv = np.array([(np.sin(q) * r, y, -.6 + np.cos(q) * r) for y in (-11, -32.5) for q, r in zip(t, ro)], np.float32); i = np.arange(24); j = (i + 1) % 24; df = np.concatenate([np.stack([i, i + 24, j], 1), np.stack([j, i + 24, j + 24], 1)]); vis.add(dv, df, unit(dv * A(1, 0, 1)), bones(dv, 'Hips'), 1, 0, 0, 5)
     # Stumps: the right wrist, both faces of the cut.
     for s, mesh, x, out in ((1, vis, -37.4, -1), (1, hand, -38, 1)):
         for ring, (r, n) in enumerate(((.35, 4), (1.05, 9))):
             for i in range(n): a = (i + .5 * ring) / n * 2 * np.pi; c = A(x + rnd.normal() * .12, 17 + np.sin(a) * r * .9, np.cos(a) * r * 1.15); brick(mesh, c, np.stack([A(0, np.cos(a), -np.sin(a)) * (1 if out > 0 else -1), A(0, np.sin(a), np.cos(a)), A(out, 0, 0)], 1), (r * np.pi / n * .92, .33, .6), 5 if out < 0 else 0, 6, (lambda n2: np.repeat(bones(np.zeros((1, 3)), 'RightForeArm' if out < 0 else 'RightHand'), n2, 0)))
-    # The fist of babel, thicker than the hand it stands in for.
-    G = Field(A(-49, 11.5, -5.5), A(-34, 22.5, 6.5), .14)
-    G.cap((-36, 17, 0), (-39, 17, 0), 2.3, 2.6, .5); G.ball((-41.6, 17.2, .1), (3.1, 2.4, 3), .6)
-    for z in (1.95, .65, -.65, -1.95): G.cap((-43.6, 17.9, z * 1.12), (-44.6, 16.2, z * 1.1), 1.15, 1.05, .25); G.cap((-44.4, 15.9, z * 1.1), (-42.6, 15.2, z * 1.05), .95, .8, .25)
-    G.cap((-40.5, 15.6, 3), (-43.4, 15, 1.9), 1.1, .95, .3)
-    HB = lambda n: np.repeat(bones(np.zeros((1, 3)), 'RightHand'), n, 0); nf = bricks_on(G, fist, [(A(x, 17, 0), Y, Z, X, lambda p: True) for x in np.arange(-43.4, -35.6, .8)], .1, (1.3, .8, .75), lambda p, N: 5, HB, 2, jit=.12)
-    # Four fingers of single bricks, laid end to end round the curl, and a thumb across them.
-    def finger(path, w, d):
-        Q = spline(path, 200); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); n = int(round(L[-1] / 1.02)); mid = np.array(path).mean(0)
-        for i in range(n):
-            k = min(198, int(np.searchsorted(L, (i + .5) / n * L[-1]))); T = unit(Q[k + 1] - Q[k]); O = Q[k] - mid; O = unit(O - T * (O @ T)); brick(fist, (Q[k] + O * (.35 + rnd.normal() * .05)).astype(np.float32), np.stack([unit(np.cross(T, O)), T, O], 1).astype(np.float32), (w, L[-1] / n / 2 - .05, d), 5, 2, HB)
-        return n
-    for z, g in ((2.15, 1), (.72, 1.06), (-.72, 1.02), (-2.15, .92)): nf += finger([(-42.6, 18.9 * 1, z), (-44.4, 17 + 1.9 * g, z), (-45.7, 17 + 1.0 * g, z), (-45.9, 15.9, z), (-44.8, 15.0, z), (-43.4, 15.2, z)], .64, .95)
-    nf += finger([(-40.4, 16.6, 3.3), (-42, 15.6, 3.7), (-44, 14.9, 3), (-45.2, 14.5, 1.7)], .6, .8)
-    V3, F3 = nets(gaussian_filter(G.F, 1.5) + .75, G.lo, G.c); V3, F3 = dec(V3, F3, 900); fist.add(V3, F3, vnorm(V3, F3), bones(V3, 'RightHand'), 1, 5, 0, 5); say('fist', nf)
+    # The fist of babel, thicker than the hand it stands in for. It is fought at sword's length, so its courses are small: along the forearm, round each finger, over the thumb.
+    G = Field(A(-49, 11.5, -6), A(-34, 23, 7), .1)
+    G.cap((-34.5, 17, 0), (-39, 17, 0), 2.5, 2.7, .5); G.ball((-41.4, 17.1, 0), (3, 2.45, 3.1), .7)
+    FI = [np.array(q, float) for q in [[(-42.2, 18.0, z * .93), (-44.3, 17.4 + g, z), (-45.75, 16.6 + g * .7, z), (-45.7, 15.2, z), (-44.3, 14.6, z), (-42.6, 14.9, z)] for z, g in ((2.35, .75), (.8, .95), (-.8, .85), (-2.35, .55))]]; TH = np.array([(-39.6, 16.3, 3), (-41.4, 15.2, 4.1), (-43.6, 14.2, 3.5), (-45.3, 13.8, 1.7)], float)
+    for q in FI:
+        for a, b in zip(q, q[1:]): G.cap(tuple(a), tuple(b), 1.0, 1.0, .16)
+        G.ball(tuple(q[1] + A(-.05, .22, 0)), (1.15, 1.05, 1.0), .2)
+    for a, b in zip(TH, TH[1:]): G.cap(tuple(a), tuple(b), 1.05, .95, .2)
+    HB = lambda n: np.repeat(bones(np.zeros((1, 3)), 'RightHand'), n, 0); BR = (.94, .47, .55); paths = [spline(q, 160) for q in FI] + [spline(TH, 120)]; trees = [cKDTree(q) for q in paths]; own = lambda p: np.array([t.query(p)[0] for t in trees])
+    nf = bricks_on(G, fist, [(A(x, 17, 0), Y, Z, X, lambda p: own(p).min() > 1.28 or p[0] > -41.2 and own(p)[4] > 1.2) for x in np.arange(-45, -35.4, .47)], .08, BR, lambda p, N: 5, HB, 2, jit=.075, rough=True)
+    for k, Q in enumerate(paths):
+        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); rings = []
+        for l in np.arange(.5, L[-1] + .5, .47): i = min(len(Q) - 2, int(np.searchsorted(L, l))); T = unit(Q[i + 1] - Q[i]); O = unit(np.cross(T, Z if k < 4 else Y)); rings.append((Q[i].astype(np.float32), O, np.cross(T, O), T, lambda p, k=k: (lambda o: o[k] < 1.42 and o.argmin() == k)(own(p))))
+        nf += bricks_on(G, fist, rings, .08, BR, lambda p, N: 5, HB, 2, jit=.075, rough=True)
+    # The order it comes apart in: six bites on the side he is fought from, then all the rest. floor(12 * number) is the bite, 6 and over is the last.
+    n0 = len(fist.C); C0 = np.array([c[0, :3] for c in fist.C]); sc = noise(C0, .55) * .55 + rnd.random(n0) * .25 + (C0[:, 2] + 4) * .11 + np.abs(C0[:, 1] - 16.4) * .1; rank = np.argsort(np.argsort(sc)) / n0
+    for c, r in zip(fist.C, rank): c[:, 3] = (np.clip(int(r / .55 * 6) if r < .55 else 6 + int((r - .55) / .45 * 6), 0, 11) + .04 + .92 * rnd.random()) / 12
+    # A second skin of brick inside the first, looser and hotter, that holds until it bursts.
+    K = Field(A(-49, 11.5, -6), A(-34, 23, 7), .2); K.cap((-37.2, 17, 0), (-39, 17, 0), 1.5, 2.1, .5); K.ball((-41.5, 17, 0), (2.8, 1.75, 2.6), .7); gk = np.stack(np.meshgrid(*K.ax, indexing='ij'), -1).reshape(-1, 3); K.F += (fbm(gk, .7, 2) * .5).reshape(K.F.shape).astype(np.float32); nf += bricks_on(K, fist, [(A(x, 17, 0), Y, Z, X, lambda p: True) for x in np.arange(-44, -36, .52)], .05, (1.05, .52, .5), lambda p, N: 5, HB, 3, jit=.13, rough=True)
+    for c in fist.C[n0:]: c[:, 3] = (6 + 5.9 * rnd.random()) / 12
+    # What it broke through: dead bricks of the wall, jammed about the wrist and lying on the knuckles.
+    for i in range(96):
+        if i < 74: a = rnd.random() * 2 * np.pi; x = -39 + rnd.normal() * .75; d = A(0, np.sin(a), np.cos(a)); r = 2.6 + abs(rnd.normal()) * .55; c = A(x, 17, 0) + d * r
+        else:
+            a = rnd.random() * 1.6 - .8; x = rnd.uniform(-45.4, -40); d = A(0, np.cos(a), np.sin(a)); r = np.arange(6, 0, -.05); q = A(x, 17, 0) + d * r[:, None]; h = np.flatnonzero(G.at(q) < 0)
+            if not len(h): continue
+            c = q[h[0]] + d * .12
+        d = unit(d + rnd.normal(0, .5, 3)); t = unit(np.cross(d, rnd.normal(0, 1, 3))); brick(fist, c.astype(np.float32), np.stack([t, np.cross(d, t), d], 1).astype(np.float32), (rnd.uniform(.3, .62), rnd.uniform(.17, .27), rnd.uniform(.3, .7)), 5, 7, HB, rough=True)
+        fist.C[-1][:, 3] = (6 + 5.9 * rnd.random()) / 12
+    K.F += .55; V3, F3 = nets(K.F, K.lo, K.c); V3, F3 = dec(V3, F3, 900); fist.add(V3, F3, vnorm(V3, F3), bones(V3, 'RightHand'), 1, 5, 0, 5); say('fist', nf)
     beard(skin); say('beard'); crown = Mesh(); metal(crown, FF); horn = Mesh(); warhorn(horn); strap = Mesh(); belt(strap, FF); save(dict(skin=skin, hand=hand, plates=plates, brick=vis, bricks=hid, fist=fist, crown=crown, horn=horn, strap=strap, shade=shade)); 
     # What the rules ask: how high the clay stands over the line of the bones.
     for n, x, z in (('wrist', 38, 0), ('fore .05', 37.3, 0), ('fore .1', 36.6, 0), ('fore .3', 33.8, 0), ('fore .55', 30.3, 0), ('fore .8', 26.8, 0), ('elbow', 24, 0), ('upper .3', 20, 0), ('upper .6', 16, 0), ('upper .85', 12.5, 0), ('shoulder', 10.5, 0), ('shoulder -1.5 +.6', 9, .6), ('palm back', 41.9, 0)):

@@ -238,9 +238,10 @@ export class Wreck {
 
   /** His own arms and legs pass through his own trunk; everyone else's do not. */
   private hooks = { filterContactPair: (a: number, b: number): number | null => this.owner.get(a) === this.owner.get(b) ? null : 1, filterIntersectionPair: () => false };
+  /** Milliseconds a frame after which the dead fall a little slower rather than the game. Catching up with a late frame made the next one later. */ patience = Infinity;
   update(dt: number): void {
     this.knocks.length = 0; this.left += Math.min(dt, 0.1); let n = 0;
-    while (this.left >= H) { this.left -= H; if (++n > 3) { this.left = 0; break; } this.tick(); }
+    const began = performance.now(); while (this.left >= H) { this.left -= H; if (++n > 3 || n > 1 && performance.now() - began > this.patience) { this.left = 0; break; } this.tick(); }
   }
   /** Bodies and pieces that are being worked out now. */
   get awake(): number { let n = 0; this.every(h => { if (!h.held) n++; }); return n; }

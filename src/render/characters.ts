@@ -6,7 +6,7 @@ import { Actor } from './body/actor.ts';
 import { CAST } from './body/cast.ts';
 import { Hound } from './body/hound.ts';
 import { DUEL } from './body/scene.ts';
-import { ready, UMBRAS } from './assets/index.ts';
+import { ready, UMBRAS, type BodyId } from './assets/index.ts';
 import { geryon, ulysses, vigna } from './body/odd.ts';
 
 /** Every body on screen is a Rig. Animation is a pure function of sim state, so it can never change gameplay.
@@ -19,7 +19,7 @@ const UMBRAE = ['umbra', 'umbra-headsman', 'umbra-reaper']; let dealt = 0;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0); };
 /** Who strikes next, by the sim's own word, for the sign its body gives. */
 export const foretell = (o: { id: string; in: number } | null | undefined) => { DUEL.omen = o ?? null; };
-export const makeEnemy = (k: EnemyKind, id?: string): Rig => { if (k === 'hound') return new Hound(); const n = id === undefined ? dealt++ : hash(id), d = (CAST[k === 'umbra' ? UMBRAE[n % 3] : k] ?? CAST.umbra)(); if (k !== 'umbra') return new Actor(d, n);
+export const makeEnemy = (k: EnemyKind, id?: string): Rig => { if (k === 'hound') return new Hound(); const n = id === undefined ? dealt++ : hash(id), d = (CAST[k === 'umbra' ? UMBRAE[n % 3] : k] ?? CAST.umbra)(); if (k === 'cherub' && ready('cherub')) return new Actor({ ...d, skin: 'cherub' as BodyId, scale: 1.22, glow: 0xff7a24 }, n); if (k !== 'umbra') return new Actor(d, n);
   // Three heads on three builds: a hood, a skull, a cowl.
   const skin = UMBRAS[(n + Math.floor(n / 3)) % UMBRAS.length]; return new Actor(ready(skin) ? { ...d, skin } : d, n); };
 const ODD: Record<string, () => Rig> = { geryon, vigna, ulysses, hound: () => new Hound() };

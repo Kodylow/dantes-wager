@@ -1,3 +1,4 @@
+import { peltReady } from '../body/pelt.ts';
 import { Color, DirectionalLight, DoubleSide, Euler, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type Camera, type PerspectiveCamera, type Scene, TubeGeometry, CatmullRomCurve3 } from 'three/webgpu';
 import type { OnScreen as Now, PropSet, Tick } from './types.ts';
 import { Geryon } from '../../sim/guardians/geryon.ts';
@@ -6,7 +7,7 @@ import type { Sim } from '../../sim/sim.ts';
 
 import { P, RING, Y } from '../../levels/violence/places.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
-import { Dogs, harpyGeo, woundGeo } from './violence/beasts.ts';
+import { Dogs, Pack, harpyGeo, woundGeo } from './violence/beasts.ts';
 import { capaneus, Many, paceOf, usurer, type Soul } from './violence/souls.ts';
 import { bark, blood, fall, flame, flat, hide, MATTER, vapour } from './violence/mats.ts';
 import { curtain, IN_RIVER, land, ON_SAND, rubble } from './violence/land.ts';
@@ -99,8 +100,8 @@ const props: PropSet = {
   /** Where the branchlet broke: one stub, and what ran from it (13.34, 13.43). */
   'violence.wound': () => { const o = new Group(), m = new Mesh(woundGeo(), hide('sap', { rough: 0.75, grain: 40 })); o.add(m); o.userData.tick = ((_t, _d, sim, n) => { m.visible = n?.id === 'violence.pier' ? n.shot >= 2 : sim.seenScenes.has('violence.pier'); }) as Tick; return o; },
   /** The chase: two who run and what runs after them. It passes. We do not watch it end. */
-  'violence.hounds': () => { const men = new Many([0, 1].map(i => ({ x: 0, y: 0, z: 0, clip: 'shade/flee', at: i * 0.6, rate: 2.2 - i * 0.2 })), { body: 'shade', shadow: true }), dogs = new Dogs(9), o = new Group(); o.add(men.root, dogs.root); const lane = (d: number) => V(-30 + d, Y.bank, -351 + Math.sin(d * 0.16) * 2.4 - d * 0.16);
-    return actor(o, (n, _o, t) => { if (n.id !== 'violence.hounds' || n.shot > 2) return false; const head = [[-6, 24], [14, 52], [30, 70]][n.shot], d = head[0] + (head[1] - head[0]) * n.u, way = (dd: number) => { const p = lane(dd), q = lane(dd + 0.5); return { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-(q.x - p.x), -(q.z - p.z)) }; }; [d + 4, d].forEach((dd, i) => { const w = way(dd); men.move(i, { ...w, z: w.z + i * 0.9 }); }); men.live(t); for (let i = 0; i < 9; i++) { const w = way(d - 5 - i * 1.25); dogs.set(i, w.x, w.y, w.z + Math.sin(i * 2.4) * 1.5, w.yaw, t * 2.2 + i * 0.37, 1); } dogs.flush(); return true; }); },
+  'violence.hounds': () => { const men = new Many([0, 1].map(i => ({ x: 0, y: 0, z: 0, clip: 'shade/flee', at: i * 0.6, rate: 2.2 - i * 0.2 })), { body: 'shade', shadow: true }), pack = peltReady() ? new Pack(9) : null, dogs = pack ? null : new Dogs(9), o = new Group(); o.add(men.root, (pack ?? dogs)!.root); const lane = (d: number) => V(-30 + d, Y.bank, -351 + Math.sin(d * 0.16) * 2.4 - d * 0.16);
+    return actor(o, (n, _o, t) => { if (n.id !== 'violence.hounds' || n.shot > 2) return false; const head = [[-6, 24], [14, 52], [30, 70]][n.shot], d = head[0] + (head[1] - head[0]) * n.u, way = (dd: number) => { const p = lane(dd), q = lane(dd + 0.5); return { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-(q.x - p.x), -(q.z - p.z)) }; }; [d + 4, d].forEach((dd, i) => { const w = way(dd); men.move(i, { ...w, z: w.z + i * 0.9 }); }); men.live(t); for (let i = 0; i < 9; i++) { const w = way(d - 5 - i * 1.25); const z = w.z + Math.sin(i * 2.4) * 1.5; pack?.set(i, w.x, w.y, z, w.yaw, t); dogs?.set(i, w.x, w.y, z, w.yaw, t * 2.2 + i * 0.37, 1); } dogs?.flush(); return true; }); },
   'violence.brook': rand => {
     const o = new Group(); for (const [a, b] of [[-396, -428], [-484, -512]]) o.add(plane(3.2, a - b, P.brook, Y.dike - 0.72, (a + b) / 2, blood(3)));
     const g = new PlaneGeometry(9, 104, 16, 40), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = (p.getY(i) + 52) / 104; p.setX(i, p.getX(i) * (1 + (1 - v) * 0.9)); p.setZ(i, -Math.pow(1 - v, 0.6) * 9 + Math.sin(p.getX(i)) * 0.4); } g.computeVertexNormals(); const f = new Mesh(g, fall()); f.position.set(P.brook, -98, -574); f.rotation.y = Math.PI; o.add(f, plane(4, 22, P.brook, Y.verge + 0.04, -562, blood(3)));
