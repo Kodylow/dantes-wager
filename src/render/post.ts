@@ -5,23 +5,31 @@ import type { Mood } from '../sim/types.ts';
 import { aoAt, makeAo } from './post/ao.ts';
 import { Feel } from './post/feel.ts';
 import { Grade, luma } from './post/grade.ts';
+import { blurAt, coc } from './post/lens.ts';
+import { makeMeter, shaftAt, Shafts } from './post/light.ts';
 import { engrave, hatchPage } from './post/ink.ts';
 import { pass, uniform } from 'three/tsl';
 import { tsl, type N } from './post/nodes.ts';
 import { readQuality, saveQuality, SETTINGS, type Quality } from './post/quality.ts';
 export type { Quality } from './post/quality.ts';
-const { dot, exp, float, Fn, getViewPosition, hash, length, max, min, mix, normalize, pow, screenCoordinate, screenSize, screenUV, smoothstep, sqrt, uniformArray, vec2, vec3, vec4 } = tsl;
+const { dot, exp, exp2, float, Fn, getViewPosition, hash, length, log2, max, min, mix, normalize, pow, screenCoordinate, screenSize, screenUV, smoothstep, sqrt, uniformArray, vec2, vec3, vec4 } = tsl;
 /** Figures kept clean of world-fixed ink: the player and the nearest foes. */
 const BODIES = 6;
+/** Printing depth: mean log2 brightness the frame is brought towards, and how hard light parts from its surroundings. */
+const METER = -3.6, DODGE = 0.22;
 /**
  * Final image: a Doré engraving inside a cinematic frame. One pipeline per level.
- * scene -> occlusion -> abyss haze -> bloom -> filmic curve and mood grade -> engraving -> ire and injury -> vignette, grain.
+ * scene -> lens (scenes only) -> occlusion -> abyss haze -> shafts, bloom -> metering, dodge and burn -> filmic curve and mood grade -> engraving -> ire and injury -> vignette, grain.
  * `split` shows the untouched render on the left of that screen fraction, for judging the look: 0 off, 1 all raw. Also `?post=split` and `?post=off`.
  */
 export class Post {
   readonly feel: Feel; private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
-  private scene: Scene; private cam: PerspectiveCamera; private q: Quality; private time = 0; private eye: number | null = null;
-  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: uniform(1), seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), pulse: uniform(0) };
+  /** Figures to keep clean of world-fixed ink in place of the player and foes: feet position and radius. Null: the sim's own. At most six are read. */
+  figures: { x: number; y: number; z: number; r: number }[] | null = null;
+  /** Sharp distance in metres and strength 0..1. Null, as in play, costs nothing. */
+  focus: { dist: number; amount: number } | null = null;
+  private shafts: Shafts | null = null; private scene: Scene; private cam: PerspectiveCamera; private q: Quality; private time = 0; private eye: number | null = null;
+  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: uniform(1), seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
   constructor(r: WebGPURenderer, scene: Scene, cam: Camera, quality: Quality = readQuality()) {
     this.scene = scene; this.cam = cam as PerspectiveCamera; this.q = quality; r.toneMapping = NoToneMapping; // the curve is ours, below
     let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; const p = new URLSearchParams(location.search).get('post'); this.split = p === 'off' ? 1 : p === 'split' ? 0.5 : 0; } catch { /* no DOM */ }
@@ -40,30 +48,38 @@ export class Post {
     const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate();
     const glow = bloom(colour, 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
     const ao = s.ao ? makeAo(s.ao, viewAt, far, projY, aspect, float(1.1)) : null; if (ao) this.parts.push(ao);
+    const meter = makeMeter(colour); this.parts.push(...meter.parts);
+    const eyeAt = (world.mul(vec4(0, 0, 0, 1))).xyz as N, shafts = this.shafts = s.shafts ? new Shafts(this.scene, s.shafts, (p: N): N => world.mul(vec4(viewAt(p), 1)).xyz, eyeAt, far) : null; if (shafts) this.parts.push(shafts);
     const bodies = uniformArray(this.bodies, 'vec4') as N;
     this.rp.outputNode = Fn(() => {
       const p = screenUV, px = vec2(1).div(screenSize), raw = colour.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
       const w = (world.mul(vec4(v, 1))).xyz.toVar(), eye = (world.mul(vec4(0, 0, 0, 1))).xyz, ray = normalize(w.sub(eye)).toVar(), solid = (float(1).sub(smoothstep(far.mul(0.6), far.mul(0.9), dist))).toVar();
       const body = float(0).toVar();
       for (let i = 0; i < BODIES; i++) { const b = bodies.element(i), d = w.sub(b.xyz); body.assign(max(body, (float(1).sub(smoothstep(b.w.mul(0.85), b.w, length(d.xz)))).mul(smoothstep(0.03, 0.1, d.y)).mul(float(1).sub(smoothstep(b.w.mul(2.9), b.w.mul(3.1), d.y))).mul(b.w.greaterThan(0).select(1, 0)))); }
-      const c = raw.rgb.max(0).toVar();
+      const c = raw.rgb.max(0).toVar(), soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(colour, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect)); const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
       // Occlusion touches only what is dim: flame and sky keep their light.
-      if (ao) c.mulAssign(mix(1, mix(aoAt(ao, zAt, p, z, px), 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(0.85)));
+      if (ao) c.mulAssign(mix(1, mix(aoAt(ao, zAt, p, z, px), 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(crisp).mul(0.85)));
       if (s.contour) {
         // 1/z is linear across any flat face, so its second difference is zero except at an edge. Positive means the world falls away behind.
         const iz = (q: N): N => float(1).div(zAt(q)), o = px.mul(1.25), sum = iz(p.add(vec2(o.x, 0))).add(iz(p.sub(vec2(o.x, 0)))).add(iz(p.add(vec2(0, o.y)))).add(iz(p.sub(vec2(0, o.y))));
-        const drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = smoothstep(0.012, 0.12, drop).mul(solid).mul(exp(dist.div(-70)));
+        const drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = smoothstep(0.012, 0.12, drop).mul(solid).mul(crisp).mul(exp(dist.div(-70)));
         c.addAssign(mix(g.haze.mul(2), g.light.mul(0.05), 0.7).mul(lip).mul(mix(0.6, 0.3, body)).add(c.mul(lip).mul(mix(0.5, 0.25, body))));
       }
       // Depth pools below the traveller, so a drop reads as a drop. Capped: a landing must stay visible through it.
       const sink = smoothstep(3, 45, u.level.sub(w.y)).mul(float(1).sub(exp(dist.mul(g.density).mul(-1.6).sub(dist.mul(0.004))))).mul(solid).mul(0.55);
       const toward = pow(dot(ray, g.sun).max(0), 10), air = (float(1).sub(exp(dist.mul(g.density).mul(-0.7)))).mul(solid);
-      c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air)); c.addAssign(glow.rgb);
+      c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air));
+      // Shafts are the key light seen on the air itself, brightest looking towards it.
+      if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(1.1).add(0.22)))); }
+      c.addAssign(glow.rgb);
+      // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
+      const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(meter.whole).mul(0.55).clamp(-0.7, 1.7).toVar();
+      c.mulAssign(exp2(lift.add(lum.sub(wide).clamp(-2.5, 2.5).mul(DODGE))));
 
-      const y = g.tone(c).toVar(), tone = sqrt(luma(y)).toVar(), r = length((p.sub(0.5)).mul(vec2(1.42, 1.3))).toVar();
+      const y = g.tone(c).toVar(), tone = sqrt(luma(y)).toVar(), near = sqrt(luma(g.tone(vec3(exp2(wide.add(lift)))))).max(0.06).toVar(), t = mix(tone, tone.div(near).mul(0.46), 0.6).clamp(0, 1).toVar(), r = length((p.sub(0.5)).mul(vec2(1.42, 1.3))).toVar();
       // The engraving. Ink minus its own average: lines model the shade without darkening it.
-      const pitch = max(3, screenSize.y.mul(0.0044)), least = dist.div(projY).mul(px.y).mul(0.6), cut = mix(engrave(w, least, tone, pitch, s.cross), hatchPage(screenCoordinate.xy, tone, pitch), body).toVar();
-      const amount = u.ink.mul(mix(0.2, mix(mix(0.28, 0.8, smoothstep(0.32, 0.1, tone)), 0.24, body), solid)).mul(mix(1, 0.4, smoothstep(20, 110, dist))).toVar();
+      const pitch = max(3.2, screenSize.y.mul(0.005)), least = dist.div(projY).mul(px.y).mul(0.6), cut = mix(engrave(w, least, t, pitch, s.cross), hatchPage(screenCoordinate.xy, t, pitch), body).toVar();
+      const amount = u.ink.mul(crisp).mul(mix(mix(0.5, 0.78, smoothstep(0.5, 0.2, t)), 0.3, body)).mul(solid).mul(mix(1, 0.35, smoothstep(25, 120, dist))).mul(smoothstep(230, 140, dist)).toVar();
       const line = cut.x.sub(cut.y).mul(amount).toVar(); y.mulAssign(float(1).sub(line));
       // In true black there is nothing to darken, so the burin lifts light out of it.
       const pit = smoothstep(0.16, 0.0, tone).mul(solid).toVar(); y.addAssign(g.shadow.mul(0.006).mul(pit).mul(float(1).sub(cut.x)).mul(u.ink)); y.addAssign(g.shadow.mul(0.003).mul(body).mul(smoothstep(0.25, 0.0, tone)));
@@ -93,7 +109,9 @@ export class Post {
     this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye;
     this.time += dt; u.seed.value = Math.floor(this.time * 24) % 97 * 7919; // grain at 24 fps, like film
     for (const v of b) v.w = 0;
-    if (!sim.cutscene) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8)); }
+    if (!sim.cutscene && !this.figures) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8)); }
+    const F = this.focus; u.focus.value = F ? Math.min(1, Math.max(0, F.amount)) : 0; if (F) u.sharp.value = Math.max(0.1, F.dist);
+    if (this.figures) this.figures.slice(0, BODIES).forEach((q, i) => b[i].set(q.x, q.y, q.z, q.r)); this.shafts?.update();
     this.rp.render();
   }
   private free() { for (const p of this.parts) p.dispose(); this.parts = []; }
