@@ -341,7 +341,7 @@ export class Fight {
   /** Struck by stone or by a body. */
   private bash(o: Enemy, dmg: number, poise: number, speed: number, f?: { x: number; z: number }) {
     const s = this.s; dmg = Math.min(o.hp, dmg * (o.spawn.kind === 'brute' ? T.brute.hide : 1)); o.hp -= dmg; o.poise -= poise; o.calm = 0; this.pain(o, 'stagger', 'back', 'thrust'); s.emit({ t: 'slam', p: { ...o.p }, target: o.id, on: f ? 'foe' : 'wall', speed });
-    if (o.hp <= 0) { this.slay(o, 'slam', dmg, 'stagger', f); return; } s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'slam', dmg, react: o.poise <= 0 ? 'broken' : 'stagger' });
+    if (o.hp <= 0) { /* Stone, at that speed, takes something off. */ if (o.common) { o.lost = this.sever('left', 'front', true); if (!f) f = fwd(yawOf(-o.push.x, -o.push.z) + 0.01); } this.slay(o, 'slam', dmg, 'stagger', f); return; } s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'slam', dmg, react: o.poise <= 0 ? 'broken' : 'stagger' });
     if (o.poise <= 0) this.shatter(o); else if (o.spawn.kind !== 'brute' && !helpless(o)) { this.cease(o); o.state = 'stagger'; o.t = T.reel.stagger; } if (f && o.spawn.kind !== 'brute') this.drive(o, f, 0.8);
   }
   private aloft(e: Enemy) {

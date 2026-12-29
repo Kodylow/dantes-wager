@@ -1,7 +1,7 @@
 import { at, level, zone } from './kit.ts';
 import arena, { court } from './arena.ts';
 /** The court of Dis with a horde in it. They stand before him when it opens, and come over the walls as fast as he can kill them, until the walls are empty. Not part of the story order. Open it with ?level=slaughter. */
-const k = court(), MANY = 300, FIRST = 32;
+const k = court(), MANY = 360, FIRST = 32;
 for (let i = 0; i < MANY; i++) {
   // The first of them stand in ranks, a horde and not a line; the rest wait beyond the walls.
   const row = Math.floor(i / 9), n = i % 9 - 4, first = i < FIRST, x = first ? n * 1.25 + (row % 2) * 0.6 : 0, z = first ? 2.2 - row * 1.5 - Math.abs(n) * 0.25 : -3;
