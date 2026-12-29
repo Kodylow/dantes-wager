@@ -4,6 +4,7 @@ import { SCENES } from '../story/index.ts';
 import { direct, scoresOf } from './score/director.ts';
 import { beatOf, clipsOf } from './sfx/beasts.ts';
 import { WEIGHTS } from './sfx/blows.ts';
+import { NIMROD, nimrod } from './sfx/nimrod.ts';
 import { Fight } from './sfx/fight.ts';
 import type { EnemyKind, SimEvent, V3 } from '../sim/types.ts';
 import { T } from '../sim/tuning.ts';
@@ -70,7 +71,7 @@ export class Audio {
     mix.yaw = this.yaw; mix.ear = this.look?.p ?? { x: P.p.x, y: P.p.y + 1.5, z: P.p.z }; mix.blocked = p => s.world.ray(mix.ear, { x: p.x, y: p.y + 1.2, z: p.z }) < 0.97;
     for (const e of this.queue) this.answer(e, s, k); this.queue.length = 0;
     if (!this.told && s.guardians.events !== this.heardAt) this.beasts.push(...s.guardians.events); this.heardAt = s.guardians.events; for (const e of this.beasts) this.beast(e, k); this.beasts.length = 0;
-    if (this.warmed !== this.id) { this.warmed = this.id; const kinds = (s.level.guardians ?? []).map(g => g.kind); this.bank?.warm(kinds.flatMap(clipsOf)); music.warm(scoresOf(this.id, kinds), Object.values(SCENES).filter(x => x.id.startsWith(this.id + '-') || x.id.startsWith(this.id + '.')), scoreOf(this.id).tonic); }
+    if (this.warmed !== this.id) { this.warmed = this.id; const kinds = (s.level.guardians ?? []).map(g => g.kind); this.bank?.warm(kinds.flatMap(k => k === 'nimrod' ? [...clipsOf(k), ...Object.keys(NIMROD), 'gust'] : clipsOf(k))); music.warm(scoresOf(this.id, kinds), Object.values(SCENES).filter(x => x.id.startsWith(this.id + '-') || x.id.startsWith(this.id + '.')), scoreOf(this.id).tonic); }
     if (!mix.paused && !s.cutscene) { this.body(s, mix, dt); this.others(s, mix, dt); if (this.bank?.recorded) k.fight.update(s); }
     this.screen(s, music, dt); const w = direct(s); mix.air = w.air; if (!s.cutscene && !s.done) music.level(w.score, true);
     if (!s.cutscene) voices.hush(); mix.talk = s.cutscene ? ctx.currentTime < voices.until && 'scene' : k.dante.speaking && 'verdict'; mix.update(dt); if (!mix.paused) beds.update(s, dt);
@@ -144,6 +145,7 @@ export class Audio {
   /** Once the world has turned, Lucifer's mill is a thing heard through rock. */
   private beast(e: GuardianEvent, { mix, music }: Rack) {
     if (e.what === 'won') { if (e.kind !== 'lucifer') music.sting('guardian'); return; }
+    if (e.kind === 'nimrod' && this.bank?.recorded) { const x = nimrod(e.what, e.k, Math.random); if (!x) return; if (x.hush) mix.clear(...x.hush); mix.blow(x.ls, { p: x.near ? undefined : e.p, ref: 16 }); return; }
     for (let b = beatOf(e); b; b = b.also) { const gap = CROWD[b.n]; if (gap) { const now = mix.ctx.currentTime; if (now - (this.crowd.get(b.n) ?? -9) < gap) continue; this.crowd.set(b.n, now); }
       mix.play(b.n, { p: b.near ? undefined : e.p, ref: 11, db: (b.db ?? 0) + (b.near ? 0 : 2) - (e.kind === 'lucifer' && mix.air < 1 ? 14 : 0), rate: (b.rate ?? 1) * (0.95 + Math.random() * 0.1), wet: b.wet ?? 1.1 }); if (b.stun) mix.stun(b.stun); }
   }

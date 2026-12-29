@@ -8,7 +8,7 @@ export const G = {
   /** A parry; a last-moment dodge; sparing a broken foe. */
   parry: 9, evade: 3, spare: 34,
   /** A soul struck down; one ended by a finisher; one that the wrath of God has just swept away, which must not pay for the next. */
-  kill: 9, finish: 15, /** One of the many. */ common: 1.4, swept: 0.3,
+  kill: 9, finish: 15, /** One of the many. */ common: 0.7, swept: 0,
   /** Sparing: how long the hand must be held out, and how near. */
   hand: { secs: 1.1, reach: 2.2 },
 } as const;
