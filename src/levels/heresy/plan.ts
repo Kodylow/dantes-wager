@@ -79,7 +79,7 @@ put('stack', -26.5, 15.5, -304.5, 5, 6, 28.5, { climb: true });
 put('stack', -27, 9, -270, 5, 5, 7, { climb: true }); put('stack', 7, 11, -271, 5, 5, 9, { climb: true });
 put('tomb', -27, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -301, 7, 3, 1.8);
 for (const x of [-21.4, 1.4]) { put('plinth', x, 4, -298.4, 3.8, 3.8, 2); put('unseen', x, 10.5, -298.4, 2.6, 2.6, 6.5); }
-k.go('run', -10, 2, -274); k.go('fight', -10, 2, -283); k.go('interact', -10, 2, -291);
+k.go('run', -10, 2, -274); for (const next of ['second', 'third', 'quiet']) { k.go('fight', -10, 2, -281); k.wait(-10, 2, -281, next); } k.go('interact', -10, 2, -291);
 
 // 6. "Unto the left hand then he turned his feet; we left the wall" (10.133-134). The blind lids: far ones burn, near ones go dark (10.100-104).
 // There is no road out of the court until he has finished: then the first lid heaves up out of the fire.
