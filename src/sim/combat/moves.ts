@@ -78,7 +78,7 @@ export const heroMove = (id: HeroMoveId): HeroMove => (id in HERO ? HERO[id as B
 
 /** How high the steel goes through a man who stands before him: where it enters and where it leaves, for each hit of a blow. Read off the clips. */
 const LINES: Partial<Record<HeroMoveId, readonly (readonly [number, number])[]>> = {
-  light1: [[1.52, 1.34]], light2: [[1.2, 1.26]], light3: [[0.8, 1.5], [1.5, 1.42]], rise: [[0.7, 1.5]], wheel: [[1.12, 1.08]], dash: [[1.0, 1.18]], turn: [[1.5, 1.42]], sky1: [[1.4, 1.1]], sky2: [[1.1, 1.3]], sky3: [[1.15, 1.1]],
+  light1: [[1.2, 1.12]], light2: [[1.24, 1.2]], light3: [[1.3, 1.5], [1.2, 1.12]], rise: [[0.92, 1.4]], wheel: [[1.2, 1.16]], dash: [[1.0, 1.06]], turn: [[0.95, 0.88]], sky1: [[0.95, 0.85]], sky2: [[1.0, 1.0]], sky3: [[1.1, 1.08]],
 };
 export const lineOf = (id: HeroMoveId | null, n: number, way: Way): readonly [number, number] => (id && LINES[id]?.[n]) || (way === 'round' ? [1.1, 1.1] : way === 'up' ? [0.8, 1.5] : [1.3, 1.2]);
 

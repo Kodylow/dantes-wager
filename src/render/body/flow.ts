@@ -32,19 +32,20 @@ function part<P extends object>(get: () => P | null, keys: Partial<Record<keyof 
 /** Flesh holds steel back, but does not stop it. While the sim holds the hero at contact his blow creeps on through the body it has met, slow in the middle and quicker at both skins; let go, it gives that time back a little at a time, so that nothing in it ever stands or leaps.
  *  `THROUGH`: seconds of the blow, at its own pace, that lie between the one skin and the other. */
 export const THROUGH = 0.022, BACK = 0.16;
+/** A quick cut is through in less. */ const QUICKER: Record<string, number> = { light1: 0.012, light2: 0.018, light3: 0.015, sky1: 0.012, sky2: 0.013, sky3: 0.014 };
 export class Drag {
   private of: object | null = null; private was = 0; private n = 1; private from = 0; private t0 = 0; private last = 0;
   /** What to add to the blow's clock. `t`: that clock. `still`: ticks he is still to be held. `on`: how far on to the next tick, 0 to 1. */
-  at(act: object, t: number, still: number, on: number) {
+  at(act: object, t: number, still: number, on: number, deep = THROUGH) {
     if (act !== this.of) { this.of = act; this.was = 0; this.from = this.last = 0; this.t0 = -9; }
     if (still > this.was) { this.from = this.last; this.n = still; this.t0 = t; } this.was = still;
     if (this.t0 < 0) return 0; const q = Math.min(1, Math.max(0, (this.n - still + on) / this.n)), held = still > 0;
-    return this.last = held ? this.from + (THROUGH - Math.min(THROUGH, this.from)) * (q + 0.6 * Math.sin(2 * Math.PI * q) / (2 * Math.PI)) : Math.max(this.from, THROUGH) * Math.max(0, 1 - (t - this.t0) / BACK);
+    return this.last = held ? this.from + (deep - Math.min(deep, this.from)) * (q + 0.6 * Math.sin(2 * Math.PI * q) / (2 * Math.PI)) : Math.max(this.from, deep) * Math.max(0, 1 - (t - this.t0) / BACK);
   }
 }
 const up = () => 1, seen = new WeakMap<object, unknown>();
 /** His blow, with the drag of what it cuts on its clock. */
-function blow(p: Player, get: () => Player['act']) { const drag = new Drag(); let was: object | null = null, now: Player['act'] = null; return { get: () => { const a = get(); if (a !== was) { was = a; now = a && Object.create(a, { t: { get: () => a.t + (p.state === 'attack' || p.sky ? drag.at(a, a.t, p.still, NOW.on / DT) : 0) } }) as Player['act']; } return now; } }; }
+function blow(p: Player, get: () => Player['act']) { const drag = new Drag(); let was: object | null = null, now: Player['act'] = null; return { get: () => { const a = get(); if (a !== was) { was = a; now = a && Object.create(a, { t: { get: () => a.t + (p.state === 'attack' || p.sky ? drag.at(a, a.t, p.still, NOW.on / DT, QUICKER[a.id]) : 0) } }) as Player['act']; } return now; } }; }
 /** Dante, between ticks. */
 export function heroNow(p: Player): Player {
   let l = seen.get(p) as Player | undefined; if (l) return l; const still = () => p.still > 0;
