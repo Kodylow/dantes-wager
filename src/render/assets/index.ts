@@ -12,7 +12,7 @@ export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
 export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far';
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
-export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'] };
+export const CAST: Record<string, CreatureId[]> = { violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'] };
 /** Whose clips a creature moves with, where it is not its own name. */
 const MOVES: Partial<Record<CreatureId, string>> = { 'shade-far': 'shade', fiend: 'umbra', 'fiend-far': 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.map(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend')) ? ['cleaver'] : [];
 /** The damned are not all one man. */

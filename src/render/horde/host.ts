@@ -1,0 +1,59 @@
+/** Many fighting bodies in one draw call. Each has two moments of recorded motion laid over one another, may have lost limbs, and may be on fire, frozen or wet with blood. */
+import { DataTexture, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, Float32BufferAttribute, type BufferGeometry, type MeshStandardMaterial } from 'three/webgpu';
+import { Fn, If, attribute, cos, dot, float, floor, fract, instanceIndex, int, ivec2, mix, mx_noise_float, normalGeometry, normalLocal, normalView, positionGeometry, positionViewDirection, select, sin, smoothstep, texture, textureLoad, time, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
+import type { Lost } from '../../sim/types.ts';
+import { sheet, type Film } from './film.ts';
+
+/** The parts a body can come apart into. 0 is the hips and whatever is left. */
+export const PARTS = ['hips', 'head', 'armL', 'armR', 'legL', 'legR', 'chest'] as const;
+/** The bone each part hangs from, and the bone it leaves behind. */
+const OWN = ['Hips', 'Neck2', 'LeftArm', 'RightArm', 'LeftLeg', 'RightLeg', 'Spine2'], LEFT = ['Hips', 'Neck1', 'LeftShoulder', 'RightShoulder', 'Hips', 'Hips', 'Spine1'];
+const part = (n: string) => /Neck2|Head/.test(n) ? 1 : /^Left(Arm|Fore|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(n) ? 2 : /^Right(Arm|Fore|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(n) ? 3 : /^Left(Leg|Shin|Foot|Toe)/.test(n) ? 4 : /^Right(Leg|Shin|Foot|Toe)/.test(n) ? 5 : /Spine2|Chest|Neck1|Shoulder/.test(n) ? 6 : 0;
+const bit = (...p: number[]) => p.reduce((a, b) => a | 1 << b, 0), UPPER = bit(1, 2, 3, 6), LOWER = bit(0, 4, 5), ALL = UPPER | LOWER;
+export interface Shard { mask: number; /** The part whose cut end everything hidden is drawn in to, or -1 on the body itself. */ piece: number }
+const WHOLE: Shard[] = [{ mask: 0, piece: -1 }], cuts = new Map<string, Shard[]>();
+/** The body without what it lost, and each lost piece by itself. */
+export function shards(lost: readonly Lost[]): Shard[] {
+  if (!lost.length) return WHOLE; const key = lost.join(), had = cuts.get(key); if (had) return had; const half = lost.includes('half'), off = lost.filter(l => l !== 'half').map(l => PARTS.indexOf(l as typeof PARTS[number])), gone = bit(...off), out: Shard[] = [];
+  if (half) { out.push({ mask: UPPER | gone, piece: -1 }, { mask: LOWER | gone, piece: 6 }); } else out.push({ mask: gone, piece: -1 }); for (const p of off) out.push({ mask: ALL & ~(1 << p), piece: p }); cuts.set(key, out); return out;
+}
+export interface Look { x: number; y: number; z: number; size: number; yaw: number; /** Rows of the film (fractions lie between two), and how much of the second. */ a: number; b: number; mix: number; shard: Shard; wet: number; seed: number; flash: number; char: number; frost: number; gone: number }
+const WIDE = 4;
+export class Host {
+  readonly mesh: Mesh; n = 0; private souls: DataTexture; private d: Float32Array; private most: number;
+  /** `from`: the film, or the rows of the fallen. `held`: this geometry is carried by one bone and not skinned. */
+  constructor(geo: BufferGeometry, src: MeshStandardMaterial, F: Film, from: DataTexture, most: number, name: string, held?: { bone: string; at: Matrix4 }) {
+    this.most = most; this.d = new Float32Array(WIDE * most * 4); this.souls = sheet(this.d, WIDE, most); const g = new InstancedBufferGeometry(); g.instanceCount = 0; g.setIndex(geo.index); for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) { const a = geo.getAttribute(k); if (a) g.setAttribute(k, a as never); }
+    if (held) { const p = geo.getAttribute('position'), n = p.count, i = F.names.indexOf(held.bone), v = new Vector3(), P = new Float32Array(n * 3), N = new Float32Array(n * 3), q = geo.getAttribute('normal'), to = F.binds[i]!.clone().multiply(held.at); for (let k = 0; k < n; k++) { v.fromBufferAttribute(p, k).applyMatrix4(to).toArray(P, k * 3); v.fromBufferAttribute(q, k).transformDirection(to).toArray(N, k * 3); } g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(N, 3)); }
+    const one = held ? F.names.indexOf(held.bone) : -1, count = g.getAttribute('position').count, own = new Float32Array(count), ji = g.getAttribute('skinIndex'), jw = g.getAttribute('skinWeight'); if (held) own.fill(part(held.bone)); else for (let i = 0; i < count; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (jw!.getComponent(i, k) > w) { w = jw!.getComponent(i, k); b = ji!.getComponent(i, k); } own[i] = part(F.names[b]!); } g.setAttribute('part', new Float32BufferAttribute(own, 1));
+    const at = (n: string) => F.names.indexOf(n), stump = uniformArray(OWN.map(n => { const v = new Vector3().setFromMatrixPosition(F.binds[at(n)]!); return new Vector4(v.x, v.y, v.z, 0); })), ends = uniformArray(OWN.map((n, i) => new Vector4(at(n), at(LEFT[i]!), 0, 0)));
+    const S = (k: number) => textureLoad(this.souls, ivec2(k, int(instanceIndex))), s0 = S(0).toVar(), s1 = S(1).toVar(), s2 = S(2).toVar(), s3 = S(3).toVar(), gore = varying(float(0), 'vGore'), state = varying(vec4(0), 'vState'), look = varying(float(0), 'vWet'), rest = varying(vec3(0), 'vRest'), seed = varying(float(0), 'vSeed');
+    const m = new MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, roughness: src.roughness, metalness: src.metalness, side: src.side });
+    m.positionNode = Fn(() => {
+      const fa = floor(s1.y), pa = fract(s1.y), fb = floor(s1.z), pb = fract(s1.z), w = s1.w;
+      const line = (bone: unknown, k: number) => { const x = (bone as ReturnType<typeof int>).mul(3).add(k), A = mix(textureLoad(from, ivec2(x, int(fa))), textureLoad(from, ivec2(x, int(fa).add(1))), pa).toVar(); If(w.greaterThan(0.001), () => { A.assign(mix(A, mix(textureLoad(from, ivec2(x, int(fb))), textureLoad(from, ivec2(x, int(fb).add(1))), pb), w)); }); return A; };
+      const mine = int(attribute<'float'>('part', 'float').add(0.5)), hidden = int(s2.x).shiftRight(mine).bitAnd(int(1)).equal(int(1)), p = vec4(positionGeometry, 1).toVar(), r0 = vec4(0).toVar(), r1 = vec4(0).toVar(), r2 = vec4(0).toVar();
+      If(hidden, () => { const piece = s2.y.greaterThan(-0.5), which = select(piece, int(s2.y.add(0.5)), mine), e = ends.element(which) as unknown as ReturnType<typeof vec4>, b = int(select(piece, e.x, e.y).add(0.5)); p.assign(vec4((stump.element(which) as unknown as ReturnType<typeof vec4>).xyz, 1)); r0.assign(line(b, 0)); r1.assign(line(b, 1)); r2.assign(line(b, 2)); })
+        .Else(() => { if (one >= 0) { r0.assign(line(int(one), 0)); r1.assign(line(int(one), 1)); r2.assign(line(int(one), 2)); } else { const J = attribute<'uvec4'>('skinIndex', 'uvec4'), W = attribute<'vec4'>('skinWeight', 'vec4'); for (const c of ['x', 'y', 'z', 'w'] as const) If(W[c].greaterThan(0.01), () => { const b = int(J[c]); r0.addAssign(line(b, 0).mul(W[c])); r1.addAssign(line(b, 1).mul(W[c])); r2.addAssign(line(b, 2).mul(W[c])); }); } });
+      gore.assign(select(hidden, float(1), float(0))); state.assign(s3); look.assign(s2.z); seed.assign(s2.w); rest.assign(positionGeometry);
+      const turn = (v: ReturnType<typeof vec3>) => { const c = cos(s1.x), s = sin(s1.x); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); }, q = vec4(normalGeometry, 0);
+      normalLocal.assign(turn(vec3(dot(r0, q), dot(r1, q), dot(r2, q))).normalize()); return turn(vec3(dot(r0, p), dot(r1, p), dot(r2, p))).mul(s0.w).add(s0.xyz);
+    })();
+    // --- the surface: hide, blood, cinders, ice ---
+    const base = src.map ? texture(src.map, uv()).rgb : vec3(0.3), n1 = mx_noise_float(rest.mul(11).add(seed.mul(17))).mul(0.5).add(0.5), n2 = mx_noise_float(rest.mul(34).add(seed.mul(5))).mul(0.5).add(0.5), cut = smoothstep(0.02, 0.25, gore), wet = smoothstep(float(1.02).sub(look), float(1.12).sub(look), n1.mul(0.75).add(n2.mul(0.35))).max(cut), char = state.y, frost = state.z, rim = float(1).sub(normalView.dot(positionViewDirection).abs());
+    const tint = mix(vec3(1), vec3(0.62, 0.56, 0.6), fract(seed.mul(7.3))).mul(mix(float(0.72), float(1.25), fract(seed.mul(3.1)))), hide = base.mul(tint), blood = mix(vec3(0.16, 0.005, 0.004), vec3(0.3, 0.02, 0.012), n2);
+    m.colorNode = mix(mix(mix(hide, blood, wet.mul(0.92)), vec3(0.018, 0.014, 0.012), char.mul(0.9)), mix(vec3(0.36, 0.55, 0.7), vec3(0.85, 0.94, 1), n2), frost.mul(0.8));
+    const rough = src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness); m.roughnessNode = mix(mix(rough, float(0.22), wet.mul(0.8)), float(0.16), frost.mul(0.7));
+    // The red eye in the sculpture gives light.
+    const eye = smoothstep(0.25, 0.5, base.r.sub(base.g.max(base.b).mul(2.2))), ember = smoothstep(0.55, 0.8, mx_noise_float(rest.mul(18).add(vec3(0, time.mul(0.4), 0))).mul(0.5).add(0.5));
+    m.emissiveNode = (one >= 0 ? vec3(0) : vec3(1.6, 0.22, 0.06).mul(eye).mul(float(1).sub(state.w))).add(vec3(1, 0.24, 0.03).mul(ember.mul(char).mul(2.4))).add(vec3(1, 0.8, 0.6).mul(rim.mul(rim)).mul(state.x.mul(0.35))).add(vec3(0.05, 0.06, 0.09).mul(rim.mul(rim).mul(rim)));
+    this.mesh = new Mesh(g, m); this.mesh.name = name; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  begin() { this.n = 0; }
+  put(o: Look) {
+    if (this.n >= this.most) return; const d = this.d, i = this.n++ * WIDE * 4; d[i] = o.x; d[i + 1] = o.y; d[i + 2] = o.z; d[i + 3] = o.size; d[i + 4] = o.yaw; d[i + 5] = o.a; d[i + 6] = o.b; d[i + 7] = o.mix;
+    d[i + 8] = o.shard.mask; d[i + 9] = o.shard.piece; d[i + 10] = o.wet; d[i + 11] = o.seed; d[i + 12] = o.flash; d[i + 13] = o.char; d[i + 14] = o.frost; d[i + 15] = o.gone;
+  }
+  end() { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = this.n; this.mesh.visible = this.n > 0; this.souls.needsUpdate = true; }
+  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardNodeMaterial).dispose(); this.souls.dispose(); }
+}
