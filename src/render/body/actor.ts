@@ -233,6 +233,7 @@ export class Actor {
       if (st === 'dodge') { const h = hsp || 1; this.dir = hsp > 0.2 ? { x: lvx / h, z: lvz / h } : { x: 0, z: 1 }; } if (st === 'climb' || st === 'move') this.hold(now);
       this.inert.cut(st === 'dodge' ? 0.045 : st === 'climb' ? 0.06 : 0.075);
     }
+    const thrown = st === 'air' && p.air.dash > 0; if (thrown && !this.thrown && !now) this.inert.cut(0.04); this.thrown = thrown; this.lunge = thrown ? Math.min(1, this.lunge + dt * 22) : Math.max(0, this.lunge - dt * (st === 'air' ? 4 : 12));
     if (cue?.fresh && !now && st === 'hurt' && this.skin && p.pain) { const [x, z] = FROM[p.pain.side], w = this.w; this.skin.hurt(x * w.cos + z * w.sin, -x * w.sin + z * w.cos, p.pain.way, 0.85 * ampOf(p.pain.react, false), w); }
     if (cue?.fresh && !now) this.inert.cut(HALF(cue.id)); else if (!cue && had) this.inert.cut(st === 'dodge' ? 0.045 : 0.1); if (!cue && st !== 'air' && st !== 'move') this.plant();
     this.drawn += ((this.fight > 0 || p.move?.kind === 'takedown' ? 1 : 0) - this.drawn) * clamp(dt * (this.fight > 0 || p.move ? 30 : 9)); if (fresh) this.drawn = this.fight > 0 ? 1 : 0;
@@ -327,6 +328,8 @@ export class Actor {
   }
   /** What a foe does with its left arm, whatever the rest of it is doing. Set from outside. */ bear: Reach | null = null;
   private phase = ''; private arm: Reach = { w: 0, want: 0, rate: 10, x: 0, y: 0, z: 0, palm: 'up', curl: 0, twist: 0, lean: 0, id: '', t: 0 }; private tmp = new Float32Array(3);
+  /** Thrown level through the air: whether he is, and how far he is stretched out in it. */
+  private thrown = false; private lunge = 0;
   private air(o: Pose, p: Player, hsp: number) {
     const vy = p.vel.y, long = ease((hsp - 2) / 4), up = ease((vy + 4.5) / 10), fall = ease((-vy - 11) / 8), fl = Math.sin(this.time * 13), left = this.feet.phase < 0.5, sg = left ? 1 : -1; write(o, REST);
     // Full stride at the top of the leap, gathering for the ground on the way down.
@@ -334,7 +337,10 @@ export class Actor {
     const fr = [mix(0.12, 0.12, up), mix(0.2, 0.5, up), mix(-0.26, mix(-0.18, -0.52, long), up)], bk = [0.12, mix(0.3, mix(0.3, 0.42, long), up), mix(0.04, mix(0.12, 0.56, long), up)], a = left ? 18 : 21, b = left ? 21 : 18, sa = left ? -1 : 1;
     o[a] = sa * fr[0]; o[a + 1] = fr[1]; o[a + 2] = fr[2]; o[b] = -sa * bk[0]; o[b + 1] = bk[1]; o[b + 2] = bk[2]; o[left ? 24 : 25] = mix(0.1, 0.35, up); o[left ? 25 : 24] = mix(0.5, 1.25, up);
     const ha = left ? 15 : 12, hb = left ? 12 : 15; o[ha] = -sa * mix(0.5, 0.26, up); o[ha + 1] = mix(1.5, 1.68, up); o[ha + 2] = mix(-0.22, -0.4, up); o[hb] = sa * mix(0.54, 0.44, up); o[hb + 1] = mix(1.42, 1.34, up); o[hb + 2] = mix(-0.08, 0.26, up);
-    if (fall) { o[13] += fall * (0.15 + fl * 0.12); o[16] += fall * (0.15 - fl * 0.12); o[12] -= 0.1 * fall; o[15] += 0.1 * fall; o[20] += fl * 0.12 * fall; o[23] -= fl * 0.12 * fall; o[3] -= 0.2 * fall; } o[33] = o[34] = 0.15; attach(this.k, o); if (this.fight > 0) { o[30] = 0.3 * this.w.cos; o[31] = -0.1; o[32] = 0.9; }
+    if (fall) { o[13] += fall * (0.15 + fl * 0.12); o[16] += fall * (0.15 - fl * 0.12); o[12] -= 0.1 * fall; o[15] += 0.1 * fall; o[20] += fl * 0.12 * fall; o[23] -= fl * 0.12 * fall; o[3] -= 0.2 * fall; }
+    if (this.lunge > 0) { const k = ease(this.lunge); // head low, one arm across, the legs left behind him
+      o[3] = mix(o[3], -0.95, k); o[6] = mix(o[6], 0.12, k); o[9] = mix(o[9], 0.55, k); o[ha] = mix(o[ha], sa * 0.12, k); o[ha + 1] = mix(o[ha + 1], 1.36, k); o[ha + 2] = mix(o[ha + 2], 0.42, k); o[hb] = mix(o[hb], sa * 0.5, k); o[hb + 1] = mix(o[hb + 1], 1.2, k); o[hb + 2] = mix(o[hb + 2], -0.5, k); o[a] = mix(o[a], sa * 0.1, k); o[a + 1] = mix(o[a + 1], 0.22, k); o[a + 2] = mix(o[a + 2], -0.32, k); o[b] = mix(o[b], -sa * 0.12, k); o[b + 1] = mix(o[b + 1], 0.42, k); o[b + 2] = mix(o[b + 2], -0.05, k); }
+    o[33] = o[34] = 0.15; attach(this.k, o); if (this.fight > 0) { o[30] = 0.3 * this.w.cos; o[31] = -0.1; o[32] = 0.9; }
   }
   private dive(o: Pose, p: Player) {
     const t = p.t, d = p.move?.dur ?? 1e6 /* riding the wind: the swan, held */, end = clamp((t - (d - 0.36)) / 0.36), a = ease(t / 0.4), b = ease((t - 0.2) / Math.max(0.3, d - 0.6)), tk = ease(end * 1.6); write(o, REST); o[1] = 0.95;

@@ -1,6 +1,6 @@
 import { BufferAttribute, DataTexture, RepeatWrapping, type BufferGeometry, TextureLoader } from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { without } from '../without.ts';
+import { bare, wearing } from '../without.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const { attribute, cameraPosition, dot, float, length, mix, positionWorld, smoothstep, texture, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 /**
@@ -10,10 +10,10 @@ type N = any; const { attribute, cameraPosition, dot, float, length, mix, positi
 export interface Worn { /** Colour, linear. */ base: N; rough: N; metal: N; /** Light from all round that still reaches in. */ open: N }
 export interface Use { /** The scan's fourth channel. */ mark: N; /** Slow change over metres, about 0 to 1: nothing wears evenly. */ slow: N; metal?: boolean; /** 0 to 1. */ rubbed?: number; dirt?: number; /** `baked()`, where the shape itself carries wear. */ shape?: N; /** Colour of what lies in the hollows. */ soil?: N }
 export function worn(base: N, rough: N, metal: N, u: Use): Worn {
-  if (without('wear')) return { base, rough, metal, open: float(1) };
+  if (bare()) return { base, rough, metal, open: float(1) };
   const k = u.mark.sub(0.75).mul(4).toVar(), uneven = smoothstep(0.15, 0.85, u.slow).toVar(), lum = dot(base, vec3(0.3, 0.59, 0.11)), edge = u.shape?.x ?? 0, pit = u.shape?.y ?? 0;
   // An edge of the shape is rubbed where its grain stands proud, so that the line of wear is ragged.
-  const high = smoothstep(mix(0.45, 0.12, uneven), 0.95, k.add(float(edge).mul(1.1))).mul(u.rubbed ?? 0.8).toVar(), low = smoothstep(-0.02, -0.62, k.sub(float(pit).mul(0.9))).mul(mix(1, 0.7, uneven)).mul(u.dirt ?? 0.8).toVar();
+  const high = smoothstep(mix(0.45, 0.12, uneven), 0.95, k.add(float(edge).mul(1.1))).mul(u.rubbed ?? 0.8).mul(wearing).toVar(), low = smoothstep(-0.02, -0.62, k.sub(float(pit).mul(0.9))).mul(mix(1, 0.7, uneven)).mul(u.dirt ?? 0.8).mul(wearing).toVar();
   const soil = u.soil ?? vec3(0.021, 0.016, 0.012);
   if (u.metal) return { base: mix(mix(base, vec3(0.1, 0.036, 0.014).mul(uneven.mul(0.8).add(0.5)), low), vec3(0.56, 0.53, 0.5), high.mul(0.85)), rough: mix(mix(rough, 0.92, low), 0.24, high), metal: mix(metal.mul(low.oneMinus()), 1, high), open: low.mul(0.5).oneMinus().mul(u.shape?.z ?? 1) };
   return { base: mix(mix(base, soil.add(base.mul(0.18)), low.mul(0.82)), mix(vec3(lum), base, 0.7).mul(1.5).add(0.012), high.mul(0.7)), rough: mix(mix(rough, 0.97, low), rough.mul(0.6), high), metal, open: low.mul(0.55).oneMinus().mul(u.shape?.z ?? 1) };
@@ -38,6 +38,6 @@ const fine = texture((() => { const t = new DataTexture(new Uint8Array([128, 128
 export const fetchScratches = (): Promise<void> => asked ??= new TextureLoader().loadAsync('assets/skins/scratch.webp').then(t => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; fine.value = t; }, e => { console.error('the scratches could not be fetched', e); });
 /** Fine scratches and pits on the plane `p` in metres, gone eight metres from the eye: slope to add, and change of roughness. One read. */
 export function scratches(p: N, size = 0.31): { slope: N; rough: N } {
-  if (without('wear')) return { slope: vec2(0), rough: float(0) };
-  const s = fine.sample(p.div(size)).xyz.sub(0.5).mul(2).toVar(), near = smoothstep(8, 2.5, length(positionWorld.sub(cameraPosition))).toVar(); return { slope: s.xy.mul(near), rough: s.z.mul(near.mul(0.7).add(0.3)) };
+  if (bare()) return { slope: vec2(0), rough: float(0) };
+  const s = fine.sample(p.div(size)).xyz.sub(0.5).mul(2).toVar(), near = smoothstep(8, 2.5, length(positionWorld.sub(cameraPosition))).toVar(); return { slope: s.xy.mul(near).mul(wearing), rough: s.z.mul(near.mul(0.7).add(0.3)).mul(wearing) };
 }

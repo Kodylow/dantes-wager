@@ -19,7 +19,7 @@ const SWEEP = 8;
  * Only what lies as deep or deeper is gathered, so the world streams past behind him and never drags his edge along.
  */
 export const swept = (tex: N, here: N, p: N, streak: N, far: N, z: N, zAt: (p: N) => N, aspect: N): N => Fn(() => {
-  const out = vec4(here, 1).toVar(), size = vec2(tsl.textureSize(tex) as N), run = tsl.length(streak.mul(size)), haze = far.mul(0.0028).toVar();
+  const out = vec4(here, 1).toVar(), size = vec2(tsl.textureSize(tex) as N), run = tsl.length(streak.mul(size)), haze = far.mul(0.0011).toVar();
   If(run.greaterThan(1.2).or(far.greaterThan(0.12)), () => { const seed = interleavedGradientNoise(screenCoordinate.xy).toVar(); Loop({ start: int(0), end: int(SWEEP), type: 'int', condition: '<' }, ({ i }: N) => {
     const t = float(i).add(seed).div(SWEEP).toVar(), a = float(i).mul(2.39996).add(seed.mul(6.2832)), q = p.add(streak.mul(t.sub(0.5))).add(vec2(cos(a), sin(a).mul(aspect)).mul(sqrt(t).mul(haze))).clamp(0.001, 0.999).toVar();
     out.addAssign(vec4(tex.sample(q).rgb.max(0).min(4), 1).mul(smoothstep(z.mul(0.82), z.mul(0.93), zAt(q))));

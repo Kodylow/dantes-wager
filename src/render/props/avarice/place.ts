@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, DirectionalLight, DoubleSide, Group, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Light, type Object3D, type Texture } from 'three/webgpu';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, DirectionalLight, DoubleSide, Group, LinearMipmapLinearFilter, LOD, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Camera, type Light, type Object3D, type Texture } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
@@ -93,16 +93,38 @@ function plain(g: BufferGeometry): BufferGeometry {
   const o = new BufferGeometry(); if (g.index) o.setIndex(g.index); for (const [k, a] of Object.entries(g.attributes)) { const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j); o.setAttribute(k, new BufferAttribute(f, n)); } return o;
 }
 
+/** A mesh of some of another's triangles, sharing its points. */
+function part(q: Mesh, list: number[]): Mesh {
+  const g = q.geometry, p = g.getAttribute('position'), cut = new BufferGeometry(), box = new Box3(), v = new Vector3(); for (const [k, a] of Object.entries(g.attributes)) cut.setAttribute(k, a); cut.setIndex(list); for (const i of list) box.expandByPoint(v.fromBufferAttribute(p, i)); cut.boundingBox = box; cut.boundingSphere = box.getBoundingSphere(new Sphere());
+  const o = new Mesh(cut, q.material); o.receiveShadow = true; o.name = q.name; o.position.copy(q.position); o.quaternion.copy(q.quaternion); o.scale.copy(q.scale); q.parent!.add(o); return o;
+}
 /** Cuts a mesh that goes all round the bowl into four, so that what is behind the player costs nothing. */
 function quarter(q: Mesh) {
   const g = q.geometry, ix = g.index!, p = g.getAttribute('position'), cut: number[][] = [[], [], [], []], v = new Vector3(); q.updateMatrix();
   for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); v.fromBufferAttribute(p, a).applyMatrix4(q.matrix); cut[(v.x > 0 ? 1 : 0) + (v.z > 0 ? 2 : 0)].push(a, b, c); }
-  for (const list of cut) { if (!list.length) continue; const part = new BufferGeometry(), box = new Box3(); for (const [k, a] of Object.entries(g.attributes)) part.setAttribute(k, a); part.setIndex(list); for (const i of list) box.expandByPoint(v.fromBufferAttribute(p, i)); part.boundingBox = box; part.boundingSphere = box.getBoundingSphere(new Sphere()); const o = new Mesh(part, q.material); o.receiveShadow = true; o.name = q.name; o.position.copy(q.position); o.quaternion.copy(q.quaternion); o.scale.copy(q.scale); q.parent!.add(o); }
+  for (const list of cut) if (list.length) part(q, list);
   q.removeFromParent();
 }
+/** Stone that some places cannot see at all: the bowl lies behind the gate, the gorge below the rim. `when` answers for the eye that is about to draw, so a cut never shows a gap. */
+class Sight extends LOD {
+  private when: (eye: Vector3) => boolean; private eye = new Vector3();
+  constructor(when: (eye: Vector3) => boolean) { super(); this.when = when; }
+  override update(c: Camera) { this.eye.setFromMatrixPosition(c.matrixWorld); const on = this.when(this.eye); for (const o of this.children) o.visible = on; }
+}
+/** Where nothing that lies low in the gorge can be seen, and where nothing on the floor of the bowl can. Measured from the whole route with tools/places/avarice-sight.mjs. */
+const ABOVE_GORGE = (e: Vector3) => e.z < -68, IN_BOWL = (e: Vector3) => e.z > -124 && e.z < 92, SHORT_OF_RIM = (e: Vector3) => e.z > -124, LOW = /^gorge-(pale|floor|block|holds|timber)|^gorge-under/, SMALL = /^bowl-(scan|gold)/, FLAT = /^bowl-(floor|holds|timber)/;
+/** Cuts off what lies wholly under a line that falls short of every eye in the bowl. */
+function under(q: Mesh, y: number) {
+  const g = q.geometry, ix = g.index!, p = g.getAttribute('position'), v = new Vector3(), cut: number[][] = [[], []]; q.updateMatrix();
+  for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], top = Math.max(...t.map(k => v.fromBufferAttribute(p, k).applyMatrix4(q.matrix).y)); cut[top < y ? 1 : 0].push(...t); }
+  cut.forEach((list, k) => { if (list.length) part(q, list).name = k ? 'gorge-under' : q.name; }); q.removeFromParent();
+}
+/** For what only throws a shadow. */
+let ghosted: MeshBasicNodeMaterial | undefined;
+export function unseen(): MeshBasicNodeMaterial { if (!ghosted) { ghosted = new MeshBasicNodeMaterial(); ghosted.colorWrite = ghosted.depthWrite = ghosted.depthTest = false; ghosted.shadowSide = DoubleSide; } return ghosted; }
 /** Everything that stands still. */
 export function place(): Object3D {
-  const root = new Group(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide;
+  const root = new Group(), ghost = unseen();
   // Dressed stones cast the shadow of their own boxes, a hand's breadth inside the drawn face.
   const boxes = STONE.map(s => new BoxGeometry(Math.max(0.1, s.h.x * 2 - 0.16), Math.max(0.1, s.h.y * 2 - 0.12), Math.max(0.1, s.h.z * 2 - 0.16)).applyMatrix4(new Matrix4().makeRotationY(s.yaw).setPosition(s.c.x, s.c.y, s.c.z)));
   const caster = new Mesh(join(boxes), ghost); caster.castShadow = true; caster.layers.set(UNSEEN); caster.frustumCulled = false; root.add(caster);
@@ -115,7 +137,8 @@ export function place(): Object3D {
       // Only the crag and the gate stand near the lamp at Plutus's feet; everything else is spared it.
       const crag = q.name.startsWith('crag'), id = crag ? `crag:${name}` : name; let m = looks.get(id); if (!m) { const made = m = new MeshStandardNodeMaterial(); made.name = `avarice:${id}`; looks.set(id, m); jobs.push(maps(name).then(([c, n]) => dress(made, LOOKS[name], c, n, crag ? live : live.filter(l => !l.userData.stone)))); } q.material = m; q.receiveShadow = true; q.castShadow = false; if (q.name.startsWith('bowl') && q.geometry.index!.count > 60000) wide.push(q);
     });
-    wide.forEach(quarter);
+    wide.forEach(quarter); const far = g.scene.children.find(o => o.name === 'gorge-cliff') as Mesh | undefined; if (far) under(far, 72);
+    const deep = new Sight(ABOVE_GORGE), small = new Sight(IN_BOWL), flat = new Sight(SHORT_OF_RIM); for (const o of [...g.scene.children]) if (LOW.test(o.name)) deep.add(o); else if (SMALL.test(o.name)) small.add(o); else if (FLAT.test(o.name)) flat.add(o); g.scene.add(deep, small, flat);
     // Walls and carriers that move are built by the shared renderer. They take the same stone as everything round them.
     const swap: Record<string, 'iron' | 'pale' | 'block' | 'timber' | 'cliff'> = { iron: 'iron', marble: 'pale', masonry: 'block', bark: 'timber', rock: 'cliff' };
     top.traverse(o => { const q = o as Mesh, k = q.isMesh && q.name.startsWith('solids:') ? swap[q.name.slice(7)] : undefined; if (k) q.material = scanned(k); });

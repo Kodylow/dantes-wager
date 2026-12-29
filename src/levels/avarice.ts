@@ -53,8 +53,13 @@ triggers.push(
   { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the fourth circle' }] },
   { id: 'meet', zone: zone(0, PY + 2, 112, 34, 6, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-plutus' }] },
   { id: 'hoard', after: 'avarice-plutus', actions: [{ do: 'spawn', group: 'hoard' }, { do: 'objective', text: 'His hoard has no end. Climb to his face' }, { do: 'hint', text: 'It turns your cuts. Parry its blow, then answer' }] },
-  { id: 'wolves', cleared: 'hoard', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'wolves' }, { do: 'strikes', id: 'plutus', on: true }, { do: 'hint', text: 'His gold falls where you are about to be. Keep moving' }] },
-  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'guard' }, { do: 'hint', text: 'This blow cannot be turned. Step aside late, then cut' }] },
+  { id: 'wolves', cleared: 'hoard', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
+  // A breath before each wave, so that whoever rises here finds his feet before the teeth do.
+  { id: 'wolves-come', after: 'wolves', delay: 3, actions: [{ do: 'spawn', group: 'wolves' }, { do: 'strikes', id: 'plutus', on: true }, { do: 'hint', text: 'His gold falls where you are about to be. Keep moving' }] },
+  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'strikes', id: 'plutus', on: false }, { do: 'checkpoint' }] },
+  { id: 'guard-comes', after: 'guard', delay: 3, actions: [{ do: 'spawn', group: 'guard' }, { do: 'hint', text: 'This blow cannot be turned. Step aside late, then cut' }] },
+  // He holds his gold back while his guard fights, and throws it again at whoever climbs.
+  { id: 'spite', cleared: 'guard', delay: 1, actions: [{ do: 'strikes', id: 'plutus', on: true }] },
   { id: 'fall', zone: zone(0.75, GY + 1, 90, 30, 5, 7.5), after: 'avarice-plutus', actions: [{ do: 'strikes', id: 'plutus', on: false }, { do: 'cutscene', id: 'avarice-plutus-falls' }] },
   { id: 'fallen', after: 'avarice-plutus-falls', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Follow the gallery through the gate' }] },
 );
@@ -115,6 +120,7 @@ arc(k, 41.1, t1.mid, 15, 17, 0.8, 1, { skin: 'masonry' });
 arc(k, 53.6, t1.mid + 5, 17, 3, 3, 3, { skin: 'masonry' }); foe('waste', 'archer', polar(53.6, t1.mid + 5, 17), t1.mid * D - Math.PI / 2, { dormant: true });
 foe('waste', 'umbra', polar(46, t1.mid + 2, 14), t1.mid * D - Math.PI / 2, { dormant: true });
 checkpoint(around(48, t1.a0 + 9, 14, 15), { do: 'heal' }, { do: 'spawn', group: 'waste' });
+triggers.push({ id: 'wasted', cleared: 'waste', delay: 0.5, actions: [{ do: 'heal' }, { do: 'checkpoint' }] });
 goArc(k, 'fight', 48, t1.a1 - 4, 14);
 // The lane: three weights thrown from side to side.
 const lane = east.seg(4, 22, 14, { d: 17 });
@@ -175,14 +181,14 @@ west.seg(3, 5, 41);
 const c2 = west.seg(4, 22, 40, { d: 13 });                                                        // second strongroom
 arc(k, 51.1, c2.mid, 41, 21, 0.8, 1, { skin: 'masonry' });
 foe('vault', 'brute', polar(57, c2.mid + 5, 40), c2.mid * D - Math.PI / 2, { dormant: true });
-checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' });
+checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' }, { do: 'objective', text: 'Bring down the keeper. The last weight waits on him' });
 // The rule turned over: no hold on this wall, and the weight that has been trying to kill you is the only step up.
 {                                                                                                 // it stops a stride short, so nobody is pinned
   const a0 = c2.a1 - 14 / 57 / D, a1 = c2.a1 - 3.9 / 57 / D, p = polar(59.6, a0), path = course(59.6, a0, a1);
   goArc(k, 'run', 54, c2.mid - 1, 40);
   k.ride(k.mover(k.slab(p.x, 45.4, p.z, 4.6, 4.6, 5.4, { yaw: a1 * D, skin: 'iron', climb: true }), path, { speed: 2.2, pause: 3, off: true, id: 'step' }), path.length - 1, 0.3);
 }
-triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'step', on: true }, { do: 'hint', text: 'There is no hold on that wall. Use what they are pushing' }] });
+triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'step', on: true }, { do: 'objective', text: 'Ride the weight and climb the last wall' }, { do: 'hint', text: 'There is no hold on that wall. Use what they are pushing' }] });
 { const m = west.a + 2.5 / 57 / D; arc(k, 57, m, 48, 5.2, 13, 3.6, { climb: true, skin: 'marble' }); arc(k, 57, m, 44.4, 5, 13, 60.4, { skin: 'marble' }); goArc(k, 'climb', 57, m, 48); west.a += 5 / 57 / D; }
 
 // --- 7. Along the top, over the gate. Quiet, and the way up to the secret. -----------------------------------------
@@ -250,6 +256,7 @@ const wedgeAt = (id: string, z: Zone) => triggers.push({ id: `wedge-${id}`, zone
 strike('ram-east', 'wedge-ram-east', loose('ram-east', 13, 20, -214, [at(0, 0, 0), at(-13, 0, TO + 214)], 9), 'dam0'); wedgeAt('ram-east', zone(14, 21.5, -210.4, 5, 3, 4));
 foe('east', 'brute', at(13, 20, -208), Math.PI, { dormant: true });
 triggers.push({ id: 'east', zone: zone(12.5, 21.5, -203, 13, 4, 16), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'east' }] });
+for (const g of ['east', 'coffer']) triggers.push({ id: `${g}-won`, cleared: g, delay: 0.5, actions: [{ do: 'heal' }, { do: 'checkpoint' }] });
 // One is on the height, and has to be dropped.
 k.tower(-13, 20, -202, 5, 5, 5); k.tower(-13, 20, -209, 6, 9, 11); foe('height', 'archer', at(-10.7, 31, -209), Math.PI);
 strike('ram-high', 'wedge-ram-high', loose('ram-high', -13, 31, -211.5, [at(0, 0, 0), at(0, 0, -5), at(0, -11, -6.5), at(13, -11, TO + 211.5)], 9), 'dam2'); wedgeAt('ram-high', zone(-13, 32.5, -207, 6, 3, 4));

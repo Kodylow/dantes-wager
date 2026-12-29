@@ -40,7 +40,7 @@ export class Post {
   /** Off for whoever has asked for less motion. */
   sweep = true;
   private past = uniform(new Matrix4()) as N; private seen = new Matrix4(); private stood = new WeakMap<object, Vector3>(); private strides = Array.from({ length: BODIES }, () => new Vector4()); private from = new Vector3(); private faced = new Vector3();
-  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: engraved, seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), shutter: uniform(0), near: uniform(14), far: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
+  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: engraved, seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), shutter: uniform(0), near: uniform(26), far: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
   constructor(r: WebGPURenderer, scene: Scene, cam: Camera, quality: Quality = readQuality()) {
     this.renderer = r; this.scene = scene; this.cam = cam as PerspectiveCamera; this.q = quality; r.toneMapping = NoToneMapping; // the curve is ours, below
     let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; const p = new URLSearchParams(location.search).get('post'); this.split = p === 'off' ? 1 : p === 'split' ? 0.5 : 0; } catch { /* no DOM */ }
@@ -52,6 +52,8 @@ export class Post {
   get quality() { return this.q; }
   /** Rebuilds the pipeline and remembers the choice. */
   setQuality(q: Quality) { saveQuality(q); if (q === this.q) return; this.q = q; this.free(); this.build(); this.rp.needsUpdate = true; }
+  /** Builds the picture again, after parts of it were left out or let back in (without.ts). */
+  redo() { this.free(); this.build(); this.rp.needsUpdate = true; }
   private build() {
     const s = SETTINGS[this.q], { u, grade: g, cam } = this, sp = pass(this.scene, cam); sp.setResolutionScale(s.scale); this.parts.push(sp);
     const colour = sp.getTextureNode('output') as N, depth = this.depth = sp.getTextureNode('depth') as N;
@@ -76,10 +78,10 @@ export class Post {
       const body = float(0).toVar(), gone = vec3(0).toVar();
       for (let i = 0; i < BODIES; i++) { const b = bodies.element(i), d = w.sub(b.xyz); const on = (float(1).sub(smoothstep(b.w.mul(0.85), b.w, length(d.xz)))).mul(smoothstep(0.03, 0.1, d.y)).mul(float(1).sub(smoothstep(b.w.mul(2.9), b.w.mul(3.1), d.y))).mul(b.w.greaterThan(0).select(1, 0)).toVar(); if (s.lens) gone.assign(on.greaterThan(body).select(strides.element(i).xyz, gone)); body.assign(max(body, on)); }
       const c = raw.rgb.max(0).toVar(), soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(colour, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect));
-      if (s.lens) {
+      if (s.lens && !(without('blur') && without('depth'))) {
         // Where this point stood a moment ago: the world as the camera saw it then, a body carried along with its own stride.
         const was = this.past.mul(vec4(w.sub(gone), 1)).toVar(), run = p.sub(was.xy.div(was.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5)).mul(u.shutter).mul(solid).toVar(), long = length(run.mul(vec2(aspect, 1))).max(1e-5);
-        c.assign(swept(colour, c, p, run.mul(min(1, float(0.045).div(long))), smoothstep(u.near, u.near.mul(3).add(12), dist).mul(u.far), z, zAt, aspect));
+        c.assign(swept(colour, c, p, run.mul(min(1, float(0.028).div(long))), smoothstep(u.near, u.near.mul(3).add(12), dist).mul(u.far), z, zAt, aspect));
       }
       const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
       // Occlusion touches only what is dim: flame and sky keep their light.
@@ -139,7 +141,7 @@ export class Post {
     for (const v of b) v.w = 0;
     // The shutter: the world as it was seen a frame ago, and how far each body has walked since. A cut is not a movement.
     const cam = this.cam; cam.updateMatrixWorld(); const E = cam.matrixWorld.elements, here = new Vector3(E[12], E[13], E[14]), ahead = new Vector3(-E[8]!, -E[9]!, -E[10]!), cut = here.distanceTo(this.from) > 1.6 || ahead.dot(this.faced) < 0.9;
-    this.past.value.copy(cut ? this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) : this.seen); this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.from.copy(here); this.faced.copy(ahead); u.shutter.value = this.sweep && !without('blur') && !cut ? 0.5 : 0;
+    this.past.value.copy(cut ? this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) : this.seen); this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.from.copy(here); this.faced.copy(ahead); u.shutter.value = this.sweep && !without('blur') && !cut ? 0.3 : 0;
     const stride = (i: number, o: object, p: { x: number; y: number; z: number }) => { const was = this.stood.get(o), v = this.strides[i]!; if (was) { v.set(p.x - was.x, p.y - was.y, p.z - was.z, 0); if (v.length() > 1.2) v.set(0, 0, 0, 0); was.set(p.x, p.y, p.z); } else { v.set(0, 0, 0, 0); this.stood.set(o, new Vector3(p.x, p.y, p.z)); } };
     for (const v of this.strides) v.set(0, 0, 0, 0); u.far.value = sim.cutscene || without('depth') ? 0 : 1;
     if (!sim.cutscene && !this.figures) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => { b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8); stride(i + 1, e, e.p); }); stride(0, P, P.p); }

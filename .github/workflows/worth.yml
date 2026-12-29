@@ -23,7 +23,7 @@ jobs:
       - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
       - run: npx playwright install chromium
       - run: |
-          at=$(tr ' ' , <<< "${LABEL#worth}"); at=${at#,}; INFERNO_CARD=1 node tools/worth.mjs --time --turn 0.05 --w 1920 --at "${at:-slaughter:12}" --out shots/worth
+          at=$(tr ' ' , <<< "${LABEL#worth}"); at=${at#,}; INFERNO_CARD=1 node tools/worth.mjs --time --turn 0.03 --w 1920 --at "${at:-slaughter:12,gate:20}" --out shots/worth
         env: { LABEL: "${{ github.event.label.name }}" }
       - run: cat shots/worth/worth.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
