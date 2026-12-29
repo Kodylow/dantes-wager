@@ -15,13 +15,14 @@ import { NAMES, say, type Why } from './words.ts';
 export const RIVAL = {
   /** Deaths after which he does not get up. */ ends: 4,
   /** How he comes: how far off he lands, how long he walks before he fights, whom his landing throws down and how wide the many stand from him. */
-  enter: { near: 7, far: 12, walk: 1.9, pace: 1.9, shock: 3.6, room: 3.6 }, room: 2.2,
+  enter: { near: 5.5, far: 8.5, walk: 1.9, pace: 1.9, shock: 4.6, room: 3.8, /** Metres to each side of the way between him and Dante that are cleared of the many. */ lane: 1.9 }, room: 2.2,
   /** How far his turn goes before the turns of the many. */ first: 7,
   /** Blows he has foreseen: how many he may name, how often each will fail, and what it costs him to be wrong. */
   read: { most: 2, times: 3, shaken: 55 },
   /** His head out of his hand: how far it goes, how long he looks for it, how fast he gropes. */
   blind: { far: 3.4, secs: 5.5, pace: 2.9, reach: 0.85, up: 3.2, /** Seconds he holds it fast once he has it back. */ firm: 5 },
   /** Upon one leg: seconds between leaps, metres in one, how high. */ hop: { every: 0.85, most: 3.4, arc: 0.7, secs: 0.42 },
+  /** Seconds he is kept from striking, by a wall or a cart or the many, before he leaps to where he can; and how near Dante he then lands. */ kept: { secs: 5, near: 2.6, far: 4 },
   /** The one who owes him his life: how much of it he gives back, how wide the crowd is thrown, how long he stays. */ saves: { hp: 45, shock: 5.5, stay: 2.2 },
   /** Seconds between one being made and the next. */ gap: [16, 34],
 } as const;
@@ -35,7 +36,7 @@ export interface Read { move: string; left: number }
 export interface Body {
   r: Rival; cut: Cut; brand: Brand | null; moves: Record<string, CastMove>; takes: Nature; element?: Element; reads: Read[]; now: Record<string, number>;
   /** Seconds since his feet touched the ground; negative while he is still in the air. */ t: number; denied: boolean; turned: number; /** He has come to pay a debt, and cannot be fought. */ friend: boolean;
-  /** Where his head is when it is not in his hand, and how it flies. */ head: { p: V3; v: V3; t: number } | null; pain: Pain | null; hop: number; told: boolean; passed: number; /** The fire he brought has been put out. */ out: boolean; /** Until he can lose his head again. */ firm: number;
+  /** Where his head is when it is not in his hand, and how it flies. */ head: { p: V3; v: V3; t: number } | null; pain: Pain | null; hop: number; told: boolean; passed: number; /** Seconds he has been ready and has not struck. */ kept: number; /** The fire he brought has been put out. */ out: boolean; /** Until he can lose his head again. */ firm: number;
 }
 export const SLOT_IDS = ['rival-a', 'rival-b'] as const;
 const SLOTS: readonly string[] = SLOT_IDS, LEVEL = new Set(['left', 'right', 'round']), HARD = new Set(['stagger', 'launch', 'down', 'broken']);
@@ -93,7 +94,7 @@ export class Rivals {
   private body(n: number, r: Rival, friend = false): Enemy | null {
     const s = this.s, e = this.slot(n); if (!e) return null; const M = r.brand ? MARKS[r.brand] : null; Object.assign(e, s.freshEnemy(e.spawn)); s.arsenal.ails.delete(e.id); e.spawn.guise = M?.guise ?? undefined;
     const reads = friend ? [] : Object.entries(r.past).filter(([k]) => SEEN.has(k)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, Math.min(RIVAL.read.most, Math.max(1, r.met))).map(([move]) => ({ move, left: RIVAL.read.times }));
-    e.rival = { r, cut: r.cut, brand: r.brand, moves: movesFor(r.cut, r.brand), takes: M?.takes ?? {}, element: M?.element, reads, now: {}, t: -1, denied: false, turned: 0, friend, head: null, pain: null, hop: 0, told: false, passed: 0, out: false, firm: 0 }; e.seen = 1; return e;
+    e.rival = { r, cut: r.cut, brand: r.brand, moves: movesFor(r.cut, r.brand), takes: M?.takes ?? {}, element: M?.element, reads, now: {}, t: -1, denied: false, turned: 0, friend, head: null, pain: null, hop: 0, told: false, passed: 0, kept: 0, out: false, firm: 0 }; e.seen = 1; return e;
   }
   /** Open ground before him, in sight, with nothing between. */
   private ground(near: number, far: number): V3 | null {
@@ -108,15 +109,24 @@ export class Rivals {
   /** Bodies thrown down round a place. */
   private shock(p: V3, r: number, but: Enemy, elite = false) { const s = this.s; for (const o of s.fight.live()) { const d = hdist(o.p, p); if (o === but || o.state === 'held' || o.state === 'vault' || d > r || Math.abs(o.p.y - p.y) > 1.6 || !o.common && !elite) continue; s.fight.smite(o, { dmg: 0, poise: 0, react: 'down', push: 3.4 * (1.2 - d / r) }, fwd(yawOf(o.p.x - p.x, o.p.z - p.z || 0.01))); } }
 
+  /** Nobody is left standing between him and Dante. */
+  private part(e: Enemy) {
+    const s = this.s, P = s.player.p, dx = P.x - e.p.x, dz = P.z - e.p.z, l = Math.hypot(dx, dz) || 1, x = dx / l, z = dz / l; for (const o of s.fight.live()) { if (!o.common || o.state === 'held' || o.state === 'vault' || o.state === 'down') continue; const ox = o.p.x - e.p.x, oz = o.p.z - e.p.z, on = ox * x + oz * z, off = ox * z - oz * x, side = off < 0 ? -1 : 1; if (on < 0 || on > l || Math.abs(off) > RIVAL.enter.lane) continue; s.fight.smite(o, { dmg: 0, poise: 0, react: 'down', push: 3.2 }, { x: z * side, z: -x * side }); }
+  }
+
   /** Once a tick, after the foes have moved. */
   step() {
     const s = this.s, o = s.level.rivals, P = s.player; if (!o || P.state === 'dead') return; const e = this.here;
     if (!e) { if (s.time < 4 || !s.inCombat || P.state === 'finish' || P.state !== 'ground' && P.state !== 'attack' && P.state !== 'guard' && P.state !== 'parry' || s.tick % 15) return; const r = this.list.filter(q => q.state === 'abroad' && s.time >= (this.due.get(q.id) ?? 0)).sort((a, b) => (this.due.get(a.id) ?? 0) - (this.due.get(b.id) ?? 0))[0]; if (r) this.come(r); return; }
-    const B = e.rival!, R = RIVAL.enter; if (B.t < 0) { if (e.state === 'vault') { this.hush(); return; } B.t = 0; this.shock(e.p, R.shock, e); this.tell(e, B.r, 'stand'); }
+    const B = e.rival!, R = RIVAL.enter; if (B.t < 0) { if (e.state === 'vault') { this.hush(); return; } B.t = 0; this.shock(e.p, R.shock, e); this.part(e); this.tell(e, B.r, 'stand'); }
     B.t += DT; B.hop -= DT; B.firm -= DT; this.burn(e, B); const walking = B.t < R.walk; if (walking) this.hush(); if (!B.told && B.t > R.walk + 0.2) { B.told = true; if (B.reads.length) this.tell(e, B.r, 'foresee', undefined, B.reads[0]!.move); }
     // The many keep out of his way.
     const room = walking ? R.room : RIVAL.room; for (const q of s.fight.live()) if (q.common && q.state !== 'held' && q.state !== 'vault') { const d = hdist(q.p, e.p); if (d < room && d > 0.01 && Math.abs(q.p.y - e.p.y) < 1.5) { const k = 4.2 * (1 - d / room) * DT; s.fight.nudge(q, (q.p.x - e.p.x) / d * k, (q.p.z - e.p.z) / d * k); } }
+    // And out of the way between them, until the first blow.
+    if (walking) { const dx = P.p.x - e.p.x, dz = P.p.z - e.p.z, l = Math.hypot(dx, dz) || 1, x = dx / l, z = dz / l; for (const q of s.fight.live()) if (q.common && q.state !== 'held' && q.state !== 'vault') { const ox = q.p.x - e.p.x, oz = q.p.z - e.p.z, on = ox * x + oz * z, off = ox * z - oz * x; if (on > 0 && on < l + 0.5 && Math.abs(off) < R.lane) { const k = (off < 0 ? -1 : 1) * 3.4 * DT; s.fight.nudge(q, z * k, -x * k); } } }
     this.lantern(e, B);
+    // Nothing keeps him off for long.
+    if (walking || B.head || e.state !== 'chase' && e.state !== 'circle') B.kept = 0; else if ((B.kept += DT) > RIVAL.kept.secs && P.state !== 'finish') { B.kept = 0; const to = this.ground(RIVAL.kept.near, RIVAL.kept.far); if (to) { const secs = 0.5 + hdist(e.p, to) * 0.03; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to, arc: 2.2, secs }; e.push.x = e.push.z = 0; } }
     if (e.state === 'idle' || hdist(e.p, P.p) > 36) { this.close(B); this.due.set(B.r.id, s.time + 12); this.tell(e, B.r, 'leaves'); e.state = 'dormant'; e.rival = null; }
   }
   /** What he died of goes on, until its contrary ends it. */

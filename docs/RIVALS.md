@@ -18,6 +18,8 @@ Bertran de Born "by the hair held the head dissevered, hung from the hand in fas
 | **It ends** | The fourth death is the last (28.107). |
 | **Killing you counts** | Whoever kills Dante has a name after it, and wears a strip of his cloak. |
 
+He comes down between seven and nine paces off and the crowd is thrown out of the way between you. If a wall or a cart keeps him from you for five seconds, he leaps it.
+
 The first is always a clean beheading. After that no two abroad at once are alike.
 
 ## Compared with Shadow of War
@@ -37,3 +39,5 @@ Real doubts, for a lawyer before anything commercial:
 - Only fiend bodies (umbrae) come back. Brutes, hounds and archers do not yet.
 - Their blows borrow the nearest clips. The weapon and pose are theirs, the footwork is not.
 - They have no voices.
+- The arena with its whole horde draws about 2.4 M triangles, twice the budget. One of these men is 20 k of them.
+

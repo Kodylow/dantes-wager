@@ -17,6 +17,7 @@ import { Carver } from './carve.ts';
 import { hide, paint, surface, type Hide } from './surface.ts';
 
 type Loss = Exclude<Cut, 'whole'>;
+/** Taller than the many by a head, near enough. */ const SIZE = 1.22;
 const UP = new Vector3(0, 1, 0), a = new Vector3(), b = new Vector3(), c = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), m = new Matrix4(), s = new Vector3(), smooth = (x: number) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const LOSS: Record<Lost, Loss> = { head: 'head', armL: 'armL', armR: 'armR', legL: 'leg', legR: 'leg', half: 'half' };
 
@@ -40,7 +41,7 @@ class Man implements Rig {
   /** The arm he carries, along the blade it takes the place of. */ private arm = new Group(); private armHide = hide(); private armLen = 0.6; private bear: Reach = { w: 0, want: 0, rate: 9, x: -0.4, y: 1.3, z: -0.4, palm: 'down', curl: 1, twist: 0, lean: 0, id: 'none', t: 0 };
   private at = new Vector3(); private v = new Vector3(); private hand: Object3D; private grip: Object3D; private pieces = new Map<Loss, Mesh>(); private flying: { o: Mesh; v: Vector3; spin: Vector3; floor: number }[] = []; private mat: MeshStandardNodeMaterial; private scarf: Mesh; private chest: Object3D;
   constructor(id: BodyId, nth: number) {
-    const A = this.actor = new Actor({ ...CAST.umbra(), skin: id, scale: 1.1 }, nth), body = A.body; this.root = A.root; this.carver = new Carver(body); this.mat = surface(body.material as unknown as MeshStandardMaterial); this.steel = [...A.skin!.blade.children];
+    const A = this.actor = new Actor({ ...CAST.umbra(), skin: id, scale: SIZE }, nth), body = A.body; this.root = A.root; this.carver = new Carver(body); this.mat = surface(body.material as unknown as MeshStandardMaterial); this.steel = [...A.skin!.blade.children];
     // The skin the actor wears has already been made its own; what the sculptor gave it is still on it.
     body.material = this.mat; body.userData.hide = this.skin; this.upper = body.clone() as unknown as Mesh; this.upper.userData = { look: A.look, hide: this.upperHide }; this.upper.visible = false; body.parent!.add(this.upper); this.hand = A.root.getObjectByName('LeftHand')!; this.grip = A.skin!.blade; this.chest = A.root.getObjectByName('Chest')!;
     const h = this.carver.loose('head'), top = new Vector3(0, 0, 0); { const P = h.geometry.getAttribute('position'); for (let i = 0; i < P.count; i++) if (P.getY(i) > top.y) top.fromBufferAttribute(P, i); } this.crown.copy(top); this.head.add(this.piece('head', h.geometry, this.headHide)); this.head.children[0]!.position.copy(top).negate(); this.head.scale.setScalar(1.3); /* Larger than it was on him, so that it reads from where the player stands. */ this.head.add(this.lamp.o); this.lamp.o.position.y = -0.14; this.lamp.o.scale.setScalar(1.5);
@@ -95,11 +96,11 @@ class Man implements Rig {
   private roll = 0;
   /** His upper half stands a hand above his lower. When he strikes, it goes. */
   private sunder(act: string, t: number, dead: boolean) {
-    const o = this.upperHide.off, u = act === 'sunder' ? smooth((t - 0.62) / 0.24) * (1 - smooth((t - 1.05) / 0.55)) : 0, back = act === 'sunder' ? smooth(t / 0.5) * (1 - smooth((t - 0.6) / 0.15)) : 0, S = 1.1; o.set(Math.sin(this.t * 1.7) * 0.03, dead ? 0 : 0.17 + 0.03 * Math.sin(this.t * 2.6) + 0.12 * u, (-2.7 * u + 0.45 * back) / S); this.grip.position.add(o); this.grip.updateMatrixWorld(true);
+    const o = this.upperHide.off, u = act === 'sunder' ? smooth((t - 0.62) / 0.24) * (1 - smooth((t - 1.05) / 0.55)) : 0, back = act === 'sunder' ? smooth(t / 0.5) * (1 - smooth((t - 0.6) / 0.15)) : 0, S = SIZE; o.set(Math.sin(this.t * 1.7) * 0.03, dead ? 0 : 0.17 + 0.03 * Math.sin(this.t * 2.6) + 0.12 * u, (-2.7 * u + 0.45 * back) / S); this.grip.position.add(o); this.grip.updateMatrixWorld(true);
     const sp = this.root.getObjectByName('Spine1')!; sp.getWorldPosition(c); this.gut.mesh.visible = true; const yaw = this.root.rotation.y; a.copy(o).multiplyScalar(S).applyAxisAngle(UP, yaw); this.at.copy(c).add(a); this.at.y += 0.05; c.y -= 0.02; this.gut.lay(c.clone(), this.at.clone(), 0.13, 0.12, this.t);
   }
   /** The arm thrown out before him, end over end, and back to the hand that threw it. */
-  private fling(act: string, t: number, _fx: number, _fz: number) { const g = this.arm; if (act !== 'hurl' || t < 0.72 || t > 1.62) { g.position.set(0, 0, 0); g.quaternion.identity(); return; } const u = t < 1 ? smooth((t - 0.72) / 0.28) : 1 - smooth((t - 1.02) / 0.6), far = 7.6 * u / 1.1; this.grip.updateMatrixWorld(true); q.copy(this.grip.quaternion).invert(); g.position.set(0, 0.0, -far).applyQuaternion(q); g.quaternion.copy(q).multiply(q2.setFromAxisAngle(UP, t * 26)).multiply(new Quaternion().setFromAxisAngle(a.set(0, 0, 1), 0)); }
+  private fling(act: string, t: number, _fx: number, _fz: number) { const g = this.arm; if (act !== 'hurl' || t < 0.72 || t > 1.62) { g.position.set(0, 0, 0); g.quaternion.identity(); return; } const u = t < 1 ? smooth((t - 0.72) / 0.28) : 1 - smooth((t - 1.02) / 0.6), far = 7.6 * u / SIZE; this.grip.updateMatrixWorld(true); q.copy(this.grip.quaternion).invert(); g.position.set(0, 0.0, -far).applyQuaternion(q); g.quaternion.copy(q).multiply(q2.setFromAxisAngle(UP, t * 26)).multiply(new Quaternion().setFromAxisAngle(a.set(0, 0, 1), 0)); }
   pose() {}
   dispose() { this.root.removeFromParent(); this.extra.removeFromParent(); this.carver.dispose(); this.hair.dispose(); this.gut.dispose(); this.mat.dispose(); }
 }

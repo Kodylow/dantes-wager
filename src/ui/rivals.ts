@@ -3,6 +3,7 @@ import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { FORMS, MARKS, type Verse } from '../sim/rivals/forms.ts';
 import type { Cut, Deed, Rival } from '../sim/rivals/record.ts';
+import { RIVAL } from '../sim/rivals/rivals.ts';
 import { BLOWS, nameOf } from '../sim/rivals/words.ts';
 import { art, h } from './dom.ts';
 import { LOZENGE, rule } from './ornament.ts';
@@ -37,7 +38,7 @@ export class RivalUi {
     }
   }
   update(s: Sim, dt: number, off: boolean) {
-    this.t.card -= dt; this.t.note -= dt; const B = s.rivals.here?.rival; this.card.classList.toggle('on', this.t.card > 0 && !off); this.note.classList.toggle('on', this.t.note > 0 && this.t.card <= 0.6);
+    this.t.card -= dt; this.t.note -= dt; const B = s.rivals.here?.rival; /* His name is off the screen by the time he fights. */ if (B && B.t > RIVAL.enter.walk) this.t.card = Math.min(this.t.card, 0.2); this.card.classList.toggle('on', this.t.card > 0 && !off); this.note.classList.toggle('on', this.t.note > 0 && this.t.card <= 0.6);
     // What he has foreseen stays in sight while he lives, so that it can be played against.
     const reads = B?.told ? B.reads.filter(q => q.left > 0) : [], key = B && reads.length ? nameOf(B.r) + reads.map(q => q.move + q.left).join() : ''; if (key !== this.memo) { this.memo = key; if (key) this.sees.replaceChildren(h('span', { class: 'lead' }, `${nameOf(B!.r)} has foreseen`), ...reads.map(q => h('span', { class: 'move' }, `your ${BLOWS[q.move] ?? q.move}`, h('i', {}, ...Array.from({ length: q.left }, () => art('mark', LOZENGE)))))); } this.sees.classList.toggle('on', !!key && !off && this.t.card <= 0);
   }
