@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import avarice, { SECRET, STONE } from '../../src/levels/avarice.ts';
+import avarice, { BACK, SECRET, STONE } from '../../src/levels/avarice.ts';
 import { polar } from '../../src/levels/avarice/layout.ts';
 import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
 import { Sim } from '../../src/sim/sim.ts';
@@ -18,7 +18,7 @@ describe('avarice', () => {
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it('lets the player dive back from the mast to the high road', () => {
-    const d = polar(68, 352, 52), l = from({ x: -16, y: 77, z: 65 }, [pt('leap', d.x, d.y, d.z), pt('run', polar(68, 10, 52).x, 52, polar(68, 10, 52).z)], 'secret');
+    const d = BACK, l = from({ x: -16, y: 77, z: 65 }, [pt('leap', d.x, d.y, d.z), pt('run', polar(68, 10, 52).x, 52, polar(68, 10, 52).z)], 'secret');
     const s = new Sim(l, 1), r = play(s, EXPERT, 1, 12); expect(r.deaths).toBe(0); expect(s.player.p.y).toBeLessThan(53);
   });
   it('cannot be finished without the clash: the last climb is out of reach from the crowds’ terrace', () => { for (const s of STONE.filter(s => s.climb && Math.hypot(s.c.x, s.c.z) > 70 && s.c.z < 0)) expect(s.c.y - s.h.y).toBeGreaterThan(36 + 3.5); });

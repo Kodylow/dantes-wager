@@ -1,5 +1,5 @@
 import type { Kit } from '../kit.ts';
-import type { RouteMode, Solid, V3 } from '../../sim/types.ts';
+import type { Mover, RouteMode, Solid, V3 } from '../../sim/types.ts';
 import { v } from '../../sim/math.ts';
 
 /** The fourth circle is a bowl centred on the origin. South (+z, where you come in) is 0 degrees and east (+x) is 90.
@@ -24,6 +24,19 @@ export function face(k: Kit, r: number, deg: number, top: number, w: number, d: 
 }
 export const goArc = (k: Kit, mode: RouteMode, r: number, deg: number, y: number, rad?: number) => { const p = polar(r, deg); k.go(mode, p.x, y, p.z, rad); };
 
+const less = (a: V3, b: V3): V3 => v(a.x - b.x, a.y - b.y, a.z - b.z);
+/** Offsets for a mover that follows the ring from one bearing to another, at radius `r`. */
+export function course(r: number, a0: number, a1: number): V3[] { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 6)), o = polar(r, a0); return Array.from({ length: n + 1 }, (_, i) => less(polar(r, a0 + (a1 - a0) * i / n), o)); }
+type Roll = Partial<Omit<Mover, 'solid' | 'path'>>;
+/** A weight that rolls round the ring from bearing to bearing and back, hurting whoever it meets. Square, so that its fixed box suits a round road. */
+export function roller(k: Kit, r: number, a0: number, a1: number, floor: number, size: number, o: Roll = {}): Mover {
+  const p = polar(r, a0); return k.mover(k.slab(p.x, floor + size, p.z, size * 0.9, size * 0.9, size, { yaw: (a0 + a1) / 2 * D, skin: 'weight', hidden: true }), course(r, a0, a1), { speed: 5, pause: 0.5, hit: { damage: 30, knock: 8 }, ...o });
+}
+/** A weight that rolls across the road, from the inner edge to the outer and back. */
+export function crosser(k: Kit, deg: number, r0: number, r1: number, floor: number, size: number, o: Roll = {}): Mover {
+  const p = polar(r0, deg), q = less(polar(r1, deg), p); return k.mover(k.slab(p.x, floor + size, p.z, size * 0.9, size * 0.9, size, { yaw: deg * D, skin: 'weight', hidden: true }), [v(), q], { speed: 5, pause: 0.6, hit: { damage: 30, knock: 6 }, ...o });
+}
+
 export interface Piece { a0: number; a1: number; mid: number; r: number; y: number }
 type SegOpt = Opt & { d?: number; r?: number; h?: number; mode?: RouteMode; route?: boolean; /** Also steer to the far end: for beams too narrow to cut across. */ tip?: boolean };
 /** Lays a path round a ring, piece after piece. Lengths and gaps are metres along the ring's own radius. */
@@ -43,6 +56,13 @@ export class Path {
     }
     if (tip) goArc(this.k, 'run', r, a1 - this.dir * this.deg(0.8), y);
     this.a = a1; return { a0, a1, mid: (a0 + a1) / 2, r, y };
+  }
+  /** A gap too wide to leap, crossed on the back of a squared weight that slides along a rail to the next piece and back. */
+  ferry(gap: number, y: number, o: Roll & { w?: number; h?: number } = {}): Mover {
+    const { w = 4.4, h = 2.6, ...m } = o, a0 = this.a + this.dir * this.deg(w / 2 + 0.8), a1 = this.a + this.dir * this.deg(gap - w / 2 - 0.8), mid = (a0 + a1) / 2, n = Math.ceil(gap / 8);
+    for (let i = 0; i < n; i++) arc(this.k, this.r, this.a + this.dir * this.deg(gap * (i + 0.5) / n), y - h, gap / n + 0.3, 1.5, 1.6, { skin: 'bark' });
+    const p = polar(this.r, a0), car = this.k.slab(p.x, y, p.z, w, w, h, { yaw: mid * D, skin: 'iron' }), path = course(this.r, a0, a1), mv = this.k.mover(car, path, { speed: 4.5, pause: 1.6, ...m });
+    this.k.ride(mv, path.length - 1); this.a += this.dir * this.deg(gap); return mv;
   }
   /** Low wall across the last piece, `m` metres past its start. */
   vault(p: Piece, m: number, d = 5, h = 1) { arc(this.k, p.r, p.a0 + this.dir * this.deg(m), p.y + h, 0.6, d, h, { skin: this.skin }); }
