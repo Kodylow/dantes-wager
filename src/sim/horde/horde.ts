@@ -7,6 +7,7 @@ import { LIVE, helpless } from '../combat/fight.ts';
 import { executionOf } from '../combat/executions.ts';
 
 export const HORDE = {
+  /** Seconds after a long finisher before they dare to close in again. */ awe: 1.1,
   /** Metres between two bodies pressed together, and how far apart they would like to be. */ body: 0.62, room: 1.05,
   /** How far they stand off from a long finisher. */ floor: 3.7,
   /** How close the front stands, and how much closer in a surge. */ front: 2.15, surge: 0.95,
@@ -38,7 +39,7 @@ export class Horde {
   /** What has been broken, in order: which of `things`, where it was struck and how fast. */ readonly smashed: { i: number; p: V3; v: V3 }[] = []; private things: { o: Prop; whole: boolean }[];
   /** How many of the many are awake, and how many are running from him. */ awake = 0; routed = 0; /** How many are within five metres of him. */ close = 0; dead = 0;
   constructor(s: Sim) { this.s = s; this.things = (s.level.horde?.things ?? []).map(o => ({ o, whole: true })); }
-  reset() { this.minds.clear(); this.wait = 2.5; this.rest = 1; this.pour = 0; this.wave.t = 0; this.called.clear(); this.met = false; }
+  reset() { this.minds.clear(); this.wait = 2.5; this.rest = 1; this.pour = 0; this.wave.t = 0; this.hush = -9; this.called.clear(); this.met = false; }
   mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false, out: 0 }); } return m; }
   /** Running for its life: it takes no turn. */
   flees(e: Enemy) { return e.common && (this.minds.get(e.id)?.rout ?? 0) > 0; }
@@ -94,7 +95,8 @@ export class Horde {
 
   // --- each of them -----------------------------------------------------------
   /** He is at one of the long finishers: they give him the floor, and watch. */
-  get awed() { const X = this.s.player.fin; return !!X && !!executionOf(X.id); }
+  get awed() { const X = this.s.player.fin; if (X && executionOf(X.id)) this.hush = this.s.time + HORDE.awe; return this.s.time < this.hush; }
+  private hush = -9;
   /** How close this one wants to stand. */
   hold(e: Enemy) {
     if (this.awed) return HORDE.floor + (e.rank > 9 ? 0.9 : 0) + (e.rank > 20 ? 0.9 : 0); const H = HORDE, k = e.spawn.kind === 'hound' ? 0.5 : 0, w = this.wave; if (w.t > 0 && e.rank < 16 && Math.abs(angDiff(this.at(e), w.a)) < H.wide) return H.front - H.surge + 0.5 + k;

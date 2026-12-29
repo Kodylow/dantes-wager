@@ -145,7 +145,7 @@ export class Game {
       }
     }
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
-    this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
+    const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
     const held = this.paused || !s.cutscene && s.hitstop > 0; SUB.t = held ? 0 : this.acc; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen);

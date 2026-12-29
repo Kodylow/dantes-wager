@@ -22,7 +22,7 @@ const C = {
   fight: { dist: 3.55, side: 0.8, up: -0.04 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
   /** While something is in the hand: nearer, further out over the shoulder, a longer lens. */ aim: { dist: -0.5, side: 0.25, fov: -3 },
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
-  crowd: { full: 6, dist: 2, up: 1.15, side: 0.3, fov: 8, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, turn: 0.7 },
+  crowd: { full: 6, dist: 2, up: 1.15, side: 0.3, fov: 8, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 1.5, turn: 0.7 },
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
   fightMax: 5.3, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
@@ -251,7 +251,8 @@ export class Rail {
     const go = sp > 1 ? this.probe.hard({ x: p.x, y: p.y + C.head, z: p.z }, { x: P.vel.x / sp, y: 0, z: P.vel.z / sp }, 2.2, 0.3) / 2.2 : 1, ease = go < 1 ? 0.16 : 0.3;
     const lx = S(this.leadX, own * go * clamp(P.vel.x * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease), lz = S(this.leadZ, own * go * clamp(P.vel.z * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease);
     const fk = fw ? pair ? 0.5 / fw : Math.min(0.4, C.focus / (Math.hypot(fx, fz) / fw + 1e-6)) / fw : 0, ox = S(this.focX, fx * fk, 0.45), oz = S(this.focZ, fz * fk, 0.45);
-    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z = S(this.z, p.z, C.follow + slack);
+ /* A rush across the floor may outrun the lens by so much and no more. */ const tail = fighting && !pair && !this.fresh ? lerp(6, C.crowd.tail, crowd) : 99;
+    const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
     const lift = hold * S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
     const press = -0.75 * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That

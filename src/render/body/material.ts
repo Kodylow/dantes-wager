@@ -6,12 +6,12 @@ import { onlyIf, speck } from './speck.ts';
 import { mx_noise_float } from '../noise.ts';
 
 /** Per-figure look, read by the one shared material through mesh.userData.look. */
-export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number; /** 1: it goes from the ground up, as smoke does, and not all over. */ rise?: number }
+export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number; /** 1: it goes from the ground up, as smoke does, and not all over. */ rise?: number; /** It lies on the ground, where it hides nobody, so it is never seen through. */ low?: boolean }
 export const look = (glow = 0): Look => ({ glow: new Color(glow), dissolve: 0, edge: 0, heat: 0 });
 /** How far a body at this place is faded out of the picture, 0 to 1. Set by the camera, so that nobody stands between the lens and the hero. */
 export const VEIL = { of: (_x: number, _y: number, _z: number): number => 0, /** The hero's look: he and all he wears are never faded. */ spare: null as Look | null };
 /** The share of a body's dots that are kept, as a test on each: one uniform, asked as the body is drawn. Shadows are not touched. */
-export const veiled = () => { const k = uniform(0).onObjectUpdate(({ object }) => { const m = object!.matrixWorld.elements, l = of(object); return l && l === VEIL.spare ? 0 : VEIL.of(m[12], m[13], m[14]); }), q = screenCoordinate.xy.floor(); return fract(fract(q.x.mul(0.06711056).add(q.y.mul(0.00583715))).mul(52.9829189)).greaterThanEqual(k); };
+export const veiled = () => { const k = uniform(0).onObjectUpdate(({ object }) => { const m = object!.matrixWorld.elements, l = of(object); return l && (l === VEIL.spare || l.low) ? 0 : VEIL.of(m[12], m[13], m[14]); }), q = screenCoordinate.xy.floor(); return fract(fract(q.x.mul(0.06711056).add(q.y.mul(0.00583715))).mul(52.9829189)).greaterThanEqual(k); };
 const of = (o: Object3D | null | undefined) => o?.userData.look as Look | undefined;
 
 let shared: MeshStandardNodeMaterial | null = null;
