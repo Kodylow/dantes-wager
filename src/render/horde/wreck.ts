@@ -201,8 +201,8 @@ export class Wreck {
 
   private measure(h: Heap): void { const n = h.now, k = n.length / 7, c = { x: 0, y: 0, z: 0 }; for (let i = 0; i < n.length; i += 7) { c.x += n[i]! / k; c.y += n[i + 1]! / k; c.z += n[i + 2]! / k; } h.c = c; if (h.doll) { h.r = 0; for (let i = 0; i < n.length; i += 7) h.r = Math.max(h.r, Math.hypot(n[i]! - c.x, n[i + 1]! - c.y, n[i + 2]! - c.z)); h.r += 0.3 * h.doll.scale; } }
   /** Held: as good as part of the ground, so a heap costs nothing while nobody touches it. */
-  private hold(h: Heap): void { h.held = true; h.fresh = true; h.was.set(h.now); this.measure(h); for (const b of h.bodies) b.setBodyType(RAPIER.RigidBodyType.Fixed, false); }
-  private wake(h: Heap): void { if (!h.held) { h.quiet = 0; return; } h.held = false; h.age = Math.max(0.6, Math.min(h.age, 1)); h.quiet = 0; h.calm = 0; for (const b of h.bodies) { b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setLinearDamping(0.05); b.setAngularDamping(1.2); } this.lift(h); }
+  private hold(h: Heap): void { h.held = true; h.fresh = true; h.was.set(h.now); this.measure(h); for (const b of h.bodies) if (h.doll) b.setBodyType(RAPIER.RigidBodyType.Fixed, false); else b.setEnabled(false); /* Rubble at rest is taken out of the reckoning, for three hundred pieces cost as much as a dozen bodies. `kick`, `shove` and `lift` find it by where it lies. */ }
+  private wake(h: Heap): void { if (!h.held) { h.quiet = 0; return; } h.held = false; h.age = Math.max(0.6, Math.min(h.age, 1)); h.quiet = 0; h.calm = 0; for (const b of h.bodies) { if (h.doll) b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); else b.setEnabled(true); b.setLinearDamping(0.05); b.setAngularDamping(1.2); } this.lift(h); }
   /** Whoever lay on this one can lie there no longer. */
   private lift(h: Heap): void { this.every(o => { if (o !== h && o.held && o.c.y > h.c.y + 0.02 && Math.hypot(o.c.x - h.c.x, o.c.z - h.c.z) < (o.r + h.r) * 0.8 && o.c.y - h.c.y < o.r + h.r && this.touch(o, h)) this.wake(o); }); }
   private touch(a: Heap, b: Heap): boolean { const n = a.now, m = b.now; for (let i = 0; i < n.length; i += 7) for (let j = 0; j < m.length; j += 7) { const x = n[i]! - m[j]!, y = n[i + 1]! - m[j + 1]!, z = n[i + 2]! - m[j + 2]!; if (x * x + y * y + z * z < 0.2) return true; } return false; }
@@ -245,8 +245,8 @@ export class Wreck {
   }
   /** Seconds a tick. A handful of bodies are worked out sixty times a second. A crowd of them thirty times, in between which `blend` carries them: the finding of who touches whom costs most, and it costs that much a tick. */
   private h = H;
-  /** Not back and forth: slow from eleven, quick again at five. */
-  private pace(): void { let live = 0; for (const h of this.dolls) if (h && !h.held) live++; this.h = this.world.timestep = live > (this.h > H ? 5 : 10) ? 2 * H : H; }
+  /** Not back and forth: slow from nine, quick again at five. Five pieces of rubble weigh as much as a body. */
+  private pace(): void { let live = 0; for (const h of this.dolls) if (h && !h.held) live++; for (const h of this.bits) if (h && !h.held) live += 0.2; this.h = this.world.timestep = live > (this.h > H ? 5 : 8) ? 2 * H : H; }
   /** Bodies and pieces that are being worked out now. */
   get awake(): number { let n = 0; this.every(h => { if (!h.held) n++; }); return n; }
   private tick(): void {
