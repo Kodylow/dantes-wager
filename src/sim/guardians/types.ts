@@ -1,0 +1,110 @@
+/** Contracts for guardians: creatures met as the poem meets them, won by the right act and never by draining a health bar. */
+import type { Input, Level, Solid, V3, Zone } from '../types.ts';
+import type { Player } from '../sim.ts';
+import type { World } from '../world.ts';
+
+interface Base {
+  /** Also the prefix of every flag this guardian raises: `<id>.awake`, `<id>.won` and its beats. */
+  id: string;
+  /** Trigger or cutscene id that rouses it. Left out, it is awake from the first tick. */
+  wake?: string;
+}
+/** Gluttony. Three heads that hunt by sound, sight and smell; fill all three throats with earth (6.25-27). */
+export interface CerberusSpec extends Base { kind: 'cerberus'; p: V3; yaw: number; /** Flat ground he may roam. */ arena: Zone; /** Mounds the player can take earth from. */ earth: V3[] }
+/** Violence. He is undone by his own anger: bait his charges through the bars, then run to the passage while he is wroth (12.26). */
+export interface MinotaurSpec extends Base { kind: 'minotaur'; p: V3; yaw: number; arena: Zone; /** Stone slabs shutting the passage. Each falls to one charge. `p` is the base centre. */ bars: { p: V3; yaw: number; w: number; h: number; d: number }[]; /** Reaching this while he reels wins. */ passage: Zone }
+/** Malebolge. The false escort, the chase, and Virgil's arms (21.127-139, 23.34-57). */
+export interface MalebrancheSpec extends Base { kind: 'malebranche'; /** Dike the escort walks and the chase runs: player-height ground points, in order. */ path: V3[]; /** Index in `path` where they turn on you. */ betray: number; /** The last bank, where Virgil takes Dante up. */ ledge: Zone; /** Where the slide ends, down in the next ditch. */ foot: V3 }
+/** Violence into Malebolge. You ride him down in circles; his face lies and his tail does not. */
+export interface GeryonSpec extends Base { kind: 'geryon'; /** Where the player stands to mount. */ mount: Zone; /** Where he lies along the brink. */ p: V3; yaw: number; /** Axis of the spiral, at the bottom. */ centre: V3; radius: number; turns: number; /** Where the player is set down. */ land: V3 }
+/** The Emperor. He does nothing. The level builds his body; this is only his wind, the holding fast, and the turn (34.46-81). */
+export interface LuciferSpec extends Base {
+  kind: 'lucifer';
+  /** Seconds of stillness, of the wings opening (the warning), and of wind. */
+  clock: { still: number; opening: number; wind: number };
+  gusts: { zone: Zone; /** Unit vector the wind blows toward. */ dir: V3; /** Metres per second it drives whoever stands in the open. */ strength: number }[];
+  /** At the hip, where down becomes up: inside `zone` the player turns round and comes out at `to`. */
+  turn: {
+    zone: Zone; to: V3; yaw: number;
+    /** The level rolls the visible world itself, by `rolled`: the camera stays level, and the player stays where they stood (`to` and `yaw` are not used). */
+    world?: true;
+    /** Length of the roll. Default 3.6. */
+    seconds?: number;
+    /** Camera distance to ask for at the height of the roll. */
+    dist?: number;
+  };
+  /** Reaching this after the turn ends it. */
+  end: Zone;
+}
+export type GuardianSpec = CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+export type GuardianKind = GuardianSpec['kind'];
+
+declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
+
+/** What the camera would like, as a request. `roll` in radians; `look` a world point to favour. */
+export interface CameraHint { dist?: number; height?: number; fov?: number; roll?: number; look?: V3 }
+/** Beats for sound, effects and picture. `what` is listed per guardian in docs/GUARDIANS.md. */
+export interface GuardianEvent { id: string; kind: GuardianKind; what: string; p: V3; k?: number }
+
+/** All that a guardian may do to the world. Everything goes through here, so the sim can change underneath. */
+export interface Host {
+  readonly level: Level; readonly world: World; readonly player: Player; readonly time: number;
+  /** Where the player will respawn. A new object each time a checkpoint is taken. */
+  readonly checkpoint: V3;
+  /** Seeded, so every run replays exactly. */
+  rand(): number;
+  /** True only on the tick the button goes down. */
+  pressed(b: 'jump' | 'attack' | 'parry' | 'dodge' | 'interact'): boolean;
+  /** 0 silent to 1 loud: sprinting, landing, swinging. */
+  readonly noise: number;
+  /** On the tick the player's swing connects: where the blade is and how hard. Null otherwise. */
+  readonly blow: { p: V3; heavy: boolean } | null;
+  /** The solid the player stands on, climbs, or is mantling to. */
+  readonly support: Solid | null;
+  /** True within the first instants of a parry. */
+  readonly parrying: boolean;
+  hurt(dmg: number, from: V3 | null): void;
+  kill(): void;
+  /** Throw the player: breaks any hold. */
+  fling(vx: number, vy: number, vz: number): void;
+  /** Hold the player at a place, out of their own control, this tick. Call every tick; `release` ends it. */
+  seat(p: V3, yaw: number): void;
+  release(vx?: number, vy?: number, vz?: number): void;
+  /** Take hold of the climbable face the player looks at, within arm's reach. False if there is none. */
+  cling(): boolean;
+  /** Move the player elsewhere, still seated or standing. */
+  place(p: V3, yaw?: number): void;
+  /** Move a solid, taking along whoever stands on it or clings to it. */
+  move(s: Solid, c: V3, yaw?: number): void;
+  /** Call after adding to or removing from `solids`. `move` does it itself. */
+  rebuild(): void;
+  /** Ring telegraph, then the blow lands: hurts the player inside unless they dodge. */
+  strike(p: V3, r: number, dur: number, dmg: number): void;
+  flag(name: string): void;
+  has(name: string): boolean;
+  say(e: 'hint' | 'objective', text: string): void;
+  /** Tell the picture and the sound. */
+  cue(what: string, p: V3, k?: number): void;
+  addIre(d: number): void;
+}
+
+export interface Guardian {
+  readonly spec: GuardianSpec;
+  state: string;
+  /** Seconds in `state`. */
+  t: number;
+  won: boolean;
+  camera: CameraHint | null;
+  /** Its body as collision. Skin 'none': the rig draws it. Present even while it sleeps. */
+  solids: Solid[];
+  /** One tick, after the player has moved. Only called while awake, and not during cutscenes, hit-stop or death. */
+  tick(h: Host, inp: Input): void;
+  /** The player has just respawned at the level's checkpoint. Go back to a fair place, keeping what is honestly won. */
+  reset(h: Host): void;
+  /** Text for the interact button, when this guardian offers one here. */
+  prompt(h: Host): string | null;
+  /** Bot policy: how to win, by ordinary input. Reads only. Null hands control back to the route. `skill` 0..1; `n` counts ticks. */
+  advise(h: Host, skill: number, n: number): Input | null;
+  /** Numbers that must match when a replay is identical. */
+  hash(): number[];
+}

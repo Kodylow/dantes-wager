@@ -1,14 +1,14 @@
 import type { Level, Mood, Prop, RoutePoint, RouteMode, Solid, V3, Zone } from '../sim/types.ts';
 import { v } from '../sim/math.ts';
 
-type Opt = { climb?: boolean; skin?: string; yaw?: number; id?: string };
+type Opt = { climb?: boolean; skin?: string; hidden?: boolean; yaw?: number; id?: string };
 /** Level builder. Solids are described by their TOP surface, because that is what the player stands on. */
 export class Kit {
   solids: Solid[] = []; props: Prop[] = []; route: RoutePoint[] = [];
   private n = 0;
   /** Block with top at `top`, footprint w (x) by d (z), extending `h` downwards. */
   slab(x: number, top: number, z: number, w: number, d: number, h: number, o: Opt = {}): Solid {
-    const s: Solid = { id: o.id ?? `s${this.n++}`, c: v(x, top - h / 2, z), h: v(w / 2, h / 2, d / 2), yaw: o.yaw ?? 0, climb: o.climb, skin: o.skin ?? 'rock' };
+    const s: Solid = { id: o.id ?? `s${this.n++}`, c: v(x, top - h / 2, z), h: v(w / 2, h / 2, d / 2), yaw: o.yaw ?? 0, climb: o.climb, skin: o.skin ?? 'rock', hidden: o.hidden };
     this.solids.push(s); return s;
   }
   /** Climbable tower standing on `base`. */
