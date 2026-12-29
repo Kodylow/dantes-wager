@@ -36,6 +36,10 @@ describe('Geryon', { timeout: 60000 }, () => {
   it('is not won by sitting still, or by clinging on without a thought', () => {
     for (const parry of [false, true]) { const s = ride(g => g.state === 'fly'); while (s.time < 260) s.step({ ...NO_INPUT, parry }); expect(him(s).won, `parry ${parry}`).toBe(false); expect(s.deaths + him(s).lost).toBeGreaterThan(1); }
   });
+  it('lets hands that never open tire, and closes no wounds on the way', () => {
+    const s = ride(g => g.state === 'fly'), g = him(s); s.player.hp = 50; s.player.sinceHurt = 60; while (g.next === 0 && g.s < G.speed[0] * 3) s.step({ ...NO_INPUT }); expect(g.next).toBe(0); expect(s.player.hp).toBeLessThan(51);
+    const o = ride(q => q.state === 'fly'); let low = 0; while (him(o).state === 'fly' && o.time < 100) { o.step({ ...NO_INPUT, parry: true }); low = Math.max(low, him(o).held); } expect(him(o).state).toBe('lost'); expect(low).toBeGreaterThan(G.tire);
+  });
   it('after a death takes the rider up again at the last whole circle, and can still be won', () => {
     const s = ride(g => g.s > 176 * 2.4), g = him(s); expect(g.circle).toBe(2); expect(s.fired.has('geryon.circle2')).toBe(true); s.guardians.kill(); const b = new GuardianBot(s, EXPERT, 1); while (s.deaths && s.player.state === 'dead') s.step({ ...NO_INPUT });
     expect(g.state).toBe('fly'); expect(g.s / (Math.PI * 2 * 28)).toBeCloseTo(2, 1); expect(s.player.hp).toBe(100); expect(s.player.p.y).toBeLessThan(-30);
@@ -50,7 +54,7 @@ describe('Geryon', { timeout: 60000 }, () => {
     }
   });
   it('shows the truth for 1.2 s before the last moment to turn, and that moment is truly enough from the far side', () => {
-    for (let seed = 1; seed <= 20; seed++) { const s = ride(g => g.state === 'land', seed), w = him(s).warned; expect(w.length).toBe(9); expect(Math.min(...w)).toBeGreaterThanOrEqual(1.2); }
+    for (let seed = 1; seed <= 20; seed++) { const s = ride(g => g.state === 'land', seed), w = him(s).warned; expect(w.length).toBe(him(s).obstacles.filter(o => o.fork).length); expect(w.length).toBeGreaterThanOrEqual(9); expect(Math.min(...w)).toBeGreaterThanOrEqual(1.2); }
     for (const seed of [1, 2, 3, 4]) { const late = habit(seed, g => { const o = g.obstacles[g.next]; return g.eta(o.s) > G.commit ? o.fork!.lie : o.fork!.truth; }, true); expect(late.hurt, `seed ${seed}`).toBe(0); }
   });
   it('throws a rider who does not hold fast in the stoop, and takes them up at the last circle without a death', () => {

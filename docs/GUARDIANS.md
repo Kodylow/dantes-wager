@@ -91,6 +91,8 @@ Ten, by name (21.118–123). Three movements:
 | `ledge` | At the end of `path`, 6 × 6 m, with a drop beyond of 15 to 35 m |
 | `foot` | The floor of the next ditch, 10 to 30 m out from the ledge, with nothing between but sloping rock below the line |
 
+Leave the last 13 m or so before the bank open at the sides: a cliff beside it hides the bank until the player is on it.
+
 Checkpoints: put one on a trigger with `after: '<id>.betrayed'` and another with `after: '<id>.bank'`. If the player dies in the chase it starts again from the respawn, with a head start. Flags: `.betrayed`, `.grappled` (two fell in), `.bank`, `.won` (at `foot`).
 
 Falling into the pitch costs 35 health: Graffiacane hooks you out and throws you onward (22.34–36). Do not kill the player for it with `killY` or a trigger.
@@ -100,7 +102,7 @@ Cues: `awake` `form` `halt` `march` `gnash` `jab` `jeer` `growl` `signal` `horn`
 ### Geryon
 *"The face was as the face of a just man" (17.10). "His tail was wholly quivering in the void" (17.25).*
 
-Mount him where he lies on the brink (*interact*). Virgil sits behind you, against the tail. From then on he carries you down in circles and you only **lean**, left, right, up and down, and **hold fast** (*parry* held). Spurs of rock, falling water and rising fires stand in the way. Before each he looks toward one side. **His face lies; his tail points the true way.** Trusting the face costs you. Twice he stoops like the tired falcon (17.127–132): hold fast or lose your seat.
+Mount him where he lies on the brink (*interact*). Virgil sits behind you, against the tail. From then on he carries you down in circles and you only **lean**, left, right, up and down, and **hold fast** (*parry* held). Spurs of rock, falling water and rising fires stand in the way. Before each he looks toward one side. **His face lies; his tail points the true way.** Trusting the face costs you. Twice he stoops like the tired falcon (17.127–132): hold fast or lose your seat. Hold only then: hands that never let go tire after 7 s and the seat goes. Wounds do not close in the air, but each circle finished gives 35 health back.
 
 | Needs | |
 |---|---|
@@ -133,21 +135,19 @@ He never looks at you. The `dis` level builds all of him: body, collision and lo
 | `turn` | `zone` at the hip, reachable on the wall; `to`, the feet's place against the second wall, 0.42 m out from its face; `yaw`, facing that wall |
 | `turn.world` | Optional. The level rolls the visible world itself, following `rolled`. The camera stays level and the player stays where they stood; `to` and `yaw` are not used |
 | `turn.seconds`, `turn.dist` | Optional. Length of the roll, 3.6 if left out, and a camera distance to draw back to at its height |
+| `turn.hold` | Optional. The turn is a labour: it goes on only while *interact* is held ("Hold to turn round") and sinks back a third as fast when it is let go. At 0 the player is free. `rolled` goes up and down |
+| `turn.bar` | Optional. A box `{ c, h }`, or a list, solid until the turn is complete, and again if a death undoes it. It is not drawn |
 | `end` | Zone on solid ground where he is behind you |
 
 **Making the turn seamless** (without `turn.world`). The camera rolls about its own view axis, so build the second place as the first one turned half over about the horizontal line running into the wall at the hip. Then the picture before the change and the picture after it are the same picture.
 
-For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back to a checkpoint from before the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `turned`, `torn`. Flags: `.turned`, `.won`.
+For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back to a checkpoint from before the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `heave` and `sink` (with `hold`), `turned`, `torn`. Flags: `.turned`, `.won`.
 
-## For the integration thread
-Nothing in `src/sim/sim.ts` has to change for these to run: `GuardedSim` in `src/sim/guardians/index.ts` is `Sim` with the guardians joined on. Use it in place of `Sim`, or make the join yourself:
+## How it is joined
+Every `Sim` has `sim.guardians`; the bot, the picture and every tool know them, so a level only lists its `guardians`. What still matters to whoever changes the shared code:
 
-1. **sim.ts**: a field `guardians = new Guardians(this, seed)`; last thing in `step`, on every path out, `this.guardians.tick(inp)`; first thing in `prompt()`, `this.guardians.prompt() ??`. Add `guardians.hash()` to `hash()`.
-2. **bot.ts**: at the top of `think()`, `const g = s.guardians.advise(this.pr.skill, this.n); if (g) return g;` Also, when a guardian is won, move `i` to the nearest route point still ahead, as `GuardianBot` in `trial.ts` does, because he may have carried the player far.
-3. **game.ts**: `new GuardianRigs(scene, sim)` on load, `.update(sim, dt)` each frame, `.dispose()`, all from `src/render/guardians/index.ts`. After each sim step, pass every `sim.guardians.events` entry to `rigs.event`, to effects and to sound.
-4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. While `sim.guardians.riding` is true, the camera's yaw must follow the player's. Cast `dist` against the world like any other camera distance: it does not know about walls. Ignore `look` when the point is behind the player, or the camera tips at the ground.
+- **Events.** After each sim step, `sim.guardians.events` goes to `GuardianRigs.event`, to effects and to sound.
+- **Camera.** `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. While `sim.guardians.riding` is true, the camera's yaw must follow the player's. Cast `dist` against the world like any other camera distance: it does not know about walls. Ignore `look` when the point is behind the player, or the camera tips at the ground.
+- **Mercy.** From the third death blows hurt less, so a guardian must not be winnable by standing still and being hit. The tests try that.
 
-When moving solids arrive in `World`, only `Guardians.move` and `rebuild` need to change. `Host` in `types.ts` is everything a guardian may touch.
-
-## Trying one
-Each guardian has a small proving ground in `src/sim/guardians/arenas.ts`, which is also the reference for placing it. `node src/render/guardians/preview/shot.mjs <kind>` photographs it. `npx vitest run src/sim/guardians` has the bot win each one.
+`Host` in `src/sim/guardians/types.ts` is everything a guardian may touch.

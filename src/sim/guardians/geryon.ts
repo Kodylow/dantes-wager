@@ -17,6 +17,9 @@ export const G = {
   stoops: [[1.56, 1.84], [2.71, 2.97]] as [number, number][], stall: 1.35, stoopDrop: 0.29,
   /** Your seat, 0..1. It goes in a stoop unless you hold fast; blows shake it. */
   gripLoss: 0.62, gripBack: 0.55, gripHeld: 1.1, gripHit: 0.38, gripHitHeld: 0.12,
+  /** Hands tire: after this long without letting go, the grip drains (per second) until you rest them. */
+  /** Taken up again a little before the circle's end, so that the next signs can be read. */ reseatBack: 5,
+  tire: 7, tireLoss: 0.12, rest: 4,
   mount: 1.3, back: 3, shove: 6.6, backOff: 9, join: 2.6, fall: 1.25, settle: 1, slow: 2.4,
   /** Seconds before a fork: when the signs begin, when a lying tail turns true, the last moment a turn still works, when the false way breaks. */
   sign: 4, sign1: 4.6, flick: 3.1, commit: 1.5, reveal: 0.45,
@@ -67,6 +70,8 @@ export class Geryon extends Being<GeryonSpec> {
   x = 0; y = 0; dx = 0; dy = 0; leanX = 0; leanY = 0;
   /** Your seat. At 0 you fall. */
   grip = 1; holding = false;
+  /** Seconds the hands have been clenched. */
+  held = 0;
   /** Circles completed since mounting. */
   circle = 0; lost = 0;
   /** 0..1: the stall before a stoop, then the stoop itself. */
@@ -115,6 +120,8 @@ export class Geryon extends Being<GeryonSpec> {
     fork(3.2, ALL, 'fire', { flick: true, lead: 4.3 }); add(3.33, { cols: [fire(-3.4, 2.4)], rock: [[18, 3.4, 5, 4.5, 3, 1.1]], dmg: G.fireDmg });
     fork(3.56, ALL, 'fire', { shadow: true, lead: 4.3 }); fork(3.84, ALL, 'fire', { flick: true, lead: 4.3 });
     fork(4.2, ALL, 'fire', { shadow: true, flick: true, lead: 4.6 }); if (this.spiral > 4.42 * tau) add(4.35, { rock: SPUR });
+    // Only a long spiral reaches these.
+    fork(4.66, ALL, 'fire', { flick: true, lead: 4.3 }); fork(4.96, ALL, 'fire', { shadow: true, lead: 4.3 }); fork(5.26, ALL, 'fire', { flick: true, lead: 4.3 });
   }
   /** Truth and lie are drawn afresh for each attempt: nothing here can be learned by heart. */
   private deal(h: Host) { for (const o of this.obstacles) if (o.fork && !o.passed) { const f = o.fork, pick = (w: Way[]) => w[Math.min(w.length - 1, Math.floor(h.rand() * w.length))]; f.truth = pick(f.ways); f.lie = pick(f.ways.filter(w => w !== f.truth)); } }
@@ -214,9 +221,9 @@ export class Geryon extends Being<GeryonSpec> {
       case 'won': if (this.t > G.settle && this.t < 9) { if (this.t - DT <= G.settle) h.cue('away', this.spine(0)); this.s += (4 + (this.t - G.settle) ** 2 * 30) * DT; this.keep(); } this.face.x *= 0.95; this.face.y *= 0.95; this.sting.x *= 0.95; this.sting.y *= 0.95; break;
     }
   }
-  private begin(s: number) { this.s = s; this.x = this.y = this.dx = this.dy = this.leanX = this.leanY = 0; this.grip = 1; this.stall = this.stoop = this.hidden = this.strike = 0; this.face = v(); this.sting = v(); this.log = [{ s: s - 60, x: 0, y: 0 }, { s, x: 0, y: 0 }]; this.next = this.obstacles.findIndex(o => o.s > s); if (this.next < 0) this.next = this.obstacles.length; this.obstacles.forEach((o, i) => { o.passed = i < this.next; }); this.trueFor = 0; this.v = G.speed[Math.min(4, this.circle)]; this.jolt = 9; }
+  private begin(s: number) { this.s = s; this.x = this.y = this.dx = this.dy = this.leanX = this.leanY = 0; this.grip = 1; this.held = 0; this.stall = this.stoop = this.hidden = this.strike = 0; this.face = v(); this.sting = v(); this.log = [{ s: s - 60, x: 0, y: 0 }, { s, x: 0, y: 0 }]; this.next = this.obstacles.findIndex(o => o.s > s); if (this.next < 0) this.next = this.obstacles.length; this.obstacles.forEach((o, i) => { o.passed = i < this.next; }); this.trueFor = 0; this.v = G.speed[Math.min(4, this.circle)]; this.jolt = 9; }
   /** Back upon his shoulders, where the last whole circle closed. */
-  private seatAt(h: Host) { this.begin(this.circle * Math.PI * 2 * this.spec.radius); this.afloat = 1; this.deal(h); h.seat(this.seat(), this.look); }
+  private seatAt(h: Host) { this.begin(Math.max(0, this.circle * Math.PI * 2 * this.spec.radius - G.reseatBack)); this.afloat = 1; this.deal(h); h.seat(this.seat(), this.look); }
   private lean(inp: Input, k: number) {
     // Stick into his own frame: right is outward, forward is up.
     const y = this.look, f = fwd(y), m = Math.max(1, Math.hypot(inp.mx, inp.mz)), ix = (inp.mx * Math.cos(y) - inp.mz * Math.sin(y)) / m * k, iy = (inp.mx * f.x + inp.mz * f.z) / m * k;
@@ -227,6 +234,8 @@ export class Geryon extends Being<GeryonSpec> {
   private keep() { this.log.push({ s: this.s, x: this.x, y: this.y }); while (this.log.length > 2 && this.log[1].s < this.s - 34) this.log.shift(); }
   private fly(h: Host, inp: Input) {
     const tau = Math.PI * 2 * this.spec.radius, turn = this.s / tau, P = h.player; this.afloat = Math.min(1, this.afloat + DT / G.join); this.holding = inp.parry;
+    // Wounds do not close in this wind; only a circle finished gives breath back.
+    P.sinceHurt = Math.min(P.sinceHurt, 3);
     // Pace. Before each stoop he hangs, weary; then he drops.
     const i = G.stoops.findIndex(([a, b]) => { const lead = (a - turn) * tau; return lead < G.hang * G.stall && turn < b; }), st = i < 0 ? null : G.stoops[i]; let want: number = G.speed[Math.min(4, Math.floor(turn + 1e-6))], ease = 1.6;
     const inStoop = !!st && turn >= st[0], hanging = !!st && !inStoop;
@@ -236,7 +245,9 @@ export class Geryon extends Being<GeryonSpec> {
     this.stall += ((hanging ? 1 : 0) - this.stall) * DT * 5; this.stoop += ((inStoop && turn < st![1] - 0.03 ? 1 : 0) - this.stoop) * DT * 4; if (!inStoop && this.stoop < 0.02) this.stoop = 0;
     this.v += (want - this.v) * DT * ease;
     // Seat.
-    const was = this.grip; if (inStoop && !this.holding) this.grip -= G.gripLoss * DT * clamp(this.stoop * 1.4, 0, 1); else this.grip = Math.min(1, this.grip + (this.holding ? G.gripHeld : G.gripBack) * DT);
+    this.held = this.holding ? this.held + DT : Math.max(0, this.held - G.rest * DT); const was = this.grip, tired = this.held > G.tire;
+    if (tired && !this.weary) { this.weary = true; h.say('hint', 'Your hands tire. Let go, and hold only when he stoops'); }
+    if (tired) this.grip -= G.tireLoss * DT; else if (inStoop && !this.holding) this.grip -= G.gripLoss * DT * clamp(this.stoop * 1.4, 0, 1); else this.grip = Math.min(1, this.grip + (this.holding ? G.gripHeld : G.gripBack) * DT);
     if (this.grip < 0.5 && was >= 0.5) h.cue('slip', P.p);
     this.lean(inp, this.holding ? G.holdLean : 1);
     const s0 = this.s; this.s += this.v * DT; this.keep(); this.signs(h);
@@ -258,7 +269,7 @@ export class Geryon extends Being<GeryonSpec> {
     h.seat(this.seat(), this.look); this.film(1);
     if (this.s >= this.spiral) { this.to('land'); h.cue('landing', P.p); }
   }
-  private strikeAt = 0;
+  private strikeAt = 0; private weary = false;
   /** Face and tail. The lie is slow and mild; the truth, when it turns, cracks like a whip. */
   private signs(h: Host) {
     const o = this.signing, f = o?.fork, left = o ? this.eta(o.s) : 0, lying = !!f && f.flick && left > G.flick, F = f ? WAY[f.lie] : v(), S = f ? lying ? WAY[f.lie] : WAY[f.truth] : v();
@@ -304,5 +315,5 @@ export class Geryon extends Being<GeryonSpec> {
     const ex = clamp((tx - this.x) * 0.9 - this.dx * 0.28, -1, 1), ey = clamp((ty - this.y) * 1.1 - this.dy * 0.28, -1, 1), y = this.look, f = fwd(y), wob = slow * 0.25 * Math.sin(n * 0.05);
     inp.mx = Math.cos(y) * (ex + wob) + f.x * ey; inp.mz = -Math.sin(y) * (ex + wob) + f.z * ey; return inp;
   }
-  override hash() { return [this.s, this.v, this.x, this.y, this.grip, this.circle, this.lost, this.next, this.sting.x, this.sting.y]; }
+  override hash() { return [this.s, this.v, this.x, this.y, this.grip, this.held, this.circle, this.lost, this.next, this.sting.x, this.sting.y]; }
 }
