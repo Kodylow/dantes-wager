@@ -1,6 +1,6 @@
 import type { V3 } from '../sim/types.ts';
 import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
-import { ALBERIGO, ANTAEUS, BOCCA, BRIAREUS, BROTHERS, EPHIALTES, HOLE, LAKE as L, local, MEW, PALM, polar, SET_DOWN } from '../levels/cocytus/plan.ts';
+import { ALBERIGO, ANTAEUS, BOCCA, BRANCA, BRIAREUS, FALL, BROTHERS, EPHIALTES, HOLE, LAKE as L, local, MEW, PALM, polar, SET_DOWN } from '../levels/cocytus/plan.ts';
 
 const at = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const say = (who: string, c: number, a: number, b: number, text: string): Line => ({ who, text, ref: [c, a, b] });
@@ -98,7 +98,7 @@ const wall = M(0, 1.5, -3);
 const ugolino: Scene = {
   id: 'cocytus-ugolino', canto: 'Cantos XXXII–XXXIII', teach: { point: 'He asks for tears and gets silence. He was betrayed, and he was a traitor; his children were neither. Notice that they spoke to him, and he never answered.', source: 'Inferno 33.1–90' },
   shots: [
-    shot(8, ice(HOLE.a - 7, HOLE.r + 1.6, 1.9), ice(HOLE.a - 6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', ice(HOLE.a - 2.4, HOLE.r - 1.7), h0), cast('virgil', ice(HOLE.a - 3.6, HOLE.r - 2.6), h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
+    shot(8, ice(HOLE.a - 5.2, HOLE.r + 1.6, 1.9), ice(HOLE.a - 4.6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', ice(HOLE.a - 2.4, HOLE.r - 1.7), h0), cast('virgil', ice(HOLE.a - 3.6, HOLE.r - 2.6), h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
     shot(8, ice(HOLE.a - 1.9, HOLE.r + 1.5, 1.5), ice(HOLE.a - 1.6, HOLE.r + 1.4, 1.35), h0, h0, { fov: 32, line: say('Ugolino', 33, 4, 6, 'Thou wilt that I renew The desperate grief, which wrings my heart already To think of only, ere I speak of it;') }),
     shot(7, ice(HOLE.a - 1.2, HOLE.r - 2, 0.7), ice(HOLE.a - 1, HOLE.r - 1.8, 0.75), h0, h0, { fov: 32, line: say('Ugolino', 33, 13, 14, 'Thou hast to know I was Count Ugolino, And this one was Ruggieri the Archbishop;') }),
     shot(8, M(0.7, 1.2, 2.3), M(0.4, 1.4, 1.7), M(0, 3.9, -3), M(0, 4.1, -3), { film: { cut: 'dip' }, fov: 44, line: say('Ugolino', 33, 22, 23, 'A narrow perforation in the mew, Which bears because of me the title of Famine,') }),
@@ -111,6 +111,18 @@ const ugolino: Scene = {
     shot(7, M(0, 2.6, 2.2), M(0, 2.8, 2.3), M(0, 0, -1), M(0, 0, -1), { film: { cut: 'dip' }, fov: 48, line: say('Ugolino', 33, 74, 74, 'And three days called them after they were dead;') }),
     shot(7, M(0, 1.2, 2.5), M(0, 1.2, 2.45), M(0, 3.9, -3), M(0, 3.9, -3), { fov: 40, line: say('Ugolino', 33, 75, 75, 'Then hunger did what sorrow could not do.') }),
     shot(6, ice(HOLE.a + 9, HOLE.r + 5, 2.6), ice(HOLE.a + 11, HOLE.r + 5.6, 3.2), h0, h0, { film: { cut: 'dip' }, fov: 34, cast: [cast('dante', hD, h0), cast('virgil', hV, h0)] }),
+  ],
+};
+
+// --- Branca d'Oria, for those who push the wrong shard over ---
+const q0 = ice(BRANCA.a, BRANCA.r + 1.2, FALL.top + 0.2), qD = ice(BRANCA.a - 0.7, BRANCA.r - 1.3, FALL.top), qV = ice(BRANCA.a + 1, BRANCA.r - 2.2, FALL.top);
+const branca: Scene = {
+  id: 'cocytus-branca', canto: 'Canto XXXIII', teach: { point: 'His body still walks about in Genoa. Treachery can empty a man before he dies, and nobody at his table would know.', source: 'Inferno 33.124–147' },
+  shots: [
+    // From low beside the way they came: two living men and one who is only thought to be.
+    shot(8, ice(BRANCA.a - 1.7, BRANCA.r - 2.6, FALL.top + 0.9), ice(BRANCA.a - 1.5, BRANCA.r - 2.2, FALL.top + 0.8), ice(BRANCA.a + 0.3, BRANCA.r, FALL.top + 0.9), ice(BRANCA.a + 0.3, BRANCA.r, FALL.top + 0.8), { fov: 46, cast: [cast('dante', qD, q0, 'kneel'), cast('virgil', qV, q0)], line: say('Alberigo', 33, 134, 135, 'And still perchance above appears the body Of yonder shade, that winters here behind me.') }),
+    // Over his shoulder, out to the lake: what he looks at while someone else wears his clothes.
+    shot(8, ice(BRANCA.a + 0.7, BRANCA.r + 2.6, FALL.top + 0.9), ice(BRANCA.a + 0.45, BRANCA.r + 2.9, FALL.top + 1), ice(BRANCA.a - 0.3, BRANCA.r - 4, FALL.top + 0.7), ice(BRANCA.a - 0.3, BRANCA.r - 4, FALL.top + 0.7), { fov: 40, cast: [cast('dante', qD, q0, 'kneel')], line: say('Dante', 33, 140, 141, 'For Branca d’ Oria is not dead as yet, And eats, and drinks, and sleeps, and puts on clothes.') }),
   ],
 };
 
@@ -136,5 +148,5 @@ const unkept: Scene = {
     shot(7, ice(ALBERIGO.a + 6, ALBERIGO.r + 3, 1.2), ice(ALBERIGO.a + 6.6, ALBERIGO.r + 3.4, 1.4), ice(ALBERIGO.a - 8, ALBERIGO.r - 3, 1.4), ice(ALBERIGO.a - 12, ALBERIGO.r - 5, 1.6), { fov: 38, cast: [cast('dante', fD, mid, 'stand', ice(ALBERIGO.a - 9, ALBERIGO.r - 4)), cast('virgil', ice(ALBERIGO.a - 9, ALBERIGO.r - 2), mid, 'stand', ice(ALBERIGO.a - 14, ALBERIGO.r - 6))], line: say('Dante', 33, 150, 150, 'And to be rude to him was courtesy.') }),
   ],
 };
-const scenes: Scene[] = [towers, nimrod, briareus, antaeus, mast, brothers, bocca, ugolino, alberigo, unkept];
+const scenes: Scene[] = [towers, nimrod, briareus, antaeus, mast, brothers, bocca, ugolino, branca, alberigo, unkept];
 export default scenes;

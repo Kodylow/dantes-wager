@@ -1,7 +1,7 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
 import { Group, Matrix4, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import { float, length, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, vertexColor, vec3, vec4 } from 'three/tsl';
-import { H, LIP, THICK, looks, ORBIT, ORGAN, pipe, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
+import { DOWN, H, LIP, THICK, looks, ORBIT, ORGAN, pipe, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 import { open } from './view.ts';
 import type { Tick } from '../types.ts';
@@ -28,12 +28,12 @@ const ARCHES = [0, 0, 2, 1, 4, 5, 3, 1];
 
 export function castle(rand: Rand) {
   let back = new Mass(), face = new Mass(), bronze = new Mass(), lamp = new Mass(), round = new Mass(); const turning: { id: string; x: number; y: number; z: number; flat: Mass; lamp: Mass; round: Mass }[] = [];
-  const near = (i: number, a: number) => Math.abs(((a - GATES[i]) % 360 + 540) % 360 - 180) < (i === 1 ? 20 : 13) || i === 7 && Math.abs((a + 540) % 360 - 180) < 13; // and the balcony
+  const near = (i: number, a: number) => Math.abs(((a - GATES[i]) % 360 + 540) % 360 - 180) < (i === 1 ? 20 : 13) || i < 6 && Math.abs((a - DOWN + 540) % 360 - 180) < 8.5 || i === 7 && ((a + 13) % 360 + 360) % 360 < 58; // and the lookout, with the stones up to it
   const G = PORTALS.filter(p => p[0] !== 3);
   /** Bearing at which each wall is actually crossed. */
   const GATES: number[] = [0, 0, 0, 135, 0, 0, 0, 0]; for (const [n, a, r, t] of G) GATES[n] = a + Math.atan2(t, r) * 180 / Math.PI;
   for (const l of looks) {
-    if (l.style !== 'bead' && l.style !== 'false' && l.style !== 'ray' && l.style !== 'balcony' && (l.style !== 'planet' || l.s.id === 'planet0')) { draw(l); continue; }
+    if (l.style !== 'bead' && l.style !== 'false' && !['ray', 'heaven', 'pan', 'raised', 'dark', 'bench', 'voice', 'lid', 'last'].includes(l.style) && (l.style !== 'planet' || l.s.id === 'planet0')) { draw(l); continue; }
     // What moves, falls or appears: each is a small mesh of its own.
     const kept = [back, face, bronze, lamp, round] as const, flat = new Mass(); back = face = bronze = flat; lamp = new Mass(); round = new Mass(); draw(l); turning.push({ id: l.s.id, ...l.s.c, flat, lamp, round }); [back, face, bronze, lamp, round] = kept;
   }
@@ -100,6 +100,27 @@ export function castle(rand: Rand) {
       }
       case 'bead': { round.at(s.c.x, s.c.y, s.c.z, s.yaw); round.lathe(0, 0, [[0, -hy - 1.5], [hx * 0.55, -hy - 1.2], [hx * 0.94, -hy - 0.3], [hx * 1.06, top - 0.55], [hx * 0.98, top - 0.12], [hx * 0.7, top - 0.02]], 26, i => shade(rgb(0x6d2f22), 0.8 + (i % 2) * 0.25)); face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - 0.09, 0, hx, 0.09, hz, BRONZE); paving(shade(PALE, 0.9), 1.5); break; }
       case 'solid': { core(shade(PALE, 0.3)); sides(w => { face.box(0, 0, 0, w / 2 - 0.02, hy - 0.02, 0.05, shade(PALE, 0.8), 'z'); if (hy > 0.4) face.box(0, top - 0.5, 0.06, w / 2 - 0.12, 0.03, 0.012, shade(BRONZE, 1.2)); }); lip(shade(PALE, 1), 0.07, 0.06); paving(PALE, 1.7); break; }
+      case 'cap': { // a stone laid over the mouth of a pipe
+        const tall = hy > 0.5; if (tall) { core(shade(BRONZE, 0.3)); sides(w => { for (let x = -w / 2 + 0.22; x < w / 2; x += 0.44) face.box(x, 0, 0.03, 0.17, hy - 0.2, 0.05, shade(BRONZE, 0.8 + rand() * 0.3), 'zx'); }); holds(PALE); }
+        face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - 0.2, 0, hx + 0.03, 0.2, hz + 0.03, shade(PALE, 0.75)); paving(shade(PALE, 0.95), 1.4); break;
+      }
+      case 'under': core(); sides(w => face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, 1.7, 0.9, rand, shade(STONE, 0.8))); holds(PALE); lip(shade(PALE, 0.7)); paving(shade(STONE, 0.9)); break;
+      case 'lid': { const c = shade(PALE, 0.95); core(shade(c, 0.3)); sides(w => face.box(0, 0, 0, w / 2 - 0.02, hy - 0.02, 0.05, c, 'z')); paving(c, 1.3); for (let i = 0; i < 9; i++) { const q = rand() * 6.28, d = rand() * hx * 0.7; face.at(s.c.x, s.c.y - hy, s.c.z, q); face.box(d, -0.15, 0, 0.3, 0.2 + rand() * 0.3, 0.3, shade(ASH, 0.9)); } break; }
+      case 'bench': { const c = shade(STONE, 1.1); core(shade(c, 0.4)); sides(w => { face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, 1.5, 0.7, rand, c); }); lip(shade(PALE, 0.9), 0.12, 0.13); paving(shade(PALE, 0.9), 1.5); break; }
+      case 'voice': { core(shade(BRONZE, 0.3)); sides(w => { for (let x = -w / 2 + 0.3; x < w / 2; x += 0.6) face.box(x, 0, 0.04, 0.24, hy - 0.08, 0.06, shade(BRONZE, 0.9 + rand() * 0.3), 'z'); }); lip(BRONZE, 0.08, 0.1); paving(shade(PALE, 0.95), 1.6); const B = bronze.at(s.c.x, s.c.y, s.c.z, s.yaw); for (const x of [-1, 1]) for (const z of [-1, 1]) B.tube([[x * (hx - 0.3), -hy - 5.5, z * (hz - 0.3)], [x * (hx - 0.3), -hy, z * (hz - 0.3)]], 0.12, 0.12, 6, BRONZE); break; }
+      case 'dais': {
+        core(); sides(w => { face.ashlar(-w / 2, w / 2, -hy, top - 0.7, 0, 1.7, 0.85, rand, shade(PALE, 0.8)); for (let x = -w / 2 + 0.35; x < w / 2; x += 0.7) face.box(x, top - 0.95, 0.08, 0.16, 0.18, 0.1, shade(PALE, 0.7), 'z'); });
+        lip(shade(PALE, 1.05), 0.22, 0.22); lip(shade(PALE, 0.8), 0.1, 0.5); paving(PALE, 1.25); break;
+      }
+      case 'raised': { // new-cut and clean, where all the rest is worn
+        core(shade(PALE, 0.4)); sides(w => { face.box(0, 0, 0, w / 2 - 0.03, hy - 0.03, 0.05, shade(PALE, 1.1), 'z'); for (let y = top - 0.6; y > -hy + 0.4; y -= 2.4) face.box(0, y, 0.06, w / 2 - 0.3, 0.04, 0.02, BRONZE); }); lip(BRONZE, 0.06, 0.09); paving(shade(PALE, 1.1), 1.5); break;
+      }
+      case 'heaven': case 'dark': { // the lower half of a little sphere, floored across. The ones that sink have gone out, but for a thread of light round the rim
+        const out = style === 'dark'; if (out) { lamp.at(s.c.x, s.c.y, s.c.z, s.yaw); for (const z of [-1, 1]) { lamp.box(0, top - 0.08, z * (hz + 0.02), hx, 0.03, 0.03, [0.3, 0.17, 0.07]); lamp.box(z * (hx + 0.02), top - 0.08, 0, 0.03, 0.03, hz, [0.3, 0.17, 0.07]); } }
+        const B = bronze.at(s.c.x, s.c.y, s.c.z, s.yaw), q = hx * 1.12, P: [number, number][] = []; for (let j = 0; j <= 8; j++) { const a = -Math.PI / 2 + j / 8 * Math.PI / 2; P.push([Math.cos(a) * q, top - 0.06 + Math.sin(a) * q * 0.95]); } round.at(s.c.x, s.c.y, s.c.z, s.yaw); round.lathe(0, 0, P, 24, i => shade(rgb(out ? 0x2a2a30 : 0x3b4c78), 0.7 + (i % 2) * 0.35));
+        for (const e of [0, 1]) { const pts: number[][] = []; for (let j = 0; j <= 24; j++) { const a = j / 24 * Math.PI, x = Math.cos(a) * q * 1.03, y = top - Math.sin(a) * q; pts.push(e ? [x, y, 0] : [0, y, x]); } B.tube(pts, 0.07, 0.07, 5, BRONZE); } face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - 0.1, 0, hx, 0.1, hz, BRONZE); paving(shade(PALE, out ? 0.7 : 1), 1.2); break;
+      }
+      case 'pan': { const B = bronze.at(s.c.x, s.c.y, s.c.z, s.yaw); B.lathe(0, 0, [[0, -hy - 0.55], [hx * 0.7, -hy - 0.3], [hx * 1.25, top - 0.15], [hx * 1.25, top]], 22, BRONZE); for (const x of [-1, 1]) for (const z of [-1, 1]) B.tube([[x * hx * 0.95, top, z * hz * 0.95], [x * hx * 0.5, top + 3, z * hz * 0.5], [0, top + 5, 0], [0, top + 11, 0]], 0.035, 0.035, 4, BRONZE); face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - 0.06, 0, hx, 0.06, hz, shade(BRONZE, 0.8)); paving(shade(PALE, 0.75), 1.4); break; }
       case 'step': { const c = ring === 7 ? shade(PALE, 0.95) : shade(STONE, 1.05); core(shade(c, 0.4)); sides(w => face.ashlar(-w / 2, w / 2, -hy, top - 0.1, 0, 1.6, 0.7, rand, c)); lip(shade(PALE, 0.8), 0.07, 0.07); paving(c, 1.6); break; }
       case 'low': {
         // A fallen column drum, lying where it rolled.
@@ -136,7 +157,7 @@ export function castle(rand: Rand) {
       case 'prism': {
         core(shade(PALE, 0.3)); sides(w => { face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, w, 1.5, rand, shade(PALE, 0.85)); }); if (hy > 0) holds(shade(PALE, 1.1)); lip(BRONZE, 0.08, 0.1); paving(PALE, 1.3); break;
       }
-      case 'ray': { // a line, as near to having no breadth as stone can be, with a bright edge down each side
+      case 'ray': case 'last': { // a line, as near to having no breadth as stone can be, with a bright edge down each side
         face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, 0, 0, hx - 0.09, hy, hz, shade(PALE, 0.95)); lamp.at(s.c.x, s.c.y, s.c.z, s.yaw); for (const q of [-1, 1]) lamp.box(q * (hx - 0.045), 0.01, 0, 0.045, hy + 0.01, hz, [0.34, 0.24, 0.12]); break;
       }
       case 'pipe': {

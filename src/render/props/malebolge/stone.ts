@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, type Material } from
 import type { Solid } from '../../../sim/types.ts';
 import type { PropSet, Tick } from '../types.ts';
 import { CLIFFS, ENDS, PLAIN, STONES } from '../../../levels/malebolge/dress-stone.ts';
-import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, PITCH_Y } from '../../../levels/malebolge/layout.ts';
+import { DIKE, DITCH, ditch, FILTH_Y, FIRST, lieId, LIES, STOLEN, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 import { DANTE, FATE, lieMaterial, SENSE, sinkMaterial, stoneMaterial } from './stone-mat.ts';
 import { cliff } from './stone-cliff.ts';
@@ -112,6 +112,8 @@ export const stone: PropSet = {
     const lies = LIES.filter(l => !PLAIN.has(`${l[0]},${l[2]}`)), dull = LIES.filter(l => PLAIN.has(`${l[0]},${l[2]}`)), sure = STONES.filter(fair);
     if (lies.length) { const m = new Mesh(even(lies.map(l => [...l, 2.3]), true), lieMaterial()); m.userData.tick = watch; g.add(m); }           // it casts no shadow, which is the other tell
     if (dull.length) g.add(plain(dull));
+    // Stones the thieves move: cut like the lie that shares their place, so that nothing changes to the eye.
+    for (const [id, x, top, z, w, d] of STOLEN) { const m = plain([[x, top, z, w, d]], false); m.userData.tick = (_t: number, _dt: number, sim: Parameters<Tick>[2]) => { m.visible = !sim.hidden.has(id); }; g.add(m); }
     if (sure.length) { const m = new Mesh(even(sure.map(s => [s.c.x, s.c.y + s.h.y, s.c.z, s.h.x * 2, s.h.z * 2, s.h.y * 2])), lieMaterial(true)); m.castShadow = m.receiveShadow = true; g.add(m); }
         return g;
   },
@@ -132,17 +134,17 @@ function strip(n: number, y: number) {
 }
 const watch: Tick = (_t, dt, sim) => {
   DANTE.value.set(sim.player.p.x, sim.player.p.y, sim.player.p.z); SENSE.value += ((sim.sensing ? 1 : 0) - SENSE.value) * Math.min(1, dt * 6);
-  LIES.forEach(([x, , z], i) => { const id = lieId(x, z), f = FATE[i]; f.x = sim.crumbling.get(id) ?? (sim.hidden.has(id) ? 1 : 0); if (sim.hidden.has(id)) { f.y += dt / 0.9; f.z = Math.max(0, 1 - Math.max(0, f.y - 0.45) / 0.55); } else { f.y = 0; f.z = Math.min(1, f.z + dt * 2.5); } });
+  LIES.forEach(([x, , z], i) => { const id = lieId(x, z), f = FATE[i]; if (!sim.isOn(id)) { f.set(0, 0, 0, 0); return; } f.x = sim.crumbling.get(id) ?? (sim.hidden.has(id) ? 1 : 0); if (sim.hidden.has(id)) { f.y += dt / 0.9; f.z = Math.max(0, 1 - Math.max(0, f.y - 0.45) / 0.55); } else { f.y = 0; f.z = Math.min(1, f.z + dt * 2.5); } });
 };
 /** Tags every vertex with its lie: where it stands, and which it is. */
 function tag(g: BufferGeometry, at: number[][]) {
   g.setAttribute('mid', new BufferAttribute(new Float32Array(at.flatMap(l => [l[0], l[1], l[2]])), 3)); g.setAttribute('lie', new BufferAttribute(new Float32Array(at.map(l => LIES.findIndex(q => q[0] === l[0] && q[2] === l[2]))), 1)); g.computeBoundingSphere(); g.boundingSphere!.radius += 14; return g;
 }
 /** False stone cut exactly like the true, chips and rubble and all. */
-function plain(list: number[][]) {
+function plain(list: number[][], lie = true) {
   const o = new Soup(), at: number[][] = [];
-  list.forEach(([x, top, z, w, d], i) => { carve(o, o, { id: 'lie', c: { x, y: top - 7, z }, h: { x: w / 2, y: 7, z: d / 2 }, yaw: 0, skin: 'rock' }, 700 + i, []); while (at.length < o.n) at.push([x, top, z]); });
-  const g = tag(o.build(), at); const m = new Mesh(g, stoneMaterial(true)); m.receiveShadow = true; m.userData.tick = watch; return m;
+  list.forEach(([x, top, z, w, d], i) => { carve(o, o, { id: 'lie', c: { x, y: top - 7, z }, h: { x: w / 2, y: 7, z: d / 2 }, yaw: 0, skin: 'rock' }, 700 + Math.round(Math.abs(x * 7 + z)), []); while (at.length < o.n) at.push([x, top, z]); });
+  const g = lie ? tag(o.build(), at) : o.build(), m = new Mesh(g, stoneMaterial(lie)); m.receiveShadow = true; if (lie) m.userData.tick = watch; return m;
 }
 /** Chamfered, seamless, symmetrical blocks: [x, top, z, width, depth, height]. */
 function even(list: number[][], lie = false) {
