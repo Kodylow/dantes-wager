@@ -3,7 +3,7 @@ import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fr
 
 /** Shared dials turned by the story. */
 export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };
-const SEA = 110;
+const SEA = 150;
 
 /** Vertex-coloured matter: grain, damp near the waterline, and broken normals so that nothing reads as a clean box. */
 function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1, bump = 1) {

@@ -50,14 +50,20 @@ export function fleet(r: () => number, cue: Cue): Group {
 
   // The one who sings, sunk to the chest in the bilge of a bow.
   const { x: sx, y: sy, z: sz } = PLACE.bow, singer = new Mesh(shade(2), bodyMat); singer.position.set(sx + 0.8, sy - 0.35, sz + 1.4); singer.rotation.y = 0.5; singer.castShadow = true; g.add(singer);
+  // The chain across the channel, from the windlass on the wreck to the hulk on the other side.
+  const far = new Group(), c2 = new Soup(), w = new Soup(), W = V(10.6, 3.1, -339.4); hang(c2, W, V(27.6, 4.2, -339.6), 1.5); const shut = new Mesh(c2.geometry(), ironMat); shut.castShadow = true;
+  for (const s of [-1, 1]) w.box(ID, W.x - 0.6, 2.9, W.z + s * 0.75, 0.5, 0.7, 0.1, 0x77727b, 0.9); w.bar(V(W.x - 0.6, 3.1, W.z - 0.9), V(W.x - 0.6, 3.1, W.z + 0.9), 0.3, 0.3, 0x8d8790, 0.9, 8); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; w.bar(V(W.x - 0.6, 3.1, W.z + 1), V(W.x - 0.6 + Math.cos(a) * 0.9, 3.1 + Math.sin(a) * 0.9, W.z + 1), 0.05, 0.05, 0x8d8790, 1, 4); }
+  const winch = new Mesh(w.geometry(), ironMat), lit = flame(1.4); winch.castShadow = true; lit.position.set(W.x - 2.2, 2.3, W.z); far.add(shut, winch, lit); let slack = 0;
   const between = blender(), first = deck[0], last = deck[deck.length - 1];
-  g.userData.tick = ((time, dt, sim) => {
-    const k = between(dt, sim); g.visible = Math.abs(cue.z + 170) < 150; if (!g.visible) return;
+  const root = new Group(); root.add(g, far);
+  root.userData.tick = ((time, dt, sim) => {
+    const k = between(dt, sim); far.visible = Math.abs(cue.z + 330) < 150; slack = sim.fired.has('letgo') ? slack + dt : 0; shut.visible = slack < 1.2; shut.position.y = -6 * slack * slack; lit.visible = slack === 0;
+    g.visible = Math.abs(cue.z + 170) < 150; if (!g.visible) return;
     const y = (id: string) => { const m = sim.moverOf(id)!; return m.prev.y + (m.c.y - m.prev.y) * k; }, a = y(first.id) + first.h.y, z = y(last.id) + last.h.y, sway = Math.sin(time * 0.7) * 0.004;
     singer.position.y = sy - 0.35 + Math.sin(time * 0.9) * 0.05; singer.rotation.x = 0.12 + Math.sin(time * 0.9) * 0.06;
     ship.position.y = (a + z) / 2; ship.rotation.x = Math.atan2(z - a, first.c.z - last.c.z) + sway;
     for (const s of stones) s.o.position.y = y(s.id) - s.home;
     for (const c of chains) { if (sim.fired.has(c.id)) c.fall += dt; else c.fall = 0; c.m.visible = c.fall < 1.2; c.f.visible = c.fall === 0; c.m.position.y = -6 * c.fall * c.fall; }
   }) satisfies Tick;
-  return g;
+  return root;
 }

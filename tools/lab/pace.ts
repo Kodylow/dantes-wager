@@ -17,7 +17,7 @@ export function quiet(r: Run): Quiet {
   return q;
 }
 export function pace(l: Level, runs: Run[]): Pace {
-  const of = (k: string) => runs.filter(r => r.kind === k && r.ok), who = (f: (rs: Run[], k: string) => number): Who => ({ expert: f(of('expert'), 'expert'), novice: f(of('novice'), 'novice') });
+  const of = (k: string) => runs.filter(r => r.kind === k && r.ok && r.beats), who = (f: (rs: Run[], k: string) => number): Who => ({ expert: f(of('expert'), 'expert'), novice: f(of('novice'), 'novice') });
   const best = of('expert'), any = [...best, ...of('novice')], names: string[] = [];
   // In the order they are met. A beat that only some runs see goes after the one it followed.
   for (const r of any) r.beats.forEach((b, i) => { if (!names.includes(b.name)) names.splice(i ? names.indexOf(r.beats[i - 1].name) + 1 : 0, 0, b.name); });
