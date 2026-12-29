@@ -4,7 +4,7 @@ import { add, fbm, noise, Soup, type P3 } from './mesh.ts';
 
 type Rand = () => number;
 /** Lowest height worth drawing at this z: what lies under the mire is never seen. */
-export const floorAt = (z: number) => z > G.field.near ? -2 : z > G.field.far ? -0.1 : z > G.shades.near ? G.nave.y - 0.1 : z > G.shades.far ? G.shades.y - 0.1 : -Infinity;
+export const floorAt = (z: number) => z > G.field.near ? -2 : z > G.nave.z + 31 ? -0.1 : z > G.shades.near ? G.nave.y - 0.1 : z > G.shades.far ? G.shades.y - 0.1 : -Infinity;
 interface Frame { o: P3; u: P3; v: P3; n: P3; w: number }
 const sides = (s: Solid): Frame[] => {
   const c = Math.cos(s.yaw), k = Math.sin(s.yaw), X: P3 = [c, 0, -k], Z: P3 = [k, 0, c], neg = (a: P3): P3 => [-a[0], -a[1], -a[2]], m: P3 = [s.c.x, 0, s.c.z], up: P3 = [0, 1, 0];

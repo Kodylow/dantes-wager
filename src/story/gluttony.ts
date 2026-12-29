@@ -22,8 +22,8 @@ const scenes: Scene[] = [
   { id: 'gluttony-shelter', canto: 'Inferno 6.19–21',
     teach: { point: 'The only kindness in the circle: each body is a roof for another. It changes nothing, and it is still a kindness.', source: 'Inferno 6.20' },
     shots: [
-      { dur: 6, from: by(H, 7, 3.4, 8), to: by(H, 5.4, 2.6, 6.6), look: by(H, 0, 0.8, -1), fov: 40, line: { who: 'Dante', text: 'Howl the rain maketh them like unto dogs', ref: [6, 19, 19] }, cast: [who('shade', by(H, -0.3, 0, -1.4), 1.4, 'embrace'), who('shade beneath', by(H, 0.35, 0, -1.4), -1.7, 'kneel'), who('dante', by(H, 0.8, 0, 1.6), 0.2)] },
-      { dur: 7, from: by(H, -3.2, 1.2, 2.2), to: by(H, -2.6, 1.3, 1.8), look: by(H, 0, 0.8, -1.4), fov: 32, line: { who: 'Dante', text: 'One side they make a shelter for the other', ref: [6, 20, 20] }, cast: [who('shade', by(H, -0.3, 0, -1.4), 1.4, 'embrace'), who('shade beneath', by(H, 0.35, 0, -1.4), -1.7, 'kneel')] },
+      { dur: 6, from: by(H, 7, 3.4, 8), to: by(H, 5.4, 2.6, 6.6), look: by(H, 0, 0.8, -1), fov: 40, line: { who: 'Dante', text: 'Howl the rain maketh them like unto dogs', ref: [6, 19, 19] }, cast: [who('shade', by(H, -0.25, 0, -1.4), -1.5, 'embrace'), who('shade beneath', by(H, 0.3, 0, -1.4), 1.5, 'kneel'), who('dante', by(H, 0.8, 0, 1.6), 0.2)] },
+      { dur: 7, from: by(H, -1.6, 1.5, 2.9), to: by(H, -1.2, 1.5, 2.5), look: by(H, 0.1, 0.95, -1.4), fov: 36, line: { who: 'Dante', text: 'One side they make a shelter for the other', ref: [6, 20, 20] }, cast: [who('shade', by(H, -0.25, 0, -1.4), -1.5, 'embrace'), who('shade beneath', by(H, 0.3, 0, -1.4), 1.5, 'kneel')] },
       { dur: 6, from: by(H, 0.4, 2.4, 4.4), to: by(H, 0.4, 4.4, 6.4), look: v(0, 4, -190), fov: 50, line: { who: 'Dante', text: 'Oft turn themselves the wretched reprobates', ref: [6, 21, 21] }, cast: [who('dante', by(H, 0.8, 0, 1.6), 0.6)] },
     ] },
   { id: 'gluttony-cerberus', canto: 'Inferno 6.13–24',
@@ -47,7 +47,7 @@ const scenes: Scene[] = [
       { dur: 6.5, from: by(C, -4.4, 1.9, 5), to: by(C, -4.1, 1.8, 4.5), look: by(C, 0, 0.6, 0), fov: 38, line: { who: 'Ciacco', text: 'recall me, if thou canst;\nThyself wast made before I was unmade.', ref: [6, 41, 42] }, cast: [danteC, sits] },
       { dur: 6.5, from: by(C, 1.4, 1.1, -1.9), to: by(C, 1.5, 1.2, -2.2), look: by(C, -2.8, 1.1, 1.8), fov: 40, line: { who: 'Dante', text: 'The anguish which thou hast\nPerhaps doth draw thee out of my remembrance', ref: [6, 43, 44] }, cast: [danteC, virgilC, sits] },
       { dur: 7.5, from: by(C, -1.4, 0.9, 3.4), to: by(C, -1, 0.9, 3), look: by(C, 0, 0.75, 0), fov: 34, line: { who: 'Ciacco', text: 'You citizens were wont to call me Ciacco;\nFor the pernicious sin of gluttony\nI, as thou seest, am battered by this rain', ref: [6, 52, 54] }, cast: [sits, danteC] },
-      { dur: 7, from: by(C, -5.4, 1.5, 3.2), to: by(C, -5, 1.5, 3), look: by(C, -1.6, 1.2, 1), fov: 34, line: { who: 'Dante', text: 'Ciacco, thy wretchedness\nWeighs on me so that it to weep invites me', ref: [6, 58, 59] }, cast: [danteC, sits] },
+      { dur: 7, from: by(C, -3.3, 1.5, 5.4), to: by(C, -3.1, 1.5, 5), look: by(C, -1.3, 0.95, 0.6), fov: 38, line: { who: 'Dante', text: 'Ciacco, thy wretchedness\nWeighs on me so that it to weep invites me', ref: [6, 58, 59] }, cast: [danteC, sits] },
       { dur: 7.5, from: by(C, 3.4, 0.6, 3.6), to: by(C, 3, 0.6, 3.3), look: by(C, -0.2, 0.8, 0), fov: 34, line: { who: 'Ciacco', text: 'Envy and Arrogance and Avarice\nAre the three sparks that have all hearts enkindled', ref: [6, 74, 75] }, cast: [sits, danteC, virgilC] },
       { dur: 6.5, from: by(C, -0.4, 5.5, 6), to: by(C, -0.4, 6.5, 7), look: by(C, -0.6, 0, -1), fov: 42, line: { who: 'Ciacco', text: 'They are among the blacker souls;\nA different sin downweighs them to the bottom', ref: [6, 85, 86] }, cast: [sits, danteC, virgilC] },
       { dur: 7, from: by(C, -1.2, 0.8, 2.6), to: by(C, -0.9, 0.8, 2.3), look: by(C, 0, 0.8, 0), fov: 32, line: { who: 'Ciacco', text: 'But when thou art again in the sweet world,\nI pray thee to the mind of others bring me', ref: [6, 88, 89] }, cast: [sits, danteC] },
@@ -61,7 +61,7 @@ const scenes: Scene[] = [
     teach: { point: 'The mind goes out of him between one word and the next. What is lost here is not food or comfort but the self that could speak.', source: 'Inferno 6.91–99' },
     shots: [
       { dur: 7.5, from: by(C, -4.6, 1.8, 4.6), to: by(C, -4.8, 2.1, 5.2), look: by(C, 0, 0.5, 0), fov: 38, line: { who: 'Dante', text: 'Eyed me a little, and then bowed his head;\nHe fell therewith prone like the other blind', ref: [6, 92, 93] }, cast: [who('ciacco', C, 1.02 + Pi / 2, 'weep'), danteC] },
-      { dur: 7.5, from: by(C, 2.4, 0.5, -2), to: by(C, 2.4, 0.9, -2.6), look: by(C, -2.8, 1.4, 1.8), fov: 42, line: { who: 'Virgil', text: 'He wakes no more\nThis side the sound of the angelic trumpet', ref: [6, 94, 95] }, cast: [who('ciacco', C, 1.02 + Pi / 2, 'fallen'), danteC, virgilC] },
+      { dur: 7.5, from: by(C, 2.9, 1, 2.9), to: by(C, 3.3, 1.2, 3.1), look: by(C, -2, 0.8, 1), fov: 46, line: { who: 'Virgil', text: 'He wakes no more\nThis side the sound of the angelic trumpet', ref: [6, 94, 95] }, cast: [who('ciacco', C, 1.02 + Pi / 2, 'fallen'), danteC, virgilC] },
       { dur: 8, from: by(C, -3, 3, 8), to: by(C, -3, 13, 17), look: by(C, -1, 0, -4), fov: 48, line: { who: 'Virgil', text: 'Shall reassume his flesh and his own figure,\nShall hear what through eternity re-echoes', ref: [6, 98, 99] }, cast: [who('ciacco', C, 1.02 + Pi / 2, 'fallen'), danteC, virgilC] },
     ] },
   { id: 'gluttony-science', canto: 'Inferno 6.100–108',

@@ -36,13 +36,15 @@ export const mire = (flow: number) => once('mire' + flow, () => {
   const m = new MeshStandardNodeMaterial(), at = positionWorld.xz, h = (dx: number, dz: number) => { const p = vec3(at.x.add(dx), time.mul(0.12), at.y.add(dz).sub(time.mul(flow))); return mx_noise_float(p.mul(0.5)).mul(0.6).add(mx_noise_float(p.mul(vec3(2.4, 1, 1.5))).mul(0.16)); };
   const o = h(0, 0), e = 0.12; m.normalNode = transformNormalToView(normalize(vec3(o.sub(h(e, 0)).mul(1.6), 1, o.sub(h(0, e)).mul(1.6))));
   const slush = smoothstep(0.12, 0.42, mx_noise_float(vec3(at.x.mul(0.35), 0, at.y.sub(time.mul(flow)).mul(0.22))).add(mx_noise_float(vec3(at.x.mul(3), 0, at.y.sub(time.mul(flow)).mul(3))).mul(0.35)));
-  m.colorNode = mix(mix(color(0x0b0d08), color(0x1f2115), o.add(0.5)), color(0x59635f), slush.mul(0.7)); m.roughnessNode = mix(float(0.2), float(0.75), slush); return m;
+  m.colorNode = mix(mix(color(0x0b0d08), color(0x1f2115), o.add(0.5)), color(0x59635f), slush.mul(0.7)); m.roughnessNode = mix(float(0.3), float(0.78), slush); return m;
 });
 /** Falling filth: sheets that run downwards and are torn at the edges. */
 export const fall = () => once('fall', () => {
   const m = new MeshStandardNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.3 }), s = mx_noise_float(vec3(positionWorld.x.add(positionWorld.z).mul(1.6), positionWorld.y.mul(0.13).add(time.mul(1.3)), 3));
   m.colorNode = mix(color(0x14180f), color(0x7d8a86), smoothstep(-0.1, 0.6, s)); m.opacityNode = smoothstep(-0.45, 0.25, s).mul(0.85); return m;
 });
+/** Tallow: the one warm thing here. It burns beside the ways up. */
+export const tallow = () => once('tallow', () => { const m = new MeshBasicNodeMaterial(); m.colorNode = color(0xffb765).mul(sin(time.mul(9)).mul(sin(time.mul(5.3))).mul(0.18).add(1.25)); return m; });
 export const gold = () => once('gold', () => { const m = new MeshStandardNodeMaterial({ metalness: 0.9, roughness: 0.35, color: 0x5e4218 }); m.emissiveNode = color(0xc98a24).mul(smoothstep(0.1, 0.6, n1(0.35).add(n1(4).mul(0.5))).mul(0.55).add(0.03)); return m; });
 
 /** Weather lives in a box that follows the camera and wraps round it. Past the torrent the rain leans the way the current runs. */
@@ -51,6 +53,8 @@ export const drops = (kind: 'rain' | 'hail' | 'snow') => once('w' + kind, () => 
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), seed = attribute('seed', 'vec3'), side = attribute('side', 'vec2'), lean = step(cameraPosition.z, float(G.torrent + 4));
   const fallDir = normalize(vec3(kind === 'snow' ? sin(time.mul(0.7).add(seed.x.mul(20))).mul(0.5) : float(0.1), -1, mix(float(0.16), float(-0.75), lean))), v = fallDir.mul(speed);
   const p = fract(seed.add(v.mul(time.mul(fract(seed.x.mul(97.31).add(seed.z.mul(53.7))).mul(0.25).add(0.9))).div(box)).sub(cameraPosition.div(box))).sub(0.5).mul(box).add(cameraPosition);
+  // Nothing falls under the cliff, and over the shades the rain thins to almost nothing.
+  const inShades = step(cameraPosition.z, float(G.shades.near + 2)).mul(step(float(G.shades.far + 8), cameraPosition.z)), quiet = float(1).sub(inShades.mul(step(kind === 'hail' ? float(0) : float(0.45), fract(seed.z.mul(31.7)))));
   const across = normalize(cross(fallDir, p.sub(cameraPosition)));
-  m.positionNode = p.add(fallDir.mul(side.y.mul(long))).add(across.mul(side.x.mul(wide))); m.colorNode = color(new Color(tint)); m.opacityNode = float(alpha).mul(smoothstep(1.2, 4.5, p.sub(cameraPosition).length())); m.fog = kind !== 'snow'; return m;
+  m.positionNode = p.add(fallDir.mul(side.y.mul(long))).add(across.mul(side.x.mul(wide))); m.colorNode = color(new Color(tint)); m.opacityNode = float(alpha).mul(smoothstep(1.2, 4.5, p.sub(cameraPosition).length())).mul(step(p.z, float(-4.5))).mul(quiet); m.fog = kind !== 'snow'; return m;
 });

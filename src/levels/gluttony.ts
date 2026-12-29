@@ -11,8 +11,8 @@ const k = new Kit();
 const RAIN: Mood = { sky: 0x3d4b4d, fog: 0x35423f, fogDensity: 0.0118, key: 0xb9d2d6, keyDir: at(-0.42, 0.62, -0.66), ambient: 0x7d9094, accent: 0x343824, weather: 'none', sun: 3.4 };
 
 // Solids are drawn by render/props/gluttony, which picks the stonework from the first word of the id.
-type Look = 'rock' | 'wall' | 'table' | 'mire' | 'pier' | 'timber' | 'stone' | 'hide';
-const SKIN: Record<Look, string> = { rock: 'rock', wall: 'masonry', table: 'marble', mire: 'earth', pier: 'masonry', timber: 'bark', stone: 'masonry', hide: 'flesh' };
+type Look = 'rock' | 'wall' | 'table' | 'mire' | 'pier' | 'timber' | 'stone' | 'rib' | 'hide';
+const SKIN: Record<Look, string> = { rock: 'rock', wall: 'masonry', table: 'marble', mire: 'earth', pier: 'masonry', timber: 'bark', stone: 'masonry', rib: 'marble', hide: 'flesh' };
 let n = 0;
 const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, climb = false, yaw = 0): Solid =>
   k.slab(x, top, z, w, d, h, { id: `${look}:${n++}`, skin: SKIN[look], hidden: true, climb, yaw });
@@ -22,7 +22,7 @@ const run = (x: number, y: number, z: number, r?: number) => k.go('run', x, y, z
 
 // 1. The shelter under the cliff: still, dry, the last of the storm above.
 put('rock', 0, 12, 3, 15, 22, 14);
-put('rock', -10.5, 21, 4, 7, 26, 24); put('rock', 10.5, 23, 3, 7, 24, 26); put('rock', 0, 24, 17, 28, 7, 27);
+put('rock', -10.5, 21, 4, 7, 26, 24); put('rock', 10.5, 23, 3, 7, 24, 26); put('rock', 0, 24, 17, 28, 7, 27); put('rock', 0, 27, 5.5, 30, 20, 7);
 put('wall', 0, 13, -1.5, 9, 0.7, 1); run(0, 12, -5);
 put('rock', -3, 10.6, -14, 6, 7, 12); run(-3, 10.6, -14);
 put('rock', 2, 9, -23, 5, 6, 11); run(2, 9, -23);
@@ -32,7 +32,7 @@ put('rock', 0, 4.4, -42, 8, 5, 6); run(0, 4.4, -42);
 // 2. The drowned tables. NEEDS: mire. Until it lands the filth is a constant current that shoves the player back.
 const F = G.field, mid = (F.near + F.far) / 2, len = F.near - F.far;
 put('mire', 0, 0, mid, F.half * 2, len, 3);
-for (const s of [-1, 1]) { put('rock', s * (F.half + 5), 26, mid + 46, 12, len / 2 + 6, 30); put('rock', s * (F.half + 7), 20, mid - 46, 12, len / 2 + 6, 24); }
+for (const s of [-1, 1]) { put('rock', s * (F.half + 5), 26, mid + 46, 12, len / 2 + 6, 30); put('rock', s * (F.half + 5), 20, mid - 46, 12, len / 2 + 6, 24); }
 for (const s of [-1, 1]) put('rock', s * 22, 22, F.near + 3, 30, 8, 26);
 run(0, 0, -51); run(0, 1.8, -58);
 put('table', 0, 1.8, -61.5, 3.4, 12, 2.4); run(0, 1.8, -65);
@@ -54,7 +54,7 @@ put('stone', -16, 4.6, -128, 5, 6, 4.4); put('stone', 4, 4.6, -132, 5, 6, 4.4); 
 k.go('fight', -6, 0.5, -125); run(-6, 0.5, -136);
 // The great chimney: the hard way up, to two who shelter one another.
 { const c = G.chimney;
-  put('stone', 12.5, 1.6, -124, 5, 5, 3); put('stone', 19, 3, -121, 3.4, 3.4, 5);
+  put('stone', 12.5, 1.6, -124, 5, 5, 3); put('stone', 19, 2.6, -121, 3.4, 3.4, 5);
   put('wall', c.x, 26, c.z, 7, 7, 27); pier(c.x - 4.1, 0, c.z, 1.2, 3.4, 11);
   put('timber', c.x - 4.6, 11, c.z + 4.6, 2.2, 3, 0.6); pier(c.x, 11, c.z + 4.1, 3, 1.2, 8);
   put('timber', c.x + 4.9, 19, c.z + 3.8, 2.6, 4, 0.6); pier(c.x + 4.1, 19, c.z - 1, 1.2, 3, 7);
@@ -80,6 +80,8 @@ for (const [x, y, z, d] of aq) { put('wall', x, y, z, 3.4, d, 2.2); put('wall', 
 // 5. The granary: three tiers wound round by their ledges, 25 m of it, and then nothing but air.
 const g = G.granary;
 put('wall', 0, 8, g.z, 20, 20, 10); put('wall', 0, 16, g.z, 14, 14, 9); put('wall', 0, 25, g.z, 9, 9, 10);
+for (const s of [-1, 1]) put('wall', s * 23.5, 7, g.z + 8.8, 27, 2.4, 8);                      // no wading round: the road is over
+pier(-6, 0, g.z - 10.9, 3.4, 1.8, 8);                                                    // back up, for whoever drops off behind
 run(3, 8, g.z + 8.4); run(8.8, 8, g.z + 8.4); run(9.1, 8, g.z, 0.7);
 pier(7.5, 8, g.z, 1, 3.4, 8); k.go('climb', 6.6, 16, g.z);
 run(5.9, 16, g.z - 5.8, 0.7); run(0, 16, g.z - 6.3, 0.7);
@@ -92,7 +94,7 @@ k.go('leap', 0, -6, G.nave.z + 21);
 const c = G.nave, W = 26, D = 28;
 put('stone', 0, c.y, c.z, W * 2 + 6, D * 2 + 4, 4);
 for (const s of [-1, 1]) put('wall', s * (W + 1.5), 6, c.z, 3, D * 2 + 4, 14);
-put('wall', 0, 0, c.z + D + 1.4, W * 2, 2, 8); put('wall', 0, 6, c.z - D - 1, W * 2, 2.4, 14);
+put('wall', 0, 5, c.z + D + 1.4, W * 2 + 24, 2, 13); put('wall', 0, 6, c.z - D - 1, W * 2, 2.4, 14);
 // The first throat, that hunts by sound: from the west gallery.
 k.go('interact', -8, c.y, c.z + 19);
 for (const [x, z] of G.stubs) put('wall', c.x + x, c.y + 4, c.z + z, 2.4, 2.4, 5);          // to hide from his eye and his howl
@@ -108,7 +110,7 @@ k.go('interact', 0, c.y, c.z - 25, 1.2);
 export const HIDE = [put('hide', 0, 0.6, c.z - 16, 9, 10, 6.6, true), put('hide', 0, 1.4, c.z - 7, 7.4, 9, 7.4), put('hide', 0, 3, c.z - 0.6, 5, 4.4, 5)];
 k.go('climb', 0, 0.6, c.z - 19.6); run(0, 1.4, c.z - 7); k.go('interact', 0, 3, c.z - 0.6);
 // The vault's last ribs, over the sleeping dog, are the only way out of his house.
-for (const [x, y, z] of [[-6.5, 3.6, -4], [-9.5, 4.4, -12.5], [-6.5, 5.2, -21]] as const) { put('wall', x, y, c.z + z, 2.8, 3.4, 1.4); run(x, y, c.z + z); }
+for (const [x, y, z] of [[-6.5, 3.6, -4], [-9.5, 4.4, -12.5], [-6.5, 5.2, -21]] as const) { put('rib', x, y, c.z + z, 2.8, 3.4, 1.4); run(x, y, c.z + z); }
 run(-3, 6, c.z - D - 1);
 
 // 7. The field of shades. No enemies, no hail, nothing to do but cross them.
@@ -126,7 +128,7 @@ weir(-2, -3.2, T0 - 41.5, 4.6, 6);        // 9.5
 put('stone', 0, -5, T0 - 60, 20, 20, 5); run(0, -5, T0 - 53); k.go('fight', 0, -5, T0 - 61);
 run(0, -5, T0 - 68); weir(2.4, -6, T0 - 81.5, 4.4, 5); weir(-2, -7.4, T0 - 96, 4.4, 5);
 put('stone', 0, -9, G.lip.z + 10, 24, 27, 6); run(0, -9, T0 - 105); k.go('fight', 0, -9, G.lip.z + 10); 
-pier(5, -9, G.lip.z + 0.4, 3.4, 2, 8); put('wall', 0, -1, G.lip.z - 2, 18, 2.8, 1.6); k.go('climb', 5, -1, G.lip.z); run(1, -1, G.lip.z - 1.6);
+pier(5, -9, G.lip.z + 0.4, 3.4, 2, 8); put('wall', 0, -1, G.lip.z - 2, 18, 2.8, 1.6); put('wall', -6, -2.6, G.lip.z - 1.6, 2.4, 2, 7); k.go('climb', 5, -1, G.lip.z); run(1, -1, G.lip.z - 1.6);
 for (const s of [-1, 1]) put('rock', s * 24, 16, T0 - 64, 14, 134, 62);
 k.go('leap', 0, G.descent.y, G.descent.z);
 put('stone', 0, G.descent.y, G.descent.z - 6, 30, 34, 5); k.go('interact', 0, G.descent.y, G.descent.z - 15);
@@ -147,7 +149,7 @@ export default level(k, {
   strikes: [
     { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(0, 6, hail.z, F.half * 2, 26, hail.d) },
     { id: 'paws', every: 2.3, warn: 1.05, radius: 3.2, damage: 26, zone: nave },
-    { id: 'hail2', every: 3, warn: 1.1, radius: 2, damage: 14, zone: zone(0, -6, G.lip.z + 40, 24, 16, 100) },
+    { id: 'hail2', every: 5, warn: 1.1, radius: 2, damage: 14, zone: zone(0, -6, G.lip.z + 40, 24, 16, 100) },
   ],
   enemies: [
     shadow('y1', -9, 0.5, -124, 'yard', [[-9, 0.5, -124], [-2, 0.5, -124]]), shadow('y2', -4, 0.5, -130, 'yard'),
@@ -171,7 +173,7 @@ export default level(k, {
     { id: 'aqueduct', zone: zone(-5, 10, g.z + 59, 6, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail', on: true }] },
     { id: 'granary', zone: zone(0, 9, g.z + 8.5, 20, 3, 3), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail', on: false }, { do: 'objective', text: 'Climb. Something below is barking' }] },
     { id: 'crown', zone: zone(0, 26, g.z, 9, 3, 9), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-cerberus' }, { do: 'objective', text: 'Leap' }] },
-    { id: 'nave', zone: zone(0, -5, c.z + 21, 20, 3, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'paws', on: true }, { do: 'objective', text: 'Three throats. Fill your fists with earth' }] },
+    { id: 'nave', zone: zone(0, -4.5, c.z, W * 2, 4, D * 2), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'paws', on: true }, { do: 'objective', text: 'Three throats. Fill your fists with earth' }] },
     { id: 'earth-1', zone: zone(-8, -5, c.z + 19, 4, 3, 4), interact: 'Take up earth', actions: [{ do: 'objective', text: 'The first head listens. Cast from the west gallery' }] },
     { id: 'throat-1', after: 'earth-1', zone: zone(-19, 0, c.z - 9, 6, 3, 5), interact: 'Cast it into the throat', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Two throats. More earth, in the east aisle' }] },
     { id: 'earth-2', after: 'throat-1', zone: zone(8, -5, c.z + 19, 4, 3, 4), interact: 'Take up earth', actions: [{ do: 'objective', text: 'The second head watches. Climb the broken columns' }] },
