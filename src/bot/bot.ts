@@ -117,7 +117,10 @@ export class Bot {
   }
   /** Board a mover when it comes within reach, and stay near its middle until its top gets to `to`. */
   private ride(inp: Input, solid: string, to: V3, r: number) {
-    const s = this.sim, P = s.player, o = s.world.solid(solid)!, top = o.c.y + o.h.y, dx = o.c.x - P.p.x, dz = o.c.z - P.p.z, d = Math.hypot(dx, dz) || 1;
+    const s = this.sim, P = s.player, mine = P.on && P.on.id !== solid ? s.moverOf(P.on.id) : undefined;
+    // Any car of a wheel or a chain of boats will do, so long as it too goes by the place to get off.
+    if (mine?.on) { const c = s.level.solids.find(q => q.id === mine.solid)!; if (mine.mover.path.some(q => Math.hypot(c.c.x + q.x - to.x, c.c.y + q.y + c.h.y - to.y, c.c.z + q.z - to.z) < 0.6)) solid = mine.solid; }
+    const o = s.world.solid(solid)!, top = o.c.y + o.h.y, dx = o.c.x - P.p.x, dz = o.c.z - P.p.z, d = Math.hypot(dx, dz) || 1;
     if (P.state === 'climb') { const c = P.climb!; inp.mx = -c.nx; inp.mz = -c.nz; inp.sprint = true; this.stuck += DT; return; }
     if (P.state !== 'ground') { inp.mx = dx / d; inp.mz = dz / d; return; }
     if (P.on?.id === solid) {
