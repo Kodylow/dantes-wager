@@ -1,9 +1,9 @@
-import { AdditiveBlending, Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
+import { AdditiveBlending, Color, Vector3, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import { abs, cameraPosition, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, mx_noise_float, normalView, normalWorld, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
 import { FIRE_Y } from '../../../levels/heresy/plan.ts';
 
 /** One clock for every fire in the circle, so that all of it can stop at once when Farinata rises. */
-export const U = { fire: uniform(0), still: uniform(0), blind: uniform(0), flare: uniform(0), shut: uniform(1e4) };
+export const U = { fire: uniform(0), still: uniform(0), blind: uniform(0), flare: uniform(0), shut: uniform(1e4), seer: uniform(0), awake: uniform(0), me: uniform(new Vector3()) };
 /** "All dead will be our knowledge" (10.106-107): fire east of the closing portal is out, and gutters just ahead of it. */
 export const alive = (x: Node<'float'>) => smoothstep(U.shut.add(1), U.shut.sub(13), x).mul(0.97).add(0.03);
 
@@ -26,11 +26,9 @@ export function stone(o: StoneSpec, travels = false): MeshStandardNodeMaterial {
   const joint = smoothstep(float(1).sub(0.07 / o.brick), 1, fx).max(smoothstep(float(1).sub(0.07 / o.course), 1, fy)).mul(o.course > 50 ? 0 : 1);
   const own = fract(sin(dot(cell, vec2(12.99, 78.23))).mul(43758.5)), broad = mx_noise_float(p.mul(0.21)).mul(0.5).add(0.5), grain = mx_noise_float(p.mul(2.7)).mul(0.5).add(0.5), fine = mx_noise_float(p.mul(11));
   const height = grain.mul(0.06).add(fine.mul(0.012)).sub(joint.mul(0.07)).add(own.mul(0.02)).mul(o.depth ?? 1).mul(detail);
-  // Hatching: fine strokes that thicken where the stone is dark, after Doré's burin.
-  const hatch = smoothstep(0.15, 0.6, sin(p.y.mul(38).add(p.x.add(p.z).mul(9)).add(grain.mul(5)))).mul(smoothstep(24, 6, far())).mul(0.16);
   const soot = smoothstep(FIRE_Y, FIRE_Y + 16, p.y).mul(0.55).add(0.45), ash = flat.mul(smoothstep(0.35, 0.75, broad)).mul(0.35);
   const m = new MeshStandardNodeMaterial(); m.metalness = o.metal ?? 0;
-  const base = mix(rgb(o.dark), rgb(o.pale), broad.mul(0.55).add(own.mul(0.35)).add(grain.mul(0.2))).mul(float(1).sub(joint.mul(0.75))).mul(float(1).sub(hatch)).mul(soot);
+  const base = mix(rgb(o.dark), rgb(o.pale), broad.mul(0.55).add(own.mul(0.35)).add(grain.mul(0.2))).mul(float(1).sub(joint.mul(0.75))).mul(soot);
   m.colorNode = mix(base, rgb(0x8a8078), ash);
   m.roughnessNode = float(o.rough ?? 0.88).sub(fine.mul(0.08));
   m.normalNode = bump(height);
@@ -59,5 +57,8 @@ export const EMBER = new MeshBasicNodeMaterial();
 /** The inlaid line round every lid. On the blind road it burns far away and dies as you come near (10.100-104). */
 export const RIM = new MeshBasicNodeMaterial();
 { const past = smoothstep(-32, -36, positionWorld.x).mul(U.blind); RIM.colorNode = rgb(0xff5a14).mul(mx_noise_float(positionWorld.mul(1.9)).mul(0.9).add(0.6).clamp(0.05, 1)).mul(mix(float(0.7), smoothstep(7, 24, far()).mul(2.4).add(0.015), past)).mul(alive(positionWorld.x)); }
+/** The fire in a true lid of the blind field: seen from far off, lost as you come near (10.100-104), until the last stone is read. */
+export const SEEN = new MeshBasicNodeMaterial();
+{ const n = mx_noise_float(positionWorld.mul(1.1).sub(vec3(0, U.fire.mul(1.6), 0))).mul(0.5).add(0.5); SEEN.colorNode = mix(rgb(0xe03204), rgb(0xffb040), n).mul(n.mul(1.6).add(0.9)).mul(smoothstep(10.5, 14, U.me.distance(positionWorld)).max(U.awake)).mul(U.seer).add(vec3(0.004, 0.003, 0.004)); }
 export const VOID = new MeshBasicNodeMaterial({ color: 0x020102 });
 export const glow = () => new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });

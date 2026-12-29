@@ -5,9 +5,8 @@ import { bodyMat, dial, shades, graceMat, haloMat, ringMat, wakeMat } from './ma
 import { blob, draped, shade } from './bodies.ts';
 import { many } from './marsh.ts';
 import type { Cue } from './cue.ts';
-import { ease } from './cue.ts';
+import { blender, ease } from './cue.ts';
 import { MID, SEA } from '../../../levels/styx.ts';
-import { DT } from '../../../sim/math.ts';
 import type { Tick } from '../types.ts';
 
 const figure = (h: number, col: number, hands: [Vector3, Vector3], o = {}) => { const b = new Soup(); draped(b, h, col, hands, o); return b.geometry(true); };
@@ -39,12 +38,12 @@ export function actors(r: () => number, cue: Cue): Group {
   /** Where he is in each shot of the scene: from, to. */
   const walk: ([Vector3, Vector3] | null)[] = [null, [V(-126, 0, -204), V(-122, 0, -218)], null, [V(-118, 0, -240), V(-111.6, 0, -256)], [V(-109.4, 0, -259), V(-107.3, 0, -263.4)], [V(-90.6, 3, -264.4), V(-85, 3, -270)], [V(-84, 3, -311), V(-84, 3, -319.4)], [V(-84, 3, -319.6), V(-84, 3, -319.6)], null];
 
-  let tick = 0, lag = 0;
+  const between = blender();
   g.userData.tick = ((t, dt, sim) => {
     // The deck is where the simulation has it, blended between ticks just as the player's body is.
-    lag = Math.min(1, Math.max(0, lag + dt / DT - (sim.tick - tick))); tick = sim.tick; const m = sim.movers[0], blend = cue.id ? 1 : lag, run = cue.id === 'styx.argenti' ? -MID : cue.id === 'styx.phlegyas' ? 0 : m.prev.z + (m.c.z - m.prev.z) * blend + 236;
+    const lag = between(dt, sim), m = sim.movers.find(o => o.id.startsWith('run:'))!, blend = cue.id ? 1 : lag, aside = cue.id ? 0 : m.prev.x + (m.c.x - m.prev.x) * blend - 12, run = cue.id === 'styx.argenti' ? -MID : cue.id === 'styx.phlegyas' ? 0 : m.prev.z + (m.c.z - m.prev.z) * blend + 236;
     const scene = cue.id !== ''; for (const m of virgils) m.visible = !scene;
-    const inHaste = cue.id === 'styx.phlegyas' ? cue.shot < 1 ? 0 : cue.shot > 1 ? 1 : cue.u : 1; const q = 1 - ease(inHaste, -0.4, 1); ship.position.set(12 + 98 * q, 1.2 + Math.sin(t * 1.1) * 0.02, -236 - 30 * q * q + run); ship.rotation.y = Math.PI / 2 * ease(q, 0, 0.12); ship.rotation.z = Math.sin(t * 0.8) * 0.006; him.rotation.x = Math.sin(t * 1.4) * 0.05; wake.position.set(ship.position.x, 0.06, ship.position.z);
+    const inHaste = cue.id === 'styx.phlegyas' ? cue.shot < 1 ? 0 : cue.shot > 1 ? 1 : cue.u : 1; const q = 1 - ease(inHaste, -0.4, 1); ship.position.set(12 + 98 * q + aside, 1.2 + Math.sin(t * 1.1) * 0.02, -236 - 30 * q * q + run); ship.rotation.y = Math.PI / 2 * ease(q, 0, 0.12); ship.rotation.z = Math.sin(t * 0.8) * 0.006 - m.vel.x * 0.012; him.rotation.x = Math.sin(t * 1.4) * 0.05; wake.position.set(ship.position.x, 0.06, ship.position.z);
     const rowing = cue.id === 'styx.argenti' || inHaste < 1 ? 1 : Math.min(1, Math.abs(m.vel.z) / 6); if (cue.id === 'styx.argenti') dial.flow.value += dt * 7; dial.run.value = rowing; wake.visible = rowing > 0.01;
     const A = cue.id === 'styx.argenti' ? cue.shot : -1, a = cue.u; shut += ((sim.hidden.has('bars:way') || cue.id ? 0 : 1) - shut) * Math.min(1, dt * 7); grate.position.y = -5 + shut * 8; grate.visible = shut > 0.01; mired.visible = A === 1 || A === 2 || A === 3 || A === 5; mired.rotation.y = A === 5 ? t * 1.5 : -Math.PI / 2;
     if (A === 1) mired.position.set(6.5, 0.1 + ease(a, 0.05, 0.4) * 1.15, -237.2 - MID); else if (A === 2) mired.position.set(6.5, 1.25 + Math.sin(t * 2) * 0.03, -237.2 - MID); else if (A === 3) { const f = ease(a, 0.5, 0.95); mired.position.set(6.5 - f * 2.4, 1.25 - f * 2.9, -237.6 - MID); mired.rotation.x = 0; } else if (A === 5) mired.position.set(-8, 0.25 - a * 1.4, -220 - MID);

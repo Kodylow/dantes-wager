@@ -48,9 +48,14 @@ class Sprinter implements Player {
     this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] } });
     this.bot = new Bot(this.view, EXPERT, seed);
   }
+  /** On a boat under way, or told to hold a place, there is nowhere to run; and the bot, waiting on purpose, never counts itself stuck. */
+  private get rooted() {
+    const s = this.sim, w = s.level.route[this.bot.i], P = s.player; if (w?.mode === 'ride') return P.on?.id === w.on;
+    return w?.mode === 'wait' && !s.fired.has(w.until!) && hdist(w.p, P.p) < 14 && Math.abs(w.p.y - P.p.y) < 2.5;
+  }
   /** Nowhere further to run: the bot stops counting itself stuck once its route is done. */
   private get arrived() { return this.bot.i >= this.sim.level.route.length; }
-  private fights() { return !!this.bot && (!!this.hunt || this.bot.stuck > 2.5 || this.arrived); }
+  private fights() { return !!this.bot && (!!this.hunt || this.bot.stuck > 2.5 || this.arrived || this.rooted); }
   think() {
     const s = this.sim; this.far = Math.max(this.far, this.bot.i);
     if (this.hunt && s.groupCleared(this.hunt)) this.hunt = null;

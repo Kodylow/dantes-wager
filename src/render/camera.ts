@@ -13,7 +13,7 @@ const C = {
   /** Critically damped smoothing times: the lag, in seconds, behind something moving steadily. */
   follow: 0.09, rise: 0.12, riseAir: 0.2, riseDive: 0.08, frame: 0.38, pullIn: 0.07, easeOut: 0.42,
   lead: 0.17, leadMax: 1.4, height: 1.5, head: 1.45,
-  run: { dist: 4.3, side: 0.46, up: 0 }, climb: { dist: 6.3, side: 0.12, up: 0.6 }, fight: { dist: 5.3, side: 0.3, up: 0.12 }, dive: { dist: 3.5, side: 0, up: 0.35 },
+  run: { dist: 4.3, side: 0.46, up: 0 }, climb: { dist: 6.3, side: 0.12, up: 0.6 }, fight: { dist: 5.3, side: 0.3, up: 0.12 }, dive: { dist: 3.5, side: 0, up: 0.35 }, fly: { dist: 6.6, side: 0, up: 0.5 },
   fightMax: 7.8, threatR: 13, focus: 1.3,
   /** Metres of boom given up per radian by which an obstacle misses the boom. Higher keeps more distance, lower pulls in earlier. */
   soft: 7, softPivot: 0.7,
@@ -159,7 +159,7 @@ export class Rail {
     const grip = S(this.grip, rolling ? 1 : 0, 0.3), hold = 1 - grip;
     this.steer(sim, dt, sp, fighting ? (swingW ? swing / swingW : 0) : null, hint, p);
 
-    const F = diving ? C.dive : climbing ? C.climb : fighting ? C.fight : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
+    const F = diving ? C.dive : climbing ? C.climb : fighting ? C.fight : st === 'fly' ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
     const near = fighting ? clamp(need, F.dist, C.fightMax) : F.dist + (F === C.run ? sp * 0.09 : 0);
     const want = S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame), side = S(this.side, F.side, C.frame) * hold, up = lerp(S(this.up, F.up, C.frame) + high, C.hub - C.height, grip);
     // In a dive the view tips over the edge, holds on the drop, then lifts to meet the ground.

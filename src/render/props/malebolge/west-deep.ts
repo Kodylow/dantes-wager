@@ -6,12 +6,12 @@ const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_floa
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
 // --- Ditch 9: rust, and everything in two -----------------------------------
-/** Old stains and one long cleft drawn on the killing floor. 32 by 24, lies flat. */
+/** Old stains drawn on one half of the killing floor. 16 by 24, lies flat. */
 export function killingFloor(): Object3D {
-  const m = new Mesh(new PlaneGeometry(31.6, 23.6).rotateX(-Math.PI / 2), once('stain', () => {
+  const m = new Mesh(new PlaneGeometry(15.7, 23.6).rotateX(-Math.PI / 2), once('stain', () => {
     const k = new MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), p = positionWorld.xz, n = mx_noise_float(vec3(p.x.mul(0.22), p.y.mul(0.22), 3)).add(mx_noise_float(vec3(p.x.mul(0.9), p.y.mul(0.5), 7)).mul(0.5)), u = uv().sub(0.5);
     // Drag marks run in arcs around the middle, where he works.
-    const r = u.mul(vec2(31.6, 23.6)).length(), arcs = mx_noise_float(vec3(r.mul(2.4), atan(u.y, u.x).mul(1.2), 1)), jag = mx_noise_float(vec3(p.x.mul(0.6), 0, 5)).mul(1.4).add(mx_noise_float(vec3(p.x.mul(3), 0, 9)).mul(0.22)), cut = smoothstep(0.2, 0.06, u.y.mul(23.6).add(jag).abs());
+    const r = u.mul(vec2(15.7, 23.6)).length(), arcs = mx_noise_float(vec3(r.mul(2.4), atan(u.y, u.x).mul(1.2), 1)), jag = mx_noise_float(vec3(p.x.mul(0.6), 0, 5)).mul(1.4).add(mx_noise_float(vec3(p.x.mul(3), 0, 9)).mul(0.22)), cut = smoothstep(0.2, 0.06, u.y.mul(23.6).add(jag).abs());
     k.colorNode = mix(mix(vec3(0.13, 0.075, 0.045), vec3(0.05, 0.03, 0.022), smoothstep(-0.2, 0.6, arcs)), vec3(0.004, 0.002, 0.002), cut); k.opacityNode = smoothstep(-0.35, 0.45, n.add(arcs.mul(0.35))).mul(0.82).mul(smoothstep(0.5, 0.42, u.x.abs())).mul(smoothstep(0.5, 0.42, u.y.abs())).max(cut); return k;
   })); m.receiveShadow = true; m.renderOrder = 1; return m;
 }
@@ -117,7 +117,12 @@ export function gate(): Object3D {
   const pic = new Mesh(new ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false, curveSegments: 16 }), once('painted', () => { const k = new MeshBasicNodeMaterial(), y = geo.y.div(4.85), t = fract(y.mul(11).pow(0.9)), w = smoothstep(float(1.35).sub(y.mul(0.75)), float(1.25).sub(y.mul(0.75)), geo.x.abs()), day = smoothstep(0.35, 1, y); k.colorNode = mix(vec3(0.07, 0.035, 0.015), mix(vec3(0.35, 0.17, 0.05), vec3(1, 0.78, 0.42), day).mul(t.mul(0.55).add(0.45)), w.mul(0.85).add(0.15)); return k; })); pic.position.z = 0.04; g.add(pic);
   const l = pool(0xffa850, 8, 0.4); l.position.set(0, 0.07, 1.6); g.add(l); return g;
 }
-export const plague = (): Object3D => { const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { const m = vapour('plague' + i, 0x4d5226, 112, 30, d, { scale: 0.1, speed: 0.04 }); m.position.y = y; g.add(m); }); return g; };
+/** Sick air, open over the hole in the floor, where the cold of the well shines up. Offsets match the two pieces of bed in west.ts. */
+export const plague = (): Object3D => {
+  const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { for (const [x, w] of [[-38, 34], [31.8, 48.4]]) { const m = vapour('plague' + i, 0x4d5226, w, 30, d, { scale: 0.1, speed: 0.04 }); m.position.set(x, y, 0); g.add(m); } });
+  for (const [y, d] of [[-7, 0.5], [-13, 0.85]]) { const m = vapour('wellshine' + y, 0x5f8fb8, 28, 21, d, { scale: 0.12, speed: 0.06 }); m.position.set(-7, y, -4.5); g.add(m); }
+  return g;
+};
 
 // --- The brink ----------------------------------------------------------------
 /** The counterfeit well: lamps, a carved kerb, a stair of light going down. All of it lies flat on solid stone. */

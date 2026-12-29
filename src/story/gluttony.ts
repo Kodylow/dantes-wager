@@ -5,7 +5,7 @@ import type { Cast, Scene } from './types.ts';
 
 const by = (o: V3, x: number, y: number, z: number) => v(o.x + x, o.y + y, o.z + z);
 const who = (name: string, p: V3, yaw: number, pose: Cast['pose'] = 'stand', to?: V3): Cast => ({ who: name, p, yaw, pose, to });
-const W = G.wake, C = G.ciacco, N = G.nave, K = G.granary, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z);
+const W = G.wake, T = G.hall.high, C = G.ciacco, N = G.nave, K = G.granary, H = v(G.chimney.x, 26, G.chimney.z), P = G.trumpet, E = v(0, G.descent.y, G.descent.z), S = G.clinging;
 const Pi = Math.PI, preview = 'https://www.theascent.io/p/the-spiritual-harm-of-gluttony (free preview)';
 /** Dante and Virgil stand to one side of Ciacco, seen from behind; he faces them. */
 const danteC = who('dante', by(C, -2.6, 0, 1.6), -1.02), virgilC = who('virgil', by(C, -3.6, 0, 2.7), -1), sits = who('ciacco', C, 1.02 + Pi / 2, 'sit');
@@ -19,6 +19,15 @@ const scenes: Scene[] = [
       { dur: 8, from: v(2, 15.5, -8), to: v(0, 13, -20), look: v(0, 0, -72), lookTo: v(0, 1, -90), fov: 52, line: { who: 'Dante', text: 'In the third circle am I of the rain\nEternal, maledict, and cold, and heavy', ref: [6, 7, 8] } },
       { dur: 7, from: v(-7.5, 2.6, -62), to: v(-7.5, 2.4, -70), look: v(0, 1, -84), lookTo: v(0, 1.4, -96), fov: 44, line: { who: 'Dante', text: 'Huge hail, and water sombre-hued, and snow,\nAthwart the tenebrous air pour down amain', ref: [6, 10, 11] } },
     ] },
+  { id: 'gluttony-table', canto: 'Inferno 6.12',
+    teach: { point: 'Appetite is not the fault. Letting it go on without a reason is. Nothing here will ever be enough, and it is still laid.', source: 'Inferno 6.12; cf. 6.53' },
+    shots: [
+      { dur: 7, from: by(T, -4.2, 1.9, 5), to: by(T, -3.6, 1.6, 4.2), look: by(T, 0.2, 0.3, -1.5), fov: 40, line: { who: 'Dante', text: 'Noisome the earth is, that receiveth this.', ref: [6, 12, 12] }, cast: [who('dante', by(T, 0, 0, 2.6), 0)] },
+    ],
+    choice: { prompt: 'It is laid for you. It has been laid a long time.', options: [
+      { id: 'eat', text: 'Sit, and eat.', ire: 12, note: 'You are whole again, and you are heavy.' },
+      { id: 'leave', text: 'Leave it.', ire: 24, note: 'You go on hungry, and light.' },
+    ] } },
   { id: 'gluttony-shelter', canto: 'Inferno 6.19–21',
     teach: { point: 'The only kindness in the circle: each body is a roof for another. It changes nothing, and it is still a kindness.', source: 'Inferno 6.20' },
     shots: [
@@ -73,6 +82,12 @@ const scenes: Scene[] = [
     shots: [
       { dur: 7, from: by(P, 3.4, 1, -7), to: by(P, 3, 1.1, -5.4), look: by(P, 0, 1.2, 4), fov: 38, line: { who: 'Dante', text: 'Master, these torments here,\nWill they increase after the mighty sentence', ref: [6, 103, 104] }, cast: [who('dante', by(P, 0.7, 0, 5), 0, 'stand', by(P, 0.7, 0, 2)), who('virgil', by(P, -0.8, 0, 4.4), 0, 'stand', by(P, -0.8, 0, 1.4))] },
       { dur: 8.5, from: by(P, -3.6, 2, 6), to: by(P, -3, 1.9, 4.4), look: by(P, 0, 1.4, -8), fov: 44, line: { who: 'Virgil', text: 'Return unto thy science,\nWhich wills, that as the thing more perfect is,\nThe more it feels of pleasure and of pain', ref: [6, 106, 108] }, cast: [who('dante', by(P, 0.7, 0, 2), 0, 'stand', by(P, 0.7, 0, -0.4)), who('virgil', by(P, -0.8, 0, 1.4), 0, 'stand', by(P, -0.8, 0, -1))] },
+    ] },
+  { id: 'gluttony-like-sin', canto: 'Inferno 6.55–57',
+    teach: { point: 'He never asked for company in it, and there is no company in it: thousands with the one fault, and each of them alone.', source: 'Inferno 6.55–57' },
+    shots: [
+      { dur: 6, from: by(S, 6, 2.6, 5), to: by(S, 4.6, 2, 3.8), look: by(S, -1, 0.7, 0), fov: 42, line: { who: 'Ciacco', text: 'And I, sad soul, am not the only one,', ref: [6, 55, 55] }, cast: [who('shade', by(S, -1.4, 0, -0.6), 1.5, 'weep'), who('dante', by(S, 1.2, 0, 1), 0.9)] },
+      { dur: 7, from: by(S, 1.6, 1.3, 1.9), to: by(S, 1.3, 1.2, 1.5), look: by(S, -1.4, 0.6, -0.6), fov: 36, line: { who: 'Ciacco', text: 'For all these suffer the like penalty\nFor the like sin', ref: [6, 56, 57] }, cast: [who('shade', by(S, -1.4, 0, -0.6), 1.5, 'fallen')] },
     ] },
   { id: 'gluttony-descent', canto: 'Inferno 6.112–115',
     teach: { point: 'Appetite for food gives way to appetite for things. The next guardian is the god of wealth.', source: 'Inferno 6.115 and 7.1–15' },
