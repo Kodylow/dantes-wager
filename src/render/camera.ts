@@ -176,6 +176,7 @@ export class Rail {
     const size = (stop: number) => clamp((stop - 2) / 14, 0.05, 1);
     switch (e.t) {
       case 'hit': case 'kill': {
+        if (e.t === 'kill' && e.streak === 0) return 0; // not his doing
         // One of the many: along the blade's own way, harder for what it took off.
         if (e.t === 'kill' && e.way && sim.enemies.find(o => o.id === e.target)?.common) return go(clamp(0.34 + (e.lost?.length ?? 0) * 0.12 + sim.player.streak.tier * 0.05 + (e.move === 'finish' ? 0.14 : 0), 0, 0.8), along(e.way, P.yaw));
         const m = e.move; if (m === 'slam') return 0; // the slam itself has been felt
@@ -192,7 +193,7 @@ export class Rail {
       case 'doom': { const f = fwd(e.yaw), k = e.phase === 'let' ? 0.75 : e.phase === 'fall' ? 1 : e.phase === 'burst' ? 0.95 : 0; if (k) this.kick(k, e.kind === 'earth' ? { x: 0, y: e.phase === 'let' ? 1 : -1, z: 0 } : { x: f.x, y: -0.25, z: f.z }); return k; }
       case 'broken': return go(0.25, null);
       case 'roar': if (!this.opts.reducedMotion) this.punch.zoom.hit(150); return go(0.75, { x: 0, y: 1, z: 0 });
-      case 'strike': return go(0.35, { x: 0, y: -1, z: 0 });
+      case 'strike': return go(e.what === 'shaft' ? 0.08 : 0.35, { x: 0, y: -1, z: 0 });
       default: return 0;
     }
   }

@@ -5,7 +5,8 @@ import type { GuardianSpec } from '../sim/guardians/types.ts';
 import type { Mood, Mover, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
-import { FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
+import type { Mouth, Prop, PropKind } from '../sim/horde/horde.ts';
+import { BANK, FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
 import { HERE, stands } from './springs.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
@@ -49,12 +50,14 @@ export const SLIDE = { end: z };
 // --- II. The river of blood (12.46-139) ----------------------------------------
 rock('earth', 0, Y.bank, (z + 3 - 200) / 2, 64, Math.abs(z + 3 + 200), 24);
 rock('rock', 20, Y.bank + 2.4, -183, 14, 7, 5); rock('rock', -26, Y.bank + 2, -181, 9, 8, 4); rock('rock', 6, Y.bank + 1.1, -186, 5, 1, 2);
-k.go('fight', -4, Y.bank, -184); k.go('fight', -4, Y.bank, -190); k.go('interact', P.chiron.x + 2.5, Y.bank, P.chiron.z);
+k.go('run', -2, Y.bank, -181); k.wait(0, Y.bank, -185, 'bankClear', 12); k.go('interact', P.chiron.x + 2.5, Y.bank, P.chiron.z);
 rock('void', 0, -64, -246, 140, 92, 2);                                                      // the bed: far enough down that the blood keeps what it takes
 KINGS.forEach(([x, kz, r, top], i) => { rock('king', x, top, kz, r * 2, r * 2, top + 64, { climb: i === 2 }); if (i < 3) k.go(i === 2 ? 'climb' : 'run', x, top, kz); if (i !== 2) return;
   rock('king', -1.5, -41.8, -235.5, 7, 5, 22); k.go('run', -1.5, -41.8, -235.5);             // the drowned king's shoulder
   rock('masonry', 4, -46, -251.5, 28, 25, 18); rock('masonry', -4, -42.4, -249, 3, 5, 5, { climb: true }); rock('masonry', 11, -43, -254, 5, 3, 4, { climb: true }); rock('masonry', 4, -45, -258, 5, 0.8, 1.4);
   k.go('fight', 4, -46, -251); k.go('climb', -4, -42.4, -249); });
+// While they fight on the bank the blood heaves over the nearest crown, so that nobody leaves by the river.
+k.jet(zone(KINGS[0][0], KINGS[0][3] + 0.9, KINGS[0][1], 6, 3.4, 6), { id: 'swell', rest: 0, warn: 0, on: 1, dps: 60 });
 // He must be called. Drowned heads heave up and down between the isle and a watch-stone in the open river; from its top a horn carries to the ford, and one long leap brings you home.
 export const HEADS: Mover[] = [[21.4, -258], [26.6, -262.6], [32.2, -258.8]].map(([x, hz], i) => k.mover(rock('king', x, -47.75, hz, 3.4, 3.4, 9), [at(0, 0, 0), at(0, 3, 0)], { id: `head${i}`, speed: 2.2, pause: 0.4, phase: 7 - i }));
 k.go('run', 16, -46, -257); for (const h of HEADS) k.ride(h, 1, 1.2);
@@ -135,6 +138,9 @@ k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6
 [...LEAF_PILES, [P.bush.x + 0.4, P.bush.z + 0.6]].forEach(([x, lz], i) => k.prop(`violence.leaves${i}`, x, Y.bank, lz));
 k.prop('violence.wound', TRUNKS[9][0] - 0.35, Y.bank + 1.62, TRUNKS[9][1] + 0.25, -0.5);
 
+/** "Whatever soul emerges out of the blood, more than his crime allots" (12.74-75): they climb out along the brink, and what is thrown back stays in. */
+const X1 = { x: 1, z: 0 }, brink = (x: number, wide: number): Mouth => ({ from: at(x, Y.blood - 1.6, -204), to: at(x, Y.bank, -196.5), wide, along: X1 }), T = (kind: PropKind, x: number, z: number, yaw = 0, size = 1): Prop => ({ kind, x, y: Y.bank, z, yaw, size });
+const RISEN = Array.from({ length: BANK.many }, (_, i) => ({ id: `r${i}`, kind: 'umbra' as const, p: at(0, Y.bank, -196.5), yaw: Math.PI, group: 'risen', dormant: true, rank: 'common' as const }));
 const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa36b, keyDir: at(-0.6, 0.6, 0.42), ambient: 0x4b4452, accent: 0x5a160c, weather: 'none' };
 /** Fire falls where you were going to be half a second from now. Sprint and it lands behind you; walk or stand and it does not (14.28-39, 15.37-39). */
 const fire = (id: string, every: number, warn: number, radius: number, z0: number, z1: number): Strikes => ({ id, every, warn, radius, damage: 14, zone: zone(0, Y.sand - 0.2, (z0 + z1) / 2, 120, 2.4, z1 - z0) });
@@ -144,13 +150,20 @@ export default level(k, {
   springs: HERE.violence,
   id: 'violence', rivals: NOW_AND_THEN, title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
+  turners: true, horde: { group: 'risen', start: BANK.start, most: BANK.most, grow: BANK.grow, after: 'bankWave', until: 'violence.chiron', ebb: 'bankClear', climb: true, endless: true, water: Y.blood, within: { x: 31, z: 15.8, c: { x: 0, z: -184 } },
+    // Those "who dealt in bloodshed and in pillaging" (12.105) are the great ones among them.
+    beats: [{ at: BANK.first, group: 'tyrant' }, { at: BANK.second, group: 'tyrants', after: 'tyrant' }], mouths: [brink(-27.5, 2.5), brink(-6, 4), brink(5, 5), brink(17, 5)],
+    things: [T('stake', -6, -194), T('stake', -4.8, -194.4, 1), T('stake', 9.5, -194.2), T('stake', 10.7, -193.8, 2), T('barricade', 0.5, -192.6, 0.1), T('barricade', -12, -186, 0.7), T('barricade', 15.5, -191.5, -0.3), T('rack', -17, -179, 0.6), T('rack', 9, -174, -0.3), T('barrel', -14, -174), T('barrel', -14.8, -174.8, 1), T('cart', 4.6, -176.5, 0.5)] },
   strikes: [
+    { id: 'shafts', what: 'shaft', every: 3, warn: 0.95, radius: 2, damage: 10, all: true, zone: zone(0, Y.bank + 4, -184, 64, 16, 34) },
+    // "Shooting with shafts whatever soul emerges" (12.74): all through the fight, and then all of them at once.
+    { id: 'hunt', what: 'shaft', every: 1.4, warn: 0.6, radius: 1.2, damage: 6, all: true, hunts: true, zone: zone(0, Y.bank + 4, -184, 64, 16, 34) }, { id: 'volley', what: 'shaft', every: 0.12, warn: 0.5, radius: 1.5, damage: 0, all: true, hunts: true, zone: zone(0, Y.bank + 4, -184, 64, 16, 34) },
     { id: 'stones', what: 'weight', every: 1.3, warn: 1, radius: 2.1, damage: 15, zone: zone(0, -18, -118, 60, 50, 100) },
     { id: 'arrows', every: 1.9, warn: 0.9, radius: 1, damage: 9, zone: zone(0, Y.bank + 4, -186, 64, 16, 34) },
     fire('fire0', 0.95, 0.95, 1.8, -428, -400), fire('fire', 0.95, 0.95, 1.8, -551, -482), fire('fire2', 2.3, 1.15, 2.4, -551, -482),
   ],
   enemies: [
-    { id: 'c1', kind: 'umbra', p: at(-4, Y.bank, -176), yaw: 0, group: 'bank' }, { id: 'c2', kind: 'hound', p: at(3, Y.bank, -190), yaw: Math.PI, group: 'bank', dormant: true }, { id: 'c4', kind: 'archer', p: at(1, Y.bank, -195), yaw: Math.PI, group: 'bank', dormant: true },
+    ...RISEN, { id: 'tyrant1', kind: 'brute', p: at(4, Y.bank, -196), yaw: Math.PI, group: 'tyrant', dormant: true }, { id: 'tyrant2', kind: 'brute', p: at(-7, Y.bank, -196), yaw: Math.PI, group: 'tyrants', dormant: true }, { id: 'tyrant3', kind: 'brute', p: at(17, Y.bank, -196), yaw: Math.PI, group: 'tyrants', dormant: true },
     { id: 'i1', kind: 'umbra', p: at(2, -46, -254), yaw: Math.PI, group: 'isle' }, { id: 'i3', kind: 'umbra', p: at(6, -46, -260), yaw: Math.PI, group: 'isle2', dormant: true }, { id: 'i4', kind: 'archer', p: at(-4, -42.4, -249), yaw: Math.PI, group: 'isle2', dormant: true },
     { id: 's2', kind: 'umbra', p: at(17, Y.dike, -459), yaw: 1.6, group: 'pier' }, { id: 's3', kind: 'hound', p: at(20, Y.dike, -470), yaw: 1.6, group: 'pier2', dormant: true }, { id: 's4', kind: 'hound', p: at(19, Y.dike, -455), yaw: 1.6, group: 'pier2', dormant: true },
   ],
@@ -161,9 +174,12 @@ export default level(k, {
     { id: 'passage', zone: zone(5, 2, -71, 12, 14, 7), after: 'minotaur.won', actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
     { id: 'slide2', zone: zone(0, -21, -108, 60, 12, 14), actions: [{ do: 'checkpoint' }] },
     { id: 'foot', zone: zone(0, Y.bank + 5, -172, 64, 12, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: false }, { do: 'strikes', id: 'arrows', on: true }, { do: 'objective', text: 'Get off the open slope. The archers have seen you' }] },
-    { id: 'bankWave', zone: zone(0, Y.bank + 1, -186, 64, 4, 16), actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'spawn', group: 'bank' }, { do: 'hint', text: 'Hold {hand} by the fallen rock to lift it. Thrown stone brings down what is heavy' }] },
-    { id: 'bankClear', cleared: 'bank', actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Speak to Chiron at the water' }] },
-    { id: 'chiron', zone: zone(P.chiron.x + 3, Y.bank + 1, P.chiron.z + 1, 8, 4, 8), cleared: 'bank', interact: 'Answer Chiron', actions: [{ do: 'cutscene', id: 'violence.chiron' }, { do: 'checkpoint' }, { do: 'objective', text: 'Cross on the crowns of the drowned kings' }, { do: 'hint', text: 'The blood gives nothing back' }] },
+    { id: 'bankWave', zone: zone(0, Y.bank + 1, -186, 64, 4, 16), actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'strikes', id: 'shafts', on: true }, { do: 'strikes', id: 'hunt', on: true }, { do: 'checkpoint' }, { do: 'objective', text: 'They are climbing out of the blood. Throw them back' }, { do: 'hint', text: 'The centaurs shoot whatever leaves the blood. Draw them under the arrows, and step aside' }] },
+    { id: 'bank2', slain: 30, after: 'bankWave', actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'What goes back into the blood stays there. Fight them at the brink' }] },
+    { id: 'bank3', cleared: 'tyrant', after: 'bank2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'Hold {hand} by the fallen rock to lift it. Thrown stone brings down what is heavy' }] },
+    { id: 'bank4', cleared: 'tyrants', after: 'bank3', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'The tyrants are down, and Chiron has seen it. Hold the brink' }] },
+    { id: 'bankClear', after: 'bank4', delay: 14, actions: [{ do: 'strikes', id: 'shafts', on: false }, { do: 'strikes', id: 'hunt', on: false }, { do: 'strikes', id: 'volley', on: true }, { do: 'switch', id: 'swell', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Speak to Chiron at the water' }, { do: 'hint', text: 'Chiron lifts his hand, and every bow is drawn. The rest go back to their measure' }] },
+    { id: 'chiron', zone: zone(P.chiron.x + 3, Y.bank + 1, P.chiron.z + 1, 8, 4, 8), after: 'bankClear', interact: 'Answer Chiron', actions: [{ do: 'strikes', id: 'volley', on: false }, { do: 'cutscene', id: 'violence.chiron' }, { do: 'checkpoint' }, { do: 'objective', text: 'Cross on the crowns of the drowned kings' }, { do: 'hint', text: 'The blood gives nothing back' }] },
     { id: 'isle', zone: zone(4, -45, -246, 28, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Nessus waits for a call. Reach the horn on the watch-stone' }] },
     { id: 'isleSecond', cleared: 'isle', actions: [{ do: 'spawn', group: 'isle2' }] },
     { id: 'isleClear', cleared: 'isle2', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'hint', text: 'The heads rise and sink. Leap when they are high' }] },
