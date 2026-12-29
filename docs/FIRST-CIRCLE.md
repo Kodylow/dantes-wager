@@ -1,8 +1,8 @@
-# The first circle: Lust (Canto 5)
+# Lust (Canto 5): a worked brief
 
-The level `lust` is finished to release quality, and played by people, before the other eleven levels are built. This page is its brief. `docs/PLAN.md` holds the whole game; `docs/WORK.md` holds who builds what.
+The brief for the level `lust`, and the model for how deeply every level should be thought through. `docs/PLAN.md` holds the whole game; `docs/WORK.md` holds who builds what.
 
-## Why this one
+## Why start the thinking here
 - **It proves the riskiest thing.** Moving like an Assassin is the promise of the game. This circle is mostly movement.
 - **Its rule already works.** With the current numbers the bot clears a flat gap of 7 m in still air and fails at 8 m. In a tailwind of strength 12 it clears 11 m and fails at 12 m (5 of 5 seeds each). So a 9 to 10 m gap can only be crossed on the gust.
 - **It holds the story's hinge.** Francesca wins Dante over here, and the rest of the game answers it.
@@ -64,4 +64,4 @@ The payoff comes in Malebolge, when Virgil says "Here pity lives when it is whol
 | Fun | Kody finishes it, and wants to replay the climb or the fight | **Kody** |
 | Understood | Kody, or a friend, can say what Francesca leaves out without being told | **Kody** |
 
-The last three cannot be automated, and they decide whether the other circles start.
+The last three cannot be automated.

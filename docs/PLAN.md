@@ -52,10 +52,9 @@ We fight demons, guardians and *umbrae* (shadows of Dante's own disorder, our in
 ## Phases
 1. Core, contracts, tester. *Done.*
 2. Systems swarm: mechanics, combat, bodies, materials, sky, effects, camera and image, sound, interface.
-3. First circle: `lust`, finished and played by people before any other level starts. See `docs/FIRST-CIRCLE.md`.
-4. Circle swarm: for each level, build, then scenes and set dressing, then a fresh critic who plays and files faults. See `docs/WORK.md`.
-5. Whole-game pass: continuity, pacing, performance, bugs.
-6. Wider human playtests, real-GPU profiling, then art upgrades (rigged characters, motion capture, voices) if we choose to pay for them.
+3. Circle swarm, all twelve levels at once: for each level, build, then scenes and set dressing, then a fresh critic who plays and files faults. See `docs/WORK.md`.
+4. Whole-game pass: continuity, pacing, performance, bugs.
+5. Human playtests, real-GPU profiling, then art upgrades (rigged characters, motion capture, voices) if we choose to pay for them.
 
 ## What "AAA" means here
-Assassin's Creed is thousands of person-years. We aim for its *feel* in a narrow, dense game with one strong art direction: Gustave Doré's engravings, lit by fire and ice. Code-only bodies and synthesised sound are the visible ceiling; phase 6 is where that is raised.
+Assassin's Creed is thousands of person-years. We aim for its *feel* in a narrow, dense game with one strong art direction: Gustave Doré's engravings, lit by fire and ice. Code-only bodies and synthesised sound are the visible ceiling; phase 5 is where that is raised.
