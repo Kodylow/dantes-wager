@@ -22,6 +22,8 @@ export class Strand {
   step(dt: number, hand: V3, yaw: number, floor: (x: number, z: number) => number, blow?: Crack | null, t = 0, caught?: V3 | null) {
     if (!this.seeded) { this.seeded = true; for (let i = 0; i < this.n; i++) { this.p.set([hand.x, hand.y - i * this.link, hand.z], i * 3); } this.q.set(this.p); }
     const strike = !!blow && t < blow.at + (blow.pulls && caught ? 0.5 : 0.1), want = blow ? strike ? Math.min(1, blow.reach / this.len)  : Math.max(this.rest, 0.62) : this.rest;
+    // Drawn in hand over hand as the one it holds comes nearer, so that none of it is slack when it lets go.
+    if (strike && blow!.pulls && caught && t > blow!.at) this.out = Math.min(this.out, (Math.hypot(caught.x - hand.x, caught.y - hand.y, caught.z - hand.z) + 2.4) / this.len);
     // Let out fast; it falls slack first, and is only then gathered in.
     this.since = strike ? 0 : this.since + dt; this.out += (want - this.out) * (1 - Math.exp(-dt * (want > this.out ? 26 : this.since < 0.4 ? 0.6 : 3.2)));
     this.dt = dt; for (let left = Math.min(dt, 0.05); left > 1e-6; left -= STEP) this.free(Math.min(STEP, left), hand, floor);
