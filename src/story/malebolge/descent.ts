@@ -33,16 +33,8 @@ const malacoda: Shot[] = [
   { dur: 4.5, from: v(-14, y5 + 1.4, -214.5), look: v(-24, y5 + 1.4, -219), lookTo: v(-40, y5 + 1.4, -219), fov: 40, line: q(V, 21, 133, 134, 'I will not have thee fear; let them gnash on') },
 ];
 
-const sport: Shot[] = [
-  { dur: 5, from: v(-52, y5 + 5.4, -219), to: v(-53, y5 + 4.8, -220.5), look: v(-61, y5 - 2.6, -236), fov: 50, line: q(N, 21, 108, 108, 'All shattered, at the bottom, the sixth arch'), cast: [{ who: D, p: v(-59.4, y5, -229.6), yaw: 0 }, { who: V, p: v(-61.2, y5, -228.6), yaw: 0 }] },
-  { dur: 5, from: v(-49, y5 - 1, -211), to: v(-50, y5 - 3, -209), look: v(-58, y5 - 6, -198), fov: 44, line: q(N, 22, 140, 141, 'And both of them fell in the middle of the boiling pond.') },
-  { dur: 5, from: v(-62.6, y5 + 1.5, -221.5), to: v(-62.2, y5 + 1.6, -221), look: v(-59, y5 + 1.6, -217.6), fov: 34, line: q(D, 23, 22, 24, 'Of Malebranche I am in dread; we have them now behind us'), cast: [{ who: D, p: v(-60, y5, -218.8), yaw: S * 0.6 }, { who: V, p: v(-61.2, y5, -217.8), yaw: 0 }] },
-  { dur: 4, from: v(-64, y5 + 0.5, -219), to: v(-66, y5 + 0.4, -219), look: v(-40, y5 + 5, -218), fov: 52, line: q(D, 23, 24, 24, 'I so imagine them, I already feel them.'), cast: [{ who: D, p: v(-58, y5, -219.6), yaw: S / 2, to: v(-62, y5, -219.6) }] },
-];
-
-const slide: Shot[] = [
-  { dur: 3.6, from: v(-293, y5 + 1, -231), look: v(-284, y5 + 5, -214), fov: 48, line: q(N, 23, 35, 36, 'When I beheld them come with outstretched wings, not far remote'), cast: [{ who: D, p: v(-290.2, y5 + 0.4, -226.8), yaw: S * 0.9 }, { who: V, p: v(-289, y5 + 0.4, -226.4), yaw: S * 0.6 }] },
-  { dur: 5.4, from: v(-297, y5 + 0.5, -237), to: v(-296, y6 + 5.5, -241), look: v(-290, y5 - 0.6, -229), lookTo: v(-290, y6 + 4.4, -232), fov: 38, line: q(N, 23, 37, 40, 'My Leader on a sudden seized me up, even as a mother'), cast: [{ who: V, p: v(-290, y5 - 1.5, -228.4), yaw: 0, pose: 'embrace', to: v(-290, y6 + 4, -231.5) }, { who: D, p: v(-290, y5 - 1.2, -228.9), yaw: S, pose: 'embrace', to: v(-290, y6 + 4.3, -232) }] },
+const rim: Shot[] = [
+  { dur: 6, from: v(-283, y6 + 4.5, -246), to: v(-284, y6 + 3.4, -244), look: v(-290, y5 - 4, -230), lookTo: v(-290, y6 + 2, -235), fov: 44, line: q(N, 23, 37, 40, 'My Leader on a sudden seized me up, even as a mother'), cast: [{ who: V, p: v(-290, y6, -234.4), yaw: 0, pose: 'embrace' }, { who: D, p: v(-290.1, y6 - 0.1, -234.95), yaw: S, pose: 'embrace' }] },
   { dur: 6, from: v(-286.4, y6 + 1, -239), to: v(-287, y6 + 0.8, -238.6), look: v(-290, y6 + 1.2, -234.6), fov: 34, line: q(N, 23, 50, 51, 'Bearing me with him on his breast away, as his own son, and not as a companion.'), cast: [{ who: V, p: v(-290, y6, -234.4), yaw: 0, pose: 'embrace' }, { who: D, p: v(-290.1, y6 - 0.1, -234.95), yaw: S, pose: 'kneel' }] },
   { dur: 6.5, from: v(-288, y6 + 0.7, -243), to: v(-288, y6 + 0.7, -244), look: v(-291, y5 + 1.5, -226), fov: 40, line: q(N, 23, 57, 57, 'The power of thence departing took from all.') },
 ];
@@ -84,9 +76,7 @@ export const descent: Scene[] = [
   { id: 'malebolge-arrival', canto: 'XVIII', teach: { point: 'Fraud has a whole city built for it: ten ditches, each for a different way of using a mind against another.', source: 'Inferno 18.1-18; 11.52-60' }, shots: arrival },
   ...pities,
   { id: 'malebolge-malacoda', canto: 'XXI', teach: { point: 'The best lie is mostly true. The sixth arch is broken, just as Malacoda says; there is no other whole one, and that he leaves out.', source: 'Inferno 21.106-126, exposed at 23.133-141' }, shots: malacoda },
-  { id: 'malebolge-sport', canto: 'XXII–XXIII', teach: { point: 'The deceivers are deceived: the trickster outwits them and they turn on each other, and then on you.', source: 'Inferno 22.133-144; 23.13-24' }, shots: sport },
-  { id: 'malebolge-slide', canto: 'XXIII', shots: slide.slice(0, 2), teach: { point: 'Virgil does not reason or command here. He picks Dante up and goes.', source: 'Inferno 23.34-45' } },
-  { id: 'malebolge-rim', canto: 'XXIII', teach: { point: 'Reason has argued and commanded until now. Here it simply loves: Virgil carries Dante as a mother carries her child out of a fire.', source: 'Inferno 23.37-57' }, shots: slide.slice(2) },
+  { id: 'malebolge-rim', canto: 'XXIII', teach: { point: 'Reason has argued and commanded until now. Here it simply loves: Virgil carries Dante as a mother carries her child out of a fire.', source: 'Inferno 23.37-57' }, shots: rim },
   { id: 'malebolge-friars', canto: 'XXIII', teach: { point: 'Hypocrisy is gold outside and lead within. It takes a hypocrite to explain to Virgil that devils lie.', source: 'Inferno 23.58-67, 23.139-144' }, shots: friars },
   { id: 'malebolge-guido', canto: 'XXVII', teach: { point: 'Guido tells the truth only because he thinks it can never cost him anything.', source: 'Inferno 27.61-66' }, shots: guido },
   { id: 'malebolge-shame', canto: 'XXX', teach: { point: 'Watching the wicked insult each other is a pleasure too, and a low one. Virgil is angrier here than anywhere.', source: 'Inferno 30.130-148. "Angrier than anywhere" is our reading' }, shots: shame },
