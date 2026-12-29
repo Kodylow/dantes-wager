@@ -232,13 +232,15 @@ export class Nimrod extends Being<NimrodSpec> {
       else if (a.t > S.aim + S.pour + 0.5) this.done(); return;
     }
     if (a) { this.deal(h, inp, a); return; } if ((this.lull -= DT) > 0) return; const standing = this.shafts.filter(s => s.down).length;
-    if (this.rage > 0 || this.volley < 2 || !standing || this.volley < 3 && this.n % 3 === 0) { this.once(h, 'cast', 'He shoots at heaven, and it falls back on him'); this.rage = Math.max(0, this.rage - 1); this.begin('cast', 'L', v()); h.cue('cast-tell', this.world(this.frame.L.p)); }
+    if (this.rage > 0 || this.volley < 2 || !standing || this.mine(h.player.p).z > 48.5 || this.volley < 3 && this.n % 3 === 0) { this.once(h, 'cast', 'He shoots at heaven, and it falls back on him'); this.rage = Math.max(0, this.rage - 1); this.begin('cast', 'L', v()); h.cue('cast-tell', this.world(this.frame.L.p)); }
     else if (this.n % 3 === (this.baits ? 0 : 1)) { this.once(h, 'spout', 'Get an arrow between you and the fire'); this.begin('spout', 'R', v()); h.cue('spout-tell', this.world(this.frame.R.p)); }
     else { this.once(h, 'bait', 'Stand by one of his arrows. When he strikes, dodge'); this.begin('slam', 'L', this.reachable(this.mine(h.player.p))); h.cue('slam-tell', this.world(this.frame.L.p)); }
   }
   private lands(h: Host) {
     for (const s of this.shafts) { if (s.down) { s.blood = Math.min(1, s.blood + DT / 5); continue; } const w = s.t; s.t += DT; if (w < s.land - 1.15 && s.t >= s.land - 1.15) { h.cue('shaft-tell', this.world(s.p)); h.strike(this.world(s.p), K.cast.r, 1.15, K.cast.dmg); }
       if (s.t >= s.land) { s.down = true; const P = this.mine(h.player.p); if (hdist(P, s.p) < 1.5 && P.y < K.cast.tall && !this.ride) { const d = hdist(P, s.p) || 1; h.place(this.world(v(s.p.x + (P.x - s.p.x) / d * 1.9 + (d < 0.1 ? 1.9 : 0), P.y, s.p.z + (P.z - s.p.z) / d * 1.9))); } h.crush(this.world(s.p), 3); h.cue('shaft', this.world(s.p)); const f = FLAGS.find(f => Math.abs(f.p.x - s.p.x) <= N.court.w / 2 && Math.abs(f.p.z - s.p.z) <= N.court.d / 2); if (f && this.flags.get(f.id)!.k === 0) this.crack(h, f.id); this.renew(h); } }
+    // The bank is frozen rock: an arrow that comes down there, out of reach of his hand, breaks on it. Nobody may wait him out behind it.
+    const far = this.shafts.findIndex(s => s.down && s.p.z > 47); if (far >= 0) { h.cue('shaft-breaks', this.world(this.shafts.splice(far, 1)[0].p)); this.renew(h); }
     // Too many to walk among: the oldest breaks.
     const up = this.shafts.filter(s => s.down); if (up.length > 7) { const s = up[0]; this.shafts.splice(this.shafts.indexOf(s), 1); h.cue('shaft-breaks', this.world(s.p)); this.renew(h); }
   }
