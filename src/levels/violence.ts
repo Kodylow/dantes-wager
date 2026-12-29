@@ -73,9 +73,9 @@ rock('butte', 36, -39, -446, 6, 6, 9, { climb: true }); rock('butte', 44, P.capa
 
 // --- V. The verge and the pit (16.91-17.136) -----------------------------------
 rock('marble', 0, Y.verge, -562, 70, 20, 112); k.go('run', 8, Y.verge, -555); k.go('run', P.cord.x, Y.verge, P.cord.z);
-rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); k.go('leap', 40, Y.ledge, -582);
+rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); k.go('leap', P.land.x, Y.floor, P.land.z, 2);
 // NEEDS: guardian "geryon", the flight. The pit is a clear shaft about P.well: 90 m across, 100 m deep. Until then the leap carries you and the flight is a scene.
-rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('run', P.land.x, Y.floor, P.land.z, 2); k.go('interact', 18, Y.floor, -664);
+rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('interact', 18, Y.floor, -664);
 
 // NEEDS: triggers that wait on several others, so the leaves can be gathered in any order. Until then they lie in one line, along the way the chase went.
 function LEAVES(): [number, number][] { return [[-5, -357.5], [-7.5, -367.5], [-18.5, -365]]; }
