@@ -9,7 +9,7 @@ import { readScan } from '../../../skins/scans.ts';
 import { tsl, type N } from '../../../post/nodes.ts';
 import { card, stand } from '../scan.ts';
 import { baked, CELL, ember, embers, FALL, flake, HIGH, landing, LAYERS, noise, U, walls } from './light.ts';
-const { abs, cameraPosition, cameraViewMatrix, dot, exp, float, floor, instanceIndex, max, mix, normalWorldGeometry, positionGeometry, positionWorld, select, texture, uv, varying, vec2, vec3, vec4 } = tsl;
+const { abs, cameraPosition, cameraViewMatrix, dot, exp, float, floor, instanceIndex, max, mix, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, select, texture, uv, varying, vec2, vec3, vec4 } = tsl;
 
 /*
  * The burning sand (Inferno 14-16). Stone and cliffs are CC0 scans from Poly Haven, assembled and lit by tools/places/violence.py from the
@@ -48,7 +48,7 @@ function flakes(): Mesh {
   const at = pick(a => a.next).toVar(), until = pick(a => a.until).toVar(), r = pick(a => a.r).toVar(), floor_ = landing(at).toVar(), h = until.mul(FALL).toVar(), t = U.time, drift = vec2(t.mul(0.7).add(r.mul(60)).sin(), t.mul(0.53).add(r.mul(90)).cos()).mul(ramp(0, 6, h)).mul(0.7);
   const base = vec3(at.x.add(drift.x), floor_.add(h).add(0.05), at.y.add(drift.y)).toVar(), over = at.y.lessThan(-398).and(at.y.greaterThan(-554)).and(at.x.abs().lessThan(74)).and(h.lessThan(HIGH)), d = base.distance(cameraPosition).toVar();
   // Never thinner than a few pixels, so that the far fire is still a fall of fire and does not sparkle.
-  const size = r.mul(r).mul(0.26).add(0.17).max(d.mul(0.0044)).mul(select(over, 1, 0)).mul(ramp(HIGH, HIGH - 5, h)), p = positionGeometry, side = vec3(camRight().x, 0, camRight().z).normalize(), tilt = t.mul(r.mul(1.4).add(0.7)).add(r.mul(80)).sin().mul(0.35);
+  const size = r.pow(5).mul(0.6).add(r.mul(0.1)).add(0.13).max(d.mul(0.0044)).mul(select(over, 1, 0)).mul(ramp(HIGH, HIGH - 5, h)), p = positionGeometry, side = vec3(camRight().x, 0, camRight().z).normalize(), tilt = t.mul(r.mul(1.4).add(0.7)).add(r.mul(80)).sin().mul(0.35);
   m.positionNode = base.add(side.mul(p.x.add(p.y.mul(tilt).mul(0.5)).mul(size).mul(1.5))).add(vec3(0, p.y.add(0.22).mul(size).mul(2.3), 0));
   const u = uv(), s = varying(r.mul(71)), e = varying(d), dim = varying(ramp(0, 1.2, landingSoft(at)).oneMinus()), x = u.x.sub(0.5), y = u.y, curl = noise(vec2(s.add(u.x.mul(0.35)), y.mul(0.3).sub(t.mul(0.55)).add(s))), fold = noise(vec2(s.add(x.mul(0.5)).add(t.mul(0.05)), s.add(y.mul(0.5))));
   // The flake: a torn wafer, bright at its edges and darker in the middle, turning; above it the flame it feeds.
@@ -71,10 +71,13 @@ function wall(i: 0 | 1): Group {
   const o = new Group(), on = i ? U.wall1 : U.wall0; for (let k = 0; k < 4; k++) {
     const w = 148, h = 15, g = new PlaneGeometry(w, h, 60, 1); g.translate(0, h / 2, 0); const m = glaze(), u = uv(), x = positionWorld.x.add(k * 31.7), y = u.y.mul(h), t = U.time.mul(1 + k * 0.07);
     // Heavy billows below, torn into tongues above. Each octave rises faster than the one that carries it.
-    const a = noise(vec2(x.mul(0.021), y.mul(0.02).sub(t.mul(0.115)).add(k * 0.31))), bend = a.g.sub(0.5).mul(0.07).mul(u.y.add(0.25)), b = noise(vec2(x.mul(0.057).add(bend), y.mul(0.031).sub(t.mul(0.21)).add(k * 0.7))), c = noise(vec2(x.mul(0.16).add(bend.mul(3)), y.mul(0.075).sub(t.mul(0.47)))), tall = noise(vec2(x.mul(0.0117).add(k * 0.3), t.mul(0.021))).r.mul(0.75).add(0.24);
+    const a = noise(vec2(x.mul(0.021), y.mul(0.02).sub(t.mul(0.115)).add(k * 0.31))), bend = a.g.sub(0.5).mul(0.07).mul(u.y.add(0.25)), b = noise(vec2(x.mul(0.057).add(bend), y.mul(0.031).sub(t.mul(0.21)).add(k * 0.7))), c = noise(vec2(x.mul(0.16).add(bend.mul(3)), y.mul(0.075).sub(t.mul(0.47)))), tall = noise(vec2(x.mul(0.0117).add(k * 0.3), t.mul(0.021))).r.mul(1.15).add(0.06).max(0.1);
     const body = b.r.mul(0.62).add(a.r.mul(0.34)).add(c.r.sub(0.5).mul(0.46)), cut = u.y.div(tall).pow(1.15).mul(0.7).add(0.1), d = ramp(cut, cut.add(0.3), body).mul(ramp(0, 0.03, u.y)).mul(ramp(1, 0.8, u.y)).mul(on.mul(1.25).sub(u.y.mul(0.25)).clamp(0, 1)), heat = d.mul(ramp(0.85, 0, u.y.div(tall)).mul(0.62).add(0.36)).mul(c.g.mul(0.5).add(0.75));
-    const e = positionWorld.distance(cameraPosition), veil = exp(e.mul(-0.0042)).mul(ramp(1.5, 5, e)); m.colorNode = vec4(ember(heat.mul(1.16)).mul(0.62).mul(veil), d.mul(d).mul(0.5).mul(veil)); m.name = `violence:wall${i}${k}`; const q = drawn(g as never, m, 12 + (3 - k) * 0.1); q.position.set(0, Y.sand - 0.15, WALLS[i] + (k - 1.5) * 1.05); q.updateMatrix(); q.frustumCulled = true; o.add(q);
-  } return o;
+    const e = positionWorld.distance(cameraPosition), veil = exp(e.mul(-0.0042)).mul(ramp(1.5, 5, e)); m.colorNode = vec4(ember(heat.mul(1.02)).mul(0.55).mul(veil), d.mul(d).mul(0.5).mul(veil)); m.positionNode = positionLocal.add(vec3(0, noise(vec2(positionLocal.x.mul(0.031).add(k * 0.37), k * 0.2)).r.mul(-1.1), noise(vec2(positionLocal.x.mul(0.013).add(k * 0.21), k * 0.61)).g.sub(0.5).mul(5.2))); m.name = `violence:wall${i}${k}`; const q = drawn(g as never, m, 12 + (3 - k) * 0.1); q.position.set(0, Y.sand - 0.15, WALLS[i] + (k - 1.5) * 1.05); q.updateMatrix(); q.frustumCulled = true; o.add(q);
+  }
+  // Its smoke, lit from under, that the flames stand against.
+  const g = new PlaneGeometry(156, 30, 30, 1); g.translate(0, 15, 0); const m = glaze(), u = uv(), t = U.time, x = positionWorld.x, y = u.y.mul(30), a = noise(vec2(x.mul(0.011).add(t.mul(0.002)), y.mul(0.016).sub(t.mul(0.034)))), b = noise(vec2(x.mul(0.034).add(a.g.mul(0.16)), y.mul(0.037).sub(t.mul(0.071)))), d = ramp(0.36, 0.78, a.r.mul(0.65).add(b.r.mul(0.45))).mul(ramp(0.02, 0.22, u.y)).mul(ramp(1, 0.45, u.y)).mul(ramp(0.5, 0.4, abs(u.x.sub(0.5)))).mul(on).mul(0.62).toVar();
+  m.colorNode = vec4(mix(vec3(0.36, 0.085, 0.016), vec3(0.016, 0.012, 0.012), ramp(0.08, 0.62, u.y.add(b.g.sub(0.5).mul(0.3)))).mul(b.b.mul(0.7).add(0.6)).mul(d), d); m.name = `violence:smoke${i}`; const q = drawn(g as never, m, 11.8); q.position.set(0, Y.sand, WALLS[i] - 3.4); q.updateMatrix(); q.frustumCulled = true; o.add(q); return o;
 }
 /** Steam where the stream runs through the fire: it stands over the margins like a roof, and the flakes go out in it. */
 function steam(): Mesh {

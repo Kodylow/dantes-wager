@@ -125,9 +125,10 @@ if ON_SAND:
     for _ in range(120): e = R.choice((-1, 1)); x, z = e * R.uniform(61, 74), R.uniform(-552, -394); strew(x, z, R.uniform(.8, 3.4))
 
     # ---- the walls of the circle ----
+    HULL = thin(FACE, 420); hull = lambda x, y, z, yaw, s, up: put(HULL, x + math.copysign(s * .55, x), y, z - 1.5, yaw, s, 'cliff', sc3=(s * 1.02, s * .8, s * up * .97))  # a plain double behind each, so that no sky shows through its cracks
     for e in (-1, 1):
         for i, y in enumerate((398, 428, 461, 497, 532, 560)):
-            s = R.uniform(4.6, 6.2); put(CLT, e * (76 + R.uniform(-3, 3)), y, SAND - 4 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s, 'cliff', sc3=(s, s, s * R.uniform(.95, 1.35)))
+            s = R.uniform(4.6, 6.2); at = (e * (76 + R.uniform(-3, 3)), y, SAND - 4 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s); up = R.uniform(.95, 1.35); put(CLT, *at, 'cliff', sc3=(s, s, s * up)); hull(*at, up)
         for i, y in enumerate((410, 452, 505, 552)): s = R.uniform(8, 10); put(CLF, e * (100 + R.uniform(-3, 6)), y, SAND + 4, (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.3, .3), s, 'cliff', sc3=(s, s, s * R.uniform(1, 1.4)))
 
 
@@ -136,8 +137,13 @@ def bust():
     """A tyrant's head (marble_bust_01), cut off under the chin, its crown broken level for feet. One metre wide, the cut at z 0."""
     m = load('marble_bust_01')[0]; m.materials.clear(); m.materials.append(MARBLE); q = bmesh.new(); q.from_mesh(m); a, b = size(m); q.verts.ensure_lookup_table()
     cut = .235 * (b[2] / .51); bmesh.ops.bisect_plane(q, geom=q.verts[:] + q.edges[:] + q.faces[:], plane_co=(0, 0, cut), plane_no=(0, 0, 1), clear_inner=True)
-    for v in q.verts:
-        if v.co.z < cut + 1e-5: v.co.z -= (b[2] - a[2]) * .45  # the neck goes on down, out of sight
+    uvl = q.loops.layers.uv.active; q.verts.ensure_lookup_table(); low = {v for v in q.verts if v.co.z < cut + 1e-5}; drop = (b[2] - a[2]) * .45; bmesh.ops.triangulate(q, faces=q.faces[:])
+    span = lambda f: (f.loops[0][uvl].uv - f.loops[1][uvl].uv).length / max(1e-6, (f.verts[0].co - f.verts[1].co).length)
+    for f in {f for v in low for f in v.link_faces}:  # the neck goes on down, out of sight, and its marble with it: never drawn out into streaks
+        k = span(f)
+        for l in f.loops:
+            if l.vert in low: l[uvl].uv += Vector((.13, .99)) * drop * k
+    for v in low: v.co.z -= drop
     q.to_mesh(m); q.free(); a, b = size(m); print('head', a, b); k = 1 / (b[0] - a[0]); m.transform(Matrix.Scale(k, 4) @ Matrix.Translation((-(a[0] + b[0]) / 2, -(a[1] + b[1]) / 2, -a[2]))); print('head', *size(m)); return m
 def tyrant(b, over, yaw, cut, name='marble', lift=0):
     """Stands a head round a box: `over` times as wide as it, `cut` of its height broken off the top, which lies where the box's does."""
@@ -170,9 +176,10 @@ if PLACE == 'river':
     for _ in range(420): x, z = R.uniform(-31, 31), R.uniform(-198.5, -166); strew(x, z, R.uniform(.07, .3)) if away(x, z) > .4 and n3(x, z, 20, .12) > -.05 else None
     for i in range(60):  # stones out in the river, drowned to the shoulder; none near where anyone goes
         x, z = R.choice((-1, 1)) * R.uniform(30, 68), R.uniform(-292, -203); s = R.uniform(1.5, 5); put(bm0, x, -z, BLOOD - s * .12, R.uniform(0, 6.3), s, 'boulder', (R.uniform(-.4, .4), R.uniform(-.4, .4))) if not (28 < x < 42 and -256 < z < -243 or -48 < x < -28 and -284 < z < -264) else None
+    HULL = thin(FACE, 420); hull = lambda x, y, z, yaw, s, up: put(HULL, x + math.copysign(s * .55, x), y, z - 1.5, yaw, s, 'cliff', sc3=(s * 1.02, s * .8, s * up * .97))  # a plain double behind each, so that no sky shows through its cracks
     for e in (-1, 1):
         for i, y in enumerate((172, 199, 232, 262, 294)):
-            s = R.uniform(4.4, 6); x = e * (42 + s * 1.5 if y < 200 else 80 + R.uniform(-4, 4)); put(CLT, x, y, SAND - 5 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s, 'cliff', sc3=(s, s, s * R.uniform(1.05, 1.5)))
+            s = R.uniform(4.4, 6); x = e * (42 + s * 1.5 if y < 200 else 80 + R.uniform(-4, 4)); at = (x, y, SAND - 5 + R.uniform(-2, 1), (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.22, .22), s); up = R.uniform(1.05, 1.5); put(CLT, *at, 'cliff', sc3=(s, s, s * up)); hull(*at, up)
         for i, y in enumerate((186, 236, 286)): s = R.uniform(8, 10); put(CLF, e * (100 + R.uniform(-3, 6)), y, SAND + 6, (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.3, .3), s, 'cliff', sc3=(s, s, s * R.uniform(1, 1.4)))
     m = bpy.data.meshes.new('sea'); m.from_pydata([(-120, 199, BLOOD), (120, 199, BLOOD), (120, 300, BLOOD), (-120, 300, BLOOD)], [], [(0, 1, 2, 3)]); SEA = plain('sea', (.05, .006, .004)); m.materials.append(SEA); put(m, 0, 0, 0, name='sea')
 
