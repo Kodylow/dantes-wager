@@ -41,7 +41,7 @@ class Rubble {
 const Q = new Quaternion();
 /** Clear ice, a hand thick: dark within, bright along its edges, whitened by flaws. */
 let clear: MeshPhysicalNodeMaterial | null = null;
-function crystal(): Material {
+export function crystal(): Material {
   if (clear) return clear; const m = clear = new MeshPhysicalNodeMaterial(), eye = normalize(cameraPosition.sub(positionWorld)), n = tsl.normalWorld, rim = n.dot(eye).abs().oneMinus().pow(2.2), flaw = texture(noiseTexture(), positionWorld.xy.add(positionWorld.zy.mul(0.7)).mul(0.55)), white = ramp(0.55, 0.95, flaw.b).mul(0.6).add(ramp(0.6, 0.9, flaw.r).mul(0.35)).toVar();
   m.name = 'el:crystal'; m.colorNode = vec4(mix(vec3(0.05, 0.17, 0.24), vec3(0.75, 0.88, 0.94), white), 1); m.roughnessNode = mix(float(0.05), float(0.5), white); m.emissiveNode = vec3(0.1, 0.3, 0.42).mul(rim.mul(1.2).add(0.05)); m.metalnessNode = float(0); m.ior = 1.31; m.envMapIntensity = 1.8; m.transparent = true; m.opacityNode = rim.add(white).add(0.52).clamp(0, 0.96); return m;
 }
@@ -99,7 +99,7 @@ export function edge(o: Shown): number { if (o.r !== undefined) return o.r; cons
 
 /** Draws everything let go in a fight, and what it does to bodies. At most four draws, whatever is in the air. */
 export class CastArt {
-  private rocks = new Rubble(skin('rock'), false); private ice = new Rubble(crystal(), true); private sheets = new Sheets(); private seen = new Map<number, { o: Shown; mark: number }>(); private after: { stuff: keyof typeof STUFF; kind: keyof typeof KIND; p: V3; yaw: number; r: number; h: number; t: number; life: number; power: number }[] = [];
+  readonly rocks = new Rubble(skin('rock'), false); readonly ice = new Rubble(crystal(), true); readonly sheets = new Sheets(); private seen = new Map<number, { o: Shown; mark: number }>(); after: { stuff: keyof typeof STUFF; kind: keyof typeof KIND; p: V3; yaw: number; r: number; h: number; t: number; life: number; power: number }[] = [];
   readonly objects: Object3D[] = [this.rocks.mesh, this.ice.mesh, this.sheets.mesh]; private bodies = new Map<string, { frozen: number }>();
   begin() { this.rocks.begin(); this.ice.begin(); this.sheets.begin(); }
   /** One live cast, this frame. */
