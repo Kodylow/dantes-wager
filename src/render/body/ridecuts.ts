@@ -3,13 +3,14 @@ import type { Beat, Opts } from './motion.ts';
 import { Motion } from './motion.ts';
 import { GUARD } from './herocuts.ts';
 import { BULL_CUTS } from './bullcuts.ts';
+import { EMPEROR_CUTS } from './emperorcuts.ts';
 
 /** What Dante does on the body of a giant. Seconds are the sim's own beats, see RIDES in `sim/guardians/nimrod.ts`. The first key of a beat that asks for a button is the wind-up, and is held until it comes. */
 export const SADDLE: { /** Set every frame by the picture of the guardian that carries him; null when nothing does. */ now: Carry | null; /** Rise per metre of what he stands on, ahead of him. */ slope: number; /** Which step of the ride it is, and how many of the presses it takes have been given. */ step: number; n: number; of: number; /** Seconds since he threw himself out of the way of the other hand, or under 0. */ duck: number;
   /** His sword is gone. */ bare: boolean; /** He holds a horn in both fists instead of it. */ horn: boolean;
   /** Places in the world that his hands are on, how surely (`l`, `r`: 0 to 1), and how many metres he may be drawn from his seat to reach them. */ grab: { l: number; lx: number; ly: number; lz: number; r: number; rx: number; ry: number; rz: number; reach: number };
   /** Written by his body: where his right fist is from his feet, and which way what it holds points. Unturned by his yaw. */ fist: { x: number; y: number; z: number; bx: number; by: number; bz: number };
-  /** How far from his seat he is drawn, metres across and back, unturned by his yaw; and, written by his body, how far his hips truly are from where they would be if he stood on it, in the world. A staged lens that rides with him goes by that. */ aside: { x: number; z: number }; at: { x: number; y: number; z: number } } = { now: null, slope: 0, step: 0, n: 0, of: 1, duck: -1, bare: false, horn: false, grab: { l: 0, lx: 0, ly: 0, lz: 0, r: 0, rx: 0, ry: 0, rz: 0, reach: 0 }, fist: { x: 0, y: 1, z: 0, bx: 0, by: -1, bz: 0 }, aside: { x: 0, z: 0 }, at: { x: 0, y: 0, z: 0 } };
+  /** How far from his seat he is drawn, metres across and back, unturned by his yaw; and, written by his body, how far his hips truly are from where they would be if he stood on it, in the world. A staged lens that rides with him goes by that. */ aside: { x: number; z: number; /** And up. */ y?: number }; at: { x: number; y: number; z: number } } = { now: null, slope: 0, step: 0, n: 0, of: 1, duck: -1, bare: false, horn: false, grab: { l: 0, lx: 0, ly: 0, lz: 0, r: 0, rx: 0, ry: 0, rz: 0, reach: 0 }, fist: { x: 0, y: 1, z: 0, bx: 0, by: -1, bz: 0 }, aside: { x: 0, z: 0 }, at: { x: 0, y: 0, z: 0 } };
 export interface Act {
   m: Motion; /** He stands on something, and his feet follow its slope. */ foot?: boolean; /** Metres per second he runs. */ run?: number;
   /** How hard he is thrown about while he holds on: whole body, radians. */ sway?: number; /** Trembling with effort: from, to, how much. */ strain?: [number, number, number]; /** Repeats every so many seconds. */ loop?: number;
@@ -197,4 +198,5 @@ export const RIDE_CUTS: Record<string, Act> = {
     [0.24, { y: 0.93, pr: [-0.1, -0.1, 0], ch: [-0.46, 0.1, 0.05], hd: [0.1, 0, 0], L: [-0.44, 1.12, -0.36], palm: [1, 0], R: [0.14, 1.12, -0.44], b: [0.1, -0.92, -0.2], FL: [-0.08, 0.2, 0.1], FR: [0.08, 0.12, 0.06], fp: [1, 1.1], splay: [0.05, 0.05] }],
     [0.52, { y: 0.93, pr: [0.05, 0, 0.05], ch: [0.2, -0.5, -0.15], hd: [-0.5, 0.3, 0], L: [-0.46, 1.16, -0.32], palm: [1, 0], R: [0.4, 1.92, 0.04], b: [-0.1, -0.6, -0.8], FL: [-0.08, 0.12, 0.1], FR: [0.08, 0.2, 0.06], fp: [1, 1.1], splay: [0.05, 0.05] }]], { deep: true }), loop: 0.52, sway: 0.09 },
   ...BULL_CUTS,
+  ...EMPEROR_CUTS,
 };

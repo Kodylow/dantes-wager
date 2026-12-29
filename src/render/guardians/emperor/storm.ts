@@ -11,15 +11,16 @@ import type { EmperorPart } from '../emperor.ts';
 import { Bits, type RGB } from '../asterion/storm-bits.ts';
 import { Ripples, Slabs } from './storm-hits.ts';
 import { Hours } from './storm-light.ts';
+import { Seat } from './storm-seat.ts';
 import { Winds } from './storm-wind.ts';
 
 const EMBER: RGB = [3, 1.05, 0.25], GOLD: RGB = [2.6, 1.6, 0.55];
 /** The air of Cocytus: three winds, the light of every hour, and what his hands do to the ice. Reads the sim and never writes to it. */
 class Storm implements EmperorPart {
-  readonly root = new Group(); private free = new Group(); private g: Emperor; private hours: Hours; private winds: Winds; private slabs = new Slabs(); private rings = new Ripples(); private shock = new Shock(); private b: Bits; private env: Env;
+  readonly root = new Group(); private free = new Group(); private g: Emperor; private hours: Hours; private winds: Winds; private slabs = new Slabs(); private rings = new Ripples(); private shock = new Shock(); private b: Bits; private env: Env; private seat: Seat;
   private eye = new Vector3(0, 3, 330); private hero: V3 = { x: 0, y: 0, z: 0 }; private snow: [number, number, number] = [0.4, 0.45, 0.5]; private hum = 0; private spark = 0; private owed = 0;
   constructor(g: Emperor, sim: Sim) {
-    this.g = g; this.env = new Env(sim.level.mood); this.hours = new Hours(sim.level.mood); this.b = new Bits(this.env, this.snow); const seen: Mesh['onBeforeRender'] = (_r, _s, cam) => { this.eye.setFromMatrixPosition(cam.matrixWorld); }; this.b.bits.mesh.onBeforeRender = seen; this.winds = new Winds(seen); this.hours.root.children[0].onBeforeRender = seen;
+    this.g = g; this.seat = new Seat(g, this.root); this.env = new Env(sim.level.mood); this.hours = new Hours(sim.level.mood); this.b = new Bits(this.env, this.snow); const seen: Mesh['onBeforeRender'] = (_r, _s, cam) => { this.eye.setFromMatrixPosition(cam.matrixWorld); }; this.b.bits.mesh.onBeforeRender = seen; this.winds = new Winds(seen); this.hours.root.children[0].onBeforeRender = seen;
     this.root.add(this.hours.root, this.winds.root, this.slabs.mesh, this.rings.mesh, this.free); this.free.add(this.hours.free, this.b.bits.mesh, this.shock.mesh);
     const { p, yaw } = g.spec; this.free.rotation.y = -yaw; this.free.position.set(-(p.x * Math.cos(yaw) - p.z * Math.sin(yaw)), -p.y, -(p.x * Math.sin(yaw) + p.z * Math.cos(yaw)));
   }
@@ -49,7 +50,7 @@ class Storm implements EmperorPart {
           }
   }
   update(sim: Sim, dt: number) {
-    const g = this.g, P = sim.player, H = this.hero, E0 = this.env; H.x = P.p.x; H.y = P.p.y; H.z = P.p.z; E0.clock.value += dt; E0.sim.value = sim.time; E0.beat.value = sim.clock; E0.eye.value.copy(this.eye);
+    const g = this.g, P = sim.player, H = this.hero, E0 = this.env; H.x = P.p.x; H.y = P.p.y; H.z = P.p.z; E0.clock.value += dt; E0.sim.value = sim.time; E0.beat.value = sim.clock; E0.eye.value.copy(this.eye); this.seat.update(sim, dt);
     const look = g.mine(this.eye), me = g.mine(H); this.spark = Math.max(0, this.spark - dt * 2.6); this.hours.update(g, dt, this.eye, H, look, this.spark); const a = this.hours.pale; for (let i = 0; i < 3; i++) this.snow[i] = a[i] * 0.55;
     this.winds.update(g, dt, me, look, a); this.slabs.update(dt, look); this.rings.update(dt, look, g.phase === 'eyes' && g.embers.length > 0); this.shock.update(dt, H); this.b.bits.flush();
     // The ground hums under what is coming, and never in the last quiet.
@@ -57,6 +58,6 @@ class Storm implements EmperorPart {
     // Gold motes that go up from the scar.
     if (g.phase === 'wound') { this.owed += dt * (5 + 16 * g.light); while (this.owed > 1) { this.owed--; const R = this.b.R, q = g.world({ x: (R() - 0.5) * 3, y: E.brow.c.y + g.heave, z: E.brow.c.z + (R() - 0.5) * 7 }); this.b.sparks(q, 1, 2.4, 0.035, 2.4, 0, 1, 0, 0.3, q.y - 40, 0, GOLD, 1); } }
   }
-  dispose() { this.hours.dispose(); this.winds.dispose(); this.b.bits.mesh.geometry.dispose(); this.slabs.mesh.dispose(); this.rings.mesh.geometry.dispose(); QUAKE.hum = 0; QUAKE.kicks.length = 0; }
+  dispose() { this.seat.dispose(); this.hours.dispose(); this.winds.dispose(); this.b.bits.mesh.geometry.dispose(); this.slabs.mesh.dispose(); this.rings.mesh.geometry.dispose(); QUAKE.hum = 0; QUAKE.kicks.length = 0; }
 }
 export function emperorStorm(g: Emperor, sim: Sim): EmperorPart { return new Storm(g, sim); }

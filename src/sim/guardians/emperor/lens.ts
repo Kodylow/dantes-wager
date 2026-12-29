@@ -2,7 +2,7 @@ import type { V3 } from '../../types.ts';
 import { clamp, hdist, lerp, v } from '../../math.ts';
 import type { CameraHint } from '../types.ts';
 import type { Emperor } from '../emperor.ts';
-import { K } from '../emperor.ts';
+import { K, RIDES } from '../emperor.ts';
 import { E, ROAD } from './plan.ts';
 
 /** Where the camera would stand. On the lake it is low behind Dante, with a long lens, so that he fills the sky; on his body it goes far enough out for a man to be a speck on a mountain, and comes back. */
@@ -17,26 +17,38 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
   if (g.ride) {
     const R = g.ride, t = R.t + Math.max(0, R.wait);
     if (R.id === 'bone') {
-      if (R.step >= 4 && R.step <= 6) return shot(off(d, 7.5, 0.6, 10 + t * 0.9), mix(off(d, -1, 1, 0), face, 0.2), 54, 2, true);
-      return shot(off(d, 4.6, 1.5, 6.6), mix(off(d, 0, 0.9, 0), face, 0.05), 52, 1, true);
+      if (R.step >= 4 && R.step <= 6) { const up = R.step === 6 ? S(t / 0.8) : R.step === 4 ? 0.35 : 0.1; return shot(off(d, -2.6 + 0.8 * up, 1.4 + 2 * up, 3.9 + 0.7 * up), mix(off(d, 0, 1.1, 0), face, 0.05), 64, 2, true); }
+      return shot(off(d, 2.5, R.step === 2 || R.step === 3 ? 1.5 : 0.8, 3.4), mix(off(d, 0, 0.9, 0), face, 0.034), 64, 1, true);
     }
     // One breath: from his feet on the palm, out until he is a speck on a mountain, and in again before the fingers. No cut.
     if (R.id === 'lift') {
-      const feet = off(d, -1.9, 0.75, 4.6), back = off(d, -5.5, 2.6, 9), far = v(38, 58, 146), k = R.step === 0 ? 0 : R.step === 1 ? S((R.t - 0.1) / 1.75) : R.step === 2 ? 1 - S((R.go ? 9 : t - 0.25) / 1.5) : 0, near = R.step < 2 ? feet : back, eye = mix(near, far, k); eye.y += Math.sin(k * Math.PI) * 9;
-      return shot(eye, mix(mix(off(d, 0, 1, 0), face, R.step < 2 ? 0.035 : 0.3), v(-7, 72, 26), k), lerp(R.step < 2 ? 58 : 60, 48, k), 3, k < 0.02);
+      const dur = RIDES.lift[1].dur, feet = off(d, -1.9, 0.75, 4.6), out = S((R.t - 0.1) / 1.7), wide = R.step === 1 && R.t < dur - 1.35;
+      // Straight back off the ends of the fingers first, then round and up: never through the arm.
+      if (R.step === 0 || wide) { const k = R.step ? out : 0, a = mix(feet, off(E.laid, 14, 16, 34), S(k * 2)), eye = mix(a, v(34, 60, 146), S(k * 2 - 1) * 0.5 + 0.5 * k * k); return shot(eye, mix(mix(off(d, 0, 1, 0), face, 0.035), v(-7, 72, 26), k), lerp(58, 46, k), 3, k < 0.3); }
+      return shot(off(d, -3.4, 1.1, 6.2), mix(off(d, 0, 1, 0), face, R.step === 1 ? 0.22 : 0.3), 58, 31, true);
     }
     if (R.id === 'jaws') {
-      // First the whole mouth and whose legs those are, with Dante a hand's breadth high in it; then slowly in to him.
-      const s = R.step, push = S(t / 2);
-      if (s < 4) { const k = s === 0 ? 0 : s === 1 ? 0.35 * push : 0.35 + 0.65 * (s === 2 ? push : 1); return shot(mix(v(-29, 78.6, 22), v(-19.6, 81.8, 15.4), k), mix(v(-10, 79, 7), v(-12, 80, 8), k), 50, 4); }
-      if (s < 7) return shot(off(d, 2, 4.6, -9), off(d, 0, 1.6, 5), 60, 5, true);
-      if (s < 10) return shot(mix(v(25, 79.4, 19), v(19.5, 80.2, 14.6), s === 7 ? push * 0.4 : 0.4 + 0.6 * (s === 9 ? push : 0)), v(12, 78.8, 7.6), 50, 6);
-      if (s < 13) return shot(mix(v(9, 75, 32), v(6.8, 75.2, 25), s === 10 ? 0 : push), v(2, 75.5, 16.5), 50, 7);
-      return shot(mix(v(6.5, 83, 30), v(6, 87.2, 27.5), S(t / 2)), mix(v(3.6, 84, 16.5), v(2.6, 88.6, 15), S(t / 2)), 50, 8);
+      // First the whole mouth and whose legs those are, with Dante a hand's breadth high in it; then slowly in to him. Each face has its own way out and its own side.
+      const s = R.step, push = S(t / 2), from = (p: V3, out: [number, number], far: number, side: number, up: number) => v(p.x + out[0] * far + out[1] * side, p.y + up, p.z + out[1] * far - out[0] * side), pale: [number, number] = [-0.68, 0.73], black: [number, number] = [0.81, 0.58], red: [number, number] = [0.25, 0.97];
+      const go = R.go ? R.t : 0;
+      // Up out of the arm behind him, with the mouth he is thrown at beyond him.
+      if (s === 0) return shot(mix(off(d, -5.5, 0.4, 5.5), from(d, pale, 6, -2, 0.4), S((go / RIDES.jaws[0].dur - 0.7) / 0.3)), mix(off(d, 0, 1.2, 0), v(-11, 80, 9), 0.1), 58, 4, true);
+      // Cassius: from below and outside, past the lip; then inside along the row, where the sword stands between two teeth; and out again for the blow.
+      if (s === 1) return shot(from(d, pale, lerp(4.8, 4, S(go / 0.3)), -2.4, -0.7), off(d, 0, 1.15, 0), 52, 4, true);
+      if (s === 2) return shot(from(d, pale, lerp(1.7, 1, push), lerp(4, 3.5, push), 2), off(d, 0, 1.35, 0), 52, 41, true);
+      if (s === 3 || s === 4 && go < 0.16) return shot(from(d, pale, 3.4, -0.3, lerp(0.2, 1.2, go)), off(d, 0, 1, 0), 56, 42, true);
+      // The teeth shut on the lens. When it sees again it is behind him on the wing, that beats away under it with the head beyond.
+      if (s < 7 && !(s === 6 && go > 0.72)) { const w = v(-6, 74, -30), y = d.y - w.y, on = s === 4 ? S(go / 1.3) : s === 6 ? 1 - S(go / 0.8) : 1; return shot(v(w.x - lerp(11, 5.2, on), w.y + 9 + Math.max(0.35 * y, y - 6.4), w.z - lerp(9, 6.4, on)), mix(v(1, 82, 0), off(d, 1.2, 1, 2), 0.72), 64, 5, false); }
+      // Brutus: from down in the throat, out past the teeth, at him and the red sky behind him.
+      if (s < 10) { const k = s === 9 ? push : 0; return shot(from(d, black, lerp(-5.4, -3.8, k), lerp(-0.6, 1.2, k), lerp(1.5, 1, k)), off(d, 0, 1.15, 0), lerp(54, 50, k), 6, true); }
+      // Judas: over his shoulder, at what he has to climb.
+      if (s === 10) return shot(from(d, red, 4, 0.4, 2), off(d, 0, 1.3, 0), 54, 7, true);
+      if (s < 13) return shot(from(d, red, 3, lerp(-1.1, -1.5, push), lerp(1.8, 1.2, push)), off(d, -0.1, 1.5, -0.4), 54, 7, true);
+      return s === 13 ? shot(from(d, red, lerp(2.8, 4.4, S(t / 2.6)), lerp(1.4, 2.4, S(t / 2.6)), lerp(0.4, 1, push)), off(d, 0, 1.5, 0), 58, 71, true) : shot(from(d, red, 7, 3.4, lerp(0.2, 2.8, S(go / 0.9))), off(d, 0, 1, 0), 54, 71, true);
     }
     // Where the thigh turns on the haunch (34.76-81): the horizon goes over once, slowly, and what it comes to rest on is the sky.
     // Then it goes in to the one point of light at the bottom, that is now overhead, until there is nothing else.
-    const to = R.step === 2 ? S(R.t / 2.1) : 0, star = v(E.flank.x - 0.8, E.hip - 4, E.flank.z); return shot(mix(off(d, 7, -0.2, 2), v(star.x + 1.5, star.y + 0.25, star.z + 0.3), to), mix(off(d, 0, 0.2, 0), star, S(to * 1.6)), 58, 9, true, Math.PI * 2 * S(g.roll));
+    const to = R.step === 2 ? S(R.t / 2.1) : 0, star = v(E.flank.x - 0.8, E.hip - 4, E.flank.z); return shot(mix(off(d, 7, -0.2, 2), v(star.x + 1.5, star.y + 0.25, star.z + 0.3), to), mix(off(d, 0, 0.2, 0), star, S(to * 1.6)), 58, 9, true, Math.PI * S(g.roll));
   }
   switch (g.phase) {
     case 'mill': return { look: level(0, 0, 0.03), dist: 9.6, height: 0.2, fov: lerp(62, 50, S(g.pt / K.mill)) };
@@ -45,7 +57,10 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
       // A star that lies burning behind him would drive the lens on to his back: it goes over it.
       const behind = g.embers.some(e => e.p.z > d.z - 1 && e.p.z < d.z + 12 && Math.abs(e.p.x - d.x) < 4);
       // The hand is down: over the back of it to Dante, wherever he has got to, and beyond him the face. To the side the arm does not come from.
-      if (a?.kind === 'slam' && a.hit) { const h = g.hand.p, near = S((d.z - h.z + 2) / 5), x = Math.min(d.x, h.x) - 2.5; return shot(v(x, lerp(8.6, 4.6, near), Math.max(h.z + 5.5, d.z + 8.5)), v(x + 1.5, lerp(10.6, 8, near), h.z - 24), 78); }
+if (a?.kind === 'slam' && a.hit) {
+        // Off to the side that neither arm comes from, and higher than the hand is thick; the fingers point at the shore, so never straight before them.
+        const h = g.hand.p, left = h.x > -4, m = mix(h, d, 0.45), x = left ? -0.93 : 0.72, z = left ? 0.36 : 0.7, r = 14.5 + 0.35 * Math.max(0, hdist(h, d) - 6); return shot(v(m.x + x * r, 7.6, m.z + z * r), mix(v(m.x, 4.4, m.z), v(0, 60, 14), 0.1), 74, 8);
+      }
       // Under the hand as it comes: the lens goes to the ice and looks up at it.
       if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3 : lerp(0.4, 0.1, k), fov: lerp(76, 88, k) }; }
       if (a?.kind === 'sweep') return { look: level(g.hand.p.x * 0.3, 40, 0.06), dist: 9.6, height: behind ? 3 : 0.4, fov: 78 };
