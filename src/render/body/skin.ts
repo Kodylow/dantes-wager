@@ -16,7 +16,7 @@ import { Blend } from './blend.ts';
 import { BLOW_ACTS } from './blows.ts';
 import { PRAY_ACTS } from './prayers.ts';
 import { AWE_ACTS, DIE_ACTS } from './deaths.ts';
-import { EXECUTION_ACTS } from './executions/index.ts';
+import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
 import { GRAPPLE_ACTS } from './grapple.ts';
 import { mapped, takeAt, wayAt, type Act } from './takes.ts';
@@ -69,10 +69,12 @@ const TAU = Math.PI * 2, RAD = Math.PI / 180, REEL = /\/(flinch|stagger)\//, EUL
 // --- when -----------------------------------------------------------------------
 /** The moment of a captured blow to show. A man winds up for longer than the game lets him, so the start of the clip is left out and not squeezed: the body is thrown into the wound pose while it blends in, then
  *  gathers slowly, whips through contact at the exact tick, and has the rest of the time to carry through at close to its own pace. */
+/** How much of the recording goes before a blow lands, against the time there is: 1.75 and it runs up to it at that pace. Cuts that were quick when they were recorded are shown nearer to their own pace, or the point of the sword goes faster than any arm could drive it. */
+const LEAD: Record<string, number> = { 'hero/dash': 1.05, 'hero/turn': 1.1, 'hero/light2': 1.35, 'hero/gathered': 1.4, 'hero/rise': 1.5, 'hero/wheel': 1.5 };
 export function when(c: Cue, m: Marks, id = c.id): number {
   const fall = FALL[id]; if (fall) { const [X, Y] = fall, n = X.length - 1; if (c.t >= X[n]) return Math.min(m.dur, Y[n] + (c.t - X[n]) * 1.3); let i = 0; while (c.t >= X[i + 1]) i++; return Y[i] + (Y[i + 1] - Y[i]) * (c.t - X[i]) / (X[i + 1] - X[i]); }
   const n = Math.min(c.hits.length, m.hit.length), part = PART[id]; if (!n && part) return part[0] + (part[1] - part[0]) * clamp(c.t / Math.max(0.05, c.dur)); if (!n && m.hit.length) return Math.min(LAST[id] ?? m.dur, m.hit[0] + c.t * clamp(m.dur / Math.max(0.05, c.dur), /death/.test(id) ? 1.35 : 1, 1.7)); if (!n) return m.loop ? c.t % m.dur : Math.min(m.dur, c.t * clamp(m.dur / Math.max(0.05, c.dur), 1, 1.7));
-  const h0 = c.hits[0], first = m.hit[0], start = Math.max(0, first - h0 * 1.75);
+  const h0 = c.hits[0], first = m.hit[0], start = Math.max(0, first - h0 * (LEAD[id] ?? 1.75));
   if (c.t < h0) { const u = c.t / h0, rate = (first - start) / h0, k = clamp(rate * 1.55, 0, 2.9) * h0 / (first - start || 1); /* leaves at 0.6 of the mean pace, arrives at 1.5 */ const s0 = 0.6; return start + (first - start) * ((u ** 3 - 2 * u * u + u) * s0 + (3 * u * u - 2 * u ** 3) + (u ** 3 - u * u) * k); }
   let i = 0; while (i < n - 1 && c.t >= c.hits[i + 1]) i++;
   if (i < n - 1) { const u = (c.t - c.hits[i]) / (c.hits[i + 1] - c.hits[i]); return m.hit[i] + (m.hit[i + 1] - m.hit[i]) * (u + 0.16 * Math.sin(2 * Math.PI * u) / Math.PI); }
@@ -81,6 +83,7 @@ export function when(c: Cue, m: Marks, id = c.id): number {
 }
 
 // --- look -----------------------------------------------------------------------
+const HM = new Matrix4(), HV = new Vector3();
 export interface SkinLook extends Look { flash?: number; /** 0 to 1: how far fire has run down inside it, from the throat to the belly. It shows between the ribs. Below 0: burnt black, by so much. */ fire?: number; /** 0 to 1: how far ice has crept over it. */ frost?: number }
 const mats = new Map<string, MeshStandardNodeMaterial>();
 /** 1 on the outside of him, almost nothing on his lining: the back of any cloth, and whatever within the hood faces inward or is not the hood's own red. No lamp may show it: they shine through cloth, and lit it reads as a pale mask. */
@@ -161,6 +164,11 @@ export class Skin {
   /** The clip that shows a cue, or null. */
   find(id: string) { let n = this.names.get(id); if (n === undefined) this.names.set(id, n = named(id, this.nth)); return n; }
   /** After a teleport, or when it comes back into sight. */
+  /** The next motion starts from the body just as it was last drawn, bent limbs and all, and where that was in the world, however its root has been moved since. */
+  keep() { this.held = true; } private held = false; private stayed = false;
+  private stay() {
+    const i = this.n.get('Hips')!, h = this.parts[i].o, up = h.parent!; this.parts.forEach((p, j) => this.shown[j].copy(p.o.quaternion)); up.updateWorldMatrix(true, false); HM.copy(up.matrixWorld).invert().multiply(h.matrixWorld).decompose(this.hipsShown, this.shown[i], HV); this.blend.stop(); this.stayed = true;
+  }
   reset() { this.first = true; this.rig.reset(); for (const s of this.shoe) { s.on = false; s.dx = s.dz = s.sw = 0; } this.trod = null; this.wounds.clear(); }
 
   // --- a captured moment ---
@@ -302,7 +310,7 @@ export class Skin {
   private along(m: Marks, t: number, s: number) { const R = m.root, f = clamp(t * 30, 0, R.length - 1), i = Math.min(R.length - 2, Math.floor(f)), u = f - i; if (i < 0) return; this.hips.x += (R[i][0] + (R[i + 1][0] - R[i][0]) * u) / s; this.hips.z += (R[i][1] + (R[i + 1][1] - R[i][1]) * u) / s; }
   /** A recorded turn begins in the way he was facing and ends in the new one, whatever the game has made of the turning in between. */
   private about(w: Frame, t: number) {
-    if (this.from === null) return; const e = clamp((t - 0.05) / 0.11), u = e * e * (3 - 2 * e), d = this.from - Math.atan2(w.sin, w.cos), back = ((d % TAU) - TAU) % TAU, a = back * (1 - u) - Math.PI * u; q1.setFromAxisAngle(UP, a); this.hips.applyAxisAngle(UP, a); this.q[this.n.get('Hips')!].premultiply(q1);
+    if (this.from === null) return; const e = clamp((t - 0.01) / 0.17), u = e * e * (3 - 2 * e), d = this.from - Math.atan2(w.sin, w.cos), back = ((d % TAU) - TAU) % TAU, a = back * (1 - u) - Math.PI * u; q1.setFromAxisAngle(UP, a); this.hips.applyAxisAngle(UP, a); this.q[this.n.get('Hips')!].premultiply(q1);
   }
   private from: number | null = null; private other = false; private away = false; /** How fast he is going, in metres a second. */ private pace = 0;
   private carry(a: Act, t: number) {
@@ -361,7 +369,8 @@ export class Skin {
     } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (act) this.carry(act, cue!.t); else if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
     if (!on || !REEL.test(cue!.id)) { this.warm -= dt; if (this.warm <= 0) this.turn = 0; }
     const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || again || over, blows = !!on && c!.hits.length > 0 && c!.hits[0] > 0.04, chained = this.idler < 0.6; this.idler = blows ? 0 : this.idler + live; if (cut) this.heft = blows && chained;
-    const cold = this.first; if (this.first) { this.first = false; this.blend.stop(); } else if (cut) { const span = tk?.span ? tk.span : act && !BLOW_ACTS[cue!.id] ? 0.1 : great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte|wheel|rise|drive|heavy)/.test(on) ? chained ? Math.min(0.17, 0.02 + c!.hits[0] * 0.85) : 0.08 : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.slow = this.id !== 'hero' && !!act && span >= 0.15; this.blend.cut(this.shown, this.hipsShown, this.q, this.hips, span, live); }
+    const long = !!cue && cue.id in EXECUTION_CUTS; if (this.held) { this.held = false; if (!this.first) this.stay(); }
+    const cold = this.first; if (this.first) { this.first = false; this.blend.stop(); } else if (cut) { const span = this.stayed ? 0.34 : long && cue!.t < 0.12 ? 0.22 /* from whatever he was doing into the long one */ : tk?.span ? tk.span : long ? 0.16 : act && !BLOW_ACTS[cue!.id] ? 0.1 : great && cue!.t > 0.2 ? 0.45 : !on && now ? 0.2 : on ? /dodge|roll/.test(on) ? 0.09 : /flinch|stagger|down|launch/.test(on) ? 0.05 : two && c !== cue && cue!.t > cue!.hits[0] ? 0.16 : /^hero\/(light|turn|dash|riposte|wheel|rise|drive|heavy)/.test(on) ? Math.min(chained ? 0.17 : 0.22, 0.02 + c!.hits[0] * (chained ? 0.85 : 0.75)) /* the sword is drawn back through all the time there is before it lands, and not flicked there in two frames */ : 0.1 : cue && /flinch|stagger|down|launch|Hit|finish/.test(cue.id) ? 0.06 : 0.24; this.slow = this.id !== 'hero' && !!act && span >= 0.15; this.blend.cut(this.shown, this.hipsShown, this.q, this.hips, span, live); this.stayed = false; }
     // The old motion dies away under the new one, and hands over the speed it had. A dying body does not go on falling through a hold.
     this.blend.step(this.q, this.hips, this.shown, this.hipsShown, this.slow && dt <= 0 ? live * 0.15 : live); this.parts.forEach((p, i) => p.o.quaternion.copy(this.shown[i]));
     // What was done to it, and the weight it puts into what it does, go on top and leave no trace in the next blend.

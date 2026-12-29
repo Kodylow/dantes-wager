@@ -330,8 +330,8 @@ export class Sim {
     const hit = m.mover.hit, sp = Math.hypot(m.vel.x, m.vel.z), ox = P.p.x - m.c.x, oz = P.p.z - m.c.z, ol = Math.hypot(ox, oz) || 1;
     const toward = m.vel.x * ox + m.vel.z * oz > 0 || m.vel.y < -0.5;
     if (P.state === 'climb') this.letGo();
-    // One pass is one wound: until it has been off him for a second it only carries him along.
-    const again = this.swept.id === m.solid && this.time - this.swept.t < 1; if (again) this.swept.t = this.time;
+    // One pass is one wound: until it has been off him for a second it only pushes him, and off its nearer side, not the whole length of its lane before it.
+    const again = this.swept.id === m.solid && this.time - this.swept.t < 1; if (again) { this.swept.t = this.time; if (sp > 1) { const nx = -m.vel.z / sp, nz = m.vel.x / sp, k = Math.sign(ox * nx + oz * nz || 1) * T.shoulder * DT; P.p.x += nx * k; P.p.z += nz * k; } }
     if (hit && toward && !again && this.bruised <= 0 && Math.hypot(sp, m.vel.y) > 0.4 && this.hurt(hit.damage, null, 'crush')) {
       this.bruised = 0.8; this.swept = { id: m.solid, t: this.time }; this.at('knock'); if ((P.state as PlayerState) === 'dead') return;
       const x = ox / ol + (sp ? m.vel.x / sp : 0), z = oz / ol + (sp ? m.vel.z / sp : 0), l = Math.hypot(x, z) || 1;
@@ -687,7 +687,7 @@ export class Sim {
     if (P.state === 'finish') this.shot = Math.max(this.shot, 1.2); // no arrow meets him as he turns from the dead: he could not have seen it
     const clear = d < K.reach + 2 && this.world.ray({ ...e.p, y: e.p.y + 1.4 }, { ...P.p, y: P.p.y + 1.1 }) >= 1;
     const seen = this.shot < -T.rhythm.behind || Math.abs(angDiff(to + Math.PI, this.gaze)) < T.rhythm.view;
-    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && seen && !blade) { this.fight.start(e, kick ? 'kick' : e.rival ? Object.keys(e.rival.moves).find(k => k in SHOTS)! : 'shot'); const L = SHOTS[e.act!.id]; this.shot = 1.4 + this.rand() * 0.8 + (L ? L[L.length - 1]!.at - L[0]!.at : 0); }
+    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && !this.horde.still && seen && !blade) { this.fight.start(e, kick ? 'kick' : e.rival ? Object.keys(e.rival.moves).find(k => k in SHOTS)! : 'shot'); const L = SHOTS[e.act!.id]; this.shot = 1.4 + this.rand() * 0.8 + (L ? L[L.length - 1]!.at - L[0]!.at : 0); }
     else if (d > K.reach || !clear) this.approach(e, d, to, K.speed, walk); /* round whatever is in the way */ else if (d < 6) { const b = fwd(to + Math.PI), g = this.world.ground(e.p.x + b.x * 0.6, e.p.z + b.z * 0.6, e.p.y + T.step, 0.1); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, 2.4); } // gives ground, but not off its own ledge
   }
   loose(e: Enemy, off = 0) {
