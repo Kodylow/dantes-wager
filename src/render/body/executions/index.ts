@@ -3,9 +3,10 @@ import type { ExecutionId } from '../../../sim/combat/executions/index.ts';
 import type { Motion } from '../motion.ts';
 import type { Act } from '../takes.ts';
 import { STAND, type Cut } from './kit.ts';
+import { furnace } from './furnace.ts';
 import { scissors } from './scissors.ts';
 
-export const CUTS: Record<ExecutionId, Cut> = { scissors };
+export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace };
 const all = Object.entries(CUTS) as [ExecutionId, Cut][];
 /** By the names the bodies ask for. */
 export const EXECUTION_CUTS: Record<string, Motion> = Object.fromEntries(all.flatMap(([id, c]) => [[`finish/${id}/hero`, c.hero ?? STAND.hero], [`finish/${id}/foe`, c.foe ?? STAND.foe]]));

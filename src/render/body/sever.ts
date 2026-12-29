@@ -41,7 +41,7 @@ export function bloodied(g: V, hero = false, from?: Bled) {
   const splash = ramp(0.02, 0.16, H.y.mul(where.add(0.5)).sub(blot.mul(0.95)).add(runs.sub(0.5).mul(0.16))), much = max(max(gash, below), max(ramp(0.3, 0.62, near.mul(0.95).add(blot.mul(0.5)).sub(0.22)).mul(near.greaterThan(0.001).select(1, 0)), splash)).clamp(0, 1).toVar(), wet = max(H.z, max(lip, gash)).toVar();
   const cloth = mix(DRY, FRESH, wet).mul(blot.mul(0.7).add(0.65)), meat = mix(vec3(0.075, 0.004, 0.004), vec3(0.018, 0.0008, 0.001), ramp(0.35, 0.7, blot)), raw = max(lip, frontFacing.select(float(0), inner)).toVar();
   return {
-    here, colour: (c: V): V => mix(mix(c, cloth, much.mul(0.94)), meat, raw) as unknown as V, rough: (r: F): F => mix(mix(r, mix(float(0.7), float(0.34), wet), much), float(0.32), raw), metal: (k: F): F => k.mul(much.oneMinus()).mul(raw.oneMinus()),
+    here, colour: (c: V): V => mix(mix(c, cloth, much.mul(0.94)), meat, raw) as unknown as V, rough: (r: F): F => mix(mix(r, mix(float(0.82), float(hero ? 0.62 : 0.46), wet), much), float(0.32), raw), metal: (k: F): F => k.mul(much.oneMinus()).mul(raw.oneMinus()),
     /** Light at the wound and nowhere else. */ flash: vec3(1, 0.42, 0.24).mul(H.x).mul(ramp(1.3, 0.1, hurt)).mul(1.1),
   };
 }

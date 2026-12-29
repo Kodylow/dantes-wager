@@ -1,12 +1,12 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, type Camera, type Material, type Object3D, type Scene, type SkinnedMesh } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, type Camera, type DirectionalLight, type Material, type Object3D, type Scene, type SkinnedMesh } from 'three/webgpu';
 import { attribute, float, int, materialMetalness, materialRoughness, output, positionGeometry, texture, uniform, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
 import type { V3 } from '../../sim/types.ts';
 import { bloodied, FIGURE, TEE, type Gore } from './sever.ts';
 
 /** How many of the dead may lie about at once, of any make, and how many of one make. */
-export const LYING = 24; const SLOTS = 16, CELL = 0.017, SINK = 2.2, DEEP = 0.55;
+export const LYING = 24; const SUN = 1, SLOTS = 16, CELL = 0.017, SINK = 2.2, DEEP = 0.55;
 /** One recorded make of body, thinned, with room for `SLOTS` of its dead in one mesh. */
-interface Field { mesh: Mesh; geo: BufferGeometry; n: number; /** Which vertex of the living body gives the place of each, and which its normal and picture. */ place: Uint32Array; own: Uint32Array; rows: Vector4[]; free: number[] }
+interface Field { mesh: Mesh; geo: BufferGeometry; n: number; /** Which vertex of the living body gives the place of each, and which its normal and picture. */ place: Uint32Array; own: Uint32Array; rows: Vector4[]; free: number[]; /** The thinned body's own index, and whose is each block of the mesh's. */ tris: Uint32Array; blocks: number[] }
 interface Laid { field: Field; slot: number; p: V3; t: number; /** Seconds it has been going into the ground, or -1. */ sink: number; swords: [InstancedMesh, number, Matrix4][]; ends: Matrix4[] }
 const m1 = new Matrix4(), m2 = new Matrix4(), v = new Vector3();
 
@@ -25,13 +25,18 @@ export class Corpses {
   can(mesh: SkinnedMesh) { return this.fields.has(mesh.geometry); }
   /** At load, once for each make. */
   ready(mesh: SkinnedMesh, blade: Object3D | null) {
-    const g = mesh.geometry, gr = g.getAttribute('grain'), t = g.getAttribute('uv'); if (blade) blade.traverse(o => { const w = o as Mesh; if (!w.isMesh || this.swords.has(w.geometry)) return; const s = new InstancedMesh(w.geometry, w.material as Material, LYING); m1.makeScale(0, 0, 0); for (let i = 0; i < LYING; i++) s.setMatrixAt(i, m1); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; this.scene.add(s); this.swords.set(w.geometry, { mesh: s, free: Array.from({ length: LYING }, (_, i) => i) }); });
+    const g = mesh.geometry, gr = g.getAttribute('grain'), t = g.getAttribute('uv'); if (blade) blade.traverse(o => { const w = o as Mesh; if (!w.isMesh || this.swords.has(w.geometry)) return; const s = new InstancedMesh(w.geometry, w.material as Material, LYING); m1.makeScale(0, 0, 0); for (let i = 0; i < LYING; i++) s.setMatrixAt(i, m1); s.frustumCulled = false; s.castShadow = false; s.receiveShadow = true; this.scene.add(s); this.swords.set(w.geometry, { mesh: s, free: Array.from({ length: LYING }, (_, i) => i) }); });
     if (this.fields.has(g) || !gr || !t || !g.index || !mesh.skeleton.bones.some(b => b.name === 'Neck2')) return;
-    const uvs = Float32Array.from({ length: t.count * 2 }, (_, i) => i % 2 ? t.getY(i >> 1) : t.getX(i >> 1)), cut = thin(gr.array, uvs, g.index.array), n = cut.own.length, geo = new BufferGeometry(), N = n * SLOTS, U = new Float32Array(N * 2), G = new Float32Array(N * 3), W = new Float32Array(N), ix = new Uint32Array(cut.index.length * SLOTS);
-    for (let s = 0; s < SLOTS; s++) { for (let i = 0; i < n; i++) { const o = cut.own[i], q = s * n + i; U[q * 2] = uvs[o * 2]; U[q * 2 + 1] = uvs[o * 2 + 1]; G[q * 3] = gr.getX(o); G[q * 3 + 1] = gr.getY(o); G[q * 3 + 2] = gr.getZ(o); W[q] = s; } for (let i = 0; i < cut.index.length; i++) ix[s * cut.index.length + i] = cut.index[i] + s * n; }
-    for (const [name, size] of [['position', 3], ['normal', 3]] as const) geo.setAttribute(name, new BufferAttribute(new Float32Array(N * size), size).setUsage(DynamicDrawUsage)); geo.setAttribute('uv', new BufferAttribute(U, 2)); geo.setAttribute('grain', new BufferAttribute(G, 3)); geo.setAttribute('slot', new BufferAttribute(W, 1)); geo.setIndex(new BufferAttribute(ix, 1));
-    const rows = Array.from({ length: SLOTS * 4 }, (_, i) => new Vector4(0, 0, 0, i % 4 ? 0 : 1e3)), body = new Mesh(geo, laid(mesh.material as MeshStandardNodeMaterial, rows)); body.frustumCulled = false; body.castShadow = body.receiveShadow = true; body.onBeforeRender = (_r, _s, c) => { if ((c as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) this.cam = c; }; this.scene.add(body); this.fields.set(g, { mesh: body, geo, n, place: cut.place, own: cut.own, rows, free: Array.from({ length: SLOTS }, (_, i) => i) });
+    const uvs = Float32Array.from({ length: t.count * 2 }, (_, i) => i % 2 ? t.getY(i >> 1) : t.getX(i >> 1)), cut = thin(gr.array, uvs, g.index.array), n = cut.own.length, geo = new BufferGeometry(), N = n * SLOTS, U = new Float32Array(N * 2), G = new Float32Array(N * 3), W = new Float32Array(N), ix = new Uint32Array(cut.index.length * SLOTS), tris = Uint32Array.from(cut.index);
+    for (let s = 0; s < SLOTS; s++) { for (let i = 0; i < n; i++) { const o = cut.own[i], q = s * n + i; U[q * 2] = uvs[o * 2]; U[q * 2 + 1] = uvs[o * 2 + 1]; G[q * 3] = gr.getX(o); G[q * 3 + 1] = gr.getY(o); G[q * 3 + 2] = gr.getZ(o); W[q] = s; } }
+    for (const [name, size] of [['position', 3], ['normal', 3]] as const) geo.setAttribute(name, new BufferAttribute(new Float32Array(N * size), size).setUsage(DynamicDrawUsage)); geo.setAttribute('uv', new BufferAttribute(U, 2)); geo.setAttribute('grain', new BufferAttribute(G, 3)); geo.setAttribute('slot', new BufferAttribute(W, 1)); geo.setIndex(new BufferAttribute(ix, 1).setUsage(DynamicDrawUsage)); geo.setDrawRange(0, 0);
+    const rows = Array.from({ length: SLOTS * 4 }, (_, i) => new Vector4(0, 0, 0, i % 4 ? 0 : 1e3)), body = new Mesh(geo, laid(mesh.material as MeshStandardNodeMaterial, rows)); body.frustumCulled = false; body.castShadow = false; body.receiveShadow = true; body.onBeforeRender = (_r, _s, c) => { if ((c as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) this.cam = c; }; this.scene.add(body);
+    // The lamps would draw the whole heap six times each for their shadows. Only the sun throws one: it alone sees this twin, on a layer of its own.
+    const twin = new Mesh(geo, body.material); twin.layers.set(SUN); twin.castShadow = true; twin.frustumCulled = false; body.add(twin); this.scene.traverse(o => { const l = o as DirectionalLight; if (l.isDirectionalLight && l.castShadow) l.shadow.camera.layers.enable(SUN); });
+    this.fields.set(g, { mesh: body, geo, n, place: cut.place, own: cut.own, rows, tris, blocks: [], free: Array.from({ length: SLOTS }, (_, i) => i) });
   }
+  /** Writes one block of the index: the body in `slot`. Only the blocks in use are drawn. */
+  private block(f: Field, at: number, slot: number) { const ix = f.geo.index!, a = ix.array as Uint32Array, n = f.tris.length, o = at * n, by = slot * f.n; for (let i = 0; i < n; i++) a[o + i] = f.tris[i] + by; f.blocks[at] = slot; ix.addUpdateRange(o, n); ix.needsUpdate = true; f.geo.setDrawRange(0, f.blocks.length * n); }
   /** Sets one down just as it is drawn now. `ends`: the raw ends of what was cut, in the world. False when it is of a make that cannot be. */
   lay(mesh: SkinnedMesh, blade: Object3D | null, own: Gore, p: V3, ends: Matrix4[]): boolean {
     const f = this.fields.get(mesh.geometry); if (!f) return false; if (!f.free.length) this.drop(this.worst(q => q.field === f)!); const slot = f.free.pop()!, g = mesh.geometry, bones = mesh.skeleton.bones, P = g.getAttribute('position'), M = g.getAttribute('normal'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight'), at = f.geo.getAttribute('position') as BufferAttribute, nn = f.geo.getAttribute('normal') as BufferAttribute, A = at.array as Float32Array, B = nn.array as Float32Array;
@@ -42,7 +47,7 @@ export class Corpses {
       a = f.own[i]; x = M.getX(a); y = M.getY(a); z = M.getZ(a); X = Y = Z = 0; load(a); for (let k = 0; k < 4; k++) { const s = w[k]; if (!s) continue; const e = j[k] * 16; X += s * (E[e] * x + E[e + 4] * y + E[e + 8] * z); Y += s * (E[e + 1] * x + E[e + 5] * y + E[e + 9] * z); Z += s * (E[e + 2] * x + E[e + 6] * y + E[e + 10] * z); } const l = Math.hypot(X, Y, Z) || 1; B[o] = X / l; B[o + 1] = Y / l; B[o + 2] = Z / l;
     }
     for (const q of [at, nn]) { q.addUpdateRange(slot * f.n * 3, f.n * 3); q.needsUpdate = true; } const L = own.lost, r = slot * 4; f.rows[r].set(L[0], L[1], L[2], 0); f.rows[r + 1].set(L[3], L[4], L[5], 1); f.rows[r + 2].copy(own.wound); f.rows[r + 3].set(own.soak, own.wet, 0, 0);
-    const swords: Laid['swords'] = []; if (blade?.visible) blade.traverse(o => { const s = this.swords.get((o as Mesh).geometry); if (!s?.free.length || !o.visible) return; o.updateWorldMatrix(true, false); const i = s.free.pop()!; s.mesh.setMatrixAt(i, o.matrixWorld); s.mesh.instanceMatrix.needsUpdate = true; swords.push([s.mesh, i, o.matrixWorld.clone()]); });
+    this.block(f, f.blocks.length, slot); const swords: Laid['swords'] = []; if (blade?.visible) blade.traverse(o => { const s = this.swords.get((o as Mesh).geometry); if (!s?.free.length || !o.visible) return; o.updateWorldMatrix(true, false); const i = s.free.pop()!; s.mesh.setMatrixAt(i, o.matrixWorld); s.mesh.instanceMatrix.needsUpdate = true; swords.push([s.mesh, i, o.matrixWorld.clone()]); });
     this.all.push({ field: f, slot, p: { ...p }, t: 0, sink: -1, swords, ends }); return true;
   }
   /** Whether the lens is on this place. */
@@ -62,7 +67,7 @@ export class Corpses {
   }
   /** The raw ends that still show, for whoever draws them. */
   ends(put: (m: Matrix4) => void) { for (const q of this.all) if (q.ends.length) { const y = q.field.rows[q.slot * 4].w; for (const m of q.ends) { m1.copy(m); m1.elements[13] -= y; put(m1); } } }
-  private drop(q: Laid) { q.field.rows[q.slot * 4].w = 1e3; q.field.free.push(q.slot); for (const [s, i] of q.swords) { s.setMatrixAt(i, m1.makeScale(0, 0, 0)); s.instanceMatrix.needsUpdate = true; this.swords.get(s.geometry)!.free.push(i); } this.all.splice(this.all.indexOf(q), 1); }
+  private drop(q: Laid) { q.field.rows[q.slot * 4].w = 1e3; q.field.free.push(q.slot); const F = q.field, at = F.blocks.indexOf(q.slot), last = F.blocks.pop()!; if (at < F.blocks.length) this.block(F, at, last); else F.geo.setDrawRange(0, F.blocks.length * F.tris.length); for (const [s, i] of q.swords) { s.setMatrixAt(i, m1.makeScale(0, 0, 0)); s.instanceMatrix.needsUpdate = true; this.swords.get(s.geometry)!.free.push(i); } this.all.splice(this.all.indexOf(q), 1); }
   clear() { while (this.all.length) this.drop(this.all[0]); }
   dispose() { for (const f of this.fields.values()) { this.scene.remove(f.mesh); f.geo.dispose(); (f.mesh.material as Material).dispose(); } for (const s of this.swords.values()) { this.scene.remove(s.mesh); s.mesh.dispose(); } }
 }
