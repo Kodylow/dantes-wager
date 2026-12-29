@@ -1,4 +1,4 @@
-import { Color, type Mesh, type Scene } from 'three/webgpu';
+import { Color, type Mesh, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { HazardState, Sim } from '../sim/sim.ts';
 import type { SimEvent, V3 } from '../sim/types.ts';
 import { exposed, fwd } from '../sim/math.ts';
@@ -10,6 +10,7 @@ import { Sense } from './fx/sense.ts';
 import { Weather } from './fx/weather.ts';
 import { Fight } from './fight/index.ts';
 import { Sky } from './sky.ts';
+import { Elements } from './elements/index.ts';
 
 type RGB = readonly [number, number, number];
 const WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015];
@@ -18,18 +19,20 @@ const WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.01
 export class Fx {
   sky: Sky; private env: Env; private bits: Particles; private rings: Rings; private arrows: Arrows; private sense: Sense; private weather: Weather; private fight: Fight; private warm = 3;
   private sim: Sim; private scene: Scene; private meshes: Mesh[]; private fire: RGB; private dust: RGB; private owed = 0; private smoulder: number[];
-  constructor(scene: Scene, sim: Sim) {
+  /** Fire, snow, water and earth that behave. Needs the renderer, because it paints its own state between frames. */
+  elements: Elements | null = null;
+  constructor(scene: Scene, sim: Sim, r?: WebGPURenderer) {
     this.scene = scene; this.sim = sim; const env = this.env = new Env(sim.level.mood), m = sim.level.mood, a = new Color(m.accent), d = new Color(m.ambient).lerp(new Color(m.key), 0.25);
     this.fire = [a.r * 2.2, a.g * 2.2, a.b * 2.2]; this.dust = [d.r * 1.1 + 0.02, d.g * 1.1 + 0.02, d.b * 1.1 + 0.02]; this.smoulder = sim.hazards.map(() => 0);
     this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim); this.fight = new Fight(scene, env, sim, this.bits, this.dust);
-    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.fight.meshes]; scene.add(...this.meshes);
+    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.fight.meshes]; scene.add(...this.meshes); if (r) this.elements = new Elements(scene, sim, r);
   }
 
   /** Reduced motion, from the game's own switch. */
   set still(v: boolean) { this.fight.still = v; }
 
   event(e: SimEvent) {
-    const p = e.p, P = this.sim.player; this.fight.event(e);
+    const p = e.p, P = this.sim.player; this.fight.event(e); this.elements?.event(e, this.sim);
     switch (e.t) {
       case 'step': this.puffs(p, 2, 0.5, 0.3, 0.22); break;
       case 'jump': case 'leap': this.puffs(p, 5, 1.2, 0.45, 0.32); break;
@@ -57,11 +60,11 @@ export class Fx {
       this.trail(sim, dt);
       for (let i = 0; i < sim.hazards.length; i++) this.burning(sim.hazards[i], i, dt);
     }
-    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.fight.update(sim, dt); this.bits.flush();
+    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.fight.update(sim, dt); this.bits.flush(); this.elements?.update(sim, dt);
     // Drawn once while empty, so that the first splash or arrow does not stop the game to build a shader.
     if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
   }
-  dispose() { this.sky.dispose(); this.fight.dispose(this.scene); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
+  dispose() { this.elements?.dispose(); this.sky.dispose(); this.fight.dispose(this.scene); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
 
   // --- continuous: dive streamers and the state of Dante's anger ---
   private trail(sim: Sim, dt: number) {

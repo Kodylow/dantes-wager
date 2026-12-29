@@ -1,4 +1,5 @@
 import type { PropSet } from './types.ts';
+import elements from './elements.ts';
 import wood from './wood.ts';
 import gate from './gate.ts';
 import limbo from './limbo.ts';
@@ -11,4 +12,4 @@ import violence from './violence.ts';
 import malebolge from './malebolge.ts';
 import cocytus from './cocytus.ts';
 import dis from './dis.ts';
-export const PROPS: PropSet = { ...wood, ...gate, ...limbo, ...lust, ...gluttony, ...avarice, ...styx, ...heresy, ...violence, ...malebolge, ...cocytus, ...dis };
+export const PROPS: PropSet = { ...elements, ...wood, ...gate, ...limbo, ...lust, ...gluttony, ...avarice, ...styx, ...heresy, ...violence, ...malebolge, ...cocytus, ...dis };

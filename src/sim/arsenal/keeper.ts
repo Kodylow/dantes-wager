@@ -4,7 +4,7 @@ import type { GuiseId } from './guises.ts';
 import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
-import { angDiff, DT, hdist, yawOf } from '../math.ts';
+import { angDiff, DT, fwd, hdist, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
 import { foeMoves } from '../combat/moves.ts';
 
@@ -102,6 +102,8 @@ export class Rites implements Keeper {
   step() {
     const s = this.s, P = s.player, A = this.arsenal; if (P.state === 'dodge') A.casts.stamp(P.p, 0.35);
     A.step(); for (const e of A.drain()) s.emit(e);
+    // Fire catches in what is dry, and water puts it out.
+    if (s.ground.patches.length) for (const o of A.live) { const k = o.cast.shape.kind, e = o.cast.element; if (e !== 'fire' && e !== 'water' || k !== 'field' && k !== 'wave') continue; const f = fwd(o.yaw), m = k === 'wave' ? o.t * (o.cast.shape as { speed: number }).speed : 0, at = { x: o.p.x + f.x * m, y: o.p.y, z: o.p.z + f.z * m }; if (e === 'fire') s.ground.ignite(at, o.r); else s.ground.douse(at, o.r); }
   }
   /** Numbers for the replay fingerprint. */
   hash() { const A = this.arsenal; return A.live.length || A.grace.have ? [A.grace.have, ...A.live.flatMap(o => [o.p.x, o.p.z, o.r])] : []; }
