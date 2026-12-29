@@ -1,5 +1,5 @@
 # Inferno
-Third-person action-adventure through Dante's Hell, in the browser. TypeScript, three.js 0.188 (`three/webgpu`, TSL), Vite. Read `docs/PLAN.md` for the design and `docs/LEVELS.md` for the level briefs, and `docs/BUILD.md` for how parallel threads branch, own files and merge (`docs/PRACTICE.md` is how the game should feel in the hand; `docs/WAVE2.md` is the second pass; `docs/SWARM.md` covers agents sharing one folder).
+Third-person action-adventure through Dante's Hell, in the browser. TypeScript, three.js 0.188 (`three/webgpu`, TSL), Vite. Read `docs/PLAN.md` for the design and `docs/LEVELS.md` for the level briefs, and `docs/BUILD.md` for how parallel threads branch, own files and merge (`docs/PRACTICE.md` is how the game should feel in the hand; `docs/MOTION.md` holds the gait figures, joint limits and checks for every clip of a man; `docs/WAVE2.md` is the second pass; `docs/SWARM.md` covers agents sharing one folder).
 
 ## Commands
 - `npm run check`: types and tests. Must pass before any commit.
@@ -17,7 +17,7 @@ Third-person action-adventure through Dante's Hell, in the browser. TypeScript, 
 ## Rules
 - The bar is a shipped AAA action game, in picture and above all in combat. Look at stills and motion and compare; a passing bot proves only that a level can be finished.
 - Downloaded models, motion clips, textures, fonts and sounds are welcome if their licence lets us publish the file in this public repository (CC0, CC-BY). List each in `public/assets/CREDITS.json`. See `docs/WAVE2.md`.
-- Dante's words come from `content/poem/longfellow.json` with a `ref`; a test checks them verbatim. Anything we write is marked `ours`. Never put invented words in the mouth of the podcast; cite its page.
+- Dante's words come from `content/poem/longfellow.json` with a `ref`; a test checks them verbatim. A line spoken in a scene also needs `plain`: our own plain English of the same verses, which is what the screen shows while the Italian is spoken (Kody's choice; copy no translator). Longfellow stays in the book. Anything we write is marked `ours`. Never put invented words in the mouth of the podcast; cite its page.
 - No human faces in close-up. Hoods, masks, silhouettes, backs, hands, stone.
 - Metres, seconds, Y up, yaw 0 faces -Z. Sprint 7.6 m/s; a sprint leap crosses about 6.5 m flat; walls over 2.6 m need `climb: true`.
 - Budget per view: 300 draw calls, 1.2M triangles. Merge static geometry, instance repeats, share materials.

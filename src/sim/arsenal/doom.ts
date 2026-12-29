@@ -9,7 +9,7 @@ import { MEET, Meets } from './meet.ts';
 export type DoomKind = 'wind' | 'fire' | 'water' | 'earth' | 'ice';
 export type DoomPhase = 'let' | 'fall' | 'burst' | 'end';
 export const DOOM = {
-  /** Out of 100. Righteous or not it is God's wrath: in his own, it takes that instead and leaves him calm. */ cost: 45, start: 60,
+  /** Out of 100. Righteous or not it is God's wrath: in his own, it takes that instead and leaves him calm. */ cost: 50, start: 60,
   /** Seconds: when it is let go, how long he stands, when he may guard and strike again. */ at: 0.36, dur: 0.95, guard: 0.62, light: 0.7,
   /** How far off a source of its element may lie. */ far: 6,
   wind: { len: 19, speed: 34, arc: 0.95, dmg: 26, out: 21, up: 6.5, secs: 1.3 },
@@ -33,11 +33,11 @@ export interface Doom { id: number; kind: DoomKind; from: V3; at: V3; yaw: numbe
 interface Thrown { x: number; z: number; t: number }
 
 export class Dooms {
-  readonly live: Doom[] = []; private s: Sim; private next = 1; private air = new Map<string, Thrown>();
+  readonly live: Doom[] = []; private s: Sim; private next = 1; private air = new Map<string, Thrown>(); /** Where each one thrown stood before. */ private stood = new Map<string, V3>();
   /** What the wind has become where it crossed fire or water. */ readonly meets: Meets; private last: { kind: DoomKind; at: number } | null = null;
   constructor(s: Sim) { this.s = s; this.meets = new Meets(s, { hurl: (...a) => this.hurl(...a), steer: (id, x, z) => { const a = this.air.get(id); if (!a) return false; a.t = 0; a.x = x; a.z = z; return true; }, foes: met => this.foes(met) }); }
   get busy() { return this.live.some(d => !d.over); }
-  reset() { this.live.length = 0; this.air.clear(); this.meets.reset(); this.last = null; }
+  reset() { this.live.length = 0; this.air.clear(); this.stood.clear(); this.meets.reset(); this.last = null; }
   /** Which one would answer now. */
   kind(): DoomKind | null {
     const s = this.s, P = s.player, H = P.hand, g = s.level.gifts?.wrath; if (g === false) return null;
@@ -67,7 +67,7 @@ export class Dooms {
   private chosen(p: V3, yaw: number) { return this.foes().filter(e => hdist(e.p, p) < 11 && Math.abs(angDiff(yawOf(e.p.x - p.x, e.p.z - p.z), yaw)) < 1.1 && this.seen(p, e)).sort((a, b) => hdist(a.p, p) - hdist(b.p, p))[0] ?? null; }
   /** Hurts one, and sends it off with this speed. The brute is too heavy to fly far, but nothing stands. */
   private hurl(e: Enemy, dmg: number, x: number, up: number, z: number, tears = false) {
-    const s = this.s, heavy = e.spawn.kind === 'brute' ? 0.55 : 1, l = Math.hypot(x, z) || 1, f = { x: x / l, z: z / l }; s.fight.toss(e, { dmg, poise: 60, push: 1, tears, force: Math.max(1.4, l * 0.2) }, f, up * heavy); this.air.set(e.id, { x: x * heavy, z: z * heavy, t: 0 });
+    const s = this.s, heavy = e.spawn.kind === 'brute' ? 0.55 : 1, l = Math.hypot(x, z) || 1, f = { x: x / l, z: z / l }; if (!this.stood.has(e.id)) this.stood.set(e.id, { ...e.p }); s.fight.toss(e, { dmg, poise: 60, push: 1, tears, force: Math.max(1.4, l * 0.2) }, f, up * heavy); this.air.set(e.id, { x: x * heavy, z: z * heavy, t: 0 });
   }
   /** Bodies in the air fly on; the push of an ordinary blow would die in a step or two. */
   private flying() {
@@ -77,8 +77,15 @@ export class Dooms {
       if (e.still > 0) continue; const k = Math.exp(-DT * 0.35); a.x *= k; a.z *= k; e.push.x = a.x; e.push.z = a.z; if (e.state !== 'dead') e.hurled = 1;
     }
   }
+  /** Whoever comes to his feet on a wall or a roof that he was thrown up to would wait there for ever, out of reach: he goes over the edge again, back to where he stood. */
+  private landed() {
+    for (const [id, p] of [...this.stood]) {
+      const e = this.s.enemies.find(q => q.id === id); if (!e || e.state === 'dead' || e.state === 'dormant' || e.state === 'held') { this.stood.delete(id); continue; } if (e.state === 'launch' || e.state === 'fall' || e.state === 'down') continue;
+      if (e.p.y < p.y + 2.5) { this.stood.delete(id); continue; } const x = p.x - e.p.x, z = p.z - e.p.z, l = Math.hypot(x, z) || 1, k = clamp(l, 5, 14) / l; this.hurl(e, 0, x * k, 4.5, z * k);
+    }
+  }
   step() {
-    for (const d of this.live) { d.t += DT; if (!d.over) this[d.kind](d, fwd(d.yaw)); } for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i].over && (this.live[i].left += DT) > 2.5) this.live.splice(i, 1); this.meets.step(); this.flying();
+    for (const d of this.live) { d.t += DT; if (!d.over) this[d.kind](d, fwd(d.yaw)); } for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i].over && (this.live[i].left += DT) > 2.5) this.live.splice(i, 1); this.meets.step(); this.flying(); this.landed();
   }
   private end(d: Doom) { d.over = true; d.left = 0; this.tell(d, 'end'); }
   /** Sets its front `m` metres on, on whatever floor is there. */

@@ -7,6 +7,8 @@ const V = 'Virgil', D = 'Dante';
 const dante = (x: number, y: number, z: number, yaw = 0, pose?: Cast['pose'], to?: Cast['to']): Cast => ({ who: 'dante', p: at(x, y, z), yaw, pose, to });
 const virgil = (x: number, y: number, z: number, yaw = 0, pose?: Cast['pose'], to?: Cast['to']): Cast => ({ who: 'virgil', p: at(x, y, z), yaw, pose, to });
 const S = H[7], back = LAST.a, off = (a: number, r: number, t = 0, y = 0) => pol(a, r, t, S + y);
+/** From the middle of the summit toward the empty seat. */
+const THRONE = off(EMPTY.a, 19, 0, 3), OUT = Math.atan2(-(THRONE.x), -(THRONE.z));
 /** On a company's dais: `out` metres outward from its middle, `t` along it, `y` above it. */
 const up = (c: keyof typeof DAIS, out: number, t: number, y: number) => pol(DAIS[c], SEAT.r + out, t, SEAT.y + y);
 const six = (z: number, to?: number): Cast[] => [['homer', -4], ['horace', -2.4], ['ovid', -0.8], ['dante', 0.8], ['virgil', 2.4], ['lucan', 4]].map(([who, x]) => ({ who: who as string, p: at(x as number, 0, z + Math.abs((x as number) - 0.4) * 0.35), yaw: 0, to: to === undefined ? undefined : at(x as number, 0, to + Math.abs((x as number) - 0.4) * 0.35) }));
@@ -17,7 +19,7 @@ const scenes: Scene[] = [
     id: 'limbo.wake', canto: '4.1-22',
     teach: { point: 'Virgil goes pale. Dante takes it for fear; it is pity, for the place is his own.', source: 'Inferno 4.13-21, 4.39' },
     shots: [
-      { dur: 5, from: at(1.6, 12.5, 309.4), to: at(1.1, 12.7, 308.6), look: at(-0.4, 12.3, 305), fov: 38, line: { who: D, text: 'Broke the deep lethargy within my head A heavy thunder,', ref: [4, 1, 2] }, cast: [dante(0, 12, 306.5, 2.2, 'fallen')] },
+      { dur: 5, from: at(1.6, 12.5, 309.4), to: at(1.1, 12.7, 308.6), look: at(-0.4, 12.3, 305), fov: 38, line: { who: D, text: 'Broke the deep lethargy within my head A heavy thunder,', ref: [4, 1, 2] }, cast: [dante(0, 12, 306.5, 2.2, 'wake')] },
       { dur: 6.5, from: at(3.5, 14.4, 297), to: at(2.4, 16, 299), look: at(0, 14, 250), lookTo: at(0, 26, 100), fov: 48, line: { who: D, text: 'True is it, that upon the verge I found me Of the abysmal valley dolorous,', ref: [4, 7, 8] }, cast: [dante(0, 12, 283, 0)] },
       { dur: 6, from: at(3.9, 13.6, 287.2), look: at(0, 13.2, 283), fov: 34, line: { who: D, text: 'How shall I come, if thou art afraid, Who’rt wont to be a comfort to my fears?', ref: [4, 17, 18] }, cast: [dante(-0.6, 12, 284.4, -0.6), virgil(1, 12, 282.6, 0)] },
       { dur: 7.5, from: at(3, 13.5, 285.6), to: at(2.5, 13.6, 285.1), look: at(0.9, 13.2, 282), lookTo: at(0.5, 12.8, 278), fov: 34, line: { who: V, text: 'The anguish of the people Who are below here in my face depicts That pity which for terror thou hast taken.', ref: [4, 19, 21] }, cast: [virgil(1, 12, 282.6, 0.1)] },
@@ -54,7 +56,15 @@ const scenes: Scene[] = [
       { dur: 7, from: off(back, 21, 1.4, 1.5), to: off(back, 17, 1, 1.9), look: off(back, 0, 0, 4), fov: 54, line: { who: D, text: 'We came into a meadow of fresh verdure.', ref: [4, 111, 111] } },
       { dur: 8, from: off(120, 21, -4, 1.3), to: off(112, 20, -2, 1.4), look: off(60, 14, 0, 1.6), lookTo: off(48, 14, 0, 1.6), fov: 38, line: { who: D, text: 'People were there with solemn eyes and slow, Of great authority in their countenance;', ref: [4, 112, 113] } },
       { dur: 7.5, from: off(back, 17, -3, 1.7), look: off(back, 12, 0.4, 1.5), fov: 36, line: { who: D, text: 'Came any one by his own merit hence, Or by another’s, who was blessed thereafter?', ref: [4, 49, 50] }, cast: [{ who: 'dante', p: off(back, 13.2, -0.8), yaw: back * Math.PI / 180 - 0.6 }, { who: 'virgil', p: off(back, 11.8, 0.9), yaw: back * Math.PI / 180 + 0.2 }] },
-      { dur: 9, from: off(back, 15, 3, 1.5), to: off(back, 14.4, 2.6, 1.5), look: off(back, 11, 0.6, 1.6), fov: 32, line: { who: V, text: 'I was a novice in this state, When I saw hither come a Mighty One, With sign of victory incoronate.', ref: [4, 52, 54] }, cast: [{ who: 'virgil', p: off(back, 11.8, 0.9), yaw: back * Math.PI / 180 + 0.1 }] },
+      // It has broken in here once. The dark over the castle splits, the light stands on the seat that is empty now, and what had waited there goes up it (4.52-61).
+      { dur: 11, from: off(EMPTY.a, 5.4, 0.6, 1.1), to: off(EMPTY.a, 7.6, 0.2, 1.2), look: off(EMPTY.a, 19, 0, 3), lookTo: off(EMPTY.a, 19, 0, 7.5), fov: 58, line: { who: V, text: 'I was a novice in this state, When I saw hither come a Mighty One, With sign of victory incoronate.', ref: [4, 52, 54] },
+        cast: [{ who: 'virgil', p: off(EMPTY.a, 11.2, -1.5), yaw: OUT, to: off(EMPTY.a, 10.7, -1.6) }, { who: 'dante', p: off(EMPTY.a, 10.4, 1.7), yaw: OUT }], film: { path: 'line', hand: 1.2, focus: off(EMPTY.a, 19, 0, 4), beats: [
+          { at: 0.16, shake: 0.5, secs: 1.6, sound: { name: 'g_earth', p: THRONE, db: 2 } },
+          { at: 0.29, sound: { name: 'g_inhale', p: THRONE, db: 2, rate: 0.6 } },
+          { at: 0.34, shaft: { p: off(EMPTY.a, 19, 0, -0.5), wide: 9, high: 110, rise: 0.3, secs: 30, sign: 9 }, sound: { name: 'thunder', p: THRONE, db: 5 } },
+          { at: 0.368, shake: 2.4, secs: 2, slow: [0.3, 0.8], glow: [{ p: off(EMPTY.a, 17.5, 0, 5), colour: 0xffedc8, power: 2600, radius: 60, secs: 7 }], burst: [{ p: off(EMPTY.a, 19, 0, 0.3), what: 'dust', size: 13, n: 40, wide: 6, deep: 6, tint: 0xb9a888 }, { p: off(EMPTY.a, 19, 0, 1), what: 'sparks', size: 16, n: 150, wide: 6, deep: 6, tint: 0xfff0cc }], rubble: { p: off(EMPTY.a, 19, 0, 0.3), n: 60, size: 0.8, speed: 9, wide: 6, deep: 6, floor: S }, sound: [{ name: 'g_shatter', p: THRONE, db: 5 }, { name: 'collapse', p: THRONE, db: 2 }, { name: 'horn', p: THRONE, db: -2, after: 0.5, rate: 1.5 }] },
+          ...[0.52, 0.64, 0.76, 0.88].map(at => ({ at, burst: { p: off(EMPTY.a, 19, 0, 0.5), what: 'embers' as const, size: 20, n: 90, wide: 6, deep: 6, tint: 0xfff4d8 } })),
+        ] } },
       { dur: 8, from: off(EMPTY.a, 11.5, 4.4, 1.5), to: off(EMPTY.a, 12, 3.6, 1.4), look: off(EMPTY.a, 18.6, -0.6, 0.9), fov: 40, line: { who: V, text: 'Hence he drew forth the shade of the First Parent, And that of his son Abel, and of Noah,', ref: [4, 55, 56] } },
       { dur: 5, from: off(EMPTY.a, 15, 2.6, 1.2), to: off(EMPTY.a, 15, 1.6, 1.2), look: off(EMPTY.a, 18.6, -0.8, 0.6), fov: 34, line: { who: V, text: 'And others many, and he made them blessed;', ref: [4, 61, 61] } },
     ],

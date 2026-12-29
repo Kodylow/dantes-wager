@@ -32,14 +32,14 @@ export function west(k: Build) {
   k.slab(-330.4, g + 11, -251, 5.4, 5, 2.6); k.go('run', -330, g + 11, -251);
   k.step(-322.6, g + 11.6, -251, 4, 4, 1.8); k.up(-316, dikeTop(6), -254.4, 5, 3.2, 7, 'rock');
   k.dike(6, dikeZ(6), -358, -226);
-  k.go('run', -314, dikeTop(6), -262);
+  k.scene('malebolge-rise', -316, dikeTop(6), -258, 30, 4); k.go('run', -314, dikeTop(6), -262);
 
   // --- 7. Thieves: down into the dark, and what you stood on is taken. ---
-  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way'); k.enemies.at(-1)!.guise = 'gilded';
+  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way'); k.enemies.at(-1)!.guise = 'gilded'; k.enemies.at(-1)!.name = 'miser';
   k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-293]);
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
-  k.go('run', -296, q, -286);
+  k.go('run', -296, q, -286); k.triggers.push({ id: 't-canto25', zone: zone(-292, q + 4, -278, 132, 14, 16), actions: [] });
   for (const [x, z, hh] of [[-288, -279, 5], [-284, -276, 7], [-308, -278, 6], [-276, -284, 4], [-314, -284, 8]]) k.slab(x, q + hh, z, 2.4, 2.4, hh + 1, { climb: x > -300, skin: 'marble' });
   k.foe('thief1', 'hound', -290, q, -287, 'thieves'); k.foe('thief2', 'hound', -281, q, -288, 'thieves'); k.foe('thief3', 'hound', -293, q, -294, 'thieves2', { dormant: true }); k.foe('thief4', 'umbra', -280, q, -281, 'thieves2', { dormant: true });
   k.triggers.push({ id: 'thieves2', cleared: 'thieves', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'thieves2' }] }, { id: 't-thieves', zone: zone(-292, dikeTop(7) + 2, -302, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-thieves' }] });
@@ -67,9 +67,9 @@ export function west(k: Build) {
   const thief = (n: number, x: number, z: number, yaw: number) => k.foe(`fucci${n}`, 'umbra', x, r, z, `fucci${n}`, { dormant: true, yaw });
   thief(1, -316, -307, Math.PI / 2); thief(2, -305, -304, -Math.PI / 2); thief(3, -318, -310, Math.PI / 2); k.foe('fucci3b', 'hound', -318, r, -303, 'fucci3', { dormant: true, yaw: Math.PI / 2 });
   k.triggers.push({ id: 'fucci', zone: zone(-309, r + 1.5, -307, 7, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Put down the thief' }, { do: 'spawn', group: 'fucci1' }] },
-    { id: 'ash1', cleared: 'fucci1', after: 'fucci', delay: 1.6, actions: [{ do: 'heal' }, { do: 'hint', text: ASHES }, { do: 'spawn', group: 'fucci2' }] },
-    { id: 'ash2', cleared: 'fucci2', after: 'ash1', delay: 1.6, actions: [{ do: 'heal' }, { do: 'spawn', group: 'fucci3' }] }, { id: 'cp-ash2', zone: firm(7), after: 'ash2', actions: [{ do: 'checkpoint' }] },
-    { id: 'cp-ash3', zone: firm(7), after: 'ash3', actions: [{ do: 'checkpoint' }] }, { id: 'ash3', cleared: 'fucci3', after: 'ash2', actions: [{ do: 'heal' }, { do: 'objective', text: 'Three flames know the way. Two of them lie' }] });
+    { id: 'ash1', cleared: 'fucci1', after: 'fucci', delay: 1.6, actions: [{ do: 'cutscene', id: 'malebolge-ashes' }, { do: 'heal' }, { do: 'spawn', group: 'fucci2' }] },
+    { id: 'ash2', cleared: 'fucci2', after: 'ash1', delay: 1.6, actions: [{ do: 'heal' }, { do: 'hint', text: ASHES }, { do: 'spawn', group: 'fucci3' }] }, { id: 'cp-ash2', zone: firm(7), after: 'ash2', actions: [{ do: 'checkpoint' }] },
+    { id: 'cp-ash3', zone: firm(7), after: 'ash3', actions: [{ do: 'checkpoint' }] }, { id: 'ash3', cleared: 'fucci3', after: 'ash2', delay: 1.6, actions: [{ do: 'cutscene', id: 'malebolge-fucci' }, { do: 'heal' }, { do: 'objective', text: 'Three flames know the way. Two of them lie' }] });
   k.go('run', -310, r, -307); k.wait(-310, r, -307, 'ash1', 3); k.go('fight', -307, r, -305); k.wait(-309, r, -306, 'ash2', 3); k.go('fight', -315, r, -307); k.wait(-315, r, -307, 'ash3', 3);
   // Three flames, one question. Sense puts out the two false prompts; the true one brings up the step to the tower. The road is not there until it has been asked.
   k.go('run', -330, r, -307); k.go('interact', -337, r, -311.4, 1.2);
@@ -130,7 +130,7 @@ export function west(k: Build) {
   // The one who came for Guido, and won him by argument (27.112-123). He answers whatever was done last.
   k.foe('cherub', 'cherub', -288, dikeTop(8), -351, 'cherub', { yaw: -Math.PI / 2 }); k.go('fight', -283, dikeTop(8), -351); k.go('run', -298, dikeTop(8), -352); k.parapet(8, -304, -278);
   k.triggers.push({ id: 'won-cherub', zone: firm(8), cleared: 'cherub', after: 'cp8', actions: [{ do: 'checkpoint' }, { do: 'heal' }] });
-  k.hint('h-cherub', -272, dikeTop(8), -351, LOGICIAN, 14, 13); k.street(8, -304, -1, 's', 'way');
+  k.scene('malebolge-logician', -262, dikeTop(8), -351, 6, 14); k.hint('h-cherub', -272, dikeTop(8), -351, LOGICIAN, 14, 13); k.street(8, -304, -1, 's', 'way');
   k.dx = SHIFT[9]; k.bed({ ...s, x0: s.x0 - k.dx, x1: s.x1 - k.dx }, [-319]);
   k.go('run', -300, dikeTop(8), -355);
   // The floor itself is divided. One man falls, and it comes apart under you as he did.
@@ -166,7 +166,7 @@ export function west(k: Build) {
   k.bed({ ...p, x0: -249 }, null); k.slab(-256, w, -411.5, 14, 19, 3, { skin: 'earth' }); k.bed({ ...p, x1: -291 }, null); k.slab(-277, w, -406.5, 28, 9, 3, { skin: 'earth' }); k.spans.push({ c: at((p.x0 + p.x1) / 2, w - 1.5, (p.za + p.zb) / 2), h: at((p.x1 - p.x0) / 2, 1.5, 15) }); k.wall(-262.6, w, -416, 0.7, 10, 1.2); k.wall(-256, w, -420.6, 14, 0.7, 1.2); k.wall(-291.4, w, -421.5, 0.7, 21, 1.2); k.dx = SHIFT[10];
   k.slab(-294, p.outer, p.za - 0.5, 4, 1, 20, { climb: true });
   for (const [x, wd, t] of [[-288, 4, 24.6], [-283.6, 4.8, 26.4], [-278.7, 5, 25.1], [-273.6, 5.2, 27], [-269.5, 3, 25.4]]) k.slab(x - k.dx, w + t, -414, wd, 0.9, t, { skin: 'masonry' });   // the stump of a wall, so that nobody leaps onto the coins from above
-  k.go('run', -306, dikeTop(9), -399);
+  k.scene('malebolge-geri', -308, dikeTop(9), -398, 18, 8); k.go('run', -306, dikeTop(9), -399);
   k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.falseStone(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-294.5, -51, -410.5, 4, 4, 8, 'marble');
   k.go('run', -288, w, -415);
   for (const [x, z] of [[-324, -414], [-289, -425], [-326, -424], [-280, -411]]) k.slab(x, w + 1.2, z, 4, 3, 2, { skin: 'earth' });

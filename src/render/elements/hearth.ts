@@ -36,7 +36,7 @@ export class Hearths {
     return at.add(side.mul(p.x.mul(size).mul(flip).mul(1.9))).add(vec3(0, tall.mul(size).mul(3).sub(size.mul(0.12)), 0)).add(sway);
   }
   private burn(seed: N, power: N, high: N = float(0)): N {
-    const e = tsl.length(positionWorld.sub(cameraPosition)), c = this.frameAt(uv(), this.head.mul(fract(seed.mul(5.13)).mul(0.24).add(0.88)).add(fract(seed.mul(3.77)).mul(LOOP))).toVar(), soft = ramp(0, 0.35, sceneDistance(cameraPosition).sub(e)).mul(0.75).add(0.25), foot = ramp(0, mix(float(0.05), float(0.34), high), uv().y), near = ramp(0.35, 1.4, e); return c.mul(power).mul(soft).mul(foot).mul(near);
+    const e = tsl.length(positionWorld.sub(cameraPosition)), c = this.frameAt(uv(), this.head.mul(fract(seed.mul(5.13)).mul(0.24).add(0.88)).add(fract(seed.mul(3.77)).mul(LOOP))).toVar(), soft = ramp(0, 0.35, sceneDistance(cameraPosition).sub(e)).mul(0.75).add(0.25), foot = ramp(0, mix(float(0.05), float(0.34), high), uv().y), /* A flame right before the lens would be the whole picture. */ near = ramp(0.9, 2.6, e); return c.mul(power).mul(soft).mul(foot).mul(near);
   }
   private placed() {
     const g = strip(), m = glaze(), s = attribute('hSpot', 'vec4'), f = attribute('hForm', 'vec4'); this.spot.setUsage(DynamicDrawUsage); this.form.setUsage(DynamicDrawUsage); g.setAttribute('hSpot', this.spot); g.setAttribute('hForm', this.form); g.instanceCount = MAX;

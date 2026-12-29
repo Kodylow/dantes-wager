@@ -70,4 +70,8 @@ describe('the wrath of God', () => {
     const s = crowd('wind'), p = s.player.p; s.world.add({ id: 'screen', c: v(0, 2, p.z - 10), h: v(12, 2, 0.3), yaw: 0, skin: 'rock' } as never); s.matter.spawn('fire', 1.5, v(p.x, 0.1, p.z - 7)); run(s, 5); run(s, 3, { judge: true }); let least = 0; run(s, 900, {}, () => { const m = lifted(s); if (m) least = Math.min(least, m.p.z - p.z); }); expect(least).toBeLessThan(-3); expect(least).toBeGreaterThan(-9.7); expect(lifted(s)).toBeUndefined(); /* and it ends */
   });
   it('they are the same twice', () => { const go = () => { const s = crowd('wind'); s.matter.spawn('fire', 1.5, v(s.player.p.x, 0.1, s.player.p.z - 7)); for (const e of s.enemies.slice(0, 6)) s.arsenal.cling(e.id, 'water', 1); run(s, 3, { judge: true }); run(s, 300); return s.enemies.map(e => [e.p.x, e.p.y, e.p.z, e.hp]); }; expect(go()).toEqual(go()); });
+  it('nobody is left standing on a wall he was thrown up to', () => {
+    const s = crowd('wind', 1), e = s.enemies[0], z = e.p.z; s.world.add({ id: 'ledge', c: v(0, 2.5, z - 8), h: v(12, 2.5, 2), yaw: 0, skin: 'rock' } as never); run(s, 3, { judge: true }); let up = false; run(s, 24); expect(e.state).toBe('launch'); e.p = v(e.p.x, 6, z - 8); e.push.x = e.push.z = 0; e.vy = 0;
+    run(s, 400, {}, () => { if (e.state !== 'launch' && e.p.y > 4.9) up = true; }); expect(up).toBe(true); expect(e.p.y).toBeLessThan(1);
+  });
 });

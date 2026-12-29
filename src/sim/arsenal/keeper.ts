@@ -2,6 +2,7 @@ import { Arsenal, GUISES, POWERS, WEAPONS, foeOf, type Keeper } from './index.ts
 import type { Cast, CastMove, Element, PowerId, Status, WeaponId } from './types.ts';
 import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
+import type { SpecialId } from '../warrior/specials.ts';
 import type { V3 } from '../types.ts';
 import type { HeroMoveId, Way } from '../combat/moves.ts';
 import { DOOM, Dooms, type DoomKind } from './doom.ts';
@@ -13,6 +14,7 @@ import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
 import { M as MATTER, type MatterEvent } from '../elements/matter.ts';
 import { angDiff, clamp, DT, fwd, hdist, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
+import { BREED_MOVES } from '../breeds/moves.ts';
 import { foeMoves } from '../combat/moves.ts';
 
 /** The elements that are loose matter in the world (`sim/elements/matter.ts`). Wind, light and dark are not: they stay casts. */
@@ -24,14 +26,14 @@ const SPEED = { fire: 19, water: 16, ice: 22, earth: 15 } as const;
 const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 1.4, to: 3.4, len: 5 }, dmg: 0, poise: 6, react: 'turned', push: 1.6, charge: 0.2, meets: { fire: 'back', dark: 'back', ice: 'back', earth: 'back' } };
 
 /** What a level lets him carry. Without it he has the blade, and asks for nothing. */
-export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponId[]; /** How far he has come with each, 1 to 3. The sword is his from the start. */ forms?: Partial<Record<WeaponId, number>>; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
+export interface Gifts { powers?: readonly PowerId[]; /** In what order his four keys fill, until he chooses. */ slots?: readonly SpecialId[]; weapons?: readonly WeaponId[]; /** How far he has come with each, 1 to 3. The sword is his from the start. */ forms?: Partial<Record<WeaponId, number>>; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
 
 const worn = new Map<string, Record<string, CastMove>>();
 /** The moves of this foe: its kind's, and the one its circle lends it. */
 export function movesOf(e: Enemy): Record<string, CastMove> {
   if (e.rival) return e.rival.moves;
-  const g = e.spawn.guise, M = foeMoves(e.spawn.kind) as Record<string, CastMove>; if (e.spawn.kind !== 'umbra') return M;
-  let m = worn.get(g ?? ''); if (!m) worn.set(g ?? '', m = { ...M, turn: TURN, ...g && { [g]: GUISES[g].move } }); return m;
+  const g = e.spawn.guise, b = e.spawn.breed, M = foeMoves(e.spawn.kind) as Record<string, CastMove>; if (e.spawn.kind !== 'umbra' && !b) return M;
+  const key = `${e.spawn.kind} ${g} ${b}`; let m = worn.get(key); if (!m) worn.set(key, m = e.spawn.kind !== 'umbra' ? { ...M, ...BREED_MOVES[b!] } : { ...b && BREED_MOVES[b], ...M, turn: TURN, ...g && { [g]: GUISES[g].move } }); return m;
 }
 /** The arsenal, joined to the fight: who can be reached, what reaching them does, and what a body in this state may still do. The sim calls it; it changes health and reactions only through the fight's own doors. */
 export class Rites implements Keeper {
@@ -172,11 +174,12 @@ export class Rites implements Keeper {
   // --- prayer ----------------------------------------------------------------
   private was = 0; private want = 0; private wait = 0;
   /** Read the hand that asks. A press is remembered for a moment, as every press is. */
-  press(ask: number, swap: number) {
-    const s = this.s, have = s.level.gifts?.powers ?? []; this.wait -= DT; this.beat -= DT; if (ask && ask !== this.was) { this.want = ask; this.wait = T.buffer; } this.was = ask;
+  press(ask: number, swap: number): SpecialId | null {
+    const have = this.s.calling.slots; this.wait -= DT; this.beat -= DT; if (ask && ask !== this.was) { this.want = ask; this.wait = T.buffer; } this.was = ask;
     if (swap) this.arm(swap);
     return this.wait > 0 ? have[this.want - 1] ?? null : null;
   }
+  /** The press has been taken. */ forget() { this.wait = 0; }
   get weapons(): WeaponId[] { return this.s.warrior.arms; }
   /** Takes up the next weapon, or the one before. In a fight that is a blow of its own: it lands with what he has just drawn. */
   private arm(way: number) {
@@ -199,8 +202,8 @@ export class Rites implements Keeper {
     const s = this.s, P = s.player, kind = this.dooms.kind(), G = this.arsenal.grace; if (!kind || this.dooms.busy) return false; const rage = P.wrath > 0;
     if (!rage && G.have < DOOM.cost) { s.emit({ t: 'unheard', p: { ...P.p } }); return false; } if (rage) { P.wrath = 0; P.ire = 40; } else { G.have -= DOOM.cost; if (s.level.ire) P.ire = Math.max(P.ire, 50); /* it wakes him: this anger is righteous */ }
     const foe = P.hand?.element === 'foe' ? P.hand.foe : null; if (P.hand) { if (!foe) s.matter.split('hero', 0, 0, 0, 0); P.hand = null; }
-    P.act = null; P.pain = null; if (P.state === 'air') { this.falling = true; P.vel.x *= 0.3; P.vel.z *= 0.3; P.vel.y = -20; P.plunge = true; return true; }
-    const near = s.fight.foe(P.lock); P.yaw = near ? yawOf(near.p.x - P.p.x, near.p.z - P.p.z) : s.gaze; P.ask = { id: 'wrath', t: 0, let: false, kind, foe }; s.set('ask'); return true;
+    P.act = null; P.pain = null; if (P.state === 'air') { this.falling = true; P.vel.x *= 0.3; P.vel.z *= 0.3; P.vel.y = -20; P.plunge = true; s.calling.wrath(); return true; }
+    const near = s.fight.foe(P.lock); P.yaw = near ? yawOf(near.p.x - P.p.x, near.p.z - P.p.z) : s.gaze; P.ask = { id: 'wrath', t: 0, let: false, kind, foe }; s.set('ask'); s.calling.wrath(); return true;
   }
   /** He called it in the air, and comes down with it. */ falling = false;
   private wrath() {

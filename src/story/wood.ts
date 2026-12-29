@@ -8,10 +8,10 @@ const E = -Math.PI / 2, W = Math.PI / 2, S = Math.PI, N = 0;                 // 
 const D = 'Dante', V = 'Virgil';
 
 const waking: Shot[] = [
-  { dur: 9, from: v(4, 19, 29), to: v(2.5, 8, 22), look: v(0, 0, 14), fov: 46, cast: [at('dante', 0, 0.05, 14, 0.5, 'fallen')], line: say(D, 1, 1, 2, 'Midway upon the journey of our life\nI found myself within a forest dark,') },
-  { dur: 5, from: v(2.8, 0.45, 16.4), to: v(2.3, 0.5, 16.6), look: v(0, 0.5, 13.6), fov: 38, cast: [at('dante', 0, 0.05, 14, 0.5, 'fallen')], line: say(D, 1, 3, 3, 'For the straightforward pathway had been lost.') },
-  { dur: 7, from: v(-3.2, 0.9, 18), to: v(-2.2, 1.1, 17.4), look: v(1.5, 2, 6), lookTo: v(2, 6, -6), fov: 50, cast: [at('dante', 0, 0, 13.4, N, 'kneel')], line: say(D, 1, 5, 6, 'What was this forest savage, rough, and stern,\nWhich in the very thought renews the fear.') },
-  { dur: 7.5, from: v(0.9, 1.9, 17.5), to: v(1.4, 6.5, 20), look: v(0, 2, 0), lookTo: v(0, 15, -60), fov: 48, cast: [at('dante', 0, 0, 13.4, N)], line: say(D, 1, 16, 17, 'Upward I looked, and I beheld its shoulders,\nVested already with that planet’s rays') },
+  { dur: 9, from: v(3, 15, 22), to: v(1.6, 4.2, 16.6), look: v(0, -0.6, 13.6), fov: 44, cast: [at('dante', 0, 0.05, 14, 0.5, 'fallen')], line: say(D, 1, 1, 2, 'Midway upon the journey of our life\nI found myself within a forest dark,') },
+  { dur: 5, from: v(-3.1, 0.75, 12.7), to: v(-2.7, 0.62, 12.3), look: v(-0.15, 0.12, 13.6), fov: 40, cast: [at('dante', 0, 0.05, 14, 0.5, 'wake')], line: say(D, 1, 3, 3, 'For the straightforward pathway had been lost.') },
+  { dur: 7, from: v(-3.6, 0.55, 10.6), to: v(-2.9, 0.5, 11), look: v(0.1, 0.62, 13.4), fov: 38, cast: [at('dante', 0, 0, 13.4, 0.5, 'kneel')], line: say(D, 1, 5, 6, 'What was this forest savage, rough, and stern,\nWhich in the very thought renews the fear.') },
+  { dur: 7.5, from: v(1.3, 0.7, 15.6), to: v(1.7, 0.5, 16.6), look: v(-0.4, 2.6, 0), lookTo: v(0, 6.4, -14), fov: 50, cast: [at('dante', 0, 0, 13.4, N)], line: say(D, 1, 16, 17, 'Upward I looked, and I beheld its shoulders,\nVested already with that planet’s rays') },
   { dur: 5, from: v(0, 7, 6), to: v(0, 7.5, 2), look: v(0, 38, -110), fov: 34, line: say(D, 1, 18, 18, 'Which leadeth others right by every road.') },
 ];
 const leopard: Shot[] = [
@@ -37,12 +37,21 @@ const lion: Shot[] = [
   { dur: 6.5, from: v(91.5, 27.6, -431), to: v(90.3, 27.8, -431.6), look: v(86, 30.3, -439), fov: 44, line: say(D, 1, 46, 47, 'He seemed as if against me he were coming\nWith head uplifted, and with ravenous hunger,') },
   { dur: 5, from: v(91, 34, -447), to: v(90.5, 33.6, -446.4), look: v(86, 21, -416), fov: 44, cast: [at('dante', 86, 20, -416, N, 'stand', v(86, 20, -412))], line: say(D, 1, 48, 48, 'So that it seemed the air was afraid of him;') },
 ];
+/** The she-wolf's charge: when she starts, when she leaves the shelf, when she lands. */
+export const LEAP = [0.18, 0.46, 0.6];
+const SHE = v(4, 75, -574);
 const wolf: Shot[] = [
   { dur: 5, from: v(5.8, 73.6, -558.5), to: v(5.4, 73.4, -561), look: v(3, 82, -600), fov: 48, cast: [at('dante', 4, 72, -566, N, 'reach')], line: say(D, 1, 38, 38, 'And up the sun was mounting with those stars') },
   { dur: 7.5, from: v(7.6, 72.9, -561.5), to: v(7, 72.8, -562.6), look: v(3.4, 77.5, -580), lookTo: v(3.8, 78.5, -580), fov: 46, cast: [at('dante', 4, 72, -567, N)], line: say(D, 1, 49, 50, 'And a she-wolf, that with all hungerings\nSeemed to be laden in her meagreness,') },
   { dur: 5, from: v(11, 78, -573), to: v(9.6, 78.6, -572.6), look: v(4, 80, -583), fov: 42, line: say(D, 1, 51, 51, 'And many folk has caused to live forlorn!') },
-  { dur: 6, from: v(-9, 73.4, -556), to: v(-8, 73.2, -555.5), look: v(4, 76.8, -574), fov: 44, cast: [at('dante', 4, 72, -568, N, 'stand', v(4, 72, -565.5))], line: say(D, 1, 52, 53, 'She brought upon me so much heaviness,\nWith the affright that from her aspect came,') },
-  { dur: 5, from: v(7.5, 84, -592), to: v(7, 83.4, -590.5), look: v(4, 73, -566), fov: 46, cast: [at('dante', 4, 72, -565.5, N, 'kneel')], line: say(D, 1, 54, 54, 'That I the hope relinquished of the height.') },
+  { dur: 6.5, from: v(9, 72.6, -557), to: v(7.6, 72.5, -558.6), look: v(4, 79.5, -577), lookTo: v(4, 76.6, -574), fov: 64, cast: [at('dante', 4, 72, -568, N, 'stand', v(3.6, 72, -565.5))], line: say(D, 1, 52, 53, 'She brought upon me so much heaviness,\nWith the affright that from her aspect came,'), film: { path: 'line', hand: 2.2, exact: true, focus: SHE, beats: [
+    { at: 0.06, sound: { name: 'g_growl', p: SHE, db: 4 } }, { at: LEAP[0], shake: 0.4, secs: 1.2, sound: { name: 'g_snarl', p: SHE, db: 5 } },
+    { at: LEAP[0] + 0.1, shake: 0.5, secs: 0.7, sound: { name: 'g_step', p: SHE, db: 4 } }, { at: LEAP[0] + 0.17, shake: 0.6, secs: 0.7, sound: { name: 'g_step', p: SHE, db: 6 } },
+    { at: LEAP[1], slow: [0.22, 0.9], burst: { p: v(4, 76, -576.5), what: 'dust', size: 5, n: 18, wide: 4, deep: 1 }, rubble: { p: v(4, 76, -575), n: 26, size: 0.5, speed: 4, wide: 5, deep: 0.6, dir: v(0, 0.4, 1), floor: 72 }, sound: { name: 'gust', p: SHE, db: 4 } },
+    { at: LEAP[2], shake: 2.2, secs: 1.6, burst: [{ p: v(4, 72.1, -571.5), what: 'dust', size: 7, n: 30, wide: 5, deep: 3 }], rubble: { p: v(4, 72.1, -571.5), n: 30, size: 0.4, speed: 6, wide: 4, deep: 2, floor: 72 }, sound: [{ name: 'g_slam', p: SHE, db: 3 }, { name: 'land_crush', p: SHE, db: 3 }] },
+    { at: LEAP[2] + 0.09, shake: 1, secs: 2, burst: { p: v(4, 75.6, -569), what: 'spray', size: 2, n: 24, wide: 0.6, deep: 0.6 }, sound: [{ name: 'g_roar', p: SHE, db: 6, rate: 1.15 }, { name: 'g_howl', p: SHE, db: 0, after: 0.2 }] },
+  ] } },
+  { dur: 5, from: v(14.5, 75, -564.6), to: v(13.6, 74.7, -565.4), look: v(4.4, 73, -569.2), fov: 50, cast: [at('dante', 4, 72, -565.5, N, 'kneel')], line: say(D, 1, 54, 54, 'That I the hope relinquished of the height.') },
 ];
 const ahead: Shot[] = [
   { dur: 5.5, from: v(-60.6, 28.2, -279.4), to: v(-59.8, 27.9, -277.6), look: v(-52.6, 26.6, -252), fov: 40, cast: [at('dante', -58, 26.2, -273, -2.8)], line: say(D, 1, 57, 58, 'Who weeps in all his thoughts and is despondent,\nE’en such made me that beast withouten peace,') },

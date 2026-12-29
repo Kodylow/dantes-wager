@@ -143,7 +143,7 @@ export const plankHalf = (): BufferGeometry => plankMould();
 interface Bit { mould: Mould; which: number; m: Matrix4; tint: number; row: number; /** Its box among those that throw the shadows, or -1. */ dark: number; /** Where on the scan it was cut from: the two halves of a board share it. */ from: P2; }
 /** What stays in one lump when the thing goes. `m`: in the frame of the thing. */
 interface Chunk { m: Matrix4; shape: Piece['shape']; h: V3; dense: number; bits: Bit[]; id: number; at: Matrix4; light: number }
-interface Thing { place: Place; m: Matrix4; chunks: Chunk[]; box: { c: V3; h: V3 }; tough: number; state: 'whole' | 'falling' | 'broken'; body: number; was: number; age: number; solid: string }
+interface Thing { place: Place; m: Matrix4; chunks: Chunk[]; box: { c: V3; h: V3 }; tough: number; state: 'whole' | 'falling' | 'broken'; body: number; was: number; age: number; solid: string; /** Somebody hangs on it. */ taken?: boolean }
 const M = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(sx, sy, sz));
 /** Turns x to run from a to b. `roll` turns it about itself. */
 const along = (a: V3, b: V3, roll = 0) => { const d = new Vector3(b.x - a.x, b.y - a.y, b.z - a.z), l = d.length(); return { l, m: new Matrix4().compose(new Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), d.divideScalar(l)).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), roll)), new Vector3(1, 1, 1)) }; };
@@ -236,6 +236,11 @@ export class Scenery {
   private apart(t: Thing, p: V3): number { const s = t.place.size ?? 1, c = this.world(t, t.box.c), x = p.x - c.x, z = p.z - c.z, k = Math.cos(t.place.yaw), n = Math.sin(t.place.yaw), out = (a: number, h: number) => Math.max(0, Math.abs(a) - h * s); return Math.hypot(out(x * k - z * n, t.box.h.x), out(p.y - c.y, t.box.h.y), out(x * n + z * k, t.box.h.z)); }
   /** Whatever stands within `r` of `p` breaks and flies along `v`. Says how many did. */
   strike(p: V3, r: number, v: V3): number { let n = 0; for (const t of this.things) if (t.state === 'whole' && this.apart(t, p) < r) { this.hit(t, p, v); n++; } return n; }
+  /** Where on the one at `i` a man is held who was flung on it at `p`. From then on the falling do not break it, and he can hang through it. */
+  peg(i: number, p: V3): V3 | null {
+    const t = this.things[i]; if (t?.state !== 'whole') return null; if (!t.taken) { t.taken = true; this.wreck.unstand(t.solid); } if (t.place.kind !== 'stake') return { x: p.x, y: t.place.y + 0.95 * (t.place.size ?? 1), z: p.z };
+    let top: Matrix4 | null = null; for (const c of t.chunks) if (!top || c.at.elements[13]! > top.elements[13]!) top = c.at; const e = top!.elements; return { x: e[12]!, y: e[13]!, z: e[14]! };
+  }
   /** Breaks the one at `i` of the list it was built from, if it still stands. */
   smash(i: number, p: V3, v: V3): void { const t = this.things[i]; if (t?.state === 'whole') this.hit(t, p, v); }
   private hit(t: Thing, p: V3, v: V3): void {
@@ -257,7 +262,7 @@ export class Scenery {
   update(dt: number): void {
     this.bursts.length = 0; const whole = this.things.filter(t => t.state === 'whole'), { p, v } = this.wreck.him, s = Math.hypot(v.x, v.z);
     if (whole.length) {
-      this.wreck.moving((c, u, handle) => { const k = Math.hypot(u.x, u.y, u.z); if (k < 2.8) return; for (const t of whole) if (t.state === 'whole' && k > t.tough + 1.2) { const gap = this.apart(t, c); if (gap > 0.2 + k * 0.012) continue; const ct = this.world(t, t.box.c); if (gap > 0.1 && (ct.x - c.x) * u.x + (ct.z - c.z) * u.z + (ct.y - c.y) * u.y < 0) continue; this.hit(t, c, { x: u.x * 0.85, y: u.y * 0.5, z: u.z * 0.85 }); this.wreck.slow(handle, t.place.kind === 'slab' ? 0.45 : t.place.kind === 'cart' || t.place.kind === 'rack' ? 0.82 : 0.9); } });
+      this.wreck.moving((c, u, handle) => { const k = Math.hypot(u.x, u.y, u.z); if (k < 2.8) return; for (const t of whole) if (t.state === 'whole' && !t.taken && k > t.tough + 1.2) { const gap = this.apart(t, c); if (gap > 0.2 + k * 0.012) continue; const ct = this.world(t, t.box.c); if (gap > 0.1 && (ct.x - c.x) * u.x + (ct.z - c.z) * u.z + (ct.y - c.y) * u.y < 0) continue; this.hit(t, c, { x: u.x * 0.85, y: u.y * 0.5, z: u.z * 0.85 }); this.wreck.slow(handle, t.place.kind === 'slab' ? 0.45 : t.place.kind === 'cart' || t.place.kind === 'rack' ? 0.82 : 0.9); } });
       if (s > 1) for (const t of whole) if (t.state === 'whole') { const at = { x: p.x, y: p.y + 0.9, z: p.z }; if (this.apart(t, at) < 0.42) this.hit(t, at, { x: v.x * 1.15, y: 0.8, z: v.z * 1.15 }); }
     }
     const q = this.seven, m = new Matrix4(), P = new Vector3(), Q = new Quaternion(), S = new Vector3();

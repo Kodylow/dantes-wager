@@ -1,5 +1,6 @@
 import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
 import type { V3 } from '../sim/types.ts';
+import { carried } from '../render/cine/beats.ts';
 import { MID, SEA, WEST as SHIFT } from '../levels/styx.ts';
 
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
@@ -8,7 +9,9 @@ const on = (who: string, x: number, y: number, z: number, yaw: number, pose: Pos
 /** Yaw that faces along (dx, dz). */
 const face = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 /** The same shots further down the lake, for scenes that happen where the boat stops and on the far shore. */
-const down = (m: number, shots: Shot[], w = 0): Shot[] => { const q = (p: V3) => v(p.x - w, p.y, p.z - m); return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo), cast: s.cast?.map(c => ({ ...c, p: q(c.p), to: c.to && q(c.to) })) })); };
+const down = (m: number, shots: Shot[], w = 0): Shot[] => { const q = (p: V3) => v(p.x - w, p.y, p.z - m); return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo), film: s.film?.beats ? { ...s.film, beats: s.film.beats.map(b => carried(b, -w, -m)) } : s.film, cast: s.cast?.map(c => ({ ...c, p: q(c.p), to: c.to && q(c.to) })) })); };
+/** The gate of Dis: when it begins to go, and when both leaves strike the wall behind them. */
+export const TAP = 0.52, WIDE = 0.66;
 const WEST = face(-1, 0), SOUTH = face(0, 1), NORTH = 0;
 
 /** Things that move inside a shot but are not people (the boat, the gate, the crowd on the wall, the one who walks on
@@ -25,7 +28,7 @@ const sullen: Shot[] = [
   { dur: 8, from: v(27, -2.6, -110.5), to: v(28, -3.1, -112.5), look: v(30.4, -4.2, -121), fov: 44, cast: hold, line: say('virgil', 7, 118, 119, 'Beneath the water people are who sigh And make this water bubble at the surface,') },
   { dur: 9, from: v(53, -7, -101), to: v(54.6, -7.2, -103), look: v(63, -9, -112), fov: 46, line: say('the sullen', 7, 121, 122, 'We sullen were In the sweet air, which by the sun is gladdened,') },
   { dur: 9, from: v(59.2, -8, -104.8), to: v(59.6, -7.9, -105.6), look: v(61, -8.4, -109), lookTo: v(61.2, -7.5, -109), fov: 46, line: say('the sullen', 7, 123, 124, 'Bearing within ourselves the sluggish reek; Now we are sullen in this sable mire.') },
-  { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 36, cast: [on('dante', 29.3, -5.2, -119.5, NORTH, 'kneel'), hold[1]], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
+  { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 42, cast: [...hold], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
 ];
 
 const crown = [on('dante', 11.2, 34, -213.6, NORTH), on('virgil', 12.9, 34, -212.6, NORTH)];
@@ -81,8 +84,15 @@ const messenger: Shot[] = [
   { dur: 8, from: v(-110.6, 0.42, -262.8), to: v(-110.2, 0.44, -264.2), look: v(-108.5, 0.2, -259.6), lookTo: v(-107.5, 0.2, -262), fov: 32, line: say('dante', 9, 80, 81, 'one who on foot Was passing o’er the Styx with soles unwet.') },
   { dur: 7, from: v(-94.4, 5, -260), to: v(-94, 4.9, -260.6), look: v(-87, 2.8, -271), fov: 48, cast: bowed, line: say('dante', 9, 86, 87, 'he made sign That I should quiet stand, and bow before him.') },
 ];
+const DOOR = v(-84, 9, -322);
 const opened: Shot[] = [
-  { dur: 13, from: v(-84, 4.4, -296), to: v(-84, 7.5, -289), look: v(-84, 6, -322), lookTo: v(-84, 9.4, -322), fov: 54, line: say('dante', 9, 89, 90, 'He reached the gate, and with a little rod He opened it, for there was no resistance.') },
+  // He walks up, and the wall is still. One tap. Nothing. Then sixteen metres of iron go like a curtain (props/styx/dis.ts swings them from TAP to WIDE).
+  { dur: 11.5, from: v(-83.2, 4.2, -297), to: v(-83.7, 4.4, -303), look: v(-84, 6, -322), lookTo: v(-84, 7.4, -322), fov: 60, line: say('dante', 9, 89, 90, 'He reached the gate, and with a little rod He opened it, for there was no resistance.'), film: { path: 'line', hand: 0.7, focus: DOOR, beats: [
+    { at: 0.42, sound: { name: 'clang', p: DOOR, db: -8, rate: 1.7 } },
+    { at: TAP - 0.01, slow: [0.3, 0.8], sound: { name: 'g_inhale', p: DOOR, db: 2, rate: 0.6 } },
+    { at: TAP + 0.02, shake: 1.6, secs: 1.4, burst: [{ p: v(-84, 3.2, -324), what: 'dust', size: 11, n: 34, wide: 9, deep: 1 }, { p: v(-84, 10, -327), what: 'embers', size: 18, n: 260, wide: 9, deep: 3 }, { p: v(-84, 19, -323.5), what: 'dust', size: 6, n: 18, wide: 10, deep: 0.6 }], rubble: { p: v(-84, 19, -323), n: 46, size: 0.6, speed: 3, wide: 10, deep: 0.6, dir: v(0, 0.2, 1), floor: 3 }, sound: [{ name: 'thunder', p: DOOR, db: 3 }, { name: 'creak', p: DOOR, db: 4, rate: 0.6 }] },
+    { at: WIDE - 0.01, shake: 2.4, secs: 2, burst: [{ p: v(-88.4, 9, -328), what: 'sparks', size: 12, n: 90, wide: 0.6, deep: 5 }, { p: v(-79.6, 9, -328), what: 'sparks', size: 12, n: 90, wide: 0.6, deep: 5 }, { p: v(-84, 3.2, -323), what: 'smoke', size: 10, n: 18, wide: 8, deep: 2 }], rubble: { p: v(-84, 18.6, -323), n: 40, size: 0.9, speed: 4, wide: 10, deep: 0.6, dir: v(0, 0.2, 1), floor: 3 }, sound: [{ name: 'g_slam', p: DOOR, db: 6 }, { name: 'g_steel', p: DOOR, db: 6, rate: 0.4 }, { name: 'boulder', p: DOOR, db: 2, after: 0.1 }] },
+  ] } },
   { dur: 7, from: v(-87.6, 4, -314), to: v(-87.2, 4.1, -314.6), look: v(-83.2, 4.6, -322), fov: 44, line: say('the messenger', 9, 97, 97, 'What helpeth it to butt against the fates?') },
   { dur: 7, from: v(-87.6, 5.6, -258), to: v(-87.2, 5.4, -260), look: v(-84.6, 4.4, -300), fov: 36, cast: [on('dante', -85.6, 3, -266, NORTH, 'stand', v(-85, 3, -270)), on('virgil', -83.9, 3, -266.6, NORTH, 'stand', v(-83.4, 3, -270.6))], line: say('dante', 9, 104, 105, 'And we our feet directed tow’rds the city, After those holy words all confident.') },
 ];
