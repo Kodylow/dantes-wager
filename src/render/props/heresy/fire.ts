@@ -45,6 +45,20 @@ export function fire(): Object3D {
   jets.forEach((h, i) => { const all = h.rest + h.warn + h.on; for (let q = 0; q < each * 4; q++) tune.set([h.phase, all, h.rest + h.warn, Math.min(1, h.zone.h.y / 1.8)], (i * each * 4 + q) * 4); });
   wall.setAttribute('tune', new BufferAttribute(tune, 4)); const wm = new Mesh(wall, pf); wm.frustumCulled = false; g.add(wm); g.userData.tick = ((_time, _dt, sim) => { clock.value = sim.clock; }) satisfies Tick;
 
+  // The fuse: fire runs round the rim of each of these lids through the bar, and when the ring closes the lid burns. The time left can be read from across the gap.
+  const fuse = new MeshBasicNodeMaterial(), F = attribute<'vec4'>('tune', 'vec4'), fb = fract(clock.add(F.x).div(F.y)).mul(F.y), upto = fb.div(F.z), hotEnd = smoothstep(0.07, 0, abs(F.w.sub(upto)));
+  fuse.colorNode = mix(vec3(0.012, 0.007, 0.006), vec3(1.5, 0.4, 0.05).mul(upto.mul(0.6).add(0.4)), smoothstep(upto.add(0.01), upto, F.w)).add(vec3(3, 2, 0.9).mul(hotEnd)).mul(alive(positionWorld.x)); fuse.polygonOffset = true; fuse.polygonOffsetFactor = -3;
+  const rimP: number[] = [], rimT: number[] = [], rimI: number[] = [];
+  for (const h of jets) {
+    const c0 = h.zone.c, s0 = PLAN.solids.find(q => Math.abs(q.c.x - c0.x) < q.h.x && Math.abs(q.c.z - c0.z) < q.h.z && Math.abs(q.c.y + q.h.y - (c0.y - h.zone.h.y)) < 0.3); if (!s0) continue;
+    const X = s0.h.x - 0.28, Z = s0.h.z - 0.28, y = s0.c.y + s0.h.y + 0.06, round = 4 * (X + Z), all = h.rest + h.warn + h.on, bite = h.rest + h.warn, w = 0.075; let run = 0;
+    for (const [ax, az, bx, bz] of [[-X, -Z, X, -Z], [X, -Z, X, Z], [X, Z, -X, Z], [-X, Z, -X, -Z]]) {
+      const len = Math.hypot(bx - ax, bz - az), nx = (bz - az) / len * w, nz = -(bx - ax) / len * w, i = rimP.length / 3;
+      for (const [k, e] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { rimP.push(s0.c.x + ax + (bx - ax) * k + nx * e, y, s0.c.z + az + (bz - az) * k + nz * e); rimT.push(h.phase, all, bite, (run + len * k) / round); } rimI.push(i, i + 1, i + 2, i + 2, i + 1, i + 3); run += len;
+    }
+  }
+  const ring = new BufferGeometry(); ring.setAttribute('position', new BufferAttribute(new Float32Array(rimP), 3)); ring.setAttribute('tune', new BufferAttribute(new Float32Array(rimT), 4)); ring.setIndex(rimI); fuse.side = 2; const rm = new Mesh(ring, fuse); rm.frustumCulled = false; g.add(rm);
+
   // Embers wrap round the camera, so a few hundred fill the whole circle. When the clock stops they hang in the air.
   const spark = glow(), q = seed(), k = corner(), box = vec3(46, 26, 46), drift = vec3(sin(t.mul(0.5).add(q.w.mul(9))).mul(0.06), t.mul(q.w.mul(0.05).add(0.03)), t.mul(0.012)), e = fract(q.xyz.add(drift).sub(cameraPosition.div(box))).sub(0.5).mul(box).add(cameraPosition), look = cameraPosition.sub(e).normalize(), rx = cross(vec3(0, 1, 0), look).normalize(), ry = cross(look, rx), size = q.w.mul(0.035).add(0.018);
   spark.positionNode = e.add(rx.mul(k.x.sub(0.5).mul(size))).add(ry.mul(k.y.sub(0.5).mul(size)));

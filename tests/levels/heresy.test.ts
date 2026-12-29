@@ -58,6 +58,15 @@ describe('the burning tombs', () => {
     }
     expect(left.filter(h => h === 100).length, left.join(' ')).toBeGreaterThanOrEqual(8); expect(left.filter(h => h === 0).length, left.join(' ')).toBeGreaterThanOrEqual(2);
   });
+  it('makes the two rows cost whoever ignores them, and the loft give its light back in the middle of the floor', () => {
+    const R = heresy.route.filter(w => w.p.x > 5 && w.p.x < 52 && w.p.z <= -205.9 && w.p.z >= -214.1); expect(R.length).toBe(6);
+    for (let q = 0; q < 8; q++) {
+      const s = new Sim(heresy, 1); s.step(NO_INPUT); s.endCutscene(); s.enemies = []; s.player.p = at(61, 19.5, -206); for (let i = 0; i < q * 36; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
+      for (let i = 0, k = 0; i < 900 && k < R.length && !s.deaths; i++) { const w = R[k].p, x = w.x - s.player.p.x, z = w.z - s.player.p.z, l = Math.hypot(x, z); if (l < 0.8 && s.player.state === 'ground') { k++; continue; } s.step({ ...NO_INPUT, mx: x / l, mz: z / l, sprint: true }); }
+      expect(s.deaths ? 0 : s.player.hp, `start ${q}`).toBeLessThan(70);
+    }
+    const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.fired.has('loft') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } s.step(NO_INPUT); expect(s.checkpoint.x).toBeGreaterThan(62);
+  });
   const named = ['frederick', 'cardinal', 'nameless'];
   it('needs all three stones: with one unread there is no road out of the field', () => {
     for (const id of named) { const triggers = heresy.triggers.map(t => t.id === id ? { ...t, actions: t.actions.filter(a => !(a.do === 'switch' && a.id === 'lid-' + id)) } : t), r = run({ ...heresy, triggers }, 1, 500); expect(r.ok, id).toBe(false); expect(r.why).not.toBe('finished'); }

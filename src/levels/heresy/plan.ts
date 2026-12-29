@@ -61,11 +61,11 @@ lid(-6, 18.5, -171, 5, 7); k.go('run', -6, 18.5, -171);
 lid(-2, 17, -182, 6, 6); note(-2, 17, -182.8, 6, 4.4, 1); k.go('run', -2, 17, -182);
 lid(-2, 16, -199, 9, 10); breath(-2, 20, -190, 10, 18, 0, -1, BAR, 2.2, BAR - 2.8 * BEAT); k.go('gust', -2, 16, -197); k.go('run', -1, 16, -198);
 // The run: fire goes down the row at the pace of a sprint. Set off as the first lid dies and it clears the way in front of you.
-for (let i = 0; i < 6; i++) { const x = 9.4 + i * 8.6, z = -198 + [0, 1.4, 0, -1.6, -2.4, -1][i], top = 16.3 + i * 0.45; lid(x, top, z, 5, 5.6); note(x + 0.3, top, z, 3.2, 5.6, i); k.go('run', x, top, z); }
+for (let i = 0; i < 6; i++) { const x = 9.4 + i * 8.6, z = -198 + [0, 1.4, 0, -1.6, -2.4, -1][i], top = 16.3 + i * 0.45; lid(x, top, z, 5, 5.6); note(x + 0.3, top, z, 3.4, 5.6, i - 1, 1.4); k.go('run', x, top, z); }
 // The loft: the top of the row, and somebody to share it with.
-put('tomb', 66, 19.5, -205, 14, 20, 34); k.go('run', 62, 19.5, -200); k.go('fight', 66, 19.5, -204); k.go('run', 61, 19.5, -206);
+put('tomb', 66, 19.5, -205, 14, 20, 34); for (const [x, z, w, d] of [[72.5, -205, 1, 20], [66, -195.5, 12, 1], [66, -214.5, 12, 1]]) put('grave', x, 20.5, z, w, d, 1); k.go('run', 62, 19.5, -200); k.go('fight', 66, 19.5, -204); k.go('run', 61, 19.5, -206);
 // The answer: two rows that burn by turns. Cross from the one about to speak to the one that has just finished.
-[[50.6, -206], [43.6, -214], [36.6, -206], [29.6, -214], [22.6, -206], [15.8, -213.5]].forEach(([x, z], i) => { const top = 19 - i * 0.2; lid(x, top, z, 5.4, 5.4); if (i !== 4) note(x, top, z, 3.8, 3.8, i % 2 * 2, 1.7); k.go('run', x, top, z); });
+[[50.6, -206], [43.6, -214], [36.6, -206], [29.6, -214], [22.6, -206], [15.8, -213.5]].forEach(([x, z], i) => { const top = 18.7 - i * 0.2; lid(x, top, z, 5.4, 5.4); if (i !== 4) note(x + 0.2, top, z, 3.6, 5.4, i % 2 * 2, 1.7); k.go('run', x - 2.1, top, z, 0.5); });
 lid(8, 17.8, -217, 5, 6); note(8, 17.8, -217, 3, 6, 1); k.go('run', 8, 17.8, -217);
 lid(-11.5, 17, -217, 17, 14); breath(1.5, 21, -217, 15, 12, -1, 0, BAR, 1.9, BAR - 2.8 * BEAT); k.go('gust', -5, 17, -217); k.go('fight', -10, 17, -217); k.go('run', -10, 17, -221.5);
 put('stack', -10, 29, -230, 6, 5, 43, { climb: true }); k.go('climb', -10, 29, -230);
@@ -158,7 +158,7 @@ put('grave', -200, 3, -279, 0.8, 5, 1); k.go('run', -203.5, 2, -279); put('grave
 breath(-218, 6, -279, 15, 12, -1, 0, 4.4, 2.2); k.go('gust', -227, 1, -279);
 
 // "When the portal of the future shall be closed" (10.108): the dark that comes along behind, putting out the tombs.
-k.chase('portal', [at(-120, 10, -283), at(-132, 9, -283), at(-145.2, 8.6, -283), at(-153.1, 7.9, -284.4), at(-161, 7.2, -283.4), at(-168.9, 6.2, -281.2), at(-176, 5, -279), at(-212, 2, -279)], { kind: 'wall', speed: 6, lead: 10, width: 40 });
+k.chase('portal', [at(-120, 10, -283), at(-132, 9, -283), at(-145.2, 8.6, -283), at(-153.1, 7.9, -284.4), at(-161, 7.2, -283.4), at(-168.9, 6.2, -281.2), at(-176, 5, -279), at(-212, 2, -279)], { kind: 'wall', speed: 6.6, lead: 15, width: 40 });
 
 // 8. "Upon the margin of a lofty bank which great rocks broken in a circle made" (11.1-2).
 put('crag', -236, 1, -279, 23, 28, 18, { climb: true });
