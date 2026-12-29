@@ -76,9 +76,13 @@ export class Game {
     await this.legion?.coming; if (me !== this.wanted) return; // what tumbles and what shatters has to be there to be drawn
     // A plain frame, which places everything, then one of the whole level. The first time round they only ask for the level's shaders, all at once,
     // so that the browser can build several side by side; what is not ready is not drawn. Effects that paint their own textures are built as they come.
+    type Drawn = { scene: unknown; object: Object3D; getVertexBuffers(): unknown[] };
     const scene = this.stage.scene, still = () => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; } };
-    const pipes = (this.r as unknown as { _pipelines: { getForRender(o: { scene: unknown }, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
-    pipes.getForRender = function (o, p) { return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
+    const pipes = (this.r as unknown as { _pipelines: { getForRender(o: Drawn, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
+    pipes.getForRender = function (o, p) {
+      // WebGPU takes eight lists for each point. With one thing that has more in it, the whole frame is thrown away. WebGL takes sixteen, so say it there too.
+      const n = o.getVertexBuffers().length; if (n > 8) console.error(`WebGPU cannot draw ${o.object.name || o.object.type}: it has ${n} lists for each point, and eight is the most`);
+      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
     still(); this.whole();
     const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone();
