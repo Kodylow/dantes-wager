@@ -19,13 +19,14 @@ def path(m):
     n = int(round(m['sec'] * 30)) + 1; t = np.arange(n) / 30; k = m['keys']; kt = [x[0] for x in k]
     P = pchip(t, kt, [x[1] for x in k]) * B; b = norm(pchip(t, kt, [norm(np.array(x[2], float)) for x in k]) * B)
     y = pchip(t, *zip(*m['yaw'])) if 'yaw' in m else np.zeros(n); W = about(y); P = np.einsum('tij,tj->ti', W, P); b = np.einsum('tij,tj->ti', W, b)
-    a, z, d = m['go']; u = np.clip((t - a) / (z - a), 0, 1); root = np.zeros((n, 3)); root[:, 2] = d * u * u * (3 - 2 * u); P = P + root
+    a, z, d = m['go']; u = np.clip((t - a) / (z - a), 0, 1); root = np.zeros((n, 3)); g = u if m.get('steady') else u * u * (3 - 2 * u); d = d if isinstance(d, tuple) else (0, d); root[:, 0] = -d[0] * g; root[:, 2] = d[1] * g; P = P + root
     if 'edge' in m: v = np.einsum('tij,j->ti', W, np.array(m['edge'], float) * B); v = np.repeat(v[:1], n, 0) if v.ndim == 1 else v; e = v; w = np.ones(n)
     else: v = np.gradient(P + b * .8 - root * .5, axis=0) * 30; w = np.linalg.norm(np.cross(b, v), axis=1); e = v
     e = e - (e * b).sum(1, keepdims=True) * b
     # where the blade is slow its edge is carried over from where it is fast
     E = norm(e); ok = w > 3 if 'edge' not in m else w > 0
     if not ok.any(): ok = w >= w.max() * .7
+    if 'free' in m: ok = np.zeros(n, bool); ok[[0, -1]] = True; q = np.cross(np.array([-1., 0, 0]), b); E = norm(np.where(q[:, 1:2] > 0, -q, q))
     fast = np.flatnonzero(ok); out = np.zeros_like(E)
     for i in range(n):
         lo = fast[fast <= i]; hi = fast[fast >= i]; acc = 0
@@ -66,17 +67,17 @@ def reach(pos, rot, side, P, R, w):
     return short.max(), bent
 def settle(m, pos, rot):
     """The last hand's breadth: both hands exactly on the hilt, the head up and looking where the body goes."""
-    p = path(m); t = p['t']; pos, rot = pos.astype(float).copy(), rot.astype(float).copy(); near = np.min([np.abs(t - h) for h in m['hit']], axis=0); keep = 2.5 * np.exp(-(near / .1) ** 2) + .02
+    p = path(m); t = p['t']; pos, rot = pos.astype(float).copy(), rot.astype(float).copy(); near = np.min([np.abs(t - h) for h in m['hit'] or [99]], axis=0); a, z = m.get('free', (99, 99)); tight = np.clip(np.maximum((a - t) / .2 + 1, (t - z) / .15 + 1), 0, 1); keep = 2.5 * np.exp(-(near / .1) ** 2) + .02
     said = []
     for side, P, R, k in (('R', p['P'], p['R'], keep), ('L', p['PL'], p['RL'], keep * 0 + .001)):
-        w = np.ones(len(t))
+        w = tight * tight * (3 - 2 * tight) if 'free' in m else np.ones(len(t))
         if side == 'L':
             if 'two' not in m: continue
             a, z = m['two']; w = np.clip(np.minimum((t - a) / .15 + 1, (z - t) / .2 + 1), 0, 1); w = w * w * (3 - 2 * w); g = pos[:, HA['R']] + np.einsum('tij,j->ti', rot[:, HA['R']], grip('R'))
         R = ease(pos, rot, side, P, R, p['b'], k)
         if side == 'L': P = g - p['b'] * .115 - np.einsum('tij,j->ti', R, grip('L'))
         said.append(reach(pos, rot, side, P, R, w))
-    for i in range(len(t)):
+    for i in range(len(t)) if 'free' not in m else ():
         W = about(p['yaw'])[i]
         for j, w in ((4, .3), (5, .45), (6, .65)): rot[i, j] = slerp(rot[i, j], W @ rx(.12), w)
     return pos, rot, said
@@ -104,13 +105,17 @@ def main(out, ids):
             p, n = s.p, s.p['n']; fr = torch.arange(n); data['smooth_root_2d'].append(f(p['root'][:, [0, 2]])); idx['smooth_root_2d'].append(fr)
             lo, hi = (0, n)
             two = s.d.get('two', (9, 9)); on = np.zeros(n, bool); step = int(os.environ.get('EVERY', 3)); on[::step] = True; on[-1] = True
+            if 'free' in s.d: on &= (p['t'] <= s.d['free'][0]) | (p['t'] >= s.d['free'][1])
             for h in s.d['hit']: on[max(0, int(h * 30) - 3):int(h * 30) + 4] = True
             for side, j, P, R, a, z in ((('R', iR, p['P'], p['R'], 0, n), ('L', iL, p['PL'], p['RL'], int(two[0] * 30), int(two[1] * 30)))[:2 if 'two' in s.d else 1]):
-                g = [i for i in range(a, min(z, n)) if on[i]]; k = torch.tensor(g); tip = P + R @ np.array([-.19 if side == 'R' else .19, 0, 0])
+                g = [i for i in range(max(a, 0), min(z, n)) if on[i]]
+                if not g: continue
+                k = torch.tensor(g); tip = P + R @ np.array([-.19 if side == 'R' else .19, 0, 0])
                 for J, X in ((j, P), (sk.bone_index['RightHandMiddleEnd' if side == 'R' else 'LeftHandMiddleEnd'], tip)): data['global_joints_positions'].append(f(X[g])); idx['global_joints_positions'].append(torch.stack([k, torch.full_like(k, J)], 1))
                 data['global_joints_rots'].append(f(R[g])); idx['global_joints_rots'].append(torch.stack([k, torch.full_like(k, j)], 1))
             data['global_root_heading'].append(f(np.stack([np.cos(p['yaw']), np.sin(p['yaw'])], 1))); idx['global_root_heading'].append(fr)
-            h = s.d.get('hips', []); h = [(0, .93)] * (not h or h[0][0] > .1) + list(h) + [(s.d['sec'], .93)]; data['root_y_pos'].append(f(pchip(p['t'], *zip(*h)))); idx['root_y_pos'].append(fr)
+            h = s.d.get('hips', []); sure = 'free' not in s.d or bool(h); h = [(0, .93)] * (not h or h[0][0] > .1) + list(h) + [(s.d['sec'], .93)] * (not h or h[-1][0] < s.d['sec'] - .05);
+            if sure: data['root_y_pos'].append(f(pchip(p['t'], *zip(*h)))); idx['root_y_pos'].append(fr)
     seeds = [int(x) for x in os.environ.get('SEEDS', '0,1').split(',')]; todo = [(i, s) for i in ids for s in seeds]
     for a in range(0, len(todo), 6):
         b = todo[a:a + 6]; t0 = time.time(); torch.manual_seed(100 + b[0][1] + a); ps = [path(S[i]) for i, _ in b]

@@ -1,6 +1,7 @@
 """Every blow drawn as the path of a blade. Read by motion.py, which has a learned model fill in the rest of the body round it.
 A key is (seconds, hand, blade): where the sword hand is and where the blade points, as (right, up, forward) from the point on the ground under the body, in metres.
 `hit`: moments of contact. `two`: from when to when the left hand holds the hilt too. `go`: travel in metres and when. `yaw`: turns of the body, anticlockwise from above. `edge`: which way the true edge faces, for thrusts; for cuts it follows the path. `hips`: height of the hips where it matters.
+`free`: from when to when the hands do as they like; for being hit, falling and running. `loop`: a stride that repeats. `go` may give (right, forward) metres.
 The blow is played at the speed of a man; the game bends its time to the numbers in src/sim/combat/moves.ts."""
 G = ((.28, 1.12, .40), (-.25, .75, .6)); LEFT = ((-.40, 1.02, .24), (-.72, .0, -.6)); RIGHT = ((.60, 1.10, .05), (.7, -.1, -.7)); U = ((.36, .98, .24), (-.1, -.45, .9))
 DOWN = (0, -1, 0)
@@ -24,3 +25,31 @@ S = {
  'umbra/lunge': dict(sec=2.5, hit=[1.2], go=(.6, 1.4, 2.2), text='hero-drive', edge=DOWN, hips=[(.8, .7), (1.3, .64), (1.6, .66)], keys=[(0, *U), (.6, (.38, 1.15, -.14), (.05, .05, 1)), (1.02, (.38, 1.12, -.18), (.04, .03, 1)), (1.2, (.10, 1.16, .74), (0, 0, 1)), (1.4, (.10, 1.12, .75), (0, -.04, 1)), (1.75, (.14, 1.0, .62), (0, -.3, .95)), (2.5, *U)]),
  'umbra/sweep': dict(sec=2.6, hit=[1.25], go=(.95, 1.3, .7), yaw=[(0, 0), (.6, -.7), (1.0, -.8), (1.25, .5), (1.6, 1.0), (2.6, 0)], text='hero-wheel', hips=[(.9, .62), (1.3, .6), (1.7, .64)], keys=[(0, *U), (.6, (.55, .85, -.05), (.7, -.2, -.65)), (1.0, (.56, .82, -.1), (.65, -.25, -.7)), (1.14, (.50, .75, .36), (.85, -.25, .45)), (1.25, (.16, .72, .60), (.1, -.25, .97)), (1.36, (-.2, .72, .52), (-.8, -.25, .55)), (1.65, (-.42, .82, .2), (-.75, -.3, -.55)), (2.0, (-.36, .84, .26), (-.6, -.6, -.3)), (2.6, *U)]),
 }
+
+import math
+def loose(sec, text, go=(0, 1, 0), ends=(G, G), free=None, **k): S_ = dict(sec=sec, hit=k.pop('hit', []), go=go, text=text, keys=[(0, *ends[0]), (sec, *ends[1])], free=free or (.1, sec - .15)); S_.update(k); return S_
+def gait(sec, text, right, fwd, **k): return dict(sec=sec, hit=[], go=(0, sec, (right * sec, fwd * sec)), steady=True, text=text, keys=[(0, *G), (sec, *G)], free=(0, sec + 1), loop=True, **k)
+SIDE = ((.42, .95, .12), (.15, -.25, .95)); LOW = ((.40, .86, .10), (.1, -.5, .85)); D = .7071
+S.update({
+ 'hero/dodgeF': loose(1.2, 'hero-dodgeF', (.08, .62, (0, 2.4)), hips=[(.3, .66), (.62, .74)]), 'hero/dodgeB': loose(1.2, 'hero-dodgeB', (.08, .6, (0, -2.4)), hips=[(.3, .76), (.6, .72)]),
+ 'hero/dodgeL': loose(1.2, 'hero-dodgeL', (.08, .6, (-2.4, 0)), hips=[(.3, .7), (.6, .72)]), 'hero/dodgeR': loose(1.2, 'hero-dodgeR', (.08, .6, (2.4, 0)), hips=[(.3, .7), (.6, .72)]),
+ 'hero/roll': loose(1.5, 'hero-roll', (.05, .95, (0, 3.6)), hips=[(.3, .5), (.5, .34), (.7, .45), (1.0, .72)]),
+ 'hero/guard': dict(sec=2.4, hit=[], go=(0, 1, 0), text='hero-guard', loop=True, two=(-1, 9), keys=[(0, (.16, 1.12, .44), (-.55, .78, .28)), (1.2, (.16, 1.10, .45), (-.55, .78, .30)), (2.4, (.16, 1.12, .44), (-.55, .78, .28))], hips=[(0, .84), (1.2, .83), (2.4, .84)]),
+ 'hero/guardHit': dict(sec=1.1, hit=[.12], go=(.1, .5, -.6), text='hero-guardHit', two=(-1, 9), hips=[(0, .84), (.25, .76), (.7, .8), (1.1, .84)], keys=[(0, (.16, 1.12, .44), (-.55, .78, .28)), (.12, (.15, 1.14, .46), (-.6, .75, .2)), (.24, (.18, 1.16, .26), (-.7, .7, -.1)), (.5, (.17, 1.13, .34), (-.6, .76, .15)), (1.1, (.16, 1.12, .44), (-.55, .78, .28))]),
+ 'hero/parryL': dict(sec=1.0, hit=[.16], go=(.05, .25, .25), text='hero-parryL', keys=[(0, *G), (.08, (.34, 1.15, .36), (.25, .85, .45)), (.16, (.10, 1.25, .56), (-.15, .75, .65)), (.26, (-.20, 1.28, .48), (-.6, .7, .35)), (.5, (-.24, 1.2, .42), (-.5, .75, .4)), (1.0, *G)]),
+ 'hero/parryR': dict(sec=1.0, hit=[.16], go=(.05, .25, .25), text='hero-parryR', keys=[(0, *G), (.08, (-.02, 1.18, .42), (-.6, .7, .4)), (.16, (.24, 1.25, .56), (.1, .75, .65)), (.26, (.50, 1.28, .40), (.6, .7, .3)), (.5, (.48, 1.2, .38), (.45, .78, .4)), (1.0, *G)]),
+ 'hero/idle': dict(sec=4, hit=[], go=(0, 1, 0), text='hero-idle', loop=True, keys=[(0, *G), (1, (.29, 1.10, .39), (-.25, .74, .62)), (2, *G), (3, (.28, 1.11, .41), (-.27, .75, .6)), (4, *G)], hips=[(0, .88), (1, .875), (2, .88), (3, .87), (4, .88)]),
+ 'umbra/idle': dict(sec=4, hit=[], go=(0, 1, 0), text='umbra-idle', loop=True, keys=[(0, *U), (1.3, (.37, .97, .22), (-.05, -.5, .86)), (2.6, (.35, .98, .26), (-.12, -.42, .9)), (4, *U)]),
+ 'hero/flinchF': loose(1.0, 'umbra-flinchF', (.02, .3, -.35), hit=[.05]), 'umbra/flinchF': loose(1.1, 'umbra-flinchF', (.02, .32, -.45), (U, U), hit=[.05]), 'umbra/flinchB': loose(1.1, 'umbra-flinchB', (.02, .32, .45), (U, U), hit=[.05]),
+ 'umbra/flinchL': loose(1.1, 'umbra-flinchL', (.02, .32, (.4, -.1)), (U, U), hit=[.05]), 'umbra/flinchR': loose(1.1, 'umbra-flinchR', (.02, .32, (-.4, -.1)), (U, U), hit=[.05]),
+ 'umbra/staggerF': loose(1.9, 'umbra-staggerF', (.02, 1.0, -1.5), (U, U), hit=[.05]), 'umbra/staggerB': loose(1.9, 'umbra-staggerB', (.02, 1.0, 1.5), (U, U), hit=[.05]),
+ 'umbra/staggerL': loose(1.9, 'umbra-staggerL', (.02, 1.0, (1.4, -.2)), (U, U), hit=[.05]), 'umbra/staggerR': loose(1.9, 'umbra-staggerR', (.02, 1.0, (-1.4, -.2)), (U, U), hit=[.05]),
+ 'hero/staggerF': loose(1.7, 'umbra-staggerF', (.02, .9, -1.5), hit=[.05]),
+ 'umbra/launch': loose(2.2, 'umbra-launch', (.05, .8, -1.6), (U, U), (.1, 9), hit=[.05], hips=[(.25, 1.25), (.42, 1.4), (.65, .7), (.85, .16), (2.2, .14)]), 'umbra/down': loose(1.6, 'umbra-deathB', (.02, .8, -1.2), (U, U), (.1, 9), hit=[.05], hips=[(.3, .8), (.75, .16), (1.6, .14)]),
+ 'umbra/deathF': loose(3.0, 'umbra-deathF', (.4, 1.8, .3), (U, U), (.1, 9), hit=[.05], hips=[(.6, .85), (1.3, .5), (2.0, .2), (3.0, .13)]), 'umbra/deathB': loose(2.2, 'umbra-deathB', (.02, .9, -1.1), (U, U), (.1, 9), hit=[.05], hips=[(.4, .75), (.9, .16), (2.2, .13)]),
+ 'umbra/deathL': loose(2.4, 'umbra-deathL', (.02, .9, (.8, -.3)), (U, U), (.1, 9), hit=[.05], hips=[(.5, .8), (1.2, .2), (2.4, .13)]), 'umbra/deathR': loose(2.6, 'umbra-deathR', (.02, 1.0, (-.8, -.2)), (U, U), (.1, 9), hit=[.05], hips=[(.6, .8), (1.4, .2), (2.6, .13)]),
+ 'umbra/getup': loose(2.6, 'umbra-getup', (1.0, 2.0, .3), (U, U), (-1, 2.2), hips=[(0, .14), (.5, .2), (1.4, .5), (2.1, .85)]), 'umbra/broken': loose(3.0, 'umbra-broken', (0, 1, 0), (U, U), (-1, 9), loop=True, hips=[(0, .52), (1.5, .5), (3, .52)]),
+ 'hero/run0': gait(2.4, 'loco-jogF', 0, 4.4), 'hero/run45': gait(2.4, 'loco-jogF', 3.1, 3.1), 'hero/run315': gait(2.4, 'loco-jogF', -3.1, 3.1), 'hero/run90': gait(2.4, 'loco-jogR', 3.4, 0), 'hero/run270': gait(2.4, 'loco-jogL', -3.4, 0), 'hero/run180': gait(2.4, 'loco-jogB', 0, -3.2), 'hero/run135': gait(2.4, 'loco-jogB', 2.3, -2.3), 'hero/run225': gait(2.4, 'loco-jogB', -2.3, -2.3),
+ 'hero/sprint': gait(2.2, 'loco-sprint', 0, 7.0), 'hero/walk0': gait(2.8, 'loco-walkF', 0, 1.5), 'hero/walk180': gait(2.8, 'loco-walkB', 0, -1.2), 'hero/walk90': gait(2.8, 'loco-walkR', 1.2, 0), 'hero/walk270': gait(2.8, 'loco-walkL', -1.2, 0), 'hero/stop': loose(1.5, 'loco-stop', (0, .55, (0, 1.6)), free=(-1, 1.2)),
+ 'umbra/walk0': gait(3.0, 'umbra-walk', 0, 1.3), 'umbra/walk90': gait(3.0, 'umbra-circleR', .9, 0), 'umbra/walk270': gait(3.0, 'umbra-circleL', -.9, 0), 'umbra/walk180': gait(2.8, 'loco-walkB', 0, -1.0), 'umbra/run0': gait(2.4, 'loco-jogF', 0, 4.0),
+})

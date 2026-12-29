@@ -37,13 +37,24 @@ def convert(path, a=0, b=1e9, grip=('Right',), blow=None):
             m = rz(z * c) if f != 'Thumb' else (rz(z * .5) @ np.array([[np.cos(z * .5), 0, np.sin(z * .5)], [0, 1, 0], [-np.sin(z * .5), 0, np.cos(z * .5)]]) if hold else rz(z * .15)); out[n] = np.repeat(m[None], len(G), 0)
         else: out[n] = R[n] if q == 'Root' or R[q] is None else np.swapaxes(R[q], 1, 2) @ R[n]
     return out, root, local, d['contact'][i:j]
+def cycle(rot, root, hips, feet, steady):
+    """Cuts one stride, or one breath, that ends where it began: the two likest moments, and a few frames before the end eased into the ones before the start."""
+    from scipy.spatial.transform import Rotation as Q
+    n = len(root); k = 7; J = ['Hips', 'Chest'] + [s_ + j for s_ in ('Left', 'Right') for j in ('Leg', 'Shin', 'Foot', 'Arm', 'ForeArm')]; X = np.concatenate([rot[j].reshape(n, 9) for j in J] + [hips * 3], 1); V = np.gradient(X, axis=0) * 3; X = np.concatenate([X, V], 1); D = np.linalg.norm(X[:, None] - X[None], axis=2)
+    lo, hi = (13, 45) if steady else (int(n * .6), n); best = min((D[i, j] - (0 if steady else (j - i) * .01), i, j) for i in range(k + (4 if steady else 0), n - lo) for j in range(i + lo, min(n - (3 if steady else 0), i + hi))); _, i, j = best; w = np.linspace(0, 1, k + 1)[1:]; w = w * w * (3 - 2 * w)
+    out = {}
+    for name, m in rot.items():
+        m = m.copy(); A, B = Q.from_matrix(m[j - k + 1:j + 1]), Q.from_matrix(m[i - k + 1:i + 1]); m[j - k + 1:j + 1] = (A * Q.from_rotvec((A.inv() * B).as_rotvec() * w[:, None])).as_matrix(); out[name] = m[i:j + 1]
+    h = hips.copy(); h[j - k + 1:j + 1] += (hips[i - k + 1:i + 1] - hips[j - k + 1:j + 1]) * w[:, None]; d = (root[j] - root[i]) if steady else np.zeros(3); r = np.linspace(0, 1, j - i + 1)[:, None] * d; h = h[i:j + 1] + ((root[i:j + 1] - root[i] - r) if steady else 0); return out, r, h, feet[i:j + 1], best
 def main(spec, takes, out):
     o = Out(); idx = {}; o.g['animations'] = []; marks = {}
     for i, n in enumerate(NAMES): idx[n] = i; o.g['nodes'].append({'name': n})
     for n in NAMES[1:]: o.g['nodes'][idx[PARENT[n]]].setdefault('children', []).append(idx[n])
     o.g['scenes'][0]['nodes'] = [0]; still = {}
     for c in json.load(open(spec)):
-        rot, root, hips, feet = convert(f"{takes}/{c['take']}.npz", c.get('from', 0), c.get('to', 1e9), c.get('grip', ['Right', 'Left'] if 'two' in BLOWS.get(c['id'], {}) else ['Right']), BLOWS.get(c["id"])); c.setdefault('hit', BLOWS[c["id"]]["hit"] if c["id"] in BLOWS else []); n = len(root); T = o.acc((np.arange(n) / 30).astype('f4'), 'SCALAR', mm=True); S = o.acc(np.array([0, (n - 1) / 30], 'f4'), 'SCALAR', mm=True); ch, sm = [], []
+        rot, root, hips, feet = convert(f"{takes}/{c['take']}.npz", c.get('from', 0), c.get('to', 1e9), c.get('grip', ['Right', 'Left'] if 'two' in BLOWS.get(c['id'], {}) else ['Right']), BLOWS.get(c["id"])); c.setdefault('hit', BLOWS[c["id"]]["hit"] if c["id"] in BLOWS else []); B = BLOWS.get(c['id'], {}); c.setdefault('loop', B.get('loop', False))
+        if c['loop']: rot, root, hips, feet, b = cycle(rot, root, hips, feet, B.get('steady', False)); print(c['id'], 'loop', b[2] - b[1], 'frames, seam', round(float(b[0]), 2))
+        n = len(root); T = o.acc((np.arange(n) / 30).astype('f4'), 'SCALAR', mm=True); S = o.acc(np.array([0, (n - 1) / 30], 'f4'), 'SCALAR', mm=True); ch, sm = [], []
         def add(node, path, vals, t=T): sm.append({'input': t, 'output': vals, 'interpolation': 'LINEAR'}); ch.append({'sampler': len(sm) - 1, 'target': {'node': idx[node], 'path': path}})
         add('Root', 'translation', o.acc(root.astype('f4'), 'VEC3')); add('Hips', 'translation', o.acc(hips.astype('f4'), 'VEC3'))
         for j, m in rot.items():
