@@ -109,7 +109,7 @@ export interface Strikes {
   what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
-export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** Who he was, if one finisher is kept for him (`named`). */ name?: string; /** Not one of the many, but he goes back with them when they do (`horde.ebb`). */ ebbs?: true; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** One of those met in this circle and nowhere else: src/sim/breeds. `pair`: the two who share it go together. */ breed?: BreedId; pair?: string; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
+export interface EnemySpawn { /** Of the Clasped: the floors they go up to, one after the other, to mend whenever they have found each other again. Only whoever comes up after them stops it. */ nests?: V3[]; id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** Who he was, if one finisher is kept for him (`named`). */ name?: string; /** Not one of the many, but he goes back with them when they do (`horde.ebb`). */ ebbs?: true; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** One of those met in this circle and nowhere else: src/sim/breeds. `pair`: the two who share it go together. */ breed?: BreedId; pair?: string; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
 export type Rank = 'common' | 'elite';
 /** What a killing blow took off a body. 'half': cut through at the waist. */
 export type Lost = 'head' | 'armL' | 'armR' | 'legL' | 'legR' | 'half';
@@ -189,7 +189,7 @@ export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' |
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
-  /** The wind and those who ride it: up from the ground, thrown by the giant, parted, whole again, and taken by the storm. */ | { t: 'wing'; by: string; as: 'up' | 'thrown' | 'parted' | 'whole' | 'taken' }
+  /** The wind and those who ride it (grappled: two of the Claws have hold of each other): up from the ground, thrown by the giant, parted, whole again, and taken by the storm. */ | { t: 'wing'; by: string; as: 'up' | 'thrown' | 'parted' | 'whole' | 'taken' | 'grappled' }
  
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }

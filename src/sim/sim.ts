@@ -227,6 +227,7 @@ export class Sim {
   }
   blowing(g: Wind) { return (!g.id || this.isOn(g.id)) && (this.clock + g.phase) % g.period < g.on; }
   /** Is anything with an id (solid, mover, hazard, surface, cold, siege, chase) switched on? */
+  tell(text: string) { this.hint = text; this.emit({ t: 'hint', p: { ...this.player.p }, text }); }
   isOn(id: string) { return !this.off.has(id); }
   /** May the player use this verb now? False when the story or the cold has taken it. */
   can(verb: Verb): boolean {
@@ -438,6 +439,7 @@ export class Sim {
       if (A.ready && P.t > T.dash.from && this.take('dodge')) { // once, whichever way he leans, and level while it lasts
         const f = dx || dz ? { x: dx, z: dz } : fwd(P.yaw); this.grasp.drop(); A.ready = A.hand = false; A.dash = T.dash.secs; P.assisted = P.plunge = false; P.vel = v(f.x * T.dash.v, 0, f.z * T.dash.v); P.yaw = yawOf(f.x, f.z); this.at('dash');
       }
+      if (A.hand && this.windAt(P.p).y > 0) A.hand = false; // a rising wind has him now, and letting go of the button is no matter
       if (A.dash > 0 && P.act) P.act = null; if (this.fight.sky.step(dx, dz, this.buf)) { this.integrate(); return; }
       if (A.hand && !this.held.jump && P.t >= T.hop.least && P.vel.y > T.hop.cut) P.vel.y = T.hop.cut;
       if (!P.assisted && !A.dash) {
@@ -871,7 +873,7 @@ export class Sim {
       case 'cutscene': if (this.viewed.has(a.id)) { this.seenScenes.add(a.id); break; } this.cutscene = a.id; this.scenedBy = by.id; this.emit({ t: 'cutscene', p: { ...P.p }, id: a.id }); break;
       case 'checkpoint': this.cpWanted = true; break;
       case 'objective': this.objective = a.text; this.emit({ t: 'objective', p: { ...P.p }, text: a.text }); break;
-      case 'hint': this.hint = a.text; this.emit({ t: 'hint', p: { ...P.p }, text: a.text }); break;
+      case 'hint': this.tell(a.text); break;
       case 'spawn': this.summon(a.group); break;
       case 'strikes': if (a.on) this.strikeOn.set(a.id, 0); else { this.strikeOn.delete(a.id); this.strikes = []; } break;
       case 'heal': P.hp = T.hp; break;
