@@ -22,7 +22,6 @@ export function pick(m: Moment, list: readonly [string, Execution][] = LIST): Ex
   const weight = ([id, e]: readonly [string, Execution]) => (1 + 2 * (e.when?.length ?? 0) + (e.sin ? 3 : 0)) * (m.recent.slice(-5).includes(id) ? 0.15 : 1); let r = m.chance() * from.reduce((n, e) => n + weight(e), 0); for (const e of from) if ((r -= weight(e)) < 0) return e[0] as ExecutionId; return from[from.length - 1][0] as ExecutionId;
 }
 /** Share of full speed at second `t` of an execution. It eases in and out: a clock that steps is seen as a picture that sticks. */
-const INTO = 0.05, OUT = 0.12, soft = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 export function pace(e: Execution, t: number): number {
-  let r = 1; for (const b of e.beats) if (b.slow && t > b.at && t < b.at + b.slow[1] + OUT) r = Math.min(r, 1 - (1 - b.slow[0]) * Math.min(soft((t - b.at) / INTO), soft((b.at + b.slow[1] + OUT - t) / OUT))); return r;
+  let r = 1; for (const b of e.beats) if (b.slow && t > b.at - 0.035 && t < b.at + b.slow[1] + 0.035) { /* Time leans into it and out again. Dropped within a frame or two it reads as a stutter. Half of each lean lies outside, so that it lasts as long as it did. */ const over = Math.min(0.07, b.slow[1] / 3), u = Math.min(1, Math.max(0, Math.min(t - b.at, b.at + b.slow[1] - t) / over + 0.5)); r = Math.min(r, 1 - (1 - b.slow[0]) * u * u * (3 - 2 * u)); } return r;
 }
