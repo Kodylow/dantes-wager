@@ -1,5 +1,5 @@
 import type { Line, Shot } from './types.ts';
-import TIMES from './spoken.times.json';
+import TIMES from './spoken.times.json' with { type: 'json' };
 
 /** The lines of the scenes that somebody has said aloud (tools/voice/cast.py): their files are public/assets/sound/voices/<key>.mp3, and here is how many seconds each one lasts.
  *  A line finds its recording by who says it and by its place in the poem, so the words on the screen can be corrected without losing the voice. One with no recording is hummed, as before. */
