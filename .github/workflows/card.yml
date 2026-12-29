@@ -79,7 +79,7 @@ jobs:
     needs: choose
     if: ${{ needs.choose.outputs.levels != '' && needs.choose.outputs.levels != '[]' && startsWith(github.event.label.name, 'card ') }}
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -93,7 +93,7 @@ jobs:
       - run: npm ci
       - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
       - run: npx playwright install chromium
-      - run: node tools/gpu/live.mjs "$LEVEL" --api "$API" --versus here
+      - run: node tools/gpu/live.mjs "$LEVEL" --api "$API"
         env: { LEVEL: "${{ matrix.level }}", API: "${{ matrix.api }}" }
       - run: cat shots/gpu/live-*.md >> "$GITHUB_STEP_SUMMARY"
         if: ${{ !cancelled() }}
