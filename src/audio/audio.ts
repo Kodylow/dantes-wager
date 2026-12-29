@@ -126,6 +126,7 @@ export class Audio {
       // "The clangour of a sound with terror fraught" (9.65), like a wind; then hardly anything, for he makes no noise.
       case 'sent': { const far = (n: string, db: number, rate: number) => mix.play(n, { bus: 'sfx', db, rate, wet: 2 }); if (e.cue === 'clangour') { mix.stun(1.2); far('gust', 10, 0.45); far('thunder', 3, 0.7); far('horn', -2, 0.5); } if (e.cue === 'seen') far('verb_on', 0, 0.5); if (e.cue === 'rod') { far('checkpoint', 4, 0.5); far('gust', 2, 1.3); } if (e.cue === 'open') far('collapse', -4, 1.2); if (e.cue === 'gone') far('verb_off', -2, 0.5); break; }
       case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
+      case 'plunge': if (Math.random() < 0.6) at(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', ref: 9, rate: 0.75 + Math.random() * 0.35, db: -5, wet: 1.4 }); break;
       case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;
       case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;
       case 'alert': if (Math.abs(mix.ctx.currentTime - this.called) < 0.35) break; this.called = mix.ctx.currentTime; at('alert', { ref: 8 }); break;

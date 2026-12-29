@@ -54,7 +54,7 @@ export function dis(r: () => number, cue: Cue): Group {
   const fires = [-1, 0, 1].map(i => { const f = flame(7.5); f.position.set(X + i * 3.6 + 1.7, 20.2, FACE + 0.1); g.add(f); return f; });
   const haze = new Mesh(new PlaneGeometry(1100, 190), hazeMat); haze.position.set(-60, 92, -430); g.add(haze);
   g.userData.tick = (t: number) => {
-    const shut = cue.id === 'styx.furies' || cue.id === 'styx.messenger' ? 1 : cue.at('styx.refused', 4), open = ease(cue.at('styx.messenger', 6), 0.38, 0.95), gone = ease(cue.at('styx.messenger', 3), 0.1, 0.9), up = ease(cue.at('styx.furies', 0), 0.25, 0.8);
+    const shut = cue.id === 'styx.furies' || cue.id === 'styx.messenger' || cue.id === 'styx.opened' ? 1 : cue.at('styx.refused', 4), open = ease(cue.at('styx.opened', 0), 0.38, 0.95), gone = ease(cue.sent, 0.15, 0.85), up = ease(cue.at('styx.furies', 0), 0.25, 0.8);
     dial.gate.value = Math.max(0.3 * (1 - ease(shut, 0.15, 0.6)), open * 1.45); leaves[0].rotation.y = dial.gate.value; leaves[1].rotation.y = -dial.gate.value;
     mouth.intensity = 900 * Math.max(open, 0.35 * (1 - ease(shut, 0.15, 0.6))); beyond.visible = dial.gate.value > 0.004;
     dial.crowd.value = 1 - gone; few.visible = gone < 1 && cue.z < -120; rest.visible = gone < 1 && cue.z < -320; const k = up * (1 - gone);

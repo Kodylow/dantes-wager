@@ -77,7 +77,9 @@ export class Legion {
     if (this.over) { w.dispose(); return; } this.wreck = w;
     const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) { this.scenery = new q.Scenery(this.scene, this.wreck!, things); if (this.lit) for (const m of this.scenery.meshes.values()) { const k = m.material as MeshStandardNodeMaterial; k.lightsNode = this.lit; k.needsUpdate = true; } } }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */
-  rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; const o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => { o.e = q; o.dt = dt; o.live = true; }, pose: () => {} }; }
+  rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; let o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => {
+    // Another has taken the name of one who fell (Horde.raise). The fallen keeps his own body, and lies on.
+    if (q !== o.e && o.e.state === 'dead' && q.state !== 'dead') { const root = o.root; o = new One(q); o.root = root; this.all.set(q.id, o); } o.e = q; o.dt = dt; o.live = true; }, pose: () => {} }; }
 
   private clip(id: string, seed: number): [string, number] | null { const F = this.F, has = (c: string) => F.row.has(c), n = named(id, Math.floor(seed * 9), has); if (n && has(n)) return [n, 0]; for (const [re, c, at] of STAND_IN) if (re.test(id) && has(`umbra/${c}`)) return [`umbra/${c}`, at ?? 0]; return null; }
   private first(...ids: string[]) { return ids.find(i => this.F.row.has(i)) ?? 'umbra/idle'; }
@@ -133,7 +135,7 @@ export class Legion {
     const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, /* One who keeps his limbs is thrown the harder: every blow must show. */ blow: o.told ? null : e.blow && { ...e.blow, force: torn ? clamp(2 + e.blow.force * 2, 3, 13) : clamp(4 + e.blow.force * 2.5, 6, 15) }, lost: e.lost, size: o.size }); }
     const F = this.F, inv = new Matrix4(), b = new Matrix4(); if (o.wreck < 0) for (let i = 0; i < F.names.length; i++) { b.fromArray(bones, i * 16); inv.fromArray(F.inverses, i * 16); rows(b.multiply(inv), this.down, (o.row * F.wide + i * 3) * 4); }
   }
-  private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; this.all.delete(o.e.id); }
+  private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; if (this.all.get(o.e.id) === o) this.all.delete(o.e.id); }
   /** Made while the level loads, and hidden: one made when he first takes hold of somebody has its shaders built in the middle of the blow. */
   private spare() { const a = new Actor({ ...CAST.umbra(), skin: 'fiend' as BodyId, scale: 1 }, 0); this.actors.push(a); a.root.visible = false; a.root.traverse(q => q.layers.enable(BY_FIRE)); this.scene.add(a.root); return a; }
   /** A full figure for a body in his hands. */
