@@ -1,7 +1,8 @@
 import type { PropSet } from './types.ts';
 import { city, lids, sight } from './heresy/city.ts';
 import { breath, fire, portal } from './heresy/fire.ts';
-import { abyss, farinata, horizon, mourners, words } from './heresy/figures.ts';
+import { abyss, farinata, horizon, words } from './heresy/figures.ts';
+import { mourners } from './heresy/mourners.ts';
 import { plain } from './heresy/plain.ts';
 import { ruins } from './heresy/ruins.ts';
 /** Set dressing for the sixth circle. The level places each of these once, at the origin; they read the shared plan. */

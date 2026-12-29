@@ -40,8 +40,8 @@ export default level(PLAN, {
     // "Two several times I scattered them" / "If they were banished, they returned on all sides, the first time and the second" (10.48-50).
     // Two captains with their men through the gate; then from both flanks, with a bow behind them; then from every side at once, hounds first.
     foe('f0', -10, -264, 'first', 'elite'), foe('f1', -14, -263, 'first', 'elite'), foe('f2', -6, -263, 'first'), foe('f3', -17, -265, 'first'), foe('f4', -3, -265, 'first'),
-    foe('s1', -29, -279, 'second'), foe('s2', -30, -283, 'second'), foe('s3', -29, -287, 'second'), foe('s4', 9, -279, 'second'), foe('s5', 10, -283, 'second'), foe('s6', 9, -287, 'second'), { id: 's7', kind: 'archer', p: at(-20, 2, -267), yaw: -2.3, group: 'second', dormant: true },
-    { id: 'r1', kind: 'hound', p: at(-29, 2, -293), yaw: -1.9, group: 'third', dormant: true, rank: 'common' }, { id: 'r2', kind: 'hound', p: at(9, 2, -293), yaw: 1.9, group: 'third', dormant: true, rank: 'common' },
+    foe('s1', -27, -276, 'second'), foe('s2', -28, -279, 'second'), foe('s3', -27, -282, 'second'), foe('s4', 6, -276, 'second'), foe('s5', 7, -279, 'second'), foe('s6', 6, -282, 'second'), { id: 's7', kind: 'archer', p: at(-20, 2, -267), yaw: -2.3, group: 'second', dormant: true },
+    { id: 'r1', kind: 'hound', p: at(-27, 2, -284), yaw: -1.9, group: 'third', dormant: true, rank: 'common' }, { id: 'r2', kind: 'hound', p: at(6, 2, -284), yaw: 1.9, group: 'third', dormant: true, rank: 'common' },
     foe('r3', -30, -276, 'third'), foe('r4', 10, -276, 'third'), foe('r5', -15, -263, 'third'), foe('r6', -5, -263, 'third'), foe('r7', -22, -264, 'third'), foe('r8', 2, -264, 'third'), foe('r0', -10, -263, 'third', 'elite'),
     umbra('t1', -141, 24.6, -302, -1.57, 'sects'), umbra('t2', -141, 24.6, -310, -1.57, 'sects', { rank: 'common' }),
     { id: 'u1', kind: 'archer', p: at(-94.5, 26, -347.5), yaw: 1.57, group: 'thousand', dormant: true }, umbra('u2', -98, 26, -343, 1.57, 'thousand', { dormant: true }),
