@@ -10,11 +10,14 @@ const { abs, dot, exp, float, interleavedGradientNoise, min, pow, screenCoordina
  */
 export class Mist {
   readonly clock = uniform(0); readonly much = uniform(0);
+  /** Height the mist lies at. It waits while the traveller is in the air, and is with him soon after he lands. */ readonly floor = uniform(0); private at0: number | null = null;
+  follow(y: number, lands: boolean, dt: number) { const h = this.at0; this.at0 = h === null || Math.abs(h - y) > 25 ? y : h + (y - h) * (1 - Math.exp(-dt * (lands ? 3.5 : y < h ? 1.2 : 0.15))); this.floor.value = this.at0; }
   /** Thicker where the level's own air is thick; torn thin by storms. */
   set(m: Mood) { this.much.value = Math.min(1, 0.45 + m.fogDensity * 45) * (m.weather === 'storm' ? 0.7 : 1); }
   /** How much of what lies behind is hidden, 0 to 1, and how far towards the light the lit part of it stands. */
-  at(eye: N, ray: N, dist: N, floor: N, steps: number): N {
-    const reach = min(dist, 62).toVar(), n = noise() as N, wander = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.3).toVar(), sum = float(0).toVar(), fall = float(1.25), fill = (y: N): N => y.max(0).div(fall).negate().exp();
+  at(eye: N, ray: N, dist: N, steps: number): N {
+    const floor = this.floor as N;
+    const reach = min(dist, 62).toVar(), n = noise() as N, wander = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.08).toVar(), sum = float(0).toVar(), fall = float(1.25), fill = (y: N): N => y.max(0).div(fall).negate().exp();
     for (let i = 0; i < steps; i++) {
       // Steps grow with distance, so the first metres are not wasted on. Depth in the layer is summed exactly along each step, so that few steps leave no grain.
       const a = (i / steps) ** 2, b = ((i + 1) / steps) ** 2, mid = reach.mul(float((a + b) / 2).add(wander.mul(b - a))), p = eye.add(ray.mul(mid)), y = p.y.sub(floor), y0 = eye.y.add(ray.y.mul(reach).mul(a)).sub(floor).max(0), y1 = eye.y.add(ray.y.mul(reach).mul(b)).sub(floor).max(0), gap = y1.sub(y0).toVar();
