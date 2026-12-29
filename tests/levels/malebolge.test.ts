@@ -2,8 +2,8 @@ import poem from '../../content/poem/longfellow.json';
 import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
 import { dikeTop, dikeZ, DITCHES, lieId, LIES, STOLEN } from '../../src/levels/malebolge/layout.ts';
-import { FONT_BROKEN, FONTS, VENEDICO } from '../../src/levels/malebolge/east.ts';
-import { CLEFT, CLOSED } from '../../src/levels/malebolge/west.ts';
+import { ALESSIO, FONT_BROKEN, FONTS, REEKS, VENEDICO } from '../../src/levels/malebolge/east.ts';
+import { CLEFT, CLOSED, LOGICIAN } from '../../src/levels/malebolge/west.ts';
 import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { World } from '../../src/sim/world.ts';
@@ -84,6 +84,12 @@ describe('malebolge', () => {
   }, 60_000);
   it('quotes the poem at the fonts', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), l = (poem as unknown as Record<string, string[]>)['19']; for (const [n, i] of [[1, 53], [2, 69], [3, 80]]) expect(words(l[i - 1])).toContain(words(FONTS[n])); expect(words(l.slice(18, 20).join(' '))).toContain(words(FONT_BROKEN)); });
   it('quotes the divided when they rise again', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(); expect(words((poem as unknown as Record<string, string[]>)['28'][40])).toContain(words(CLOSED)); });
+  it('quotes the poem on the arch, and the cherub', () => { const words = (t: string) => t.replace(/[^\w ]/g, '').toLowerCase(), p = poem as unknown as Record<string, string[]>; expect(words(p['18'][107])).toContain(words(REEKS)); expect(words(p['18'][124])).toContain(words(ALESSIO)); expect(words(p['27'].slice(121, 123).join(' '))).toContain(words(LOGICIAN)); });
+  it('kills whoever stands and waits in the breath of the second ditch, and spares whoever climbs', () => {
+    const y = 1.4, still = new Sim({ ...malebolge, spawn: at(12.3, y, -65), guardians: [] }, 1); for (let n = 0; n < 40 * 60 && still.player.state !== 'dead'; n++) { if (still.cutscene) { still.endCutscene(); continue; } still.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false }); }
+    expect(still.player.state).toBe('dead');
+    for (const seed of [1, 2, 3]) { const i = malebolge.route.findIndex(r => r.p.x === 12.3), s = new Sim({ ...malebolge, spawn: at(12.3, y, -65), route: malebolge.route.slice(i, malebolge.route.findIndex(r => r.p.z === -86.5) + 1), enemies: malebolge.enemies.filter(e => e.group === 'fawn'), triggers: [...malebolge.triggers.filter(t => /reek|fawn/.test(t.id)), { id: 'there', zone: zone(6, -6, -86.5, 6, 6, 6), actions: [{ do: 'next', level: 'end' }] }], guardians: [] }, seed); expect(play(s, EXPERT, seed, 120)).toMatchObject({ ok: true, deaths: 0 }); }
+  });
   it('opens the way over the diviners only behind whoever has reached the dead end', () => {
     const s = new Sim(malebolge, 1), up = (id: string) => malebolge.triggers.find(t => t.id === id)!.actions.filter(a => a.do === 'switch').length; for (const id of ['back1', 'back2', 'back3']) expect(up(id)).toBeGreaterThanOrEqual(3);
     expect(s.movers.filter(m => m.mover.id.startsWith('sleep')).every(m => !m.on)).toBe(true);
@@ -101,6 +107,7 @@ describe('malebolge', () => {
         for (let n = 0; n < secs * 60; n++) { if (s.cutscene) { s.endCutscene(); continue; } s.step({ mx, mz, sprint: true, jump: n % tap < 2, attack: false, parry: false, dodge: false, interact: false, sense: false }); if (s.player.state === 'dead') break; if (s.player.state === 'ground' && gone(s.player.p)) return `${a} ${tap} ${JSON.stringify(s.player.p)}`; } }
       return '';
     };
+    expect(rush(at(12.3, 1.4, -65), p => p.z < -80 && p.y > -9), 'the arch').toBe(''); expect(rush(at(36, 3.6, -62.5), p => p.z < -80 && p.y > -9), 'round the arch').toBe('');
     expect(rush(at(31, -12, -131), p => p.z < -168.5 && p.y > -17), 'diviners').toBe('');
     expect(rush(at(-328, -32, -353), p => p.z < -388.5 && p.y > -37), 'the ninth floor').toBe('');
     expect(rush(at(-277.6, -41, -404.4), p => p.x < -286 && p.y > -51 && p.z < -420), 'the coins').toBe('');

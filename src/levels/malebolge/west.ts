@@ -7,6 +7,8 @@ import type { Build } from './parts.ts';
 export const CLEFT = 2.7;
 /** 28.41, checked against the poem in tests/levels/malebolge.test.ts. */
 export const CLOSED = '“By reason that our wounds are closed again”';
+/** 27.122-123. */
+export const LOGICIAN = '“Peradventure thou didst not think that I was a logician!”';
 /** Ditches 6 to 10, near x = -300, and the brink of the well. */
 export function west(k: Build) {
   // --- 6. Hypocrites: quiet, slow, golden. No fight here. ---
@@ -27,7 +29,7 @@ export function west(k: Build) {
   k.go('run', -314, dikeTop(6), -262);
 
   // --- 7. Thieves: down into the dark, and what you stood on is taken. ---
-  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way');
+  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way'); k.enemies.at(-1)!.guise = 'gilded';
   k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-293]);
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
@@ -68,7 +70,7 @@ export function west(k: Build) {
   k.scene('malebolge-ulysses', -296, r + 12, -339, 5, 7);
   // False counsel: a flame that gives bad directions, politely.
   k.slab(-330, r - 1, -319, 3, 3, 18); k.slab(-333, r - 5, -325, 7, 7, 14); k.falseStone(-330, r - 1.4, -331.5);
-  k.foe('counsel1', 'umbra', -333, r - 5, -326, 'counsel', { dormant: true });
+  k.foe('counsel1', 'cherub', -333, r - 5, -326, 'counsel', { dormant: true });
   k.triggers.push({ id: 'counsel', zone: zone(-330, r + 1.5, -309, 7, 4, 8), interact: 'Ask the flame the way', lie: true, actions: [{ do: 'hint', text: '“This way is shortest. Trust me.”' }, { do: 'spawn', group: 'counsel' }] });
   // The secret: Guido of Montefeltro keeps to the highest spire, where he thinks nobody can carry word back (27.61-66).
   k.slab(-318.6, r + 13, -334, 2.4, 2.4, 8, { climb: true }); k.slab(-324, r + 14, -330, 2, 2, 34); k.slab(-329.4, r + 24, -329, 5, 5, 14, { climb: true, skin: 'masonry' });
@@ -76,7 +78,10 @@ export function west(k: Build) {
   k.dike(8, dikeZ(8), -358, -226);
 
   // --- 9. Sowers of discord: one floor, one swordsman, everything in two. ---
-  const s = ditch(9), u = dikeTop(8) - 2; k.go('run', -298, dikeTop(8), -352); k.street(8, -298, -1, 's', 'way');
+  const s = ditch(9), u = dikeTop(8) - 2; k.go('run', -298, dikeTop(8), -352);
+  // The one who came for Guido, and won him by argument (27.112-123). He answers whatever was done last.
+  k.foe('cherub', 'cherub', -288, dikeTop(8), -351, 'cherub', { yaw: Math.PI / 2 }); k.go('fight', -293, dikeTop(8), -351); k.parapet(8, -304, -278);
+  k.hint('h-cherub', -298, dikeTop(8), -351, LOGICIAN, 14, 13); k.street(8, -304, -1, 's', 'way');
   k.dx = SHIFT[9]; k.bed({ ...s, x0: s.x0 - k.dx, x1: s.x1 - k.dx }, [-319]);
   k.go('run', -300, dikeTop(8), -355);
   // The floor itself is divided. One man falls, and it comes apart under you as he did.
