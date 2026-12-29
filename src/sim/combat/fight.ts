@@ -251,11 +251,11 @@ export class Fight {
     const g = fwd(this.s.gaze), dot = f.x * g.x + f.z * g.z, k = dot > 0 && m > 0 ? 0.35 : 0, x = f.x * (1 - k) + g.x * k, z = f.z * (1 - k) + g.z * k, l = Math.hypot(x, z) || 1; o.push.x = x / l * m * T.push.fade; o.push.z = z / l * m * T.push.fade; o.hurled = m >= 3 ? 1 : 0;
   }
   slay(e: Enemy, move: Blow, dmg: number, react: React = 'stagger', f?: { x: number; z: number }, push = 0.6) {
-    const s = this.s, P = s.player; this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
+    const s = this.s, P = s.player, flew = Math.hypot(e.push.x, e.push.z); this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
     if (!e.blow) e.blow = { x: f?.x ?? 0, z: f?.z ?? 0, force: push, way: 'thrust' }; const his = !this.shot && (move !== 'ledge' || e.thrown || e.last > -9 && e.hp <= 0 && hdist(e.p, P.p) < 14); if (his) this.tally(); e.thrown = false;
     s.rivals.fell(e, move); if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
     if (!this.shot) s.rites.gain(e.common ? 'common' : move === 'finish' ? 'finish' : 'kill');
-    if (move !== 'takedown' && !s.inCombat && !(P.fin && executionOf(P.fin.id)) /* a long one has its own */) s.hitstop = T.stop.last; s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: his ? P.streak.n : 0 }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
+    if (move !== 'takedown' && !s.inCombat && !(P.fin && executionOf(P.fin.id)) /* a long one has its own */) s.hitstop = T.stop.last; s.horde.rend(e, move, react, flew); s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: his ? P.streak.n : 0 }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
   }
 
   // --- lock ----------------------------------------------------------------
@@ -401,7 +401,7 @@ export class Fight {
     const s0 = this.s, sp = Math.hypot(e.push.x, e.push.z); if (!sp) return;
     const was = this.nudge(e, e.push.x * DT, e.push.z * DT, e.hurled > 0, T.foot), hard = sp > T.slam.speed && e.state !== 'dead';
     if (was === 'wall' && hard) { e.push.x = e.push.z = 0; this.bash(e, e.common ? 99 : T.slam.dmg, T.slam.poise, sp); return; }
-    if (s0.horde.crash(e, sp) && e.common && e.state !== 'dead') { this.bash(e, 99, T.slam.poise, sp, { x: e.push.x / sp, z: e.push.z / sp }); return; }
+    if (s0.horde.spit(e, sp)) return; if (s0.horde.crash(e, sp) && e.common && e.state !== 'dead') { this.bash(e, 99, T.slam.poise, sp, { x: e.push.x / sp, z: e.push.z / sp }); return; }
     if (e.common && !e.thrown && (e.state === 'dead' || e.state === 'launch' || e.state === 'down')) s0.horde.bowl(e, sp);
     if (e.thrown) { // A body thrown through a crowd takes the crowd with it.
       for (const o of this.live()) if (o !== e && o.state !== 'held' && !e.trod.includes(o.id) && Math.abs(o.p.y - e.p.y) < 1.8 && hdist(o.p, e.p) < T.enemy[o.spawn.kind].r + 0.75) { e.trod.push(o.id); const f = { x: e.push.x / sp, z: e.push.z / sp }; o.pain = null; if (o.common) { o.blow = { x: f.x, z: f.z, force: 4, way: 'thrust' }; s0.emit({ t: 'slam', p: { ...o.p }, target: o.id, on: 'foe', speed: sp }); this.smite(o, { dmg: e.trod.length < 3 ? T.shield.dmg : 14, poise: 50, react: 'down', push: 3.5 }, f); } else { this.bash(o, T.shield.dmg, T.slam.poise, sp, f); e.push.x *= 0.2; e.push.z *= 0.2; } }

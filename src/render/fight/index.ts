@@ -95,6 +95,9 @@ export class Fight {
       case 'roar': this.roar(p); break;
       case 'respawn': this.gore.risen(); this.touch.forget(); break;
       case 'streak': if (e.tier > this.tier) this.rose = 1; this.tier = e.tier; break;
+      case 'burst': { // Red mist that hangs a moment, and lumps of him that do not.
+        const at = { x: p.x, y: p.y + 1.1, z: p.z }, S = this.spray; S.puff(at, UP, 9, 2.6, 1.6, 0.4, 0.7, 0.5, p.y, [0.12, 0.007, 0.006]); for (let i = 0; i < 4; i++) { const a = i * 1.571 + p.x * 5; S.chips(at, { x: Math.cos(a), y: 0.9, z: Math.sin(a) }, 9, 4.5, 0.8, p.y, 0.06, [0.13, 0.012, 0.01]); } break;
+      }
       case 'slam': this.slam(e.target, p, e.on, e.speed); break;
       case 'finish': this.spray.puff(this.low(P.p), this.look(), 5, 2, 0.6, 0.4, 0.6, 0.3, P.p.y); break;
       case 'hurt': this.hurt(p, e.by, e.way, e.stop ?? 4); break;

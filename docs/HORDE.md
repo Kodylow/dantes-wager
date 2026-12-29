@@ -6,6 +6,8 @@ Kody, 04:06: "I want this as cool as the force unleashed or shadow of war or Joh
   - Every few seconds the thickest side surges (`surge`). Those at the back leap over the front rank (`pounce`) and strike as they land.
   - Each has a heart. Deaths near it, finishers and wraths frighten it; when fear is greater than heart it runs (`rout`), never more than 40 % at once. An elite close by steadies them.
   - A body that flies fast enough knocks down up to four others (`bowl`).
+  - One killed by far more than a body can take bursts (`rend`): a strong blow late in a streak, a wrath, or stone at speed. What flies out of him strikes those within a metre and a half, and they may burst in their turn a moment later, up to four deep. `blast(p, f, r)` is the same thing for whoever stages a burst himself: `f` sends it one way only.
+  - The place kills (`spit`). A living man who is flung on to a stake hangs on it, two on a barricade, until something breaks it; flung into a lit brazier he takes the fire with him over those behind. Within 2.8 m he is drawn to either, if he flies nearly that way. All numbers are in `HORDE.burst` and `HORDE.spit`.
 - **A level with a horde**: put many `dormant` foes in one group and name it in `horde: { group, start, most, grow, mouths, beats }`. `start` stand there when it opens; as they die the rest come over the `mouths` (walls, pits); `beats` call other groups after so many deaths. The dead stay dead when he falls.
 - **Inside a level of the story** (first done at the gate of Dis, `src/levels/styx.ts`):
   - `after`: the trigger or scene that lets them loose. Before it a level's own foes fight as they always did. Give each of the many `rank: 'common'`.

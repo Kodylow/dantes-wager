@@ -61,4 +61,10 @@ describe('the dead', () => {
     const w = new Wreck([], frame, { water: 0 }), h = w.fall({ bones: pose(2, 0, 2), vel: { x: 3, y: 0, z: 0 }, blow: null, lost: [], size: 1 }); let hits = 0, y1 = 0; for (let i = 0; i < 480; i++) { w.update(1 / 60); hits += w.knocks.filter(k => k.on === 'water' && k.handle === h).length; if (i === 90) y1 = bones(w, h)[at('Hips')]!.y; }
     expect(hits).toBe(1); expect(y1).toBeGreaterThan(-2); expect(bones(w, h)[at('Hips')]!.y).toBeLessThan(-0.5); w.dispose();
   });
+  test('a man on a stake hangs there by the chest until it breaks, and then he falls', () => {
+    const w = new Wreck([FLOOR], frame), b = pose(3), pin = { x: 0.15, y: 1.25, z: -0.1 }, h = w.fall({ bones: b, vel: { x: 0, y: 0, z: -4 }, blow: { x: 0, z: -1, force: 4, way: 'thrust' }, lost: [], size: 1, pin }), chest = () => bones(w, h)[at('Chest')]!;
+    for (let i = 0; i < 180; i++) w.update(1 / 60); expect(chest().distanceTo(new Vector3(pin.x, pin.y, pin.z))).toBeLessThan(0.3); expect(bones(w, h)[at('Head')]!.y).toBeGreaterThan(0.7);
+    w.unpin(h); for (let i = 0; i < 120; i++) w.update(1 / 60); expect(chest().y).toBeLessThan(0.5); w.dispose();
+  });
+  test('burst, every part goes its own way', () => { const w = new Wreck([FLOOR], frame), h = kill(w, pose(3), 'up', 5, ['half', 'head', 'armL', 'legR']); for (let i = 0; i < 90; i++) w.update(1 / 60); const q = bones(w, h), far = ['Hips', 'Chest', 'Head', 'LeftHand', 'RightFoot'].map(n => q[at(n)]!); let least = 9; for (let i = 0; i < 5; i++) for (let j = 0; j < i; j++) least = Math.min(least, far[i]!.distanceTo(far[j]!)); expect(least).toBeGreaterThan(0.35); w.dispose(); });
 });

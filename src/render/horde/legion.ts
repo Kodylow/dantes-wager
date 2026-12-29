@@ -119,6 +119,12 @@ export class Legion {
   }
   /** Opened by a blow: `n` drops the way the blow went. */
   private cut(o: One, n: number, k: number) { const b = o.e.blow, x = b?.x ?? 0, z = b?.z ?? 0, m = Math.hypot(x, z) || 1, v = 2.2 + k * 2.4, p = o.root.position; this.gore.gush({ x: p.x, y: p.y + 1.28 * o.size, z: p.z }, { x: x / m * v, y: 1.2 + k, z: z / m * v }, n, 1.4 + k); }
+  /** Who hangs on what. */ private hung: { i: number; wreck: number }[] = [];
+  /** Nothing of him stays together: blood every way from the middle of him, on the floor and on any wall near. */
+  private splatter(o: One) {
+    const p = o.root.position, at = { x: p.x, y: p.y + 1.05 * o.size, z: p.z }, turn = hash(o.e.id) * 6.283; for (let k = 0; k < 6; k++) { const a = turn + k * 1.047, x = Math.cos(a), z = Math.sin(a); this.gore.gush(at, { x: x * 5, y: 2.6 + (k % 3) * 1.3, z: z * 5 }, 16, 2.6, 2.1); if (k % 2) this.gore.wall(at, x, z, 1.8); }
+    this.gore.gush(at, { x: 0, y: 6.5, z: 0 }, 26, 2, 2.4); this.gore.pool(at, 2.6);
+  }
   /** Who lies under three others, chest and hips both: nothing of him shows. */
   private bury() {
     const P = this.laid.map(o => { const a = this.bone(o, 'Chest', new Vector3()), b = this.bone(o, 'Hips', new Vector3()); return { o, a, b, still: o.lying > 4 && (o.wreck < 0 || this.wreck!.asleep(o.wreck)) }; }), over = (p: Vector3, q: Vector3) => q.y > p.y + 0.12 && Math.hypot(p.x - q.x, p.z - q.z) < 0.4;
@@ -137,7 +143,8 @@ export class Legion {
   private drop(o: One) {
     const e = o.e; if (!this.free.length) { let k = this.laid.findIndex(l => l.wreck < 0 || this.wreck!.asleep(l.wreck)); if (k < 0) k = 0; this.lift(this.laid.splice(k, 1)[0]!); } o.row = this.free.pop()!; this.laid.push(o); const bones = this.stand(o);
     const hard = clamp((e.blow?.force ?? 1) / 4, 0.3, 1.6), torn = e.lost.length; if (!o.told) this.cut(o, torn ? 60 : 26, hard + (torn ? 0.6 : 0)); if (e.blow && !o.told) this.gore.wall({ x: o.root.position.x, y: o.root.position.y + 1.2, z: o.root.position.z }, e.blow.x, e.blow.z, torn ? 1.5 : 0.9); o.bleed = torn ? 1.7 : 0; o.pooled = false; o.sx = o.root.position.x; o.sz = o.root.position.z;
-    const up = clamp(e.vy, -20, 20); if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, /* One who keeps his limbs is thrown the harder: every blow must show. */ blow: o.told ? null : e.blow && { ...e.blow, force: torn ? clamp(2 + e.blow.force * 2, 3, 13) : clamp(4 + e.blow.force * 2.5, 6, 15) }, lost: e.lost, size: o.size }); }
+    const up = clamp(e.vy, -20, 20); if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, /* One who keeps his limbs is thrown the harder: every blow must show. */ blow: o.told ? null : e.blow && { ...e.blow, force: torn ? clamp(2 + e.blow.force * 2, 3, 13) : clamp(4 + e.blow.force * 2.5, 6, 15) }, lost: e.lost, size: o.size, pin: e.spit === undefined || o.told ? null : this.scenery?.peg(e.spit, e.p) ?? null }); if (e.spit !== undefined) this.hung.push({ i: e.spit, wreck: o.wreck }); }
+    if (torn > 3 && !o.told) this.splatter(o);
     const F = this.F, inv = new Matrix4(), b = new Matrix4(); if (o.wreck < 0) for (let i = 0; i < F.names.length; i++) { b.fromArray(bones, i * 16); inv.fromArray(F.inverses, i * 16); rows(b.multiply(inv), this.down, (o.row * F.wide + i * 3) * 4); }
   }
   private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; if (this.all.get(o.e.id) === o) this.all.delete(o.e.id); }
@@ -169,7 +176,7 @@ export class Legion {
   draw(dt: number, eye: V3, hidden = false) {
     const s = this.sim, H = this.hosts(), live = this.live; for (const h of H) h.begin(); for (const q of live) q[0] = hdist(q[1].root.position, eye);
     this.solid.length = this.drags.length = 0; const shot = SHOW.shot, bars = hidden ? null : SHOW.crowd(s); live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye) || bars?.(o.root.position)) return; const k = bars ? 0 : d < 1.6 ? 0.9 : this.through(o.root.position, eye); L.gone = -k; if (k > 0.3 && this.veil.n >= VEIL) return; if (k > 0.02 && this.veil.n < VEIL) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); this.shade.put(L); this.solid.push({ ...xyz(o.root.position), h: 1.75 }); });
-    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); } this.scenery.lens.copy(eye as Vector3); this.scenery.update(dt); } }
+    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); this.hung = this.hung.filter(h => { if (h.i !== b.i) return true; this.wreck!.unpin(h.wreck); return false; }); } this.scenery.lens.copy(eye as Vector3); this.scenery.update(dt); } }
     if ((this.settled -= dt) < 0) { this.settled = 0.5; this.bury(); }
     let moved = false; for (const o of this.laid) {
       if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; o.run = SOAK[0] + (SOAK[1] - SOAK[0]) * (1 - Math.exp(-o.lying * 1.6)); if (dt > 0 && (o.bleed > 0 || !o.pooled || o.wreck >= 0 && !this.wreck!.asleep(o.wreck))) this.leak(o, dt); if (this.barred(o, bars, shot, eye)) continue;
