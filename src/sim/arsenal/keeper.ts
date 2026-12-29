@@ -10,7 +10,7 @@ import { TURN, Turners } from './turners.ts';
 import { Sent, SENT, type SentCue } from './sent.ts';
 import type { Answer } from '../combat/fight.ts';
 import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
-import type { MatterEvent } from '../elements/matter.ts';
+import { M as MATTER, type MatterEvent } from '../elements/matter.ts';
 import { angDiff, clamp, DT, fwd, hdist, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
 import { foeMoves } from '../combat/moves.ts';
@@ -123,7 +123,7 @@ export class Rites implements Keeper {
   private loose() {
     const s = this.s, P = s.player, M = s.matter, H = P.hand, h = M.held('hero'); if (!M.wells.length && !M.bodies.length && !M.courses.length) return;
     if (h) { if (H && (H.phase === 'take' || H.phase === 'hold') && H.element === h.kind) { h.m = H.size; M.carry('hero', P.p, P.yaw); } else M.throwIt('hero', { x: P.vel.x * 0.5, y: -2.5, z: P.vel.z * 0.5 }); }
-    M.step(P.state === 'dead' ? undefined : P.p); for (const m of M.drain()) { s.emit({ t: 'matter', p: { ...m.p }, m }); if (m.t === 'hit') this.met(m); }
+    M.step(P.state === 'dead' ? undefined : P.p); for (const m of M.drain()) { s.emit({ t: 'matter', p: { ...m.p }, m }); if (m.t === 'hit') this.met(m); else if (m.t === 'set') for (const e of s.fight.live()) if (Math.abs(e.p.y - m.p.y) < 0.6 && hdist(e.p, m.p) < m.r + 0.2) { s.fight.smite(e, { dmg: 4, poise: 30, react: 'flinch', push: 0 }, fwd(e.yaw), 'cast'); this.arsenal.of(e.id).feel('earth', 1); } }
     // Whoever burns sets light to what he runs through.
     if (s.ground.patches.length) for (const [id, a] of this.arsenal.ails) if (a.has('burning')) { const e = this.foe(id); if (e) s.ground.ignite(e.p, 0.4); }
     // Thin ice takes the feet from under whoever runs on it.
@@ -163,7 +163,7 @@ export class Rites implements Keeper {
     this.arsenal.foe(c, id, e.id, e.p, e.yaw, { x: P.p.x + P.vel.x * 0.4, y: P.p.y, z: P.p.z + P.vel.z * 0.4 }); }
   /** May this foe take a turn? The dazzled and the frozen do not. */
   able(e: Enemy) { if (this.sent?.flees(e.p)) return false; const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; /* a shade on fire thinks of nothing else */ if (a?.has('burning') && this.nature(e.id, 'fire') > 0.5 && e.spawn.kind !== 'brute') return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
-  pace(e: Enemy) { return this.arsenal.slow(e.id) * (e.spawn.guise ? GUISES[e.spawn.guise].speed : 1); }
+  pace(e: Enemy) { return this.arsenal.slow(e.id) * (e.spawn.guise ? GUISES[e.spawn.guise].speed : 1) * (e.spawn.guise !== 'mired' && this.s.matter.mud(e.p) ? MATTER.mud.foe : 1); }
   /** A foe's great blow meets a raised wall. */
   batter(e: Enemy, reach: number, poise: number) { if (poise >= T.guard.breaks) this.s.matter.smash(e.p, reach, e.id, e.yaw); for (const o of [...this.arsenal.live]) if (o.solid && o.hero && hdist(o.p, e.p) < reach + o.r && poise >= T.guard.breaks) this.arsenal.casts.batter(o.solid, poise); }
   /** The Cherub has already answered this. */

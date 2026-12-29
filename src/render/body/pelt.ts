@@ -3,6 +3,7 @@ import { AnimationMixer, BufferAttribute, Color, DoubleSide, Float32BufferAttrib
 import { attribute, float, normalView, output, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { makeRig, marksOf, ready } from '../assets/index.ts';
 import { clamp, ease } from './anim.ts';
+import { standIn } from './shade.ts';
 import { bloodied, FIGURE, gore } from './sever.ts';
 import { veiled, type Look } from './material.ts';
 import type { Skel } from './skel.ts';
@@ -42,7 +43,7 @@ export class Pelt {
     const rig = makeRig('hound'); this.root = rig.root; let mesh!: SkinnedMesh; rig.root.traverse(o => { if (o instanceof SkinnedMesh) mesh = o; }); this.mesh = mesh; rig.root.updateMatrixWorld(true);
     const walk = (o: Object3D, p: string) => { this.bones.set(o.name, o); this.par.set(o.name, p); this.J.set(o.name, o.getWorldPosition(new Vector3())); this.off.set(o.name, o.position.clone()); this.R.set(o.name, new Quaternion()); this.P.set(o.name, new Vector3()); this.order.push(o.name); for (const c of o.children) walk(c, o.name); }; walk(rig.bone('Hips'), '');
     const geo = mesh.geometry; if (!geo.getAttribute('grain')) { const p = geo.getAttribute('position') as BufferAttribute, out = new Float32Array(p.count * 3), v = new Vector3(); mesh.skeleton.update(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); mesh.applyBoneTransform(i, v); v.applyMatrix4(mesh.matrixWorld).toArray(out, i * 3); } geo.setAttribute('grain', new Float32BufferAttribute(out, 3)); }
-    mesh.material = skin(mesh.material as MeshStandardMaterial); mesh.userData.look = look; mesh.userData.gore = gore(WHOLE); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2.2); mesh.frustumCulled = true;
+    mesh.material = skin(mesh.material as MeshStandardMaterial); mesh.userData.look = look; mesh.userData.gore = gore(WHOLE); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2.2); mesh.frustumCulled = true; standIn(mesh, 0.045);
     this.mix = new AnimationMixer(rig.root); for (const g of ['stand', 'prowl', 'run', 'crouch', 'pounce'] as const) { const id = `hound/${g}`, clip = rig.clip(id).clone(), m = marksOf(id)!; clip.tracks = clip.tracks.filter(t => t.name !== 'Root.position'); const act = this.mix.clipAction(clip); act.play(); act.setEffectiveWeight(0); act.time = Math.random() * m.dur; this.acts.set(g, { a: act, pace: Math.abs(m.travel[2]) / m.dur, w: g === 'stand' ? 1 : 0 }); }
     const k = dog.k; this.from = [0, 1, 2, 3].map(i => { const n = LEGS[i], T = this.J.get(n + (i < 2 ? 5 : 4))!, s = i & 1 ? 1 : -1; return new Vector3(T.x - s * 0.125, T.y - 0.035, T.z - (i < 2 ? -0.33 : 0.44)); }); this.hipOff = this.J.get('Hips')!.clone().sub(k.bindP[dog.hip]);
   }

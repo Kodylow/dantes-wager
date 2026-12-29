@@ -19,6 +19,7 @@ import { gullet } from './gullet.ts';
 import { jaws } from './jaws.ts';
 import { lantern } from './lantern.ts';
 import { lifted } from './lifted.ts';
+import { lightning } from './lightning.ts';
 import { mire } from './mire.ts';
 import { nailed } from './nailed.ts';
 import { onward } from './onward.ts';
@@ -30,7 +31,7 @@ import { shears } from './shears.ts';
 import { threshed } from './threshed.ts';
 import { tomb } from './tomb.ts';
 
-export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming };
+export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming, lightning };
 const all = Object.entries(CUTS) as [ExecutionId, Cut][];
 /** For bodies that are moved by channels and not by bones. */
 export const BEASTS: Record<string, NonNullable<Cut['beast']>> = Object.fromEntries(all.flatMap(([id, c]) => c.beast ? [[`finish/${id}/foe`, c.beast]] : []));

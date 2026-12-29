@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
 
+import { split } from '../split.ts';
 /*
  * The court of Dis. Geometry and textures are CC0 scans from Poly Haven, assembled by tools/places/arena.py, which also bakes every
  * bounce of light after the first. The first strike of the sun and of the fires is cast live, so whoever moves through it throws a shadow.
@@ -69,6 +70,9 @@ export class Place {
       // Every piece has its middle at the court's, so three.js cannot tell near from far and would shade much that is then covered. Figures first, then what stands in front of what.
       m.renderOrder = far ? 40 : L.map === 'cliff' ? 30 : L.floor ? 20 : lit === 'walls' ? 15 : 10;
     });
+    // The heaps of rubble, the crag and the plain forms that throw the court's shadows lie all round it. Cut into lumps, only those that the lens, or that side of a fire, looks at are drawn.
+    const cut: [Mesh, number][] = []; F.scene.traverse(o => { const m = o as Mesh, n = m.isMesh ? (m.geometry.index ?? m.geometry.getAttribute('position')).count / 3 : 0; if (n && m.material === ghost) cut.push([m, 2200]); else if (/^(rubble|cliff|stone|iron)/.test(m.name) && n > 12000) cut.push([m, 7000]); });
+    for (const [m, few] of cut) { m.geometry.computeBoundingSphere(); const r = m.geometry.boundingSphere!.radius; split(m, few, r * 0.35); }
     for (const t of F.all) this.bin.push(t); this.root.add(F.scene); this.stands = true;
   }
   /** One material: scanned colour, slopes and roughness, the baked light, and a reflection of the court that the baked light dims where little reaches. */

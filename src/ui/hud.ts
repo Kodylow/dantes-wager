@@ -110,6 +110,10 @@ export class Hud {
   /** Black, with words on it if there is something to wait for. */
   cover(on: boolean, text = '') { this.curtain.replaceChildren(...(text ? [art('rule', rule()), h('p', { role: 'status' }, text)] : [])); this.curtain.classList.toggle('on', on); }
 
+  /** Everything a fight puts on the screen, shown at once beneath the black. A browser makes its own programs for blurred, clipped and faded marks the first time it draws them, and stops the picture for up to three seconds while it does.
+   *  The black lets a hair of light through meanwhile: what is wholly hidden is not drawn. */
+  rehearse(on: boolean) { this.root.classList.toggle('rehearse', on); this.cues.rehearse(on); if (on) { this.flame.update(60, 'righteous', 0, false, true, 1); this.strike(8); this.word.textContent = STEP[2] ?? ''; this.toll.dataset.tier = '2'; } else { this.toll.classList.remove('struck'); this.word.textContent = ''; } }
+
   /** How much of what a level needs has come, 0 to 1, under the words on the black. */
   progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
 

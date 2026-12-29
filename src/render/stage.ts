@@ -7,8 +7,9 @@ import { clamp, rng } from '../sim/math.ts';
 import { settled, settledColor, SKINS, solidSkin, wetness } from './materials.ts';
 import { PROPS } from './props/index.ts';
 import { lighten } from './split.ts';
+import { SUN } from './body/shade.ts';
 import { positionWorld } from 'three/tsl';
-import { Place } from './arena/place.ts';
+import { Place, UNSEEN } from './arena/place.ts';
 import { ground } from './ground/index.ts';
 import { aimGobo, driftGobo, throughGobo } from './stage/gobo.ts';
 
@@ -204,7 +205,7 @@ export class Stage {
     wetness.value = m.weather === 'storm' ? 0.7 : 0; settled.value = m.weather === 'snow' ? 0.8 : m.weather === 'ash' ? 0.3 : 0; settledColor.value.setHex(m.weather === 'snow' ? 0xc6d6e2 : 0x857a74);
     // Cool fill from above and a breath of accent from the pit; the key does the drawing.
     this.scene.add(new HemisphereLight(m.ambient, new Color(m.accent).multiplyScalar(0.35), 1.25));
-    this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; throughGobo(this.sun, positionWorld); aimGobo(m.keyDir, l.id === 'wood' ? 0.35 : 0.6); this.scene.add(this.sun, this.sun.target);
+    this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; c.layers.enable(SUN); c.layers.enable(UNSEEN); s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; throughGobo(this.sun, positionWorld); aimGobo(m.keyDir, l.id === 'wood' ? 0.35 : 0.6); this.scene.add(this.sun, this.sun.target);
     // Accent rim from behind the key, low, unshadowed: separates silhouettes from the dark.
     const rim = new DirectionalLight(m.accent, 0.55); rim.position.set(-m.keyDir.x, 0.12, -m.keyDir.z); this.scene.add(rim);
     const g = new Group(); const live = movingIds(l); const boxes = () => { const b = buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) }); lighten(b, 'solids'); g.add(b); };

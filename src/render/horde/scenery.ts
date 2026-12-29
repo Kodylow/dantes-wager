@@ -1,5 +1,6 @@
-import { BufferGeometry, Euler, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, ShapeUtils, SRGBColorSpace, TextureLoader, Vector2, Vector3, type MeshStandardMaterial, type Object3D, type Scene, type Texture } from 'three/webgpu';
+import { BoxGeometry, BufferGeometry, Euler, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, ShapeUtils, SRGBColorSpace, TextureLoader, Vector2, Vector3, type MeshStandardMaterial, type Object3D, type Scene, type Texture } from 'three/webgpu';
 import { grain } from './grain.ts';
+import { SUN } from '../body/shade.ts';
 import * as TSL from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -139,7 +140,7 @@ function cast(arms: { sword: Cast; shield: Cast } | null): void {
 /** Exported for the test: every mould of the far halves must meet its own turned self. */
 export const plankHalf = (): BufferGeometry => plankMould();
 /** One piece in the picture. `which`: the shape within its mould, and 8 more for a half that was turned about. `m`: from the frame of its chunk. */
-interface Bit { mould: Mould; which: number; m: Matrix4; tint: number; row: number; /** Where on the scan it was cut from: the two halves of a board share it. */ from: P2; }
+interface Bit { mould: Mould; which: number; m: Matrix4; tint: number; row: number; /** Its box among those that throw the shadows, or -1. */ dark: number; /** Where on the scan it was cut from: the two halves of a board share it. */ from: P2; }
 /** What stays in one lump when the thing goes. `m`: in the frame of the thing. */
 interface Chunk { m: Matrix4; shape: Piece['shape']; h: V3; dense: number; bits: Bit[]; id: number; at: Matrix4; light: number }
 interface Thing { place: Place; m: Matrix4; chunks: Chunk[]; box: { c: V3; h: V3 }; tough: number; state: 'whole' | 'falling' | 'broken'; body: number; was: number; age: number; solid: string }
@@ -149,7 +150,7 @@ const along = (a: V3, b: V3, roll = 0) => { const d = new Vector3(b.x - a.x, b.y
 const V = (x: number, y: number, z: number): V3 => ({ x, y, z }), FLIP = M(0, 0, 0, 0, Math.PI, 0), UPRIGHT = M(0, 0, 0, 0, 0, -Math.PI / 2);
 class Maker {
   chunks: Chunk[] = []; readonly r: () => number; constructor(seed: number) { this.r = rng(seed); }
-  add(m: Matrix4, shape: Piece['shape'], h: V3, bits: [Mould, number, Matrix4, number?][], dense = 0.35, light = 1, from: P2 = [this.r() * 3, this.r() * 3]): void { this.chunks.push({ m, shape, h, dense, light, id: -1, at: m.clone(), bits: bits.map(([mould, which, k, tint]) => ({ mould, which, m: k, tint: tint ?? 0.8 + this.r() * 0.4, row: -1, from })) }); }
+  add(m: Matrix4, shape: Piece['shape'], h: V3, bits: [Mould, number, Matrix4, number?][], dense = 0.35, light = 1, from: P2 = [this.r() * 3, this.r() * 3]): void { this.chunks.push({ m, shape, h, dense, light, id: -1, at: m.clone(), bits: bits.map(([mould, which, k, tint]) => ({ mould, which, m: k, tint: tint ?? 0.8 + this.r() * 0.4, row: -1, dark: -1, from })) }); }
   /** A board from a to b, `t` thick and `w` wide. `snap`: how likely it is to break across. */
   plank(a: V3, b: V3, t: number, w: number, snap = 0.6, roll = 0): void {
     const { l, m } = along(a, b, roll), tint = 0.72 + this.r() * 0.5, S = M(0, 0, 0, 0, 0, 0, l, t / 0.03, w / 0.16), halves = [S, FLIP.clone().multiply(S)], from: P2 = [this.r() * 3, this.r() * 3];
@@ -197,6 +198,13 @@ function build(kind: Kind, seed: number): { chunks: Chunk[]; box: { c: V3; h: V3
 interface Chip { bit: Bit; p: Vector3; v: Vector3; a: Vector3; q: Quaternion; w: number; s: Vector3; floor: number; still: boolean }
 const CHIP: Record<Kind, [Mould, number, number]> = { rack: ['pole', 0, 22], barrel: ['pole', 0, 18], cart: ['pole', 0, 26], barricade: ['pole', 0, 20], stake: ['pole', 0, 8], cage: ['link', 0, 0], urn: ['stone', 2, 10], slab: ['stone', 2, 12] };
 const LINKS = 0.062;
+/** Whatever is as good as a box throws a box's shadow, all of them in one draw. A wheel, a hoop and a cage have holes in them, so they throw their own. */
+const BOXED = new Set<Mould>(['plank', 'pole', 'stave', 'spear', 'shard', 'stone', 'sword', 'shield']);
+/** The box about each shape of a mould, as a unit cube is to be laid. */
+function boxes(g: BufferGeometry): Matrix4[] {
+  const p = g.getAttribute('position'), w = g.getAttribute('which'), lo: Vector3[] = [], hi: Vector3[] = [], v = new Vector3(); for (let i = 0; i < p.count; i++) { const k = Math.round(w.getX(i)); (lo[k] ??= new Vector3(1e9, 1e9, 1e9)).min(v.fromBufferAttribute(p, i)); (hi[k] ??= new Vector3(-1e9, -1e9, -1e9)).max(v); }
+  return lo.map((a, k) => { const b = hi[k]!; return M((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, 0, 0, 0, b.x - a.x, b.y - a.y, b.z - a.z); });
+}
 
 export class Scenery {
   /** Loads the surfaces and models. Once, before the first is built. */
@@ -209,18 +217,21 @@ export class Scenery {
     places.forEach((place, i) => {
       const { chunks, box, tough } = build(place.kind, i * 131 + 7), s = place.size ?? 1, m = M(place.x, place.y, place.z, 0, place.yaw, 0, s, s, s);
       if (place.kind === 'cage') { // The chain runs up from the crown of the cage to its hook.
-        const drop = 1.1, n = Math.round(drop / LINKS); for (const c of chunks) c.m.premultiply(M(0, -drop, 0)); box.c.y -= drop; for (let l = 0; l < n; l++) { const lm = M(0, -(l + 0.5) * LINKS, 0, 0, l % 2 * Math.PI / 2 + 0.2, 0); chunks.push({ m: lm, at: lm.clone(), shape: 'rod', h: V(0.012, 0.04, 0.012), dense: 3, light: 0.8, id: -1, bits: [{ mould: 'link', which: 0, m: new Matrix4(), tint: 1, row: -1, from: [l * 0.37, l * 0.11] }] }); } }
+        const drop = 1.1, n = Math.round(drop / LINKS); for (const c of chunks) c.m.premultiply(M(0, -drop, 0)); box.c.y -= drop; for (let l = 0; l < n; l++) { const lm = M(0, -(l + 0.5) * LINKS, 0, 0, l % 2 * Math.PI / 2 + 0.2, 0); chunks.push({ m: lm, at: lm.clone(), shape: 'rod', h: V(0.012, 0.04, 0.012), dense: 3, light: 0.8, id: -1, bits: [{ mould: 'link', which: 0, m: new Matrix4(), tint: 1, row: -1, dark: -1, from: [l * 0.37, l * 0.11] }] }); } }
       const t: Thing = { place, m, chunks, box, tough, state: 'whole', body: -1, was: 0, age: 0, solid: `scenery-${i}` }; this.things.push(t); for (const c of chunks) for (const b of c.bits) give(b);
-      const [mould, which, count] = CHIP[place.kind], list: Chip[] = Array.from({ length: count }, () => { const bit: Bit = { mould, which, m: new Matrix4(), tint: mould === 'stone' ? place.kind === 'urn' ? 0.9 : 1.2 : 1.7, row: -1, from: [this.r() * 3, this.r() * 3] }; give(bit); return { bit, p: new Vector3(), v: new Vector3(), a: new Vector3(), q: new Quaternion(), w: 0, s: new Vector3(), floor: place.y, still: true }; }); this.chips.push({ thing: t, list });
+      const [mould, which, count] = CHIP[place.kind], list: Chip[] = Array.from({ length: count }, () => { const bit: Bit = { mould, which, m: new Matrix4(), tint: mould === 'stone' ? place.kind === 'urn' ? 0.9 : 1.2 : 1.7, row: -1, dark: -1, from: [this.r() * 3, this.r() * 3] }; give(bit); return { bit, p: new Vector3(), v: new Vector3(), a: new Vector3(), q: new Quaternion(), w: 0, s: new Vector3(), floor: place.y, still: true }; }); this.chips.push({ thing: t, list });
       wreck.stand(t.solid, this.world(t, box.c), V(box.h.x * s * 0.9, box.h.y * s * 0.94, box.h.z * s * 0.8), place.yaw);
     });
-    for (const [mould, list] of rows) { const { geo, mat } = casts.get(mould)!, g = geo.clone(), mine = new InstancedBufferAttribute(new Float32Array(list.length * 4), 4), mesh = new InstancedMesh(g, mat, list.length); list.forEach((b, i) => { mine.setXYZW(i, b.which, b.from[0], b.from[1], b.tint); mesh.setMatrixAt(i, GONE); }); g.setAttribute('mine', mine); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = `scenery-${mould}`; scene.add(mesh); this.meshes.set(mould, mesh); }
+    const dark: Bit[] = []; for (const [mould, list] of rows) { const { geo, mat } = casts.get(mould)!, g = geo.clone(), mine = new InstancedBufferAttribute(new Float32Array(list.length * 4), 4), mesh = new InstancedMesh(g, mat, list.length); list.forEach((b, i) => { mine.setXYZW(i, b.which, b.from[0], b.from[1], b.tint); mesh.setMatrixAt(i, GONE); if (BOXED.has(mould)) dark.push(b); }); g.setAttribute('mine', mine); mesh.castShadow = !BOXED.has(mould); if (!mesh.castShadow) this.box.set(mould, boxes(geo)); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = `scenery-${mould}`; scene.add(mesh); this.meshes.set(mould, mesh); }
+    this.shade = new InstancedMesh(new BoxGeometry(), new MeshBasicNodeMaterial(), Math.max(1, dark.length)); this.shade.setMatrixAt(0, GONE); dark.forEach((b, i) => { b.dark = i; this.shade.setMatrixAt(i, GONE); }); this.shade.name = 'scenery-shade'; this.shade.layers.set(SUN); this.shade.castShadow = true; this.shade.frustumCulled = false; scene.add(this.shade);
     const w = new Matrix4(); for (const t of this.things) for (const c of t.chunks) { c.at.multiplyMatrices(t.m, c.m); this.show(c, w); }
   }
   private world(t: Thing, p: V3): V3 { const v = new Vector3(p.x, p.y, p.z).applyMatrix4(t.m); return { x: v.x, y: v.y, z: v.z }; }
   /** Where the lens stands. What flies past it closer than this is left out: a stave a hand from the glass is a black wall. */ lens = new Vector3(0, -99, 0);
+  /** All the boxes that only the sun sees. */ private shade: InstancedMesh; private box = new Map<Mould, Matrix4[]>(); private laid = new Matrix4();
+  private put(b: Bit, m: Matrix4) { const o = this.meshes.get(b.mould)!; o.setMatrixAt(b.row, m); o.instanceMatrix.needsUpdate = true; if (b.dark >= 0) { this.shade.setMatrixAt(b.dark, m === GONE ? m : this.laid.multiplyMatrices(m, this.box.get(b.mould)![b.which % 8]!)); this.shade.instanceMatrix.needsUpdate = true; } }
   private near(m: Matrix4) { const e = m.elements, l = this.lens; return Math.hypot(e[12]! - l.x, e[13]! - l.y, e[14]! - l.z) < 1.4; }
-  private show(c: Chunk, w = new Matrix4(), loose = false): void { if (loose && this.near(c.at)) { for (const b of c.bits) { const m = this.meshes.get(b.mould)!; m.setMatrixAt(b.row, GONE); m.instanceMatrix.needsUpdate = true; } return; } for (const b of c.bits) { const m = this.meshes.get(b.mould)!; m.setMatrixAt(b.row, w.multiplyMatrices(c.at, b.m)); m.instanceMatrix.needsUpdate = true; } }
+  private show(c: Chunk, w = new Matrix4(), loose = false): void { if (loose && this.near(c.at)) { for (const b of c.bits) this.put(b, GONE); return; } for (const b of c.bits) this.put(b, w.multiplyMatrices(c.at, b.m)); }
   /** How far a point is outside a thing that still stands. */
   private apart(t: Thing, p: V3): number { const s = t.place.size ?? 1, c = this.world(t, t.box.c), x = p.x - c.x, z = p.z - c.z, k = Math.cos(t.place.yaw), n = Math.sin(t.place.yaw), out = (a: number, h: number) => Math.max(0, Math.abs(a) - h * s); return Math.hypot(out(x * k - z * n, t.box.h.x), out(p.y - c.y, t.box.h.y), out(x * n + z * k, t.box.h.z)); }
   /** Whatever stands within `r` of `p` breaks and flies along `v`. Says how many did. */
@@ -253,11 +264,11 @@ export class Scenery {
     for (const t of this.things) if (t.state === 'falling') { this.wreck.where(t.body, q); t.age += dt; const k = t.place.size ?? 1, body = m.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)).clone().multiply(M(-t.box.c.x, -t.box.c.y, -t.box.c.z)), fall = this.wreck.fallOf(t.body); for (const c of t.chunks) if (c.id < 0) { c.at.multiplyMatrices(body, c.m); this.show(c, m); }
       const stopped = t.age > 0.08 && Math.hypot(fall.x, fall.y, fall.z) < t.was - 2; t.was = Math.hypot(fall.x, fall.y, fall.z); if (stopped || t.age > 2.5) { this.wreck.clear(t.body); t.place = { ...t.place, y: q[1]! - 1 }; this.burst(t, { x: q[0]!, y: q[1]! - 0.4, z: q[2]! }, { x: fall.x * 0.6, y: 1.5, z: fall.z * 0.6 }, body); } }
     for (const c of this.live) if (this.wreck.where(c.id, q)) { const k = c.at.getMaxScaleOnAxis(); c.at.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)); this.show(c, m, true); }
-    for (let i = this.flying.length - 1; i >= 0; i--) { const h = this.flying[i]!, flat = h.s.y * 0.02 + 0.004; h.v.y -= 16 * dt; h.p.addScaledVector(h.v, dt); h.q.premultiply(Q.setFromAxisAngle(h.a, h.w * dt)).normalize(); if (h.p.y < h.floor + flat) { h.p.y = h.floor + flat; if (h.v.y < -2.5) { h.v.y *= -0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.w *= 0.5; } else { h.still = true; h.q.setFromAxisAngle(S.set(0, 1, 0), h.w * 7); this.flying.splice(i, 1); } } const mesh = this.meshes.get(h.bit.mould)!; m.compose(h.p, h.q, h.s); mesh.setMatrixAt(h.bit.row, !h.still && this.near(m) ? GONE : m); mesh.instanceMatrix.needsUpdate = true; }
+    for (let i = this.flying.length - 1; i >= 0; i--) { const h = this.flying[i]!, flat = h.s.y * 0.02 + 0.004; h.v.y -= 16 * dt; h.p.addScaledVector(h.v, dt); h.q.premultiply(Q.setFromAxisAngle(h.a, h.w * dt)).normalize(); if (h.p.y < h.floor + flat) { h.p.y = h.floor + flat; if (h.v.y < -2.5) { h.v.y *= -0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.w *= 0.5; } else { h.still = true; h.q.setFromAxisAngle(S.set(0, 1, 0), h.w * 7); this.flying.splice(i, 1); } } m.compose(h.p, h.q, h.s); this.put(h.bit, !h.still && this.near(m) ? GONE : m); }
     this.bursts.push(...this.pending); this.pending.length = 0;
   }
   /** Triangles drawn, and draw calls. */
   get cost(): { calls: number; triangles: number } { let triangles = 0; for (const m of this.meshes.values()) triangles += (m.geometry.index?.count ?? m.geometry.attributes.position!.count) / 3 * m.count; return { calls: this.meshes.size, triangles }; }
-  dispose(): void { for (const m of this.meshes.values()) { this.scene.remove(m); m.geometry.dispose(); m.dispose(); } for (const c of this.live) this.wreck.clear(c.id); for (const t of this.things) { if (t.state === 'whole') this.wreck.unstand(t.solid); if (t.state === 'falling') this.wreck.clear(t.body); } this.things.length = 0; this.live.clear(); this.flying.length = 0; }
+  dispose(): void { this.scene.remove(this.shade); this.shade.geometry.dispose(); (this.shade.material as MeshBasicNodeMaterial).dispose(); this.shade.dispose(); for (const m of this.meshes.values()) { this.scene.remove(m); m.geometry.dispose(); m.dispose(); } for (const c of this.live) this.wreck.clear(c.id); for (const t of this.things) { if (t.state === 'whole') this.wreck.unstand(t.solid); if (t.state === 'falling') this.wreck.clear(t.body); } this.things.length = 0; this.live.clear(); this.flying.length = 0; }
 }
 const GONE = new Matrix4().makeScale(0, 0, 0).setPosition(0, -900, 0);
