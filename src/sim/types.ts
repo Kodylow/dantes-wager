@@ -1,4 +1,5 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
+import type { MatterEvent, Spring } from './elements/matter.ts';
 import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
 export type { Stream };
@@ -124,6 +125,7 @@ export interface Level {
   spawn: V3; yaw: number; killY: number; ire: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
+  /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
 }
@@ -132,6 +134,9 @@ export interface Level {
 export interface Input {
   mx: number; mz: number; sprint: boolean; jump: boolean; attack: boolean; parry: boolean;
   dodge: boolean; interact: boolean; sense: boolean;
+  /** The left hand: tap for a push of air; hold to draw an element from the place, let go to throw it. */ hand?: boolean;
+  /** The strong blow. Hold it to gather strength. */
+  heavy?: boolean;
   /** Camera yaw, if known. Only used for fairness: foes the player cannot see hold back. Falls back to the way the body faces. */
   look?: number;
 }
@@ -151,6 +156,7 @@ export type SimEvent = { p: V3 } & (
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; dmg?: number } | { t: 'kill'; target: string; move?: Blow; dmg?: number }
   | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
+  | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
   | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean }
