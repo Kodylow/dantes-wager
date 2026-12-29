@@ -13,7 +13,7 @@ const ASLEEP = ['dead', 'dormant'], CALM = ['dead', 'dormant', 'idle'];
 /** Plays through the same Input a person uses. It may read the sim, but may never write to it. */
 export class Bot {
   i = 0; stuck = 0; private best = Infinity; private r: () => number; private n = 0; private plan = new Map<string, boolean>();
-  private sim: Sim; private pr: Profile; private lies: V3[]; private weights: MoverState[]; private cp: V3; private cpI = 0; private waited = 0; private won = 0;
+  private sim: Sim; private pr: Profile; private lies: V3[]; private weights: MoverState[]; private cp: V3; private cpI = 0; private waited = 0; private won = 0; private fell = -1; private lull = false;
   constructor(sim: Sim, profile = EXPERT, seed = 7) {
     this.sim = sim; this.pr = profile; this.r = rng(seed); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
     this.lies = [...sim.level.solids.filter(s => s.lie).map(s => s.c), ...sim.level.triggers.filter(t => t.lie && t.zone).map(t => t.zone!.c)];
@@ -22,7 +22,7 @@ export class Bot {
   resume(other: Bot, i: number) { this.i = i; this.cpI = Math.min(other.cpI, i); return this; }
   think(): Input {
     const s = this.sim, P = s.player, inp = { ...NO_INPUT }; this.n++;
-    if (P.state === 'dead') { this.best = Infinity; this.waited = 0; this.i = Math.min(this.i, this.cpI); return inp; }
+    if (P.state === 'dead') { if (s.level.route[this.i]?.mode === 'gust') this.fell = this.i; this.lull = false; this.best = Infinity; this.waited = 0; this.i = Math.min(this.i, this.cpI); return inp; }
     if (s.checkpoint !== this.cp) { this.cp = s.checkpoint; this.cpI = this.i; }
     const won = s.guardians.all.filter(g => g.won).length;
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
@@ -61,7 +61,14 @@ export class Bot {
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
     if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
-    if (wp.mode === 'gust' && P.state === 'ground') { const w = s.windAt(P.p); if (w.x * dx + w.z * dz <= 0 && !s.world.ground(P.p.x + inp.mx * 2, P.p.z + inp.mz * 2, P.p.y + 0.5)) { this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; } }
+    if (wp.mode === 'gust' && P.state === 'ground') {
+      // Ground a long way below the lip is a fall, not a floor.
+      const w = s.windAt(P.p), blows = w.x * dx + w.z * dz > 0, lip = (k: number) => { const g = s.world.ground(P.p.x + inp.mx * k, P.p.z + inp.mz * k, P.p.y + 0.5); return !g || g.y < P.p.y - 5; };
+      if (!blows && lip(2)) { this.lull = true; this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; }
+      // Having died here once, wait for the start of a gust instead of trusting whatever is left of this one.
+      if (blows && lip(2) && this.fell === this.i && !this.lull && this.waited < 20) return this.hold(inp);
+      if (blows && lip(1.7)) inp.jump = this.n % 10 === 0;
+    } else if (P.state === 'air') this.lull = false;
     inp.sprint = d > 2.2 || dy > 0.5 || (next !== undefined && wp.mode === 'climb');
     if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
     this.footing(inp);
@@ -157,6 +164,8 @@ export class Bot {
     const open = (e: Enemy) => e.state === 'stagger' || e.state === 'recover' && e.t > 0.15;
     const tgt = foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
+    // Out of reach on a ledge above: climb up to it rather than swing at the stone.
+    if (tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
     // Knocking on a guard draws an answer that can be parried, but it stirs the blood: near wrath, wait instead. A brute is only worth hitting while it rests.
     if (wise && !open(tgt) && (tgt.spawn.kind === 'brute' ? d < 4.6 : tgt.spawn.kind === 'umbra' && P.ire > 66 && P.wrath <= 0 && d < 4)) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
     if (d < 3.4) { if (this.r() < 0.35 * this.pr.aggression) inp.attack = this.n % 2 === 0; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; }

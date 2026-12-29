@@ -1,9 +1,11 @@
-import { PerspectiveCamera, Vector3 } from 'three/webgpu';
+import { PerspectiveCamera, type Quaternion, Vector3 } from 'three/webgpu';
 import type { Sim } from '../sim/sim.ts';
 import type { Solid, V3 } from '../sim/types.ts';
 import type { World } from '../sim/world.ts';
+import type { CameraHint } from '../sim/guardians/types.ts';
 import { angDiff, clamp, fwd, lerp, yawOf } from '../sim/math.ts';
 import type { Shot } from '../story/types.ts';
+import { frame } from './cine/film.ts';
 
 /** Every framing number, in metres, seconds and radians. */
 const C = {
@@ -18,6 +20,8 @@ const C = {
   /** Seconds of the player's own motion the boom looks into, so it is already moving when a pillar arrives. */
   foresee: [0.04, 0.08, 0.13, 0.2, 0.28],
   fovRun: 7, fovDive: 20, fovFall: 9,
+  /** Height of the body's middle: what the picture turns about when a guardian rolls it. */
+  hub: 0.95,
 };
 const OPTIONS_KEY = 'inferno.camera';
 export interface CameraOptions { /** No shake, sway, speed zoom or landing dip, and gentler dives. */ reducedMotion: boolean; /** Vertical field of view in degrees. */ fov: number; /** 0 to 1. */ shake: number; /** Swing behind the player when they stop steering the camera. */ autoAlign: boolean }
@@ -42,15 +46,16 @@ interface Box { s: Solid; cos: number; sin: number; /** Movers: last centre and 
 const STILL: V3 = { x: 0, y: 0, z: 0 };
 /** Camera collision against the few solids in reach of the boom. */
 class Probe {
-  private src: World | null = null; private reachable: Box[] = []; private near: Box[] = []; private ox = 0; private oy = 0; private oz = 0;
+  private src: World | null = null; private reachable: Box[] = []; private near: Box[] = []; private far = 0; private ox = 0; private oy = 0; private oz = 0;
   /** Seconds ahead at which `gap` and `soft` are asked: movers are taken where they will be by then. */
   ahead = 0; moving = false;
   /** Every frame. Still solids are gathered again only after a couple of metres; movers are always kept, and read live. */
-  gather(sim: Sim, p: V3, dt: number) {
-    const w = sim.world, R = 14;
-    if (w !== this.src || Math.hypot(p.x - this.ox, p.y - this.oy, p.z - this.oz) > 2) {
-      const moving = new Set(sim.level.movers?.map(m => m.solid)); this.src = w; this.ox = p.x; this.oy = p.y; this.oz = p.z;
-      this.reachable = sim.level.solids.filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
+  gather(sim: Sim, p: V3, dt: number, boom = 0) {
+    // A guardian may ask for a boom far longer than the usual one; reach grows in steps so it is not gathered every frame.
+    const w = sim.world, far = Math.max(0, Math.ceil((boom - 9) / 12) * 12), R = 14 + far;
+    if (w !== this.src || far !== this.far || Math.hypot(p.x - this.ox, p.y - this.oy, p.z - this.oz) > 2) {
+      const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]); this.src = w; this.far = far; this.ox = p.x; this.oy = p.y; this.oz = p.z;
+      this.reachable = [...sim.level.solids, ...bodies].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
         .map(s => ({ s: moving.has(s.id) ? w.solid(s.id) ?? s : s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), was: moving.has(s.id) ? { ...(w.solid(s.id) ?? s).c } : null, v: { x: 0, y: 0, z: 0 } }));
     }
     // The boom, its lead and the moment it looks ahead stay within this of the player.
@@ -59,7 +64,7 @@ class Probe {
       const c = o.s.c, f = 1 / dt, v = { x: (c.x - o.was.x) * f, y: (c.y - o.was.y) * f, z: (c.z - o.was.z) * f }, k = 1 - Math.exp(-dt * 25), jump = Math.hypot(v.x, v.y, v.z) > 30;
       for (const a of ['x', 'y', 'z'] as const) { o.v[a] = jump ? 0 : o.v[a] + (v[a] - o.v[a]) * k; o.was[a] = c[a]; }
     }
-    this.near.length = 0; for (const o of this.reachable) if (w.present(o.s.id) && this.box(o, p.x, p.y + 1.5, p.z) < 11.5) { this.near.push(o); if (Math.abs(o.v.x) + Math.abs(o.v.y) + Math.abs(o.v.z) > 0.3) this.moving = true; }
+    this.near.length = 0; for (const o of this.reachable) if (w.present(o.s.id) && this.box(o, p.x, p.y + 1.5, p.z) < 11.5 + far) { this.near.push(o); if (Math.abs(o.v.x) + Math.abs(o.v.y) + Math.abs(o.v.z) > 0.3) this.moving = true; }
   }
   private box(o: Box, x: number, y: number, z: number) {
     const t = this.ahead, dx = x - o.s.c.x - o.v.x * t, dz = z - o.s.c.z - o.v.z * t, qx = Math.abs(dx * o.cos - dz * o.sin) - o.s.h.x, qy = Math.abs(y - o.s.c.y - o.v.y * t) - o.s.h.y, qz = Math.abs(dx * o.sin + dz * o.cos) - o.s.h.z;
@@ -105,6 +110,8 @@ export class Rail {
   private want = new Spring(C.run.dist); private side = new Spring(C.run.side); private up = new Spring(); private lift = new Spring(); private tilt = new Spring(); private fov = new Spring(62); private len = new Spring(C.run.dist); private reach = new Spring(1); private rise = new Spring(C.rise);
   /** 1 just after the body stops or changes grip abruptly, easing to 0: the follow loosens so the jolt is absorbed. */
   private jolt = 0; private avoid = new Spring(); private side0 = 1; private yawV = 0; private pitchV = 0; private last = new Vector3(); private lastState = ''; private fallV = 0; private heading = 0;
+  /** What the guardian being faced asks of the picture, and how far the view has given itself up to a roll. */
+  private grip = new Spring(); private wideFov = new Spring(); private high = new Spring();
   private trauma = 0; private kicks: { k: number; dir: V3 | null }[] = []; private punch = { x: new Bounce(), y: new Bounce(), r: new Bounce(), dip: new Bounce() };
   constructor() {
     let raw: unknown = null, reduced = false;
@@ -122,12 +129,13 @@ export class Rail {
   /** Shake by `k` (0 to 1). `dir` is the world direction of the blow; without it the camera works it out from the fight. */
   kick(k: number, dir: V3 | null = null) { this.kicks.push({ k, dir }); }
   /** Cut to behind the player: the next `follow` starts settled. */
-  snap(p: V3, yaw: number) { this.yaw = yaw; this.pitch = C.pitch; this.last.set(p.x, p.y, p.z); this.len.set(C.run.dist); this.fresh = true; this.idle = 9; }
+  snap(p: V3, yaw: number) { this.yaw = yaw; this.pitch = C.pitch; this.last.set(p.x, p.y, p.z); this.len.set(C.run.dist); this.fresh = true; this.idle = 9; this.home = null; }
 
   follow(sim: Sim, p: V3, dt: number) {
-    const P = sim.player, st = P.state, calm = this.opts.reducedMotion;
-    if (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) > 4) this.fresh = true;
-    if (this.fresh) dt = 0; dt = Math.min(dt, 0.1); this.time += dt; this.idle += dt; this.probe.gather(sim, p, dt);
+    const P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera, rolling = hint?.roll !== undefined;
+    // While the picture rolls, a jump is the change of place at the bottom of the turn: face the new wall, level, so that this picture is the last one turned over.
+    if (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) > 4) { this.fresh = true; if (rolling) { this.yaw = P.yaw; this.pitch = 0; this.yawV = this.pitchV = 0; } }
+    if (this.fresh) dt = 0; dt = Math.min(dt, 0.1); this.time += dt; this.idle += dt; this.probe.gather(sim, p, dt, Math.max(hint?.dist ?? 0, this.want.x));
     const S = (s: Spring, goal: number, time: number) => { if (this.fresh) { s.set(goal); return goal; } return dt > 0 ? s.to(goal, time, dt) : s.x; };
     const sp = Math.hypot(P.vel.x, P.vel.z), diving = st === 'dive' && P.move, climbing = st === 'climb' && P.climb, fighting = sim.inCombat && !diving && !climbing;
     if (this.lastState === 'dive' && st === 'ground') { this.kicks.push({ k: 0.55, dir: { x: 0, y: -1, z: 0 } }); if (!calm) this.punch.dip.hit(-3.2); }
@@ -146,27 +154,29 @@ export class Rail {
       const right = dx * cy - dz * sy, ahead = -dx * sy - dz * cy; need = Math.max(need, (Math.abs(right) / t - ahead) * smooth((C.threatR - d) / 4));
       const off = Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.6; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; }
     }
-    this.steer(sim, dt, sp, fighting ? (swingW ? swing / swingW : 0) : null);
+    const grip = S(this.grip, rolling ? 1 : 0, 0.3), hold = 1 - grip;
+    this.steer(sim, dt, sp, fighting ? (swingW ? swing / swingW : 0) : null, hint, p);
 
     const F = diving ? C.dive : climbing ? C.climb : fighting ? C.fight : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
-    const want = S(this.want, fighting ? clamp(need, F.dist, C.fightMax) : F.dist + (F === C.run ? sp * 0.09 : 0), diving ? 0.22 : C.frame), side = S(this.side, F.side, C.frame), up = S(this.up, F.up, C.frame);
+    const near = fighting ? clamp(need, F.dist, C.fightMax) : F.dist + (F === C.run ? sp * 0.09 : 0);
+    const want = S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame), side = S(this.side, F.side, C.frame) * hold, up = lerp(S(this.up, F.up, C.frame) + high, C.hub - C.height, grip);
     // In a dive the view tips over the edge, holds on the drop, then lifts to meet the ground.
     const tilt = S(this.tilt, (calm ? 0.4 : 1) * (diving ? -0.95 * smooth(u / 0.3) * (1 - 0.6 * smooth((u - 0.75) / 0.25)) : -0.4 * smooth((this.fallV - 8) / 12)), diving ? 0.2 : 0.32);
     const fall = diving ? smooth(u / 0.5) : 0, base = this.opts.fov, open = calm ? 0 : diving ? C.fovDive * (0.25 + 0.75 * fall) : Math.max(C.fovRun * smooth((sp - 4.4) / 3.2), C.fovFall * smooth((this.fallV - 7) / 12));
-    const fov = S(this.fov, base + open, diving ? 0.25 : 0.34);
+    const fov = S(this.fov, base + open, diving ? 0.25 : 0.34) + S(this.wideFov, hint?.fov !== undefined ? hint.fov - base : 0, C.frame);
 
     // Pivot: a point by the shoulder that trails the body a little and leads its motion.
     const lx = S(this.leadX, clamp(P.vel.x * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), 0.3), lz = S(this.leadZ, clamp(P.vel.z * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), 0.3);
     const fk = fw ? Math.min(0.4, C.focus / (Math.hypot(fx, fz) / fw + 1e-6)) / fw : 0, ox = S(this.focX, fx * fk, 0.45), oz = S(this.focZ, fz * fk, 0.45);
     const rise = S(this.rise, diving ? C.riseDive : st === 'air' ? C.riseAir : C.rise, 0.2), slack = 0.13 * smooth(this.jolt), X = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z = S(this.z, p.z, C.follow + slack);
-    const lift = S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
-    const press = -0.75 * this.lift.x / 0.45, vp = clamp(this.pitch + tilt + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
+    const lift = hold * S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
+    const press = -0.75 * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That
     // point trails along the path just walked, so it is clear; the check is for the rare corner cut.
     const lag = { x: X - head.x, y: Y + C.head - head.y, z: Z - head.z }, ll = Math.hypot(lag.x, lag.y, lag.z);
     if (ll > 1e-4) { const k = this.probe.hard(head, { x: lag.x / ll, y: lag.y / ll, z: lag.z / ll }, ll, 0.2) / ll; head.x += lag.x * k; head.y += lag.y * k; head.z += lag.z * k; }
     // Pressed close, a lead would put the lens in front of the face, so it folds away with the boom.
-    const g = smooth((this.len.x - 0.3) / 2.2), q = { x: (lx + ox) * g + cyw * side, y: C.height - C.head + up + lift + dip, z: (lz + oz) * g - syw * side }, ql = Math.hypot(q.x, q.y, q.z);
+    const g = smooth((this.len.x - 0.3) / 2.2) * hold, q = { x: (lx + ox) * g + cyw * side, y: C.height - C.head + up + lift + dip, z: (lz + oz) * g - syw * side }, ql = Math.hypot(q.x, q.y, q.z);
     const at = { ...head }, on = this.probe.carrier(p, P.climb ? P.climb.s : null), gx = P.vel.x + on.x, gy = P.vel.y + on.y, gz = P.vel.z + on.z, vl = Math.hypot(gx, gy, gz), vn = { x: gx / (vl || 1), y: gy / (vl || 1), z: gz / (vl || 1) };
     // The feet stop the body before the head would meet the floor.
     const clearPath = vl < 0.5 ? 0 : this.probe.hard({ x: p.x, y: p.y + 0.4, z: p.z }, vn, vl * C.foresee[4], 0.33);
@@ -187,7 +197,8 @@ export class Rail {
     }
 
     // Boom: ease in ahead of trouble, ease out slowly, and never pass a surface whatever the spring says.
-    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, want, C.pad), soft = Math.min(hard, foresee(at, d, want, C.pad + 0.03, C.soft));
+    const cp = Math.cos(vp), d = { x: syw * cp, y: -Math.sin(vp), z: cyw * cp }, hard = this.probe.hard(at, d, want, C.pad), easy = Math.min(hard, foresee(at, d, want, C.pad + 0.03, C.soft)), soft = lerp(easy, hard, grip);
+    // Nobody walks during a roll, so there is nothing to be swept into and the boom may use all the room there is.
     // The goal is never more than a stride away, which caps how sharply the pull can start.
     S(this.len, Math.max(soft, this.fresh ? 0 : this.len.x - 1.4), soft < this.len.x ? C.pullIn : C.easeOut); this.len.limit(0.02, hard); const l = this.len.x;
     // Pinned with nobody steering: look for the more open side and swing that way.
@@ -195,14 +206,24 @@ export class Rail {
     if (pinned > 0 && this.opts.autoAlign) { const room = (o: number) => this.probe.hard(at, { x: Math.sin(this.yaw + o) * cp, y: d.y, z: Math.cos(this.yaw + o) * cp }, 3, C.pad), a = room(0.7), b = room(-0.7); if (Math.abs(a - b) > 0.25) this.side0 = a > b ? 1 : -1; S(this.avoid, this.side0 * 0.9 * pinned, 0.15); } else S(this.avoid, 0, 0.25);
     this.cam.position.set(at.x + d.x * l, at.y + d.y * l, at.z + d.z * l);
     this.fade = smooth((1.25 - Math.hypot(this.cam.position.x - p.x, this.cam.position.y - p.y - C.head, this.cam.position.z - p.z)) / 0.75);
-    this.shakeAndAim(sim, p, vp, dt, fov, fall);
+    this.shakeAndAim(sim, p, vp, dt, fov, fall, calm ? 0 : hint?.roll ?? 0); this.arrive(p, dt);
     this.fresh = false;
   }
 
   /** Swing behind the player when they are not steering the view themselves. */
-  private steer(sim: Sim, dt: number, sp: number, fight: number | null) {
+  private steer(sim: Sim, dt: number, sp: number, fight: number | null, hint: CameraHint | null, p: V3) {
     const P = sim.player; let yaw = 0, pitch = 0, wy = 0, wp = 0;
     if (sp > 1) this.heading = yawOf(P.vel.x, P.vel.z);
+    if (hint?.roll !== undefined) {
+      // The world itself is turning and wants to be seen whole: find where the camera can stand that far off, once.
+      if (hint.roll === 0 && (hint.dist ?? 0) > 9) this.vista ??= this.farthest(sim, p); this.turnTo(angDiff(this.vista ?? P.yaw, this.yaw), -this.pitch, 1, 2.5, dt); return;
+    }
+    this.vista = null;
+    // A thing worth looking at, but never one behind the view: that would whip the player round.
+    if (hint?.look && this.opts.autoAlign && this.idle > 0.4) {
+      const dx = hint.look.x - p.x, dz = hint.look.z - p.z, d = Math.hypot(dx, dz), off = angDiff(yawOf(dx, dz), this.yaw);
+      if (d > 1.5 && Math.abs(off) < 1.9) { this.turnTo(off, clamp(Math.atan2(hint.look.y - p.y - C.height, d + this.len.x) * 0.7, -0.5, 0.45) - this.pitch, 1, 1, dt); return; }
+    }
     if (!this.opts.autoAlign && fight === null) { this.yawV = this.pitchV = 0; return; }
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
     else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
@@ -212,12 +233,23 @@ export class Rail {
       yaw = angDiff(this.heading, this.yaw); wy = 1 - smooth((Math.abs(yaw) - 2.1) / 0.7); pitch = C.pitch - this.pitch; wp = 0.6;
     }
     if (this.idle > 0.35 && Math.abs(this.avoid.x) > 0.02) { const k = Math.min(1, Math.abs(this.avoid.x)); yaw = yaw * wy * (1 - k) + this.avoid.x; wy = 1; }
+    this.turnTo(yaw, pitch, wy, wp, dt);
+  }
+  private vista: number | null = null;
+  /** The yaw that leaves most room behind the camera and has something standing close in front of it. */
+  private farthest(sim: Sim, p: V3) {
+    const a = { x: p.x, y: p.y + C.hub, z: p.z }, room = (y: number, el: number, l: number) => l * sim.world.ray(a, { x: a.x + Math.sin(y) * Math.cos(el) * l, y: a.y + Math.sin(el) * l, z: a.z + Math.cos(y) * Math.cos(el) * l }, 0.3); let best = this.yaw, top = -1e9;
+    for (let i = 0; i < 32; i++) { const y = i / 32 * Math.PI * 2, s = Math.min(room(y, 0, 60), room(y - 0.3, 0, 60), room(y + 0.3, 0, 60)) - [-0.3, 0, 0.3].reduce((n, o) => n + room(y + Math.PI + o, 0.35, 25), 0) - Math.abs(angDiff(y, this.yaw)); if (s > top) { top = s; best = y; } }
+    return best;
+  }
+  /** Swing the view by an angle, critically damped, with a cap on how hard it may pull. */
+  private turnTo(yaw: number, pitch: number, wy: number, wp: number, dt: number) {
     const w = 4.2, n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n;
     for (let i = 0; i < n; i++) { this.yawV += (w * w * clamp(yaw, -0.95, 0.95) * wy - 2 * w * this.yawV) * h; this.pitchV += (w * w * 0.4 * clamp(pitch, -0.6, 0.6) * wp - 2 * w * this.pitchV) * h; yaw -= this.yawV * h; pitch -= this.pitchV * h; this.yaw += this.yawV * h; this.pitch += this.pitchV * h; }
   }
 
   /** Shake turns the camera and never moves it, so it cannot push the lens through a wall. */
-  private shakeAndAim(sim: Sim, p: V3, vp: number, dt: number, fov: number, fall: number) {
+  private shakeAndAim(sim: Sim, p: V3, vp: number, dt: number, fov: number, fall: number, roll: number) {
     const amount = this.opts.reducedMotion ? 0 : this.opts.shake, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     for (const k of this.kicks) {
       const v = k.dir ?? this.blow(sim, p), l = Math.hypot(v.x, v.y, v.z) || 1, right = (v.x * c - v.z * s) / l, ahead = (-v.x * s - v.z * c) / l, up = v.y / l;
@@ -225,7 +257,7 @@ export class Rail {
     }
     this.kicks.length = 0; this.trauma = Math.max(0, this.trauma - dt * 2.4);
     const t = this.time, n = this.trauma * this.trauma * 0.016 + fall * 0.004, px = this.punch.x.step(dt, 24, 0.42), py = this.punch.y.step(dt, 24, 0.42), pr = this.punch.r.step(dt, 20, 0.4);
-    this.cam.rotation.set(vp + (py + sway(t * 26, 1) * n) * amount, this.yaw + (px + sway(t * 26, 2) * n) * amount, (pr + sway(t * 23, 3) * n * 1.3 - clamp(this.yawV, -1.5, 1.5) * -0.008) * amount, 'YXZ');
+    this.cam.rotation.set(vp + (py + sway(t * 26, 1) * n) * amount, this.yaw + (px + sway(t * 26, 2) * n) * amount, (pr + sway(t * 23, 3) * n * 1.3 - clamp(this.yawV, -1.5, 1.5) * -0.008) * amount + roll, 'YXZ');
     this.lens(fov);
   }
   /** Direction of an undirected kick: away from the nearest attacker when hurt, otherwise the way the player strikes. */
@@ -239,16 +271,26 @@ export class Rail {
     if (Math.abs(this.cam.fov - fov) > 1e-3) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
   }
 
-  /** Cutscene camera at `u` (0 to 1) of a shot: an operator breathing behind an eased move. */
-  shot(s: Shot, u: number) {
-    // Partly linear, so a cut lands in a move already under way rather than one starting from rest.
-    const e = lerp(u, u * u * u * (u * (u * 6 - 15) + 10), 0.7), L = (a: V3, b: V3 = a) => new Vector3(lerp(a.x, b.x, e), lerp(a.y, b.y, e), lerp(a.z, b.z, e));
-    const eye = L(s.from, s.to), look = L(s.look, s.lookTo), fov = s.fov ?? 42, t = u * s.dur, seed = Math.abs(s.from.x * 1.7 + s.from.z * 2.3 + s.look.y) % 10;
-    const k = this.opts.reducedMotion ? 0 : 1, near = Math.min(1, eye.distanceTo(look) / 3);
-    eye.x += sway(t * 0.9, seed) * 0.018 * k * near; eye.y += (Math.sin(t * 1.55 + seed) * 0.013 + sway(t * 0.7, seed + 1) * 0.008) * k * near; eye.z += sway(t * 0.8, seed + 2) * 0.012 * k * near;
-    this.cam.position.copy(eye); this.lens(fov); this.cam.rotation.order = 'YXZ'; this.cam.lookAt(look);
-    const r = 0.0055 * k * fov / 42; this.cam.rotateX(sway(t * 1.1, seed + 3) * r); this.cam.rotateY(sway(t * 0.95, seed + 4) * r); this.cam.rotateZ(sway(t * 0.6, seed + 5) * r * 0.8);
-    this.fresh = true; this.kicks.length = 0;
+  /** Cutscene camera at `u` (0 to 1) of a shot. */
+  shot(s: Shot, u: number) { const f = frame(s, u); this.film(f.eye, f.look, s.fov ?? 42, u * s.dur, s.from.x * 1.7 + s.from.z * 2.3 + s.look.y); }
+  /** Point the film camera: an operator breathing behind the move. `tilt` is extra headroom in radians, `hand` how unsteady the operator is. */
+  film(eye: V3, look: V3, fov: number, t: number, seed: number, tilt = 0, hand = 1) {
+    seed = Math.abs(seed) % 10; const k = this.opts.reducedMotion ? 0 : hand, at = this.cam.position.set(eye.x, eye.y, eye.z), to = new Vector3(look.x, look.y, look.z), near = Math.min(1, at.distanceTo(to) / 3);
+    at.x += sway(t * 0.9, seed) * 0.018 * k * near; at.y += (Math.sin(t * 1.55 + seed) * 0.013 + sway(t * 0.7, seed + 1) * 0.008) * k * near; at.z += sway(t * 0.8, seed + 2) * 0.012 * k * near;
+    this.lens(fov); this.cam.rotation.order = 'YXZ'; this.cam.lookAt(to);
+    const r = 0.0055 * k * fov / 42; this.cam.rotateX(sway(t * 1.1, seed + 3) * r + tilt); this.cam.rotateY(sway(t * 0.95, seed + 4) * r); this.cam.rotateZ(sway(t * 0.6, seed + 5) * r * 0.8);
+    this.fresh = true; this.kicks.length = 0; this.home = null;
+  }
+  private home: { p: Vector3; q: Quaternion; fov: number; t: number; secs: number } | null = null;
+  /** After a scene: travel from the film's last frame to the player's shoulder. Call after `snap`. */
+  glide(from: { p: Vector3; q: Quaternion; fov: number }, secs: number) { if (!this.opts.reducedMotion) this.home = { ...from, t: 0, secs }; }
+  private arrive(p: V3, dt: number) {
+    const h = this.home; if (!h) return; h.t += dt; if (h.t >= h.secs) { this.home = null; return; }
+    // The last stretch is played by the follow camera itself, so it need not be still for this to land softly.
+    const k = smooth(h.t / h.secs), cam = this.cam, goal = cam.position.clone(), fov = cam.fov; cam.position.lerpVectors(h.p, goal, k); cam.quaternion.copy(h.q.clone().slerp(cam.quaternion, k));
+    // Never through a wall on the way, nor through the player.
+    const a = { x: p.x, y: p.y + C.head, z: p.z }, d = cam.position.clone().sub(a as Vector3), l = d.length() || 1; d.divideScalar(l); const free = this.probe.hard(a, d, l, C.pad); if (free < l) cam.position.set(a.x + d.x * free, a.y + d.y * free, a.z + d.z * free);
+    this.lens(lerp(h.fov, fov, k)); this.fade = Math.max(this.fade * k, smooth((1.1 - Math.min(l, free)) / 0.6));
   }
 }
 /** Underdamped spring back to zero: a jolt that overshoots once and dies. */
