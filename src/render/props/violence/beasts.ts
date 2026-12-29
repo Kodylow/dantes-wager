@@ -1,33 +1,10 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, type Material } from 'three/webgpu';
+import { BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, type Material } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KINGS } from '../../../levels/violence/places.ts';
-import { block, chain, cut, egg, limb, mirror, sculpt, type Lump, type Vec } from './sculpt.ts';
-import { hide, MATTER, serpent } from './mats.ts';
+import { block, chain, cut, egg, limb, mirror, sculpt, type Lump } from './sculpt.ts';
+import { hide, MATTER } from './mats.ts';
 const C = (h: number) => new Color(h), mixc = (a: Color, b: Color, t: number) => a.clone().lerp(b, Math.min(1, Math.max(0, t)));
 const mesh = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = shadow; o.receiveShadow = true; return o; };
-
-/** Geryon (17.1-27). Faces -Z, shoulders at the origin, 2 m from belly to back. The face is a mask: calm, pale and a little too still. */
-export function geryon(): Mesh {
-  const skin = C(0xd8c9b0), hairy = C(0x2c1c12), belly = C(0x6a6a50), scale = C(0x2c4438), sting = C(0x120a08);
-  const paw = (s: number): Lump[] => [limb([s * 0.7, 0.15, -0.5], [s * 1.35, -0.35, -1.7], 0.42, 0.3, 0.25), limb([s * 1.35, -0.35, -1.7], [s * 1.25, -0.85, -3], 0.3, 0.26, 0.15), egg([s * 1.25, -0.9, -3.25], [0.36, 0.22, 0.48], 0.12), ...[-1, 0, 1].map(k => limb([s * 1.25 + k * 0.2, -0.95, -3.5], [s * 1.25 + k * 0.25, -1.05, -3.95], 0.12, 0.03, 0.05))];
-  const spine: Vec[] = [[0, 0, -0.4], [0, 0.02, 1.4], [0, -0.05, 3.6], [0, -0.2, 6], [0, -0.3, 8.4], [0, -0.2, 10.6], [0, 0.3, 12.4], [0, 1.3, 13.8], [0, 2.5, 14.3]];
-  const body = sculpt([...chain(spine, [0.95, 1, 0.92, 0.78, 0.62, 0.46, 0.34, 0.26, 0.2], 0.3), limb([0, 0.35, -0.6], [0, 0.95, -1.9], 0.72, 0.46, 0.4), ...paw(1), ...paw(-1), egg([0, 0.55, 0.2], [0.8, 0.5, 1.4], 0.3),
-    ...[-1, 1].flatMap(s => [limb([0, 2.5, 14.3], [s * 0.4, 3.3, 14.2], 0.2, 0.15, 0.12), limb([s * 0.4, 3.3, 14.2], [s * 0.28, 4.1, 13.5], 0.15, 0.015, 0.05)])], 0.14,
-  (x, y, z, ny) => z > 13.6 && y > 3 ? sting : z < -0.9 && y < 0.35 ? mixc(hairy, C(0x4a3322), ny * 0.5 + 0.3) : mixc(belly, scale, ny * 0.9 + 0.55));
-  const hood = C(0x5b5142), face = sculpt([limb([0, 0.9, -1.8], [0, 1.45, -2.35], 0.45, 0.36, 0.2), egg([0, 1.95, -2.6], [0.42, 0.56, 0.5], 0.1), egg([0, 2.02, -2.3], [0.52, 0.6, 0.46], 0.08), limb([-0.42, 1.95, -2.3], [-0.38, 1.35, -2.2], 0.17, 0.2, 0.1), limb([0.42, 1.95, -2.3], [0.38, 1.35, -2.2], 0.17, 0.2, 0.1),
-    limb([-0.27, 2.13, -2.98], [0.27, 2.13, -2.98], 0.055, 0.055, 0.06), limb([0, 2.12, -3.03], [0, 1.88, -3.14], 0.04, 0.062, 0.05), egg([0, 1.62, -2.94], [0.22, 0.24, 0.17], 0.09), limb([0, 1.52, -2.98], [0, 1.26, -2.86], 0.12, 0.05, 0.08), cut(egg([-0.165, 2.02, -3.09], [0.105, 0.045, 0.09]), 0.03), cut(egg([0.165, 2.02, -3.09], [0.105, 0.045, 0.09]), 0.03), cut(limb([-0.1, 1.735, -3.14], [0.1, 1.735, -3.14], 0.016), 0.02)], 0.042,
-  (x, y, z) => { const m = Math.min(1, Math.max(0, (0.44 - Math.hypot(x * 1.15, (y - 1.86) * 0.72)) * 9)) * Math.min(1, Math.max(0, (-2.58 - z) * 7)); return y < 1.3 ? mixc(mixc(hood, skin, m), scale, (1.3 - y) * 3) : mixc(hood, skin, m); });
-  const g = mergeGeometries([body, face]), p = g.attributes.position, n = g.attributes.normal, al = new Float32BufferAttribute(new Float32Array(p.count * 3), 3), half = body.attributes.position.count;
-  for (let i = 0; i < p.count; i++) { const z = p.getZ(i); al.setXYZ(i, z * 0.32, Math.atan2(p.getX(i), p.getY(i) + 0.3) / 6.283 + 0.5, i < half && z > -0.7 && z < 12 ? Math.max(0, Math.min(1, n.getY(i) * 1.4 + 0.65)) * Math.min(1, z + 0.7) : 0); }
-  g.setAttribute('along', al); const m = mesh(g, serpent()); m.frustumCulled = false; return m;
-}
-/** The infamy of Crete, stretched along the border and biting his own arm (12.12-15). Lies along X. */
-export const minotaur = () => { const d = C(0x2a1a14), l = C(0x5c4030), h = C(0xb5a588); return mesh(sculpt([
-  limb([-0.9, 0.75, 0], [0.55, 1.05, 0], 0.5, 0.68, 0.3), egg([0.75, 1.15, 0], [0.75, 0.62, 0.72], 0.25), egg([-1, 0.6, 0], [0.55, 0.5, 0.5], 0.2),
-  limb([-1.1, 0.6, 0.15], [-2.1, 0.75, 0.6], 0.38, 0.26, 0.15), limb([-2.1, 0.75, 0.6], [-3, 0.2, 0.5], 0.24, 0.14, 0.1), limb([-1.1, 0.5, -0.2], [-2.2, 0.35, -0.3], 0.38, 0.26, 0.15), limb([-2.2, 0.35, -0.3], [-3.3, 0.18, -0.2], 0.23, 0.13, 0.1), egg([-3.1, 0.14, 0.5], [0.24, 0.14, 0.15]), egg([-3.45, 0.14, -0.2], [0.24, 0.14, 0.15]),
-  limb([1, 1.35, 0.5], [1.5, 0.45, 0.85], 0.3, 0.22, 0.12), limb([1.5, 0.45, 0.85], [2, 0.98, 0.45], 0.21, 0.14, 0.08), egg([2.05, 1.05, 0.38], [0.17, 0.14, 0.17]), limb([0.9, 1.2, -0.5], [1.3, 0.25, -0.8], 0.3, 0.2, 0.12), limb([1.3, 0.25, -0.8], [2.1, 0.14, -0.7], 0.2, 0.13, 0.08), egg([2.25, 0.12, -0.68], [0.24, 0.1, 0.17]),
-  limb([1.1, 1.45, 0], [1.6, 1.7, 0.05], 0.52, 0.42, 0.25), egg([1.85, 1.68, 0.08], [0.42, 0.38, 0.36], 0.12), limb([1.95, 1.58, 0.1], [2.35, 1.24, 0.2], 0.27, 0.2, 0.1), cut(egg([2.5, 1.18, 0.24], [0.05, 0.05, 0.14]), 0.03),
-  ...[-1, 1].flatMap(s => [limb([1.8, 1.95, s * 0.26], [1.85, 2.2, s * 0.75], 0.13, 0.1, 0.04), limb([1.85, 2.2, s * 0.75], [2.2, 2.62, s * 0.88], 0.1, 0.015, 0.03), limb([1.65, 1.85, s * 0.3], [1.5, 1.78, s * 0.62], 0.08, 0.04, 0.04)])], 0.075, (x, y, _z, ny) => y > 2.08 ? h : mixc(d, l, ny * 0.5 + 0.3 + (x < 0 ? 0.25 : 0))), hide()); };
 
 const CENTAUR = (): Lump[] => { const leg = (x: number, z: number, b: number): Lump[] => [limb([x, 1.15, z], [x * 1.05, 0.62, z + b], 0.18, 0.09, 0.1), limb([x * 1.05, 0.62, z + b], [x * 1.05, 0.12, z + b * 0.3], 0.085, 0.06, 0.05), limb([x * 1.05, 0.12, z + b * 0.3], [x * 1.05, 0.03, z + b * 0.3 - 0.07], 0.075, 0.09, 0.03)];
   return [limb([0, 1.42, -0.55], [0, 1.38, 0.95], 0.4, 0.43, 0.2), egg([0, 1.4, 0.2], [0.4, 0.42, 0.75], 0.2), ...leg(0.22, -0.65, -0.08), ...leg(-0.22, -0.65, 0.12), ...leg(0.24, 1, 0.16), ...leg(-0.24, 1, 0.05), limb([0, 1.45, -0.65], [0, 2.05, -0.82], 0.36, 0.27, 0.2), limb([0, 2.05, -0.82], [0, 2.4, -0.84], 0.28, 0.33, 0.15), limb([0, 2.5, -0.84], [0, 2.72, -0.86], 0.12, 0.11, 0.06), egg([0, 2.88, -0.9], [0.15, 0.2, 0.18], 0.05), egg([0, 2.92, -0.82], [0.18, 0.21, 0.18], 0.05), limb([0, 2.75, -1.02], [0, 2.5, -1.06], 0.09, 0.03, 0.06), ...chain([[0, 1.6, 1.3], [0, 1.45, 1.62], [0, 0.85, 1.72]], [0.09, 0.1, 0.03]),

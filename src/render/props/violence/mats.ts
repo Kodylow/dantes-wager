@@ -1,5 +1,5 @@
 import { AdditiveBlending, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, max, mix, mx_noise_float, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, max, mix, mx_noise_float, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3, vertexColor } from 'three/tsl';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
 /** Normal from a height written as a formula, so stone and bark need no textures. Fades with distance, where it would only shimmer. */
@@ -47,12 +47,6 @@ export const fall = () => once('fall', () => { const u: N = uv(), s = n3(vec3(u.
 export const bark = (k = 1) => once(`bark${k}`, () => { const p: N = positionLocal, r = n3(vec3(p.x.mul(6.5), p.y.mul(1.1), p.z.mul(6.5))), f = n3(p.mul(vec3(17, 8, 17))); return std({ color: mix(color(0x0b0a09), color(0x3d372f), r.mul(0.55).add(0.45)).mul(f.mul(0.3).add(0.85)).mul(tint), bump: r.mul(0.08).add(f.mul(0.03)), k, rough: float(0.92) }); });
 /** Skin and hide: one body, painted by the sculptor. */
 export const hide = (k = 'hide', o: { rough?: number; grain?: number; glow?: number } = {}) => once(k, () => { const p: N = positionLocal, g = n3(p.mul(o.grain ?? 9)), b = n3(p.mul((o.grain ?? 9) * 0.3)); return std({ color: tint.mul(g.mul(0.25).add(b.mul(0.3)).add(0.9)), rough: float(o.rough ?? 0.8), bump: g.mul(0.018).add(b.mul(0.04)), glow: o.glow ? tint.mul(o.glow) : undefined }); });
-/** Scaled hide drawn over with knots and shields (17.14-18), and a body that swims like an eel. */
-export const serpent = () => once('serpent', () => {
-  const a: N = attribute('along', 'vec3'), q = vec2(a.x.mul(2.4), a.y.mul(5)), cell = fract(q).sub(0.5), odd = step(0.5, fract(floor(q.x).add(floor(q.y)).mul(0.5))), ring = abs(dot(cell, cell).sqrt().sub(0.3)), knot = smoothstep(0.075, 0.03, ring), boss = smoothstep(0.13, 0.09, dot(cell, cell).sqrt()), back = a.z, sc = q.mul(5), se = fract(vec2(sc.x, sc.y.add(floor(sc.x).mul(0.5)))).sub(0.5), scale = smoothstep(0.5, 0.1, dot(se, se).sqrt());
-  const pal: N = mix(color(0x8c5a1c), color(0x1f5a5c), odd), m = std({ color: mix(tint, mix(tint.mul(0.6), pal, knot.max(boss.mul(0.8)) as N) as N, back).mul(scale.mul(0.45).add(0.65)), rough: float(0.42), bump: scale.mul(0.035).add(knot.mul(0.03).mul(back)) });
-  const p: N = positionLocal, s = smoothstep(1, 14, p.z), wave = sin(p.z.mul(0.55).sub(T.mul(2.1))); m.positionNode = p.add(vec3(wave.mul(s).mul(1.7), sin(p.z.mul(0.4).sub(T.mul(1.5))).mul(s).mul(0.7), 0)); return m;
-});
 export const flat = (hex: number, k: string, glow = 0) => once(k, () => std({ color: color(hex), glow: glow ? color(hex).mul(glow) : undefined }));
 
 /** "Dilated flakes of fire, as of the snow on Alp without a wind" (14.29-30). A box of flakes that travels with the camera, and falls only over the sand. */
