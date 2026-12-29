@@ -33,6 +33,15 @@ describe('the dark wood', () => {
     const past = (spawn: ReturnType<typeof at>, to: ReturnType<typeof at>) => go({ spawn, triggers: [end(to.x, to.y, to.z)] }, [{ p: to, mode: 'run' }], 20).ok;
     expect(past(at(0, 0, 33), at(0, -1, 50))).toBe(false); expect(past(at(4, 64, -526), at(4, 69, -550))).toBe(false);
   });
+  it('the three crowns of the glade can be climbed in any order, and it takes all three', () => {
+    // Each climb is the stretch of the route from the glade floor to its dead bough and back down.
+    const at0 = wood.route.map((p, i) => p.mode === 'interact' && p.p.z < -230 && p.p.z > -280 ? i : -1).filter(i => i >= 0), down = at0.map(i => wood.route.findIndex((p, j) => j > i && p.mode === 'leap'));
+    expect(at0.length).toBe(3); const from = wood.route.findIndex(p => p.mode === 'fight' && p.p.z === -231) + 1, legs = at0.map((_, i) => wood.route.slice(i ? down[i - 1]! + 1 : from, down[i]! + 1));
+    const centre: RoutePoint = { p: at(86, -8, -240), mode: 'run', r: 2.5 }, door: RoutePoint = { p: at(86.5, -8, -298), mode: 'run' }, hub = (l: number[]) => l.flatMap(i => [centre, ...legs[i]!, { p: at(82, -8, -260), mode: 'run' as const, r: 2 }, centre]);
+    const run = (order: number[]) => go({ spawn: at(86, -8, -234), triggers: [...wood.triggers.filter(t => t.id.startsWith('break-')), end(86.5, -8, -298)] }, [...hub(order), { p: at(87, -8, -272), mode: 'run', r: 2 }, door], 200);
+    for (const o of [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1]]) { const r = run(o); expect(r.ok, JSON.stringify([o, r])).toBe(true); }
+    for (const o of [[0, 1], [1, 2], [2, 0]]) expect(run(o).ok).toBe(false);
+  });
   it('the wolf has whoever stands still, and nobody who runs', () => {
     const s = new Sim({ ...wood, enemies: [], strikes: [] }); while (s.cutscene) s.endCutscene(); s.player.p = at(4, 72, -566);
     for (let i = 0; i < 60 * 12 && s.player.state !== 'dead'; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); }

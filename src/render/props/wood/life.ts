@@ -66,11 +66,12 @@ export class Life {
   /** Boughs where the sim has them; each crown's dead bough falls once, and its light stays. */
   private glade(sim: Sim, dt: number) {
     const near = (x: number, z: number, d: number) => Math.hypot(x - this.cam.x, z - this.cam.z) < d;
+    for (const c of WOOD.crowns) { const o = this.land.gates.get(c[0])!; o.visible = o.scale.y > 0.01 && near(o.position.x, o.position.z, 75); }
     for (const m of sim.movers) { const o = this.land.boughs.get(m.solid); if (o) { o.position.set(m.c.x, m.c.y, m.c.z); o.visible = near(m.c.x, m.c.z, 90); } }
     for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); }
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
-    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, 1.62 / a.d));
+    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 53 && f.z < -195 && f.z > -300 ? 1.3 : 1.62) / a.d));
     if (!this.scene) return; const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if ((o as Mesh).isMesh && [-10, -8, -6].includes(o.renderOrder)) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) this.sun ??= o; if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) this.sun.intensity = damp(this.sun.intensity, a.sun * 2.1, k, dt); if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 2.6, k, dt);

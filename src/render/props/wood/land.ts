@@ -39,7 +39,7 @@ export class Land {
       else if (form === 'log') { if (drop.has(s.id)) { const m = new Mesher(); fallen(m, s, this.r, true); limb(m, [0, 0, s.h.z * 0.9], [0.5, 0.2, 1], 7, 0.35, this.r, 1); const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); o.rotation.y = s.yaw; this.root.add(o); this.falling.set(s.id, o); } else fallen(this.at(bark, x, z), s, this.r); }
       else if (form === 'root') this.root1(s);
       else if (form === 'bough') this.raft(s);
-      else if (form === 'thicket') { if (!WOOD.gates.includes(s.id)) { this.thorns(s); continue; } this.into = new Mesher(); this.thorns(s); const o = new Mesh(this.into.build().translate(-s.c.x, s.h.y - s.c.y, -s.c.z), bark); this.into = null; o.castShadow = true; o.position.set(s.c.x, s.c.y - s.h.y, s.c.z); this.root.add(o); this.gates.set(s.id, o); }
+      else if (form === 'thicket') { if (!WOOD.gates.includes(s.id)) { this.thorns(s); continue; } this.into = new Mesher(); this.thorns(s); const o = new Mesh(this.into.build().translate(-s.c.x, s.h.y - s.c.y, -s.c.z), bark); this.into = null; o.castShadow = !s.id.startsWith('light'); o.position.set(s.c.x, s.c.y - s.h.y, s.c.z); this.root.add(o); this.gates.set(s.id, o); }
       else if (form === 'water') { const o = new Mesh(new PlaneGeometry(s.h.x * 2, s.h.z * 2).rotateX(-Math.PI / 2).translate(x, s.c.y + s.h.y + 0.12, z), water); o.geometry.computeBoundingSphere(); this.add(o, false); }
     }
   }
@@ -134,6 +134,7 @@ export class Land {
     for (const across of [false, true]) { const half = across ? Z : X, long = across ? X : Z, n = Math.round(half * 2 / 0.62); for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n * 2 - 1) * half * 0.94, R = 0.3 + r() * 0.1, pts: P3[] = []; for (let j = 0; j <= 6; j++) { const l = (j / 3 - 1) * (long + 0.35), y = T - R - (across ? 0.42 : 0.02) - (j % 6 ? 0 : 0.18); pts.push(across ? [l, y, a + noise(i, j, 1) * 0.14] : [a + noise(i, j, 2) * 0.14, y, l]); } m.tube(pts, t => R * (0.75 + 0.35 * Math.sin(t * 3.14)), 7, across ? 0x4a3b2c : r() < 0.3 ? 0x7a664e : 0x64523f); } }
     for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const pts: P3[] = []; for (let j = 0; j <= 7; j++) pts.push([x * X * (0.96 + noise(j, x, z) * 0.12), T - 0.5 + j * 3.4, z * Z * (0.96 + noise(j, z, x) * 0.12)]); m.tube(pts, () => 0.09, 5, 0x55452f); }
     for (let i = 0; i < 10; i++) limb(m, [(r() * 2 - 1) * X, 0, (r() * 2 - 1) * Z], unit([(r() - 0.5) * 1.6, -0.8, (r() - 0.5) * 1.6]), 1.4 + r() * 1.6, 0.13, r, 1, 0x33291f, 4);
+    if (T > 0.8) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; m.tube([[Math.cos(a) * X * 0.95, T - 0.7, Math.sin(a) * Z * 0.95], [Math.cos(a) * X * 0.8 + 1, T - 2, Math.sin(a) * Z * 0.8], [X * 0.5 + Math.cos(a) * 0.7, T - 3.6, Math.sin(a) * 0.9], [X + 1.5, T - 6.5, Math.sin(a) * 1.2]], () => 0.5, 6, 0x54412f); } // the fist of limbs a great crown stands on
     const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); this.root.add(o); this.boughs.set(s.id, o);
   }
   /** On each crown a dead bough that keeps the light out, and the light it keeps out. */

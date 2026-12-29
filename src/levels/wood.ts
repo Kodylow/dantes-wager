@@ -84,13 +84,14 @@ k.put('giant', 68, 40, -270, 7, 7, 50);
   k.go('run', 77, -8, -261); k.go('run', R + 1.4, -8, S);
   up(R, -7.7, S, L + 1.6, -4.4, S); pad(L, -4.2, S); k.go('run', L, -4.2, S);
   up(L, -4, S - 1.6, L, -0.8, N + 4); pad(L, -0.6, N, 7);
+  k.slope(L - 1.95, -3, S - 1.6, L - 1.95, 0.2, N + 4, 0.7, 2.4, 'ground');
   // Roots curl up round this landing, so a blow does not send you down with nowhere to stand.
   k.root(L, -0.6, N - 3.2, 7, 1); k.put('root', L - 3.2, 0.4, N, 0.7, 7, 1.4); k.root(60, -0.6, N + 3.2, 2.6, 1); k.root(65, -0.6, N - 2.6, 1.6, 1, 1.57);
   umbra('k1', 'k', L, -0.6, N, 3.1); k.go('fight', L, -0.6, N + 0.6);
   pad(68.6, 0.2, N, 3); k.go('run', 68.6, 0.2, N); pad(R, 1, N); k.go('run', R, 1, N);                          // the road is broken here: leap
   up(R, 1.2, N + 1.6, R, 5, S - 1.6); pad(R, 5.2, S); k.go('run', R, 5.2, S);
-  up(R - 1.6, 5.4, S, L + 1.6, 9, S); pad(L, 9.2, S); k.go('run', L, 9.2, S);
-  k.put('stump', L, 14.2, N + 3, 6, 6, 3, { climb: true }); k.go('run', L, 9.2, S - 1); k.go('climb', L, 14.2, N + 3); k.go('interact', L, 14.2, N + 2); k.go('run', 61.4, 14.2, N + 3); k.go('leap', 60, -8, -256, 2.4); }
+  up(R - 1.6, 5.4, S, L + 1.6, 10.4, S); pad(L, 10.6, S); k.go('run', L, 10.6, S);
+  k.put('bough', L, 14.2, N + 3, 6, 6, 2.2, { climb: true }); k.go('run', L, 10.6, S - 1); k.go('climb', L, 14.2, N + 3); k.go('interact', L, 14.2, N + 2); k.go('run', 61.4, 14.2, N + 3); k.go('leap', 60, -8, -256, 2.4); }
 // The Breathing Tree: its boughs rise and sink, slowly, as if the wood were asleep.
 k.go('run', 78, -8, -238); k.go('run', 95, -8, -237);
 k.put('trunk', 109, 15, -236, 7, 7, 25);
