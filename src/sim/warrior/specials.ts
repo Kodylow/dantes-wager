@@ -13,13 +13,17 @@ export interface Special {
 /** Seconds: how long after the moment a press still answers it, and how long before it already does. The second half of the skill is not to hurry. */
 export const ANSWER = { late: 0.17, early: 0.07, /** Whoever sees his answer land is stopped for as many ticks. */ still: 5 } as const;
 /** The star of nine: how far one stroke may be from the last, seconds between them at most, and what each adds to the cut. */
-export const NINE = { far: 9, part: 3, all: 9, wait: 0.3, hit: { dmg: 26, poise: 30, react: 'stagger', push: 1.2 } } as const;
+export const NINE = { far: 9, part: 3, all: 9, wait: 0.3, hit: { dmg: 18, poise: 16, react: 'stagger', push: 0.4 } } as const;
+
+/** The upward cut takes everyone within `r` metres and `arc` to either side. `up`: metres a second. */ export const DEEP = { r: 4, arc: 1.25, up: 8.5, dmg: 16, poise: 24 } as const;
+/** The last of the three circles does the same, all round. */ export const MILL = { r: 6, up: 8 } as const;
+/** Whoever stands this near the hooked man comes with him, up to so many. */ export const DRAG = { r: 3.6, most: 5 } as const;
 
 export const SPECIALS: Record<SpecialId, Special> = {
   rise: {
     id: 'rise', name: 'Out of the deep', bars: 1, weapon: 'blade', does: 'One upward cut, and everyone before you leaves the ground.', answer: 'Answer it, and you bring them all down again into the stone.',
     gives: { element: 'earth', shape: { kind: 'ring', r: 5.5, secs: 0.22 }, dmg: 44, poise: 60, react: 'down', push: 1.4, charge: 0 },
-    source: { ref: '34.133', line: 'Now entered, to return to the bright world;', ours: 'The cut. The words are for the way up out of Hell.' },
+    source: { ref: '34.134', line: 'Now entered, to return to the bright world;', ours: 'The cut. The words are for the way up out of Hell.' },
   },
   nine: {
     id: 'nine', name: 'The star of nine', bars: 1, weapon: 'blade', does: 'From one man to the next, three strokes.', answer: 'Answer the third for three more, and the sixth for the last three. After the ninth the whole circle falls.',
@@ -27,17 +31,17 @@ export const SPECIALS: Record<SpecialId, Special> = {
     source: { ref: '5.11', line: 'Girds himself with his tail as many times', ours: 'The strokes. Nine is the number of the circles, and Dante’s own.' },
   },
   cast: {
-    id: 'cast', name: 'The long cast', bars: 1, weapon: 'spear', does: 'The spear, through a whole line of them, and home again.', answer: 'Answer as it strikes home and it tears back at once, through all of them, with twice the weight.',
+    id: 'cast', name: 'The long cast', bars: 1, weapon: 'spear', does: 'The spear, through a whole line of them, giants too, until it strikes home.', answer: 'Answer as it strikes home and it tears back at once, through all of them, with twice the weight.',
     gives: { element: 'light', shape: { kind: 'ring', r: 2.6, secs: 0.18 }, dmg: 34, poise: 60, react: 'down', push: 3, charge: 0 }, at: 'foe',
     source: { ref: '31.4', line: 'Thus do I hear that once Achilles’ spear,', ours: 'That Dante throws it.' },
   },
   hook: {
-    id: 'hook', name: 'The hook', bars: 1, weapon: 'chain', does: 'The chain goes out and brings a man back. To a giant it brings you.', answer: 'Answer as it bites, and the ground breaks under him and whoever stands near him.',
+    id: 'hook', name: 'The hook', bars: 1, weapon: 'chain', does: 'The chain takes one man and drags everyone round him along. To a giant it brings you.', answer: 'Answer as it bites, and the ground breaks under him and whoever stands near him.',
     gives: { element: 'earth', shape: { kind: 'ring', r: 4, secs: 0.2 }, dmg: 40, poise: 100, react: 'launch', push: 2.4, charge: 0 }, at: 'foe',
     source: { ref: '22.35', line: 'Grappled him by his tresses smeared with pitch,', ours: 'That the hook is Dante’s. In the poem the devils fish with it.' },
   },
   mill: {
-    id: 'mill', name: 'Three circles', bars: 1, weapon: 'chain', does: 'Three rings of the chain, each wider than the last.', answer: 'Answer the third, and it throws a ring of fire beyond itself.',
+    id: 'mill', name: 'Three circles', bars: 1, weapon: 'chain', does: 'Three rings of the chain, each wider than the last. The third throws up all it touches, burning.', answer: 'Answer the third, and it throws a ring of fire beyond itself.',
     gives: { element: 'fire', shape: { kind: 'ring', r: 8, secs: 0.35 }, dmg: 30, poise: 60, react: 'launch', push: 3, charge: 1 },
     source: { ref: '11.17', line: 'Began he then to say, “are three small circles,', ours: 'The blow. Virgil is telling him how lower Hell is made.' },
   },

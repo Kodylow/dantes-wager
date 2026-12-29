@@ -21,6 +21,7 @@ import { Grasp, type Hand, type Source } from './combat/grasp.ts';
 import { heroMove, quickOf, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
 import { Flight } from './flight.ts';
 import { Rites } from './arsenal/keeper.ts';
+import { Calling } from './warrior/calling.ts';
 import { Warrior, type Forms } from './warrior/index.ts';
 import type { ArmsMove, PowerId, WeaponId } from './arsenal/types.ts';
 import { Boons } from './book/boons.ts';
@@ -92,7 +93,7 @@ export interface SiegeState { id: string; siege: Siege; on: boolean; t: number; 
 export interface ChaseState { id: string; chase: Chase; on: boolean; s: number; u: number; p: V3; yaw: number; path: Path }
 export interface Snap {
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
-  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>; forms: Forms;
+  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>; forms: Forms; /** Prayers he has been given. */ prayers: PowerId[];
 }
 export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what']; all?: boolean }
 type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact' | 'heavy' | 'lock' | 'hand' | 'judge' | 'arm' | 'armBack';
@@ -136,7 +137,7 @@ export class Sim {
   /** Blows, foes and how they answer. */
   fight: Fight; horde: Horde; grasp: Grasp; /** Men who come back for him. `rivals.list` outlives the level. */ rivals: Rivals;
   /** Elements, prayers and what clings to bodies. `sim.arsenal.live`, `arsenal.of(id)`, `arsenal.grace`. */
-  rites: Rites; /** The arms he has won, what they do at a distance, and the measure of his blows. */ readonly warrior: Warrior;
+  rites: Rites; /** The arms he has won, what they do at a distance, and the measure of his blows. */ readonly warrior: Warrior; /** What he can call on, and the one now going. */ readonly calling: Calling; private asked = 0;
   get arsenal() { return this.rites.arsenal; }
   /** The gifts of the three Ladies that he wears. See docs/LOOP.md. */ readonly boons = new Boons(this);
   /** What the hand takes from and gives to. */
@@ -167,7 +168,7 @@ export class Sim {
     }
     this.ground = new Ground(level.tinder, seed);
     this.matter = new Matter({ world: this.world, ground: this.ground, windAt: p => this.windAt(p), cold: p => level.colds.some(z => this.isOn(z.id) && inZone(p, z.zone) && !z.warm.some(w => inZone(p, w))), marks: () => { const P = this.player, safe = P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo || this.dashing; return [{ id: 'hero', p: P.p, r: T.radius, h: T.height, safe }, ...this.fight.live().map(e => ({ id: e.id, p: e.p, r: T.enemy[e.spawn.kind].r, h: T.height }))]; } }, level.springs, seed, level.water);
-    this.warrior = new Warrior(this); this.rites = new Rites(this); this.source = this.rites;
+    this.warrior = new Warrior(this); this.calling = new Calling(this); this.rites = new Rites(this); this.source = this.rites;
     this.hazards = level.hazards.map(h => ({ id: h.id, hazard: h, phase: 'rest', left: 0 })); this.burn(false);
     this.sieges = level.sieges.map(x => ({ id: x.id, siege: x, on: false, t: 0, wave: 0, next: 0 }));
     this.chases = level.chases.map(x => { const path = new Path(x.path); return { id: x.id, chase: x, on: false, s: 0, u: 0, p: { ...x.path[0] }, yaw: path.yaw(0), path }; });
@@ -177,7 +178,7 @@ export class Sim {
   private save(p: V3, yaw: number): Snap {
     return {
       p: { ...p }, yaw, clock: this.clock, fired: new Set(this.fired), seen: new Set(this.seenScenes), armed: new Map(this.armed), off: new Set(this.off), strikes: new Map(this.strikeOn),
-      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]), ground: this.ground.save(), matter: this.matter.save(), forms: { ...this.warrior.forms },
+      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]), ground: this.ground.save(), matter: this.matter.save(), forms: { ...this.warrior.forms }, prayers: [...this.calling.prayers],
     };
   }
   /** The save as plain JSON, or null during a scene, and where the fight with a guardian leaves none that could be taken up again: the last one then stands, and this can be asked again later. It is what he would wake to if he died now. */
@@ -256,7 +257,7 @@ export class Sim {
     }
     if (this.cutscene || this.done) return this.events;
     if (this.hitstop > 0) { this.hitstop--; if (this.player.still > 0) this.player.still--; for (const e of this.enemies) if (e.still > 0) e.still--; return this.events; } // the two holds run together, not one after the other
-    this.time += DT; this.clock += DT;
+    this.time += DT; this.clock += DT; const mine = this.calling.mine; this.asked = this.calling.hear(inp.ask ?? 0, !!inp.judge); if (mine) this.buf.judge = 0;
     const P = this.player;
     const frozen = P.still > 0; if (frozen) P.still--; else P.t += DT; P.sinceHurt += DT; P.sinceGuard += DT; P.sinceDodge += DT; P.edge -= DT; if (P.pain) P.pain.t += DT; this.regrab -= DT; this.coyote -= DT; this.fight.token -= DT; this.shot -= DT; this.bruised -= DT; this.mercy -= DT; this.stale -= DT; this.sure -= DT; this.gaze = Number.isFinite(inp.look) ? inp.look! : P.yaw;
     if (P.state === 'dead') { if (P.t > T.again.wait || P.t > T.again.press && (['jump', 'attack', 'dodge', 'interact'] as const).some(b => this.buf[b] > 0)) this.respawn(); return this.events; }
@@ -267,7 +268,7 @@ export class Sim {
     this.terrain();
     this.anger();
     this.fight.count();
-    this.fight.foes(); this.rites.step(); this.warrior.step(); this.rivals.step();
+    this.fight.foes(); this.rites.step(); this.warrior.step(); this.calling.step(); this.rivals.step();
     this.shafts();
     this.ruin();
     this.burn(true);
@@ -402,7 +403,7 @@ export class Sim {
     }
     const cut = P.state === 'attack' && P.act ? heroMove(P.act.id) as ArmsMove : null, at = P.act?.t ?? 0, free = P.state === 'ground' || P.state === 'guard' || P.state === 'ask' && P.ask!.t >= asking(P.ask!.id).guard, gathering = P.act?.id === 'heavy' && P.act.gather > 0;
     if (free || cut && (at >= cut.guard || P.act!.met && !cut.hits[P.act!.n] && at >= cut.hits[cut.hits.length - 1].to + T.landed /* it has landed and is over: he is free to go; a miss holds him longer */ || gathering || P.act!.late && at < cut.hits[0].from) || P.state === 'hurt' && P.t >= (P.pain ? P.pain.dur * T.recoverEarly : T.hurtGuard)) {
-      const asks = this.rites.press(inp.ask ?? 0, this.buf.arm > 0 ? 1 : this.buf.armBack > 0 ? -1 : 0); this.buf.arm = this.buf.armBack = 0; if (this.buf.judge > 0 && P.state !== 'ask' && this.can('attack') && (this.buf.judge = 0, this.rites.judge())) { /* he calls it down */ } else if (asks && P.state !== 'ask' && this.rites.ask(asks)) { /* he asks */ }
+      const asks = this.rites.press(this.asked, this.buf.arm > 0 ? 1 : this.buf.armBack > 0 ? -1 : 0); this.buf.arm = this.buf.armBack = 0; if (this.buf.judge > 0 && P.state !== 'ask' && this.can('attack') && (this.buf.judge = 0, this.rites.judge())) { /* he calls it down */ } else if (asks && P.state !== 'ask' && this.calling.call(asks, dx, dz)) { /* he asks */ }
       else if (this.take('dodge')) {
         P.ask = null; const f = dx || dz ? { x: dx, z: dz } : { x: -fwd(P.yaw).x, z: -fwd(P.yaw).z };
         P.vel.x = f.x * T.dodgeV; P.vel.z = f.z * T.dodgeV; P.act = null; P.pain = null; this.dodgeTo = P.sinceDodge < T.dodgeRest ? T.iStale : T.iTo; this.set('dodge'); this.at('dodge');
@@ -725,7 +726,7 @@ export class Sim {
     if (this.level.ire) P.ire += (T.ire.parry - P.ire) * 0.6;
   }
   /** Nothing can touch him now. */
-  get untouchable() { const P = this.player; return P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'finish' || P.state === 'ask' && P.ask?.id === 'wrath' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing || this.rites.falling /* coming down with the wrath he has paid for */ || this.flight.safe; }
+  get untouchable() { const P = this.player; return this.calling.safe || P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'finish' || P.state === 'ask' && P.ask?.id === 'wrath' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing || this.rites.falling /* coming down with the wrath he has paid for */ || this.flight.safe; }
   /** Health lost through a guard. It never kills. */
   bruise(dmg: number, _by: string) { const P = this.player; P.hp = Math.max(1, P.hp - dmg * this.ease * this.aid.hurt); P.sinceHurt = Math.min(P.sinceHurt, 1); }
   /** Returns whether it landed. */
@@ -756,7 +757,7 @@ export class Sim {
     this.fired = new Set(s.fired); this.seenScenes = new Set(s.seen); this.armed = new Map(s.armed); this.strikeOn = new Map(s.strikes); this.woken = new Set(s.woken); this.taken = new Set(s.taken); this.objective = s.objective;
     this.fallen.clear(); this.crumbling.clear(); this.off = new Set(s.off); for (const id of this.solidIds) this.present(id, this.isOn(id));
     this.movers.forEach((m, i) => { [m.clock, m.travel] = s.movers[i]; m.on = this.isOn(m.id); m.c = this.tracks.get(m.solid)!.track.at(m.clock); m.prev = { ...m.c }; m.vel = v(); this.world.place(m.solid, m.c); });
-    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
+    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.calling.reset(s.prayers); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
     // Groups already cleared stay cleared; everyone else resets.
     this.enemies = this.enemies.map(e => {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
@@ -870,6 +871,7 @@ export class Sim {
       case 'dive': this.dive(a.to); break;
       case 'switch': this.flip(a.id, a.on); break;
       case 'win': this.warrior.win(a.weapon, a.form); break;
+      case 'pray': this.calling.grant(a.power); break;
       case 'wear': this.emit({ t: 'set', p: { ...this.player.p }, id: a.set }); break;
       case 'verb': if (a.on) this.taken.delete(a.verb); else this.taken.add(a.verb); this.emit({ t: 'verb', p: { ...P.p }, verb: a.verb, on: a.on }); break;
       case 'ire': P.ire = clamp(a.to, 0, 99); P.wrath = 0; break;
