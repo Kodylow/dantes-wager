@@ -88,7 +88,7 @@ def settle(m, pos, rot):
         w = tight * tight * (3 - 2 * tight) if 'free' in m else np.ones(len(t))
         if side == 'L':
             if 'left' in m:   # an open hand: the fingers go on from the forearm, the palm where it was told
-                T, N, _ = frames(pos, 'L', P); y = -p['palm']; x = norm(T - N); x = norm(x - (x * y).sum(1, keepdims=True) * y * .85); y = norm(y - (y * x).sum(1, keepdims=True) * x); said.append(reach(pos, rot, 'L', P, np.stack([x, y, np.cross(x, y)], -1), np.ones(len(t)))); continue
+                T, N, _ = frames(pos, 'L', P); y = -p['palm']; x = norm(T - N); x = norm(x - (x * y).sum(1, keepdims=True) * y * .85); y = y - (y * x).sum(1, keepdims=True) * x; y = norm(np.where(np.linalg.norm(y, axis=1, keepdims=True) > .05, y, np.cross(x, np.array([0, 0, 1.])) + 1e-6)); said.append(reach(pos, rot, 'L', P, np.stack([x, y, np.cross(x, y)], -1), np.ones(len(t)))); continue
             if 'two' not in m: continue
             a, z = m['two']; w = np.clip(np.minimum((t - a) / .15 + 1, (z - t) / .2 + 1), 0, 1); w = w * w * (3 - 2 * w); g = pos[:, HA['R']] + np.einsum('tij,j->ti', rot[:, HA['R']], grip('R'))
         R = ease(pos, rot, side, P, R, p['b'], k)
@@ -119,10 +119,12 @@ def main(out, ids):
         """Only what we know: where the hands are, where the body goes, and which way it faces."""
         def __init__(s, p, d): s.p, s.d = p, d
         def update_constraints(s, data, idx):
-            p, n = s.p, s.p['n']; fr = torch.arange(n); data['smooth_root_2d'].append(f(p['root'][:, [0, 2]])); idx['smooth_root_2d'].append(fr)
+            p, n = s.p, s.p['n']; fr = torch.arange(n)
+            if 'told' in s.d: fr = torch.tensor([0]) if not s.d['go'][2][1] else torch.tensor([0, n - 1])   # the sentence rules: only where it begins, which way, and where it ends
+            data['smooth_root_2d'].append(f(p['root'][fr.numpy()][:, [0, 2]])); idx['smooth_root_2d'].append(fr)
             lo, hi = (0, n)
-            data['global_root_heading'].append(f(np.stack([np.cos(p['yaw']), np.sin(p['yaw'])], 1))); idx['global_root_heading'].append(fr)
-            if s.d.get('bare'): return   # only where the body goes: the rest is the model's
+            data['global_root_heading'].append(f(np.stack([np.cos(p['yaw']), np.sin(p['yaw'])], 1)[fr.numpy()])); idx['global_root_heading'].append(fr)
+            if s.d.get('bare') or 'told' in s.d: return   # only where the body goes: the rest is the model's
             two = s.d.get('two', (0, 99)); on = np.zeros(n, bool); step = int(os.environ.get('EVERY', 3)); on[::step] = True; on[-1] = True
             if 'free' in s.d: on &= (p['t'] <= s.d['free'][0]) | (p['t'] >= s.d['free'][1])
             for h in s.d['hit']: on[max(0, int(h * 30) - 3):int(h * 30) + 4] = True

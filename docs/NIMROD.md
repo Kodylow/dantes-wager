@@ -1,0 +1,31 @@
+# Nimrod: the fight, for whoever builds a part of it
+The first boss at the new bar. Kody, 29 December 2026: "Like more God of War too especially for the bossfights where it's just insanely impressive artistry and aggression especially having them tied to the specific things they're related to in the Bible and history and stuff", "as cool as the force unleashed or shadow of war or John wick, like wading in to slaughter", finishers that make people watching say "Oh shit!".
+
+He stands sixty metres tall, waist-deep in the well of Inferno 31, and he is also the Tower of Babel. The rules are in `src/sim/guardians/nimrod.ts`, the measures shared by rules and picture in `src/sim/guardians/nimrod/plan.ts`. All coordinates are in his own frame: waist at the origin, facing +Z, his LEFT hand on +X.
+
+## What he is made of, and why
+| What we show | Where it comes from |
+| --- | --- |
+| Towers in the mist that turn out to be giants; a horn; the strap across the breast | Inferno 31.12-75 |
+| "Raphael mai amech zabi almi", a tongue nobody shares | Inferno 31.67, 76-81; Genesis 11:7-9 |
+| Hunter's hands: he hunts men | Genesis 10:8-9; Augustine, City of God 16.4, "a giant hunter against the Lord" |
+| Skin of baked clay over courses of burnt brick, joined with black pitch. Inside, a kiln | Genesis 11:3, "brick for stone, and slime had they for morter"; Genesis Rabbah 38, his furnace |
+| Shafts shot at heaven that fall back full of blood | Jasher 9 |
+| He crushes his own labourers and does not look down | Pirke de-Rabbi Eliezer 24: a man fell and nobody heeded; a brick fell and they wept |
+| The tower rises round him; the ascent goes up its outside | Pirke de-Rabbi Eliezer 24; Josephus, Antiquities 1.113-115 |
+| A mighty wind throws it down, and the wind is his own horn | Jubilees 10:26; the Sibyl in Josephus, Antiquities 1.118; Inferno 31.71, "Keep to thy horn" |
+| Horned crown, square curled beard, eyes lost under the brim | the stele of Naram-Sin; Assyrian reliefs |
+
+## The fight
+1. **rise** (6.5 s). Mist. Towers. One hand comes over the rim, then the other; he hauls himself up out of the well and the horn's note blows the mist away.
+2. **hunt**. Fists crack the flags of the court (`g.flags`: 0 whole, 1 cracked, 2 going, 3 gone), and the second blow drops them into the dark. Slam, forearm sweep, horn blast, a hand that seizes Dante. Labourers come and he crushes them with the same blows. Dante cuts a planted hand open, mounts the arm (`ride.id === 'flay'`), and tears the clay off it in strips. The second time, the right hand comes off at the wrist (`g.severed`).
+3. **heaven**. With the hand that is left he hurls shafts at heaven (`g.shafts`). They come down running with blood and stand as pillars. Dante baits his palm onto one (`act.mark === 'pinned'`), goes up through the hand and runs the arm to the shoulder (`pierce`).
+4. **babel**. The tower erupts out of the well round him (`g.tower`, 0 to 1). Dante runs the ramp (`RAMP`) while it falls away behind (`g.fallen`, in stones) and a new fist of burning brick punches through the wall.
+5. **horn**. The unfinished crown, face to face with him. Dante shelters from the blast, leaps to the strap and cuts it (`strap`), swings on the horn and turns it into Nimrod's own mouth as he draws breath (`ruin`). The blast goes in. Every wound bursts. The tower falls (`g.ruin`, 0 to 1). What is left is buried to the breast, babbling.
+
+`g.frame` is where his body should be this tick (both wrists, breast, gaze, jaw, horn); `g.wounds` how far each wound is open; `g.act` the blow in progress; `g.ride` and `g.pose` what Dante is doing on him.
+Events (`GuardianEvent.what`) are every `h.cue(...)` in the rules, plus `<ride>-<beat>`, `<act>-tell` and `phase-<name>`.
+
+## Seeing it
+- `node tools/film.mjs arena-nimrod --secs 12 --from 60 --w 640 --port 54xx --out shots/<you>/x.mp4` films the bot through the real game.
+- `node src/render/guardians/preview/shot.mjs nimrod --port 53xx --out shots/<you> 'slam=g.act?.mark==="stuck"' 'tower=g.phase==="babel"&&g.pt>4@60,40,90>0,20,0,55'` photographs any moment, from the play camera or a fixed one (world coordinates; in the arena they equal his frame).

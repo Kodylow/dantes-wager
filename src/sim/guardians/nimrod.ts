@@ -2,7 +2,7 @@ import type { Input, Solid, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import { angDiff, clamp, DT, hdist, lerp, v, yawOf } from '../math.ts';
 import { Being } from './base.ts';
-import type { Host, NimrodSpec } from './types.ts';
+import type { Host, NimrodSpec, Pose } from './types.ts';
 import { box, elbowOf, FLAGS, HANDS, KEPT, N, PUNCHES, RAMP, shoulderOf, side, STRIDE, wristOf, type Frame, type Hand, type Limb, type RideId, type Shaft, type Wound, WOUNDS } from './nimrod/plan.ts';
 
 /** Seconds, metres and wounds. */
@@ -49,6 +49,9 @@ export class Nimrod extends Being<NimrodSpec> {
   shafts: Shaft[] = []; /** How far the tower has risen, 0 to 1; stones of the ramp that have gone, counted from the foot. */ tower = 0; fallen = -8; /** Stones knocked out by his fist. */ holes = new Set<number>(); /** How far the ruin has gone, 0 to 1. */ ruin = 0;
   private lull = 1.5; private n = 0; private volley = 0; private best = 0; private lost = 0; private gone = 0; private told = new Set<string>(); private cycle = 0; private sayRide = -1;
   constructor(s: NimrodSpec) { super(s); this.solids = this.build(); }
+
+  /** `flay-tear`, `strap-cut` and so on (see RIDES); `held` while his fist is shut on Dante. */
+  get pose(): Pose | null { const R = this.ride; if (R) { const B = RIDES[R.id][R.step] ?? RIDES[R.id].at(-1)!; return { id: `${R.id}-${B.cue}`, t: R.t, dur: B.dur, waits: !R.go }; } return this.act?.mark === 'held' ? { id: 'held', t: this.act.t, dur: K.grab.hold, waits: true } : null; }
 
   // --- frames ----
   world(q: V3): V3 { const { p, yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw); return v(p.x + q.x * c + q.z * s, p.y + q.y, p.z - q.x * s + q.z * c); }
