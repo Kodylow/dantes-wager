@@ -6,6 +6,7 @@ import { Corpses, LYING } from '../body/corpses.ts';
 import { gore, PARTS, Severed, SLOPE, type Gore, type Kept } from '../body/sever.ts';
 import { B } from '../body/skel.ts';
 import type { Env } from '../fx/env.ts';
+import type { Edge } from './path.ts';
 import { Blood, STAIN } from './blood.ts';
 import { Quake } from './quake.ts';
 
@@ -99,6 +100,12 @@ export class Carnage {
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
   roar(p: V3, r: number) { this.quake.hit(p, r, (x, z) => this.floor(x, p.y + 0.3, z)); }
 
+  /** Dante's edge this frame, for the plane of a cut: where in a body it is, along the blade, and the way it goes. */ private steel: { p: Vector3; b: Vector3; v: Vector3 } | null = null; private edgeWas: Edge | null = null;
+  /** Told every frame before `update`. Null: no blade in his hand. */
+  blade(e: Edge | null, near: V3 | null) {
+    const o = this.edgeWas; if (e && o) { const b = new Vector3(e[3] - e[0], e[4] - e[1], e[5] - e[2]), l = b.length() || 1, k = near ? Math.min(1, Math.max(0.25, ((near.x - e[0]) * b.x + (near.z - e[2]) * b.z) / (b.x * b.x + b.z * b.z || 1))) : 0.7, at = (q: Edge) => new Vector3(q[0] + (q[3] - q[0]) * k, q[1] + (q[4] - q[1]) * k, q[2] + (q[5] - q[2]) * k), p = at(e), v = p.clone().sub(at(o)); if (v.lengthSq() > 1e-5) this.steel = { p, b: b.divideScalar(l), v }; } else if (!e) this.steel = null;
+    this.edgeWas = e ? [...e] as Edge : null;
+  }
   // --- every frame ------------------------------------------------------------------
   update(sim: Sim, dt: number, flow = dt) {
     this.sim = sim; if (this.sought < 22) this.seek(); const H = this.me?.gore, S = this.blood;
@@ -108,7 +115,7 @@ export class Carnage {
     // The low cut that takes the leg comes before the one that kills.
     const F = sim.player.fin; if (F && (F.id as string) === 'reap' && F.stop >= 1 && this.legged !== F) { this.legged = F; const e = sim.enemies.find(q => q.id === F.foe); if (e) { const y = sim.player.yaw; this.due.push({ e, lost: ['legL'], push: { x: -Math.cos(y) * 3, y: 0.6, z: Math.sin(y) * 3 } }); } }
     for (const c of this.due) {
-      const w = this.worn.get(c.e.id); if (!w) continue; const ice = this.iced(w); for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade)) { if (ice) continue; this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, part === 'half' ? 0.36 : 0.22, c.e.p.y); if (part === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); }
+      const w = this.worn.get(c.e.id); if (!w) continue; const ice = this.iced(w); if (this.steel && c.lost.includes('half')) this.severed.steer(w.mesh, this.steel.p, this.steel.b, this.steel.v); for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade, c.e.still / 60)) { if (ice) continue; this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, part === 'half' ? 0.36 : 0.22, c.e.p.y); if (part === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); }
     } this.due.length = 0;
     const p = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
     for (const o of this.opened) { o.t += flow; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
