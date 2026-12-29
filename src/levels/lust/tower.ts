@@ -19,6 +19,8 @@ export function tower(p: Plan, end: V3) {
   // Second climb, south side: the storm presses you to the wall, so climb between breaths.
   k.slab(X + 6, -2, Z + 15.8, 5, 1.6, 7, { id: 'rungs2', climb: true, ...m }); winds.push({ zone: zone(X + 6, -3, S - 1.5, 7, 9, 6), dir: at(1, 0, 0), strength: 8, period: 4.5, on: 1.7, phase: 0 });
   k.go('climb', X + 6, -2, Z + 14.4); k.go('run', X + 14.2, -2, Z + 14.2); k.go('run', X + 14.2, -2, Z + 7);
+  // Whoever drops from the eastern ledge can climb straight back to it.
+  k.slab(X + 16.2, -2, Z + 7.5, 1.5, 4, 7, { id: 'rungs2b', climb: true, ...m });
   p.check('cp-east', X + 14.2, -2, Z + 11, 2, 3, [{ do: 'hint', text: 'The way is broken. Look outward' }]);
   // The way is walled off: out on the gust to a broken pinnacle, and back on another.
   k.slab(X + 14.4, 4.4, Z + 2.5, 3.4, 2, 12, { id: 'block' }); const L = X + 21;

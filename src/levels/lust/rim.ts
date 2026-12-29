@@ -27,11 +27,12 @@ const go = (p: Plan, mode: RouteMode, v: V3, r?: number) => p.k.go(mode, v.x, v.
 /** 3. The precipice. Wait against stone, leap when it blows. Then the winds oppose, and the lull is the way. */
 export function rim(p: Plan): V3 {
   const { k, triggers, enemies, winds, leaps } = p, r = new Rim(p); let from: V3, c: V3;
-  // Taught safely: a shelf waits below the first gust, and the near bank can be climbed.
+  // Taught safely: whoever misses the first gust lands on a shelf, and the storm throws them up to the far bank.
   r.ledge(12, 9, -23.4, 13, { climb: true }); go(p, 'run', r.along(8)); from = r.edge; r.stone(9);
-  triggers.push({ id: 'storm', zone: zone(AXIS.x, -22, AXIS.z + 62, 9, 4, 6), actions: [{ do: 'cutscene', id: 'lust-storm' }, { do: 'objective', text: 'Reach the tower at the heart of the storm' }, { do: 'hint', text: 'The gap is too wide. Wait for the gust, then leap with it' }] });
+  triggers.push({ id: 'storm', zone: zone(AXIS.x, -22, AXIS.z + 62.5, 22, 4, 7), actions: [{ do: 'cutscene', id: 'lust-storm' }, { do: 'objective', text: 'Reach the tower at the heart of the storm' }, { do: 'hint', text: 'The gap is too wide. Wait for the gust, then leap with it' }] });
   r.gap(9.2); c = r.ledge(9, 7, -24, 13); p.gust(from, r.a, { on: 2.4 }); go(p, 'gust', r.along(2)); p.check('cp-rim1', c.x, c.y, c.z);
-  k.slab((from.x + r.a.x) / 2, -33.6, (from.z + r.a.z) / 2, 12, 12, 4, { id: 'shelf', yaw: Math.atan2(r.dir.x, r.dir.z) });
+  const sx = (from.x + r.a.x) / 2, sz = (from.z + r.a.z) / 2, fx = r.a.x - from.x, fz = r.a.z - from.z, fl = Math.hypot(fx, fz);
+  k.slab(sx, -31.6, sz, 12, 12, 4, { id: 'shelf', yaw: Math.atan2(fx, fz) }); winds.push({ zone: zone(sx + fx * 0.1, -28.2, sz + fz * 0.1, 12, 7, 12), dir: at(fx / fl * 0.12, 1, fz / fl * 0.12), strength: 28, period: 4.5, on: 2.6, phase: 0 });
   from = r.edge; r.stone(7); r.gap(9.6); c = r.ledge(8, 7, -24.6, 12); p.gust(from, r.a); go(p, 'gust', r.along(2)); go(p, 'run', r.along(6)); p.check('cp-rim2', c.x, c.y, c.z);
   // Secret: a harder gust blows straight out over the abyss, to a spire and the queen who wrote desire into law.
   const o = r.outward, sh = at(c.x + o.x * 15.6, -24.6, c.z + o.z * 15.6), spire = at(c.x + o.x * 20.6, 0, c.z + o.z * 20.6), yaw = Math.atan2(o.x, o.z), home = { ...c };

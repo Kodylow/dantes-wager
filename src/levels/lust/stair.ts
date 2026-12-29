@@ -9,8 +9,8 @@ export function stair({ k, leaps, triggers }: Plan) {
   k.slab(-1, -5, -38.5, 6, 6, 8); k.go('run', -1, -5, -39);
   k.stairs(-1, -8.2, -46.3, 'z', 8, 5); k.slab(-1, -8.2, -51.4, 7, 10.2, 5); k.go('run', -1, -8.2, -50);
   k.tower(-1, -8.2, -58.5, 6, 4, 7, { id: 'fallen' }); k.go('climb', -1, -1.2, -58.5);
-  k.slab(2, -5, -68, 6, 7, 10); k.go('run', 2, -5, -68);
-  leaps.push({ zone: zone(2, -4, -70.6, 7, 3, 4), to: at(0, -34, -92) }); k.go('leap', 0, -34, -92);
+  k.slab(2, -5, -68, 6, 7, 10); k.go('run', 2, -5, -66);
+  leaps.push({ zone: zone(2, -4, -70.4, 7, 3, 2.8), to: at(0, -34, -92) }); k.go('leap', 0, -34, -92);
   triggers.push(
     { id: 'start', actions: [{ do: 'objective', text: 'Go down out of the first circle' }, { do: 'hint', text: 'Hold sprint: Dante vaults and leaps for himself' }] },
     { id: 'climb-hint', zone: zone(-1, -7, -52, 6, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Run at the pale stone and keep pushing to climb' }] },

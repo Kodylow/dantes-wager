@@ -22,6 +22,9 @@ describe('lust', () => {
     expect(play(new Sim(stretch(from, [r]), 1), EXPERT, 1, 60).ok, 'with wind').toBe(true);
     expect(play(new Sim(stretch(from, [{ ...r, mode: 'run' }], { winds: [] }), 1), EXPERT, 1, 40).ok, 'without wind').toBe(false);
   });
+  it('throws whoever misses the first gust up to the far bank', () => {
+    const w = lust.solids.find(q => q.id === 'shelf')!, far = gusts[0].r; const r = play(new Sim(stretch({ x: w.c.x, y: w.c.y + w.h.y, z: w.c.z }, [{ ...far, mode: 'run' }]), 1), EXPERT, 1, 60); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBe(0);
+  });
   it('lets a climber reach the secret and dive home', () => {
     const l = lust.leaps.find(q => Math.hypot(q.zone.c.x - SECRET.at.x, q.zone.c.z - SECRET.at.z) < 1)!, a = l.to, b = SECRET.at, dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz), P = (d: number, y: number) => ({ x: a.x + dx / n * d, y, z: a.z + dz / n * d });
     const r = play(new Sim(stretch(a, [{ p: P(15, a.y), mode: 'gust' }, { p: b, mode: 'climb' }]), 1), EXPERT, 1, 60); expect(r.ok, JSON.stringify(r)).toBe(true);
