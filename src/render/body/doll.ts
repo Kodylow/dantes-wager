@@ -12,7 +12,7 @@ export const HEAD: Record<Lost, string> = { head: 'Head', armL: 'LeftArm', armR:
 const rowsTo = (a: Float32Array, i: number, out: Matrix4) => { const o = i * 12; return out.set(a[o]!, a[o + 1]!, a[o + 2]!, a[o + 3]!, a[o + 4]!, a[o + 5]!, a[o + 6]!, a[o + 7]!, a[o + 8]!, a[o + 9]!, a[o + 10]!, a[o + 11]!, 0, 0, 0, 1); };
 
 /** How hard a blow throws one of a few. Among the many he flies; here everybody watches him, and he goes down where he was struck. */
-export const FALL = { most: 14, /** Share of the shove the rules gave him. */ push: 0.3, /** and never more, in metres a second, for one struck on his feet. */ swift: 2, fling: 0.12, topple: 2.2, force: [2.1, 1.1, 6.5], torn: [1.9, 0.9, 5] } as const;
+export const FALL = { most: 14, /** Share of the shove the rules gave him. */ push: 0.3, /** and never more, in metres a second, for one struck on his feet. */ swift: 2, fling: 0.12, /** What his boot does to one who lies in his way, at most as if he went at this speed: he shoves him over and doesn't kick him across the wood. */ boot: 1.4, topple: 2.2, force: [2.1, 1.1, 6.5], torn: [1.9, 0.9, 5] } as const;
 
 /** The fallen of a level without a horde. */
 export class Dolls {
@@ -39,7 +39,7 @@ export class Dolls {
   drop(d: Doll) { this.wreck?.drop(d.handle); this.all = this.all.filter(q => q !== d); }
   /** Before anybody is posed for this picture. */
   update(dt: number) {
-    this.tick++; if (!this.wreck) return; const P = this.sim.player; this.wreck.hero(P.p, P.vel); for (const v of this.sim.level.movers) { const s = this.sim.level.solids.find(q => q.id === v.solid); if (s) this.wreck.mover(s.id, s.c, s.yaw); }
+    this.tick++; if (!this.wreck) return; const P = this.sim.player, sp = Math.hypot(P.vel.x, P.vel.z), k = sp > FALL.boot ? FALL.boot / sp : 1; this.wreck.hero(P.p, { x: P.vel.x * k, y: 0, z: P.vel.z * k }); for (const v of this.sim.level.movers) { const s = this.sim.level.solids.find(q => q.id === v.solid); if (s) this.wreck.mover(s.id, s.c, s.yaw); }
     this.wreck.update(dt); for (const d of this.all) d.age += dt; this.all = this.all.filter(d => this.wreck!.has(d.handle));
   }
   /** Where bone `i` is now, on what is left of him (`part` null) or on what was cut off. What went with the other piece is carried along unmoved, so that no skin is stretched from one to the other. */

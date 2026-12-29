@@ -32,5 +32,9 @@ describe('one of a few, struck dead', () => {
     const a = new Matrix4(), b = new Matrix4(), p = new Vector3(), q = new Vector3(), gap = (D: Dolls, d: Doll, m: string, n: string, part: Lost | null) => p.setFromMatrixPosition(D.bone(d, names.indexOf(m), part, a)).distanceTo(q.setFromMatrixPosition(D.bone(d, names.indexOf(n), part, b)));
     const { D } = await die('left', ['armL', 'half'], (D, d) => { for (const part of [null, 'half', 'armL'] as (Lost | null)[]) for (const [m, n] of [['Spine1', 'Spine2'], ['Hips', 'Chest'], ['LeftShoulder', 'LeftArm']]) { const was = gap({ bone: (d: Doll, i: number, _: unknown, o: Matrix4) => o.fromArray(d.was, i * 16) } as unknown as Dolls, d, m!, n!, null); expect(Math.abs(gap(D, d, m!, n!, part) - was), `${m} to ${n} on ${part ?? 'what is left'}`).toBeLessThan(0.03); } }); D.dispose();
   });
+  test('Dante runs over one who lies in his way, and does not kick him across the wood', async () => {
+    const { D, d } = await die('thrust', []), s = (D as unknown as { sim: Sim }).sim, from = { ...where(D, d, 'Hips') }; let high = 0; for (let t = 0; t < 1.5; t += 1 / 60) { s.player.p = { x: from.x, y: 0, z: from.z + 3 - t * 8 }; s.player.vel = { x: 0, y: 0, z: -8 }; D.update(1 / 60); high = Math.max(high, where(D, d, 'Hips').y, where(D, d, 'Head').y); }
+    const to = where(D, d, 'Hips'), far = Math.hypot(to.x - from.x, to.z - from.z); expect(high).toBeLessThan(0.9); expect(far).toBeLessThan(1.5); D.dispose();
+  });
   test('what is cut off falls beside him, not over the trees', async () => { let high = 0; const { D, d } = await die('up', ['head', 'armR'], (D, d) => { high = Math.max(high, where(D, d, 'Head').y, where(D, d, 'RightHand').y); }); expect(high).toBeLessThan(2.6); const h = where(D, d, 'Head'); expect(Math.hypot(h.x, h.z + 2)).toBeLessThan(5); D.dispose(); });
 });
