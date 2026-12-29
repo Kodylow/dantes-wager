@@ -1,7 +1,7 @@
 """Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
 Not called dis.py, because Python has a module of that name.
 
-Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs> ...
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|flank|hollow> ...
 Each is then packed with gltf-transform (weld, meshopt --level high). himfar.glb is `gltf-transform simplify him.glb himfar.glb --ratio 0.3 --error 0.01`, packed the same way."""
 import bpy, sys, json, math, os
 import numpy as np
@@ -293,6 +293,10 @@ def pit():
     out = 2.6 * (.5 + .5 * fbm(X + warp, Y * .1, Z + warp, .16, 4, True)) + 1.5 * (.5 + .5 * fbm(X + warp, Y * .13, Z, .55, 3, True)) + 1.6 * smooth(.1, .5, fbm(X, Y * 1.7, Z, .09, 3)) + .35 * fbm(X, Y, Z, .9, 3); out = np.where(Y > -1, out * .4, out); v = np.stack([X + ux * out, Y, Z + uz * out], -1).reshape(-1, 3)
     M = len(n0); i = np.arange(M - 1)[:, None]; c = np.arange(W)[None]; f = lambda a, b: ((i + a) * W + (c + b) % W).ravel(); t = np.concatenate([np.stack([f(0, 0), f(0, 1), f(1, 0)], 1), np.stack([f(0, 1), f(1, 1), f(1, 0)], 1)]); n = normals(v, t)
     if (n * v)[:, [0, 2]].sum() > 0: t = t[:, ::-1]; n = -n
+    for i, b in enumerate(L['crust']):   # and the few that somebody can: torn from the crust, with their icicles
+        c, h = np.array(b['c']), np.array(b['h']); g = Grid(c - h - [1.3, 6, 1.3], c + h + 1.3, .22); F = np.full(g.shape, 9., 'f4'); broken(F, g, [(b['c'], b['h'], b['yaw'], 0, 0, False)], .6); q = np.random.default_rng(70 + i).random((12, 4))
+        for e in q: o = c + [(e[0] - .5) * h[0] * 1.7, -h[1] * .7, (e[1] - .5) * h[2] * 1.7]; spike(F, g, o, o - [0, 1.4 + 3.2 * e[2] ** 2, 0], .3 + .5 * e[3], .06, .5)
+        vv, ff = g.skin(F, 200); vv, ff = thin(vv, ff, 5000); nn = normals(vv, ff); sk, _ = rays(vv, nn, ff, 24, 9., .15); cav = cavity(g, F, vv, .7); keep(f'crust{i}', vv, nn, ff, np.stack([sk, np.full(len(vv), .6), np.clip(.5 + cav, 0, 1), np.clip(.5 - cavity(g, F, vv, .35) * 2, 0, 1)], 1))
     sky, sun = rays(v, n, t, 28, 60, .3); o = out; soft = gaussian_filter(o, 3, mode='wrap'); keep('pit', v, n, t, np.stack([np.clip(sky * 1.5, .1, 1), np.full(len(v), .35), np.clip(.2 + (soft - o).ravel() * .5, 0, 1), np.clip(.5 + (soft - o).ravel() * .6, 0, 1)], 1))
 def stone(g, F, vv, ff, name, lamp, step, far=70):
     """Baked for rock: open sky, whether the far lamp of the place reaches it, hollows, edges."""
@@ -353,6 +357,82 @@ def shaft():
         wall = r0 + .3 + flute * (1 - .75 * lip) - rho; door = 8.8 + .6 * cracked(X, Y, Z, .3, 5) - np.hypot(Y + 39.6, Z - 48); door = np.where(X < 112, door, -9); F[i:i + 32] = np.minimum(np.maximum(wall, door), Y + 47.6 + .5 * fbm(X, 0 * Y, Z, .3, 3))
     broken(F, g, [(b['c'], b['h'], b['yaw'], 0, 0, False) for b in L['rock'] if b['c'][0] > 92], .62)
     v, f = g.skin(F, 700); m = v[f].mean(1); f = f[~((m[:, 0] < 102.5) & (m[:, 1] < -30) | (m[:, 1] > 69.5) | (m[:, 1] < -48.5))]; u, f = np.unique(f, return_inverse=True); v, f = thin(v[u], f.reshape(-1, 3), 150000); stone(g, F, v, f, 'shaft', (128, 66, 48), 200, 110)
+def turned(b, c, h, x, y, z, k, wob=0):
+    """Distance to a level's box with its corners rounded by k. Its top and foot stay where the feet expect them."""
+    cs, sn = math.cos(b['yaw']), math.sin(b['yaw']); p, w = x - c[0], z - c[2]; lx, lz = p * cs - w * sn, p * sn + w * cs
+    q = [np.maximum(np.abs(lx) - h[0] + k + wob, 0), np.maximum(np.abs(y - c[1]) - h[1] + k, 0), np.maximum(np.abs(lz) - h[2] + k + wob, 0)]; return np.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2) - k
+def flesh(name, g, d, tris, drop=None, whole=1500):
+    v, f = g.skin(d.astype('f4'), whole)
+    if drop: m = v[f].mean(1); f = f[~drop(m)]; u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3)
+    if len(f) > tris: v, f = thin(v, f, tris)
+    n = normals(v, f); sky, _ = rays(v, n, f, 24, 13., .3); keep(name, v, n, f, np.stack([sky, np.ones(len(v)), .5 + cavity(g, d, v) * .9, np.ones(len(v))], 1))
+def flank():
+    """"From fell to fell descended downward then, between the thick hair and the frozen crust" (34.74-75). His flank, the haunch and the two thighs, with the rolls of matted hide he is climbed by. Hair hangs towards the centre of the earth, so past it, it hangs the other way."""
+    C = -84.; g = Grid((-58, -122, -25), (58, -8, 42), .42); x, y, z = g.x, g.y, g.z; T = np.array(L['trunk']); A, B = np.interp(y, T[:, 0], T[:, 1]), np.interp(y, T[:, 0], T[:, 2]); se = lambda px, pz, a, b, n: ((np.abs(px) / a) ** n + (np.abs(pz) / b) ** n) ** (1 / n)
+    d = np.maximum((se(x, z, A, B, 3.6) - 1) * np.minimum(A, B), (C - 7) - y)
+    P = [(19.5, 4, 0, 20.5, 26), (20, -8, 0, 20.6, 27.6), (21.5, -32, .5, 18.6, 27.4), (24, -48, 2, 15.5, 22)]; Y = np.array([C + q[1] for q in P])[::-1]; at = lambda i: np.interp(y, Y, np.array([q[i] for q in P])[::-1])
+    for s in (-1, 1): d = smin(d, np.maximum((se(x - s * at(0), z - at(2), at(3), at(4), 2.7) - 1) * at(3), y - C - 6), 5)
+    down = np.where(y > C, 1., -1.); pull = 5 * noise(x, y, z, .06); mus = 1.5 * fbm(x + pull, y * .3, z + pull, .085, 3, True)   # long muscle, and hide that has slipped over it in folds
+    fold = 1.1 * np.maximum(0, fbm(x + pull, y + 6 * noise(x, y * 0, z, .05), z, (.05, .15, .05), 3, True) - .25); strand = .5 * fbm(x + pull * .5, y * .09, z + pull * .5, .55, 3, True) * smooth(-.2, .3, noise(x, y * .6, z, .09))
+    near = 1 - .75 * smooth(8, 16, z) * smooth(34, 26, np.abs(y - C)); d = d - .15 - (.3 + .36 * mus + fold + strand) * near;   # held in where people stand close and the camera needs the room
+    R = np.random.default_rng(34); F = d.astype('f4'); axle = None
+    def lock(a, out, l, r):   # a rope of matted hair, that lies on him and curls out at the end
+        s = -1. if a[1] > C else 1.; b = a + np.array([(R.random() - .5) * .5, s * l * .55, (R.random() - .5) * .5]) + out * .15; c = b + np.array([(R.random() - .5) * .7, s * l * .45, (R.random() - .5) * .7]) + out * (.1 + .35 * R.random()); spike(F, g, a, b, r, r * .72, .35); spike(F, g, b, c, r * .72, .1, .25)
+    for b in L['fell']:
+        c, h = np.array(b['c']), b['h']; reach = [max(h[0], h[2]) + 3.5, h[1] + 4, max(h[0], h[2]) + (9 if c[2] > 20 else 3.5)]; sl = tuple(slice(max(0, int((c[k] - reach[k] - g.lo[k]) / g.cell)), max(0, int((c[k] + reach[k] - g.lo[k]) / g.cell) + 2)) for k in range(3)); X, Y2, Z = np.meshgrid(*(g.ax[i][sl[i]] for i in range(3)), indexing='ij')
+        s = 1. if c[1] > C else -1.; under = smooth(.2, -1, (Y2 - c[1]) * s / h[1]); wob = .3 * fbm(X, Y2 * .3, Z, .45, 3) + .28 * fbm(X, Y2 * .1, Z, 1.1, 2, True) + under * .9 * (.4 + .5 * noise(X, Y2, Z, .3)); q = turned(b, c, h, X, Y2, Z, min(.5, h[1] * .6), wob)
+        if b['axle']: axle = b; continue
+        if h[1] > 3: q = q + .45 * fbm(X, Y2 * .12, Z, .8, 3, True)
+        if c[2] > 20: q = smin(q, turned(b, c - [0, -s * .25, 4.], [h[0] - .35, h[1] - .25, h[2] + 4.], X, Y2, Z, .5, wob), .5)   # it grows out of him
+        F[sl] = smin(F[sl], q.astype('f4'), .8)
+        cs, sn = math.cos(b['yaw']), math.sin(b['yaw'])
+        for i in range(int((h[0] + h[2]) * 4.2)):   # fringe under the lip
+            f = i % 4; u = R.random() * 2 - 1; lx, lz = [(u * h[0], h[2]), (u * h[0], -h[2]), (h[0], u * h[2]), (-h[0], u * h[2])][f]; ox, oz = [(0, 1), (0, -1), (1, 0), (-1, 0)][f]; out = np.array([ox * cs + oz * sn, 0, -ox * sn + oz * cs]); p = np.array([c[0] + lx * cs + lz * sn, c[1] + s * (h[1] * (.55 - 1.2 * R.random())), c[2] - lx * sn + lz * cs]) - out * .35; lock(p, out, 1.1 + 2.3 * R.random() ** 1.6, .2 + .2 * R.random())
+    tops = [(np.array(b['c']), b['h']) for b in L['fell'] + L['moving']]
+    for i in range(4200):   # and hair in ropes wherever nobody is climbing
+        t = R.random() * math.pi * 1.2 - .1 * math.pi; yy = -12 - R.random() * 106; a, b = np.interp(yy, T[:, 0], T[:, 1]), np.interp(yy, T[:, 0], T[:, 2]); cl = noise(np.array([math.cos(t) * 40]), np.array([yy]), np.array([math.sin(t) * 40]), .1)[0]
+        if cl < -.16: continue
+        dirn = np.array([math.cos(t), 0, math.sin(t)]); q = 62.; k = None
+        for q in np.arange(60, 14, -.42):   # inwards until his skin
+            p = np.array([dirn[0] * q, yy, dirn[2] * q * .8]); i3 = ((p - g.lo) / g.cell).astype(int)
+            if (i3 < 0).any() or (i3 >= g.shape).any(): continue
+            if F[tuple(i3)] < .1: k = p; break
+        if k is None or any(abs(k[0] - c[0]) < h[0] + 1.6 and abs(k[2] - c[2]) < h[2] + 2 and -3 < (k[1] - c[1]) * (1 if c[1] > C else -1) < 7.5 for c, h in tops): continue
+        out = dirn / np.linalg.norm(dirn); lock(k - out * .1, out, 2.2 + 4.5 * R.random() ** 1.5, .28 + .3 * R.random())
+    F = np.maximum(F, np.maximum(y + 9, -121 - y)); flesh('flank', g, F, 190000, lambda m: (m[:, 2] < -22) | (m[:, 1] > -9.6) | (m[:, 1] < -120.4))
+    for b in L['moving']:   # the rolls that slide, each cut loose from the rest
+        if ':fell:' not in b['id']: continue
+        c, h = np.array(b['c']), np.array(b['h']); g = Grid(c - h - [1.2, 3.6, 1.2], c + h + 1.2, .22); x, y, z = g.x, g.y, g.z; under = smooth(.2, -1, (y - c[1]) / h[1]); F = turned(b, c, h, x, y, z, .5, .3 * fbm(x, y * .3, z, .45, 3) + .28 * fbm(x, y * .1, z, 1.1, 2, True) + under * .9 * (.4 + .5 * noise(x, y, z, .3))).astype('f4')
+        for i in range(26): f = i % 4; u = R.random() * 1.8 - .9; ox, oz = [(0, 1), (0, -1), (1, 0), (-1, 0)][f]; lx, lz = [(u * h[0], h[2]), (u * h[0], -h[2]), (h[0], u * h[2]), (-h[0], u * h[2])][f]; out = np.array([ox, 0, oz]); lock(np.array([c[0] + lx, c[1] + h[1] * (.4 - R.random()), c[2] + lz]) - out * .4, out, 1. + 1.8 * R.random(), .2 + .16 * R.random())
+        flesh('slide' + b['id'].split(':')[2], g, F, 5000, None, 200)
+    c, h = np.array(axle['c']), axle['h']; g = Grid(c - h - 1.4, c + h + 1.4, .2); x, y, z = g.x, g.y, g.z; wob = .25 * fbm(x, y * .3, z, .5, 3) + .25 * fbm(x, y * .1, z, 1.2, 2, True); flesh('axle', g, turned(axle, c, h, x, y, z, .25, wob) + .02 * fbm(x, y, z, .7, 2), 6000)
+def hollow():
+    """The hollow at the centre: its roof, once the world has turned, and what hangs there because it has "nowhere further to fall" (34.110-111)."""
+    C = -84.; g = Grid((-128, -88, -128), (128, -44, 128), .9); F = np.empty(g.shape, 'f4'); T = np.array(L['trunk']); a0, b0 = [float(np.interp(-46, T[:, 0], T[:, i])) + 13.8 for i in (1, 2)]
+    for i in range(0, g.shape[0], 32):
+        X, Y, Z = np.broadcast_arrays(g.x[i:i + 32], g.y, g.z); r = np.hypot(X, Z) + 1e-3; s = (np.abs(X / r / a0) ** 3.6 + np.abs(Z / r / b0) ** 3.6) ** (-1 / 3.6); w = np.clip((r - s) / (118 - s), 0, 1); u = np.clip((Y - C) / 42, 0, 1)
+        top = C + 42 * np.sqrt(np.maximum(0, 1 - w ** 2.5)); wall = s + (118 - s) * np.maximum(0, 1 - u * u) ** .4; dy, dr = top - Y, wall - r; air = np.where((dy > 0) & (dr > 0), dy * dr / np.sqrt(dy * dy + dr * dr + 1e-6), -np.minimum(np.abs(dy), np.abs(dr)))   # metres to the rock, straight up or straight out, whichever is nearer
+        out = 3.2 * (.5 + .5 * cracked(X, Y, Z, .1, 0)) + 2.2 * (.5 + .5 * cracked(X, Y, Z, .23, 4)) + 3 * (.5 + .5 * fbm(X, Y * .6, Z, .05, 3)) + .5 * fbm(X, Y, Z, .5, 3); F[i:i + 32] = air + out - .8
+    R = np.random.default_rng(21)
+    for i in range(150):   # stone teeth, in families
+        fam = i // 5; q = np.random.default_rng(300 + fam).random(2); r = R.random(5); t = q[0] * 6.283 + (r[0] - .5) * .25; w = min(.93, max(.06, .1 + .75 * q[1] + (r[1] - .5) * .14)); ux, uz = math.cos(t), math.sin(t); s = (abs(ux / a0) ** 3.6 + abs(uz / b0) ** 3.6) ** (-1 / 3.6); rr = s + (118 - s) * w; y = C + 42 * math.sqrt(1 - w ** 2.5) + 4; l = 7 + r[2] ** 2 * 13; x, z = ux * rr, uz * rr
+        if any(math.hypot(x - b['c'][0], z - b['c'][2]) < 13 for b in L['rock'] if b['c'][0] < 60 and b['c'][1] < -50): continue
+        spike(F, g, (x, y, z), (x + r[3] - .5, y - 4 - l, z), 1 + l * .09, .15, 1.8)
+    v, f = g.skin(F, 3000); m = v[f].mean(1); f = f[~((m[:, 1] > -46.6) | (m[:, 1] < -87) | (np.hypot(m[:, 0], m[:, 2]) > 126.5))]; u, f = np.unique(f, return_inverse=True); v, f = thin(v[u], f.reshape(-1, 3), 90000); stone(g, F, v, f, 'roof', (8, -72, 52), 300, 120)
+    def island(name, b, tris, moves):
+        c, h = np.array(b['c']), np.array(b['h']); g = Grid(c - h - [1.2, 5.5, 1.2], c + h + 1.2, .22); F = np.full(g.shape, 9., 'f4'); q = np.random.default_rng(int(abs(c[0]) * 7 + abs(c[2]))).random((6, 3))
+        broken(F, g, [(b['c'], b['h'], b['yaw'], 0, 0, False)], .55); x, y, z = g.x, g.y, g.z; foot = c[1] - h[1]
+        for e in q[:4]: o = np.array([c[0] + (e[0] - .5) * h[0] * 1.1, foot + .5, c[2] + (e[1] - .5) * h[2] * 1.1]); F = smin(F, (limb(x, y, z, o, o - [0, 1.6 + 2.8 * e[2], 0], min(h[0], h[2]) * .62, .3) + .9 * cracked(x, y, z, .7, 3) * .5 + .3 * fbm(x, y * .5, z, .8, 3)).astype('f4'), .5)   # torn out of the roof, root and all
+        v, f = g.skin(F, 200); v, f = thin(v, f, tris); n = normals(v, f); sky, _ = rays(v, n, f, 24, 9., .15); cav = cavity(g, F, v, .7); keep(name, v, n, f, np.stack([sky * .8 + .2, np.full(len(v), .8), np.clip(.5 + cav * 1.4, 0, 1), np.clip(.5 - cavity(g, F, v, .35) * 2.4, 0, 1)], 1))
+    k = 0
+    for b in L['rock']:
+        if b['c'][0] < 100 and b['c'][1] + b['h'][1] <= -52: island(f'isle{k}', b, 5000, False); k += 1
+    for b in L['moving']:
+        if b['id'].startswith('b:rock'): island('hung' + b['id'].split(':')[2], b, 5000, True)
+    for i in range(4):   # loose stones, two metres across
+        g = Grid((-1.7,) * 3, (1.7,) * 3, .11); x, y, z = g.x, g.y, g.z; o = i * 13.; q = np.random.default_rng(50 + i).random((5, 3)) - .5; d = np.sqrt(x * x * 1.2 + y * y * 1.5 + z * z) - 1.2
+        for e in np.vstack([q, -q + .1]): n = e / np.linalg.norm(e); d = np.maximum(d, x * n[0] + y * n[1] + z * n[2] - (.62 + .4 * abs(e[0])))
+        d = d + .1 * cracked(x + o, y, z, 1.7, i) + .1 * fbm(x + o, y, z, 1.6, 4); v, f = g.skin(d.astype('f4'), 60); v, f = thin(v, f, 220); n = normals(v, f); keep(f'loose{i}', v, n, f, np.stack([np.full(len(v), .75), np.full(len(v), .7), np.clip(.5 + cavity(g, d, v, .3) * 3, 0, 1), np.clip(.5 - cavity(g, d, v, .2) * 4, 0, 1)], 1))
 def far():
     """The wall of the pit, hung with frozen falls. Never nearer than 260 m."""
     a = np.linspace(0, 2 * np.pi, 361)[:-1]; h = np.linspace(0, 1, 61) ** 1.1; A, H = np.meshgrid(a, h, indexing='ij'); X, Z = np.sin(A), np.cos(A); r = 330 + 60 * fbm(X * 3, 0 * H, Z * 3, 1.0, 3) + 70 * H; y = -8 + 330 * H; px, pz = X * r, Z * r
