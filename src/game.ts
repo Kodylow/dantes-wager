@@ -18,6 +18,7 @@ import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
 import type { DoomKind, DoomPhase } from './sim/arsenal/index.ts';
+import './render/lamps.ts';
 import { BY_FIRE } from './render/arena/place.ts';
 import { SUB } from './render/body/sub.ts';
 import { SHOW } from './render/fight/execution.ts';
