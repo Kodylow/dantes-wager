@@ -1,11 +1,101 @@
-import { RenderPipeline, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { NoToneMapping, RenderPipeline, Vector4, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Sim } from '../sim/sim.ts';
-/** Final image. One pipeline per level. */
+import type { Mood } from '../sim/types.ts';
+import { aoAt, makeAo } from './post/ao.ts';
+import { Feel } from './post/feel.ts';
+import { Grade, luma } from './post/grade.ts';
+import { engrave, hatchPage } from './post/ink.ts';
+import { pass, uniform } from 'three/tsl';
+import { tsl, type N } from './post/nodes.ts';
+import { readQuality, saveQuality, SETTINGS, type Quality } from './post/quality.ts';
+export type { Quality } from './post/quality.ts';
+const { dot, exp, float, Fn, getViewPosition, hash, length, max, min, mix, normalize, pow, screenCoordinate, screenSize, screenUV, smoothstep, sqrt, uniformArray, vec2, vec3, vec4 } = tsl;
+/** Figures kept clean of world-fixed ink: the player and the nearest foes. */
+const BODIES = 6;
+/**
+ * Final image: a Doré engraving inside a cinematic frame. One pipeline per level.
+ * scene -> occlusion -> abyss haze -> bloom -> filmic curve and mood grade -> engraving -> ire and injury -> vignette, grain.
+ * `split` shows the untouched render on the left of that screen fraction, for judging the look: 0 off, 1 all raw. Also `?post=split` and `?post=off`.
+ */
 export class Post {
-  private rp: RenderPipeline;
-  constructor(r: WebGPURenderer, scene: Scene, cam: Camera) { this.rp = new RenderPipeline(r); const c = pass(scene, cam).getTextureNode('output'); this.rp.outputNode = c.add(bloom(c, 0.5, 0.4, 0.85)); }
-  render(_sim: Sim, _dt: number) { this.rp.render(); }
-  dispose() { this.rp.dispose(); }
+  readonly feel: Feel; private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
+  private scene: Scene; private cam: PerspectiveCamera; private q: Quality; private time = 0; private eye: number | null = null;
+  private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: uniform(1), seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), pulse: uniform(0) };
+  constructor(r: WebGPURenderer, scene: Scene, cam: Camera, quality: Quality = readQuality()) {
+    this.scene = scene; this.cam = cam as PerspectiveCamera; this.q = quality; r.toneMapping = NoToneMapping; // the curve is ours, below
+    let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; const p = new URLSearchParams(location.search).get('post'); this.split = p === 'off' ? 1 : p === 'split' ? 0.5 : 0; } catch { /* no DOM */ }
+    this.feel = new Feel(still); this.rp = new RenderPipeline(r); this.build();
+  }
+  get split() { return this.u.split.value; } set split(v: number) { this.u.split.value = v; }
+  /** Strength of the engraved lines, 0 to 1. */
+  get ink() { return this.u.ink.value; } set ink(v: number) { this.u.ink.value = v; }
+  get quality() { return this.q; }
+  /** Rebuilds the pipeline and remembers the choice. */
+  setQuality(q: Quality) { saveQuality(q); if (q === this.q) return; this.q = q; this.free(); this.build(); this.rp.needsUpdate = true; }
+  private build() {
+    const s = SETTINGS[this.q], { u, grade: g, cam } = this, sp = pass(this.scene, cam); sp.setResolutionScale(s.scale); this.parts.push(sp);
+    const colour = sp.getTextureNode('output') as N, depth = sp.getTextureNode('depth') as N;
+    const inv = uniform(cam.projectionMatrixInverse), world = uniform(cam.matrixWorld) as N, projY = uniform(1).onRenderUpdate(() => cam.projectionMatrix.elements[5]) as N, far = uniform(1).onRenderUpdate(() => cam.far) as N, aspect = screenSize.x.div(screenSize.y) as N;
+    const viewAt = (p: N): N => getViewPosition(p, depth.sample(p).r, inv), zAt = (p: N): N => viewAt(p).z.negate();
+    const glow = bloom(colour, 0.22, 0.55, 1.0) as N; glow.smoothWidth.value = 0.6; glow.setResolutionScale(s.bloomScale); this.parts.push(glow);
+    const ao = s.ao ? makeAo(s.ao, viewAt, far, projY, aspect, float(1.1)) : null; if (ao) this.parts.push(ao);
+    const bodies = uniformArray(this.bodies, 'vec4') as N;
+    this.rp.outputNode = Fn(() => {
+      const p = screenUV, px = vec2(1).div(screenSize), raw = colour.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
+      const w = (world.mul(vec4(v, 1))).xyz.toVar(), eye = (world.mul(vec4(0, 0, 0, 1))).xyz, ray = normalize(w.sub(eye)).toVar(), solid = (float(1).sub(smoothstep(far.mul(0.6), far.mul(0.9), dist))).toVar();
+      const body = float(0).toVar();
+      for (let i = 0; i < BODIES; i++) { const b = bodies.element(i), d = w.sub(b.xyz); body.assign(max(body, (float(1).sub(smoothstep(b.w.mul(0.85), b.w, length(d.xz)))).mul(smoothstep(0.03, 0.1, d.y)).mul(float(1).sub(smoothstep(b.w.mul(2.9), b.w.mul(3.1), d.y))).mul(b.w.greaterThan(0).select(1, 0)))); }
+      const c = raw.rgb.max(0).toVar();
+      // Occlusion touches only what is dim: flame and sky keep their light.
+      if (ao) c.mulAssign(mix(1, mix(aoAt(ao, zAt, p, z, px), 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(0.85)));
+      if (s.contour) {
+        // 1/z is linear across any flat face, so its second difference is zero except at an edge. Positive means the world falls away behind.
+        const iz = (q: N): N => float(1).div(zAt(q)), o = px.mul(1.25), sum = iz(p.add(vec2(o.x, 0))).add(iz(p.sub(vec2(o.x, 0)))).add(iz(p.add(vec2(0, o.y)))).add(iz(p.sub(vec2(0, o.y))));
+        const drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = smoothstep(0.012, 0.12, drop).mul(solid).mul(exp(dist.div(-70)));
+        c.addAssign(mix(g.haze.mul(2), g.light.mul(0.05), 0.7).mul(lip).mul(mix(0.6, 0.3, body)).add(c.mul(lip).mul(mix(0.5, 0.25, body))));
+      }
+      // Depth pools below the traveller, so a drop reads as a drop. Capped: a landing must stay visible through it.
+      const sink = smoothstep(3, 45, u.level.sub(w.y)).mul(float(1).sub(exp(dist.mul(g.density).mul(-1.6).sub(dist.mul(0.004))))).mul(solid).mul(0.55);
+      const toward = pow(dot(ray, g.sun).max(0), 10), air = (float(1).sub(exp(dist.mul(g.density).mul(-0.7)))).mul(solid);
+      c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air)); c.addAssign(glow.rgb);
+
+      const y = g.tone(c).toVar(), tone = sqrt(luma(y)).toVar(), r = length((p.sub(0.5)).mul(vec2(1.42, 1.3))).toVar();
+      // The engraving. Ink minus its own average: lines model the shade without darkening it.
+      const pitch = max(3, screenSize.y.mul(0.0044)), least = dist.div(projY).mul(px.y).mul(0.6), cut = mix(engrave(w, least, tone, pitch, s.cross), hatchPage(screenCoordinate.xy, tone, pitch), body).toVar();
+      const amount = u.ink.mul(mix(0.2, mix(mix(0.28, 0.8, smoothstep(0.32, 0.1, tone)), 0.24, body), solid)).mul(mix(1, 0.4, smoothstep(20, 110, dist))).toVar();
+      const line = cut.x.sub(cut.y).mul(amount).toVar(); y.mulAssign(float(1).sub(line));
+      // In true black there is nothing to darken, so the burin lifts light out of it.
+      const pit = smoothstep(0.16, 0.0, tone).mul(solid).toVar(); y.addAssign(g.shadow.mul(0.006).mul(pit).mul(float(1).sub(cut.x)).mul(u.ink)); y.addAssign(g.shadow.mul(0.003).mul(body).mul(smoothstep(0.25, 0.0, tone)));
+
+      const l = () => luma(y);
+      // Sullen: the colour goes out of the world, less so on figures.
+      y.assign(mix(y, vec3(0.93, 1.0, 1.08).mul(l()), u.sullen.mul(mix(0.85, 0.5, body)))); y.mulAssign(float(1).sub(u.sullen.mul(0.1)));
+      // Righteous: ember light catches the cut lines at the rim of the page.
+      const rim = smoothstep(0.42, 1.0, r).toVar(); y.addAssign(vec3(1.0, 0.5, 0.16).mul(u.righteous).mul(rim).mul(float(0.008).add(float(1).sub(cut.x).mul(solid).mul(0.035)).add(l().mul(0.6))));
+      // Wrath: the edges close to red-black. The middle, where the fight is, gains contrast; foes at the edge keep their shape.
+      const shut = smoothstep(0.34, 0.86, r.add(u.pulse.mul(0.03))).mul(u.wrath).mul(mix(1, 0.6, body)).toVar();
+      y.assign(mix(y, vec3(0.62, 0.035, 0.02).mul(l().mul(0.55).add(float(1).sub(cut.x).mul(solid).mul(0.02))), shut)); y.mulAssign(mix(vec3(1), vec3(1.18, 0.95, 0.9), u.wrath.mul(float(1).sub(shut))));
+      // Injury: a red blow from the edges, then a heartbeat while health is low.
+      const wound = u.hurt.mul(0.75).add(u.low.mul(float(0.3).add(u.pulse.mul(0.25)))).clamp(0, 1).mul(smoothstep(0.38, 1.0, r)).toVar();
+      y.assign(mix(y, mix(y, vec3(l()), 0.5), u.low.mul(0.6))); y.assign(mix(y, vec3(0.42, 0.012, 0.01).mul(l().add(0.35)), wound));
+      y.assign(mix(y, vec3(l().mul(0.35)), u.dead.mul(0.85)));
+      y.mulAssign(float(1).sub(smoothstep(0.45, 1.1, r).mul(0.42)));
+      // Grain in roughly perceptual space, which also dithers the long dark gradients.
+      const n = hash(screenCoordinate.x.add(screenCoordinate.y.mul(4099)).add(u.seed)).sub(0.5).mul(mix(0.02, 0.01, tone)); const q = sqrt(y.max(0)).add(n).max(0); y.assign(q.mul(q));
+      return vec4(mix(y, min(raw.rgb, 1), p.x.lessThan(u.split).select(1, 0)), 1);
+    })();
+  }
+  render(sim: Sim, dt: number) {
+    const { u, feel: f, bodies: b } = this, P = sim.player; if (this.mood !== sim.level.mood) this.grade.set(this.mood = sim.level.mood);
+    f.update(sim, dt); for (const k of ['sullen', 'righteous', 'wrath', 'hurt', 'low', 'dead', 'pulse'] as const) u[k].value = f[k];
+    // Haze follows the traveller's height slowly, so a jump does not pump the depths.
+    this.eye = this.eye === null || Math.abs(this.eye - P.p.y) > 60 ? P.p.y : this.eye + (P.p.y - this.eye) * (1 - Math.exp(-dt * 0.8)); u.level.value = this.eye;
+    this.time += dt; u.seed.value = Math.floor(this.time * 24) % 97 * 7919; // grain at 24 fps, like film
+    for (const v of b) v.w = 0;
+    if (!sim.cutscene) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8)); }
+    this.rp.render();
+  }
+  private free() { for (const p of this.parts) p.dispose(); this.parts = []; }
+  dispose() { this.free(); this.rp.dispose(); }
 }
