@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { Bot, EXPERT, NOVICE, type Profile } from '../src/bot/bot.ts';
+import { LEVELS } from '../src/levels/index.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { NO_INPUT, type SimEvent } from '../src/sim/types.ts';
+import { T } from '../src/sim/tuning.ts';
+
+/** The bar Kody set: wading in. These hold the pace of it, not the look. */
+const wade = (who: Profile, seed: number, secs: number) => {
+  const s = new Sim(LEVELS.slaughter, seed), b = new Bot(s, who, seed), log: (SimEvent & { at: number })[] = []; let awake = 0;
+  while (s.time < secs && !s.enemies.every(e => e.state === 'dead')) { while (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) log.push({ ...e, at: s.time }); awake = Math.max(awake, s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant').length); }
+  return { s, log, awake, kills: log.filter(e => e.t === 'kill') };
+};
+const beside = (n = 1) => {
+  const s = new Sim(LEVELS.slaughter, 3); while (s.cutscene) s.endCutscene(); for (let i = 0; i < 40; i++) s.step(NO_INPUT); s.player.p = { x: 0, y: 0, z: 4 }; s.player.yaw = 0;
+  s.enemies.forEach((e, i) => { if (i < n) { e.state = 'chase'; e.p = { x: (i - (n - 1) / 2) * 1.2, y: 0, z: 2.6 - i * 0.2 }; e.yaw = Math.PI; } else e.state = 'dormant'; }); s.fight.token = 99; return s;
+};
+const ticks = (s: Sim, n: number, inp: Partial<typeof NO_INPUT> = {}) => { const out: SimEvent[] = []; for (let i = 0; i < n; i++) out.push(...s.step({ ...NO_INPUT, ...inp })); return out; };
+
+describe('wading in', () => {
+  it('kills about one a second, and the first within three', () => {
+    for (const seed of [1, 2, 3]) { const { kills, awake, s } = wade(EXPERT, seed, 40), rate = kills.length / s.time * 60; expect(kills[0].at).toBeLessThan(3); expect(rate).toBeGreaterThan(45); expect(awake).toBeGreaterThanOrEqual(9); }
+  });
+  it('lets someone new to it do the same', () => { const { kills, s } = wade(NOVICE, 1, 30); expect(kills.length / s.time * 60).toBeGreaterThan(35); });
+  it('does not kill them all the same way', () => { const { kills, log } = wade(EXPERT, 1, 45); expect(new Set(kills.map(k => k.t === 'kill' && k.move)).size).toBeGreaterThanOrEqual(6); expect(kills.filter(k => k.t === 'kill' && k.lost?.length).length / kills.length).toBeGreaterThan(0.4); expect(log.some(e => e.t === 'finish' && e.also)).toBe(true); });
+  it('takes no more than three light blows, and one strong one', () => {
+    const light = beside(); let n = 0; for (let i = 0; i < 150 && light.enemies[0].state !== 'dead'; i++) for (const e of light.step({ ...NO_INPUT, attack: i % 4 === 0 })) if (e.t === 'swing') n++; expect(light.enemies[0].state).toBe('dead'); expect(n).toBeLessThanOrEqual(3);
+    const strong = beside(); ticks(strong, 2, { heavy: true }); ticks(strong, 60); expect(strong.enemies[0].state).toBe('dead');
+  });
+  it('is not stopped by a light blow from one of the many', () => { const s = beside(2); ticks(s, 1, { attack: true }); const hp = s.player.hp; s.hurt(8, s.enemies[1].p, 'blow', s.enemies[1].id, { react: 'flinch', way: 'left', push: 1, stop: 4 }); expect(s.player.hp).toBeLessThan(hp); expect(s.player.state).toBe('attack'); });
+  it('holds a man as a shield, and throws him through his friends', () => {
+    const s = beside(1), e = s.enemies[0]; e.p = { x: 0, y: 0, z: 2.6 }; ticks(s, 20, { hand: true, look: 0 }); expect(s.player.hand?.element).toBe('foe'); expect(e.state).toBe('held'); expect(s.grasp.shield(10)).toBe(true); expect(s.player.hp).toBe(T.hp);
+    const o = s.enemies[1]; o.state = 'chase'; o.p = { x: 0, y: 0, z: -1 }; const log = ticks(s, 90, { look: 0 }); expect(e.state).toBe('dead'); expect(log.some(x => x.t === 'slam' && x.on === 'foe' && x.target === o.id)).toBe(true); expect(o.state).toBe('dead');
+  });
+  it('builds a streak, and loses it by standing still', () => { const { s, log } = wade(EXPERT, 2, 14); expect(log.some(e => e.t === 'streak' && e.tier >= 2)).toBe(true); s.enemies.forEach(e => { if (e.state !== 'dead') e.state = 'dormant'; }); const out = ticks(s, Math.ceil(T.streak.hold * 60) + 60); expect(s.player.streak.n).toBe(0); expect(out.some(e => e.t === 'streak' && e.n === 0)).toBe(true); });
+});

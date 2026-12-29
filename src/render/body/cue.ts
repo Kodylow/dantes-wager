@@ -6,6 +6,7 @@
  *
  *  Names: `<who>/<move>` from moves.ts; `<who>/flinch|stagger|down|death/<side struck>`; `<who>/block|launch|fall|land|getup|getup/face|broken|held|kneel|spared`;
  *  `hero/guard|guardHit|parry|parryL|parryR|hang`; `finish/<finisher>/hero|foe`. Where a set lacks a side it may fall back to `<who>/flinch/front`. */
+import { DOOM } from '../../sim/arsenal/doom.ts';
 import type { Enemy, Player } from '../../sim/sim.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { bodyOf, clipOf, HERO_LIKE } from '../arsenal/standin.ts';
@@ -43,6 +44,8 @@ export class HeroReader {
     if (st === 'attack' && p.act) { const m = heroMove(p.act.id); c = { id: 'hero/' + (HERO_LIKE[p.act.id] ?? p.act.id), t: p.act.t, dur: m.dur, hits: begins(m), gather: p.act.id === 'heavy' ? Math.max(0, Math.min(1, p.act.gather / T.gather2.full)) : 0 }; }
     else if (st === 'finish' && p.fin) { const F = FINISH[p.fin.id]; c = { id: `finish/${p.fin.id}/hero`, t: p.t, dur: F.dur, hits: F.stops.map(s => s.at) }; }
     else if (st === 'hurt') { const w = p.pain, r: React = w?.react ?? 'flinch'; c = { id: `hero/${r === 'flinch' || r === 'turned' ? 'flinch' : r === 'stagger' ? 'stagger' : 'down'}/${w?.side ?? 'front'}`, t: p.t, dur: w?.dur ?? T.hurtDur, hits: NONE }; }
+    // The sword goes up while he calls, and what he called comes down with it.
+    else if (st === 'ask' && p.ask?.id === 'wrath') c = { id: 'hero/gathered', t: p.ask.t < DOOM.at ? p.ask.t / DOOM.at * 0.13 : 0.13 + p.ask.t - DOOM.at, dur: 1.05, hits: [0.14] };
     else if (st === 'ask') c = { id: 'hero/guard', t: p.t, dur: 1, hits: NONE };
     else if (st === 'parry') c = { id: 'hero/parry', t: p.t, dur: T.parryDur, hits: NONE };
     else if (st === 'guard') c = p.sinceGuard < 0.3 ? { id: 'hero/guardHit', t: p.sinceGuard, dur: 0.3, hits: NONE } : { id: 'hero/guard', t: p.t, dur: 1, hits: NONE };
@@ -55,7 +58,7 @@ export class HeroReader {
 export interface Bout { id: FinishId; foe: string; t: number }
 /** A foe's cue. Wounds run on a clock of their own that stops while the body is held at contact. */
 export class FoeReader {
-  private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private act = ''; private how = ''; private tip: Side = 'front'; /** It lies on its face. */ private face = false;
+  private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private act = ''; private how = ''; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false;
   /** Whether a wound came this very frame. */ hit = false; /** Changes hand with every wound, for bodies struck from the front. */ flip = false;
   read(e: Enemy, dt: number, bout: Bout | null): Cue | null {
     const who = bodyOf(e), st = e.state, still = e.still > 0; if (!still) { this.in += dt; this.since += dt; } this.hit = false;
@@ -78,7 +81,7 @@ export class FoeReader {
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);
       case 'broken': return cue(`${who}/broken`, this.in, this.in + e.t);
       // A light cut into a reeling body jars it, and then it goes on reeling the way it was sent.
-      case 'stagger': if (this.in > 0.15 && this.since < 0.3 && e.pain?.react === 'flinch') return cue(`${who}/flinch/${side}`, this.since, 0.3); return cue(`${who}/stagger/${this.tip}`, this.in, this.in + e.t);
+      case 'stagger': if (!this.adds && this.in > 0.15 && this.since < 0.3 && e.pain?.react === 'flinch') return cue(`${who}/flinch/${side}`, this.since, 0.3); return cue(`${who}/stagger/${this.tip}`, this.in, this.in + e.t);
       case 'recover': return e.landed && !e.pain ? cue(`${who}/getup${this.face ? '/face' : ''}`, T.rise - e.t, T.rise) : cue(`${who}/flinch/${side}`, this.in, this.span);
     }
     if (this.since < 0.3 && who !== 'brute' && e.pain?.react === 'turned') return cue(`${who}/block`, this.since, 0.3);
