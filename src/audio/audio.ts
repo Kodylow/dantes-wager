@@ -71,10 +71,12 @@ export class Audio {
     if (!mix.paused && !s.cutscene) { this.body(s, mix, dt); this.others(s, mix, dt); if (this.bank?.recorded) k.fight.update(s); }
     this.screen(s, music, dt); const w = direct(s); mix.air = w.air; if (!s.cutscene && !s.done) music.level(w.score, true);
     if (!s.cutscene) voices.hush(); mix.talk = !!s.cutscene && ctx.currentTime < voices.until; mix.update(dt); if (!mix.paused) beds.update(s, dt);
-    const near = s.enemies.filter(e => e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'), want = Math.min(1, (near.length ? 0.45 + near.length * 0.12 + (near.some(e => e.spawn.kind === 'brute') ? 0.15 : 0) : 0) + (s.strikes.length ? 0.35 : 0) + (s.chases.some(c => c.on) ? 0.75 : 0) + (s.sieges.some(x => x.on) ? 0.3 : 0) + (P.state === 'dive' ? 0.3 : 0) + (near.length && P.hp < 35 ? 0.15 : 0));
+    const tier = P.streak.tier, near = s.enemies.filter(e => e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'), want = Math.min(1, (near.length ? 0.45 + near.length * 0.12 + (near.some(e => e.spawn.kind === 'brute') ? 0.15 : 0) : 0) + (s.strikes.length ? 0.35 : 0) + (s.chases.some(c => c.on) ? 0.75 : 0) + (s.sieges.some(x => x.on) ? 0.3 : 0) + (P.state === 'dive' ? 0.3 : 0) + (near.length && P.hp < 35 ? 0.15 : 0));
+    // Among the many the music does not start at the top. It is let off the leash a step at a time, as he earns it, and holds there while the streak holds.
+    const wade = near.some(e => e.common) ? Math.min(want, [0.56, 0.72, 0.9, 1][tier]) : want, must = P.streak.n ? [0, 0.6, 0.85, 1][tier] : 0;
     // The bell for the round, and the last chord of it.
     if (near.length && !this.fought && !mix.paused && s.time - this.lastDanger > 20 && w.floor < 0.4) { this.lastDanger = s.time; music.sting('danger'); } this.fought = near.length ? Math.max(this.fought, near.length) : this.fought; if (this.fought && !near.length) { if (P.hp > 0 && P.state !== 'dead' && !s.cutscene && w.floor < 0.4 && s.enemies.some(e => e.state === 'dead' && e.t < 1.5)) music.sting('won'); this.fought = 0; }
-    this.intensity += (want - this.intensity) * (1 - Math.exp(-dt * (want > this.intensity ? 2.5 : 0.35))); music.update({ intensity: Math.max(w.floor, this.intensity), wrath: P.wrath > 0, cutscene: !!s.cutscene }, dt);
+    const goal = Math.max(wade, must); this.intensity += (goal - this.intensity) * (1 - Math.exp(-dt * (goal > this.intensity ? 2.5 : 0.35))); music.update({ intensity: Math.max(w.floor, this.intensity), heat: tier, wrath: P.wrath > 0, cutscene: !!s.cutscene }, dt);
   }
 
   /** Something that stood about a fight has burst. */
@@ -110,7 +112,7 @@ export class Audio {
       case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
       case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;
       case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;
-      case 'alert': at('alert', { ref: 8 }); break;
+      case 'alert': if (Math.abs(mix.ctx.currentTime - this.called) < 0.35) break; this.called = mix.ctx.currentTime; at('alert', { ref: 8 }); break;
       case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); break; }
       case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
       case 'strike': at(e.what === 'weight' ? 'collide' : 'strike', { ref: 9, db: Math.min(3, (e.r - 2.5) * 1.2), rate: r * Math.min(1.2, Math.max(0.75, 1.2 - e.r * 0.06)), wet: 1.3 }); break;
@@ -152,11 +154,14 @@ export class Audio {
     for (const m of s.movers) { const v = Math.hypot(m.vel.x, m.vel.y, m.vel.z) > 0.1, was = this.rolling.get(m.id) ?? v; if (was && !v && m.on) mix.play('drum', { p: m.c, ref: 6, rate: 0.6, db: -5 }); this.rolling.set(m.id, v); }
     if (P.hp > 0 && P.hp < 35) { if ((this.heart -= dt) <= 0) { this.heart = 0.62 + P.hp / 90; mix.play('heart', { bus: 'sfx', db: -P.hp / 7, wet: 0 }); } } else this.heart = 0;
   }
+  private feet = 0; private called = -9;
   private others(s: Sim, mix: Mixer, dt: number) {
+    /** A crowd is heard as a crowd: so many feet in a second and no more. */
+    this.feet = Math.min(3, this.feet + dt * 9);
     for (const e of s.enemies) {
       let f = this.foes.get(e.id); if (!f) this.foes.set(e.id, f = { state: e.state, walk: 0 }); const big = e.spawn.kind === 'brute', rate = 0.93 + Math.random() * 0.14;
       if (e.state !== f.state) { if (e.state === 'strike' && e.spawn.kind !== 'archer' && !this.bank?.recorded) mix.play(big ? 'swipe_big' : 'swipe', { p: e.p, ref: 6, rate }); f.state = e.state; }
-      if (e.state === 'dead' || e.state === 'dormant' || !e.speed) continue; f.walk += e.speed * dt; if (f.walk < (big ? 1.5 : 1.15)) continue; f.walk = 0;
+      if (e.state === 'dead' || e.state === 'dormant' || !e.speed) continue; f.walk += e.speed * dt; if (f.walk < (big ? 1.5 : 1.15)) continue; f.walk = 0; if (e.common) { if (this.feet < 1) continue; this.feet--; }
       if (big) { mix.play('land_soft', { p: e.p, ref: 5, db: 3, rate: rate * 0.62 }); mix.play('step_rock', { p: e.p, ref: 5, rate: rate * 0.6 }); } else if (e.spawn.kind === 'hound') { mix.play('step_flesh', { p: e.p, ref: 5, db: 2, rate: rate * 1.5 }); mix.play('step_flesh', { p: e.p, ref: 5, db: -2, rate: rate * 1.7, at: mix.ctx.currentTime + 0.07 }); } else { mix.play('cloth', { p: e.p, ref: 4, db: 4, rate: rate * 0.8 }); mix.play('step_sand', { p: e.p, ref: 4, db: -5, rate: rate * 0.8 }); }
     }
   }

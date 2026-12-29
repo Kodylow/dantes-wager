@@ -116,7 +116,7 @@ export class Hud {
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
-    if (this.wantCard && !scene && s.tick > 3) { this.wantCard = false; this.title(s); t.card = HOLD.card; } this.on(this.card, t.card > 0 && !dead);
+    if (this.wantCard && !scene && s.tick > 3) { this.wantCard = false; this.title(s); t.card = HOLD.card; } if (fight && P.state === 'attack') t.card = Math.min(t.card, 0.3); /* the fight has begun */ this.on(this.card, t.card > 0 && !dead);
     if (s.objective !== this.objective) { this.objective = s.objective; this.text(this.objText, s.objective); if (s.objective) this.say.textContent = `Objective: ${s.objective}`; t.obj = HOLD.objective + Math.max(0, t.card); }
     this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead); this.on(this.saved, t.saved > 0);
 

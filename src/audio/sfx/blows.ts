@@ -1,6 +1,6 @@
 import { executionOf, type ExecutionId } from '../../sim/combat/executions.ts';
 import { FINISH, QUICK, type FinishId } from '../../sim/combat/moves.ts';
-import type { EnemyKind } from '../../sim/types.ts';
+import type { EnemyKind, Lost } from '../../sim/types.ts';
 import type { Clip } from './dsp.ts';
 import type { Recipe } from './foley.ts';
 
@@ -19,6 +19,10 @@ const crack = (c: Clip) => { c.noise({ dur: 0.05, f: [900, 5200], q: 0.9, amp: 0
 /** The weight. Nothing here is heard as a note; it is felt, and on small speakers its harmonics stand in for it. */
 export const WEIGHTS: Record<string, Recipe> = {
   w_crack: { dur: 0.2, db: -20, takes: 4, make: crack },
+  /** Lower than a blow has any business going: for two at once, and for ground that breaks. */
+  b_sub: { dur: 1.1, db: -15, takes: 2, make: c => { c.tone({ dur: 1.05, f: [c.r(84, 92), 29], tau: 0.36, amp: 1.7, curve: 0.45 }); c.tone({ dur: 0.5, f: [150, 58], tau: 0.09, amp: 0.7, curve: 0.3 }); c.drive(1.9); } },
+  /** The drum that counts for him: a skin the size of a door, a long way under the city. */
+  w_drum: { dur: 1.5, db: -17, takes: 3, make: c => { c.tone({ dur: 1.4, f: [c.r(92, 98), 54], tau: 0.3, amp: 1.4, curve: 0.12 }); c.tone({ dur: 0.5, f: [168, 121], tau: 0.09, amp: 0.5, curve: 0.2 }); c.noise({ dur: 0.05, f: 900, q: 0.6, tau: 0.012, amp: 1 }); c.noise({ dur: 0.9, kind: 'lp', f: [300, 90], tau: 0.22, amp: 0.4, rough: 14 }); c.drive(1.3); } },
   b_low: { dur: 0.22, db: -18, takes: 2, make: c => drop(c.r(62, 70), 0.2, 1.3)(c) },
   b_deep: { dur: 0.42, db: -16, takes: 2, make: c => drop(c.r(46, 52), 0.4, 1.4)(c) },
   b_vast: { dur: 0.9, db: -17, takes: 2, make: c => { drop(c.r(36, 40), 0.85, 1.5)(c); c.noise({ at: 0.01, dur: 0.7, kind: 'lp', f: [240, 70], tau: 0.16, amp: 0.6, rough: 22 }); } },
@@ -36,8 +40,7 @@ export function contact(c: Contact, rnd: () => number): Layer[] {
   const w = force(c.dmg), out: Layer[] = [], slow = 1.08 - 0.26 * w, big = c.by === 'brute', under = c.kill ? 0 : (w - 1) * 5 - (c.react === 'turned' ? 2 : 0); // A flick has to leave room above it, or a fight is one long roar.
   const add = (n: string, db: number, o: Partial<Layer> = {}) => out.push({ n, ...o, db: db + under + (rnd() - 0.5) * 2, rate: (o.rate ?? 1) * (0.96 + rnd() * 0.08) });
   if (c.react === 'turned') {
-    // Fire or stone caught on a shield: the knock of the shield, and no blade in it.
-    if (c.arm === 'thrown') { add('t_block', -2 + 4 * w, { rate: 0.8 }); add('t_rattle', -10 + 3 * w, { at: 0.01, rate: 0.9 }); add(low(w * 0.7), -7 + 5 * w); return out; }
+    if (c.arm === 'thrown') { add('t_block', -3 + 4 * w, { rate: 0.8 }); add('t_leather', -8); add(low(w * 0.7), -9 + 5 * w); return out; }
     // Steel stops steel. No flesh in it at all: the ear must know at once that this one did nothing.
     add('t_steel', -2 + 2 * w, { rate: big ? 0.72 : 0.95 }); add('t_iron', -4 + 3 * w, { rate: big ? 0.7 : 0.92 }); add('t_block', -6 + 4 * w, { rate: 0.85 }); add('t_ring', -13 + 3 * w, { rate: 0.9, wet: 1.5 }); add('t_scrape', -15, { at: 0.02, rate: 1.1 }); add(low(w * 0.7), -9 + 5 * w); return out;
   }
@@ -77,6 +80,22 @@ export const layers = (rnd: () => number, f: (add: Add) => void) => { const out:
 export const opened = (on: Who, rnd: () => number) => layers(rnd, add => { add('t_snap', 0, { rate: 0.75 }); add('t_great', IRON.has(on) ? 0 : -3, { rate: IRON.has(on) ? 0.46 : 0.62, wet: 1.8 }); add('t_ring', -10, { rate: 0.6, wet: 2 }); add('t_stone', -10, { at: 0.03, rate: 0.8 }); add('b_vast', 0); });
 /** The hero's own guard gives way: his steel is knocked aside and his arms go with it. */
 export const guardbreak = (rnd: () => number) => layers(rnd, add => { add('t_great', -1, { rate: 0.6, wet: 1.4 }); add('t_steel', -2, { rate: 0.62 }); add('t_punch', -2, { rate: 0.7, dull: 2600 }); add('t_rattle', -7, { at: 0.05, rate: 0.85 }); add('t_scrape', -9, { at: 0.03, rate: 0.75 }); add('b_vast', 0); });
+/** The loudest `n` of them, what comes first before what comes after. In a crowd each death says one thing and gets out of the way of the next. */
+export const thin = (ls: Layer[], n: number) => [...ls].sort((a, b) => (b.db - (b.at ?? 0) * 40) - (a.db - (a.at ?? 0) * 40)).slice(0, n);
+/** What came off, and how: the edge going through, the bone it did not stop at, and what it let out. The wet of it comes a moment behind the blow, in the gap before the next. */
+export const severed = (lost: readonly Lost[], rnd: () => number) => layers(rnd, add => {
+  const half = lost.includes('half'), head = lost.includes('head'); if (!lost.length) { add('t_rip', -3, { rate: 0.95 }); add('t_wet', -5, { at: 0.05, rate: 0.95 }); return; }
+  add('t_meat', half ? 3 : 1, { rate: half ? 0.6 : 0.78 }); add('t_rip', half ? 1 : -1, { rate: half ? 0.7 : 0.9 }); add('t_snap', head ? 1 : -1, { at: 0.004, rate: half ? 0.68 : head ? 1.05 : 0.85 });
+  add('t_wet', half ? 1 : -2, { at: 0.055, rate: half ? 0.62 : 0.8 }); if (half) add('b_vast', -1); if (half || lost.length > 1) add('t_wet', -5, { at: 0.17, rate: 0.7 });
+  // What was cut off comes down somewhere.
+  add('t_fall', -13, { at: 0.42 + rnd() * 0.2, rate: half ? 0.9 : 1.5 });
+});
+/** Two on one stroke. */
+export const twofold = (rnd: () => number) => layers(rnd, add => { add('b_sub', -1.5); add('t_punch', -3, { rate: 0.5 }); });
+/** The ground gives way under the blow, and everyone standing on it knows. */
+export const roar = (rnd: () => number) => [...quake(1, rnd), ...layers(rnd, add => { add('b_sub', 1); add('t_rubble', -3, { at: 0.03, rate: 0.85 }); add('t_rocks', -4, { at: 0.02, rate: 0.7 }); })];
+/** One step deeper in: the drum, struck once more at each. */
+export const step = (tier: number, rnd: () => number) => layers(rnd, add => { for (let k = 0; k < tier; k++) add('w_drum', -7 + tier * 0.3 + k * 0.8, { at: 0.06 + k * 0.17, rate: 1.06 - 0.08 * tier, wet: 1.8 }); if (tier > 2) add('b_sub', -4, { at: 0.06 + 0.17 * (tier - 1) }); });
 /** A foe goes up a ledge after him, or off one. */
 export const spring = (who: Who, up: boolean, rnd: () => number) => layers(rnd, add => { add('t_swish', -9, { rate: 0.6 }); if (who === 'hound') add('t_scrape', -16, { rate: 1.3 }); else { add('t_leather', -7, { rate: 0.85 }); if (up) add('t_block', -12, { at: 0.16, rate: 0.9 }); } add('t_stone', -15, { at: up ? 0.12 : 0, rate: 1.2 }); });
 /** One of them has made up its mind. */
