@@ -7,6 +7,7 @@ import { movesOf } from '../arsenal/keeper.ts';
 import { HORDE } from '../horde/horde.ts';
 import { formOf, SHOTS } from '../rivals/forms.ts';
 import { RIVAL } from '../rivals/rivals.ts';
+import { flying } from '../breeds/breeds.ts';
 import { FOES } from '../arsenal/foes.ts';
 import { sinOf } from '../arsenal/sins.ts';
 import { foeOf } from '../arsenal/index.ts';
@@ -368,7 +369,7 @@ export class Fight {
   /** Who strikes next, and in how many seconds. Known only just before it begins. */
   omen: { id: string; in: number } | null = null;
   private direct() {
-    const s = this.s, P = s.player, R = T.rhythm, melee = s.enemies.filter(e => e.spawn.kind !== 'archer' && LIVE(e) && e.state !== 'idle');
+    const s = this.s, P = s.player, R = T.rhythm, melee = s.enemies.filter(e => e.spawn.kind !== 'archer' && LIVE(e) && e.state !== 'idle' && !flying(e));
     // Ranks: who is in front stays in front, unless someone has come clearly nearer.
     const key = (e: Enemy) => hdist(e.p, P.p) + Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze)) * 0.8 - (e.rank < 2 ? 1.5 : 0) + (helpless(e) ? 6 : 0) + (e.act ? -9 : 0); melee.map(e => [key(e), e] as const).sort((a, b) => a[0] - b[0]).forEach(([, e], i) => { e.rank = i; });
     // Places are handed out by the side each already stands on, so that nobody has to cross in front of anybody.
@@ -416,6 +417,7 @@ export class Fight {
     if (o.poise <= 0) this.shatter(o); else if (o.spawn.kind !== 'brute' && !helpless(o)) { this.cease(o); o.state = 'stagger'; o.t = T.reel.stagger; } if (f && o.spawn.kind !== 'brute') this.drive(o, f, 0.8);
   }
   private aloft(e: Enemy) {
+    this.s.breeds.lift(e); if (flying(e)) return;
     const s = this.s; e.vy -= T.lift.g * DT; e.p.y += e.vy * DT; const g = s.world.ground(e.p.x, e.p.z, e.p.y - e.vy * DT + 0.1, 0.05);
     if (e.state !== 'dead' && (e.p.y < s.level.killY || e.from - e.p.y > T.slam.abyss && e.state === 'fall')) { this.slay(e, 'ledge', e.hp, 'down'); e.hurled = 2; return; }
     if (!g || e.p.y > g.y || e.vy > 0) return; const speed = -e.vy; const fell = e.state === 'fall' ? e.from - g.y : 0; e.p.y = g.y; e.vy = 0; if (e.state === 'dead') { if (Math.hypot(e.push.x, e.push.z) < 1) e.hurled = 0; return; } e.lifted = 0; e.state = 'down'; e.t = T.down; if (e.thrown) { e.trod = []; s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'floor', speed: 12 }); this.slay(e, 'slam', e.hp, 'down', fwd(yawOf(e.push.x, e.push.z)), 1); return; }
@@ -423,9 +425,9 @@ export class Fight {
   }
   /** One tick for every foe. */
   foes() {
-    const s = this.s, P = s.player; s.horde.tick(); this.direct();
+    const s = this.s, P = s.player; s.horde.tick(); this.direct(); s.breeds.direct();
     for (const e of s.enemies) {
-      if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; }
+      if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; } if (s.breeds.tick(e)) continue;
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue; if (e.rival?.friend) { s.rivals.friend(e); continue; }
       const K = T.enemy[e.spawn.kind], d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); e.calm += DT; if (e.calm > T.poise.rest && e.state !== 'broken') { const most = e.rival?.stance ?? K.poise; e.poise = Math.min(most, e.poise + T.poise.back * most * DT); }
       if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle' && e.state !== 'vault') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
@@ -517,7 +519,7 @@ export class Fight {
     if (A.t >= m.dur) { e.act = null; this.regroup(e); }
   }
   /** One hit of a foe's meets the hero, or does not. */
-  private blow(e: Enemy, h: Hit, m: CastMove) {
+  blow(e: Enemy, h: Hit, m: CastMove) {
     const s = this.s, P = s.player, low = e.spawn.kind === 'hound' ? T.hound.low : 1.5, away = Math.abs(angDiff(yawOf(P.p.x - e.p.x, P.p.z - e.p.z), e.yaw)), d = hdist(e.p, P.p);
     if (P.state === 'finish' || Math.abs(e.p.y - P.p.y) >= low || d > h.reach + T.hurtR || d > 0.7 && away > h.arc) return;
     // A wide sweep goes under anyone who has left the ground.

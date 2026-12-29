@@ -1,6 +1,7 @@
 import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Level, Lost, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
 import { World, type Face } from './world.ts';
 import { Guardians } from './guardians/index.ts';
+import { Breeds, type Wing } from './breeds/breeds.ts';
 import { Track, type MoverState } from './movers.ts';
 import { Path } from './path.ts';
 import { Ground } from './elements/ground.ts';
@@ -54,6 +55,7 @@ export interface Player {
   weapon: WeaponId; ask: { id: PowerId | 'wrath'; t: number; let: boolean; kind?: DoomKind; foe?: string | null } | null; lastHit: string | null;
 }
 export interface Enemy {
+  /** What its circle has made of it, if it belongs to one. `up`: the wind has it. */ wing: Wing | null;
   id: string; spawn: EnemySpawn; p: V3; yaw: number; state: EnemyState; t: number; hp: number; seen: number; speed: number; leg: number;
   /** A hound's lunge has already connected. */
   struck: boolean;
@@ -133,7 +135,7 @@ export class Sim {
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
   /** Blows, foes and how they answer. */
-  fight: Fight; horde: Horde; grasp: Grasp; /** Men who come back for him. `rivals.list` outlives the level. */ rivals: Rivals;
+  fight: Fight; /** The foes that belong to one circle. */ breeds: Breeds; horde: Horde; grasp: Grasp; /** Men who come back for him. `rivals.list` outlives the level. */ rivals: Rivals;
   /** Elements, prayers and what clings to bodies. `sim.arsenal.live`, `arsenal.of(id)`, `arsenal.grace`. */
   rites: Rites; /** The arms he has won, what they do at a distance, and the measure of his blows. */ readonly warrior: Warrior;
   get arsenal() { return this.rites.arsenal; }
@@ -151,12 +153,12 @@ export class Sim {
 
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}, rivals: Rival[] = []) {
     this.choices = { ...choices };
-    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
+    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.breeds = new Breeds(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
     this.cp = { p: { ...level.spawn }, yaw: level.yaw };
     this.player = this.freshPlayer();
     this.enemies = [...level.enemies, ...this.rivals.spawns()].map(s => this.freshEnemy(s));
     for (const o of level.solids) { this.solidIds.add(o.id); if (o.off) { this.off.add(o.id); this.hidden.add(o.id); } }
-    for (const o of [...level.movers, ...level.hazards, ...level.surfaces, ...level.colds, ...level.gravities ?? [], ...level.streams ?? []]) if (o.off) this.off.add(o.id);
+    for (const o of [...level.movers, ...level.hazards, ...level.surfaces, ...level.colds, ...level.gravities ?? [], ...level.streams ?? [], ...level.winds]) if (o.off && o.id) this.off.add(o.id);
     for (const o of [...level.sieges, ...level.chases, ...(level.tinder ?? []).filter(t => !t.lit)]) this.off.add(o.id);
     this.siegeGroups = new Set(level.sieges.map(x => x.group));
     for (const m of level.movers) {
@@ -199,7 +201,7 @@ export class Sim {
   }
   freshEnemy(s: EnemySpawn): Enemy {
     const common = (s.rank ?? (T.common.hp[s.kind] ? this.level.foes : 'elite') ?? 'elite') === 'common', hp = common ? T.common.hp[s.kind] ?? 40 : T.enemy[s.kind].hp;
-    return { common, lost: [], blow: null, thrown: false, id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, mercy: 0, spared: false, rival: null, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, vault: null, eye: 0, marooned: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
+    return { wing: Breeds.born(s.breed, s.id), common, lost: [], blow: null, thrown: false, id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, mercy: 0, spared: false, rival: null, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, vault: null, eye: 0, marooned: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
   }
   emit(e: SimEvent) { this.events.push(e); }
   at(t: SimpleEvent) { this.emit({ t, p: { ...this.player.p } }); }
@@ -219,7 +221,7 @@ export class Sim {
     for (const g of this.level.winds) if (inZone(p, g.zone) && this.blowing(g)) { w.x += g.dir.x * g.strength; w.y += g.dir.y * g.strength; w.z += g.dir.z * g.strength; }
     return w;
   }
-  blowing(g: Wind) { return (this.clock + g.phase) % g.period < g.on; }
+  blowing(g: Wind) { return (!g.id || this.isOn(g.id)) && (this.clock + g.phase) % g.period < g.on; }
   /** Is anything with an id (solid, mover, hazard, surface, cold, siege, chase) switched on? */
   isOn(id: string) { return !this.off.has(id); }
   /** May the player use this verb now? False when the story or the cold has taken it. */

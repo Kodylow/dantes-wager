@@ -18,6 +18,7 @@ import { PRAY_ACTS } from './prayers.ts';
 import { AWE_ACTS, DIE_ACTS } from './deaths.ts';
 import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
+import { AIR_ACTS } from './breeds.ts';
 import { GRAPPLE_ACTS } from './grapple.ts';
 import { mapped, takeAt, wayAt, type Act } from './takes.ts';
 import type { Way } from '../../sim/combat/moves.ts';
@@ -35,7 +36,7 @@ const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
 /** What several recordings show between them. */
-const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
+const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...AIR_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
 /** Clips that go somewhere they should not after this moment are held here instead. */
 const LAST: Record<string, number> = { 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
 /** How a body dies: the moment of the recording to show at each moment of the game. A killed man there takes half a second to believe it; here the legs go at once. */
