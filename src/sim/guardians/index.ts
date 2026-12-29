@@ -112,6 +112,16 @@ export class Guardians implements Host {
     for (const g of this.all) { const s = g.spec; if (this.awake.has(g) && !g.won && s.wake && !this.has(s.wake)) { this.cur = g; g.reset(this); this.awake.delete(g); this.flags.delete(`${s.id}.awake`); } }
     for (const f of this.flags) this.sim.fired.add(f);
   }
+  /** An arm or a body that has come down where Dante stands pushes him aside: out by the nearest side that is free and has a floor. */
+  private shove() {
+    const P = this.player, up = T.step + 0.1; if (this.seated || P.move || P.state === 'dead' || P.state === 'climb' || P.state === 'dive' || !this.world.blocked(P.p.x, P.p.y + up, P.p.z, 0.1, 1)) return;
+    let best: V3 | null = null, far = 9;
+    for (const g of this.all) for (const s of g.solids) {
+      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), dx = P.p.x - s.c.x, dz = P.p.z - s.c.z, x = dx * c - dz * n, z = dx * n + dz * c; if (Math.abs(x) > s.h.x + 0.15 || Math.abs(z) > s.h.z + 0.15 || s.c.y + s.h.y < P.p.y + up || s.c.y - s.h.y > P.p.y + up + 1) continue;
+      for (const [a, b] of [[s.h.x + 0.5, z], [-s.h.x - 0.5, z], [x, s.h.z + 0.5], [x, -s.h.z - 0.5]]) { const q = v(s.c.x + a * c + b * n, P.p.y, s.c.z - a * n + b * c), d = hdist(q, P.p), y = this.world.ground(q.x, q.z, P.p.y + 0.5)?.y; if (d < far && y !== undefined && y > P.p.y - 1 && !this.world.blocked(q.x, P.p.y + up, q.z, 0.35, 1)) { best = q; far = d; } }
+    }
+    if (!best) return; const k = Math.min(1, 14 * DT / (far || 1)); P.p.x += (best.x - P.p.x) * k; P.p.z += (best.z - P.p.z) * k;
+  }
   tick(inp: Input) {
     this.events = []; if (!this.all.length) return;
     // Presses during hit-stop or a scene still count as held, so they do not fire late.
@@ -127,6 +137,7 @@ export class Guardians implements Host {
       g.t += DT; const was = g.won; g.tick(this, inp);
       if (g.won && !was) { this.flag(`${s.id}.won`); this.cue('won', this.player.p); }
     }
+    this.shove();
     for (const f of this.falling) { f.t -= DT; if (f.t <= 0) { this.sim.events.push({ t: 'strike', p: f.p, r: f.r }); const P = this.player; if (hdist(f.p, P.p) < f.r && Math.abs(P.p.y - f.p.y) < 2.5) this.hurt(f.dmg, f.p); } }
     this.falling = this.falling.filter(f => f.t > 0);
   }
