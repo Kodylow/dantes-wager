@@ -255,7 +255,7 @@ export class Fight {
     if (!e.blow) e.blow = { x: f?.x ?? 0, z: f?.z ?? 0, force: push, way: 'thrust' }; const his = !this.shot && (move !== 'ledge' || e.thrown || e.last > -9 && e.hp <= 0 && hdist(e.p, P.p) < 14); if (his) this.tally(); e.thrown = false;
     s.rivals.fell(e, move); if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
     if (!this.shot) s.rites.gain(e.common ? 'common' : move === 'finish' ? 'finish' : 'kill');
-    if (move !== 'takedown' && !s.inCombat && !(P.fin && executionOf(P.fin.id)) /* a long one has its own */) s.hitstop = T.stop.last; s.horde.rend(e, move, react, flew); s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: his ? P.streak.n : 0 }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
+    if (move !== 'takedown' && !s.inCombat && !(P.fin && executionOf(P.fin.id)) /* a long one has its own */) s.hitstop = T.stop.last; e.alight = move === 'burn' || (s.arsenal.ails.get(e.id)?.has('burning') ?? false); s.horde.rend(e, move, react, flew); s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: his ? P.streak.n : 0 }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
   }
 
   // --- lock ----------------------------------------------------------------

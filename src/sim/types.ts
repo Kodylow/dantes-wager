@@ -212,7 +212,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React; /** What came off, which way the blade went, and how many he has now killed in one breath. */ lost?: Lost[]; way?: Way; streak?: number }
   /** One of the many goes under water. */ | { t: 'plunge'; by: string }
   /** One of them comes apart altogether. `n`: how many bursts lie between this one and the blow that began it. */ | { t: 'burst'; target: string; n: number }
-  /** Thrown on to a stake, and he stays there. `i`: which of the horde's things. */ | { t: 'spit'; target: string; i: number }
+  /** Thrown on to a stake, and he stays there. `i`: which of the horde's things. */ | { t: 'spit'; target: string; i: number } | /** He went into a brazier, and its fire flies on along `f`. */ { t: 'spill'; target: string; f: { x: number; z: number } }
   /** The killing streak: it grew by a step, or it was lost. */
   /** The one sent from Heaven (9.64-105): the sound before him, his coming, the rod, and his going. */ | { t: 'sent'; cue: SentCue }
   | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' } /* The many: a side of them rushes in; one leaps; some lose heart. */ | { t: 'surge'; n: number } | { t: 'pounce'; by: string; to: V3; secs: number } | { t: 'rout'; by: string }

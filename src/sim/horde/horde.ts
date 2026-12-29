@@ -250,7 +250,7 @@ export class Horde {
     }
     for (const p of s.matter.fires) {
       const x = p.x - e.p.x, z = p.z - e.p.z, l = Math.hypot(x, z) || 1; if (Math.abs(p.y - e.p.y - 1) > 1.6) continue;
-      if (l < S.fire) { s.matter.spill(p, f, 'hero'); s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'wall', speed: sp }); s.fight.slay(e, 'burn', e.hp, 'down', f, sp * 0.3); return true; }
+      if (l < S.fire) { s.matter.spill(p, f, 'hero'); s.emit({ t: 'spill', p: { ...p }, target: e.id, f }); s.emit({ t: 'slam', p: { ...e.p }, target: e.id, on: 'wall', speed: sp }); s.fight.slay(e, 'burn', e.hp, 'down', f, sp * 0.3); return true; }
       if (l < near && (x * f.x + z * f.z) / l > S.cone) { near = l; to = { x: x / l, z: z / l }; }
     }
     if (to) { const x = f.x + (to.x - f.x) * S.pull, z = f.z + (to.z - f.z) * S.pull, l = Math.hypot(x, z) || 1, v = Math.max(sp, S.keep); e.push.x = x / l * v; e.push.z = z / l * v; } return false;

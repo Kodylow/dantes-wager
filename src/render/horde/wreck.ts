@@ -11,7 +11,7 @@ const WORLD = 1, TRUNK = 2, BIT = 4, LIMB = 8, BODY = TRUNK | LIMB, meets = (is:
 const UNFOLD = 60;
 /** Anything that tumbles: a body of eleven parts, or one piece of rubble. */
 interface Heap {
-  handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean; /** In the water. */ wet: boolean; /** Metres a second upward at the last tick. */ vy: number; dense: number; /** What he hangs from. */ post?: RigidBody;
+  handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean; /** In the water. */ wet: boolean; /** Metres a second upward at the last tick. */ vy: number; dense: number; /** What he hangs from. */ post?: RigidBody; /** Seconds his boots have been in it without a break: he kicks a body aside once and then steps over it. */ shoved?: number;
 }
 interface Doll extends Laid {
   joints: (ImpulseJoint | null)[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; /** How he sprawls once he lets go: the same angles. */ sprawl: number[][]; tone: number; loose: boolean;
@@ -150,12 +150,14 @@ export class Wreck implements Tumbler {
   private kick(): void {
     const { p, v } = this.him, s = Math.hypot(v.x, v.z); if (s < 0.4) return; const reach = 0.42, ux = v.x / s, uz = v.z / s;
     this.every(h => {
+      if (h.shoved && Math.hypot(h.c.x - p.x, h.c.z - p.z) > h.r + 1.8) h.shoved = 0; if ((h.shoved ?? 0) > 0.3) return; let met = false;
       if (h.held && Math.hypot(h.c.x - p.x, h.c.z - p.z) > h.r + reach || h.age < 0.12 && !!h.doll) return;
       for (let k = 0; k < h.bodies.length; k++) {
         const i = k * 7, x = h.now[i]! - p.x, y = h.now[i + 1]! - p.y, z = h.now[i + 2]! - p.z, l = Math.hypot(x, z); if (l > reach + (h.doll ? 0.08 : Math.min(h.r * 0.5, 0.3)) || y < -0.3 || y > 1.7 || x * ux + z * uz < -0.15) continue;
         // Out of his way, and along with him: a boot under a body, not a wall.
-        const side = Math.sign(x * -uz + z * ux) || 1, n = { x: ux * 0.75 - uz * side * 0.65, z: uz * 0.75 + ux * side * 0.65 }, want = Math.min(s, 8) * 0.8 + 0.5; this.wake(h); const b = h.bodies[k]!, u = b.linvel(tmpV), have = u.x * n.x + u.z * n.z; if (have < want) { const add = (want - have) * 0.7; b.setLinvel({ x: u.x + n.x * add, y: Math.max(u.y, want * 0.28), z: u.z + n.z * add }, true); }
+        const side = Math.sign(x * -uz + z * ux) || 1, out = h.doll ? 0.96 : 0.65, on = h.doll ? 0.28 : 0.75, n = { x: ux * on - uz * side * out, z: uz * on + ux * side * out }, want = Math.min(s, 8) * 0.8 + 0.5; met = true; this.wake(h); const b = h.bodies[k]!, u = b.linvel(tmpV), have = u.x * n.x + u.z * n.z; if (have < want) { const add = (want - have) * 0.7; b.setLinvel({ x: u.x + n.x * add, y: Math.max(u.y, want * (h.doll ? 0.2 : 0.28)), z: u.z + n.z * add }, true); }
       }
+      if (met) h.shoved = (h.shoved ?? 0) + this.h;
     });
   }
   /** A blast, a wave, a gale: whatever lies within `r` of `p` goes with `v`, and up by `lift`. */

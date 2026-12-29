@@ -68,7 +68,7 @@ export interface Enemy {
   /** How far its sin has been named, 0 to 1. `spared`: let go, not struck down. */
   mercy: number; spared: boolean;
   /** One of the many. What the last blow took off it, and how that blow went: the body falls by it. */
-  common: boolean; lost: Lost[]; /** He hangs on this one of the horde's things. */ spit?: number; blow: { x: number; z: number; force: number; way: Hit['way'] } | null; /** Thrown by his hand and still flying. */ thrown: boolean;
+  common: boolean; lost: Lost[]; /** He hangs on this one of the horde's things. */ spit?: number; /** He was burning when he died, and burns on. */ alight?: boolean; blow: { x: number; z: number; force: number; way: Hit['way'] } | null; /** Thrown by his hand and still flying. */ thrown: boolean;
   /** Who he is, if he has come back for Dante. */ rival: RivalBody | null;
   /** Ticks this body holds still at contact. */
   still: number;

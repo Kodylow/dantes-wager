@@ -70,6 +70,7 @@ export class Fight {
     switch (e.t) {
       // Each one along a chain is a little higher than the last, so that it is heard to run.
       case 'burst': if (this.few('burst', 0.05)) { const k = 1 + e.n * 0.09; this.put([{ n: 't_rip', db: 1, rate: 0.8 * k }, { n: 't_wet', db: 1, rate: 0.7 * k }, { n: 't_bone', db: -2, rate: 0.75 * k, at: 0.02 }, ...(e.n ? [] : [{ n: 'b_deep', db: 0, rate: 0.9 }]), { n: 't_wet', db: -8, rate: 1.15 * k, at: 0.28 }], { p: e.p }, true); } return true;
+      case 'spill': this.put(touch('fire', 'burst', 3, R), { p: e.p }, true); return true;
       case 'spit': this.put([{ n: 't_flesh', db: 2, rate: 0.7 }, { n: 't_snap', db: -1, rate: 0.7 }, { n: 't_wet', db: -1, rate: 0.8, at: 0.05 }], { p: e.p }, true); return true;
       case 'swing': mix.play('cloth', { bus: 'foley' }); if (e.move === 'plunge') this.put(quake(0.45, R)); return true;
       case 'windup': {
