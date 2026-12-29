@@ -44,9 +44,9 @@ function mouths(ticks: Tick[]) {
   const m = matter(), g = new Group(), jaws: Object3D[] = []; g.position.set(0, 84, 5);
   const run = (n: number, x0: number, w: number, y0: number, z0: number, lo: number, hi: number, r: Rand) => { const q: BufferGeometry[] = []; for (let i = 0; i < n; i++) { const x = x0 + (r() - 0.5) * w, l = lo + r() ** 2 * (hi - lo), k = 0.07 + l * 0.013, a = r() * 9; const c = sheet(6, 9, (u, v) => { const t = u * 6.283, e = k * (1 - v) ** 0.7 * (1 + 0.25 * noise(v * 6, a, u * 3)); return [x + Math.cos(t) * e, y0 - v * l, z0 - Math.abs(x) * 0.22 + Math.sin(t) * e]; }, { closed: true }); q.push(c); } return join(q); };
   let seed = 5; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, tears = join([run(5, -5.2, 3, 5.6, 14.6, 2, 11, r), run(5, 5.2, 3, 5.6, 14.6, 2, 11, r)]), drivel = run(11, 0, 8, -12.4, 17.4, 2, 9, r);
-  FACES.forEach((q, i) => { const h = new Group(); h.position.set(...q.at); h.rotation.y = q.yaw; h.scale.setScalar(q.s); h.add(mesh(tears, m.ice, false), mesh(drivel, m.blood, false)); const jaw = new Object3D(); jaw.position.set(0, -8.4, 14.5); h.add(jaw); jaws.push(jaw); g.add(h);
+  FACES.forEach((q, i) => { const h = new Group(); h.position.set(...q.at); h.rotation.y = q.yaw; h.scale.setScalar(q.s); h.add(mesh(tears, m.ice, false), mesh(drivel, m.blood, false)); const jaw = new Object3D(); jaw.position.set(0, -10.6, 15.6); h.add(jaw); jaws.push(jaw); g.add(h);
     // The one in front "plies his legs without"; the others hang and writhe.
-    const hang = i ? 2.75 : -1.25; ticks.push(t => { const k = t * (i ? 0.9 : 2.1) + i * 2; jaw.rotation.set(hang + Math.sin(k) * 0.16, Math.sin(k * 0.7 + 1) * 0.3, Math.sin(k * 1.3) * 0.14); }); });
+    const hang = i ? 2.75 : -0.85; ticks.push(t => { const k = t * (i ? 0.9 : 2.1) + i * 2; jaw.rotation.set(hang + Math.sin(k) * 0.16, Math.sin(k * 0.7 + 1) * 0.3, Math.sin(k * 1.3) * 0.14); }); });
   const y = g.position.y; ticks.push(t => { g.position.y = y + Math.sin(t * 0.55) * 0.25; g.rotation.x = 0.06 + Math.sin(t * 0.32) * 0.02; }); return { g, jaws };
 }
 /** `spread`: his wings, 0 folded to 1 "opened wide apart" (34.72). */

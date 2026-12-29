@@ -185,8 +185,8 @@ def far():
     fl = fl.ravel(); q = gaussian_filter(fl.reshape(360, m), 4).ravel(); keep('far', v, n, f, np.stack([np.clip(.5 + (fl - q) / 30, 0, 1), np.ones(len(v)), np.zeros(len(v)), np.ones(len(v))], 1))
 def dead():
     """"Some prone are lying, others stand erect ... Another, bow-like, face to feet inverts" (34.13-15). Rodin's Adam and a dying Seneca, thinned, folded, and never seen but through ice."""
-    for k, (i, h, foot, bend) in enumerate([('7622f84a', 1.8, .1, 0), ('7622f84a', 1.8, .1, 1.7), ('1b14fe06', 1.7, .1, 0), ('ab11ebff', 1.8, 0, .5)]):
-        v, n, f = scan(i); lo, hi = np.percentile(v, [.1, 99.9], axis=0); v = (v - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * (h / (hi[1] - lo[1])); g = Grid(v.min(0) - .08, v.max(0) + .08, .022); d = field_of(g, v, n, .2); d = np.maximum(d, foot - g.y); vv, ff = g.skin(d); vv, ff = thin(vv, ff, 1000)
+    for k, (i, h, foot, bend) in enumerate([('7622f84a', 1.8, .1, 0), ('7622f84a', 1.8, .1, 1.7), ('1b14fe06', 1.7, .1, 0), ('ab11ebff', 1.8, 0, .5), ('7622f84a', 1.8, .1, 0)]):   # the last is for his mouths, seen from near
+        v, n, f = scan(i); lo, hi = np.percentile(v, [.1, 99.9], axis=0); v = (v - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * (h / (hi[1] - lo[1])); g = Grid(v.min(0) - .08, v.max(0) + .08, .022); d = field_of(g, v, n, .2); d = np.maximum(d, foot - g.y); vv, ff = g.skin(d); vv, ff = thin(vv, ff, 1000 if k < 4 else 9000)
         if bend: a = np.clip((vv[:, 1] - .7) / .5, 0, 1) * bend; y0 = np.minimum(vv[:, 1], .7); u = np.clip(vv[:, 1] - .7, 0, .5); w = np.maximum(vv[:, 1] - 1.2, 0); q = .5 / bend; vv = np.stack([vv[:, 0], y0 + q * np.sin(a) + w * np.cos(a) - vv[:, 2] * np.sin(a), q * (1 - np.cos(a)) + w * np.sin(a) + vv[:, 2] * np.cos(a)], 1)
         vv[:, 1] -= vv[:, 1].mean(); nn = normals(vv, ff); keep(f'dead{k}', vv, nn, ff, np.ones((len(vv), 4)))
 if __name__ == '__main__':

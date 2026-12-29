@@ -56,7 +56,7 @@ function lake(r: Rand, m: Matter, art: Carved) {
   const plain = new Mesh(far, top); plain.receiveShadow = true; plain.renderOrder = 2; g.add(plain, mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(0, -46, 0), m.deep, false));
   // "Some prone are lying, others stand erect, / This with the head, and that one with the soles; / Another, bow-like, face to feet inverts" (34.13-15)
   const near2: { o: Object3D; z: number }[] = [], pale = deadStuff(), FOLD: [number, number, number][] = [[0.1, 0, 0.12], [0.75, 0.15, 0.12], [0.3, 1.25, 0.12], [0.05, 0.05, 0.02]], Q = new Quaternion(), M = new Matrix4(), S = new Vector3(), P = new Vector3();
-  void art.ready.then(() => art.dead.forEach(geo => { for (let z0 = 42; z0 < SHORE - 4; z0 += 58) { const n = 17, im = new InstancedMesh(geo, pale, n); let c = 0; for (let i = 0; i < n; i++) {
+  void art.ready.then(() => art.dead.slice(0, 4).forEach(geo => { for (let z0 = 42; z0 < SHORE - 4; z0 += 58) { const n = 17, im = new InstancedMesh(geo, pale, n); let c = 0; for (let i = 0; i < n; i++) {
     const z = z0 + r() * Math.min(58, SHORE - 4 - z0), x = (r() - 0.5) * (r() < 0.6 ? 36 : 80); if (holes(z)) continue; Q.setFromAxisAngle(P.set(0, 1, 0), r() * 6.28); const way = r(); if (way < 0.5) Q.multiply(new Quaternion().setFromAxisAngle(P.set(1, 0, 0), (r() < 0.5 ? 1 : -1) * (1.3 + r() * 0.4))); else if (way < 0.75) Q.multiply(new Quaternion().setFromAxisAngle(P.set(1, 0, 0.2).normalize(), Math.PI - 0.3 + r() * 0.6));
     const s = 1.05 + r() * 0.3, y = way < 0.5 ? -0.42 - r() ** 1.8 * 1.8 : -1.1 * s - r() ** 2 * 1.4; im.setMatrixAt(c++, M.compose(P.set(x, y, z), Q, S.setScalar(s))); } im.count = c; im.computeBoundingSphere(); near2.push({ o: im, z: z0 + 29 }); g.add(im); } }));
   g.userData.dead = near2;
@@ -142,7 +142,7 @@ function shore(m: Matter, r: Rand) {
 
 /** Virgil, always a little ahead, seen from behind. He is there until you reach him. */
 function guide() {
-  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [34, RIFT, 257, -1], [29, RIFT + 7.6, 249.6, 0.8], [17, 0, 243.6, 0.8], [-9, 0, 241.4, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [31.4, -81.9, 30.6, -0.4], [39, -79.6, 43.4, 0.6], [19.4, -74.4, 60.6, 0.8], [38, -70.6, 74, -0.8], [47, -66.2, 50.8, 0], [43, -57.4, 39.6, 0.5], [31, TOMB.foot, 43.6, 0], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [123.9, MILL.y + 14, 62, 0], [165, TOMB.lip, 40, -1.4]];
+  const at: [number, number, number, number][] = [[4, 2.1, 283, 0], [-14, 0, 263.4, 0.6], [-9, RIFT, 255, -1], [23, RIFT, 250, -1.4], [34, RIFT, 257, -1], [29, RIFT + 7.6, 249.6, 0.8], [17, 0, 243.6, 0.8], [-9, 0, 241.4, 0.3], [5.4, 12, 186.4, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-10.6, -18.8, 24.6, -1.2], [-16, -25.4, 24, 1.4], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [31.4, -81.9, 30.6, -0.4], [39, -79.6, 43.4, 0.6], [19.4, -74.4, 60.6, 0.8], [38, -70.6, 74, -0.8], [47, -66.2, 50.8, 0], [43, -57.4, 39.6, 0.5], [31, TOMB.foot, 43.6, 0], [12, TOMB.foot - 2, 44, 1.2], [-52, TOMB.foot - 2, 20, 0.2], [-38, TOMB.foot - 2, -50, -1.6], [28, TOMB.foot - 2, -49, -1.6], [67, TOMB.foot - 2, 8, 3.1], [94, TOMB.foot, 52, -1.6], [123.9, MILL.y + 14, 62, 0], [165, TOMB.lip, 40, -1.4]];
   return at.map(([x, y, z, yaw]) => { const f = makeFigure('virgil'), o = f.root; f.pose('stand', 0); o.position.set(x, y, z); o.rotation.y = yaw; return o; });
 }
 
@@ -200,7 +200,7 @@ export function world(rand: Rand): Object3D {
   setRents(rents.map(([a, b]) => [armAt(armU(a - 0.004)), armAt(armU(b + 0.004))].map(q => new Vector3(q.p.x, q.p.y, q.p.z)) as [Vector3, Vector3]));
   const m = matter(), root = new Group(), hub = new Group(); hub.position.y = CENTRE; root.add(hub);
   const him = lucifer(rand), st = stones(rand), pt = pit(m, rand), upper = new Group(), cave = new Group(), end = new Group();
-  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[1], pale, false); q.scale.setScalar(4.6); q.position.y = 2.2; j.add(q); } }), pale = deadStuff(); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven); const brook = end.getObjectByName('stream')!;
+  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven); const brook = end.getObjectByName('stream')!;
   const farStone = new Group(); farStone.add(st.b, cave, end);
   root.add(st.axle); hub.add(before(st.a), before(upper), before(pt.ice), before(him.below), before(pt.stone), before(pt.chips), after(farStone));
   // The curtain of matted hair that hangs across the way on, in two halves that draw apart while the world rolls.
@@ -235,7 +235,7 @@ export function world(rand: Rand): Object3D {
     let met = false, hung = false; for (const g of guides) {
       if (shown) { g.visible = false; continue; } const near = g.position.distanceTo(P); if (near < 3.4) g.visible = false;
       if (jump || near > 30 || wasShown || g.position.z > 200) g.visible = near < 75 && near >= 3.4 && !(turn < 0.5 && (g.position.x > 60 || g.position.x > 30 && g.position.y < 0 && g.position.z < 200)) && !passed(P, g.position);
-      if (g.position.z > 200) { if (met || P.z > 303) g.visible = false; met ||= g.visible; } else if (among(P)) { g.visible = !hung && near >= 3.4 && turn > 0.5 && !passed(P, g.position); hung ||= g.visible; }   // on the lake he is one man, and in one place
+      if (g.position.z > 200) { if (met || P.z > 303) g.visible = false; met ||= g.visible; } else if (g.position.z > 40 && g.position.y > -1) { if (met) g.visible = false; met ||= g.visible; } else if (among(P)) { g.visible = !hung && near >= 3.4 && turn > 0.5 && !passed(P, g.position); hung ||= g.visible; }   // on the lake he is one man, and in one place
     }
     const guide1 = him2.root.visible ? him2.root : guides.filter(g => g.visible && (g.position.z > 40 || g.position.y > 20)).sort((a, b) => a.position.distanceTo(P) - b.position.distanceTo(P))[0] ?? null; lit.step(turn < 0.5 && !shown ? guide1 : null, shown?.id === 'dis-behold' && shown.shot === 0 ? { x: -2.2, y: 12.02, z: 187.7 } : null, time, eyeAt);
     wasShown = !!shown;
