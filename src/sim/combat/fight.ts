@@ -5,6 +5,8 @@ import { DT, angDiff, clamp, fwd, hdist, turn, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
 import { movesOf } from '../arsenal/keeper.ts';
 import { HORDE } from '../horde/horde.ts';
+import { FORMS } from '../rivals/forms.ts';
+import { RIVAL } from '../rivals/rivals.ts';
 import { FOES } from '../arsenal/foes.ts';
 import { foeOf } from '../arsenal/index.ts';
 import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
@@ -22,7 +24,7 @@ const ORDER: React[] = ['turned', 'flinch', 'stagger', 'launch', 'down', 'broken
 const atLeast = (a: React, b: React) => ORDER.indexOf(a) >= ORDER.indexOf(b);
 /** Which side of a body at `p` facing `yaw` a blow from `from` meets. */
 export const sideOf = (from: V3, p: V3, yaw: number): Side => { const a = angDiff(yawOf(from.x - p.x, from.z - p.z), yaw); return Math.abs(a) < 0.8 ? 'front' : Math.abs(a) > 2.35 ? 'back' : a > 0 ? 'left' : 'right'; };
-export const LIVE = (e: Enemy) => e.state !== 'dead' && e.state !== 'dormant';
+export const LIVE = (e: Enemy) => e.state !== 'dead' && e.state !== 'dormant' && !e.rival?.friend;
 /** Off its feet or held: it neither acts nor is to be chosen for a turn. */
 const HELPLESS = new Set(['stagger', 'launch', 'down', 'broken', 'kneel', 'held', 'fall', 'dead', 'dormant']);
 export const helpless = (e: Enemy) => HELPLESS.has(e.state);
@@ -96,7 +98,7 @@ export class Fight {
   begin(heavy: boolean, dx: number, dz: number, sprint: boolean) {
     const P = this.s.player, was = P.state === 'attack' && P.act ? heroMove(P.act.id) : null, flow = this.many() > 0, S = P.streak, e = this.target(dx, dz, flow ? T.flow.range + T.streak.range[S.tier] : T.lunge + (sprint ? 1.6 : 0), flow), d = e ? hdist(e.p, P.p) : 0;
     if (P.hand?.element === 'foe' && P.hand.phase === 'hold') { const h = this.foe(P.hand.foe); if (h?.common && !heavy) { P.hand = null; h.state = 'stagger'; h.t = 1; this.finish(h, 'throat'); return; } }
-    if (e && this.finishable(e) && d < T.finish.range) { this.finish(e); return; }
+    if (e && this.finishable(e) && d < T.finish.range) { if (this.s.rivals.denies(e)) return; this.finish(e); return; }
     // From the first step of the streak on, a strong blow takes one of the many apart. So does the last of a chain.
     if (e?.common && S.tier > 0 && !helpless(e) || e?.common && (S.tier > 0 && e.state === 'stagger' || this.plain >= T.quick.every[S.tier] && e.state !== 'held' && e.state !== 'fall')) if ((this.plain >= T.quick.every[S.tier] || heavy ? was?.then?.heavy !== 'wheel' || this.many(3) < 3 : was?.then?.light === 'light4') && d < T.quick.range && e.p.y > this.floor(e) - 0.3) { this.finish(e); return; }
     const R = this.s.rites, arm = (slot: 'light' | 'heavy' | 'dash' | 'turn', plain: HeroMoveId) => R.move(slot, plain) as HeroMoveId; let id: HeroMoveId = heavy ? arm('heavy', 'heavy') : arm('light', 'light1');
@@ -154,12 +156,12 @@ export class Fight {
   private land(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }): number {
     const s = this.s, P = s.player, kind = o.spawn.kind, band = s.level.ire ? s.band : 'calm', am = actOf(o), side = sideOf(P.p, o.p, o.yaw), mighty = h.poise >= T.guard.breaks;
     // It has heard this argument before.
-    const twice = !helpless(o) && !mighty && s.rites.refutes(o, move, P.act?.prev ?? null); P.lastHit = move;
-    const open = !twice && (helpless(o) || o.state === 'idle' || o.state === 'recover' && !o.landed || !!am && o.act!.t >= am.open && !o.landed), front = side === 'front' || o.landed, eased = s.ease <= T.pity.guard;
+    const twice = !helpless(o) && !mighty && s.rites.refutes(o, move, P.act?.prev ?? null); P.lastHit = move; const lost = s.rivals.blind(o);
+    const open = !twice && (lost || helpless(o) || o.state === 'idle' || o.state === 'recover' && !o.landed || !!am && o.act!.t >= am.open && !o.landed), front = side === 'front' || o.landed || s.rivals.sees(o), eased = s.ease <= T.pity.guard; if (s.rivals.through(o, h, open)) return T.ire.whiff; const read = !open && s.rivals.foresaw(o, move);
     const committed = !!o.act && !open && kind !== 'archer', ready = !open && !committed && front && !eased;
     // A hound slips a cut it can see; a heavy blow is too wide to slip.
     if (kind === 'hound' && ready && !mighty) { s.jarred = true; this.drive(o, f, T.guard.slip); if (--o.guard <= 0) this.start(o, 'snap'); return T.ire.whiff; }
-    const guards = kind === 'umbra' ? ['cut', 'pair'] : foeOf(kind)?.guards, turned = twice || !!guards && ready && !mighty, set = committed && !mighty && kind !== 'brute' ? T.guard.armour : 1, hide = kind === 'brute' && !open ? T.brute.hide : set;
+    const guards = kind === 'umbra' ? ['cut', 'pair'] : foeOf(kind)?.guards, turned = twice || read || !!guards && ready && !mighty && !lost, set = committed && !mighty && kind !== 'brute' ? T.guard.armour : 1, hide = kind === 'brute' && !open ? T.brute.hide : set;
     const dmg = Math.min(o.hp, h.dmg * T.band[band] / Math.sqrt(s.ease) * (turned ? T.guard.chip : 1) * hide);
     const blow: Blow = move; o.hp -= dmg; o.seen = 1; o.poise -= h.poise * (turned ? T.guard.poise : 1) * set; o.calm = 0;
     let react: React = turned ? 'turned' : h.react;
@@ -170,13 +172,13 @@ export class Fight {
     else if (o.state === 'launch') react = o.lifted < T.lift.most ? 'launch' : 'down';
     else if (o.state === 'down') react = 'down';
     else if (o.state === 'broken' || o.state === 'kneel') react = 'broken';
-    if (!turned) { const x = s.rites.bit(o, move, (heroMove(move) as ArmsMove).wound, h.react); if (x) { const more = Math.min(o.hp, x.dmg); o.hp -= more; o.poise -= x.poise; if (o.poise <= 0 && o.state !== 'broken' && o.state !== 'kneel') react = 'broken'; } }
+    if (!turned) s.rivals.bitten(o, move); if (!turned) { const x = s.rites.bit(o, move, (heroMove(move) as ArmsMove).wound, h.react); if (x) { const more = Math.min(o.hp, x.dmg); o.hp -= more; o.poise -= x.poise; if (o.poise <= 0 && o.state !== 'broken' && o.state !== 'kneel') react = 'broken'; } }
     this.pain(o, react, side, h.way);
     P.still = h.stop; o.still = h.stop + (atLeast(react, 'stagger') ? 2 : 0);
     if (o.hp <= 0) { this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
     s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act!.n, dmg, react, side, way: h.way, stop: h.stop });
     if (turned) { // The blade jars, the chain breaks, and it will not stand for much more of this.
-      s.jarred = true; this.drive(o, f, T.push.block); if (twice) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
+      s.jarred = true; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
     }
     if (react === 'broken') { if (o.state !== 'broken' && o.state !== 'kneel') this.shatter(o); else this.drive(o, f, 0.2); return T.ire.clean; }
     if (react === 'turned') { if (o.state === 'idle') { o.state = 'chase'; o.t = 0; } return open ? T.ire.clean : T.ire.swing; }
@@ -223,7 +225,7 @@ export class Fight {
     const s = this.s, P = s.player, still = P.state === 'ground' || P.state === 'guard', near = naming && still ? this.kneeling() : null;
     for (const e of s.enemies) if (e.mercy && e !== near && e.state !== 'dead') e.mercy = Math.max(0, e.mercy - DT * 2);
     if (!near) return; P.vel.x = P.vel.z = 0; P.yaw = turn(P.yaw, yawOf(near.p.x - P.p.x, near.p.z - P.p.z), 10 * DT); near.t = Math.max(near.t, 0.5);
-    if ((near.mercy += DT / T.kneel.spare) < 1) return; near.mercy = 1; near.spared = true; near.act = null; near.state = 'dead'; near.t = 0; near.hp = 0; near.push.x = near.push.z = 0; if (P.lock === near.id) P.lock = this.relock(near)?.id ?? null;
+    if ((near.mercy += DT / T.kneel.spare) < 1) return; near.mercy = 1; near.spared = true; s.rivals.spared(near); near.act = null; near.state = 'dead'; near.t = 0; near.hp = 0; near.push.x = near.push.z = 0; if (P.lock === near.id) P.lock = this.relock(near)?.id ?? null;
     s.rites.gain('spare'); s.emit({ t: 'spare', p: { ...near.p }, target: near.id }); if (s.level.ire && P.wrath <= 0) P.ire += (T.ire.parry - P.ire) * 0.7;
   }
   /** Each sin has its answer. `virtue`, once the powers have set it, says whether this was it; the right one opens the foe at a stroke. */
@@ -237,7 +239,7 @@ export class Fight {
   slay(e: Enemy, move: Blow, dmg: number, react: React = 'stagger', f?: { x: number; z: number }, push = 0.6) {
     const s = this.s, P = s.player; this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
     if (!e.blow) e.blow = { x: f?.x ?? 0, z: f?.z ?? 0, force: push, way: 'thrust' }; const his = move !== 'ledge' || e.thrown || e.last > -9 && e.hp <= 0 && hdist(e.p, P.p) < 14; if (his) this.tally(); e.thrown = false;
-    if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
+    s.rivals.fell(e, move); if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
     s.rites.gain(e.common ? 'common' : move === 'finish' ? 'finish' : 'kill');
     if (move !== 'takedown' && !s.inCombat) s.hitstop = T.stop.last; s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: P.streak.n }); if (e.common) s.horde.dread(e.p, HORDE.fear.kill * (e.lost.length ? 1.6 : 1)); s.arsenal.dead(e.id, e.spawn.kind, e.p);
   }
@@ -284,7 +286,7 @@ export class Fight {
 
   // --- the foes --------------------------------------------------------------
   /** Where a melee fighter waits: those who press stand close in front, the rest in a wider ring. */
-  private hold(e: Enemy) { if (e.common && e.spawn.kind !== 'archer') return this.s.horde.hold(e); const k = e.spawn.kind; return (k in FOES ? FOES[k as FoeId].keep : k === 'hound' ? T.hound.hold : k === 'brute' ? 3.6 : e.common ? T.common.ring : 3.2) + (e.common ? e.rank > 5 ? T.ring.back : e.rank > 2 ? 0.7 : 0 : e.rank > 1 ? T.ring.back : 0) - (e.eager ? 1.1 : 0) + Math.max(-0.6, this.heart(e) * 1.6); }
+  private hold(e: Enemy) { if (e.common && e.spawn.kind !== 'archer') return this.s.horde.hold(e); if (e.rival) return FORMS[e.rival.cut].keep; const k = e.spawn.kind; return (k in FOES ? FOES[k as FoeId].keep : k === 'hound' ? T.hound.hold : k === 'brute' ? 3.6 : e.common ? T.common.ring : 3.2) + (e.common ? e.rank > 5 ? T.ring.back : e.rank > 2 ? 0.7 : 0 : e.rank > 1 ? T.ring.back : 0) - (e.eager ? 1.1 : 0) + Math.max(-0.6, this.heart(e) * 1.6); }
   /** What he holds in his hand: 1 it shrinks from it, -1 it is drawn to it. */
   private heart(e: Enemy) { const m = this.s.player.hand ? this.s.rites.minds(e) : null; return m === 'fears' ? 1 : m === 'wants' ? -1 : 0; }
   /** Blows this foe could begin from here. The one it used last comes up less. */
@@ -292,7 +294,7 @@ export class Fight {
     const M = movesOf(e), P = this.s.player, r0 = T.enemy[e.spawn.kind].r, q = fwd(e.yaw), clear = [-r0, r0].every(o => this.s.world.ray({ x: e.p.x + q.z * o, y: e.p.y + T.step + 0.05, z: e.p.z - q.x * o }, { x: P.p.x + q.z * o, y: P.p.y + T.step + 0.05, z: P.p.z - q.x * o }) >= 1), ids = Object.keys(M).filter(k => M[k].weight > 0 && d >= M[k].near && d <= M[k].far && (clear || M[k].near < 3 && d < 3)), w = (k: string) => M[k].weight * (k === e.lastMove ? 0.3 : 1) * (M[k].tell === 'red' && this.s.ease < 1 ? 0.5 : 1); let r = this.s.rand() * ids.reduce((n, k) => n + w(k), 0);
     for (const k of ids) { r -= w(k); if (r <= 0) return k; } return ids[ids.length - 1] ?? null;
   }
-  private near(e: Enemy, of: readonly string[]) { const d = hdist(e.p, this.s.player.p), M = movesOf(e); return of.filter(k => d <= M[k].far)[this.s.rand() < 0.5 ? 0 : 1] ?? of[0]; }
+  private near(e: Enemy, of: readonly string[]) { const d = hdist(e.p, this.s.player.p), M = movesOf(e); if (e.rival) of = [...of.filter(k => M[k]), 'therefore']; return of.filter(k => d <= M[k].far)[this.s.rand() < 0.5 ? 0 : 1] ?? of[0]; }
   start(e: Enemy, id: string) {
     const s = this.s, R = T.rhythm, m = movesOf(e)[id]; e.act = { id, t: 0, n: 0 }; e.lastMove = id; e.eager = false; e.struck = false; e.trod = []; e.state = 'windup'; e.t = m.hits[0]?.from ?? m.casts?.[0]?.at ?? T.archer.loose; e.last = s.time; e.guard = T.guard.hits; e.landed = false; e.taken = 0; s.emit({ t: 'windup', p: { ...e.p }, by: e.id, move: id, tell: m.tell });
     if (e.spawn.kind === 'archer') return; if (e.common) { this.token = (T.common.lull + s.rand() * T.common.vary) * (s.ease < 1 ? 1 / s.ease : 1); return; }
@@ -311,12 +313,12 @@ export class Fight {
     if (near.length > 1) { near[0].place = -0.55; near[1].place = 0.55; } else if (near[0]) near[0].place = clamp(here(near[0]), -0.5, 0.5);
     far.forEach((e, i) => { e.place = i < half ? -1.4 - (half - 1 - i) * gap : 1.4 + (i - half) * gap; }); if (far.length === 1 && here(far[0]) > 0) far[0].place = 1.55;
     this.omen = null; if (P.state === 'finish' || P.state === 'dead') return; if (this.token > R.omen) return; if (this.token < -1) this.phrase = 0;
-    const busy = melee.filter(e => e.act && impact(e) < Infinity); const mob = melee.filter(e => e.common && hdist(e.p, P.p) < 9).length, C = T.common, room = mob ? C.press[Math.min(C.press.length - 1, mob)] : 1; if (busy.length > (mob ? room - 1 : this.phrase > 0 ? 1 : 0)) return;
+    const busy = melee.filter(e => e.act && impact(e) < Infinity); const mob = melee.filter(e => e.common && hdist(e.p, P.p) < 9).length, C = T.common, room = mob ? Math.min(s.rivals.here ? 2 : 9, C.press[Math.min(C.press.length - 1, mob)]) : 1; if (busy.length > (mob ? room - 1 : this.phrase > 0 ? 1 : 0)) return;
     let best: Enemy | null = null, bs = Infinity;
     for (const e of melee) {
-      const d = hdist(e.p, P.p); if (e.state !== 'chase' && e.state !== 'circle' || !s.rites.able(e) || s.horde.flees(e) || Math.abs(e.p.y - P.p.y) >= 1.5 || d > this.hold(e) + (e.spawn.kind === 'brute' ? 7 : 1.6)) continue;
+      const d = hdist(e.p, P.p); if (e.state !== 'chase' && e.state !== 'circle' || !s.rites.able(e) || s.horde.flees(e) || s.rivals.blind(e) || Math.abs(e.p.y - P.p.y) >= 1.5 || d > this.hold(e) + (e.spawn.kind === 'brute' ? 7 : 1.6)) continue;
       if (Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze)) > R.view && this.token > -R.behind) continue;
-      const k = d * 0.3 - Math.min(8, s.time - e.last) + (e.rank > 1 ? 4 : 0) + this.heart(e) * 3; if (k < bs) { bs = k; best = e; }
+      const k = d * 0.3 - Math.min(8, s.time - e.last) + (e.rank > 1 ? 4 : 0) + this.heart(e) * 3 - (e.rival ? RIVAL.first : 0); if (k < bs) { bs = k; best = e; }
     }
     if (!best) return; if (this.token > 0) { this.omen = { id: best.id, in: this.token }; return; } const id = this.pick(best, hdist(best.p, P.p)); if (!id) { best.eager = true; return; }
     const lands = movesOf(best)[id].hits.map(h => h.from); if (busy.some(o => { const m = actOf(o)!; return m.hits.slice(o.act!.n).some(h => lands.some(l => Math.abs(h.from - o.act!.t - l) < (best!.common ? C.apart : R.apart))); })) return;
@@ -360,7 +362,7 @@ export class Fight {
     const s = this.s, P = s.player; s.horde.tick(); this.direct();
     for (const e of s.enemies) {
       if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; }
-      if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue;
+      if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue; if (e.rival?.friend) { s.rivals.friend(e); continue; }
       const K = T.enemy[e.spawn.kind], d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); e.calm += DT; if (e.calm > T.poise.rest && e.state !== 'broken') e.poise = Math.min(K.poise, e.poise + T.poise.back * K.poise * DT);
       if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle' && e.state !== 'vault') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
       this.flung(e); if ((e.state as string) === 'dead') continue; const run = s.matter.current(e.p); if (run && e.state !== 'launch') this.nudge(e, run.x * Math.min(0.6, run.deep) * DT, run.z * Math.min(0.6, run.deep) * DT); e.speed = 0; const pace = s.rites.pace(e), walk = (yaw: number, sp: number) => { sp *= pace; const f = fwd(yaw), r = this.nudge(e, f.x * sp * DT, f.z * sp * DT); if (r !== 'edge') e.speed = sp; return r; };
@@ -420,7 +422,7 @@ export class Fight {
   }
   /** Waiting for its turn: close in, then keep its place around the player. */
   private stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
-    const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; } if (e.common && (d <= 32 || s.level.horde)) { s.horde.stalk(e, d, to, sp, walk); return; }
+    const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.rival && s.rivals.stray(e, d, to, walk)) return; if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; } if (e.common && (d <= 32 || s.level.horde)) { s.horde.stalk(e, d, to, sp, walk); return; }
     // A great swing is seen coming. A ready umbra steps out of it now and then; one that is open cannot.
     const A = P.act; if (e.spawn.kind === 'umbra' && A?.id === 'heavy' && A.foe === e.id && A.gather <= 0 && A.t >= T.shy.at && A.t < T.shy.at + DT && s.ease > T.pity.guard && s.rand() < T.shy.odds) { A.foe = null; this.drive(e, fwd(to + Math.PI), T.shy.back); return; }
     if (!s.sieged(e) && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hold = this.hold(e), hound = e.spawn.kind === 'hound';

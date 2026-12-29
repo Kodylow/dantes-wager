@@ -44,7 +44,7 @@ export class Turners {
   /** Whoever has something to draw from, and best of all stands where he is looking. */
   private next(): Enemy | null {
     const s = this.s, P = s.player.p, U = TURNER, look = fwd(s.gaze); let best: Enemy | null = null, bs = 1.5; for (const e of s.enemies) {
-      if (!LIVE(e) || helpless(e) || e.act || e.spawn.kind !== 'umbra' || e.state !== 'chase' && e.state !== 'circle' || s.horde.flees(e)) continue; const d = hdist(e.p, P); if (d < U.near || d > U.far) continue;
+      if (!LIVE(e) || helpless(e) || e.act || e.spawn.kind !== 'umbra' || e.rival || e.state !== 'chase' && e.state !== 'circle' || s.horde.flees(e)) continue; const d = hdist(e.p, P); if (d < U.near || d > U.far) continue;
       const see = ((e.p.x - P.x) * look.x + (e.p.z - P.z) * look.z) / d; if (see < 0.2) continue; const k = see * 2 + s.rand(); if (k <= bs) continue; const w = this.source(e); if (w === null || s.world.ray({ x: e.p.x, y: e.p.y + 2, z: e.p.z }, { x: P.x, y: P.y + 1.2, z: P.z }) < 0.95) continue; this.from.set(e.id, w); best = e; bs = k;
     } return best;
   }

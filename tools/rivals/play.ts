@@ -1,0 +1,9 @@
+/** node tools/rivals/play.ts [level] [seeds] [secs]: the test players fight on, and everything that passes between Dante and the men who come back for him is printed. */
+import { Bot, EXPERT, NOVICE } from '../../src/bot/bot.ts'; import { LEVELS } from '../../src/levels/index.ts'; import { Sim } from '../../src/sim/sim.ts'; import { nameOf } from '../../src/sim/rivals/words.ts';
+const [level = 'slaughter', seeds = '3', secs = '180', who = 'both'] = process.argv.slice(2);
+for (const [n, pr] of [['expert', EXPERT], ['novice', NOVICE]] as const) if (who === 'both' || who === n) for (let seed = 1; seed <= +seeds; seed++) {
+  const s = new Sim(LEVELS[level]!, seed), b = new Bot(s, pr, seed); let kills = 0, since = 0, hurt = 0, blows: string[] = []; const fights: number[] = []; console.log(`\n== ${n} ${seed}`);
+  while (s.time < +secs && !s.done) { while (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) { if (e.t === 'kill') kills++; if (e.t === 'hurt' && e.by?.startsWith('rival')) hurt += e.dmg ?? 0; if (e.t === 'windup' && e.by?.startsWith('rival')) blows.push(e.move!);
+    if (e.t === 'rival') { const r = s.rivals.list.find(q => q.id === e.rival)!; if (e.phase === 'stand') { since = s.time; hurt = 0; blows = []; } if (e.phase === 'fell' || e.phase === 'final' || e.phase === 'spared') fights.push(s.time - since); console.log(`${s.time.toFixed(1).padStart(6)} k${String(kills).padEnd(4)} ${e.phase.padEnd(10)} ${nameOf(r)} ${r.cut}${r.brand ? '/' + r.brand : ''} d${r.deaths} w${r.wins} ${e.move ?? ''} ${e.words ? '"' + e.words + '"' : ''}${e.phase === 'fell' || e.phase === 'final' ? ` after ${(s.time - since).toFixed(1)}s, hurt him ${hurt.toFixed(0)}, ${blows.join(' ')}` : ''}`); } } }
+  console.log(`kills ${kills}, deaths ${s.deaths}, men ${s.rivals.list.length}, fights ${fights.map(f => f.toFixed(0)).join(' ')}`);
+}
