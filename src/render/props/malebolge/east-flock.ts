@@ -92,7 +92,7 @@ export function flock(): Object3D {
     }
     if (k === 5) { const r = ahead(12.5); return { x: r.x, y: Math.max(PITCH_Y + 1.3, r.y - 6.5 + Math.sin(t * 1.3) * 1.2), z: Math.max(r.z + 8.5, D.zb + 5) + Math.sin(t * 0.9) * 1.5, air: 1, quick: 6, arm: -0.6, yaw: Math.PI / 2 }; }
     if (k < 8) {                                                      // two at your back, who close when you slow
-      const s = k === 6 ? 1 : -1; return { x: cx + 8 - slow * 5.9, y: cy + 3.4 - slow * 2.9 + Math.sin(t * 2 + i) * 0.2, z: Math.max(RIM + 0.8, cz + s * (3 - slow * 1.1)), air: 1, quick: 5, face: { x: cx, z: cz }, arm: -0.6 - slow * (0.6 + 0.4 * Math.sin(t * 6 + i)), lean: slow * 0.2 };
+      const s = k === 6 ? 1 : -1; return { x: cx + 8 - slow * 5.9, y: cy + 3.4 - slow * 2.9 + Math.sin(t * 2 + i) * 0.2, z: Math.max(RIM + 0.8, cz + s * (3.4 - slow * 0.9)), air: 1, quick: 5, face: { x: cx, z: cz }, arm: -0.6 - slow * (0.6 + 0.4 * Math.sin(t * 6 + i)), lean: slow * 0.2 };
     }
     const h = 5.6 + (k - 8) * 1.3, w = Math.sin(t * 0.8 + k * 2.6), sun = level.mood.keyDir, r = ahead(6 + 3 * Math.cos(t * 0.7 + k * 2));     // two between the light and the road, so their wings pass over it
     return { x: r.x + sun.x / sun.y * h, y: r.y + h, z: Math.max(RIM + 1, r.z + sun.z / sun.y * h + w * 3), air: 1, quick: 5, yaw: Math.PI / 2 - w * 0.4, arm: -0.4 };
@@ -132,7 +132,9 @@ export function flock(): Object3D {
         g = { x: s.p.x + dirX * 2.1, y: s.p.y + 4.6 - drop * 4.2, z: s.p.z + side * 1.9, air: 1, face: s.p, quick: 7 + u * 12, arm: u < 0.6 ? 0.9 * u / 0.6 : 0.9 - 2.5 * ((u - 0.6) / 0.4), lean: 0.35 - drop * 0.5 };
         if (s.t >= s.dur || !strikes.includes(s)) { q.strike = null; q.hit = 0.4; }
       } else if (q.hit > 0) { q.hit -= dt; g = { x: q.x, y: q.y, z: q.z, air: 1, yaw: q.yaw, arm: -1.6, lean: -0.15 }; }
-      const far = Math.hypot(g.x - q.x, g.y - q.y, g.z - q.z), snap = fresh || jump && (next !== 'hunt' || far > 45) && !(next === 'escort' && far < 20), k = snap ? 1 : 1 - Math.exp(-dt * (g.quick ?? 3.2));
+      const far = Math.hypot(g.x - q.x, g.y - q.y, g.z - q.z), lost = next === 'hunt' && i > 1 && far > 34, snap = fresh || lost || jump && (next !== 'hunt' || far > 45) && !(next === 'escort' && far < 20), k = snap ? 1 : 1 - Math.exp(-dt * (g.quick ?? 3.2));
+      // Changing places, they climb out and round, never through the runner or the lens.
+      if (next === 'hunt' && i > 1 && !snap && far > 6 && !q.strike) { const c = Math.max(0, 1 - Math.abs(q.x - heroX - 2) / 9), o = q.z < heroZ ? -1 : 1; g.y = Math.max(g.y, sim.player.p.y + 5.2 * c); g.z = Math.max(RIM + 1, g.z + (heroZ + o * 5 - g.z) * c); g.air = 1; }
       const ox = q.x, oy = q.y, oz = q.z; q.x += (g.x - q.x) * k; q.y += (g.y - q.y) * k; q.z += (g.z - q.z) * k;
       if (snap || dt <= 0) { q.vx = q.vy = q.vz = 0; q.air = g.air; } else { const m = 1 - Math.exp(-dt * 8); q.vx += ((q.x - ox) / dt - q.vx) * m; q.vy += ((q.y - oy) / dt - q.vy) * m; q.vz += ((q.z - oz) / dt - q.vz) * m; }
       const sp = Math.hypot(q.vx, q.vz), want = g.yaw ?? (g.face && (sp < 2.2 || g.air > 0.5) ? heading(g.face.x - q.x, g.face.z - q.z) : sp > 0.4 ? heading(q.vx, q.vz) : q.yaw), old = q.yaw;
