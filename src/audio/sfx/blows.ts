@@ -1,3 +1,4 @@
+import { executionOf, type ExecutionId } from '../../sim/combat/executions.ts';
 import { FINISH, QUICK, type FinishId } from '../../sim/combat/moves.ts';
 import type { EnemyKind } from '../../sim/types.ts';
 import type { Clip } from './dsp.ts';
@@ -108,9 +109,13 @@ export function finisher(id: FinishId, on: Who, rnd: () => number): { cues: Cue[
   const grip = (t: number, db = -7) => q(t, add => { add('t_leather', db, { rate: 0.85 }); add('t_flesh', db - 9, { rate: 0.7 }); }), draw = (t: number) => q(t, add => { add('t_scrape', -12, { rate: 0.8, dull: 5000 }); add('t_leather', -13); }), out = (t: number) => q(t, add => { add('t_wet', -5, { rate: 1.05 }); add('t_rip', -11, { rate: 1.25 }); add('t_scrape', -14, { rate: 1.15 }); }), flick = (t: number) => q(t, add => { add('t_swish', -10, { rate: 0.9 }); add('t_leather', -15); });
   const falls = (t: number, v: number, what: 'ground' | 'wall' = 'ground'): Cue => ({ t, ls: crash(on, what, v, rnd).map(l => ({ ...l, db: l.db - 5 })) }), knees = (t: number) => q(t, add => { add('t_fall', -9, { rate: 1.15 }); add('b_low', -9); add('t_rattle', -17); });
   const breath = (t: number, w: number): Cue => ({ t, ls: cry('hero', 'strike', w, rnd) }), hush: Cue = { t: F.kill - 0.15, ls: [], hush: [14, 0.2] };
-  switch (id) {
+  const long = executionOf(id); if (long) { // Any of the long ones, from its own beats, until it has a voice written for it. Each contact is a blow, the death the heaviest.
+    const stops = F.stops.map(s => s.at === F.kill ? end(add => { add('t_flesh', 2, { rate: 0.75 }); add('t_rip', 1, { rate: 0.9 }); add('t_steel', -6, { rate: 0.75 }); add('t_bone', 1, { rate: 0.8 }); }) : cut()), body = long.beats.find(b => b.kind === 'fall')?.at ?? F.dur;
+    return { cues: [...long.beats.flatMap(b => b.kind === 'catch' ? [grip(Math.max(0, b.at - 0.04), -5)] : b.kind === 'crack' ? [q(b.at, add => { add('t_bone', 1, { rate: 0.95 }); add('t_snap', -2); })] : b.kind === 'tear' || b.kind === 'take' ? [draw(b.at)] : b.kind === 'knee' ? [knees(b.at)] : []), sweep(F.kill, 62), hush, breath(F.kill - 0.1, 1), falls(body + 0.2, 7)], stops };
+  }
+  switch (id as Exclude<FinishId, ExecutionId>) {
     // The quick kills: a rush of cloth and steel, a grip or a cut to open him, and the end of him almost at once. Those that take something off crack; those that go through him tear.
-    case 'reap': case 'spit': case 'throat': case 'break': case 'skewer': case 'pass': case 'whirl': case 'hook': case 'pin': { const Q = QUICK[id], crack = Q.lost.length > 0 || id === 'break', first = F.stops[0].at; return { cues: [q(0, add => { add('t_leather', -9); add('t_swish', -13, { rate: 0.6 }); }), sweep(first, 34), { ...hush, t: Math.max(0, F.kill - 0.15) }, breath(Math.max(0, F.kill - 0.08), 0.7), ...(crack ? [] : [out(F.kill + 0.12)]), falls(F.kill + 0.5, 5)],
+    case 'reap': case 'spit': case 'throat': case 'break': case 'skewer': case 'pass': case 'whirl': case 'hook': case 'pin': { const Q = QUICK[id as keyof typeof QUICK], crack = Q.lost.length > 0 || id === 'break', first = F.stops[0].at; return { cues: [q(0, add => { add('t_leather', -9); add('t_swish', -13, { rate: 0.6 }); }), sweep(first, 34), { ...hush, t: Math.max(0, F.kill - 0.15) }, breath(Math.max(0, F.kill - 0.08), 0.7), ...(crack ? [] : [out(F.kill + 0.12)]), falls(F.kill + 0.5, 5)],
       stops: F.stops.map((_, i) => i < F.stops.length - 1 ? cut() : crack ? end(add => { add('t_flesh', 1, { rate: 0.78 }); add('t_rip', 0, { rate: 0.95 }); add('t_bone', 1, { rate: 0.85 }); }) : thrust()) }; }
     // Across the hood; a hand on the shoulder; the blade in, and out.
     case 'front1': return { cues: [grip(0.02, -12), sweep(0.35, 34), grip(0.6), draw(0.8), hush, breath(0.98, 1), out(1.3), flick(1.44), falls(1.82, 6)], stops: [cut(), thrust()] };

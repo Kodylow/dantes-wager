@@ -33,7 +33,7 @@ export const T = {
   parryPoise: 42, edge: 0.9,
   /** Poise comes back this long after the last blow, at this share a second. */
   poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
-  finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35 },
+  finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35, /** Seconds after the death from which he may break off a long one. */ leave: 0.5 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** How far down a foe on the hunt will step. */
   stepDown: 1.3,

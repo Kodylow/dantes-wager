@@ -348,7 +348,7 @@ export class Sim {
       case 'dive': return this.diving();
       case 'climb': return this.climbing(inp, dx, dz);
       case 'fly': return this.flight.step(inp, dx, dz, b => this.take(b));
-      case 'finish': this.fight.finishing(); if (!this.fight.freed || (P.state as PlayerState) !== 'finish') return; if (!this.buf.attack && !this.buf.heavy && !this.buf.dodge) return; P.fin = null; this.set('ground'); break;
+      case 'finish': this.fight.finishing(); if (!this.fight.freed || (P.state as PlayerState) !== 'finish') return; if (!this.buf.attack && !this.buf.heavy && !this.buf.dodge) return; this.fight.leave(); this.set('ground'); break;
       case 'ask': this.rites.asking(); break;
       case 'dodge': if (P.t >= T.dodgeDur) this.set('ground'); P.sinceDodge = 0; break;
       case 'parry': if (inp.parry && P.t >= this.parryWindow + 0.05) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('guard'); } else if (P.t >= T.parryDur) { this.stale = this.sure > 0 ? 0 : T.parryRest; this.set('ground'); } break;

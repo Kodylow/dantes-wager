@@ -21,6 +21,7 @@ export class Show {
   tools: Tools | null = null; /** What is sharp, for the image, or null. */ focus: { dist: number; amount: number } | null = null; private now: Now | null = null; private left: Now[] = []; private a = new Vector3(); private b = new Vector3();
   get on() { return !!this.now && !this.now.over; } /** By how much each bind missed, for whoever writes the keys. */ get miss() { return this.now?.bind.miss ?? []; } get second() { return this.now?.t ?? 0; }
   private of(sim: Sim) { const X = sim.player.fin; return X ? executionOf(X.id) : null; }
+  rows(sim: Sim) { return !!this.of(sim); }
   /** Whether what happens to this foe is told here and not by the common finisher. */
   owns(sim: Sim, id: string) { return !!this.of(sim) && sim.player.fin!.foe === id; }
   /** Which way what is struck off should fly, in the world. */
