@@ -4,6 +4,8 @@ import { Guardians } from './guardians/index.ts';
 import { Track, type MoverState } from './movers.ts';
 import { Path } from './path.ts';
 import { Ground } from './elements/ground.ts';
+import { Hand } from './elements/hand.ts';
+import { Matter, type MatterEvent } from './elements/matter.ts';
 export type { MoverState } from './movers.ts';
 import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
@@ -43,7 +45,7 @@ export interface SiegeState { id: string; siege: Siege; on: boolean; t: number; 
 export interface ChaseState { id: string; chase: Chase; on: boolean; s: number; u: number; p: V3; yaw: number; path: Path }
 interface Snap {
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
-  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>;
+  woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>;
 }
 export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what'] }
 type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact';
@@ -77,6 +79,8 @@ export class Sim {
   struggle = 0;
   /** Ground that catches fire: `level.tinder`. Powers may `ignite` and `douse` it. */
   ground: Ground;
+  /** Loose fire, water, ice, stone and steam, and the hand that takes hold of them. */
+  matter: Matter; hand: Hand;
   readonly flight: Flight;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
@@ -104,6 +108,8 @@ export class Sim {
       this.movers.push(st); this.tracks.set(m.solid, { track, m: st }); this.world.place(m.solid, c);
     }
     this.ground = new Ground(level.tinder, seed);
+    this.matter = new Matter({ world: this.world, ground: this.ground, windAt: p => this.windAt(p), cold: p => level.colds.some(z => this.isOn(z.id) && inZone(p, z.zone) && !z.warm.some(w => inZone(p, w))), marks: () => { const P = this.player, safe = P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo; return [{ id: 'hero', p: P.p, r: T.radius, h: T.height, safe }, ...this.live().map(e => ({ id: e.id, p: e.p, r: T.enemy[e.spawn.kind].r, h: T.height }))]; } }, level.springs, seed);
+    this.hand = new Hand(this.matter);
     this.hazards = level.hazards.map(h => ({ id: h.id, hazard: h, phase: 'rest', left: 0 })); this.burn(false);
     this.sieges = level.sieges.map(x => ({ id: x.id, siege: x, on: false, t: 0, wave: 0, next: 0 }));
     this.chases = level.chases.map(x => { const path = new Path(x.path); return { id: x.id, chase: x, on: false, s: 0, u: 0, p: { ...x.path[0] }, yaw: path.yaw(0), path }; });
@@ -113,7 +119,7 @@ export class Sim {
   private save(p: V3, yaw: number): Snap {
     return {
       p: { ...p }, yaw, clock: this.clock, fired: new Set(this.fired), seen: new Set(this.seenScenes), armed: new Map(this.armed), off: new Set(this.off), strikes: new Map(this.strikeOn),
-      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]), ground: this.ground.save(),
+      woken: new Set(this.woken), taken: new Set(this.taken), objective: this.objective, movers: this.movers.map(m => [m.clock, m.travel]), sieges: this.sieges.map(x => [x.t, x.wave]), ground: this.ground.save(), matter: this.matter.save(),
     };
   }
   private freshPlayer(): Player {
@@ -180,6 +186,7 @@ export class Sim {
     if (P.state === 'dead') { if (P.t > 1.6) this.respawn(); return this.events; }
     this.moveSolids(); if ((P.state as PlayerState) === 'dead') return this.events;
     if (this.level.winds.length) { const w = this.windAt(P.p); if (w.x || w.z) this.lastGust = { w, t: this.time }; }
+    if (this.level.springs || this.matter.bodies.length) this.handle(inp);
     this.movePlayer(inp);
     this.terrain();
     this.anger();
@@ -759,7 +766,7 @@ export class Sim {
     });
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
-    this.ground.load(s.ground); this.burn(false); this.at('respawn');
+    this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');
   }
   /** Checkpoints are taken only on firm, safe ground, so a respawn can never loop. */
   private settle() {
@@ -768,6 +775,20 @@ export class Sim {
     this.cpWanted = false; this.struggle = Math.max(0, this.struggle - 1); this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.at('checkpoint');
   }
 
+  // --- the elements in hand -------------------------------------------------
+  private handle(inp: Input) {
+    const P = this.player, M = this.matter, held = !!M.held('hero'), free = P.state === 'ground' || P.state === 'air' || P.state === 'attack' || P.state === 'parry';
+    if (free) { const light = held && this.take('attack'), parry = held && this.buf.parry > 0; this.hand.step({ hand: !!inp.hand, light, heavy: held && !!inp.heavy, parry, look: this.gaze, wrath: P.wrath > 0 }, P.p, P.yaw, this.live()); if ((light || !!inp.hand && held) && P.state === 'ground') P.yaw = turn(P.yaw, this.gaze, 9 * DT); } else M.carry('hero', P.p, P.yaw);
+    M.step(P.state === 'dead' ? undefined : P.p);
+    for (const m of M.drain()) { this.emit({ t: 'matter', p: { ...m.p }, m }); if (m.t === 'hit') this.touched(m); }
+  }
+  /** A loose piece has reached a body. Fire burns, stone and ice bruise, water only shoves. */
+  private touched(m: MatterEvent & { t: 'hit' }) {
+    const E = T.matter, dmg = E.dmg[m.kind] * (m.lingers ? E.linger : 0.5 + m.mass * 0.5);
+    if (m.target === 'hero') { const P = this.player; if (m.kind === 'water' || m.lingers) { P.hp -= dmg; P.sinceHurt = 0; if (dmg) this.at('burn'); if (P.hp <= 0) this.kill('burn'); return; } const o = this.enemies.find(e => e.id === m.by); this.hurt(dmg * E.hero, o?.p ?? v(P.p.x - m.dir.x, P.p.y, P.p.z - m.dir.z), 'blow', m.by ?? undefined); return; }
+    const e = this.live().find(o => o.id === m.target); if (!e) return; const d = Math.min(e.hp, dmg); e.hp -= d; e.seen = 1; if (e.hp <= 0) { this.slay(e, 0, 'arrow', d); return; }
+    if (!m.lingers) { e.state = 'stagger'; e.t = T.stagger * E.reel[m.kind]; e.push.x = m.dir.x * E.push[m.kind] * Math.sqrt(m.mass); e.push.z = m.dir.z * E.push[m.kind] * Math.sqrt(m.mass); } if (d) this.emit({ t: 'hit', p: { ...e.p }, target: e.id, heavy: m.mass > 1.5, move: 'arrow', dmg: d });
+  }
   // --- level logic ----------------------------------------------------------
   /** Timed hazards: advance phases and, when `bite`, burn. */
   private burn(bite: boolean) {

@@ -1,0 +1,4 @@
+{
+ "sources": [{ "title": "Motion generated with NVIDIA Kimodo (SOMA-RP v1.2) along blade paths drawn in tools/assets/strokes.py", "author": "Inferno, with NVIDIA Kimodo", "url": "https://github.com/nv-tlabs/kimodo", "licence": "ours" }],
+ "changes": "The model's code is Apache-2.0 and its weights are under the NVIDIA Open Model License, which leaves what it makes to whoever made it."
+}
