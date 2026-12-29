@@ -12,6 +12,8 @@ import { clock, tread } from './ground.ts';
 import { overlay } from '../skins/scans.ts';
 import type { Shimmer } from './haze.ts';
 import { Vapour, Water } from './matter.ts';
+import { MeetArt } from './meet.ts';
+import type { Meet } from '../../sim/arsenal/meet.ts';
 import { metresAt, sceneAt, sceneDistance } from './screen.ts';
 const { attribute, cameraPosition, cameraViewMatrix, exp, float, Fn, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, uniform, uv, varying, vec2, vec3, vec4 } = tsl;
 const noise = (p: N): N => texture(noiseTexture(), p), ease = (x: number) => 1 - (1 - clamp(x, 0, 1)) ** 3, gold = 2.39996;
@@ -132,14 +134,14 @@ class Ruin {
 
 /** The five great answers, as large as the rules say they are: each is drawn from its own true edge, tick by tick. */
 export class DoomArt {
-  readonly objects: Object3D[]; private art: CastArt; private sea = new Sea(); private storm = new Storm(); private ruin: Ruin; private smoke = new Vapour(200); private spray = new Water(420); private root = new Group(); private done = new Map<string, true>(); /** Broken ground stays when the rules have done with it. */ private broke: { at: V3; yaw: number; t: number; left: number; stuff: Material } | null = null; private bends: Shimmer[] = []; private beat = 0; private r = rng(606);
+  readonly objects: Object3D[]; private art: CastArt; private sea = new Sea(); private storm = new Storm(); private ruin: Ruin; private smoke = new Vapour(200); private meets: MeetArt; private spray = new Water(420); private root = new Group(); private done = new Map<string, true>(); /** Broken ground stays when the rules have done with it. */ private broke: { at: V3; yaw: number; t: number; left: number; stuff: Material } | null = null; private bends: Shimmer[] = []; private beat = 0; private r = rng(606);
   /** What the floor is made of there, so that what is torn up is the floor. */ private stuff: (p: V3) => string;
-  constructor(art: CastArt, stuff: (p: V3) => string, here: V3) { this.art = art; this.stuff = stuff; this.ruin = new Ruin(/* ready for the floor he begins on */ this.floor(stuff(here))); this.root.add(this.sea.mesh, this.storm.shell, this.storm.lanes, this.ruin.mesh, this.ruin.pit, this.smoke.mesh, this.spray.mesh); this.objects = [this.root]; }
+  constructor(art: CastArt, stuff: (p: V3) => string, here: V3) { this.art = art; this.stuff = stuff; this.meets = new MeetArt(art, this.smoke); this.ruin = new Ruin(/* ready for the floor he begins on */ this.floor(stuff(here))); this.root.add(this.sea.mesh, this.storm.shell, this.storm.lanes, this.ruin.mesh, this.ruin.pit, this.smoke.mesh, this.spray.mesh, ...this.meets.objects); this.objects = [this.root]; }
   private once(d: Doom, what: string) { const k = `${d.id}${what}`; if (this.done.has(k)) return false; if (this.done.size > 60) this.done.clear(); this.done.set(k, true); return true; }
-  draw(live: readonly Doom[], H: Hands, dt: number, wind: V3) {
+  draw(live: readonly Doom[], met: readonly Meet[], H: Hands, dt: number, wind: V3) {
     this.smoke.begin(); this.spray.begin(); this.bends = []; this.beat = Math.max(0, this.beat - dt); const go = this.beat <= 0 && dt > 0; if (go) this.beat = 0.033; let sea = false, storm = false, ruin = false;
     for (const d of live) { const f = fwd(d.yaw); if (d.kind === 'water') { sea = true; this.water(d, f, H, go); } else if (d.kind === 'wind') { storm = true; this.wind(d, f, H, go); } else if (d.kind === 'earth') { ruin = true; this.earth(d, H, go); } else if (d.kind === 'fire') this.fire(d, f, H, go); else this.ice(d, f, H, go); }
-    if (!sea) this.sea.set(null); if (!storm) this.storm.set(null); if (!ruin) { const b = this.broke; if (b) { b.t += dt; b.left += dt; if (b.left > 11) this.broke = null; } if (this.broke) this.ruin.set(b!.at, b!.yaw, b!.t, b!.left, b!.stuff); else this.ruin.set(null, 0, 0, 0); } this.smoke.end(dt, wind); this.spray.end(dt, H);
+    this.meets.draw(met, H, this.bends, dt, go); if (!sea) this.sea.set(null); if (!storm) this.storm.set(null); if (!ruin) { const b = this.broke; if (b) { b.t += dt; b.left += dt; if (b.left > 11) this.broke = null; } if (this.broke) this.ruin.set(b!.at, b!.yaw, b!.t, b!.left, b!.stuff); else this.ruin.set(null, 0, 0, 0); } this.smoke.end(dt, wind); this.spray.end(dt, H);
   }
   shimmer() { return this.bends; }
   private floors = new Map<string, Material>();
@@ -185,6 +187,6 @@ export class DoomArt {
     const melt = 1 - ease((d.left - 1.7) / 0.8); for (let i = 0; i < 54; i++) { const u = Math.sqrt((i + 0.5) / 54), a = i * gold + d.id, l = u * I.burst, k = ease((d.left - u * 0.16) / 0.14) * melt; if (k <= 0.02) continue; const h = (3.4 - 2.1 * u) * (0.6 + (i * 0.618 % 1) * 0.8) * k; this.art.ice.put(p.x + Math.cos(a) * l, y - 0.1, p.z + Math.sin(a) * l, 0.5 * (0.6 + h * 0.3), h, 0.5 * (0.6 + h * 0.3), 1.5708 - a, 0.2 + u * 0.55); }
     H.lamp({ x: p.x, y: y + 1.4, z: p.z }, 0x8fd0ff, 90 * Math.max(0, 1 - d.left * 1.3), 16);
   }
-  dispose() { this.sea.dispose(); this.storm.dispose(); this.ruin.dispose(); this.smoke.dispose(); this.spray.dispose(); }
+  dispose() { this.sea.dispose(); this.storm.dispose(); this.ruin.dispose(); this.smoke.dispose(); this.spray.dispose(); this.meets.dispose(); }
 }
 void max;

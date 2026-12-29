@@ -10,6 +10,7 @@ import type { MatterEvent, Spring } from './elements/matter.ts';
 import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
 import type { DoomKind, DoomPhase } from './arsenal/doom.ts';
+import type { MeetKind } from './arsenal/meet.ts';
 import type { SpecialPhase } from './warrior/calling.ts';
 import type { SpecialId } from './warrior/specials.ts';
 import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
@@ -202,6 +203,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   | { t: 'verse'; kind: 'line' | 'tercet' | 'canto' | 'broken'; n: number; was: number; voice?: Voice; voices: number; r: number }
   /** God's wrath falls on all of them. `let`: it begins. `fall`: the ground comes down, or the frozen one is thrown. `burst`: it breaks. */
   | { t: 'doom'; id: number; kind: DoomKind; phase: DoomPhase; yaw: number } | { t: 'unheard' }
+  /** The wind has crossed fire, or water. `strike`: one thrown out alight, or one leap of the lightning, the `n`th. */ | { t: 'meet'; id: number; kind: MeetKind; phase: 'let' | 'strike' | 'end'; n: number }
   /** A foe's sin has met its answer. `left`: how many more it needs. */
   | { t: 'answered'; target: string; sin: SinId; by: Answered; left: number }
   /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */

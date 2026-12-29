@@ -8,6 +8,7 @@ import { split } from '../split.ts';
 import { wearing } from '../without.ts';
 import { fetchScratches, marked, scratches, worn } from '../skins/wear.ts';
 import { shatterTexture } from '../fx/shatter.ts';
+import { byLamp } from '../fight/lamp.ts';
 import { field, liquidAt, surfaceAt } from '../elements/field.ts';
 /*
  * The court of Dis. Geometry and textures are CC0 scans from Poly Haven, assembled by tools/places/arena.py, which also bakes every
@@ -124,7 +125,7 @@ export class Place {
     // Reflections come from one capture at the middle of the court, corrected for where the walls stand.
     const V = normalize(w.sub(cameraPosition)), Nw = normalize(cameraViewMatrix.transpose().mul(vec4(normalView, 0)).xyz), Rr = reflect(V, Nw), box = vec3(14.6, 9, 14.6), k1 = box.mul(Rr.sign()).sub(w.sub(vec3(0, 2.6, 1))).div(Rr), hit = k1.x.min(k1.y).min(k1.z).max(0), dirn = w.add(Rr.mul(hit)).sub(vec3(0, 2.6, 1));
     const f0 = mix(vec3(0.04), base, used.metal), fres = f0.add(vec3(1).sub(f0).max(0).mul(pow(float(1).sub(dot(Nw, V.negate()).max(0)), 5)).mul(float(1).sub(rough.mul(0.85)))), seen = clamp(luminance(sum).mul(9), 0.15, 1).mul(open);
-    m.emissiveNode = (base.mul(used.metal.oneMinus()).mul(sum).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(seen))); if (ember) m.emissiveNode = (m.emissiveNode as N).add(vec3(2.6, 0.62, 0.1).mul(ember)); m.needsUpdate = true;
+    m.emissiveNode = (base.mul(used.metal.oneMinus()).mul(sum.add(byLamp(Nw as never))).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(seen))); if (ember) m.emissiveNode = (m.emissiveNode as N).add(vec3(2.6, 0.62, 0.1).mul(ember)); m.needsUpdate = true;
   }
   /** Fire in the bowls: crossed cards whose shape is cut out of rising noise. A stand-in until the simulated fire is ready. */
   /** What burns in the bowls. The elements draw it, and in a level where the bowls are springs it sinks as fire is taken and dies when put out. */
