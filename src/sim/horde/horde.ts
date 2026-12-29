@@ -16,7 +16,7 @@ export const HORDE = {
   /** Leaps over the front rank. `from`, `to`: at what distance; `rest`: seconds between two; `arc`: metres above the straight line. */ leap: { near: 3.6, far: 8, rest: [0.9, 1.6], arc: 1.5, secs: 0.72 },
   /** What the death of a neighbour does to the heart, how fast it mends, and how many of them may run at once. */ fear: { kill: 0.13, awe: 0.3, wrath: 0.9, far: 7, mend: 0.07, share: 0.4, few: 6, secs: [1.6, 1.6] },
   /** A flying body takes others down: from what speed, how many, and how many metres it knocks them at most. */ bowl: { speed: 5.5, most: 4, dmg: 7, push: 2.6 },
-  /** From what speed a flying body breaks what it flies into. One of the many does not live through it. */ crash: 4,
+  /** From what speed a flying body breaks what it flies into. One of the many does not live through it. */ crash: 4, /** Seconds after such a break in which the next body breaks on the thing instead: each has its moment, and the place is not swept bare in one volley. */ stands: 1.2,
 } as const;
 /** What one of them has in it. */
 interface Mind { heart: number; fear: number; rout: number; pace: number; hand: number; look: number; leapt: boolean }
@@ -33,10 +33,10 @@ const PROP: Record<PropKind, { l: number; r: number; h: number } | null> = { rac
 export class Horde {
   private s: Sim; private minds = new Map<string, Mind>(); private cells = new Map<number, Enemy[]>(); private wait = 2.5; private rest = 1; private pour = 0; private mouth = 0; private called = new Set<string>(); private met = false;
   /** The surge now running: its bearing from him, and seconds left. */ wave: { a: number; t: number } = { a: 0, t: 0 };
-  /** What has been broken, in order: which of `things`, where it was struck and how fast. */ readonly smashed: { i: number; p: V3; v: V3 }[] = []; private things: { o: Prop; whole: boolean }[];
+  /** What has been broken, in order: which of `things`, where it was struck and how fast. */ readonly smashed: { i: number; p: V3; v: V3 }[] = []; private things: { o: Prop; whole: boolean }[]; private broke = -9;
   /** How many of the many are awake, and how many are running from him. */ awake = 0; routed = 0; /** How many are within five metres of him. */ close = 0; dead = 0;
   constructor(s: Sim) { this.s = s; this.things = (s.level.horde?.things ?? []).map(o => ({ o, whole: true })); }
-  reset() { this.minds.clear(); this.wait = 2.5; this.rest = 1; this.pour = 0; this.wave.t = 0; this.called.clear(); this.met = false; }
+  reset() { this.minds.clear(); this.wait = 2.5; this.rest = 1; this.pour = 0; this.wave.t = 0; this.broke = -9; this.called.clear(); this.met = false; }
   mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false }); } return m; }
   /** Running for its life: it takes no turn. */
   flees(e: Enemy) { return e.common && (this.minds.get(e.id)?.rout ?? 0) > 0; }
@@ -137,7 +137,7 @@ export class Horde {
   }
   /** A body that flies at `sp` goes through whatever is in its way. True if it struck something. */
   crash(e: Enemy, sp: number): boolean {
-    if (sp < HORDE.crash) return false; for (let i = 0; i < this.things.length; i++) { const t = this.things[i]!; if (!t.whole || (this.off(t.o, e.p)?.d ?? 99) > 0.4) continue; this.smash(i, e.p, { x: e.push.x * 0.9, y: 1.2, z: e.push.z * 0.9 }); e.push.x *= 0.75; e.push.z *= 0.75; return true; } return false;
+    if (sp < HORDE.crash) return false; for (let i = 0; i < this.things.length; i++) { const t = this.things[i]!; if (!t.whole || (this.off(t.o, e.p)?.d ?? 99) > 0.4) continue; if (this.s.time - this.broke < HORDE.stands) { e.push.x *= -0.25; e.push.z *= -0.25; return true; } this.broke = this.s.time; this.smash(i, e.p, { x: e.push.x * 0.9, y: 1.2, z: e.push.z * 0.9 }); e.push.x *= 0.75; e.push.z *= 0.75; return true; } return false;
   }
 
   // --- the heart --------------------------------------------------------------
