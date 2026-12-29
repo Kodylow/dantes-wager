@@ -63,7 +63,7 @@ export default level(PLAN, {
     { id: 'first', after: 'heresy.farinata', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The shades of the old quarrel rise. Hold your ground' }, { do: 'spawn', group: 'first' }] },
     { id: 'proud', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'proud' }, actions: [{ do: 'spawn', group: 'pride' }, { do: 'hint', text: 'Pride answers pride' }] },
     { id: 'all', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'all' }, actions: [{ do: 'hint', text: '“Whereat he raised his brows a little upward”' }] },
-    { id: 'second', cleared: 'first', actions: [{ do: 'objective', text: 'They return on every side' }, { do: 'heal' }, { do: 'spawn', group: 'second' }] },
+    { id: 'second', cleared: 'first', actions: [{ do: 'objective', text: 'They return on every side' }, { do: 'hint', text: 'Hold {hand} by a brazier to take its fire. Let go to throw it, or strike and it leaves the blade' }, { do: 'heal' }, { do: 'spawn', group: 'second' }] },
     // The loud part is over: a breath of nothing before anyone speaks.
     { id: 'quiet', cleared: 'second', actions: [{ do: 'heal' }, { do: 'objective', text: '' }] },
     { id: 'stand', after: 'quiet', delay: 1.8, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He has not moved. Go back to him' }] },

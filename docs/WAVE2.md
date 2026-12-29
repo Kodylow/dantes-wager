@@ -67,3 +67,24 @@ The mark is `?level=arena`. Method: `docs/PLACES.md`. Each level thread builds i
 4. One cold light, one warm. Baked bounce. Contact between things and floor. Nothing flat for more than 5 m, nothing faceted, nothing that repeats where the eye rests.
 5. The sim's boxes do not move. What is drawn as solid is solid, and what can be climbed must still read as climbable at a glance.
 6. An outside critic compares the picture with the court and with a shipped game, not with how it looked before.
+
+## Wading in to slaughter (Kody, 04:06 UTC)
+> "I want this as cool as the force unleashed or shadow of war or John wick, like wading in to slaughter"
+
+This comes before everything else, and its pull requests are merged first. Where this table and the one above differ, this one is right.
+
+| Thread | Owns |
+| --- | --- |
+| Combat | `src/sim/combat/{fight,moves,grasp}.ts`, `src/render/fight/**` except `execution.ts`, `src/render/body/**` except `finishcuts.ts`, `camera.ts` in play. What Dante does and what a blow does: flow, quick kills, streak, shield, throws, severing, blood, hit stop. |
+| Horde | `src/sim/horde/**`, `src/render/horde/**`, the slaughter level. Steering, places round Dante, surging and breaking; drawing crowds; dead bodies as physics; scenery that breaks. |
+| Finishers | `src/sim/combat/executions.ts`, `src/render/body/finishcuts.ts`, `src/render/fight/execution.ts`. The long staged kills on an elite, a brute, a guardian or the last of a crowd. |
+| Powers | `src/sim/arsenal/**`, `src/render/arsenal/**`. When a great power comes and what it does to whom. |
+| Elements | `src/sim/elements/**`, `src/render/elements/**`. How a wave, a wall of fire, a whirlwind, torn earth or a freezing front moves and looks. |
+| Tools | Bodies, motion and cheap crowd bodies in `public/assets/**`, `src/render/assets/**`. |
+
+- **One kind of body.** Every foe that can be hurt is an entry in `sim.enemies` and is thrown by the same fields. What is only drawn, beyond the reach of any blow, never becomes an entry by surprise.
+- **Rules in the sim, wreckage in the picture.** Whoever is alive, hit, thrown into or crushed is decided in `src/sim`, the same each time. Limbs, cloth, rubble and dead bodies may tumble freely in the picture, and nothing in the sim reads them.
+- `sim.ts`, `tuning.ts` and `types.ts` are shared: add your own small block or file and call it from one line.
+- Push small and often. The four branches meet in the integration branch, not in each other.
+- A budget for a slaughter view: 60 awake near him, 300 draw calls, 1.8M triangles, and 60 frames a second on the Apple chip that `graphics card` runs on. Levels keep their 1.2M.
+- Levels do not add massed fights before the arena is judged good.

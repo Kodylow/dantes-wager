@@ -4,7 +4,7 @@ import { HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.t
 import type { SimEvent, Solid, V3 } from '../sim/types.ts';
 import type { World } from '../sim/world.ts';
 import type { CameraHint } from '../sim/guardians/types.ts';
-import { angDiff, clamp, fwd, lerp, yawOf } from '../sim/math.ts';
+import { angDiff, clamp, fwd, inZone, lerp, yawOf } from '../sim/math.ts';
 import type { Shot } from '../story/types.ts';
 import { frame } from './cine/film.ts';
 
@@ -174,7 +174,7 @@ export class Rail {
   snap(p: V3, yaw: number) { this.yaw = yaw; this.pitch = C.pitch; this.last.set(p.x, p.y, p.z); this.len.set(C.run.dist); this.fresh = true; this.idle = 9; this.home = null; }
 
   follow(sim: Sim, p: V3, dt: number) {
-    const P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera, rolling = hint?.roll !== undefined;
+    const P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera ?? this.view(sim), rolling = hint?.roll !== undefined;
     // While the picture rolls, a jump is the change of place at the bottom of the turn: face the new wall, level, so that this picture is the last one turned over.
     if (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) > 4) { this.fresh = true; if (rolling) { this.yaw = P.yaw; this.pitch = 0; this.yawV = this.pitchV = 0; } }
     if (this.fresh) dt = 0; dt = Math.min(dt, 0.1); this.time += dt; this.idle += dt; this.probe.gather(sim, p, dt, Math.max(hint?.dist ?? 0, this.want.x));
@@ -285,6 +285,9 @@ export class Rail {
     this.was = [b ?? a, now]; this.wasDt = dt;
   }
   /** Swing behind the player when they are not steering the view themselves. */
+  /** What the level says is worth looking at from here. Its own object, so nothing is made each frame. */
+  private seen: CameraHint = {};
+  private view(sim: Sim) { const v = sim.level.views?.find(q => inZone(sim.player.p, q.zone) && (!q.after || sim.fired.has(q.after) || sim.seenScenes.has(q.after))); if (!v) return null; this.seen.look = v.at; return this.seen; }
   private steer(sim: Sim, dt: number, sp: number, pair: Enemy | null, mark: Enemy | null, fight: number | null, hint: CameraHint | null, p: V3) {
     const P = sim.player; let yaw = 0, pitch = 0, wy = 0, wp = 0; const was = this.toward; this.toward = 0;
     if (sp > 1) this.heading = yawOf(P.vel.x, P.vel.z); if (fight === null) this.hand = 1;

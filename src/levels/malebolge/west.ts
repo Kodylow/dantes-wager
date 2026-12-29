@@ -5,6 +5,8 @@ import type { Build } from './parts.ts';
 
 /** Metres each half of the ninth floor draws back. Twice this must stay within a leap. */
 export const CLEFT = 2.7;
+/** 28.41, checked against the poem in tests/levels/malebolge.test.ts. */
+export const CLOSED = '“By reason that our wounds are closed again”';
 /** Ditches 6 to 10, near x = -300, and the brink of the well. */
 export function west(k: Build) {
   // --- 6. Hypocrites: quiet, slow, golden. No fight here. ---
@@ -12,21 +14,25 @@ export function west(k: Build) {
   k.slab(-292, dikeTop(5), f.za + 1, 132, 2, 24);                                                                    // the bank they slid down
   k.go('run', -300, g, -243); k.go('run', -314, g, -241); k.scene('malebolge-friars', -317, g, -241, 10, 30);
   // "The ruin, that sidelong slopes and at the bottom rises" (23.137-138).
-  k.slab(-321, g + 1, -243, 5, 6, 3); k.go('run', -321, g + 1, -243);
-  k.slab(-326, g + 2.1, -244, 5, 6, 4); k.go('run', -326, g + 2.1, -244);
-  k.slab(-331.5, g + 4.4, -245, 6, 7, 7); k.go('run', -331.5, g + 4.4, -245);
-  k.up(-331, g + 11, -251, 7, 5, 13, 'rock'); k.go('run', -329, g + 11, -251);
-  k.step(-322.6, g + 11.6, -251, 4, 4, 14); k.up(-316, dikeTop(6), -254.4, 5, 3.2, 18, 'rock');
+  // It is still coming down. Two courses of rock cross the slope from corner to corner, one after the other, so no side is safe for long.
+  for (let i = 0; i < 20; i++) k.slab(-322 - i * 1.2 - 0.6, g + 0.4 * (i + 1), -241.5, 1.2, 10, 0.4 * (i + 1) + 0.5);
+  k.go('run', -319, g, -241.5); for (const i of [4, 9, 14]) k.go('run', -322 - i * 1.2, g + 0.4 * i, -241.5, 2.6);
+  for (const [i, z, o] of [[0, -244.4, 5.8], [1, -238.6, -5.8]]) k.weight(-346, g + 8, z, 2.2, 3.2, [at(0, 0, 0), at(24, -7.8, o * 0.8), at(31, -8, o)], { id: `ruin${i}`, mode: 'reset', speed: 6.5, pause: 1.1, phase: i * 0.5, hit: { damage: 24, knock: 8 } });
+  k.slab(-360, g + 26, -229, 8, 9, 28);                                                                               // shuts the corner behind the ruin
+  k.slab(-350, g + 8, -242, 8, 11, 9); k.go('run', -350, g + 8, -243);
+  k.up(-350, g + 12.6, -250.4, 6, 4.4, 5, 'rock'); k.step(-343, g + 12, -251, 3.4, 3.4, 1.8); k.step(-337, g + 11.4, -250.6, 3, 3, 1.4);
+  k.slab(-330.4, g + 11, -251, 5.4, 5, 2.6); k.go('run', -330, g + 11, -251);
+  k.step(-322.6, g + 11.6, -251, 4, 4, 1.8); k.up(-316, dikeTop(6), -254.4, 5, 3.2, 7, 'rock');
   k.dike(6, dikeZ(6), -358, -226);
   k.go('run', -314, dikeTop(6), -262);
 
   // --- 7. Thieves: down into the dark, and what you stood on is taken. ---
   const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way');
-  k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-293, -338]);
+  k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-293]);
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
   k.go('run', -296, q, -286);
-  for (const [x, z, hh] of [[-288, -279, 5], [-284, -276, 7], [-308, -278, 6], [-276, -284, 4], [-314, -284, 8]]) k.slab(x, q + hh, z, 2.4, 2.4, hh + 1, { climb: true, skin: 'marble' });
+  for (const [x, z, hh] of [[-288, -279, 5], [-284, -276, 7], [-308, -278, 6], [-276, -284, 4], [-314, -284, 8]]) k.slab(x, q + hh, z, 2.4, 2.4, hh + 1, { climb: x > -300, skin: 'marble' });
   k.foe('thief1', 'hound', -290, q, -287, 'thieves'); k.foe('thief2', 'hound', -281, q, -288, 'thieves'); k.foe('thief3', 'hound', -293, q, -294, 'thieves2', { dormant: true }); k.foe('thief4', 'umbra', -280, q, -281, 'thieves2', { dormant: true });
   k.triggers.push({ id: 'thieves2', cleared: 'thieves', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'thieves2' }] }, { id: 't-thieves', zone: zone(-292, dikeTop(7) + 2, -302, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-thieves' }] });
   k.go('fight', -289, q, -286); k.go('run', -272, q, -287);
@@ -37,25 +43,25 @@ export function west(k: Build) {
   // Row by row: the side that is true when you come, and the side that is true when you get there.
   const seen = [N, S, N, N, S, S, N], got = [N, S, S, N, N, S, S], other = (z: number) => z === N ? S : N;
   k.hint('h-stolen', -242, q + 6.5, -294, 'Two stones, one face. Hold sense, and do not trust it for long: this is a ditch of thieves.');
-  got.forEach((z, i) => { for (const s of [N, S]) k.stolen(X(i), H(i), s, s === seen[i]); k.go('run', X(i), H(i), z, 1.1); });
+  got.forEach((z, i) => { for (const s of [N, S]) k.stolen(X(i), H(i), s, s === seen[i], i < 4); k.go('run', X(i), H(i), z, 1.1); });
   const theft = (id: string, at: number, rows: number[], text?: string) => k.triggers.push({ id, zone: zone(X(at), H(at) + 1.5, (N + S) / 2, 3, 5, 7.4), actions: [...rows.flatMap(r => [...k.steal(X(r), got[r], true), ...k.steal(X(r), other(got[r]), false)]), ...(text ? [{ do: 'hint', text } as const] : [])] });
   theft('theft1', 1, [2], 'The stones have changed places. Look again.'); theft('theft2', 3, [4, 6]);
-  k.up(-296, q + 8, -291.5, 5, 6, 10, 'rock'); k.up(-303, q + 14, -297, 5, 5, 16, 'rock'); k.up(-303, dikeTop(7), -299.6, 5, 1, 16);
+  k.up(-296, q + 8, -291.5, 5, 6, 3.4, 'rock'); k.up(-303, q + 14, -297, 5, 5, 8, 'rock'); k.up(-303, dikeTop(7), -299.6, 5, 1, 7);
   // Whoever falls finds what has been following underneath.
   k.foe('under1', 'hound', -288, q, -283, 'under', { dormant: true }); k.foe('under2', 'hound', -252, q, -282, 'under', { dormant: true });
   k.triggers.push({ id: 'under', zone: zone(X(3), q + 1.2, -291.5, 40, 2.4, 9), after: 'theft1', actions: [{ do: 'spawn', group: 'under' }] });
   k.dike(7, dikeZ(7), -358, -226); k.go('run', -303, dikeTop(7), -305);
 
   // --- 8. Evil counsellors: a valley of flames under broken spires. The city at its tallest. ---
-  const e = ditch(8), r = dikeTop(7); k.bed(e, [-294, -336]);
+  const e = ditch(8), r = dikeTop(7); k.bed(e, [-294]); const spire = (x: number, top: number, z: number, s: number) => { k.slab(x, top, z, s, s, top - e.floor); k.go('run', x, top, z); };
   // A spar of the ruined town still swings across it. Ride it under two archers.
-  k.go('run', -318, r, -309); k.go('run', -340, r, -309); k.step(-340, r + 0.8, -317.5, 4, 4, 21); k.up(-341, r + 6.5, -324, 5, 4.4, 27);
+  k.go('run', -318, r, -309); k.go('run', -340, r, -309); spire(-340, r + 0.8, -317.5, 4); k.up(-341, r + 6.5, -324.8, 5, 6, 7);
   k.rest('cp7a', -341, r + 6.5, -324, 'Cross over the flames', 5, 5);
   const spar = k.mover(k.slab(-336, r + 6.4, -323.5, 3.8, 3.8, 0.9, { skin: 'masonry' }), [at(0, 0, 0), at(22.4, 0, 0)], { speed: 3.2, pause: 1.6 });
-  k.foe('spire1', 'archer', -327, r + 9, -338, 'spires'); k.slab(-327, r + 9, -338, 4, 4, 29, { climb: true, skin: 'masonry' });
-  k.foe('spire2', 'archer', -319, r + 5, -314.5, 'spires'); k.slab(-319, r + 5, -314.5, 3.4, 3.4, 26, { climb: true, skin: 'masonry' });
-  k.ride(spar, 1); k.step(-309, r + 8.4, -323.5, 3, 3, 28); k.step(-313, r + 7, -329, 3, 3, 27);
-  k.up(-306, r + 13, -331, 6, 5, 33); k.step(-299, r + 12.4, -332, 4, 4, 1.4);
+  k.foe('spire1', 'archer', -327, r + 9, -338, 'spires'); k.slab(-327, r + 9, -338, 4, 4, 29, { skin: 'masonry' });
+  k.foe('spire2', 'archer', -319, r + 5, -314.5, 'spires'); k.slab(-319, r + 5, -314.5, 3.4, 3.4, 26, { skin: 'masonry' });
+  k.ride(spar, 1); spire(-309, r + 8.4, -323.5, 3); spire(-313, r + 7, -329, 3);
+  k.up(-306, r + 13, -331, 6, 5, 8); k.step(-299, r + 12.4, -332, 4, 4, 1.4);
   k.slab(-296, r + 12, -339.5, 4, 8, 1.6); k.go('run', -296, r + 12, -340.5, 3);                                          // the prow
   k.leaps.push({ zone: zone(-296, r + 13.5, -341.5, 5, 4, 5), to: at(-296, dikeTop(8), -351) }); k.go('leap', -296, dikeTop(8), -351);
   k.slab(-296, r + 6.4, -345.6, 5, 3, 1.4); k.slab(-296, r + 1, -348.6, 5, 3, 1.4);                                      // for whoever would rather climb down
@@ -65,13 +71,13 @@ export function west(k: Build) {
   k.foe('counsel1', 'umbra', -333, r - 5, -326, 'counsel', { dormant: true });
   k.triggers.push({ id: 'counsel', zone: zone(-330, r + 1.5, -309, 7, 4, 8), interact: 'Ask the flame the way', lie: true, actions: [{ do: 'hint', text: '“This way is shortest. Trust me.”' }, { do: 'spawn', group: 'counsel' }] });
   // The secret: Guido of Montefeltro keeps to the highest spire, where he thinks nobody can carry word back (27.61-66).
-  k.slab(-318.6, r + 13, -334, 2.4, 2.4, 33, { climb: true }); k.slab(-324, r + 14, -330, 2, 2, 34); k.slab(-329.4, r + 24, -329, 5, 5, 44, { climb: true, skin: 'masonry' });
+  k.slab(-318.6, r + 13, -334, 2.4, 2.4, 8, { climb: true }); k.slab(-324, r + 14, -330, 2, 2, 34); k.slab(-329.4, r + 24, -329, 5, 5, 14, { climb: true, skin: 'masonry' });
   k.triggers.push({ id: 'secret', zone: zone(-329.4, r + 25.5, -329, 6, 4, 6), interact: 'Listen to the lonely flame', actions: [{ do: 'cutscene', id: 'malebolge-guido' }] });
   k.dike(8, dikeZ(8), -358, -226);
 
   // --- 9. Sowers of discord: one floor, one swordsman, everything in two. ---
   const s = ditch(9), u = dikeTop(8) - 2; k.go('run', -298, dikeTop(8), -352); k.street(8, -298, -1, 's', 'way');
-  k.dx = SHIFT[9]; k.bed({ ...s, x0: s.x0 - k.dx, x1: s.x1 - k.dx }, [-319, -262]);
+  k.dx = SHIFT[9]; k.bed({ ...s, x0: s.x0 - k.dx, x1: s.x1 - k.dx }, [-319]);
   k.go('run', -300, dikeTop(8), -355);
   // The floor itself is divided. One man falls, and it comes apart under you as he did.
   const cleft = (o: number, ...solids: Solid[]) => solids.forEach((q, i) => k.mover(q, [at(0, 0, 0), at(o * CLEFT, 0, 0)], { id: `cleft${o}:${i}`, mode: 'once', speed: 1.1, off: true }));
@@ -82,27 +88,38 @@ export function west(k: Build) {
   }).flat();
   // Under the seam runs the old footing. Whoever goes down the crack lands there and climbs either side.
   k.slab(-300, u - 5.2, -374.5, 7, 27, 5, { skin: 'masonry' });
+  // The far side is shut until the round is done, down to the old footing. Sunk, the wall is the way over.
+  k.mover(k.slab(-300, u + 8.6, -386.5, 60, 2.8, 13.8, { skin: 'masonry', id: 'bar-wall' }), [at(0, 0, 0), at(0, -9.4, 0)], { id: 'bar', mode: 'once', speed: 6, off: true });
   k.go('run', -300, u, -364);
   k.foe('sword', 'umbra', -300, u, -380, 'discord');
-  k.foe('half1', 'umbra', -309, u, -376, 'halves', { dormant: true }); k.foe('half2', 'umbra', -291, u, -376, 'halves', { dormant: true });
-  k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...sides, { do: 'spawn', group: 'halves' }, { do: 'objective', text: 'What was one is two' }] });
+  k.foe('half1', 'umbra', -309, u, -376, 'halves', { dormant: true }); k.foe('half2', 'umbra', -291, u, -376, 'half2', { dormant: true });
+  k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...sides, { do: 'objective', text: 'What was one is two' }] });
   k.triggers.push({ id: 't-bertran', zone: zone(-292, dikeTop(9) + 2, -390, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-bertran' }] });
-  k.go('fight', -307, u, -371); k.go('fight', -293, u, -371); k.go('run', -293, u, -383);
+  k.go('fight', -307, u, -371); k.go('fight', -293, u, -371);
+  // "By reason that our wounds are closed again, ere any one in front of him repass" (28.41-42). They get up. Hold one half until the round is done.
+  for (const [i, x, z] of [[0, -286, -368], [1, -285.6, -375], [2, -290, -382], [3, -287, -383]]) k.foe(`ream${i}`, i % 2 ? 'hound' : 'umbra', x, u, z, 'ream', { dormant: true });
+  k.siege('ream', 'ream', 22, { every: 6, size: 1, max: 2 });
+  k.triggers.push({ id: 'closed', cleared: 'half2', after: 'parted', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: CLOSED }, { do: 'objective', text: 'They will not stay cut down. Hold your half' }, { do: 'switch', id: 'ream', on: true }] },
+    // Only once the floor has parted, or one of them walks over and stands on the wrong side.
+    { id: 'parted', after: 'halves', delay: 2.7, actions: [{ do: 'spawn', group: 'halves' }, { do: 'spawn', group: 'half2' }] },
+    { id: 'round', after: 'ream', actions: [{ do: 'heal' }, { do: 'switch', id: 'bar', on: true }, { do: 'objective', text: 'Leave before the next round' }] });
+  k.wait(-293, u, -372, 'ream', 3); k.go('run', -293, u, -383);
   k.dx = 0; k.dike(9, dikeZ(9), -358, -226);
   k.go('run', -326, dikeTop(9), -395); k.street(9, -326, 1, 'Lw', 'way');
 
   // --- 10. Falsifiers: everything has a counterfeit, and now the plain one is the lie. ---
   const p = ditch(10), w = p.floor; // Its floor has fallen through in the middle, and the well shows below.
-  k.bed({ ...p, x0: -263 }, null); k.bed({ ...p, x1: -291 }, null); k.slab(-277, w, -406.5, 28, 9, 3, { skin: 'earth' }); k.spans.push({ c: at((p.x0 + p.x1) / 2, w - 1.5, (p.za + p.zb) / 2), h: at((p.x1 - p.x0) / 2, 1.5, 15) }); k.wall(-262.6, w, -421.5, 0.7, 21, 1.2); k.wall(-291.4, w, -421.5, 0.7, 21, 1.2); k.dx = SHIFT[10];
-  k.slab(-294, p.outer, p.za - 0.5, 4, 1, 20, { climb: true }); k.slab(-338, p.inner, p.zb + 0.5, 4, 1, 16, { climb: true });
+  k.bed({ ...p, x0: -249 }, null); k.slab(-256, w, -411.5, 14, 19, 3, { skin: 'earth' }); k.bed({ ...p, x1: -291 }, null); k.slab(-277, w, -406.5, 28, 9, 3, { skin: 'earth' }); k.spans.push({ c: at((p.x0 + p.x1) / 2, w - 1.5, (p.za + p.zb) / 2), h: at((p.x1 - p.x0) / 2, 1.5, 15) }); k.wall(-262.6, w, -416, 0.7, 10, 1.2); k.wall(-256, w, -420.6, 14, 0.7, 1.2); k.wall(-291.4, w, -421.5, 0.7, 21, 1.2); k.dx = SHIFT[10];
+  k.slab(-294, p.outer, p.za - 0.5, 4, 1, 20, { climb: true });
+  k.slab(-279 - k.dx, w + 25, -414, 22, 0.7, 25, { skin: 'marble' });                                                           // a fair wall, so that nobody leaps onto the coins from above
   k.go('run', -306, dikeTop(9), -399);
   k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.falseStone(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-294.5, -51, -410.5, 4, 4, 8, 'marble');
   k.go('run', -288, w, -415);
   for (const [x, z] of [[-324, -414], [-289, -425], [-326, -424], [-280, -411]]) k.slab(x, w + 1.2, z, 4, 3, 2, { skin: 'earth' });
-  k.foe('false1', 'umbra', -288, w, -417, 'falsifiers'); k.foe('false2', 'umbra', -282, w, -421, 'falsifiers');
+  k.foe('false1', 'umbra', -288, w, -417, 'falsifiers'); k.foe('false2', 'umbra', -280, w, -416, 'falsifiers');
   k.triggers.push({ id: 'listen', zone: zone(-283 + k.dx, w + 1.5, -412, 7, 4, 7), interact: 'Stay and hear them quarrel', lie: true, actions: [{ do: 'cutscene', id: 'malebolge-shame' }] });
   k.foe('false3', 'archer', -276, w + 6, -427.5, 'falsifiers');
-  k.go('fight', -290, w, -417); k.go('run', -276, w, -420);
+  k.go('fight', -290, w, -416); k.go('run', -276, w, -419.4);
   k.up(-276, w + 6, -427, 6, 5, 8, 'marble'); k.go('fight', -276, w + 6, -427); 
   // Master Adam's coin: a road struck from bad gold, and no other road. Every piece is false, sense says so, and you must run on it all the same.
   k.dx = 0; const coin = (x: number, z: number) => { k.falseStone(x, w + 6, z, 4, 4, false, 0.8); k.go('run', x, w + 6, z, 1.6); };
@@ -115,18 +132,23 @@ export function west(k: Build) {
   k.slab(-280, w, -417, 5, 5, 2, { skin: 'marble' }); k.slab(-285.5, w - 5, -414.5, 3, 3, 2); k.slab(-279, w - 9.5, -406.5, 11, 8, 2);
   k.slab(-274, w - 9.5, -412.9, 6, 4.8, 2); k.slab(-272.6, w, -411.3, 3, 0.8, 9.6, { climb: true });                                                            // and the way back up
   k.triggers.push({ id: 'ape', zone: zone(-279, w - 8, -405.5, 6, 4, 5), interact: 'Turn the face to the light', actions: [{ do: 'cutscene', id: 'malebolge-capocchio' }] });
-  k.up(-292.5, w + 7, -426, 5, 6, 9, 'marble'); k.up(-292.5, w + 13, -430, 5, 2, 15, 'marble'); k.up(-292.5, dikeTop(10), -431.6, 5, 1, 18);
+  k.up(-292.5, w + 7, -426, 5, 6, 3, 'marble'); k.up(-292.5, w + 13, -430, 5, 2, 7, 'marble'); k.up(-292.5, dikeTop(10), -431.6, 5, 1, 5);
 
   // --- The brink. "Less than night, and less than day" (31.10). ---
-  k.slab(-292, dikeTop(10), -446, 132, 28, 30); k.slab(-300, dikeTop(10) - 0.4, -466, 16, 12, 30);
+  k.slab(-292, dikeTop(10), -446, 132, 28, 30); k.slab(-300, dikeTop(10) - 0.4, -463, 14, 6, 30);
+  // "The blare of a loud horn, so loud it would have made each thunder faint" (31.12-13). Nimrod blows, and the breath of it carries whoever leaps with it.
+  k.slab(-300, dikeTop(10) - 0.6, -478.2, 9, 7.6, 30); k.slab(-304, dikeTop(10) - 1, -494, 9, 7, 30); k.slab(-300, dikeTop(10) - 1.4, -512, 16, 12, 30);
+  k.winds.push({ zone: zone(-301, dikeTop(10) + 5, -482, 24, 16, 46), dir: at(0, 0, -1), strength: 10.5, period: 6.4, on: 2.8, phase: 1 });
+  k.rest('cp-horn', -300, dikeTop(10), -457, 'Leap with the horn', 14, 8); k.rest('cp-horn2', -300, dikeTop(10) - 0.6, -479, undefined, 9, 7);
+
   k.go('run', -288, dikeTop(10), -441);
   k.triggers.push(
     { id: 'false-exit', zone: zone(-300, dikeTop(10) + 1.5, -446, 8, 4, 8), interact: 'Descend', lie: true, actions: [{ do: 'spawn', group: 'last' }, { do: 'hint', text: 'Even the way out can be counterfeited' }, { do: 'objective', text: 'Go toward the horn' }] },
-    { id: 'exit', zone: zone(-300, dikeTop(10) + 1.5, -468, 12, 5, 8), interact: 'Go down toward the towers', actions: [{ do: 'next', level: 'cocytus' }] },
+    { id: 'exit', zone: zone(-300, dikeTop(10) + 1.5, -512, 12, 6, 8), interact: 'Go down toward the towers', actions: [{ do: 'next', level: 'cocytus' }] },
   );
   k.go('run', -290, dikeTop(10), -447);
   k.foe('last1', 'umbra', -306, dikeTop(10), -452, 'last', { dormant: true }); k.foe('last2', 'umbra', -294, dikeTop(10), -452, 'last', { dormant: true }); k.foe('last3', 'umbra', -300, dikeTop(10), -455, 'last', { dormant: true });
-  k.go('run', -297, dikeTop(10), -456); k.go('interact', -300, dikeTop(10) - 0.4, -468);
+  k.go('run', -297, dikeTop(10), -456); k.go('run', -300, dikeTop(10) - 0.4, -462); k.go('gust', -300, dikeTop(10) - 0.6, -478.5); k.go('gust', -304, dikeTop(10) - 1, -493.5); k.go('gust', -300, dikeTop(10) - 1.4, -509); k.go('interact', -300, dikeTop(10) - 1.4, -512);
 
   k.rest('cp7b', -266, ditch(7).floor, -286, undefined, 14, 12);
   k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Climb above the valley of flames', 132);

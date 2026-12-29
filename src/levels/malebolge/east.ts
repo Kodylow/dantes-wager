@@ -17,20 +17,21 @@ export function east(k: Build) {
   k.scene('malebolge-arrival', 0, 0, 32, 20, 12); k.go('run', 0, 0, 20); k.go('run', 0, 0, 0);
 
   // --- 1. Panders and seducers: two files driven by the lash. Keep moving. ---
-  const a = ditch(1); k.bed(a, [54, -20]);
+  const a = ditch(1); k.bed(a, [43, -20]);
   for (let i = 0; i < 4; i++) k.slab(0, 0.4 * (i + 1), a.za - 1.25 - i * 2.5, 5, 2.5, i < 2 ? 21 : 3.5, { climb: i < 2 });
   // Two roads. High: stones over their heads, quick, and straight into the men with the scourges. Low: into the files themselves,
   // "even as the Romans" on the bridge (18.28-33): one side runs left to right, the other back. Go with them. Whoever lags is whipped.
-  for (const [x, t, z] of [[-4, 0.8, -21.5], [-8, -0.4, -27], [-4, -2, -32]]) k.slab(x, t, z, 3, 3, 14);
+  for (const [x, t, z] of [[-4, 0.8, -21.5], [-8, -0.4, -27]]) k.slab(x, t, z, 3, 3, 14);
+  k.slab(1, -2.6, -32, 13, 4.4, 14); k.foe('lash3', 'umbra', 1, -2.6, -32, 'lash3');                                   // both high chains end on his table
   k.slab(-6.4, 1.2, -10.7, 5.4, 2.6, 21.2, { climb: true }); k.go('run', 0, 1.2, -11.2); k.go('run', -6, 1.2, -10.9);
   k.leaps.push({ zone: zone(-7.4, 2.7, -10.9, 3.6, 4, 3.4), to: at(-10, a.floor, -14.5) }); k.go('leap', -10, a.floor, -14.5);
   k.slab(-15.5, a.floor + 4.4, -21, 85, 3, 6); k.slab(45.5, a.floor + 4.4, -21, 25, 3, 6);                                // the stony middle, with one gate
   k.slab(-15.5, a.floor + 4.4, -22.7, 85, 0.6, 5, { climb: true });                                                       // whoever falls beyond it can get back
-  k.river(zone(0, a.floor + 1, -14.5, 116, 3.4, 8), at(3.2, 0, 0), { id: 'file-out' }); k.river(zone(0, a.floor + 1, -28, 116, 3.4, 8), at(-3.2, 0, 0), { id: 'file-back' });
+  k.river(zone(-12, a.floor + 1, -14.5, 92, 3.4, 8), at(3.2, 0, 0), { id: 'file-out' }); k.river(zone(0, a.floor + 1, -28, 116, 3.4, 8), at(-3.2, 0, 0), { id: 'file-back' });
   k.strikes.push({ id: 'scourge', every: 1.9, warn: 0.85, radius: 1.5, damage: 9, zone: zone(0, a.floor + 1.5, -21.5, 116, 5, 21) });
   for (const x of [-3, 4, 11, 19]) k.go('run', x, a.floor, -15); k.go('run', 27, a.floor, -15); k.go('run', 30, a.floor, -21); k.go('run', 28, a.floor, -27); for (const x of [18, 8, -2, -12, -23]) k.go('run', x, a.floor, -28); k.go('run', -33, a.floor, -28);
   k.up(-35, a.floor + 7, -33, 5, 4, 7, 'rock'); k.up(-35, -4, -35.6, 5, 1.2, 16);
-  k.slab(4.5, -1, -21, 2.6, 2.6, 14); k.slab(8, -2.4, -26.5, 2.6, 2.6, 14); k.slab(6, -3.4, -32, 2.6, 2.6, 14);      // the other way over
+  k.slab(4.5, -1, -21, 2.6, 2.6, 14); k.slab(8, -2.4, -26.5, 2.6, 2.6, 14);      // the other way over
   k.dike(1, dikeZ(1), -58, 58);
   // Out of the file and up behind the drivers: a roof, a beam, and one of them walking underneath.
   k.go('run', -35, -4, -41); k.slab(-30, 1.2, -43, 5, 6, 6, { climb: true, skin: 'masonry' }); k.go('climb', -30, 1.2, -43);
@@ -81,28 +82,45 @@ export function east(k: Build) {
   // The high font: up a stair of fire, and off the top by a leap.
   k.go('run', 24, fl, -100); k.go('run', -18, fl, -99.5); k.go('run', -36, fl, -104);
   k.up(-41, fl + 5.5, -104, 5, 5, 5.5, 'masonry'); k.slab(-47.4, fl + 7, -110, 3.8, 4.2, 7, { climb: true, skin: 'marble' }); k.go('run', -47, fl + 7, -109.6);
-  k.jet(zone(-45.6, fl + 10, -113.4, 7, 8, 1.8), { rest: 2.2, warn: 0.9, on: 1.1, id: 'soles3' });
+  k.jet(zone(-45.6, fl + 10, -113.4, 7, 8, 1.8), { rest: 2.2, warn: 1.3, on: 1, id: 'soles3' });
   k.up(-43, fl + 13, -117, 5.4, 5, 13); broke(3, -43, fl + 13, -117.6, FONTS[3], {}, ['soles3']);
   k.slab(-39.2, fl + 13, -115.4, 2.4, 1.4, 0.8); k.leaps.push({ zone: zone(-39, fl + 14.5, -115.4, 3, 4, 2.4), to: at(-33.5, fl, -110) }); k.go('run', -39.2, fl + 13, -115.4); k.go('leap', -33.5, fl, -110);
-  // The stones they lift, and the wall that cannot be reached without them.
-  for (const [n, x, hh] of [[1, -20, 2.3], [2, -24.6, 4.6], [3, -29.2, 6.9]]) k.mover(k.slab(x, fl - 0.12, -120, 4.4, 5.6, hh + 0.4, { skin: 'masonry', id: `rise${n}` }), [at(0, 0, 0), at(0, hh + 0.12, 0)], { id: `stone${n}`, mode: 'once', speed: 1.4, off: true });
-  k.triggers.push({ id: 'fonts', after: ['font1', 'font2', 'font3'], actions: [{ do: 'objective', text: 'Climb out by the stones you raised' }] });
-  k.go('run', -14, fl, -118); k.go('run', -20, fl + 2.3, -120); k.go('run', -24.6, fl + 4.6, -120); k.go('run', -29.2, fl + 6.9, -120);
-  k.up(-29.2, -12, -123.5, 6, 1, 8.8);
+  // The stones they lift. The last and highest comes only when all three are broken, and the wall hangs out of reach until then.
+  for (const [n, x, hh] of [[1, -29, 2.3], [2, -24.4, 4.6], [3, -19.8, 6.9], [4, -15.2, 9.2]]) k.mover(k.slab(x, fl - 0.12, -120, 4.4, 5.6, hh + 0.4, { skin: 'masonry', id: `rise${n}` }), [at(0, 0, 0), at(0, hh + 0.12, 0)], { id: `stone${n}`, mode: 'once', speed: n === 4 ? 3.4 : 1.4, off: true });
+  k.triggers.push({ id: 'fonts', after: ['font1', 'font2', 'font3'], actions: [{ do: 'switch', id: 'stone4', on: true }, { do: 'objective', text: 'Climb out by the stones you raised' }] });
+  k.go('run', -34, fl, -118); for (const [x, hh] of [[-29, 2.3], [-24.4, 4.6], [-19.8, 6.9], [-15.2, 9.2]]) k.go('run', x, fl + hh, -120);
+  k.up(-15.2, -12, -123.5, 5, 1, 6.5);
   k.dike(3, dikeZ(3), -58, 58);
   k.go('run', -26, -12, -129); k.parapet(3, -9, 10); k.street(3, -26, 1, 'bw', 'way');
 
   // --- 4. Diviners: they look behind them, and so must you. ---
-  const d = ditch(4); k.dx = SHIFT[4]; k.bed({ ...d, x0: d.x0 - k.dx, x1: d.x1 - k.dx }, [-29, -60]);
+  const d = ditch(4); k.dx = SHIFT[4]; k.bed({ ...d, x0: d.x0 - k.dx, x1: d.x1 - k.dx }, [-29]);
   k.go('run', -22, -12, -135);
   k.step(-22, -12.4, -142.6, 4, 4); k.slab(-20, -12, -151, 12, 9, 14); k.go('run', -16.4, -12, -148);
   k.slab(-20, -3, -147.6, 5, 0.6, 9, { skin: 'marble' }); k.tower(-20, -12, -149.2, 5, 2.6, 9);                     // smooth to those who come, a ladder to those who turn
   k.go('run', -16, -12, -153.4); k.go('run', -20, -12, -153.4); k.go('climb', -20, -3, -149);
-  k.step(-13, -3.4, -151); k.step(-10, -4.4, -157); k.step(-12, -8.6, -162.4, 3, 3);
   k.scene('malebolge-pity', -20, -12, -150, 16, 14, { chose: { scene: 'lust-francesca', option: null } });
   for (const option of ['same', 'weep', 'more']) k.scene('malebolge-pity-' + option, -20, -12, -150, 16, 14, { chose: { scene: 'lust-francesca', option } });
   k.falseStone(-20, -12.4, -160.6, 3.4, 3.4);
-  k.dx = 0; k.dike(4, dikeZ(4), -58, 58, [[19, 24]]);
+  // "Backward it behoved them to advance" (20.14). Every road here ends in the air. The way on comes up out of the mist behind you.
+  k.dx = 0; k.low = 0;
+  k.slab(17.4, -3.4, -151.6, 3.2, 3.2, 1.6, { skin: 'masonry' }); k.go('run', 17.4, -3.4, -151.6); k.slab(11, -3, -155.6, 3, 3, 29); k.go('run', 11, -3, -155.6);
+  k.slab(2.6, -3.2, -153, 7, 6, 29, { skin: 'masonry' }); k.go('run', 2.6, -3.2, -153);
+  k.sleeper(9.4, -1.8, -146.8); k.sleeper(16, -0.4, -144.6); k.sleeper(22.6, 0.4, -143.4);
+  k.rise('back1', at(2, -3.2, -153), 5, 6, {}, [{ do: 'checkpoint' }, { do: 'hint', text: 'It ends in the air. Look behind you.' }]); k.wait(2.6, -3.2, -152, 'back1-up');
+  k.go('run', 9.4, -1.8, -146.8); k.go('run', 16, -0.4, -144.6); k.go('run', 22.6, 0.4, -143.4);
+  k.slab(31, 0.6, -146, 8, 7, 1.8, { skin: 'masonry' }); k.go('run', 31, 0.6, -146);
+  k.sleeper(25, 1.6, -152); k.sleeper(18.4, 2.4, -157.4); k.sleeper(11.6, 1.4, -161);
+  k.rise('back2', at(31.4, 0.6, -146), 5.6, 6, {}, [{ do: 'checkpoint' }]); k.wait(31, 0.6, -146.6, 'back2-up');
+  k.go('run', 25, 1.6, -152); k.go('run', 18.4, 2.4, -157.4); k.go('run', 11.6, 1.4, -161);
+  // The last dead end is a stage, and what comes out of the mist behind you there is not a stone.
+  k.slab(1.4, 0.4, -161, 11, 9, 32, { skin: 'masonry', climb: true }); k.wall(-3.9, 0.4, -161, 0.5, 9, 1.1); k.go('run', 2, 0.4, -161);
+  k.foe('seer1', 'umbra', 5.2, 0.4, -163, 'seers', { dormant: true, yaw: Math.PI / 2 }); k.foe('seer2', 'umbra', 5.2, 0.4, -159, 'seers', { dormant: true, yaw: Math.PI / 2 });
+  k.triggers.push({ id: 'seers', zone: zone(-0.4, 2, -161, 4, 4, 9), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'seers' }] }); k.go('run', -0.6, 0.4, -161); k.go('fight', 0.6, 0.4, -161);
+  k.sleeper(10.6, -2.4, -165.4); k.sleeper(17.4, -5.4, -165); k.sleeper(24, -8.6, -165.4); k.sleeper(30.4, -11.8, -165.2);
+  k.rise('back3', at(1.4, 0.4, -161), 11, 9, { cleared: 'seers', after: 'seers' }); k.wait(3, 0.4, -161.6, 'back3-up');
+  k.go('run', 10.6, -2.4, -165.4); k.go('run', 17.4, -5.4, -165); k.go('run', 24, -8.6, -165.4); k.go('run', 30.4, -11.8, -165.2);
+  k.dike(4, dikeZ(4), -58, 58, [[19, 24]]);
   k.go('run', 33, -16, -172); k.street(4, 32, -1, 'p', 'way');
 
   k.rest('cp1', 0, dikeTop(1), dikeZ(1), 'Go down from ditch to ditch, toward the well', 116);
