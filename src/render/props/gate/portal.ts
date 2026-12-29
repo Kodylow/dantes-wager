@@ -10,8 +10,8 @@ import { chain } from './river.ts';
 const G = PLAN.gate;
 /** Everything on the Gate that is not a surface to stand on. */
 export function portal(rand: () => number): Group {
-  const g = new Group(), F = G.face + 0.02, letters: BufferGeometry[] = [], glow: BufferGeometry[] = [], cap = 1.42, pitch = 2.55;
-  INSCRIPTION.forEach((t, i) => { const y = 57.0 - i * pitch, k = Math.min(1, 45.5 / (width(t) * cap)); const a = carve(t, cap * k, 0.066, 0.1), b = carve(t, cap * k, 0.062, 0, true); a.translate(0, y, F + 0.02); b.translate(0, y, F + 0.015); letters.push(finish(a, 1.5)); glow.push(finish(b)); });
+  const g = new Group(), F = G.face + 0.02, letters: BufferGeometry[] = [], glow: BufferGeometry[] = [], cap = 1.42, pitch = 2.38;
+  INSCRIPTION.forEach((t, i) => { const y = 57.2 - i * pitch, k = Math.min(1, 45.5 / (width(t) * cap)); const a = carve(t, cap * k, 0.066, 0.1), b = carve(t, cap * k, 0.062, 0, true); a.translate(0, y, F + 0.02); b.translate(0, y, F + 0.015); letters.push(finish(a, 1.5)); glow.push(finish(b)); });
   const L = new Mesh(merge(letters), matter('iron')), E = new Mesh(merge(glow), ember()); g.add(E, L);
 
   const trim: BufferGeometry[] = [], block = (x: number, y: number, z: number, w: number, h: number, d: number, ao = 1) => { const b = new BoxGeometry(w, h, d, Math.ceil(w / 3), Math.ceil(h / 3), 1), p = b.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + noise(p.getX(i) + x, p.getY(i) + y, z) * 0.06, p.getY(i), p.getZ(i) + noise(p.getX(i) + x, p.getY(i) + y, z + 7) * 0.06); b.computeVertexNormals(); b.translate(x, y, z); trim.push(finish(b, ao)); };
@@ -25,6 +25,10 @@ export function portal(rand: () => number): Group {
   const shade = (x: number, y: number, z: number, yaw: number, h: number, seed: number) => { const f = hooded({ bow: 0.6, seed }); f.scale(h, h, h); f.rotateY(yaw); f.translate(x, y, z); trim.push(f); };
   shade(0, 86.2, -2.4, Math.PI, 17, 1); shade(-6.6, 86.2, -3.4, Math.PI + 0.5, 15.5, 5); shade(6.6, 86.2, -3.4, Math.PI - 0.5, 15.5, 9); shade(-18, 72.3, -2.6, Math.PI + 0.25, 13, 12); shade(18, 72.3, -2.6, Math.PI - 0.25, 13, 17);
   const T = new Mesh(merge(trim), matter('gate')); T.castShadow = T.receiveShadow = true; g.add(T);
+
+  // Nothing is written on the inner side: only ribs of stone, and the light of the arch running down them.
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = s * (10.5 + i * 3.05 + (i > 4 ? 0.4 : 0)), h = 104 - i * 5 - rand() * 9; block(x, -48 + h / 2, -8.9 - (i % 2) * 0.5, 1.5, h, 2.2 + (i % 2)); block(x, -48 + h + 0.6, -9.1 - (i % 2) * 0.5, 2.3, 1.3, 3.2 + (i % 2)); }
+  for (let i = 0; i < 6; i++) block(0, 37 + i * 4.1, -8.6, 17 - i * 0.7, 0.8, 1.5 + (i % 2) * 0.6);
 
   // The jambs are bodies, half drowned in the stone, climbing and never arriving.
   const src = wretch(), M = new Matrix4(), Q = new Quaternion(), ax = new Vector3(0, 0, 1);

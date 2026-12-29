@@ -1,4 +1,4 @@
-import { BackSide, BufferGeometry, Group, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector3 } from 'three/webgpu';
+import { BackSide, BoxGeometry, BufferGeometry, Group, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector3 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
 import { RING, ring } from './crowd.ts';
@@ -26,7 +26,17 @@ export function land(rand: () => number): Group {
   for (let i = 0; i < 90; i++) { const x = (rand() - 0.5) * 280, z = -127 - rand() * 40; if (x > -58 && x < 102 && rand() < 0.93) continue; spire(x, -64, z, 6 + rand() * 24, 1.4 + rand() * 2.6); }
   for (let i = 0; i < 60; i++) { const x = (rand() - 0.5) * 420, z = -200 - rand() * 46; if (x > -130 && x < -78) continue; spire(x, -64, z, 10 + rand() * 26, 2 + rand() * 4); }
   for (let i = 0; i < 40; i++) { const a = rand() * RING, p = new Vector3(); ring(a, 24 + rand() * 30, p); if (Math.abs(p.x) < 60 && p.z > -100) continue; spire(p.x, -58, p.z, 9 + rand() * 30, 2.5 + rand() * 4); }
-  const s = new Mesh(merge(spikes), matter('rock')); s.castShadow = false; g.add(s); return g;
+  const s = new Mesh(merge(spikes), matter('rock')); s.castShadow = false; g.add(s);
+  // An aqueduct older than the ring, or a bridge that once left this place. It breaks the skyline and goes nowhere.
+  const ruin: BufferGeometry[] = [], stoneAt = (x: number, y: number, z: number, w: number, h: number, d: number, tilt = 0) => { const b = new BoxGeometry(w, h, d, 3, 3, 3), p = b.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + noise(p.getX(i) + x, p.getY(i) + y, p.getZ(i)) * 0.35, p.getY(i) + noise(p.getX(i) + x, p.getY(i), z) * 0.3, p.getZ(i) + noise(p.getX(i), p.getY(i) + y, p.getZ(i) + z) * 0.35); b.computeVertexNormals(); b.rotateZ(tilt); b.translate(x, y, z); ruin.push(finish(b)); };
+  const arches = (x0: number, z: number, n: number, step: number, top: number, skew: number, gone: number) => { for (let i = 0; i <= n; i++) {
+    const x = x0 + i * step, zz = z + i * skew, cut = Math.max(0, i - gone) * (5 + rand() * 3), t = top - cut, w = step * 0.24; for (let y = -64; y < t - 1; y += 4.2) stoneAt(x, y + 2.1, zz, w * (1.35 - (y + 64) / (top + 64) * 0.35), 4.3, 5.2, (rand() - 0.5) * 0.02);
+    if (i < n && i !== gone) { const r = (step - w) / 2, cy = t - r - 1.5, m = i > gone ? 5 : 11; for (let k = 0; k < m; k++) { const a = (k + 0.5) / 11 * Math.PI; const b = new BoxGeometry(2.2, r * 0.31, 4.6); b.translate(r + 0.9, 0, 0); b.rotateZ(a); b.translate(x + step / 2, cy, zz + skew / 2); ruin.push(finish(b, 0.9)); } if (i < gone) for (let k = 0; k < 4; k++) if (rand() < 0.85) stoneAt(x + (k + 0.5) * step / 4, t + 0.6 + rand() * 0.8, zz, step / 4 * 0.95, 2.6 + rand() * 1.6, 5); }
+  } };
+  arches(-142, -147, 5, 17, -13, 1.2, 3); arches(118, -146, 5, 18, -9, -1.5, 2); arches(-6, -204, 6, 19, -18, -0.6, 3);
+  // Rubble where towers meet the pit, so nothing rises from a clean line.
+  for (const [x, z, r] of [[46, -160, 11], [59, -159, 9], [75, -164, 9], [1, -145, 22], [89, -132, 17], [-21, -138, 9], [-51, -137, 8], [-112, -201, 15], [-16, -240, 16], [58, -140, 9]]) for (let i = 0; i < 16; i++) { const a = rand() * 6.28, q = r * (0.85 + rand() * 0.4), w = 1 + rand() * 3; stoneAt(x + Math.cos(a) * q, -62 + rand() * 1.5, z + Math.sin(a) * q * 0.9, w, w * (0.5 + rand() * 0.6), w * (0.6 + rand() * 0.7), rand() * 1.4 - 0.7); }
+  const R = new Mesh(merge(ruin), matter('masonry')); R.receiveShadow = true; g.add(R); return g;
 }
 /** The savage way in: two walls and a void, narrowing on the Gate. */
 export function canyon(): Group {

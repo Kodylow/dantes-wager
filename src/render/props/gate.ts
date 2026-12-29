@@ -1,4 +1,4 @@
-import { Group, HemisphereLight, Mesh, MeshStandardNodeMaterial, TetrahedronGeometry, Vector3, type BufferGeometry, type Camera, type Object3D } from 'three/webgpu';
+import { Group, HemisphereLight, Mesh, MeshStandardNodeMaterial, PointLight, TetrahedronGeometry, Vector3, type BufferGeometry, type Camera, type Object3D } from 'three/webgpu';
 import { float, positionGeometry, sin, step, vec3 } from 'three/tsl';
 import type { PropSet, Tick } from './types.ts';
 import { PLAN } from '../../levels/gate.ts';
@@ -37,19 +37,19 @@ function banner(): { g: Group; tick: (s: number) => void } {
 const world = (rand: () => number): Object3D => {
   const root = new Group(), shore = new Group(), above = new Group(), plain = new Group(), ferry = new Group(); root.add(shore, ferry); shore.add(above, plain);
   const { shore: built, boat } = masonry(rand); shore.add(built); above.add(canyon(), portal(rand)); plain.add(land(rand));
-  const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); plain.add(...run.o, wasps, flag.g);
+  const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); const lost = runners(900, rand, true); plain.add(...run.o, ...lost.o, wasps, flag.g);
 
   const spots: [number, number, number, number, number][] = [], b = PLAN.bank, clear = (x: number, z: number) => x > -75 && x < -45 && z < -272;
   for (let i = 0; i < 900; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8), z = b.z0 + 0.8 + rand() ** 1.7 * 40; if (!clear(x, z)) spots.push([x, b.y, z, (rand() - 0.5) * 1.6, -1]); }
   for (let i = 0; i < 260; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8); if (!clear(x, -300)) spots.push([x, b.y, b.z0 + 0.4, (rand() - 0.5) * 0.4, rand()]); }
-  for (let i = 0; i < 26; i++) spots.push([-104 + rand() * 16, -42.5, -251.5 + rand() * 4, (rand() - 0.5) * 2, -1]);
-  const crowd = waiting(spots, rand); plain.add(crowd);
+  for (let i = 0; i < 26; i++) spots.push([-25 + rand() * 18, -42.5, -249.5 + rand() * 4, (rand() - 0.5) * 2, -1]);
+  const crowd = waiting(spots, rand); plain.add(...crowd.o);
   // Passengers, pressed against the ribs, out of the fight.
   const seats: typeof spots = []; for (let i = 0; i < 150; i++) { const s = rand() < 0.5 ? -1 : 1; seats.push([H.x + s * (H.half - 0.15 - rand() * 0.7), H.deck, H.z1 - 1 - rand() * 42, s * Math.PI / 2 + (rand() - 0.5) * 1.6, -1]); }
-  const crew = waiting(seats, rand), old = ferryman(), rocks = drift(rand), sea = water(); ferry.add(boat, barge(rand), crew, old.g); root.add(sea, rocks.o);
+  const crew = waiting(seats, rand), old = ferryman(), rocks = drift(rand), sea = water(); ferry.add(boat, barge(rand), ...crew.o, old.g); root.add(sea, rocks.o);
   // He who made the great refusal: seated, back turned, unnamed.
   { const c = hooded({ bow: 1.5, seed: 21, arms: false }); c.scale(1.45, 1.3, 1.6); const s = new Mesh(c, matter('bone')); s.castShadow = true; s.position.set(-53, -10.02, -138); s.rotation.y = 1.1; plain.add(s); }
-  const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
+  const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const back = new PointLight(0xff5a30, 2400, 150, 1.5); back.position.set(0, 46, -40); above.add(back); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
 
   // Wasps settling where the player will be if they do not move: one swarm for each strike the sim has called.
   const sting = new MeshStandardNodeMaterial({ color: 0x1a1206, emissive: 0x8a4a10, emissiveIntensity: 0.9 }), swarm = Array.from({ length: 3 }, () => { const m = new Mesh(merge(Array.from({ length: 260 }, () => { const t = new TetrahedronGeometry(0.009 + rand() * 0.009), a = rand() * 6.28, r = 2.3 * Math.sqrt(rand()); t.scale(0.7, 0.7, 2.2); t.rotateY(a); t.translate(Math.cos(a) * r, rand() * 0.9, Math.sin(a) * r); return finish(t); })), sting); m.visible = false; m.frustumCulled = false; root.add(m); return m; });
@@ -59,7 +59,7 @@ const world = (rand: () => number): Object3D => {
   const tick: Tick = (_t, dt, sim, scene) => {
     clock += dt; const id = scene?.id ?? '', at = scene ? scene.shot + scene.u : 0, P = sim?.player.p ?? eye;
     // The banner leads, the crowd follows at its pace; in the scene it passes on its line.
-    runS = (runS + SPEED * dt) % RING; if (id === 'gate.neutrals' && scene!.shot === 6) runS = 112 + 58 * scene!.u; U.run.value = runS; U.time.value = clock; RU.time.value = clock; flag.tick(runS);
+    runS = (runS + SPEED * dt) % RING; if (id === 'gate.neutrals' && scene!.shot === 6) runS = 112 + 58 * scene!.u; U.run.value = runS; U.lost.value = (U.lost.value as number + SPEED * 0.8 * dt) % 190; U.time.value = clock; RU.time.value = clock; flag.tick(runS);
     hero.set(P.x, P.y + 0.9, P.z); if (scene) hero.copy(eye); U.eye.value.copy(eye); U.hero.value.copy(hero);
     // The barge is still in the sim. Once Dante is aboard, everything that is not the barge begins to pass.
     const swoon = id === 'gate.swoon', ferrying = swoon || !scene && P.z < -326, tr0 = RU.travel.value as number; if (!ferrying) rideT = 0; else rideT += dt; if (swoon && tr0 < 340) RU.travel.value = 340;
@@ -69,7 +69,7 @@ const world = (rand: () => number): Object3D => {
     let blow: Blow | null = null, w = 0; for (const s of scene ? [] : sim?.strikes ?? []) { const u = s.t / s.dur; if (P.z < -326) blow = { x: s.p.x, y: s.p.y, z: s.p.z, u }; else if (w < 3) { const m = swarm[w++], r = s.r / 2.3 * (1.8 - 0.8 * u); m.visible = true; m.position.set(s.p.x, s.p.y + (1 - u) * 5, s.p.z); m.scale.set(r, 1 + (1 - u) * 3, r); m.rotation.y = clock * 9; } } for (; w < 3; w++) swarm[w].visible = false;
     near += ((ferry.visible ? 1 : 0) - near) * Math.min(1, dt * 2); quiet += ((swoon && at > 1 ? 1 : 0) - quiet) * Math.min(1, dt); old.tick(clock, dt, near, quiet, blow); rocks.tick(); dome.position.copy(eye);
     const quake = swoon ? smooth(at, 2, 2.5) * (1 - smooth(at, 4.3, 5) * 0.7) : 0, f = RU.flash.value = swoon ? smooth(at, 2.9, 3.6) * (1 - smooth(at, 4.2, 5) * 0.8) : 0; verm.intensity = f * 5; const q = quake * 0.14; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
-    above.visible = eye.z > -262; plain.visible = eye.z < 70 && shore.visible; crowd.visible = eye.z < -190; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; sea.visible = eye.z < 8; rocks.o.visible = eye.z < -170;
+    above.visible = eye.z > -262; plain.visible = eye.z < 70 && shore.visible; if (eye.z < -190 && shore.visible) crowd.tick(eye, dir); else for (const o of crowd.o) o.visible = false; if (eye.z < -200) crew.tick(eye, dir); if (eye.z < -120 && eye.z > -300) lost.tick(eye, dir); else for (const o of lost.o) o.visible = false; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; sea.visible = eye.z < 8; rocks.o.visible = eye.z < -170;
   };
   let rideT = 0; root.userData.tick = tick;
   return root;

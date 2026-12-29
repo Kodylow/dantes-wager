@@ -21,7 +21,7 @@ function blocks(w: number, h: number): [N, N] {
 }
 type Def = { c: number; d: number; rough: number; block?: [number, number]; grain?: 'strata' | 'mud' | 'plank' | 'bone' | 'rust'; bump: number };
 const DEFS: Record<string, Def> = {
-  rock: { c: 0x8d979d, d: 0x14181c, rough: 0.95, grain: 'strata', bump: 0.5 },
+  rock: { c: 0x8d979d, d: 0x14181c, rough: 0.95, grain: 'strata', bump: 0.34 },
   masonry: { c: 0xa6a59e, d: 0x1d2023, rough: 0.9, block: [1.9, 0.95], bump: 0.3 },
   gate: { c: 0x9a9b9c, d: 0x0d0e11, rough: 0.72, block: [4.3, 2.55], bump: 0.4 },
   iron: { c: 0x4c4440, d: 0x120d0b, rough: 0.6, grain: 'rust', bump: 0.15 },

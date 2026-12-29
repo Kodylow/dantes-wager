@@ -22,8 +22,19 @@ describe('gate', () => {
     it('is shut without it', () => expect(play(new Sim({ ...l, winds: [] }), EXPERT, 1, 30).ok).toBe(false));
   });
   it('carries off whoever stands still in the road', () => { const s = new Sim(stretch([14, PLAN.road, -110], 0, [], { p: at(0, 900, 0), mode: 'run' })); while (!s.deaths && s.time < 40) s.step(NO_INPUT); expect(s.deaths).toBe(1); });
+  it('lets the wasps find whoever only drifts, on both straights, and not whoever runs', () => {
+    for (const [x, y, z, dir] of [[-36, PLAN.road, -112, 1], [63, PLAN.road, -112, 1], [30, PLAN.road, -182, -1]] as const) for (const run of [false, true]) {
+      const s = new Sim(stretch([x, y, z], 0, [], { p: at(0, 900, 0), mode: 'run' }, { strikes: gate.strikes, triggers: [{ id: 'on', actions: [{ do: 'strikes', id: 'hornets', on: true }, { do: 'strikes', id: 'hornets2', on: true }] }] }));
+      while (s.time < 4.2 && !s.deaths) s.step({ ...NO_INPUT, mx: run ? dir : 0, sprint: run }); expect(s.player.hp < 100, `${x} ${run}`).toBe(!run);
+    }
+  });
+  it('makes the lee of a stone safe, and the open road beside it not', () => {
+    const S = PLAN.stragglers, hp = (x: number, z: number) => { const s = new Sim(stretch([x, S.y, z], 0, [], { p: at(0, 900, 0), mode: 'run' }, { strikes: gate.strikes, triggers: gate.triggers.filter(t => t.id === 'against').map(t => ({ ...t, zone: undefined, actions: t.actions.filter(a => a.do === 'strikes') })) })); while (s.time < 6) s.step(NO_INPUT); return s.player.hp; };
+    for (const [x, z] of S.stones) expect(hp(x - 1.5, z)).toBe(100); expect(hp(-90, -220)).toBeLessThan(100);
+  });
   it('has a secret that can be climbed to', () => { const e = SECRET[SECRET.length - 1]; expect(play(new Sim(stretch([-10, -44, -140], Math.PI / 2, SECRET, e)), EXPERT, 1, 60).ok).toBe(true); });
-  it('lets the ferryman be answered without winning the fight', () => {
-    const s = new Sim({ ...gate, spawn: at(-60, PLAN.boat.castle, -376) }); for (let i = 0; i < 200; i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, interact: i % 20 < 2 }); } expect(s.seenScenes.has('gate.swoon')).toBe(true);
+  it('lets the ferryman be answered only once the deck is held', () => {
+    const held = new Set(['crew3']), only = (keep: boolean) => { const s = new Sim({ ...gate, spawn: at(-60, PLAN.boat.castle, -376) }); if (keep) for (const e of s.enemies) if (held.has(e.spawn.group)) { e.state = 'dead'; e.hp = 0; } return s; };
+    for (const keep of [false, true]) { const s = only(keep); for (let i = 0; i < 200; i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, interact: i % 20 < 2 }); } expect(s.seenScenes.has('gate.swoon')).toBe(keep); }
   });
 });

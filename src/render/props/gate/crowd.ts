@@ -33,10 +33,21 @@ const pathNode = (s0: N, off: N): { p: N; yaw: N } => {
   }
   return { p: vec3(p.x, y, p.z), yaw };
 };
+/** The stragglers: a straight file out of one pit and into another, dividing round the stones. Their `s` runs on the same clock. */
+const S = PLAN.stragglers, LINE = 190, LX = S.x1 + 34, ZS = (S.z0 + S.z1) / 2, WIDE = S.lee + 0.7;
+function file(s: number, off: number, out: Vector3): number {
+  const x = LX - ((s % LINE) + LINE) % LINE; let z = ZS + off; for (const [a, b] of S.stones) { const f = Math.max(0, 1 - Math.abs(x - a - 0.9) / 5), d = z - b; z += Math.max(0, WIDE - Math.abs(d)) * Math.min(1, f * 1.8) * (d < 0 ? -1 : 1); }
+  out.set(x, S.y - 21 * Math.min(1, Math.max(0, x - S.x1, S.x0 - x) / 12), z); return Math.PI / 2;
+}
+const fileNode = (s0: N, off: N): { p: N; yaw: N } => {
+  const x: N = float(LX).sub(s0.add(20 * LINE).mod(LINE)); let z: N = float(ZS).add(off);
+  for (const [a, b] of S.stones) { const f: N = max(0, float(1).sub(abs(x.sub(a + 0.9)).div(5))), d: N = z.sub(b); z = z.add(max(0, float(WIDE).sub(abs(d))).mul(min(1, f.mul(1.8))).mul(select(d.lessThan(0), float(-1), float(1)))); }
+  return { p: vec3(x, float(S.y).sub(min(1, max(max(x.sub(S.x1), float(S.x0).sub(x)), 0).div(12)).mul(21)), z), yaw: float(Math.PI / 2) };
+};
 const rotY = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
 const rotX = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c))); };
 
-export const U = { run: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
+export const U = { run: uniform(0), lost: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
 /** The dead make way for a living body, and for the eye behind it. */
 const part = (p: N): N => { const e: N = U.eye, h: N = U.hero, ab: N = h.xz.sub(e.xz), t: N = p.xz.sub(e.xz).dot(ab).div(max(ab.dot(ab), 0.01)).clamp(0, 1), d: N = p.xz.sub(e.xz.add(ab.mul(t))), l: N = max(length(d), 0.01), k: N = max(0, float(1.75).sub(l)).mul(step(abs(p.y.sub(h.y)), 3.5)); return p.add(vec3(d.x.div(l).mul(k), 0, d.y.div(l).mul(k))); };
 /** Ribs, sinew and grime break the light up, so skin does not read as clay. */
@@ -49,21 +60,21 @@ const flesh = (seed: N): N => { const p = positionGeometry as N, blood: N = smoo
 
 /** Thousands, in two draw calls: the whole run is a function of place in line and time, so the CPU only chooses who is worth drawing, and how finely. */
 const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.52, 0.55, 0.55).mul(smoothstep(35, 170, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
-export function runners(n: number, rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
-  const d = new Float32Array(n * 4), near = 360, a = runner(wretch(), near), b = runner(wretch(true), n, true), p = new Vector3();
-  for (let i = 0; i < n; i++) { const u = rand(); d.set([-(RING * 0.009 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
+export function runners(n: number, rand: () => number, lost = false): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
+  const d = new Float32Array(n * 4), near = lost ? 150 : 360, a = runner(wretch(), near, false, lost), b = runner(wretch(true), n, true, lost), p = new Vector3();
+  for (let i = 0; i < n; i++) { const u = rand(); d.set(lost ? [-u * LINE, (rand() - 0.5) * 11.4, rand(), rand()] : [-(RING * 0.009 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
   const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
   return { o: [a, b], tick: (eye, dir) => {
     let i1 = 0, i2 = 0; for (let i = 0; i < n; i++) {
-      ring(d[i * 4] + (U.run.value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42) continue;
+      if (lost) file(d[i * 4] + (U.lost.value as number), d[i * 4 + 1], p); else ring(d[i * 4] + (U.run.value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42) continue;
       if (l < 34 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
     }
     ga.instanceCount = i1; gb.instanceCount = i2; a.visible = i1 > 0; b.visible = i2 > 0; A4.needsUpdate = B4.needsUpdate = true;
   } };
 }
-function runner(body: BufferGeometry, n: number, pale = false): Mesh {
+function runner(body: BufferGeometry, n: number, pale = false, lost = false): Mesh {
   const g = inst(body, n, new Float32Array(n * 4)), seed: N = attribute('seed', 'vec4'), limb: N = attribute('limb', 'float');
-  const s: N = seed.x.add(U.run).add(sin(U.time.mul(seed.z.mul(0.5).add(0.3)).add(seed.w.mul(40))).mul(1.6)), { p, yaw } = pathNode(s, seed.y.clamp(-9.3, 9.3));
+  const s: N = seed.x.add(lost ? U.lost : U.run).add(sin(U.time.mul(seed.z.mul(0.5).add(0.3)).add(seed.w.mul(40))).mul(1.6)), { p, yaw } = lost ? fileNode(s, seed.y) : pathNode(s, seed.y.clamp(-9.3, 9.3));
   const ph: N = U.time.mul(seed.z.mul(2.2).add(9.2)).add(seed.w.mul(40)), sw: N = sin(ph);
   const isL = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isA = limb.greaterThan(2.5), side: N = select(limb.equal(1).or(limb.equal(4)), float(1), float(-1));
   const pivot: N = select(isL, float(0.9), select(isA, float(1.38), float(0))), ang: N = select(isL, sw.mul(side).mul(0.95), select(isA, sw.mul(side).mul(0.8).add(seed.z.greaterThan(0.72).select(float(1.9), float(0.45))), float(0)));
@@ -76,9 +87,16 @@ function runner(body: BufferGeometry, n: number, pale = false): Mesh {
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
 }
 /** Those who wait: huddled, swaying, some throwing themselves down "one by one". `spots`: x, y, z, yaw; jump < 0 stays. */
-export function waiting(spots: [number, number, number, number, number][], rand: () => number): Mesh {
+export function waiting(spots: [number, number, number, number, number][], rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
   const n = spots.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4); spots.forEach((s, i) => { a.set([s[3], s[4], rand(), rand()], i * 4); b.set([s[0], s[1], s[2], rand()], i * 4); });
-  const g = inst(wretch(n > 400), n, a, { spot: b }), seed: N = attribute('seed', 'vec4'), spot: N = attribute('spot', 'vec4'), limb: N = attribute('limb', 'float'), jump: N = step(0, seed.y);
+  const lod = [waiter(wretch(), Math.min(n, 320)), waiter(wretch(true), n)], at = lod.map(m => ['seed', 'spot'].map(k => m.geometry.getAttribute(k) as InstancedBufferAttribute)), p = new Vector3();
+  return { o: lod, tick: (eye, dir) => {
+    const c = [0, 0]; for (let i = 0; i < n; i++) { p.set(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]).sub(eye); const l = p.length(); if (l > 260 || l > 14 && p.dot(dir) < l * 0.42) continue; const k = l < 32 && c[0] < Math.min(n, 320) ? 0 : 1, j = c[k]++ * 4; for (let q = 0; q < 4; q++) { (at[k][0].array as Float32Array)[j + q] = a[i * 4 + q]; (at[k][1].array as Float32Array)[j + q] = b[i * 4 + q]; } }
+    lod.forEach((m, k) => { (m.geometry as InstancedBufferGeometry).instanceCount = c[k]; m.visible = c[k] > 0; for (const t of at[k]) t.needsUpdate = true; });
+  } };
+}
+function waiter(body: BufferGeometry, n: number): Mesh {
+  const g = inst(body, n, new Float32Array(n * 4), { spot: new Float32Array(n * 4) }), seed: N = attribute('seed', 'vec4'), spot: N = attribute('spot', 'vec4'), limb: N = attribute('limb', 'float'), jump: N = step(0, seed.y);
   const cyc: N = fract(U.time.mul(0.075).add(seed.y)), t: N = max(0, cyc.sub(0.72)).mul(13.3).mul(jump), fly: N = min(1, t.mul(4));
   const isL = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isA = limb.greaterThan(2.5), sway: N = sin(U.time.mul(seed.z.mul(0.8).add(0.5)).add(seed.w.mul(40)));
   const pivot: N = select(isL, float(0.9), select(isA, float(1.38), float(0))), ang: N = select(isL, sway.mul(0.05).add(fly.mul(0.5)), select(isA, seed.z.mul(2.2).add(sway.mul(0.12)).add(fly.mul(1.2)), float(0)));

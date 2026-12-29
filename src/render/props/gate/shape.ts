@@ -48,7 +48,7 @@ export function stone(s: Solid, look: string, o: { drop?: number; inward?: numbe
     const wx = s.c.x + x * cy + z * sy, wz = s.c.z - x * sy + z * cy, d = top - y;
     // Broken rims: pull the lip in where noise says a piece has gone.
     const rim = d < 1.2 ? (1 - d / 1.2) * Math.max(0, noise(wx * 0.8, y, wz * 0.8) - 0.1) * soft * 1.6 : 0, k = 1 - rim / Math.max(1, Math.min(hx, hz));
-    const deep = Math.min(1, d / 5), a = soft * (0.5 + deep * 1.6), fl = o.drop ? Math.min(1, d / 60) * Math.min(hx, hz) * (0.5 * noise(wx * 0.06, y * 0.05, wz * 0.06) - 0.15) : 0;
+    const deep = Math.min(1, d / 5), a = soft * (0.5 + deep * 1.6), bt = look === 'masonry' && d > 9 ? Math.min(1.6, (d - 9) * 0.05) : 0, fl = bt + (o.drop ? Math.min(1, d / 60) * Math.min(hx, hz) * (0.5 * noise(wx * 0.06, y * 0.05, wz * 0.06) - 0.15) : 0);
     const nx = noise(wx * 0.55 + 9, y * 0.5, wz * 0.55) * a, nz = noise(wx * 0.55, y * 0.5, wz * 0.55 + 31) * a, ny = d < 0.01 && look !== 'hull' ? Math.min(0.03, noise(wx * 0.5, 7, wz * 0.5) * soft * 0.22) : 0;
     let lx = x * k + Math.sign(x) * (Math.abs(x) > hx - 0.01 ? fl : 0), lz = z * k + Math.sign(z) * (Math.abs(z) > hz - 0.01 ? fl : 0);
     if (inw && Math.abs(z) > hz - 0.01) { const r = Math.abs(noise(wx * 0.07, y * 0.035, 3)) * 0.7 + Math.abs(noise(wx * 0.19, y * 0.08, 9)) * 0.3; lz -= Math.sign(z) * inw * Math.min(1, r * 1.5) * Math.min(1, d / 3 + 0.3); }
@@ -67,6 +67,8 @@ export function ruin(s: Solid, rand: () => number): BufferGeometry[] {
   for (let y = top - 1.5, i = 0; y > top - Math.min(H, 60); y -= 5 + rand() * 4, i++) { const e = 0.3 + rand() * 0.16; bar(s.c.x, y, s.c.z, s.h.x * 2 + e, 0.35 + rand() * 0.3, s.h.z * 2 + e, 1.1); }
   for (const a of [-1, 1]) for (const b of [-1, 1]) if (rand() < 0.75) { const d = 0.4 + rand() * 1.5, h = Math.min(H - d, 60) * (0.5 + rand() * 0.5); bar(s.c.x + a * (s.h.x - 0.35), top - d - h / 2, s.c.z + b * (s.h.z - 0.35), 1.1, h, 1.1, 0.95); }
   for (const [ax, half, dep] of [[0, s.h.x, s.h.z], [1, s.h.z, s.h.x]] as const) for (const sg of [-1, 1]) for (let i = 0; i < Math.min(9, half * H / 26); i++) { const w = 0.28 + rand() * 0.2, h = 1.3 + rand(), u = (rand() * 2 - 1) * (half - 1.4), y = top - 3 - rand() * Math.min(H - 5, 40), g = sheet(1, 1, (a, b) => [(a * 2 - 1) * w, h * (0.5 - b), 0], true); if (half < 2) continue; g.translate(0, y, dep + 0.06); if (ax) g.rotateY(Math.PI / 2); if (sg < 0) g.rotateY(Math.PI); g.translate(s.c.x + (ax ? 0 : u), 0, s.c.z + (ax ? u : 0)); out.push(finish(g, 0.02)); }
+  // Broken teeth at two corners, clear of where anyone lands.
+  for (const a of [-1, 1]) { const b = rand() < 0.5 ? -1 : 1; for (let i = 0; i < 3; i++) { const h = 0.25 + rand() * 0.75; bar(s.c.x + a * (s.h.x - 0.3 - i * 0.12), top + h / 2 - 0.1, s.c.z + b * (s.h.z - 0.3 - i * 0.5), 0.5 + rand() * 0.25, h, 0.45 + rand() * 0.3, 1); } }
   return out;
 }
 /** Proud stones on climbable faces. They say "hands here" at a glance, and nothing else in the level wears them. */
