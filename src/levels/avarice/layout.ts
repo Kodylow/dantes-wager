@@ -5,7 +5,7 @@ import { v } from '../../sim/math.ts';
 /** The fourth circle is a bowl centred on the origin. South (+z, where you come in) is 0 degrees and east (+x) is 90.
  *  The squanderers hold the east half, the hoarders the west, and they meet in the north at 180. */
 export const BOWL = {
-  floor: 34, moat: -16, shelf: -2, terrace: 38, rim: 76,
+  floor: 34, moat: -16, shelf: -16, terrace: 38, rim: 76,
   shelfIn: 42, terraceIn: 72, rimIn: 86, rimOut: 100,
   /** Half angle of the notch cut in the south wall for the gate. */
   notch: 14, step: 12,

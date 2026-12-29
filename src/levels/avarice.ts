@@ -7,7 +7,8 @@ import { arc, BOWL, goArc, Path, polar, shell } from './avarice/layout.ts';
 const k = new Kit(), D = Math.PI / 180;
 const enemies: EnemySpawn[] = [], triggers: Trigger[] = [], strikes: Strikes[] = [];
 const foe = (group: string, kind: EnemyKind, p: V3, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id: `${group}${enemies.filter(e => e.group === group).length + 1}`, kind, p, yaw, group, ...o });
-const around = (r: number, a: number, y: number, s: number, h = 6): Zone => { const p = polar(r, a); return zone(p.x, y + h / 2 - 1, p.z, s, h, s); };
+/** A zone only feet standing on this ledge can enter. A checkpoint taken in mid-leap would put the player back over the drop. */
+const around = (r: number, a: number, y: number, s: number): Zone => { const p = polar(r, a); return zone(p.x, y, p.z, s, 0.3, s); };
 let cps = 0; const checkpoint = (z: Zone, ...more: Trigger['actions']) => triggers.push({ id: `cp${++cps}`, zone: z, actions: [{ do: 'checkpoint' }, ...more] });
 
 shell(k);
@@ -29,8 +30,9 @@ k.slab(-1, 38, START - 71.5, 7, 5, 10); k.go('run', -1, 38, START - 71.5);
 // --- 2. Plutus. He sits across the gate. Killing for his hoard gets you nowhere; climb to his face. ---------------
 const PY = 34;
 k.slab(0, PY, 102, 36, 36, 6); k.go('run', 0, PY, 114);
-for (const s of [-1, 1]) { k.slab(s * 19.5, PY + 26, 102, 3, 42, 34); k.slab(s * 12.5, PY + 26, 121.5, 11, 3, 34); }
+for (const s of [-1, 1]) { k.slab(s * 19.5, PY + 26, 102, 3, 42, 34, { skin: 'none' }); k.slab(s * 13, PY + 26, 121.5, 11, 3, 34, { skin: 'none' }); }
 k.slab(0, PY + 11, 88, 13, 7, 12, { skin: 'none', id: 'plutus' });                              // NEEDS: a solid that can be taken away when he falls
+for (const s of [-1, 1]) k.slab(s * 17, PY + 20, 84, 8, 6, 20, { skin: 'none' });                  // the gate's jambs
 k.wall(-11, PY, 108, 5, 2, 1.1); k.wall(9, PY, 110, 4, 2, 1.1); k.tower(-12, PY, 98, 3.5, 3.5, 5);
 for (const [x, z] of [[-6, 99], [3, 97], [-2, 103]]) foe('hoard', 'umbra', at(x, PY, z), Math.PI, { dormant: true });
 foe('guard', 'brute', at(-7, PY, 97), Math.PI, { dormant: true }); foe('guard', 'umbra', at(5, PY, 98), Math.PI, { dormant: true });
@@ -60,12 +62,15 @@ k.go('leap', LAND.x, LAND.y, LAND.z, 2);
 
 // --- 4. The floor: eight low walls run in to a hub. Down here they are only something to vault. --------------------
 for (let i = 0; i < 4; i++) k.slab(0, 0, 0, 2 * BOWL.floor, 2 * BOWL.floor * Math.tan(22.5 * D), 16, { yaw: i * 45 * D });
-for (let i = 0; i < 8; i++) arc(k, 20.5, 22.5 + i * 45, 1, 0.8, 23, 1, { skin: 'masonry' });
+// The spoke beside the landing stands taller than the rest, so the way out is the long way round, or over the hub.
+for (let i = 0; i < 8; i++) arc(k, i ? 20.5 : 19, 22.5 + i * 45, i ? 1 : 6, i ? 0.8 : 1.6, i ? 23 : 29.5, i ? 1 : 6, { skin: 'masonry' });
 for (let i = 0; i < 2; i++) k.slab(0, 5, 0, 9, 9, 5, { yaw: i * 45 * D, climb: true, skin: 'masonry' });
 for (const [r, a] of [[14, -8], [13, 6], [16, 14]]) foe('spent', 'umbra', polar(r, a), Math.PI, { dormant: true });
-foe('watch', 'umbra', polar(23, 45), -2, { patrol: [polar(19, 34), polar(28, 40)] }); foe('watch', 'umbra', polar(26, 56), 2);
+foe('watch', 'umbra', polar(22, 172), 0.6, { patrol: [polar(17, 165), polar(27, 195)] }); foe('watch', 'umbra', polar(26, 190), 1.6);
+foe('gleaner', 'umbra', polar(18, 84), 2.5); foe('gleaner', 'umbra', polar(26, 98), 2.5); foe('gleaner', 'umbra', polar(27, 80), 1);
 checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Climb out of the bowl' });
-k.go('fight', 3, 0, 20); goArc(k, 'fight', 27, 38, 0);
+k.go('fight', -3, 0, 20); for (const a of [315, 270, 225]) goArc(k, 'run', 24, a, 0);
+goArc(k, 'fight', 22, 180, 0); checkpoint(around(22, 180, 0, 14)); goArc(k, 'run', 24, 135, 0); goArc(k, 'fight', 23, 90, 0); goArc(k, 'run', 30.5, 50, 0);
 // Up the east side, over the moat where the lowest crowds roll.
 arc(k, 34.5, 50, 6.5, 6, 5, 22, { climb: true, skin: 'masonry' }); goArc(k, 'climb', 34.5, 50, 6.5);
 arc(k, 37.5, 60, 7, 4, 4, 23); goArc(k, 'run', 37.5, 60, 7);
@@ -89,6 +94,8 @@ const t2 = east.seg(4.5, 24, 15, { d: 14 });
 arc(k, 41.6, t2.mid, 16, 22, 0.8, 1, { skin: 'masonry' });
 foe('butt', 'brute', polar(48, t2.mid + 7, 15), t2.mid * D - Math.PI / 2, { dormant: true });
 for (const [r, da] of [[45, 5], [51, 5]]) foe('butt', 'umbra', polar(r, t2.mid + da, 15), t2.mid * D - Math.PI / 2, { dormant: true });
+for (const [r, da] of [[46, -2], [51, 0], [48, 8]]) foe('butted', 'umbra', polar(r, t2.mid + da, 15), t2.mid * D - Math.PI / 2, { dormant: true });
+triggers.push({ id: 'butted', cleared: 'butt', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'butted' }] }, { id: 'held', cleared: 'butted', actions: [{ do: 'heal' }, { do: 'objective', text: 'Climb out of the crush' }] });
 checkpoint(around(48, t2.a0 + 5, 15, 10), { do: 'spawn', group: 'butt' }, { do: 'objective', text: 'Hold the place where they clash' });
 
 // --- 6. The shaft, then the hoarders' side: strongroom behind strongroom, everything walled. ----------------------
@@ -133,7 +140,7 @@ run.forEach(([g, l, y, r], i) => { const p = top.seg(g, l, y, { r: r ?? 68 }); i
 const left = (540 - top.a) * D * 68;                                                               // land the last piece exactly on the north point
 if (left > 14) { top.seg(4.5, left - 14.5, 53.4); }
 const wedge = top.seg((540 - top.a) * D * 68 - 5, 10, 54, { d: 8 });
-strikes.push({ id: 'joust', every: 1.9, warn: 0.95, radius: 2.3, damage: 20, zone: zone(0, 64, 0, 200, 30, 200) });
+strikes.push({ id: 'joust', every: 2.1, warn: 1, radius: 2.3, damage: 15, zone: zone(0, 64, 0, 200, 30, 200) });
 triggers.push(
   { id: 'clash', zone: around(68, 180, 54, 9), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-clash' }] },
   { id: 'up', after: 'avarice-clash', actions: [{ do: 'objective', text: 'Climb out between them' }] },
@@ -167,19 +174,23 @@ triggers.push(
 // --- The secret: a hard climb on the gate's own mast, to a soul nobody can recognise (7.49-54). --------------------
 const S = 66;
 arc(k, 73.5, 3, 59, 4, 4, 9, { climb: true, skin: 'masonry' });                                  // leap out from the bridge
-arc(k, 73.5, -4, 66, 3.4, 3.4, 9, { climb: true, skin: 'masonry' });
-k.slab(-10.8, S + 1, 74, 2.2, 2.2, 1.4, { skin: 'bark' });
+arc(k, 73.5, -2, 66, 3.4, 3.4, 9, { climb: true, skin: 'masonry' });
+k.slab(-10.6, S + 1, 71.5, 2.2, 2.2, 1.4, { skin: 'bark' });
 k.tower(-16, 62, 70, 3, 3, 15); k.slab(-16, 77, 64, 5, 5, 1.6);
 export const SECRET = at(-16, 77, 63);
 triggers.push({ id: 'secret', zone: zone(SECRET.x, 78, 64.4, 5, 4, 5), interact: 'Look for a face you know', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-secret' }] });
 
+// The stone is drawn merged by the bowl prop; these boxes keep only their collision.
+export const STONE = k.solids.filter(s => s.skin !== 'none').map(s => ({ ...s }));
+for (const s of k.solids) s.skin = 'none';
+
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
-k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
+k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-stone', 0, 0, 0); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
 k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z);
 
 export default level(k, {
-  id: 'avarice', title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -40,
-  mood: { sky: 0x0b0806, fog: 0x1d130b, fogDensity: 0.0075, key: 0xffc27a, keyDir: at(0.45, 0.75, -0.5), ambient: 0x4a4238, accent: 0x7a4a14, weather: 'ash' },
+  id: 'avarice', title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
+  mood: { sky: 0x3a2410, fog: 0x3a2410, fogDensity: 0.0062, key: 0xffe2b0, keyDir: at(0.55, 0.72, -0.42), ambient: 0x8f8372, accent: 0x7d4a1a, weather: 'ash' },
   leaps: [{ zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(2, 60, -151.5, 4, 3, 3), to: SHORE }],
   enemies, triggers, strikes,
 });
