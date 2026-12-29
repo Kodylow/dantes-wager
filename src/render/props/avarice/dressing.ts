@@ -90,10 +90,17 @@ export function shade(): Object3D {
 }
 /** Popes and cardinals (7.46-48): three worn cloaks, each under what is left of a tall or a broad hat. */
 export function clerks(): Object3D {
-  const g: BufferGeometry[] = []; [[-0.1, -1.5, 0.2], [0.25, 0, -0.1], [-0.05, 1.45, 0.3]].forEach(([x, z, lean], i) => {
-    const cloak = facet(warp(new CylinderGeometry(0.2, 0.62, 1.5, 22, 12, true), p => { const y = p.y / 1.5 + 0.5, a = Math.atan2(p.z, p.x), k = 1 + 0.1 * Math.sin(a * 6 + y * 2 + i) * (1 - y); p.x *= k * 1.12; p.z *= k; p.y += 0.75; }));
-    const head = facet(warp(new SphereGeometry(0.24, 14, 12), p => { p.y *= 1.15; p.y += 1.62; })), hat = i === 1 ? [put(new ConeGeometry(0.27, 0.62, 10, 3), 0, 2.05, 0)] : [put(new CylinderGeometry(0.62, 0.66, 0.05, 20), 0, 1.8, 0, 0, 0.08), put(new CylinderGeometry(0.2, 0.25, 0.2, 12), 0, 1.9, 0)];
-    for (const o of [cloak, head, ...hat]) g.push(put(o, x, 0, z, lean));
+  // Bent forward under the weight of the office, shoulders rounded, faces gone into the cowl.
+  const g: BufferGeometry[] = []; [[-0.1, -1.5, 0.25], [0.25, 0, -0.1], [-0.05, 1.45, -0.3]].forEach(([x, z, turn], i) => {
+    const bow = (y: number) => -0.34 * Math.max(0, y - 0.45) ** 1.6 * 2.4;
+    const cloak = facet(warp(new CylinderGeometry(0.16, 0.58, 1.62, 40, 18, true), p => {
+      const y = p.y / 1.62 + 0.5, a = Math.atan2(p.z, p.x), fold = 0.17 * Math.sin(a * 7 + Math.sin(y * 3 + i) * 0.9) + 0.09 * Math.sin(a * 13 - y * 2), k = 1 + fold * (1.1 - y) + (y > 0.62 ? 0.55 * Math.sin((y - 0.62) / 0.38 * Math.PI) : 0) + noise(p.x * 3 + i, p.y * 3, p.z * 3) * 0.07;
+      p.x = p.x * k * 0.95 + bow(y); p.z *= k * 1.12; p.y += 0.81;
+    }));
+    const cowl = facet(warp(new SphereGeometry(0.23, 18, 14), p => { if (p.x < -0.08) p.x = -0.08 + (p.x + 0.08) * 0.2; p.y *= 1.2; p.x += noise(p.y * 6, p.z * 6, i) * 0.02; })), hat = i === 1
+      ? [put(warp(new CylinderGeometry(0.05, 0.25, 0.56, 14, 5, true), p => { p.x *= 0.45 + 0.4 * (0.5 - p.y / 0.56); p.x += Math.max(0, p.y) * 0.35; }), 0, 0.42, 0), put(new CylinderGeometry(0.26, 0.26, 0.07, 14), 0, 0.17, 0)]
+      : [put(warp(new CylinderGeometry(0.47, 0.5, 0.035, 26, 1), p => { const r = Math.hypot(p.x, p.z); p.y -= r * r * (0.35 + 0.25 * noise(p.x * 3, i, p.z * 3)); }), 0, 0.24, 0), put(new CylinderGeometry(0.17, 0.23, 0.14, 14), 0, 0.27, 0)];
+    g.push(put(cloak, x, 0, z, turn)); for (const o of [cowl, ...hat]) g.push(put(put(o, -0.3, 1.62, 0, 0, 0, 0.42), x - 0.1, 0.04, z, turn));
   });
   return solid(join(g), PALE());
 }
