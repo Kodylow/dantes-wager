@@ -47,7 +47,9 @@ const briareus: Scene = {
 const a = ANTAEUS.a, A = (x: number, r: number, y: number) => local(a, x, r, y), pD = A(0.7, 106.8, PALM.y), pV = A(-0.7, 106, PALM.y), brow = A(0, 96, 18), low = polar(SET_DOWN.a, SET_DOWN.r, L);
 const onPalm = (pose: Pose = 'stand') => [cast('dante', pD, brow, pose), cast('virgil', pV, brow)];
 /** The stooping shots, by index: the giant's pose follows the camera through these. */
-export const STOOP = { lean: 3, lower: 4, rise: 5 };
+export const STOOP = { lean: 3 };
+/** The parting, by index in its own scene. */
+export const MAST = { open: 0, rise: 1 };
 const antaeus: Scene = {
   id: 'cocytus-antaeus', canto: 'Canto XXXI', teach: { point: 'Strength that never fought against heaven is still down here, but unbound, and moved by the smallest thing: a promise to be remembered.', source: 'Inferno 31.112–145' },
   shots: [
@@ -55,7 +57,13 @@ const antaeus: Scene = {
     shot(7, A(-5.5, 99.5, 19), A(-4.6, 100, 17.4), A(0, 106.6, 1.4), A(0, 106.6, 1.4), { fov: 36, cast: onPalm(), line: say('Virgil', 31, 127, 128, 'Still in the world can he restore thy fame; Because he lives, and still expects long life,') }),
     shot(6, A(4.4, 109.6, 2.9), A(3.8, 109.2, 2.6), A(0, 106.4, 1.7), A(0, 106.3, 1.5), { fov: 40, cast: [cast('dante', A(1.8, 107.4, PALM.y), pV, 'stand', A(0.3, 106.5, PALM.y)), cast('virgil', pV, pD, 'embrace')], line: say('Virgil', 31, 134, 134, 'Draw nigh, that I may take thee;') }),
     shot(11, A(1.2, 108.4, 1.3), A(0.9, 108.2, 1.2), A(0, 98, 12), A(0, 101, 14), { fov: 66, line: say('Dante', 31, 139, 141, 'Such did Antaeus seem to me, who stood Watching to see him stoop, and then it was I could have wished to go some other way.') }),
-    shot(9, A(-54, 72, -24), A(-46, 74, -29), A(-6, 97, 2), A(-14, 94, -20), { fov: 50, line: say('Dante', 31, 142, 143, 'But lightly in the abyss, which swallows up Judas with Lucifer, he put us down;') }),
+  ],
+};
+// The stoop itself is not filmed: the player rides it. This picks up where his hand touches the ice.
+const mast: Scene = {
+  id: 'cocytus-mast', canto: 'Canto XXXI', teach: { point: 'The strongest thing in the pit is gentle for a moment, and leaves at once. Nobody down here stays.', source: 'Inferno 31.142–145' },
+  shots: [
+    shot(6, polar(SET_DOWN.a + 7, SET_DOWN.r - 7, L + 1.5), polar(SET_DOWN.a + 6.4, SET_DOWN.r - 6.4, L + 1.4), { ...low, y: L + 2 }, { ...low, y: L + 2.4 }, { fov: 50, cast: [cast('dante', { ...low, y: L + 0.5 }, polar(SET_DOWN.a + 8, SET_DOWN.r)), cast('virgil', { ...low, x: low.x - 1.2, y: L + 0.5 }, polar(SET_DOWN.a + 8, SET_DOWN.r))], line: say('Dante', 31, 142, 143, 'But lightly in the abyss, which swallows up Judas with Lucifer, he put us down;') }),
     shot(7, polar(SET_DOWN.a + 7, SET_DOWN.r - 6, L + 1.2), polar(SET_DOWN.a + 6, SET_DOWN.r - 5.5, L + 1), A(-10, 93, -22), A(-2, 95, 8), { fov: 62, cast: [cast('dante', low, brow), cast('virgil', { ...low, x: low.x - 1.2 }, brow)], line: say('Dante', 31, 145, 145, 'But, as a mast does in a ship, uprose.') }),
   ],
 };
@@ -128,5 +136,5 @@ const unkept: Scene = {
     shot(7, ice(ALBERIGO.a + 6, ALBERIGO.r + 3, 1.2), ice(ALBERIGO.a + 6.6, ALBERIGO.r + 3.4, 1.4), ice(ALBERIGO.a - 8, ALBERIGO.r - 3, 1.4), ice(ALBERIGO.a - 12, ALBERIGO.r - 5, 1.6), { fov: 38, cast: [cast('dante', fD, mid, 'stand', ice(ALBERIGO.a - 9, ALBERIGO.r - 4)), cast('virgil', ice(ALBERIGO.a - 9, ALBERIGO.r - 2), mid, 'stand', ice(ALBERIGO.a - 14, ALBERIGO.r - 6))], line: say('Dante', 33, 150, 150, 'And to be rude to him was courtesy.') }),
   ],
 };
-const scenes: Scene[] = [towers, nimrod, briareus, antaeus, brothers, bocca, ugolino, alberigo, unkept];
+const scenes: Scene[] = [towers, nimrod, briareus, antaeus, mast, brothers, bocca, ugolino, alberigo, unkept];
 export default scenes;

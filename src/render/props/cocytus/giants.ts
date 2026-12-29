@@ -1,10 +1,10 @@
 import { type BufferGeometry, CatmullRomCurve3, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
-import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import { color as tint, positionWorld as pw, smoothstep as ss, uv } from 'three/tsl';
-import type { OnScreen, Tick } from '../types.ts';
+import type { Tick } from '../types.ts';
 import type { V3 } from '../../../sim/types.ts';
-import { ANTAEUS, BRIAREUS, EPHIALTES, LAKE, local, NIMROD, PALM, polar, RIM, SET_DOWN, yawAt } from '../../../levels/cocytus/plan.ts';
-import { STOOP } from '../../../story/cocytus.ts';
+import { ANTAEUS, BRIAREUS, EPHIALTES, LAKE, NIMROD, PALM, polar, RIM, SET_DOWN, STOOP_PATH, yawAt } from '../../../levels/cocytus/plan.ts';
+import { MAST, STOOP } from '../../../story/cocytus.ts';
 import { add, block, cut, egg, fbm, type Field, join, limb, noise, type Part, skinField } from './sculpt.ts';
 import { giant, horn, iron } from './matter.ts';
 
@@ -101,11 +101,10 @@ function ephialtes(ticks: Tick[]) {
 
 // ---- Antaeus: the leaning tower -------------------------------------------------------------------------------------------
 const toLocal = (p: V3): Vector3 => { const c = Math.cos(ANTAEUS.a * Math.PI / 180), s = Math.sin(ANTAEUS.a * Math.PI / 180); return new Vector3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c - ANTAEUS.r); };
-const HOME = toLocal(polar(PALM.a, PALM.r, PALM.y)), DOWN = toLocal(polar(SET_DOWN.a, SET_DOWN.r, LAKE + 0.5));
-const KEYS = [0, 0.2, 0.45, 0.72, 1], PATH = [HOME, new Vector3(-1, 2.4, 10.8), new Vector3(-10, 0.6, 8.6), new Vector3(-17, -14, 0.6), DOWN], POSE = [[0.05, 0, 0], [0.62, 0.1, 0], [0.5, 0.62, -2], [0.26, 1.12, -6.5], [0.2, 1.42, -9.5]];
-const key = (u: number) => { let i = 0; while (i < KEYS.length - 2 && u > KEYS[i + 1]) i++; return { i, t: clamp((u - KEYS[i]) / (KEYS[i + 1] - KEYS[i])) }; };
-/** The palm's path in the world, for the moving solid that will carry the player. */
-export const palmAt = (u: number): V3 => { const p = new CatmullRomCurve3(PATH, false, 'centripetal').getPoint((key(u).i + key(u).t) / 4); return local(ANTAEUS.a, p.x, p.z + ANTAEUS.r, p.y); };
+const HOME = toLocal(polar(PALM.a, PALM.r, PALM.y)), DOWN = toLocal(polar(SET_DOWN.a, SET_DOWN.r, LAKE + 0.4));
+const PATH = [HOME, ...STOOP_PATH.map(([x, y, r]) => new Vector3(x, y, r - ANTAEUS.r)), DOWN], POSE = [[0.05, 0, 0], [0.62, 0.1, 0], [0.5, 0.62, -2], [0.2, 1.42, -9.5]];
+/** How far along the stoop a hand is, as leg and fraction. */
+const along = (p: Vector3): number => { let best = 0, near = Infinity; for (let i = 0; i < PATH.length - 1; i++) { const d = PATH[i + 1].clone().sub(PATH[i]), t = clamp(p.clone().sub(PATH[i]).dot(d) / d.lengthSq()), m = PATH[i].clone().addScaledVector(d, t).distanceTo(p); if (m < near) { near = m; best = i + t; } } return best; };
 function antaeus(ticks: Tick[]) {
   const g = new Group(), waist = new Group(), core = new Group(); g.add(solid(legs()), waist); waist.add(core); core.position.y = 4;
   const head = new Group(), hm = solid(headOf('a', 41, 3.8)); head.position.y = 14; hm.position.y = -14; head.add(hm); core.add(solid(body('a', [...armDown(1), add(egg([0, 11, -3], [5, 3, 2]), 1)])), head);
@@ -113,19 +112,16 @@ function antaeus(ticks: Tick[]) {
   const palm = solid(once('palm', () => skinField(hide(join([add(block([0, -0.85, 0], [3.35, 0.85, 3.3], 0.75)), add(limb([-4.6, -0.9, 0], [-2.8, -0.9, 0], 1.05, 1.5), 1.2), add(egg([-1.6, -0.7, 2.7], [1.9, 0.95, 1.3]), 0.6), add(limb([-2, -0.8, 3.1], [0, -0.75, 4.5], 0.9, 0.7), 0.7), add(limb([0, -0.75, 4.5], [1.7, -0.6, 4.9], 0.7, 0.5), 0.3), cut(limb([-2, 0.35, 1.6], [2.4, 0.35, 2.2], 0.36, 0.2), 0.3), cut(limb([-2.2, 0.4, -0.8], [2.8, 0.36, 0.2], 0.4, 0.22), 0.3)]), 0.05, 0.03), [-6, -3, -4.4], [4.4, 1.6, 6.4], 0.19, 0.8)));
   const finger = once('finger', () => skinField(hide(join([add(limb([0, 0, 0], [2.3, 0, 0], 0.78, 0.7)), add(limb([2.3, 0, 0], [3.9, 0.85, 0], 0.7, 0.62), 0.25), add(limb([3.9, 0.85, 0], [4.7, 1.9, 0], 0.62, 0.45), 0.25), add(egg([2.3, 0.05, 0], [0.8, 0.8, 0.8]), 0.2)]), 0.04, 0.03), [-1.2, -1.4, -1.2], [5.8, 3, 1.2], 0.17, 0.6));
   const fingers = [-2.5, -0.85, 0.85, 2.45].map((z, i) => { const f = solid(finger); f.position.set(2.9, -0.8, z); f.scale.setScalar([0.8, 0.95, 1, 0.93][i]); f.rotation.y = -z * 0.045; return f; }); arm.hand.add(palm, ...fingers);
-  const cloak = (hue: number, x: number, z: number) => { const m = new MeshStandardNodeMaterial({ color: hue, roughness: 0.95 }), o = new Mesh(once('cloak', () => skinField(join([add(limb([0, 0.1, 0], [0, 1.25, 0], 0.4, 0.2), 0.2), add(egg([0, 1.55, -0.02], [0.17, 0.2, 0.19]), 0.12), add(limb([-0.24, 1.2, 0], [0.24, 1.2, 0], 0.11), 0.12)]), [-0.6, -0.4, -0.6], [0.6, 1.9, 0.6], 0.07)), m); o.position.set(x, 0, z); return o; };
-  const two = new Group(); two.add(cloak(0x8e2420, 0.6, 0.5), cloak(0xb9b2a0, -0.4, -0.3)); arm.hand.add(two);
-  const curve = new CatmullRomCurve3(PATH, false, 'centripetal');
-  const cue = ({ shot, u }: OnScreen) => shot === STOOP.lean ? { u: ease(u) * 0.2, curl: 0.6 } : shot === STOOP.lower ? { u: 0.24 + ease(u) * 0.76, curl: 0.6 } : shot === STOOP.rise ? { u: 0.92 * (1 - ease(u)), curl: 0.1 } : { u: 0, curl: shot === 2 ? u * 0.6 : 0 };
-  const lerp3 = (u: number) => { const { i, t } = key(u), e = ease(t) * 0.5 + t * 0.5; return POSE[i].map((v, j) => v + (POSE[i + 1][j] - v) * e); };
-  ticks.push((time, _dt, sim, scene) => {
-    const solidHand = sim.level.solids.find(s => s.id === 'antaeus-hand'); let c: { u: number; curl: number } | null = scene?.id === 'cocytus-antaeus' ? cue(scene) : null;
-    if (!c && solidHand) { const y = solidHand.c.y + solidHand.h.y, u = y > 0 ? 0 : clamp((PALM.y - y) / (PALM.y - LAKE - 0.5)); c = { u: u <= 0 ? 0 : 0.3 + 0.7 * u, curl: 0.35 }; }
-    const live = c?.u ?? 0, { i, t } = key(live), pose = lerp3(live), hand = curve.getPoint((i + t) / 4), breath = Math.sin(time * 0.55);
-    two.visible = scene?.id === 'cocytus-antaeus' && scene.shot === STOOP.lower;
+  const END = PATH.length - 1; let curl = 0;
+  ticks.push((time, dt, sim, scene) => {
+    // In play the hand is wherever the simulation carries it, and the rest of him follows.
+    const m = sim.movers.find(x => x.solid === 'antaeus-hand'), free = sim.fired.has('down'); let hand = HOME.clone(), want = 0;
+    if (scene?.id === 'cocytus-mast') { const k = scene.shot === MAST.rise ? ease(scene.u) : 0, u = END * (1 - k), i = Math.min(END - 1, Math.floor(u)); hand = PATH[i].clone().lerp(PATH[i + 1], u - i); want = 0.05; }
+    else if (m && !free) { hand = toLocal({ x: m.c.x, y: m.c.y + 0.8, z: m.c.z }); want = scene?.id === 'cocytus-antaeus' ? (scene.shot === 2 ? scene.u * 0.6 : scene.shot === STOOP.lean ? 0.6 : 0) : m.on ? 0.5 : 0; }
+    const at = along(hand), i = Math.min(END - 1, Math.floor(at)), pose = POSE[i].map((v, j) => v + (POSE[i + 1][j] - v) * (at - i)), live = at / END, breath = Math.sin(time * 0.55);
     waist.position.y = -4 + pose[2]; waist.rotation.set(pose[0] + breath * 0.008, 0, pose[1], 'ZXY'); head.rotation.set(0.2 + (live < 0.3 ? 0.12 : -0.3), -0.12 + breath * 0.02, live > 0.3 ? -0.5 : 0);
     waist.updateMatrix(); const s = new Vector3(-6.4, 15, 0.4).applyMatrix4(waist.matrix); arm.hand.position.copy(hand); arm.reach(hand.clone().add(new Vector3(-4.7, -0.8, 0)), s);
-    const curl = c?.curl ?? 0; fingers.forEach((f, j) => { f.rotation.z = 0.1 + curl * (1 + j * 0.06) + breath * 0.012; });
+    curl += (want - curl) * (1 - Math.exp(-dt * 3)); fingers.forEach((f, j) => { f.rotation.z = 0.1 + curl * (1 + j * 0.06) + breath * 0.012; });
   });
   return g;
 }

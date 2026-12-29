@@ -20,7 +20,7 @@ describe('cocytus', () => {
   });
   it('plays every scene the way needs, in order', () => {
     const s = new Sim(cocytus, 1), seen: string[] = [], end = s.endCutscene.bind(s); s.endCutscene = () => { seen.push(s.cutscene!); end(); }; play(s, EXPERT, 1);
-    expect(seen).toEqual(['towers', 'nimrod', 'antaeus', 'ugolino', 'alberigo', 'unkept'].map(x => `cocytus-${x}`));
+    expect(seen).toEqual(['towers', 'nimrod', 'antaeus', 'mast', 'ugolino', 'alberigo', 'unkept'].map(x => `cocytus-${x}`));
   });
   it('keeps the quiet places quiet: no foe wakes near Ugolino or Alberigo', () => { for (const q of [HOLE, ALBERIGO]) { const c = polar(q.a, q.r); for (const e of cocytus.enemies) for (const w of [e.p, ...(e.patrol ?? [])]) expect(Math.hypot(w.x - c.x, w.z - c.z)).toBeGreaterThan(18); } });
 });

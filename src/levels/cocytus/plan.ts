@@ -10,6 +10,8 @@ export const PALM = { a: 98, r: 106.4, y: 0.5 }, SET_DOWN = { a: 109, r: 92 };
 export const HOLE = { a: 243, r: 66 }, ALBERIGO = { a: 274, r: 33 }, BOCCA = { a: 214, r: 58.5 }, BROTHERS = { a: 87, r: 87 };
 /** What beats the air at the centre. `a` is the way it faces. */
 export const CAUSE = { a: 262 };
+/** The way the palm goes, as points in Antaeus' own frame (x, height, r): up off the rim, then out over the dark. */
+export const STOOP_PATH: [number, number, number][] = [[-1, 2.4, 105.8], [-10, 0.6, 103.6]];
 /** The prison of Famine, built far outside the well where only the camera goes. */
 export const MEW = v(900, 0, 0);
 const rad = Math.PI / 180;
@@ -23,11 +25,11 @@ export type Matter = 'rock' | 'masonry' | 'ice' | 'drift' | 'unseen';
 export const matter = new Map<string, Matter>();
 /** What each matter sounds like underfoot. */
 const SKIN: Record<Matter, string> = { rock: 'rock', masonry: 'masonry', ice: 'ice', drift: 'snow', unseen: 'flesh' };
-type O = { climb?: boolean; m?: Matter; h?: number };
+type O = { climb?: boolean; m?: Matter; h?: number; id?: string };
 export class Ring extends Kit {
   /** Box placed on the ring: w along it, d across it, standing `h` tall under `top`. */
   arc(a: number, r: number, top: number, w: number, d: number, o: O = {}): Solid {
-    const p = polar(a, r), s = this.slab(p.x, top, p.z, w, d, o.h ?? 44 + top, { yaw: yawAt(a), climb: o.climb, skin: SKIN[o.m ?? 'rock'] }); s.hidden = true; matter.set(s.id, o.m ?? 'rock'); return s;
+    const p = polar(a, r), s = this.slab(p.x, top, p.z, w, d, o.h ?? 44 + top, { id: o.id, yaw: yawAt(a), climb: o.climb, skin: SKIN[o.m ?? 'rock'] }); s.hidden = true; matter.set(s.id, o.m ?? 'rock'); return s;
   }
   /** Box in a giant's own frame, from x0..x1, r0..r1, y0..y1. */
   part(a: number, x0: number, x1: number, r0: number, r1: number, y0: number, y1: number, o: O = {}): Solid {
