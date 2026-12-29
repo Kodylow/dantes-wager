@@ -46,3 +46,12 @@ A foe is one of the many (`common`: one to three blows) or stands out (`common: 
 - **Long finishers** (`executions/`, docs/FINISHERS.md). The last of a fight gets one, unless there was one within 45 s. Among the many they crown a streak: tier 1 or more, 10 to 14 s apart. A row says what it needs: a wall, a drop, a back, a man on the ground, a second foe. The sim moves the foe up to 0.8 m so that it fits. He can break off half a second after the man is dead. Meanwhile the many stand off at `HORDE.floor` and watch.
 - **The throat.** Held, a man is a shield; let go, he is a missile, and takes down whoever he meets.
 - Who owns what: the crowd's steering, fear and surges are in `src/sim/horde`; what a blow does to one of them is in `combat/fight.ts`.
+
+## Up there
+A rising cut (`rise`) that meets somebody, with the button still held or a jump, takes Dante up with him (`src/sim/combat/sky.ts`; `player.sky`). All numbers are in `T.sky` and `T.crash`.
+- **Light, light, light**: two cuts hold them both up; the third goes all round and sends everybody off. After it, or with the stick toward another man in the air, the next cut leaps to him, up to `T.sky.leaps` times.
+- **Heavy**: he drives his man into the ground, follows him down, and the crater throws whoever stands round it.
+- Dodge and parry always end a cut up there. One that meets gives him his dash back.
+- `airborne(e)` says whom he can fight in the air; flying foes are added there. Each weapon has its own four moves, in `SKYSETS`.
+
+**Cut where the steel passes.** `LINES` in moves.ts gives the height at which each blow enters and leaves a man; `sever` in fight.ts takes off what lies on that line, the nearest arm first. A clip whose path changes needs its line measured again. Stone and blasts tear instead (`tear`). A blow's `fling` throws the many upward, so one swing opens a way through them.

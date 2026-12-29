@@ -50,7 +50,7 @@ const MEN = new Set<string>(['umbra', 'archer', 'hound']), OTHER = new Set<strin
 const LOSE: Record<Cut, Lost[]> = { head: ['head'], armL: ['armL'], armR: ['armR'], leg: ['legL'], half: ['half'], whole: [] };
 const cutOf = (l: readonly Lost[]): Cut => l.includes('head') ? 'head' : l.includes('half') ? 'half' : l.includes('armR') ? 'armR' : l.includes('armL') ? 'armL' : l.some(x => x === 'legL' || x === 'legR') ? 'leg' : 'whole';
 /** Blows he can foresee. What the ground or a prayer did to him is remembered in his body, not in his eyes. */
-const SEEN = new Set(['light1', 'light2', 'light3', 'light4', 'heavy', 'gathered', 'rise', 'wheel', 'drive', 'dash', 'turn', 'plunge', 'riposte', 'lash1', 'lash2', 'haul', 'sling', 'pierce1', 'pierce2', 'pelian', 'haft']);
+const SEEN = new Set(['light1', 'light2', 'light3', 'light4', 'heavy', 'gathered', 'rise', 'wheel', 'drive', 'dash', 'turn', 'plunge', 'riposte', 'sky1', 'sky2', 'sky3', 'smash', 'lash1', 'lash2', 'haul', 'sling', 'pierce1', 'pierce2', 'pelian', 'haft']);
 
 export class Rivals {
   /** Everyone there is a record of, in the order they were made. The game keeps this. */ readonly list: Rival[];
