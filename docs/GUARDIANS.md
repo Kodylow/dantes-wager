@@ -4,13 +4,13 @@ Five beings met as the poem meets them. None has a health bar. Each is won by **
 
 | Guardian | Level | Hitting him | The right act | Length |
 |---|---|---|---|---|
-| Cerberus | gluttony | does nothing | Fill all three throats with earth, as Virgil does (6.25–27) | 4–6 min |
-| The Minotaur | violence | calms him, and angers you | Keep your head until he loses his; then "Run to the passage" (12.26) | 3–4 min |
+| Cerberus | gluttony | does nothing | Fill all three throats with earth, as Virgil does (6.25–27) | bots: 50–150 s |
+| The Minotaur | violence | calms him, and angers you | Keep your head until he loses his; then "Run to the passage" (12.26) | bots: 70 s to 7 min |
 | The Malebranche | malebolge | breaks the truce early | Walk among them without fear, run, then let yourself be carried (23.37–51) | about 1 min without a mistake |
 | Geryon | violence, into malebolge | impossible | Hold on; trust the tail and not the face (17.1–27, 79–136) | about 90 s |
 | Lucifer | dis | meaningless | Hold fast in the wind, and at the centre turn round (34.70–81) | the whole level |
 
-Lengths are targets, not measurements. Not here: Plutus (7.1–15) is a scene and falls to a word, and the siege of Dis is waves you cannot beat. Both belong to their levels.
+Lengths are what the bots take, expert to novice. No person has played these yet; expect someone learning the trick to take longer than the expert bot. Do not count on a guardian to fill a level's running time. Not here: Plutus (7.1–15) is a scene and falls to a word, and the siege of Dis is waves you cannot beat. Both belong to their levels.
 
 ## Putting one in a level
 Add `guardians` to the level. That is all: he brings his own body, collision, attacks, prompts, bot policy and look. (Lucifer is the exception: see his section.)
@@ -47,7 +47,7 @@ As big as a house: 9 m long, back 3.4 m high. One body, three minds.
 - **The eye** (right) hunts sight. Break its line with a ruin.
 - **The nose** (middle) follows your trail, slowly and always.
 
-Whichever is surest steers the body. A head that bites and misses lies open-mouthed for a breath. Take earth from a mound (*interact*), get to that mouth, throw it in (*interact*). The first throat takes two handfuls, the second three. Striking with your hands full throws the earth away, as a noise for the ear to chase. A fed head gnaws and hangs quiet, and he turns slowly toward that side. The last head has learned: it rears out of reach and howls, and the howl knocks down anyone in the open. Climb his haunch, hold fast when he shakes, and feed it one handful from his own shoulders.
+Whichever is surest steers the body. No place beside him is safe for long: his tail lashes whoever keeps to his flank. A head that bites and misses lies open-mouthed for a breath. Take earth from a mound (*interact*), get to that mouth, throw it in (*interact*). The first throat takes two handfuls, the second three. Striking with your hands full throws the earth away, as a noise for the ear to chase. A fed head gnaws and hangs quiet, and he turns slowly toward that side. The last head has learned: it rears out of reach and howls, and the howl knocks down anyone in the open. Climb his haunch, hold fast when he shakes, and feed it one handful from his own shoulders.
 
 | Needs | |
 |---|---|
@@ -91,6 +91,8 @@ Ten, by name (21.118–123). Three movements:
 | `ledge` | At the end of `path`, 6 × 6 m, with a drop beyond of 15 to 35 m |
 | `foot` | The floor of the next ditch, 10 to 30 m out from the ledge, with nothing between but sloping rock below the line |
 
+Leave the last 13 m or so before the bank open at the sides: a cliff beside it hides the bank until the player is on it.
+
 Checkpoints: put one on a trigger with `after: '<id>.betrayed'` and another with `after: '<id>.bank'`. If the player dies in the chase it starts again from the respawn, with a head start. Flags: `.betrayed`, `.grappled` (two fell in), `.bank`, `.won` (at `foot`).
 
 Falling into the pitch costs 35 health: Graffiacane hooks you out and throws you onward (22.34–36). Do not kill the player for it with `killY` or a trigger.
@@ -100,19 +102,21 @@ Cues: `awake` `form` `halt` `march` `gnash` `jab` `jeer` `growl` `signal` `horn`
 ### Geryon
 *"The face was as the face of a just man" (17.10). "His tail was wholly quivering in the void" (17.25).*
 
-Mount him where he lies on the brink (*interact*). Virgil sits behind you, against the tail. From then on he carries you down in circles and you only **lean**, left, right, up and down, and **hold fast** (*parry* held). Spurs of rock, falling water and rising fires stand in the way. Before each he looks toward one side. **His face lies; his tail points the true way.** Trusting the face costs you. Twice he stoops like the tired falcon (17.127–132): hold fast or lose your seat.
+Mount him where he lies on the brink (*interact*). Virgil sits behind you, against the tail. From then on he carries you down in circles and you only **lean**, left, right, up and down, and **hold fast** (*parry* held). Spurs of rock, falling water and rising fires stand in the way. Before each he looks toward one side. **His face lies; his tail points the true way.** Trusting the face costs you. Twice he stoops like the tired falcon (17.127–132): hold fast or lose your seat. Hold only then: hands that never let go tire after 7 s and the seat goes. Wounds do not close in the air, but each circle finished gives 35 health back.
 
 | Needs | |
 |---|---|
-| `p`, `yaw` | Where he lies, just off the brink, his back level with it |
+| `p`, `yaw` | Where he lies, just off the brink, his back level with it. `yaw` faces the shore |
 | `mount` | Zone on the brink beside him, 5 × 3 × 5 m |
 | `centre` | The spiral's axis, with `y` at the bottom |
-| `radius`, `turns` | 28 and 4 to 5. `p` should lie close to `radius` from `centre` |
+| `radius`, `turns` | 28 and 4 to 5. `p` should lie close to `radius` from `centre`. He always wheels left |
 | Drop | 80 to 130 m from `p` to `land` |
-| Empty air | A cylinder of `radius` + 14 m around `centre`, all the way down. He brings his own obstacles |
+| Empty air | A cylinder of `radius` + 14 m around `centre`, all the way down. He brings his own obstacles, and the waterfall. The brink may reach into the cylinder at the very top, no more than 5 m thick |
 | `land` | Flat ground within `radius` of `centre`, 6 m clear all round |
 
 Set the level's `killY` at least 20 m below `land`. A lost seat puts the player back on his back at the last whole circle, not at the checkpoint. Flags: `.mounted`, `.circle1`…, `.won` (set down).
+
+Cues: `awake` `quiver` `mount` `shove` `afloat` `stroke` `sign` `flick` `break-` and `hit-` with `rock`, `water` or `fire`, `pass` `stoop-tell` `stoop` `slip` `lost` `caught` `circle` `whirlpool` `laments` `sting` `turned` `landing` `setdown` `away` `won`.
 
 ### Lucifer
 *"The Emperor of the kingdom dolorous / From his mid-breast forth issued from the ice" (34.28–29).*
@@ -131,21 +135,29 @@ He never looks at you. The `dis` level builds all of him: body, collision and lo
 | `turn` | `zone` at the hip, reachable on the wall; `to`, the feet's place against the second wall, 0.42 m out from its face; `yaw`, facing that wall |
 | `turn.world` | Optional. The level rolls the visible world itself, following `rolled`. The camera stays level and the player stays where they stood; `to` and `yaw` are not used |
 | `turn.seconds`, `turn.dist` | Optional. Length of the roll, 3.6 if left out, and a camera distance to draw back to at its height |
+| `turn.hold` | Optional. The turn is a labour: it goes on only while *interact* is held ("Hold to turn round") and sinks back a third as fast when it is let go. At 0 the player is free. `rolled` goes up and down |
+| `turn.bar` | Optional. A box `{ c, h }`, or a list, solid until the turn is complete, and again if a death undoes it. It is not drawn |
 | `end` | Zone on solid ground where he is behind you |
 
 **Making the turn seamless** (without `turn.world`). The camera rolls about its own view axis, so build the second place as the first one turned half over about the horizontal line running into the wall at the hip. Then the picture before the change and the picture after it are the same picture.
 
-For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back to a checkpoint from before the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `turned`, `torn`. Flags: `.turned`, `.won`.
+For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back to a checkpoint from before the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `heave` and `sink` (with `hold`), `turned`, `torn`. Flags: `.turned`, `.won`.
 
-## For the integration thread
-Nothing in `src/sim/sim.ts` has to change for these to run: `GuardedSim` in `src/sim/guardians/index.ts` is `Sim` with the guardians joined on. Use it in place of `Sim`, or make the join yourself:
+## What each costs to draw
+Measured in the proving grounds, shadows counted, one view in the middle of the fight. Take it off the level's 300 calls and 1.2M triangles.
 
-1. **sim.ts**: a field `guardians = new Guardians(this, seed)`; last thing in `step`, on every path out, `this.guardians.tick(inp)`; first thing in `prompt()`, `this.guardians.prompt() ??`. Add `guardians.hash()` to `hash()`.
-2. **bot.ts**: at the top of `think()`, `const g = s.guardians.advise(this.pr.skill, this.n); if (g) return g;` Also, when a guardian is won, move `i` to the nearest route point still ahead, as `GuardianBot` in `trial.ts` does, because he may have carried the player far.
-3. **game.ts**: `new GuardianRigs(scene, sim)` on load, `.update(sim, dt)` each frame, `.dispose()`, all from `src/render/guardians/index.ts`. After each sim step, pass every `sim.guardians.events` entry to `rigs.event`, to effects and to sound.
-4. **camera**: `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. Cast `dist` against the world like any other camera distance: it does not know about walls. Ignore `look` when the point is behind the player, or the camera tips at the ground.
+| | Draw calls | Triangles |
+|---|---|---|
+| Cerberus | 28 | 0.35M |
+| Minotaur | 19 | 0.58M |
+| Malebranche | 23 | 0.34M |
+| Geryon, with his course | 57 | 0.39M |
 
-When moving solids arrive in `World`, only `Guardians.move` and `rebuild` need to change. `Host` in `types.ts` is everything a guardian may touch.
+## How it is joined
+Every `Sim` has `sim.guardians`; the bot, the picture and every tool know them, so a level only lists its `guardians`. What still matters to whoever changes the shared code:
 
-## Trying one
-Each guardian has a small proving ground in `src/sim/guardians/arenas.ts`, which is also the reference for placing it. `node src/render/guardians/preview/shot.mjs <kind>` photographs it. `npx vitest run src/sim/guardians` has the bot win each one.
+- **Events.** After each sim step, `sim.guardians.events` goes to `GuardianRigs.event`, to effects and to sound.
+- **Camera.** `sim.guardians.camera` is a request: distance, height, field of view, roll, a point to favour. Lucifer's turn needs `roll`. While `sim.guardians.riding` is true, the camera's yaw must follow the player's. Cast `dist` against the world like any other camera distance: it does not know about walls. Ignore `look` when the point is behind the player, or the camera tips at the ground.
+- **Mercy.** From the third death blows hurt less, so a guardian must not be winnable by standing still and being hit. The tests try that.
+
+`Host` in `src/sim/guardians/types.ts` is everything a guardian may touch.

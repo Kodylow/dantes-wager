@@ -1,41 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
-import { EXPERT, NOVICE } from '../../bot/bot.ts';
+import { describe, expect, it } from 'vitest';
 import { angDiff, DT, hdist, inZone, rng } from '../math.ts';
 import { T } from '../tuning.ts';
-import { NO_INPUT, type Input, type Level, type V3 } from '../types.ts';
+import { NO_INPUT, type Input, type V3 } from '../types.ts';
 import { World } from '../world.ts';
-import ARENA, { ruins } from './arenas/cerberus.ts';
+import ARENA from './arenas/cerberus.ts';
 import { local, toward } from './base.ts';
 import { C, type Cerberus, type Sense } from './cerberus.ts';
 import { GuardedSim } from './index.ts';
-import { trial } from './trial.ts';
-
-vi.setConfig({ testTimeout: 60000 }); // whole fights, on machines busy with other work
-const at = (x: number, y: number, z: number): V3 => ({ x, y, z });
-/** As the Gluttony level places him: a sunk basilica, columns, a gallery along one side. */
-const BASILICA = ruins(52, 56, -6, [[-10, -14, 2, 2], [10, -14, 2, 2], [-10, 0, 2, 2], [10, 0, 2, 2], [-10, 14, 2, 2], [10, 14, 2, 2]], [at(-18, -6, 10), at(18, -6, -10), at(-16, -6, -20), at(15, -6, 20)], k => k.slab(-23, -1, 0, 6, 56, 1, { skin: 'masonry' }));
-const him = (s: GuardedSim) => s.guardians.all[0] as Cerberus;
-const head = (g: Cerberus, sense: Sense) => g.heads.find(q => q.sense === sense)!;
-/** Awake and standing, with the player where we want them. */
-function met(level: Level = ARENA, seed = 1) { const s = new GuardedSim(level, seed), g = him(s); while (g.state !== 'hunt' && s.time < 20) s.step(g.state === 'sleep' ? toward(s.player.p, at(0, 0, 0)) : NO_INPUT); return { s, g }; }
-const put = (s: GuardedSim, p: V3) => { s.player.p = { ...p }; s.player.vel = at(0, 0, 0); s.player.state = 'ground'; s.player.climb = null; s.player.move = null; };
-/** Skip to the last head. */
-function lastHead(sense: Sense, level: Level = ARENA) { const m = met(level); for (const q of m.g.heads) if (q.sense !== sense) { q.fed = true; q.state = 'quiet'; } m.g.state = 'stalk'; m.g.t = 0; return m; }
-const run = (s: GuardedSim, secs: number, f: (s: GuardedSim) => Input = () => NO_INPUT, each?: () => void) => { for (let t = 0; t < secs; t += DT) { s.step(f(s)); each?.(); } };
-const offset = (g: Cerberus, p: V3) => local(at(0, 0, 0), -g.yaw, p.x - g.p.x, p.y - g.p.y, p.z - g.p.z);
-
-describe('winning', () => {
-  it.each([['proving ground', ARENA], ['basilica at y -6', BASILICA]] as const)('expert wins 20 of 20, %s', (_n, level) => { for (let s = 1; s <= 20; s++) { const r = trial(level, s, EXPERT); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBeLessThanOrEqual(2); } });
-  it.each([['proving ground', ARENA], ['basilica at y -6', BASILICA]] as const)('novice wins at least 8 of 10, %s', (_n, level) => { let ok = 0; for (let s = 1; s <= 10; s++) ok += +trial(level, s, NOVICE).ok; expect(ok).toBeGreaterThanOrEqual(8); });
-  it('replays exactly', () => {
-    const log: Input[] = [], a = trial(ARENA, 4, NOVICE, 600, undefined, (_s, i) => log.push(i)), s = new GuardedSim(ARENA, 4); for (const i of log) s.step(i);
-    expect(s.hash()).toBe(a.hash); expect(trial(ARENA, 4, NOVICE).hash).toBe(a.hash);
-  });
-  it('blades never win', () => { let n = 0; const r = trial(ARENA, 1, EXPERT, 120, s => ({ ...toward(s.player.p, him(s).p), attack: n++ % 20 < 2 })); expect(r.ok).toBe(false); expect(r.beats.some(b => b[0] === 'steel')).toBe(true); expect(r.beats.some(b => b[0] === 'fed')).toBe(false); });
-  it('standing still never wins', () => { const r = trial(ARENA, 1, EXPERT, 120, s => him(s).state === 'sleep' ? toward(s.player.p, at(0, 0, 0)) : NO_INPUT); expect(r.ok).toBe(false); expect(r.hurts).toBeGreaterThan(0); });
-  it('death keeps what was fed, and the fight can still be won', () => { let killed = 0; const r = trial(ARENA, 2, EXPERT, 600, undefined, s => { const g = him(s); if (killed < g.fed && g.fed < 3 && g.state !== 'fed') { killed++; s.guardians.kill(); } }); expect(killed).toBe(2); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBeGreaterThanOrEqual(2); });
-  it.each(['ear', 'nose', 'eye'] as const)('any head may be the last: %s', sense => { for (const level of [ARENA, BASILICA]) { let set = false; const r = trial(level, 3, EXPERT, 300, undefined, s => { const g = him(s); if (!set && g.state === 'hunt') { set = true; for (const q of g.heads) if (q.sense !== sense) { q.fed = true; q.state = 'quiet'; } g.state = 'stalk'; g.t = 0; } }); expect(r.ok, JSON.stringify(r)).toBe(true); } });
-});
+import { at, BASILICA, him, head, met, put, lastHead, run, offset } from './cerberus.testkit.ts';
 
 describe('three beliefs', () => {
   it('the ear keeps to where the noise was', () => { const { s, g } = met(); put(s, at(-6, 0, 16)); run(s, 1, s => toward(s.player.p, at(12, 0, 16))); const loud = { ...s.player.p }, ear = head(g, 'ear'); expect(ear.sure).toBeGreaterThan(0.5); put(s, at(14, 0, 2)); run(s, 1); expect(hdist(ear.belief, loud)).toBeLessThan(2.5); expect(hdist(ear.belief, s.player.p)).toBeGreaterThan(8); });
@@ -66,6 +38,19 @@ describe('the last head', () => {
     expect(go(g => g.ride?.phase === 'shake' ? { ...NO_INPUT, mx: 0.4, parry: true } : NO_INPUT).thrown).toBe(false);
     expect(go(g => g.ride?.phase === 'shake' ? { ...NO_INPUT, mx: 1 } : NO_INPUT).thrown).toBe(true);
   });
+});
+
+describe('nowhere is safe for long', () => {
+  const nag = (f: (s: GuardedSim, g: Cerberus) => Input, secs = 60, fed: Sense[] = []) => { const { s, g } = met(ARENA, 2), seen = new Set<string>(); let hurts = 0; for (const q of g.heads) if (fed.includes(q.sense)) { q.fed = true; q.state = 'quiet'; } for (let t = 0; t < secs; t += DT) { for (const e of s.step(f(s, g))) if (e.t === 'hurt') hurts++; seen.add(g.state); } return { hurts, seen, g }; };
+  it('not the crook of his flank', () => { for (const sprint of [false, true]) expect(nag((s, g) => toward(s.player.p, local(g.p, g.yaw, 0, 0, 5.2), sprint)).hurts).toBeGreaterThan(1); });
+  it('running at his shoulder for ever does not stall him: he breaks away, wheels and bites', () => {
+    // Someone who has earth and simply keeps running to the side of him, which once made him turn on the spot for minutes.
+    for (let seed = 1; seed <= 12; seed++) { const { s, g } = met(ARENA, seed); g.heads[1].fed = true; g.heads[1].state = 'quiet'; let n = g.bites, quiet = 0, worst = 0; run(s, 60, () => toward(s.player.p, local(g.p, g.yaw, -4, 0, 0)), () => { quiet = g.bites > n || g.state === 'slam' || g.state === 'lash' ? 0 : quiet + DT; n = g.bites; worst = Math.max(worst, quiet); }); expect(worst, `seed ${seed}`).toBeLessThan(14); }
+  });
+  it('the tail warns before it falls, and one step aside is enough', () => {
+    for (const flee of [false, true]) { const { s, g } = met(); let warned = 0, hit = -1; put(s, local(g.p, g.yaw, 0, 0, 6.5)); (g as unknown as { vex: number; rest: number }).vex = 9; (g as unknown as { rest: number }).rest = 0; run(s, 1.4, () => flee && g.lash ? toward(s.player.p, local(g.p, g.yaw, 0, 0, 14)) : NO_INPUT, () => { if (g.state === 'lash') warned = Math.max(warned, g.t); if (hit < 0 && s.player.hp < T.hp) hit = g.t; }); expect(warned).toBeGreaterThan(0.9); if (flee) expect(hit).toBe(-1); else expect(hit).toBeGreaterThan(0.9); }
+  });
+  it('an empty-handed rider is told why, and is shaken off in the end', () => { const { s, g } = lastHead('nose'); run(s, 0.2); put(s, local(g.p, g.yaw, 0, 3.32, 0.5)); let thrown = false, told = false; run(s, 24, () => NO_INPUT, () => { if (s.guardians.events.some(e => e.what === 'thrown')) thrown = true; if (s.hint?.includes('hands are empty')) told = true; }); expect(told).toBe(true); expect(thrown).toBe(true); });
 });
 
 describe('a body that can be stood on', () => {

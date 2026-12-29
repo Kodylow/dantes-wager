@@ -19,11 +19,13 @@ export const C = {
   tell: [0.98, 0.84], lock: [0.5, 0.44], snap: 0.13, biteR: 1.5, biteDmg: 28, stuck: [2.3, 2.0], stone: 1.7, chew: 0.9, rest: [1.5, 0.8], second: 0.9,
   // hands
   slamTell: 1.05, slamR: 3.7, slamDmg: 22, slamNear: 4, slamAfter: 0.9, slamRest: 5,
+  // whoever hangs at his flank or tail, where no head reaches: how long he bears it, then the tail, then he breaks away to face them
+  vex: 3.5, vexNear: 7.5, lashTell: 0.95, lashR: 2.1, lashDmg: 16, lashReach: [1.2, 4.6], lashAfter: 0.5, breakFor: 1.7, breakRun: 6.2, wheel: 2.2, wheelRate: 3.4, wheelArc: 1.8,
   // feeding
   take: 2.1, regrow: 22, /** Handfuls each throat needs: the first two swallow one and want more. */ fill: [2, 3, 1], openAfter: 2, feed: 2.7, feedHigh: 3.4, gnaw: 3.4, fedPause: 3.2, cast: 13, castDur: 0.75,
   // the last head
   inhale: 1.35, howl: 1.15, howls: 2, wave: 21, waveMax: 46, howlDmg: 14, slump: 7.5, stalk: 5,
-  calm0: 0.75, calm: 2.1, gather: 0.95, shake: 1.25, grace: 0.18, throwDmg: 8, settle: 4.2, grace0: 2.6,
+  calm0: 0.75, calm: 2.1, gather: 0.95, shake: 1.25, grace: 0.18, /** Shakes he bears with an empty-handed rider, and with one who has earth. */ bears: [3, 6], remind: 25, throwDmg: 8, settle: 4.2, grace0: 2.6,
 };
 export type Sense = 'ear' | 'nose' | 'eye';
 export type HeadState = 'track' | 'rear' | 'snap' | 'stuck' | 'gag' | 'lift' | 'gnaw' | 'quiet' | 'high' | 'over';
@@ -51,7 +53,8 @@ export class Cerberus extends Being<CerberusSpec> {
   bites = 0; howled = 0;
   private boxes: Box[]; private headSolids: Solid[]; private trail: Crumb[] = []; private scent = 0; private rest = C.grace0; private slamRest = 0; private near = 0; private off = 0;
   private walls: World | null = null; private ruins!: World; private ruinList: Solid[] = []; private stride = 0; private snuffle = 0; private goal: V3 | null = null; private side = 1; private slammed: V3 = v(); private salt = 0; private thrown = 0;
-  private toldSteel = false; private toldBait = false; private hunger = 0;
+  private toldSteel = false; private toldBait = false; private hunger = 0; private held = 0; private vex = 0; /** Left of the hard turn that ends a break. */ private wheel = 0;
+  /** Where the tail is coming down, for the rig. Null when it hangs. */ lash: V3 | null = null;
 
   constructor(spec: CerberusSpec) {
     super(spec); this.p = { ...spec.p }; this.yaw = spec.yaw; this.state = 'sleep'; this.spent = spec.earth.map(() => 0);
@@ -93,7 +96,7 @@ export class Cerberus extends Being<CerberusSpec> {
     this.survey(h);
     if (this.state === 'won') { this.lay(1); return; }
     for (const q of this.heads) q.t += DT;
-    this.rest -= DT; this.slamRest -= DT; this.spent = this.spent.map(s => Math.max(0, s - DT));
+    this.rest -= DT; this.wheel -= DT; this.slamRest -= DT; this.spent = this.spent.map(s => Math.max(0, s - DT));
     this.sense(h); this.hands(h); this.riding(h, inp); this.act(h); this.pose(h); this.howling(h); this.yield(h);
     this.put(h);
     this.camera = this.state === 'rise' ? { dist: 9, height: 0.5, look: this.up(3) } : this.ride ? { dist: 8, height: 1.4 } : this.last ? { dist: 9.5, height: 1.2 } : { dist: 8, height: 0.9 };
@@ -138,7 +141,8 @@ export class Cerberus extends Being<CerberusSpec> {
     if (this.state === 'settle') return;
     const P = h.player, chest = { ...P.p, y: P.p.y + 1.2 };
     if (this.carrying && P.sinceHurt < DT * 1.5) { this.carrying = false; h.cue('spill', chest); }
-    if (!this.carrying) { this.hunger += DT; if (this.hunger > 22 && !this.toldSteel && this.state === 'hunt') { this.toldSteel = true; h.say('hint', 'Steel does nothing to him. Take earth from a mound'); } }
+    if (!this.carrying) { this.hunger += DT; this.held = 0; if (this.hunger > C.remind && this.state === 'hunt') { this.toldSteel = true; this.hunger = 0; h.say('hint', 'Steel does nothing to him. Take earth from a mound'); } }
+    else if (this.state === 'hunt' && (this.held += DT) > C.remind) { this.held = 0; h.say('hint', 'Let him bite and miss, then fill the open throat'); }
     if (this.carrying && P.state === 'attack' && P.t < DT * 2.5) {
       const f = fwd(P.yaw), to = { x: P.p.x + f.x * C.cast, y: P.p.y, z: P.p.z + f.z * C.cast }, k = this.ruins.ray(chest, { ...to, y: chest.y }); to.x = lerp(P.p.x, to.x, k); to.z = lerp(P.p.z, to.z, k);
       this.carrying = false; this.off = 0.5; this.clods.push({ from: chest, to, t: 0, dur: C.castDur }); h.cue('cast', chest); return;
@@ -167,14 +171,14 @@ export class Cerberus extends Being<CerberusSpec> {
   private riding(h: Host, inp: Input) {
     if (['rise', 'sleep', 'fed', 'settle'].includes(this.state)) { this.ride = null; return; }
     this.thrown -= DT; if (!this.on(h)) { if (this.ride) { this.ride = null; if (this.last) this.to('stalk'); else this.to('hunt'); } return; }
-    if (!this.ride) { if (this.thrown > 0 || !h.support) return; this.ride = { phase: 'calm', t: 0, held: 0 }; this.waves = []; this.to('ridden'); h.cue('mounted', this.up(3.4)); for (const q of this.heads) if (!q.fed && q.state !== 'track') { q.state = 'lift'; q.t = 0; q.locked = false; } }
+    if (!this.ride) { if (this.thrown > 0 || !h.support) return; this.ride = { phase: 'calm', t: 0, held: 0 }; this.waves = []; this.lash = null; this.to('ridden'); h.cue('mounted', this.up(3.4)); for (const q of this.heads) if (!q.fed && q.state !== 'track') { q.state = 'lift'; q.t = 0; q.locked = false; } }
     const r = this.ride, P = h.player; r.t += DT;
     if (r.phase === 'calm' && r.t > (r.held ? C.calm : C.calm0)) { r.phase = 'gather'; r.t = 0; h.cue('gather', this.up(3.4)); }
     else if (r.phase === 'gather' && r.t > C.gather) { r.phase = 'shake'; r.t = 0; h.cue('shake', this.up(3.4)); }
     else if (r.phase === 'shake') {
       const still = Math.hypot(inp.mx, inp.mz) < 0.2 && !inp.jump && !inp.dodge && !inp.attack, fast = (still || inp.parry || P.state === 'parry') && P.state !== 'air';
       // While a second neck lives he can reach his own back, and nobody stays there.
-      if (r.t > C.grace && (!fast && P.state !== 'move' || !this.last && r.t > 0.5)) return this.toss(h);
+      if (r.t > C.grace && (!fast && P.state !== 'move' || (!this.last || r.held >= C.bears[+this.carrying]) && r.t > 0.5)) return this.toss(h);
       if (r.t > C.shake) { r.phase = 'calm'; r.t = 0; r.held++; h.cue('held', this.up(3.4), r.held); }
     }
   }
@@ -203,12 +207,18 @@ export class Cerberus extends Being<CerberusSpec> {
           if (d > near) { face = this.steer(goal); want = sp * clamp(1.6 - off * 1.15, 0.12, 1); } if (biting.length) { want *= 0.35; if (biting.some(q => q.locked)) { want = 0; rate = 0; } }
           // A dead head is a dead weight: he comes round slowly on that side.
           const dead = this.heads.reduce((a, q) => a + (q.fed ? q.side : 0), 0), dir = angDiff(face, this.yaw); if (dead && Math.sign(dead) === -Math.sign(dir)) rate *= C.deadSide;
-          if (!lead) rate *= 0.6;
+          if (!lead) rate *= 0.6; if (this.wheel > 0 && !biting.length) rate = C.wheelRate;
         }
-        if (this.state === 'hunt') this.choose(h, biting); else if (this.t > C.stalk) { this.howled = 0; this.to('inhale'); h.cue('inhale', this.up(5)); break; }
+        if (this.state === 'hunt') { this.choose(h, biting); if (this.vexed(h)) break; } else if (this.t > C.stalk) { this.howled = 0; this.to('inhale'); h.cue('inhale', this.up(5)); break; }
         const chest = local(this.p, this.yaw, 0, 0, -3); this.near = hdist(chest, P) < C.slamNear && Math.abs(P.y - this.p.y) < 1.5 ? this.near + DT : 0;
-        if (k && this.near > 0.8 && this.slamRest <= 0 && !biting.length) { this.slammed = local(this.p, this.yaw, 0, 0, -3.6); this.to('slam'); h.strike(this.slammed, C.slamR, C.slamTell, C.slamDmg); h.cue('heave', this.up(3)); }
+        if (this.near > (k ? 0.8 : 2) && this.slamRest <= 0 && !biting.length) { this.slammed = local(this.p, this.yaw, 0, 0, -3.6); this.to('slam'); h.strike(this.slammed, C.slamR, C.slamTell, C.slamDmg); h.cue('heave', this.up(3)); }
         break;
+      }
+      case 'lash': if (this.t - DT < C.lashTell && this.t >= C.lashTell) h.cue('slam', this.lash!, 0.6); if (this.t > C.lashTell + C.lashAfter) { this.lash = null; this.wheel = C.breakFor + C.wheel; this.to('break'); } break;
+      case 'break': {
+        // Out of the circle they are running round him, toward the open side, until there is room to turn and bite.
+        const a = this.spec.arena.c, d = hdist(this.p, P) || 1, x = (this.p.x - P.x) / d + (a.x - this.p.x) * 0.09, z = (this.p.z - P.z) / d + (a.z - this.p.z) * 0.09;
+        face = this.steer({ x: this.p.x + x * 8, y: this.p.y, z: this.p.z + z * 8 }); rate = 2.2; want = C.breakRun * clamp(1.6 - Math.abs(angDiff(face, this.yaw)), 0.3, 1); if (this.t > C.breakFor) { this.rest = 0; this.to('hunt'); } break;
       }
       case 'slam': tRear = this.t < C.slamTell - 0.14 ? 1 : 0; if (this.t - DT < C.slamTell && this.t >= C.slamTell) h.cue('slam', this.slammed, 1); if (this.t > C.slamTell + C.slamAfter) { this.slamRest = C.slamRest; this.to(this.last ? 'stalk' : 'hunt'); } break;
       case 'fed': tBow = this.t < 1.6 ? 0.6 : 0; if (this.t - DT < 1.9 && this.t >= 1.9) h.cue('rage', this.up(4), this.fed); if (this.t > C.fedPause) { this.rest = 0.6; if (this.last) { this.howled = 0; this.to('inhale'); h.cue('inhale', this.up(5)); } else this.to('hunt'); } break;
@@ -232,6 +242,17 @@ export class Cerberus extends Being<CerberusSpec> {
     const o = { ...this.p }; if (nx !== o.x || nz !== o.z || y !== this.yaw) this.travel(h, nx, nz, y);
     this.stride += hdist(o, this.p) + Math.abs(angDiff(y, this.yaw)); if (this.stride > 1.7) { this.stride = 0; h.cue('step', this.p, clamp(this.speed / 5.5, 0.25, 1)); }
   }
+  /** Too long at his flank or tail with no head able to reach: the tail first, then he breaks away. */
+  private vexed(h: Host) {
+    const P = h.player.p; if (this.rest > 0 || this.ride || hdist(P, this.p) > C.vexNear || this.heads.some(q => q.state !== 'track' && q.state !== 'quiet')) { if (hdist(P, this.p) > C.vexNear || this.heads.some(q => q.state === 'rear')) this.vex = 0; return false; }
+    if ((this.vex += DT) < C.vex) return false;
+    const root = local(this.p, this.yaw, 0, 0, 4), away = angDiff(yawOf(P.x - root.x, P.z - root.z), this.yaw + Math.PI), d = hdist(P, root);
+    if (Math.abs(away) < 1.2 && d < C.lashReach[1] + 1) {
+      const f = fwd(this.yaw + Math.PI + away), k = clamp(d, C.lashReach[0], C.lashReach[1]); this.vex = 0; this.lash = { x: root.x + f.x * k, y: this.p.y, z: root.z + f.z * k };
+      this.to('lash'); h.strike(this.lash, C.lashR, C.lashTell, C.lashDmg); h.cue('heave', this.lash); return true;
+    }
+    if (this.vex < C.vex + 1) return false; this.vex = 0; this.wheel = C.breakFor + C.wheel; this.to('break'); return true;
+  }
   private lay(x: number) { this.lie = x; }
   /** Where the surest head sends him; or, with none sure, slowly along the trail, snuffling. */
   private aim(h: Host, lead: Head | null): V3 | null {
@@ -251,7 +272,7 @@ export class Cerberus extends Being<CerberusSpec> {
   private choose(h: Host, biting: Head[]) {
     if (this.rest > 0 || this.ride) return; const k = this.temper;
     if (biting.length && !(k && biting.length === 1 && (biting[0].state === 'stuck' ? biting[0].t > C.second : biting[0].t > 0.5))) return;
-    const can = this.heads.filter(q => !q.fed && q.state === 'track' && q.sure > C.bite && Math.abs(q.belief.y - this.p.y) < 5 && hdist(q.belief, this.p) < C.range && Math.abs(angDiff(yawOf(q.belief.x - this.p.x, q.belief.z - this.p.z), this.yaw)) < C.arc).sort((a, b) => b.sure - a.sure);
+    const can = this.heads.filter(q => !q.fed && q.state === 'track' && q.sure > C.bite && Math.abs(q.belief.y - this.p.y) < 5 && hdist(q.belief, this.p) < C.range && Math.abs(angDiff(yawOf(q.belief.x - this.p.x, q.belief.z - this.p.z), this.yaw)) < (this.wheel > 0 ? C.wheelArc : C.arc)).sort((a, b) => b.sure - a.sure);
     const q = can[0]; if (!q) return;
     q.state = 'rear'; q.t = 0; q.locked = false; q.stone = false; this.bites++; h.cue('rear', q.at, this.heads.indexOf(q));
   }
@@ -273,7 +294,7 @@ export class Cerberus extends Being<CerberusSpec> {
       if (q.t > q.hold) { q.state = 'lift'; q.t = 0; q.locked = false; this.rest = C.rest[k] + h.rand() * 0.9; h.cue('wrench', q.at, i); }
     } else if (q.state === 'gag' && q.t > 1.5) { q.state = 'lift'; q.t = 0; } else if (q.state === 'lift' && q.t > 0.7) { q.state = 'track'; q.t = 0; }
     else if (q.state === 'gnaw' && q.t > C.gnaw) { q.state = 'quiet'; q.t = 0; h.cue('quiet', q.at, i); }
-    else if (q === this.last && !['gnaw', 'quiet', 'gag'].includes(q.state)) { const to = this.ride && this.ride.held >= C.openAfter ? 'over' : this.state === 'fed' ? 'track' : 'high'; if (to !== q.state) { q.state = to; q.t = 0; if (to === 'over') h.cue('turns', q.at, i); } }
+    else if (q === this.last && !['gnaw', 'quiet', 'gag'].includes(q.state)) { const to = this.ride && this.ride.held >= C.openAfter ? 'over' : this.state === 'fed' ? 'track' : 'high'; if (to !== q.state) { q.state = to; q.t = 0; if (to === 'over') { h.cue('turns', q.at, i); if (!this.carrying) h.say('hint', 'His throat is open and your hands are empty. Get down and take earth'); } } }
   }
   private layAt(q: Head): V3 { return local(this.p, this.yaw + q.side * -0.22, q.side * 1.6, 0.62, -4.5); }
   /** Where each skull is, which way it looks, and how wide the jaw is. */
@@ -372,7 +393,7 @@ export class Cerberus extends Being<CerberusSpec> {
     this.survey(h); const a = this.spec.arena, P = h.player.p, spots = [this.spec.p, ...[[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [0, 0]].map(([x, z]) => ({ x: a.c.x + x * a.h.x, y: this.spec.p.y, z: a.c.z + z * a.h.z }))];
     // Back to his place, unless that is on top of whoever has just returned.
     const free = spots.filter((s, i) => !i || !this.ruins.blocked(s.x, s.y, s.z, 4.5, 3)), at = free.find(s => hdist(s, P) > 13) ?? free.sort((s, t) => hdist(t, P) - hdist(s, P))[0];
-    this.p = { ...at }; this.yaw = hdist(at, P) > 1 ? yawOf(P.x - at.x, P.z - at.z) : this.spec.yaw; this.speed = this.slump = this.rear = this.bow = this.near = 0; this.lie = 0; this.lead = -1; this.carrying = false; this.waves = []; this.clods = []; this.ride = null; this.trail = []; this.scent = 0; this.rest = C.grace0; this.slamRest = C.grace0; this.goal = null; this.howled = this.thrown = 0;
+    this.p = { ...at }; this.yaw = hdist(at, P) > 1 ? yawOf(P.x - at.x, P.z - at.z) : this.spec.yaw; this.speed = this.slump = this.rear = this.bow = this.near = 0; this.lie = 0; this.lead = -1; this.carrying = false; this.waves = []; this.clods = []; this.ride = null; this.lash = null; this.vex = this.wheel = this.hunger = this.held = 0; this.trail = []; this.scent = 0; this.rest = C.grace0; this.slamRest = C.grace0; this.goal = null; this.howled = this.thrown = 0;
     for (const q of this.heads) { q.state = q.fed ? 'quiet' : 'track'; q.t = 0; q.sure = 0; q.locked = false; q.belief = { ...this.p }; q.yaw = this.yaw; const [x, y, z] = REST[q.sense]; q.at = q.fed ? local(this.p, this.yaw, q.side * 1.2, 1.05, -4) : local(this.p, this.yaw, x, y, z); }
     this.put(); this.to(this.fed === 3 ? 'settle' : this.last ? 'stalk' : 'hunt');
   }
@@ -407,6 +428,7 @@ export class Cerberus extends Being<CerberusSpec> {
       return { ...NO_INPUT, mx: f.x, mz: f.z, sprint: true, dodge: P.state === 'ground' && n % 2 === 0 };
     }
     if (this.state === 'slam' && this.t < C.slamTell && hdist(this.slammed, me) < C.slamR + 0.6 && (sharp || this.t > 0.3)) return go({ x: me.x * 2 - this.slammed.x, y: me.y, z: me.z * 2 - this.slammed.z });
+    if (this.lash && this.t < C.lashTell && hdist(this.lash, me) < C.lashR + 0.6 && (sharp || this.t > 0.3)) return go({ x: me.x * 2 - this.lash.x, y: me.y, z: me.z * 2 - this.lash.z });
     const wave = this.waves.find(w => !w.done); if (sharp && wave && !this.sheltered(me, wave.p) && hdist(me, wave.p) - wave.r < C.wave * 0.1) return { ...go(this.p), dodge: n % 2 === 0 };
     if (this.carrying) {
       const q = this.heads.find(q => q.state === 'stuck' && q.hold !== C.chew && q.hold - q.t > hdist(this.mouth(q), me) / (sharp ? 9 : 6) - 0.2);
