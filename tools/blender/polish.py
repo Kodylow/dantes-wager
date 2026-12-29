@@ -4,6 +4,7 @@ from pose import Man, bones, AT, UP
 from motion import norm, turn, reach, HA
 from wrists import sound
 from scipy.interpolate import PchipInterpolator as I
+from scipy.spatial.transform import Rotation as Q
 from scipy.ndimage import gaussian_filter1d as soft
 FOOT = {'L': ('LeftLeg', 'LeftShin', 'LeftFoot', 'LeftToeBase', 'LeftToeEnd'), 'R': ('RightLeg', 'RightShin', 'RightFoot', 'RightToeBase', 'RightToeEnd')}
 def bend(a, k, f, to):
@@ -35,6 +36,9 @@ def main(which, take, out):
     mod, _, y = which.partition(':'); m = importlib.import_module(mod).CLIPS[y]; d = dict(np.load(take)); P, R = d['pos'].astype(float).copy(), d['rot'].astype(float).copy(); n = len(P); man = Man(bones(take)); T = np.array([k[0] for k in m.keys]); f = np.minimum(np.round(T * 30).astype(int), n - 1); X = [man.pose(k[1]) for k in m.keys]; t = np.arange(n) / 30
     print('feet had slid', round(stand(P, R), 2), 'm at most')
     for s in 'RL':
-        off = np.array([x[0][HA[s]] for x in X]) - P[f, HA[s]]; off *= np.minimum(1, .3 / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-6)); D = I(T, off)(np.clip(t, T[0], T[-1])); print(s, 'hand was off by', round(float(np.linalg.norm(off, axis=1).mean()), 2)); reach(P, R, s, P[:, HA[s]] + D * (1 if s == 'R' else .8), R[:, HA[s]].copy(), np.ones(n))
-    sound(P, R, []); np.savez(out, **dict(d, pos=P, rot=R, settled=1))
+        off = np.array([x[0][HA[s]] for x in X]) - P[f, HA[s]]; off *= np.minimum(1, .3 / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-6)); D = I(T, off)(np.clip(t, T[0], T[-1])); print(s, 'hand was off by', round(float(np.linalg.norm(off, axis=1).mean()), 2)); G = R[:, HA[s]].copy(); held = [(a, k, g[s == 'L']) for (a, *_), k, g in zip(m.keys, f, getattr(m, 'grips', [])) if g[s == 'L'] is not None]
+        if held:   # the steel lies in the hand as it was drawn, and between the drawings as the model had it
+            v = np.array([Q.from_matrix(q @ G[k].T).as_rotvec() for _, k, q in held]); print('  and turned wrong by', round(float(np.degrees(np.linalg.norm(v, axis=1)).max())), 'degrees at most'); a = np.array([x[0] for x in held]); w = np.clip(1 - np.maximum(a[0] - t, t - a[-1]) / .2, 0, 1); G = Q.from_rotvec(I(a, v)(np.clip(t, a[0], a[-1])) * w[:, None]).as_matrix() @ G
+        reach(P, R, s, P[:, HA[s]] + D * (1 if s == 'R' else .8), G, np.ones(n))
+    sound(P, R, getattr(m, 'steel', []), firm=float(os.environ.get('FIRM', 14))); np.savez(out, **dict(d, pos=P, rot=R, settled=1, hit=m.hits))
 if __name__ == '__main__': main(*sys.argv[1:4])
