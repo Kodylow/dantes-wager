@@ -1,4 +1,4 @@
-/** node tools/film.mjs [level] [--secs 20] [--from 0] [--who expert|novice] [--seed 1] [--w 640] [--fps 30] [--port 5461] [--out shots/film.mp4] [--dry]
+/** node tools/film.mjs [level] [--secs 20] [--from 0] [--who expert|novice|poet] [--seed 1] [--w 640] [--fps 30] [--port 5461] [--out shots/film.mp4] [--dry]
  *  Films the bot playing a level, or a fight in `gym`, `arena` or `proving`, through the real game: every frame is drawn, however slowly, and played back at full speed.
  *  This is how motion is judged where there is no graphics card. Needs ffmpeg. Also writes a contact sheet beside the film, two frames a second,
  *  and which tick of the game each frame shows, from which tools/film.sound.mjs makes the sound. `--dry` writes that alone and draws nothing. */
@@ -7,7 +7,7 @@ const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k)
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5461), width: +opt('w', 640) });
 if (await load(level)) {
   await page.evaluate(async ([from, who, seed]) => {
-    const g = window.__g, { Bot, EXPERT, NOVICE } = await import('/src/bot/bot.ts'), s = g.sim; g.paused = true; const bot = new Bot(s, who === 'novice' ? NOVICE : EXPERT, seed); g.bot = bot;
+    const g = window.__g, { Bot, EXPERT, NOVICE } = await import('/src/bot/bot.ts'), { Poet } = await import('/tools/lab/poet.ts'), s = g.sim; g.paused = true; const bot = who === 'poet' ? new Poet(s, seed) : new Bot(s, who === 'novice' ? NOVICE : EXPERT, seed); g.bot = bot;
     while (s.time < from || s.cutscene) { if (s.cutscene) s.endCutscene(); else s.step(bot.think()); }
   }, [+opt('from', 0), opt('who', 'expert'), +opt('seed', 1)]);
   const start = await page.evaluate(dry => { const g = window.__g; if (dry) g.post.render = () => {}; return g.sim.tick; }, dry);

@@ -152,10 +152,10 @@ export class Game {
   private want = { hurt: 1, aim: 1, pace: 1 }; private calm = 1;
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
-    const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
+    const s = this.sim; this.fx.event(e); this.arms.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
     const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow);
     if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
-    else if (e.t === 'evade') this.slow.begin(0.3, 0.26); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
+    else if (e.t === 'verse' && e.r) { this.slow.begin(...(e.kind === 'canto' ? [0.22, 0.55] : [0.4, 0.1 + e.n * 0.01]) as [number, number]); this.ctl.rumble(this.rail.opts.shake * (e.kind === 'canto' ? 1 : 0.5)); } else if (e.t === 'evade') this.slow.begin(0.3, 0.26); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }

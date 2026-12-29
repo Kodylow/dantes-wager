@@ -1,3 +1,4 @@
+import { VOICES } from '../../sim/warrior/canto.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { Element, Status } from '../../sim/combat/elements.ts';
 import type { MatterEvent } from '../../sim/elements/matter.ts';
@@ -75,6 +76,8 @@ export function doom(kind: DoomKind, phase: DoomPhase, rnd: () => number): Layer
     if (kind === 'ice') { if (go) { put('t_freeze', 3, { rate: 0.62 }); put('t_ice', -4, { at: 0.25, rate: 0.7 }); put('t_ice', -5, { at: 0.48, rate: 0.9 }); } else if (phase === 'fall') { put('t_swish', 2, { rate: 0.34 }); put('gust', -4, { rate: 1.3 }); } else put('b_sub', -3); }
   }), ...(kind === 'earth' && phase === 'fall' ? roar(rnd) : []), ...(kind === 'ice' && phase === 'burst' ? shatter(rnd) : [])];
 }
+/** Pure fifths brought within an octave: 1, 9/8, 81/64, 4/3, 3/2, 27/16, 16/9, 2, and the ninth above. */
+const NOTES = [1, 3 / 2, 9 / 8, 27 / 16, 2, 81 / 64, 4 / 3, 16 / 9, 9 / 4].map(x => x * 0.72);
 /** The elements, the hand that turns them, the things he asks for, and mercy. Reads events and the hand; answers what fight.ts does not. */
 export class HandSound {
   private mix: Mixer; private pulse = 0; private when = new Map<string, number>(); private hot = false; private had: object | null = null;
@@ -103,7 +106,11 @@ export class HandSound {
       case 'shatter': mix.clear(12, 0.35); this.put(shatter(R), { p }); return true;
       case 'answered': this.put(answered(e.left, R), { p }); return true;
       case 'healed': mix.play('release', { bus: 'sfx', db: -8, rate: 1.5 }); return true;
-      case 'arm': this.put([{ n: 't_leather', db: -4 }, { n: e.weapon === 'cord' ? 't_swish' : 't_scrape', db: -9, at: 0.08, rate: e.weapon === 'cord' ? 0.7 : 1.1 }], { bus: 'sfx' }); return true;
+      case 'arm': this.put([{ n: 't_leather', db: -4 }, { n: e.weapon === 'chain' ? 't_swish' : 't_scrape', db: -9, at: 0.08, rate: e.weapon === 'chain' ? 0.7 : 1.1 }], { bus: 'sfx' }); return true;
+      case 'won': mix.clear(12, 1.6); this.put(layers(R, put => { put('t_ring', -3, { rate: 0.5, wet: 2.4 }); put('t_ring', -6, { rate: 0.75, at: 0.16, wet: 2.4 }); put('t_ring', -7, { rate: 1, at: 0.34, wet: 2.4 }); put('t_great', -6, { rate: 0.5, wet: 2 }); put('b_deep', -3); })); return true;
+      case 'spear': if (e.phase === 'thrown') { mix.clear(5, 0.2); this.put(layers(R, put => { put('t_swish', 2, { rate: 0.55 }); put('t_swish', -3, { rate: 1.3, at: 0.05 }); put('t_leather', -8); })); this.put(cry('hero', 'strike', 0.7, R)); } else if (e.phase === 'stuck') this.put(layers(R, put => { if (e.in) { put('t_meat', 0, { rate: 0.7 }); put('t_bone', -4); } else { put('t_block', -1, { rate: 0.8 }); put('t_stone', -4, { rate: 1.2 }); } put('t_ring', -12, { rate: 1.6 }); })); else if (e.phase === 'called') this.put([{ n: 't_scrape', db: -6, rate: 1.4 }, { n: 't_swish', db: -4, rate: 0.5, at: 0.05 }], { p }); else this.put([{ n: 't_block', db: -4, rate: 1.3 }, { n: 't_leather', db: -5 }, { n: 't_ring', db: -14, rate: 2 }]); return true;
+      case 'hooked': mix.clear(7, 0.2); this.put(layers(R, put => { put('t_rattle', 0, { rate: 0.8 }); put('t_iron', -2, { rate: 0.7 }); put('t_meat', -4, { rate: 0.8 }); put('t_rattle', -4, { rate: 1.1, at: 0.12 }); }), { p }); return true;
+      case 'verse': this.verse(e); return true;
       case 'ask': if (e.answer === 'given') { mix.clear(5, 0.5); mix.play('verb_on', { bus: 'sfx', wet: 1.6 }); } else mix.play('verb_off', { bus: 'sfx', db: -7, wet: 1.2 }); return true;
       // Its weapon drops, and then its knees. The fight steps back to hear what he will do.
       case 'kneel': mix.clear(8, 0.9); this.put(layers(R, put => { put('t_rattle', -4, { at: 0.12, rate: 0.75 }); put('t_iron', -10, { at: 0.14, rate: 1.1 }); }), { p }); return true;
@@ -111,6 +118,13 @@ export class HandSound {
       case 'spare': { mix.clear(12, 1.4); mix.play('release', { bus: 'blow', db: 0, wet: 1.8 }); const o = s.enemies.find(x => x.id === e.target); if (o) this.put(cry(o.spawn.kind, 'pain', 0, R, 0.15).map(l => ({ ...l, rate: (l.rate ?? 1) * 0.8, slide: 0.8, db: l.db - 5, dull: 1600, wet: 2.4 })), { p }); return true; }
     }
     return false;
+  }
+  /** Each of the nine sounds of the measure has its own note, nine notes laid out by fifths as Pythagoras laid them, so that lines which rhyme are heard to. A triangle closes on a chord, and the whole on its octaves. */
+  private verse(e: Extract<SimEvent, { t: 'verse' }>) {
+    if (e.kind === 'broken') { if (e.was > 2) this.mix.play('verb_off', { bus: 'sfx', db: -14, wet: 1 }); return; } const f = NOTES[VOICES.indexOf(e.voice ?? 'blade:strike')]!, ring = (rate: number, db: number, at = 0): Layer => ({ n: 't_ring', rate, db, at, wet: 2.2 });
+    if (e.kind === 'line') { this.put([ring(f, -13)], { bus: 'sfx' }); return; }
+    if (e.kind === 'tercet') { const k = e.n / 3; this.put([ring(f / 2, -7), ring(f * 0.75, -9, 0.03), ring(f, -10, 0.06), ...layers(R, put => { put('t_blaze', -9 + k * 2, { rate: 1.3 }); put('b_deep', -9 + k * 2); })], { bus: 'sfx' }); return; }
+    this.mix.clear(12, 0.8); this.put([0.375, 0.5, 0.75, 1, 1.5].map((r, i) => ring(r, -4 - i * 1.5, i * 0.045)), { bus: 'sfx' }); this.put(layers(R, put => { put('t_blaze', 2, { rate: 0.7 }); put('b_vast', 0); put('t_great', -4, { rate: 0.5, wet: 2 }); }));
   }
   /** A man held by the throat has little voice left, and uses it. */
   private choke(s: Sim, w: number, at: number) { const o = s.enemies.find(x => x.id === s.player.hand?.foe); if (o) this.put(cry(o.spawn.kind, 'pain', w, R, at).map(l => ({ ...l, rate: (l.rate ?? 1) * 0.92, dull: 1500, slide: 0.86 }))); }
