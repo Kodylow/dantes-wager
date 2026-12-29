@@ -5,6 +5,7 @@ import { bodyMat, reekMat, flameMat, ironMat, mistMat, murkMat, shades, spillMat
 import { shade } from './bodies.ts';
 import { rock } from './world.ts';
 import type { Cue } from './cue.ts';
+import type { Sim } from '../../../sim/sim.ts';
 
 type Rand = () => number;
 /** Distance in plan from the nearest solid that stands out of the water. */
@@ -59,7 +60,8 @@ export function marsh(r: Rand, cue: Cue): Group {
   // Sullenness beneath it: fixed in the mire, upright, going nowhere (7.121).
   const under: [number, number, number, number, number][] = []; for (let i = 0; i < 150; i++) { const x = 50 + r() * 26, z = -100 - r() * 26; if (Math.hypot(x - 53, z + 101) < 3.4 || Math.hypot(x - 59.4, z + 105.5) < 1.5) continue; under.push([x, -9 - r() * 0.45, z, r() * 6.28, 1 + r() * 0.2]); }
   under.push([61, -8.7, -108.6, 2.6, 1.2], [62.9, -8.8, -110.4, 1.9, 1.2], [59.6, -8.8, -111, 3.4, 1.15]);
-  g.add(many(shade(2), shades(0.035, 0.35), under)); const bed = new Soup(); rock(bed, [40, -11, -138], [88, -8.6, -88], 1.6, 2, 0x5c524d); g.add(still(bed.geometry(), stoneMat));
+  // The water hides them, so they are drawn only for an eye beneath it.
+  const sullen = many(shade(2), shades(0.035, 0.35), under); g.add(sullen); sullen.userData.tick = (_t: number, _dt: number, sim: Sim) => { sullen.visible = cue.id === 'styx.sullen' || sim.player.p.y < -3; }; const bed = new Soup(); rock(bed, [40, -11, -138], [88, -8.6, -88], 1.6, 2, 0x5c524d); g.add(still(bed.geometry(), stoneMat));
   const murk = new Mesh(new CylinderGeometry(30, 30, 12, 24, 1, true), murkMat); murk.position.set(60, -6.05, -113); g.add(murk); murk.userData.tick = () => { murk.visible = cue.id === 'styx.sullen' && (cue.shot === 1 || cue.shot === 2); };
   const lamp = new PointLight(0xa9c0ae, 420, 34, 1.7); lamp.position.set(66, -1.2, -116); g.add(lamp);
   const inHold = new PointLight(0x93b2a4, 26, 9, 1.4); inHold.position.set(30, -2.4, -121); g.add(inHold);

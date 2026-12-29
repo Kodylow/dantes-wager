@@ -26,6 +26,12 @@ export class Pace {
     else this.easy = 0;
     return this.changed(was);
   }
+  /** How a level begins: `ms` is what a frame took before play. True when the picture must be sized again. A slow card is spared the size it could not keep up. */
+  open(ms: number): boolean {
+    const was = this.scale; this.sum = this.n = this.rest = this.hold = this.easy = this.skip = 0; this.top = this.scale = 1; this.trial = null;
+    if (ms > SLOW) { this.scale = Math.max(LEAST, Math.max(0.75, Math.sqrt(16 / ms))); }
+    return this.changed(was);
+  }
   /** The frames just after a change pay for new buffers, and say nothing of what is to come. */
   private changed(was: number) { if (this.scale === was) return false; this.skip = 8; return true; }
 }
