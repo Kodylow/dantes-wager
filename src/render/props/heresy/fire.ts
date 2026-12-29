@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, type Material, type Object3D } from 'three/webgpu';
-import { abs, attribute, cameraPosition, cross, float, fract, mix, positionWorld, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cross, float, fract, mix, positionWorld, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import type { Wind } from '../../../sim/types.ts';
 import { clamp, rng } from '../../../sim/math.ts';
 import { BREATHS, FIRE_Y, PLAN } from '../../../levels/heresy/plan.ts';
@@ -18,23 +18,7 @@ const corner = () => attribute<'vec2'>('corner', 'vec2'), seed = () => attribute
 
 /** The sea of fire, its flames, and the embers. All on one clock, so the field can go still in a breath. */
 export function fire(): Object3D {
-  const g = new Group(), sea = new MeshBasicNodeMaterial(), p = positionWorld, t = U.fire;
-  const slow = mx_noise_float(vec3(p.x.mul(0.05), t.mul(0.05), p.z.mul(0.05))), vein = abs(mx_noise_float(vec3(p.x.mul(0.16).add(slow.mul(2)), t.mul(0.09), p.z.mul(0.16)))), hot = smoothstep(0.2, 0, vein);
-  sea.colorNode = mix(vec3(0.05, 0.004, 0.001), vec3(1.5, 0.32, 0.035), hot.mul(hot)).mul(slow.mul(0.6).add(0.75)).mul(float(1).sub(U.still.mul(0.6))).mul(U.flare.mul(0.5).add(1)).mul(alive(p.x));
-  sea.opacityNode = step(74, p.xz.sub(vec2(-318, -281)).length()); sea.alphaTest = 0.5; // the pit of the lower circles
-  const m = new Mesh(new PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2), sea); m.position.set(-130, FIRE_Y, -170); g.add(m);
-
-  // Flames stand between the tombs (9.118), never on the road itself.
-  const spots: [number, number, number][] = [], r = rng(5);
-  const gap = (x: number, z: number) => { let n = 1e9; for (const s of PLAN.solids) n = Math.min(n, Math.hypot(Math.max(0, Math.abs(x - s.c.x) - s.h.x), Math.max(0, Math.abs(z - s.c.z) - s.h.z))); return n; };
-  while (spots.length < 620) { const s = PLAN.solids[Math.floor(r() * PLAN.solids.length)], x = s.c.x + (r() - 0.5) * 90, z = s.c.z + (r() - 0.5) * 90, n = gap(x, z); if (n < 2.5 || x > 3 && z > -140 || x < -236) continue; spots.push([x, FIRE_Y - 0.5 + r() * Math.min(7, n * 0.3), z]); }
-  const flame = glow(), c = corner(), s = seed(), h0 = home(), tall = s.x.mul(s.x).mul(8).add(4).mul(float(1).sub(U.still.mul(0.62))).mul(U.flare.mul(0.7).add(1)), to = cameraPosition.sub(h0), side = cross(vec3(0, 1, 0), to).normalize();
-  flame.positionNode = h0.add(side.mul(c.x.sub(0.5).mul(tall.mul(0.62)))).add(vec3(0, c.y.mul(tall), 0));
-  const lick = mx_noise_float(vec3(c.x.mul(2.6).add(s.y.mul(40)), c.y.mul(1.7).sub(t.mul(s.z.mul(0.6).add(1.1))), t.mul(0.3).add(s.w.mul(20)))), body = abs(c.x.sub(0.5).add(lick.mul(0.34).mul(c.y.add(0.15)))).mul(2), edge = float(0.92).sub(c.y.mul(0.95)), f = smoothstep(edge, edge.sub(0.55), body).mul(smoothstep(0, 0.12, c.y)).mul(smoothstep(1, 0.6, c.y));
-  const haze = smoothstep(170, 40, cameraPosition.distance(h0)).mul(smoothstep(2, 9, cameraPosition.distance(h0)));
-  flame.colorNode = mix(vec3(0.9, 0.1, 0.01), vec3(1.7, 0.75, 0.18), f.mul(float(1).sub(c.y))).mul(f).mul(haze).mul(0.85).mul(alive(h0.x)); flame.fog = false;
-  const fl = new Mesh(quads(spots.length, 9, i => spots[i]), flame); fl.frustumCulled = false; g.add(fl);
-
+  const g = new Group(), t = U.fire;
   // The tombs that burn by turns: a wall of flame as tall as two men, gathering low through the warning. One draw for all of them, told apart by their place in the bar.
   const jets = PLAN.hazards.filter(q => q.kind === 'jet'), each = 34, pf = glow(), clock = uniform(0), T = attribute<'vec4'>('tune', 'vec4'), pc = corner(), ps = seed(), ph = home();
   const beat = fract(clock.add(T.x).div(T.y)).mul(T.y), lit = smoothstep(T.z.sub(0.8), T.z.sub(0.3), beat).mul(0.2).add(smoothstep(T.z.sub(0.06), T.z.add(0.14), beat).mul(0.8)).mul(smoothstep(T.y, T.y.sub(0.16), beat)).add(smoothstep(0.55, 0, beat).mul(0.26));
@@ -102,13 +86,13 @@ const MOUTH_OUT = 8.6;
 export function breath(): Object3D {
   const g = new Group(), ticks: Tick[] = [], stand = new Bag();
   BREATHS.forEach((w, i) => {
-    const inward = w.strength > 12, on = uniform(0), run = uniform(0), n = quads(inward ? 130 : 170, 100 + i), m = glow(), c = corner(), s = seed(), dir = vec3(w.dir.x, 0, w.dir.z), across = vec3(w.dir.z, 0, w.dir.x).abs();
+    const inward = w.strength > 12, on = uniform(0), run = uniform(0), n = quads(inward ? 170 : 260, 100 + i), m = glow(), c = corner(), s = seed(), dir = vec3(w.dir.x, 0, w.dir.z), across = vec3(w.dir.z, 0, w.dir.x).abs();
     const L = w.dir.x ? w.zone.h.x * 2 : w.zone.h.z * 2, W = w.dir.x ? w.zone.h.z * 2 : w.zone.h.x * 2, u = fract(s.x.add(run.mul(s.w.mul(0.5).add(0.75)))), len = s.w.mul(1.6).add(0.9);
     const base = vec3(w.zone.c.x, w.zone.c.y - 2.6, w.zone.c.z).add(dir.mul(u.sub(0.5).mul(L))).add(across.mul(s.y.sub(0.5).mul(W))).add(vec3(0, s.z.sub(0.5).mul(7).add(sin(u.mul(7).add(s.y.mul(30))).mul(0.35)), 0));
     const view = cameraPosition.sub(base).normalize(), wide = cross(dir, view).normalize();
-    m.positionNode = base.add(dir.mul(c.x.sub(0.5).mul(len))).add(wide.mul(c.y.sub(0.5).mul(s.w.mul(0.05).add(0.03))));
-    const soft = smoothstep(0, 0.5, c.x).mul(smoothstep(1, 0.8, c.x)).mul(smoothstep(0.5, 0.15, abs(c.y.sub(0.5)))).mul(smoothstep(0, 0.12, u)).mul(smoothstep(1, 0.85, u)).mul(smoothstep(2.5, 7, cameraPosition.distance(positionWorld)));
-    m.colorNode = (inward ? vec3(0.34, 0.36, 0.42) : vec3(2, 0.62, 0.14)).mul(soft).mul(on); m.fog = false;
+    m.positionNode = base.add(dir.mul(c.x.sub(0.5).mul(len))).add(wide.mul(c.y.sub(0.5).mul(s.w.mul(s.w).mul(0.028).add(0.012))));
+    const soft = smoothstep(0, 0.5, c.x).mul(smoothstep(1, 0.8, c.x)).mul(smoothstep(0.5, 0.15, abs(c.y.sub(0.5)))).mul(smoothstep(0, 0.12, u)).mul(smoothstep(1, 0.85, u)).mul(smoothstep(4, 13, cameraPosition.distance(positionWorld)));
+    m.colorNode = (inward ? vec3(0.34, 0.36, 0.42) : vec3(1.5, 0.42, 0.08)).mul(soft).mul(on); m.fog = false;
     const air = new Mesh(n, m); air.frustumCulled = false; g.add(air);
     const lids: Group[] = [];
     for (const side of [-1, 1]) {

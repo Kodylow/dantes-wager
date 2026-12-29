@@ -168,7 +168,7 @@ put('crag', -252.5, -3, -281, 10, 14, 14, { climb: true }); k.go('run', -252.5, 
 put('crag', -261, -6.5, -277, 8, 12, 12, { climb: true }); k.go('run', -261, -6.5, -277);
 put('crag', -269, -9.5, -280, 9, 12, 10, { climb: true }); k.go('interact', -270.5, -9.5, -280);
 
-for (const kind of ['city', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'words', 'lids', 'portal', 'sight']) k.prop('heresy.' + kind, 0, 0, 0);
+for (const kind of ['city', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'ruins', 'words', 'lids', 'portal', 'sight']) k.prop('heresy.' + kind, 0, 0, 0);
 
 export const PLAN = k;
 export const BREATHS = winds;

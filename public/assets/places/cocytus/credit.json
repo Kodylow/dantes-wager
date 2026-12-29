@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Human Base Meshes 1.4.1: Body Male - Realistic",
+   "author": "Dan Ulrich, for Blender Studio",
+   "url": "https://www.blender.org/download/demo-files/#assets",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Cut in pieces, aged, simplified and shaded by tools/places/giants.py; the hair and beards are ours."
+}
