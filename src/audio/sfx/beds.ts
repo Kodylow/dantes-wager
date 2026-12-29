@@ -92,7 +92,7 @@ export class Beds {
   private moving(s: Sim): Source[] {
     const out: Source[] = [], P = s.player.p;
     for (const m of s.movers) { const v = Math.hypot(m.vel.x, m.vel.y, m.vel.z), h = s.world.solid(m.solid)?.h, big = h ? Math.min(1, Math.max(h.x, h.y, h.z) / 3) : 0.5; if (m.on && v > 0.15) out.push({ key: m, p: m.c, loop: 'grind', db: -9 + 8 * big + Math.min(6, v), ref: 5, reach: 45, rate: Math.min(1.5, (0.55 + v * 0.09) * (1.3 - 0.4 * big)), cut: 700 + v * 500 }); }
-    for (const h of s.hazards) if (h.phase === 'on') { const z = h.hazard.zone, on = (a: number, c: number, r: number) => Math.min(c + r, Math.max(c - r, a)); out.push({ key: h, p: { x: on(P.x, z.c.x, z.h.x), y: on(P.y, z.c.y, z.h.y), z: on(P.z, z.c.z, z.h.z) }, loop: h.hazard.kind === 'jet' ? 'brown' : 'crackle', db: h.hazard.kind === 'jet' ? -2 : -8, ref: 3, reach: 28, rate: h.hazard.kind === 'jet' ? 2.6 : 1, cut: 2600 }); }
+    for (const h of s.hazards) if (h.phase === 'on' && h.hazard.kind !== 'gaze') { const z = h.hazard.zone, on = (a: number, c: number, r: number) => Math.min(c + r, Math.max(c - r, a)); out.push({ key: h, p: { x: on(P.x, z.c.x, z.h.x), y: on(P.y, z.c.y, z.h.y), z: on(P.z, z.c.z, z.h.z) }, loop: h.hazard.kind === 'jet' ? 'brown' : 'crackle', db: h.hazard.kind === 'jet' ? -2 : -8, ref: 3, reach: 28, rate: h.hazard.kind === 'jet' ? 2.6 : 1, cut: 2600 }); }
     for (const c of s.chases) if (c.on) out.push({ key: c, p: c.p, loop: c.chase.kind === 'beast' ? 'pant' : 'pink', db: -3, ref: 8, reach: 70, rate: c.chase.kind === 'beast' ? 1.25 : 0.55, cut: 1700 });
     return out;
   }

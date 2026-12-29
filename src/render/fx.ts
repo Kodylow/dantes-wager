@@ -84,7 +84,7 @@ export class Fx {
 
   /** Fire vents and burning sand. Smoke seeps and sparks spit through the warning; the flame itself runs exactly as long as it can hurt. */
   private burning(h: HazardState, i: number, dt: number) {
-    if (h.phase === 'rest') { this.smoulder[i] = 0; return; }
+    if (h.phase === 'rest' || h.hazard.kind === 'gaze') { this.smoulder[i] = 0; return; }
     const z = h.hazard.zone, P = this.sim.player.p, on = h.phase === 'on', jet = h.hazard.kind === 'jet', near = 18, dx = Math.max(0, Math.abs(P.x - z.c.x) - z.h.x), dz = Math.max(0, Math.abs(P.z - z.c.z) - z.h.z); if (dx * dx + dz * dz > 40 * 40) return;
     // Wide zones burn around the player only, so the pool is spent where it is seen.
     const x0 = Math.max(z.c.x - z.h.x, P.x - near), x1 = Math.min(z.c.x + z.h.x, P.x + near), z0 = Math.max(z.c.z - z.h.z, P.z - near), z1 = Math.min(z.c.z + z.h.z, P.z + near), wide = x1 > x0 && z1 > z0, ax = wide ? x0 : z.c.x - z.h.x, bx = wide ? x1 : z.c.x + z.h.x, az = wide ? z0 : z.c.z - z.h.z, bz = wide ? z1 : z.c.z + z.h.z;

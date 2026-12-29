@@ -32,7 +32,7 @@ function sides(s: Solid): { m: Matrix4; w: number }[] {
 }
 const frame = (s: Solid) => new Matrix4().makeRotationY(s.yaw).setPosition(s.c.x, s.c.y, s.c.z);
 
-function stone(b: Bank, s: Solid, r: () => number) {
+export function stone(b: Bank, s: Solid, r: () => number) {
   const top = s.c.y + s.h.y, bot = Math.max(FLOOR, s.c.y - s.h.y), big = s.h.x * s.h.z > 30 ? 1.35 : 1, base = 0xa89c90;
   b.stone.box(frame(s), 0, -0.12, 0, s.h.x - 0.16, s.h.y - 0.12, s.h.z - 0.16, 0x17141a);
   for (const { m, w } of sides(s)) {
@@ -52,7 +52,7 @@ function stone(b: Bank, s: Solid, r: () => number) {
   const f = frame(s), nx = Math.max(1, Math.round(s.h.x * 2 / 1.25)), nz = Math.max(1, Math.round(s.h.z * 2 / 1.05)), wx = s.h.x / nx, wz = s.h.z / nz;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.stone.box(f, -s.h.x + (2 * i + 1) * wx, s.h.y - 0.12 - r() * 0.03, -s.h.z + (2 * j + 1) * wz, wx - 0.018, 0.12, wz - 0.018, base, 0.62 + r() * 0.45, (r() - 0.5) * 0.02);
 }
-function wood(b: Bank, s: Solid, r: () => number) {
+export function wood(b: Bank, s: Solid, r: () => number) {
   const f = frame(s), top = s.h.y, col = 0x94785f, thin = s.h.y < 0.7, alongX = s.h.x >= s.h.z, L = alongX ? s.h.x : s.h.z, W = alongX ? s.h.z : s.h.x, bot = Math.max(FLOOR - 4, s.c.y - s.h.y) - s.c.y;
   const put = (l: number, y: number, w: number, hl: number, hy: number, hw: number, c: number, k: number, tw = 0) => alongX ? b.wood.box(f, l, y, w, hl, hy, hw, c, k, tw) : b.wood.box(f, w, y, l, hw, hy, hl, c, k, tw);
   const planks = Math.max(1, Math.round(W * 2 / 0.38)), pw = W / planks;
@@ -101,7 +101,7 @@ export function boat(b: Bank, r: () => number) {
 export function solids(r: () => number): Group {
   const g = new Group(), chunks = new Map<string, Bank>();
   for (const s of level.solids) {
-    const kind = s.id.split(':')[0]; if (['wall', 'door', 'boat', 'ghost', 'bars'].includes(kind)) continue;
+    const kind = s.id.split(':')[0]; if (['wall', 'door', 'boat', 'ghost', 'bars', 'hulk', 'rise'].includes(kind)) continue;
     const key = `${Math.floor(s.c.z / 65)},${s.c.x < -30 ? 0 : s.c.x > 45 ? 2 : 1}`, b = chunks.get(key) ?? bank(); chunks.set(key, b);
     if (kind === 'mud') mud(b.stone, s);
     else if (kind === 'rock') rock(b.stone, [s.c.x - s.h.x, Math.max(FLOOR, s.c.y - s.h.y), s.c.z - s.h.z], [s.c.x + s.h.x, s.c.y + s.h.y, s.c.z + s.h.z], 0.8, 1.3, 0x8b838c, s.climb);
