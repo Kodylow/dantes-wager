@@ -12,7 +12,7 @@ const measure = async jpg => desk.evaluate(async b => { const i = new Image(); i
 for (const id of ids) {
   const l = LEVELS[id], t0 = Date.now(), views = [], cells = []; errors.length = 0; rmSync(`${out}/${id}`, { recursive: true, force: true }); mkdirSync(`${out}/${id}`, { recursive: true });
   const keep = async (v, label) => {
-    const jpg = await page.screenshot({ type: 'jpeg', quality: 80 }), file = `${id}/${v.name}.jpg`; writeFileSync(`${out}/${file}`, jpg);
+    const jpg = await page.screenshot({ type: 'jpeg', quality: 80, timeout: 120_000 }), file = `${id}/${v.name}.jpg`; writeFileSync(`${out}/${file}`, jpg);
     Object.assign(v, { file }, await measure(jpg)); views.push(v); cells.push(`<figure><img src="data:image/jpeg;base64,${jpg.toString('base64')}"><figcaption class="${v.calls > 300 || v.tris > 1.2e6 ? 'over' : ''}">${esc(label)} · ${v.calls} calls · ${(v.tris / 1e6).toFixed(2)}M</figcaption></figure>`);
   };
   /** Plays on to a route point, photographing each cutscene where and when it starts. */
@@ -26,7 +26,7 @@ for (const id of ids) {
       const r = await page.evaluate(playTo, [i, true]); if (!r.scene) return r.ok; const s = r.scene;
       if (!shown.has(s)) await shoot(s);
       // End it as Game does, without the player's click on a choice.
-      await page.evaluate(() => { const g = window.__g; g.hud.subtitle(null); for (const c of g.cast.values()) c.root.visible = false; g.scene = null; g.sim.endCutscene(); });
+      await page.evaluate(() => { const g = window.__g; g.hud.subtitle(null); g.director.stop(); g.sim.endCutscene(); });
     }
   };
   try {
