@@ -35,6 +35,10 @@ class Crowd {
     this.crew = new Many(souls, { ...side > 0 ? SPENDER : MISER, fine: 0.6 }); this.men.add(this.crew.root);
     this.root.add(this.stones, this.men); this.root.position.y = y;
   }
+  /** Their shadows are worth drawing only where the live light falls: near the eye that the light follows. */
+  shade(on: boolean) { this.stones.castShadow = on; }
+  /** Whether any weight is within `far` metres of a point. */
+  near(x: number, z: number, front: number, far: number) { return this.w.some(w => { const a = (front - w.off) * D * this.side, r = this.r + w.dr; return Math.hypot(r * Math.sin(a) - x, r * Math.cos(a) - z) < far + w.size; }); }
   /** Put the front of the crowd at `front` degrees, 0 south to 180 north on its own side. */
   set(front: number, dt: number, jolt = 0) {
     const m = new Matrix4(), q = new Quaternion(), ax = new Vector3(), p = new Vector3(), s = new Vector3();
@@ -62,10 +66,10 @@ export function crowds(rand: Rand): Object3D {
   let front = 96, jam = 0, since = -1;
   const tick: Tick = (time, dt, sim, scene) => {
     // From the crag and the gorge the crowds are out of sight.
-    const seen = sim.player.p.z < 96 && sim.player.p.z > -150 || !!scene; for (const c of [...low, ...high]) c.root.visible = seen;
+    const crag = !!scene?.id.startsWith('avarice-plutus'), seen = scene ? !crag : sim.player.p.z < 96 && sim.player.p.z > -150; for (const c of [...low, ...high]) c.root.visible = seen; heap.visible = !crag;
     const P = sim.player.p, id = scene?.id, shot = scene?.shot ?? 0, u = scene?.u ?? 0; let L = dance(sim.time, 46, 34, 172) + 5;
     if (id === 'avarice-dance') L = shot === 2 ? 100 + 8 * u : 84 + 12 * u;
-    for (const c of low) c.set(L, dt); heat.value = 0.85 + 0.15 * Math.sin(time * 0.7);
+    const lit = (c: Crowd, f: number) => c.shade(scene ? !crag : c.near(P.x, P.z, f, 42)); for (const c of low) { c.set(L, dt); lit(c, L); } heap.castShadow = !!scene && !crag || Math.hypot(P.x, P.z + 82) < 60; heat.value = 0.85 + 0.15 * Math.sin(time * 0.7);
     let want = dance(sim.time + 9, 64, 90, 150), quick = 0.6;
     if (!scene && P.y > 50) {
       // While you run the high road they keep a little behind on your side, and come to meet you on the other.
@@ -81,7 +85,7 @@ export function crowds(rand: Rand): Object3D {
     if (id === 'avarice-fortune') { front = want = shot === 1 ? 150 - 3 * u : CLASH - 12; }
     if (sim.seenScenes.has('avarice-fortune')) { want = dance(sim.time, 64, 90, CLASH); quick = 0.5; }
     for (const d of dust) { const q = (since - d.k) / 8; d.o.visible = q > 0 && q < 1; if (!d.o.visible) continue; const e = 1 - (1 - q) ** 3; d.o.position.set(d.r * Math.sin(Math.PI + d.a * (1 + e)), 42 + d.v * 1.6 * e, d.r * Math.cos(Math.PI + d.a * (1 + e))); d.o.scale.setScalar(2 + e * 7); d.m.opacity = 0.2 * (1 - q) ** 1.5; }
-    front += (want - front) * (1 - Math.exp(-dt * quick)); front = clamp(front, 86, CLASH); for (const c of high) c.set(front, dt, jam);
+    front += (want - front) * (1 - Math.exp(-dt * quick)); front = clamp(front, 86, CLASH); for (const c of high) { c.set(front, dt, jam); lit(c, front); }
   };
   root.userData.tick = tick;
   return root;
