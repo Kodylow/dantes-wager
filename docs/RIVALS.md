@@ -6,6 +6,9 @@ Kill a man in a way he will not forget and he is not done with you. He comes bac
 ## Where it comes from
 Bertran de Born "by the hair held the head dissevered, hung from the hand in fashion of a lantern" (Inf. 28.121). In that same ditch the wounds close and are opened again each time round (28.37). The heretics see what is far off and nothing that is near (10.100). Those three are the whole design. All poem lines are checked by `tests/rivals.test.ts`; names, epithets and everything they say are ours.
 
+## Where they come
+The slaughter arena, as often as they like. In the story, Avarice and Violence, with `NOW_AND_THEN`: about one in two minutes, and none while Dante is being let off lightly after dying. `node tools/rivals/story.ts avarice 3` plays a level with and without them. The Gate is left alone, as the first level. In Cocytus one of twenty expert runs then fell on a later jump, so it waits for a look at that jump.
+
 ## The rules
 | What | How it plays |
 |---|---|
