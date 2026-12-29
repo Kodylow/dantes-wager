@@ -1,0 +1,187 @@
+import { PointLight, type Mesh, type Scene } from 'three/webgpu';
+import { actOf } from '../../sim/combat/fight.ts';
+import { FINISH, foeMoves, heroMove, type FinishId, type Hit, type HeroMoveId, type Way } from '../../sim/combat/moves.ts';
+import type { Enemy, Sim } from '../../sim/sim.ts';
+import { T } from '../../sim/tuning.ts';
+import type { SimEvent, V3 } from '../../sim/types.ts';
+import type { Env } from '../fx/env.ts';
+import type { Particles } from '../fx/particles.ts';
+import { Blades } from './blades.ts';
+import { along, glint, PEAK, weight, type Edge } from './path.ts';
+import { MARK, Scuffs } from './scuffs.ts';
+import { Shock } from './shock.ts';
+import { EMBER, PALE, Spray, STEEL, type RGB } from './spray.ts';
+import { Openings, Tells } from './tells.ts';
+import { Trails, type Paint } from './trails.ts';
+
+const UP: V3 = { x: 0, y: 1, z: 0 }, HOT: RGB = [1, 0.72, 0.4], COLD: RGB = [0.8, 0.88, 1];
+/** How far each cut is rolled out of level, so that a chain does not lie in one plane. */
+const LEAN: Record<string, number> = { light1: 0.42, light2: 0.3, light3: 0.5, light4: 0.35, heavy: -0.3, gathered: 0.2, rise: 0.3, dash: -0.28, turn: 0.24, cut: 0.4, pair: 0.3, high: 0.15, swipes: 0.18 };
+/** What the renderer keeps of each foe between frames. `n`: the hit of its blow last seen landing. */
+interface Shade { act: object | null; n: number; state: string; walked: number; x: number; y: number; z: number; leak: number; edge: Edge; has: boolean }
+/** Every effect of a fight. Reads the sim's state and events, never writes. Seven draws at most, all pooled and warmed as the level loads. */
+export class Fight {
+  meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private glow = 0; private fade = 1; private warm = 3;
+  private trails: Trails; private tells: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private spray: Spray; private blades: Blades;
+  private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; private slid = 0;
+  constructor(scene: Scene, env: Env, sim: Sim, bits: Particles, dust: RGB) {
+    this.sim = sim; this.trails = new Trails(env); this.tells = new Tells(env); this.openings = new Openings(env); this.scuffs = new Scuffs(env); this.spray = new Spray(env, bits, dust); this.blades = new Blades(scene);
+    this.meshes = [this.trails.mesh, this.tells.mesh, this.openings.mesh, this.scuffs.mesh, this.spray.debris.mesh, this.shock.mesh]; scene.add(this.lamp);
+  }
+  /** Reduced motion: no smear across the view. */
+  set still(v: boolean) { this.shock.still = v; }
+  dispose(scene: Scene) { scene.remove(this.lamp); this.lamp.dispose(); }
+
+  // --- what is told --------------------------------------------------------
+  event(e: SimEvent) {
+    const S = this.sim, P = S.player, p = e.p;
+    switch (e.t) {
+      case 'hit': case 'kill': {
+        const o = this.foe(e.target), dies = e.t === 'kill', mv = e.move; if (!o) break;
+        if (mv === 'slam') { if (dies) this.unmake(o, this.away(o), 0.6); break; } // the slam itself has been drawn
+        if (mv === 'finish') { this.finisher(o, dies); break; }
+        if (mv === 'ledge') { if (!(p.y < S.level.killY + 2)) this.unmake(o, UP, 0.5); break; }
+        if (mv === 'arrow' || mv === 'takedown' || !mv) { const d = this.away(o), at = this.point(o, 'thrust'); this.shade(o, at, d, 0.55); if (dies) this.unmake(o, d, 0.5); break; }
+        if (mv === 'brute') { const d = this.away(o); this.shade(o, this.point(o, 'down'), { x: d.x * 0.6, y: 0.5, z: d.z * 0.6 }, 0.8); if (dies) this.unmake(o, d, 0.8); break; }
+        const h = this.blow(mv, e.t === 'hit' ? e.n ?? 0 : P.act?.n ?? 0), w = weight(e.t === 'hit' ? e.stop ?? h.stop : h.stop, h.push), d = along(h.way, P.yaw), at = this.point(o, h.way);
+        if (e.t === 'hit' && e.blocked) this.steel(at, { x: d.x - this.facing(o).x * -0.6, y: d.y + 0.25, z: d.z - this.facing(o).z * -0.6 }, 0.25 + w * 0.5, p.y);
+        else if (o.spawn.kind === 'brute' && !dies && e.t === 'hit' && e.react !== 'broken') this.hide(at, d, w, p.y, e.react === 'turned');
+        else this.shade(o, at, d, w);
+        if (dies) this.unmake(o, d, 0.45 + w * 0.6);
+        if (w > 0.72) { this.shock.hit(at, w * 0.5, 0.17); this.flash(at, HOT, 20 * w, 0.1); }
+        if (e.t === 'hit' && e.react === 'launch') { this.spray.skirt(this.low(o.p), UP, 12, 2.6, 0.5, 0.8, 0.4, p.y); this.spray.ink(this.low(o.p, 0.3), UP, 7, 5, 0.35, 0.7, p.y, 0.8, 0.25); }
+        break;
+      }
+      case 'parry': { const f = this.look(), o = e.by ? this.foe(e.by) : undefined, w = e.way ?? 'thrust', at = this.between(o, 1.35), a = o ? along(w, o.yaw) : { x: -f.x, y: 0.3, z: -f.z };
+        this.steel(at, { x: a.x - f.x * 0.2, y: a.y * 0.6 + 0.35, z: a.z - f.z * 0.2 }, 1, p.y); this.spray.sparks(at, { x: -a.x + f.x * 0.6, y: 0.5, z: -a.z + f.z * 0.6 }, 18, 9, 0.5, 0.5, PALE, p.y); this.flash(at, HOT, 34, 0.16); this.shock.hit(at, 0.42, 0.2); this.scrape(P.p, -f.x, -f.z, 0.9, 0.5); break; }
+      case 'clash': { const o = this.foe(e.by), at = this.between(o, 1.25), a = along(e.way, o?.yaw ?? P.yaw + Math.PI), h = o && this.landing(o), w = h ? weight(h.stop, h.push) : 0.4; this.steel(at, { x: a.x, y: a.y * 0.5 + 0.3, z: a.z }, 0.35 + w * 0.5, p.y); const f = this.look(); this.scrape(P.p, -f.x, -f.z, 1, 0.45); this.spray.puff(this.low(P.p), { x: -f.x, y: 0.15, z: -f.z }, 6, 2.6, 0.5, 0.45, 0.7, 0.32, p.y); break; }
+      case 'guardbreak': { const f = this.look(), at = this.between(undefined, 1.25), back = { x: -f.x, y: 0.45, z: -f.z }; this.steel(at, back, 1, p.y); this.spray.sparks(at, { x: 0, y: 1, z: 0 }, 26, 10, 1.4, 0.7, PALE, p.y); this.flash(at, COLD, 50, 0.22); this.shock.hit(at, 0.6, 0.24); this.scrape(P.p, back.x, back.z, 1.6, 0.6); this.spray.puff(this.low(P.p), back, 12, 4, 0.6, 0.6, 0.9, 0.42, p.y); break; }
+      case 'broken': { const o = this.foe(e.target), s = o ? this.size(o) : 1, at = { x: p.x, y: p.y + 1.25 * s, z: p.z }; this.spray.ash(at, UP, 34, 6.5 * s, 2.4, 1.2, 1.5, p.y, 0.25 * s, 0.11 * s); this.spray.sparks(at, UP, 30, 9, 3, 0.5, EMBER, p.y); this.spray.flare(at, 2.1 * s, 0.16, HOT, 1.1); this.spray.skirt(this.low(p), UP, 16, 4.2, 0.55, 0.9, 0.4, p.y); this.flash(at, HOT, 40, 0.3); this.shock.hit(at, 0.45, 0.22); break; }
+      case 'slam': this.slam(e.target, p, e.on, e.speed); break;
+      case 'finish': this.spray.puff(this.low(P.p), this.look(), 5, 2, 0.6, 0.4, 0.6, 0.3, P.p.y); break;
+      case 'hurt': this.hurt(p, e.by, e.way, e.stop ?? 4); break;
+      case 'evade': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.1, z: -v.z / l }; for (const y of [0.5, 1, 1.5]) this.spray.slash({ x: p.x, y: p.y + y, z: p.z }, d, 1.7, 0.02, 0.2, COLD, 0.7); this.spray.puff(this.low(p), d, 8, 3, 0.5, 0.45, 0.6, 0.35, p.y); break; }
+      case 'dodge': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1; this.scrape(p, v.x / l, v.z / l, 1.3, 0.4); this.spray.puff(this.low(p), { x: -v.x / l, y: 0.25, z: -v.z / l }, 9, 3.4, 0.5, 0.45, 0.7, 0.4, p.y); break; }
+    }
+  }
+
+  // --- what is watched -----------------------------------------------------
+  update(sim: Sim, dt: number) {
+    this.sim = sim; const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.openings.begin();
+    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); this.heroes(sim, dt); for (const e of sim.enemies) this.watch(sim, e, dt); }
+    this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
+    this.tells.end(); this.openings.end(); this.scuffs.update(); this.shock.update(dt); this.spray.debris.flush();
+    this.glow *= Math.exp(-dt * this.fade); this.lamp.intensity = this.glow < 0.05 ? 0 : this.glow;
+    // The first frames draw every pool once, empty, so that no pipeline is built in the middle of a fight.
+    if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
+  }
+  private heroes(sim: Sim, dt: number) {
+    const P = sim.player, A = P.act, held = P.still > 0 || sim.hitstop > 0; if (!A) { this.full = 0; return; } const m = heroMove(A.id), band = sim.level.ire ? sim.band : 'calm';
+    m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.45 : 0.75) + w * 0.85, 0.1 + w * 0.07, LEAN[A.id] ?? 0, 1); }));
+    // A held heavy draws light in along the blade, and rings once when it is full.
+    if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }
+    const h = m.hits[m.hits.length - 1], f = this.look();
+    if (A.id === 'plunge' && this.plunged !== A) { this.plunged = A; const g = this.low(P.p); this.crack(g, 2.7, 9); this.spray.skirt(g, UP, 28, 7.5, 0.7, 1.1, 0.5, P.p.y, 0.4); this.spray.chips(g, UP, 22, 7, 0.9, P.p.y, 0.09); this.wave(g, 5); this.shock.hit(g, 0.5, 0.2); }
+    // A great downward blow goes on into the ground.
+    if (h.way === 'down' && A.id !== 'plunge' && A.t >= h.to && this.struck !== A) { this.struck = A; const w = weight(h.stop, h.push), g = this.ground({ x: P.p.x + f.x * 1.75, y: P.p.y, z: P.p.z + f.z * 1.75 }); if (g) { this.crack(g, 0.7 + w * 1.5, 8); this.spray.skirt(g, UP, 6 + Math.round(w * 14), 2 + w * 4, 0.35 + w * 0.3, 0.8, 0.4, g.y); this.spray.chips(g, { x: f.x * 0.5, y: 1, z: f.z * 0.5 }, 5 + Math.round(w * 14), 3.5 + w * 4, 0.6, g.y, 0.06); this.spray.sparks(g, { x: f.x, y: 0.7, z: f.z }, 6 + Math.round(w * 12), 7, 0.5, 0.4, STEEL, g.y); } }
+    // Feet dragged by the travel of a blow.
+    const sp = Math.hypot(P.vel.x, P.vel.z); this.slid = sp > 5 && !held ? this.slid + sp * dt : 0; if (this.slid > 0.9) { this.slid = 0; this.spray.puff(this.low(P.p), { x: -P.vel.x / sp, y: 0.2, z: -P.vel.z / sp }, 3, 1.6, 0.6, 0.4, 0.7, 0.3, P.p.y); }
+  }
+  private watch(sim: Sim, e: Enemy, dt: number) {
+    let k = this.foes.get(e.id); if (!k) this.foes.set(e.id, k = { act: null, n: 0, state: e.state, walked: 0, x: e.p.x, y: e.p.y, z: e.p.z, leak: 0, edge: [0, 0, 0, 0, 0, 0], has: false }); const P = sim.player, s = this.size(e), kind = e.spawn.kind;
+    if (e.state === 'dormant' || e.state === 'dead' && e.t > 0.6 || Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) > 45) { k.state = e.state; return; }
+    const m = actOf(e), A = e.act; k.has = (kind !== 'hound' && !!A || e.state === 'held') && this.blades.foe(e, k.edge); if (k.act !== A) { k.act = A; k.n = 0; }
+    if (m && A) {
+      const red = m.tell === 'red', bladed = kind === 'umbra' || kind === 'brute' && (A.id === 'slam' || A.id === 'swipes'), held = e.still > 0 || sim.hitstop > 0;
+      if (bladed) m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: k.has ? k.edge : null }, () => { const w = weight(h.stop, h.push); return this.paint(red ? [2.3, 0.2, 0.06] : [0.72, 0.74, 0.8], red ? 0.8 + w * 0.35 : 0.5 + w * 0.4, 0.1 + w * 0.07, LEAN[A.id] ?? 0, s); }));
+      this.warnOf(e, k, red); while (k.n < m.hits.length && A.t >= m.hits[k.n].from) this.lands(e, A.id, m.hits[k.n++], s);
+      if (A.id === 'charge' && A.t > m.go.from && A.t < m.go.to && !held) { k.leak += dt * 60; const f = this.facing(e); for (; k.leak > 1; k.leak -= 1) { this.spray.puff(this.low(e.p), { x: -f.x * 0.5, y: 0.35, z: -f.z * 0.5 }, 1, 3, 0.7, 0.9, 1, 0.45, e.p.y, undefined, 0.5); if (k.leak < 1.5) this.spray.chips(this.low(e.p), { x: -f.x, y: 0.8, z: -f.z }, 1, 5, 0.7, e.p.y); } }
+    }
+    // Weight on the ground: a brute's tread, and any body driven along it.
+    const step = Math.hypot(e.p.x - k.x, e.p.z - k.z), push = Math.hypot(e.push.x, e.push.z), onFloor = e.state !== 'launch' && e.state !== 'fall' && e.hurled !== 2; if (step < 2) k.walked += step; else k.walked = 0;
+    if (onFloor && push > 3 && k.walked > 0.55) { k.walked = 0; const x = e.push.x / push, z = e.push.z / push, w = Math.min(1, push / 16); this.scrape(e.p, x, z, 0.9 + w * 0.8, 0.4 * s); this.spray.puff(this.low(e.p), { x: x * 0.6, y: 0.3, z: z * 0.6 }, 2 + Math.round(w * 4), 1.5 + w * 3, 0.7, 0.45 * s, 0.8, 0.36, e.p.y, undefined, 0.2 * s); }
+    else if (onFloor && kind === 'brute' && k.walked > 1.25) { k.walked = 0; this.spray.skirt(this.low(e.p), UP, 7, 1.7, 0.5, 0.8, 0.34, e.p.y, 0.35); }
+    if (e.state === 'down' && k.state !== 'down' && k.state !== 'launch' && onFloor) { this.spray.skirt(this.low(e.p), UP, 14, 3, 0.55, 0.9, 0.42, e.p.y, 0.4); this.scrape(e.p, Math.cos(e.yaw), -Math.sin(e.yaw), 1.5, 0.7); }
+    if (e.state === 'broken') { const left = Math.max(0, e.t / T.broken), beat = left < 0.3 ? 0.72 + 0.28 * Math.sin(e.t * 22) : 0.9 + 0.1 * Math.sin(e.t * 6); this.openings.open(e.p, 1.7 * s, (0.5 + 0.5 * left) * beat, left); k.leak += dt * 26 * s; for (; k.leak >= 1; k.leak--) { if (this.spray.debris.rand() < 0.5) this.spray.coals({ x: e.p.x, y: e.p.y + 0.7 * s, z: e.p.z }, 1, 0.32 * s, 0.9 * s, 0.9, EMBER, 1.2); else this.spray.ash({ x: e.p.x, y: e.p.y + 1.1 * s, z: e.p.z }, UP, 1, 0.8, 1, 1.3, 1.2, e.p.y, 0.3 * s, 0.07 * s); } }
+    k.state = e.state; k.x = e.p.x; k.y = e.p.y; k.z = e.p.z;
+  }
+  /** The glint, timed to the answer and not to the wind-up. Nothing is shown for a foe that stone hides. */
+  private warnOf(e: Enemy, k: Shade, red: boolean) {
+    const A = e.act!, m = actOf(e)!, h = m.hits[A.n], left = h ? h.from - A.t : e.spawn.kind === 'archer' && A.id === 'shot' && !A.n ? T.archer.loose - A.t : -1; if (left <= 0) return;
+    const g = glint(left, red ? 'red' : 'white'), P = this.sim.player.p, s = this.size(e), chest = { x: e.p.x, y: e.p.y + 1.3 * s, z: e.p.z }; if (g <= 0 && !red) return; if (this.sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, chest) < 0.98) return;
+    const sword = k.has && e.spawn.kind !== 'archer', f = this.facing(e), q = k.edge, x = sword ? q[0] + (q[3] - q[0]) * 0.55 : chest.x + f.x * 0.5, y = sword ? Math.min(e.p.y + 1.6 * s, Math.max(e.p.y + 0.7, q[1] + (q[4] - q[1]) * 0.55)) : e.p.y + (e.spawn.kind === 'hound' ? 0.8 : 1.45 * s), z = sword ? q[2] + (q[5] - q[2]) * 0.55 : chest.z + f.z * 0.5;
+    // A red blade smoulders from the start, so that it is known early; the moment is told by the cross alone.
+    if (sword) this.tells.gleam(q, red ? Math.min(0.4, A.t) + g * 0.9 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 1.7 : 1.35) * (s > 1.2 ? 1.25 : 1));
+  }
+  /** A foe's blow comes down, whether or not it finds anyone. */
+  private lands(e: Enemy, id: string, h: Hit, s: number) {
+    const f = this.facing(e), w = weight(h.stop, h.push), y = e.p.y;
+    if (e.spawn.kind === 'brute' && (h.way === 'down' || h.way === 'round')) { const g = this.ground(h.way === 'down' ? { x: e.p.x + f.x * h.reach * 0.8, y, z: e.p.z + f.z * h.reach * 0.8 } : e.p); if (!g) return; const k = h.way === 'down' ? 1 : 0.65; this.crack(g, 3.4 * k, 12); this.spray.skirt(g, UP, Math.round(30 * k), 7.5 * k, 0.85, 1.3, 0.5, g.y, 0.4); this.spray.chips(g, UP, Math.round(30 * k), 8 * k, 0.8, g.y, 0.11); this.spray.coals(g, 12, 1.2, 0.3, 0.8, EMBER, 2.6); this.wave(g, 6 * k); this.shock.hit(g, 0.4 * k, 0.2); this.flash({ x: g.x, y: g.y + 0.5, z: g.z }, HOT, 14, 0.16); }
+    else if (id === 'sweep') this.spray.skirt(this.low(e.p), UP, 14, 3.6, 0.4, 0.6, 0.2, y, 1.1); else if (h.way === 'thrust' || w > 0.35) this.spray.puff(this.low(e.p), { x: -f.x, y: 0.2, z: -f.z }, 5, 2, 0.6, 0.4 * s, 0.7, 0.3, y);
+  }
+
+  // --- what met what --------------------------------------------------------
+  /** Steel on steel: a sheaf of sparks along the blow, a white-hot point, and light on both bodies. */
+  private steel(p: V3, d: V3, k: number, floor: number) { const S = this.spray; S.sparks(p, d, Math.round(16 + 44 * k), 8 + 8 * k, 0.55, 0.42, STEEL, floor); S.sparks(p, d, Math.round(6 + 14 * k), 3.5, 1.6, 0.7, STEEL, floor); S.slash(p, d, 0.7 + k * 0.9, 0.05 + 0.04 * k, 0.07, PALE, 1.8); S.flare(p, 0.7 + 0.8 * k, 0.07 + 0.03 * k, HOT, 2); S.puff(p, d, 2 + Math.round(k * 3), 2, 0.7, 0.28, 0.5, 0.16, floor); this.flash(p, HOT, 12 + 26 * k, 0.09 + k * 0.05); }
+  /** A blade through a shade: it is torn away along the cut, burns at the edges, and ink hangs on the wound. */
+  private shade(o: Enemy, p: V3, d: V3, k: number) {
+    const S = this.spray, y = o.p.y, s = this.size(o); S.slash(p, d, (1 + k * 1.5) * s, 0.05 + k * 0.07, 0.07 + k * 0.05, HOT, 1.7 + k * 1.3); S.ash(p, d, Math.round(12 + 40 * k), 5.5 + 8 * k, 0.5, 0.65 + k * 0.6, 0.9 + k * 0.8, y, 0.1 * s, 0.085 + 0.05 * k); S.ink(p, d, Math.round(4 + 10 * k), 5.5 + 5 * k, 0.42, 0.26 + k * 0.2, y, 0.95, 0.09 * s, 0.17 + k * 0.1); S.sparks(p, d, Math.round(8 + 24 * k), 7 + 6 * k, 0.45, 0.34, EMBER, y, 1.7);
+    S.ink(p, UP, 2 + Math.round(k * 4), 0.7, 1.5, 0.9, y, 0.8, 0.16 * s, 0.24); this.flash(p, HOT, 5 + 14 * k, 0.07);
+  }
+  /** A brute's hide: horn and dust, and no light. Turned aside, it rings a little. */
+  private hide(p: V3, d: V3, k: number, floor: number, turned: boolean) { const S = this.spray, back = { x: -d.x * 0.5, y: 0.55, z: -d.z * 0.5 }; S.chips(p, turned ? back : d, Math.round(8 + 20 * k), 3.5 + 3.5 * k, 0.8, floor, 0.055, [0.075, 0.062, 0.055]); S.puff(p, turned ? back : d, 4 + Math.round(6 * k), 2.2 + 2 * k, 0.8, 0.38 + 0.2 * k, 0.6, 0.45, floor); if (turned) S.sparks(p, back, Math.round(5 + 8 * k), 6, 0.6, 0.28, STEEL, floor, 1.1); else S.ash(p, d, Math.round(6 + 16 * k), 4 + 4 * k, 0.6, 0.8, 1.1, floor, 0.14, 0.1); }
+  private hurt(p: V3, by: string | undefined, way: Way | undefined, stop: number) {
+    const o = by ? this.foe(by) : undefined, d = o && way ? along(way, o.yaw) : { x: 0, y: 0.6, z: 0 }, k = Math.min(1, 0.3 + (stop - 3) / 8), at = { x: p.x, y: p.y + 1.15, z: p.z }; // Cloth and dust are beaten out of him, never more than that.
+    this.spray.slash(at, d, 0.9 + k * 0.6, 0.05, 0.1, [2.4, 0.4, 0.2], 1.6); this.spray.puff(at, d, Math.round(5 + 7 * k), 3 + 3 * k, 0.6, 0.42, 0.6, 0.4, p.y); this.spray.ash(at, d, Math.round(5 + 9 * k), 5, 0.6, 0.7, 0.25, p.y, 0.12, 0.07); this.flash(at, [1, 0.35, 0.2], 9 + 14 * k, 0.1); if (k > 0.8) this.shock.hit(at, 0.35, 0.16);
+  }
+  /** Each stop of a finisher is a harder contact than the last; the one that kills is the whole effect. */
+  private finisher(o: Enemy, dies: boolean) {
+    const P = this.sim.player, X = P.fin, f = this.look(), s = this.size(o), at = { x: o.p.x - f.x * 0.2, y: o.p.y + (X?.id === 'ground' ? 0.45 : 1.25 * s), z: o.p.z - f.z * 0.2 }; if (dies) { this.unmake(o, X?.id === 'ground' ? UP : f, 1.15); return; }
+    const F = FINISH[(X?.id ?? 'front1') as FinishId], last = !X || X.stop >= F.stops.length, d = last ? { x: f.x, y: 0.25, z: f.z } : along((X!.stop % 2 ? 'left' : 'right'), P.yaw); this.shade(o, at, d, last ? 1 : 0.6); if (X?.id === 'wall') this.slam(o.id, o.p, 'wall', last ? 16 : 10);
+    if (last) { this.spray.flare(at, 1.7 * s, 0.14, HOT, 1.6); this.spray.sparks(at, d, 26, 13, 0.4, 0.5, EMBER, o.p.y); this.flash(at, HOT, 55, 0.28); this.shock.hit(at, 0.9, 0.26); } else this.shock.hit(at, 0.3, 0.14);
+  }
+  /** A shade comes apart: leaves of ash along the blow, the rest straight up, and a stain that cools. */
+  private unmake(o: Enemy, d: V3, k: number) {
+    const S = this.spray, s = this.size(o), y = o.p.y, at = { x: o.p.x, y: y + 1 * s, z: o.p.z }; S.ash(at, d, Math.round(26 + 34 * k), 5 + 4 * k, 0.8, 1.5, 1.7, y, 0.38 * s, 0.13 * s); S.ash(at, UP, Math.round(14 * s), 2, 0.9, 2, 1.5, y, 0.4 * s, 0.1 * s); S.ink(at, d, Math.round(10 + 8 * k), 5 + 3 * k, 0.6, 0.8, y, 0.95, 0.35 * s, 0.34 * s); S.coals({ x: o.p.x, y: y + 0.3, z: o.p.z }, Math.round(20 * s), 0.45 * s, 1.5 * s, 1.5, EMBER, 1.7);
+    const g = this.ground(o.p); if (g) this.scuffs.put(MARK.stain, g, Math.cos(o.yaw), 0, -Math.sin(o.yaw), 0, 1, 0, 2.3 * s, 1.8 * s, 14); this.flash(at, [1, 0.5, 0.2], 14 + 14 * k, 0.25);
+  }
+  private slam(id: string, p: V3, on: 'wall' | 'foe' | 'floor', speed: number) {
+    const o = this.foe(id), s = o ? this.size(o) : 1, k = Math.min(1, speed / 18), S = this.spray;
+    if (on === 'floor') { const g = this.low(p); S.skirt(g, UP, Math.round(14 + 14 * k), 3 + 4 * k, 0.6 * s, 1, 0.46, p.y, 0.35 * s); S.chips(g, UP, Math.round(6 + 14 * k), 3 + 4 * k, 0.8, p.y, 0.06); if (k > 0.35) this.crack(g, 1.1 + k * 1.2, 9); else this.scrape(p, 1, 0, 1.4, 0.8); S.ink({ x: p.x, y: p.y + 0.3, z: p.z }, UP, 6, 2.5, 1.2, 0.6, p.y); return; }
+    const chest = { x: p.x, y: p.y + 1.1 * s, z: p.z }; if (on === 'foe') { S.ash(chest, UP, 12, 4, 2, 0.8, 0.9, p.y, 0.2 * s); S.puff(chest, UP, 8, 3, 2, 0.5, 0.7, 0.42, p.y); S.ink(chest, UP, 6, 3.5, 2, 0.6, p.y); return; }
+    const w = this.wall(chest); if (!w) { S.puff(chest, UP, 12, 3.5, 2, 0.6, 0.9, 0.45, p.y); return; } const { at, n } = w, up = { x: n.x, y: 0.5, z: n.z };
+    S.skirt(at, n, Math.round(18 + 18 * k), 4.5 + 4 * k, 0.65, 1.2, 0.5, p.y, 0.3); S.chips(at, up, Math.round(16 + 22 * k), 4 + 4.5 * k, 0.8, p.y, 0.09); S.puff(at, n, 7, 3.5 + 3 * k, 0.7, 0.7, 0.8, 0.3, p.y); S.ash(chest, n, 12, 5, 0.9, 0.9, 1, p.y, 0.2 * s);
+    // Dust shaken loose from above comes down after.
+    S.puff({ x: at.x + n.x * 0.2, y: at.y + 1.6, z: at.z + n.z * 0.2 }, { x: 0, y: -1, z: 0 }, 7, 1.6, 0.4, 0.5, 1.6, 0.3, p.y, undefined, 0.45); this.scuffs.put(MARK.crack, at, 0, 1, 0, n.x, n.y, n.z, 1.5 + k * 1.3, 1.5 + k * 1.3, 14); this.shock.hit(at, 0.3 + 0.25 * k, 0.2); this.flash(chest, HOT, 8 + 8 * k, 0.1);
+  }
+
+  // --- where things are ------------------------------------------------------
+  private paint(c: RGB, gain: number, life: number, lean: number, size: number): Paint { return { r: c[0], g: c[1], b: c[2], gain, life, lean, size }; }
+  private flash(p: V3, c: RGB, power: number, secs: number) { if (power < this.glow) return; this.lamp.position.set(p.x, p.y, p.z); this.lamp.color.setRGB(c[0], c[1], c[2]); this.glow = power; this.fade = 2.2 / secs; }
+  private foe(id: string) { return this.sim.enemies.find(e => e.id === id); }
+  private size(e: Enemy) { return e.spawn.kind === 'brute' ? 1.42 : e.spawn.kind === 'hound' ? 0.62 : 1; }
+  private facing(e: Enemy) { return { x: -Math.sin(e.yaw), z: -Math.cos(e.yaw) }; }
+  private look() { const y = this.sim.player.yaw; return { x: -Math.sin(y), y: 0, z: -Math.cos(y) }; }
+  private away(o: Enemy): V3 { const P = this.sim.player.p, x = o.p.x - P.x, z = o.p.z - P.z, l = Math.hypot(x, z) || 1; return { x: x / l, y: 0.15, z: z / l }; }
+  private blow(id: string, n: number): Hit { const m = heroMove(id as HeroMoveId); return m.hits[Math.min(n, m.hits.length - 1)]; }
+  /** The hit a foe is landing now, or the first of its move. */
+  private landing(e: Enemy): Hit | undefined { const m = e.act ? foeMoves(e.spawn.kind)[e.act.id] : null; return m?.hits[Math.min(e.act!.n, m.hits.length - 1)]; }
+  /** Where an edge meets this body: on the near side, at the height that way of striking finds. */
+  private point(o: Enemy, way: Way): V3 { const a = this.away(o), s = this.size(o), r = T.enemy[o.spawn.kind].r * 1.15, y = way === 'down' ? 1.42 : way === 'up' ? 1.05 : way === 'round' ? 1.1 : 1.24; return { x: o.p.x - a.x * r, y: o.p.y + y * s * (this.foes.get(o.id)?.state === 'down' ? 0.35 : 1), z: o.p.z - a.z * r }; }
+  /** Where two blades cross: before the hero, towards whoever struck. */
+  private between(o: Enemy | undefined, y: number): V3 { const P = this.sim.player.p, a = o ? this.away(o) : this.look(); return { x: P.x + a.x * 0.8, y: P.y + y, z: P.z + a.z * 0.8 }; }
+  private low(p: V3, up = 0.06): V3 { return { x: p.x, y: p.y + up, z: p.z }; }
+  /** The floor here, unless it moves: a mark left on a ferry would stay behind in the air. */
+  private ground(p: V3): V3 | null { const g = this.sim.world.ground(p.x, p.z, p.y + 0.6, 0.05); return g && p.y - g.y < 1.2 && !this.sim.level.movers.some(m => m.solid === g.s.id) ? { x: p.x, y: g.y, z: p.z } : null; }
+  private firm(p: V3, r: number) { for (const [x, z] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const g = this.ground({ x: p.x + x, y: p.y, z: p.z + z }); if (!g || Math.abs(g.y - p.y) > 0.08) return false; } return true; }
+  private crack(p: V3, size: number, life: number) { const g = this.ground(p); if (!g) return; for (let s = size; s > 0.5; s *= 0.6) if (this.firm(g, s * 0.42)) { this.scuffs.put(MARK.crack, g, 1, 0, 0, 0, 1, 0, s, s, life); return; } }
+  private wave(p: V3, size: number) { const g = this.ground(p); if (g && this.firm(g, size * 0.4)) this.scuffs.put(MARK.wave, g, 1, 0, 0, 0, 1, 0, size, size, 0.6); }
+  private scrape(p: V3, x: number, z: number, long: number, wide: number) { const g = this.ground(p); if (g && this.firm(g, 0.35)) this.scuffs.put(MARK.scrape, g, x, 0, z, 0, 1, 0, long, wide, 7, 0.8); }
+  /** The nearest stone round a body, and which way it faces. */
+  private wall(p: V3): { at: V3; n: V3 } | null {
+    const W = this.sim.world, L = 1.9, hit = (a: number) => W.ray(p, { x: p.x + Math.cos(a) * L, y: p.y, z: p.z + Math.sin(a) * L }); let best = 1, dir = 0; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, d = hit(a); if (d < best) { best = d; dir = a; } } if (best >= 1) return null;
+    // Two rays either side of the shortest give the face, whichever way it is turned.
+    const spot = (a: number, d: number) => ({ x: p.x + Math.cos(a) * L * d, z: p.z + Math.sin(a) * L * d }), l = hit(dir - 0.25), r = hit(dir + 0.25); let nx = -Math.cos(dir), nz = -Math.sin(dir); if (l < 1 && r < 1) { const a = spot(dir - 0.25, l), b = spot(dir + 0.25, r), x = b.z - a.z, z = a.x - b.x, m = Math.hypot(x, z) || 1, s = x * nx + z * nz > 0 ? 1 : -1; nx = x / m * s; nz = z / m * s; }
+    const c = spot(dir, best); return { at: { x: c.x + nx * 0.02, y: p.y, z: c.z + nz * 0.02 }, n: { x: nx, y: 0, z: nz } };
+  }
+}

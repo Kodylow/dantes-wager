@@ -593,7 +593,7 @@ export class Sim {
     if (!this.siegeGroups.has(e.spawn.group) && (d > 36 || dy > 16)) { e.state = 'idle'; e.seen = 0; return; }
     const clear = d < K.reach + 2 && this.world.ray({ ...e.p, y: e.p.y + 1.4 }, { ...P.p, y: P.p.y + 1.1 }) >= 1;
     const seen = this.shot < -T.rhythm.behind || Math.abs(angDiff(to + Math.PI, this.gaze)) < T.rhythm.view;
-    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; if (kick || clear && this.shot <= 0 && seen) { this.fight.start(e, kick ? 'kick' : 'shot'); this.shot = 1.4 + this.rand() * 0.8; }
+    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && seen && !blade) { this.fight.start(e, kick ? 'kick' : 'shot'); this.shot = 1.4 + this.rand() * 0.8; }
     else if (d > K.reach || !clear) walk(e.yaw, K.speed); else if (d < 6) walk(to + Math.PI, 2.4);
   }
   loose(e: Enemy) {

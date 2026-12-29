@@ -225,7 +225,7 @@ export class Fight {
   nudge(e: Enemy, x: number, z: number, over = false): 'ok' | 'wall' | 'edge' {
     const s = this.s, n = { ...e.p, x: e.p.x + x, z: e.p.z + z }, r = T.enemy[e.spawn.kind].r, wx = n.x, wz = n.z; s.world.push(n, r, 1.8, T.step); const hit = Math.hypot(n.x - wx, n.z - wz) > Math.hypot(x, z) * 0.6;
     const g = s.world.ground(n.x, n.z, n.y + T.step + 0.02, 0.1), air = e.state === 'launch' || e.state === 'fall' || e.state === 'dead' && e.hurled === 2;
-    if (g && g.y > e.p.y - 0.6) { e.p.x = n.x; e.p.z = n.z; if (!air) e.p.y = g.y; return hit ? 'wall' : 'ok'; }
+    if (g && g.y > e.p.y - (e.state === 'chase' ? T.stepDown : 0.6)) { e.p.x = n.x; e.p.z = n.z; if (!air) e.p.y = Math.max(g.y, e.p.y - 0.14); return hit ? 'wall' : 'ok'; }
     if (over || air) { e.p.x = n.x; e.p.z = n.z; return 'ok'; } return 'edge';
   }
   /** Knocked back: into the dark, against stone, or into its friends. */
@@ -256,6 +256,7 @@ export class Fight {
       if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; }
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue;
       const K = T.enemy[e.spawn.kind], d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); e.calm += DT; if (e.calm > T.poise.rest && e.state !== 'broken') e.poise = Math.min(K.poise, e.poise + T.poise.back * K.poise * DT);
+      if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
       this.flung(e); if ((e.state as string) === 'dead') continue; e.speed = 0; const walk = (yaw: number, sp: number) => { const f = fwd(yaw), r = this.nudge(e, f.x * sp * DT, f.z * sp * DT); if (r !== 'edge') e.speed = sp; return r; };
       // Thrown down from its post with no way back up: the dark takes it, so that nobody has to go and look for the last one.
       if (e.state === 'idle' && e.calm > T.slam.lost && e.spawn.p.y - e.p.y > T.slam.below && e.hp < K.hp) { this.slay(e, 'ledge', e.hp, 'down'); continue; }

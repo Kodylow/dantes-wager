@@ -31,6 +31,8 @@ export const T = {
   poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
+  /** How far down a foe on the hunt will step. */
+  stepDown: 1.3,
   /** Driven into stone or a friend faster than `speed`. */
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },

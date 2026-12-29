@@ -39,6 +39,7 @@ export class Bot {
   private steer(inp: Input) {
     if (this.wing(inp)) return;
     const s = this.sim, P = s.player, wp = s.level.route[this.i], hunted = s.chases.some(c => c.on);
+    if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     if (!hunted && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < 14 && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
     if (!wp) return;
     if (wp.mode === 'ride') return this.ride(inp, wp.on!, wp.p, wp.r ?? 1);
