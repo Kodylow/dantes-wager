@@ -39,6 +39,8 @@ export interface Hazard {
   id: string; zone: Zone; kind: 'jet' | 'sand'; warn: number; on: number; rest: number; phase: number; dps: number;
   /** Only hurts feet on the floor: leaping and climbing are safe. */
   ground?: boolean;
+  /** Shelters inside `zone`: whoever stands in one is outside the hazard. */
+  lee?: Zone[];
   off?: boolean;
 }
 /** What the floor does to you inside `zone`, while your feet are on it. */

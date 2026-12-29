@@ -1,7 +1,7 @@
 import type { Input, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
-import { DT, hdist, inZone, rng } from '../sim/math.ts';
+import { DT, exposed, hdist, inZone, rng } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 
 /** skill 1 parries on time; lower skill reacts late or not at all. */
@@ -89,9 +89,9 @@ export class Bot {
     const at = (k: number): V3 => up ? { x: P.p.x, y: P.p.y + k, z: P.p.z } : { x: P.p.x + dx * k, y: P.p.y + 0.1, z: P.p.z + dz * k };
     const leap = !up && !s.world.ground(P.p.x + dx, P.p.z + dz, P.p.y + 0.5), sp = up ? 3 : 6.5 * (P.surface === 'mire' || P.surface === 'river' ? 0.5 : 1) * (s.can('sprint') ? 1 : 0.5);
     const cross = (h: HazardState) => {
-      if (!s.isOn(h.id) || inZone(P.p, h.hazard.zone)) return false;
-      const k = [0.5, 1, 1.6, ...(leap ? [2.5, 3.5, 4.5, 5.5, 6.5] : [])].find(q => inZone(at(q), h.hazard.zone)); if (k === undefined || leap && h.hazard.ground) return false;
-      let far = k; while (far < 14 && inZone(at(far), h.hazard.zone)) far += 0.4;
+      if (!s.isOn(h.id) || exposed(P.p, h.hazard)) return false;
+      const k = [0.5, 1, 1.6, ...(leap ? [2.5, 3.5, 4.5, 5.5, 6.5] : [])].find(q => exposed(at(q), h.hazard)); if (k === undefined || leap && h.hazard.ground) return false;
+      let far = k; while (far < 14 && exposed(at(far), h.hazard)) far += 0.4;
       const need = far / sp + 0.35, z = h.hazard; if (h.left === Infinity) return h.phase === 'on' && z.dps * need > P.hp - 15 && P.hp < T.hp;
       const free = h.phase === 'rest' ? h.left + z.warn : h.phase === 'warn' ? h.left : 0;
       return z.rest + z.warn < need ? !(h.phase === 'rest' && h.left > z.rest - 0.1) : free < need;
