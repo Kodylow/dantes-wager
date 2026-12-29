@@ -1,5 +1,5 @@
 import { at, zone } from '../kit.ts';
-import { BANDS, COILS, coilY, MINOS, PILLAR, PLATES, TIP_PATH, type Plan } from './plan.ts';
+import { BANDS, COILS, coilA, coilY, FLUNG, MINOS, PILLAR, PLATES, TIP_PATH, type Plan } from './plan.ts';
 /** 2. The court of Minos. The queue is far below; the way is over it, up his tail and past his back. */
 export function court(p: Plan) {
   const { k, enemies, triggers } = p;
@@ -34,13 +34,19 @@ export function court(p: Plan) {
   // His tail goes round once for each circle a soul must fall. The player counts two.
   const n = COILS.per * COILS.turns;
   for (let i = 0; i < n; i++) {
+    // Once round: a bracket of the old hall holds the slack of the tail, and one of the watch.
+    if (i === 15) { const g = coilA(15.6), c = at(PILLAR.x + Math.sin(g) * 11.2, coilY(14) + 0.2, PILLAR.z + Math.cos(g) * 11.2); k.slab(c.x, c.y, c.z, 9.4, 8, 1.3, { id: 'bracket', skin: 'masonry', yaw: g }); k.go('run', c.x - 0.8, c.y, c.z - 0.6, 1.4); k.go('fight', c.x, c.y, c.z);
+      const f = at(PILLAR.x + Math.sin(g) * 14.6, c.y, PILLAR.z + Math.cos(g) * 14.6); k.slab(f.x, f.y + 1.1, f.z, 9.4, 0.8, 1.2, { id: 'bracket-wall', skin: 'masonry', yaw: g });
+      enemies.push({ id: 'watch4', kind: 'umbra', p: at(PILLAR.x + Math.sin(g) * 12.4, c.y, PILLAR.z + Math.cos(g) * 12.4), yaw: g, group: 'watch4' }); p.check('cp-once', c.x, c.y, c.z, 6, 6, [{ do: 'hint', text: 'Once about the pillar: the first circle' }]); }
     if (COILS.slack.includes(i)) continue; const a = COILS.from + i * 2 * Math.PI / COILS.per, x = PILLAR.x + Math.sin(a) * COILS.r, z = PILLAR.z + Math.cos(a) * COILS.r, y = coilY(i);
     k.slab(x, y, z, 3.4, 3, 2, { id: `tail${i}`, skin: 'flesh', yaw: a + Math.PI / 2 }); if (i % 2 || i === n - 1 || COILS.slack.includes(i + 1) || COILS.slack.includes(i - 1)) k.go('run', x, y, z, 1.2);
   }
   // `yaw` above turns the box's long side along the coil.
   // The leaps on the slack tail are on the side that faces him.
   for (const [i, y] of [[0, coilY(10)], [1, coilY(22)]] as const) k.gaze(zone(PILLAR.x - 7.6, y + 0.9, PILLAR.z + (i ? 2.6 : 0.6), 5, 3.6, 7), eye, { id: `gaze-coil${i}`, rest: 2.6, warn: 1, on: 1.9, phase: i * 2, dps: 120 });
-  k.slab(PILLAR.x, -21.5, PILLAR.z, 11.6, 11.6, 1, { id: 'capital', skin: 'masonry' }); k.go('run', PILLAR.x, -21.5, PILLAR.z, 1.5); p.check('cp-capital', PILLAR.x, -21.5, PILLAR.z, 6, 6);
+  k.slab(PILLAR.x, -21.5, PILLAR.z, 11.6, 11.6, 1, { id: 'capital', skin: 'masonry' }); k.go('run', PILLAR.x, -21.5, PILLAR.z, 1.5); p.check('cp-capital', PILLAR.x, -21.5, PILLAR.z, 6, 6, [{ do: 'hint', text: 'Twice: the second circle, and those whom love has carried off' }]);
+  // "And then are downward hurled" (5.15). They fall past the coils, two to a shaft, and anyone on the outside of the tail is struck.
+  FLUNG.forEach((deg, j) => { const g = deg * Math.PI / 180, x = PILLAR.x + Math.sin(g) * 8.3, z = PILLAR.z + Math.cos(g) * 8.3; for (let n = 0; n < 2; n++) k.mover(k.slab(x, -2, z, 1.2, 1.2, 0.8, { id: `flung${j}${n}`, skin: 'flesh', yaw: g }), [at(0, 0, 0), at(0, -57, 0)], { id: `fall${j}${n}`, mode: 'reset', speed: 13, phase: j * 1.1 + n * 2.2, hit: { damage: 30, knock: 3 } }); });
   // The end of his tail is loose, and restless. It carries whoever stands on it out past his face, to the arm that sends them down.
   const M = MINOS, tip = k.mover(k.slab(10, -21.8, -138.6, 3.8, 3.8, 1.2, { id: 'tail-tip', skin: 'flesh' }), TIP_PATH, { id: 'tail-ride', speed: 6.5, pause: 0.7, off: true });
   k.go('run', 11.4, -21.5, -145.6, 1.2); k.ride(tip, TIP_PATH.length - 1);

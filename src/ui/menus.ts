@@ -1,3 +1,4 @@
+import { CREDITS } from './credits.ts';
 import { ACTION_NAMES, ACTIONS, codeName, type ControlAction } from './input.ts';
 import { art, h } from './dom.ts';
 import type { Nav } from './nav.ts';
@@ -12,13 +13,14 @@ export type Row = { label: string; note?: string } & (
   | { kind: 'pick'; options: [string, string][]; get(): string; set(v: string): void });
 export interface Group { name: string; rows: Row[] }
 export interface Binder { codes(a: ControlAction): string[]; listen(): Promise<string | null>; bind(a: ControlAction, code: string, replace?: string): void; unbind(a: ControlAction, code: string): void; reset(): void }
-export interface Canto { id: string; title: string; canto: string; open: boolean }
+export interface Canto { id: string; /** Which ring of the pit it is, or -1. */ tier: number; title: string; canto: string; open: boolean }
 /** What the menus may ask of the game. */
 export interface Host {
   cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; binder: Binder | null;
   resume(): void; begin(id: string): void;
 }
-type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'end';
+const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
+type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end';
 
 /** Every full-screen page: title, pause, settings, controls, choice of canto, and the end. */
 export class Menus {
@@ -30,10 +32,10 @@ export class Menus {
   title() { this.trail = []; this.show('title'); }
   pause() { this.trail = []; this.show('pause'); }
   end() { this.trail = []; this.ended = false; this.show('end'); }
-  open(p: 'settings' | 'controls' | 'cantos') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
+  open(p: 'settings' | 'controls' | 'cantos' | 'credits') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
   close() { this.clear(); this.page = null; this.trail = []; this.ui.classList.remove('covered'); this.onCover(false); }
   back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page === 'pause') this.host.resume(); }
-  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), end: n => this.endPage(n) };
+  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n) };
   private clear() { this.stop?.(); this.stop = null; this.leave?.(); this.leave = null; this.node?.remove(); this.node = null; }
 
   private show(p: Page, focus = '') {
@@ -47,8 +49,8 @@ export class Menus {
     const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here;
     n.append(art('pit', pit()), h('div', { class: 'front' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Inferno' }, art('', wordmark())), h('p', { class: 'after' }, 'after the poem of Dante Alighieri'), h('nav', {},
       going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
-      H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.item('Begin again', () => H.begin('wood')) : null, this.item('Settings', () => this.open('settings')))));
-    this.light(n, H.cantos().findIndex(c => c.id === H.here()));
+      H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.item('Begin again', () => H.begin('wood')) : null, this.item('Settings', () => this.open('settings')), this.item('Credits', () => this.open('credits')))));
+    this.light(n, H.cantos().find(c => c.id === H.here())?.tier ?? -1);
   }
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective(); let sure = false;
@@ -87,14 +89,18 @@ export class Menus {
     const plus = code.startsWith('+'), b = h('button', { type: 'button', class: plus ? 'cap plus' : 'cap', 'data-key': `${a}:${code}`, 'aria-label': plus ? `Add a ${code === '+pad' ? 'gamepad button' : 'key'} for ${ACTION_NAMES[a]}` : `${text}. Change it`, click: () => ask(a, code, b), keyup: e => { const k = (e as KeyboardEvent).code; if (k === 'Delete' || k === 'Backspace') drop(a, code); } }, text); return b;
   }
   private cantosPage(n: HTMLElement) {
-    const l = this.host.cantos(), verse = h('p', { class: 'verse' }), ref = h('p', { class: 'ref' }), look = (i: number) => { this.light(n, i); const v = l[i].open ? EPIGRAPH[l[i].id] : undefined; verse.textContent = v?.text ?? ''; ref.textContent = v ? cite(v.ref) : ''; };
+    const l = this.host.cantos(), verse = h('p', { class: 'verse' }), ref = h('p', { class: 'ref' }), look = (i: number) => { this.light(n, l[i].tier); const v = l[i].open ? EPIGRAPH[l[i].id] : undefined; verse.textContent = v?.text ?? ''; ref.textContent = v ? cite(v.ref) : ''; };
     const list = h('ol', { class: 'list' }, ...l.map((c, i) => h('li', {}, h('button', { type: 'button', class: 'item', 'aria-disabled': c.open ? null : 'true', 'data-key': c.id, 'data-first': c.id === this.host.here(), focus: () => look(i), click: () => { if (c.open) this.host.begin(c.id); } }, art('mark', LOZENGE), h('span', { class: 'roman' }, c.canto.replace(/^Cantos? /, '')), h('span', { class: 'word' }, c.open ? c.title : 'Not yet reached')))));
     n.append(h('div', { class: 'spread' }, this.sheet('Choose a canto', list, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))), h('div', { class: 'chart' }, art('pit', pit()), verse, ref))); look(Math.max(0, l.findIndex(c => c.id === this.host.here())));
   }
   private light(n: HTMLElement, i: number) { for (const t of n.querySelectorAll('.tier')) t.classList.toggle('on', +(t as SVGElement).dataset.i! === i); }
+  private creditsPage(n: HTMLElement) {
+    n.append(this.sheet('Credits', h('div', { class: 'makers', tabindex: '0' }, h('p', {}, THANKS[0]), h('p', {}, THANKS[1]), h('h2', {}, 'Made with the work of'),
+      ...CREDITS.map(c => h('p', {}, h('span', { class: 'who' }, c.author), `${c.title}. ${c.licence.replace(/^(CC-BY|CC0)-/, '$1 ')}`, h('span', { class: 'from' }, c.source.replace(/^https?:\/\//, ''))))), h('nav', { class: 'foot' }, this.item('Back', () => this.back(), '', true))));
+  }
   private endPage(n: HTMLElement) {
     const sky = h('canvas', { 'aria-hidden': 'true' }), lines = LAST.text.split('\n'), H = this.host; let timer = 0;
-    const foot = h('div', { class: 'close' }, h('p', { class: 'ref' }, cite(LAST.ref)), h('div', { class: 'thanks' }, h('p', {}, 'After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.'), h('p', {}, 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.')), h('nav', {}, this.item('Return to the title', () => this.title(), '', true), this.item('Choose a canto', () => this.open('cantos'))));
+    const foot = h('div', { class: 'close' }, h('p', { class: 'ref' }, cite(LAST.ref)), h('div', { class: 'thanks' }, ...THANKS.map(t => h('p', {}, t))), h('nav', {}, this.item('Return to the title', () => this.title(), '', true), this.item('Choose a canto', () => this.open('cantos')), this.item('Credits', () => this.open('credits'))));
     n.append(h('div', { class: 'aperture' }, sky), h('div', { class: 'words' }, h('h1', { id: 'menu-name', class: 'unseen' }, 'The end'), ...lines.map((t, i) => h('p', { class: i === lines.length - 1 ? 'last' : '', style: `--n:${i}` }, t)), foot));
     // Any key or button brings the words at once; nobody is made to wait. The press that does so chooses nothing.
     const t0 = performance.now(); let done = false;
