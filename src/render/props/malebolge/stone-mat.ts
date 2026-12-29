@@ -44,10 +44,10 @@ export function stoneMaterial(lie = false, laid = false) {
     const u = select(abs(n.x).greaterThan(abs(n.z)), p.z, p.x), row = floor(p.y.div(0.62)), bu = u.div(1.25).add(hash(row.add(900)).mul(0.9)), wob = fine.mul(0.03);
     const jr = min(fract(p.y.div(0.62)), fract(p.y.div(0.62)).oneMinus()).mul(0.62).add(wob), jc = min(fract(bu), fract(bu).oneMinus()).mul(1.25).add(wob), joint = ink(min(jr, jc), float(0.04));
     const tone = mix(0.72, 1.22, hash(row.mul(37).add(floor(bu)).add(5000)));
-    if (!laid) c.mulAssign(mix(1, tone.mul(joint.mul(0.45).oneMinus()), side.mul(max(course, climb))));
+    if (!laid) c.mulAssign(mix(1, tone.mul(joint.mul(0.45).oneMinus()), side.mul(course).mul(climb.oneMinus())));
     // Rain has run down it from the lip, for longer than there has been anyone to see.
     else { const h = 0.86, r2 = floor(p.y.div(h)), b2 = u.div(1.9).add(hash(r2.add(700)).mul(0.9)), fy = fract(p.y.div(h)), fx = fract(b2), j2 = min(min(fy, fy.oneMinus()).mul(h), min(fx, fx.oneMinus()).mul(1.9)).add(fine.mul(0.05)).sub(0.02), block = mix(0.8, 1.16, hash(r2.mul(53).add(floor(b2)).add(9000)));
-      c.mulAssign(mix(1, block.mul(smoothstep(0.05, 0.005, j2).mul(0.62).oneMinus()), side)); const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
+      c.mulAssign(mix(1, block.mul(smoothstep(0.05, 0.005, j2).mul(0.62).oneMinus()), side.mul(climb.oneMinus()))); const run = mx_noise_float(vec3(p.x.mul(3.7), p.y.mul(0.16), p.z.mul(3.7))).mul(0.5).add(0.5); c.mulAssign(mix(1, mix(0.66, 1.08, smoothstep(0.2, 0.75, run)), side.mul(mix(1, 0.4, smoothstep(0, 9, deep))))); }
     // The scan brings the cracks; what is left to do is to break up its evenness underfoot.
     c.mulAssign(mix(1, mix(0.8, 1.16, smoothstep(0.3, 0.7, wide)), up));
     // Worn pale lips, and paler still where hands have climbed.
@@ -61,21 +61,27 @@ export function stoneMaterial(lie = false, laid = false) {
     const p: any = positionWorld, n: any = normalWorldGeometry, t: any = float(FIRST + 1.5).sub(p.z), i: any = clamp(floor(t.div(DITCH + DIKE)), 0, 9).toInt();
     const inn = step(0, t).mul(step(t.sub(floor(t.div(DITCH + DIKE)).mul(DITCH + DIKE)), DITCH + 3)).mul(step(p.z, FIRST + 1.5)).mul(smoothstep(-470, -380, p.x)).mul(smoothstep(170, 80, p.x)), up: any = p.y.sub((beds as any).element(i));
     const waver = mx_noise_float(vec3(p.x.mul(0.12), time.mul(0.35), p.z.mul(0.12))).mul(0.35).add(0.85), reach = up.max(0).div(4.6).negate().exp().mul(step(-2.5, up));
-    return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
+    return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(mix(0.6, 1.25, mx_noise_float(p.mul(0.6)).mul(0.5).add(0.5))).mul(1.35));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
   if (laid) overlay(m, 'masonry', { deep: 1.15, strong: 0.95, size: 2.4 }); else overlay(m, 'rock', { deep: 1, strong: 0.9, size: 4.2 }); if (lie) { doom(m, stone); m.emissiveNode = null; }
   made.set(key, m); return m;
 }
 
+/** The far walls: the same rock read from half a kilometre, where its cracks are the size of houses. */
+export function cragMaterial() { const m = new MeshStandardNodeMaterial({ roughness: 0.96, metalness: 0 }); m.colorNode = attribute('color', 'vec3'); return overlay(m, 'rock', { deep: 1.2, strong: 1, size: 70 }); }
+
 /** Stone that is not there: pale, seamless, perfectly ruled. Close up, its hatching slides; at arm's length it is gone. */
 /** `real`: the same fair stone where, in the tenth ditch, it can be stood on. */
 export function lieMaterial(real = false) {
   const key = real ? 'fair' : 'lie', old = made.get(key); if (old) return old;
-  const m = new MeshStandardNodeMaterial({ roughness: 0.45, transparent: !real }), mid: any = real ? null : attribute('mid', 'vec3');
+  const m = new MeshStandardNodeMaterial({ roughness: 0.34, transparent: !real }), mid: any = real ? null : attribute('mid', 'vec3');
   const p: any = positionWorld, n: any = normalWorldGeometry, near: any = real ? null : distance(mid, DANTE), side = smoothstep(0.6, 0.9, n.y).oneMinus();
-  const slide: any = real ? float(0) : smoothstep(11, 5, near), rule = abs(fract(p.y.add(p.x.add(p.z).mul(0.5)).mul(5).add(time.mul(slide).mul(0.35))).sub(0.5)).div(5);
-  m.colorNode = mix(vec3(0.235, 0.228, 0.212), vec3(0.42, 0.35, 0.2), smoothstep(0.45, 1, sin(p.x.mul(1.9).add(p.z).add(time.mul(0.45))).mul(slide)).mul(0.7)).mul(ink(rule, float(0.011)).mul(side.mul(0.55).add(0.25)).oneMinus());
+  // Polished, unbroken, and veined with gold that creeps once you are near: too fair for this place.
+  const slide: any = real ? float(0) : smoothstep(11, 5, near), warp: any = mx_noise_float(p.mul(0.55)).mul(1.6), drift: any = time.mul(slide).mul(0.12);
+  const vein = (k: number, w: number): any => smoothstep(w, 0, abs(mx_noise_float(vec3(p.x.mul(k).add(warp), p.y.mul(k * 0.7).add(drift), p.z.mul(k).sub(warp))))), v1 = vein(0.5, 0.05), v2 = vein(1.3, 0.04).mul(0.45);
+  const body = mix(vec3(0.2, 0.196, 0.188), vec3(0.3, 0.29, 0.268), mx_noise_float(p.mul(0.35).add(warp)).mul(0.5).add(0.5)).mul(mix(0.8, 1, side.oneMinus()));
+  m.colorNode = mix(body, vec3(0.42, 0.31, 0.12), v1.max(v2).mul(slide.mul(0.45).add(0.4)));
   if (!real) doom(m, m.colorNode);
   made.set(key, m); return m;
 }
