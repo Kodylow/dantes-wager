@@ -6,10 +6,11 @@ import { noiseTexture } from './noise.ts';
 /** Uniforms every effect in a level shares. `clock` always runs; `sim` is sim.time, so it stops with hitstop and cutscenes.
  *  `beat` is sim.clock, which times winds and is wound back on respawn. */
 export class Env {
+  /** The last few that were made, so that a place whose light changes in play can carry them with it: those whose `mood` is its level's. */ static readonly made: Env[] = [];
   clock = uniform(0); sim = uniform(0); beat = uniform(0);
   mood: Mood; fog; density; key; keyDir; accent; sky; ambient; eye = uniform(new Vector3());
   constructor(mood: Mood) {
-    this.mood = mood;
+    this.mood = mood; Env.made.push(this); if (Env.made.length > 12) Env.made.shift();
     this.fog = uniform(new Color(mood.fog)); this.density = uniform(mood.fogDensity); this.sky = uniform(new Color(mood.sky));
     this.key = uniform(new Color(mood.key)); this.accent = uniform(new Color(mood.accent)); this.ambient = uniform(new Color(mood.ambient));
     this.keyDir = uniform(new Vector3(mood.keyDir.x, mood.keyDir.y, mood.keyDir.z).normalize());

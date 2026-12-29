@@ -29,7 +29,7 @@ const every = (a: number, b: number, s: number) => Array.from({ length: Math.cei
 export interface Said { ls: Layer[]; /** Heard as if beside him, wherever it is. */ near?: boolean; /** Everything else steps back: dB, seconds. */ hush?: [number, number] }
 
 /** What happens once is as loud as he gets. The rest stays under it, and his feet and voice a little less so, for they are what Dante steers by. */
-const ONCE = /^(burst|gored|horn-breaks|fury|bite|tear|neck-(drive|home|sword)|bout-(rib|jaw|mortal|hurl)|gate|phase-.*|taken-.*)$/, GUIDE = /^(hoof|snort|burst-tell|charge.*|creak|lunge-tell)$/;
+const ONCE = /^(burst|gored|horn-breaks|fury|bite|tear|neck-(drive|home|sword)|bout-(rib|jaw|mortal|hurl)|gate|phase-.*|taken-.*)$/, GUIDE = /^(hoof|snort|burst-tell|charge.*|creak|lunge-tell|bound-tell)$/;
 /** What one of his cues sounds like. `k` is the cue's own number. Undefined: nothing to hear. */
 export function asterion(what: string, k: number | undefined, rnd: () => number): Said | undefined { const x = said(what, k, rnd); return x && !ONCE.test(what) ? { ...x, ls: x.ls.map(l => ({ ...l, db: l.db - (GUIDE.test(what) ? 2 : 5) })) } : x; }
 function said(what: string, k: number | undefined, rnd: () => number): Said | undefined {
@@ -48,6 +48,7 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'charge-tell': return there(add => { add('m_bellow', 0, { rate: 1.25, wet: 1.6 }); add('t_scrape', -3, { at: 0.12, rate: 0.5 }); add('t_scrape', -2, { at: 0.5, rate: 0.5 }); add('t_rocks', -8, { at: 0.52, rate: 0.9 }); });
     case 'charge': return there(add => { add('m_grunt', 3, { rate: 0.8 }); add('t_rocks', -3, { rate: 0.8 }); add('b_deep', 0); });
     case 'lunge-tell': return there(add => { add('m_grunt', 4, { rate: 0.75, wet: 1.6 }); add('t_scrape', -3, { at: 0.2, rate: 0.5 }); });
+    case 'bound-tell': return there(add => { add('m_in', 5, { rate: 0.9 }); add('m_bellow', 0, { at: 0.4, rate: 1.1, wet: 1.6 }); add('t_rocks', -2, { at: 0.48, rate: 0.7 }); add('t_swish', 0, { at: 0.75, rate: 0.22 }); });
     case 'gore-tell': return there(add => { add('m_grunt', 1); add('t_scrape', -7, { at: 0.08, rate: 0.55 }); });
     case 'rear-tell': return there(add => { add('m_in', 5, { rate: 1.1 }); add('m_grunt', 0, { at: 0.5, rate: 0.7 }); add('t_swish', -5, { at: 0.9, rate: 0.3 }); });
     case 'slam-tell': return there(add => { add('m_in', 4, { rate: 1.3 }); add('m_grunt', 1, { at: 0.35, rate: 0.75 }); });
@@ -114,7 +115,9 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'bout-jaw': return near(add => { add('t_bone', 5, { rate: 0.72 }); add('t_flesh', 3, { rate: 0.6 }); add('t_punch', 3, { rate: 0.66 }); add('t_wet', -1, { at: 0.06 }); run(add, 't_rocks', -15, [0.32, 0.4, 0.51], { rate: 2 }); add('b_vast', 1); add('m_pain', 1, { at: 0.06, rate: 1.1 }); }, [16, 0.35], cry('hero', 'strike', 1, rnd));
     case 'bout-seize': return near(add => { add('t_block', 1, { rate: 0.7 }); add('t_leather', 0, { rate: 0.55 }); add('t_scrape', -6, { at: 0.1, rate: 0.5 }); add('m_grunt', 3, { at: 0.15, rate: 0.8 }); });
     // "In which he has received the mortal blow" (12.23). The world stops to look.
-    case 'bout-mortal': return near(add => { add('b_sub', 4); add('b_vast', 4, { rate: 0.8 }); add('t_punch', 4, { rate: 0.42 }); add('t_bone', 6, { rate: 0.42 }); add('t_snap', 3, { at: 0.01, rate: 0.38 }); add('t_wet', 1, { at: 0.12, rate: 0.5 }); add('t_great', -5, { rate: 0.3, wet: 2.8 }); add('m_out', 5, { at: 0.75, rate: 0.55 }); }, [22, 1.2], cry('hero', 'strike', 1, rnd));
+    // The horn goes in a quarter of a second after the button (`K.entry`), and the blow is heard then.
+    case 'bout-mortal': return near(add => { const at = 0.24; add('t_swish', 0, { rate: 0.4 }); add('b_sub', 4, { at }); add('b_vast', 4, { at, rate: 0.8 }); add('t_punch', 4, { at, rate: 0.42 }); add('t_bone', 6, { at, rate: 0.42 }); add('t_snap', 3, { at: at + 0.01, rate: 0.38 }); add('t_wet', 1, { at: at + 0.12, rate: 0.5 }); add('t_great', -5, { at, rate: 0.3, wet: 2.8 }); add('m_out', 5, { at: 1.1, rate: 0.55 }); }, [22, 1.2], cry('hero', 'strike', 1, rnd));
+    case 'bout-entry': return near(add => { add('t_wet', -2, { rate: 0.42 }); add('t_rip', -4, { rate: 0.45 }); });
     case 'bout-hurl': return near(add => { add('m_bellow', 6, { rate: 0.9, wet: 2.2 }); add('t_swish', 2, { at: 0.5, rate: 0.35 }); add('b_sub', 0, { at: 0.5 }); }, [16, 0.8]);
     // V. The mountain lets go.
     case 'gate': return near(add => { add('t_stone', 4, { rate: 0.4 }); add('t_rocks', 3, { rate: 0.55 }); add('b_sub', 2); add('t_rubble', 1, { at: 0.08, rate: 0.6 }); add('t_leather', -4); }, [14, 0.4], cry('hero', 'pain', 1, rnd, 0.05));

@@ -59,7 +59,10 @@ jobs:
       - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
       - run: npx playwright install chromium
       - run: system_profiler SPDisplaysDataType
+      - run: node tools/gpu/blame.mjs "$LEVEL" && cat shots/gpu/blame.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ startsWith(github.event.label.name, 'card ') }}
       - run: node tools/gpu/run.mjs "$LEVEL"
+        if: ${{ !cancelled() }}
       - run: node tools/gpu/parts.mjs "$LEVEL"
         if: ${{ !cancelled() && startsWith(github.event.label.name, 'card ') }}
       - run: node tools/gpu/profile.mjs "$LEVEL" && cat shots/gpu/profile.md >> "$GITHUB_STEP_SUMMARY"

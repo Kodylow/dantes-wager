@@ -23,7 +23,7 @@ import { Gore } from './gore.ts';
 import { Host, PARTS, shards, type Look, type Shard } from './host.ts';
 
 /** Most bodies that can be in his hands at once. */ const FIGURES = 3;
-const NEAR = 15, /** How many can be seen through at once; past that, whoever is in the way is left out. */ VEIL = 12, xyz = (p: V3) => ({ x: p.x, y: p.y, z: p.z }), NEAR_M = 9, LITTER = 110, WANT = /^(umbra|fiend)\//, hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
+const NEAR = 11, /** How many can be seen through at once; past that, whoever is in the way is left out. */ VEIL = 12, xyz = (p: V3) => ({ x: p.x, y: p.y, z: p.z }), NEAR_M = 9, LITTER = 110, WANT = /^(umbra|fiend)\//, hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 /** Procedural motions that have no recording, and the nearest that has one. */
 const STAND_IN: [RegExp, string, number?][] = [[/\/(held|kneel|spared)$/, 'broken'], [/\/down\//, 'down'], [/\/land$/, 'down', 0.45], [/\/fall$/, 'launch'], [/\/getup/, 'getup'], [/\/block$/, 'flinchF'], [/death\/(thrown|air|lying|asleep)/, 'deathB']];
 /** The bone at each cut, and the one behind it: that way it spurts. */

@@ -12,13 +12,13 @@ import { Springs } from './springs.ts';
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
 export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
-export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan' | 'throng' | 'charon' | 'farinata' | 'shade-mid' | 'shade-dot';
+export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan' | 'throng' | 'charon' | 'farinata' | 'ciacco' | 'phlegyas' | 'shade-mid' | 'shade-dot';
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
-export const CAST: Record<string, CreatureId[]> = { heresy: ['farinata'], cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot'], violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng'], gluttony: ['shade-far', 'shade-mid', 'shade-dot'], lust: ['shade-far', 'shade-mid', 'shade-dot'], limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'], gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'], malebolge: ['shade-far', 'shade-mid', 'shade-dot', 'throng'], avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'] };
+export const CAST: Record<string, CreatureId[]> = { heresy: ['farinata'], cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot'], violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng'], gluttony: ['ciacco', 'shade-far', 'shade-mid', 'shade-dot'], lust: ['shade-far', 'shade-mid', 'shade-dot'], limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'], gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'], malebolge: ['shade-far', 'shade-mid', 'shade-dot', 'throng'], avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'] };
 /** Virgil goes with him through all of Hell. */
 const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
 /** Whose clips a creature moves with, where it is not its own name. */
-const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], wings: [], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger') ? ['cleaver'] : [];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 export type WeaponId = 'sword' | 'corpse-sword' | 'axe' | 'cleaver';
@@ -72,3 +72,4 @@ export function makeRig(id: BodyId | CreatureId): Rig {
     update: (dt, wind, floor) => springs.update(dt, wind, floor), reset: () => springs.reset(),
   };
 }
+CAST['arena-asterion'] = ['minotaur', 'shade-far'];

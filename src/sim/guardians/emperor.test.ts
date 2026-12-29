@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import type { Input, V3 } from '../types.ts';
+import { NO_INPUT } from '../types.ts';
+import { hdist } from '../math.ts';
+import { beatOf } from '../../audio/sfx/beasts.ts';
+import { lint } from '../lint.ts';
+import { ARENAS } from './arenas.ts';
+import { GuardedSim } from './index.ts';
+import { FACES, RIDES, type Emperor, type Phase } from './emperor.ts';
+import { E, PLATES, ROAD, SHELVES } from './emperor/plan.ts';
+import { GuardianBot, trial } from './trial.ts';
+
+const L = ARENAS.emperor, of = (s: GuardedSim) => s.guardians.all[0] as Emperor, cues = new Set<string>();
+/** Bot-plays until something holds. */
+const until = (f: (g: Emperor, s: GuardedSim) => boolean, seed = 3) => { const s = new GuardedSim(L, seed), b = new GuardianBot(s, undefined, seed); let k = 0; while (!f(of(s), s) && k++ < 60 * 400 && !s.done) { s.step(b.think()); for (const e of s.guardians.events) cues.add(e.what); } return { s, g: of(s), b }; };
+/** From the start of a phase, somebody who plays only one way: seconds until he dies, or until the phase is over. */
+const only = (phase: Phase, how: (g: Emperor, P: V3, k: number) => Partial<Input>, secs = 90) => { const { s, g } = until(g => g.phase === phase && !g.ride), t0 = s.time, d0 = s.deaths; let k = 0; while (s.time - t0 < secs && s.deaths === d0 && g.phase === phase && !g.ride) s.step({ ...NO_INPUT, ...how(g, g.mine(s.player.p), k++) }); return { s, g, died: s.deaths > d0, on: g.phase !== phase || !!g.ride, t: s.time - t0 }; };
+
+describe('Lucifer, the Emperor', () => {
+  it('is a sound level', () => expect(lint(L)).toEqual([]));
+  it('is outlived by the expert on every seed, in three to five minutes', () => { let deaths = 0; for (let i = 1; i <= 12; i++) { const r = trial(L, i); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.time).toBeGreaterThan(180); expect(r.time).toBeLessThan(300); deaths += r.deaths; } expect(deaths / 12).toBeLessThan(2); }, 120000);
+  it('is outlived by most novices', () => { let n = 0; for (let i = 1; i <= 8; i++) n += +trial(L, i, { skill: 0.45, aggression: 0.6 }).ok; expect(n).toBeGreaterThanOrEqual(7); }, 120000);
+  it('replays exactly', () => expect(trial(L, 3).hash).toBe(trial(L, 3).hash), 60000);
+  it('goes through his five attempts in order', () => { const seen: Phase[] = []; const { g } = until(g => { if (seen.at(-1) !== g.phase) seen.push(g.phase); return g.won; }); expect(seen).toEqual(['sleep', 'mill', 'gales', 'eyes', 'beast', 'wound', 'descent', 'won']); expect(g.roll).toBe(1); }, 60000);
+  it('blows with each of his three faces before he looks at anyone', () => { const seen = new Set<string>(); until(g => { if (g.wind > 0) for (const f of g.faces) seen.add(f); return g.phase === 'eyes'; }); expect([...seen].sort()).toEqual([...FACES].sort()); });
+  it('freezes whoever stands in the pale wind, and lets him break out', () => { const { s, g } = until(g => g.phase === 'gales'); let was = false; for (let k = 0; k < 60 * 12 && !g.stiff; k++) s.step(NO_INPUT); was = g.stiff; for (let k = 0; k < 240 && g.stiff; k++) s.step({ ...NO_INPUT, attack: k % 12 < 3 }); expect(was).toBe(true); expect(g.stiff).toBe(false); });
+  it('cannot be hurt: the hand that was cut to the bone is whole again', () => { let bare = 0; const { g } = until(g => { bare = Math.max(bare, g.hand.bare); return g.healed && !g.ride; }); expect(bare).toBeGreaterThan(0.95); expect(g.hand.bare).toBe(0); });
+  it('never breaks the court so that his arm cannot be reached', () => { const kept = PLATES.filter(p => p.kept), seen = new Set([kept[0].id]), line = [kept[0]]; while (line.length) { const a = line.pop()!; for (const b of kept) if (!seen.has(b.id) && Math.abs(a.p.x - b.p.x) + Math.abs(a.p.z - b.p.z) < E.court.w + 1) { seen.add(b.id); line.push(b); } } expect(seen.size).toBe(kept.length); expect(kept.some(p => hdist(p.p, { x: E.laid.x - 3, y: 0, z: E.laid.z - 10 }) < 7)).toBe(true); });
+  it('kills on the court whoever only stands or only swings', () => { expect(only('eyes', () => ({})).died).toBe(true); expect(only('eyes', (_g, _P, k) => ({ attack: k % 20 < 3 })).died).toBe(true); }, 60000);
+  it('has an arm that can be walked from end to end', () => { for (let i = 1; i < ROAD.length; i++) { expect(ROAD[i].p.y - ROAD[i - 1].p.y).toBeLessThan(0.45); expect(hdist(ROAD[i].p, ROAD[i - 1].p)).toBeLessThan(2.6); } });
+  it('freezes to death whoever goes on striking the light', () => { const r = only('wound', (g, P, k) => { const c = E.brow.c, d = hdist(c, P) || 1; return { attack: k % 14 < 3, mx: (c.x - P.x) / d * (d > 2 ? 1 : 0.25), mz: (c.z - P.z) / d * (d > 2 ? 1 : 0.25) }; }); expect(r.died).toBe(true); expect(r.t).toBeLessThan(40); });
+  it('lets nobody go who has not struck it', () => { const r = only('wound', g => ({ parry: g.wind > 0 }), 40); expect(r.on).toBe(false); });
+  it('drops whoever will not let go, and tears whoever never holds', () => { expect(only('descent', () => ({ parry: true })).died).toBe(true); const r = only('descent', () => ({})); expect(r.died || r.s.player.hp < 50).toBe(true); });
+  it('always leaves a way past the ice on his side', () => { for (let i = 1; i < SHELVES.length; i++) expect(SHELVES[i - 1].y - SHELVES[i].y).toBeGreaterThan(7); });
+  it('gives back the same attempt after a death', () => { for (const p of ['gales', 'eyes', 'beast', 'wound', 'descent'] as Phase[]) { const { s, g } = until(g => g.phase === p && !g.ride && g.pt > 2), d = s.deaths; s.kill('blow'); for (let k = 0; k < 400 && !(s.player.state !== 'dead' && k > 60); k++) s.step(NO_INPUT); expect(s.deaths, p).toBe(d + 1); expect(g.phase, p).toBe(p); for (let k = 0; k < 20; k++) s.step({ ...NO_INPUT, parry: true }); expect(s.player.state, p).not.toBe('dead'); } }, 60000);
+  it('has a sound for what he does', () => { until(g => g.won); const silent = [...cues].filter(c => !beatOf({ kind: 'emperor', what: c })); const must = ['slam', 'wings-fall', 'star-lands', 'bone-heal', 'lift-rise', 'true-strike', 'let-go', 'turn-roll', 'gale-pale', 'gale-red', 'gale-black']; expect(must.filter(m => silent.includes(m))).toEqual([]); for (const id of Object.keys(RIDES)) expect(id).toBeTruthy(); }, 60000);
+});
