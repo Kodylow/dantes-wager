@@ -7,7 +7,7 @@
 import { at, Kit } from '../kit.ts';
 import type { RouteMode, Solid, V3, Zone } from '../../sim/types.ts';
 
-export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'stair';
+export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'stair' | 'relic';
 export interface Look { s: Solid; style: Style; ring: number }
 
 /** Outer radius of each wall, and the height of the court inside it. Index 0 is the ground outside. */
@@ -179,6 +179,19 @@ export const ORBIT: { name: string; a: number; r: number; y: number; size: numbe
 }
 export const LAST = ORBIT[6];
 go('run', LAST.a, R[7] - 1.5, 0, wallTop(7));
+
+// ---------------------------------------------------------------- what each art left standing in its court, along the outer wall
+{
+  const from = [0, 14, 74, 150, 224, 296], to = [0, 46, 121, 196, 271, 316], SIZE = [[1, 1, 1], [1.7, 0.6, 2.7], [0.7, 0.7, 3.4], [4.2, 1.7, 0.9], [1.5, 1.5, 3], [1.7, 1.7, 1.3]];
+  for (ring = 1; ring <= 5; ring++) {
+    const [w, d, h] = SIZE[ring], r = R[ring] - THICK - 1.7, step = [0, 5, 5.5, 6.5, 7, 9][ring]; let n = 0;
+    for (let a = from[ring] - 360 + (to[ring] - from[ring]) + 26; a < to[ring]; a += step, n++) {
+      const near = (g: number, m: number) => Math.abs(((a - g) % 360 + 540) % 360 - 180) < m;
+      if (near(G[ring], 24) || near(G[ring + 1], 24) || (ring === 3 && near(176, 19)) || (ring === 1 && near(12, 14))) continue;
+      const up = ring === 4 ? 0.8 + (n % 5) * 0.9 : h; block('relic', a, r, 0, H[ring] + up, w, d, up, { id: `relic${ring}-${n}` });
+    }
+  }
+}
 
 // ---------------------------------------------------------------- the meadow, and the balcony that looks back
 go('run', LAST.a, 22, 0, H[7]); go('run', LAST.a, 11, 0, H[7], 1.4);
