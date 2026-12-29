@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import lust from '../../src/levels/lust.ts';
-import { ISLES, on, STREAMS, gale } from '../../src/levels/lust/gale.ts';
+import { ISLES, on, STREAMS, TEETH, gale } from '../../src/levels/lust/gale.ts';
+import { ROUND, ruinAt } from '../../src/levels/lust/ruin.ts';
 import { SECRET } from '../../src/levels/lust/rim.ts';
 import { PILLAR, SUMMIT } from '../../src/levels/lust/plan.ts';
 import { Air } from '../../src/sim/flight.ts';
@@ -99,6 +100,18 @@ describe('lust', () => {
       for (let i = 0; i < 60 * 5; i++) { const fly = s.player.state === 'fly'; if (fly) rode += s.player.stream; s.step({ ...NO_INPUT, mx: fly ? 0 : -Math.sin(a), mz: fly ? 0 : -Math.cos(a) }); }
       expect(s.deaths, `${side}`).toBe(0); expect(rode).toContain('gale');
     }
+  });
+  it('carries whoever steps on the ruin round the storm, with the riders landing on it, and comes back for whoever stays', () => {
+    const s = new Sim({ ...lust, spawn: { ...ROUND[0] }, streams: [] }, 1), riders = lust.enemies.filter(e => e.group.startsWith('riders')); let lap = 0, off = 0; const came = new Set<string>();
+    for (let i = 0; i < 60 * 70; i++) {
+      s.player.hp = 100; s.step(NO_INPUT); const m = s.moverOf('ruin')!, P = s.player;
+      for (const e of s.enemies) if (riders.some(q => q.id === e.id) && e.state !== 'dormant' && !came.has(e.id)) { came.add(e.id); expect(Math.hypot(e.p.x - m.c.x, e.p.z - m.c.z), e.id).toBeLessThan(5); e.hp = 0; e.state = 'dead'; e.t = 0; }
+      if (P.on?.id !== 'ruin') off++; if (i > 600 && Math.hypot(m.c.x - ROUND[0].x, m.c.z - ROUND[0].z) < 1) { lap = i; break; }
+    }
+    expect(came.size).toBe(riders.length); expect(s.deaths).toBe(0); expect(off).toBeLessThan(60); expect(lap).toBeGreaterThan(0); expect(ruinAt(0)).toEqual(ROUND[0]);
+  });
+  it('leaves nobody stranded on a tooth of rock', () => {
+    for (const [deg, r, top] of TEETH.filter(q => q[2] < 30)) { const s = new Sim({ ...lust, spawn: gale(deg, r, top), enemies: [], hazards: [], triggers: [] }, 1); for (let i = 0; i < 150; i++) s.step(NO_INPUT); expect(s.player.on?.id ?? '', `${deg}`).not.toMatch(/^tooth/); }
   });
   // The storm from inside.
   const near = (p: RoutePoint['p']) => ({ ...p, y: p.y - 0.9 }), thread = STREAMS.find(q => q.id === 'thread')!.path, three = ['dido', 'cleopatra', 'helen'] as const;

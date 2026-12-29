@@ -78,9 +78,8 @@ export function stone(r: () => number): Group {
   const g = new Group(), bins = new Map<string, { m: Material; g: BufferGeometry[] }>();
   const add = (s: Solid, key: string, m: Material, geo: BufferGeometry[]) => { const at = `${s.c.z > -78 ? 0 : s.c.z > -200 ? 1 : s.c.x < -60 ? 5 : Math.hypot(s.c.x + 4, s.c.z + 272) < 24 ? 2 : s.c.x > -4 ? 3 : 4}${key}`; let b = bins.get(at); if (!b) bins.set(at, b = { m, g: [] }); b.g.push(...geo); };
   for (const s of level.solids) {
-    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
+    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4' || s.id.startsWith('ruin') || s.id.startsWith('tooth')) continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
     add(s, kind, m, [s.id.startsWith('menhir') ? menhir(s) : carve(s, dressOf(s))]); if (s.climb) add(s, 'mx', masonry(), holds(s, rng(s.id.length * 77 + Math.round(s.c.z * 9))));
-    if (s.id.startsWith('tooth')) add(s, 'rx', rock(), [carve(small('cap', [s.c.x, s.c.y + s.h.y + 1.8, s.c.z], [0.2, 1.95, 0.2], s.yaw), { cell: 0.6, rough: 0.14, taper: -3.2, down: 0, tint: 0xb4acc2, bevel: 0.05 })]);
     if (s.id.startsWith('isle-')) add(s, 'rx', rock(), roots(s, r));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) add(s, 'rx', rock(), rubble(s, r));
   }
@@ -93,5 +92,24 @@ export function stair(): Group {
   const g = new Group(), s = level.solids.find(q => q.id === 'rungs4')!, down = -2 * s.h.y - 0.4; g.position.y = down;
   const o = new Mesh(mergeGeometries([carve(s, dressOf(s)), ...holds(s, rng(77))]), masonry()); o.castShadow = o.receiveShadow = true; g.add(o);
   const tick: Tick = (_t, dt, sim) => { g.position.y = sim.hidden.has('rungs4') ? down : Math.min(0, g.position.y + dt * 6); g.visible = g.position.y > down; }; g.userData.tick = tick; return g;
+}
+/** The teeth: each gives way under whoever stands on it, sinks, and is thrust up again. */
+export function teeth(): Group {
+  const root = new Group(), all = level.solids.filter(q => q.id.startsWith('tooth')).map(s => {
+    const cap = carve(small('cap', [s.c.x, s.c.y + s.h.y + 1.8, s.c.z], [0.2, 1.95, 0.2], s.yaw), { cell: 0.6, rough: 0.14, taper: -3.2, down: 0, tint: 0xb4acc2, bevel: 0.05 }), o = new Mesh(mergeGeometries([carve(s, dressOf(s)), cap]), rock()); o.castShadow = o.receiveShadow = true; root.add(o); return { id: s.id, o };
+  });
+  const tick: Tick = (t, dt, sim) => { for (const { id, o } of all) { const c = sim.crumbling.get(id) ?? 0, y = o.position.y; o.position.y = sim.hidden.has(id) ? Math.max(-90, y - dt * 34) : Math.min(0, y + dt * 26); o.position.x = Math.sin(t * 71) * 0.05 * c; o.visible = o.position.y > -89; } }; root.userData.tick = tick; return root;
+}
+/** The floor that the wind carries, with what hangs from it, drawn where the simulation has it now. */
+export function ruin(r: () => number): Group {
+  const g = new Group(), parts = level.solids.filter(q => q.id.startsWith('ruin')), floor = parts.find(q => q.id === 'ruin')!, home = { ...floor.c };
+  const add = (geo: BufferGeometry[], m: Material, shade: boolean) => { const o = new Mesh(mergeGeometries(geo), m); o.castShadow = shade; o.receiveShadow = true; g.add(o); };
+  add(parts.map(s => carve(s, dressOf(s))), masonry(), true); // Its floor is thin: whatever hangs from it is let down until none of it stands through.
+  const under = home.y + floor.h.y - 0.5, hung = roots(floor, r); for (const q of hung) { q.computeBoundingBox(); q.translate(0, Math.min(0, under - q.boundingBox!.max.y), 0); }
+  add([...hung, ...rubble(floor, r)], rock(), false);
+  // The same blend between ticks as the man who stands on it, or he would tremble against the stone.
+  const DT = 1 / 60; let last = 0, acc = 0;
+  const tick: Tick = (_t, dt, sim) => { const m = sim.movers.find(q => q.solid === 'ruin'); if (!m) return; acc = Math.min(DT, Math.max(0, acc + dt - (sim.tick - last) * DT)); last = sim.tick; const k = acc / DT; g.position.set(m.prev.x + (m.c.x - m.prev.x) * k - home.x, m.prev.y + (m.c.y - m.prev.y) * k - home.y, m.prev.z + (m.c.z - m.prev.z) * k - home.z); };
+  g.userData.tick = tick; return g;
 }
 export { carve, small };
