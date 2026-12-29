@@ -47,7 +47,7 @@ export function bowl(): Object3D {
   };
   // The south is notched for the gate, and the lip is broken in the north where the way leads out.
   const N = 190, cut = BOWL.notch * D, low = fine.filter(f => f[0] <= 66), high = fine.filter(f => f[0] >= 64);
-  for (const [prof, a0, a1, n] of [[low, 0, Math.PI * 2, N], [high, cut, Math.PI * 2 - cut, N]] as const) { rows.length = 0; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; rows.push([...prof].reverse().map(([r, y]) => vert(r, r > 101 && Math.abs(a - Math.PI) < 0.2 ? 56 : y, a >= Math.PI * 2 - 1e-9 ? 0 : a))); } const m = new Mesh(strip(rows), rock); m.receiveShadow = true; m.castShadow = true; m.material = rock; root.add(m); }
+  for (const [prof, a0, a1, n] of [[low, 0, Math.PI * 2, N], [high, cut, Math.PI * 2 - cut, N]] as const) { rows.length = 0; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; rows.push([...prof].reverse().map(([r, y]) => vert(r, r > 92 && Math.abs(a - Math.PI) < 0.2 ? Math.min(75.6, 75.6 - (r - 99) * 3) : y, a >= Math.PI * 2 - 1e-9 ? 0 : a))); } const m = new Mesh(strip(rows), rock); m.receiveShadow = true; m.castShadow = true; m.material = rock; root.add(m); }
   // Cheeks of the notch, and the cliff under the gate.
   const slabs: BufferGeometry[] = [], cliff = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, amp = 1.6) => {
     const L = Math.hypot(x1 - x0, z1 - z0), nu = Math.ceil(L / 2.6), nv = Math.ceil((y1 - y0) / 2.6), nx = (z1 - z0) / L, nz = -(x1 - x0) / L, g: Vector3[][] = [];
