@@ -50,6 +50,8 @@ To see any foe in any state: `PAGE=foes node tools/assets/look.mjs out.png "kind
 - `src/render/assets/angel.ts` is the one sent from Heaven, for the arena and for the gate of Dis.
 - `PAGE=winged node tools/assets/look.mjs out.png "cherub=1&body=cherub&yaw=20&tall=3&poses=0,.5,1,b.2,c"` shows them shut, open, beating and wrapped round.
 
+- One script for each named figure: `ferryman.py` (Charon), `farinata.py`, `glutton.py` (Ciacco: fat laid on the bare man, bone weights by rule), `phlegyas.py`, `lovers.py` (Paolo and Francesca, one still group with wind-blown cloth) and `cavalcante.py` (dressed, blown and painted with the tools of `lovers.py`).
+
 The cutscene cast can wear a sculpted body too: give its entry in `src/render/body/cast.ts` a `skin` and it keeps every pose it has. Virgil, Homer, Horace, Ovid and Lucan have one (`bodies.py virgil`, and so on): one body, and a line each in `POETS` for the head, the turn of it and the colours. See one in any pose: `PAGE=foes node tools/assets/look.mjs out.png "who=virgil&poses=stand,point,reach,kneel,weep,stand~1.2"`.
 
 Crowds who only wait (Limbo) are `throng.py`: six poses, a robe and a hooded mantle dropped on each by a cloth simulation, baked to three thicknesses with no skeleton. `throng(who, {...})` in `src/render/assets/throng.ts` draws hundreds in at most twenty draw calls, chooses by distance and leaves out whoever is behind the camera.

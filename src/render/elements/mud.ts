@@ -38,7 +38,7 @@ export class Mud {
     m.opacityNode = part(o => ramp(0, 0.16, o.r.oneMinus().mul(2.6).add(o.h.mul(0.9)).add(o.big.b.sub(0.5).mul(0.8)).sub(1.05)).mul(ramp(1, 0.9, o.r)).mul(v.x));
     m.roughnessNode = part(o => mix(o.h.mul(0.3).add(0.36), 0.045, o.pool));
     m.normalNode = part(o => { const g = o.s.xy.mul(2).sub(1).mul(o.pool.mul(0.96).oneMinus()).mul(1.2), n = normalize(vec3(g.x.mul(o.t.x).add(g.y.mul(o.t.y)), 1, g.y.mul(o.t.x).sub(g.x.mul(o.t.y)))); return normalize(cameraViewMatrix.mul(vec4(n, 0)).xyz); });
-    this.mesh = new Mesh(this.g, m); this.mesh.name = m.name = 'el:mud'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 4;
+    this.mesh = new Mesh(this.g, m); this.mesh.name = m.name = 'el:mud'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 4; this.end(); // none yet: left unsaid, the count is without end, and WebGPU throws away the frame that draws it
   }
   begin() { this.n = 0; }
   /** `k`: how much of it is there, 0 to 1. */

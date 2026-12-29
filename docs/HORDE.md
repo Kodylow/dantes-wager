@@ -7,6 +7,23 @@ Kody, 04:06: "I want this as cool as the force unleashed or shadow of war or Joh
   - Each has a heart. Deaths near it, finishers and wraths frighten it; when fear is greater than heart it runs (`rout`), never more than 40 % at once. An elite close by steadies them.
   - A body that flies fast enough knocks down up to four others (`bowl`).
 - **A level with a horde**: put many `dormant` foes in one group and name it in `horde: { group, start, most, grow, mouths, beats }`. `start` stand there when it opens; as they die the rest come over the `mouths` (walls, pits); `beats` call other groups after so many deaths. The dead stay dead when he falls.
+- **Inside a level of the story** (first done at the gate of Dis, `src/levels/styx.ts`):
+  - `after`: the trigger or scene that lets them loose. Before it a level's own foes fight as they always did. Give each of the many `rank: 'common'`.
+  - `until`: the trigger after which they are gone. A scene should start on it, to cover it.
+  - `endless`: nobody is counted out. After five seconds a body lies on, and another takes its name (`Horde.raise`), so 150 names give a fight with no bottom.
+  - `beats[].after`: a great one waits until those before him are dead, however fast the crowd dies. Triggers can ask for `slain: n`.
+  - `host`: they stand and wait for the one sent from Heaven, fight nobody, and go over the edges into the water as he comes. `sent.after` starts his walk; its id counts as fired once he is there.
+  - `within.c` is the middle of the place. The mouths want ground to land on: `tests/dis-gate.test.ts` checks it.
+  - **To give another level one**, in this order:
+    1. Ground: one flat place at least 36 by 34 m, clear in the middle, with a wall or a drop round it. `within` is that place. A spot to look on from, with no foe's post inside 14 m of it, or the fight never ends for whoever waits there.
+    2. Entrances: three to five `mouths` on two sides or more, each landing on ground: over a wall, out of water, up from a drop. Put the many in one group, `dormant` and `common`: 150 names for 54 at once.
+    3. Fire, water or loose stone in reach, so that he and the `turners` have something to take up, and `things` to break. Then a few barricades that he can be thrown into.
+    4. How it starts: the trigger or scene in `after`, and a saved checkpoint on each step (`slain`), about 30, 160 and 340. Heal on one of them only.
+    5. How it swells: `beats` of giants, one, then two, then two more, then scourgers last. They take the next blow before the common ones (`rhythm.great` in `tuning.ts`), and they are what presses a weak player: more bodies do not.
+    6. How it ends: `slain` and `cleared` together, so that the last great ones must fall, on a scene that starts `until`. Give eight seconds before anything hunts him again.
+    7. The picture: add `fiend` and `fiend-far` to the level in `CAST` (`src/render/assets/index.ts`). At the gate of Dis the fight draws up to 1.1M triangles and 200 calls, so the place itself must leave about 0.8M and 100 calls free.
+    8. Prove it: 20 seeds each of novice and expert must finish; read the novice's deaths and wounds in the fight, not only the finish. Then film it and look.
+  - Film it: `node tools/horde/film.mjs --level styx --from "s.fired.has('siege1')" --at 2,20`.
 - **Picture**: `src/render/horde/`. `film.ts` bakes every recorded motion into one texture, 30 moments a second. `host.ts` draws many bodies in one call from it, blends two motions, hides lost limbs, and shows blood, fire and ice. `legion.ts` decides what each is doing, through the same `FoeReader` as any foe. The nearest 15 are the full sculpture; the shadows are always the plain one's.
 - **The dead**: `wreck.ts` (Rapier) from the exact pose they died in; the sim reads nothing of it. A severed limb is a second instance of the same body with everything else hidden.
 - **Watch it**: `node tools/horde/film.mjs --at 4,8 --strip 6 --every 0.1`.

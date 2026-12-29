@@ -1,4 +1,4 @@
-import { Group, Mesh, PlaneGeometry, PointLight } from 'three/webgpu';
+import { Group, type InstancedMesh, Mesh, PlaneGeometry, PointLight } from 'three/webgpu';
 import { bank, meshes, type Bank } from './world.ts';
 import { ID, V } from './build.ts';
 import { beyondMat, cityMat, dial, furyMat, gore, hazeMat, hostMat } from './mats.ts';
@@ -47,17 +47,17 @@ export function dis(r: () => number, cue: Cue): Group {
   // More than a thousand (8.82).
   const crowd = Array.from({ length: 1040 }, (_, i): [number, number, number, number, number] => i < 200 ? [X + (r() < 0.5 ? -1 : 1) * (6 + r() * 23), 21.8, FACE + 0.4 + r() * 1.3, Math.PI + (r() - 0.5) * 0.7, 1.05 + r() * 0.4] : i < 460 ? [X - 43 + r() * 86, 32.2, FACE + 0.3 + r() * 1.1, Math.PI + (r() - 0.5) * 0.7, 1.1 + r() * 0.5] : [X - 70 + r() * 140, 48.4, FACE - 0.2 - r() * 3, Math.PI + (r() - 0.5) * 0.7, 1.4 + r() * 0.7]);
   // From across the lake a third of them, spread as thickly, look the same.
-  // Each stands in four lengths of the wall, so that those out of view cost nothing.
-  const [few, rest] = [0, 1].map(q => { const o = new Group(), one = fallen(), some = crowd.filter((_, i) => (i % 3 === 0) === (q === 0)).sort((a, b) => a[0] - b[0]), n = Math.ceil(some.length / 4); for (let i = 0; i < 4; i++) o.add(many(one, hostMat, some.slice(i * n, i * n + n))); g.add(o); return o; });
+  // Each stands in four lengths of the wall, so that those out of view cost nothing. As the fallen die in the yard they come down to it, out of the wall here and there.
+  const [few, rest] = [0, 1].map(q => { const o = new Group(), one = fallen(), some = crowd.filter((_, i) => (i % 3 === 0) === (q === 0)).sort((a, b) => a[0] - b[0]), n = Math.ceil(some.length / 4); for (let i = 0; i < 4; i++) o.add(many(one, hostMat, some.slice(i * n, i * n + n).map((p, j) => [j * 0.618 % 1, p] as const).sort((a, b) => a[0] - b[0]).map(p => p[1]))); g.add(o); return o; });
   // The three (9.46–48): Megaera, Tisiphone, Alecto, over the lintel with the fire behind them.
   const three = [0, 1, 2].map(i => { const own = erinys(i), f = new Mesh(own?.snakes ?? fury(i), furyMat); if (own) { const robe = new Mesh(own.cloth, gore(own.paint)); robe.castShadow = true; f.add(robe); } f.position.set(X + (i - 1) * 3.4, 20.4, FACE + 0.75); f.rotation.y = Math.PI + (1 - i) * 0.16; f.scale.setScalar(3.1); f.castShadow = true; g.add(f); return f; });
   const fires = [-1, 0, 1].map(i => { const f = flame(7.5); f.position.set(X + i * 3.6 + 1.7, 20.2, FACE + 0.1); g.add(f); return f; });
   const haze = new Mesh(new PlaneGeometry(1100, 190), hazeMat); haze.position.set(-60, 92, -430); g.add(haze);
   g.userData.tick = (t: number) => {
-    const shut = cue.id === 'styx.furies' || cue.id === 'styx.messenger' ? 1 : cue.at('styx.refused', 4), open = ease(cue.at('styx.messenger', 6), 0.38, 0.95), gone = ease(cue.at('styx.messenger', 3), 0.1, 0.9), up = ease(cue.at('styx.furies', 0), 0.25, 0.8);
+    const shut = cue.id === 'styx.furies' || cue.id === 'styx.messenger' || cue.id === 'styx.opened' ? 1 : cue.at('styx.refused', 4), open = ease(cue.at('styx.opened', 0), 0.38, 0.95), gone = ease(cue.sent, 0.15, 0.85), up = ease(cue.at('styx.furies', 0), 0.25, 0.8);
     dial.gate.value = Math.max(0.3 * (1 - ease(shut, 0.15, 0.6)), open * 1.45); leaves[0].rotation.y = dial.gate.value; leaves[1].rotation.y = -dial.gate.value;
     mouth.intensity = 900 * Math.max(open, 0.35 * (1 - ease(shut, 0.15, 0.6))); beyond.visible = dial.gate.value > 0.004;
-    dial.crowd.value = 1 - gone; few.visible = gone < 1 && cue.z < -120; rest.visible = gone < 1 && cue.z < -320; const k = up * (1 - gone);
+    dial.crowd.value = 1 - gone; few.visible = gone < 1 && cue.z < -120; rest.visible = gone < 1 && cue.z < -320; for (const o of rest.children as InstancedMesh[]) o.count = Math.max(1, Math.round((o.userData.all ??= o.count) * (1 - cue.down * 0.8))); const k = up * (1 - gone);
     three.forEach((f, i) => { f.visible = k > 0.01; f.scale.y = 3.1 * Math.max(0.01, k) * (1 + Math.sin(t * 1.7 + i * 2) * 0.012); f.rotation.z = Math.sin(t * 1.3 + i) * 0.05; }); fires.forEach((f, i) => { f.visible = k > 0.01; const z = k * (1 + Math.sin(t * 6 + i) * 0.05) + 0.001; f.scale.set(3.4 * z, 5 * z, 3.4 * z); }); brow.intensity = 170 + 430 * k;
   };
   return g;

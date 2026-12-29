@@ -273,12 +273,12 @@ def skin(high, low, size, seed=3):
     ash = np.clip(up * .7 + a * .15 - .3, 0, 1)[..., None] * .45; col = col * (1 - ash) + np.array([.42, .40, .375]) * ash; r = np.clip(.56 + grime[..., 0] * .3 + ash[..., 0] * .3 + c * .04 - np.clip(k, 0, 2) * .04, .35, .97)
     gy, gx = np.gradient(grain(P, seed + 9, (.0035, 1), (.009, 1))); n = n * 2 - 1; n[..., 0] -= gx * .05; n[..., 1] += gy * .05; n = n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5
     return np.concatenate([np.clip(col, 0, 1) ** (1 / 1.0), np.ones((size, size, 1))], -1).astype(np.float32), r.astype(np.float32), np.zeros((size, size), np.float32), n.astype(np.float32)
-def rag(b, src, body, seed=4, long=.42):
+def rag(b, src, body, seed=4, long=.42, top=.965, wide=.25):
     """A strip of linen knotted at the hips, hung by a cloth simulation, torn at the hem."""
-    nu, nv = 64, 20; v = np.array([x.co for x in body.data.vertices]); v = v[abs(v[:, 0]) < .25]; top = .965; co = []; at = v[abs(v[:, 2] - top) < .03]; mid = (at[:, 1].min() + at[:, 1].max()) / 2; rs = np.random.default_rng(seed); A = np.arange(nu) / (nu - 1) * 2 * np.pi - np.pi / 2 - .5; R = np.zeros(nu)
+    nu, nv = 64, 20; v = np.array([x.co for x in body.data.vertices]); v = v[abs(v[:, 0]) < wide]; co = []; at = v[abs(v[:, 2] - top) < .03]; mid = (at[:, 1].min() + at[:, 1].max()) / 2; rs = np.random.default_rng(seed); A = np.arange(nu) / (nu - 1) * 2 * np.pi - np.pi / 2 - .5; R = np.zeros(nu)
     ang = np.arctan2(v[:, 0], mid - v[:, 1]); rad = np.hypot(v[:, 0], v[:, 1] - mid)
     for j in range(nv):
-        t = j / (nv - 1); z = top - t * long; near = abs(v[:, 2] - max(z, .8)) < .025; q = np.array([rad[near & (np.abs((ang - a + np.pi) % (2 * np.pi) - np.pi) < .22)].max(initial=0) for a in A]); q = np.convolve(np.r_[q[-6:], q, q[:6]], np.ones(5) / 5, 'same')[6:-6]; R = np.maximum(R, q)
+        t = j / (nv - 1); z = top - t * long; near = abs(v[:, 2] - max(z, min(.8, top - .1))) < .025; q = np.array([rad[near & (np.abs((ang - a + np.pi) % (2 * np.pi) - np.pi) < .22)].max(initial=0) for a in A]); q = np.convolve(np.r_[q[-6:], q, q[:6]], np.ones(5) / 5, 'same')[6:-6]; R = np.maximum(R, q)
         for i in range(nu): k = R[i] + .009 + .012 * i / (nu - 1) + (.02 + .012 * np.sin(A[i] * 9)) * t; co.append((np.sin(A[i]) * k, mid - np.cos(A[i]) * k, z + .02 * np.sin(A[i] + 1)))
     me = bpy.data.meshes.new('rag'); me.from_pydata(co, [], [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu - 1)]); uv = me.uv_layers.new()
     for l in me.loops: uv.data[l.index].uv = ((l.vertex_index % nu) / (nu - 1) * .96 + .02, 1 - (l.vertex_index // nu) / (nv - 1) * .96 - .02)
