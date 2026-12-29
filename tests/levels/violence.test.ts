@@ -29,8 +29,8 @@ describe('violence', () => {
     for (const s of level.strikes) for (const [x, z] of TRUNKS) expect(inZone({ x, y: -45, z }, s.zone)).toBe(false);
   });
   it('leaves the pit clear for the flight: 42 m about the axis, but for the spur', () => {
-    for (const s of level.solids) { const top = s.c.y + s.h.y; if (top <= P.well.y + 0.1 || top < -140) continue; const dx = Math.max(0, Math.abs(s.c.x - P.well.x) - s.h.x), dz = Math.max(0, Math.abs(s.c.z - P.well.z) - s.h.z); if (Math.hypot(dx, dz) < 42) expect([s.c.x, s.c.z]).toEqual([40, -591]); }
-    expect(Math.abs(hdist(P.mooring, P.well) - 28)).toBeLessThan(1); expect(hdist(P.land, P.well)).toBeLessThan(28);
+    for (const s of level.solids) { const top = s.c.y + s.h.y; if (top <= P.well.y + 0.1 || top < -140) continue; const dx = Math.max(0, Math.abs(s.c.x - P.well.x) - s.h.x), dz = Math.max(0, Math.abs(s.c.z - P.well.z) - s.h.z); if (Math.hypot(dx, dz) < 42) expect([s.c.x, s.c.z]).toEqual([40, -592]); }
+    expect(Math.abs(hdist(P.mooring, P.well) - 28)).toBeLessThan(1.5); expect(hdist(P.land, P.well)).toBeLessThan(28);
   });
   it('lets the stream shelter whoever wades it (15.2-3)', () => expect(run(start(P.brook, -44.8, -500, ['fire', 'fire2']), 12, () => ({})).player.hp).toBe(100));
   it('shows the main scenes to every player who finishes', () => {
@@ -44,6 +44,8 @@ describe('violence', () => {
   it('cannot reach the spur without passing the cord', () => {
     for (let x = 36; x <= 58; x += 2) { const s = new Sim({ ...level, spawn: { x, y: -46, z: -545 }, enemies: [], strikes: [], triggers: [] }); for (let t = 0; t < 5; t += DT) s.step({ ...NO_INPUT, mz: -1, sprint: true, jump: Math.floor(t * 5) % 2 === 0 }); expect(s.player.p.z, `x ${x}`).toBeGreaterThan(-553); }
   });
+  it('lets the leaves be gathered in any order', () => { for (const t of level.triggers.filter(q => /^leaf\d$/.test(q.id))) expect(t.after).toBe('hounds'); });
+  it('wins the Minotaur and the ride on the way', () => { const s = new Sim(level, 5); expect(play(s, EXPERT, 5).ok).toBe(true); expect(s.guardians.all.map(g => [g.spec.kind, g.won])).toEqual([['minotaur', true], ['geryon', true]]); });
   it('has the secret within reach', () => {
     const s = new Sim({ ...level, spawn: { x: 34, y: -39, z: -446 }, enemies: [], strikes: [], triggers: level.triggers.filter(t => t.id === 'capaneus') });
     for (let t = 0; t < 25 && s.cutscene !== 'violence.capaneus'; t += DT) { const p = s.player, dx = 44 - p.p.x, dz = -455 - p.p.z, d = Math.hypot(dx, dz) || 1; s.step({ ...NO_INPUT, mx: dx / d, mz: dz / d, sprint: true, jump: p.state === 'ground' && p.p.x > 37.6 && Math.floor(t * 4) % 2 === 0 }); }

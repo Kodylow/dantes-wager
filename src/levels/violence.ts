@@ -23,12 +23,10 @@ rock('rock', 0, Y.brow, -52, 46, 30, 18);                                       
 for (const s of [-1, 1]) { rock('masonry', s * 19.5, Y.brow + 4.2, -44, 1.6, 9, 5, { climb: true }); rock('masonry', s * 20, Y.brow + 3, -58, 1.6, 7, 4, { climb: true }); }
 rock('masonry', -9.5, Y.brow + 3.4, -67.6, 24, 1.8, 5, { climb: true }); rock('masonry', 14.5, Y.brow + 5, -67.6, 14, 1.8, 7, { climb: true });   // the labyrinth's end, and one way through it
 k.go('run', 2, Y.brow, -42); k.go('run', 5, Y.brow - 3.5, -70.5, 1.6);
-/** Flip when Geryon's behaviour is on the branch: the ride then takes the place of the leap and its film. */
-export const GUARDED: boolean = false;
 const GUARDIANS: GuardianSpec[] = [
   { kind: 'minotaur', id: 'minotaur', wake: 'violence.minotaur', p: at(5, Y.brow, -61), yaw: Math.PI, arena: zone(0, Y.brow + 2, -51.5, 30, 6, 29),
     bars: [{ p: at(-14.4, Y.brow, -52), yaw: Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(14.4, Y.brow, -50), yaw: -Math.PI / 2, w: 5, h: 4, d: 0.8 }, { p: at(5, Y.brow, -67.2), yaw: 0, w: 5, h: 4.4, d: 1.5 }], passage: zone(5, Y.brow + 1.5, -70, 5, 4, 3.4) },
-  ...(!GUARDED ? [] : [{ kind: 'geryon', id: 'geryon', wake: 'violence.cord', mount: zone(40, Y.ledge + 1, -596, 5, 3, 5), p: P.mooring, yaw: Math.PI, centre: P.well, radius: 28, turns: 4.5, land: P.land } satisfies GuardianSpec]),
+  { kind: 'geryon', id: 'geryon', wake: 'violence.mount', mount: zone(40, Y.ledge + 1, -596.5, 5, 3, 5), p: P.mooring, yaw: Math.PI, centre: P.well, radius: 28, turns: 4.5, land: P.land },
 ];
 
 // The landslide: drops of at most 5 m, taken at a run, with stones coming after you.
@@ -85,11 +83,11 @@ rock('butte', 36, -39, -446, 6, 6, 9, { climb: true }); rock('butte', 44, P.capa
 
 // --- V. The verge and the pit (16.91-17.136) -----------------------------------
 rock('marble', 0, Y.verge, -562, 70, 20, 112); k.go('run', 8, Y.verge, -555); k.go('run', P.cord.x, Y.verge, P.cord.z);
-rock('marble', 48, Y.sand + 6.5, -553.4, 26, 2.4, 14); rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); rock('marble', 40, Y.ledge, -591, 6, 14, 4); k.go('run', 40, Y.ledge, -588); k.go('leap', P.land.x, Y.floor, P.land.z, 2);
+rock('marble', 48, Y.sand + 6.5, -553.4, 26, 2.4, 14); rock('marble', 40, Y.verge - 2, -563, 10, 14, 110); k.go('run', 40, Y.verge - 2, -564); rock('marble', 40, Y.ledge, -577, 10, 14, 108); rock('marble', 40, Y.ledge, -592, 6, 16, 4); k.go('run', 40, Y.ledge, -588); k.go('run', 40, Y.ledge, -596.5); k.go('run', P.land.x, Y.floor, P.land.z, 2);
 // The spur reaches 14 m into the pit, so that he lies on his circle of 28 m. All else within 42 m of P.well is empty air for his flight.
 rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('interact', 18, Y.floor, -664);
 
-// NEEDS: triggers that wait on several others, so the leaves can be gathered in any order. Until then they lie in one line, along the way the chase went.
+// The piles can be gathered in any order. The last, by the edge of the wood, is what opens the giving back: whoever finds only that one has still done enough.
 function LEAVES(): [number, number][] { return [[-5, -357.5], [-7.5, -367.5], [-18.5, -365]]; }
 export const LEAF_PILES = LEAVES();
 
@@ -108,7 +106,6 @@ const fire = (id: string, every: number, warn: number, radius: number): Strikes 
 export default level(k, {
   id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
-  leaps: [{ zone: zone(40, Y.ledge + 1, -595.5, 6, 3, 5), to: P.land }],
   strikes: [
     { id: 'stones', every: 1.3, warn: 1, radius: 2.1, damage: 15, zone: zone(0, -18, -118, 60, 50, 100) },
     { id: 'arrows', every: 1.9, warn: 0.9, radius: 1, damage: 9, zone: zone(0, Y.bank + 4, -186, 64, 16, 34) },
@@ -136,7 +133,7 @@ export default level(k, {
     { id: 'wood', zone: zone(0, Y.bank + 1, -296, 64, 6, 8), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go gently. Follow the voices' }] },
     { id: 'pier', zone: zone(7.5, Y.bank + 1, -331.6, 10, 6, 4.6), actions: [{ do: 'cutscene', id: 'violence.pier' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on through the wood' }] },
     { id: 'hounds', zone: zone(P.chase.x, Y.bank + 1, P.chase.z - 1, 11, 6, 5), actions: [{ do: 'cutscene', id: 'violence.hounds' }, { do: 'checkpoint' }, { do: 'objective', text: 'Gather up the scattered leaves' }] },
-    ...LEAF_PILES.map(([x, lz], i) => ({ id: `leaf${i}`, zone: zone(x, Y.bank + 1, lz, 3.4, 4, 3.4), after: i ? `leaf${i - 1}` : 'hounds', interact: 'Gather the leaves', actions: [{ do: 'hint' as const, text: ['More lie along the way the chase went', 'One more, by the edge of the wood', 'Give them back to the bush'][i] }] })),
+    ...LEAF_PILES.map(([x, lz], i) => ({ id: `leaf${i}`, zone: zone(x, Y.bank + 1, lz, 3.4, 4, 3.4), after: 'hounds', interact: 'Gather the leaves', actions: [{ do: 'hint' as const, text: ['More lie along the way the chase went', 'One more, by the edge of the wood', 'Give them back to the bush'][i] }] })),
     { id: 'leaves', zone: zone(P.bush.x + 1, Y.bank + 1, P.bush.z + 1, 4, 4, 4), after: 'leaf2', interact: 'Give them back', actions: [{ do: 'cutscene', id: 'violence.leaves' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out at the confine' }] },
     { id: 'confine', zone: zone(0, -40, -396, 66, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: true }, { do: 'strikes', id: 'fire2', on: true }, { do: 'objective', text: 'Follow the stone margins of the stream' }, { do: 'hint', text: 'Stone is safe. On the sand, never stop running' }] },
     { id: 'dike1', zone: zone(P.brook, Y.dike + 1, -424, 12, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The margin is broken. Run to the stone' }] },
@@ -148,10 +145,9 @@ export default level(k, {
     { id: 'capaneus', zone: zone(44, P.capaneus.y + 1, -456, 12, 3, 9), actions: [{ do: 'cutscene', id: 'violence.capaneus' }, { do: 'heal' }] },
     { id: 'verge', zone: zone(0, Y.verge + 1, -558, 70, 4, 11), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: false }, { do: 'strikes', id: 'fire2', on: false }, { do: 'objective', text: 'Follow the edge to the right' }] },
     { id: 'cord', zone: zone(28, Y.verge + 1, -562, 14, 4, 20), actions: [{ do: 'cutscene', id: 'violence.cord' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go down to him' }] },
-    { id: 'mount', zone: zone(40, Y.ledge + 1, -578, 10, 4, 14), after: 'cord', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.mount' }, { do: 'objective', text: 'Leap to his shoulders' }] },
-    // Late in the leap, 30 m out from the brink, where no fall can reach: the film then ends a breath above the ground it carries you to.
-    { id: 'flight', zone: zone(36.5, -130, -631, 7, 16, 9), actions: [{ do: 'cutscene', id: 'violence.flight' }] },
-    { id: 'down', zone: zone(P.land.x, Y.floor + 0.5, P.land.z, 14, 1.2, 14), after: 'flight', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.landed' }, { do: 'objective', text: 'Go on to the ten ditches' }] },
+    { id: 'mount', zone: zone(40, Y.ledge + 1, -578, 10, 4, 14), after: 'cord', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.mount' }, { do: 'objective', text: 'Mount him where he lies' }] },
+    { id: 'flight', after: 'geryon.mounted', actions: [{ do: 'cutscene', id: 'violence.flight' }, { do: 'objective', text: 'Hold on. Trust the tail and not the face' }] },
+    { id: 'down', after: 'geryon.won', delay: 0.5, actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.landed' }, { do: 'objective', text: 'Go on to the ten ditches' }] },
     { id: 'exit', zone: zone(18, Y.floor + 1, -664, 9, 4, 7), interact: 'Go on', actions: [{ do: 'next', level: 'malebolge' }] },
   ],
 });

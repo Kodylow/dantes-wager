@@ -2,7 +2,6 @@ import { Color, DirectionalLight, DoubleSide, Euler, FogExp2, Group, HemisphereL
 import type { OnScreen as Now, PropSet, Tick } from './types.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { P, Y } from '../../levels/violence/places.ts';
-import { GUARDED } from '../../levels/violence.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
 import { capaneus, centaurs, Crowd, geryon, harpyGeo, kings, usurerGeo, woundGeo } from './violence/beasts.ts';
 import { bark, blood, bubble, fall, flame, flat, hide, MATTER, snowMat, vapour } from './violence/mats.ts';
@@ -10,7 +9,7 @@ import { curtain, land, rubble } from './violence/land.ts';
 import { thorn, wood } from './violence/trees.ts';
 
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
-const V = (x: number, y: number, z: number) => new Vector3(x, y, z), clamp01 = (x: number) => Math.min(1, Math.max(0, x)), smooth = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z), clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /** Where the picture is taken from, one frame late: fog, light and crowds follow it. */
 let cam: PerspectiveCamera | null = null;
@@ -45,8 +44,8 @@ const actor = (body: Object3D, on: (n: Now, o: Object3D, time: number) => boolea
 const cards = (hex: number, key: string, k: number, list: [number, number, number, number, number, number][]) => { const m = new InstancedMesh(new PlaneGeometry(1, 1), vapour(hex, key, k), list.length), q = new Quaternion(); list.forEach(([x, y, z, w, h, r], i) => m.setMatrixAt(i, new Matrix4().compose(V(x, y + h / 2, z), q.setFromEuler(new Euler(0, r, 0)), V(w, h, 1)))); m.computeBoundingSphere(); m.renderOrder = 2; return m; };
 const plane = (w: number, d: number, x: number, y: number, z: number, m: ReturnType<typeof blood>) => { const g = new PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); const o = new Mesh(g, m); o.position.set(x, y, z); o.receiveShadow = true; return o; };
 
-/** Leaves torn off by the chase. Each heap shows when it is the next to gather, and is gone once gathered; the last lies under the bush when they are given back. */
-const leaves = (i: number) => (rand: () => number) =>{ const o = new Group(), count = 80, g = new PlaneGeometry(0.16, 0.06, 4, 1); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let j = 0; j < p.count; j++) p.setY(j, Math.abs(p.getX(j)) * 0.9 - Math.abs(p.getZ(j)) * 0.6); const mat = flat(0x34100c, 'leaf', 0.03); mat.side = DoubleSide; const m = new InstancedMesh(g, mat, count); for (let j = 0; j < count; j++) { const a = rand() * 6.28, d = Math.sqrt(rand()) * 1.15; m.setMatrixAt(j, new Matrix4().compose(V(Math.cos(a) * d, 0.03 + rand() * 0.06, Math.sin(a) * d), new Quaternion().setFromEuler(new Euler(rand() * 1.4 - 0.7, rand() * 6.28, rand() * 1.4 - 0.7)), V(1, 1, 1).multiplyScalar(0.8 + rand() * 0.9))); } o.add(m); o.userData.tick = ((_t, _d, sim, n) => { m.visible = i < 3 ? (i === 0 || sim.fired.has(`leaf${i - 1}`)) && !sim.fired.has(`leaf${i}`) && (sim.seenScenes.has('violence.hounds') || n?.id === 'violence.hounds' && n.shot > 2) : sim.fired.has('leaves') || n?.id === 'violence.hounds' && n.shot > 2; }) as Tick; return o; };
+/** Leaves torn off by the chase. Each heap is gone once gathered; the last lies under the bush when they are given back. */
+const leaves = (i: number) => (rand: () => number) =>{ const o = new Group(), count = 80, g = new PlaneGeometry(0.16, 0.06, 4, 1); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let j = 0; j < p.count; j++) p.setY(j, Math.abs(p.getX(j)) * 0.9 - Math.abs(p.getZ(j)) * 0.6); const mat = flat(0x34100c, 'leaf', 0.03); mat.side = DoubleSide; const m = new InstancedMesh(g, mat, count); for (let j = 0; j < count; j++) { const a = rand() * 6.28, d = Math.sqrt(rand()) * 1.15; m.setMatrixAt(j, new Matrix4().compose(V(Math.cos(a) * d, 0.03 + rand() * 0.06, Math.sin(a) * d), new Quaternion().setFromEuler(new Euler(rand() * 1.4 - 0.7, rand() * 6.28, rand() * 1.4 - 0.7)), V(1, 1, 1).multiplyScalar(0.8 + rand() * 0.9))); } o.add(m); o.userData.tick = ((_t, _d, sim, n) => { m.visible = i < 3 ? !sim.fired.has(`leaf${i}`) && (sim.seenScenes.has('violence.hounds') || n?.id === 'violence.hounds' && n.shot > 2) : sim.fired.has('leaves') || n?.id === 'violence.hounds' && n.shot > 2; }) as Tick; return o; };
 
 const props: PropSet = {
   'violence.air': air,
@@ -106,13 +105,11 @@ const props: PropSet = {
   /** The cord, gathered up and coiled, going down into the deep (16.111-114). */
   'violence.cord': () => { const g = new Group(), pts = Array.from({ length: 90 }, (_, i) => { const a = i / 89 * 17, r = 0.2 + 0.05 * Math.sin(a * 0.7); return V(Math.cos(a) * r, i * 0.0025 + Math.sin(a * 2.3) * 0.035, Math.sin(a) * r); }); pts.push(V(-0.02, 0.1, -0.42), V(0.1, -0.05, -0.62)); g.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 260, 0.026, 6), flat(0xc9b48a, 'cord', 0.35)));
     return actor(g, (n, o, t) => { if (n.id !== 'violence.cord' || n.shot !== 2) return false; const d = n.u * n.u * 46; o.position.set(P.cord.x, Y.verge + 1.6 - d, -573.5 - n.u * 3.5); o.scale.setScalar(2); o.rotation.set(0.7 + t * 1.2, t * 2, 0); return true; }); },
-  'violence.geryon': () => { const m = geryon(); return actor(m, (n, o) => {
+  'violence.geryon': () => { const m = geryon(), o = actor(m, (n, o) => {
       const s = FILM[n.id][n.shot].geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); return true;
-    }, (s, o, t) => { // In play he waits at the spur, rising into view as you come down to it; and he is under you as you go.
-      if (GUARDED || !s.seenScenes.has('violence.cord')) return false; const p = s.player, down = s.seenScenes.has('violence.flight');
-      if (p.state === 'dive') { if (down || p.p.y < Y.ledge - 8) { o.position.set(p.p.x, p.p.y - 1.5, p.p.z); o.rotation.set(-0.25, p.yaw, 0.12, 'YXZ'); return true; } } else if (down) return false;
-      const near = smooth(34, 12, Math.hypot(p.p.x - P.mooring.x, p.p.z - P.mooring.z + 4)); o.position.set(P.mooring.x, P.mooring.y + 0.4 - (1 - near) * 16 + Math.sin(t * 0.8) * 0.12, P.mooring.z); o.rotation.set((1 - near) * 0.9, Math.PI, 0, 'YXZ'); return true;
-    }); },
+    });
+    // In play he is the guardian's own rig. He is not to be seen before he is called (16.121-136), nor twice while a scene shows him.
+    const film = o.userData.tick as Tick; o.userData.tick = ((time, dt, sim, n) => { film(time, dt, sim, n); let top: Object3D = o; while (top.parent) top = top.parent; const rig = top.children.find(q => q.name === 'guardian:geryon'); if (rig) rig.visible = !n && sim.seenScenes.has('violence.cord'); }) as Tick; return o; },
   /** Fires on the floor of the next circle, seen from above (17.122). */
   'violence.fires': rand => { const o = new Group(), list: [number, number, number, number, number, number][] = []; for (let i = 0; i < 26; i++) { const a = rand() * 6.28, r = 41 + rand() * 8; if (Math.hypot(P.well.x + Math.cos(a) * r - 18, P.well.z + Math.sin(a) * r + 664) < 13) continue; list.push([P.well.x + Math.cos(a) * r, Y.floor - 1, P.well.z + Math.sin(a) * r, 5 + rand() * 6, 6 + rand() * 9, -a + 1.57]); } const m = cards(0xff5a18, 'flame', 1, list); m.material = flame(); o.add(m); const l = new PointLight(0xff5520, 0, 110, 1.2); l.position.set(P.well.x - 6, Y.floor + 16, P.well.z - 34); o.add(l); o.userData.tick = ((t: number) => { l.intensity = eye.z < -560 ? 330 + Math.sin(t * 7) * 24 + Math.sin(t * 11.3) * 18 : 0; }) as Tick; return o; },
 };

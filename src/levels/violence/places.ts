@@ -15,7 +15,7 @@ export const P = {
   brunetto: v(-21.6, Y.sand, -498),
   capaneus: v(43, -29, -456),
   cord: v(27, Y.verge, -567),
-  mooring: v(40, Y.ledge - 2, -601.5),
+  mooring: v(40, Y.ledge, -601.4),
   well: v(30, Y.floor, -628),
   land: v(36, Y.floor, -636),
 } as const;

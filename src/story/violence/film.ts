@@ -25,7 +25,7 @@ const cap = P.capaneus, dCap = v(46.6, cap.y, -453.6), vCap = v(47.8, cap.y, -45
 /** A place on the way down: angle about the pit, metres below the brink, and distance from the axis. */
 const well = (a: number, down: number, r = 28) => v(P.well.x + Math.sin(a) * r, V - down, P.well.z - Math.cos(a) * r);
 const glide = (a: number, b: number, d0: number, d1: number, r = 28, o: Partial<Beast> = {}): Beast => { const p = well(a, d0, r), to = well(b, d1, r); return { p, to, yaw: face(p, to), roll: a < b ? 0.16 : -0.16, pitch: -0.08, ...o }; };
-const G2 = glide(1.9, 2.5, 26, 31), G3 = glide(3.5, 4.1, 44, 48), G4 = glide(4.7, 5.2, 58, 63), G5 = glide(-0.2, 0.35, 70, 76), G6 = glide(1.2, 1.9, 82, 90);
+const G2 = glide(1.9, 2.5, 26, 31);
 const moor = off(P.mooring, 0, 0.4, 0);
 
 export const SCENES: Record<string, FilmShot[]> = {
@@ -94,14 +94,10 @@ export const SCENES: Record<string, FilmShot[]> = {
   ],
   'violence.mount': [
     ridden({ dur: 6.5, from: off(moor, 4.2, 2.6, 5.8), to: off(moor, 3.6, 2.4, 5), look: off(moor, 0, 1.3, -0.4), fov: 40, line: say('virgil', 'Mount thou in front, for I will be midway, So that the tail may have no power to harm thee.', 17, 83, 84), geryon: { p: moor, yaw: Math.PI } }),
-    ridden({ dur: 7.5, from: off(moor, -9, 1.2, -1), to: off(moor, -11, 0.4, -3), look: off(moor, 0, 0.8, -1), lookTo: off(moor, -0.5, 0.4, -9), fov: 44, line: say('virgil', 'Now, Geryon, bestir thyself; The circles large, and the descent be little; Think of the novel burden which thou hast.', 17, 97, 99), geryon: { p: moor, to: off(moor, -0.6, -1, -10), yaw: Math.PI, ease: false } }),
   ],
   'violence.flight': [
+    ridden({ dur: 7.5, from: off(moor, -9, 1.2, -1), to: off(moor, -11, 0.4, -3), look: off(moor, 0, 0.8, -1), lookTo: off(moor, -0.5, 0.4, -9), fov: 44, line: say('virgil', 'Now, Geryon, bestir thyself; The circles large, and the descent be little; Think of the novel burden which thou hast.', 17, 97, 99), geryon: { p: moor, to: off(moor, -0.6, -1, -10), yaw: Math.PI, ease: false } }),
     ridden({ dur: 8, from: off(G2.p, 4.5, 4.2, 2.5), to: off(G2.to!, 4, 3.6, 3), look: off(G2.p, 0, 0, 0), lookTo: off(G2.to!, -1, -1.6, -1), fov: 50, line: say('dante', 'when I perceived myself On all sides in the air, and saw extinguished The sight of everything but of the monster.', 17, 112, 114), geryon: G2 }),
-    ridden({ dur: 8, from: v(P.well.x + 12, V - 28, P.well.z + 24), to: v(P.well.x + 8, V - 31, P.well.z + 22), look: well(3.8, 47), lookTo: well(4, 49), fov: 52, line: say('dante', 'Onward he goeth, swimming slowly, slowly; Wheels and descends, but I perceive it only By wind upon my face and from below.', 17, 115, 117), geryon: G3 }),
-    ridden({ dur: 7, from: well(4.9, 74, 14), to: well(5, 76, 13), look: well(4.75, 58), lookTo: well(5.2, 63), fov: 50, line: say('dante', 'I heard already on the right the whirlpool Making a horrible crashing under us;', 17, 118, 119), geryon: G4 }),
-    ridden({ dur: 7.5, from: off(G5.p, -1.6, 7.5, 3.4), to: off(G5.to!, -1.4, 6.4, 3.6), look: off(G5.p, 0.5, -3, -1), lookTo: off(G5.to!, 0.8, -4, -2), fov: 54, line: say('dante', 'Because I fires beheld, and heard laments, Whereat I, trembling, all the closer cling.', 17, 122, 123), geryon: G5 }),
-    ridden({ dur: 8, from: v(P.well.x - 14, Y.floor + 3, P.well.z + 14), to: v(P.well.x - 13, Y.floor + 2.2, P.well.z + 12), look: well(1.2, 82), lookTo: well(1.9, 91), fov: 50, line: say('dante', 'I saw then, for before I had not seen it, The turning and descending, by great horrors That were approaching upon divers sides.', 17, 124, 126), geryon: G6 }),
   ],
   'violence.landed': [
     { dur: 6, from: off(P.land, -9, 1.1, 5), to: off(P.land, -8, 1.3, 5), look: off(P.land, 1, 1.4, -0.5), fov: 46, line: say('dante', 'Even thus did Geryon place us on the bottom, Close to the bases of the rough-hewn rock,', 17, 133, 134), cast: [cast('dante', off(P.land, -2.6, 0, 1), 1.2), cast('virgil', off(P.land, -3.6, 0, 0), 1.2)], geryon: { p: off(P.land, 2.6, 1.3, 0), yaw: 0.5 } },
