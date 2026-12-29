@@ -1,5 +1,4 @@
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, type BufferGeometry, type Material } from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, type BufferGeometry, type Material } from 'three/webgpu';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
 import { FIRE_Y, LOOK, MOVING, PLAN, SIGHT } from '../../../levels/heresy/plan.ts';
@@ -17,32 +16,27 @@ const sides = (b: Box, step: number, inset: number, f: (x: number, z: number, on
 function rim(bag: Bag, b: Box, inset = 0.28) { const y = b.top + 0.012; for (const s of [-1, 1]) { bag.add(RIM, block(b.w - inset * 2, 0.024, 0.035, 0.004), b.x, y, b.z + s * (b.d / 2 - inset), 0, false); bag.add(RIM, block(0.035, 0.024, b.d - inset * 2, 0.004), b.x + s * (b.w / 2 - inset), y, b.z, 0, false); } }
 
 const plain = (w: number, h: number, d: number) => new BoxGeometry(w, h, d).deleteAttribute('uv');
-/** Climbable faces are columbaria: shelves and posts over burial niches, some sealed, some broken open. Every ledge is a handhold. */
-function niches(bag: Bag, b: Box, r: () => number, lit = 0.07) {
-  // What stands in ash is not carved below it.
-  const foot = PLAN.solids.reduce((y, q) => { const o = boxOf(q); return o.top < b.top - 1 && Math.abs(o.x - b.x) + b.w / 2 <= o.w / 2 && Math.abs(o.z - b.z) + b.d / 2 <= o.d / 2 ? Math.max(y, o.top - 1) : y; }, b.top - b.h);
-  const m = MATTER.climb; bag.add(MATTER.tomb, block(b.w - 0.5, b.h, b.d - 0.5), b.x, b.top - b.h / 2, b.z);
-  for (let y = b.top - 0.2; y > foot;) {
-    const row = 0.78 + r() * 0.3, thick = 0.16 + r() * 0.1; bag.add(m, block(b.w - r() * 0.05, thick, b.d - r() * 0.05, 0.05), b.x, y, b.z);
-    for (const s of [-1, 1]) for (const onX of [false, true]) {
-      const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2;
-      const put = (mat: Material, along: number, wide: number, high: number, deep: number, out: number, dy = 0) => bag.add(mat, plain(onX ? deep : wide, high, onX ? wide : deep), b.x + (onX ? s * (half - out) : along), y - row / 2 + dy, b.z + (onX ? along : s * (half - out)), 0, mat === m);
-      // Only the front of a dark or burning niche is ever seen.
-      const pane = (mat: Material, along: number, wide: number, high: number, out: number, dy = 0) => bag.add(mat, new PlaneGeometry(wide, high).deleteAttribute('uv'), b.x + (onX ? s * (half - out) : along), y - row / 2 + dy, b.z + (onX ? along : s * (half - out)), onX ? s * Math.PI / 2 : s > 0 ? 0 : Math.PI, false);
-      for (let o = -len / 2 + 0.12; o < len / 2;) {
-        put(m, Math.min(o, len / 2 - 0.12), 0.16 + r() * 0.1, row, 0.24, 0.12); const cell = 0.8 + r() * 0.75, mid = o + cell / 2, wide = Math.min(cell - 0.2, (len / 2 - 0.15 - mid) * 2), k = r(); o += cell; if (wide < 0.25) continue;
-        if (k < lit) pane(EMBER, mid, wide * 0.8, row * 0.6, 0.215, -0.06); else if (k < 0.42) pane(VOID, mid, wide, row * 0.86, 0.22); else if (k < 0.8) { put(MATTER.slab, mid, wide * 0.94, row * 0.74, 0.08, 0.2, -0.03); if (k < 0.55) put(m, mid, 0.2, 0.07, 0.1, 0.13); }
-      }
-    }
-    y -= row;
+/** Climbable faces are stumps of the old walls of Dis: rubble between dressed corners, with stones left standing proud, row on row. Every one of them is a handhold. */
+function rampart(bag: Bag, b: Box, r: () => number) {
+  // What stands in ash is not built below it.
+  const foot = PLAN.solids.reduce((y, q) => { const o = boxOf(q); return o.top < b.top - 1 && Math.abs(o.x - b.x) + b.w / 2 <= o.w / 2 && Math.abs(o.z - b.z) + b.d / 2 <= o.d / 2 ? Math.max(y, o.top - 0.5) : y; }, Math.max(FIRE_Y + 0.5, b.top - b.h)), M = MATTER.climb, D = MATTER.tomb;
+  bag.add(M, block(b.w - 0.16, b.top - foot, b.d - 0.16, 0.12), b.x, (b.top + foot) / 2, b.z);
+  // Dressed corners, long and short by turns, some of them fallen.
+  for (let y = foot, i = 0; y < b.top - 0.75; i++) { const h = 0.46 + r() * 0.2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { if (r() < 0.16) continue; const long = (i + (sx * sz > 0 ? 1 : 0)) % 2, w = Math.min(b.w * 0.3, long ? 1.15 : 0.6) + r() * 0.12, d = Math.min(b.d * 0.3, long ? 0.6 : 1.15) + r() * 0.12, out = 0.02 + r() * 0.05; bag.add(D, b.w < 9 ? block(w, h - 0.03, d, 0.06) : plain(w, h - 0.03, d), b.x + sx * (b.w / 2 - w / 2 + out), y + h / 2, b.z + sz * (b.d / 2 - d / 2 + out)); } y += h; }
+  for (const s of [-1, 1]) for (const onX of [false, true]) {
+    const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2, place = (m: Material, g: BufferGeometry, along: number, y: number, out: number, ry = 0, cast = true) => bag.add(m, g, b.x + (onX ? s * (half + out) : along), y, b.z + (onX ? along : s * (half + out)), ry, cast);
+    for (let y = b.top - 1.15; y > foot + 0.4; y -= 0.78 + r() * 0.24) for (let o = -len / 2 + 0.75 + r() * 0.5; o < len / 2 - 0.6; o += 0.85 + r() * 1.1) { const w = 0.34 + r() * 0.5, h = 0.17 + r() * 0.13, out = 0.13 + r() * 0.12; place(D, plain(onX ? 0.5 : w, h, onX ? w : 0.5), o, y + (r() - 0.5) * 0.16, out - 0.25, (r() - 0.5) * 0.12); }
+    // Arrow loops, long dark.
+    if (len > 5 && b.top - foot > 7) for (let o = -len / 2 + 2.4 + r(); o < len / 2 - 2; o += 4.5 + r() * 4) { const y = foot + 4 + r() * Math.max(0, b.top - foot - 7); place(VOID, plain(onX ? 0.05 : 0.26, 1.7, onX ? 0.26 : 0.05), o, y, -0.05, 0, false); for (const e of [-1, 1]) place(D, block(onX ? 0.3 : 0.24, 2, onX ? 0.24 : 0.3, 0.05), o + e * 0.26, y, 0); place(D, block(onX ? 0.36 : 0.95, 0.3, onX ? 0.95 : 0.36, 0.06), o, y + 1.05, 0); }
   }
-  bag.add(m, block(b.w + 0.24, 0.3, b.d + 0.24, 0.07), b.x, b.top - 0.15, b.z);
+  for (const [w, d, x, z] of [[b.w + 0.2, 0.7, 0, -1], [b.w + 0.2, 0.7, 0, 1], [0.7, b.d - 1.2, -1, 0], [0.7, b.d - 1.2, 1, 0]]) { const n = Math.max(1, Math.round((z ? w : d) / 1.5)), one = (z ? w : d) / n; for (let i = 0; i < n; i++) { const o = (i + 0.5) * one - (z ? w : d) / 2, j = r() * 0.05; bag.add(D, block(z ? one - 0.03 : w, 0.34, z ? d : one - 0.03, 0.06), b.x + (z ? o : x * (b.w / 2 - 0.25 + j)), b.top - 0.17, b.z + (z ? z * (b.d / 2 - 0.25 + j) : o)); } }
+  bag.add(MATTER.road, block(b.w - 0.9, 0.3, b.d - 0.9, 0.03), b.x, b.top - 0.16, b.z);
 }
 /** Five ways of marking a lid, none higher than a boot sole. */
 function relief(bag: Bag, { x, z, w, d, top }: Box, r: () => number) {
   const M = MATTER.slab, L = Math.min(w, d), kind = Math.floor(r() * 5), put = (a: number, b: number, dx: number, dz: number, ry = 0) => bag.add(M, block(a, 0.06, b, 0.02), x + dx, top + 0.02, z + dz, ry);
   if (kind === 0) { put(0.42, L * 0.62, 0, 0); put(L * 0.4, 0.42, 0, -L * 0.12); }
-  else if (kind === 1) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; put(0.3, L * 0.13, Math.cos(a) * L * 0.3, Math.sin(a) * L * 0.3, -a); }
+  else if (kind === 1) { put(L * 0.5, 0.3, 0, 0, 0.785); put(0.3, L * 0.5, 0, 0, 0.785); put(0.6, 0.6, 0, 0); }
   else if (kind === 2) for (let i = 0; i < 6; i++) put(w * (0.34 + r() * 0.3), 0.16, (r() - 0.5) * 0.4, (i - 2.5) * d * 0.115);
   else if (kind === 3) { put(L * 0.26, L * 0.44, 0, L * 0.06); put(L * 0.17, L * 0.17, 0, -L * 0.27, 0.78); put(L * 0.34, L * 0.1, 0, -L * 0.13); } // a hooded figure worn almost flat
   else { put(0.16, L * 0.66, 0, 0); put(L * 0.24, 0.16, 0, L * 0.2); put(0.34, 0.34, 0, L * 0.36, 0.78); } // a sword
@@ -61,22 +55,30 @@ function tomb(bag: Bag, b: Box, r: () => number) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) bag.add(T, block(1, deep, 1, 0.12), x + sx * (w / 2 - 0.5), top - 3.7 - deep / 2, z + sz * (d / 2 - 0.5));
   for (let y = top - 7; y > FIRE_Y + 1; y -= 4 + r() * 2) bag.add(T, block(w - 0.3, 0.45, d - 0.3, 0.1), x, y, z);
 }
-/** A closed chest at ground level: something to vault or hop. */
-function chest(bag: Bag, b: Box) { const T = MATTER.slab, lid = Math.min(0.3, b.h * 0.3); bag.add(T, block(b.w, lid, b.d, 0.07), b.x, b.top - lid / 2, b.z); bag.add(EMBER, block(b.w - 0.24, 0.06, b.d - 0.24, 0.01), b.x, b.top - lid - 0.03, b.z, 0, false); bag.add(T, block(b.w - 0.2, b.h - lid - 0.06, b.d - 0.2, 0.05), b.x, b.top - lid - 0.06 - (b.h - lid - 0.06) / 2, b.z); if (b.h > 1.4) sides(b, 1.4, 0.2, (px, pz) => bag.add(T, block(0.3, b.h - lid - 0.1, 0.3, 0.05), b.x + (px - b.x) * 0.97, b.top - lid - 0.05 - (b.h - lid - 0.1) / 2, b.z + (pz - b.z) * 0.97)); }
+/** A closed tomb at ground level, something to vault or hop: a chest of upright slabs under a lid that has cracked across, with the fire showing only through the cracks. */
+function chest(bag: Bag, b: Box, r: () => number) {
+  const T = MATTER.slab, lid = Math.min(0.34, b.h * 0.3), y0 = b.top - b.h, tall = b.h - lid, wide = b.w >= b.d, len = wide ? b.w : b.d, deep = wide ? b.d : b.w, at = (m: Material, along: number, y: number, l: number, h: number, d: number, c: number, off = 0, ry = 0, cast = true) => bag.add(m, block(wide ? l : d, h, wide ? d : l, c), b.x + (wide ? along : off), y, b.z + (wide ? off : along), ry, cast);
+  bag.add(EMBER, block(b.w - 0.5, 0.05, b.d - 0.5, 0.01), b.x, b.top - lid - 0.05, b.z, 0, false);
+  // Uprights, each a slab of its own, on a plinth, with a moulding under the lid.
+  const n = Math.max(2, Math.round(len / 1.7)), one = len / n; for (let i = 0; i < n; i++) at(T, (i + 0.5) * one - len / 2, y0 + tall / 2 - 0.01, one - 0.035, tall - 0.02, deep - 0.24 - r() * 0.06, 0.05); at(MATTER.tomb, 0, y0 + 0.1, len, 0.2, deep - 0.04, 0.05); if (tall > 1) { at(MATTER.tomb, 0, b.top - lid - 0.1, len - 0.06, 0.16, deep - 0.1, 0.05); for (let i = 0; i <= n; i++) at(MATTER.tomb, Math.max(-len / 2 + 0.17, Math.min(len / 2 - 0.17, i * one - len / 2)), y0 + tall / 2, 0.3, tall - 0.2, deep - 0.08, 0.06); }
+  // The lid, broken in two to four, no piece quite true to the next.
+  let o = -len / 2; const parts = Math.max(2, Math.round(len / 3)); for (let i = 0; i < parts; i++) { const l = i === parts - 1 ? len / 2 - o : len / parts * (0.75 + r() * 0.5), gapOf = 0.05 + r() * 0.09; at(T, o + l / 2, b.top - lid / 2 - r() * 0.02, l - gapOf, lid, deep, 0.07, 0, (r() - 0.5) * 0.02); o += l; }
+}
 
 function iron(bag: Bag, b: Box, r: () => number) {
   const M = MATTER.iron; bag.add(M, block(b.w, b.h, b.d, 0.15), b.x, b.top - b.h / 2, b.z);
   for (let y = b.top - 3; y > Math.max(b.top - b.h, FIRE_Y); y -= 6) bag.add(M, block(b.w + 0.3, 0.5, b.d + 0.3, 0.1), b.x, y, b.z);
   if (b.d < 60) return;
-  // The long wall of Dis: buttress towers, battlements, and slits that show the furnace behind.
-  const face = b.x - b.w / 2; for (const o of span(b.d, 17)) { bag.add(M, block(2.2, b.h + 9, 5.5, 0.3), face + 0.3, b.top + 4.5 - b.h / 2, b.z + o); for (const q of [-1.9, 0, 1.9]) bag.add(M, block(2.6, 1.8, 1.1, 0.1), face + 0.3, b.top + 9.8, b.z + o + q); for (let y = 7; y < b.top + 5; y += 6.5) bag.add(EMBER, block(0.06, 2.4, 0.34, 0.01), face - 0.83, y, b.z + o, 0, false); }
-  for (const o of span(b.d, 3.4)) { bag.add(M, block(1.6, 1.9, 1.9, 0.1), face + 0.8, b.top + 0.95, b.z + o); if (r() < 0.5) bag.add(EMBER, block(0.06, 1.1, 0.22, 0.01), face - 0.02, 13 + r() * 10, b.z + o + 1.5, 0, false); }
+  // The long wall of Dis, as in the court: rubble between buttress towers, a walk on corbels, battlements half fallen, and dark loops.
+  const face = b.x - b.w / 2, D = MATTER.tomb;
+  for (const o of span(b.d, 17)) { const up = 4 + r() * 5, w = 5.2 + r(); bag.add(M, block(2.2, b.h + up, w, 0.3), face + 0.3, b.top + up / 2 - b.h / 2, b.z + o); bag.add(M, block(2.9, 1.2, w + 0.8, 0.2), face + 0.2, b.top + up - 2, b.z + o); for (let q = -2.2; q < 2.4; q += 1.45) { bag.add(D, block(0.5, 0.7, 0.4, 0.08), face - 1.05, b.top + up - 2.9, b.z + o + q); if (r() < 0.7) bag.add(M, block(2.7, 0.8 + r() * 1.5, 0.95, 0.12), face + 0.2, b.top + up + 0.6, b.z + o + q); } for (let y = 5; y < b.top + 2; y += 7.5) { bag.add(VOID, block(0.06, 2, 0.3, 0.01), face - 0.83, y, b.z + o, 0, false); for (const e of [-1, 1]) bag.add(D, block(0.24, 2.4, 0.26, 0.05), face - 0.84, y, b.z + o + e * 0.3); bag.add(D, block(0.3, 0.32, 1.1, 0.06), face - 0.84, y + 1.3, b.z + o); } }
+  for (const o of span(b.d, 2.7)) { bag.add(D, block(0.7, 0.9, 0.5, 0.1), face - 0.2, b.top - 1, b.z + o); if (r() < 0.74) bag.add(M, block(1.4, 0.7 + r() * 1.5, 1.7, 0.14), face + 0.6, b.top + 0.5, b.z + o); } bag.add(M, block(1.6, 0.5, b.d, 0.08), face + 0.1, b.top - 0.3, b.z);
 }
 function house(bag: Bag, b: Box, r: () => number) {
-  const T = MATTER.tomb; if (b.top < 5) { bag.add(MATTER.road, block(b.w, b.h, b.d, 0.1), b.x, b.top - b.h / 2, b.z); return; }
+  const T = MATTER.climb; if (b.top < 5) { bag.add(MATTER.road, block(b.w, b.h, b.d, 0.1), b.x, b.top - b.h / 2, b.z); return; }
   bag.add(T, block(b.w, b.h, b.d, 0.12), b.x, b.top - b.h / 2, b.z);
   for (const [y, k, t] of [[b.top - 0.4, 0.7, 0.8], [b.top - 1.3, 0.35, 0.5], [b.top - 7.6, 0.4, 0.45], [2.9, 0.35, 0.8]]) if (y > b.top - b.h) bag.add(T, block(b.w + k, t, b.d + k, 0.1), b.x, y, b.z);
-  sides(b, 3.8, 0.6, (px, pz, onX, i) => { const foot = b.top - b.h; bag.add(T, block(onX ? 0.5 : 0.9, b.h - 1.5, onX ? 0.9 : 0.5, 0.1), px, foot + (b.h - 1.5) / 2, pz); if (!i || b.d < 1) return; const ox = onX ? 0 : -1.9, oz = onX ? -1.9 : 0; for (const y of [foot + 4.6, b.top - 4.6]) if (y > foot + 2 && r() < 0.7) bag.add(r() < 0.28 ? EMBER : VOID, block(onX ? 0.06 : 1.1, 2.3, onX ? 1.1 : 0.06, 0.01), px + ox, y, pz + oz, 0, false); });
+  sides(b, 3.8, 0.6, (px, pz, onX, i) => { const foot = b.top - b.h; bag.add(T, block(onX ? 0.5 : 0.9, b.h - 1.5, onX ? 0.9 : 0.5, 0.1), px, foot + (b.h - 1.5) / 2, pz); if (!i || b.d < 1) return; const ox = onX ? 0 : -1.9, oz = onX ? -1.9 : 0; for (const y of [foot + 4.6, b.top - 4.6]) if (y > foot + 2 && r() < 0.7) { bag.add(VOID, block(onX ? 0.06 : 0.9, 2.3, onX ? 0.9 : 0.06, 0.01), px + ox, y, pz + oz, 0, false); for (const e of [-1, 1]) bag.add(MATTER.slab, block(onX ? 0.4 : 0.26, 2.5, onX ? 0.26 : 0.4, 0.05), px + ox + (onX ? 0 : e * 0.56), y, pz + oz + (onX ? e * 0.56 : 0)); bag.add(MATTER.slab, block(onX ? 0.5 : 1.6, 0.34, onX ? 1.6 : 0.5, 0.06), px + ox, y + 1.35, pz + oz); } });
 }
 /** The lids that travel, each its own tomb. Built where it stands highest, so its pier always reaches the fire. */
 export function lids(): Object3D {
@@ -118,11 +120,11 @@ export function city(): Object3D {
     const b = boxOf(s), r = rng(i * 131 + 7), look = LOOK.get(s.id);
     switch (look) {
       case 'lid': if (b.h < 3) { bag.add(MATTER.slab, block(b.w, b.h, b.d, 0.1), b.x, b.top - b.h / 2, b.z); rim(bag, b, 0.2); for (const e of [-1, 1]) if (b.d > 10) bag.add(MATTER.tomb, block(b.w + 0.5, 0.5, 0.6, 0.08), b.x, b.top - b.h - 0.2, b.z + e * b.d * 0.3); } else tomb(bag, b, r); break;
-      case 'stack': niches(bag, b, r, b.w > 15 ? 0 : 0.07); break;
+      case 'stack': rampart(bag, b, r); break;
       case 'unseen': break;
       case 'plinth': bag.add(MATTER.slab, block(b.w, b.h, b.d, 0.15), b.x, b.top - b.h / 2, b.z); bag.add(MATTER.slab, block(b.w + 0.4, 0.4, b.d + 0.4, 0.1), b.x, b.top - b.h + 0.3, b.z); break;
-      case 'tomb': if (s.climb) { niches(bag, { ...b, top: b.top - 0.4, h: b.h - 0.4 }, r); bag.add(MATTER.road, block(b.w + 0.3, 0.4, b.d + 0.3, 0.08), b.x, b.top - 0.2, b.z); rim(bag, b); } else chest(bag, b); break;
-      case 'grave': chest(bag, b); break;
+      case 'tomb': if (s.climb) { rampart(bag, { ...b, top: b.top - 0.4, h: b.h - 0.4 }, r); bag.add(MATTER.road, block(b.w + 0.3, 0.4, b.d + 0.3, 0.08), b.x, b.top - 0.2, b.z); rim(bag, b); } else chest(bag, b, r); break;
+      case 'grave': chest(bag, b, r); break;
       case 'great': great(bag, b); break;
       case 'iron': iron(bag, b, r); break;
       case 'house': house(bag, b, r); break;
@@ -145,21 +147,4 @@ function great(bag: Bag, b: Box) {
   for (const o of span(b.w - 1.4, 1.95)) { bag.add(T, block(0.42, b.h - 1, 0.4, 0.08), b.x + o, y0 + b.h / 2, b.z + b.d / 2 + 0.1); if (o < b.w / 2 - 1) { bag.add(VOID, block(1.2, 2.5, 0.05, 0.01), b.x + o + 0.97, y0 + 2, b.z + b.d / 2 + 0.01, 0, false); bag.add(EMBER, block(0.16, 1.7, 0.05, 0.01), b.x + o + 0.97, y0 + 1.8, b.z + b.d / 2 + 0.03, 0, false); } }
   // The raised lid behind him, carved with a ring like a dead sun.
   for (const s of [-1, 1]) bag.add(MATTER.iron, block(0.7, 19, 0.7, 0.1), b.x + s * (b.w / 2 - 0.6), y0 + 9.5, -303.35);
-}
-/** The necropolis beyond the road: "the sepulchres make all the place uneven" (9.115). */
-export function field(): Object3D {
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, rz = 0, rx = 0) => new BoxGeometry(w, h, d).deleteAttribute('uv').applyMatrix4(new Matrix4().makeRotationZ(rz).multiply(new Matrix4().makeRotationX(rx)).setPosition(x, y, z));
-  // Four ways a lid can stand open: heaved up on one side, slid half off, thrown down against the wall, or upright like a headstone.
-  const LIDS = [box(2.3, 0.3, 4.3, -0.5, 2.35, 0, 0.42), box(2.3, 0.3, 4.3, 0.9, 1.9, 0.5, -0.1), box(0.3, 2.3, 4.3, 1.45, 0.95, 0, 0.35), box(2.3, 4.2, 0.32, 0, 2.6, -2, 0, -0.12)];
-  const body = [box(2, 1.7, 0.3, 0, 0.85, 1.85), box(2, 1.7, 0.3, 0, 0.85, -1.85), box(0.3, 1.7, 4, 0.85, 0.85, 0), box(0.3, 1.7, 4, -0.85, 0.85, 0), box(2.4, 0.3, 4.4, 0, 0.15, 0), box(1.5, 14, 3, 0, -7, 0)];
-  const fire: BufferGeometry[] = [box(1.5, 0.1, 3.5, 0, 1.25, 0), box(2.03, 0.8, 0.14, 0, 0.9, 0.9), box(2.03, 0.8, 0.14, 0, 0.9, -0.9)];
-  const r = rng(77), spots: Matrix4[] = [], o = new Object3D();
-  for (let i = 0; i < 5200 && spots.length < 1300; i++) {
-    const x = -330 + r() * 420, z = -430 + r() * 460; if (x > 3 && z > -140) continue; if (x < -222 && z < -225 && z > -330) continue;
-    let near = 1e9; for (const s of PLAN.solids) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - s.c.x) - s.h.x), Math.max(0, Math.abs(z - s.c.z) - s.h.z)));
-    if (near < 4) continue; const k = 1 + r() * 1.7 + Math.min(1, near / 80) * 1.6;
-    o.position.set(x, near < 15 ? FIRE_Y + 0.5 + r() * 2.5 : FIRE_Y + 1 + r() * Math.min(9, near * 0.16), z); o.rotation.set((r() - 0.5) * 0.12, Math.round(r() * 3) * Math.PI / 2 + (r() - 0.5) * 0.35, (r() - 0.5) * 0.12); o.scale.setScalar(k); o.updateMatrix(); spots.push(o.matrix.clone());
-  }
-  const g = new Group(); const lay = (geo: BufferGeometry, m: Material, at: Matrix4[]) => { const q = new InstancedMesh(geo, m, at.length); at.forEach((s, i) => q.setMatrixAt(i, s)); q.frustumCulled = false; g.add(q); };
-  lay(mergeGeometries(body), MATTER.dead, spots); lay(mergeGeometries(fire), EMBER, spots); LIDS.forEach((l, i) => lay(l, MATTER.dead, spots.filter((_, j) => j % 4 === i))); return g;
 }
