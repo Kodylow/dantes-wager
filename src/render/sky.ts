@@ -34,7 +34,7 @@ export class Sky {
   }
   /** The cliffs in lumps, each left out when the camera looks elsewhere. Their shader carries them along with the eye, so where they stand has to be told before each picture. */
   private lots(m: Mesh) {
-    const parts = split(m, 5500, 60), at = parts.map(q => q.geometry.boundingSphere!.center.clone()), eye = new Vector3(); if (!parts.length) return; for (const q of parts) q.frustumCulled = true;
+    const parts = split(m, 22000, 60), at = parts.map(q => q.geometry.boundingSphere!.center.clone()), eye = new Vector3(); if (!parts.length) return; for (const q of parts) q.frustumCulled = true;
     this.scene.onBeforeRender = (_r, _s, c) => { if (!(c as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) return; eye.setFromMatrixPosition(c.matrixWorld).multiplyScalar(FOLLOW); parts.forEach((q, i) => q.geometry.boundingSphere!.center.copy(at[i]).add(eye)); };
   }
   dispose() { this.scene.onBeforeRender = () => {}; for (const q of this.meshes[0].children) (q as Mesh).geometry.dispose(); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as MeshBasicNodeMaterial).dispose(); } }
