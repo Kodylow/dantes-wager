@@ -88,3 +88,12 @@ export function shade(): Object3D {
   const hood = facet(warp(new SphereGeometry(0.25, 16, 14), p => { p.y *= 1.18; if (p.z > 0.05) p.z = 0.05 + (p.z - 0.05) * 0.35; }));
   return solid(join([cloak, put(hood, 0, 1.62, 0.2, 0, 0.35)]), PALE());
 }
+/** Popes and cardinals (7.46-48): three worn cloaks, each under what is left of a tall or a broad hat. */
+export function clerks(): Object3D {
+  const g: BufferGeometry[] = []; [[-0.1, -1.5, 0.2], [0.25, 0, -0.1], [-0.05, 1.45, 0.3]].forEach(([x, z, lean], i) => {
+    const cloak = facet(warp(new CylinderGeometry(0.2, 0.62, 1.5, 22, 12, true), p => { const y = p.y / 1.5 + 0.5, a = Math.atan2(p.z, p.x), k = 1 + 0.1 * Math.sin(a * 6 + y * 2 + i) * (1 - y); p.x *= k * 1.12; p.z *= k; p.y += 0.75; }));
+    const head = facet(warp(new SphereGeometry(0.24, 14, 12), p => { p.y *= 1.15; p.y += 1.62; })), hat = i === 1 ? [put(new ConeGeometry(0.27, 0.62, 10, 3), 0, 2.05, 0)] : [put(new CylinderGeometry(0.62, 0.66, 0.05, 20), 0, 1.8, 0, 0, 0.08), put(new CylinderGeometry(0.2, 0.25, 0.2, 12), 0, 1.9, 0)];
+    for (const o of [cloak, head, ...hat]) g.push(put(o, x, 0, z, lean));
+  });
+  return solid(join(g), PALE());
+}

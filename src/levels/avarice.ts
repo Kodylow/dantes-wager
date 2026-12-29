@@ -69,18 +69,31 @@ for (let i = 0; i < 4; i++) k.slab(0, 0, 0, 2 * BOWL.floor, 2 * BOWL.floor * Mat
 // The spoke beside the landing stands taller than the rest, so the way out is the long way round, or over the hub.
 // The others are cut through where the two weights roll: one keeps the west half, one the east, and they meet at the far side.
 arc(k, 21, 22.5, 9, 1.6, 33.6, 9, { skin: 'masonry' });
-for (let i = 1; i < 8; i++) for (const [r, d] of [[13, 8], [29.6, 5]]) arc(k, r, 22.5 + i * 45, 1, 0.8, d, 1, { skin: 'masonry' });
+for (let i = 1; i < 8; i++) for (const [r, d] of [[13, 8], [29.6, 5]]) if (i > 1 || r < 20) arc(k, r, 22.5 + i * 45, 1, 0.8, d, 1, { skin: 'masonry' });
 for (let i = 0; i < 2; i++) k.slab(0, 5, 0, 9, 9, 5, { yaw: i * 45 * D, climb: true, skin: 'masonry' });
 const LAP = 13;                                                                                    // seconds out, and as many back
 roller(k, 22, 334, 190, 0, 4, { speed: 144 * D * 22 / LAP, id: 'miser' }); roller(k, 22, 42, 170, 0, 4, { speed: 128 * D * 22 / LAP, id: 'waster' });
+// The foot of the lit tower is walled up twice over, and no hand here can break it. Two weights stand wedged above the
+// slope of the floor. Let both go, in either order, and each takes one wall with it.
+arc(k, 31, 32, 9, 9.4, 1.2, 9, { skin: 'iron', id: 'seal-a' }); arc(k, 32.3, 32, 8.6, 9.4, 1.2, 8.6, { skin: 'marble', id: 'seal-b' });
+for (const s of [-1, 1]) arc(k, 34, 32 + s * 9.4, 6.3, 1.2, 7.4, 22.3, { skin: 'masonry' });
+const free = (id: string, r: number, a: number, path: V3[], speed: number) => { const p = polar(r, a); k.mover(k.slab(p.x, 3.6, p.z, 3.3, 3.3, 3.6, { yaw: a * D, skin: 'weight', hidden: true, id: `${id}-stone` }), path, { id, mode: 'once', speed, off: true, ease: false, hit: { damage: 45, knock: 10 } }); };
+const runs = { rim: 8, hub: 7 }, rimPath = course(29.6, 95, 39), hubPath = [at(0, 0, 0), at(polar(29, 28).x - polar(9.4, 48).x, 0, polar(29, 28).z - polar(9.4, 48).z)];
+{ const e = polar(28.6, 36), o = polar(29.6, 95); rimPath.push(at(e.x - o.x, 0, e.z - o.z)); }
+free('ram-rim', 29.6, 95, rimPath, runs.rim); free('ram-hub', 9.4, 48, hubPath, runs.hub);
+const long = (p: V3[]) => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.z - p[i].z), 0);
+for (const [id, z, seal, secs] of [['ram-rim', around(29.6, 104, 0, 5), 'seal-a', long(rimPath) / runs.rim], ['ram-hub', zone(polar(3.4, 48).x, 6, polar(3.4, 48).z, 5, 3, 5), 'seal-b', long(hubPath) / runs.hub]] as const) triggers.push(
+  { id: `wedge-${id}`, zone: z, interact: 'Knock out the wedge', actions: [{ do: 'switch', id, on: true }] },
+  { id: `burst-${id}`, after: `wedge-${id}`, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: seal, on: false }, { do: 'checkpoint' }] });
+triggers.push({ id: 'walled', zone: around(29, 32, 0, 11), actions: [{ do: 'hint', text: 'Walled up twice over. Something on this floor is heavier than it' }] });
 for (const [r, a] of [[12, -14], [11, 10]]) foe('spent', 'umbra', polar(r, a), Math.PI, { dormant: true });
 foe('watch', 'umbra', polar(14, 172), 0.6, { patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6);
 foe('gleaner', 'hound', polar(28, 88), 2.5); foe('gleaner', 'hound', polar(14, 84), 1);
-checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Climb out by the lit tower in the east' });
+checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Break into the lit tower in the east' });
 k.go('fight', -3, 0, 14); goArc(k, 'run', 15, 327, 0);
 triggers.push({ id: 'lap', zone: around(15, 327, 0, 9), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A weight goes out, strikes, and comes back. Stand off its road' }] });
 for (const a of [305, 260, 215]) goArc(k, 'run', 27, a, 0);
-goArc(k, 'fight', 28, 184, 0); checkpoint(around(28, 184, 0, 9)); goArc(k, 'run', 28, 135, 0); goArc(k, 'fight', 28, 92, 0); goArc(k, 'run', 30.5, 50, 0); goArc(k, 'run', 30, 33, 0);
+goArc(k, 'fight', 28, 184, 0); checkpoint(around(28, 184, 0, 9)); goArc(k, 'run', 28, 135, 0); goArc(k, 'fight', 25, 100, 0); goArc(k, 'interact', 29.6, 104, 0); goArc(k, 'run', 14, 100, 0); goArc(k, 'climb', 3.5, 90, 5); goArc(k, 'interact', 3.4, 48, 5); k.wait(polar(3.4, 48).x, 5, polar(3.4, 48).z, 'burst-ram-hub'); goArc(k, 'run', 14, 46, 0); goArc(k, 'run', 27, 42, 0); goArc(k, 'run', 30, 33, 0);
 // Up the east side, over the moat where the lowest crowds roll.
 arc(k, 34.5, 32, 6.5, 6, 5, 22, { climb: true, skin: 'masonry' }); goArc(k, 'climb', 34.5, 32, 6.5);
 arc(k, 37.5, 42, 7, 4, 4, 23); goArc(k, 'run', 37.5, 42, 7);
@@ -206,19 +219,25 @@ triggers.push(
 // --- 10. The other bank: a spring that boils, and a path uncouth beside it (7.100-108). ----------------------------
 k.go('run', 0, 76, -100);
 k.slab(0, 73, -109, 14, 10, 30); k.go('run', 3, 73, -108);
-for (const [x, y, z, w, d] of [[4, 69, -118, 5, 5], [-1, 64.5, -125, 5, 4], [-3, 60, -132, 4, 4], [2, 55.5, -138, 6, 5], [-1, 51.4, -144, 5, 4]]) { k.slab(x, y, z, w, d, 40, { climb: true }); k.go('run', x, y, z); }
+for (const [x, y, z, w, d] of [[4, 69, -118, 5, 5], [-1, 64.5, -125, 5, 4], [-3, 60, -132, 4, 4], [2, 55.4, -138, 6, 5], [-1, 50.9, -144, 5, 4]]) { k.slab(x, y, z, w, d, 40, { climb: true }); k.go('run', x, y, z); }
 // Fortune's own wheel (7.67-96). Nothing here fights you. You are lifted, you are set down, and it goes on turning.
-export const WHEEL = { z: -170, y: 36, r: 16, cars: 8 };
-k.slab(0, 47.3, -151.3, 9, 8.4, 1.4); k.go('run', 0, 47.3, -152.5);
-const spin = (i: number) => { const a = i * Math.PI / 4; return at(0, WHEEL.y + WHEEL.r * Math.sin(a), WHEEL.z + WHEEL.r * Math.cos(a)); }, seat = spin(0);
-const turn = Array.from({ length: 8 }, (_, i) => { const p = spin(i); return at(0, p.y - seat.y, p.z - seat.z); });
-const cars = Array.from({ length: WHEEL.cars }, (_, i) => k.mover(k.slab(0, seat.y, seat.z, 6, 4, 0.7, { skin: 'marble' }), turn, { mode: 'loop', speed: 5, pause: 2, ease: true, phase: i * (2 + 2 * WHEEL.r * Math.sin(Math.PI / 8) / 5) }));
+export const WHEEL = { x: 0, z: -170, y: 36, r: 16, cars: 8, w: 6 }, HIGH = { x: 9.5, z: -170, y: 62, r: 12, cars: 8, w: 5 };
+k.slab(0, 46.55, -151.3, 9, 8.4, 1.4); k.go('run', 0, 46.55, -154.3, 0.6);
+const STEP = 2 * WHEEL.r * Math.sin(Math.PI / 8) / 5, REST = 2;                                     // both wheels move and stop together
+const turning = (W: typeof WHEEL, id: string) => {
+  const spin = (i: number) => { const a = i * Math.PI / 4; return at(W.x, W.y + W.r * Math.sin(a), W.z + W.r * Math.cos(a)); }, seat = spin(0), path = Array.from({ length: 8 }, (_, i) => { const p = spin(i); return at(0, p.y - seat.y, p.z - seat.z); });
+  return Array.from({ length: W.cars }, (_, i) => k.mover(k.slab(seat.x, seat.y, seat.z, W.w, 4, 0.7, { skin: 'marble' }), path, { id: `${id}${i}`, mode: 'loop', speed: 2 * W.r * Math.sin(Math.PI / 8) / STEP, pause: REST, ease: true, phase: i * (REST + STEP) }));
+};
+const cars = turning(WHEEL, 'seat'); turning(HIGH, 'high');
+// From the top of the first wheel a second can be reached, and at the top of that, those who had most to answer for (7.46-48).
+export const CLERKS = at(17, 73.6, -170); k.slab(CLERKS.x, CLERKS.y, CLERKS.z, 3.8, 7, 1.6);
+triggers.push({ id: 'clerks', zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z, 3.8, 4, 6), interact: 'Look under the hats', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-clerks' }] });
 k.ride(cars[0], 5, 1.6);
 for (const x of [-20.5, 20.5]) k.slab(x, 100, -172, 3, 132, 100, { skin: 'none' });
 const SHORE = at(0, 20, -190); k.slab(0, 20, -204.3, 40, 40, 6, { skin: 'earth' }); k.go('run', SHORE.x, SHORE.y, SHORE.z);
 k.go('interact', 0, 20, -214);
 triggers.push(
-  { id: 'wheel', zone: zone(0, 48.5, -150, 9, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the wheel carry you down' }] },
+  { id: 'wheel', zone: zone(0, 47.8, -150, 9, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the wheel carry you down' }] },
   { id: 'shore', zone: zone(0, 21, -192, 40, 5, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Follow the dark water' }] },
   { id: 'exit', zone: zone(0, 21, -214, 12, 5, 6), after: 'avarice-fortune', interact: 'Go down to the marsh', actions: [{ do: 'next', level: 'styx' }] },
 );
@@ -234,16 +253,16 @@ triggers.push({ id: 'secret', zone: zone(SECRET.x, 78, 64.4, 5, 4, 5), interact:
 
 // The bowl, the cliffs and the floor under them are drawn by props; these boxes keep only their collision.
 for (const s of k.solids) if (s.skin === 'none') { s.skin = 'rock'; s.hidden = true; }
-export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.solid === s.id)).map(s => ({ ...s }));
+export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.solid === s.id) && !s.id.startsWith('seal')).map(s => ({ ...s }));
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
 k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
-k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.2, 29).x, 6.5, polar(36.2, 29).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z);
+k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.2, 29).x, 6.5, polar(36.2, 29).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 0.6, CLERKS.y, CLERKS.z + 2.9); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
 
 export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
 export default level(k, {
   id: 'avarice', title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
   mood: { sky: 0x3a2410, fog: 0x3a2410, fogDensity: 0.0062, key: 0xffe2b0, keyDir: at(0.55, 0.72, -0.42), ambient: 0x8f8372, accent: 0x7d4a1a, weather: 'ash' },
-  leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }],
+  leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.4), to: at(9, 20, -191) }],
   enemies, triggers, strikes,
 });
