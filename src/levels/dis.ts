@@ -156,7 +156,7 @@ const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9
 const S = Math.SQRT1_2;
 const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },
   gusts: [{ zone: zone(0, 6, 262, 84, 14, 146), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
-  turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, seconds: 7.5, dist: 52 }, end: SHELF };
+  turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, hold: true, seconds: 7.5, dist: 52 }, end: SHELF };
 
 turned.actions.unshift(...later.map(id => ({ do: 'switch' as const, id, on: true })));
 k.prop('dis.world', 0, 0, 0);

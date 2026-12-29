@@ -18,4 +18,9 @@ describe('dis', () => {
   });
   it('has lee from the wind along the whole lake', () => { const s = new GuardedSim(dis, 1); let run = 0, worst = 0; const g = s.guardians.all[0] as unknown as { spec: { gusts: { zone: { c: { z: number }; h: { z: number } } }[] } }; expect(g.spec.gusts.length).toBe(3);
     for (const r of dis.route.filter(p => p.p.z > 200)) { const lee = dis.solids.some(q => q.c.y + q.h.y > r.p.y + 1 && q.c.y - q.h.y < r.p.y + 1 && Math.abs(q.c.x - r.p.x) < q.h.x && r.p.z - q.c.z > 0 && r.p.z - q.c.z < 5 + q.h.z); if (lee) run = r.p.z; else worst = Math.max(worst, (run || 344) - r.p.z); } expect(worst).toBeLessThan(36); });
+  it('bars the way past the centre until he has turned, and keeps the cave from catching anyone on the way down', () => {
+    const s = new GuardedSim(dis, 1), turned = dis.triggers.find(t => t.id === 'turned')!; expect(turned.after).toBe('lucifer.turned');
+    expect(s.world.ray({ x: 3, y: CENTRE + 2, z: 31 }, { x: 11, y: CENTRE + 2, z: 31 })).toBeLessThan(1); expect(s.world.ground(-50, 0, -40)).toBeNull();
+    for (const a of turned.actions) if (a.do === 'switch') expect(a.on).toBe(a.id !== 'bar');
+  });
 });
