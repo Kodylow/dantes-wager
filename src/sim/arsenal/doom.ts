@@ -3,6 +3,7 @@ import type { Enemy, Sim } from '../sim.ts';
 import type { Source } from './types.ts';
 import { angDiff, clamp, DT, fwd, hdist, v, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
+import { MEET, Meets } from './meet.ts';
 
 /** The great answers: God's own wrath, asked for once and falling on everyone at once. What is nearest to his hand decides which. */
 export type DoomKind = 'wind' | 'fire' | 'water' | 'earth' | 'ice';
@@ -33,13 +34,16 @@ interface Thrown { x: number; z: number; t: number }
 
 export class Dooms {
   readonly live: Doom[] = []; private s: Sim; private next = 1; private air = new Map<string, Thrown>();
-  constructor(s: Sim) { this.s = s; }
+  /** What the wind has become where it crossed fire or water. */ readonly meets: Meets; private last: { kind: DoomKind; at: number } | null = null;
+  constructor(s: Sim) { this.s = s; this.meets = new Meets(s, { hurl: (...a) => this.hurl(...a), steer: (id, x, z) => { const a = this.air.get(id); if (!a) return false; a.t = 0; a.x = x; a.z = z; return true; }, foes: met => this.foes(met) }); }
   get busy() { return this.live.some(d => !d.over); }
-  reset() { this.live.length = 0; this.air.clear(); }
+  reset() { this.live.length = 0; this.air.clear(); this.meets.reset(); this.last = null; }
   /** Which one would answer now. */
   kind(): DoomKind | null {
     const s = this.s, P = s.player, H = P.hand, g = s.level.gifts?.wrath; if (g === false) return null;
     if (P.state === 'air') return 'earth'; if (H?.element === 'foe') return 'ice'; if (H && H.element !== 'arrow' && H.element !== 'light') return H.element as DoomKind;
+    // After fire, or the sea, comes the wind: it takes up what they left.
+    if (this.last && (this.last.kind === 'fire' || this.last.kind === 'water') && s.time - this.last.at < MEET.within) return 'wind';
     const near = s.matter.reach(P.p, s.gaze, DOOM.far, undefined, 'hero').find(o => o.amount > 0.3); return near ? near.kind === 'steam' ? 'water' : near.kind : g ?? 'wind';
   }
   private foes(met: string[] = []) { return this.s.fight.live().filter(e => e.state !== 'held' && !met.includes(e.id)); }
@@ -52,7 +56,7 @@ export class Dooms {
     const d: Doom = { id: this.next++, kind, from: { ...p }, at: { ...p }, yaw, t: 0, len, r: 0, met: [], over: false, foe: null, left: 0, phase: 0 };
     if (kind === 'earth') d.at = this.middle(p, yaw);
     if (kind === 'ice') { const e = s.fight.foe(foe) ?? this.chosen(p, yaw); if (e) { d.foe = e.id; e.act = null; e.state = 'held'; e.push.x = e.push.z = 0; d.at = { ...e.p }; s.arsenal.cling(e.id, 'ice', 1); } }
-    if (kind === 'wind') s.matter.gust(p, yaw, 3, 'hero'); this.live.push(d); this.tell(d, 'let');
+    this.live.push(d); this.last = { kind, at: s.time }; if (kind === 'wind') { this.meets.scent(d); s.matter.gust(p, yaw, 3, 'hero'); } this.tell(d, 'let');
   }
   /** The ground breaks where most of them stand, not under his own feet. */
   private middle(p: V3, yaw: number): V3 {
@@ -74,7 +78,7 @@ export class Dooms {
     }
   }
   step() {
-    for (const d of this.live) { d.t += DT; if (!d.over) this[d.kind](d, fwd(d.yaw)); } for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i].over && (this.live[i].left += DT) > 2.5) this.live.splice(i, 1); this.flying();
+    for (const d of this.live) { d.t += DT; if (!d.over) this[d.kind](d, fwd(d.yaw)); } for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i].over && (this.live[i].left += DT) > 2.5) this.live.splice(i, 1); this.meets.step(); this.flying();
   }
   private end(d: Doom) { d.over = true; d.left = 0; this.tell(d, 'end'); }
   /** Sets its front `m` metres on, on whatever floor is there. */
@@ -87,8 +91,9 @@ export class Dooms {
     const W = DOOM.wind; this.front(d, f, Math.min(W.len, 2 + d.t * W.speed));
     for (const e of this.foes(d.met)) {
       const x = e.p.x - d.from.x, z = e.p.z - d.from.z, l = Math.hypot(x, z); if (l > d.r || Math.abs(e.p.y - d.from.y) > 4 || l > 1.6 && Math.abs(angDiff(yawOf(x, z), d.yaw)) > W.arc || !this.seen(d.from, e)) continue;
-      d.met.push(e.id); const k = W.out * (1 - 0.4 * l / W.len), q = l > 0.4 ? { x: x / l * 0.5 + f.x * 0.5, z: z / l * 0.5 + f.z * 0.5 } : f; this.hurl(e, W.dmg, q.x * k, W.up + this.s.rand() * 3, q.z * k, this.s.rand() < 0.4);
+      d.met.push(e.id); const k = W.out * (1 - 0.4 * l / W.len), q = l > 0.4 ? { x: x / l * 0.5 + f.x * 0.5, z: z / l * 0.5 + f.z * 0.5 } : f; const c = this.meets.into(d, e), wet = this.meets.wet(e); if (wet && !c) this.hurl(e, Math.min(W.dmg, e.hp - 1), q.x * k * 0.55, W.up + 1.5 + this.s.rand() * 2, q.z * k * 0.55); /* heavy with water: not so far, and into the lightning */ else if (c) this.hurl(e, Math.min(W.dmg, e.hp - 1), c.x, W.up, c.z); else this.hurl(e, W.dmg, q.x * k, W.up + this.s.rand() * 3, q.z * k, this.s.rand() < 0.4); this.meets.pass(d, e);
     }
+    this.meets.pass(d, null);
     if (d.t >= W.secs) this.end(d);
   }
   /** A wall of it goes through them and leaves the floor burning. */
@@ -102,6 +107,8 @@ export class Dooms {
   private water(d: Doom, f: { x: number; z: number }) {
     const s = this.s, W = DOOM.water, m = 1 + d.t * W.speed; this.front(d, f, Math.min(d.len, m));
     for (const e of this.foes(d.met)) { const { on, off } = this.lane(d, f, e); if (on > d.r + 0.8 || on < d.r - 2.4 || Math.abs(off) > W.half || Math.abs(e.p.y - d.at.y) > 3 || !this.seen(d.from, e)) continue; d.met.push(e.id); this.hurl(e, W.dmg, f.x * W.speed, 3, f.z * W.speed); s.arsenal.cling(e.id, 'water', 1); }
+    // Its spray reaches further than it does: whoever stands beside it, or past where it breaks, is wet through.
+    for (const e of this.foes(d.met)) { const { on, off } = this.lane(d, f, e); if (Math.abs(on - d.r) < 4.5 && Math.abs(off) < W.half + 6 && Math.abs(e.p.y - d.at.y) < 3 && !s.arsenal.ails.get(e.id)?.has('soaked') && this.seen(d.from, e)) s.arsenal.cling(e.id, 'water', 1); }
     // Whoever is in it stays in it, turning over, until it breaks.
     for (const id of d.met) { const e = s.enemies.find(q => q.id === id), a = this.air.get(id); if (!e || !a || e.state !== 'launch' && e.state !== 'dead') continue; const g = s.world.ground(e.p.x, e.p.z, e.p.y + 0.6, 0.1); if (!g || g.y < e.p.y - 3) continue; const { on } = this.lane(d, f, e), k = e.spawn.kind === 'brute' ? 0.7 : 1; a.t = 0; a.x = f.x * W.speed * k * clamp(1 + (d.r - 0.5 - on) * 0.25, 0.6, 1.5); a.z = f.z * W.speed * k * clamp(1 + (d.r - 0.5 - on) * 0.25, 0.6, 1.5); e.vy = (g.y + W.ride + 0.35 * Math.sin(d.t * 7 + e.spawn.p.x) - e.p.y) * 7; }
     s.ground.douse(d.at, 3); for (const b of s.matter.bodies) if (b.kind === 'fire' && b.at !== 'held') { const x = b.p.x - d.from.x, z = b.p.z - d.from.z, on = x * f.x + z * f.z; if (Math.abs(on - d.r) < 1.5 && Math.abs(x * f.z - z * f.x) < W.half) b.m = 0; }

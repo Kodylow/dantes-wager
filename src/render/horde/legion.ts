@@ -185,7 +185,8 @@ export class Legion {
   private look(o: One, shard: Shard): Look { const L = this.L, p = o.root.position, a = this.sim.arsenal.ails.get(o.e.id); L.x = p.x; L.y = p.y - o.dip; L.z = p.z; L.size = o.size; L.yaw = o.root.rotation.y; L.a = o.now; L.b = o.was; L.mix = o.over > 0 ? o.fade / o.over : 0; L.mix = L.mix * L.mix * (3 - 2 * L.mix); L.shard = shard; L.wet = o.wet; L.seed = o.seed; L.flash = o.flash; if (a?.has('burning')) o.tilt = Math.min(1, o.tilt + 0.02); L.char = o.tilt; L.frost = a?.has('frozen') ? 1 : 0; L.gone = 0; L.hx = o.hx; L.hy = o.hy; L.hz = o.hz; L.run = o.run; return L; }
   /** When something great goes through them, the dead are thrown with the living. */
   private great(dt: number) {
-    const W = this.wreck!; for (const d of this.sim.rites.dooms.live) { const x = -Math.sin(d.yaw), z = -Math.cos(d.yaw);
+    const W = this.wreck!; for (const m of this.sim.rites.dooms.meets.live) if (!m.over && m.kind === 'whirl') { const k = Math.min(1, dt * 5); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + m.t, c = Math.cos(a), s = Math.sin(a); W.shove({ x: m.p.x + c * 2, y: m.p.y + 0.6 + (i & 1) * 2.2, z: m.p.z + s * 2 }, 2.6, { x: (-s * 11 - c * 5) * k, y: 0, z: (c * 11 - s * 5) * k }, 9 * k); } }
+    for (const d of this.sim.rites.dooms.live) { const x = -Math.sin(d.yaw), z = -Math.cos(d.yaw);
       if (d.kind === 'earth' || d.kind === 'ice') { const n = d.id * 8 + d.phase; if (d.phase > 0 && !this.pushed.has(n)) { this.pushed.add(n); W.shove(d.at, d.kind === 'earth' ? 8.5 : 5.5, { x: 0, y: 0, z: 0 }, d.kind === 'earth' ? 7 : 5); } continue; }
       if (d.over) continue; const v = d.kind === 'wind' ? 16 : d.kind === 'water' ? 11 : 6, k = Math.min(1, dt * 5); for (const side of d.kind === 'wind' ? [-0.6, 0, 0.6] : [-0.4, 0, 0.4]) W.shove({ x: d.from.x + (x + z * side) * d.r, y: d.from.y + 0.4, z: d.from.z + (z - x * side) * d.r }, 3.2, { x: x * v * k, y: 0, z: z * v * k }, (d.kind === 'wind' ? 6 : 3) * k); }
   }

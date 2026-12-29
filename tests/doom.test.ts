@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arena } from '../tools/combat.ts';
-import { DOOM, DOOMS, type DoomKind } from '../src/sim/arsenal/index.ts';
+import { DOOM, DOOMS, MEET, MEETS, type DoomKind } from '../src/sim/arsenal/index.ts';
 import { ASHEN, at, Kit, level } from '../src/levels/kit.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { hdist, v } from '../src/sim/math.ts';
@@ -48,4 +48,26 @@ describe('the wrath of God', () => {
   it('the frozen one is thrown through the others', () => { const s = crowd('ice', 12), e = s.enemies[2], z = e.p.z; let far = 0; run(s, 3, { judge: true }); run(s, 120, {}, () => { far = Math.max(far, hdist(e.p, { ...e.p, z })); }); expect(far).toBeGreaterThan(6); expect(e.state).toBe('dead'); });
   it('a level may have none', () => { const s = crowd(false, 2); expect(s.rites.dooms.kind()).toBeNull(); });
   it('is the same twice', () => { const go = () => { const s = crowd('water'); run(s, 3, { judge: true }); run(s, 120); return s.enemies.map(e => [e.p.x, e.p.y, e.p.z, e.hp]); }; expect(go()).toEqual(go()); });
+
+  // ---- what the wind becomes ----
+  const lifted = (s: Sim) => s.rites.dooms.meets.live.find(m => m.kind === 'whirl'), bolt = (s: Sim) => s.rites.dooms.meets.live.find(m => m.kind === 'bolt');
+  it('what the wind becomes is in the poem too, word for word', () => { for (const k of ['whirl', 'bolt'] as const) { const { ref, line } = MEETS[k].source, [c, n] = ref.split('.').map(Number); expect((poem as unknown as Record<string, string[]>)[c][n - 1]).toBe(line); } });
+  it('wind over fire is a whirlwind of fire: it draws them in, carries them round over his head, and throws them out', () => {
+    const s = crowd('wind'), p = s.player.p, high = new Set<string>(), turned = new Map<string, number>(), was = new Map<string, number>(); for (const e of s.enemies) { e.hp = 36; e.common = true; } s.matter.spawn('fire', 1.5, v(p.x, 0.1, p.z - 7.5)); run(s, 5); const hp = s.enemies.map(e => e.hp); run(s, 3, { judge: true }); let near = 9;
+    const ev = run(s, 720, {}, () => { const m = lifted(s); if (!m || m.over) return; near = Math.min(near, hdist(m.p, p)); for (const e of s.enemies) { if (e.p.y > 2.2) high.add(e.id); const q = m.taken.find(o => o.id === e.id); if (!q) continue; const a = Math.atan2(e.p.x - m.p.x, e.p.z - m.p.z), b = was.get(e.id); if (b !== undefined) turned.set(e.id, (turned.get(e.id) ?? 0) + Math.atan2(Math.sin(a - b), Math.cos(a - b))); was.set(e.id, a); } });
+    expect(ev.filter(e => e.t === 'meet' && e.kind === 'whirl' && e.phase === 'let')).toHaveLength(1); expect(high.size).toBeGreaterThanOrEqual(12); expect([...turned.values()].filter(a => Math.abs(a) > 4).length).toBeGreaterThanOrEqual(8); expect(near).toBeGreaterThan(MEET.whirl.shy - 0.5);
+    expect(s.enemies.filter(e => e.state === 'dead').length).toBeGreaterThanOrEqual(15); expect(s.enemies.filter((e, i) => e.hp < hp[i]).length).toBeGreaterThanOrEqual(18);
+  });
+  it('without fire there is no whirlwind, and without water no lightning', () => { const s = crowd('wind'); run(s, 3, { judge: true }); expect(run(s, 120).some(e => e.t === 'meet')).toBe(false); });
+  it('wind over the wet is lightning: from one to the next through all of them, wherever they fly', () => {
+    const s = crowd('wind'); for (const e of s.enemies) { e.hp = 36; e.common = true; s.arsenal.cling(e.id, 'water', 1); } run(s, 3, { judge: true }); const ev = run(s, 150).filter(e => e.t === 'meet'); expect(ev.filter(e => e.phase === 'strike').length).toBeGreaterThanOrEqual(8);
+    expect(s.enemies.filter(e => e.state === 'dead').length).toBeGreaterThanOrEqual(8);
+  });
+  it('the dry are struck only where they stand against the wet', () => { const s = crowd('wind'); s.enemies.forEach((e, i) => { if (i > 0) { e.p.x += 7; } }); s.arsenal.cling(s.enemies[0].id, 'water', 1); run(s, 3, { judge: true }); run(s, 40); expect((bolt(s)?.leaps ?? []).length).toBeLessThan(4); });
+  it('after fire, and after the sea, the wind answers next', () => { for (const k of ['fire', 'water'] as const) { const s = crowd(k, 6); run(s, 3, { judge: true }); run(s, 60); expect(s.rites.dooms.kind()).toBe('wind'); run(s, Math.ceil(MEET.within * 60)); expect(s.rites.dooms.kind()).not.toBe('wind'); } });
+  it('fire called, then the wind on top of it, makes one', () => { const s = crowd('fire'); s.arsenal.grace.have = 100; run(s, 3, { judge: true }); run(s, 150); const ev = [...run(s, 3, { judge: true }), ...run(s, 120)]; expect(ev.some(e => e.t === 'meet' && e.kind === 'whirl')).toBe(true); });
+  it('a whirlwind goes through no wall and off no edge', () => {
+    const s = crowd('wind'), p = s.player.p; s.world.add({ id: 'screen', c: v(0, 2, p.z - 10), h: v(12, 2, 0.3), yaw: 0, skin: 'rock' } as never); s.matter.spawn('fire', 1.5, v(p.x, 0.1, p.z - 7)); run(s, 5); run(s, 3, { judge: true }); let least = 0; run(s, 900, {}, () => { const m = lifted(s); if (m) least = Math.min(least, m.p.z - p.z); }); expect(least).toBeLessThan(-3); expect(least).toBeGreaterThan(-9.7); expect(lifted(s)).toBeUndefined(); /* and it ends */
+  });
+  it('they are the same twice', () => { const go = () => { const s = crowd('wind'); s.matter.spawn('fire', 1.5, v(s.player.p.x, 0.1, s.player.p.z - 7)); for (const e of s.enemies.slice(0, 6)) s.arsenal.cling(e.id, 'water', 1); run(s, 3, { judge: true }); run(s, 300); return s.enemies.map(e => [e.p.x, e.p.y, e.p.z, e.hp]); }; expect(go()).toEqual(go()); });
 });

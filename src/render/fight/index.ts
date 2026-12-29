@@ -26,6 +26,7 @@ import { Shock } from './shock.ts';
 import { EMBER, HUE, MATTER, PALE, Spray, STEEL, type RGB } from './spray.ts';
 import { Openings, Tells } from './tells.ts';
 import { LAMP } from './lamp.ts';
+import { meetLight } from '../elements/meet.ts';
 import { Touch } from './touch.ts';
 import { Trails, type Paint } from './trails.ts';
 
@@ -233,7 +234,8 @@ export class Fight {
     const c = this.sim.player.p, lx = this.spot.x - c.x, lz = this.spot.z - c.z, ld = Math.hypot(lx, lz); if (ld < 1.5 && !this.close) { const y = this.sim.player.yaw, f = ld > 0.05 ? { x: lx / ld, z: lz / ld } : { x: -Math.sin(y), z: -Math.cos(y) }; this.spot.x = c.x + f.x * 1.5; this.spot.z = c.z + f.z * 1.5; }
     const h = this.hold.lamp, g = this.gone[this.gone.length - 1]; let power = this.glow; if (power < 0.05) power = 0; else this.lamp.position.copy(this.spot), this.lamp.color.copy(this.tone); if (quiet) { this.kindle(power); return; }
     if (h.power > power) { power = h.power; this.lamp.position.set(h.p.x, h.p.y, h.p.z); this.lamp.color.setRGB(h.c[0], h.c[1], h.c[2]).multiplyScalar(1 / Math.max(h.c[0], h.c[1], h.c[2])); }
-    if (g) { const k = 24 * Math.max(0, 1 - g.t / REST); if (k > power) { power = k; this.lamp.position.set(g.p.x, g.p.y + 2.7, g.p.z); this.lamp.color.setRGB(PEACE[0], PEACE[1], PEACE[2]); } } this.kindle(power);
+    if (g) { const k = 24 * Math.max(0, 1 - g.t / REST); if (k > power) { power = k; this.lamp.position.set(g.p.x, g.p.y + 2.7, g.p.z); this.lamp.color.setRGB(PEACE[0], PEACE[1], PEACE[2]); } }
+    const w = this.sim.rites.dooms.meets.live.length ? meetLight(this.sim.rites.dooms.meets.live) : null; if (w && w.power > power) { power = w.power; this.lamp.position.set(w.p.x, w.p.y, w.p.z); this.lamp.color.setRGB(w.c[0], w.c[1], w.c[2]); } this.kindle(power);
   }
   /** The lamp for figures, and the same light for the stone. */
   private kindle(power: number) { this.lamp.intensity = power; LAMP.at.value.copy(this.lamp.position); LAMP.glow.value.copy(this.lamp.color).multiplyScalar(power); }
