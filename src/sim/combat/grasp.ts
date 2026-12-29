@@ -44,7 +44,7 @@ export class Grasp {
     const s = this.s, P = s.player, C = T.hand, look = fwd(s.gaze), before = (q: V3, far: number) => { const x = q.x - P.p.x, z = q.z - P.p.z, d = Math.hypot(x, z) || 1; return d < far && (d < 1.2 || (x * look.x + z * look.z) / d > 0.2); };
     const shot = s.arrows.find(a => !a.returned && hdist(a.p, P.p) < C.arrow && (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) > 0);
     if (shot) { s.arrows = s.arrows.filter(a => a !== shot); s.hitstop = T.stop.evade; P.yaw = yawOf(shot.from.x - P.p.x, shot.from.z - P.p.z); this.hold('arrow', shot.p, { shot }); s.fight.answer(s.enemies.find(e => e.id === shot.shooter), 'catch'); return; }
-    const up = s.fight.live().filter(e => e.state === 'launch' && before(e.p, C.body)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
+    const up = s.fight.live().filter(e => e.state === 'launch' && e.spawn.kind !== 'brute' && before(e.p, C.body)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
     if (up) { up.act = null; up.state = 'held'; up.push.x = up.push.z = 0; up.hurled = 0; P.yaw = yawOf(up.p.x - P.p.x, up.p.z - P.p.z); this.hold('foe', up.p, { foe: up.id }); return; }
     const m = s.source, r = m.reach(P.p, s.gaze), got = r && m.take(P.p, s.gaze); if (!r || !got) { m.fan(P.p, s.gaze); return; }
     P.yaw = yawOf(r.p.x - P.p.x, r.p.z - P.p.z); if (r.flying) s.hitstop = T.stop.evade; this.hold(got.element, r.p, { warm: got.heat, size: got.mass });
@@ -57,7 +57,7 @@ export class Grasp {
   /** A foe in the hand hangs before him. */
   private bear(H: Hand) {
     if (H.element !== 'foe') return; const s = this.s, P = s.player, e = this.victim(H); if (!e) { P.hand = null; return; }
-    const f = fwd(P.yaw), to = v(P.p.x + f.x * 1.7, P.p.y + 0.75, P.p.z + f.z * 1.7), k = 1 - Math.exp(-14 * DT), n = { x: e.p.x + (to.x - e.p.x) * k, y: e.p.y + (to.y - e.p.y) * k, z: e.p.z + (to.z - e.p.z) * k };
+    const f = fwd(P.yaw), to = v(P.p.x + f.x * 0.85, P.p.y + 0.25, P.p.z + f.z * 0.85), k = 1 - Math.exp(-14 * DT), n = { x: e.p.x + (to.x - e.p.x) * k, y: e.p.y + (to.y - e.p.y) * k, z: e.p.z + (to.z - e.p.z) * k };
     if (s.world.ray(v(P.p.x, P.p.y + 1.2, P.p.z), v(n.x, P.p.y + 1.2, n.z)) >= 1) e.p = n; e.yaw = P.yaw + Math.PI;
   }
   /** Whom a throw would meet: the foe fixed on, or the one nearest the middle of the view. */

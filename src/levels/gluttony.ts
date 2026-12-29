@@ -2,6 +2,7 @@ import type {} from '../sim/guardians/types.ts';
 import type { EnemyKind, Mood, Solid, Trigger, V3 } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { G } from './gluttony/plan.ts';
+import { HERE } from './springs.ts';
 
 /**
  * Inferno 6. A feast drowned: long tables, ovens and a granary sunk in filth under rain that never stops.
@@ -211,6 +212,7 @@ k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'glut', slow: 0.34, si
 k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'mire', slow: 0.55 });
 k.mire(zone(0, S.y, (S.near + S.far) / 2, S.half * 2, 0.8, S.near - S.far), { id: 'vanity', slow: 0.62, sink: 0 });  // shallow: only slow
 export default level(k, {
+  springs: HERE.gluttony,
   id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
@@ -245,7 +247,7 @@ export default level(k, {
     { id: 'left', after: 'gluttony-table', chose: { scene: 'gluttony-table', option: 'leave' }, actions: [{ do: 'checkpoint' }] },
     { id: 'weigh', after: 'ate', zone: zone(H.pan.x, H.pan.y + 1, H.pan.z, 3, 2.4, 3), actions: [{ do: 'switch', id: 'pan-sink', on: true }, { do: 'switch', id: 'block-drop-1', on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'The pan goes down. Water would wash the weight out of your legs.' }] },
     { id: 'spout', after: 'ate', zone: zone(H.spout.x, H.spout.y + 1, H.spout.z, 2.8, 2.6, 2.8), interact: 'Stand under the spout', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'hint', text: 'You can run. But what you ate is in you, and the mire knows it.' }] },
-    { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }] },
+    { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }, { do: 'hint', text: 'Hail lies in heaps here. Hold {hand} beside one to take it up. Let go to throw it.' }] },
     { id: 'yard-done', cleared: 'yard2', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'damper', zone: zone(G.damper.x, G.damper.y + 1, G.damper.z, 4, 2.6, 4), interact: 'Open the damper', actions: [{ do: 'switch', id: 'oven-a', on: true }, { do: 'switch', id: 'oven-b', on: true }, ...[0, 1, 2, 3, 4, 5].map(i => ({ do: 'switch' as const, id: `rail-${i}`, on: true })), { do: 'checkpoint' }, { do: 'hint', text: 'The ovens wake, one and then the other. Cross behind the flame.' }, { do: 'objective', text: 'Ride the hooks through the larder' }] },
     { id: 'secret', zone: zone(G.chimney.x, 27, G.chimney.z, 6, 3, 6), actions: [{ do: 'cutscene', id: 'gluttony-shelter' }] },

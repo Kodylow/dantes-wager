@@ -82,7 +82,7 @@ def settle(m, pos, rot):
         for q in ('P', 'PL'): p[q] = p[q] + d
     else: p = path(m)
     if p['n'] != n: return pos, rot, []   # a recording: nothing was drawn for it
-    t = p['t']; near = np.min([np.abs(t - h) for h in m['hit'] or [99]], axis=0); a, z = m.get('free', (99, 99)); tight = np.clip(np.maximum((a - t) / .2 + 1, (t - z) / .15 + 1), 0, 1); keep = 2.5 * np.exp(-(near / .1) ** 2) + .02
+    t = p['t']; near = np.min([np.abs(t - h) for h in m['hit'] or [99]], axis=0); a, z = m.get('free', (99, 99)); tight = np.clip(np.maximum((a - t) / .2 + 1, (t - z) / .15 + 1), 0, 1); keep = 2.5 * np.exp(-(near / .1) ** 2) + m.get('keep', .02)
     said = []
     for side, P, R, k in (('R', p['P'], p['R'], keep), ('L', p['PL'], p['RL'], keep * 0 + .001)):
         w = tight * tight * (3 - 2 * tight) if 'free' in m else np.ones(len(t))

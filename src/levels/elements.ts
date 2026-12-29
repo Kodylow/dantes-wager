@@ -42,10 +42,10 @@ export default level(k, {
   winds: [], springs: SPRINGS,
   tinder: [{ id: 'field', kind: 'grass', zone: zone(FIELD.x, 0, FIELD.z, FIELD.w, 3, FIELD.d), spark: at(-3, 0, -17.5), speed: 1.7 }],
   triggers: [
-    { id: 'start', actions: [{ do: 'objective', text: 'Take hold of the elements' }, { do: 'hint', text: 'Hold Q (LT) near fire, water, stone or ice to take it. Let go to throw. Tap to push the air' }] },
+    { id: 'start', actions: [{ do: 'objective', text: 'Take hold of the elements' }, { do: 'hint', text: 'Hold {hand} near fire, water, stone or ice to take it. Let go to throw. Tap {hand} to push the air' }] },
     { id: 'call', zone: zone(0, 1, 12, 8, 4, 3), interact: 'Call the shades', actions: [{ do: 'spawn', group: 'court' }] },
-    { id: 'cp-field', zone: zone(0, 1, -14, 24, 4, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Dry grass. Throw fire into it, then tap to drive the fire on' }] },
-    { id: 'cp-pool', zone: zone(0, 1, -56, 24, 4, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Hold as the fire comes to catch it. Ice thrown on the water floats' }] },
+    { id: 'cp-field', zone: zone(0, 1, -14, 24, 4, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Dry grass. Throw fire into it, then tap {hand} to drive the fire on' }] },
+    { id: 'cp-pool', zone: zone(0, 1, -56, 24, 4, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Hold {hand} as the fire comes to catch it. Ice thrown on the water floats' }] },
     { id: 'cp-snow', zone: zone(0, 1, -86, 24, 4, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Water thrown in this cold is ice before it lands' }] },
     { id: 'cp-lake', zone: zone(0, 1, -123, 24, 4, 3), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Take ice from the lake. A heavy strike splits it in three' }] },
     { id: 'again', zone: zone(0, 1, -172, 8, 4, 6), interact: 'Again', actions: [{ do: 'next', level: 'elements' }] },

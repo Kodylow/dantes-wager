@@ -65,12 +65,16 @@ export class Bot {
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
     if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
-    if (wp.mode === 'gust' && P.state === 'ground') {
+    if (wp.mode === 'gust' && (P.state === 'ground' || P.state === 'parry')) {
       // Ground a long way below the lip is a fall, not a floor.
       const w = s.windAt(P.p), blows = w.x * dx + w.z * dz > 0, lip = (k: number) => { const g = s.world.ground(P.p.x + inp.mx * k, P.p.z + inp.mz * k, P.p.y + 0.5); return !g || g.y < P.p.y - 5; };
+      // A wind that never comes: he has dropped below it, so he takes the road again from the nearest point already passed.
+      if (!blows && lip(2) && ((this.waited += DT) > 20 || this.waited > 1 && !s.level.winds.some(q => inZone(P.p, q.zone)))) { let b = 14; for (let j = Math.max(0, this.i - 16); j < this.i; j++) { const q = s.level.route[j].p, k = Math.hypot(q.x - P.p.x, q.z - P.p.z) + Math.abs(q.y - P.p.y) * 2; if (k < b) { b = k; this.i = j; } } this.best = Infinity; this.waited = 0; this.lull = false; }
       if (!blows && lip(2)) { this.lull = true; this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; }
       // Having died here once, wait for the start of a gust instead of trusting whatever is left of this one.
       if (blows && lip(2) && this.fell === this.i && !this.lull && this.waited < 20) return this.hold(inp);
+      // Nor does he trust the last breath of one: what is left must carry him over.
+      if (blows && lip(1.7) && this.waited < 20 && s.level.winds.some(q => inZone(P.p, q.zone) && q.period > q.on && s.blowing(q) && q.on - (s.clock + q.phase) % q.period < Math.min(0.7, q.on * 0.35))) return this.hold(inp);
       if (blows && lip(1.7)) inp.jump = this.n % 10 === 0;
     } else if (P.state === 'air') this.lull = false;
     inp.sprint = d > 2.2 || dy > 0.5 || (next !== undefined && wp.mode === 'climb');

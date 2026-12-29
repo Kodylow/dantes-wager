@@ -37,6 +37,8 @@ export const T = {
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** How far down a foe on the hunt will step. */
   stepDown: 1.3,
+  /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
+  vault: { up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
   lock: { range: 18, next: 11, walk: 3.9 },
@@ -73,8 +75,6 @@ export const T = {
     hound: { hp: 84, poise: 60, r: 0.45, speed: 8.2, reach: 1.3, dmg: 11, windup: 0.42, recover: 0.95, unblockable: false, sight: 20 },
     ember: kind('ember'), scourger: kind('scourger'), cherub: kind('cherub'),
   },
-  /** What loose elements do to a body, for one unit of mass. `reel`: share of a stagger. `push`: metres a second. `hero`: share the hero takes. `linger`: share of each touch of a fire that lies on the ground. */
-  matter: { dmg: { fire: 26, water: 0, ice: 24, earth: 38, steam: 0 }, reel: { fire: 0.7, water: 0.9, ice: 0.6, earth: 1.2, steam: 0 }, push: { fire: 6, water: 24, ice: 9, earth: 20, steam: 0 }, hero: 0.45, linger: 0.3 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },
@@ -88,5 +88,5 @@ export const T = {
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,
   /** The rhythm of a group: one blow or a pair `beat` apart, then a lull. Foes behind the player hold back for `behind` seconds. */
-  rhythm: { first: 1.1, beat: 0.5, lull: 1.2, vary: 1, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5 },
+  rhythm: { first: 1.1, beat: 0.5, lull: 1.2, vary: 1, apart: 0.36, pairOf3: 0.6, pairOf2: 0.4, behind: 2, view: 1.9, wrath: 0.5, omen: 0.45 },
 } as const;

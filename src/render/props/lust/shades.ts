@@ -1,11 +1,11 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3, type Node } from 'three/webgpu';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type Node } from 'three/webgpu';
 import { attribute, cameraPosition, color, cos, cross, float, mix, mod, normalLocal, positionLocal, positionWorld, sin, smoothstep, step, transformNormalToView, uniform, varying, vec3, vec4 } from 'three/tsl';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import level from '../../../levels/lust.ts';
-import { AXIS, MINOS } from '../../../levels/lust/plan.ts';
+import { MINOS } from '../../../levels/lust/plan.ts';
 import { limb, sculpt, smin } from './sculpt.ts';
 import type { Tick } from '../types.ts';
 import { rim } from './matter.ts';
+import { carried, load, type Soul } from './souls.ts';
 type P = [number, number, number]; type R = () => number; type N = Node<'vec3'>; type F = Node<'float'>;
 /** Shared clocks. `flow` is how far the storm has turned; `gust` is sim time, so what warns the player never drifts from the wind. */
 export const flow = uniform(0), idle = uniform(0), gust = uniform(0);
@@ -29,12 +29,6 @@ function shade(kind: number, cell: number, fat = 0): BufferGeometry {
   };
   return sculpt(f, [-0.8, -0.55, -1.15], [0.8, 0.42, 1.25], cell);
 }
-/** The same body at a distance: a few tapered limbs, sixty triangles, for the thousands far off. */
-function distant(): BufferGeometry {
-  const seg = (a: P, b: P, ra: number, rb: number, n: number) => { const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); return new CylinderGeometry(rb, ra, l, n, 1, true).translate(0, l / 2, 0).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize())).translate(...a); };
-  const g = mergeGeometries([seg([0, 0, 0], [0, 0.04, 0.5], 0.12, 0.2, 4), seg([0, 0.04, 0.5], [0, 0.06, 0.62], 0.2, 0.05, 4), new OctahedronGeometry(0.13).translate(0, 0.06, 0.72), seg([0, 0, 0.05], [-0.05, 0.1, -1.2], 0.16, 0.01, 3), seg([0.19, 0.03, 0.46], [0.42, 0.2, 0.9], 0.065, 0.03, 3), seg([-0.19, 0.03, 0.46], [-0.5, 0.1, 0.05], 0.065, 0.03, 3), seg([0.09, 0, 0], [0.2, -0.12, -0.85], 0.1, 0.03, 3), seg([-0.09, 0, 0], [-0.22, 0.1, -0.7], 0.1, 0.03, 3)].map(q => q.index ? q.toNonIndexed() : q));
-  return mergeVertices(g);
-}
 /** Upright, for the queue. */
 function waiting(cell: number): BufferGeometry {
   return sculpt((x, y, z) => { let d = limb(x, y, z, [0, 0.1, 0], [0, 1.25, 0], 0.27, 0.17); d = smin(d, limb(x, y, z, [-0.17, 1.3, 0], [0.17, 1.3, 0], 0.08), 0.1); d = smin(d, limb(x, y, z, [0, 1.4, 0], [0, 1.56, -0.1], 0.07, 0.115), 0.05); for (const s of [-1, 1]) d = smin(d, limb(x, y, z, [s * 0.2, 1.28, 0], [s * 0.1, 0.95, -0.24], 0.06, 0.05), 0.06); return d - 0.02; }, [-0.5, -0.05, -0.55], [0.5, 1.85, 0.45], cell);
@@ -55,30 +49,20 @@ function flock(base: BufferGeometry, data: Record<string, number[]>, m: MeshStan
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
 }
 /** The river of the dead: bands like starlings, and one long line like cranes, all turning about the tower. */
-/** Which meshes are drawn from low on the rim, and which from high on the tower. */
-export const bodies: { low: Mesh[]; high: Mesh[] } = { low: [], high: [] };
 export function river(r: R): Group {
-  const g = new Group(), set = () => ({ a: [] as number[], b: [] as number[] }), low = [set(), set(), set()], high = [set(), set(), set()], lowFar = set(), highFar = set(), far = set();
-  // radius, height, thickness across, thickness up, how many, clumps, tilt, speed, which part of the climb passes close to it
-  const bands: [number, number, number, number, number, number, number, number, 'low' | 'high' | ''][] = [
-    [26.5, 13, 2.2, 3.2, 170, 5, 3, 1.15, 'low'], [47, 2, 5, 3.5, 230, 6, 5, 1, 'low'], [31, 55, 6, 3, 300, 4, 6, 0.95, 'high'], [52, -44, 7, 5, 420, 5, 5, 0.9, ''],
-    [74, 16, 8, 6, 600, 7, 10, 0.72, ''], [88, 48, 10, 9, 560, 6, 14, 0.6, ''], [80, -38, 9, 8, 560, 6, 8, 0.66, ''], [66, 84, 14, 8, 600, 5, 12, 0.55, ''], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
+  const g = new Group(), all: Soul[] = [];
+  // radius, height, thickness across, thickness up, how many, clumps, tilt, speed
+  const bands: [number, number, number, number, number, number, number, number][] = [
+    [26.5, 13, 2.2, 3.2, 170, 5, 3, 1.15], [47, 2, 5, 3.5, 230, 6, 5, 1], [31, 55, 6, 3, 300, 4, 6, 0.95], [52, -44, 7, 5, 420, 5, 5, 0.9],
+    [74, 16, 8, 6, 600, 7, 10, 0.72], [88, 48, 10, 9, 560, 6, 14, 0.6], [80, -38, 9, 8, 560, 6, 8, 0.66], [66, 84, 14, 8, 600, 5, 12, 0.55], [40, 72, 1.2, 0.8, 130, 1, 9, 0.85],
   ];
-  bands.forEach(([R0, y, w, h, n, clumps, tilt, sp, close], b) => { for (let i = 0; i < n; i++) {
+  bands.forEach(([R0, y, w, h, n, clumps, tilt, sp], b) => { for (let i = 0; i < n; i++) {
     const line = b === bands.length - 1, a = line ? i / n * 3.4 : (Math.floor(r() * clumps) / clumps) * Math.PI * 2 + (r() + r() * r() * 1.4) * 1.1 / clumps * 6, gx = (r() + r() + r() - 1.5) / 1.5, gy = (r() + r() + r() - 1.5) / 1.5;
-    const A = [a, R0 + gx * w, y + gy * h, sp * (line ? 1 : 0.94 + r() * 0.12)], B = [r() * 6.28, 1.25 + r() * 0.45, tilt, b * 1.7];
-    for (const s of close === 'low' ? [low[i % 3], lowFar] : close === 'high' ? [high[i % 3], highFar] : [far]) { s.a.push(...A); s.b.push(...B); }
+    all.push({ a, r: R0 + gx * w, y: y + gy * h, sp: sp * (line ? 1 : 0.94 + r() * 0.12), seed: r() * 6.28, size: 1.1 + r() * 0.35, tilt, wave: b * 1.7 });
   } });
-  const place = (at: (k: string) => Node<'vec4'>) => {
-    const A = at('aA'), B = at('aB'), ang = A.x.sub(flow.mul(A.w).mul(float(0.16))), wave = sin(ang.mul(2).add(B.w)), breathe = sin(flow.mul(0.6).add(B.x.mul(3)));
-    const R1 = A.y.add(breathe.mul(1.1)), y = A.z.add(wave.mul(B.z)).add(cos(idle.mul(0.7).add(B.x)).mul(0.18)), dy = cos(ang.mul(2).add(B.w)).mul(B.z).mul(2).div(R1);
-    // The storm turns the way the player goes round: against the clock of `ang`.
-    return { p: vec3(sin(ang).mul(R1).add(AXIS.x), y, cos(ang).mul(R1).add(AXIS.z)), f: vec3(cos(ang).negate(), dy.negate().add(sin(B.x.mul(7)).mul(0.35)), sin(ang)).add(vec3(sin(B.x.mul(3)), 0, cos(B.x.mul(5))).mul(0.35)), roll: B.x.add(flow.mul(0.35).mul(sin(B.x.mul(9)))), size: B.y };
-  };
-  // Full bodies where the player passes close; the same souls as far figures from elsewhere.
-  bodies.low = []; bodies.high = []; const near = ghost(), dim = ghost(0.7), one = (q: { a: number[]; b: number[] }, base: BufferGeometry, m: MeshStandardNodeMaterial) => { const o = flock(base, { aA: q.a, aB: q.b }, m, place); g.add(o); return o; }, thin = distant();
-  for (let k = 0; k < 3; k++) { const base = shade(k, 0.118, 0.018); bodies.low.push(one(low[k], base, near)); bodies.high.push(one(high[k], base, near)); }
-  bodies.high.push(one(lowFar, thin, dim)); bodies.low.push(one(highFar, thin, dim)); one(far, thin, dim); return g;
+  let sort = () => {}; g.userData.tick = (() => sort()) satisfies Tick;
+  g.userData.ready = load().then(b => { const c = carried(all, b, flow, idle); g.add(c); sort = c.userData.sort as () => void; });
+  return g;
 }
 /** Before Minos: thousands, waiting, moving up one place at a time. */
 export function queue(r: R): Group {
