@@ -98,6 +98,10 @@ export interface Host {
   crush(p: V3, r: number): void;
   /** Wears health away without a blow. */
   wear(dmg: number): void;
+  /** Nothing can touch the player now: a dodge, a leap, a finisher. */
+  readonly untouchable: boolean;
+  /** One of the level's foes is on the player. For the bot. */
+  readonly pressing: boolean;
   flag(name: string): void;
   has(name: string): boolean;
   say(e: 'hint' | 'objective', text: string): void;

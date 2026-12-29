@@ -39,6 +39,8 @@ export class Guardians implements Host {
   // --- Host -----------------------------------------------------------------
   get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; } get checkpoint() { return this.sim.checkpoint; }
   rand() { return this.r(); }
+  get pressing() { const p = this.player.p; return this.sim.enemies.some(e => (e.state === 'windup' || e.state === 'strike' || e.state === 'chase' && hdist(e.p, p) < 2.6) && hdist(e.p, p) < 4.5 && Math.abs(e.p.y - p.y) < 2.5); }
+  get untouchable() { return this.sim.untouchable; }
   pressed(b: Btn) { return this.down[b]; }
   get parrying() { const P = this.player; return P.state === 'parry' && P.t <= this.sim.parryWindow; }
   hurt(dmg: number, from: V3 | null) {
