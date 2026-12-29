@@ -21,7 +21,7 @@ function bowOf(b: Blade): [number, number] {
 }
 function bladeOf(root: Object3D): Blade | null {
   // A rig may say where its edge is; otherwise it is read from the shape in its hand.
-  const said = root.userData.blade as Blade | undefined; if (said) return { ...said }; let found: Blade | null = null;
+  const said = root.userData.blade as Blade | undefined; if (said) return { ...said }; if ('blade' in root.userData) return null; let found: Blade | null = null;
   root.traverse(o => { const m = o as SkinnedMesh; if (found || !m.isSkinnedMesh || !m.skeleton?.bones[B.prop]) return; const n = length(m); if (n > 0.45) found = { bone: m.skeleton.bones[B.prop], base: n * 0.34, tip: n * 0.985 }; });
   return found;
 }
@@ -38,7 +38,8 @@ export class Blades {
   private read(b: Blade | null, out: Edge): boolean {
     if (!b) return false; b.bow ??= bowOf(b); b.bone.updateWorldMatrix(true, false); v.set(b.bow[0], b.bow[1], -(b.base + b.tip) / 2).applyMatrix4(b.bone.matrixWorld); this.mid.x = v.x; this.mid.y = v.y; this.mid.z = v.z; v.set(0, 0, -b.base).applyMatrix4(b.bone.matrixWorld); out[0] = v.x; out[1] = v.y; out[2] = v.z; v.set(0, 0, -b.tip).applyMatrix4(b.bone.matrixWorld); out[3] = v.x; out[4] = v.y; out[5] = v.z; return true;
   }
-  hero(sim: Sim, out: Edge) { const P = sim.player; return this.read(this.find('hero', P.p.x, P.p.y, P.p.z, P.yaw, 0.6), out); }
+  /** What the hero's body last said of its blade: another weapon has another. */ private said: unknown;
+  hero(sim: Sim, out: Edge) { const P = sim.player, now = this.body?.userData.blade; if (now !== this.said) { this.said = now; this.known.delete('hero'); this.tries.delete('hero'); } return this.read(this.find('hero', P.p.x, P.p.y, P.p.z, P.yaw, 0.6), out); }
   /** The hero's free hand: its palm, and the elbow behind it. False until his body has been found. */
   palm(out: V3, elbow: V3): boolean {
     const o = this.body; if (!o) return false; let h = this.hands.get(o);

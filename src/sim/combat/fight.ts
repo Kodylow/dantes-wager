@@ -198,6 +198,12 @@ export class Fight {
     if (react === 'broken') { if (!low) this.shatter(o); this.drive(o, f, h.push * 0.5); } else if (react === 'turned') { if (h.push && !brute) this.drive(o, f, h.push * 0.4); }
     else { this.fell(o, react, f, h.push); if (h.opens) { o.state = 'stagger'; o.t = T.stagger; } }
   }
+  /** Something greater than a blow takes it off its feet: nothing stands against that. Its speed over the ground is the sender's to keep up. */
+  toss(o: Enemy, h: { dmg: number; poise: number; push: number; /** Whether it is torn as it dies. */ tears?: boolean; force?: number }, f: { x: number; z: number }, up: number) {
+    const dmg = Math.min(o.hp, h.dmg); this.cease(o); o.hp -= dmg; o.poise = Math.max(1, o.poise - h.poise); o.seen = 1; o.calm = 0; o.taken = 0; this.pain(o, 'launch', sideOf({ x: o.p.x - f.x, y: 0, z: o.p.z - f.z }, o.p, o.yaw), 'thrust');
+    if (o.hp <= 0) { if (h.tears) { o.lost = this.sever('left', 'front', true); if (!o.lost.length) o.lost = [this.s.rand() < 0.5 ? 'armL' : 'legR']; } o.blow = { x: f.x, z: f.z, force: h.force ?? 2, way: 'left' }; this.slay(o, 'cast', dmg, 'launch', f, h.push); o.vy = up; o.hurled = 2; return; }
+    this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'cast', dmg, react: 'launch' }); o.state = 'launch'; o.t = 9; o.vy = up; o.lifted = 99; o.mercy = 0; this.drive(o, f, h.push); o.hurled = 1;
+  }
   /** Steady harm, such as fire that clings. It does not stagger. */
   wear(o: Enemy, dmg: number, poise: number) { dmg = Math.min(o.hp, dmg); o.hp -= dmg; o.poise -= poise; if (o.hp <= 0) this.slay(o, 'burn', dmg, 'stagger'); else if (o.poise <= 0 && !helpless(o)) this.shatter(o); }
   /** It springs out of reach and is whole again. */
@@ -229,6 +235,7 @@ export class Fight {
     const s = this.s, P = s.player; this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
     if (!e.blow) e.blow = { x: f?.x ?? 0, z: f?.z ?? 0, force: push, way: 'thrust' }; const his = move !== 'ledge' || e.thrown || e.last > -9 && e.hp <= 0 && hdist(e.p, P.p) < 14; if (his) this.tally(); e.thrown = false;
     if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
+    s.rites.gain(e.common ? 'common' : move === 'finish' ? 'finish' : 'kill');
     if (move !== 'takedown' && !s.inCombat) s.hitstop = T.stop.last; s.emit({ t: 'kill', p: { ...e.p }, target: e.id, move, dmg, react, lost: e.lost, way: e.blow.way, streak: P.streak.n }); s.arsenal.dead(e.id, e.spawn.kind, e.p);
   }
 
@@ -359,7 +366,7 @@ export class Fight {
       switch (e.state) {
         case 'launch': case 'fall': this.aloft(e); break;
         case 'vault': this.vaulting(e); break;
-        case 'chase': case 'circle': if (this.ledge(e, d, to)) break; this.stalk(e, d, to, K.speed, walk); break;
+        case 'chase': case 'circle': if (this.ledge(e, d, to)) break; this.stalk(e, d, to, K.speed, walk); this.stranded(e, d, to); break;
         case 'down': if (e.t <= 0) { e.state = 'recover'; e.t = T.rise; e.landed = true; e.pain = null; } break;
         case 'kneel': case 'broken': if (e.t <= 0) { e.poise = K.poise * 0.6; this.regroup(e); } break;
         default: if (e.t <= 0) this.regroup(e);
@@ -369,7 +376,7 @@ export class Fight {
   private regroup(e: Enemy) { e.state = 'chase'; e.taken = 0; e.lifted = 0; e.landed = false; e.guard = T.guard.hits; }
   /** He stands on a ledge over it, or has dropped off one: it goes after him, once it has looked. */
   private ledge(e: Enemy, d: number, to: number): boolean {
-    const s = this.s, P = s.player, V = T.vault; if (!V.kinds.includes(e.spawn.kind) || Math.abs(P.p.y - e.p.y) < 0.9 || d > 9) { e.eye = 0; return false; }
+    const s = this.s, P = s.player, V = T.vault; if (!V.kinds.includes(e.spawn.kind) || Math.abs(P.p.y - e.p.y) < 0.9 || d > 16) { e.eye = 0; return false; }
     // Where he stands, or is about to: a hop does not save him.
     const at = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1, 0.1), dy = (at?.y ?? Infinity) - e.p.y; if (!at || P.p.y - at.y > 1.6 || Math.abs(dy) < 1 || dy > V.up || dy < -V.down) { e.eye = 0; return false; }
     const f = fwd(to), r = T.enemy[e.spawn.kind].r; let q: V3 | null = null;
@@ -383,10 +390,20 @@ export class Fight {
     const top = Math.max(q.y, e.p.y), roof = s.world.ground(e.p.x, e.p.z, top + 1.8, r * 0.5); if (roof && roof.y > e.p.y + T.step || this.live().some(o => o.state === 'vault' && hdist(o.p, e.p) < 2)) return false;
     e.eye = 0; e.state = 'vault'; e.t = V.secs; e.vault = { from: { ...e.p }, to: q }; e.yaw = to; e.push.x = e.push.z = 0; return true;
   }
+  /** The ground between them is gone. It leaps the gap; if nothing is near enough to leap to, it goes into the dark. */
+  private stranded(e: Enemy, d: number, to: number) {
+    if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.state !== 'chase' || e.speed > 0.2 || d < 5 || e.act) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
+    const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; if ((e.marooned += DT) < V.maroon) return;
+    for (const turned of [0, 0.4, -0.4, 0.8, -0.8]) { const f = fwd(to + turned); for (let l = 2; l <= Math.min(d - 1, V.gap); l += 0.5) {
+      const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
+      if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; e.marooned = 0; const secs = V.secs + l * 0.06; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: n, secs }; e.yaw = to + turned; return;
+    } }
+    if (e.marooned > V.maroon * 2.5) this.slay(e, 'ledge', e.hp, 'down');
+  }
   /** Up and then over, or out and then down. */
   private vaulting(e: Enemy) {
-    const v = e.vault; if (!v) { this.regroup(e); return; } const u = clamp(1 - e.t / T.vault.secs, 0, 1), up = v.to.y > v.from.y, h = up ? clamp((u - 0.35) / 0.65, 0, 1) : clamp(u / 0.6, 0, 1), y = up ? 1 - (1 - clamp(u / 0.7, 0, 1)) ** 2 : clamp((u - 0.25) / 0.75, 0, 1) ** 2;
-    e.p.x = v.from.x + (v.to.x - v.from.x) * h; e.p.z = v.from.z + (v.to.z - v.from.z) * h; e.p.y = v.from.y + (v.to.y - v.from.y) * y + (up ? 0.12 * Math.sin(Math.PI * u) : 0);
+    const v = e.vault; if (!v) { this.regroup(e); return; } const u = clamp(1 - e.t / (v.secs ?? T.vault.secs), 0, 1), up = v.to.y > v.from.y, h = v.secs ? u : up ? clamp((u - 0.35) / 0.65, 0, 1) : clamp(u / 0.6, 0, 1), y = up ? 1 - (1 - clamp(u / 0.7, 0, 1)) ** 2 : clamp((u - 0.25) / 0.75, 0, 1) ** 2;
+    e.p.x = v.from.x + (v.to.x - v.from.x) * h; e.p.z = v.from.z + (v.to.z - v.from.z) * h; e.p.y = v.from.y + (v.to.y - v.from.y) * y + (v.secs ? 1.1 : up ? 0.12 : 0) * Math.sin(Math.PI * u);
     if (e.t <= 0) { e.p.y = v.to.y; e.vault = null; this.regroup(e); }
   }
   /** Waiting for its turn: close in, then keep its place around the player. */

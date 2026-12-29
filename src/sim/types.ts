@@ -4,6 +4,7 @@ import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/move
 import type { MatterEvent, Spring } from './elements/matter.ts';
 import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
+import type { DoomKind, DoomPhase } from './arsenal/doom.ts';
 import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
 import type { Answer } from './arsenal/grace.ts';
 import type { SinId } from './arsenal/sins.ts';
@@ -161,6 +162,8 @@ export interface Input {
   ask?: number; arm?: boolean;
   /** The hand. Hold it to take up fire, stone, water, an arrow or a foe in the air; let go to throw it. */
   hand?: boolean;
+  /** Call down the wrath of God. What is nearest decides its element; with nothing near, the wind; from the air, the ground. */
+  judge?: boolean;
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
@@ -175,6 +178,8 @@ export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'sla
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
+  /** God's wrath falls on all of them. `let`: it begins. `fall`: the ground comes down, or the frozen one is thrown. `burst`: it breaks. */
+  | { t: 'doom'; id: number; kind: DoomKind; phase: DoomPhase; yaw: number } | { t: 'unheard' }
   /** A foe's sin has met its answer. `left`: how many more it needs. */
   | { t: 'answered'; target: string; sin: SinId; by: Answered; left: number }
   /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */
