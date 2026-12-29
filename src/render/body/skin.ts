@@ -19,8 +19,9 @@ import { PRAY_ACTS } from './prayers.ts';
 import { AWE_ACTS, DIE_ACTS } from './deaths.ts';
 import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
+import { AIR_ACTS } from './breeds.ts';
 import { GRAPPLE_ACTS } from './grapple.ts';
-import { mapped, takeAt, wayAt, type Act } from './takes.ts';
+import { mapped, takeAt, wayAt, type Act, type Take } from './takes.ts';
 import type { Way } from '../../sim/combat/moves.ts';
 import { clockOf, mixOf, PARTS, type Cycle, type Gait } from './gait.ts';
 import type { Frame } from './cloth.ts';
@@ -38,7 +39,7 @@ const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
 /** What several recordings show between them. */
-const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
+const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...AIR_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
 /** Clips that go somewhere they should not after this moment are held here instead. */
 const LAST: Record<string, number> = { 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
 /** How a body dies: the moment of the recording to show at each moment of the game. A killed man there takes half a second to believe it; here the legs go at once. */
@@ -433,6 +434,11 @@ export class Skin {
   private spare(k: Skel) {
     this.fk(this.q, this.hips); const low = this.len.ankle * 0.85; SIDES.forEach((n, i) => { const c = this.n.get(`${n}Foot`)!, at = this.gp[c]; if (at.y >= low) return; const h = this.n.get(`${n}Leg`)!, up = at.clone(); up.y = low; const kn = this.gp[this.n.get(`${n}Shin`)!].clone().sub(this.gp[h]), hinge = new Vector3(1, 0, 0).applyQuaternion(this.gq[h]), toe = this.n.get(`${n}ToeBase`)!, tq = this.q[toe].clone(); this.leg(i, up, this.q, k, kn, hinge, this.gq[c].clone()); this.q[toe].copy(tq); });
   }
+  /** Off the ground: the legs of the recording bore weight, these only trail and gather. They turn with the hips and keep the bend of its feet. */
+  private dangle(keys: NonNullable<Take['legs']>, t: number, k: Skel) {
+    this.fk(this.q, this.hips); const p = wayAt(keys, t, this.path), U = this.hipsUp, hq = this.gq[this.n.get('Hips')!].clone(), at = new Vector3(), knee = new Vector3(), hinge = new Vector3(1, 0, 0).applyQuaternion(hq);
+    SIDES.forEach((n, i) => { const f = this.n.get(`${n}Foot`)!, toe = this.n.get(`${n}ToeBase`)!, fq = this.q[f].clone(), tq = this.q[toe].clone(); at.set(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!).multiplyScalar(U).applyQuaternion(hq).add(this.gp[this.n.get('Hips')!]); knee.set((i ? 1 : -1) * 0.18, 0.1, -1).applyQuaternion(hq); this.leg(i, at.clone(), this.q, k, knee, hinge, hq); this.q[f].copy(fq).slerp(q1.identity(), 0.5); this.q[toe].copy(tq); }); this.fk(this.q, this.hips);
+  }
   /** A share of another clip laid into the pose just sampled. */
   private stir(id: string, t: number, a: number) { if (!this.has(id)) return; const Q = this.q; while (this.sum.length < Q.length) this.sum.push(new Quaternion()); Q.forEach((q, i) => this.sum[i].copy(q)); a3.copy(this.hips); this.sample(id, t); Q.forEach((q, i) => q.slerpQuaternions(this.sum[i], q1.copy(q), a)); this.hips.lerpVectors(a3, this.hips, a); }
   /** Trunk and arms of a recording over the hips and legs of the pose. */
@@ -464,7 +470,7 @@ export class Skin {
       // One already reeling is caught part of the way through the next one.
       const at = (ago: number) => tk ? mapped(tk, cue!.t - ago, m) ?? when({ ...c!, t: Math.max(0, c!.t - ago) }, tk.hit ? { ...m, hit: [tk.hit[1]] } : m, on) : when(ago ? { ...c!, t: Math.max(0, c!.t - ago) } : c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0), lay = (t: number, ago: number) => { this.sample(on, Math.min(m.dur, t)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', t, 0.4); if (this.mirror) this.flip(); if (tk?.whole) { this.along(m, t, w.s); if (tk.fallen !== undefined && cue!.t > tk.fallen) this.sink(clamp((cue!.t - tk.fallen) * 8)); } if (on === 'hero/behind') this.about(w, cue!.t - ago); if (act) this.carry(act, cue!.t - ago); };
       if (begins && live > 0 && !this.first && c!.t > live * 0.5) { lay(at(live), live); this.blend.before(this.q, this.hips); }
-      this.when = at(0); lay(this.when, 0); if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.loose) this.spare(k); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!tk?.loose && !tk?.whole) {
+      this.when = at(0); lay(this.when, 0); if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.legs) this.dangle(tk.legs, cue!.t, k); else if (tk?.loose) this.spare(k); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!tk?.loose && !tk?.whole) {
         if (begins) for (const l of this.land) l.d = 0; const rem = c!.hits.length ? Math.max(0, c!.hits[0] + (cue!.id === 'hero/dash' ? 0.035 : 0) - c!.t) : 0; let to: { x: number; z: number; first: boolean }[] | null = null;
         if (dt > 0 && rem > 0.01 && rem < 0.13 && !this.land.some(l => l.d > 0) && !/death|down|launch|getup/.test(on)) {
           const vx = (w.x - this.px) / dt, vz = (w.z - this.pz) / dt, sp = Math.hypot(vx, vz); if (sp > 2.5 && sp < 40) { lay(at(-rem), -rem); this.fk(this.q, this.hips); to = SIDES.map(n => { const p = this.gp[this.n.get(`${n}Foot`)!]; return { x: p.x, z: p.z, first: false }; }); const far = to.map(p => (p.x * w.cos + p.z * w.sin) * vx + (-p.x * w.sin + p.z * w.cos) * vz); to[far[0] >= far[1] ? 0 : 1].first = true; lay(this.when, 0); }
