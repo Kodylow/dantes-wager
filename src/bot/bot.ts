@@ -61,7 +61,7 @@ export class Bot {
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
     if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
-    if (wp.mode === 'gust' && P.state === 'ground') { const w = s.windAt(P.p); if (w.x * dx + w.z * dz <= 0 && !s.world.ground(P.p.x + inp.mx * 2, P.p.z + inp.mz * 2, P.p.y + 0.5)) { this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; } }
+    if (wp.mode === 'gust' && P.state === 'ground') { const w = s.windAt(P.p); if (w.x * dx + w.z * dz <= 0 && !s.world.ground(P.p.x + inp.mx * 2, P.p.z + inp.mz * 2, P.p.y + 0.5)) { this.stuck = Math.min(this.stuck, 12); inp.mx = inp.mz = 0; return; } if (w.x * dx + w.z * dz > 0 && !s.world.ground(P.p.x + inp.mx * 1.7, P.p.z + inp.mz * 1.7, P.p.y + 0.5)) inp.jump = this.n % 10 === 0; }
     inp.sprint = d > 2.2 || dy > 0.5 || (next !== undefined && wp.mode === 'climb');
     if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
     this.footing(inp);
