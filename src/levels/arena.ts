@@ -21,11 +21,10 @@ export function court() {
   k.slab(-13.6, 8.5, -13.6, 5, 2.2, 8.5, { skin: 'masonry', yaw: Math.PI / 4, id: 'tower' });
   // Things to put between yourself and a blade: two standing stumps, a fallen drum to vault.
   k.slab(-8.5, 3.6, -3, 1.7, 1.7, 3.6, { skin: 'masonry', id: 'stump-w' }); k.slab(8.8, 2.3, 5.5, 1.7, 1.7, 2.3, { skin: 'masonry', id: 'stump-e' }); k.slab(-7.4, 1, 6.6, 4.2, 1.3, 1, { skin: 'masonry', yaw: 0.5, id: 'drum' });
-  k.go('fight', 0, 0, 1); k.go('fight', 0, 0, 0);
   return k;
 }
 const k = court();
-k.go('fight', 0, 0, 1); k.go('interact', 0, 0.8, -8.4);
+k.go('fight', 0, 0, 1); k.go('fight', 0, 0, 0); k.go('fight', 0, 0, 1); k.go('interact', 0, 0.8, -8.4);
 k.enemy('u1', 'umbra', -4, 0, -3.5, 'first'); k.enemy('u2', 'umbra', 0, 0, -5, 'first'); k.enemy('u3', 'umbra', 4.5, 0, -3, 'first');
 k.enemy('v1', 'umbra', -10, 0, 0, 'second', { dormant: true }); k.enemy('v2', 'umbra', 10, 0, -2, 'second', { dormant: true }); k.enemy('v3', 'archer', 2.6, 0.8, -8.4, 'second', { dormant: true });
 k.enemy('w1', 'brute', 0, 0, -6, 'third', { dormant: true }); k.enemy('w2', 'umbra', -6, 0, -5, 'third', { dormant: true });

@@ -227,7 +227,7 @@ const gateside: [number, number][] = [[-94, -311], [-88, -317], [-80, -317], [-7
 for (const [x, z] of gateside) foe('w3', x, 3, z, { dormant: true });
 for (const [x, z] of [[-96, -319], [-91, -320], [-86, -320], [-82, -320], [-77, -320], [-72, -319]]) foe('w4', x, 3, z, { dormant: true });
 k.siege('thousand', 'w3', 32, { every: 7, size: 2, max: 2 });
-k.siege('unending', 'w4', 3600, { every: 3, size: 2, max: 5 });
+k.siege('unending', 'w4', 3600, { every: 3.5, size: 2, max: 4 });
 go('fight', -84, 3, -304); k.wait(-84 - WEST, 3, -302 - SEA, 'thousand', 4);
 go('run', -86, 3, -290.5); go('run', -86, 3, -282); go('run', -84.5, 3, -274); go('interact', -91, 3, -263.4);   // back to Virgil, under the fire
 go('run', -84.5, 3, -274); go('run', -86, 3, -282); go('run', -86, 3, -291); go('interact', -84, 3, -322.6);

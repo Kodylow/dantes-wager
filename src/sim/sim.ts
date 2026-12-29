@@ -723,7 +723,8 @@ export class Sim {
       if (!x.on) continue; const S = x.siege, pool = this.enemies.filter(e => e.spawn.group === S.group); x.t += DT; x.next -= DT;
       if (x.t >= S.secs) { x.on = false; this.off.add(x.id); this.fired.add(x.id); for (const e of pool) if (e.state !== 'dead') e.state = 'dormant'; this.arrows = []; this.emit({ t: 'siege', p: { ...P.p }, id: x.id, phase: 'over' }); continue; }
       if (x.next > 0) continue;
-      const up = pool.filter(e => e.state !== 'dead' && e.state !== 'dormant').length; let n = Math.min(S.size, S.max - up); x.next = S.every; if (n <= 0) continue;
+      const up = pool.filter(e => e.state !== 'dead' && e.state !== 'dormant').length; let n = Math.min(S.size, Math.max(1, Math.round(S.max * Math.min(1, this.ease + 0.1))) - up); // fewer at once for whoever keeps falling here
+      x.next = S.every; if (n <= 0) continue;
       for (let i = 0; i < pool.length && n > 0; i++) {
         const e = pool[(i + x.wave * S.size) % pool.length]; if (e.state !== 'dormant' && !(e.state === 'dead' && e.t > 2)) continue;
         Object.assign(e, this.freshEnemy(e.spawn), { state: 'chase', seen: 1 }); this.emit({ t: 'alert', p: { ...e.p } }); n--;
