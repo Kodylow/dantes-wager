@@ -47,6 +47,10 @@ describe('Nimrod', () => {
   });
   it('leaves nobody standing safely in the wreck of the ramp', () => { const { s, g } = until(g => g.phase === 'babel'); for (let k = 0; k < 60 * 20 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBeGreaterThan(0); expect(g.phase).toBe('babel'); });
   it('does not let the crown be a refuge', () => { const { s, g } = until(g => g.phase === 'horn'); let k = 0; for (; k < 60 * 80 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBeGreaterThan(0); run(s, 3); expect(g.phase).toBe('horn'); expect(s.player.p.y).toBeGreaterThan(30); });
+  it('leaves nobody wedged in the stone when a hand comes down on him', () => {
+    const { s } = until(g => g.phase === 'heaven'), P = s.player, inside = () => s.world.blocked(P.p.x, 0.6, P.p.z, 0.1, 1); s.step(NO_INPUT); P.p = { x: 11.36, y: 0, z: 31.58 }; P.state = 'ground'; P.move = null; expect(inside()).toBe(true);
+    s.step(NO_INPUT); expect(inside()).toBe(false); expect(s.world.ground(P.p.x, P.p.z, 0.5)).toBeTruthy();
+  });
   it('knocks whoever perches on an arrow off it', () => { const { s, g } = until(g => g.phase === 'heaven' && g.shafts.some(q => q.down)); let safe = 0; for (let k = 0; k < 60 * 40; k++) { const q = g.shafts.find(q => q.down); if (q && k % 60 === 0) s.player.p = { x: q.p.x, y: 9, z: q.p.z }; const hp = s.player.hp; s.step(NO_INPUT); if (s.player.hp < hp) break; safe++; } expect(safe).toBeLessThan(60 * 39); });
   it('lets nobody wait him out on the far bank', () => { const { s, g } = until(g => g.phase === 'heaven'); for (let k = 0; k < 60 * 40 && !s.deaths; k++) { if (s.player.p.z < 53) s.player.p = { x: 3.8, y: 0, z: 54 }; s.step(NO_INPUT); expect(g.shafts.every(q => !q.down || q.p.z <= 47)).toBe(true); } expect(s.deaths).toBeGreaterThan(0); });
   it('never lets the picture go grey with him in it', () => { let dull = 0; until((g, s) => { if (g.phase !== 'sleep' && !g.won && s.band === 'sullen') dull++; return g.won; }); expect(dull).toBeLessThan(3); });

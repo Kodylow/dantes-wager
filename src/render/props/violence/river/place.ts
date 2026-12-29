@@ -1,4 +1,4 @@
-import { BackSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, Vector3, Vector4, type Object3D } from 'three/webgpu';
+import { BackSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, Matrix4, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, Vector3, Vector4, type Object3D } from 'three/webgpu';
 import level, { HEADS, MATTER as OF } from '../../../../levels/violence.ts';
 import { QUAY, Y } from '../../../../levels/violence/places.ts';
 import type { Sim } from '../../../../sim/sim.ts';
@@ -66,9 +66,17 @@ function bank(m: MeshStandardNodeMaterial, cold: N, fire: N) {
   const w = positionWorld, p = w.xz.toVar(), slow = noise(p.mul(0.021)), mid = noise(p.mul(0.083)), q = readScan('earth', w, vec3(0, 1, 0), slow.r), g = readScan('masonry', w.mul(1.9), vec3(0, 1, 0), slow.b), stones = ramp(0.35, 0.6, mid.g.mul(0.6).add(slow.g.mul(0.5))), near = ramp(-189, -198.5, p.y.add(mid.r.sub(0.5).mul(7))), lum = (c: N): N => dot(c, vec3(0.3, 0.59, 0.11));
   const low = noise(p.mul(0.047).add(0.4)).r.mul(0.7).add(noise(p.mul(0.16)).g.mul(0.35)), pool = ramp(0.61, 0.68, low.add(near.mul(0.12))).mul(ramp(-172, -180, p.y)).max(ramp(-0.12, -0.5, w.y.sub(Y.bank))).toVar(), damp = max(near, ramp(0.48, 0.64, low));
   let base: N = mix(vec3(0.036, 0.026, 0.021).mul(lum(q.c)), vec3(0.062, 0.05, 0.043).mul(lum(g.c)), stones); base = base.mul(noise(p.mul(0.31)).b.mul(1.1).add(0.4)); base = mix(base, base.mul(vec3(0.5, 0.22, 0.19)), damp.mul(0.9)); base = mix(base, vec3(0.02, 0.0011, 0.0008), pool);
-  const grad = mix(q.g, g.g, stones), swell = vec2(slow.g.sub(0.5), mid.b.sub(0.5)).mul(0.35), wav = noise(p.mul(0.6).add(U.time.mul(0.012))).rg.sub(0.5).mul(0.05), n = mix(normalWorldGeometry.sub(vec3(grad.x, 0, grad.z).mul(1.35)).add(vec3(swell.x, 0, swell.y)), vec3(wav.x, 1, wav.y), pool).normalize().toVar(), V = w.sub(cameraPosition).normalize(), R = reflect(V, n), rough = mix(mix(mix(q.r, g.r, stones), float(0.3), damp.mul(0.75)), float(0.08), pool);
+  const grad = mix(q.g, g.g, stones), swell = vec2(slow.g.sub(0.5), mid.b.sub(0.5)).mul(0.35), wav = noise(p.mul(0.6).add(U.time.mul(0.012))).rg.sub(0.5).mul(0.05), n = mix(normalWorldGeometry.sub(vec3(grad.x, 0, grad.z).mul(1.35)).add(vec3(swell.x, 0, swell.y)), vec3(wav.x, 1, wav.y), pool).normalize().toVar(), V = w.sub(cameraPosition).normalize(), R = reflect(V, n), rough = mix(mix(mix(q.r, g.r, stones), float(0.62), damp.mul(0.75)), /* what it mirrors is worked out below: any smoother, and the cold light lies on it as a white sheet */ float(0.95), pool);
   const fres = float(0.04).add(float(0.96).mul(pow(float(1).sub(dot(n, V.negate()).clamp(0, 1)), 5))); m.colorNode = base; m.normalNode = cameraViewMatrix.mul(vec4(n, 0)).xyz.normalize(); m.roughnessNode = rough;
   m.emissiveNode = baked(base, cold, fire, w).add(heaven(vec3(R.x, abs(R.y).max(0.01), R.z), false).mul(fres).mul(max(pool, damp.mul(0.35))).mul(fire.mul(1.4).clamp(0.55, 1)));
+}
+/** The scan of the bank dips up to 12 cm under the ground that feet, the dead and the cracks lie on, and all of them seemed to float. What is a dip and not a slope is drawn up to it. */
+function evened(root: Object3D) {
+  const v = new Vector3(), back = new Matrix4(); root.updateMatrixWorld(true); root.traverse(q => {
+    const m = q as Mesh; if (!m.isMesh || (m.material as MeshStandardNodeMaterial).name !== 'violence:river:sand') return; const p = m.geometry.attributes.position!; back.copy(m.matrixWorld).invert();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const h = v.y - Y.bank; if (h > 0.12 || h < -0.2 || v.z < -199.2 || v.z > -168) continue; v.y = Y.bank + (h + 0.055) * 0.35 * (h < -0.12 ? (h + 0.2) / 0.08 : 1) + (h < -0.12 ? h * (1 - (h + 0.2) / 0.08) : 0); v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); }
+    p.needsUpdate = true;
+  });
 }
 /** Great bubbles standing out of the blood: thin red skins, with the whole sky small in each. */
 function bubbles(rand: () => number): InstancedMesh {
@@ -88,7 +96,7 @@ export function place(rand: () => number, boxesOf: () => Object3D): Group {
   const o = new Group(), land = new Group(); const g = new PlaneGeometry(260, 116, 1, 1); g.rotateX(-Math.PI / 2); const bm = new MeshStandardNodeMaterial(); bm.name = 'violence:blood'; bm.metalness = 0; blood(bm); const river = new Mesh(g, bm); river.position.set(0, Y.blood, -249); river.receiveShadow = true;
   const dome = new MeshBasicNodeMaterial(); dome.fog = false; dome.side = BackSide; dome.transparent = true; dome.depthWrite = false; dome.colorNode = heaven(positionWorld.sub(cameraPosition).normalize(), true); dome.opacityNode = U.shut; dome.name = 'violence:riversky'; const sky = new Mesh(new SphereGeometry(230, 32, 20), dome); sky.position.set(0, Y.bank, -236); sky.renderOrder = -5;
   const boiling = bubbles(rand), mist = steam(); o.add(land, river, sky, boiling, mist);
-  const built = stand('river', { sand: (m, T) => bank(m, texture(T('river-lm'), uv()).rgb, texture(T('river-fire'), uv()).r) }, baked, Y.bank, ['marble-c', 'marble-n'], stain); land.add(built.root); o.userData.ready = built.ready.catch(e => { console.error('the river could not be fetched; its boxes stand in', e); land.add(boxesOf()); });
+  const built = stand('river', { sand: (m, T) => bank(m, texture(T('river-lm'), uv()).rgb, texture(T('river-fire'), uv()).r) }, baked, Y.bank, ['marble-c', 'marble-n'], stain); land.add(built.root); o.userData.ready = built.ready.then(() => evened(built.root)).catch(e => { console.error('the river could not be fetched; its boxes stand in', e); land.add(boxesOf()); });
   const heads: Mesh[] = []; let beat = 0;
   o.userData.tick = ((t: number, dt: number, sim: Sim, eye: Vector3) => {
     const seen = eye.z < -140 && eye.z > -330; o.visible = seen; if (!seen) { for (const q of built.far) q.visible = true; return; } built.light(o, [bm]); built.within(eye, eye.z < -302 ? 52 : 400); boiling.visible = mist.visible = eye.z > -312; U.time.value = t % 4096; U.flicker.value = 1 + 0.05 * Math.sin(t * 1.7) + 0.04 * Math.sin(t * 3.1 + 1); U.shut.value = Math.min(1, Math.max(0, (-146 - eye.z) / 18)) * Math.min(1, Math.max(0, (eye.z + 312) / 14)); sky.visible = U.shut.value > 0; for (const q of built.far) q.visible = U.shut.value < 1;

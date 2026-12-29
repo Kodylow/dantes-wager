@@ -9,7 +9,10 @@ export function ofTurn(v: Vector3, out: Quaternion) { const a = v.length(); if (
  *  an arm that was swinging goes on swinging into the next blow and a trunk that was turning goes on round. */
 export class Blend {
   private x: Vector3[] = []; private v: Vector3[] = []; private was: Quaternion[] = []; private aim: Quaternion[] = []; private hx = new Vector3(); private hv = new Vector3(); private hw = new Vector3(); private ha = new Vector3(); private dt = 0; private y = 50; on = false;
-  constructor(n: number) { for (let i = 0; i < n; i++) { this.x.push(new Vector3()); this.v.push(new Vector3()); this.was.push(new Quaternion()); this.aim.push(new Quaternion()); } }
+  private then: Quaternion[] = []; private step1: number[] = []; private seen = false;
+  /** `limb`: which limb each bone belongs to, or -1. */
+  private limb: readonly number[];
+  constructor(n: number, limb: readonly number[] = []) { this.limb = limb; for (let i = 0; i < n; i++) { this.x.push(new Vector3()); this.v.push(new Vector3()); this.was.push(new Quaternion()); this.aim.push(new Quaternion()); this.then.push(new Quaternion()); this.step1.push(0); } }
   /** The new motion a moment before it is taken up, so that only the difference in speed is carried. */
   before(rot: Quaternion[], hips: Vector3) { rot.forEach((r, i) => this.aim[i].copy(r)); this.ha.copy(hips); this.led = true; } private led = false;
   /** `shown`, `hipsShown`: the last picture. `to`, `hips`: the new motion now. */
@@ -19,12 +22,19 @@ export class Blend {
     const most = Math.min(26, this.y * 1.3); shown.forEach((s, i) => {
       turnOf(q.copy(s).multiply(QI.copy(to[i]).invert()), this.x[i]); const v = turnOf(q.copy(s).multiply(QI.copy(this.was[i]).invert()), this.v[i]).multiplyScalar(f); if (g) { turnOf(q.copy(to[i]).multiply(QI.copy(this.aim[i]).invert()), T).multiplyScalar(g); v.sub(T); } v.clampLength(0, most);
     });
-    this.hx.copy(hipsShown).sub(hips); this.hv.copy(hipsShown).sub(this.hw).multiplyScalar(f); if (g) this.hv.sub(T.copy(hips).sub(this.ha).multiplyScalar(g)); this.hv.clampLength(0, 5); this.led = false; this.on = true;
+    this.hx.copy(hipsShown).sub(hips); this.hv.copy(hipsShown).sub(this.hw).multiplyScalar(f); if (g) this.hv.sub(T.copy(hips).sub(this.ha).multiplyScalar(g)); this.hv.clampLength(0, 5); this.led = false; this.on = true; this.seen = false;
   }
-  stop() { this.on = false; this.led = false; this.dt = 0; }
+  stop() { this.on = this.seen = false; this.led = false; this.dt = 0; }
+  /** Where a knee or an elbow is all but straight, the motion may turn the whole limb over from one picture to the next, though the hand or foot it leads to has hardly moved. What it turned by is taken up here, and the limb comes round in its own time. */
+  private flipped(to: Quaternion[], live: number) {
+    if (live <= 0) return; let hit = 0;
+    if (this.seen && live < 0.04) for (let i = 0; i < to.length; i++) { const g = this.limb[i] ?? -1; if (g < 0) continue; const d = this.then[i].angleTo(to[i]); if (d > 1.1 && d > this.step1[i] * 5) hit |= 1 << g; }
+    to.forEach((r, i) => { const g = this.limb[i] ?? -1; if (g < 0) return; if (hit & 1 << g) { if (!this.on) { this.x.forEach(x => x.set(0, 0, 0)); this.v.forEach(v => v.set(0, 0, 0)); this.hx.set(0, 0, 0); this.hv.set(0, 0, 0); this.y = 28; this.on = true; } turnOf(ofTurn(this.x[i], q).multiply(this.then[i]).multiply(QI.copy(r).invert()), this.x[i]); this.step1[i] = 0; } else this.step1[i] = this.seen ? this.then[i].angleTo(r) : 0; this.then[i].copy(r); }); this.seen = true;
+  }
   /** Writes what is seen, and remembers it. */
   step(to: Quaternion[], hips: Vector3, shown: Quaternion[], hipsShown: Vector3, live: number) {
     if (live > 0) { shown.forEach((s, i) => this.was[i].copy(s)); this.hw.copy(hipsShown); this.dt = live; }
+    this.flipped(to, live);
     if (!this.on) { to.forEach((r, i) => shown[i].copy(r)); hipsShown.copy(hips); return; }
     const y = this.y, e = Math.exp(-y * live), go = (x: Vector3, v: Vector3) => { T.copy(v).addScaledVector(x, y); x.addScaledVector(T, live).multiplyScalar(e); v.addScaledVector(T, -y * live).multiplyScalar(e); return x.lengthSq(); }; let most = 0;
     to.forEach((r, i) => { most = Math.max(most, go(this.x[i], this.v[i])); shown[i].copy(r).premultiply(ofTurn(this.x[i], q)); }); most = Math.max(most, go(this.hx, this.hv)); hipsShown.copy(hips).add(this.hx); if (most < 1e-6) this.on = false;

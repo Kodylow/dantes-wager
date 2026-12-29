@@ -9,7 +9,7 @@ const open = async () => { page = await ctx.newPage(); page.setDefaultTimeout(40
 const words = () => page.evaluate(() => [...document.querySelectorAll('.menu .item')].map(b => b.innerText.replace(/\s+/g, ' ').trim()));
 const press = async t => { await page.evaluate(() => { __g.warms = false; }); await page.locator('.menu .item', { hasText: t }).first().click(); await page.waitForFunction(() => !__g.paused && !document.querySelector('.menu')); };
 /** The bot goes to a share of the route, or to the end. What the game does on a checkpoint and at the end is done by the game. */
-const go = share => page.evaluate(share => { const g = __g, s = g.sim, n = s.level.route.length; g.ff(0); const b = g.bot; g.paused = true; let k = 0; while (!s.done && b.i < share * n && k++ < 60 * 1800) { if (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) if (e.t === 'checkpoint' || e.t === 'next') g.tell(e); if (g.owed) g.save(); } g.paused = false; return { i: b.i, of: n, done: s.done, at: s.checkpoint, id: g.id }; }, share);
+const go = share => page.evaluate(share => { const g = __g, s = g.sim, n = s.level.route.length; g.ff(0); const b = g.bot; g.paused = true; let k = 0; while (!s.done && b.i < share * n && k++ < 60 * 1800) { if (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) if (e.t === 'checkpoint' || e.t === 'next') g.tell(e); else g.book.read(e, g.look); if (g.owed) g.save(); } g.paused = false; return { i: b.i, of: n, done: s.done, at: s.checkpoint, id: g.id }; }, share);
 const holds = () => page.evaluate(() => { globalThis.gc?.(); const m = __g.r.info.memory; return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), textures: m.textures, geometries: m.geometries }; });
 await open(); say('title', JSON.stringify(await words())); await press(from === 'wood' ? 'Descend' : 'Choose a canto').catch(e => fail(e.message));
 for (;;) {
@@ -18,8 +18,9 @@ for (;;) {
   const back = await page.evaluate(() => ({ id: __g.id, resumed: __g.resumed, p: __g.sim.player.p })); if (back.id !== id || !back.resumed || Math.hypot(back.p.x - half.at.x, back.p.z - half.at.z) > 1.5) fail(id, 'came back wrong', JSON.stringify({ half, back })); else say(id, `closed at ${half.i} of ${half.of} and taken up there`);
   await press('Continue'); await page.waitForTimeout(3000); await page.screenshot({ path: `${out}-${id}-again.png` });
   // The bot is made anew half way: it starts from the route point nearest to where he stands.
-  await page.evaluate(i => { __g.ff(0); __g.bot.i = i; __g.bot.cpI = i; }, half.i); const end = await go(9); if (!end.done) { fail(id, 'did not end', JSON.stringify(end)); break; }
+  await page.evaluate(i => { __g.ff(0); __g.bot.i = i; __g.bot.cpI = i; __g.bot.won = __g.sim.guardians.all.filter(x => x.won).length; }, half.i); const end = await go(9); if (!end.done) { fail(id, 'did not end', JSON.stringify(end)); break; }
   if (id === 'dis') { await page.waitForFunction(() => document.querySelector('.menu.end')); await page.screenshot({ path: `${out}-end.png` }); say('the end', JSON.stringify(await words())); break; }
+  await page.waitForFunction(() => document.querySelector('.menu.written')); await page.waitForTimeout(800); await page.screenshot({ path: `${out}-${id}-written.png` }); say(id, 'wrote', await page.evaluate(() => `${__g.book.lines(__g.id)} lines, ${__g.book.written} in all`)); await page.keyboard.press('Enter');
   await page.evaluate(() => { __g.warms = false; }); await page.waitForFunction(was => __g.id !== was && !__g.opening, id);
 }
 say(bad ? `${bad} things wrong` : 'all twelve in one go'); await browser.close(); server.close(); process.exit(bad ? 1 : 0);

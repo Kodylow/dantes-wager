@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import violence from '../src/levels/violence.ts';
-import { BANK, Y } from '../src/levels/violence/places.ts';
+import { BANK, CENTAURS, Y } from '../src/levels/violence/places.ts';
 import { Bot, EXPERT } from '../src/bot/bot.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { NO_INPUT, type SimEvent } from '../src/sim/types.ts';
@@ -36,4 +36,8 @@ describe('the bank of the river of blood (12.73-75)', () => {
   });
   it('leaves the archer on the isle his bow', () => { const s = bank(); s.fired.add('bank4').add('bankClear'); s.step(NO_INPUT); const [a, r] = ['i4', 'r0'].map(id => s.enemies.find(e => e.id === id)!); expect(a!.common).toBe(true); expect(s.horde.yields(a!)).toBe(false); expect(s.horde.yields(r!)).toBe(true); });
   it('lets nobody leave over the first crown while they fight', () => { expect(violence.hazards.some(h => h.id === 'swell' && h.on > 0)).toBe(true); expect(violence.triggers.find(t => t.id === 'bankClear')!.actions).toContainEqual({ do: 'switch', id: 'swell', on: false }); });
+  it('lets the dead fall into the blood at the speed of falling, and nobody through a centaur', () => {
+    const s = bank(); wait(s, 3); const e = many(s).find(q => q.state !== 'vault')!; e.p = { x: 0, y: Y.bank + 1.5, z: -203 }; s.fight.slay(e, 'light1', 1); e.hurled = 2; e.push = { ...e.push, x: 0, z: 0 }; e.vy = 0; let t = 0; while (e.p.y > Y.blood && t < 240) { s.player.hp = 100; s.step(NO_INPUT); t++; } expect(t).toBeLessThan(50);
+    for (const c of CENTAURS) expect(s.world.blocked(c.x, c.y + 0.1, c.z, 0.2, 1.6)).toBeTruthy();
+  });
 });

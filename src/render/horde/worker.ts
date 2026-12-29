@@ -7,7 +7,7 @@ export function attend(say: (m: FromFar, give: Transferable[]) => void): (m: ToF
   let w: Wreck | null = null;
   return async m => {
     try {
-      if ('open' in m) { const { solids, frame, most } = m.open; await Wreck.load(); await Wreck.warm(frame); w = new Wreck(solids, frame, { most }); say('ready', []); return; }
+      if ('open' in m) { const { solids, frame, most, water } = m.open; await Wreck.load(); await Wreck.warm(frame); w = new Wreck(solids, frame, { most, water }); say('ready', []); return; }
       if (!w) return; for (const [name, ...args] of m.orders) (w[name] as (...a: unknown[]) => unknown)(...args); w.hero(m.p, m.v); w.update(m.dt); const sheet = w.report(m.sheet); say({ sheet }, [sheet.buffer]);
     } catch (e) { say({ failed: String(e) }, []); }
   };

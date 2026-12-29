@@ -1,0 +1,36 @@
+/** node tools/warrior.mjs [--want hurl,follow,hook,mill,star] [--port 53xx] [--out shots] [--w 960] [--film 1]: Dante's three weapons in the running game. A row of men is stood before him, a hand presses the buttons at set times, and the game is photographed. With --film every frame is kept at 30 a second, for ffmpeg. */
+import { mkdirSync, writeFileSync } from 'node:fs'; import { openGame, photograph } from './lab/page.mjs';
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, out = opt('out', 'shots'); mkdirSync(out, { recursive: true });
+const { page: p, errors, load, close } = await openGame({ port: +opt('port', 5381), width: +opt('w', 960) });
+/** `men`: [ahead, aside] in metres. `keys`: [from, to, button]. `at`: seconds to photograph. `side`: how far round the lens stands. */
+const LINE = [[4, 0], [5.6, 0.2], [7.4, -0.15], [9.5, 0.1], [7, 2.6], [8, -2.4]], RING = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = i * 2 * Math.PI / 7; return [Math.cos(t) * 3, Math.sin(t) * 3]; });
+const SHOTS = {
+  hurl: { arm: 'spear', men: LINE, keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [1.5, 2.1, 'parry'], [1.7, 1.8, 'attack']], at: [0.3, 0.44, 0.52, 0.62, 0.8, 1.4, 1.95, 2.1], side: 0.9, len: 3 },
+  follow: { arm: 'spear', men: [[9, 0, 'big']], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [0.9, 1.5, 'parry'], [1.1, 1.2, 'heavy']], at: [0.6, 1, 1.14, 1.2, 1.28, 1.36, 1.5, 1.7], side: 0.9, len: 2.6 },
+  pierce: { arm: 'spear', men: LINE, keys: [[0.1, 0.16, 'attack'], [0.5, 0.56, 'attack'], [0.95, 1, 'heavy']], at: [0.2, 0.34, 0.5, 0.65, 0.8, 1.2, 1.4], side: 1.1, len: 2.4 },
+  hook: { arm: 'chain', men: [[8, 0], [9, 1], [9, -1.1]], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [1, 1.06, 'heavy']], at: [0.3, 0.44, 0.56, 0.7, 0.85, 1.1, 1.6], side: 1.1, len: 3 },
+  mill: { arm: 'chain', men: RING, keys: [[0.1, 0.16, 'attack'], [0.55, 0.6, 'attack'], [1, 1.06, 'heavy']], at: [0.35, 0.55, 0.85, 1.4, 1.6, 1.75, 2, 2.15, 2.4], side: 0.6, len: 3.4 },
+  noose: { arm: 'chain', men: [[5, 0], [5.4, 1.4], [5.6, -1.6]], keys: [[0.1, 0.16, 'attack'], [0.5, 0.56, 'heavy']], at: [0.8, 0.9, 1, 1.15, 1.3], side: 0.9, len: 2 },
+  star: { arm: 'blade', men: RING, lines: ['chain:strike', 'blade:strike', 'chain:strike', 'blade:strike', 'spear:far', 'blade:strike', 'spear:far', 'blade:strong', 'spear:far'], keys: [[0.2, 0.26, 'heavy']], at: [0.15, 0.5, 0.7, 0.8, 0.95, 1.2, 1.6], side: 0.5, len: 2 },
+};
+if (await load(opt('level', 'proving'))) {
+  await p.waitForFunction(() => { const g = window.__g; g.paused = true; g.frame(1 / 60); g.paused = false; return !g.stage.loading; }, null, { timeout: 180000, polling: 300 });
+  await p.evaluate(() => { const g = window.__g; window.__draw = g.steady.during.bind(g.steady); g.ff(0); const st = document.createElement('style'); st.textContent = '#ui > :is(.hint, .obj, .lesson) { display: none !important }'; document.head.append(st); });
+  for (const want of opt('want', 'hurl,follow,pierce,hook,mill,noose,star').split(',')) {
+    const S = { ...SHOTS[want], fov: +opt('fov', opt('film', '') ? 50 : 0) };
+    await p.evaluate(S => {
+      const g = window.__g, s = g.sim, P = s.player; while (s.cutscene) s.endCutscene(); s.warrior.reset(); s.events.length = 0; P.act = null; P.move = null; P.state = 'ground'; P.t = 0; P.p = { x: 0, y: 0, z: 1 }; P.vel = { x: 0, y: 0, z: 0 }; P.yaw = 0; P.weapon = S.arm; P.lock = null; P.hp = 100; s.gaze = 0;
+      const pool = window.__pool ??= s.enemies.filter(e => e.spawn.kind === 'umbra'); for (const e of s.enemies) if (!pool.includes(e)) { e.state = 'dormant'; } pool.forEach((e, i) => { if (i >= S.men.length) { e.state = 'dormant'; e.act = null; e.p = { x: 40, y: -30, z: 40 }; } });
+      S.men.forEach(([f, x, big], i) => { const e = pool[i]; Object.assign(e, { state: 'chase', t: 0, act: null, calm: 0, hp: big ? 100 : 34, yaw: Math.PI, pain: null, common: !big }); e.p = { x, y: 0, z: 1 - f }; });
+      s.warrior.canto.clear(); if (S.lines) { s.warrior.canto.lines = [...S.lines]; s.warrior.canto.t = 3; }
+      window.__s = S; window.__t0 = null; g.bot = { think: () => { const t = s.time - (window.__t0 ?? s.time), i = { mx: 0, mz: 0, sprint: false }; s.fight.token = 99; P.hp = 100; if (window.__t0 !== null) { for (const [a, b, k] of S.keys) if (t >= a && t < b) i[k] = true; } return i; } };
+      if (S.fov) g.rail.opts.fov = S.fov; g.steady.during = () => {}; for (let k = 0; k < 420; k++) { P.p = { x: 0, y: 0, z: 1 }; if (S.lines) s.warrior.canto.t = 3; S.men.forEach(([f, x], i) => { const e = window.__pool[i]; e.p = { x, y: 0, z: 1 - f }; e.yaw = Math.atan2(x, -f) + Math.PI; e.state = 'chase'; e.act = null; }); g.rail.yaw = S.side; g.frame(1 / 60); } window.__t0 = s.time;
+    }, S);
+    const times = opt('film', '') ? Array.from({ length: Math.round(S.len * 30) }, (_, i) => i / 30) : S.at;
+    for (const [i, t] of times.entries()) {
+      const info = await p.evaluate(async ([t, side]) => { const g = window.__g, s = g.sim; g.steady.during = () => {}; for (let n = 0; n < 900 && s.time < window.__t0 + t - 1e-6; n++) { g.rail.yaw = side; g.frame(1 / 60); } g.steady.during = window.__draw; g.frame(0.0001); await new Promise(requestAnimationFrame); return { t, act: s.player.act?.id ?? s.player.state, spear: s.warrior.spear.phase, chain: s.warrior.chain.phase, lines: s.warrior.canto.lines.length, men: window.__pool.slice(0, window.__s.men.length).map(e => e.state + ':' + Math.round(e.hp)).join(' ') }; }, [t, S.side]);
+      const f = `${out}/${want}-${String(i).padStart(3, '0')}.jpg`; writeFileSync(f, opt('film', '') ? Buffer.from((await p.evaluate(() => { const g = window.__g; g.frame(0.0001); return g.r.domElement.toDataURL('image/jpeg', 0.94); })).split(',')[1], 'base64') : await photograph(p)); if (!opt('film', '')) console.log(f, JSON.stringify(info));
+    }
+  }
+}
+if (errors.length) console.log([...new Set(errors)].slice(0, 8).join('\n')); await close();

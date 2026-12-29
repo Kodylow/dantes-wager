@@ -103,3 +103,22 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: "fight-${{ matrix.level }}-${{ matrix.api }}", path: shots/gpu, retention-days: 7, if-no-files-found: ignore }
+
+  # The key for writing down faults while playing, pressed in the real preview on a real card: started by the label `note`.
+  note:
+    name: The note key
+    if: ${{ github.event.label.name == 'note' }}
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: sh tools/preview.sh "$PWD/shots/preview"
+      - run: INFERNO_CARD=1 node tools/notes.mjs shots/preview
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: note-key, path: shots/notes, retention-days: 7, if-no-files-found: ignore }
