@@ -38,6 +38,8 @@ export class Horde {
   mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false }); } return m; }
   /** Running for its life: it takes no turn. */
   flees(e: Enemy) { return e.common && (this.minds.get(e.id)?.rout ?? 0) > 0; }
+  /** It has seen something it will not forget, and has not got over it yet. */
+  shaken(e: Enemy) { return e.common && (this.minds.get(e.id)?.fear ?? 0) > 0.3; }
   private key(x: number, z: number) { return Math.floor(x / 1.5) * 4096 + Math.floor(z / 1.5); }
   /** Whoever stands within `r` (up to 1.5 m) of a place. */
   private round(p: V3, r: number, out: Enemy[]): Enemy[] {

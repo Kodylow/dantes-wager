@@ -25,9 +25,9 @@ export class Gore {
   /** gAt: where and when it left. gGo: how fast, and how long until it lands. gForm: thickness, a seed. */
   private wet() {
     const m = new MeshStandardNodeMaterial({ side: DoubleSide }), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), form = attribute('gForm', 'vec4'), t = (this.now as N).sub(at.w), out = varying(step(0, t).mul(step(t, go.w))), q = positionGeometry;
-    const v = go.xyz.sub(vec3(0, t.mul(G), 0)), p = at.xyz.add(go.xyz.mul(t)).sub(vec3(0, t.mul(t).mul(G / 2), 0)), look = normalize(cameraPosition.sub(p)), side = normalize(cross(v, look).add(vec3(0.0001))), long = v.length().mul(0.016).add(form.x).min(form.x.mul(9)), wide = form.x.max(cameraPosition.distance(p).mul(0.0011));
+    const v = go.xyz.sub(vec3(0, t.mul(G), 0)), p = at.xyz.add(go.xyz.mul(t)).sub(vec3(0, t.mul(t).mul(G / 2), 0)), look = normalize(cameraPosition.sub(p)), side = normalize(cross(v, look).add(vec3(0.0001))), long = v.length().mul(0.014).add(form.x).min(form.x.mul(9)), wide = form.x.max(cameraPosition.distance(p).mul(0.0011));
     m.positionNode = p.add(normalize(v.add(vec3(0.0001))).mul(q.x.mul(long))).add(side.mul(q.y.mul(wide))).mul(out).add(vec3(0, -999, 0).mul(float(1).sub(out)));
-    const w = uv().sub(0.5).mul(2), round = vec2(w.x, w.y).length(); m.opacityNode = step(round, 0.95); m.alphaTest = 0.5; m.normalNode = normalize(vec3(w.x.mul(0.5), w.y, 0.75)); m.colorNode = vec3(0.16, 0.007, 0.005); m.roughness = 0.16; m.metalness = 0; return m;
+    const w = uv().sub(0.5).mul(2), round = vec2(w.x, w.y).length(); m.opacityNode = step(round, 0.95); m.alphaTest = 0.5; m.normalNode = normalize(vec3(w.x.mul(0.5), w.y, 0.75)); m.colorNode = vec3(0.075, 0.003, 0.0025); m.roughness = 0.3; m.metalness = 0; return m;
   }
   /** gAt: where and when it is made, which may be later. gGo: out of the surface, and which way it is turned. gForm: how long, how wide, a seed, what kind. */
   private stain() {
@@ -47,7 +47,7 @@ export class Gore {
   gush(p: V3, v: V3, n: number, wild: number, size = 1, wait = 0) {
     const r = this.r, y = this.floor(p.x, p.z, p.y); if (y === null) return; const h = Math.max(0.02, p.y - y), D = DROPS * 4, d = this.d;
     for (let k = 0; k < n; k++) {
-      const s = 0.35 + r() * 0.8, a = r() * 6.283, b = r() * wild, vx = v.x * s + Math.cos(a) * b, vz = v.z * s + Math.sin(a) * b, vy = v.y * s + (r() - 0.25) * wild, t = (vy + Math.sqrt(vy * vy + 2 * G * h)) / G, i = this.di; this.di = (i + 1) % DROPS; const thick = (0.008 + r() ** 4 * 0.045) * size;
+      const s = 0.35 + r() * 0.8, a = r() * 6.283, b = r() * wild, vx = v.x * s + Math.cos(a) * b, vz = v.z * s + Math.sin(a) * b, vy = v.y * s + (r() - 0.25) * wild, t = (vy + Math.sqrt(vy * vy + 2 * G * h)) / G, i = this.di; this.di = (i + 1) % DROPS; const thick = (0.006 + r() ** 5 * 0.026) * size;
       d.set([p.x, p.y, p.z, this.now.value + wait + r() * 0.03], i * 4); d.set([vx, vy, vz, t], D + i * 4); d.set([thick, r(), 0, 0], D * 2 + i * 4);
       if (r() < 0.12) { const x = p.x + vx * t, z = p.z + vz * t, q = this.world.ray(p, { x, y: y + 0.3, z }), sp = Math.hypot(vx, vz), way = Math.atan2(vz, vx); if (q >= 1) { const g = this.floor(x, z, y); if (g !== null) this.put({ x, y: g, z }, UP, way, (0.25 + sp * 0.12 + r() * 0.3) * size, (0.2 + r() * 0.25) * size, SPLAT, wait + t); } }
     }
