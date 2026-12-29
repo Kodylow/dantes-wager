@@ -2,6 +2,11 @@ import { at, level, zone } from './kit.ts';
 import type { Mood, Trigger } from '../sim/types.ts';
 import { APART, BALCONY, COMPANIES, DAIS, MARK, SEAT, FALL, H, k, ORBIT, ORGAN, POINTS, pol, R, RAYS, ROSTRA, STAIR, STAR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
 
+/**
+ * NEEDS (for the roll-out of real assets): weathered ashlar wall 12 m with blind arches; ruined battlement; gate arch 7 m; carved marble letters, 2 m wide and 8 to 10 m high;
+ * an old dead tree with four platforms; bronze ship's ram; fluted column drums; organ pipes 9 to 28 m, bronze; armillary ring; five planets as worn globes with a flat top;
+ * hooded robed figures, standing, bowed and seated, seen from behind; grass; a stone seat; spears, a round shield, a bow; a balance pan 3 m across; black shallow water.
+ */
 /** Cold and nearly lightless. All the warmth in this level comes from the fire on the summit (4.68-69). */
 const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x7089ad, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
 
