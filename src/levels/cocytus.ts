@@ -5,7 +5,7 @@ import { at, level, zone } from './kit.ts';
 import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
 import { wings } from './cocytus/wings.ts';
 import { sleepers } from './cocytus/sleepers.ts';
-import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, EXIT, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
+import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, EXIT, HOLE, KEY, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
 import { HERE } from './springs.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
@@ -133,7 +133,7 @@ k.part(CAUSE.a, -10, 10, -8, 9.5, L - 2, L + 40); for (const s of [-1, 1]) k.par
 const low = zone(0, L + 0.8, 0, 236, 3.6, 236);
 k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); k.cold(low, [], { id: 'antenora', secs: 50, max: 0.79, off: true });
 const out = polar(275, 1), gust = polar(284, 33);
-const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9dcec, keyDir: at(-0.62, 0.62, 0.48), ambient: 0x7590a8, accent: 0x141d26, weather: 'snow', sun: 4.3 };
+const MOOD: Mood = { sky: 0x070b10, fog: 0x121a22, fogDensity: 0.0105, key: 0xd6e6f8, keyDir: KEY, ambient: 0x4a5a6a, accent: 0x10202c, weather: 'snow', sun: 5 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
 for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'wind', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {

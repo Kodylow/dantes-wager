@@ -14,11 +14,20 @@ export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
 export type CreatureId = 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan' | 'throng' | 'charon' | 'farinata' | 'ciacco' | 'phlegyas' | 'lovers' | 'cavalcante' | 'shade-mid' | 'shade-dot';
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
-<<<<<<< HEAD
-export const CAST: Record<string, CreatureId[]> = { heresy: ['farinata'], violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['fiend', 'fiend-far', 'phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng'], gluttony: ['ciacco', 'shade-far', 'shade-mid', 'shade-dot'], lust: ['shade-far', 'shade-mid', 'shade-dot'], limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'], gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'], malebolge: ['shade-far', 'shade-mid', 'shade-dot', 'throng'], avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'] };
-=======
-export const CAST: Record<string, CreatureId[]> = { heresy: ['farinata', 'cavalcante'], violence: ['shade', 'shade-far', 'centaur'], slaughter: ['fiend', 'fiend-far'], wood: ['leopard', 'lion', 'wolf'], styx: ['fiend', 'fiend-far', 'phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng'], gluttony: ['ciacco', 'shade-far', 'shade-mid', 'shade-dot'], lust: ['lovers', 'shade-far', 'shade-mid', 'shade-dot'], limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'], gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'], malebolge: ['shade-far', 'shade-mid', 'shade-dot', 'throng'], avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'] };
->>>>>>> 745bfee1ba316cd1ce505253effebc7b7384bbc1
+export const CAST: Record<string, CreatureId[]> = {
+  heresy: ['farinata', 'cavalcante'],
+  violence: ['shade', 'shade-far', 'centaur'],
+  slaughter: ['fiend', 'fiend-far'],
+  wood: ['leopard', 'lion', 'wolf'],
+  styx: ['fiend', 'fiend-far', 'phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
+  gluttony: ['ciacco', 'shade-far', 'shade-mid', 'shade-dot'],
+  lust: ['lovers', 'shade-far', 'shade-mid', 'shade-dot'],
+  limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'],
+  gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'],
+  malebolge: ['shade-far', 'shade-mid', 'shade-dot', 'throng'],
+  avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'],
+  cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot'],
+};
 /** Virgil goes with him through all of Hell. */
 const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
 /** Whose clips a creature moves with, where it is not its own name. */
