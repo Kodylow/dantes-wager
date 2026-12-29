@@ -26,7 +26,7 @@ describe('gluttony', () => {
     const H = G.hall, s = new Sim({ ...gluttony, spawn: { ...H.high, z: H.high.z - 3 }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => ['table', 'ate', 'weigh', 'spout'].includes(t.id)) }), up = () => s.movers.find(m => m.solid === 'block-1')!.c.y, y0 = up();
     const walk = (x: number, z: number) => { for (let i = 0; i < 1200 && Math.hypot(x - s.player.p.x, z - s.player.p.z) > 0.8; i++) { const dx = x - s.player.p.x, dz = z - s.player.p.z, d = Math.hypot(dx, dz); s.step({ ...NO_INPUT, mx: dx / d, mz: dz / d, sprint: true, jump: i % 50 > 40, interact: i % 20 === 0 }); } };
     for (let i = 0; i < 10; i++) s.step(NO_INPUT); s.step({ ...NO_INPUT, interact: true }); expect(s.cutscene).toBe('gluttony-table'); s.choose('gluttony-table', 'eat'); s.endCutscene(); for (let i = 0; i < 5; i++) s.step(NO_INPUT); expect(s.can('sprint')).toBe(false); expect(s.isOn('glut')).toBe(true);
-    walk(H.pan.x, H.pan.z); for (let i = 0; i < 300; i++) s.step(NO_INPUT); expect(up()).toBeLessThan(y0 - 10); expect(s.player.state).not.toBe('dead');
+    walk(H.pan.x, H.pan.z); for (let i = 0; i < 300; i++) s.step(NO_INPUT); expect(up()).toBeLessThan(y0 - 6); expect(s.player.state).not.toBe('dead');
     walk(H.spout.x, H.spout.z); for (let i = 0; i < 120; i++) s.step({ ...NO_INPUT, interact: i % 20 === 0 }); expect(s.can('sprint')).toBe(true);
   });
   it('turns the rule round: the torrent cannot be crossed without its current', () => {

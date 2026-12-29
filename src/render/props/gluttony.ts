@@ -46,7 +46,7 @@ function world(): Group {
   // The hall: ribs of what was eaten, jars, roots down the cliffs.
   for (const [x, z, yaw, s] of [[9, -99.5, 0.5, 2.6], [15, -55, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
   for (const [x, z, t, a, s] of [[-17, -52, 0.5, 1, 1], [9, -56, 1.25, 4, 0.8], [15, -98, 0.7, 2.2, 1.5], [-33, -90, 0.35, 5, 1.5], [-22, -112, 1.1, 0.4, 1.2], [15, -112, 0.2, 3, 1.1], [-24, -136, 0.45, 2, 1.5], [28, -146, 0.9, 5.4, 1.8], [17, -204, 0.6, 1.5, 2], [-15, -226, 1.2, 3.6, 1.6]]) jar(y.in(M.marble, z), x, -0.7 * s, z, t, a, s);
-  for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = -46 - i * 6.8 - r() * 3, x = s * (31 + r() * 2), h = 9 + r() * 13; if (z < -54 && z > -98) continue; root(y.in(M.wood, z), [x + s * 3, h, z], [x - s * (4 + r() * 5), -0.6, z + (r() - 0.5) * 9], 0.3 + r() * 0.45, r); }
+  for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = -46 - i * 6.8 - r() * 3, x = s * (31 + r() * 2), h = 9 + r() * 13; if (z < -54 && z > -112) continue; root(y.in(M.wood, z), [x + s * 3, h, z], [x - s * (4 + r() * 5), -0.6, z + (r() - 0.5) * 9], 0.3 + r() * 0.45, r); }
   // The larder: hooks from beams nobody can reach.
   for (const z of [-150, -160, -172, -184, -194]) { const b = y.in(M.wood, z); b.box([-5, 21, z], 15, 0.35, 0.4, 0, 0.8); for (let i = 0; i < 6; i++) hook(y.in(M.iron, z), -17 + i * 4.8 + r() * 2, 20.7, z, 3 + r() * 5.5, r); }
   // Tallow lamps in iron cages, each hung where a climb begins.

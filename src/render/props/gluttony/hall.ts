@@ -57,7 +57,7 @@ export function hall(r: R): { o: Object3D; tick: Tick } {
   // The butcher's blocks, scored on every side and bound in iron. Each hangs until its chain is loosed.
   const slack: Mesh[] = []; H.blocks.forEach((_, i) => { const s = box(`block-${i}`), w = new Soup(), k = new Soup(), c = new Soup(), a = s.h; for (let x = 0; x < 4; x++) for (let z = 0; z < 3; z++) w.box([(x + 0.5) * a.x / 2 - a.x, 0, (z + 0.5) * a.z * 2 / 3 - a.z], a.x / 4 - 0.02, a.y - (r() * 0.03), a.z / 3 - 0.02, 0, 1.1 + r() * 0.9);
     for (const y of [-0.9, 0.9]) for (const [x, z, hx, hz] of [[0, a.z, a.x + 0.04, 0.05], [0, -a.z, a.x + 0.04, 0.05], [a.x, 0, 0.05, a.z + 0.04], [-a.x, 0, 0.05, a.z + 0.04]]) k.box([x, y, z], hx, 0.13, hz); for (let q = 0; q < 9; q++) k.box([(r() - 0.5) * 3, (r() - 0.5) * 1.4, a.z + 0.02], 0.02, 0.2 + r() * 0.25, 0.02, 0, 0.3);
-    for (const x of [-1, 1]) for (const z of [-1, 1]) chain(c, [x * (a.x - 0.2), a.y, z * (a.z - 0.2)], [0, a.y + 3.4, 0]); chain(c, [0, a.y + 3.4, 0], [0, a.y + 22, 0]); const ch = mesh(c, M.iron()); slack.push(ch); ride(`block-${i}`, mesh(w, M.wood()), mesh(k, M.iron()), ch); });
+    for (const x of [-1, 1]) for (const z of [-1, 1]) chain(c, [x * (a.x - 0.2), a.y, z * (a.z - 0.2)], [0, a.y + 3.4, 0]); chain(c, [0, a.y + 3.4, 0], [0, a.y + 26, 0]); const ch = mesh(c, M.iron()); slack.push(ch); ride(`block-${i}`, mesh(w, M.wood()), mesh(k, M.iron()), ch); });
   // The scale by the high table, and the spout.
   { const s = new Soup(), post = new Soup(), p = H.pan; s.lathe([0, -0.35, 0], [0, 1, 0], [[0, 0], [1.1, 0], [1.75, 0.45], [1.85, 0.7], [1.72, 0.7], [1.2, 0.62], [0, 0.62]], 24); for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + 0.78; chain(s, [Math.cos(a) * 1.7, 0.3, Math.sin(a) * 1.7], [0, 6.2, 0]); } chain(s, [0, 6.2, 0], [0, 8, 0]); ride('pan', mesh(s, M.iron()));
     post.tube([[p.x + 3.2, -0.5, p.z - 1], [p.x + 3, 9.4, p.z - 0.6], [p.x, 9.7, p.z], [p.x - 4.6, 10.2, p.z + 0.4]], t => 0.34 - t * 0.12, 8, 1.2); g.add(mesh(post, M.wood()));
@@ -75,7 +75,7 @@ export function hall(r: R): { o: Object3D; tick: Tick } {
     for (const { id, o } of follow) { const m = sim?.movers.find(q => q.solid === id); if (m) o.position.set(m.c.x, m.c.y, m.c.z); }
     const seat = sim?.movers.find(q => q.solid === 'spit-0'); if (seat) spin.rotation.z = Math.atan2(seat.c.y - W.y, seat.c.x - W.x);
     for (const c of casks) c.rotation.x = c.parent!.position.z / 1.04;
-    H.blocks.forEach((_, i) => { const m = sim?.movers.find(q => q.solid === `block-${i}`); slack[i].visible = !m || m.c.y > box(`block-${i}`).c.y + 10.95; });
+    H.blocks.forEach((_, i) => { const m = sim?.movers.find(q => q.solid === `block-${i}`); slack[i].visible = !m || m.c.y > box(`block-${i}`).c.y + 6.95; });
     const flood = sim?.chases.find(c => c.id === 'flood'); wave.visible = !!flood?.on; if (flood?.on) { wave.position.set(flood.p.x, flood.p.y - 1.5 + Math.sin(t * 5) * 0.3, flood.p.z); wave.rotation.y = flood.yaw; wave.rotation.z = Math.sin(t * 2.3) * 0.02; }
     const f = 1 + Math.sin(t * 7.1) * 0.05 + Math.sin(t * 12.7 + 1) * 0.04 + Math.sin(t * 1.9) * 0.07; const k = !!sim && sim.player.p.z < -109, lit = !!sim?.isOn('oven-a');
     // Three lamps, moved on ahead of the player: hearth, cellar and table first; then the two ovens and the carver's block.

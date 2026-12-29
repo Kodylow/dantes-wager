@@ -69,7 +69,7 @@ put('stone', -26.6, 0.44, -78, 17.6, 17, 2);
 put('wall', 0, 12.6, -103, F.half * 2, 2.4, 14); put('wall', 0, 6.6, -105.2, F.half * 2, 2, 8);
 put('stone', -20, 1.6, -98.4, 3.4, 3.4, 2.4); run(-20, 1.6, -98.4);
 // They hang in the corner no other road comes near: from the rings or the wheel a lone block is out of reach.
-H.blocks.forEach(([x, y], i) => { k.mover(k.slab(x, y, -100.3, 4, 2.8, 3, { id: `block-${i}`, skin: 'bark', hidden: true }), [at(0, 11, 0), at(0, 0, 0)], { id: `block-drop-${i}`, mode: 'once', speed: 4, off: true }); k.go('run', x, y, -100.3); });
+H.blocks.forEach(([x, y], i) => { k.mover(k.slab(x, y, -100.3, 4, 2.8, 3, { id: `block-${i}`, skin: 'bark', hidden: true }), [at(0, 7, 0), at(0, 0, 0)], { id: `block-drop-${i}`, mode: 'once', speed: 4, off: true }); k.go('run', x, y, -100.3); });
 run(-31, 12.6, -103); run(-26, 6.6, -105.2); run(-6, 6.6, -105.2);
 // Beside the high table: the pan that only a full belly sinks, and the spout to stand under.
 k.mover(k.slab(H.pan.x, H.pan.y, H.pan.z, 3, 3, 0.7, { id: 'pan', skin: 'iron', hidden: true }), [at(0, 0, 0), at(0, -0.7, 0)], { id: 'pan-sink', mode: 'once', speed: 0.6, off: true });
@@ -220,7 +220,8 @@ export default level(k, {
     { id: 'secret', zone: zone(G.chimney.x, 27, G.chimney.z, 6, 3, 6), actions: [{ do: 'cutscene', id: 'gluttony-shelter' }] },
     { id: 'larder', zone: zone(-6, 9, -141, 4, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The hooks pass over the carver, who never looks up. Fall on him, or stay on and let him work.' }] },
     { id: 'larder-done', cleared: 'larder', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
-    { id: 'aqueduct', zone: zone(-5, 10, -207.4, 6, 3, 6.2), actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'flood', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'The dam has gone. It is coming down the aqueduct behind you.' }] },
+    { id: 'dam', zone: zone(-6.6, 14.8, -198, 4, 3, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The dam behind you is groaning. When you drop, do not stop.' }] },
+    { id: 'aqueduct', zone: zone(-5, 10, -207.4, 6, 3, 6.2), actions: [{ do: 'switch', id: 'flood', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'The dam has gone. It is coming down the aqueduct behind you.' }] },
     { id: 'granary', after: 'flood', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb. Something below is barking' }, { do: 'hint', text: 'The filth breaks on the granary, and sinks back.' }] },
     { id: 'crown', zone: zone(0, 26, g.z - 1, 9, 3, 11), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-cerberus' }, { do: 'objective', text: 'Leap' }] },
     { id: 'nave', zone: zone(0, -4.5, c.z - 4.5, W * 2, 4, D * 2 - 9), actions: [{ do: 'switch', id: 'glut', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-earth' }] },
