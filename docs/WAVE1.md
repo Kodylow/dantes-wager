@@ -1,5 +1,5 @@
 # Wave 1 handover: shared systems
-Built by eleven agents, joined in `src/game.ts` and `src/render/moving.ts`. Guides: `MECHANICS.md`, `FORMS.md`. Research: `research/ascend-inferno-episodes.md` covers the seven podcast episodes in detail **through Canto 17**; episodes 5 to 7 are still being transcribed.
+Built by eleven agents, joined in `src/game.ts` and `src/render/moving.ts`. Guides: `MECHANICS.md`, `FORMS.md`. Research: `research/ascend-inferno-episodes.md` covers all seven podcast episodes. Lines marked [AUDIO] are machine transcription: check them against the recording before quoting.
 
 ## Checked
 Types; 214 tests; bot finishes the gym on 20 seeds, expert and novice; production build; title screen, menu and keyboard play in Chromium on WebGL2, no console errors.
