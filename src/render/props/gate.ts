@@ -4,9 +4,9 @@ import type { PropSet, Tick } from './types.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { BARS, PLAN, YARDS } from '../../levels/gate.ts';
 import gate from '../../levels/gate.ts';
-import { LAND, OAR, OAR2 } from '../../story/gate.ts';
+import { ACROSS, BANNER, CHARON, CHEST, FOLDED, LAND, OAR, OAR2, READ, SWOON, UNREAD } from '../../story/gate.ts';
 import { holds, finish, merge, ruin, sheet, stone, tube } from './gate/shape.ts';
-import { matter } from './gate/matter.ts';
+import { matter, READING } from './gate/matter.ts';
 import { BRIDGE, STOPS } from '../../levels/gate/barge.ts';
 import { GYRE, polar } from '../../levels/gate/gyre.ts';
 import { hornets, ring, RING, runners, SPEED, U, waiting } from './gate/crowd.ts';
@@ -75,6 +75,8 @@ const world = (rand: () => number): Object3D => {
   const snag = (['chainW', 'chainE'] as const).map((id, i) => { const s = i ? 1 : -1, z = -351.5 + STOPS[1], top = i ? new Vector3(-31, BRIDGE.pillar[2] + 0.4, z) : new Vector3(-86, BRIDGE.tower[2] + 0.4, z), m = new Mesh(merge(chain(top, new Vector3(H.x + s * (H.half + 0.6), H.deck + 0.4, z + 5), 0.26)), matter('iron')); root.add(m); return { id, m }; });
   // He who made the great refusal: seated, back turned, unnamed.
   { const c = hooded({ bow: 1.5, seed: 21, arms: false }); c.scale(1.45, 1.3, 1.6); const s = new Mesh(c, matter('bone')); s.castShadow = true; s.position.set(-53, -10.02, -138); s.rotation.y = 1.1; plain.add(s); }
+  // And one that runs with the crowd, a head and shoulders over it, its wings folded round it like a coat: seen once, as he is named.
+  const folded = hooded({ bow: 0.7, seed: 44, arms: false }); folded.scale(1.9, 3.5, 1.9); const coat = new Mesh(folded, matter('bone')); coat.visible = false; plain.add(coat);
   // Angels who took no side: three, backs turned, on the pinnacle over the wheel.
   for (const i of [-1, 0, 1]) { const c = hooded({ bow: 0.35 + Math.abs(i) * 0.2, seed: 40 + i, arms: false }), s = new Mesh(c, matter('bone')), p = polar(93, 88.4, -18); c.scale(1.5, i ? 2.3 : 2.7, 1.5); s.castShadow = true; s.position.set(p.x + i * 1.5, p.y, p.z); s.rotation.y = Math.PI + i * 0.2; plain.add(s); }
   const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const back = new PointLight(0xff5a30, 1500, 90, 1.5); back.position.set(0, 50, -44); above.add(back); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
@@ -82,13 +84,14 @@ const world = (rand: () => number): Object3D => {
   // Wasps settling where the player will be if they do not move: one swarm for each strike the sim has called.
   const sting = new MeshStandardNodeMaterial({ color: 0x1a1206, emissive: 0x8a4a10, emissiveIntensity: 0.9 }), swarm = Array.from({ length: 3 }, () => { const m = new Mesh(merge(Array.from({ length: 260 }, () => { const t = new TetrahedronGeometry(0.009 + rand() * 0.009), a = rand() * 6.28, r = 2.3 * Math.sqrt(rand()); t.scale(0.7, 0.7, 2.2); t.rotateY(a); t.translate(Math.cos(a) * r, rand() * 0.9, Math.sin(a) * r); return finish(t); })), sting); m.visible = false; m.frustumCulled = false; root.add(m); return m; });
 
-  const eye = new Vector3(0, 10, 160), dir = new Vector3(0, 0, -1), hero = new Vector3(), local = new Vector3(), sky: [Light, number][] = [], home = gate.solids.find(s => s.id === gate.movers.find(m => m.id === 'sail0')!.solid)!.c.z; let quiet = 0, near = 0, offset = 150, clock = 0, late = 0, last = 0, dark = 0, runS = RING * 0.12;
+  const eye = new Vector3(0, 10, 160), dir = new Vector3(0, 0, -1), hero = new Vector3(), local = new Vector3(), sky: [Light, number][] = [], home = gate.solids.find(s => s.id === gate.movers.find(m => m.id === 'sail0')!.solid)!.c.z; const quiet: [number, number] = [0, 0], walk = new Vector3(); let near = 0, offset = 150, clock = 0, late = 0, last = 0, dark = 0, runS = RING * 0.12;
   dome.onBeforeRender = (_r, _s, c: Camera) => { eye.setFromMatrixPosition(c.matrixWorld); dir.set(0, 0, -1).transformDirection(c.matrixWorld); };
   const jambs: Object3D[] = []; above.traverse(o => { if (o.name === 'jamb') jambs.push(o); });
   const tick: Tick = (_t, dt, sim, scene) => {
+    if (scene?.eye && scene.look) { eye.copy(scene.eye); dir.copy(scene.look).sub(eye).normalize(); }
     clock += dt; swing.tick(sim); const id = scene?.id ?? '', at = scene ? scene.shot + scene.u : 0, P = sim?.player.p ?? eye;
     // The banner leads, the crowd follows at its pace; in the scene it passes on its line.
-    runS = (runS + SPEED * dt) % RING; if (id === 'gate.neutrals' && scene!.shot === 6) runS = 112 + 58 * scene!.u; U.run.value = runS; U.lost.value = (U.lost.value as number + SPEED * 0.8 * dt) % 190; for (const [u, w] of [[U.out, GYRE.outer], [U.in, GYRE.inner]] as const) u.value = ((u.value as number) + (w === GYRE.outer ? 1 : -1) * SPEED * dt * 2 / (w.r0 + w.r1)) % (Math.PI * 2); U.time.value = clock; RU.time.value = clock; flag.tick(runS);
+    runS = (runS + SPEED * dt) % RING; if (id === 'gate.neutrals' && scene!.shot === BANNER) runS = 112 + 58 * scene!.u; U.run.value = runS; U.lost.value = (U.lost.value as number + SPEED * 0.8 * dt) % 190; for (const [u, w] of [[U.out, GYRE.outer], [U.in, GYRE.inner]] as const) u.value = ((u.value as number) + (w === GYRE.outer ? 1 : -1) * SPEED * dt * 2 / (w.r0 + w.r1)) % (Math.PI * 2); U.time.value = clock; RU.time.value = clock; flag.tick(runS);
     hero.set(P.x, P.y + 0.9, P.z); if (scene) hero.copy(eye); U.eye.value.copy(eye); U.hero.value.copy(hero);
     // The barge sails in the sim. Between two ticks it is drawn where it will be, on the same count of time as the player is, or the deck would shake underfoot.
     const swoon = id === 'gate.swoon', hull = sim?.movers.find(m => m.id === 'sail0'), t0 = sim?.tick ?? 0; if (hull) late = Math.min(1 / 60, Math.max(0, late + (scene ? 0 : dt) - (t0 - last) / 60)); last = t0;
@@ -97,11 +100,15 @@ const world = (rand: () => number): Object3D => {
     // The wind takes the lantern in mid-leg, and the light goes out of the whole river until somebody lights it again.
     const out = !!sim?.fired.has('free') && !sim.fired.has('lantern') && ship < STOPS[1] - 28; dark += ((out ? 1 : 0) - dark) * Math.min(1, dt * (out ? 1.6 : 3)); lamp.tick(clock, 1 - dark); if (!sky.length) { let o: Object3D | null = root; while (o?.parent) o = o.parent; o?.traverse(q => { const l = q as Light; if (l !== verm && ((l as DirectionalLight).isDirectionalLight || (l as HemisphereLight).isHemisphereLight)) sky.push([l, l.intensity]); }); } for (const [l, full] of sky) l.intensity = full * (1 - dark * 0.85);
     // He comes out of the dark while he is being described, and is there by the time he speaks.
-    const seen = sim?.seenScenes.has('gate.charon') || swoon, far = seen ? 0 : id === 'gate.charon' ? 130 * Math.max(0, 1 - at / 2) ** 1.4 : 130; offset = Math.abs(far - offset) > 60 ? far : offset + (far - offset) * Math.min(1, dt * 3); ferry.position.z = ship - offset; ferry.visible = eye.z < -200;
+    const seen = sim?.seenScenes.has('gate.charon') || swoon, far = seen ? 0 : id === 'gate.charon' ? 130 * Math.max(0, 1 - Math.max(0, at - CHARON.comes) / 1.4) ** 1.4 : 130; offset = Math.abs(far - offset) > 60 ? far : offset + (far - offset) * Math.min(1, dt * 3); ferry.position.z = ship - offset; ferry.visible = eye.z < -200;
     let blow: Blow | null = null, w = 0; for (const s of scene ? [] : sim?.strikes ?? []) { const u = s.t / s.dur; if (P.z < -326) blow = { x: s.p.x, y: s.p.y, z: s.p.z, u }; else if (w < 3) { const m = swarm[w++], r = s.r / 2.3 * (1.8 - 0.8 * u); m.visible = true; m.position.set(s.p.x, s.p.y + (1 - u) * 5, s.p.z); m.scale.set(r, 1 + (1 - u) * 3, r); m.rotation.y = clock * 9; } } for (; w < 3; w++) swarm[w].visible = false;
-    if (id === 'gate.charon' && scene!.shot === 6) { const i = scene!.u < 0.44 ? 0 : 1, from = i ? 0.46 : 0.06, u = (scene!.u - from) / (LAND[i] - from); if (u > 0 && u < 1) blow = { ...(i ? OAR2 : OAR), u }; }
-    near += ((ferry.visible ? 1 : 0) - near) * Math.min(1, dt * 2); quiet += ((swoon && at > 1 ? 1 : 0) - quiet) * Math.min(1, dt); old.tick(clock, dt, near, quiet, blow); dome.position.copy(eye);
-    const quake = swoon ? smooth(at, 2, 2.5) * (1 - smooth(at, 4.3, 5) * 0.7) : 0, f = RU.flash.value = swoon ? smooth(at, 2.9, 3.6) * (1 - smooth(at, 4.2, 5) * 0.8) : 0; verm.intensity = f * 5; const q = quake * 0.14; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
+    if (id === 'gate.charon' && scene!.shot === CHARON.strikes) { const i = scene!.u < 0.44 ? 0 : 1, from = i ? 0.46 : 0.06, u = (scene!.u - from) / (LAND[i] - from); if (u > 0 && u < 1) blow = { ...(i ? OAR2 : OAR), u }; }
+    near += ((ferry.visible ? 1 : 0) - near) * Math.min(1, dt * 2); if (id === 'gate.charon' && scene!.shot === CHARON.holds) blow = { ...ACROSS, u: Math.min(1, scene!.u / 0.3), held: true }; if (swoon && at > SWOON.oar[0] && at < SWOON.oar[1] + 1) blow = { ...CHEST, u: Math.min(1, at / 0.24), held: true };
+    for (const i of [0, 1] as const) quiet[i] = swoon ? smooth(at, SWOON.eyes[i], SWOON.eyes[i] + 0.09) : 0; old.tick(clock, dt, near, quiet, blow); dome.position.copy(eye);
+    const quake = swoon ? smooth(at, SWOON.quake, SWOON.quake + 0.5) * (1 - smooth(at, SWOON.quake + 2, SWOON.quake + 3) * 0.7) : 0, f = RU.flash.value = swoon ? smooth(at, SWOON.quake + 0.9, SWOON.quake + 1.6) * (1 - smooth(at, SWOON.quake + 2.2, SWOON.quake + 3) * 0.8) : 0; verm.intensity = f * 5; const q = quake * 0.14; root.position.set(Math.sin(clock * 41) * q, Math.sin(clock * 53) * q * 0.7, 0);
+    // The writing is dark, and lights as it is read aloud; and goes out behind them.
+    if (id === 'gate.inscription') { let r = 0; for (const [k, [a, b]] of Object.entries(READ)) if (scene!.shot >= +k) r = a - 1 + (b - a + 1) * (scene!.shot > +k ? 1 : Math.min(1, scene!.u / 0.8)); READING.read.value = r; READING.sunk.value = 0; READING.out.value = scene!.shot === UNREAD ? smooth(scene!.u, 0.3, 0.95) : 0; } else { READING.read.value = 99; READING.out.value = 0; READING.sunk.value = sim?.seenScenes.has('gate.inscription') ? 1 : 0; READING.hand.value.set(P.x, P.y + 1.2, P.z); }
+    coat.visible = id === 'gate.neutrals' && scene!.shot === FOLDED; if (coat.visible) { const u = scene!.u, s = 156 + 40 * u; coat.rotation.y = ring(s, 3.4, walk); coat.position.copy(walk); coat.position.y += 0.05 + Math.abs(Math.sin(clock * 5)) * 0.09; coat.rotation.z = Math.sin(clock * 5) * 0.03; }
     // The bodies in the jambs are all on the outer face.
     for (const o of jambs) o.visible = eye.z > 2;
     above.visible = eye.z > -262; plain.visible = eye.z < 70 && eye.y < 40 && shore.visible; if (eye.z < -190 && shore.visible) crowd.tick(eye, dir); else for (const o of crowd.o) o.visible = false; if (eye.z < -200) crew.tick(local.copy(eye).setZ(eye.z - ferry.position.z), dir); if (eye.z < -120 && eye.z > -300) lost.tick(eye, dir); else for (const o of lost.o) o.visible = false; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; for (const w of [wheelOut, into]) if (ringing && eye.x < -95) w.tick(eye, dir); else for (const o of w.o) o.visible = false; sea.visible = eye.z < 8; rocks.visible = eye.z < -170;

@@ -256,6 +256,7 @@ say('h-short', 0, -4.9, -52.6, 60, 6, 'Short. No harm: climb out. In the air, {d
 say('h-climb', 0, 0, -57, 60, 5, 'The thorns shut the way. Run at the great tree to climb it.');
 say('h-dive', -5, 8.4, -85, 6, 6, 'Jump here to dive into the leaves far below.');
 cp('cp-canopy', 0, 9, -62.5, 5, 5);
+triggers.push({ id: 'hill', zone: zone(-5, 0, -99, 40, 8, 12), actions: [{ do: 'cutscene', id: 'wood.hill' }] });
 cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with {attack}. Turn its leap with {parry}, or jump it.' }]);
 cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns your cuts from in front. Parry as its blade falls, then answer.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
@@ -294,10 +295,13 @@ triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpo
 triggers.push({ id: 'hang-back', after: 'wolf-ahead', actions: [{ do: 'switch', id: 'wolf-up', on: true }] });
 triggers.push({ id: 'again', after: 'ahead-after', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'wolf-ahead', on: false }, { do: 'switch', id: 'wolf-up', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
 triggers.push({ id: 'virgil', zone: zone(-10, 1.5, 13, 34, 4, 26), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'cutscene', id: 'wood.virgil' }] });
-triggers.push({ id: 'virgil-after', after: 'wood.virgil', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
-triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
-for (const a of ['afraid', 'unworthy']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
-triggers.push({ id: 'answer', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
+triggers.push({ id: 'road', after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.road' }] });
+triggers.push({ id: 'virgil-after', after: 'wood.road', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
+triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.road', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
+for (const a of ['afraid', 'unworthy', 'sent']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
+triggers.push({ id: 'errand', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.errand' }] });
+triggers.push({ id: 'ladies', after: 'wood.errand', actions: [{ do: 'cutscene', id: 'wood.ladies' }] });
+triggers.push({ id: 'answer', after: 'wood.ladies', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
 say('h-trust', 0, -5.4, 77, 12, 4, 'Step where he steps.');
 triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }] });
 triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'next', level: 'gate' }] });

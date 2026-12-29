@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, AdditiveBlending, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
-import { attribute, color, float, max, min, mix, normalGeometry, positionGeometry, smoothstep, transformNormalToView, uniform, vec3, vertexColor } from 'three/tsl';
+import { attribute, cameraPosition, color, float, max, min, mix, normalGeometry, positionGeometry, smoothstep, transformNormalToView, uniform, vec3, vertexColor } from 'three/tsl';
 import { mx_fractal_noise_float } from '../../noise.ts';
 import { ID, Soup, V } from './build.ts';
 
@@ -50,7 +50,10 @@ export function shatter(r: () => number, o: { x: number; z: number; floor: numbe
   const done = home.w.greaterThan(0.001).select(fly.div(home.w.max(0.001)), float(0)), a = turn.x.mul(done), b = turn.y.mul(done), ca = a.cos(), sa = a.sin(), cb = b.cos(), sb = b.sin();
   // Its own plane first, then over and over about the level line, and so it always comes down flat.
   const swing = (p: typeof positionGeometry | typeof normalGeometry) => { const x = p.x.mul(cb).sub(p.y.mul(sb)), y = p.x.mul(sb).add(p.y.mul(cb)); return vec3(x, y.mul(ca).sub(p.z.mul(sa)), y.mul(sa).add(p.z.mul(ca))); };
-  const drift = vec3(flung.x, 0, flung.z).mul(fly.add(slid)), rise = flung.y.mul(fly).sub(fly.mul(fly).mul(G / 2)); m.positionNode = swing(positionGeometry).add(home.xyz).add(drift).add(vec3(0, rise, 0)); m.normalNode = transformNormalToView(swing(normalGeometry)).normalize();
+  const drift = vec3(flung.x, 0, flung.z).mul(fly.add(slid)), rise = flung.y.mul(fly).sub(fly.mul(fly).mul(G / 2)); 
+  // A piece in the air goes round the lens and never through it; once it lies, it lies.
+  const mid = home.xyz.add(drift).add(vec3(0, rise, 0)), off = mid.sub(cameraPosition), near = off.length().max(0.05), clear = off.div(near).mul(max(0, float(3.2).sub(near))).mul(smoothstep(0, 0.35, home.w.sub(fly)));
+  m.positionNode = swing(positionGeometry).add(mid).add(clear); m.normalNode = transformNormalToView(swing(normalGeometry)).normalize();
   const n = mx_fractal_noise_float(positionGeometry.add(home.xyz).mul(1.7), 3, 2.3, 0.55, 1); m.colorNode = vertexColor().rgb.mul(n.mul(0.6).add(0.9)); const glow = attribute<'float'>('hot', 'float'), cool = home.w.greaterThan(0.001).select(smoothstep(6, 0, age), smoothstep(26, 0, age)), bright = smoothstep(0.7, 0, age);
   m.emissiveNode = mix(color(0xff5a18), color(0xffb765), bright).mul(glow.mul(cool.mul(cool).mul(0.8).add(bright.mul(0.9)).mul(n.add(0.7).clamp(0.15, 1.2))).add(bright.mul(smoothstep(0.45, 0.8, n.add(0.5))).mul(0.8)));
   const mesh = new Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; 
