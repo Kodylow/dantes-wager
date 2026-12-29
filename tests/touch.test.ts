@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { field, type Stamp } from '../src/render/elements/field.ts';
 import { MARK } from '../src/render/fight/scuffs.ts';
+import { lands } from '../src/render/fx/particles.ts';
 import { Touch } from '../src/render/fight/touch.ts';
 import type { Edge } from '../src/render/fight/path.ts';
 import { World } from '../src/sim/world.ts';
@@ -32,4 +33,12 @@ describe('what comes down', () => {
   it('presses the harder the faster it fell', () => { const q = place({ ash: 1, water: 0 }), k = { x: 0, y: 0.1, z: 0, handle: 1, on: 'world' as const }; q.t.begin(); q.t.knock({ ...k, speed: 3 }); q.t.knock({ ...k, speed: 10 }); expect(q.stamps[1]!.r).toBeGreaterThan(q.stamps[0]!.r); expect(q.stamps[1]!.press!).toBeGreaterThan(q.stamps[0]!.press!); });
   it('in the air marks nothing', () => { const q = place(); q.t.knock({ x: 0, y: 1.4, z: 0, speed: 9, handle: 1, on: 'world' }); expect(q.stamps).toEqual([]); });
   it('walks with a left foot and a right, and only a giant breaks the floor', () => { const walk = (size: number) => { const q = place({ ash: 1, water: 0 }); let broke = 0; for (let i = 0; i < 120; i++) if (q.t.step('e', v(0, 0, -i * 0.05), 0, size, DT)) broke++; return { broke, xs: q.stamps.map(s => Math.sign(s.x)) }; }; const man = walk(1), great = walk(1.42); expect(man.broke).toBe(0); expect(great.broke).toBeGreaterThan(3); expect(man.xs.length).toBeGreaterThan(5); for (let i = 1; i < man.xs.length; i++) expect(man.xs[i]).toBe(-man.xs[i - 1]!); });
+});
+
+it('a spark comes down when the card says it does', () => {
+  const p = { y: 1.4, vy: 3, floor: 0, gravity: -16, drag: 2.2, life: 1.2 }, t = lands(p), y = (t: number) => p.y + p.vy * (1 - Math.exp(-p.drag * t)) / p.drag + p.gravity * t * t / 2;
+  expect(t).toBeGreaterThan(0.2); expect(Math.abs(y(t) - 0.012)).toBeLessThan(0.02);
+  expect(lands({ ...p, life: 0.1 })).toBe(1e3); expect(lands({ ...p, floor: -1e4 })).toBe(1e3);
+  // Struck from the floor itself it rises first.
+  expect(lands({ ...p, y: -0.01, vy: 4 })).toBeGreaterThan(0.2);
 });

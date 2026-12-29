@@ -25,6 +25,7 @@ import { MARK, Scuffs } from './scuffs.ts';
 import { Shock } from './shock.ts';
 import { EMBER, HUE, MATTER, PALE, Spray, STEEL, type RGB } from './spray.ts';
 import { Openings, Tells } from './tells.ts';
+import { LAMP } from './lamp.ts';
 import { Touch } from './touch.ts';
 import { Trails, type Paint } from './trails.ts';
 
@@ -41,7 +42,7 @@ const MIST: RGB = [0.05, 0.003, 0.003];
 const PEACE: RGB = [1, 0.8, 0.52], ASHES: RGB = [0.5, 0.46, 0.4], REST = 2.6;
 /** Every effect of a fight. Reads the sim's state and events, never writes. Ten draws at most, all pooled and warmed as the level loads. */
 export class Fight {
-  meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private spot = new Vector3(); private tone = new Color(); private glow = 0; private fade = 1; private warm = 3;
+  meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private spot = new Vector3(); private tone = new Color(); private glow = 0; private fade = 1; private warm = 3; /** The light stands where steel met stone, close as that may be. */ private close = false;
   private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private bog = new Bog(); private plume: Plume; private vise: Vise; private globe: Globe; private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private next = ''; private rose = 0; readonly touch: Touch;
   private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private bow: V3 = { x: 0, y: 0, z: 0 }; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; /** Steel shows as much as there is light to show it by. */ private day = 1; private slid = 0;
   constructor(scene: Scene, env: Env, sim: Sim, bits: Particles, dust: RGB) {
@@ -55,7 +56,7 @@ export class Fight {
   set matter(m: Matter) { this.hold.matter = m; }
   /** Whether this dead man's own body is no longer to be drawn: he lies among the rest, or has gone into the ground. */
   buried(id: string) { return this.gore.buried(id); }
-  dispose(scene: Scene) { this.plume.drop(); this.vise.drop(); this.globe.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
+  dispose(scene: Scene) { LAMP.glow.value.setRGB(0, 0, 0); this.plume.drop(); this.vise.drop(); this.globe.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
 
   /** The dead and the wreckage, where they struck the floor and how far they slid. */
   fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { let n = 0; for (const k of knocks) if (k.speed > 2.6 && n++ < 8) this.touch.knock(k); for (const d of drags) this.touch.drag(d, d.dx, d.dz); }
@@ -109,7 +110,7 @@ export class Fight {
   /** `real`: how long the frame is to the one who looks. Blood in the air never slows as far as the bodies do. */
   update(sim: Sim, dt: number, real = dt) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin(); this.touch.begin();
-    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); if (this.armed) this.touch.blade('hero', this.mine, dt, !!P.act || !!P.fin); for (const r of this.touch.rang) this.flash(r, HOT, 10 + 22 * r.k, 0.12); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); }
+    if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); if (this.armed) this.touch.blade('hero', this.mine, dt, !!P.act || !!P.fin); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); /* The sparks light the stone from a hand's breadth off it. */ for (const r of this.touch.rang) this.flash({ x: r.x + r.on.x * 0.3, y: r.y + r.on.y * 0.3 + 0.05, z: r.z + r.on.z * 0.3 }, HOT, 3 + 5 * r.k, 0.13, true); }
     this.gore.blood.near = SHOW.on; SHOW.play(sim);
     this.gore.update(sim, dt, dt > 0 ? Math.max(dt, Math.min(0.05, real) * (SHOW.on ? 0.8 : 0.5)) : 0);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
@@ -229,15 +230,17 @@ export class Fight {
   /** The one lamp: a contact takes it for a tenth of a second, then it goes back to what he holds, or to the light over the one he spared. */
   private lit(quiet: boolean) {
     // Never within a metre and a half of his back: so near, a lamp paints the whole of him one flat colour.
-    const c = this.sim.player.p, lx = this.spot.x - c.x, lz = this.spot.z - c.z, ld = Math.hypot(lx, lz); if (ld < 1.5) { const y = this.sim.player.yaw, f = ld > 0.05 ? { x: lx / ld, z: lz / ld } : { x: -Math.sin(y), z: -Math.cos(y) }; this.spot.x = c.x + f.x * 1.5; this.spot.z = c.z + f.z * 1.5; }
-    const h = this.hold.lamp, g = this.gone[this.gone.length - 1]; let power = this.glow; if (power < 0.05) power = 0; else this.lamp.position.copy(this.spot), this.lamp.color.copy(this.tone); if (quiet) { this.lamp.intensity = power; return; }
+    const c = this.sim.player.p, lx = this.spot.x - c.x, lz = this.spot.z - c.z, ld = Math.hypot(lx, lz); if (ld < 1.5 && !this.close) { const y = this.sim.player.yaw, f = ld > 0.05 ? { x: lx / ld, z: lz / ld } : { x: -Math.sin(y), z: -Math.cos(y) }; this.spot.x = c.x + f.x * 1.5; this.spot.z = c.z + f.z * 1.5; }
+    const h = this.hold.lamp, g = this.gone[this.gone.length - 1]; let power = this.glow; if (power < 0.05) power = 0; else this.lamp.position.copy(this.spot), this.lamp.color.copy(this.tone); if (quiet) { this.kindle(power); return; }
     if (h.power > power) { power = h.power; this.lamp.position.set(h.p.x, h.p.y, h.p.z); this.lamp.color.setRGB(h.c[0], h.c[1], h.c[2]).multiplyScalar(1 / Math.max(h.c[0], h.c[1], h.c[2])); }
-    if (g) { const k = 24 * Math.max(0, 1 - g.t / REST); if (k > power) { power = k; this.lamp.position.set(g.p.x, g.p.y + 2.7, g.p.z); this.lamp.color.setRGB(PEACE[0], PEACE[1], PEACE[2]); } } this.lamp.intensity = power;
+    if (g) { const k = 24 * Math.max(0, 1 - g.t / REST); if (k > power) { power = k; this.lamp.position.set(g.p.x, g.p.y + 2.7, g.p.z); this.lamp.color.setRGB(PEACE[0], PEACE[1], PEACE[2]); } } this.kindle(power);
   }
+  /** The lamp for figures, and the same light for the stone. */
+  private kindle(power: number) { this.lamp.intensity = power; LAMP.at.value.copy(this.lamp.position); LAMP.glow.value.copy(this.lamp.color).multiplyScalar(power); }
 
   // --- where things are ------------------------------------------------------
   private paint(c: RGB, gain: number, life: number, lean: number, size: number, air = 0, on: Element | null = null): Paint { const q = on && on !== 'dark' ? HUE[on] : c; return { r: q[0], g: q[1], b: q[2], gain: gain * (on && on !== 'earth' && on !== 'dark' ? 1 : this.day), life, lean, size, kind: on ? MATTER[on] : 0, air: this.shock.still ? 0 : air }; }
-  private flash(p: V3, c: RGB, power: number, secs: number) { if (power < this.glow) return; this.spot.set(p.x, p.y, p.z); this.tone.setRGB(c[0], c[1], c[2]); this.glow = power; this.fade = 2.2 / secs; }
+  private flash(p: V3, c: RGB, power: number, secs: number, close = false) { if (power < this.glow) return; this.close = close; this.spot.set(p.x, p.y, p.z); this.tone.setRGB(c[0], c[1], c[2]); this.glow = power; this.fade = 2.2 / secs; }
   private foe(id: string) { return this.sim.enemies.find(e => e.id === id); }
   private size(e: Enemy) { return e.spawn.kind === 'brute' ? 1.42 : e.spawn.kind === 'hound' ? 0.62 : 1; }
   private facing(e: Enemy) { return { x: -Math.sin(e.yaw), z: -Math.cos(e.yaw) }; }
