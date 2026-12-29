@@ -1,4 +1,4 @@
-import { Vector3, WebGPURenderer, type Object3D } from 'three/webgpu';
+import { Vector3, WebGPURenderer, type LOD, type Object3D } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { DT } from './sim/math.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
@@ -13,6 +13,7 @@ import type { Level } from './sim/types.ts';
 import { prepare } from './render/assets/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
+import { Steady } from './render/steady.ts';
 import { makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Audio } from './audio/audio.ts';
 import { Hud } from './ui/hud.ts';
@@ -25,7 +26,7 @@ const recall = (): Record<string, string> => { try { return JSON.parse(localStor
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
-  r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
+  r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; private steady!: Steady; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private acc = 0; private prev = new Vector3(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
@@ -46,8 +47,10 @@ export class Game {
     const s = this.sim, scene = this.stage.scene, me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); if (me !== this.wanted) return;
     // One plain frame first, which places everything. Lights must stay as they are: how many shine is part of every shader.
     const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; }
-    const kept: [Object3D, boolean, boolean][] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
-    try { this.post.render(s, 0); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } }
+    const kept: [Object3D, boolean, boolean][] = [], lods: LOD[] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); if ((o as LOD).isLOD && (o as LOD).autoUpdate) { lods.push(o as LOD); (o as LOD).autoUpdate = false; } seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
+    // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
+    (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
+    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } for (const o of lods) o.autoUpdate = true; }
     const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone();
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
@@ -62,7 +65,7 @@ export class Game {
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.was.clear(); this.yaw = l.yaw; this.bot = null; this.acc = 0;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
-    this.rail.snap(this.sim.player.p, l.yaw); this.prev.copy(this.sim.player.p as Vector3); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
+    this.steady = new Steady(this.r, this.stage.scene); this.rail.snap(this.sim.player.p, l.yaw); this.prev.copy(this.sim.player.p as Vector3); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
   /** Where every body stood a tick ago, so screens faster than the sim see them glide and not step. */
   private was = new Map<string, { x: number; y: number; z: number; yaw: number }>();
@@ -87,7 +90,7 @@ export class Game {
     this.me.root.position.copy(p); this.me.root.rotation.y = turn(this.yaw, s.player.yaw, s.cutscene ? 1 : k); this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); const w = this.was.get(e.id), b = !w || s.cutscene || Math.hypot(w.x - e.p.x, w.y - e.p.y, w.z - e.p.z) > 1.5 ? 1 : k; g.root.position.set(e.p.x, e.p.y, e.p.z); if (w) { g.root.position.lerpVectors(w, g.root.position, b); g.root.rotation.y = turn(w.yaw, e.yaw, b); } else g.root.rotation.y = e.yaw; g.enemy?.(e, dt); }
     if (!s.cutscene) this.rail.follow(s, p, dt);
-    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.post.render(s, dt);
+    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.steady.during(() => this.post.render(s, dt));
   }
   onEnd() { this.paused = true; }
   private play(dt: number) {

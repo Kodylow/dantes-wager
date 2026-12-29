@@ -23,11 +23,12 @@ const measure = async seconds => {
   const g = window.__g, s = g.sim, gpu = g.r.backend.device, gl = gpu ? null : document.getElementById('view').getContext('webgl2'), px = new Uint8Array(4);
   // Reading the screen waits for the card. The game may have left another target bound, where this read would fail and wait for nothing.
   const settle = () => { const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was); };
+  // Six frames go out between two screen refreshes, and three.js would draw the scene only for the first unless told that each is a new one.
   const done = () => gpu ? gpu.queue.onSubmittedWorkDone() : (settle(), Promise.resolve()), next = () => new Promise(requestAnimationFrame);
   const clear = () => { while (s.cutscene) s.endCutscene(); }; g.paused = false; clear();
   g.frame(1 / 60); const t0 = performance.now(); await done(); const first = performance.now() - t0; let last = await next(); const gaps = [], cpu = [], cost = []; let calls = 0, tris = 0; const end = last + seconds * 1000;
   while (last < end) { clear(); const a = performance.now(); g.frame(Math.min(0.1, (gaps.at(-1) ?? 16.7) / 1000)); cpu.push(performance.now() - a); const i = g.info(); calls = Math.max(calls, i.calls); tris = Math.max(tris, i.tris); const t = await next(); gaps.push(t - last); last = t; }
-  await done(); const stop = performance.now() + seconds * 500; while (performance.now() < stop) { clear(); const a = performance.now(); for (let k = 0; k < 6; k++) g.frame(1 / 60); await done(); cost.push((performance.now() - a) / 6); if (cost.length % 5 === 0) await next(); }
+  await done(); const stop = performance.now() + seconds * 500; while (performance.now() < stop) { clear(); const a = performance.now(); for (let k = 0; k < 6; k++) { g.r._nodes.nodeFrame.update(); g.frame(1 / 60); } await done(); cost.push((performance.now() - a) / 6); if (cost.length % 5 === 0) await next(); }
   const at = (l, q) => { const o = [...l].sort((x, y) => x - y); return o.length ? +o[Math.min(o.length - 1, Math.floor(o.length * q))].toFixed(2) : null; };
   return { fps: +(1000 * gaps.length / gaps.reduce((a, v) => a + v, 0)).toFixed(1), gap50: at(gaps, 0.5), gap99: at(gaps, 0.99), hitches: gaps.filter(x => x > 50).length, cpu50: at(cpu, 0.5), cpu99: at(cpu, 0.99), cost50: at(cost, 0.5), cost95: at(cost, 0.95), first: +first.toFixed(1), frames: gaps.length, calls, tris };
 };

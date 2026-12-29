@@ -1,7 +1,7 @@
 /** Opens the game in a headless browser for photographs. Shared by tools/shot.mjs and tools/lab/pictures.mjs. */
 import { createServer } from 'vite'; import { createRequire } from 'node:module';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
-export async function openGame({ port = 5300, width = 960, webgpu = false } = {}) {
+export async function openGame({ port = 5300, width = 960, webgpu = false, warm = false } = {}) {
   const srv = await createServer({ server: { port, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
   const browser = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
   const page = await browser.newPage({ viewport: { width, height: Math.round(width * 9 / 16) } }), errors = [];
@@ -9,7 +9,7 @@ export async function openGame({ port = 5300, width = 960, webgpu = false } = {}
   return {
     browser, page, errors,
     /** False when the game never starts; the reason is then in `errors`. */
-    load: async level => { await page.goto(`${srv.resolvedUrls.local[0]}?test&level=${level}${webgpu ? '' : '&gl'}`); return page.waitForFunction(() => window.__g, null, { timeout: 90000 }).then(() => true, () => { errors.push(`${level}: the game did not start within 90 s`); return false; }); },
+    load: async level => { await page.goto(`${srv.resolvedUrls.local[0]}?test${warm ? '&warm' : ''}&level=${level}${webgpu ? '' : '&gl'}`); return page.waitForFunction(() => window.__g, null, { timeout: 90000 }).then(() => true, () => { errors.push(`${level}: the game did not start within 90 s`); return false; }); },
     close: async () => { await browser.close(); await srv.close(); },
   };
 }

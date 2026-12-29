@@ -35,8 +35,8 @@ jobs:
           ASKED: ${{ inputs.levels }}
         run: |
           if [ -n "$BASE" ]; then levels=$(git diff --name-only --no-renames "$BASE...HEAD" | node tools/lab/affected.ts)
-          elif [ -n "$ASKED" ]; then levels=$(jq -cn --arg l "$ASKED" '$l | split(",")')
-          else levels=$(jq -cn --arg l "$(cat tools/gpu/levels.txt)" '$l | split(",")'); fi
+          elif [ -n "$ASKED" ] && [ "$ASKED" != all ]; then levels=$(jq -cn --arg l "$ASKED" '$l | split(",")')
+          else levels=$(node tools/lab/affected.ts <<< package.json); fi
           echo "levels=$levels" | tee -a "$GITHUB_OUTPUT"
   play:
     name: ${{ matrix.level }} on a card
