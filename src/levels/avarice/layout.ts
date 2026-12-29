@@ -1,0 +1,56 @@
+import type { Kit } from '../kit.ts';
+import type { RouteMode, Solid, V3 } from '../../sim/types.ts';
+import { v } from '../../sim/math.ts';
+
+/** The fourth circle is a bowl centred on the origin. South (+z, where you come in) is 0 degrees and east (+x) is 90.
+ *  The squanderers hold the east half, the hoarders the west, and they meet in the north at 180. */
+export const BOWL = {
+  floor: 34, moat: -16, shelf: -2, terrace: 38, rim: 76,
+  shelfIn: 42, terraceIn: 72, rimIn: 86, rimOut: 100,
+  /** Half angle of the notch cut in the south wall for the gate. */
+  notch: 14, step: 12,
+  ring: [48, 57, 68],
+} as const;
+const D = Math.PI / 180;
+export const polar = (r: number, deg: number, y = 0): V3 => v(r * Math.sin(deg * D), y, r * Math.cos(deg * D));
+type Opt = { climb?: boolean; skin?: string; id?: string };
+/** Box whose width runs along the ring and whose depth points at the centre. */
+export function arc(k: Kit, r: number, deg: number, top: number, w: number, d: number, h: number, o: Opt = {}): Solid {
+  const p = polar(r, deg); return k.slab(p.x, top, p.z, w, d, h, { yaw: deg * D, ...o });
+}
+export const goArc = (k: Kit, mode: RouteMode, r: number, deg: number, y: number, rad?: number) => { const p = polar(r, deg); k.go(mode, p.x, y, p.z, rad); };
+
+export interface Piece { a0: number; a1: number; mid: number; r: number; y: number }
+type SegOpt = Opt & { d?: number; r?: number; h?: number; mode?: RouteMode; route?: boolean };
+/** Lays a path round a ring, piece after piece. Lengths and gaps are metres along the ring's own radius. */
+export class Path {
+  private k: Kit; r: number; a: number; dir: 1 | -1;
+  constructor(k: Kit, r: number, a: number, dir: 1 | -1 = 1) { this.k = k; this.r = r; this.a = a; this.dir = dir; }
+  private deg(m: number) { return m / this.r / D; }
+  seg(gap: number, len: number, y: number, o: SegOpt = {}): Piece {
+    const { d = 5, r = this.r, h = 60, mode = 'run', route = true, ...s } = o;
+    const a0 = this.a + this.dir * this.deg(gap), a1 = a0 + this.dir * this.deg(len), n = Math.ceil(len / 8);
+    for (let i = 0; i < n; i++) {
+      const m = a0 + (a1 - a0) * (i + 0.5) / n;
+      // Neighbours overlap so that the outer edge has no notches.
+      arc(this.k, r, m, y, len / n * (r / this.r) + (n > 1 ? d * len / n / r * 0.5 : 0), d, Math.min(h, y - BOWL.shelf), { skin: 'masonry', ...s });
+      if (route) goArc(this.k, mode, r, m, y);
+    }
+    this.a = a1; return { a0, a1, mid: (a0 + a1) / 2, r, y };
+  }
+  /** Low wall across the last piece, `m` metres past its start. */
+  vault(p: Piece, m: number, d = 5, h = 1) { arc(this.k, p.r, p.a0 + this.dir * this.deg(m), p.y + h, 0.6, d, h, { skin: 'masonry' }); }
+}
+
+/** Ground, walls and death: rendered by the shell prop, so these boxes are invisible. */
+export function shell(k: Kit) {
+  const none = { skin: 'none' }, B = BOWL;
+  for (let i = 0; i < 4; i++) k.slab(0, B.moat, 0, 2 * B.shelfIn + 4, 36, 3, { yaw: i * Math.PI / 4, ...none });
+  for (let a = 0; a < 360; a += B.step) {
+    const w = (r: number) => 2 * r * Math.tan(B.step / 2 * D), south = Math.min(a, 360 - a) < B.notch + 2;
+    arc(k, (B.shelfIn + B.terraceIn) / 2, a, B.shelf, w(B.terraceIn), B.terraceIn - B.shelfIn, 10, none);
+    if (south) continue;
+    arc(k, (B.terraceIn + B.rimIn) / 2, a, B.terrace, w(B.rimIn), B.rimIn - B.terraceIn, 40, none);
+    arc(k, (B.rimIn + B.rimOut) / 2, a, B.rim, w(B.rimOut), B.rimOut - B.rimIn, 80, none);
+  }
+}
