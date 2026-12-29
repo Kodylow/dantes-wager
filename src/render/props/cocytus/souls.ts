@@ -1,5 +1,5 @@
 import { type BufferGeometry, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
-import { ALBERIGO, BOCCA, BROTHERS, HOLE, LAKE, matter, polar, yawAt } from '../../../levels/cocytus/plan.ts';
+import { ALBERIGO, BOCCA, BRANCA, BROTHERS, FALL, HOLE, LAKE, matter, OATHS, polar, yawAt } from '../../../levels/cocytus/plan.ts';
 import level, { heads } from '../../../levels/cocytus.ts';
 import { rng } from '../../../sim/math.ts';
 import { add, cut, egg, type Field, join, limb, noise, type Part, skinField } from './sculpt.ts';
@@ -45,8 +45,9 @@ export function souls(): Group {
   // "Two frozen in one hole, so that one head a hood was to the other" (32.125–126).
   // Both face the same way: Ruggieri in front and lower, Ugolino's mouth at "where the brain is to the nape united" (32.129).
   const y1 = yawAt(HOLE.a) + 1.57; G.add(set(mesh(bald), HOLE.a + 0.34, HOLE.r + 0.02, 0.04, y1, -0.1, 0.06, 1.3), set(mesh(fineB), HOLE.a, HOLE.r, 0.3, y1 - 0.06, -0.12, -0.05, 1.3));
+  G.add(set(mesh(bald), BRANCA.a, BRANCA.r + 1.2, FALL.top + 0.3, yawAt(BRANCA.a) + 0.5, 0, 0, 1.3));
   // Alberigo, face to the dark, with "the manner of a crystal visor" (33.98).
   const y2 = yawAt(ALBERIGO.a), al = set(mesh(up), ALBERIGO.a, ALBERIGO.r, 0.02, y2 + 0.6, 1.4, 0, 1.3), ice = new Mesh(cast('visor', join([add(egg([0.036, 0.29, -0.11], [0.034, 0.024, 0.03]), 0.03), add(egg([-0.036, 0.29, -0.11], [0.034, 0.024, 0.03]), 0.03), add(limb([-0.05, 0.27, -0.1], [-0.08, 0.21, -0.07], 0.012, 0.005), 0.02), add(limb([0.05, 0.27, -0.1], [0.085, 0.2, -0.06], 0.012, 0.005), 0.02)]), 0.008, [-0.12, 0.15, -0.17], [0.12, 0.36, -0.04]), visor); al.add(ice); G.add(al, set(mesh(up), ALBERIGO.a + 3.4, ALBERIGO.r + 1.6, 0, y2 + 2, 1.45, 0, 1.3));
-  for (const [a, r] of [[262, 41], [280, 43], [287, 39], [301, 29], [286, 25], [258, 30], [252, 37], [266, 44]]) G.add(set(mesh(coarse[2]), a, r, 0, a, 1.45, 0, 1.3));
+  for (const [a, r] of [[262, 41], [280, 43], [287, 39], [301, 29], [286, 25], [258, 30], [252, 37], [266, 44], ...OATHS.map(o => [o.a, o.r])]) G.add(set(mesh(coarse[2]), a, r, 0, a, 1.45, 0, 1.3));
   return G;
 }

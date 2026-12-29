@@ -1,7 +1,7 @@
 import poem from '../../content/poem/longfellow.json';
 import { describe, expect, it } from 'vitest';
 import malebolge from '../../src/levels/malebolge.ts';
-import { dikeTop, dikeZ, DITCHES, lieId, LIES } from '../../src/levels/malebolge/layout.ts';
+import { dikeTop, dikeZ, DITCHES, lieId, LIES, STOLEN } from '../../src/levels/malebolge/layout.ts';
 import { VENEDICO } from '../../src/levels/malebolge/east.ts';
 import { CLEFT } from '../../src/levels/malebolge/west.ts';
 import { GRAPPLED, MALEBRANCHE } from '../../src/levels/malebolge/chase.ts';
@@ -66,5 +66,11 @@ describe('malebolge', () => {
     const s = new Sim(malebolge, 1), r = play(s, EXPERT, 1); expect(r.ok).toBe(true);
     for (const f of ['awake', 'betrayed', 'bank', 'won']) expect(s.guardians.has(`malebranche.${f}`), f).toBe(true);
     expect(s.seenScenes.has('malebolge-rim')).toBe(true);
+  });
+  it('moves the stolen stones so that each pair always has exactly one true stone', () => {
+    const s = new Sim(malebolge, 1), pairs = STOLEN.map(([id, x, , z]) => [id, lieId(x, z)]), sound = () => pairs.filter(([t, l]) => s.isOn(t) !== s.isOn(l)).length;
+    expect(sound()).toBe(pairs.length); const rows = new Map<number, number>(), count = () => { rows.clear(); for (const [id, x] of STOLEN) rows.set(x, (rows.get(x) ?? 0) + (s.isOn(id) ? 1 : 0)); return [...rows.values()]; };
+    expect(count().every(n => n === 1)).toBe(true); const before = STOLEN.map(([id]) => s.isOn(id)); for (const t of malebolge.triggers.filter(t => t.id.startsWith('theft'))) for (const a of t.actions) if (a.do === 'switch') { if (a.on) (s as any).off.delete(a.id); else (s as any).off.add(a.id); }
+    expect(sound()).toBe(pairs.length); expect(count().every(n => n === 1)).toBe(true); expect(STOLEN.filter(([id], i) => s.isOn(id) !== before[i]).length).toBeGreaterThanOrEqual(4);
   });
 });

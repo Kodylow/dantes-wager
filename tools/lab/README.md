@@ -30,4 +30,6 @@ When a run ends stuck, the lab goes back to that moment and tries to walk to eac
 
 A run is "lost" after five minutes outside a fight without a new route point or a new beat from a guardian.
 
+Pictures are drawn in software, seconds a frame on GitHub, so after `--minutes 25` the remaining cutscene shots are skipped and the report says which. Draw calls are always counted.
+
 Limits: a level the bot cannot see how to play looks broken; frame rate is not measured, because the browser here draws in software; nothing can say it is fun.

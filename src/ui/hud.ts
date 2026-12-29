@@ -62,6 +62,9 @@ export class Hud {
   /** Black, with words on it if there is something to wait for. */
   cover(on: boolean, text = '') { this.curtain.replaceChildren(...(text ? [art('rule', rule()), h('p', { role: 'status' }, text)] : [])); this.curtain.classList.toggle('on', on); }
 
+  /** How much of what a level needs has come, 0 to 1, under the words on the black. */
+  progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
+
   update(s: Sim, dt: number) {
     if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear

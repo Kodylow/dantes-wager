@@ -12,10 +12,10 @@ export const CLIFFS: Cliff[] = []; export const ENDS: Solid[] = [];
 export const crest = (z: number) => 12 - 4 * Math.min(10, Math.max(0, Math.floor((-6 - z + 14.5) / 44)));
 /** Cliffs shut the open sides of every dike and bed, just outside the ground they close. A dike that carries the road on is left open. */
 function closeEnds(k: Build) {
-  CLIFFS.length = ENDS.length = 0; const ground = k.solids.filter(s => s.h.x >= 40 && s.h.z >= 5 && s.h.y <= 40 && !s.yaw && s.skin !== 'none').sort((a, b) => b.c.z - a.c.z);
+  CLIFFS.length = ENDS.length = 0; const ground = k.solids.filter(s => s.h.x >= 40 && s.h.z >= 5 && s.h.y <= 40 && !s.yaw && s.skin !== 'none').map(s => ({ c: s.c, h: s.h, of: s as Solid | null })).concat(k.spans.map(s => ({ ...s, of: null }))).sort((a, b) => b.c.z - a.c.z);
   for (const e of [-1, 1]) for (const s of ground) {
     const x = s.c.x + e * s.h.x, top = s.c.y + s.h.y, z0 = s.c.z + s.h.z, z1 = s.c.z - s.h.z;
-    if (k.solids.some(q => q !== s && q.h.x < 40 && Math.abs(q.c.x - x) < q.h.x + 8 && Math.abs(q.c.z - s.c.z) < 6 && Math.abs(q.c.y + q.h.y - top) < 1.5 && (q.c.x - s.c.x) * e > s.h.x)) continue;     // the road goes on here
+    if (k.solids.some(q => q !== s.of && s.of && q.h.x < 40 && Math.abs(q.c.x - x) < q.h.x + 8 && Math.abs(q.c.z - s.c.z) < 6 && Math.abs(q.c.y + q.h.y - top) < 1.5 && (q.c.x - s.c.x) * e > s.h.x)) continue;     // the road goes on here
     const last = CLIFFS.find(c => c.e === e && Math.abs(c.x - x) < 1 && c.floor[c.floor.length - 1].z1 - z0 < DITCH + 1);
     if (!last) { CLIFFS.push({ x, e, floor: [{ z0, z1, y: top }], deep: z0 > 0 ? 14 : 6 }); continue; }
     const f = last.floor, gap = f[f.length - 1].z1; if (gap - z0 > 1) f.push({ z0: gap, z1: z0, y: top - DEPTH + 8 });                  // over the pitch and the filth, which have no bed

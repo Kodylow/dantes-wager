@@ -10,6 +10,8 @@ import { Stage } from './render/stage.ts';
 import { Rail } from './render/camera.ts';
 import { Director } from './render/cine/director.ts';
 import { GuardianRigs } from './render/guardians/index.ts';
+import type { Level } from './sim/types.ts';
+import { prepare } from './render/assets/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { makeEnemy, makePlayer, type Rig } from './render/characters.ts';
@@ -36,13 +38,21 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
   resize() { this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
-  load(id: string, seed = 1) {
+  private wanted = 0;
+  /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
+  async load(id: string, seed = 1) {
+    const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
+    try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
+    if (me === this.wanted) { this.build(l, seed); this.opening = false; }
+  }
+  private opening = false;
+  private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    const l = LEVELS[id] ?? LEVELS.gym; this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
+    this.id = l.id; this.sim = new Sim(l, seed, recall()); this.stage = new Stage(l); this.fx = new Fx(this.stage.scene, this.sim); this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.audio.level(l.id);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
     for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
-    this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (id !== 'gym') localStorage.setItem('inferno.level', id); } catch { /* private mode */ }
+    this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (l.id !== 'gym') localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
   /** Remember where everyone stands, before a tick moves them. */
   private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }
@@ -52,10 +62,11 @@ export class Game {
     if (e.t === 'kill') { const last = !s.inCombat; if (last || e.move === 'finish') this.slow.begin(last ? 0.22 : 0.35, last ? 0.42 : 0.2); }
     else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
-    else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else this.load(n); }); }
+    else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
   }
   /** One display frame. */
   frame(dt: number) {
+    if (this.opening || !this.sim) return;
     dt = Math.min(dt, 0.1); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
     if (!this.paused) {
       if (s.cutscene) this.play(dt);

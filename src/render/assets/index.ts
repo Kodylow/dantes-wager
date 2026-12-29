@@ -1,3 +1,4 @@
+import type { Level } from '../../sim/types.ts';
 import { AnimationClip, Group, Mesh, Vector3, VectorKeyframeTrack, type Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -26,9 +27,9 @@ let busy: Promise<void> | undefined;
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Loads what every level needs. Safe to call again: it only waits. Resolves even when a file is missing, so ask `ready` before you rely on it. */
-export function prepare(_level = '', onProgress: (done: number, all: number) => void = () => {}): Promise<void> {
+export function prepare(_level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
   return busy ??= (async () => {
-    const ids = Object.keys(BODIES) as BodyId[], files = [...ids.map(b => `body/${b}.glb`), ...ids.map(b => `weapon/${BODIES[b]}.glb`)]; let n = 0; const all = files.length + SETS.length, step = () => onProgress(++n, all);
+    const ids = Object.keys(BODIES) as BodyId[], files = [...ids.map(b => `body/${b}.glb`), ...ids.map(b => `weapon/${BODIES[b]}.glb`)]; let n = 0; const all = files.length + SETS.length, step = () => progress(++n / all);
     const quiet = (p: string, w: Promise<unknown>) => w.catch(e => console.warn('asset', p, e)).finally(step);
     await Promise.all([...files.map(f => quiet(f, load(f))), ...SETS.map(s => quiet(s, (async () => { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); })()))]);
   })();

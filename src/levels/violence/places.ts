@@ -8,12 +8,19 @@ export const P = {
   chiron: v(-19, Y.bank, -193.5),
   /** The middle of Nessus's back where he waits beside the ruined isle. */
   nessus: v(-8, -45.7, -265.65),
+  horn: v(37.5, -40, -251.5),
+  /** One who stands apart in the blood, shown "on one side alone" (12.118). */
+  guy: v(-42, -42, -271),
   pier: v(9.5, Y.bank, -331),
   chase: v(-9, Y.bank, -350),
   bush: v(-13, Y.bank, -361),
   brook: -16,
   brunetto: v(-21.6, Y.sand, -498),
   capaneus: v(43, -29, -456),
+  /** The three Florentines go round this (16.21). */
+  wheel: v(8, Y.sand, -533),
+  sluiceW: v(-48, Y.dike, -452),
+  sluiceE: v(50, Y.dike, -470),
   cord: v(27, Y.verge, -567),
   mooring: v(40, Y.ledge, -601.4),
   well: v(30, Y.floor, -628),
@@ -23,6 +30,22 @@ export const P = {
 export const KINGS: [x: number, z: number, half: number, top: number][] = [[-18, -207.5, 3, -45.5], [-12, -217, 2.6, -45], [-8, -226.5, 3.5, -37], [12, -270, 2.6, -45.6], [5, -279, 2.6, -44.8]];
 /** How far over he carries you: a step from the bank of the wood. */
 export const FORD = -290;
+/** The ruined quay Nessus cannot climb: he goes round by the boiling end, and you go over. Centre z, west end, east end, top. */
+export const QUAY = { z: -277, w: -26, e: -2, top: -42.3 } as const;
+/** Metres from the middle of the wheel to the ring they tread. */
+export const RING = 8;
+/** The open field where the fire comes down all at once: x and z limits, and the rocks that lean over a patch of sand (x, z, width, depth of the shelter). */
+export const FIELD = { x0: -60, x1: 60, z0: -474, z1: -428 } as const;
+export const LEES: [x: number, z: number, w: number, d: number][] = [[-30, -437, 7, 5], [-31, -463, 7, 5], [36, -469, 6, 5], [-13, -462, 7, 5]];
+/** Nine seconds: six of thin snow, then three when it all falls. Under the rocks it is the other way about: they kindle as the fall ends (14.37-39). */
+export const FALL = { rest: 4.6, warn: 1.6, on: 2.8 } as const;
+export const KINDLE = { rest: 6.5, warn: 1, on: 1.5, phase: 7.5 } as const;
+/** Where the three usurers sit whose purses can be read (17.58-65): x along the edge. The farthest is the one who speaks. */
+export const PURSES = [16.4, 11.6, 7.2] as const;
+/** Two standing walls of fire across the plain, one for each sluice: z. Each is deeper than a dodge. */
+export const WALLS = [-476.2, -481] as const;
+/** Trunks from behind which someone seems to weep (13.22-27): indices into TRUNKS. */
+export const WEEPERS = [3, 5, 6] as const;
 /** Thorn trunks on the ground a player can reach: hand-placed ones that frame the path, then a scatter that leaves the path open. */
 const FRAME: [x: number, z: number, s: number][] = [
   [-7, -300, 1.1], [6, -303, 0.9], [-17, -307, 1.2], [-3, -312, 1], [14, -312, 1.2], [-20, -319, 1], [2, -321, 1.1], [18, -324, 0.9], [-10, -327, 1.3],
