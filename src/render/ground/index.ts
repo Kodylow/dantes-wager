@@ -42,9 +42,9 @@ export function ground(l: Level, moving: Set<string>): Group | null {
   const M = new Matrix4(), q = new Quaternion(), e = new Euler(), size = new Vector3(), parts: { o: Mesh; x: number; z: number; far: number }[] = [];
   for (const cell of cells) {
     const add = (o: Mesh, far: number) => { o.receiveShadow = true; o.matrixAutoUpdate = false; o.visible = false; g.add(o); parts.push({ o, x: cell.x, z: cell.z, far }); };
-    if (cell.bank.ix.length) { const b = new BufferGeometry(); b.setAttribute('position', new BufferAttribute(new Float32Array(cell.bank.p), 3)); b.setAttribute('edge', new BufferAttribute(new Float32Array(cell.bank.edge), 1)); b.setIndex(cell.bank.ix); b.computeVertexNormals(); add(new Mesh(b, dirt), 90); }
+    if (cell.bank.ix.length) { const b = new BufferGeometry(); b.setAttribute('position', new BufferAttribute(new Float32Array(cell.bank.p), 3)); b.setAttribute('edge', new BufferAttribute(new Float32Array(cell.bank.edge), 1)); b.setIndex(cell.bank.ix); b.computeVertexNormals(); add(new Mesh(b, dirt), 62); }
     // Blocks throw shadows and are seen from afar; crumbs do neither.
-    for (const [list, shape, far, cast] of [[cell.stones.filter(t => t.r > 0.09), block, 60, true], [cell.stones.filter(t => t.r <= 0.09), crumb, 34, false]] as const) {
+    for (const [list, shape, far, cast] of [[cell.stones.filter(t => t.r > 0.09), block, 40, true], [cell.stones.filter(t => t.r <= 0.09), crumb, 28, false]] as const) {
       if (!list.length) continue; const s = new InstancedMesh(shape, rock, list.length);
       list.forEach((t, i) => { e.set((i * 0.37) % 0.5, t.turn, (i * 0.61) % 0.5); s.setMatrixAt(i, M.compose(v.set(t.x, t.y + t.r * t.squash * 0.6, t.z), q.setFromEuler(e), size.set(t.r, t.r * t.squash, t.r * (0.7 + (i % 5) * 0.12)))); }); s.castShadow = cast; s.computeBoundingSphere(); add(s, far);
     }
