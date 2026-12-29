@@ -47,7 +47,7 @@ A press brings him back 0.6 s after death (`again.press`); without one he comes 
 
 ### Measured on 2026-12-29
 Heresy, Gluttony, Avarice and Malebolge have their lists. For whoever next opens one of the others:
-- **Dark Wood.** The archer is first met beside an umbra (84, 10, -323). Nothing says yet that he can dash in the air: this is the level to teach it, over a drop that costs nothing.
+- **Dark Wood.** The archer is first met beside an umbra (84, 10, -323). The air dash is taught at the black pool (z -49 to -56): the last gap is too wide for a leap, and falling short costs a climb.
 - **Gate.** The brute, the first in the game, comes while things fall from above (-61, -50, -449), 16 s from the checkpoint before him.
 - **Lust.** The gaze is first met with an umbra at his side (-20, -36, -118). One stretch from (9, 36, -288) is 40 s, with the wind at its end.
 - **Styx.** The fight at the gate of Dis is 121 s on one checkpoint, and the scourger comes 73 s in: a second checkpoint when half are dead (`slain`).
