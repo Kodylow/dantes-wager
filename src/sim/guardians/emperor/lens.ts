@@ -23,7 +23,7 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
     // One breath: from his feet on the palm, out until he is a speck on a mountain, and in again before the fingers. No cut.
     if (R.id === 'lift') {
       const feet = off(d, -1.9, 0.75, 4.6), back = off(d, -5.5, 2.6, 9), far = v(38, 58, 146), k = R.step === 0 ? 0 : R.step === 1 ? S((R.t - 0.1) / 1.75) : R.step === 2 ? 1 - S((R.go ? 9 : t - 0.25) / 1.5) : 0, near = R.step < 2 ? feet : back, eye = mix(near, far, k); eye.y += Math.sin(k * Math.PI) * 9;
-      return shot(eye, mix(mix(off(d, 0, 1, 0), face, R.step < 2 ? 0.1 : 0.3), v(-7, 72, 26), k), lerp(R.step < 2 ? 58 : 60, 48, k), 3, k < 0.02);
+      return shot(eye, mix(mix(off(d, 0, 1, 0), face, R.step < 2 ? 0.035 : 0.3), v(-7, 72, 26), k), lerp(R.step < 2 ? 58 : 60, 48, k), 3, k < 0.02);
     }
     if (R.id === 'jaws') {
       // First the whole mouth and whose legs those are, with Dante a hand's breadth high in it; then slowly in to him.
@@ -41,10 +41,12 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
     case 'mill': return { look: level(0, 0, 0.03), dist: 9.6, height: 0.2, fov: lerp(62, 50, S(g.pt / K.mill)) };
     case 'gales': return { look: level(0, 0, 0.035), dist: 10.4, height: 0.3, fov: g.beat === 'opening' ? 58 : lerp(50, 66, g.wind) };
     case 'eyes': {
-      // A star that lies burning behind him, or the hand itself, would drive the lens on to his back: it goes over them.
-      const behind = a?.stuck && g.hand.p.z > d.z - 5 && Math.abs(g.hand.p.x - d.x) < 7.5 || g.embers.some(e => e.p.z > d.z - 1 && e.p.z < d.z + 12 && Math.abs(e.p.x - d.x) < 4);
+      // A star that lies burning behind him would drive the lens on to his back: it goes over it.
+      const behind = g.embers.some(e => e.p.z > d.z - 1 && e.p.z < d.z + 12 && Math.abs(e.p.x - d.x) < 4);
+      // The hand is down: it and Dante in one picture, from over the ice behind them both, with him above.
+      if (a?.kind === 'slam' && a.hit) { const h = g.hand.p, side = d.x >= h.x ? 1 : -1; return shot(v((d.x + h.x) / 2 + side * 5, 5.6, Math.max(d.z, h.z) + 11), v((d.x + h.x) / 2, 5.2, Math.min(d.z, h.z) - 3), 64); }
       // Under the hand as it comes: the lens goes to the ice and looks up at it.
-      if (a?.kind === 'slam') { const k = a.hit ? 0 : S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3.2 : lerp(0.4, 0.1, k), fov: lerp(76, 86, k) }; }
+      if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3 : lerp(0.4, 0.1, k), fov: lerp(76, 88, k) }; }
       if (a?.kind === 'sweep') return { look: level(g.hand.p.x * 0.3, 40, 0.06), dist: 9.6, height: behind ? 3 : 0.4, fov: 78 };
       return { look: level(0, 20, 0.055), dist: 8.8, height: behind ? 3 : 0.35, fov: a?.kind === 'stars' ? 82 : 76 };
     }
