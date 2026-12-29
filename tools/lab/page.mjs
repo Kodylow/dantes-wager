@@ -6,7 +6,8 @@ export async function openGame({ port = 5300, width = 960, webgpu = false, warm 
   /* With INFERNO_CARD set, on a machine that has a graphics card, that card draws and WebGPU is used. */ const card = !!process.env.INFERNO_CARD, soft = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader'];
   const browser = await pw.chromium.launch(card ? { headless: process.platform === 'linux', channel: 'chromium', args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] } : { args: soft }); webgpu ||= card;
   const page = await browser.newPage({ viewport: { width, height: Math.round(width * 9 / 16) } }), errors = [];
-  page.on('console', m => { if (m.type() === 'error' || /unknown prop|missing scene/.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
+  page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  page.on('console', m => { if (/Failed to load resource/.test(m.text())) return; /* said better above */ if (m.type() === 'error' || /unknown prop|missing scene/.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
   return {
     browser, page, errors,
     /** False when the game never starts; the reason is then in `errors`. */
