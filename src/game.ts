@@ -141,7 +141,7 @@ export class Game {
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
     if (!this.paused) this.speak(dt); this.audio.update(s, dt);
     this.hud.update(s, dt);
-    film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.style.opacity = SHOW.on ? '0' : '';
+    film.dress(this.post); if (SHOW.focus && !film.rolling) this.post.focus = SHOW.focus; this.hud.root.classList.toggle('killing', SHOW.on);
     this.steady.during(() => this.post.render(s, dt));
   }
   /** Dante's words over the foe he is ending, heard and read. */

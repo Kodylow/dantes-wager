@@ -31,7 +31,7 @@ export class Fight {
   private put(ls: Layer[], o: PlayOpt = {}, must = false) {
     const t = this.mix.ctx.currentTime; this.lately = this.lately.filter(x => x > t - 0.1 && x < t + 3); const n = this.lately.filter(x => x < t + 0.05).length; if (n > 20) ls = thin(ls, n > 27 ? 1 : 2);
     // No tenth of a second, now or still to come, is given more than can be told apart. The loudest are seated first, and for a death there is always room.
-    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 26) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
+    const kept = new Set([...ls].sort((a, b) => b.db - a.db).filter((l, i) => { if (l.db <= -12) return true; const at = t + (l.at ?? 0); if ((i || !must) && this.lately.filter(x => Math.abs(x - at) < 0.1).length >= 22) return false; this.lately.push(at); return true; })); this.mix.blow(ls.filter(l => kept.has(l)), { ref: 6, ...o });
   }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }); }
@@ -83,7 +83,7 @@ export class Fight {
       }
       case 'kill': {
         const o = foe(e.target); if (e.move === 'takedown') return false; if (e.move === 'finish') { if (o && this.fin && this.fin.foe !== e.target) { this.put(twofold(R), { p: e.p }); this.put(thin(severed(e.lost ?? [], R), 5), { p: e.p }); this.felled.push(s.time); } else if (o?.common) { this.felled.push(s.time); if (this.few('fear', 1.2)) this.fear(s, 2, 0.25); } return true; }
-        if (e.move === 'ledge' && o && o.p.y < s.player.p.y - 8) return true; // Its voice has gone on ahead of it.
+        if (e.move === 'ledge' && o && o.p.y < s.player.p.y - 8) { this.put([{ n: 't_fall', db: -2, rate: 0.7, dull: 900 }, { n: 'b_low', db: -5 }], { p: e.p, ref: 9 }, true); return true; } // Its voice has gone on ahead of it. This is the floor, a long way down.
         if (o?.common) { this.reap(e, o, s); return true; }
         if (e.move === 'burn') this.put(touch('fire', 'land', 2, R), { p: e.p }); else if (e.move !== 'slam' && e.move !== 'ledge') { this.land({ arm: e.move === 'cast' ? 'thrown' : armOf(P.act?.id), by: e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', on: kind(e.target), react: 'down', dmg: Math.max(26, e.dmg ?? 0), kill: true, stop: Math.max(s.hitstop, P.still) / 60 }, e.p); }
         if (o) this.voice(o, 'die', 1, 0.07); mix.play('kill', { p: e.p, ref: 6, db: -11, rate: 0.85 + R() * 0.08, wet: 1.5 }); return true;
