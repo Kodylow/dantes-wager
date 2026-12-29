@@ -1,6 +1,7 @@
 import { type Node, Vector3, AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
-import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, mx_fractal_noise_float, mx_noise_float, mx_noise_vec3, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { cameraPosition, color, exp, float, hash, instanceIndex, max, mix, normalView, normalWorld, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from 'three/tsl';
 import { overlay } from '../../skins/scans.ts';
+import { mx_fractal_noise_float, mx_noise_float, mx_noise_vec3 } from '../../noise.ts';
 
 /** Shared dials turned by the story. */
 export const dial = { crowd: uniform(1), furies: uniform(0), gate: uniform(0.15), hush: uniform(0), lamp: uniform(new Vector3(0, -50, 0)), lampOn: uniform(0), /** How hard the boat is running, and how far the water has slid past it in a scene. */ run: uniform(0), flow: uniform(0) };

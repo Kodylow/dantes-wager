@@ -5,7 +5,7 @@ import { ramp, Step, Twin } from './gpu.ts';
 const { cross, exp, float, floor, Fn, length, max, min, mix, mod, normalize, select, texture, uniform, uniformArray, uv, vec2, vec3, vec4 } = tsl;
 
 export interface Grid { x: number; y: number; z: number; /** Layers of the volume side by side in its picture. */ cols: number }
-export const FINE: Grid = { x: 56, y: 88, z: 56, cols: 11 }, COARSE: Grid = { x: 36, y: 60, z: 36, cols: 10 };
+export const FINE: Grid = { x: 48, y: 76, z: 48, cols: 10 }, COARSE: Grid = { x: 36, y: 60, z: 36, cols: 10 };
 const SOURCES = 8, BODIES = 5;
 
 /**

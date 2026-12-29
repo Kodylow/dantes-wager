@@ -1,6 +1,7 @@
 import { overlay } from '../../skins/scans.ts';
 import { DoubleSide, MeshStandardNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { abs, bumpMap, fwidth, float, fract, mix, mx_noise_float, normalWorldGeometry, positionWorld, smoothstep, uv, vec3, vec2, vertexColor, floor, color, normalView, positionViewDirection } from 'three/tsl';
+import { abs, bumpMap, fwidth, float, fract, mix, normalWorldGeometry, positionWorld, smoothstep, uv, vec3, vec2, vertexColor, floor, color, normalView, positionViewDirection } from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
 const cache = new Map<string, Material>();
 const once = <M extends Material>(k: string, f: () => M): M => { let m = cache.get(k); if (!m) cache.set(k, m = f()); return m as M; };
 /** A cold edge where a surface turns away: it lifts figures and ledges off the dark, as Doré's gravers did with white line. */

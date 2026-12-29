@@ -1,11 +1,12 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
 import { overlay } from '../../skins/scans.ts';
 import { Group, Matrix4, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import { float, length, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, vertexColor, vec3, vec4 } from 'three/tsl';
+import { float, length, mix, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, vertexColor, vec3, vec4 } from 'three/tsl';
 import { DOWN, H, LIP, THICK, looks, ORBIT, ORGAN, stands, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 import { open } from './view.ts';
 import type { Tick } from '../types.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 const STONE = rgb(0x8d8478), PALE = rgb(0xc9bda6), DARK = rgb(0x4b4a50), MORTAR = rgb(0x24242a), BRONZE = rgb(0x7d5c34), BARK = rgb(0x5d5048), ASH = rgb(0x3b3a3e), ROCK = rgb(0x54525a), GROUND = rgb(0x3f3f46), LAMP: RGB = [1, 0.62, 0.26];
 const rad = (d: number) => d * Math.PI / 180;

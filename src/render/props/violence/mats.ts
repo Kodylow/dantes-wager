@@ -1,6 +1,7 @@
 import { overlay } from '../../skins/scans.ts';
 import { AdditiveBlending, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, max, mix, mx_noise_float, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, time, uniform, uv, vec3, vertexColor } from 'three/tsl';
+import { abs, clamp, color, cross, dFdx, dFdy, dot, faceDirection, float, floor, fract, hash, instanceIndex, max, mix, mx_worley_noise_vec2, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionWorld, pow, sign, sin, smoothstep, time, uniform, uv, vec3, vertexColor } from 'three/tsl';
+import { mx_noise_float } from '../../noise.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
 /** Normal from a height written as a formula, so stone and bark need no textures. Fades with distance, where it would only shimmer. */
