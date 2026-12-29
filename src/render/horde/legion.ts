@@ -42,7 +42,12 @@ export class Legion {
   /** Two in five carry a sword from some old field, and one in ten nothing but its claws. */
   private armed(o: One, dead: boolean): Host | null { const k = o.seed * 5.77 % 1; return k < 0.1 ? null : k < 0.5 ? dead ? this.deadSwords : this.swords : dead ? this.deadArms : this.arms; }
   /** How far a body has to be seen through because it stands between the eye and Dante. */
-  private through(p: V3, eye: V3): number { const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; const show = this.sim.horde.awed; /* Nobody stands before a long finisher. */ return u < 0 || u > l - (show ? -0.6 : 0.5) ? 0 : show ? clamp((1.7 - off) / 0.4, 0, 1) : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
+  /** Nobody stands before a long finisher: not in front of the two of them, nor with his back against the lens. */
+  private before(p: V3, eye: V3): number {
+    const P = this.sim.player.p, e = this.sim.enemies.find(q => q.id === this.sim.player.fin?.foe)?.p ?? P, mx = (P.x + e.x) / 2 - eye.x, mz = (P.z + e.z) / 2 - eye.z, l = Math.hypot(mx, mz) || 1, u = ((p.x - eye.x) * mx + (p.z - eye.z) * mz) / l, off = Math.abs((p.x - eye.x) * mz - (p.z - eye.z) * mx) / l, near = Math.hypot(p.x - eye.x, p.z - eye.z);
+    return Math.max(clamp((2 - near) / 0.5, 0, 1), u < -0.4 || u > l + 1.4 ? 0 : clamp((2.3 - off) / 0.4, 0, 1));
+  }
+  private through(p: V3, eye: V3): number { if (this.sim.horde.awed) return this.before(p, eye); const P = this.sim.player.p, x = P.x - eye.x, z = P.z - eye.z, l = Math.hypot(x, z); if (l < 0.5) return 0; const u = ((p.x - eye.x) * x + (p.z - eye.z) * z) / l, off = Math.abs((p.x - eye.x) * z - (p.z - eye.z) * x) / l; return u < 0 || u > l - 0.5 ? 0 : 0.82 * clamp((0.95 - off) / 0.4, 0, 1) * clamp((l - 0.5 - u) / 0.6, 0, 1); }
   /** Settled once the dead can tumble. */ readonly coming: Promise<void>;
   /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
   /** What stood about and burst in the last frame, for dust and noise. */ get bursts(): readonly Burst[] { return this.scenery?.bursts ?? []; }
@@ -60,7 +65,7 @@ export class Legion {
   /** What it is doing now, as a moment of a recording. */
   private act(o: One) {
     const e = o.e, p = o.root.position, dt = o.dt; if (!o.seen) { o.x = p.x; o.z = p.z; o.seen = true; o.vx = o.vz = 0; } if (dt > 0) { const k = 1 - Math.exp(-dt * 14), dx = (p.x - o.x) / dt, dz = (p.z - o.z) / dt; if (Math.hypot(dx, dz) < 24) { o.vx += (dx - o.vx) * k; o.vz += (dz - o.vz) * k; } } o.x = p.x; o.z = p.z;
-    if (e.hp < o.hp) { this.cut(o, 14, 1); o.flash = 1; o.wet = Math.min(0.34, o.wet + 0.17); } o.hp = e.hp; o.flash = Math.max(0, o.flash - Math.max(dt, 0.008) * 9);
+    if (e.hp < o.hp) { this.cut(o, 14, 1); o.flash = 1; o.wet = Math.min(0.12, o.wet + 0.06); /* The living stay the colour of ash: red is his. */ } o.hp = e.hp; o.flash = Math.max(0, o.flash - Math.max(dt, 0.008) * 9);
     if (e.state === 'vault' && e.vault) { const u = clamp(1 - e.t / (e.vault.secs ?? 0.62), 0, 1), c = this.first('fiend/leap', 'umbra/leap', 'umbra/high'), m = marksOf(c); o.read.read(e, dt, null); this.show(o, c, (m?.hit[0] ?? this.F.row.get(c)!.dur * 0.6) * (0.35 + 0.65 * u), dt, 0.12); return; }
     // Those who saw it throw their arms over their heads.
     if (e.state === 'recover' && !e.act && this.F.row.has('umbra/fear') && (o.scare > 0 || this.sim.horde.shaken(e))) { o.read.read(e, dt, null); o.scare += dt; this.show(o, 'umbra/fear', o.scare * 1.25, dt, 0.09); return; } o.scare = 0;
