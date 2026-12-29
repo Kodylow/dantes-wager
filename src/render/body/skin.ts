@@ -26,9 +26,9 @@ import { mx_noise_float } from '../noise.ts';
 
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const SIDES = ['Left', 'Right'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
-const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
+const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, cherub: DEAD, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
 /** Between the eyes, and half the distance between them, in the body at rest. */
-const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], brute: [0, 2.275, -0.14, 0.045] };
+const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], cherub: [0, 1.737, -0.122, 0.04], brute: [0, 2.275, -0.14, 0.045] };
 const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1), CYCLES = new Map<string, Cycle | null>();
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
