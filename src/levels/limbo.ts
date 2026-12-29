@@ -7,12 +7,12 @@ const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x70
 
 const cp = (id: string, z: Trigger['zone'], objective?: string, hint?: string): Trigger => ({ id, zone: z, actions: [{ do: 'checkpoint' }, ...(objective ? [{ do: 'objective' as const, text: objective }] : []), ...(hint ? [{ do: 'hint' as const, text: hint }] : [])] });
 for (const kind of ['castle', 'souls', 'fire', 'meadow', 'stream', 'sigh', 'air']) k.prop(`limbo.${kind}`, 0, 0, 0);
-const wind = pol(ORGAN.a, 0, 1), mid = pol(ORGAN.a, ORGAN.r, -3.5, H[5] + 11);
+const wind = pol(ORGAN.a, 0, 1), mid = pol(ORGAN.a, ORGAN.r, -3.5, H[5] + 12.5);
 
 export default level(k, {
   id: 'limbo', title: 'The Noble Castle', canto: 'Canto IV', mood, spawn: at(0, 12, 312), yaw: 0, ire: false, killY: -30,
-  // The sighs of 4.26-27, given a rhythm. Three seconds of breath, three of silence.
-  winds: [{ zone: { c: mid, h: at(26, 5, 20) }, dir: wind, strength: 12, period: 6, on: 3, phase: 0 }],
+  // The sighs of 4.26-27, given a rhythm. Three seconds of breath, then just long enough a silence to doubt it.
+  winds: [{ zone: { c: mid, h: at(26, 5, 20) }, dir: wind, strength: 12, period: 4.4, on: 3, phase: 0 }],
   leaps: [
     { zone: zoneAt(ROSTRA.a, ROSTRA.r, ROSTRA.t, ROSTRA.y, 6, 4), to: pol(ROSTRA.a, 94, ROSTRA.t - 4, H[3]) },
     { zone: zoneAt(0, BALCONY.r + 1.5, 0, BALCONY.y, 6, 4), to: FALL },

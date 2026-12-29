@@ -154,12 +154,12 @@ court(5, [[293, 56, 0, 0, 0], [301, 56, 1, 0.8, 8], [309, 56, 2.2, 4, 4], [317, 
 
 // ---------------------------------------------------------------- VI. Music: the pipes, and the sighs that sound them
 ring = 6;
-export const ORGAN = { a: G[6], r: 51.5, t: [-21.5, -9.5, 2.5, 14.5], y: [7, 7.6, 8.2, 8.8].map(u => H[5] + u) };
+export const ORGAN = { a: G[6], r: 51.5, t: [-20.6, -9.2, 2.2, 13.6], y: [8.6, 9.3, 10, 10.7].map(u => H[5] + u) };
 {
   const { a, r, t, y } = ORGAN, b = H[5];
   go('run', a, r + 5, t[0] - 0.5, b);
   t.forEach((q, i) => { block('pipe', a, r, q, y[i], 3, 3, y[i] - b, { climb: i === 0 }); go(i ? 'gust' : 'climb', a, r, q, y[i]); });
-  block('pipe', a, r - 2, 22.2, wallTop(6) + 0.2, 3.2, 3.2, wallTop(6) + 0.2 - b, { climb: true }); go('climb', a, r - 2, 22.2, wallTop(6) + 0.2);
+  block('pipe', a, r - 2, 21.4, wallTop(6) + 0.2, 3.2, 3.2, wallTop(6) + 0.2 - b, { climb: true }); go('climb', a, r - 2, 21.4, wallTop(6) + 0.2);
   go('run', a + 26, R[6] - 1.5, 0, wallTop(6)); go('run', a + 32, R[6] - 1.5, 0, wallTop(6));
 }
 court(6, [[375, 37, 0, 0, 0]]);

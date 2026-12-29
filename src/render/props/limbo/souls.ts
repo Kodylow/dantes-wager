@@ -23,7 +23,7 @@ function robe(kind: Kind, rand: Rand, c: RGB, fine: boolean): BufferGeometry {
 const soulMat = (warm: number) => {
   const m = new MeshStandardNodeMaterial({ roughness: 1 }), i = float(instanceIndex), ph = i.mul(2.399), up = smoothstep(0.1, 1.7, positionGeometry.y);
   // They breathe together, slowly: the sigh that makes the air tremble.
-  const sigh = sin(time.mul(1.047).add(ph.mul(0.12))); m.positionNode = positionLocal.add(vec3(sin(time.mul(0.6).add(ph)).mul(0.035).mul(up), sigh.mul(0.012).mul(up), sin(time.mul(0.43).add(ph.mul(1.7))).mul(0.03).mul(up)));
+  const sigh = sin(time.mul(1.428).add(ph.mul(0.12))); m.positionNode = positionLocal.add(vec3(sin(time.mul(0.6).add(ph)).mul(0.035).mul(up), sigh.mul(0.012).mul(up), sin(time.mul(0.43).add(ph.mul(1.7))).mul(0.03).mul(up)));
   const n = mx_noise_float(positionWorld.mul(vec3(2, 0.7, 2))).mul(0.5).add(0.5); m.colorNode = vertexColor().rgb.mul(mix(float(0.7), float(1.1), n)); m.emissiveNode = vertexColor().rgb.mul(vec3(0.02, 0.028, 0.045)).mul(up).mul(warm); m.opacityNode = smoothstep(0, 0.55, positionGeometry.y.add(n.mul(0.35)).sub(0.1)); m.alphaTest = 0.35; return m;
 };
 
