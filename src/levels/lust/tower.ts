@@ -5,10 +5,10 @@ import { AXIS, SUMMIT, type Plan } from './plan.ts';
 export function tower(p: Plan, end: V3) {
   const { k, enemies, triggers, winds } = p, X = AXIS.x, Z = AXIS.z, m = { skin: 'masonry' };
   // Setbacks: tops at -8, -2 and 4.
-  k.slab(X, -8, Z, 36, 36, 52, { id: 'tierA', ...m }); k.slab(X, -2, Z, 31, 31, 8, { id: 'tierB', ...m }); k.slab(X, 4, Z, 26, 26, 8, { id: 'tierC', ...m });
+  k.slab(X, -8, Z, 36, 36, 52, { id: 'tierA' }); k.slab(X, -2, Z, 31, 31, 8, { id: 'tierB', ...m }); k.slab(X, 4, Z, 26, 26, 8, { id: 'tierC', ...m });
   const W = X - 18, S = Z + 18;
   // From the rim to the western foot: still air, a breath.
-  k.slab(W - 2, -14, Z, 4, 24, 6, { id: 'foot', ...m });
+  k.slab(W - 0.5, -14, Z, 7, 24, 6, { id: 'foot', ...m });
   const goal = at(W - 2, -14, Z - 8), dx = goal.x - end.x, dz = goal.z - end.z, l = Math.hypot(dx, dz), n = Math.max(1, Math.round(l / 8.5) - 1);
   for (let i = 1; i <= n; i++) { const u = i / (n + 1), x = end.x + dx * u, z = end.z + dz * u, y = end.y + (goal.y - end.y) * u; k.slab(x, y, z, 3.6, 3.6, 14, { yaw: i }); k.go('run', x, y, z); }
   k.go('run', goal.x, goal.y, goal.z, 1.5); p.check('cp-foot', W - 2, -14, Z - 4, 3, 12, [{ do: 'objective', text: 'Climb out of the wind' }]);

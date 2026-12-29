@@ -1,5 +1,5 @@
 import type { V3 } from '../sim/types.ts';
-import type { Cast, Line, Scene, Shot } from './types.ts';
+import type { Cast, Line, Scene } from './types.ts';
 import '../levels/lust.ts';
 import { SECRET } from '../levels/lust/rim.ts';
 import { AXIS, MINOS, SUMMIT } from '../levels/lust/plan.ts';
@@ -16,7 +16,7 @@ const minos: Scene = {
     { dur: 7, from: V(9, -24, -84), to: V(6, -27, -90), look: V(-6, -44, -140), lookTo: V(M.x, -36, M.z), fov: 50, cast: court, line: say('dante', 4, 5, 'There standeth Minos horribly, and snarls; Examines the transgressions at the entrance;') },
     { dur: 6.5, from: V(-2, -57.6, -118), to: V(-5, -57.4, -126), look: V(M.x, -42, M.z), lookTo: V(M.x, -34, M.z), fov: 56, line: say('dante', 13, 14, 'Always before him many of them stand; They go by turns each one unto the judgment;') },
     { dur: 7, from: V(34, -30, -138), to: V(32, -25, -134), look: V(14, -32, -150), lookTo: V(13, -27, -150), fov: 46, line: say('dante', 11, 12, 'Girds himself with his tail as many times As grades he wishes it should be thrust down.') },
-    { dur: 7.5, from: V(M.x + 13, -15, M.z - 20), to: V(M.x + 11, -16, M.z - 17), look: V(0, -34, -98), fov: 30, cast: court, line: say('minos', 19, 20, 'Look how thou enterest, and in whom thou trustest; Let not the portal’s amplitude deceive thee.') },
+    { dur: 7.5, from: V(M.x + 9, -14, M.z - 19), to: V(M.x + 8, -15, M.z - 16), look: V(-1, -31, -98), fov: 44, cast: court, line: say('minos', 19, 20, 'Look how thou enterest, and in whom thou trustest; Let not the portal’s amplitude deceive thee.') },
     { dur: 5.5, from: V(3.2, -31.9, -94.2), to: V(2.6, -32.1, -94.8), look: V(-2, -32.6, -104), fov: 46, cast: court, line: say('virgil', 21, 22, 'Why criest thou too? Do not impede his journey fate-ordained;') },
     { dur: 6.5, from: V(-1, -31.4, -91.4), to: V(-1, -30.6, -90), look: V(M.x, -36, M.z), fov: 44, cast: [court[0], { ...court[1], pose: 'point' }], line: say('virgil', 23, 24, 'It is so willed there where is power to do That which is willed; and ask no further question.') },
   ],
@@ -27,7 +27,7 @@ const T = V(AXIS.x, 2, AXIS.z);
 const storm: Scene = {
   id: 'lust-storm', canto: 'Canto V', teach: { point: 'The storm is desire with nothing in it that holds still: “who reason subjugate to appetite”.', source: `Inferno 5.39; ${PREVIEW}` },
   shots: [
-    { dur: 7, from: V(-6.5, -20.6, -203), to: V(-5, -20.8, -205.5), look: V(-4, -12, -240), lookTo: T, fov: 58, cast: porch, line: say('dante', 28, 29, 'I came into a place mute of all light, Which bellows as the sea does in a tempest,') },
+    { dur: 7, from: V(-6.5, -20.6, -203), to: V(-5, -20.8, -205.5), look: V(-4, -21, -240), lookTo: V(-4, -12, -272), fov: 62, cast: porch, line: say('dante', 28, 29, 'I came into a place mute of all light, Which bellows as the sea does in a tempest,') },
     { dur: 6.5, from: V(52, 8, -226), to: V(46, 14, -218), look: T, lookTo: V(-20, 8, -280), fov: 52, line: say('dante', 31, 32, 'The infernal hurricane that never rests Hurtles the spirits onward in its rapine;') },
     { dur: 8, from: V(-50, 26, -230), to: V(-44, 34, -222), look: V(-4, 20, -272), lookTo: V(20, 24, -300), fov: 48, line: say('dante', 40, 42, 'And as the wings of starlings bear them on In the cold season in large band and full, So doth that blast the spirits maledict;') },
     { dur: 8, from: V(-1.2, -21.6, -207.6), to: V(-1.6, -21.7, -208.6), look: V(-5, -20, -224), fov: 46, cast: porch, line: say('dante', 37, 39, 'I understood that unto such a torment The carnal malefactors were condemned, Who reason subjugate to appetite.') },
@@ -54,10 +54,10 @@ const bowed: Cast = { ...D, pose: 'kneel' };
 const francesca: Scene = {
   id: 'lust-francesca', canto: 'Canto V', teach: { point: 'She tells it beautifully, and Love is the subject of every verb.', source: `Inferno 5.100–106; ${PREVIEW}` },
   shots: [
-    { dur: 5, from: s(9, 9, 15), to: s(8, 7, 13), look: s(-8, 8, -14), fov: 58, cast: [D, G] },
-    { dur: 7, from: s(3.4, 1.9, 3), to: s(2.8, 1.9, 2.6), look: s(-14, 7, -11), fov: 44, cast: [D, G, ...pair(-22, 9, -18)], line: say('dante', 73, 75, 'O Poet, willingly Speak would I to those two, who go together, And seem upon the wind to be so light.') },
+    { dur: 5, from: s(9, 9, 15), to: s(8, 7, 13), look: s(-3, 0.5, -5), fov: 58, cast: [D, G] },
+    { dur: 7, from: s(3.4, 1.9, 3), to: s(2.8, 1.9, 2.6), look: s(-9, 3.6, -7), fov: 40, cast: [D, G, ...pair(-15, 6, -12)], line: say('dante', 73, 75, 'O Poet, willingly Speak would I to those two, who go together, And seem upon the wind to be so light.') },
     { dur: 5, from: s(-3.2, 1.2, 2.6), to: s(-2.8, 1.2, 2.4), look: s(0.4, 1.5, -0.6), fov: 38, cast: [{ ...D, pose: 'reach' }, G], line: say('dante', 80, 81, 'O ye weary souls! Come speak to us, if no one interdicts it.') },
-    { dur: 8, from: s(4, 2.4, 4.4), to: s(3.2, 2.2, 3.6), look: s(-12, 6, -10), lookTo: s(-4, 1.8, -3), fov: 46, cast: [D, ...pair().map((c, i) => ({ ...c, p: s(-24 - i * 0.42, 11 + i * 0.12, -20 - i * 0.34), to: c.p }))], line: say('dante', 82, 84, 'As turtle-doves, called onward by desire, With open and steady wings to the sweet nest Fly through the air by their volition borne,') },
+    { dur: 8, from: s(4, 2.4, 4.4), to: s(3.2, 2.2, 3.6), look: s(-9, 4, -7), lookTo: s(-3.4, 1.7, -2.6), fov: 46, cast: [D, ...pair().map((c, i) => ({ ...c, p: s(-15 - i * 0.42, 7 + i * 0.12, -12 - i * 0.34), to: c.p }))], line: say('dante', 82, 84, 'As turtle-doves, called onward by desire, With open and steady wings to the sweet nest Fly through the air by their volition borne,') },
     { dur: 7.5, from: s(-7.6, 2.3, -5.8), to: s(-7.2, 2.2, -5.4), look: s(-1, 1.5, -0.8), fov: 40, cast: [D, G, ...pair()], line: say('francesca', 94, 96, 'Of what it pleases thee to hear and speak, That will we hear, and we will speak to you, While silent is the wind, as it is now.') },
     { dur: 8, from: s(1.6, 1.7, 2), to: s(0.9, 1.7, 1.4), look: s(-4, 2.1, -3), fov: 36, cast: [D, ...pair()], line: say('francesca', 100, 102, 'Love, that on gentle heart doth swiftly seize, Seized this man for the person beautiful That was ta’en from me, and still the mode offends me.') },
     { dur: 8, from: s(-9, 1.1, 1.5), to: s(-8.4, 1.2, 1.2), look: s(-4, 2.2, -3), fov: 36, cast: [...pair()], line: say('francesca', 103, 105, 'Love, that exempts no one beloved from loving, Seized me with pleasure of this man so strongly, That, as thou seest, it doth not yet desert me;') },
@@ -96,5 +96,10 @@ const again: Scene = {
     { dur: 7, from: s(-1, 1.6, 0.4), look: s(-4.2, 2.2, -3.2), fov: 18, cast: [...pair()], line: say('francesca', 106, 106, 'Love has conducted us unto one death;') },
   ],
 };
-const scenes: Scene[] = [minos, storm, semiramis, francesca, book, again];
+/** Subtitles and bars cover the foot of the frame, so every spoken shot is aimed a little low: its subject then sits clear above them. */
+const settle = (c: Scene): Scene => ({ ...c, shots: c.shots.map(q => {
+  if (!q.line) return q; const low = (l: V3, f: V3) => ({ ...l, y: l.y - 0.17 * Math.tan((q.fov ?? 42) * Math.PI / 360) * Math.hypot(l.x - f.x, l.y - f.y, l.z - f.z) });
+  return { ...q, look: low(q.look, q.from), lookTo: low(q.lookTo ?? q.look, q.to ?? q.from) };
+}) });
+const scenes: Scene[] = [minos, storm, semiramis, francesca, book, again].map(settle);
 export default scenes;
