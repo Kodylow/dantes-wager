@@ -1,7 +1,8 @@
-import { Vector3, WebGPURenderer } from 'three/webgpu';
+import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type LOD, type Mesh, type Object3D } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
-import { DT } from './sim/math.ts';
-import { LEVELS } from './levels/index.ts';
+import { angDiff, clamp, DT, lerp } from './sim/math.ts';
+import type { SimEvent, V3 } from './sim/types.ts';
+import { LEVELS, ORDER } from './levels/index.ts';
 import { SCENES } from './story/index.ts';
 import { loadPoem } from './story/verse.ts';
 import type { Scene as Story } from './story/types.ts';
@@ -13,7 +14,8 @@ import type { Level } from './sim/types.ts';
 import { prepare } from './render/assets/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
-import { makeEnemy, makePlayer, type Rig } from './render/characters.ts';
+import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
+import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
 import { Hud } from './ui/hud.ts';
 import { Controls } from './ui/input.ts';
@@ -21,12 +23,19 @@ import { Bot } from './bot/bot.ts';
 
 /** What the player has answered in earlier circles, by scene. */
 const recall = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem('inferno.choices') ?? '{}'); } catch { return {}; } };
-/** From one heading to another, the short way. */
-const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+/** Slow motion, made only by feeding the sim less time than has passed. It waits out hitstop, which is counted in ticks and would otherwise last for ever. */
+class Slow {
+  private t = 9; private hold = 0; private depth = 1; private out = 0.35;
+  /** `depth`: share of normal speed at the bottom. A lesser one never cuts a greater one short. */
+  begin(depth: number, hold: number) { if (this.t < this.hold && depth > this.depth) return; this.depth = depth; this.hold = hold; this.t = 0; }
+  stop() { this.t = 9; }
+  /** Share of normal speed for a frame of `dt` real seconds. */
+  rate(dt: number, frozen: boolean) { if (frozen) return 1; this.t += dt; const u = this.t < this.hold ? clamp(this.t / 0.05, 0, 1) : 1 - clamp((this.t - this.hold) / this.out, 0, 1); return lerp(1, this.depth, u * u * (3 - 2 * u)); }
+}
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
-  private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private acc = 0; private prev = new Vector3(); private director!: Director;
+  private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
   resize() { this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
@@ -35,9 +44,26 @@ export class Game {
   async load(id: string, seed = 1) {
     const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
-    if (me === this.wanted) { this.build(l, seed); this.opening = false; }
+    if (me === this.wanted) { this.build(l, seed); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
   private opening = false;
+  /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
+  warms = true;
+  /** Draws one frame with everything in the level showing, and waits for the card to finish it. A card builds each shader the first time it is seen:
+   *  ten to twenty seconds for a whole level, which would otherwise freeze the first moments of play, and a hitch at each new enemy. */
+  private async warm() {
+    const s = this.sim, scene = this.stage.scene, me = this.wanted; for (let n = 0; this.stage.loading && n < 600; n++) await new Promise(r => setTimeout(r, 50)); if (me !== this.wanted) return;
+    // One plain frame first, which places everything. Lights must stay as they are: how many shine is part of every shader.
+    const was = this.paused; this.paused = true; this.opening = false; try { this.frame(0); } finally { this.opening = true; this.paused = was; }
+    // An effect not used yet has no count of its own, which WebGPU will not draw.
+    const kept: [Object3D, boolean, boolean][] = [], lods: LOD[] = [], endless: InstancedBufferGeometry[] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); if ((o as LOD).isLOD && (o as LOD).autoUpdate) { lods.push(o as LOD); (o as LOD).autoUpdate = false; } const q = (o as Mesh).geometry as InstancedBufferGeometry | undefined; if (q?.instanceCount === Infinity) { endless.push(q); q.instanceCount = 1; } seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
+    // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
+    (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
+    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } for (const o of lods) o.autoUpdate = true; for (const q of endless) q.instanceCount = Infinity; }
+    const b = this.r.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+    if (b.device) await b.device.queue.onSubmittedWorkDone();
+    else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
+  }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
     this.id = l.id; this.sim = new Sim(l, seed, recall());
@@ -45,35 +71,55 @@ export class Game {
     this.fx = new Fx(this.stage.scene, this.sim, this.r);
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
     this.audio.level(l.id);
-    this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.was.clear(); this.yaw = l.yaw; this.bot = null; this.acc = 0;
-    for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
+    this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
+    for (const e of this.sim.enemies) { const g = makeEnemy(e.spawn.kind, e.id); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
-    this.rail.snap(this.sim.player.p, l.yaw); this.prev.copy(this.sim.player.p as Vector3); try { if (l.id !== 'gym') localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
+    this.steady = new Steady(this.r, this.stage.scene); this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
   }
-  /** Where every body stood a tick ago, so screens faster than the sim see them glide and not step. */
-  private was = new Map<string, { x: number; y: number; z: number; yaw: number }>();
-  private yaw = 0;
-  private remember() {
-    this.yaw = this.sim.player.yaw;
-    for (const e of this.sim.enemies) { let w = this.was.get(e.id); if (!w) this.was.set(e.id, w = { x: 0, y: 0, z: 0, yaw: 0 }); w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; }
+  /** Remember where everyone stands, before a tick moves them. */
+  private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }
+  /** Hand one event of the sim to everything that shows or sounds it. */
+  private tell(e: SimEvent) {
+    const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
+    if (e.t === 'kill') { const last = !s.inCombat; if (last || e.move === 'finish') this.slow.begin(last ? 0.22 : 0.35, last ? 0.42 : 0.2); }
+    else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
+    else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
+    else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
   }
   /** One display frame. */
   frame(dt: number) {
     if (this.opening || !this.sim) return;
-    dt = Math.min(dt, 0.1); const s = this.sim, film = this.director; this.r.info.reset();
+    dt = Math.min(dt, 0.1); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
     if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
-        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.acc += dt;
-        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, dt), look: this.rail.yaw };
-        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.prev.copy(s.player.p as Vector3); this.remember(); for (const e of s.step(inp ?? this.bot!.think())) { this.fx.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'hit' || e.t === 'strike') this.rail.kick(0.35); if (e.t === 'hurt') this.rail.kick(0.6); if (e.t === 'respawn') { this.rail.snap(s.player.p, s.player.yaw); this.prev.copy(s.player.p as Vector3); } if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); } } for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
+        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; run = dt * this.slow.rate(dt, s.hitstop > 0); this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
+        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
+        while (this.acc >= DT && !s.cutscene) { this.acc -= DT; this.mark(); const free = s.hitstop <= 0; for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
+          if (inp && free) inp.swap = this.ctl.swap = 0; // one flick, one tick; the sim is deaf while the world holds still
+          for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); } }
       }
     }
-    const k = this.acc / DT, p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
-    this.me.root.position.copy(p); this.me.root.rotation.y = turn(this.yaw, s.player.yaw, s.cutscene ? 1 : k); this.me.player?.(s.player, this.paused ? 0 : dt); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
-    for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); const w = this.was.get(e.id), b = !w || s.cutscene || Math.hypot(w.x - e.p.x, w.y - e.p.y, w.z - e.p.z) > 1.5 ? 1 : k; g.root.position.set(e.p.x, e.p.y, e.p.z); if (w) { g.root.position.lerpVectors(w, g.root.position, b); g.root.rotation.y = turn(w.yaw, e.yaw, b); } else g.root.rotation.y = e.yaw; g.enemy?.(e, dt); }
-    if (!s.cutscene) this.rail.follow(s, p, dt);
-    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen); this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p); this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000); this.fx.update(s, dt); this.audio.listen(this.rail.yaw); this.audio.update(s, dt); this.hud.update(s, dt); film.dress(this.post); this.post.render(s, dt);
+    const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
+    this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
+    // A body held at contact stays in the very pose the blow found it in, or left it in.
+    const held = this.paused || !s.cutscene && s.hitstop > 0; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    foretell(s.fight.omen);
+    for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 4); 
+      // Between ticks, unless it has been put somewhere else outright.
+      const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
+      g.enemy?.(e, held || e.still > 0 ? 0 : run); }
+    if (!s.cutscene) this.rail.follow(s, p, dt); this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
+    this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, dt, s, film.onScreen);
+    this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p);
+    this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000);
+    this.fx.still = this.rail.opts.reducedMotion;
+    this.fx.update(s, run);
+    if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw);
+    this.audio.update(s, dt);
+    this.hud.update(s, dt);
+    film.dress(this.post);
+    this.steady.during(() => this.post.render(s, dt));
   }
   onEnd() { this.paused = true; }
   private play(dt: number) {
@@ -86,7 +132,7 @@ export class Game {
   }
   // --- test hooks ---
   /** Let the bot play, unrendered, until it reaches route point `n`. */
-  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 1800) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.prev.copy(s.player.p as Vector3); this.rail.snap(s.player.p, s.player.yaw); }
+  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 1800) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.mark(); this.rail.snap(s.player.p, s.player.yaw); }
   showShot(id: string, i: number, u = 0.5) { this.sim.cutscene = id; this.director.show(SCENES[id], i, u); }
   info() { const i = this.r.info; return { level: this.id, state: this.sim.player.state, p: this.sim.player.p, hp: this.sim.player.hp, objective: this.sim.objective, calls: i.render.drawCalls, tris: i.render.triangles, tick: this.sim.tick }; }
 }

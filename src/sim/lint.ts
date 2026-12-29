@@ -29,6 +29,7 @@ export function lint(l: Level): string[] {
   for (const s of l.surfaces) if (!zoneOk(s.zone)) say(`surface "${s.id}" has a bad zone`);
   for (const c of l.colds) { if (!zoneOk(c.zone) || !(c.secs > 0)) say(`cold "${c.id}" has a bad zone or secs`); if (!c.warm.length && (c.max ?? 1) >= 0.8) say(`cold "${c.id}" takes the leap and offers nowhere warm: give it a warm zone or max below 0.8`); }
   for (const z of l.gravities ?? []) if (!zoneOk(z.zone) || !(z.g >= 0.25 && z.g <= 1)) say(`gravity "${z.id}" needs a zone, and g from 0.25 to 1`);
+  for (const w of l.views ?? []) if (!zoneOk(w.zone)) say(`view "${w.id}" has a bad zone`);
   for (const s of l.streams ?? []) if (s.path.length < 2 || !((s.radius ?? 3) > 0.5) || !((s.speed ?? 11) > 0)) say(`stream "${s.id}" needs two path points, a radius and a speed`);
   for (const s of l.sieges) { const g = l.enemies.filter(e => e.group === s.group); if (!g.length || g.some(e => !e.dormant)) say(`siege "${s.id}" needs a group of dormant enemies`); }
   for (const c of l.chases) if (c.path.length < 2 || !(c.speed > 0)) say(`chase "${c.id}" needs two path points and a speed`);

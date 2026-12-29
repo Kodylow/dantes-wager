@@ -1,3 +1,4 @@
+import { overlay } from '../../skins/scans.ts';
 import { Color, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import { DEPTH, DIKE, dikeTop, DITCH, FIRST } from '../../../levels/malebolge/layout.ts';
 import { abs, attribute, cameraPosition, clamp, distance, dot, float, floor, Fn, fract, fwidth, hash, length, max, min, mix, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, time, uniform, uniformArray, vec2, vec3, vertexColor } from 'three/tsl';
@@ -62,7 +63,7 @@ export function stoneMaterial(lie = false) {
     return stone.add(0.012).mul((throws as any).element(i).xyz).mul(reach.mul(waver).mul(inn).mul(mix(1, 0.35, smoothstep(0.3, 0.9, n.y))).mul(2.2));
   })();
   m.roughnessNode = mix(0.95, 0.62, attribute('aux', 'vec4').x);
-  if (lie) { doom(m, stone); m.emissiveNode = null; }
+  overlay(m, 'rock', { deep: 0.6, strong: 0.6 }); if (lie) { doom(m, stone); m.emissiveNode = null; }
   made.set(key, m); return m;
 }
 

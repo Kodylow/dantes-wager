@@ -104,7 +104,7 @@ export class Skel {
   private leg(p: Pose, i: number) {
     const o = this.bones, s = side(i), f = P.foot[i], th = o[B.thigh[i]], sh = o[B.shin[i]], fo = o[B.foot[i]], to = o[B.toe[i]];
     th.position.copy(this.off(B.pelvis, B.thigh[i], tmpC)).applyQuaternion(this.pelQ).add(this.pelP); this.tgt.set(p[f], p[f + 1], p[f + 2]);
-    const yaw = p[P.fyaw[i]], k = p[P.splay[i]] * s; this.pole.set(k - Math.sin(yaw) * 0.6, 0.12, -1).applyQuaternion(this.pelQ);
+    const yaw = p[P.fyaw[i]], k = p[P.splay[i]] * s; this.pole.set(k - Math.sin(yaw - p[4]) * 0.6, 0.12, -1).applyQuaternion(this.pelQ);
     this.ik(th.position, this.tgt, this.thigh, this.shin, this.pole, this.m, this.e); sh.position.copy(this.m); fo.position.copy(this.e);
     this.d1.copy(sh.position).sub(th.position); this.hx.crossVectors(this.d1, this.pole); const d2 = tmpD.copy(fo.position).sub(sh.position);
     limbQuat(this.d1, this.hx, th.quaternion); limbQuat(d2, this.hx, sh.quaternion);

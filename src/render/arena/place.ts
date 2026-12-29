@@ -1,4 +1,5 @@
-import { Color, CubeCamera, DoubleSide, Group, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PlaneGeometry, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type BufferGeometry, type DirectionalLight, type Light, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
+import type { FireMark } from '../elements/index.ts';
+import { Object3D, Color, CubeCamera, DataTexture, DirectionalLight, DoubleSide, Group, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
@@ -9,7 +10,7 @@ import * as TSL from 'three/tsl';
  */
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
-const { attribute, cameraPosition, clamp, color, dot, float, lights, luminance, max, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalMap, normalView, pmremTexture, positionWorld, pow, reflect, smoothstep, sqrt, texture, time, uniform, uv, vec3, vec4, cameraViewMatrix } = T;
+const { attribute, cameraPosition, clamp, color, dot, float, lights, luminance, max, mix, mx_fractal_noise_float, normalize, normalMap, normalView, pmremTexture, positionWorld, pow, reflect, smoothstep, sqrt, texture, uniform, uv, vec3, vec4, cameraViewMatrix } = T;
 
 const DIR = 'assets/places/arena/', COLD = 1, FIRE = 0.5;
 /** Fires in metres: x, y of the bowl's mouth, z, size, strength. Must agree with FIRES in tools/places/arena.py. */
@@ -23,34 +24,49 @@ const LOOKS: Record<string, Look> = {
   gothic_statue: { map: 'queen', scale: 1, bump: 1.2 }, iron: { map: 'iron', scale: 1.2, tint: [0.45, 0.4, 0.4], metal: 0.75 }, large_iron_gate: { map: 'gate', scale: 1, metal: 0.7 },
 };
 
+interface Fetched { scene: Group | null; tex: (n: string) => Texture; all: Texture[] }
+let fetched: Promise<Fetched> | null = null;
+const SRGB = ['floor', 'ash', 'stone', 'wall', 'trim', 'rubble', 'cliff', 'queen', 'iron', 'gate'], BAKED = ['floor', 'walls', 'stone'];
+/** Fetches the court once, behind the loading screen. One picture that cannot be had is replaced by plain grey; nothing waits longer than a minute. */
+export function fetchPlace(progress: (share: number) => void = () => {}): Promise<Fetched> {
+  return fetched ??= (async () => {
+    const tl = new TextureLoader(), got = new Map<string, Texture>(), late = <T>(p: Promise<T>) => Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error('took too long')), 60000))]), jobs: Promise<void>[] = []; let done = 0, scene: Group | null = null;
+    const step = () => progress(++done / jobs.length), blank = (v: number[]) => { const t = new DataTexture(new Uint8Array([...v, 255]), 1, 1); t.needsUpdate = true; return t; };
+    const get = (n: string, srgb: boolean, wrap: boolean, spare: number[]) => jobs.push(late(tl.loadAsync(`${DIR}${n}.webp`)).then(t => { t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; if (wrap) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; } got.set(n, t); }, e => { console.error(`${n} could not be fetched`, e); got.set(n, blank(spare)); }).then(step));
+    jobs.push(late(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}arena.glb`)).then(g => { scene = g.scene; }, e => console.error('the court could not be fetched', e)).then(step));
+    for (const n of SRGB) { get(`${n}-c`, true, true, [110, 105, 105]); get(`${n}-n`, false, true, [128, 128, 217]); } for (const n of BAKED) { get(`${n}-lm`, false, false, [60, 60, 70]); get(`${n}-fire`, false, false, [60, 60, 60]); }
+    await Promise.all(jobs); if (!scene) fetched = null; return { scene, tex: (n: string) => got.get(n)!, all: [...got.values()] };
+  })();
+}
 export class Place {
   readonly root = new Group(); /** Settles when the court stands. */ readonly ready: Promise<void>;
-  private flicker = FIRES.map(() => uniform(1)); private lamps: PointLight[] = []; private env: CubeRenderTarget; private cube: CubeCamera; loading = true; private seen = false; private turn = 0; private bin: { dispose(): void }[] = []; private dead = false; private scene: Scene;
-  constructor(scene: Scene, sun: DirectionalLight) {
+  private flicker = FIRES.map(() => uniform(1)); private lamps: PointLight[] = []; private env: CubeRenderTarget; private cube: CubeCamera; loading = true; /** The scans are up. If they could not be had, the boxes have to be drawn. */ stands = false; private seen = false; private turn = 0; private bin: { dispose(): void }[] = []; private dead = false; private scene: Scene;
+  /** `spare`: further lamps that must light this stone, such as those of `stage.fires`. */
+  constructor(scene: Scene, sun: DirectionalLight, spare: Light[] = []) {
     this.scene = scene; scene.add(this.root); this.env = new CubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true }); this.cube = new CubeCamera(0.3, 200, this.env); this.cube.position.set(0, 2.6, 1);
     FIRES.forEach(([x, y, z, s, e], i) => {
       const l = new PointLight(WARM, 72 * e, 26, 2); l.position.set(x, y + 1.75 * s, z); if (i < 2) { l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(512, 512); l.shadow.camera.near = 0.35; l.shadow.camera.far = 26; l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.radius = 3; } this.lamps.push(l); this.root.add(l);
     });
-    this.flames(); this.ready = this.load(sun).catch(e => console.error('The court could not be loaded', e)).then(() => { this.loading = false; });
+    this.flames(); this.ready = this.load(sun, spare).catch(e => { console.error('The court could not be loaded; its boxes stand in', e); }).then(() => { this.loading = false; });
+    // The stone keeps its own list of lights, so these fall on figures alone: they part a dark foe from a dark wall, whichever way the eye looks.
+    for (const [x, y, z, hex, k] of [[0.3, 0.7, 1, 0x9fb4d8, 1.5], [-0.4, 0.5, -1, 0xff9a5a, 2.4]]) { const l = new DirectionalLight(hex, k); l.position.set(x, y, z); this.root.add(l); }
   }
-  private async load(sun: DirectionalLight) {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tl = new TextureLoader(), cache = new Map<string, Promise<Texture>>();
-    const tex = (n: string, srgb = false, wrap = true) => { let p = cache.get(n); if (!p) cache.set(n, p = tl.loadAsync(`${DIR}${n}.webp`).then(t => { t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = wrap ? 8 : 1; this.bin.push(t); return t; })); return p; };
-    const [g] = await Promise.all([loader.loadAsync(`${DIR}arena.glb`)]), live: Light[] = [sun, ...this.lamps], mats = new Map<string, MeshStandardNodeMaterial>(), jobs: Promise<void>[] = [], ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; this.bin.push(ghost);
-    g.scene.updateMatrixWorld(true);
-    g.scene.traverse(o => {
-      const m = o as Mesh; if (!m.isMesh) return; const name = (Array.isArray(m.material) ? m.material[0] : m.material).name, far = m.name.startsWith('far') || m.parent?.name === 'far', key = far ? `far:${name}` : name, L = LOOKS[name] ?? LOOKS.stone;
-      this.bin.push(m.geometry as BufferGeometry); m.castShadow = false; m.receiveShadow = !far;
+  private async load(sun: DirectionalLight, spare: Light[]) {
+    const F = await fetchPlace(); if (!F.scene) throw new Error('no geometry'); if (this.dead) return;
+    const live: Light[] = [sun, ...this.lamps, ...spare], mats = new Map<string, MeshStandardNodeMaterial>(), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; ghost.shadowSide = DoubleSide; this.bin.push(ghost);
+    F.scene.updateMatrixWorld(true);
+    F.scene.traverse(o => {
+      const m = o as Mesh; if (!m.isMesh) return; const name = m.userData.skin ??= (m.material as Material).name, far = m.name.startsWith('far') || m.parent?.name === 'far', L = LOOKS[name] ?? LOOKS.stone;
+      this.bin.push(m.geometry); m.castShadow = false; m.receiveShadow = !far;
       if (m.name.startsWith('shade') || m.parent?.name === 'shade') { m.castShadow = true; m.receiveShadow = false; m.material = ghost; return; }
-      const lit = L.atlas && !far && m.geometry.getAttribute('uv1') ? L.atlas : undefined, id = `${key}:${lit ?? 'v'}`; let mat = mats.get(id);
-      if (!mat) { mats.set(id, mat = new MeshStandardNodeMaterial()); const q = mat; q.name = `arena:${id}`; this.bin.push(q); jobs.push(this.dress(q, L, lit, live, tex)); }
-      m.material = mat;
+      const lit = L.atlas && !far && m.geometry.getAttribute('uv1') ? L.atlas : undefined, id = `${far ? 'far:' : ''}${name}:${lit ?? 'v'}`;
+      let mat = mats.get(id); if (!mat) { mats.set(id, mat = new MeshStandardNodeMaterial()); mat.name = `arena:${id}`; this.bin.push(mat); this.dress(mat, L, lit, live, F.tex); } m.material = mat;
     });
-    await Promise.all(jobs); if (this.dead) return; this.root.add(g.scene);
+    for (const t of F.all) this.bin.push(t); this.root.add(F.scene); this.stands = true;
   }
   /** One material: scanned colour, slopes and roughness, the baked light, and a reflection of the court that the baked light dims where little reaches. */
-  private async dress(m: MeshStandardNodeMaterial, L: Look, atlas: string | undefined, live: Light[], tex: (n: string, srgb?: boolean, wrap?: boolean) => Promise<Texture>) {
-    const [c, n] = await Promise.all([tex(`${L.map}-c`, true), tex(`${L.map}-n`)]), [cold, fire] = atlas ? await Promise.all([tex(`${atlas}-lm`, false, false), tex(`${atlas}-fire`, false, false)]) : [null, null], [ac, an] = L.floor ? await Promise.all([tex('ash-c', true), tex('ash-n')]) : [null, null];
+  private dress(m: MeshStandardNodeMaterial, L: Look, atlas: string | undefined, live: Light[], tex: (n: string) => Texture) {
+    const c = tex(`${L.map}-c`), n = tex(`${L.map}-n`), cold = atlas ? tex(`${atlas}-lm`) : null, fire = atlas ? tex(`${atlas}-fire`) : null, ac = tex('ash-c'), an = tex('ash-n');
     const p = uv().div(L.scale), tint = vec3(...(L.tint ?? [1, 1, 1])), nr = texture(n, p), w = positionWorld;
     let base = texture(c, p).rgb.mul(tint), slope = nr.xy.mul(2).sub(1).mul(L.bump ?? 1), rough = nr.z;
     // Large, slow change across every surface breaks the repeat of the tile: soot climbing from below, paler where weather has washed it.
@@ -64,7 +80,7 @@ export class Place {
       base = base.mul(mix(1, 0.5, damp)).mul(mix(1, 0.55, pool)); slope = slope.mul(mix(1, 0.05, pool)); rough = mix(rough.mul(mix(1, 0.62, damp)), 0.05, pool);
     }
     const bn = vec3(slope, sqrt(float(1).sub(dot(slope, slope).min(0.95)))).normalize(), N0 = normalMap(bn.mul(0.5).add(0.5));
-    m.colorNode = base; m.normalNode = N0; m.roughnessNode = clamp(rough, 0.05, 1); m.metalnessNode = float(L.metal ?? 0); m.lightsNode = lights(live); m.side = L.map === 'gate' ? DoubleSide : 0; m.shadowSide = DoubleSide;
+    m.colorNode = base; m.normalNode = N0; m.roughnessNode = clamp(rough, 0.2, 1); /* Still water mirrors the court sharply below, but not the lamps, which would stand in it as white discs. */ m.envNode = vec3(0); m.metalnessNode = float(L.metal ?? 0); m.lightsNode = lights(live); m.side = L.map === 'gate' ? DoubleSide : 0; m.shadowSide = DoubleSide;
     const B = atlas ? null : attribute('color', 'vec4'), lc = cold ? texture(cold, uv(1)).rgb : B.rgb, lf = fire ? texture(fire, uv(1)).r : B.a;
     const flick = this.flicker[0].add(this.flicker[1]).mul(0.5), chill = lc.mul(lc).mul(COLD), glow = color(WARM).mul(lf.mul(lf).mul(FIRE)).mul(flick), sum = chill.add(glow);
     // Reflections come from one capture at the middle of the court, corrected for where the walls stand.
@@ -73,18 +89,15 @@ export class Place {
     m.emissiveNode = (base.mul(float(1).sub(L.metal ?? 0)).mul(sum).add(pmremTexture(this.env.texture, dirn, rough).mul(fres).mul(open))); m.needsUpdate = true;
   }
   /** Fire in the bowls: crossed cards whose shape is cut out of rising noise. A stand-in until the simulated fire is ready. */
-  private flames() {
-    const m = new MeshBasicNodeMaterial(); m.transparent = true; m.depthWrite = false; m.side = DoubleSide; m.blending = 2; m.fog = false; const u = uv(), t = time, id = T.modelWorldMatrix.element(3).x;
-    const rise = vec3(u.x.mul(2.2), u.y.mul(1.5).sub(t.mul(1.7)), t.mul(0.45).add(id)), sway = mx_noise_float(vec3(u.y.mul(1.4).sub(t.mul(1.2)), id, t.mul(0.3))).mul(u.y).mul(0.22), x = u.x.sub(0.5).add(sway).abs().mul(2), body = float(1).sub(x.div(mix(0.62, 0.12, u.y.pow(0.8)))), n = mx_fractal_noise_float(rise, 3), d = smoothstep(0, 0.5, body.add(n.mul(0.75)).sub(u.y.mul(0.55))).mul(smoothstep(0, 0.07, u.y)).mul(smoothstep(1, 0.7, u.y));
-    const heat = d.mul(float(1.15).sub(u.y.mul(0.75))); m.colorNode = mix(vec3(1.2, 0.12, 0.01), mix(vec3(5, 1.3, 0.16), vec3(9, 4.6, 1.3), smoothstep(0.6, 1, heat)), smoothstep(0.15, 0.7, heat)).mul(d); m.opacityNode = d;
-    const g = new PlaneGeometry(1.5, 2.3); g.translate(0, 1.05, 0); this.bin.push(m, g); for (const [x, y, z, s] of FIRES) for (const a of [0, 1.05, 2.1]) { const q = new Mesh(g, m); q.position.set(x, y + 0.98 * s, z); q.rotation.y = a; q.scale.setScalar(s); q.renderOrder = 5; this.root.add(q); }
-  }
+  /** What burns in the bowls. The elements draw it, and in a level where the bowls are springs it sinks as fire is taken and dies when put out. */
+  private burn: FireMark[] = FIRES.map(([, , , s], i) => ({ size: 1.05 * s, power: 1, great: i < 2, unlit: true, spring: `bowl${i}` }));
+  private flames() { FIRES.forEach(([x, y, z, s], i) => { const o = new Object3D(); o.position.set(x, y + 1.02 * s, z); o.userData.fire = this.burn[i]; this.root.add(o); }); }
   /** Called each frame. The reflections are taken once, when everything stands. */
   update(t: number, r?: WebGPURenderer) {
-    FIRES.forEach(([, , , , e], i) => { const f = 1 + 0.13 * Math.sin(t * 9.1 + i * 2.1) + 0.1 * Math.sin(t * 14.7 + i * 4.3) + 0.09 * Math.sin(t * 23.3 + i); this.flicker[i].value = f; this.lamps[i].intensity = 72 * e * f; });
+    FIRES.forEach(([, , , , e], i) => { const f = 1 + 0.13 * Math.sin(t * 9.1 + i * 2.1) + 0.1 * Math.sin(t * 14.7 + i * 4.3) + 0.09 * Math.sin(t * 23.3 + i); this.flicker[i].value = f; this.lamps[i].intensity = 72 * e * f * this.burn[i].power; });
     // The two great fires redraw their shadows by turns: six faces a frame in place of twelve.
     this.turn ^= 1; this.lamps[this.turn].shadow.needsUpdate = true;
-    if (!this.seen && r && this.root.children.some(o => o.type === 'Group')) { this.seen = true; this.cube.update(r as never, this.scene); this.scene.environment = this.env.texture; }
+    if (!this.seen && r && this.stands) { this.seen = true; this.cube.update(r as never, this.scene); this.scene.environment = this.env.texture; }
   }
-  dispose() { this.dead = true; for (const b of this.bin) b.dispose(); this.env.dispose(); }
+  dispose() { this.dead = true; for (const l of this.lamps) l.dispose(); for (const b of this.bin) b.dispose(); this.env.dispose(); }
 }

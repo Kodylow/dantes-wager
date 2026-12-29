@@ -16,7 +16,8 @@ def blur(a, k=2):
     for ax in (0, 1): a = sum(np.roll(a, s, ax) * w for s, w in zip(range(-k, k + 1), (.1, .24, .32, .24, .1)))
     return a
 for p in sorted(glob.glob(f'{BAKE}/lm-*.npz')):
-    d = np.load(p); q = np.concatenate([d['cold'], d['fire'][..., None] / 0.5], 2); hit = (d['cold'].sum(2) + d['fire'] > 0)[..., None].astype('f'); q = np.where(hit > 0, blur(q * hit) / np.maximum(blur(hit), 1e-4), 0)
+    d = np.load(p); c = d['cold']; c = c / np.maximum(c.max(2, keepdims=True), 1)  # too bright is dimmed whole, so that red stays red
+    q = np.concatenate([c, d['fire'][..., None] / 0.5], 2); hit = (d['cold'].sum(2) + d['fire'] > 0)[..., None].astype('f'); q = np.where(hit > 0, blur(q * hit) / np.maximum(blur(hit), 1e-4), 0)
     q = np.sqrt(np.clip(q, 0, 1)); q = np.clip(q * 255 + rng.random(q.shape), 0, 255).astype('u1')[::-1]; n = os.path.basename(p)[3:-4]
     Image.fromarray(q[..., :3]).save(f'{OUT}/{n}-lm.webp', quality=92, method=5); Image.fromarray(q[..., 3]).convert('RGB').save(f'{OUT}/{n}-fire.webp', quality=90, method=5)
 print(sum(os.path.getsize(f) for f in glob.glob(OUT + '/*')) / 1e6, 'MB')

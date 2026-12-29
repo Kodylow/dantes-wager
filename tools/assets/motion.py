@@ -19,13 +19,14 @@ def path(m):
     n = int(round(m['sec'] * 30)) + 1; t = np.arange(n) / 30; k = m['keys']; kt = [x[0] for x in k]
     P = pchip(t, kt, [x[1] for x in k]) * B; b = norm(pchip(t, kt, [norm(np.array(x[2], float)) for x in k]) * B)
     y = pchip(t, *zip(*m['yaw'])) if 'yaw' in m else np.zeros(n); W = about(y); P = np.einsum('tij,tj->ti', W, P); b = np.einsum('tij,tj->ti', W, b)
-    a, z, d = m['go']; u = np.clip((t - a) / (z - a), 0, 1); root = np.zeros((n, 3)); root[:, 2] = d * u * u * (3 - 2 * u); P = P + root
+    a, z, d = m['go']; u = np.clip((t - a) / (z - a), 0, 1); root = np.zeros((n, 3)); g = u if m.get('steady') else u * u * (3 - 2 * u); d = d if isinstance(d, tuple) else (0, d); root[:, 0] = -d[0] * g; root[:, 2] = d[1] * g; P = P + root
     if 'edge' in m: v = np.einsum('tij,j->ti', W, np.array(m['edge'], float) * B); v = np.repeat(v[:1], n, 0) if v.ndim == 1 else v; e = v; w = np.ones(n)
     else: v = np.gradient(P + b * .8 - root * .5, axis=0) * 30; w = np.linalg.norm(np.cross(b, v), axis=1); e = v
     e = e - (e * b).sum(1, keepdims=True) * b
     # where the blade is slow its edge is carried over from where it is fast
     E = norm(e); ok = w > 3 if 'edge' not in m else w > 0
     if not ok.any(): ok = w >= w.max() * .7
+    if 'free' in m: ok = np.zeros(n, bool); ok[[0, -1]] = True; q = np.cross(np.array([-1., 0, 0]), b); E = norm(np.where(q[:, 1:2] > 0, -q, q))
     fast = np.flatnonzero(ok); out = np.zeros_like(E)
     for i in range(n):
         lo = fast[fast <= i]; hi = fast[fast >= i]; acc = 0
@@ -36,8 +37,9 @@ def path(m):
             acc = acc + g / (abs(i - j) + 1e-3)
         out[i] = acc
     e = out - (out * b).sum(1, keepdims=True) * b; e = norm(e); ker = np.array([1, 2, 3, 2, 1]) / 9; e = np.stack([np.convolve(np.pad(e[:, c], 2, 'edge'), ker, 'valid') for c in range(3)], 1); e = norm(e - (e * b).sum(1, keepdims=True) * b)
-    R = hand(b, e, 'R'); g = P + R @ grip('R'); RL = hand(b, e, 'L'); PL = g - b * .115 - RL @ grip('L')
-    return dict(n=n, t=t, root=root, yaw=y, P=P, R=R, b=b, e=e, PL=PL, RL=RL)
+    R = hand(b, e, 'R'); g = P + R @ grip('R'); RL = hand(b, e, 'L'); PL = g + b * m.get('fore', -.115) - RL @ grip('L'); palm = None
+    if 'left' in m: l = m['left']; lt = [x[0] for x in l]; PL = np.einsum('tij,tj->ti', W, pchip(t, lt, [x[1] for x in l]) * B) + root; palm = norm(np.einsum('tij,tj->ti', W, pchip(t, lt, [norm(np.array(x[2], float)) for x in l]) * B))
+    return dict(n=n, t=t, root=root, yaw=y, P=P, R=R, b=b, e=e, PL=PL, RL=RL, palm=palm)
 def turn(a, b):
     v = np.cross(a, b); c = a @ b; K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / max(1 + c, 1e-3)
 def frames(pos, side, P):
@@ -64,19 +66,35 @@ def reach(pos, rot, side, P, R, w):
         S, E, H = pos[t, s].copy(), pos[t, e].copy(), pos[t, h].copy(); rot[t, s] = turn(norm(E - S), norm(N[t] - S)) @ rot[t, s]; ax = norm(T[t] - N[t]); fore = turn(rot[t, s] @ f, ax) @ rot[t, s]
         Hr = slerp(rot[t, h], R[t], w[t]); rot[t, e] = spin(ax, twist(fore.T @ Hr, fore.T @ ax) * .6) @ fore; pos[t, tips] = T[t] + (pos[t, tips] - H) @ (Hr @ rot[t, h].T).T; rot[t, h] = Hr; pos[t, e], pos[t, h] = N[t], T[t]; bent = max(bent, np.degrees(np.arccos(np.clip((Hr @ f) @ ax, -1, 1))))
     return short.max(), bent
+def upright(pos, rot, most):
+    """The model bows too deep over its work. Past `most` degrees only a third of the lean stays; the loins, the back and the chest share the rest."""
+    from scipy.ndimage import gaussian_filter1d
+    d = pos[:, 4] - pos[:, 0]; lean = np.arctan2(np.linalg.norm(d[:, [0, 2]], axis=1), d[:, 1]); over = np.maximum(lean - np.radians(most), 0) * .7; over *= np.clip((pos[:, 0, 1] - .45) / .2, 0, 1); over = gaussian_filter1d(over, 2); ax = norm(np.cross(d, np.array([0, 1., 0]))); low = set(range(67, 77)); P, R = pos.copy(), rot.copy()
+    for t in np.flatnonzero(over > .01):
+        for j, w in ((1, .3), (2, .35), (3, .35)):
+            up = [i for i in range(j, 77) if i not in low]; M = spin(ax[t], over[t] * w); c = P[t, j].copy(); P[t, up] = c + (P[t, up] - c) @ M.T; R[t, up] = M @ R[t, up]
+    return P, R
 def settle(m, pos, rot):
     """The last hand's breadth: both hands exactly on the hilt, the head up and looking where the body goes."""
-    p = path(m); t = p['t']; pos, rot = pos.astype(float).copy(), rot.astype(float).copy(); near = np.min([np.abs(t - h) for h in m['hit']], axis=0); keep = 2.5 * np.exp(-(near / .1) ** 2) + .02
+    pos, rot = pos.astype(float).copy(), rot.astype(float).copy(); pos, rot = upright(pos, rot, m.get("lean", 24 if 'free' not in m else 60)); n = len(pos)
+    if 'hold' in m:   # a stride that was recorded: the sword arm is raised over it, and swings a little with the steps
+        k = m['hold']; p = path(dict(sec=(n - 1) / 30, keys=[(0, *k), ((n - 1) / 30, *k)], go=(0, 1, 0), hit=[], free=(0, 99))); d = pos[:, 0] - [0, pos[:, 0, 1].mean(), 0]; d = d + (pos[:, 3] - pos[:, 0] - (pos[:, 3] - pos[:, 0]).mean(0)) * .6; m = dict(m, hit=[], free=(99, 99)); m.pop('two', 0) if m.get('fore') is None else m.setdefault('two', (-9, 99))
+        for q in ('P', 'PL'): p[q] = p[q] + d
+    else: p = path(m)
+    if p['n'] != n: return pos, rot, []   # a recording: nothing was drawn for it
+    t = p['t']; near = np.min([np.abs(t - h) for h in m['hit'] or [99]], axis=0); a, z = m.get('free', (99, 99)); tight = np.clip(np.maximum((a - t) / .2 + 1, (t - z) / .15 + 1), 0, 1); keep = 2.5 * np.exp(-(near / .1) ** 2) + m.get('keep', .02)
     said = []
     for side, P, R, k in (('R', p['P'], p['R'], keep), ('L', p['PL'], p['RL'], keep * 0 + .001)):
-        w = np.ones(len(t))
+        w = tight * tight * (3 - 2 * tight) if 'free' in m else np.ones(len(t))
         if side == 'L':
+            if 'left' in m:   # an open hand: the fingers go on from the forearm, the palm where it was told
+                T, N, _ = frames(pos, 'L', P); y = -p['palm']; x = norm(T - N); x = norm(x - (x * y).sum(1, keepdims=True) * y * .85); y = y - (y * x).sum(1, keepdims=True) * x; y = norm(np.where(np.linalg.norm(y, axis=1, keepdims=True) > .05, y, np.cross(x, np.array([0, 0, 1.])) + 1e-6)); said.append(reach(pos, rot, 'L', P, np.stack([x, y, np.cross(x, y)], -1), np.ones(len(t)))); continue
             if 'two' not in m: continue
             a, z = m['two']; w = np.clip(np.minimum((t - a) / .15 + 1, (z - t) / .2 + 1), 0, 1); w = w * w * (3 - 2 * w); g = pos[:, HA['R']] + np.einsum('tij,j->ti', rot[:, HA['R']], grip('R'))
         R = ease(pos, rot, side, P, R, p['b'], k)
-        if side == 'L': P = g - p['b'] * .115 - np.einsum('tij,j->ti', R, grip('L'))
+        if side == 'L': P = g + p['b'] * m.get('fore', -.115) - np.einsum('tij,j->ti', R, grip('L'))
         said.append(reach(pos, rot, side, P, R, w))
-    for i in range(len(t)):
+    for i in range(len(t)) if 'free' not in m or 'hold' in m else ():
         W = about(p['yaw'])[i]
         for j, w in ((4, .3), (5, .45), (6, .65)): rot[i, j] = slerp(rot[i, j], W @ rx(.12), w)
     return pos, rot, said
@@ -101,16 +119,24 @@ def main(out, ids):
         """Only what we know: where the hands are, where the body goes, and which way it faces."""
         def __init__(s, p, d): s.p, s.d = p, d
         def update_constraints(s, data, idx):
-            p, n = s.p, s.p['n']; fr = torch.arange(n); data['smooth_root_2d'].append(f(p['root'][:, [0, 2]])); idx['smooth_root_2d'].append(fr)
+            p, n = s.p, s.p['n']; fr = torch.arange(n)
+            if 'told' in s.d: fr = torch.tensor([0]) if not s.d['go'][2][1] else torch.tensor([0, n - 1])   # the sentence rules: only where it begins, which way, and where it ends
+            data['smooth_root_2d'].append(f(p['root'][fr.numpy()][:, [0, 2]])); idx['smooth_root_2d'].append(fr)
             lo, hi = (0, n)
-            two = s.d.get('two', (9, 9)); on = np.zeros(n, bool); step = int(os.environ.get('EVERY', 3)); on[::step] = True; on[-1] = True
+            data['global_root_heading'].append(f(np.stack([np.cos(p['yaw']), np.sin(p['yaw'])], 1)[fr.numpy()])); idx['global_root_heading'].append(fr)
+            if s.d.get('bare') or 'told' in s.d: return   # only where the body goes: the rest is the model's
+            two = s.d.get('two', (0, 99)); on = np.zeros(n, bool); step = int(os.environ.get('EVERY', 3)); on[::step] = True; on[-1] = True
+            if 'free' in s.d: on &= (p['t'] <= s.d['free'][0]) | (p['t'] >= s.d['free'][1])
             for h in s.d['hit']: on[max(0, int(h * 30) - 3):int(h * 30) + 4] = True
-            for side, j, P, R, a, z in ((('R', iR, p['P'], p['R'], 0, n), ('L', iL, p['PL'], p['RL'], int(two[0] * 30), int(two[1] * 30)))[:2 if 'two' in s.d else 1]):
-                g = [i for i in range(a, min(z, n)) if on[i]]; k = torch.tensor(g); tip = P + R @ np.array([-.19 if side == 'R' else .19, 0, 0])
+            for side, j, P, R, a, z in ((('R', iR, p['P'], p['R'], 0, n), ('L', iL, p['PL'], p['RL'], int(two[0] * 30), int(two[1] * 30)))[:2 if 'two' in s.d or 'left' in s.d else 1]):
+                g = [i for i in range(max(a, 0), min(z, n)) if on[i]]
+                if not g: continue
+                if side == 'L' and 'left' in s.d: data['global_joints_positions'].append(f(P[g])); idx['global_joints_positions'].append(torch.stack([torch.tensor(g), torch.full((len(g),), j)], 1)); continue
+                k = torch.tensor(g); tip = P + R @ np.array([-.19 if side == 'R' else .19, 0, 0])
                 for J, X in ((j, P), (sk.bone_index['RightHandMiddleEnd' if side == 'R' else 'LeftHandMiddleEnd'], tip)): data['global_joints_positions'].append(f(X[g])); idx['global_joints_positions'].append(torch.stack([k, torch.full_like(k, J)], 1))
                 data['global_joints_rots'].append(f(R[g])); idx['global_joints_rots'].append(torch.stack([k, torch.full_like(k, j)], 1))
-            data['global_root_heading'].append(f(np.stack([np.cos(p['yaw']), np.sin(p['yaw'])], 1))); idx['global_root_heading'].append(fr)
-            h = s.d.get('hips', []); h = [(0, .93)] * (not h or h[0][0] > .1) + list(h) + [(s.d['sec'], .93)]; data['root_y_pos'].append(f(pchip(p['t'], *zip(*h)))); idx['root_y_pos'].append(fr)
+            h = s.d.get('hips', []); sure = 'free' not in s.d or bool(h); h = [(0, .93)] * (not h or h[0][0] > .1) + list(h) + [(s.d['sec'], .93)] * (not h or h[-1][0] < s.d['sec'] - .05);
+            if sure: data['root_y_pos'].append(f(pchip(p['t'], *zip(*h)))); idx['root_y_pos'].append(fr)
     seeds = [int(x) for x in os.environ.get('SEEDS', '0,1').split(',')]; todo = [(i, s) for i in ids for s in seeds]
     for a in range(0, len(todo), 6):
         b = todo[a:a + 6]; t0 = time.time(); torch.manual_seed(100 + b[0][1] + a); ps = [path(S[i]) for i, _ in b]

@@ -1,3 +1,6 @@
+import { clock } from '../elements/ground.ts';
+import { field, liquidAt, surfaceAt } from '../elements/field.ts';
+import { scans } from './gluttony/scans.ts';
 import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, Object3D, PlaneGeometry, PointLight, SphereGeometry, type Material } from 'three/webgpu';
 import level from '../../levels/gluttony.ts';
 import { G } from '../../levels/gluttony/plan.ts';
@@ -7,14 +10,14 @@ import { hail } from './gluttony/hail.ts';
 import { hall } from './gluttony/hall.ts';
 import { carcass, heap, hook, jar, leavings, root, rubble } from './gluttony/clutter.ts';
 import { dead, type Lying } from './gluttony/dead.ts';
-import { build, crag, floorAt, table, timber } from './gluttony/masonry.ts';
+import { build, crag, dress, floorAt, table, timber } from './gluttony/masonry.ts';
 import * as M from './gluttony/matter.ts';
 import { noise, Soup, type P3 } from './gluttony/mesh.ts';
 
 const CHUNK = 50, SEEN = 118;
 /** Past SEEN metres the rain has hidden everything, so nothing there is drawn. */
 const near = (g: Group, z: number, seen: number, ...what: Object3D[]) => { const l = new LOD(), inner = new Group(); l.position.set(0, 0, z); inner.position.z = -z; inner.add(...what); l.addLevel(inner, 0); l.addLevel(new Object3D(), seen); g.add(l); };
-const COURSED: (() => Material)[] = [M.masonry, M.pale];
+const COURSED: (() => Material)[] = [M.masonry, M.pale, M.coursed];
 /** One merged mesh per material per 60 m of level, so the whole circle is a few dozen draw calls. */
 class Yard {
   private soups = new Map<string, { m: () => Material; s: Soup; cast: boolean }>(); private kinds: (() => Material)[] = [];
@@ -24,11 +27,12 @@ class Yard {
 const sheet = (g: Group, m: Material, x: number, y: number, z: number, w: number, d: number, lump: number, cell = 1.1) => {
   const p = new PlaneGeometry(w, d, Math.ceil(w / cell), Math.ceil(d / cell)); p.rotateX(-Math.PI / 2); p.translate(x, y, z); const a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, y + (noise(a.getX(i) * 0.5, 0, a.getZ(i) * 0.5) - 0.4) * lump); p.computeVertexNormals(); const o = new Mesh(p, m); o.receiveShadow = true; g.add(o);
 };
-const weather = (kind: 'rain' | 'hail' | 'snow', n: number, r: () => number) => {
+const drizzle = (n: number, r: () => number) => {
   const g = new BufferGeometry(), seed = new Float32Array(n * 12), side = new Float32Array(n * 8), idx: number[] = [];
   for (let i = 0; i < n; i++) { const s = [r(), r(), r()]; for (let k = 0; k < 4; k++) { seed.set(s, (i * 4 + k) * 3); side.set([k & 1 ? 1 : -1, k & 2 ? 1 : -1], (i * 4 + k) * 2); } idx.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2); }
-  g.setAttribute('position', new BufferAttribute(new Float32Array(n * 12), 3)); g.setAttribute('seed', new BufferAttribute(seed, 3)); g.setAttribute('side', new BufferAttribute(side, 2)); g.setIndex(idx); const o = new Mesh(g, M.drops(kind)); o.frustumCulled = false; o.renderOrder = 9; return o;
+  g.setAttribute('position', new BufferAttribute(new Float32Array(n * 12), 3)); g.setAttribute('seed', new BufferAttribute(seed, 3)); g.setAttribute('side', new BufferAttribute(side, 2)); g.setIndex(idx); return g;
 };
+const weather = (kind: 'rain' | 'hail' | 'snow', n: number, r: () => number) => { const o = new Mesh(drizzle(n, r), M.drops(kind)); o.frustumCulled = false; o.renderOrder = 9; return o; };
 
 /** The granary's walls are seen from inside, all at once: larger stones keep that view within budget. */
 const barn = (z: number) => z < -252 && z > -279;
@@ -36,15 +40,18 @@ function world(): Group {
   const g = new Group(), y = new Yard(), r = rng(6), N = G.nave, solids = level.solids, F0 = N.z + 30;
   for (const s of solids) {
     const look = s.id.split(':')[0], z = s.c.z, top = s.c.y + s.h.y, big = s.h.x > 12 || s.h.z > 12 || s.h.y > 9;
-    if (look === 'rock') crag(y.in(M.rock, z), s);
-    else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { course: barn(z) ? 1.15 : 0.75, long: barn(z) ? 2.5 : 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : barn(z) ? { course: 0.7, long: 1.5 } : { course: 0.42, long: 0.95 });
-    else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { course: 0.8, long: 1.8 } : { course: 0.6, long: 1.1 });
-    else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.36, long: 0.62, holds: true, ruin: 0.04 }); }
-    else if (look === 'table') { table(y.in(M.marble, z), y.in(M.cloth, z), s, r); leavings(s, r, y.in(M.iron, z), y.in(M.bone, z)); }
+    const face = y.in(M.coursed, z); if (look === 'rock') crag(y.in(M.rock, z), s);
+    else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { face, course: barn(z) ? 1.15 : 0.75, long: barn(z) ? 2.5 : 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : barn(z) ? { face, course: 0.7, long: 1.5 } : { face, course: 0.5, long: 1.1 });
+    else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { face, course: 0.8, long: 1.8 } : { face, course: 0.6, long: 1.2 });
+    else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.52, long: 0.95, holds: true, ruin: 0.04 }); if (z > G.shades.near && s.c.y - s.h.y < 1) rubble(y.in(M.pale, z), s.c.x, Math.max(-0.05, s.c.y - s.h.y - 0.05), z, Math.min(8, Math.max(s.h.x, s.h.z) * 2 + 1.4), 9, r); }
+    else if (look === 'table') { table(y.in(M.marble, z), y.in(M.cloth, z), s, r); if (z < G.field.far) leavings(s, r, y.in(M.iron, z), y.in(M.bone, z)); }
     else if (look === 'timber') timber(y.in(M.wood, z), s, r);
     if (look === 'wall' && !big && top - floorAt(z) < 14 && z > G.shades.near) rubble(y.in(M.masonry, z), s.c.x, floorAt(z), z, Math.max(s.h.x, s.h.z) * 2 + 2, 5, r);
     if (z < G.torrent - 4 && look === 'table') { const p: P3[] = Array.from({ length: 9 }, (_, i) => [s.c.x + (noise(i, z, 0) - 0.5) * 1.4, s.c.y - s.h.y - i * 4.5, z + (noise(i, z, 9) - 0.5) * 1.4]); y.in(M.rock, z).tube(p, t => 1.2 + t * 2.6, 9); }
   }
+  // The hall's long walls: the far one, and the cellar's, on both its sides.
+  for (const s of solids) if (s.id.startsWith('wall') && s.h.x > 30 && s.c.y + s.h.y > 10 && s.c.z > -104) dress(y.in(M.masonry, s.c.z + 3), y.in(M.cloth, s.c.z + 3), s, [0, 0, 1], -0.2, r, { bay: 8, hang: 0.8 }); else if (s.id.startsWith('wall') && s.h.z > 19 && s.h.x < 1 && s.c.z > -80 && s.c.x > 15) dress(y.in(M.masonry, s.c.z), y.in(M.cloth, s.c.z), s, [-1, 0, 0], -0.2, r, { bay: 5.5, hang: 0 });
+  for (let i = 0; i < 6; i++) y.in(M.wood, -78).box([-27, 18.15, -71 - i * 2.8], 9.3, 0.28, 0.24, 0, 0.7 + r() * 0.4);
   // The hall: ribs of what was eaten, jars, roots down the cliffs.
   for (const [x, z, yaw, s] of [[9, -99.5, 0.5, 2.6], [15, -55, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
   for (const [x, z, t, a, s] of [[-17, -52, 0.5, 1, 1], [9, -56, 1.25, 4, 0.8], [15, -98, 0.7, 2.2, 1.5], [-33, -90, 0.35, 5, 1.5], [-22, -112, 1.1, 0.4, 1.2], [15, -112, 0.2, 3, 1.1], [-24, -136, 0.45, 2, 1.5], [28, -146, 0.9, 5.4, 1.8], [17, -204, 0.6, 1.5, 2], [-15, -226, 1.2, 3.6, 1.6]]) jar(y.in(M.marble, z), x, -0.7 * s, z, t, a, s);
@@ -68,20 +75,23 @@ function world(): Group {
   { const x0 = gate.c.x - gate.h.x, y0 = gate.c.y - gate.h.y, y1 = gate.c.y + gate.h.y, z = gate.c.z; for (let i = 0; i < 9; i++) { const x = x0 + 0.3 + i * 0.6; bars.tube([[x, y0 - 0.05, z], [x, y0 + 0.4, z], [x + (r() - 0.5) * 0.05, (y0 + y1) / 2, z], [x, y1, z]], t => t < 0.05 ? 0.01 : 0.055, 6); }
     for (let j = 0; j < 6; j++) bars.box([gate.c.x, y0 + 0.6 + j * 0.85, z + 0.05], gate.h.x, 0.05, 0.035); const o = new Mesh(bars.geometry(), M.iron()); o.castShadow = true; lift.add(o); g.add(lift); }
   // The dead. Thin in the hall, where the tables stand on them; then nothing else.
-  const lie: Lying[][] = []; const put = (x: number, h: number, z: number, s = 1) => { const k = Math.floor(z / 40); (lie[-k] ??= []).push({ x, y: h + 0.05 - r() * 0.05, z, yaw: r() * 6.283, s: s * (0.92 + r() * 0.2), roll: (r() - 0.5) * 0.5, pose: Math.floor(r() * 4) }); };
+  const lie: Lying[][] = []; const put = (x: number, h: number, z: number, s = 1) => { const k = Math.floor(z / 40); (lie[-k] ??= []).push({ x, y: h - 0.07 - r() * 0.07, z, yaw: r() * 6.283, s: s * (0.92 + r() * 0.2), roll: (r() - 0.5) * 0.5, pose: Math.floor(r() * 4) }); };
   for (let i = 0; i < 210; i++) { const z = -52 - r() * 225, x = (r() * 2 - 1) * 30; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }
   for (let i = 0; i < 300; i++) { const z = G.shades.near - 3 - r() * (G.shades.near - G.shades.far - 6), x = (r() + r() - 1) * 30; if (Math.hypot(x - G.ciacco.x, z - G.ciacco.z) > 2.2) put(x, G.shades.y, z); }
   lie.forEach((l, i) => near(g, -i * 40 + 20, 105, ...dead(l)));
   // Filth, standing and falling.
-  const F = G.field, S = G.shades; sheet(g, M.mire(-0.9), 0, 0.02, (F.near + F.far) / 2 - 3, F.half * 2, F.near - F.far - 6, 0.09); sheet(g, M.mire(0.25), 0, S.y + 0.02, (S.near + S.far) / 2, S.half * 2, S.near - S.far, 0.1); sheet(g, M.mire(5), 0, -30, G.torrent - 64, 44, 130, 2.5, 2);
+  const F = G.field, S = G.shades; { const n = 168, bend = (t: number) => t * (0.2 + 0.8 * t * t), p = new Float32Array((n + 1) ** 2 * 3), ix: number[] = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) p.set([bend(i / n * 2 - 1), 0, bend(j / n * 2 - 1)], (j * (n + 1) + i) * 3); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+    // The filth itself: a net that follows the player, drawn close where they are. The elements' ground remembers every step in it.
+    const net = new BufferGeometry(); net.setAttribute('position', new BufferAttribute(p, 3)); net.setAttribute('normal', new BufferAttribute(new Float32Array(p.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); net.setIndex(ix); const foot = M.footing(solids.filter(q => !q.id.startsWith('mire') && !level.movers.some(m => m.solid === q.id)));
+    const o = new Mesh(net, M.mud(foot, field.nodes.u.at.xz, q => surfaceAt(q).y.clamp(0, 1), q => liquidAt(q).x, clock)); o.frustumCulled = false; o.receiveShadow = true; o.userData.bed = [0, (F.near + F.far) / 2, F.half, (F.near - F.far) / 2]; near(g, (F.near + F.far) / 2, (F.near - F.far) / 2 + 60, o); const ice = new Mesh(drizzle(900, r), M.bounce(foot, clock)); ice.frustumCulled = false; near(g, (F.near + F.far) / 2, (F.near - F.far) / 2 + 20, ice); } sheet(g, M.mire(0.25), 0, S.y + 0.02, (S.near + S.far) / 2, S.half * 2, S.near - S.far, 0.1); sheet(g, M.mire(5), 0, -30, G.torrent - 64, 44, 130, 2.5, 2);
   { const f = new Soup(); const drop = (x: number, z: number, w: number, top: number, h: number, onX: boolean) => { for (let i = 0; i < 10; i++) { const a = i / 10, b = (i + 1) / 10, o = (t: number) => 2.2 * Math.sqrt(t), s = x > 0 ? -1 : 1; const at = (u: number, t: number): P3 => onX ? [x + u * w, top - h * t, z - o(t)] : [x + s * o(t), top - h * t, z + u * w]; f.quad(at(-0.5, b), at(0.5, b), at(0.5, a), at(-0.5, a)); } };
     drop(-10, S.far, 16, 1, 31, true); drop(12, S.far, 18, 1, 31, true); for (const [x, z, w, t] of [[-16.8, -432, 5, 7], [16.8, -448, 7, 10], [-16.8, -484, 6, 4], [16.8, -500, 4, 9], [-16.8, -520, 8, 6], [16.8, -545, 6, 7], [-16.8, -582, 7, 9]]) drop(x, z, w, t, 34 + t, false); drop(0, G.lip.z - 3.6, 22, -10, 33, true);
     const o = new Mesh(f.geometry(), M.fall()); o.renderOrder = 3; g.add(o); }
   // The way down, and the first gold.
   { const e = G.descent, h = y.in(M.gold, e.z - 40); for (let i = 0; i < 12; i++) heap(h, (r() - 0.5) * 40, e.y - 16, e.z - 38 - r() * 34, 4 + r() * 7, 2 + r() * 6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crag(y.in(M.rock, e.z), { id: 'c', c: { x: s * (20 + i * 1.5), y: e.y + 6 - i * 5, z: e.z - 8 - i * 14 }, h: { x: 5, y: 24, z: 9 }, yaw: 0 }); sheet(g, M.gold(), 0, e.y - 16, e.z - 58, 90, 74, 3, 1.6); const l = new PointLight(0xffb043, 380, 70, 1.8); l.position.set(0, e.y - 9, e.z - 40); g.add(l); }
   // One of them will sit up. Before and after, he is one of the prone.
-  { const [him] = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.04, z: G.ciacco.z, yaw: 0.9, s: 1.04, roll: 0.06, pose: 0 }]); g.add(him); const feast = hall(r); g.add(feast.o); g.userData.tick = ((t, dt, sim, on) => { feast.tick(t, dt, sim, on); lift.position.y = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y; him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
-  g.add(hail()); y.into(g); g.add(weather('rain', 5200, r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
+  { const [him] = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.04, z: G.ciacco.z, yaw: 0.9, s: 1.04, roll: 0.06, pose: 0 }]); g.add(him); const feast = hall(r); g.add(feast.o); g.userData.ready = Promise.all([M.ready(), scans(r, (z, o) => near(g, z, SEEN, o), feast.rolling)]); g.userData.tick = ((t, dt, sim, on) => { feast.tick(t, dt, sim, on); lift.position.y = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y; him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
+  g.add(hail()); y.into(g); g.add(weather('rain', Math.round(5200 * 0.75), r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
 }
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
 const props: PropSet = { 'gluttony:world': world };

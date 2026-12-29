@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Bulky Knight",
+   "author": "Arthur Krut (OptiCube)",
+   "url": "https://sketchfab.com/3d-models/bulky-knight-002a90cbf12941b792f9685546a7502c",
+   "licence": "CC-BY-4.0"
+  }
+ ],
+ "changes": "Right side mirrored to undo its pose, blackened with soot, simplified, repacked and bound to our skeleton."
+}

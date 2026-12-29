@@ -1,7 +1,16 @@
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
+import type { Element } from './combat/elements.ts';
+import type { FinishId, HeroMoveId, React, Side, Tell, Way } from './combat/moves.ts';
 import type { MatterEvent, Spring } from './elements/matter.ts';
 import type { Tinder } from './elements/ground.ts';
 import type { Stream } from './flight.ts';
+import type { CastEvent, FoeId, PowerId, StatusEvent, WeaponId } from './arsenal/types.ts';
+import type { Answer } from './arsenal/grace.ts';
+import type { SinId } from './arsenal/sins.ts';
+import type { Answer as Answered } from './combat/fight.ts';
+import type { GuiseId } from './arsenal/guises.ts';
+import type { Well } from './arsenal/take.ts';
+import type { Gifts } from './arsenal/keeper.ts';
 export type { Stream };
 export interface V3 { x: number; y: number; z: number }
 
@@ -87,8 +96,8 @@ export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light. */
   what?: 'fire' | 'weight'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone }
 
-export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound';
-export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[] }
+export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
+export interface EnemySpawn { id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** An umbra under the punishment of its circle. */ guise?: GuiseId }
 
 export type Action =
   | { do: 'cutscene'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
@@ -120,6 +129,8 @@ export interface RoutePoint { p: V3; mode: RouteMode; r?: number; on?: string; u
 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
 export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number }
+/** Standing here with the view at rest, the camera turns to look at `at`, once the player stops steering it. Only in front: it never whips round. `after`: nothing to see before then. The first that fits wins. */
+export interface View { id: string; zone: Zone; at: V3; after?: string }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood;
   spawn: V3; yaw: number; killY: number; ire: boolean;
@@ -127,34 +138,54 @@ export interface Level {
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
-  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; streams?: Stream[];
+  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[];
+  /** Elements that are there to be turned, and what he has been given by now. */
+  wells?: Well[]; gifts?: Gifts;
+  /** Drawn from scans and baked light instead of boxes: see docs/PLACES.md. */ place?: 'arena';
 }
 
 /** Player intent for one tick. Move is in world space, so replays do not depend on the camera. Buttons are held state. */
 export interface Input {
   mx: number; mz: number; sprint: boolean; jump: boolean; attack: boolean; parry: boolean;
   dodge: boolean; interact: boolean; sense: boolean;
-  /** The left hand: tap for a push of air; hold to draw an element from the place, let go to throw it. */ hand?: boolean;
-  /** The strong blow. Hold it to gather strength. */
-  heavy?: boolean;
   /** Camera yaw, if known. Only used for fairness: foes the player cannot see hold back. Falls back to the way the body faces. */
   look?: number;
+  /** The strong blow. Hold it to gather strength. */
+  heavy?: boolean;
+  /** Fix on a foe, or let go. `swap`: move to the next foe on the left (-1) or right (1), for one tick. */
+  lock?: boolean; swap?: number;
+  /** Ask for the first, second, third or fourth thing given him. `arm`: take up the next weapon. */
+  ask?: number; arm?: boolean;
+  /** The hand. Hold it to take up fire, stone, water, an arrow or a foe in the air; let go to throw it. */
+  hand?: boolean;
 }
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
-export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'hurt' | 'dead';
+export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'ask' | 'finish' | 'hurt' | 'dead';
 export type MoveKind = 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
-export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'dead';
+export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
 export type SimpleEvent = 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly';
-/** Where a wound came from. riposte: into a staggered foe. brute: a brute's blow landing on its own side. */
-export type Blow = 'cut' | 'cross' | 'finisher' | 'riposte' | 'arrow' | 'takedown' | 'brute';
-export type SimEvent = { p: V3 } & (
+/** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
+export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
+export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (
+  /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
+  | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
+  /** A foe's sin has met its answer. `left`: how many more it needs. */
+  | { t: 'answered'; target: string; sin: SinId; by: Answered; left: number }
   /** `by` and `dmg` come with a `hurt` dealt by an enemy: its id, and the health lost. */
-  | { t: SimpleEvent; by?: string; dmg?: number } | { t: 'land'; speed: number }
+  | { t: SimpleEvent; by?: string; dmg?: number; move?: string; n?: number; tell?: Tell; way?: Way; react?: React; side?: Side; stop?: number }
+  /** Turned by the hero's guard; the guard gives way; a foe loses its poise; a finisher begins; a body meets stone or another body. */
+  | { t: 'clash'; by: string; way: Way } | { t: 'guardbreak' } | { t: 'broken'; target: string } | { t: 'slam'; target: string; on: 'wall' | 'foe' | 'floor'; speed: number }
+  /** Something is taken into the hand, or leaves it. `sweep`: off the blade. `burst`: it turned on him. */
+  | { t: 'grasp'; element: Element | 'arrow' | 'foe'; size: number } | { t: 'cast'; element: Element | 'arrow' | 'foe'; size: number; how: 'throw' | 'sweep' | 'set' | 'burst' }
+  /** A beaten foe kneels to be judged; its sin is named and it is let go. */
+  | { t: 'kneel'; target: string } | { t: 'spare'; target: string }
+  /** A blow cut off before its next hit could land. `by`: a foe's id, or 'hero'. */
+  | { t: 'cease'; by: string; move: string } | { t: 'finish'; target: string; id: FinishId } | { t: 'land'; speed: number }
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
-  | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; dmg?: number } | { t: 'kill'; target: string; move?: Blow; dmg?: number }
+  | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React }
   | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' }
   | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
