@@ -10,7 +10,7 @@ const b = await pw.chromium.launch({ headless: software, channel: software ? und
 const errors = [], versus = flag('versus', '');
 async function play(extra, seconds) {
 const p = await b.newPage({ viewport: software ? { width: 160, height: 90 } : { width, height } }); p.setDefaultTimeout(300000); p.on('pageerror', e => errors.push(e.message.slice(0, 300))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
-await p.addInitScript(() => localStorage.setItem('inferno.quality', 'high')); await p.goto(`${srv.resolvedUrls.local[0]}?test&warm&level=${id}${api === 'webgl' ? '&gl' : ''}${extra}`);
+await p.addInitScript(() => localStorage.setItem('inferno.quality', 'high')); await p.goto(`${srv.resolvedUrls.local[0]}?test&warm&fits&level=${id}${api === 'webgl' ? '&gl' : ''}${extra}`);
 await p.waitForFunction(() => window.__g?.sim && !window.__g.stage.loading && !window.__g.opening);
 const r = await p.evaluate(async seconds => {
   const { Bot, EXPERT } = await import('/src/bot/bot.ts'), g = window.__g, s = g.sim, gpu = g.r.backend.device, parts = {}; let built = 0;
@@ -26,7 +26,7 @@ const r = await p.evaluate(async seconds => {
     if (g.pace.frame(gap)) g.resize();
   }
   const at = (k, q, l = rows) => { const o = l.map(x => x[k] ?? 0).sort((x, y) => x - y); return +o[Math.min(o.length - 1, Math.floor(o.length * q))].toFixed(1); }, keys = ['gap', 'cpu', 'card', 'sim', 'horde', 'effects', 'elements', 'stage', 'draw', 'sound', 'hud', 'awake', 'calls', 'tris', 'scale'];
-  return { n: rows.length, fps: +(1000 * rows.length / (last - t0)).toFixed(1), parts: keys.map(k => [k, at(k, 0.5), at(k, 0.9), at(k, 0.99), at(k, 1)]), slow: [...rows].sort((x, y) => y.gap - x.gap).slice(0, 14).sort((x, y) => x.at - y.at), rows };
+  return { settled: g.settled.map(x => Math.round(x)), n: rows.length, fps: +(1000 * rows.length / (last - t0)).toFixed(1), parts: keys.map(k => [k, at(k, 0.5), at(k, 0.9), at(k, 0.99), at(k, 1)]), slow: [...rows].sort((x, y) => y.gap - x.gap).slice(0, 14).sort((x, y) => x.at - y.at), rows };
 }, seconds); await p.screenshot({ path: `${out}/live-${api}.jpg`, type: 'jpeg', quality: 85, timeout: 60000 }).catch(() => {}); await p.close(); return r;
 }
 mkdirSync(out, { recursive: true }); const secs = whole('seconds', 40);
@@ -38,5 +38,5 @@ if (versus) {
 }
 const r = await play('', secs); await b.close(); await srv.close();
 const n = x => typeof x === 'number' ? +x.toFixed(1) : x ?? '', cols = ['at', 'gap', 'cpu', 'card', 'behind', 'built', 'sim', 'horde', 'effects', 'elements', 'stage', 'draw', 'awake', 'scale', 'state'];
-const text = `# In play: ${id}, ${api}, ${software ? 'drawn in software, so the numbers say nothing about the game' : `${width}x${height}`}\n${r.n} frames, ${r.fps} a second\n\n| ms | middle | 90% | 99% | worst |\n| --- | --- | --- | --- | --- |\n${r.parts.map(x => `| ${x.join(' | ')} |`).join('\n')}\n\nThe slowest frames (card: how long the card took to finish the last frame it handed back; behind: frames it still owed; built: shaders made):\n\n| ${cols.join(' | ')} |\n|${' --- |'.repeat(cols.length)}\n${r.slow.map(x => `| ${cols.map(c => n(x[c])).join(' | ')} |`).join('\n')}\n${errors.map(e => `\n! ${e}`).join('')}\n`;
+const text = `# In play: ${id}, ${api}, ${software ? 'drawn in software, so the numbers say nothing about the game' : `${width}x${height}`}\n${r.n} frames, ${r.fps} a second\n\nBehind the cover, ms a frame: ${r.settled.join(' ')}\n\n| ms | middle | 90% | 99% | worst |\n| --- | --- | --- | --- | --- |\n${r.parts.map(x => `| ${x.join(' | ')} |`).join('\n')}\n\nThe slowest frames (card: how long the card took to finish the last frame it handed back; behind: frames it still owed; built: shaders made):\n\n| ${cols.join(' | ')} |\n|${' --- |'.repeat(cols.length)}\n${r.slow.map(x => `| ${cols.map(c => n(x[c])).join(' | ')} |`).join('\n')}\n${errors.map(e => `\n! ${e}`).join('')}\n`;
 writeFileSync(`${out}/live-${api}.md`, text); writeFileSync(`${out}/live-${api}.json`, JSON.stringify(r.rows)); console.log(text); if (errors.length) process.exitCode = 1;

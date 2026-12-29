@@ -26,6 +26,8 @@ For each level, in WebGPU and in WebGL, the bot plays to four route points. At e
 
 **How smooth is a real fight?** `node tools/gpu/live.mjs slaughter` lets the bot fight for 40 seconds in real time, with the picture shrunk when the card falls behind, as a player has it. It lists the slowest frames and what went on in each: the rules, the horde, the effects, the drawing, shaders being built, or a card that has not caught up. The table's `card` is how long a frame took to come back, with those queued before it. The label `card slaughter` runs it on machines that have never opened the game. Add `--versus here` to play it in turn with and without `?here` (or any other word the address takes) in one job.
 
+**The interface costs frames too.** On three shared Macs in December 2026, hiding `#ui` during the slaughter gave a third more frames. Marks over the foes that were repainted in every frame were part of it. Whatever changes in every frame should only be moved, scaled and faded (`transform` and `opacity`), never blurred, clipped or redrawn.
+
 **Where does the processor's time go?** `node tools/gpu/profile.mjs slaughter` lets the bot play on in real frames and weighs every function, in milliseconds a frame. The `card ...` label runs it too. A scene held still costs the processor little; only this shows what a moving fight adds.
 
 ## What each way of making noise costs
