@@ -78,4 +78,10 @@ describe('lust', () => {
   it('does not let a runner through under his eye', () => {
     let clean = 0; const n = 28; for (let k = 0; k < n; k++) { const sim = new Sim({ ...lust, spawn: { x: -21.5, y: -37, z: -121.4 }, enemies: [], triggers: [] }, 1); for (let i = 0; i < k * 12; i++) sim.step(NO_INPUT); for (let i = 0; i < 480 && sim.player.p.x < 17; i++) sim.step({ ...NO_INPUT, mx: 1, sprint: true }); if (sim.player.p.x >= 17 && !sim.deaths && sim.player.hp > 90) clean++; } expect(clean / n).toBeLessThan(0.2);
   });
+  it('lets a player on the gallery drop on the watch below', () => {
+    const e = lust.enemies.find(q => q.id === 'watch1')!, g = lust.solids.find(q => q.id === 'gallery')!;
+    const s = new Sim({ ...lust, spawn: { x: e.p.x, y: g.c.y + g.h.y, z: g.c.z + g.h.z - 0.5 }, enemies: [e], hazards: [], triggers: [] }, 1); let hit = 0;
+    for (let i = 0; i < 60 * 20 && !hit; i++) for (const q of s.step({ ...NO_INPUT, attack: !!s.takedown() })) if (q.t === 'takedown') hit++;
+    for (let i = 0; i < 90; i++) s.step(NO_INPUT); expect(hit).toBe(1); expect(s.enemies[0].state).toBe('dead'); expect(s.player.p.y).toBeCloseTo(e.p.y, 1); expect(s.deaths).toBe(0);
+  });
 });
