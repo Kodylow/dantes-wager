@@ -40,7 +40,7 @@ function blades() {
   // What broke off the breakers, along their crests and round their feet.
   for (let i = 0; i < 90; i++) { const k = BREAKERS[i % 4], top = i % 3 === 0, u = (r() * 2 - 1) * (top ? 0.7 : 1.1), h = (top ? 5 : 4) + r() ** 2 * (top ? 12 : 17), t = k.t + k.w * u * 1.1, tr = trunk(20), p = top ? crest(k, u, 14, (i % 4) * 5.7 + 1, k.off) : V(0, 0, 0), q = section(tr.a + 18 + r() * 40, tr.b + 18 + r() * 40, t); add(top ? p.x : Math.cos(t) * q, top ? p.y - 1.5 : 0, top ? p.z : Math.sin(t) * q, Math.PI / 2 - t, h * (0.3 + r() * 0.4), h, 0.35 + r() * 0.6, 1, r()); }
   // Rubble in the drift at the foot of the walls, no higher than a knee.
-  for (let i = 0; i < 100; i++) { const s = i % 2 ? 1 : -1, end = i % 5 === 0, h = 0.7 + r() * 1.5; add(end ? (r() * 2 - 1) * 41 : s * (L - 0.15 - r() * r() * 1.3), -0.12, end ? E.court.z0 + 0.3 + r() : 102 + r() * 214, r() * 6.28, h * (0.8 + r() * 0.9), h, 1.25 + r() * 0.2, 0); }
+  for (let i = 0; i < 56; i++) { const s = i % 2 ? 1 : -1, end = i % 5 === 0, h = 0.7 + r() * 1.5; add(end ? (r() * 2 - 1) * 41 : s * (L - 0.15 - r() * r() * 1.3), -0.12, end ? E.court.z0 + 0.3 + r() : 102 + r() * 214, r() * 6.28, h * (0.8 + r() * 0.9), h, 1.25 + r() * 0.2, 0); }
   for (let i = 0; i < 130; i++) { const y = 60 - i * 1.13, f = (r() * 2 - 1) * 1.75, h = 8 + r() * 6; add(E.flank.x + Math.cos(f) * 14, y, E.flank.z + Math.sin(f) * 10, 0, 2.4 + r() * 3, h, f, 2, r()); }
   const I = attribute('iA', 'vec4'), B = attribute('iB', 'vec4'), C = attribute('iC', 'vec2'), pos = attribute('position', 'vec3');
   const g = put(slab().geometry({ iA: { size: 4, data: a }, iB: { size: 4, data: b }, iC: { size: 2, data: c } }), ice(() => {

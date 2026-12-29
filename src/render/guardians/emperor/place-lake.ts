@@ -48,7 +48,7 @@ export class Lake {
   }
   /** The dead themselves, "wholly covered" (34.11), standing, bent and head down (34.13-15). They are drawn only where ice is before them, right after the ice and before all else, so nothing but ice can hide or show them. */
   shut(bodies: BufferGeometry[]) {
-    const r = rng(71); this.risen(bodies[1]); bodies.forEach((b, k) => { const a: number[] = [], c: number[] = []; ALL.forEach((f, n) => { if (n % bodies.length !== k || n % 4 === 3) return; a.push(f.p.x, f.p.z, n, r()); c.push((r() * 2 - 1) * 5, -1.1 - r() ** 1.4 * 2.6, (r() * 2 - 1) * 4.4, r() * 6.28); });
+    const r = rng(71); this.risen(bodies[1]); bodies.forEach((b, k) => { const a: number[] = [], c: number[] = []; ALL.forEach((f, n) => { if (n % bodies.length !== k || n % 10 > 6) return; a.push(f.p.x, f.p.z, n, r()); c.push((r() * 2 - 1) * 5, -1.1 - r() ** 1.4 * 2.6, (r() * 2 - 1) * 4.4, r() * 6.28); });
       const G = into(b, a, c), I = attribute('iA', 'vec4'), C = attribute('iB', 'vec4'), pos = attribute('position', 'vec3').mul(1.18), flip = select(I.w.greaterThan(0.7), float(3.14), float(0)).add(select(I.w.lessThan(0.3), float(1.5), float(0))), face = (v: Q) => turn(turn(v, X1, flip), UP, C.w), q = lie(I.z, I.xy, C.xyz.add(face(pos)), vec4(C.xyz, 0.4)), m = new MeshStandardNodeMaterial(), nor = T.varying(q.Y.mul(face(attribute('normal', 'vec3')).y).add(q.X.mul(face(attribute('normal', 'vec3')).x))), at = T.varying(q.pos), up = T.varying(q.s.x), glint = T.varying(select(q.court, float(1), q.s.w));
       m.positionNode = q.pos;
       // The ice drinks him: by how much of it lies between, which on the flat is far more when it is seen aslant. So they are only met with underfoot.

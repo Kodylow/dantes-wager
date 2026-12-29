@@ -46,7 +46,7 @@ export class Winds {
       const w = noise().sample(p.mul(0.7).add(vec2(T.mul(0.02), T.mul(-0.05)))).toVar(), q = p.add(w.rg.sub(0.5).mul(0.16)).add(vec2(0, T.mul(-0.09))).toVar(), a = noise().sample(q).r.toVar(), b = noise().sample(q.mul(2.7).add(0.3)).g.toVar(), above = noise().sample(q.add(vec2(0.018, 0.045))).r, body = a.mul(0.7).add(b.mul(0.3)).toVar();
       // It is torn at the top and solid at the foot; lit from behind him, so the edges burn and the bellies are dark.
       const al = ramp(u.mul(0.72).sub(0.16), u.mul(0.72).add(0.08), body).mul(ramp(1, 0.75, u)).mul(ramp(125, 85, vp.x.abs())).mul(this.s.w).mul(vk).mul(mix(0.95, 0.72, vi)).toVar(), lit = a.sub(above).mul(2.2).add(0.42).add(u.mul(0.35)).clamp(0.08, 1.5), W = this.W;
-      const c = vec3(0.86, 0.86, 0.8).mul(lit.mul(0.75).add(0.2)).mul(W.x).add(vec3(0.62, 0.1, 0.045).mul(lit.mul(1.05).add(0.05)).mul(W.y)).add(vec3(0.004, 0.012, 0.013).mul(lit).mul(W.z)).mul(mix(vec3(1), this.air, 0.35)).mul(0.62); return vec4(c.mul(al), al);
+      const c = vec3(0.86, 0.86, 0.8).mul(lit.mul(0.75).add(0.2)).mul(W.x).add(vec3(0.4, 0.05, 0.034).mul(lit.mul(1.05).add(0.05)).mul(W.y)).add(vec3(0.004, 0.012, 0.013).mul(lit).mul(W.z)).mul(mix(vec3(1), this.air, 0.35)).mul(0.62); return vec4(c.mul(al), al);
     })(); return drawn(g, m, 17);
   }
   /** Where it breaks on the ice: spindrift torn from the lip and thrown past both ends. */

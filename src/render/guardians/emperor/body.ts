@@ -15,7 +15,7 @@ export class Body implements EmperorPart {
   readonly root = new Group(); /** The carvings have come. */ readonly ready: Promise<unknown>; private g: Emperor; private heads = new Heads(); private wings = new Wings(); private arm = new Arm(); private hand = new Hand(true, 'hand'); private laid = new Laid(); private flank = new Flank(); private trunk: Mesh | null = null; private lift = 0; private turn = new Quaternion(); private at = V(64, -12, 84); private curl = 0.6; private heal = 0; private thick = 0.0046;
   constructor(g: Emperor) {
     this.g = g; this.root.name = 'emperor-body'; this.root.add(this.heads.root, this.heads.shelf, this.wings.mesh, this.arm.mesh, this.hand.root, this.laid.root, this.flank.root); const stone = hide({ baked: true });
-    this.ready = Promise.all([this.heads.ready, piece('him').then(([him]) => { const p = part(him, q => q.x > 47 && (q.z > 14 || q.x > 52) ? 'free' : q.z > 150 && q.x < 0 ? 'hand' : q.x < -42 && q.z > 8 || q.z > 30 && q.x < -30 ? 'arm' : q.y > 49 && Math.hypot(q.x, q.z) < 24 ? 'post' : 'trunk'); this.trunk = mesh(necked(p.trunk), stone, 'trunk'); this.root.add(this.trunk); this.laid.give(p.arm, p.hand); })]);
+    this.ready = Promise.all([this.heads.ready, piece('him').then(([him]) => { const p = part(him, q => q.x > 47 && (q.z > 14 || q.x > 52) ? 'free' : q.z > 150 && q.x < 0 ? 'hand' : q.x < -42 && q.z > 8 || q.z > 30 && q.x < -30 ? 'arm' : q.y > 49 && Math.hypot(q.x, q.z) < 24 || q.y > 39.5 && Math.abs(q.x) < 14.5 && q.z > 5 ? 'post' : 'trunk'); this.trunk = mesh(necked(p.trunk), stone, 'trunk'); this.root.add(this.trunk); this.laid.give(p.arm, p.hand); })]);
   }
   update(sim: Sim, dt: number) {
     const g = this.g, R = g.ride, p = g.phase; told.time.value += dt; this.breathe(g, dt);
@@ -30,7 +30,7 @@ export class Body implements EmperorPart {
   }
   /** The free hand where the rules have it. The point they give is the middle of the palm; he strikes with it flat, and holds it up to look at. */
   private reach(g: Emperor, dt: number, lift: number) {
-    const H = g.hand, a = g.act, R = g.ride, bone = R?.id === 'bone', seen = g.phase !== 'mill' && g.phase !== 'gales' && g.phase !== 'sleep'; this.arm.mesh.visible = this.hand.root.visible = seen; if (!seen) return;
+    const H = g.hand, a = g.act, R = g.ride, bone = R?.id === 'bone', seen = g.phase !== 'mill' && g.phase !== 'gales' && g.phase !== 'sleep'; this.arm.mesh.visible = true; this.hand.root.visible = seen; /* in the gales his hand is under the ice, but the arm goes down to it */
     const at = this.at.set(H.p.x, H.p.y, H.p.z), low = sm((11 - H.p.y) / 9) * (g.phase === 'eyes' ? 1 : 0), up = V(0, 1, 0), fore = V(Math.sin(H.yaw), 0, Math.cos(H.yaw));
     // Raised, the fingers hang from it; about to fall, it leans back. On his other arm and on the brow it comes down like a bird's foot.
     let tilt = (1 - low) * 0.35; if (a?.kind === 'sweep') tilt = -0.05; if (bone && R!.step >= 4 && R!.step < 7) tilt = -0.12; else if (bone) tilt = 0; if (g.phase === 'beast' || g.phase === 'wound') { fore.set(-0.75, 0, g.phase === 'wound' ? -0.25 : 0.35).normalize(); tilt = a ? 0.25 : 0.5; } const side = V().crossVectors(up, fore).normalize(); this.turn.setFromAxisAngle(side, tilt); fore.applyQuaternion(this.turn); up.applyQuaternion(this.turn);

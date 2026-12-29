@@ -27,7 +27,7 @@ class Storm implements EmperorPart {
   event(e: GuardianEvent) {
     const g = this.g, b = this.b, R = b.R, p = e.p, m = g.mine(p), y = p.y;
     switch (e.what) {
-      case 'slam': b.ring(p, 46, 3.4, 15, 1.5, 1.9, 0.62, y); b.billow(p, 20, 4, 7, 1.7, 2.3, 0.5, y); b.grit(p, 60, 13, 0.34, y, this.snow, 0, 1, 0, 0.75); this.slabs.throw(m.x, 0, m.z, 15, 4.6, 9.5, 1.25, R); this.rings.add(m.x, m.z, 1); this.shock.hit(p, 0.6); this.quake(1.5, p); break;
+      case 'slam': b.ring(p, 40, 3.8, 17, 1.2, 1.7, 0.42, y); b.billow(p, 16, 4.6, 8, 1.5, 2, 0.36, y); b.grit(p, 60, 13, 0.34, y, this.snow, 0, 1, 0, 0.75); this.slabs.throw(m.x, 0, m.z, 15, 4.6, 9.5, 1.25, R); this.rings.add(m.x, m.z, 0.6); this.shock.hit(p, 0.6); this.quake(1.5, p); break;
       case 'star-lands': b.sparks(p, 46, 15, 0.09, 1.1, 0, 0.9, 0, 0.8, y, 0, EMBER); b.star({ x: p.x, y: y + 1, z: p.z }, 7, 0.28, 1.6, 0, EMBER); b.ring(p, 20, 1.5, 9, 1, 1.3, 0.5, y); b.grit(p, 22, 10, 0.26, y, this.snow); this.slabs.throw(m.x, 0, m.z, 6, 2, 8, 0.8, R); this.rings.add(m.x, m.z, 0.9); this.quake(0.9, p, 14); break;
       case 'wings-fall': { const a = g.act; if (!a) break; for (const x of a.x) for (let i = 0; i < 6; i++) { const q = g.world({ x, y: 0, z: 104 + i * 13 }); b.billow(q, 3, 2, 4, 1.6, 1.8, 0.45, y); if (i % 2) b.grit(q, 5, 9, 0.3, y, this.snow); } this.rings.add(a.x[1] ?? 0, m.z, 0.7); this.quake(1.4, this.hero); this.shock.hit(this.hero, 0.35); break; }
       case 'wings-lift': b.ring(this.hero, 26, 2, 9, 1.4, 1.6, 0.4, this.hero.y); break;
@@ -51,7 +51,7 @@ class Storm implements EmperorPart {
   update(sim: Sim, dt: number) {
     const g = this.g, P = sim.player, H = this.hero, E0 = this.env; H.x = P.p.x; H.y = P.p.y; H.z = P.p.z; E0.clock.value += dt; E0.sim.value = sim.time; E0.beat.value = sim.clock; E0.eye.value.copy(this.eye);
     const look = g.mine(this.eye), me = g.mine(H); this.spark = Math.max(0, this.spark - dt * 2.6); this.hours.update(g, dt, this.eye, H, look, this.spark); const a = this.hours.pale; for (let i = 0; i < 3; i++) this.snow[i] = a[i] * 0.55;
-    this.winds.update(g, dt, me, look, a); this.slabs.update(dt); this.rings.update(dt, look, g.phase === 'eyes' && g.embers.length > 0); this.shock.update(dt, H); this.b.bits.flush();
+    this.winds.update(g, dt, me, look, a); this.slabs.update(dt, look); this.rings.update(dt, look, g.phase === 'eyes' && g.embers.length > 0); this.shock.update(dt, H); this.b.bits.flush();
     // The ground hums under what is coming, and never in the last quiet.
     const hum = g.phase === 'won' || g.ride?.id === 'turn' ? 0 : g.phase === 'gales' ? g.beat === 'opening' ? 0.12 : g.wind * 0.2 : g.ride?.id === 'lift' && g.ride.step === 1 ? 0.3 : g.wind * 0.14; this.hum += (hum - this.hum) * Math.min(1, dt * 6); QUAKE.hum = this.hum < 0.004 ? 0 : this.hum;
     // Gold motes that go up from the scar.
