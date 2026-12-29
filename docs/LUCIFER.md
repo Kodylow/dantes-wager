@@ -1,0 +1,54 @@
+# Lucifer: the fight that cannot be won
+The greatest scene in the game. He is Canto 34, and he stays what the poem makes him: a machine of sorrow stuck in ice that his own wings freeze. He cannot be killed, and Dante cannot be the one who beats him. What the player survives is his five attempts to get out.
+
+He stands as the Dis level has him (`src/levels/dis/shape.ts`): ice at y 0, facing +Z, collar at y 46, heads at y 84, hip and centre of the earth at y -84. The Dis thread owns his body and the rock. The rules will be `src/sim/guardians/emperor.ts`, played first in an arena of their own, and nothing in the level changes until both threads agree.
+
+## The spine: five times "I will"
+Isaiah 14:13-14 gives his fall as five boasts. Each is a phase, and in each he heaves himself further out of the ice than before. Each time his wings beat to lift him, the wind they make freezes the lake again (34.52), and he sinks back. The engine that raises him is the one that holds him. Nobody says so; the player sees it five times and in the end uses it.
+
+| Phase | Isaiah 14 | What rises | What it costs the place |
+| --- | --- | --- | --- |
+| I. Three gales | "I will ascend into heaven" | the wings | the lake breaks into floes |
+| II. Six eyes | "I will exalt my throne above the stars of God" | the free hand and arm | the vault falls like stars |
+| III. Up the beast | "I will sit also upon the mount of the congregation, in the sides of the north" | the laid arm, with Dante on it | the hollow of Hell opens |
+| IV. The wound | "I will ascend above the heights of the clouds" | breast and belly, to the waist | the ice stands up in a wave |
+| V. The turn | "I will be like the most High" | everything, closing on one man | down becomes up |
+
+Then verse 15: "Yet thou shalt be brought down to hell, to the sides of the pit."
+
+## Three faces, three winds
+The gate of Hell was made by "divine Omnipotence, the highest Wisdom and the primal Love" (3.5-6). His faces are the three turned inside out, as the old commentators read them, and each wind does to Dante what its face is.
+- **Pale, on his right (34.43): impotence.** Rime grows on Dante. He slows, then stops. Break out by struggling; whoever keeps moving in a lee freezes slower.
+- **Red, in front (34.39): hatred.** Sleet the colour of embers. It drives Dante's anger up by itself. At full anger every blow he strikes goes into his own hands as ice. Guard and let it pass.
+- **Black, on his left (34.44-45): ignorance.** The light goes. Only the glint of the shades "like unto straws in glass" (34.12) marks the ice that bears.
+The three come in a fixed order while they are taught, two at a time in phase IV, and all three in V.
+
+## The fight
+**I. Three gales.** From far off he is a mill in fog (34.4-7). The wings open like banners, the hymn of the first line turned to Hell's king. Three gales, one of each kind. At each beat the lake splits and the floes ride up on one another: a tilted floe is a shelter for one gale and a ramp to the next. Cost of error: thrown back a floe, not killed.
+
+**II. Six eyes.** The mill stops. Silence. All three heads turn and look at the one thing that moves. The free hand comes up through the ice beside Dante and the arm after it. Slam, sweep and a grip that closes. The wings come down as walls and make lanes. He strips Judas's back (34.58-60) and spits: bone and skin freeze into spears. The hand has an opening, as every boss here has taught. Dante cuts it to the bone, in the grandest finisher so far. And it does nothing. The cut closes with ice. This is the only fight in the game in which the opening is a lie, and the player must learn it with the sword. As he strains upward the vault breaks: "his tail drew the third part of the stars of heaven" (Revelation 12:4), and what falls are those who fell with him.
+
+**III. Up the beast.** He wrenches the laid arm out of the ice with Dante on it. The road the level taught as ground becomes a limb: it lifts ninety metres, turns over, shakes. Run the forearm, hold the fell through each shake, cross a wing on its downbeat, and come to the faces, each a fight of a few seconds with a mouth as big as a house:
+- **Brutus, the black jowl.** He "writhes himself, and speaks no word" (34.66). The bite comes in the dark, told only by the crunch of the last one.
+- **Cassius, the pale one.** The jaw is slow and cannot be stopped, only wedged: Dante freezes his own sword upright in it and wins it back when the ice breaks.
+- **Judas, the red one,** head inside (34.63). The claws rake his back. Dante goes over them, up the bloody drivel of the chin, past the eye. The eye is weeping.
+
+**IV. The wound.** On the brow is a scar older than the world, and light in it: "the creature who once had the beauteous semblance" (34.18), "O Lucifer, son of the morning" (Isaiah 14:12). Here everything the game has taught says strike. Anger is full, the button burns. Every blow lands with all the force of the best blow in the game, light bursts out, he rises higher with a roar, and Dante's arm freezes to the elbow, the shoulder, the heart. Whoever goes on is frozen into the brow as one more straw in glass. That is a death with its own scene, and it teaches. What wins is to let go of the button for one whole beat of the wings. The sword stays in the ice of his brow. From here on Dante has no weapon.
+
+**V. The turn.** He closes on Dante with everything: both arms, six wings, three mouths. The way out is down, along him, "between the thick hair and the frozen crust" (34.75): a fall from fell to fell, catching, sliding, holding fast through each beat while the lake closes over his breast. Three winds at once. At the hip, "with labour and with hard-drawn breath" (34.78), hold on and turn round against his whole weight. The world rolls over. The roar stops as if a door had shut. Two legs stand in the air (34.90), and he does not know where Dante went.
+
+## Rules that keep it honest
+- He has no health and no bar. Progress is height, then depth.
+- Nothing Dante does wounds him: no blood of his, only ice, tears and light. The blood is Judas's.
+- He never speaks. Words come only from the poem and, on screen between phases, from Isaiah, marked with their verse.
+- No human face in close-up: his are stone-dead masks the size of houses, seen in part, wet and moving.
+- Each phase has its own colour: fog blue; ember red under a falling roof; black and pale; gold in the ice; and then real starlight.
+- Death gives back the start of the last heave, never more than about forty seconds.
+
+## Parts the body needs
+1. The heads as one turning piece on the neck, with three jaws that open.
+2. The free arm from the elbow: forearm, wrist, a hand that closes in two joints. It breaks out of the ice.
+3. The laid arm in three pieces (hand, forearm, upper arm) that move with the solids on them.
+4. Six wings of two joints each, driven one by one.
+5. The brow scar as a place Dante can stand on, about 4 m wide.
+6. The trunk able to rise 0 to 30 m through the ice, with the hair of the flank down to the hip.
