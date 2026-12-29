@@ -2,7 +2,8 @@
 A clip is a few poses at a few moments. A pose says where the hips, hands and feet are and how the hips, chest and head are turned; legs and arms are bent to reach, the back and neck share the turn between, and everything passes smoothly from pose to pose.
 All places are metres on the body as it was modelled, (right, up, forward), over the ground it started on. Turns are degrees: (bow forward, turn right, lean right). Leave out what does not change.
 clip = dict(sec, keys=[(t, pose), ...], loop=False, hit=[...], go=[(t, right, forward), ...] or speed=, thud=[(t, how hard), ...], fn=None)
-pose: hip, H, C, N (head), jaw, LH RH LF RF (hand, foot), eL eR (which way the elbow points), kL kR (knee), pL pR (0: the hand follows the arm, 1: planted on its knuckles), cL cR (curl of the fingers), fL fR (toe down)"""
+pose: hip, H, C, N (head), jaw, LH RH LF RF (hand, foot), eL eR (which way the elbow points), kL kR (knee), pL pR (0: the hand follows the arm, 1: planted on its knuckles), cL cR (curl of the fingers), fL fR (toe down), tL tR (the palm turned out, degrees), roll (hips, chest, head about the body's own length: for a man lying down)
+A clip may say palm='flat' (down on the ground) or 'wall' (pushing) in place of the knuckles."""
 import sys, os, json, struct, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scipy.spatial.transform import Rotation as Q
@@ -22,7 +23,7 @@ def frame(d, p): d = unit(d); p = unit(p - (p * d).sum(-1, keepdims=True) * d); 
 def bend(a, target, pole, l1, l2):
     """Two bones from a to target, the joint between them pushed towards pole."""
     v = target - a; D = np.linalg.norm(v, axis=-1, keepdims=True); d = v / np.maximum(D, 1e-6); L = np.clip(D, abs(l1 - l2) * 1.02, (l1 + l2) * .999); p = unit(pole - (pole * d).sum(-1, keepdims=True) * d); c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L); return a + d * l1 * c + p * l1 * np.sqrt(np.maximum(1 - c * c, 0)), a + d * L, float((D - L).max())
-STAND = dict(hip=(0, .77, 0), H=(4, 0, 0), C=(12, 0, 0), N=(10, 0, 0), jaw=4, LH=(-.46, .52, .16), RH=(.46, .52, .16), LF=(-.17, .11, 0), RF=(.17, .11, 0), eL=(-.5, -.2, -.9), eR=(.5, -.2, -.9), kL=(-.25, 0, 1), kR=(.25, 0, 1), pL=0, pR=0, cL=.55, cR=.55, fL=0, fR=0)
+STAND = dict(hip=(0, .77, 0), H=(4, 0, 0), C=(12, 0, 0), N=(10, 0, 0), jaw=4, LH=(-.46, .52, .16), RH=(.46, .52, .16), LF=(-.17, .11, 0), RF=(.17, .11, 0), eL=(-.5, -.2, -.9), eR=(.5, -.2, -.9), kL=(-.25, 0, 1), kR=(.25, 0, 1), pL=0, pR=0, cL=.55, cR=.55, fL=0, fR=0, tL=0, tR=0, roll=(0, 0, 0))
 def make(rig, c):
     sec = c['sec']; n = int(round(sec * FPS)) + 1; t = np.arange(n) / FPS; loop = c.get('loop', False); keys = sorted(c['keys'], key=lambda k: k[0]); v = c.get('speed', 0.)
     def chan(name):
@@ -40,7 +41,7 @@ def make(rig, c):
     shake = np.zeros(n)
     for a, k in c.get('thud', []): d = t - a; shake += np.where(d > 0, k * np.exp(-np.maximum(d, 0) * 7) * np.sin(np.maximum(d, 0) * 26), 0)
     X['C'] = X['C'] + np.outer(shake, [1, 0, .3]); X['N'] = X['N'] + np.outer(np.r_[np.zeros(2), shake[:-2]], [1.7, 0, .5]); X['jaw'][:, 0] += np.abs(shake) * .8
-    R = {k: None for k in rig.names}; H, C, N = turn(X['H']), turn(X['C']), turn(X['N']); mid = lambda a, b, w: a * Q.from_rotvec((a.inv() * b).as_rotvec() * w)
+    R = {k: None for k in rig.names}; H, C, N = (turn(X[k]) * Q.from_rotvec(np.outer(X['roll'][:, i], [0, -1., 0]), degrees=True) for i, k in enumerate('HCN')); mid = lambda a, b, w: a * Q.from_rotvec((a.inv() * b).as_rotvec() * w)
     R['Root'] = Q.identity(n); R['Hips'] = H; R['Spine1'] = mid(H, C, .3); R['Spine2'] = mid(H, C, .65); R['Chest'] = C; R['Neck1'] = mid(C, N, .3); R['Neck2'] = mid(C, N, .65); R['Head'] = N; R['Jaw'] = N * Q.from_rotvec(-X['jaw'][:, :1] * [1, 0, 0], degrees=True)
     P = {'Hips': X['hip'] * G}; short = 0
     def place(j): P[j] = P[rig.parent[j]] + R[rig.parent[j]].apply(rig.off[j])
@@ -50,7 +51,7 @@ def make(rig, c):
         a0 = P['Chest'] + C.apply(rig.off[sd + 'Shoulder']); want = X[s + 'H'] * G; away = C.inv().apply(want - a0); up_ = np.clip(away[:, 1] / .5, -.6, 1) * 22; fw_ = np.clip(-away[:, 2] / .5, -.5, 1) * 16; R[sd + 'Shoulder'] = C * Q.from_euler('ZY', np.stack([x * up_, x * fw_], 1), degrees=True); place(sd + 'Shoulder'); place(sd + 'Arm')
         l1, l2 = np.linalg.norm(rig.off[sd + 'ForeArm']), np.linalg.norm(rig.off[sd + 'Hand']); el, w, e = bend(P[sd + 'Arm'], want, X['e' + s] * G, l1, l2); short = max(short, e); F0 = frame(np.array([x, 0, 0]), np.array([0, 0, 1.])); hinge = X['e' + s] * G
         for j, d in ((sd + 'Arm', el - P[sd + 'Arm']), (sd + 'ForeArm', w - el)): R[j] = Q.from_matrix(frame(d, hinge) @ F0.T)
-        P[sd + 'ForeArm'], P[sd + 'Hand'] = el, w; y = unit(X['H'][:, 1] * 0 + 1)[:, None]; hd = turn(X['H'] * [0, 1, 0]); plant = hd * Q.from_matrix(frame(np.array([0, -1., -.12]), np.array([0, -.12, 1.])) @ frame(np.array([x, 0, 0]), np.array([0, -1., 0])).T); R[sd + 'Hand'] = mid(R[sd + 'ForeArm'], plant, X['p' + s])
+        P[sd + 'ForeArm'], P[sd + 'Hand'] = el, w; y = unit(X['H'][:, 1] * 0 + 1)[:, None]; hd = turn(X['H'] * [0, 1, 0]); palm = dict(fist=([0, -1., -.12], [0, -.12, 1.]), flat=([x * .25, 0, -1.], [0, -1., 0]), wall=([x * .2, 1., -.1], [0, 0, -1.]))[c.get('palm', 'fist')]; tw = Q.from_rotvec(np.outer(-x * X['t' + s][:, 0], [x, 0, 0]), degrees=True); R[sd + 'ForeArm'] = R[sd + 'ForeArm'] * Q.from_rotvec(tw.as_rotvec() * .5); plant = hd * Q.from_matrix(frame(*map(np.array, palm)) @ frame(np.array([x, 0, 0]), np.array([0, -1., 0])).T); R[sd + 'Hand'] = mid(R[sd + 'ForeArm'] * Q.from_rotvec(tw.as_rotvec() * .5), plant, X['p' + s])
         cu = X['c' + s][:, 0]
         for f in ('Index', 'Middle', 'Ring', 'Pinky', 'Thumb'):
             for i in '123':
