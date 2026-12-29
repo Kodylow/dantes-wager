@@ -34,7 +34,7 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 export class Life {
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private fill: HemisphereLight | AmbientLight | null = null;
   private leo = leopard(); private leon = lion(); private she = wolf(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
-  private leoX = 0; private gap = 99; private guideP = new Vector3(0, 0, 36);
+  private leoX = 0; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
@@ -103,7 +103,7 @@ export class Life {
   /** Virgil goes ahead, and waits. "Then he moved on, and I behind him followed." (1.136) */
   private lead(t: number, dt: number, f: { x: number; y: number; z: number }, met: boolean, sworn: boolean, sim: Sim, jump: boolean) {
     const g = this.guide; g.visible = met && !sim.cutscene; if (!g.visible) return; if (this.scene && g.parent !== this.scene) this.scene.add(g); const max = sworn ? 111.5 : 70, to = Math.min(max, Math.max(this.guideP.z, f.z + 7)), sp = Math.min(6.5, Math.max(0, to - this.guideP.z) * 2); if (jump) this.guideP.z = Math.max(this.guideP.z, Math.min(max, to)); this.guideP.z += sp * dt; const z = this.guideP.z;
-    g.position.set(Math.sin(z * 0.08) * 1.2, z < 42.4 ? 0 : z > 100 ? -9 : -9 * (z - 42.4) / 57.6, z); g.rotation.y = damp(g.rotation.y, sp > 0.5 ? Math.PI : 0.25, 4, dt); this.virgil.pose('stand', t);
+    g.position.set(Math.sin(z * 0.08) * 1.2, z < 42.4 ? 0 : z > 100 ? -9 : -9 * (z - 42.4) / 57.6, z); g.rotation.y = damp(g.rotation.y, sp > 0.5 ? Math.PI : 0.25, 4, dt); this.virgil.pose('stand', this.clock += Math.min(dt, 0.1));
   }
 }
 /** Far shoulders in the light, foot in the dark. Built once, never approached. */
