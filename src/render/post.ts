@@ -71,7 +71,7 @@ export class Post {
         // 1/z is linear across any flat face, so its second difference is zero except at an edge. Positive means the world falls away behind.
         const iz = (q: N): N => float(1).div(zAt(q)), o = px.mul(1.25), sum = iz(p.add(vec2(o.x, 0))).add(iz(p.sub(vec2(o.x, 0)))).add(iz(p.add(vec2(0, o.y)))).add(iz(p.sub(vec2(0, o.y))));
         // A body has folds and plates, not ledges: it is drawn by its own light, and keeps the least line where it stands clear of what is behind.
-        const flesh = smoothstep(0.45, 0.2, abs(raw.a.sub(0.5))).toVar(), drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = mix(smoothstep(0.012, 0.12, drop), smoothstep(0.2, 0.5, drop).mul(0.16), flesh).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
+        const flesh = smoothstep(0.45, 0.2, abs(raw.a.sub(0.5))).toVar(), drop = (float(1).sub(sum.mul(z).mul(0.25))).toVar(), lip = mix(smoothstep(0.012, 0.12, drop), smoothstep(0.3, 0.7, drop).mul(0.1), flesh).mul(solid).mul(crisp).mul(exp(dist.div(-70))).mul(engraved);
         c.addAssign(mix(g.haze.mul(2), g.light.mul(0.05), 0.7).mul(lip).mul(mix(0.6, 0.3, body)).add(c.mul(lip).mul(mix(0.5, 0.25, body))));
       }
       // Depth pools below the traveller, so a drop reads as a drop. Capped: a landing must stay visible through it.

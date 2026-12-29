@@ -21,6 +21,8 @@ export type Bind = Span & (
   | { do: 'ride'; who: Who; frame: string; keys: Track }
   /** The whole body is moved so that a point of it comes to a point of the other: a neck to a fist. */
   | { do: 'hang'; who: Who; on: string; at?: P3; to: string; off?: P3 }
+  /** Fingers close, and nothing else moves. `k`: 1 is a fist. */
+  | { do: 'close'; hand: Limb; k?: number }
   /** A sword sits in somebody's hand as it would in his own; the hand is not moved. */
   | { do: 'carry'; of: Who; by: Limb }
   /** What was led is left where it last was, in the world. */
@@ -95,6 +97,7 @@ export class Binder {
         case 'bend': { const [who, side] = b.limb.split('.') as [Who, 'L' | 'R'], d = this.doll(who), S = SIDE[side], N = b.leg ? [`${S}Leg`, `${S}Shin`, `${S}Foot`] : [`${S}Arm`, `${S}ForeArm`, `${S}Hand`], pole = new Vector3(...b.pole as [number, number, number]); if (b.frame && b.frame !== 'stage') { this.frame(b.frame, p, q); pole.applyQuaternion(q); } else this.dir(b.pole, pole); this.limb(d, N[0], N[1], N[2], d.pos(N[2], new Vector3()), pole, w); break; }
         case 'ride': { const d = this.doll(b.who), h = d.bone('Hips')!, hp = d.pos('Hips', new Vector3()), hq = d.rot('Hips', new Quaternion()); along(b.keys, t, n); this.frame(b.frame, p, q); const R = Math.PI / 180, e = q1.setFromAxisAngle(v1.set(0, 1, 0), n[3] * R).clone().multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), n[4] * R)).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), n[5] * R)); hp.lerp(a.set(n[0], n[1], n[2]).applyQuaternion(q).add(p), w); hq.slerp(e.premultiply(q), w); d.put(h, hp, hq); if (!this.steel[b.who].led) this.natural(b.who); break; }
         case 'hang': { const d = this.doll(b.who), h = d.bone('Hips')!, hp = d.pos('Hips', new Vector3()), hq = d.rot('Hips', new Quaternion()); this.frame(b.on, p, q); const me = new Vector3(...(b.at ?? [0, 0, 0]) as [number, number, number]).applyQuaternion(q).add(p); this.frame(b.to, p, q); const it = new Vector3(...(b.off ?? [0, 0, 0]) as [number, number, number]).applyQuaternion(q).add(p); hp.addScaledVector(it.sub(me), w); d.put(h, hp, hq); if (!this.steel[b.who].led) this.natural(b.who); break; }
+        case 'close': { const [who, side] = b.hand.split('.') as [Who, 'L' | 'R']; this.curl(this.doll(who), SIDE[side], b.k ?? 0.8, w); break; }
         case 'carry': { const s = this.steel[b.of], [who, side] = b.by.split('.') as [Who, 'L' | 'R'], d = this.doll(who); this.left.delete(b.of); d.rot(`${SIDE[side]}Grip`, q); d.pos(`${SIDE[side]}Grip`, p); s.p.lerp(p, w); s.q.slerp(q, w); s.d.set(0, 0, -1).applyQuaternion(s.q); s.led = true; break; }
         case 'leave': { this.left.add(b.of); this.steel[b.of].led = true; break; }
       }

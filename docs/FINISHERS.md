@@ -9,7 +9,7 @@ Four to five and a half seconds, two bodies locked together, cut like a film, wi
    - `verdict`: what Dante says. `says` are line ids of `src/story/verdicts.ts`; `blow` is the place in `stops` of the blow that ends the sentence; `after: true` is said over the body.
    - `shots`: from 0 to `dur` without a gap. The stage: he starts at the origin looking along -Z, his right is +X, the foe is at z = -gap.
 2. `src/render/body/executions/<id>.ts`: `export const <id>: Cut`, and a line in `index.ts`.
-   - Recorded: `takes: takes('<id>', dur)`. The clips are `finish/<id>/hero` in hero.glb and `finish/<id>/foe` in the foe's file, on one clock, and are shown exactly as recorded. `binds` then only moves swords: `{ do: 'carry', of: 'foe', by: 'hero.L', from, to }` puts the foe's sword in his left hand.
+   - Recorded: `takes: takes('<id>', [[0, 0], [dur, dur]], fallen)`, each pair a second of the finisher and a second of the clip; `fallen`, if it ends on the ground, is when it starts to go down. The clips are `finish/<id>/hero` in hero.glb and `finish/<id>/foe` in the foe's file, on one clock, and are shown exactly as recorded. `binds` then only moves swords and fingers: `{ do: 'carry', of: 'foe', by: 'hero.L', from, to }` puts the foe's sword in his left hand.
    - Keyed: `hero: H(bars, leftFoot, rightFoot)`, `foe: F(...)` from `kit.ts`, and `binds` for every contact (`bind.ts` has the list).
 3. A new kind of beat: add it to `BeatKind` and give it a case in `fire()` in `src/render/fight/execution.ts`.
 
