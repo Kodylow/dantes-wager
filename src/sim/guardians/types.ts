@@ -67,7 +67,7 @@ declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
 export interface CameraHint { dist?: number; height?: number; fov?: number; roll?: number; look?: V3;
   /** A staged shot: where the lens is and what it looks at, in the world. While given, it takes the picture from the play camera and gives it back smoothly. `cut`: a new number is a hard cut. `glance`: a look aside in the middle of play, cut in and out; the stick goes on meaning what it meant. */
   /** What the play camera may not go through or see him through: upright posts, metres. */ keep?: { p: V3[]; r: number; h: number; /** 0 to 1: how much lies about on the ground that would hide him, so that he has to be looked down on. */ high?: number };
-  shot?: { eye: V3; at: V3; fov: number; cut?: number; /** The horizon turned over, radians; it is come to slowly. */ roll?: number; glance?: boolean; /** The lens goes with Dante's body as it is drawn, wherever his hands have pulled it. */ rider?: boolean } }
+  shot?: { eye: V3; at: V3; fov: number; cut?: number; /** The horizon turned over, radians; it is come to slowly. */ roll?: number; glance?: boolean; /** With `glance`: the play camera is left looking the way the shot did. */ turn?: boolean; /** The lens goes with Dante's body as it is drawn, wherever his hands have pulled it. */ rider?: boolean } }
 /** What the player's body is doing while a guardian carries it: the id of a beat, seconds into it, how long it runs, and whether it still waits for a button. */
 export interface Carry { id: string; t: number; dur: number; waits: boolean }
 /** Beats for sound, effects and picture. `what` is listed per guardian in docs/GUARDIANS.md. */
