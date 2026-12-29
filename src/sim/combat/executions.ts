@@ -22,5 +22,5 @@ export function pick(m: Moment, list: readonly [string, Execution][] = LIST): Ex
 }
 /** Share of full speed at second `t` of an execution. In over a fiftieth of a second, out at once: a kill snaps. */
 export function pace(e: Execution, t: number): number {
-  let r = 1; for (const b of e.beats) if (b.slow && t >= b.at && t < b.at + b.slow[1]) { const into = Math.min(1, (t - b.at) / 0.02 + 0.25), out = Math.min(1, (b.at + b.slow[1] - t) / 0.02 + 0.25); r = Math.min(r, 1 - (1 - b.slow[0]) * Math.min(into, out)); } return r;
+  let r = 1; for (const b of e.beats) if (b.slow && t > b.at - 0.035 && t < b.at + b.slow[1] + 0.035) { /* Time leans into it and out again. Dropped within a frame or two it reads as a stutter. Half of each lean lies outside, so that it lasts as long as it did. */ const over = Math.min(0.07, b.slow[1] / 3), u = Math.min(1, Math.max(0, Math.min(t - b.at, b.at + b.slow[1] - t) / over + 0.5)); r = Math.min(r, 1 - (1 - b.slow[0]) * u * u * (3 - 2 * u)); } return r;
 }

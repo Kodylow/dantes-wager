@@ -22,6 +22,7 @@ import { LAMPS } from './render/lamps.ts';
 import { mail } from './render/mail.ts';
 import { dozing, shorten } from './render/walk.ts';
 import { BY_FIRE } from './render/arena/place.ts';
+import { foeNow, heroNow, NOW } from './render/body/flow.ts';
 import { SUB } from './render/body/sub.ts';
 import { SHOW } from './render/fight/execution.ts';
 import { Legion } from './render/horde/legion.ts';
@@ -47,14 +48,16 @@ const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'n
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
 /** The picture flows when `run` frames in a row took under `fine` milliseconds each. The cover lifts after `most` in any case. */
 const SETTLE = { run: 10, fine: 40, most: 5000 };
+/** Real seconds of ordinary time between two of the slow moments that a crowd brings on often. */
+const REST = 6;
 /** Slow motion, made only by feeding the sim less time than has passed. It waits out hitstop, which is counted in ticks and would otherwise last for ever. */
 class Slow {
-  private t = 9; private hold = 0; private depth = 1; private out = 0.35;
-  /** `depth`: share of normal speed at the bottom. A lesser one never cuts a greater one short. */
-  begin(depth: number, hold: number) { if (this.t < this.hold && depth > this.depth) return; this.depth = depth; this.hold = hold; this.t = 0; }
+  private t = 9; private hold = 0; private depth = 1; private out = 0.35; private real = 9;
+  /** `depth`: share of normal speed at the bottom. A lesser one never cuts a greater one short. `often`: what brings it on may happen many times a minute. It waits until time has run freely for a while: each is a treat, but in a crowd they came every two or three seconds, and a world that is for ever braking looks as if the computer could not keep up. */
+  begin(depth: number, hold: number, often = false) { if (often && this.real < REST) return; if (this.t < this.hold && depth > this.depth) return; this.depth = depth; this.hold = hold; this.t = 0; }
   stop() { this.t = 9; }
   /** Share of normal speed for a frame of `dt` real seconds. */
-  rate(dt: number, frozen: boolean) { if (frozen) return 1; this.t += dt; const u = this.t < this.hold ? clamp(this.t / 0.05, 0, 1) : 1 - clamp((this.t - this.hold) / this.out, 0, 1); return lerp(1, this.depth, u * u * (3 - 2 * u)); }
+  rate(dt: number, frozen: boolean) { this.real = this.t < this.hold + this.out ? 0 : this.real + dt; if (frozen) return 1; this.t += dt; const u = this.t < this.hold ? clamp(this.t / 0.05, 0, 1) : 1 - clamp((this.t - this.hold) / this.out, 0, 1); return lerp(1, this.depth, u * u * (3 - 2 * u)); }
 }
 /** How deep and how long time drops as the wrath of God falls: long enough to see bodies hang in the air. */
 const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.28, 0.34] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.22, 0.34] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
@@ -153,9 +156,9 @@ export class Game {
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
     const s = this.sim; this.fx.event(e); this.audio.event(e); this.hud.event(e); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
-    const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow);
-    if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
-    else if (e.t === 'evade') this.slow.begin(0.3, 0.26); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
+    const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow, s.inCombat);
+    if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1], true); }
+    else if (e.t === 'evade') this.slow.begin(0.3, 0.26, true); else if (e.t === 'last') { this.slow.begin(0.22, 0.6); this.ctl.rumble(this.rail.opts.shake); }
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
@@ -183,12 +186,12 @@ export class Game {
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
     const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
-    const held = this.paused || !s.cutscene && s.hitstop > 0; SUB.t = held ? 0 : this.acc; this.me.player?.(s.player, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    const held = this.paused || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen);
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
-      g.enemy?.(e, held || e.still > 0 ? 0 : run); }
+      g.enemy?.(foeNow(e), held || e.still > 0 ? 0 : run); }
     this.arms.update(s, this.paused ? 0 : run); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling);
     if (!s.cutscene) this.rail.follow(s, p, dt); this.legion?.draw(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) { for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k); }
     // A man who waits further off than this is a dozen pixels high, yet would be drawn whole, twice, through every wall between.
