@@ -70,7 +70,7 @@ export class Post {
       const toward = pow(dot(ray, g.sun).max(0), 10), air = (float(1).sub(exp(dist.mul(g.density).mul(-0.7)))).mul(solid);
       c.assign(mix(c, g.haze, sink)); c.addAssign(g.glow.mul(toward).mul(air));
       // Shafts are the key light seen on the air itself, brightest looking towards it.
-      if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.62).add(0.2)))); }
+      if (shafts) { const sh = shaftAt(shafts.node, zAt, p, z, px).toVar(); c.addAssign(g.beam.mul(sh.mul(pow(dot(ray, g.sun).mul(0.5).add(0.5), 3).mul(0.5).add(0.1)))); }
       c.addAssign(glow.rgb);
       // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
       const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(meter.whole).mul(0.55).clamp(-0.7, 1.7).toVar();

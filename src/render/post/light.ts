@@ -32,7 +32,7 @@ export class Shafts {
         sum.addAssign(lit.mul(gobo(p).sub(0.4).max(0).mul(1.5)).mul(k.mul(1.2).add(0.4)));
       });
       // Steepened, so a shaft stands apart from the dark beside it instead of greying the whole air.
-      const s = sum.div(steps).toVar(); return vec4(s.mul(smoothstep(0.12, 0.75, s)).mul(clamp(reach.div(58), 0, 1)), 0, 0, 1);
+      const s = sum.div(steps).toVar(); return vec4(s.mul(smoothstep(0.3, 0.95, s)).mul(clamp(reach.div(58), 0, 1)), 0, 0, 1);
     })(), null, null, { depthBuffer: false, resolutionScale: 0.25 } as never) as N;
   }
   /** The shadow map exists only after the first frame, so it is swapped in when it does. */
