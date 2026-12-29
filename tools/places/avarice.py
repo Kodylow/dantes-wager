@@ -50,10 +50,14 @@ def stone(b):
     near = [o for o in BOX if o is not b and math.hypot(o.c[0] - b.c[0], o.c[2] - b.c[2]) < o.r + b.r and abs(o.c[1] - b.c[1]) < o.h[1] + b.h[1]]
     floating = b.h[1] < 9 and b.c[1] - hy > B['moat'] + 1; under = 0
     if floating and rough and min(hx, hz) > 1.6: under = min(hx, hz) * .9
+    tall = b.skin in ('masonry', 'marble') and not b.climb and hy > 11 and min(hx, hz) > 1.2
     def shape(x, y, z, ox, oy, oz):
         gx, gy, gz = b.world(x, y, z); d = hy - y; chip = max(0, N3(gx * 1.7, gy * 1.7, gz * 1.7 + b.seed * 9)) * .13; a = .012 + chip
         if b.climb: a = .055
         elif ox or oz: a += smooth(.15, 1.6, d) * ((.55 * abs(fbm(gx * .5, gy * .9, gz * .5, 3)) + .12 * (int(gy / .9) % 3 == 0)) if rough else .06 * (.5 + N3(gx * .8, gy * .8, gz * .8)))
+        if ox and oz and not rough and d > .3:                                                      # corners have lost stones, a course at a time
+            n = N3(int(gy / .7) * 3.7 + b.seed * 50, ox * 5.3, oz * 9.1); a += (.05 if b.climb else .42) * smooth(.05, .4, n)
+        elif tall and d > 6.2 and (ox == 0 or oz == 0): a += .5 * smooth(.55, 1.5, (hz - abs(z)) if ox else (hx - abs(x))) * smooth(0, .8, (d - 6.2) % 9.5) * smooth(8.1, 7.3, (d - 6.2) % 9.5)  # sunk panels between the bands
         x -= ox * min(a, hx * .5); z -= oz * min(a, hz * .5)
         if oy > 0: y += .03 * N3(gx * .7, 1, gz * .7) - .02 - ((.02 + chip * .4) if ox or oz else 0)
         if oy < 0 and under: q = min(hx - abs(x), hz - abs(z)); y -= under * (1 - math.exp(-q / (min(hx, hz) * .4))) * (.55 + .8 * abs(fbm(gx * .3, 2, gz * .3))); 
@@ -198,9 +202,9 @@ def load(i):
         bpy.data.objects.remove(o)
     return d
 # Scanned rock faces set into the walls, where no road passes, give the bowl its great shapes.
-scan = load('namaqualand_cliff_01')[0]; scan.materials[0].name = 'scan'; crags = []; print('scan size', *(round(max(v.co[k] for v in scan.vertices) - min(v.co[k] for v in scan.vertices), 2) for k in range(3)))
+scan = load('namaqualand_cliff_01')[0]; b = bmesh.new(); b.from_mesh(scan); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.0005); b.to_mesh(scan); b.free(); scan.materials[0].name = 'scan'; crags = []; print('scan size', *(round(max(v.co[k] for v in scan.vertices) - min(v.co[k] for v in scan.vertices), 2) for k in range(3)))
 def crag(deg, r, y, s, tilt=0):
-    a = radians(deg); o = bpy.data.objects.new('crag', scan); o.location = (r * sin(a), -r * cos(a), y); o.rotation_euler = (tilt, R.uniform(-.12, .12), a + pi + pi + R.uniform(-.15, .15)); o.scale = (s, s * .8, s * R.uniform(1, 1.35)); col.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .035; crags.append(o)
+    a = radians(deg); o = bpy.data.objects.new('crag', scan); o.location = (r * sin(a), -r * cos(a), y); o.rotation_euler = (tilt, R.uniform(-.12, .12), a + pi + pi + R.uniform(-.15, .15)); o.scale = (s, s * .8, s * R.uniform(1, 1.35)); col.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .0115; crags.append(o)
 for i in range(13): crag(31 + i * 10.6, 77.5, R.uniform(4, 22), R.uniform(3.4, 4.6)); crag(199 + i * 10.6, 77.5, R.uniform(4, 22), R.uniform(3.4, 4.6))
 for i in range(11): crag(28 + i * 13, 90, R.uniform(52, 64), R.uniform(3.4, 4.6)); crag(200 + i * 13, 90, R.uniform(52, 64), R.uniform(3.4, 4.6))
 
@@ -219,7 +223,18 @@ if MODE == 'render':
 else:
     dg = bpy.context.evaluated_depsgraph_get(); b = bmesh.new()
     for o in crags: me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg); me.transform(o.matrix_world); b.from_mesh(me)
-    b.normal_update(); eye = Vector((0, 0, 30)); bmesh.ops.delete(b, geom=[f for f in b.faces if (eye - f.verts[0].co).dot(f.normal) < -2 or math.hypot(*f.calc_center_median()[:2]) > (92 if f.calc_center_median()[2] > 37 else 80)], context='FACES')
+    b.normal_update(); bmesh.ops.delete(b, geom=[f for f in b.faces if math.hypot(*f.calc_center_median()[:2]) > (92 if f.calc_center_median()[2] > 37 else 80)], context='FACES')
+    seen = set()                                                                                      # what the cut left hanging by itself
+    for f in list(b.faces):
+        if f in seen: continue
+        isle = {f}; todo = [f]
+        while todo:
+            for e in todo.pop().edges:
+                for g in e.link_faces:
+                    if g not in isle: isle.add(g); todo.append(g)
+        seen |= isle; low = len(isle) < 40
+        if low: [setattr(g, 'tag', True) for g in isle]
+    print('scan shreds', sum(f.tag for f in b.faces)); bmesh.ops.delete(b, geom=[f for f in b.faces if f.tag], context='FACES')
     print('scan kept', len(b.faces))
     me = bpy.data.meshes.new('bowl-scan'); b.to_mesh(me); b.free(); me.uv_layers[0].name = 'UVMap'; me.materials.append(bpy.data.materials['scan']); me.shade_smooth(); print('scan', len(me.polygons))
     for o in crags: bpy.data.objects.remove(o)
@@ -239,6 +254,11 @@ else:
         e = np.empty(len(me.edges) * 2, 'i'); me.edges.foreach_get('vertices', e); e = e.reshape(-1, 2)
         for _ in range(2): s = q.copy(); n = np.ones(len(q)); np.add.at(s, e[:, 0], q[e[:, 1]]); np.add.at(s, e[:, 1], q[e[:, 0]]); np.add.at(n, e[:, 0], 1); np.add.at(n, e[:, 1], 1); q = s / n[:, None]
         print(o.name, 'cold %.3f fire %.3f sun %.2f' % (np.percentile(q[:, 0], 95), np.percentile(q[:, 3], 95), q[:, 1].mean())); q = np.sqrt(np.clip(q, 0, 1)); me.color_attributes['B'].data.foreach_set('color', q.astype('f').ravel())
+        # For the shared worn-stone material: how sharp an edge is, how deep a hollow lies, and, as the light here is already shaded, open air everywhere.
+        co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); no = np.array([v.normal[:] for v in me.vertices], 'f'); bend = np.zeros(len(co)); cnt = np.zeros(len(co))
+        for i, j in ((e[:, 0], e[:, 1]), (e[:, 1], e[:, 0])): w_ = co[j] - co[i]; np.add.at(bend, i, -(w_ * no[i]).sum(1) / np.maximum(np.linalg.norm(w_, axis=1), 1e-4)); np.add.at(cnt, i, 1)
+        bend /= np.maximum(cnt, 1); edge = np.clip((bend - .12) / .4, 0, 1); by = np.zeros(len(co)); np.add.at(by, e[:, 0], edge[e[:, 1]]); np.add.at(by, e[:, 1], edge[e[:, 0]]); W = np.ones((len(co), 4), 'f'); W[:, 0] = edge * (1 - .75 * by / np.maximum(cnt, 1));  # a small stone is all corners: it is not rubbed bare all over
+        W[:, 1] = np.clip((-bend - .05) / .35, 0, 1); a = me.attributes.new('wear', 'BYTE_COLOR', 'POINT'); a.data.foreach_set('color_srgb' if hasattr(a.data[0], 'color_srgb') else 'color', W.ravel()); print(o.name, 'worn %.2f hollow %.2f' % (W[:, 0].mean(), W[:, 1].mean()))
     # Shadows of the living rock are cast by a rough double. The dressed stones cast theirs from the level's own boxes.
     ghost = bpy.data.materials.new('shade')
     for o in [q for q in OBS if q.data.materials[0].name == 'cliff']:
