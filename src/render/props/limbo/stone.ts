@@ -1,7 +1,8 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
+import { overlay } from '../../skins/scans.ts';
 import { Group, Matrix4, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import { float, length, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, vertexColor, vec3, vec4 } from 'three/tsl';
-import { DOWN, H, LIP, THICK, looks, ORBIT, ORGAN, pipe, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
+import { DOWN, H, LIP, THICK, looks, ORBIT, ORGAN, stands, pol, PORTALS, BEADS, R, RAYS, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 import { open } from './view.ts';
 import type { Tick } from '../types.ts';
@@ -15,7 +16,7 @@ export const stoneMat = (at: typeof positionWorld = positionWorld) => {
   // The plain gives out: past the reach of the light there is no ground to see.
   const far = float(1).sub(smoothstep(mix(float(205), float(162), open), mix(float(330), float(226), open), length(positionWorld.xz)));
   m.colorNode = vertexColor().rgb.mul(far).mul(mix(float(0.55), float(1.15), n)).mul(mix(float(0.78), float(1.12), f)).mul(mix(float(0.7), float(1.05), smoothstep(0.25, 0.6, g)));
-  m.outputNode = vec4(output.rgb.mul(mix(float(1), far, open)), output.a); return m;
+  m.outputNode = vec4(output.rgb.mul(mix(float(1), far, open)), output.a); return overlay(m, 'masonry');
 };
 const bronzeMat = () => { const m = new MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.55 }); m.colorNode = vertexColor().rgb.mul(mx_noise_float(positionWorld.mul(1.7)).mul(0.35).add(0.9)); return m; };
 const lampMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, roughness: 1 }); m.emissiveNode = vertexColor().rgb.mul(3.2); return m; };
@@ -33,7 +34,7 @@ export function castle(rand: Rand) {
   /** Bearing at which each wall is actually crossed. */
   const GATES: number[] = [0, 0, 0, 135, 0, 0, 0, 0]; for (const [n, a, r, t] of G) GATES[n] = a + Math.atan2(t, r) * 180 / Math.PI;
   for (const l of looks) {
-    if (l.style !== 'bead' && l.style !== 'false' && !['ray', 'heaven', 'pan', 'raised', 'dark', 'bench', 'voice', 'lid', 'last'].includes(l.style) && (l.style !== 'planet' || l.s.id === 'planet0')) { draw(l); continue; }
+    if (l.style !== 'bead' && l.style !== 'false' && !['ray', 'heaven', 'pan', 'raised', 'dark', 'bench', 'voice', 'lid', 'last', 'cap'].includes(l.style) && (l.style !== 'planet' || l.s.id === 'planet0')) { draw(l); continue; }
     // What moves, falls or appears: each is a small mesh of its own.
     const kept = [back, face, bronze, lamp, round] as const, flat = new Mass(); back = face = bronze = flat; lamp = new Mass(); round = new Mass(); draw(l); turning.push({ id: l.s.id, ...l.s.c, flat, lamp, round }); [back, face, bronze, lamp, round] = kept;
   }
@@ -107,7 +108,7 @@ export function castle(rand: Rand) {
       case 'under': core(); sides(w => face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, 1.7, 0.9, rand, shade(STONE, 0.8))); holds(PALE); lip(shade(PALE, 0.7)); paving(shade(STONE, 0.9)); break;
       case 'lid': { const c = shade(PALE, 0.95); core(shade(c, 0.3)); sides(w => face.box(0, 0, 0, w / 2 - 0.02, hy - 0.02, 0.05, c, 'z')); paving(c, 1.3); for (let i = 0; i < 9; i++) { const q = rand() * 6.28, d = rand() * hx * 0.7; face.at(s.c.x, s.c.y - hy, s.c.z, q); face.box(d, -0.15, 0, 0.3, 0.2 + rand() * 0.3, 0.3, shade(ASH, 0.9)); } break; }
       case 'bench': { const c = shade(STONE, 1.1); core(shade(c, 0.4)); sides(w => { face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, 1.5, 0.7, rand, c); }); lip(shade(PALE, 0.9), 0.12, 0.13); paving(shade(PALE, 0.9), 1.5); break; }
-      case 'voice': { core(shade(BRONZE, 0.3)); sides(w => { for (let x = -w / 2 + 0.3; x < w / 2; x += 0.6) face.box(x, 0, 0.04, 0.24, hy - 0.08, 0.06, shade(BRONZE, 0.9 + rand() * 0.3), 'z'); }); lip(BRONZE, 0.08, 0.1); paving(shade(PALE, 0.95), 1.6); const B = bronze.at(s.c.x, s.c.y, s.c.z, s.yaw); for (const x of [-1, 1]) for (const z of [-1, 1]) B.tube([[x * (hx - 0.3), -hy - 5.5, z * (hz - 0.3)], [x * (hx - 0.3), -hy, z * (hz - 0.3)]], 0.12, 0.12, 6, BRONZE); break; }
+      case 'voice': { core(shade(BRONZE, 0.3)); sides(w => { for (let x = -w / 2 + 0.3; x < w / 2; x += 0.6) face.box(x, 0, 0.04, 0.24, hy - 0.08, 0.06, shade(BRONZE, 1.7 + rand() * 0.5), 'z'); }); lip(BRONZE, 0.08, 0.1); paving(shade(PALE, 0.95), 1.6); break; }
       case 'dais': {
         core(); sides(w => { face.ashlar(-w / 2, w / 2, -hy, top - 0.7, 0, 1.7, 0.85, rand, shade(PALE, 0.8)); for (let x = -w / 2 + 0.35; x < w / 2; x += 0.7) face.box(x, top - 0.95, 0.08, 0.16, 0.18, 0.1, shade(PALE, 0.7), 'z'); });
         lip(shade(PALE, 1.05), 0.22, 0.22); lip(shade(PALE, 0.8), 0.1, 0.5); paving(PALE, 1.25); break;
@@ -120,7 +121,7 @@ export function castle(rand: Rand) {
         const B = bronze.at(s.c.x, s.c.y, s.c.z, s.yaw), q = hx * 1.12, P: [number, number][] = []; for (let j = 0; j <= 8; j++) { const a = -Math.PI / 2 + j / 8 * Math.PI / 2; P.push([Math.cos(a) * q, top - 0.06 + Math.sin(a) * q * 0.95]); } round.at(s.c.x, s.c.y, s.c.z, s.yaw); round.lathe(0, 0, P, 24, i => shade(rgb(out ? 0x2a2a30 : 0x3b4c78), 0.7 + (i % 2) * 0.35));
         for (const e of [0, 1]) { const pts: number[][] = []; for (let j = 0; j <= 24; j++) { const a = j / 24 * Math.PI, x = Math.cos(a) * q * 1.03, y = top - Math.sin(a) * q; pts.push(e ? [x, y, 0] : [0, y, x]); } B.tube(pts, 0.07, 0.07, 5, BRONZE); } face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - 0.1, 0, hx, 0.1, hz, BRONZE); paving(shade(PALE, out ? 0.7 : 1), 1.2); break;
       }
-      case 'pan': { const B = bronze.at(s.c.x, s.c.y, s.c.z, s.yaw); B.lathe(0, 0, [[0, -hy - 0.55], [hx * 0.7, -hy - 0.3], [hx * 1.25, top - 0.15], [hx * 1.25, top]], 22, BRONZE); for (const x of [-1, 1]) for (const z of [-1, 1]) B.tube([[x * hx * 0.95, top, z * hz * 0.95], [x * hx * 0.5, top + 3, z * hz * 0.5], [0, top + 5, 0], [0, top + 11, 0]], 0.035, 0.035, 4, BRONZE); face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - 0.06, 0, hx, 0.06, hz, shade(BRONZE, 0.8)); paving(shade(PALE, 0.75), 1.4); break; }
+      case 'pan': { const B = bronze.at(s.c.x, s.c.y, s.c.z, s.yaw); B.lathe(0, 0, [[hx * 0.9, -hy], [hx * 0.9, top - 0.75], [hx * 1.25, top - 0.15], [hx * 1.25, top]], 22, shade(BRONZE, 0.9)); for (const x of [-1, 1]) for (const z of [-1, 1]) B.tube([[x * hx * 0.95, top, z * hz * 0.95], [x * hx * 0.5, top + 3, z * hz * 0.5], [0, top + 5, 0], [0, top + 11, 0]], 0.035, 0.035, 4, BRONZE); face.at(s.c.x, s.c.y, s.c.z, s.yaw); face.box(0, top - 0.06, 0, hx, 0.06, hz, shade(BRONZE, 0.8)); paving(shade(PALE, 0.75), 1.4); break; }
       case 'step': { const c = ring === 7 ? shade(PALE, 0.95) : shade(STONE, 1.05); core(shade(c, 0.4)); sides(w => face.ashlar(-w / 2, w / 2, -hy, top - 0.1, 0, 1.6, 0.7, rand, c)); lip(shade(PALE, 0.8), 0.07, 0.07); paving(c, 1.6); break; }
       case 'low': {
         // A fallen column drum, lying where it rolled.
@@ -227,7 +228,7 @@ export function castle(rand: Rand) {
   // Two bare posts by the black stair, the one thing on the plain that carries no lamp.
   for (const q of [-1, 1]) { const x = STAIR.x + q * (STAIR.w / 2 + 1.2); face.at(x, 0, STAIR.z0 - 0.4); face.ashlar(-0.7, 0.7, 0, 6.4, 0.7, 1.4, 1.07, rand, shade(PALE, 0.9)); face.box(0, 3.2, 0, 0.7, 3.2, 0.7, shade(PALE, 0.8), 'y'); face.box(0, 6.55, 0, 0.95, 0.16, 0.95, PALE); }
   // Great pipes behind the ones you cross: the length of each is a note.
-  for (let i = 0; i < 26; i++) { const u = i / 25, p = pol(ORGAN.a - 24 + u * 50, 61.2, 0, H[5]), h = pipe(u), B = bronze.at(p.x, p.y, p.z, rad(ORGAN.a - 24 + u * 50)); B.lathe(0, 0, [[0.35, 0], [0.8, 1.8], [0.8, h], [0.68, h], [0.68, h - 0.6]], 12, q => shade(BRONZE, q === 0 ? 0.6 : q > 2 ? 0.1 : 0.85 + (i % 3) * 0.12)); back.at(p.x, p.y, p.z, rad(ORGAN.a - 24 + u * 50)); back.box(0, 2.6, -0.72, 0.26, 0.4, 0.09, [0.004, 0.004, 0.006]); }
+  for (let i = 0; i < 26; i++) { const u = i / 25, p = pol(ORGAN.a - 24 + u * 50, 61.2, 0, H[5]), h = stands(i), B = bronze.at(p.x, p.y, p.z, rad(ORGAN.a - 24 + u * 50)); B.lathe(0, 0, [[0.35, 0], [0.8, 1.8], [0.8, h], [0.68, h], [0.68, h - 0.6]], 12, q => shade(BRONZE, q === 0 ? 0.6 : q > 2 ? 0.1 : 0.85 + (i % 3) * 0.12)); back.at(p.x, p.y, p.z, rad(ORGAN.a - 24 + u * 50)); back.box(0, 2.6, -0.72, 0.26, 0.4, 0.09, [0.004, 0.004, 0.006]); }
   // The star drawn on the floor of the fifth court, which the pillars stand on.
   { const c = pol(STAR.a, STAR.r, 0, H[4]); bronze.at(c.x, c.y + 0.02, c.z, rad(STAR.a)); const v = Array.from({ length: 5 }, (_, i) => { const q = rad(54 + 72 * i); return [Math.cos(q) * STAR.rho, Math.sin(q) * STAR.rho]; }); for (let i = 0; i < 5; i++) { const a = v[i], b = v[(i + 2) % 5], N = 1; bronze.tube([[a[0], 0, a[1]], [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2], [b[0], 0, b[1]]].slice(0, 2 + N), 0.09, 0.09, 4, PALE); } const o: number[][] = []; for (let j = 0; j <= 60; j++) o.push([Math.cos(j / 60 * 6.2832) * STAR.rho, 0, Math.sin(j / 60 * 6.2832) * STAR.rho]); bronze.tube(o, 0.09, 0.09, 4, PALE); }
   // Flagstones on the way in, sinking into the ash.

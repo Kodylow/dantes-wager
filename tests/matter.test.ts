@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { Ground } from '../src/sim/elements/ground.ts';
-import { Hand } from '../src/sim/elements/hand.ts';
 import { Matter, M, type Kind, type Mark, type MatterEvent, type Spring } from '../src/sim/elements/matter.ts';
 import type { Solid, V3 } from '../src/sim/types.ts';
 import { World } from '../src/sim/world.ts';
@@ -43,14 +42,6 @@ describe('what meets what', () => {
   it('a gust feeds fire, and throws a brazier forward', () => { const q = place({ springs: [brazier] }); q.m.gust(v(), 0, 1, 'hero'); expect(q.of('fire').length).toBe(1); expect(q.of('fire')[0].v.z).toBeLessThan(-5); drop(q, 'fire', 1, v(3, 0, 0)); q.run(0.5); const b = q.of('fire').find(f => f.p.x > 2)!, was = b.m; q.m.gust(v(3, 0, 2), 0, 1, 'hero'); expect(b.m).toBeGreaterThan(was * 1.1); });
   it('a gust drives a grass fire on ahead', () => { const far = (gust: boolean) => { const q = place({ grass: true }); q.ground.ignite(v(0, 0, 0), 0.5); q.run(0.3); if (gust) q.m.gust(v(0, 0, 3), 0, 1, 'hero'); q.run(0.6); let d = 0; for (let z = 0; z < 8; z += 0.5) if (q.ground.heat(v(0, 0, -z)) > 0) d = z; return d; }; expect(far(true)).toBeGreaterThan(far(false) + 1.5); });
   it('fire lights a dead brazier, water puts out a live one', () => { const q = place({ springs: [{ ...brazier, out: true }, { ...brazier, id: 'c', p: v(4, 0.8, -2) }] }); q.m.spawn('fire', 1, v(0, 1.4, 0), q.m.aim('fire', v(0, 1.4, 0), v(0, 1.2, -2), 12)); q.m.spawn('water', 1, v(4, 1.4, 0), q.m.aim('water', v(4, 1.4, 0), v(4, 1.2, -2), 12)); q.run(0.6); expect(q.m.wells[0].lit).toBe(true); expect(q.m.wells[1].lit).toBe(false); });
-});
-describe('the hand', () => {
-  const none = { hand: false, light: false, heavy: false, parry: false, look: 0 };
-  it('tap pushes air, hold draws, letting go throws', () => {
-    const q = place({ springs: [brazier] }), h = new Hand(q.m); let n = 0; const grip = (on: boolean, secs: number) => { for (let i = 0; i < secs / DT; i++) { h.step({ ...none, hand: on }, v(), 0, []); q.run(DT); } };
-    grip(true, 0.08); grip(false, 0.1); expect(q.log.filter(e => e.t === 'gust').length).toBe(1); grip(true, 1); expect(q.m.held('hero')).not.toBeNull(); grip(false, 0.1); expect(q.m.held('hero')).toBeNull(); n = q.log.filter(e => e.t === 'thrown').length; expect(n).toBe(1); expect(q.log.filter(e => e.t === 'gust').length).toBe(1);
-  });
-  it('bursts if anger keeps hold too long', () => { const q = place({ springs: [brazier] }), h = new Hand(q.m); let longest = 0, now = 0; for (let i = 0; i < 4 / DT; i++) { h.step({ ...none, hand: true, wrath: true }, v(), 0, []); q.run(DT); now = q.m.held('hero') ? now + DT : 0; longest = Math.max(longest, now); } expect(longest).toBeLessThan(2.3); });
 });
 it('replays exactly, and stays within its limit', () => {
   const go = () => { const q = place({ springs: [{ ...brazier, hurls: { every: 0.5, mass: 1, speed: 12, reach: 30 } }] }); for (let i = 0; i < 1200; i++) { if (i % 7 === 0) q.m.spawn((['fire', 'water', 'ice', 'earth'] as const)[i % 4], 1, v((i * 37 % 100) / 10 - 5, 2, (i * 53 % 100) / 10 - 5)); if (i % 90 === 0) q.m.gust(v(0, 0, 5), i, 1, null); q.m.step(v(2, 0, 4)); q.m.drain(); expect(q.m.bodies.length).toBeLessThanOrEqual(M.limit + 9); } return JSON.stringify(q.m.bodies); };

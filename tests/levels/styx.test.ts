@@ -34,7 +34,7 @@ describe('styx', () => {
   });
 
   it('opens the road to the tower only when all three chains are cut', () => {
-    const s = new Sim(styx, 1), b = new Bot(s), up = () => s.movers.filter(m => m.solid.startsWith('rise:')).filter(m => m.c.y > -3 && m.on).length; let most = 0;
+    const s = new Sim(styx, 1), b = new Bot(s), up = () => s.movers.filter(m => m.solid.startsWith('rise:')).filter(m => m.c.y > -9 && m.on).length; let most = 0;
     while (!s.fired.has('tower') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); const cut = ['chain1', 'chain2', 'chain3'].filter(c => s.fired.has(c)).length; expect(up()).toBeLessThanOrEqual(cut); most = Math.max(most, cut); }
     expect(most).toBe(3); expect(s.deaths).toBe(0);
   });
@@ -42,6 +42,7 @@ describe('styx', () => {
   it('settles the listing ship in one plane, and leaves her stern above the mire', () => {
     const s = new Sim(styx, 1), b = new Bot(s); while (!s.fired.has('chain2') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); if (!s.fired.has('list')) continue;
       const tops = s.movers.filter(m => m.solid.startsWith('hulk:')).slice(0, 9).map(m => m.c.y + s.world.solid(m.solid)!.h.y), step = tops[1] - tops[0]; for (let i = 1; i < 9; i++) { expect(tops[i] - tops[i - 1]).toBeCloseTo(step, 6); expect(step).toBeLessThan(0.45); } }
+    for (let i = 0; i < 60 * 30; i++) s.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false });
     const top = (i: number) => { const m = s.movers.filter(m => m.solid.startsWith('hulk:'))[i]; return m.c.y + s.world.solid(m.solid)!.h.y; };
     expect(top(0)).toBeLessThan(-1); expect(top(8)).toBeGreaterThan(0.5);
   });
@@ -52,7 +53,8 @@ describe('styx', () => {
       if (s.cutscene) { stops.set(s.cutscene, moved()); s.endCutscene(); continue; } s.step(b.think());
       for (const m of hull) expect(m.c.z - m.prev.z).toBeCloseTo(hull[0].c.z - hull[0].prev.z, 9);
       // Whoever is thrown over the side is no longer carried.
-      for (const e of s.enemies) if (['e', 'e2'].includes(e.spawn.group) && !['dormant', 'dead', 'fall', 'launch'].includes(e.state)) { woken++; expect(Math.abs(e.p.z - hull[0].c.z), e.id).toBeLessThan(12); expect(Math.abs(e.p.x - hull[0].c.x)).toBeLessThan(6); }
+      for (const e of s.enemies) if (['e', 'e2'].includes(e.spawn.group) && !['dormant', 'dead', 'fall', 'launch'].includes(e.state)) { woken++; expect(Math.abs(e.p.z - hull[0].c.z), e.id).toBeLessThan(13);   // Phlegyas's stand ends 13.05 m behind her middle
+        expect(Math.abs(e.p.x - hull[0].c.x)).toBeLessThan(6); }
     }
     expect(stops.get('styx.argenti')).toBe(MID); expect(moved()).toBe(SEA); expect(woken).toBeGreaterThan(60);
   });
@@ -65,7 +67,9 @@ describe('styx', () => {
     while (!s.fired.has('aboard2') && s.time < 900) s.step(b.think());
     while (s.player.state !== 'ground') s.step(idle); s.step(idle);
     s.player.p = at(9, 2.9, -355); s.player.state = 'ground'; for (let i = 0, before = s.deaths; i < 60 * 6 && s.deaths === before; i++) { s.player.hp = 100; s.step(idle); }
-    expect(s.player.state).toBe('dead'); for (let i = 0; i < 200; i++) s.step(idle); expect(s.player.on?.id.startsWith('boat')).toBe(true);
+    expect(s.player.state).toBe('dead'); for (let i = 0; i < 200; i++) s.step(idle);
+    expect(s.fired.has('aboard2')).toBe(false); expect(hull.on || !s.fired.has('lieoff')).toBe(true);   // back at the windlass, with the boat still to catch
+    const again = new Bot(s); again.i = b.i - 2; while (!s.fired.has('quay') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(again.think()); } expect(s.fired.has('away')).toBe(true);
   });
 
   it('drowns whoever stands still in the hull', () => {
@@ -84,7 +88,26 @@ describe('styx', () => {
 
   it('cannot be ended by fighting: the gate opens only after Dante shuts his eyes', () => {
     const s = new Sim(styx, 1); for (const e of s.enemies) e.state = 'dead';
-    s.player.p = at(-84, 3, PLACE.gate.z); s.player.state = 'ground'; for (let i = 0; i < 30; i++) { if (s.cutscene) s.endCutscene(); s.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: i % 10 < 3, sense: false }); }
+    s.player.p = at(PLACE.gate.x, 3, PLACE.gate.z); s.player.state = 'ground'; for (let i = 0; i < 30; i++) { if (s.cutscene) s.endCutscene(); s.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: i % 10 < 3, sense: false }); }
     expect(s.prompt()?.id).not.toBe('exit'); expect(s.done).toBe(false);
+  });
+
+  it('gives no way round the chains: with none cut, the road is out of reach under the water', () => {
+    const s = new Sim(styx, 1), rise = s.movers.filter(m => m.solid.startsWith('rise:')); expect(rise.length).toBe(3);
+    for (const m of rise) expect(m.c.y + s.world.solid(m.solid)!.h.y).toBeLessThan(styx.killY);
+    const i = (x: number, z: number) => styx.route.findIndex(r => r.p.x === x && r.p.z === z), go = (mode: 'run' | 'climb', x: number, y: number, z: number) => ({ mode, p: { x, y, z } });
+    const route = [...styx.route.slice(0, i(51, -152) + 1), go('run', 60.5, 0.5, -160.5), go('run', 69, -0.8, -166), go('climb', 69.5, 3.4, -174), go('climb', 66, 6.6, -181), go('run', 59.2, 6.6, -183.5), go('run', 53, -1.6, -183), go('run', 45, -1.6, -181), go('run', 37, -1.6, -182), ...styx.route.slice(i(12, -181))];
+    const q = new Sim({ ...styx, route }, 1), b = new Bot(q); while (q.time < 260) { if (q.cutscene) q.endCutscene(); else q.step(b.think()); } expect(q.fired.has('tower')).toBe(false);
+  });
+
+  it('brings the last of her crew over the stern, where a death elsewhere cannot leave them hanging', () => {
+    for (const e of styx.enemies.filter(e => e.group === 'g3')) { const under = styx.solids.filter(s => Math.abs(s.c.x - e.p.x) < s.h.x && Math.abs(s.c.z - e.p.z) < s.h.z && Math.abs(s.c.y + s.h.y - e.p.y) < 0.01); expect(under.length).toBe(1); expect(styx.movers.some(m => m.solid === under[0].id)).toBe(false); }
+  });
+
+  it('catches whoever stays under the wall when it opens, and lets go of whoever runs', () => {
+    const s = new Sim(styx, 1), b = new Bot(s), idle = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
+    while (!s.fired.has('kindle') && s.time < 900) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
+    const before = s.deaths; for (let i = 0; i < 60 * 8 && s.deaths === before; i++) s.step(idle); expect(s.cause).toBe('caught'); for (let i = 0; i < 200; i++) s.step(idle); expect(s.fired.has('kindle')).toBe(false);
+    while (!s.fired.has('burn') && s.time < 900) s.step(b.think()); expect(s.deaths).toBe(before + 1);
   });
 });

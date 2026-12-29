@@ -5,6 +5,7 @@ import type { GuardianSpec } from '../sim/guardians/types.ts';
 import type { Mood, Mover, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
+import { HERE, stands } from './springs.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
  *  Solids are hidden: `violence.land` in render/props draws every one of them, merged. Their skin is for footsteps. */
@@ -138,7 +139,9 @@ const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa
 /** Fire falls where you were going to be half a second from now. Sprint and it lands behind you; walk or stand and it does not (14.28-39, 15.37-39). */
 const fire = (id: string, every: number, warn: number, radius: number, z0: number, z1: number): Strikes => ({ id, every, warn, radius, damage: 14, zone: zone(0, Y.sand - 0.2, (z0 + z1) / 2, 120, 2.4, z1 - z0) });
 
+k.solids.push(...stands('violence')); k.prop('braziers:violence', 0, 0, 0);
 export default level(k, {
+  springs: HERE.violence,
   id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
   strikes: [

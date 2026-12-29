@@ -4,7 +4,7 @@
  *  A motion is anything with `dur`, `marks` (its own contact moments, one for each hit of the move) and, if part of it may be held or stretched, `rest`.
  *  A captured clip plugs in by stating those three; nothing in the sim or here changes. Contact on screen then falls on `hit.from`, whatever the clip's own pace.
  *
- *  Names: `<who>/<move>` from moves.ts; `<who>/flinch|stagger|down|death/<side struck>`; `<who>/block|launch|fall|land|getup|getup/face|broken`;
+ *  Names: `<who>/<move>` from moves.ts; `<who>/flinch|stagger|down|death/<side struck>`; `<who>/block|launch|fall|land|getup|getup/face|broken|held|kneel|spared`;
  *  `hero/guard|guardHit|parry|parryL|parryR|hang`; `finish/<finisher>/hero|foe`. Where a set lacks a side it may fall back to `<who>/flinch/front`. */
 import type { Enemy, Player } from '../../sim/sim.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
@@ -39,7 +39,7 @@ export class HeroReader {
   private id = ''; private t = 0; private beat = 0; private turned = 9; private side: 'L' | 'R' = 'R'; private was = '';
   read(p: Player, dt: number, clash: Clash): Cue | null {
     const st = p.state, still = p.still > 0; let c: Omit<Cue, 'fresh' | 'still' | 'struck'> | null = null; const landed = this.was === 'parry' && st === 'ground' && p.edge > T.edge - 0.1;
-    if (landed) { this.turned = 0; this.beat = clash.n; } this.turned = st === 'ground' ? this.turned + dt : 9; if (this.turned < 0.05 && clash.n !== this.beat) this.side = clash.way === 'right' || clash.way === 'up' ? 'L' : 'R'; this.was = st;
+    if (landed) { this.turned = 0; this.beat = clash.n; } this.turned = st === 'ground' ? this.turned + dt : 9; if (this.turned < 0.05 && (p.met || clash.n !== this.beat)) this.side = (p.met ?? clash.way) === 'right' || (p.met ?? clash.way) === 'up' ? 'L' : 'R'; this.was = st;
     if (st === 'attack' && p.act) { const m = heroMove(p.act.id); c = { id: 'hero/' + (HERO_LIKE[p.act.id] ?? p.act.id), t: p.act.t, dur: m.dur, hits: begins(m), gather: p.act.id === 'heavy' ? Math.max(0, Math.min(1, p.act.gather / T.gather2.full)) : 0 }; }
     else if (st === 'finish' && p.fin) { const F = FINISH[p.fin.id]; c = { id: `finish/${p.fin.id}/hero`, t: p.t, dur: F.dur, hits: F.stops.map(s => s.at) }; }
     else if (st === 'hurt') { const w = p.pain, r: React = w?.react ?? 'flinch'; c = { id: `hero/${r === 'flinch' || r === 'turned' ? 'flinch' : r === 'stagger' ? 'stagger' : 'down'}/${w?.side ?? 'front'}`, t: p.t, dur: w?.dur ?? T.hurtDur, hits: NONE }; }
@@ -63,13 +63,16 @@ export class FoeReader {
     const rock = this.hit && st === 'stagger' && this.st === 'stagger' && e.pain!.react === 'stagger', again = rock || e.t > this.last + 0.05 && (st === 'recover' || st === 'stagger' || st === 'broken' || st === 'down'); if (st !== this.st || again) { if (st !== this.st) this.from = this.st; this.st = st; this.in = 0; this.tip = e.pain?.side ?? 'front'; this.span = Math.max(0.05, e.t); } this.last = e.t;
     const side: Side = e.pain?.side ?? 'front', cue = (id: string, t: number, dur: number, hits: readonly number[] = NONE): Cue => { const key = id + (e.act?.id ?? '') + (this.hit && !e.act ? '!' : ''), fresh = key !== this.id || again || this.act !== '' && !!e.act && e.act.t < 0.02; this.id = id + (e.act?.id ?? ''); this.act = e.act?.id ?? ''; return { id, t, dur, hits, fresh, still, struck: still && this.since < 0.03 }; };
     if (st === 'held' && bout && bout.foe === e.id) { this.fin = bout.id; const F = FINISH[bout.id]; return cue(`finish/${bout.id}/foe`, bout.t, F.dur, F.stops.map(s => s.at)); }
+    if (st === 'held') return cue(`${who}/held`, this.in, 1);
+    if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
+    if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
     if (st === 'dead') {
       if (this.fin) { const F = FINISH[this.fin]; return cue(`finish/${this.fin}/foe`, F.kill + e.t, F.dur + 1, F.stops.map(s => s.at)); }
-      if (this.in === 0 || !this.how) { const r = e.pain?.react, far = Math.hypot(e.push.x, e.push.z); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; }
+      if (this.in === 0 || !this.how) { const r = e.pain?.react, far = Math.hypot(e.push?.x ?? 0, e.push?.z ?? 0); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; }
       return cue(`${who}/death/${this.how}`, e.t, 3);
     }
     this.fin = null; this.how = '';
-    if (e.act) { const m = movesOf(e)[e.act.id]; return cue(`${who}/${clipOf(e.act.id)}`, e.act.t, m.dur, who === 'archer' && e.act.id === 'shot' ? [T.archer.loose] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
+    const m = e.act && movesOf(e)[e.act.id]; if (e.act && m) { return cue(`${who}/${clipOf(e.act.id)}`, e.act.t, m.dur, who === 'archer' && e.act.id === 'shot' ? [T.archer.loose] : m.casts ? m.casts.map(c => c.at) : begins(m)); }
     switch (st) {
       case 'launch': case 'fall': return cue(`${who}/${st}`, this.in, 1);
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);

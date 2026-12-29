@@ -4,6 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import level from '../../../levels/lust.ts';
 import { AXIS, MINOS } from '../../../levels/lust/plan.ts';
 import { limb, sculpt, smin } from './sculpt.ts';
+import type { Tick } from '../types.ts';
 import { rim } from './matter.ts';
 type P = [number, number, number]; type R = () => number; type N = Node<'vec3'>; type F = Node<'float'>;
 /** Shared clocks. `flow` is how far the storm has turned; `gust` is sim time, so what warns the player never drifts from the wind. */
@@ -39,6 +40,11 @@ function waiting(cell: number): BufferGeometry {
   return sculpt((x, y, z) => { let d = limb(x, y, z, [0, 0.1, 0], [0, 1.25, 0], 0.27, 0.17); d = smin(d, limb(x, y, z, [-0.17, 1.3, 0], [0.17, 1.3, 0], 0.08), 0.1); d = smin(d, limb(x, y, z, [0, 1.4, 0], [0, 1.56, -0.1], 0.07, 0.115), 0.05); for (const s of [-1, 1]) d = smin(d, limb(x, y, z, [s * 0.2, 1.28, 0], [s * 0.1, 0.95, -0.24], 0.06, 0.05), 0.06); return d - 0.02; }, [-0.5, -0.05, -0.55], [0.5, 1.85, 0.45], cell);
 }
 const ghost = (glow = 0.5) => { const m = new MeshStandardNodeMaterial({ color: 0xb0a9b8, roughness: 0.9 }); m.emissiveNode = rim(0x8f88b8, glow * 0.22, 2.2); return m; };
+/** The judged, on their way down: each follows the mover that strikes the player, head first and turning, with a shadow on whatever lies below. */
+export function flung(): Group {
+  const g = new Group(), m = ghost(1.1), movers = level.movers.filter(q => q.solid.startsWith('flung')).map((q, i) => { const o = new Mesh(shade(i % 3, 0.13, 0.02), m); o.scale.setScalar(1.25); g.add(o); return { id: q.solid, o }; });
+  const tick: Tick = (time, _dt, sim) => { for (const [i, q] of movers.entries()) { const s = sim.movers.find(x => x.solid === q.id); if (!s) continue; q.o.position.set(s.c.x, s.c.y, s.c.z); q.o.rotation.set(Math.PI / 2 + Math.sin(time * 1.7 + i) * 0.5, time * 2.6 + i * 2, 0); } }; g.userData.tick = tick; return g;
+}
 /** Many copies of one body. `place` gives each its position, heading, roll and size on the GPU. */
 function flock(base: BufferGeometry, data: Record<string, number[]>, m: MeshStandardNodeMaterial | MeshBasicNodeMaterial, place: (a: (k: string) => Node<'vec4'>) => { p: N; f: N; roll: F; size: F }): Mesh {
   const g = new InstancedBufferGeometry(); g.index = base.index; for (const k of ['position', 'normal'] as const) g.setAttribute(k, base.getAttribute(k)); let n = 0;

@@ -19,7 +19,7 @@ const D = (id: string, d: Omit<Def, 'id' | 'cloth'> & { cloth?: Maker }): (() =>
 
 // --- Dante --------------------------------------------------------------------------------
 const dante = (id: string, cut: boolean) => D(id, {
-  scale: 1.02, tip: [1.0, 0.0], build: { shoulder: 1.06, sheath: { p: [-0.185, 1.0, -0.1], d: [-0.1, -0.74, 0.66] } },
+  skin: 'hero', scale: 1.02, tip: [0.83, 0.0], build: { shoulder: 1.06, sheath: { p: [-0.185, 1.0, -0.1], d: [-0.1, -0.74, 0.66] } },
   sculpt: g => {
     const f: Flesh = { col: 0x2a0c0b, trap: WINE, girth: 1.02, muscle: 0.3, rough: 0.85 }; torso(g, f); both(i => { arm(g, i, { ...f, limb: 1.02 }, { col: 0x2b1810 }); sleeve(g, i, WINE, { to: 0.4, r0: 0.069, r1: 0.055 }); bracer(g, i, 0x26150e, 0x8a6a30); leg(g, i, { col: 0x17100f, limb: 1.02, rough: 0.9 }, { col: 0x140c09 }); boot(g, i, 0x24150e, 0x070505); });
     belt(g, 0x1d110b, 0xa07a34, 1.06); mantle(g, WINE, { len: 0.17, trim: 0xa88238, wide: 1.04 }); wreath(g, 0xb8903f); hood(g, WINE, { peak: 0.06, tail: 0.24 });
@@ -40,7 +40,7 @@ const wisps = (g: Geo) => both(i => { const t = B.thigh[i], h = B.shin[i], f = B
 interface Kind { scale: number; arm: number; fwd: number; peak: number; wide: number; len: number; sculpt: (g: Geo) => void; cape: number }
 /** Three of them, told apart at a glance: the swordsman, the thorn-crowned headsman, the bent one with the hook. */
 const umbraOf = (id: string, u: Kind) => D(id, {
-  scale: u.scale, lod: 0.78, glow: 0xff8844, tip: [1.08, 0.01], build: { arm: u.arm, headFwd: u.fwd, shoulder: u.wide },
+  skin: 'umbra', scale: u.scale, lod: 0.78, glow: 0xff8844, tip: [1.08, 0.01], build: { arm: u.arm, headFwd: u.fwd, shoulder: u.wide },
   sculpt: g => { torso(g, { col: SMOKE, rough: 1, seg: 14, girth: 0.92 }); wisps(g); both(i => { arm(g, i, { col: 0x1b181d, limb: 0.82, muscle: 0.1 }, { claw: 0.9 }); sleeve(g, i, SMOKE, { to: 0.78, r1: 0.12, fray: 0.95, rough: 1 }); }); mantle(g, 0x0d0d11, { len: u.len, wide: u.wide * 1.04, fray: 0.6 }); hood(g, 0x0c0c10, { peak: u.peak, big: 1.06, seg: 20, face: false }); u.sculpt(g); },
   cloth: k => [gown(k, { col: SMOKE, hem: 0x08080b, fray: 1.05, rough: 1 }, { y0: 1.12, y1: 0.0, r0: 0.16, r1: 0.42, cols: 12, rows: 8, b: B.spine, drag: 0.7 }), cape(k, { col: 0x0b0b0e, hem: 0x09090c, fray: 1.0, rough: 1 }, { len: u.cape, cols: 11, rows: 9, flare: 0.4, drag: 1.7 })],
 });
