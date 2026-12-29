@@ -36,6 +36,15 @@ describe('Nimrod', () => {
     const r = trial(l, 1); expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it('shows every blow he has', () => { const seen = new Set<string>(); until(g => { if (g.act) seen.add(g.act.kind + (g.act.dir === -1 ? '-back' : '')); if (g.hornState === 'slap') seen.add('slap'); if (g.ride?.swat != null) seen.add('swat'); return g.won; }); for (const k of ['slam', 'sweep', 'sweep-back', 'grab', 'gale', 'cast', 'spout', 'punch', 'slap', 'swat']) expect(seen, k).toContain(k); });
+  it('gives back the last wall cut through to whoever falls above it, as often as he falls', () => {
+    for (const [past, wall] of [[45, 30], [64, 60]]) {
+      const { s, g } = until(g => g.phase === 'babel' && (g as unknown as { best: number }).best > past);
+      for (let n = 0; n < 3; n++) {
+        const d = s.deaths; s.player.p = { x: 60, y: 10, z: 0 }; s.player.state = 'air'; for (let k = 0; k < 360 && s.deaths === d; k++) s.step(NO_INPUT); expect(s.deaths).toBe(d + 1);
+        run(s, 3.5); expect(s.deaths).toBe(d + 1); expect(s.player.state).toBe('ground'); expect(g.mine(s.player.p).y).toBeGreaterThan(RAMP[wall].p.y - 0.5);
+      }
+    }
+  });
   it('leaves nobody standing safely in the wreck of the ramp', () => { const { s, g } = until(g => g.phase === 'babel'); for (let k = 0; k < 60 * 20 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBeGreaterThan(0); expect(g.phase).toBe('babel'); });
   it('does not let the crown be a refuge', () => { const { s, g } = until(g => g.phase === 'horn'); let k = 0; for (; k < 60 * 80 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBeGreaterThan(0); run(s, 3); expect(g.phase).toBe('horn'); expect(s.player.p.y).toBeGreaterThan(30); });
   it('knocks whoever perches on an arrow off it', () => { const { s, g } = until(g => g.phase === 'heaven' && g.shafts.some(q => q.down)); let safe = 0; for (let k = 0; k < 60 * 40; k++) { const q = g.shafts.find(q => q.down); if (q && k % 60 === 0) s.player.p = { x: q.p.x, y: 9, z: q.p.z }; const hp = s.player.hp; s.step(NO_INPUT); if (s.player.hp < hp) break; safe++; } expect(safe).toBeLessThan(60 * 39); });
