@@ -1,0 +1,48 @@
+# Films what tools/films.json lists on a real graphics card (see card.yml). To ask for it, put the label "film" on a pull request.
+name: Film
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: film-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  PLAYWRIGHT: "1.63.0"
+jobs:
+  list:
+    if: ${{ github.event.label.name == 'film' }}
+    runs-on: ubuntu-latest
+    outputs:
+      films: ${{ steps.films.outputs.films }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: films
+        run: echo "films=$(jq -c . tools/films.json)" >> "$GITHUB_OUTPUT"
+  film:
+    name: ${{ matrix.film.name }}
+    needs: list
+    runs-on: macos-15
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        film: ${{ fromJSON(needs.list.outputs.films) }}
+    env:
+      NAME: ${{ matrix.film.name }}
+      LEVEL: ${{ matrix.film.level }}
+      ARGS: ${{ matrix.film.args }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: command -v ffmpeg || brew install ffmpeg
+      - run: node tools/film.mjs "$LEVEL" $ARGS --card --out "shots/film/$NAME.mp4"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "film-${{ matrix.film.name }}", path: shots/film, retention-days: 7, if-no-files-found: ignore }

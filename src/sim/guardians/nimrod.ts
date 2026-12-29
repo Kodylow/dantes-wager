@@ -14,7 +14,7 @@ export const K = {
   gale: { breathe: 1.3, blow: 2.7, push: 10, chip: 5, brace: 0.3 },
   grab: { open: 0.9, seek: 1.5, r: 2.7, speed: 9, hold: 3.2, tugs: 5, dmg: 36 },
   /** Blows it takes to open an arm: a light one counts 1, a heavy one 2. */
-  open: 6, lull: 0.55, linger: 4.5,
+  open: 8, lull: 0.55, linger: 4.5,
   /** The stump turned on him: kiln fire in a stream that swings after Dante. */
   spout: { aim: 1.1, pour: 2.6, turn: 0.62, half: 0.13, dps: 34 },
   cast: { wind: 1, air: 2.5, r: 3, dmg: 34, tall: 9 }, bait: 4.2, pinned: 9,
@@ -74,13 +74,15 @@ export class Nimrod extends Being<NimrodSpec> {
       for (let i = 0; i < RAMP.length; i += 3) { const s = RAMP[i]; out.push(this.solid(`wall${i}`, v(Math.sin(s.a) * (T.inner - 0.4), s.p.y + 3, Math.cos(s.a) * (T.inner - 0.4)), STRIDE * 1.5, 6, 0.6, s.a)); }
       const e = RAMP[RAMP.length - 1]; out.push(this.solid('crown', this.crown(), 6.5, 1.5, 6.5, e.a)); for (const k of [-1, 1]) out.push(this.solid(`merlon${k}`, this.onCrown(k * 3.4, 2.4, 0.4), 1.3, 2, 0.6, e.a));
     }
-    const a = this.act; if (a && (a.mark === 'stuck' || a.mark === 'pinned')) { const l = this.frame[a.hand], w = wristOf(l); out.push(this.solid('hand', v(l.p.x, 1, l.p.z), 2.4, 1.2, 3, l.yaw)); out.push(this.solid('wrist', v(w.x, 1.4, w.z), 1.8, 1.7, 2, l.yaw)); }
+    const a = this.act; if (a && (a.mark === 'stuck' || a.mark === 'pinned')) { const l = this.frame[a.hand], w = wristOf(l); out.push(this.solid('hand', v(l.p.x, 1.1, l.p.z), 3.8, 1.5, 3.8, l.yaw)); out.push(this.solid('wrist', v(w.x, 1.4, w.z), 2, 1.9, 2.4, l.yaw)); const e = elbowOf(this.frame, a.hand); for (const k of [0.22, 0.42]) { const q = mixV(w, e, k), top = q.y + skin(k); if (top < 7.5) out.push(this.solid(`fore${k * 100}`, v(q.x, top / 2, q.z), 1.9, top / 2, 1.9, l.yaw)); } }
     return out;
   }
   /** The unfinished top of the tower, and a point on it: `o` metres along the way he came, `y` above it, `d` out from the middle. */
   crown(): V3 { const e = RAMP[RAMP.length - 1], a = e.a + 7.6 / N.tower.r; return v(Math.sin(a) * N.tower.r, e.p.y - 1.5, Math.cos(a) * N.tower.r); }
   onCrown(o: number, y: number, d: number): V3 { const c = this.crown(), a = Math.atan2(c.x, c.z); return v(c.x + Math.cos(a) * o - Math.sin(a) * d, c.y + 1.5 + y, c.z - Math.sin(a) * o - Math.cos(a) * d); }
   private renew(h: Host) { this.solids = this.build(); h.rebuild(); }
+  /** The hand has come down where Dante's dodge left him: he is beside it, not in it. */
+  private clear(h: Host, l: Limb) { const P = this.mine(h.player.p), dx = P.x - l.p.x, dz = P.z - l.p.z, d = Math.hypot(dx, dz); if (d < 5.6 && P.y < 2.6 && h.player.state !== 'dead' && h.player.state !== 'move') { const k = d < 0.1 ? 1 : d, q = v(l.p.x + (d < 0.1 ? 0 : dx / k) * 5.7, P.y, l.p.z + (d < 0.1 ? 1 : dz / k) * 5.7), f = FLAGS.find(f => Math.abs(f.p.x - q.x) <= 5 && Math.abs(f.p.z - q.z) <= 4.5); if (f && this.flags.get(f.id)!.k < 3) { h.player.p = this.world(q); } } }
   private once(h: Host, key: string, text: string) { if (!this.told.has(key)) { this.told.add(key); h.say('hint', text); } }
 
   // --- the body follows its orders ----
@@ -132,6 +134,8 @@ export class Nimrod extends Being<NimrodSpec> {
     const w = this.world(at), P = h.player; h.cue('slam', w, r); h.crush(w, r + 0.8);
     const d = hdist(w, P.p); if (d < r && Math.abs(P.p.y - w.y) < 3) { const hp = P.hp; h.hurt(dmg, w); if (P.hp < hp && P.hp > 0) h.fling((P.p.x - w.x) / (d || 1) * 9, 6, (P.p.z - w.z) / (d || 1) * 9); }
     const f = FLAGS.find(f => Math.abs(f.p.x - at.x) <= N.court.w / 2 && Math.abs(f.p.z - at.z) <= N.court.d / 2); if (f) this.crack(h, f.id);
+    // The break runs on: the nearest whole stone cracks, and a cracked one at the edge of the blow gives way.
+    const near = FLAGS.filter(q => q !== f && hdist(q.p, at) < 13).sort((a, b) => hdist(a.p, at) - hdist(b.p, at)), whole = near.find(q => this.flags.get(q.id)!.k === 0), weak = near.find(q => this.flags.get(q.id)!.k === 1 && !KEPT.has(q.id)); if (whole) this.crack(h, whole.id); if (weak) this.crack(h, weak.id);
   }
   private crack(h: Host, id: string) { const s = this.flags.get(id)!, f = FLAGS.find(q => q.id === id)!; if (s.k === 0) { s.k = 1; h.cue('crack', this.world(f.p)); } else if (s.k === 1 && !KEPT.has(id)) { s.k = 2; s.t = 0.9; h.cue('give', this.world(f.p)); } }
   private flagsFall(h: Host) { for (const [id, s] of this.flags) if (s.k === 2 && (s.t -= DT) <= 0) { s.k = 3; h.cue('flag-falls', this.world(FLAGS.find(f => f.id === id)!.p)); this.renew(h); } }
@@ -153,7 +157,7 @@ export class Nimrod extends Being<NimrodSpec> {
       else if (!a.hit) {
         a.hit = true; l.p = v(a.at.x, 1.1, a.at.z); this.smash(h, a.at, S.r, S.dmg); if (a.more > 0) { a.more--; a.hit = false; a.t = S.aim - 0.72; h.cue('slam-tell', this.world(l.p)); return; } const i = this.phase === 'heaven' ? this.shafts.findIndex(s => s.down && hdist(s.p, a.at) < K.bait) : -1;
         if (i >= 0) { const s = this.shafts[i]; l.p = v(s.p.x, 3.2, s.p.z); a.at = { ...s.p }; a.mark = 'pinned'; a.t = 0; this.wounds.palmL = 1; h.cue('pierced', this.world(l.p)); h.addIre(12); h.say('objective', 'Climb the arrow'); } else { a.mark = 'stuck'; a.t = 0; this.once(h, 'stuck', 'His hand is down. Cut it open'); }
-        this.renew(h);
+        this.renew(h); this.clear(h, l);
       }
       return;
     }
@@ -189,11 +193,11 @@ export class Nimrod extends Being<NimrodSpec> {
   private openArm(h: Host, a: Act) {
     const S = K.slam, l = this.frame[a.hand], open = this.cuts[a.hand] >= K.open && this.phase === 'hunt', b = h.blow, stay = open ? K.linger : S.stuck;
     this.limbTo(a.hand, v(l.p.x, 1.1, l.p.z), 20, { curl: open ? 0.2 : 0.8 });
-    if (b && this.phase === 'hunt') { const q = this.mine(b.p), w = wristOf(l); if (Math.min(Math.hypot(q.x - l.p.x, q.z - l.p.z), Math.hypot(q.x - w.x, q.z - w.z)) < 4.6 && q.y < 4) { const was = this.cuts[a.hand]; this.cuts[a.hand] += b.heavy ? 2 : 1; h.cue('cut', b.p, this.cuts[a.hand] / K.open); h.addIre(3); if (was < K.open && this.cuts[a.hand] >= K.open) { a.t = 0; h.cue('opened', this.world(l.p)); h.say('hint', 'His arm is open. Get on it'); } } }
+    if (b && this.phase === 'hunt') { const q = this.mine(b.p), w = wristOf(l); if (Math.min(Math.hypot(q.x - l.p.x, q.z - l.p.z), Math.hypot(q.x - w.x, q.z - w.z)) < 6 && q.y < 4) { const was = this.cuts[a.hand]; this.cuts[a.hand] += b.heavy ? 2 : 1; h.cue('cut', b.p, this.cuts[a.hand] / K.open); h.addIre(3); if (was < K.open && this.cuts[a.hand] >= K.open) { a.t = 0; h.cue('opened', this.world(l.p)); h.say('hint', 'His arm is open. Get on it'); } } }
     if (open && this.near(h, l) && h.pressed('interact')) { this.start(h, 'flay', a.hand); return; }
     if (a.t > stay) { a.mark = null; a.t = -99; this.act = null; this.lull = K.lull; this.renew(h); }
   }
-  private near(h: Host, l: Limb) { const P = this.mine(h.player.p), w = wristOf(l); return Math.min(Math.hypot(P.x - l.p.x, P.z - l.p.z), Math.hypot(P.x - w.x, P.z - w.z)) < 5.4 && P.y < 6; }
+  private near(h: Host, l: Limb) { const P = this.mine(h.player.p), w = wristOf(l); return Math.min(Math.hypot(P.x - l.p.x, P.z - l.p.z), Math.hypot(P.x - w.x, P.z - w.z)) < 6.2 && P.y < 6; }
   /** Breath of the horn. A stone between is shelter; holding fast helps. */
   private blast(h: Host, inp: Input, to: V3, push: number, chip: number) {
     const P = h.player, m = this.world(v(N.mouth.x + this.frame.chest.x, N.mouth.y, N.mouth.z)), e = v(P.p.x, P.p.y + 1, P.p.z); if (h.world.ray(e, mixV(e, m, 0.25)) < 1 || P.state === 'dead') return;
@@ -268,14 +272,14 @@ export class Nimrod extends Being<NimrodSpec> {
     const R = this.ride!, l = this.frame[R.hand], B = RIDES[R.id][R.step], u = clamp(R.t / B.dur, 0, 1), F = this.frame, s = side(R.hand);
     if (R.id === 'flay') {
       const w = this.pt * 2.2, high = R.step === 0 ? 2 : 13 + 3 * Math.sin(w), swing = R.step === 0 ? 0 : 7 * Math.sin(w * 0.8); this.limbTo(R.hand, R.step === 4 ? v(s * 8, 2.5, 26) : v(s * 12 + swing, high, 18 + 3 * Math.cos(w)), R.step === 0 ? 2 : 4, { roll: 0.3 * Math.sin(w * 1.3), curl: 0.6 + 0.4 * Math.sin(w * 3) });
-      const a = wristOf(l), b = elbowOf(F, R.hand), k = [0.05, 0.1, 0.3, 0.55, 0.3][R.step], q = mixV(a, b, k), on = v(q.x, q.y + skin(k), q.z), p = R.step === 0 ? mixV(R.from, on, smooth(u)) : R.step === 4 ? mixV(on, v(clamp(l.p.x, -14, 14), 0.1, 31), smooth(u)) : on; if (R.step === 0 || R.step === 4) p.y += Math.sin(u * Math.PI) * 3; return { p, yaw: yawOf(b.x - a.x, b.z - a.z) };
+      const a = wristOf(l), b = elbowOf(F, R.hand), K0 = [0.05, 0.1, 0.3, 0.55, 0.3], k = lerp(K0[Math.max(0, R.step - 1)], K0[R.step], smooth(u * 2.5)), q = mixV(a, b, k), on = v(q.x, q.y + skin(k), q.z), p = R.step === 0 ? mixV(R.from, on, smooth(u)) : R.step === 4 ? mixV(on, v(clamp(l.p.x, -14, 14), 0.1, 31), smooth(u)) : on; if (R.step === 0 || R.step === 4) p.y += Math.sin(u * Math.PI) * 3; return { p, yaw: yawOf(b.x - a.x, b.z - a.z) };
     }
     if (R.id === 'pierce') {
       const w = wristOf(l), e = elbowOf(F, 'L'), sh = shoulderOf(F, 'L'); if (R.step >= 2) this.limbTo('L', v(15 + 4 * Math.sin(this.pt * 3), 9 + 3 * Math.sin(this.pt * 4), 22), 3, { curl: 0.7 }); else this.limbTo('L', v(l.p.x, 4, l.p.z), 6, { curl: 0.2 });
       const top = v(l.p.x, l.p.y + K.cast.tall * 0.55, l.p.z), arm = u < 0.5 ? mixV(w, e, u * 2) : mixV(e, sh, u * 2 - 1), p = R.step === 0 ? mixV(R.from, top, smooth(u)) : R.step === 1 ? mixV(top, v(w.x, w.y + 1.76, w.z), smooth(u)) : R.step === 2 ? v(arm.x, arm.y + skin(u * 2), arm.z) : v(sh.x - 1.5, sh.y + 4.28, sh.z + 0.6); return { p, yaw: yawOf(sh.x - w.x, sh.z - w.z) };
     }
     const T = N.strap, c = F.chest, q = (a: V3) => { const C = Math.cos(c.yaw), S = Math.sin(c.yaw); return v(a.x * C + a.z * S + c.x, a.y + c.y, -a.x * S + a.z * C + c.z); };
-    if (R.id === 'strap') { const on = [T.to, T.to, mixV(T.to, T.over, 0.6), T.over][R.step], p = q(on); p.z += 0.6; if (R.step === 0) { const m = mixV(R.from, p, smooth(u)); m.y += Math.sin(u * Math.PI) * 4; return { p: m, yaw: yawOf(p.x - R.from.x, p.z - R.from.z) }; } return { p, yaw: c.yaw }; }
+    if (R.id === 'strap') { const on = [T.to, T.to, mixV(T.to, T.over, 0.6), T.over][R.step], p = q(v(on.x, on.y, on.z + 0.6)); if (R.step === 0) { const m = mixV(R.from, p, smooth(u)); m.y += Math.sin(u * Math.PI) * 4; return { p: m, yaw: yawOf(p.x - R.from.x, p.z - R.from.z) }; } return { p, yaw: c.yaw }; }
     const m = q(N.mouth), bell = v(m.x + 3.4, m.y - 1.5, m.z + 6), away = v(3, 0.05, 36);
     this.limbTo('L', v(9, 22 - 14 * this.ruin, 12), 6, { pitch: 1.3, curl: 0.1 }); this.limbTo('R', v(-9, 21 - 14 * this.ruin, 12), 6, { pitch: 1.3, curl: 0.1 });
     if (R.step === 0) { const a = lerp(-1.5, 0.6, smooth(u)), p = q(v(Math.sin(a) * 9, 13 - Math.cos(a) * 5, 11)); return { p: mixV(q(T.over), p, Math.min(1, u * 5)), yaw: c.yaw }; }
@@ -326,7 +330,7 @@ export class Nimrod extends Being<NimrodSpec> {
       const busy = a && (a.kind === 'sweep' && a.t > 0.6 || a.kind === 'slam' && !a.mark && a.t > 0.55 || a.kind === 'grab' || a.kind === 'gale' && a.t > 0.8 || a.mark === 'pinned'); if (!busy && h.pressing) return null;
       const s = this.shafts.find(s => !s.down && s.t > s.land - 1.15 + late && hdist(s.p, P) < K.cast.r + 1.2); if (s) return run(away(s.p));
       if (a?.kind === 'slam') {
-        if (a.mark === 'stuck' && this.phase === 'hunt') { const l = this.frame[a.hand], d = hdist(P, l.p); if (this.cuts[a.hand] >= K.open) { if (this.near(h, l)) { inp.interact = n % 20 < 3; return d > 4.4 ? Object.assign(run(l.p, false), { interact: inp.interact }) : inp; } return run(l.p); } if (d > 3.9) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
+        if (a.mark === 'stuck' && this.phase === 'hunt') { const l = this.frame[a.hand], d = hdist(P, l.p); if (this.cuts[a.hand] >= K.open) { if (this.near(h, l)) { inp.interact = n % 20 < 3; return d > 5 ? Object.assign(run(l.p, false), { interact: inp.interact }) : inp; } return run(l.p); } if (d > 5) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
         if (a.mark === 'pinned') { inp.interact = n % 20 < 3; return this.near(h, this.frame.L) ? inp : run(a.at); }
         if (!a.mark && a.t < K.slam.aim + K.slam.fall + 0.05) { if (this.phase === 'heaven') { const t = this.shafts.filter(s => s.down).sort((x, y) => hdist(x.p, P) - hdist(y.p, P))[0]; if (t && a.t < K.slam.aim - 0.28 + late) return hdist(t.p, P) > 2.4 ? run(t.p) : inp; } if (a.t > K.slam.aim - 0.3 + late || this.phase === 'hunt' && a.t > 0.5 + late) { if (hdist(a.at, P) < K.slam.r + 1.5) { run(away(a.at)); inp.dodge = a.t > K.slam.aim + 0.02 + late * 0.3 && n % 4 < 2; return inp; } } return inp; }
         return inp;

@@ -1,4 +1,4 @@
-import { PerspectiveCamera, type Quaternion, Vector3 } from 'three/webgpu';
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { Enemy, Sim } from '../sim/sim.ts';
 import { HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.ts';
 import type { SimEvent, Solid, V3 } from '../sim/types.ts';
@@ -31,6 +31,8 @@ const C = {
   /** Height of the body's middle: what the picture turns about when a guardian rolls it. */
   hub: 0.95,
 };
+/** What shakes the ground itself, for whoever draws a thing heavy enough. `kicks` are blows: how hard, and which way in the world. `hum` is a lasting tremor, 0 to 1, set anew every frame by its owner. */
+export const QUAKE: { kicks: { k: number; dir: V3 | null }[]; hum: number } = { kicks: [], hum: 0 };
 const OPTIONS_KEY = 'inferno.camera';
 export interface CameraOptions { /** No shake, sway, speed zoom or landing dip, and gentler dives. */ reducedMotion: boolean; /** Vertical field of view in degrees. */ fov: number; /** 0 to 1. */ shake: number; /** Swing behind the player when they stop steering the camera. */ autoAlign: boolean }
 export function cameraOptions(raw: unknown, reduced = false): CameraOptions {
@@ -172,7 +174,7 @@ export class Rail {
   snap(p: V3, yaw: number) { this.yaw = yaw; this.pitch = C.pitch; this.last.set(p.x, p.y, p.z); this.len.set(C.run.dist); this.fresh = true; this.idle = 9; this.home = null; }
 
   follow(sim: Sim, p: V3, dt: number) {
-    const P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera ?? this.view(sim), rolling = hint?.roll !== undefined;
+    const real = Math.min(dt, 0.1), P = sim.player, st = P.state, calm = this.opts.reducedMotion, hint = sim.guardians.camera ?? this.view(sim), rolling = hint?.roll !== undefined;
     // While the picture rolls, a jump is the change of place at the bottom of the turn: face the new wall, level, so that this picture is the last one turned over.
     if (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) > 4) { this.fresh = true; if (rolling) { this.yaw = P.yaw; this.pitch = 0; this.yawV = this.pitchV = 0; } }
     if (this.fresh) dt = 0; dt = Math.min(dt, 0.1); this.time += dt; this.idle += dt; this.probe.gather(sim, p, dt, Math.max(hint?.dist ?? 0, this.want.x));
@@ -267,9 +269,37 @@ export class Rail {
     this.cam.position.set(at.x + d.x * l, at.y + d.y * l, at.z + d.z * l); if (grip < 0.01 && want < 9) this.absorb(at, dt); else this.was.length = 0;
     this.fade = smooth((1.25 - Math.hypot(this.cam.position.x - p.x, this.cam.position.y - p.y - C.head, this.cam.position.z - p.z)) / 0.75);
     // Squeezed up against the player the lens rides over the shoulder: it never aims so high that the body leaves the picture.
-    const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * smooth((2.2 - l) / 0.6) * hold;
-    this.shakeAndAim(sim, p, aim, dt, fov, fall, calm ? 0 : hint?.roll ?? 0); this.arrive(p, dt);
+    const eye = this.cam.position, ahead = (eye.x - p.x) * syw + (eye.z - p.z) * cyw, below = Math.atan2(eye.y - p.y - 1.1, Math.max(0.1, ahead)), over = Math.max(0, vp + below - this.cam.fov * Math.PI / 360 * 0.88), aim = vp - over * Math.max(smooth((2.2 - l) / 0.6), hint?.look && hint.dist !== undefined && !climbing && !diving ? 1 : 0) * hold;
+    this.shakeAndAim(sim, p, aim, dt, fov, fall, calm ? 0 : hint?.roll ?? 0); this.arrive(p, dt); this.staged(sim, p, hint?.shot ?? null, real);
     this.fresh = false;
+  }
+
+  /** The staged shot in progress. `k`: how far it has the picture. `eo` and `ao`: what is left of the last jump of the lens and of what it looks at, dying away, so that two shots without a cut between them are one move. */
+  private take = { k: 0, live: false, cut: undefined as number | undefined, eye: new Vector3(), at: new Vector3(), fov: 50, eo: [new Spring(), new Spring(), new Spring()], ao: [new Spring(), new Spring(), new Spring()], q: new Quaternion(), q2: new Quaternion(), e: new Vector3(), a: new Vector3(), ve: new Vector3(), va: new Vector3(), home: new Vector3() };
+  private tremor = { x: 0, y: 0, z: 0 };
+  /** A shot asked for by a guardian takes the picture from the play camera, which goes on working underneath, and gives it back. */
+  private staged(sim: Sim, p: V3, s: NonNullable<CameraHint['shot']> | null, dt: number) {
+    const F = this.take, cam = this.cam; if (!s && F.k <= 0) { F.live = false; return; }
+    if (s) {
+      // Dante is drawn between two ticks and the shot is given at the last of them: what follows him closely takes the same step back.
+      const P = sim.player.p, w = clamp(1 - (Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z) - 12) / 25, 0, 1), dx = (p.x - P.x) * w, dy = (p.y - P.y) * w, dz = (p.z - P.z) * w; F.e.set(s.eye.x + dx, s.eye.y + dy, s.eye.z + dz); F.a.set(s.at.x + dx, s.at.y + dy, s.at.z + dz);
+      const cut = F.live && s.cut !== F.cut, first = !F.live || cut; if (this.fresh && !F.live || cut) F.k = 1; F.cut = s.cut;
+      const near = lerp(300, Math.hypot(s.eye.x - P.x, s.eye.y - P.y, s.eye.z - P.z), w * w); this.join(F.e, F.eye, F.ve, F.eo, first, dt, 0.4 * near); this.join(F.a, F.at, F.va, F.ao, first, dt, 0.12 * near); F.fov = first ? s.fov : F.fov + (s.fov - F.fov) * (1 - Math.exp(-dt * 6)); F.live = true; F.k = Math.min(1, F.k + dt / 0.35);
+      // The play camera comes round behind it, so that giving back is a step and not a spin, and the stick means what the eye sees.
+      if (F.k >= 1) { const fx = F.at.x - F.eye.x, fz = F.at.z - F.eye.z, d = angDiff(yawOf(fx, fz), this.yaw); this.yaw += d; this.turned += d; this.yawV = this.pitchV = 0; this.pitch = clamp(Math.atan2(F.at.y - F.eye.y, Math.hypot(fx, fz)) * 0.5, -0.4, 0.3); this.idle = 9; }
+    } else { F.k = this.fresh ? 0 : Math.max(0, F.k - dt / 0.7); if (F.k <= 0) { F.live = false; return; } }
+    const k = smooth(F.k), T = this.tremor, was = cam.fov; F.home.copy(cam.position); F.q.copy(cam.quaternion); F.e.set(F.eye.x + F.eo[0].x, F.eye.y + F.eo[1].x, F.eye.z + F.eo[2].x); F.a.set(F.at.x + F.ao[0].x, F.at.y + F.ao[1].x, F.at.z + F.ao[2].x);
+    cam.position.copy(F.e); cam.lookAt(F.a); cam.rotateY(T.y); cam.rotateX(T.x); cam.rotateZ(T.z); F.q2.copy(cam.quaternion); this.lens(F.fov); cam.position.lerpVectors(F.home, F.e, k); cam.quaternion.copy(F.q).slerp(F.q2, k); cam.fov = lerp(was, cam.fov, k); cam.updateProjectionMatrix();
+    this.fade = Math.max(this.fade * (1 - k), smooth((0.95 - Math.hypot(cam.position.x - p.x, cam.position.y - p.y - C.head, cam.position.z - p.z)) / 0.3)); this.was.length = 0;
+  }
+  /** Carries a point on from where it was. Further off than its own motion explains, and it is another shot: the difference is kept and let go of slowly. */
+  private join(now: Vector3, was: Vector3, v: Vector3, o: Spring[], first: boolean, dt: number, most: number) {
+    const dx = now.x - was.x, dy = now.y - was.y, dz = now.z - was.z;
+    if (first) { for (const s of o) s.set(0); v.set(0, 0, 0); }
+    else if (dt > 0) { const ex = dx - v.x * dt, ey = dy - v.y * dt, ez = dz - v.z * dt; if (Math.hypot(ex, ey, ez) > 0.3 + 14 * dt + Math.hypot(v.x, v.y, v.z) * Math.min(dt, 0.05)) { o[0].x -= ex; o[1].x -= ey; o[2].x -= ez; } else v.set(dx / dt, dy / dt, dz / dt); for (const s of o) s.to(0, 0.42, dt);
+      // It may trail a man who is flung, but never lose him.
+      const l = Math.hypot(o[0].x, o[1].x, o[2].x); if (l > most) for (const s of o) s.x *= most / l; }
+    was.copy(now);
   }
 
   /** A sudden change of speed, whatever caused it, is taken up by a little give in the boom and let out again: the lens has weight. It gives only where there is room. */
@@ -314,7 +344,7 @@ export class Rail {
     // A thing worth looking at, but never one behind the view: that would whip the player round.
     if (hint?.look && this.opts.autoAlign && this.idle > 0.4) {
       const dx = hint.look.x - p.x, dz = hint.look.z - p.z, d = Math.hypot(dx, dz), off = angDiff(yawOf(dx, dz), this.yaw);
-      if (d > 1.5 && Math.abs(off) < 1.9) { this.turnTo(off, clamp(Math.atan2(hint.look.y - p.y - C.height, d + this.len.x) * 0.7, -0.5, 0.45) - this.pitch, 1, 1, dt); return; }
+      if (d > 1.5 && Math.abs(off) < 1.9) { /* With its back to a wall it looks past the thing rather than from inside the hero's head. */ this.turnTo(off + this.avoid.x * 1.3, clamp(Math.atan2(hint.look.y - p.y - C.height, d + this.len.x) * 0.7, -0.5, 0.45) - this.pitch, 1, 1, dt); return; }
     }
     if (!this.opts.autoAlign && fight === null) { this.yawV = this.pitchV = 0; return; }
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
@@ -373,12 +403,14 @@ export class Rail {
   /** Shake turns the camera and never moves it, so it cannot push the lens through a wall. */
   private shakeAndAim(sim: Sim, p: V3, vp: number, dt: number, fov: number, fall: number, roll: number) {
     const amount = this.opts.reducedMotion ? 0 : this.opts.shake, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    if (QUAKE.kicks.length) { this.kicks.push(...QUAKE.kicks); QUAKE.kicks.length = 0; }
     for (const k of this.kicks) {
       const v = k.dir ?? this.blow(sim, p), l = Math.hypot(v.x, v.y, v.z) || 1, right = (v.x * c - v.z * s) / l, ahead = (-v.x * s - v.z * c) / l, up = v.y / l;
       this.trauma = Math.min(1, this.trauma + Math.max(0, k.k - 0.22) * 0.9); this.punch.zoom.hit(-Math.max(0, k.k - 0.3) * 90); this.punch.x.hit(-right * k.k * 0.95); this.punch.y.hit((up * 1.1 - ahead * 0.45) * k.k); this.punch.r.hit(-right * k.k * 0.8);
     }
-    this.kicks.length = 0; this.trauma = Math.max(0, this.trauma - dt * 2.4);
+    this.kicks.length = 0; this.trauma = Math.max(QUAKE.hum, this.trauma - dt * 2.4);
     const t = this.time, n = this.trauma * this.trauma * 0.016 + fall * 0.004, px = this.punch.x.step(dt, 24, 0.42), py = this.punch.y.step(dt, 24, 0.42), pr = this.punch.r.step(dt, 20, 0.4);
+    this.tremor.x = (py + sway(t * 26, 1) * n) * amount; this.tremor.y = (px + sway(t * 26, 2) * n) * amount; this.tremor.z = (pr + sway(t * 23, 3) * n * 1.3) * amount;
     this.cam.rotation.set(vp + (py + sway(t * 26, 1) * n) * amount, this.yaw + (px + sway(t * 26, 2) * n) * amount, (pr + sway(t * 23, 3) * n * 1.3 - clamp(this.yawV, -1.5, 1.5) * -0.008) * amount + roll, 'YXZ');
     this.lens(fov + this.punch.zoom.step(dt, 22, 0.55) * amount);
   }

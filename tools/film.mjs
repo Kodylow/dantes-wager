@@ -1,9 +1,9 @@
-/** node tools/film.mjs [level] [--secs 20] [--from 0] [--who expert|novice] [--seed 1] [--w 640] [--fps 30] [--port 5461] [--out shots/film.mp4]
+/** node tools/film.mjs [level] [--secs 20] [--from 0] [--who expert|novice] [--seed 1] [--w 640] [--fps 30] [--port 5461] [--card] [--webgpu] [--out shots/film.mp4]
  *  Films the bot playing a level, or a fight in `gym`, `arena` or `proving`, through the real game: every frame is drawn, however slowly, and played back at full speed.
  *  This is how motion is judged where there is no graphics card. Needs ffmpeg. Also writes a contact sheet beside the film, two frames a second. */
 import { mkdirSync } from 'node:fs'; import { dirname } from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, level = a[0] && !a[0].startsWith('--') ? a[0] : 'arena', out = opt('out', 'shots/film.mp4'), fps = +opt('fps', 30), n = Math.round(+opt('secs', 20) * fps); mkdirSync(dirname(out), { recursive: true });
-const { page, errors, load, close } = await openGame({ port: +opt('port', 5461), width: +opt('w', 640) });
+const { page, errors, load, close } = await openGame({ port: +opt('port', 5461), width: +opt('w', 640), card: a.includes('--card'), webgpu: a.includes('--webgpu') });
 if (await load(level)) {
   await page.evaluate(async ([from, who, seed]) => {
     const g = window.__g, { Bot, EXPERT, NOVICE } = await import('/src/bot/bot.ts'), s = g.sim; g.paused = true; const bot = new Bot(s, who === 'novice' ? NOVICE : EXPERT, seed); g.bot = bot;
