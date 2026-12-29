@@ -80,6 +80,14 @@
     "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
   },
   {
+    "file": "places/elements/mud.webp",
+    "title": "Brown Mud 03",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/brown_mud_03",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 768 px; slope, light and dark, and height packed into one WebP by tools/places/mud.py"
+  },
+  {
     "file": "skins/masonry-*.webp",
     "title": "Rock Boulder Dry",
     "author": "Dimitrios Savva, Rico Cilliers",

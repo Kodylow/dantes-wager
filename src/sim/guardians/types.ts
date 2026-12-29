@@ -2,6 +2,7 @@
 import type { Input, Level, Solid, V3, Zone } from '../types.ts';
 import type { Player } from '../sim.ts';
 import type { World } from '../world.ts';
+import type { Matter } from '../elements/matter.ts';
 
 interface Base {
   /** Also the prefix of every flag this guardian raises: `<id>.awake`, `<id>.won` and its beats. */
@@ -68,6 +69,7 @@ export interface GuardianEvent { id: string; kind: GuardianKind; what: string; p
 
 /** All that a guardian may do to the world. Everything goes through here, so the sim can change underneath. */
 export interface Host {
+  /** Loose elements: `offer`, `withdraw`, `blocks`, `crush`, `targets`, `struck`, `blow`. */ readonly matter: Matter;
   readonly level: Level; readonly world: World; readonly player: Player; readonly time: number;
   /** Where the player will respawn. A new object each time a checkpoint is taken. */
   readonly checkpoint: V3;

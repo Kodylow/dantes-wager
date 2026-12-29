@@ -40,7 +40,7 @@ export class Guardians implements Host {
     if (this.all.length) this.rebuild();
   }
   // --- Host -----------------------------------------------------------------
-  get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; } get checkpoint() { return this.sim.checkpoint; }
+  get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get matter() { return this.sim.matter; } get player() { return this.sim.player; } get time() { return this.sim.time; } get checkpoint() { return this.sim.checkpoint; }
   rand() { return this.r(); }
   get pressing() { const p = this.player.p; return this.sim.enemies.some(e => (e.state === 'windup' || e.state === 'strike' || e.state === 'chase' && hdist(e.p, p) < 2.6) && hdist(e.p, p) < 4.5 && Math.abs(e.p.y - p.y) < 2.5); }
   get untouchable() { return this.sim.untouchable; }

@@ -12,20 +12,22 @@ export interface Spring {
   /** A brazier or a heap has a middle and a radius of about a metre; a pool or a frozen lake has a zone whose top is its surface. */ p?: V3; zone?: Zone;
   /** What it holds when full. Default 3. It fills again by itself, over about ten seconds; a brazier that has been put out does not. */ full?: number;
   /** A brazier that begins cold and dead. */ out?: boolean;
+  /** Gives what it holds and no more. */ once?: boolean; /** Whoever offers it draws it. */ unseen?: boolean;
   /** Throws a piece at whoever comes within `reach`. */ hurls?: { every: number; mass: number; speed: number; reach: number };
 }
 export interface Body {
   id: number; kind: Kind; /** 0 to 3. */ m: number; p: V3; v: V3;
   /** `lying`: fire on the ground, a puddle, a block at rest, a cloud. */ at: 'held' | 'loose' | 'lying';
   /** Whose hand it is in or last left. */ by: string | null; /** Seconds since it last changed `at`. */ t: number;
-  /** Ice spread thin: a frozen floor, or a floe when `solid` is set. */ flat: boolean; /** The solid it stands as. */ solid?: string; yaw: number;
+  /** Ice spread thin: a frozen floor, or a floe when `solid` is set. Earth that is flat is mud. */ flat: boolean; /** The solid it stands as. */ solid?: string; yaw: number;
 }
 export interface Mark { id: string; p: V3; r: number; h: number; safe?: boolean }
 /** `hit`: a piece reached a body. `lingers`: it lies there and touches again and again. `react`: `a` met `b`. */
 export type MatterEvent =
   | { t: 'hit'; target: string; kind: Kind; mass: number; speed: number; dir: V3; by: string | null; lingers: boolean; body: number; p: V3 }
   | { t: 'react'; a: Kind | 'wind'; b: Kind; size: number; p: V3 } | { t: 'land' | 'burst' | 'caught' | 'thrown'; kind: Kind; mass: number; p: V3; v: V3 }
-  | { t: 'gust'; p: V3; yaw: number; strength: number } | { t: 'kindled' | 'quenched'; id: string; p: V3 };
+  | { t: 'gust'; p: V3; yaw: number; strength: number } | { t: 'kindled' | 'quenched'; id: string; p: V3 }
+  /** Mud has set hard, in fire or in frost: whoever stood in it is held by the feet. */ | { t: 'set'; by: Kind; p: V3; r: number };
 /** What could be taken. */
 export interface Offer { from: 'body' | 'spring' | 'ground' | 'stream'; id: number | string; kind: Kind; amount: number; p: V3; /** It is in the air and coming. */ flying: boolean }
 
@@ -33,21 +35,37 @@ export const M = {
   most: 3, least: 0.12, limit: 56, fall: { fire: 5, water: 12, ice: 13, earth: 17, steam: -0.5 } as Record<Kind, number>,
   /** How readily a wind carries it. */ sail: { fire: 0.7, water: 0.3, ice: 0.25, earth: 0.05, steam: 1 } as Record<Kind, number>,
   /** Share of its mass lost each second where it lies. */ waste: { fire: 0.11, water: 0.12, ice: 0.012, earth: 0, steam: 0.3 } as Record<Kind, number>,
+  /** Mud: how much of the water it takes for a stone to go soft, how far it spreads, what it loses a second, and what it leaves of a man's pace. */ mud: { needs: 0.4, wide: 1.5, waste: 0.02, foe: 0.42, hero: 0.68 },
   hand: { up: 1.35, side: 0.38, fore: 0.35 }, cone: 0.35, catches: 2.4, shard: 0.22, breaks: 7, gust: { len: 8, wide: 0.6, feeds: 1.3 }, beat: 0.4, refill: 0.3,
 } as const;
 /** How big it looks and is: a ball in the air or the hand. */
 export const girth = (m: number) => 0.27 * Math.cbrt(Math.max(m, 0.02)) * 1.15;
 /** How far it covers when it lies. */
-export const spread = (b: { kind: Kind; m: number; flat: boolean }) => b.kind === 'fire' ? 0.65 * Math.sqrt(b.m) : b.kind === 'water' || b.flat ? 1.05 * Math.sqrt(b.m) : b.kind === 'steam' ? 1.5 * Math.sqrt(b.m) : 0.42 * Math.cbrt(b.m);
+export const spread = (b: { kind: Kind; m: number; flat: boolean }) => b.kind === 'fire' ? 0.65 * Math.sqrt(b.m) : b.kind === 'earth' && b.flat ? M.mud.wide * Math.sqrt(b.m) : b.kind === 'water' || b.flat ? 1.05 * Math.sqrt(b.m) : b.kind === 'steam' ? 1.5 * Math.sqrt(b.m) : 0.42 * Math.cbrt(b.m);
 
 interface Host { world: World; ground: Ground; marks(): readonly Mark[]; /** Is it freezing there? */ cold(p: V3): boolean; windAt(p: V3): V3 }
-interface Well { s: Spring; m: number; lit: boolean; next: number }
+interface Well { s: Spring; m: number; lit: boolean; next: number; /** Offered during a fight, and not part of the place. */ guest?: boolean }
 
 export class Matter {
   bodies: Body[] = []; readonly wells: Well[]; private next = 1; private events: MatterEvent[] = []; private touched = new Map<string, number>(); private now = 0; private host: Host; private seed: number; private rand: () => number;
   /** Where each hand is drawing from: for the picture. Old once `at` is behind `clock`. */ readonly flow = new Map<string, { at: number; kind: Kind; p: V3 }>(); get clock() { return this.now; }
   /** Water that runs. */ readonly courses: Course[]; private damless = '';
   constructor(host: Host, springs: readonly Spring[] = [], seed = 1, water: readonly Brook[] = []) { this.host = host; this.courses = water.map(w => new Course(w, host.world)); this.seed = seed; this.rand = rng(seed * 311 + 5); this.wells = springs.map(s => ({ s, m: s.out ? 0 : s.full ?? 3, lit: !s.out, next: s.hurls?.every ?? 0 })); }
+
+  // ---- for whoever fights here: a guardian may add to what the place offers ----
+  /** Something more to take, from now until it is withdrawn, used up (`once`) or the fight begins again. */
+  offer(s: Spring) { this.withdraw(s.id); this.wells.push({ s, m: s.full ?? 3, lit: true, next: s.hurls?.every ?? 0, guest: true }); }
+  withdraw(id: string) { const i = this.wells.findIndex(w => w.guest && w.s.id === id); if (i >= 0) this.wells.splice(i, 1); }
+  /** What an offer still holds; 0 when it is gone. */
+  left(id: string) { return this.wells.find(w => w.s.id === id)?.m ?? 0; }
+  /** Stones and ice that stand: they stop a ray as walls do. */
+  get blocks(): readonly { id: number; kind: Kind; m: number; p: V3; r: number; top: number }[] { return this.bodies.filter(b => b.solid && !b.flat && b.at === 'lying').map(b => ({ id: b.id, kind: b.kind, m: b.m, p: b.p, r: spread(b) * 0.9, top: this.top(b) })); }
+  /** One of them breaks: ice flies in splinters, stone falls apart. */
+  crush(id: number, by: string | null = null, yaw?: number) { const b = this.bodies.find(q => q.id === id && q.at === 'lying'); if (!b) return; if (b.kind === 'ice') this.shatter(b, by, yaw); else { this.tell({ t: 'burst', kind: b.kind, mass: b.m, p: { ...b.p }, v: v(0, 3, 0) }); this.drop(b); } }
+  /** Places that can be struck besides bodies. Whoever sets them reads `struck` in the same tick; nothing else is done about it. */ targets: Mark[] = [];
+  struck: { target: string; kind: Kind; mass: number; speed: number; p: V3; by: string | null }[] = [];
+  /** A wind of his own over everything within a zone: metres a second gained each second. Call it every tick it blows. */
+  blow(z: Zone, dir: V3, strength: number) { for (const b of this.bodies) if (b.at === 'loose' && Math.abs(b.p.x - z.c.x) < z.h.x && Math.abs(b.p.y - z.c.y) < z.h.y && Math.abs(b.p.z - z.c.z) < z.h.z) { const k = strength * M.sail[b.kind] * DT; b.v.x += dir.x * k; b.v.y += dir.y * k; b.v.z += dir.z * k; } }
 
   // ---- calls ----
   held(by: string): Body | null { return this.bodies.find(b => b.at === 'held' && b.by === by) ?? null; }
@@ -59,7 +77,7 @@ export class Matter {
   reach(p: V3, yaw: number, reach: number, only?: Kind, by?: string): Offer[] {
     const f = fwd(yaw), out: (Offer & { k: number })[] = [], look = (q: V3, r: number) => { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), c = d < 0.8 ? 1 : (dx * f.x + dz * f.z) / d; return d - r > reach || Math.abs(q.y - p.y) > 3 || c < M.cone ? -1 : Math.max(0, d - r) + (1 - c) * 2; };
     const add = (o: Offer, k: number) => { if (k >= 0 && (!only || o.kind === only)) out.push({ ...o, k }); };
-    for (const b of this.bodies) if (b.at !== 'held' && b.kind !== 'steam' && b.m > 0.05) {
+    for (const b of this.bodies) if (b.at !== 'held' && b.kind !== 'steam' && b.m > 0.05 && !(b.kind === 'earth' && b.flat)) {
       const flying = b.at === 'loose'; if (flying && b.by === by && b.t < 0.5) continue; if (flying && hdist(b.p, p) > M.catches) continue; add({ from: 'body', id: b.id, kind: b.kind, amount: b.m, p: { ...b.p }, flying }, flying && b.by !== by ? 0 : look(b.p, spread(b)) + 0.2);
     }
     for (const w of this.wells) if (w.m > 0.05) { const q = this.mouth(w.s, p, f, reach); add({ from: 'spring', id: w.s.id, kind: w.s.kind, amount: w.m, p: q, flying: false }, look(q, w.s.p ? 0.8 : 0) + (w.s.zone ? 0.6 : 0)); }
@@ -87,8 +105,8 @@ export class Matter {
     const h = this.held(by); if (!h) return []; this.drop(h); const out: Body[] = [];
     for (let i = 0; i < n; i++) { const f = fwd(yaw + (n > 1 ? i / (n - 1) - 0.5 : 0) * arc), b = this.spawn(h.kind, h.m / n, v(h.p.x + f.x * 0.3, h.p.y, h.p.z + f.z * 0.3), v(f.x * speed, up, f.z * speed), by); out.push(b); } this.tell({ t: 'thrown', kind: h.kind, mass: h.m, p: { ...h.p }, v: v() }); return out;
   }
-  /** Puts it down at `p`: a stone stands there, water is poured, fire lies burning. */
-  set(by: string, p: V3): Body | null { const h = this.held(by); if (!h) return null; const y = this.host.world.ground(p.x, p.z, p.y + 0.6)?.y ?? p.y; h.p = v(p.x, y + 0.02, p.z); h.v = v(); h.at = 'loose'; h.t = 0; this.land(h, y); return h; }
+  /** Puts it down at `p`: a stone or a block of ice stands there, water is poured, fire lies burning. */
+  set(by: string, p: V3): Body | null { const h = this.held(by); if (!h) return null; const y = this.host.world.ground(p.x, p.z, p.y + 0.6)?.y ?? p.y; h.p = v(p.x, y + 0.02, p.z); h.v = v(); h.at = 'loose'; h.t = 0; this.land(h, y); if (h.kind === 'ice' && !h.solid && this.bodies.includes(h)) this.stand(h); return h; }
   /** The velocity that carries a piece from `a` to `b` at about `speed`. */
   aim(kind: Kind, a: V3, b: V3, speed: number): V3 { const d = Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z)), t = d / speed; return v((b.x - a.x) / t, (b.y - a.y) / t + M.fall[kind] * t / 2, (b.z - a.z) / t); }
   /** A push of air from `p`. It feeds fire and carries it on, turns back what is thrown, clears steam and drives burning grass. */
@@ -109,16 +127,18 @@ export class Matter {
   /** Can it be seen through? 0 clear, 1 hidden. */
   veil(p: V3) { let k = 0; for (const b of this.bodies) if (b.kind === 'steam') k = Math.max(k, clamp((spread(b) - hdist(b.p, p)) * 1.5, 0, 1) * Math.min(1, b.m)); return k; }
   /** Is there thin ice underfoot? */
-  slick(p: V3) { return this.bodies.some(b => b.flat && b.at === 'lying' && Math.abs(b.p.y - p.y) < 0.4 && hdist(b.p, p) < spread(b)); }
+  slick(p: V3) { return this.bodies.some(b => b.kind === 'ice' && b.flat && b.at === 'lying' && Math.abs(b.p.y - p.y) < 0.4 && hdist(b.p, p) < spread(b)); }
+  /** Is there mud underfoot? */
+  mud(p: V3) { return this.bodies.some(b => b.kind === 'earth' && b.flat && Math.abs(b.p.y - p.y) < 0.4 && hdist(b.p, p) < spread(b)); }
   drain() { const e = this.events; this.events = []; return e; }
-  save() { return { wells: this.wells.map(w => ({ m: w.m, lit: w.lit })), water: this.courses.map(c => c.save()) }; }
-  load(s: ReturnType<Matter['save']>) { for (const b of [...this.bodies]) this.drop(b); s.water.forEach((x, i) => { this.courses[i].load(x); this.courses[i].dam([]); }); this.damless = ''; s.wells.forEach((x, i) => { const w = this.wells[i]; w.m = x.m; w.lit = x.lit; w.next = w.s.hurls?.every ?? 0; }); this.events = []; this.touched.clear(); this.rand = rng(this.seed * 311 + 5); }
+  save() { return { wells: this.wells.filter(w => !w.guest).map(w => ({ m: w.m, lit: w.lit })), water: this.courses.map(c => c.save()) }; }
+  load(s: ReturnType<Matter['save']>) { for (const b of [...this.bodies]) this.drop(b); for (let i = this.wells.length; i--;) if (this.wells[i].guest) this.wells.splice(i, 1); this.targets = []; this.struck = []; s.water.forEach((x, i) => { this.courses[i].load(x); this.courses[i].dam([]); }); this.damless = ''; s.wells.forEach((x, i) => { const w = this.wells[i]; w.m = x.m; w.lit = x.lit; w.next = w.s.hurls?.every ?? 0; }); this.events = []; this.touched.clear(); this.rand = rng(this.seed * 311 + 5); }
 
   // ---- each tick ----
   step(seek?: V3) {
-    this.now += DT; if (this.now % 5 < DT) for (const [k, t] of this.touched) if (t < this.now) this.touched.delete(k);
+    this.struck = []; this.now += DT; if (this.now % 5 < DT) for (const [k, t] of this.touched) if (t < this.now) this.touched.delete(k);
     for (const w of this.wells) {
-      if (w.lit) w.m = Math.min(w.s.full ?? 3, w.m + M.refill * DT); const h = w.s.hurls; if (!h || !w.lit || !w.s.p || !seek) continue;
+      if (w.lit && !w.s.once) w.m = Math.min(w.s.full ?? 3, w.m + M.refill * DT); const h = w.s.hurls; if (!h || !w.lit || !w.s.p || !seek) continue;
       if (hdist(seek, w.s.p) > h.reach) { w.next = Math.max(w.next, 1); continue; } if ((w.next -= DT) > 0) continue; w.next = h.every;
       const a = v(w.s.p.x, w.s.p.y + 0.8, w.s.p.z); this.spawn(w.s.kind, h.mass, a, this.aim(w.s.kind, a, v(seek.x, seek.y + 1, seek.z), h.speed), `spring:${w.s.id}`);
     }
@@ -130,7 +150,7 @@ export class Matter {
   }
   /** Water runs; stones and ice stand in its way; it drowns fire, and a flood takes the legs from under people. */
   private run(seek?: V3) {
-    const near = this.courses.filter(c => !seek || Math.hypot(Math.max(0, Math.abs(seek.x - c.s.zone.c.x) - c.s.zone.h.x), Math.max(0, Math.abs(seek.z - c.s.zone.c.z) - c.s.zone.h.z)) < F.near); if (!near.length) return;
+    const near = this.courses.filter(c => !seek || Math.hypot(Math.max(0, Math.abs(seek.x - c.s.zone.c.x) - c.s.zone.h.x), Math.max(0, Math.abs(seek.z - c.s.zone.c.z) - c.s.zone.h.z)) < (c.s.wakes ?? F.near) && (!c.s.wakes || Math.abs(seek.y - c.s.zone.c.y) < c.s.wakes)); if (!near.length) return;
     const blocks = this.bodies.filter(b => b.solid && b.at === 'lying').map(b => ({ p: b.p, r: spread(b) * 0.95 + 0.2, top: b.flat ? b.p.y + 0.05 : this.top(b) })), k = blocks.map(b => `${b.p.x.toFixed(1)},${b.p.z.toFixed(1)},${b.top.toFixed(1)},${b.r.toFixed(1)}`).join(); if (k !== this.damless) { this.damless = k; for (const c of this.courses) c.dam(blocks); }
     for (const c of near) c.step(); const beat = Math.round(this.now / DT) % 15 === 0;
     if (beat) {
@@ -153,6 +173,8 @@ export class Matter {
     const w = this.host.windAt(b.p), s = M.sail[b.kind], W = this.host.world; b.v.x += w.x * s * DT; b.v.z += w.z * s * DT; b.v.y += w.y * s * DT - M.fall[b.kind] * DT;
     // Water let go in the cold is ice before it lands.
     if (b.kind === 'water' && b.t > 0.18 && this.host.cold(b.p)) { b.kind = 'ice'; this.tell({ t: 'react', a: 'ice', b: 'water', size: b.m, p: { ...b.p } }); }
+    const mark = this.targets.length ? this.targets.find(q => { const d = Math.hypot(b.p.x - q.p.x, b.p.z - q.p.z), r = girth(b.m); return q.id !== b.by && !q.safe && d < q.r + r && b.p.y > q.p.y - r && b.p.y < q.p.y + q.h + r; }) : null;
+    if (mark) { this.struck.push({ target: mark.id, kind: b.kind, mass: b.m, speed: Math.hypot(b.v.x, b.v.y, b.v.z), p: { ...b.p }, by: b.by }); this.tell({ t: 'burst', kind: b.kind, mass: b.m, p: { ...b.p }, v: { ...b.v } }); this.drop(b); return; }
     if (b.kind === 'fire' && (b.m -= (this.host.cold(b.p) ? 0.5 : 0.08) * DT) <= 0) { this.drop(b); return; } // burnt out in the air: there is nothing left to strike with
     const to = v(b.p.x + b.v.x * DT, b.p.y + b.v.y * DT, b.p.z + b.v.z * DT), r = girth(b.m), sp = Math.hypot(b.v.x, b.v.y, b.v.z);
     for (const q of this.host.marks()) { if (q.id === b.by || q.safe) continue; const d = Math.hypot(to.x - q.p.x, to.z - q.p.z); if (d < q.r + r && to.y > q.p.y - r && to.y < q.p.y + q.h + r) { const l = Math.hypot(b.v.x, b.v.z) || 1; this.tell({ t: 'hit', target: q.id, kind: b.kind, mass: b.m, speed: sp, dir: v(b.v.x / l, 0, b.v.z / l), by: b.by, lingers: false, body: b.id, p: { ...to } }); b.p = to; this.touched.set(`${b.id}:${q.id}`, this.now + 1); this.burst(b, q.p.y, true); return; } }
@@ -191,11 +213,19 @@ export class Matter {
   }
   private steam(m: number, p: V3) { const near = this.bodies.find(b => b.kind === 'steam' && hdist(b.p, p) < 1.2 && Math.abs(b.p.y - p.y) < 1.5); if (near) { near.m = Math.min(M.most, near.m + m); near.t = Math.min(near.t, 0.5); } else this.spawn('steam', Math.max(0.3, m), v(p.x, p.y + 0.2, p.z)); }
   private lie(b: Body) {
+    if (b.kind === 'earth' && b.flat) b.m -= b.m * M.mud.waste * DT;
     b.m -= Math.max(0.03, b.m) * M.waste[b.kind] * DT * (b.kind === 'fire' && this.host.cold(b.p) ? 3 : b.kind === 'ice' ? (b.m < 0.25 ? 8 : this.host.cold(b.p) ? 0 : 1) : 1); if (b.m < 0.09) { this.drop(b); return; }
     if (b.kind === 'steam') { const w = this.host.windAt(b.p), k = Math.exp(-DT * 0.8); b.v.x = b.v.x * k + w.x * DT; b.v.z = b.v.z * k + w.z * DT; b.p.x += b.v.x * DT; b.p.z += b.v.z * DT; b.p.y += 0.12 * DT; return; }
     // Its footing is gone: a floe melted, a block fell away.
-    if (b.flat && b.solid && b.m < 0.4) { this.drop(b); return; }
+    if (b.kind === 'ice' && b.solid && b.m < 0.4) { this.drop(b); return; }
     if (b.kind === 'fire') for (const q of this.host.marks()) if (!q.safe && Math.abs(q.p.y - b.p.y) < 0.8 && hdist(q.p, b.p) < spread(b) + q.r * 0.5) this.sear(q, `${b.id}`, b.id, b.m, b.by);
+    if (b.kind === 'earth' && b.flat && this.host.cold(b.p) && b.t > 1.2) this.harden(b, 'ice');
+  }
+  private harden(b: Body, by: Kind) { this.tell({ t: 'set', by, p: { ...b.p }, r: spread(b) }); b.m = 0; }
+  /** A stone goes soft and spreads: it stands no longer, and it holds the feet. */
+  private soften(e: Body, w: Body, p: V3) {
+    const m = Math.min(M.most, (e.m + w.m) * 0.9), y = (e.at === 'lying' ? e : w).p.y; w.m = 0; if (e.solid) { this.host.world.remove(e.solid); e.solid = undefined; }
+    e.m = m; e.flat = true; e.at = 'lying'; e.t = 0; e.v = v(); e.p.y = y; this.host.ground.douse(e.p, spread(e)); this.tell({ t: 'react', a: 'earth', b: 'water', size: m, p });
   }
   /** What meets what. */
   private mingle() {
@@ -212,7 +242,11 @@ export class Matter {
     if (b.kind === 'fire') [a, b] = [b, a]; const p = v((a.p.x + b.p.x) / 2, Math.max(a.p.y, b.p.y), (a.p.z + b.p.z) / 2), both = Math.min(a.m, b.m);
     if (a.kind === 'fire' && b.kind === 'water') { a.m -= both; b.m -= both; this.steam(both, p); this.tell({ t: 'react', a: 'water', b: 'fire', size: both, p }); }
     else if (a.kind === 'fire' && b.kind === 'ice') { const k = Math.min(a.m, b.m); a.m -= k * 0.6; b.m -= k; if (b.m < 0.05 && b.solid) this.drop(b); if (!this.pool(p)) { const w = this.spawn('water', k, p); if (b.at === 'lying') this.land(w, b.p.y); } this.tell({ t: 'react', a: 'fire', b: 'ice', size: k, p }); }
+    else if (a.kind === 'fire' && b.kind === 'earth' && b.flat) { a.m -= Math.min(a.m, b.m * 0.6); this.harden(b, 'fire'); this.steam(0.6, p); }
     else if (a.kind === 'fire' && b.kind === 'earth') { if (b.t < 0.3 && a.at === 'lying') { a.m = 0; this.tell({ t: 'react', a: 'earth', b: 'fire', size: both, p }); } }
-    else { if (b.kind === 'water') [a, b] = [b, a]; if (a.kind === 'water' && b.kind === 'ice') { if ((a.at === 'lying') === (b.at === 'lying') || a.at === 'held' || b.at === 'held') return; const lying = a.at === 'lying' ? a : b, other = lying === a ? b : a; lying.kind = 'ice'; lying.flat = true; lying.m = Math.min(M.most, lying.m + (other.at === 'loose' ? other.m : 0)); if (other.at === 'loose') other.m = 0; this.tell({ t: 'react', a: 'ice', b: 'water', size: lying.m, p }); } }
+    else { if (b.kind === 'water') [a, b] = [b, a];
+      if (b.kind === 'earth' && b.flat) { if (a.at !== 'held') { if (a.kind === 'water') { b.m = Math.min(M.most, b.m + a.m); a.m = 0; } else if (a.at === 'loose') this.harden(b, 'ice'); } return; }
+      if (a.kind === 'water' && b.kind === 'earth') { if ((a.at === 'lying') !== (b.at === 'lying') && a.at !== 'held' && b.at !== 'held' && a.m >= b.m * M.mud.needs && !this.pool(p)) this.soften(b, a, p); return; }
+      if (a.kind === 'water' && b.kind === 'ice') { if ((a.at === 'lying') === (b.at === 'lying') || a.at === 'held' || b.at === 'held') return; const lying = a.at === 'lying' ? a : b, other = lying === a ? b : a; lying.kind = 'ice'; lying.flat = true; lying.m = Math.min(M.most, lying.m + (other.at === 'loose' ? other.m : 0)); if (other.at === 'loose') other.m = 0; this.tell({ t: 'react', a: 'ice', b: 'water', size: lying.m, p }); } }
   }
 }

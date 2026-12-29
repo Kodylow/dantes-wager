@@ -7,6 +7,7 @@ export interface Brook {
   id: string; /** What it may cover. The bed is read from the level's own solids; the bottom of the zone is where the search for a floor ends. */ zone: Zone;
   /** Where water wells up, and how much: cubic metres a second. */ from: { p: V3; rate: number; r?: number }[];
   /** Seconds it has already been running when the level opens. Default 90. */ settled?: number;
+  /** How near he must come, along the ground and in height, for it to be reckoned. Further off it keeps the shape it had and only looks as if it ran. */ wakes?: number;
 }
 export const F = { cell: 0.5, g: 9.8, /** Share of its speed the bed takes each second. */ drag: 0.6, thin: 0.02, /** Deep enough to take up, wade in and drown a fire. */ wades: 0.12, /** Speed times depth that takes a man off his feet. */ sweeps: 1.1, near: 70, fastest: 7 } as const;
 
