@@ -7,7 +7,7 @@ import { noiseTexture } from '../../fx/noise.ts';
 import { tsl, type N } from '../../post/nodes.ts';
 import { liquidAt, surfaceAt } from '../../elements/field.ts';
 import { ramp } from '../../elements/gpu.ts';
-const { abs, attribute, cameraPosition, cameraProjectionMatrixInverse, dot, exp, float, Fn, getViewPosition, length, max, mix, normalize, normalLocal, output, positionLocal, positionWorld, screenUV, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, viewportDepthTexture, viewportSharedTexture } = tsl;
+const { abs, attribute, cameraPosition, cameraProjectionMatrixInverse, dot, exp, float, Fn, getViewPosition, length, max, mix, normalize, normalWorld, normalLocal, output, positionLocal, positionWorld, screenUV, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, viewportDepthTexture, viewportSharedTexture } = tsl;
 
 const DIR = 'assets/places/dis/', noise = (p: N): N => texture(noiseTexture(), p);
 /** Towards the light behind him. Must agree with SUN in tools/places/judecca.py and `keyDir` in the level. */
@@ -42,12 +42,13 @@ export function hideStuff(face = false, dry = false) {
     }
     const c = hue.mul(a.mul(0.85).add(0.35)).mul(b.mul(0.8).add(0.5)).mul(ramp(0.9, -0.1, hollow).mul(0.6).add(0.4)).toVar();
     const stray = P.add(vec3(noise(P.xy.mul(0.0137)).r, noise(P.zy.mul(0.0171)).g, noise(P.xy.mul(0.0119).add(0.4)).b).sub(0.5).mul(34)).toVar(), grain = grit3(stray, w, 0.073).g.mul(0.6).add(grit3(stray, w, 0.191).r.mul(0.4)), fine = grit3(stray, w, 0.67).r, up = n0.y, blown = n0.z.mul(0.35).sub(0.12), snow = ramp(0.52, 0.78, up.mul(0.95).add(blown.max(0)).add(grain.sub(0.5).mul(0.55)).add(fine.sub(0.5).mul(0.35)).add(a.sub(0.5).mul(0.2))).toVar(), rime = ramp(0.35, 0.9, grain.mul(0.7).add(hollow.mul(-0.5)).add(b.mul(0.3)).add(up.mul(0.25))).mul(0.3);
-    return vec4(mix(c, vec3(0.62, 0.7, 0.78), max(snow, rime).mul(0.92)), max(snow, rime.mul(0.5)));
+    // No snow falls as far down as his hips, and past the centre it would lie on the wrong side.
+    const white = max(snow, rime).mul(dry ? ramp(-50, -30, P.y) : 1).toVar(); return vec4(mix(c, vec3(0.62, 0.7, 0.78), white.mul(0.92)), white);
   })().toVar();
   const bump = Fn(() => { const w = sides(n0); return relief(H, P.div(face ? 9 : 13), w).mul(1.7).add(relief(R, P.div(face ? 3.1 : 4.3), w).mul(1.5)).add(face ? strands(P).mul(ramp(0.05, 0.35, abs(B.b.sub(0.5)))) : vec3(0)).mul(look.w.mul(0.75).oneMinus()); })();
   m.colorNode = vec4(look.xyz, 1); m.normalNode = normalize(transformNormalToView(normalize(n0.add(bump)))); m.roughnessNode = mix(float(0.62), float(0.9), look.w); m.metalnessNode = float(0); m.aoNode = B.r.mul(B.r.mul(0.4).add(0.6)); shaded(m, B.g);
   // The light behind him catches in the frost along his outline.
-  const eye = normalize(cameraPosition.sub(positionWorld)), edge = dot(normalize(n0), eye).max(0).oneMinus().pow(4); m.emissiveNode = COLD.mul(edge).mul(B.g).mul(dot(eye, L).negate().mul(0.5).add(0.5)).mul(0.55); return calm(m);
+  const eye = normalize(cameraPosition.sub(positionWorld)), edge = dot(normalize(normalWorld), eye).max(0).oneMinus().pow(4); m.emissiveNode = COLD.mul(edge).mul(B.g).mul(dot(eye, L).negate().mul(0.5).add(0.5)).mul(0.55); return calm(m);
 }
 
 /** Where the lake is cut open, along z. */
