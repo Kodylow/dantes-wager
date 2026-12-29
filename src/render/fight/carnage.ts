@@ -115,6 +115,8 @@ export class Carnage {
     for (const c of this.corpses) if (c.sink >= 0 && c.sink < 90) { c.sink += dt; const u = Math.min(1, c.sink / SINK); c.w.root.position.y -= 0.9 * u * u; if (u >= 1) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; } }
     this.corpses = this.corpses.filter(c => c.sink < 90); this.dead.update(dt, own.length); if (this.sim.cutscene) this.dead.hidden = true;
   }
+  /** The ground has closed over it. */
+  swallow(id: string) { this.gone.add(id); for (const c of this.corpses) if (c.e.id === id) { c.w.root.visible = false; c.done = true; c.sink = 99; } }
   /** Whether this one's own body is no longer to be drawn. */
   buried(id: string) { return this.gone.has(id); }
   /** Back at the last checkpoint: the floor is cleared of the dead, not of the blood. */

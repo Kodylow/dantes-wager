@@ -7,6 +7,7 @@ import { bodyMaterial, look } from './material.ts';
 import { mixW } from './parts.ts';
 import { away, DUEL, FAR, HERO, near, scale } from './scene.ts';
 import { FoeReader } from './cue.ts';
+import { BEASTS } from './executions/index.ts';
 import { Pelt, peltReady, springAt, type Dog, type Step } from './pelt.ts';
 import { B, euler, limbQuat, side, Skel } from './skel.ts';
 
@@ -39,8 +40,9 @@ export class Hound {
   root: Object3D = new Group(); k = skel(); look = look(0xff8844); private inner = new Group(); private v = new Float32Array(NC); private ph = 0; private t = 0; private last = new Vector3(); private vx = 0; private vz = 0; private fresh = true; private yaw = 0; private tr = 0; private pt = 0; private cue = new FoeReader(); private shiver = false; private kick = 0; private rolled = 0; private dip = 0; private sunk = 0; private turnv = 0; private clock = 0;
   constructor() {
     this.dog = { k: this.k, hip: HIP, mid: MID, sho: SHO, neck: NECK, head: HEAD, jaw: JAW, tail: TAIL, leg: LEG }; this.root.add(this.inner); this.root.scale.setScalar(1.12);
+    this.root.userData.beast = true; /* What a long finisher takes hold of it by; the sculpted body has bones of these names already. */ this.inner.name = 'Hips';
     if (peltReady()) { this.pelt = new Pelt(this.look, this.dog); this.body = this.pelt.mesh; this.inner.add(this.pelt.root); return; }
-    geo ??= sculpt(this.k); const m = this.body = new SkinnedMesh(geo, bodyMaterial()); m.bind(this.k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2); this.inner.add(...this.k.bones, m);
+    geo ??= sculpt(this.k); const m = this.body = new SkinnedMesh(geo, bodyMaterial()); m.bind(this.k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2); this.inner.add(...this.k.bones, m); for (const [i, n] of [[SHO, 'Chest'], [NECK, 'Neck1'], [HEAD, 'Head'], [JAW, 'Jaw']] as const) this.k.bones[i].name = n;
   }
   private dog: Dog; private pelt: Pelt | null = null; private step: Step = { clip: 0, go: 'stand', speed: 0, at: 0 };
   get tris() { return this.body.geometry.index!.count / 3; }
@@ -85,9 +87,14 @@ export class Hound {
     else if (st === 'dead') { w[CH.lie] = 1; w[CH.jaw] = 0.5; w[CH.neck] = -0.2; w[CH.tail] = -0.4; pow = Math.max(0, 1 - e.t * 2.5); rate = 12; glow = 0x9fb6d0; }
     else { const run = clamp(-this.vz / 7); w[CH.neck] = mix(-0.12, -0.32, run); w[CH.head] = mix(0.12, 0.28, run); w[CH.jaw] = 0.2 + 0.1 * Math.sin(this.t * 8); w[CH.crouchF] = 0.06; w[CH.crouchH] = 0.05; if (peer) { w[CH.neck] = peer > 0 ? 0.45 : -0.55; w[CH.head] = peer > 0 ? 0.2 : -0.1; w[CH.crouchH] = 0.2; w[CH.crouchF] = peer > 0 ? 0.03 : 0.14; w[CH.jaw] = 0.08; w[CH.tail] = 0.3; rate = 12; } }
     const S_ = this.step, sp = Math.hypot(this.vx, this.vz) / 1.12, spring = e.act?.id === 'leap' && !leap && !hung ? springAt(t) : null, free = !cue?.struck && !leap && !peer && !e.act && (st === 'idle' || st === 'dormant' || st === 'chase' || st === 'circle' || st === 'windup'); S_.speed = sp; S_.at = spring ?? 0; S_.go = spring !== null ? 'pounce' : sp > 2.7 ? 'run' : sp > 0.3 ? 'prowl' : st === 'idle' ? 'stand' : 'crouch'; S_.clip = spring !== null ? 1 : free ? sp > 0.3 ? clamp((-this.vz / 1.12 / sp - 0.6) * 5) : S_.go === 'crouch' ? 0.45 : 1 : 0; if (this.shiver) S_.clip = 0;
+    const track = cue && BEASTS[cue.id]; if (track) { this.play(track, cue.t, w); rate = 1e4; glow = 0xffb060; pow = st === 'dead' ? Math.max(0, 1 - e.t * 2) : 1.6; edge = 0.5; this.shiver = false; S_.clip = 0; if (this.pelt) this.pelt.w = 0; this.kick = this.dip = 0; }
     // Held at contact it is still where the blow found it, bent round the blade.
     if (this.shiver) { w.fill(0); w[CH.roll] = 0.45 * S; w[CH.crouchF] = 0.2; w[CH.bend] = 0.45; w[CH.neck] = 0.45; w[CH.head] = -0.6; w[CH.jaw] = 1; w[CH.tail] = -0.6; rate = 60; }
     this.look.dissolve = st === 'dead' ? ease((e.t - (e.spared ? 0.9 : 0.6)) / 1.6) : 0; this.look.rise = st === 'dead' && e.spared ? 1 : 0; if (this.look.dissolve > 0) pow = 0.5; const f = this.fresh ? 1 : clamp(dt * 14); C.setHex(glow).multiplyScalar(pow); this.look.glow.lerp(C, f); this.look.edge += (edge - this.look.edge) * f; this.settle(w, rate, dt); this.hang(hung, dt);
+  }
+  /** Its channels at second `t` of a long finisher. */
+  private play(track: (typeof BEASTS)[string], t: number, w: Float32Array) {
+    let i = 0; while (i < track.length - 2 && t > track[i + 1][0]) i++; const [a, x] = track[i], [b, y] = track[i + 1], u = ease((t - a) / (b - a)); w.fill(0); for (const n of Object.keys(CH) as (keyof typeof CH)[]) { const k = n as keyof typeof x; w[CH[n]] = mix(x[k] ?? 0, y[k] ?? 0, u); }
   }
   private named = 0; private hoist = 0; private backed = 0; private lag = 0;
   /** By the scruff, at the end of the hero's arm: head up, belly to him, hind legs hanging. */

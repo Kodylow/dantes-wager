@@ -1,7 +1,10 @@
 import type { Beat, Execution } from '../../sim/combat/executions.ts';
 import { air, contact, crash, cry, layers, quake, severed, type Add, type Cue, type Finisher, type Layer, type Who } from './blows.ts';
 import { touch } from './hand.ts';
+import { pace } from '../../sim/combat/executions.ts';
 
+/** Real seconds between two places in a finisher, slow motion counted in. */
+const wait = (x: Execution, t: number, to: number) => { let n = 0; for (let q = t; q < to; q += 1 / 60) n += 1 / 60 / pace(x, q); return n; };
 /** Any long finisher, scored from its own beats, so that a new one needs nothing here. Each kind of beat has its sound; the beat that kills has the weight of the world under it, and before it everything stops. */
 export function long(x: Execution, on: Who, rnd: () => number): Finisher {
   const big = on === 'brute' ? 0.8 : 1, L = (f: (add: Add) => void) => layers(rnd, f), pain = (w: number, at = 0.05) => cry(on, 'pain', w, rnd, at), dead = x.beats.find(b => b.at === x.kill)?.lost ?? [];
@@ -41,7 +44,12 @@ export function long(x: Execution, on: Who, rnd: () => number): Finisher {
       // Nothing in him is wet any more. He goes like a window, and comes down in pieces for a second after, each smaller than the last.
       case 'shatter': return [...touch('ice', 'burst', 3, rnd), ...L(add => { add('t_punch', 1, { rate: 0.7 }); add('t_snap', 2, { rate: 0.7 }); add('t_bone', 0, { at: 0.012, rate: 1.7 }); add('t_rubble', -3, { at: 0.05, rate: 1.4 }); for (let i = 0; i < 9; i++) add(i % 3 ? 't_snap' : 't_rocks', -8 - i * 1.3, { at: 0.16 + 0.05 * i + 0.009 * i * i, rate: 1.5 + 0.11 * i }); })];
       case 'raise': return L(add => { add('t_leather', -8, { rate: 0.7 }); add('t_wet', -9, { at: 0.12, rate: 0.6 }); add('b_low', -9, { rate: 0.8 }); });
-      case 'gale': return [...touch('wind', b.ticks ? 'throw' : 'take', 3, rnd), ...L(add => { add('b_sub', -7, { rate: 0.7 }); add('t_rattle', -13, { at: 0.08, rate: 0.7 }); }), ...pain(0.4, 0.2)];
+      // Wet earth takes a body whole: the weight, the slap, and what is sucked back in after it.
+      case 'mire': return L(add => { add('b_sub', -3, { rate: 0.8 }); add('t_flesh', -2, { rate: 0.6 }); add('t_wet', 0, { rate: 0.5 }); add('t_wet', -5, { at: 0.07, rate: 0.75 }); add('t_wet', -9, { at: 0.26, rate: 0.42 }); add('t_wet', -13, { at: 0.5, rate: 0.6 }); });
+      case 'claw': return L(add => { add('t_wet', -5, { rate: 0.8 }); add('t_wet', -10, { at: 0.12, rate: 1.1 }); add('t_bone', -14, { at: 0.38, rate: 1.4 }); });
+      // Wind, with a man in it. The first takes him off his feet, and every one after climbs for as long as it holds him and stops dead at whatever it was for: his spine, or the floor.
+      case 'gale': { const n = x.beats.find(q => q.at > b.at), hold = n ? wait(x, b.at, n.at) : 0.5; return b.ticks ? [...touch('wind', 'throw', 3, rnd), ...L(add => { add('gust', 2, { rate: 0.8 }); add('b_sub', -5, { rate: 0.7 }); add('t_leather', -4, { at: 0.04, rate: 0.6 }); add('t_rattle', -10, { at: 0.08, rate: 0.7 }); add('t_rocks', -13, { at: 0.1, rate: 1.5 }); }), ...pain(0.6, 0.14)]
+        : [...L(add => { const k = Math.max(2, Math.min(5, Math.round(hold / 0.16))); for (let i = 0; i < k; i++) { const u = i / (k - 1); add('t_swish', -9 + 8 * u, { at: hold * 0.8 * u, rate: 0.34 + 0.34 * u }); } add('gust', -3, { rate: 0.85, slide: 1.5 }); add('t_leather', -8, { at: hold * 0.3, rate: 0.55 }); add('t_leather', -5, { at: hold * 0.7, rate: 0.7 }); if (n?.kind === 'crack') add('t_bone', -13, { at: hold * 0.6, rate: 1.3 }); add('b_low', -8, { at: hold * 0.5, rate: 0.6 }); }), ...pain(0.5, hold * 0.35)]; }
       // A blade leaves the hand and turns in the air; a head is only weight, and lands.
       case 'toss': return b.on === 'hero.RightHand' ? L(add => { add('t_leather', -8); add('t_swish', -4, { rate: 1.1 }); add('t_swish', -8, { at: 0.13, rate: 1.25 }); add('t_ring', -18, { at: 0.02, rate: 1.2 }); }) : L(add => { add('t_swish', -8, { rate: 0.6 }); add('t_leather', -9); add('t_flesh', -7, { at: 0.42, rate: 0.7 }); add('t_bone', -13, { at: 0.42, rate: 0.7 }); });
       case 'burst': return [...touch('fire', 'burst', 3, rnd), ...quake(0.6, rnd), ...severed(['half'], rnd)];
