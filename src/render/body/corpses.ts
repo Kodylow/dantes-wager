@@ -1,10 +1,11 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, type Camera, type DirectionalLight, type Material, type Object3D, type Scene, type SkinnedMesh } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, type Camera, type Material, type Object3D, type Scene, type SkinnedMesh } from 'three/webgpu';
 import { attribute, float, int, materialMetalness, materialRoughness, output, positionGeometry, texture, uniform, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
 import type { V3 } from '../../sim/types.ts';
+import { SUN } from './shade.ts';
 import { bloodied, FIGURE, TEE, type Gore } from './sever.ts';
 
 /** How many of the dead may lie about at once, of any make, and how many of one make. */
-export const LYING = 24; /** Nobody is taken before he has lain this long, unless there are this many. */ const REST = 12, MOST = 34, SUN = 1, SLOTS = 20, CELL = 0.017, SINK = 2.2, DEEP = 0.55;
+export const LYING = 24; /** Nobody is taken before he has lain this long, unless there are this many. */ const REST = 12, MOST = 34, SLOTS = 20, CELL = 0.017, SINK = 2.2, DEEP = 0.55;
 /** One recorded make of body, thinned, with room for `SLOTS` of its dead in one mesh. */
 interface Field { mesh: Mesh; geo: BufferGeometry; n: number; /** Which vertex of the living body gives the place of each, and which its normal and picture. */ place: Uint32Array; own: Uint32Array; rows: Vector4[]; free: number[]; /** The thinned body's own index, and whose is each block of the mesh's. */ tris: Uint32Array; blocks: number[]; /** Place, turn, joints and shares of each vertex, read out of the file's own packing once. */ from: { p: Float32Array; n: Float32Array; pj: Uint16Array; pw: Float32Array; nj: Uint16Array; nw: Float32Array }; pose: Float32Array }
 interface Laid { field: Field; slot: number; p: V3; t: number; /** Seconds it has been going into the ground, or -1. */ sink: number; swords: [InstancedMesh, number, Matrix4][]; ends: Matrix4[] }
@@ -25,14 +26,14 @@ export class Corpses {
   can(mesh: SkinnedMesh) { return this.fields.has(mesh.geometry); }
   /** At load, once for each make. */
   ready(mesh: SkinnedMesh, blade: Object3D | null) {
-    const g = mesh.geometry, gr = g.getAttribute('grain'), t = g.getAttribute('uv'); if (blade) blade.traverse(o => { const w = o as Mesh; if (!w.isMesh || this.swords.has(w.geometry)) return; const s = new InstancedMesh(w.geometry, w.material as Material, MOST); m1.makeScale(0, 0, 0); for (let i = 0; i < MOST; i++) s.setMatrixAt(i, m1); s.frustumCulled = false; s.castShadow = false; s.receiveShadow = true; this.scene.add(s); this.swords.set(w.geometry, { mesh: s, free: Array.from({ length: MOST }, (_, i) => i) }); });
+    const g = mesh.geometry, gr = g.getAttribute('grain'), t = g.getAttribute('uv'); if (blade) blade.traverse(o => { const w = o as Mesh; if (!w.isMesh || w.name === 'stand-in' || this.swords.has(w.geometry)) return; const s = new InstancedMesh(w.geometry, w.material as Material, MOST); m1.makeScale(0, 0, 0); for (let i = 0; i < MOST; i++) s.setMatrixAt(i, m1); s.frustumCulled = false; s.castShadow = false; s.receiveShadow = true; this.scene.add(s); this.swords.set(w.geometry, { mesh: s, free: Array.from({ length: MOST }, (_, i) => i) }); });
     if (this.fields.has(g) || !gr || !t || !g.index || !mesh.skeleton.bones.some(b => b.name === 'Neck2')) return;
     const uvs = Float32Array.from({ length: t.count * 2 }, (_, i) => i % 2 ? t.getY(i >> 1) : t.getX(i >> 1)), cut = thin(gr.array, uvs, g.index.array), n = cut.own.length, geo = new BufferGeometry(), N = n * SLOTS, U = new Float32Array(N * 2), G = new Float32Array(N * 3), W = new Float32Array(N), ix = new Uint32Array(cut.index.length * SLOTS), tris = Uint32Array.from(cut.index);
     for (let s = 0; s < SLOTS; s++) { for (let i = 0; i < n; i++) { const o = cut.own[i], q = s * n + i; U[q * 2] = uvs[o * 2]; U[q * 2 + 1] = uvs[o * 2 + 1]; G[q * 3] = gr.getX(o); G[q * 3 + 1] = gr.getY(o); G[q * 3 + 2] = gr.getZ(o); W[q] = s; } }
     for (const [name, size] of [['position', 3], ['normal', 3]] as const) geo.setAttribute(name, new BufferAttribute(new Float32Array(N * size), size).setUsage(DynamicDrawUsage)); geo.setAttribute('uv', new BufferAttribute(U, 2)); geo.setAttribute('grain', new BufferAttribute(G, 3)); geo.setAttribute('slot', new BufferAttribute(W, 1)); geo.setIndex(new BufferAttribute(ix, 1).setUsage(DynamicDrawUsage)); geo.setDrawRange(0, 0);
     const rows = Array.from({ length: SLOTS * 4 }, (_, i) => new Vector4(0, 0, 0, i % 4 ? 0 : 1e3)), body = new Mesh(geo, laid(mesh.material as MeshStandardNodeMaterial, rows)); body.frustumCulled = false; body.castShadow = false; body.receiveShadow = true; body.onBeforeRender = (_r, _s, c) => { if ((c as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) this.cam = c; }; this.scene.add(body);
     // The lamps would draw the whole heap six times each for their shadows. Only the sun throws one: it alone sees this twin, on a layer of its own.
-    const twin = new Mesh(geo, body.material); twin.layers.set(SUN); twin.castShadow = true; twin.frustumCulled = false; body.add(twin); this.scene.traverse(o => { const l = o as DirectionalLight; if (l.isDirectionalLight && l.castShadow) l.shadow.camera.layers.enable(SUN); });
+    const twin = new Mesh(geo, body.material); twin.layers.set(SUN); twin.castShadow = true; twin.frustumCulled = false; body.add(twin);
     this.fields.set(g, { mesh: body, geo, n, place: cut.place, own: cut.own, rows, tris, blocks: [], from: unpack(g, cut.place, cut.own), pose: new Float32Array(mesh.skeleton.bones.length * 16), free: Array.from({ length: SLOTS }, (_, i) => i) });
   }
   /** Writes one block of the index: the body in `slot`. Only the blocks in use are drawn. */
