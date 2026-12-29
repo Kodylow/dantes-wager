@@ -22,7 +22,7 @@ const scenes: Scene[] = [
       { dur: 6.5, from: v(14.6, 46.6, 95), to: v(13.6, 46.3, 94.6), look: v(3, 46.5, 90), fov: 48, line: { who: 'Virgil', text: 'Be silent, thou accursed wolf; Consume within thyself with thine own rage.', ref: [7, 8, 9] }, cast: [virgil(9, 44, 91.3, 1.5, 'point'), dante(11.2, 44, 91.2, 1.4)] },
       { dur: 6, from: v(-9, 42, 104), to: v(-5, 44, 102), look: v(1, 46, 90), fov: 44, line: { who: 'Virgil', text: 'Thus is it willed on high, where Michael wrought Vengeance upon the proud adultery.', ref: [7, 11, 12] }, cast: [virgil(9, 44, 91.3, 1.5, 'point'), dante(11.2, 44, 91.2, 1.4)] },
       { dur: 6, from: v(-3, 36.2, 119), to: v(-3, 36.8, 117.5), look: v(0, 46, 88), fov: 54, line: { who: 'Dante', text: 'Even as the sails inflated by the wind Involved together fall when snaps the mast,', ref: [7, 13, 14] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
-      { dur: 6.5, from: v(-3, 36.8, 117.5), to: v(-3, 37.8, 113), look: v(0, 45, 88), lookTo: v(0, 37, 90), fov: 52, line: { who: 'Dante', text: 'So fell the cruel monster to the earth.', ref: [7, 15, 15] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
+      { dur: 6.5, from: v(-3, 36.6, 117.5), to: v(-3, 37.2, 113.5), look: v(0, 41, 88), lookTo: v(0, 37, 90), fov: 54, line: { who: 'Dante', text: 'So fell the cruel monster to the earth.', ref: [7, 15, 15] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
     ],
   },
   {
