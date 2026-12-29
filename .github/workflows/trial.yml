@@ -1,0 +1,18 @@
+name: Live timing
+on: { push: { branches: [claude/project-thread-pghlyj], paths: [.github/workflows/trial.yml] } }
+permissions: { contents: read }
+jobs:
+  live:
+    name: ${{ matrix.kind }} ${{ matrix.n }}
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3], kind: [flame] } }
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install chromium
+      - run: node tools/gpu/hud.mjs 60
+      - run: git fetch -q --depth 1 origin claude/project-thread-00zaqh && git checkout -q FETCH_HEAD -- src/ui && node tools/gpu/hud.mjs 60
+      - run: git checkout -q ${{ github.sha }} -- src/ui && node tools/gpu/hud.mjs 60
+      - run: git checkout -q FETCH_HEAD -- src/ui && node tools/gpu/hud.mjs 60
