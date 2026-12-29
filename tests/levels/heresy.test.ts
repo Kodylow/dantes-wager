@@ -11,8 +11,11 @@ const outward = heresy.winds.filter(w => !(w.dir.x > 0)), inward = heresy.winds.
 describe('the burning tombs', () => {
   it('is finished by the bot on 20 seeds', () => { for (let s = 1; s <= 20; s++) { const r = run(heresy, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 60000);
   it('needs the outward breath: over the fire, take one away and its gap cannot be crossed', () => {
-    const [first, ...rest] = outward, taught = run({ ...heresy, winds: heresy.winds.filter(x => x !== first) }, 1);
-    expect(taught.ok).toBe(true); expect(taught.states.climb).toBeGreaterThan(run(heresy, 1).states.climb + 0.8); // the first is taught over a pit you climb out of
+    const [first, ...rest] = outward, low = (l: Level) => { // jump from the brink as the breath comes; how far down does it take you?
+      const s = new Sim(l, 1); s.step(NO_INPUT); s.endCutscene(); while (!s.blowing(first)) s.step(NO_INPUT); s.player.p = at(-6, 3, -106.5); s.enemies = []; let y = 3;
+      for (let i = 0; i < 150; i++) { s.step({ ...NO_INPUT, mz: -1, sprint: true, jump: i % 10 === 5 && s.player.p.z < -106.8 }); y = Math.min(y, s.player.p.y); } return y;
+    };
+    expect(low(heresy)).toBeGreaterThan(2); expect(low({ ...heresy, winds: heresy.winds.filter(x => x !== first) })).toBeLessThan(-2); // the first is taught over a pit you climb out of
     for (const w of rest) { const r = run({ ...heresy, winds: heresy.winds.filter(x => x !== w) }, 1); expect(r.ok, JSON.stringify(w)).toBe(false); }
   }, 60000);
   it('turns the rule on its head: a leap against the inward breath falls short', () => {
