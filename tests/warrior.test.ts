@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Canto, fits, want, type Voice } from '../src/sim/warrior/canto.ts';
 import { heroMove, type HeroMoveId } from '../src/sim/combat/moves.ts';
+import { ARTS, type ArtId } from '../src/sim/warrior/arts.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { at, ASHEN, Kit, level } from '../src/levels/kit.ts';
 import { NO_INPUT, type Input, type SimEvent } from '../src/sim/types.ts';
@@ -57,5 +58,18 @@ describe('winning them', () => {
   it('a triangle closes on the third line and strikes all round him', () => {
     const f = field([['a', 'umbra', 0, -2, 'elite'], ['b', 'umbra', 2, -0.4]], { forms: { blade: 2 } }), press = (i: Partial<Input>) => { f.run(1, i); f.run(44); }; f.foe('a').hp = 190; for (const i of [{ attack: true }, { heavy: true }, { attack: true }]) press(i);
     const v = f.heard.filter(e => e.t === 'verse'); expect(v.map(e => (e as { kind: string }).kind)).toContain('tercet'); expect(f.foe('b').hp).toBeLessThan(36);
+  });
+});
+describe('the nine techniques', () => {
+  const learn = (f: ReturnType<typeof field>, ...a: ArtId[]) => a.forEach(x => f.s.warrior.arts.add(x));
+  it('are three to a weapon', () => { expect(ARTS.map(a => a.weapon)).toEqual([...Array(3).fill('blade'), ...Array(3).fill('spear'), ...Array(3).fill('chain')]); expect(new Set(ARTS.map(a => a.id)).size).toBe(9); });
+  it('let a line wait longer', () => { const go = (a: ArtId[]) => { const f = field([['a', 'umbra', 0, -2, 'elite']]); learn(f, ...a); f.run(1, { attack: true }); f.run(300); return f.s.warrior.canto.lines.length; }; expect(go([])).toBe(0); expect(go(['style'])).toBe(1); });
+  it('let the long hook reach half as far again', () => { const go = (a: ArtId[]) => { const f = field([['a', 'umbra', 0, -16.5]]); learn(f, ...a); f.take('chain'); guard(f); f.run(60, {}, false); return f.heard.some(e => e.t === 'hooked'); }; expect(go([])).toBe(false); expect(go(['reach'])).toBe(true); });
+  it('burn whoever the hook takes, and throw him down', () => { const f = field([['a', 'umbra', 0, -9, 'elite']]); learn(f, 'unquiet', 'serpent'); f.take('chain'); guard(f); const seen = new Set<string>(); let lit = false; for (let i = 0; i < 80; i++) { f.run(1, {}, false); seen.add(f.foe('a').state); lit ||= f.heard.some(e => e.t === 'status' && e.kind === 'burning'); } expect([...seen]).toContain('down'); expect(lit).toBe(true); });
+  it('nail a great one to the floor', () => { const go = (a: ArtId[]) => { const f = field([['a', 'umbra', 0, -7, 'elite']]); learn(f, ...a); f.take('spear'); guard(f); const seen = new Set<string>(); for (let i = 0; i < 40; i++) { f.run(1, { parry: true }); seen.add(f.foe('a').state); } return seen.has('down'); }; expect(go([])).toBe(false); expect(go(['nailed'])).toBe(true); });
+  it('bring the spear home harder, and heal twice as much', () => { const go = (a: ArtId[]) => { const f = field([['a', 'umbra', 0, -7, 'elite']]); learn(f, ...a); f.take('spear'); guard(f); f.run(30, { parry: true }); f.s.player.hp = 40; const hp = f.foe('a').hp; f.run(2); f.run(30, { parry: true }); f.run(1, { parry: true, attack: true }); f.run(40, { parry: true }); return { hurt: hp - f.foe('a').hp, up: f.s.player.hp }; }, n = go([]), y = go(['boon', 'homeward']); expect(y.hurt).toBeGreaterThan(n.hurt); expect(y.up).toBeGreaterThan(n.up); });
+  it('keep the verse whole through a wound, and let a parry speak', () => {
+    const go = (a: ArtId[], t: 'hurt' | 'parry') => { const f = field([]); learn(f, ...a); f.s.warrior.canto.lines = ['blade:strike', 'blade:strong']; f.s.warrior.canto.t = 3; f.s.events.length = 0; f.s.events.push(t === 'hurt' ? { t, p: f.s.player.p, by: 'a', dmg: 1 } : { t, p: f.s.player.p }); (f.s.warrior as unknown as { listen(): void }).listen(); return f.s.warrior.canto.lines.length; };
+    expect(go([], 'hurt')).toBe(0); expect(go(['upright'], 'hurt')).toBe(2); expect(go([], 'parry')).toBe(2); expect(go(['answer'], 'parry')).toBe(3);
   });
 });

@@ -5,7 +5,8 @@ import type { Hit, HeroMoveId } from '../combat/moves.ts';
 import type { WeaponId } from '../arsenal/types.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
-import { Canto, type Verse, type Voice } from './canto.ts';
+import type { ArtId } from './arts.ts';
+import { Canto, VOICES, fits, type Verse, type Voice } from './canto.ts';
 
 /** How far he has come with each: nought, he has not won it; then three steps. */
 export type Forms = Record<WeaponId, number>;
@@ -16,11 +17,12 @@ export interface Spear { phase: 'hand' | 'out' | 'stuck' | 'home'; p: V3; /** Th
 export interface Chain { phase: 'rest' | 'out' | 'taut' | 'home'; p: V3; dir: V3; far: number; t: number; foe: string | null; /** He goes to it, and not it to him. */ draws: boolean }
 const F = T.far;
 const thrust = (dmg: number, poise: number, react: Hit['react'], push: number, stop: number): Hit => ({ from: 0, to: 0, way: 'thrust', dmg, poise, react, push, stop, reach: 0, arc: 0 });
-const OUT = thrust(F.spear.dmg, F.spear.poise, 'stagger', 3, 2), HOME = thrust(F.spear.home, F.spear.poise, 'stagger', 1.4, 2);
+const OUT = thrust(F.spear.dmg, F.spear.poise, 'stagger', 3, 2), HOME = thrust(F.spear.home, F.spear.poise, 'stagger', 1.4, 2), HARD = thrust(F.spear.dmg, F.spear.poise, 'down', 3, 2);
 const REACH = new Set<Enemy['state']>(['stagger', 'kneel', 'broken']);
 
 export class Warrior {
   readonly canto = new Canto(); forms: Forms; readonly spear: Spear = { phase: 'hand', p: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 }, far: 0, t: 0, in: null, met: [], wounded: 0 }; readonly chain: Chain = { phase: 'rest', p: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 }, far: 0, t: 0, foe: null, draws: false };
+  /** The techniques he has learned. Whoever keeps his book fills it. */ readonly arts = new Set<ArtId>();
   private s: Sim; /** The button of the blow now going. */ private voice: Voice = 'blade:strike'; private told: unknown = null; private way: V3 = { x: 0, y: 0, z: -1 }; private going: 'spear' | 'chain' | null = null; private flung = -9;
   constructor(s: Sim) { this.s = s; const g = s.level.gifts, f = g?.forms ?? {}, has = g?.weapons ?? []; this.forms = { blade: f.blade ?? 1, spear: has.includes('spear') ? f.spear ?? 1 : 0, chain: has.includes('chain') ? f.chain ?? 1 : 0 }; }
   get arms(): WeaponId[] { return ORDER.filter(w => this.forms[w] > 0); }
@@ -43,8 +45,9 @@ export class Warrior {
       if (heavy && this.forms.spear > 1 && this.follow(S.p, 'spear', S.in)) { this.voice = 'spear:strong'; return true; }
       P.yaw = yawOf(S.p.x - P.p.x, S.p.z - P.p.z); return this.go('recall', 'spear:far');
     }
-    if (heavy || this.chain.phase !== 'rest') return false; this.way = this.line(dx, dz, F.chain.far, false); return this.go('hook', 'chain:far');
+    if (heavy || this.chain.phase !== 'rest') return false; this.way = this.line(dx, dz, this.throw, false); return this.go('hook', 'chain:far');
   }
+  private get throw() { return F.chain.far * (this.arts.has('reach') ? 1.5 : 1); }
   /** The guard has only just come up, or the spear has not yet struck home: a press waits until it can be told what it means. */
   get soon() { const P = this.s.player; return P.state === 'guard' && P.edge <= 0 && P.weapon !== 'blade' && (P.t < F.guard || P.weapon === 'spear' && this.spear.phase === 'out'); }
   private go(id: HeroMoveId, v: Voice) { const P = this.s.player; if (id !== 'recall') P.yaw = yawOf(this.way.x, this.way.z); this.voice = v; this.s.fight.play(id, null); return true; }
@@ -65,7 +68,8 @@ export class Warrior {
     if (id === 'recall' && S.phase === 'stuck') this.recall();
     this.flung = -9; if (id === 'hook' && C.phase === 'rest') { Object.assign(C, { phase: 'out', p: at, dir: { ...this.way }, far: 0, t: 0, foe: null, draws: false }); }
   }
-  private recall() { const S = this.spear, e = this.s.fight.foe(S.in); S.phase = 'home'; S.t = 0; S.met = []; S.in = null; this.told = null; this.say('called'); if (e) { S.met.push(e.id); this.bite(e, HOME, 'recall', this.toward(S.p)); } }
+  private recall() { const S = this.spear, e = this.s.fight.foe(S.in); S.phase = 'home'; S.t = 0; S.met = []; S.in = null; this.told = null; this.say('called'); if (e) { S.met.push(e.id); this.bite(e, this.back, 'recall', this.toward(S.p)); } }
+  private get back() { return this.arts.has('homeward') ? HARD : HOME; }
   private say(phase: 'thrown' | 'stuck' | 'called' | 'caught') { this.s.emit({ t: 'spear', p: { ...this.spear.p }, phase, in: this.spear.in ?? undefined }); }
   private away(p: V3) { const f = this.toward(p); return { x: -f.x, z: -f.z }; }
   private toward(p: V3) { const P = this.s.player.p, d = hdist(p, P) || 1; return { x: (P.x - p.x) / d, z: (P.z - p.z) / d }; }
@@ -90,11 +94,11 @@ export class Warrior {
     const s = this.s, S = this.spear, P = s.player; if (S.phase === 'hand') return; S.t += DT;
     if (S.phase === 'stuck') { const e = S.in ? s.fight.foe(S.in) : undefined; if (e) S.p = { x: e.p.x, y: e.p.y + 1.15, z: e.p.z }; else if (S.in) S.in = null; if (hdist(S.p, P.p) > F.spear.leash || S.t > 20 || S.p.y < s.level.killY) this.recall(); return; }
     const was = { ...S.p }, home = S.phase === 'home', hand = { x: P.p.x, y: P.p.y + F.high, z: P.p.z }, v = (home ? F.spear.back : F.spear.v) * DT;
-    if (home) { const x = hand.x - S.p.x, y = hand.y - S.p.y, z = hand.z - S.p.z, l = Math.hypot(x, y, z); S.dir = { x: x / (l || 1), y: y / (l || 1), z: z / (l || 1) }; if (l <= v + 0.5) { S.phase = 'hand'; const n = Math.min(F.spear.heal * 3, S.wounded * F.spear.heal); if (n) { P.hp = Math.min(T.hp, P.hp + n); } this.say('caught'); return; } }
+    if (home) { const x = hand.x - S.p.x, y = hand.y - S.p.y, z = hand.z - S.p.z, l = Math.hypot(x, y, z); S.dir = { x: x / (l || 1), y: y / (l || 1), z: z / (l || 1) }; if (l <= v + 0.5) { S.phase = 'hand'; const n = Math.min(F.spear.heal * 3, S.wounded * F.spear.heal) * (this.arts.has('boon') ? 2 : 1); if (n) { P.hp = Math.min(T.hp, P.hp + n); } this.say('caught'); return; } }
     S.p = { x: S.p.x + S.dir.x * v, y: S.p.y + S.dir.y * v, z: S.p.z + S.dir.z * v }; S.far += v; const f = { x: S.dir.x, z: S.dir.z };
     for (const e of this.met(was, S.p, F.spear.r, S.met)) {
-      S.met.push(e.id); this.bite(e, home ? HOME : OUT, home ? 'recall' : 'hurl', f); if (home) continue; S.wounded++;
-      if (e.common || e.state === 'dead' || this.forms.spear > 2 && e.spawn.kind !== 'brute' && this.next(e, f)) continue; S.phase = 'stuck'; S.in = e.id; S.t = 0; S.p = { x: e.p.x, y: e.p.y + 1.15, z: e.p.z }; this.say('stuck'); return;
+      S.met.push(e.id); this.bite(e, home ? this.back : OUT, home ? 'recall' : 'hurl', f); if (home) continue; S.wounded++;
+      if (e.common || e.state === 'dead' || this.forms.spear > 2 && e.spawn.kind !== 'brute' && this.next(e, f)) continue; S.phase = 'stuck'; S.in = e.id; S.t = 0; S.p = { x: e.p.x, y: e.p.y + 1.15, z: e.p.z }; this.say('stuck'); if (this.arts.has('nailed') && e.spawn.kind !== 'brute') s.fight.smite(e, { dmg: 0, poise: F.spear.poise, react: 'down', push: 1 }, f); return;
     }
     if (home) return; const k = s.world.ray(was, S.p); if (k < 1) { S.p = { x: was.x + (S.p.x - was.x) * k, y: was.y + (S.p.y - was.y) * k, z: was.z + (S.p.z - was.z) * k }; S.phase = 'stuck'; S.t = 0; this.say('stuck'); return; }
     if (S.far > F.spear.dip) { S.dir.y -= F.spear.fall * DT; } if (S.far > F.spear.far * 1.6 || S.p.y < s.level.killY) this.recall();
@@ -108,13 +112,13 @@ export class Warrior {
   private cast() {
     const s = this.s, C = this.chain, P = s.player; if (C.phase === 'rest') return; C.t += DT;
     if (C.phase === 'home') { if (C.t > F.chain.gather) { C.phase = 'rest'; C.foe = null; } return; }
-    if (C.phase === 'taut') { const e = s.enemies.find(q => q.id === C.foe); if (e) C.p = { x: e.p.x, y: e.p.y + 1.1, z: e.p.z }; if (!e || C.t > (C.draws ? 1.2 : F.chain.hold) || !C.draws && hdist(e.p, P.p) < 1.7) { C.phase = 'home'; C.t = 0; } return; }
+    if (C.phase === 'taut') { const e = s.enemies.find(q => q.id === C.foe); if (e) C.p = { x: e.p.x, y: e.p.y + 1.1, z: e.p.z }; if (!e || C.t > (C.draws ? 1.2 : F.chain.hold) || !C.draws && hdist(e.p, P.p) < 1.7) { if (e && !C.draws && this.arts.has('serpent') && e.state !== 'dead') s.fight.smite(e, { dmg: F.chain.dmg, poise: F.chain.poise, react: 'down', push: 0 }, this.toward(e.p)); C.phase = 'home'; C.t = 0; } return; }
     const was = { ...C.p }, v = F.chain.v * DT; C.p = { x: C.p.x + C.dir.x * v, y: C.p.y + C.dir.y * v, z: C.p.z + C.dir.z * v }; C.far += v; const e = this.met(was, C.p, F.chain.r, [])[0];
-    if (!e) { if (C.far > F.chain.far || s.world.ray(was, C.p) < 1) { C.phase = 'home'; C.t = 0; } return; }
-    C.phase = 'taut'; C.t = 0; C.foe = e.id; C.draws = e.spawn.kind === 'brute'; C.p = { x: e.p.x, y: e.p.y + 1.1, z: e.p.z }; s.emit({ t: 'hooked', p: { ...C.p }, target: e.id, draws: C.draws }); this.sing('chain:far');
+    if (!e) { if (C.far > this.throw || s.world.ray(was, C.p) < 1) { C.phase = 'home'; C.t = 0; } return; }
+    C.phase = 'taut'; C.t = 0; C.foe = e.id; C.draws = e.spawn.kind === 'brute'; C.p = { x: e.p.x, y: e.p.y + 1.1, z: e.p.z }; s.emit({ t: 'hooked', p: { ...C.p }, target: e.id, draws: C.draws }); this.sing('chain:far'); if (this.arts.has('unquiet')) s.arsenal.cling(e.id, 'fire', 1);
     if (C.draws) { s.fight.smite(e, { dmg: F.chain.dmg, poise: F.chain.poise, react: 'stagger', push: 0 }, this.away(e.p)); if (!this.follow(e.p, 'chain', e.id)) { C.phase = 'home'; C.t = 0; } return; }
     // From the third step it has three hooks: whoever stands beside him comes too.
-    for (const o of [e, ...this.forms.chain > 2 ? s.fight.live().filter(q => q !== e && q.common && !['held', 'fall', 'idle'].includes(q.state) && hdist(q.p, e.p) < 2.4).sort((a, b) => hdist(a.p, e.p) - hdist(b.p, e.p)).slice(0, 2) : []]) s.fight.smite(o, { dmg: F.chain.dmg, poise: F.chain.poise, react: 'stagger', push: -F.chain.far }, this.away(o.p));
+    for (const o of [e, ...this.forms.chain > 2 ? s.fight.live().filter(q => q !== e && q.common && !['held', 'fall', 'idle'].includes(q.state) && hdist(q.p, e.p) < 2.4).sort((a, b) => hdist(a.p, e.p) - hdist(b.p, e.p)).slice(0, 2) : []]) s.fight.smite(o, { dmg: F.chain.dmg, poise: F.chain.poise, react: 'stagger', push: -this.throw }, this.away(o.p));
   }
 
   /** From the second step the chain has been through the fire, and whoever its circles touch may take it from there. */
@@ -124,7 +128,7 @@ export class Warrior {
   private listen() {
     if (this.forms.blade < 2) return; const s = this.s, P = s.player;
     for (const e of s.events.slice()) {
-      if (e.t === 'cast' && e.how !== 'burst') this.flung = s.time; else if (e.t === 'hurt' && e.by) for (const v of this.canto.wound()) this.verse(v);
+      if (e.t === 'cast' && e.how !== 'burst') this.flung = s.time; else if (e.t === 'parry' && this.arts.has('answer')) this.sing(VOICES.find(v => fits(this.canto.want, v))!); else if (e.t === 'hurt' && e.by && !this.arts.has('upright')) for (const v of this.canto.wound()) this.verse(v);
       else if (e.t === 'hit' && e.blocked !== true || e.t === 'kill') {
         const m = e.move; if (m === 'cast') { if (s.time - this.flung < F.hand) { this.flung = -9; this.sing('hand'); } continue; }
         if (!m || m === 'arrow' || m === 'takedown' || m === 'brute' || m === 'slam' || m === 'ledge' || m === 'burn') continue;
@@ -132,7 +136,7 @@ export class Warrior {
       }
     }
   }
-  private sing(v: Voice) { if (this.forms.blade < 2) return; for (const e of this.canto.say(v, T.canto.hold)) this.verse(e, v); }
+  private sing(v: Voice) { if (this.forms.blade < 2) return; for (const e of this.canto.say(v, T.canto.hold * (this.arts.has('style') ? 1.5 : 1))) this.verse(e, v); }
   private verse(e: Verse, voice?: Voice) {
     const s = this.s, P = s.player, C = T.canto; if (e.kind === 'broken') { s.emit({ t: 'verse', p: { ...P.p }, kind: 'broken', n: e.n, was: e.was, voice, voices: 0, r: 0 }); return; }
     if (e.kind === 'canto' && this.forms.blade < 3) e = { ...e, kind: 'line' }; const k = Math.ceil(e.n / 3), r = e.kind === 'tercet' ? C.r[k - 1] : e.kind === 'canto' ? C.whole : 0; s.emit({ t: 'verse', p: { ...P.p }, kind: e.kind, n: e.n, was: e.n - 1, voice, voices: e.voices, r }); if (!r) return;

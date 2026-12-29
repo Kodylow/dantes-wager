@@ -25,3 +25,7 @@ describe('a save', () => {
   it('holds the arms he has won on the way', () => { const s = new Sim(LEVELS.lust!, 1), b = new Bot(s); while (!s.done && !s.warrior.forms.spear) { if (s.cutscene) s.endCutscene(); s.step(b.think()); } let k = null; while (!s.done && !(k = s.events.some(e => e.t === 'checkpoint') ? s.keep() : null)) { if (s.cutscene) s.endCutscene(); s.step(b.think()); } const t = new Sim(LEVELS.lust!, 1); expect(t.resume(JSON.parse(JSON.stringify(k)))).toBe(true); expect(t.warrior.forms.spear).toBe(1); }, 60000);
   it('from before there were checkpoints still knows the canto', () => { expect(parseSave(null, 'lust')).toEqual({ level: 'lust', kept: null }); expect(parseSave('{"level":"gym"}', null)).toBeNull(); expect(parseSave('{{', 'nowhere')).toBeNull(); });
 });
+describe('a save', () => it('keeps the weapons he won on the way', () => {
+  const s = new Sim(LEVELS.styx!, 1); s.warrior.win('chain', 1); s.warrior.win('spear', 3); (s as unknown as { snap: { forms: object } }).snap.forms = { ...s.warrior.forms }; const t = new Sim(LEVELS.styx!, 1); expect(t.resume(JSON.parse(JSON.stringify(s.keep())))).toBe(true);
+  expect(t.warrior.forms).toEqual(s.warrior.forms); expect(t.player.weapon).toBe(s.player.weapon);
+}));

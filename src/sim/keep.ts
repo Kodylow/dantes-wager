@@ -7,7 +7,7 @@ export const KEEP = 1;
 export interface Kept {
   v: number; level: string; p: [number, number, number]; yaw: number; clock: number; fired: string[]; seen: string[]; armed: [string, number][]; off: string[]; strikes: [string, number][]; woken: string[]; taken: string[]; objective: string;
   movers: Record<string, [number, number]>; sieges: Record<string, [number, number]>; wells: [number, boolean][]; /** Burning ground: seconds, then for each patch the cells that had caught and when. */ burnt: { now: number; patches: { lit: [number, number][]; front: number[] }[] };
-  viewed: string[]; dead: string[]; slain: number; grace: number; weapon: string; /** How far he has come with each of his arms. */ forms: Record<string, number>; guardians: Record<string, object>;
+  viewed: string[]; dead: string[]; slain: number; grace: number; weapon: string; /** How far he has come with each weapon. */ forms: Record<string, number>; guardians: Record<string, object>;
 }
 export interface Rest { viewed: string[]; dead: string[]; slain: number; grace: number; weapon: Weapon; guardians: Record<string, unknown> }
 type Weapon = Player['weapon'];
@@ -15,9 +15,9 @@ const cm = (n: number) => Math.round(n * 1000) / 1000;
 export function pack(level: Level, s: Snap, rest: Rest): Kept {
   const some = (a: ArrayLike<number>, blank: (n: number) => boolean) => { const out: [number, number][] = []; for (let i = 0; i < a.length; i++) if (!blank(a[i]!)) out.push([i, cm(a[i]!)]); return out; };
   return {
-    v: KEEP, level: level.id, p: [cm(s.p.x), cm(s.p.y + 0.001), cm(s.p.z)], yaw: cm(s.yaw), clock: cm(s.clock), fired: [...s.fired], seen: [...s.seen], armed: [...s.armed], off: [...s.off], strikes: [...s.strikes], woken: [...s.woken], taken: [...s.taken], objective: s.objective,
+    v: KEEP, level: level.id, p: [cm(s.p.x), cm(s.p.y + 0.001), cm(s.p.z)], yaw: cm(s.yaw), clock: cm(s.clock), fired: [...s.fired], seen: [...s.seen], armed: [...s.armed], off: [...s.off], strikes: [...s.strikes], woken: [...s.woken], taken: [...s.taken], objective: s.objective, forms: { ...s.forms },
     movers: Object.fromEntries(level.movers.map((m, i) => [m.id, s.movers[i]!])), sieges: Object.fromEntries(level.sieges.map((x, i) => [x.id, s.sieges[i]!])), wells: s.matter.wells.map(w => [cm(w.m), w.lit]),
-    burnt: { now: s.ground.now, patches: s.ground.patches.map(q => ({ lit: some(q.lit, n => n >= NEVER), front: q.front })) }, ...rest, forms: { ...s.forms }, guardians: rest.guardians as Record<string, object>,
+    burnt: { now: s.ground.now, patches: s.ground.patches.map(q => ({ lit: some(q.lit, n => n >= NEVER), front: q.front })) }, ...rest, guardians: rest.guardians as Record<string, object>,
   };
 }
 const strings = (x: unknown): string[] => Array.isArray(x) ? x.filter((q): q is string => typeof q === 'string') : [];
@@ -30,9 +30,10 @@ export function unpack(x: unknown, level: Level, base: Snap): { snap: Snap; rest
   const by = (q: unknown) => (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, movers = by(k.movers), sieges = by(k.sieges), has = new Set(level.triggers.map(t => t.id)), wells = Array.isArray(k.wells) ? k.wells : [], burnt = by(k.burnt), patches = Array.isArray(burnt.patches) ? burnt.patches : [];
   // What the level no longer has is dropped.
   const known = [...level.solids, ...level.movers, ...level.hazards, ...level.surfaces, ...level.colds, ...level.gravities ?? [], ...level.streams ?? [], ...level.sieges, ...level.chases, ...level.tinder ?? []], names = new Set(known.map(o => o.id));
+  const forms = by(k.forms), form = (w: keyof Snap['forms']) => Math.max(base.forms[w], Math.min(3, Math.floor(num(forms[w], 0))));
   const snap: Snap = {
-    ...base, p: { x: p[0]!, y: p[1]!, z: p[2]! }, yaw: num(k.yaw, base.yaw), clock: num(k.clock, 0), fired: new Set(strings(k.fired)), seen: new Set(strings(k.seen)), armed: new Map(pairs(k.armed).filter(q => has.has(q[0]))), off: new Set(strings(k.off).filter(q => names.has(q))),
-    strikes: new Map(pairs(k.strikes)), woken: new Set(strings(k.woken)), taken: new Set(strings(k.taken) as Verb[]), forms: Object.fromEntries(Object.entries(base.forms).map(([w, n]) => [w, Math.min(3, Math.max(n, num(by(k.forms)[w], n)))])) as Snap['forms'], objective: typeof k.objective === 'string' ? k.objective : '',
+    ...base, forms: { blade: form('blade'), spear: form('spear'), chain: form('chain') }, p: { x: p[0]!, y: p[1]!, z: p[2]! }, yaw: num(k.yaw, base.yaw), clock: num(k.clock, 0), fired: new Set(strings(k.fired)), seen: new Set(strings(k.seen)), armed: new Map(pairs(k.armed).filter(q => has.has(q[0]))), off: new Set(strings(k.off).filter(q => names.has(q))),
+    strikes: new Map(pairs(k.strikes)), woken: new Set(strings(k.woken)), taken: new Set(strings(k.taken) as Verb[]), objective: typeof k.objective === 'string' ? k.objective : '',
     movers: level.movers.map((m, i) => two(movers[m.id]) ?? base.movers[i]!), sieges: level.sieges.map((m, i) => two(sieges[m.id]) ?? base.sieges[i]!),
     matter: { ...base.matter, wells: base.matter.wells.map((w, i) => { const q = wells.length === base.matter.wells.length ? wells[i] as unknown[] : null; return Array.isArray(q) ? { m: num(q[0], w.m), lit: q[1] === true } : w; }) },
     ground: patches.length !== base.ground.patches.length ? base.ground : { now: num(burnt.now, 0), patches: base.ground.patches.map((q, i) => { const r = by(patches[i]), lit = q.lit.slice().fill(NEVER); if (Array.isArray(r.lit)) for (const c of r.lit) { const t = two(c); if (t && t[0] >= 0 && t[0] < lit.length) lit[t[0]] = t[1]; } return { lit, wet: q.wet.slice().fill(0), front: Array.isArray(r.front) ? r.front.filter(c => Number.isInteger(c) && c >= 0 && c < lit.length) : [] }; }) },
