@@ -249,14 +249,14 @@ const cp = (id: string, x: number, y: number, z: number, w: number, d: number, a
 const say = (id: string, x: number, y: number, z: number, w: number, d: number, text: string) => triggers.push({ id, zone: zone(x, y + 1.5, z, w, 4, d), actions: [{ do: 'hint', text }] });
 
 triggers.push({ id: 'wake', actions: [{ do: 'cutscene', id: 'wood.waking' }] });
-triggers.push({ id: 'begin', after: 'wood.waking', actions: [{ do: 'objective', text: 'Reach the bright hill' }, { do: 'hint', text: 'Hold Shift to run. You will vault what is low and leap what is wide.' }] });
+triggers.push({ id: 'begin', after: 'wood.waking', actions: [{ do: 'objective', text: 'Reach the bright hill' }, { do: 'hint', text: 'Hold {sprint} to run. You will vault what is low and leap what is wide.' }] });
 say('h-cut', 0, 0, -20, 60, 6, 'Keep running. Do not stop at the edge.');
 say('h-dash', 0, 0, -35, 60, 6, 'Past the stumps the water is too wide for a leap. Leap, and in the air press {dodge}.');
 say('h-short', 0, -4.9, -52.6, 60, 6, 'Short. No harm: climb out. In the air, {dodge} throws you further, once until you land.');
 say('h-climb', 0, 0, -57, 60, 5, 'The thorns shut the way. Run at the great tree to climb it.');
 say('h-dive', -5, 8.4, -85, 6, 6, 'Jump here to dive into the leaves far below.');
 cp('cp-canopy', 0, 9, -62.5, 5, 5);
-cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with the left button. Turn its leap with the right, or jump it.' }]);
+cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with {attack}. Turn its leap with {parry}, or jump it.' }]);
 cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns your cuts from in front. Parry as its blade falls, then answer.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
 triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, ...['eye1', 'eye2', 'eye3', 'eye4'].map(id => ({ do: 'strikes' as const, id, on: true })), { do: 'objective', text: 'Slip past her, to the right' }, { do: 'hint', text: 'She springs where she sees you. Keep moving in the open, and rest only behind a trunk.' }] });
