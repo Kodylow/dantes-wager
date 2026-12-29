@@ -4,7 +4,7 @@ import { rng } from '../../sim/math.ts';
 import type { V3 } from '../../sim/types.ts';
 import { drawn, Env, noise, ramp, strip } from '../fx/env.ts';
 
-const JETS = 640, STAINS = 640, J = 20, S = 16;
+const JETS = 1100, STAINS = 760, J = 20, S = 16;
 export const STAIN = { splat: 0, pool: 1, run: 2, smear: 3 } as const;
 /** What the world is, to blood: how high the floor is under a point, and what a straight line meets, as a point on stone and the way it faces. */
 export interface Ground { floor(x: number, y: number, z: number): number | null; stone(a: V3, b: V3): { at: V3; n: V3 } | null; /** Whether there is stone right behind this point of a wall. */ backed(at: V3, n: V3): boolean }
@@ -36,16 +36,16 @@ export class Blood {
   spray(p: V3, d: V3, n: number, speed: number, spread: number, floor: number, thick = 1, marks = 0.3, wait = 0) {
     const R = this.rand; n = Math.round(n * 1.5); marks /= 1.4; for (let i = 0; i < n; i++) {
       const a = R() * 6.283, h = R() * 2 - 1, w = Math.sqrt(1 - h * h), s = spread * Math.sqrt(R()), rope = R() < 0.24, v = speed * (0.18 + R() * R() * 1.1); let x = d.x + Math.cos(a) * w * s, y = d.y + h * s + 0.16, z = d.z + Math.sin(a) * w * s; const l = Math.hypot(x, y, z) || 1; x *= v / l; y *= v / l; z *= v / l; const q = rope ? 0.45 + R() * 0.35 : 0.96, at = { x: p.x + (R() - 0.5) * 0.08, y: p.y + (R() - 0.5) * 0.08, z: p.z + (R() - 0.5) * 0.08 };
-      this.jet(at, x, y, z, x * q, y * q - 0.3, z * q, rope ? 0.05 + R() * 0.11 : 0.012 + R() * 0.012, 0.55 + R() * 0.4, (rope ? 0.009 + R() * R() * 0.02 : 0.006 + R() * R() * 0.017) * thick, floor, null, wait); if (R() < marks) this.land(at, x, y, z, (rope ? 0.13 : 0.07) + R() * R() * 0.22 * thick, wait);
+      this.jet(at, x, y, z, x * q, y * q - 0.3, z * q, rope ? 0.03 + R() * 0.05 : 0.0035 + R() * 0.006, rope ? 0.2 + R() * 0.16 : 0.6 + R() * 0.4, (rope ? 0.012 + R() * R() * 0.02 : 0.007 + R() * R() * 0.021) * thick, floor, null, wait); if (R() < marks) this.land(at, x, y, z, (rope ? 0.13 : 0.07) + R() * R() * 0.22 * thick, wait);
     }
   }
   /** A sheet thrown off the blade: it leaves along the way the edge was going, turns with it, and tears as it goes. `out`: from the one who struck to the one struck. */
   sheet(p: V3, d: V3, out: V3, speed: number, wide: number, floor: number, wait = 0) {
-    const R = this.rand, t = 0.55, ux = d.x * speed + out.x * speed * 0.15, uy = d.y * speed + 0.9 + R(), uz = d.z * speed + out.z * speed * 0.15, wx = (d.x * t + out.x * 0.55) * speed * 0.62, wy = d.y * speed * 0.4 + 0.5, wz = (d.z * t + out.z * 0.55) * speed * 0.62, tilt = (R() - 0.5) * 0.5; this.jet(p, ux, uy, uz, wx, wy, wz, 0.1 + R() * 0.05, 0.42 + R() * 0.14, wide, floor, { x: out.x, y: out.y + tilt + 0.35, z: out.z }, wait); for (let i = 0; i < 3; i++) { const k = R(); this.land(p, ux + (wx - ux) * k, uy + (wy - uy) * k, uz + (wz - uz) * k, 0.2 + R() * 0.28, wait); }
+    const R = this.rand, t = 0.55, ux = d.x * speed + out.x * speed * 0.15, uy = d.y * speed + 0.9 + R(), uz = d.z * speed + out.z * speed * 0.15, wx = (d.x * t + out.x * 0.55) * speed * 0.62, wy = d.y * speed * 0.4 + 0.5, wz = (d.z * t + out.z * 0.55) * speed * 0.62, tilt = (R() - 0.5) * 0.5; this.jet(p, ux, uy, uz, wx, wy, wz, 0.06 + R() * 0.035, 0.3 + R() * 0.1, wide, floor, { x: out.x, y: out.y + tilt + 0.35, z: out.z }, wait); for (let i = 0; i < 3; i++) { const k = R(); this.land(p, ux + (wx - ux) * k, uy + (wy - uy) * k, uz + (wz - uz) * k, 0.2 + R() * 0.28, wait); }
   }
   /** One beat of a cut artery. `k`: how strong it still is. */
   gush(p: V3, d: V3, k: number, floor: number) {
-    const R = this.rand, v = 2 + 3 * k; for (let i = 0; i < 4; i++) { const a = R() * 6.283, s = 0.05 + 0.2 * R(), x = d.x * v + Math.cos(a) * s * v, y = d.y * v + 0.5, z = d.z * v + Math.sin(a) * s * v, b = 0.45 + R() * 0.3, turn = (R() - 0.5) * 1.1; this.jet(p, x, y, z, x * b + turn, y * b, z * b - turn, 0.13 + R() * 0.09, 0.7 + R() * 0.25, (0.008 + 0.012 * R()) * (0.6 + 0.5 * k), floor, null, i * 0.02); this.land(p, x * 0.85, y * 0.85, z * 0.85, 0.12 + 0.2 * R() * k, 0.05); } this.spray(p, d, 5 + Math.round(6 * k), v, 0.42, floor, 0.8, 0.16);
+    const R = this.rand, v = 2 + 3 * k; for (let i = 0; i < 4; i++) { const a = R() * 6.283, s = 0.05 + 0.2 * R(), x = d.x * v + Math.cos(a) * s * v, y = d.y * v + 0.5, z = d.z * v + Math.sin(a) * s * v, b = 0.45 + R() * 0.3, turn = (R() - 0.5) * 1.1; this.jet(p, x, y, z, x * b + turn, y * b, z * b - turn, 0.05 + R() * 0.05, 0.3 + R() * 0.15, (0.012 + 0.014 * R()) * (0.6 + 0.5 * k), floor, null, i * 0.02); this.land(p, x * 0.85, y * 0.85, z * 0.85, 0.12 + 0.2 * R() * k, 0.05); } this.spray(p, d, 7 + Math.round(8 * k), v, 0.42, floor, 0.8, 0.16);
   }
 
   // --- on stone ---------------------------------------------------------------
@@ -61,7 +61,7 @@ export class Blood {
   // --- how it looks -------------------------------------------------------------
   private air() {
     const E = this.env, m = new MeshStandardNodeMaterial({ side: DoubleSide, metalness: 0 }), at = attribute<'vec4'>('bAt', 'vec4'), from = attribute<'vec4'>('bFrom', 'vec4'), to = attribute<'vec4'>('bTo', 'vec4'), form = attribute<'vec4'>('bForm', 'vec4'), flat = attribute<'vec4'>('bFlat', 'vec4');
-    const age = E.clock.sub(at.w), s = uv().x, across = varying(positionGeometry.y.mul(2)), along = varying(s), seed = varying(form.y), sheet = varying(form.w), old = varying(age.sub(s.mul(from.w)).max(0).div(to.w)), floor = varying(form.z), nrm = varying(vec3(0)), high = varying(float(0)), len = varying(float(0));
+    const age = E.clock.sub(at.w), s = uv().x, across = varying(positionGeometry.y.mul(2)), along = varying(s), seed = varying(form.y), sheet = varying(form.w), old = varying(age.sub(s.mul(from.w)).max(0).div(to.w)), floor = varying(form.z), nrm = varying(vec3(0)), high = varying(float(0)), len = varying(float(0)), flew = varying(age.sub(s.mul(from.w)).max(0));
     const place = (u: ReturnType<typeof float>) => { const t = age.sub(u.mul(from.w)).max(0), v = mix(from.xyz, to.xyz, u); // A strand is never straight: it left a moving wound, and it wavers more the longer it flies.
       const k = form.w.greaterThan(0.5).select(float(0.12), float(1)).mul(t.mul(from.xyz.length()).mul(0.03).min(0.055)), q = u.mul(from.w).mul(34).add(form.y.mul(40)); return at.xyz.add(v.mul(exp(t.mul(-DRAG)).oneMinus()).div(DRAG)).add(vec3(0, t.mul(t).mul(-G / 2), 0)).add(vec3(q.sin().add(q.mul(2.3).add(1.7).sin().mul(0.5)), q.mul(1.3).add(form.y.mul(9)).cos(), q.mul(0.9).add(2.1).sin().add(q.mul(2.7).cos().mul(0.4))).mul(k)); };
     m.positionNode = Fn(() => {
@@ -69,9 +69,11 @@ export class Blood {
       const dir = select(form.w.greaterThan(0.5), lie, side).toVar(), n = select(form.w.greaterThan(0.5), normalize(way.cross(lie).add(vec3(0, 0.0001, 0))), eye).toVar(), p = here.add(dir.mul(positionGeometry.y.mul(2).mul(wide))).toVar(); nrm.assign(normalize(n.mul(select(n.dot(eye).lessThan(0), float(-1), float(1))).add(dir.mul(positionGeometry.y.mul(select(form.w.greaterThan(0.5), float(0.5), float(1.7))))))); high.assign(p.y); len.assign(from.xyz.length().mul(from.w));
       return mix(at.xyz, p, step(0, age).mul(step(age, to.w.add(from.w))));
     })();
-    const n = noise().sample(vec2(along.mul(len.mul(0.55).add(0.12)).add(seed.mul(7.1)), across.mul(select(sheet.greaterThan(0.5), float(0.3), float(0.03))).add(seed.mul(3.7)))).toVar(), rope = across.abs().oneMinus().add(n.r.sub(0.5).mul(1.5)).sub(old.mul(old).mul(1.5)).sub(ramp(0.6, 0.35, n.b).mul(ramp(0, 0.45, old)).mul(1.5)), torn = across.abs().oneMinus().mul(1.6).min(1).mul(0.6).add(n.r.sub(0.5).mul(1.25)).add(n.b.sub(0.5).mul(0.55)).sub(old.mul(1.7)).sub(0.12);
+    const n = noise().sample(vec2(along.mul(len.mul(0.55).add(0.12)).add(seed.mul(7.1)), across.mul(select(sheet.greaterThan(0.5), float(0.3), float(0.03))).add(seed.mul(3.7)))).toVar(), bead = along.mul(len.div(0.055).max(1).floor()).add(0.0001), one = bead.floor().mul(12.99).add(seed.mul(78.2)).sin().mul(43758.5).fract(), mid = bead.fract().sub(0.5).mul(2),
+      // Whole for a tenth of a second, then a string of drops of every size, some of them gone; round at both ends.
+      burst = ramp(0.035, 0.13, flew), drop = one.mul(0.75).add(0.2).mul(ramp(0.12, 0.2, one).max(burst.oneMinus())), rope = mix(across.abs().oneMinus().add(n.r.sub(0.5).mul(1.1)), float(1).sub(vec2(across.div(drop.max(0.05)), mid.div(drop.mul(0.55).add(0.25).max(0.05))).length()).add(0.12), burst).sub(old.pow(6)), torn = across.abs().oneMinus().mul(1.6).min(1).mul(0.6).add(n.r.sub(0.5).mul(1.25)).add(n.b.sub(0.5).mul(0.55)).sub(old.mul(1.7)).sub(0.12);
     m.maskNode = select(sheet.greaterThan(0.5), torn.greaterThan(0.08), rope.greaterThan(0.12)).and(high.greaterThan(floor));
-    const thin = select(sheet.greaterThan(0.5), ramp(0.5, 0.08, torn), float(0.15)); m.colorNode = mix(vec3(0.026, 0.0008, 0.001), vec3(0.085, 0.0026, 0.0024), thin.add(n.g.sub(0.5).mul(0.5)).clamp(0, 1)); m.roughnessNode = float(0.3);
+    const thin = select(sheet.greaterThan(0.5), ramp(0.5, 0.08, torn), float(0.15)); m.colorNode = mix(vec3(0.048, 0.0014, 0.0016), vec3(0.14, 0.0042, 0.0038), thin.add(n.g.sub(0.5).mul(0.5)).clamp(0, 1)); m.roughnessNode = float(0.3);
     m.normalNode = normalize(cameraViewMatrix.mul(vec4(nrm.add(vec3(n.g.sub(0.5), n.b.sub(0.5), n.r.sub(0.5)).mul(0.9)), 0)).xyz); m.emissiveNode = vec3(0.0022, 0.0001, 0.0001); return m;
   }
   private stone() {
@@ -88,4 +90,4 @@ export class Blood {
   }
 }
 /** Metres a second lost each second, and gravity, for blood in the air. */
-const DRAG = 1.5, G = 11;
+const DRAG = 1.9, G = 17;

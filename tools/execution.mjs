@@ -1,6 +1,6 @@
-/** node tools/execution.mjs <scissors|colossus|furnace> [--film] [--at 0.3,0.7 | --from 0 --to 4.4 --every 0.1] [--view side|other|front|back|top] [--light 1] [--w 640] [--fps 30] [--foe 0] [--calm] [--port 5499] [--out shots/exec]
+/** node tools/execution.mjs <id> [--film] [--at 0.3,0.7 | --from 0 --to 4.4 --every 0.1] [--view side|other|front|back|top] [--light 1] [--w 640] [--fps 30] [--foe 0] [--calm] [--port 5499] [--out shots/exec]
  *  One long finisher, in the arena court, through the real game. `--film` writes an mp4 as it is seen, slow motion and all, and a sheet of five frames a second. Otherwise it photographs moments, by the event's own clock, on one sheet:
- *  through its own camera, or with `--view` from a fixed place, to judge the bodies. Prints by how many centimetres any hand missed what it was to hold. */
+ *  through its own camera, or with `--view` from a fixed place, to judge the bodies. `--foe n`: which of the umbrae. Prints by how many centimetres any hand missed what it was to hold. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), has = k => a.includes('--' + k), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, id = a[0], out = opt('out', 'shots/exec'), film = has('film'), fps = +opt('fps', 30), w = +opt('w', film ? 640 : 480); mkdirSync(out, { recursive: true });
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5499), width: w });

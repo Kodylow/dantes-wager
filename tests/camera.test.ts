@@ -126,6 +126,9 @@ describe('camera in fights', () => {
     }
     expect(locked).toBeGreaterThan(600); expect(finishes).toBeGreaterThan(60); expect(seen / locked).toBeGreaterThan(0.97); expect(aside / locked).toBeGreaterThan(0.8);
   }, 40000);
+  it('cannot lose the hero, whatever course the fight takes', () => {
+    for (const pack of PACKS) for (let seed = 1; seed <= 30; seed++) { const s = yard(pack), r = film(s, duel(s, seed), { rail: new Rail(), seconds: 45 }), why = `${PACKS.indexOf(pack)} ${seed} ${JSON.stringify(r)}`; expect(r.lost, why).toBe(0); expect(r.pops, why).toBe(0); expect(r.blocked, why).toBe(0); expect(r.gap, why).toBeGreaterThan(CLEAR); }
+  }, 60000);
   it('pushes in for a finisher and comes back, even against a wall', () => {
     for (const w of [9, 3.4]) { const s = yard([['umbra', 0, -2]], w), rail = new Rail(); let shut = 99, n = 0; const r = film(s, () => { n++; if (n === 30) s.fight.shatter(s.enemies[0]); return { ...NO_INPUT, look: rail.yaw, attack: n > 34 && n < 38 }; }, { rail, seconds: 6, view: q => { if (s.player.state === 'finish') shut = Math.min(shut, q.cam.fov); return { p: { ...q.cam.position }, yaw: q.yaw, pitch: 0 }; } }); clean(r); steady(r); expect(r.states).toContain('finish'); expect(shut).toBeLessThan(52); expect(rail.cam.fov).toBeGreaterThan(60); }
   });
@@ -282,6 +285,6 @@ describe('a crowd', () => {
   });
   it('slows for a step of the streak and the last of a fight, not for each death', () => {
     let kills = 0, slow = 0, steps = 0; for (const seed of [1, 2]) wade(seed, () => {}, (e, s, r) => { const v = r.savour(e, s); if (e.t === 'kill') kills++; if (v) slow++; if (e.t === 'streak' && e.n > e.was && e.tier > 0) { steps++; expect(v).not.toBeNull(); } });
-    expect(kills).toBeGreaterThan(30); expect(steps).toBeGreaterThan(0); expect(slow / kills).toBeLessThan(0.4);
+    expect(kills).toBeGreaterThan(30); expect(steps).toBeGreaterThan(0); expect(slow / kills).toBeLessThan(0.2);
   });
 });

@@ -17,13 +17,13 @@ export class Quake {
       const turned = vec3(q.x.mul(c).add(q.z.mul(s)), q.y, q.z.mul(c).sub(q.x.mul(s))).toVar(), right = normalize(axis.cross(vec3(0.0001, 0, 1))).toVar(), ahead = right.cross(axis), nn = attribute<'vec3'>('normal', 'vec3'), nt = vec3(nn.x.mul(c).add(nn.z.mul(s)), nn.y, nn.z.mul(c).sub(nn.x.mul(s))); n.assign(right.mul(nt.x).add(axis.mul(nt.y)).add(ahead.mul(nt.z))); up.assign(positionGeometry.y);
       return at.xyz.add(right.mul(turned.x).add(axis.mul(turned.y.sub(form.y.mul(rise.oneMinus())))).add(ahead.mul(turned.z))).add(vec3(0, -0.04, 0)).mul(step(0, age).mul(step(age, form.w)));
     })();
-    const grit = noise().sample(positionWorld.xz.add(positionWorld.yy).mul(0.31)).toVar(); m.normalNode = transformNormalToView(normalize(n.add(vec3(grit.r, grit.g, grit.b).sub(0.5).mul(0.5)))); m.colorNode = mix(vec3(tone[0], tone[1], tone[2]).mul(0.16), vec3(tone[0], tone[1], tone[2]).mul(0.55), grit.g.mul(0.8).add(up.mul(0.3))); m.roughnessNode = float(0.86); this.mesh = drawn(g, m, 0); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.visible = false;
+    const grit = noise().sample(positionWorld.xz.add(positionWorld.yy).mul(0.31)).toVar(); m.normalNode = transformNormalToView(normalize(n.add(vec3(grit.r, grit.g, grit.b).sub(0.5).mul(0.5)))); m.colorNode = mix(vec3(tone[0], tone[1], tone[2]).mul(0.07), vec3(tone[0], tone[1], tone[2]).mul(0.26), grit.g.mul(0.8).add(up.mul(0.3))); m.roughnessNode = float(0.86); this.mesh = drawn(g, m, 0); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.visible = false;
   }
   /** `ok`: whether the floor there is whole. */
   hit(p: V3, r: number, floor: (x: number, z: number) => number | null) {
-    const R = this.rand, now = this.env.clock.value; for (const [k, n, tall] of [[0.36, 7, 0.5], [0.62, 12, 0.95], [0.95, 18, 0.7]] as const) for (let j = 0; j < n; j++) {
-      const a = (j + R() * 0.8) / n * 6.283 + k * 5, d = r * k * (0.88 + R() * 0.26), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = floor(x, z); if (y === null) continue; const i = this.i * W, o = 0.45 + R() * 0.55; this.i = (this.i + 1) % CAP;
-      this.data.set([x, y, z, now + d / 26, Math.cos(a) * o, 1, Math.sin(a) * o, 0, 0.3 + R() * 0.5, tall * (0.45 + R() * 0.9), R() * 6.283, 1.5 + R() * 0.9], i);
+    const R = this.rand, now = this.env.clock.value; for (const [k, n, tall] of [[0.36, 7, 0.3], [0.62, 12, 0.55], [0.95, 18, 0.42]] as const) for (let j = 0; j < n; j++) {
+      const a = (j + R() * 0.8) / n * 6.283 + k * 5, d = r * k * (0.88 + R() * 0.26), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = floor(x, z); if (y === null) continue; const i = this.i * W, o = 0.6 + R() * 1.1; this.i = (this.i + 1) % CAP;
+      this.data.set([x, y, z, now + d / 26, Math.cos(a) * o, 1, Math.sin(a) * o, 0, 0.4 + R() * R() * 0.8, tall * (0.45 + R() * 0.9), R() * 6.283, 1.5 + R() * 0.9], i);
     } this.buf.needsUpdate = true; this.until = now + 3;
   }
   update() { this.mesh.visible = this.env.clock.value < this.until; }

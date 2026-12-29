@@ -34,6 +34,9 @@ export class Fx {
   /** The elements thread's own drawing of what he holds in his hand, in place of the simple one in `fight/hand.ts`. */
   set matter(m: Matter) { this.fight.matter = m; }
 
+  /** Whether a dead man's own body is to be put away. */
+  buried(id: string) { return this.fight.buried(id); }
+
   event(e: SimEvent) {
     const p = e.p, P = this.sim.player; this.fight.event(e); this.elements?.event(e, this.sim);
     switch (e.t) {

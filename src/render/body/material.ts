@@ -1,7 +1,7 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, fract, screenCoordinate, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
+import { attribute, float, fract, screenCoordinate, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
 
-import { bloodied } from './sever.ts';
+import { bloodied, FIGURE } from './sever.ts';
 
 /** Per-figure look, read by the one shared material through mesh.userData.look. */
 export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number; /** 1: it goes from the ground up, as smoke does, and not all over. */ rise?: number }
@@ -29,8 +29,8 @@ export function bodyMaterial() {
   // A thin cold rim keeps black figures readable against black; heat runs along cracks when a brute winds up.
   const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3), crack = mx_noise_float(grain.mul(vec3(11, 7, 11))).add(mx_noise_float(grain.mul(31)).mul(0.25)).abs(), core = smoothstep(0.62, 0.12, grain.sub(vec3(0, 1.36, 0)).mul(vec3(0.9, 1, 1)).length()), vein = smoothstep(0.045, 0.0, crack).add(smoothstep(0.3, 0.0, crack).mul(0.16)).mul(core).mul(heat);
   const burn = smoothstep(0.12, 0.0, edge).mul(smoothstep(0.0, 0.05, dis).add(ember.mul(surf.w.clamp(0, 1)).mul(1.2)));
-  m.emissiveNode = glow.mul(surf.z.mul(4).add(vein.mul(1.05)).add(burn)).add(mix(vec3(0.03, 0.032, 0.045), tint, 0.35).mul(rim).mul(0.32)).add(cut.flash);
-  return shared = m;
+  m.emissiveNode = glow.mul(surf.z.mul(4).add(vein.mul(1.05)).add(burn)).add(mix(vec3(0.03, 0.032, 0.045), tint, 0.35).mul(rim).mul(0.12)).add(cut.flash);
+  m.outputNode = vec4(output.rgb, FIGURE); return shared = m;
 }
 let fire: MeshBasicNodeMaterial | null = null;
 /** Tongue of flame for souls that are fire. `grain.y` runs 0 at the root to 1 at the tip. */

@@ -4,14 +4,15 @@
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
 import { BoxGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, materialMetalness, materialRoughness, mx_noise_float, normalView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
-import { bloodied, bloodyWeapon, gore, TEE } from './sever.ts';
+import { attribute, float, materialMetalness, materialRoughness, mx_noise_float, normalView, output, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { bloodied, FIGURE, bloodyWeapon, gore, TEE } from './sever.ts';
 import { clipIds, makeRig, marksOf, type BodyId, type Marks, type Rig } from '../assets/index.ts';
 import type { Cue } from './cue.ts';
 import { Wounds, type Jar } from './wound.ts';
 import { Blend } from './blend.ts';
 import { BLOW_ACTS } from './blows.ts';
 import { DIE_ACTS } from './deaths.ts';
+import { EXECUTION_ACTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
 import { GRAPPLE_ACTS } from './grapple.ts';
 import { mapped, takeAt, wayAt, type Act } from './takes.ts';
@@ -30,7 +31,7 @@ const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
 /** What several recordings show between them. */
-const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...GRAPPLE_ACTS, ...BLOW_ACTS };
+const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...GRAPPLE_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS };
 /** Clips that go somewhere they should not after this moment are held here instead. */
 const LAST: Record<string, number> = { 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
 /** How a body dies: the moment of the recording to show at each moment of the game. A killed man there takes half a second to believe it; here the legs go at once. */
@@ -86,9 +87,9 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial): MeshStandardNodeMa
   const smoke = mx_noise_float(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).mul(0.62).add(mx_noise_float(grain.mul(27)).mul(0.3)).add(0.5).clamp(0.02, 0.98), rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), left = smoke.sub(gone), cut = bloodied(grain, id === 'hero'), skin = src.map ? texture(src.map, uv()) : vec4(1), here = id === 'hero' ? left.greaterThan(0) : left.greaterThan(0).and(cut.here); m.maskShadowNode = here; m.maskNode = id === 'hero' ? here : here.and(veiled());
   m.colorNode = vec4(cut.colour(skin.rgb.mul(uniform(src.color))), skin.a); m.roughnessNode = cut.rough(materialRoughness); m.metalnessNode = cut.metal(materialMetalness);
   const burn = smoothstep(0.12, 0.0, left).mul(smoothstep(0.0, 0.05, dis)), rim = float(1).sub(normalView.dot(positionViewDirection).abs()), thin = rim.pow(4), wide = rim.pow(2);
-  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.14)).add(wide.mul(heat).mul(0.2))).add(vec3(0.05, 0.055, 0.075).mul(id === 'hero' ? 1.7 : 1).mul(rim.pow(3))).add(cut.flash);
+  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.05)).add(wide.mul(heat).mul(0.2))).add(vec3(0.05, 0.055, 0.075).mul(id === 'hero' ? 1 : 0.4).mul(rim.pow(3))).add(cut.flash);
   const e = EYES[id]; if (e) { const big = id === 'brute' ? 0.7 : 1, p = vec3(grain.x.abs().sub(e[3]), grain.y.sub(e[1]), grain.z.sub(e[2])), d = p.mul(vec3(1, 1.5, 0.55)).length().mul(big); light = light.add(glow.mul(smoothstep(0.022, 0.004, d).mul(3.2).add(smoothstep(0.05, 0.0, d).mul(0.35)))); }
-  m.emissiveNode = light; m.envMapIntensity = src.envMapIntensity; mats.set(id, m); return m;
+  m.outputNode = vec4(output.rgb, FIGURE); m.emissiveNode = light; m.envMapIntensity = src.envMapIntensity; mats.set(id, m); return m;
 }
 /** Where each point is on the body at rest, in metres: the file packs positions into its own units. */
 function grain(m: SkinnedMesh) {
@@ -266,6 +267,8 @@ export class Skin {
   /** The pose just sampled, seen in a glass. The fingers stay as they were: the sword is still in the right hand. */
   private slow = false; private actOn = ''; private takeOn = 0; private path = [0, 0, 0, 0, 0, 0];
   /** The whole body turned, thrown and carried, about its hips, over whatever pose was just sampled. */
+  /** The ground a recorded body covers, which the file keeps apart from the body: laid back in, to the inch, for two who were recorded together. */
+  private along(m: Marks, t: number, s: number) { const R = m.root, f = clamp(t * 30, 0, R.length - 1), i = Math.min(R.length - 2, Math.floor(f)), u = f - i; if (i < 0) return; this.hips.x += (R[i][0] + (R[i + 1][0] - R[i][0]) * u) / s; this.hips.z += (R[i][1] + (R[i + 1][1] - R[i][1]) * u) / s; }
   private carry(a: Act, t: number) {
     if (!a.go) return; const p = wayAt(a.go, t, this.path), U = this.hipsUp, h = this.n.get('Hips')!; this.hips.applyAxisAngle(UP, p[0] * RAD); q1.setFromAxisAngle(UP, p[0] * RAD).multiply(q2.setFromEuler(EUL.set(p[4] * RAD, 0, p[5] * RAD, 'YXZ'))); this.q[h].premultiply(q1); this.hips.x += p[1] * U; this.hips.y += p[2] * U; this.hips.z += p[3] * U;
   }
@@ -307,9 +310,9 @@ export class Skin {
     if (on) {
       const m = marksOf(on)!, r = REEL.test(cue!.id); again ||= on === was && cue!.t < this.then - 1e-4; const begins = on !== was || again; if (begins) this.mirror = tk ? !!tk.mirror : /\/death\/right/.test(cue!.id) || this.id !== 'brute' && (r ? /[FB]$/.test(on) && !!(this.turn & 1) : /death[FB]$/.test(on) && !!(this.nth & 2)); this.then = cue!.t;
       // One already reeling is caught part of the way through the next one.
-      const at = (ago: number) => tk ? mapped(tk, cue!.t - ago, m) ?? when({ ...c!, t: Math.max(0, c!.t - ago) }, tk.hit ? { ...m, hit: [tk.hit[1]] } : m, on) : when(ago ? { ...c!, t: Math.max(0, c!.t - ago) } : c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0), lay = (t: number, ago: number) => { this.sample(on, Math.min(m.dur, t)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', t, 0.4); if (this.mirror) this.flip(); if (act) this.carry(act, cue!.t - ago); };
+      const at = (ago: number) => tk ? mapped(tk, cue!.t - ago, m) ?? when({ ...c!, t: Math.max(0, c!.t - ago) }, tk.hit ? { ...m, hit: [tk.hit[1]] } : m, on) : when(ago ? { ...c!, t: Math.max(0, c!.t - ago) } : c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0), lay = (t: number, ago: number) => { this.sample(on, Math.min(m.dur, t)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', t, 0.4); if (this.mirror) this.flip(); if (tk?.whole) this.along(m, t, w.s); if (act) this.carry(act, cue!.t - ago); };
       if (begins && live > 0 && !this.first && c!.t > live * 0.5) { lay(at(live), live); this.blend.before(this.q, this.hips); }
-      this.when = at(0); lay(this.when, 0); if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.loose) this.spare(k); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!tk?.loose) this.plant(on, this.when, w, dt, k, begins);
+      this.when = at(0); lay(this.when, 0); if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.loose) this.spare(k); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!tk?.loose && !tk?.whole) this.plant(on, this.when, w, dt, k, begins);
     } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (act) this.carry(act, cue!.t); else if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
     if (!on || !REEL.test(cue!.id)) { this.warm -= dt; if (this.warm <= 0) this.turn = 0; }
     const now = on || (gait && !cue ? gait.stand ? 'stand' : 'walk' : ''); this.playing = now; this.legs = !!on || now === 'walk'; const cut = now !== was || again || over, blows = !!on && c!.hits.length > 0 && c!.hits[0] > 0.04, chained = this.idler < 0.6; this.idler = blows ? 0 : this.idler + live; if (cut) this.heft = blows && chained;
