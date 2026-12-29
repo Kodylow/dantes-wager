@@ -6,7 +6,8 @@ import { SCENES } from '../story/index.ts';
 import type { Scene } from '../story/types.ts';
 import { Audio } from './audio.ts';
 import { Bank } from './sfx/bank.ts';
-import { air, contact, type Contact, type Who } from './sfx/blows.ts';
+import { FINISH, type FinishId } from '../sim/combat/moves.ts';
+import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, told, type Contact, type Layer, type Who } from './sfx/blows.ts';
 import { Mixer } from './sfx/mixer.ts';
 import { measure, wav } from './score/check.dev.ts';
 
@@ -42,4 +43,13 @@ export async function reel(names: string[], each: number, drawn = false) {
     const h = hits[0], q = { at: t + lead }; mix.play(dmg > 25 ? 'swing_2' : 'swing_0', { at: t }); if (h.on === 'hero') mix.play('hurt', q); else if (h.kill) mix.play('kill', q); else mix.play(dmg > 20 ? 'hit_heavy' : 'hit', q); if (h.on === 'brute' && h.react !== 'broken') mix.play('clang', { ...q, db: -2 }); });
   return { b: await c.startRendering() };
 }
-Object.assign(window, { P: { REEL, reel, play, measure, wav } });
+/** Whole finishers and the rarer sounds of a fight, one after another, stops and all. Names: a finisher's id, or a key of ODD. */
+const R = Math.random;
+export const ODD: Record<string, () => Layer[]> = { parry: () => parried(false, R), 'parry brute': () => parried(true, R), opened: () => opened('umbra', R), 'opened brute': () => opened('brute', R), guardbreak: () => guardbreak(R), quake: () => quake(0.85, R), 'into a wall': () => crash('umbra', 'wall', 8, R), floor: () => crash('umbra', 'ground', 7, R), 'floor brute': () => crash('brute', 'ground', 9, R), ...Object.fromEntries((['hero', 'umbra', 'brute', 'hound'] as Who[]).flatMap(w => (['strike', 'pain', 'die', 'fall'] as const).map(x => [`${w} ${x}`, () => cry(w, x, 1, R)]))) };
+export async function tell(names: string[], each: number) {
+  const sec = names.length * each + 1, c = new OfflineAudioContext(2, sec * SR, SR), bank = new Bank(false), mix = new Mixer(c, bank); mix.room({ t60: 1.6, pre: 0.02, damp: 0.4, wet: 0.25, early: 0.5 }, 3); await bank.record(c); mix.update(0.01);
+  names.forEach((n, i) => { const t0 = 0.2 + i * each, F = FINISH[n as FinishId]; if (!F) { mix.blow(ODD[n](), { at: t0 + 0.3 }); return; } const f = finisher(n as FinishId, n === 'great' ? 'brute' : 'umbra', R);
+    const slow = (t: number) => { const u = told(n as FinishId, t); return t > F.kill ? told(n as FinishId, F.kill) + F.stops.at(-1)!.ticks / 60 + (t - F.kill) * 1.5 : u; }; for (const q of f.cues) mix.blow(q.ls, { at: t0 + slow(q.t) }); f.stops.forEach((ls, k) => mix.blow(ls, { at: t0 + told(n as FinishId, F.stops[k].at) })); });
+  return { b: await c.startRendering() };
+}
+Object.assign(window, { P: { REEL, reel, ODD, tell, play, measure, wav } });
