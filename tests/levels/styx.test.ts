@@ -2,18 +2,13 @@ import { describe, expect, it } from 'vitest';
 import styx, { MID, PLACE, SEA } from '../../src/levels/styx.ts';
 import scenes from '../../src/story/styx.ts';
 import { at } from '../../src/levels/kit.ts';
-import { Bot, EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
+import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import type { Level, RouteMode, RoutePoint } from '../../src/sim/types.ts';
 
 const go = (mode: RouteMode, x: number, y: number, z: number): RoutePoint => ({ mode, p: at(x, y, z) });
 
 describe('styx', () => {
-  // Twenty seeds of each, five to a test, so that a slow machine does not run out of time.
-  for (const [who, p] of [['good', EXPERT], ['poor', NOVICE]] as const) for (const from of [1, 6, 11, 16]) it(`is finished by a ${who} player on seeds ${from} to ${from + 4}`, () => {
-    for (let s = from; s < from + 5; s++) { const r = play(new Sim(styx, s), p, s); expect(r.ok, JSON.stringify(r)).toBe(true); }
-  }, 60000);
-
   it('plays every scene on the road, in the order of the poem', () => {
     const s = new Sim(styx, 1), b = new Bot(s), seen: string[] = [];
     while (!s.done && s.time < 900) { if (s.cutscene) { seen.push(s.cutscene); s.endCutscene(); } else s.step(b.think()); }

@@ -162,7 +162,7 @@ export class Rites implements Keeper {
     const P = this.s.player, k = LOOSE[c.element]; if (k && c.shape.kind === 'bolt') { const f = fwd(e.yaw), a = { x: e.p.x + f.x * 0.7, y: e.p.y + 1.4, z: e.p.z + f.z * 0.7 }, M = this.s.matter, sp = c.shape.speed, t = hdist(a, P.p) / sp * 0.6; M.spawn(k, 0.7 + c.poise / 40, a, M.aim(k, a, { x: P.p.x + P.vel.x * t, y: P.p.y + 1, z: P.p.z + P.vel.z * t }, sp), e.id); return; }
     this.arsenal.foe(c, id, e.id, e.p, e.yaw, { x: P.p.x + P.vel.x * 0.4, y: P.p.y, z: P.p.z + P.vel.z * 0.4 }); }
   /** May this foe take a turn? The dazzled and the frozen do not. */
-  able(e: Enemy) { if (this.sent?.flees(e.p)) return false; const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; /* a shade on fire thinks of nothing else */ if (a?.has('burning') && this.nature(e.id, 'fire') > 0.5 && e.spawn.kind !== 'brute') return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
+  able(e: Enemy) { if (this.sent?.flees(e.p) || e.common && this.s.horde.still) return false; const a = this.arsenal.ails.get(e.id), M = this.s.matter; if (M.bodies.length && hdist(e.p, this.s.player.p) > 2.4 && Math.max(M.veil(e.p), M.veil(this.s.player.p)) > 0.5) return false; /* a shade on fire thinks of nothing else */ if (a?.has('burning') && this.nature(e.id, 'fire') > 0.5 && e.spawn.kind !== 'brute') return false; return !a || !a.has('dazzled') && !a.has('frozen') && !a.has('dread'); }
   pace(e: Enemy) { return this.arsenal.slow(e.id) * (e.spawn.guise ? GUISES[e.spawn.guise].speed : 1) * (e.spawn.guise !== 'mired' && this.s.matter.mud(e.p) ? MATTER.mud.foe : 1); }
   /** A foe's great blow meets a raised wall. */
   batter(e: Enemy, reach: number, poise: number) { if (poise >= T.guard.breaks) this.s.matter.smash(e.p, reach, e.id, e.yaw); for (const o of [...this.arsenal.live]) if (o.solid && o.hero && hdist(o.p, e.p) < reach + o.r && poise >= T.guard.breaks) this.arsenal.casts.batter(o.solid, poise); }
@@ -205,8 +205,8 @@ export class Rites implements Keeper {
     if ((what === 'kill' || what === 'common') && this.dooms.live.length) { this.arsenal.grace.gain('swept'); return; } this.arsenal.grace.gain(what, this.arsenal.of('hero').has('dread')); }
   /** He walks, and there is no resistance (9.90): they run from him as frogs before the snake, and what burns or flies near him goes out. */
   private passes() {
-    const s = this.s, S = this.sent, M = s.matter; if (!S) return; const say = (c: SentCue) => s.emit({ t: 'sent', p: { ...S.p }, cue: c }); if (S.phase === 'far') { if (S.way.dead !== undefined && s.horde.dead >= S.way.dead && S.begin()) say('clangour'); return; }
-    const P = s.player; for (const c of S.tick(P.state !== 'ground' || Math.hypot(P.vel.x, P.vel.z) > 0.4)) say(c); if (!S.here) return;
+    const s = this.s, S = this.sent, M = s.matter; if (!S) return; const say = (c: SentCue) => s.emit({ t: 'sent', p: { ...S.p }, cue: c }); if (S.phase === 'far') { const A = S.way.after; if ((S.way.dead !== undefined && s.horde.dead >= S.way.dead || A && (s.fired.has(A) || s.seenScenes.has(A))) && S.begin()) say('clangour'); return; }
+    const P = s.player; for (const c of S.tick(P.state !== 'ground' || Math.hypot(P.vel.x, P.vel.z) > 0.4)) say(c); if (S.phase === 'gone') s.fired.add(S.way.id); if (!S.here) return;
     for (const e of s.enemies) if (e.common && e.state !== 'dormant' && e.state !== 'dead' && S.flees(e.p)) s.horde.rout(e, S.p);
     for (const b of [...M.bodies]) if (b.by !== 'hero' && b.at !== 'held' && b.kind !== 'earth' && hdist(b.p, S.p) < SENT.hush) b.m -= 2.5 * DT;
     for (const o of [...this.arsenal.live]) if (!o.hero && hdist(o.p, S.p) < SENT.hush) this.arsenal.casts.loose(o.by);

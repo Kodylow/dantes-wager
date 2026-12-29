@@ -13,7 +13,7 @@ export const SENT = {
   bow: 0.8,
   source: { ref: '9.90', line: 'He opened it, for there was no resistance.', ours: 'That it may be met in a fight. What it does there is what it does at Dis.' },
 } as const;
-export interface Passage { id: string; /** He comes when so many of the horde are dead. Unset: when `begin` is called. */ dead?: number; path: V3[]; /** Metres along the path where it stops and lifts the rod, and for how long. */ rod?: { at: number; secs: number } }
+export interface Passage { id: string; /** He comes when so many of the horde are dead. Unset: when `begin` is called. */ dead?: number; /** Or once this trigger or scene is over. */ after?: string; /** Metres a second. Default SENT.speed. */ speed?: number; path: V3[]; /** Metres along the path where it stops and lifts the rod, and for how long. */ rod?: { at: number; secs: number } }
 export type SentPhase = 'far' | 'sound' | 'walk' | 'rod' | 'gone';
 export type SentCue = 'clangour' | 'seen' | 'rod' | 'open' | 'bow' | 'gone';
 
@@ -23,6 +23,7 @@ export class Sent {
   constructor(way: Passage) { this.way = way; this.p = { ...way.path[0] }; for (let i = 1; i < way.path.length; i++) this.len.push(hdist(way.path[i - 1], way.path[i])); this.put(0); }
   begin() { if (this.phase === 'far') { this.phase = 'sound'; this.t = 0; return 'clangour' as SentCue; } return null; }
   get here() { return this.phase === 'walk' || this.phase === 'rod'; }
+  /** How much of the way he has gone, from 0 to 1. */ get share() { return this.phase === 'gone' ? 1 : this.s / this.length; }
   get length() { return this.len.reduce((a, b) => a + b, 0); }
   /** Not yet come, whatever happened before. */
   reset() { this.phase = 'far'; this.t = this.still = 0; this.bowed = this.opened = false; this.put(0); }
@@ -33,7 +34,7 @@ export class Sent {
     if (this.phase === 'sound') { if (this.t >= SENT.sound) { this.phase = 'walk'; this.t = 0; out.push('seen'); } return out; }
     this.still = moving ? 0 : this.still + DT; if (!this.bowed && this.still >= SENT.bow) { this.bowed = true; out.push('bow'); }
     if (this.phase === 'rod') { if (this.t >= this.way.rod!.secs) { this.phase = 'walk'; this.t = 0; out.push('open'); } return out; }
-    this.put(this.s + SENT.speed * DT);
+    this.put(this.s + (this.way.speed ?? SENT.speed) * DT);
     if (this.way.rod && !this.opened && this.s >= this.way.rod.at) { this.opened = true; this.phase = 'rod'; this.t = 0; out.push('rod'); }
     else if (this.s >= this.length) { this.phase = 'gone'; out.push('gone'); }
     return out;
