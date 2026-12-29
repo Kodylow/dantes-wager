@@ -1,5 +1,5 @@
-import { AdditiveBlending, Color, DataTexture, Vector3, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, type Node } from 'three/webgpu';
-import { abs, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { AdditiveBlending, Color, DataTexture, Vector3, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, type Material, type Node } from 'three/webgpu';
+import { abs, attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { overlay } from '../../skins/scans.ts';
 import { FIRE_Y } from '../../../levels/heresy/plan.ts';
 import { mx_noise_float } from '../../noise.ts';
@@ -53,33 +53,32 @@ export function loadStone(): Promise<unknown> {
   const l = new TextureLoader(), get = async (f: string, to: any, srgb: boolean) => { try { const t = await l.loadAsync(`assets/places/arena/${f}.webp`); t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; to.value = t; } catch (e) { console.error(`${f} could not be fetched`, e); } };
   return asked ??= Promise.all((Object.keys(SCANS) as ScanName[]).flatMap(k => [get(`${k}-c`, scans[k].c, true), get(`${k}-n`, scans[k].n, false)]));
 }
-interface Clad { side: ScanName; top: ScanName; tint: number; light?: number; deep?: number; size?: number; rough?: number; metal?: number; /** Firelight caught from the plain below. */ warm?: number; travels?: boolean }
+interface Clad { side: ScanName; top: ScanName; tint: number; light?: number; deep?: number; size?: number; rough?: number; metal?: number; /** Firelight caught from the plain below. */ warm?: number; travels?: boolean; /** Tint, depth and scale come with each corner (`tStuff`, `tTint`), so that stones of several kinds are drawn as one. */ fused?: boolean }
 /** Scanned masonry laid on a box: one scan on its sides, another on its top, dirtied by height, and warmed from below by the fires that stand round it. */
 function clad(o: Clad): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial(), p: any = o.travels ? positionLocal : positionWorld, w: any = positionWorld, N: any = normalWorldGeometry, a: any = abs(N).pow(6), k: any = a.div(a.x.add(a.y).add(a.z).max(1e-4)), S = scans[o.side], F = scans[o.top], zs = o.size ?? SCANS[o.side], zt = SCANS[o.top];
+  const m = new MeshStandardNodeMaterial(), p: any = o.travels ? positionLocal : positionWorld, w: any = positionWorld, N: any = normalWorldGeometry, a: any = abs(N).pow(6), k: any = a.div(a.x.add(a.y).add(a.z).max(1e-4)), S = scans[o.side], F = scans[o.top], stuff: any = o.fused ? varying(attribute('tStuff', 'vec2')) : null, zs: any = stuff ? stuff.y : float(o.size ?? SCANS[o.side]), zt = SCANS[o.top];
   const slow: any = mx_noise_float(p.mul(0.13)).mul(0.5).add(0.5), broad: any = mx_noise_float(p.mul(vec3(0.5, 0.16, 0.5))).mul(0.5).add(0.5), U1 = vec2(p.z, p.y.negate()).div(zs), U2 = vec2(p.x, p.y.negate()).div(zs).add(0.37), U3 = vec2(p.x, p.z).div(zt);
   const s = (t: any): any => t.xy.mul(2).sub(1), n1: any = S.n.sample(U1), n2: any = S.n.sample(U2), n3: any = F.n.sample(U3), a1 = s(n1), a2 = s(n2), a3 = s(n3);
-  const g = vec3(0, a1.y, a1.x).mul(k.x).add(vec3(a2.x, a2.y, 0).mul(k.z)).add(vec3(a3.x, 0, a3.y.negate()).mul(k.y)).mul(o.deep ?? 1.25), nw: any = N.add(g.sub(N.mul(dot(g, N)))).normalize();
+  const g = vec3(0, a1.y, a1.x).mul(k.x).add(vec3(a2.x, a2.y, 0).mul(k.z)).add(vec3(a3.x, 0, a3.y.negate()).mul(k.y)).mul(stuff ? stuff.x : o.deep ?? 1.25), nw: any = N.add(g.sub(N.mul(dot(g, N)))).normalize();
   // A second, larger reading of the same wall hides where the first repeats.
   const c1 = S.c.sample(U1).rgb.mul(k.x).add(S.c.sample(U2).rgb.mul(k.z)), c2 = S.c.sample(U1.mul(0.41).add(0.13)).rgb.mul(k.x).add(S.c.sample(U2.mul(0.41).add(0.71)).rgb.mul(k.z)), top = F.c.sample(U3).rgb.mul(k.y).mul(1.15), base: any = mix(c1, c1.mul(c2).mul(5.5), smoothstep(0.35, 0.65, slow)).add(top);
-  const soot = smoothstep(FIRE_Y - 2, FIRE_Y + 13, w.y).mul(0.6).add(0.4), runs = smoothstep(0.72, 0.42, broad).mul(k.y.oneMinus()).mul(0.42), dust = k.y.mul(smoothstep(0.45, 0.8, slow)).mul(0.4), col: any = mix(base.mul(rgb(o.tint)).mul((o.light ?? 1) * 1.9).mul(slow.mul(0.5).add(0.72)).mul(soot).mul(float(1).sub(runs)), vec3(0.23, 0.215, 0.205), dust);
+  const soot = smoothstep(FIRE_Y - 2, FIRE_Y + 13, w.y).mul(0.6).add(0.4), runs = smoothstep(0.72, 0.42, broad).mul(k.y.oneMinus()).mul(0.42), dust = k.y.mul(smoothstep(0.45, 0.8, slow)).mul(0.4), col: any = mix(base.mul(o.fused ? varying(attribute('tTint', 'vec3')) as any : rgb(o.tint).mul(o.light ?? 1)).mul(1.9).mul(slow.mul(0.5).add(0.72)).mul(soot).mul(float(1).sub(runs)), vec3(0.23, 0.215, 0.205), dust);
   const lit: any = LAND.map.sample(onLand(w.xz.add(N.xz.mul(2.5)))).level(3), h: any = w.y.sub(FIRE_Y + 1.5).max(0), warm: any = lit.x.mul(lit.x).mul(LAND.top).mul(h.mul(-0.21).exp()).mul(float(0.62).sub(nw.y.mul(0.5)));
   const r = n1.z.mul(k.x).add(n2.z.mul(k.z)).add(n3.z.mul(k.y)); m.colorNode = col; m.metalness = o.metal ?? 0; m.roughnessNode = (o.rough ? mix(float(o.rough), r, 0.5) : r) as never; m.normalNode = (cameraViewMatrix as any).mul(vec4(nw, 0)).xyz.normalize();
   const flicker = sin(U.fire.mul(6.1).add(w.x.mul(0.3))).mul(0.08).add(1); m.emissiveNode = col.mul(vec3(1, 0.3, 0.055)).mul(warm).mul((o.warm ?? 1) * 3.4).mul(flicker).mul(float(1).sub(U.still.mul(0.6))).mul(alive(w.x)); return m;
 }
 const TOMB: Clad = { side: 'stone', top: 'stone', tint: 0xd8cabb }, SLAB: Clad = { side: 'stone', top: 'stone', tint: 0xcfc6c0, light: 0.9 };
+const CLIMB: Clad = { side: 'wall', top: 'floor', tint: 0xe6d6c2, light: 1.05, deep: 1.5 }, ROAD: Clad = { side: 'wall', top: 'floor', tint: 0xb9b1b0, deep: 1.4 }, IRON: Clad = { side: 'wall', top: 'floor', tint: 0x9a9298, light: 0.8, deep: 1.5, size: 11 };
 export const MATTER = {
   tomb: clad(TOMB),
-  climb: clad({ side: 'wall', top: 'floor', tint: 0xe6d6c2, light: 1.05, deep: 1.5 }),
+  climb: clad(CLIMB),
   slab: clad(SLAB),
-  road: clad({ side: 'wall', top: 'floor', tint: 0xb9b1b0, deep: 1.4 }),
-  iron: clad({ side: 'wall', top: 'floor', tint: 0x9a9298, light: 0.8, deep: 1.5, size: 11 }),
+  road: clad(ROAD),
+  iron: clad(IRON),
   crag: stone({ pale: 0x5d5552, dark: 0x1c1a1c, course: 99, brick: 99, depth: 1.5, heat: 0.22 }),
   char: stone({ pale: 0x4a4344, dark: 0x141114, course: 99, brick: 99, depth: 0.7, heat: 0, cracks: 0.05 }),
   plate: stone({ pale: 0x6e6a6c, dark: 0x1d1b1e, course: 99, brick: 99, depth: 0.5, heat: 0, metal: 0.65, rough: 0.46 }),
 };
-/** The same two stones for lids that travel. */
-export const TRAVEL = new Map([[MATTER.tomb, clad({ ...TOMB, travels: true })], [MATTER.slab, clad({ ...SLAB, travels: true })]]);
 /** Molten light inside tombs. Seen through gaps, never as a surface you would study. */
 export const EMBER = new MeshBasicNodeMaterial();
 { const p = positionWorld, rise = U.fire, n = mx_noise_float(vec3(p.x.mul(2.1), p.y.mul(1.1).sub(rise.mul(1.5)), p.z.mul(2.1))).add(mx_noise_float(vec3(p.x.mul(5.3), p.y.mul(2.6).sub(rise.mul(2.7)), p.z.mul(5.3))).mul(0.5)).mul(0.42).add(0.5).clamp(0, 1), hot = smoothstep(0.38, 0.86, n); EMBER.colorNode = mix(vec3(0.075, 0.006, 0.0015), vec3(1.9, 0.62, 0.11), hot.mul(hot)).add(vec3(0.32, 0.035, 0.004).mul(smoothstep(0.25, 0.6, n))).mul(float(1).sub(U.still.mul(0.72))).mul(U.flare.mul(0.7).add(1)).mul(alive(p.x)); }
@@ -90,4 +89,17 @@ export const RIM = new MeshBasicNodeMaterial();
 export const SEEN = new MeshBasicNodeMaterial();
 { const n = mx_noise_float(positionWorld.mul(1.1).sub(vec3(0, U.fire.mul(1.6), 0))).mul(0.5).add(0.5); SEEN.colorNode = mix(rgb(0xe03204), rgb(0xffb040), n).mul(n.mul(1.6).add(0.9)).mul(smoothstep(10.5, 14, U.me.distance(positionWorld)).max(U.awake)).mul(U.seer).add(vec3(0.004, 0.003, 0.004)); }
 export const VOID = new MeshBasicNodeMaterial({ color: 0x020102 });
+/** Molten light, the line round a lid and plain dark, drawn as one: `tStuff` says which. */
+export const GLOW = new MeshBasicNodeMaterial();
+{ const k: any = varying(attribute('tStuff', 'vec2')); GLOW.colorNode = mix(mix(EMBER.colorNode as any, RIM.colorNode as any, k.x), vec3(0.0006, 0.0003, 0.0006), k.y); }
+export interface Kind { as: Material; tint: number[]; stuff: number[]; /** So little of it that the whole city's is one drawing. */ wide?: boolean }
+/** Kinds of stuff that can be drawn as one: what each becomes, and what its corners must carry. */
+const fused = (travels: boolean) => {
+  const all = new Map<Material, Kind>(), dressed = clad({ ...TOMB, fused: true, travels }), rubble = clad({ ...ROAD, fused: true, travels }), put = (m: Material, o: Clad, as: Material) => { const c = new Color(o.tint).multiplyScalar(o.light ?? 1); all.set(m, { as, tint: [c.r, c.g, c.b], stuff: [o.deep ?? 1.25, o.size ?? SCANS[o.side]] }); };
+  put(MATTER.tomb, TOMB, dressed); put(MATTER.slab, SLAB, dressed); put(MATTER.climb, CLIMB, rubble); put(MATTER.road, ROAD, rubble); put(MATTER.iron, IRON, rubble);
+  [EMBER, RIM, VOID].forEach((m, i) => all.set(m, { as: GLOW, tint: [0, 0, 0], stuff: [i === 1 ? 1 : 0, i === 2 ? 1 : 0], wide: true })); return all;
+};
+export const FUSED = fused(false), /** The same, for lids that travel and carry their pattern with them. */ TRAVEL = fused(true);
+/** Throws a shadow and is never seen. */
+export const GHOST = new MeshBasicNodeMaterial(); GHOST.colorWrite = GHOST.depthWrite = GHOST.depthTest = false; GHOST.shadowSide = DoubleSide;
 export const glow = () => new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });

@@ -9,8 +9,8 @@ function body(file, mesh = 0, part = 0) {
   return { idx, P: get(at.POSITION, 3), A, L, C };
 }
 // In the order legion.ts reads them: near, far, fallen, shadow, fallen further off; then the cleaver and the sword, carried and dropped.
-const lists = []; for (const [name, tris, plain, slack = 0.06] of [['body/fiend', 7000], ['body/fiend-far', 1900], ['body/fiend-far', 800, false, 0.1], ['body/fiend-far', 230, true], ['body/fiend-far', 430, false, 0.3], ['weapon/cleaver', 800], ['weapon/cleaver', 260, false, 0.3], ['weapon/corpse-sword', 400], ['weapon/corpse-sword', 160, false, 0.3]]) {
-  const b = body(name), [i, err] = plain ? S.simplifySloppy(b.idx, b.P, 3, null, tris * 3, 1) : S.simplifyWithAttributes(b.idx, b.P, 3, b.A, 5, [0.4, 0.4, 0.4, 0.3, 0.3], null, tris * 3, slack, slack > 0.06 ? ['Permissive'] : []); console.log(name, b.idx.length / 3, '->', i.length / 3, 'error', err.toFixed(4)); lists.push(i); }
+const lists = []; for (const [name, tris, plain, slack = 0.06] of [['body/fiend', 14000], ['body/fiend-far', 3000], ['body/fiend-far', 1600, false, 0.1], ['body/fiend-far', 420, true], ['body/fiend-far', 430, false, 0.3], ['weapon/cleaver', 800], ['weapon/cleaver', 260, false, 0.3], ['weapon/corpse-sword', 400], ['weapon/corpse-sword', 160, false, 0.3]]) {
+  const b = body(name), [i, err] = plain ? S.simplifySloppy(b.idx, b.P, 3, null, tris * 3, 1) : S.simplifyWithAttributes(b.idx, b.P, 3, b.A, 5, [0.4, 0.4, 0.4, 0.3, 0.3], null, Math.min(tris * 3, b.idx.length), slack, slack > 0.06 ? ['Permissive'] : []); console.log(name, b.idx.length / 3, '->', i.length / 3, 'error', err.toFixed(4)); lists.push(i); }
 const write = (file, lists) => { const out = new Uint16Array(lists.reduce((n, l) => n + l.length + 2, 0)); let o = 0; for (const l of lists) { out[o++] = l.length & 0xffff; out[o++] = l.length >>> 16; out.set(l, o); o += l.length; } writeFileSync(file, out); console.log(file, out.byteLength, 'bytes'); };
 write('public/assets/horde/thin.bin', lists);
 // The stones of the court that only throw shadows, for the sun and all six sides of a fire. A shadow a few centimetres off is still the same shadow.

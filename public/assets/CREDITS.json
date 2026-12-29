@@ -425,6 +425,14 @@
   },
   {
     "file": "places/gluttony/*",
+    "title": "Rough Linen",
+    "author": "colormass, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rough_linen",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; used on cloths draped and torn in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
     "title": "Food Apple 01",
     "author": "Oliver Harries",
     "source": "https://polyhaven.com/a/food_apple_01",
