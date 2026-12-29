@@ -5,7 +5,7 @@ import type {} from '../types.ts';
 /** Proving ground for Nimrod, on the lines of his court in Cocytus: a broken bank, then the margin of the well, and behind him the dark. He brings the floor of the court himself. */
 const k = new Kit(), foes: EnemySpawn[] = [], foe = (id: string, x: number, z: number, group: string, kind: EnemyKind = 'umbra') => foes.push({ id, kind, p: at(x, 0, z), yaw: 0, group, dormant: true });
 k.slab(0, 0, 60, 60, 26, 30); // the bank he comes in by
-for (const s of [-1, 1]) { k.slab(s * 34, 16, 42, 8, 62, 50); k.slab(s * 7.5, 5, 48.5, 4, 2.4, 5, { skin: 'masonry' }); }
+for (const s of [-1, 1]) { k.slab(s * 34, 14, 61, 8, 26, 50); k.slab(s * 31, 1.5, 36, 2, 24, 6, { skin: 'masonry' }); k.slab(s * 7.5, 5, 48.5, 4, 2.4, 5, { skin: 'masonry' }); }
 k.slab(0, 16, 77, 76, 8, 50);
 for (const [x, z] of [[-13, 33.5], [12, 31.5]]) k.slab(x, 4.2, z, 3, 2, 4.2, { skin: 'masonry' }); // stumps of wall: the only shelter from the horn
 for (let i = 0; i < 8; i++) foe(`h${i}`, -17.5 + i * 5, 44 + (i % 2) * 3, 'gang');
