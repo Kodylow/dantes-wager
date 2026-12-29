@@ -98,6 +98,7 @@ export class Bot {
     else if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
     // What stands between him and a point no higher has cost him his life once, over the top: this time he goes round it.
     if (this.cost === this.i && wp.mode === 'run' && dy < 0.3 && P.state === 'ground') { if (s.world.face(P.p, dx / d, dz / d, 1.4)?.s.climb) this.round = this.n + 50; if (this.n < this.round) { inp.mx = -dz / d; inp.mz = dx / d; inp.jump = false; } }
+    if (wp.dash && P.state === 'air' && P.vel.y < 0.5) inp.dodge = this.n % 2 === 0;
     this.footing(inp);
     if (wp.mode === 'run' && wp.past) { // only through a fight that has thrown him off his way: elsewhere a wall may be a door about to open
       const f = s.world.face(P.p, dx / d, dz / d, 1.4)?.s, wall = !!f && !f.climb && f.c.y + f.h.y > P.p.y + 2.6 && d > 1.5; this.pushed = wall && Math.hypot(P.p.x - this.was.x, P.p.z - this.was.z) < 0.02 ? this.pushed + 1 : wall ? this.pushed : 0; this.was = { x: P.p.x, z: P.p.z };
