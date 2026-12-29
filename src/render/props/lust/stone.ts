@@ -38,7 +38,7 @@ function rubble(s: Solid, r: () => number): BufferGeometry[] {
 /** What hangs under a stone in the storm: broken masses torn off with it, and pieces still leaving. */
 function roots(s: Solid, r: () => number): BufferGeometry[] {
   const out: BufferGeometry[] = [], bot = s.c.y - s.h.y, C = Math.cos(s.yaw), S = Math.sin(s.yaw);
-  for (let i = 0; i < 16; i++) { const a = r() * 6.28, far = i > 8, k = far ? 0.25 + r() * r() * 0.8 : 0.9 + r() * 1.3, q = far ? 0.8 + r() * 0.55 : r() * 0.35, lx = Math.sin(a) * s.h.x * q, lz = Math.cos(a) * s.h.z * q, h = far ? k : k * (1 + r() * 1.6); out.push(crag(small('root', [s.c.x + lx * C + lz * S, far ? bot + r() * 5 - 3 : bot - h * 0.4 + 1, s.c.z - lx * S + lz * C], [k, h, k], r() * 6), { cell: far ? 0.42 : 0.62, rough: k * 0.4, taper: 0.8, down: 0, tint: 0xa8aebb })); }
+  for (let i = 0; i < 16; i++) { const a = r() * 6.28, far = i > 8, k = far ? 0.25 + r() * r() * 0.8 : 0.9 + r() * 1.3, q = far ? 0.8 + r() * 0.55 : r() * 0.35, lx = Math.sin(a) * s.h.x * q, lz = Math.cos(a) * s.h.z * q, h = far ? k : k * (1 + r() * 1.6); out.push(crag(small('root', [s.c.x + lx * C + lz * S, /* never up through the floor he fights on */ Math.min(far ? bot + r() * 5 - 3 : bot - h * 0.4 + 1, s.c.y + s.h.y - h - k * 0.4 - 0.3), s.c.z - lx * S + lz * C], [k, h, k], r() * 6), { cell: far ? 0.42 : 0.62, rough: k * 0.4, taper: 0.8, down: 0, tint: 0xa8aebb })); }
   return out;
 }
 /** Draws only a shadow. */

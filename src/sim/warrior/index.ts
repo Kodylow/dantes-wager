@@ -18,6 +18,7 @@ export interface Chain { phase: 'rest' | 'out' | 'taut' | 'home'; p: V3; dir: V3
 const F = T.far;
 const thrust = (dmg: number, poise: number, react: Hit['react'], push: number, stop: number): Hit => ({ from: 0, to: 0, way: 'thrust', dmg, poise, react, push, stop, reach: 0, arc: 0 });
 const AIMED = thrust(F.spear.dmg * F.aim.dmg, F.spear.poise * F.aim.dmg, 'stagger', 5, 4), OUT = thrust(F.spear.dmg, F.spear.poise, 'stagger', 3, 2), HOME = thrust(F.spear.home, F.spear.poise, 'stagger', 1.4, 2), HARD = thrust(F.spear.dmg, F.spear.poise, 'down', 3, 2);
+const TORN = thrust(F.spear.dmg * 2, F.spear.poise * 1.5, 'launch', 3, 3);
 const REACH = new Set<Enemy['state']>(['stagger', 'kneel', 'broken']);
 
 export class Warrior {
@@ -48,6 +49,11 @@ export class Warrior {
     }
     if (heavy || this.chain.phase !== 'rest') return false; this.way = this.line(dx, dz, this.throw, false); return this.go('hook', 'chain:far');
   }
+  /** Asked for by name: the long cast goes through all of them, and the hook takes more than one. See calling.ts. */
+  special(id: 'cast' | 'hook', dx: number, dz: number) { const spear = id === 'cast'; this.way = this.line(dx, dz, spear ? F.spear.far : this.throw, spear); this.long = spear; this.hard = false; this.go(spear ? 'hurl' : 'hook', spear ? 'spear:far' : 'chain:far'); }
+  /** The long cast comes home: by itself, or, `hard`, torn back at once. */
+  home(hard = false) { this.hard = hard; if (this.spear.phase === 'stuck') this.recall(); }
+  private long = false; private hard = false;
   private get throw() { return F.chain.far * (this.arts.has('reach') ? 1.5 : 1); }
   /** The guard has only just come up, or the spear has not yet struck home: a press waits until it can be told what it means. */
   get soon() { const P = this.s.player; return P.state === 'guard' && P.edge <= 0 && P.weapon !== 'blade' && (P.t < F.guard || P.weapon === 'spear' && this.spear.phase === 'out'); }
@@ -74,12 +80,12 @@ export class Warrior {
   /** The moment in a move when the hand opens, or closes. */
   let(id: HeroMoveId) {
     const s = this.s, P = s.player, at = { x: P.p.x + this.way.x * 0.6, y: P.p.y + F.high, z: P.p.z + this.way.z * 0.6 }, S = this.spear, C = this.chain; if (P.act) P.act.met = true;
-    if (id === 'hurl' && S.phase === 'hand') { Object.assign(S, { phase: 'out', p: at, dir: { ...this.way }, far: 0, t: 0, in: null, met: [], wounded: 0 }); this.say('thrown'); }
+    if (id === 'hurl' && S.phase === 'hand') { if (s.calling.going?.id !== 'cast') this.long = this.hard = false; Object.assign(S, { phase: 'out', p: at, dir: { ...this.way }, far: 0, t: 0, in: null, met: [], wounded: 0 }); this.say('thrown'); }
     if (id === 'recall' && S.phase === 'stuck') this.recall();
     this.flung = -9; if (id === 'hook' && C.phase === 'rest') { Object.assign(C, { phase: 'out', p: at, dir: { ...this.way }, far: 0, t: 0, foe: null, draws: false }); }
   }
   private recall() { const S = this.spear, e = this.s.fight.foe(S.in); S.phase = 'home'; S.t = 0; S.met = []; S.in = null; this.told = null; this.say('called'); if (e) { S.met.push(e.id); this.bite(e, this.back, 'recall', this.toward(S.p)); } }
-  private get back() { return this.arts.has('homeward') ? HARD : HOME; }
+  private get back() { return this.hard ? TORN : this.arts.has('homeward') ? HARD : HOME; }
   private say(phase: 'thrown' | 'stuck' | 'called' | 'caught') { this.s.emit({ t: 'spear', p: { ...this.spear.p }, phase, in: this.spear.in ?? undefined }); }
   private away(p: V3) { const f = this.toward(p); return { x: -f.x, z: -f.z }; }
   private toward(p: V3) { const P = this.s.player.p, d = hdist(p, P) || 1; return { x: (P.x - p.x) / d, z: (P.z - p.z) / d }; }
@@ -87,11 +93,14 @@ export class Warrior {
   private bite(e: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }) { const P = this.s.player, was = P.still; this.s.fight.strike(e, h, move, f); P.still = Math.min(Math.max(was, 3), P.still); }
 
   /** To where it stands, too fast to be touched. Never over a gap: there must be floor all the way. */
-  private follow(to: V3, why: 'spear' | 'chain', foe: string | null): boolean {
+  private follow(to: V3, why: 'spear' | 'chain', foe: string | null): boolean { if (!this.dart(to, foe)) return false; this.going = why; return true; }
+  /** To a man's face, faster than he can turn. */
+  rush(e: Enemy): boolean { return this.dart(e.p, e.id, 0.09); }
+  private dart(to: V3, foe: string | null, least = 0.16): boolean {
     const s = this.s, P = s.player, e = s.fight.foe(foe), d0 = hdist(to, P.p), f = { x: (to.x - P.p.x) / (d0 || 1), z: (to.z - P.p.z) / (d0 || 1) }, d = d0 - (e ? T.enemy[e.spawn.kind].r + T.stand : 0.5); if (d < 0.8) return false; let y = P.p.y;
     if (s.world.ray({ ...P.p, y: P.p.y + 1.2 }, { x: P.p.x + f.x * d, y: P.p.y + 1.2, z: P.p.z + f.z * d }) < 1) return false;
     for (let l = 0.4; ; l = Math.min(d, l + 0.4)) { const g = s.world.ground(P.p.x + f.x * l, P.p.z + f.z * l, y + 0.7, 0.05); if (!g || Math.abs(g.y - y) > 0.7) return false; y = g.y; if (l >= d) break; }
-    const end = { x: P.p.x + f.x * d, y, z: P.p.z + f.z * d }; if (!s.clear(end)) return false; P.act = null; P.pain = null; P.yaw = yawOf(f.x, f.z); P.move = { kind: 'pursue', from: { ...P.p }, to: end, dur: Math.max(0.16, d / F.follow), arc: Math.min(1.1, d * 0.09), on: s.world.ground(end.x, end.z, y + 0.1, 0.05)?.s ?? null }; s.set('move'); this.going = why; s.at('pursue'); return true;
+    const end = { x: P.p.x + f.x * d, y, z: P.p.z + f.z * d }; if (!s.clear(end)) return false; P.act = null; P.pain = null; P.yaw = yawOf(f.x, f.z); P.move = { kind: 'pursue', from: { ...P.p }, to: end, dur: Math.max(least, d / F.follow), arc: Math.min(1.1, d * 0.09), on: s.world.ground(end.x, end.z, y + 0.1, 0.05)?.s ?? null }; s.set('move'); s.at('pursue'); return true;
   }
 
   // --- once a tick -------------------------------------------------------------
@@ -107,14 +116,14 @@ export class Warrior {
     if (home) { const x = hand.x - S.p.x, y = hand.y - S.p.y, z = hand.z - S.p.z, l = Math.hypot(x, y, z); S.dir = { x: x / (l || 1), y: y / (l || 1), z: z / (l || 1) }; if (l <= v + 0.5) { S.phase = 'hand'; const n = Math.min(F.spear.heal * 3, S.wounded * F.spear.heal) * (this.arts.has('boon') ? 2 : 1); if (n) { P.hp = Math.min(T.hp, P.hp + n); } this.say('caught'); return; } }
     S.p = { x: S.p.x + S.dir.x * v, y: S.p.y + S.dir.y * v, z: S.p.z + S.dir.z * v }; S.far += v; const f = { x: S.dir.x, z: S.dir.z };
     for (const e of this.met(was, S.p, F.spear.r, S.met)) {
-      S.met.push(e.id); this.bite(e, home ? this.back : this.kept >= F.aim.full ? AIMED : OUT, home ? 'recall' : 'hurl', f); if (home) continue; S.wounded++;
-      if (e.common || e.state === 'dead' || this.forms.spear > 2 && e.spawn.kind !== 'brute' && this.next(e, f)) continue; S.phase = 'stuck'; S.in = e.id; S.t = 0; S.p = { x: e.p.x, y: e.p.y + 1.15, z: e.p.z }; this.say('stuck'); if (this.arts.has('nailed') && e.spawn.kind !== 'brute') s.fight.smite(e, { dmg: 0, poise: F.spear.poise, react: 'down', push: 1 }, f); return;
+      S.met.push(e.id); this.bite(e, home ? this.back : this.kept >= F.aim.full ? AIMED : this.long ? HARD : OUT, home ? 'recall' : 'hurl', f); if (home) continue; S.wounded++;
+      if (this.long ? this.next(e, f, true) : e.common || e.state === 'dead' || this.forms.spear > 2 && e.spawn.kind !== 'brute' && this.next(e, f)) continue; S.phase = 'stuck'; S.in = s.fight.foe(e.id) ? e.id : null; S.t = 0; S.p = { x: e.p.x, y: e.p.y + 1.15, z: e.p.z }; this.say('stuck'); if (this.arts.has('nailed') && e.spawn.kind !== 'brute') s.fight.smite(e, { dmg: 0, poise: F.spear.poise, react: 'down', push: 1 }, f); return;
     }
     if (home) return; const k = s.world.ray(was, S.p); if (k < 1) { S.p = { x: was.x + (S.p.x - was.x) * k, y: was.y + (S.p.y - was.y) * k, z: was.z + (S.p.z - was.z) * k }; S.phase = 'stuck'; S.t = 0; this.say('stuck'); return; }
     if (S.far > F.spear.dip) { S.dir.y -= F.spear.fall * DT; } if (S.far > F.spear.far * 1.6 || S.p.y < s.level.killY) this.recall();
   }
   /** From the third step it goes through a great one too, if another stands behind him: it stops in the last. */
-  private next(e: Enemy, f: { x: number; z: number }) { return this.s.fight.live().some(o => { if (o.common || o === e || this.spear.met.includes(o.id) || o.state === 'held' || o.state === 'fall') return false; const x = o.p.x - e.p.x, z = o.p.z - e.p.z, l = x * f.x + z * f.z; return l > 0 && l < 8 && Math.abs(x * f.z - z * f.x) < 0.7; }); }
+  private next(e: Enemy, f: { x: number; z: number }, any = false) { return this.s.fight.live().some(o => { if (o.common && !any || o === e || this.spear.met.includes(o.id) || o.state === 'held' || o.state === 'fall') return false; const x = o.p.x - e.p.x, z = o.p.z - e.p.z, l = x * f.x + z * f.z; return l > 0 && l < 8 && Math.abs(x * f.z - z * f.x) < 0.7; }); }
   /** Whom a thing meets between two places. */
   private met(a: V3, b: V3, r: number, but: readonly string[]) {
     const x = b.x - a.x, z = b.z - a.z, q = x * x + z * z || 1e-6; return this.s.fight.live().filter(e => { if (but.includes(e.id) || e.state === 'held' || e.state === 'fall') return false; const u = clamp(((e.p.x - a.x) * x + (e.p.z - a.z) * z) / q, 0, 1), y = a.y + (b.y - a.y) * u - e.p.y; return Math.hypot(a.x + x * u - e.p.x, a.z + z * u - e.p.z) < T.enemy[e.spawn.kind].r + r && y > -0.2 && y < (e.spawn.kind === 'hound' ? 1.5 : e.spawn.kind === 'brute' ? 2.8 : 2); }).sort((p, o) => hdist(p.p, a) - hdist(o.p, a));
