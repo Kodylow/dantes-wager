@@ -37,7 +37,7 @@ describe('Lucifer', () => {
     expect(far).toBeCloseTo(24, 0); expect(g.rolled).toBe(1); expect(s.fired.has('lucifer.turned')).toBe(true); expect(s.player.state).toBe('ground');
   });
   it('asks for the turn again only after a fall to a checkpoint from before it', () => {
-    for (const saved of [false, true]) { const { s, g, P } = start(), b = new GuardianBot(s); while (!g.turned) s.step(b.think()); run(s, 1); if (saved) { s.level = { ...s.level, triggers: [{ id: 'cp2', actions: [{ do: 'checkpoint' }] }] }; run(s, 0.1); } P().climb = null; P().state = 'air'; P().p.y = -60; const d = s.deaths; run(s, 2); expect(s.deaths).toBeGreaterThan(d); expect(g.turned).toBe(saved); }
+    for (const saved of [false, true]) { const { s, g, P } = start(), b = new GuardianBot(s); while (!g.turned) s.step(b.think()); run(s, 1); if (saved) { P().climb = null; P().state = 'air'; Object.assign(P().p, s.level.spawn); s.level = { ...s.level, triggers: [{ id: 'cp2', actions: [{ do: 'checkpoint' }] }] }; run(s, 0.3); } P().climb = null; P().state = 'air'; P().p.y = -60; const d = s.deaths; run(s, 2); expect(s.deaths).toBeGreaterThan(d); expect(g.turned).toBe(saved); }
   });
   it('is not passed by standing still', () => expect(trial(ARENAS.lucifer, 1, undefined, 60, () => NO_INPUT).ok).toBe(false));
 });
