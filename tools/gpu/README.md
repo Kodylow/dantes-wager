@@ -21,3 +21,5 @@ For each level, in WebGPU and in WebGL, the bot plays to four route points. At e
 
 ## Shaders built during play
 `node tools/gpu/variants.mjs <level>` plays the route in software and lists every shader built after loading, with the lights that came or went. There should be none. `Game.warm` draws everything once behind the loading cover, and `src/render/steady.ts` keeps hidden lights in the count. What can still break it: a material, mesh or light made after the level has loaded. Make it at load and hide it.
+
+**What does each part cost?** `node tools/gpu/parts.mjs elements` holds the game still at four points of the route, leaves out one part at a time (each thing drawn, the shadows, the simulations of fire and ground) and says how many milliseconds a frame gets back. On a pull request, the label `card elements` (or `card elements styx`) plays only the levels it names and adds this table. The row `nothing` leaves nothing out: its figure is how far the timing wanders, so ignore any saving as small. A `draw` row includes the shadow the thing casts.
