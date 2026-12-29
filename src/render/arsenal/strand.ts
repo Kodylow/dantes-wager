@@ -4,6 +4,8 @@ import type { Way } from '../../sim/combat/moves.ts';
 /** A blow for a lash to make. `at`: seconds into the move when the tip is out at full length and fastest: the middle of the hit. */
 export interface Crack { way: Way; at: number; reach: number; /** Drawn home after contact: who it has caught, or null if it caught nothing. */ pulls?: boolean }
 const smooth = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+/** Slow to start and still quick when it arrives: that is what cracks. */
+const snap = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (2 - x); };
 const G = 9.8, STEP = 1 / 120;
 
 /** A rope as a line of points: free, it hangs, drags and lies on the ground; struck, a loop runs down it to the tip, as in a real whip, and arrives when the sim says the blow lands.
@@ -34,7 +36,7 @@ export class Strand {
     this.over = Math.min(1, this.over + this.dt * 14); const k = this.over; let x = hand.x, y = hand.y, z = hand.z;
     const hold = b.pulls && caught && t > b.at ? smooth((t - b.at) / 0.06) : 0, turns = 9;
     for (let i = 1; i < n; i++) {
-      const s = i / (n - 1), begin = wind + run * 0.62 * s, u = smooth((t - begin) / (run * 0.38 + 1e-4)); let dx: number, dy: number, dz: number;
+      const s = i / (n - 1), begin = wind + run * 0.62 * s, u = snap((t - begin) / (run * 0.38 + 1e-4)); let dx: number, dy: number, dz: number;
       if (round) { const a = (1 - smooth((t - wind * 0.6 - 0.1 * s) / (run + 0.1))) * 2 * Math.PI * -dir; dx = fx * Math.cos(a) + sx * Math.sin(a); dz = fz * Math.cos(a) + sz * Math.sin(a); dy = -0.16 * (1 - s) - 0.02; }
       else if (up) { const a = (1 - u) * Math.PI * 0.94; dx = fx * Math.cos(a); dz = fz * Math.cos(a); dy = Math.sin(a) - (1 - u) * 0.15; }
       else { const a = (1 - u) * 2.5 * dir - 0.12 * dir; dx = fx * Math.cos(a) + sx * Math.sin(a); dz = fz * Math.cos(a) + sz * Math.sin(a); dy = 0.3 * Math.sin((1 - u) * Math.PI) - 0.04; }
