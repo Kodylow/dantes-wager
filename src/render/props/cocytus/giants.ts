@@ -11,7 +11,7 @@ import { giant, horn, iron } from './matter.ts';
 type P3 = [number, number, number];
 const clamp = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
 /** Weathered hide: slow swells, then pits. */
-const hide = (f: Field, big = 0.16, fine = 0.06): Field => (x, y, z) => { const d = f(x, y, z); return d > 1.2 ? d : d + big * fbm(x * 0.5, y * 0.9, z * 0.5, 2) + fine * noise(x * 2.1, y * 2.6, z * 2.1); };
+export const hide = (f: Field, big = 0.16, fine = 0.06): Field => (x, y, z) => { const d = f(x, y, z); return d > 1.2 ? d : d + big * fbm(x * 0.5, y * 0.9, z * 0.5, 2) + fine * noise(x * 2.1, y * 2.6, z * 2.1); };
 /** Locks of hair and beard, combed out from a root line. Hair hides the face: we never look a giant in the eye. */
 const locks = (n: number, root: (t: number) => P3, tip: (t: number) => P3, r: number, seed: number): Part[] => Array.from({ length: n }, (_, i) => { const t = n > 1 ? i / (n - 1) : 0.5, a = root(t), b = tip(t), j = noise(i * 3.7, seed, 0.5) * 0.45; return add(limb(a, [b[0] + j, b[1] + j, b[2] + j * 0.4], r, r * 0.35), 0.22); });
 const skull = (bow = 0): Part[] => [
@@ -30,7 +30,7 @@ const trunk = (s = 1): Part[] => [
 ];
 const armDown = (s: number): Part[] => [add(limb([s * 6.7, 10.6, 0], [s * 7.9, 3.4, 0], 1.95, 1.45), 0.9), add(egg([s * 7.5, 6.6, 0.7], [1.5, 2.4, 1.4]), 0.8), add(limb([s * 7.9, 3.4, 0], [s * 7.3, -5.5, 1.6], 1.55, 0.95), 0.6), add(egg([s * 7.2, -7, 1.9], [1.1, 1.8, 1.3]), 0.5)];
 const cache = new Map<string, BufferGeometry>(); const once = (k: string, f: () => BufferGeometry) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };
-const solid = (g: BufferGeometry, m: Material = giant) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
+export const solid = (g: BufferGeometry, m: Material = giant) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 
 const legs = () => once('legs', () => skinField(hide(join([-1, 1].flatMap(s => [add(limb([s * 2.7, -5, 0], [s * 3.2, -17, 0.9], 2.9, 2), 0.8), add(egg([s * 3.2, -17, 1.6], [1.9, 2.1, 1.7]), 0.8), add(limb([s * 3.2, -17, 0.9], [s * 3.4, -28, 0], 2.1, 1.35), 0.8), add(egg([s * 3.6, -21, -0.9], [1.7, 3.4, 1.5]), 0.8)])), 0.2), [-7, -29, -4], [7, -5, 5], 0.72));
 const body = (id: string, extra: Part[], bow = 0) => once('body' + id, () => skinField(hide(join([...trunk(), ...extra])), [-11, -9.5, -6], [11, 16, 7], 0.37));
@@ -38,7 +38,7 @@ const headOf = (id: string, seed: number, len: number, bow = 0) => once('head' +
 
 /** Two bones that always reach their target. Geometry runs along +Y from the joint. */
 const UPPER = 9, FORE = 8.6;
-class Arm {
+export class Arm {
   root = new Group(); hand = new Group(); private up: Mesh; private fore: Mesh; private s: Vector3; private pole: Vector3;
   constructor(s: P3, pole: P3) {
     this.s = new Vector3(...s); this.pole = new Vector3(...pole).normalize();

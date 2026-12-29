@@ -63,13 +63,13 @@ export class Weather {
       // The far wheel: a slow helix, all turning one way, "hither, thither, downward, upward".
       const orbit = seed.x.mul(130).add(60), spin = seed.y.mul(6.2832).add(E.clock.mul(float(9).div(orbit))), wheel = cameraPosition.mul(vec3(0.94, 0.9, 0.94)).add(vec3(spin.cos().mul(orbit), seed.z.pow(1.5).mul(100).add(E.clock.mul(0.25).add(seed.w.mul(30)).sin().mul(7)).sub(12), spin.sin().mul(orbit)));
       const at = select(local, here, wheel), way = select(local, along, vec3(spin.sin().negate(), E.clock.mul(0.25).add(seed.w.mul(30)).cos().mul(0.25), spin.cos())).toVar();
-      const long = soul ? select(local, seed.w.mul(1.2).add(2.4), seed.w.mul(5).add(6)) : force.mul(0.09).add(seed.w).add(0.7), wide = soul ? long.mul(0.34) : max(seed.w.mul(0.022).add(0.016), cameraPosition.distance(at).mul(0.0024)); // never thinner than a pixel, or it breaks into dots
+      const long = soul ? select(local, seed.w.mul(1.2).add(2.4), seed.w.mul(5).add(6)) : force.mul(0.05).add(seed.w.mul(0.7)).add(0.35), wide = soul ? long.mul(0.34) : max(seed.w.mul(0.022).add(0.016), cameraPosition.distance(at).mul(0.0024)); // never thinner than a pixel, or it breaks into dots
       const side = normalize(way.cross(cameraPosition.sub(at)).add(vec3(0.0001, 0.0001, 0))), wave = soul ? q.x.mul(4).sub(E.clock.mul(5)).add(seed.x.mul(30)).sin().mul(long).mul(0.055).mul(float(0.7).sub(q.x)) : float(0);
       return at.add(way.mul(q.x.mul(long))).add(side.mul(q.y.mul(wide).add(wave))).add(vec3(0, wave.mul(0.6), 0));
     })();
     m.colorNode = Fn(() => {
       const x = uv().x.toVar(), y = uv().y.sub(0.5).mul(2).toVar(), d = positionWorld.distance(cameraPosition), lens = ramp(0.8, 3, d), clear = mix(ramp(230, 50, d).mul(0.5), E.clear(), vLocal), pale = mix(E.ambient, E.key, 0.45).add(0.06);
-      if (!soul) { const a = ramp(1, 0, y.abs()).mul(ramp(0, 0.8, x)).mul(ramp(1, 0.8, x)).mul(gate).mul(vEdge).mul(lens).mul(clear).mul(vSeed.z.mul(0.45).add(0.12)); return vec4(pale.mul(a), a.mul(0.5)); }
+      if (!soul) { const a = ramp(1, 0, y.abs()).mul(ramp(0, 0.8, x)).mul(ramp(1, 0.8, x)).mul(gate).mul(vEdge).mul(lens).mul(clear).mul(vSeed.z.mul(0.3).add(0.05)); return vec4(pale.mul(a), a.mul(0.5)); }
       // One of the "spirits, whirled along": head bowed into the wind, one arm thrown ahead, the body a shroud that frays to nothing.
       const n = noise().sample(vec2(x.mul(0.5).add(E.clock.mul(0.2)).add(vSeed.x.mul(9)), y.mul(0.14).add(vSeed.y.mul(5)))).toVar(), away = float(0.8).sub(x).clamp(0, 1).toVar();
       const lean = select(vSeed.z.greaterThan(0.5), float(1), float(-1)), v = y.mul(lean).sub(away.mul(7).sub(0.6).sin().mul(0.13)).sub(n.g.sub(0.5).mul(away).mul(1.1)).toVar();
