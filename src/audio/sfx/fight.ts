@@ -26,13 +26,15 @@ export class Fight {
   reset() { this.hand.reset(); this.omen = null; this.felled = []; this.let.clear(); this.gore = []; this.foes.clear(); this.act = null; this.n = -1; this.fin = null; this.grip.length = 0; }
   private lately: number[] = [];
   /** When a wave throws a whole crowd down in one instant, the ear gets the first of it whole and only the heart of the rest: more than this at once is not louder, it is only noise. */
-  private put(ls: Layer[], o: PlayOpt = {}) { const t = this.time; this.lately = this.lately.filter(x => x <= t && t - x < 0.1); const n = this.lately.length; if (n > 32) return; /* past this no ear tells one more from none */ if (n > 20) ls = thin(ls, n > 27 ? 1 : 2); for (const l of ls) if (l.db + (o.db ?? 0) > -12 && (l.at ?? 0) < 0.1) this.lately.push(t); this.mix.blow(ls, { ref: 6, ...o }); }
+  private put(ls: Layer[], o: PlayOpt = {}) { const t = this.time; this.lately = this.lately.filter(x => x <= t && t - x < 0.1); const n = this.lately.length; if (n > 14) ls = thin(ls, n > 20 ? 1 : 2); for (const l of ls) if (l.db + (o.db ?? 0) > -12 && (l.at ?? 0) < 0.1) this.lately.push(t); this.mix.blow(ls, { ref: 6, ...o }); }
   /** `many`: it is one of a crowd and still standing, so it leaves room above it for the one that falls. */
   private land(c: Contact, p: PlayOpt['p'], many = false) { const q = room(c); if (many) { this.put(thin(contact(c, R), 6), { p, db: -4, grip: this.gore }); return; } if (c.by === 'hero' || c.on === 'hero') this.mix.clear(q.db, q.sec); this.put(contact(c, R), { p }); }
   /** A voice, unless this one has only just used it. */
   private voice(e: Enemy, what: 'strike' | 'pain' | 'die' | 'fall', w: number, at = 0) { const f = this.seen(e); if (what !== 'die' && what !== 'fall' && this.time - f.cried < 0.45) return; f.cried = this.time; this.put(cry(e.spawn.kind, what, w, R, at), { p: e.p, ref: 7 }); }
   private seen(e: Enemy) { let f = this.foes.get(e.id); if (!f) this.foes.set(e.id, f = { state: e.state, hurled: e.hurled, t: 9, falls: [], act: null, n: -1, hit: -1, cried: -9, grip: [], cast: 0 }); return f; }
 
+  /** So much sounds already that a mere blow among it would not be heard. Deaths always are. */
+  private get full() { const t = this.time; return this.lately.filter(x => x <= t && t - x < 0.1).length > 20; }
   private pack = 0;
   private few(key: string, gap: number) { if (this.time - (this.let.get(key) ?? -9) < gap && this.time >= (this.let.get(key) ?? -9)) return false; this.let.set(key, this.time); return true; }
   /** One of the many falls. A dozen in ten seconds have to be a dozen, so each cuts short what was left of the last, the busier it is the fewer layers each has, and only some of them have time to scream. */
@@ -69,7 +71,7 @@ export class Fight {
       case 'hit': {
         const o = foe(e.target), on = kind(e.target); if (e.move === 'finish') { const X = this.fin; if (X) { const F = FINISH[X.id], ls = X.stops[X.stop++]; if (ls) { const last = X.stop === F.stops.length, quick = X.rate > 1; if (quick) { mix.drop(this.gore, 0.05); this.gore = []; } mix.clear(last ? 16 : 11, s.hitstop / 60 + (last ? 0.4 : 0.12) / X.rate); this.put(quick ? thin(ls, last ? 10 : 6) : ls, { p: e.p, db: quick ? -3.5 : 0, grip: quick ? this.gore : undefined }); } } return true; }
         // One stroke through a crowd: the first two are heard.
-        if (o?.common && e.move !== 'slam') { this.pack = this.few('stroke', 0.05) ? 1 : this.pack + 1; if (this.pack > 2) return true; }
+        if (o?.common && this.full) return true; if (o?.common && e.move !== 'slam') { this.pack = this.few('stroke', 0.05) ? 1 : this.pack + 1; if (this.pack > 2) return true; }
         // What was thrown has said how it broke; this is only the body under it.
         if (e.move === 'cast') { if ((e.dmg ?? 0) >= 6) this.put(contact({ by: 'hero', on, react: e.react ?? 'flinch', dmg: e.dmg ?? 14, arm: 'thrown' }, R), { p: e.p, db: -4 }); }
         else if (e.move !== 'slam') { const by: Who = e.move === 'brute' ? 'brute' : e.move === 'arrow' ? 'archer' : 'hero', h = by === 'hero' && P.act ? heroMove(P.act.id).hits[e.n ?? 0] : null; this.land({ by, on, react: e.react ?? (e.blocked ? 'turned' : e.heavy ? 'stagger' : 'flinch'), arm: by === 'hero' ? armOf(P.act?.id) : undefined, dmg: Math.max(e.dmg ?? 14, (h?.dmg ?? 0) * 0.8), stop: (e.stop ?? s.hitstop) / 60 }, e.p, o?.common); }
@@ -88,7 +90,7 @@ export class Fight {
       case 'parry': mix.clear(8, 0.2); this.put(parried(kind(e.by) === 'brute', R)); return false;
       case 'evade': mix.clear(9, 0.3); mix.play('t_swish', { bus: 'blow', db: -4, rate: 0.36, wet: 1.8 }); mix.play('swing_2', { bus: 'blow', db: -8, rate: 0.6, wet: 1.4 }); return true;
       case 'broken': { const o = foe(e.target); mix.clear(8, 0.18); this.put(opened(kind(e.target), R), { p: e.p }); if (o) this.voice(o, 'pain', 1, 0.08); return true; }
-      case 'slam': { if (foe(e.target)?.common && !this.few('slam', 0.07)) return true; const v = e.on === 'floor' ? Math.min(12, e.speed) : Math.min(12, e.speed * 0.8); mix.clear(6, 0.12); this.put(crash(kind(e.target), e.on === 'floor' ? 'ground' : e.on, v, R), { p: e.p }); return true; }
+      case 'slam': { if (foe(e.target)?.common && (this.full || !this.few('slam', 0.07))) return true; const v = e.on === 'floor' ? Math.min(12, e.speed) : Math.min(12, e.speed * 0.8); mix.clear(6, 0.12); this.put(crash(kind(e.target), e.on === 'floor' ? 'ground' : e.on, v, R), { p: e.p }); return true; }
       case 'finish': { const F = finisher(e.id, kind(e.target), R); this.fin = { id: e.id, foe: e.target, cues: F.cues.sort((a, b) => a.t - b.t), stops: F.stops, i: 0, stop: 0, rate: e.rate ?? 1 }; mix.clear(7, 0.5); return true; }
       case 'roar': mix.clear(16, 0.4); this.put(roar(R), { p: e.p }); this.put(cry('hero', 'strike', 1, R)); this.fear(s, 3, 0.3); return true;
       // Each step in is heard, by him and by them. Losing it is only a breath let go.

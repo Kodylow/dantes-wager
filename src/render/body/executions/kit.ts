@@ -40,8 +40,10 @@ export class Staged extends Motion {
 }
 /** One long finisher's bodies. With a recording, `takes`; otherwise keys. */
 export interface Cut { hero?: Motion; foe?: Motion; takes?: { hero: Act; foe: Act }; /** What holds what, in the order it is made true. With recordings, only the swords. */ binds: readonly Bind[] }
-/** The two recordings called `finish/<id>/hero` and `/foe`, played on the one clock and left exactly as they were made. `map`: [second of the finisher, second of the clip], so that a slow stretch can be run faster; both bodies go by it. `fallen`: from this second of the finisher the foe is kept touching the ground. */
-export const takes = (id: string, map: readonly (readonly [number, number])[], fallen?: number): NonNullable<Cut['takes']> => { const of = (who: string, fallen?: number): Act => ({ takes: [{ at: 0, clip: `finish/${id}/${who}`, map, whole: true, fallen }] }); return { hero: of('hero'), foe: of('foe', fallen) }; };
+/** The two recordings called `finish/<id>/hero` and `/foe`, played on the one clock and left exactly as they were made. `map`: [second of the finisher, second of the clip], so that a slow stretch can be run faster; both bodies go by it. A number is how long it runs, at its own speed. `fallen`: from this second of the finisher the foe is kept touching the ground. */
+export const takes = (id: string, map: number | readonly (readonly [number, number])[], fallen?: number): NonNullable<Cut['takes']> => { const of = (who: string, fallen?: number): Act => ({ takes: [{ at: 0, clip: `finish/${id}/${who}`, map: typeof map === 'number' ? [[0, 0], [map, map]] : map, whole: true, fallen }] }); return { hero: of('hero'), foe: of('foe', fallen) }; };
+/** Several recordings one after the other, and keyed poses (`clip: null`) between them. */
+export const act = (takes: Act['takes'], go?: Act['go']): Act => ({ takes, go });
 /** Keys, left foot, right foot. */
 export const H = (b: readonly [number, Bar][], l: readonly Step[], r: readonly Step[]) => new Staged(b, [l, r], { base: GUARD, size: 1.02, lead: 0.02 }), F = (b: readonly [number, Bar][], l: readonly Step[], r: readonly Step[], big = false) => new Staged(b, [l, r], { base: big ? BRU : UMB, size: big ? 1.37 : 1, lead: 0 });
 /** Flat on its face; the feet are set down on their toes behind. */
