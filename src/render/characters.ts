@@ -1,7 +1,7 @@
 import { Group, type Object3D } from 'three/webgpu';
 import type { Enemy, Player } from '../sim/sim.ts';
 import type { BreedId } from '../sim/breeds/moves.ts';
-import type { EnemyKind } from '../sim/types.ts';
+import type { EnemyKind, V3 } from '../sim/types.ts';
 import type { Pose } from '../story/types.ts';
 import { Actor } from './body/actor.ts';
 import { CAST } from './body/cast.ts';
@@ -14,7 +14,8 @@ import { geryon, ulysses, vigna } from './body/odd.ts';
 
 /** Every body on screen is a Rig. Animation is a pure function of sim state, so it can never change gameplay.
  *  Game code moves `root` (position, yaw) first, then calls player, enemy or pose once a frame. `root` must sit directly in the scene. */
-export interface Rig { root: Object3D; player?(p: Player, dt: number): void; enemy?(e: Enemy, dt: number): void; pose(p: Pose, time: number): void; /** He has reached a checkpoint. */ pray?(): void; /** He has killed one of them. */ slew?(): void }
+export interface Rig { root: Object3D; player?(p: Player, dt: number): void; enemy?(e: Enemy, dt: number): void; /** `how`: what he looks at and where he puts his left hand, in the world. */ pose(p: Pose, time: number, how?: How): void; /** He has reached a checkpoint. */ pray?(): void; /** He has killed one of them. */ slew?(): void }
+export interface How { eyes?: V3 | null; hand?: V3 | null }
 
 export const makePlayer = (): Rig => new Actor(CAST.player());
 /** Umbrae come in three makes, chosen by their name in the level so that each is always itself; without one they are dealt in turn. The sim knows only the one kind. */

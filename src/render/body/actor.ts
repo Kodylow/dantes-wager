@@ -11,6 +11,7 @@ import { bodyMaterial, look, type Look } from './material.ts';
 import { away, DUEL, FAR, HERO, near, scale, type Spot } from './scene.ts';
 import { B, P, side, Skel, type Build, type Pose } from './skel.ts';
 import { executionOf } from '../../sim/combat/executions/index.ts';
+import type { V3 } from '../../sim/types.ts';
 import { bend, FoeReader, HeroReader, type Cue } from './cue.ts';
 import { BOW, BRU, FOE_CUTS, HEFT, PROWL, UMB } from './foecuts.ts';
 import { EXECUTION_CUTS } from './executions/index.ts';
@@ -72,6 +73,12 @@ const SCENE: Record<PoseName, Key> = {
   wake: { ...PRONE, y: 0.2 },
   sit: { y: 0.5, ch: [-0.18, 0, 0], hd: [-0.1, 0, 0], FL: [-0.14, 0.08, -0.4], FR: [0.14, 0.08, -0.36], L: [-0.17, 1.02, -0.36], R: [0.17, 1.02, -0.36], sw: [0.2, 0.2], splay: [0.3, 0.3] },
   embrace: { pr: [-0.05, 0, 0], ch: [-0.1, 0, 0], hd: [-0.2, 0.35, 0.15], L: [-0.08, 1.42, -0.42], R: [0.1, 1.22, -0.42], sw: [0.3, 0.3], curl: [0.25, 0.25] },
+  beg: { ...KNEEL, y: 0.52, pr: [0.02, 0, 0], ch: [0.06, 0, 0], hd: [0.28, 0, 0], L: [-0.24, 1.02, -0.4], R: [0.24, 1.0, -0.4], curl: [0.2, 0.2], sw: [0.1, 0.1] },
+  hands: { ch: [-0.12, 0, 0], hd: [-0.5, 0, 0], L: [-0.15, 1.18, -0.38], R: [0.15, 1.18, -0.38], curl: [0.25, 0.25], sw: [0.25, 0.25] },
+  crawl: { y: 0.46, z: 0.1, pr: [-1.15, 0, 0.04], ch: [-0.1, 0.06, 0], hd: [0.75, 0, 0], L: [-0.24, 0.1, -0.62], R: [0.24, 0.08, -0.5], FL: [-0.13, 0.1, 0.62], FR: [0.13, 0.1, 0.56], fp: [1.35, 1.35], splay: [0.2, 0.2], curl: [0.1, 0.1] },
+  offer: { ch: [-0.05, 0.12, 0], hd: [-0.05, 0, 0], L: [-0.25, 0.95, -0.06], R: [0.2, 1.2, -0.46], curl: [0.2, 0.12], sw: [0, 0.05] },
+  level: { pr: [-0.04, 0.2, 0], ch: [-0.06, 0.15, 0], hd: [0, -0.2, 0], L: [-0.3, 1.1, -0.1], R: [0.2, 1.3, -0.46], b: [-0.12, 0.02, -1], drawn: 1, curl: [0.3, 1], sw: [0.1, 0.1] },
+  sink: { ch: [-0.2, 0.05, 0], hd: [-0.2, 0, 0], L: [-0.24, 0.95, -0.1], R: [0.3, 0.92, -0.14], b: [0.15, -0.75, -0.65], drawn: 1, curl: [0.2, 0.9], sw: [0.05, 0.05] },
   frozen: { y: 0.9, pr: [-0.06, 0, 0], ch: [-0.28, 0, 0], hd: [-0.35, 0.15, 0.1], L: [0.1, 1.28, -0.2], R: [-0.08, 1.2, -0.22], sw: [0.25, 0.25], curl: [0.7, 0.7] },
 };
 /** The same stances as real people took them, for the bodies that can wear a recording: the clip, and the second of it that he shows, by how long he has been in it. */
@@ -511,17 +518,23 @@ export class Actor {
     this.finish(dt, leap || wind ? -1e6 : up ? this.high : this.w.y, grounded); if (hug) this.clasp(dt); else if (hung) this.hang(true, dt); this.hp = e.hp; L.st = st; L.t = e.t;
   }
 
+  /** What he looks at, and where he puts his left hand. */
+  private heed(how: { eyes?: V3 | null; hand?: V3 | null } | undefined, dt: number, now: boolean) {
+    const S = this.skin; if (!S) return; const f = this.tmp, e = how?.eyes, h = how?.hand, A = this.arm; if (e) { this.toLocal(e.x, e.y, e.z, f, 0); S.look2 = [f[0], f[1], f[2]]; } else S.look2 = null; if (now) S.heed = 0;
+    if (h) { this.toLocal(h.x, h.y, h.z, f, 0); A.x = f[0]; A.y = f[1]; A.z = f[2]; const low = f[1] < 1; A.palm = low ? 'ahead' : 'down'; A.curl = low ? 0.75 : 0.12; A.twist = -0.1; A.lean = -0.05; A.want = 1; A.id = ''; } else A.want = 0; A.w = now ? A.want : A.w + (A.want - A.w) * (1 - Math.exp(-dt * 5)); if (A.w < 0.002) A.w = 0;
+  }
   // --- cutscenes ----------------------------------------------------------------------
   private since = 0;
-  pose(p: PoseName, time: number) {
-    const L = this.last, d = this.def; let dt = time - L.time; if (dt < 0 || dt > 0.5) { dt = 0; this.fresh = this.fresh || dt < 0; } L.time = time; this.live = dt; this.buzz = 0; this.shiver = false; this.cue = this.idle = null; const { dx, dz } = this.begin(dt, 'ground'), now = this.fresh, o = this.o, ch = L.st !== p;
-    if (dt > 0) this.vel(dx / dt, dz / dt, dt); if (ch) this.inert.cut(0.18); const key = d.poses?.[p] ?? (p === 'stand' ? d.stand : undefined) ?? SCENE[p], still = p === 'stand' || p === 'point' || p === 'reach' || p === 'embrace';
+  pose(p: PoseName, time: number, how?: { eyes?: V3 | null; hand?: V3 | null }) {
+    const L = this.last, d = this.def; let dt = time - L.time; if (dt < 0 || dt > 0.5) { dt = 0; this.fresh = this.fresh || dt < 0; } L.time = time; this.live = dt; this.buzz = 0; this.shiver = false; this.cue = this.idle = this.gait = null; const { dx, dz } = this.begin(dt, 'ground'), now = this.fresh, o = this.o, ch = L.st !== p;
+    if (dt > 0) this.vel(dx / dt, dz / dt, dt); if (ch) this.inert.cut(0.18); const key = d.poses?.[p] ?? (p === 'stand' ? d.stand : undefined) ?? SCENE[p], still = p === 'offer' || p === 'level' || p === 'sink' || p === 'stand' || p === 'point' || p === 'reach' || p === 'embrace';
     if (now || ch && still) { if (now) { const f = key; this.feet.place(this.w, { l: f.FL ? [f.FL[0], f.FL[2], f.fy?.[0] ?? 0.1] : [-0.1, 0.03, 0.14], r: f.FR ? [f.FR[0], f.FR[2], f.fy?.[1] ?? -0.1] : [0.11, -0.05, -0.18] }); } else this.feet.grab(this.o2, this.w, this.w.y); }
     write(o, key); let ground = still;
     if (d.lift && d.lift > 0) { ground = false; if (still) { o.set([-0.05, 0.16, 0.16], 18); o.set([0.06, 0.1, 0.06], 21); o[24] = 1.1; o[25] = 1.2; } o[1] += Math.sin(time * 1.1) * 0.03; o[5] += Math.sin(time * 0.8) * 0.05; }
     else if (still && d.feet !== false) { const st: Stance = { l: [-0.1, 0.03, 0.14], r: [0.11, -0.05, -0.18] }; const g = this.stride(o, dt, st, 0, d.hunch ?? 0); if (g.go) { if (d.stand?.drawn) o.set(d.stand.R ?? REST.R, 15); this.weight(o); } }
     if (p !== 'frozen' && p !== 'fallen' && p !== 'wake') this.breathe(o, d.breath ?? 1); if (p === 'weep') { const s = Math.max(0, Math.sin(time * 2.1)) * Math.sin(time * 13); o[6] += s * 0.03; o[9] += s * 0.04; } if (p === 'fallen') o[6] += Math.sin(time * 1.1) * 0.012;
     if (key.drawn || d.stand?.drawn) o[P.drawn] = p === 'fallen' ? 0.999 : 1; if (d.build?.sheath) this.drawn = key.drawn ?? 0; attach(this.k, o); const c = TAKEN[p], m = c && marksOf(c[0]); if (c && m && d.skin === 'hero' && this.skin?.has(c[0])) { if (ch || now) this.since = time; this.cue = { id: c[0], t: c[1](time - this.since) % m.dur, dur: m.dur, hits: [], still: false, struck: false, fresh: ch }; ground = false; }
+    this.heed(how, dt, now); if (this.skin && still && !(d.lift && d.lift > 0) && this.skin.has('hero/walk0')) { this.idle = this.roam('hero', 'ground', dt, 0, false, true); this.hand(); }
     this.finish(dt, this.w.y, ground); L.st = p;
   }
 }
