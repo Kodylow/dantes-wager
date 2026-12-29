@@ -1,4 +1,5 @@
 /** Six wings: "No feathers had they, but as of a bat / Their fashion was" (34.49-50). One skin, drawn six times; each wing hangs on eight points that the rules pull about. */
+import type { Pain } from './body-pain.ts';
 import { DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import { K, type Emperor } from '../../../sim/guardians/emperor.ts';
 import type { Sim } from '../../../sim/sim.ts';
@@ -58,11 +59,12 @@ export class Wings {
     m.emissiveNode = mix(vec3(0.075, 0.028, 0.026), vec3(0.2, 0.098, 0.07), age.mul(0.6).add(S.b.mul(0.4))).mul(vein.mul(0.88).oneMinus()).mul(thick.mul(0.75).oneMinus()).mul(fine.b.mul(0.5).add(0.6)).mul(back).mul(bone.mul(rag.mul(0.8).oneMinus()).oneMinus()).mul(1.25); m.normalNode = normalize(transformNormalToView(normalize((nor as N).add(vec3(S.x.sub(0.5), S.y.sub(0.5), fine.x.sub(0.5)).mul(0.7))))); void smoothstep; return calm(m);
   }
   /** Where the wing Dante crosses on is under his feet: `y` of its top. */
+  /** What he feels: they start open on it, one side before the other. */ hurt: Pain | null = null;
   update(g: Emperor, _sim: Sim, dt: number, lift: number) {
     const t = told.time.value, a = g.act, walls = a?.kind === 'wings', R = g.ride, cross = R?.id === 'jaws' && R.step >= 3 && R.step <= 7, W0 = K.wings, fall = walls ? sm((a.t - (W0.tell - 0.24)) / 0.24) : 0, hoist = walls ? sm(a.t / (W0.tell * 0.72)) : 0; this.wind.value += (g.wind - this.wind.value) * near(dt, 6); this.down += ((g.beat === 'blow' ? 1 : 0) - this.down) * near(dt, 5);
     const xs = walls ? [...a.x].sort((p, q) => p - q) : [], left = xs.filter(x => x <= 0), right = xs.filter(x => x > 0);
     for (let n = 0; n < 6; n++) {
-      const i = n % 3, s = n < 3 ? 1 : -1, w = this.want, root = ROOTS[i]; this.open[n] += (g.spread - this.open[n]) * near(dt, 7 - i * 1.7); const k = this.open[n], breath = Math.sin(t * 0.33 + i * 1.3 + n) * 0.02, mill = g.phase === 'mill' ? Math.sin(t * 0.9 + i * 2.1 + (s > 0 ? 0 : 1)) * 0.1 : 0;
+      const i = n % 3, s = n < 3 ? 1 : -1, w = this.want, root = ROOTS[i]; this.open[n] += (g.spread - this.open[n]) * near(dt, 7 - i * 1.7); const k = this.open[n] + (walls || !this.hurt ? 0 : (0.2 + 0.08 * (s === this.hurt.side ? 1 : 0)) * Math.min(1, this.hurt.clench) + 0.05 * this.hurt.throw), breath = Math.sin(t * 0.33 + i * 1.3 + n) * 0.02, mill = g.phase === 'mill' ? Math.sin(t * 0.9 + i * 2.1 + (s > 0 ? 0 : 1)) * 0.1 : 0;
       // Folded, they stand about him like a cage; opened, "sails of the sea I never saw so large" (34.48).
       const tilt = [0.34, -0.02, -0.4][i], fold = 1 - k, back = mixn(-0.2 - 0.22 * this.down, 0.78, fold) + i * 0.08; w[O].set(s * root.x, root.y + lift, root.z); ray(w[B], w[O], s, mixn(0.52 + tilt, 1.02 + tilt * 0.4, fold) + breath + mill, back, 36); ray(w[W], w[B], s, mixn(0.68 + tilt * 0.8, 0.82 + tilt * 0.3, fold) + breath * 2 + mill, back + 0.1 + fold * 0.45, 35);
       const fan = [-1.52, -1.35, -0.95, -0.42, 0.24], shut = [-1.45, -1.5, -1.42, -1.33, -1.2], len = [34, 60, 68, 72, 78]; for (let j = 0; j < 5; j++) { const from = j === 0 ? w[O] : j === 1 ? w[B] : w[W]; ray(w[T0 + j], from, s, mixn(fan[j] + (j ? tilt * 0.9 : 0), shut[j], fold ** 1.3) + mill * 1.6, (j ? back - 0.12 : 0.1) + fold * 0.3, len[j] * mixn(1, 0.82, fold)); }

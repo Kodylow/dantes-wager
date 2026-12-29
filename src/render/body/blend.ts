@@ -21,6 +21,8 @@ export class Blend {
     });
     this.hx.copy(hipsShown).sub(hips); this.hv.copy(hipsShown).sub(this.hw).multiplyScalar(f); if (g) this.hv.sub(T.copy(hips).sub(this.ha).multiplyScalar(g)); this.hv.clampLength(0, 5); this.led = false; this.on = true;
   }
+  /** All that it stands in has been turned about in one tick, and it has not: what is left of the old motion is told anew. `i`: the bone the rest hang from. */
+  about(i: number, d: number, shown: Quaternion[], hipsShown: Vector3) { q.setFromAxisAngle(T.set(0, 1, 0), -d); for (const r of [shown[i], this.was[i], this.aim[i]]) r.premultiply(q); for (const p of [this.x[i], this.v[i], this.hx, this.hv, this.hw, this.ha, hipsShown]) p.applyQuaternion(q); }
   stop() { this.on = false; this.led = false; this.dt = 0; }
   /** Writes what is seen, and remembers it. */
   step(to: Quaternion[], hips: Vector3, shown: Quaternion[], hipsShown: Vector3, live: number) {

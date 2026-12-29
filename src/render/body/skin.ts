@@ -106,6 +106,7 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): Mes
       return vec3(7, 1.35, 0.13).mul(run).mul(between.add(0.035)).mul(beat);
     }));
   }
+  if (id === 'hero') light = light.add(vec3(0.3, 0.45, 0.58).mul(rim.pow(2.2)).mul(uniform(0).onObjectUpdate(() => SADDLE.rim)).mul(normalView.y.mul(0.5).add(0.6)));
   m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = light; m.envMapIntensity = src.envMapIntensity; mats.set(key, m); return m;
 }
 /** Only the torn hem of Dante's cloak has holes in it. All the rest of him is drawn with no test for holes: a card that must first ask whether a point is there at all cannot throw away the shirt behind the cloak, and works out every layer of him. */
@@ -136,7 +137,7 @@ export class Skin {
   /** Name of the clip on show, or '' when the body follows the procedural pose. */ playing = '';
   private id: BodyId; private rig: Rig; private parts: Part[] = []; private n = new Map<string, number>(); private q: Quaternion[] = []; private shown: Quaternion[] = []; private gp: Vector3[] = []; private gq: Quaternion[] = [];
   private hips = new Vector3(); private hipsShown = new Vector3(); private blend: Blend; private first = true; private clips = new Map<string, Track[]>(); private fist: Quaternion[] = []; private open: Quaternion[] = [];
-  private shoe: Shoe[] = [0, 1].map(() => ({ on: false, x: 0, z: 0, dx: 0, dz: 0, sw: 0 })); private grip: { p: Vector3; q: Quaternion }[]; private len: { up: number; low: number; leg: number; ankle: number; thigh: number; shin: number }; private bindArm: Quaternion[]; private sheathQ = new Quaternion(); private under = LEFT.map(() => new Quaternion()); private look: SkinLook; private skip = 0; private wx = 0; private wz = 0; private cx = 0; private cz = 0;
+  private shoe: Shoe[] = [0, 1].map(() => ({ on: false, x: 0, z: 0, dx: 0, dz: 0, sw: 0 })); private grip: { p: Vector3; q: Quaternion }[]; private len: { up: number; low: number; leg: number; ankle: number; thigh: number; shin: number }; private bindArm: Quaternion[]; private sheathQ = new Quaternion(); private left = false; private stays = new Matrix4(); private under = LEFT.map(() => new Quaternion()); private look: SkinLook; private skip = 0; private wx = 0; private wz = 0; private cx = 0; private cz = 0;
   constructor(id: BodyId, k: Skel, look: SkinLook, unit = 1, nth = 0) {
     this.id = id; this.look = look; this.unit = unit; this.nth = nth; const rig = this.rig = makeRig(id); this.model.add(rig.root); rig.root.updateMatrixWorld(true); let mesh!: SkinnedMesh; rig.root.traverse(o => { if (o instanceof SkinnedMesh) mesh = o; }); this.mesh = mesh;
     grain(mesh); { const src = mesh.material as MeshStandardMaterial; if (id === 'hero') { parted(mesh.geometry); mesh.material = [skinMaterial(id, src, true), skinMaterial(id, src)]; } else mesh.material = skinMaterial(id, src); } mesh.userData.look = look; if (id === 'hero') VEIL.spare = look; mesh.userData.gore = gore(id === 'brute' ? BIG : (id as string) === 'fiend' ? FIEND : TEE); mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6); mesh.frustumCulled = true; standIn(mesh, id === 'hero' ? 0.045 : id === 'brute' ? 0.09 : 0.06); if (id !== 'hero') this.coarse = afar(mesh);
@@ -259,7 +260,7 @@ export class Skin {
       if (hold > 0.001) {
         // The grip lies across the palm: the point ahead, an edge where the knuckles are.
         const held = (q: Quaternion, f: Vector3) => { a1.copy(bl).negate(); a2.copy(f).multiplyScalar(side(i)); a2.addScaledVector(a1, -a2.dot(a1)); if (a2.lengthSq() < 1e-4) a2.set(1, 0, 0).applyQuaternion(fq).addScaledVector(a1, -a1.x); a2.normalize(); q.setFromRotationMatrix(m4.makeBasis(a2, new Vector3().crossVectors(a1, a2), a1)); return q.multiply(q2.copy(g.q).invert()); };
-        const grip = held(new Quaternion(), out(fq, new Vector3()));
+        const grip = held(new Quaternion(), out(fq, new Vector3())); if (SADDLE.flip) grip.multiply(q2.copy(g.q)).multiply(q2.setFromAxisAngle(X, SADDLE.flip * Math.PI)).multiply(q2.copy(g.q).invert());
         if (!i) {
           // Second hand: brought to the hilt whatever the length of the arm.
           const R = this.grip[1], rh = this.n.get('RightHand')!, hilt = R.p.clone().applyQuaternion(this.gq[rh]).add(this.gp[rh]).addScaledVector(bl, this.id === 'brute' ? 0.42 : -0.115), wrist = hilt.sub(g.p.clone().applyQuaternion(grip)), root = this.gp[arm], el = this.gp[fore].clone(), was = el.clone().add(out(fq, new Vector3()).multiplyScalar(this.len.low)); wrist.lerp(was, 1 - two);
@@ -339,6 +340,8 @@ export class Skin {
     if (!stands) return; feet.forEach((f, s) => { const up = j ? j.lift[s] * U : 0; if (f.at.y > this.len.ankle * 2.6 && !up) return; f.at.y += up; if (up) f.q.premultiply(q1.setFromAxisAngle(X, -up * 2.4)); const toe = i(`${SIDES[s]}ToeBase`), tq = Q[toe].clone(); this.leg(s, f.at, Q, k, f.knee, f.hinge, f.q); Q[toe].copy(tq); });
   }
 
+  /** Turned about by his seat, and not by himself. */
+  turned(d: number) { this.blend.about(this.n.get('Hips')!, d, this.shown, this.hipsShown); }
   /** One frame. `cue`: what is asked for, or null. `dt`: seconds of the game for cloth and feet. `live`: seconds that go on in a hold, for blending. */
   show(k: Skel, o: Pose, w: Frame, cue: Cue | null, dt: number, live: number, wind: Vector3, floor: number, shiver: number, far = false, left: Reach | null = null, gait: Gait | null = null) {
     if (this.unit !== 1) w = { ...w, s: w.s / this.unit };
@@ -369,8 +372,8 @@ export class Skin {
     const hip = this.parts[this.n.get('Hips')!].o, moved = !!jar || hy !== 0 || hz !== 0; if (moved) { while (bare.length < this.shown.length) bare.push(new Quaternion()); this.shown.forEach((q, i) => bare[i].copy(q)); this.bareHips.copy(this.hipsShown); this.jarred(jar, hy, hz, k); }
     hip.position.copy(this.hipsShown); if (shiver) hip.position.x += shiver; if (left) { const keep = this.under; LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) keep[i].copy(this.shown[j]); }); this.reach(left, k); LEFT.forEach(n => { const j = this.n.get(n); if (j !== undefined) this.parts[j].o.quaternion.copy(this.shown[j]); }); }
     // The sword is in the hand, or on its way to the hip.
-    this.fk(this.shown, hip.position); const rh = this.n.get('RightHand')!, g = this.grip[1]; this.blade.position.copy(g.p).applyQuaternion(this.gq[rh]).add(this.gp[rh]); this.blade.quaternion.copy(this.gq[rh]).multiply(g.q);
-    const sh = k.b.sheath, d = on ? 1 : o[P.drawn]; if (sh && d < 0.999) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); }
+    this.fk(this.shown, hip.position); const rh = this.n.get('RightHand')!, g = this.grip[1]; this.blade.position.copy(g.p).applyQuaternion(this.gq[rh]).add(this.gp[rh]); this.blade.quaternion.copy(this.gq[rh]).multiply(g.q); if (this.id === 'hero') { if (SADDLE.flip) this.blade.quaternion.multiply(q1.setFromAxisAngle(X, -SADDLE.flip * Math.PI)); if (SADDLE.let) { if (!this.left) { this.left = true; this.stays.compose(this.blade.position, this.blade.quaternion, this.blade.scale).premultiply(this.model.matrixWorld); } m4.copy(this.model.matrixWorld).invert().multiply(this.stays).decompose(this.blade.position, this.blade.quaternion, a1); } else this.left = false; }
+    const sh = k.b.sheath, d = on ? 1 : o[P.drawn]; if (sh && d < 0.999 && !this.left) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); }
     // Cloth lives in a world that goes part of the way with the body, or a cloak would be left behind by a sprint and then crack like a whip.
     const top = this.model.parent?.parent, at = top?.position; if (cold || Math.hypot(w.x - this.wx, w.z - this.wz) > 2) this.cx = this.cz = 0; else { this.cx += (w.x - this.wx) * 0.78; this.cz += (w.z - this.wz) * 0.78; } this.wx = w.x; this.wz = w.z;
     // The pose under the arm is what the next blend starts from.

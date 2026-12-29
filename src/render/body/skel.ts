@@ -89,7 +89,7 @@ export class Skel {
     const L = this.upper + this.fore; this.e.copy(this.tgt).sub(cl.position); this.m.set(0, 1, 0).applyQuaternion(this.chestQ); const up = Math.max(-0.25, Math.min(1, this.e.dot(this.m) / L)); this.m.set(0, 0, 1).applyQuaternion(this.chestQ); const fw = Math.max(-0.6, Math.min(1, -this.e.dot(this.m) / L));
     euler(0, s * fw * 0.35, s * Math.max(0, up) * 0.55 + s * Math.min(0, up) * 0.1, q1); cl.quaternion.copy(this.chestQ).multiply(q1);
     sh.position.copy(this.off(B.clav[i], B.arm[i], tmpC)).applyQuaternion(cl.quaternion).add(cl.position);
-    const sw = p[P.swiv[i]]; this.pole.set(s * (0.32 + sw), -0.55, 0.62 - Math.abs(sw) * 0.35).applyQuaternion(this.chestQ);
+    const sw = p[P.swiv[i]]; this.pole.set(s * (0.32 + sw), -0.55 + Math.max(0, sw - 1) * 1.2, 0.62 - Math.abs(sw) * 0.35).applyQuaternion(this.chestQ);
     this.ik(sh.position, this.tgt, this.upper, this.fore, this.pole, this.m, this.e);
     el.position.copy(this.m); ha.position.copy(this.e);
     this.d1.copy(el.position).sub(sh.position); const d2 = tmpD.copy(ha.position).sub(el.position); this.hx.crossVectors(this.d1, d2); if (this.hx.lengthSq() < 1e-6) this.hx.crossVectors(this.pole, this.d1); if (this.hx.dot(tmpA.crossVectors(this.pole, this.d1)) < 0) this.hx.negate();

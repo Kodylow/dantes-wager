@@ -2,6 +2,7 @@ import type { Beat, Opts } from './motion.ts';
 import { Motion } from './motion.ts';
 import { GUARD } from './herocuts.ts';
 import type { Act } from './ridecuts.ts';
+import { Take, taken } from './ridetakes.ts';
 
 /** What Dante does on Lucifer. Seconds are the sim's own beats, see RIDES in `sim/guardians/emperor.ts`. The first key of a beat that asks for a button is the wind-up, held until it comes; the blow is home a tenth of a second after.
  *  A beat that wants many presses has a clip for each of them, `name@n`, and no two are the same work: `render/guardians/emperor/storm-seat.ts` says which is played, and puts boots and hands on the teeth, the hide and the hair, which move. */
@@ -407,6 +408,64 @@ const turnY = 1.3, about = (u: number, lean: number, b: Beat): Beat => { // Abou
 };
 const HAUL: Beat = { ...CLUNG, y: 0.74, z: 0.12, pr: [0.05, 0, 0], ch: [-0.2, 0, 0], hd: [0.2, 0, 0], L: [-0.24, 1.78, -0.42], R: [0.24, 1.3, -0.42], FL: [-0.26, 0.6, -0.4], FR: [0.26, 0.36, -0.4], fp: [-0.2, 0] };
 const swap = (b: Beat): Beat => ({ ...b, L: [-b.R![0], b.R![1], b.R![2]], R: [-b.L![0], b.L![1], b.L![2]], FL: [-b.FR![0], b.FR![1], b.FR![2]], FR: [-b.FL![0], b.FL![1], b.FL![2]] });
-EMPEROR_CUTS['turn-roll'] = { m: M(Array.from({ length: 9 }, (_, i) => { const u = i / 8, b = i % 2 ? swap(HAUL) : HAUL; return [u, about(u, i % 2 ? 0.16 : -0.1, i % 2 ? b : { ...b, y: 0.68, ch: [-0.32, 0, 0] })] as [number, Beat]; }), { raw: true }), sway: 0.04, strain: [0, 0.97, 0.014] };
-// Head where his legs were; and he climbs, and stops, for there is nothing under him any more that is under him.
-EMPEROR_CUTS['turn-silence'] = { m: M([[0, about(1, 0, { ...HAUL, y: 0.68 })], [0.5, about(1, 0.05, { ...swap(HAUL), y: 0.8 })], [1.1, about(1, 0, { ...HAUL, y: 0.84, hd: [-0.3, 0, 0], ch: [0, 0, 0] })], [2.2, about(1, 0, { ...HAUL, y: 0.84, hd: [-0.6, 0, 0], ch: [0.08, 0, 0], R: [0.36, 1.0, -0.3] })]], { raw: true }), sway: 0.02 };
+/** One pull of eight: the free hand comes off the hair and goes past the other, takes hold, and all of him is dragged up to it while the legs swing round after. In the fifth the hair tears out of his hand and he hangs from the other, turned out from the wall, till he has it again. */
+const pulls: [number, Beat][] = []; for (let i = 0; i < 8; i++) {
+  const w = (b: Beat) => i % 2 ? swap(b) : b, k = i / 8, at = (f: number, lean: number, b: Beat) => pulls.push([k + f / 8, about(k + f / 8, i % 2 ? -lean : lean, w(b))]);
+  at(0, -0.08, { ...HAUL, y: 0.7, ch: [-0.32, 0, 0], hd: [0.35, 0, 0] });
+  at(0.28, 0.24, { ...HAUL, y: 0.66, z: 0.2, pr: [0.12, -0.35, 0], ch: [0, -0.35, 0.1], hd: [0.4, 0.4, 0], R: [0.42, 1.72, -0.16], FL: [-0.3, 0.74, -0.38], FR: [0.4, 0.2, -0.12] });
+  if (i === 4) {
+    at(0.42, 0.5, { ...HAUL, y: 0.6, z: 0.36, pr: [0.3, -0.7, 0], ch: [0.2, -0.5, 0.2], hd: [0.2, 0.7, 0], R: [0.62, 1.1, 0.34], FL: [-0.16, 0.3, 0.02], FR: [0.44, 0.06, 0.36], fp: [0.7, 1], curl: [1, 0.1] });
+    at(0.6, 0.62, { ...HAUL, y: 0.58, z: 0.42, pr: [0.36, -0.9, 0], ch: [0.1, -0.6, 0.2], hd: [0.3, 0.8, 0], R: [0.66, 0.96, 0.3], FL: [-0.1, 0.12, 0.16], FR: [0.5, 0.22, 0.44], fp: [0.9, 1], curl: [1, 0.1] });
+    at(0.8, 0.1, { ...HAUL, y: 0.7, z: 0.2, pr: [0.1, -0.2, 0], ch: [-0.1, -0.2, 0], R: [0.22, 1.82, -0.38], FL: [-0.28, 0.62, -0.3], FR: [0.3, 0.2, -0.2] });
+  } else {
+    at(0.5, 0.2, { ...HAUL, y: 0.72, z: 0.16, pr: [0.08, -0.15, 0], ch: [-0.05, -0.2, 0], R: [0.22, 1.9, -0.4], FL: [-0.28, 0.66, -0.4], FR: [0.34, 0.44, -0.2] });
+    at(0.76, -0.16, { ...HAUL, y: 0.88, z: 0.1, pr: [-0.05, 0.2, 0], ch: [-0.35, 0.2, 0], hd: [0.1, 0, 0], L: [-0.24, 1.5, -0.42], R: [0.22, 1.86, -0.42], FL: [-0.26, 0.5, -0.4], FR: [0.28, 0.72, -0.34] });
+  }
+} pulls.push([1, about(1, 0, { ...HAUL, y: 0.68 })]);
+EMPEROR_CUTS['turn-roll'] = { m: M(pulls, { raw: true }), sway: 0.09, strain: [0, 0.97, 0.018] };
+// Head where his legs were; and he climbs, and stops, for there is nothing under him any more that is under him. His breath goes in him, and one hand feels for what is not there.
+EMPEROR_CUTS['turn-silence'] = { m: M([[0, about(1, 0, { ...HAUL, y: 0.68 })], [0.35, about(1, 0.1, { ...swap(HAUL), y: 0.82, ch: [-0.3, 0.1, 0] })], [0.7, about(1, 0, { ...HAUL, y: 0.76, hd: [0.4, 0, 0], ch: [-0.4, 0, 0] })], [1.05, about(1, -0.06, { ...HAUL, y: 0.84, hd: [-0.3, 0.3, 0], ch: [0, 0.1, 0] })], [1.5, about(1, 0.08, { ...HAUL, y: 0.8, hd: [-0.5, -0.5, 0], ch: [0.06, -0.25, 0], R: [0.4, 1.05, -0.24], curl: [1, 0.3] })], [1.9, about(1, 0.1, { ...HAUL, y: 0.83, z: 0.18, hd: [-0.6, -0.6, 0], ch: [0.12, -0.35, 0], R: [0.54, 0.7, -0.1], curl: [1, 0.1] })], [2.3, about(1, 0.02, { ...HAUL, y: 0.78, hd: [-0.2, -0.2, 0], ch: [-0.1, -0.1, 0], R: [0.4, 0.9, -0.24], curl: [1, 0.2] })]], { raw: true }), sway: 0.06 };
+
+// ==== the fallen one that clings ====
+// It has him by the thighs and the waist. His feet are nailed; all he has is his back, his elbows and the pommel.
+const NAILED: Beat = { FL: [-0.26, 0.08, -0.2], FR: [0.28, 0.08, 0.26], fp: [0, 0.2], fy: [0.35, -0.55], splay: [0.5, 0.5] };
+const HELD: Beat = { ...NAILED, y: 0.72, z: 0.02, pr: [-0.12, 0.1, 0], ch: [-0.3, 0.1, 0], hd: [0.1, 0, 0], L: [-0.22, 0.98, -0.4], R: [0.4, 1.36, -0.12], b: [0.3, 0.75, -0.55], two: 0, curl: [0.7, 1] };
+const wrest = (a: Beat, b: Beat, c: Beat): Act => ({ m: M([[0, HELD], [0.1, a], [0.26, b], [0.44, c], [0.7, HELD]]), sway: 0.05 });
+EMPEROR_CUTS['clasp@0'] = { m: M([[0, HELD], [0.5, { ...HELD, y: 0.66, pr: [-0.3, -0.25, 0.1], ch: [-0.4, -0.3, 0.1] }], [1, HELD]]), loop: 1, sway: 0.06 };
+EMPEROR_CUTS['clasp@1'] = wrest({ ...HELD, y: 0.78, pr: [0.1, -0.5, 0.1], ch: [0.2, -0.6, 0], R: [0.56, 1.5, 0.2] }, { ...HELD, y: 0.6, pr: [-0.5, 0.35, -0.1], ch: [-0.6, 0.6, 0], R: [0.1, 0.9, -0.42], b: [-0.3, 0.6, -0.7] }, { ...HELD, y: 0.64, pr: [-0.4, 0.2, 0], ch: [-0.5, 0.3, 0], R: [0.14, 0.94, -0.42] });
+EMPEROR_CUTS['clasp@2'] = wrest({ ...HELD, y: 0.64, pr: [-0.4, 0.6, 0.2], ch: [-0.4, 0.6, 0.1], L: [-0.4, 1.2, 0.2] }, { ...HELD, y: 0.76, pr: [0.2, -0.6, -0.2], ch: [0.3, -0.6, -0.1], L: [-0.1, 1.2, -0.5], R: [0.6, 1.2, 0.2] }, { ...HELD, y: 0.7, pr: [0, -0.3, -0.1], ch: [0.1, -0.3, 0] });
+EMPEROR_CUTS['clasp@3'] = wrest({ ...HELD, y: 0.58, pr: [-0.5, 0, 0], ch: [-0.5, 0, 0], L: [-0.24, 0.8, -0.44], R: [0.24, 0.84, -0.44] }, { ...HELD, y: 0.86, pr: [0.3, 0.1, 0], ch: [0.45, 0, 0], hd: [-0.4, 0, 0], L: [-0.42, 1.0, -0.2], R: [0.5, 1.2, 0.1] }, { ...HELD, y: 0.8, pr: [0.15, 0, 0], ch: [0.2, 0, 0] });
+
+// ==== the other side ====
+// He comes out of the rock on his hands and knees, gets one foot under him, stands as an old man stands, and turns, and looks up at what he climbed down.
+const FOURS: Beat = { y: 0.42, z: 0.24, pr: [-1.2, 0, 0], ch: [-0.24, 0, 0], hd: [0.5, 0, 0], L: [-0.24, 0.1, -0.44], R: [0.24, 0.1, -0.4], palm: [1, 1], curl: [0.1, 0.1], two: 0, FL: [-0.14, 0.1, 0.66], FR: [0.16, 0.1, 0.62], fp: [1.3, 1.3], splay: [0.15, 0.15] };
+EMPEROR_CUTS['turn-legs'] = { m: M([
+  [0, FOURS], [0.5, { ...FOURS, y: 0.4, hd: [0.1, 0, 0] }],
+  [1.1, { ...FOURS, y: 0.46, z: 0.14, pr: [-0.8, 0.1, 0], ch: [-0.3, 0, 0], hd: [0.4, 0, 0], L: [-0.22, 0.46, -0.4], R: [0.24, 0.12, -0.36], palm: [0.6, 1], FL: [-0.16, 0.08, -0.18], fp: [0, 1.3], FR: [0.16, 0.1, 0.5] }],
+  [1.8, { y: 0.78, z: 0, pr: [-0.5, 0, 0], ch: [-0.4, 0, 0], hd: [0.3, 0, 0], L: [-0.2, 0.7, -0.3], R: [0.3, 0.8, -0.14], two: 0, curl: [0.3, 0.3], FL: [-0.15, 0.08, -0.16], FR: [0.15, 0.08, 0.24], fp: [0, 0.4], splay: [0.2, 0.2] }],
+  [2.5, { spin: 50, y: 0.9, pr: [-0.12, 0, 0], ch: [-0.2, 0.1, 0], hd: [0.1, 0.2, 0], L: [-0.3, 0.94, -0.1], R: [0.3, 0.94, -0.04], two: 0, curl: [0.3, 0.3], FL: [-0.13, 0.08, -0.1], FR: [0.14, 0.08, 0.12] }],
+  [3.2, { spin: 150, y: 0.93, pr: [0, 0, 0], ch: [0, 0.1, 0], hd: [-0.2, 0.2, 0], L: [-0.3, 0.94, -0.04], R: [0.3, 0.93, -0.02], two: 0, curl: [0.3, 0.3], FL: [-0.12, 0.08, -0.06], FR: [0.13, 0.08, 0.1] }],
+  [3.9, { spin: 180, y: 0.94, pr: [0.04, 0, 0], ch: [0.14, 0, 0], hd: [-0.55, 0, 0], L: [-0.3, 0.93, -0.02], R: [0.3, 0.93, 0], two: 0, curl: [0.3, 0.3], FL: [-0.12, 0.08, -0.04], FR: [0.13, 0.08, 0.1] }],
+  [5, { spin: 180, y: 0.945, pr: [0.05, 0, 0], ch: [0.2, 0, 0], hd: [-0.7, 0, 0], L: [-0.3, 0.93, 0], R: [0.3, 0.93, 0.02], two: 0, curl: [0.3, 0.3], FL: [-0.12, 0.08, -0.04], FR: [0.13, 0.08, 0.1] }]]), sway: 0 };
+
+// ==== the brow ====
+// The sword is in the ice of him, and the ice is on the sword, and on the hands that hold it. He hauls at it. It is the one thing here that he could win by leaving.
+const ROOTED: Beat = { FL: [-0.28, 0.08, -0.34], FR: [0.27, 0.08, 0.22], fp: [0, 0.25], fy: [0.3, -0.5], splay: [0.45, 0.5] };
+const FROZEN: Beat = { ...ROOTED, y: 0.7, z: 0.02, pr: [-0.36, 0, 0], ch: [-0.34, 0, 0], hd: [0.3, 0, 0], R: [0.03, 1.12, -0.5], b: [0, -0.96, -0.2], two: 1, curl: [1, 1] };
+EMPEROR_CUTS['brow-hold'] = { m: M([[0, FROZEN], [0.3, { ...FROZEN, y: 0.62, pr: [-0.44, 0.1, 0.05], ch: [-0.44, 0.1, 0] }], [0.62, { ...FROZEN, y: 0.78, z: 0.14, pr: [-0.1, -0.1, -0.05], ch: [-0.14, -0.1, 0], hd: [-0.1, 0.1, 0], R: [0.03, 1.2, -0.48] }], [0.95, { ...FROZEN, y: 0.76, z: 0.16, pr: [-0.1, 0.12, 0.05], ch: [-0.1, 0.1, 0], hd: [0, -0.1, 0], R: [0.03, 1.2, -0.48] }], [1.3, { ...FROZEN, y: 0.66 }], [1.7, FROZEN]]), loop: 1.7, sway: 0.03, strain: [0.35, 1.05, 0.02] };
+/** Three seconds, from the last of his pulling to his empty hands. */
+const SPENT: Beat = { ...ROOTED, y: 0.58, pr: [-0.6, 0, 0], ch: [-0.5, 0, 0], hd: [-0.3, 0, 0], R: [0.03, 1.2, -0.42], b: [0, -0.97, -0.16], two: 1, curl: [1, 1] };
+EMPEROR_CUTS['brow-peace'] = { m: M([
+  [0, FROZEN], [0.35, { ...FROZEN, y: 0.78, z: 0.14, pr: [-0.1, 0, 0], ch: [-0.1, 0, 0], hd: [-0.1, 0, 0], R: [0.03, 1.2, -0.48] }],
+  [0.75, SPENT], [1.05, { ...SPENT, y: 0.56, hd: [-0.36, 0, 0] }],
+  // The left hand first, and it stays a moment in the air where the hilt was.
+  [1.35, { ...SPENT, y: 0.62, hd: [-0.1, 0.1, 0], two: 0, L: [-0.12, 1.18, -0.38], curl: [0.25, 1] }],
+  [1.62, { ...SPENT, y: 0.66, pr: [-0.46, 0, 0], hd: [0, 0, 0], two: 0, L: [-0.26, 1.06, -0.3], curl: [0.1, 0.5] }],
+  [1.85, { ...SPENT, y: 0.7, pr: [-0.36, -0.05, 0], ch: [-0.34, -0.1, 0], hd: [0, 0, 0], two: 0, L: [-0.3, 1.0, -0.2], R: [0.08, 1.24, -0.32], curl: [0.1, 0] }],
+  [2.3, { y: 0.88, z: 0.3, pr: [-0.1, -0.05, 0], ch: [-0.2, -0.05, 0], hd: [0.25, 0, 0], two: 0, L: [-0.3, 0.98, -0.12], R: [0.18, 1.2, -0.34], curl: [0.15, 0.1], palm: [0, 0], FL: [-0.14, 0.08, 0.14], FR: [0.16, 0.08, 0.5], fp: [0, 0.3], fy: [0.2, -0.4], splay: [0.2, 0.2] }],
+  [3, { y: 0.93, z: 0.42, pr: [0.02, 0, 0], ch: [0, 0, 0], hd: [-0.35, 0, 0], two: 0, L: [-0.32, 0.96, -0.08], R: [0.3, 0.98, -0.12], curl: [0.15, 0.15], FL: [-0.13, 0.08, 0.36], FR: [0.15, 0.08, 0.5], splay: [0.15, 0.15] }]], {}), sway: 0.015, strain: [0.05, 0.6, 0.02] };
+
+// Whatever a take has been made for is played from it; its waiting part strains and slips by itself.
+const DEEP = /^bone-(stab|bare@1)$/;
+for (const id of taken) { const was = EMPEROR_CUTS[id]; EMPEROR_CUTS[id] = { m: new Take(id, DEEP.test(id)), sway: 0.035, foot: was?.foot }; }
+for (const [id, t] of [['bone-stab', 0.1], ['bone-bare@1', 0.1], ['bone-bare@3', 0.1], ['bone-bare@4', 0.12], ['bone-through', 0.11], ['jaws-eye', 1.12], ['jaws-brutus-tongue@1', 0.1], ['jaws-brutus-tongue@2', 0.1], ['jaws-brutus-tongue', 0.1]] as const) if (EMPEROR_CUTS[id]) EMPEROR_CUTS[id].stick = t;
