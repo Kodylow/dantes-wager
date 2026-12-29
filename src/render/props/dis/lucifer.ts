@@ -1,5 +1,6 @@
 /** The Emperor (34.28-57): trunk, arms, three faces joined at the crest, six wings of a bat, and the legs that hang the other way. */
 import { BufferGeometry, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, SphereGeometry, Vector3, type Material } from 'three/webgpu';
+import DIS from '../../../levels/dis.ts';
 import { ARM, armAt, CENTRE, section, trunk } from '../../../levels/dis/shape.ts';
 import { ball, fbm, join, limb, noise, ridge, sheet, skinOf, smin, type Field } from './geo.ts';
 import { matter } from './matter.ts';
@@ -123,11 +124,13 @@ export function lucifer(r: Rand) {
   above.add(mesh(torso(), m.hide), mesh(climbedArm(), m.hide), mesh(restingArm(), m.hide), head(ticks), wings(ticks));
   below.add(mesh(join(lower()), m.fell), mesh(feet(), m.hide));
   // Fell on the flanks: thick where the player goes down him and up him, thinner elsewhere.
-  const onTrunk = (y0: number, y1: number, t0: number, t1: number, s0: number) => () => { const y = y0 + (y1 - y0) * r(), t = t0 + (t1 - t0) * r(), { a, b } = trunk(y), s = section(a, b, t) + 0.1; return { p: new Vector3(Math.cos(t) * s, y, Math.sin(t) * s), out: new Vector3(Math.cos(t) / a, 0, Math.sin(t) / b), s: s0 * (0.7 + r() * 0.9) }; };
+  // Keep the hair back from the ledges near the centre, on both sides of the turn, so the player can always be seen.
+  const ledges = DIS.solids.filter(q => q.id.startsWith('c:fell')), clear = (p: Vector3) => !ledges.some(q => Math.abs(p.x - q.c.x) < q.h.x + 0.5 && p.y - q.c.y < 5.5 && p.y - q.c.y > -5.5) || r() < 0.22;
+  const onTrunk = (y0: number, y1: number, t0: number, t1: number, s0: number) => () => { const y = y0 + (y1 - y0) * r(), t = t0 + (t1 - t0) * r(), { a, b } = trunk(y), s = section(a, b, t) + 0.1, p = new Vector3(Math.cos(t) * s, y, Math.sin(t) * s); return p.z > 12 && p.y < -60 && !clear(p) ? null : { p, out: new Vector3(Math.cos(t) / a, 0, Math.sin(t) / b), s: s0 * (0.7 + r() * 0.9) }; };
   const flank = new Group(), hip = new Group();
   flank.add(locks(1500, r, onTrunk(4, -46, Math.PI * 0.72, Math.PI * 1.12, 1.35)), locks(260, r, onTrunk(4, -46, Math.PI * 0.4, Math.PI * 0.72, 2.2)));
   hip.add(locks(1300, r, onTrunk(-44, -90, Math.PI * 0.45, Math.PI * 1.02, 1.5)), locks(1000, r, onTrunk(-34, -90, 0.05, Math.PI * 0.5, 1.7))); below.add(flank, hip);
-  const onThigh = (n: number) => locks(n, r, i => { const s = i % 4 ? -1 : 1, y = CENTRE - 2 - r() * 74, k = (CENTRE - y) / 76, R = 20.5 - k * 7.6, D = 27.4 - k * 12, t = Math.PI * (r() * 1.2 - 0.1), q = section(R, D, t, 2.7) + 0.1; return { p: new Vector3(s * (19.7 + k * 6.6) + Math.cos(t) * q, y, k * 5 + Math.sin(t) * q), out: new Vector3(Math.cos(t), 0, Math.sin(t)), s: 1.5 + r() * 1.4 }; });
+  const onThigh = (n: number) => locks(n, r, i => { const s = i % 4 ? -1 : 1, y = CENTRE - 2 - r() * 74, k = (CENTRE - y) / 76, R = 20.5 - k * 7.6, D = 27.4 - k * 12, t = Math.PI * (r() * 1.2 - 0.1), q = section(R, D, t, 2.7) + 0.1, p = new Vector3(s * (19.7 + k * 6.6) + Math.cos(t) * q, y, k * 5 + Math.sin(t) * q); return p.z > 12 && !clear(p) ? null : { p, out: new Vector3(Math.cos(t), 0, Math.sin(t)), s: 1.5 + r() * 1.4 }; });
   hip.add(onThigh(1500));
   above.add(locks(520, r, () => { const u = 0.05 + r() * 0.9, a = armAt(u), b = armAt(Math.min(1, u + 0.01)), side = r() < 0.5 ? -1 : 1, dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * side, nz = dx / l * side, w = a.w * (0.98 + r() * 0.16); const p = new Vector3(a.p.x + nx * w, a.p.y - 0.6 - r() * 3.5, a.p.z + nz * w); if (RENTS.some(([p0, p1]) => p.distanceTo(p0) < 9 || p.distanceTo(p1) < 9)) return null; return { p, out: new Vector3(nx, 0, nz), s: 1 + r() * 0.9 }; }));
   return { above, below, flank, hip, ticks };

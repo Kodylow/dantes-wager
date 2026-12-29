@@ -25,7 +25,7 @@ const fin = (x: number, y: number, z: number, w = 5, h = 3.1, wait = true) => { 
 // NEEDS: verbs taken by triggers. Attack, parry and the great leap should leave the player one by one across this plain.
 triggers.push({ id: 'begin', actions: [{ do: 'cutscene', id: 'dis-mill' }, { do: 'objective', text: 'Go toward the thing that turns in the fog' }] });
 const plain = (z0: number, z1: number) => put('a', 'ice', 0, 0, (z0 + z1) / 2, 84, Math.abs(z1 - z0), 26);
-plain(352, 300); put('a', 'ice', 0, 1, 330, 13, 0.9, 1); k.go('run', 0, 0, 333.5); k.go('run', 0, 0, 326); fin(3, 0, 318); k.go('run', -2, 0, 316);
+plain(352, 300); for (const [x, y, w, a] of [[-5, 1.15, 4.6, 0.16], [-0.3, 0.95, 5, -0.1], [4.6, 1.2, 4.4, 0.12]]) put('a', 'ice', x, y, 330, w, 0.9, 1.3, { yaw: a }); k.go('run', 0, 0, 333.5); k.go('run', 0, 0, 326); fin(3, 0, 318); k.go('run', -2, 0, 316);
 put('a', 'ice', -17, 3.4, 312, 9, 5, 5, { climb: true, yaw: 0.4 }); put('a', 'ice', 19, 5, 318, 8, 7, 7, { climb: true, yaw: -0.3 });
 triggers.push({ id: 'teach', zone: zone(0, 1, 308, 84, 6, 10), actions: [{ do: 'hint', text: 'His wings make the wind. Leap between the beats.' }] });
 fin(-4, 0, 305); k.go('run', 0, 0, 302.5);
@@ -38,6 +38,9 @@ put('a', 'ice', 1, 2.4, 221.6, 1.8, 1.2, 4, { climb: true });
 plain(207.4, 37); k.go('run', 5, 0, 204.5); fin(4, 0, 203.4);
 put('a', 'void', 0, -22, 252, 84, 100, 3);   // the crevasses have a floor, and it is not kind
 for (const x of [-45, 45]) put('a', 'ice', x, 9, 196, 7, 320, 12); put('a', 'ice', 0, 9, 355, 90, 6, 12);   // pressure ridges shut in the plain
+// The lake goes on past the ridges and past the arm: whoever jumps down there can walk, and climb back.
+// On the right the ice stops sooner, because the tomb stands in that part of the dark.
+for (const [x0, x1, wall] of [[-132, -42, -136], [42, 94, 96]]) { put('a', 'void', (x0 + x1) / 2, -0.1, 198, x1 - x0, 322, 6); put('a', 'void', (x0 + x1) / 2 + Math.sign(x0) * 9, -0.1, -40, x1 - x0 - 18, 154, 6); put('a', 'void', wall, 30, 120, 4, 480, 34); }
 // The crest, where the fog opens.
 put('a', 'ice', 2, 5.5, 196, 22, 8, 7, { climb: true }); k.go('climb', 4, 5.5, 197.5);
 put('a', 'ice', -4, 12, 188.5, 26, 7, 14, { climb: true }); k.go('climb', 0, 12, 189); k.go('run', -6, 12, 188);
@@ -50,7 +53,7 @@ put('a', 'ice', -14, 7.5, 181.5, 11, 6, 9, { climb: true }); k.go('run', -14, 7.
 // ---- 2. The arm: "better with a giant I compare / Than do the giants with those arms of his" (34.30-31) ------------------
 for (const [x, z, y, yaw] of [[-21, 171, 3, 0.2], [-27.5, 175, 3.6, 0], [-34, 174.5, 3.4, -0.1], [-40, 170, 3, -0.3]]) put('a', 'hide', x, y, z, 4.6, 14, 6, { climb: true, yaw });
 k.go('run', -27, 3.6, 174);
-const strip = (u0: number, u1: number, wide = 0.86) => { const a = armAt(u0), b = armAt(u1), dx = b.p.x - a.p.x, dz = b.p.z - a.p.z; put('a', 'hide', (a.p.x + b.p.x) / 2, Math.max(a.p.y, b.p.y), (a.p.z + b.p.z) / 2, (a.w + b.w) * wide, Math.hypot(dx, dz) + 0.35, 14, { yaw: Math.atan2(dx, dz), climb: true }); };
+const strip = (u0: number, u1: number, wide = 0.86) => { const a = armAt(u0), b = armAt(u1), dx = b.p.x - a.p.x, dz = b.p.z - a.p.z; put('a', 'hide', (a.p.x + b.p.x) / 2, Math.max(a.p.y, b.p.y), (a.p.z + b.p.z) / 2, (a.w + b.w) * wide, Math.hypot(dx, dz) + 0.35, 20, { yaw: Math.atan2(dx, dz), climb: true }); };
 /** Length-true walk down the arm, leaving `rents`: places where the flesh has split and the wind blows through. */
 export const rents: [number, number][] = [[0.2, 0.235], [0.335, 0.375]];
 let total = 0; const acc = [0]; for (let i = 1; i <= 400; i++) { const a = armAt((i - 1) / 400).p, b = armAt(i / 400).p; total += Math.hypot(a.x - b.x, a.z - b.z); acc.push(total); }
@@ -105,9 +108,12 @@ thigh(30, FACE + 31, 10); k.go('climb', 30, FACE + 31, HAUNCH_Z - 0.2);
 // The rock closes round the thigh. Leap away from him, for the first time, onto stone.
 const FLOOR = TOMB.foot;
 put('b', 'rock', 30, FLOOR, 41, 22, 11, 12, { climb: true }); k.go('climb', 30, FLOOR, 38.5); k.go('run', 31, FLOOR, 43);
-scene('dis-legs', 31, FLOOR + 1, 42, 22, 5, 8, 'Find the stream you can hear but not see');
+scene('dis-legs', 31, FLOOR + 1, 42, 22, 5, 8, 'Follow the sound of water');
 
-put('b', 'void', 74, FLOOR - 2, 50, 60, 60, 4); put('b', 'void', 4, FLOOR - 2, 64, 80, 34, 4);   // the cave floor under the stepping stones
+// The whole floor of the cave is ground, with the hole he comes up through left open, and its walls are walls.
+put('b', 'void', 71, FLOOR - 2, 0, 50, 164, 4); put('b', 'void', -25, FLOOR - 2, 59, 142, 46, 4); put('b', 'void', -25, FLOOR - 2, -59, 142, 46, 4); put('b', 'void', -71, FLOOR - 2, 1, 50, 70, 4);
+for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2, x = 15 + Math.cos(a) * 81, z = Math.sin(a) * 81; if (Math.hypot(x - 79, z - 48) > 14) put('b', 'void', x, FLOOR + 14, z, 6, 22, 18, { yaw: -a }); }
+for (const e of [-1, 1]) put('b', 'void', 89, FLOOR + 14, 48 + e * 11.5, 28, 5, 18);
 
 // ---- 6. "Not any palace corridor ... with floor uneven and unease of light" (34.97-99) -----------------------------------
 put('b', 'rock', 47, FLOOR + 0.8, 45, 9, 11, 8, { climb: true }); k.go('run', 47, FLOOR + 0.8, 45);
@@ -121,6 +127,8 @@ put('b', 'rock', 97, FLOOR, 48, 16, 14, 8); k.go('run', 95, FLOOR, 48); save('cp
 /** A stair cut by water. Each entry is the rise to the next stone; over 1.1 m it is a wall climbed on the run. */
 const RISE = [0.6, 0.8, 5.5, 0.5, 1, 0.6, 6.5, 0.8, 0, 2.3, 0.8, 7, 0.6, 1, 0.4, 6, 2.2, 0.9, 0.5, 7.5, 0.8, 1, 2.2, 0.5, 7, 0.9, 0.6, 2.4, 6.5, 0.7, 1, 6.5, 0.8, 2.3, 6, 0.9, 7, 0.8, 5.5, 2.2, 0.6, 4.4];
 { let a = Math.PI, y = FLOOR, i = 0; const put2 = (y: number, a: number, w: number, h: number) => { const r = tombR(y) - 3.4; put('b', 'rock', TOMB.x + Math.cos(a) * r, y, TOMB.z + Math.sin(a) * r, 6.4, w, h, { climb: true, yaw: -a }); return { x: TOMB.x + Math.cos(a) * (r - 0.4), z: TOMB.z + Math.sin(a) * (r - 0.4) }; };
+  // The shaft itself, in rings that close with it. The doorway from the tunnel is left open.
+  for (let y0 = FLOOR - 4; y0 < TOMB.lip - 7;) { const h = y0 < 30 ? 12 : 3.5, r0 = Math.max(...[0, 1, 2, 3, 4].map(q => tombR(y0 + h * q / 4))) + 3; for (let i = 0; i < 16; i++) { const b = (i + 0.5) / 16 * Math.PI * 2; if (y0 < FLOOR + 12 && Math.abs(b - Math.PI) < 0.45) continue; put('b', 'void', TOMB.x + Math.cos(b) * r0, y0 + h, TOMB.z + Math.sin(b) * r0, 4, r0 * 0.42, h, { yaw: -b }); } y0 += h; }
   put2(y, a, 7, 8); put('b', 'void', TOMB.x, FLOOR - 3, TOMB.z, 56, 56, 6);   // the pool a fall ends in
   for (const dy of RISE) { if (y + dy > TOMB.lip - 2) break; const r = tombR(y + dy) - 3.8, wall = dy > 1.1, gap = wall ? 0.3 : 3.1 + (i % 3) * 0.7, w = 4.6; a += (w + gap) / r; y += dy; const p = put2(y, a, w, wall ? dy + 2.5 : 2.6 + (i % 2)); k.go(wall ? 'climb' : 'run', p.x, y, p.z, 1.3);
     if (i % 6 === 5) save(`cp-tomb-${i}`, p.x, y + 1, p.z, 6, 4, 6); i++; }

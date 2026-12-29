@@ -22,7 +22,7 @@ const scenes: Scene[] = [
     id: 'dis-behold', canto: 'Canto XXXIV',
     teach: { point: 'At the bottom there is cold, not fire: the farthest place from the love that moves everything is the place where nothing moves.', source: NARNIA },
     shots: [
-      { dur: 5.5, from: at(-9.5, 14.2, 194), to: at(-8.4, 13.8, 193), look: at(0, 26, 100), lookTo: at(0, 44, 0), fov: 46, cast: [virgil(-3, 12, 187.4, 0.1, 'point'), dante(-0.6, 12, 190, 0)], line: say('Virgil', 'Behold Dis, and behold the place', 20) },
+      { dur: 5.5, from: at(-4.6, 13.7, 197), to: at(-3.8, 13.6, 195.6), look: at(-1.4, 14.2, 180), lookTo: at(-1, 18, 160), fov: 52, cast: [virgil(-3, 12, 187.4, 0.1, 'point'), dante(-0.6, 12, 190, 0)], line: say('Virgil', 'Behold Dis, and behold the place', 20) },
       { dur: 4.5, from: at(0, 14, 180), to: at(0, 14, 172), look: at(0, 30, 0), lookTo: at(0, 74, 0), fov: 40, line: say('Virgil', 'Where thou with fortitude must arm thyself.', 21) },
       { dur: 8, from: at(0, 26, 128), to: at(0, 64, 104), look: at(0, 50, 0), lookTo: at(0, 80, 0), fov: 52, line: say('Dante', 'The Emperor of the kingdom dolorous from his mid-breast forth issued from the ice', 28, 29) },
       { dur: 7, from: at(1.4, 13.4, 193.6), to: at(0.6, 13.6, 192), look: at(-0.8, 13.3, 188.5), lookTo: at(-0.7, 13.4, 188), fov: 34, cast: [dante(-0.7, 12, 188.6, 0, 'kneel')], line: say('Dante', 'I did not die, and I alive remained not', 25) },
@@ -65,7 +65,7 @@ const scenes: Scene[] = [
     shots: [
       { dur: 7, from: at(X + 20, L + 1.2, Z + 6), to: at(X + 24, L + 1.5, Z + 4), look: at(X + 40, L + 2, Z - 4), lookTo: at(X + 60, L + 12, Z - 14), fov: 48, cast: [virgil(X + 35, L, Z - 3, -1.4), dante(X + 32, L, Z + 0.4, -1.4)], line: say('Dante', 'The Guide and I into that hidden road now entered, to return to the bright world', 133, 134) },
       { dur: 7, from: at(X + 30, L + 1.6, Z + 2), to: at(X + 32, L + 1.8, Z + 1), look: at(X + 80, L + 14, Z - 34), lookTo: at(X + 70, L + 36, Z - 44), fov: 56, line: say('Dante', 'Till I beheld through a round aperture some of the beauteous things that Heaven doth bear', 137, 138) },
-      { dur: 10, from: at(X + 26, L + 2.4, Z + 9), to: at(X + 16, L + 13, Z + 24), look: at(X + 44, L + 5, Z - 6), lookTo: at(X + 90, L + 42, Z - 70), fov: 58, cast: [virgil(X + 36.4, L, Z - 3, -0.9), dante(X + 34.6, L, Z - 1, -0.9)], line: say('Dante', 'Thence we came forth to rebehold the stars.', 139) },
+      { dur: 10, from: at(X + 27, L + 1.6, Z + 7), to: at(X + 21, L + 4.5, Z + 13), look: at(X + 44, L + 4, Z - 8), lookTo: at(X + 62, L + 17, Z - 34), fov: 56, cast: [virgil(X + 36.4, L, Z - 3, -0.9), dante(X + 34.6, L, Z - 1, -0.9)], line: say('Dante', 'Thence we came forth to rebehold the stars.', 139) },
     ],
   },
 ];

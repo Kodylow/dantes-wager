@@ -26,10 +26,11 @@ function make() {
   const web = std({ roughness: 0.7, side: DoubleSide }); web.colorNode = mix(color(0x07080b), color(0x2a2a32), vein.mul(n(0.12).mul(0.4).add(0.5))); web.emissiveNode = color(0x1d3240).mul(smoothstep(0.1, 0.9, n(0.07, 2).mul(0.5).add(0.5)).mul(0.55));
   const shade = std({ roughness: 1 }); shade.colorNode = mix(color(0x3b4a52), color(0x9fb0b4), n(1.4).mul(0.5).add(0.5)); shade.emissiveNode = color(0x25404c).mul(0.7);
   const water = std({ roughness: 0.08, metalness: 0.3, color: 0x5f7886, emissive: 0x18262e }); const dark = new MeshBasicNodeMaterial({ color: 0x020304 });
+  const pool = std({ roughness: 0.12, metalness: 0.5 }); pool.colorNode = mix(color(0x04070a), color(0x1c2b34), smoothstep(0.1, 0.8, n(0.6)));
   const eye = std({ color: 0x4a5352, roughness: 0.45, emissive: 0x0b1112 });
   const blood = std({ color: 0x2c0506, roughness: 0.25, emissive: 0x120000 });
   const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, side: DoubleSide });
-  return { ice, glass, deep, fell, hair, hide: hideOf(0x15110f, 0x6f625a), brow: [hideOf(0x1d0403, 0x8a2016), hideOf(0x2a2618, 0xb3a878), hideOf(0x07080a, 0x3a3c42)], rock, sand, web, shade, water, eye, dark, blood, glow };
+  return { ice, glass, deep, fell, hair, hide: hideOf(0x15110f, 0x6f625a), brow: [hideOf(0x1d0403, 0x8a2016), hideOf(0x2a2618, 0xb3a878), hideOf(0x07080a, 0x3a3c42)], rock, sand, web, shade, water, pool, eye, dark, blood, glow };
 }
 export type Matter = ReturnType<typeof make>;
 let cache: Matter | null = null; export const matter = () => cache ??= make();
