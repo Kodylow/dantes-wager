@@ -30,7 +30,7 @@ export const CAST: Record<string, CreatureId[]> = {
   lust: ['lovers', 'shade-far', 'shade-mid', 'shade-dot'],
   limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'],
   gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'],
-  malebolge: [...DEVILS, 'bertran', 'bertran-head', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
+  malebolge: [...DEVILS, 'bertran', 'bertran-head', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
   avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'],
   cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot'],
 };

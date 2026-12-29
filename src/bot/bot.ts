@@ -5,7 +5,7 @@ import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
 import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
-import { ward, wrath } from './casts.ts';
+import { pupil, ward, wrath } from './casts.ts';
 
 /** skill 1 parries on time; lower skill reacts late or not at all. */
 export interface Profile { skill: number; aggression: number }
@@ -37,7 +37,7 @@ export class Bot {
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
     if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
     const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
-    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3);
+    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
     inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
     return inp;
   }
@@ -80,6 +80,8 @@ export class Bot {
         if ([...s.armed.keys()].length) return this.hold(inp);
       } else { this.advance(); return; }
     }
+    // He asked from on top of a stone that lies there: it is done, and there is nothing to climb down for.
+    if (wp.mode === 'interact' && d < (wp.r ?? 0.9) && dy < 0 && dy > -2 && P.state === 'ground' && s.level.triggers.some(t => t.interact && s.fired.has(t.id) && t.zone && inZone(P.p, t.zone)) && !s.level.triggers.some(t => t.interact && !t.lie && !s.fired.has(t.id) && t.zone && hdist(t.zone.c, wp.p) < 4)) { this.advance(); return; }
     const m = d + Math.abs(dy); if (m < this.best - 0.05) { this.best = m; this.stuck = 0; } else this.stuck += DT;
     inp.mx = d > 0.05 ? dx / d : 0; inp.mz = d > 0.05 ? dz / d : 0;
     if (P.state === 'climb') {
