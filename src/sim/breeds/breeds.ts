@@ -11,7 +11,7 @@ import { Talons } from './harpy.ts';
 export interface Wing {
   up: boolean; /** come: in from the storm. ride: round him. dive: through him. grip: in the giant's hand. seek: back to the other of the two. nest: the two, up on a stone, mending. bear: he hangs in her claws. */ mode: 'come' | 'ride' | 'dive' | 'grip' | 'seek' | 'nest' | 'bear'; /** How many of their stones they have used. */ nests: number; /** Seconds in this mode. */ t: number;
   /** Where it rides: angle about him, metres out, metres up; which way round. */ a: number; r: number; h: number; way: number;
-  v: V3; from: V3; to: V3; out: V3; /** The other of the two, whoever holds it, or whom it holds. */ mate: string | null; /** Seconds: on foot, until its next turn. */ foot: number; next: number;
+  v: V3; from: V3; to: V3; out: V3; /** The other of the two, whoever holds it, or whom it holds. */ mate: string | null; /** She has been cut too often to fly. */ limp?: boolean; /** Seconds: on foot, until its next turn. */ foot: number; next: number;
 }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k, ORDINARY = new Set(['chase', 'circle', 'windup', 'strike', 'recover', 'vault', 'idle']);
 export const flying = (e: Enemy) => !!e.wing?.up;

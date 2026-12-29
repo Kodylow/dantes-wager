@@ -32,7 +32,7 @@ import { Boons } from './book/boons.ts';
 
 export interface Player {
   p: V3; vel: V3; yaw: number; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
-  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null } | null;
+  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null; /** In her claws: seconds since he cut at her. */ cut?: number } | null;
   climb: { s: Solid; nx: number; nz: number } | null;
   combo: number; attackHit: boolean; assisted: boolean; dive: V3 | null; /** The stream of air ridden, and how far leaned across it: -1 to 1. */ stream: string | null; lean: number; sinceHurt: number; inWind: boolean;
   /** In the air: whether he judged this jump by hand and from what height, the speed gained by falling faster than the world does, whether a dash is left, and seconds of the one under way. */

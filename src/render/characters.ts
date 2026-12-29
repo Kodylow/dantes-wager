@@ -5,6 +5,7 @@ import type { EnemyKind, V3 } from '../sim/types.ts';
 import type { Pose } from '../story/types.ts';
 import { Actor } from './body/actor.ts';
 import { CAST } from './body/cast.ts';
+import { Harpy } from './body/harpy.ts';
 import { Hound } from './body/hound.ts';
 import { DUEL } from './body/scene.ts';
 import { DEVILS, ready, SINNERS, UMBRAS, type BodyId } from './assets/index.ts';
@@ -24,6 +25,7 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 /** Who strikes next, by the sim's own word, for the sign its body gives. */
 export const foretell = (o: { id: string; in: number } | null | undefined) => { DUEL.omen = o ?? null; };
 export const makeEnemy = (k: EnemyKind, id?: string, soul = false, breed?: BreedId): Rig => { if (k === 'hound') return new Hound(); const n = id === undefined ? dealt++ : hash(id), d = (CAST[k === 'umbra' ? UMBRAE[n % 3] : k] ?? CAST.umbra)(); if (k === 'cherub' && ready('cherub')) return new Actor({ ...d, skin: 'cherub' as BodyId, scale: 1.22, glow: 0xff7a24 }, n); if (k === 'archer' && ready('archer')) return new Actor({ ...d, skin: 'archer' as BodyId }, n); if (breed === 'hurler' && ready('hurler')) return new Actor({ ...d, skin: 'hurler' as BodyId }, n); if (k !== 'umbra') return new Actor(d, n);
+  if (breed === 'harpy' && ready('harpy' as BodyId) && ready('wings')) return new Harpy(n);
   // Whom the wind has are hooded, and all alike; the sheets that stream from them are the level's to draw.
   const own = breed === 'clasped' ? (/[13579]$/.test(id ?? '') ? 'clasped-a' : 'clasped-b') : breed; if (own && own !== 'claw' && own !== 'harpy' && ready(own)) return new Actor({ ...CAST.umbra(), skin: own as BodyId, scale: 1.02, glow: breed === 'clasped' ? 0xff6a48 : 0xb8c8ff }, n);
   if (breed && ready('umbra-hood')) return new Actor({ ...CAST.umbra(), skin: 'umbra-hood', scale: breed === 'clasped' ? 1.1 : 1.02, glow: breed === 'clasped' ? 0xff6a48 : 0xb8c8ff }, n);

@@ -28,17 +28,17 @@ export class Talons {
     L.t += DT; L.since += DT; const hang = (): V3 => ({ x: P.p.x, y: P.p.y + C.hang, z: P.p.z });
     if (!L.broken) {
       const far = hdist(P.p, L.to), high = L.base.y + C.rise, up = P.p.y < high - 1.5 && L.t < 2, sp = up ? 4 : Math.min(C.speed, 2.5 + far * 1.5), want = yawOf(L.to.x - P.p.x, L.to.z - P.p.z); L.yaw = turn(L.yaw, want, 3.2 * DT); const f = fwd(L.yaw), k = Math.min(1, 4 * DT);
-      L.v.x += (f.x * sp - L.v.x) * k; L.v.z += (f.z * sp - L.v.z) * k; L.v.y += (clamp((high - P.p.y) * 2, -3, 6.5) + Math.sin(L.t * 9) * 0.9 - L.v.y) * k; this.shift(L.v); e.p = hang(); e.yaw = L.yaw; P.yaw = L.yaw; P.vel = { ...L.v }; e.wing.v = { ...L.v };
-      if (L.since > C.rest && (take('attack') || take('heavy'))) { L.since = 0; L.cuts++; e.hp = Math.max(1, e.hp - C.cut); L.v.y -= 2.2; e.wing.t = 0; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'cut' }); if (L.cuts >= C.cuts) { L.broken = true; L.t = 0; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'broken' }); s.tell('She falls where you steer her. {attack} Drive her down on them. {jump} Let go'); return true; } }
+      L.v.x += (f.x * sp - L.v.x) * k; L.v.z += (f.z * sp - L.v.z) * k; L.v.y += (clamp((high - P.p.y) * 2, -3, 6.5) + Math.sin(L.t * 9) * 0.9 - L.v.y) * k; this.shift(L.v); e.p = hang(); e.yaw = L.yaw; P.yaw = L.yaw; P.move!.cut = L.cuts ? L.since : 9; e.wing.t += DT; P.vel = { ...L.v }; e.wing.v = { ...L.v };
+      if (L.since > C.rest && (take('attack') || take('heavy'))) { L.since = 0; L.cuts++; e.hp = Math.max(1, e.hp - C.cut); L.v.y -= 2.2; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'cut' }); if (L.cuts >= C.cuts) { L.broken = true; L.t = 0; e.wing.limp = true; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'broken' }); s.tell('She falls where you steer her. {attack} Drive her down on them. {jump} Let go'); return true; } }
       if ((far < 1.3 && L.t > 1) || L.t > C.most) { const down = { ...e.p }; this.free(L.v.x * 0.2, -3, L.v.z * 0.2); s.hurt(C.drop, down, 'blow', e.id); s.emit({ t: 'wing', p: down, by: e.id, as: 'dropped' }); }
       return true;
     }
     // He has her by the leg. Four metres on for each one down, and round as he leans.
     // If he does nothing, she circles down to where she took him.
     { const lean = dx || dz, want = lean ? yawOf(dx, dz) : yawOf(L.base.x - P.p.x, L.base.z - P.p.z); L.yaw += clamp(angDiff(want, L.yaw), -C.bank * DT, C.bank * DT); } const under = s.world.ground(P.p.x, P.p.z, P.p.y, 0.1);
-    if (!L.driven && L.t > 0.3 && under && P.p.y - under.y > 1.2 && (take('attack') || take('heavy'))) { L.driven = true; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'driven' }); }
+    if (!L.driven && L.t > 0.3 && under && P.p.y - under.y > 1.2 && (take('attack') || take('heavy'))) { L.driven = true; L.since = 0; s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'driven' }); }
     const f = fwd(L.yaw), k = Math.min(1, (L.driven ? 7 : 3) * DT), go = L.driven ? 2.5 : dx || dz ? C.glide : clamp(hdist(L.base, P.p) * 1.4, 2, C.glide); L.v.x += (f.x * go - L.v.x) * k; L.v.z += (f.z * go - L.v.z) * k; L.v.y += ((L.driven ? -C.drive : -C.sink + Math.sin(L.t * 13) * 0.8) - L.v.y) * k;
-    const wall = this.shift(L.v), g = s.world.ground(P.p.x, P.p.z, P.p.y + 0.5, 0.2); e.p = hang(); e.yaw = P.yaw = L.yaw; P.vel = { ...L.v }; e.wing.v = { ...L.v };
+    const wall = this.shift(L.v), g = s.world.ground(P.p.x, P.p.z, P.p.y + 0.5, 0.2); e.p = hang(); e.yaw = P.yaw = L.yaw; P.move!.cut = L.driven ? L.since : 9; e.wing.t += DT; P.vel = { ...L.v }; e.wing.v = { ...L.v };
     if (g && P.p.y <= g.y + 0.12) { P.p.y = g.y; this.land(e); return true; }
     // Short by less than the length of his arm and her wings: they come down over the lip.
     if (wall) { const q = s.world.face(P.p, f.x, f.z, 1); if (q && q.top - P.p.y < C.lip && !s.world.blocked(P.p.x + f.x * (q.dist + 0.8), q.top + 0.1, P.p.z + f.z * (q.dist + 0.8), 0.3, 1.6)) { P.p = { x: P.p.x + f.x * (q.dist + 0.8), y: q.top, z: P.p.z + f.z * (q.dist + 0.8) }; this.land(e); return true; } }
