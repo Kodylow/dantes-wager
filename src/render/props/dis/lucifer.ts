@@ -60,7 +60,7 @@ const drivel = () => { const g: BufferGeometry[] = []; for (let i = 0; i < 8; i+
 
 /** A soul as a plain body, no features: for the ice and for the three mouths. `bend` folds it, bow-like. */
 export function soul(arms: number, bend = 0, spread = 0.12) {
-  const g: BufferGeometry[] = [], tube = (a: number[], b: number[], r0: number, r1: number) => { const A = new Vector3(...a), B = new Vector3(...b), d = B.clone().sub(A), q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize()), l = d.length(); const s = sheet(7, 6, (u, v) => { const t = u * Math.PI * 2, k = v < 0.12 ? Math.sqrt(v / 0.12) : v > 0.88 ? Math.sqrt((1 - v) / 0.12) : 1, r = (r0 + (r1 - r0) * v) * k, p = new Vector3(Math.cos(t) * r, v * l, -Math.sin(t) * r).applyQuaternion(q).add(A); return [p.x, p.y, p.z]; }, { closed: true }); g.push(s); };
+  const g: BufferGeometry[] = [], tube = (a: number[], b: number[], r0: number, r1: number) => { const A = new Vector3(...a), B = new Vector3(...b), d = B.clone().sub(A), q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize()), l = d.length(); const s = sheet(8, 5, (u, v) => { const t = u * Math.PI * 2, k = Math.sqrt(Math.max(0.02, 1 - (2 * v - 1) ** 6)), r = (r0 + (r1 - r0) * v) * k, p = new Vector3(Math.cos(t) * r, v * l, -Math.sin(t) * r).applyQuaternion(q).add(A); return [p.x, p.y, p.z]; }, { closed: true }); g.push(s); };
   const c = Math.cos(bend), s = Math.sin(bend); tube([0, 0.85, 0], [0, 0.85 + 0.62 * c, 0.62 * s], 0.15, 0.2); tube([0, 0.85 + 0.6 * c, 0.6 * s], [0, 0.85 + 0.96 * c, 0.96 * s], 0.09, 0.13);
   for (const k of [-1, 1]) { tube([k * 0.09, 0.9, 0], [k * (0.1 + spread), 0.45, 0.06 + bend * 0.12], 0.11, 0.08); tube([k * (0.1 + spread), 0.46, 0.06 + bend * 0.12], [k * (0.1 + spread), 0, -bend * 0.2], 0.08, 0.05); const sy = 0.85 + 0.56 * c, sz = 0.56 * s; tube([k * 0.2, sy, sz], [k * (0.28 + arms * 0.1), sy - 0.3 + arms * 0.45, sz + 0.12], 0.065, 0.055); tube([k * (0.28 + arms * 0.1), sy - 0.3 + arms * 0.45, sz + 0.12], [k * 0.2, sy - 0.55 + arms * 1.05, sz + 0.26], 0.055, 0.04); }
   return join(g);
@@ -124,9 +124,11 @@ export function lucifer(r: Rand) {
   below.add(mesh(join(lower()), m.fell), mesh(feet(), m.hide));
   // Fell on the flanks: thick where the player goes down him and up him, thinner elsewhere.
   const onTrunk = (y0: number, y1: number, t0: number, t1: number, s0: number) => () => { const y = y0 + (y1 - y0) * r(), t = t0 + (t1 - t0) * r(), { a, b } = trunk(y), s = section(a, b, t) + 0.1; return { p: new Vector3(Math.cos(t) * s, y, Math.sin(t) * s), out: new Vector3(Math.cos(t) / a, 0, Math.sin(t) / b), s: s0 * (0.7 + r() * 0.9) }; };
-  below.add(locks(1500, r, onTrunk(4, -44, Math.PI * 0.72, Math.PI * 1.12, 1.35)), locks(1300, r, onTrunk(-44, -90, Math.PI * 0.45, Math.PI * 1.02, 1.5)), locks(1000, r, onTrunk(-30, -90, 0.1, Math.PI * 0.5, 1.7)), locks(700, r, onTrunk(6, -90, Math.PI * 1.02, Math.PI * 2, 2.4)));
+  const flank = new Group(), hip = new Group();
+  flank.add(locks(1500, r, onTrunk(4, -46, Math.PI * 0.72, Math.PI * 1.12, 1.35)), locks(260, r, onTrunk(4, -46, Math.PI * 0.4, Math.PI * 0.72, 2.2)));
+  hip.add(locks(1300, r, onTrunk(-44, -90, Math.PI * 0.45, Math.PI * 1.02, 1.5)), locks(1000, r, onTrunk(-34, -90, 0.05, Math.PI * 0.5, 1.7))); below.add(flank, hip);
   const onThigh = (n: number) => locks(n, r, i => { const s = i % 4 ? -1 : 1, y = CENTRE - 2 - r() * 74, k = (CENTRE - y) / 76, R = 20.5 - k * 7.6, D = 27.4 - k * 12, t = Math.PI * (r() * 1.2 - 0.1), q = section(R, D, t, 2.7) + 0.1; return { p: new Vector3(s * (19.7 + k * 6.6) + Math.cos(t) * q, y, k * 5 + Math.sin(t) * q), out: new Vector3(Math.cos(t), 0, Math.sin(t)), s: 1.5 + r() * 1.4 }; });
-  below.add(onThigh(1700));
+  hip.add(onThigh(1500));
   above.add(locks(520, r, () => { const u = 0.05 + r() * 0.9, a = armAt(u), b = armAt(Math.min(1, u + 0.01)), side = r() < 0.5 ? -1 : 1, dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * side, nz = dx / l * side, w = a.w * (0.98 + r() * 0.16); const p = new Vector3(a.p.x + nx * w, a.p.y - 0.6 - r() * 3.5, a.p.z + nz * w); if (RENTS.some(([p0, p1]) => p.distanceTo(p0) < 9 || p.distanceTo(p1) < 9)) return null; return { p, out: new Vector3(nx, 0, nz), s: 1 + r() * 0.9 }; }));
-  return { above, below, ticks };
+  return { above, below, flank, hip, ticks };
 }

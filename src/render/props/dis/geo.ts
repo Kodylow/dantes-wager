@@ -34,7 +34,7 @@ export function chisel(b: Block, rough: number, seg = 1.1, belly = 0) {
   for (let i = 0; i < p.count; i++) {
     q.fromBufferAttribute(p as BufferAttribute, i); const top = q.y > b.h / 2 - 0.01, ex = Math.abs(q.x) > b.w / 2 - 0.01, ez = Math.abs(q.z) > b.d / 2 - 0.01, k = 0.5 - q.y / b.h;
     const wx = b.x + q.x * c + q.z * s, wz = b.z - q.x * s + q.z * c, wy = b.top - b.h / 2 + q.y, r = ridge(wx * 0.55, wy * 0.35, wz * 0.55), f = fbm(wx * 0.9 + 9, wy * 0.9, wz * 0.9);
-    const out = top ? 0.04 + 0.1 * rough * f : rough * (0.1 + 0.2 * r + 0.16 * f) + belly * Math.sin(Math.min(1, k * 1.2) * Math.PI) - k * k * rough * 0.5;
+    const big = fbm(wx * 0.3 + 4, wy * 0.12, wz * 0.3 + 2, 2), out = top ? rough * (0.16 * f + 0.34 * big) : rough * (0.1 + 0.26 * r + 0.22 * f + 0.34 * big) + belly * Math.sin(Math.min(1, k * 1.2) * Math.PI) - k * k * rough * 0.5;
     if (ex) q.x += Math.sign(q.x) * out; if (ez) q.z += Math.sign(q.z) * out;
     if (top) q.y += ex || ez ? -0.05 - 0.09 * rough * Math.abs(f) : 0.02 * f; else if (q.y < -b.h / 2 + 0.01) q.y += rough * (r - 0.4) * Math.min(1.2, b.h * 0.3);
     p.setXYZ(i, b.x + q.x * c + q.z * s, b.top - b.h / 2 + q.y, b.z - q.x * s + q.z * c);
@@ -66,4 +66,11 @@ export function skinOf(f: Field, lo: [number, number, number], hi: [number, numb
     if (s !== D[id(i, j, k + 1)] < 0) quad(V[id(i - 1, j - 1, k)], V[id(i, j - 1, k)], V[id(i, j, k)], V[id(i - 1, j, k)], !s);
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); g.setIndex(ix); return g;
+}
+
+/** A broken plate of ice, tilted as the pressure left it. Heaps of these are what a frozen sea looks like. */
+export function plate(x: number, y: number, z: number, w: number, h: number, t: number, r: () => number) {
+  const g = new BoxGeometry(w, h, t, 3, 3, 1), p = g.attributes.position, tilt = (r() - 0.5) * 1.5, lean = (r() - 0.5) * 1.1, yaw = r() * 6.28, k = r() * 90; g.rotateY(0);
+  for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), edge = Math.abs(a) > w * 0.49 || Math.abs(b) > h * 0.49 ? 1 : 0; p.setXYZ(i, a + edge * w * 0.2 * noise(a * 0.7 + k, b * 0.7, 1), b + edge * h * 0.2 * noise(a * 0.7, b * 0.7 + k, 5), c * (0.55 + 0.45 * noise(a + k, b, 2)) + 0.18 * t * noise(a * 2 + k, b * 2, c > 0 ? 9 : 3)); }
+  g.rotateX(lean); g.rotateZ(tilt); g.rotateY(yaw); g.translate(x, y, z); return facet(g);
 }

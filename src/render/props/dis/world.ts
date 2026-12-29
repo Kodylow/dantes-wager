@@ -5,7 +5,7 @@ import type { Solid, V3 } from '../../../sim/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import DIS, { armU, rents } from '../../../levels/dis.ts';
 import { armAt, beyond, CENTRE, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
-import { chisel, facet, fbm, join, noise, ridge, sheet, type Block } from './geo.ts';
+import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
 import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
 import { BackSide, matter, type Matter } from './matter.ts';
 
@@ -17,32 +17,37 @@ const parse = (s: Solid) => { const [side, what] = s.id.split(':'); return { sid
 
 /** All collision, drawn: merged by matter and by place so that views stay cheap. */
 function stones(r: Rand) {
-  const m = matter(), a = new Group(), b = new Group(), bins = new Map<string, BufferGeometry[]>(), tufts: { x: number; y: number; z: number; ox: number; oz: number; s: number; side: string }[] = [];
+  const m = matter(), a = new Group(), b = new Group(), axle = new Group(), bins = new Map<string, BufferGeometry[]>(), tufts: { x: number; y: number; z: number; ox: number; oz: number; s: number; side: string }[] = [];
   const bin = (side: string, what: string, p: Block, g: BufferGeometry) => { const k = `${side}|${what}|${Math.round(p.x / 90)}|${Math.round(p.z / 110)}|${side === 'b' ? Math.round(p.top / 45) : 0}`; (bins.get(k) ?? bins.set(k, []).get(k)!).push(g); };
   for (const s of DIS.solids) {
-    const { side, what, b: q } = parse(s), home = side === 'b' ? 'b' : 'a'; if (what === 'void' || what === 'hide') continue;
+    const { side, what, b: q } = parse(s), home = side === 'b' ? 'b' : what === 'fell' && q.x === 0 ? 'axle' : 'a'; if (what === 'void' || what === 'hide') continue;
     if (what === 'ice' && q.w > 80 && q.h > 20) { for (const e of [-1, 1]) bin(home, 'ice', q, facet(chisel({ ...q, z: q.z + e * (q.d / 2 - 0.7), d: 1.4 }, 0.8, 2.2))); continue; }
     const small = Math.min(q.w, q.d) < 2;
-    if (what === 'fell') { bin(home, 'fell', q, chisel(q, 0.5, 0.8, 0.12)); const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), n = Math.round((q.w + q.d) * 2.4); for (let i = 0; i < n; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.5 : -0.5) * q.w, lz = f < 2 ? (f ? 0.5 : -0.5) * q.d : u * q.d, nx = f < 2 ? 0 : f === 2 ? 1 : -1, nz = f < 2 ? (f ? 1 : -1) : 0; tufts.push({ x: q.x + lx * c + lz * sn, z: q.z - lx * sn + lz * c, y: q.top - 0.12 - r() * Math.max(0.1, q.h - 2.6), ox: nx * c + nz * sn, oz: -nx * sn + nz * c, s: 0.55 + r() * 0.75, side: home }); } continue; }
-    if (what === 'ice' && q.w < 6 && q.d < 1.5 && q.h > 3) { bin(home, 'ice', q, facet(chisel(q, 0.9, 0.7, 0.1))); for (let i = 0; i < 4; i++) { const w = 0.7 + r() * 1.1; bin(home, 'ice', q, facet(shard(q.x + (i - 1.5) * q.w / 3.6, q.top - 1.2, q.z, w, 1.8 + r() * 2.2, r))); } continue; }
-    bin(home, what, q, facet(chisel(q, small ? 0.35 : what === 'rock' ? 1 : 0.85, what === 'sand' ? 2.4 : q.h > 9 && q.w > 60 ? 3 : 1.15, what === 'rock' ? 0.15 : 0)));
+    if (what === 'fell') { bin(home, 'fell', q, small ? chisel(q, 0.9, 0.45, 0.25) : chisel(q, 0.6, 0.6, 0.12)); const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), n = Math.round((q.w + q.d) * 2.4); for (let i = 0; i < n; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.5 : -0.5) * q.w, lz = f < 2 ? (f ? 0.5 : -0.5) * q.d : u * q.d, nx = f < 2 ? 0 : f === 2 ? 1 : -1, nz = f < 2 ? (f ? 1 : -1) : 0; tufts.push({ x: q.x + lx * c + lz * sn, z: q.z - lx * sn + lz * c, y: q.top - 0.12 - r() * Math.max(0.1, q.h - 2.6), ox: nx * c + nz * sn, oz: -nx * sn + nz * c, s: 0.55 + r() * 0.75, side: home }); } continue; }
+    if (what === 'ice' && q.w < 6 && q.d < 1.5 && q.h > 3) { bin(home, 'ice', q, facet(chisel(q, 0.9, 0.7, 0.1))); for (let i = 0; i < 4; i++) { const w = 0.7 + r() * 1.1; bin(home, 'ice', q, plate(q.x + (i - 1.5) * q.w / 3.4, q.top - 0.9 - r() * 1.6, q.z - 0.5, 1.6 + w, 2.6 + r() * 1.8, 0.5, r)); } continue; }
+    if (q.x === -45 || q.x === 45 || q.z === 355) continue;   // the ridges are heaped plates: see lake()
+    if (what === 'ice' && q.top > 0.9 && q.h < 40 && q.w * q.d < 400) { const per = 2 * (q.w + q.d), c = Math.cos(q.yaw), sn = Math.sin(q.yaw), nn = Math.round(per / 2.6); for (let i = 0; i < nn; i++) { const f = i % 4, u = r() - 0.5, lx = f < 2 ? u * q.w : (f === 2 ? 0.52 : -0.52) * q.w, lz = f < 2 ? (f ? 0.52 : -0.52) * q.d : u * q.d, base = Math.max(q.top - q.h, q.top > 0 ? -0.3 : q.top - 5), room = q.top - 0.7 - base; if (room < 0.4) continue; const s = 0.9 + r() * Math.min(2, room * 0.5); bin(home, 'ice', q, plate(q.x + lx * c + lz * sn, base + r() ** 1.6 * (room - s * 0.5), q.z - lx * sn + lz * c, s * 1.3, s, 0.35 + r() * 0.3, r)); } }
+    bin(home, what, q, facet(chisel(q, small ? 0.35 : what === 'rock' ? 1 : 0.85, what === 'sand' ? 2.4 : 0.8, what === 'rock' ? 0.15 : 0)));
   }
-  for (const [k, gs] of bins) { const [side, what] = k.split('|'); (side === 'b' ? b : a).add(mesh(join(gs), m[what as 'ice'])); }
-  for (const side of ['a']) { const t = tufts.filter(q => q.side === side); a.add(locks(t.length, r, i => ({ p: new Vector3(t[i].x, t[i].y, t[i].z), out: new Vector3(t[i].ox, 0, t[i].oz), s: t[i].s }))); }
-  return { a, b };
+  for (const [k, gs] of bins) { const [side, what] = k.split('|'); (side === 'b' ? b : side === 'axle' ? axle : a).add(mesh(join(gs), m[what as 'ice'])); }
+  for (const side of ['a', 'axle']) { const t = tufts.filter(q => q.side === side); (side === 'a' ? a : axle).add(locks(t.length, r, i => ({ p: new Vector3(t[i].x, t[i].y, t[i].z), out: new Vector3(t[i].ox, 0, t[i].oz), s: t[i].s }))); }
+  return { a, b, axle };
 }
 /** A splinter of ice, broad at the foot. */
 function shard(x: number, y: number, z: number, w: number, h: number, r: Rand) { const lean = (r() - 0.5) * 0.5, tw = r() * 3; return sheet(5, 3, (u, v) => { const a = u * Math.PI * 2 + tw, k = w * 0.5 * (1 - v) * (0.8 + 0.3 * noise(u * 5, x, z)); return [x + Math.cos(a) * k + lean * v * h, y + v * h, z - Math.sin(a) * k * 0.6]; }, { closed: true, flat: true }); }
 
 // ---- The lake ------------------------------------------------------------------------------------------------------------
+/** Pale light standing in the fog behind him, so that he is first a shape: "far off a mill the wind is turning" (34.6). */
+function backlight() { const g = matter().glow.clone(), q = uv().sub(0.5).length().mul(2); g.colorNode = color(0x86a8b8).mul(smoothstep(1, 0, q).pow(1.6)).mul(0.34); const o = new Mesh(new PlaneGeometry(520, 400), g); o.position.set(0, 80, -120); o.renderOrder = -1; return o; }
 function lake(r: Rand, m: Matter) {
   const g = new Group(), holes = (z: number) => (z < 300 && z > 295.6) || (z < 262 && z > 257.2) || (z < 240 && z > 207.4);
   for (const [z0, z1] of [[352, 300], [295.6, 262], [257.2, 240], [207.4, 37]]) { const pane = new Mesh(new PlaneGeometry(83.6, z0 - z1, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.015, (z0 + z1) / 2), m.glass); pane.receiveShadow = true; pane.renderOrder = 2; g.add(pane, mesh(new PlaneGeometry(84, z0 - z1).rotateX(-Math.PI / 2).translate(0, -5.2, (z0 + z1) / 2), m.deep, false)); }
-  g.add(mesh(new PlaneGeometry(84, 100).rotateX(-Math.PI / 2).translate(0, -21.6, 252), m.deep, false));
+  g.add(backlight()); g.add(mesh(new PlaneGeometry(84, 100).rotateX(-Math.PI / 2).translate(0, -21.6, 252), m.deep, false));
   // The rest of Cocytus, heaved and drifted, with the pit round him cut out of it.
   const far = sheet(150, 34, (u, v) => { const t = u * Math.PI * 2, { a, b } = trunk(0), s = section(a + 9, b + 9, t), q = s + (430 - s) * v ** 1.9, x = Math.cos(t) * q, z = Math.sin(t) * q; return [x, -0.12 + (v < 0.02 ? 0 : Math.max(0, 1.6 * fbm(x * 0.03, 0, z * 0.03) + 3.2 * Math.max(0, ridge(x * 0.021, 5, z * 0.021) - 0.55) * Math.min(1, v * 3))), z]; }, { closed: true, flip: true, flat: true, keep: (x, _, z) => !(Math.abs(x) < 47 && z > 37 && z < 354) });
   g.add(mesh(far, m.ice));
-  const fins: BufferGeometry[] = []; for (let i = 0; i < 150; i++) { const s = i % 2 ? 1 : -1, z = 40 + r() * 315, x = s * (45 + r() ** 2 * 60); if (x < -36 && z < 178 && r() < 0.6) continue; fins.push(shard(x, -1, z, 3 + r() * 7, 5 + r() * (Math.abs(x) > 60 ? 22 : 11), r)); } for (let i = 0; i < 26; i++) fins.push(shard(-44 + i * 3.6, 6, 355 + r() * 3, 4 + r() * 4, 6 + r() * 12, r));
+  const fins: BufferGeometry[] = []; for (let i = 0; i < 620; i++) { const s = i % 2 ? 1 : -1, z = 38 + r() * 322, d = r() ** 2.2 * 42, x = s * (42.4 + d), big = 2.5 + r() * 5 + d * 0.16; if (x < -36 && z < 172 && z > 40) { if (r() < 0.8) continue; } fins.push(plate(x + s * big * 0.42, -0.5 + r() * (d < 9 ? 7 : 3), z, big * 1.25, big, 0.6 + r() * 0.9, r)); }
+  for (let i = 0; i < 60; i++) { const big = 4 + r() * 6; fins.push(plate(-46 + i * 1.6, r() * 7, 354.5 + big * 0.4 + r() * 4, big * 1.2, big, 0.9, r)); }
   g.add(mesh(join(fins), m.ice));
   // "Some prone are lying, others stand erect, / This with the head, and that one with the soles; / Another, bow-like, face to feet inverts" (34.13-15)
   const poses = [soul(0.1), soul(0.75, 0.15), soul(0.3, 1.25), soul(0.05, 0.05, 0.02)], Q = new Quaternion(), M = new Matrix4(), S = new Vector3(), P = new Vector3();
@@ -73,7 +78,7 @@ function cavern(m: Matter, r: Rand) {
   const shell = sheet(110, 46, (u, v) => { const t = u * Math.PI * 2, { a, b } = trunk(-42), hole = section(a + 5.5, b + 7, t), far = rad(t); let q: number, y: number; if (v < 0.35) { const k = v / 0.35; q = hole + (far - hole) * k; y = TOMB.foot - 2.2 + (k < 0.03 ? 0 : 1.6 * fbm(Math.cos(t) * q * 0.07, 0, Math.sin(t) * q * 0.07) + 5 * k ** 5); } else { const k = (v - 0.35) / 0.65; q = far * Math.cos(k * Math.PI / 2) ** 0.55; y = TOMB.foot + 3 + 116 * Math.sin(k * Math.PI / 2); q += 5 * fbm(Math.cos(t) * 4, y * 0.06, Math.sin(t) * 4) + 2.6 * ridge(Math.cos(t) * 9, y * 0.1, Math.sin(t) * 9); } return [Math.cos(t) * q, y, Math.sin(t) * q]; }, { closed: true, flip: true, flat: true, keep: (x, y, z) => Math.hypot(x - DOOR.x, y - DOOR.y, z - DOOR.z) > 9.5 });
   g.add(mesh(shell, m.rock));
   const teeth: BufferGeometry[] = []; for (let i = 0; i < 120; i++) { const t = r() * 6.283, { a, b } = trunk(-42), h = section(a + 14, b + 14, t), q = h + r() * Math.max(2, rad(t) - h - 6), x = Math.cos(t) * q, z = Math.sin(t) * q; if (z > 32 && x > 8) { if (r() < 0.75 || z < 58 && x > 16) continue; } teeth.push(shard(x, TOMB.foot - 3, z, 3 + r() * 6, 3 + r() ** 2 * 17, r)); } g.add(mesh(join(teeth), m.rock));
-  const tunnel = sheet(26, 16, (u, v) => { const t = u * Math.PI * 2, x = 74 + v * 31, q = 9.4 + 1.6 * ridge(Math.cos(t) * 2, x * 0.2, Math.sin(t) * 2); return [x, TOMB.foot + 4.4 + Math.sin(t) * q * (Math.sin(t) < 0 ? 0.9 : 0.85), 48 + Math.cos(t) * q]; }, { closed: true, flat: true }); const t2 = new Mesh(tunnel, sided(m.rock)); t2.receiveShadow = true; g.add(t2);
+  const tunnel = sheet(26, 16, (u, v) => { const t = u * Math.PI * 2, x = 74 + v * 31, q = 9 + 1.4 * ridge(Math.cos(t) * 2, x * 0.2, Math.sin(t) * 2) + 7 * Math.abs(2 * v - 1) ** 5; return [x, TOMB.foot + 4.4 + Math.sin(t) * q * (Math.sin(t) < 0 ? 0.9 : 0.85), 48 + Math.cos(t) * q]; }, { closed: true, flat: true }); const t2 = new Mesh(tunnel, sided(m.rock)); t2.receiveShadow = true; g.add(t2);
   return g;
 }
 const twoSided = new Map<object, object>(); const sided = <T extends Matter['rock']>(m: T): T => { let q = twoSided.get(m) as T | undefined; if (!q) { q = m.clone() as T; q.side = 2; twoSided.set(m, q); } return q; };
@@ -93,35 +98,35 @@ function tomb(m: Matter) {
 }
 /** The shore of the southern hemisphere before dawn: the sea, the mountain, and "the beauteous things that Heaven doth bear". */
 function shore(m: Matter, r: Rand) {
-  const g = new Group(), X = TOMB.x, Z = TOMB.z, L = TOMB.lip;
+  const g = new Group(), heaven = new Group(), X = TOMB.x, Z = TOMB.z, L = TOMB.lip;
   g.add(mesh(sheet(40, 5, (u, v) => { const t = u * Math.PI * 2, q = v === 0 ? 8.5 : 8.7 + v * 5; return [X + Math.cos(t) * q, v === 0 ? L - 1.6 : L + 0.03 + (v < 0.3 ? -0.05 * noise(t * 3, 1, 1) : 0), Z + Math.sin(t) * q]; }, { closed: true, flip: true, flat: true }), m.sand));
   const isle = sheet(90, 14, (u, v) => { const t = u * Math.PI * 2, q0 = section(44, 27, t), q = q0 * (0.93 + v * 0.75) + v * 5 * fbm(Math.cos(t) * 3, 0, Math.sin(t) * 3), y = L - 0.35 - 9.5 * v ** 1.3 + (v > 0.05 ? 1.1 * ridge(Math.cos(t) * q * 0.12, 2, Math.sin(t) * q * 0.12) : 0); return [X + 16 + Math.cos(t) * q, y, Z + Math.sin(t) * q]; }, { closed: true, flip: true, flat: true }); g.add(mesh(isle, m.rock));
-  const sea = new MeshBasicNodeMaterial({ fog: false }); { const p = positionLocal, w = mx_noise_float(vec3(p.x.mul(0.09), p.z.mul(0.035), time.mul(0.22))).add(mx_noise_float(vec3(p.x.mul(0.4), p.z.mul(0.15), time.mul(0.5))).mul(0.5)), far = smoothstep(40, 420, p.xz.length()), east = smoothstep(-0.2, 1, normalize(p).x); sea.colorNode = mix(color(0x04080f), mix(color(0x101c33), color(0x7a4a3a), east.pow(3)), far).add(color(0x8fa9d8).mul(smoothstep(0.55, 0.95, w)).mul(mix(float(0.1), float(0.35), east))); }
+  const sea = new MeshBasicNodeMaterial({ fog: false }); { const p = positionLocal, w = mx_noise_float(vec3(p.x.mul(0.09), p.z.mul(0.035), time.mul(0.22))).add(mx_noise_float(vec3(p.x.mul(0.4), p.z.mul(0.15), time.mul(0.5))).mul(0.5)), far = smoothstep(40, 420, p.xz.length()), east = smoothstep(-0.2, 1, normalize(p).x); sea.colorNode = mix(color(0x04080f), mix(color(0x101c33), color(0x5a4038), east.pow(6)), far).add(color(0x8fa9d8).mul(smoothstep(0.55, 0.95, w)).mul(mix(float(0.1), float(0.35), east))); }
   g.add(new Mesh(sheet(64, 16, (u, v) => { const t = u * Math.PI * 2, q = 20 + 470 * v ** 1.6; return [Math.cos(t) * q, 0, Math.sin(t) * q]; }, { closed: true, flip: true }).translate(0, 0, 0), sea)); g.children[g.children.length - 1].position.set(X + 16, L - 8, Z);
-  const sky = new MeshBasicNodeMaterial({ side: BackSide, fog: false, depthWrite: false }); { const d = normalize(positionLocal), h = d.y, east = smoothstep(-0.3, 1, d.x.mul(0.94).add(d.z.mul(-0.34))), glow = smoothstep(0.42, -0.06, h).mul(east.pow(2.4)); const milk = smoothstep(0.0, 0.9, mx_noise_float(d.mul(3.1)).add(1).mul(0.5).mul(smoothstep(0.5, 0.0, d.z.mul(0.8).add(d.y.mul(0.25)).add(d.x.mul(0.2)).abs()))); sky.colorNode = mix(color(0x02040c), color(0x14264a), smoothstep(0.75, -0.05, h)).add(color(0x243656).mul(milk.mul(0.55))).add(color(0x5f86a8).mul(glow.mul(0.5))).add(color(0xe8956a).mul(glow.pow(3).mul(0.75))); }
-  const dome = new Mesh(new SphereGeometry(495, 40, 24), sky); dome.position.set(X + 16, L - 8, Z); dome.renderOrder = -3; dome.frustumCulled = false; g.add(dome);
+  const sky = new MeshBasicNodeMaterial({ side: BackSide, fog: false, depthWrite: false }); { const d = normalize(positionLocal), h = d.y, east = smoothstep(-0.3, 1, d.x.mul(0.94).add(d.z.mul(-0.34))), glow = smoothstep(0.42, -0.02, h).mul(smoothstep(-0.1, 0.0, h)).mul(east.pow(2.4)); const milk = smoothstep(0.0, 0.9, mx_noise_float(d.mul(3.1)).add(1).mul(0.5).mul(smoothstep(0.5, 0.0, d.z.mul(0.8).add(d.y.mul(0.25)).add(d.x.mul(0.2)).abs()))); sky.colorNode = mix(color(0x02040c), color(0x10203f), smoothstep(0.8, 0.0, h)).mul(smoothstep(-0.12, 0.0, h)).add(color(0x243656).mul(milk.mul(0.55))).add(color(0x3f6a94).mul(glow.mul(0.42))).add(color(0xd98a5c).mul(smoothstep(0.17, -0.03, h).mul(smoothstep(-0.06, 0.0, h)).mul(east.pow(5)).mul(0.6))); }
+  const dome = new Mesh(new SphereGeometry(495, 40, 24), sky); dome.position.set(X + 16, L - 8, Z); dome.renderOrder = -3; dome.frustumCulled = false; heaven.add(dome);
   const star = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: 2 }); { const q = uv().sub(0.5).length().mul(2); star.colorNode = color(0xdfe8ff).mul(smoothstep(1, 0, q).pow(3)); }
-  const quad = new PlaneGeometry(1, 1), S = new Vector3(), M = new Matrix4(), Q = new Quaternion(), n = 2300, stars = new InstancedMesh(quad, star, n), F = new Vector3(0, 0, 1), V = new Vector3(); for (let i = 0; i < n; i++) { const four = i < 4, t = r() * 6.283, y = r() ** 0.8; if (four) V.set(0.25 + [0, 0.05, 0.1, 0.055][i], 0.46 + [0, 0.09, 0.01, -0.09][i], -0.82).normalize(); else V.set(Math.cos(t) * Math.sqrt(1 - y * y), y * 0.99 + 0.01, Math.sin(t) * Math.sqrt(1 - y * y)).normalize(); Q.setFromUnitVectors(F, S.copy(V).negate()); stars.setMatrixAt(i, M.compose(V.clone().multiplyScalar(480), Q, S.setScalar(four ? 12 : 1.6 + r() ** 9 * 9))); } stars.position.copy(dome.position); stars.renderOrder = -2; stars.frustumCulled = false; g.add(stars);
+  const quad = new PlaneGeometry(1, 1), S = new Vector3(), M = new Matrix4(), Q = new Quaternion(), n = 2300, stars = new InstancedMesh(quad, star, n), F = new Vector3(0, 0, 1), V = new Vector3(); for (let i = 0; i < n; i++) { const four = i < 4, t = r() * 6.283, y = r() ** 0.8; if (four) V.set(0.25 + [0, 0.05, 0.1, 0.055][i], 0.46 + [0, 0.09, 0.01, -0.09][i], -0.82).normalize(); else V.set(Math.cos(t) * Math.sqrt(1 - y * y), y * 0.99 + 0.01, Math.sin(t) * Math.sqrt(1 - y * y)).normalize(); Q.setFromUnitVectors(F, S.copy(V).negate()); stars.setMatrixAt(i, M.compose(V.clone().multiplyScalar(480), Q, S.setScalar(four ? 12 : 1.6 + r() ** 9 * 9))); } stars.position.copy(dome.position); stars.renderOrder = -2; stars.frustumCulled = false; heaven.add(stars);
   // Purgatory: "the land ... that whilom here emerged", heaved up by his fall (34.121-126).
   const mount = new MeshBasicNodeMaterial({ fog: false }); { const d = positionLocal; mount.colorNode = mix(color(0x070b16), color(0x1c2a44), smoothstep(0, 175, d.y)).add(color(0x9a5a44).mul(smoothstep(0.1, 1, normalize(d).x).mul(0.18))); }
-  const hill = new Mesh(facet(sheet(64, 26, (u, v) => { const t = u * Math.PI * 2, k = 1 - v, step = Math.floor(v * 8) / 8, q = 118 * (k * 0.72 + (1 - step) * 0.28) * (1 + 0.12 * fbm(Math.cos(t) * 3, v * 5, Math.sin(t) * 3)) * (0.06 + 0.94 * k ** 0.8); return [Math.cos(t) * q, 178 * v ** 0.93, -Math.sin(t) * q]; }, { closed: true })), mount); hill.position.set(X + 300, L - 9, Z - 268); g.add(hill);
-  return g;
+  const hill = new Mesh(facet(sheet(64, 26, (u, v) => { const t = u * Math.PI * 2, k = 1 - v, step = Math.floor(v * 8) / 8, q = 118 * (k * 0.72 + (1 - step) * 0.28) * (1 + 0.12 * fbm(Math.cos(t) * 3, v * 5, Math.sin(t) * 3)) * (0.06 + 0.94 * k ** 0.8); return [Math.cos(t) * q, 178 * v ** 0.93, -Math.sin(t) * q]; }, { closed: true })), mount); hill.position.set(X + 330, L - 9, Z - 330); g.add(hill);
+  return { land: g, heaven };
 }
 
 /** Virgil, always a little ahead, seen from behind. He is there until you reach him. */
 function guide(m: Matter) {
-  const body = join([sheet(14, 12, (u, v) => { const t = u * Math.PI * 2, y = 1.5 * (1 - v), q = 0.17 + 0.27 * v ** 1.2 + 0.03 * v * Math.sin(t * 7); return [Math.cos(t) * q * 1.1, y, -Math.sin(t) * q]; }, { closed: true, flip: true }), sheet(12, 8, (u, v) => { const t = u * Math.PI * 2, k = Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.62); return [Math.cos(t) * 0.17 * k, 1.86 - v * 0.42, -Math.sin(t) * 0.2 * k + 0.03]; }, { closed: true, flip: true }), sheet(10, 6, (u, v) => { const t = u * Math.PI * 2, q = 0.08 + 0.05 * v; return [0.26 + Math.cos(t) * q + v * 0.06, 1.42 - v * 0.62, -Math.sin(t) * q]; }, { closed: true, flip: true })]);
+  const body = join([sheet(14, 12, (u, v) => { const t = u * Math.PI * 2, y = 1.5 * (1 - v), q = (v < 0.1 ? 0.07 + 0.17 * Math.sin(v * 15.7) : 0.24 - 0.05 * Math.sin((v - 0.1) * 5) + 0.17 * Math.max(0, v - 0.35)) + 0.035 * v * Math.sin(t * 7 + v * 2); return [Math.cos(t) * q * (1.32 - v * 0.3), y, -Math.sin(t) * q]; }, { closed: true, flip: true }), sheet(12, 8, (u, v) => { const t = u * Math.PI * 2, k = Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.62); return [Math.cos(t) * 0.17 * k, 1.86 - v * 0.42, -Math.sin(t) * 0.2 * k + 0.03]; }, { closed: true, flip: true }), sheet(10, 6, (u, v) => { const t = u * Math.PI * 2, q = 0.08 + 0.05 * v; return [0.26 + Math.cos(t) * q + v * 0.06, 1.42 - v * 0.62, -Math.sin(t) * q]; }, { closed: true, flip: true })]);
   const at: [number, number, number, number][] = [[-3, 0, 327, 0], [2.4, 0, 298.5, 0.1], [4, 2.1, 283, 0], [-8.5, 0, 247, 0.3], [9, 12, 187, 0.25], [-31, 9, 155, 0.2], [-52, 14, 95, 0.3], [-58, 25.6, 42, -0.2], [-46, 40, 0, -0.9], [-37.5, -40.4, 10, 0], [6, CENTRE + 0.5, 30.6, 0.5], [40, TOMB.foot, 44, -1.6], [94, TOMB.foot, 52, -1.6], [165, TOMB.lip, 40, -1.4]];
   return at.map(([x, y, z, yaw]) => { const o = mesh(body, m.robe); o.position.set(x, y, z); o.rotation.y = yaw; return o; });
 }
 
 interface Air { fog: number; dens: number; hemi: number; sun: number; lamp: number; tint: number }
 const AIR: Record<string, Air> = {
-  lake: { fog: 0x1b2833, dens: 0.0062, hemi: 1.5, sun: 2.4, lamp: 0, tint: 0x9fc4dc },
-  pit: { fog: 0x0c151d, dens: 0.014, hemi: 1.1, sun: 0.7, lamp: 26, tint: 0x9fc4dc },
-  hollow: { fog: 0x0a1118, dens: 0.0085, hemi: 1.6, sun: 0.75, lamp: 34, tint: 0xa9c6d8 },
-  cave: { fog: 0x100d0b, dens: 0.0095, hemi: 1.5, sun: 0.7, lamp: 40, tint: 0xd8b48c },
-  tomb: { fog: 0x0c1018, dens: 0.0075, hemi: 1.7, sun: 0.5, lamp: 36, tint: 0xb9c4e0 },
+  lake: { fog: 0x30444f, dens: 0.0046, hemi: 1.5, sun: 3, lamp: 0, tint: 0x9fc4dc },
+  pit: { fog: 0x0c151d, dens: 0.011, hemi: 2, sun: 1.5, lamp: 40, tint: 0x9fc4dc },
+  hollow: { fog: 0x0a1118, dens: 0.0058, hemi: 2.4, sun: 1.6, lamp: 46, tint: 0xa9c6d8 },
+  cave: { fog: 0x100d0b, dens: 0.008, hemi: 2, sun: 1.3, lamp: 46, tint: 0xd8b48c },
+  tomb: { fog: 0x0c1018, dens: 0.006, hemi: 2.4, sun: 1.1, lamp: 46, tint: 0xb9c4e0 },
   shore: { fog: 0x14203a, dens: 0.0016, hemi: 1.9, sun: 1.1, lamp: 0, tint: 0xa8b8e0 },
 };
 const airAt = (p: V3, turned: number) => p.x > 60 ? p.y > TOMB.lip - 8 ? 'shore' : p.x > 98 ? 'tomb' : 'cave' : p.y > -3 ? 'lake' : turned > 0.5 && p.y > TOMB.foot - 7 ? 'cave' : p.y > -43 && turned < 0.5 ? 'pit' : 'hollow';
@@ -130,9 +135,9 @@ export function world(rand: Rand): Object3D {
   setRents(rents.map(([a, b]) => [armAt(armU(a - 0.004)), armAt(armU(b + 0.004))].map(q => new Vector3(q.p.x, q.p.y, q.p.z)) as [Vector3, Vector3]));
   const m = matter(), root = new Group(), hub = new Group(); hub.position.y = CENTRE; root.add(hub);
   const him = lucifer(rand), st = stones(rand), pt = pit(m, rand), upper = new Group(), cave = new Group(), end = new Group();
-  upper.add(lake(rand, m), him.above, pt.ice); cave.add(cavern(m, rand)); end.add(tomb(m), shore(m, rand));
+  upper.add(lake(rand, m), him.above, pt.ice); cave.add(cavern(m, rand)); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), shr, heaven);
   const farStone = new Group(); farStone.add(st.b, cave, end);
-  hub.add(before(st.a), before(upper), before(him.below), before(pt.stone), before(pt.chips), after(farStone));
+  root.add(st.axle); hub.add(before(st.a), before(upper), before(him.below), before(pt.stone), before(pt.chips), after(farStone));
   const guides = guide(m); for (const g of guides) root.add(g);
   const lamp = new PointLight(0xffffff, 0, 34, 1.6); root.add(lamp);
   const P = new Vector3(), last = new Vector3(1e9, 0, 0), tint = new Color(), fog = new Color(), ticks: Tick[] = him.ticks; let turn = 0, sun: DirectionalLight | null = null, hemi: HemisphereLight | null = null, scene: Scene | null = null;
@@ -144,14 +149,14 @@ export function world(rand: Rand): Object3D {
     const jump = P.distanceTo(last) > 8; last.copy(P);
     const rule = (sim as (Sim & { guardians?: { all: { rolled?: number; spread?: number; state: string }[] } }) | undefined)?.guardians?.all[0];
     // Which way up the world is: his rule says so; without it, the first steps to the right of the shelf do.
-    const want = beyond(P) ? 1 : P.y > -4 ? 0 : rule?.rolled ?? Math.max(0, Math.min(1, P.x / 8)), rolling = rule?.state === 'turning';
+    const want = beyond(P) ? 1 : P.y > -4 ? 0 : rule?.rolled !== undefined ? heave(rule.rolled) : Math.max(0, Math.min(1, P.x / 8)), rolling = rule?.state === 'turning';
     turn = jump || rolling ? want : turn + (want - turn) * (1 - Math.exp(-dt * 5)); if (Math.abs(want - turn) < 0.0005) turn = want;
     hub.rotation.z = Math.PI * turn;
     const c = time % 9.4, spread = rule?.spread ?? (c < 5.2 ? 0 : c < 7.2 ? (c - 5.2) / 2 : (9.4 - c) / 2.2 * (0.55 + 0.45 * Math.cos((c - 7.2) * 8.5)));
     for (const t of ticks) t(time, dt, spread);
     pt.chips.rotation.y = time * 0.006;
     // Draw only the half of the world that can be seen.
-    const low = P.y < -3 || P.x > 60; upper.visible = turn < 0.999 && !(P.x > 60); him.above.visible = P.y > -60 || turn > 0; farStone.visible = turn > 0.001; end.visible = P.x > 40; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
+    const low = P.y < -3 || P.x > 60; upper.visible = turn < 0.999 && !(P.x > 60); him.above.visible = P.y > -60 || turn > 0; farStone.visible = turn > 0.001; end.visible = P.x > 40; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; him.flank.visible = P.y > -62 && turn < 0.5; him.hip.visible = P.y < -34 && P.y > TOMB.foot - 60 && (turn < 0.5 || P.y < TOMB.foot + 9); shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
     for (const g of guides) { const near = g.position.distanceTo(P); if (near < 3.4) g.visible = false; if (jump || near > 60) g.visible = near < 130 && !(turn < 0.5 && (g.position.x > 60 || g.position.x > 30 && g.position.y < 0)) && !passed(P, g.position); }
     const A = AIR[airAt(P, turn)], k = jump ? 1 : 1 - Math.exp(-dt * 1.4); cur.dens += (A.dens - cur.dens) * k; cur.hemi += (A.hemi - cur.hemi) * k; cur.sun += (A.sun - cur.sun) * k; cur.lamp += (A.lamp - cur.lamp) * k; fog.lerp(tint.setHex(A.fog), jump ? 1 : k); lamp.color.lerp(tint.setHex(A.tint), k);
     const f = scene!.fog as FogExp2 | null; if (f && 'density' in f) { f.density = cur.dens; f.color.copy(fog); } if (scene!.background instanceof Color) scene!.background.copy(fog);
@@ -159,4 +164,6 @@ export function world(rand: Rand): Object3D {
   };
   root.add(probe); return root;
 }
+/** Slow to start, as a great wheel is, with one catch halfway where he labours. */
+const heave = (u: number) => { const e = u * u * u * (u * (u * 6 - 15) + 10); return Math.max(0, Math.min(1, e + 0.022 * Math.sin(u * Math.PI * 4) * u * (1 - u) * 4)); };
 const passed = (p: V3, g: Vector3) => p.x > 60 ? g.x < p.x - 6 : p.y < -4 ? g.y > p.y + 6 : g.z > p.z + 2 && p.y > -4;

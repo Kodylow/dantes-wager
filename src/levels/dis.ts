@@ -130,12 +130,12 @@ for (const a of [0.25, 0.75, 1.25, 1.75]) put('b', 'void', TX + Math.cos(a * Mat
 k.go('climb', TX - 0.5, LIP, TZ - HOLE - 1.4, 1.4); save('cp-shore', TX, LIP + 1, TZ - HOLE - 4, 22, 5, 8, undefined, 'Look up'); k.go('run', TX + 24, LIP, TZ - 8); k.go('run', TX + 38, LIP, TZ - 2);
 triggers.push({ id: 't-dis-stars', zone: zone(TX + 38, LIP + 1, TZ - 2, 8, 5, 26), actions: [{ do: 'cutscene', id: 'dis-stars' }] }, { id: 'exit', after: 'dis-stars', actions: [{ do: 'next', level: 'end' }] });
 
-const mood: Mood = { sky: 0x0a0f16, fog: 0x16212c, fogDensity: 0.0062, key: 0xa9c4dc, keyDir: at(0.35, 0.8, -0.5), ambient: 0x3a4a5c, accent: 0x141c26, weather: 'snow' };
+const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9c4dc, keyDir: at(0.35, 0.8, -0.5), ambient: 0x3a4a5c, accent: 0x141c26, weather: 'snow' };
 /** His rule, from docs/GUARDIANS.md: one clock, three winds, and the turn. The body is drawn by src/render/props/dis. Past the centre there is no wind at all. */
 const S = Math.SQRT1_2;
 const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },
   gusts: [{ zone: zone(0, 6, 262, 84, 14, 146), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-48, 20, 100, 60, 44, 120), dir: at(0, 0, 1), strength: 9 }, { zone: zone(-52, 46, 24, 60, 24, 32), dir: at(-S * 0.6, 0, 0.9), strength: 7 }],
-  turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0 }, end: SHELF };
+  turn: { zone: SHELF, to: at(0, FACE, HAUNCH_Z + 2), yaw: 0, world: true, seconds: 7.5, dist: 26 }, end: SHELF };
 
 k.prop('dis.world', 0, 0, 0);
 export default level(k, {
