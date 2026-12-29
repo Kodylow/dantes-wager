@@ -30,8 +30,10 @@ describe('the bank of the river of blood (12.73-75)', () => {
   it('sends the tyrants up out of the blood and straight at him', () => {
     for (const seed of [1, 2, 3]) { const s = bank(seed), b = new Bot(s, EXPERT, seed); let idle = 0; for (let i = 0; i < 60 * 60 && !s.fired.has('bank4'); i++) { s.step(b.think()); for (const e of s.enemies) if (e.spawn.group.startsWith('tyrant') && e.state === 'idle') idle++; } expect(s.horde.dead).toBeGreaterThan(BANK.first); expect(idle).toBeLessThan(5); }
   });
+  it('has no tyrant lose sight of him from the far end of the bank', () => { const s = wait(bank(), 3), t = s.enemies.find(q => q.id === 'tyrant1')!; s.player.p = { x: -28, y: Y.bank, z: -178 }; s.horde.dead = 0; (s.horde as unknown as { called: Set<string> }).called.add('tyrant'); s.summon('tyrant'); t.p = { x: 26, y: Y.bank, z: -190 }; for (let i = 0; i < 240; i++) { s.player.hp = 100; s.step(NO_INPUT); expect(t.state).not.toBe('idle'); } expect(t.p.x).toBeLessThan(22); });
   it('ends when Chiron lifts his hand: nobody more comes, and the rest go back in', () => {
     const s = wait(bank(), 12); expect(many(s).length).toBeGreaterThan(8); s.fired.add('bank4').add('bankClear'); let dived = 0, hurt = 0; wait(s, 9, q => { if (q.t === 'plunge') dived++; if (q.t === 'hurt') hurt++; }); expect(many(s)).toEqual([]); expect(dived).toBeGreaterThan(4); expect(s.inCombat).toBe(false);
   });
+  it('leaves the archer on the isle his bow', () => { const s = bank(); s.fired.add('bank4').add('bankClear'); s.step(NO_INPUT); const [a, r] = ['i4', 'r0'].map(id => s.enemies.find(e => e.id === id)!); expect(a!.common).toBe(true); expect(s.horde.yields(a!)).toBe(false); expect(s.horde.yields(r!)).toBe(true); });
   it('lets nobody leave over the first crown while they fight', () => { expect(violence.hazards.some(h => h.id === 'swell' && h.on > 0)).toBe(true); expect(violence.triggers.find(t => t.id === 'bankClear')!.actions).toContainEqual({ do: 'switch', id: 'swell', on: false }); });
 });

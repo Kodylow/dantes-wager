@@ -54,6 +54,10 @@ export class Horde {
   mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false, out: 0 }); } return m; }
   /** Running for its life: it takes no turn. */
   flees(e: Enemy) { return e.common && (this.minds.get(e.id)?.rout ?? 0) > 0; }
+  /** This one no longer fights. A level's own foes, met after the many have gone, do. */
+  yields(e: Enemy) { return e.common && (this.still || this.ebbing && e.spawn.group === this.s.level.horde!.group); }
+  /** One of the great ones who came with the many. He does not lose sight of him while they fight, however wide the place. */
+  leads(e: Enemy) { return !e.common && this.called.has(e.spawn.group) && !this.spent; }
   /** It has seen something it will not forget, and has not got over it yet. */
   shaken(e: Enemy) { return e.common && (this.minds.get(e.id)?.fear ?? 0) > 0.3; }
   private key(x: number, z: number) { return Math.floor(x / 1.5) * 4096 + Math.floor(z / 1.5); }
@@ -146,7 +150,7 @@ export class Horde {
   stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
     const s = this.s, H = HORDE, M = this.mind(e), out = fwd(to + Math.PI); M.fear = Math.max(0, M.fear - H.fear.mend * DT); M.look -= DT; sp *= M.pace;
     if (this.still) { if (M.rout > 0 && M.from) { this.scatter(e, M, sp, walk); return; } e.state = 'circle'; const S = s.rites.sent; if (S?.here) e.yaw = turn(e.yaw, yawOf(S.p.x - e.p.x, S.p.z - e.p.z), 4 * DT); return; }
-    if (this.ebbing) { this.leave(e, M, sp, walk); return; }
+    if (this.yields(e)) { this.leave(e, M, sp, walk); return; }
     if (M.rout > 0) {
       M.rout -= DT; const away = (M.from ? yawOf(e.p.x - M.from.x, e.p.z - M.from.z) : to + Math.PI) + Math.sin(M.rout * 5 + M.heart * 9) * 0.5; e.yaw = turn(e.yaw, away, 11 * DT); e.state = 'chase'; const r = walk(away, sp * H.flee); if (r !== 'ok') { M.rout = Math.min(M.rout, 0.25); if (M.from) { /* nowhere left to run: it covers its head */ M.rout = 0; M.from = null; e.state = 'recover'; e.t = 1 + s.rand(); e.speed = 0; return; } } if (M.rout <= 0) { M.fear = 0; M.from = null; M.heart = Math.min(1, M.heart + 0.2); } return;
     }
