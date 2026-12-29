@@ -112,7 +112,10 @@ S.update({
  'umbra/dieDrop': told(1.7, 'a person suddenly goes limp, drops straight down onto both knees, then falls forward flat on the ground', (0, .3)),
  'hero/leap': dict(sec=1.5, hit=[.52], go=(.12, .56, 4.2), text='hero-drive', edge=DOWN, hips=[(.12, .62), (.5, .66), (.8, .6)], keys=[(0, *RIGHT), (.15, (.36, .95, -.16), (.05, .05, 1)), (.36, (.34, 1.0, -.1), (.03, .03, 1)), (.52, (.08, 1.15, .78), (0, 0, 1)), (.75, (.08, 1.13, .78), (0, -.02, 1)), (.95, (.2, 1.05, .5), (.2, -.1, .95)), (1.5, *G)]),
  'hero/behind': dict(sec=1.4, hit=[.42], go=(.1, .5, -.7), text='hero-turn', yaw=[(0, 0), (.12, -.4), (.48, -3.1416), (1.4, -3.1416)], hips=[(.3, .7), (.6, .66)], keys=[(0, *G), (.14, (.52, 1.12, .12), (.75, .1, -.5)), (.3, (.55, 1.12, .28), (.9, .05, .3)), (.42, (.40, 1.1, .5), (.45, 0, .9)), (.54, (-.05, 1.05, .58), (-.75, -.05, .65)), (.75, (-.42, .98, .22), (-.75, -.1, -.55)), (1.0, *LEFT), (1.4, *G)]),
- 'hero/hurl': dict(told(2.2, 'a strong person lifts a heavy body over the head with both hands and hurls it forward with all their might', (0, .9)), empty=True, hit=[1.3], keys=[(0, *G), (2.2, *G)]),
+ # both hands under a man, up over the head, back, and away with the whole body behind it
+ 'hero/hurl': dict(sec=2.2, hit=[1.3], empty=True, text='hero-hurl', go=(1.0, 1.45, .8), lean=50, hips=[(0, .93), (.35, .62), (.8, .95), (1.05, .93), (1.3, .86), (1.6, .74), (2.2, .93)],
+  keys=[(0, *G), (.35, (.26, .52, .50), (0, .3, .95)), (.8, (.24, 1.98, .06), (0, .95, -.3)), (1.05, (.24, 1.86, -.28), (0, .5, -.87)), (1.3, (.22, 1.72, .60), (0, .5, .87)), (1.55, (.24, .80, .66), (0, -.6, .8)), (2.2, (.36, .85, .2), (.3, -.5, .8))],
+  off=[(0, (-.38, .95, .05), (-.3, -.6, .7)), (.35, (-.26, .52, .50), (0, .3, .95)), (.8, (-.24, 1.98, .06), (0, .95, -.3)), (1.05, (-.24, 1.86, -.28), (0, .5, -.87)), (1.3, (-.22, 1.72, .60), (0, .5, .87)), (1.55, (-.24, .80, .66), (0, -.6, .8)), (2.2, (-.36, .85, .2), (-.3, -.5, .8))]),
 })
 # Two bodies on one clock. The hero stands at the origin; the foe faces him from `gap` metres away and is drawn in its own measures. pairs.py locks them together afterwards.
 K = 3.1416
