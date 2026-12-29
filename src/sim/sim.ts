@@ -128,6 +128,7 @@ export class Sim {
   source: Source;
   rand: () => number;
   private held: Record<Btn, boolean> = { jump: false, attack: false, parry: false, dodge: false, interact: false, heavy: false, lock: false, hand: false, judge: false };
+  private pressed = 0; /** The press now being answered was made longer ago than a buffer lasts. */ get stalePress() { return this.time - this.pressed > T.buffer; }
   private buf: Record<Btn, number> = { jump: 0, attack: 0, parry: 0, dodge: 0, interact: 0, heavy: 0, lock: 0, hand: 0, judge: 0 };
   private coyote = 0; private regrab = 0; private lastWall: Solid | null = null; private stepDist = 0; gaze = 0; private mercy = 0; private stale = 0; private sure = 0; private tired = false; jarred = false; /** How long this dodge keeps the body from harm: one straight after another keeps it less. */ dodgeTo: number = T.iTo;
   private cp: { p: V3; yaw: number }; private strikeOn = new Map<string, number>(); private gusting = false;
@@ -218,7 +219,7 @@ export class Sim {
   private advance(inp: Input): SimEvent[] {
     this.events = []; this.tick++; this.sensing = inp.sense && !this.cutscene && this.player.state !== 'dead' && this.can('sense');
     for (const b of BTNS) {
-      const on = !!inp[b]; if (on && !this.held[b]) this.buf[b] = (b === 'attack' || b === 'heavy' || b === 'hand') && this.player.act ? T.queue : T.buffer; else if (this.hitstop <= 0 && this.player.still <= 0) this.buf[b] = Math.max(0, this.buf[b] - DT);
+      const on = !!inp[b]; if (on && !this.held[b] && (b === 'attack' || b === 'heavy')) this.pressed = this.time; if (on && !this.held[b]) this.buf[b] = (b === 'attack' || b === 'heavy' || b === 'hand') && this.player.act ? T.queue : T.buffer; else if (this.hitstop <= 0 && this.player.still <= 0) this.buf[b] = Math.max(0, this.buf[b] - DT);
       this.held[b] = on;
     }
     if (this.cutscene || this.done) return this.events;
@@ -355,7 +356,7 @@ export class Sim {
       case 'attack': this.fight.swing(dx, dz, !!inp.heavy); break;
     }
     const cut = P.state === 'attack' && P.act ? heroMove(P.act.id) : null, at = P.act?.t ?? 0, free = P.state === 'ground' || P.state === 'guard' || P.state === 'ask' && P.ask!.t >= asking(P.ask!.id).guard, gathering = P.act?.id === 'heavy' && P.act.gather > 0;
-    if (free || cut && (at >= cut.guard || gathering) || P.state === 'hurt' && P.t >= (P.pain ? P.pain.dur * T.recoverEarly : T.hurtGuard)) {
+    if (free || cut && (at >= cut.guard || gathering || P.act!.late && at < cut.hits[0].from) || P.state === 'hurt' && P.t >= (P.pain ? P.pain.dur * T.recoverEarly : T.hurtGuard)) {
       const asks = this.rites.press(inp.ask ?? 0, !!inp.arm); if (this.buf.judge > 0 && P.state !== 'ask' && this.can('attack') && (this.buf.judge = 0, this.rites.judge())) { /* he calls it down */ } else if (asks && P.state !== 'ask' && this.rites.ask(asks)) { /* he asks */ }
       else if (this.take('dodge')) {
         P.ask = null; const f = dx || dz ? { x: dx, z: dz } : { x: -fwd(P.yaw).x, z: -fwd(P.yaw).z };

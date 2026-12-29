@@ -10,7 +10,7 @@ import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
 import { FINISH, heroMove, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
 
 /** A blow in progress. `n`: which of its hits comes next. `struck`: whom that hit has already met. */
-export interface HeroAct { /** When the next press may cut in because this blow has killed. */ free: number; id: HeroMoveId; t: number; n: number; struck: string[]; foe: string | null; /** Seconds a held heavy has gathered; negative once let go. */ gather: number; met: boolean; /** The move that last met a foe before this one. */ prev?: string | null }
+export interface HeroAct { /** Begun from a press he made some time ago: until the blade is live, a parry or a dodge takes it back. */ late: boolean; /** When the next press may cut in because this blow has killed. */ free: number; id: HeroMoveId; t: number; n: number; struck: string[]; foe: string | null; /** Seconds a held heavy has gathered; negative once let go. */ gather: number; met: boolean; /** The move that last met a foe before this one. */ prev?: string | null }
 export interface FoeAct { id: string; t: number; n: number; /** Which of its casts comes next. */ c?: number }
 /** How a foe was met: parried, its blow stepped out of, borne on the guard, its shot caught, its own element given back, waited out. */
 export type Answer = 'parry' | 'evade' | 'endure' | 'catch' | 'return' | 'wait' | Element;
@@ -109,7 +109,7 @@ export class Fight {
   }
   play(id: HeroMoveId, e: Enemy | null, dx = 0, dz = 0) {
     const P = this.s.player, m = heroMove(id); this.s.jarred = false; P.edge = 0;
-    P.act = { free: Infinity, id, t: 0, n: 0, struck: [], foe: e?.id ?? null, gather: 0, met: false, prev: P.lastHit }; P.ask = null; if (id === 'plunge') this.s.arsenal.casts.stamp(P.p, 1.2); P.combo = m.hits.some(h => atLeast(h.react, 'stagger')) ? 2 : P.combo === 0 ? 1 : 0; P.attackHit = false;
+    P.act = { late: this.s.stalePress, free: Infinity, id, t: 0, n: 0, struck: [], foe: e?.id ?? null, gather: 0, met: false, prev: P.lastHit }; P.ask = null; if (id === 'plunge') this.s.arsenal.casts.stamp(P.p, 1.2); P.combo = m.hits.some(h => atLeast(h.react, 'stagger')) ? 2 : P.combo === 0 ? 1 : 0; P.attackHit = false;
     if (!e && (dx || dz)) P.yaw = yawOf(dx, dz); this.s.set('attack'); this.s.grasp.carry(); this.s.emit({ t: 'swing', p: { ...P.p }, move: id });
   }
   /** One tick of the hero's blow. */

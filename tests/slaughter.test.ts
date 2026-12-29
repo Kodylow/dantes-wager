@@ -8,7 +8,7 @@ import { T } from '../src/sim/tuning.ts';
 /** The bar Kody set: wading in. These hold the pace of it, not the look. */
 const wade = (who: Profile, seed: number, secs: number) => {
   const s = new Sim(LEVELS.slaughter, seed), b = new Bot(s, who, seed), log: (SimEvent & { at: number })[] = []; let awake = 0;
-  while (s.time < secs && !s.enemies.every(e => e.state === 'dead')) { while (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) log.push({ ...e, at: s.time }); awake = Math.max(awake, s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant').length); }
+  while (s.time < secs && !s.done && !s.enemies.every(e => e.state === 'dead')) { while (s.cutscene) s.endCutscene(); for (const e of s.step(b.think())) log.push({ ...e, at: s.time }); awake = Math.max(awake, s.enemies.filter(e => e.state !== 'dead' && e.state !== 'dormant').length); }
   return { s, log, awake, kills: log.filter(e => e.t === 'kill') };
 };
 const beside = (n = 1) => {
@@ -26,6 +26,9 @@ describe('wading in', () => {
   it('takes no more than three light blows, and one strong one', () => {
     const light = beside(); let n = 0; for (let i = 0; i < 150 && light.enemies[0].state !== 'dead'; i++) for (const e of light.step({ ...NO_INPUT, attack: i % 4 === 0 })) if (e.t === 'swing') n++; expect(light.enemies[0].state).toBe('dead'); expect(n).toBeLessThanOrEqual(3);
     const strong = beside(); ticks(strong, 2, { heavy: true }); ticks(strong, 60); expect(strong.enemies[0].state).toBe('dead');
+  });
+  it('lets a parry or a dodge take back a blow begun from an old press, until the blade is live', () => {
+    for (const b of ['dodge', 'parry'] as const) { const s = beside(1); s.enemies[0].p = { x: 0, y: 0, z: 2.4 }; s.enemies[0].common = false; s.enemies[0].hp = 194; s.enemies[0].guard = 99; s.enemies[0].state = 'recover'; s.enemies[0].t = 9; ticks(s, 1, { attack: true }); ticks(s, 6); ticks(s, 2, { attack: true }); let n = 0; while (!(s.player.act?.id === 'light2') && n++ < 60) ticks(s, 1); expect(s.player.act?.late).toBe(true); ticks(s, 3); ticks(s, 2, { [b]: true }); expect(s.player.state).toBe(b); }
   });
   it('is not stopped by a light blow from one of the many', () => { const s = beside(2); ticks(s, 1, { attack: true }); const hp = s.player.hp; s.hurt(8, s.enemies[1].p, 'blow', s.enemies[1].id, { react: 'flinch', way: 'left', push: 1, stop: 4 }); expect(s.player.hp).toBeLessThan(hp); expect(s.player.state).toBe('attack'); });
   it('holds a man as a shield, and throws him through his friends', () => {
