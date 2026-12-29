@@ -2,7 +2,7 @@ import type { Sim } from '../../sim/sim.ts';
 import type { GuardianKind } from '../../sim/guardians/types.ts';
 
 /** What should be playing, read from the story so far. Pure, and looked up afresh every frame, so that dying, reloading or skipping always lands on the right music. */
-export interface Want { /** A key of SCORES. */ score: string; /** Least intensity: a chase is a chase even with nobody near. */ floor: number; /** How much of the place itself is heard: wind, fire, far voices. */ air: number }
+export interface Want { /** A key of SCORES. */ score: string; /** Least intensity: a chase is a chase even with nobody near. */ floor: number; /** How much of the place itself is heard: wind, fire, far voices. */ air: number; /** dB the music gives up, so that something can be listened for. */ quiet: number }
 /** From the moment `from` has happened until `until` has. Both are ids of triggers, scenes or guardian flags. Later entries win. */
 interface Passage { from: string; until?: string; score?: string; floor?: number; air?: number }
 
@@ -47,9 +47,9 @@ export const heard = (id: string) => [...new Set((STORY[id] ?? []).flatMap(p => 
 export const ends = (id: string) => (STORY[id] ?? []).flatMap(p => p.until ? [[p.from, p.until] as const] : []);
 
 export function direct(s: Sim): Want {
-  const id = s.level.id, has = (x: string) => s.fired.has(x) || s.seenScenes.has(x), w: Want = { score: id, floor: 0, air: 1 };
+  const id = s.level.id, has = (x: string) => s.fired.has(x) || s.seenScenes.has(x), w: Want = { score: id, floor: 0, air: 1, quiet: 0 };
   for (const p of STORY[id] ?? []) if (has(p.from) && !(p.until && has(p.until))) { w.score = p.score ?? w.score; w.floor = p.floor ?? w.floor; w.air = p.air ?? w.air; }
-  const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; if (g.spec.kind === 'asterion') { const [n, f, a] = bull(g as unknown as Bull); w.score = n === 'level' ? id : n; w.floor = f; w.air = a; } if (g.spec.kind === 'nimrod') { const [n, f] = hunter(g as unknown as Part); w.score = n === 'level' ? id : n; w.floor = f; } }
+  const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; if (g.spec.kind === 'asterion') { const [n, f, a] = bull(g as unknown as Bull); w.score = n === 'level' ? id : n; w.floor = f; w.air = a; if (f < 0.1) w.quiet = 13; } if (g.spec.kind === 'nimrod') { const [n, f] = hunter(g as unknown as Part); w.score = n === 'level' ? id : n; w.floor = f; } }
   // "Turned round his head where he had had his legs" (34.79): from that moment the tune is upside down too, and it gathers as you climb.
   for (const l of s.guardians.all) if (l.spec.kind === 'lucifer' && (l as unknown as { turned: boolean }).turned) { const top = s.level.route.at(-1)?.p.y ?? 0, y0 = l.spec.turn.world ? l.spec.turn.zone.c.y : l.spec.turn.to.y, u = top > y0 + 1 ? (s.player.p.y - y0) / (top - y0) : 0; w.score = 'ascend'; w.floor = 0.92 * Math.min(1, Math.max(0, u)) ** 1.2; w.air = 0.6; }
   return w;

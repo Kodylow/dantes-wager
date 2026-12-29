@@ -28,8 +28,11 @@ const run = (add: Add, n: string, db: number, at: number[], o: Partial<Layer> = 
 const every = (a: number, b: number, s: number) => Array.from({ length: Math.ceil((b - a) / s) }, (_, i) => a + i * s);
 export interface Said { ls: Layer[]; /** Heard as if beside him, wherever it is. */ near?: boolean; /** Everything else steps back: dB, seconds. */ hush?: [number, number] }
 
+/** What happens once is as loud as he gets. The rest stays under it, and his feet and voice a little less so, for they are what Dante steers by. */
+const ONCE = /^(burst|gored|horn-breaks|fury|bite|tear|neck-(drive|home|sword)|bout-(rib|jaw|mortal|hurl)|gate|phase-.*|taken-.*)$/, GUIDE = /^(hoof|snort|burst-tell|charge.*|creak|lunge-tell)$/;
 /** What one of his cues sounds like. `k` is the cue's own number. Undefined: nothing to hear. */
-export function asterion(what: string, k: number | undefined, rnd: () => number): Said | undefined {
+export function asterion(what: string, k: number | undefined, rnd: () => number): Said | undefined { const x = said(what, k, rnd); return x && !ONCE.test(what) ? { ...x, ls: x.ls.map(l => ({ ...l, db: l.db - (GUIDE.test(what) ? 2 : 5) })) } : x; }
+function said(what: string, k: number | undefined, rnd: () => number): Said | undefined {
   const L = (f: (add: Add) => void) => layers(rnd, f), near = (f: (add: Add) => void, hush?: [number, number], more: Layer[] = []): Said => ({ ls: [...L(f), ...more], near: true, hush }), there = (f: (add: Add) => void, hush?: [number, number], more: Layer[] = []): Said => ({ ls: [...L(f), ...more], hush });
   // Dante, struck by something that weighs as much as a house.
   const struck = (dmg: number) => contact({ by: 'brute', on: 'hero', react: 'launch', dmg }, rnd), hide = (dmg: number) => contact({ by: 'hero', on: 'umbra', react: 'stagger', dmg }, rnd);
