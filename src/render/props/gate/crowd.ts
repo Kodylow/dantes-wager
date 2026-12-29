@@ -1,6 +1,7 @@
 import { BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, TetrahedronGeometry, Vector3 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
+import { GYRE } from '../../../levels/gate/gyre.ts';
 import { wretch } from './bodies.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
@@ -33,6 +34,8 @@ const pathNode = (s0: N, off: N): { p: N; yaw: N } => {
   }
   return { p: vec3(p.x, y, p.z), yaw };
 };
+/** A line of march: where a soul with place `s` and offset `off` stands, for the CPU to choose and the GPU to draw. */
+interface Way { now: 'run' | 'lost' | 'out' | 'in'; len: number; js: (s: number, off: number, out: Vector3) => unknown; node: (s: N, off: N) => { p: N; yaw: N }; seed: (rand: () => number) => [number, number] }
 /** The stragglers: a straight file out of one pit and into another, dividing round the stones. Their `s` runs on the same clock. */
 const S = PLAN.stragglers, LINE = 190, LX = S.x1 + 34, ZS = (S.z0 + S.z1) / 2, WIDE = S.lee + 0.7;
 function file(s: number, off: number, out: Vector3): number {
@@ -44,10 +47,24 @@ const fileNode = (s0: N, off: N): { p: N; yaw: N } => {
   for (const [a, b] of S.stones) { const f: N = max(0, float(1).sub(abs(x.sub(a + 0.9)).div(5))), d: N = z.sub(b); z = z.add(max(0, float(WIDE).sub(abs(d))).mul(min(1, f.mul(1.8))).mul(select(d.lessThan(0), float(-1), float(1)))); }
   return { p: vec3(x, float(S.y).sub(min(1, max(max(x.sub(S.x1), float(S.x0).sub(x)), 0).div(12)).mul(21)), z), yaw: float(Math.PI / 2) };
 };
+/** The two wheels. `s` is an angle here; souls leap where the road is broken and part round the stone in the eddy. */
+const wheel = (w: typeof GYRE.outer | typeof GYRE.inner, turn: 1 | -1): Way => {
+  const rm = (w.r0 + w.r1) / 2, half = w.step * Math.PI / 360, st = GYRE.stone, inner = w === GYRE.inner, TAU = Math.PI * 2, sa = st.a * Math.PI / 180, spin = turn > 0 ? 'out' : 'in';
+  const wrap = (d: number) => ((d % TAU) + TAU * 1.5) % TAU - Math.PI, wrapN = (d: N): N => d.add(TAU * 3.5).mod(TAU).sub(Math.PI);
+  return {
+    now: spin, len: TAU, js: (a, off, out) => { let y = GYRE.y as number, r = rm + off; for (const g of w.gaps) { const u = wrap(a - g * Math.PI / 180) / half; if (Math.abs(u) < 1) y += 1.4 * (1 - u * u); } if (inner) { const f = Math.max(0, 1 - Math.abs(wrap(a - sa)) * rm / 9), d = off; r += Math.max(0, 5.6 - Math.abs(d)) * Math.min(1, f * 1.8) * (d < 0 ? -1 : 1); } out.set(GYRE.x + Math.cos(a) * r, y, GYRE.z + Math.sin(a) * r); },
+    node: (a, off) => {
+      let y: N = float(GYRE.y), r: N = off.add(rm); for (const g of w.gaps) { const u: N = wrapN(a.sub(g * Math.PI / 180)).div(half); y = y.add(max(0, u.mul(u).oneMinus()).mul(1.4)); }
+      if (inner) { const f: N = max(0, float(1).sub(abs(wrapN(a.sub(sa))).mul(rm / 9))); r = r.add(max(0, float(5.6).sub(abs(off))).mul(min(1, f.mul(1.8))).mul(select(off.lessThan(0), float(-1), float(1)))); }
+      return { p: vec3(cos(a).mul(r).add(GYRE.x), y, sin(a).mul(r).add(GYRE.z)), yaw: turn > 0 ? float(Math.PI).sub(a) : a.negate() };
+    },
+    seed: rand => [rand() * TAU, (rand() - 0.5) * (w.r1 - w.r0 - 2.6)],
+  };
+};
 const rotY = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
 const rotX = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c))); };
 
-export const U = { run: uniform(0), lost: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
+export const U = { run: uniform(0), lost: uniform(0), out: uniform(0), in: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
 /** The dead make way for a living body, and for the eye behind it. */
 const part = (p: N): N => { const e: N = U.eye, h: N = U.hero, ab: N = h.xz.sub(e.xz), t: N = p.xz.sub(e.xz).dot(ab).div(max(ab.dot(ab), 0.01)).clamp(0, 1), d: N = p.xz.sub(e.xz.add(ab.mul(t))), l: N = max(length(d), 0.01), k: N = max(0, float(1.75).sub(l)).mul(step(abs(p.y.sub(h.y)), 3.5)); return p.add(vec3(d.x.div(l).mul(k), 0, d.y.div(l).mul(k))); };
 /** Ribs, sinew and grime break the light up, so skin does not read as clay. */
@@ -60,21 +77,27 @@ const flesh = (seed: N): N => { const p = positionGeometry as N, blood: N = smoo
 
 /** Thousands, in two draw calls: the whole run is a function of place in line and time, so the CPU only chooses who is worth drawing, and how finely. */
 const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.52, 0.55, 0.55).mul(smoothstep(35, 170, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
-export function runners(n: number, rand: () => number, lost = false): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
-  const d = new Float32Array(n * 4), near = lost ? 150 : 360, a = runner(wretch(), near, false, lost), b = runner(wretch(true), n, true, lost), c = runner(wretch(true, true), n, true, lost), p = new Vector3();
-  for (let i = 0; i < n; i++) { const u = rand(); d.set(lost ? [-u * LINE, (rand() - 0.5) * 11.4, rand(), rand()] : [-(RING * 0.009 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4, rand(), rand()], i * 4); }
+const WAYS: Record<Way['now'], Way> = {
+  run: { now: 'run', len: RING, js: ring, node: (s, off) => pathNode(s, off.clamp(-9.3, 9.3)), seed: rand => { const u = rand(); return [-(RING * 0.009 + u ** 1.25 * RING * 0.945), (rand() + rand() + rand() - 1.5) * 6.4]; } },
+  lost: { now: 'lost', len: LINE, js: file, node: fileNode, seed: rand => [-rand() * LINE, (rand() - 0.5) * 11.4] },
+  out: wheel(GYRE.outer, 1), in: wheel(GYRE.inner, -1),
+};
+export function runners(n: number, rand: () => number, on: Way['now'] = 'run'): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
+  const d = new Float32Array(n * 4), way = WAYS[on], fine = on === 'out' || on === 'in' ? 34 : 48, close = on === 'out' || on === 'in' ? 14 : 24, near = on === 'lost' ? 150 : on === 'run' ? 200 : 66, a = runner(wretch(), near, false, way), b = runner(wretch(true), n, true, way), c = runner(wretch(true, true), n, true, way), p = new Vector3();
+  for (let i = 0; i < n; i++) d.set([...way.seed(rand), rand(), rand()], i * 4);
   const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, gc = c.geometry as InstancedBufferGeometry, C4 = gc.getAttribute('seed') as InstancedBufferAttribute, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
-  return { o: [a, b, c], tick: (eye, dir) => {
+  let ring1 = close; return { o: [a, b, c], tick: (eye, dir) => {
     let i1 = 0, i2 = 0, i3 = 0; for (let i = 0; i < n; i++) {
-      if (lost) file(d[i * 4] + (U.lost.value as number), d[i * 4 + 1], p); else ring(d[i * 4] + (U.run.value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42) continue;
-      if (l < 34 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else if (l > 62) { for (let k = 0; k < 4; k++) (C4.array as Float32Array)[i3 * 4 + k] = d[i * 4 + k]; i3++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
+      way.js(d[i * 4] + (U[on].value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42 || l > 110 && i % 3 === 0 || l > 150 && i % 3 === 1 || on === 'run' && eye.x < -190 && i % 2) continue; // half lost in the murk already
+      if (l < ring1 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else if (l > fine) { for (let k = 0; k < 4; k++) (C4.array as Float32Array)[i3 * 4 + k] = d[i * 4 + k]; i3++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
     }
+    ring1 = i1 > near * 0.92 ? ring1 * 0.9 : Math.min(close, ring1 * 1.02 + 0.02); // the finest bodies go to the nearest, never to whoever comes first in the list
     ga.instanceCount = i1; gb.instanceCount = i2; gc.instanceCount = i3; c.visible = i3 > 0; a.visible = i1 > 0; b.visible = i2 > 0; C4.needsUpdate = A4.needsUpdate = B4.needsUpdate = true;
   } };
 }
-function runner(body: BufferGeometry, n: number, pale = false, lost = false): Mesh {
+function runner(body: BufferGeometry, n: number, pale = false, way: Way = WAYS.run): Mesh {
   const g = inst(body, n, new Float32Array(n * 4)), seed: N = attribute('seed', 'vec4'), limb: N = attribute('limb', 'float');
-  const s: N = seed.x.add(lost ? U.lost : U.run).add(sin(U.time.mul(seed.z.mul(0.5).add(0.3)).add(seed.w.mul(40))).mul(1.6)), { p, yaw } = lost ? fileNode(s, seed.y) : pathNode(s, seed.y.clamp(-9.3, 9.3));
+  const s: N = seed.x.add(U[way.now]).add(sin(U.time.mul(seed.z.mul(0.5).add(0.3)).add(seed.w.mul(40))).mul(way.len > 9 ? 1.6 : 0.04)), { p, yaw } = way.node(s, seed.y);
   const ph: N = U.time.mul(seed.z.mul(2.2).add(9.2)).add(seed.w.mul(40)), sw: N = sin(ph);
   const isL = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isA = limb.greaterThan(2.5), side: N = select(limb.equal(1).or(limb.equal(4)), float(1), float(-1));
   const pivot: N = select(isL, float(0.9), select(isA, float(1.38), float(0))), ang: N = select(isL, sw.mul(side).mul(0.95), select(isA, sw.mul(side).mul(0.8).add(seed.z.greaterThan(0.72).select(float(1.9), float(0.45))), float(0)));
