@@ -59,10 +59,16 @@ export class Life {
     this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 1 + near * 0.35; this.mount.scale.setScalar(big); this.mount.position.set(this.cam.x, this.cam.y - 58 * big, this.cam.z - 430); this.mount.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer'); this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
-    this.close(sim, jump ? 99 : dt); this.air(f, { fled, met }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
+    this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
   }
   /** Thorns that shut a way draw down into the ground when it opens. */
   private close(sim: Sim, dt: number) { for (const [id, o] of this.land.gates) { const open = sim.hidden.has(id); if (dt > 9) o.scale.y = open ? 0 : 1; else o.scale.y = open ? Math.max(0, o.scale.y - dt / 2.6) : 1; o.visible = o.scale.y > 0.01 && Math.hypot(o.position.x - this.cam.x, o.position.z - this.cam.z) < 130; if (o.scale.y < 0.01) o.scale.y = 0.001; } }
+  /** Boughs where the sim has them; each crown's dead bough falls once, and its light stays. */
+  private glade(sim: Sim, dt: number) {
+    const near = (x: number, z: number, d: number) => Math.hypot(x - this.cam.x, z - this.cam.z) < d;
+    for (const m of sim.movers) { const o = this.land.boughs.get(m.solid); if (o) { o.position.set(m.c.x, m.c.y, m.c.z); o.visible = near(m.c.x, m.c.z, 90); } }
+    for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); }
+  }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
     const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, 1.62 / a.d));
     if (!this.scene) return; const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }

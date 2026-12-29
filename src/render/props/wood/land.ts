@@ -3,7 +3,7 @@ import type { Solid } from '../../../sim/types.ts';
 import type { Form } from '../../../levels/wood/build.ts';
 import { WOOD } from '../../../levels/wood.ts';
 import { bole, crag, fallen, fbm, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
-import { bark, earth, foliage, leaf, pit, shaft, stone, water } from './mat.ts';
+import { bark, earth, foliage, leaf, pit, ray, shaft, stone, water } from './mat.ts';
 
 const LOOK: Partial<Record<Form, Look>> = {
   ground: { base: 0x2c241c, high: 0x4a3b28, soft: 0.2, rough: 0.5, cell: 1.5, top: 0x2a231c, topHigh: 0x40362a, topRough: 0.09 },
@@ -19,10 +19,10 @@ interface Part { o: Object3D; x: number; z: number; r: number }
 
 /** Everything that stands still. Merged by place and by matter, so a view costs few draw calls. */
 export class Land {
-  root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); private into: Mesher | null = null;
+  root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh }[] = []; private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number }>();
   private r: () => number; private live: Solid[] = [];
-  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.roots(); this.shafts(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth); this.trees(); this.floor(); }
+  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.roots(); this.shafts(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth); this.trees(); this.floor(); }
   private at(mat: Material, x: number, z: number) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius }); this.root.add(o); }
   /** Hide what the fog hides. */
@@ -38,6 +38,7 @@ export class Land {
       else if (form === 'stump') bole(this.at(bark, x, z), s, this.r, true);
       else if (form === 'log') { if (drop.has(s.id)) { const m = new Mesher(); fallen(m, s, this.r, true); limb(m, [0, 0, s.h.z * 0.9], [0.5, 0.2, 1], 7, 0.35, this.r, 1); const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); o.rotation.y = s.yaw; this.root.add(o); this.falling.set(s.id, o); } else fallen(this.at(bark, x, z), s, this.r); }
       else if (form === 'root') this.root1(s);
+      else if (form === 'bough') this.raft(s);
       else if (form === 'thicket') { if (!WOOD.gates.includes(s.id)) { this.thorns(s); continue; } this.into = new Mesher(); this.thorns(s); const o = new Mesh(this.into.build().translate(-s.c.x, s.h.y - s.c.y, -s.c.z), bark); this.into = null; o.castShadow = true; o.position.set(s.c.x, s.c.y - s.h.y, s.c.z); this.root.add(o); this.gates.set(s.id, o); }
       else if (form === 'water') { const o = new Mesh(new PlaneGeometry(s.h.x * 2, s.h.z * 2).rotateX(-Math.PI / 2).translate(x, s.c.y + s.h.y + 0.12, z), water); o.geometry.computeBoundingSphere(); this.add(o, false); }
     }
@@ -126,6 +127,25 @@ export class Land {
   /** Pale worn ledges, so that a face that can be climbed says so. */
   private holds(s: Solid) {
     const at = this.local(s), m = this.at(stone, s.c.x, s.c.z), top = s.c.y + s.h.y, r = this.r, H = Math.min(2 * s.h.y, 16); for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const half = nz ? s.h.x : s.h.z, n = Math.min(110, half * 2 * H / 3.4); for (let i = 0; i < n; i++) { const u = (r() * 2 - 1) * half * 0.94, y = top - 0.5 - r() * (H - 0.8), l = 0.25 + r() * 0.75, q = (e: number, dy: number): P3 => { const w = (nz ? s.h.z : s.h.x) + 0.02, t = u + e * l; return at(nz ? t : nx * w, y + dy, nz ? nz * w : t); }; m.tube([q(-1, 0), q(-0.3, 0.05), q(0.4, -0.02), q(1, 0.04)], t => 0.03 + 0.1 * Math.sin(t * 3.1416), 5, 0xb3a386, 0.75 + r() * 0.4); } }
+  }
+  /** A moving bough: limbs grown into a floor, hung in long creepers. Built round its own centre. */
+  private raft(s: Solid) {
+    const m = new Mesher(), r = this.r, X = s.h.x, Z = s.h.z, T = s.h.y;
+    for (const across of [false, true]) { const half = across ? Z : X, long = across ? X : Z, n = Math.round(half * 2 / 0.62); for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n * 2 - 1) * half * 0.94, R = 0.3 + r() * 0.1, pts: P3[] = []; for (let j = 0; j <= 6; j++) { const l = (j / 3 - 1) * (long + 0.35), y = T - R - (across ? 0.42 : 0.02) - (j % 6 ? 0 : 0.18); pts.push(across ? [l, y, a + noise(i, j, 1) * 0.14] : [a + noise(i, j, 2) * 0.14, y, l]); } m.tube(pts, t => R * (0.75 + 0.35 * Math.sin(t * 3.14)), 7, across ? 0x4a3b2c : r() < 0.3 ? 0x7a664e : 0x64523f); } }
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const pts: P3[] = []; for (let j = 0; j <= 7; j++) pts.push([x * X * (0.96 + noise(j, x, z) * 0.12), T - 0.5 + j * 3.4, z * Z * (0.96 + noise(j, z, x) * 0.12)]); m.tube(pts, () => 0.09, 5, 0x55452f); }
+    for (let i = 0; i < 10; i++) limb(m, [(r() * 2 - 1) * X, 0, (r() * 2 - 1) * Z], unit([(r() - 0.5) * 1.6, -0.8, (r() - 0.5) * 1.6]), 1.4 + r() * 1.6, 0.13, r, 1, 0x33291f, 4);
+    const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); this.root.add(o); this.boughs.set(s.id, o);
+  }
+  /** On each crown a dead bough that keeps the light out, and the light it keeps out. */
+  private crowned() {
+    for (const [id, x, y, z] of WOOD.crowns) {
+      const m = new Mesher(), r = this.r; for (let i = 0; i < 4; i++) limb(m, [(r() - 0.5) * 0.5, -0.4, (r() - 0.5) * 0.5], unit([(r() - 0.5) * 0.9, 1, (r() - 0.5) * 0.9]), 4 + r() * 2.4, 0.24, r, 2, 0xa8977c, 5);
+      const dead = new Mesh(m.build(), bark); dead.position.set(x, y - 1, z); dead.castShadow = true; this.root.add(dead);
+      // From above the leaves, over the crown, down to the thorns.
+      const gate = WOOD.forms.find(f => f.s.id === id)!.s, foot = [gate.c.x, gate.c.y - gate.h.y + 2, gate.c.z], top = [x + (x - foot[0]) * 0.5, y + (y - foot[1]) * 0.5 + 5, z + (z - foot[2]) * 0.5], dx = foot[0] - top[0], dz = foot[2] - top[2], l = Math.hypot(dx, dz) || 1, b = new Mesher(), uvs: number[] = [];
+      for (const [ax, ay, az] of [[-dz / l, 0, dx / l], [0, 1, 0]]) { const o = b.pos.length / 3; for (const [e, p, w] of [[1, top, 1.6], [0, foot, 3.4]] as [number, number[], number][]) for (const q of [-1, 1]) { b.pos.push(p[0] + ax * w * q, p[1] + ay * w * q, p[2] + az * w * q); b.col.push(1, 1, 1); uvs.push((q + 1) / 2, e); } b.idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+      const g = b.build(); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); const beam = new Mesh(g, ray); beam.visible = false; this.root.add(beam); this.crowns.push({ id, dead, beam });
+    }
   }
   /** Morning falling through the few gaps it finds. */
   private shafts() {
