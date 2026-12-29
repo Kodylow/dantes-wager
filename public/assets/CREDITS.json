@@ -1,0 +1,92 @@
+[
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "paving",
+  "title": "Monastery Stone Floor",
+  "author": "Amal Kumar",
+  "url": "https://polyhaven.com/a/monastery_stone_floor",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "ash and dirt",
+  "title": "Burned Ground 01",
+  "author": "Rob Tuytel",
+  "url": "https://polyhaven.com/a/burned_ground_01",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "dressed stone",
+  "title": "Cracked Concrete",
+  "author": "Dimitrios Savva",
+  "url": "https://polyhaven.com/a/cracked_concrete",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "walls and towers",
+  "title": "Modular Fort 01",
+  "author": "Rico Cilliers",
+  "url": "https://polyhaven.com/a/modular_fort_01",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "rubble",
+  "title": "Rock Moss Set 01",
+  "author": "Kless Gyzen",
+  "url": "https://polyhaven.com/a/rock_moss_set_01",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "rock of the breach",
+  "title": "Namaqualand Cliff 02",
+  "author": "Dario Barresi, Rico Cilliers",
+  "url": "https://polyhaven.com/a/namaqualand_cliff_02",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "the chained queen",
+  "title": "Gothic Statue",
+  "author": "Benny Weimer",
+  "url": "https://polyhaven.com/a/gothic_statue",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "iron",
+  "title": "Rust Coarse 01",
+  "author": "Dimitrios Savva, Rico Cilliers",
+  "url": "https://polyhaven.com/a/rust_coarse_01",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ },
+ {
+  "file": "public/assets/places/arena/*",
+  "what": "gate",
+  "title": "Large Iron Gate",
+  "author": "Josh Dean",
+  "url": "https://polyhaven.com/a/large_iron_gate",
+  "source": "Poly Haven",
+  "licence": "CC0-1.0",
+  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+ }
+]
