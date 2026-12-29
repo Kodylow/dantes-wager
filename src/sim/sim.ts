@@ -828,7 +828,7 @@ export class Sim {
   /** A false prompt here that sense has seen through. `prompt` skips it; draw it as a lie if you like. */
   falsePrompt(): Trigger | null { return this.sensing ? this.level.triggers.find(t => t.lie && t.interact && !this.fired.has(t.id) && (!t.zone || inZone(this.player.p, t.zone))) ?? null : null; }
   private ready(t: Trigger) {
-    return !this.fired.has(t.id) && !this.armed.has(t.id) && !(t.lie && this.sensing) && (!t.zone || inZone(this.player.p, t.zone)) && (!t.cleared || this.groupCleared(t.cleared)) && (!t.chose || (this.choices[t.chose.scene] ?? null) === t.chose.option) && (!t.after || this.seenScenes.has(t.after) || this.fired.has(t.after));
+    return !this.fired.has(t.id) && !this.armed.has(t.id) && !(t.lie && this.sensing) && (!t.zone || inZone(this.player.p, t.zone)) && (!t.cleared || this.groupCleared(t.cleared)) && (!t.chose || (this.choices[t.chose.scene] ?? null) === t.chose.option) && (!t.after || [t.after].flat().every(a => this.seenScenes.has(a) || this.fired.has(a)));
   }
   private triggers() {
     for (const t of this.level.triggers) {

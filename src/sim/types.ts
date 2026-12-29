@@ -97,9 +97,9 @@ export type Action =
   | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } | { do: 'hurt'; damage: number }
   /** The story is over. */
   | { do: 'ending'; id: string };
-/** Fires once when every stated condition holds. `after` names a trigger, a finished cutscene, a survived siege or an escaped chase. */
+/** Fires once when every stated condition holds. `after` names one thing or several that must all be done: a trigger, a finished cutscene, a survived siege or an escaped chase. */
 export interface Trigger {
-  id: string; zone?: Zone; cleared?: string; after?: string; interact?: string;
+  id: string; zone?: Zone; cleared?: string; after?: string | string[]; interact?: string;
   /** Holds when the player gave this answer in a scene, in this level or an earlier one. `option: null`: never asked. */
   chose?: { scene: string; option: string | null };
   /** Seconds to wait once the other conditions have been met. They need not go on holding. */
