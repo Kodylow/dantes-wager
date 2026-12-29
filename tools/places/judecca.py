@@ -1,7 +1,7 @@
 """Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
 Not called dis.py, because Python has a module of that name.
 
-Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|flank|legs|hollow> ...
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|hand|flank|legs|hollow> ...
 Each is then packed with gltf-transform (weld, meshopt --level high). himfar.glb is `gltf-transform simplify him.glb himfar.glb --ratio 0.3 --error 0.01`, packed the same way."""
 import bpy, sys, json, math, os
 import numpy as np
@@ -112,14 +112,13 @@ def him():
     d = smin(d, limb(x, y, z, (0, 34, -7), (0, 66, 2), 15, 13), 9)
     for k in (-1, 1): d = smin(d, limb(x, y, z, (k * 7, 42, 11), (k * 11, 68, 5), 3.6, 3.4), 2.4); d = smin(d, limb(x, y, z, (k * 34, 40, -8), (k * 6, 60, -8), 7, 8), 7)   # cords of the neck
     e, best, side = laid(g); d = smin(d, e, 5); d = rolls(g, d)
-    # The other arm goes down through the ice at the elbow, and its hand has broken out again.
+    # The other arm goes down through the ice at the elbow, and its hand has broken out again: that is hand().
     o = limb(x, y, z, (52, 30, 2), (84, 9, 30), 14.5, 11.5); o = smin(o, limb(x, y, z, (58, 32, 10), (80, 14, 34), 7, 6), 2.5); o = smin(o, limb(x, y, z, (62, 24, -6), (86, 8, 20), 9, 7), 2.5); o = smin(o, limb(x, y, z, (84, 9, 30), (80, -10, 62), 11.5, 9), 5); d = smin(d, o, 6)
-    vh, nh, _ = scan('0d04d12d'); lo, hi = np.percentile(vh, [1, 99], axis=0); k = 46 / (hi[1] - lo[1]); c, q = math.cos(2.5), math.sin(2.5); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]]); vh = ((vh - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * k) @ R.T + [64, -13, 90]; nh = nh @ R.T; d = np.minimum(d, field_of(g, vh, nh, 6.0))
     # Where he is walked on, he is what the collision says he is.
     on = (x < -36.6) & (x > -63.6) & (z > -11) & (z < 9.2); q = np.maximum(np.maximum(np.abs(x + 50) - 11.5, np.abs(z + 1) - 8), 0 * y); box = np.sqrt(np.maximum(np.abs(x + 50) - 11.5, 0) ** 2 + np.maximum(np.abs(z + 1) - 8, 0) ** 2 + np.maximum(np.abs(y - 28) - 10, 0) ** 2) - 2.2
     d = smin(d, ball(x, y, z, (-51, 27, -1), (19, 16, 17)), 5); d = smin(d, box, 2.5); d = np.where((np.abs(x + 50) < 24) & (np.abs(z + 1) < 22), np.maximum(d, y - 40.05), d)
     weather = 0.6 * fbm(x, y, z, .16, 4) + 1.0 * np.maximum(0, fbm(x, y, z, (.09, .05, .09), 4, True) - .35); free = np.where(best < 26, side, 1.); free = np.where(on | (np.abs(x + 50) < 15) & (np.abs(z + 1) < 12) & (y > 37), 0, free); free = np.where((z > 160) & (x < -14), 0.15, free); d = d + weather * free
-    d = np.maximum(d, np.maximum(y - 71, -2.4 - y)); vv, ff = g.skin(d.astype('f4'), 4000); vv, ff = thin(vv, ff, 165000); nn = normals(vv, ff); return g, d, vv, ff, nn
+    d = np.maximum(d, np.maximum(y - 71, -2.4 - y)); vv, ff = g.skin(d.astype('f4'), 4000); vv, ff = thin(vv, ff, 120000); nn = normals(vv, ff); return g, d, vv, ff, nn
 def finish(name, g, d, v, f, n, eps=.45):
     sky, sun = rays(v, n, f, eps=eps); keep(name, v, n, f, np.stack([sky, sun, 0.5 + cavity(g, d, v) * 0.9, np.ones(len(v))], 1))
 
@@ -366,6 +365,23 @@ def flesh(name, g, d, tris, drop=None, whole=1500):
     if drop: m = v[f].mean(1); f = f[~drop(m)]; u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3)
     if len(f) > tris: v, f = thin(v, f, tris)
     n = normals(v, f); sky, _ = rays(v, n, f, 24, 13., .3); keep(name, v, n, f, np.stack([sky, np.ones(len(v)), .5 + cavity(g, d, v) * .9, np.ones(len(v))], 1))
+def hand():
+    """His free hand, that has broken out of the ice and claws at the air. Put together from the pieces limbs() carves for the fight, so run that first. The knuckles are those of src/render/props/dis/limbs.ts."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{OUT}/limbs.glb'); bpy.context.view_layer.update(); src = {}
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH' and o.name.startswith('free-'):
+            m = o.data; m.transform(o.matrix_world); m.calc_loop_triangles(); n = len(m.vertices); v = np.empty(n * 3, 'f4'); m.vertices.foreach_get('co', v); t = np.empty(len(m.loop_triangles) * 3, 'i4'); m.loop_triangles.foreach_get('vertices', t); a = m.color_attributes[0]; c = np.empty(len(a.data) * 4, 'f4'); a.data.foreach_get('color', c); c = c.reshape(-1, 4)[:, 2]
+            if a.domain == 'CORNER': q = np.empty(len(m.loops), 'i4'); m.loops.foreach_get('vertex_index', q); w = np.zeros(n, 'f4'); w[q] = c; c = w
+            src[o.name] = (v.reshape(-1, 3)[:, [0, 2, 1]] * [1, 1, -1], t.reshape(-1, 3), c)
+    def at(p, a, b, c):   # three.js: X, then Y, then Z
+        X, Y, Z = (np.eye(4) for _ in range(3)); X[1:3, 1:3] = [[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]; Y[0, 0] = Y[2, 2] = math.cos(b); Y[0, 2] = math.sin(b); Y[2, 0] = -math.sin(b); Z[:2, :2] = [[math.cos(c), -math.sin(c)], [math.sin(c), math.cos(c)]]; T = np.eye(4); T[:3, 3] = p; return T @ X @ Y @ Z
+    wrist = at((66, 9, 92), 0, -.75, 0) @ at((0, 0, 0), .32, 0, -.1); parts = [('free-forearm', wrist @ at((0, 0, 0), -.2, 0, .06) @ at((0, -74, 0), 0, 0, 0), 12000), ('free-palm', wrist, 11000)]
+    for i, (p, l, k, k2) in enumerate([((-7.2, 6.8, 1.6), 7.4, .5, .55), ((-4.9, 14.2, -.3), 8.4, .28, .62), ((-1.6, 15.2, -.6), 9.4, .42, .5), ((1.8, 14.6, -.4), 8.8, .6, .66), ((4.9, 13., .2), 6.8, .8, .5)]):   # no two fingers bent alike
+        a = wrist @ at(p, *((.08 + k * .55, .9, .62) if i == 0 else (.08 + k * 1.35, 0, (2.5 - i) * .075))); parts += [(f'free-{i}a', a, 2600), (f'free-{i}b', a @ at((0, l, 0), .12 + k2 * (.9 if i == 0 else 1.6), 0, 0), 3000)]
+    V, N, F, C, n = [], [], [], [], 0
+    for name, M, tris in parts:
+        v0, f0, c0 = src[name]; v0 = v0 @ M[:3, :3].T + M[:3, 3]; f0 = f0[(v0[f0].mean(1)[:, 1] > -3)]; u, f = np.unique(f0, return_inverse=True); vv, ff = thin(v0[u], f.reshape(-1, 3), tris); V.append(vv); N.append(normals(vv, ff)); F.append(ff + n); C.append(c0[cKDTree(v0).query(vv)[1]]); n += len(vv)
+    v, n, f = np.concatenate(V), np.concatenate(N), np.concatenate(F); sky, sun = rays(v, n, f, eps=.4); keep('hand', v, n, f, np.stack([sky, sun, np.concatenate(C), np.ones(len(v))], 1))
 def flank():
     """"From fell to fell descended downward then, between the thick hair and the frozen crust" (34.74-75). His flank, the haunch and the two thighs, with the rolls of matted hide he is climbed by. Hair hangs towards the centre of the earth, so past it, it hangs the other way."""
     C = -84.; g = Grid((-58, -122, -25), (58, -8, 42), .42); x, y, z = g.x, g.y, g.z; T = np.array(L['trunk']); A, B = np.interp(y, T[:, 0], T[:, 1]), np.interp(y, T[:, 0], T[:, 2]); se = lambda px, pz, a, b, n: ((np.abs(px) / a) ** n + (np.abs(pz) / b) ** n) ** (1 / n)
