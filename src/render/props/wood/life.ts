@@ -68,7 +68,7 @@ export class Life {
     const near = (x: number, z: number, d: number) => Math.hypot(x - this.cam.x, z - this.cam.z) < d;
     for (const c of WOOD.crowns) { const o = this.land.gates.get(c[0])!; o.visible = o.scale.y > 0.01 && near(o.position.x, o.position.z, 75); }
     for (const m of sim.movers) { const o = this.land.boughs.get(m.solid); if (o) { o.position.set(m.c.x, m.c.y, m.c.z); o.visible = near(m.c.x, m.c.z, 90); } }
-    for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); }
+    for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); c.leak.visible = !open && near(86, -250, 80) && this.cam.y < 45; }
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
     const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 53 && f.z < -195 && f.z > -300 ? 1.3 : 1.62) / a.d));

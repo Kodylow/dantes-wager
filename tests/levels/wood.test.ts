@@ -42,6 +42,12 @@ describe('the dark wood', () => {
     for (const o of [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1]]) { const r = run(o); expect(r.ok, JSON.stringify([o, r])).toBe(true); }
     for (const o of [[0, 1], [1, 2], [2, 0]]) expect(run(o).ok).toBe(false);
   });
+  it('nobody walks round the glade on its walls, and the star tree has a way down', () => {
+    const past = end(74.8, 13, -321.8);
+    expect(go({ spawn: at(62.2, -0.6, -275.8), triggers: [past] }, [{ p: at(56, -1, -276), mode: 'leap' }, { p: at(53.4, -1, -292), mode: 'run' }, { p: at(72, -8, -300), mode: 'run' }, { p: at(74.8, 13, -321.8), mode: 'climb' }], 40).ok).toBe(false);
+    expect(go({ spawn: at(112.4, 6.4, -222.6), triggers: [past] }, [{ p: at(117.5, 7, -224), mode: 'leap' }, { p: at(118, 7, -294.5), mode: 'run' }, { p: at(100, -8, -300), mode: 'run' }, { p: at(74.8, 13, -321.8), mode: 'climb' }], 40).ok).toBe(false);
+    const down = go({ spawn: at(99.5, 40, -266), triggers: [end(90, -8, -278)] }, [{ p: at(92, -8, -277), mode: 'leap', r: 2 }, { p: at(90, -8, -278), mode: 'run' }], 30); expect(down.ok, JSON.stringify(down)).toBe(true); expect(down.deaths).toBe(0);
+  });
   it('the wolf has whoever stands still, and nobody who runs', () => {
     const s = new Sim({ ...wood, enemies: [], strikes: [] }); while (s.cutscene) s.endCutscene(); s.player.p = at(4, 72, -566);
     for (let i = 0; i < 60 * 12 && s.player.state !== 'dead'; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); }

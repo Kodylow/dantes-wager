@@ -64,7 +64,8 @@ k.go('leap', 63, -8, -207, 7);
 
 // --- III. The sunken wood ----------------------------------------------------------------------
 k.put('ground', 86, -8, -248.5, 64, 113, 5);                           // z -192 .. -305
-k.thicket(55, -8, -248.5, 3, 113, 7); k.thicket(117.5, -8, -248.5, 3, 113, 14); k.thicket(86, -8, -193, 64, 3, 12);
+k.thicket(55, -8, -207, 3, 30, 7); k.thicket(55, -8, -263.5, 3, 83, 15); k.thicket(117.5, -8, -248.5, 3, 113, 15);
+k.put('hidden', 55, 24, -263.5, 3, 83, 18); k.put('hidden', 117.5, 24, -248.5, 3, 113, 18); // above the thorns the leaves are shut: nobody walks round the glade on its walls k.thicket(86, -8, -193, 64, 3, 12);
 k.root(71, -8, -215, 10, 1, -0.7); k.go('run', 77, -8, -221);
 k.put('log', 95, -6.9, -224, 10, 1.1, 1.4, { yaw: 0.6 });
 for (const [x, z, w] of [[66, -226, 4.4], [78, -246, 3.6], [105, -254, 3.4], [111, -272, 4], [60, -282, 3.6], [98, -281, 3.4], [72, -297, 3.6], [102, -298, 3.8]]) k.giant(x, -8, z, w);
@@ -83,19 +84,20 @@ k.put('giant', 68, 40, -270, 7, 7, 50);
 { const w = 3.4, L = 62.2, R = 73.8, S = -264.2, N = -275.8, pad = (x: number, y: number, z: number, q = 3.6) => k.put('stump', x, y, z, q, q, 1.6), up = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => k.slope(x0, y0, z0, x1, y1, z1, w, 1.4, 'ground');
   k.go('run', 77, -8, -261); k.go('run', R + 1.4, -8, S);
   up(R, -7.7, S, L + 1.6, -4.4, S); pad(L, -4.2, S); k.go('run', L, -4.2, S);
-  up(L, -4, S - 1.6, L, -0.8, N + 4); pad(L, -0.6, N, 7);
-  k.slope(L - 1.95, -3, S - 1.6, L - 1.95, 0.2, N + 4, 0.7, 2.4, 'ground');
+  up(L, -4, S - 1.6, L, -0.62, N + 3.55); pad(L, -0.6, N, 7);
+  k.slope(L - 1.95, -3, S - 1.6, L - 1.95, 0.2, N + 3.5, 0.7, 2.4, 'ground');
   // Roots curl up round this landing, so a blow does not send you down with nowhere to stand.
   k.root(L, -0.6, N - 3.2, 7, 1); k.put('root', L - 3.2, 0.4, N, 0.7, 7, 1.4); k.root(60, -0.6, N + 3.2, 2.6, 1); k.root(65, -0.6, N - 2.6, 1.6, 1, 1.57);
   umbra('k1', 'k', L, -0.6, N, 3.1); k.go('fight', L, -0.6, N + 0.6);
-  pad(68.6, 0.2, N, 3); k.go('run', 68.6, 0.2, N); pad(R, 1, N); k.go('run', R, 1, N);                          // the road is broken here: leap
+  pad(67.5, 0.2, N, 4); k.go('run', 68.4, 0.2, N); pad(R, 1, N); k.go('run', R, 1, N);                          // the road is broken here: leap
   up(R, 1.2, N + 1.6, R, 5, S - 1.6); pad(R, 5.2, S); k.go('run', R, 5.2, S);
   up(R - 1.6, 5.4, S, L + 1.6, 10.4, S); pad(L, 10.6, S); k.go('run', L, 10.6, S);
   k.put('bough', L, 14.2, N + 3, 6, 6, 2.2, { climb: true }); k.go('run', L, 10.6, S - 1); k.go('climb', L, 14.2, N + 3); k.go('interact', L, 14.2, N + 2); k.go('run', 61.4, 14.2, N + 3); k.go('leap', 60, -8, -256, 2.4); }
 // The Breathing Tree: its boughs rise and sink, slowly, as if the wood were asleep.
 k.go('run', 78, -8, -238); k.go('run', 95, -8, -237);
 k.put('trunk', 109, 15, -236, 7, 7, 25);
-k.ride(k.bough('breath-1', 100, -7.4, -236, 4.4, 4.4, [at(0, 0, 0), at(0, 8.2, 0)]), 1);
+k.put('stump', 96.3, -5.6, -236, 2.8, 2.8, 3); k.go('run', 96.3, -5.6, -236, 0.9);
+k.ride(k.bough('breath-1', 100, -4.8, -236, 4.4, 4.4, [at(0, 0, 0), at(0, 5.6, 0)]), 1);   // it never comes low enough to crush
 k.put('trunk', 100, 0.8, -228.6, 3.6, 3.6, 9); k.go('run', 100, 0.8, -228.6);
 k.ride(k.bough('breath-2', 104.6, 0.8, -228.6, 3.6, 3.6, [at(0, 0, 0), at(6, 5.4, 0)], { phase: 2 }), 1);
 k.put('trunk', 112.4, 6.4, -222.6, 3.6, 3.6, 15); k.go('run', 112.4, 6.4, -222.6);
@@ -194,14 +196,16 @@ cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
 triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'She will not let you pass. Find another way to the hill' }] });
 say('h-dive2', 49.5, 12.2, -204, 5, 6, 'The wood lies below. Jump.');
-cp('cp-sunk', 64, -8, -208, 16, 14);
-triggers.push({ id: 'glade', cleared: 'c', zone: zone(86, -6, -240, 60, 8, 40), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Let the light down from three crowns, in any order' }, { do: 'hint', text: 'Thorns shut the far side. They have never seen the sun.' }] });
-const crown = (id: string, x: number, y: number, z: number, text: string) => triggers.push({ id: `break-${id}`, zone: zone(x, y + 1.5, z, 5.4, 4, 5.4), interact: 'Break the dead bough', actions: [{ do: 'switch', id: `light-${id}`, on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text }] });
-crown('stair', 89.4, 15, -265.6, 'Light falls on the thorns, and some of them die. One tree here stands above the rest.');
-crown('king', 62.2, 14.2, -272.8, 'Light falls on the thorns, and some of them die. Jump: the leaves are deep.');
-crown('breath', 109.4, 15, -236, 'Light falls on the thorns, and some of them die. Jump: the leaves are deep.');
-triggers.push({ id: 'star', zone: zone(99.5, 41.5, -266, 6, 4, 6), actions: [{ do: 'cutscene', id: 'wood.star' }, { do: 'heal' }] });
-cp('cp-ravine', 87, 10, -308, 30, 6, undefined, [{ do: 'objective', text: 'She will not let you pass. Find another way to the hill' }]);
+cp('cp-sunk', 64, -8, -208, 16, 14, undefined, [{ do: 'objective', text: 'Find another way to the hill' }]);
+const LIGHT = 'Let the light down from three crowns, in any order';
+triggers.push({ id: 'glade', cleared: 'c', zone: zone(86, -6, -240, 60, 8, 40), actions: [{ do: 'checkpoint' }, { do: 'objective', text: LIGHT }, { do: 'hint', text: 'Thorns shut the far side. They have never seen the sun. Look for the pale light in the trees.' }] });
+triggers.push({ id: 'through', zone: zone(86.5, -5.5, -294.6, 14, 5, 3), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb out, to the ravine' }] });
+const crown = (id: string, x: number, y: number, z: number, text: string) => triggers.push({ id: `break-${id}`, zone: zone(x, y + 1.5, z, 5.4, 4, 5.4), interact: 'Break the dead bough', actions: [{ do: 'objective', text: LIGHT }, { do: 'switch', id: `light-${id}`, on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text }] });
+crown('stair', 89.4, 15, -265.6, 'Light falls on the thorns, and a wall of them dies. One tree here stands above the rest.');
+crown('king', 62.2, 14.2, -272.8, 'Light falls on the thorns, and a wall of them dies. Jump: the leaves are deep.');
+crown('breath', 109.4, 15, -236, 'Light falls on the thorns, and a wall of them dies. Jump: the leaves are deep.');
+triggers.push({ id: 'star', zone: zone(99.5, 41.5, -266, 6, 4, 6), actions: [{ do: 'cutscene', id: 'wood.star' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'hint', text: 'Jump, on the side of the hill. The leaves are deep.' }] });
+cp('cp-ravine', 87, 10, -308, 30, 6, undefined, [{ do: 'objective', text: 'Up the ravine, to the hill' }]);
 say('h-breath', 86, 10, -336, 18, 6, 'Something breathes down the ravine. Leap when it draws in.');
 cp('cp-ravine2', 86, 12.7, -374, 18, 7);
 triggers.push({ id: 'court', zone: zone(86, 21.5, -415, 34, 4, 14), actions: [{ do: 'cutscene', id: 'wood.lion' }] });
@@ -231,7 +235,8 @@ export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
   mood: { sky: 0x0a0f14, fog: 0x141c20, fogDensity: 0.013, key: 0xffe0bd, keyDir: at(0.25, 0.5, -0.83), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) },
-    { zone: zone(85.6, 16, -264.6, 2.2, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) }],
+    { zone: zone(85.6, 16, -264.6, 2.2, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) },
+    { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.2), to: at(92, -8, -277) }],
   winds: [
     { zone: zone(86, 16, -371, 22, 24, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },
     { zone: zone(48, 24, -420, 52, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },

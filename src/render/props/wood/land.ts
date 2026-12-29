@@ -19,7 +19,7 @@ interface Part { o: Object3D; x: number; z: number; r: number }
 
 /** Everything that stands still. Merged by place and by matter, so a view costs few draw calls. */
 export class Land {
-  root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh }[] = []; private into: Mesher | null = null;
+  root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh; leak: Mesh }[] = []; private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number }>();
   private r: () => number; private live: Solid[] = [];
   constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.roots(); this.shafts(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth); this.trees(); this.floor(); }
@@ -143,9 +143,15 @@ export class Land {
       const m = new Mesher(), r = this.r; for (let i = 0; i < 4; i++) limb(m, [(r() - 0.5) * 0.5, -0.4, (r() - 0.5) * 0.5], unit([(r() - 0.5) * 0.9, 1, (r() - 0.5) * 0.9]), 4 + r() * 2.4, 0.24, r, 2, 0xa8977c, 5);
       const dead = new Mesh(m.build(), bark); dead.position.set(x, y - 1, z); dead.castShadow = true; this.root.add(dead);
       // From above the leaves, over the crown, down to the thorns.
-      const gate = WOOD.forms.find(f => f.s.id === id)!.s, foot = [gate.c.x, gate.c.y - gate.h.y + 2, gate.c.z], top = [x + (x - foot[0]) * 0.5, y + (y - foot[1]) * 0.5 + 5, z + (z - foot[2]) * 0.5], dx = foot[0] - top[0], dz = foot[2] - top[2], l = Math.hypot(dx, dz) || 1, b = new Mesher(), uvs: number[] = [];
-      for (const [ax, ay, az] of [[-dz / l, 0, dx / l], [0, 1, 0]]) { const o = b.pos.length / 3; for (const [e, p, w] of [[1, top, 1.6], [0, foot, 3.4]] as [number, number[], number][]) for (const q of [-1, 1]) { b.pos.push(p[0] + ax * w * q, p[1] + ay * w * q, p[2] + az * w * q); b.col.push(1, 1, 1); uvs.push((q + 1) / 2, e); } b.idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
-      const g = b.build(); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); const beam = new Mesh(g, ray); beam.visible = false; this.root.add(beam); this.crowns.push({ id, dead, beam });
+      const ray2 = (top: number[], foot: number[], w0: number, w1: number) => {
+        const dx = foot[0]! - top[0]!, dz = foot[2]! - top[2]!, l = Math.hypot(dx, dz) || 1, b = new Mesher(), uvs: number[] = [];
+        for (const [ax, ay, az] of [[-dz / l, 0, dx / l], [dx / l, 0, dz / l]] as P3[]) { const o = b.pos.length / 3; for (const [e, p, w] of [[1, top, w0], [0, foot, w1]] as [number, number[], number][]) for (const q of [-1, 1]) { b.pos.push(p[0]! + ax * w * q, p[1]! + ay * w * q, p[2]! + az * w * q); b.col.push(1, 1, 1); uvs.push((q + 1) / 2, e); } b.idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+        const g = b.build(); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); return new Mesh(g, ray);
+      };
+      const gate = WOOD.forms.find(f => f.s.id === id)!.s, foot = [gate.c.x, gate.c.y - gate.h.y + 2, gate.c.z], top = [x + (x - foot[0]!) * 0.5, y + (y - foot[1]!) * 0.5 + 5, z + (z - foot[2]!) * 0.5], beam = ray2(top, foot, 1.6, 3.4);
+      // Until it is broken, a thread of light slips past the bough and down the tree: that is how you know which three.
+      const d = Math.hypot(86 - x, -252 - z), leak = ray2([x, y + 22, z], [x + (86 - x) / d * 7, -8, z + (-252 - z) / d * 7], 0.7, 1.7); this.root.add(leak);
+      beam.visible = false; this.root.add(beam); this.crowns.push({ id, dead, beam, leak });
     }
   }
   /** Morning falling through the few gaps it finds. */
