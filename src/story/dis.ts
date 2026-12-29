@@ -1,3 +1,72 @@
-import type { Scene } from './types.ts';
-const scenes: Scene[] = [];
+import type { Cast, Line, Scene } from './types.ts';
+import { TOMB } from '../levels/dis/shape.ts';
+import { at } from '../levels/kit.ts';
+
+const say = (who: string, text: string, a: number, b = a): Line => ({ who, text, ref: [34, a, b] });
+const dante = (x: number, y: number, z: number, yaw: number, pose: Cast['pose'] = 'stand'): Cast => ({ who: 'dante', p: at(x, y, z), yaw, pose });
+const virgil = (x: number, y: number, z: number, yaw: number, pose: Cast['pose'] = 'stand'): Cast => ({ who: 'virgil', p: at(x, y, z), yaw, pose });
+const NARNIA = 'Ascend, "The Hidden Meaning of Narnia\'s Endless Winter": https://www.theascent.io/p/the-hidden-meaning-of-narnias-endless-064';
+const F = TOMB.foot, L = TOMB.lip, X = TOMB.x, Z = TOMB.z;
+
+const scenes: Scene[] = [
+  {
+    id: 'dis-mill', canto: 'Canto XXXIV',
+    teach: { point: 'The hymn of the Cross is turned inside out: here the banners of the king of Hell go forth, and nothing marches.', source: 'Inferno 34.1-15. The hymn is the Vexilla Regis; the reading is ours.' },
+    shots: [
+      { dur: 6, from: at(3, 0.7, 349), to: at(1.5, 1.5, 347), look: at(-1, 5, 300), lookTo: at(0, 14, 200), fov: 44, cast: [dante(0.6, 0, 343, 0), virgil(-1.6, 0, 340.4, 0, 'point')], line: say('Virgil', '“Vexilla Regis prodeunt Inferni” towards us; therefore look in front of thee', 1, 2) },
+      { dur: 7, from: at(-14, 6, 330), to: at(-11, 9, 316), look: at(0, 40, 0), lookTo: at(0, 56, 0), fov: 34, line: say('Dante', 'Appears far off a mill the wind is turning, methought that such a building then I saw', 6, 7) },
+      { dur: 6.5, from: at(4, 5.2, 338), to: at(1.2, 4.4, 334.5), look: at(0, -2, 333), lookTo: at(-0.6, -2, 330), fov: 46, line: say('Dante', 'There where the shades were wholly covered up, and glimmered through like unto straws in glass.', 11, 12) },
+    ],
+  },
+  {
+    id: 'dis-behold', canto: 'Canto XXXIV',
+    teach: { point: 'At the bottom there is cold, not fire: the farthest place from the love that moves everything is the place where nothing moves.', source: NARNIA },
+    shots: [
+      { dur: 5.5, from: at(-4.6, 13.7, 197), to: at(-3.8, 13.6, 195.6), look: at(-1.4, 14.2, 180), lookTo: at(-1, 18, 160), fov: 52, cast: [virgil(-3, 12, 187.4, 0.1, 'point'), dante(-0.6, 12, 190, 0)], line: say('Virgil', 'Behold Dis, and behold the place', 20) },
+      { dur: 4.5, from: at(74, 7, 118), to: at(66, 9, 108), look: at(8, 34, 10), lookTo: at(2, 78, 4), fov: 50, line: say('Virgil', 'Where thou with fortitude must arm thyself.', 21) },
+      { dur: 8, from: at(0, 26, 128), to: at(0, 64, 104), look: at(0, 50, 0), lookTo: at(0, 80, 0), fov: 52, line: say('Dante', 'The Emperor of the kingdom dolorous from his mid-breast forth issued from the ice', 28, 29) },
+      { dur: 7, from: at(1.4, 13.4, 193.6), to: at(0.6, 13.6, 192), look: at(-0.8, 13.3, 188.5), lookTo: at(-0.7, 13.4, 188), fov: 34, cast: [dante(-0.7, 12, 188.6, 0, 'kneel')], line: say('Dante', 'I did not die, and I alive remained not', 25) },
+    ],
+  },
+  {
+    id: 'dis-straws', canto: 'Canto XXXIV',
+    teach: { point: 'The poem gives no name to anyone in Judecca but the three in the mouths. To betray those who did you good is to end as a thing under glass.', source: 'Inferno 34.10-15; that the silence is deliberate is our reading.' },
+    shots: [
+      { dur: 6, from: at(39, 31.2, 161.5), to: at(36.5, 30.6, 161), look: at(34, 29.2, 168), fov: 42, line: say('Dante', 'Some prone are lying, others stand erect, this with the head, and that one with the soles', 13, 14) },
+      { dur: 5.5, from: at(35.6, 29.6, 162.4), to: at(34.6, 29.8, 163), look: at(34, 29.6, 168), fov: 36, line: say('Dante', 'Another, bow-like, face to feet inverts.', 15) },
+      { dur: 6, from: at(37, 33, 178), to: at(38.6, 35, 181), look: at(24, 30, 120), lookTo: at(0, 48, 0), fov: 50, cast: [dante(34, 30, 173.6, 0.4)], line: { who: 'Dante', text: 'No one here told me a name. I did not ask.', ours: true } },
+    ],
+  },
+  {
+    id: 'dis-mouths', canto: 'Canto XXXIV',
+    teach: { point: 'He weeps, and he is busy, and he does not notice you. The great rebel is a machine that freezes itself: his own wings make the ice that holds him.', source: `Inferno 34.46-57; ${NARNIA}` },
+    shots: [
+      { dur: 7, from: at(-64, 43, 22), to: at(-58, 44, 17), look: at(-10, 78, 6), lookTo: at(-4, 84, 6), fov: 52, cast: [dante(-50.5, 40, 6, -0.9), virgil(-47, 40, 3.4, -1, 'point')], line: say('Dante', 'With six eyes did he weep, and down three chins trickled the tear-drops and the bloody drivel.', 53, 54) },
+      { dur: 7, from: at(30, 66, 82), to: at(18, 68, 74), look: at(0, 74, 14), fov: 30, line: say('Virgil', 'That soul up there which has the greatest pain', 61) },
+      { dur: 5.5, from: at(9, 66, 52), to: at(6, 67, 46), look: at(0, 73, 20), fov: 32, line: say('Virgil', 'With head inside, he plies his legs without.', 63) },
+      { dur: 6, from: at(56, 74, 34), to: at(60, 76, 26), look: at(12, 80, 3), fov: 30, line: say('Virgil', 'See how he writhes himself, and speaks no word.', 66) },
+      { dur: 5, from: at(-54, 72, 38), to: at(-60, 74, 30), look: at(-12, 80, 3), fov: 30, line: say('Virgil', 'And the other, who so stalwart seems, is Cassius.', 67) },
+      { dur: 6, from: at(-44.5, 41.8, 10.5), to: at(-46, 41.8, 11.4), look: at(-52, 41.4, 6), lookTo: at(-56, 40, 8), fov: 44, cast: [virgil(-52.6, 40, 6.6, 1.8), dante(-50, 40, 7.6, 1.6)], line: say('Virgil', 'But night is reascending, and ’tis time that we depart, for we have seen the whole.', 68, 69) },
+    ],
+  },
+  {
+    id: 'dis-legs', canto: 'Canto XXXIV',
+    teach: { point: 'Nothing about him has changed. Only where you stand has changed, and from here the lord of the world is a pair of legs in a hole.', source: 'Inferno 34.88-120; the second sentence is our reading.' },
+    shots: [
+      { dur: 6, from: at(39, F + 2.6, 53), to: at(37, F + 2.2, 51), look: at(29, F + 1.4, 41), lookTo: at(27, F + 8, 30), fov: 46, cast: [dante(30, F, 43, 0, 'sit'), virgil(32.4, F, 44.4, 0.6)], line: say('Dante', 'I lifted up mine eyes and thought to see Lucifer in the same way I had left him', 88, 89) },
+      { dur: 7, from: at(34, F + 2, 62), to: at(30, F + 3.4, 66), look: at(14, F + 14, 10), lookTo: at(0, F + 84, 0), fov: 62, line: say('Dante', 'And I beheld him upward hold his legs.', 90) },
+      { dur: 7, from: at(26, F + 1.9, 47), to: at(26.6, F + 1.9, 46.4), look: at(32, F + 1.3, 43), fov: 38, cast: [dante(30, F, 43, -1.2, 'sit'), virgil(32.4, F, 44, 1.2)], line: say('Virgil', 'When round I turned me, thou didst pass the point to which things heavy draw from every side', 110, 111) },
+      { dur: 6.5, from: at(36, F + 2.4, 49), to: at(34, F + 2.2, 50), look: at(50, F + 2, 45), lookTo: at(74, F + 5, 47), fov: 44, cast: [virgil(38.6, F, 45, -1.5, 'point'), dante(36, F, 45.4, -1.5)], line: say('Virgil', 'The way is long, and difficult the road', 95) },
+    ],
+  },
+  {
+    id: 'dis-stars', canto: 'Canto XXXIV',
+    teach: { point: 'All three books of the poem end on the same word: stars.', source: 'Inferno 34.139, Purgatorio 33.145, Paradiso 33.145.' },
+    shots: [
+      { dur: 7, from: at(X + 20, L + 1.2, Z + 6), to: at(X + 24, L + 1.5, Z + 4), look: at(X + 40, L + 2, Z - 4), lookTo: at(X + 60, L + 12, Z - 14), fov: 48, cast: [virgil(X + 35, L, Z - 3, -1.4), dante(X + 32, L, Z + 0.4, -1.4)], line: say('Dante', 'The Guide and I into that hidden road now entered, to return to the bright world', 133, 134) },
+      { dur: 7, from: at(X + 30, L + 1.6, Z + 2), to: at(X + 32, L + 1.8, Z + 1), look: at(X + 80, L + 14, Z - 34), lookTo: at(X + 70, L + 36, Z - 44), fov: 56, line: say('Dante', 'Till I beheld through a round aperture some of the beauteous things that Heaven doth bear', 137, 138) },
+      { dur: 10, from: at(X + 27, L + 1.6, Z + 7), to: at(X + 21, L + 4.5, Z + 13), look: at(X + 44, L + 4, Z - 8), lookTo: at(X + 62, L + 17, Z - 34), fov: 56, cast: [virgil(X + 36.4, L, Z - 3, -0.9), dante(X + 34.6, L, Z - 1, -0.9)], line: say('Dante', 'Thence we came forth to rebehold the stars.', 139) },
+    ],
+  },
+];
 export default scenes;

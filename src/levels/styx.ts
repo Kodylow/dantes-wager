@@ -6,9 +6,9 @@ import { at, Kit, level, zone } from './kit.ts';
  *  an enemy no anger can beat. Water stands at y = 0. The road runs towards -Z.
  *
  *  Every solid is drawn by `src/render/props/styx/world.ts` from the kind in its id ("stone:12"), so it is hidden here. */
-export type Kind = 'rock' | 'mud' | 'stone' | 'wood' | 'iron' | 'wall' | 'boat' | 'door' | 'ghost';
+export type Kind = 'rock' | 'mud' | 'stone' | 'wood' | 'iron' | 'wall' | 'boat' | 'door' | 'ghost' | 'bars';
 /** Underfoot, for the sound of steps. */
-const SKIN: Record<Kind, string> = { rock: 'rock', mud: 'earth', stone: 'masonry', wood: 'bark', iron: 'iron', wall: 'iron', boat: 'bark', door: 'iron', ghost: 'masonry' };
+const SKIN: Record<Kind, string> = { rock: 'rock', mud: 'earth', stone: 'masonry', wood: 'bark', iron: 'iron', wall: 'iron', boat: 'bark', door: 'iron', ghost: 'masonry', bars: 'iron' };
 /** The far shore was laid out against the tower, then moved this many metres down the lake so that the boat has water to cross.
  *  Everything past the boat is written in the old numbers and shifted by `down`. The dressing and the story shift by it too. */
 export const SEA = 110;
@@ -85,7 +85,7 @@ put('wood', 79.5, 12.4, -156, 3, 3, 17); go('run', 79.5, 12.4, -156);
 put('stone', 86, 9, -162, 4, 4, 14); go('run', 86, 9, -162);
 put('wood', 98, 4.5, -168, 16, 14, 9); go('run', 94, 4.5, -166);
 put('wood', 101, 5.4, -165, 4, 0.8, 0.9); put('wood', 104, 7.5, -171, 3, 4, 3, true);
-foe('g', 100, 4.5, -167, { yaw: Math.PI / 2 }); foe('g', 104, 7.5, -171, { yaw: Math.PI / 2, kind: 'archer' });
+foe('g', 100, 4.5, -167, { yaw: Math.PI / 2 }); foe('g0', 104, 7.5, -171, { yaw: Math.PI / 2, kind: 'archer' });
 foe('g2', 102, 4.5, -167, { dormant: true }); foe('g2', 97, 4.5, -173, { dormant: true });
 go('fight', 98, 4.5, -168);
 put('wood', 98, 11, -178, 12, 6, 15, true); go('climb', 98, 11, -178);
@@ -113,17 +113,16 @@ go('leap', 12, 1.2, -233);                                              // onto 
 // --- 6. The boat (8.13–81) -----------------------------------------------------------------------------------------
 const aboard = k.solids.length;
 put('boat', 12, 1.2, -236, 9, 18, 2.2);
-put('boat', 7.3, 2.2, -236, 0.5, 18, 2); put('boat', 16.7, 2.2, -236, 0.5, 18, 2); put('boat', 12, 2.2, -226.9, 9.8, 0.5, 2);
-put('boat', 12, 2.2, -224.8, 7.4, 3.7, 3); put('boat', 12, 2.2, -246.4, 5.6, 2.8, 3);             // Phlegyas's stand, and the foredeck
+put('boat', 7.3, 1.95, -236, 0.5, 18, 2); put('boat', 16.7, 1.95, -236, 0.5, 18, 2); put('boat', 12, 1.55, -227, 9.8, 0.7, 2);   // low enough that a hound can reach whoever stands on them
+put('boat', 12, 1.9, -224.8, 8.4, 3.7, 3); put('boat', 12, 1.9, -246.4, 7.2, 2.8, 3); put('boat', 12, 1.55, -244.7, 7.2, 0.7, 2);   // Phlegyas's stand, the foredeck and its step
+for (const x of [7.9, 16.1]) put('boat', x, 1.95, -246, 1, 2, 2);                                     // the bows close in
 const PULL = 5.5, REST = 1.2, course = [at(0, 0, 0), at(0, 0, -MID), at(0, 0, -SEA)];              // she runs, stops for Argenti, runs again
 const hull = k.solids.slice(aboard).map(s => k.mover(s, course, { id: `run:${s.id}`, mode: 'once', speed: PULL, pause: REST, off: true })), run = (on: boolean) => hull.map(m => ({ do: 'switch' as const, id: m.id, on }));
 /** Seconds from the first pull until she lies still at MID, inside her rest there. */
-const TO_MID = REST + MID / PULL + REST / 2, TO_SHORE = REST / 2 + (SEA - MID) / PULL + 0.3;
+const TO_MID = REST + MID / PULL + REST / 2;
 down = MID;
 for (const [x, z] of [[9.4, -242], [14.6, -242]]) foe('e', x, 1.2, z, { dormant: true, kind: 'hound' });      // "Away there with the other dogs!" (8.42)
 for (const [x, z] of [[9.5, -229.5], [14.5, -230]]) foe('e2', x, 1.2, z, { dormant: true });                  // over the stern, and they ride with you
-// They wake where the deck will be, not where it was built. The level check only knows the second, so this names the first; it is never switched on.
-k.slab(12, 1.2, -236 - MID, 9, 18, 0.5, { id: 'ghost:midway', skin: 'none', hidden: true, off: true });
 k.ride(hull[0], 1); k.ride(hull[0], 2);
 down = SEA; go('leap', 12, 1, -260);              // thrown ashore as she strikes
 
@@ -141,7 +140,7 @@ put('iron', -85, 3, -268, 18, 18, 9);                                     // the
 put('iron', -89, 4, -271, 5, 0.8, 1); put('iron', -82, 6.4, -274.5, 3, 3, 4, true);
 foe('f', -86, 3, -270, { yaw: -Math.PI / 2 }); foe('f', -90, 3, -266, { yaw: -Math.PI / 2 }); foe('f', -82, 6.4, -274.5, { yaw: -Math.PI / 2, kind: 'archer' });
 go('run', -80, 3, -268); go('fight', -86, 3, -268);
-put('iron', -86, 3, -282, 8, 5.4, 9); go('run', -86, 3, -282);
+put('iron', -86, 3, -282.5, 8, 11, 9); go('run', -86, 3, -282);
 
 // --- 8. The gate of Dis (8.82–9.106) --------------------------------------------------------------------------------
 put('iron', -84, 3, -305, 36, 34, 9); go('run', -86, 3, -291);
@@ -150,6 +149,8 @@ put('iron', -79.5, 4, -299, 5, 0.9, 1); put('iron', -76, 4, -309, 0.9, 5, 1);
 put('iron', -84, 3, -326, 10, 8, 9);
 put('wall', -145.5, 48, -329, 113, 14, 60); put('wall', 38, 48, -329, 234, 14, 60);
 put('wall', -84, 48, -329, 10, 14, 29); put('door', -84, 19, -325.4, 10, 2, 17);
+// Iron comes up behind him when the siege begins, and goes down when the Furies have been seen: nobody waits it out beside Virgil.
+k.slab(-86, 9.5, -286.6 - SEA, 9.4, 0.5, 7.5, { id: 'bars:way', skin: 'iron', hidden: true, off: true });
 // If Dante falls, the wave that killed him comes looking: hence the patrols.
 const hunt: [number, number][] = [[-84, -300], [-91, -296], [-76, -297]];
 for (const [x, z] of [[-88, -314], [-80, -314]]) foe('w1', x, 3, z, { dormant: true, patrol: hunt });
@@ -184,9 +185,9 @@ export default level(k, {
   ],
   strikes: [
     // Aimed where a straight run will be: swerve or burn.
-    { id: 'wallfire', every: 1.3, warn: 0.62, radius: 2.1, damage: 22, zone: far(-84, 6, -306, 40, 12, 31) },
+    { id: 'wallfire', every: 1.3, warn: 0.62, radius: 2.1, damage: 22, zone: far(-84, 6, -301, 40, 12, 41) },
     // Nobody sits out the siege on a pillar.
-    { id: 'spite', every: 1.4, warn: 0.9, radius: 2.4, damage: 18, zone: far(-84, 9.5, -305, 40, 4, 36) },
+    { id: 'spite', every: 1.4, warn: 0.9, radius: 2.4, damage: 18, zone: far(-84, 8.4, -305, 40, 6.2, 36) },
   ],
   triggers: [
     { id: 'start', actions: [goal('Follow the boiling stream down'), say('The water goes down by a path uncouth. Go with it.')] },
@@ -217,17 +218,16 @@ export default level(k, {
     { id: 'midway', after: 'aboard', delay: TO_MID, actions: [save, ...run(false), { do: 'cutscene', id: 'styx.argenti' }] },
     { id: 'dogs', after: 'styx.argenti', actions: [{ do: 'spawn', group: 'e' }, goal('Hold the boat'), say('Dogs slip a cut from the front. Turn the lunge, or let it pass and strike.')] },
     { id: 'again', cleared: 'e', actions: [save, ...run(true)] },
-    { id: 'stern2', after: 'again', delay: 1.5, actions: [{ do: 'spawn', group: 'e2' }] },
-    { id: 'ashore', after: 'again', delay: TO_SHORE, actions: [goal('Leap ashore from the prow')] },
+    { id: 'stern2', after: 'again', delay: 1.5, actions: [{ do: 'spawn', group: 'e2' }, goal('Ride her in, then leap ashore from the prow')] },
     { id: 'quay', zone: far(12, 2, -262, 20, 4, 12), actions: [save, goal('Go round the moat to the gate of Dis'), say('The walls are iron. The towers are hot from within.')] },
     { id: 'red', zone: far(-45, 20, -272, 7, 4, 7), actions: [save] },
-    { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, goal('Go up to the gate')] },
+    { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }] },
     { id: 'gate', zone: far(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },
-    { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, { do: 'strikes', id: 'spite', on: true }, goal('Hold before the gate')] },
+    { id: 'siege1', after: 'styx.refused', actions: [{ do: 'spawn', group: 'w1' }, { do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Hold before the gate')] },
     { id: 'siege2', cleared: 'w1', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'w2' }] },
     { id: 'siege3', cleared: 'w2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'thousand', on: true }, goal('They do not end. Stand')] },
     { id: 'furies', after: 'thousand', actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.furies' }] },
-    { id: 'flee', after: 'styx.furies', actions: [{ do: 'strikes', id: 'wallfire', on: true }, goal('This cannot be won. Go back to Virgil in the outer yard'), say('The fire falls where you are going. Do not run straight.')] },
+    { id: 'flee', after: 'styx.furies', actions: [{ do: 'strikes', id: 'wallfire', on: true }, { do: 'switch', id: 'bars:way', on: false }, goal('This cannot be won. Go back to Virgil in the outer yard'), say('The fire falls where you are going. Do not run straight.')] },
     { id: 'flood', after: 'flee', delay: 3, actions: [{ do: 'switch', id: 'unending', on: true }] },
     { id: 'eyes', zone: far(-91, 4, -262.5, 6, 5, 7), after: 'styx.furies', interact: 'Turn round and shut your eyes', actions: [{ do: 'switch', id: 'unending', on: false }, { do: 'strikes', id: 'wallfire', on: false }, { do: 'strikes', id: 'spite', on: false }, { do: 'heal' }, save, { do: 'cutscene', id: 'styx.messenger' }] },
     { id: 'open', after: 'styx.messenger', actions: [goal('Go in. Nothing bars the way')] },

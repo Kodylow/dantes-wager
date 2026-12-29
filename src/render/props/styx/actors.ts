@@ -1,6 +1,6 @@
 import { CircleGeometry, Object3D, Group, Mesh, PlaneGeometry, PointLight, Sprite, type Vector3 } from 'three/webgpu';
 import { boat, bank, meshes } from './world.ts';
-import { noise, Soup, V } from './build.ts';
+import { ID, noise, Soup, V } from './build.ts';
 import { bodyMat, dial, shades, graceMat, haloMat, ringMat, wakeMat } from './mats.ts';
 import { blob, draped, shade } from './bodies.ts';
 import { many } from './marsh.ts';
@@ -20,10 +20,12 @@ export function actors(r: () => number, cue: Cue): Group {
 
   // Phlegyas and his boat (8.15–24).
   const hull = bank(); boat(hull, r); const ship = new Group(); ship.add(...meshes(hull)); const pole = new Soup(); draped(pole, 2.15, 0x3d3634, [V(-0.2, 1.05, -0.5), V(0.18, 1.5, -0.52)], { flare: 1.2, seed: 5, stoop: 0.5 }); pole.bar(V(-0.45, -2.4, 0.2), V(0.62, 4.1, -1.35), 0.05, 0.035, 0x5b4a3b, 1, 6);
-  const him = new Mesh(pole.geometry(true), bodyMat); him.position.set(0, 1, 11); him.castShadow = true; ship.add(him); const red = new PointLight(0xff6a3c, 60, 26, 1.4); red.position.set(-2.5, 5, 3); ship.add(red); g.add(ship);
+  const him = new Mesh(pole.geometry(true), bodyMat); him.position.set(0, 0.7, 11); him.castShadow = true; ship.add(him); const red = new PointLight(0xff6a3c, 60, 26, 1.4); red.position.set(-2.5, 5, 3); ship.add(red); g.add(ship);
   const rider = new Mesh(vg, bodyMat); rider.position.set(3.2, 0, 5); rider.rotation.y = 0.4; rider.castShadow = true; ship.add(rider); virgils.push(rider);
   const wake = new Mesh(new PlaneGeometry(40, 74).rotateX(-Math.PI / 2), wakeMat); wake.position.set(12, 0.06, -236); wake.renderOrder = 1; g.add(wake);
 
+  // The iron that shuts the causeway behind him while the siege lasts.
+  const bars = bank(); for (let x = -4.6; x <= 4.61; x += 0.46) { bars.iron.box(ID, x, 3.1, 0, 0.06, 3.2, 0.06, 0x6a656d, 0.7 + r() * 0.3); bars.iron.bar(V(x, 6.2, 0), V(x, 7, 0), 0.085, 0.01, 0x77727b, 1, 4); } for (const y of [0.9, 3, 5.2]) bars.iron.box(ID, 0, y, 0, 4.7, 0.11, 0.1, 0x5a565e, 0.9); const grate = new Group(); grate.add(...meshes(bars)); grate.position.set(-86, -5, -286.6); shore.add(grate); let shut = 0;
   // The one sent from Heaven (9.80–89).
   const sent = new Group(), body = new Mesh(figure(1.9, 0xffffff, [V(-0.42, 1.42, -0.42), V(0.3, 1.02, -0.3)], { folds: 13, flare: 1.15, seed: 8 }), graceMat), rod = new Soup(); rod.bar(V(0.3, 0.9, -0.24), V(0.34, 1.3, -0.95), 0.014, 0.009, 0xffffff, 1, 6);
   const halo = new Sprite(haloMat), ring = new Mesh(new CircleGeometry(2.3, 40).rotateX(-Math.PI / 2), ringMat), glow = new PointLight(0xffe3b8, 0, 46, 1.4);
@@ -44,7 +46,7 @@ export function actors(r: () => number, cue: Cue): Group {
     const scene = cue.id !== ''; for (const m of virgils) m.visible = !scene;
     const inHaste = cue.id === 'styx.phlegyas' ? cue.shot < 1 ? 0 : cue.shot > 1 ? 1 : cue.u : 1; const q = 1 - ease(inHaste, -0.4, 1); ship.position.set(12 + 98 * q, 1.2 + Math.sin(t * 1.1) * 0.02, -236 - 30 * q * q + run); ship.rotation.y = Math.PI / 2 * ease(q, 0, 0.12); ship.rotation.z = Math.sin(t * 0.8) * 0.006; him.rotation.x = Math.sin(t * 1.4) * 0.05; wake.position.set(ship.position.x, 0.06, ship.position.z);
     const rowing = cue.id === 'styx.argenti' || inHaste < 1 ? 1 : Math.min(1, Math.abs(m.vel.z) / 6); if (cue.id === 'styx.argenti') dial.flow.value += dt * 7; dial.run.value = rowing; wake.visible = rowing > 0.01;
-    const A = cue.id === 'styx.argenti' ? cue.shot : -1, a = cue.u; mired.visible = A === 1 || A === 2 || A === 3 || A === 5; mired.rotation.y = A === 5 ? t * 1.5 : -Math.PI / 2;
+    const A = cue.id === 'styx.argenti' ? cue.shot : -1, a = cue.u; shut += ((sim.hidden.has('bars:way') || cue.id ? 0 : 1) - shut) * Math.min(1, dt * 7); grate.position.y = -5 + shut * 8; grate.visible = shut > 0.01; mired.visible = A === 1 || A === 2 || A === 3 || A === 5; mired.rotation.y = A === 5 ? t * 1.5 : -Math.PI / 2;
     if (A === 1) mired.position.set(6.5, 0.1 + ease(a, 0.05, 0.4) * 1.15, -237.2 - MID); else if (A === 2) mired.position.set(6.5, 1.25 + Math.sin(t * 2) * 0.03, -237.2 - MID); else if (A === 3) { const f = ease(a, 0.5, 0.95); mired.position.set(6.5 - f * 2.4, 1.25 - f * 2.9, -237.6 - MID); mired.rotation.x = 0; } else if (A === 5) mired.position.set(-8, 0.25 - a * 1.4, -220 - MID);
     frogs.visible = cue.id === 'styx.messenger' && (cue.shot === 3 || cue.shot === 1);
     if (frogs.visible) { const f = cue.shot === 3 ? cue.u : 0, hx = -118 + f * 6.4, hz = -240 - f * 16; R.forEach(([x, , z, , s], i) => { const dx = x - hx, dz = z - hz, d = Math.hypot(dx, dz) || 1, fear = ease(1 - (d - 5) / 11), run = fear * 6 * noise(i, 4, 9), n = noise(i * 3.3, 1, 7); dummy.position.set(x + dx / d * run, -0.35 - fear * 1.25 * n - (d < 4 ? 2 : 0) + Math.max(0, Math.sin(t * 5 + i)) * 0.2 * fear, z + dz / d * run); dummy.rotation.y = Math.atan2(-dx, -dz); dummy.scale.setScalar(s); dummy.updateMatrix(); frogs.setMatrixAt(i, dummy.matrix); }); frogs.instanceMatrix.needsUpdate = true; }
