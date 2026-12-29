@@ -1,12 +1,12 @@
 import { Arsenal, GUISES, POWERS, WEAPONS, foeOf, type Keeper } from './index.ts';
 import type { Cast, CastMove, Element, PowerId, Status, WeaponId } from './types.ts';
-import type { GuiseId } from './guises.ts';
 import type { Target } from './casts.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { V3 } from '../types.ts';
 import type { Way } from '../combat/moves.ts';
 import { DOOM, Dooms, type DoomKind } from './doom.ts';
 import { moved, sinOf } from './sins.ts';
+import { TURN, Turners } from './turners.ts';
 import type { Answer } from '../combat/fight.ts';
 import { GIVES, H, type Give, type Held, type Reach } from './take.ts';
 import type { MatterEvent } from '../elements/matter.ts';
@@ -25,18 +25,18 @@ const BREATH: Cast = { element: 'wind', shape: { kind: 'wave', speed: 20, from: 
 /** What a level lets him carry. Without it he has the blade, and asks for nothing. */
 export interface Gifts { powers?: readonly PowerId[]; weapons?: readonly WeaponId[]; /** Grace to begin with. */ grace?: number; /** Which wrath answers where nothing is near: the wind, unless it says. False: none here. */ wrath?: DoomKind | false }
 
-const worn = new Map<GuiseId, Record<string, CastMove>>();
+const worn = new Map<string, Record<string, CastMove>>();
 /** The moves of this foe: its kind's, and the one its circle lends it. */
 export function movesOf(e: Enemy): Record<string, CastMove> {
-  const g = e.spawn.guise, M = foeMoves(e.spawn.kind) as Record<string, CastMove>; if (!g) return M;
-  let m = worn.get(g); if (!m) worn.set(g, m = { ...M, [g]: GUISES[g].move }); return m;
+  const g = e.spawn.guise, M = foeMoves(e.spawn.kind) as Record<string, CastMove>; if (e.spawn.kind !== 'umbra') return M;
+  let m = worn.get(g ?? ''); if (!m) worn.set(g ?? '', m = { ...M, turn: TURN, ...g && { [g]: GUISES[g].move } }); return m;
 }
 /** The arsenal, joined to the fight: who can be reached, what reaching them does, and what a body in this state may still do. The sim calls it; it changes health and reactions only through the fight's own doors. */
 export class Rites implements Keeper {
-  world; rand: () => number; arsenal: Arsenal; readonly dooms: Dooms; private s: Sim;
+  world; rand: () => number; arsenal: Arsenal; readonly dooms: Dooms; readonly turners: Turners; private s: Sim;
   constructor(s: Sim) {
     this.s = s; this.world = s.world; this.rand = () => s.rand(); this.arsenal = new Arsenal(this, s.level.wells);
-    s.fight.virtue = (e, how) => this.virtue(e, how); const g = s.level.gifts; this.dooms = new Dooms(s); if (g?.grace !== undefined) this.arsenal.grace.have = g.grace; else if (g?.wrath !== false) this.arsenal.grace.have = DOOM.start;
+    s.fight.virtue = (e, how) => this.virtue(e, how); const g = s.level.gifts; this.dooms = new Dooms(s); this.turners = new Turners(s); if (g?.grace !== undefined) this.arsenal.grace.have = g.grace; else if (g?.wrath !== false) this.arsenal.grace.have = DOOM.start;
   }
   // --- what the arsenal asks of the sim ----------------------------------------
   targets(): readonly Target[] {
@@ -155,6 +155,7 @@ export class Rites implements Keeper {
   bitten(e: Enemy, m: CastMove) { const g = e.spawn.guise && GUISES[e.spawn.guise]; if (m.element && m.charge) this.arsenal.cling('hero', m.element, m.charge); else if (g && g.charge) this.arsenal.cling('hero', g.element, g.charge); }
   /** A foe lets go what its move has ready. */
   let(e: Enemy, c: Cast, id: string) {
+    if (id === 'turn') { this.turners.let(e); return; }
     const P = this.s.player, k = LOOSE[c.element]; if (k && c.shape.kind === 'bolt') { const f = fwd(e.yaw), a = { x: e.p.x + f.x * 0.7, y: e.p.y + 1.4, z: e.p.z + f.z * 0.7 }, M = this.s.matter, sp = c.shape.speed, t = hdist(a, P.p) / sp * 0.6; M.spawn(k, 0.7 + c.poise / 40, a, M.aim(k, a, { x: P.p.x + P.vel.x * t, y: P.p.y + 1, z: P.p.z + P.vel.z * t }, sp), e.id); return; }
     this.arsenal.foe(c, id, e.id, e.p, e.yaw, { x: P.p.x + P.vel.x * 0.4, y: P.p.y, z: P.p.z + P.vel.z * 0.4 }); }
   /** May this foe take a turn? The dazzled and the frozen do not. */
@@ -202,7 +203,7 @@ export class Rites implements Keeper {
   /** Once a tick, after everyone has moved. */
   step() {
     const s = this.s, P = s.player, A = this.arsenal; if (P.state === 'dodge') A.casts.stamp(P.p, 0.35);
-    if (this.falling && P.state !== 'air') { this.falling = false; if (P.state === 'ground' || P.state === 'attack') this.dooms.let('earth', P.p, P.yaw); } this.dooms.step(); A.step(); this.loose(); for (const e of A.drain()) s.emit(e);
+    if (this.falling && P.state !== 'air') { this.falling = false; if (P.state === 'ground' || P.state === 'attack') this.dooms.let('earth', P.p, P.yaw); } this.dooms.step(); A.step(); this.turners.step(); this.loose(); for (const e of A.drain()) s.emit(e);
     // Fire catches in what is dry, and water puts it out.
     if (s.ground.patches.length) for (const o of A.live) { const k = o.cast.shape.kind, e = o.cast.element; if (e !== 'fire' && e !== 'water' || k !== 'field' && k !== 'wave') continue; const f = fwd(o.yaw), m = k === 'wave' ? o.t * (o.cast.shape as { speed: number }).speed : 0, at = { x: o.p.x + f.x * m, y: o.p.y, z: o.p.z + f.z * m }; if (e === 'fire') s.ground.ignite(at, o.r); else s.ground.douse(at, o.r); }
   }

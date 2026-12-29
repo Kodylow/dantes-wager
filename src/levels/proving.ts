@@ -18,7 +18,7 @@ k.enemy('c1', 'umbra', -4, 0, -5, 'ice', { dormant: true, guise: 'drenched' }); 
 k.enemy('d1', 'scourger', 0, 0, -6, 'all', { dormant: true }); k.enemy('d2', 'ember', -8, 0, 0.4, 'all', { dormant: true }); k.enemy('d3', 'umbra', 7, 0, 4, 'all', { dormant: true, guise: 'gilded' });
 
 export default level(k, {
-  id: 'proving', place: 'arena', title: 'The Proving Ground', canto: '', spawn: at(0, 0, 10), yaw: 0, ire: true,
+  id: 'proving', place: 'arena', title: 'The Proving Ground', canto: '', spawn: at(0, 0, 10), yaw: 0, ire: true, turners: true,
   mood: { sky: 0x0b0e16, fog: 0x1a1c26, fogDensity: 0.016, key: 0xb9cdf0, keyDir: at(0.78, 0.62, -0.12), ambient: 0x39415a, accent: 0xff5a1f, weather: 'ash', sun: 3 },
   gifts: { powers: ['lucia', 'hand', 'bulwark', 'fire'], weapons: ['blade', 'cord', 'spear'], grace: 60 },
   springs: [
