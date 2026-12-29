@@ -21,7 +21,7 @@ const STORY: Record<string, Passage[]> = {
   cocytus: [{ from: 'cocytus-nimrod', until: 'cocytus-antaeus', score: 'giants', floor: 0.4 }, { from: 'cocytus-ugolino', air: 0.5 }],
 };
 /** A guardian brings his music wherever he is put. Least intensity, awake. */
-const GUARD: Partial<Record<GuardianKind, [string, number]>> = { cerberus: ['cerberus', 0.7], minotaur: ['minotaur', 0.75], malebranche: ['escort', 0.3], geryon: ['geryon', 0.35], nimrod: ['nimrod', 0.75] };
+const GUARD: Partial<Record<GuardianKind, [string, number]>> = { cerberus: ['cerberus', 0.7], minotaur: ['minotaur', 0.75], malebranche: ['escort', 0.3], geryon: ['geryon', 0.35], nimrod: ['nimrod', 0.75], asterion: ['minotaur', 0.75] };
 /** Nimrod's fight in five parts. He rises to almost nothing; he hunts; he makes war on heaven; the tower climbs and the tune climbs with it; and on the crown the music holds its breath whenever he draws his. */
 interface Part { phase: string; hornState: string; ride: { id: string; step: number } | null }
 function hunter(g: Part): [string, number] {
@@ -29,8 +29,18 @@ function hunter(g: Part): [string, number] {
   if (g.phase === 'rise' || g.phase === 'sleep') return ['nimrod', 0.1]; if (g.phase === 'hunt') return ['nimrod', R ? 0.95 : 0.75]; if (g.phase === 'heaven') return ['nimrod', 0.95];
   return ['babel', g.phase === 'horn' ? g.hornState === 'breathe' || g.hornState === 'blow' ? 0.3 : 0.9 : 1];
 }
+/** The Minotaur's fight in five parts. In the Labyrinth the music is on his side: while stone hides him and he goes softly it stops, so that he can be listened for, and it comes back when he does. */
+interface Bull { phase: string; risen: number; cow: { burst: number }; ride: { id: string; step: number } | null; heard: { what: string; hidden: boolean } }
+export function bull(g: Bull): [score: string, floor: number, air: number] {
+  const R = g.ride; if (R?.id === 'neck') return ['minotaur', 1, 1]; if (R?.id === 'taken') return R.step < 2 ? ['downfall', 1, 1] : ['level', 0, 0.4]; if (R?.id === 'bout') return R.step < 4 ? ['fists', 0.95, 0.5] : ['level', 0, 0.2];
+  switch (g.phase) {
+    case 'sleep': return ['minotaur', 0, 0.5]; case 'cow': return g.cow.burst < 0.2 ? ['minotaur', 0.05, 0.4] : ['minotaur', 0.8, 1];
+    case 'maze': return g.risen < 1 ? ['labyrinth', 0.85, 1] : g.heard.what !== 'breath' ? ['labyrinth', 1, 0.8] : g.heard.hidden ? ['labyrinth', 0.04, 0.35] : ['labyrinth', 0.7, 0.7];
+    case 'horns': return ['minotaur', 0.95, 1]; case 'fists': return ['fists', 0.8, 0.6]; case 'slide': return ['downfall', 1, 1]; default: return ['level', 0, 1];
+  }
+}
 /** Scores a level may turn to, so their instruments can be built while it is still quiet. */
-export const scoresOf = (id: string, kinds: GuardianKind[] = []) => [...new Set([...(STORY[id] ?? []).flatMap(p => p.score ?? []), ...kinds.flatMap(k => k === 'malebranche' ? ['escort', 'malebranche'] : k === 'nimrod' ? ['nimrod', 'babel'] : GUARD[k]?.[0] ?? []), ...(id === 'dis' ? ['ascend'] : [])])];
+export const scoresOf = (id: string, kinds: GuardianKind[] = []) => [...new Set([...(STORY[id] ?? []).flatMap(p => p.score ?? []), ...kinds.flatMap(k => k === 'malebranche' ? ['escort', 'malebranche'] : k === 'nimrod' ? ['nimrod', 'babel'] : k === 'asterion' ? ['minotaur', 'labyrinth', 'fists', 'downfall'] : GUARD[k]?.[0] ?? []), ...(id === 'dis' ? ['ascend'] : [])])];
 /** Every id the music listens for, for checking against the levels. */
 export const heard = (id: string) => [...new Set((STORY[id] ?? []).flatMap(p => p.until ? [p.from, p.until] : [p.from]))];
 /** Each passage that has an end: what starts it, and what stops it. */
@@ -39,7 +49,7 @@ export const ends = (id: string) => (STORY[id] ?? []).flatMap(p => p.until ? [[p
 export function direct(s: Sim): Want {
   const id = s.level.id, has = (x: string) => s.fired.has(x) || s.seenScenes.has(x), w: Want = { score: id, floor: 0, air: 1 };
   for (const p of STORY[id] ?? []) if (has(p.from) && !(p.until && has(p.until))) { w.score = p.score ?? w.score; w.floor = p.floor ?? w.floor; w.air = p.air ?? w.air; }
-  const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; if (g.spec.kind === 'nimrod') { const [n, f] = hunter(g as unknown as Part); w.score = n === 'level' ? id : n; w.floor = f; } }
+  const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; if (g.spec.kind === 'asterion') { const [n, f, a] = bull(g as unknown as Bull); w.score = n === 'level' ? id : n; w.floor = f; w.air = a; } if (g.spec.kind === 'nimrod') { const [n, f] = hunter(g as unknown as Part); w.score = n === 'level' ? id : n; w.floor = f; } }
   // "Turned round his head where he had had his legs" (34.79): from that moment the tune is upside down too, and it gathers as you climb.
   for (const l of s.guardians.all) if (l.spec.kind === 'lucifer' && (l as unknown as { turned: boolean }).turned) { const top = s.level.route.at(-1)?.p.y ?? 0, y0 = l.spec.turn.world ? l.spec.turn.zone.c.y : l.spec.turn.to.y, u = top > y0 + 1 ? (s.player.p.y - y0) / (top - y0) : 0; w.score = 'ascend'; w.floor = 0.92 * Math.min(1, Math.max(0, u)) ** 1.2; w.air = 0.6; }
   return w;
