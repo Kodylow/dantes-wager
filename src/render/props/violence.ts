@@ -8,7 +8,7 @@ import type { Sim } from '../../sim/sim.ts';
 import { P, RING, Y } from '../../levels/violence/places.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
 import { Dogs, Pack, harpyGeo, woundGeo } from './violence/beasts.ts';
-import { Many, paceOf, type Soul } from './violence/souls.ts';
+import { look, Many, paceOf, type Soul } from './violence/souls.ts';
 import { bark, blood, fall, flame, flat, hide, MATTER, vapour } from './violence/mats.ts';
 import { curtain, IN_RIVER, IN_WOOD, land, ON_SAND, rubble } from './violence/land.ts';
 import { place as thornwood } from './violence/wood/place.ts';
@@ -35,7 +35,7 @@ const AIRS: { z: number; fog: number; den: number; sky: number; sun: number; sun
   { z: -582, fog: 0x1c1a24, den: 0.0075, sky: 0x100f16, sun: 0xc4cbe4, sunK: 2.6, amb: 0x565c74, low: 0x5a2414, ambK: 1.9 },
 ];
 const air = () => {
-  const o = new Group(), probe = new Mesh(new SphereGeometry(0.001, 3, 2), flat(0, 'probe')); probe.frustumCulled = false; probe.onBeforeRender = (_r, _s, c: Camera) => { if ((c as PerspectiveCamera).isPerspectiveCamera) { cam = c as PerspectiveCamera; eye.setFromMatrixPosition(c.matrixWorld); } }; o.add(probe);
+  const o = new Group(), probe = new Mesh(new SphereGeometry(0.001, 3, 2), flat(0, 'probe')); probe.frustumCulled = false; probe.onBeforeRender = (_r, _s, c: Camera) => { if ((c as PerspectiveCamera).isPerspectiveCamera) { cam = c as PerspectiveCamera; eye.setFromMatrixPosition(c.matrixWorld); look(cam); } }; o.add(probe);
   let sun: DirectionalLight | null = null, sky: HemisphereLight | null = null, z = NaN; const a = new Color(), mixTo = (t: Color, p: number, q: number, u: number) => t.setHex(p).lerp(a.setHex(q), u);
   o.userData.tick = ((_t, dt) => {
     const s = scene(o); if (!sun) for (const c of s.children) { if ((c as DirectionalLight).isDirectionalLight) sun ??= c as DirectionalLight; if ((c as HemisphereLight).isHemisphereLight) sky ??= c as HemisphereLight; }
