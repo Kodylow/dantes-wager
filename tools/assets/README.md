@@ -51,7 +51,7 @@ To see any foe in any state: `PAGE=foes node tools/assets/look.mjs out.png "kind
 - `PAGE=winged node tools/assets/look.mjs out.png "cherub=1&body=cherub&yaw=20&tall=3&poses=0,.5,1,b.2,c"` shows them shut, open, beating and wrapped round.
 
 - One script for each named figure: `ferryman.py` (Charon), `farinata.py`, `glutton.py` (Ciacco: fat laid on the bare man, bone weights by rule), `phlegyas.py`, `lovers.py` (Paolo and Francesca, one still group with wind-blown cloth) `cavalcante.py` (dressed, blown and painted with the tools of `lovers.py`) and `bertran.py` (a headless body and the head it carries).
-- `grown.py`: figures grown by TRELLIS.2 on a rented card from pictures we made. `look` draws the raw figure with a ruler, to read off its joints for `WHO`; the build closes its skin, thins it, paints it, adds dirt, blood, rust and wear, and hangs it on our skeleton. Read its first lines for what the licences allow. Needs `pip install xatlas scikit-image`.
+- `grown.py`: figures grown by TRELLIS.2 on a rented card from pictures we made. `look` draws the raw figure with a ruler, to read off its joints for `WHO`; the build closes its skin, thins it, paints it, adds dirt, blood, rust and wear, and hangs it on our skeleton. Read its first lines for what the licences allow. Needs `pip install xatlas scikit-image fast-simplification`.
 - `wear.py`: ages the pictures of a finished body and leaves its shape and skeleton alone: dirt in the hollows, blood, fine scratches, rust, bare edges and baked shadow. `python3 wear.py <raw.glb> <out.glb> [dirt] [blood] [size]`. Dante is worn at .7 and .25.
 - After any change to `fiend.glb` or `fiend-far.glb`, run `node tools/horde/thin.mjs`, or the crowd is drawn as splinters.
 

@@ -32,7 +32,7 @@ import { Wait } from './wait.ts';
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
-  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
+  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; /** What it carries besides, drawn here and kept when a sculpted body takes its place. */ gear?: (g: Geo) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
   stand?: Key; /** Used instead of `stand` whenever the scene asks for these. */ poses?: Partial<Record<PoseName, Key>>;
   /** Metres the body hovers (wind-borne souls) or sinks (souls set in tombs, mire or ice). */ lift?: number;
   wind?: T3; breath?: number; hunch?: number; feet?: boolean; lod?: number;
@@ -85,7 +85,8 @@ export class Actor {
   /** The sculpted body, if it wears one. */ skin: Skin | null = null; /** Seconds that go on while a body is held at contact, and how long it has been held: the game's own clock stops for it. */ private live = 0; private buzz = 0; private then = 0; private heading = '';
   constructor(d: Def, nth = 0) {
     this.root.userData.dozes = true; this.def = d; const k = this.k = new Skel(d.build), s = this.w.s = d.scale ?? 1; this.look = look(d.glow ?? 0);
-    if (d.skin && ready(d.skin)) { const q = this.skin = new Skin(d.skin, k, this.look, d.brute ? s : 1, nth); this.foe.adds = true; this.body = q.mesh; this.inner.add(...k.bones, q.model); this.root.add(this.inner); /* The great one's body is made at its own size. */ this.root.scale.setScalar(this.rs = d.brute ? 1 : s); this.root.userData.glow = this.look.glow; this.root.userData.blade = q.swing; this.caps = new Caps([]); this.cloth = []; return; }
+    if (d.skin && ready(d.skin)) { const q = this.skin = new Skin(d.skin, k, this.look, d.brute ? s : 1, nth); this.foe.adds = true; this.body = q.mesh; this.inner.add(...k.bones, q.model); this.root.add(this.inner); /* The great one's body is made at its own size. */ this.root.scale.setScalar(this.rs = d.brute ? 1 : s); this.root.userData.glow = this.look.glow; this.root.userData.blade = q.swing; this.caps = new Caps([]); this.cloth = [];
+      if (d.gear) { const key = `${d.id}|gear`; let g = geos.get(key); if (!g) { const b = new Geo(k); d.gear(b); geos.set(key, g = b.build()); } const m = new SkinnedMesh(g, bodyMaterial()); m.bind(k.skeleton, m.matrixWorld.identity()); m.castShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 3); this.inner.add(m); } return; }
     let g = geos.get(d.id); if (!g) { const b = new Geo(k); b.lod = d.lod ?? 1; d.sculpt(b, k); g = b.build(); geos.set(d.id, g); }
     const m = this.body = new SkinnedMesh(g, bodyMaterial()); m.bind(k.skeleton, m.matrixWorld.identity()); m.castShadow = m.receiveShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 3);
     this.inner.add(...k.bones, m); this.root.add(this.inner); this.root.scale.setScalar(this.rs = s); this.root.userData.glow = this.look.glow;
