@@ -18,6 +18,7 @@ import { Flame } from './flame.ts';
 import { Nav } from './nav.ts';
 import { corner, LOZENGE, rule } from './ornament.ts';
 import { cite, EPIGRAPH } from './verses.ts';
+import { RivalUi } from './rivals.ts';
 const el = (cls: string, p: HTMLElement, attrs: Record<string, string> = {}) => { const d = h('div', { class: cls, ...attrs }); p.append(d); return d; };
 const DEATH: Record<DeathCause, [string, string]> = {
   '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Look for a ledge, and hold sprint to reach it.'], blow: ['Struck down', 'Parry as the pale ring closes, or hold to guard. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
@@ -43,13 +44,13 @@ export class Hud {
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
   private flame = new Flame(); private cues = new Cues(); private status; private life; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = [];
-  private named = new Set<string>();
+  private named = new Set<string>(); private rivals = new RivalUi();
   private t = { sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.cues.root);
     this.status = el('status', root, { 'aria-hidden': 'true' }); this.status.append(this.flame.root); this.life = art('life', '<svg viewBox="0 0 220 12" preserveAspectRatio="none"><path class="bed" d="M0 6L6 2H214L220 6 214 10H6z"/><path class="blood" d="M2 6L7 3.2H213L218 6 213 8.8H7z"/></svg>'); this.status.append(this.life); this.gifts = el('gifts', this.status); this.grace = art('grace', '<svg viewBox="0 0 220 5" preserveAspectRatio="none"><path class="bed" d="M2 2.500H218"/><path class="run" d="M2 2.500H218"/></svg>'); this.state = el('state', this.status);
-    this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held); this.sin = el('sin', root, { role: 'status' });
+    this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held, this.rivals.root); this.sin = el('sin', root, { role: 'status' });
     this.obj = el('obj', root); this.obj.append(art('mark', LOZENGE)); this.objText = h('span'); this.obj.append(this.objText);
     this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), h('span', {}, 'Your place is kept'));
     this.card = el('card', root); this.death = el('death', root, { role: 'status' }); this.sub = el('sub', root, { 'aria-live': 'polite', 'aria-atomic': 'true' }); this.skip = el('skip', root); this.pick = el('pick', root); this.curtain = el('curtain', root); this.say = el('unseen', root, { 'aria-live': 'polite' });
@@ -59,6 +60,7 @@ export class Hud {
   set still(v: boolean) { this.flame.still = v; this.root.classList.toggle('still', v); }
 
   event(e: SimEvent) {
+    this.rivals.event(e, this.sim);
     switch (e.t) {
       case 'hint': this.tell(e.text); break;
       case 'objective': this.t.obj = HOLD.objective; break;
@@ -87,7 +89,7 @@ export class Hud {
   progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
-    if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
+    if (s !== this.sim) { this.sim = s; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards) { this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
@@ -105,7 +107,7 @@ export class Hud {
     this.text(this.state, P.sink > 0.12 ? 'Sinking. Keep moving.' : P.cold >= c.sprint ? ['', 'Cold: you cannot run', 'Colder: you cannot run or strike', 'Freezing: you cannot run, strike or leap far'][stage] : '');
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
-    this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s);
+    this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.rivals.update(s, dt, dead || scene);
     this.cues.update(s, this.eye, this.label, dt, this.seat);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b)); } this.on(this.death, dead && this.cards);

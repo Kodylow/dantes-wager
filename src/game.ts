@@ -17,6 +17,10 @@ import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
 import type { DoomKind, DoomPhase } from './sim/arsenal/index.ts';
 import { Legion } from './render/horde/legion.ts';
+import { RivalRigs } from './render/rivals/index.ts';
+import { recall as remembered, type Rival } from './sim/rivals/record.ts';
+import type { RivalPhase } from './sim/rivals/rivals.ts';
+import { NAMES } from './sim/rivals/words.ts';
 import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
@@ -26,6 +30,10 @@ import { Bot } from './bot/bot.ts';
 
 /** What the player has answered in earlier circles, by scene. */
 const recall = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem('inferno.choices') ?? '{}'); } catch { return {}; } };
+/** The men who remember him from other days. */
+const rivals = (): Rival[] => { try { return remembered(JSON.parse(localStorage.getItem('inferno.rivals') ?? '[]'), NAMES.length); } catch { return []; } };
+/** How time drops for each thing they do. */
+const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
 /** Slow motion, made only by feeding the sim less time than has passed. It waits out hitstop, which is counted in ticks and would otherwise last for ever. */
 class Slow {
   private t = 9; private hold = 0; private depth = 1; private out = 0.35;
@@ -40,7 +48,7 @@ const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { 
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
-  private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
+  private steady!: Steady; private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); private director!: Director;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
   async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
   resize() { this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
@@ -70,15 +78,15 @@ export class Game {
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
   }
   private build(l: Level, seed: number) {
-    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; this.sim = new Sim(l, seed, recall());
+    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
+    this.id = l.id; this.sim = new Sim(l, seed, recall(), rivals());
     this.stage = new Stage(l); this.stage.renderer = this.r;
     this.fx = new Fx(this.stage.scene, this.sim, this.r);
     this.post = new Post(this.r, this.stage.scene, this.rail.cam);
     this.audio.level(l.id);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
     this.legion = Legion.fits(this.sim) ? new Legion(this.stage.scene, this.sim) : null;
-    for (const e of this.sim.enemies) { const g = this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
+    this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); } });
     this.steady = new Steady(this.r, this.stage.scene); this.rail.snap(this.sim.player.p, l.yaw); this.mark(); try { if (ORDER.includes(l.id)) localStorage.setItem('inferno.level', l.id); } catch { /* private mode */ }
@@ -91,8 +99,14 @@ export class Game {
     if (e.t === 'kill') { const last = !s.inCombat; if (last || e.move === 'finish') this.slow.begin(last ? 0.22 : 0.35, last ? 0.42 : 0.2); }
     else if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1]); }
     else if (e.t === 'evade') this.slow.begin(0.3, 0.26);
+    else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'next') { const n = e.level; queueMicrotask(() => { if (n === 'end') this.onEnd(); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
+  }
+  /** One of the men who come back has done something. */
+  private man(what: RivalPhase, p: V3) {
+    const k = MEN[what]; if (k) this.slow.begin(k[0], k[1]); if (what === 'stand') { const e: SimEvent = { t: 'slam', p, target: '', on: 'floor', speed: 26 }; this.fx.event(e); this.audio.event(e); this.ctl.rumble(this.rail.feel(e, this.sim) * this.rail.opts.shake); } if (what === 'stand' || what === 'deny') this.audio.event({ t: 'surge', p, n: 9 });
+    if (what !== 'enter' && what !== 'stand' && what !== 'foresee') try { localStorage.setItem('inferno.rivals', JSON.stringify(this.sim.rivals.list)); } catch { /* private mode */ }
   }
   /** One display frame. */
   frame(dt: number) {
