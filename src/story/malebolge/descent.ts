@@ -3,7 +3,7 @@ import { v } from '../../sim/math.ts';
 import { dikeTop, ditch, SHIFT } from '../../levels/malebolge/layout.ts';
 
 /** Scenes on the road: arrival, the rebuke, the Malebranche, the friars, the lonely flame, the shame. */
-const N = 'narrator', V = 'virgil', D = 'dante';
+const V = 'virgil', D = 'dante', N = D;                             // he tells it himself, as everywhere else
 const q = (who: string, c: number, a: number, b: number, text: string): Line => ({ who, text, ref: [c, a, b] });
 const S = Math.PI;                                                   // facing +Z, back the way they came
 const y5 = dikeTop(5), y6 = ditch(6).floor;
@@ -58,11 +58,13 @@ const gx = -329.4, gy = dikeTop(7) + 24, gz = -329;
 const guido: Shot[] = [
   { dur: 6, from: v(gx + 9, gy + 3, gz + 8), to: v(gx + 7, gy + 2.4, gz + 6), look: v(gx, gy + 1.4, gz), fov: 40, line: q('guido', 27, 61, 63, 'If I believed that my reply were made to one who to the world would e’er return'), cast: [{ who: D, p: v(gx - 1.3, gy, gz + 2), yaw: -0.55, pose: 'stand' }] },
   { dur: 7, from: v(gx + 3.4, gy + 0.6, gz + 4), to: v(gx + 3, gy + 0.7, gz + 3.4), look: v(gx, gy + 1.5, gz), fov: 34, line: q('guido', 27, 64, 66, 'never from this depth did any one return, if I hear true'), cast: [{ who: D, p: v(gx - 1.3, gy, gz + 2), yaw: -0.55, pose: 'stand' }] },
-  { dur: 6.5, from: v(gx + 12, gy + 5, gz + 15), to: v(gx + 16, gy + 8, gz + 20), look: v(gx, gy + 1, gz), fov: 46, line: { who: N, text: 'He told you, because he was sure that you would never get out.', ours: true } },
+  { dur: 6.5, from: v(gx + 12, gy + 5, gz + 15), to: v(gx + 16, gy + 8, gz + 20), look: v(gx, gy + 1, gz), fov: 46, film: { focus: v(gx, gy + 1.4, gz) }, line: { who: N, text: 'He told me, because he was sure that I would never get out.', ours: true } },
 ];
 
 const ax = -286 + SHIFT[10], ay = ditch(10).floor, az = -414;
 const shame: Shot[] = [
+  { dur: 7, from: v(ax + 4.9, ay + 1.5, az + 2.7), to: v(ax + 4.4, ay + 1.4, az + 2.1), look: v(ax + 0.2, ay + 0.8, az - 0.4), fov: 38, film: { focus: v(ax + 0.2, ay + 0.8, az - 0.4) }, line: q('adam', 30, 60, 63, 'Behold, and be attentive unto the misery of Master Adam; I had while living much of what I wished, and now, alas! a drop of water crave.'), cast: [{ who: D, p: v(ax + 2.4, ay, az + 1.6), yaw: 0.95 }] },
+  { dur: 7, from: v(ax + 2.2, ay + 1, az - 3), to: v(ax + 1.7, ay + 1.3, az - 2.4), look: v(ax, ay + 1, az - 0.3), fov: 36, film: { focus: v(ax, ay + 1, az - 0.3) }, line: q('adam', 30, 64, 67, 'The rivulets, that from the verdant hills of Cassentin descend down into Arno, making their channels to be cold and moist, ever before me stand') },
   { dur: 5, from: v(ax + 4.7, ay + 1.85, az + 1.7), to: v(ax + 4.4, ay + 1.8, az + 1.5), look: v(ax + 0.2, ay + 0.75, az - 0.5), fov: 38, line: q('adam', 30, 118, 118, 'Remember, perjurer, about the horse'), cast: [{ who: D, p: v(ax + 2.4, ay, az + 1.6), yaw: 0.95 }] },
   { dur: 5, from: v(ax + 5, ay + 1.3, az - 2), look: v(ax + 0.4, ay + 1, az - 0.4), fov: 36, line: q('sinon', 30, 121, 122, 'Rueful to thee the thirst be wherewith cracks thy tongue'), cast: [{ who: D, p: v(ax + 2.4, ay, az + 1.6), yaw: 0.95 }] },
   { dur: 5, from: v(ax + 0.8, ay + 1.5, az + 1), look: v(ax + 5, ay + 1.7, az + 3.4), fov: 36, line: q(V, 30, 131, 132, 'Now just look, for little wants it that I quarrel with thee.'), cast: [{ who: D, p: v(ax + 2.8, ay, az + 2.6), yaw: S + 0.9, pose: 'weep' }, { who: V, p: v(ax + 5, ay, az + 3.6), yaw: 0.9 }] },
@@ -74,7 +76,7 @@ const kx = -279, ky = ditch(10).floor - 9.5, kz = -405.4, seated: Shot['cast'] =
 const capocchio: Shot[] = [
   { dur: 6, from: v(kx - 3.4, ky + 1.5, kz - 4.4), to: v(kx - 2.6, ky + 1.4, kz - 4), look: v(kx + 0.6, ky + 1, kz - 0.6), fov: 40, line: q('capocchio', 29, 133, 135, 'make sharp thine eye tow’rds me, so that my face well answer thee'), cast: seated },
   { dur: 7, from: v(kx + 1.2, ky + 1.7, kz + 1.6), to: v(kx + 0.9, ky + 1.8, kz + 1.9), look: v(kx - 0.2, ky + 0.8, kz - 4), fov: 38, line: q('capocchio', 29, 136, 137, 'And thou shalt see I am Capocchio’s shade, who metals falsified by alchemy;'), cast: seated },
-  { dur: 6.5, from: v(kx - 2.4, ky + 0.9, kz - 5), to: v(kx - 2.8, ky + 1.2, kz - 5.4), look: v(kx + 0.7, ky + 1.1, kz - 0.6), fov: 38, line: { who: N, text: 'You let a false thing take you, and it brought you to a man who admits what he is.', ours: true }, cast: seated },
+  { dur: 6.5, from: v(kx - 2.4, ky + 0.9, kz - 5), to: v(kx - 2.8, ky + 1.2, kz - 5.4), look: v(kx + 0.7, ky + 1.1, kz - 0.6), fov: 38, film: { focus: 'capocchio' }, line: { who: N, text: 'I let a false thing take me, and it brought me to a man who admits what he is.', ours: true }, cast: seated },
 ];
 
 /** One rebuke, four ways in: it remembers what the player told Francesca (lust-francesca), or that nobody asked. */
