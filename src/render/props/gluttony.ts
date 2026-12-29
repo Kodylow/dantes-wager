@@ -44,7 +44,7 @@ function world(): Group {
     if (z < G.torrent - 4 && look === 'table') { const p: P3[] = Array.from({ length: 9 }, (_, i) => [s.c.x + (noise(i, z, 0) - 0.5) * 1.4, s.c.y - s.h.y - i * 4.5, z + (noise(i, z, 9) - 0.5) * 1.4]); y.in(M.rock, z).tube(p, t => 1.2 + t * 2.6, 9); }
   }
   // The hall: ribs of what was eaten, jars, roots down the cliffs.
-  for (const [x, z, yaw, s] of [[-30, -96, 0.5, 4], [15, -55, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
+  for (const [x, z, yaw, s] of [[9, -99.5, 0.5, 2.6], [15, -55, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
   for (const [x, z, t, a, s] of [[-17, -52, 0.5, 1, 1], [9, -56, 1.25, 4, 0.8], [15, -98, 0.7, 2.2, 1.5], [-33, -90, 0.35, 5, 1.5], [-22, -112, 1.1, 0.4, 1.2], [15, -112, 0.2, 3, 1.1], [-24, -136, 0.45, 2, 1.5], [28, -146, 0.9, 5.4, 1.8], [17, -204, 0.6, 1.5, 2], [-15, -226, 1.2, 3.6, 1.6]]) jar(y.in(M.marble, z), x, -0.7 * s, z, t, a, s);
   for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = -46 - i * 6.8 - r() * 3, x = s * (31 + r() * 2), h = 9 + r() * 13; if (z < -54 && z > -98) continue; root(y.in(M.wood, z), [x + s * 3, h, z], [x - s * (4 + r() * 5), -0.6, z + (r() - 0.5) * 9], 0.3 + r() * 0.45, r); }
   // The larder: hooks from beams nobody can reach.
@@ -73,7 +73,7 @@ function world(): Group {
   // Filth, standing and falling.
   const F = G.field, S = G.shades; sheet(g, M.mire(-0.9), 0, 0.02, (F.near + F.far) / 2 - 3, F.half * 2, F.near - F.far - 6, 0.09); sheet(g, M.mire(0.25), 0, S.y + 0.02, (S.near + S.far) / 2, S.half * 2, S.near - S.far, 0.1); sheet(g, M.mire(5), 0, -30, G.torrent - 64, 44, 130, 2.5, 2);
   { const f = new Soup(); const drop = (x: number, z: number, w: number, top: number, h: number, onX: boolean) => { for (let i = 0; i < 10; i++) { const a = i / 10, b = (i + 1) / 10, o = (t: number) => 2.2 * Math.sqrt(t), s = x > 0 ? -1 : 1; const at = (u: number, t: number): P3 => onX ? [x + u * w, top - h * t, z - o(t)] : [x + s * o(t), top - h * t, z + u * w]; f.quad(at(-0.5, b), at(0.5, b), at(0.5, a), at(-0.5, a)); } };
-    drop(-10, S.far, 16, 1, 31, true); drop(12, S.far, 18, 1, 31, true); for (const [x, z, w, t] of [[-16.8, -432, 5, 7], [16.8, -448, 7, 10], [-16.8, -484, 6, 4], [16.8, -500, 4, 9], [-16.8, -520, 8, 6]]) drop(x, z, w, t, 34 + t, false); drop(0, G.lip.z - 3.6, 22, -10, 33, true);
+    drop(-10, S.far, 16, 1, 31, true); drop(12, S.far, 18, 1, 31, true); for (const [x, z, w, t] of [[-16.8, -432, 5, 7], [16.8, -448, 7, 10], [-16.8, -484, 6, 4], [16.8, -500, 4, 9], [-16.8, -520, 8, 6], [16.8, -545, 6, 7], [-16.8, -582, 7, 9]]) drop(x, z, w, t, 34 + t, false); drop(0, G.lip.z - 3.6, 22, -10, 33, true);
     const o = new Mesh(f.geometry(), M.fall()); o.renderOrder = 3; g.add(o); }
   // The way down, and the first gold.
   { const e = G.descent, h = y.in(M.gold, e.z - 40); for (let i = 0; i < 12; i++) heap(h, (r() - 0.5) * 40, e.y - 16, e.z - 38 - r() * 34, 4 + r() * 7, 2 + r() * 6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crag(y.in(M.rock, e.z), { id: 'c', c: { x: s * (20 + i * 1.5), y: e.y + 6 - i * 5, z: e.z - 8 - i * 14 }, h: { x: 5, y: 24, z: 9 }, yaw: 0 }); sheet(g, M.gold(), 0, e.y - 16, e.z - 58, 90, 74, 3, 1.6); const l = new PointLight(0xffb043, 380, 70, 1.8); l.position.set(0, e.y - 9, e.z - 40); g.add(l); }

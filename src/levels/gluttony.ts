@@ -37,7 +37,7 @@ put('rock', 0, 4.4, -42, 8, 5, 6); run(0, 4.4, -42);
 const F = G.field, H = G.hall, mid = (F.near + F.far) / 2, len = F.near - F.far;
 put('mire', 0, 0, mid, F.half * 2, len, 3);
 for (const s of [-1, 1]) { put('rock', s * (F.half + 5), 26, mid + 46, 12, len / 2 + 6, 30); put('rock', s * (F.half + 5), 20, mid - 46, 12, len / 2 + 6, 24); }
-for (const s of [-1, 1]) put('rock', s * 22, 22, F.near + 3, 30, 8, 26);
+for (const s of [-1, 1]) { put('rock', s * 22, 22, F.near + 3, 30, 8, 26); put('rock', s * 40, 24, -44, 9, 16, 28); }
 run(0, 0, -51); run(0, 1.8, -58);
 put('table', 0, 1.8, -61.5, 3.4, 12, 2.4); put('table', 0.6, 1.8, -77.5, 3.4, 12, 2.4); put('table', H.high.x, H.high.y, H.high.z, 3.4, 10, 2.8);
 put('table', -11, 1.8, -64, 3.4, 16, 2.4); put('table', -11.5, 1.8, -84, 3.4, 13, 2.4); put('table', 11, 1.8, -66, 3.4, 14, 2.4);
@@ -49,7 +49,7 @@ put('table', -23, 1.6, -62, 3.4, 12, 2.2, false, 0.16);
   put('wall', x + 0.4, 10.2, -76, w + 1.4, 38, 1.2);                                  // a cellar: roofed, so no hail, and no light but the lamps
   put('stone', x, 0.44, -74.5, w, 35, 2);                                                   // paved: wine drags and never closes over you
   k.river(zone(x, 0.5, -74.5, w, 0.8, 35), at(0, 0, 1.5), { id: 'race', slow: 0.8 });
-  for (let i = 0; i < 3; i++) k.mover(k.slab(x0 + lane * (i + 0.5), 2.52, -94.5, 3.2, 2.1, 2.1, { id: `cask-${i}`, skin: 'weight', hidden: true }), [at(0, 0, 0), at(0, 0, 38)], { id: `cask-run-${i}`, mode: 'reset', speed: 5.4, phase: i * 2.8, hit: { damage: 22, knock: 7 } });
+  for (let i = 0; i < 3; i++) k.mover(k.slab(x0 + lane * (i + 0.5), 2.52, -94.5, 2.4, 2.1, 2.1, { id: `cask-${i}`, skin: 'weight', hidden: true }), [at(0, 0, 0), at(0, 0, 38)], { id: `cask-run-${i}`, mode: 'reset', speed: 5.4, phase: i * 2.8, hit: { damage: 18, knock: 7 } });
   run(11, 1.8, -62); run(x0 + 2.6, 0, -55.5); run(x0 + lane, 1.1, -64); run(x0 + lane * 2, 1.1, -71); run(x0 + lane, 1.1, -78); run(x0 + lane * 2, 1.1, -84); run(x, 2.6, -93.5); k.go('fight', x, 2.6, -94.5);
   k.go('interact', H.levers.race.x, H.levers.race.y, H.levers.race.z); run(x0 + 1.4, 3.4, -95.5); run(x0 - 0.5, 4.6, -92, 0.8); }
 // The candle-rings, swinging over the tables from the minstrels' tower to the bell-ringer's.
@@ -67,9 +67,10 @@ put('wall', -27, 20, -78, 19, 17, 1.6);                                         
 put('stone', -26.6, 0.44, -78, 17.6, 17, 2);
 // The end wall, the blocks, and a walk along the far side for whoever gets over.
 put('wall', 0, 12.6, -103, F.half * 2, 2.4, 14); put('wall', 0, 6.6, -105.2, F.half * 2, 2, 8);
-put('stone', -9.6, 1.4, -99.6, 3, 3.4, 2.4); run(-9.6, 1.4, -99.6);
-H.blocks.forEach(([x, y], i) => { const m = k.mover(k.slab(x, y + 11, -100.3, 4, 2.8, 3, { id: `block-${i}`, skin: 'bark', hidden: true, climb: true }), [at(0, 0, 0), at(0, -11, 0)], { id: `block-drop-${i}`, mode: 'once', speed: 4, off: true }); k.route.push({ p: at(x, y, -100.3), mode: 'ride', on: m.solid, r: 1.6 }); });
-run(4, 12.6, -103); run(-6, 6.6, -105.2);
+put('stone', -20, 1.6, -98.4, 3.4, 3.4, 2.4); run(-20, 1.6, -98.4);
+// They hang in the corner no other road comes near: from the rings or the wheel a lone block is out of reach.
+H.blocks.forEach(([x, y], i) => { k.mover(k.slab(x, y, -100.3, 4, 2.8, 3, { id: `block-${i}`, skin: 'bark', hidden: true }), [at(0, 11, 0), at(0, 0, 0)], { id: `block-drop-${i}`, mode: 'once', speed: 4, off: true }); k.go('run', x, y, -100.3); });
+run(-31, 12.6, -103); run(-26, 6.6, -105.2); run(-6, 6.6, -105.2);
 // Beside the high table: the pan that only a full belly sinks, and the spout to stand under.
 k.mover(k.slab(H.pan.x, H.pan.y, H.pan.z, 3, 3, 0.7, { id: 'pan', skin: 'iron', hidden: true }), [at(0, 0, 0), at(0, -0.7, 0)], { id: 'pan-sink', mode: 'once', speed: 0.6, off: true });
 put('stone', H.spout.x, H.spout.y, H.spout.z, 2.6, 2.6, 3);
@@ -158,15 +159,20 @@ weir(-2, -0.8, T0 - 11, 5, 6);            // 8 m of air behind it
 weir(1.5, -2, T0 - 26, 4.6, 6);           // 9
 weir(-2, -3.2, T0 - 41.5, 4.6, 6);        // 9.5
 put('stone', 0, -5, T0 - 60, 20, 20, 5); run(0, -5, T0 - 53); k.go('fight', 0, -5, T0 - 61);
-run(0, -5, T0 - 68); weir(2.4, -6, T0 - 81.5, 4.4, 5); weir(-2, -6.6, T0 - 96, 4.4, 5);
-put('stone', 0, -9, G.lip.z + 13, 24, 33, 6); run(0, -9, T0 - 105); k.go('fight', 0, -9, G.lip.z + 10); 
+run(0, -5, T0 - 68);
+// Two of the drowned tables, afloat. The first breaks on the sill, so change to the second while they run side by side: it is not empty.
+{ const A = G.rafts.a, B = G.rafts.b, lie = (id: string, p: typeof A) => k.slab(p.x, p.y, p.z, 5, 9, 0.8, { id, skin: 'bark', hidden: true });
+  const a = k.mover(lie('raft-a', A), [at(0, 0, 0), at(0, -0.6, -12), at(0.8, -1, -30), at(0.8, -1.4, -52), at(0.8, -16, -60)], { id: 'raft-a-run', mode: 'once', speed: 5, off: true, ease: false });
+  const b = k.mover(lie('raft-b', B), [at(0, 0, 0), at(0, -0.4, -8), at(0, -0.8, -26), at(2.6, -0.8, -45), at(2.6, -0.8, -54)], { id: 'raft-b-run', mode: 'once', speed: 5, off: true, ease: false });
+  k.ride(a, 2, 1.5); k.ride(b, 4, 1.5); put('stone', G.clinging.x, G.clinging.y, G.clinging.z, 5, 6, 4); }
+put('stone', 0, -9, G.lip.z + 13, 24, 33, 6); run(0, -9, G.lip.z + 19); k.go('fight', 0, -9, G.lip.z + 10); 
 pier(5, -9, G.lip.z + 0.4, 3.4, 2, 8); put('wall', 0, -1, G.lip.z - 2, 18, 2.8, 1.6); put('wall', -6, -2.6, G.lip.z - 1.6, 2.4, 2, 7); k.go('climb', 5, -1, G.lip.z);
-for (const s of [-1, 1]) put('rock', s * 24, 16, T0 - 64, 14, 134, 62);
+for (const s of [-1, 1]) put('rock', s * 24, 16, T0 - 99, 14, 204, 62);
 k.go('leap', 0, G.descent.y, G.descent.z);
 put('stone', 0, G.descent.y, G.descent.z - 1, 30, 44, 5); put('rock', 0, -12, G.descent.z + 23, 48, 4, 40); for (const s of [-1, 1]) put('rock', s * 21, -16, G.descent.z - 1, 12, 44, 36); k.go('interact', 0, G.descent.y, G.descent.z - 15);
 
 const z0 = (a: number, b: number) => ({ z: (a + b) / 2, d: Math.abs(a - b) });
-const mire = z0(-45, F.far), r1 = z0(S.far + 3, T0 - 50), r2 = z0(T0 - 69, T0 - 98);
+const mire = z0(-45, F.far), r1 = z0(S.far + 3, T0 - 50);
 const foe = (id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, dormant = false) => ({ id, kind, p: at(x, y, z), yaw: Math.PI, group, dormant });
 const shadow = (id: string, x: number, y: number, z: number, group: string, patrol?: [number, number, number][], dormant = false) =>
   ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw: Math.PI, group, dormant, patrol: patrol?.map(p => at(...p)) });
@@ -177,12 +183,11 @@ export default level(k, {
   id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
-    { zone: zone(0, -4, r2.z, 40, 24, r2.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
   ],
   leaps: [{ zone: zone(0, 26, g.z - 2.8, 9, 3, 6), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
   strikes: [
     { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(1.9, 6, -77.5, 35.2, 26, 51) },
-    { id: 'hail2', every: 5, warn: 1.1, radius: 2, damage: 14, zone: zone(0, -6, G.lip.z + 40, 24, 16, 100) },
+    { id: 'hail2', every: 5, warn: 1.1, radius: 2, damage: 14, zone: zone(0, -6, G.lip.z + 60, 24, 16, 120) },
   ],
   enemies: [
     { ...shadow('y1', -6, 0.5, -114.3, 'yard'), yaw: 0 },
@@ -191,22 +196,23 @@ export default level(k, {
     { id: 'l1', kind: 'brute', p: at(-11.8, L.y, -167.5), yaw: 0, group: 'larder' },
     foe('a1', 'archer', 5.4, 16, g.z + 5, 'tier'),
     shadow('t1', -4, -5, T0 - 62, 'sluice'), foe('t2', 'hound', 4, -5, T0 - 62, 'sluice'),
-    { id: 'b1', kind: 'brute', p: at(-1.6, -9, T0 - 100.7), yaw: 0, group: 'lip' },
+    foe('r1', 'hound', G.rafts.b.x, G.rafts.b.y, G.rafts.b.z - 3, 'raft', true),
+    { id: 'b1', kind: 'brute', p: at(-1.6, -9, G.lip.z + 23.3), yaw: 0, group: 'lip' },
   ],
   guardians: [{ kind: 'cerberus', id: 'cerberus', wake: 'gluttony-earth', p: at(c.x, c.y, c.z + G.beast), yaw: Math.PI, arena: zone(c.x, c.y + 2, c.z + 2.75, W * 2, 6, 50.5), earth: G.earth.map(([x, z]) => at(c.x + x, c.y, c.z + z)) }],
   triggers: [
     { id: 'wake', actions: [{ do: 'cutscene', id: 'gluttony-wake' }, { do: 'objective', text: 'Go down into the rain' }] },
     { id: 'edge', zone: zone(0, 5.6, -42, 8, 3, 5), actions: [{ do: 'checkpoint' }] },
-    { id: 'wade', zone: zone(0, 1.5, -48, 40, 3.4, 7), actions: [{ do: 'hint', text: 'The mire slows you. Stand still in it and it closes over you.' }, { do: 'objective', text: 'Three blocks hang at the end of the hall. Loose their chains' }] },
-    { id: 'hail-on', zone: zone(0, 3, -61, 60, 4, 14), actions: [{ do: 'strikes', id: 'hail', on: true }, { do: 'hint', text: 'Hail falls where you are. Be somewhere else.' }] },
-    { id: 'wall', zone: zone(0, 7.6, -105.2, 70, 3, 2), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A shadow below, with its back to you. Fall on it.' }, { do: 'strikes', id: 'hail', on: false }] },
-    { id: 'race-in', zone: zone(27.5, 1.5, -58.5, 15, 3, 3.4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Casks come down the wine. A pillar will stop one.' }] },
+    { id: 'wade', zone: zone(0, 1.5, -48, 40, 3.4, 7), actions: [{ do: 'hint', text: 'The mire slows you. Stand still in it and it closes over you.' }, { do: 'objective', text: 'Three blocks hang in the far corner, by the hearth. Loose their chains' }] },
+    { id: 'hail-on', zone: zone(0, 3, -61, 72, 8, 14), actions: [{ do: 'strikes', id: 'hail', on: true }, { do: 'hint', text: 'Hail falls where you are. Be somewhere else.' }] },
+    { id: 'wall', zone: zone(0, 10.4, -104, 70, 8.6, 4.4), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Down, into the kitchens' }, { do: 'hint', text: 'A shadow below, by the beam, with its back to you. Fall on it.' }, { do: 'strikes', id: 'hail', on: false }] },
+    { id: 'race-in', zone: zone(27.5, 1.5, -58.5, 15, 3, 3.4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Casks come down the wine. Stand behind a pillar and they pass you by.' }] },
     { id: 'race-dog', zone: zone(27.5, 3.6, -94.4, 15, 2.4, 4.4), actions: [{ do: 'spawn', group: 'race' }] },
     { id: 'hearth', zone: zone(H.wheel.x + 9, 3.2, H.wheel.z, 5, 2.4, 3.4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The spit still turns, with nothing on it. Ride it up.' }] },
-    ...(['race', 'rings', 'wheel'] as const).map((id, i): Trigger => ({ id: `lever-${id}`, zone: zone(H.levers[id].x, H.levers[id].y + 1, H.levers[id].z, 3.4, 2.6, 3.4), interact: 'Loose the chain', actions: [{ do: 'switch', id: `block-drop-${i}`, on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'Somewhere at the end of the hall, a block comes down.' }] })),
-    { id: 'table', zone: zone(H.high.x, H.high.y + 1, H.high.z, 3.4, 2.4, 6), interact: 'Look at what is laid', actions: [{ do: 'cutscene', id: 'gluttony-table' }] },
-    { id: 'ate', after: 'gluttony-table', chose: { scene: 'gluttony-table', option: 'eat' }, actions: [{ do: 'heal' }, { do: 'switch', id: 'glut', on: true }, { do: 'verb', verb: 'sprint', on: false }, { do: 'hint', text: 'It weighs. The iron pan behind the table would sink under you now.' }] },
-    { id: 'weigh', after: 'ate', zone: zone(H.pan.x, H.pan.y + 1, H.pan.z, 3, 2.4, 3), actions: [{ do: 'switch', id: 'pan-sink', on: true }, { do: 'switch', id: 'block-drop-1', on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'The pan goes down, and a block with it. Wash, or you will not run again.' }] },
+    ...(['race', 'rings', 'wheel'] as const).map((id, i): Trigger => ({ id: `lever-${id}`, zone: zone(H.levers[id].x, H.levers[id].y + 1, H.levers[id].z, 3.4, 2.6, 3.4), interact: 'Loose the chain', actions: [{ do: 'switch', id: `block-drop-${i}`, on: true }, { do: 'checkpoint' }, { do: 'objective', text: 'Loose the other chains, and climb the blocks in the corner by the hearth' }, { do: 'hint', text: 'The chain runs free.' }] })),
+    { id: 'table', zone: zone(H.high.x, H.high.y + 1, H.high.z, 3.4, 2.4, 6), interact: 'Look at what is laid', chose: { scene: 'gluttony-table', option: null }, actions: [{ do: 'cutscene', id: 'gluttony-table' }] },
+    { id: 'ate', after: 'gluttony-table', chose: { scene: 'gluttony-table', option: 'eat' }, actions: [{ do: 'heal' }, { do: 'switch', id: 'glut', on: true }, { do: 'verb', verb: 'sprint', on: false }, { do: 'hint', text: 'It weighs, and you cannot run. Iron would sink under you now.' }, { do: 'checkpoint' }] },
+    { id: 'weigh', after: 'ate', zone: zone(H.pan.x, H.pan.y + 1, H.pan.z, 3, 2.4, 3), actions: [{ do: 'switch', id: 'pan-sink', on: true }, { do: 'switch', id: 'block-drop-1', on: true }, { do: 'checkpoint' }, { do: 'hint', text: 'The pan goes down. Water would wash the weight out of your legs.' }] },
     { id: 'spout', after: 'ate', zone: zone(H.spout.x, H.spout.y + 1, H.spout.z, 2.8, 2.6, 2.8), interact: 'Stand under the spout', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'hint', text: 'You can run. But what you ate is in you, and the mire knows it.' }] },
     { id: 'yard-more', cleared: 'yard', actions: [{ do: 'spawn', group: 'yard2' }] },
     { id: 'yard-done', cleared: 'yard2', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Open the damper on the great oven' }, { do: 'hint', text: 'The hooks in the larder hang still. They were driven by the draught.' }] },
@@ -229,8 +235,14 @@ export default level(k, {
     { id: 'trumpet', after: 'gluttony-wakes-no-more', zone: zone(0, 2, G.trumpet.z + 3, 68, 5, 6), actions: [{ do: 'cutscene', id: 'gluttony-science' }, { do: 'checkpoint' }, { do: 'objective', text: 'Find the way down' }] },
     { id: 'torrent', after: 'gluttony-science', zone: zone(0, 2, S.far + 5, 68, 5, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'It ran against you. Now it runs with you. Leap with it.' }] },
     { id: 'sluice', zone: zone(0, -4, T0 - 54, 20, 3, 8), actions: [{ do: 'checkpoint' }] },
-    { id: 'sluice-done', cleared: 'sluice', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'strikes', id: 'hail2', on: true }, { do: 'hint', text: 'Another carver waits below the last stone, looking the wrong way.' }] },
-    { id: 'lip', zone: zone(0, -8, T0 - 104, 24, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail2', on: false }] },
+    { id: 'sluice-done', cleared: 'sluice', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Take the table that floats' }] },
+    { id: 'raft', zone: zone(G.rafts.a.x, G.rafts.a.y + 1, G.rafts.a.z, 5, 2.4, 9), actions: [{ do: 'switch', id: 'raft-a-run', on: true }, { do: 'hint', text: 'It will not hold past the sill. Leap to the other when they draw level.' }] },
+    { id: 'raft-go', after: 'raft', delay: 5.2, actions: [{ do: 'switch', id: 'raft-b-run', on: true }, { do: 'spawn', group: 'raft' }] },
+    { id: 'raft-lost', zone: zone(0, -10.4, (T0 - 72 + G.lip.z + 31) / 2, 34, 5, T0 - 72 - G.lip.z - 31), actions: [{ do: 'hurt', damage: 999 }] },
+    { id: 'clinging', zone: zone(G.clinging.x, G.clinging.y + 1, G.clinging.z, 5, 2.4, 6), actions: [{ do: 'cutscene', id: 'gluttony-like-sin' }] },
+    { id: 'let-go', after: 'gluttony-like-sin', actions: [{ do: 'dive', to: at(3, -9, G.lip.z + 17) }] },
+    { id: 'raft-end', zone: zone(G.rafts.b.x + 2.6, G.rafts.b.y + 0.4, G.lip.z + 31, 6, 3, 8), actions: [{ do: 'hint', text: 'Another carver, with his back to the water.' }] },
+    { id: 'lip', zone: zone(0, -8, G.lip.z + 20, 24, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'hail2', on: false }] },
     { id: 'lip-done', cleared: 'lip', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb the sluice, and go over' }] },
     { id: 'plutus', zone: zone(0, G.descent.y + 1, G.descent.z - 4, 30, 3, 13), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gluttony-descent' }] },
     { id: 'exit', zone: zone(0, G.descent.y + 1, G.descent.z - 15, 12, 3, 6), interact: 'Descend', actions: [{ do: 'next', level: 'avarice' }] },

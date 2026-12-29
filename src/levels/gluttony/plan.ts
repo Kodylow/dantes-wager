@@ -9,7 +9,7 @@ export const G = {
   hall: {
     high: v(2.6, 2.2, -91), pan: v(8.4, 1.1, -96), spout: v(7.8, 1.6, -90),
     race: [20, 35], loft: v(15, 9, -90), rings: [[7.6, -90], [0.6, -88], [-6.4, -90]], ringer: v(-13.4, 9, -92),
-    wheel: v(-27, 7.4, -76), radius: 4.6, blocks: [[-4, 3.2], [0, 6.4], [4, 9.6]],
+    wheel: v(-27, 7.4, -76), radius: 4.6, blocks: [[-24, 3.2], [-28, 6.4], [-32, 9.6]],
     levers: { race: v(27.5, 2.6, -95), rings: v(-13.4, 9, -92), wheel: v(-27, 12, -82) },
   },
   damper: v(-17, 4.6, -127), yard: v(-6, 0.5, -127),
@@ -30,6 +30,10 @@ export const G = {
   trumpet: v(-2, 1, -394),
   /** The torrent out of the circle. */
   torrent: -412,
-  lip: v(0, -9, -536),
-  descent: v(0, -44, -562),
+  /** A ledge in the torrent's wall that only the second table passes. */
+  clinging: v(-11, -6.2, -556),
+  /** Two tables afloat: where each lies at rest (top), and where its run ends. */
+  rafts: { a: v(1.5, -5.6, -491), b: v(-4.6, -6.2, -521) },
+  lip: v(0, -9, -606),
+  descent: v(0, -44, -632),
 } as const;
