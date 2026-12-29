@@ -93,7 +93,7 @@ export class Fight {
     for (const e of this.live()) {
       const d = hdist(e.p, P.p); if (d > range || Math.abs(e.p.y - P.p.y) > (e.state === 'launch' ? 2.8 : 1.6)) continue;
       const ang = Math.acos(clamp(((e.p.x - P.p.x) * f.x + (e.p.z - P.p.z) * f.z) / (d || 1), -1, 1)); if (d > 1.7 && d > range * (1 - ang / (flow && !stick ? 6 : 2.6))) continue; if (flow && d > T.lunge && !e.common || e.state === 'held') continue;
-      const s = d + ang * (flow && !stick ? 0.7 : 2) - (e.id === this.s.player.act?.foe && e.state !== 'stagger' && e.common ? -1 : 0) - (e === held && (!stick || ang < 1) ? 4 : 0) - (e.state === 'broken' || e.state === 'kneel' ? 0.8 : 0); if (s < bs && (d < 1.7 || /* never through a wall */ this.s.world.ray({ ...P.p, y: P.p.y + 1.3 }, { ...e.p, y: e.p.y + 1.3 }) >= 1)) { bs = s; best = e; }
+      const s = d + ang * (flow && !stick ? 0.7 : 2) - (e.id === this.s.player.act?.foe && e.state !== 'stagger' && e.common ? -1 : 0) - (e === held && (!stick || ang < 1) ? 4 : 0) - (e.state === 'broken' || e.state === 'kneel' ? 0.8 : 0) - (e.rival ? 1.2 : 0) /* the man who came for him, before any of the many */; if (s < bs && (d < 1.7 || /* never through a wall */ this.s.world.ray({ ...P.p, y: P.p.y + 1.3 }, { ...e.p, y: e.p.y + 1.3 }) >= 1)) { bs = s; best = e; }
     }
     return best;
   }
