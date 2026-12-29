@@ -446,7 +446,7 @@ export class Sim {
     P.climb = { s: f.s, nx: f.nx, nz: f.nz }; P.vel = v(); P.assisted = false; P.yaw = yawOf(-f.nx, -f.nz); this.set('climb'); this.at('grab');
   }
   private grab(dx: number, dz: number): boolean {
-    const P = this.player; if (P.vel.y > 5) return false;
+    const P = this.player; if (P.vel.y > 5) return false; if (P.vel.y < -T.deathFall) return false; // no hand can hold a fall that would kill
     const f = this.world.face(P.p, dx, dz, T.grabReach, this.regrab > 0 ? this.lastWall ?? undefined : undefined); if (!f) return false;
     const rise = f.top - P.p.y, top = this.standAt(f, 0.45);
     if (rise > 0.45 && rise < 2.3 && this.clear(top)) { P.yaw = yawOf(-f.nx, -f.nz); this.script('mantle', top, 0.3 + rise * 0.12, 0, f.s); return true; }
