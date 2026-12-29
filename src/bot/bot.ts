@@ -15,7 +15,7 @@ const ASLEEP = ['dead', 'dormant'], CALM = ['dead', 'dormant', 'idle'];
 /** Plays through the same Input a person uses. It may read the sim, but may never write to it. */
 export class Bot {
   i = 0; stuck = 0; private best = Infinity; private r: () => number; private n = 0; private plan = new Map<string, boolean>();
-  private sim: Sim; private pr: Profile; private lies: V3[]; private weights: MoverState[]; private cp: V3; private cpI = 0; private waited = 0; private won = 0; private fell = -1; private lull = false;
+  /** When a rolling weight last struck him, in ticks of his own; 0 when he has got over it. */ private swept = 0; private sim: Sim; private pr: Profile; private lies: V3[]; private weights: MoverState[]; private cp: V3; private cpI = 0; private waited = 0; private won = 0; private fell = -1; private lull = false;
   constructor(sim: Sim, profile = EXPERT, seed = 7) {
     this.sim = sim; this.pr = profile; this.r = rng(seed); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
     this.lies = [...sim.level.solids.filter(s => s.lie).map(s => s.c), ...sim.level.triggers.filter(t => t.lie && t.zone).map(t => t.zone!.c)];
@@ -43,6 +43,8 @@ export class Bot {
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     if (!hunted && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && Math.abs(e.p.y - P.p.y) < 2.5 && this.reachable(e))) return this.fight(inp);
     if (!wp) return;
+    // A rolling weight has carried him back along its lane: he takes it up again from the nearest place on his way, not straight up the middle.
+    if (s.events.some(e => e.t === 'knock') && this.weights.some(m => m.on && hdist(m.c, P.p) < 6)) this.swept = this.n; if (this.swept && this.n - this.swept > 75 && P.state === 'ground') { this.swept = 0; let k = this.i; for (let j = Math.max(0, this.i - 6); j <= this.i; j++) if (hdist(s.level.route[j].p, P.p) < hdist(s.level.route[k].p, P.p) && Math.abs(s.level.route[j].p.y - P.p.y) < 1) k = j; if (k !== this.i) { this.i = k; this.best = Infinity; this.stuck = 0; return; } }
     // A fight can end on the very thing the way goes on by, already under way: nobody would leap off it to walk back to where the fight began.
     if (P.state === 'ground' && P.on && wp.mode !== 'ride') for (let j = this.i + 1; j <= this.i + 3; j++) { const w = s.level.route[j]; if (w?.mode === 'ride' && w.on === P.on.id && s.movers.some(m => m.solid === w.on && m.on && hdist(P.p, wp.p) > 8)) { this.i = j - 1; this.advance(); return this.hold(inp); } }
     // He missed the leap from what was carrying him and lies far below: he goes back and rides again.
