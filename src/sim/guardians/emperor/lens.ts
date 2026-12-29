@@ -16,9 +16,9 @@ export const turned = (g: Emperor) => { const R = g.ride; return R?.id !== 'turn
 interface Mark { az: number; el: number; far: number; look: V3; fov: number; roll?: number; /** Seconds of lag: the weight of the swing, and of the look. */ time: number; turn?: number; /** Which way round, when it is more than half: 1 through growing angles. */ way?: 1 | -1 }
 interface Spring { x: number; v: number }
 /** Where the operator is. */
-interface Rig { live: boolean; at: V3; take: number; /** Metres he was moved in the last tick, when that was more than anyone can go. */ moved: number; az: Spring; el: Spring; far: Spring; lx: Spring; ly: Spring; lz: Spring; ax: Spring; ay: Spring; az2: Spring; fov: Spring; roll: Spring; /** Seconds since the last ride let go of him. */ rest: number; /** Seconds it still keeps the picture on the court. */ hold: number; /** Where Dante was a tick ago, and how far the wings were open; seconds left of their opening. */ was: V3; spread: number; wings: number; /** Which of the ways round what stands in its way it has taken. */ way: number }
+interface Rig { live: boolean; at: V3; take: number; /** Metres he was moved in the last tick, when that was more than anyone can go. */ moved: number; az: Spring; el: Spring; far: Spring; lx: Spring; ly: Spring; lz: Spring; ax: Spring; ay: Spring; az2: Spring; fov: Spring; roll: Spring; /** Seconds since the last ride let go of him. */ rest: number; /** Seconds it still keeps the picture on the court. */ hold: number; /** Where Dante was a tick ago, and how far the wings were open; seconds left of their opening. */ was: V3; spread: number; wings: number; /** The look aside at one of the fallen as it gets up: how far round from the face it has turned, degrees; which one, to which side, how long yet; seconds until there may be another. */ turn: number; see: string; side: 1 | -1; left: number; calm: number; seen: Set<string>; /** Whether it has to know early where the hand will fall, and the side by which it got out from under it. */ early: boolean; out: number | null; /** How far it has stepped aside from one of the fallen that comes up at his back, degrees. */ shy: number; high: number; /** Which of the ways round what stands in its way it has taken. */ way: number }
 const spring = (x = 0): Spring => ({ x, v: 0 }), go = (s: Spring, goal: number, time: number) => { const w = 2 / Math.max(0.02, time), e = Math.exp(-w * DT), d = s.x - goal, k = (s.v + w * d) * DT; s.v = (s.v - w * k) * e; s.x = goal + (d + k) * e; return s.x; };
-const rigs = new WeakMap<Emperor, Rig>(), fresh = (): Rig => ({ live: false, at: v(), take: 0, moved: 0, az: spring(), el: spring(), far: spring(), lx: spring(), ly: spring(), lz: spring(), ax: spring(), ay: spring(), az2: spring(), fov: spring(60), roll: spring(), rest: 9, hold: 0, was: v(), spread: 0, wings: 0, way: 0 });
+const rigs = new WeakMap<Emperor, Rig>(), fresh = (): Rig => ({ live: false, at: v(), take: 0, moved: 0, az: spring(), el: spring(), far: spring(), lx: spring(), ly: spring(), lz: spring(), ax: spring(), ay: spring(), az2: spring(), fov: spring(60), roll: spring(), rest: 9, hold: 0, was: v(), spread: 0, wings: 0, turn: 0, see: '', side: 1, left: 0, calm: 0, seen: new Set(), early: false, out: null, shy: 0, high: 0, way: 0 });
 /** From a place and what is looked at to a mark. */
 const about = (d: V3, eye: V3, look: V3, fov: number, time: number): Mark => { const x = eye.x - d.x, y = eye.y - d.y - HUB, z = eye.z - d.z, h = Math.hypot(x, z); return { az: Math.atan2(x, z) * 180 / Math.PI, el: Math.atan2(y, h) * 180 / Math.PI, far: Math.hypot(h, y), look: v(look.x - d.x, look.y - d.y - HUB, look.z - d.z), fov, time }; };
 /** Where the play camera stands when it has settled on what a hint asks. */
@@ -132,9 +132,12 @@ function mark(g: Emperor, d: V3): Mark | null {
   return null;
 }
 /** What on the court would stand between the lens and Dante; and his hand, from the moment it is seen where it will come down. */
-const walls = (g: Emperor): Solid[] => {
+const walls = (g: Emperor, early: boolean): Solid[] => {
   const W = g.solids.filter(s => s.c.y + s.h.y - g.spec.p.y > 0.6), a = g.act, H = g.hand;
-  if (a?.kind === 'slam' && !a.stuck && a.t > K.slam.aim - 0.35) W.push({ id: 'lens', c: g.world(v(a.at.x + Math.sin(H.yaw) * 5.5, 2, a.at.z + Math.cos(H.yaw) * 5.5)), h: v(7.8, 4, 12), yaw: g.spec.yaw + H.yaw, skin: 'none' });
+  const sure = a && a.t > K.slam.aim - 0.35, to = sure ? a.at : H.p;
+  if (a?.kind === 'slam' && !a.stuck && (sure || early && !a.hit && a.t > 0.2)) W.push({ id: 'lens', c: g.world(v(to.x + Math.sin(H.yaw) * 5.5, 2, to.z + Math.cos(H.yaw) * 5.5)), h: v(7.8, 4, 12), yaw: g.spec.yaw + H.yaw, skin: 'none' });
+  // Nor is a hand that only hangs there to fill the picture while something has hold of him.
+  if (g.clasp && !a?.stuck && H.p.y < 14) W.push({ id: 'free', c: g.world(v(H.p.x + Math.sin(H.yaw) * 5.5, H.p.y, H.p.z + Math.cos(H.yaw) * 5.5)), h: v(7.8, 4.5, 12), yaw: g.spec.yaw + H.yaw, skin: 'none' });
   return W;
 };
 const within = (s: Solid, x: number, y: number, z: number, pad: number) => { const dx = x - s.c.x, dz = z - s.c.z, c = Math.cos(s.yaw), k = Math.sin(s.yaw); return Math.abs(dx * c - dz * k) < s.h.x + pad && Math.abs(y - s.c.y) < s.h.y + pad && Math.abs(dx * k + dz * c) < s.h.z + pad; };
@@ -148,23 +151,30 @@ const WAYS = [[0, 0], [0, 16], [0, 30], [-28, 6], [28, 6], [-28, 24], [28, 24], 
 /** What the court asks for: over his shoulder to the face, and closer when something has hold of him or of the hand. */
 function wish(g: Emperor, r: Rig, d: V3) {
   const a = g.act, az = Math.atan2(d.x, d.z - 14) * 180 / Math.PI, face = v(-d.x, 78 - d.y, 14 - d.z), e = g.clasp && g.embers.find(e => e.id === g.clasp!.id);
-  // One of the fallen has him round the knees: down to both of them.
-  if (e) return { az: az + (e.p.x > d.x ? -38 : 38), el: 5, far: 3.3, look: mix(v(0, -0.25, 0), v(e.p.x - d.x, -0.7, e.p.z - d.z), 0.4), fov: 56, time: 0.4 };
+  // One of the fallen has him: from the side, outside its wings, both of them whole.
+  if (e) { const line = Math.atan2(e.p.x - d.x, e.p.z - d.z) * 180 / Math.PI, near = Math.cos(rad(line + 90 - az)) > 0 ? 90 : -90; return { az: line + near, el: 10, far: 5, look: mix(v(0, -0.15, 0), v(e.p.x - d.x, -0.15, e.p.z - d.z), 0.5), fov: 56, time: 0.55 }; }
   if (a?.kind === 'slam' && a.hit) {
     const H = g.hand, side = angDiff(Math.atan2(d.x - H.p.x, d.z - H.p.z), rad(az)) * 180 / Math.PI, round = az + clamp(side, -40, 40) * 0.6;
     // He beats his wings to get it loose: low behind Dante, the hand beside him, and over it the wings as they open. Then in again, for the steel.
     if (!g.healed && g.fast < 1 && (g.fast > 0 || r.wings > 0)) return { az: lerp(round, az, 0.6), el: 4, far: 5.7, look: mix(v(0, 0.5, 0), face, 0.06), fov: 72, time: 0.5 };
     return { az: round, el: g.fast >= 1 ? 9 : 12, far: g.fast >= 1 ? 4.1 : 5.6, look: mix(mix(v(0, 0.1, 0), v(H.p.x - d.x, 0.6, H.p.z - d.z), 0.12), face, 0.03), fov: 66, time: g.fast >= 1 ? 0.9 : 0.45 };
   }
-  return { az, el: 13, far: 6.4, look: mix(v(0, 0.35, 0), face, 0.034), fov: 63, time: 0.4 };
+  return { az: az + r.turn + r.shy, el: 13 + 19 * r.high, far: 6.4, look: mix(v(0, 0.35, 0), face, 0.034 * Math.max(0, 1 - Math.abs(r.turn) / 40 - Math.abs(r.shy) / 75 - 0.6 * r.high)), fov: 63, time: 0.4 };
 }
 /** What is wished for, by the first way round that is free, and not another one until that is shut. */
 function court(g: Emperor, r: Rig, d: V3, W: Solid[]): Mark {
   const m = wish(g, r, d), at = (k: number): V3 => { const a = rad(m.az + WAYS[k][0]), e = rad(m.el + WAYS[k][1]); return off(d, Math.sin(a) * Math.cos(e) * m.far, HUB + Math.sin(e) * m.far, Math.cos(a) * Math.cos(e) * m.far); };
   const f = WAYS.map((_, k) => free(W, g, d, at(k), 0.5)); if (f[r.way] < 1 || r.way && f[0] === 1 && r.hold < 0.1) { let b = f.findIndex(x => x === 1); if (b < 0) b = f.indexOf(Math.max(...f)); r.way = b; }
+  // It comes down on one who is held fast, or while the lens is still away from the face: out from under it by the shortest way, near the ground, to where the two of them are seen with it over them.
+  if (r.early && under(g, W, d)) {
+    const eye = (q: number, l: number) => off(d, Math.sin(rad(q)) * Math.cos(0.16) * l, HUB + Math.sin(0.16) * l, Math.cos(rad(q)) * Math.cos(0.16) * l), far = (q: number) => { for (let l = 5; l < 15; l += 0.5) { const p = g.world(eye(q, l)); if (!W.some(s => within(s, p.x, p.y, p.z, 1.2))) return l; } return 15; };
+    if (r.out === null) { let top = 1e9; for (let i = -11; i <= 12; i++) { const q = m.az + i * 15, k = far(q) + Math.abs(i) * 0.4; if (k < top) { top = k; r.out = q; } } }
+    return { ...m, az: r.out!, el: 9, far: far(r.out!), look: v(0, 0.5, 0), /** The further off, the longer the lens. */ fov: clamp(2 * Math.atan(5.2 / far(r.out!)) * 180 / Math.PI, 40, 60), time: 0.36 };
+  }
+  r.out = null;
   // The hand that sweeps the court goes by where the lens is: it is above that before it comes.
   const [da, dh] = WAYS[r.way], over = sweeping(g) ? S((g.act!.t - 0.15) / 0.5) : under(g, W, d) ? 1 : 0, de = lerp(dh, Math.max(dh, 51 - m.el), over);
-  return { ...m, az: m.az + da, el: m.el + de, far: Math.max(Math.min(4.2, m.far), m.far * f[r.way], 7.7 * over), look: mix(m.look, v(0, 0.2, 0), 0.8 * de / 56) };
+  return { ...m, az: m.az + da, el: m.el + de, far: Math.max(Math.min(4.2, m.far), m.far * f[r.way], 7.7 * over), look: mix(m.look, v(0, 0.2, 0), Math.min(1, (sweeping(g) ? 1 : 0.8) * Math.max(de, m.el + de - 13) / 56)) };
 }
 /** Whether his hand is coming down on Dante himself: then there is only one place that it leaves. */
 const under = (g: Emperor, W: Solid[], d: V3) => { const p = g.world(off(d, 0, HUB, 0)); return W.some(s => s.id === 'lens' && within(s, p.x, p.y, p.z, 0)); };
@@ -173,9 +183,11 @@ const sweeping = (g: Emperor) => g.act?.kind === 'sweep' && g.act.t < K.sweep.se
 const shelter = (g: Emperor, d: V3) => { let over = 0; for (const f of FLOES) { const z = f.p.z - d.z; if (z > 0 && z < 18 && Math.abs(f.p.x - d.x) < 11) over = Math.max(over, S(g.floes.get(f.id)!.up * 2.2) * S((18 - z) / 3)); } return over; };
 
 /** What is asked of the play camera. On the lake it is low behind Dante, with a long lens, so that he fills the sky. */
-function hint(g: Emperor, d: V3): { look: V3; dist: number; height: number; fov: number } | null {
+function hint(g: Emperor, d: V3, turn: number): { look: V3; dist: number; height: number; fov: number } | null {
   const a = g.act; /** Towards a place, no higher than the boom can go down behind him before it meets the ground: a wide lens finds the rest of the sky. */
-  const level = (x: number, z: number, rise: number) => v(x, d.y + 1.5 + Math.hypot(x - d.x, z - d.z) * rise, z);
+  // Turned aside to one of the fallen, whatever it looked at comes round with it, and goes back with it: from behind him there is no other way back to the face.
+  const c = Math.cos(rad(turn)), n = Math.sin(rad(turn)), low = 0.065 * Math.min(1, Math.abs(turn) / 40);
+  const level = (x: number, z: number, rise: number) => { const X = x - d.x, Z = z - d.z; return v(d.x + X * c + Z * n, d.y + 1.5 + Math.hypot(X, Z) * (rise - low), d.z + Z * c - X * n); };
   switch (g.phase) {
     case 'mill': return { look: level(0, 0, 0.03), dist: 9, height: 0.2, fov: lerp(62, 50, S(g.pt / K.mill)) };
     case 'gales': {
@@ -202,15 +214,34 @@ function hint(g: Emperor, d: V3): { look: V3; dist: number; height: number; fov:
   }
   return null;
 }
+/** The fallen get up where nobody is looking. When one does, and nothing worse is on its way, the play camera turns until Dante and it are both in the picture, stays for a breath, and comes back. It is only asked, never taken: a hand on the stick has the view at once. */
+function aside(g: Emperor, r: Rig, d: V3) {
+  const a = g.act, busy = g.phase !== 'eyes' || !!g.ride || !!g.clasp || !!a && (a.kind === 'slam' || a.kind === 'sweep' || a.kind === 'wings'), front = Math.atan2(-d.x, 20 - d.z), to = (p: V3) => angDiff(Math.atan2(p.x - d.x, p.z - d.z), front) * 180 / Math.PI;
+  r.calm = Math.max(0, r.calm - DT); r.left = Math.max(0, r.left - DT);
+  if (!busy && !r.see && r.calm <= 0) {
+    let best: Emperor['embers'][number] | null = null; for (const e of g.embers) if (e.up > 0 && e.age < K.fallen.lie + K.fallen.rise + 3 && !r.seen.has(e.id) && hdist(e.p, d) < 25 && (!best || hdist(e.p, d) < hdist(best.p, d))) best = e;
+    if (best) { r.seen.add(best.id); const k = to(best.p); if (Math.abs(k) > 32) { r.see = best.id; r.side = k > 0 ? 1 : -1; r.left = Math.min(1.6, Math.abs(k) / 110 + 0.35) + 1.2; r.calm = 8; } }
+  }
+  const e = r.see ? g.embers.find(e => e.id === r.see) : null; if (busy || r.left <= 0 || !e) r.see = '';
+  // So far round that it stands well inside the far edge; and past his back by the same shoulder.
+  let goal = 0; if (r.see && e) { goal = to(e.p); if (goal * r.side < -90) goal += 360 * r.side; goal = r.side * clamp(goal * r.side - 24, 0, 170); }
+  // One that comes up between the lens and his back would fill the picture with its wings: a step to the side, and it goes by.
+  const back = front + Math.PI + rad(r.turn), by = g.phase === 'eyes' && !g.ride && !g.clasp ? g.embers.filter(e => e.up > 0.5 && hdist(e.p, d) < 8 && hdist(e.p, d) > 0.3).map(e => ({ l: hdist(e.p, d), k: angDiff(Math.atan2(e.p.x - d.x, e.p.z - d.z), back) * 180 / Math.PI })) : [];
+  let shy = 0, top = 1e9; if (by.some(e => Math.abs(e.k) < 48)) for (let o = -90; o <= 90; o += 15) { const k = by.reduce((n, e) => n + Math.max(0, 1 - Math.abs(e.k - o) / 55) * (e.l < 4 ? 2 : 1), 0) + Math.abs(o) * 0.004 + Math.abs(o - r.shy) * 0.004; if (k < top) { top = k; shy = o; } }
+  // And when they are already at him, from higher up: over their wings.
+  r.high += clamp((by.some(e => e.l < 3.5) ? 1 : 0) - r.high, -2 * DT, 2 * DT);
+  r.shy += clamp(shy - r.shy, -90 * DT, 90 * DT);
+  r.turn += clamp(goal - r.turn, -110 * DT, 110 * DT);
+}
 /** `at`: where Dante is, in the world. Called once in every tick. */
 export function lens(g: Emperor, at: V3): CameraHint | null {
   let r = rigs.get(g); if (!r) rigs.set(g, r = fresh()); if (g.phase === 'sleep' || g.won) { r.live = false; return null; }
-  const d = g.mine(at), h = hint(g, d); let m = mark(g, d); r.rest += DT; r.hold = Math.max(0, r.hold - DT);
+  const d = g.mine(at); aside(g, r, d); const h = hint(g, d, r.turn); let m = mark(g, d); r.rest += DT; r.hold = Math.max(0, r.hold - DT);
   if (g.phase === 'eyes' && !g.ride && h) {
     // The play camera has the court for as long as it has room there. When something is in its way, or about to be, it would be pushed on to his neck: then the operator takes it round that.
-    const W = walls(g), p = play(d, h, 0), a = rad(p.az), e = rad(p.el), eye = off(d, Math.sin(a) * Math.cos(e) * p.far, HUB + Math.sin(e) * p.far, Math.cos(a) * Math.cos(e) * p.far);
+    if (g.act?.kind !== 'slam') r.early = false; r.early ||= !!g.clasp || Math.abs(r.turn) > 25; const W = walls(g, r.early), p = play(d, h, 0), a = rad(p.az), e = rad(p.el), eye = off(d, Math.sin(a) * Math.cos(e) * p.far, HUB + Math.sin(e) * p.far, Math.cos(a) * Math.cos(e) * p.far);
     const go = v((d.x - r.was.x) / DT, 0, (d.z - r.was.z) / DT), l = Math.hypot(go.x, go.z) || 1, k = Math.min(1, 9 / l), soon = (t: number) => free(W, g, off(d, go.x * k * t, 0, go.z * k * t), off(eye, go.x * k * t, 0, go.z * k * t), 0.9) < 1;
-    if (soon(0) || soon(0.25) || soon(0.5) || sweeping(g) || under(g, W, d)) r.hold = 0.9; if (r.hold > 0 || g.clasp || g.act?.kind === 'slam' && g.act.hit) m = court(g, r, d, W); else r.way = 0;
+    if (soon(0) || soon(0.25) || soon(0.5) || sweeping(g) || under(g, W, d) || Math.abs(r.shy) > 12 || r.high > 0.1) r.hold = 0.9; if (r.hold > 0 || g.clasp || g.act?.kind === 'slam' && g.act.hit) m = court(g, r, d, W); else r.way = 0;
   }
   r.was = d; r.wings = g.spread > r.spread + 0.003 ? 0.4 : r.wings - DT; r.spread = g.spread;
   if (m) r.rest = 0; if (m) return carry(g, r, d, m, h && play(d, h, 0));
