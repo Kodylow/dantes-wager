@@ -1,5 +1,5 @@
 /** node tools/worth.mjs [--at slaughter:12,gate:20] [--turn 0.05] [--time] [--w 1280] [--port 5830] [--out shots/worth]: one frozen moment of play as it is, without every one of the parts in src/render/without.ts, and without each alone.
- *  A moment is a level and a point of its route, or for the slaughter a second of the fight. All pictures of it are drawn in the one page, so they show the same tick. `--turn`: the camera swings that many radians a frame while they are taken, to judge the motion blur.
+ *  A moment is a level and a point of its route, or for the slaughter a second of the fight. All pictures of it are drawn in the one page, so they show the same tick. `--turn`: two more, in which the camera swings that many radians a frame, to judge the motion blur.
  *  `--time`, on a graphics card (INFERNO_CARD=1), says what drawing that moment costs each way, in turns, four times over. Wear is built into the surfaces and cannot be timed so; that takes a second page without it, and the level's first point, where nothing has moved yet. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { openGame, photograph, playTo } from './lab/page.mjs'; import { LEVELS } from '../src/levels/index.ts';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, out = opt('out', 'shots/worth'), time = a.includes('--time'), turn = +opt('turn', 0), said = []; mkdirSync(out, { recursive: true });
@@ -13,10 +13,11 @@ for (const [level, n] of opt('at', 'slaughter:12').split(',').map(q => q.split('
   if (level === 'slaughter') await p.evaluate(async t => { const g = window.__g, s = g.sim; await g.legion?.coming; while (s.cutscene) s.endCutscene(); g.ff(0); const draw = g.post.render; g.post.render = () => {}; for (let k = 0; k < 9000 && s.time < t; k++) { s.player.hp = 100; g.frame(1 / 60); } g.post.render = draw; }, +n);
   else { await p.evaluate(playTo, [+n, false]); const R = LEVELS[level].route, w = R[Math.min(+n + 1, R.length - 1)].p; await p.evaluate(w => { const g = window.__g, q = g.sim.player.p, dx = w.x - q.x, dz = w.z - q.z; g.rail.snap(q, Math.hypot(dx, dz) > .5 ? Math.atan2(-dx, -dz) : g.sim.player.yaw); }, w); }
   await p.evaluate(async () => { const g = window.__g; g.paused = false; for (let i = 0; i < 20; i++) { g.frame(1 / 60); await new Promise(requestAnimationFrame); } g.paused = true; });
-  for (const [name, less] of ways) {
+  // Standing still, and once more turning, where only the blur differs.
+  for (const [name, less, swing] of [...ways.filter(([w]) => w !== 'no-blur').map(w => [...w, 0]), ...(turn ? [['turning', [], turn], ['turning-no-blur', ['blur'], turn]] : [])]) {
     await leave(less);
     // Nothing moves but the camera, which is turned by hand and back again, so that the last frame of each stands in the same place.
-    await p.evaluate(async turn => { const g = window.__g, c = g.rail.cam, was = c.quaternion.clone(); for (let i = 3; i >= 0; i--) { c.quaternion.copy(was); c.rotateY(turn * i); c.updateMatrixWorld(true); g.post.render(g.sim, 0); await new Promise(requestAnimationFrame); } }, turn);
+    await p.evaluate(async turn => { const g = window.__g, c = g.rail.cam, was = c.quaternion.clone(); for (let i = 3; i >= 0; i--) { c.quaternion.copy(was); c.rotateY(turn * i); c.updateMatrixWorld(true); g.post.render(g.sim, 0); await new Promise(requestAnimationFrame); } }, swing);
     writeFileSync(`${out}/${level}-${n}-${name}.png`, await photograph(p, 'png')); console.log(level, n, name, [...new Set(errors)].slice(0, 3).join('\n').slice(0, 1500)); errors.length = 0;
   }
   if (!time) continue;

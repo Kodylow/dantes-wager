@@ -2,7 +2,7 @@ import { BufferAttribute, DataTexture, RepeatWrapping, type BufferGeometry, Text
 import * as TSL from 'three/tsl';
 import { bare, wearing } from '../without.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { attribute, cameraPosition, dot, float, length, mix, positionWorld, smoothstep, texture, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
+type N = any; const { attribute, cameraPosition, exp, max, dot, float, length, mix, positionWorld, smoothstep, texture, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 /**
  * What use and time do to a surface. Grain that stands proud is rubbed: stone goes pale and smooth there, iron shows bright metal. Hollows keep dirt, which is dark, dull and dry.
  * tools/places/wear.py reads both from a scan's own relief and leaves them in the fourth channel of its colour, so they cost no read of their own.
@@ -40,4 +40,21 @@ export const fetchScratches = (): Promise<void> => asked ??= new TextureLoader()
 export function scratches(p: N, size = 0.31): { slope: N; rough: N } {
   if (bare()) return { slope: vec2(0), rough: float(0) };
   const s = fine.sample(p.div(size)).xyz.sub(0.5).mul(2).toVar(), near = smoothstep(8, 2.5, length(positionWorld.sub(cameraPosition))).toVar(); return { slope: s.xy.mul(near).mul(wearing), rough: s.z.mul(near.mul(0.7).add(0.3)).mul(wearing) };
+}
+/** Why a wall is marked where it is. Metres, in the world. */
+export interface Causes { /** x, y of the flame's foot, z, size: soot climbs from it and spreads as it climbs. */ fires?: readonly (readonly number[])[]; /** x, y, z where iron is let into the wall: rust runs down from it. */ irons?: readonly (readonly number[])[]; /** Height of the ground the wall drinks from. */ ground?: number; /** Noise about -0.5 to 0.5, drawn out downwards the way water runs. */ runs: N }
+/**
+ * Marks that have a cause: soot over fires, rust below iron, damp at a wall's foot with a pale line of salt where it dries. Give it the colour and roughness after `worn`, and only on what stands upright.
+ * All of it is sums on the place, with no read of its own; each fire and iron adds a few, so name only those that are near a wall.
+ */
+export function marked(base: N, rough: N, c: Causes): { base: N; rough: N } {
+  if (bare()) return { base, rough }; const w = positionWorld, ragged = c.runs; let soot: N = float(0), rust: N = float(0);
+  for (const [x, y, z, s = 1] of c.fires ?? []) { const up = w.y.sub(y!).toVar(), wide = up.max(0).mul(0.3).add(2.3).mul(s); soot = max(soot, exp(length(w.xz.sub(vec2(x, z))).div(wide).pow(2).negate()).mul(smoothstep(-0.2, 1.3, up)).mul(smoothstep(8.5 * s, 2, up))); }
+  for (const [x, y, z] of c.irons ?? []) { const down = float(y).sub(w.y).toVar(), off = length(w.xz.sub(vec2(x, z))).sub(0.6).max(0); rust = max(rust, smoothstep(down.max(0).mul(0.04).add(0.3), 0.02, off.add(ragged.abs().mul(0.5))).mul(smoothstep(-0.12, 0.1, down)).mul(smoothstep(5.5, 0.4, down))); }
+  soot = smoothstep(0.12, 0.75, soot.add(ragged.mul(0.3))).mul(wearing).toVar(); rust = rust.mul(wearing);
+  if (c.ground !== undefined) {
+    const h = w.y.sub(c.ground).sub(ragged.mul(1.3)).toVar(), wet = smoothstep(0.85, 0.3, h).mul(wearing), salt = smoothstep(0.75, 0.95, h).mul(smoothstep(1.3, 1, h)).mul(wearing);
+    base = mix(base.mul(mix(vec3(1), vec3(0.5, 0.52, 0.47), wet)), vec3(0.3, 0.29, 0.27), salt.mul(0.2)); rough = mix(rough, rough.mul(0.62), wet);
+  }
+  base = mix(base, base.mul(vec3(0.42, 0.24, 0.13)).add(vec3(0.055, 0.024, 0.007)), rust.mul(0.85)); return { base: mix(base, base.mul(0.12).add(0.0025), soot.mul(0.9)), rough: mix(rough, 0.96, soot) };
 }

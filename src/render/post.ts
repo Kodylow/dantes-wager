@@ -81,7 +81,7 @@ export class Post {
       if (s.lens && !(without('blur') && without('depth'))) {
         // Where this point stood a moment ago: the world as the camera saw it then, a body carried along with its own stride.
         const was = this.past.mul(vec4(w.sub(gone), 1)).toVar(), run = p.sub(was.xy.div(was.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5)).mul(u.shutter).mul(solid).toVar(), long = length(run.mul(vec2(aspect, 1))).max(1e-5);
-        c.assign(swept(colour, c, p, run.mul(min(1, float(0.028).div(long))), smoothstep(u.near, u.near.mul(3).add(12), dist).mul(u.far), z, zAt, aspect));
+        c.assign(swept(colour, c, p, run.mul(min(1, float(0.02).div(long))), smoothstep(u.near, u.near.mul(3).add(12), dist).mul(u.far), z, zAt, aspect));
       }
       const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
       // Occlusion touches only what is dim: flame and sky keep their light.
@@ -141,7 +141,7 @@ export class Post {
     for (const v of b) v.w = 0;
     // The shutter: the world as it was seen a frame ago, and how far each body has walked since. A cut is not a movement.
     const cam = this.cam; cam.updateMatrixWorld(); const E = cam.matrixWorld.elements, here = new Vector3(E[12], E[13], E[14]), ahead = new Vector3(-E[8]!, -E[9]!, -E[10]!), cut = here.distanceTo(this.from) > 1.6 || ahead.dot(this.faced) < 0.9;
-    this.past.value.copy(cut ? this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) : this.seen); this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.from.copy(here); this.faced.copy(ahead); u.shutter.value = this.sweep && !without('blur') && !cut ? 0.3 : 0;
+    this.past.value.copy(cut ? this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) : this.seen); this.seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.from.copy(here); this.faced.copy(ahead); u.shutter.value = this.sweep && !without('blur') && !cut ? 0.22 : 0;
     const stride = (i: number, o: object, p: { x: number; y: number; z: number }) => { const was = this.stood.get(o), v = this.strides[i]!; if (was) { v.set(p.x - was.x, p.y - was.y, p.z - was.z, 0); if (v.length() > 1.2) v.set(0, 0, 0, 0); was.set(p.x, p.y, p.z); } else { v.set(0, 0, 0, 0); this.stood.set(o, new Vector3(p.x, p.y, p.z)); } };
     for (const v of this.strides) v.set(0, 0, 0, 0); u.far.value = sim.cutscene || without('depth') ? 0 : 1;
     if (!sim.cutscene && !this.figures) { b[0].set(P.p.x, P.p.y, P.p.z, 0.75); const d = (e: Sim['enemies'][number]) => (e.p.x - P.p.x) ** 2 + (e.p.z - P.p.z) ** 2; sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').sort((x, y) => d(x) - d(y)).slice(0, BODIES - 1).forEach((e, i) => { b[i + 1].set(e.p.x, e.p.y, e.p.z, e.spawn.kind === 'brute' ? 1.1 : 0.8); stride(i + 1, e, e.p); }); stride(0, P, P.p); }

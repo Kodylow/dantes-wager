@@ -11,6 +11,9 @@ export abstract class Being<S extends GuardianSpec> implements Guardian {
   protected win() { this.won = true; this.to('won'); this.camera = null; }
   abstract tick(h: Host, inp: Input): void;
   abstract reset(h: Host): void;
+  /** Unless he says otherwise, a fight half fought begins again. */
+  keep(_h: Host): object | null { return this.won ? { won: true } : {}; }
+  restore(_h: Host, was: Record<string, unknown>) { if (was.won) { this.win(); this.t = 99; } }
   prompt(_h: Host): string | null { return null; }
   advise(_h: Host, _skill: number, _n: number): Input | null { return null; }
   hash(): number[] { return []; }

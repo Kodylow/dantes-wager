@@ -3,7 +3,7 @@ import { rng } from '../../sim/math.ts';
 import { noiseTexture } from '../fx/noise.ts';
 import { bounded, metresAt, solidAt } from './screen.ts';
 import { tsl, type N } from '../post/nodes.ts';
-import { field, liquidAt, surfaceAt, texel } from './field.ts';
+import { ashen, field, liquidAt, surfaceAt, texel } from './field.ts';
 import { chance, ramp } from './gpu.ts';
 const { abs, attribute, cameraPosition, cameraViewMatrix, dot, exp, float, floor, Fn, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4 } = tsl;
 
@@ -103,7 +103,7 @@ export function grass(q: Rect, density = 26, tall = 0.75, tint = 0x8a7444): Obje
   for (let i = 0; i < n; i++) { const c = r() < 0.7, x = r(), z = r(); root[i * 2] = q.x + (x - 0.5) * q.w; root[i * 2 + 1] = q.z + (z - 0.5) * q.d; seed.set([r(), r(), r(), r()], i * 4); if (c && i) { const j = Math.floor(r() * i); root[i * 2] = root[j * 2] + (r() - 0.5) * 0.34; root[i * 2 + 1] = root[j * 2 + 1] + (r() - 0.5) * 0.34; } }
   const m = new MeshStandardNodeMaterial(); m.side = DoubleSide; const R = attribute('gRoot', 'vec2'), S = attribute('gSeed', 'vec4'), y = positionGeometry.y, burnt = varying(float(0), 'vBurnt'), hot = varying(float(0), 'vHot'), up = varying(positionGeometry.y), base = uniform(new Color(tint)), vs = varying(S);
   m.positionNode = Fn(() => {
-    const l = liquidAt(R).toVar(), sf = surfaceAt(R), dead = l.w.toVar(), h = S.x.mul(0.6).add(0.55).mul(tall).mul(mix(1, S.y.mul(0.22).add(0.05), ramp(0.35, 0.95, dead))).mul(sf.y.mul(0.6).oneMinus().max(0.2)).toVar(), a = S.y.mul(6.283), w = breeze, gust = noise(R.mul(0.021).sub(w.mul(clock).mul(0.016))).r.sub(0.25);
+    const l = liquidAt(R).toVar(), sf = surfaceAt(R), dead = l.w.toVar(), h = S.x.mul(0.6).add(0.55).mul(tall).mul(mix(1, S.y.mul(0.22).add(0.05), ramp(0.35, 0.95, dead))).mul(sf.y.mul(ashen.select(0, 0.6)).oneMinus().max(0.2)).toVar(), a = S.y.mul(6.283), w = breeze, gust = noise(R.mul(0.021).sub(w.mul(clock).mul(0.016))).r.sub(0.25);
     const lean = w.mul(gust.mul(0.085).add(0.012)).add(vec2(a.cos(), a.sin()).mul(S.z.mul(0.5).add(0.1))).add(vec2(clock.mul(S.w.mul(2).add(2)).add(R.x).sin(), clock.mul(2.3).add(R.y).cos()).mul(0.05)).toVar(), o = R.sub(tread.xz), d = length(o); lean.addAssign(o.div(d.add(0.05)).mul(ramp(1, 0.25, d)).mul(1.3)); lean.addAssign(vec2(S.w.sub(0.5), S.x.sub(0.5)).mul(dead).mul(1.6));
     burnt.assign(dead); hot.assign(l.z); const bend = lean.mul(y.mul(y)).mul(h), fall = length(lean).mul(y).mul(y).mul(0.35).mul(h), side = vec2(a.sin().negate(), a.cos()).mul(positionGeometry.x).mul(S.z.mul(0.008).add(0.008)); return vec3(R.x.add(bend.x).add(side.x), y.mul(h).sub(fall).max(0.01).add(q.y), R.y.add(bend.y).add(side.y));
   })();

@@ -83,7 +83,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .sub { position: absolute; left: 5vw; right: 5vw; bottom: max(2.6vh, env(safe-area-inset-bottom)); text-align: center; font-size: var(--sub); line-height: 1.32; text-shadow: var(--dark) } .sub .txt { white-space: pre-line; max-width: 52ch; margin: auto; text-wrap: pretty }
 .sub .who { font-size: .72em; font-variant-caps: small-caps; letter-spacing: .12em; color: #ecc68c } .sub .ref { font-size: max(14px, .58em); margin-top: .1em !important }
 /* While the lens tells a kill there is nothing on it but what he says. */
-.killing > :not(.sub) { opacity: 0 !important }
+.killing > :not(.sub, .menu, .curtain) { opacity: 0 !important }
 .sub.verdict { font-size: calc(var(--sub) * .86); bottom: max(13vh, env(safe-area-inset-bottom)) } .sub.verdict .txt { animation: spoken .3s ease-out } @keyframes spoken { from { opacity: 0 } }
 .plate .sub .txt span { background: #000000d9; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: .06em .4em } .plate .sub :is(.who, .ref) { width: fit-content; margin: 0 auto !important; padding: 0 .5em; background: #000000d9 }
 .pick { position: absolute; inset: 0; display: none; place-items: center; padding: 20px; background: #0a0607a6 } .pick.on { display: grid; pointer-events: auto }
@@ -105,7 +105,8 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .pit .deep { fill: #160b09; stroke: none } .pit .ledge { fill: #4a3524; stroke: currentColor; stroke-width: .7 } .pit .cut { opacity: .72 } .pit .rock { opacity: .55 } .pit .exit { color: #fff6e4 }
 .pit .tier * { transition: fill .3s, stroke .3s } .pit .soul { fill: #fff3da; stroke: #1a0c08; stroke-width: 1; opacity: 0 } .tier.on .ledge { fill: #c4571f; stroke: #ffc08a } .tier.on .lip { stroke: #ffc08a } .tier.on .cut { stroke: #ffa566; opacity: .95 } .tier.on .soul { opacity: 1 }
 
-.menu:is(.pause, .settings, .controls) { display: grid; place-items: center; padding: 24px 16px } .sheet { width: min(560px, 100%); text-align: center } .sheet h1 { font-size: clamp(32px, 4.4vw, 46px); line-height: 1.1; margin-bottom: .16em !important } .sheet nav { margin: 22px auto 0; width: fit-content }
+.speeds { user-select: text } .speeds .field { display: grid; justify-items: end } .speeds b { font-size: 1.3em; font-weight: 400; color: #ecc68c } .speeds small { color: #a39680 }
+.menu:is(.pause, .settings, .controls, .speed) { display: grid; place-items: center; padding: 24px 16px } .sheet { width: min(560px, 100%); text-align: center } .sheet h1 { font-size: clamp(32px, 4.4vw, 46px); line-height: 1.1; margin-bottom: .16em !important } .sheet nav { margin: 22px auto 0; width: fit-content }
 .where { font-size: 21px; font-style: italic; margin-top: 14px !important; color: #e6d6b8 } .now { font-size: 21px; margin-top: 10px !important } .now span { font-variant-caps: small-caps; letter-spacing: .1em; color: #ecc68c; margin-right: .6em }
 .settings .sheet { width: min(1040px, 100%) } .controls .sheet { width: min(900px, 100%) } .sheet .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; margin-top: 18px }
 .groups { columns: 2 380px; column-gap: 56px; text-align: left; margin-top: 14px } fieldset { border: 0; margin: 0; padding: 0 0 12px; break-inside: avoid } legend { padding: 0 0 2px; font-size: 21px; font-variant-caps: small-caps; letter-spacing: .1em; color: #ecc68c }
