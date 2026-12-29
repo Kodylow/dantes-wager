@@ -2,7 +2,6 @@ import { BufferAttribute, BufferGeometry, Color, Group, Mesh, type Material } fr
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
 import level from '../../../levels/lust.ts';
-import { STONE } from '../../../levels/lust/plan.ts';
 import { rng } from '../../../sim/math.ts';
 import { fbm, noise, sculpt, tint } from './sculpt.ts';
 import { masonry, rock, slick } from './matter.ts';
@@ -10,7 +9,7 @@ const FLOOR = -84, C = new Color();
 interface Dress { cell: number; rough: number; taper: number; down: number; tint: number; bevel: number }
 /** How each stone is worn. Collision is a box; what is seen only ever erodes inward near the feet and hands, so nothing floats. */
 function dressOf(s: Solid): Dress {
-  const skin = STONE.get(s.id) ?? 'rock', bot = s.c.y - s.h.y, thin = s.h.y < 1.3, col = skin === 'masonry';
+  const skin = s.skin ?? 'rock', bot = s.c.y - s.h.y, thin = s.h.y < 1.3, col = skin === 'masonry';
   if (s.id === 'cliff' || s.id.startsWith('portal') || s.id === 'lintel') return { cell: 2.4, rough: 1.2, taper: 0, down: 0, tint: 0xb8b0c0, bevel: 0.2 };
   if (s.id.startsWith('menhir')) return { cell: 0.35, rough: 0.16, taper: -0.12, down: 0, tint: 0xe6dfee, bevel: 0.16 };
   if (s.climb) return { cell: 0.9, rough: 0.05, taper: 0, down: thin ? 0 : 0, tint: 0xf3e4d2, bevel: 0.08 };
@@ -69,7 +68,7 @@ export function stone(r: () => number): Group {
   const g = new Group(), bins = new Map<string, { m: Material; g: BufferGeometry[] }>();
   const add = (s: Solid, key: string, m: Material, geo: BufferGeometry[]) => { const at = `${s.c.z > -78 ? 0 : s.c.z > -200 ? 1 : s.c.x < -60 ? 5 : Math.hypot(s.c.x + 4, s.c.z + 272) < 24 ? 2 : s.c.x > -4 ? 3 : 4}${key}`; let b = bins.get(at); if (!b) bins.set(at, b = { m, g: [] }); b.g.push(...geo); };
   for (const s of level.solids) {
-    const skin = STONE.get(s.id) ?? 'rock'; if (skin === 'flesh') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
+    const skin = s.skin ?? 'rock'; if (skin === 'flesh') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
     add(s, kind, m, [s.id.startsWith('menhir') ? menhir(s) : carve(s, dressOf(s))]); if (s.climb) add(s, 'm', masonry(), holds(s, rng(s.id.length * 77 + Math.round(s.c.z * 9))));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) add(s, 'r', rock(), rubble(s, r));
   }

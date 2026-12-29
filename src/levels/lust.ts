@@ -1,6 +1,6 @@
 import type { Mood } from '../sim/types.ts';
 import { at, level } from './kit.ts';
-import { MINOS, Plan, STONE, SUMMIT } from './lust/plan.ts';
+import { MINOS, Plan, SUMMIT } from './lust/plan.ts';
 import { stair } from './lust/stair.ts';
 import { court } from './lust/court.ts';
 import { rim } from './lust/rim.ts';
@@ -9,7 +9,8 @@ import { silence } from './lust/silence.ts';
 /** One light: a cold, bruised violet from far off. "A place mute of all light" (5.28). */
 const STORM: Mood = { sky: 0x0b0911, fog: 0x231f31, fogDensity: 0.0085, key: 0xd6cdf6, keyDir: at(-0.55, 0.62, 0.45), ambient: 0x4a4862, accent: 0x14101a, weather: 'storm' };
 const p = new Plan(); stair(p); court(p); tower(p, rim(p)); silence(p);
-for (const s of p.k.solids) { STONE.set(s.id, s.skin!); s.skin = 'none'; }
+// The level draws its own merged stone, in src/render/props/lust/stone.ts.
+for (const s of p.k.solids) s.hidden = true;
 const place = (kind: string, q: { x: number; y: number; z: number }) => p.k.prop(kind, q.x, q.y, q.z);
 for (const kind of ['lust-stone', 'lust-hall', 'lust-spires', 'lust-tail', 'lust-queue', 'lust-river', 'lust-gusts', 'lust-funnel']) p.k.prop(kind, 0, 0, 0);
 place('lust-minos', MINOS); place('lust-book', { x: SUMMIT.x - 1.4, y: SUMMIT.y, z: SUMMIT.z - 4.6 });

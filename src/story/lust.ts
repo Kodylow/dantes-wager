@@ -35,14 +35,14 @@ const storm: Scene = {
 };
 
 const E = SECRET.at, ex = E.x - AXIS.x, ez = E.z - AXIS.z, el = Math.hypot(ex, ez), O = V(ex / el, 0, ez / el), out = (d: number, y: number, side = 0) => V(E.x + O.x * d - O.z * side, E.y + y, E.z + O.z * d + O.x * side);
-const faceOut = Math.atan2(-O.x, -O.z), empressAt: Cast = { who: 'semiramis', p: out(9, 2.6), to: out(10, 3.2, 1.4), yaw: faceOut, pose: 'reach' };
+const faceOut = Math.atan2(-O.x, -O.z), empressAt: Cast = { who: 'semiramis', p: out(3, 2.4, -7), to: out(4, 3, -7.6), yaw: faceOut - 1.2, pose: 'reach' };
 const onSpire: Cast[] = [{ who: 'dante', p: out(0.6, 0, 0.5), yaw: faceOut }, { who: 'virgil', p: out(0, 0, -0.9), yaw: faceOut }];
 const semiramis: Scene = {
   id: 'lust-semiramis', canto: 'Canto V', teach: { point: 'She did not master her desire. She rewrote the law until it was no longer a fault.', source: 'Inferno 5.52–60' },
   shots: [
-    { dur: 6.5, from: out(-6, 3, 3), to: out(-5, 2.8, 2.4), look: out(8, 2.4), fov: 46, cast: [...onSpire, empressAt], line: say('virgil', 52, 54, 'The first of those, of whom intelligence Thou fain wouldst have, The empress was of many languages.') },
-    { dur: 8, from: out(4, 1.6, -4), to: out(4.6, 1.8, -3), look: out(9.6, 3.6), fov: 40, cast: [empressAt], line: say('virgil', 55, 57, 'To sensual vices she was so abandoned, That lustful she made licit in her law, To remove the blame to which she had been led.') },
-    { dur: 5.5, from: out(16, 6, 4), to: out(18, 7, 5), look: out(0, 1), fov: 42, cast: [...onSpire, { ...empressAt, p: out(10, 3.2, 1.4), to: out(24, 9, 16) }], line: say('virgil', 58, 58, 'She is Semiramis, of whom we read') },
+    { dur: 6.5, from: out(-1, 3, 6.5), to: out(-0.8, 2.9, 5.8), look: out(2, 2.2, -6), fov: 48, cast: [...onSpire, empressAt], line: say('virgil', 52, 54, 'The first of those, of whom intelligence Thou fain wouldst have, The empress was of many languages.') },
+    { dur: 8, from: out(1.4, 1.7, -2.4), to: out(1.7, 1.9, -3), look: out(3.5, 3.6, -7.3), fov: 42, cast: [empressAt], line: say('virgil', 55, 57, 'To sensual vices she was so abandoned, That lustful she made licit in her law, To remove the blame to which she had been led.') },
+    { dur: 5.5, from: out(-4, 4, 8), to: out(-5, 5, 9.5), look: out(2, 1.8, -5), fov: 50, cast: [...onSpire, { ...empressAt, p: out(4, 3, -7.6), to: out(14, 8, -26) }], line: say('virgil', 58, 58, 'She is Semiramis, of whom we read') },
   ],
 };
 

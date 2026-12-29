@@ -49,16 +49,19 @@ function flock(base: BufferGeometry, data: Record<string, number[]>, m: MeshStan
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
 }
 /** The river of the dead: bands like starlings, and one long line like cranes, all turning about the tower. */
+/** Which meshes are drawn from low on the rim, and which from high on the tower. */
+export const bodies: { low: Mesh[]; high: Mesh[] } = { low: [], high: [] };
 export function river(r: R): Group {
-  const g = new Group(), near: number[][] = [[], [], []], nearB: number[][] = [[], [], []], far: number[] = [], farB: number[] = [];
-  // radius, height, thickness across, thickness up, how many, clumps, tilt, speed, near?
-  const bands: [number, number, number, number, number, number, number, number, boolean][] = [
-    [31, 14, 3.4, 3.2, 240, 5, 3, 1.15, true], [47, 2, 5, 3.5, 300, 6, 5, 1, true], [30, 40, 6, 3, 460, 4, 6, 0.95, false], [52, -44, 7, 5, 420, 5, 5, 0.9, false],
-    [74, 16, 8, 6, 900, 7, 10, 0.72, false], [88, 48, 10, 9, 1100, 6, 14, 0.6, false], [80, -38, 9, 8, 800, 6, 8, 0.66, false], [66, 74, 14, 8, 900, 5, 12, 0.55, false], [40, 58, 1.2, 0.8, 130, 1, 9, 0.85, false],
+  const g = new Group(), set = () => ({ a: [] as number[], b: [] as number[] }), low = [set(), set(), set()], high = [set(), set(), set()], lowFar = set(), highFar = set(), far = set();
+  // radius, height, thickness across, thickness up, how many, clumps, tilt, speed, which part of the climb passes close to it
+  const bands: [number, number, number, number, number, number, number, number, 'low' | 'high' | ''][] = [
+    [31, 14, 3.4, 3.2, 200, 5, 3, 1.15, 'low'], [47, 2, 5, 3.5, 270, 6, 5, 1, 'low'], [30, 40, 6, 3, 300, 4, 6, 0.95, 'high'], [52, -44, 7, 5, 420, 5, 5, 0.9, ''],
+    [74, 16, 8, 6, 900, 7, 10, 0.72, ''], [88, 48, 10, 9, 1100, 6, 14, 0.6, ''], [80, -38, 9, 8, 800, 6, 8, 0.66, ''], [66, 74, 14, 8, 900, 5, 12, 0.55, ''], [40, 58, 1.2, 0.8, 130, 1, 9, 0.85, 'high'],
   ];
-  bands.forEach(([R0, y, w, h, n, clumps, tilt, sp, isNear], b) => { for (let i = 0; i < n; i++) {
-    const line = b === bands.length - 1, a = line ? i / n * 3.4 : (Math.floor(r() * clumps) / clumps) * Math.PI * 2 + (r() + r() * r() * 1.4) * 1.1 / clumps * 6, gx = (r() + r() + r() - 1.5) / 1.5, gy = (r() + r() + r() - 1.5) / 1.5, k = isNear ? i % 3 : 0;
-    (isNear ? near[k] : far).push(a, R0 + gx * w, y + gy * h, sp * (line ? 1 : 0.94 + r() * 0.12)); (isNear ? nearB[k] : farB).push(r() * 6.28, 1.25 + r() * 0.45, tilt, b * 1.7);
+  bands.forEach(([R0, y, w, h, n, clumps, tilt, sp, close], b) => { for (let i = 0; i < n; i++) {
+    const line = b === bands.length - 1, a = line ? i / n * 3.4 : (Math.floor(r() * clumps) / clumps) * Math.PI * 2 + (r() + r() * r() * 1.4) * 1.1 / clumps * 6, gx = (r() + r() + r() - 1.5) / 1.5, gy = (r() + r() + r() - 1.5) / 1.5;
+    const A = [a, R0 + gx * w, y + gy * h, sp * (line ? 1 : 0.94 + r() * 0.12)], B = [r() * 6.28, 1.25 + r() * 0.45, tilt, b * 1.7];
+    for (const s of close === 'low' ? [low[i % 3], lowFar] : close === 'high' ? [high[i % 3], highFar] : [far]) { s.a.push(...A); s.b.push(...B); }
   } });
   const place = (at: (k: string) => Node<'vec4'>) => {
     const A = at('aA'), B = at('aB'), ang = A.x.sub(flow.mul(A.w).mul(float(0.16))), wave = sin(ang.mul(2).add(B.w)), breathe = sin(flow.mul(0.6).add(B.x.mul(3)));
@@ -66,7 +69,10 @@ export function river(r: R): Group {
     // The storm turns the way the player goes round: against the clock of `ang`.
     return { p: vec3(sin(ang).mul(R1).add(AXIS.x), y, cos(ang).mul(R1).add(AXIS.z)), f: vec3(cos(ang).negate(), dy.negate().add(sin(B.x.mul(7)).mul(0.35)), sin(ang)).add(vec3(sin(B.x.mul(3)), 0, cos(B.x.mul(5))).mul(0.35)), roll: B.x.add(flow.mul(0.35).mul(sin(B.x.mul(9)))), size: B.y };
   };
-  const m = ghost(); for (let k = 0; k < 3; k++) g.add(flock(shade(k, 0.082, 0.012), { aA: near[k], aB: nearB[k] }, k ? ghost() : m, place)); g.add(flock(distant(), { aA: far, aB: farB }, ghost(0.7), place)); return g;
+  // Full bodies where the player passes close; the same souls as far figures from elsewhere.
+  bodies.low = []; bodies.high = []; const near = ghost(), dim = ghost(0.7), one = (q: { a: number[]; b: number[] }, base: BufferGeometry, m: MeshStandardNodeMaterial) => { const o = flock(base, { aA: q.a, aB: q.b }, m, place); g.add(o); return o; }, thin = distant();
+  for (let k = 0; k < 3; k++) { const base = shade(k, 0.095, 0.014); bodies.low.push(one(low[k], base, near)); bodies.high.push(one(high[k], base, near)); }
+  bodies.high.push(one(lowFar, thin, dim)); bodies.low.push(one(highFar, thin, dim)); one(far, thin, dim); return g;
 }
 /** Before Minos: thousands, waiting, moving up one place at a time. */
 export function queue(r: R): Group {
@@ -86,7 +92,7 @@ export function gusts(r: R): Group {
   }
   // u runs from -BACK to +BACK metres along the wind. A body crosses the gap's near edge just as the wind arrives.
   const place = (at: (k: string) => Node<'vec4'>) => { const a = at('aA'), b = at('aB'), t = mod(gust.add(a.w).add(LEAD), b.z), u = t.mul(SPEED).sub(BACK), h = vec3(sin(b.x), 0, cos(b.x)), dir = mix(h, vec3(0, 1, 0), b.y), on = step(u, BACK).mul(smoothstep(-BACK, -BACK + 5, u)).mul(smoothstep(BACK, BACK - 7, u)); return { p: vec3(a.x, a.y, a.z).add(dir.mul(u.mul(mix(float(1), float(0.45), b.y)))), f: dir.add(vec3(0, sin(a.x.mul(3)).mul(0.2), 0.001)), roll: a.x.mul(3).add(u.mul(0.05)), size: b.w.mul(on) }; };
-  g.add(flock(shade(2, 0.09, 0.014), S, ghost(0.9), place));
+  g.add(flock(shade(2, 0.115, 0.018), S, ghost(0.9), place));
   const sm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }); sm.colorNode = color(0x8d84c4).mul(smoothstep(3, 14, positionWorld.distance(cameraPosition)).mul(0.22));
   const streak = new BoxGeometry(0.012, 0.012, 3.4); g.add(flock(streak, W, sm, place)); g.add(rags(r)); return g;
 }

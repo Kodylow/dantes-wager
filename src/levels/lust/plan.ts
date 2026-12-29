@@ -21,5 +21,3 @@ export const MINOS = at(-10, -60, -158);
 /** The pillar his tail has wound itself around, twice: the second circle. */
 export const PILLAR = at(14, -34, -150);
 export const COILS = { r: 6.5, per: 16, turns: 2, rise: 0.38, from: 50 * Math.PI / 180 };
-/** The stone each solid is made of. The level draws its own merged stone, so `skin` itself is 'none' (see `Solid.hidden` in docs/BUILD.md). */
-export const STONE = new Map<string, string>();
