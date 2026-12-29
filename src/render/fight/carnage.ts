@@ -71,6 +71,11 @@ export class Carnage {
     const Q = this.sim.player.p, l = Math.hypot(o.p.x - Q.x, o.p.z - Q.z) || 1, out = { x: (o.p.x - Q.x) / l, y: 0, z: (o.p.z - Q.z) / l }, y = o.p.y, S = this.blood; this.splashed(o, k, dies); if (!dies) { S.sheet(p, d, out, 4.4 + k * 2, 0.14 + k * 0.1, y); return; }
     const torn = o.lost.length ? 1 : 0; S.sheet(p, d, out, 7 + k * 2.6 + torn, 0.34 + k * 0.16, y); S.sheet(p, { x: d.x, y: d.y + 0.45, z: d.z }, out, 4.8 + k * 2 + torn, 0.26 + k * 0.12, y, 0.03); S.spray(p, d, 9 + torn * 6, 6.5 + k * 2, 0.35, y, 1.2, 0.2); if (torn) S.spray(p, UP, 7, 4.6, 0.4, y, 1.25, 0.2);
   }
+  /** Cut open with no ground under him: it is flung wide against the sky along the whole sweep of the edge, and rains on those who stand below. */
+  rained(o: Enemy, p: V3, d: V3, k: number) {
+    const Q = this.sim.player.p, l = Math.hypot(o.p.x - Q.x, o.p.z - Q.z) || 1, out = { x: (o.p.x - Q.x) / l, y: 0, z: (o.p.z - Q.z) / l }, y = this.floor(p.x, p.y, p.z) ?? o.p.y, S = this.blood;
+    S.sheet(p, d, out, 7.5 + k * 2, 0.36 + k * 0.14, y); S.sheet(p, { x: d.x, y: d.y + 0.5, z: d.z }, out, 5.2 + k * 2, 0.28, y, 0.03); S.spray(p, d, 13, 7, 0.3, y, 1.5, 0.3); S.gush(p, { x: out.x * 0.5 + d.x * 0.6, y: 0.35, z: out.z * 0.5 + d.z * 0.6 }, 1.5, y); S.spray(p, { x: 0, y: -1, z: 0 }, 6, 1.4, 0.4, y, 1.3, 0.5, 0.06);
+  }
   /** What lands on Dante when another draws the wound. */
   splashed(o: Enemy, k: number, dies: boolean) { const Q = this.sim.player.p; this.stain(Math.hypot(o.p.x - Q.x, o.p.z - Q.z) < 3.2 ? dies ? 0.03 + 0.02 * k : 0.01 : 0); }
   /** On him, and more on the blade. */
