@@ -2,6 +2,7 @@ import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeome
 import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
 import type { Tick } from '../types.ts';
+import { FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
 const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
@@ -176,4 +177,13 @@ export function dusk(): Object3D {
 export function oil(): Object3D {
   const g = new Group(); for (const [y, hex, d] of [[0.08, 0xff6a1c, 0.9], [0.45, 0xffa040, 0.55], [0.95, 0xd8480c, 0.35]]) { const m = vapour('oil' + y, hex, 25, 26, d, { glow: true, scale: 0.55, speed: 0.55 }); m.position.y = y; g.add(m); }
   g.userData.tick = (_t: number, _dt: number, sim: { isOn(id: string): boolean }) => { g.visible = sim.isOn('oil'); }; return g;
+}
+
+/** The breath of the second ditch, "that with the eyes and nostrils wages war" (18.108), round the last pier of the arch. Its top is where it starts to hurt. */
+export function reek(): Object3D {
+  const g = new Group(), low = FILTH_Y + 1.5; let y = low;
+  for (const [dy, hex, w, d] of [[0.1, 0xa39a48, 40, 0.5], [-0.9, 0x8a8236, 44, 0.7], [-2.2, 0x6a6428, 47, 0.85], [-4, 0x4c481c, 50, 0.95], [-7, 0x343213, 52, 1]]) { const m = vapour('reek' + dy, hex, w, w * 0.7, d, { scale: 0.16, speed: 0.3 }); m.position.y = dy; g.add(m); }
+  g.position.y = y; g.userData.tick = (_t: number, dt: number, sim: { isOn(id: string): boolean; player: { p: { z: number } } }) => {
+    const n = REEK.findLastIndex((_, i) => sim.isOn('reek' + i)), to = n < 0 ? low : REEK[n]; y += Math.sign(to - y) * Math.min(Math.abs(to - y), dt * (to < y ? 30 : n < 1 ? 6 : 1.6)); g.position.y = y; g.visible = Math.abs(sim.player.p.z + 65) < 60;
+  }; return g;
 }
