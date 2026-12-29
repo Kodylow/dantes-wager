@@ -1,5 +1,5 @@
 import { type BufferGeometry, CatmullRomCurve3, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
-import { MeshBasicNodeMaterial, DoubleSide } from 'three/webgpu';
+import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import { color as tint, positionWorld as pw, smoothstep as ss, uv } from 'three/tsl';
 import type { OnScreen, Tick } from '../types.ts';
 import type { V3 } from '../../../sim/types.ts';
@@ -70,8 +70,8 @@ function nimrod(ticks: Tick[]) {
   const hornMesh = solid(tube, horn); (hornMesh.material as Material).side = DoubleSide; const fist = solid(once('fist', () => skinField(hide(join([add(egg([0, 0, 0], [1.25, 1.35, 1.2])), ...[-0.7, -0.2, 0.3, 0.8].map(y => add(limb([-0.8, y, 0.9], [0.8, y, 1], 0.36), 0.2))]), 0.05, 0.03), [-2, -2, -2], [2, 2, 2], 0.2))); arm.hand.add(fist); g.add(hornMesh);
   g.add(chain([[[-5.6, 11.8, 2.4], [-3, 9.4, 4.8], [0, 6.6, 5], [3, 3.2, 4.4], [5, 0, 2.6]].map(p => new Vector3(...(p as P3)))], 0.5));
   const mouth = new Vector3(0, 16.7, 3.2), rest = new Vector3(-1.4, 5.4, 5.4); let k = 0;
-  ticks.push((time, dt, sim) => {
-    const w = sim.level.winds[0], t = sim.time, period = w?.period ?? 6, on = w?.on ?? 2.6, ph = (t + (w?.phase ?? 0)) % period, want = ph < on || ph > period - 1.1 ? 1 : 0; // raised a full second before it sounds
+  ticks.push((time, dt, sim, scene) => {
+    const w = sim.level.winds[0], t = sim.time, period = w?.period ?? 6, on = w?.on ?? 2.6, ph = (t + (w?.phase ?? 0)) % period, want = scene?.id === 'cocytus-nimrod' ? 0 : scene || ph < on || ph > period - 1.1 ? 1 : 0; // raised a full second before it sounds
     k += (want - k) * (1 - Math.exp(-dt * 5)); const m = rest.clone().lerp(mouth, ease(k)); hornMesh.position.copy(m); hornMesh.rotation.set(-0.25 * k + 0.7 * (1 - k), -0.15 + 0.7 * (1 - k), 0.1);
     const h = m.clone().add(new Vector3(-0.9, -1.3, 1.6)); arm.hand.position.copy(h); arm.reach(h); g.position.y = Math.sin(time * 0.6) * 0.08;
   });
@@ -83,8 +83,8 @@ function ephialtes(ticks: Tick[]) {
   const g = new Group(), r = (v: number) => v - EPHIALTES.r;
   const parts: Part[] = [
     add(egg([0, -5, 0.5], [6.2, 6, 5])), add(block([0, -4.4, r(107.4)], [6, 6.4, 3.3], 1.8), 1.6), // belly under the arm
-    add(block([0, 3.2, r(108.5)], [6.25, 2.25, 2.55], 0.8), 0.9), add(egg([5.6, 3.4, r(108.6)], [1.9, 2.3, 2.4]), 0.8), add(egg([-5.6, 3.3, r(109)], [1.5, 1.9, 1.9]), 0.7), add(limb([6.7, 11, -0.5], [6.6, 4, 2], 2.1, 1.9), 1),
-    add(block([0, 6.6, r(106)], [5.8, 2.6, 3.2], 0.9), 0.9), add(block([0, 9.6, r(104.6)], [7.6, 3.45, 3.1], 1), 1.1), add(egg([6.9, 11, -0.6], [2, 2.15, 2.5]), 0.8), add(egg([-6.9, 11, -0.6], [2, 2.15, 2.5]), 0.8),
+    add(block([0, 3.3, r(108.5)], [6.6, 2.4, 2.75], 0.5), 0.7), add(egg([5.6, 3.4, r(108.6)], [1.9, 2.3, 2.4]), 0.8), add(egg([-5.6, 3.3, r(109)], [1.5, 1.9, 1.9]), 0.7), add(limb([6.7, 11, -0.5], [6.6, 4, 2], 2.1, 1.9), 1),
+    add(block([0, 6.7, r(106)], [6, 2.95, 3.3], 0.5), 0.5), add(block([0, 9.7, r(104.8)], [7.8, 3.6, 3.15], 0.7), 0.8), add(egg([6.9, 11, -0.6], [2, 2.15, 2.5]), 0.8), add(egg([-6.9, 11, -0.6], [2, 2.15, 2.5]), 0.8),
     add(egg([2.6, 10.6, r(106.7)], [2.6, 1.7, 1.15]), 0.7), add(egg([-2.6, 10.6, r(106.7)], [2.6, 1.7, 1.15]), 0.7), add(limb([-6.8, 11, -1.4], [-7, 3, -3.6], 2, 1.5), 0.9), add(limb([0, 12, -1.4], [0, 15.4, -1.1], 2.1, 1.9), 0.9),
     cut(limb([0, 12.6, r(108)], [0, 9.4, r(108)], 0.4), 0.7),
   ];
@@ -92,8 +92,8 @@ function ephialtes(ticks: Tick[]) {
   const h = solid(headOf('e', 17, 3.2)); h.position.set(0, -0.2, -1.4); g.add(h);
   // "about with chains, that held him so begirt … as far as the fifth gyre" (31.88–90): five turns, each a handhold.
   const gyre = (y: number, hx: number, z0: number, z1: number, tilt: number) => { const p: Vector3[] = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2); p.push(new Vector3(c * q * hx, y + c * tilt, (z0 + z1) / 2 + s * q * (z1 - z0) / 2)); } return p; };
-  const bound = chain([gyre(-1.2, 7, -5, 6.5, 0.5), gyre(2.3, 7.7, -4.6, 6.6, -0.5), gyre(6.6, 7, -4.2, 4.75, 0.5), gyre(8.3, 7.1, -4.2, 4.75, -0.45), gyre(11.2, 9.1, -4, 3.2, 0.55)]); g.add(bound);
-  g.add(chain([[[19, -0.4, 7], [15.5, 0.5, 7.4], [12, 0.6, 7.2], [10, 0.4, 7.6], [7.6, 1.6, 6.6]], [[19, 5, 11], [13, 5.5, 7], [8, 8.4, 3]], [[-19, 4, 11], [-13, 5.2, 6], [-8.4, 8.4, 2]]].map(p => p.map(q => new Vector3(...(q as P3)))), 1.15));
+  const bound = chain([gyre(-1.2, 7, -5, 6.5, 0.5), gyre(2.3, 7.7, -4.6, 6.6, -0.5), gyre(7, 7, -4.2, 4.5, 0.35), gyre(8.4, 7.1, -4.2, 4.5, -0.35), gyre(11.2, 9.1, -4, 3.2, 0.55)]); g.add(bound);
+  g.add(chain([[[19, -1.4, 4.2], [15.5, -2, 4.4], [11, -1.6, 4], [7, 0.4, 3.4]], [[19, 5, 11], [13, 5.5, 7], [8, 8.4, 3]], [[-19, 4, 11], [-13, 5.2, 6], [-8.4, 8.4, 2]]].map(p => p.map(q => new Vector3(...(q as P3)))), 1.15));
   // "There never was an earthquake of such might" (31.106). Small, or feet would leave the stone.
   ticks.push((time, _dt, sim) => { const on = sim.fired.has('quake') && !sim.fired.has('past'), b = Math.max(0, Math.sin(time * 1.55)) ** 10; h.rotation.set(0.05 + Math.sin(time * 0.5) * 0.02, on ? Math.sin(time * 31) * 0.04 * b : 0, on ? Math.sin(time * 23) * 0.05 * b : 0); const s = on ? b * 0.07 : 0; bound.position.set(Math.sin(time * 47) * s, Math.sin(time * 39) * s, 0); });
   return g;
@@ -110,9 +110,11 @@ function antaeus(ticks: Tick[]) {
   const g = new Group(), waist = new Group(), core = new Group(); g.add(solid(legs()), waist); waist.add(core); core.position.y = 4;
   const head = new Group(), hm = solid(headOf('a', 41, 3.8)); head.position.y = 14; hm.position.y = -14; head.add(hm); core.add(solid(body('a', [...armDown(1), add(egg([0, 11, -3], [5, 3, 2]), 1)])), head);
   const arm = new Arm([0, 0, 0], [-0.9, 0.2, -0.5]); g.add(arm.root);
-  const palm = solid(once('palm', () => skinField(hide(join([add(block([0, -0.85, 0], [3.35, 0.85, 3.3], 0.75)), add(limb([-4.6, -0.9, 0], [-2.8, -0.9, 0], 1.05, 1.5), 1.2), add(egg([-1.6, -0.7, 2.7], [1.9, 0.95, 1.3]), 0.6), add(limb([-1.7, -0.4, 3.2], [0.6, -0.1, 4.9], 0.95, 0.72), 0.7), add(limb([0.6, -0.1, 4.9], [2.3, 0.6, 5.3], 0.72, 0.5), 0.3), cut(limb([-2, 0.35, 1.6], [2.4, 0.35, 2.2], 0.36, 0.2), 0.3), cut(limb([-2.2, 0.4, -0.8], [2.8, 0.36, 0.2], 0.4, 0.22), 0.3)]), 0.05, 0.03), [-6, -3, -4.4], [4.4, 1.6, 6.4], 0.19, 0.8)));
+  const palm = solid(once('palm', () => skinField(hide(join([add(block([0, -0.85, 0], [3.35, 0.85, 3.3], 0.75)), add(limb([-4.6, -0.9, 0], [-2.8, -0.9, 0], 1.05, 1.5), 1.2), add(egg([-1.6, -0.7, 2.7], [1.9, 0.95, 1.3]), 0.6), add(limb([-2, -0.8, 3.1], [0, -0.75, 4.5], 0.9, 0.7), 0.7), add(limb([0, -0.75, 4.5], [1.7, -0.6, 4.9], 0.7, 0.5), 0.3), cut(limb([-2, 0.35, 1.6], [2.4, 0.35, 2.2], 0.36, 0.2), 0.3), cut(limb([-2.2, 0.4, -0.8], [2.8, 0.36, 0.2], 0.4, 0.22), 0.3)]), 0.05, 0.03), [-6, -3, -4.4], [4.4, 1.6, 6.4], 0.19, 0.8)));
   const finger = once('finger', () => skinField(hide(join([add(limb([0, 0, 0], [2.3, 0, 0], 0.78, 0.7)), add(limb([2.3, 0, 0], [3.9, 0.85, 0], 0.7, 0.62), 0.25), add(limb([3.9, 0.85, 0], [4.7, 1.9, 0], 0.62, 0.45), 0.25), add(egg([2.3, 0.05, 0], [0.8, 0.8, 0.8]), 0.2)]), 0.04, 0.03), [-1.2, -1.4, -1.2], [5.8, 3, 1.2], 0.17, 0.6));
   const fingers = [-2.5, -0.85, 0.85, 2.45].map((z, i) => { const f = solid(finger); f.position.set(2.9, -0.8, z); f.scale.setScalar([0.8, 0.95, 1, 0.93][i]); f.rotation.y = -z * 0.045; return f; }); arm.hand.add(palm, ...fingers);
+  const cloak = (hue: number, x: number, z: number) => { const m = new MeshStandardNodeMaterial({ color: hue, roughness: 0.95 }), o = new Mesh(once('cloak', () => skinField(join([add(limb([0, 0.1, 0], [0, 1.25, 0], 0.4, 0.2), 0.2), add(egg([0, 1.55, -0.02], [0.17, 0.2, 0.19]), 0.12), add(limb([-0.24, 1.2, 0], [0.24, 1.2, 0], 0.11), 0.12)]), [-0.6, -0.4, -0.6], [0.6, 1.9, 0.6], 0.07)), m); o.position.set(x, 0, z); return o; };
+  const two = new Group(); two.add(cloak(0x8e2420, 0.6, 0.5), cloak(0xb9b2a0, -0.4, -0.3)); arm.hand.add(two);
   const curve = new CatmullRomCurve3(PATH, false, 'centripetal');
   const cue = ({ shot, u }: OnScreen) => shot === STOOP.lean ? { u: ease(u) * 0.2, curl: 0.6 } : shot === STOOP.lower ? { u: 0.24 + ease(u) * 0.76, curl: 0.6 } : shot === STOOP.rise ? { u: 0.92 * (1 - ease(u)), curl: 0.1 } : { u: 0, curl: shot === 2 ? u * 0.6 : 0 };
   const lerp3 = (u: number) => { const { i, t } = key(u), e = ease(t) * 0.5 + t * 0.5; return POSE[i].map((v, j) => v + (POSE[i + 1][j] - v) * e); };
@@ -120,6 +122,7 @@ function antaeus(ticks: Tick[]) {
     const solidHand = sim.level.solids.find(s => s.id === 'antaeus-hand'); let c: { u: number; curl: number } | null = scene?.id === 'cocytus-antaeus' ? cue(scene) : null;
     if (!c && solidHand) { const y = solidHand.c.y + solidHand.h.y, u = y > 0 ? 0 : clamp((PALM.y - y) / (PALM.y - LAKE - 0.5)); c = { u: u <= 0 ? 0 : 0.3 + 0.7 * u, curl: 0.35 }; }
     const live = c?.u ?? 0, { i, t } = key(live), pose = lerp3(live), hand = curve.getPoint((i + t) / 4), breath = Math.sin(time * 0.55);
+    two.visible = scene?.id === 'cocytus-antaeus' && scene.shot === STOOP.lower;
     waist.position.y = -4 + pose[2]; waist.rotation.set(pose[0] + breath * 0.008, 0, pose[1], 'ZXY'); head.rotation.set(0.2 + (live < 0.3 ? 0.12 : -0.3), -0.12 + breath * 0.02, live > 0.3 ? -0.5 : 0);
     waist.updateMatrix(); const s = new Vector3(-6.4, 15, 0.4).applyMatrix4(waist.matrix); arm.hand.position.copy(hand); arm.reach(hand.clone().add(new Vector3(-4.7, -0.8, 0)), s);
     const curl = c?.curl ?? 0; fingers.forEach((f, j) => { f.rotation.z = 0.1 + curl * (1 + j * 0.06) + breath * 0.012; });

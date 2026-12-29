@@ -13,6 +13,7 @@ const make = (o: { color: N; rough: N; height?: N; k?: number; metal?: number; e
 /** Frost gathers on whatever faces up. */
 const frost = (amount: number): N => smoothstep(0.45, 0.95, (normalWorld as N).y.add(n(P, 0.9).mul(0.35))).mul(amount);
 
+const view: N = (cameraPosition as N).sub(P).normalize(), rim: N = pow(max(dot(normalWorld as N, view), 0).oneMinus(), 3);
 /** Fractures: the edges of large cells, bent by noise, drawn thin and only here and there. */
 const cells: N = (() => { const w = P.mul(vec3(0.34, 0.2, 0.34)).add(vec3(n(P, 0.7), n(P.add(9), 0.7), n(P.add(19), 0.7)).mul(0.22)); const f: N = mx_worley_noise_vec2(w); return f.y.sub(f.x); })();
 const beds: N = n(vec3(P.x.mul(0.12), P.y.mul(1.15).add(n(P, 0.25).mul(1.1)), P.z.mul(0.12)), 1), strata: N = beds.mul(0.7).add(n(P, 0.5).mul(0.5)), grit: N = n(P, 2.3).mul(0.5).add(n(P, 6).mul(0.25)), crack: N = mix(float(1), smoothstep(0.0, 0.035, cells), smoothstep(0.02, 0.35, n(P, 0.13).add(n(P, 0.5).mul(0.4))));
@@ -23,12 +24,11 @@ export const drift = make({ color: mix(color(0x9fb2c4), color(0xe4edf5), n(P, 0.
 
 const giantStrata: N = n(P.mul(vec3(0.35, 1.25, 0.35)), 1);
 /** Giants are the colour of the cliff they stand in: at a distance they must pass for towers (31.20). */
-export const giant = make({ color: mix(mix(color(0x2b2a2c), color(0x77706a), giantStrata.mul(0.45).add(0.5)), color(0xb7c4cf), frost(0.5)).mul(ao), rough: float(0.86), height: giantStrata.mul(0.1).add(grit.mul(0.09)) });
+export const giant = make({ color: mix(mix(color(0x2b2a2c), color(0x77706a), giantStrata.mul(0.45).add(0.5)), color(0xb7c4cf), frost(0.5)).mul(ao), rough: float(0.86), height: giantStrata.mul(0.1).add(grit.mul(0.09)), emissive: color(0x6f8ba3).mul(rim).mul(ao).mul(0.42) });
 export const iron = make({ color: mix(color(0x15161a), color(0x4a3a30), n(P, 1.6).mul(0.5).add(0.5)), rough: float(0.5), metal: 0.75, height: n(P, 5).mul(0.03) });
 export const horn = make({ color: mix(color(0x2a2119), color(0x8d7a5c), n(P.mul(vec3(1, 3, 1)), 0.8).mul(0.5).add(0.5)).mul(ao), rough: float(0.45), height: n(P.mul(vec3(1, 4, 1)), 1.4).mul(0.06) });
 
 // --- ice ---
-const view: N = (cameraPosition as N).sub(P).normalize(), rim: N = pow(max(dot(normalWorld as N, view), 0).oneMinus(), 3);
 const veins = (p: N, s: number, w: number): N => smoothstep(w, 0, abs(mx_noise_float(p.mul(s)).add(mx_noise_float(p.mul(s * 2.7)).mul(0.35))));
 export const berg = make({ color: mix(mix(color(0x0d1c28), color(0x4f7488), n(P, 0.35).mul(0.5).add(0.45)), color(0xd3e3ee), max(frost(0.95), veins(P, 0.5, 0.012).mul(0.35))).mul(ao), rough: mix(float(0.36), float(0.8), frost(1)), height: n(P.mul(vec3(1, 0.4, 1)), 0.9).mul(0.2).add(n(P, 3.5).mul(0.02)), emissive: color(0x1d4256).mul(rim.mul(0.8).add(0.05)) });
 /** Looking into the lake: cracks are drawn at three depths and slide against each other as you walk. */

@@ -16,7 +16,7 @@ const towers: Scene = {
   shots: [
     shot(6, at(1.5, 3.4, 170), at(0.5, 4.2, 166), at(0, 9, 120), at(0, 10, 120), { fov: 40, cast: [cast('dante', at(-1.2, 1.6, 162), ahead, 'stand', D), cast('virgil', V, ahead)], line: say('Dante', 31, 21, 21, 'Master, say, what town is this?') }),
     shot(8, at(-3.8, 2.7, 154), at(-3.2, 2.9, 154.4), at(0.3, 3.1, 157), at(0.3, 3.1, 157), { fov: 38, cast: [cast('dante', D, V), cast('virgil', V, ahead, 'point')], line: say('Virgil', 31, 25, 26, 'Well shalt thou see, if thou arrivest there, How much the sense deceives itself by distance;') }),
-    shot(9, at(0, 12.5, 141), at(0, 15.5, 132), at(-26, 11, 100), at(-34, 10, 96), { fov: 46, line: say('Virgil', 31, 31, 33, 'know that these are not towers, but giants, And they are in the well, around the bank, From navel downward, one and all of them.') }),
+    shot(9, at(16, 15, 141), at(12, 21, 134), at(-34, 9, 84), at(-44, 6, 70), { fov: 56, line: say('Virgil', 31, 31, 33, 'know that these are not towers, but giants, And they are in the well, around the bank, From navel downward, one and all of them.') }),
     shot(6, at(5, 9.6, 142), at(3.6, 10.6, 137), at(0, 14, 102), at(0, 16, 102), { fov: 40, line: say('Dante', 31, 39, 39, 'My error fled, and fear came over me;') }),
   ],
 };
@@ -28,12 +28,12 @@ const nimrod: Scene = {
   shots: [
     shot(7, at(3.4, 1.1, 126), at(2.6, 1.3, 124.4), at(0, 9, 104), at(0, 14.5, 104), { fov: 52, cast: [cast('dante', nD, nim), cast('virgil', nV, nim)], line: say('Nimrod', 31, 67, 67, 'Raphael mai amech izabi almi,') }),
     shot(8, at(7.5, 19, 101.5), at(6.6, 17.6, 102.4), at(0, 0.8, 118), at(0, 0.8, 118), { fov: 40, cast: [cast('dante', nD, nim), cast('virgil', nV, nim, 'point')], line: say('Virgil', 31, 70, 72, 'Soul idiotic, Keep to thy horn, and vent thyself with that, When wrath or other passion touches thee.') }),
-    shot(7, at(-7, 5, 116), at(-6, 6.4, 114), at(0.4, 7, 104), at(0, 9, 104), { fov: 44, line: say('Virgil', 31, 80, 81, 'For even such to him is every language As his to others, which to none is known.') }),
+    shot(7, at(-11, 6, 121), at(-9.5, 8, 119), at(0.4, 13, 104), at(0, 14.5, 104), { fov: 50, line: say('Virgil', 31, 80, 81, 'For even such to him is every language As his to others, which to none is known.') }),
   ],
 };
 
 // --- the crown of Ephialtes, for those who climb it ---
-const c = EPHIALTES.a, cD = local(c, -0.4, 104.6, 20.6), cV = local(c, 0.9, 104, 20.6), far = polar(BRIAREUS.a, BRIAREUS.r);
+const c = EPHIALTES.a, cD = local(c, -0.45, 103.9, 20.45), cV = local(c, 0.6, 103.6, 20.45), far = polar(BRIAREUS.a, BRIAREUS.r);
 const briareus: Scene = {
   id: 'cocytus-briareus', canto: 'Canto XXXI', teach: { point: 'Dante asks to see the greatest of the giants and is refused. From the height of pride there is only more dark.', source: 'Inferno 31.97–105' },
   shots: [
@@ -88,11 +88,11 @@ const h0 = ice(HOLE.a, HOLE.r, 0.35), hD = ice(HOLE.a - 2.6, HOLE.r + 0.5), hV =
 export const FAMINE = { first: 3, door: 4, five: 5, asks: 6, silent: 7, gaddo: 8, three: 9, empty: 10, dark: 11 };
 const wall = M(0, 1.5, -3);
 const ugolino: Scene = {
-  id: 'cocytus-ugolino', canto: 'Cantos XXXII–XXXIII', teach: { point: 'He asks for tears and gets silence. He was betrayed, and he was a traitor; his children were neither. Notice that they spoke to him, and he never answered.', source: 'Inferno 33.1–75' },
+  id: 'cocytus-ugolino', canto: 'Cantos XXXII–XXXIII', teach: { point: 'He asks for tears and gets silence. He was betrayed, and he was a traitor; his children were neither. Notice that they spoke to him, and he never answered.', source: 'Inferno 33.1–90' },
   shots: [
-    shot(8, ice(HOLE.a - 7, HOLE.r + 1.6, 1.9), ice(HOLE.a - 6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', hD, h0), cast('virgil', hV, h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
-    shot(8, ice(HOLE.a + 2.2, HOLE.r + 0.9, 0.75), ice(HOLE.a + 2, HOLE.r + 0.8, 0.8), h0, ice(HOLE.a - 0.6, HOLE.r, 0.5), { fov: 30, cast: [cast('dante', hD, h0)], line: say('Ugolino', 33, 4, 6, 'Thou wilt that I renew The desperate grief, which wrings my heart already To think of only, ere I speak of it;') }),
-    shot(7, ice(HOLE.a + 1.7, HOLE.r - 2.2, 1.25), ice(HOLE.a + 1.4, HOLE.r - 2, 1.1), h0, h0, { fov: 34, line: say('Ugolino', 33, 13, 14, 'Thou hast to know I was Count Ugolino, And this one was Ruggieri the Archbishop;') }),
+    shot(8, ice(HOLE.a - 7, HOLE.r + 1.6, 1.9), ice(HOLE.a - 6, HOLE.r + 1.3, 1.7), h0, h0, { fov: 36, cast: [cast('dante', ice(HOLE.a - 2.4, HOLE.r - 1.7), h0), cast('virgil', ice(HOLE.a - 3.6, HOLE.r - 2.6), h0)], line: say('Dante', 32, 133, 134, 'O thou, who showest by such bestial sign Thy hatred against him whom thou art eating,') }),
+    shot(8, ice(HOLE.a - 1.9, HOLE.r + 1.5, 1.5), ice(HOLE.a - 1.6, HOLE.r + 1.4, 1.35), h0, h0, { fov: 32, line: say('Ugolino', 33, 4, 6, 'Thou wilt that I renew The desperate grief, which wrings my heart already To think of only, ere I speak of it;') }),
+    shot(7, ice(HOLE.a - 1.2, HOLE.r - 2, 0.7), ice(HOLE.a - 1, HOLE.r - 1.8, 0.75), h0, h0, { fov: 32, line: say('Ugolino', 33, 13, 14, 'Thou hast to know I was Count Ugolino, And this one was Ruggieri the Archbishop;') }),
     shot(8, M(0.7, 1.2, 2.3), M(0.4, 1.4, 1.7), M(0, 3.9, -3), M(0, 4.1, -3), { fov: 44, line: say('Ugolino', 33, 22, 23, 'A narrow perforation in the mew, Which bears because of me the title of Famine,') }),
     shot(9, M(-1, 1.7, -1.6), M(-0.8, 1.6, -0.9), M(1.6, 0.9, 3), M(1.6, 0.9, 3), { fov: 40, line: say('Ugolino', 33, 46, 48, 'And I heard locking up the under door Of the horrible tower; whereat without a word I gazed into the faces of my sons.') }),
     shot(8, M(0.2, 1.5, 2.6), M(0.1, 1.5, 2.3), wall, wall, { fov: 46, line: say('Ugolino', 33, 49, 50, 'I wept not, I within so turned to stone; They wept;') }),
@@ -115,7 +115,8 @@ const alberigo: Scene = {
     shot(7, ice(ALBERIGO.a - 1, ALBERIGO.r + 9.5, 1.7), ice(ALBERIGO.a - 1.4, ALBERIGO.r + 8.6, 1.6), ice(262, 4, 7), mid, { fov: 38, cast: [cast('dante', fD, mid), cast('virgil', fV, mid, 'point')], line: say('Virgil', 33, 106, 107, 'Full soon shalt thou be where Thine eye shall answer make to thee of this,') }),
     shot(9, ice(ALBERIGO.a + 2.6, ALBERIGO.r - 1.1, 1.3), ice(ALBERIGO.a + 2.2, ALBERIGO.r - 1, 1), f0, f0, { fov: 34, line: say('Alberigo', 33, 112, 114, 'Lift from mine eyes the rigid veils, that I May vent the sorrow which impregns my heart A little,') }),
     shot(8, ice(ALBERIGO.a + 3.4, ALBERIGO.r - 0.6, 0.5), ice(ALBERIGO.a + 3.2, ALBERIGO.r - 0.6, 0.55), ice(ALBERIGO.a - 1.6, ALBERIGO.r + 0.4, 1.1), ice(ALBERIGO.a - 1.6, ALBERIGO.r + 0.4, 1.1), { fov: 40, cast: [cast('dante', fD, f0, 'kneel')], line: say('Dante', 33, 116, 117, 'Say who thou wast; and if I free thee not, May I go to the bottom of the ice.') }),
-    shot(8, ice(ALBERIGO.a - 0.4, ALBERIGO.r + 1.9, 1.6), ice(ALBERIGO.a - 0.4, ALBERIGO.r + 1.6, 1.4), f0, f0, { fov: 32, cast: [cast('dante', fD, f0, 'kneel')], line: say('Alberigo', 33, 125, 126, 'That oftentimes the soul descendeth here Sooner than Atropos in motion sets it.') }),
+    shot(5, ice(ALBERIGO.a - 0.4, ALBERIGO.r + 1.9, 1.6), ice(ALBERIGO.a - 0.4, ALBERIGO.r + 1.7, 1.5), f0, f0, { fov: 32, line: say('Alberigo', 33, 118, 118, 'I am Friar Alberigo;') }),
+    shot(9, ice(ALBERIGO.a + 5, ALBERIGO.r + 3, 3), ice(ALBERIGO.a + 5.4, ALBERIGO.r + 3.4, 3.4), f0, ice(ALBERIGO.a - 1, ALBERIGO.r + 0.6, 0.3), { fov: 40, cast: [cast('dante', fD, f0, 'kneel'), cast('virgil', fV, f0)], line: say('Alberigo', 33, 129, 131, 'as soon as any soul betrays As I have done, his body by a demon Is taken from him, who thereafter rules it,') }),
     shot(7, ice(ALBERIGO.a + 1.8, ALBERIGO.r + 0.9, 0.9), ice(ALBERIGO.a + 1.6, ALBERIGO.r + 0.8, 0.8), f0, f0, { fov: 34, cast: [cast('dante', fD, f0, 'reach')], line: say('Alberigo', 33, 148, 149, 'But hitherward stretch out thy hand forthwith, Open mine eyes;') }),
   ],
   choice: { prompt: 'You gave your word.', options: [{ id: 'open', text: 'Reach for the ice', ire: 30, note: 'The hand will not close.' }, { id: 'refuse', text: 'Take your hand away', ire: 16, note: 'What Dante does (33.149).' }] },

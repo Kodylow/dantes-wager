@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CircleGeometry, Group, type Material, Mesh } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, CircleGeometry, ConeGeometry, Group, type Material, Mesh } from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import level from '../../../levels/cocytus.ts';
 import { LAKE, matter, type Matter } from '../../../levels/cocytus/plan.ts';
@@ -25,7 +25,12 @@ function hew(s: Solid, m: Matter): BufferGeometry {
   for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < R; i++) { const a = j * (R + 1) + i, b = a + 1, c = a + R + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
   const base = pos.length / 3; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const lx = -hx + 2 * hx * i / nx, lz = -hz + 2 * hz * j / nz, ox = i === 0 ? -1 : i === nx ? 1 : 0, oz = j === 0 ? -1 : j === nz ? 1 : 0; put(lx, top, lz, ox, oz, ox || oz ? 1 : 0, lx, lz); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = base + j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
-  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); g.setIndex(idx); if (m === 'drift') { g.deleteAttribute('uv'); const w = mergeVertices(g, 0.05); w.computeVertexNormals(); w.setAttribute('uv', new BufferAttribute(new Float32Array(w.attributes.position.count * 2), 2)); return w; } g.computeVertexNormals(); return g;
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); g.setIndex(idx); if (m === 'drift') { g.deleteAttribute('uv'); const w = mergeVertices(g, 0.05); w.computeVertexNormals(); w.setAttribute('uv', new BufferAttribute(new Float32Array(w.attributes.position.count * 2), 2)); return w; } g.computeVertexNormals(); if (m !== 'ice' || jag) return g;
+  // Broken plates thrust up against the block, so that no edge of it runs straight.
+  const parts = [g], count = Math.min(26, Math.round((hx + hz) * 1.5)); for (let i = 0; i < count; i++) {
+    const [lx, lz, ox, oz] = ring[Math.floor((i + 0.5 * Math.abs(noise(i, s.c.x, 2))) / count * R) % R], e = Math.abs(noise(i * 1.7, s.c.z, 5)), h2 = Math.min(H - 0.6, H * (0.35 + e * 0.8)), c = new ConeGeometry(0.5 + e * 0.8, h2, 5, 3), l = Math.hypot(ox, oz) || 1; c.translate(0, h2 / 2, 0); c.rotateY(i * 2.4); c.rotateZ(-ox / l * (0.12 + e * 0.2)); c.rotateX(oz / l * (0.12 + e * 0.2)); c.translate(lx + ox / l * 0.15, 0, lz + oz / l * 0.15); c.rotateY(s.yaw); c.translate(s.c.x, top - H + 0.6, s.c.z);
+    c.setAttribute('color', new BufferAttribute(new Float32Array(c.attributes.position.count * 3).fill(0.85), 3)); parts.push(c);
+  } return mergeGeometries(parts);
 }
 /** All stone and ice, merged by matter and by 45-degree sector so the camera can cull what is behind it. */
 export function terrain(): Group {
