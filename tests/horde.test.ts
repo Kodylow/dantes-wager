@@ -22,4 +22,9 @@ describe('the horde', () => {
   it('can be killed to the last one, by a good player and a new one, within three minutes', () => { for (const who of [EXPERT, NOVICE]) { const { s } = wade(who, 1, 180); expect(s.groupCleared('horde')).toBe(true); } });
   it('is the same each time', () => { const run = () => { const { s } = wade(EXPERT, 3, 12); return s.enemies.map(e => `${e.state}${e.p.x.toFixed(4)},${e.p.z.toFixed(4)}`).join(); }; expect(run()).toBe(run()); });
   it('costs little', () => { const s = start(), b = new Bot(s, EXPERT, 1); for (let i = 0; i < 300; i++) s.step(b.think()); const t = performance.now(); for (let i = 0; i < 900; i++) s.step(b.think()); expect((performance.now() - t) / 900).toBeLessThan(3); });
+  it('goes round what stands about, and what is thrown at it breaks it and dies', () => {
+    const { s } = stand(8), T = s.level.horde!.things!; expect(s.horde.smashed.length).toBeLessThan(3); const rack = T.findIndex(t => t.kind === 'rack' && !s.horde.smashed.some(b => b.i === T.indexOf(t))), t = T[rack]!, e = awake(s).find(q => q.common && !q.act && (q.state === 'circle' || q.state === 'chase'))!;
+    e.p = { x: t.x + Math.sin(t.yaw) * 1.3, y: 0, z: t.z + Math.cos(t.yaw) * 1.3 }; e.state = 'launch'; e.vy = 2; e.t = 2; e.push = { ...e.push, x: -Math.sin(t.yaw) * 14, z: -Math.cos(t.yaw) * 14 }; for (let i = 0; i < 30; i++) { s.player.hp = 100; s.step({ ...NO_INPUT, look: 0 }); } expect(s.horde.smashed.some(b => b.i === rack)).toBe(true); expect(e.state).toBe('dead');
+  });
+  it('leaves a wreck behind: most of what stood there is broken by the end, and not all at once', () => { const { s } = wade(EXPERT, 1, 15), early = s.horde.smashed.length, end = wade(EXPERT, 1, 90).s.horde.smashed.length, all = s.level.horde!.things!.length; expect(early).toBeGreaterThan(1); expect(early).toBeLessThan(all * 0.7); expect(end).toBeGreaterThan(all * 0.6); });
 });

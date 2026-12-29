@@ -335,6 +335,7 @@ export class Fight {
     const s0 = this.s, sp = Math.hypot(e.push.x, e.push.z); if (!sp) return;
     const was = this.nudge(e, e.push.x * DT, e.push.z * DT, e.hurled > 0), hard = sp > T.slam.speed && e.state !== 'dead';
     if (was === 'wall' && hard) { e.push.x = e.push.z = 0; this.bash(e, e.common ? 99 : T.slam.dmg, T.slam.poise, sp); return; }
+    if (s0.horde.crash(e, sp) && e.common && e.state !== 'dead') { this.bash(e, 99, T.slam.poise, sp, { x: e.push.x / sp, z: e.push.z / sp }); return; }
     if (e.common && !e.thrown && (e.state === 'dead' || e.state === 'launch' || e.state === 'down')) s0.horde.bowl(e, sp);
     if (e.thrown) { // A body thrown through a crowd takes the crowd with it.
       for (const o of this.live()) if (o !== e && o.state !== 'held' && !e.trod.includes(o.id) && Math.abs(o.p.y - e.p.y) < 1.8 && hdist(o.p, e.p) < T.enemy[o.spawn.kind].r + 0.75) { e.trod.push(o.id); const f = { x: e.push.x / sp, z: e.push.z / sp }; o.pain = null; if (o.common) { o.blow = { x: f.x, z: f.z, force: 4, way: 'thrust' }; s0.emit({ t: 'slam', p: { ...o.p }, target: o.id, on: 'foe', speed: sp }); this.smite(o, { dmg: e.trod.length < 3 ? T.shield.dmg : 14, poise: 50, react: 'down', push: 3.5 }, f); } else { this.bash(o, T.shield.dmg, T.slam.poise, sp, f); e.push.x *= 0.2; e.push.z *= 0.2; } }
