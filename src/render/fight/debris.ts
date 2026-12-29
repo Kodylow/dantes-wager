@@ -21,11 +21,13 @@ export function torn(E: Env): MeshBasicNodeMaterial {
   m.colorNode = Fn(() => {
     const p = uv().sub(0.5).mul(2).toVar(), left = u.oneMinus().toVar(), clear = E.clear().toVar(), lens = ramp(0.3, 1.4, positionWorld.distance(cameraPosition)).toVar(), at = vec2(seed.mul(7.3), seed.mul(3.7));
     // A flake is eaten inwards from a ragged rim. The rim is what burns.
-    const n = noise().sample(uv().mul(vec2(0.11, 0.3)).add(at)).toVar(), shard = p.x.abs().mul(0.8).add(p.y.abs().mul(seed.mul(1.2).add(1.1))), skin = shard.oneMinus().add(n.r.sub(0.45).mul(1.1)).sub(u.mul(0.5)).toVar(), whole = ramp(0.0, 0.07, skin).toVar(), rim = ramp(0.13, 0.02, skin).mul(whole).mul(ramp(-0.5, 0.7, p.x.add(n.g.sub(0.5).mul(2)))), heat = ramp(0.6, 0, u).pow(1.5).mul(col.a);
-    const flake = vec4(mix(E.fog, col.rgb.mul(face.mul(0.8).add(0.4)).add(mix(E.ambient, E.key, 0.5).mul(0.035)), clear).mul(whole).add(vec3(2.6, 0.72, 0.16).mul(rim.mul(heat).mul(1.5).add(heat.mul(whole).mul(0.025))).mul(clear)), whole).mul(lens);
+    const n = noise().sample(uv().mul(vec2(0.11, 0.3)).add(at)).toVar(), shard = p.x.abs().mul(0.8).add(p.y.abs().mul(seed.mul(1.2).add(1.1))), skin = shard.oneMinus().add(n.r.sub(0.45).mul(1.1)).sub(u.mul(u).mul(1.7)).toVar(), whole = ramp(0.0, 0.07, skin).toVar(), rim = ramp(0.13, 0.02, skin).mul(whole).mul(ramp(-0.5, 0.7, p.x.add(n.g.sub(0.5).mul(2)))), heat = ramp(0.6, 0, u).pow(1.5).mul(col.a);
+    // Half the leaves are burnt through and pale, and the dark ones carry a cold rim, or nothing of a black body would be seen leaving a black body.
+    const ashen = ramp(0.45, 0.5, seed).mul(ramp(0.1, 0.03, col.r)).toVar(), leaf = mix(col.rgb, vec3(0.3, 0.34, 0.42).mul(n.g.add(0.45)), ashen), cold = mix(vec3(0.5, 0.68, 1), col.rgb.mul(1.6), ramp(0.03, 0.1, col.r)).mul(rim).mul(ramp(1, 0.4, u)).mul(0.6);
+    const flake = vec4(mix(E.fog, leaf.mul(face.mul(0.8).add(0.4)).add(cold).add(mix(E.ambient, E.key, 0.5).mul(0.035)), clear).mul(whole).add(vec3(2.6, 0.72, 0.16).mul(rim.mul(heat).mul(1.5).add(heat.mul(whole).mul(0.025))).mul(clear)), whole).mul(lens);
     // Ink: dense at the head, drawn into threads behind.
     const threads = noise().sample(vec2(uv().x.mul(0.16).add(at.x).sub(u.mul(0.1)), uv().y.mul(0.17).add(at.y))).toVar(), trunk = p.y.abs().oneMinus().sub(ramp(1, 0, uv().x).mul(0.45)).add(threads.r.sub(0.5).mul(0.95)).sub(u.mul(0.75)), ends = ramp(0, 0.55, uv().x).mul(ramp(1, 0.62, uv().x)), dens = ramp(0.06, 0.42, trunk).mul(ends).mul(ramp(1, 0.4, p.y.abs())).mul(left.mul(2).min(1)).mul(col.a).mul(lens).mul(ramp(-0.02, 0.2, positionWorld.y.sub(floor))).toVar();
-    const lit = threads.g.sub(0.45).max(0).mul(0.09), wisp = vec4(mix(E.fog, col.rgb.add(mix(E.ambient, E.key, 0.4).mul(lit)), clear).mul(dens), dens);
+    const lit = threads.g.sub(0.45).max(0).mul(0.09), brim = ramp(0.05, 0.3, dens).mul(ramp(0.75, 0.3, dens)).mul(left), wisp = vec4(mix(E.fog, col.rgb.add(vec3(0.2, 0.28, 0.42).mul(brim)).add(mix(E.ambient, E.key, 0.4).mul(lit)), clear).mul(dens), dens);
     return select(kind.lessThan(0.5), flake, wisp);
   })();
   return m;

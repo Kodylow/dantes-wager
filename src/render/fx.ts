@@ -9,6 +9,7 @@ import { Rings } from './fx/rings.ts';
 import { Sense } from './fx/sense.ts';
 import { Weather } from './fx/weather.ts';
 import { Fight } from './fight/index.ts';
+import type { Matter } from './fight/hand.ts';
 import { Sky } from './sky.ts';
 
 type RGB = readonly [number, number, number];
@@ -27,6 +28,8 @@ export class Fx {
 
   /** Reduced motion, from the game's own switch. */
   set still(v: boolean) { this.fight.still = v; }
+  /** The elements thread's own drawing of what he holds in his hand, in place of the simple one in `fight/hand.ts`. */
+  set matter(m: Matter) { this.fight.matter = m; }
 
   event(e: SimEvent) {
     const p = e.p, P = this.sim.player; this.fight.event(e);

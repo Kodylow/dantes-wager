@@ -30,12 +30,25 @@ const film = async ({ want, mood, every, view, cols, span, wrap }) => {
     great: { n: 150, foes: [['brute', 2]], pre: break_, run: n => ({ attack: tap(n, 2) }) },
     die: { n: 60, foes: [[U, 2]], pre: s => { s.enemies[0].hp = 5; s.enemies[0].state = 'stagger'; s.enemies[0].t = 9; }, run: n => ({ attack: tap(n, 2) }) },
     dodge: { n: 36, foes: [[U, 2.1]], pre: foe('cut', 0.42), run: n => ({ mx: 1, dodge: tap(n, 3) }) },
+    plunge: { n: 64, skip: 10, foes: [[U, 2.4]], run: n => ({ jump: tap(n, 2), attack: tap(n, 24), mz: n < 24 ? 0.6 : 0 }) },
+    charge: { n: 120, skip: 30, foes: [['brute', 8]], pre: foe('charge'), run: () => ({}) },
+    stamp: { n: 60, skip: 24, foes: [['brute', 1.8]], pre: foe('stamp'), run: () => ({}) },
+    shot: { n: 120, skip: 60, foes: [['archer', 9]], pre: foe('shot'), run: () => ({}) },
+    kick: { n: 48, skip: 6, foes: [['archer', 1.8]], pre: foe('kick'), run: () => ({}) },
+    leap: { n: 66, skip: 6, foes: [['hound', 4.6]], pre: foe('leap'), run: () => ({}) },
+    snap: { n: 40, skip: 4, foes: [['hound', 1.8]], pre: foe('snap'), run: () => ({}) },
+    ledge: { n: 104, edge: 2.7, foes: [[U, 1.8]], pre: break_, run: n => ({ attack: tap(n, 2) }) },
+    // What the hero holds, take to blade: written into the sim's state as the sim will write it.
+    ...Object.fromEntries(['fire', 'ice', 'wind', 'earth', 'water', 'light', 'dark'].map(el => [el, { n: 150, foes: [[U, 2.4]], pre: s => { s.enemies[0].state = 'stagger'; s.enemies[0].t = 9; }, run: (n, s) => { const [phase, t] = n < 24 ? ['take', n] : n < 70 ? ['hold', n - 24] : n < 90 ? ['set', n - 70] : ['', 0]; s.player.hand = phase ? { element: el, size: Math.min(1, n / 40), heat: n / 70, t: t / 60, phase } : null; return { heavy: tap(n, 95) }; } }])),
+    throw: { n: 40, foes: [[U, 5]], run: (n, s) => { s.player.hand = n < 20 ? { element: 'fire', size: 1, heat: 0.3, t: n / 60, phase: 'hold' } : n < 30 ? { element: 'fire', size: 1, heat: 0.3, t: (n - 20) / 60, phase: 'throw' } : null; return {}; } },
+    spare: { n: 200, foes: [[U, 2]], pre: s => { break_(s); s.enemies[0].poise = 0; }, run: (n, s) => { const e = s.enemies[0]; s.fight.token = 9; if (n < 100) { e.state = 'kneel'; e.act = null; e.t = 9; e.mercy = Math.max(0, (n - 40) / 60); } if (n === 0) window.__g.fx.event({ t: 'kneel', target: e.id, p: { ...e.p } }); if (n === 100) { e.mercy = 1; e.state = 'dead'; e.t = 0; window.__g.fx.event({ t: 'spare', target: e.id, p: { ...e.p } }); } return {}; } },
+    judge: { n: 130, foes: [[U, 1.6]], pre: break_, run: (n, s) => { const e = s.enemies[0]; if (n < 20) e.state = 'kneel'; if (n === 20) { e.state = 'broken'; e.t = 3; } return { attack: tap(n, 21) }; } },
     guard: { n: 34, skip: 4, foes: [[U, 1.9]], pre: s => { foe('high', 0.8)(s); s.player.guard = 10; }, run: () => ({ parry: true }) },
   };
   g.r.setAnimationLoop?.(null); g.paused = true; const res = {}, W = innerWidth, H = innerHeight;
   for (const name of want === 'all' ? Object.keys(CLIPS) : want.split(',')) {
-    const C = CLIPS[name]; if (!C) throw new Error(`no clip ${name}; there are ${Object.keys(CLIPS)}`); const k = new Kit(); k.slab(0, 0, 0, 80, 80, 2); if (C.wall) k.slab(0, 5, -C.wall - 1, 14, 2, 6, { skin: 'masonry' }); C.foes.forEach(([kind, d, x = 0], i) => k.enemy(`e${i}`, kind, x, 0, -d, 'g')); k.go('fight', 0, 0, -3);
-    LEVELS.arena = level(k, { id: 'arena', title: '', canto: '', mood: MOODS[mood], spawn: at(0, 0, 0), yaw: 0, killY: -20, ire: false }); await g.load('arena'); const s = g.sim; let now = 0; g.ctl.read = () => ({ ...NO_INPUT, look: 0, ...(now < 0 ? {} : C.run(now)) });
+    const C = CLIPS[name]; if (!C) throw new Error(`no clip ${name}; there are ${Object.keys(CLIPS)}`); const k = new Kit(); k.slab(0, 0, C.edge ? 40 - C.edge : 0, 80, 80, 2); if (C.wall) k.slab(0, 5, -C.wall - 1, 14, 2, 6, { skin: 'masonry' }); C.foes.forEach(([kind, d, x = 0], i) => k.enemy(`e${i}`, kind, x, 0, -d, 'g')); k.go('fight', 0, 0, -3);
+    LEVELS.arena = level(k, { id: 'arena', title: '', canto: '', mood: MOODS[mood], spawn: at(0, 0, 0), yaw: 0, killY: -20, ire: false }); await g.load('arena'); const s = g.sim; let now = 0; g.ctl.read = () => ({ ...NO_INPUT, look: 0, ...(now < 0 ? {} : C.run(now, s)) });
     const cam = g.rail.cam, follow = g.rail.follow.bind(g.rail); if (view !== 'game') g.rail.follow = (...x) => { follow(...x); const q = s.player.p, side = view === 'side'; cam.position.set(q.x + (side ? 4.6 : 1.7), q.y + (side ? 1.5 : 2.0), q.z + (side ? -0.9 : 2.6)); cam.lookAt(q.x, q.y + 1.05, q.z - 1.1); cam.updateMatrixWorld(); };
     const put = () => s.enemies.forEach((e, i) => { const [, d, x = 0] = C.foes[i]; Object.assign(e, { p: { x, y: 0, z: -d }, yaw: Math.PI, seen: 1, state: e.state === 'idle' ? 'chase' : e.state }); }), quiet = () => { s.fight.token = 9; };
     now = -1; g.paused = false; for (let i = 0; i < 30; i++) { quiet(); put(); g.frame(1 / 60); if (i % 6 === 0) await new Promise(requestAnimationFrame); } const said = s.events; C.pre?.(s); for (const e of s.events) if (s.events !== said || ['broken', 'windup', 'swing'].includes(e.t)) g.fx.event(e); now = 0;

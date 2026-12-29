@@ -12,4 +12,4 @@ export const away = (p: { x: number; y: number; z: number }) => HERO.on ? Math.h
 /** Whether to draw a foe, with slack so that one standing on the line does not flicker. */
 export const near = (d: number, was: boolean) => d < FAR.hide + (was ? 3 : 0);
 /** What the two sides of a fight tell each other's pictures: the finisher being played, and which way the last blow the hero turned was going. */
-export const DUEL: { bout: Bout | null; clash: Clash } = { bout: null, clash: { way: 'left', n: 0 } };
+export const DUEL: { bout: Bout | null; clash: Clash; /** The kneeling foe whose sin is being named, how far, and for how many more frames that is news. */ plea: { x: number; z: number; k: number; news: number } } = { bout: null, clash: { way: 'left', n: 0 }, plea: { x: 0, z: 0, k: 0, news: 0 } };
