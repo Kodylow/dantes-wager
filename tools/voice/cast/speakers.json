@@ -1,0 +1,72 @@
+{
+ "angel": {
+  "files": [
+   "angel-d1s2.mp3"
+  ],
+  "says": "O cacciati del ciel, gente dispetta, ond'esta oltracotanza in voi s'alletta? Perché recalcitrate a quella voglia, a cui non puote il fin mai esser mozzo, e che più volte v'ha cresciuta doglia?",
+  "described": "An unearthly serene tenor voice, crystal clear, quiet and aloof, speaking slowly with effortless command and faint disdain"
+ },
+ "charon": {
+  "files": [
+   "charon-d1s2.mp3"
+  ],
+  "says": "Guai a voi, anime prave! Non isperate mai veder lo cielo! I' vegno per menarvi a l'altra riva, ne le tenebre etterne, in caldo e 'n gelo!",
+  "described": "A very old brutal man with a ragged, gravelly, booming voice, bellowing in rage"
+ },
+ "gate": {
+  "files": [
+   "gate-d0s1.mp3"
+  ],
+  "says": "Per me si va nella città dolente. Per me si va nell'etterno dolore. Per me si va tra la perduta gente. Lasciate ogni speranza, voi ch'intrate.",
+  "described": "A deep inhuman stone voice, level, without any feeling, extremely slow and solemn, low bass"
+ },
+ "virgil": {
+  "files": [
+   "virgil-d0s1.mp3"
+  ],
+  "says": "Qui si convien lasciare ogni sospetto. Ogni viltà convien che qui sia morta. Noi siam venuti al loco ov'io t'ho detto, che tu vedrai le genti dolorose, c'hanno perduto il ben dell'intelletto.",
+  "described": "An old Roman poet, about sixty, warm deep baritone, wise, gentle and grave, a trusted teacher, speaking slowly and close"
+ },
+ "beatrice": {
+  "files": [
+   "beatrice-d0s1.mp3"
+  ],
+  "says": "O anima cortese mantoana, di cui la fama ancor nel mondo dura, l'amico mio, e non della ventura, nella diserta piaggia è impedito. I' son Beatrice, che ti faccio andare. Amor mi mosse, che mi fa parlare.",
+  "described": "A young woman of about twenty four, luminous, gentle and assured, clear warm soprano speaking voice, slow, tender, close, with quiet urgency"
+ },
+ "lucy": {
+  "files": [
+   "lucy-d0s1.mp3"
+  ],
+  "says": "Beatrice, loda di Dio vera, ché non soccorri quei che t'amò tanto? Non odi tu la pièta del suo pianto? Non vedi tu la morte che 'l combatte?",
+  "described": "A mature woman of about forty, low clear alto voice, strong, bright and direct, urgent, like a commander who loves her people"
+ },
+ "elder": {
+  "files": [
+   "elder-d0s1.mp3"
+  ],
+  "says": "Nel mezzo del cammin di nostra vita mi ritrovai per una selva oscura, ché la diritta via era smarrita. Tant'è amara, che poco è più morte."
+ },
+ "young": {
+  "files": [
+   "young-d0s3.mp3"
+  ],
+  "says": "Miserere di me, qual che tu sii, od ombra od omo certo! Aiutami da lei, famoso saggio, ch'ella mi fa tremar le vene e i polsi."
+ },
+ "voice": {
+  "files": [
+   "voice-d0s1.mp3"
+  ],
+  "says": "Onorate l'altissimo poeta; l'ombra sua torna, ch'era dipartita. Quelli è Omero, poeta sovrano.",
+  "described": "An old Greek poet, a noble clear ringing baritone, reverent and joyful, greeting an honoured friend across a quiet hall, slow and ceremonious"
+ },
+ "charonlow": {
+  "files": [
+   "charonlow-d0s0.mp3",
+   "charonlow-d0s1.mp3",
+   "charonlow-d0s2.mp3"
+  ],
+  "says": "Per altra via, per altri porti verrai a piaggia, non qui, per passare. Più lieve legno convien che ti porti.",
+  "described": "the same ancient ferryman, now close and quiet, tired, low and hoarse, almost gentle"
+ }
+}

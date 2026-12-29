@@ -13,7 +13,7 @@ export class Mist {
   /** Height the mist lies at. It waits while the traveller is in the air, and is with him soon after he lands. */ readonly floor = uniform(0); private at0: number | null = null;
   follow(y: number, lands: boolean, dt: number) { const h = this.at0; this.at0 = h === null || Math.abs(h - y) > 25 ? y : h + (y - h) * (1 - Math.exp(-dt * (lands ? 3.5 : y < h ? 1.2 : 0.15))); this.floor.value = this.at0; }
   /** Thicker where the level's own air is thick; torn thin by storms. */
-  set(m: Mood) { this.much.value = Math.min(1, 0.45 + m.fogDensity * 45) * (m.weather === 'storm' ? 0.7 : 1); }
+  set(m: Mood) { this.much.value = Math.min(1, 0.45 + m.fogDensity * 45) * (m.weather === 'storm' ? 0.7 : 1) * (m.mist ?? 1); }
   /** How much of what lies behind is hidden, 0 to 1, and how far towards the light the lit part of it stands. */
   at(eye: N, ray: N, dist: N, steps: number): N {
     const floor = this.floor as N;

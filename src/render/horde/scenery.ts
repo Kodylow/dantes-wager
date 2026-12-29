@@ -271,7 +271,7 @@ export class Scenery {
   private topple(t: Thing, dt: number): void {
     const f = t.way!, k = (t.place.size ?? 1) * 0.42, now = this.fallen?.(this.things.indexOf(t)), u = (t.age = now === undefined ? t.age + dt : now >= 1 ? HORDE.pier.secs : Math.min(Math.max(t.age + dt, now * HORDE.pier.secs), now * HORDE.pier.secs + DT)) / HORDE.pier.secs, a = lean(u) * Math.PI / 2, x = t.place.x + f.x * k, z = t.place.z + f.z * k, turn = new Matrix4().makeRotationAxis(new Vector3(f.z, 0, -f.x), a), at = M(x, t.place.y, z).multiply(turn).multiply(M(-x, -t.place.y, -z)).multiply(t.m), w = new Matrix4();
     if (u >= 1) { const l = t.box.c.y * (t.place.size ?? 1); this.burst(t, { x: x + f.x * l, y: t.place.y + 0.1, z: z + f.z * l }, { x: f.x * 7, y: 1, z: f.z * 7 }, at); return; }
-    for (const c of t.chunks) { c.at.multiplyMatrices(at, c.m); const h = c.m.elements[13]!; c.at.premultiply(w.makeTranslation(f.x * h * a * -0.02, h * a * 0.02, f.z * h * a * -0.02)); this.show(c, w); }
+    for (const c of t.chunks) { c.at.multiplyMatrices(at, c.m); const h = c.m.elements[13]!; c.at.premultiply(w.makeTranslation(f.x * h * a * -0.02, h * a * 0.02, f.z * h * a * -0.02)); this.show(c, w, true); }
   }
   /** Call it after `wreck.update`. */
   update(dt: number): void {
