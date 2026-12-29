@@ -1,3 +1,4 @@
+import { SINS } from '../sim/arsenal/sins.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { DeathCause, SimEvent, Verb } from '../sim/types.ts';
 import { POWERS } from '../sim/arsenal/powers.ts';
@@ -41,6 +42,7 @@ export class Hud {
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
   private flame = new Flame(); private cues = new Cues(); private status; private life; private state; private obj; private objText; private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private asks: HTMLElement[] = [];
+  private named = new Set<string>();
   private t = { sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
@@ -63,6 +65,8 @@ export class Hud {
       case 'guardbreak': this.ward.classList.remove('burst'); void this.ward.offsetWidth; this.ward.classList.add('burst'); break;
       case 'checkpoint': if (this.cards && (this.sim?.time ?? 0) > 1) { this.t.saved = HOLD.saved; this.say.textContent = 'Checkpoint'; } break;
       case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || this.sim?.level.id || ''; this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
+      // Its sin, and what has just opened it. Said once for each sin: the fight is behind the words.
+      case 'answered': if (e.left <= 0 && !this.named.has(e.sin)) { this.named.add(e.sin); const S = SINS[e.sin]; this.sin.replaceChildren(h('p', { class: 'big' }, S.name), art('rule', rule()), h('p', {}, `Answered with ${S.virtue.toLowerCase()}`)); this.t.sin = HOLD.sin; } break;
       case 'ask': if (e.answer !== 'given') { const m = this.asks[this.sim?.level.gifts?.powers?.indexOf(e.power) ?? -1]; if (m) { m.classList.remove('refused'); void m.offsetWidth; m.classList.add('refused'); } this.t.idle = HOLD.idle; } break;
       case 'arm': this.tell(WEAPONS[e.weapon].name, 1.6); break;
       case 'verb': this.tell(LOST[e.verb][e.on ? 1 : 0], 5); break;
