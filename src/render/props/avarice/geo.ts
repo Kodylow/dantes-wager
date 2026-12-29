@@ -25,7 +25,7 @@ export function boulder(r: number, detail: number, seed: number, rough = 0.22): 
 }
 /** A soul leaning its chest into a weight, facing +x. Six tapered limbs, cheap enough to draw by the thousand. */
 export function pusher(lean: number): BufferGeometry {
-  const c = (r0: number, r1: number, l: number, x: number, y: number, z: number, rz: number, sz = 1) => put(new CylinderGeometry(r1, r0, l, 5, 1), x, y, z, 0, 0, rz, 1, 1, sz);
+  const c = (r0: number, r1: number, l: number, x: number, y: number, z: number, rz: number, sz = 1) => put(new CylinderGeometry(r1, r0, l, 5, 1, true), x, y, z, 0, 0, rz, 1, 1, sz);
   return join([c(0.15, 0.23, 0.72, 0.1, 1.08, 0, -lean, 1.25), put(new IcosahedronGeometry(0.15, 0), 0.52, 1.5, 0), c(0.07, 0.055, 0.66, 0.6, 1.3, 0.23, -1.5), c(0.07, 0.055, 0.66, 0.57, 1.18, -0.23, -1.35), c(0.06, 0.12, 0.95, -0.24, 0.42, 0.12, -0.55), c(0.06, 0.12, 0.85, 0.08, 0.42, -0.13, 0.25)]);
 }
 export function strip(rows: Vector3[][]): BufferGeometry {

@@ -61,7 +61,7 @@ export class Path {
   ferry(gap: number, y: number, o: Roll & { w?: number; h?: number } = {}): Mover {
     const { w = 4.4, h = 2.6, ...m } = o, a0 = this.a + this.dir * this.deg(w / 2 + 0.8), a1 = this.a + this.dir * this.deg(gap - w / 2 - 0.8), mid = (a0 + a1) / 2, n = Math.ceil(gap / 8);
     for (let i = 0; i < n; i++) arc(this.k, this.r, this.a + this.dir * this.deg(gap * (i + 0.5) / n), y - h, gap / n + 0.3, 1.5, 1.6, { skin: 'bark' });
-    const p = polar(this.r, a0), car = this.k.slab(p.x, y, p.z, w, w, h, { yaw: mid * D, skin: 'iron' }), path = course(this.r, a0, a1), mv = this.k.mover(car, path, { speed: 4.5, pause: 1.6, ...m });
+    const p = polar(this.r, a0), car = this.k.slab(p.x, y, p.z, w, w, h, { yaw: mid * D, skin: 'iron', climb: true }), path = course(this.r, a0, a1), mv = this.k.mover(car, path, { speed: 4.5, pause: 1.6, ...m });
     this.k.ride(mv, path.length - 1); this.a += this.dir * this.deg(gap); return mv;
   }
   /** Low wall across the last piece, `m` metres past its start. */

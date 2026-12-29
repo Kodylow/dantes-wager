@@ -1,39 +1,9 @@
-import { BoxGeometry, Group, Mesh, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { Group, Mesh, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { BOWL } from '../../../levels/avarice/layout.ts';
-import { STONE } from '../../../levels/avarice.ts';
-import type { Solid } from '../../../sim/types.ts';
 import { skin } from '../../materials.ts';
-import { box, facet, fbm, join, noise, put, strip, warp, type Rand } from './geo.ts';
+import { fbm, join, noise, strip } from './geo.ts';
 
 const D = Math.PI / 180;
-/** One collision box as worn stone. The top stays exactly where the feet are; only the sides are eaten away, never outward. */
-function block(s: Solid, rand: Rand): BufferGeometry[] {
-  const w = s.h.x * 2, h = s.h.y * 2, d = s.h.z * 2, n = (l: number, k: number, m: number) => Math.max(1, Math.min(m, Math.round(l / k)));
-  const course = s.climb ? 0.62 : 1.5, thin = h < 1.6 || w < 1.7 || d < 1.7, out: BufferGeometry[] = [];
-  const g = warp(new BoxGeometry(w, h, d, n(w, 1.1, 14), n(h, s.climb ? 0.8 : 1.3, 40), n(d, 1.1, 14)), p => {
-    const depth = s.h.y - p.y, X = p.x + s.c.x, Y = p.y + s.c.y, Z = p.z + s.c.z; if (depth < 0.02) return;
-    const wear = thin ? 0.05 : 0.1 + Math.min(1, depth / 26) * 0.16 * Math.min(w, d), a = Math.max(0, fbm(X * 0.35, Y * 0.3, Z * 0.35) + 0.35) * wear, joint = Math.floor(depth / course) % 2 ? 0.07 : 0;
-    const k = Math.min(1, depth * 2) * (a + (thin ? 0 : joint)); p.x -= Math.sign(p.x) * Math.min(k, s.h.x * 0.6) * (Math.abs(p.x) / s.h.x); p.z -= Math.sign(p.z) * Math.min(k, s.h.z * 0.6) * (Math.abs(p.z) / s.h.z);
-  });
-  out.push(put(facet(g), 0, 0, 0));
-  // Broken blocks jutting from climbable faces: the hands read these before the colour.
-  if (s.climb) for (const [ax, az, len] of [[0, 1, w], [0, -1, w], [1, 0, d], [-1, 0, d]] as const) {
-    const rows = Math.min(16, Math.floor(h / 1.15)); for (let r = 0; r < rows; r++) for (let c = 0; c < Math.max(1, Math.floor(len / 1.7)); c++) {
-      if (rand() < 0.25) continue; const t = ((c + 0.5 + (rand() - 0.5) * 0.5) / Math.max(1, Math.floor(len / 1.7)) - 0.5) * (len - 1.2), q = box(0.7 + rand() * 0.9, 0.13 + rand() * 0.1, 0.3);
-      out.push(put(q, ax * (s.h.x + 0.02) + (az ? t : 0), s.h.y - 0.7 - r * 1.15 - rand() * 0.12, az * (s.h.z + 0.02) + (ax ? t : 0), ax ? Math.PI / 2 : 0, 0, (rand() - 0.5) * 0.08));
-    }
-  }
-  for (const q of out) { q.rotateY(s.yaw); q.translate(s.c.x, s.c.y, s.c.z); }
-  return out;
-}
-
-export function stone(rand: Rand): Object3D {
-  const by = new Map<string, { s: Solid; g: BufferGeometry[] }>(), root = new Group();
-  for (const s of STONE) { const k = (s.skin ?? 'rock') + !!s.climb; let e = by.get(k); if (!e) by.set(k, e = { s, g: [] }); e.g.push(...block(s, rand)); }
-  for (const { s, g } of by.values()) { const m = new Mesh(join(g), skin(s.skin, s.climb)); m.castShadow = m.receiveShadow = true; m.userData.static = true; root.add(m); }
-  return root;
-}
-
 /** Height profile of the bowl, centre to lip. */
 const PROFILE: [number, number][] = [[30, -3], [31, BOWL.moat], [36, BOWL.moat], [44, BOWL.moat], [62, BOWL.shelf + 1], [68, BOWL.shelf + 3], [72, 4], [73.4, 22], [74.4, BOWL.terrace - 0.4], [75, BOWL.terrace], [80, BOWL.terrace], [85.4, BOWL.terrace], [86.2, 52], [87.6, 66], [88.6, 75.6], [93, 76], [100, 77], [104, 86], [112, 99]];
 export function bowl(): Object3D {
@@ -60,7 +30,7 @@ export function bowl(): Object3D {
   cliff(26, 84, -26, 84, -17, 34, 0.8);
   // Valley walls: the crag you come down, and the gully that carries the spring away.
   cliff(-24, 215, -21, 104, 10, 92, 3); cliff(21, 104, 24, 215, 10, 92, 3); cliff(-24, 214, 24, 214, 20, 100, 3); // approach
-  cliff(-20, -98, -24, -212, 0, 96, 3); cliff(24, -212, 20, -98, 0, 96, 3);
+  cliff(-20, -98, -24, -236, 0, 96, 3); cliff(24, -236, 20, -98, 0, 96, 3);
   const w = new Mesh(join(slabs), rock); w.receiveShadow = w.castShadow = true; root.add(w);
   return root;
 }

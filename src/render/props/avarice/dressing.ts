@@ -1,9 +1,9 @@
 import { CircleGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import { positionLocal, sin, time, vec3 } from 'three/tsl';
-import { STONE } from '../../../levels/avarice.ts';
+import { DEEP, STONE } from '../../../levels/avarice.ts';
 import type { Tick } from '../types.ts';
 import { skin } from '../../materials.ts';
-import { boulder, box, facet, fbm, GOLD, join, mat, noise, PALE, put, warp, type Rand } from './geo.ts';
+import { boulder, box, facet, fbm, GOLD, join, mat, noise, PALE, put, strip, warp, type Rand } from './geo.ts';
 
 const solid = (g: BufferGeometry, m: Mesh['material']) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 /** The gate in the notch: two cyclopean jambs and a lintel with a purse-mouth of iron teeth. Origin at the sill. */
@@ -23,9 +23,24 @@ export function beacon(): Object3D {
   const lamp = new PointLight(0xffb060, 160, 42, 1.5); lamp.position.y = 3.6; root.add(lamp); root.position.set(0, 0, 0);
   const tick: Tick = t => { const k = 1 + 0.12 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 15.7); fire.scale.set(1, k, 1); fire.position.y = 3.3 * (1 - k); lamp.intensity = 160 * k; }; root.userData.tick = tick; return root;
 }
-/** Where the dive ends: a crater of coin. */
+/** Where the dive ends: a crater of coin, thrown up at the lip. */
 export function heap(rand: Rand): Object3D {
-  const g = facet(warp(new SphereGeometry(8, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2), p => { const r = Math.hypot(p.x, p.z) / 8; p.y = Math.max(0, Math.sin(Math.min(1, r) * Math.PI) ** 1.4 * 0.38 * (1 + 0.6 * fbm(p.x * 0.5, 0, p.z * 0.5))) + noise(p.x * 4, 0, p.z * 4) * 0.03; })); void rand; return solid(g, mat('drift', () => new MeshStandardNodeMaterial({ color: 0x7d5a24, roughness: 0.6, metalness: 0.35 })));
+  const rise = (r: number, x: number, z: number) => Math.max(0, Math.sin(Math.min(1, r) * Math.PI) ** 1.4 * 0.38 * (1 + 0.6 * fbm(x * 0.5, 0, z * 0.5))) + noise(x * 4, 0, z * 4) * 0.03;
+  const g = facet(warp(new SphereGeometry(8, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), p => { p.y = rise(Math.hypot(p.x, p.z) / 8, p.x, p.z); })), root = new Group();
+  root.add(solid(g, mat('drift', () => new MeshStandardNodeMaterial({ color: 0x4a3116, roughness: 0.9, metalness: 0.1 }))));
+  const n = 900, im = new InstancedMesh(join([put(new CylinderGeometry(0.11, 0.11, 0.03, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.11, 6), 0, 0.015, 0, 0, -Math.PI / 2)]), GOLD(), n), m = new Matrix4(), q = new Quaternion(), e = new Euler();
+  for (let i = 0; i < n; i++) { const a = rand() * 6.283, r = 8.4 * rand() ** 0.6, x = Math.cos(a) * r, z = Math.sin(a) * r; q.setFromEuler(e.set((rand() - 0.5) * 1.3, rand() * 6, (rand() - 0.5) * 1.3)); im.setMatrixAt(i, m.compose(new Vector3(x, rise(r / 8, x, z) + 0.03, z), q, new Vector3().setScalar(0.8 + rand() * 0.7))); }
+  im.receiveShadow = true; root.add(im); return root;
+}
+/** The gold that drags at the knees in the deep vault: it lies exactly where the level slows you. */
+export function drift(rand: Rand): Object3D {
+  const root = new Group(), D = Math.PI / 180, bank: BufferGeometry[] = [], n = 1500, m = new Matrix4(), q = new Quaternion(), e = new Euler();
+  const high = (u: number, r: number) => 0.62 * Math.sin(Math.min(1, Math.max(0, (r - DEEP.r + 2.5) / 2)) * Math.PI / 2) * Math.min(1, Math.min(u, 1 - u) * 9) * (0.75 + 0.5 * noise(r * 0.8, u * 17, 3));
+  const rows: Vector3[][] = []; for (let i = 0; i <= 40; i++) { const u = i / 40, a = (DEEP.a0 + (DEEP.a1 - DEEP.a0) * u) * D; rows.push(Array.from({ length: 11 }, (_, j) => { const r = DEEP.r - 2.5 + j * 0.52; return new Vector3(r * Math.sin(a), DEEP.y + 0.01 + Math.max(0, high(u, r)), r * Math.cos(a)); })); } bank.push(strip(rows.reverse()));
+  root.add(solid(join(bank), mat('drift', () => new MeshStandardNodeMaterial({ color: 0x4a3116, roughness: 0.9, metalness: 0.1 }))));
+  const im = new InstancedMesh(join([put(new CylinderGeometry(0.1, 0.1, 0.028, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.1, 6), 0, 0.014, 0, 0, -Math.PI / 2)]), GOLD(), n);
+  for (let i = 0; i < n; i++) { const u = rand(), r = DEEP.r - 2.9 + rand() * 5.4, a = (DEEP.a0 + (DEEP.a1 - DEEP.a0) * u) * D; q.setFromEuler(e.set((rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 1.4)); im.setMatrixAt(i, m.compose(new Vector3(r * Math.sin(a), DEEP.y + Math.max(0, high(u, r)) + 0.03, r * Math.cos(a)), q, new Vector3().setScalar(0.8 + rand() * 0.7))); }
+  im.receiveShadow = true; root.add(im); return root;
 }
 /** Coin and wreckage over every ledge. The squanderers fling theirs; the hoarders stack and lock it. */
 export function litter(rand: Rand): Object3D {
@@ -47,7 +62,7 @@ export function litter(rand: Rand): Object3D {
       else for (let j = 0; j < 3; j++) wreck.push(put(box(0.09, 0.05, 0.8 + rand()), x + (rand() - 0.5) * 1.4, y + 0.06, z + (rand() - 0.5) * 1.4, rand() * 6, (rand() - 0.5) * 0.3));
     }
   }
-  const im = new InstancedMesh(new CylinderGeometry(0.075, 0.075, 0.016, 7), GOLD(), coins.length); coins.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im);
+  const im = new InstancedMesh(join([put(new CylinderGeometry(0.075, 0.075, 0.016, 6, 1, true), 0, 0, 0), put(new CircleGeometry(0.075, 6), 0, 0.008, 0, 0, -Math.PI / 2)]), GOLD(), coins.length); coins.forEach((c, i) => im.setMatrixAt(i, c)); im.receiveShadow = true; root.add(im);
   const wood = mat('chest', () => new MeshStandardNodeMaterial({ color: 0x3a2616, roughness: 0.9 })); root.add(solid(join([...chests, ...wreck]), wood), solid(join(bands), skin('iron')), solid(join(stacks), GOLD()));
   // The hub, and the rim of the wheel nobody on the floor can see they are standing in.
   const wheel = [put(new TorusGeometry(31.4, 0.34, 6, 96), 0, 0.02, 0, 0, Math.PI / 2), put(new TorusGeometry(9.4, 0.26, 6, 60), 0, 0.02, 0, 0, Math.PI / 2), put(facet(new CylinderGeometry(1.5, 1.9, 0.5, 16)), 0, 5.2, 0)]; root.add(solid(join(wheel), GOLD()));

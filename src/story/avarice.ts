@@ -30,8 +30,8 @@ const scenes: Scene[] = [
     teach: { point: 'So many, and all of them busy, and nothing is ever moved from where it was.', source: 'Inferno 7.22-35' },
     shots: [
       { dur: 7.5, from: v(2.6, 47.6, 67.5), to: v(1.6, 47.2, 65.6), look: v(0, 14, 0), lookTo: v(0, 2, 0), fov: 62, line: { who: 'Dante', text: 'Justice of God, ah! who heaps up so many New toils and sufferings as I beheld?', ref: [7, 19, 20] }, cast: [dante(-0.9, 44, 61.7, 0), virgil(0.7, 44, 62, 0.15)] },
-      { dur: 7.5, from: v(-20, 15, 27), to: v(-33.5, 1.5, 17), look: v(-34, -10, 8), lookTo: v(-38.5, -13, 3), fov: 56, line: { who: 'Dante', text: 'So here the folk must dance their roundelay.', ref: [7, 24, 24] } },
-      { dur: 7, from: v(-36.6, -11.6, 3.4), to: v(-36.6, -11.6, -2), look: v(-37.8, -13.6, -6.5), lookTo: v(-36.4, -13.6, -12), fov: 62, line: { who: 'Dante', text: 'On one side and the other, with great howls, Rolling weights forward by main force of chest.', ref: [7, 26, 27] } },
+      { dur: 7.5, from: v(-30, 7, -31), to: v(-33.5, -7, -26.5), look: v(-37, -10, 4), lookTo: v(-38.5, -13.5, -4), fov: 56, line: { who: 'Dante', text: 'So here the folk must dance their roundelay.', ref: [7, 24, 24] } },
+      { dur: 7, from: v(-39.6, -13.2, -20), to: v(-38.6, -13.6, -21), look: v(-38, -12.6, -6), fov: 56, line: { who: 'Dante', text: 'On one side and the other, with great howls, Rolling weights forward by main force of chest.', ref: [7, 26, 27] } },
     ],
   },
   {
