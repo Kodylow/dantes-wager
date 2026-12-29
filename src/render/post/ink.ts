@@ -18,7 +18,7 @@ export function lines(coord: N, footprint: N, shade: N, pitch: N): N {
 /** Share of the paper one set covers at full shade. The rest is the glint of light between cuts. */
 const FULL = 0.62;
 const pixels = (coord: N, least: N): N => max(length(vec2(dFdx(coord), dFdy(coord))), least);
-export const A = [0.26, 0.9, 0.35] as const, B = [0.72, -0.52, 0.46] as const;
+export const A = [0.42, 0.74, 0.53] as const, B = [0.72, -0.52, 0.46] as const;
 /**
  * `w` world position, `least` smallest believable pixel footprint in metres.
  * `t` is brightness judged against the picture around it, 0..1 with 0.5 the local middle: a dark level must not turn into one flat weave.
@@ -26,9 +26,9 @@ export const A = [0.26, 0.9, 0.35] as const, B = [0.72, -0.52, 0.46] as const;
  */
 export function engrave(w: N, least: N, t: N, pitch: N, cross: boolean): N {
   // A slow wander, so the lines look cut by hand and not ruled.
-  const wander = sin(dot(w, vec3(1.3, 0.7, 1.9))).mul(0.022).add(sin(dot(w, vec3(-0.31, 0.43, 0.27))).mul(0.13)).add(sin(dot(w, vec3(0.11, 0.09, -0.13))).mul(0.4)).toVar();
+  const wander = sin(dot(w, vec3(1.3, 0.7, 1.9))).mul(0.022).add(sin(dot(w, vec3(-0.31, 0.43, 0.27))).mul(0.13)).add(sin(dot(w, vec3(0.11, 0.09, -0.13))).mul(0.3)).add(sin(dot(w, vec3(0.62, 0.35, -0.81))).mul(sin(dot(w, vec3(0.4, -0.2, 0.33)))).mul(0.07)).toVar();
   // Strokes swell and taper along their length and break off in the light, as a burin does when the hand lifts.
-  const hand = sin(dot(w, vec3(2.3, 0.4, -1.7))).mul(sin(dot(w, vec3(-0.9, 1.1, 1.4)).add(1.7))).mul(0.06).add(sin(dot(w, vec3(0.7, -0.5, 0.9)).add(sin(dot(w, vec3(-0.4, 0.8, 0.5))).mul(1.6))).mul(0.05)).toVar(), k = t.add(hand).toVar();
+  const hand = sin(dot(w, vec3(2.3, 0.4, -1.7))).mul(sin(dot(w, vec3(-0.9, 1.1, 1.4)).add(1.7))).mul(0.1).add(sin(dot(w, vec3(0.7, -0.5, 0.9)).add(sin(dot(w, vec3(-0.4, 0.8, 0.5))).mul(1.6))).mul(0.09)).toVar(), k = t.add(hand).toVar();
   const a = dot(w, vec3(...A)).add(wander).toVar(), one = lines(a, pixels(a, least), smoothstep(0.62, 0.1, k), pitch).toVar();
   if (!cross) return one;
   const b = dot(w, vec3(...B)).sub(wander).toVar(), two = lines(b, pixels(b, least), smoothstep(0.24, 0.05, k).mul(0.7), pitch.mul(1.2)).toVar();
