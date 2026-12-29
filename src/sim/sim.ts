@@ -626,7 +626,7 @@ export class Sim {
     const P = this.player, K = T.enemy[e.spawn.kind], same = Math.abs(e.p.y - P.p.y) < 1.5;
     const pts = e.spawn.patrol; if (pts?.length) { const q = pts[e.leg % pts.length]; if (hdist(q, e.p) < 0.4) e.leg++; else { e.yaw = turn(e.yaw, yawOf(q.x - e.p.x, q.z - e.p.z), 3 * DT); walk(e.yaw, 1.4); } }
     const near = d < K.sight && Math.abs(e.p.y - P.p.y) < (e.spawn.kind === 'archer' ? 14 : 5), eye = { ...e.p, y: e.p.y + 1.6 }, head = { ...P.p, y: P.p.y + 1.4 };
-    const sees = near && Math.abs(angDiff(to, e.yaw)) < T.fov && this.world.ray(eye, head) >= 1;
+    const waits = same && d < 9 && this.woken.has(e.spawn.group), /* it hunted him until he climbed out of reach, and knows he will be back */ sees = waits || near && Math.abs(angDiff(to, e.yaw)) < T.fov && this.world.ray(eye, head) >= 1;
     const hears = same && d < T.hearing && Math.hypot(P.vel.x, P.vel.z) > 5.5;
     e.seen = clamp(e.seen + (sees ? DT * (d < 5 ? 4 : 1.6) : hears ? DT * 2.5 : -DT * 0.5), 0, 1);
     if (e.seen >= 1) for (const o of this.fight.live()) if (o.state === 'idle' && o.spawn.group === e.spawn.group && hdist(o.p, e.p) < 14) { o.state = 'chase'; o.t = 0; o.seen = 1; this.fight.token = Math.max(this.fight.token, T.rhythm.first); this.emit({ t: 'alert', p: { ...o.p } }); }

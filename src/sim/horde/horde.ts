@@ -128,7 +128,7 @@ export class Horde {
   private trample() {
     const s = this.s, P = s.player, sp = Math.hypot(P.vel.x, P.vel.z); this.things.forEach((t, i) => { if (!t.whole) return; const at = (p: V3) => this.off(t.o, p)?.d ?? 99;
       if (sp > 1.5 && at(P.p) < 0.4) { this.smash(i, P.p, { x: P.vel.x * 1.15, y: 1, z: P.vel.z * 1.15 }); return; }
-      for (const d of s.rites.dooms.live) if (!d.over && hdist(d.kind === 'earth' || d.kind === 'ice' ? d.at : { x: d.from.x - Math.sin(d.yaw) * d.r, y: 0, z: d.from.z - Math.cos(d.yaw) * d.r }, t.o) < 3.2 && (d.phase > 0 || d.kind !== 'earth' && d.kind !== 'ice')) { const f = fwd(d.yaw), k = d.kind === 'wind' ? 13 : 8; this.smash(i, t.o, { x: f.x * k, y: d.kind === 'earth' ? 6 : 3, z: f.z * k }); return; }
+      for (const d of s.rites.dooms.live) if (!d.over && hdist(d.kind === 'earth' || d.kind === 'ice' ? d.at : { x: d.from.x - Math.sin(d.yaw) * d.r, y: 0, z: d.from.z - Math.cos(d.yaw) * d.r }, t.o) < 2.4 && (d.phase > 0 || d.kind !== 'earth' && d.kind !== 'ice')) { const f = fwd(d.yaw), k = d.kind === 'wind' ? 13 : 8; this.smash(i, t.o, { x: f.x * k, y: d.kind === 'earth' ? 6 : 3, z: f.z * k }); return; }
       for (const e of s.enemies) if (!e.common && LIVE(e) && e.state !== 'vault' && at(e.p) < T.enemy[e.spawn.kind].r) { const f = fwd(e.yaw); this.smash(i, e.p, { x: f.x * 5, y: 1.5, z: f.z * 5 }); return; } });
   }
   /** A body that flies at `sp` goes through whatever is in its way. True if it struck something. */
