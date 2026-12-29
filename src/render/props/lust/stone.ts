@@ -69,7 +69,7 @@ export function stone(r: () => number): Group {
   const g = new Group(), bins = new Map<string, { m: Material; g: BufferGeometry[] }>();
   const add = (s: Solid, key: string, m: Material, geo: BufferGeometry[]) => { const at = `${s.c.z > -78 ? 0 : s.c.z > -200 ? 1 : s.c.x < -60 ? 5 : Math.hypot(s.c.x + 4, s.c.z + 272) < 24 ? 2 : s.c.x > -4 ? 3 : 4}${key}`; let b = bins.get(at); if (!b) bins.set(at, b = { m, g: [] }); b.g.push(...geo); };
   for (const s of level.solids) {
-    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'seal') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
+    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4') continue; const kind = s.climb || skin === 'masonry' && !s.id.startsWith('portal') ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock();
     add(s, kind, m, [s.id.startsWith('menhir') ? menhir(s) : carve(s, dressOf(s))]); if (s.climb) add(s, 'mx', masonry(), holds(s, rng(s.id.length * 77 + Math.round(s.c.z * 9))));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) add(s, 'rx', rock(), rubble(s, r));
   }
@@ -77,9 +77,10 @@ export function stone(r: () => number): Group {
   for (const [key, b] of bins) { const o = new Mesh(mergeGeometries(b.g), b.m); o.receiveShadow = true; o.castShadow = !key.endsWith('x'); g.add(o); b.g.forEach(q => q.dispose()); }
   return g;
 }
-/** The ice over the way up. When the brute falls it goes down into the crown. */
-export function seal(): Group {
-  const g = new Group(), s = level.solids.find(q => q.id === 'seal')!, o = new Mesh(carve(s, dressOf(s)), slick()); o.castShadow = o.receiveShadow = true; g.add(o);
-  const tick: Tick = (_t, dt, sim) => { const open = sim.hidden.has('seal'); g.position.y = open ? Math.max(-10, g.position.y - dt * 4) : 0; g.visible = g.position.y > -9.6; }; g.userData.tick = tick; return g;
+/** The stair that comes up out of the crown when the brute falls. */
+export function stair(): Group {
+  const g = new Group(), s = level.solids.find(q => q.id === 'rungs4')!, down = -2 * s.h.y - 0.4; g.position.y = down;
+  const o = new Mesh(mergeGeometries([carve(s, dressOf(s)), ...holds(s, rng(77))]), masonry()); o.castShadow = o.receiveShadow = true; g.add(o);
+  const tick: Tick = (_t, dt, sim) => { g.position.y = sim.hidden.has('rungs4') ? down : Math.min(0, g.position.y + dt * 6); g.visible = g.position.y > down; }; g.userData.tick = tick; return g;
 }
 export { carve, small };

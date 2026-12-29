@@ -12,6 +12,6 @@ const p = new Plan(); stair(p); court(p); tower(p, rim(p)); silence(p);
 // The level draws its own merged stone, in src/render/props/lust/stone.ts.
 for (const s of p.k.solids) s.hidden = true;
 const place = (kind: string, q: { x: number; y: number; z: number }) => p.k.prop(kind, q.x, q.y, q.z);
-for (const kind of ['lust-stone', 'lust-seal', 'lust-hall', 'lust-spires', 'lust-tail', 'lust-queue', 'lust-river', 'lust-gusts', 'lust-funnel', 'lust-rain']) p.k.prop(kind, 0, 0, 0);
+for (const kind of ['lust-stone', 'lust-stair', 'lust-hall', 'lust-spires', 'lust-tail', 'lust-queue', 'lust-river', 'lust-gusts', 'lust-funnel', 'lust-rain']) p.k.prop(kind, 0, 0, 0);
 place('lust-minos', MINOS); place('lust-halo', SUMMIT); place('lust-book', { x: SUMMIT.x - 1.4, y: SUMMIT.y, z: SUMMIT.z - 4.6 });
 export default level(p.k, { id: 'lust', title: 'The Infernal Hurricane', canto: 'Canto V', mood: STORM, spawn: at(0, 0, 7), yaw: 0, killY: -76, winds: p.winds, leaps: p.leaps, strikes: p.strikes, enemies: p.enemies, triggers: p.triggers });

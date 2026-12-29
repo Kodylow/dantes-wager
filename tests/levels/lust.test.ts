@@ -47,10 +47,11 @@ describe('lust', () => {
     }
   });
   it('keeps the way up the keep shut until the brute has fallen', () => {
-    const at = lust.route.findIndex(r => r.mode === 'climb' && r.p.y === 12), up = [lust.route[at - 1], lust.route[at]], from = lust.route[at - 2].p, open = { solids: lust.solids.filter(q => q.id !== 'seal') };
-    expect(play(new Sim(stretch(from, up), 1), EXPERT, 1, 40).ok, 'sealed').toBe(false);
+    const at = lust.route.findIndex(r => r.mode === 'climb' && r.p.y === 12), up = [lust.route[at - 1], lust.route[at]], from = lust.route[at - 2].p, open = { solids: lust.solids.map(q => q.id === 'rungs4' ? { ...q, off: false } : q) };
+    expect(play(new Sim(stretch(from, up), 1), EXPERT, 1, 40).ok, 'shut').toBe(false);
     expect(play(new Sim(stretch(from, up, open), 1), EXPERT, 1, 40).ok, 'open').toBe(true);
-    expect(lust.triggers.find(t => t.cleared === 'brute')!.actions).toContainEqual({ do: 'switch', id: 'seal', on: false });
+    const X = lust.route[at].p, south = { x: X.x + 0.5, y: 4, z: X.z + 5 }; expect(play(new Sim(stretch(south, [lust.route[at]]), 1), EXPERT, 1, 60).ok, 'shut from the south').toBe(false); expect(play(new Sim(stretch(south, [lust.route[at]], open), 1), EXPERT, 1, 60).ok, 'open from the south').toBe(true);
+    expect(lust.triggers.find(t => t.cleared === 'brute')!.actions).toContainEqual({ do: 'switch', id: 'rungs4', on: true });
   });
   it('takes whoever lingers after the fall, and never drags back whoever has gone', () => {
     const gone = lust.leaps[lust.leaps.length - 1].to, begin = () => { const s = new Sim({ ...lust, spawn: { ...SUMMIT }, enemies: [], triggers: lust.triggers.filter(t => t.id !== 'francesca').map(t => t.id === 'book' ? { ...t, after: undefined } : t) }, 1); for (let i = 0; i < 60; i++) { s.step(NO_INPUT); if (s.cutscene) s.endCutscene(); } return s; };

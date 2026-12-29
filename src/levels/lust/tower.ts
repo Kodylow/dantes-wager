@@ -33,16 +33,15 @@ export function tower(p: Plan, end: V3) {
   for (const [i, x, z] of [[1, -2, 3], [2, 2, 8]]) enemies.push({ id: `crown${i}`, kind: 'umbra', p: at(X + x, 4, Z + z), yaw: -1, group: 'crown', dormant: true });
   enemies.push({ id: 'brute', kind: 'brute', p: at(X - 3, 4, Z + 2), yaw: -0.8, group: 'brute', dormant: true });
   p.strikes.push({ id: 'sky', every: 3.6, warn: 1.2, radius: 2.4, damage: 16, zone: zone(X, 6, Z, 26, 8, 26) });
-  triggers.push({ id: 'brute-in', cleared: 'crown', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'brute' }, { do: 'strikes', id: 'sky', on: true }] }, { id: 'brute-out', cleared: 'brute', actions: [{ do: 'strikes', id: 'sky', on: false }, { do: 'switch', id: 'seal', on: false }, { do: 'hint', text: 'The storm lets go of the keep. Climb' }, { do: 'checkpoint' }, { do: 'heal' }] });
+  triggers.push({ id: 'brute-in', cleared: 'crown', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'brute' }, { do: 'strikes', id: 'sky', on: true }] }, { id: 'brute-out', cleared: 'brute', actions: [{ do: 'strikes', id: 'sky', on: false }, { do: 'switch', id: 'rungs4', on: true }, { do: 'hint', text: 'Stone has risen beside the keep. Climb' }, { do: 'checkpoint' }, { do: 'heal' }] });
   for (const [x, z] of [[-12.6, 12.6], [0, 12.6], [12.6, 12.6], [12.6, 2]]) k.slab(X + x, 5.1, Z + z, 1.6, 1.6, 1.1, { ...m });
   k.go('fight', X + 4, 4, Z + 2); k.go('fight', X, 4, Z + 2);
   // The keep stands on the north-west corner of the crown.
   const KX = X - 8, KZ = Z - 8; k.slab(KX, 24, KZ, 10, 10, 20, { id: 'keep', skin: 'ice' });
-  k.slab(KX + 5.6, 12, KZ + 3.4, 1.8, 3.2, 8, { id: 'rungs4', climb: true, ...m }); k.slab(KX + 6.7, 12, KZ - 1.6, 4, 7, 1.4, { id: 'pulpit', ...m });
-  for (const z of [1.3, 4.9]) k.slab(KX + 6.4, 9.4, KZ + z, 3, 0.8, 5.4, { id: `jamb${z}`, ...m });
-  // Black ice shuts the only way up until the brute falls.
-  k.slab(KX + 6.2, 13, KZ + 3.1, 3.2, 3.5, 9, { id: 'seal', skin: 'ice' });
-  k.go('run', KX + 11, 4, KZ + 4); k.go('climb', KX + 5.6, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'hint', text: 'Let it lift you. Lean toward the ledge' }]);
+  k.slab(KX + 6.7, 12, KZ - 1.6, 4, 7, 8, { id: 'pulpit', ...m });
+  // No hand can climb the pulpit. When the brute falls, a stair of stone comes up beside it, clear of the keep so that every face of it can be climbed.
+  k.slab(KX + 7.5, 12, KZ + 3.4, 2, 3, 8, { id: 'rungs4', climb: true, off: true, ...m });
+  k.go('run', KX + 11, 4, KZ + 4); k.go('climb', KX + 7.5, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'hint', text: 'Let it lift you. Lean toward the ledge' }]);
   winds.push({ zone: zone(KX + 7.5, 17, KZ - 1.6, 5.2, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 1 });
   k.go('run', KX + 3.4, 24, KZ - 0.6, 1.2); p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7);
   // Out from the keep on the gust to a broken limb of it, up on a second throw, and back on a third wind, higher.
