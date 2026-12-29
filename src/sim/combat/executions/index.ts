@@ -20,9 +20,10 @@ import { planted } from './planted.ts';
 import { plucked } from './plucked.ts';
 import { scissors } from './scissors.ts';
 import { sheaf } from './sheaf.ts';
+import { tomb } from './tomb.ts';
 import type { Execution } from './types.ts';
 
-export const EXECUTIONS = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked } satisfies Record<string, Execution>;
+export const EXECUTIONS = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb } satisfies Record<string, Execution>;
 export type ExecutionId = keyof typeof EXECUTIONS;
 /** What the fight needs of them, for `FINISH`. */
 export const LONG = EXECUTIONS as Record<ExecutionId, Pick<Execution, 'dur' | 'kill' | 'gap' | 'stops'>>;
