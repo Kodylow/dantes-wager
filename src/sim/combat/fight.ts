@@ -509,7 +509,7 @@ export class Fight {
   /** One hit of a foe's meets the hero, or does not. */
   private blow(e: Enemy, h: Hit, m: CastMove) {
     const s = this.s, P = s.player, low = e.spawn.kind === 'hound' ? T.hound.low : 1.5, away = Math.abs(angDiff(yawOf(P.p.x - e.p.x, P.p.z - e.p.z), e.yaw)), d = hdist(e.p, P.p);
-    if (P.state === 'finish' || Math.abs(e.p.y - P.p.y) >= low || d > h.reach + T.radius || d > 0.7 && away > h.arc) return;
+    if (P.state === 'finish' || Math.abs(e.p.y - P.p.y) >= low || d > h.reach + T.hurtR || d > 0.7 && away > h.arc) return;
     // A wide sweep goes under anyone who has left the ground.
     e.struck = true; const face = Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), P.yaw)) < T.block.arc;
     if (P.state === 'dodge' && P.t > T.iFrom && P.t < s.dodgeTo) { if (P.t > T.fine || s.dodgeTo < T.iTo) return; s.hitstop = T.stop.evade; P.edge = T.edge; s.rites.gain('evade'); s.at('evade'); if (s.level.ire && P.wrath <= 0) P.ire += (T.ire.parry - P.ire) * T.ire.evade; this.answer(e, 'evade'); return; }
@@ -524,7 +524,7 @@ export class Fight {
       P.guard = T.block.most * 0.5; s.emit({ t: 'guardbreak', p: { ...P.p } }); e.landed = s.hurt(h.dmg * 0.6, e.p, 'blow', e.id, { ...h, react: 'stagger' }) || e.landed; return;
     }
     if (m.tell === 'white' && face && s.rites.ward(e, h)) return;
-    if (s.hurt(h.dmg * (e.common ? T.common.dmg : 1), e.p, 'blow', e.id, h, { move: e.act!.id, n: e.act!.n })) { e.landed = true; e.still = h.stop; s.rites.bitten(e, m); }
+    if (s.hurt(h.dmg * (e.common ? T.common.dmg : T.elite), e.p, 'blow', e.id, h, { move: e.act!.id, n: e.act!.n })) { e.landed = true; e.still = h.stop; s.rites.bitten(e, m); }
   }
   /** A great blow does not look whom it falls on. Stand so that it falls on someone else. */
   private trample(b: Enemy, h: Hit) {

@@ -111,6 +111,9 @@ export class Audio {
       case 'splash': me(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', wet: 1.4 }); break;
       case 'swing': me(`swing_${P.combo % 3}`, { bus: 'sfx', db: P.wrath > 0 ? 3 : 0 }); me('cloth'); break;
       case 'dodge': me('dodge', { bus: 'sfx' }); break;
+      case 'dash': me('dodge', { bus: 'sfx', rate: 1.35 }); me('leap', { db: 2, rate: 1.25 }); break;
+      // The world drops away, and one low bell of the level's own key: he is still there.
+      case 'last': mix.stun(0.9); me('checkpoint', { bus: 'sfx', rate: this.key * 0.5, db: 3, wet: 2 }); me('heart', { bus: 'sfx', db: 4 }); break;
       case 'hit': { const o = s.enemies.find(x => x.id === e.target); at(e.heavy ? 'hit_heavy' : 'hit', { ref: 6 }); if (o?.spawn.kind === 'brute' && o.state !== 'stagger') at('clang', { ref: 6, db: -2 }); break; }
       case 'kill': at('kill', { ref: 6, db: P.state === 'move' ? -8 : 0 }); break;
       case 'doom': {

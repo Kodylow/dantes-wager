@@ -38,7 +38,7 @@ A foe whose poise breaks with under 40% of its health left kneels. A blow carrie
 
 ## The slaughter
 A foe is one of the many (`common`: one to three blows) or stands out (`common: false`: guards, kneels, has to be read). A level says which by `foes: 'common'`; a group can say otherwise.
-- **Flow.** Every blow at the many finds its man: `T.flow` says how far and how wide, `T.streak.range` adds to it. A light blow from one of them hurts and doesn't stop him. A press made too early is remembered, and a parry or a dodge always takes it back.
+- **Flow.** Every blow at the many finds its man: `T.flow` says how far and how wide, `T.streak.range` adds to it. A light blow from one of them hurts and doesn't stop him. A press made too early is remembered, and a parry or a dodge always takes it back. A cut that has landed lets a dodge or a parry in as soon as its last hit is over; a miss holds him (`docs/PRACTICE.md`).
 - **Streak.** Each death adds one and holds the count (`T.streak`). Three tiers: longer reach, a harder bite, a little life back, and those who see it start back. A blow from a great foe costs a tier.
 - **Quick kills** (`QUICK` in moves.ts). After 4, 3, 2 or 1 plain deaths, by tier, the next cut takes a man apart in under a second. Any press breaks off after it.
 - **Long finishers** (`executions/`, docs/FINISHERS.md). The last of a fight gets one, unless there was one within 45 s. Among the many they crown a streak: tier 1 or more, 10 to 14 s apart. A row says what it needs: a wall, a drop, a back, a man on the ground, a second foe. The sim moves the foe up to 0.8 m so that it fits. He can break off half a second after the man is dead. Meanwhile the many stand off at `HORDE.floor` and watch.

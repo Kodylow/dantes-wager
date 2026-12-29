@@ -58,7 +58,7 @@ export class Guardians implements Host {
   kill() { this.seated = false; this.player.move = null; this.sim.kill('blow'); }
   fling(vx: number, vy: number, vz: number) {
     const P = this.player; if (P.state === 'dead') return; this.seated = false;
-    P.climb = null; P.move = null; P.assisted = false; P.vel = { x: vx, y: vy, z: vz }; P.state = 'air'; P.t = 0; P.p.y += 0.05;
+    P.climb = null; P.move = null; P.assisted = false; P.vel = { x: vx, y: vy, z: vz }; this.sim.set('air'); P.air.ready = true; P.p.y += 0.05;
   }
   seat(p: V3, yaw: number) {
     const P = this.player; if (P.state === 'dead') return;
@@ -71,7 +71,7 @@ export class Guardians implements Host {
     const P = this.player, d = { x: -Math.sin(P.yaw), z: -Math.cos(P.yaw) }, f = this.world.face(P.p, d.x, d.z, 1); if (!f?.s.climb || P.state === 'dead') return false;
     this.seated = false; P.move = null; P.vel = v(); P.p.x += f.nx * (0.42 - f.dist); P.p.z += f.nz * (0.42 - f.dist); P.climb = { s: f.s, nx: f.nx, nz: f.nz }; P.yaw = Math.atan2(f.nx, f.nz); P.state = 'climb'; P.t = 0; return true;
   }
-  place(p: V3, yaw?: number) { const P = this.player; P.p = { ...p }; P.vel = v(); P.climb = null; if (!this.seated) { P.move = null; P.state = 'air'; P.t = 0; } if (yaw !== undefined) P.yaw = yaw; }
+  place(p: V3, yaw?: number) { const P = this.player; P.p = { ...p }; P.vel = v(); P.climb = null; if (!this.seated) { P.move = null; this.sim.set('air'); } if (yaw !== undefined) P.yaw = yaw; }
   move(s: Solid, c: V3, yaw = s.yaw) {
     const P = this.player, d = angDiff(yaw, s.yaw), cos = Math.cos(d), sin = Math.sin(d), o = { ...s.c };
     if (d === 0 && o.x === c.x && o.y === c.y && o.z === c.z) return;
