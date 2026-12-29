@@ -18,7 +18,7 @@ const go = (...p: [number, number, number, RoutePoint['mode']?][]): RoutePoint[]
 const walk = (r: RoutePoint[]) => play(new Sim(detour(r), 1), EXPERT, 1, 90);
 
 describe('malebolge', () => {
-  it('is finished on 20 of 20 seeds', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(malebolge, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 90_000);
+  it.each([1, 5, 9, 13, 17])('is finished on 20 of 20 seeds, four from %i', a => { for (let s = a; s < a + 4; s++) { const r = play(new Sim(malebolge, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 90_000);
   it('is finished by a poor fighter', () => { for (let s = 1; s <= 5; s++) { const r = play(new Sim(malebolge, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 60_000);
   it('lies only where a true way stands within a leap', () => {
     expect(LIES.length).toBeGreaterThan(8);
