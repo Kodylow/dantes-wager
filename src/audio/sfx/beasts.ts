@@ -69,7 +69,7 @@ const TABLE: Record<GuardianKind, Record<string, Beat>> = {
     'stoop-tell': B('g_inhale', { near: true, rate: 0.8 }), stoop: B('g_mill', { near: true, rate: 1.5, wet: 1.5 }), slip: B('g_scrape', { near: true, db: 4 }), lost: B('cloak', { near: true, db: 6 }), caught: B('g_wing', { near: true, rate: 0.7, db: 4 }), circle: B('g_whine', { rate: 0.4, wet: 2 }), whirlpool: B('g_slide', { near: true, rate: 0.5, wet: 1.8 }), laments: B('wail', { near: true, db: 4, wet: 2 }),
     sting: B('g_hook', { db: 4 }), turned: B('g_steel', { db: -3 }), landing: B('g_wing', { near: true, rate: 0.5, db: 5 }), setdown: B('g_step', { near: true }), away: B('g_mill', { rate: 1.8, db: 3 }),
   },
-  lucifer: { opening: B('g_unfold', { near: true, wet: 1.6 }), wind: B('g_mill', { near: true, wet: 1.6 }), turn: B('g_turn', { near: true, wet: 1.4, stun: 3 }), heave: B('hurt', { near: true, db: -6, rate: 0.8, also: B('g_scrape', { near: true, rate: 0.6 }) }), sink: B('g_scrape', { near: true, rate: 0.5, db: -4 }), turned: B('verb_on', { near: true, wet: 2, rate: 0.53 }), torn: B('knock', { near: true, db: -4 }) },
+  lucifer: { opening: B('g_unfold', { near: true, wet: 1.6 }), wind: B('g_mill', { near: true, wet: 1.6, db: -4 }), turn: B('g_turn', { near: true, wet: 1.4, stun: 3 }), heave: B('hurt', { near: true, db: -6, rate: 0.8, also: B('g_scrape', { near: true, rate: 0.6 }) }), sink: B('g_scrape', { near: true, rate: 0.5, db: -4 }), turned: B('verb_on', { near: true, wet: 2, rate: 0.53 }), torn: B('knock', { near: true, db: -4 }) },
 };
 /** Beats whose `k` says how hard they fell. */
 const WEIGHED = /^(step|hoof|wingbeat|slam|splash|gnash|hit-.*)$/;

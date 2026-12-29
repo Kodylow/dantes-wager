@@ -116,10 +116,11 @@ export class Audio {
       case 'chase': if (e.phase !== 'caught') { if (e.phase === 'escaped') me('release', { bus: 'sfx', rate: 1, wet: 1.6 }); else if (s.level.chases.find(c => c.id === e.id)?.kind === 'beast') at('roar', { ref: 14, rate: 1, wet: 1.6 }); else at('collapse', { ref: 14, rate: 0.6, wet: 1.8 }); } break;
     }
   }
+  /** Once the world has turned, Lucifer's mill is a thing heard through rock. */
   private beast(e: GuardianEvent, { mix, music }: Rack) {
     if (e.what === 'won') { if (e.kind !== 'lucifer') music.sting('guardian'); return; }
     for (let b = beatOf(e); b; b = b.also) { const gap = CROWD[b.n]; if (gap) { const now = mix.ctx.currentTime; if (now - (this.crowd.get(b.n) ?? -9) < gap) continue; this.crowd.set(b.n, now); }
-      mix.play(b.n, { p: b.near ? undefined : e.p, ref: 11, db: (b.db ?? 0) + (b.near ? 0 : 2), rate: (b.rate ?? 1) * (0.95 + Math.random() * 0.1), wet: b.wet ?? 1.1 }); if (b.stun) mix.stun(b.stun); }
+      mix.play(b.n, { p: b.near ? undefined : e.p, ref: 11, db: (b.db ?? 0) + (b.near ? 0 : 2) - (e.kind === 'lucifer' && mix.air < 1 ? 14 : 0), rate: (b.rate ?? 1) * (0.95 + Math.random() * 0.1), wet: b.wet ?? 1.1 }); if (b.stun) mix.stun(b.stun); }
   }
   private under(s: Sim) { const { p, surface: f, on } = s.player; if (f) return f === 'mire' ? 'mud' : f === 'river' ? 'water' : 'ice'; return on ? surfaceOf(on.skin, this.id) : surfaceOf(s.world.ground(p.x, p.z, p.y + 0.1)?.s.skin, this.id); }
   private at(s: Sim, p: V3): Enemy | undefined { let b: Enemy | undefined, bd = 1; for (const e of s.enemies) { const d = Math.hypot(e.p.x - p.x, e.p.y - p.y, e.p.z - p.z); if (e.state === 'windup' && d < bd) { bd = d; b = e; } } return b; }

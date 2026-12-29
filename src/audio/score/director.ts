@@ -12,7 +12,7 @@ const STORY: Record<string, Passage[]> = {
   // Seven walls, and each adds a voice. Then the summit takes them away again.
   limbo: [{ from: 'g1', floor: 0.12 }, { from: 'c2', floor: 0.2 }, { from: 'c3', floor: 0.27 }, { from: 'c4', floor: 0.34 }, { from: 'c5', floor: 0.42 }, { from: 'c6', floor: 0.52 }, { from: 'limbo.summit', floor: 0, air: 0.6 }],
   lust: [{ from: 'hush', until: 'cp-land', score: 'lull', air: 0.05 }],
-  gluttony: [{ from: 'gluttony-cerberus', until: 'throat-3', score: 'cerberus', floor: 0.7 }, { from: 'throat-2', until: 'throat-3', score: 'cerberus', floor: 0.9 }, { from: 'gluttony-wakes-no-more', until: 'trumpet', air: 0.3 }],
+  gluttony: [{ from: 'gluttony-wakes-no-more', until: 'trumpet', air: 0.3 }],
   avarice: [{ from: 'avarice-plutus', until: 'avarice-plutus-falls', score: 'plutus', floor: 0.75 }, { from: 'cp11', until: 'clash', floor: 0.7 }],
   styx: [{ from: 'aboard', until: 'strike', score: 'phlegyas', floor: 0.65 }, { from: 'styx.refused', until: 'styx.furies', score: 'siege', floor: 0.75 }, { from: 'styx.furies', until: 'eyes', score: 'furies', floor: 0.95 }, { from: 'eyes', air: 0.1 }],
   heresy: [{ from: 'court', until: 'heresy.farinata', air: 0.3 }, { from: 'heresy.farinata', until: 'stand', score: 'pride', floor: 0.55 }, { from: 'closing', until: 'bank', floor: 0.8 }],
