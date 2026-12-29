@@ -43,7 +43,7 @@ export const fall = () => once('fall', () => {
   const m = new MeshStandardNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.3 }), s = mx_noise_float(vec3(positionWorld.x.add(positionWorld.z).mul(1.6), positionWorld.y.mul(0.13).add(time.mul(1.3)), 3));
   m.colorNode = mix(color(0x14180f), color(0x7d8a86), smoothstep(-0.1, 0.6, s)); m.opacityNode = smoothstep(-0.45, 0.25, s).mul(0.85); return m;
 });
-export const gold = () => once('gold', () => { const m = new MeshStandardNodeMaterial({ metalness: 0.9, roughness: 0.35, color: 0xb8832a }); m.emissiveNode = color(0xc98a24).mul(smoothstep(0, 0.5, n1(2)).mul(0.9).add(0.15)); return m; });
+export const gold = () => once('gold', () => { const m = new MeshStandardNodeMaterial({ metalness: 0.9, roughness: 0.35, color: 0x5e4218 }); m.emissiveNode = color(0xc98a24).mul(smoothstep(0.1, 0.6, n1(0.35).add(n1(4).mul(0.5))).mul(0.55).add(0.03)); return m; });
 
 /** Weather lives in a box that follows the camera and wraps round it. Past the torrent the rain leans the way the current runs. */
 export const drops = (kind: 'rain' | 'hail' | 'snow') => once('w' + kind, () => {
