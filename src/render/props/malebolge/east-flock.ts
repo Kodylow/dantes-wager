@@ -1,4 +1,4 @@
-import { Group, type Object3D } from 'three/webgpu';
+import { Group, type Object3D, type SkinnedMesh, Sphere, Vector3 } from 'three/webgpu';
 import type { Tick } from '../types.ts';
 import { MALEBRANCHE as GUARD } from '../../../levels/malebolge/chase.ts';
 import { dikeTop, dikeZ, ditch, PITCH_Y } from '../../../levels/malebolge/layout.ts';
@@ -21,6 +21,12 @@ const hash = (i: number, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7) *
 
 /** The guardian's own picture, by the name his rig carries. */
 const find = (o: Object3D) => { while (o.parent) o = o.parent; return o.getObjectByName('guardian:malebranche') ?? null; };
+/** His ten are 21,000 triangles each. Those out of view are not drawn, and only the nearest few, within reach of the eye, throw a shadow. */
+const thrift = (ten: Object3D, p: { x: number; z: number }) => {
+  const all = ten.children.filter(o => (o as SkinnedMesh).isSkinnedMesh) as SkinnedMesh[], far = (m: SkinnedMesh) => Math.hypot(m.position.x - p.x, m.position.z - p.z);
+  for (const m of all) if (!m.userData.thrift) { m.userData.thrift = true; m.frustumCulled = true; m.boundingSphere = new Sphere(new Vector3(0, 1.6, 0), 4); }
+  all.sort((a, b) => far(a) - far(b)).forEach((m, i) => { m.castShadow = i < 4 && far(m) < 20; });
+};
 export function flock(): Object3D {
   const co = new Demons(Array.from({ length: N }, (_, i) => i)), root = new Group(); root.add(co.root);
   const f: Fly[] = Array.from({ length: N }, (_, i) => ({ x: BRIDGE, y: TOP - 6, z: MID, vx: 0, vy: 0, vz: 0, yaw: 0, air: 0, roll: 0, ph: i * 1.9, arm: 0, lean: 0, stride: 0 }));
@@ -49,10 +55,10 @@ export function flock(): Object3D {
   const tick: Tick = (time, dt, sim, scene) => {
     dt = Math.min(dt, 0.05);
     const cut = scene && CUES[scene.id] ? scene : null;
-    // The guardian brings his own ten to the walk, the hunt and the bank. This company plays only what is staged: under the bridge, on parade, and halted on the rim.
-    const mine = !!cut || !sim.seenScenes.has('malebolge-malacoda'), next: Phase = cut?.id === 'malebolge-rim' ? 'rim' : cut ? 'parade' : 'lurk';
-    ten ??= root.parent ? find(root) : null; if (ten) ten.visible = !mine && sim.player.p.z > -275;   // they may not leave their ditch, and drawing them two ditches on is waste
-    root.visible = mine && (!!cut || Math.abs(sim.player.p.z - MID) < 80);
+    // The guardian brings his own ten to the walk, the hunt and the bank. This company, a fifth of the weight, plays what is staged: under the bridge, on parade, and halted on the rim until he has gone on.
+    const mine = !!cut || !sim.seenScenes.has('malebolge-malacoda') || sim.seenScenes.has('malebolge-rim'), next: Phase = cut?.id === 'malebolge-rim' || !cut && sim.seenScenes.has('malebolge-rim') ? 'rim' : cut ? 'parade' : 'lurk';
+    ten ??= root.parent ? find(root) : null; if (ten) { ten.visible = !mine; if (!mine) thrift(ten, sim.player.p); }
+    root.visible = mine && (!!cut || Math.abs(sim.player.p.z - MID) < (next === 'rim' ? 62 : 80));
     if (!root.visible) { phase = null; return; }
     let jump = next !== phase; const fresh = phase === null; const was = clock; phase = next; clock = cut ? cue(cut.id, cut.shot, cut.u) : 0; if (cut && Math.abs(clock - was) > 0.6) jump = true;
     for (let i = 0; i < N; i++) {
