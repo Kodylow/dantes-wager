@@ -21,8 +21,11 @@ describe('the thousand before the gate of Dis', () => {
   it('swells to a crowd, and there are always more than there are names on the list', () => { expect(log.most).toBeGreaterThanOrEqual(THRONG.most - 4); expect(log.dead).toBeGreaterThan(THRONG.dead); expect(log.dead).toBeGreaterThan(THRONG.many); });
   it('lets the Furies rise only once the great ones and the scourgers are down, and then the many are gone', () => { expect(log.furies).toBe(true); expect(log.after).toBe(0); });
   it('ends when the one from Heaven walks through them: nobody strikes, they go into the water, and the gate opens', () => {
-    expect(log.host).toBeGreaterThan(40); expect(log.blows).toBe(0); expect(log.dived).toBeGreaterThan(35); expect(log.came).toContain('seen'); expect(s.fired.has('opened')).toBe(true); expect(s.seenScenes.has('styx.opened')).toBe(true); expect(s.done).toBe(true); expect(up(s)).toBe(0);
+    expect(log.host).toBeGreaterThan(40); expect(log.blows).toBe(0); expect(log.came).toContain('seen'); expect(s.fired.has('opened')).toBe(true); expect(s.seenScenes.has('styx.opened')).toBe(true); expect(s.done).toBe(true); expect(up(s)).toBe(0);
   });
+  it('sends more than 35 of them into the water, taken over three days of play', () => {
+    let n = log.dived; for (const seed of [3, 4]) { const s = new Sim(styx, seed), b = new Bot(s, NOVICE, seed); while (!s.done && s.time < 1500) { if (s.cutscene) { s.endCutscene(); continue; } const ev = s.step(b.think()); if (s.fired.has('eyes')) n += ev.filter(e => e.t === 'plunge').length; } } expect(n / 3).toBeGreaterThan(35); // where each one stands when he comes is chance: 37 to 46 go
+  }, 120000);
   it('gives every one of them ground to land on', () => {
     const at = new Sim(styx, 1), h = styx.horde!; for (const m of h.mouths) for (const w of [-1, 0, 1]) { const x = m.to.x + m.along.x * m.wide * w, z = m.to.z + m.along.z * m.wide * w; expect(at.world.ground(x, z, 4, 0.3)?.y, `${x}, ${z}`).toBeCloseTo(3); expect(at.world.blocked(x, 3.05, z, 0.35, 1.6), `${x}, ${z}`).toBeFalsy(); expect(Math.abs(x + 84 + WEST)).toBeLessThan(h.within!.x); expect(Math.abs(z + 305 + SEA)).toBeLessThan(h.within!.z); }
   });

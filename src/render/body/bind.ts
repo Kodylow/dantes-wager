@@ -33,7 +33,8 @@ export type Bind = Span & (
   | { do: 'leave'; of: Who }
 );
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
-export const weigh = (s: Span, t: number) => t < s.from || t > s.to + (s.out ?? 0) ? 0 : ease(s.in ? (t - s.from) / s.in : 1) * (1 - (s.out ? ease((t - s.to) / s.out) : 0));
+/** What a hold takes to close and to let go when it does not say: nothing jumps. One that is there from the start closes while the two come together. */ const CLOSE = 0.06, MEET = 0.18; /** A whole body taken up, or put down. */ const BEAR = 0.14;
+export const weigh = (s: Span, t: number) => { const i = s.in ?? (s.from <= 0.02 ? MEET : 'do' in s && (s.do === 'ride' || s.do === 'hang') ? BEAR : CLOSE), o = s.out ?? CLOSE; return t < s.from || t > s.to + o ? 0 : ease(i ? (t - s.from) / i : 1) * (1 - (o ? ease((t - s.to) / o) : 0)); };
 /** A point of a path. Never overshoots a key. */
 export function along(k: Track, t: number, out: number[]): number[] {
   const n = k.length - 1; let i = 0; while (i < n - 1 && t > k[i + 1][0]) i++; const a = k[i], b = k[Math.min(n, i + 1)], h = b[0] - a[0] || 1, u = clamp((t - a[0]) / h), u2 = u * u, u3 = u2 * u;
@@ -56,7 +57,7 @@ export class Doll {
 /** The sword of each as it is now: grip and way. */
 interface Steel { p: Vector3; d: Vector3; q: Quaternion; led: boolean }
 export class Binder {
-  hero: Doll; foe: Doll; foe2: Doll | null; private all: Who[]; private kept = new Map<Bind, Kept>(); /** Lays hold of a piece of a body. */ keep: ((who: Who, part: Lost, k: Kept) => boolean) | null = null; private stage = { p: new Vector3(), q: new Quaternion() }; private steel: Record<Who, Steel>; private was = new Map<Bind, Quaternion>(); private left = new Set<Who>(); private open = new Map<Object3D, Quaternion>();
+  hero: Doll; foe: Doll; foe2: Doll | null; private all: Who[]; private kept = new Map<Bind, Kept>(); /** Lays hold of a piece of a body. */ keep: ((who: Who, part: Lost, k: Kept) => boolean) | null = null; readonly stage = { p: new Vector3(), q: new Quaternion() }; private steel: Record<Who, Steel>; private was = new Map<Bind, Quaternion>(); private left = new Set<Who>(); private open = new Map<Object3D, Quaternion>();
   /** By how many metres anything missed what it was to reach, by its place in the list: what the keys have to put right. */ miss: number[] = [];
   constructor(hero: Object3D, foe: Object3D, at: { x: number; y: number; z: number }, yaw: number, foe2: Object3D | null = null) { this.hero = new Doll(hero); this.foe = new Doll(foe); this.foe2 = foe2 && new Doll(foe2); this.all = foe2 ? ['hero', 'foe', 'foe2'] : ['hero', 'foe']; this.stage.p.set(at.x, at.y, at.z); this.stage.q.setFromAxisAngle(v1.set(0, 1, 0), yaw); const s = (): Steel => ({ p: new Vector3(), d: new Vector3(0, 0, -1), q: new Quaternion(), led: false }); this.steel = { hero: s(), foe: s(), foe2: s() }; }
   doll(w: Who) { return w === 'hero' ? this.hero : w === 'foe' ? this.foe : this.foe2 ?? this.foe; }

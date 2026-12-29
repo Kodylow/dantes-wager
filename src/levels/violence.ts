@@ -6,7 +6,7 @@ import type { Mood, Mover, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import type { Mouth, Prop, PropKind } from '../sim/horde/horde.ts';
-import { BANK, FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
+import { BANK, CENTAURS, FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
 import { HERE, stands } from './springs.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
@@ -15,8 +15,8 @@ const k = new Kit();
 /** What each solid is made of, for the dressing. */
 export const MATTER = new Map<string, string>();
 const FOOT: Record<string, string> = { masonry: 'masonry', margin: 'masonry', marble: 'marble', earth: 'earth', loam: 'earth', sand: 'sand', trunk: 'bark', thicket: 'bark', hedge: 'bark' };
-type Extra = { climb?: boolean; yaw?: number };
-const rock = (m: string, x: number, top: number, z: number, w: number, d: number, h: number, o: Extra = {}) => { const s = k.slab(x, top, z, w, d, h, { ...o, skin: FOOT[m] ?? 'rock' }); s.hidden = true; MATTER.set(s.id, m); return s; };
+type Extra = { climb?: boolean; yaw?: number; round?: boolean };
+const rock = (m: string, x: number, top: number, z: number, w: number, d: number, h: number, o: Extra = {}) => { const s = k.slab(x, top, z, w, d, h, { climb: o.climb, yaw: o.yaw, skin: FOOT[m] ?? 'rock' }); s.hidden = true; if (o.round) s.round = true; MATTER.set(s.id, m); return s; };
 
 // --- I. The ruin (12.1-45) ---------------------------------------------------
 rock('rock', 0, 0, 0, 14, 16, 22);
@@ -51,9 +51,11 @@ export const SLIDE = { end: z };
 rock('earth', 0, Y.bank, (z + 3 - 200) / 2, 64, Math.abs(z + 3 + 200), 24);
 rock('rock', 20, Y.bank + 2.4, -183, 14, 7, 5); rock('rock', -26, Y.bank + 2, -181, 9, 8, 4); rock('rock', 6, Y.bank + 1.1, -186, 5, 1, 2);
 k.go('run', -2, Y.bank, -181); k.wait(0, Y.bank, -185, 'bankClear', 12); k.go('interact', P.chiron.x + 2.5, Y.bank, P.chiron.z);
+// A horse and a man's breast above it: nobody runs or falls through them.
+CENTAURS.forEach((c, i) => { k.slab(c.x, c.y + 1.9, c.z, 1.1, 2.6, 1.9, { id: `centaur${i}`, yaw: c.yaw, skin: 'none', hidden: true }); });
 rock('void', 0, -64, -246, 140, 92, 2);                                                      // the bed: far enough down that the blood keeps what it takes
-KINGS.forEach(([x, kz, r, top], i) => { rock('king', x, top, kz, r * 2, r * 2, top + 64, { climb: i === 2 }); if (i < 3) k.go(i === 2 ? 'climb' : 'run', x, top, kz); if (i !== 2) return;
-  rock('king', -1.5, -41.8, -235.5, 7, 5, 22); k.go('run', -1.5, -41.8, -235.5);             // the drowned king's shoulder
+KINGS.forEach(([x, kz, r, top], i) => { rock('king', x, top, kz, r * 2, r * 2, top + 64, { climb: i === 2, round: true }); if (i < 3) k.go(i === 2 ? 'climb' : 'run', x, top, kz); if (i !== 2) return;
+  rock('king', -1.5, -41.8, -235.5, 7, 5, 22, { round: true }); k.go('run', -1.5, -41.8, -235.5);             // the drowned king's shoulder
   rock('masonry', 4, -46, -251.5, 28, 25, 18); rock('masonry', -4, -42.4, -249, 3, 5, 5, { climb: true }); rock('masonry', 11, -43, -254, 5, 3, 4, { climb: true }); rock('masonry', 4, -45, -258, 5, 0.8, 1.4);
   k.go('fight', 4, -46, -251); k.go('climb', -4, -42.4, -249); });
 // While they fight on the bank the blood heaves over the nearest crown, so that nobody leaves by the river.
@@ -150,7 +152,7 @@ export default level(k, {
   springs: HERE.violence,
   id: 'violence', rivals: NOW_AND_THEN, title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
-  turners: true, horde: { group: 'risen', start: BANK.start, most: BANK.most, grow: BANK.grow, after: 'bankWave', until: 'violence.chiron', ebb: 'bankClear', climb: true, endless: true, water: Y.blood, within: { x: 31, z: 15.8, c: { x: 0, z: -184 } },
+  turners: true, horde: { group: 'risen', start: BANK.start, most: BANK.most, grow: BANK.grow, after: 'bankWave', until: 'violence.chiron', ebb: 'bankClear', climb: true, endless: true, water: Y.blood, liquid: 'blood', within: { x: 31, z: 15.8, c: { x: 0, z: -184 } },
     // Those "who dealt in bloodshed and in pillaging" (12.105) are the great ones among them.
     beats: [{ at: BANK.first, group: 'tyrant' }, { at: BANK.second, group: 'tyrants', after: 'tyrant' }], mouths: [brink(-27.5, 2.5), brink(-6, 4), brink(5, 5), brink(17, 5)],
     things: [T('stake', -6, -194), T('stake', 9.5, -194.2), T('barricade', 0.5, -192.6, 0.1), T('barricade', -12, -186, 0.7), T('rack', -17, -179, 0.6), T('barrel', -14, -174), T('barrel', -14.8, -174.8, 1), T('cart', 4.6, -176.5, 0.5)] },

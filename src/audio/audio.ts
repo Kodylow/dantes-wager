@@ -97,7 +97,9 @@ export class Audio {
   /** Something that stood about a fight has burst. */
   /** A dead weight meets stone. Only the hardest few in a moment are heard. */
   thud(k: V3 & { speed: number }) { const q = this.k; if (!q || k.speed < 4 || q.ctx.currentTime - this.thudded < 0.07) return; this.thudded = q.ctx.currentTime; q.mix.play('knock', { p: { x: k.x, y: k.y, z: k.z }, ref: 5, rate: 0.55 + Math.random() * 0.15, db: Math.min(2, k.speed * 0.5 - 7), wet: 0.8 }); }
-  private thudded = 0;
+  private thudded = 0; private scraped = 0;
+  /** Steel on stone. */
+  scrape(r: V3 & { k: number }) { const q = this.k; if (!q || q.ctx.currentTime - this.scraped < 0.09) return; this.scraped = q.ctx.currentTime; q.mix.play('parry', { p: { x: r.x, y: r.y, z: r.z }, ref: 4, rate: 1.35 + Math.random() * 0.3, db: -15 + 7 * r.k, wet: 0.7 }); }
   smash(b: V3 & { kind: string; speed: number }) { const m = this.k?.mix; if (!m) return; const stone = b.kind === 'slab' || b.kind === 'urn', big = b.kind === 'cart' || b.kind === 'rack' || b.kind === 'slab', p = { x: b.x, y: b.y, z: b.z }; m.play(stone ? 'crumble' : 'knock', { p, ref: 7, rate: (big ? 0.8 : 1.15) * (0.92 + Math.random() * 0.16), db: Math.min(3, b.speed * 0.3 - 2), wet: 1.2 }); m.play('collapse', { p, ref: 6, rate: big ? 1.5 : 2.1, db: big ? -5 : -10 }); if (b.kind === 'rack' || b.kind === 'cage') m.play('clang', { p, ref: 6, rate: 0.8 + Math.random() * 0.3, db: -4 }); }
 
   private answer(e: SimEvent, s: Sim, { mix, beds, music, fight }: Rack) {

@@ -1,11 +1,12 @@
 import { DynamicDrawUsage, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Mesh } from 'three/webgpu';
-import { attribute, Fn, mix, positionGeometry, select, step, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, exp, float, Fn, mix, positionGeometry, select, step, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { V3 } from '../../sim/types.ts';
+import { shatterTexture } from '../fx/shatter.ts';
 import { drawn, Env, glaze, noise, ramp, strip } from '../fx/env.ts';
 
-/** scrape: parallel scores, long along `t`. crack: a struck star. stain: where a shade came apart, coals in it at first. wave: dust running outward. */
-export const MARK = { scrape: 0, crack: 1, stain: 2, wave: 3 } as const;
-const CAP = 72, STRIDE = 16;
+/** scrape: parallel scores, long along `t`. crack: a struck star. stain: where a shade came apart, coals in it at first. wave: dust running outward. score: what an edge cut, glowing at first. */
+export const MARK = { scrape: 0, crack: 1, stain: 2, wave: 3, score: 4 } as const;
+const CAP = 220, STRIDE = 16;
 /** What the fight leaves on stone, floor or wall. One pooled draw; the oldest mark goes first. */
 export class Scuffs {
   mesh: Mesh; private data = new Float32Array(CAP * STRIDE); private buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); private i = 0; private until = 0; private env: Env;
@@ -25,12 +26,13 @@ export class Scuffs {
     m.colorNode = Fn(() => {
       const p = uv().sub(0.5).mul(2).toVar(), r = p.length().toVar(), w = p.mul(size), s = f.w.toVar(), clear = E.clear(), stay = ramp(1, 0.55, u).mul(f.z), pale = mix(E.ambient, E.key, 0.45).mul(0.3).add(0.012), ink = vec3(0.012, 0.01, 0.011);
       const big = noise().sample(w.mul(0.14).add(s.mul(7))).toVar(), score = noise().sample(vec2(w.x.mul(0.05).add(s.mul(5)), w.y.mul(0.95).add(s))).toVar();
-      const line = ramp(0.6, 0.78, score.r).mul(ramp(1, 0.35, p.x.abs())).mul(ramp(1, 0.5, p.y.abs())), dust = ramp(0.55, 0.75, score.g).mul(ramp(1, 0.2, r)).mul(0.35), scrape = vec4(mix(ink, pale, 0.12).mul(line.mul(0.7)).add(pale.mul(dust)), line.mul(0.7).add(dust.mul(0.5)));
-      // Cracks run outward: narrow spokes, bent by noise, crossed by one broken ring.
-      const ang = p.y.atan(p.x).mul(0.15915).add(big.r.sub(0.5).mul(0.34).mul(r.add(0.25))).add(big.g.sub(0.5).mul(0.12)), cell = ang.mul(9).add(s.mul(11)), spoke = cell.fract().sub(0.5).abs(), len = cell.floor().mul(12.9898).add(s.mul(78)).sin().mul(43758.5).fract().mul(0.95).add(0.08), thin = ramp(r.oneMinus().mul(0.09).add(0.012), 0, spoke.mul(r.add(0.06))).mul(ramp(len, len.mul(0.55), r)), hoop = ramp(0.03, 0, r.sub(big.g.mul(0.2).add(0.3)).abs()).mul(ramp(0.6, 0.75, big.r)), pit = ramp(0.24, 0.05, r.add(big.r.sub(0.5).mul(0.3))), powder = ramp(0.85, 0.1, r.add(big.g.sub(0.5).mul(0.7))).mul(0.3), cut = thin.max(hoop.mul(0.45)).max(pit.mul(0.75)).min(1), crack = vec4(pale.mul(powder).mul(cut.oneMinus()), max2(cut.mul(0.88), powder.mul(0.55)));
+      const line = ramp(0.6, 0.78, score.r).mul(ramp(1, 0.35, p.x.abs())).mul(ramp(1, 0.5, p.y.abs())), dust = ramp(0.55, 0.75, score.g).mul(ramp(1, 0.2, r)).mul(0.35), scrape = vec4(mix(ink, pale, 0.12).mul(line.mul(0.7)).add(pale.mul(dust).mul(0.45)), line.mul(0.7).add(dust.mul(0.3)));
+      // The slabs come apart: widest where it was struck, fewer and finer outward, until only a hair of the longest is left.
+      const hurt = ramp(1, 0.1, r.add(big.r.sub(0.5).mul(0.45))).toVar(), G = texture(shatterTexture(), w.div(2.6).add(s.mul(3))).toVar(), wide = ramp(hurt.mul(0.17).add(0.001), hurt.mul(0.04), G.x.add(ramp(0.3, 0.05, hurt))), split = ramp(hurt.sub(0.5).max(0).mul(0.5).add(0.001), 0, G.y.add(ramp(0.65, 0.5, hurt))), cut = wide.max(split.mul(0.8)), powder = ramp(0.3, 0.95, hurt).mul(ramp(0.35, 0.7, big.g)).mul(0.16), crack = vec4(pale.mul(powder).mul(cut.oneMinus()), max2(cut.mul(0.86), powder.mul(0.5)));
       const blot = ramp(0.1, 0.55, r.oneMinus().add(big.r.sub(0.5).mul(1.1))), coal = ramp(0.8, 1, big.b).mul(blot).mul(ramp(1.8, 0.1, secs)), stain = vec4(ink.mul(blot).add(vec3(1.3, 0.34, 0.07).mul(coal)), blot.mul(0.62));
       const run = u.oneMinus().pow(3).oneMinus(), front = r.sub(run.mul(0.92)).toVar(), roll = ramp(-0.42, 0, front).mul(ramp(0.06, 0, front)).mul(big.r.mul(0.9).add(0.25)).mul(u.oneMinus().pow(1.5)), wave = vec4(pale.mul(1.15).mul(roll), roll.mul(0.75)).mul(f.z);
-      const k = f.x; return select(k.lessThan(0.5), scrape.mul(stay), select(k.lessThan(1.5), crack.mul(stay), select(k.lessThan(2.5), stain.mul(stay).mul(ramp(0, 0.3, secs)), wave))).mul(clear);
+      const lip = p.y.abs().add(big.r.sub(0.5).mul(0.3)), groove = ramp(0.42, 0.12, lip), /* Stone dust gives back light and has none of its own: under a strong key in a dark place it would glow. */ grit = pale.mul(2.2).mul(float(0.045).div(pale.mul(2.2).dot(vec3(0.3, 0.59, 0.11))).min(1)), chalk = ramp(0.95, 0.4, lip).mul(ramp(0.3, 0.6, score.g)), hot = exp(secs.mul(-3.2)), gash = vec4(ink.mul(groove).add(grit.mul(chalk).mul(groove.oneMinus())).add(vec3(3.2, 1.05, 0.22).mul(groove).mul(hot)), groove.max(chalk.mul(0.75)));
+      const k = f.x; return select(k.lessThan(0.5), scrape.mul(stay), select(k.lessThan(1.5), crack.mul(stay), select(k.lessThan(2.5), stain.mul(stay).mul(ramp(0, 0.3, secs)), select(k.lessThan(3.5), wave, gash.mul(stay))))).mul(clear);
     })();
     return m;
   }

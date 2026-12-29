@@ -1,3 +1,4 @@
+import { carried, winning } from './descent.ts';
 import type { Chase, Cold, EnemyKind, EnemySpawn, Gravity, View, Hazard, Level, Mood, Mover, Prop, RoutePoint, RouteMode, Siege, Solid, Stream, Surface, V3, Zone } from '../sim/types.ts';
 import { v, yawOf } from '../sim/math.ts';
 
@@ -89,7 +90,7 @@ type Lists = 'solids' | 'props' | 'route' | 'winds' | 'leaps' | 'strikes' | 'ene
 export function level(k: Kit, l: Omit<Level, Lists | 'ire' | 'killY'> & Partial<Level>): Level {
   const and = <T>(a: T[], b?: T[]) => b ? [...a, ...b] : a;
   return {
-    winds: [], leaps: [], strikes: [], triggers: [], ire: true, killY: -40, ...l, solids: k.solids, props: k.props, route: k.route,
+    winds: [], leaps: [], strikes: [], ire: true, killY: -40, gifts: carried(l.id), ...l, triggers: and(l.triggers ?? [], winning(l.id)), solids: k.solids, props: k.props, route: k.route,
     enemies: and(k.enemies, l.enemies), movers: and(k.movers, l.movers), hazards: and(k.hazards, l.hazards), surfaces: and(k.surfaces, l.surfaces), colds: and(k.colds, l.colds), sieges: and(k.sieges, l.sieges), chases: and(k.chases, l.chases), views: and(k.views, l.views), gravities: and(k.gravities, l.gravities), streams: and(k.streams, l.streams),
   };
 }

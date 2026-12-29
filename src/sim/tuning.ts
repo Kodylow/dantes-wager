@@ -48,6 +48,7 @@ export const T = {
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14,
   /** How far down a foe on the hunt will step. */
   stepDown: 1.3,
+  /** Metres a second at which a rolling weight sheds a man it is pushing off its side. */ shoulder: 4, /** Metres of foot in front of the ankle: how far from a brink a foe stops that is shoved toward it. */ foot: 0.12,
   /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
   vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
@@ -100,6 +101,10 @@ export const T = {
   shield: { reach: 2.1, secs: 8, dmg: 40, bowl: 1 },
   /** The open hand: how far, how wide (cosine), and seconds before it can be done again. */
   rebuke: { far: 7.5, cone: 0.55, rest: 4, dmg: 10, push: 6.5, lift: 5.5 },
+  /** What he sends from him. `guard`: seconds the guard must have been held, so that no riposte is ever taken for a throw. `cone`: cosine of how far off his look he may mean. `high`: where it leaves the hand. The chain's reach is eleven, as many metres as the ninth ditch has miles across (30.86); the spear's twice that, as the eighth has round (29.9). */
+  far: { guard: 0.12, high: 1.35, cone: 0.86, follow: 48, hand: 1.6, spear: { v: 34, back: 38, far: 22, dip: 17, fall: 1.6, r: 0.34, dmg: 40, home: 26, poise: 38, heal: 3, leash: 34 }, chain: { v: 44, far: 11, r: 0.42, dmg: 9, poise: 40, hold: 0.55, gather: 0.35, /** How near one blow of it comes to setting a man alight. */ fire: 0.5 } },
+  /** The measure of his blows. `hold`: seconds a line waits for its rhyme. `r`: how far each of the three triangles reaches; `whole`: the circle about them. `dmg`, `end`: for each different sound in it. */
+  canto: { hold: 4, r: [3, 4, 5], whole: 9, dmg: 6, end: 9, poise: 14, heal: 9 },
   arrow: { speed: 21, r: 0.45, life: 2.5, returned: 40 },
   hound: { hold: 4.6, leap: 12.5, dur: 0.42, low: 0.8 },
   mire: { slow: 0.5, sink: 4, free: 0.9, held: 0.35 },

@@ -22,7 +22,7 @@ k.enemy('e1', 'cherub', 0, 0, -6, 'cherub', { dormant: true });
 export default level(k, {
   id: 'proving', place: 'arena', title: 'The Proving Ground', canto: '', spawn: at(0, 0, 10), yaw: 0, ire: true, turners: true,
   mood: { sky: 0x0b0e16, fog: 0x1a1c26, fogDensity: 0.016, key: 0xb9cdf0, keyDir: at(0.78, 0.62, -0.12), ambient: 0x39415a, accent: 0xff5a1f, weather: 'ash', sun: 3 },
-  gifts: { powers: ['lucia', 'hand', 'bulwark', 'fire'], weapons: ['blade', 'cord', 'spear'], grace: 60 },
+  gifts: { powers: ['lucia', 'hand', 'bulwark', 'fire'], weapons: ['blade', 'spear', 'chain'], forms: { blade: 3, spear: 3, chain: 3 }, grace: 60 },
   springs: [
     ...BOWLS.map(([x, y, z], i) => ({ id: `bowl${i}`, kind: 'fire' as const, p: at(x, y - 0.3, z) })),
     { id: 'pool', kind: 'water', zone: zone(POOL.x, POOL.y / 2, POOL.z, POOL.w, POOL.y, POOL.d), full: 6 },

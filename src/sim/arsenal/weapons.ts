@@ -4,13 +4,18 @@ import type { Hit, React, Way } from '../combat/moves.ts';
 const hit = (from: number, to: number, way: Way, dmg: number, poise: number, react: React, push: number, stop: number, reach: number, arc: number): Hit => ({ from, to, way, dmg, poise, react, reach, arc, push, stop });
 /** Moves of the other weapons. Same type and same rules as the first blade's, so every cancel, chain and finisher still holds. A blow with `push` below 0 draws its foe in. */
 export const ARMS = {
-  /** Long, light and wide: it holds a circle open and kills nobody. */
-  lash1: { dur: 0.74, hits: [hit(0.24, 0.32, 'left', 8, 10, 'flinch', 0, 3, 4.6, 0.9)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.4, heavy: 0.4, guard: 0.26, then: { light: 'lash2', heavy: 'haul' } },
-  lash2: { dur: 0.8, hits: [hit(0.24, 0.34, 'right', 9, 12, 'flinch', 0, 3, 4.6, 1.1)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.42, heavy: 0.42, guard: 0.28, then: { light: 'light3', heavy: 'sling' } },
-  /** Round one foe, and home. It arrives open, at arm's length, wherever it stood. */
-  haul: { dur: 1.05, hits: [hit(0.34, 0.44, 'thrust', 10, 40, 'stagger', -5.2, 8, 6.8, 0.28)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.62, heavy: 0.66, guard: 0.56, then: { light: 'light1', heavy: 'rise' } },
-  /** Cut, cut, heavy: takes the legs from all round. */
-  sling: { dur: 1.15, hits: [hit(0.36, 0.56, 'round', 14, 46, 'down', 0.6, 7, 4.4, Math.PI)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.78, heavy: 0.78, guard: 0.68 },
+  /** The chain, the weapon of the circle. Wide and slow to kill: it holds a ring open. Two half circles and a whole one. */
+  ring1: { dur: 0.76, hits: [hit(0.24, 0.34, 'left', 11, 12, 'flinch', 0.4, 3, 4.4, 1.4)], go: { from: 0, to: 0.12, m: 0.2 }, warp: 0.6, light: 0.42, heavy: 0.42, guard: 0.28, then: { light: 'ring2', heavy: 'noose' } },
+  ring2: { dur: 0.8, hits: [hit(0.24, 0.34, 'right', 12, 12, 'flinch', 0.4, 3, 4.4, 1.4)], go: { from: 0, to: 0.12, m: 0.2 }, warp: 0.6, light: 0.42, heavy: 0.42, guard: 0.28, then: { light: 'ring3', heavy: 'mill' } },
+  ring3: { dur: 1.05, hits: [hit(0.34, 0.5, 'round', 18, 30, 'stagger', 1.4, 6, 4.6, Math.PI)], go: { from: 0.1, to: 0.3, m: 0.3 }, warp: 0.4, light: 0.7, heavy: 0.7, guard: 0.58, then: { light: 'ring1', heavy: 'mill' } },
+  /** Straight down, at the end of its length: it breaks a guard. */
+  peel: { dur: 1.1, hits: [hit(0.42, 0.5, 'down', 32, 48, 'stagger', 0.8, 9, 5.2, 0.34)], go: { from: 0.1, to: 0.3, m: 0.4 }, warp: 0.6, light: 0.7, heavy: 0.74, guard: 0.6, then: { light: 'ring2', heavy: 'noose' } },
+  /** Round everyone before him, and home. They arrive open, at arm's length, wherever they stood. */
+  noose: { dur: 1.05, hits: [hit(0.34, 0.44, 'thrust', 10, 40, 'stagger', -6.2, 8, 7.2, 0.62)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.62, heavy: 0.66, guard: 0.56, then: { light: 'ring3', heavy: 'mill' } },
+  /** Three circles, each wider than the last. */
+  mill: { dur: 1.75, hits: [hit(0.34, 0.48, 'round', 14, 24, 'flinch', 0.3, 3, 2.8, Math.PI), hit(0.66, 0.8, 'round', 16, 28, 'stagger', 0.6, 4, 4.4, Math.PI), hit(0.98, 1.14, 'round', 22, 46, 'down', 3, 8, 6, Math.PI)], go: { from: 0.1, to: 1, m: 0.6 }, warp: 0.4, light: 1.34, heavy: 1.36, guard: 1.2, armour: { from: 0.3, to: 1.14 } },
+  /** At a distance: it goes out, and somebody comes back with it. */
+  hook: { dur: 0.95, hits: [hit(0.24, 0.27, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.56, heavy: 0.6, guard: 0.46, lets: true, then: { light: 'ring3', heavy: 'mill' } },
 
   /** Thrusts: narrow, far, and each keeps its distance. */
   pierce1: { dur: 0.7, hits: [hit(0.2, 0.27, 'thrust', 14, 12, 'flinch', 0.7, 5, 3.4, 0.32)], go: { from: 0.05, to: 0.2, m: 0.7 }, warp: 1.6, light: 0.38, heavy: 0.38, guard: 0.28, then: { light: 'pierce2', heavy: 'haft' } },
@@ -19,22 +24,27 @@ export const ARMS = {
   pelian: { dur: 1.15, hits: [hit(0.46, 0.56, 'thrust', 36, 40, 'stagger', 1.8, 11, 4.2, 0.3)], go: { from: 0.28, to: 0.5, m: 1.8 }, warp: 2.4, light: 0.78, heavy: 0.8, guard: 0.68, wound: 28 },
   /** Thrust, heavy: the butt, for those who have got inside the point. */
   haft: { dur: 0.86, hits: [hit(0.24, 0.34, 'round', 12, 36, 'stagger', 2.4, 7, 2.4, 1.7)], go: { from: 0.1, to: 0.26, m: 0.2 }, warp: 0.6, light: 0.54, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
+  /** Thrown, along the line that meets the most of them. */
+  hurl: { dur: 0.8, hits: [hit(0.28, 0.31, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0.1, to: 0.3, m: 0.5 }, warp: 0, light: 0.46, heavy: 0.46, guard: 0.4, lets: true, wound: 28 },
+  /** Called home: an open hand. What it wounded on the way out it can heal on the way back. */
+  recall: { dur: 0.55, hits: [hit(0.12, 0.15, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.24, heavy: 0.24, guard: 0.2, lets: true, wound: 28 },
 } as const satisfies Record<string, Omit<ArmsMove, 'then'> & { then?: { light?: string; heavy?: string } }>;
 export type ArmsMoveId = keyof typeof ARMS;
 
+/** Three, for the three parts of Hell and the three words over its gate (3.5-6), and each is a figure of geometry: the triangle, the line, the circle. */
 export const WEAPONS: Record<WeaponId, Weapon> = {
   blade: {
-    id: 'blade', name: 'The blade', moves: {},
-    source: { ref: '2.132', line: 'That I began, like an intrepid person:', ours: 'All of it: in the poem Dante goes down unarmed.' }, asks: 'Which ending does this chain need?', from: 'wood',
-  },
-  cord: {
-    id: 'cord', name: 'The cord', moves: { light: 'lash1', heavy: 'haul', turn: 'lash2' },
-    source: { ref: '16.106', line: 'I had a cord around about me girt,', ours: 'That it is fought with. He says only that he once meant to take the panther with it, and at the abyss he must give it up.' },
-    asks: 'Which of them do you want beside you?', from: 'wood', until: 'violence',
+    id: 'blade', name: 'The sword', moves: { swap: 'turn' },
+    source: { ref: '2.4', line: 'Made myself ready to sustain the war,', ours: 'All of it: in the poem Dante goes down unarmed, though he says he has seen horsemen move camp and begin the storming (22.1).' }, asks: 'Which ending does this chain need?', from: 'wood',
   },
   spear: {
-    id: 'spear', name: 'The spear of Achilles', moves: { light: 'pierce1', heavy: 'pelian', dash: 'pelian', turn: 'haft' },
-    source: { ref: '31.4', line: 'Thus do I hear that once Achilles’ spear,', ours: 'That Chiron, who reared Achilles (12.71), hands it to Dante. In the poem it is a likeness for Virgil’s tongue, which wounds and then heals.' },
-    asks: 'You have opened a wound. Go back to that foe and be healed, or wound another?', from: 'violence',
+    id: 'spear', name: 'The spear of Achilles', moves: { light: 'pierce1', heavy: 'pelian', dash: 'pelian', turn: 'haft', swap: 'haft' },
+    source: { ref: '31.4', line: 'Thus do I hear that once Achilles’ spear,', ours: 'That Dante wins it, where he sees Achilles among the lustful (5.65). In the poem it is a likeness for Virgil’s tongue, which wounds and then heals.' },
+    asks: 'You have opened a wound. Go back to that foe and be healed, or wound another?', from: 'lust',
+  },
+  chain: {
+    id: 'chain', name: 'The chain of the gate', moves: { light: 'ring1', heavy: 'peel', turn: 'ring2', dash: 'ring3', swap: 'ring3' },
+    source: { ref: '9.99', line: 'For that still bears his chin and gullet peeled.”', ours: 'That it lies broken at the gate of Dis and that Dante takes it up. The one sent from Heaven says only that Cerberus was dragged, and still bears the marks.' },
+    asks: 'Which of them do you want beside you?', from: 'styx',
   },
 };

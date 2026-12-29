@@ -11,6 +11,7 @@ import { Sense } from './fx/sense.ts';
 import { Weather } from './fx/weather.ts';
 import { Fight } from './fight/index.ts';
 import type { Matter } from './fight/hand.ts';
+import type { Knock } from './horde/limp.ts';
 import { Sky } from './sky.ts';
 import { Elements } from './elements/index.ts';
 import { Flames } from './cine/flames.ts';
@@ -51,7 +52,7 @@ export class Fx {
       case 'grab': { const f = fwd(P.yaw); this.grit(p.x + f.x * 0.45, p.y + 1.6, p.z + f.z * 0.45); break; }
       case 'dive': this.puffs(p, 8, 2, 0.6, 0.35); break;
       case 'splash': this.splash(p); break;
-      case 'plunge': this.splash({ x: p.x, y: this.sim.level.horde?.water ?? 0, z: p.z }); break;
+      case 'plunge': if (this.sim.level.horde?.liquid !== 'blood') /* there the many do it themselves: horde/gore.ts */ this.splash({ x: p.x, y: this.sim.level.horde?.water ?? 0, z: p.z }); break;
       case 'death': this.burst(p, 0.9, 22, INK, 2.4, 1.1, 1.8); this.motes(p, 26, this.fire, 1.6); break;
       case 'respawn': this.motes(p, 24, GRACE, 1.4); break;
       case 'wrath': this.flare(p.x, p.y + 1.1, p.z, KIND.flare, 2.6, 0.22, this.fire, 1.2); this.sparks(p.x, p.y + 1, p.z, 46, 8, this.fire, 0.8); this.kindle(p, 26); this.puffs(p, 14, 5, 0.9, 0.4); break;
@@ -67,6 +68,10 @@ export class Fx {
 
   /** A thing of wood, clay or stone has burst: its dust, and splinters too small to be worked out. */
   smash(b: { x: number; y: number; z: number; kind: string; speed: number }) { const k = Math.min(1, b.speed / 12), stone = b.kind === 'slab' || b.kind === 'urn'; this.puffs(b, Math.round((stone ? 16 : 9) * (0.5 + k)), 2 + 3 * k, stone ? 1.5 : 1, stone ? 0.6 : 0.42); if (stone) this.chips(b, 14, 3 + 4 * k); }
+
+  /** The dead and the wreckage: how they struck the floor and where they slid. */
+  fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { this.fight.fell(knocks, drags); }
+  /** Where steel met stone in this frame. */ get rang() { return this.fight.touch.rang; }
 
   update(sim: Sim, dt: number, real = dt) {
     const E = this.env, P = sim.player; dt = Math.min(dt, 0.1); E.clock.value += dt; E.sim.value = sim.time; E.beat.value = sim.clock; E.eye.value.set(P.p.x, P.p.y + 1, P.p.z);

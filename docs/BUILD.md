@@ -64,3 +64,9 @@ Prefix every scene id with its level (`lust-francesca`): two scenes with one id 
 4. The pull request says what is weakest. "Looks good" is not evidence.
 
 No bot can say it is fun. Do not claim it.
+
+## What Kody writes down while playing
+In the preview, B stops the game and opens a small panel; the note goes to the preview page's own private store, not to this public repository. `src/notes/moment.ts` takes down the moment, `src/notes/post.ts` sends it and keeps what cannot be sent yet, `src/ui/note.ts` is the panel. Only a build with `VITE_PREVIEW` has it (or `?notes` in the address while working on it).
+- Each note is a document `notes/<time>-<id>` with `tag`, `words`, `build`, `moment` and `pictures.now` / `pictures.before` (ids of the page's assets: the moment itself, and twelve small pictures of the six seconds before it, half a second apart, oldest first). `moment.route.point` is what `tools/shot.mjs <level> --at` takes.
+- A page published without the `db` and `assets` capabilities cannot send: notes then wait in the browser.
+- `node tools/notes.mjs <preview folder>` presses the key in the real build and says whether it all arrived. The label `note` on a pull request does so on a Mac with WebGPU.

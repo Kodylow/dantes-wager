@@ -5,7 +5,7 @@ import { Geryon } from '../../sim/guardians/geryon.ts';
 import { geryonRig } from '../guardians/geryon.ts';
 import type { Sim } from '../../sim/sim.ts';
 
-import { P, RING, Y } from '../../levels/violence/places.ts';
+import { CENTAURS, P, RING, Y } from '../../levels/violence/places.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
 import { Dogs, Pack, harpyGeo, woundGeo } from './violence/beasts.ts';
 import { look, Many, paceOf, type Soul } from './violence/souls.ts';
@@ -87,8 +87,8 @@ const props: PropSet = {
   },
   /** "Centaurs in file were running, armed with arrows" (12.56). They have stopped to look at you. */
   'violence.centaurs': () => {
-    const b = Y.bank, S = 1.25, near: Soul[] = [[P.chiron.x, b, P.chiron.z - 1.5, Math.PI - 0.9, 0], [P.chiron.x - 3.2, b, P.chiron.z + 1.2, Math.PI - 1.2, 1], [P.chiron.x + 2.8, b, P.chiron.z - 4, Math.PI - 0.5, 2]].map(([x, y, z, yaw, k]) => ({ x, y, z, yaw, size: S, clip: ['centaur/beard', 'centaur/stern', 'centaur/stand'][k] })), far: Soul[] = [[22, b + 2.4, -183, Math.PI + 0.5], [-26, b + 2, -181, Math.PI - 0.7], [27, b, -194, Math.PI + 0.9]].map(([x, y, z, yaw], i) => ({ x, y, z, yaw, size: S, clip: i % 2 ? 'centaur/stern' : 'centaur/aim' }));
-    const o = new Group(), all = [new Many(near, { body: 'centaur', shadow: true }), new Many(far, { body: 'centaur' })]; o.add(...all.map(c => c.root)); o.userData.tick = ((t: number) => { for (const c of all) { c.root.visible = eye.z > -262 && eye.z < -110; c.live(t); } /* a centaur is 27,000 triangles: one throws his shadow only for who stands by him */ const by = Math.hypot(eye.x - P.chiron.x, eye.z - P.chiron.z) < 10; for (const m of all[0].root.children) m.castShadow = by; }) as Tick; return o;
+    const S = 1.25, REST = ['centaur/beard', 'centaur/stern', 'centaur/stand', 'centaur/aim', 'centaur/stern', 'centaur/aim'], DRAW = 'centaur/draw', souls = CENTAURS.map((c, i) => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, size: S, clip: REST[i]! })), near: Soul[] = souls.slice(0, 3), far: Soul[] = souls.slice(3); let shooting = false;
+    const o = new Group(), all = [new Many(near, { body: 'centaur', clips: [DRAW], shadow: true }), new Many(far, { body: 'centaur', clips: [DRAW] })]; o.add(...all.map(c => c.root)); o.userData.tick = ((t: number, _dt: number, sim: Sim, now?: unknown) => { /* They shoot at whoever lifts himself out of the blood (12.73-75), each in his own time. */ const f = !now && sim.fired.has('bankWave') && !sim.seenScenes.has('violence.chiron'); if (f !== shooting) { shooting = f; REST.forEach((clip, i) => all[i < 3 ? 0 : 1]!.move(i % 3, f ? { clip: DRAW, rate: 0.7 + (i * 0.618 % 1) * 0.3 } : { clip, rate: 1 })); } for (const c of all) { c.root.visible = eye.z > -262 && eye.z < -110; c.live(t); } /* a centaur is 27,000 triangles: one throws his shadow only for who stands by him */ const by = Math.hypot(eye.x - P.chiron.x, eye.z - P.chiron.z) < 10; for (const m of all[0].root.children) m.castShadow = by; }) as Tick; return o;
   },
   /** Nessus, breast-deep at the ford. His back is the solid the player stands on; it moves in the sim and he is drawn under it. */
   'violence.nessus': () => { const c = new Many([{ x: 0, y: 0, z: 0, size: 1.25, at: 0, clip: 'centaur/stand' }], { body: 'centaur', clips: ['centaur/stand', 'centaur/wade'] }), o = new Group(); o.add(c.root); let yaw = 0; o.userData.tick = ((t: number, dt: number, sim: Sim) => { o.visible = eye.z > -320 && eye.z < -110; const f = sim.moverOf(sim.fired.has('met') ? 'nessus2' : 'nessus'); if (!f) return; const go = Math.hypot(f.vel.x, f.vel.z); if (go > 0.3) { const want = Math.atan2(-f.vel.x, -f.vel.z), d = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)); yaw += d * Math.min(1, dt * 4); } c.move(0, { x: f.c.x, y: f.c.y + 0.7 - BACK, z: f.c.z, yaw, clip: go > 0.2 ? 'centaur/wade' : 'centaur/stand' }); c.live(t); }) as Tick; return o; },
