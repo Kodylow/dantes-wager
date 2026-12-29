@@ -1,0 +1,10 @@
+import { createServer } from 'vite'; import { createRequire } from 'node:module';
+const pw = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const srv = await createServer({ root:'/home/user/inferno', server: { port:5360, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] }), p = await b.newPage({viewport:{width:320,height:180}});
+p.on('console', m => { if (m.type()=='error') console.log(m.text().slice(0,800)); }); p.on('pageerror', e => console.log(String(e)));
+await p.goto(`${srv.resolvedUrls.local[0]}src/render/elements/preview/index.html?test&gl&coarse`); await p.waitForFunction(() => window.__p);
+console.log(await p.evaluate(async()=>{ const P=window.__p; window.NP=1; await P.run(1.5); const f=P.blaze.fluid,g=f.g; const out=[]; 
+ for(const [n,t] of [['vel',f.vel],['gas',f.gas],['prs',f.prs]]){ const a=await P.r.readRenderTargetPixelsAsync(t.a,0,0,t.w,t.h); const H=h=>{const s=h&0x8000?-1:1,e=(h>>10)&31,m=h&1023;return e?s*2**(e-15)*(1+m/1024):s*2**-14*m/1024}; const w=a.length/4/t.h;
+ for(let j=0;j<g.y;j+=5){const c=j%g.cols,r=Math.floor(j/g.cols),x=c*g.x+g.x/2,y=r*g.z+g.z/2; const y2=t.h-1-y; out.push(n+' '+j+' '+[0,1,2].map(k=>H(a[(y*w+x)*4+k]).toFixed(2)).join(' ')+'  | '+[0,1,2].map(k=>H(a[(y2*w+x)*4+k]).toFixed(2)).join(' '))}} return out.join('\n'); }));
+await b.close(); await srv.close();
