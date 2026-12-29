@@ -1,7 +1,125 @@
-:root{--ink:#e9dcc5;--blood:#a3261c;--ember:#ff8a3c}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0709;color:var(--ink);font-family:"Cormorant Garamond","EB Garamond",Garamond,Georgia,serif;overflow:hidden}
-#view{position:fixed;inset:0;width:100%;height:100%;display:block}#ui{position:fixed;inset:0;pointer-events:none}#ui button{pointer-events:auto;font:inherit;color:inherit;background:#1a0f10cc;border:1px solid #e9dcc555;padding:.6em 1.2em;font-size:20px;cursor:pointer}#ui button:hover,#ui button:focus-visible{border-color:var(--ember);outline:none}
-.hp,.ire{position:absolute;left:32px;height:6px;width:240px;background:#0008}.hp{bottom:44px}.ire{bottom:32px}.hp::after,.ire::after{content:"";display:block;height:100%;width:var(--v);background:var(--blood)}.ire::after{background:#8d7a63}.ire[data-band=righteous]::after{background:#f2c14e}.ire[data-band=wrath]::after{background:#ff2a00;width:100%}.ire[data-band=sullen]::after{background:#4a6b7a}
-.obj{position:absolute;top:28px;left:32px;font-size:20px}.hint{position:absolute;top:18%;width:100%;text-align:center;font-size:22px;transition:opacity .6s}.prompt{position:absolute;bottom:22%;width:100%;text-align:center;font-size:22px}
-.sub{position:absolute;bottom:3.2vh;width:100%;text-align:center;font-size:26px;line-height:1.3;text-shadow:0 1px 4px #000}.sub .who{font-size:16px;letter-spacing:.12em;opacity:.75}.sub .txt{white-space:pre-line;max-width:46ch;margin:auto}.sub .ref{font-size:14px;opacity:.6}
-.bars::before,.bars::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;transition:height .5s}.bars::before{top:0}.bars::after{bottom:0}.scene .bars::before{height:9vh}.scene .bars::after{height:20vh}.scene :is(.hp,.ire,.obj,.prompt,.hint){visibility:hidden}
-.pick{position:absolute;top:40%;width:100%;display:flex;flex-direction:column;gap:12px;align-items:center;font-size:26px}.menu{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#0b0709aa}.menu h1{font-size:84px;font-weight:400;margin:0;letter-spacing:.04em}
+/* Inferno: the page around the picture. Bone ink on black, one ember, engraved rules. System serifs only. */
+:root {
+  --ink: #f0e4cd; --dim: #c2b296; --blood: #c4392b; --ember: #ff9a4d; --gold: #f3c969; --night: #0a0607;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, "Book Antiqua", "Hoefler Text", Georgia, "Noto Serif", serif;
+  --edge: max(clamp(16px, 2.6vw, 40px), env(safe-area-inset-left)); --foot: max(clamp(16px, 3.4vh, 36px), env(safe-area-inset-bottom)); --sub: 25px;
+  --dark: 0 0 2px #000, 0 1px 3px #000, 0 0 14px #000c, 0 0 30px #0009;
+}
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink); font-family: var(--serif); font-variant-numeric: oldstyle-nums; font-kerning: normal; overflow: hidden }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none }
+#ui { position: fixed; inset: 0; pointer-events: none; line-height: 1.35 }
+#ui[data-text=s] { --sub: 20px } #ui[data-text=l] { --sub: 32px } #ui[data-text=xl] { --sub: 40px }
+#ui p, #ui h1, #ui h2 { margin: 0; font-weight: 400 }
+#ui button, #ui input { font: inherit; color: inherit; pointer-events: auto } #ui button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left }
+#ui .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+#ui kbd { display: inline-block; min-width: 1.75em; padding: .1em .5em .16em; margin: 0 .3em; font: inherit; font-size: .84em; text-align: center; color: var(--ink); background: #140c0be6; border: 1px solid #f0e4cd99; border-radius: 3px; box-shadow: inset 0 -2px 0 #f0e4cd33; text-shadow: none }
+#ui kbd:empty { display: none }
+.mark svg { display: block; width: .62em; height: .62em; color: var(--ember) }
+.rule { color: #c9ae80 } .rule svg { display: block; width: min(340px, 70%); margin: auto }
+
+/* --- while playing ------------------------------------------------------- */
+#ui > :is(.status, .obj, .hint, .prompt, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
+#ui > :is(.status, .obj, .hint, .prompt, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
+#ui > .card.on { transition-duration: 1.4s }
+#ui.covered > :not(.menu, .curtain) { visibility: hidden }
+#ui.scene > :is(.status, .obj, .prompt, .hint, .cues, .card, .saved) { visibility: hidden }
+
+.status { position: absolute; left: var(--edge); bottom: var(--foot); width: 236px }
+.ire { position: relative; width: 128px; margin: 0 0 6px 6px } .plain .ire { display: none }
+.flame svg { display: block; width: 128px; overflow: visible; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 12px #000a) }
+.ire { --g0: #6b2d17; --g1: #a8602f; --g2: #d9a56a; --cut: #2a120a; --heart: #f1cf9a; --bridle: #c9b793 }
+.ire[data-band=sullen] { --g0: #26323a; --g1: #47606c; --g2: #7f99a4; --cut: #0f171b; --heart: #9fb6be; --bridle: #9c9483 }
+.ire[data-band=righteous] { --g0: #b4551b; --g1: #eda43a; --g2: #ffe9ad; --cut: #7a3a10; --heart: #fffbe8; --bridle: #ffdf94 }
+.ire[data-band=wrath] { --g0: #6d0a06; --g1: #e02c12; --g2: #ff7a35; --cut: #3c0503; --heart: #ffd3a0; --bridle: #b98a70 }
+.flame .g0 { stop-color: var(--g0) } .flame .g1 { stop-color: var(--g1) } .flame .g2 { stop-color: var(--g2) } .flame stop { transition: stop-color .5s }
+.fire { fill: url(#fg) } .fire.a { opacity: .72 } .heart { fill: var(--heart); opacity: .9 } .cut { fill: none; stroke: var(--cut); stroke-width: 1.1; opacity: .75 }
+.half { transition: transform .5s cubic-bezier(.2, 1.5, .4, 1), opacity .5s; transform-origin: 80px 172px } .half path, .half circle { fill: none; stroke-linecap: round }
+.s1 { stroke: #0b0605; stroke-width: 5.4 } .s2 { stroke: var(--bridle); stroke-width: 3.6 } .s3 { stroke: #3a2416; stroke-width: 1; stroke-dasharray: 2.4 2.8 } .s2, .bit2 { transition: stroke .5s }
+.bit { stroke: #0b0605; stroke-width: 5 } .bit2 { stroke: var(--bridle); stroke-width: 2.6 }
+.crown, .foot { fill: var(--bridle); stroke: #0b0605; stroke-width: 1 } .notch { stroke: var(--bridle); fill: none; stroke-width: 1.2 }
+[data-band=wrath] .half.l { transform: rotate(-17deg) translateX(-9px) } [data-band=wrath] .half.r { transform: rotate(17deg) translateX(9px) } [data-band=wrath] .crown { opacity: 0 }
+.strain .half.l { animation: strain .16s infinite alternate } .strain .half.r { animation: strain .16s infinite alternate-reverse } @keyframes strain { to { transform: translateX(-1.6px) rotate(-1deg) } }
+.tug .half { transform: scaleX(.88); transition-duration: .09s }
+.names { position: absolute; inset: 0 } .names span { position: absolute; left: 108%; transform: translateY(-50%); font-size: 17px; font-style: italic; white-space: nowrap; color: #d9ccb4; opacity: 0; transition: opacity .4s, color .3s }
+.learn .names span { opacity: .72 } .names span.on { opacity: 1 !important; font-size: 21px; color: #fff3da } [data-band=righteous] .names .on { color: var(--gold) } [data-band=wrath] .names .on { color: #ff9576 } [data-band=sullen] .names .on { color: #c3d5dc }
+.tell { position: absolute; left: 218px; bottom: 4px; width: 230px; font-size: 18px; line-height: 1.3; opacity: 0; transition: opacity .5s } .telling .tell { opacity: 1 }
+.life { position: relative } .life svg { display: block; width: 100%; height: 11px; filter: drop-shadow(0 0 3px #000) } .life .bed { fill: #0b0605cc; stroke: #d8c7a5; stroke-width: 1; vector-effect: non-scaling-stroke } .life .blood { fill: #e6d3ad; clip-path: inset(0 calc(100% - var(--v)) 0 0); transition: clip-path .18s, fill .3s } .life.low .blood { fill: #e8503d }
+.life.low { animation: beat 1s infinite } @keyframes beat { 20% { filter: brightness(1.5) } }
+.state { min-height: 1.4em; margin-top: 2px; font-size: 17px; font-style: italic }
+
+.obj { position: absolute; top: max(24px, env(safe-area-inset-top)); left: var(--edge); max-width: min(30ch, 60vw); display: flex; gap: .6em; align-items: baseline; font-size: 21px }
+.hint { position: absolute; top: 17%; left: 50%; translate: -50%; width: min(32em, 88vw); text-align: center; font-size: 23px; line-height: 1.5; text-wrap: balance }
+.prompt { position: absolute; bottom: 24%; width: 100%; text-align: center; font-size: 23px } .prompt em { margin-left: .6em; color: #c3d5dc } .prompt s { opacity: .8 }
+.saved { position: absolute; bottom: var(--foot); right: var(--edge); display: flex; gap: .55em; align-items: center; font-size: 18px; font-style: italic }
+.skip { position: absolute; top: calc(9vh + 14px); right: var(--edge); font-size: 17px }
+.card { position: absolute; top: 7%; left: 0; right: 0; padding: 5vh 6vw; text-align: center; background: radial-gradient(closest-side, #000c, #0008 55%, #0000) }
+.card .canto { font-size: 21px; font-variant-caps: small-caps; letter-spacing: .14em; color: #e6cd9c } .card h2 { font-size: clamp(34px, 5.4vw, 66px); line-height: 1.08; margin: .1em 0 .22em; text-wrap: balance } .verse { font-style: italic; white-space: pre-line; font-size: 21px; margin-top: .8em !important } .ref { font-size: 16px; color: var(--dim); margin-top: .35em !important }
+.death { position: absolute; inset: 0; display: grid; place-content: center; justify-items: stretch; gap: 14px; padding: 0 9vw; text-align: center; font-size: 21px; text-wrap: balance; background: radial-gradient(#0a0406b8, #0a0406f2) } .death .big { font-size: clamp(36px, 5.4vw, 64px); color: #f3cfbe } #ui > .death.on { transition: opacity .5s .15s }
+
+/* Marks over a foe about to strike */
+.cues { position: absolute; inset: 0; overflow: hidden } .cue { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; will-change: transform } .cue.on { visibility: visible }
+.cue svg { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; overflow: visible; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000) } .cue path { stroke: none; opacity: 0 } .cue circle { fill: none; opacity: 0 }
+.good svg { color: #fff3da } .bad svg { color: #ff5a45 } .good .turnable, .bad .never { opacity: 1; fill: currentColor } .cue:is(.good, .bad) .shut { opacity: .95; stroke: currentColor; stroke-width: 2.4 } .good .seat { opacity: .5; stroke: currentColor; stroke-width: 1.2 } .bad .shut { stroke-dasharray: 7 5 }
+.good.now .turnable { fill: var(--gold); transform: scale(1.7) } .good.now .shut { stroke: var(--gold); stroke-width: 4 } .bad.now .never { transform: scale(1.25) }
+.out .way { opacity: 1; fill: currentColor; transform: rotate(var(--turn)) } .wary svg { color: #e9dcc5 } .wary .eye { opacity: calc(.3 + .7 * var(--u)); fill: currentColor } .wary.out { visibility: hidden }
+.cue span { position: absolute; top: 26px; left: 0; translate: -50%; white-space: nowrap; font-size: 18px; text-shadow: var(--dark) } .cue.out span { top: -64px }
+
+/* --- scenes --------------------------------------------------------------- */
+.bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s } .bars::before { top: 0 } .bars::after { bottom: 0 } .scene .bars::before { height: 9vh } .scene .bars::after { height: 20vh }
+.sub { position: absolute; left: 5vw; right: 5vw; bottom: max(2.6vh, env(safe-area-inset-bottom)); text-align: center; font-size: var(--sub); line-height: 1.32; text-shadow: var(--dark) } .sub .txt { white-space: pre-line; max-width: 44ch; margin: auto; text-wrap: pretty }
+.sub .who { font-size: .72em; font-variant-caps: small-caps; letter-spacing: .12em; color: #ecc68c } .sub .ref { font-size: max(14px, .58em); margin-top: .1em !important }
+.plate .sub .txt span { background: #000000d9; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: .06em .4em } .plate .sub :is(.who, .ref) { width: fit-content; margin: 0 auto !important; padding: 0 .5em; background: #000000d9 }
+.pick { position: absolute; inset: 0; display: none; place-items: center; padding: 20px; background: #0a0607a6 } .pick.on { display: grid; pointer-events: auto }
+.page, .sheet { position: relative; background: #0d0808f0; border: 1px solid #c9ae8055; padding: clamp(34px, 5vh, 52px) clamp(24px, 4.4vw, 64px) }
+.corner { position: absolute; width: clamp(62px, 8vw, 108px); color: #c9ae80; opacity: .72; pointer-events: none } .corner svg { display: block } .c0 { top: 7px; left: 7px } .c1 { top: 7px; right: 7px; scale: -1 1 } .c2 { bottom: 7px; left: 7px; scale: 1 -1 } .c3 { bottom: 7px; right: 7px; scale: -1 -1 }
+.page { width: min(640px, 100%); max-height: 100%; overflow: auto; text-align: center } .page .q { font-size: 28px; padding: 14px 8px; text-wrap: balance; position: relative } .answers { display: grid; gap: 4px; margin-top: 18px }
+#ui .answers button { display: flex; gap: .9em; align-items: baseline; padding: .6em .9em; min-height: 48px; font-size: 22px; border: 1px solid #0000 } .answers .num { flex: none; min-width: 1.4em; font-style: italic; color: var(--ember) }
+
+/* --- pages ---------------------------------------------------------------- */
+.menu { position: absolute; inset: 0; overflow: auto; pointer-events: auto; background: #0a0607d9; scrollbar-color: #c9ae8088 #0000; overscroll-behavior: contain }
+.menu nav { display: grid; justify-items: start; gap: 2px } .item { display: flex; align-items: baseline; gap: .7em; min-height: 46px; padding: .28em .8em .28em .1em !important; font-size: 25px !important }
+.item .mark { width: .62em; align-self: center; opacity: 0; transform: scale(.3) rotate(-45deg); transition: opacity .15s, transform .22s } .item .word { background: linear-gradient(var(--ember), var(--ember)) 0 100% / 0 1px no-repeat; transition: background-size .28s, color .15s }
+.item:focus .mark { opacity: 1; transform: none } .item:focus .word { background-size: 100% 1px; color: #fff6e4 } .item .aside { font-size: .72em; font-style: italic; color: var(--dim) } .item.sure .word { color: #ff9576 }
+#ui button:focus, #ui input:focus { outline: none } :root[data-nav=keys] #ui button:focus, #ui button:focus-visible { outline: 1px solid #ff9a4dcc; outline-offset: 1px } :root #ui button.item:focus { outline: none !important } #ui .answers button:focus { outline: none !important; border-color: var(--ember); background: #2a140c }
+
+.title { display: grid; align-items: center; background: radial-gradient(70% 90% at 76% 46%, #2b120b99, #0000 70%), linear-gradient(90deg, #080405f7 40%, #080405e0) } .front { position: relative; z-index: 1; padding: 6vh 4vw 6vh clamp(24px, 7vw, 110px); width: min(720px, 60vw) }
+.wordmark svg { display: block; width: 100% } .after { margin: 10px 0 5vh !important; font-size: 23px; font-style: italic; color: #dcc9a6 }
+.pit { color: #d9bf92 } .pit svg { display: block; height: 100%; max-width: 100%; overflow: visible } .title .pit { position: absolute; right: 5vw; top: 4vh; height: 92vh; opacity: .9 }
+.pit .deep { fill: #160b09; stroke: none } .pit .ledge { fill: #4a3524; stroke: currentColor; stroke-width: .7 } .pit .cut { opacity: .72 } .pit .rock { opacity: .55 } .pit .exit { color: #fff6e4 }
+.pit .tier * { transition: fill .3s, stroke .3s } .pit .soul { fill: #fff3da; stroke: #1a0c08; stroke-width: 1; opacity: 0 } .tier.on .ledge { fill: #c4571f; stroke: #ffc08a } .tier.on .lip { stroke: #ffc08a } .tier.on .cut { stroke: #ffa566; opacity: .95 } .tier.on .soul { opacity: 1 }
+
+.menu:is(.pause, .settings, .controls) { display: grid; place-items: center; padding: 24px 16px } .sheet { width: min(560px, 100%); text-align: center } .sheet h1 { font-size: clamp(32px, 4.4vw, 46px); line-height: 1.1; margin-bottom: .16em !important } .sheet nav { margin: 22px auto 0; width: fit-content }
+.where { font-size: 21px; font-style: italic; margin-top: 14px !important; color: #e6d6b8 } .now { font-size: 21px; margin-top: 10px !important } .now span { font-variant-caps: small-caps; letter-spacing: .1em; color: #ecc68c; margin-right: .6em }
+.settings .sheet { width: min(1040px, 100%) } .controls .sheet { width: min(900px, 100%) } .sheet .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; margin-top: 18px }
+.groups { columns: 2 380px; column-gap: 56px; text-align: left; margin-top: 14px } fieldset { border: 0; margin: 0; padding: 0 0 12px; break-inside: avoid } legend { padding: 0 0 2px; font-size: 21px; font-variant-caps: small-caps; letter-spacing: .1em; color: #ecc68c }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 42px; border-bottom: 1px solid #c9ae8033; font-size: 18px } .row:focus-within { border-color: var(--ember); background: linear-gradient(90deg, #ff9a4d1f, #0000) } .row small { display: block; font-size: 15px; font-style: italic; color: var(--dim); line-height: 1.2; padding-bottom: 5px } .field { display: flex; align-items: center; gap: 10px; flex: none } .row output { min-width: 3em; text-align: right; font-size: 17px }
+#ui input[type=range] { appearance: none; width: 150px; height: 30px; margin: 0; background: linear-gradient(90deg, var(--ember) var(--at), #c9ae8066 0) center / 100% 2px no-repeat; cursor: pointer } input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; rotate: 45deg; background: #f0e4cd; border: 2px solid #0a0607; outline: 1px solid #f0e4cd } input[type=range]::-moz-range-thumb { width: 11px; height: 11px; rotate: 45deg; border-radius: 0; background: #f0e4cd; border: 2px solid #0a0607; outline: 1px solid #f0e4cd } input[type=range]:focus::-webkit-slider-thumb { background: var(--ember); outline-color: var(--ember) } input[type=range]:focus::-moz-range-thumb { background: var(--ember); outline-color: var(--ember) }
+#ui input[type=checkbox] { appearance: none; position: relative; width: 46px; height: 22px; margin: 4px 0; border: 1px solid #c9ae80; background: #0a0607; cursor: pointer } input[type=checkbox]::after { content: ""; position: absolute; left: 5px; top: 5px; width: 10px; height: 10px; rotate: 45deg; background: #8f816b; transition: left .15s } input[type=checkbox]:checked { background: #5a2a13 !important; border-color: var(--ember) !important } input[type=checkbox]:checked::after { left: 29px; background: #ffe3bd } #ui input[type=checkbox]:focus { outline: 1px solid var(--ember); outline-offset: 2px }
+.picks { gap: 0 !important } .picks label { position: relative; cursor: pointer } .picks input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer } .picks span { display: block; padding: 6px 9px; font-size: 17px; color: var(--dim); border-bottom: 2px solid #0000 } .picks input:checked + span { color: #fff6e4; border-color: var(--ember) } .picks input:focus + span { background: #5a2a13 }
+.help { font-size: 18px; font-style: italic; color: #dcc9a6; margin: 10px 0 6px !important; min-height: 1.4em } .binds .row { display: grid; grid-template-columns: 1.1fr 1.7fr 1.5fr; text-align: left; min-height: 38px } .binds .head { font-variant-caps: small-caps; letter-spacing: .06em; color: #ecc68c; min-height: 28px } .keys { display: flex; flex-wrap: wrap; gap: 5px; padding: 3px 0 }
+#ui .cap { min-width: 32px; min-height: 30px; padding: 1px 9px 3px; font-size: 16px; text-align: center; border: 1px solid #f0e4cd77; border-radius: 3px; background: #1a1010 } #ui .cap.plus { border-style: dashed; border-color: #c9ae8066; color: var(--dim) } #ui .cap:focus { border-color: var(--ember); background: #5a2a13; color: #fff } #ui .cap.wait { background: var(--ember); color: #1a0c08 }
+
+.menu.cantos { display: grid; align-items: center; padding: 20px 16px; background: #0a0607e8 } .spread { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 400px); gap: 5vw; justify-content: center; align-items: center } .list { list-style: none; margin: 10px 0 0; padding: 0; text-align: left } .list .item { min-height: 37px; padding: 0 !important; width: 100%; font-size: 21px !important }
+.roman { flex: none; width: 6.6em; white-space: nowrap; text-align: right; font-size: .78em; letter-spacing: .04em; color: #ecc68c } .item[aria-disabled] { cursor: default } .item[aria-disabled] :is(.word, .roman) { color: #a39680; font-style: italic } .cantos .sheet { padding-block: 34px 22px } .cantos .foot { margin-top: 8px } .chart { text-align: center } .chart .pit { height: min(62vh, 540px); display: grid; justify-content: center } .chart .verse { min-height: 2.7em; margin-top: 12px !important }
+
+/* The end: a round opening, and then the sky. */
+.end { background: #000 !important; overflow: hidden auto } .aperture { position: fixed; inset: 0; animation: open 15s 1.5s cubic-bezier(.6, 0, .3, 1) both } .aperture canvas { width: 100%; height: 100% } @keyframes open { from { clip-path: circle(0 at 50% 38%) } 30% { clip-path: circle(7vmin at 50% 38%) } 55% { clip-path: circle(9vmin at 50% 38%) } to { clip-path: circle(120vmax at 50% 38%) } }
+.words { position: relative; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: .1em; padding: 5vh 6vw; text-align: center; font-size: clamp(19px, 2.1vw, 27px); font-style: italic; text-shadow: 0 0 3px #000, 0 0 18px #000 } .words > p { animation: verse 5.5s calc(1.5s + var(--n) * 2.4s) both } @keyframes verse { from { opacity: 0 } to { opacity: 1 } }
+#ui .words .last { font-size: clamp(27px, 4vw, 52px); font-style: normal; line-height: 1.2; margin-top: .55em; text-wrap: balance; animation-duration: 6s; animation-delay: 17.5s } .close { opacity: 0; visibility: hidden; transition: opacity 2.4s; font-style: normal; margin-top: 3vh } .close nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; margin-top: 3vh } .thanks { font-size: 17px; line-height: 1.45; color: #d5d6e0; margin-top: 2vh; text-wrap: balance } .close .ref { color: #d5d6e0 }
+.all .close { opacity: 1; visibility: visible } .all .words > p { animation: none } .all .aperture { animation: none }
+
+.curtain { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; padding: 8vw; text-align: center; font-size: 25px; font-style: italic; background: #000; opacity: 0; transition: opacity 1.4s } .curtain.on { opacity: 1; transition-duration: .5s } .curtain.cut { transition: none } .curtain p { max-width: 32em }
+
+@media (max-width: 1100px) { .title .pit { opacity: .5; right: -4vw } }
+@media (max-width: 760px) {
+  /* Thumbs own the lower half, so the flame moves up beside the objective. */
+  .status { bottom: auto; top: calc(max(16px, env(safe-area-inset-top)) + 58px); width: 150px } .ire, .flame svg { width: 92px } .names span { font-size: 15px } .names span.on { font-size: 18px } .tell { left: 176px; width: min(170px, 42vw); font-size: 16px; bottom: auto; top: 10px } .obj { top: max(18px, env(safe-area-inset-top)); font-size: 18px; max-width: 64vw } .hint { top: 34%; font-size: 20px } .prompt { bottom: 36%; font-size: 21px } .saved { bottom: auto; top: 88px }
+  .sub { font-size: calc(var(--sub) * .82) } .verse { font-size: 18px } .page .q { font-size: 23px } #ui .answers button { font-size: 19px } .card { top: 12% }
+  .title { align-items: end; background: linear-gradient(#08040599, #080405f2 62%) } .front { width: 100%; padding: 0 24px 7vh } .title .pit { height: 52vh; top: 2vh; right: 0; left: 0; display: grid; justify-content: center; opacity: .75 } .after { margin-bottom: 3vh !important; font-size: 19px } .title .item { flex-wrap: wrap; row-gap: 0 } .title .aside { flex-basis: 100%; padding-left: 1.7em }
+  .corner { width: 52px } .sheet { padding: 40px 20px 26px } .row { flex-wrap: wrap; gap: 0 12px; padding: 4px 0 } .row .field { margin-left: auto } .binds .row { grid-template-columns: 1fr 1fr; row-gap: 2px } .binds .name { grid-column: 1 / -1; color: #ecc68c } .binds .head span:first-child { display: none } #ui .cap { min-width: 40px; min-height: 40px } .list .item { min-height: 44px; font-size: 19px !important } .roman { width: 6.2em }
+  .spread { grid-template-columns: minmax(0, 1fr) } .chart { display: none } .item { font-size: 23px !important }
+}
+@media (max-height: 560px) { .title .front { padding-block: 16px; width: min(480px, 50vw) } .after { margin-bottom: 8px !important } .title .item { min-height: 38px; font-size: 20px !important } .card { top: 2% } .status { width: 180px } .ire, .flame svg { width: 92px } }
+.still *, .still *::before, .still *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important }
+@media (forced-colors: active) { .item:focus .word, .picks input:checked + span { text-decoration: underline } .life .blood { fill: CanvasText } }
