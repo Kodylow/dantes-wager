@@ -8,7 +8,11 @@ import { NO_INPUT } from '../../src/sim/types.ts';
 const placed = (x: number, y: number, z: number) => { const s = new Sim({ ...gluttony, spawn: { x, y, z }, enemies: [], triggers: [], strikes: [] }); for (let i = 0; i < 30; i++) s.step(NO_INPUT); return s; };
 describe('gluttony', () => {
   for (const from of [1, 6, 11, 16]) it(`is finished by the expert on seeds ${from} to ${from + 4}`, () => { for (let s = from; s < from + 5; s++) { const r = play(new Sim(gluttony, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });
-  it('is no trap for a novice', () => { let d = 0; for (let s = 1; s <= 10; s++) { const r = play(new Sim(gluttony, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); d += r.deaths; } expect(d / 10).toBeLessThan(4); });
+  describe('is no trap for a novice', () => { // One seed to a test: ten in one ran past the time limit on a busy machine.
+    const deaths: number[] = [];
+    it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('gets through, seed %i', s => { const r = play(new Sim(gluttony, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); deaths.push(r.deaths); });
+    it('dies less than four times on average', () => { expect(deaths).toHaveLength(10); expect(deaths.reduce((a, b) => a + b, 0) / 10).toBeLessThan(4); });
+  });
   it('drowns whoever stands still in the mire, spares whoever stands on a table, and takes the full belly sooner', () => {
     const drown = (x: number, y: number, z: number, fed = false) => { const s = placed(x, y, z); if (fed) (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id: 'glut', on: true }); for (let i = 0; i < 600; i++) { s.step(NO_INPUT); if (s.player.state === 'dead') return i; } return Infinity; };
     const hungry = drown(-4, 0, -70); expect(hungry).toBeLessThan(400); expect(drown(0, 1.8, -61)).toBe(Infinity); expect(drown(-4, 0, -70, true)).toBeLessThan(hungry * 0.7);
