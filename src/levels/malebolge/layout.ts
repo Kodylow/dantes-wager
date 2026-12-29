@@ -18,5 +18,7 @@ export const PITCH_Y = ditch(5).floor + 4, FILTH_Y = ditch(2).floor + 4;
 /** False stone: drawn by set dressing, solid for a breath. Its solid's id is lieId(x, z). Always [x, top, z, width, depth]. The tell: too fair, too even, and it throws no rubble. */
 export const lieId = (x: number, z: number) => `lie:${x}:${z}`;
 export const LIES: [number, number, number, number, number][] = [];
+/** Stones the thieves move. Where a pair stands, a true stone and a plain lie share one place and one face; only one of the two is present. Always [true stone's id, x, top, z, width, depth]. */
+export const STOLEN: [string, number, number, number, number, number][] = [];
 /** Scenes that need their own stage are built far outside the level, where fog hides them. */
 export const SETS = { thieves: { x: 600, y: 0, z: 0 }, sea: { x: 600, y: 0, z: -600 }, whirl: { x: 1200, y: 0, z: -600 }, bertran: { x: 600, y: 0, z: 600 } };
