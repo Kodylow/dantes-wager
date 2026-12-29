@@ -1,12 +1,13 @@
 /** The one fire in the first circle, and what it falls on: the meadow, the stream, the air. */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, Sprite, SpriteNodeMaterial, type Scene } from 'three/webgpu';
-import { abs, cameraPosition, dot, exp, float, instanceIndex, length, mix, mx_noise_float, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { abs, cameraPosition, dot, exp, float, instanceIndex, length, mix, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import { DAIS, EMPTY, H, pol, SEAT } from '../../../levels/limbo/castle.ts';
 import { ORPHEUS } from '../../../levels/limbo/descent.ts';
 import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { stoneMat } from './stone.ts';
 import { open, watch } from './view.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 export function fire(rand: Rand) {
   const g = new Group(), y = H[7], flick = uniform(1);
@@ -100,7 +101,7 @@ export function air(_rand: Rand) {
     const r0 = Math.hypot(sim.player.p.x, sim.player.p.z), gone = sim.fired.has('lofty') ? Math.min(1, Math.max(0, (r0 - 48) / 95)) : 0; halo.scale.setScalar(260 * (1 - 0.72 * gone));
     let r: Object3D = g; while (r.parent) r = r.parent; const s = r as Scene, fog = s.fog as { density?: number; color?: Color } | null; if (!s.isScene) return;
     // The last shot of the summit is taken from further off than the cliffs of the shared sky stand, and is meant to have nothing round it.
-    const alone = scene?.id === 'limbo.lofty' && scene.shot === FAR; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0) o.visible = !alone; }
+    const alone = scene?.id === 'limbo.lofty' && scene.shot === FAR; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0 || o.userData.common) o.visible = !alone; }
     if (!fog || fog.density === undefined || !fog.color) return; if (base < 0) { base = fog.density; haze.copy(fog.color); }
     fog.density = base * (1 - open.value * 0.72); fog.color.copy(haze).multiplyScalar(1 - open.value);
   };

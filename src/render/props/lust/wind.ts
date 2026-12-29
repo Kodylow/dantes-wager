@@ -1,9 +1,10 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat, type Node } from 'three/webgpu';
-import { attribute, cameraPosition, color, cos, cross, float, fract, mx_noise_float, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, color, cos, cross, float, fract, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import level from '../../../levels/lust.ts';
 import { AXIS } from '../../../levels/lust/plan.ts';
 import { Air } from '../../../sim/flight.ts';
 import type { Tick } from '../types.ts';
+import { mx_noise_float } from '../../noise.ts';
 type R = () => number; type F = Node<'float'>;
 const N = 256;
 /** A river of air, drawn so that it can be read from outside and felt from within: a faint torn skin, long threads of dust running with it, and brighter ones where it has just opened. */

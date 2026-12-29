@@ -1,9 +1,10 @@
-import { BoxGeometry, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, PlaneGeometry, PointLight, Quaternion, TorusGeometry, Vector3, type BufferGeometry } from 'three/webgpu';
-import { abs, float, max, mix, mx_fractal_noise_float, mx_noise_float, positionGeometry, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
+import { BoxGeometry, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PointLight, Quaternion, TorusGeometry, Vector3, type BufferGeometry } from 'three/webgpu';
+import { abs, float, max, mix, positionGeometry, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
 import { bump, matter } from './matter.ts';
 import { finish, merge, noise, sheet, tube } from './shape.ts';
 import { hooded } from './bodies.ts';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
 const H = PLAN.boat, W = PLAN.water;
@@ -12,11 +13,11 @@ export const RU = { /** How far along -Z the barge lies, and how hard it is movi
 /** Acheron, "the livid fen": thick black water, with a wash and a wake where the barge is under way. */
 export function water(): Mesh {
   const g = new PlaneGeometry(760, 900, 1, 1); g.rotateX(-Math.PI / 2); g.translate(H.x, W, -300 - 450);
-  const m = new MeshStandardNodeMaterial({ roughness: 0.18, metalness: 0 }), P: N = positionWorld, q: N = vec3(P.x, RU.time.mul(0.35), P.z), slow: N = mx_fractal_noise_float(q.mul(vec3(0.09, 0.5, 0.05)), 3), fine: N = mx_noise_float(q.mul(vec3(0.9, 1.4, 0.45)));
+  const m = new MeshPhysicalNodeMaterial({ roughness: 0.18, metalness: 0, specularIntensity: 0.1 }), P: N = positionWorld, q: N = vec3(P.x, RU.time.mul(0.35), P.z), slow: N = mx_fractal_noise_float(q.mul(vec3(0.09, 0.5, 0.05)), 3), fine: N = mx_noise_float(q.mul(vec3(0.9, 1.4, 0.45)));
   // Wash along the hull, and a wake that widens behind it.
   const under: N = RU.way, dx: N = abs(P.x.sub(H.x)), aft: N = P.z.sub(RU.ship).sub(H.z0), wake: N = smoothstep(3.5, 0, abs(dx.sub(H.half + 1.4).sub(max(0, aft.sub(30)).mul(0.22)))).mul(smoothstep(-6, 8, aft)).mul(smoothstep(170, 40, aft)).mul(under), foam: N = wake.mul(smoothstep(-0.1, 0.5, mx_noise_float(q.mul(vec3(1.1, 1, 0.7))).add(0.15)));
   m.colorNode = mix(mix(vec3(0.006, 0.009, 0.010), vec3(0.028, 0.040, 0.034), smoothstep(-0.2, 0.6, slow)), vec3(0.30, 0.32, 0.29), foam.mul(0.55)) as N;
-  m.normalNode = bump(slow.mul(1.1).add(fine.mul(0.16)).add(foam.mul(0.2)), 0.7) as N; m.roughnessNode = float(0.2).add(foam.mul(0.7)) as N;
+  m.normalNode = bump(slow.mul(1.1).add(fine.mul(0.16)).add(foam.mul(0.2)), 0.7) as N; m.roughnessNode = float(0.3).add(foam.mul(0.7)) as N;
   const lit: N = smoothstep(-0.1, 0.8, slow.add(fine.mul(0.4)));
   // The far fire lies along the water in a broken path.
   const path: N = smoothstep(150, 0, abs(P.x.sub(H.x).add(slow.mul(60)))).mul(smoothstep(-360, -640, P.z.sub(RU.ship))).mul(lit);
@@ -48,7 +49,7 @@ export function barge(rand: () => number): Group {
   hull.push(tube([[H.x, -57, -388, 1.5], [H.x, -48, -393, 1.3], [H.x, -36, -396, 1.0], [H.x, -26, -394, 0.75], [H.x, -20, -389, 0.5], [H.x, -19, -385, 0.3], [H.x, -21, -383, 0.12]], 9));
   hull.push(tube([[H.x, -57, -326, 1.2], [H.x, -50, -323.5, 1.0], [H.x, -48.6, -322.6, 0.7], [H.x, -47.6, -323.6, 0.3]], 9));
   // Mast and shrouds.
-  hull.push(tube([[-68, -43, -351.5, 0.62], [-68.2, -36, -351.6, 0.5], [-67.8, -29, -351.2, 0.3], [-68.3, -25, -351, 0.1]], 8), tube([[-74, -34.5, -350.5, 0.16], [-68, -33.6, -351.5, 0.28], [-59, -34.6, -353, 0.12]], 6));
+  hull.push(tube([[-69.15, -43, -352.65, 0.46], [-69.2, -36, -352.7, 0.4], [-69, -29, -352.4, 0.3], [-69.4, -25, -352.2, 0.1]], 8), tube([[-75, -34.5, -351.5, 0.16], [-69.1, -33.6, -352.6, 0.28], [-60, -34.6, -354, 0.12]], 6));
   // The yards the climb uses hang from chains.
   for (const [x, y, z] of [[-58.6, -40, -363.4], [-55.4, -40, -365.6]]) iron.push(...chain(new Vector3(x, y, z), new Vector3(x * 0.35 + -60 * 0.65, y + 17, z * 0.4 + -384 * 0.6 + 22), 0.12));
   const h = new Mesh(merge(hull), matter('hull')), c = new Mesh(merge(iron), matter('iron')); h.castShadow = true; g.add(h, c); return g;

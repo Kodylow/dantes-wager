@@ -16,11 +16,11 @@ export interface Binder { codes(a: ControlAction): string[]; listen(): Promise<s
 export interface Canto { id: string; /** Which ring of the pit it is, or -1. */ tier: number; title: string; canto: string; open: boolean }
 /** What the menus may ask of the game. */
 export interface Host {
-  cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; binder: Binder | null;
+  cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; /** The men who remember him, written out, or null where there are none. */ rivals(): HTMLElement | null; binder: Binder | null;
   resume(): void; begin(id: string): void;
 }
 const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
-type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end';
+type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals';
 
 /** Every full-screen page: title, pause, settings, controls, choice of canto, and the end. */
 export class Menus {
@@ -32,10 +32,10 @@ export class Menus {
   title() { this.trail = []; this.show('title'); }
   pause() { this.trail = []; this.show('pause'); }
   end() { this.trail = []; this.ended = false; this.show('end'); }
-  open(p: 'settings' | 'controls' | 'cantos' | 'credits') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
+  open(p: 'settings' | 'controls' | 'cantos' | 'credits' | 'rivals') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
   close() { this.clear(); this.page = null; this.trail = []; this.ui.classList.remove('covered'); this.onCover(false); }
   back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page === 'pause') this.host.resume(); }
-  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n) };
+  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n), rivals: n => { n.append(this.sheet('Those who remember you', this.host.rivals(), h('nav', { class: 'foot' }, this.item('Back', () => this.back(), '', true)))); } };
   private clear() { this.stop?.(); this.stop = null; this.leave?.(); this.leave = null; this.node?.remove(); this.node = null; }
 
   private show(p: Page, focus = '') {
@@ -55,7 +55,7 @@ export class Menus {
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective(); let sure = false;
     const again = this.item('Restart this canto', () => { if (sure) return H.begin(H.here()); sure = true; again.querySelector('.word')!.textContent = 'Lose this canto’s progress?'; again.classList.add('sure'); again.addEventListener('blur', () => { sure = false; again.classList.remove('sure'); again.querySelector('.word')!.textContent = 'Restart this canto'; }, { once: true }); });
-    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), again, this.item('Leave to the title', () => this.title()))));
+    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), again, this.item('Leave to the title', () => this.title()))));
   }
   private settingsPage(n: HTMLElement) {
     const wrap = h('div', { class: 'groups' }); let k = 0;

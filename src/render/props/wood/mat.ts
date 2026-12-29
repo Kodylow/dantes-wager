@@ -1,6 +1,8 @@
 import { overlay } from '../../skins/scans.ts';
 import { BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
-import { abs, attribute, cameraPosition, color, cross, dFdx, dFdy, dot, exp, float, fract, max, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, color, cross, dFdx, dFdy, dot, exp, float, fract, max, mix, normalize, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3 } from 'three/tsl';
+import { mx_noise_float as threes } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 
 /** Look of the region the player is in; world.ts eases these. */
 export const U = { dawn: uniform(0.2), dusk: uniform(0) };
@@ -20,8 +22,8 @@ export const bark = overlay(make(barkN.mul(0.06), 1, barkN.mul(0.5).add(0.95), 0
 export const stone = overlay(make(stoneN.mul(0.07), 1, stoneN.mul(0.3).add(1), 0.9), 'rock');
 export const earth = overlay(make(earthN.mul(0.05), 1, earthN.mul(0.45).add(0.95), 1), 'earth');
 export const leaf = (() => { const m = new MeshStandardNodeMaterial({ roughness: 0.9, side: DoubleSide }); m.colorNode = vc; return m; })();
-/** Crowns of the great trees: broad rags eaten into leaves, so that no edge is ever straight. */
-export const foliage = (() => { const m = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide }), n = mx_noise_float(pw.mul(5.2)) as unknown as F, f = mx_noise_float(pw.mul(13)) as unknown as F; m.colorNode = vc.mul(f.mul(0.6).add(1)); m.opacityNode = step(0.02, n.add(f.mul(0.55))); m.alphaTest = 0.5; return m; })();
+/** Crowns of the great trees: broad rags eaten into leaves, so that no edge is ever straight. Three's own noise: ours goes quiet far off, and quiet lies below the cut, so the distant crowns would go. */
+export const foliage = (() => { const m = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide }), n = threes(pw.mul(5.2)) as unknown as F, f = threes(pw.mul(13)) as unknown as F; m.colorNode = vc.mul(f.mul(0.6).add(1)); m.opacityNode = step(0.02, n.add(f.mul(0.55))); m.alphaTest = 0.5; return m; })();
 /** Still black water with the sky's last light in it. */
 export const water = (() => { const m = new MeshStandardNodeMaterial({ roughness: 0.28, metalness: 0 }), n = mx_noise_float(vec3(pw.x.mul(0.7), pw.z.mul(0.7), time.mul(0.15))) as unknown as F; m.colorNode = color(0x030506); m.normalNode = relief(n.mul(0.04), 1); return m; })();
 

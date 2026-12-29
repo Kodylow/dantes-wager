@@ -1,0 +1,470 @@
+import type { Input, Solid, V3 } from '../types.ts';
+import { NO_INPUT } from '../types.ts';
+import { angDiff, clamp, DT, fwd, hdist, lerp, turn, v, yawOf } from '../math.ts';
+import { Being } from './base.ts';
+import type { AsterionSpec, Carry, Host } from './types.ts';
+import { lens } from './asterion/lens.ts';
+import { A, alongOf, between, box, cellAt, cellOf, CLIPS, PASSAGE, PIERS, STEPS, WALLS, wayAt, wayYaw, WOUNDS, type ClipId, type RideId, type Soul, type Stand, type Wall, type Wound } from './asterion/plan.ts';
+
+/** Seconds, metres and wounds. */
+export const K = {
+  /** The wooden cow: it creaks, it rolls at him, it stands, it bursts. */
+  cow: { creak: 1.1, roll: 1.7, speed: 10.5, half: 1.9, dmg: 16, burst: 0.62, shards: 5.5 },
+  run: { speed: 14, acc: 60, gallop: 12.5, turn: 5 },
+  /** He holds the line of a charge until `lock` metres away, then nothing turns him. */
+  charge: { tell: 0.8, half: 1.95, dmg: 28, lock: 6.5, bend: 1.5, most: 2.6, over: 2.5 },
+  /** Dante on his horns: how long, how he is thrown, and what the stones he goes through do to him. */
+  horned: { hold: 0.85, vx: 13, vy: 5.5, wall: 5, flight: 0.9 },
+  /** Panting after a charge, by movement; stunned by a pier; held fast in one. */
+  pant: { cow: 1.15, maze: 1.25, horns: 0.55 }, dazed: 1.5, stuck: 4.2, reel: 4.2,
+  /** Blows it takes: a light one counts 1, a heavy one 2, one on a guarded hide `chip`. */
+  need: { cow: 20, maze: 24, horn: 14 }, chip: 0.12, patience: 3, lull: 0.3,
+  souls: { n: 14, speed: 3.8, reach: 4.2, herd: 4 }, grab: { hold: 3, tugs: 5, dmg: 28 },
+  /** The bout: blows to the first, second and third stagger. */
+  bout: [8, 17, 26],
+  /** The slide. Speeds in metres a second; `near`: from here he lunges. */
+  slide: { pace: 7, hurry: 10.5, slack: 13, start: 11, near: 9, tell: 0.7, surge: 14, secs: 0.75, rest: 1.9, half: 1.7, dmg: 26, rock: 2.5, warn: 1.1, r: 2.1, rockDmg: 16 },
+  answer: 1.7, slip: 14,
+} as const;
+/** Blows that fall in front of him. `at` and `r`: a ring on the ground instead of an arc. `next`: the second of the clip at which the following blow may begin. */
+const BLOWS = {
+  gore: { rate: 0.85, dmg: 22, reach: 6.4, arc: 0.75, turn: 2.6, next: 1.3, parry: true, push: 9 },
+  rear: { rate: 1, dmg: 26, reach: 0, arc: 0, at: 3.4, r: 5.4, turn: 2.2, next: 2.1, parry: false, push: 8 },
+  backhandL: { rate: 1, dmg: 20, reach: 5.4, arc: 1.5, turn: 3.2, next: 1.12, parry: true, push: 8 }, backhandR: { rate: 1, dmg: 20, reach: 5.4, arc: 1.5, turn: 3.2, next: 1.12, parry: true, push: 8 },
+  slam: { rate: 1, dmg: 26, reach: 0, arc: 0, at: 3, r: 4.2, turn: 2.6, next: 1.8, parry: false, push: 7 },
+  grab: { rate: 1, dmg: 0, reach: 4.8, arc: 0.7, turn: 3, next: 1.5, parry: false, push: 0 },
+  hook: { rate: 1, dmg: 17, reach: 4.9, arc: 1.2, turn: 3.6, next: 1.05, parry: true, push: 6 }, straight: { rate: 1, dmg: 13, reach: 5.6, arc: 0.5, turn: 3.6, next: 0.85, parry: true, push: 6 }, headbutt: { rate: 1, dmg: 20, reach: 4.4, arc: 0.7, turn: 3.6, next: 1.3, parry: true, push: 9 },
+} as const;
+export type BlowKind = keyof typeof BLOWS;
+export type Phase = 'sleep' | 'cow' | 'maze' | 'horns' | 'fists' | 'slide' | 'won';
+export type ActKind = BlowKind | 'roll' | 'birth' | 'charge' | 'skid' | 'open' | 'roam' | 'feed' | 'tear' | 'fury' | 'stuck' | 'unhorn' | 'lunge';
+/** What he is doing. */
+export interface Act { kind: ActKind; t: number; dur: number; /** Where it is meant for, in his frame. */ to: V3; /** The blow has fallen. */ hit: boolean; got: 'hit' | 'miss' | 'parried' | 'blocked' | null; mark: 'horned' | 'held' | null; tugs: number; /** Blows still to come in this combination. */ more: BlowKind[]; /** Drawn afresh for each act: what the bot rolls against. */ roll: number; /** How far a run has gone, and which lane a lunge takes. */ far: number; /** The way he takes through the Labyrinth. */ way: V3[] }
+export interface Beat { dur: number; /** The button that carries it. */ ask?: 'attack' | 'interact' | 'jump'; cue: string; wound?: Wound; to?: number; hint?: string; clip?: ClipId }
+/** What Dante does on him, step by step. A step that asks waits for the button, then runs. */
+export const RIDES: Record<RideId, Beat[]> = {
+  neck: [{ dur: 0.95, cue: 'leap' }, { dur: 0.7, ask: 'interact', cue: 'grip', hint: '{interact} Hold on' }, { dur: 0.85, ask: 'attack', cue: 'drive', wound: 'hump', to: 0.5, hint: '{attack} His own horn' }, { dur: 0.8, ask: 'interact', cue: 'hold', hint: '{interact} Hold on' }, { dur: 1, ask: 'attack', cue: 'home', wound: 'hump', to: 1, hint: '{attack} Drive it in' }, { dur: 0.9, ask: 'attack', cue: 'sword', wound: 'shoulder', to: 1, hint: '{attack} The sword' }, { dur: 1, cue: 'thrown' }],
+  bout: [{ dur: 0.7, cue: 'close', clip: 'kneel' }, { dur: 0.5, ask: 'attack', cue: 'rib', wound: 'ribs', to: 1, hint: '{attack} Break him' }, { dur: 0.5, ask: 'attack', cue: 'jaw', wound: 'cheek', to: 1, hint: '{attack} Again' }, { dur: 0.95, ask: 'interact', cue: 'seize', hint: '{interact} Take him by the horn' }, { dur: 1.3, ask: 'attack', cue: 'mortal', hint: '{attack} The death blow', clip: 'stagger3' }, { dur: 1.4, cue: 'hurl', clip: 'backhandR' }],
+  taken: [{ dur: 1.1, cue: 'leap', clip: 'charge' }, { dur: 1.7, cue: 'lip', clip: 'stuck' }, { dur: 2.6, cue: 'gone', clip: 'stagger3' }],
+};
+const mix = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+const ahead = (p: V3, yaw: number, f: number, x = 0, y = 0) => { const c = Math.cos(yaw), s = Math.sin(yaw); return v(p.x + x * c - f * s, p.y + y, p.z - x * s - f * c); };
+const isBlow = (k: ActKind): k is BlowKind => k in BLOWS;
+/** Where Dante stands when a movement begins again. */
+const START: Record<Exclude<Phase, 'sleep' | 'won' | 'slide'>, V3> = { cow: v(0, 0.05, 15.6), maze: v(A.cell / 2, 0.05, A.cell * 1.5), horns: v(0, 0.05, 6), fists: v(0, 0.05, 4) };
+/** Half the height of the box that stands for him: so tall that nobody comes down on his back but by the horn. */
+const BODY = 4.5;
+const HOME = v(0, 0, -11), COW = v(0, 0, -7);
+
+/** "The infamy of Crete ... he bit himself, even as one whom anger racks within" (12.12-15). Conceived in a wooden cow, kept in a maze, killed with bare hands, and brought down by the mountain that Christ shook. */
+export class Asterion extends Being<AsterionSpec> {
+  phase: Phase = 'sleep'; /** Seconds in the phase. */ pt = 0;
+  /** In the fight's frame. */ p: V3 = { ...HOME }; yaw = Math.PI; speed = 0; /** On all fours, or on two legs. */ stance: 'four' | 'two' = 'four';
+  act: Act | null = null; ride: { id: RideId; step: number; t: number; go: boolean; wait: number; from: V3; /** The side with more room to see from: 1 his right, -1 his left. */ side: number } | null = null;
+  /** The clip to play, the second of it, and how fast it runs. Its strike is the sim's strike. */ clip: { id: ClipId; t: number; rate: number } = { id: 'quad-idle', t: 0, rate: 1 };
+  wounds: Record<Wound, number> = Object.fromEntries(WOUNDS.map(w => [w, 0])) as Record<Wound, number>;
+  /** The right horn is on his head. Off, it lies at `hornAt` until Dante takes it up. */ hornR = true; /** The way out to the slide has been burst open. */ gate = false; hornAt: V3 | null = null; /** The sword is gone in his shoulder: Dante has his hands. */ bare = false;
+  /** The wooden cow. `burst` 0 to 1; `worn`: how much of it still hangs on him. */ cow = { p: { ...COW }, yaw: Math.PI, burst: 0, worn: 1 };
+  walls = new Map<string, Stand>(WALLS.map(w => [w.id, { up: w.of === 'ruin' ? 1 : 0, broken: null }])); piers = new Map<string, { up: number; cracks: number }>(PIERS.map(p => [p.id, { up: 0, cracks: 0 }]));
+  /** How far the Labyrinth has risen, 0 to 1. */ risen = 0; souls: Soul[] = [];
+  /** Slabs of the slide that have gone, counted from the court; how far Dante has come down it, 0 to 1; how far the mountain has him. */ fallen = -1; slide = 0; taken = 0; /** Where he is on it, in slabs, and how far to one side. */ down = 0; lane = 0;
+  /** For the ear: where he is in the world, 0 to 1 how loud, what is heard, and whether stone stands between. */ heard: { p: V3; loud: number; what: 'breath' | 'hooves' | 'bellow' | 'none'; hidden: boolean } = { p: v(), loud: 0, what: 'none', hidden: false };
+  /** Blows taken in this movement, and by the horn while it is stuck. */ wear = 0; horn = 0; /** 0 to 3: which stagger he has been beaten to. */ stage = 0;
+  private lull = 0.6; private n = 0; private glance = 0; private again = 0; private flung = 0; private stride = 0; private told = new Set<string>(); private sayRide = -1; private was = v(); private vel = v(); private rock = 0; /** Which side of the way the last stone was let fall on. */ private aim = 0; private surge = 0; private best = 0; private off = false; private soulT = 0; private raised = 0; /** Times he has met a pier and Dante has made nothing of it. */ private balked = 0; /** Seconds since Dante last did him any harm. */ private spared = 0;
+  private body: Solid;
+  constructor(s: AsterionSpec) { super(s); this.body = box(`${s.id}.body`, v(0, -500, 0), A.size.half, BODY, A.size.long); this.body.skin = 'none'; this.solids = this.build(); }
+
+  /** `neck-drive`, `bout-jaw` and so on (see RIDES); `horned` on his horns, `held` in his fist, `flung` through the air. */
+  get carry(): Carry | null { const R = this.ride; if (R) { const B = RIDES[R.id][R.step] ?? RIDES[R.id].at(-1)!; return { id: `${R.id}-${B.cue}`, t: R.t, dur: B.dur, waits: !R.go }; } const m = this.act?.mark; if (m) return { id: m, t: this.act!.t, dur: m === 'horned' ? K.horned.hold : K.grab.hold, waits: true }; return this.flung > 0 ? { id: 'flung', t: K.horned.flight - this.flung, dur: K.horned.flight, waits: false } : null; }
+  /** Is he open? A blow now goes in. */
+  get tender() { const a = this.act; return !!a && !a.mark && (a.kind === 'open' || a.kind === 'stuck' || a.kind === 'unhorn' || a.kind === 'fury' || a.kind === 'feed' || a.kind === 'skid' && a.t > 0.35 && a.got !== 'hit' || isBlow(a.kind) && a.hit && a.got !== 'hit' && a.got !== 'blocked' && !a.more.length); }
+  /** Where his head is, and the horns. */
+  get head() { return this.stance === 'four' ? ahead(this.p, this.yaw, A.size.head, 0, 3.4) : ahead(this.p, this.yaw, 1.1, 0, 6.6); }
+
+  // --- frames ----
+  world(q: V3): V3 { const { p, yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw); return v(p.x + q.x * c + q.z * s, p.y + q.y, p.z - q.x * s + q.z * c); }
+  mine(q: V3): V3 { const { p, yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw), x = q.x - p.x, z = q.z - p.z; return v(x * c - z * s, q.y - p.y, x * s + z * c); }
+  private dir(x: number, z: number) { const { yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw); return { x: x * c + z * s, z: -x * s + z * c }; }
+  private solid(id: string, c: V3, hx: number, hy: number, hz: number, yaw = 0): Solid { return box(`${this.spec.id}.${id}`, this.world(c), hx, hy, hz, yaw + this.spec.yaw); }
+  private build(): Solid[] {
+    const out: Solid[] = [this.body], C = A.court.half;
+    for (const w of WALLS) { const s = this.walls.get(w.id)!; if (s.up > 0 && !s.broken) out.push(this.solid(w.id, v(w.p.x, w.h / 2 - 0.5, w.p.z), w.w / 2, w.h / 2 + 0.5, w.d / 2, w.yaw)); }
+    for (const p of PIERS) if (this.piers.get(p.id)!.up > 0) out.push(this.solid(p.id, v(p.p.x, A.pier.tall / 2, p.p.z), A.pier.half, A.pier.tall / 2, A.pier.half));
+    if (this.phase !== 'sleep') out.push(this.solid('shut', v(0, 4, C + 1.6), 4.5, 5, 1.2));
+    if (!this.gate) out.push(this.solid('gate', v(0, 4, -C - 1.6), 5.5, 5, 1.2));
+    if (this.phase === 'slide' || this.phase === 'won') for (const s of STEPS) if (!s.gap && s.i > this.fallen) { out.push(this.solid(`slab${s.i}`, v(s.p.x, s.p.y - 1.5, s.p.z), A.slide.wide / 2, 1.5, A.slide.stride / 2 + 0.28, s.yaw)); if (s.bar) out.push(this.solid(`bar${s.i}`, v(s.p.x, s.p.y + 0.5, s.p.z), A.slide.wide / 2, 0.5, 0.4, s.yaw)); }
+    return out;
+  }
+  private renew(h: Host) { this.solids = this.build(); h.rebuild(); }
+  private hint(h: Host, key: string, text: string) { if (!this.told.has(key)) { this.told.add(key); h.say('hint', text); } }
+  private play(id: ClipId, rate = 1) { if (this.clip.id !== id || !('loop' in CLIPS[id])) this.clip = { id, t: 0, rate }; else this.clip.rate = rate; }
+
+  // --- a tick ----
+  tick(h: Host, inp: Input) {
+    this.pt += DT; h.rouse(); const P = this.mine(h.player.p); this.vel = v((P.x - this.was.x) / DT, 0, (P.z - this.was.z) / DT); if (Math.hypot(this.vel.x, this.vel.z) > 14) this.vel = v(); this.was = P;
+    const C = CLIPS[this.clip.id]; this.clip.t += DT * this.clip.rate; if ('loop' in C) this.clip.t %= C.dur; else this.clip.t = Math.min(this.clip.t, C.dur);
+    for (const w of this.walls.values()) if (w.broken) w.broken.t += DT;
+    if (this.phase === 'sleep') { this.go(h, 'cow'); this.begin('roll'); h.cue('creak', this.world(this.cow.p)); h.say('objective', 'Something moves inside it'); }
+    if (this.flung > 0) this.fly(h);
+    // Nobody gets his breath back by keeping out of it.
+    this.spared = this.ride ? 0 : this.spared + DT; if (this.spared > 5 && this.phase !== 'slide') h.wear(0);
+    if (this.ride) this.riding(h);
+    else if (this.phase === 'slide') this.sliding(h, P);
+    else { this.feel(h); if (!this.ride) { if (this.act) this.doing(h, P, this.act); else if ((this.lull -= DT) <= 0) this.choose(h, P); else this.stand(P); } }
+    if (this.phase === 'maze' || this.phase === 'horns') this.labyrinth(h);
+    this.listen(h, P); this.place(h); this.camera = lens(this, h.player.p); void inp;
+  }
+  private go(h: Host, p: Phase) {
+    this.phase = p; this.to(p); this.pt = 0; this.act = null; this.lull = 0.4; this.wear = this.glance = this.spared = this.again = this.horn = this.stage = this.balked = 0; this.stance = p === 'fists' ? 'two' : 'four';
+    if (p === 'maze') { for (const w of WALLS) if (w.of === 'ruin') this.shatter(h, w, w.p, v(0, 0, 1)); this.people(h); this.raised = 0; this.soulT = -1; }
+    if (p === 'horns') for (const w of WALLS) if (w.of === 'maze' && !this.walls.get(w.id)!.broken) this.shatter(h, w, w.p, this.away(this.p, w.p));
+    if (p === 'horns') for (const s of this.souls) if (s.dead < 0) this.slay(h, s, 3); // the walls come down on whoever is left
+    if (p === 'slide') { this.gate = true; this.fallen = -1; this.slide = this.taken = this.best = 0; this.down = -K.slide.start / A.slide.stride; this.lane = 0; this.rock = 2.2; this.surge = 2.6; this.play('stagger-run'); }
+    h.flag(`${this.spec.id}.${p}`); h.cue(`phase-${p}`, this.world(this.p)); this.renew(h);
+  }
+  private begin(kind: ActKind, o: Partial<Act> = {}, clip?: ClipId): Act {
+    this.n++; const a: Act = { kind, t: 0, dur: 0, to: v(), hit: false, got: null, mark: null, tugs: 0, more: [], roll: 0, far: 0, way: [], ...o }; if (isBlow(kind)) { this.play(kind, BLOWS[kind].rate); this.stance = kind === 'gore' || kind === 'rear' ? 'four' : 'two'; } else if (clip) this.play(clip); return this.act = a;
+  }
+  private blow(h: Host, kind: BlowKind, more: BlowKind[] = []) { const a = this.begin(kind, { more, roll: h.rand(), to: this.mine(h.player.p) }); this.speed = 0; this.glance = 0; h.cue(`${kind}-tell`, this.world(this.head)); return a; }
+  private open(clip: ClipId, dur: number) { this.speed = 0; return this.begin('open', { dur }, clip); }
+  private done(lull: number = K.lull) { this.act = null; this.lull = lull; this.speed = 0; }
+  private away(a: V3, b: V3) { const d = hdist(a, b) || 1; return v((b.x - a.x) / d, 0, (b.z - a.z) / d); }
+  private face(q: V3, rate: number) { this.yaw = turn(this.yaw, yawOf(q.x - this.p.x, q.z - this.p.z), rate * DT); }
+  /** Between two acts he turns to him, and comes on. */
+  private stand(P: V3) { this.face(P, 3); const d = hdist(P, this.p); if (this.phase === 'fists') { this.play('walk', 1.2); if (d > 3.6) this.move(3.4); } else this.play('quad-idle', 1.3); }
+  /** Go forward. True if the edge of the court stopped him. */
+  private move(sp: number) { this.speed = sp; const f = fwd(this.yaw), x = this.p.x + f.x * sp * DT, z = this.p.z + f.z * sp * DT, k = A.court.keep; this.p.x = clamp(x, -k, k); this.p.z = clamp(z, -k, k); return Math.abs(x) > k || Math.abs(z) > k; }
+  /** His body is in the way of feet, unless it is running or carried off them. */
+  private place(h: Host) { const four = this.stance === 'four', away = this.off || this.speed > 6 || !!this.ride || !!this.act?.mark || this.act?.kind === 'roll' || this.phase === 'slide' || this.phase === 'won', w = this.world(v(this.p.x, away ? -500 : BODY, this.p.z)); this.body.h.x = four ? A.size.half : 1.15; this.body.h.z = four ? A.size.long : 1.15; h.move(this.body, w, this.yaw + this.spec.yaw); }
+  private listen(h: Host, P: V3) {
+    const a = this.act, q = this.world(v(this.p.x, this.p.y + 3, this.p.z)), e = h.player.p, d = hdist(P, this.p), run = this.speed > 6;
+    this.heard = { p: q, what: this.phase === 'cow' && this.cow.burst < 0.2 ? 'none' : a?.kind === 'fury' || a?.kind === 'charge' && this.speed < 1 ? 'bellow' : run ? 'hooves' : 'breath', loud: clamp((run || a?.kind === 'charge' ? 1.3 : 0.6) - d / 45, 0.1, 1), hidden: h.world.ray(v(e.x, e.y + 1.5, e.z), mix(q, v(e.x, e.y + 1.5, e.z), Math.min(0.9, 5.4 / Math.max(1, d)))) < 1 };
+    if (this.speed > 1) { this.stride += this.speed * DT; if (this.stride > (run ? 3.6 : 2.2)) { this.stride = 0; h.cue('hoof', q, run ? 1 : 0.45); } }
+  }
+
+  // --- blows given ----
+  /** Is that point of a blade in his body? */
+  private touches(q: V3) { const f = fwd(this.yaw), x = q.x - this.p.x, z = q.z - this.p.z, lz = x * f.x + z * f.z, lx = x * -f.z + z * f.x; return this.stance === 'four' ? Math.abs(lx) < A.size.half + 1 && lz > -A.size.long - 1 && lz < A.size.front + 1 : Math.hypot(x, z) < 2.7; }
+  private feel(h: Host) {
+    const b = h.blow; if (!b || this.phase === 'won' || this.cow.burst < 0.3) return; const q = this.mine(b.p); if (!this.touches(q)) return; const n = b.heavy ? 2 : 1, a = this.act;
+    if (!this.tender) { this.wear += n * K.chip; h.cue('glance', b.p); if (a && isBlow(a.kind) || a?.kind === 'charge') return; this.glance += n; return; }
+    this.balked = this.spared = 0; h.cue(this.bare ? 'fist' : 'cut', b.p, n / 2); h.addIre(3); if (this.cow.worn > 0 && this.phase === 'cow') { this.cow.worn = Math.max(0, 1 - this.wear / K.need.cow * 1.2); if (this.cow.worn === 0) h.cue('shell-falls', this.world(this.p)); }
+    if (a!.kind === 'stuck') { this.horn += n; h.cue('horn-cut', this.world(this.head), this.horn / K.need.horn); if (this.horn >= K.need.horn) { this.begin('unhorn', { dur: CLIPS.unhorn.dur }, 'unhorn'); h.cue('horn-cracks', this.world(this.head)); } return; }
+    this.wear += n; if (this.phase === 'cow') this.wounds.ribs = Math.max(this.wounds.ribs, Math.min(0.3, this.wear / K.need.cow * 0.3)); else if (this.phase === 'maze') this.wounds.ribs = Math.max(this.wounds.ribs, 0.3 + Math.min(0.2, this.wear / K.need.maze * 0.2));
+    if (this.phase === 'fists' && a!.kind !== 'fury') { const to = K.bout.filter(k => this.wear >= k).length; if (to > this.stage) { this.stage = to; if (to === 1) this.wounds.cheek = 0.5; if (to === 2) this.wounds.ribs = Math.max(this.wounds.ribs, 0.75); h.cue(`stagger${to}`, this.world(this.head), to); if (to === 3) { this.start(h, 'bout'); return; } this.open(to === 1 ? 'stagger1' : 'stagger2', to === 1 ? 1 : 1.7); } }
+  }
+
+  // --- what he does next ----
+  private choose(h: Host, P: V3) {
+    const d = hdist(P, this.p), hand = this.n % 2 ? 'backhandL' : 'backhandR';
+    if (this.phase === 'cow' && this.wear >= K.need.cow || this.phase === 'maze' && this.wear >= K.need.maze) { this.rage(h); return; }
+    if (d < 7.5 && this.phase !== 'fists' && Math.abs(angDiff(yawOf(P.x - this.p.x, P.z - this.p.z), this.yaw)) > 1) { this.face(P, 6); this.play('quad-idle', 2); return; }
+    if (this.glance >= K.patience) { this.blow(h, this.stance === 'two' ? hand : this.n % 3 ? 'gore' : 'rear'); return; }
+    // He is a brute and no fool: a pier that has cheated him is gone round, and then he comes at him on foot.
+    if (this.balked > 0 && (this.phase === 'maze' && this.raised > 1 || this.phase === 'horns') && this.shut(this.p, P)) { if (this.balked++ < 3) { this.roam(h, P); return; } if (Math.hypot(this.vel.x, this.vel.z) > 3) { this.balked = 1; this.charge(h, 0); return; } if (d > 4.6) { this.balked--; this.stand(P); this.play('walk', 1.8); this.stance = 'two'; const q = { ...this.p }; this.move(5.5); if (PIERS.some(p => hdist(p.p, this.p) < 2.4)) { this.p = q; this.yaw += 0.9; this.move(5.5); } this.speed = 5.5; return; } this.balked = 1; this.blow(h, hand); return; }
+    if (this.phase === 'cow' || this.phase === 'horns') { if (d < 7.5) { const turnN = this.told.size + this.n; if (this.again++ % 2 === 0) { this.blow(h, turnN % 3 === 1 ? 'rear' : 'gore'); return; } this.roam(h, P); return; } this.charge(h, this.phase === 'cow' && this.wear > K.need.cow * 0.5 || this.phase === 'horns' && this.n % 3 === 0 ? 1 : 0); return; }
+    if (this.phase === 'maze') {
+      if (this.raised < 2) { this.begin('tear', { dur: CLIPS.slam.dur }, 'slam'); this.stance = 'two'; h.cue('tear-tell', this.world(this.head)); return; }
+      // Backed against the wall of the court no charge can reach Dante: he is walked down there, on foot.
+      if (d >= 6.5 && d < 13 && Math.max(Math.abs(P.x), Math.abs(P.z)) > A.court.keep + 1) { this.stand(P); this.stance = 'two'; this.breaks(h); this.move(5.5); this.play('walk', 1.8); this.again += this.again % 2; return; }
+      if (d < 7 && this.again % 2 === 0) { this.again++; const k = this.again % 6; this.hint(h, 'hands', 'He is a man from the shoulders down. {parry} or {dodge}'); this.blow(h, k === 5 ? 'grab' : k === 3 ? 'slam' : hand, k === 1 ? [hand === 'backhandL' ? 'backhandR' : 'backhandL'] : []); return; }
+      if ((d < 10 || this.soulT < 0) && this.soulT <= 0) { this.soulT = 1; this.roam(h, P); return; } this.soulT = 0; this.again += this.again % 2; this.hint(h, 'hear', 'Listen. He comes through the walls'); this.charge(h, this.wear > K.need.maze * 0.6 ? 1 : 0); return;
+    }
+    if (this.phase === 'fists') {
+      if (d > 5.6) { this.stand(P); this.move(5.5); this.play('walk', 1.8); if (this.pt > 0.5 && d > 9) this.charge(h, 0); return; }
+      this.hint(h, 'fists', 'Bare hands. Turn his blow with {parry}, then strike'); const other = hand === 'backhandL' ? 'backhandR' : 'backhandL', sets: BlowKind[][] = [['hook'], ['straight', 'straight'], ['hook', 'headbutt'], ['slam'], ['straight', 'hook'], [hand, other], ['headbutt'], ['straight', 'straight', 'hook'], ['grab'], ['hook', 'straight', 'headbutt']], s = sets[this.again++ % sets.length];
+      this.blow(h, s[0], s.slice(1));
+    }
+  }
+  /** Is there a pier between two places? */
+  private shut(a: V3, b: V3) { const l = hdist(a, b) || 1, f = this.away(a, b); return PIERS.some(p => { if (this.piers.get(p.id)!.up < 0.5) return false; const x = p.p.x - a.x, z = p.p.z - a.z, q = x * f.x + z * f.z; return q > 0 && q < l + 1 && Math.abs(x * -f.z + z * f.x) < 2.3; }); }
+  /** "He bit himself." Each time deeper; and while his teeth are in his own arm he sees nothing. */
+  private rage(h: Host) { this.speed = 0; this.begin('fury', { dur: CLIPS.bite.dur + 0.5 }, 'bite'); h.cue('fury', this.world(this.head)); }
+  /** Off round the corners and out of sight, by the ways that are open: to where somebody hides, if he can. */
+  private prowl(h: Host, P: V3): boolean {
+    const N = A.cells, from = cellOf(this.p), his = cellOf(P), key = (i: number, j: number) => j * N + i, prev = new Map<number, number>([[key(from.i, from.j), -1]]), q = [key(from.i, from.j)], dist = new Map([[q[0], 0]]); let best = -1, b = -99;
+    while (q.length) {
+      const k = q.shift()!, i = k % N, j = Math.floor(k / N), n = dist.get(k)!, c = cellAt(i, j), d = hdist(c, P); if (n > 0 && d > 9) { const e = h.player.p, o = this.world(v(c.x, 2.5, c.z)), dark = h.world.ray(v(e.x, e.y + 1.5, e.z), o) < 1, near = this.souls.filter(s => s.dead < 0 && hdist(s.p, c) < 4).length, s = (dark ? 8 : 0) + (near ? 8 : 0) + Math.min(near, 4) * 3.5 - Math.abs(n - 4) * 1.2 - (d > 20 ? 4 : 0) - (this.balked > 0 && this.shut(c, P) ? 9 : 0) + h.rand() * 2; if (s > b) { b = s; best = k; } }
+      if (n < 7) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + x, o = j + z; if (a < 0 || o < 0 || a >= N || o >= N || a === his.i && o === his.j || prev.has(key(a, o)) || this.barred(i, j, a, o)) continue; prev.set(key(a, o), k); dist.set(key(a, o), n + 1); q.push(key(a, o)); }
+    }
+    if (best < 0) return false; const way: V3[] = []; for (let k = best; k >= 0; k = prev.get(k)!) way.unshift(cellAt(k % N, Math.floor(k / N))); if (way.length > 1 && hdist(this.p, way[1]) < hdist(way[0], way[1])) way.shift();
+    this.stance = 'four'; this.begin('roam', { dur: 4, way, to: way[way.length - 1] }, 'charge'); this.speed = 5; h.cue('snort', this.world(this.head)); return true;
+  }
+  /** Does a wall of the Labyrinth stand between two neighbouring cells? */
+  private barred(i: number, j: number, x: number, z: number) { const w = this.walls.get(between(i, j, x, z)); return !!w && w.up > 0 && !w.broken; }
+  private roam(h: Host, P: V3) {
+    if (this.phase === 'maze' && this.prowl(h, P)) return;
+    // To the furthest he can get without going over Dante; in the maze, by way of somebody.
+    let to = v(), b = -99; const kill = this.phase === 'maze' ? this.souls.filter(s => s.dead < 0) : [], pts = [...kill.map(s => s.p), ...[-13, 0, 13].flatMap(x => [-13, 0, 13].map(z => v(x, 0, z)))];
+    pts.forEach((q, i) => { const d = hdist(q, P), u = clamp(((P.x - this.p.x) * (q.x - this.p.x) + (P.z - this.p.z) * (q.z - this.p.z)) / (hdist(q, this.p) ** 2 || 1), 0, 1), pass = hdist(mix(this.p, q, u), P), k = Math.min(d, 17) + Math.min(pass, 4) * 2 + (i < kill.length ? 7 : 0) - (d > 23 ? 5 : 0) - (hdist(q, this.p) < 5 ? 9 : 0) - (this.balked > 0 && this.shut(q, P) ? 12 : 0) + h.rand() * 2; if (d > 8 && k > b) { b = k; to = { ...q }; } });
+    this.stance = 'four'; this.begin('roam', { dur: 2.6, to }, 'charge'); this.speed = 4; h.cue('snort', this.world(this.head));
+  }
+  private charge(h: Host, again: number) { this.stance = 'four'; this.speed = 0; this.begin('charge', { dur: K.charge.tell, tugs: again, roll: h.rand() }, 'charge-in'); h.cue('charge-tell', this.world(this.head)); }
+
+  // --- doing it ----
+  private doing(h: Host, P: V3, a: Act) {
+    a.t += DT;
+    if (isBlow(a.kind)) { this.deal(h, P, a, a.kind); return; }
+    switch (a.kind) {
+      case 'roll': this.rolls(h, P, a); return;
+      case 'birth': { const B = K.cow; this.p = { ...this.cow.p }; this.cow.burst = clamp((a.t - B.burst + 0.3) / 0.6, 0, 1); if (!a.hit && a.t >= B.burst) { a.hit = true; h.cue('burst', this.world(this.p)); h.say('objective', 'The infamy of Crete'); if (hdist(P, this.p) < B.shards) this.wound(h, B.dmg, this.p, 8); } if (a.t >= CLIPS.birth.dur) this.done(0.05); else if (a.t > 1.6) this.face(P, 2); return; }
+      case 'charge': this.charging(h, P, a); return;
+      case 'skid': { const u = a.t / CLIPS.skid.dur; this.breaks(h); if (this.move(K.run.speed * Math.max(0, 1 - a.t / 0.7) ** 1.3)) this.speed = 0; if (a.t < DT * 1.5) h.cue('skid', this.world(this.p)); if (u > 0.3 && u < 0.92) this.yaw += Math.PI / (0.62 * CLIPS.skid.dur) * DT * a.far; if (u >= 1) { this.p.y = 0; if (a.tugs > 0 && hdist(P, this.p) > 6.5) this.charge(h, a.tugs - 1); else if (a.got === 'hit') this.done(0.2); else this.open('quad-idle', this.phase === 'cow' || this.phase === 'maze' || this.phase === 'horns' ? K.pant[this.phase] : 0.5); } return; }
+      case 'open': if (a.t > a.dur) { this.done(this.phase === 'fists' ? 0.25 : K.lull); return; } if (!this.hornR && this.phase === 'horns' && a.far === 1) this.mountable(h, P); return;
+      case 'roam': {
+        if (a.way.length) {
+          this.speed = Math.min(K.run.gallop, this.speed + 22 * DT); let left = this.speed * DT; while (left > 0 && a.way.length) { const q = a.way[0], d = hdist(q, this.p), k = Math.min(left, d); if (d > 0.01) { this.p.x += (q.x - this.p.x) / d * k; this.p.z += (q.z - this.p.z) / d * k; } left -= k; if (d <= k + 0.01) a.way.shift(); }
+          const look = a.way[0] && hdist(a.way[0], this.p) < 2.5 && a.way[1] ? a.way[1] : a.way[0]; if (look) this.face(look, 7); this.trample(h);
+          // Whoever he comes upon on the way he stops for.
+          const s = this.souls.filter(s => s.dead < 0 && hdist(s.p, this.p) < (a.way.length ? 5 : 6.5) && h.world.ray(this.world(v(this.p.x, 1, this.p.z)), this.world(v(s.p.x, 1, s.p.z))) >= 1).sort((x, y) => hdist(x.p, this.p) - hdist(y.p, this.p))[0]; if (a.way.length && !(s && a.t > 0.6)) return; this.speed = 0; if (s) this.feeds(h, s); else this.done(0.1); return;
+        }
+        this.face(a.to, K.run.turn); const near = hdist(this.p, a.to), v0 = near < 3 || a.t > a.dur ? 0 : K.run.gallop; this.speed = v0 > this.speed ? Math.min(v0, this.speed + 22 * DT) : Math.max(v0, this.speed - 40 * DT); this.breaks(h); this.trample(h); this.move(this.speed);
+        const s = this.phase === 'maze' ? this.souls.find(s => s.dead < 0 && hdist(s.p, this.p) < 5.5) : undefined; if (s) { this.feeds(h, s); return; }
+        if (this.speed <= 0.5 && a.t > 0.3) this.done(0.12); return;
+      }
+      case 'feed': { const s = this.souls[a.far]; if (!a.hit) { this.face(s.p, 7); s.to = { ...s.p }; if (a.t >= CLIPS.gore.hit) { a.hit = true; for (const o of this.souls) if (o.dead < 0 && (o === s || hdist(o.p, s.p) < 7)) this.slay(h, o, 7); } } if (a.t > a.dur) this.done(0.1); return; }
+      case 'tear': { const T = CLIPS.slam; this.face(P, 2); if (!a.hit && a.t >= T.hit) { a.hit = true; this.raised++; const at = ahead(this.p, this.yaw, 3); h.cue('tear', this.world(at), this.raised); this.ring(h, P, at, 5, 20); if (this.raised === 2) { h.say('objective', 'The Labyrinth'); } } if (a.t > a.dur) this.done(0.1); return; }
+      case 'fury': {
+        if (!a.hit && a.t >= CLIPS.bite.hit) { a.hit = true; const k = this.phase === 'cow' ? 1 : this.phase === 'maze' ? 2 : 3; this.wounds.forearm = k / 3; h.cue('bite', this.world(this.head), k); }
+        if (a.t > a.dur) { if (this.phase === 'cow') { this.cow.worn = 0; this.wounds.ribs = 0.3; this.go(h, 'maze'); } else if (this.phase === 'maze') { this.wounds.ribs = 0.5; this.go(h, 'horns'); h.say('objective', 'Let him break himself on the piers'); } else { this.go(h, 'fists'); h.say('objective', 'As Theseus did, with bare hands'); } } return;
+      }
+      case 'stuck': if (a.t > a.dur) { h.cue('wrench', this.world(this.head)); this.blow(h, 'gore'); } return;
+      case 'unhorn': if (!a.hit && a.t >= CLIPS.unhorn.hit) { a.hit = true; this.hornR = false; this.hornAt = ahead(this.p, this.yaw, A.size.front, 1.2, 0.2); h.cue('horn-breaks', this.world(this.head)); h.addIre(12); h.say('objective', 'Take the horn. Leap the bull'); } if (a.hit) { this.mountable(h, P); if (this.ride) return; } if (a.t > a.dur) { this.open('stagger2', K.reel).far = 1; } return;
+    }
+  }
+  private feeds(h: Host, s: Soul) { this.begin('feed', { dur: CLIPS.gore.dur + 0.15, to: { ...s.p }, far: this.souls.indexOf(s) }, 'gore'); this.speed = 0; h.cue('feed-tell', this.world(s.p)); }
+  private rolls(h: Host, P: V3, a: Act) {
+    const B = K.cow, c = this.cow; if (a.t < B.creak) { c.yaw = turn(c.yaw, yawOf(P.x - c.p.x, P.z - c.p.z), 0.9 * DT); this.p = { ...c.p }; this.yaw = c.yaw; return; }
+    const u = (a.t - B.creak) / B.roll, sp = B.speed * Math.sin(Math.min(1, u) * Math.PI) * 1.3, f = fwd(c.yaw); if (a.t - DT < B.creak) h.cue('roll', this.world(c.p)); c.p.x += f.x * sp * DT; c.p.z += f.z * sp * DT; this.p = { ...c.p }; this.yaw = c.yaw; this.breaks(h);
+    if (!a.hit && sp > 2) { const x = P.x - c.p.x, z = P.z - c.p.z, lz = x * f.x + z * f.z, lx = x * -f.z + z * f.x; if (Math.abs(lx) < B.half && Math.abs(lz) < 3.4 && !h.untouchable) { a.hit = true; this.wound(h, B.dmg, c.p, 8); } }
+    if (u >= 1) { this.begin('birth', {}, 'birth'); h.cue('split', this.world(c.p)); }
+  }
+  /** A blow that throws him off his feet. */
+  private wound(h: Host, dmg: number, from: V3, push: number): boolean {
+    const P = h.player, hp = P.hp; if (h.untouchable) return false; h.hurt(dmg, this.world(from)); if (P.hp >= hp) return false;
+    if (P.hp > 0 && P.state !== 'dead' && push > 0) { const q = this.mine(P.p), o = this.away(from, q), d = this.dir(o.x, o.z); h.fling(d.x * push, push * 0.55, d.z * push); } return true;
+  }
+  private ring(h: Host, P: V3, at: V3, r: number, dmg: number, push = 8) { h.cue('slam', this.world(at), r / 6); h.crush(this.world(at), r); for (const s of this.souls) if (s.dead < 0 && hdist(s.p, at) < r) this.slay(h, s, 6); return hdist(P, at) < r && P.y < 2 ? this.wound(h, dmg, at, push) : false; }
+  private deal(h: Host, P: V3, a: Act, k: BlowKind) {
+    const B = BLOWS[k], C = CLIPS[k], ct = this.clip.t;
+    if (a.mark === 'held') { this.holding(h, a); return; }
+    if (!a.hit) {
+      if (ct < C.hit - 0.16) { this.face(P, B.turn); if (this.phase === 'fists' && hdist(P, this.p) > 3.2) { this.move(2.6); this.speed = 0; } }
+      if (ct >= C.hit) {
+        a.hit = true; const d = hdist(P, this.p), off = Math.abs(angDiff(yawOf(P.x - this.p.x, P.z - this.p.z), this.yaw)); this.strikeWalls(h, k);
+        if ('r' in B) { const at = ahead(this.p, this.yaw, B.at); a.got = this.ring(h, P, at, B.r, B.dmg, B.push) ? 'hit' : 'miss'; }
+        else if (d > B.reach || off > B.arc || P.y > 3.5) a.got = 'miss';
+        else if (B.parry && h.parrying) a.got = 'parried';
+        else if (h.untouchable) a.got = 'miss';
+        else if (k === 'grab') { a.got = 'hit'; a.mark = 'held'; a.t = 0; h.cue('caught', h.player.p); h.say('hint', '{attack} Cut yourself out'); return; }
+        else if (B.parry && h.player.state === 'guard') { a.got = 'blocked'; h.wear(B.dmg * 0.35); h.cue('blocked', h.player.p); }
+        else a.got = this.wound(h, B.dmg, this.p, B.push) ? 'hit' : 'miss';
+        if (a.got === 'miss') h.cue('whiff', this.world(this.head)); if (a.got === 'hit') h.cue('struck', h.player.p);
+        if (a.got === 'parried') { this.spared = 0; h.cue('parried', h.player.p); h.addIre(8); if (a.more.length) this.wear += 1; else this.open('stagger1', this.phase === 'fists' ? 1.35 : 1.6); }
+      }
+      return;
+    }
+    if (ct >= B.next && a.more.length) { this.blow(h, a.more[0], a.more.slice(1)); return; }
+    if (ct >= C.dur) this.done(this.phase === 'fists' ? 0.35 : 0.15);
+  }
+  /** Fists and horns go through whatever stone is in front of him. */
+  private strikeWalls(h: Host, k: BlowKind) { if (this.phase === 'fists') return; const r = k === 'rear' || k === 'slam' ? 4 : 5; for (const x of [-1.5, 0, 1.5]) for (let f = 1; f <= r; f++) this.breakAt(h, ahead(this.p, this.yaw, f, x), fwd(this.yaw)); }
+  private holding(h: Host, a: Act) {
+    const G = K.grab, q = ahead(this.p, this.yaw, 2.2, 0.8 * Math.sin(a.t * 9), 4.2 + 0.3 * Math.sin(a.t * 5)); h.seat(this.world(q), this.yaw + Math.PI + this.spec.yaw);
+    if (h.pressed('attack')) { a.tugs++; h.cue('cut', h.player.p, 0.5); }
+    if (a.tugs >= G.tugs) { h.cue('loosed', h.player.p); h.release(); h.place(this.world(ahead(this.p, this.yaw, 3.4, 0, 0.1))); this.wear += 2; this.open('stagger1', 1.3); }
+    else if (a.t > G.hold) { h.cue('crushed', h.player.p); h.hurt(G.dmg, null); if (h.player.hp > 0) { const f = this.dir(fwd(this.yaw).x, fwd(this.yaw).z); h.release(f.x * 9, 5, f.z * 9); } this.done(0.8); }
+  }
+
+  // --- the charge ----
+  private charging(h: Host, P: V3, a: Act) {
+    const C = K.charge, d = hdist(P, this.p);
+    if (a.mark === 'horned') { this.horned(h, a); return; }
+    if (a.t < C.tell) { const s = Math.max(0, d - A.size.front) / K.run.speed, q = v(P.x + this.vel.x * s, 0, P.z + this.vel.z * s); this.face(q, a.t < 0.2 ? 12 : 7); a.to = q; if (a.t > 0.3 && a.t - DT <= 0.3) this.warn(h); return; }
+    if (!a.hit) { a.hit = true; this.speed = K.run.speed * 0.5; this.play('charge'); h.cue('charge', this.world(this.p)); }
+    this.speed = Math.min(K.run.speed, this.speed + K.run.acc * DT); const f = fwd(this.yaw), x = P.x - this.p.x, z = P.z - this.p.z, lz = x * f.x + z * f.z, lx = x * -f.z + z * f.x;
+    if (a.far === 0) { if (lz < C.lock) a.far = 0.001; else { const s = (lz - A.size.front) / K.run.speed; this.face(v(P.x + this.vel.x * s, 0, P.z + this.vel.z * s), C.bend); } }
+    const edge = this.move(this.speed); if (a.far > 0) a.far += this.speed * DT; this.trample(h);
+    const pier = PIERS.find(p => { const s = this.piers.get(p.id)!; if (s.up < 0.5) return false; const px = p.p.x - this.p.x, pz = p.p.z - this.p.z, l = px * f.x + pz * f.z, w = Math.abs(px * -f.z + pz * f.x); return w < 1.9 && l > 0 && l < A.size.front + A.pier.half; });
+    if (pier) { this.meets(h, pier.id, pier.p); return; }
+    this.breaks(h);
+    // The cliff is no shelter either: against it the horns reach further.
+    if (Math.abs(lx) < C.half && lz > -1.5 && lz < A.size.front + (edge ? 2.2 : 0) && P.y < 3.5 && !h.untouchable && h.player.state !== 'dead') {
+      const hp = h.player.hp; h.hurt(C.dmg, this.world(this.p)); if (h.player.hp < hp) { h.cue('gored', h.player.p); if (h.player.hp > 0) { a.mark = 'horned'; a.t = 0; this.hint(h, 'horned', '{attack} Wrench free'); } else this.skid(a, lx, 'hit'); return; }
+    }
+    if (edge || lz < -C.over || a.t > C.tell + C.most) this.skid(a, lx);
+  }
+  private skid(a: Act, lx: number, got: Act['got'] = null) { this.begin('skid', { tugs: a.tugs, far: lx > 0 ? -1 : 1, got }, 'skid'); }
+  /** On the horns, through whatever is in the way, and then thrown through more of it. */
+  private horned(h: Host, a: Act) {
+    const f = fwd(this.yaw), O = K.horned; this.speed = K.run.speed; const edge = this.move(this.speed); this.trample(h); if (this.breaks(h)) h.wear(O.wall);
+    if (h.player.state === 'dead') { this.skid(a, 0, 'hit'); return; }
+    h.seat(this.world(ahead(this.p, this.yaw, A.size.front - 0.6, 0.3 * Math.sin(a.t * 17), 3.6)), this.yaw + Math.PI + this.spec.yaw);
+    if (h.pressed('attack') && a.t > 0.12) { h.cue('wrenched', h.player.p); h.release(); h.place(this.world(this.clear(ahead(this.p, this.yaw, 0.5, 2.6, 0.1)))); this.skid(a, 1); this.act!.t = 0.1; return; }
+    if (edge || a.t > O.hold) { const d = this.dir(f.x, f.z), at = this.clear(this.mine(h.player.p)); h.place(this.world(at)); h.release(d.x * O.vx, O.vy, d.z * O.vx); this.flung = O.flight; h.cue('thrown', h.player.p); this.skid(a, 0, 'hit'); this.act!.tugs = 0; }
+  }
+  private clear(q: V3) { const k = A.court.half - 0.8; return v(clamp(q.x, -k, k), q.y, clamp(q.z, -k, k)); }
+  /** Dante goes through the scenery, not back from it. */
+  private fly(h: Host) { this.flung -= DT; const P = h.player; if (P.state !== 'air') { if (this.flung < K.horned.flight - 0.15) this.flung = 0; return; } const q = this.mine(P.p), s = Math.hypot(P.vel.x, P.vel.z) || 1, w = this.mine(v(P.p.x + P.vel.x / s, P.p.y, P.p.z + P.vel.z / s)), f = this.away(q, w); for (const k of [0.3, 0.9]) if (this.breakAt(h, v(q.x + f.x * k, 0, q.z + f.z * k), f, 0.4)) { h.cue('through', P.p); h.wear(K.horned.wall); } }
+  /** The wall he is about to come through shakes. */
+  private warn(h: Host) { const f = fwd(this.yaw); for (let k = 3; k < 24; k++) { const q = v(this.p.x + f.x * k, 0, this.p.z + f.z * k), w = this.wallAt(q, 0.3); if (w) { h.cue('burst-tell', this.world(v(q.x, 2, q.z))); } if (hdist(q, this.p) > hdist(this.act!.to, this.p)) return; } }
+  /** Stone that does not give. */
+  private meets(h: Host, id: string, at: V3) {
+    const o = this.away(this.p, at); this.p.x = clamp(at.x - o.x * (A.size.front + 0.35), -A.court.keep, A.court.keep); this.p.z = clamp(at.z - o.z * (A.size.front + 0.35), -A.court.keep, A.court.keep); this.yaw = yawOf(o.x, o.z); this.speed = 0; const s = this.piers.get(id)!; s.cracks = Math.min(3, s.cracks + 1); this.balked++; h.cue('pier', this.world(at), s.cracks);
+    if (this.phase === 'horns' && this.hornR) { this.begin('stuck', { dur: K.stuck }, 'stuck'); h.cue('stuck', this.world(this.head)); this.hint(h, 'stuck', 'His horn is fast in the stone. Cut it'); } else if (this.phase === 'horns') this.open('stagger2', K.reel).far = 1; else this.open('stagger2', K.dazed + 0.6);
+  }
+  private wallAt(q: V3, pad: number): Wall | null { for (const w of WALLS) { const s = this.walls.get(w.id)!; if (s.up < 0.3 || s.broken) continue; const c = Math.cos(w.yaw), n = Math.sin(w.yaw), x = q.x - w.p.x, z = q.z - w.p.z; if (Math.abs(x * c - z * n) < w.w / 2 + pad && Math.abs(x * n + z * c) < w.d / 2 + pad) return w; } return null; }
+  private breakAt(h: Host, q: V3, dir: { x: number; z: number }, pad = 0.35) { const w = this.wallAt(q, pad); if (!w) return false; this.shatter(h, w, q, dir); this.renew(h); return true; }
+  private shatter(h: Host, w: Wall, at: V3, dir: { x: number; z: number }) { const s = this.walls.get(w.id)!; if (s.broken) return; const was = s.up; s.broken = { at: v(at.x, 1.5, at.z), dir: v(dir.x, 0, dir.z), t: 0 }; if (was > 0) { h.cue('wall', this.world(v(at.x, 2, at.z)), w.h / 7); /* Whoever hid behind it is under it. */ for (const o of this.souls) if (o.dead < 0 && hdist(o.p, ahead(at, yawOf(dir.x, dir.z), 2.5)) < 4.5) this.slay(h, o, 8); } }
+  private breaks(h: Host) { let n = false; const f = fwd(this.yaw); for (const k of [0, 2.2, A.size.front]) for (const x of [-1.6, 0, 1.6]) n = this.breakAt(h, ahead(this.p, this.yaw, k, x), f) || n; return n; }
+
+  // --- II. The Labyrinth ----
+  private people(h: Host) { this.souls = Array.from({ length: K.souls.n }, (_, i) => { const [x, z] = [[0, 1], [5, 1], [1, 5], [3, 0]][i % K.souls.herd], c = cellAt(x, z), p = v(c.x + (h.rand() - 0.5) * 2.4, 0, c.z + (h.rand() - 0.5) * 2.4); return { p, yaw: 0, dead: -1, vel: v(), to: { ...p } }; }); }
+  private slay(h: Host, s: Soul, push: number) { const o = this.away(this.p, s.p); s.dead = 0; s.vel = v(o.x * push, 5, o.z * push); h.cue('slain', this.world(s.p), this.souls.filter(q => q.dead < 0).length); }
+  private trample(h: Host) { for (const s of this.souls) if (s.dead < 0 && hdist(s.p, ahead(this.p, this.yaw, 1.8)) < K.souls.reach) this.slay(h, s, 9); }
+  private labyrinth(h: Host) {
+    if (this.phase === 'maze' && this.raised > 0 && this.risen < 1) {
+      this.risen = Math.min(this.raised < 2 ? 0.5 : 1, this.risen + DT / 2.6); const t = this.risen * 2.6, P = this.mine(h.player.p); let fresh = false;
+      const clear = (p: V3, yaw: number, w: number, d: number) => { const c = Math.cos(yaw), n = Math.sin(yaw), hit = (q: V3, r: number) => { const x = q.x - p.x, z = q.z - p.z; return Math.abs(x * c - z * n) < w / 2 + r && Math.abs(x * n + z * c) < d / 2 + r; }; return !hit(P, 0.7) && ![-2.5, 0, 2.5].some(k => hit(ahead(this.p, this.yaw, k), 1.6)); };
+      for (const w of WALLS) { const s = this.walls.get(w.id)!; if (w.of !== 'maze' || s.broken || s.up >= 1) continue; if (s.up === 0) { if (t < w.at) continue; if (!clear(w.p, w.yaw, w.w, w.d)) { if (this.risen >= 1) this.shatter(h, w, w.p, v(0, 0, 1)); continue; } fresh = true; h.cue('wall-rises', this.world(w.p)); } s.up = Math.min(1, s.up + DT / 0.5); }
+      for (const p of PIERS) { const s = this.piers.get(p.id)!; if (s.up >= 1) continue; if (s.up === 0) { if (t < p.at || !clear(p.p, 0, 1.9, 1.9)) continue; fresh = true; } s.up = Math.min(1, s.up + DT / 0.5); }
+      if (fresh) this.renew(h);
+    } else if (this.risen >= 1) for (const o of [...this.walls.values(), ...this.piers.values()]) if (o.up > 0 && o.up < 1) o.up = Math.min(1, o.up + DT / 0.5);
+    // They run from the sound of him to the only man there with a sword, cell by cell, by whatever way is open: and so into the charge that is meant for Dante.
+    const him = this.mine(h.player.p);
+    this.souls.forEach((s, n) => {
+      if (s.dead >= 0) { s.dead += DT; if (s.p.y > 0 || s.vel.y > 0) { s.vel.y -= 18 * DT; s.p.x += s.vel.x * DT; s.p.y = Math.max(0, s.p.y + s.vel.y * DT); s.p.z += s.vel.z * DT; if (s.p.y === 0) s.vel = v(); } const k = A.court.half - 0.5; s.p.x = clamp(s.p.x, -k, k); s.p.z = clamp(s.p.z, -k, k); return; }
+      if (this.phase !== 'maze' || this.risen < 0.5) return; const d = hdist(s.p, s.to);
+      if (d < 0.4) { const first = this.souls.find((o, i) => o.dead < 0 && i % K.souls.herd === n % K.souls.herd)!, f = cellOf(first.to), own = cellOf(s.p); if (first !== s && Math.abs(f.i - own.i) + Math.abs(f.j - own.j) < 2 && hdist(first.p, s.p) < 7) { if (f.i === own.i && f.j === own.j || !this.barred(own.i, own.j, f.i, f.j)) { const q = cellAt(f.i, f.j); s.to = v(q.x + (h.rand() - 0.5) * 2.4, 0, q.z + (h.rand() - 0.5) * 2.4); return; } } const c = cellOf(s.p); let b = -99, to = s.to; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = c.i + x, j = c.j + z; if (i < 0 || j < 0 || i >= A.cells || j >= A.cells || this.barred(c.i, c.j, i, j)) continue; const q = cellAt(i, j), k = Math.min(12, hdist(q, this.p)) - hdist(q, him) * 0.8 + h.rand() * 6; if (k > b) { b = k; to = v(q.x + (h.rand() - 0.5) * 2.4, 0, q.z + (h.rand() - 0.5) * 2.4); } } s.to = to; }
+      else { const sp = Math.min(d, K.souls.speed * DT * (hdist(s.p, this.p) < 7 ? 0.7 : hdist(s.p, this.p) < 14 ? 1.2 : 0.8)); s.vel = v((s.to.x - s.p.x) / d * sp / DT, 0, (s.to.z - s.p.z) / d * sp / DT); s.p.x += s.vel.x * DT; s.p.z += s.vel.z * DT; s.yaw = yawOf(s.vel.x, s.vel.z); s.vel.y = 0; }
+    });
+  }
+
+  // --- III. The horn, and the leap ----
+  private canLeap(P: V3) { const a = this.act; return this.phase === 'horns' && !this.hornR && !!a && (a.kind === 'unhorn' && a.hit || a.kind === 'open' && a.far === 1) && hdist(P, this.p) < 7; }
+  private mountable(h: Host, P: V3) { if (this.canLeap(P) && h.pressed('interact')) this.start(h, 'neck'); }
+
+  // --- on him ----
+  private start(h: Host, id: RideId) { this.ride = { id, step: 0, t: 0, go: true, wait: 0, from: this.mine(h.player.p), side: Math.cos(this.yaw) * -this.p.x + Math.sin(this.yaw) * this.p.z >= 0 ? 1 : -1 }; this.sayRide = -1; this.act = null; this.speed = 0; if (id === 'neck') { this.hornAt = null; this.play('buck'); } h.flag(`${this.spec.id}.${id}`); }
+  /** The neck under him: thrown up, down and round. */
+  private bucks() { const t = this.pt * Math.PI * 2 / 0.75; return { y: 0.7 * Math.max(0, Math.sin(t)), roll: 0.35 * Math.sin(t * 0.5), yaw: 0.9 * DT * Math.sin(this.pt * 2.6) }; }
+  private saddle(): { p: V3; yaw: number } {
+    const R = this.ride!, B = RIDES[R.id][R.step], u = clamp(R.t / B.dur, 0, 1), S = A.size.hump;
+    if (R.id === 'neck') {
+      // Away from the pier, and round towards the open court.
+      const b = this.bucks(), mid = v(); this.yaw += b.yaw; const l = hdist(this.p, mid); if (l > 3) { this.face(mid, 0.7); const o = this.away(this.p, mid); this.p.x += o.x * 1.7 * DT; this.p.z += o.z * 1.7 * DT; }
+      const on = ahead(this.p, this.yaw, S.f + (R.step === 5 ? -0.4 : 0), b.roll + (R.step === 5 ? 0.7 : 0), S.y + b.y);
+      if (R.step === 0) { const q = mix(R.from, on, smooth(u)); q.y += Math.sin(u * Math.PI) * 2.6; return { p: q, yaw: this.yaw }; }
+      if (R.step === 6) { const q = mix(on, this.clear(ahead(this.p, this.yaw, 6.5, 2)), u); q.y = lerp(on.y, 0.1, u * u) + Math.sin(u * Math.PI) * 1.6; return { p: q, yaw: this.yaw + Math.PI }; }
+      return { p: on, yaw: this.yaw };
+    }
+    if (R.id === 'bout') {
+      const near = ahead(this.p, this.yaw, 1.9, 0, 0.05), up = ahead(this.p, this.yaw, 1.3, 0.5, 2.3); if (R.step === 0) return { p: mix(R.from, near, smooth(u * 1.4)), yaw: this.yaw + Math.PI }; if (R.step < 3) return { p: near, yaw: this.yaw + Math.PI };
+      if (R.step === 3) return { p: mix(near, up, smooth(u)), yaw: this.yaw + Math.PI }; if (R.step === 4) return { p: up, yaw: this.yaw + Math.PI };
+      // Through the shut gate and out on to the mountain.
+      const to = STEPS[0].p, k = smooth((u - 0.15) / 0.85), q = mix(up, v(to.x, 0.05, to.z), k); q.y += Math.sin(k * Math.PI) * 3; return { p: q, yaw: 0 };
+    }
+    const at = v(PASSAGE.p.x, PASSAGE.p.y + 0.02, PASSAGE.p.z - 1.5); return { p: mix(R.from, at, smooth(R.step === 0 ? u : 1)), yaw: R.step === 0 && u < 0.6 ? 0 : Math.PI };
+  }
+  private riding(h: Host) {
+    const R = this.ride!, L = RIDES[R.id], B = L[R.step]; if (h.player.state === 'dead') return;
+    if (this.sayRide !== R.step) { this.sayRide = R.step; R.go = !B.ask; R.wait = 0; R.t = 0; if (B.hint) h.say('hint', B.hint); if (!B.ask) this.beat(h, B); }
+    if (!R.go) { R.wait += DT; if (h.pressed(B.ask!)) { R.go = true; this.beat(h, B); } else if (R.wait > K.answer) { this.slips(h); return; } } else R.t += DT;
+    if (R.id === 'taken') this.swallowed(h);
+    const s = this.saddle(); if (R.id === 'bout' && !this.gate && s.p.z < -A.court.half + 0.6) { this.gate = true; h.cue('gate', this.world(v(s.p.x, 2, -A.court.half - 1))); this.renew(h); } h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.go && R.t < B.dur || !R.go) return;
+    if (++R.step < L.length) return; const id = R.id; this.ride = null;
+    if (id === 'neck') { this.bare = true; h.release(); h.cue('unarmed', h.player.p); this.rage(h); }
+    else if (id === 'bout') { h.release(); this.go(h, 'slide'); h.place(this.world(v(STEPS[0].p.x, 0.05, STEPS[0].p.z)), this.spec.yaw); h.say('objective', 'Run to the passage'); }
+    else { h.release(); h.place(this.world(v(PASSAGE.p.x, PASSAGE.p.y + 0.05, PASSAGE.p.z - 1.5))); this.taken = 1; this.off = true; this.phase = 'won'; this.pt = 0; this.win(); this.renew(h); h.say('objective', 'Go down while he is in his fury'); }
+  }
+  private beat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.clip) this.play(B.clip); if (B.wound) this.wounds[B.wound] = Math.max(this.wounds[B.wound], B.to ?? 1); if (B.ask) h.addIre(6); }
+  /** Too slow: he throws him. What went in stays in. */
+  private slips(h: Host) {
+    const R = this.ride!; this.ride = null; h.cue('slipped', h.player.p); const f = fwd(this.yaw), d = this.dir(-f.z, f.x); h.place(this.world(this.clear(ahead(this.p, this.yaw, R.id === 'bout' ? 3 : 0.5, R.id === 'bout' ? 0 : 3, 0.4)))); h.release(d.x * 6, 5, d.z * 6); h.hurt(K.slip, null);
+    if (R.id === 'bout') { this.stage = 2; this.wear = K.bout[2] - 4; this.done(0.6); } else { this.done(0.8); this.stance = 'four'; }
+  }
+
+  // --- V. "As is that bull who breaks loose at the moment in which he has received the mortal blow" (12.22) ----
+  private sliding(h: Host, P: V3) {
+    const S = K.slide, w = A.slide.stride, u = alongOf(P), n = STEPS.length; if (h.player.state === 'dead') return; this.best = Math.max(this.best, u); this.slide = clamp(this.best / n, 0, 1);
+    const under = wayAt(clamp(u, 0, n)).y; if (P.y < under - 7) { h.kill(); return; }
+    if (u > n - 0.2 && h.player.state === 'ground' && P.y > PASSAGE.p.y - 1) { this.slide = 1; this.start(h, 'taken'); return; }
+    let a = this.act; const gap = (u - this.down) * w; let sp: number = gap > S.slack ? S.hurry : S.pace;
+    if (a?.kind === 'lunge') {
+      a.t += DT; if (a.t < S.tell) { sp = S.pace + 1; if (a.t < S.tell - 0.2) a.far = this.side(P, u); this.lane += clamp(a.far - this.lane, -7 * DT, 7 * DT); }
+      else if (a.t < S.tell + S.secs) { sp = S.surge; if (!a.hit) { a.hit = true; this.play('charge'); h.cue('charge', this.world(this.p)); } if (!a.got && Math.abs(this.side(P, u) - this.lane) < S.half && gap > -1 && gap < A.size.front && P.y < under + 2.6 && this.strikeOnWay(h, S.dmg)) { a.got = 'hit'; this.act = a = null; this.down = u - 3.4; this.surge = 2.4; this.play('stagger-run'); } }
+      else { this.act = a = null; this.surge = S.rest; this.play('stagger1'); }
+    } else {
+      this.surge -= DT; if (this.surge > S.rest - 1.4 && this.surge <= S.rest) sp = 2; else if (this.clip.id !== 'stagger-run') this.play('stagger-run'); this.lane += clamp(1.8 * Math.sin(this.pt * 1.1) - this.lane, -2 * DT, 2 * DT);
+      if (gap < 3.4 && u >= 0 && this.surge < S.rest - 1.4 && Math.abs(this.side(P, u) - this.lane) < 2.6) { if (this.strikeOnWay(h, S.dmg)) { this.down = u - 3.2; this.surge = 2.4; } }
+      else if (gap < S.near && this.surge <= 0 && u < n - 5 && this.pt > 1.5) { a = this.begin('lunge', { roll: h.rand(), far: this.side(P, u) }, 'charge-in'); h.cue('lunge-tell', this.world(this.p)); this.hint(h, 'lunge', 'He lunges. Out of his way'); }
+    }
+    this.down = Math.min(n - 3, this.down + sp / w * DT); this.speed = sp; const at = wayAt(this.down), y = wayYaw(this.down); this.yaw = y; this.p = ahead(at, y, 0, this.lane); if (this.down < 0) this.p = mix(v(0, 0, -A.court.half + 6), at, clamp(1 + this.down / 4, 0, 1));
+    // What he has trodden on goes, and the mountain lets go above.
+    const gone = Math.floor(this.down) - 2; if (gone > this.fallen) { for (let i = Math.max(0, this.fallen + 1); i <= gone; i++) if (!STEPS[i].gap) h.cue('slab-falls', this.world(STEPS[i].p), i); this.fallen = gone; this.renew(h); }
+    if ((this.rock -= DT) <= 0 && this.pt > 1.5) { this.rock = S.rock; const lead = u + Math.max(3, Math.hypot(this.vel.x, this.vel.z)) * S.warn / w, i = Math.round(lead); if (i < n - 3 && ![-1, 0, 1, 2].some(k => STEPS[i + k]?.gap || STEPS[i + k]?.bar)) { const c = wayAt(lead), q = ahead(c, wayYaw(lead), 0, this.aim = clamp(this.side(P, u), -3, 3)); h.strike(this.world(q), S.r, S.warn, S.rockDmg); h.cue('rock-tell', this.world(v(q.x, q.y + 12, q.z))); } else this.rock = 0.5; }
+    if (this.pt < 0.2) this.hint(h, 'run', 'Run. The mountain is going with him');
+  }
+  private side(P: V3, u: number) { const c = wayAt(u); return clamp((P.x - c.x) * Math.cos(wayYaw(u)), -3.6, 3.6); }
+  private strikeOnWay(h: Host, dmg: number) { if (h.untouchable) return false; const P = h.player, hp = P.hp; h.hurt(dmg, this.world(this.p)); if (P.hp >= hp) return false; h.cue('gored', P.p); if (P.hp > 0) { const f = this.dir(fwd(this.yaw).x, fwd(this.yaw).z); h.fling(f.x * 9, 5, f.z * 9); } return true; }
+  /** He leaps after Dante, gets his arms over the lip, and the mountain takes him. */
+  private swallowed(h: Host) {
+    const R = this.ride!, t = R.step === 0 ? R.t : R.step === 1 ? 1.1 + R.t : 2.8 + R.t, lip = v(PASSAGE.p.x, PASSAGE.p.y - 3.2, PASSAGE.p.z + PASSAGE.d / 2 + 1.6); this.yaw = 0; this.speed = 0;
+    if (R.step === 0) { const u = R.t / 1.1, from = wayAt(this.down); this.p = mix(from, lip, smooth(u)); this.p.y += Math.sin(Math.min(1, u) * Math.PI) * 3; this.stance = 'four'; } else if (R.step === 1) { this.stance = 'two'; this.p = v(lip.x, lip.y - 0.25 * R.t, lip.z); } else { this.p = v(lip.x, lip.y - 0.4 - 11 * R.t * R.t, lip.z + 2.4 * R.t); }
+    this.taken = clamp(t / 5.4, 0, 1); const gone = Math.floor(lerp(this.fallen, STEPS.length - 1, clamp((t - 1) / 3, 0, 1) ** 2)); if (gone > this.fallen) { for (let i = this.fallen + 1; i <= gone; i++) if (!STEPS[i].gap) h.cue('slab-falls', this.world(STEPS[i].p), i); this.fallen = gone; this.renew(h); }
+  }
+
+  reset(h: Host) {
+    const p = this.phase === 'sleep' || this.phase === 'won' ? 'cow' : this.phase; this.ride = null; this.act = null; this.gate = false; this.flung = 0; this.off = false; this.hornAt = null; this.souls = []; this.told.delete('horned');
+    const wall = (of: Wall['of'], up: number) => { for (const w of WALLS) if (w.of === of) { const s = this.walls.get(w.id)!; s.up = up; s.broken = null; } };
+    if (p === 'cow') { wall('ruin', 1); this.wounds.ribs = 0; this.wounds.forearm = 0; this.cow.worn = 1; this.cow.burst = 1; }
+    const horns = p === 'horns'; if (horns) { this.hornR = true; this.bare = false; this.wounds.hump = this.wounds.shoulder = 0; } if (p === 'fists') { this.wounds.cheek = 0; this.wounds.ribs = 0.5; }
+    this.go(h, p); this.was = v(); this.clip = { id: 'quad-idle', t: 0, rate: 1 };
+    if (p === 'maze') { wall('maze', 1); for (const s of this.piers.values()) s.up = 1; this.risen = 1; this.raised = 2; this.soulT = 1; }
+    if (p === 'slide') { this.p = v(0, 0, -A.court.half + 6); this.yaw = 0; h.place(this.world(v(STEPS[0].p.x, 0.05, STEPS[0].p.z)), this.spec.yaw); this.play('stagger-run'); }
+    else { this.p = p === 'maze' ? cellAt(2, 1) : { ...HOME }; this.yaw = Math.PI; h.place(this.world(START[p]), this.spec.yaw); this.lull = 0.9; if (p === 'cow') this.cow.p = { ...HOME }; }
+    this.was = this.mine(h.player.p); this.renew(h);
+  }
+  override prompt(h: Host) { if (this.ride) { const B = RIDES[this.ride.id][this.ride.step]; return B.ask === 'interact' && !this.ride.go ? B.cue === 'seize' ? 'Take him by the horn' : 'Hold on' : null; } return this.canLeap(this.mine(h.player.p)) ? 'Leap the bull' : null; }
+
+  // --- how to win ----
+  override advise(h: Host, skill: number, n: number): Input | null {
+    if (this.won || this.phase === 'sleep') return null; const inp: Input = { ...NO_INPUT }, P = this.mine(h.player.p), a = this.act, late = a && a.roll > skill + 0.12 ? 0.22 : 0, tap = n % 4 < 2, d = hdist(P, this.p);
+    const go = (x: number, z: number, sprint = true) => { const l = Math.hypot(x, z) || 1, q = this.dir(x / l, z / l); inp.mx = q.x; inp.mz = q.z; inp.sprint = sprint; return inp; }, run = (q: V3, sprint = true) => go(q.x - P.x, q.z - P.z, sprint);
+    if (this.ride) { const R = this.ride, B = RIDES[R.id][R.step]; if (B.ask && !R.go && R.wait > 0.15 + (1 - skill) * 0.9 && (skill > 0.7 || h.time % 7 > 1)) inp[B.ask] = n % 14 < 3; return inp; }
+    if (this.phase === 'slide') return this.flee(h, P, late, n, inp, go);
+    if (a?.mark) { inp.attack = n % (skill > 0.7 ? 12 : 24) < 3 && a.t > (1 - skill) * 0.8; return inp; }
+    // Which way is there room to go, across his line?
+    const aside = (yaw: number) => { const f = fwd(yaw), x = P.x - this.p.x, z = P.z - this.p.z, s0 = x * -f.z + z * f.x >= 0 ? 1 : -1, room = (s: number) => { const e = h.player.p, q = this.dir(-f.z * s, f.x * s); return h.world.ray(v(e.x, e.y + 1, e.z), v(e.x + q.x * 4, e.y + 1, e.z + q.z * 4)); }, s = room(s0) >= 0.95 || room(s0) >= room(-s0) ? s0 : -s0; return go(-f.z * s, f.x * s); };
+    const cut = () => { const f = fwd(this.yaw), l = clamp((P.x - this.p.x) * f.x + (P.z - this.p.z) * f.z, -A.size.long + 0.5, A.size.front - 0.6), at = this.stance === 'four' ? (a?.kind === 'stuck' ? this.head : v(this.p.x + f.x * l, 0, this.p.z + f.z * l)) : this.p, near = hdist(at, P); run(at, near > 4.5); if (near < 3) { inp.mx *= 0.3; inp.mz *= 0.3; inp.sprint = false; inp.attack = skill > 0.7 ? tap : n % 26 < 3; } return inp; };
+    if (!a) return this.phase === 'fists' ? d > 4 ? run(this.p) : inp : d > 8 ? inp : inp;
+    if (a.kind === 'roll') { if (a.t > K.cow.creak - 0.1 + late && Math.abs(angDiff(yawOf(P.x - this.p.x, P.z - this.p.z), this.yaw)) < 0.6) return aside(this.yaw); return inp; }
+    if (a.kind === 'birth') return d < K.cow.shards + 1.5 && a.t < 0.7 ? go(P.x - this.p.x, P.z - this.p.z) : inp;
+    if (a.kind === 'charge') {
+      const f = fwd(this.yaw), lz = (P.x - this.p.x) * f.x + (P.z - this.p.z) * f.z, lx = Math.abs((P.x - this.p.x) * -f.z + (P.z - this.p.z) * f.x), due = a.t < K.charge.tell ? 9 : (lz - A.size.front) / K.run.speed;
+      if (due > 0.14 - late) { if (this.phase !== 'horns' || due < 0.35) return inp; const at = PIERS.map(p => p.p).sort((q, r) => hdist(q, P) - hdist(r, P))[0], o = this.away(at, this.p), t = v(at.x + o.x * 2.4, 0, at.z + o.z * 2.4); return hdist(t, P) > 0.8 ? run(t, hdist(t, P) > 3) : inp; }
+      if (lz > -1.5 && lx < K.charge.half + 1.2) { aside(this.yaw); inp.dodge = tap; } return inp;
+    }
+    if (a.kind === 'tear' && !a.hit) { return a.t > 0.3 && hdist(P, ahead(this.p, this.yaw, 3)) < 6 ? go(P.x - this.p.x, P.z - this.p.z) : inp; }
+    if (this.canLeap(P)) { inp.interact = n % 16 < 3; return inp; }
+    if (a.kind === 'open' && a.far === 1 && !this.hornR) return run(this.p);
+    if (isBlow(a.kind) && !a.hit) {
+      const B = BLOWS[a.kind], left = (CLIPS[a.kind].hit - this.clip.t) / B.rate;
+      if ('r' in B) { const at = ahead(this.p, this.yaw, B.at); if (hdist(P, at) < B.r + 0.8 && left < 0.75 - late * 2) { go(P.x - at.x || 0.1, P.z - at.z); inp.dodge = left < 0.12 && tap; } return inp; }
+      if (d > B.reach + 0.5) return this.phase === 'fists' ? run(this.p, false) : inp;
+      if (B.parry && skill > 0.3) { if (left < 0.11 - late) inp.parry = tap; return inp; } if (left < 0.14 - late) { go(P.x - this.p.x, P.z - this.p.z); inp.dodge = tap; } return inp;
+    }
+    if (this.tender) return cut();
+    if (a.kind === 'skid') return run(this.p); if (this.phase === 'horns' && a.kind === 'roam') { const at = PIERS.map(p => p.p).sort((q, r) => hdist(q, P) - hdist(r, P))[0]; return hdist(at, P) > 3.2 ? run(at) : inp; }
+    return inp;
+  }
+  private flee(h: Host, P: V3, late: number, n: number, inp: Input, go: (x: number, z: number, s?: boolean) => Input): Input {
+    const u = alongOf(P), a = this.act, to = wayAt(Math.min(STEPS.length + 1, u + 1.6)), side = this.side(P, u), s = STEPS[clamp(Math.round(u), 0, STEPS.length - 1)]; let want = 0; void s;
+    if (u > STEPS.length - 0.6) return go(PASSAGE.p.x - P.x, PASSAGE.p.z - P.z);
+    if (a?.kind === 'lunge' && a.t > 0.3 + late * 2) { want = a.far > 0 ? -3.2 : 3.2; if (a.t > K.slide.tell - 0.02 + late && a.t < K.slide.tell + 0.5 && Math.abs(side - this.lane) < K.slide.half + 0.3) inp.dodge = n % 4 < 2; }
+    else if (K.slide.rock - this.rock < K.slide.warn && K.slide.rock - this.rock > 0.15 + late * 2) want = this.aim >= 0 ? this.aim - 3.2 : this.aim + 3.2;
+    const near = [0, 1, 2].some(k => STEPS[clamp(Math.round(u) + k, 0, STEPS.length - 1)].gap); if (near && !(a?.kind === 'lunge')) want = clamp(side, -2, 2); if (near) inp.dodge = false;
+    const y = wayYaw(u), k = clamp((want - side) * 0.35, -0.75, 0.75), dx = to.x - wayAt(u).x, dz = to.z - wayAt(u).z, l = Math.hypot(dx, dz) || 1; const dodge = inp.dodge; go(dx / l + Math.cos(y) * k, dz / l - Math.sin(y) * k); inp.dodge = dodge; void h; return inp;
+  }
+  override hash() { return [this.pt, this.phase.length, this.p.x, this.p.z, this.yaw, this.clip.t, this.wear, this.horn, this.fallen, this.down, this.risen, this.ride?.step ?? -1, ...this.souls.flatMap(s => [s.p.x, s.p.z])]; }
+}

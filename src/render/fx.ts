@@ -6,9 +6,11 @@ import { Arrows } from './fx/arrows.ts';
 import { Env } from './fx/env.ts';
 import { KIND, Particles } from './fx/particles.ts';
 import { Rings } from './fx/rings.ts';
+import { SHOW } from './fight/execution.ts';
 import { Sense } from './fx/sense.ts';
 import { Weather } from './fx/weather.ts';
 import { Fight } from './fight/index.ts';
+import type { Matter } from './fight/hand.ts';
 import { Sky } from './sky.ts';
 import { Elements } from './elements/index.ts';
 
@@ -25,11 +27,16 @@ export class Fx {
     this.scene = scene; this.sim = sim; const env = this.env = new Env(sim.level.mood), m = sim.level.mood, a = new Color(m.accent), d = new Color(m.ambient).lerp(new Color(m.key), 0.25);
     this.fire = [a.r * 2.2, a.g * 2.2, a.b * 2.2]; this.dust = [d.r * 1.1 + 0.02, d.g * 1.1 + 0.02, d.b * 1.1 + 0.02]; this.smoulder = sim.hazards.map(() => 0);
     this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim); this.fight = new Fight(scene, env, sim, this.bits, this.dust);
-    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.fight.meshes]; scene.add(...this.meshes); if (r) this.elements = new Elements(scene, sim, r);
+    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.fight.meshes]; scene.add(...this.meshes); if (r) { const el = this.elements = new Elements(scene, sim, r); SHOW.ice = p => el.shatter(p, 0.6); }
   }
 
   /** Reduced motion, from the game's own switch. */
   set still(v: boolean) { this.fight.still = v; }
+  /** The elements thread's own drawing of what he holds in his hand, in place of the simple one in `fight/hand.ts`. */
+  set matter(m: Matter) { this.fight.matter = m; }
+
+  /** Whether a dead man's own body is to be put away. */
+  buried(id: string) { return this.fight.buried(id); }
 
   event(e: SimEvent) {
     const p = e.p, P = this.sim.player; this.fight.event(e); this.elements?.event(e, this.sim);
@@ -43,7 +50,7 @@ export class Fx {
       case 'splash': this.splash(p); break;
       case 'death': this.burst(p, 0.9, 22, INK, 2.4, 1.1, 1.8); this.motes(p, 26, this.fire, 1.6); break;
       case 'respawn': this.motes(p, 24, GRACE, 1.4); break;
-      case 'wrath': this.flare(p.x, p.y + 1.1, p.z, KIND.ring, 5, 0.45, this.fire, 1.4); this.flare(p.x, p.y + 1.1, p.z, KIND.flare, 3.6, 0.35, this.fire, 1.2); this.sparks(p.x, p.y + 1, p.z, 46, 8, this.fire, 0.8); this.puffs(p, 14, 5, 0.9, 0.4); break;
+      case 'wrath': this.flare(p.x, p.y + 1.1, p.z, KIND.flare, 2.6, 0.22, this.fire, 1.2); this.sparks(p.x, p.y + 1, p.z, 46, 8, this.fire, 0.8); this.kindle(p, 26); this.puffs(p, 14, 5, 0.9, 0.4); break;
       case 'checkpoint': this.rings.grace(this.sim.checkpoint); this.motes(p, 40, GRACE, 2.6); break;
       case 'alert': this.flare(p.x, p.y + 2.15, p.z, KIND.flare, 0.9, 0.4, this.fire, 1.1); break;
       case 'strike': if (e.what === 'weight') { this.puffs(p, 26, e.r * 2.4, 1.5, 0.6); this.chips(p, 22, 6); } else this.erupt(p, e.r); break;
@@ -54,6 +61,9 @@ export class Fx {
     }
   }
 
+  /** A thing of wood, clay or stone has burst: its dust, and splinters too small to be worked out. */
+  smash(b: { x: number; y: number; z: number; kind: string; speed: number }) { const k = Math.min(1, b.speed / 12), stone = b.kind === 'slab' || b.kind === 'urn'; this.puffs(b, Math.round((stone ? 16 : 9) * (0.5 + k)), 2 + 3 * k, stone ? 1.5 : 1, stone ? 0.6 : 0.42); if (stone) this.chips(b, 14, 3 + 4 * k); }
+
   update(sim: Sim, dt: number) {
     const E = this.env, P = sim.player; dt = Math.min(dt, 0.1); E.clock.value += dt; E.sim.value = sim.time; E.beat.value = sim.clock; E.eye.value.set(P.p.x, P.p.y + 1, P.p.z);
     if (!sim.cutscene && sim.time > 0) {
@@ -62,19 +72,22 @@ export class Fx {
     }
     this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.fight.update(sim, dt); this.bits.flush(); this.elements?.update(sim, dt);
     // Drawn once while empty, so that the first splash or arrow does not stop the game to build a shader.
-    if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
+    if (SHOW.on) this.rings.marks.visible = this.rings.columns.visible = false; if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
   }
   dispose() { this.elements?.dispose(); this.sky.dispose(); this.fight.dispose(this.scene); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
 
   // --- continuous: dive streamers and the state of Dante's anger ---
   private trail(sim: Sim, dt: number) {
     const P = sim.player, q = this.bits.p, r = this.bits.rand, falling = P.state === 'air' && P.vel.y < -11, band = sim.level.ire && P.state !== 'dead' ? sim.band : 'calm';
-    this.owed = Math.min(12, this.owed + dt * (P.state === 'dive' ? 95 : falling ? 45 : band === 'wrath' ? 85 : band === 'righteous' ? 26 : band === 'sullen' ? 9 : 0));
+    this.owed = Math.min(12, this.owed + dt * (P.state === 'dive' ? 95 : falling ? 45 : band === 'wrath' ? 85 : band === 'righteous' ? 7 : band === 'sullen' ? 9 : 0));
     for (; this.owed >= 1; this.owed--) {
       this.reset(); const a = r() * 6.283, c = Math.cos(a), s = Math.sin(a);
       if (P.state === 'dive' || falling) { const m = P.state === 'dive' && P.move ? P.move : null, k = m ? 1 / m.dur : 0, vx = m ? (m.to.x - m.from.x) * k : P.vel.x, vz = m ? (m.to.z - m.from.z) * k : P.vel.z, vy = m ? (m.to.y - m.from.y) * k * 2 * Math.min(1, P.t * k) : P.vel.y; q.kind = KIND.spark; q.x = P.p.x + c * (0.35 + r() * 0.5) + vx * 0.12; q.y = P.p.y + 0.9 + r() * 0.8 + vy * 0.1; q.z = P.p.z + s * (0.35 + r() * 0.5) + vz * 0.12; q.vx = vx * 0.3; q.vy = vy * 0.3 - 0.5; q.vz = vz * 0.3; q.size = 0.05; q.grow = 0.02; q.stretch = 0.3; q.life = 0.5; this.tint([0.75, 0.82, 0.95], 0.45); }
-      else if (band === 'wrath') { const hot = r() < 0.5; q.kind = hot ? KIND.spark : KIND.flame; const w = 0.3 + r() * 0.2; q.x = P.p.x + c * w; q.y = P.p.y + r() * 1.6; q.z = P.p.z + s * w; q.vx = c * 0.5; q.vy = 1.8 + r() * 2.2; q.vz = s * 0.5; q.drag = 1.2; q.life = 0.35 + r() * 0.5; q.size = hot ? 0.05 : 0.18; q.grow = hot ? 0.02 : 0.5; q.stretch = 0.09; hot ? this.tint(this.fire, 1.5) : this.tint(this.fire, 0.28); }
-      else if (band === 'righteous') { q.kind = KIND.spark; q.x = P.p.x + c * 0.45; q.y = P.p.y + r() * 0.8; q.z = P.p.z + s * 0.45; q.vx = -s * 0.7; q.vy = 0.9 + r() * 1.1; q.vz = c * 0.7; q.drag = 0.6; q.life = 0.8 + r() * 0.6; q.size = 0.035; q.grow = 0.015; q.stretch = 0.05; this.tint(GRACE, 1.3); }
+      else if (band === 'wrath') { // It burns off his shoulders and back and streams away behind him as he moves; embers do most of the work.
+        const hot = r() < 0.72, w = 0.16 + r() * 0.16, h = hot ? r() * 1.6 : 0.55 + r() * 0.85; q.kind = hot ? KIND.spark : KIND.flame; q.x = P.p.x + c * w; q.y = P.p.y + h; q.z = P.p.z + s * w; q.vx = c * 0.4 + P.vel.x * 0.35; q.vy = 1.4 + r() * (hot ? 2.6 : 1); q.vz = s * 0.4 + P.vel.z * 0.35; q.drag = 1.6; q.life = hot ? 0.4 + r() * 0.7 : 0.26 + r() * 0.26;
+        q.size = hot ? 0.03 : 0.1; q.grow = hot ? 0.012 : 0.2 + r() * 0.16; q.stretch = 0.05; this.tint(this.fire, hot ? 1.6 : 0.8);
+      }
+      else if (band === 'righteous') { q.kind = KIND.spark; q.x = P.p.x + c * 0.45; q.y = P.p.y + r() * 0.8; q.z = P.p.z + s * 0.45; q.vx = -s * 0.7; q.vy = 0.9 + r() * 1.1; q.vz = c * 0.7; q.drag = 0.6; q.life = 0.8 + r() * 0.6; q.size = 0.014; q.grow = 0.006; q.stretch = 0.03; this.tint(GRACE, 0.6); }
       else { q.x = P.p.x + c * 0.25; q.y = P.p.y + 0.7 + r() * 0.8; q.z = P.p.z + s * 0.25; q.vx = c * 0.15; q.vy = -0.5; q.vz = s * 0.15; q.life = 1.3; q.size = 0.25; q.grow = 0.8; q.floor = P.p.y; this.tint(INK, 0.4); }
       this.bits.emit();
     }
@@ -118,10 +131,12 @@ export class Fx {
   private reset() { const q = this.bits.p; q.kind = KIND.smoke; q.vx = q.vy = q.vz = 0; q.floor = -1e4; q.gravity = 0; q.drag = 0.01; q.stretch = 0; q.delay = 0; }
   private tint(c: RGB, a: number) { const q = this.bits.p; q.r = c[0]; q.g = c[1]; q.b = c[2]; q.a = a; }
   private flare(x: number, y: number, z: number, kind: number, size: number, life: number, c: RGB, a: number) { this.reset(); const q = this.bits.p; q.kind = kind; q.x = x; q.y = y; q.z = z; q.life = life; q.size = size * (kind === KIND.ring ? 0.15 : 0.6); q.grow = size; this.tint(c, a); this.bits.emit(); }
-  /** Dust thrown outward along the ground. */
-  private puffs(p: V3, n: number, speed: number, size: number, a: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = (i + R()) / n * 6.283, v = speed * (0.6 + R() * 0.6); q.x = p.x + Math.cos(t) * 0.15; q.y = p.y + 0.12; q.z = p.z + Math.sin(t) * 0.15; q.vx = Math.cos(t) * v; q.vy = 0.3 + R() * 0.5; q.vz = Math.sin(t) * v; q.drag = 3.2; q.life = 0.5 + R() * 0.5 + size * 0.4; q.size = size * 0.4; q.grow = size * (1.3 + R() * 0.8); q.floor = p.y; this.tint(this.dust, a); this.bits.emit(); } }
+  /** Dust thrown outward along the ground: low, dark and soon gone. */
+  private puffs(p: V3, n: number, speed: number, size: number, a: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = (i + R()) / n * 6.283, v = speed * (0.6 + R() * 0.6); q.x = p.x + Math.cos(t) * 0.15; q.y = p.y + 0.12; q.z = p.z + Math.sin(t) * 0.15; q.vx = Math.cos(t) * v; q.vy = 0.15 + R() * 0.3; q.vz = Math.sin(t) * v; q.gravity = -0.4; q.drag = 3.2; q.stretch = 0.9; q.life = Math.min(0.9, 0.35 + R() * 0.35 + size * 0.12); q.size = size * 0.4; q.grow = size * (1.3 + R() * 0.8); q.floor = p.y; this.tint([this.dust[0] * 0.5, this.dust[1] * 0.46, this.dust[2] * 0.4], a * 0.6); this.bits.emit(); } }
   private sparks(x: number, y: number, z: number, n: number, speed: number, c: RGB, life: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, h = R() * 1.7 - 0.6, w = Math.sqrt(Math.max(0, 1 - h * h * 0.8)), v = speed * (0.35 + R() * 0.9); q.kind = KIND.spark; q.x = x; q.y = y; q.z = z; q.vx = Math.cos(t) * w * v; q.vy = h * v; q.vz = Math.sin(t) * w * v; q.gravity = -13; q.drag = 1.6; q.life = life * (0.5 + R() * 0.8); q.size = 0.045; q.grow = 0.012; q.stretch = 0.05; this.tint(c, 1.7); this.bits.emit(); } }
   private chips(p: V3, n: number, speed: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, v = speed * (0.3 + R() * 0.7); q.kind = KIND.chip; q.x = p.x + Math.cos(t) * 0.3; q.y = p.y + 0.1; q.z = p.z + Math.sin(t) * 0.3; q.vx = Math.cos(t) * v * 0.6; q.vy = v; q.vz = Math.sin(t) * v * 0.6; q.gravity = -20; q.life = 1.1; q.size = q.grow = 0.05 + R() * R() * 0.2; q.floor = p.y; this.tint([this.dust[0] * 0.5, this.dust[1] * 0.5, this.dust[2] * 0.5], 1); this.bits.emit(); } }
+  /** Flame thrown up in a low ring about his feet. */
+  private kindle(p: V3, n: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = (i + R()) / n * 6.283, w = 0.35 + R() * 0.4, v = 2.4 + R() * 2; q.kind = KIND.flame; q.x = p.x + Math.cos(t) * w; q.y = p.y + 0.1 + R() * 0.3; q.z = p.z + Math.sin(t) * w; q.vx = Math.cos(t) * v; q.vy = 1 + R() * 2.2; q.vz = Math.sin(t) * v; q.drag = 4; q.life = 0.35 + R() * 0.35; q.size = 0.18; q.grow = 0.4 + R() * 0.35; this.tint(this.fire, 0.9); this.bits.emit(); } }
   /** Embers that lift away and take their time. */
   private motes(p: V3, n: number, c: RGB, life: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, w = 0.2 + R() * 1.1; q.kind = KIND.spark; q.x = p.x + Math.cos(t) * w; q.y = p.y + R() * 1.2; q.z = p.z + Math.sin(t) * w; q.vx = -Math.sin(t) * 0.6; q.vy = 0.7 + R() * 1.6; q.vz = Math.cos(t) * 0.6; q.gravity = 0.4; q.drag = 0.5; q.life = life * (0.5 + R() * 0.6); q.size = 0.04; q.grow = 0.015; q.stretch = 0.04; q.delay = R() * 0.3; this.tint(c, 1.5); this.bits.emit(); } }
   /** A round body of smoke that swells and climbs. */

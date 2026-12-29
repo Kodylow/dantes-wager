@@ -4,7 +4,9 @@
 import type { GuardianSpec } from '../sim/guardians/types.ts';
 import type { Mood, Mover, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
+import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import { FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
+import { HERE, stands } from './springs.ts';
 
 /** Three lands, three laws (Inferno 12-17). The river burns whoever enters, the wood is not to be broken, the sand punishes whoever stops.
  *  Solids are hidden: `violence.land` in render/props draws every one of them, merged. Their skin is for footsteps. */
@@ -126,20 +128,21 @@ rock('floor', P.well.x, Y.floor, P.well.z, 92, 92, 6); k.go('interact', 18, Y.fl
 function LEAVES(): [number, number][] { return [[-5, -357.5], [-7.5, -367.5], [-18.5, -365]]; }
 export const LEAF_PILES = LEAVES();
 
-const DRESS = ['air', 'land', 'rubble', 'walls', 'river', 'boiled', 'kings', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires', 'shaft', 'field', 'wheel', 'guy', 'horn', 'heads', 'purses'];
+const DRESS = ['air', 'land', 'rubble', 'walls', 'river', 'boiled', 'centaurs', 'wood', 'harpies', 'hounds', 'brook', 'snow', 'herds', 'race', 'usurers', 'cord', 'geryon', 'fires', 'shaft', 'wheel', 'guy', 'horn', 'purses'];
 for (const d of DRESS) k.prop(`violence.${d}`, 0, 0, 0);
 k.prop('violence.nessus', 0, 0, 0);
 k.prop('violence.capaneus', P.capaneus.x + 0.6, P.capaneus.y, P.capaneus.z - 2.6);
 [...LEAF_PILES, [P.bush.x + 0.4, P.bush.z + 0.6]].forEach(([x, lz], i) => k.prop(`violence.leaves${i}`, x, Y.bank, lz));
 k.prop('violence.wound', TRUNKS[9][0] - 0.35, Y.bank + 1.62, TRUNKS[9][1] + 0.25, -0.5);
-k.prop('violence.bush', P.bush.x, Y.bank, P.bush.z);
 
 const MOOD: Mood = { sky: 0x0b0607, fog: 0x1c0d0d, fogDensity: 0.009, key: 0xffa36b, keyDir: at(-0.6, 0.6, 0.42), ambient: 0x4b4452, accent: 0x5a160c, weather: 'none' };
 /** Fire falls where you were going to be half a second from now. Sprint and it lands behind you; walk or stand and it does not (14.28-39, 15.37-39). */
 const fire = (id: string, every: number, warn: number, radius: number, z0: number, z1: number): Strikes => ({ id, every, warn, radius, damage: 14, zone: zone(0, Y.sand - 0.2, (z0 + z1) / 2, 120, 2.4, z1 - z0) });
 
+k.solids.push(...stands('violence')); k.prop('braziers:violence', 0, 0, 0);
 export default level(k, {
-  id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
+  springs: HERE.violence,
+  id: 'violence', rivals: NOW_AND_THEN, title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
   strikes: [
     { id: 'stones', what: 'weight', every: 1.3, warn: 1, radius: 2.1, damage: 15, zone: zone(0, -18, -118, 60, 50, 100) },
@@ -158,7 +161,7 @@ export default level(k, {
     { id: 'passage', zone: zone(5, 2, -71, 12, 14, 7), after: 'minotaur.won', actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: true }, { do: 'objective', text: 'Run. The mountain is moving' }, { do: 'hint', text: 'Hold sprint. The stones fall where you slow down' }] },
     { id: 'slide2', zone: zone(0, -21, -108, 60, 12, 14), actions: [{ do: 'checkpoint' }] },
     { id: 'foot', zone: zone(0, Y.bank + 5, -172, 64, 12, 12), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'stones', on: false }, { do: 'strikes', id: 'arrows', on: true }, { do: 'objective', text: 'Get off the open slope. The archers have seen you' }] },
-    { id: 'bankWave', zone: zone(0, Y.bank + 1, -186, 64, 4, 16), actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'spawn', group: 'bank' }] },
+    { id: 'bankWave', zone: zone(0, Y.bank + 1, -186, 64, 4, 16), actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'spawn', group: 'bank' }, { do: 'hint', text: 'Hold {hand} by the fallen rock to lift it. Thrown stone brings down what is heavy' }] },
     { id: 'bankClear', cleared: 'bank', actions: [{ do: 'strikes', id: 'arrows', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Speak to Chiron at the water' }] },
     { id: 'chiron', zone: zone(P.chiron.x + 3, Y.bank + 1, P.chiron.z + 1, 8, 4, 8), cleared: 'bank', interact: 'Answer Chiron', actions: [{ do: 'cutscene', id: 'violence.chiron' }, { do: 'checkpoint' }, { do: 'objective', text: 'Cross on the crowns of the drowned kings' }, { do: 'hint', text: 'The blood gives nothing back' }] },
     { id: 'isle', zone: zone(4, -45, -246, 28, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Nessus waits for a call. Reach the horn on the watch-stone' }] },

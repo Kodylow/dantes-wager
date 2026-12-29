@@ -1,7 +1,8 @@
 import { overlay } from '../../skins/scans.ts';
 import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
-import { abs, attribute, cameraPosition, color, dFdx, dFdy, dot, faceDirection, float, floor, fract, max, mix, mx_noise_float, mx_worley_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionView, positionWorld, pow, sign, smoothstep, uv, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, color, dFdx, dFdy, dot, faceDirection, float, floor, fract, max, mix, mx_worley_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionView, positionWorld, pow, sign, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { LAKE } from '../../../levels/cocytus/plan.ts';
+import { mx_noise_float } from '../../noise.ts';
 // TSL's published types do not follow long node chains, so nodes are loosely typed in this file only.
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const n = (p: N, s: number): N => mx_noise_float(p.mul(s)), P: N = positionWorld, ao: N = attribute('color', 'vec3');

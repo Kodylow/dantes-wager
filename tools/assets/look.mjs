@@ -3,5 +3,5 @@ import { createServer } from 'vite'; import { createRequire } from 'node:module'
 const [out, ...qs] = process.argv.slice(2), port = 5400 + Math.floor(process.pid % 400), v = await createServer({ server: { port, hmr: false }, logLevel: 'error' }); await v.listen();
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let i = 0;
 for (const q of qs) { const p = await b.newPage({ viewport: { width: +(new URLSearchParams(q).get('w') ?? 1600), height: +(new URLSearchParams(q).get('h') ?? 420) } }); p.on('console', m => m.type() === 'error' && console.log('ERR', m.text().slice(0, 300))); p.on('pageerror', e => console.log('PAGE', e.message.slice(0, 300)));
-  await p.goto(`http://localhost:${port}/tools/assets/view.html?${q}`); await p.waitForFunction('window.ready', null, { timeout: 45000 }).catch(e => console.log('TIMEOUT')); await p.screenshot({ path: qs.length > 1 ? out.replace('.png', `-${i++}.png`) : out }); await p.close(); }
+  await p.goto(`http://localhost:${port}/tools/assets/${process.env.PAGE ?? "view"}.html?${q}`); await p.waitForFunction('window.ready', null, { timeout: 45000 }).catch(e => console.log('TIMEOUT')); await p.screenshot({ path: qs.length > 1 ? out.replace('.png', `-${i++}.png`) : out }); await p.close(); }
 await b.close(); await v.close();

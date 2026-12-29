@@ -19,6 +19,10 @@ Nine scans in `public/assets/skins` (rock, masonry, earth, sand, bark, marble, i
 
 It keeps your colours and lays the scan's light and dark, relief and roughness over them. `size` is metres a tile, `deep` how much of the colour, `strong` how much relief, `travels: true` for a mesh that moves or is instanced (it reads object space). `tools/places/skins.py` makes the files.
 
+## Ground and mist
+- `src/render/ground/` heaps dirt against every wall that stands on a floor and strews stones, from the collision alone, so a level gets it without asking. Colours and amounts for each circle are the `KINDS` table in its `index.ts`. Decks, plates and flesh stay bare; so does whatever moves.
+- `src/render/post/mist.ts` lays mist on the floor the traveller stands on. It follows the level's `fogDensity`.
+
 ## Hooks for effects
 - `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world (two in the arena, which has four of its own).
 - `post.warp`: a half-float texture of screen offsets, for heat and shock.

@@ -1,7 +1,8 @@
 import { DataTexture, RepeatWrapping, SRGBColorSpace, TextureLoader, type MeshStandardNodeMaterial, type Node, type Texture } from 'three/webgpu';
 import * as TSL from 'three/tsl';
+import { mx_noise_float } from '../noise.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { abs, dot, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalView, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, vec3, vec4, cameraViewMatrix } = TSL as unknown as Record<keyof typeof TSL, N>;
+type N = any; const { abs, dot, float, Fn, If, materialColor, materialRoughness, max, mix, normalView, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, vec3, vec4, cameraViewMatrix } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 /** Scanned surfaces, CC0 from Poly Haven, packed by tools/places/skins.py. Ice and flesh are still made by code. */
 export const SCANNED = ['rock', 'masonry', 'earth', 'sand', 'bark', 'marble', 'iron', 'wood', 'cloth'] as const;
@@ -18,12 +19,18 @@ export function loadScans(progress: (share: number) => void = () => {}): Promise
   const l = new TextureLoader(); let done = 0; const get = async (f: string, srgb: boolean) => { const t: Texture = await l.loadAsync(`assets/skins/${f}.webp`); if (srgb) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; return t; };
   return asked ??= Promise.all(SCANNED.map(async s => { try { const [c, n] = await Promise.all([get(`${s}-c`, true), get(`${s}-n`, false)]), q = pair(s); q.c.value = c; q.n.value = n; } catch (e) { console.error(`the scan of ${s} could not be fetched`, e); } progress(++done / SCANNED.length); })).then(() => {});
 }
-/** Reads a scan on the three planes through `p`, weighted by `w`, at two sizes so that its repeat does not show: colour relative to the mean, slope in the space of `p`, roughness. */
+/**
+ * Reads a scan on the three planes through `p`, weighted by `w`, at two sizes so that its repeat does not show: colour relative to the mean, slope in the space of `p`, roughness.
+ * A plane that carries under a thirtieth is not read at all. Most stone faces one way, and this takes a third to a tenth of the time there (tools/gpu/scans.mjs). A read inside a branch may pick the wrong size
+ * where its neighbour skips it, but only where the plane's share is just rising from nought. Telling the card the size instead (`grad`) costs more than the branch saves.
+ */
 export function readScan(name: Scanned, p: N, w: N, slow: N, size = SIZE[name]) {
-  const S = pair(name), far = smoothstep(0.3, 0.7, slow).mul(0.5).add(0.12), read = (t: N, q: N) => [t.sample(q.zy), t.sample(q.xz), t.sample(q.xy)], a = p.div(size).add(0.37), b = p.div(size * 2.73).add(0.81);
-  const sum = (t: N[]) => t[0].mul(w.x).add(t[1].mul(w.y)).add(t[2].mul(w.z)), s = (t: N) => { const n = t.xy.mul(2).sub(1).toVar(); return n.negate().div(max(float(1).sub(dot(n, n)), 0.08).sqrt()); };
-  const tilt = (t: N[]) => { const x = s(t[0]), y = s(t[1]), z = s(t[2]); return vec3(0, x.y, x.x).mul(w.x).add(vec3(y.x, 0, y.y).mul(w.y)).add(vec3(z.x, z.y, 0).mul(w.z)); }, n1 = read(S.n, a), n2 = read(S.n, b);
-  return { c: mix(sum(read(S.c, a)).rgb, sum(read(S.c, b)).rgb, far).mul(4), g: tilt(n1).add(tilt(n2).mul(0.6)), r: mix(sum(n1).z, sum(n2).z, far) };
+  const S = pair(name), kept = w.sub(0.03).max(0).toVar(), share = kept.div(max(kept.x.add(kept.y).add(kept.z), 1e-4)).toVar(), far = smoothstep(0.3, 0.7, slow).mul(0.5).add(0.12).toVar(), a = p.div(size).add(0.37).toVar(), b = p.div(size * 2.73).add(0.81).toVar();
+  const planes = [{ k: share.x, on: (q: N) => q.zy, lean: (s: N) => vec3(0, s.y, s.x) }, { k: share.y, on: (q: N) => q.xz, lean: (s: N) => vec3(s.x, 0, s.y) }, { k: share.z, on: (q: N) => q.xy, lean: (s: N) => vec3(s.x, s.y, 0) }];
+  const slope = (t: N) => { const n = t.xy.mul(2).sub(1).toVar(); return n.negate().div(max(float(1).sub(dot(n, n)), 0.08).sqrt()); };
+  const over = (t: N, how: (near: N, wide: N, lean: (s: N) => N) => N) => Fn(() => { [share, far, a, b].forEach(v => v.toStack()); const sum = vec4(0).toVar(); for (const { k, on, lean } of planes) If(k.greaterThan(0), () => { sum.addAssign(how(t.sample(on(a)).toVar(), t.sample(on(b)).toVar(), lean).mul(k)); }); return sum; })().toVar();
+  const c = over(S.c, (n, f) => vec4(mix(n.rgb, f.rgb, far).mul(4), 0)), g = over(S.n, (n, f, lean) => vec4(lean(slope(n)).add(lean(slope(f)).mul(0.6)), mix(n.z, f.z, far)));
+  return { c: c.rgb, g: g.xyz, r: g.w };
 }
 export interface Laid { /** Metres to one repeat. */ size?: number; /** Depth of the relief, 1 as scanned. */ deep?: number; /** How much of the scan's light and dark comes through, 0 to 1. */ strong?: number; /** For things that travel or turn: the pattern belongs to the thing, not to the place. */ travels?: boolean }
 /**

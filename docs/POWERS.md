@@ -5,8 +5,9 @@ What Dante and his enemies fight with, where each comes from in the poem, and wh
 **Dante does not kill. He carries out a sentence.** Four rules hold everything else up.
 1. **He turns what is there; he never makes it.** Fire, water, ice, stone and wind in each circle are God's justice already at work. Magic is a sin punished in this very Hell: "They wrought their magic spells with herb and image" (20.123). So nothing comes out of his hand that he did not first take up. Taking up is constant, costs nothing, and is most of the fight.
 2. **Each foe fights the way it sinned, and is opened by what it lacks.** Read the sin, then answer it: by how he stands, or by an element rightly used (table below). Force still works, slowly.
-3. **A beaten foe kneels.** Strike it down for a little health, or hold out his hand to it, open to attack, for **grace**. Grace also comes from a parry and from answering a sin in full.
+3. **A beaten foe kneels.** Strike it down for a little health, or hold out his hand to it, open to attack, for **grace**. Grace also comes from every kill, from a parry and from answering a sin in full: it is spent in the fight that earns it, not hoarded.
 4. **Prayers are for the great moments.** They cost grace, and in wrath none is answered. Righteous anger lends strength; rage deafens him.
+5. **The wrath of God answers him.** One button (G, or both sticks pressed in). What falls is decided by what is nearest: a wall of fire, a wave, a foe in ice hurled through the rest; the hurricane when nothing is near; the ground itself when he calls from the air. It is not his to make: Heaven's anger at Hell comes down where he stands. It costs 45 grace, or his own wrath if he is in it. Rules in `src/sim/arsenal/doom.ts`, pictures in `src/render/elements/doom.ts`.
 
 And two limits. **Heaven does not struggle:** "He opened it, for there was no resistance" (9.90); nothing angelic trades blows or can be called on. **Force cannot finish Hell:** at the bottom there is no fire, only ice made by the beating of Satan's wings (34.50–52). Dante may take up that ice and turn it like any other thing he finds. He can never call cold or dark, and Lucifer is not beaten with either.
 
@@ -17,7 +18,7 @@ Hold Q or LT to take up what is near: a brazier, a pool, a heap, a burning patch
 
 | Do | And it |
 |---|---|
-| Let go | flies at the foe he looks at |
+| Let go | flies at the foe he looks at; two measures or more also catch whoever stands beside it |
 | Strike | leaves the blade along the cut; a strong blow splits it in three |
 | Parry | is set down before him: burning ground, thin ice, a pool, a stone |
 | Press with nothing near | fans the air, which moves fire, steam and thrown things |
@@ -119,4 +120,4 @@ Met once, at Dis, where the styx level already stages him. `Sent` is the rule fo
 | Taking, throwing and setting down: the buttons | `src/sim/combat/grasp.ts` |
 | The cord, the spear, the figures of this set | `src/render/arsenal/**` |
 
-**Known limits.** No person has played any of this. A bot of middling skill does no better with the hand than without it, so its payoffs may still be too small or too slow to reach. Costs, damage and times are first guesses, checked only for fairness (every blow is warned of, and leaves an opening) and not for fun.
+**Known limits.** No person has played any of this. Over 96 runs of the proving ground a poor bot gets through unbeaten 49 times with the hand and 32 without, a good one 93 and 87. Stone is still taken up least. Costs, damage and times are first guesses, checked only for fairness (every blow is warned of, and leaves an opening) and not for fun.

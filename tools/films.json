@@ -1,0 +1,3 @@
+[
+  { "name": "nimrod", "level": "arena-nimrod", "args": "--from 1 --secs 175 --w 1280 --fps 30 --seed 4" }
+]

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../../src/levels/index.ts';
 import { at, ASHEN, Kit, level, zone } from '../../src/levels/kit.ts';
 import type { Level } from '../../src/sim/types.ts';
-import { KINDS } from '../../tools/lab/players.ts';
+import { KINDS, PLAYERS } from '../../tools/lab/players.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import { observe, type Run } from '../../tools/lab/observe.ts';
 import { problems, spots, standIn, type Pictures } from '../../tools/lab/problems.ts';
 import { facts, pace, quiet } from '../../tools/lab/pace.ts';
@@ -67,6 +68,16 @@ describe('what bots walk past', () => {
     const foe = (id: string, z: number) => ({ id, kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: id });
     const l = field({ enemies: [foe('spare', -8), foe('key', -24)], triggers: [{ id: 'bonus', cleared: 'spare', zone: zone(0, 1, -5, 4, 4, 4), actions: [] }, exit(-36, { cleared: 'key' })] }), r = observe(l, 'sprinter', 1);
     expect(r.ok, r.why).toBe(true); expect(r.fired).not.toContain('bonus');
+  });
+  it('the sprinter sees a prompt that waits for a fight it has won', () => {
+    const l = field({ enemies: [{ id: 'e', kind: 'umbra', p: at(0, 0, -14), yaw: 0, group: 'g' }], triggers: [{ id: 'lever', zone: zone(0, 1, -36, 4, 4, 4), cleared: 'g', interact: 'Pull', actions: [] }, exit(-44, { after: 'lever' })] }); l.route.at(-1)!.mode = 'interact'; l.route.push({ p: at(0, 0, -44), mode: 'run' });
+    const r = observe(l, 'sprinter', 1, 240), pl = new PLAYERS.sprinter(new Sim(l, 1), 1), s = (pl as unknown as { sim: Sim; view: Sim }); expect(r.ok, r.why).toBe(true); expect(r.kills).toBe(1);
+    for (const e of s.sim.enemies) e.state = 'dead'; expect(s.view.enemies).toEqual([]); s.sim.player.p = at(0, 0, -36); expect(s.view.prompt()?.id).toBe('lever');
+  });
+  it('the sprinter goes for the fight that calls up the one it needs', () => {
+    const foe = (id: string, z: number, dormant = false) => ({ id, kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: id, dormant });
+    const l = field({ enemies: [{ ...foe('first', 5), yaw: Math.PI }, foe('second', 3, true), { ...foe('high', -34), p: at(7, 12, -34) }], triggers: [{ id: 'call', cleared: 'first', actions: [{ do: 'spawn', group: 'second' }] }, { id: 'side', cleared: 'high', zone: zone(0, 1, 5, 2, 2, 2), actions: [] }, exit(-36, { cleared: 'second' })] }); l.solids.push({ id: 'roost', c: at(7, 11, -34), h: at(2, 1, 2), yaw: 0 }); const r = observe(l, 'sprinter', 1, 240); // someone out of reach overhead is no use
+    expect(r.ok, r.why).toBe(true); expect(r.fired).toContain('call'); expect(r.kills).toBe(2);
   });
   it('the sprinter leaves an optional fight alone and returns for a gate', () => {
     const foes = (z: number) => [{ id: 'e', kind: 'umbra' as const, p: at(4, 0, z), yaw: 0, group: 'g' }], free = observe(field({ enemies: foes(-14), triggers: [exit(-36)] }), 'sprinter', 1), held = observe(field({ enemies: foes(-14), triggers: [exit(-36, { cleared: 'g' })] }), 'sprinter', 1);

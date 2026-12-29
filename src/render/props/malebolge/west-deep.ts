@@ -3,7 +3,8 @@ import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
 import type { Tick } from '../types.ts';
 import { FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
-const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
+import { mx_noise_float } from '../../noise.ts';
+const { atan, attribute, cameraPosition, float, floor, fract, mix, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
 // --- Ditch 9: rust, and everything in two -----------------------------------

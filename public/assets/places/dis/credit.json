@@ -1,0 +1,71 @@
+{
+ "sources": [
+  {
+   "title": "Head of the Greek God Hades (his three faces)",
+   "author": "GlobalDigitalHeritage",
+   "url": "https://sketchfab.com/3d-models/25172e6369e7455f8ad331642b65ca73",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Rodin: Large Clenched Hand (his hand in the ice)",
+   "author": "fitzwilliammuseum",
+   "url": "https://sketchfab.com/3d-models/0d04d12de48d4c808da65463b871ea02",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Torso Sculpt w arms (his chest and arms)",
+   "author": "bjornaraarset",
+   "url": "https://sketchfab.com/3d-models/ae14020046d64958afce52d935b93b7a",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Adam, Rodin (the dead in the ice)",
+   "author": "mookan",
+   "url": "https://sketchfab.com/3d-models/7622f84ac94346fea34841a7afc36709",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Dying Seneca (the dead in the ice)",
+   "author": "geoffreymarchal",
+   "url": "https://sketchfab.com/3d-models/1b14fe06e0484fd0a638601a852b9d12",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Male Full Body Ecorche (the dead in the ice)",
+   "author": "diegoluga",
+   "url": "https://sketchfab.com/3d-models/ab11ebff89224f03bd75efede1164cf6",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Ice 002 (cracks in the ice)",
+   "author": "ambientCG (Lennart Demes)",
+   "url": "https://ambientcg.com/a/Ice002",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Ice 003 (cracks in the ice)",
+   "author": "ambientCG (Lennart Demes)",
+   "url": "https://ambientcg.com/a/Ice003",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Snow 006 (snow)",
+   "author": "ambientCG (Lennart Demes)",
+   "url": "https://ambientcg.com/a/Snow006",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rock Boulder Cracked (his hide)",
+   "author": "Dario Barresi, Dimitrios Savva",
+   "url": "https://polyhaven.com/a/rock_boulder_cracked",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rock Face 03 (his hide)",
+   "author": "Dario Barresi",
+   "url": "https://polyhaven.com/a/rock_face_03",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "The scans were turned into distance fields, joined, folded and worn into one body, three faces and the dead, and their light baked (tools/places/judecca.py). The pictures were reduced to heights and slopes (tools/places/judecca_pack.py). The ice, the lake, the wall of the pit, the cave and the shaft are ours."
+}

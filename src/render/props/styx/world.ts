@@ -100,7 +100,7 @@ export function boat(b: Bank, r: () => number) {
 
 export function solids(r: () => number): Group {
   const g = new Group(), chunks = new Map<string, Bank>();
-  for (const s of level.solids) {
+  for (const s of level.solids) { if (s.id.startsWith('stand-')) continue;
     const kind = s.id.split(':')[0]; if (['wall', 'door', 'boat', 'ghost', 'bars', 'hulk', 'rise'].includes(kind)) continue;
     const key = `${Math.floor(s.c.z / 65)},${s.c.x < -30 ? 0 : s.c.x > 45 ? 2 : 1}`, b = chunks.get(key) ?? bank(); chunks.set(key, b);
     if (kind === 'mud') mud(b.stone, s);

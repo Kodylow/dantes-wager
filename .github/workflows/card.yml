@@ -1,0 +1,102 @@
+# Films and times the game on a real graphics card: GitHub's Macs have an Apple chip, and are free for a public repository.
+# To ask for it, put the label "graphics card" on a pull request. It plays the levels that request touches.
+# The label "card elements styx" plays only the levels it names, and also says what each part of their picture costs.
+name: Graphics card
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      levels: { description: "Level names with commas, or all", default: all }
+permissions:
+  contents: read
+concurrency:
+  group: card-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  PLAYWRIGHT: "1.63.0"
+jobs:
+  choose:
+    name: Choose the levels
+    if: ${{ github.event_name != 'pull_request' || github.event.label.name == 'graphics card' || startsWith(github.event.label.name, 'card ') }}
+    runs-on: ubuntu-latest
+    outputs:
+      levels: ${{ steps.levels.outputs.levels }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - id: levels
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ASKED: ${{ inputs.levels }}
+          LABEL: ${{ github.event.label.name }}
+        run: |
+          case "$LABEL" in "card "*) ASKED=$(tr ' ' , <<< "${LABEL#card }"); BASE= ;; esac
+          if [ -n "$BASE" ]; then levels=$(git diff --name-only --no-renames "$BASE...HEAD" | node tools/lab/affected.ts)
+          elif [ -n "$ASKED" ] && [ "$ASKED" != all ]; then levels=$(jq -cn --arg l "$ASKED" '$l | split(",")')
+          else levels=$(node tools/lab/affected.ts <<< package.json); fi
+          echo "levels=$levels" | tee -a "$GITHUB_OUTPUT"
+  play:
+    name: ${{ matrix.level }} on a card
+    needs: choose
+    if: ${{ needs.choose.outputs.levels != '' && needs.choose.outputs.levels != '[]' }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        level: ${{ fromJSON(needs.choose.outputs.levels) }}
+    env:
+      LEVEL: ${{ matrix.level }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: system_profiler SPDisplaysDataType
+      - run: node tools/gpu/run.mjs "$LEVEL"
+      - run: node tools/gpu/parts.mjs "$LEVEL"
+        if: ${{ !cancelled() && startsWith(github.event.label.name, 'card ') }}
+      - run: node tools/gpu/profile.mjs "$LEVEL" && cat shots/gpu/profile.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() && startsWith(github.event.label.name, 'card ') }}
+      - run: if [ -f shots/gpu/parts.md ]; then cat shots/gpu/parts.md >> "$GITHUB_STEP_SUMMARY"; fi
+        if: ${{ !cancelled() }}
+      - run: INFERNO_CARD=1 node tools/dooms.mjs --level slaughter --n 24 --w 1920 --out shots/gpu/wraths
+        if: ${{ !cancelled() && matrix.level == 'slaughter' && startsWith(github.event.label.name, 'card ') }}
+      - run: cat shots/gpu/report.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "card-${{ matrix.level }}", path: shots/gpu, retention-days: 7, if-no-files-found: ignore }
+  # Two minutes, and a machine of its own, so that nothing before it has readied the shaders: what somebody gets who opens the level for the first time.
+  fight:
+    name: A fight in ${{ matrix.level }}, ${{ matrix.api }}
+    needs: choose
+    if: ${{ needs.choose.outputs.levels != '' && needs.choose.outputs.levels != '[]' && startsWith(github.event.label.name, 'card ') }}
+    runs-on: macos-15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        level: ${{ fromJSON(needs.choose.outputs.levels) }}
+        api: [webgpu, webgl]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: node tools/gpu/live.mjs "$LEVEL" --api "$API"
+        env: { LEVEL: "${{ matrix.level }}", API: "${{ matrix.api }}" }
+      - run: cat shots/gpu/live-*.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "fight-${{ matrix.level }}-${{ matrix.api }}", path: shots/gpu, retention-days: 7, if-no-files-found: ignore }

@@ -1,13 +1,16 @@
 import type { Input, Level, Solid, Trigger, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import type { Sim } from '../sim.ts';
-import { angDiff, DT, hdist, rng, v } from '../math.ts';
+import { angDiff, DT, hdist, rng, v, yawOf } from '../math.ts';
+import { T } from '../tuning.ts';
 import type { Guardian, GuardianEvent, GuardianSpec, Host } from './types.ts';
 import { Cerberus } from './cerberus.ts';
 import { Minotaur } from './minotaur.ts';
 import { Malebranche } from './malebranche.ts';
 import { Geryon } from './geryon.ts';
 import { Lucifer } from './lucifer.ts';
+import { Nimrod } from './nimrod.ts';
+import { Asterion } from './asterion.ts';
 export type * from './types.ts';
 
 function make(s: GuardianSpec): Guardian {
@@ -17,6 +20,8 @@ function make(s: GuardianSpec): Guardian {
     case 'malebranche': return new Malebranche(s);
     case 'geryon': return new Geryon(s);
     case 'lucifer': return new Lucifer(s);
+    case 'nimrod': return new Nimrod(s);
+    case 'asterion': return new Asterion(s);
   }
 }
 const BTNS = ['jump', 'attack', 'parry', 'dodge', 'interact'] as const;
@@ -37,6 +42,8 @@ export class Guardians implements Host {
   // --- Host -----------------------------------------------------------------
   get level(): Level { return this.sim.level; } get world() { return this.sim.world; } get player() { return this.sim.player; } get time() { return this.sim.time; } get checkpoint() { return this.sim.checkpoint; }
   rand() { return this.r(); }
+  get pressing() { const p = this.player.p; return this.sim.enemies.some(e => (e.state === 'windup' || e.state === 'strike' || e.state === 'chase' && hdist(e.p, p) < 2.6) && hdist(e.p, p) < 4.5 && Math.abs(e.p.y - p.y) < 2.5); }
+  get untouchable() { return this.sim.untouchable; }
   pressed(b: Btn) { return this.down[b]; }
   get parrying() { const P = this.player; return P.state === 'parry' && P.t <= this.sim.parryWindow; }
   hurt(dmg: number, from: V3 | null) {
@@ -76,11 +83,17 @@ export class Guardians implements Host {
   /** Put every guardian's body in the world as it is now. */
   rebuild() { for (const id of this.bodies) this.world.remove(id); this.bodies.clear(); for (const s of this.all.flatMap(g => g.solids)) { this.world.add(s); this.bodies.add(s.id); } }
   strike(p: V3, r: number, dur: number, dmg: number) { this.falling.push({ p: { ...p }, t: dur, r, dmg }); this.sim.events.push({ t: 'warn', p: { ...p }, r, dur }); }
+  /** His own weight falls on his own people. */
+  crush(p: V3, r: number) { const s = this.sim; for (const e of s.enemies) if (e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 3 && hdist(e.p, p) < r) { const d = hdist(e.p, p) || 1; s.fight.slay(e, 'slam', e.hp, 'launch', { x: (e.p.x - p.x) / d, z: (e.p.z - p.z) / d }, 7); } }
+  raise(group: string, at: V3[]) { const s = this.sim, up = s.enemies.filter(e => e.spawn.group === group && e.state === 'dormant'); at.forEach((p, i) => { const e = up[i]; if (!e) return; e.p = { ...p }; e.from = p.y; e.state = 'chase'; e.t = 0; e.seen = 1; e.yaw = yawOf(s.player.p.x - p.x, s.player.p.z - p.z); s.emit({ t: 'alert', p: { ...p } }); }); }
+  /** Health worn away without a blow: wind, heat. It can kill. */
+  wear(d: number) { const P = this.player; if (P.state === 'dead') return; P.hp -= d * this.sim.ease; P.sinceHurt = Math.min(P.sinceHurt, 1); if (P.hp <= 0) this.kill(); }
   /** What was won from a guardian outlasts death, though the triggers that follow from it fire again. */
   flag(name: string) { this.flags.add(name); this.sim.fired.add(name); }
   has(name: string) { return this.sim.fired.has(name) || this.sim.seenScenes.has(name); }
   say(e: 'hint' | 'objective', text: string) { if (e === 'hint') this.sim.hint = text; else this.sim.objective = text; this.sim.events.push({ t: e, p: { ...this.player.p }, text }); }
   cue(what: string, p: V3, k?: number) { const s = this.cur!.spec; this.events.push({ id: s.id, kind: s.kind, what, p: { ...p }, k }); }
+  rouse() { const P = this.player; if (this.sim.level.ire && P.wrath <= 0) P.ire = Math.max(P.ire, T.ire.sullen + 1); }
   addIre(d: number) { if (this.sim.level.ire) this.sim.addIre(d); }
 
   // --- running --------------------------------------------------------------
@@ -99,6 +112,16 @@ export class Guardians implements Host {
     for (const g of this.all) { const s = g.spec; if (this.awake.has(g) && !g.won && s.wake && !this.has(s.wake)) { this.cur = g; g.reset(this); this.awake.delete(g); this.flags.delete(`${s.id}.awake`); } }
     for (const f of this.flags) this.sim.fired.add(f);
   }
+  /** An arm or a body that has come down where Dante stands pushes him aside: out by the nearest side that is free and has a floor. */
+  private shove() {
+    const P = this.player, up = T.step + 0.1; if (this.seated || P.move || P.state === 'dead' || P.state === 'climb' || P.state === 'dive' || !this.world.blocked(P.p.x, P.p.y + up, P.p.z, 0.1, 1)) return;
+    let best: V3 | null = null, far = 9;
+    for (const g of this.all) for (const s of g.solids) {
+      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), dx = P.p.x - s.c.x, dz = P.p.z - s.c.z, x = dx * c - dz * n, z = dx * n + dz * c; if (Math.abs(x) > s.h.x + 0.15 || Math.abs(z) > s.h.z + 0.15 || s.c.y + s.h.y < P.p.y + up || s.c.y - s.h.y > P.p.y + up + 1) continue;
+      for (const [a, b] of [[s.h.x + 0.5, z], [-s.h.x - 0.5, z], [x, s.h.z + 0.5], [x, -s.h.z - 0.5]]) { const q = v(s.c.x + a * c + b * n, P.p.y, s.c.z - a * n + b * c), d = hdist(q, P.p), y = this.world.ground(q.x, q.z, P.p.y + 0.5)?.y; if (d < far && y !== undefined && y > P.p.y - 1 && !this.world.blocked(q.x, P.p.y + up, q.z, 0.35, 1)) { best = q; far = d; } }
+    }
+    if (!best) return; const k = Math.min(1, 14 * DT / (far || 1)); P.p.x += (best.x - P.p.x) * k; P.p.z += (best.z - P.p.z) * k;
+  }
   tick(inp: Input) {
     this.events = []; if (!this.all.length) return;
     // Presses during hit-stop or a scene still count as held, so they do not fire late.
@@ -114,11 +137,13 @@ export class Guardians implements Host {
       g.t += DT; const was = g.won; g.tick(this, inp);
       if (g.won && !was) { this.flag(`${s.id}.won`); this.cue('won', this.player.p); }
     }
+    this.shove();
     for (const f of this.falling) { f.t -= DT; if (f.t <= 0) { this.sim.events.push({ t: 'strike', p: f.p, r: f.r }); const P = this.player; if (hdist(f.p, P.p) < f.r && Math.abs(P.p.y - f.p.y) < 2.5) this.hurt(f.dmg, f.p); } }
     this.falling = this.falling.filter(f => f.t > 0);
   }
   /** The guardian being faced now, if any. */
   get active(): Guardian | null { return this.all.find(g => this.awake.has(g) && !g.won) ?? null; }
+  get carry() { return this.active?.carry ?? null; }
   get camera() { return this.active?.camera ?? null; }
   prompt(): Trigger | null { const g = this.active, t = g?.prompt(this); return g && t ? { id: `${g.spec.id}.prompt`, interact: t, actions: [] } : null; }
   advise(skill: number, n: number): Input | null { return this.player.state === 'dead' ? { ...NO_INPUT } : this.active?.advise(this, skill, n) ?? null; }

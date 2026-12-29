@@ -1,10 +1,12 @@
 // NEEDS: clear ice wall 13 m, ice block 4 to 7 m with a climbable face, standing ice shard 10 m, iron lock wheel in ice, frozen shade in 3 poses, sleeping giant 45 m, fire vent.
+import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import type { Action, EnemyKind, EnemySpawn, Mood, V3, Zone } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
 import { wings } from './cocytus/wings.ts';
 import { sleepers } from './cocytus/sleepers.ts';
 import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, EXIT, HOLE, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
+import { HERE } from './springs.ts';
 
 const L = LAKE, k = new Ring(), E = EPHIALTES.a, MID = 114.6;
 /** Upright box zone centred on a ring point. */
@@ -135,7 +137,8 @@ const MOOD: Mood = { sky: 0x202b34, fog: 0x25313b, fogDensity: 0.0115, key: 0xc9
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
 for (const kind of ['heaven', 'terrain', 'giants', 'sleepers', 'souls', 'lake', 'wind', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
-  id: 'cocytus', title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
+  springs: HERE.cocytus,
+  id: 'cocytus', rivals: NOW_AND_THEN, title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,
   winds: [
     { zone: zone(-38, 2, 110, 46, 14, 30), dir: at(-0.945, 0, -0.326), strength: 12, period: 6, on: 2.6, phase: 0 },
     // The breath that is only felt, on the way to Alberigo. The wings themselves keep its time, and so does the blast of the last walk (`cocytus/wings.ts`).
@@ -155,7 +158,7 @@ export default level(k, {
     { id: 'start', actions: [{ do: 'objective', text: 'Follow the horn' }] },
     { id: 'towers', zone: zone(0, 3, 154, 30, 8, 12), actions: [{ do: 'cutscene', id: 'cocytus-towers' }, { do: 'checkpoint' }] },
     { id: 'rampart', zone: zone(0, 9.4, 138.4, 44, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'They are not towers. Dive to the snow below.' }] },
-    { id: 'court', zone: zone(-3, 2, 129, 30, 6, 10), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Clear the margin of the well' }] },
+    { id: 'court', zone: zone(-3, 2, 129, 30, 6, 10), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Clear the margin of the well' }, { do: 'hint', text: 'Everything here is ice. Hold {hand} to tear it up, and let go to throw it' }] },
     { id: 'babel', zone: zone(-10.5, 1, 115, 9, 6, 11), actions: [{ do: 'cutscene', id: 'cocytus-nimrod' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go left along the rim' }, { do: 'hint', text: 'He can only blow his horn. Leap when it carries you.' }] },
     { id: 'court2', cleared: 'court', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'court2' }] },
     { id: 'rage', after: 'babel', cleared: 'court2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'strikes', id: 'nimrod', on: true }] },

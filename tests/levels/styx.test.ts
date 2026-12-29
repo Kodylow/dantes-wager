@@ -83,7 +83,7 @@ describe('styx', () => {
     const horde = s.enemies.filter(e => e.spawn.group === 'w4'); for (let i = 0; i < 60 * 40; i++) { for (const e of horde) if (e.state !== 'dormant') { e.hp = 0; e.state = 'dead'; } s.player.hp = 100; s.step({ mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false }); }
     expect(s.sieges.find(x => x.id === 'unending')!.on).toBe(true); expect(s.sieges.find(x => x.id === 'unending')!.wave).toBeGreaterThan(8);
     while (!s.done && s.time < 1200) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); }
-    expect(s.done).toBe(true); expect(horde.every(e => e.state === 'dormant' || e.state === 'dead')).toBe(true);
+    expect(s.done).toBe(true); /* looked up afresh: a death puts new foes in place of the old */ expect(s.enemies.filter(e => e.spawn.group === 'w4').every(e => e.state === 'dormant' || e.state === 'dead')).toBe(true);
   });
 
   it('cannot be ended by fighting: the gate opens only after Dante shuts his eyes', () => {

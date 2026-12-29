@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, type Material, type Object3D } from 'three/webgpu';
-import { abs, attribute, cameraPosition, cross, float, fract, mix, mx_noise_float, positionWorld, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cross, float, fract, mix, positionWorld, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
 import type { Wind } from '../../../sim/types.ts';
 import { clamp, rng } from '../../../sim/math.ts';
 import { BREATHS, FIRE_Y, PLAN } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
 import { Bag, block } from './geo.ts';
 import { alive, EMBER, glow, MATTER, U } from './matter.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 /** `n` quads that all sit at the origin; the shader places them from a random vec4 per quad. */
 function quads(n: number, seed: number, place?: (i: number, r: () => number) => [number, number, number]) {

@@ -19,11 +19,11 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .rule { color: #c9ae80 } .rule svg { display: block; width: min(340px, 70%); margin: auto }
 
 /* --- while playing ------------------------------------------------------- */
-#ui > :is(.status, .obj, .hint, .prompt, .ward, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
-#ui > :is(.status, .obj, .hint, .prompt, .ward, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
+#ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip) { opacity: 0; transition: opacity .7s; text-shadow: var(--dark) }
+#ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .card, .death, .skip).on { opacity: 1; transition-duration: .22s }
 #ui > .card.on { transition-duration: 1.4s }
 #ui.covered > :not(.menu, .curtain) { visibility: hidden }
-#ui.scene > :is(.status, .obj, .prompt, .ward, .hint, .cues, .card, .saved) { visibility: hidden }
+#ui.scene > :is(.status, .obj, .prompt, .ward, .held, .sin, .toll, .lesson, .hint, .cues, .card, .saved) { visibility: hidden }
 
 .status { position: absolute; left: var(--edge); bottom: var(--foot); width: 236px }
 .ire { position: relative; width: 128px; margin: 0 0 6px 6px } .plain .ire { display: none }
@@ -82,6 +82,9 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s } .bars::before { top: 0 } .bars::after { bottom: 0 } .scene .bars::before { height: 9vh } .scene .bars::after { height: max(20vh, calc(var(--sub) * 6.1 + 2.6vh)) }
 .sub { position: absolute; left: 5vw; right: 5vw; bottom: max(2.6vh, env(safe-area-inset-bottom)); text-align: center; font-size: var(--sub); line-height: 1.32; text-shadow: var(--dark) } .sub .txt { white-space: pre-line; max-width: 52ch; margin: auto; text-wrap: pretty }
 .sub .who { font-size: .72em; font-variant-caps: small-caps; letter-spacing: .12em; color: #ecc68c } .sub .ref { font-size: max(14px, .58em); margin-top: .1em !important }
+/* While the lens tells a kill there is nothing on it but what he says. */
+.killing > :not(.sub) { opacity: 0 !important }
+.sub.verdict { font-size: calc(var(--sub) * .86); bottom: max(13vh, env(safe-area-inset-bottom)) } .sub.verdict .txt { animation: spoken .3s ease-out } @keyframes spoken { from { opacity: 0 } }
 .plate .sub .txt span { background: #000000d9; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: .06em .4em } .plate .sub :is(.who, .ref) { width: fit-content; margin: 0 auto !important; padding: 0 .5em; background: #000000d9 }
 .pick { position: absolute; inset: 0; display: none; place-items: center; padding: 20px; background: #0a0607a6 } .pick.on { display: grid; pointer-events: auto }
 .page, .sheet { position: relative; background: #0d0808f0; border: 1px solid #c9ae8055; padding: clamp(34px, 5vh, 52px) clamp(24px, 4.4vw, 64px) }
@@ -124,6 +127,31 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 
 .curtain { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; padding: 8vw; text-align: center; font-size: 25px; font-style: italic; background: #000; opacity: 0; transition: opacity 1.4s } .curtain.on { opacity: 1; transition-duration: .5s } .curtain.cut { transition: none } .curtain p { max-width: 32em }
 .curtain.on::after { content: ''; justify-self: center; height: 1px; width: calc(var(--got, 0) * 240px); background: #b98a4a; transition: width .2s }
+/* A foe on its knees: end it, or name it. The ring fills while the hand is held out */
+.foe.judged span { display: flex; gap: 1.1em; bottom: 16px } .foe b { font-weight: inherit; display: flex; align-items: center; gap: .4em } .foe .spare { color: #cfe3f0 } .foe .spare kbd { border-color: #cfe3f0 } .foe i { position: relative; display: grid; place-items: center }
+.foe .mercy svg { left: 50%; top: 50%; width: 46px; height: 46px; translate: -50% -50%; animation: none } .mercy circle { fill: none; stroke-width: 2.6 } .mercy .bed { fill: none; stroke: #0b0605a0; stroke-width: 3.6 } .foe .mercy .bed { stroke: #0b0605a0 } .mercy .run { stroke: #cfe3f0; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--m, 0)) }
+/* Whom a throw would meet */
+.sight { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .12s } .sight.on { opacity: 1 } .sight svg { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; overflow: visible; transform: scale(var(--k, 1)); filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 4px #000) } .sight path { fill: none; stroke: #fff3da; stroke-width: 2 } .sight.hot path { stroke: #ff8a4a }
+/* What the hand holds, and how long it will stand it */
+.held { position: absolute; left: 50%; bottom: calc(11% + 26px); translate: -50%; text-align: center; font-size: 18px; font-style: italic } .held svg { display: block; width: 62px; margin: 0 auto 3px; overflow: visible; filter: drop-shadow(0 0 4px #000) } .held circle { fill: none } .held .disc { fill: #0b0605b8 } .held .bed { stroke: #d8c7a560; stroke-width: 1.2 }
+.held .heat { stroke: var(--gold); stroke-width: 3.2; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--h, 0)) } .held .what { fill: none; stroke: #f0e4cd; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; transform: scale(var(--z, 1)); transition: transform .2s }
+.held[data-what=fire] .what { stroke: #ffb35c } .held[data-what=water] .what { stroke: #9fc3d4 } .held[data-what=ice] .what { stroke: #cfe9f5 } .held[data-what=light] .what { stroke: #fff0b8 } .held.hot .heat { stroke: #ff5a36; stroke-width: 4.4 } .held.hot svg { animation: strain .1s infinite alternate }
+/* A sin named and let go */
+.sin { position: absolute; top: 20%; left: 0; right: 0; padding: 22px 6vw; text-align: center; font-size: 18px; font-style: italic; color: #dcd3c0; background: radial-gradient(closest-side, #000a, #0006 55%, #0000) } .sin .big { font-size: 38px; font-style: normal; color: #e8f1f5; letter-spacing: .04em }
+/* The streak: a numeral cut in stone and filled with blood, which runs out of it while nobody dies */
+.toll { position: absolute; right: var(--edge); top: 30%; text-align: right; line-height: 1; transition-duration: .5s !important } .toll .num { position: relative; display: inline-block; font-size: calc(clamp(58px, 8.4vw, 112px) * min(1, 4.6 / max(4.6, var(--n, 1)))); letter-spacing: .02em; font-weight: 700; font-variant-numeric: lining-nums; transform-origin: 100% 55% }
+.toll .cut { color: transparent; background: linear-gradient(168deg, #f1e8d6, #b9ae9a 45%, #81786a 78%, #a89d8b); background-clip: text; -webkit-background-clip: text; text-shadow: none; filter: drop-shadow(0 1px 0 #f4ead8a0) drop-shadow(0 -2px 0 #0a0706) drop-shadow(0 0 9px #000c) }
+.toll .blood { position: absolute; inset: 0; color: transparent; text-shadow: none; background: linear-gradient(#ff7a4e, #e02a18 45%, #a3130d); background-clip: text; -webkit-background-clip: text; clip-path: inset(calc((1 - var(--left, 0)) * 76% + 10%) -10px -10px -10px); transition: clip-path .12s linear }
+.toll .drip { display: block; height: 2px; margin: 4px 0 0 auto; width: calc(var(--left, 0) * 132px); background: #d8321f; box-shadow: 0 0 6px #000 } .toll.ebb .drip { background: #8d5145 } .toll p { white-space: nowrap; transform-origin: 100% 50%; font-size: 27px; font-style: italic; letter-spacing: .03em; color: #ffe3c4; margin-top: 7px !important; opacity: 0; transition: opacity .5s } .toll p.on { opacity: 1; transition-duration: .06s }
+.toll.struck .num { animation: chisel .2s cubic-bezier(.1, .8, .3, 1) } @keyframes chisel { 0% { transform: scale(1.42) rotate(-2.5deg); filter: brightness(2.6) } 45% { transform: scale(.95) rotate(.6deg) } 100% { transform: none } }
+.toll[data-tier='2'] .num { scale: 1.12 } .toll[data-tier='3'] .num { scale: 1.26 } .toll:is([data-tier='2'], [data-tier='3']) .cut { filter: drop-shadow(0 1px 0 #ffd9a0) drop-shadow(0 -2px 0 #0a0706) drop-shadow(0 0 14px #b3180ecc) } .toll .num { transition: scale .25s }
+.toll.step p { animation: brand .5s cubic-bezier(.1, .9, .3, 1) } @keyframes brand { from { transform: scale(1.55); filter: brightness(3) } } .toll.step .drip { animation: slash .45s ease-out } @keyframes slash { from { width: 26vw; height: 4px; filter: brightness(2.6) } }
+.toll.lost .num { transform: translateY(12px); filter: grayscale(1) brightness(.5) }
+/* What the hand may do now */
+.lesson { position: absolute; bottom: 4.5%; width: 100%; text-align: center; font-size: 21px } .lesson span { margin: 0 1.1em 0 .45em } .lesson em { margin-right: .45em; color: #d9ccb4 }
+/* What may be asked for */
+.gifts { display: none; margin-top: 5px } .gifts.on { display: block } .grace svg { display: block; width: 100%; height: 5px; overflow: visible; filter: drop-shadow(0 0 3px #000) } .grace path { fill: none; vector-effect: non-scaling-stroke } .grace .bed { stroke: #0b0605cc; stroke-width: 4 } .grace .run { stroke: #f0c869; stroke-width: 2; clip-path: inset(-3px var(--g, 100%) -3px 0); transition: clip-path .3s }
+.ask { display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: .3em; margin-top: 4px; font-size: 16px; opacity: .55 } .ask.able { opacity: 1; color: #fff0c4 } .ask em { color: var(--gold); font-size: 14px } .ask kbd { font-size: 12px; justify-self: start } .ask.refused { animation: deny .34s } @keyframes deny { 20%, 60% { transform: translateX(-5px) } 40%, 80% { transform: translateX(5px) } }
 
 @media (max-width: 1100px) { .title .pit { opacity: .5; right: -4vw } }
 @media (max-width: 760px) {
@@ -138,3 +166,12 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .still *, .still *::before, .still *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important }
 @media (forced-colors: active) { .item:focus .word, .picks input:checked + span { text-decoration: underline } .life .blood { fill: CanvasText } }
 .makers { max-height: 52vh; overflow-y: auto; font-size: 16px; line-height: 1.45; padding-right: 14px } .makers h2 { margin: 1.2em 0 .5em; font-size: 20px; font-weight: 400 } .makers p { margin: 0 0 .8em } .makers .who { display: block; font-size: 18px } .makers .from { display: block; opacity: .6; font-size: 13px; overflow-wrap: anywhere }
+/* The men who come back */
+.rivals > * { position: absolute; opacity: 0; transition: opacity .6s; text-shadow: var(--dark) } .rivals > .on { opacity: 1; transition-duration: .16s }
+#ui.scene .rivals { visibility: hidden }
+.come { left: 2.6%; top: 8%; width: min(360px, 30vw); padding: 14px 10px; text-align: left; background: radial-gradient(closest-side, #000b, #0006 60%, #0000) } .come .big { font-size: clamp(36px, 5vw, 64px); line-height: 1; letter-spacing: .05em; color: #fff1d8 } .come.on .big { animation: brand .5s cubic-bezier(.2, .9, .3, 1) } .come .who { font-size: 23px; font-style: italic; color: var(--ember); margin-top: 4px } .come .rule { width: 100%; margin: 8px 0 } .come .rule svg { width: 100%; height: auto } .come .said { font-size: 22px; font-style: italic } .come .verse { font-size: 15px; font-style: italic; color: var(--dim); margin-top: 12px } .come .ref { display: block; font-style: normal; font-size: 13px }
+@keyframes brand { from { opacity: 0; letter-spacing: .5em; filter: blur(7px) } }
+.mind { left: 0; right: 0; bottom: 21%; text-align: center; font-size: 22px } .mind .said { font-style: italic; color: var(--ember); font-size: 20px; margin-top: 2px }
+.sees { top: 4.5%; left: 50%; transform: translateX(-50%); display: flex; gap: .9em; align-items: baseline; font-size: 18px; color: var(--dim); white-space: nowrap; padding: 6px 26px; background: radial-gradient(closest-side, #000a, #0000) } .sees .move { color: #ffd9a8; font-size: 21px } .sees i { display: inline-flex; gap: 3px; margin-left: .45em } .sees .mark svg { width: 8px; height: 8px }
+#ui.still .come.on .big { animation: none }
+.roll { list-style: none; margin: 14px 0; padding: 0 10px 0 0; max-height: 52vh; overflow: auto; pointer-events: auto } .roll li { padding: 10px 0; border-top: 1px solid #c9ae8033 } .roll .name { font-size: 25px } .roll .name span { font-size: 18px; font-style: italic; color: var(--dim) } .roll .state { color: var(--ember); font-size: 16px } .roll .quit .state, .roll .ended .state { color: var(--dim) } .roll .deeds, .roll .reads { font-size: 16px; color: var(--dim) } .roll .reads { color: var(--ink); font-style: italic }
