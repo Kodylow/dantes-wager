@@ -53,6 +53,8 @@ export class Bot {
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     // What he was waiting for has come, and there is no end to those about him: out through them, also when he has woken further back.
     for (let j = this.i; j < this.i + 6; j++) { const w = s.level.route[j]; if (w?.mode === 'wait' && s.fired.has(w.until!) && s.level.route[j + 1]?.past) { this.i = j; this.advance(); return this.hold(inp); } }
+    // He has come down from the leap, if into the middle of them: that is behind him, and after the fight he does not go back to where he landed.
+    if (wp?.mode === 'leap' && P.state === 'ground' && hdist(wp.p, P.p) < (wp.r ?? 0.9) && Math.abs(wp.p.y - P.p.y) < 0.8) { this.advance(); wp = s.level.route[this.i]; }
     if (!hunted && !wp?.past && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && (flying(e) || Math.abs(e.p.y - P.p.y) < 2.5) && (flying(e) || this.reachable(e)))) return this.fight(inp);
     if (!wp) return;
     // Thrown down a storey, with his way overhead: he looks about him for holds that lead up, the nearest first, and does not try the same ones twice running.
@@ -64,8 +66,8 @@ export class Bot {
       const h = this.holds; if (P.state === 'dead' || s.time > h.by || P.state === 'ground' && P.p.y > h.p.y - 0.8) { this.tried = P.p.y > h.p.y - 0.8 ? '' : h.id; this.holds = null; this.best = Infinity; this.stuck = 0; }
       else wp = { p: h.p, mode: 'climb', r: 0.01 };
     }
-    // A rolling weight has carried him back along its lane: he takes it up again from the nearest place on his way, not straight up the middle.
-    if (s.events.some(e => e.t === 'knock') && this.weights.some(m => m.on && hdist(m.c, P.p) < 6)) this.swept = this.n; if (this.swept && this.n - this.swept > 75 && P.state === 'ground') { this.swept = 0; let k = this.i; for (let j = Math.max(0, this.i - 6); j <= this.i; j++) if (hdist(s.level.route[j].p, P.p) < hdist(s.level.route[k].p, P.p) && Math.abs(s.level.route[j].p.y - P.p.y) < 1) k = j; if (k !== this.i) { this.i = k; this.best = Infinity; this.stuck = 0; return; } }
+    // A rolling weight has carried him back along its lane: he takes it up again from the nearest place on his way, not straight up the middle. It can also throw him on past the next corner, and then he does not go back for that: but only where he could walk to the next place in a straight clear line, and there is nothing to do on the way (`ahead`), so that he never misses a door, a fight or a wall by it.
+    if (s.events.some(e => e.t === 'knock') && this.weights.some(m => m.on && hdist(m.c, P.p) < 6)) this.swept = this.n; if (this.swept && this.n - this.swept > 75 && P.state === 'ground') { this.swept = 0; let k = this.i; for (let j = Math.max(0, this.i - 6); j <= this.i + 2; j++) { if (j > this.i && !this.ahead(j)) continue; if (hdist(s.level.route[j].p, P.p) < hdist(s.level.route[k].p, P.p) && Math.abs(s.level.route[j].p.y - P.p.y) < 1) k = j; } if (k !== this.i) { this.i = k; this.best = Infinity; this.stuck = 0; return; } }
     // A fight can end on the very thing the way goes on by, already under way: nobody would leap off it to walk back to where the fight began.
     if (P.state === 'ground' && P.on && wp.mode !== 'ride') for (let j = this.i + 1; j <= this.i + 3; j++) { const w = s.level.route[j]; if (w?.mode === 'ride' && w.on === P.on.id && s.movers.some(m => m.solid === w.on && m.on && hdist(P.p, wp.p) > 8)) { this.i = j - 1; this.advance(); return this.hold(inp); } }
     // He missed the leap from what was carrying him and lies far below: he goes back and rides again.
@@ -220,10 +222,15 @@ export class Bot {
     }
   }
   private will(key: string) { let ok = this.plan.get(key); if (ok === undefined) { ok = this.r() < this.pr.skill; this.plan.set(key, ok); } return ok; }
+  /** Whether the way from here can go on at place `j`, further on: only running lies between, and he sees it and has floor all the way there. */
+  private ahead(j: number) {
+    const s = this.sim, R = s.level.route, P = s.player.p, to = R[j]?.p; if (!to || R.slice(this.i, j + 1).some(w => w.mode !== 'run' || w.past)) return false; if (s.world.ray({ ...P, y: P.y + 1 }, { ...to, y: to.y + 1 }) < 1) return false;
+    const d = hdist(to, P); let y = P.y; for (let k = 0.5; k < d; k += 0.5) { const g = s.world.ground(P.x + (to.x - P.x) * k / d, P.z + (to.z - P.z) * k / d, y + 0.5); if (!g || Math.abs(g.y - y) > 0.5) return false; y = g.y; } return true;
+  }
   /** Floor all the way there, so that chasing a foe never means running off an edge. */
   private reachable(e: Enemy) {
     const P = this.sim.player.p, d = hdist(e.p, P); let y = P.y;
-    for (let k = 1; k < d; k++) { const g = this.sim.world.ground(P.x + (e.p.x - P.x) * k / d, P.z + (e.p.z - P.z) * k / d, y + 1.3); if (!g || g.y < y - 1.3) return false; y = g.y; }
+    for (let k = 1; k < d + (flying(e) ? 1 : 0) /* and floor under one that flies: it may hang over nothing */; k++) { const u = Math.min(1, k / d), g = this.sim.world.ground(P.x + (e.p.x - P.x) * u, P.z + (e.p.z - P.z) * u, y + 1.3); if (!g || g.y < y - 1.3) return false; y = g.y; }
     return true;
   }
   /** Wading in: the nearest that is on its feet, a strong blow now and then, and a body to throw when they stand thick. */
