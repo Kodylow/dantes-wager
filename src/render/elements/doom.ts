@@ -12,10 +12,9 @@ import { clock, tread } from './ground.ts';
 import { overlay } from '../skins/scans.ts';
 import type { Shimmer } from './haze.ts';
 import { Vapour, Water } from './matter.ts';
-import { sceneDistance } from './screen.ts';
-const { attribute, cameraPosition, cameraProjectionMatrixInverse, cameraViewMatrix, exp, float, Fn, getViewPosition, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, uniform, uv, varying, vec2, vec3, vec4, viewportDepthTexture, viewportSharedTexture } = tsl;
+import { metresAt, sceneAt, sceneDistance } from './screen.ts';
+const { attribute, cameraPosition, cameraViewMatrix, exp, float, Fn, length, max, mix, normalize, positionGeometry, positionWorld, screenUV, texture, uniform, uv, varying, vec2, vec3, vec4 } = tsl;
 const noise = (p: N): N => texture(noiseTexture(), p), ease = (x: number) => 1 - (1 - clamp(x, 0, 1)) ** 3, gold = 2.39996;
-const metres = (q: N): N => length(getViewPosition(q, viewportDepthTexture(q).r, cameraProjectionMatrixInverse));
 
 // ---- the sea ----
 /** The side of a breaking wave, in shares of its height: from its toe up the hollow face, round the lip, over the crest and down the long back. */
@@ -43,9 +42,9 @@ class Sea {
     })().toVar();
     const world = normalize(normalize(N0).add(right.mul(it.x.mul(0.8))).add(vec3(0, 1, 0).mul(it.y.mul(0.7)))), eye = normalize(cameraPosition.sub(positionWorld)), nrm = world.mul(world.dot(eye).sign()).toVar(), v = cameraViewMatrix.mul(vec4(nrm, 0)).xyz;
     const all = Fn(() => {
-      const s = vs.x, h = vs.z, here = positionWorld.distance(cameraPosition).toVar(), bent = screenUV.add(v.xy.mul(vec2(0.09, -0.09)).div(here.mul(0.14).add(0.6))).clamp(0.002, 0.998).toVar(), far = metres(bent).sub(here).toVar(), to = far.greaterThan(0).select(bent, screenUV).toVar();
+      const s = vs.x, h = vs.z, here = positionWorld.distance(cameraPosition).toVar(), bent = screenUV.add(v.xy.mul(vec2(0.09, -0.09)).div(here.mul(0.14).add(0.6))).clamp(0.002, 0.998).toVar(), far = metresAt(bent).sub(here).toVar(), to = far.greaterThan(0).select(bent, screenUV).toVar();
       // How much water the eye looks through: a great deal at the foot, a hand's breadth at the lip, where the light comes in.
-      const thick = mix(float(2.6), float(0.22), ramp(0.1, 0.95, h)).mul(tallNow.mul(0.4)).mul(ramp(LIP + 0.03, LIP + 0.16, s).mul(-0.6).add(1)).min(metres(to).sub(here).max(0).add(0.1)).toVar(), bed = viewportSharedTexture(to).rgb.mul(exp(vec3(1.5, 0.5, 0.42).mul(thick).negate()));
+      const thick = mix(float(2.6), float(0.22), ramp(0.1, 0.95, h)).mul(tallNow.mul(0.4)).mul(ramp(LIP + 0.03, LIP + 0.16, s).mul(-0.6).add(1)).min(metresAt(to).sub(here).max(0).add(0.1)).toVar(), bed = sceneAt(to).mul(exp(vec3(1.5, 0.5, 0.42).mul(thick).negate()));
       const lip = ramp(LIP - 0.13, LIP - 0.01, s).mul(ramp(LIP + 0.32, LIP + 0.04, s)), toe = ramp(0.13, 0, s), back = ramp(LIP + 0.05, LIP + 0.25, s), churn = lip.mul(1.1).max(toe.mul(1.1)).max(back.mul(0.5)).max(0.24).add(this.lost.mul(0.75)).min(1.15).toVar();
       const lacy = noise(vec2(vs.y.sub(0.5).mul(2).mul(this.wide).mul(0.62), vs.x.mul(9).sub(clock.mul(1.7)))).b, lace = it.z.mul(0.75).add(it.w.mul(0.45)), foam = ramp(float(0.98).sub(churn.mul(0.62)), float(1.22).sub(churn.mul(0.5)), lace.mul(0.75).add(lacy.mul(0.4))).toVar();
       const glow = vec3(0.012, 0.1, 0.105).mul(ramp(0.3, 1, h)).mul(lip.max(ramp(0.35, 0.9, h).mul(0.4))).mul(1.5); return vec4(bed.add(vec3(0.003, 0.022, 0.03).mul(thick.min(2))).add(glow), foam);
@@ -68,7 +67,7 @@ class Storm {
     m.positionNode = this.at.add(vec3(a.sin().negate().mul(R), h.mul(tall).add(0.02), a.cos().negate().mul(R))); m.name = 'el:storm';
     m.colorNode = Fn(() => {
       const u = uv(), arc = u.x.mul(this.r).mul(W.arc * 2), p = vec2(arc.mul(0.07), u.y.mul(0.32).sub(clock.mul(0.9))), n = noise(p), b = noise(vec2(arc.mul(0.2), u.y.mul(0.75).sub(clock.mul(1.7)))), ends = ramp(0, 0.14, u.x).mul(ramp(1, 0.86, u.x)), top = ramp(1, 0.55, u.y.add(n.r.sub(0.5).mul(0.5))), here = positionWorld.distance(cameraPosition).toVar(), soft = ramp(0, 0.7, sceneDistance(cameraPosition).sub(here)), k = ends.mul(top).mul(this.k).mul(soft).mul(ramp(0.4, 2, here)).toVar();
-      const bent = screenUV.add(vec2(n.g.add(b.r.mul(0.5)).sub(0.75), n.b.add(b.g.mul(0.5)).sub(0.75)).mul(0.035).mul(k)).clamp(0.002, 0.998), behind = viewportSharedTexture(bent).rgb, dust = ramp(0.35, 0.95, n.r.mul(0.7).add(b.b.mul(0.5)).add(ramp(0.7, 0, u.y).mul(0.6))).mul(k).mul(0.93), rim = ramp(0.1, 0, u.y.oneMinus().sub(n.r.mul(0.35)).abs()).mul(0.07);
+      const bent = screenUV.add(vec2(n.g.add(b.r.mul(0.5)).sub(0.75), n.b.add(b.g.mul(0.5)).sub(0.75)).mul(0.035).mul(k)).clamp(0.002, 0.998), behind = sceneAt(bent), dust = ramp(0.35, 0.95, n.r.mul(0.7).add(b.b.mul(0.5)).add(ramp(0.7, 0, u.y).mul(0.6))).mul(k).mul(0.93), rim = ramp(0.1, 0, u.y.oneMinus().sub(n.r.mul(0.35)).abs()).mul(0.07);
       return vec4(mix(behind.mul(0.97), mix(vec3(0.05, 0.043, 0.04), vec3(0.3, 0.26, 0.23), n.g.mul(b.b).mul(1.6).min(1)), dust).add(vec3(0.5, 0.6, 0.75).mul(rim)).mul(ramp(0, 0.06, k)), ramp(0, 0.06, k));
     })();
     this.shell = drawn(g, m, 18); this.shell.name = m.name;

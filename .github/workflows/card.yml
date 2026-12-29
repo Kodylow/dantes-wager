@@ -62,6 +62,8 @@ jobs:
       - run: node tools/gpu/run.mjs "$LEVEL"
       - run: node tools/gpu/parts.mjs "$LEVEL" && cat shots/gpu/parts.md >> "$GITHUB_STEP_SUMMARY"
         if: ${{ !cancelled() && startsWith(github.event.label.name, 'card ') }}
+      - run: INFERNO_CARD=1 node tools/dooms.mjs --level slaughter --n 24 --w 1920 --out shots/gpu/wraths
+        if: ${{ !cancelled() && matrix.level == 'slaughter' && startsWith(github.event.label.name, 'card ') }}
       - run: cat shots/gpu/report.md >> "$GITHUB_STEP_SUMMARY"
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v7
